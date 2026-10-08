@@ -1,0 +1,74 @@
+﻿#include "Shader.h"
+
+#include <cstddef>
+#include <filesystem>
+#include <d3dcompiler.h>
+
+#include "Renderer.h"
+#include "Vertex3D.h"
+
+bool Shader::Create(const std::string& vertexShaderPath, const std::string& pixelShaderPath, std::string& error)
+{
+    error.clear();
+    ID3D11Device* device = Renderer::GetInstance()->GetDevice();
+    if (!device)
+    {
+        error = "Renderer must be initialized before creating shaders.";
+        return false;
+    }
+    Microsoft::WRL::ComPtr<ID3DBlob> vertexCode, pixelCode;
+    try
+    {
+        const auto vertexPath = std::filesystem::path(std::u8string(vertexShaderPath.begin(), vertexShaderPath.end()));
+        const auto pixelPath = std::filesystem::path(std::u8string(pixelShaderPath.begin(), pixelShaderPath.end()));
+        if (FAILED(D3DReadFileToBlob(vertexPath.c_str(), vertexCode.GetAddressOf())))
+        {
+            error = "Failed to read vertex shader: " + vertexShaderPath;
+            return false;
+        }
+        if (FAILED(D3DReadFileToBlob(pixelPath.c_str(), pixelCode.GetAddressOf())))
+        {
+            error = "Failed to read pixel shader: " + pixelShaderPath;
+            return false;
+        }
+    }
+    catch (const std::filesystem::filesystem_error& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> vertexShader;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelShader;
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout;
+    const D3D11_INPUT_ELEMENT_DESC layout[] = {
+        {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex3D, Position), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex3D, Normal), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"TANGENT", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex3D, Tangent), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(Vertex3D, Color), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(Vertex3D, Uv), D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, 0, offsetof(Vertex3D, Uv1), D3D11_INPUT_PER_VERTEX_DATA, 0},
+    };
+    if (FAILED(device->CreateVertexShader(vertexCode->GetBufferPointer(), vertexCode->GetBufferSize(),
+                                          nullptr, vertexShader.GetAddressOf())) ||
+        FAILED(device->CreatePixelShader(pixelCode->GetBufferPointer(), pixelCode->GetBufferSize(),
+                                         nullptr, pixelShader.GetAddressOf())) ||
+        FAILED(device->CreateInputLayout(layout, ARRAYSIZE(layout), vertexCode->GetBufferPointer(),
+                                         vertexCode->GetBufferSize(), inputLayout.GetAddressOf())))
+    {
+        error = "Failed to create shader or input layout: " + vertexShaderPath + ", " + pixelShaderPath;
+        return false;
+    }
+    m_VertexShader = std::move(vertexShader);
+    m_PixelShader = std::move(pixelShader);
+    m_InputLayout = std::move(inputLayout);
+    return true;
+}
+void Shader::SetGpu() const
+{
+    ID3D11DeviceContext* context = Renderer::GetInstance()->GetContext();
+    if (!context || !IsValid())
+        return;
+    context->VSSetShader(m_VertexShader.Get(), nullptr, 0);
+    context->PSSetShader(m_PixelShader.Get(), nullptr, 0);
+    context->IASetInputLayout(m_InputLayout.Get());
+}

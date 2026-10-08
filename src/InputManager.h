@@ -53,6 +53,18 @@ struct MouseInput
 class InputManager final
 {
 public:
+    // 一台分の装置と入力状態をまとめ、ゲーム側には読み取り専用の状態だけを公開する。
+    class Controller final
+    {
+    public:
+        const ControllerInput& GetInput() const { return m_Input; }
+
+    private:
+        friend class InputManager;
+        Microsoft::WRL::ComPtr<InputAPI::IGameInputDevice> m_Device;
+        ControllerInput m_Input;
+    };
+
     static std::shared_ptr<InputManager> GetInstance();
     ~InputManager();
     InputManager(const InputManager&) = delete;
@@ -77,7 +89,7 @@ public:
     const MouseInput& GetMouse() const { return m_Mouse; }
     // Id は接続中に固定。切断後は一覧から除去される。
     // 要素への参照や添字は次の Update で無効になる場合があるため、毎フレーム取得する。
-    const std::vector<ControllerInput>& GetControllers() const { return m_Controllers; }
+    const std::vector<Controller>& GetControllers() const { return m_Controllers; }
 
 private:
     InputManager() = default;
@@ -86,12 +98,6 @@ private:
     {
         Microsoft::WRL::ComPtr<InputAPI::IGameInputDevice> Device;
         bool Connected;
-    };
-    // 入力を読み取るための装置インターフェイスと、ゲーム側の識別子。
-    struct ControllerDevice
-    {
-        Microsoft::WRL::ComPtr<InputAPI::IGameInputDevice> Device;
-        std::uint64_t Id;
     };
     static void CALLBACK DeviceChanged(InputAPI::GameInputCallbackToken token, void* context,
         InputAPI::IGameInputDevice* device, std::uint64_t timestamp,
@@ -112,10 +118,8 @@ private:
     // 通知側と Update 側が同時に触れるのは、この装置変更キューだけ。
     std::mutex m_DeviceMutex;
     std::vector<DeviceChange> m_DeviceChanges;
-    // 同じ添字の m_Devices と m_Controllers は同じ装置を表す。
-    // 前者は読み取り用、後者はゲームが参照する状態。追加・削除は両方に適用する。
-    std::vector<ControllerDevice> m_Devices;
-    std::vector<ControllerInput> m_Controllers;
+    // 装置と状態を一緒に追加・削除し、別配列の添字対応を必要としない。
+    std::vector<Controller> m_Controllers;
     std::array<bool, 256> m_Keys{};
     std::array<bool, 256> m_PreviousKeys{};
     MouseInput m_Mouse{};

@@ -1,0 +1,32 @@
+﻿#include "TestModelObj.h"
+
+#include "ResourceManager.h"
+
+namespace
+{
+constexpr const char* kVertexShaderPath = "shader/StaticModelVS.cso";
+constexpr const char* kPixelShaderPath = "shader/StaticModelPS.cso";
+}
+
+bool TestModelObj::Initialize(const std::string& modelPath, std::string& error)
+{
+    std::shared_ptr<ResourceManager> resourceManager = ResourceManager::GetInstance();
+    auto model = resourceManager->LoadModel(modelPath, error);
+    if (!model)
+        return false;
+    auto shader = resourceManager->LoadShader(kVertexShaderPath, kPixelShaderPath, error);
+    if (!shader)
+        return false;
+    // 両方を取得してから置き換え、失敗時は以前の描画資源を維持する。
+    m_Model = std::move(model);
+    m_Shader = std::move(shader);
+    return true;
+}
+
+void TestModelObj::Draw()
+{
+    if (!m_Shader || !m_Model)
+        return;
+    m_Shader->SetGpu();
+    m_Model->Draw(GetTransform().GetWorldMatrix());
+}

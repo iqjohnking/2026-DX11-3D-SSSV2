@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -52,7 +52,7 @@
     <Link>
       <SubSystem>Windows</SubSystem>
       <AdditionalLibraryDirectories>$(ProjectDir)third_party\assimp\5.2.5\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>$(AssimpLibraryName).lib;d3d11.lib;dxgi.lib;user32.lib;imm32.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>$(AssimpLibraryName).lib;d3d11.lib;d3dcompiler.lib;dxgi.lib;d2d1.lib;dwrite.lib;xaudio2.lib;ole32.lib;user32.lib;imm32.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateDebugInformation>true</GenerateDebugInformation>
     </Link>
   </ItemDefinitionGroup>
@@ -75,6 +75,7 @@
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\Application.cpp" />
     <ClCompile Include="src\Game.cpp" />
+    <ClCompile Include="src\ResourceManager.cpp" />
     <ClCompile Include="src\Renderer.cpp" />
     <ClCompile Include="src\DebugManager.cpp" />
     <ClCompile Include="src\JsonFile.cpp" />
@@ -87,6 +88,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Game.h" />
+    <ClInclude Include="src\ResourceManager.h" />
     <ClInclude Include="src\Application.h" />
     <ClInclude Include="src\Renderer.h" />
     <ClInclude Include="src\DebugManager.h" />
@@ -126,7 +128,7 @@
     <ClInclude Include="src\SceneName.h" />
     <ClInclude Include="src\GameScene.h" />
     <ClInclude Include="src\ResultScene.h" />
-    <ClInclude Include="src\GameObjectBase.h" />
+    <ClInclude Include="src\ObjectBase.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />
   </ItemGroup>
@@ -232,6 +234,99 @@
     <None Include="third_party\assimp\5.2.5\lib\assimp-vc143-mtd.lib" />
     <None Include="third_party\assimp\5.2.5\LICENSE" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="third_party\stb\stb_image.cpp">
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClInclude Include="third_party\stb\stb_image.h" />
+    <None Include="third_party\stb\LICENSE" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\AssimpPerse.cpp" />
+    <ClCompile Include="src\AssimpConverter.cpp" />
+    <ClCompile Include="src\AssimpSceneReport.cpp" />
+    <ClCompile Include="src\Texture.cpp" />
+    <ClInclude Include="src\AssimpPerse.h" />
+    <ClInclude Include="src\AssimpConverter.h" />
+    <ClInclude Include="src\AssimpSceneReport.h" />
+    <ClInclude Include="src\Texture.h" />
+    <ClInclude Include="src\MaterialData.h" />
+    <ClInclude Include="src\Vertex3D.h" />
+    <ClCompile Include="third_party\DirectXTex\DDSTextureLoader11.cpp" />
+    <ClInclude Include="third_party\DirectXTex\DDSTextureLoader11.h" />
+    <None Include="third_party\DirectXTex\LICENSE" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\TextureSource.h" />
+    <ClInclude Include="src\ModelData.h" />
+    <ClInclude Include="src\ModelMaterial.h" />
+    <ClCompile Include="src\ModelMaterial.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\Camera.cpp" />
+    <ClCompile Include="src\Shader.cpp" />
+    <ClCompile Include="src\StaticModel.cpp" />
+    <ClInclude Include="src\Camera.h" />
+    <ClInclude Include="src\Shader.h" />
+    <ClInclude Include="src\StaticModel.h" />
+    <ClInclude Include="src\ShaderSlots.h" />
+    <ClInclude Include="src\Transform.h" />
+    <ClCompile Include="src\TestModelObj.cpp" />
+    <ClInclude Include="src\TestModelObj.h" />
+    <ClCompile Include="src\GameScene.cpp" />
+    <None Include="assets\model\cylinder\cylinder.obj" />
+    <None Include="assets\model\cylinder\cylinder.mtl" />
+    <None Include="assets\model\cylinder\grass.jpg" />
+    <None Include="assets\model\cylinder\gravel.jpg" />
+    <FxCompile Include="shader\StaticModelVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\StaticModelPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\Animation2D.cpp" />
+    <ClInclude Include="src\Animation2D.h" />
+    <ClCompile Include="src\SpriteBase.cpp" />
+    <ClInclude Include="src\SpriteBase.h" />
+    <ClCompile Include="src\SpriteUI.cpp" />
+    <ClInclude Include="src\SpriteUI.h" />
+    <ClCompile Include="src\SpriteBillboard.cpp" />
+    <ClInclude Include="src\SpriteBillboard.h" />
+    <FxCompile Include="shader\SpriteVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\SpritePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\TextRenderer.cpp" />
+    <ClInclude Include="src\TextRenderer.h" />
+    <None Include="assets\font\NotoSansJP-Regular.otf" />
+    <None Include="assets\font\NotoSansJP-Bold.otf" />
+    <None Include="assets\font\MelodyLine-free.otf" />
+    <None Include="assets\font\OFL.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\SoundData.cpp" />
+    <ClCompile Include="src\SoundManager.cpp" />
+    <ClInclude Include="src\SoundData.h" />
+    <ClInclude Include="src\SoundManager.h" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="packages\Microsoft.GameInput.3.5.283\build\native\targets\Microsoft.GameInput.targets" Condition="Exists('packages\Microsoft.GameInput.3.5.283\build\native\targets\Microsoft.GameInput.targets')" />
   <Target Name="EnsureGameInputPackage" BeforeTargets="PrepareForBuild">
@@ -239,5 +334,26 @@
   </Target>
   <Target Name="CopyAssimpRuntime" AfterTargets="Build">
     <Copy SourceFiles="$(ProjectDir)third_party\assimp\5.2.5\bin\$(AssimpLibraryName).dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PrepareShaderOutput" BeforeTargets="FxCompile">
+    <MakeDir Directories="$(OutDir)shader" />
+  </Target>
+  <Target Name="CopyModelAssets" AfterTargets="Build">
+    <ItemGroup>
+      <ModelAsset Include="$(ProjectDir)assets\model\cylinder\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ModelAsset)" DestinationFolder="$(OutDir)assets\model\cylinder" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyFontAssets" AfterTargets="Build">
+    <ItemGroup>
+      <FontAsset Include="$(ProjectDir)assets\font\*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(FontAsset)" DestinationFolder="$(OutDir)assets\font" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopySoundAssets" AfterTargets="Build">
+    <ItemGroup>
+      <SoundAsset Include="$(ProjectDir)assets\sound\**\*.wav" />
+    </ItemGroup>
+    <Copy SourceFiles="@(SoundAsset)" DestinationFiles="@(SoundAsset->'$(OutDir)assets\sound\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 </Project>

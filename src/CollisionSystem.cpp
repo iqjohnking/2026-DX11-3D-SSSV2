@@ -36,9 +36,9 @@ void CollisionSystem::Update()
         }
     }
 }
-std::vector<GameObjectBase*> CollisionSystem::Overlap(const Collider& collider, const GameObjectBase* ignored) const
+std::vector<ObjectBase*> CollisionSystem::Overlap(const Collider& collider, const ObjectBase* ignored) const
 {
-    std::vector<GameObjectBase*> result;
+    std::vector<ObjectBase*> result;
     if (!collider.Enabled)
         return result;
     for (const auto& entry : CollectColliders())

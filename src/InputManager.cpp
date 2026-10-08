@@ -89,21 +89,18 @@ void InputManager::ApplyDeviceChanges()
     }
     for (const auto& change : changes)
     {
-        auto found = std::find_if(m_Devices.begin(), m_Devices.end(), [&](const ControllerDevice& entry)
-            { return entry.Device.Get() == change.Device.Get(); });
-        if (change.Connected && found == m_Devices.end())
+        auto found = std::find_if(m_Controllers.begin(), m_Controllers.end(), [&](const Controller& controller)
+            { return controller.m_Device.Get() == change.Device.Get(); });
+        if (change.Connected && found == m_Controllers.end())
         {
-            const auto id = m_NextDeviceId++;
-            m_Devices.push_back({ change.Device, id });
-            ControllerInput input;
-            input.Id = id;
-            m_Controllers.push_back(std::move(input));
+            Controller controller;
+            controller.m_Device = change.Device;
+            controller.m_Input.Id = m_NextDeviceId++;
+            m_Controllers.push_back(std::move(controller));
         }
-        else if (!change.Connected && found != m_Devices.end())
+        else if (!change.Connected && found != m_Controllers.end())
         {
-            const auto index = static_cast<std::size_t>(found - m_Devices.begin());
-            m_Devices.erase(found);
-            m_Controllers.erase(m_Controllers.begin() + index);
+            m_Controllers.erase(found);
         }
     }
 }
@@ -119,8 +116,9 @@ void InputManager::SetActive(bool active)
     m_PreviousKeys.fill(false);
     m_Mouse = {};
     m_PreviousMouseButtons = GameInputMouseNone;
-    for (auto& input : m_Controllers)
+    for (auto& controller : m_Controllers)
     {
+        auto& input = controller.m_Input;
         input.Gamepad = {};
         input.PreviousGamepadButtons = GameInputGamepadNone;
         std::fill(input.Buttons.begin(), input.Buttons.end(), std::uint8_t{0});
@@ -148,8 +146,9 @@ void InputManager::Update()
         m_PreviousKeys = m_Keys;
         m_PreviousMouseButtons = m_Mouse.State.buttons;
         m_Mouse.DeltaX = m_Mouse.DeltaY = m_Mouse.WheelX = m_Mouse.WheelY = 0;
-        for (auto& input : m_Controllers)
+        for (auto& controller : m_Controllers)
         {
+            auto& input = controller.m_Input;
             input.PreviousGamepadButtons = input.Gamepad.buttons;
             input.PreviousButtons = input.Buttons;
         }
@@ -193,9 +192,9 @@ void InputManager::ReadMouse()
 }
 void InputManager::ReadControllers()
 {
-    for (std::size_t index = 0; index < m_Devices.size(); ++index)
+    for (auto& controller : m_Controllers)
     {
-        auto& input = m_Controllers[index];
+        auto& input = controller.m_Input;
         input.PreviousGamepadButtons = input.Gamepad.buttons;
         input.PreviousButtons = input.Buttons;
         // 読み取りに失敗した種類は中立状態とし、前フレームの入力を残さない。
@@ -205,15 +204,15 @@ void InputManager::ReadControllers()
         std::fill(input.Switches.begin(), input.Switches.end(), GameInputSwitchCenter);
         ComPtr<IGameInputReading> reading;
         const GameInputDeviceInfo* info = nullptr;
-        if (FAILED(m_Devices[index].Device->GetDeviceInfo(&info)) || !info)
+        if (FAILED(controller.m_Device->GetDeviceInfo(&info)) || !info)
             continue;
         input.Kind = info->supportedInput;
         // 標準ゲームパッド形式を取得する。対応しない装置では Gamepad は中立のまま。
-        if (SUCCEEDED(m_GameInput->GetCurrentReading(GameInputKindGamepad, m_Devices[index].Device.Get(), reading.GetAddressOf())))
+        if (SUCCEEDED(m_GameInput->GetCurrentReading(GameInputKindGamepad, controller.m_Device.Get(), reading.GetAddressOf())))
             reading->GetGamepadState(&input.Gamepad);
         // 同じ装置から、軸・番号付きボタン・方向スイッチの汎用形式も取得する。
         reading.Reset();
-        if (FAILED(m_GameInput->GetCurrentReading(GameInputKindController, m_Devices[index].Device.Get(), reading.GetAddressOf())))
+        if (FAILED(m_GameInput->GetCurrentReading(GameInputKindController, controller.m_Device.Get(), reading.GetAddressOf())))
             continue;
         input.Axes.resize(reading->GetControllerAxisCount());
         reading->GetControllerAxisState(static_cast<std::uint32_t>(input.Axes.size()), input.Axes.data());
@@ -257,7 +256,6 @@ void InputManager::Shutdown()
     m_DeviceCallback = 0;
     m_KeyboardDevice.Reset();
     m_MouseDevice.Reset();
-    m_Devices.clear();
     m_Controllers.clear();
     {
         std::lock_guard lock(m_DeviceMutex);

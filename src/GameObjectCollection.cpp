@@ -2,16 +2,17 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include "Camera.h"
 
-GameObjectBase& GameObjectCollection::Add(std::unique_ptr<GameObjectBase> object)
+ObjectBase& GameObjectCollection::Add(std::unique_ptr<ObjectBase> object)
 {
     if (!object)
         throw std::invalid_argument("GameObjectCollection::Add requires an object");
-    GameObjectBase& result = *object;
+    ObjectBase& result = *object;
     m_PendingObjects.push_back(std::move(object));
     return result;
 }
-void GameObjectCollection::Remove(GameObjectBase& object)
+void GameObjectCollection::Remove(ObjectBase& object)
 {
     const auto owns = [&](const auto& objects)
     {
@@ -34,10 +35,29 @@ void GameObjectCollection::Update(float deltaTime)
         if (object->IsActive())
             object->Update(deltaTime);
 }
-void GameObjectCollection::Draw()
+void GameObjectCollection::Draw(RenderLayer layer, const Camera& camera)
 {
+    if (layer == RenderLayer::WorldTransparent)
+    {
+        // 半透明は深度を書かないため、カメラの視線方向で奥から手前へ描画する。
+        std::vector<ObjectBase*> objects;
+        for (const auto& object : m_Objects)
+            if (object->IsActive() && object->GetRenderLayer() == layer)
+                objects.push_back(object.get());
+        const auto forward = camera.GetTarget() - camera.GetPosition();
+        std::stable_sort(objects.begin(), objects.end(), [&](const auto* left, const auto* right)
+        {
+            return (left->GetTransform().GetPosition() - camera.GetPosition()).Dot(forward) >
+                   (right->GetTransform().GetPosition() - camera.GetPosition()).Dot(forward);
+        });
+        for (auto* object : objects)
+            if (object->IsActive())
+                object->Draw();
+        return;
+    }
+    // 通常の 3D と UI は追加順を維持する。UI は後の物件が上に重なる。
     for (const auto& object : m_Objects)
-        if (object->IsActive())
+        if (object->IsActive() && object->GetRenderLayer() == layer)
             object->Draw();
 }
 void GameObjectCollection::EndFrame()

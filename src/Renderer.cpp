@@ -1,6 +1,12 @@
 ﻿#include "Renderer.h"
 
 #include <dxgi1_6.h>
+#include "Camera.h"
+#include "ShaderSlots.h"
+#include "TextRenderer.h"
+
+Renderer::Renderer() = default;
+Renderer::~Renderer() = default;
 
 std::shared_ptr<Renderer> Renderer::GetInstance()
 {
@@ -72,7 +78,18 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
         return result;
     // 独占全画面への Alt+Enter 切り替えは使用しない。
     result = factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER);
-    return FAILED(result) ? result : CreateRenderTarget();
+    if (SUCCEEDED(result))
+        result = CreateRenderTarget();
+    if (SUCCEEDED(result))
+        result = Create3DResources();
+    if (SUCCEEDED(result))
+    {
+        m_TextRenderer = std::make_unique<TextRenderer>();
+        result = m_TextRenderer->Initialize(m_SwapChain.Get());
+    }
+    if (FAILED(result))
+        Shutdown();
+    return result;
 }
 
 HRESULT Renderer::CreateRenderTarget()
@@ -81,7 +98,137 @@ HRESULT Renderer::CreateRenderTarget()
     HRESULT result = m_SwapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
     if (FAILED(result))
         return result;
-    return m_Device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_RenderTarget.GetAddressOf());
+    result = m_Device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_RenderTarget.GetAddressOf());
+    if (FAILED(result))
+        return result;
+    D3D11_TEXTURE2D_DESC depthDesc{};
+    depthDesc.Width = m_Width;
+    depthDesc.Height = m_Height;
+    depthDesc.MipLevels = 1;
+    depthDesc.ArraySize = 1;
+    depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    depthDesc.SampleDesc.Count = 1;
+    depthDesc.Usage = D3D11_USAGE_DEFAULT;
+    depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> depthTexture;
+    result = m_Device->CreateTexture2D(&depthDesc, nullptr, depthTexture.GetAddressOf());
+    return FAILED(result) ? result : m_Device->CreateDepthStencilView(
+        depthTexture.Get(), nullptr, m_DepthTarget.GetAddressOf());
+}
+
+HRESULT Renderer::Create3DResources()
+{
+    static_assert(sizeof(MatrixBufferData) == 192);
+    D3D11_BUFFER_DESC bufferDesc{};
+    bufferDesc.ByteWidth = sizeof(MatrixBufferData);
+    bufferDesc.Usage = D3D11_USAGE_DEFAULT;
+    bufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    HRESULT result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_MatrixBuffer.GetAddressOf());
+    if (FAILED(result))
+        return result;
+    for (size_t i = 0; i < m_DepthStates.size(); ++i)
+    {
+        D3D11_DEPTH_STENCIL_DESC desc{};
+        desc.DepthEnable = i != static_cast<size_t>(DepthMode::Disabled);
+        desc.DepthWriteMask = i == static_cast<size_t>(DepthMode::ReadWrite)
+                                 ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
+        desc.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+        desc.StencilReadMask = D3D11_DEFAULT_STENCIL_READ_MASK;
+        desc.StencilWriteMask = D3D11_DEFAULT_STENCIL_WRITE_MASK;
+        desc.FrontFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP,
+                          D3D11_STENCIL_OP_KEEP, D3D11_COMPARISON_ALWAYS};
+        desc.BackFace = desc.FrontFace;
+        result = m_Device->CreateDepthStencilState(&desc, m_DepthStates[i].GetAddressOf());
+        if (FAILED(result))
+            return result;
+    }
+    for (size_t i = 0; i < m_BlendStates.size(); ++i)
+    {
+        D3D11_BLEND_DESC desc{};
+        auto& target = desc.RenderTarget[0];
+        target.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+        target.BlendEnable = i != static_cast<size_t>(BlendMode::Opaque);
+        target.SrcBlend = target.BlendEnable ? D3D11_BLEND_SRC_ALPHA : D3D11_BLEND_ONE;
+        target.DestBlend = i == static_cast<size_t>(BlendMode::Alpha) ? D3D11_BLEND_INV_SRC_ALPHA :
+                           i == static_cast<size_t>(BlendMode::Additive) ? D3D11_BLEND_ONE : D3D11_BLEND_ZERO;
+        target.BlendOp = D3D11_BLEND_OP_ADD;
+        target.SrcBlendAlpha = D3D11_BLEND_ONE;
+        target.DestBlendAlpha = target.DestBlend;
+        target.BlendOpAlpha = D3D11_BLEND_OP_ADD;
+        result = m_Device->CreateBlendState(&desc, m_BlendStates[i].GetAddressOf());
+        if (FAILED(result))
+            return result;
+    }
+    for (size_t i = 0; i < m_CullStates.size(); ++i)
+    {
+        D3D11_RASTERIZER_DESC desc{};
+        desc.FillMode = D3D11_FILL_SOLID;
+        desc.CullMode = static_cast<D3D11_CULL_MODE>(i + 1);
+        desc.DepthClipEnable = TRUE;
+        result = m_Device->CreateRasterizerState(&desc, m_CullStates[i].GetAddressOf());
+        if (FAILED(result))
+            return result;
+    }
+    D3D11_SAMPLER_DESC samplerDesc{};
+    samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+    samplerDesc.MaxAnisotropy = 1;
+    samplerDesc.ComparisonFunc = D3D11_COMPARISON_NEVER;
+    samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+    result = m_Device->CreateSamplerState(&samplerDesc, m_Sampler.GetAddressOf());
+    if (FAILED(result))
+        return result;
+    samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    return m_Device->CreateSamplerState(&samplerDesc, m_ClampSampler.GetAddressOf());
+}
+
+void Renderer::SetDepthMode(DepthMode mode)
+{
+    const auto index = static_cast<size_t>(mode);
+    if (m_Context && index < m_DepthStates.size())
+        m_Context->OMSetDepthStencilState(m_DepthStates[index].Get(), 0);
+}
+void Renderer::SetBlendMode(BlendMode mode)
+{
+    const auto index = static_cast<size_t>(mode);
+    if (m_Context && index < m_BlendStates.size())
+        m_Context->OMSetBlendState(m_BlendStates[index].Get(), nullptr, 0xffffffff);
+}
+void Renderer::SetCullMode(D3D11_CULL_MODE mode)
+{
+    if (m_Context && mode >= D3D11_CULL_NONE && mode <= D3D11_CULL_BACK)
+        m_Context->RSSetState(m_CullStates[static_cast<size_t>(mode) - 1].Get());
+}
+void Renderer::SetTextureAddressMode(TextureAddressMode mode)
+{
+    if (!m_Context)
+        return;
+    auto* sampler = mode == TextureAddressMode::Clamp ? m_ClampSampler.Get() : m_Sampler.Get();
+    m_Context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
+}
+void Renderer::SetProjection2D()
+{
+    // 左上原点のピクセル座標。画面サイズ変更後も現在の描画先を使用する。
+    m_Matrices.View = DirectX::SimpleMath::Matrix::Identity;
+    m_Matrices.Projection = DirectX::SimpleMath::Matrix(DirectX::XMMatrixOrthographicOffCenterLH(
+        0.0f, static_cast<float>(m_Width ? m_Width : 1),
+        static_cast<float>(m_Height ? m_Height : 1), 0.0f, 0.0f, 1.0f));
+}
+void Renderer::SetCamera(const Camera& camera)
+{
+    m_CameraPosition = camera.GetPosition();
+    m_Matrices.View = camera.GetViewMatrix();
+    m_Matrices.Projection = camera.GetProjectionMatrix(static_cast<float>(m_Width) /
+                                                       static_cast<float>(m_Height ? m_Height : 1));
+}
+void Renderer::SetWorldMatrix(const DirectX::SimpleMath::Matrix& world)
+{
+    if (!m_Context || !m_MatrixBuffer)
+        return;
+    m_Matrices.World = world;
+    m_Context->UpdateSubresource(m_MatrixBuffer.Get(), 0, nullptr, &m_Matrices, 0, 0);
+    ID3D11Buffer* buffer = m_MatrixBuffer.Get();
+    m_Context->VSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &buffer);
 }
 
 HRESULT Renderer::Resize(UINT width, UINT height)
@@ -91,21 +238,30 @@ HRESULT Renderer::Resize(UINT width, UINT height)
     if (width == m_Width && height == m_Height)
         return S_OK;
     m_Context->OMSetRenderTargets(0, nullptr, nullptr);
+    // Direct2D も旧バックバッファを参照するため、ResizeBuffers より先に解放する。
+    if (m_TextRenderer)
+        m_TextRenderer->ReleaseRenderTarget();
     m_RenderTarget.Reset();
+    m_DepthTarget.Reset();
     const HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
     if (FAILED(result))
         return result;
     m_Width = width;
     m_Height = height;
-    return CreateRenderTarget();
+    HRESULT targetResult = CreateRenderTarget();
+    if (SUCCEEDED(targetResult) && m_TextRenderer)
+        targetResult = m_TextRenderer->RecreateRenderTarget(m_SwapChain.Get());
+    return targetResult;
 }
 
-HRESULT Renderer::Draw()
+HRESULT Renderer::BeginFrame()
 {
-    if (!m_RenderTarget)
+    if (!m_RenderTarget || !m_DepthTarget)
         return E_UNEXPECTED;
+    if (m_TextRenderer)
+        m_TextRenderer->BeginFrame();
     ID3D11RenderTargetView* target = m_RenderTarget.Get();
-    m_Context->OMSetRenderTargets(1, &target, nullptr);
+    m_Context->OMSetRenderTargets(1, &target, m_DepthTarget.Get());
     D3D11_VIEWPORT viewport{};
     viewport.Width = static_cast<float>(m_Width);
     viewport.Height = static_cast<float>(m_Height);
@@ -113,7 +269,25 @@ HRESULT Renderer::Draw()
     m_Context->RSSetViewports(1, &viewport);
     constexpr float background[] = { 0.08f, 0.10f, 0.14f, 1.0f };
     m_Context->ClearRenderTargetView(target, background);
+    m_Context->ClearDepthStencilView(m_DepthTarget.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
+    // 毎フレームの 3D 状態を明示し、前フレームの UI や物件の状態を引き継がない。
+    SetDepthMode(DepthMode::ReadWrite);
+    SetBlendMode(BlendMode::Opaque);
+    SetCullMode(D3D11_CULL_BACK);
+    SetTextureAddressMode(TextureAddressMode::Wrap);
     return S_OK;
+}
+
+HRESULT Renderer::DrawText()
+{
+    if (!m_TextRenderer || !m_Context || !m_RenderTarget)
+        return E_UNEXPECTED;
+    // DX11 と Direct2D は同じ画面を共有する。文字パスの前後だけ描画先を切り替える。
+    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
+    const HRESULT result = m_TextRenderer->DrawPending(m_SwapChain.Get());
+    ID3D11RenderTargetView* target = m_RenderTarget.Get();
+    m_Context->OMSetRenderTargets(1, &target, nullptr);
+    return result;
 }
 
 HRESULT Renderer::Present()
@@ -123,12 +297,23 @@ HRESULT Renderer::Present()
 
 void Renderer::Shutdown()
 {
+    // 文字のバックバッファ参照を DX11 資源より先に解放する。
+    m_TextRenderer.reset();
     if (m_Context)
     {
         m_Context->ClearState();
         m_Context->Flush();
     }
     m_RenderTarget.Reset();
+    m_DepthTarget.Reset();
+    m_MatrixBuffer.Reset();
+    for (auto& state : m_DepthStates) state.Reset();
+    for (auto& state : m_BlendStates) state.Reset();
+    for (auto& state : m_CullStates) state.Reset();
+    m_Sampler.Reset();
+    m_ClampSampler.Reset();
+    m_CameraPosition = {};
+    m_Matrices = {};
     m_SwapChain.Reset();
     m_Context.Reset();
     m_Device.Reset();

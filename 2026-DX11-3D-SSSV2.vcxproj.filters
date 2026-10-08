@@ -1,21 +1,32 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
   <ItemGroup>
     <Filter Include="src" />
+    <Filter Include="shader" />
+    <Filter Include="assets" />
+    <Filter Include="assets\model" />
+    <Filter Include="assets\model\cylinder" />
     <Filter Include="src\Core" />
     <Filter Include="src\Graphics" />
+    <Filter Include="src\Graphics\Text" />
+    <Filter Include="assets\font" />
     <Filter Include="src\Input" />
     <Filter Include="src\Scene" />
     <Filter Include="src\Object" />
+    <Filter Include="src\Object\Sprite" />
     <Filter Include="src\Collision" />
     <Filter Include="src\Debug" />
     <Filter Include="src\File" />
+    <Filter Include="src\Resource" />
+    <Filter Include="src\Audio" />
     <Filter Include="third_party" />
     <Filter Include="third_party\imgui" />
     <Filter Include="third_party\nlohmann" />
     <Filter Include="third_party\DirectXTK" />
     <Filter Include="third_party\GameInput" />
     <Filter Include="third_party\assimp" />
+    <Filter Include="third_party\stb" />
+    <Filter Include="third_party\DirectXTex" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\main.cpp">
@@ -23,6 +34,9 @@
     </ClCompile>
     <ClCompile Include="src\Application.cpp">
       <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ResourceManager.cpp">
+      <Filter>src\Resource</Filter>
     </ClCompile>
     <ClCompile Include="src\Game.cpp">
       <Filter>src\Core</Filter>
@@ -56,6 +70,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\ResourceManager.h">
+      <Filter>src\Resource</Filter>
+    </ClInclude>
     <ClInclude Include="src\Game.h">
       <Filter>src\Core</Filter>
     </ClInclude>
@@ -164,7 +181,7 @@
     <ClInclude Include="src\ResultScene.h">
       <Filter>src\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="src\GameObjectBase.h">
+    <ClInclude Include="src\ObjectBase.h">
       <Filter>src\Object</Filter>
     </ClInclude>
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h">
@@ -467,5 +484,190 @@
     <None Include="third_party\assimp\5.2.5\LICENSE">
       <Filter>third_party\assimp</Filter>
     </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="third_party\stb\stb_image.cpp">
+      <Filter>third_party\stb</Filter>
+    </ClCompile>
+    <ClInclude Include="third_party\stb\stb_image.h">
+      <Filter>third_party\stb</Filter>
+    </ClInclude>
+    <None Include="third_party\stb\LICENSE">
+      <Filter>third_party\stb</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\AssimpPerse.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\AssimpConverter.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\AssimpSceneReport.cpp">
+      <Filter>src\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Texture.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClInclude Include="src\AssimpPerse.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\AssimpConverter.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\AssimpSceneReport.h">
+      <Filter>src\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Texture.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\MaterialData.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Vertex3D.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClCompile Include="third_party\DirectXTex\DDSTextureLoader11.cpp">
+      <Filter>third_party\DirectXTex</Filter>
+    </ClCompile>
+    <ClInclude Include="third_party\DirectXTex\DDSTextureLoader11.h">
+      <Filter>third_party\DirectXTex</Filter>
+    </ClInclude>
+    <None Include="third_party\DirectXTex\LICENSE">
+      <Filter>third_party\DirectXTex</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\TextureSource.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ModelData.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ModelMaterial.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClCompile Include="src\ModelMaterial.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\Camera.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Shader.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\StaticModel.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClInclude Include="src\Camera.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Shader.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\StaticModel.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ShaderSlots.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Transform.h">
+      <Filter>src\Object</Filter>
+    </ClInclude>
+    <ClCompile Include="src\TestModelObj.cpp">
+      <Filter>src\Object</Filter>
+    </ClCompile>
+    <ClInclude Include="src\TestModelObj.h">
+      <Filter>src\Object</Filter>
+    </ClInclude>
+    <ClCompile Include="src\GameScene.cpp">
+      <Filter>src\Scene</Filter>
+    </ClCompile>
+    <None Include="assets\model\cylinder\cylinder.obj">
+      <Filter>assets\model\cylinder</Filter>
+    </None>
+    <None Include="assets\model\cylinder\cylinder.mtl">
+      <Filter>assets\model\cylinder</Filter>
+    </None>
+    <None Include="assets\model\cylinder\grass.jpg">
+      <Filter>assets\model\cylinder</Filter>
+    </None>
+    <None Include="assets\model\cylinder\gravel.jpg">
+      <Filter>assets\model\cylinder</Filter>
+    </None>
+    <FxCompile Include="shader\StaticModelVS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\StaticModelPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\Animation2D.cpp">
+      <Filter>src\Object\Sprite</Filter>
+    </ClCompile>
+    <ClInclude Include="src\Animation2D.h">
+      <Filter>src\Object\Sprite</Filter>
+    </ClInclude>
+    <ClCompile Include="src\SpriteBase.cpp">
+      <Filter>src\Object\Sprite</Filter>
+    </ClCompile>
+    <ClInclude Include="src\SpriteBase.h">
+      <Filter>src\Object\Sprite</Filter>
+    </ClInclude>
+    <ClCompile Include="src\SpriteUI.cpp">
+      <Filter>src\Object\Sprite</Filter>
+    </ClCompile>
+    <ClInclude Include="src\SpriteUI.h">
+      <Filter>src\Object\Sprite</Filter>
+    </ClInclude>
+    <ClCompile Include="src\SpriteBillboard.cpp">
+      <Filter>src\Object\Sprite</Filter>
+    </ClCompile>
+    <ClInclude Include="src\SpriteBillboard.h">
+      <Filter>src\Object\Sprite</Filter>
+    </ClInclude>
+    <FxCompile Include="shader\SpriteVS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\SpritePS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\TextRenderer.cpp">
+      <Filter>src\Graphics\Text</Filter>
+    </ClCompile>
+    <ClInclude Include="src\TextRenderer.h">
+      <Filter>src\Graphics\Text</Filter>
+    </ClInclude>
+    <None Include="assets\font\NotoSansJP-Regular.otf">
+      <Filter>assets\font</Filter>
+    </None>
+    <None Include="assets\font\NotoSansJP-Bold.otf">
+      <Filter>assets\font</Filter>
+    </None>
+    <None Include="assets\font\MelodyLine-free.otf">
+      <Filter>assets\font</Filter>
+    </None>
+    <None Include="assets\font\OFL.txt">
+      <Filter>assets\font</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\SoundData.cpp">
+      <Filter>src\Audio</Filter>
+    </ClCompile>
+    <ClCompile Include="src\SoundManager.cpp">
+      <Filter>src\Audio</Filter>
+    </ClCompile>
+    <ClInclude Include="src\SoundData.h">
+      <Filter>src\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\SoundManager.h">
+      <Filter>src\Audio</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

@@ -4,7 +4,7 @@
 #include "Collider.h"
 
 class GameObjectCollection;
-class GameObjectBase;
+class ObjectBase;
 
 // SceneBase 内の Collider を収集し、幾何判定と通知を行う。
 class CollisionSystem final
@@ -15,12 +15,12 @@ public:
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
     void Update();
-    std::vector<GameObjectBase*> Overlap(const Collider& collider, const GameObjectBase* ignored = nullptr) const;
+    std::vector<ObjectBase*> Overlap(const Collider& collider, const ObjectBase* ignored = nullptr) const;
 
 private:
     struct Entry
     {
-        GameObjectBase* Owner;
+        ObjectBase* Owner;
         Collider Shape;
     };
     std::vector<Entry> CollectColliders() const;

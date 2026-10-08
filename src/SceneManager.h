@@ -21,7 +21,7 @@ public:
 private:
     friend class Game;
     SceneManager() = default;
-    void ApplyPendingScene();
+    bool ApplyPendingScene(std::string& error);
     void Shutdown();
     std::unique_ptr<SceneBase> m_CurrentScene;
     std::unique_ptr<SceneBase> m_PendingScene;

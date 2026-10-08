@@ -1,0 +1,60 @@
+﻿#pragma once
+
+#include <array>
+#include <memory>
+#include <string>
+#include <d3d11.h>
+#include <wrl/client.h>
+
+#include "ObjectBase.h"
+#include "Animation2D.h"
+#include "Vertex3D.h"
+
+class Texture;
+class Shader;
+
+// 画像、見た目、スプライトシートアニメーションを共用する抽象基底。
+// 座標系、投影、カメラへの向きは派生クラスが決める。
+class SpriteBase : public ObjectBase
+{
+public:
+    bool Initialize(const std::string& texturePath, std::string& error);
+    // ColorSRGB で読み込んだ共有画像を受け取る。
+    bool Initialize(const std::shared_ptr<Texture>& texture, std::string& error);
+    void SetTexture(const std::shared_ptr<Texture>& texture) { m_Texture = texture; }
+    bool SetSize(const DirectX::SimpleMath::Vector2& size);
+    // UV は 0～1。指定した範囲の中を Animation2D がさらに分割する。
+    bool SetUV(const DirectX::SimpleMath::Vector2& position, const DirectX::SimpleMath::Vector2& size);
+    // 0,0 は左上、0.5,0.5 は中心。Transform の位置にこの点を合わせる。
+    bool SetPivot(const DirectX::SimpleMath::Vector2& pivot);
+    bool SetColor(const DirectX::SimpleMath::Color& color);
+    void SetFlipX(bool flip) { m_FlipX = flip; }
+    void SetFlipY(bool flip) { m_FlipY = flip; }
+    void SetVisible(bool visible) { m_Visible = visible; }
+    const DirectX::SimpleMath::Vector2& GetSize() const { return m_Size; }
+    Animation2D& GetAnimation2D() { return m_Animation2D; }
+    const Animation2D& GetAnimation2D() const { return m_Animation2D; }
+
+    void Update(float deltaTime) override;
+    void Draw() override = 0;
+
+protected:
+    SpriteBase() = default;
+    void DrawQuad(const DirectX::SimpleMath::Matrix& world);
+
+private:
+    std::shared_ptr<Texture> m_Texture;
+    std::shared_ptr<Shader> m_Shader;
+    std::array<Vertex3D, 4> m_Vertices{};
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;
+    // 初期サイズは 1×1。UI はピクセル、Billboard はワールド単位で指定する。
+    DirectX::SimpleMath::Vector2 m_Size{1.0f, 1.0f};
+    DirectX::SimpleMath::Vector2 m_UvPosition{0.0f, 0.0f};
+    DirectX::SimpleMath::Vector2 m_UvSize{1.0f, 1.0f};
+    DirectX::SimpleMath::Vector2 m_Pivot{0.5f, 0.5f};
+    DirectX::SimpleMath::Color m_Color{1.0f, 1.0f, 1.0f, 1.0f};
+    Animation2D m_Animation2D;
+    bool m_FlipX = false;
+    bool m_FlipY = false;
+    bool m_Visible = true;
+};

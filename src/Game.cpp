@@ -6,6 +6,8 @@
 #include "Renderer.h"
 #include "InputManager.h"
 #include "SceneManager.h"
+#include "ResourceManager.h"
+#include "SoundManager.h"
 
 std::shared_ptr<Game> Game::GetInstance()
 {
@@ -14,7 +16,8 @@ std::shared_ptr<Game> Game::GetInstance()
 }
 
 Game::Game() : m_Renderer(Renderer::GetInstance()), m_DebugManager(DebugManager::GetInstance()),
-    m_InputManager(InputManager::GetInstance()), m_SceneManager(SceneManager::GetInstance())
+    m_InputManager(InputManager::GetInstance()), m_SceneManager(SceneManager::GetInstance()),
+    m_ResourceManager(ResourceManager::GetInstance()), m_SoundManager(SoundManager::GetInstance())
 {
 }
 
@@ -26,11 +29,19 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     const HRESULT inputResult = m_InputManager->Initialize();
     if (FAILED(inputResult))
         return inputResult;
+    const HRESULT soundResult = m_SoundManager->Initialize();
+    if (FAILED(soundResult))
+        return soundResult;
     m_InputManager->SetActive(GetForegroundWindow() == window);
     if (!m_DebugManager->Initialize(window, m_Renderer->GetDevice(), m_Renderer->GetContext()))
         return E_FAIL;
     m_SceneManager->ChangeScene(SceneName::TITLE);
-    m_SceneManager->ApplyPendingScene();
+    std::string sceneError;
+    if (!m_SceneManager->ApplyPendingScene(sceneError))
+    {
+        OutputDebugStringA((sceneError + "\n").c_str());
+        return E_FAIL;
+    }
     return S_OK;
 }
 
@@ -41,7 +52,9 @@ void Game::Update(float deltaTime)
     m_InputManager->Update();
     if (m_InputManager->IsKeyPressed(VK_F3))
         m_DebugManager->TogglePerformance();
-    m_SceneManager->ApplyPendingScene();
+    std::string sceneError;
+    if (!m_SceneManager->ApplyPendingScene(sceneError))
+        OutputDebugStringA((sceneError + "\n").c_str());
     // 押したフレームだけ予約し、長押しでは連続して場面を切り替えない。
     if (m_InputManager->IsKeyPressed('0'))
         m_SceneManager->ChangeToNextScene();
@@ -61,15 +74,35 @@ void Game::Update(float deltaTime)
 HRESULT Game::Draw()
 {
     const auto start = std::chrono::steady_clock::now();
-    const HRESULT drawResult = m_Renderer->Draw();
+    const HRESULT drawResult = m_Renderer->BeginFrame();
     if (FAILED(drawResult))
         return drawResult;
     if (SceneBase* scene = m_SceneManager->GetCurrentScene())
     {
+        const auto& camera = scene->GetCamera();
+        auto& objects = scene->GetGameObjectCollection();
+        m_Renderer->SetCamera(camera);
         scene->Draw();
-        scene->GetGameObjectCollection().Draw();
-        scene->GetGameObjectCollection().EndFrame();
+        objects.Draw(RenderLayer::World3D, camera);
+        // 半透明の 3D 物件は場面の深度を読み取り、深度には書き込まない。
+        m_Renderer->SetCamera(camera);
+        m_Renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
+        m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
+        m_Renderer->SetCullMode(D3D11_CULL_NONE);
+        m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
+        objects.Draw(RenderLayer::WorldTransparent, camera);
+        // UI は画面座標で最後に描き、3D の深度には影響されない。
+        m_Renderer->SetProjection2D();
+        m_Renderer->SetDepthMode(Renderer::DepthMode::Disabled);
+        m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
+        m_Renderer->SetCullMode(D3D11_CULL_NONE);
+        m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
+        objects.Draw(RenderLayer::UI, camera);
+        objects.EndFrame();
     }
+    const HRESULT textResult = m_Renderer->DrawText();
+    if (FAILED(textResult))
+        return textResult;
     const SceneBase* scene = m_SceneManager->GetCurrentScene();
     m_DebugManager->Draw(m_Renderer->GetWidth(), m_Renderer->GetHeight(), m_Renderer->GetAdapterName(),
         scene ? GetSceneNameText(scene->GetName()) : "NONE");
@@ -91,7 +124,11 @@ HRESULT Game::Resize(UINT width, UINT height)
 void Game::Shutdown()
 {
     m_SceneManager->Shutdown();
+    // Voice を終了してから共有 WAV データのキャッシュを解放する。
+    m_SoundManager->Shutdown();
     m_DebugManager->Shutdown();
     m_InputManager->Shutdown();
+    // 場面内の物件を破棄し、GPU が有効な間に共有リソースを解放する。
+    m_ResourceManager->Shutdown();
     m_Renderer->Shutdown();
 }

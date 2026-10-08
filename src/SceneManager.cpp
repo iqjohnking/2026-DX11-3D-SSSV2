@@ -50,10 +50,19 @@ void SceneManager::ChangeToNextScene()
     case SceneName::RESULT: ChangeScene(SceneName::TITLE); return;
     }
 }
-void SceneManager::ApplyPendingScene()
+bool SceneManager::ApplyPendingScene(std::string& error)
 {
-    if (m_PendingScene)
-        m_CurrentScene = std::move(m_PendingScene);
+    error.clear();
+    if (!m_PendingScene)
+        return true;
+    // 新しい場面の初期化が失敗した場合、現在の場面を維持する。
+    if (!m_PendingScene->Initialize(error))
+    {
+        m_PendingScene.reset();
+        return false;
+    }
+    m_CurrentScene = std::move(m_PendingScene);
+    return true;
 }
 void SceneManager::Shutdown()
 {
