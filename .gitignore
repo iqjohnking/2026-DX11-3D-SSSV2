@@ -6,6 +6,6 @@
 *.suo
 
 AGENTS.md
-[Rr][Ee][Aa][Dd][Mm][Ee]*
+/README.md
 /.ai/
 /.codex/
