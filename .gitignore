@@ -4,3 +4,8 @@
 /build/
 *.user
 *.suo
+
+AGENTS.md
+[Rr][Ee][Aa][Dd][Mm][Ee]*
+/.ai/
+/.codex/
