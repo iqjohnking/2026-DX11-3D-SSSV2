@@ -1,0 +1,243 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{266C409C-3A19-4D96-88F3-7F7C2CE314A0}</ProjectGuid>
+    <RootNamespace>DX11SSSV2</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>2026-DX11-3D-SSSV2</TargetName>
+    <AssimpLibraryName>assimp-vc143-mt</AssimpLibraryName>
+    <AssimpLibraryName Condition="'$(Configuration)'=='Debug'">assimp-vc143-mtd</AssimpLibraryName>
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalIncludeDirectories>$(ProjectDir)third_party\assimp\5.2.5\include;$(ProjectDir)third_party\DirectXTK;$(ProjectDir)third_party;$(ProjectDir)third_party\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalLibraryDirectories>$(ProjectDir)third_party\assimp\5.2.5\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalDependencies>$(AssimpLibraryName).lib;d3d11.lib;dxgi.lib;user32.lib;imm32.lib;dwmapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <Optimization>MaxSpeed</Optimization>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\Application.cpp" />
+    <ClCompile Include="src\Game.cpp" />
+    <ClCompile Include="src\Renderer.cpp" />
+    <ClCompile Include="src\DebugManager.cpp" />
+    <ClCompile Include="src\JsonFile.cpp" />
+    <ClCompile Include="third_party\imgui\imgui.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_impl_dx11.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_impl_win32.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Game.h" />
+    <ClInclude Include="src\Application.h" />
+    <ClInclude Include="src\Renderer.h" />
+    <ClInclude Include="src\DebugManager.h" />
+    <ClInclude Include="src\JsonFile.h" />
+    <ClInclude Include="third_party\imgui\imconfig.h" />
+    <ClInclude Include="third_party\imgui\imgui.h" />
+    <ClInclude Include="third_party\imgui\imgui_impl_dx11.h" />
+    <ClInclude Include="third_party\imgui\imgui_impl_win32.h" />
+    <ClInclude Include="third_party\imgui\imgui_internal.h" />
+    <ClInclude Include="third_party\imgui\imstb_rectpack.h" />
+    <ClInclude Include="third_party\imgui\imstb_textedit.h" />
+    <ClInclude Include="third_party\imgui\imstb_truetype.h" />
+    <ClInclude Include="third_party\nlohmann\json.hpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="third_party\imgui\LICENSE.txt" />
+    <None Include="third_party\nlohmann\LICENSE.MIT" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\InputManager.cpp" />
+    <ClCompile Include="src\GameObjectCollection.cpp" />
+    <ClCompile Include="src\CollisionSystem.cpp" />
+    <ClCompile Include="src\SceneManager.cpp" />
+    <ClCompile Include="src\Collider.cpp" />
+    <ClCompile Include="src\CollisionGeometry.cpp" />
+    <ClCompile Include="third_party\DirectXTK\SimpleMath.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\InputManager.h" />
+    <ClInclude Include="src\GameObjectCollection.h" />
+    <ClInclude Include="src\CollisionSystem.h" />
+    <ClInclude Include="src\SceneManager.h" />
+    <ClInclude Include="src\Collider.h" />
+    <ClInclude Include="src\CollisionGeometry.h" />
+    <ClInclude Include="src\SceneBase.h" />
+    <ClInclude Include="src\TitleScene.h" />
+    <ClInclude Include="src\SceneName.h" />
+    <ClInclude Include="src\GameScene.h" />
+    <ClInclude Include="src\ResultScene.h" />
+    <ClInclude Include="src\GameObjectBase.h" />
+    <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
+    <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="third_party\DirectXTK\LICENSE" />
+    <None Include="packages.config" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\aabb.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ai_assert.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\anim.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\AssertHandler.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Base64.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\BaseImporter.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Bitmap.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\BlobIOSystem.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ByteSwapper.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\camera.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\cexport.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\cfileio.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\cimport.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ColladaMetaData.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\color4.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\color4.inl" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\commonMetaData.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Compiler\poppack1.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Compiler\pstdint.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Compiler\pushpack1.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\config.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\CreateAnimMesh.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\DefaultIOStream.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\DefaultIOSystem.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\DefaultLogger.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\defs.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Exceptional.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Exporter.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\fast_atof.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\GenericProperty.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\GltfMaterial.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Hash.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Importer.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\importerdesc.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\IOStream.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\IOStreamBuffer.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\IOSystem.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\light.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\LineSplitter.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\LogAux.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Logger.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\LogStream.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\material.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\material.inl" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\MathFunctions.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\matrix3x3.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\matrix3x3.inl" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\matrix4x4.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\matrix4x4.inl" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\MemoryIOWrapper.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\mesh.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\metadata.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\NullLogger.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ObjMaterial.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ParsingUtils.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\pbrmaterial.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\postprocess.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Profiler.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ProgressHandler.hpp" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\qnan.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\quaternion.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\quaternion.inl" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\RemoveComments.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\scene.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SceneCombiner.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SGSpatialSort.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SkeletonMeshBuilder.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SmallVector.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SmoothingGroups.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SmoothingGroups.inl" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SpatialSort.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StandardShapes.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StreamReader.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StreamWriter.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StringComparison.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StringUtils.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Subdivision.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\texture.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\TinyFormatter.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\types.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\vector2.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\vector2.inl" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\vector3.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\vector3.inl" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\version.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Vertex.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\XmlParser.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\XMLTools.h" />
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ZipArchiveIOSystem.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="third_party\assimp\5.2.5\bin\assimp-vc143-mt.dll" />
+    <None Include="third_party\assimp\5.2.5\bin\assimp-vc143-mtd.dll" />
+    <None Include="third_party\assimp\5.2.5\lib\assimp-vc143-mt.lib" />
+    <None Include="third_party\assimp\5.2.5\lib\assimp-vc143-mtd.lib" />
+    <None Include="third_party\assimp\5.2.5\LICENSE" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Import Project="packages\Microsoft.GameInput.3.5.283\build\native\targets\Microsoft.GameInput.targets" Condition="Exists('packages\Microsoft.GameInput.3.5.283\build\native\targets\Microsoft.GameInput.targets')" />
+  <Target Name="EnsureGameInputPackage" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('packages\Microsoft.GameInput.3.5.283\build\native\targets\Microsoft.GameInput.targets')" Text="Restore Microsoft.GameInput 3.5.283 using Visual Studio NuGet package restore." />
+  </Target>
+  <Target Name="CopyAssimpRuntime" AfterTargets="Build">
+    <Copy SourceFiles="$(ProjectDir)third_party\assimp\5.2.5\bin\$(AssimpLibraryName).dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

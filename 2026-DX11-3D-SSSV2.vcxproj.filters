@@ -1,0 +1,471 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
+  <ItemGroup>
+    <Filter Include="src" />
+    <Filter Include="src\Core" />
+    <Filter Include="src\Graphics" />
+    <Filter Include="src\Input" />
+    <Filter Include="src\Scene" />
+    <Filter Include="src\Object" />
+    <Filter Include="src\Collision" />
+    <Filter Include="src\Debug" />
+    <Filter Include="src\File" />
+    <Filter Include="third_party" />
+    <Filter Include="third_party\imgui" />
+    <Filter Include="third_party\nlohmann" />
+    <Filter Include="third_party\DirectXTK" />
+    <Filter Include="third_party\GameInput" />
+    <Filter Include="third_party\assimp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Application.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Game.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Renderer.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
+    <ClCompile Include="src\DebugManager.cpp">
+      <Filter>src\Debug</Filter>
+    </ClCompile>
+    <ClCompile Include="src\JsonFile.cpp">
+      <Filter>src\File</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui.cpp">
+      <Filter>third_party\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp">
+      <Filter>third_party\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_impl_dx11.cpp">
+      <Filter>third_party\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_impl_win32.cpp">
+      <Filter>third_party\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp">
+      <Filter>third_party\imgui</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp">
+      <Filter>third_party\imgui</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Game.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Application.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Renderer.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\DebugManager.h">
+      <Filter>src\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="src\JsonFile.h">
+      <Filter>src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imconfig.h">
+      <Filter>third_party\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imgui.h">
+      <Filter>third_party\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imgui_impl_dx11.h">
+      <Filter>third_party\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imgui_impl_win32.h">
+      <Filter>third_party\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imgui_internal.h">
+      <Filter>third_party\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imstb_rectpack.h">
+      <Filter>third_party\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imstb_textedit.h">
+      <Filter>third_party\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\imgui\imstb_truetype.h">
+      <Filter>third_party\imgui</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\nlohmann\json.hpp">
+      <Filter>third_party\nlohmann</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="third_party\imgui\LICENSE.txt">
+      <Filter>third_party\imgui</Filter>
+    </None>
+    <None Include="third_party\nlohmann\LICENSE.MIT">
+      <Filter>third_party\nlohmann</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\InputManager.cpp">
+      <Filter>src\Input</Filter>
+    </ClCompile>
+    <ClCompile Include="src\GameObjectCollection.cpp">
+      <Filter>src\Object</Filter>
+    </ClCompile>
+    <ClCompile Include="src\CollisionSystem.cpp">
+      <Filter>src\Collision</Filter>
+    </ClCompile>
+    <ClCompile Include="src\SceneManager.cpp">
+      <Filter>src\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Collider.cpp">
+      <Filter>src\Collision</Filter>
+    </ClCompile>
+    <ClCompile Include="src\CollisionGeometry.cpp">
+      <Filter>src\Collision</Filter>
+    </ClCompile>
+    <ClCompile Include="third_party\DirectXTK\SimpleMath.cpp">
+      <Filter>third_party\DirectXTK</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\InputManager.h">
+      <Filter>src\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="src\GameObjectCollection.h">
+      <Filter>src\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="src\CollisionSystem.h">
+      <Filter>src\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="src\SceneManager.h">
+      <Filter>src\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Collider.h">
+      <Filter>src\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="src\CollisionGeometry.h">
+      <Filter>src\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="src\SceneBase.h">
+      <Filter>src\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="src\TitleScene.h">
+      <Filter>src\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="src\SceneName.h">
+      <Filter>src\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="src\GameScene.h">
+      <Filter>src\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ResultScene.h">
+      <Filter>src\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="src\GameObjectBase.h">
+      <Filter>src\Object</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\DirectXTK\SimpleMath.h">
+      <Filter>third_party\DirectXTK</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\DirectXTK\SimpleMath.inl">
+      <Filter>third_party\DirectXTK</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="third_party\DirectXTK\LICENSE">
+      <Filter>third_party\DirectXTK</Filter>
+    </None>
+    <None Include="packages.config">
+      <Filter>third_party\GameInput</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\aabb.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ai_assert.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\anim.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\AssertHandler.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Base64.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\BaseImporter.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Bitmap.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\BlobIOSystem.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ByteSwapper.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\camera.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\cexport.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\cfileio.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\cimport.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ColladaMetaData.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\color4.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\color4.inl">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\commonMetaData.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Compiler\poppack1.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Compiler\pstdint.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Compiler\pushpack1.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\config.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\CreateAnimMesh.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\DefaultIOStream.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\DefaultIOSystem.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\DefaultLogger.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\defs.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Exceptional.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Exporter.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\fast_atof.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\GenericProperty.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\GltfMaterial.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Hash.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Importer.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\importerdesc.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\IOStream.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\IOStreamBuffer.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\IOSystem.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\light.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\LineSplitter.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\LogAux.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Logger.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\LogStream.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\material.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\material.inl">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\MathFunctions.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\matrix3x3.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\matrix3x3.inl">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\matrix4x4.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\matrix4x4.inl">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\MemoryIOWrapper.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\mesh.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\metadata.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\NullLogger.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ObjMaterial.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ParsingUtils.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\pbrmaterial.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\postprocess.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Profiler.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ProgressHandler.hpp">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\qnan.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\quaternion.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\quaternion.inl">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\RemoveComments.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\scene.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SceneCombiner.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SGSpatialSort.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SkeletonMeshBuilder.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SmallVector.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SmoothingGroups.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SmoothingGroups.inl">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\SpatialSort.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StandardShapes.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StreamReader.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StreamWriter.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StringComparison.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\StringUtils.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Subdivision.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\texture.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\TinyFormatter.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\types.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\vector2.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\vector2.inl">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\vector3.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\vector3.inl">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\version.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\Vertex.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\XmlParser.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\XMLTools.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+    <ClInclude Include="third_party\assimp\5.2.5\include\assimp\ZipArchiveIOSystem.h">
+      <Filter>third_party\assimp</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="third_party\assimp\5.2.5\bin\assimp-vc143-mt.dll">
+      <Filter>third_party\assimp</Filter>
+    </None>
+    <None Include="third_party\assimp\5.2.5\bin\assimp-vc143-mtd.dll">
+      <Filter>third_party\assimp</Filter>
+    </None>
+    <None Include="third_party\assimp\5.2.5\lib\assimp-vc143-mt.lib">
+      <Filter>third_party\assimp</Filter>
+    </None>
+    <None Include="third_party\assimp\5.2.5\lib\assimp-vc143-mtd.lib">
+      <Filter>third_party\assimp</Filter>
+    </None>
+    <None Include="third_party\assimp\5.2.5\LICENSE">
+      <Filter>third_party\assimp</Filter>
+    </None>
+  </ItemGroup>
+</Project>

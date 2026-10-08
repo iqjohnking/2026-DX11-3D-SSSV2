@@ -1,0 +1,33 @@
+﻿#pragma once
+
+#include <Windows.h>
+#include <memory>
+
+class Game;
+class DebugManager;
+class InputManager;
+
+// Windows の設定、メッセージ処理、主ループを担当する。
+class Application final
+{
+public:
+    int Run(HINSTANCE instance, int showCommand);
+
+private:
+    HWND CreateAppWindow(HINSTANCE instance);
+    int MainLoop();
+    bool ToggleFullscreen();
+    void UpdateWindowForDpi(const RECT& suggested);
+    void ReportFailure(const wchar_t* text);
+    LRESULT HandleMessage(UINT message, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+
+    HWND m_Window = nullptr;
+    RECT m_WindowedRectangle{};
+    bool m_Fullscreen = false;
+    bool m_ConfirmingClose = false;
+    bool m_ResetFrameClock = false;
+    std::shared_ptr<Game> m_Game;
+    std::shared_ptr<DebugManager> m_DebugManager;
+    std::shared_ptr<InputManager> m_InputManager;
+};

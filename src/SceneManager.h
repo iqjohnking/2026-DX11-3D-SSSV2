@@ -1,0 +1,28 @@
+﻿#pragma once
+
+#include <memory>
+#include "SceneBase.h"
+
+class Game;
+
+// 現在の SceneBase を所有し、ゲーム更新の境界で切り替える。
+class SceneManager final
+{
+public:
+    static std::shared_ptr<SceneManager> GetInstance();
+    SceneManager(const SceneManager&) = delete;
+    SceneManager& operator=(const SceneManager&) = delete;
+    void ChangeScene(std::unique_ptr<SceneBase> scene);
+    void ChangeScene(SceneName name);
+    // TITLE → GAME → RESULT → TITLE の順で、次の場面への切り替えを予約する。
+    void ChangeToNextScene();
+    SceneBase* GetCurrentScene() const { return m_CurrentScene.get(); }
+
+private:
+    friend class Game;
+    SceneManager() = default;
+    void ApplyPendingScene();
+    void Shutdown();
+    std::unique_ptr<SceneBase> m_CurrentScene;
+    std::unique_ptr<SceneBase> m_PendingScene;
+};
