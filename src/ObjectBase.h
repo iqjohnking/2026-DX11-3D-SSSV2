@@ -1,7 +1,10 @@
 ﻿#pragma once
 
+#include <algorithm>
+#include <atomic>
+#include <utility>
 #include <vector>
-#include "Collider.h"
+#include "CollisionEvent.h"
 #include "Transform.h"
 
 class GameObjectCollection;
@@ -9,7 +12,7 @@ class GameObjectCollection;
 // Game が投影と GPU 状態を切り替える描画順序。
 enum class RenderLayer { World3D, WorldTransparent, UI };
 
-// 各物件が振る舞いとワールド座標の Collider を持つ。
+// 各物件が振る舞いとワールド座標の Collider を所有する。
 class ObjectBase
 {
 public:
@@ -20,10 +23,20 @@ public:
     virtual void Update(float deltaTime) { (void)deltaTime; }
     virtual void Draw() {}
     virtual RenderLayer GetRenderLayer() const { return RenderLayer::World3D; }
-    // 判定結果だけを通知する。移動修正やダメージは派生物件が決める。
+    // 既存物件用。通常の Enter / Stay の既定処理から呼び出す。
     virtual void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)
     { (void)other; (void)ownCollider; (void)otherCollider; }
+    virtual void OnCollisionEnter(const CollisionEvent& event)
+    { if (event.Other) OnCollision(*event.Other, event.OwnCollider, event.OtherCollider); }
+    virtual void OnCollisionStay(const CollisionEvent& event)
+    { if (event.Other) OnCollision(*event.Other, event.OwnCollider, event.OtherCollider); }
+    virtual void OnCollisionExit(const CollisionEvent& event) { (void)event; }
+    // Trigger は接触通知専用。通常の衝突やダメージ処理へ自動転送しない。
+    virtual void OnTriggerEnter(const CollisionEvent& event) { (void)event; }
+    virtual void OnTriggerStay(const CollisionEvent& event) { (void)event; }
+    virtual void OnTriggerExit(const CollisionEvent& event) { (void)event; }
 
+    std::uint64_t GetId() const { return m_Id; }
     Transform& GetTransform() { return m_Transform; }
     const Transform& GetTransform() const { return m_Transform; }
     bool IsActive() const { return m_Active && !m_DestroyRequested; }
@@ -31,12 +44,32 @@ public:
     bool IsDestroyRequested() const { return m_DestroyRequested; }
     std::vector<Collider>& GetColliders() { return m_Colliders; }
     const std::vector<Collider>& GetColliders() const { return m_Colliders; }
+    // 参照は配列の変更で無効になり得るため、継続して識別する時は Id を保存する。
+    Collider& AddCollider(Collider collider)
+    { return m_Colliders.emplace_back(std::move(collider)); }
+    void RemoveCollider(ColliderId id)
+    { std::erase_if(m_Colliders, [id](const Collider& collider) { return collider.GetId() == id; }); }
+    Collider* FindCollider(ColliderId id)
+    {
+        for (auto& collider : m_Colliders)
+            if (collider.GetId() == id) return &collider;
+        return nullptr;
+    }
+    const Collider* FindCollider(ColliderId id) const
+    {
+        for (const auto& collider : m_Colliders)
+            if (collider.GetId() == id) return &collider;
+        return nullptr;
+    }
 
 protected:
     ObjectBase() = default;
 
 private:
     friend class GameObjectCollection;
+    // アドレスの再利用と区別するため、物件の寿命ごとに新しい Id を割り当てる。
+    inline static std::atomic<std::uint64_t> s_NextId{1};
+    const std::uint64_t m_Id = s_NextId.fetch_add(1, std::memory_order_relaxed);
     Transform m_Transform;
     std::vector<Collider> m_Colliders;
     bool m_Active = true;

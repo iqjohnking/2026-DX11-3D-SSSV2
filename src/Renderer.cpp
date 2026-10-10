@@ -69,10 +69,11 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
     description.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     description.SampleDesc.Count = 1;
     description.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    description.BufferCount = 2;
+    description.BufferCount = 1;
     description.OutputWindow = window;
     description.Windowed = TRUE;
-    description.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    // V1 と同じバックバッファ数と提示方式を使う。
+    description.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
     result = factory->CreateSwapChain(m_Device.Get(), &description, m_SwapChain.GetAddressOf());
     if (FAILED(result))
         return result;
@@ -237,10 +238,13 @@ HRESULT Renderer::Resize(UINT width, UINT height)
         return S_OK;
     if (width == m_Width && height == m_Height)
         return S_OK;
-    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
     // Direct2D も旧バックバッファを参照するため、ResizeBuffers より先に解放する。
     if (m_TextRenderer)
         m_TextRenderer->ReleaseRenderTarget();
+    // V1 と同じく、貼り付け中のテクスチャと描画先を外してから旧バッファを解放する。
+    ID3D11ShaderResourceView* nullResources[2] = { nullptr, nullptr };
+    m_Context->PSSetShaderResources(0, 2, nullResources);
+    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
     m_RenderTarget.Reset();
     m_DepthTarget.Reset();
     const HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);

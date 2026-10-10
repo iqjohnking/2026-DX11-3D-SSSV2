@@ -1,0 +1,21 @@
+﻿#include "StagePlatform.h"
+
+using namespace DirectX::SimpleMath;
+
+StagePlatform::StagePlatform(float width, float height, float depth)
+    : StageTerrainBase(Color(0.6f, 0.75f, 0.95f, 1.0f)),
+      m_Width(PositiveDimension(width)), m_Height(PositiveDimension(height)), m_Depth(PositiveDimension(depth))
+{
+    m_Mesh.Create(m_Width, m_Height, m_Depth);
+}
+
+void StagePlatform::UpdateCollision()
+{
+    auto* collider = GetTerrainCollider();
+    if (!collider)
+        return;
+    const auto& transform = GetTransform();
+    const Vector3 size = Vector3(m_Width, m_Height, m_Depth) * transform.GetScale();
+    collider->type = ColliderType::OBB;
+    collider->obb = SetOBB(transform.GetRotation(), transform.GetPosition(), size.x, size.y, size.z);
+}

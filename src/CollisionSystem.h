@@ -1,12 +1,29 @@
 ﻿#pragma once
 
+#include <cstdint>
 #include <vector>
 #include "Collider.h"
 
 class GameObjectCollection;
 class ObjectBase;
 
-// SceneBase 内の Collider を収集し、幾何判定と通知を行う。
+// 最新の判定結果。所有権や物件ポインターを保存せず、Id と形状の写しを持つ。
+// ShapeA/B は形状の写し。元 Collider の識別には ColliderA/B を使う。
+struct CollisionPair
+{
+    std::uint64_t ObjectA;
+    std::uint64_t ObjectB;
+    ColliderId ColliderA;
+    ColliderId ColliderB;
+    Collider ShapeA;
+    Collider ShapeB;
+    bool Trigger;
+    // 一方の回呼で無効化されても、未通知側に Stay を送らないための履歴。
+    bool NotifiedA = false;
+    bool NotifiedB = false;
+};
+
+// SceneBase ごとに Collider を自動収集し、判定と Enter / Stay / Exit を通知する。
 class CollisionSystem final
 {
 public:
@@ -15,14 +32,23 @@ public:
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
     void Update();
-    std::vector<ObjectBase*> Overlap(const Collider& collider, const ObjectBase* ignored = nullptr) const;
+    // 通常の検索は Trigger も含む。移動用の検索では false を指定する。
+    std::vector<ObjectBase*> Overlap(const Collider& collider, const ObjectBase* ignored = nullptr,
+                                    bool includeTriggers = true) const;
+    const std::vector<CollisionPair>& GetCollisionPairs() const { return m_Pairs; }
 
 private:
+    enum class EventType { Enter, Stay, Exit };
     struct Entry
     {
-        ObjectBase* Owner;
+        std::uint64_t Object;
+        ColliderId Id;
         Collider Shape;
     };
     std::vector<Entry> CollectColliders() const;
+    bool IsCurrentPairEnabled(const CollisionPair& pair) const;
+    void Notify(CollisionPair& pair, EventType event);
     GameObjectCollection& m_Objects;
+    std::vector<CollisionPair> m_Pairs;
+    bool m_Updating = false;
 };

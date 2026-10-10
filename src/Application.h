@@ -18,7 +18,7 @@ private:
     int MainLoop();
     bool ToggleFullscreen();
     void UpdateWindowForDpi(const RECT& suggested);
-    void ReportFailure(const wchar_t* text);
+    void ReportFailure(const wchar_t* text, HRESULT error = E_FAIL);
     LRESULT HandleMessage(UINT message, WPARAM wParam, LPARAM lParam);
     static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -27,6 +27,7 @@ private:
     bool m_Fullscreen = false;
     bool m_ConfirmingClose = false;
     bool m_ResetFrameClock = false;
+    bool m_Failed = false;
     std::shared_ptr<Game> m_Game;
     std::shared_ptr<DebugManager> m_DebugManager;
     std::shared_ptr<InputManager> m_InputManager;

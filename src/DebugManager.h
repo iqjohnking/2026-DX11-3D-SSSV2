@@ -6,6 +6,9 @@
 #include <memory>
 #include <string>
 
+class Camera;
+class GameObjectCollection;
+
 // すべて CPU 側の計測値。GPU の実行時間は含まない。
 struct FramePerformance
 {
@@ -15,7 +18,7 @@ struct FramePerformance
     float PresentMilliseconds = 0.0f;
 };
 
-// ImGui の初期化、性能表示、表示設定の保存を担当する。
+// ImGui の初期化、性能・Collider 表示、表示設定の保存を担当する。
 class DebugManager final
 {
 public:
@@ -30,6 +33,8 @@ public:
     void Draw(UINT width, UINT height, const std::string& adapterName, const char* sceneName);
     void SetPerformance(const FramePerformance& performance);
     void TogglePerformance();
+    void ToggleColliders();
+    void DrawColliders(const GameObjectCollection& objects, const Camera& camera, UINT width, UINT height);
     void Shutdown();
 
 private:
@@ -39,6 +44,7 @@ private:
 
     bool m_Initialized = false;
     bool m_ShowPerformance = true;
+    bool m_ShowColliders = false;
     bool m_CanSaveSettings = true;
     std::filesystem::path m_SettingsPath;
     FramePerformance m_Performance{};

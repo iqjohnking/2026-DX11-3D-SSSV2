@@ -19,6 +19,8 @@ public:
     // 所有権を受け取り、次のフレーム開始時に有効化する。
     ObjectBase& Add(std::unique_ptr<ObjectBase> object);
     void Remove(ObjectBase& object);
+    // 登録済み物件を Id で探す。削除後は nullptr。返すポインターは借用する。
+    ObjectBase* FindObject(std::uint64_t id) const;
     std::span<const std::unique_ptr<ObjectBase>> GetObjects() const { return m_Objects; }
     void Update(float deltaTime);
     void Draw(RenderLayer layer, const Camera& camera);

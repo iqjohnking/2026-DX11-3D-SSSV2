@@ -1,0 +1,24 @@
+﻿#pragma once
+
+#include <d3d11.h>
+#include <wrl/client.h>
+#include <string>
+#include <vector>
+
+#include "Vertex3D.h"
+
+// 一つのメッシュの GPU バッファを所有し、頂点とインデックスを使って描画する。
+// 材質、画像、Shader、World 行列の設定は呼び出し側が担当する。
+class MeshRenderer final
+{
+public:
+    bool Create(const std::vector<Vertex3D>& vertices, const std::vector<unsigned int>& indices,
+                std::string& error);
+    void Draw() const;
+    bool IsValid() const { return m_VertexBuffer && m_IndexBuffer && m_IndexCount != 0; }
+
+private:
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_IndexBuffer;
+    UINT m_IndexCount = 0;
+};

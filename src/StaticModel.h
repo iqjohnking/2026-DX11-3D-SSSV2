@@ -7,8 +7,10 @@
 
 #include "ModelData.h"
 #include "ModelMaterial.h"
+#include "MeshRenderer.h"
 
-// 静的モデルの GPU バッファと材質を所有する。Shader と World 行列は物件から受け取る。
+// 静的モデルのメッシュ、材質、共有画像を保持し、各メッシュの描画を順に呼び出す。
+// GPU の頂点・インデックスバッファは MeshRenderer が管理する。
 class StaticModel final
 {
 public:
@@ -21,9 +23,7 @@ public:
 private:
     struct Mesh
     {
-        Microsoft::WRL::ComPtr<ID3D11Buffer> Vertices;
-        Microsoft::WRL::ComPtr<ID3D11Buffer> Indices;
-        UINT IndexCount = 0;
+        MeshRenderer Renderer;
         unsigned int MaterialIndex = 0;
     };
     std::vector<Mesh> m_Meshes;

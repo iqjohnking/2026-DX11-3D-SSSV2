@@ -1,6 +1,47 @@
 ﻿#include "Collider.h"
 
 #include <utility>
+#include <atomic>
+
+ColliderId Collider::NextId()
+{
+    static std::atomic<ColliderId> next{1};
+    return next.fetch_add(1, std::memory_order_relaxed);
+}
+
+Collider::Collider() : m_Id(NextId()) {}
+Collider::Collider(const Collider& other) : Collider() { *this = other; }
+Collider::Collider(Collider&& other) noexcept : Collider() { *this = std::move(other); }
+
+Collider& Collider::operator=(const Collider& other)
+{
+    // 形状の上書きでは、更新先の Collider Id を維持する。
+    type = other.type;
+    kind = other.kind;
+    Enabled = other.Enabled;
+    Trigger = other.Trigger;
+    segment = other.segment;
+    plane = other.plane;
+    planeSize = other.planeSize;
+    sphere = other.sphere;
+    capsule = other.capsule;
+    cylinder = other.cylinder;
+    aabb = other.aabb;
+    obb = other.obb;
+    ramp = other.ramp;
+    quad = other.quad;
+    return *this;
+}
+
+Collider& Collider::operator=(Collider&& other) noexcept
+{
+    if (this != &other)
+    {
+        *this = static_cast<const Collider&>(other);
+        m_Id = std::exchange(other.m_Id, NextId());
+    }
+    return *this;
+}
 
 bool CheckCollision(const Collider& first, const Collider& second)
 {

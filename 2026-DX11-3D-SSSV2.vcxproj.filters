@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
   <ItemGroup>
     <Filter Include="src" />
@@ -8,11 +8,17 @@
     <Filter Include="assets\model\cylinder" />
     <Filter Include="src\Core" />
     <Filter Include="src\Graphics" />
+    <Filter Include="src\Graphics\Mesh" />
     <Filter Include="src\Graphics\Text" />
     <Filter Include="assets\font" />
     <Filter Include="src\Input" />
     <Filter Include="src\Scene" />
     <Filter Include="src\Object" />
+    <Filter Include="src\Object\Character" />
+    <Filter Include="src\Object\Character\Lucian" />
+    <Filter Include="src\Object\Terrain" />
+    <Filter Include="src\Object\Projectile" />
+    <Filter Include="src\Object\Text" />
     <Filter Include="src\Object\Sprite" />
     <Filter Include="src\Collision" />
     <Filter Include="src\Debug" />
@@ -561,6 +567,9 @@
     <ClCompile Include="src\StaticModel.cpp">
       <Filter>src\Graphics</Filter>
     </ClCompile>
+    <ClCompile Include="src\MeshRenderer.cpp">
+      <Filter>src\Graphics</Filter>
+    </ClCompile>
     <ClInclude Include="src\Camera.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
@@ -568,6 +577,9 @@
       <Filter>src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="src\StaticModel.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\MeshRenderer.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="src\ShaderSlots.h">
@@ -669,5 +681,139 @@
     <ClInclude Include="src\SoundManager.h">
       <Filter>src\Audio</Filter>
     </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\CharacterBase.cpp">
+      <Filter>src\Object\Character</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\CharacterBase.h">
+      <Filter>src\Object\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PlayableCharacterBase.h">
+      <Filter>src\Object\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="src\NPCBase.h">
+      <Filter>src\Object\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="src\EnemyBase.h">
+      <Filter>src\Object\Character</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\StageTerrainBase.cpp">
+      <Filter>src\Object\Terrain</Filter>
+    </ClCompile>
+    <ClInclude Include="src\StageTerrainBase.h">
+      <Filter>src\Object\Terrain</Filter>
+    </ClInclude>
+    <ClCompile Include="src\ProjectileBase.cpp">
+      <Filter>src\Object\Projectile</Filter>
+    </ClCompile>
+    <ClInclude Include="src\ProjectileBase.h">
+      <Filter>src\Object\Projectile</Filter>
+    </ClInclude>
+    <ClCompile Include="src\TextUI.cpp">
+      <Filter>src\Object\Text</Filter>
+    </ClCompile>
+    <ClInclude Include="src\TextUI.h">
+      <Filter>src\Object\Text</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\LucianCharacter.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+    <ClCompile Include="src\LucianCharacter.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClInclude Include="src\LucianDrone.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+    <ClCompile Include="src\LucianDrone.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClInclude Include="src\LucianSword.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+    <ClCompile Include="src\LucianSword.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClInclude Include="src\DroneProjectile.h">
+      <Filter>src\Object\Projectile</Filter>
+    </ClInclude>
+    <ClCompile Include="src\DroneProjectile.cpp">
+      <Filter>src\Object\Projectile</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\StageGround.h">
+      <Filter>src\Object\Terrain</Filter>
+    </ClInclude>
+    <ClCompile Include="src\StageGround.cpp">
+      <Filter>src\Object\Terrain</Filter>
+    </ClCompile>
+    <ClInclude Include="src\StagePlatform.h">
+      <Filter>src\Object\Terrain</Filter>
+    </ClInclude>
+    <ClCompile Include="src\StagePlatform.cpp">
+      <Filter>src\Object\Terrain</Filter>
+    </ClCompile>
+    <ClInclude Include="src\StageRamp.h">
+      <Filter>src\Object\Terrain</Filter>
+    </ClInclude>
+    <ClCompile Include="src\StageRamp.cpp">
+      <Filter>src\Object\Terrain</Filter>
+    </ClCompile>
+    <ClInclude Include="src\StageCylinder.h">
+      <Filter>src\Object\Terrain</Filter>
+    </ClInclude>
+    <ClCompile Include="src\StageCylinder.cpp">
+      <Filter>src\Object\Terrain</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\CollisionEvent.h">
+      <Filter>src\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="src\CollisionDebugDrawer.h">
+      <Filter>src\Debug</Filter>
+    </ClInclude>
+    <ClCompile Include="src\CollisionDebugDrawer.cpp">
+      <Filter>src\Debug</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\MeshBase.h">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClInclude>
+    <ClCompile Include="src\MeshBase.cpp">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClCompile>
+    <ClInclude Include="src\BoxMesh.h">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClInclude>
+    <ClCompile Include="src\BoxMesh.cpp">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClCompile>
+    <ClInclude Include="src\PlaneMesh.h">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClInclude>
+    <ClCompile Include="src\PlaneMesh.cpp">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClCompile>
+    <ClInclude Include="src\CylinderMesh.h">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClInclude>
+    <ClCompile Include="src\CylinderMesh.cpp">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClCompile>
+    <ClInclude Include="src\RampMesh.h">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClInclude>
+    <ClCompile Include="src\RampMesh.cpp">
+      <Filter>src\Graphics\Mesh</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

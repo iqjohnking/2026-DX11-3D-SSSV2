@@ -7,6 +7,7 @@
 #include <string>
 
 // 物件と衝突管理の寿命は、それらが所属する SceneBase と一致する。
+// 場面固有のルールと物件を持ち、更新・描画の呼び出し順は Game が管理する。
 class SceneBase
 {
 public:
@@ -17,7 +18,6 @@ public:
     virtual SceneName GetName() const = 0;
     virtual bool Initialize(std::string& error) { error.clear(); return true; }
     virtual void Update(float deltaTime) { (void)deltaTime; }
-    virtual void Draw() {}
     Camera& GetCamera() { return m_Camera; }
     const Camera& GetCamera() const { return m_Camera; }
     GameObjectCollection& GetGameObjectCollection() { return m_GameObjectCollection; }

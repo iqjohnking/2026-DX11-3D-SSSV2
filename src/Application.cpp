@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cstdlib>
+#include <cwchar>
 #include <imm.h>
 
 #include "DebugManager.h"
@@ -94,7 +95,7 @@ int Application::MainLoop()
 {
     MSG message{};
     auto previousTime = std::chrono::steady_clock::now();
-    while (message.message != WM_QUIT)
+    while (message.message != WM_QUIT && !m_Failed)
     {
         if (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
         {
@@ -117,40 +118,42 @@ int Application::MainLoop()
             const float deltaTime = std::chrono::duration<float>(currentTime - previousTime).count();
             previousTime = currentTime;
             m_Game->Update(deltaTime);
-            if (m_InputManager->IsKeyPressed(VK_F11) && !ToggleFullscreen())
-                ReportFailure(L"画面モードの切り替えに失敗しました。");
+            if (m_Failed)
+                return EXIT_FAILURE;
             // Present の垂直同期を利用し、別の待機処理は追加しない。
-            if (FAILED(m_Game->Draw()))
-                ReportFailure(L"DX11 の描画に失敗しました。");
+            const HRESULT drawResult = m_Game->Draw();
+            if (FAILED(drawResult))
+            {
+                ReportFailure(L"DX11 の描画に失敗しました。", drawResult);
+                return EXIT_FAILURE;
+            }
         }
     }
-    return static_cast<int>(message.wParam);
+    return m_Failed ? EXIT_FAILURE : static_cast<int>(message.wParam);
 }
 
 bool Application::ToggleFullscreen()
 {
-    MONITORINFO monitor{};
-    monitor.cbSize = sizeof(monitor);
-    if (!GetMonitorInfoW(MonitorFromWindow(m_Window, MONITOR_DEFAULTTONEAREST), &monitor))
+    const bool fullscreen = !m_Fullscreen;
+    if (fullscreen && !GetWindowRect(m_Window, &m_WindowedRectangle))
         return false;
 
-    if (!m_Fullscreen && !GetWindowRect(m_Window, &m_WindowedRectangle))
-        return false;
-    m_Fullscreen = !m_Fullscreen;
+    // V1 と同じく、元のウィンドウ位置・寸法を保存してからスタイルを切り替える。
     SetLastError(0);
-    if (!SetWindowLongPtrW(m_Window, GWL_STYLE, m_Fullscreen ? WS_POPUP : kWindowStyle) && GetLastError())
+    const DWORD style = fullscreen ? WS_POPUP | WS_MINIMIZEBOX : kWindowStyle;
+    if (!SetWindowLongPtrW(m_Window, GWL_STYLE, style) && GetLastError())
         return false;
 
-    RECT rectangle{ 0, 0, kWindowWidth, kWindowHeight };
-    if (!m_Fullscreen && !AdjustWindowRectExForDpi(&rectangle, kWindowStyle, FALSE, 0, GetDpiForWindow(m_Window)))
+    const int x = fullscreen ? 0 : m_WindowedRectangle.left;
+    const int y = fullscreen ? 0 : m_WindowedRectangle.top;
+    const int width = fullscreen ? kFullscreenWidth : m_WindowedRectangle.right - m_WindowedRectangle.left;
+    const int height = fullscreen ? kFullscreenHeight : m_WindowedRectangle.bottom - m_WindowedRectangle.top;
+    // SetWindowPos に伴う WM_SIZE で描画先を更新し、完了後に次のフレームへ進む。
+    if (!SetWindowPos(m_Window, HWND_TOP, x, y, width, height, SWP_FRAMECHANGED | SWP_SHOWWINDOW))
         return false;
-    const int x = m_Fullscreen ? monitor.rcMonitor.left : m_WindowedRectangle.left;
-    const int y = m_Fullscreen ? monitor.rcMonitor.top : m_WindowedRectangle.top;
-    const int width = m_Fullscreen ? kFullscreenWidth : rectangle.right - rectangle.left;
-    const int height = m_Fullscreen ? kFullscreenHeight : rectangle.bottom - rectangle.top;
+    m_Fullscreen = fullscreen;
     m_ResetFrameClock = true;
-    return SetWindowPos(m_Window, nullptr, x, y, width, height,
-        SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_FRAMECHANGED) != FALSE;
+    return true;
 }
 
 void Application::UpdateWindowForDpi(const RECT& suggested)
@@ -169,9 +172,16 @@ void Application::UpdateWindowForDpi(const RECT& suggested)
     m_ResetFrameClock = true;
 }
 
-void Application::ReportFailure(const wchar_t* text)
+void Application::ReportFailure(const wchar_t* text, HRESULT error)
 {
-    MessageBoxW(m_Window, text, kWindowTitle, MB_OK | MB_ICONERROR);
+    // ダイアログ中の再通知で同じエラーを重ねず、失敗後は描画を停止する。
+    if (m_Failed)
+        return;
+    m_Failed = true;
+    wchar_t details[256]{};
+    swprintf_s(details, L"%s\nHRESULT: 0x%08lX", text, static_cast<unsigned long>(error));
+    OutputDebugStringW(details);
+    MessageBoxW(m_Window, details, kWindowTitle, MB_OK | MB_ICONERROR);
     PostQuitMessage(EXIT_FAILURE);
 }
 
@@ -179,6 +189,20 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
     switch (message)
     {
+    case WM_KEYDOWN:
+        if (wParam == VK_F11)
+        {
+            // 押しっぱなしによるキーリピートでは切り替えない。
+            if (!m_Failed && (lParam & (1LL << 30)) == 0 && !ToggleFullscreen())
+                ReportFailure(L"画面モードの切り替えに失敗しました。");
+            return 0;
+        }
+        break;
+    case WM_ACTIVATE:
+        // V1 と同じく、全画面でフォーカスを失った場合は最小化する。
+        if (LOWORD(wParam) == WA_INACTIVE && m_Fullscreen && !m_ConfirmingClose && !m_Failed)
+            ShowWindow(m_Window, SW_MINIMIZE);
+        break;
     case WM_ACTIVATEAPP:
         m_InputManager->SetActive(wParam != FALSE && !m_ConfirmingClose);
         m_ResetFrameClock = true;
@@ -188,8 +212,14 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
             return 0;
         break;
     case WM_SIZE:
-        if (wParam != SIZE_MINIMIZED && FAILED(m_Game->Resize(LOWORD(lParam), HIWORD(lParam))))
-            ReportFailure(L"DX11 の画面サイズ更新に失敗しました。");
+        if (wParam != SIZE_MINIMIZED && !m_Failed)
+        {
+            // V1 と同じく、Windows のサイズ通知に合わせて描画先も更新する。
+            const HRESULT result = m_Game->Resize(LOWORD(lParam), HIWORD(lParam));
+            if (FAILED(result))
+                ReportFailure(L"DX11 の画面サイズ更新に失敗しました。", result);
+            m_ResetFrameClock = true;
+        }
         return 0;
     case WM_DPICHANGED:
         UpdateWindowForDpi(*reinterpret_cast<const RECT*>(lParam));

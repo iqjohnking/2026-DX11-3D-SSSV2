@@ -8,6 +8,7 @@
 #include <imgui_impl_win32.h>
 
 #include "JsonFile.h"
+#include "CollisionDebugDrawer.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -77,10 +78,12 @@ void DebugManager::Draw(UINT width, UINT height, const std::string& adapterName,
             ImGui::Text("CPU update: %.3f ms", m_Performance.UpdateMilliseconds);
             ImGui::Text("CPU render: %.3f ms", m_Performance.RenderMilliseconds);
             ImGui::Text("Present / VSync: %.3f ms", m_Performance.PresentMilliseconds);
+            ImGui::Checkbox("Colliders (F2)", &m_ShowColliders);
+            if (m_ShowColliders) ImGui::TextUnformatted("Green: collision    Yellow: trigger");
             ImGui::Separator();
             ImGui::Text("Window / back buffer: %u x %u", width, height);
             ImGui::Text("GPU: %s", adapterName.c_str());
-            ImGui::TextUnformatted("0: next scene    F11: window / borderless    F3: performance");
+            ImGui::TextUnformatted("0: next scene    F11: window / borderless    F3: performance    F2: colliders");
             if (!m_CanSaveSettings)
                 ImGui::TextUnformatted("Settings error: original JSON file is preserved.");
         }
@@ -107,6 +110,18 @@ void DebugManager::SetPerformance(const FramePerformance& performance)
 void DebugManager::TogglePerformance()
 {
     m_ShowPerformance = !m_ShowPerformance;
+}
+
+void DebugManager::ToggleColliders()
+{
+    m_ShowColliders = !m_ShowColliders;
+}
+
+void DebugManager::DrawColliders(const GameObjectCollection& objects, const Camera& camera,
+                                 UINT width, UINT height)
+{
+    if (m_Initialized && m_ShowColliders)
+        CollisionDebugDrawer::Draw(objects, camera, static_cast<float>(width), static_cast<float>(height));
 }
 
 void DebugManager::LoadSettings()
@@ -164,6 +179,7 @@ void DebugManager::Shutdown()
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
     m_Initialized = false;
+    m_ShowColliders = false;
     m_Performance = {};
     m_Fps = 0.0f;
     m_SampleSeconds = 0.0f;

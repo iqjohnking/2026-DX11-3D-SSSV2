@@ -35,7 +35,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     m_InputManager->SetActive(GetForegroundWindow() == window);
     if (!m_DebugManager->Initialize(window, m_Renderer->GetDevice(), m_Renderer->GetContext()))
         return E_FAIL;
-    m_SceneManager->ChangeScene(SceneName::TITLE);
+    m_SceneManager->ChangeScene(SceneName::GAME);
     std::string sceneError;
     if (!m_SceneManager->ApplyPendingScene(sceneError))
     {
@@ -52,6 +52,8 @@ void Game::Update(float deltaTime)
     m_InputManager->Update();
     if (m_InputManager->IsKeyPressed(VK_F3))
         m_DebugManager->TogglePerformance();
+    if (m_InputManager->IsKeyPressed(VK_F2))
+        m_DebugManager->ToggleColliders();
     std::string sceneError;
     if (!m_SceneManager->ApplyPendingScene(sceneError))
         OutputDebugStringA((sceneError + "\n").c_str());
@@ -82,7 +84,6 @@ HRESULT Game::Draw()
         const auto& camera = scene->GetCamera();
         auto& objects = scene->GetGameObjectCollection();
         m_Renderer->SetCamera(camera);
-        scene->Draw();
         objects.Draw(RenderLayer::World3D, camera);
         // 半透明の 3D 物件は場面の深度を読み取り、深度には書き込まない。
         m_Renderer->SetCamera(camera);
@@ -91,6 +92,8 @@ HRESULT Game::Draw()
         m_Renderer->SetCullMode(D3D11_CULL_NONE);
         m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
         objects.Draw(RenderLayer::WorldTransparent, camera);
+        // 開発用の Collider 表示は ImGui のオーバーレイへ提出する。
+        m_DebugManager->DrawColliders(objects, camera, m_Renderer->GetWidth(), m_Renderer->GetHeight());
         // UI は画面座標で最後に描き、3D の深度には影響されない。
         m_Renderer->SetProjection2D();
         m_Renderer->SetDepthMode(Renderer::DepthMode::Disabled);

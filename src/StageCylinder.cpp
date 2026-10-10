@@ -1,0 +1,30 @@
+﻿#include "StageCylinder.h"
+
+using namespace DirectX::SimpleMath;
+
+StageCylinder::StageCylinder(float radius, float height)
+    : StageTerrainBase(Color(0.95f, 0.65f, 0.35f, 1.0f)),
+      m_Radius(PositiveDimension(radius)), m_Height(PositiveDimension(height))
+{
+    m_Mesh.Create(m_Radius, m_Height);
+}
+
+void StageCylinder::NormalizeTransform()
+{
+    StageTerrainBase::NormalizeTransform();
+    auto scale = GetTransform().GetScale();
+    // 円柱 Collider は真円なので、横方向は X の拡大率に統一する。
+    scale.z = scale.x;
+    GetTransform().SetScale(scale);
+}
+
+void StageCylinder::UpdateCollision()
+{
+    auto* collider = GetTerrainCollider();
+    if (!collider)
+        return;
+    const auto& transform = GetTransform();
+    collider->type = ColliderType::Cylinder;
+    collider->cylinder = {transform.GetPosition(), m_Radius * transform.GetScale().x,
+                          m_Height * transform.GetScale().y};
+}

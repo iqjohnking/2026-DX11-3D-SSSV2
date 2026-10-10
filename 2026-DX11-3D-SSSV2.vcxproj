@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -110,6 +110,7 @@
   <ItemGroup>
     <ClCompile Include="src\InputManager.cpp" />
     <ClCompile Include="src\GameObjectCollection.cpp" />
+    <ClCompile Include="src\CharacterBase.cpp" />
     <ClCompile Include="src\CollisionSystem.cpp" />
     <ClCompile Include="src\SceneManager.cpp" />
     <ClCompile Include="src\Collider.cpp" />
@@ -129,6 +130,10 @@
     <ClInclude Include="src\GameScene.h" />
     <ClInclude Include="src\ResultScene.h" />
     <ClInclude Include="src\ObjectBase.h" />
+    <ClInclude Include="src\CharacterBase.h" />
+    <ClInclude Include="src\PlayableCharacterBase.h" />
+    <ClInclude Include="src\NPCBase.h" />
+    <ClInclude Include="src\EnemyBase.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />
   </ItemGroup>
@@ -266,9 +271,11 @@
     <ClCompile Include="src\Camera.cpp" />
     <ClCompile Include="src\Shader.cpp" />
     <ClCompile Include="src\StaticModel.cpp" />
+    <ClCompile Include="src\MeshRenderer.cpp" />
     <ClInclude Include="src\Camera.h" />
     <ClInclude Include="src\Shader.h" />
     <ClInclude Include="src\StaticModel.h" />
+    <ClInclude Include="src\MeshRenderer.h" />
     <ClInclude Include="src\ShaderSlots.h" />
     <ClInclude Include="src\Transform.h" />
     <ClCompile Include="src\TestModelObj.cpp" />
@@ -356,4 +363,49 @@
     </ItemGroup>
     <Copy SourceFiles="@(SoundAsset)" DestinationFiles="@(SoundAsset->'$(OutDir)assets\sound\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
+  <ItemGroup>
+    <ClCompile Include="src\StageTerrainBase.cpp" />
+    <ClCompile Include="src\ProjectileBase.cpp" />
+    <ClCompile Include="src\TextUI.cpp" />
+    <ClInclude Include="src\StageTerrainBase.h" />
+    <ClInclude Include="src\ProjectileBase.h" />
+    <ClInclude Include="src\TextUI.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\LucianCharacter.h" />
+    <ClCompile Include="src\LucianCharacter.cpp" />
+    <ClInclude Include="src\LucianDrone.h" />
+    <ClCompile Include="src\LucianDrone.cpp" />
+    <ClInclude Include="src\LucianSword.h" />
+    <ClCompile Include="src\LucianSword.cpp" />
+    <ClInclude Include="src\DroneProjectile.h" />
+    <ClCompile Include="src\DroneProjectile.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\StageGround.h" />
+    <ClCompile Include="src\StageGround.cpp" />
+    <ClInclude Include="src\StagePlatform.h" />
+    <ClCompile Include="src\StagePlatform.cpp" />
+    <ClInclude Include="src\StageRamp.h" />
+    <ClCompile Include="src\StageRamp.cpp" />
+    <ClInclude Include="src\StageCylinder.h" />
+    <ClCompile Include="src\StageCylinder.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\CollisionEvent.h" />
+    <ClInclude Include="src\CollisionDebugDrawer.h" />
+    <ClCompile Include="src\CollisionDebugDrawer.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\MeshBase.h" />
+    <ClCompile Include="src\MeshBase.cpp" />
+    <ClInclude Include="src\BoxMesh.h" />
+    <ClCompile Include="src\BoxMesh.cpp" />
+    <ClInclude Include="src\PlaneMesh.h" />
+    <ClCompile Include="src\PlaneMesh.cpp" />
+    <ClInclude Include="src\CylinderMesh.h" />
+    <ClCompile Include="src\CylinderMesh.cpp" />
+    <ClInclude Include="src\RampMesh.h" />
+    <ClCompile Include="src\RampMesh.cpp" />
+  </ItemGroup>
 </Project>

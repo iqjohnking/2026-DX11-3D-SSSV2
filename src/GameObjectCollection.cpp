@@ -21,6 +21,12 @@ void GameObjectCollection::Remove(ObjectBase& object)
     if (owns(m_Objects) || owns(m_PendingObjects))
         object.m_DestroyRequested = true;
 }
+ObjectBase* GameObjectCollection::FindObject(std::uint64_t id) const
+{
+    for (const auto& object : m_Objects)
+        if (object->GetId() == id) return object.get();
+    return nullptr;
+}
 void GameObjectCollection::BeginFrame()
 {
     EndFrame();
