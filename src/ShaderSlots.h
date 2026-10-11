@@ -7,6 +7,7 @@ inline constexpr unsigned int WorldViewProjection = 0; // VS: b0
 inline constexpr unsigned int Material = 1;            // PS: b1
 inline constexpr unsigned int InstanceOverride = 3;   // PS: b3
 inline constexpr unsigned int Bones = 2;               // VS: b2
+    inline constexpr unsigned int kNormalDebug = 3;    // GS: b3
 inline constexpr unsigned int DiffuseTexture = 0;      // PS: t0
 inline constexpr unsigned int DefaultSampler = 0;      // PS: s0
 inline constexpr unsigned int FaceSDF = 2;             // PS: b2

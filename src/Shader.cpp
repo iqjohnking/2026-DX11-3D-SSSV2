@@ -9,7 +9,7 @@
 #include "SkinnedVertex3D.h"
 
 bool Shader::Create(const std::string& vertexShaderPath, const std::string& pixelShaderPath, std::string& error,
-                    bool skinned)
+                    bool skinned, const std::string& geometryShaderPath)
 {
     error.clear();
     ID3D11Device* device = Renderer::GetInstance()->GetDevice();
@@ -18,7 +18,7 @@ bool Shader::Create(const std::string& vertexShaderPath, const std::string& pixe
         error = "Renderer must be initialized before creating shaders.";
         return false;
     }
-    Microsoft::WRL::ComPtr<ID3DBlob> vertexCode, pixelCode;
+    Microsoft::WRL::ComPtr<ID3DBlob> vertexCode, pixelCode, geometryCode;
     try
     {
         const auto vertexPath = std::filesystem::path(std::u8string(vertexShaderPath.begin(), vertexShaderPath.end()));
@@ -33,6 +33,16 @@ bool Shader::Create(const std::string& vertexShaderPath, const std::string& pixe
             error = "Failed to read pixel shader: " + pixelShaderPath;
             return false;
         }
+        if (!geometryShaderPath.empty())
+        {
+            const auto geometryPath = std::filesystem::path(
+                std::u8string(geometryShaderPath.begin(), geometryShaderPath.end()));
+            if (FAILED(D3DReadFileToBlob(geometryPath.c_str(), geometryCode.GetAddressOf())))
+            {
+                error = "Failed to read geometry shader: " + geometryShaderPath;
+                return false;
+            }
+        }
     }
     catch (const std::filesystem::filesystem_error& exception)
     {
@@ -42,6 +52,7 @@ bool Shader::Create(const std::string& vertexShaderPath, const std::string& pixe
     Microsoft::WRL::ComPtr<ID3D11VertexShader> vertexShader;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelShader;
     Microsoft::WRL::ComPtr<ID3D11InputLayout> inputLayout;
+    Microsoft::WRL::ComPtr<ID3D11GeometryShader> geometryShader;
     const D3D11_INPUT_ELEMENT_DESC layout[] = {
         {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex3D, Position), D3D11_INPUT_PER_VERTEX_DATA, 0},
         {"NORMAL", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, offsetof(Vertex3D, Normal), D3D11_INPUT_PER_VERTEX_DATA, 0},
@@ -63,6 +74,13 @@ bool Shader::Create(const std::string& vertexShaderPath, const std::string& pixe
         error = "Failed to create shader or input layout: " + vertexShaderPath + ", " + pixelShaderPath;
         return false;
     }
+    if (geometryCode && FAILED(device->CreateGeometryShader(geometryCode->GetBufferPointer(),
+        geometryCode->GetBufferSize(), nullptr, geometryShader.GetAddressOf())))
+    {
+        error = "Failed to create geometry shader: " + geometryShaderPath;
+        return false;
+    }
+    m_GeometryShader = std::move(geometryShader);
     m_VertexShader = std::move(vertexShader);
     m_PixelShader = std::move(pixelShader);
     m_InputLayout = std::move(inputLayout);
@@ -75,5 +93,6 @@ void Shader::SetGpu() const
         return;
     context->VSSetShader(m_VertexShader.Get(), nullptr, 0);
     context->PSSetShader(m_PixelShader.Get(), nullptr, 0);
+    context->GSSetShader(m_GeometryShader.Get(), nullptr, 0);
     context->IASetInputLayout(m_InputLayout.Get());
 }

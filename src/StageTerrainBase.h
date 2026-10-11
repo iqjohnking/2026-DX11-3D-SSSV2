@@ -19,6 +19,7 @@ public:
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     bool Initialize(std::string& error);
+    void SetTransform(const Transform& transform) final override;
     void Update(float deltaTime) final override;
     void Draw() final override;
 

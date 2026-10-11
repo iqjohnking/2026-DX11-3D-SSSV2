@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 #include <d3d11.h>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <string>
@@ -18,10 +19,11 @@ struct FramePerformance
     float PresentMilliseconds = 0.0f;
 };
 
-// ImGui の初期化、性能・Collider 表示、表示設定の保存を担当する。
+// ImGui と F3 の表示をまとめ、物件の編集は専用 DebugUI に委ねる。
 class DebugManager final
 {
 public:
+    enum class ViewMode { Off, Colliders, Normals };
     static std::shared_ptr<DebugManager> GetInstance();
     ~DebugManager() = default;
     DebugManager(const DebugManager&) = delete;
@@ -33,22 +35,31 @@ public:
     void Draw(UINT width, UINT height, const std::string& adapterName, const char* sceneName);
     void SetPerformance(const FramePerformance& performance);
     void TogglePerformance();
-    void ToggleColliders();
+    bool IsVisible() const { return m_Initialized && m_ShowPerformance; }
+    bool WantsKeyboardInput() const;
+    bool WantsMouseInput() const;
+    void CycleDebugView();
+    bool IsNormalDebugEnabled() const { return m_Initialized && m_ViewMode == ViewMode::Normals; }
+    float GetNormalDebugLength() const { return m_NormalDebugLength; }
     void DrawColliders(const GameObjectCollection& objects, const Camera& camera, UINT width, UINT height);
     void Shutdown();
 
 private:
     DebugManager() = default;
+    void DrawObjects();
     void LoadSettings();
     void SaveSettings();
 
     bool m_Initialized = false;
     bool m_ShowPerformance = true;
-    bool m_ShowColliders = false;
+    ViewMode m_ViewMode = ViewMode::Off;
+    float m_NormalDebugLength = 0.05f;
     bool m_CanSaveSettings = true;
     std::filesystem::path m_SettingsPath;
     FramePerformance m_Performance{};
     float m_Fps = 0.0f;
     float m_SampleSeconds = 0.0f;
     unsigned int m_SampleFrames = 0;
+    // 借用ポインターを保持せず、現在の場面から毎回探し直す。
+    std::uint64_t m_SelectedObjectId = 0;
 };

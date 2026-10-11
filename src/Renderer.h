@@ -12,6 +12,7 @@ struct InstanceOverride;
 class Camera;
 class TextRenderer;
 class Texture;
+class Shader;
 
 // DX11 の装置、交換チェーン、描画先を管理する。
 class Renderer final
@@ -54,6 +55,9 @@ public:
     void SetBlendMode(BlendMode mode);
     void SetCullMode(D3D11_CULL_MODE mode);
     void SetTextureAddressMode(TextureAddressMode mode);
+    // 頂点の法線表示だけ追加し、モデルの描画状態は呼び出し前へ戻す。
+    void SetNormalDebug(bool enabled, float length);
+    void DrawVertexNormals(UINT vertexCount, bool skinned);
 
     // フォント設定・文字提出は TextRenderer 側へ委譲する。
     TextRenderer* GetTextRenderer() const { return m_TextRenderer.get(); }
@@ -95,6 +99,12 @@ private:
         float Padding;
     };
 
+    struct NormalDebugBufferData
+    {
+        float Length = 0.05f;
+        float Padding[3]{};
+    };
+
     std::unique_ptr<TextRenderer> m_TextRenderer;
     Microsoft::WRL::ComPtr<ID3D11Device> m_Device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_Context;
@@ -108,6 +118,10 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_FaceSDFBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_AlphaDitherBuffer;
     std::shared_ptr<const Texture> m_DitherTexture;
+    std::shared_ptr<const Shader> m_NormalDebugStaticShader;
+    std::shared_ptr<const Shader> m_NormalDebugSkinnedShader;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_NormalDebugBuffer;
+    bool m_NormalDebugEnabled = false;
     ToonSettings m_ToonParams;
     std::array<Microsoft::WRL::ComPtr<ID3D11DepthStencilState>, 3> m_DepthStates;
     std::array<Microsoft::WRL::ComPtr<ID3D11BlendState>, 3> m_BlendStates;

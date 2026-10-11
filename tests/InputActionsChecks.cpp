@@ -68,7 +68,7 @@ int main()
     // 押下、長押し、解放は生の比較状態を引き継ぎ、全利用側に同じ値を返す。
     hardware.m_Keys[VK_F2] = hardware.m_Keys[VK_F3] = hardware.m_Keys['0'] = true;
     actions->Update(hardware);
-    for (const auto action : {InputAction::ToggleColliders, InputAction::TogglePerformance, InputAction::NextScene})
+    for (const auto action : {InputAction::CycleDebugView, InputAction::TogglePerformance, InputAction::NextScene})
     {
         assert(actions->IsDown(action) && actions->IsPressed(action));
         assert(actions->IsPressed(action) && !actions->IsReleased(action));
@@ -439,6 +439,61 @@ int main()
     actions->Update(hardware);
     assert(hardware.DidResetTransitions());
     assert(!actions->IsDown(InputAction::LightAttack) && !actions->IsReleased(InputAction::LightAttack));
+
+    // 数値編集や UI クリックをゲーム操作へ流さず、F3 とゲームパッドは維持する。
+    clearHardware();
+    hardware.SetActive(true);
+    hardware.m_Keys['0'] = hardware.m_Keys['W'] = hardware.m_Keys[VK_SPACE] = true;
+    hardware.m_Keys[VK_F2] = hardware.m_Keys[VK_F3] = true;
+    hardware.m_Mouse.State.buttons = GameInputMouseLeftButton;
+    hardware.m_Mouse.DeltaX = 20;
+    hardware.m_Mouse.DeltaY = 10;
+    hardware.m_Mouse.WheelY = -1;
+    actions->Update(hardware, true, true);
+    assert(!actions->IsPressed(InputAction::NextScene));
+    assert(!actions->IsDown(InputAction::Jump));
+    assert(!actions->IsDown(InputAction::LightAttack));
+    assert(!actions->IsPressed(InputAction::UseItem));
+    assert(actions->IsPressed(InputAction::TogglePerformance));
+    assert(actions->IsPressed(InputAction::CycleDebugView));
+    CheckVector(actions->GetValue(InputAction::CameraMove), Vector3::Zero);
+    CheckVector(actions->GetValue(InputAction::MouseLookDelta), Vector3::Zero);
+    hardware.m_PreviousKeys = hardware.m_Keys;
+    hardware.m_PreviousMouseButtons = hardware.m_Mouse.State.buttons;
+    actions->Update(hardware, false, false);
+    assert(!actions->IsPressed(InputAction::NextScene));
+    assert(!actions->IsPressed(InputAction::Jump));
+    assert(!actions->IsPressed(InputAction::LightAttack));
+    CheckVector(actions->GetValue(InputAction::CameraMove), Vector3(0.0f, 0.0f, 1.0f));
+    CheckVector(actions->GetValue(InputAction::MouseLookDelta), Vector3(20.0f, -10.0f, 0.0f));
+    hardware.m_Controllers.resize(1);
+    auto& uiPad = hardware.m_Controllers[0].m_Input;
+    uiPad.Kind = GameInputKindGamepad;
+    uiPad.Gamepad.leftThumbstickX = 0.8f;
+    uiPad.Gamepad.rightTrigger = 0.7f;
+    actions->Update(hardware, true, true);
+    CheckVector(actions->GetValue(InputAction::Move), Vector3(0.8f, 0.0f, 0.0f));
+    assert(actions->IsDown(InputAction::Dash));
+
+    // UI のドラッグ中は視点を固定し、場面側に戻れば Ctrl + 左ドラッグを再開する。
+    clearHardware();
+    hardware.m_Keys[VK_CONTROL] = true;
+    hardware.m_Mouse.State.buttons = GameInputMouseLeftButton;
+    hardware.m_Mouse.DeltaX = 20;
+    hardware.m_Mouse.DeltaY = -10;
+    assert(camera.SetView(Vector3::Zero, Vector3::UnitZ));
+    controller.ResetFromCamera(camera);
+    actions->Update(hardware, false, true);
+    CheckVector(actions->GetValue(InputAction::CameraLookDelta), Vector3::Zero);
+    controller.Update(camera, 0.01f);
+    CheckVector(camera.GetTarget(), Vector3::UnitZ);
+    hardware.m_PreviousKeys = hardware.m_Keys;
+    hardware.m_PreviousMouseButtons = hardware.m_Mouse.State.buttons;
+    actions->Update(hardware, false, false);
+    CheckVector(actions->GetValue(InputAction::CameraLookDelta), Vector3(20.0f, 10.0f, 0.0f));
+    controller.Update(camera, 0.01f);
+    CheckVector(camera.GetTarget(), Vector3(std::sin(0.1f) * std::cos(0.05f),
+        std::sin(0.05f), std::cos(0.1f) * std::cos(0.05f)));
 
     actions->Shutdown();
     CheckVector(actions->GetValue(InputAction::CameraMove), Vector3::Zero);

@@ -28,7 +28,8 @@ public:
     std::shared_ptr<const Texture> LoadTexture(const std::string& filePath, std::string& error,
         TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
     std::shared_ptr<const Shader> LoadShader(const std::string& vertexShaderPath,
-        const std::string& pixelShaderPath, std::string& error, bool skinned = false);
+        const std::string& pixelShaderPath, std::string& error, bool skinned = false,
+        const std::string& geometryShaderPath = {});
     // 完成した共有モデルは読み取り専用。Create で他の利用者の資源を書き換えない。
     // 静的モデルのノード変換は頂点へ焼き込む。物件の Transform は共有しない。
     std::shared_ptr<const StaticModel> LoadModel(const std::string& modelPath, std::string& error);

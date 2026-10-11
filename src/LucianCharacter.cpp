@@ -78,6 +78,19 @@ bool LucianCharacter::Initialize(std::string& error)
     return true;
 }
 
+void LucianCharacter::SetTransform(const Transform& transform)
+{
+    ObjectBase::SetTransform(transform);
+    if (!m_Model)
+        return;
+    // 無効化中の編集でも Body と装備の座標を古いままにしない。
+    GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(),
+        DirectX::SimpleMath::Vector3::Zero, false, 0.0f);
+    if (auto* body = FindCollider(m_BodyColliderId))
+        body->capsule = GetMovement().GetCapsule();
+    UpdateWeapons(0.0f);
+}
+
 void LucianCharacter::Update(float deltaTime)
 {
     if (!IsAlive())

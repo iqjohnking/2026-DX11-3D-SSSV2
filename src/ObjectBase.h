@@ -39,6 +39,8 @@ public:
     std::uint64_t GetId() const { return m_Id; }
     Transform& GetTransform() { return m_Transform; }
     const Transform& GetTransform() const { return m_Transform; }
+    // 外部からの編集では、派生物件が座標と依存データを一緒に更新する。
+    virtual void SetTransform(const Transform& transform) { m_Transform = transform; }
     bool IsActive() const { return m_Active && !m_DestroyRequested; }
     void SetActive(bool active) { m_Active = active; }
     bool IsDestroyRequested() const { return m_DestroyRequested; }

@@ -11,7 +11,7 @@ enum class InputAction
 {
     ToggleCameraMode,
     TogglePerformance,
-    ToggleColliders,
+    CycleDebugView,
     NextScene,
     CameraMove,
     CameraLook,
@@ -50,7 +50,8 @@ public:
     InputActions& operator=(const InputActions&) = delete;
 
     // Game が InputManager::Update の直後に一度呼ぶ。
-    void Update(const InputManager& input);
+    // UI が使うキーボード・マウスだけを除外し、F2/F3 とゲームパッドは保つ。
+    void Update(const InputManager& input, bool captureKeyboard = false, bool captureMouse = false);
     void Shutdown();
     // ボタン操作の押下状態。別名キーを合算してから変化を判定する。
     // 長押し時間、切替状態、連段、二段ジャンプは利用側で管理する。

@@ -516,6 +516,18 @@
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
+    <FxCompile Include="shader\DebugNormalGS.hlsl">
+      <ShaderType>Geometry</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\DebugNormalPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
     <FxCompile Include="shader\SU_Toon_AlphaDitherPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -543,5 +555,19 @@
     <ClInclude Include="src\GameplayCameraController.h" />
     <ClCompile Include="src\GameplayCameraController.cpp" />
     <ClCompile Include="src\PlayableCharacterBase.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\DebugUI_ObjectBase.cpp" />
+    <ClInclude Include="src\DebugUI_ObjectBase.h" />
+    <ClCompile Include="src\DebugUI_ModelAppearance.cpp" />
+    <ClInclude Include="src\DebugUI_ModelAppearance.h" />
+    <ClCompile Include="src\DebugUI_StageTerrainBase.cpp" />
+    <ClInclude Include="src\DebugUI_StageTerrainBase.h" />
+    <ClCompile Include="src\DebugUI_StagePlatform.cpp" />
+    <ClInclude Include="src\DebugUI_StagePlatform.h" />
+    <ClCompile Include="src\DebugUI_LucianCharacter.cpp" />
+    <ClInclude Include="src\DebugUI_LucianCharacter.h" />
+    <ClCompile Include="src\DebugUI_TestModelObj.cpp" />
+    <ClInclude Include="src\DebugUI_TestModelObj.h" />
   </ItemGroup>
 </Project>

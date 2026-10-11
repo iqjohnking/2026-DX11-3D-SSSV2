@@ -65,6 +65,13 @@ bool StageTerrainBase::Initialize(std::string& error)
     return true;
 }
 
+void StageTerrainBase::SetTransform(const Transform& transform)
+{
+    ObjectBase::SetTransform(transform);
+    NormalizeTransform();
+    UpdateCollision();
+}
+
 void StageTerrainBase::Update(float deltaTime)
 {
     (void)deltaTime;

@@ -913,6 +913,8 @@
     <FxCompile Include="shader\SU_VS.hlsl"><Filter>shader</Filter></FxCompile>
     <FxCompile Include="shader\SU_SkinningVS.hlsl"><Filter>shader</Filter></FxCompile>
     <FxCompile Include="shader\SU_Toon_AlphaDitherPS.hlsl"><Filter>shader</Filter></FxCompile>
+    <FxCompile Include="shader\DebugNormalGS.hlsl"><Filter>shader</Filter></FxCompile>
+    <FxCompile Include="shader\DebugNormalPS.hlsl"><Filter>shader</Filter></FxCompile>
     <None Include="assets\texture\BayerMatrix.png"><Filter>assets</Filter></None>
     <None Include="assets\model\DrHeart_Lucian_SF\TEX_Body--mask_1face0body.png"><Filter>assets</Filter></None>
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png"><Filter>assets</Filter></None>
@@ -942,5 +944,19 @@
     <ClCompile Include="src\PlayableCharacterBase.cpp">
       <Filter>src\Object\Character</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\DebugUI_ObjectBase.cpp"><Filter>src\Debug</Filter></ClCompile>
+    <ClInclude Include="src\DebugUI_ObjectBase.h"><Filter>src\Debug</Filter></ClInclude>
+    <ClCompile Include="src\DebugUI_ModelAppearance.cpp"><Filter>src\Debug</Filter></ClCompile>
+    <ClInclude Include="src\DebugUI_ModelAppearance.h"><Filter>src\Debug</Filter></ClInclude>
+    <ClCompile Include="src\DebugUI_StageTerrainBase.cpp"><Filter>src\Debug</Filter></ClCompile>
+    <ClInclude Include="src\DebugUI_StageTerrainBase.h"><Filter>src\Debug</Filter></ClInclude>
+    <ClCompile Include="src\DebugUI_StagePlatform.cpp"><Filter>src\Debug</Filter></ClCompile>
+    <ClInclude Include="src\DebugUI_StagePlatform.h"><Filter>src\Debug</Filter></ClInclude>
+    <ClCompile Include="src\DebugUI_LucianCharacter.cpp"><Filter>src\Debug</Filter></ClCompile>
+    <ClInclude Include="src\DebugUI_LucianCharacter.h"><Filter>src\Debug</Filter></ClInclude>
+    <ClCompile Include="src\DebugUI_TestModelObj.cpp"><Filter>src\Debug</Filter></ClCompile>
+    <ClInclude Include="src\DebugUI_TestModelObj.h"><Filter>src\Debug</Filter></ClInclude>
   </ItemGroup>
 </Project>

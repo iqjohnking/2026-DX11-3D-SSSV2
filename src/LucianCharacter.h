@@ -25,6 +25,7 @@ public:
     // objects は所属シーンの集合。Lucian が破棄されるまで有効でなければならない。
     LucianCharacter(int maxHealth, GameObjectCollection& objects, CollisionSystem& collision);
     bool Initialize(std::string& error);
+    void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
     void Draw() override;
     void FireDrone();

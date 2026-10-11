@@ -161,6 +161,18 @@ int main()
     frame();
     Check((player->GetTransform().GetPosition() - previous).Length() > 0.09f, "player input restored");
 
+    // 外部編集は、無効化中でも次の Update を待たず Body を同期する。
+    player->SetActive(false);
+    const float previousCapsuleRadius = player->GetMovement().GetCapsule().Radius;
+    auto editedTransform = player->GetTransform();
+    editedTransform.SetPosition({12.0f, 8.0f, -12.0f});
+    editedTransform.SetScale({1.5f, 1.5f, 1.5f});
+    player->SetTransform(editedTransform);
+    Check(player->GetTransform().GetPosition() == editedTransform.GetPosition(), "external edit keeps airborne position");
+    Check(player->GetColliders().front().capsule.StartPoint == player->GetMovement().GetCapsule().StartPoint &&
+        std::abs(player->GetMovement().GetCapsule().Radius - previousCapsuleRadius * 1.5f) < 0.0001f,
+        "inactive character edit synchronizes capsule");
+
     manager->m_CurrentScene.reset();
     ResourceManager::GetInstance()->Shutdown();
     renderer->Shutdown();

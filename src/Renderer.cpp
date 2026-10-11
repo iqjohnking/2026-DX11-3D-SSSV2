@@ -3,12 +3,15 @@
 #include <dxgi1_6.h>
 #include <limits>
 #include <cstddef>
+#include <algorithm>
+#include <cmath>
 #include "Camera.h"
 #include "ShaderSlots.h"
 #include "InstanceOverride.h"
 #include "TextRenderer.h"
 #include "ResourceManager.h"
 #include "Texture.h"
+#include "Shader.h"
 
 Renderer::Renderer() = default;
 Renderer::~Renderer() = default;
@@ -219,6 +222,23 @@ HRESULT Renderer::Create3DResources()
     samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     result = m_Device->CreateSamplerState(&samplerDesc, m_ClampSampler.GetAddressOf());
     if (FAILED(result)) return result;
+    static_assert(sizeof(NormalDebugBufferData) == 16);
+    static_assert(offsetof(NormalDebugBufferData, Padding) == 4);
+    const NormalDebugBufferData normalDefaults;
+    bufferDesc.ByteWidth = sizeof(NormalDebugBufferData);
+    initialData.pSysMem = &normalDefaults;
+    result = m_Device->CreateBuffer(&bufferDesc, &initialData, m_NormalDebugBuffer.GetAddressOf());
+    if (FAILED(result)) return result;
+    const auto resources = ResourceManager::GetInstance();
+    m_NormalDebugStaticShader = resources->LoadShader("shader/SU_VS.cso", "shader/DebugNormalPS.cso",
+        textureError, false, "shader/DebugNormalGS.cso");
+    m_NormalDebugSkinnedShader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/DebugNormalPS.cso",
+        textureError, true, "shader/DebugNormalGS.cso");
+    if (!m_NormalDebugStaticShader || !m_NormalDebugSkinnedShader)
+    {
+        OutputDebugStringA((textureError + "\n").c_str());
+        return E_FAIL;
+    }
     SetDirectionalLight(DirectionalLightSettings{});
     SetToonParams(ToonSettings{});
     SetFaceSDF({}, {}, {}, false);
@@ -250,6 +270,67 @@ void Renderer::SetTextureAddressMode(TextureAddressMode mode)
     auto* sampler = mode == TextureAddressMode::Clamp ? m_ClampSampler.Get() : m_Sampler.Get();
     m_Context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
 }
+void Renderer::SetNormalDebug(bool enabled, float length)
+{
+    m_NormalDebugEnabled = enabled;
+    if (!enabled || !m_Context || !m_NormalDebugBuffer)
+        return;
+    NormalDebugBufferData params;
+    params.Length = std::isfinite(length) ? std::clamp(length, 0.005f, 0.2f) : params.Length;
+    m_Context->UpdateSubresource(m_NormalDebugBuffer.Get(), 0, nullptr, &params, 0, 0);
+}
+
+void Renderer::DrawVertexNormals(UINT vertexCount, bool skinned)
+{
+    const auto& shader = skinned ? m_NormalDebugSkinnedShader : m_NormalDebugStaticShader;
+    if (!m_NormalDebugEnabled || !m_Context || !shader || !m_NormalDebugBuffer || vertexCount == 0)
+        return;
+
+    // メッシュの頂点・World・骨行列をそのまま使い、CPU 側に姿勢のコピーを作らない。
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> previousVertexShader;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> previousPixelShader;
+    Microsoft::WRL::ComPtr<ID3D11GeometryShader> previousGeometryShader;
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> previousLayout;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> previousDepth;
+    Microsoft::WRL::ComPtr<ID3D11BlendState> previousBlend;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> previousMatrices, previousNormalParams;
+    D3D11_PRIMITIVE_TOPOLOGY previousTopology{};
+    UINT stencilReference = 0, sampleMask = 0;
+    float blendFactor[4]{};
+    m_Context->VSGetShader(previousVertexShader.GetAddressOf(), nullptr, nullptr);
+    m_Context->PSGetShader(previousPixelShader.GetAddressOf(), nullptr, nullptr);
+    m_Context->GSGetShader(previousGeometryShader.GetAddressOf(), nullptr, nullptr);
+    m_Context->IAGetInputLayout(previousLayout.GetAddressOf());
+    m_Context->IAGetPrimitiveTopology(&previousTopology);
+    m_Context->OMGetDepthStencilState(previousDepth.GetAddressOf(), &stencilReference);
+    m_Context->OMGetBlendState(previousBlend.GetAddressOf(), blendFactor, &sampleMask);
+    m_Context->GSGetConstantBuffers(ShaderSlots::WorldViewProjection, 1, previousMatrices.GetAddressOf());
+    m_Context->GSGetConstantBuffers(ShaderSlots::kNormalDebug, 1, previousNormalParams.GetAddressOf());
+
+    shader->SetGpu();
+    ID3D11Buffer* matrices = m_MatrixBuffer.Get();
+    ID3D11Buffer* normalParams = m_NormalDebugBuffer.Get();
+    m_Context->GSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &matrices);
+    m_Context->GSSetConstantBuffers(ShaderSlots::kNormalDebug, 1, &normalParams);
+    SetDepthMode(DepthMode::ReadOnly);
+    SetBlendMode(BlendMode::Opaque);
+    m_Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);
+    m_Context->Draw(vertexCount, 0);
+
+    // 次のメッシュ・半透明物件・UI へ線用 Shader や深度設定を残さない。
+    m_Context->VSSetShader(previousVertexShader.Get(), nullptr, 0);
+    m_Context->PSSetShader(previousPixelShader.Get(), nullptr, 0);
+    m_Context->GSSetShader(previousGeometryShader.Get(), nullptr, 0);
+    m_Context->IASetInputLayout(previousLayout.Get());
+    m_Context->IASetPrimitiveTopology(previousTopology);
+    m_Context->OMSetDepthStencilState(previousDepth.Get(), stencilReference);
+    m_Context->OMSetBlendState(previousBlend.Get(), blendFactor, sampleMask);
+    matrices = previousMatrices.Get();
+    normalParams = previousNormalParams.Get();
+    m_Context->GSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &matrices);
+    m_Context->GSSetConstantBuffers(ShaderSlots::kNormalDebug, 1, &normalParams);
+}
+
 void Renderer::SetProjection2D()
 {
     // 左上原点のピクセル座標。画面サイズ変更後も現在の描画先を使用する。
@@ -442,6 +523,10 @@ void Renderer::Shutdown()
     m_FaceSDFBuffer.Reset();
     m_AlphaDitherBuffer.Reset();
     m_DitherTexture.reset();
+    m_NormalDebugStaticShader.reset();
+    m_NormalDebugSkinnedShader.reset();
+    m_NormalDebugBuffer.Reset();
+    m_NormalDebugEnabled = false;
     m_ToonParams = {};
     for (auto& state : m_DepthStates) state.Reset();
     for (auto& state : m_BlendStates) state.Reset();

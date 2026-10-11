@@ -26,5 +26,6 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_IndexBuffer;
     UINT m_IndexCount = 0;
+    UINT m_VertexCount = 0;
     UINT m_VertexStride = sizeof(Vertex3D);
 };

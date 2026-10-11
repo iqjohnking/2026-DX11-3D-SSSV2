@@ -54,11 +54,11 @@ void Game::Update(float deltaTime)
     const auto start = std::chrono::steady_clock::now();
     m_FrameSeconds = deltaTime;
     m_InputManager->Update();
-    m_InputActions->Update(*m_InputManager);
+    m_InputActions->Update(*m_InputManager, m_DebugManager->WantsKeyboardInput(), m_DebugManager->WantsMouseInput());
     if (m_InputActions->IsPressed(InputAction::TogglePerformance))
         m_DebugManager->TogglePerformance();
-    if (m_InputActions->IsPressed(InputAction::ToggleColliders))
-        m_DebugManager->ToggleColliders();
+    if (m_InputActions->IsPressed(InputAction::CycleDebugView))
+        m_DebugManager->CycleDebugView();
     std::string sceneError;
     if (!m_SceneManager->ApplyPendingScene(sceneError))
         OutputDebugStringA((sceneError + "\n").c_str());
@@ -92,6 +92,8 @@ HRESULT Game::Draw()
         m_Renderer->SetCamera(camera);
         m_Renderer->SetDirectionalLight(scene->GetDirectionalLight());
         m_Renderer->SetToonParams(scene->GetToonSettings());
+        // 各メッシュの同じ頂点・骨行列から法線を描く。UI には適用しない。
+        m_Renderer->SetNormalDebug(m_DebugManager->IsNormalDebugEnabled(), m_DebugManager->GetNormalDebugLength());
         objects.Draw(RenderLayer::World3D, camera);
         // 半透明の 3D 物件は場面の深度を読み取り、深度には書き込まない。
         m_Renderer->SetCamera(camera);
@@ -100,6 +102,7 @@ HRESULT Game::Draw()
         m_Renderer->SetCullMode(D3D11_CULL_NONE);
         m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
         objects.Draw(RenderLayer::WorldTransparent, camera);
+        m_Renderer->SetNormalDebug(false, m_DebugManager->GetNormalDebugLength());
         // 開発用の Collider 表示は ImGui のオーバーレイへ提出する。
         m_DebugManager->DrawColliders(objects, camera, m_Renderer->GetWidth(), m_Renderer->GetHeight());
         // UI は画面座標で最後に描き、3D の深度には影響されない。
@@ -148,5 +151,5 @@ void Game::Shutdown()
 bool Game::IsMouseLookActive() const
 {
     const auto* scene = m_SceneManager->GetCurrentScene();
-    return scene && scene->UsesMouseLook();
+    return scene && scene->UsesMouseLook() && !m_DebugManager->IsVisible();
 }

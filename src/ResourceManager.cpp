@@ -96,19 +96,22 @@ std::shared_ptr<const Texture> ResourceManager::LoadModelTexture(const TextureSo
 }
 
 std::shared_ptr<const Shader> ResourceManager::LoadShader(const std::string& vertexShaderPath,
-    const std::string& pixelShaderPath, std::string& error, bool skinned)
+    const std::string& pixelShaderPath, std::string& error, bool skinned,
+    const std::string& geometryShaderPath)
 {
     error.clear();
-    std::string vertexPath, pixelPath;
+    std::string vertexPath, pixelPath, geometryPath;
     if (!NormalizePath(vertexShaderPath, vertexPath, error) ||
         !NormalizePath(pixelShaderPath, pixelPath, error))
         return nullptr;
-    const std::string key = vertexPath + "|" + pixelPath + (skinned ? "|skinned" : "|static");
+    if (!geometryShaderPath.empty() && !NormalizePath(geometryShaderPath, geometryPath, error))
+        return nullptr;
+    const std::string key = vertexPath + "|" + pixelPath + (skinned ? "|skinned" : "|static") + "|" + geometryPath;
     if (const auto found = m_Shaders.find(key); found != m_Shaders.end())
         return found->second;
 
     auto shader = std::make_shared<Shader>();
-    if (!shader->Create(vertexPath, pixelPath, error, skinned))
+    if (!shader->Create(vertexPath, pixelPath, error, skinned, geometryPath))
         return nullptr;
     m_Shaders.emplace(key, shader);
     return shader;

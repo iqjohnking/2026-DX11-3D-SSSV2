@@ -59,7 +59,7 @@ std::shared_ptr<InputActions> InputActions::GetInstance()
     return instance;
 }
 
-void InputActions::Update(const InputManager& input)
+void InputActions::Update(const InputManager& input, bool captureKeyboard, bool captureMouse)
 {
     const auto previousStates = m_States;
     m_States = {};
@@ -80,18 +80,18 @@ void InputActions::Update(const InputManager& input)
         state.Value.x = keyboardMouse.Down ? 1.0f : 0.0f;
         state.GamepadValue.x = gamepad.Down ? 1.0f : 0.0f;
     };
-    const auto key = [&](std::uint8_t code) { return ReadKey(input, code); };
-    const auto shift = ReadModifier(input, VK_SHIFT, VK_LSHIFT, VK_RSHIFT);
-    const auto control = ReadModifier(input, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
-    const auto alt = ReadModifier(input, VK_MENU, VK_LMENU, VK_RMENU);
-    const auto leftMouse = ReadMouseButton(input, InputAPI::GameInputMouseLeftButton);
-    const auto rightMouse = ReadMouseButton(input, InputAPI::GameInputMouseRightButton);
-    const auto middleMouse = ReadMouseButton(input, InputAPI::GameInputMouseMiddleButton);
+    const auto key = [&](std::uint8_t code) { return captureKeyboard ? ButtonSample{} : ReadKey(input, code); };
+    const auto shift = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_SHIFT, VK_LSHIFT, VK_RSHIFT);
+    const auto control = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
+    const auto alt = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_MENU, VK_LMENU, VK_RMENU);
+    const auto leftMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseLeftButton);
+    const auto rightMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseRightButton);
+    const auto middleMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseMiddleButton);
 
     // 開発用の既存ショートカット。
     setButton(InputAction::ToggleCameraMode, key(VK_F1));
-    setButton(InputAction::TogglePerformance, key(VK_F3));
-    setButton(InputAction::ToggleColliders, key(VK_F2));
+    setButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
+    setButton(InputAction::CycleDebugView, ReadKey(input, VK_F2));
     setButton(InputAction::NextScene, key('0'));
 
     // キーボード・マウスのプレイヤー操作。切替状態はここに持たない。
@@ -111,7 +111,7 @@ void InputActions::Update(const InputManager& input)
     setButton(InputAction::SelfDestruct, key('B'));
     setButton(InputAction::Pause, AnyOf(key('P'), key(VK_ESCAPE)));
     // 道具とライトは入力だけを予約し、UI や動作はまだ実装しない。
-    const ButtonSample wheelDown{input.GetMouse().WheelY < 0, false};
+    const ButtonSample wheelDown{!captureMouse && input.GetMouse().WheelY < 0, false};
     setButton(InputAction::UseItem, AnyOf(AllOf(alt, key(VK_DOWN)), wheelDown));
     // ホイール差分は長押しではなく、各フレームの独立した入力イベント。
     if (wheelDown.Down)
@@ -130,7 +130,8 @@ void InputActions::Update(const InputManager& input)
     look.Value = Vector3(static_cast<float>(key('L').Down) - static_cast<float>(key('J').Down),
         static_cast<float>(key('I').Down) - static_cast<float>(key('K').Down), 0.0f);
     const auto& mouse = input.GetMouse();
-    const Vector3 mouseDelta(static_cast<float>(mouse.DeltaX), -static_cast<float>(mouse.DeltaY), 0.0f);
+    const Vector3 mouseDelta = captureMouse ? Vector3::Zero :
+        Vector3(static_cast<float>(mouse.DeltaX), -static_cast<float>(mouse.DeltaY), 0.0f);
     m_States[static_cast<std::size_t>(InputAction::MouseLookDelta)].Value = mouseDelta;
     if (control.Down && leftMouse.Down && !alt.Down)
         m_States[static_cast<std::size_t>(InputAction::CameraLookDelta)].Value = mouseDelta;
