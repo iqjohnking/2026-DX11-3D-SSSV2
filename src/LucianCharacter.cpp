@@ -3,10 +3,19 @@
 #include "ResourceManager.h"
 #include "Renderer.h"
 #include "ShaderSlots.h"
+#include "InputActions.h"
+#include "CollisionSystem.h"
+#include <algorithm>
+#include <cmath>
 
 namespace
 {
     // V1 が現在使用するモデル。
+    constexpr float kWalkSpeed = 3.0f;
+    constexpr float kJogSpeed = 6.0f;
+    constexpr float kRunSpeed = 9.0f;
+    constexpr float kWalkTurnDegreesPerSecond = 1080.0f;
+    constexpr float kRunTurnDegreesPerSecond = 720.0f;
     constexpr const char* kModelPath = "assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_FaceSDF.fbx";
     constexpr const char* kAreaMaskPath = "assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
@@ -29,8 +38,8 @@ namespace
     }
 }
 
-LucianCharacter::LucianCharacter(int maxHealth, GameObjectCollection& objects)
-    : PlayableCharacterBase(maxHealth), m_Objects(objects)
+LucianCharacter::LucianCharacter(int maxHealth, GameObjectCollection& objects, CollisionSystem& collision)
+    : PlayableCharacterBase(maxHealth), m_Objects(objects), m_Collision(collision)
 {
 }
 
@@ -58,6 +67,13 @@ bool LucianCharacter::Initialize(std::string& error)
     m_HeadNodeIndex = headNode;
     if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), error)) return false;
     if (!m_Sword.Initialize(m_Model->GetSkeleton(), error) || !m_Drone.Initialize(error)) return false;
+    GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
+    GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), DirectX::SimpleMath::Vector3::Zero, false, 0.0f);
+    Collider body;
+    body.type = ColliderType::Capsule;
+    body.kind = ColliderKind::Body;
+    body.capsule = GetMovement().GetCapsule();
+    m_BodyColliderId = AddCollider(std::move(body)).GetId();
     UpdateWeapons(0.0f);
     return true;
 }
@@ -67,8 +83,8 @@ void LucianCharacter::Update(float deltaTime)
     if (!IsAlive())
         return;
 
+    UpdateLocomotion(deltaTime);
     m_Animation.Update(deltaTime);
-    // 未実装。入力と行動を判断し、移動を更新する。
     UpdateWeapons(deltaTime);
     // 未実装。刀の攻撃形状を本体の Collider に反映する。
 }
@@ -134,4 +150,39 @@ void LucianCharacter::OnDeath()
 {
     // 未実装。操作と攻撃を止め、死亡演出や削除要求を行う。
     // 発射済みの弾はシーンの集合が所有し、Lucian とは独立して更新する。
+}
+
+void LucianCharacter::UpdateLocomotion(float deltaTime)
+{
+    using namespace DirectX::SimpleMath;
+    if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+    const auto input = InputActions::GetInstance();
+    const Vector3 direction = GetMoveDirection();
+    const bool moving = direction.LengthSquared() > 1.0e-6f;
+    const bool walk = IsInputEnabled() && input->IsDown(InputAction::Walk);
+    const bool run = IsInputEnabled() && !walk && input->IsDown(InputAction::Dash);
+    const float speed = walk ? kWalkSpeed : run ? kRunSpeed : kJogSpeed;
+    if (moving)
+    {
+        Vector3 rotation = GetTransform().GetRotation();
+        const float targetYaw = std::atan2(-direction.x, -direction.z);
+        const float yawDifference = std::remainder(targetYaw - rotation.y, DirectX::XM_2PI);
+        const float maxTurn = DirectX::XMConvertToRadians(walk ? kWalkTurnDegreesPerSecond : kRunTurnDegreesPerSecond) * deltaTime;
+        rotation.y += std::clamp(yawDifference, -maxTurn, maxTurn);
+        GetTransform().SetRotation(rotation);
+    }
+    auto& movement = GetMovement();
+    movement.Update(GetTransform(), m_Collision.CollectStageCollision(), direction * speed * deltaTime,
+        IsInputEnabled() && input->IsPressed(InputAction::Jump), deltaTime);
+    if (auto* body = FindCollider(m_BodyColliderId)) body->capsule = movement.GetCapsule();
+
+    using State = LucianAnimationController::State;
+    const State current = m_Animation.GetState();
+    State next = !moving ? State::Idle : walk ? State::Walk : run ? State::Run : State::Jog;
+    if (movement.DidJumpThisFrame()) next = State::JumpStart;
+    else if (!movement.IsGrounded())
+        next = current == State::JumpStart && !m_Animation.HasFinished() ? State::JumpStart : State::AirIdle;
+    else if (movement.DidLandThisFrame()) next = State::Land;
+    else if (!moving && current == State::Land && !m_Animation.HasFinished()) next = State::Land;
+    m_Animation.TransitionTo(next);
 }

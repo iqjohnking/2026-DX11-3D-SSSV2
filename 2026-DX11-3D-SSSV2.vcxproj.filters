@@ -917,4 +917,30 @@
     <None Include="assets\model\DrHeart_Lucian_SF\TEX_Body--mask_1face0body.png"><Filter>assets</Filter></None>
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png"><Filter>assets</Filter></None>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\CharacterMovementComponent.h">
+      <Filter>src\Object\Character</Filter>
+    </ClInclude>
+    <ClCompile Include="src\CharacterMovementComponent.cpp">
+      <Filter>src\Object\Character</Filter>
+    </ClCompile>
+    <ClInclude Include="src\EnvironmentSurfaceQuery.h">
+      <Filter>src\Collision</Filter>
+    </ClInclude>
+    <ClCompile Include="src\EnvironmentSurfaceQuery.cpp">
+      <Filter>src\Collision</Filter>
+    </ClCompile>
+    <ClInclude Include="src\StageCollisionData.h">
+      <Filter>src\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="src\GameplayCameraController.h">
+      <Filter>src\Camera</Filter>
+    </ClInclude>
+    <ClCompile Include="src\GameplayCameraController.cpp">
+      <Filter>src\Camera</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PlayableCharacterBase.cpp">
+      <Filter>src\Object\Character</Filter>
+    </ClCompile>
+  </ItemGroup>
 </Project>

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <vector>
 #include "Collider.h"
+#include "StageCollisionData.h"
 
 class GameObjectCollection;
 class ObjectBase;
@@ -32,6 +33,9 @@ public:
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
     void Update();
+    // 移動と相機が、現在の有効な地形だけを問い合わせる。
+    StageCollisionData CollectStageCollision() const;
+    bool RaycastStage(const Segment& segment, float& outHitT) const;
     // 通常の検索は Trigger も含む。移動用の検索では false を指定する。
     std::vector<ObjectBase*> Overlap(const Collider& collider, const ObjectBase* ignored = nullptr,
                                     bool includeTriggers = true) const;

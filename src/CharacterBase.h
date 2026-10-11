@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "ObjectBase.h"
+#include "CharacterMovementComponent.h"
 
 // 操作キャラクターと NPC が共用する体力と生死判定を扱う。
 // 座標と Collider は ObjectBase が持ち、外見と行動は具体的なキャラクターが決める。
@@ -11,6 +12,8 @@ public:
     int GetMaxHealth() const { return m_MaxHealth; }
     bool IsAlive() const { return IsActive() && m_Health > 0; }
     void TakeDamage(int damage);
+    CharacterMovementComponent& GetMovement() { return m_Movement; }
+    const CharacterMovementComponent& GetMovement() const { return m_Movement; }
     void Draw() override = 0;
 
 protected:
@@ -20,6 +23,7 @@ protected:
     virtual void OnDeath() = 0;
 
 private:
+    CharacterMovementComponent m_Movement;
     int m_MaxHealth;
     int m_Health;
 };

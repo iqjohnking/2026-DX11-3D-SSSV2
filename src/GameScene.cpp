@@ -9,6 +9,8 @@
 #include "StageCylinder.h"
 #include "FreeCameraController.h"
 #include "LucianCharacter.h"
+#include "GameplayCameraController.h"
+#include "InputActions.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -34,13 +36,36 @@ bool GameScene::Initialize(std::string& error)
         !addTerrain(std::make_unique<StageCylinder>(1.5f, 2.0f), {3.0f, 1.0f, -5.0f}) ||
         !addTerrain(std::make_unique<StageCylinder>(2.0f, 4.0f), {8.0f, 2.0f, 8.0f}))
         return false;
-    auto character = std::make_unique<LucianCharacter>(100, GetGameObjectCollection());
+    auto character = std::make_unique<LucianCharacter>(100, GetGameObjectCollection(), GetCollisionSystem());
     character->GetTransform().SetPosition({0.0f, 0.0f, -3.0f});
     // V1 test3d.json の Lucian と同じ等倍、630 度の Y 回転。
     character->GetTransform().SetRotation({0.0f, DirectX::XMConvertToRadians(630.0f), 0.0f});
     if (!character->Initialize(error)) return false;
+    m_PlayerId = character->GetId();
     GetGameObjectCollection().Add(std::move(character));
     GetCamera().SetView({4.0f, 2.3f, -7.0f}, {0.0f, 0.9f, -3.0f});
-    SetCameraController(std::make_unique<FreeCameraController>());
+    SelectCameraController();
     return true;
+}
+
+void GameScene::SelectCameraController()
+{
+    if (m_FreeCameraMode)
+        SetCameraController(std::make_unique<FreeCameraController>());
+    else
+        SetCameraController(std::make_unique<GameplayCameraController>(
+            GetGameObjectCollection(), GetCollisionSystem(), m_PlayerId));
+}
+
+void GameScene::Update(float deltaTime)
+{
+    (void)deltaTime;
+    if (InputActions::GetInstance()->IsPressed(InputAction::ToggleCameraMode))
+    {
+        m_FreeCameraMode = !m_FreeCameraMode;
+        SelectCameraController();
+    }
+    // 同じ WASD を自由相機とキャラクターの両方が消費しない。落下の物理は止めない。
+    if (auto* player = dynamic_cast<PlayableCharacterBase*>(GetGameObjectCollection().FindObject(m_PlayerId)))
+        player->SetInputEnabled(!m_FreeCameraMode);
 }

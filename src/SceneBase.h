@@ -21,6 +21,7 @@ public:
 
     virtual SceneName GetName() const = 0;
     virtual bool Initialize(std::string& error) { error.clear(); return true; }
+    virtual bool UsesMouseLook() const { return false; }
     virtual void Update(float deltaTime) { (void)deltaTime; }
     Camera& GetCamera() { return m_Camera; }
     const Camera& GetCamera() const { return m_Camera; }

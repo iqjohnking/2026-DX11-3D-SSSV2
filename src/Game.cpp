@@ -144,3 +144,9 @@ void Game::Shutdown()
     m_ResourceManager->Shutdown();
     m_Renderer->Shutdown();
 }
+
+bool Game::IsMouseLookActive() const
+{
+    const auto* scene = m_SceneManager->GetCurrentScene();
+    return scene && scene->UsesMouseLook();
+}

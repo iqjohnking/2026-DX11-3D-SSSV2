@@ -137,3 +137,67 @@ std::vector<ObjectBase*> CollisionSystem::Overlap(const Collider& collider, cons
     }
     return result;
 }
+
+StageCollisionData CollisionSystem::CollectStageCollision() const
+{
+    StageCollisionData data;
+    for (const auto& object : m_Objects.GetObjects())
+    {
+        if (!object->IsActive()) continue;
+        for (const auto& collider : object->GetColliders())
+        {
+            if (!collider.Enabled || collider.IsTrigger() || collider.kind != ColliderKind::Stage) continue;
+            switch (collider.type)
+            {
+            case ColliderType::Quad: data.WalkableSurfaces.push_back(collider.quad); break;
+            case ColliderType::OBB:
+            case ColliderType::Cylinder: data.Platforms.push_back(collider); break;
+            case ColliderType::AABB:
+            {
+                Collider platform;
+                platform.type = ColliderType::OBB;
+                const Vector3 size = collider.aabb.Max - collider.aabb.Min;
+                platform.obb = SetOBB(Vector3::Zero, (collider.aabb.Min + collider.aabb.Max) * 0.5f,
+                    size.x, size.y, size.z);
+                data.Platforms.push_back(std::move(platform));
+                break;
+            }
+            case ColliderType::Ramp: data.Ramps.push_back(collider.ramp); break;
+            default: break;
+            }
+        }
+    }
+    return data;
+}
+
+bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
+{
+    bool found = false;
+    outHitT = 1.0f;
+    for (const auto& object : m_Objects.GetObjects())
+    {
+        if (!object->IsActive()) continue;
+        for (const auto& collider : object->GetColliders())
+        {
+            if (!collider.Enabled || collider.IsTrigger() || collider.kind != ColliderKind::Stage) continue;
+            float hitT = 1.0f;
+            bool hit = false;
+            switch (collider.type)
+            {
+            case ColliderType::Quad:
+                hit = CollisionSegmentQuad(segment, collider.quad.Corners.data(), &hitT); break;
+            case ColliderType::OBB: hit = CollisionSegmentOBB(segment, collider.obb, &hitT); break;
+            case ColliderType::AABB: hit = CollisionSegmentAABB(segment, collider.aabb, &hitT); break;
+            case ColliderType::Cylinder: hit = CollisionSegmentCylinder(segment, collider.cylinder, &hitT); break;
+            case ColliderType::Ramp: hit = CollisionSegmentRamp(segment, collider.ramp, &hitT); break;
+            default: break;
+            }
+            if (hit && hitT < outHitT)
+            {
+                outHitT = hitT;
+                found = true;
+            }
+        }
+    }
+    return found;
+}

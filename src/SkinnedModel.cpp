@@ -2,6 +2,8 @@
 
 #include "Renderer.h"
 #include <utility>
+#include <algorithm>
+#include <limits>
 
 bool SkinnedModel::Create(const SkinnedModelData& source,
     const std::vector<std::shared_ptr<const Texture>>& textures, std::string& error)
@@ -19,12 +21,20 @@ bool SkinnedModel::Create(const SkinnedModelData& source,
     next.m_Materials.resize(source.Materials.size());
     for (std::size_t i = 0; i < source.Materials.size(); ++i)
         next.m_Materials[i].Create(source.Materials[i], textures[i]);
+    const float boundLimit = std::numeric_limits<float>::max();
+    next.m_LocalBounds = {{boundLimit, boundLimit, boundLimit}, {-boundLimit, -boundLimit, -boundLimit}};
     for (const auto& sourceMesh : source.Meshes)
     {
         if (sourceMesh.MaterialIndex >= next.m_Materials.size())
         {
             error = "Invalid skinned material index.";
             return false;
+        }
+        for (const auto& vertex : sourceMesh.Vertices)
+        {
+            const auto& point = vertex.Vertex.Position;
+            next.m_LocalBounds.Min = DirectX::SimpleMath::Vector3::Min(next.m_LocalBounds.Min, point);
+            next.m_LocalBounds.Max = DirectX::SimpleMath::Vector3::Max(next.m_LocalBounds.Max, point);
         }
         Mesh mesh;
         mesh.MaterialIndex = sourceMesh.MaterialIndex;

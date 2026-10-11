@@ -55,6 +55,7 @@ int Application::Run(HINSTANCE instance, int showCommand)
     // 起動時に最大化を指定されても、固定サイズの通常ウィンドウで表示する。
     ShowWindow(m_Window, showCommand == SW_SHOWMINIMIZED ? SW_SHOWMINIMIZED : SW_SHOWNORMAL);
     const int exitCode = MainLoop();
+    UpdateMouseCapture(false);
     m_Game->Shutdown();
     if (IsWindow(m_Window))
         DestroyWindow(m_Window);
@@ -118,6 +119,7 @@ int Application::MainLoop()
             const float deltaTime = std::chrono::duration<float>(currentTime - previousTime).count();
             previousTime = currentTime;
             m_Game->Update(deltaTime);
+            UpdateMouseCapture(m_Game->IsMouseLookActive() && m_InputManager->IsActive() && !m_ConfirmingClose);
             if (m_Failed)
                 return EXIT_FAILURE;
             // Present の垂直同期を利用し、別の待機処理は追加しない。
@@ -189,6 +191,13 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
 {
     switch (message)
     {
+    case WM_SETCURSOR:
+        if (m_MouseCaptured && LOWORD(lParam) == HTCLIENT)
+        {
+            SetCursor(nullptr);
+            return TRUE;
+        }
+        break;
     case WM_KEYDOWN:
         if (wParam == VK_F11)
         {
@@ -204,6 +213,7 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
             ShowWindow(m_Window, SW_MINIMIZE);
         break;
     case WM_ACTIVATEAPP:
+        if (!wParam) UpdateMouseCapture(false);
         m_InputManager->SetActive(wParam != FALSE && !m_ConfirmingClose);
         m_ResetFrameClock = true;
         break;
@@ -239,6 +249,7 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
     case WM_CLOSE:
         if (!m_ConfirmingClose)
         {
+            UpdateMouseCapture(false);
             m_ConfirmingClose = true;
             m_InputManager->SetActive(false);
             const int result = MessageBoxW(m_Window, L"ゲームを終了しますか？", kWindowTitle,
@@ -269,4 +280,26 @@ LRESULT CALLBACK Application::WindowProcedure(HWND window, UINT message, WPARAM 
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(app));
     }
     return app ? app->HandleMessage(message, wParam, lParam) : DefWindowProcW(window, message, wParam, lParam);
+}
+
+void Application::UpdateMouseCapture(bool enabled)
+{
+    enabled = enabled && GetForegroundWindow() == m_Window && !IsIconic(m_Window);
+    if (enabled)
+    {
+        RECT client{};
+        if (!GetClientRect(m_Window, &client)) return;
+        POINT corners[2]{{client.left, client.top}, {client.right, client.bottom}};
+        if (!ClientToScreen(m_Window, &corners[0]) || !ClientToScreen(m_Window, &corners[1])) return;
+        const RECT screen{corners[0].x, corners[0].y, corners[1].x, corners[1].y};
+        if (!ClipCursor(&screen)) return;
+        SetCursor(nullptr);
+        m_MouseCaptured = true;
+    }
+    else if (m_MouseCaptured)
+    {
+        ClipCursor(nullptr);
+        SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+        m_MouseCaptured = false;
+    }
 }

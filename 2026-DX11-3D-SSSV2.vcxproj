@@ -534,4 +534,14 @@
     </ItemGroup>
     <Copy SourceFiles="@(ToonMaskAsset)" DestinationFolder="$(OutDir)assets\model\DrHeart_Lucian_SF" SkipUnchangedFiles="true" />
   </Target>
+  <ItemGroup>
+    <ClInclude Include="src\CharacterMovementComponent.h" />
+    <ClCompile Include="src\CharacterMovementComponent.cpp" />
+    <ClInclude Include="src\EnvironmentSurfaceQuery.h" />
+    <ClCompile Include="src\EnvironmentSurfaceQuery.cpp" />
+    <ClInclude Include="src\StageCollisionData.h" />
+    <ClInclude Include="src\GameplayCameraController.h" />
+    <ClCompile Include="src\GameplayCameraController.cpp" />
+    <ClCompile Include="src\PlayableCharacterBase.cpp" />
+  </ItemGroup>
 </Project>

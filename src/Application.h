@@ -17,6 +17,7 @@ private:
     HWND CreateAppWindow(HINSTANCE instance);
     int MainLoop();
     bool ToggleFullscreen();
+    void UpdateMouseCapture(bool enabled);
     void UpdateWindowForDpi(const RECT& suggested);
     void ReportFailure(const wchar_t* text, HRESULT error = E_FAIL);
     LRESULT HandleMessage(UINT message, WPARAM wParam, LPARAM lParam);
@@ -25,6 +26,7 @@ private:
     HWND m_Window = nullptr;
     RECT m_WindowedRectangle{};
     bool m_Fullscreen = false;
+    bool m_MouseCaptured = false;
     bool m_ConfirmingClose = false;
     bool m_ResetFrameClock = false;
     bool m_Failed = false;

@@ -26,6 +26,7 @@ public:
     HRESULT Draw();
     HRESULT Resize(UINT width, UINT height);
     void Shutdown();
+    bool IsMouseLookActive() const;
 
 private:
     Game();

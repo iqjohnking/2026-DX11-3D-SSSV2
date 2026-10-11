@@ -83,7 +83,7 @@ void DebugManager::Draw(UINT width, UINT height, const std::string& adapterName,
             ImGui::Separator();
             ImGui::Text("Window / back buffer: %u x %u", width, height);
             ImGui::Text("GPU: %s", adapterName.c_str());
-            ImGui::TextUnformatted("0: next scene    F11: window / borderless    F3: performance    F2: colliders");
+            ImGui::TextUnformatted("F1: camera mode    0: next scene    F11: window / borderless    F3: performance    F2: colliders");
             if (!m_CanSaveSettings)
                 ImGui::TextUnformatted("Settings error: original JSON file is preserved.");
         }

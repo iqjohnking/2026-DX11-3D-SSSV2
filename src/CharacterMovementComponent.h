@@ -1,0 +1,31 @@
+﻿#pragma once
+
+#include "CollisionGeometry.h"
+#include "StageCollisionData.h"
+
+class Transform;
+
+// キャラクターの重力・接地・地形との移動解算。入力・相機・アニメーションは扱わない。
+// 永続する位置は ObjectBase の Transform だけが持つ。
+class CharacterMovementComponent final
+{
+public:
+    void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
+    void Update(Transform& transform, const StageCollisionData& collision,
+        const Vector3& horizontalDisplacement, bool jumpRequested, float deltaTime);
+    bool IsGrounded() const { return m_IsGrounded; }
+    bool DidLandThisFrame() const { return m_LandedThisFrame; }
+    bool DidJumpThisFrame() const { return m_JumpedThisFrame; }
+    float GetVerticalVelocity() const { return m_VerticalVelocity; }
+    const BoundingCapsule& GetCapsule() const { return m_Capsule; }
+
+private:
+    struct MovementStep;
+    BoundingBoxAABB m_LocalBounds{{-0.3f, 0.0f, -0.3f}, {0.3f, 1.8f, 0.3f}};
+    BoundingCapsule m_Capsule{};
+    float m_VerticalVelocity = 0.0f;
+    bool m_IsGrounded = false;
+    bool m_LandedThisFrame = false;
+    bool m_JumpedThisFrame = false;
+    bool m_HasPhysicsFrame = false;
+};

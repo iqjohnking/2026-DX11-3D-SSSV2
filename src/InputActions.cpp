@@ -89,6 +89,7 @@ void InputActions::Update(const InputManager& input)
     const auto middleMouse = ReadMouseButton(input, InputAPI::GameInputMouseMiddleButton);
 
     // 開発用の既存ショートカット。
+    setButton(InputAction::ToggleCameraMode, key(VK_F1));
     setButton(InputAction::TogglePerformance, key(VK_F3));
     setButton(InputAction::ToggleColliders, key(VK_F2));
     setButton(InputAction::NextScene, key('0'));

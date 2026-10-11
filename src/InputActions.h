@@ -9,6 +9,7 @@ class InputManager;
 // キー名ではなく、ゲーム内の操作を表す。
 enum class InputAction
 {
+    ToggleCameraMode,
     TogglePerformance,
     ToggleColliders,
     NextScene,

@@ -194,6 +194,7 @@ int main()
         std::uint8_t Key;
     };
     const ButtonCase buttons[] = {
+        {InputAction::ToggleCameraMode, VK_F1},
         {InputAction::Walk, VK_CONTROL}, {InputAction::Dash, VK_SHIFT},
         {InputAction::Jump, VK_SPACE}, {InputAction::PodFireToggle, VK_TAB},
         {InputAction::Interact, 'E'}, {InputAction::LightAttack, 'H'},
