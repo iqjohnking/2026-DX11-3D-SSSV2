@@ -1,3 +1,5 @@
+#include "InstanceOverride.hlsli"
+
 // MaterialData は 80 バイト。CPU の項目順序と 32 ビットのフラグを維持する。
 cbuffer Material : register(b1)
 {
@@ -24,6 +26,7 @@ float4 main(PixelInput input) : SV_TARGET
     float4 color = input.Color * Diffuse;
     if (TextureEnable != 0)
         color *= DiffuseTexture.Sample(TextureSampler, input.Uv);
+    color = ApplyInstanceOverride(color);
     // sRGB 画像のサンプリング後はリニア値。UNORM の画面出力用に RGB だけを sRGB に戻す。
     float3 linearColor = saturate(color.rgb);
     color.rgb = float3(

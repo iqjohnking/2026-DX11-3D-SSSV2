@@ -6,9 +6,12 @@
 #include <string>
 #include <array>
 #include <SimpleMath.h>
+#include "SceneLightingSettings.h"
 
+struct InstanceOverride;
 class Camera;
 class TextRenderer;
+class Texture;
 
 // DX11 の装置、交換チェーン、描画先を管理する。
 class Renderer final
@@ -34,6 +37,19 @@ public:
     const DirectX::SimpleMath::Vector3& GetCameraPosition() const { return m_CameraPosition; }
     const DirectX::SimpleMath::Matrix& GetViewMatrix() const { return m_Matrices.View; }
     void SetWorldMatrix(const DirectX::SimpleMath::Matrix& world);
+    // 共用バッファへ描画直前に上書きする。物件ごとの GPU バッファは作らない。
+    void SetInstanceOverride(const InstanceOverride& instanceOverride);
+    // 場面の光源・Toon 設定と、物件ごとの顔・透過設定を描画直前に渡す。
+    void SetDirectionalLight(const DirectionalLightSettings& light);
+    void SetToonParams(const ToonSettings& params);
+    const ToonSettings& GetToonParams() const { return m_ToonParams; }
+    // 場面設定を変更せず、今回のマスクを渡す。顔 SDF は初期状態へ戻す。
+    // Lucian はこの後に Head の姿勢と SDF 画像を別途設定する。
+    void BindToonForDraw(const Texture* areaMask = nullptr);
+    void SetFaceSDF(const DirectX::SimpleMath::Vector3& forward,
+        const DirectX::SimpleMath::Vector3& right, const DirectX::SimpleMath::Vector3& up, bool enabled);
+    void BindAlphaDither(const AlphaDitherParams& params);
+    void BindAlphaDitherWithoutFarFade();
     void SetDepthMode(DepthMode mode);
     void SetBlendMode(BlendMode mode);
     void SetCullMode(D3D11_CULL_MODE mode);
@@ -59,6 +75,25 @@ private:
         DirectX::SimpleMath::Matrix View = DirectX::SimpleMath::Matrix::Identity;
         DirectX::SimpleMath::Matrix Projection = DirectX::SimpleMath::Matrix::Identity;
     };
+    struct FaceSDFBufferData
+    {
+        DirectX::SimpleMath::Vector4 Forward;
+        DirectX::SimpleMath::Vector4 Right;
+        DirectX::SimpleMath::Vector4 Up;
+        DirectX::SimpleMath::Vector4 Options;
+    };
+    struct AlphaDitherBufferData
+    {
+        DirectX::SimpleMath::Vector4 CameraPosition;
+        float NearFadeEnd;
+        float NearFadeStart;
+        float FarFadeStart;
+        float FarFadeEnd;
+        float ScreenWidth;
+        float ScreenHeight;
+        float PatternSize;
+        float Padding;
+    };
 
     std::unique_ptr<TextRenderer> m_TextRenderer;
     Microsoft::WRL::ComPtr<ID3D11Device> m_Device;
@@ -67,6 +102,13 @@ private:
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_RenderTarget;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_DepthTarget;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_MatrixBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_InstanceOverrideBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_LightBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_ToonBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_FaceSDFBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_AlphaDitherBuffer;
+    std::shared_ptr<const Texture> m_DitherTexture;
+    ToonSettings m_ToonParams;
     std::array<Microsoft::WRL::ComPtr<ID3D11DepthStencilState>, 3> m_DepthStates;
     std::array<Microsoft::WRL::ComPtr<ID3D11BlendState>, 3> m_BlendStates;
     std::array<Microsoft::WRL::ComPtr<ID3D11RasterizerState>, 3> m_CullStates;

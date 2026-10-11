@@ -1,12 +1,12 @@
 ﻿#include "StaticModel.h"
 
 #include <cstddef>
+#include <limits>
 #include <utility>
 #include "Renderer.h"
-#include "ShaderSlots.h"
 
 bool StaticModel::Create(const ModelData& source,
-    const std::vector<std::shared_ptr<Texture>>& textures, std::string& error)
+    const std::vector<std::shared_ptr<const Texture>>& textures, std::string& error)
 {
     error.clear();
     ID3D11Device* device = Renderer::GetInstance()->GetDevice();
@@ -21,7 +21,14 @@ bool StaticModel::Create(const ModelData& source,
     next.m_Warnings = source.Warnings;
     next.m_Materials.resize(source.Materials.size());
     for (size_t i = 0; i < source.Materials.size(); ++i)
+    {
         next.m_Materials[i].Create(source.Materials[i], textures[i]);
+        next.m_MaterialNames.push_back(source.Materials[i].Name);
+    }
+    using DirectX::SimpleMath::Vector3;
+    const float maximum = std::numeric_limits<float>::max();
+    Vector3 boundsMin(maximum, maximum, maximum);
+    Vector3 boundsMax(-maximum, -maximum, -maximum);
     for (const auto& mesh : source.Meshes)
     {
         if (mesh.MaterialIndex >= next.m_Materials.size())
@@ -37,7 +44,13 @@ bool StaticModel::Create(const ModelData& source,
             return false;
         }
         next.m_Meshes.push_back(std::move(gpuMesh));
+        for (const auto& vertex : mesh.Vertices)
+        {
+            boundsMin = Vector3::Min(boundsMin, vertex.Position);
+            boundsMax = Vector3::Max(boundsMax, vertex.Position);
+        }
     }
+    next.m_LocalSize = boundsMax - boundsMin;
     static_assert(sizeof(MaterialData) == 80);
     static_assert(offsetof(MaterialData, TextureEnable) == 68);
     D3D11_BUFFER_DESC desc{};
@@ -52,21 +65,28 @@ bool StaticModel::Create(const ModelData& source,
     *this = std::move(next);
     return true;
 }
-void StaticModel::Draw(const DirectX::SimpleMath::Matrix& world) const
+void StaticModel::Draw(const DirectX::SimpleMath::Matrix& world, const InstanceOverride& instanceOverride,
+    const std::vector<std::shared_ptr<const Texture>>& textureOverrides, bool useTextureColor) const
 {
     const auto renderer = Renderer::GetInstance();
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !IsValid())
         return;
     renderer->SetWorldMatrix(world);
-    ID3D11Buffer* materialBuffer = m_MaterialBuffer.Get();
-    context->PSSetConstantBuffers(ShaderSlots::Material, 1, &materialBuffer);
+    renderer->SetInstanceOverride(instanceOverride);
     for (const auto& mesh : m_Meshes)
     {
         const auto& material = m_Materials[mesh.MaterialIndex];
-        context->UpdateSubresource(m_MaterialBuffer.Get(), 0, nullptr, &material.GetParameters(), 0, 0);
-        // 読み込まれていない材質でも nullptr をバインドし、前の画像を残さない。
-        material.SetTextureGpu(ShaderSlots::DiffuseTexture);
+        const auto textureOverride = mesh.MaterialIndex < textureOverrides.size()
+            ? textureOverrides[mesh.MaterialIndex] : nullptr;
+        material.SetGpu(m_MaterialBuffer.Get(), textureOverride, useTextureColor);
         mesh.Renderer.Draw();
     }
+}
+
+int StaticModel::FindMaterialIndex(const std::string& name) const
+{
+    for (std::size_t i = 0; i < m_MaterialNames.size(); ++i)
+        if (m_MaterialNames[i] == name) return static_cast<int>(i);
+    return -1;
 }

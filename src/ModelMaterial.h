@@ -10,12 +10,14 @@
 class ModelMaterial final
 {
 public:
-    void Create(const ModelMaterialData& source, const std::shared_ptr<Texture>& diffuseTexture);
+    void Create(const ModelMaterialData& source, const std::shared_ptr<const Texture>& diffuseTexture);
     const MaterialData& GetParameters() const { return m_Parameters; }
-    const std::shared_ptr<Texture>& GetDiffuseTexture() const { return m_DiffuseTexture; }
-    void SetTextureGpu(UINT slot = 0) const;
+    const std::shared_ptr<const Texture>& GetDiffuseTexture() const { return m_DiffuseTexture; }
+    // 画像と TextureEnable を一緒に設定し、共有する既定材質は変更しない。
+    void SetGpu(ID3D11Buffer* materialBuffer, const std::shared_ptr<const Texture>& textureOverride = nullptr,
+                bool useTextureColor = false) const;
 
 private:
     MaterialData m_Parameters{};
-    std::shared_ptr<Texture> m_DiffuseTexture;
+    std::shared_ptr<const Texture> m_DiffuseTexture;
 };

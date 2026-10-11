@@ -1,0 +1,63 @@
+﻿#include "SkinnedModel.h"
+
+#include "Renderer.h"
+#include <utility>
+
+bool SkinnedModel::Create(const SkinnedModelData& source,
+    const std::vector<std::shared_ptr<const Texture>>& textures, std::string& error)
+{
+    error.clear();
+    auto* device = Renderer::GetInstance()->GetDevice();
+    if (!device || source.Meshes.empty() || textures.size() != source.Materials.size())
+    {
+        error = "Renderer or skinned model data is not ready.";
+        return false;
+    }
+    SkinnedModel next;
+    next.m_Skeleton = source.SkeletonData;
+    next.m_Warnings = source.Warnings;
+    next.m_Materials.resize(source.Materials.size());
+    for (std::size_t i = 0; i < source.Materials.size(); ++i)
+        next.m_Materials[i].Create(source.Materials[i], textures[i]);
+    for (const auto& sourceMesh : source.Meshes)
+    {
+        if (sourceMesh.MaterialIndex >= next.m_Materials.size())
+        {
+            error = "Invalid skinned material index.";
+            return false;
+        }
+        Mesh mesh;
+        mesh.MaterialIndex = sourceMesh.MaterialIndex;
+        if (!mesh.Renderer.Create(sourceMesh.Vertices, sourceMesh.Indices, error)) return false;
+        next.m_Meshes.push_back(std::move(mesh));
+    }
+    D3D11_BUFFER_DESC desc{};
+    desc.ByteWidth = sizeof(MaterialData);
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    if (FAILED(device->CreateBuffer(&desc, nullptr, next.m_MaterialBuffer.GetAddressOf())))
+    {
+        error = "Failed to create skinned material buffer.";
+        return false;
+    }
+    *this = std::move(next);
+    return true;
+}
+
+void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const InstanceOverride& instanceOverride,
+    const std::vector<std::shared_ptr<const Texture>>& textureOverrides) const
+{
+    const auto renderer = Renderer::GetInstance();
+    auto* context = renderer->GetContext();
+    if (!context || !m_MaterialBuffer) return;
+    renderer->SetWorldMatrix(world);
+    renderer->SetInstanceOverride(instanceOverride);
+    for (const auto& mesh : m_Meshes)
+    {
+        const auto& material = m_Materials[mesh.MaterialIndex];
+        const auto textureOverride = mesh.MaterialIndex < textureOverrides.size()
+            ? textureOverrides[mesh.MaterialIndex] : nullptr;
+        material.SetGpu(m_MaterialBuffer.Get(), textureOverride);
+        mesh.Renderer.Draw();
+    }
+}

@@ -5,6 +5,16 @@ namespace ShaderSlots
 {
 inline constexpr unsigned int WorldViewProjection = 0; // VS: b0
 inline constexpr unsigned int Material = 1;            // PS: b1
+inline constexpr unsigned int InstanceOverride = 3;   // PS: b3
+inline constexpr unsigned int Bones = 2;               // VS: b2
 inline constexpr unsigned int DiffuseTexture = 0;      // PS: t0
 inline constexpr unsigned int DefaultSampler = 0;      // PS: s0
+inline constexpr unsigned int FaceSDF = 2;             // PS: b2
+inline constexpr unsigned int Light = 4;               // PS: b4
+inline constexpr unsigned int AlphaDither = 7;         // PS: b7
+inline constexpr unsigned int Toon = 8;                // PS: b8
+inline constexpr unsigned int DitherTexture = 1;       // PS: t1
+inline constexpr unsigned int AreaMaskTexture = 2;     // PS: t2
+inline constexpr unsigned int FaceSDFTexture = 4;      // PS: t4
+inline constexpr unsigned int FaceSDFSampler = 2;      // PS: s2
 }

@@ -1,9 +1,14 @@
 ﻿#include "Renderer.h"
 
 #include <dxgi1_6.h>
+#include <limits>
+#include <cstddef>
 #include "Camera.h"
 #include "ShaderSlots.h"
+#include "InstanceOverride.h"
 #include "TextRenderer.h"
+#include "ResourceManager.h"
+#include "Texture.h"
 
 Renderer::Renderer() = default;
 Renderer::~Renderer() = default;
@@ -127,6 +132,38 @@ HRESULT Renderer::Create3DResources()
     HRESULT result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_MatrixBuffer.GetAddressOf());
     if (FAILED(result))
         return result;
+    bufferDesc.ByteWidth = sizeof(InstanceOverride);
+    const InstanceOverride defaults;
+    D3D11_SUBRESOURCE_DATA initialData{};
+    initialData.pSysMem = &defaults;
+    result = m_Device->CreateBuffer(&bufferDesc, &initialData, m_InstanceOverrideBuffer.GetAddressOf());
+    if (FAILED(result))
+        return result;
+    static_assert(sizeof(FaceSDFBufferData) == 64);
+    static_assert(offsetof(FaceSDFBufferData, Options) == 48);
+    static_assert(sizeof(AlphaDitherBufferData) == 48);
+    static_assert(offsetof(AlphaDitherBufferData, NearFadeEnd) == 16);
+    static_assert(offsetof(AlphaDitherBufferData, ScreenWidth) == 32);
+    bufferDesc.ByteWidth = sizeof(DirectionalLightSettings);
+    result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_LightBuffer.GetAddressOf());
+    if (FAILED(result)) return result;
+    bufferDesc.ByteWidth = sizeof(ToonSettings);
+    result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_ToonBuffer.GetAddressOf());
+    if (FAILED(result)) return result;
+    bufferDesc.ByteWidth = sizeof(FaceSDFBufferData);
+    result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_FaceSDFBuffer.GetAddressOf());
+    if (FAILED(result)) return result;
+    bufferDesc.ByteWidth = sizeof(AlphaDitherBufferData);
+    result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_AlphaDitherBuffer.GetAddressOf());
+    if (FAILED(result)) return result;
+    std::string textureError;
+    m_DitherTexture = ResourceManager::GetInstance()->LoadTexture(
+        "assets/texture/BayerMatrix.png", textureError, TextureSamplingMode::Raw);
+    if (!m_DitherTexture)
+    {
+        OutputDebugStringA((textureError + "\n").c_str());
+        return E_FAIL;
+    }
     for (size_t i = 0; i < m_DepthStates.size(); ++i)
     {
         D3D11_DEPTH_STENCIL_DESC desc{};
@@ -180,7 +217,13 @@ HRESULT Renderer::Create3DResources()
     if (FAILED(result))
         return result;
     samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-    return m_Device->CreateSamplerState(&samplerDesc, m_ClampSampler.GetAddressOf());
+    result = m_Device->CreateSamplerState(&samplerDesc, m_ClampSampler.GetAddressOf());
+    if (FAILED(result)) return result;
+    SetDirectionalLight(DirectionalLightSettings{});
+    SetToonParams(ToonSettings{});
+    SetFaceSDF({}, {}, {}, false);
+    BindAlphaDitherWithoutFarFade();
+    return S_OK;
 }
 
 void Renderer::SetDepthMode(DepthMode mode)
@@ -230,6 +273,88 @@ void Renderer::SetWorldMatrix(const DirectX::SimpleMath::Matrix& world)
     m_Context->UpdateSubresource(m_MatrixBuffer.Get(), 0, nullptr, &m_Matrices, 0, 0);
     ID3D11Buffer* buffer = m_MatrixBuffer.Get();
     m_Context->VSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &buffer);
+}
+
+void Renderer::SetInstanceOverride(const InstanceOverride& instanceOverride)
+{
+    if (!m_Context || !m_InstanceOverrideBuffer)
+        return;
+    m_Context->UpdateSubresource(m_InstanceOverrideBuffer.Get(), 0, nullptr, &instanceOverride, 0, 0);
+    ID3D11Buffer* buffer = m_InstanceOverrideBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::InstanceOverride, 1, &buffer);
+}
+
+void Renderer::SetDirectionalLight(const DirectionalLightSettings& light)
+{
+    if (!m_Context || !m_LightBuffer) return;
+    m_Context->UpdateSubresource(m_LightBuffer.Get(), 0, nullptr, &light, 0, 0);
+    ID3D11Buffer* buffer = m_LightBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::Light, 1, &buffer);
+}
+
+void Renderer::SetToonParams(const ToonSettings& params)
+{
+    m_ToonParams = params;
+    if (!m_Context || !m_ToonBuffer) return;
+    m_Context->UpdateSubresource(m_ToonBuffer.Get(), 0, nullptr, &params, 0, 0);
+    ID3D11Buffer* buffer = m_ToonBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
+}
+
+void Renderer::BindToonForDraw(const Texture* areaMask)
+{
+    if (!m_Context || !m_ToonBuffer) return;
+    const bool useAreaMask = areaMask && areaMask->IsLoaded();
+    ToonSettings drawParams = m_ToonParams;
+    drawParams.UseAreaMask = useAreaMask ? 1.0f : 0.0f;
+    drawParams.ShowAreaMask = useAreaMask ? drawParams.ShowAreaMask : 0.0f;
+    m_Context->UpdateSubresource(m_ToonBuffer.Get(), 0, nullptr, &drawParams, 0, 0);
+    ID3D11Buffer* buffer = m_ToonBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
+    ID3D11ShaderResourceView* emptyTexture = nullptr;
+    if (useAreaMask)
+        areaMask->SetGpu(ShaderSlots::AreaMaskTexture);
+    else
+        m_Context->PSSetShaderResources(ShaderSlots::AreaMaskTexture, 1, &emptyTexture);
+    SetFaceSDF({}, {}, {}, false);
+    m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
+}
+
+void Renderer::SetFaceSDF(const DirectX::SimpleMath::Vector3& forward,
+    const DirectX::SimpleMath::Vector3& right, const DirectX::SimpleMath::Vector3& up, bool enabled)
+{
+    if (!m_Context || !m_FaceSDFBuffer) return;
+    const FaceSDFBufferData data{
+        {forward.x, forward.y, forward.z, 0.0f},
+        {right.x, right.y, right.z, 0.0f},
+        {up.x, up.y, up.z, 0.0f},
+        {enabled ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f}};
+    m_Context->UpdateSubresource(m_FaceSDFBuffer.Get(), 0, nullptr, &data, 0, 0);
+    ID3D11Buffer* buffer = m_FaceSDFBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::FaceSDF, 1, &buffer);
+    ID3D11SamplerState* sampler = m_ClampSampler.Get();
+    m_Context->PSSetSamplers(ShaderSlots::FaceSDFSampler, 1, &sampler);
+}
+
+void Renderer::BindAlphaDither(const AlphaDitherParams& params)
+{
+    if (!m_Context || !m_AlphaDitherBuffer || !m_DitherTexture) return;
+    const AlphaDitherBufferData data{
+        {m_CameraPosition.x, m_CameraPosition.y, m_CameraPosition.z, 1.0f},
+        params.NearFadeEnd, params.NearFadeStart, params.FarFadeStart, params.FarFadeEnd,
+        static_cast<float>(m_Width), static_cast<float>(m_Height), params.DitherPatternSize, 0.0f};
+    m_Context->UpdateSubresource(m_AlphaDitherBuffer.Get(), 0, nullptr, &data, 0, 0);
+    ID3D11Buffer* buffer = m_AlphaDitherBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::AlphaDither, 1, &buffer);
+    m_DitherTexture->SetGpu(ShaderSlots::DitherTexture);
+}
+
+void Renderer::BindAlphaDitherWithoutFarFade()
+{
+    AlphaDitherParams params;
+    params.FarFadeStart = (std::numeric_limits<float>::max)();
+    params.FarFadeEnd = params.FarFadeStart;
+    BindAlphaDither(params);
 }
 
 HRESULT Renderer::Resize(UINT width, UINT height)
@@ -311,6 +436,13 @@ void Renderer::Shutdown()
     m_RenderTarget.Reset();
     m_DepthTarget.Reset();
     m_MatrixBuffer.Reset();
+    m_InstanceOverrideBuffer.Reset();
+    m_LightBuffer.Reset();
+    m_ToonBuffer.Reset();
+    m_FaceSDFBuffer.Reset();
+    m_AlphaDitherBuffer.Reset();
+    m_DitherTexture.reset();
+    m_ToonParams = {};
     for (auto& state : m_DepthStates) state.Reset();
     for (auto& state : m_BlendStates) state.Reset();
     for (auto& state : m_CullStates) state.Reset();

@@ -5,9 +5,11 @@
 #include "DebugManager.h"
 #include "Renderer.h"
 #include "InputManager.h"
+#include "InputActions.h"
 #include "SceneManager.h"
 #include "ResourceManager.h"
 #include "SoundManager.h"
+#include "CameraManager.h"
 
 std::shared_ptr<Game> Game::GetInstance()
 {
@@ -16,8 +18,10 @@ std::shared_ptr<Game> Game::GetInstance()
 }
 
 Game::Game() : m_Renderer(Renderer::GetInstance()), m_DebugManager(DebugManager::GetInstance()),
-    m_InputManager(InputManager::GetInstance()), m_SceneManager(SceneManager::GetInstance()),
-    m_ResourceManager(ResourceManager::GetInstance()), m_SoundManager(SoundManager::GetInstance())
+    m_InputManager(InputManager::GetInstance()), m_InputActions(InputActions::GetInstance()),
+    m_SceneManager(SceneManager::GetInstance()),
+    m_ResourceManager(ResourceManager::GetInstance()), m_SoundManager(SoundManager::GetInstance()),
+    m_CameraManager(CameraManager::GetInstance())
 {
 }
 
@@ -50,15 +54,16 @@ void Game::Update(float deltaTime)
     const auto start = std::chrono::steady_clock::now();
     m_FrameSeconds = deltaTime;
     m_InputManager->Update();
-    if (m_InputManager->IsKeyPressed(VK_F3))
+    m_InputActions->Update(*m_InputManager);
+    if (m_InputActions->IsPressed(InputAction::TogglePerformance))
         m_DebugManager->TogglePerformance();
-    if (m_InputManager->IsKeyPressed(VK_F2))
+    if (m_InputActions->IsPressed(InputAction::ToggleColliders))
         m_DebugManager->ToggleColliders();
     std::string sceneError;
     if (!m_SceneManager->ApplyPendingScene(sceneError))
         OutputDebugStringA((sceneError + "\n").c_str());
     // 押したフレームだけ予約し、長押しでは連続して場面を切り替えない。
-    if (m_InputManager->IsKeyPressed('0'))
+    if (m_InputActions->IsPressed(InputAction::NextScene))
         m_SceneManager->ChangeToNextScene();
     if (SceneBase* scene = m_SceneManager->GetCurrentScene())
     {
@@ -69,6 +74,7 @@ void Game::Update(float deltaTime)
         scene->GetCollisionSystem().Update();
         objects.EndFrame();
     }
+    m_CameraManager->Update(deltaTime);
     m_DebugManager->BeginFrame();
     m_UpdateMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
 }
@@ -84,6 +90,8 @@ HRESULT Game::Draw()
         const auto& camera = scene->GetCamera();
         auto& objects = scene->GetGameObjectCollection();
         m_Renderer->SetCamera(camera);
+        m_Renderer->SetDirectionalLight(scene->GetDirectionalLight());
+        m_Renderer->SetToonParams(scene->GetToonSettings());
         objects.Draw(RenderLayer::World3D, camera);
         // 半透明の 3D 物件は場面の深度を読み取り、深度には書き込まない。
         m_Renderer->SetCamera(camera);
@@ -131,6 +139,7 @@ void Game::Shutdown()
     m_SoundManager->Shutdown();
     m_DebugManager->Shutdown();
     m_InputManager->Shutdown();
+    m_InputActions->Shutdown();
     // 場面内の物件を破棄し、GPU が有効な間に共有リソースを解放する。
     m_ResourceManager->Shutdown();
     m_Renderer->Shutdown();

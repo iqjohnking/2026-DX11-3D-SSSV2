@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "ModelAppearance.h"
+
 #include <memory>
 
 #include "ObjectBase.h"
@@ -10,11 +12,14 @@
 class TestModelObj final : public ObjectBase
 {
 public:
-    // 指定されたモデルと、標準の静的モデル Shader を読み込む。
+    ModelAppearance& GetModelAppearance() { return m_Appearance; }
+    const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
+    // 指定されたモデルと、場面共通の静的 Toon Shader を読み込む。
     bool Initialize(const std::string& modelPath, std::string& error);
     void Draw() override;
 private:
+    ModelAppearance m_Appearance;
     // モデルと Shader は共用し、ObjectBase の Transform は物件ごとに保持する。
-    std::shared_ptr<Shader> m_Shader;
-    std::shared_ptr<StaticModel> m_Model;
+    std::shared_ptr<const Shader> m_Shader;
+    std::shared_ptr<const StaticModel> m_Model;
 };

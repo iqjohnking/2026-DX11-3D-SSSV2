@@ -12,11 +12,11 @@ bool ControllerInput::IsGamepadButtonDown(GameInputGamepadButtons button) const
 }
 bool ControllerInput::IsGamepadButtonPressed(GameInputGamepadButtons button) const
 {
-    return IsGamepadButtonDown(button) && (PreviousGamepadButtons & button) != button;
+    return IsGamepadButtonDown(button) && (PreviousGamepad.buttons & button) != button;
 }
 bool ControllerInput::IsGamepadButtonReleased(GameInputGamepadButtons button) const
 {
-    return button != GameInputGamepadNone && !IsGamepadButtonDown(button) && (PreviousGamepadButtons & button) == button;
+    return button != GameInputGamepadNone && !IsGamepadButtonDown(button) && (PreviousGamepad.buttons & button) == button;
 }
 bool ControllerInput::IsButtonDown(std::size_t button) const
 {
@@ -111,6 +111,7 @@ void InputManager::SetActive(bool active)
     // 切り替えの両方向でキャッシュを消し、以前の押下や移動を持ち越さない。
     m_Active = active;
     m_ResetTransitions = true;
+    m_TransitionsResetThisFrame = true;
     m_HasMouseReading = false;
     m_Keys.fill(false);
     m_PreviousKeys.fill(false);
@@ -120,7 +121,7 @@ void InputManager::SetActive(bool active)
     {
         auto& input = controller.m_Input;
         input.Gamepad = {};
-        input.PreviousGamepadButtons = GameInputGamepadNone;
+        input.PreviousGamepad = {};
         std::fill(input.Buttons.begin(), input.Buttons.end(), std::uint8_t{0});
         input.PreviousButtons = input.Buttons;
         std::fill(input.Axes.begin(), input.Axes.end(), 0.0f);
@@ -129,6 +130,7 @@ void InputManager::SetActive(bool active)
 }
 void InputManager::Update()
 {
+    m_TransitionsResetThisFrame = false;
     if (!m_GameInput)
         return;
     // 入力停止中も接続・切断は反映し、復帰時に装置一覧が古くならないようにする。
@@ -142,6 +144,7 @@ void InputManager::Update()
     // フォーカス復帰時の押しっぱなしを、新しい押下として通知しない。
     if (m_ResetTransitions)
     {
+        m_TransitionsResetThisFrame = true;
         // 現在と前回を等しくする。押しっぱなしの Down は残し、変化だけを抑える。
         m_PreviousKeys = m_Keys;
         m_PreviousMouseButtons = m_Mouse.State.buttons;
@@ -149,7 +152,7 @@ void InputManager::Update()
         for (auto& controller : m_Controllers)
         {
             auto& input = controller.m_Input;
-            input.PreviousGamepadButtons = input.Gamepad.buttons;
+            input.PreviousGamepad = input.Gamepad;
             input.PreviousButtons = input.Buttons;
         }
         m_ResetTransitions = false;
@@ -195,7 +198,7 @@ void InputManager::ReadControllers()
     for (auto& controller : m_Controllers)
     {
         auto& input = controller.m_Input;
-        input.PreviousGamepadButtons = input.Gamepad.buttons;
+        input.PreviousGamepad = input.Gamepad;
         input.PreviousButtons = input.Buttons;
         // 読み取りに失敗した種類は中立状態とし、前フレームの入力を残さない。
         input.Gamepad = {};

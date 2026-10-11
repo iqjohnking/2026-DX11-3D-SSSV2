@@ -8,7 +8,8 @@
 class Shader final
 {
 public:
-    bool Create(const std::string& vertexShaderPath, const std::string& pixelShaderPath, std::string& error);
+    bool Create(const std::string& vertexShaderPath, const std::string& pixelShaderPath, std::string& error,
+                bool skinned = false);
     void SetGpu() const;
     bool IsValid() const { return m_VertexShader && m_PixelShader && m_InputLayout; }
 private:

@@ -1,0 +1,27 @@
+﻿#pragma once
+
+#include "SkinnedModelData.h"
+#include "MeshRenderer.h"
+#include "ModelMaterial.h"
+#include "InstanceOverride.h"
+
+// 共有する骨格、メッシュ、材質。再生状態と骨行列バッファは各キャラクターが持つ。
+class SkinnedModel final
+{
+public:
+    bool Create(const SkinnedModelData& source, const std::vector<std::shared_ptr<const Texture>>& textures,
+                std::string& error);
+    // ワールドと外観は呼び出し元が渡す。Shader は呼び出し元で設定する。
+    // ponytail: 材質番号で画像だけを選ぶ。未指定の槽は既定画像を使う。
+    void Draw(const DirectX::SimpleMath::Matrix& world, const InstanceOverride& instanceOverride,
+              const std::vector<std::shared_ptr<const Texture>>& textureOverrides = {}) const;
+    const Skeleton& GetSkeleton() const { return m_Skeleton; }
+    const std::vector<std::string>& GetWarnings() const { return m_Warnings; }
+private:
+    struct Mesh { MeshRenderer Renderer; unsigned int MaterialIndex = 0; };
+    Skeleton m_Skeleton;
+    std::vector<std::string> m_Warnings;
+    std::vector<Mesh> m_Meshes;
+    std::vector<ModelMaterial> m_Materials;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_MaterialBuffer;
+};

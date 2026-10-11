@@ -20,8 +20,8 @@ class SpriteBase : public ObjectBase
 public:
     bool Initialize(const std::string& texturePath, std::string& error);
     // ColorSRGB で読み込んだ共有画像を受け取る。
-    bool Initialize(const std::shared_ptr<Texture>& texture, std::string& error);
-    void SetTexture(const std::shared_ptr<Texture>& texture) { m_Texture = texture; }
+    bool Initialize(const std::shared_ptr<const Texture>& texture, std::string& error);
+    void SetTexture(const std::shared_ptr<const Texture>& texture) { m_Texture = texture; }
     bool SetSize(const DirectX::SimpleMath::Vector2& size);
     // UV は 0～1。指定した範囲の中を Animation2D がさらに分割する。
     bool SetUV(const DirectX::SimpleMath::Vector2& position, const DirectX::SimpleMath::Vector2& size);
@@ -43,8 +43,8 @@ protected:
     void DrawQuad(const DirectX::SimpleMath::Matrix& world);
 
 private:
-    std::shared_ptr<Texture> m_Texture;
-    std::shared_ptr<Shader> m_Shader;
+    std::shared_ptr<const Texture> m_Texture;
+    std::shared_ptr<const Shader> m_Shader;
     std::array<Vertex3D, 4> m_Vertices{};
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;
     // 初期サイズは 1×1。UI はピクセル、Billboard はワールド単位で指定する。

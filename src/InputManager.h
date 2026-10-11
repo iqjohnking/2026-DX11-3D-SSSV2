@@ -20,7 +20,8 @@ struct ControllerInput
     InputAPI::GameInputKind Kind = InputAPI::GameInputKindUnknown;
     // 標準ゲームパッドの A/B/X/Y、スティック、トリガーを名前付きで扱う。
     InputAPI::GameInputGamepadState Gamepad{};
-    InputAPI::GameInputGamepadButtons PreviousGamepadButtons = InputAPI::GameInputGamepadNone;
+    // ボタンとトリガーの変化を同じ前フレームの状態で比較する。
+    InputAPI::GameInputGamepadState PreviousGamepad{};
     // 汎用コントローラーの軸、番号付きボタン、方向スイッチ。
     // Gamepad と同じ装置の入力を別の形式で表す場合もある。
     std::vector<float> Axes;
@@ -75,6 +76,9 @@ public:
     void Update();
     // Application がフォーカス変更や終了確認時に呼び、入力受付を切り替える。
     void SetActive(bool active);
+    bool IsActive() const { return m_Active; }
+    // 同じフレーム内で失焦・復帰した場合も、操作側の比較基準を更新する。
+    bool DidResetTransitions() const { return m_TransitionsResetThisFrame; }
     void Shutdown();
 
     // Down: 現在押されている。Pressed: 前フレームは離れていて、現在押された。
@@ -128,6 +132,7 @@ private:
     bool m_Active = false;
     // 復帰後の最初の読み取りを比較の基準にし、Pressed/Released を発生させない。
     bool m_ResetTransitions = true;
+    bool m_TransitionsResetThisFrame = true;
     // 有効な前回値がないと、累積値から正しいマウス差分を計算できない。
     bool m_HasMouseReading = false;
 };

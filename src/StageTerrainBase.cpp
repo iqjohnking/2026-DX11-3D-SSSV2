@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "MeshBase.h"
+#include "Renderer.h"
 #include "ResourceManager.h"
 #include "Shader.h"
 
@@ -36,7 +37,7 @@ bool StageTerrainBase::Initialize(std::string& error)
     error.clear();
     Update(0.0f);
     auto shader = ResourceManager::GetInstance()->LoadShader(
-        "shader/StaticModelVS.cso", "shader/StaticModelPS.cso", error);
+        "shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
     if (!shader)
         return false;
     // 小さな手続き画像を使うため、地形専用の画像ファイルは必要ない。
@@ -51,14 +52,7 @@ bool StageTerrainBase::Initialize(std::string& error)
     mesh.Name = "StageTerrain";
     mesh.Vertices = GetMesh().GetVertices();
     mesh.Indices = GetMesh().GetIndices();
-    // 現在の静的 Shader は非ライティング。地形の面だけに明暗を付ける。
-    Vector3 lightDirection(-0.4f, 0.8f, -0.3f);
-    lightDirection.Normalize();
-    for (auto& vertex : mesh.Vertices)
-    {
-        const float shade = 0.55f + 0.45f * std::max(vertex.Normal.Dot(lightDirection), 0.0f);
-        vertex.Color = Color(shade, shade, shade, 1.0f);
-    }
+    // 面の明暗は Toon Shader がワールド法線と場面の光源から計算する。
     source.Meshes.push_back(std::move(mesh));
     ModelMaterialData material;
     material.Parameters.Diffuse = m_Color;
@@ -83,5 +77,9 @@ void StageTerrainBase::Draw()
     if (!m_Shader || !m_Model.IsValid())
         return;
     m_Shader->SetGpu();
-    m_Model.Draw(GetTransform().GetWorldMatrix());
+    const auto renderer = Renderer::GetInstance();
+    renderer->BindToonForDraw();
+    // V1 の地形と同じく、近距離フェードを使い、遠距離で地形を消さない。
+    renderer->BindAlphaDitherWithoutFarFade();
+    m_Model.Draw(GetTransform().GetWorldMatrix(), m_Appearance.Parameters, m_Appearance.GetTextureOverrides());
 }

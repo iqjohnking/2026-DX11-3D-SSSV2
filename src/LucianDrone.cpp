@@ -1,21 +1,97 @@
 ﻿#include "LucianDrone.h"
 
-void LucianDrone::Update(float deltaTime)
+#include <algorithm>
+#include <cmath>
+#include <utility>
+#include "ResourceManager.h"
+#include "StaticModel.h"
+#include "Shader.h"
+#include "Renderer.h"
+
+using namespace DirectX::SimpleMath;
+
+namespace
 {
-    (void)deltaTime;
-    // 未実装。Lucian から受け取った姿勢に追従し、発射間隔を更新する。
-    // 入力の判断は LucianCharacter が行う。
+    constexpr const char* kModelPath = "assets/model/DroneSciFi/DroneSciFi.fbx";
+    constexpr const char* kM1TexturePath = "assets/model/DroneSciFi/DroneSciFi.01_M1Robot_BaseColor.png";
+    constexpr const char* kM2TexturePath = "assets/model/DroneSciFi/DroneSciFi.01_M2Robot_BaseColor.png";
+    // V1 の通常追従値。Lucian の前方はローカル -Z。
+    const Vector3 kNormalOffset(1.0f, 1.0f, 0.5f);
+    constexpr float kNormalFollowSpeed = 5.0f;
+    constexpr float kNormalRotationSpeed = 5.0f;
+    constexpr float kDisplayDiameter = 0.4f;
+    constexpr float kModelYawOffset = DirectX::XM_PIDIV2;
+}
+
+bool LucianDrone::Initialize(std::string& error)
+{
+    const auto resources = ResourceManager::GetInstance();
+    auto model = resources->LoadModel(kModelPath, error);
+    if (!model) return false;
+    auto shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
+    if (!shader) return false;
+    const int m1Index = model->FindMaterialIndex("M1Robot");
+    const int m2Index = model->FindMaterialIndex("M2Robot");
+    if (m1Index < 0 || m2Index < 0)
+    {
+        error = "Drone model is missing M1Robot or M2Robot material.";
+        return false;
+    }
+    // M2 の画像参照は元の FBX にないため、V1 と同じ同梱画像を明示的に使う。
+    auto m1Texture = resources->LoadTexture(kM1TexturePath, error);
+    if (!m1Texture) return false;
+    auto m2Texture = resources->LoadTexture(kM2TexturePath, error);
+    if (!m2Texture) return false;
+    const auto& size = model->GetLocalSize();
+    const float diameter = std::max({size.x, size.y, size.z});
+    if (!std::isfinite(diameter) || diameter <= 1.0e-6f)
+    {
+        error = "Drone model bounds are invalid.";
+        return false;
+    }
+    m_Appearance.SetTextureOverride(static_cast<std::size_t>(m1Index), std::move(m1Texture));
+    m_Appearance.SetTextureOverride(static_cast<std::size_t>(m2Index), std::move(m2Texture));
+    m_Transform.SetScale(Vector3(kDisplayDiameter / diameter));
+    m_Model = std::move(model);
+    m_Shader = std::move(shader);
+    m_TransformInitialized = false;
+    return true;
+}
+
+void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, float deltaTime)
+{
+    const Vector3 target = characterPosition +
+        Vector3::TransformNormal(kNormalOffset, Matrix::CreateRotationY(characterYaw));
+    const float targetYaw = characterYaw + kModelYawOffset;
+    if (!m_TransformInitialized)
+    {
+        m_Transform.SetPosition(target);
+        m_Transform.SetRotation({0.0f, targetYaw, 0.0f});
+        m_TransformInitialized = true;
+        return;
+    }
+    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
+    const float positionBlend = 1.0f - std::exp(-kNormalFollowSpeed * safeDeltaTime);
+    const float rotationBlend = 1.0f - std::exp(-kNormalRotationSpeed * safeDeltaTime);
+    m_Transform.SetPosition(Vector3::Lerp(m_Transform.GetPosition(), target, positionBlend));
+    const float yaw = m_Transform.GetRotation().y;
+    m_Transform.SetRotation({0.0f,
+        yaw + std::remainder(targetYaw - yaw, DirectX::XM_2PI) * rotationBlend, 0.0f});
 }
 
 void LucianDrone::Fire(GameObjectCollection& objects)
 {
     (void)objects;
-    // 未実装。発射位置・方向・速度を設定した DroneProjectile を生成する。
-    // std::make_unique で生成し、objects.Add へ所有権を渡す。
-    // 発射後の移動、命中、寿命は弾側に任せ、発射済みの弾の一覧は持たない。
+    // 未実装。発射位置・方向・速度を設定した DroneProjectile を生成し、集合へ渡す。
 }
 
 void LucianDrone::Draw()
 {
-    // 未実装。保持するモデルと追従位置を使い、Drone を描画する。
+    if (!m_Model || !m_Shader || !m_TransformInitialized) return;
+    m_Shader->SetGpu();
+    const auto renderer = Renderer::GetInstance();
+    renderer->BindToonForDraw();
+    renderer->BindAlphaDitherWithoutFarFade();
+    m_Model->Draw(m_Transform.GetWorldMatrix(), m_Appearance.Parameters,
+        m_Appearance.GetTextureOverrides(), true);
 }

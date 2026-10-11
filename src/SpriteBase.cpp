@@ -17,7 +17,7 @@ bool SpriteBase::Initialize(const std::string& texturePath, std::string& error)
     return texture && Initialize(texture, error);
 }
 
-bool SpriteBase::Initialize(const std::shared_ptr<Texture>& texture, std::string& error)
+bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error)
 {
     error.clear();
     auto* device = Renderer::GetInstance()->GetDevice();

@@ -8,6 +8,7 @@
     <Filter Include="assets\model\cylinder" />
     <Filter Include="src\Core" />
     <Filter Include="src\Graphics" />
+    <Filter Include="src\Camera" />
     <Filter Include="src\Graphics\Mesh" />
     <Filter Include="src\Graphics\Text" />
     <Filter Include="assets\font" />
@@ -56,6 +57,9 @@
     <ClCompile Include="src\JsonFile.cpp">
       <Filter>src\File</Filter>
     </ClCompile>
+    <ClCompile Include="src\IniFile.cpp">
+      <Filter>src\File</Filter>
+    </ClCompile>
     <ClCompile Include="third_party\imgui\imgui.cpp">
       <Filter>third_party\imgui</Filter>
     </ClCompile>
@@ -92,6 +96,9 @@
       <Filter>src\Debug</Filter>
     </ClInclude>
     <ClInclude Include="src\JsonFile.h">
+      <Filter>src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="src\IniFile.h">
       <Filter>src\File</Filter>
     </ClInclude>
     <ClInclude Include="third_party\imgui\imconfig.h">
@@ -134,6 +141,9 @@
     <ClCompile Include="src\InputManager.cpp">
       <Filter>src\Input</Filter>
     </ClCompile>
+    <ClCompile Include="src\InputActions.cpp">
+      <Filter>src\Input</Filter>
+    </ClCompile>
     <ClCompile Include="src\GameObjectCollection.cpp">
       <Filter>src\Object</Filter>
     </ClCompile>
@@ -155,6 +165,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\InputManager.h">
+      <Filter>src\Input</Filter>
+    </ClInclude>
+    <ClInclude Include="src\InputActions.h">
       <Filter>src\Input</Filter>
     </ClInclude>
     <ClInclude Include="src\GameObjectCollection.h">
@@ -550,6 +563,8 @@
     <ClInclude Include="src\ModelData.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="src\InstanceOverride.h"><Filter>src\Graphics</Filter></ClInclude>
+    <ClInclude Include="src\ModelAppearance.h"><Filter>src\Graphics</Filter></ClInclude>
     <ClInclude Include="src\ModelMaterial.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
@@ -559,7 +574,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Camera.cpp">
-      <Filter>src\Graphics</Filter>
+      <Filter>src\Camera</Filter>
     </ClCompile>
     <ClCompile Include="src\Shader.cpp">
       <Filter>src\Graphics</Filter>
@@ -571,7 +586,7 @@
       <Filter>src\Graphics</Filter>
     </ClCompile>
     <ClInclude Include="src\Camera.h">
-      <Filter>src\Graphics</Filter>
+      <Filter>src\Camera</Filter>
     </ClInclude>
     <ClInclude Include="src\Shader.h">
       <Filter>src\Graphics</Filter>
@@ -815,5 +830,91 @@
     <ClCompile Include="src\RampMesh.cpp">
       <Filter>src\Graphics\Mesh</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\CameraControllerBase.h">
+      <Filter>src\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="src\FreeCameraController.h">
+      <Filter>src\Camera</Filter>
+    </ClInclude>
+    <ClCompile Include="src\FreeCameraController.cpp">
+      <Filter>src\Camera</Filter>
+    </ClCompile>
+    <ClInclude Include="src\CameraManager.h">
+      <Filter>src\Camera</Filter>
+    </ClInclude>
+    <ClCompile Include="src\CameraManager.cpp">
+      <Filter>src\Camera</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="src\Graphics\Animation" />
+    <Filter Include="assets\model\DrHeart_Lucian_SF" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Skeleton.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <ClCompile Include="src\Skeleton.cpp"><Filter>src\Graphics\Animation</Filter></ClCompile>
+    <ClInclude Include="src\AnimationClip.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <ClCompile Include="src\AnimationClip.cpp"><Filter>src\Graphics\Animation</Filter></ClCompile>
+    <ClInclude Include="src\Animator.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <ClInclude Include="src\SkinningConstants.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <ClCompile Include="src\Animator.cpp"><Filter>src\Graphics\Animation</Filter></ClCompile>
+    <ClInclude Include="src\LucianAnimationController.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <ClCompile Include="src\LucianAnimationController.cpp"><Filter>src\Graphics\Animation</Filter></ClCompile>
+    <ClInclude Include="src\AnimationLoader.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <ClCompile Include="src\AnimationLoader.cpp"><Filter>src\Graphics\Animation</Filter></ClCompile>
+    <ClInclude Include="src\SkinnedModel.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <ClCompile Include="src\SkinnedModel.cpp"><Filter>src\Graphics\Animation</Filter></ClCompile>
+    <ClInclude Include="src\SkinningPalette.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <ClCompile Include="src\SkinningPalette.cpp"><Filter>src\Graphics\Animation</Filter></ClCompile>
+    <ClInclude Include="src\SkinnedVertex3D.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <ClInclude Include="src\SkinnedModelData.h"><Filter>src\Graphics\Animation</Filter></ClInclude>
+    <FxCompile Include="shader\SkinnedModelVS.hlsl"><Filter>shader</Filter></FxCompile>
+    <FxCompile Include="shader\SkinnedModelPS.hlsl"><Filter>shader</Filter></FxCompile>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_FaceSDF.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Idel_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Idle_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_RunFast_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_RunTurnL180_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_DashFoward_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_DashBackward_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_A_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_A_Rec_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_B_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_B_Rec_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_C_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Start_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Idle_Loop_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Land_Anim.fbx"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\TEX_Body_ver4.png"><Filter>assets\model\DrHeart_Lucian_SF</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="shader\InstanceOverride.hlsli"><Filter>shader</Filter></None>
+    <None Include="shader\SkinningConstants.hlsli"><Filter>shader</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="assets\model\DroneSciFi" />
+    <Filter Include="assets\model\katana_prototype2-1.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="assets\model\DroneSciFi\DroneSciFi.fbx"><Filter>assets\model\DroneSciFi</Filter></None>
+    <None Include="assets\model\DroneSciFi\DroneSciFi.01_M1Robot_BaseColor.png"><Filter>assets\model\DroneSciFi</Filter></None>
+    <None Include="assets\model\DroneSciFi\DroneSciFi.01_M2Robot_BaseColor.png"><Filter>assets\model\DroneSciFi</Filter></None>
+    <None Include="assets\model\katana_prototype2-1.0.0\katana_prototype2.fbx"><Filter>assets\model\katana_prototype2-1.0.0</Filter></None>
+    <None Include="assets\model\katana_prototype2-1.0.0\katana.jpg"><Filter>assets\model\katana_prototype2-1.0.0</Filter></None>
+    <None Include="assets\model\katana_prototype2-1.0.0\saya.jpg"><Filter>assets\model\katana_prototype2-1.0.0</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\ColorSpace.h"><Filter>src</Filter></ClInclude>
+    <ClInclude Include="src\SceneLightingSettings.h"><Filter>src</Filter></ClInclude>
+    <None Include="shader\common.hlsl"><Filter>shader</Filter></None>
+    <FxCompile Include="shader\SU_VS.hlsl"><Filter>shader</Filter></FxCompile>
+    <FxCompile Include="shader\SU_SkinningVS.hlsl"><Filter>shader</Filter></FxCompile>
+    <FxCompile Include="shader\SU_Toon_AlphaDitherPS.hlsl"><Filter>shader</Filter></FxCompile>
+    <None Include="assets\texture\BayerMatrix.png"><Filter>assets</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\TEX_Body--mask_1face0body.png"><Filter>assets</Filter></None>
+    <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png"><Filter>assets</Filter></None>
   </ItemGroup>
 </Project>

@@ -1,11 +1,12 @@
 ﻿#include "TestModelObj.h"
 
 #include "ResourceManager.h"
+#include "Renderer.h"
 
 namespace
 {
-constexpr const char* kVertexShaderPath = "shader/StaticModelVS.cso";
-constexpr const char* kPixelShaderPath = "shader/StaticModelPS.cso";
+    constexpr const char* kVertexShaderPath = "shader/SU_VS.cso";
+    constexpr const char* kPixelShaderPath = "shader/SU_Toon_AlphaDitherPS.cso";
 }
 
 bool TestModelObj::Initialize(const std::string& modelPath, std::string& error)
@@ -28,5 +29,8 @@ void TestModelObj::Draw()
     if (!m_Shader || !m_Model)
         return;
     m_Shader->SetGpu();
-    m_Model->Draw(GetTransform().GetWorldMatrix());
+    const auto renderer = Renderer::GetInstance();
+    renderer->BindToonForDraw();
+    renderer->BindAlphaDitherWithoutFarFade();
+    m_Model->Draw(GetTransform().GetWorldMatrix(), m_Appearance.Parameters, m_Appearance.GetTextureOverrides());
 }

@@ -7,6 +7,8 @@
 #include "StagePlatform.h"
 #include "StageRamp.h"
 #include "StageCylinder.h"
+#include "FreeCameraController.h"
+#include "LucianCharacter.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -32,6 +34,13 @@ bool GameScene::Initialize(std::string& error)
         !addTerrain(std::make_unique<StageCylinder>(1.5f, 2.0f), {3.0f, 1.0f, -5.0f}) ||
         !addTerrain(std::make_unique<StageCylinder>(2.0f, 4.0f), {8.0f, 2.0f, 8.0f}))
         return false;
-    GetCamera().SetView({30.0f, 28.0f, -36.0f}, {0.0f, 0.8f, 2.0f});
+    auto character = std::make_unique<LucianCharacter>(100, GetGameObjectCollection());
+    character->GetTransform().SetPosition({0.0f, 0.0f, -3.0f});
+    // V1 test3d.json の Lucian と同じ等倍、630 度の Y 回転。
+    character->GetTransform().SetRotation({0.0f, DirectX::XMConvertToRadians(630.0f), 0.0f});
+    if (!character->Initialize(error)) return false;
+    GetGameObjectCollection().Add(std::move(character));
+    GetCamera().SetView({4.0f, 2.3f, -7.0f}, {0.0f, 0.9f, -3.0f});
+    SetCameraController(std::make_unique<FreeCameraController>());
     return true;
 }

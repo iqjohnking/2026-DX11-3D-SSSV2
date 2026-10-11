@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "ModelAppearance.h"
+
 #include <memory>
 #include <string>
 
@@ -14,6 +16,8 @@ class Shader;
 class StageTerrainBase : public ObjectBase
 {
 public:
+    ModelAppearance& GetModelAppearance() { return m_Appearance; }
+    const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     bool Initialize(std::string& error);
     void Update(float deltaTime) final override;
     void Draw() final override;
@@ -29,8 +33,9 @@ protected:
     static float PositiveDimension(float value);
 
 private:
+    ModelAppearance m_Appearance;
     ColliderId m_TerrainColliderId;
     DirectX::SimpleMath::Color m_Color;
     StaticModel m_Model;
-    std::shared_ptr<Shader> m_Shader;
+    std::shared_ptr<const Shader> m_Shader;
 };

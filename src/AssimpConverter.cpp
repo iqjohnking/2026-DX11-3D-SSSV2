@@ -78,14 +78,15 @@ std::string ResolveTexturePath(const std::string& importedPath, const std::strin
     const auto imported = std::filesystem::path(std::u8string(normalizedPath.begin(), normalizedPath.end()));
     const auto directory = std::filesystem::path(std::u8string(textureDirectory.begin(), textureDirectory.end()));
     std::error_code fileError;
-    auto resolved = imported;
-    if (!imported.is_absolute() || !std::filesystem::is_regular_file(imported, fileError))
+    // 相対参照は子フォルダを保つ。作者 PC の絶対参照は、同梱画像を先に探す。
+    auto resolved = directory / (imported.is_absolute() ? imported.filename() : imported);
+    if (!std::filesystem::is_regular_file(resolved, fileError))
     {
-        // 別の PC の絶対パスは、指定フォルダ内の同名画像へ置き換える。
-        resolved = directory / (imported.is_absolute() ? imported.filename() : imported);
-        if (!std::filesystem::is_regular_file(resolved, fileError))
+        if (imported.is_absolute() && std::filesystem::is_regular_file(imported, fileError))
+            resolved = imported;
+        else
         {
-            // 存在しない .fbm フォルダを指す場合は、指定フォルダ内の同名画像を探す。
+            // 存在しない .fbm フォルダなどの参照は、同梱の同名画像へ回退する。
             const auto fallback = directory / imported.filename();
             if (std::filesystem::is_regular_file(fallback, fileError))
                 resolved = fallback;

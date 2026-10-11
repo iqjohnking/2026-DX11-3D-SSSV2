@@ -5,8 +5,10 @@
 #include <Windows.h>
 
 #include "AssimpPerse.h"
+#include "AnimationLoader.h"
 #include "Shader.h"
 #include "StaticModel.h"
+#include "SkinnedModel.h"
 #include "SoundData.h"
 
 namespace
@@ -52,7 +54,7 @@ std::shared_ptr<ResourceManager> ResourceManager::GetInstance()
     return instance;
 }
 
-std::shared_ptr<Texture> ResourceManager::LoadTexture(const std::string& filePath,
+std::shared_ptr<const Texture> ResourceManager::LoadTexture(const std::string& filePath,
     std::string& error, TextureSamplingMode samplingMode)
 {
     error.clear();
@@ -75,7 +77,7 @@ std::shared_ptr<Texture> ResourceManager::LoadTexture(const std::string& filePat
     return texture;
 }
 
-std::shared_ptr<Texture> ResourceManager::LoadModelTexture(const TextureSource& source,
+std::shared_ptr<const Texture> ResourceManager::LoadModelTexture(const TextureSource& source,
     const std::string& modelPath, std::string& error)
 {
     if (source.Type == TextureSource::Kind::ExternalFile)
@@ -93,26 +95,26 @@ std::shared_ptr<Texture> ResourceManager::LoadModelTexture(const TextureSource& 
     return texture;
 }
 
-std::shared_ptr<Shader> ResourceManager::LoadShader(const std::string& vertexShaderPath,
-    const std::string& pixelShaderPath, std::string& error)
+std::shared_ptr<const Shader> ResourceManager::LoadShader(const std::string& vertexShaderPath,
+    const std::string& pixelShaderPath, std::string& error, bool skinned)
 {
     error.clear();
     std::string vertexPath, pixelPath;
     if (!NormalizePath(vertexShaderPath, vertexPath, error) ||
         !NormalizePath(pixelShaderPath, pixelPath, error))
         return nullptr;
-    const std::string key = vertexPath + "|" + pixelPath;
+    const std::string key = vertexPath + "|" + pixelPath + (skinned ? "|skinned" : "|static");
     if (const auto found = m_Shaders.find(key); found != m_Shaders.end())
         return found->second;
 
     auto shader = std::make_shared<Shader>();
-    if (!shader->Create(vertexPath, pixelPath, error))
+    if (!shader->Create(vertexPath, pixelPath, error, skinned))
         return nullptr;
     m_Shaders.emplace(key, shader);
     return shader;
 }
 
-std::shared_ptr<StaticModel> ResourceManager::LoadModel(const std::string& modelPath,
+std::shared_ptr<const StaticModel> ResourceManager::LoadModel(const std::string& modelPath,
     std::string& error)
 {
     error.clear();
@@ -127,7 +129,7 @@ std::shared_ptr<StaticModel> ResourceManager::LoadModel(const std::string& model
     auto data = AssimpPerse::Load(path, error, options);
     if (!data)
         return nullptr;
-    std::vector<std::shared_ptr<Texture>> textures(data->Materials.size());
+    std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());
     for (size_t i = 0; i < data->Materials.size(); ++i)
     {
         const auto& material = data->Materials[i];
@@ -148,6 +150,50 @@ std::shared_ptr<StaticModel> ResourceManager::LoadModel(const std::string& model
     return model;
 }
 
+std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std::string& modelPath, std::string& error)
+{
+    error.clear();
+    std::string path;
+    if (!NormalizePath(modelPath, path, error)) return nullptr;
+    if (const auto found = m_SkinnedModels.find(path); found != m_SkinnedModels.end()) return found->second;
+    auto data = AnimationLoader::LoadModel(path, error);
+    if (!data) return nullptr;
+    std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());
+    for (std::size_t i = 0; i < data->Materials.size(); ++i)
+    {
+        const auto& material = data->Materials[i];
+        if (!material.DiffuseTexture) continue;
+        std::string textureError;
+        textures[i] = LoadModelTexture(*material.DiffuseTexture, path, textureError);
+        if (!textures[i])
+            data->Warnings.push_back("Material " + material.Name + ": " + textureError);
+    }
+    auto model = std::make_shared<SkinnedModel>();
+    if (!model->Create(*data, textures, error)) return nullptr;
+    for (const auto& warning : model->GetWarnings())
+        OutputDebugStringA((warning + "\n").c_str());
+    m_SkinnedModels.emplace(path, model);
+    return model;
+}
+
+std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(const std::string& modelPath,
+    const std::string& animationPath, std::string& error, const std::string& animationName)
+{
+    error.clear();
+    std::string modelFile, animationFile;
+    if (!NormalizePath(modelPath, modelFile, error) || !NormalizePath(animationPath, animationFile, error))
+        return nullptr;
+    const std::string key = modelFile + "|" + animationFile + "|" + animationName;
+    if (const auto found = m_AnimationClips.find(key); found != m_AnimationClips.end()) return found->second;
+    auto model = LoadSkinnedModel(modelFile, error);
+    if (!model) return nullptr;
+    auto data = AnimationLoader::LoadClip(animationFile, model->GetSkeleton(), error, animationName);
+    if (!data) return nullptr;
+    auto clip = std::make_shared<const AnimationClip>(std::move(*data));
+    m_AnimationClips.emplace(key, clip);
+    return clip;
+}
+
 std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePath, std::string& error)
 {
     error.clear();
@@ -166,6 +212,8 @@ std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePat
 void ResourceManager::Shutdown()
 {
     // モデルが持つ画像の参照を先に外してから、画像側のキャッシュも解放する。
+    m_AnimationClips.clear();
+    m_SkinnedModels.clear();
     m_Models.clear();
     m_Shaders.clear();
     m_Textures.clear();

@@ -1,19 +1,104 @@
 ﻿#include "LucianSword.h"
 
-void LucianSword::Update(float deltaTime)
+#include <algorithm>
+#include <cmath>
+#include <utility>
+#include "AnimationClip.h"
+#include "ResourceManager.h"
+#include "StaticModel.h"
+#include "Shader.h"
+#include "Renderer.h"
+#include "Skeleton.h"
+
+using namespace DirectX::SimpleMath;
+
+namespace
 {
-    (void)deltaTime;
-    // 未実装。Lucian から受け取った骨の姿勢に合わせ、手持ち・収納位置を更新する。
+    constexpr const char* kModelPath = "assets/model/katana_prototype2-1.0.0/katana_prototype2.fbx";
+    // V1 で調整済みの握持・背中取り付け値。
+    const Vector3 kGripPosition(-0.195f, 0.05f, -0.01f);
+    const Vector3 kGripRotationDegrees(90.0f, 90.0f, -5.0f);
+    const Vector3 kBackPosition(0.0f, 0.5f, 0.25f);
+    const Vector3 kBackRotationDegrees(190.0f, -90.0f, -15.0f);
+    constexpr float kModelScale = 0.01f;
+    constexpr float kBackFollowSpeed = 8.0f;
+
+    Matrix MakeOffset(const Vector3& position, const Vector3& rotationDegrees)
+    {
+        return Matrix::CreateScale(kModelScale) *
+            Matrix::CreateFromYawPitchRoll(DirectX::XMConvertToRadians(rotationDegrees.y),
+                DirectX::XMConvertToRadians(rotationDegrees.x), DirectX::XMConvertToRadians(rotationDegrees.z)) *
+            Matrix::CreateTranslation(position);
+    }
+}
+
+bool LucianSword::Initialize(const Skeleton& skeleton, std::string& error)
+{
+    const int gripNode = skeleton.FindNodeIndex("Hand.R");
+    const int backNode = skeleton.FindNodeIndex("Chest");
+    if (gripNode < 0 || backNode < 0)
+    {
+        error = "Lucian skeleton is missing Hand.R or Chest attachment node.";
+        return false;
+    }
+    const auto resources = ResourceManager::GetInstance();
+    auto model = resources->LoadModel(kModelPath, error);
+    if (!model) return false;
+    auto shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
+    if (!shader) return false;
+    m_Model = std::move(model);
+    m_Shader = std::move(shader);
+    m_GripNodeIndex = gripNode;
+    m_BackNodeIndex = backNode;
+    m_BackFollowInitialized = false;
+    return true;
+}
+
+void LucianSword::Update(const Matrix& characterWorld, const Matrix& gripNodeModel,
+    const Matrix& backNodeModel, bool inCombatMode, float deltaTime)
+{
+    if (m_GripNodeIndex < 0 || m_BackNodeIndex < 0) return;
+    const Matrix gripModel = MakeOffset(kGripPosition, kGripRotationDegrees) * gripNodeModel;
+    if (inCombatMode)
+    {
+        // 戦闘終了時は、最後に握っていた姿勢から背中へ移動する。
+        m_BackSmoothedModel = gripModel;
+        m_BackFollowInitialized = true;
+        m_World = gripModel * characterWorld;
+        return;
+    }
+    const Matrix target = MakeOffset(kBackPosition, kBackRotationDegrees) * backNodeModel;
+    if (!m_BackFollowInitialized)
+    {
+        m_BackSmoothedModel = target;
+        m_BackFollowInitialized = true;
+    }
+    else
+    {
+        const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
+        const float blend = 1.0f - std::exp(-kBackFollowSpeed * safeDeltaTime);
+        const auto currentPose = AnimationClip::DecomposeLocalMatrix(m_BackSmoothedModel);
+        const auto targetPose = AnimationClip::DecomposeLocalMatrix(target);
+        Quaternion rotation = Quaternion::Slerp(currentPose.Rotation, targetPose.Rotation, blend);
+        rotation.Normalize();
+        m_BackSmoothedModel = Matrix::CreateScale(Vector3::Lerp(currentPose.Scale, targetPose.Scale, blend)) *
+            Matrix::CreateFromQuaternion(rotation) *
+            Matrix::CreateTranslation(Vector3::Lerp(currentPose.Position, targetPose.Position, blend));
+    }
+    m_World = m_BackSmoothedModel * characterWorld;
 }
 
 void LucianSword::Attack()
 {
-    // 未実装。Lucian が指示した攻撃に必要な刀側の処理を行う。
-    // 攻撃形状は Lucian の Collider に反映し、CollisionSystem が判定する。
-    // ダメージと同じ攻撃の重複命中は Lucian の衝突通知で処理する。
+    // 未実装。攻撃形状は Lucian の Collider に反映し、CollisionSystem が判定する。
 }
 
-void LucianSword::Draw()
+void LucianSword::Draw(const AlphaDitherParams& alphaDither)
 {
-    // 未実装。刀のモデルを取り付け位置に描画する。
+    if (!m_Model || !m_Shader || !m_BackFollowInitialized) return;
+    m_Shader->SetGpu();
+    const auto renderer = Renderer::GetInstance();
+    renderer->BindToonForDraw();
+    renderer->BindAlphaDither(alphaDither);
+    m_Model->Draw(m_World, m_Appearance.Parameters, m_Appearance.GetTextureOverrides());
 }

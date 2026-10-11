@@ -12,68 +12,68 @@ using Matrix = DirectX::SimpleMath::Matrix;
 
 struct Line
 {
-	Vector3 Point = Vector3(0.0f, 0.0f, 0.0f);
-	Vector3 Direction = Vector3(0.0f, 0.0f, 1.0f);
+    Vector3 Point = Vector3(0.0f, 0.0f, 0.0f);
+    Vector3 Direction = Vector3(0.0f, 0.0f, 1.0f);
 };
 
 struct Segment
 {
-	Vector3 StartPoint = Vector3(0.0f, 0.0f, 0.0f);
-	Vector3 EndPoint = Vector3(0.0f, 0.0f, 0.0f);
+    Vector3 StartPoint = Vector3(0.0f, 0.0f, 0.0f);
+    Vector3 EndPoint = Vector3(0.0f, 0.0f, 0.0f);
 };
 
 struct CollisionPlane
 {
-	Vector3 Point = Vector3(0.0f, 0.0f, 0.0f);
-	Vector3 Normal = Vector3(0.0f, 1.0f, 0.0f);
+    Vector3 Point = Vector3(0.0f, 0.0f, 0.0f);
+    Vector3 Normal = Vector3(0.0f, 1.0f, 0.0f);
 };
 
 struct CollisionBoundingSphere
 {
-	Vector3 Center = Vector3(0.0f, 0.0f, 0.0f);
-	float Radius = 0.0f;
+    Vector3 Center = Vector3(0.0f, 0.0f, 0.0f);
+    float Radius = 0.0f;
 };
 
 struct BoundingBoxAABB
 {
-	Vector3 Min = Vector3(0.0f, 0.0f, 0.0f);
-	Vector3 Max = Vector3(0.0f, 0.0f, 0.0f);
+    Vector3 Min = Vector3(0.0f, 0.0f, 0.0f);
+    Vector3 Max = Vector3(0.0f, 0.0f, 0.0f);
 };
 
 struct BoundingBoxOBB
 {
-	Vector3 Center = Vector3(0.0f, 0.0f, 0.0f);
-	Vector3 WorldCenter = Vector3(0.0f, 0.0f, 0.0f);
+    Vector3 Center = Vector3(0.0f, 0.0f, 0.0f);
+    Vector3 WorldCenter = Vector3(0.0f, 0.0f, 0.0f);
 
-	Vector3 AxisX = Vector3(1.0f, 0.0f, 0.0f);
-	Vector3 AxisY = Vector3(0.0f, 1.0f, 0.0f);
-	Vector3 AxisZ = Vector3(0.0f, 0.0f, 1.0f);
+    Vector3 AxisX = Vector3(1.0f, 0.0f, 0.0f);
+    Vector3 AxisY = Vector3(0.0f, 1.0f, 0.0f);
+    Vector3 AxisZ = Vector3(0.0f, 0.0f, 1.0f);
 
-	float LengthX = 0.0f;
-	float LengthY = 0.0f;
-	float LengthZ = 0.0f;
+    float LengthX = 0.0f;
+    float LengthY = 0.0f;
+    float LengthZ = 0.0f;
 };
 
 struct BoundingCapsule
 {
-	Vector3 StartPoint = Vector3(0.0f, 0.0f, 0.0f);
-	Vector3 EndPoint = Vector3(0.0f, 0.0f, 0.0f);
-	float Radius = 0.0f;
+    Vector3 StartPoint = Vector3(0.0f, 0.0f, 0.0f);
+    Vector3 EndPoint = Vector3(0.0f, 0.0f, 0.0f);
+    float Radius = 0.0f;
 };
 
 // 世界 Y 軸を向く有限円柱。
 struct BoundingCylinder
 {
-	Vector3 Center = Vector3(0.0f, 0.0f, 0.0f);
-	float Radius = 0.0f;
-	float Height = 0.0f;
+    Vector3 Center = Vector3(0.0f, 0.0f, 0.0f);
+    float Radius = 0.0f;
+    float Height = 0.0f;
 };
 
 // 法線は相手形状からカプセルへの押し出し方向を表す。
 struct CollisionContact
 {
-	Vector3 Normal = Vector3(0.0f, 0.0f, 0.0f);
-	float PenetrationDepth = 0.0f;
+    Vector3 Normal = Vector3(0.0f, 0.0f, 0.0f);
+    float PenetrationDepth = 0.0f;
 };
 
 struct RampCollider
@@ -103,9 +103,9 @@ bool CollisionCapsuleQuad(const BoundingCapsule& capsule, const QuadCollider& qu
 bool CollisionSphereQuad(const CollisionBoundingSphere& sphere, const QuadCollider& quad);
 
 
-float CalcPointLineDist(const Vector3& point, const Segment& segment, Vector3& intersectionpoint, float& t);
+float CalcPointLineDist(const Vector3& point, const Segment& segment, Vector3& intersectionPoint, float& t);
 
-float CalcPointSegmentDist(const Vector3& point, const Segment& segment, Vector3& intersectionpoint, float& t);
+float CalcPointSegmentDist(const Vector3& point, const Segment& segment, Vector3& intersectionPoint, float& t);
 
 float ClosestPtSegmentSegment(const Segment& seg1, const Segment& seg2, float& s, float& t, Vector3& p1, Vector3& p2);
 
@@ -114,7 +114,7 @@ float SignedDistancePointPlane(const Vector3& point, const CollisionPlane& plane
 bool CollisionSphere(const CollisionBoundingSphere& p1, const CollisionBoundingSphere& p2);
 
 bool CollisionAABB(const BoundingBoxAABB& p1, const BoundingBoxAABB& p2);
-BoundingBoxAABB SetAABB(const Vector3& centerposition, float width, float height, float depth);
+BoundingBoxAABB SetAABB(const Vector3& centerPosition, float width, float height, float depth);
 
 void ClosestPtPointAABB(const Vector3& point, const BoundingBoxAABB& aabb, Vector3& answer);
 float SqDistPointAABB(const Vector3& point, const BoundingBoxAABB& aabb);
@@ -129,7 +129,7 @@ bool CollisionSegmentQuad(const Segment& segment, const Vector3 corners[4], floa
 void ClosestPtPointOBB(const Vector3& point, const BoundingBoxOBB& obb, Vector3& answer);
 float DistPointOBB(const Vector3& point, const BoundingBoxOBB& obb);
 
-BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerposition, float width, float height, float depth);
+BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerPosition, float width, float height, float depth);
 BoundingBoxOBB SetOBBFromAABB(const BoundingBoxAABB& localAABB, const Vector3& position, const Vector3& rotation,
                               const Vector3& scale = Vector3(1.0f, 1.0f, 1.0f));
 
