@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <functional>
 #include <memory>
 #include "AnimationClip.h"
 #include "Skeleton.h"
@@ -12,8 +13,12 @@ public:
     bool Initialize(const Skeleton& skeleton);
     void Play(std::shared_ptr<const AnimationClip> clip, bool loop = true, float speed = 1.0f);
     void BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSeconds,
-                 bool loop = true, float speed = 1.0f);
+                 bool loop = true, float speed = 1.0f, bool freezeSourcePose = false);
     void Update(float deltaTime);
+    void SetPlaybackSettings(bool loop, float speed);
+    // 姿勢行列のみを補正する。ノード数は変更せず、補正後に描画・装備用行列を再構築する。
+    void ModifyLocalPose(const std::function<void(const Skeleton&,
+        std::vector<DirectX::SimpleMath::Matrix>&)>& modifier);
     const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_BoneMatrices; }
     // 装備の取り付けに使うモデル空間の姿勢。スキニング用 Offset は含めない。
     DirectX::SimpleMath::Matrix GetNodeModelMatrix(int nodeIndex) const;
@@ -24,6 +29,7 @@ public:
     float GetBlendProgress() const;
     bool IsPlaybackFinished() const;
 private:
+    void RebuildPoseMatrices();
     // 所有者はモデルの shared_ptr を Animator より長く保持する。
     const Skeleton* m_Skeleton = nullptr;
     std::shared_ptr<const AnimationClip> m_Clip;

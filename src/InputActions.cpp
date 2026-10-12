@@ -97,7 +97,6 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     // キーボード・マウスのプレイヤー操作。切替状態はここに持たない。
     setButton(InputAction::Walk, control);
     setButton(InputAction::Jump, key(VK_SPACE));
-    setButton(InputAction::PodJump, AllOf(shift, key(VK_SPACE)));
     setButton(InputAction::PodFireToggle, key(VK_TAB));
     setButton(InputAction::PodRelease, AnyOf(leftMouse, rightMouse));
     setButton(InputAction::Interact, key('E'));

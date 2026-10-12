@@ -93,6 +93,13 @@ void LucianSword::Attack()
     // 未実装。攻撃形状は Lucian の Collider に反映し、CollisionSystem が判定する。
 }
 
+bool LucianSword::TryGetAttackCollider(CollisionBoundingSphere& outSphere) const
+{
+    (void)outSphere;
+    // 未実装。攻撃の再生進捗と現在の刀の姿勢からワールド座標の球を作る。
+    return false;
+}
+
 void LucianSword::Draw(const AlphaDitherParams& alphaDither)
 {
     if (!m_Model || !m_Shader || !m_BackFollowInitialized) return;
@@ -100,5 +107,13 @@ void LucianSword::Draw(const AlphaDitherParams& alphaDither)
     const auto renderer = Renderer::GetInstance();
     renderer->BindToonForDraw();
     renderer->BindAlphaDither(alphaDither);
-    m_Model->Draw(m_World, m_Appearance.Parameters, m_Appearance.GetTextureOverrides());
+    m_Model->Draw(m_World, m_Appearance);
+}
+
+void LucianSword::DrawShadow()
+{
+    if (!m_Model || !m_Shader || !m_BackFollowInitialized) return;
+    Renderer::GetInstance()->SetCullMode(D3D11_CULL_FRONT);
+    m_Shader->SetVertexGpu();
+    m_Model->DrawGeometry(m_World);
 }

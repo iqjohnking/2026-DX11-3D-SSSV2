@@ -85,6 +85,26 @@ void LucianDrone::Fire(GameObjectCollection& objects)
     // 未実装。発射位置・方向・速度を設定した DroneProjectile を生成し、集合へ渡す。
 }
 
+bool LucianDrone::TryToggleContinuousFire()
+{
+    // 未実装。射撃の実装前は切替成功として扱わず、停止状態を保つ。
+    return false;
+}
+
+bool LucianDrone::TryFireProgram(GameObjectCollection& objects)
+{
+    (void)objects;
+    // 未実装。冷却を確認し、Program 弾をシーンの集合へ渡す。
+    return false;
+}
+
+void LucianDrone::UpdateShooting(GameObjectCollection& objects, float deltaTime)
+{
+    (void)objects;
+    (void)deltaTime;
+    // 未実装。通常射撃の間隔と Program の冷却を進め、発射時に Fire を呼ぶ。
+}
+
 void LucianDrone::Draw()
 {
     if (!m_Model || !m_Shader || !m_TransformInitialized) return;
@@ -92,6 +112,13 @@ void LucianDrone::Draw()
     const auto renderer = Renderer::GetInstance();
     renderer->BindToonForDraw();
     renderer->BindAlphaDitherWithoutFarFade();
-    m_Model->Draw(m_Transform.GetWorldMatrix(), m_Appearance.Parameters,
-        m_Appearance.GetTextureOverrides(), true);
+    m_Model->Draw(m_Transform.GetWorldMatrix(), m_Appearance, true);
+}
+
+void LucianDrone::DrawShadow()
+{
+    if (!m_Model || !m_Shader || !m_TransformInitialized) return;
+    Renderer::GetInstance()->SetCullMode(D3D11_CULL_FRONT);
+    m_Shader->SetVertexGpu();
+    m_Model->DrawGeometry(m_Transform.GetWorldMatrix());
 }

@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "ModelAppearance.h"
+#include <optional>
 
 #include "PlayableCharacterBase.h"
 #include "LucianDrone.h"
@@ -18,6 +19,32 @@ class CollisionSystem;
 class LucianCharacter final : public PlayableCharacterBase
 {
 public:
+    const LucianActions& GetActions() const { return m_Actions; }
+    // 無効な値は反映しない。読み込み済みの素材ファイルを変える場合は再初期化が必要。
+    bool SetActions(const LucianActions& actions);
+    // モードは行動・アニメーションから独立し、刀の位置と接地時の待機を決める。
+    enum class Mode { Normal, Combat };
+    Mode GetMode() const { return m_Mode; }
+    bool IsCombatModeActive() const { return m_Mode == Mode::Combat; }
+    void SetMode(Mode mode);
+
+    // 移動意図と排他的な行動を分ける。未実装の行動は状態を変更しない。
+    enum class ActionState
+    {
+        Locomotion, CombatIdle, RunTurn180, DashForward, DashBackward,
+        AttackA, AttackARecovery, AttackB, AttackBRecovery, AttackC,
+        HeavyAttackCharge, HeavyAttack, JumpStart, Airborne, Landing, DoubleJump,
+        PodGrab, PodHold, PodRelease, SelfDestruct, Dead,
+    };
+    enum class ActionResult { Rejected, NotImplemented, Started };
+    ActionState GetActionState() const { return m_ActionState; }
+    // 素材のある行動を開始し、条件を満たさない要求では状態を変更しない。
+    ActionResult TryStartAction(ActionState action, const DirectX::SimpleMath::Vector3& direction);
+    ActionResult TryInteract();
+    ActionResult TryToggleLockOn();
+    ActionResult TryChangeLockOnTarget(bool next);
+    // 対象の所有権は持たず、毎フレーム所属シーンから再検索する。
+    std::uint64_t GetLockOnTargetId() const { return m_LockOnTargetId; }
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     LucianAnimationController& GetAnimationController() { return m_Animation; }
@@ -28,21 +55,59 @@ public:
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
     void Draw() override;
+    void DrawShadow() override;
+    bool CastsShadow() const override { return IsAlive(); }
     void FireDrone();
     void AttackWithSword();
+    void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) override;
 
 protected:
     void OnDeath() override;
 
 private:
-    void UpdateLocomotion(float deltaTime);
+    struct BufferedAttackInput
+    {
+        ActionState Target;
+        DirectX::SimpleMath::Vector3 Direction;
+    };
+    bool BeginAction(ActionState action, const DirectX::SimpleMath::Vector3& direction);
+    void FinishAction();
+    void QueueAttackInput(const DirectX::SimpleMath::Vector3& direction);
+    bool IsMovementLocked() const;
+    float GetActionPlaybackSeconds() const;
+    const LucianActionSettings* GetAttackMovementSettings() const;
+    bool IsAttackComboReady() const;
+    void UpdateActionInput(float deltaTime);
+    void UpdateActionState(float deltaTime);
+    void UpdateLocomotion(float deltaTime, const StageCollisionData& stageCollision, float attackMoveDistance);
     void UpdateWeapons(float deltaTime);
+    void UpdateSwordCollider();
+    void UpdateAnimationEvents();
+    void UpdateSelfDestructInput(bool held, bool released, float deltaTime);
+    void UpdateDeathPresentation(float deltaTime);
     void BindFaceSDF();
     ModelAppearance m_Appearance;
     // 集合の所有権は持たない。発射した弾の登録先としてだけ利用する。
     GameObjectCollection& m_Objects;
     CollisionSystem& m_Collision;
     ColliderId m_BodyColliderId = 0;
+    ColliderId m_SwordColliderId = 0;
+    // AnimationController はこのデータを借用するので、先に宣言して寿命を保つ。
+    LucianActions m_Actions;
+    Mode m_Mode = Mode::Normal;
+    float m_CombatIdleSeconds = 0.0f;
+    ActionState m_ActionState = ActionState::Locomotion;
+    std::optional<BufferedAttackInput> m_BufferedAttackInput;
+    float m_ActionElapsedSeconds = 0.0f;
+    DirectX::SimpleMath::Vector3 m_DashDirection = DirectX::SimpleMath::Vector3::Zero;
+    DirectX::SimpleMath::Vector3 m_AttackMoveDirection = DirectX::SimpleMath::Vector3::Zero;
+    DirectX::SimpleMath::Vector3 m_PreviousRunDirection = DirectX::SimpleMath::Vector3::Zero;
+    float m_RunDirectionMemorySeconds = 0.0f;
+    float m_ActionStartYaw = 0.0f;
+    float m_AttackTurnStartYaw = 0.0f;
+    float m_AttackTurnTargetYaw = 0.0f;
+    float m_AttackTurnProgress = 1.0f;
+    std::uint64_t m_LockOnTargetId = 0;
     // 共有モデルより先に、モデルの骨格を参照する AnimationController を破棄する宣言順。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;

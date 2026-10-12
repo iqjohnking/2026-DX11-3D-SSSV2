@@ -63,7 +63,8 @@ void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float 
     Update(0.0f);
 }
 
-void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSeconds, bool loop, float speed)
+void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSeconds, bool loop, float speed,
+    bool freezeSourcePose)
 {
     if (!m_Skeleton) return;
     if (!m_Clip || !clip || !std::isfinite(blendSeconds) || blendSeconds <= 0.0f)
@@ -72,7 +73,7 @@ void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSec
         return;
     }
     // 混合を割り込む場合は、現在見えている姿勢を始点として保持する。
-    m_SourceClip = IsBlending() ? nullptr : m_Clip;
+    m_SourceClip = IsBlending() || freezeSourcePose ? nullptr : m_Clip;
     m_SourceLocals = m_Locals;
     m_SourceTime = m_Time;
     m_SourceSpeed = m_Speed;
@@ -84,6 +85,12 @@ void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSec
     m_BlendTime = 0.0f;
     m_BlendDuration = blendSeconds;
     Update(0.0f);
+}
+
+void Animator::SetPlaybackSettings(bool loop, float speed)
+{
+    m_Loop = loop;
+    m_Speed = std::isfinite(speed) ? std::max(speed, 0.0f) : 0.0f;
 }
 
 Matrix Animator::GetNodeModelMatrix(int nodeIndex) const
@@ -141,6 +148,18 @@ void Animator::Update(float deltaTime)
             m_BlendTime = m_BlendDuration = 0.0f;
         }
     }
+    RebuildPoseMatrices();
+}
+
+void Animator::ModifyLocalPose(const std::function<void(const Skeleton&, std::vector<Matrix>&)>& modifier)
+{
+    if (!m_Skeleton || !modifier) return;
+    modifier(*m_Skeleton, m_Locals);
+    RebuildPoseMatrices();
+}
+
+void Animator::RebuildPoseMatrices()
+{
     for (std::size_t i = 0; i < m_Locals.size(); ++i)
     {
         const int parent = m_Skeleton->Nodes[i].ParentIndex;

@@ -21,7 +21,6 @@ enum class InputAction
     Walk,
     Dash,
     Jump,
-    PodJump,
     PodFireToggle,
     PodRelease,
     Interact,
