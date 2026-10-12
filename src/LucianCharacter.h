@@ -65,6 +65,16 @@ protected:
     void OnDeath() override;
 
 private:
+    // 移動と通常状態の更新だけで共有する、そのフレームの入力。
+    struct LocomotionInput
+    {
+        DirectX::SimpleMath::Vector3 Direction;
+        bool Moving;
+        bool Walk;
+        bool Run;
+        bool MovementLocked;
+        bool JumpRequested;
+    };
     struct BufferedAttackInput
     {
         ActionState Target;
@@ -80,6 +90,9 @@ private:
     void UpdateActionInput(float deltaTime);
     void UpdateActionState(float deltaTime);
     void UpdateLocomotion(float deltaTime, const StageCollisionData& stageCollision, float attackMoveDistance);
+    void ApplyMovement(float deltaTime, const StageCollisionData& stageCollision,
+        const LocomotionInput& locomotionInput, float attackMoveDistance);
+    void UpdateLocomotionState(float deltaTime, const LocomotionInput& locomotionInput);
     void UpdateWeapons(float deltaTime);
     void UpdateSwordCollider();
     void UpdateAnimationEvents();

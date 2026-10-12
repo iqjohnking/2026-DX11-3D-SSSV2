@@ -667,13 +667,23 @@ void LucianCharacter::UpdateLocomotion(float deltaTime, const StageCollisionData
     const bool moving = direction.LengthSquared() > 1.0e-6f;
     const bool walk = IsInputEnabled() && input->IsDown(InputAction::Walk);
     const bool run = IsInputEnabled() && !walk && input->IsDown(InputAction::Dash);
-    auto& movement = GetMovement();
     const bool locked = IsMovementLocked();
     const bool jumpRequested = IsInputEnabled() && input->IsPressed(InputAction::Jump) && !locked;
-    const auto& groundSpeed = walk ? m_Actions.Walk :
-        run ? m_Actions.Run : m_Actions.Jog;
+    // 入力はこのフレームで一度だけ読み、移動後に同じ値で通常状態を更新する。
+    const LocomotionInput locomotionInput{direction, moving, walk, run, locked, jumpRequested};
+    ApplyMovement(deltaTime, stageCollision, locomotionInput, attackMoveDistance);
+    UpdateLocomotionState(deltaTime, locomotionInput);
+}
+
+void LucianCharacter::ApplyMovement(float deltaTime, const StageCollisionData& stageCollision,
+    const LocomotionInput& locomotionInput, float attackMoveDistance)
+{
+    using namespace DirectX::SimpleMath;
+    auto& movement = GetMovement();
+    const auto& groundSpeed = locomotionInput.Walk ? m_Actions.Walk :
+        locomotionInput.Run ? m_Actions.Run : m_Actions.Jog;
     // 初速・加減速の適用は未実装。通常移動の目標速度と空中上限だけを反映する。
-    const bool useAirSpeed = !movement.IsGrounded() || jumpRequested;
+    const bool useAirSpeed = !movement.IsGrounded() || locomotionInput.JumpRequested;
     const float speed = useAirSpeed ? std::min(groundSpeed.MaxSpeed, m_Actions.AirIdle.MaxSpeed) :
         groundSpeed.MaxSpeed;
     const auto rootMotion = m_Animation.ConsumeRootMotionDelta();
@@ -695,11 +705,11 @@ void LucianCharacter::UpdateLocomotion(float deltaTime, const StageCollisionData
             DashDistanceAt(m_ActionElapsedSeconds, dash));
         m_ActionElapsedSeconds += deltaTime;
     }
-    else if (!locked && moving)
+    else if (!locomotionInput.MovementLocked && locomotionInput.Moving)
     {
-        displacement = direction * speed * deltaTime;
+        displacement = locomotionInput.Direction * speed * deltaTime;
         Vector3 rotation = GetTransform().GetRotation();
-        const float targetYaw = std::atan2(-direction.x, -direction.z);
+        const float targetYaw = std::atan2(-locomotionInput.Direction.x, -locomotionInput.Direction.z);
         const float yawDifference = std::remainder(targetYaw - rotation.y, DirectX::XM_2PI);
         const float maxTurn = DirectX::XMConvertToRadians(groundSpeed.TurnDegreesPerSecond) * deltaTime;
         rotation.y += std::clamp(yawDifference, -maxTurn, maxTurn);
@@ -716,9 +726,13 @@ void LucianCharacter::UpdateLocomotion(float deltaTime, const StageCollisionData
         GetTransform().SetRotation(rotation);
     }
     movement.Update(GetTransform(), stageCollision, displacement,
-        jumpRequested, deltaTime);
+        locomotionInput.JumpRequested, deltaTime);
     if (auto* body = FindCollider(m_BodyColliderId)) body->capsule = movement.GetCapsule();
+}
 
+void LucianCharacter::UpdateLocomotionState(float deltaTime, const LocomotionInput& locomotionInput)
+{
+    auto& movement = GetMovement();
     using State = LucianAnimationController::State;
     if (IsExclusiveAction(m_ActionState))
     {
@@ -728,12 +742,13 @@ void LucianCharacter::UpdateLocomotion(float deltaTime, const StageCollisionData
     }
     const State current = m_Animation.GetState();
     const State idle = IsCombatModeActive() ? State::CombatIdle : State::Idle;
-    State next = !moving ? idle : walk ? State::Walk : run ? State::Run : State::Jog;
+    State next = !locomotionInput.Moving ? idle : locomotionInput.Walk ? State::Walk :
+        locomotionInput.Run ? State::Run : State::Jog;
     if (movement.DidJumpThisFrame()) next = State::JumpStart;
     else if (!movement.IsGrounded())
         next = current == State::JumpStart && !m_Animation.HasFinished() ? State::JumpStart : State::AirIdle;
     else if (movement.DidLandThisFrame()) next = State::Land;
-    else if (!moving && current == State::Land && !m_Animation.HasFinished()) next = State::Land;
+    else if (!locomotionInput.Moving && current == State::Land && !m_Animation.HasFinished()) next = State::Land;
     // 戦闘待機を連続して再生した時間だけを数え、走行・空中・着地中は収刀しない。
     if (next == State::CombatIdle)
     {
@@ -747,9 +762,9 @@ void LucianCharacter::UpdateLocomotion(float deltaTime, const StageCollisionData
     else
         m_CombatIdleSeconds = 0.0f;
     m_Animation.TransitionTo(next);
-    if (next == State::Run && moving && movement.IsGrounded())
+    if (next == State::Run && locomotionInput.Moving && movement.IsGrounded())
     {
-        m_PreviousRunDirection = direction;
+        m_PreviousRunDirection = locomotionInput.Direction;
         m_PreviousRunDirection.Normalize();
         m_RunDirectionMemorySeconds = m_Actions.Run.DirectionMemorySeconds;
     }
