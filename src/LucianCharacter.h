@@ -63,6 +63,7 @@ public:
 
 protected:
     void OnDeath() override;
+    void OnDamaged() override;
 
 private:
     // 移動と通常状態の更新だけで共有する、そのフレームの入力。
@@ -75,17 +76,20 @@ private:
         bool MovementLocked;
         bool JumpRequested;
     };
+    enum class BufferPriority { Jump, Attack, Dodge };
     struct BufferedAction
     {
         ActionState Target;
         DirectX::SimpleMath::Vector3 Direction;
         // nullopt は連段門檻か行動の解除まで保持し、秒数では失効しない。
         std::optional<float> RemainingSeconds;
+        BufferPriority Priority;
     };
     bool BeginAction(ActionState action, const DirectX::SimpleMath::Vector3& direction);
     void FinishAction();
     void QueueAttackInput(const DirectX::SimpleMath::Vector3& direction);
     void QueueBufferedAction(ActionState target, const DirectX::SimpleMath::Vector3& direction);
+    bool TryConsumeBufferedAction();
     bool IsMovementLocked() const;
     float GetActionPlaybackSeconds() const;
     const LucianActionSettings* GetAttackMovementSettings() const;

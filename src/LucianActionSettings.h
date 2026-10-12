@@ -43,6 +43,8 @@ struct LucianActionSettings
     float MaxSeconds = 0.0f;
     float MoveCancelTailSeconds = 0.0f;
     float JumpVelocity = 8.5f;
+    // 秒数で失効する先行入力。0 は無効。攻撃は ComboInputLeadSeconds を使う。
+    float InputBufferSeconds = 0.0f;
 };
 
 // キャラクターが所有する編集用データ。動作ごとの初期値も各メンバーの近くに置く。
@@ -99,6 +101,8 @@ struct LucianActions
         .DurationSeconds = 0.7f,
         .AccelerationSeconds = 0.08f,
         .DecelerationSeconds = 0.18f,
+        // 仮の値。実機で調整する。
+        .InputBufferSeconds = 0.15f,
     };
     LucianActionSettings DashBackward =
     {
@@ -108,6 +112,8 @@ struct LucianActions
         .DurationSeconds = 0.7f,
         .AccelerationSeconds = 0.08f,
         .DecelerationSeconds = 0.18f,
+        // 仮の値。実機で調整する。
+        .InputBufferSeconds = 0.15f,
     };
     LucianActionSettings AttackA =
     {
@@ -138,6 +144,8 @@ struct LucianActions
     LucianActionSettings JumpStart =
     {
         .AnimationFile = "DX11_Lucian_SF_NinjaJump_Start_Anim.fbx",
+        // 仮の値。実機で調整する。
+        .InputBufferSeconds = 0.1f,
     };
     LucianActionSettings AirIdle =
     {

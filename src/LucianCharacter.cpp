@@ -124,6 +124,7 @@ bool LucianCharacter::Initialize(std::string& error)
 
 void LucianCharacter::SetTransform(const Transform& transform)
 {
+    m_BufferedAction.reset();
     ObjectBase::SetTransform(transform);
     if (!m_Model)
         return;
@@ -193,7 +194,7 @@ bool LucianCharacter::SetActions(const LucianActions& actions)
             !isValidValue(action.TurnSeconds) || !isValidValue(action.ComboInputLeadSeconds) ||
             !std::isfinite(action.ComboGate) || action.ComboGate < 0.0f || action.ComboGate > 1.0f ||
             !isValidValue(action.MaxSeconds) || !isValidValue(action.MoveCancelTailSeconds) ||
-            action.MoveCancelTailSeconds > action.MaxSeconds || !isValidValue(action.JumpVelocity))
+            action.MoveCancelTailSeconds > action.MaxSeconds || !isValidValue(action.JumpVelocity) || !isValidValue(action.InputBufferSeconds))
             return false;
         if ((state == LucianAnimationController::State::DashForward || state == LucianAnimationController::State::DashBackward) &&
             (action.DurationSeconds <= 0.0f || action.AccelerationSeconds + action.DecelerationSeconds > action.DurationSeconds))
@@ -223,11 +224,21 @@ void LucianCharacter::UpdateActionInput(float deltaTime)
         UpdateSelfDestructInput(false, false, deltaTime);
         return;
     }
+    // 前フレームまでの要求だけを実時間で減らし、新しい入力の時間は入槽時から数える。
+    if (m_BufferedAction && m_BufferedAction->RemainingSeconds)
+    {
+        *m_BufferedAction->RemainingSeconds = std::max(*m_BufferedAction->RemainingSeconds - deltaTime, 0.0f);
+        if (*m_BufferedAction->RemainingSeconds <= 0.0f) m_BufferedAction.reset();
+    }
     const auto input = InputActions::GetInstance();
     const auto direction = GetMoveDirection();
     const bool moving = direction.LengthSquared() > 1.0e-6f;
     if (input->IsPressed(InputAction::Dash))
-        TryStartAction(moving ? ActionState::DashForward : ActionState::DashBackward, direction);
+    {
+        const auto target = moving ? ActionState::DashForward : ActionState::DashBackward;
+        if (TryStartAction(target, direction) == ActionResult::Rejected)
+            QueueBufferedAction(target, direction);
+    }
     // 閃避、ジャンプ、転向、攻撃の順。同時押しで二つの行動を開始しない。
     const bool jumpPending = GetMovement().IsGrounded() && input->IsPressed(InputAction::Jump) &&
         (!IsExclusiveAction(m_ActionState) || IsRecovery(m_ActionState));
@@ -251,7 +262,10 @@ void LucianCharacter::UpdateActionInput(float deltaTime)
     if (!GetMovement().IsGrounded())
     {
         if (input->IsPressed(InputAction::Jump))
-            TryStartAction(ActionState::DoubleJump, direction);
+        {
+            if (TryStartAction(ActionState::DoubleJump, direction) != ActionResult::Started)
+                QueueBufferedAction(ActionState::JumpStart, direction);
+        }
         else if (input->IsDown(InputAction::Jump))
             TryStartAction(ActionState::PodGrab, direction);
     }
@@ -284,7 +298,8 @@ void LucianCharacter::AttackWithSword()
 
 void LucianCharacter::QueueAttackInput(const DirectX::SimpleMath::Vector3& direction)
 {
-    if (!IsAlive() || !IsInputEnabled() || !GetMovement().IsGrounded() || m_BufferedAction) return;
+    if (!IsAlive() || !IsInputEnabled() || !GetMovement().IsGrounded() ||
+        (m_BufferedAction && !m_BufferedAction->RemainingSeconds)) return;
     if (!IsExclusiveAction(m_ActionState))
     {
         TryStartAction(ActionState::AttackA, direction);
@@ -304,15 +319,76 @@ void LucianCharacter::QueueAttackInput(const DirectX::SimpleMath::Vector3& direc
 
 void LucianCharacter::QueueBufferedAction(ActionState target, const DirectX::SimpleMath::Vector3& direction)
 {
-    // 先に入った要求と方向を保持する。攻撃の入槽規則はここでまとめる。
-    if (m_BufferedAction) return;
-    if ((target != ActionState::AttackB || m_ActionState != ActionState::AttackA) &&
-        (target != ActionState::AttackC || m_ActionState != ActionState::AttackB)) return;
-    const float gate = GetAttackMovementSettings()->ComboGate;
-    const float remaining = (gate - m_Animation.GetNormalizedTime()) *
-        m_Animation.GetDurationSeconds(GetActionAnimation(m_ActionState));
-    if (remaining > 0.0f && remaining <= GetAttackMovementSettings()->ComboInputLeadSeconds && m_Animation.HasState(GetActionAnimation(target)))
-        m_BufferedAction = BufferedAction{target, direction, std::nullopt};
+    if (!IsAlive() || !IsInputEnabled() || !std::isfinite(direction.x) ||
+        !std::isfinite(direction.y) || !std::isfinite(direction.z)) return;
+    std::optional<float> remainingSeconds;
+    BufferPriority priority = BufferPriority::Jump;
+    // 入槽条件・有効時間・優先順位をまとめる。同順位の後入力は方向も時間も更新しない。
+    switch (target)
+    {
+    case ActionState::AttackB:
+    case ActionState::AttackC:
+    {
+        if (!GetMovement().IsGrounded() ||
+            (target == ActionState::AttackB ? m_ActionState != ActionState::AttackA :
+                m_ActionState != ActionState::AttackB)) return;
+        const auto& settings = *GetAttackMovementSettings();
+        const float remaining = (settings.ComboGate - m_Animation.GetNormalizedTime()) *
+            m_Animation.GetDurationSeconds(GetActionAnimation(m_ActionState));
+        if (remaining <= 0.0f || remaining > settings.ComboInputLeadSeconds) return;
+        priority = BufferPriority::Attack;
+        // 攻撃は門檻か行動解除まで保持する。秒数では失効させない。
+        break;
+    }
+    case ActionState::DashForward:
+    case ActionState::DashBackward:
+        if (!GetMovement().IsGrounded() || !IsExclusiveAction(m_ActionState) ||
+            (target == ActionState::DashForward && direction.x * direction.x + direction.z * direction.z <= 1.0e-6f)) return;
+        remainingSeconds = target == ActionState::DashForward ?
+            m_Actions.DashForward.InputBufferSeconds : m_Actions.DashBackward.InputBufferSeconds;
+        priority = BufferPriority::Dodge;
+        break;
+    case ActionState::JumpStart:
+        if (GetMovement().IsGrounded() || GetMovement().GetVerticalVelocity() > 0.0f) return;
+        remainingSeconds = m_Actions.JumpStart.InputBufferSeconds;
+        priority = BufferPriority::Jump;
+        break;
+    default:
+        return;
+    }
+    const auto animation = target == ActionState::JumpStart ? AnimationState::JumpStart : GetActionAnimation(target);
+    if (!m_Animation.HasState(animation) || (remainingSeconds && *remainingSeconds <= 0.0f)) return;
+    if (m_BufferedAction && m_BufferedAction->Priority >= priority) return;
+    m_BufferedAction = BufferedAction{target, direction, remainingSeconds, priority};
+}
+
+bool LucianCharacter::TryConsumeBufferedAction()
+{
+    if (!m_BufferedAction || !m_BufferedAction->RemainingSeconds || !IsDash(m_BufferedAction->Target) ||
+        !IsAlive() || !IsInputEnabled() || !GetMovement().IsGrounded()) return false;
+    // 閃避だけを消費する。ジャンプは地形解算後の接地結果で消費する。
+    bool canCancel = IsRecovery(m_ActionState) && !IsMovementLocked();
+    switch (m_ActionState)
+    {
+    case ActionState::RunTurn180:
+    case ActionState::AttackA:
+    case ActionState::AttackB:
+        canCancel = m_Animation.HasFinished();
+        break;
+    case ActionState::DashForward:
+    case ActionState::DashBackward:
+        canCancel = m_ActionElapsedSeconds >= m_Actions.Find(GetActionAnimation(m_ActionState))->DurationSeconds;
+        break;
+    case ActionState::AttackC:
+        canCancel = GetActionPlaybackSeconds() >= std::min(
+            m_Animation.GetDurationSeconds(AnimationState::AttackC), m_Actions.AttackC.MaxSeconds);
+        break;
+    default:
+        break;
+    }
+    if (!canCancel) return false;
+    const auto buffered = *m_BufferedAction;
+    return BeginAction(buffered.Target, buffered.Direction);
 }
 
 LucianCharacter::ActionResult LucianCharacter::TryStartAction(ActionState action,
@@ -446,7 +522,11 @@ void LucianCharacter::UpdateActionState(float deltaTime)
     if (m_LockOnTargetId != 0)
     {
         const auto* target = m_Objects.FindObject(m_LockOnTargetId);
-        if (!target || !target->IsActive()) m_LockOnTargetId = 0;
+        if (!target || !target->IsActive())
+        {
+            m_LockOnTargetId = 0;
+            m_BufferedAction.reset();
+        }
     }
     if (!IsExclusiveAction(m_ActionState)) return;
     if (!GetMovement().IsGrounded() || m_Animation.GetState() != GetActionAnimation(m_ActionState))
@@ -454,6 +534,7 @@ void LucianCharacter::UpdateActionState(float deltaTime)
         FinishAction();
         return;
     }
+    if (TryConsumeBufferedAction()) return;
     if (UpdateAttackSequence()) return;
     switch (m_ActionState)
     {
@@ -471,7 +552,7 @@ void LucianCharacter::UpdateActionState(float deltaTime)
 
 bool LucianCharacter::UpdateAttackSequence()
 {
-    if (m_BufferedAction && IsAttackComboReady())
+    if (m_BufferedAction && !m_BufferedAction->RemainingSeconds && IsAttackComboReady())
     {
         const auto buffered = *m_BufferedAction;
         m_BufferedAction.reset();
@@ -665,6 +746,11 @@ void LucianCharacter::FireDrone()
         m_Drone.Fire(m_Objects);
 }
 
+void LucianCharacter::OnDamaged()
+{
+    m_BufferedAction.reset();
+}
+
 void LucianCharacter::OnDeath()
 {
     SetInputEnabled(false);
@@ -752,6 +838,15 @@ void LucianCharacter::ApplyMovement(float deltaTime, const StageCollisionData& s
     }
     movement.Update(GetTransform(), stageCollision, displacement,
         locomotionInput.JumpRequested, deltaTime);
+    if (movement.DidJumpThisFrame())
+        m_BufferedAction.reset();
+    else if (m_BufferedAction && m_BufferedAction->Target == ActionState::JumpStart &&
+        movement.IsGrounded() && !locomotionInput.MovementLocked)
+    {
+        // 着地したフレームで初速だけ適用する。deltaTime を二度進めない。
+        movement.Update(GetTransform(), stageCollision, Vector3::Zero, true, 0.0f);
+        if (movement.DidJumpThisFrame()) m_BufferedAction.reset();
+    }
     if (auto* body = FindCollider(m_BodyColliderId)) body->capsule = movement.GetCapsule();
 }
 

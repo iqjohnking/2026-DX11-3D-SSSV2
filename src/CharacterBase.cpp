@@ -15,4 +15,6 @@ void CharacterBase::TakeDamage(int damage)
     m_Health = std::max(0, m_Health - damage);
     if (m_Health == 0)
         OnDeath();
+    else
+        OnDamaged();
 }

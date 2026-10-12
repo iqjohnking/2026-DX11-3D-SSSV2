@@ -21,6 +21,8 @@ protected:
     explicit CharacterBase(int maxHealth);
     // 体力が 0 になった時だけ通知する。演出や物件の削除要求は派生側が決める。
     virtual void OnDeath() = 0;
+    // 生存中の有効な被弾だけ通知する。硬直や演出が不要なら何もしない。
+    virtual void OnDamaged() {}
 
 private:
     CharacterMovementComponent m_Movement;
