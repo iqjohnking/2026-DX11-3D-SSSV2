@@ -22,6 +22,9 @@ public:
 
     virtual void Update(float deltaTime) { (void)deltaTime; }
     virtual void Draw() {}
+    virtual bool CastsShadow() const { return GetRenderLayer() == RenderLayer::World3D; }
+    // 各具体物件が持つ幾何だけを提出する。更新・UI・エフェクトは実行しない。
+    virtual void DrawShadow() {}
     virtual RenderLayer GetRenderLayer() const { return RenderLayer::World3D; }
     // 既存物件用。通常の Enter / Stay の既定処理から呼び出す。
     virtual void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)

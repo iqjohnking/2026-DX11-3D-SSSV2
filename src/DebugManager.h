@@ -8,6 +8,8 @@
 #include <string>
 
 class Camera;
+class Renderer;
+class ShadowMapPass;
 class GameObjectCollection;
 
 // すべて CPU 側の計測値。GPU の実行時間は含まない。
@@ -32,10 +34,11 @@ public:
     bool Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context);
     bool ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     void BeginFrame();
-    void Draw(UINT width, UINT height, const std::string& adapterName, const char* sceneName);
+    void Draw(UINT width, UINT height, const std::string& adapterName, const char* sceneName,
+              ShadowMapPass& shadowPass, Renderer& renderer);
     void SetPerformance(const FramePerformance& performance);
-    void TogglePerformance();
-    bool IsVisible() const { return m_Initialized && m_ShowPerformance; }
+    void ToggleVisible();
+    bool IsVisible() const { return m_Initialized && m_Visible; }
     bool WantsKeyboardInput() const;
     bool WantsMouseInput() const;
     void CycleDebugView();
@@ -46,12 +49,11 @@ public:
 
 private:
     DebugManager() = default;
-    void DrawObjects();
     void LoadSettings();
     void SaveSettings();
 
     bool m_Initialized = false;
-    bool m_ShowPerformance = true;
+    bool m_Visible = true;
     ViewMode m_ViewMode = ViewMode::Off;
     float m_NormalDebugLength = 0.05f;
     bool m_CanSaveSettings = true;
@@ -60,6 +62,7 @@ private:
     float m_Fps = 0.0f;
     float m_SampleSeconds = 0.0f;
     unsigned int m_SampleFrames = 0;
+    std::string m_RenderingSettingsMessage;
     // 借用ポインターを保持せず、現在の場面から毎回探し直す。
     std::uint64_t m_SelectedObjectId = 0;
 };

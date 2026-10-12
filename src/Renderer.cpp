@@ -8,6 +8,7 @@
 #include "Camera.h"
 #include "ShaderSlots.h"
 #include "InstanceOverride.h"
+#include "OutlineSettings.h"
 #include "TextRenderer.h"
 #include "ResourceManager.h"
 #include "Texture.h"
@@ -159,6 +160,16 @@ HRESULT Renderer::Create3DResources()
     bufferDesc.ByteWidth = sizeof(AlphaDitherBufferData);
     result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_AlphaDitherBuffer.GetAddressOf());
     if (FAILED(result)) return result;
+    static_assert(sizeof(OutlineBufferData) == 48);
+    static_assert(offsetof(OutlineBufferData, NearDistance) == 16);
+    static_assert(offsetof(OutlineBufferData, NearExpansion) == 24);
+    static_assert(offsetof(OutlineBufferData, DrawingEnabled) == 32);
+    static_assert(offsetof(OutlineBufferData, Padding) == 36);
+    const OutlineBufferData outlineDefaults;
+    bufferDesc.ByteWidth = sizeof(OutlineBufferData);
+    initialData.pSysMem = &outlineDefaults;
+    result = m_Device->CreateBuffer(&bufferDesc, &initialData, m_OutlineBuffer.GetAddressOf());
+    if (FAILED(result)) return result;
     std::string textureError;
     m_DitherTexture = ResourceManager::GetInstance()->LoadTexture(
         "assets/texture/BayerMatrix.png", textureError, TextureSamplingMode::Raw);
@@ -243,6 +254,7 @@ HRESULT Renderer::Create3DResources()
     SetToonParams(ToonSettings{});
     SetFaceSDF({}, {}, {}, false);
     BindAlphaDitherWithoutFarFade();
+    SetModelOutline({}, false);
     return S_OK;
 }
 
@@ -363,6 +375,36 @@ void Renderer::SetInstanceOverride(const InstanceOverride& instanceOverride)
     m_Context->UpdateSubresource(m_InstanceOverrideBuffer.Get(), 0, nullptr, &instanceOverride, 0, 0);
     ID3D11Buffer* buffer = m_InstanceOverrideBuffer.Get();
     m_Context->PSSetConstantBuffers(ShaderSlots::InstanceOverride, 1, &buffer);
+}
+
+void Renderer::SetModelOutline(const OutlineSettings& settings, bool drawingOutline)
+{
+    if (!m_Context || !m_OutlineBuffer)
+        return;
+
+    // 公開の外観データから、不正な数値を GPU へ渡さない。
+    const auto nonNegativeValue = [](float value, float fallback)
+    {
+        return std::isfinite(value) ? std::max(value, 0.0f) : fallback;
+    };
+    const OutlineSettings defaults;
+    OutlineBufferData data;
+    data.Color = {
+        nonNegativeValue(settings.Color.x, defaults.Color.x),
+        nonNegativeValue(settings.Color.y, defaults.Color.y),
+        nonNegativeValue(settings.Color.z, defaults.Color.z),
+        std::min(nonNegativeValue(settings.Color.w, defaults.Color.w), 1.0f)
+    };
+    data.NearDistance = nonNegativeValue(settings.NearDistance, defaults.NearDistance);
+    data.FarDistance = std::max(data.NearDistance,
+        nonNegativeValue(settings.FarDistance, defaults.FarDistance));
+    data.NearExpansion = nonNegativeValue(settings.NearExpansion, defaults.NearExpansion);
+    data.FarExpansion = nonNegativeValue(settings.FarExpansion, defaults.FarExpansion);
+    data.DrawingEnabled = settings.Enabled && drawingOutline ? 1.0f : 0.0f;
+    m_Context->UpdateSubresource(m_OutlineBuffer.Get(), 0, nullptr, &data, 0, 0);
+    ID3D11Buffer* buffer = m_OutlineBuffer.Get();
+    m_Context->VSSetConstantBuffers(ShaderSlots::kOutline, 1, &buffer);
+    m_Context->PSSetConstantBuffers(ShaderSlots::kOutline, 1, &buffer);
 }
 
 void Renderer::SetDirectionalLight(const DirectionalLightSettings& light)
@@ -518,6 +560,7 @@ void Renderer::Shutdown()
     m_DepthTarget.Reset();
     m_MatrixBuffer.Reset();
     m_InstanceOverrideBuffer.Reset();
+    m_OutlineBuffer.Reset();
     m_LightBuffer.Reset();
     m_ToonBuffer.Reset();
     m_FaceSDFBuffer.Reset();
@@ -541,4 +584,10 @@ void Renderer::Shutdown()
     m_AdapterName.clear();
     m_Width = 0;
     m_Height = 0;
+}
+
+void Renderer::SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection)
+{
+    m_Matrices.View = view;
+    m_Matrices.Projection = projection;
 }

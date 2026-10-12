@@ -4,6 +4,7 @@
 #include <limits>
 #include <utility>
 #include "Renderer.h"
+#include "ModelAppearance.h"
 
 bool StaticModel::Create(const ModelData& source,
     const std::vector<std::shared_ptr<const Texture>>& textures, std::string& error)
@@ -72,6 +73,7 @@ void StaticModel::Draw(const DirectX::SimpleMath::Matrix& world, const InstanceO
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !IsValid())
         return;
+    renderer->SetModelOutline({}, false);
     renderer->SetWorldMatrix(world);
     renderer->SetInstanceOverride(instanceOverride);
     for (const auto& mesh : m_Meshes)
@@ -84,9 +86,43 @@ void StaticModel::Draw(const DirectX::SimpleMath::Matrix& world, const InstanceO
     }
 }
 
+void StaticModel::Draw(const DirectX::SimpleMath::Matrix& world,
+    const ModelAppearance& appearance, bool useTextureColor) const
+{
+    Draw(world, appearance.Parameters, appearance.GetTextureOverrides(), useTextureColor);
+    const auto renderer = Renderer::GetInstance();
+    auto* context = renderer->GetContext();
+    if (!context || !IsValid() || !appearance.Outline.Enabled)
+        return;
+
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
+    context->RSGetState(previousRasterizer.GetAddressOf());
+    renderer->SetCullMode(D3D11_CULL_FRONT);
+    renderer->SetModelOutline(appearance.Outline, true);
+    // 本体と同じ深度・透明裁切を使い、後から描く物件にも遮蔽を残す。
+    const auto& textureOverrides = appearance.GetTextureOverrides();
+    for (const auto& mesh : m_Meshes)
+    {
+        const auto textureOverride = mesh.MaterialIndex < textureOverrides.size()
+            ? textureOverrides[mesh.MaterialIndex] : nullptr;
+        m_Materials[mesh.MaterialIndex].SetGpu(m_MaterialBuffer.Get(), textureOverride, useTextureColor);
+        // 外輪郭には F2 の法線を重ねない。
+        mesh.Renderer.DrawGeometry();
+    }
+    renderer->SetModelOutline(appearance.Outline, false);
+    context->RSSetState(previousRasterizer.Get());
+}
+
 int StaticModel::FindMaterialIndex(const std::string& name) const
 {
     for (std::size_t i = 0; i < m_MaterialNames.size(); ++i)
         if (m_MaterialNames[i] == name) return static_cast<int>(i);
     return -1;
+}
+
+void StaticModel::DrawGeometry(const DirectX::SimpleMath::Matrix& world) const
+{
+    Renderer::GetInstance()->SetWorldMatrix(world);
+    for (const auto& mesh : m_Meshes)
+        mesh.Renderer.DrawGeometry();
 }

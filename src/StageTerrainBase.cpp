@@ -88,5 +88,13 @@ void StageTerrainBase::Draw()
     renderer->BindToonForDraw();
     // V1 の地形と同じく、近距離フェードを使い、遠距離で地形を消さない。
     renderer->BindAlphaDitherWithoutFarFade();
-    m_Model.Draw(GetTransform().GetWorldMatrix(), m_Appearance.Parameters, m_Appearance.GetTextureOverrides());
+    m_Model.Draw(GetTransform().GetWorldMatrix(), m_Appearance);
+}
+
+void StageTerrainBase::DrawShadow()
+{
+    if (!m_Shader || !m_Model.IsValid()) return;
+    Renderer::GetInstance()->SetCullMode(D3D11_CULL_FRONT);
+    m_Shader->SetVertexGpu();
+    m_Model.DrawGeometry(GetTransform().GetWorldMatrix());
 }

@@ -10,6 +10,8 @@
 #include "InstanceOverride.h"
 #include "MeshRenderer.h"
 
+class ModelAppearance;
+
 // 静的モデルのメッシュ、材質、共有画像を保持し、各メッシュの描画を順に呼び出す。
 // GPU の頂点・インデックスバッファは MeshRenderer が管理する。
 class StaticModel final
@@ -24,10 +26,14 @@ public:
     void Draw(const DirectX::SimpleMath::Matrix& world, const InstanceOverride& instanceOverride,
               const std::vector<std::shared_ptr<const Texture>>& textureOverrides = {},
               bool useTextureColor = false) const;
+    // 本体を先に描き、必要な場合だけ全メッシュの外輪郭を追加する。
+    void Draw(const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance,
+              bool useTextureColor = false) const;
     bool IsValid() const { return !m_Meshes.empty() && m_MaterialBuffer; }
     const std::vector<std::string>& GetWarnings() const { return m_Warnings; }
     int FindMaterialIndex(const std::string& name) const;
     const DirectX::SimpleMath::Vector3& GetLocalSize() const { return m_LocalSize; }
+    void DrawGeometry(const DirectX::SimpleMath::Matrix& world) const;
 private:
     struct Mesh
     {

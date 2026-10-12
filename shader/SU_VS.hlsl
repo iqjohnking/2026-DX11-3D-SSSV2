@@ -3,15 +3,10 @@
 
 PixelInput main(in VertexInput input)
 {
-    PixelInput output;
+    PixelInput output = (PixelInput)0;
 
     float4 localPos = float4(input.Position, 1.0f);
     float4 worldPos = mul(localPos, World);
-    float4 viewPos = mul(worldPos, View);
-    float4 clipPos = mul(viewPos, Projection);
-
-    output.Position = clipPos;
-    output.ClipPosition = clipPos;
     output.WorldPosition = worldPos.xyz;
     float3x3 world3x3 = (float3x3)World;
     float3 axisLengthSq = float3(
@@ -24,5 +19,14 @@ PixelInput main(in VertexInput input)
     output.Uv = input.Uv;
     output.FaceUv = input.Uv;
 
+    float outlineExpansion = OutlineDrawingEnabled > 0.5f ? ComputeOutlineExpansion() : 0.0f;
+    float3 outlinedWorldPosition = ComputeOutlinedWorldPosition(output.WorldPosition, output.Normal, outlineExpansion);
+    if (OutlineDrawingEnabled > 0.5f && outlineExpansion <= 0.0f)
+    {
+        // 押し出さない場合は、両面の板にも外輪郭色を重ねない。
+        output.Color.a = 0.0f;
+    }
+    output.Position = mul(mul(float4(outlinedWorldPosition, worldPos.w), View), Projection);
+    output.ClipPosition = output.Position;
     return output;
 }

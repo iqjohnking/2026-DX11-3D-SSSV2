@@ -1,5 +1,6 @@
 ﻿#include "TextRenderer.h"
 
+#include "ResourceManager.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -62,13 +63,14 @@ HRESULT TextRenderer::Initialize(IDXGISwapChain* swapChain)
 
 HRESULT TextRenderer::LoadFonts()
 {
-    // EXE と同じ場所を基準にし、起動時の作業フォルダーには依存しない。
-    std::wstring executable(32768, L'\0');
-    const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
-    if (!length || length >= executable.size())
-        return HRESULT_FROM_WIN32(length ? ERROR_INSUFFICIENT_BUFFER : GetLastError());
-    executable.resize(length);
-    const auto directory = std::filesystem::path(executable).parent_path() / L"assets" / L"font";
+    // モデルと同じ素材ルートを使い、作業フォルダーには依存しない。
+    std::string fontDirectory, error;
+    if (!ResourceManager::ResolvePath("assets/font", fontDirectory, error))
+    {
+        OutputDebugStringA((error + "\n").c_str());
+        return E_FAIL;
+    }
+    const auto directory = std::filesystem::path(std::u8string(fontDirectory.begin(), fontDirectory.end()));
     constexpr const wchar_t* files[] =
     {
         L"NotoSansJP-Regular.otf", L"NotoSansJP-Bold.otf", L"MelodyLine-free.otf"

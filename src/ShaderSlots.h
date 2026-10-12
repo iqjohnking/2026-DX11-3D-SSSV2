@@ -14,8 +14,13 @@ inline constexpr unsigned int FaceSDF = 2;             // PS: b2
 inline constexpr unsigned int Light = 4;               // PS: b4
 inline constexpr unsigned int AlphaDither = 7;         // PS: b7
 inline constexpr unsigned int Toon = 8;                // PS: b8
+    inline constexpr unsigned int kOutline = 9;        // VS・PS: b9
 inline constexpr unsigned int DitherTexture = 1;       // PS: t1
 inline constexpr unsigned int AreaMaskTexture = 2;     // PS: t2
 inline constexpr unsigned int FaceSDFTexture = 4;      // PS: t4
 inline constexpr unsigned int FaceSDFSampler = 2;      // PS: s2
+    inline constexpr unsigned int kShadowNormalBias = 5; // PS: b5
+    inline constexpr unsigned int kShadow = 13;          // PS: b13
+    inline constexpr unsigned int kShadowMap = 3;        // PS: t3
+    inline constexpr unsigned int kShadowSampler = 1;    // PS: s1
 }

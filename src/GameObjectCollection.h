@@ -24,6 +24,7 @@ public:
     std::span<const std::unique_ptr<ObjectBase>> GetObjects() const { return m_Objects; }
     void Update(float deltaTime);
     void Draw(RenderLayer layer, const Camera& camera);
+    void DrawShadow();
 
 private:
     friend class Game;

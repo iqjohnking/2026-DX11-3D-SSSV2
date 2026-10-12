@@ -14,6 +14,11 @@
 
 using namespace DirectX::SimpleMath;
 
+namespace
+{
+    constexpr float kGameplayFovDegrees = 50.0f;
+}
+
 bool GameScene::Initialize(std::string& error)
 {
     // 場面は配置だけを決める。メッシュ・Shader・Collider の準備は地形自身が行う。
@@ -44,17 +49,35 @@ bool GameScene::Initialize(std::string& error)
     m_PlayerId = character->GetId();
     GetGameObjectCollection().Add(std::move(character));
     GetCamera().SetView({4.0f, 2.3f, -7.0f}, {0.0f, 0.9f, -3.0f});
+    GetCamera().SetPerspective(DirectX::XMConvertToRadians(kGameplayFovDegrees), 0.1f, 1000.0f);
     SelectCameraController();
     return true;
 }
 
 void GameScene::SelectCameraController()
 {
+    if (auto* gameplay = dynamic_cast<GameplayCameraController*>(GetCameraController()))
+    {
+        m_GameplayCameraSettings = gameplay->GetSettings();
+        m_CameraArmSettings = gameplay->GetArm().GetSettings();
+    }
+    else if (auto* free = dynamic_cast<FreeCameraController*>(GetCameraController()))
+        m_FreeCameraSettings = free->GetSettings();
+
     if (m_FreeCameraMode)
-        SetCameraController(std::make_unique<FreeCameraController>());
+    {
+        auto controller = std::make_unique<FreeCameraController>();
+        controller->SetSettings(m_FreeCameraSettings);
+        SetCameraController(std::move(controller));
+    }
     else
-        SetCameraController(std::make_unique<GameplayCameraController>(
-            GetGameObjectCollection(), GetCollisionSystem(), m_PlayerId));
+    {
+        auto controller = std::make_unique<GameplayCameraController>(
+            GetGameObjectCollection(), GetCollisionSystem(), m_PlayerId);
+        controller->SetSettings(m_GameplayCameraSettings);
+        controller->GetArm().SetSettings(m_CameraArmSettings);
+        SetCameraController(std::move(controller));
+    }
 }
 
 void GameScene::Update(float deltaTime)

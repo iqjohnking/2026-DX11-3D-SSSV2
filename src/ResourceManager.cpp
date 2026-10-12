@@ -11,11 +11,10 @@
 #include "SkinnedModel.h"
 #include "SoundData.h"
 
-namespace
+bool ResourceManager::ResolvePath(const std::string& path, std::string& normalized, std::string& error)
 {
-// 相対パスを実行ファイル基準で解決し、UTF-8 の絶対パスへ統一する。
-bool NormalizePath(const std::string& path, std::string& normalized, std::string& error)
-{
+    error.clear();
+    normalized.clear();
     if (path.empty())
     {
         error = "Resource path is empty.";
@@ -34,7 +33,31 @@ bool NormalizePath(const std::string& path, std::string& normalized, std::string
                 return false;
             }
             executable.resize(length);
-            resolved = std::filesystem::path(executable).parent_path() / resolved;
+            auto baseDirectory = std::filesystem::path(executable).parent_path();
+            if (*resolved.begin() == L"assets")
+            {
+                // VS が指定した開発用素材を使う。未指定なら配布用の EXE/assets を使う。
+                std::wstring assetRoot(32768, L'\0');
+                const DWORD rootLength = GetEnvironmentVariableW(L"SSS_ASSET_ROOT", assetRoot.data(),
+                    static_cast<DWORD>(assetRoot.size()));
+                if (rootLength >= assetRoot.size())
+                {
+                    error = "SSS_ASSET_ROOT is too long.";
+                    return false;
+                }
+                if (rootLength > 0)
+                {
+                    assetRoot.resize(rootLength);
+                    baseDirectory = std::filesystem::path(assetRoot);
+                    if (!baseDirectory.is_absolute())
+                    {
+                        error = "SSS_ASSET_ROOT must be an absolute path.";
+                        return false;
+                    }
+                    resolved = resolved.lexically_relative(L"assets");
+                }
+            }
+            resolved = baseDirectory / resolved;
         }
         const auto utf8 = std::filesystem::absolute(resolved).lexically_normal().generic_u8string();
         normalized.assign(utf8.begin(), utf8.end());
@@ -45,7 +68,6 @@ bool NormalizePath(const std::string& path, std::string& normalized, std::string
         error = "Invalid resource path: " + path + " — " + exception.what();
         return false;
     }
-}
 }
 
 std::shared_ptr<ResourceManager> ResourceManager::GetInstance()
@@ -59,7 +81,7 @@ std::shared_ptr<const Texture> ResourceManager::LoadTexture(const std::string& f
 {
     error.clear();
     std::string path;
-    if (!NormalizePath(filePath, path, error))
+    if (!ResolvePath(filePath, path, error))
         return nullptr;
     // 色用とマスク用では GPU の形式が異なるため、同じファイルでも区別する。
     const std::string key = "file|" + path +
@@ -101,10 +123,10 @@ std::shared_ptr<const Shader> ResourceManager::LoadShader(const std::string& ver
 {
     error.clear();
     std::string vertexPath, pixelPath, geometryPath;
-    if (!NormalizePath(vertexShaderPath, vertexPath, error) ||
-        !NormalizePath(pixelShaderPath, pixelPath, error))
+    if (!ResolvePath(vertexShaderPath, vertexPath, error) ||
+        !ResolvePath(pixelShaderPath, pixelPath, error))
         return nullptr;
-    if (!geometryShaderPath.empty() && !NormalizePath(geometryShaderPath, geometryPath, error))
+    if (!geometryShaderPath.empty() && !ResolvePath(geometryShaderPath, geometryPath, error))
         return nullptr;
     const std::string key = vertexPath + "|" + pixelPath + (skinned ? "|skinned" : "|static") + "|" + geometryPath;
     if (const auto found = m_Shaders.find(key); found != m_Shaders.end())
@@ -122,7 +144,7 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(const std::string&
 {
     error.clear();
     std::string path;
-    if (!NormalizePath(modelPath, path, error))
+    if (!ResolvePath(modelPath, path, error))
         return nullptr;
     if (const auto found = m_Models.find(path); found != m_Models.end())
         return found->second;
@@ -157,7 +179,7 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
 {
     error.clear();
     std::string path;
-    if (!NormalizePath(modelPath, path, error)) return nullptr;
+    if (!ResolvePath(modelPath, path, error)) return nullptr;
     if (const auto found = m_SkinnedModels.find(path); found != m_SkinnedModels.end()) return found->second;
     auto data = AnimationLoader::LoadModel(path, error);
     if (!data) return nullptr;
@@ -184,7 +206,7 @@ std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(const st
 {
     error.clear();
     std::string modelFile, animationFile;
-    if (!NormalizePath(modelPath, modelFile, error) || !NormalizePath(animationPath, animationFile, error))
+    if (!ResolvePath(modelPath, modelFile, error) || !ResolvePath(animationPath, animationFile, error))
         return nullptr;
     const std::string key = modelFile + "|" + animationFile + "|" + animationName;
     if (const auto found = m_AnimationClips.find(key); found != m_AnimationClips.end()) return found->second;
@@ -201,7 +223,7 @@ std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePat
 {
     error.clear();
     std::string path;
-    if (!NormalizePath(filePath, path, error))
+    if (!ResolvePath(filePath, path, error))
         return nullptr;
     if (const auto found = m_Sounds.find(path); found != m_Sounds.end())
         return found->second;

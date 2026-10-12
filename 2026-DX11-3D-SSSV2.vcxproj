@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -38,6 +38,7 @@
     <AssimpLibraryName>assimp-vc143-mt</AssimpLibraryName>
     <AssimpLibraryName Condition="'$(Configuration)'=='Debug'">assimp-vc143-mtd</AssimpLibraryName>
     <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
+    <LocalDebuggerEnvironment>SSS_ASSET_ROOT=$(ProjectDir)assets&#xA;$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -106,6 +107,7 @@
     <ClInclude Include="third_party\nlohmann\json.hpp" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx" />
     <None Include="third_party\imgui\LICENSE.txt" />
     <None Include="third_party\nlohmann\LICENSE.MIT" />
   </ItemGroup>
@@ -353,23 +355,11 @@
   <Target Name="PrepareShaderOutput" BeforeTargets="FxCompile">
     <MakeDir Directories="$(OutDir)shader" />
   </Target>
-  <Target Name="CopyModelAssets" AfterTargets="Build">
+  <Target Name="CopyAssets" AfterTargets="Build">
     <ItemGroup>
-      <ModelAsset Include="$(ProjectDir)assets\model\cylinder\*" />
+      <Asset Include="$(ProjectDir)assets\**\*" />
     </ItemGroup>
-    <Copy SourceFiles="@(ModelAsset)" DestinationFolder="$(OutDir)assets\model\cylinder" SkipUnchangedFiles="true" />
-  </Target>
-  <Target Name="CopyFontAssets" AfterTargets="Build">
-    <ItemGroup>
-      <FontAsset Include="$(ProjectDir)assets\font\*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(FontAsset)" DestinationFolder="$(OutDir)assets\font" SkipUnchangedFiles="true" />
-  </Target>
-  <Target Name="CopySoundAssets" AfterTargets="Build">
-    <ItemGroup>
-      <SoundAsset Include="$(ProjectDir)assets\sound\**\*.wav" />
-    </ItemGroup>
-    <Copy SourceFiles="@(SoundAsset)" DestinationFiles="@(SoundAsset->'$(OutDir)assets\sound\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(Asset)" DestinationFiles="@(Asset->'$(OutDir)assets\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
   <ItemGroup>
     <ClCompile Include="src\StageTerrainBase.cpp" />
@@ -381,6 +371,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\LucianCharacter.h" />
+    <ClInclude Include="src\LucianActionSettings.h" />
     <ClCompile Include="src\LucianCharacter.cpp" />
     <ClInclude Include="src\LucianDrone.h" />
     <ClCompile Include="src\LucianDrone.cpp" />
@@ -429,6 +420,8 @@
     <ClInclude Include="src\AnimationClip.h" />
     <ClCompile Include="src\AnimationClip.cpp" />
     <ClInclude Include="src\Animator.h" />
+    <ClInclude Include="src\FootIK.h" />
+    <ClCompile Include="src\FootIK.cpp" />
     <ClInclude Include="src\SkinningConstants.h" />
     <ClCompile Include="src\Animator.cpp" />
     <ClInclude Include="src\LucianAnimationController.h" />
@@ -441,8 +434,18 @@
     <ClCompile Include="src\SkinningPalette.cpp" />
     <ClInclude Include="src\SkinnedVertex3D.h" />
     <ClInclude Include="src\SkinnedModelData.h" />
-    <FxCompile Include="shader\SkinnedModelVS.hlsl"><ShaderType>Vertex</ShaderType><ShaderModel>5.0</ShaderModel><EntryPointName>main</EntryPointName><ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput></FxCompile>
-    <FxCompile Include="shader\SkinnedModelPS.hlsl"><ShaderType>Pixel</ShaderType><ShaderModel>5.0</ShaderModel><EntryPointName>main</EntryPointName><ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput></FxCompile>
+    <FxCompile Include="shader\SkinnedModelVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\SkinnedModelPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_FaceSDF.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Idel_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Idle_Anim.fbx" />
@@ -461,28 +464,6 @@
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Land_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\TEX_Body_ver4.png" />
   </ItemGroup>
-  <Target Name="CopyLucianAssets" AfterTargets="Build">
-    <ItemGroup>
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_FaceSDF.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Idel_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Idle_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_RunFast_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_RunTurnL180_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_DashFoward_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_DashBackward_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_A_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_A_Rec_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_B_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_B_Rec_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_C_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Start_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Idle_Loop_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Land_Anim.fbx" />
-      <LucianAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\TEX_Body_ver4.png" />
-    </ItemGroup>
-    <Copy SourceFiles="@(LucianAsset)" DestinationFolder="$(OutDir)assets\model\DrHeart_Lucian_SF" SkipUnchangedFiles="true" />
-  </Target>
   <ItemGroup>
     <None Include="assets\model\DroneSciFi\DroneSciFi.fbx" />
     <None Include="assets\model\DroneSciFi\DroneSciFi.01_M1Robot_BaseColor.png" />
@@ -491,15 +472,6 @@
     <None Include="assets\model\katana_prototype2-1.0.0\katana.jpg" />
     <None Include="assets\model\katana_prototype2-1.0.0\saya.jpg" />
   </ItemGroup>
-  <Target Name="CopyLucianWeaponAssets" AfterTargets="Build">
-    <ItemGroup>
-      <LucianDroneAsset Include="$(ProjectDir)assets\model\DroneSciFi\*" />
-      <LucianSwordAsset Include="$(ProjectDir)assets\model\katana_prototype2-1.0.0\*" />
-    </ItemGroup>
-    <Copy SourceFiles="@(LucianDroneAsset)" DestinationFolder="$(OutDir)assets\model\DroneSciFi" SkipUnchangedFiles="true" />
-    <Copy SourceFiles="@(LucianSwordAsset)" DestinationFolder="$(OutDir)assets\model\katana_prototype2-1.0.0" SkipUnchangedFiles="true" />
-  </Target>
-
   <ItemGroup>
     <ClInclude Include="src\ColorSpace.h" />
     <ClInclude Include="src\SceneLightingSettings.h" />
@@ -538,14 +510,6 @@
     <None Include="assets\model\DrHeart_Lucian_SF\TEX_Body--mask_1face0body.png" />
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png" />
   </ItemGroup>
-  <Target Name="CopyToonAssets" AfterTargets="Build">
-    <Copy SourceFiles="$(ProjectDir)assets\texture\BayerMatrix.png" DestinationFolder="$(OutDir)assets\texture" SkipUnchangedFiles="true" />
-    <ItemGroup>
-      <ToonMaskAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\TEX_Body--mask_1face0body.png" />
-      <ToonMaskAsset Include="$(ProjectDir)assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png" />
-    </ItemGroup>
-    <Copy SourceFiles="@(ToonMaskAsset)" DestinationFolder="$(OutDir)assets\model\DrHeart_Lucian_SF" SkipUnchangedFiles="true" />
-  </Target>
   <ItemGroup>
     <ClInclude Include="src\CharacterMovementComponent.h" />
     <ClCompile Include="src\CharacterMovementComponent.cpp" />
@@ -569,5 +533,35 @@
     <ClInclude Include="src\DebugUI_LucianCharacter.h" />
     <ClCompile Include="src\DebugUI_TestModelObj.cpp" />
     <ClInclude Include="src\DebugUI_TestModelObj.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\ShadowSettings.h" />
+    <ClInclude Include="src\ShadowMapPass.h" />
+    <ClCompile Include="src\ShadowMapPass.cpp" />
+    <ClInclude Include="src\RenderingSettings.h" />
+    <ClCompile Include="src\RenderingSettings.cpp" />
+    <ClInclude Include="src\DebugUI_Performance.h" />
+    <ClCompile Include="src\DebugUI_Performance.cpp" />
+    <ClInclude Include="src\DebugUI_Objects.h" />
+    <ClCompile Include="src\DebugUI_Objects.cpp" />
+    <ClInclude Include="src\DebugUI_ShadowMapPass.h" />
+    <ClCompile Include="src\DebugUI_ShadowMapPass.cpp" />
+    <None Include="shader\ShadowSampling.hlsli" />
+    <FxCompile Include="shader\ShadowDepthPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\CameraArm.h" />
+    <ClCompile Include="src\CameraArm.cpp" />
+    <ClInclude Include="src\DebugUI_Camera.h" />
+    <ClCompile Include="src\DebugUI_Camera.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\OutlineSettings.h" />
+    <None Include="shader\Outline.hlsli" />
   </ItemGroup>
 </Project>

@@ -3,7 +3,7 @@
 
 PixelInput main(in SkinnedVertexInput input)
 {
-    PixelInput output;
+    PixelInput output = (PixelInput)0;
 
     float4 skinnedPos = 0.0f;
     float3 skinnedNormal = 0.0f;
@@ -32,11 +32,6 @@ PixelInput main(in SkinnedVertexInput input)
     float3 localTangent = totalWeight > 0.0f ? normalize(skinnedTangent) : input.Tangent;
 
     float4 worldPos = mul(localPos, World);
-    float4 viewPos = mul(worldPos, View);
-    float4 clipPos = mul(viewPos, Projection);
-
-    output.Position = clipPos;
-    output.ClipPosition = clipPos;
     output.WorldPosition = worldPos.xyz;
 
     float3x3 world3x3 = (float3x3)World;
@@ -50,5 +45,14 @@ PixelInput main(in SkinnedVertexInput input)
     output.Uv = input.Uv;
     output.FaceUv = input.FaceUv;
 
+    float outlineExpansion = OutlineDrawingEnabled > 0.5f ? ComputeOutlineExpansion() : 0.0f;
+    float3 outlinedWorldPosition = ComputeOutlinedWorldPosition(output.WorldPosition, output.Normal, outlineExpansion);
+    if (OutlineDrawingEnabled > 0.5f && outlineExpansion <= 0.0f)
+    {
+        // 押し出さない場合は、両面の板にも外輪郭色を重ねない。
+        output.Color.a = 0.0f;
+    }
+    output.Position = mul(mul(float4(outlinedWorldPosition, worldPos.w), View), Projection);
+    output.ClipPosition = output.Position;
     return output;
 }

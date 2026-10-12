@@ -6,6 +6,8 @@
 #include "InstanceOverride.h"
 #include "CollisionGeometry.h"
 
+class ModelAppearance;
+
 // 共有する骨格、メッシュ、材質。再生状態と骨行列バッファは各キャラクターが持つ。
 class SkinnedModel final
 {
@@ -16,9 +18,12 @@ public:
     // ponytail: 材質番号で画像だけを選ぶ。未指定の槽は既定画像を使う。
     void Draw(const DirectX::SimpleMath::Matrix& world, const InstanceOverride& instanceOverride,
               const std::vector<std::shared_ptr<const Texture>>& textureOverrides = {}) const;
+    // 外輪郭も、本体と同じ更新済みの骨行列を使う。
+    void Draw(const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance) const;
     const BoundingBoxAABB& GetLocalBounds() const { return m_LocalBounds; }
     const Skeleton& GetSkeleton() const { return m_Skeleton; }
     const std::vector<std::string>& GetWarnings() const { return m_Warnings; }
+    void DrawGeometry(const DirectX::SimpleMath::Matrix& world) const;
 private:
     struct Mesh { MeshRenderer Renderer; unsigned int MaterialIndex = 0; };
     BoundingBoxAABB m_LocalBounds{};

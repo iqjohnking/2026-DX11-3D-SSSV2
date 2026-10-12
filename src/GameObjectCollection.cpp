@@ -73,3 +73,11 @@ void GameObjectCollection::EndFrame()
     std::erase_if(m_Objects, destroyed);
     std::erase_if(m_PendingObjects, destroyed);
 }
+
+void GameObjectCollection::DrawShadow()
+{
+    // 別の登録表を持たず、現在の場面に存在する物件を毎回走査する。
+    for (const auto& object : m_Objects)
+        if (object->IsActive() && object->GetRenderLayer() == RenderLayer::World3D && object->CastsShadow())
+            object->DrawShadow();
+}

@@ -22,6 +22,7 @@ public:
     void SetTransform(const Transform& transform) final override;
     void Update(float deltaTime) final override;
     void Draw() final override;
+    void DrawShadow() override;
 
 protected:
     explicit StageTerrainBase(const DirectX::SimpleMath::Color& color);

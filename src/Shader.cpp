@@ -96,3 +96,12 @@ void Shader::SetGpu() const
     context->GSSetShader(m_GeometryShader.Get(), nullptr, 0);
     context->IASetInputLayout(m_InputLayout.Get());
 }
+
+void Shader::SetVertexGpu() const
+{
+    auto* context = Renderer::GetInstance()->GetContext();
+    if (!context || !IsValid()) return;
+    context->VSSetShader(m_VertexShader.Get(), nullptr, 0);
+    context->GSSetShader(nullptr, nullptr, 0);
+    context->IASetInputLayout(m_InputLayout.Get());
+}

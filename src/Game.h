@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 #include <memory>
+#include "ShadowMapPass.h"
 
 class Renderer;
 class DebugManager;
@@ -38,6 +39,7 @@ private:
     std::shared_ptr<ResourceManager> m_ResourceManager;
     std::shared_ptr<SoundManager> m_SoundManager;
     std::shared_ptr<CameraManager> m_CameraManager;
+    ShadowMapPass m_ShadowMapPass;
     float m_FrameSeconds = 0.0f;
     float m_UpdateMilliseconds = 0.0f;
 };

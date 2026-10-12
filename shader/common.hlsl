@@ -78,11 +78,8 @@ cbuffer BoneBuffer : register(b2)
     row_major float4x4 BoneMatrices[SKINNING_MAX_BONES];
 };
 
-// V2 には投影影のパスがない。Toon の法線明暗は維持し、未生成の Shadow Map は読まない。
-float ComputeShadowVisibility(float3 worldPosition, float3 worldNormal)
-{
-    return 1.0f;
-}
+#include "ShadowSampling.hlsli"
+#include "Outline.hlsli"
 
 // V1 の最終出力パスに代わり、V2 の UNORM バックバッファへ sRGB 色を出す。
 float4 EncodeOutputColor(float4 color)

@@ -61,6 +61,35 @@ float ComputeFadeFactor(float startDistance, float endDistance, float currentDis
     return saturate((currentDistance - startDistance) / range);
 }
 
+void ApplyAlphaDither(PixelInput input, float baseAlpha)
+{
+    float distanceToCamera = length(input.WorldPosition - AlphaDitherCameraPosition.xyz);
+    float nearFade = ComputeFadeFactor(
+        AlphaDitherNearFadeEnd,
+        AlphaDitherNearFadeStart,
+        distanceToCamera);
+    float farFade = 1.0f - ComputeFadeFactor(
+        AlphaDitherFarFadeStart,
+        AlphaDitherFarFadeEnd,
+        distanceToCamera);
+    float alpha = baseAlpha * nearFade * farFade;
+    if (OutlineDrawingEnabled > 0.5f && alpha <= 0.0f)
+    {
+        discard;
+    }
+
+    float2 screenUV = input.ClipPosition.xy / input.ClipPosition.w;
+    screenUV = screenUV * 0.5f + 0.5f;
+    float ditherTileSize = max(AlphaDitherPatternSize, 1.0f);
+    float2 screenSize = float2(AlphaDitherScreenWidth, AlphaDitherScreenHeight);
+    float2 ditherUV = screenUV * (screenSize / ditherTileSize);
+    float dither = g_DitherTexture.Sample(g_SamplerState, ditherUV).r;
+    if (alpha < dither)
+    {
+        discard;
+    }
+}
+
 float3 ApplyToon(
     float3 baseLit,
     float halfLambert,
@@ -121,6 +150,17 @@ float4 main(in PixelInput input) : SV_Target
         ? g_Texture.Sample(g_SamplerState, input.Uv)
         : float4(1.0f, 1.0f, 1.0f, 1.0f);
 
+    if (OutlineDrawingEnabled > 0.5f)
+    {
+        float4 outlineColor = OutlineColor;
+        outlineColor.a *= baseColor.a * Material.Diffuse.a * input.Color.a;
+        outlineColor = ApplyInstanceOverride(outlineColor);
+        // 完全透明な髪・衣服の texel は、外輪郭にも残さない。
+        clip(outlineColor.a - 0.0001f);
+        ApplyAlphaDither(input, outlineColor.a);
+        return EncodeOutputColor(outlineColor);
+    }
+
     float3 normal = normalize(input.Normal);
     float3 lightDirection = normalize(-Light.Direction.xyz);
     float ndotl = dot(normal, lightDirection);
@@ -162,29 +202,6 @@ float4 main(in PixelInput input) : SV_Target
     color.a = baseColor.a * Material.Diffuse.a * input.Color.a;
     color = ApplyInstanceOverride(color);
 
-    float distanceToCamera = length(input.WorldPosition - AlphaDitherCameraPosition.xyz);
-    float nearFade = ComputeFadeFactor(
-        AlphaDitherNearFadeEnd,
-        AlphaDitherNearFadeStart,
-        distanceToCamera);
-    float farFade = 1.0f - ComputeFadeFactor(
-        AlphaDitherFarFadeStart,
-        AlphaDitherFarFadeEnd,
-        distanceToCamera);
-    float alpha = color.a * nearFade * farFade;
-
-    float2 screenUV = input.ClipPosition.xy / input.ClipPosition.w;
-    screenUV = screenUV * 0.5f + 0.5f;
-
-    float ditherTileSize = max(AlphaDitherPatternSize, 1.0f);
-    float2 screenSize = float2(AlphaDitherScreenWidth, AlphaDitherScreenHeight);
-    float2 ditherUV = screenUV * (screenSize / ditherTileSize);
-    float dither = g_DitherTexture.Sample(g_SamplerState, ditherUV).r;
-
-    if (alpha < dither)
-    {
-        discard;
-    }
-
+    ApplyAlphaDither(input, color.a);
     return EncodeOutputColor(color);
 }

@@ -11,6 +11,7 @@ public:
     // 未実装。移動、Collider の更新、寿命の減算をここへ追加する。
     void Update(float deltaTime) override;
     void Draw() override = 0;
+    bool CastsShadow() const override { return false; }
 
 protected:
     ProjectileBase() = default;

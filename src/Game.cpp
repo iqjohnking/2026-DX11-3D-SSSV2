@@ -10,6 +10,7 @@
 #include "ResourceManager.h"
 #include "SoundManager.h"
 #include "CameraManager.h"
+#include "RenderingSettings.h"
 
 std::shared_ptr<Game> Game::GetInstance()
 {
@@ -30,6 +31,11 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     const HRESULT result = m_Renderer->Initialize(window, width, height);
     if (FAILED(result))
         return result;
+    const HRESULT shadowResult = m_ShadowMapPass.Initialize(*m_Renderer);
+    if (FAILED(shadowResult)) return shadowResult;
+    std::string renderingMessage;
+    if (!RenderingSettings::Load(m_ShadowMapPass, *m_Renderer, renderingMessage))
+        OutputDebugStringA((renderingMessage + "\n").c_str());
     const HRESULT inputResult = m_InputManager->Initialize();
     if (FAILED(inputResult))
         return inputResult;
@@ -56,7 +62,7 @@ void Game::Update(float deltaTime)
     m_InputManager->Update();
     m_InputActions->Update(*m_InputManager, m_DebugManager->WantsKeyboardInput(), m_DebugManager->WantsMouseInput());
     if (m_InputActions->IsPressed(InputAction::TogglePerformance))
-        m_DebugManager->TogglePerformance();
+        m_DebugManager->ToggleVisible();
     if (m_InputActions->IsPressed(InputAction::CycleDebugView))
         m_DebugManager->CycleDebugView();
     std::string sceneError;
@@ -89,6 +95,9 @@ HRESULT Game::Draw()
     {
         const auto& camera = scene->GetCamera();
         auto& objects = scene->GetGameObjectCollection();
+        // 陰影を先に生成し、その後で場面の相機と光源を設定する。
+        m_ShadowMapPass.Render(*m_Renderer, camera, scene->GetDirectionalLight(), objects);
+        m_ShadowMapPass.BindForLighting(*m_Renderer);
         m_Renderer->SetCamera(camera);
         m_Renderer->SetDirectionalLight(scene->GetDirectionalLight());
         m_Renderer->SetToonParams(scene->GetToonSettings());
@@ -119,7 +128,7 @@ HRESULT Game::Draw()
         return textResult;
     const SceneBase* scene = m_SceneManager->GetCurrentScene();
     m_DebugManager->Draw(m_Renderer->GetWidth(), m_Renderer->GetHeight(), m_Renderer->GetAdapterName(),
-        scene ? GetSceneNameText(scene->GetName()) : "NONE");
+        scene ? GetSceneNameText(scene->GetName()) : "NONE", m_ShadowMapPass, *m_Renderer);
     const auto presentStart = std::chrono::steady_clock::now();
     const HRESULT result = m_Renderer->Present();
     const auto finish = std::chrono::steady_clock::now();
@@ -145,6 +154,7 @@ void Game::Shutdown()
     m_InputActions->Shutdown();
     // 場面内の物件を破棄し、GPU が有効な間に共有リソースを解放する。
     m_ResourceManager->Shutdown();
+    m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
 }
 

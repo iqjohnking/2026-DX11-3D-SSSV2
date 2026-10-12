@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 #include "InstanceOverride.h"
+#include "OutlineSettings.h"
 
 class Texture;
 
@@ -13,6 +14,7 @@ class ModelAppearance final
 {
 public:
     InstanceOverride Parameters; // Tint と Flash。GPU へ渡す 32 バイトの色パラメーター。
+    OutlineSettings Outline;
 
     // ponytail: 材質番号で画像だけを選ぶ。nullptr はモデルの既定画像へ戻す。
     void SetTextureOverride(std::size_t materialIndex, std::shared_ptr<const Texture> texture)

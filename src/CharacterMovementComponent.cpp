@@ -11,8 +11,6 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr float kGravity = -24.0f;
-    constexpr float kJumpVelocity = 8.5f;
     constexpr float kMaximumFrameSeconds = 0.25f;
     constexpr float kPhysicsStepSeconds = 1.0f / 120.0f;
 }
@@ -555,6 +553,15 @@ void CharacterMovementComponent::MovementStep::ApplySteepRampSlide(float deltaTi
     }
 }
 
+bool CharacterMovementComponent::SetSettings(const Settings& settings)
+{
+    if (!std::isfinite(settings.Gravity) || settings.Gravity > 0.0f ||
+        !std::isfinite(settings.JumpVelocity) || settings.JumpVelocity < 0.0f)
+        return false;
+    m_Settings = settings;
+    return true;
+}
+
 void CharacterMovementComponent::Update(Transform& transform, const StageCollisionData& collision,
     const Vector3& horizontalDisplacement, bool jumpRequested, float deltaTime)
 {
@@ -570,7 +577,7 @@ void CharacterMovementComponent::Update(Transform& transform, const StageCollisi
     const bool wasGrounded = step.m_IsGrounded;
     if (jumpRequested && wasGrounded)
     {
-        step.m_VerticalVelocity = kJumpVelocity;
+        step.m_VerticalVelocity = m_Settings.JumpVelocity;
         step.m_IsGrounded = false;
         m_JumpedThisFrame = true;
     }
@@ -583,7 +590,7 @@ void CharacterMovementComponent::Update(Transform& transform, const StageCollisi
         for (int index = 0; index < steps; ++index)
         {
             step.ResolveHorizontalMovement(stepMove);
-            step.m_VerticalVelocity += kGravity * stepSeconds;
+            step.m_VerticalVelocity += m_Settings.Gravity * stepSeconds;
             step.ResolveVerticalMovement(step.m_VerticalVelocity * stepSeconds);
             step.ApplySteepRampSlide(stepSeconds);
             step.UpdateGroundProbe();

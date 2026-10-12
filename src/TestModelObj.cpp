@@ -32,5 +32,13 @@ void TestModelObj::Draw()
     const auto renderer = Renderer::GetInstance();
     renderer->BindToonForDraw();
     renderer->BindAlphaDitherWithoutFarFade();
-    m_Model->Draw(GetTransform().GetWorldMatrix(), m_Appearance.Parameters, m_Appearance.GetTextureOverrides());
+    m_Model->Draw(GetTransform().GetWorldMatrix(), m_Appearance);
+}
+
+void TestModelObj::DrawShadow()
+{
+    if (!m_Shader || !m_Model) return;
+    Renderer::GetInstance()->SetCullMode(D3D11_CULL_FRONT);
+    m_Shader->SetVertexGpu();
+    m_Model->DrawGeometry(GetTransform().GetWorldMatrix());
 }

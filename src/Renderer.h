@@ -9,6 +9,7 @@
 #include "SceneLightingSettings.h"
 
 struct InstanceOverride;
+struct OutlineSettings;
 class Camera;
 class TextRenderer;
 class Texture;
@@ -35,11 +36,14 @@ public:
     void Shutdown();
     void SetCamera(const Camera& camera);
     void SetProjection2D();
+    void SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection);
     const DirectX::SimpleMath::Vector3& GetCameraPosition() const { return m_CameraPosition; }
     const DirectX::SimpleMath::Matrix& GetViewMatrix() const { return m_Matrices.View; }
     void SetWorldMatrix(const DirectX::SimpleMath::Matrix& world);
     // 共用バッファへ描画直前に上書きする。物件ごとの GPU バッファは作らない。
     void SetInstanceOverride(const InstanceOverride& instanceOverride);
+    // 同じ Toon Shader で本体と外輪郭を描き分ける。設定は物件から借用する。
+    void SetModelOutline(const OutlineSettings& settings, bool drawingOutline);
     // 場面の光源・Toon 設定と、物件ごとの顔・透過設定を描画直前に渡す。
     void SetDirectionalLight(const DirectionalLightSettings& light);
     void SetToonParams(const ToonSettings& params);
@@ -105,6 +109,17 @@ private:
         float Padding[3]{};
     };
 
+    struct OutlineBufferData
+    {
+        DirectX::SimpleMath::Vector4 Color{};
+        float NearDistance = 0.0f;
+        float FarDistance = 0.0f;
+        float NearExpansion = 0.0f;
+        float FarExpansion = 0.0f;
+        float DrawingEnabled = 0.0f;
+        DirectX::SimpleMath::Vector3 Padding{};
+    };
+
     std::unique_ptr<TextRenderer> m_TextRenderer;
     Microsoft::WRL::ComPtr<ID3D11Device> m_Device;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_Context;
@@ -113,6 +128,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_DepthTarget;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_MatrixBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_InstanceOverrideBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_OutlineBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_LightBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_ToonBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_FaceSDFBuffer;

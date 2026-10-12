@@ -1,6 +1,7 @@
 ﻿#include "SkinnedModel.h"
 
 #include "Renderer.h"
+#include "ModelAppearance.h"
 #include <utility>
 #include <algorithm>
 #include <limits>
@@ -60,6 +61,7 @@ void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const Instance
     const auto renderer = Renderer::GetInstance();
     auto* context = renderer->GetContext();
     if (!context || !m_MaterialBuffer) return;
+    renderer->SetModelOutline({}, false);
     renderer->SetWorldMatrix(world);
     renderer->SetInstanceOverride(instanceOverride);
     for (const auto& mesh : m_Meshes)
@@ -70,4 +72,36 @@ void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const Instance
         material.SetGpu(m_MaterialBuffer.Get(), textureOverride);
         mesh.Renderer.Draw();
     }
+}
+
+void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance) const
+{
+    Draw(world, appearance.Parameters, appearance.GetTextureOverrides());
+    const auto renderer = Renderer::GetInstance();
+    auto* context = renderer->GetContext();
+    if (!context || !m_MaterialBuffer || !appearance.Outline.Enabled)
+        return;
+
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
+    context->RSGetState(previousRasterizer.GetAddressOf());
+    renderer->SetCullMode(D3D11_CULL_FRONT);
+    renderer->SetModelOutline(appearance.Outline, true);
+    // 骨行列は本体と同じものを借用し、ここではアニメーションを更新しない。
+    const auto& textureOverrides = appearance.GetTextureOverrides();
+    for (const auto& mesh : m_Meshes)
+    {
+        const auto textureOverride = mesh.MaterialIndex < textureOverrides.size()
+            ? textureOverrides[mesh.MaterialIndex] : nullptr;
+        m_Materials[mesh.MaterialIndex].SetGpu(m_MaterialBuffer.Get(), textureOverride);
+        mesh.Renderer.DrawGeometry();
+    }
+    renderer->SetModelOutline(appearance.Outline, false);
+    context->RSSetState(previousRasterizer.Get());
+}
+
+void SkinnedModel::DrawGeometry(const DirectX::SimpleMath::Matrix& world) const
+{
+    Renderer::GetInstance()->SetWorldMatrix(world);
+    for (const auto& mesh : m_Meshes)
+        mesh.Renderer.DrawGeometry();
 }

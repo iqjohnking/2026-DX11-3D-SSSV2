@@ -7,26 +7,48 @@
 
 using namespace DirectX::SimpleMath;
 
-namespace
-{
-constexpr float kMouseRadiansPerPixel = 0.005f;
-constexpr float kGamepadRadiansPerSecond = 2.2f;
-constexpr float kPitchLimit = DirectX::XM_PIDIV2 - DirectX::XM_PI / 36.0f;
-}
-
 void FreeCameraController::ResetFromCamera(const Camera& camera)
 {
     Vector3 direction = camera.GetTarget() - camera.GetPosition();
+    if (direction.LengthSquared() < 1.0e-6f) direction = Vector3::UnitZ;
     direction.Normalize();
     m_Yaw = std::atan2(direction.x, direction.z);
-    m_Pitch = std::clamp(std::asin(std::clamp(direction.y, -1.0f, 1.0f)), -kPitchLimit, kPitchLimit);
+    m_Pitch = std::clamp(std::asin(std::clamp(direction.y, -1.0f, 1.0f)),
+        DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
+        DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
+}
+
+bool FreeCameraController::SetSettings(const FreeCameraControllerSettings& settings)
+{
+    if (!std::isfinite(settings.MoveSpeed) || settings.MoveSpeed < 0.0f ||
+        !std::isfinite(settings.VerticalSpeed) || settings.VerticalSpeed < 0.0f ||
+        !std::isfinite(settings.MouseRadiansPerPixel) || settings.MouseRadiansPerPixel < 0.0f ||
+        !std::isfinite(settings.GamepadRadiansPerSecond) || settings.GamepadRadiansPerSecond < 0.0f ||
+        !std::isfinite(settings.MinPitchDegrees) || !std::isfinite(settings.MaxPitchDegrees) ||
+        settings.MinPitchDegrees <= -89.0f || settings.MaxPitchDegrees >= 89.0f ||
+        settings.MinPitchDegrees > settings.MaxPitchDegrees)
+        return false;
+    m_Settings = settings;
+    m_Pitch = std::clamp(m_Pitch, DirectX::XMConvertToRadians(settings.MinPitchDegrees),
+                        DirectX::XMConvertToRadians(settings.MaxPitchDegrees));
+    return true;
+}
+
+bool FreeCameraController::SetAngles(float yawDegrees, float pitchDegrees)
+{
+    if (!std::isfinite(yawDegrees) || !std::isfinite(pitchDegrees)) return false;
+    m_Yaw = std::remainder(DirectX::XMConvertToRadians(yawDegrees), DirectX::XM_2PI);
+    m_Pitch = DirectX::XMConvertToRadians(std::clamp(
+        pitchDegrees, m_Settings.MinPitchDegrees, m_Settings.MaxPitchDegrees));
+    return true;
 }
 
 bool FreeCameraController::SetMoveSpeed(float speed)
 {
     if (!std::isfinite(speed) || speed < 0.0f)
         return false;
-    m_MoveSpeed = speed;
+    m_Settings.MoveSpeed = speed;
+    m_Settings.VerticalSpeed = speed;
     return true;
 }
 
@@ -37,28 +59,32 @@ void FreeCameraController::Update(Camera& camera, float deltaTime)
     const auto input = InputActions::GetInstance();
     const Vector3 lookDelta = input->GetValue(InputAction::CameraLookDelta);
     // マウス差分は一フレーム分の距離なので、deltaTime を掛けない。
-    m_Yaw += lookDelta.x * kMouseRadiansPerPixel;
-    m_Pitch += lookDelta.y * kMouseRadiansPerPixel;
-    const Vector3 look = input->GetValue(InputAction::CameraLook, m_GamepadEnabled);
-    m_Yaw += look.x * kGamepadRadiansPerSecond * deltaTime;
-    m_Pitch += look.y * kGamepadRadiansPerSecond * deltaTime;
+    const Vector3 look = input->GetValue(InputAction::CameraLook, m_Settings.GamepadEnabled);
+    const float yawDelta = lookDelta.x * m_Settings.MouseRadiansPerPixel +
+        look.x * m_Settings.GamepadRadiansPerSecond * deltaTime;
+    const float pitchDelta = lookDelta.y * m_Settings.MouseRadiansPerPixel +
+        look.y * m_Settings.GamepadRadiansPerSecond * deltaTime;
+    m_Yaw += m_Settings.InvertX ? -yawDelta : yawDelta;
+    m_Pitch += m_Settings.InvertY ? -pitchDelta : pitchDelta;
     m_Yaw = std::remainder(m_Yaw, DirectX::XM_2PI);
-    m_Pitch = std::clamp(m_Pitch, -kPitchLimit, kPitchLimit);
+    m_Pitch = std::clamp(m_Pitch, DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
+                        DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
 
-    const Vector3 viewForward = GetForward();
+    const Vector3 viewForward = GetViewDirection();
     Vector3 flatForward(viewForward.x, 0.0f, viewForward.z);
     flatForward.Normalize();
     const Vector3 right = Vector3::Up.Cross(flatForward);
-    const Vector3 moveInput = input->GetValue(InputAction::CameraMove, m_GamepadEnabled);
-    Vector3 move = right * moveInput.x + Vector3::Up * moveInput.y + flatForward * moveInput.z;
+    Vector3 move = input->GetValue(InputAction::CameraMove, m_Settings.GamepadEnabled);
     // キーボードの斜め移動は等速にし、スティックの小さな入力は維持する。
     if (move.LengthSquared() > 1.0f)
         move.Normalize();
-    const Vector3 position = camera.GetPosition() + move * m_MoveSpeed * deltaTime;
+    const Vector3 movement = (right * move.x + flatForward * move.z) * m_Settings.MoveSpeed +
+        Vector3::Up * move.y * m_Settings.VerticalSpeed;
+    const Vector3 position = camera.GetPosition() + movement * deltaTime;
     camera.SetView(position, position + viewForward);
 }
 
-Vector3 FreeCameraController::GetForward() const
+Vector3 FreeCameraController::GetViewDirection() const
 {
     return {std::sin(m_Yaw) * std::cos(m_Pitch), std::sin(m_Pitch),
             std::cos(m_Yaw) * std::cos(m_Pitch)};

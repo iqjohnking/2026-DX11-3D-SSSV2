@@ -16,6 +16,9 @@ namespace EnvironmentSurfaceQuery
         float Height = 0.0f;
         SurfaceType Type = SurfaceType::Terrain;
     };
+    // 指定したワールド X/Z と高さ範囲にある最も高い上面を返す。
+    bool FindSurface(const StageCollisionData& collision, const Vector3& worldPosition,
+        float minY, float maxY, SurfaceHit& outHit);
     FootSupportPoints BuildFootSupportPoints(const Vector3& center, const Vector3& axisX, const Vector3& axisZ,
         float radius);
     bool FindTerrainSurface(const QuadCollider& surface, const Vector3& worldPosition, float minY, float maxY,

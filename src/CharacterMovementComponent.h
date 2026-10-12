@@ -10,6 +10,13 @@ class Transform;
 class CharacterMovementComponent final
 {
 public:
+    struct Settings
+    {
+        float Gravity = -24.0f;
+        float JumpVelocity = 8.5f;
+    };
+    const Settings& GetSettings() const { return m_Settings; }
+    bool SetSettings(const Settings& settings);
     void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
     void Update(Transform& transform, const StageCollisionData& collision,
         const Vector3& horizontalDisplacement, bool jumpRequested, float deltaTime);
@@ -21,6 +28,7 @@ public:
 
 private:
     struct MovementStep;
+    Settings m_Settings{};
     BoundingBoxAABB m_LocalBounds{{-0.3f, 0.0f, -0.3f}, {0.3f, 1.8f, 0.3f}};
     BoundingCapsule m_Capsule{};
     float m_VerticalVelocity = 0.0f;

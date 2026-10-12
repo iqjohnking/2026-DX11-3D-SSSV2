@@ -2,21 +2,36 @@
 
 #include "CameraControllerBase.h"
 
+struct FreeCameraControllerSettings
+{
+    float MoveSpeed = 6.0f;
+    float VerticalSpeed = 6.0f;
+    float MouseRadiansPerPixel = 0.005f;
+    float GamepadRadiansPerSecond = 2.2f;
+    float MinPitchDegrees = -85.0f;
+    float MaxPitchDegrees = 85.0f;
+    bool InvertX = false;
+    bool InvertY = false;
+    bool GamepadEnabled = true;
+};
+
 // 開発ツールと Photo Mode で共用できる自由相機。各利用側が自身の実体を持つ。
 class FreeCameraController final : public CameraControllerBase
 {
 public:
     void ResetFromCamera(const Camera& camera) override;
     void Update(Camera& camera, float deltaTime) override;
-    float GetMoveSpeed() const { return m_MoveSpeed; }
+    float GetMoveSpeed() const { return m_Settings.MoveSpeed; }
     bool SetMoveSpeed(float speed);
-    void SetGamepadEnabled(bool enabled) { m_GamepadEnabled = enabled; }
+    void SetGamepadEnabled(bool enabled) { m_Settings.GamepadEnabled = enabled; }
+    const FreeCameraControllerSettings& GetSettings() const { return m_Settings; }
+    bool SetSettings(const FreeCameraControllerSettings& settings);
+    float GetYaw() const { return m_Yaw; }
+    float GetPitch() const { return m_Pitch; }
+    bool SetAngles(float yawDegrees, float pitchDegrees);
+    DirectX::SimpleMath::Vector3 GetViewDirection() const;
 
-private:
-    DirectX::SimpleMath::Vector3 GetForward() const;
-
-    float m_MoveSpeed = 6.0f;
+    FreeCameraControllerSettings m_Settings{};
     float m_Yaw = 0.0f;
     float m_Pitch = 0.0f;
-    bool m_GamepadEnabled = true;
 };

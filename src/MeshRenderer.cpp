@@ -73,6 +73,13 @@ bool MeshRenderer::CreateBuffers(const void* vertices, std::size_t vertexCount, 
 
 void MeshRenderer::Draw() const
 {
+    DrawGeometry();
+    if (IsValid())
+        Renderer::GetInstance()->DrawVertexNormals(m_VertexCount, m_VertexStride == sizeof(SkinnedVertex3D));
+}
+
+void MeshRenderer::DrawGeometry() const
+{
     ID3D11DeviceContext* context = Renderer::GetInstance()->GetContext();
     if (!context || !IsValid())
         return;
@@ -82,5 +89,4 @@ void MeshRenderer::Draw() const
     context->IASetVertexBuffers(0, 1, &vertices, &stride, &offset);
     context->IASetIndexBuffer(m_IndexBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
     context->DrawIndexed(m_IndexCount, 0, 0);
-    Renderer::GetInstance()->DrawVertexNormals(m_VertexCount, m_VertexStride == sizeof(SkinnedVertex3D));
 }

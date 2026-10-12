@@ -7,6 +7,9 @@ class Camera final
 {
 public:
     const DirectX::SimpleMath::Vector3& GetPosition() const { return m_Position; }
+    float GetFieldOfView() const { return m_FieldOfView; }
+    float GetNearPlane() const { return m_NearPlane; }
+    float GetFarPlane() const { return m_FarPlane; }
     const DirectX::SimpleMath::Vector3& GetTarget() const { return m_Target; }
     // 位置と注視点が同じ場合、または視線が上方向と平行な場合は変更しない。
     bool SetView(const DirectX::SimpleMath::Vector3& position, const DirectX::SimpleMath::Vector3& target);

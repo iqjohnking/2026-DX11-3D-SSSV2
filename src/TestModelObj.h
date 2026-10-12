@@ -17,6 +17,7 @@ public:
     // 指定されたモデルと、場面共通の静的 Toon Shader を読み込む。
     bool Initialize(const std::string& modelPath, std::string& error);
     void Draw() override;
+    void DrawShadow() override;
 private:
     ModelAppearance m_Appearance;
     // モデルと Shader は共用し、ObjectBase の Transform は物件ごとに保持する。
