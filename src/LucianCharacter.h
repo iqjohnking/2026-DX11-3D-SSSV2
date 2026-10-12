@@ -89,6 +89,7 @@ private:
     bool IsAttackComboReady() const;
     void UpdateActionInput(float deltaTime);
     void UpdateActionState(float deltaTime);
+    bool UpdateAttackSequence();
     void UpdateLocomotion(float deltaTime, const StageCollisionData& stageCollision, float attackMoveDistance);
     void ApplyMovement(float deltaTime, const StageCollisionData& stageCollision,
         const LocomotionInput& locomotionInput, float attackMoveDistance);
