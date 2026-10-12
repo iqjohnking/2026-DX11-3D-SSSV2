@@ -75,14 +75,17 @@ private:
         bool MovementLocked;
         bool JumpRequested;
     };
-    struct BufferedAttackInput
+    struct BufferedAction
     {
         ActionState Target;
         DirectX::SimpleMath::Vector3 Direction;
+        // nullopt は連段門檻か行動の解除まで保持し、秒数では失効しない。
+        std::optional<float> RemainingSeconds;
     };
     bool BeginAction(ActionState action, const DirectX::SimpleMath::Vector3& direction);
     void FinishAction();
     void QueueAttackInput(const DirectX::SimpleMath::Vector3& direction);
+    void QueueBufferedAction(ActionState target, const DirectX::SimpleMath::Vector3& direction);
     bool IsMovementLocked() const;
     float GetActionPlaybackSeconds() const;
     const LucianActionSettings* GetAttackMovementSettings() const;
@@ -111,7 +114,7 @@ private:
     Mode m_Mode = Mode::Normal;
     float m_CombatIdleSeconds = 0.0f;
     ActionState m_ActionState = ActionState::Locomotion;
-    std::optional<BufferedAttackInput> m_BufferedAttackInput;
+    std::optional<BufferedAction> m_BufferedAction;
     float m_ActionElapsedSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 m_DashDirection = DirectX::SimpleMath::Vector3::Zero;
     DirectX::SimpleMath::Vector3 m_AttackMoveDirection = DirectX::SimpleMath::Vector3::Zero;

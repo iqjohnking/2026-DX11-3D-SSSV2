@@ -219,7 +219,7 @@ void LucianCharacter::UpdateActionInput(float deltaTime)
     m_RunDirectionMemorySeconds = std::max(m_RunDirectionMemorySeconds - deltaTime, 0.0f);
     if (!IsInputEnabled())
     {
-        m_BufferedAttackInput.reset();
+        m_BufferedAction.reset();
         UpdateSelfDestructInput(false, false, deltaTime);
         return;
     }
@@ -284,7 +284,7 @@ void LucianCharacter::AttackWithSword()
 
 void LucianCharacter::QueueAttackInput(const DirectX::SimpleMath::Vector3& direction)
 {
-    if (!IsAlive() || !IsInputEnabled() || !GetMovement().IsGrounded() || m_BufferedAttackInput) return;
+    if (!IsAlive() || !IsInputEnabled() || !GetMovement().IsGrounded() || m_BufferedAction) return;
     if (!IsExclusiveAction(m_ActionState))
     {
         TryStartAction(ActionState::AttackA, direction);
@@ -299,11 +299,20 @@ void LucianCharacter::QueueAttackInput(const DirectX::SimpleMath::Vector3& direc
         TryStartAction(target, direction);
         return;
     }
+    QueueBufferedAction(target, direction);
+}
+
+void LucianCharacter::QueueBufferedAction(ActionState target, const DirectX::SimpleMath::Vector3& direction)
+{
+    // 先に入った要求と方向を保持する。攻撃の入槽規則はここでまとめる。
+    if (m_BufferedAction) return;
+    if ((target != ActionState::AttackB || m_ActionState != ActionState::AttackA) &&
+        (target != ActionState::AttackC || m_ActionState != ActionState::AttackB)) return;
     const float gate = GetAttackMovementSettings()->ComboGate;
     const float remaining = (gate - m_Animation.GetNormalizedTime()) *
         m_Animation.GetDurationSeconds(GetActionAnimation(m_ActionState));
     if (remaining > 0.0f && remaining <= GetAttackMovementSettings()->ComboInputLeadSeconds && m_Animation.HasState(GetActionAnimation(target)))
-        m_BufferedAttackInput = BufferedAttackInput{target, direction};
+        m_BufferedAction = BufferedAction{target, direction, std::nullopt};
 }
 
 LucianCharacter::ActionResult LucianCharacter::TryStartAction(ActionState action,
@@ -397,7 +406,7 @@ bool LucianCharacter::BeginAction(ActionState action, const DirectX::SimpleMath:
     if (!started) return false;
     m_ActionState = action;
     m_ActionElapsedSeconds = 0.0f;
-    m_BufferedAttackInput.reset();
+    m_BufferedAction.reset();
     m_RunDirectionMemorySeconds = 0.0f;
     m_AttackTurnProgress = 1.0f;
     m_ActionStartYaw = GetTransform().GetRotation().y;
@@ -462,10 +471,10 @@ void LucianCharacter::UpdateActionState(float deltaTime)
 
 bool LucianCharacter::UpdateAttackSequence()
 {
-    if (m_BufferedAttackInput && IsAttackComboReady())
+    if (m_BufferedAction && IsAttackComboReady())
     {
-        const auto buffered = *m_BufferedAttackInput;
-        m_BufferedAttackInput.reset();
+        const auto buffered = *m_BufferedAction;
+        m_BufferedAction.reset();
         if (TryStartAction(buffered.Target, buffered.Direction) == ActionResult::Started) return true;
     }
     switch (m_ActionState)
@@ -501,7 +510,7 @@ void LucianCharacter::FinishAction()
 {
     m_ActionState = ActionState::Locomotion;
     m_ActionElapsedSeconds = 0.0f;
-    m_BufferedAttackInput.reset();
+    m_BufferedAction.reset();
     m_AttackTurnProgress = 1.0f;
 }
 
@@ -660,7 +669,7 @@ void LucianCharacter::OnDeath()
 {
     SetInputEnabled(false);
     m_ActionState = ActionState::Dead;
-    m_BufferedAttackInput.reset();
+    m_BufferedAction.reset();
     m_LockOnTargetId = 0;
     m_Drone.StopFiring();
     if (auto* attack = FindCollider(m_SwordColliderId)) attack->Enabled = false;
