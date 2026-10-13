@@ -16,6 +16,7 @@ public:
                  bool loop = true, float speed = 1.0f, bool freezeSourcePose = false);
     void Update(float deltaTime);
     void SetPlaybackSettings(bool loop, float speed);
+    void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     // 姿勢行列のみを補正する。ノード数は変更せず、補正後に描画・装備用行列を再構築する。
     void ModifyLocalPose(const std::function<void(const Skeleton&,
         std::vector<DirectX::SimpleMath::Matrix>&)>& modifier);
@@ -39,6 +40,7 @@ private:
     bool m_Loop = true;
     std::shared_ptr<const AnimationClip> m_SourceClip;
     std::vector<DirectX::SimpleMath::Matrix> m_SourceLocals;
+    std::vector<DirectX::SimpleMath::Matrix> m_SourceModelPose;
     double m_SourceTime = 0.0;
     float m_SourceSpeed = 1.0f;
     bool m_SourceLoop = true;

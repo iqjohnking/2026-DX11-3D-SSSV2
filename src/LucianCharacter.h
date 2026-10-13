@@ -47,6 +47,20 @@ public:
     std::uint64_t GetLockOnTargetId() const { return m_LockOnTargetId; }
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
+    static constexpr bool kDefaultFaceSDFEnabled = true;
+    static constexpr AlphaDitherParams GetDefaultAlphaDitherParams()
+    {
+        return {0.0f, 1.05f, 50.0f, 55.0f, 4.0f};
+    }
+    bool IsFaceSDFEnabled() const { return m_FaceSDFEnabled; }
+    void SetFaceSDFEnabled(bool enabled) { m_FaceSDFEnabled = enabled; }
+    void ResetShaderSettings()
+    {
+        m_FaceSDFEnabled = kDefaultFaceSDFEnabled;
+        m_AlphaDitherParams = GetDefaultAlphaDitherParams();
+    }
+    AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
+    const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
     LucianAnimationController& GetAnimationController() { return m_Animation; }
     const LucianAnimationController& GetAnimationController() const { return m_Animation; }
     // objects は所属シーンの集合。Lucian が破棄されるまで有効でなければならない。
@@ -121,6 +135,7 @@ private:
     std::optional<BufferedAction> m_BufferedAction;
     float m_ActionElapsedSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 m_DashDirection = DirectX::SimpleMath::Vector3::Zero;
+    bool m_CanContinueDashAsRun = false;
     DirectX::SimpleMath::Vector3 m_AttackMoveDirection = DirectX::SimpleMath::Vector3::Zero;
     DirectX::SimpleMath::Vector3 m_PreviousRunDirection = DirectX::SimpleMath::Vector3::Zero;
     float m_RunDirectionMemorySeconds = 0.0f;
@@ -134,9 +149,10 @@ private:
     std::shared_ptr<const Shader> m_Shader;
     std::shared_ptr<const Texture> m_AreaMaskTexture;
     std::shared_ptr<const Texture> m_FaceSDFTexture;
+    bool m_FaceSDFEnabled = kDefaultFaceSDFEnabled;
     int m_HeadNodeIndex = -1;
     // V1 Lucian の近距離・遠距離フェード。
-    AlphaDitherParams m_AlphaDitherParams{0.0f, 1.05f, 50.0f, 55.0f, 4.0f};
+    AlphaDitherParams m_AlphaDitherParams = GetDefaultAlphaDitherParams();
     LucianAnimationController m_Animation;
     SkinningPalette m_SkinningPalette;
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。

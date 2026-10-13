@@ -41,6 +41,7 @@ bool Animator::Initialize(const Skeleton& skeleton)
     m_Clip.reset();
     m_SourceClip.reset();
     m_SourceLocals.clear();
+    m_SourceModelPose.clear();
     m_BlendTime = m_BlendDuration = 0.0f;
     m_Time = 0.0;
     m_FallbackLocals.clear();
@@ -56,6 +57,7 @@ void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float 
     m_Clip = std::move(clip);
     m_SourceClip.reset();
     m_SourceLocals.clear();
+    m_SourceModelPose.clear();
     m_BlendTime = m_BlendDuration = 0.0f;
     m_Time = 0.0;
     m_Loop = loop;
@@ -74,7 +76,18 @@ void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSec
     }
     // 混合を割り込む場合は、現在見えている姿勢を始点として保持する。
     m_SourceClip = IsBlending() || freezeSourcePose ? nullptr : m_Clip;
-    m_SourceLocals = m_Locals;
+    m_SourceLocals.clear();
+    m_SourceModelPose.clear();
+    if (m_SourceClip)
+    {
+        m_SourceLocals = m_Locals;
+    }
+    else
+    {
+        m_SourceModelPose.reserve(m_Globals.size());
+        for (const Matrix& global : m_Globals)
+            m_SourceModelPose.push_back(global * m_Skeleton->RootInverse);
+    }
     m_SourceTime = m_Time;
     m_SourceSpeed = m_Speed;
     m_SourceLoop = m_Loop;
@@ -91,6 +104,12 @@ void Animator::SetPlaybackSettings(bool loop, float speed)
 {
     m_Loop = loop;
     m_Speed = std::isfinite(speed) ? std::max(speed, 0.0f) : 0.0f;
+}
+
+void Animator::RebaseBlendSource(const Matrix& modelTransform)
+{
+    for (Matrix& model : m_SourceModelPose)
+        model *= modelTransform;
 }
 
 Matrix Animator::GetNodeModelMatrix(int nodeIndex) const
@@ -138,13 +157,36 @@ void Animator::Update(float deltaTime)
         const float weight = GetBlendProgress();
         if (weight < 1.0f)
         {
-            for (std::size_t i = 0; i < m_Locals.size(); ++i)
-                m_Locals[i] = BlendLocalMatrix(m_SourceLocals[i], m_Locals[i], weight);
+            if (m_SourceModelPose.empty())
+            {
+                for (std::size_t i = 0; i < m_Locals.size(); ++i)
+                    m_Locals[i] = BlendLocalMatrix(m_SourceLocals[i], m_Locals[i], weight);
+            }
+            else
+            {
+                std::vector<Matrix> targetGlobals(m_Locals.size());
+                std::vector<Matrix> blendedModels(m_Locals.size());
+                for (std::size_t i = 0; i < m_Locals.size(); ++i)
+                {
+                    const int parent = m_Skeleton->Nodes[i].ParentIndex;
+                    targetGlobals[i] = parent >= 0 ? m_Locals[i] * targetGlobals[parent] : m_Locals[i];
+                    blendedModels[i] = BlendLocalMatrix(m_SourceModelPose[i],
+                        targetGlobals[i] * m_Skeleton->RootInverse, weight);
+                }
+                const Matrix root = m_Skeleton->RootInverse.Invert();
+                for (std::size_t i = 0; i < m_Locals.size(); ++i)
+                {
+                    const int parent = m_Skeleton->Nodes[i].ParentIndex;
+                    m_Locals[i] = parent >= 0 ? blendedModels[i] * blendedModels[parent].Invert() :
+                        blendedModels[i] * root;
+                }
+            }
         }
         else
         {
             m_SourceClip.reset();
             m_SourceLocals.clear();
+            m_SourceModelPose.clear();
             m_BlendTime = m_BlendDuration = 0.0f;
         }
     }

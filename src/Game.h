@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <Windows.h>
+#include <cstdint>
 #include <memory>
 #include "ShadowMapPass.h"
 
@@ -42,4 +43,5 @@ private:
     ShadowMapPass m_ShadowMapPass;
     float m_FrameSeconds = 0.0f;
     float m_UpdateMilliseconds = 0.0f;
+    std::uint64_t m_LoadedSceneSettingsRevision = 0;
 };

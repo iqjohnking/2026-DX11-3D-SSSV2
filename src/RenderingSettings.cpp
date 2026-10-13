@@ -1,13 +1,31 @@
 ﻿#include "RenderingSettings.h"
 
+#include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <stdexcept>
+#include <string>
+
+#include "GameObjectCollection.h"
 #include "JsonFile.h"
+#include "LucianCharacter.h"
 #include "ResourceManager.h"
+#include "SceneBase.h"
 #include "ShadowMapPass.h"
 
 namespace
 {
+    using Json = nlohmann::json;
+
+    struct SceneSettingsData
+    {
+        DirectionalLightSettings Lighting{};
+        ToonSettings Toon{};
+        bool FaceSDFEnabled = LucianCharacter::kDefaultFaceSDFEnabled;
+        AlphaDitherParams AlphaDither = LucianCharacter::GetDefaultAlphaDitherParams();
+        bool HasLucianSettings = false;
+    };
+
     std::filesystem::path SettingsPath()
     {
         std::string path, error;
@@ -46,6 +64,253 @@ namespace
         if (settings != ShadowMapPass::SanitizeSettings(settings))
             throw std::runtime_error("Shadow settings contain invalid values; original file preserved.");
         return settings;
+    }
+
+    float ReadFloat(const Json& object, const char* key, float defaultValue)
+    {
+        if (!object.contains(key))
+            return defaultValue;
+        const auto& value = object.at(key);
+        if (!value.is_number())
+            throw std::runtime_error(std::string("Expected a number for ") + key + ".");
+        const double number = value.get<double>();
+        const float result = static_cast<float>(number);
+        if (!std::isfinite(number) || !std::isfinite(result))
+            throw std::runtime_error(std::string("Expected a finite number for ") + key + ".");
+        return result;
+    }
+
+    float ReadRange(const Json& object, const char* key, float defaultValue, float minimum, float maximum)
+    {
+        const float value = ReadFloat(object, key, defaultValue);
+        if (value < minimum || value > maximum)
+            throw std::runtime_error(std::string("Value out of range for ") + key + ".");
+        return value;
+    }
+
+    bool ReadBool(const Json& object, const char* key, bool defaultValue)
+    {
+        if (!object.contains(key))
+            return defaultValue;
+        const auto& value = object.at(key);
+        if (!value.is_boolean())
+            throw std::runtime_error(std::string("Expected a boolean for ") + key + ".");
+        return value.get<bool>();
+    }
+
+    DirectX::SimpleMath::Color ReadColor(const Json& object, const char* key,
+                                         const DirectX::SimpleMath::Color& defaultValue)
+    {
+        if (!object.contains(key))
+            return defaultValue;
+        const auto& value = object.at(key);
+        if (!value.is_array() || value.size() != 4)
+            throw std::runtime_error(std::string("Expected four color values for ") + key + ".");
+        float components[4]{};
+        for (std::size_t index = 0; index < 4; ++index)
+        {
+            if (!value[index].is_number())
+                throw std::runtime_error(std::string("Expected numeric color values for ") + key + ".");
+            const double component = value[index].get<double>();
+            const float converted = static_cast<float>(component);
+            if (!std::isfinite(component) || !std::isfinite(converted))
+                throw std::runtime_error(std::string("Expected finite color values for ") + key + ".");
+            components[index] = converted;
+        }
+        return {components[0], components[1], components[2], components[3]};
+    }
+
+    DirectX::SimpleMath::Vector4 ReadDirection(const Json& object,
+                                               const DirectX::SimpleMath::Vector4& defaultValue)
+    {
+        if (!object.contains("direction"))
+            return defaultValue;
+        const auto& value = object.at("direction");
+        if (!value.is_array() || value.size() != 3)
+            throw std::runtime_error("Expected three direction values.");
+        double components[3]{};
+        for (std::size_t index = 0; index < 3; ++index)
+        {
+            if (!value[index].is_number())
+                throw std::runtime_error("Expected numeric direction values.");
+            components[index] = value[index].get<double>();
+            if (!std::isfinite(components[index]))
+                throw std::runtime_error("Expected finite direction values.");
+        }
+        const double length = std::hypot(components[0], components[1], components[2]);
+        if (length <= 1.0e-6)
+            throw std::runtime_error("Light direction must not be zero.");
+        return {
+            static_cast<float>(components[0] / length),
+            static_cast<float>(components[1] / length),
+            static_cast<float>(components[2] / length),
+            0.0f};
+    }
+
+    ToonAreaSettings DecodeToonArea(
+        const Json& toon,
+        const char* key,
+        ToonAreaSettings settings,
+        float maxSmoothness)
+    {
+        if (!toon.contains(key))
+        {
+            settings.ShadowSmoothness = std::min(settings.ShadowSmoothness, maxSmoothness);
+            return settings;
+        }
+        const auto& area = toon.at(key);
+        if (!area.is_object())
+            throw std::runtime_error(std::string("Toon settings must be an object: ") + key + ".");
+        settings.ShadowColor = ReadColor(area, "shadowColor", settings.ShadowColor);
+        settings.ShadowThreshold = ReadRange(area, "shadowThreshold", settings.ShadowThreshold, 0.0f, 1.0f);
+        settings.ShadowSmoothness = std::min(
+            ReadRange(area, "shadowSmoothness", settings.ShadowSmoothness, 0.0f, 0.5f),
+            maxSmoothness);
+        settings.MinLight = ReadRange(area, "minLight", settings.MinLight, 0.0f, 1.0f);
+        return settings;
+    }
+
+    SceneSettingsData DecodeSceneSettings(const Json& document, SceneName sceneName)
+    {
+        if (!document.is_object())
+            throw std::runtime_error("Rendering settings must be an object.");
+        SceneSettingsData settings;
+        if (!document.contains("scenes"))
+            return settings;
+        const auto& scenes = document.at("scenes");
+        if (!scenes.is_object())
+            throw std::runtime_error("Scene rendering settings must be an object.");
+        const char* name = GetSceneNameText(sceneName);
+        if (!scenes.contains(name))
+            return settings;
+        const auto& scene = scenes.at(name);
+        if (!scene.is_object())
+            throw std::runtime_error(std::string("Scene settings must be an object: ") + name + ".");
+
+        if (scene.contains("lighting"))
+        {
+            const auto& lighting = scene.at("lighting");
+            if (!lighting.is_object())
+                throw std::runtime_error("Scene lighting settings must be an object.");
+            settings.Lighting.Ambient = ReadColor(lighting, "ambient", settings.Lighting.Ambient);
+            settings.Lighting.Diffuse = ReadColor(lighting, "diffuse", settings.Lighting.Diffuse);
+            settings.Lighting.Direction = ReadDirection(lighting, settings.Lighting.Direction);
+        }
+
+        if (scene.contains("toon"))
+        {
+            const auto& toon = scene.at("toon");
+            if (!toon.is_object())
+                throw std::runtime_error("Scene Toon settings must be an object.");
+            settings.Toon.BodyToon = DecodeToonArea(toon, "body", settings.Toon.BodyToon, 0.5f);
+            settings.Toon.FaceToon = DecodeToonArea(toon, "face", settings.Toon.FaceToon, 0.001f);
+            settings.Toon.MaskThreshold = ReadRange(toon, "maskThreshold", settings.Toon.MaskThreshold, 0.0f, 1.0f);
+            settings.Toon.MaskSmoothness = ReadRange(toon, "maskSmoothness", settings.Toon.MaskSmoothness, 0.0f, 0.5f);
+            settings.Toon.ShowAreaMask = ReadBool(toon, "showAreaMask", false) ? 1.0f : 0.0f;
+        }
+
+        if (scene.contains("lucian"))
+        {
+            const auto& lucian = scene.at("lucian");
+            if (!lucian.is_object())
+                throw std::runtime_error("Lucian rendering settings must be an object.");
+            settings.HasLucianSettings = true;
+            settings.FaceSDFEnabled = ReadBool(lucian, "faceSdfEnabled", settings.FaceSDFEnabled);
+            if (lucian.contains("alphaDither"))
+            {
+                const auto& alphaDither = lucian.at("alphaDither");
+                if (!alphaDither.is_object())
+                    throw std::runtime_error("Alpha dither settings must be an object.");
+                settings.AlphaDither.NearFadeEnd = ReadFloat(alphaDither, "nearFadeEnd", settings.AlphaDither.NearFadeEnd);
+                settings.AlphaDither.NearFadeStart = ReadFloat(alphaDither, "nearFadeStart", settings.AlphaDither.NearFadeStart);
+                settings.AlphaDither.FarFadeStart = ReadFloat(alphaDither, "farFadeStart", settings.AlphaDither.FarFadeStart);
+                settings.AlphaDither.FarFadeEnd = ReadFloat(alphaDither, "farFadeEnd", settings.AlphaDither.FarFadeEnd);
+                if (settings.AlphaDither.NearFadeEnd > 100.0f || settings.AlphaDither.NearFadeStart > 100.0f ||
+                    settings.AlphaDither.FarFadeStart > 1000.0f || settings.AlphaDither.FarFadeEnd > 1000.0f)
+                    throw std::runtime_error("Alpha dither fade distances are out of range.");
+                settings.AlphaDither.DitherPatternSize = ReadRange(alphaDither, "ditherPatternSize",
+                    settings.AlphaDither.DitherPatternSize, 1.0f, 32.0f);
+                if (settings.AlphaDither.NearFadeEnd < 0.0f ||
+                    settings.AlphaDither.NearFadeStart < settings.AlphaDither.NearFadeEnd ||
+                    settings.AlphaDither.FarFadeStart < 0.0f ||
+                    settings.AlphaDither.FarFadeEnd < settings.AlphaDither.FarFadeStart)
+                    throw std::runtime_error("Alpha dither fade distances are invalid.");
+            }
+        }
+        return settings;
+    }
+
+    Json EncodeColor(const DirectX::SimpleMath::Color& color)
+    {
+        return Json::array({color.x, color.y, color.z, color.w});
+    }
+
+    void EncodeToonArea(Json& toon, const char* key, const ToonAreaSettings& settings)
+    {
+        auto& area = toon[key];
+        area["shadowColor"] = EncodeColor(settings.ShadowColor);
+        area["shadowThreshold"] = settings.ShadowThreshold;
+        area["shadowSmoothness"] = settings.ShadowSmoothness;
+        area["minLight"] = settings.MinLight;
+    }
+
+    LucianCharacter* FindLucian(const GameObjectCollection& objects);
+
+    void EncodeSceneSettings(Json& document, const SceneBase& scene)
+    {
+        if (!document.is_object())
+            throw std::runtime_error("Rendering settings must be an object.");
+        if (document.contains("scenes") && !document.at("scenes").is_object())
+            throw std::runtime_error("Scene rendering settings must be an object.");
+
+        auto& scenes = document["scenes"];
+        const char* name = GetSceneNameText(scene.GetName());
+        if (scenes.contains(name) && !scenes.at(name).is_object())
+            throw std::runtime_error(std::string("Scene settings must be an object: ") + name + ".");
+
+        // 既存の未知項目は維持し、現在の場面だけを更新する。
+        auto& sceneDocument = scenes[name];
+        const auto& lighting = scene.GetDirectionalLight();
+        auto& lightingDocument = sceneDocument["lighting"];
+        lightingDocument["ambient"] = EncodeColor(lighting.Ambient);
+        lightingDocument["diffuse"] = EncodeColor(lighting.Diffuse);
+        lightingDocument["direction"] = Json::array({
+            lighting.Direction.x, lighting.Direction.y, lighting.Direction.z});
+
+        const auto& settings = scene.GetToonSettings();
+        auto& toon = sceneDocument["toon"];
+        EncodeToonArea(toon, "body", settings.BodyToon);
+        EncodeToonArea(toon, "face", settings.FaceToon);
+        toon["maskThreshold"] = settings.MaskThreshold;
+        toon["maskSmoothness"] = settings.MaskSmoothness;
+        toon["showAreaMask"] = settings.ShowAreaMask > 0.5f;
+
+        if (const auto* lucian = FindLucian(scene.GetGameObjectCollection()))
+        {
+            auto& lucianDocument = sceneDocument["lucian"];
+            lucianDocument["faceSdfEnabled"] = lucian->IsFaceSDFEnabled();
+            const auto& alphaDither = lucian->GetAlphaDitherParams();
+            auto& alphaDitherDocument = lucianDocument["alphaDither"];
+            alphaDitherDocument["nearFadeEnd"] = alphaDither.NearFadeEnd;
+            alphaDitherDocument["nearFadeStart"] = alphaDither.NearFadeStart;
+            alphaDitherDocument["farFadeStart"] = alphaDither.FarFadeStart;
+            alphaDitherDocument["farFadeEnd"] = alphaDither.FarFadeEnd;
+            alphaDitherDocument["ditherPatternSize"] = alphaDither.DitherPatternSize;
+        }
+
+        DecodeSceneSettings(document, scene.GetName());
+    }
+
+    LucianCharacter* FindLucian(const GameObjectCollection& objects)
+    {
+        for (const auto& object : objects.GetObjects())
+        {
+            if (object->IsDestroyRequested())
+                continue;
+            if (auto* lucian = dynamic_cast<LucianCharacter*>(object.get()))
+                return lucian;
+        }
+        return nullptr;
     }
 }
 
@@ -103,4 +368,65 @@ bool RenderingSettings::Save(const ShadowMapPass& shadowPass, std::string& messa
         message = error.what();
         return false;
     }
+}
+
+bool RenderingSettings::LoadSceneSettings(SceneBase& scene, std::string& message)
+{
+    try
+    {
+        const auto path = SettingsPath();
+        const auto document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
+        const auto settings = DecodeSceneSettings(document, scene.GetName());
+
+        scene.GetDirectionalLight() = settings.Lighting;
+        scene.GetToonSettings() = settings.Toon;
+        if (auto* lucian = FindLucian(scene.GetGameObjectCollection()))
+        {
+            lucian->ResetShaderSettings();
+            if (settings.HasLucianSettings)
+            {
+                lucian->SetFaceSDFEnabled(settings.FaceSDFEnabled);
+                lucian->GetAlphaDitherParams() = settings.AlphaDither;
+            }
+        }
+
+        message = std::filesystem::exists(path)
+            ? std::string("Loaded ") + GetSceneNameText(scene.GetName()) + " rendering settings."
+            : "No saved scene rendering settings; using defaults.";
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        message = error.what();
+        return false;
+    }
+}
+
+bool RenderingSettings::SaveSceneSettings(const SceneBase& scene, std::string& message)
+{
+    try
+    {
+        const auto path = SettingsPath();
+        auto document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
+        Decode(document);
+        DecodeSceneSettings(document, scene.GetName());
+        EncodeSceneSettings(document, scene);
+        JsonFile::Save(path, document);
+        message = std::string("Saved ") + GetSceneNameText(scene.GetName()) +
+            " rendering settings to config/rendering.json";
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        message = error.what();
+        return false;
+    }
+}
+
+void RenderingSettings::ResetSceneSettings(SceneBase& scene)
+{
+    scene.GetDirectionalLight() = DirectionalLightSettings{};
+    scene.GetToonSettings() = ToonSettings{};
+    if (auto* lucian = FindLucian(scene.GetGameObjectCollection()))
+        lucian->ResetShaderSettings();
 }

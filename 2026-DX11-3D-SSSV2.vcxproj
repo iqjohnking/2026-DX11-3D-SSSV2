@@ -546,6 +546,10 @@
     <ClCompile Include="src\DebugUI_Objects.cpp" />
     <ClInclude Include="src\DebugUI_ShadowMapPass.h" />
     <ClCompile Include="src\DebugUI_ShadowMapPass.cpp" />
+    <ClInclude Include="src\DebugUI_Shader.h" />
+    <ClCompile Include="src\DebugUI_Shader.cpp" />
+    <ClInclude Include="src\DebugUI_Lighting.h" />
+    <ClCompile Include="src\DebugUI_Lighting.cpp" />
     <None Include="shader\ShadowSampling.hlsli" />
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
       <ShaderType>Pixel</ShaderType>

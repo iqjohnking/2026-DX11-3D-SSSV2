@@ -38,6 +38,7 @@ public:
         m_CameraController = std::move(controller);
     }
     GameObjectCollection& GetGameObjectCollection() { return m_GameObjectCollection; }
+    const GameObjectCollection& GetGameObjectCollection() const { return m_GameObjectCollection; }
     CollisionSystem& GetCollisionSystem() { return m_CollisionSystem; }
 
 protected:

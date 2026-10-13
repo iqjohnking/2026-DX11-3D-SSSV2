@@ -13,6 +13,8 @@
 #include "DebugUI_Objects.h"
 #include "DebugUI_ShadowMapPass.h"
 #include "DebugUI_Camera.h"
+#include "DebugUI_Lighting.h"
+#include "DebugUI_Shader.h"
 #include "SceneManager.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -77,6 +79,8 @@ void DebugManager::Draw(UINT width, UINT height, const std::string& adapterName,
         DebugUI_Objects::Draw(scene ? &scene->GetGameObjectCollection() : nullptr, sceneName, m_SelectedObjectId);
         DebugUI_ShadowMapPass::Draw(shadowPass, renderer, m_RenderingSettingsMessage);
         DebugUI_Camera::Draw(scene);
+        DebugUI_Shader::Draw(scene, m_SelectedObjectId);
+        DebugUI_Lighting::Draw(scene);
     }
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());

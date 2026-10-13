@@ -62,6 +62,7 @@ bool SceneManager::ApplyPendingScene(std::string& error)
         return false;
     }
     m_CurrentScene = std::move(m_PendingScene);
+    ++m_SceneRevision;
     return true;
 }
 void SceneManager::Shutdown()

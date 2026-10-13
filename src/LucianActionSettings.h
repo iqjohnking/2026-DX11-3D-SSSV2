@@ -97,6 +97,7 @@ struct LucianActions
     LucianActionSettings DashForward =
     {
         .AnimationFile = "DX11_Lucian_SF_DashFoward_Anim.fbx",
+        .FootIKEnabled = false,
         .MaxSpeed = 12.0f,
         .DurationSeconds = 0.7f,
         .AccelerationSeconds = 0.08f,

@@ -133,6 +133,11 @@ LucianAnimationController::RootMotionDelta LucianAnimationController::ConsumeRoo
     return std::exchange(m_RootMotionDelta, RootMotionDelta{});
 }
 
+void LucianAnimationController::RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform)
+{
+    m_Animator.RebaseBlendSource(modelTransform);
+}
+
 void LucianAnimationController::ResetRootMotion()
 {
     m_RootMotionInitialized = false;

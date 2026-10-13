@@ -134,7 +134,9 @@ float ComputeFaceSDFLighting(float2 uv, float3 lightDirection)
 float3 ApplyFaceSDF(float3 baseLit, float sdfLighting)
 {
 
-    float smoothness = max(FaceToon.ShadowSmoothness, 0.0001f);
+    float styleSmoothness = clamp(FaceToon.ShadowSmoothness, 0.0f, 0.001f);
+    float pixelSmoothness = 0.5f * fwidth(sdfLighting);
+    float smoothness = max(max(styleSmoothness, pixelSmoothness), 0.0001f);
     float shadowFactor = smoothstep(
         FaceToon.ShadowThreshold - smoothness,
         FaceToon.ShadowThreshold + smoothness,

@@ -75,6 +75,14 @@ void Game::Update(float deltaTime)
     {
         auto& objects = scene->GetGameObjectCollection();
         objects.BeginFrame();
+        const std::uint64_t sceneRevision = m_SceneManager->GetSceneRevision();
+        if (m_LoadedSceneSettingsRevision != sceneRevision)
+        {
+            std::string settingsMessage;
+            if (!RenderingSettings::LoadSceneSettings(*scene, settingsMessage))
+                OutputDebugStringA((settingsMessage + "\n").c_str());
+            m_LoadedSceneSettingsRevision = sceneRevision;
+        }
         scene->Update(deltaTime);
         objects.Update(deltaTime);
         scene->GetCollisionSystem().Update();

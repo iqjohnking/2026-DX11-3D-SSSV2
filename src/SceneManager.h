@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <cstdint>
 #include <memory>
 #include "SceneBase.h"
 
@@ -17,6 +18,7 @@ public:
     // TITLE → GAME → RESULT → TITLE の順で、次の場面への切り替えを予約する。
     void ChangeToNextScene();
     SceneBase* GetCurrentScene() const { return m_CurrentScene.get(); }
+    std::uint64_t GetSceneRevision() const { return m_SceneRevision; }
 
 private:
     friend class Game;
@@ -25,4 +27,5 @@ private:
     void Shutdown();
     std::unique_ptr<SceneBase> m_CurrentScene;
     std::unique_ptr<SceneBase> m_PendingScene;
+    std::uint64_t m_SceneRevision = 0;
 };

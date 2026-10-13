@@ -30,6 +30,7 @@ public:
     void Update(float deltaTime);
     // RunTurn180 の水平移動・旋回を一度だけ消費する。イベント走査は予約口。
     RootMotionDelta ConsumeRootMotionDelta();
+    void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision);
     std::span<const AnimationEvent> GetTriggeredEvents() const;
     // 同じ状態への要求では再生を巻き戻さない。再開には PlayStateImmediately を使う。

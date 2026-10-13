@@ -16,6 +16,7 @@ namespace
     constexpr const char* kAreaMaskPath = "assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
 
+    // ===== アクション種別の判定と移動距離の補助計算 =====
     using Action = LucianCharacter::ActionState;
     using AnimationState = LucianAnimationController::State;
 
@@ -34,6 +35,8 @@ namespace
         default: return AnimationState::Count;
         }
     }
+
+    constexpr float kDashRunDirectionDot = 0.70710678f;
 
     bool IsExclusiveAction(Action action)
     {
@@ -73,6 +76,7 @@ namespace
     }
 }
 
+// ===== 初期化・設定・フレーム更新 =====
 LucianCharacter::LucianCharacter(int maxHealth, GameObjectCollection& objects, CollisionSystem& collision)
     : PlayableCharacterBase(maxHealth), m_Objects(objects), m_Collision(collision)
 {
@@ -153,6 +157,9 @@ void LucianCharacter::Update(float deltaTime)
     UpdateActionInput(deltaTime);
     UpdateActionState(deltaTime);
     const auto stageCollision = m_Collision.CollectStageCollision();
+    const bool wasTurningFromRun = m_Animation.GetState() == AnimationState::RunTurn180;
+    const auto worldBeforeLocomotion = wasTurningFromRun ? GetTransform().GetWorldMatrix() :
+        DirectX::SimpleMath::Matrix::Identity;
     // 転向と前進する攻撃は、当フレームの再生進捗を地形解算へ渡す。
     const auto* attackMovement = GetAttackMovementSettings();
     const bool sampleBeforeMovement = m_ActionState == ActionState::RunTurn180 ||
@@ -163,6 +170,8 @@ void LucianCharacter::Update(float deltaTime)
         AttackDistanceAt(m_Animation.GetNormalizedTime(), *attackMovement) -
         AttackDistanceAt(previousNormalizedTime, *attackMovement) : 0.0f;
     UpdateLocomotion(deltaTime, stageCollision, attackMoveDistance);
+    if (wasTurningFromRun && m_Animation.GetState() != AnimationState::RunTurn180)
+        m_Animation.RebaseBlendSource(worldBeforeLocomotion * GetTransform().GetWorldMatrix().Invert());
     if (!sampleBeforeMovement) m_Animation.Update(deltaTime);
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
     UpdateAnimationEvents();
@@ -207,6 +216,7 @@ bool LucianCharacter::SetActions(const LucianActions& actions)
     m_Animation.RefreshPlaybackSettings();
     return true;
 }
+// ===== 操作モード・入力・アクション予約 =====
 void LucianCharacter::SetMode(Mode mode)
 {
     m_Mode = mode;
@@ -391,6 +401,7 @@ bool LucianCharacter::TryConsumeBufferedAction()
     return BeginAction(buffered.Target, buffered.Direction);
 }
 
+// ===== アクション開始条件・実行中の遷移・連段・終了 =====
 LucianCharacter::ActionResult LucianCharacter::TryStartAction(ActionState action,
     const DirectX::SimpleMath::Vector3& direction)
 {
@@ -543,7 +554,11 @@ void LucianCharacter::UpdateActionState(float deltaTime)
         break;
     case ActionState::DashForward:
     case ActionState::DashBackward:
-        if (m_ActionElapsedSeconds >= m_Actions.Find(GetActionAnimation(m_ActionState))->DurationSeconds) FinishAction();
+        if (m_ActionElapsedSeconds >= m_Actions.Find(GetActionAnimation(m_ActionState))->DurationSeconds)
+        {
+            m_CanContinueDashAsRun = true;
+            FinishAction();
+        }
         break;
     default:
         break;
@@ -627,6 +642,7 @@ bool LucianCharacter::IsMovementLocked() const
     return IsExclusiveAction(m_ActionState);
 }
 
+// ===== インタラクション・ロックオン・補助入力 =====
 LucianCharacter::ActionResult LucianCharacter::TryInteract()
 {
     if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
@@ -657,6 +673,7 @@ void LucianCharacter::UpdateSelfDestructInput(bool held, bool released, float de
     // 未実装。長押し成立時に TryStartAction(SelfDestruct) を一度だけ要求する。
 }
 
+// ===== アニメーションイベント・装備・当たり判定の同期 =====
 void LucianCharacter::UpdateAnimationEvents()
 {
     for (const auto& event : m_Animation.GetTriggeredEvents())
@@ -706,6 +723,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         IsCombatModeActive(), deltaTime);
 }
 
+// ===== 顔 SDF の設定とキャラクター描画 =====
 void LucianCharacter::BindFaceSDF()
 {
     using namespace DirectX::SimpleMath;
@@ -730,7 +748,8 @@ void LucianCharacter::Draw()
     m_Shader->SetGpu();
     renderer->BindToonForDraw(m_AreaMaskTexture.get());
     renderer->BindAlphaDither(m_AlphaDitherParams);
-    BindFaceSDF();
+    if (m_FaceSDFEnabled)
+        BindFaceSDF();
     m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
     m_Model->Draw(GetTransform().GetWorldMatrix(), m_Appearance);
     renderer->SetCullMode(D3D11_CULL_BACK);
@@ -740,6 +759,7 @@ void LucianCharacter::Draw()
     m_Drone.Draw();
 }
 
+// ===== ドローン攻撃・ダメージ・死亡処理 =====
 void LucianCharacter::FireDrone()
 {
     if (IsAlive())
@@ -769,6 +789,7 @@ void LucianCharacter::UpdateDeathPresentation(float deltaTime)
     // 未実装。死亡素材・演出を再生し、終了後に集合へ削除を予約する。
 }
 
+// ===== 移動量・移動速度・移動アニメーションの更新 =====
 void LucianCharacter::UpdateLocomotion(float deltaTime, const StageCollisionData& stageCollision, float attackMoveDistance)
 {
     using namespace DirectX::SimpleMath;
@@ -777,7 +798,18 @@ void LucianCharacter::UpdateLocomotion(float deltaTime, const StageCollisionData
     const Vector3 direction = GetMoveDirection();
     const bool moving = direction.LengthSquared() > 1.0e-6f;
     const bool walk = IsInputEnabled() && input->IsDown(InputAction::Walk);
-    const bool run = IsInputEnabled() && !walk && input->IsDown(InputAction::Dash);
+    if (IsExclusiveAction(m_ActionState) || !IsInputEnabled() || walk || !moving)
+    {
+        m_CanContinueDashAsRun = false;
+    }
+    else if (m_CanContinueDashAsRun)
+    {
+        Vector3 normalizedDirection = direction;
+        normalizedDirection.Normalize();
+        m_CanContinueDashAsRun = m_DashDirection.Dot(normalizedDirection) >= kDashRunDirectionDot;
+    }
+    const bool run = IsInputEnabled() && !walk &&
+        (input->IsDown(InputAction::Dash) || m_CanContinueDashAsRun);
     const bool locked = IsMovementLocked();
     const bool jumpRequested = IsInputEnabled() && input->IsPressed(InputAction::Jump) && !locked;
     // 入力はこのフレームで一度だけ読み、移動後に同じ値で通常状態を更新する。
@@ -895,6 +927,7 @@ void LucianCharacter::UpdateLocomotionState(float deltaTime, const LocomotionInp
         ActionState::CombatIdle : ActionState::Locomotion;
 }
 
+// ===== シャドウマップ用のキャラクター描画 =====
 void LucianCharacter::DrawShadow()
 {
     if (!IsAlive() || !m_Model || !m_Shader) return;
