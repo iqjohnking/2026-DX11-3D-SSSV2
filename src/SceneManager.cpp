@@ -5,6 +5,7 @@
 #include "TitleScene.h"
 #include "GameScene.h"
 #include "ResultScene.h"
+#include "Game.h"
 
 std::shared_ptr<SceneManager> SceneManager::GetInstance()
 {
@@ -50,19 +51,25 @@ void SceneManager::ChangeToNextScene()
     case SceneName::RESULT: ChangeScene(SceneName::TITLE); return;
     }
 }
-bool SceneManager::ApplyPendingScene(std::string& error)
+bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
 {
     error.clear();
     if (!m_PendingScene)
         return true;
-    // 新しい場面の初期化が失敗した場合、現在の場面を維持する。
-    if (!m_PendingScene->Initialize(error))
+    // 安全な境界で旧世界を解放し、新しい場面が同じ管理者へ内容を登録する。
+    auto nextScene = std::move(m_PendingScene);
+    game.ClearWorld();
+    m_CurrentScene.reset();
+    ++m_SceneRevision;
+    if (!nextScene->Initialize(game, error))
     {
-        m_PendingScene.reset();
+        // 初期化途中の物件や相機も残さず、空の世界として失敗を通知する。
+        game.ClearWorld();
+        if (error.empty())
+            error = "Scene initialization failed.";
         return false;
     }
-    m_CurrentScene = std::move(m_PendingScene);
-    ++m_SceneRevision;
+    m_CurrentScene = std::move(nextScene);
     return true;
 }
 void SceneManager::Shutdown()

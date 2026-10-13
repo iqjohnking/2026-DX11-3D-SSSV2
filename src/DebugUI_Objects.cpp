@@ -3,7 +3,7 @@
 #include <string>
 #include <typeinfo>
 #include <imgui.h>
-#include "GameObjectCollection.h"
+#include "ObjectManager.h"
 #include "DebugUI_ObjectBase.h"
 #include "DebugUI_StagePlatform.h"
 #include "DebugUI_StageTerrainBase.h"
@@ -63,7 +63,7 @@ namespace
         return name + " #" + std::to_string(object.GetId()) + (object.IsActive() ? "" : " [inactive]");
     }
 }
-void DebugUI_Objects::Draw(GameObjectCollection* collection, const char* sceneName, std::uint64_t& selectedObjectId)
+void DebugUI_Objects::Draw(ObjectManager* collection, const char* sceneName, std::uint64_t& selectedObjectId)
 {
     ImGui::SetNextWindowPos(ImVec2(12.0f, 330.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(480.0f, 360.0f), ImGuiCond_FirstUseEver);

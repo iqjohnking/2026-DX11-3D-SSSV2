@@ -7,7 +7,7 @@
 #include <utility>
 #include <d3dcompiler.h>
 #include "Camera.h"
-#include "GameObjectCollection.h"
+#include "ObjectManager.h"
 #include "Renderer.h"
 #include "ResourceManager.h"
 #include "SceneLightingSettings.h"
@@ -169,7 +169,7 @@ bool ShadowMapPass::SetSettings(Renderer& renderer, const ShadowSettings& settin
 }
 
 void ShadowMapPass::Render(Renderer& renderer, const Camera& camera, const DirectionalLightSettings& light,
-                           GameObjectCollection& objects)
+                           ObjectManager& objects)
 {
     m_Ready = false;
     auto* context = renderer.GetContext();

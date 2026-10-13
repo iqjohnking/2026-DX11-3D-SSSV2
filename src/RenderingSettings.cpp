@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "GameObjectCollection.h"
+#include "ObjectManager.h"
 #include "JsonFile.h"
 #include "LucianCharacter.h"
 #include "ResourceManager.h"
@@ -254,7 +254,7 @@ namespace
         area["minLight"] = settings.MinLight;
     }
 
-    LucianCharacter* FindLucian(const GameObjectCollection& objects);
+    LucianCharacter* FindLucian(const ObjectManager& objects);
 
     void EncodeSceneSettings(Json& document, const SceneBase& scene)
     {
@@ -285,7 +285,7 @@ namespace
         toon["maskSmoothness"] = settings.MaskSmoothness;
         toon["showAreaMask"] = settings.ShowAreaMask > 0.5f;
 
-        if (const auto* lucian = FindLucian(scene.GetGameObjectCollection()))
+        if (const auto* lucian = FindLucian(*ObjectManager::GetInstance()))
         {
             auto& lucianDocument = sceneDocument["lucian"];
             lucianDocument["faceSdfEnabled"] = lucian->IsFaceSDFEnabled();
@@ -301,7 +301,7 @@ namespace
         DecodeSceneSettings(document, scene.GetName());
     }
 
-    LucianCharacter* FindLucian(const GameObjectCollection& objects)
+    LucianCharacter* FindLucian(const ObjectManager& objects)
     {
         for (const auto& object : objects.GetObjects())
         {
@@ -380,7 +380,7 @@ bool RenderingSettings::LoadSceneSettings(SceneBase& scene, std::string& message
 
         scene.GetDirectionalLight() = settings.Lighting;
         scene.GetToonSettings() = settings.Toon;
-        if (auto* lucian = FindLucian(scene.GetGameObjectCollection()))
+        if (auto* lucian = FindLucian(*ObjectManager::GetInstance()))
         {
             lucian->ResetShaderSettings();
             if (settings.HasLucianSettings)
@@ -427,6 +427,6 @@ void RenderingSettings::ResetSceneSettings(SceneBase& scene)
 {
     scene.GetDirectionalLight() = DirectionalLightSettings{};
     scene.GetToonSettings() = ToonSettings{};
-    if (auto* lucian = FindLucian(scene.GetGameObjectCollection()))
+    if (auto* lucian = FindLucian(*ObjectManager::GetInstance()))
         lucian->ResetShaderSettings();
 }

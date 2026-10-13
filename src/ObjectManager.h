@@ -1,0 +1,43 @@
+﻿#pragma once
+
+#include <memory>
+#include <span>
+#include <vector>
+#include "ObjectBase.h"
+
+class Camera;
+
+// Game が共有する物件を保持し、走査中の追加・削除を保留する。
+class ObjectManager final
+{
+public:
+    static std::shared_ptr<ObjectManager> GetInstance();
+    ObjectManager(const ObjectManager&) = delete;
+    ObjectManager& operator=(const ObjectManager&) = delete;
+
+    // 同じ物件の共有所有権を保持し、次のフレーム開始時に登録する。
+    ObjectBase& Add(const std::shared_ptr<ObjectBase>& object);
+    void Remove(ObjectBase& object);
+    // 登録済み物件を Id で探す。削除後は nullptr。返すポインターは借用する。
+    ObjectBase* FindObject(std::uint64_t id) const;
+    // 継続して観察する利用側は、この共有参照から weak_ptr を作る。
+    std::shared_ptr<ObjectBase> FindSharedObject(std::uint64_t id) const;
+    std::span<const std::shared_ptr<ObjectBase>> GetObjects() const { return m_Objects; }
+    // Game が走査と通知の外で呼び、外部の共有参照が残る物件も無効にする。
+    void Clear();
+    void Update(float deltaTime);
+    void Draw(RenderLayer layer, const Camera& camera);
+    void DrawShadow();
+
+private:
+    friend class Game;
+    ObjectManager() = default;
+    void BeginFrame();
+    void EndFrame();
+
+    // 登録済み物件の共有所有権を保持し、更新と描画に使用する。
+    std::vector<std::shared_ptr<ObjectBase>> m_Objects;
+
+    // 追加された物件を一時保持し、安全なタイミングで登録する。
+    std::vector<std::shared_ptr<ObjectBase>> m_PendingObjects;
+};

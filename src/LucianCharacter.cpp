@@ -5,7 +5,7 @@
 #include "ShaderSlots.h"
 #include "InputActions.h"
 #include "CollisionSystem.h"
-#include "GameObjectCollection.h"
+#include "ObjectManager.h"
 #include <algorithm>
 #include <cmath>
 
@@ -77,7 +77,7 @@ namespace
 }
 
 // ===== 初期化・設定・フレーム更新 =====
-LucianCharacter::LucianCharacter(int maxHealth, GameObjectCollection& objects, CollisionSystem& collision)
+LucianCharacter::LucianCharacter(int maxHealth, ObjectManager& objects, CollisionSystem& collision)
     : PlayableCharacterBase(maxHealth), m_Objects(objects), m_Collision(collision)
 {
     m_Appearance.Outline.Enabled = true;

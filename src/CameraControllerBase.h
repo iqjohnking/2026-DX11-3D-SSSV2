@@ -2,7 +2,7 @@
 
 #include "Camera.h"
 
-// 相機の操作だけを担当する。所有権と更新順序は場面と Game が管理する。
+// 相機の操作だけを担当する。CameraManager が所有し、Game が更新順序を決める。
 class CameraControllerBase
 {
 public:

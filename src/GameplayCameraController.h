@@ -1,11 +1,12 @@
 ﻿#pragma once
 
-#include <cstdint>
+#include <memory>
 #include "CameraControllerBase.h"
 #include "CameraArm.h"
 
-class GameObjectCollection;
+class ObjectManager;
 class CollisionSystem;
+class ObjectBase;
 
 struct GameplayCameraControllerSettings
 {
@@ -21,12 +22,12 @@ struct GameplayCameraControllerSettings
     DirectX::SimpleMath::Vector3 LookAtOffset{0.0f, 1.0f, 0.0f};
 };
 
-// 場面が所有する第三者視点。追従対象は Id で毎回探し、削除後のポインターを保持しない。
+// 相機 Manager が所有する第三者視点。追従対象は弱参照で観察する。
 class GameplayCameraController final : public CameraControllerBase
 {
 public:
-    GameplayCameraController(const GameObjectCollection& objects, const CollisionSystem& collision,
-        std::uint64_t targetId);
+    GameplayCameraController(const ObjectManager& objects, const CollisionSystem& collision,
+        std::weak_ptr<ObjectBase> target);
     void ResetFromCamera(const Camera& camera) override;
     void Update(Camera& camera, float deltaTime) override;
 
@@ -40,9 +41,9 @@ public:
     const CameraArm& GetArm() const { return m_Arm; }
 
 private:
-    const GameObjectCollection& m_Objects;
+    const ObjectManager& m_Objects;
     const CollisionSystem& m_Collision;
-    std::uint64_t m_TargetId;
+    std::weak_ptr<ObjectBase> m_Target;
     GameplayCameraControllerSettings m_Settings{};
     CameraArm m_Arm{};
     float m_Yaw = 0.0f;

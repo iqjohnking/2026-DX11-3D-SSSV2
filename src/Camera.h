@@ -2,7 +2,7 @@
 
 #include <SimpleMath.h>
 
-// 各場面が所有する相機。Assimp の左手系に合わせて行列を作る。
+// CameraManager が所有する相機。Assimp の左手系に合わせて行列を作る。
 class Camera final
 {
 public:

@@ -4,7 +4,7 @@
 #include "Collider.h"
 
 class Camera;
-class GameObjectCollection;
+class ObjectManager;
 
 struct CollisionDebugLine
 {
@@ -21,5 +21,5 @@ public:
     static bool ProjectLine(const CollisionDebugLine& line, const Matrix& viewProjection,
                             float width, float height,
                             DirectX::SimpleMath::Vector2& start, DirectX::SimpleMath::Vector2& end);
-    static void Draw(const GameObjectCollection& objects, const Camera& camera, float width, float height);
+    static void Draw(const ObjectManager& objects, const Camera& camera, float width, float height);
 };

@@ -114,7 +114,7 @@
   <ItemGroup>
     <ClCompile Include="src\InputManager.cpp" />
     <ClCompile Include="src\InputActions.cpp" />
-    <ClCompile Include="src\GameObjectCollection.cpp" />
+    <ClCompile Include="src\ObjectManager.cpp" />
     <ClCompile Include="src\CharacterBase.cpp" />
     <ClCompile Include="src\CollisionSystem.cpp" />
     <ClCompile Include="src\SceneManager.cpp" />
@@ -125,7 +125,7 @@
   <ItemGroup>
     <ClInclude Include="src\InputManager.h" />
     <ClInclude Include="src\InputActions.h" />
-    <ClInclude Include="src\GameObjectCollection.h" />
+    <ClInclude Include="src\ObjectManager.h" />
     <ClInclude Include="src\CollisionSystem.h" />
     <ClInclude Include="src\SceneManager.h" />
     <ClInclude Include="src\Collider.h" />

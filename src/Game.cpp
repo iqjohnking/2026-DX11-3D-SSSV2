@@ -22,7 +22,8 @@ Game::Game() : m_Renderer(Renderer::GetInstance()), m_DebugManager(DebugManager:
     m_InputManager(InputManager::GetInstance()), m_InputActions(InputActions::GetInstance()),
     m_SceneManager(SceneManager::GetInstance()),
     m_ResourceManager(ResourceManager::GetInstance()), m_SoundManager(SoundManager::GetInstance()),
-    m_CameraManager(CameraManager::GetInstance())
+    m_CameraManager(CameraManager::GetInstance()), m_ObjectManager(ObjectManager::GetInstance()),
+    m_CollisionSystem(*m_ObjectManager)
 {
 }
 
@@ -47,7 +48,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
         return E_FAIL;
     m_SceneManager->ChangeScene(SceneName::GAME);
     std::string sceneError;
-    if (!m_SceneManager->ApplyPendingScene(sceneError))
+    if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
     {
         OutputDebugStringA((sceneError + "\n").c_str());
         return E_FAIL;
@@ -66,15 +67,14 @@ void Game::Update(float deltaTime)
     if (m_InputActions->IsPressed(InputAction::CycleDebugView))
         m_DebugManager->CycleDebugView();
     std::string sceneError;
-    if (!m_SceneManager->ApplyPendingScene(sceneError))
+    if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
         OutputDebugStringA((sceneError + "\n").c_str());
     // 押したフレームだけ予約し、長押しでは連続して場面を切り替えない。
     if (m_InputActions->IsPressed(InputAction::NextScene))
         m_SceneManager->ChangeToNextScene();
+    m_ObjectManager->BeginFrame();
     if (SceneBase* scene = m_SceneManager->GetCurrentScene())
     {
-        auto& objects = scene->GetGameObjectCollection();
-        objects.BeginFrame();
         const std::uint64_t sceneRevision = m_SceneManager->GetSceneRevision();
         if (m_LoadedSceneSettingsRevision != sceneRevision)
         {
@@ -83,11 +83,12 @@ void Game::Update(float deltaTime)
                 OutputDebugStringA((settingsMessage + "\n").c_str());
             m_LoadedSceneSettingsRevision = sceneRevision;
         }
-        scene->Update(deltaTime);
-        objects.Update(deltaTime);
-        scene->GetCollisionSystem().Update();
-        objects.EndFrame();
+        scene->Update(*this, deltaTime);
     }
+    m_CameraManager->HandleInput();
+    m_ObjectManager->Update(deltaTime);
+    m_CollisionSystem.Update();
+    m_ObjectManager->EndFrame();
     m_CameraManager->Update(deltaTime);
     m_DebugManager->BeginFrame();
     m_UpdateMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
@@ -101,8 +102,8 @@ HRESULT Game::Draw()
         return drawResult;
     if (SceneBase* scene = m_SceneManager->GetCurrentScene())
     {
-        const auto& camera = scene->GetCamera();
-        auto& objects = scene->GetGameObjectCollection();
+        const auto& camera = m_CameraManager->GetCamera();
+        auto& objects = *m_ObjectManager;
         // 陰影を先に生成し、その後で場面の相機と光源を設定する。
         m_ShadowMapPass.Render(*m_Renderer, camera, scene->GetDirectionalLight(), objects);
         m_ShadowMapPass.BindForLighting(*m_Renderer);
@@ -154,20 +155,31 @@ HRESULT Game::Resize(UINT width, UINT height)
 
 void Game::Shutdown()
 {
+    ClearWorld();
     m_SceneManager->Shutdown();
     // Voice を終了してから共有 WAV データのキャッシュを解放する。
     m_SoundManager->Shutdown();
     m_DebugManager->Shutdown();
     m_InputManager->Shutdown();
     m_InputActions->Shutdown();
-    // 場面内の物件を破棄し、GPU が有効な間に共有リソースを解放する。
+    // 世界の物件を解放した後、GPU が有効な間に共有リソースを解放する。
     m_ResourceManager->Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
 }
 
+void Game::ClearWorld()
+{
+    // 借用対象と接触履歴を先に解除し、正式物件と追加待ち物件の保持を解放する。
+    m_CameraManager->Reset();
+    m_CollisionSystem.Clear();
+    m_ObjectManager->Clear();
+    m_DebugManager->ClearObjectSelection();
+    m_LoadedSceneSettingsRevision = 0;
+}
+
 bool Game::IsMouseLookActive() const
 {
     const auto* scene = m_SceneManager->GetCurrentScene();
-    return scene && scene->UsesMouseLook() && !m_DebugManager->IsVisible();
+    return scene && m_CameraManager->UsesMouseLook() && !m_DebugManager->IsVisible();
 }

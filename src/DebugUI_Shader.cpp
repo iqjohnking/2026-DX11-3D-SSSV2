@@ -4,7 +4,7 @@
 
 #include <imgui.h>
 
-#include "GameObjectCollection.h"
+#include "ObjectManager.h"
 #include "LucianCharacter.h"
 #include "ObjectBase.h"
 #include "RenderingSettings.h"
@@ -96,7 +96,7 @@ void DebugUI_Shader::Draw(SceneBase* scene, std::uint64_t selectedObjectId)
     DrawSceneSettingsActions(*scene);
     ImGui::Separator();
 
-    ObjectBase* selectedObject = scene->GetGameObjectCollection().FindObject(selectedObjectId);
+    ObjectBase* selectedObject = ObjectManager::GetInstance()->FindObject(selectedObjectId);
     if (selectedObject && selectedObject->IsDestroyRequested())
         selectedObject = nullptr;
     auto* lucian = dynamic_cast<LucianCharacter*>(selectedObject);

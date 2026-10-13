@@ -1,8 +1,8 @@
 ﻿#pragma once
 
-class SceneBase;
+class CameraManager;
 
 namespace DebugUI_Camera
 {
-    void Draw(SceneBase* scene);
+    void Draw(CameraManager* manager);
 }

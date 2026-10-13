@@ -5,7 +5,7 @@
 #include <cmath>
 #include <imgui.h>
 #include "Camera.h"
-#include "GameObjectCollection.h"
+#include "ObjectManager.h"
 
 namespace
 {
@@ -214,7 +214,7 @@ bool CollisionDebugDrawer::ProjectLine(const CollisionDebugLine& line, const Mat
     return true;
 }
 
-void CollisionDebugDrawer::Draw(const GameObjectCollection& objects, const Camera& camera,
+void CollisionDebugDrawer::Draw(const ObjectManager& objects, const Camera& camera,
                                 float width, float height)
 {
     if (!ImGui::GetCurrentContext() || width <= 0.0f || height <= 0.0f) return;

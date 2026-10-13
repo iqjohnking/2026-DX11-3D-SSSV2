@@ -2,15 +2,16 @@
 
 #include <algorithm>
 #include <cmath>
-#include "GameObjectCollection.h"
+#include <utility>
+#include "ObjectManager.h"
 #include "CollisionSystem.h"
 #include "InputActions.h"
 
 using namespace DirectX::SimpleMath;
 
-GameplayCameraController::GameplayCameraController(const GameObjectCollection& objects,
-    const CollisionSystem& collision, std::uint64_t targetId)
-    : m_Objects(objects), m_Collision(collision), m_TargetId(targetId)
+GameplayCameraController::GameplayCameraController(const ObjectManager& objects,
+    const CollisionSystem& collision, std::weak_ptr<ObjectBase> target)
+    : m_Objects(objects), m_Collision(collision), m_Target(std::move(target))
 {
 }
 
@@ -60,8 +61,9 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
 void GameplayCameraController::Update(Camera& camera, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
-    const auto* target = m_Objects.FindObject(m_TargetId);
-    if (!target || !target->IsActive()) return;
+    const auto target = m_Target.lock();
+    // 生存していても、追加待ちや世界から外れた対象には追従しない。
+    if (!target || !target->IsActive() || m_Objects.FindObject(target->GetId()) != target.get()) return;
     const auto input = InputActions::GetInstance();
     const bool reset = m_ResetBehindTarget || input->IsPressed(InputAction::CameraReset);
     if (reset)

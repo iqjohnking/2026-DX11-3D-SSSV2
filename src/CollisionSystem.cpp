@@ -1,7 +1,7 @@
 ﻿#include "CollisionSystem.h"
 
 #include <algorithm>
-#include "GameObjectCollection.h"
+#include "ObjectManager.h"
 
 namespace
 {
@@ -18,6 +18,11 @@ namespace
         });
         return found != pairs.end() ? &*found : nullptr;
     }
+}
+
+void CollisionSystem::Clear()
+{
+    m_Pairs.clear();
 }
 
 std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const

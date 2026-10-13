@@ -8,7 +8,7 @@
 
 class Renderer;
 class Camera;
-class GameObjectCollection;
+class ObjectManager;
 struct DirectionalLightSettings;
 
 // Game が所有し、場面の相機・光源・物件を呼出し中だけ借用する。
@@ -23,7 +23,7 @@ public:
     HRESULT Initialize(Renderer& renderer);
     void Shutdown();
     void Render(Renderer& renderer, const Camera& camera, const DirectionalLightSettings& light,
-                GameObjectCollection& objects);
+                ObjectManager& objects);
     void BindForLighting(Renderer& renderer) const;
     const ShadowSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(Renderer& renderer, const ShadowSettings& settings);

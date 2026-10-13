@@ -10,7 +10,7 @@
 class Camera;
 class Renderer;
 class ShadowMapPass;
-class GameObjectCollection;
+class ObjectManager;
 
 // すべて CPU 側の計測値。GPU の実行時間は含まない。
 struct FramePerformance
@@ -44,7 +44,8 @@ public:
     void CycleDebugView();
     bool IsNormalDebugEnabled() const { return m_Initialized && m_ViewMode == ViewMode::Normals; }
     float GetNormalDebugLength() const { return m_NormalDebugLength; }
-    void DrawColliders(const GameObjectCollection& objects, const Camera& camera, UINT width, UINT height);
+    void DrawColliders(const ObjectManager& objects, const Camera& camera, UINT width, UINT height);
+    void ClearObjectSelection() { m_SelectedObjectId = 0; }
     void Shutdown();
 
 private:

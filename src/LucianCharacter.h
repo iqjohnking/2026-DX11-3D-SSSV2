@@ -12,7 +12,7 @@
 #include "Shader.h"
 #include "SceneLightingSettings.h"
 
-class GameObjectCollection;
+class ObjectManager;
 class CollisionSystem;
 
 // Lucian 本体。操作と行動の判断を担当し、専用の武器を直接所有する。
@@ -64,7 +64,7 @@ public:
     LucianAnimationController& GetAnimationController() { return m_Animation; }
     const LucianAnimationController& GetAnimationController() const { return m_Animation; }
     // objects は所属シーンの集合。Lucian が破棄されるまで有効でなければならない。
-    LucianCharacter(int maxHealth, GameObjectCollection& objects, CollisionSystem& collision);
+    LucianCharacter(int maxHealth, ObjectManager& objects, CollisionSystem& collision);
     bool Initialize(std::string& error);
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
@@ -123,7 +123,7 @@ private:
     void BindFaceSDF();
     ModelAppearance m_Appearance;
     // 集合の所有権は持たない。発射した弾の登録先としてだけ利用する。
-    GameObjectCollection& m_Objects;
+    ObjectManager& m_Objects;
     CollisionSystem& m_Collision;
     ColliderId m_BodyColliderId = 0;
     ColliderId m_SwordColliderId = 0;

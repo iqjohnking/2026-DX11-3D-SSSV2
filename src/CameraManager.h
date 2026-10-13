@@ -1,22 +1,51 @@
 ﻿#pragma once
 
 #include <memory>
+#include "Camera.h"
+#include "GameplayCameraController.h"
+#include "FreeCameraController.h"
 
-class Camera;
+class ObjectManager;
+class CollisionSystem;
+class PlayableCharacterBase;
 
-// SceneManager の現在の場面から相機と制御を取得する。借用指標を別途保存しない。
+// 相機と制御を所有し、Game が入力処理と更新の順序を決める。
 class CameraManager final
 {
 public:
+    // 共通の相機管理インスタンスを取得する。
     static std::shared_ptr<CameraManager> GetInstance();
     CameraManager(const CameraManager&) = delete;
     CameraManager& operator=(const CameraManager&) = delete;
 
-    // 場面がない場合は nullptr。返す相機は場面が所有し、切り替え後は再取得する。
-    Camera* GetCurrentCamera() const;
-    // Game が物件と衝突の更新後に一度呼ぶ。
+    Camera& GetCamera() { return m_Camera; }
+    const Camera& GetCamera() const { return m_Camera; }
+    Camera* GetCurrentCamera() { return &m_Camera; }
+    const Camera* GetCurrentCamera() const { return &m_Camera; }
+    CameraControllerBase* GetCameraController() const { return m_CameraController.get(); }
+    bool UsesMouseLook() const { return m_Objects && !m_FreeCameraMode; }
+    // 相機・追従先・各モードの設定を初期状態に戻す。
+    void Reset();
+    // プレイヤーを追従するゲームプレイ用相機を設定する。
+    void ConfigureGameplay(const ObjectManager& objects, const CollisionSystem& collision,
+        std::weak_ptr<PlayableCharacterBase> player);
+    // F1 の視点切り替えと、プレイヤー入力の有効・無効を管理する。
+    void HandleInput();
+    // 現在の制御に従って相機の視点を更新する。
     void Update(float deltaTime);
 
 private:
     CameraManager() = default;
+    // 調整値を引き継ぎ、自由相機または第三者視点の制御に切り替える。
+    void SelectCameraController();
+
+    Camera m_Camera;
+    std::unique_ptr<CameraControllerBase> m_CameraController;
+    const ObjectManager* m_Objects = nullptr;
+    const CollisionSystem* m_Collision = nullptr;
+    std::weak_ptr<PlayableCharacterBase> m_Player;
+    bool m_FreeCameraMode = false;
+    GameplayCameraControllerSettings m_GameplayCameraSettings{};
+    CameraArmSettings m_CameraArmSettings{};
+    FreeCameraControllerSettings m_FreeCameraSettings{};
 };

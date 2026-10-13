@@ -5,7 +5,7 @@
 #include "Collider.h"
 #include "StageCollisionData.h"
 
-class GameObjectCollection;
+class ObjectManager;
 class ObjectBase;
 
 // 最新の判定結果。所有権や物件ポインターを保存せず、Id と形状の写しを持つ。
@@ -24,15 +24,17 @@ struct CollisionPair
     bool NotifiedB = false;
 };
 
-// SceneBase ごとに Collider を自動収集し、判定と Enter / Stay / Exit を通知する。
+// Game が管理する物件から Collider を収集し、Enter / Stay / Exit を通知する。
 class CollisionSystem final
 {
 public:
-    explicit CollisionSystem(GameObjectCollection& objects) : m_Objects(objects) {}
+    explicit CollisionSystem(ObjectManager& objects) : m_Objects(objects) {}
     CollisionSystem(const CollisionSystem&) = delete;
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
     void Update();
+    // Game が走査と通知の外の切替境界で呼び、前の物件との接触履歴を捨てる。
+    void Clear();
     // 移動と相機が、現在の有効な地形だけを問い合わせる。
     StageCollisionData CollectStageCollision() const;
     bool RaycastStage(const Segment& segment, float& outHitT) const;
@@ -52,7 +54,7 @@ private:
     std::vector<Entry> CollectColliders() const;
     bool IsCurrentPairEnabled(const CollisionPair& pair) const;
     void Notify(CollisionPair& pair, EventType event);
-    GameObjectCollection& m_Objects;
+    ObjectManager& m_Objects;
     std::vector<CollisionPair> m_Pairs;
     bool m_Updating = false;
 };

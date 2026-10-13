@@ -188,7 +188,7 @@
     <ClCompile Include="src\InputActions.cpp">
       <Filter>src\Input</Filter>
     </ClCompile>
-    <ClCompile Include="src\GameObjectCollection.cpp">
+    <ClCompile Include="src\ObjectManager.cpp">
       <Filter>src\Object</Filter>
     </ClCompile>
     <ClCompile Include="src\CollisionSystem.cpp">
@@ -214,7 +214,7 @@
     <ClInclude Include="src\InputActions.h">
       <Filter>src\Input</Filter>
     </ClInclude>
-    <ClInclude Include="src\GameObjectCollection.h">
+    <ClInclude Include="src\ObjectManager.h">
       <Filter>src\Object</Filter>
     </ClInclude>
     <ClInclude Include="src\CollisionSystem.h">

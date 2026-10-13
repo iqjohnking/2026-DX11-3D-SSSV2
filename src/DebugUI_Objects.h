@@ -1,7 +1,7 @@
 ﻿#pragma once
 #include <cstdint>
-class GameObjectCollection;
+class ObjectManager;
 namespace DebugUI_Objects
 {
-    void Draw(GameObjectCollection* objects, const char* sceneName, std::uint64_t& selectedObjectId);
+    void Draw(ObjectManager* objects, const char* sceneName, std::uint64_t& selectedObjectId);
 }
