@@ -9,6 +9,7 @@
 #include "Shader.h"
 #include "Renderer.h"
 #include "Skeleton.h"
+#include "CollisionGeometry.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -51,12 +52,14 @@ bool LucianSword::Initialize(const Skeleton& skeleton, std::string& error)
     m_GripNodeIndex = gripNode;
     m_BackNodeIndex = backNode;
     m_BackFollowInitialized = false;
+    DisableAttackHitbox();
     return true;
 }
 
 void LucianSword::Update(const Matrix& characterWorld, const Matrix& gripNodeModel,
     const Matrix& backNodeModel, bool inCombatMode, float deltaTime)
 {
+    m_CharacterWorld = characterWorld;
     if (m_GripNodeIndex < 0 || m_BackNodeIndex < 0) return;
     const Matrix gripModel = MakeOffset(kGripPosition, kGripRotationDegrees) * gripNodeModel;
     if (inCombatMode)
@@ -90,14 +93,26 @@ void LucianSword::Update(const Matrix& characterWorld, const Matrix& gripNodeMod
 
 void LucianSword::Attack()
 {
-    // 未実装。攻撃形状は Lucian の Collider に反映し、CollisionSystem が判定する。
+    // 動作開始だけでは判定を開かない。素材の HitboxOn を待つ。
+    DisableAttackHitbox();
+}
+
+void LucianSword::EnableAttackHitbox(const Vector3& localCenter, float radius)
+{
+    m_AttackHitboxLocalCenter = localCenter;
+    m_AttackHitboxRadius = radius;
+    m_AttackHitboxEnabled = std::isfinite(radius) && radius > 0.0f;
+    m_AttackWindowPassedThisFrame = m_AttackWindowPassedThisFrame || m_AttackHitboxEnabled;
 }
 
 bool LucianSword::TryGetAttackCollider(CollisionBoundingSphere& outSphere) const
 {
-    (void)outSphere;
-    // 未実装。攻撃の再生進捗と現在の刀の姿勢からワールド座標の球を作る。
-    return false;
+    if ((!m_AttackHitboxEnabled && !m_AttackWindowPassedThisFrame) || !m_BackFollowInitialized) return false;
+    outSphere.Center = Vector3::Transform(m_AttackHitboxLocalCenter, m_CharacterWorld);
+    const float scale = std::max({m_CharacterWorld.Right().Length(), m_CharacterWorld.Up().Length(),
+        m_CharacterWorld.Backward().Length()});
+    outSphere.Radius = m_AttackHitboxRadius * scale;
+    return true;
 }
 
 void LucianSword::Draw(const AlphaDitherParams& alphaDither)

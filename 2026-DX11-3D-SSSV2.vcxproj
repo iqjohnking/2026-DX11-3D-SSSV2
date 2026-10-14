@@ -586,4 +586,16 @@
     <ClInclude Include="src\PlayerGroundIndicator.h" />
     <ClCompile Include="src\PlayerGroundIndicator.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\LucianAction_AttackA.cpp" />
+    <ClCompile Include="src\LucianAction_AttackB.cpp" />
+    <ClCompile Include="src\LucianAction_AttackC.cpp" />
+    <ClCompile Include="src\LucianAction_AnimationEvents.cpp" />
+    <ClCompile Include="src\LucianAction_Dash.cpp" />
+    <ClCompile Include="src\LucianAction_RunTurn.cpp" />
+    <ClCompile Include="src\LucianAction_Locomotion.cpp" />
+    <ClCompile Include="src\LucianAction_AttackMovement.cpp" />
+    <ClInclude Include="src\AnimationPlaybackEvent.h" />
+    <ClInclude Include="src\LucianAnimationSettings.h" />
+  </ItemGroup>
 </Project>

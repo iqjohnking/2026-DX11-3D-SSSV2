@@ -28,7 +28,7 @@ LucianCharacter::LucianCharacter(int maxHealth, ObjectManager& objects, Collisio
 
 bool LucianCharacter::Initialize(std::string& error)
 {
-    if (!SetActions(m_Actions))
+    if (!SetActions(m_Actions) || !SetAnimations(m_Animations))
     {
         error = "Lucian action settings are invalid.";
         return false;
@@ -53,7 +53,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_AreaMaskTexture = std::move(areaMask);
     m_FaceSDFTexture = std::move(faceSDF);
     m_HeadNodeIndex = headNode;
-    if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_Actions, error)) return false;
+    if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_Animations, error)) return false;
     if (!m_Sword.Initialize(m_Model->GetSkeleton(), error) || !m_Drone.Initialize(error)) return false;
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
     const auto stageCollision = m_Collision.CollectStageCollision();
@@ -84,14 +84,20 @@ void LucianCharacter::SetTransform(const Transform& transform)
     m_Animation.Update(0.0f);
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
     UpdateWeapons(0.0f);
+    UpdateSwordCollider();
 }
 
 void LucianCharacter::Update(float deltaTime)
 {
     if (!IsAlive()) { UpdateDeathPresentation(deltaTime); return; }
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+    m_Sword.BeginFrame();
     const auto collision = m_Collision.CollectStageCollision();
-    if (m_Animation.IsPreviewing()) m_Animation.Update(deltaTime);
+    if (m_Animation.IsPreviewing())
+    {
+        m_Animation.BeginFrame();
+        m_Animation.Update(deltaTime);
+    }
     else
     {
         const auto input = ReadActionInput();
@@ -113,13 +119,21 @@ bool LucianCharacter::SetActions(const LucianActions& actions)
     const auto isValidValue = [](float value) { return std::isfinite(value) && value >= 0.0f; };
     if (!std::isfinite(actions.Gravity) || actions.Gravity > 0.0f ||
         !std::isfinite(actions.DoubleJump.JumpVelocity) || actions.DoubleJump.JumpVelocity <= 0.0f) return false;
-    for (std::size_t index = 0; index < LucianAnimationController::kStateCount; ++index)
+    const LucianActionSettings* settings[] =
     {
-        const auto state = static_cast<LucianAnimationController::State>(index);
-        const auto& action = *actions.Find(state);
-        if (action.AnimationFile.empty() || !std::isfinite(action.PlaybackSpeed) || action.PlaybackSpeed <= 0.0f ||
-            !isValidValue(action.BlendSeconds) || !isValidValue(action.FootIKDownwardReach) ||
-            !std::isfinite(action.ModelYawOffsetDegrees) || !isValidValue(action.StartSpeed) ||
+        &actions.Idle, &actions.CombatIdle, &actions.Walk, &actions.Jog, &actions.Run,
+        &actions.RunTurn180, &actions.DashForward, &actions.DashBackward,
+        &actions.AttackA, &actions.AttackARecovery, &actions.AttackB, &actions.AttackBRecovery,
+        &actions.AttackC, &actions.JumpStart, &actions.AirIdle, &actions.Land, &actions.DoubleJump,
+        &actions.HeavyAttackCharge, &actions.HeavyAttack, &actions.PodGrab, &actions.PodHold,
+        &actions.PodRelease, &actions.SelfDestruct, &actions.Dead,
+    };
+    for (const auto* entry : settings)
+    {
+        const auto& action = *entry;
+        if (!std::isfinite(action.AttackHitboxCenter.x) || !std::isfinite(action.AttackHitboxCenter.y) ||
+            !std::isfinite(action.AttackHitboxCenter.z) || !isValidValue(action.AttackHitboxRadius) ||
+            action.AttackHitboxRadius <= 0.0f || !isValidValue(action.StartSpeed) ||
             !isValidValue(action.MaxSpeed) || action.StartSpeed > action.MaxSpeed ||
             !isValidValue(action.Acceleration) || !isValidValue(action.Deceleration) ||
             !isValidValue(action.TurnDegreesPerSecond) || !isValidValue(action.MinimumTurnSpeedScale) ||
@@ -135,14 +149,32 @@ bool LucianCharacter::SetActions(const LucianActions& actions)
             !isValidValue(action.MoveCancelTailSeconds) ||
             action.MoveCancelTailSeconds > action.DurationSeconds || !isValidValue(action.JumpVelocity) || !isValidValue(action.InputBufferSeconds))
             return false;
-        if ((state == LucianAnimationController::State::DashForward || state == LucianAnimationController::State::DashBackward) &&
+        if ((entry == &actions.DashForward || entry == &actions.DashBackward) &&
             (action.DurationSeconds <= 0.0f || action.AccelerationSeconds + action.DecelerationSeconds > action.DurationSeconds))
-            return false;
-        if (m_Animation.HasState(state) && action.AnimationFile != m_Actions.Find(state)->AnimationFile)
             return false;
     }
     m_Actions = actions;
     GetMovement().SetSettings({m_Actions.Gravity, m_Actions.JumpStart.JumpVelocity});
+    return true;
+}
+
+bool LucianCharacter::SetAnimations(const LucianAnimations& animations)
+{
+    for (std::size_t index = 0; index < LucianAnimationController::kStateCount; ++index)
+    {
+        const auto state = static_cast<LucianAnimationState>(index);
+        const auto& settings = *animations.Find(state);
+        if (settings.AnimationFile.empty() || !std::isfinite(settings.PlaybackSpeed) || settings.PlaybackSpeed <= 0.0f ||
+            !std::isfinite(settings.BlendSeconds) || settings.BlendSeconds < 0.0f ||
+            !std::isfinite(settings.FootIKDownwardReach) || settings.FootIKDownwardReach < 0.0f ||
+            !std::isfinite(settings.ModelYawOffsetDegrees)) return false;
+        for (const auto& event : settings.Events)
+            if (!std::isfinite(event.NormalizedTime) || event.NormalizedTime < 0.0 ||
+                event.NormalizedTime > 1.0 || event.Name.empty()) return false;
+        if (m_Animation.HasState(state) && settings.AnimationFile != m_Animations.Find(state)->AnimationFile)
+            return false;
+    }
+    m_Animations = animations;
     m_Animation.RefreshPlaybackSettings();
     return true;
 }
@@ -257,8 +289,7 @@ void LucianCharacter::UpdateAnimationEvents()
 {
     for (const auto& event : m_Animation.GetTriggeredEvents())
     {
-        (void)event;
-        // 未実装。Footstep・攻撃などのイベントを SoundManager の登録済み音へ対応付ける。
+        m_ActionController.OnAnimationEvent(event);
     }
 }
 

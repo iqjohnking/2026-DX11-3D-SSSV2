@@ -1202,4 +1202,36 @@
     <ClInclude Include="src\PlayerGroundIndicator.h"><Filter>src\Object\Sprite</Filter></ClInclude>
     <ClCompile Include="src\PlayerGroundIndicator.cpp"><Filter>src\Object\Sprite</Filter></ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\LucianAction_AttackA.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_AttackB.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_AttackC.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_AnimationEvents.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_Dash.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_RunTurn.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_Locomotion.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_AttackMovement.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClInclude Include="src\AnimationPlaybackEvent.h">
+      <Filter>src\Graphics\03_Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="src\LucianAnimationSettings.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+  </ItemGroup>
 </Project>

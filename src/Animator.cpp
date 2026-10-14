@@ -52,7 +52,8 @@ bool Animator::Initialize(const Skeleton& skeleton)
     return true;
 }
 
-void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float speed, float startNormalizedTime)
+void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float speed, float startNormalizedTime,
+    std::span<const AnimationEventMarker> events)
 {
     m_Clip = std::move(clip);
     m_SourceClip.reset();
@@ -63,16 +64,18 @@ void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float 
     m_Loop = loop;
     m_Speed = std::isfinite(speed) ? std::max(speed, 0.0f) : 0.0f;
     if (m_Clip && std::isfinite(startNormalizedTime)) m_Time = m_Clip->Duration * std::clamp(startNormalizedTime, 0.0f, 1.0f);
+    BeginEventPlayback(events);
     Update(0.0f);
 }
 
 void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSeconds, bool loop, float speed,
-    bool freezeSourcePose, BlendCurve curve, float targetStartNormalizedTime)
+    bool freezeSourcePose, BlendCurve curve, float targetStartNormalizedTime,
+    std::span<const AnimationEventMarker> events)
 {
     if (!m_Skeleton) return;
     if (!m_Clip || !clip || !std::isfinite(blendSeconds) || blendSeconds <= 0.0f)
     {
-        Play(std::move(clip), loop, speed, targetStartNormalizedTime);
+        Play(std::move(clip), loop, speed, targetStartNormalizedTime, events);
         return;
     }
     // 混合を割り込む場合は、現在見えている姿勢を始点として保持する。
@@ -100,7 +103,57 @@ void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSec
     m_BlendDuration = blendSeconds;
     m_BlendCurve = curve;
     if (std::isfinite(targetStartNormalizedTime)) m_Time = m_Clip->Duration * std::clamp(targetStartNormalizedTime, 0.0f, 1.0f);
+    BeginEventPlayback(events);
     Update(0.0f);
+}
+
+void Animator::BeginEventPlayback(std::span<const AnimationEventMarker> events)
+{
+    ++m_PlaybackId;
+    m_TriggeredEvents.clear();
+    m_EventMarkers.assign(events.begin(), events.end());
+    if (events.empty() && m_Clip && m_Clip->Duration > 0.0)
+        for (const auto& event : m_Clip->Events)
+            m_EventMarkers.push_back({event.Time / m_Clip->Duration, event.Name});
+    std::erase_if(m_EventMarkers, [](const auto& event)
+    {
+        return !std::isfinite(event.NormalizedTime) || event.NormalizedTime < 0.0 ||
+            event.NormalizedTime > 1.0 || event.Name.empty();
+    });
+    std::stable_sort(m_EventMarkers.begin(), m_EventMarkers.end(), [](const auto& a, const auto& b)
+    { return a.NormalizedTime < b.NormalizedTime; });
+    m_IncludeStartEvents = true;
+    m_FinishedEventSent = false;
+}
+
+void Animator::CollectEvents(double advanceTicks)
+{
+    if (!m_Clip || m_Clip->Duration <= 0.0 || advanceTicks <= 0.0) return;
+    double start = m_Time;
+    double remaining = advanceTicks;
+    bool includeStart = m_IncludeStartEvents;
+    do
+    {
+        const double end = std::min(start + remaining, m_Clip->Duration);
+        for (const auto& marker : m_EventMarkers)
+        {
+            const double time = marker.NormalizedTime * m_Clip->Duration;
+            if ((time > start || (includeStart && time == start)) && time <= end)
+                m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name});
+        }
+        remaining -= end - start;
+        if (!m_Loop || end < m_Clip->Duration) break;
+        start = 0.0;
+        includeStart = true;
+        // ちょうどループ境界に着いた場合も、次周期の 0 イベントを一度だけ返す。
+        if (remaining == 0.0)
+        {
+            for (const auto& marker : m_EventMarkers)
+                if (marker.NormalizedTime == 0.0)
+                    m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name});
+        }
+    } while (remaining > 0.0);
+    m_IncludeStartEvents = false;
 }
 
 void Animator::SetPlaybackSettings(bool loop, float speed)
@@ -146,10 +199,12 @@ bool Animator::IsPlaybackFinished() const
 
 void Animator::Update(float deltaTime)
 {
+    m_TriggeredEvents.clear();
     if (!m_Skeleton) return;
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     if (m_Clip)
     {
+        CollectEvents(static_cast<double>(safeDeltaTime) * m_Clip->TicksPerSecond * m_Speed);
         AdvanceTime(m_Time, *m_Clip, safeDeltaTime, m_Loop, m_Speed);
         m_Clip->SampleLocalMatrices(m_Time, m_FallbackLocals, m_Locals);
     }
@@ -200,6 +255,11 @@ void Animator::Update(float deltaTime)
         }
     }
     RebuildPoseMatrices();
+    if (safeDeltaTime > 0.0f && IsPlaybackFinished() && !m_FinishedEventSent)
+    {
+        m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Finished, {}});
+        m_FinishedEventSent = true;
+    }
 }
 
 void Animator::ModifyLocalPose(const std::function<void(const Skeleton&, std::vector<Matrix>&)>& modifier)

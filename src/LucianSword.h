@@ -20,6 +20,10 @@ public:
         const DirectX::SimpleMath::Matrix& gripNodeModel, const DirectX::SimpleMath::Matrix& backNodeModel,
         bool inCombatMode, float deltaTime);
     void Attack();
+    void BeginFrame() { m_AttackWindowPassedThisFrame = m_AttackHitboxEnabled; }
+    void EnableAttackHitbox(const DirectX::SimpleMath::Vector3& localCenter, float radius);
+    void EndAttackHitboxWindow() { m_AttackHitboxEnabled = false; }
+    void DisableAttackHitbox() { m_AttackHitboxEnabled = m_AttackWindowPassedThisFrame = false; }
     // 有効な攻撃フレームだけ true を返す。false の時は出力を変更しない。
     bool TryGetAttackCollider(CollisionBoundingSphere& outSphere) const;
     void Draw(const AlphaDitherParams& alphaDither);
@@ -36,4 +40,10 @@ private:
     int m_GripNodeIndex = -1;
     int m_BackNodeIndex = -1;
     bool m_BackFollowInitialized = false;
+    bool m_AttackHitboxEnabled = false;
+    // 一フレームで On と Off を通過した窓も、そのフレームの衝突判定へ渡す。
+    bool m_AttackWindowPassedThisFrame = false;
+    DirectX::SimpleMath::Vector3 m_AttackHitboxLocalCenter{};
+    float m_AttackHitboxRadius = 0.0f;
+    DirectX::SimpleMath::Matrix m_CharacterWorld = DirectX::SimpleMath::Matrix::Identity;
 };

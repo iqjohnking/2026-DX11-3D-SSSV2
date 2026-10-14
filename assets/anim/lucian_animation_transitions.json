@@ -10,6 +10,26 @@
             "startMode": "EarlyExitTime",
             "targetStartNormalizedTime": 0.628000020980835,
             "to": "CombatIdle"
+        },
+        {
+            "blendSeconds": 0.27000001072883606,
+            "curve": "Linear",
+            "exitTimeStart": 0.23000000417232513,
+            "from": "Land",
+            "preserveCurrentPose": false,
+            "startMode": "EarlyExitTime",
+            "targetStartNormalizedTime": 0.0,
+            "to": "Idle"
+        },
+        {
+            "blendSeconds": 0.27000004053115845,
+            "curve": "Linear",
+            "exitTimeStart": 0.23000000417232513,
+            "from": "Land",
+            "preserveCurrentPose": false,
+            "startMode": "EarlyExitTime",
+            "targetStartNormalizedTime": 0.0,
+            "to": "CombatIdle"
         }
     ]
 }

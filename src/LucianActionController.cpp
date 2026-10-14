@@ -14,19 +14,6 @@ namespace
     using Matrix = DirectX::SimpleMath::Matrix;
 
     bool HasDirection(const Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
-    bool IsDash(State state) { return state == State::DashForward || state == State::DashBackward; }
-    bool IsRecovery(State state) { return state == State::AttackARecovery || state == State::AttackBRecovery; }
-    bool IsAttack(State state) { return state == State::AttackA || state == State::AttackB || state == State::AttackC; }
-    bool IsExclusive(State state) { return IsDash(state) || IsRecovery(state) || IsAttack(state) || state == State::RunTurn180; }
-
-    enum class StartPriority { Completion, Attack, Turn, Dodge };
-    StartPriority GetStartPriority(State state)
-    {
-        if (IsDash(state)) return StartPriority::Dodge;
-        if (state == State::RunTurn180) return StartPriority::Turn;
-        return IsAttack(state) ? StartPriority::Attack : StartPriority::Completion;
-    }
-
     Animation GetActionAnimation(State state)
     {
         switch (state)
@@ -44,18 +31,6 @@ namespace
         }
     }
 
-    // V1 の加速・減速曲線。区間の中点で速度を評価し、移動距離へ変換する。
-    float DashSpeedAt(float seconds, const LucianActionSettings& settings)
-    {
-        const float time = std::clamp(seconds, 0.0f, settings.DurationSeconds);
-        float t = 1.0f;
-        if (settings.AccelerationSeconds > 0.0f && time < settings.AccelerationSeconds)
-            t = time / settings.AccelerationSeconds;
-        else if (settings.DecelerationSeconds > 0.0f && time > settings.DurationSeconds - settings.DecelerationSeconds)
-            t = (settings.DurationSeconds - time) / settings.DecelerationSeconds;
-        return settings.MaxSpeed * t * t * (3.0f - 2.0f * t);
-    }
-
     float AttackDistanceAt(float normalizedTime, const LucianActionSettings& settings)
     {
         const float progress = std::clamp((normalizedTime - settings.MoveStartNormalizedTime) /
@@ -64,74 +39,61 @@ namespace
     }
 }
 
-// ===== 切り替え規則: 開始条件・取消許可・時間窓 =====
-bool LucianActionController::IsGateOpen(Gate gate, const Vector3& direction) const
+LucianActionController::StartPriority LucianActionController::GetStartPriority(State state)
 {
-    switch (gate)
-    {
-    case Gate::Always: return true;
-    case Gate::Direction: return direction.x * direction.x + direction.z * direction.z > 1.0e-6f;
-    case Gate::RunTurn:
-    {
-        auto horizontal = direction;
-        horizontal.y = 0.0f;
-        if (m_WalkRequested || m_RunDirectionMemorySeconds <= 0.0f || !HasDirection(horizontal)) return false;
-        horizontal.Normalize();
-        return m_PreviousRunDirection.Dot(horizontal) <= m_Character.m_Actions.RunTurn180.DirectionDot;
-    }
-    case Gate::Combo: return IsAttackComboReady();
-    case Gate::AnimationFinished: return m_Character.m_Animation.HasFinished();
-    case Gate::DurationElapsed: return GetActionElapsedSeconds() >= GetActionDurationSeconds();
-    case Gate::MovementUnlocked: return !IsMovementLocked();
-    case Gate::RecoveryFinished:
-        return IsGateOpen(Gate::DurationElapsed, direction) || (!IsMovementLocked() && HasDirection(direction));
-    }
-    return false;
+    if (IsDash(state)) return StartPriority::Dodge;
+    if (state == State::RunTurn180) return StartPriority::Turn;
+    return IsAttack(state) ? StartPriority::Attack : StartPriority::Completion;
 }
 
+// ===== 開始・取消条件: 時間窓を動作名で直接読む =====
 bool LucianActionController::CanTransition(State target, const Vector3& direction, bool buffered) const
 {
-    // 先行閃避の取消規則。通常の開始条件とは別の窓を使う。
-    static constexpr std::pair<State, Gate> kCancelRules[] =
-    {
-        {State::AttackA, Gate::AnimationFinished}, {State::AttackB, Gate::AnimationFinished},
-        {State::RunTurn180, Gate::AnimationFinished},
-        {State::AttackARecovery, Gate::MovementUnlocked}, {State::AttackBRecovery, Gate::MovementUnlocked},
-        {State::AttackC, Gate::DurationElapsed},
-        {State::DashForward, Gate::DurationElapsed}, {State::DashBackward, Gate::DurationElapsed},
-    };
-    // 各行が「現在動作 → 要求動作 → 開放条件」。接地・入力有効性は TryStart が確認する。
-    static constexpr TransitionRule kEntryRules[] =
-    {
-        {State::Locomotion, State::CombatIdle, Gate::Always},
-        {State::CombatIdle, State::CombatIdle, Gate::Always},
-        {State::Locomotion, State::RunTurn180, Gate::RunTurn},
-        {State::CombatIdle, State::RunTurn180, Gate::RunTurn},
-        {State::Landing, State::RunTurn180, Gate::RunTurn},
-        {State::Locomotion, State::DashForward, Gate::Direction},
-        {State::CombatIdle, State::DashForward, Gate::Direction},
-        {State::Landing, State::DashForward, Gate::Direction},
-        {State::Locomotion, State::DashBackward, Gate::Always},
-        {State::CombatIdle, State::DashBackward, Gate::Always},
-        {State::Landing, State::DashBackward, Gate::Always},
-        {State::Locomotion, State::AttackA, Gate::Always},
-        {State::CombatIdle, State::AttackA, Gate::Always},
-        {State::Landing, State::AttackA, Gate::Always},
-        {State::AttackA, State::AttackARecovery, Gate::AnimationFinished},
-        {State::AttackB, State::AttackBRecovery, Gate::AnimationFinished},
-        {State::AttackA, State::AttackB, Gate::Combo},
-        {State::AttackARecovery, State::AttackB, Gate::Always},
-        {State::AttackB, State::AttackC, Gate::Combo},
-        {State::AttackBRecovery, State::AttackC, Gate::Always},
-    };
     if (buffered && IsDash(target))
     {
-        for (const auto& [from, gate] : kCancelRules) if (from == m_State && IsGateOpen(gate, direction)) return true;
+        switch (m_State)
+        {
+        case State::AttackA:
+        case State::AttackB:
+        case State::RunTurn180:
+            return m_Character.m_Animation.HasFinished();
+        case State::AttackARecovery:
+        case State::AttackBRecovery:
+            return !IsMovementLocked();
+        case State::AttackC:
+        case State::DashForward:
+        case State::DashBackward:
+            return GetActionElapsedSeconds() >= GetActionDurationSeconds();
+        default:
+            return false;
+        }
+    }
+
+    switch (target)
+    {
+    case State::CombatIdle:
+        return m_State == State::Locomotion || m_State == State::CombatIdle;
+    case State::RunTurn180:
+        return (m_State == State::Locomotion || m_State == State::CombatIdle || m_State == State::Landing) &&
+            CanStartRunTurn(direction);
+    case State::DashForward:
+        return (m_State == State::Locomotion || m_State == State::CombatIdle || m_State == State::Landing) &&
+            direction.x * direction.x + direction.z * direction.z > 1.0e-6f;
+    case State::DashBackward:
+        return m_State == State::Locomotion || m_State == State::CombatIdle || m_State == State::Landing;
+    case State::AttackA:
+        return CanStartAttackA();
+    case State::AttackARecovery:
+        return m_State == State::AttackA && m_Character.m_Animation.HasFinished();
+    case State::AttackBRecovery:
+        return m_State == State::AttackB && m_Character.m_Animation.HasFinished();
+    case State::AttackB:
+        return CanStartAttackB();
+    case State::AttackC:
+        return CanStartAttackC();
+    default:
         return false;
     }
-    for (const auto& rule : kEntryRules)
-        if (rule.From == m_State && rule.To == target && IsGateOpen(rule.Condition, direction)) return true;
-    return false;
 }
 
 LucianActionController::Result LucianActionController::TryStart(State action, const Vector3& direction)
@@ -269,38 +231,23 @@ void LucianActionController::UpdateCompletion(const Input& input)
         const auto result = TryStart(request.Target, request.Direction);
         if (result == Result::Started || result == Result::Pending) return;
     }
-    static constexpr TransitionRule kCompletionRules[] =
+    switch (m_State)
     {
-        {State::AttackA, State::AttackARecovery, Gate::AnimationFinished},
-        {State::AttackB, State::AttackBRecovery, Gate::AnimationFinished},
-        {State::AttackARecovery, State::Locomotion, Gate::RecoveryFinished},
-        {State::AttackBRecovery, State::Locomotion, Gate::RecoveryFinished},
-        {State::AttackC, State::Locomotion, Gate::DurationElapsed},
-        {State::DashForward, State::Locomotion, Gate::DurationElapsed},
-        {State::DashBackward, State::Locomotion, Gate::DurationElapsed},
-        {State::RunTurn180, State::Locomotion, Gate::AnimationFinished},
-    };
-    for (const auto& rule : kCompletionRules)
-    {
-        if (rule.From != m_State || !IsGateOpen(rule.Condition, input.Direction)) continue;
-        if (rule.To == State::Locomotion)
-        {
-            if (m_State == State::DashForward && m_DashCanStartRun &&
-                HasDirection(input.Direction) && !input.Walk)
-            {
-                m_IsRunning = true;
-                m_PreviousRunDirection = m_DashDirection;
-                m_RunDirectionMemorySeconds = m_Character.m_Actions.Run.DirectionMemorySeconds;
-            }
-            FinishAction();
-        }
-        else BeginAction(rule.To, Vector3::Zero, false);
-        return;
+    case State::AttackA: UpdateAttackA(); break;
+    case State::AttackARecovery: UpdateAttackARecovery(input); break;
+    case State::AttackB: UpdateAttackB(); break;
+    case State::AttackBRecovery: UpdateAttackBRecovery(input); break;
+    case State::AttackC: UpdateAttackC(); break;
+    case State::DashForward:
+    case State::DashBackward: UpdateDashCompletion(input); break;
+    case State::RunTurn180: UpdateRunTurnCompletion(); break;
+    default: break;
     }
 }
 
 void LucianActionController::OnDeath()
 {
+    ExitCurrentAction();
     m_Character.m_Animation.CancelEarlyTransition();
     m_State = State::Dead;
     m_IsRunning = false;
@@ -360,7 +307,7 @@ void LucianActionController::QueueBufferedAction(State target, const DirectX::Si
     case State::AttackC:
     {
         if (!m_Character.GetMovement().IsGrounded() || !IsAttack(m_State) || ResolveAttackTarget() != target) return;
-        const auto& settings = *GetAttackMovementSettings();
+        const auto& settings = *GetCurrentAttackSettings();
         const float remaining = (settings.ComboGate - m_Character.m_Animation.GetNormalizedTime()) *
             m_Character.m_Animation.GetDurationSeconds(GetActionAnimation(m_State));
         if (remaining <= 0.0f || remaining > settings.ComboInputLeadSeconds) return;
@@ -415,6 +362,8 @@ bool LucianActionController::BeginAction(State action, const DirectX::SimpleMath
 
 void LucianActionController::StartActionExecution(State action, const Vector3& direction)
 {
+    ExitCurrentAction();
+    m_ActionPlaybackId = m_Character.m_Animation.GetPlaybackId();
     m_PendingAction.reset();
     m_State = action;
     m_PreviousMoveDirection = Vector3::Zero;
@@ -431,75 +380,15 @@ void LucianActionController::StartActionExecution(State action, const Vector3& d
     horizontal.y = 0.0f;
     if (horizontal.LengthSquared() > 1.0e-6f) horizontal.Normalize();
     if (IsDash(action)) EnterDash(horizontal);
-    else if (IsAttack(action)) EnterAttack(horizontal);
-}
-
-// ===== 閃避: 開始方向と時間曲線 =====
-void LucianActionController::EnterDash(const Vector3& horizontal)
-{
-    if (m_State == State::DashForward)
-    {
-        m_DashDirection = horizontal;
-        auto rotation = m_Character.GetTransform().GetRotation();
-        rotation.y = std::atan2(-horizontal.x, -horizontal.z);
-        m_Character.GetTransform().SetRotation(rotation);
-    }
-    else
-        m_DashDirection = Vector3::TransformNormal(Vector3::Backward, Matrix::CreateRotationY(m_ActionStartYaw));
-}
-
-Vector3 LucianActionController::UpdateDash(float deltaTime)
-{
-    const auto& settings = *m_Character.m_Actions.Find(GetActionAnimation(m_State));
-    const float start = std::clamp(m_ActionElapsedSeconds, 0.0f, settings.DurationSeconds);
-    const float end = std::clamp(m_ActionElapsedSeconds + deltaTime, 0.0f, settings.DurationSeconds);
-    const auto displacement = m_DashDirection * DashSpeedAt((start + end) * 0.5f, settings) * (end - start);
-    m_ActionElapsedSeconds += deltaTime;
-    return displacement;
-}
-
-// ===== 攻撃 A/B/C: 入力方向の固定・前進・接続時の転向 =====
-void LucianActionController::EnterAttack(const Vector3& horizontal)
-{
-    m_AttackMoveDirection = m_State != State::AttackA && HasDirection(horizontal) ?
-        horizontal : Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(m_ActionStartYaw));
-    m_Character.SetMode(Mode::Combat);
-    m_Character.m_Sword.Attack();
-    if (m_State != State::AttackA && HasDirection(horizontal))
-    {
-        m_AttackTurnStartYaw = m_Character.GetTransform().GetRotation().y;
-        m_AttackTurnTargetYaw = m_AttackTurnStartYaw + std::remainder(
-            std::atan2(-horizontal.x, -horizontal.z) - m_AttackTurnStartYaw, DirectX::XM_2PI);
-        m_AttackTurnProgress = 0.0f;
-    }
-}
-
-Vector3 LucianActionController::UpdateAttack(float distance, float deltaTime)
-{
-    if ((m_State == State::AttackB || m_State == State::AttackC) && m_AttackTurnProgress < 1.0f)
-    {
-        const float seconds = GetAttackMovementSettings()->TurnSeconds;
-        m_AttackTurnProgress = seconds > 0.0f ? std::min(m_AttackTurnProgress + deltaTime / seconds, 1.0f) : 1.0f;
-        auto rotation = m_Character.GetTransform().GetRotation();
-        rotation.y = m_AttackTurnStartYaw + (m_AttackTurnTargetYaw - m_AttackTurnStartYaw) * m_AttackTurnProgress;
-        m_Character.GetTransform().SetRotation(rotation);
-    }
-    return m_AttackMoveDirection * distance;
-}
-
-// ===== 走行転向: 開始時の座標系で Root Motion を一度だけ適用する =====
-Vector3 LucianActionController::UpdateRunTurn(const Vector3& translation, float yaw)
-{
-    auto& transform = m_Character.GetTransform();
-    auto rotation = transform.GetRotation();
-    rotation.y += yaw;
-    transform.SetRotation(rotation);
-    return Vector3::TransformNormal(translation,
-        Matrix::CreateScale(transform.GetScale()) * Matrix::CreateRotationY(m_ActionStartYaw));
+    else if (action == State::AttackA) EnterAttackA();
+    else if (action == State::AttackB) EnterAttackB(horizontal);
+    else if (action == State::AttackC) EnterAttackC(horizontal);
+    if (IsAttack(action)) RestoreAttackHitboxWindow();
 }
 
 void LucianActionController::FinishAction()
 {
+    ExitCurrentAction();
     m_State = State::Locomotion;
     m_DashCanStartRun = false;
     m_PreviousMoveDirection = Vector3::Zero;
@@ -508,7 +397,7 @@ void LucianActionController::FinishAction()
     m_AttackTurnProgress = 1.0f;
 }
 
-const LucianActionSettings* LucianActionController::GetAttackMovementSettings() const
+const LucianActionSettings* LucianActionController::GetCurrentAttackSettings() const
 {
     switch (m_State)
     {
@@ -521,7 +410,7 @@ const LucianActionSettings* LucianActionController::GetAttackMovementSettings() 
 
 bool LucianActionController::IsAttackComboReady() const
 {
-    const auto* settings = GetAttackMovementSettings();
+    const auto* settings = GetCurrentAttackSettings();
     return settings && (settings->ComboGate >= 1.0f ? m_Character.m_Animation.HasFinished() :
         m_Character.m_Animation.GetNormalizedTime() >= settings->ComboGate);
 }
@@ -536,7 +425,7 @@ float LucianActionController::GetActionElapsedSeconds() const
 float LucianActionController::GetActionDurationSeconds() const
 {
     const auto animation = GetActionAnimation(m_State);
-    const float duration = m_Character.m_Actions.Find(animation)->DurationSeconds;
+    const float duration = m_Character.m_Actions.Find(m_State)->DurationSeconds;
     return IsDash(m_State) ? duration : std::min(m_Character.m_Animation.GetDurationSeconds(animation), duration);
 }
 
@@ -544,121 +433,8 @@ bool LucianActionController::IsMovementLocked() const
 {
     if (IsRecovery(m_State))
         return GetActionElapsedSeconds() < std::max(0.0f, GetActionDurationSeconds() -
-            m_Character.m_Actions.Find(GetActionAnimation(m_State))->MoveCancelTailSeconds);
+            m_Character.m_Actions.Find(m_State)->MoveCancelTailSeconds);
     return IsExclusive(m_State);
-}
-
-void LucianActionController::ApplyMovement(float deltaTime, const StageCollisionData& stageCollision,
-    const MovementInput& locomotionInput, float attackMoveDistance)
-{
-    using namespace DirectX::SimpleMath;
-    auto& movement = m_Character.GetMovement();
-    const auto& groundSpeed = locomotionInput.Walk ? m_Character.m_Actions.Walk :
-        locomotionInput.Run ? m_Character.m_Actions.Run : m_Character.m_Actions.Jog;
-    // 通常移動は V1 の固定速度と曲線旋回。空中には既存の速度上限を適用する。
-    const bool useAirSpeed = !movement.IsGrounded() || locomotionInput.JumpRequested;
-    const float speed = useAirSpeed ? std::min(groundSpeed.MaxSpeed, m_Character.m_Actions.AirIdle.MaxSpeed) :
-        groundSpeed.MaxSpeed;
-    const auto rootMotion = m_Character.m_Animation.ConsumeRootMotionDelta();
-    // 壁に阻まれた分は持ち越さず、今回のアニメーション区間の距離だけを渡す。
-    Vector3 displacement = m_AttackMoveDirection * attackMoveDistance;
-    if (m_State == State::RunTurn180) displacement = UpdateRunTurn(rootMotion.Translation, rootMotion.Yaw);
-    else if (IsDash(m_State)) displacement = UpdateDash(deltaTime);
-    else if (IsAttack(m_State)) displacement = UpdateAttack(attackMoveDistance, deltaTime);
-    else if (!locomotionInput.MovementLocked && locomotionInput.Moving)
-    {
-        Vector3 direction = locomotionInput.Direction;
-        direction.y = 0.0f;
-        direction.Normalize();
-        Vector3 rotation = m_Character.GetTransform().GetRotation();
-        const float targetYaw = std::atan2(-direction.x, -direction.z);
-        const float maxTurn = DirectX::XMConvertToRadians(groundSpeed.TurnDegreesPerSecond) * deltaTime;
-        float movementYaw = targetYaw;
-        float speedScale = 1.0f;
-        if (movement.IsGrounded() && HasDirection(m_PreviousMoveDirection))
-        {
-            const float previousYaw = std::atan2(-m_PreviousMoveDirection.x, -m_PreviousMoveDirection.z);
-            float turnDelta = std::remainder(targetYaw - previousYaw, DirectX::XM_2PI);
-            if (std::abs(std::abs(turnDelta) - DirectX::XM_PI) < 0.001f)
-                turnDelta = DirectX::XM_PI * m_LastTurnSign;
-            else if (std::abs(turnDelta) > 0.001f)
-                m_LastTurnSign = turnDelta > 0.0f ? 1.0f : -1.0f;
-            movementYaw = previousYaw + std::clamp(turnDelta, -maxTurn, maxTurn);
-            direction = Vector3(-std::sin(movementYaw), 0.0f, -std::cos(movementYaw));
-            const float turnAmount = std::min(std::abs(turnDelta) / DirectX::XM_PIDIV2, 1.0f);
-            speedScale = 1.0f - (1.0f - groundSpeed.MinimumTurnSpeedScale) * turnAmount;
-        }
-        float facingDelta = std::remainder(movementYaw - rotation.y, DirectX::XM_2PI);
-        if (std::abs(std::abs(facingDelta) - DirectX::XM_PI) < 0.001f)
-            facingDelta = DirectX::XM_PI * m_LastTurnSign;
-        rotation.y += std::clamp(facingDelta, -maxTurn * 2.0f, maxTurn * 2.0f);
-        m_Character.GetTransform().SetRotation(rotation);
-        displacement = direction * speed * speedScale * deltaTime;
-        m_PreviousMoveDirection = direction;
-    }
-    else m_PreviousMoveDirection = Vector3::Zero;
-    movement.Update(m_Character.GetTransform(), stageCollision, displacement,
-        locomotionInput.JumpRequested, deltaTime,
-        m_DoubleJumpRequested ? std::optional<float>(m_Character.m_Actions.DoubleJump.JumpVelocity) : std::nullopt);
-    m_DoubleJumpRequested = false;
-    if (movement.IsGrounded()) m_HasUsedDoubleJump = false;
-    if (movement.DidJumpThisFrame())
-        m_BufferedAction.reset();
-    else if (m_BufferedAction && m_BufferedAction->Target == State::JumpStart &&
-        movement.IsGrounded() && !locomotionInput.MovementLocked)
-    {
-        // 着地したフレームで初速だけ適用する。deltaTime を二度進めない。
-        movement.Update(m_Character.GetTransform(), stageCollision, Vector3::Zero, true, 0.0f);
-        if (movement.DidJumpThisFrame()) m_BufferedAction.reset();
-    }
-
-}
-
-void LucianActionController::UpdateLocomotionState(float deltaTime, const MovementInput& locomotionInput)
-{
-    auto& movement = m_Character.GetMovement();
-
-    if (IsExclusive(m_State))
-    {
-        m_CombatIdleSeconds = 0.0f;
-        if (movement.IsGrounded()) return;
-        FinishAction();
-    }
-    const Animation current = m_Character.m_Animation.GetState();
-    const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
-    Animation next = !locomotionInput.Moving ? idle : locomotionInput.Walk ? Animation::Walk :
-        locomotionInput.Run ? Animation::Run : Animation::Jog;
-    if (movement.DidJumpThisFrame()) next = Animation::JumpStart;
-    else if (!movement.IsGrounded())
-        next = current == Animation::JumpStart && !m_Character.m_Animation.HasFinished() ? Animation::JumpStart : Animation::AirIdle;
-    else if (movement.DidLandThisFrame()) next = Animation::Land;
-    else if (!locomotionInput.Moving && current == Animation::Land && !m_Character.m_Animation.HasFinished()) next = Animation::Land;
-    // 戦闘待機を連続して再生した時間だけを数え、走行・空中・着地中は収刀しない。
-    if (next == Animation::CombatIdle)
-    {
-        m_CombatIdleSeconds = current == Animation::CombatIdle ? m_CombatIdleSeconds + deltaTime : 0.0f;
-        if (m_CombatIdleSeconds >= m_Character.m_Actions.CombatIdle.TimeoutSeconds)
-        {
-            m_Character.SetMode(Mode::Normal);
-            next = Animation::Idle;
-        }
-    }
-    else
-        m_CombatIdleSeconds = 0.0f;
-    const bool animationStarted = m_Character.m_Animation.TransitionTo(next);
-    if (next == Animation::Run && locomotionInput.Moving && movement.IsGrounded())
-    {
-        m_PreviousRunDirection = m_PreviousMoveDirection;
-        m_PreviousRunDirection.Normalize();
-        m_RunDirectionMemorySeconds = m_Character.m_Actions.Run.DirectionMemorySeconds;
-    }
-    else if (!movement.IsGrounded()) m_RunDirectionMemorySeconds = 0.0f;
-    // 待機と移動・ジャンプを記録する。CombatIdle は移動を妨げない。
-    const bool playingDoubleJump = m_State == State::DoubleJump && next == Animation::JumpStart;
-    if (animationStarted && !playingDoubleJump)
-        m_State = next == Animation::JumpStart ? State::JumpStart : next == Animation::AirIdle ?
-            State::Airborne : next == Animation::Land ? State::Landing : next == Animation::CombatIdle ?
-            State::CombatIdle : State::Locomotion;
 }
 
 void LucianActionController::UpdateEarlyTransition(const Input& input)
@@ -694,13 +470,14 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
 // 動作終了 → 必要な事前サンプリング → 移動 → 通常状態 → 残りのサンプリング。
 void LucianActionController::Update(const Input& input, const StageCollisionData& collision, float deltaTime)
 {
+    m_Character.m_Animation.BeginFrame();
     UpdatePendingAction();
     UpdateCompletion(input);
     auto& animation = m_Character.m_Animation;
     auto& transform = m_Character.GetTransform();
     const bool wasTurning = animation.GetState() == Animation::RunTurn180;
     const auto worldBeforeMovement = wasTurning ? transform.GetWorldMatrix() : Matrix::Identity;
-    const auto* attack = GetAttackMovementSettings();
+    const auto* attack = GetCurrentAttackSettings();
     const bool sampleBeforeMovement = m_State == State::RunTurn180 || (attack && attack->ForwardDistance > 0.0f);
     const float previousTime = animation.GetNormalizedTime();
     if (sampleBeforeMovement) animation.Update(deltaTime);

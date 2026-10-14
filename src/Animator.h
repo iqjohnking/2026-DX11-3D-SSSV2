@@ -2,7 +2,9 @@
 
 #include <functional>
 #include <memory>
+#include <span>
 #include "AnimationClip.h"
+#include "AnimationPlaybackEvent.h"
 #include "Skeleton.h"
 #include "SkinningConstants.h"
 
@@ -13,10 +15,11 @@ public:
     enum class BlendCurve { Linear, SmoothStep };
     bool Initialize(const Skeleton& skeleton);
     void Play(std::shared_ptr<const AnimationClip> clip, bool loop = true, float speed = 1.0f,
-        float startNormalizedTime = 0.0f);
+        float startNormalizedTime = 0.0f, std::span<const AnimationEventMarker> events = {});
     void BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSeconds,
                  bool loop = true, float speed = 1.0f, bool freezeSourcePose = false,
-                 BlendCurve curve = BlendCurve::Linear, float targetStartNormalizedTime = 0.0f);
+                 BlendCurve curve = BlendCurve::Linear, float targetStartNormalizedTime = 0.0f,
+                 std::span<const AnimationEventMarker> events = {});
     void Update(float deltaTime);
     void SetPlaybackSettings(bool loop, float speed);
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
@@ -33,8 +36,12 @@ public:
     float GetBlendProgress() const;
     float GetBlendWeight() const;
     bool IsPlaybackFinished() const;
+    AnimationPlaybackId GetPlaybackId() const { return m_PlaybackId; }
+    std::span<const AnimationPlaybackEvent> GetTriggeredEvents() const { return m_TriggeredEvents; }
 private:
     void RebuildPoseMatrices();
+    void BeginEventPlayback(std::span<const AnimationEventMarker> events);
+    void CollectEvents(double advanceTicks);
     // 所有者はモデルの shared_ptr を Animator より長く保持する。
     const Skeleton* m_Skeleton = nullptr;
     std::shared_ptr<const AnimationClip> m_Clip;
@@ -42,6 +49,11 @@ private:
     double m_Time = 0.0;
     float m_Speed = 1.0f;
     bool m_Loop = true;
+    AnimationPlaybackId m_PlaybackId = 0;
+    std::vector<AnimationEventMarker> m_EventMarkers;
+    std::vector<AnimationPlaybackEvent> m_TriggeredEvents;
+    bool m_IncludeStartEvents = false;
+    bool m_FinishedEventSent = false;
     std::shared_ptr<const AnimationClip> m_SourceClip;
     std::vector<DirectX::SimpleMath::Matrix> m_SourceLocals;
     std::vector<DirectX::SimpleMath::Matrix> m_SourceModelPose;

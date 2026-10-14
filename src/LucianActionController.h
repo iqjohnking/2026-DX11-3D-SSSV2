@@ -3,6 +3,7 @@
 #include <optional>
 #include <SimpleMath.h>
 #include "LucianActionSettings.h"
+#include "AnimationPlaybackEvent.h"
 
 class LucianCharacter;
 struct StageCollisionData;
@@ -11,13 +12,7 @@ struct StageCollisionData;
 class LucianActionController final
 {
 public:
-    enum class State
-    {
-        Locomotion, CombatIdle, RunTurn180, DashForward, DashBackward,
-        AttackA, AttackARecovery, AttackB, AttackBRecovery, AttackC,
-        HeavyAttackCharge, HeavyAttack, JumpStart, Airborne, Landing, DoubleJump,
-        PodGrab, PodHold, PodRelease, SelfDestruct, Dead,
-    };
+    using State = LucianActionState;
     enum class Result { Rejected, NotImplemented, Started, Pending };
     struct Input
     {
@@ -44,10 +39,15 @@ public:
     // 入力処理と移動を分け、間にキャラクター側の並行操作を実行する。
     void HandleInput(const Input& input, float deltaTime);
     void Update(const Input& input, const StageCollisionData& collision, float deltaTime);
+    void OnAnimationEvent(const AnimationPlaybackEvent& event);
 
 private:
-    enum class Gate { Always, Direction, RunTurn, Combo, AnimationFinished, DurationElapsed, MovementUnlocked, RecoveryFinished };
-    struct TransitionRule { State From; State To; Gate Condition; };
+    static bool IsDash(State state) { return state == State::DashForward || state == State::DashBackward; }
+    static bool IsRecovery(State state) { return state == State::AttackARecovery || state == State::AttackBRecovery; }
+    static bool IsAttack(State state) { return state == State::AttackA || state == State::AttackB || state == State::AttackC; }
+    static bool IsExclusive(State state) { return IsDash(state) || IsRecovery(state) || IsAttack(state) || state == State::RunTurn180; }
+    enum class StartPriority { Completion, Attack, Turn, Dodge };
+    static StartPriority GetStartPriority(State state);
     enum class BufferPriority { Jump, Attack, Dodge };
     struct BufferedAction
     {
@@ -74,7 +74,7 @@ private:
         bool JumpRequested;
     };
 
-    bool IsGateOpen(Gate gate, const DirectX::SimpleMath::Vector3& direction) const;
+    bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
     bool CanTransition(State target, const DirectX::SimpleMath::Vector3& direction, bool buffered = false) const;
     std::optional<State> ResolveAttackTarget() const;
     bool BeginAction(State action, const DirectX::SimpleMath::Vector3& direction, bool requiresInput = true);
@@ -83,19 +83,37 @@ private:
     void CancelPendingAction();
     void EnterDash(const DirectX::SimpleMath::Vector3& direction);
     DirectX::SimpleMath::Vector3 UpdateDash(float deltaTime);
-    void EnterAttack(const DirectX::SimpleMath::Vector3& direction);
+    bool CanStartAttackA() const;
+    bool CanStartAttackB() const;
+    bool CanStartAttackC() const;
+    void EnterAttackA();
+    void EnterAttackB(const DirectX::SimpleMath::Vector3& direction);
+    void EnterAttackC(const DirectX::SimpleMath::Vector3& direction);
     DirectX::SimpleMath::Vector3 UpdateAttack(float distance, float deltaTime);
     DirectX::SimpleMath::Vector3 UpdateRunTurn(const DirectX::SimpleMath::Vector3& translation, float yaw);
     void FinishAction();
     void QueueBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction);
     bool TryConsumeBufferedAction();
     void UpdateCompletion(const Input& input);
+    void UpdateAttackA();
+    void UpdateAttackARecovery(const Input& input);
+    void UpdateAttackB();
+    void UpdateAttackBRecovery(const Input& input);
+    void UpdateAttackC();
+    void UpdateDashCompletion(const Input& input);
+    void UpdateRunTurnCompletion();
+    void HandleAttackAEvent(const AnimationPlaybackEvent& event);
+    void HandleAttackBEvent(const AnimationPlaybackEvent& event);
+    void HandleAttackCEvent(const AnimationPlaybackEvent& event);
+    void HandleSwordAttackEvent(const AnimationPlaybackEvent& event, const LucianActionSettings& settings);
+    void RestoreAttackHitboxWindow();
+    void ExitCurrentAction();
     // 入力または自然終了から次の表示候補を求める。動作の開始条件は変更しない。
     void UpdateEarlyTransition(const Input& input);
     bool IsMovementLocked() const;
     float GetActionElapsedSeconds() const;
     float GetActionDurationSeconds() const;
-    const LucianActionSettings* GetAttackMovementSettings() const;
+    const LucianActionSettings* GetCurrentAttackSettings() const;
     bool IsAttackComboReady() const;
     void ApplyMovement(float deltaTime, const StageCollisionData& collision,
         const MovementInput& input, float attackMoveDistance);
@@ -106,6 +124,7 @@ private:
     State m_State = State::Locomotion;
     std::optional<BufferedAction> m_BufferedAction;
     std::optional<PendingAction> m_PendingAction;
+    AnimationPlaybackId m_ActionPlaybackId = 0;
     float m_CombatIdleSeconds = 0.0f;
     float m_ActionElapsedSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 m_DashDirection{};

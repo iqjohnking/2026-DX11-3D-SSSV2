@@ -5,7 +5,7 @@
 #include <string>
 #include "Animator.h"
 #include "FootIK.h"
-#include "LucianActionSettings.h"
+#include "LucianAnimationSettings.h"
 #include "LucianAnimationTransitions.h"
 
 class Transform;
@@ -25,16 +25,18 @@ public:
     };
 
     // skeleton は共有モデルが所有し、このコントローラーより長く生存する。
-    // actions は所有者が保持し、このコントローラーより長く生存する。
-    bool Initialize(const std::string& modelPath, const Skeleton& skeleton, const LucianActions& actions, std::string& error);
+    // animations は所有者が保持し、このコントローラーより長く生存する。
+    bool Initialize(const std::string& modelPath, const Skeleton& skeleton, const LucianAnimations& animations, std::string& error);
     void RefreshPlaybackSettings();
     void Update(float deltaTime);
-    // RunTurn180 の水平移動・旋回を一度だけ消費する。イベント走査は予約口。
+    // RunTurn180 の水平移動・旋回を一度だけ消費する。
     RootMotionDelta ConsumeRootMotionDelta();
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision);
-    std::span<const AnimationEvent> GetTriggeredEvents() const;
+    void BeginFrame() { m_TriggeredEvents.clear(); }
+    std::span<const AnimationPlaybackEvent> GetTriggeredEvents() const { return m_TriggeredEvents; }
+    AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
     // 同じ状態への要求では再生を巻き戻さない。再開には PlayStateImmediately を使う。
     // true は開始済み。false の待機要求は GetPendingState で確認する。
     bool TransitionTo(State state);
@@ -88,7 +90,8 @@ private:
     State m_TransitionSource = State::Idle;
     bool m_Previewing = false;
     std::array<std::shared_ptr<const AnimationClip>, kStateCount> m_Clips;
-    const LucianActions* m_Actions = nullptr;
+    const LucianAnimations* m_Animations = nullptr;
+    std::vector<AnimationPlaybackEvent> m_TriggeredEvents;
     Animator m_Animator;
     // 先行表示が必要な間だけ CPU 姿勢を別再生する。資源は元 Animator と共有する。
     std::optional<Animator> m_DisplayAnimator;

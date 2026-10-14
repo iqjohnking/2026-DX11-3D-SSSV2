@@ -195,7 +195,18 @@ namespace
         else if (settings.StartMode == AnimationTransitionStartMode::AfterExitTime)
             ImGui::TextWrapped("Wait for exit: an already allowed transition waits for this source progress.");
         ImGui::TextDisabled("Source exit: %.3f seconds", animation.GetDurationSeconds(s_Editor.From) * settings.ExitTimeStart);
-        const auto* sourceAction = character.GetActions().Find(s_Editor.From);
+        const LucianActionSettings* sourceAction = nullptr;
+        // 表示状態から動作の上限時間を調べるのは、編集画面の説明だけに使う。
+        const auto& actions = character.GetActions();
+        switch (s_Editor.From)
+        {
+        case State::DashForward: sourceAction = &actions.DashForward; break;
+        case State::DashBackward: sourceAction = &actions.DashBackward; break;
+        case State::AttackARecovery: sourceAction = &actions.AttackARecovery; break;
+        case State::AttackBRecovery: sourceAction = &actions.AttackBRecovery; break;
+        case State::AttackC: sourceAction = &actions.AttackC; break;
+        default: break;
+        }
         if (sourceAction && sourceAction->DurationSeconds > 0.0f)
             ImGui::TextWrapped("Action duration limit: %.3f s. Exit Time uses the full clip; choose a time before the action ends for an early blend.",
                 sourceAction->DurationSeconds);

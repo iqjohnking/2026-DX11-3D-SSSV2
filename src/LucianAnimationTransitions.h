@@ -4,7 +4,7 @@
 #include <optional>
 #include <string>
 #include "Animator.h"
-#include "LucianActionSettings.h"
+#include "LucianAnimationSettings.h"
 
 enum class AnimationTransitionStartMode { Immediate, AfterExitTime, EarlyExitTime };
 

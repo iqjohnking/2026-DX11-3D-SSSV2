@@ -22,6 +22,8 @@ public:
     const LucianActions& GetActions() const { return m_Actions; }
     // 無効な値は反映しない。読み込み済みの素材ファイルを変える場合は再初期化が必要。
     bool SetActions(const LucianActions& actions);
+    const LucianAnimations& GetAnimations() const { return m_Animations; }
+    bool SetAnimations(const LucianAnimations& animations);
     // モードは行動・アニメーションから独立し、刀の位置と接地時の待機を決める。
     enum class Mode { Normal, Combat };
     Mode GetMode() const { return m_Mode; }
@@ -92,8 +94,10 @@ private:
     CollisionSystem& m_Collision;
     ColliderId m_BodyColliderId = 0;
     ColliderId m_SwordColliderId = 0;
-    // AnimationController はこのデータを借用するので、先に宣言して寿命を保つ。
+    // 動作の調整値と、素材・表示・イベント位置の調整値を別々に所有する。
     LucianActions m_Actions;
+    // AnimationController の借用元。コントローラーより長く生存する。
+    LucianAnimations m_Animations;
     Mode m_Mode = Mode::Normal;
     LucianActionController m_ActionController;
     std::uint64_t m_LockOnTargetId = 0;

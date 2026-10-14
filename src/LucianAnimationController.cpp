@@ -38,14 +38,14 @@ namespace
     }
 }
 
-bool LucianAnimationController::Initialize(const std::string& modelPath, const Skeleton& skeleton, const LucianActions& actions, std::string& error)
+bool LucianAnimationController::Initialize(const std::string& modelPath, const Skeleton& skeleton, const LucianAnimations& animations, std::string& error)
 {
     error.clear();
     std::array<std::shared_ptr<const AnimationClip>, kStateCount> clips;
     const auto resources = ResourceManager::GetInstance();
     for (std::size_t i = 0; i < kStateCount; ++i)
     {
-        const std::string path = std::string("assets/model/DrHeart_Lucian_SF/") + actions.Find(static_cast<State>(i))->AnimationFile;
+        const std::string path = std::string("assets/model/DrHeart_Lucian_SF/") + animations.Find(static_cast<State>(i))->AnimationFile;
         clips[i] = resources->LoadAnimationClip(modelPath, path, error);
         if (!clips[i])
         {
@@ -70,7 +70,7 @@ bool LucianAnimationController::Initialize(const std::string& modelPath, const S
         return false;
     }
     m_Clips = std::move(clips);
-    m_Actions = &actions;
+    m_Animations = &animations;
     m_Previewing = false;
     m_Transitions.ResetAll();
     std::string settingsPath, settingsError;
@@ -83,7 +83,7 @@ bool LucianAnimationController::Initialize(const std::string& modelPath, const S
 
 void LucianAnimationController::Update(float deltaTime)
 {
-    if (!m_Actions) return;
+    if (!m_Animations) return;
     if (m_Previewing) TryStartPendingTransition();
     if (m_Pending)
     {
@@ -102,6 +102,11 @@ void LucianAnimationController::Update(float deltaTime)
         m_RootMotionInitialized = true;
     }
     m_Animator.Update(deltaTime);
+    if (!m_Previewing)
+    {
+        const auto events = m_Animator.GetTriggeredEvents();
+        m_TriggeredEvents.insert(m_TriggeredEvents.end(), events.begin(), events.end());
+    }
     m_RootMotionDelta = {};
     if (usesRootMotion)
     {
@@ -142,10 +147,10 @@ void LucianAnimationController::CorrectPose(Animator& animator, State state)
             pose[m_RootMotionNodeIndex] = correctedRoot * parentModel.Invert();
         });
     }
-    else if (m_Actions->Find(state)->ModelYawOffsetDegrees != 0.0f)
+    else if (m_Animations->Find(state)->ModelYawOffsetDegrees != 0.0f)
     {
         // この素材の 90 度の向き補正はモデル空間で行い、Actor の向きは変更しない。
-        const Matrix correction = Matrix::CreateRotationY(DirectX::XMConvertToRadians(m_Actions->Find(state)->ModelYawOffsetDegrees) * animator.GetBlendWeight());
+        const Matrix correction = Matrix::CreateRotationY(DirectX::XMConvertToRadians(m_Animations->Find(state)->ModelYawOffsetDegrees) * animator.GetBlendWeight());
         animator.ModifyLocalPose([&](const Skeleton& skeleton, std::vector<Matrix>& pose)
         {
             const Matrix localCorrection = skeleton.RootInverse * correction * skeleton.RootInverse.Invert();
@@ -182,9 +187,9 @@ void LucianAnimationController::ApplyFootIK(bool isGrounded, const Transform& tr
     const StageCollisionData& stageCollision)
 {
     const State displayState = GetDisplayState();
-    if (!isGrounded || !m_FootIK.IsInitialized() || !m_Actions || !m_Actions->Find(displayState)->FootIKEnabled) return;
+    if (!isGrounded || !m_FootIK.IsInitialized() || !m_Animations || !m_Animations->Find(displayState)->FootIKEnabled) return;
     const auto actorWorld = transform.GetWorldMatrix();
-    const float downwardReach = m_Actions->Find(displayState)->FootIKDownwardReach;
+    const float downwardReach = m_Animations->Find(displayState)->FootIKDownwardReach;
     GetPoseAnimator().ModifyLocalPose([&](const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& localPose)
     {
@@ -192,15 +197,9 @@ void LucianAnimationController::ApplyFootIK(bool isGrounded, const Transform& tr
     });
 }
 
-std::span<const AnimationEvent> LucianAnimationController::GetTriggeredEvents() const
-{
-    // 未実装。Animator が今回通過したイベントだけを列挙する。音声再生は本体が担当する。
-    return {};
-}
-
 void LucianAnimationController::RefreshPlaybackSettings()
 {
-    if (!m_Actions) return;
+    if (!m_Animations) return;
     m_Animator.SetPlaybackSettings(GetLooping(m_State), GetPlaybackSpeed(m_State));
     if (m_DisplayAnimator) m_DisplayAnimator->SetPlaybackSettings(GetLooping(m_DisplayState), GetPlaybackSpeed(m_DisplayState));
 }
@@ -221,7 +220,7 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
     if (m_DisplayAnimator && m_DisplayState == *next) return;
     const State source = GetDisplayState();
     if (!m_DisplayAnimator) m_DisplayAnimator = m_Animator;
-    const bool freezeSource = source == State::RunTurn180 || m_Actions->Find(source)->ModelYawOffsetDegrees != 0.0f;
+    const bool freezeSource = source == State::RunTurn180 || m_Animations->Find(source)->ModelYawOffsetDegrees != 0.0f;
     m_DisplayAnimator->BlendTo(GetClip(*next), settings.BlendSeconds, GetLooping(*next), GetPlaybackSpeed(*next),
         freezeSource || settings.PreserveCurrentPose, settings.Curve, settings.TargetStartNormalizedTime);
     m_TransitionSource = source;
@@ -256,7 +255,7 @@ AnimationTransitionSettings LucianAnimationController::GetTransitionSettings(Sta
 {
     if (const auto settings = m_Transitions.Find(from, to)) return *settings;
     AnimationTransitionSettings settings;
-    if (m_Actions && IsValid(to)) settings.BlendSeconds = m_Actions->Find(to)->BlendSeconds;
+    if (m_Animations && IsValid(to)) settings.BlendSeconds = m_Animations->Find(to)->BlendSeconds;
     return settings;
 }
 
@@ -292,7 +291,7 @@ void LucianAnimationController::BeginTransition(State state, const AnimationTran
     // 先行表示した目標へ正式に移る際は、表示を巻き戻さない。
     if (m_DisplayAnimator && m_DisplayState != state)
     {
-        const bool freezeDisplaySource = source == State::RunTurn180 || m_Actions->Find(source)->ModelYawOffsetDegrees != 0.0f;
+        const bool freezeDisplaySource = source == State::RunTurn180 || m_Animations->Find(source)->ModelYawOffsetDegrees != 0.0f;
         m_DisplayAnimator->BlendTo(GetClip(state), settings.BlendSeconds, GetLooping(state), GetPlaybackSpeed(state),
             freezeDisplaySource || settings.PreserveCurrentPose, settings.Curve, settings.TargetStartNormalizedTime);
         m_TransitionSource = source;
@@ -301,9 +300,9 @@ void LucianAnimationController::BeginTransition(State state, const AnimationTran
     }
     if (!m_DisplayAnimator) m_TransitionSource = source;
     // 補正済みの姿勢を混合元に固定し、元クリップの Root Motion を再サンプリングしない。
-    const bool freezeSourcePose = m_State == State::RunTurn180 || m_Actions->Find(m_State)->ModelYawOffsetDegrees != 0.0f;
+    const bool freezeSourcePose = m_State == State::RunTurn180 || m_Animations->Find(m_State)->ModelYawOffsetDegrees != 0.0f;
     m_Animator.BlendTo(GetClip(state), settings.BlendSeconds, GetLooping(state), GetPlaybackSpeed(state),
-        freezeSourcePose || settings.PreserveCurrentPose, settings.Curve, settings.TargetStartNormalizedTime);
+        freezeSourcePose || settings.PreserveCurrentPose, settings.Curve, settings.TargetStartNormalizedTime, m_Animations->Find(state)->Events);
     m_State = state;
     ResetRootMotion();
 }
@@ -313,7 +312,7 @@ bool LucianAnimationController::PlayStateImmediately(State state)
     if (!HasState(state)) return false;
     CancelPendingTransition();
     m_DisplayAnimator.reset();
-    m_Animator.Play(GetClip(state), GetLooping(state), GetPlaybackSpeed(state));
+    m_Animator.Play(GetClip(state), GetLooping(state), GetPlaybackSpeed(state), 0.0f, m_Animations->Find(state)->Events);
     m_State = state;
     ResetRootMotion();
     return true;
@@ -337,7 +336,7 @@ void LucianAnimationController::SeekPreview(float normalizedTime)
     if (!m_Previewing || !std::isfinite(normalizedTime)) return;
     CancelPendingTransition();
     m_DisplayAnimator.reset();
-    m_Animator.Play(GetClip(m_State), GetLooping(m_State), GetPlaybackSpeed(m_State), normalizedTime);
+    m_Animator.Play(GetClip(m_State), GetLooping(m_State), GetPlaybackSpeed(m_State), normalizedTime, m_Animations->Find(m_State)->Events);
     ResetRootMotion();
     Update(0.0f);
 }
@@ -359,13 +358,13 @@ const char* LucianAnimationController::GetStateName(State state)
 
 bool LucianAnimationController::GetLooping(State state) const
 {
-    const auto* settings = m_Actions ? m_Actions->Find(state) : nullptr;
+    const auto* settings = m_Animations ? m_Animations->Find(state) : nullptr;
     return settings && settings->Loop;
 }
 
 float LucianAnimationController::GetPlaybackSpeed(State state) const
 {
-    const auto* settings = m_Actions ? m_Actions->Find(state) : nullptr;
+    const auto* settings = m_Animations ? m_Animations->Find(state) : nullptr;
     return settings ? settings->PlaybackSpeed : 1.0f;
 }
 
