@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <optional>
 #include "CollisionGeometry.h"
 #include "StageCollisionData.h"
 
@@ -19,10 +20,14 @@ public:
     bool SetSettings(const Settings& settings);
     void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
     void Update(Transform& transform, const StageCollisionData& collision,
-        const Vector3& horizontalDisplacement, bool jumpRequested, float deltaTime);
+        const Vector3& horizontalDisplacement, bool jumpRequested, float deltaTime,
+        std::optional<float> airJumpVelocity = std::nullopt);
     bool IsGrounded() const { return m_IsGrounded; }
     bool DidLandThisFrame() const { return m_LandedThisFrame; }
     bool DidJumpThisFrame() const { return m_JumpedThisFrame; }
+    bool DidDoubleJumpThisFrame() const { return m_DoubleJumpedThisFrame; }
+    // 移動前の足元。二段ジャンプの演出を、その場に残すために使う。
+    const Vector3& GetJumpStartPosition() const { return m_JumpStartPosition; }
     float GetVerticalVelocity() const { return m_VerticalVelocity; }
     const BoundingCapsule& GetCapsule() const { return m_Capsule; }
 
@@ -35,5 +40,7 @@ private:
     bool m_IsGrounded = false;
     bool m_LandedThisFrame = false;
     bool m_JumpedThisFrame = false;
+    bool m_DoubleJumpedThisFrame = false;
+    Vector3 m_JumpStartPosition{};
     bool m_HasPhysicsFrame = false;
 };

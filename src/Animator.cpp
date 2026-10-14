@@ -52,7 +52,7 @@ bool Animator::Initialize(const Skeleton& skeleton)
     return true;
 }
 
-void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float speed)
+void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float speed, float startNormalizedTime)
 {
     m_Clip = std::move(clip);
     m_SourceClip.reset();
@@ -62,16 +62,17 @@ void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float 
     m_Time = 0.0;
     m_Loop = loop;
     m_Speed = std::isfinite(speed) ? std::max(speed, 0.0f) : 0.0f;
+    if (m_Clip && std::isfinite(startNormalizedTime)) m_Time = m_Clip->Duration * std::clamp(startNormalizedTime, 0.0f, 1.0f);
     Update(0.0f);
 }
 
 void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSeconds, bool loop, float speed,
-    bool freezeSourcePose)
+    bool freezeSourcePose, BlendCurve curve, float targetStartNormalizedTime)
 {
     if (!m_Skeleton) return;
     if (!m_Clip || !clip || !std::isfinite(blendSeconds) || blendSeconds <= 0.0f)
     {
-        Play(std::move(clip), loop, speed);
+        Play(std::move(clip), loop, speed, targetStartNormalizedTime);
         return;
     }
     // 混合を割り込む場合は、現在見えている姿勢を始点として保持する。
@@ -97,6 +98,8 @@ void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSec
     m_Loop = loop;
     m_BlendTime = 0.0f;
     m_BlendDuration = blendSeconds;
+    m_BlendCurve = curve;
+    if (std::isfinite(targetStartNormalizedTime)) m_Time = m_Clip->Duration * std::clamp(targetStartNormalizedTime, 0.0f, 1.0f);
     Update(0.0f);
 }
 
@@ -130,6 +133,12 @@ float Animator::GetBlendProgress() const
     return IsBlending() ? std::clamp(m_BlendTime / m_BlendDuration, 0.0f, 1.0f) : 1.0f;
 }
 
+float Animator::GetBlendWeight() const
+{
+    const float progress = GetBlendProgress();
+    return m_BlendCurve == BlendCurve::SmoothStep ? progress * progress * (3.0f - 2.0f * progress) : progress;
+}
+
 bool Animator::IsPlaybackFinished() const
 {
     return m_Clip && !m_Loop && !IsBlending() && m_Time >= m_Clip->Duration;
@@ -154,7 +163,7 @@ void Animator::Update(float deltaTime)
             m_SourceClip->SampleLocalMatrices(m_SourceTime, m_FallbackLocals, m_SourceLocals);
         }
         m_BlendTime = std::min(m_BlendTime + safeDeltaTime, m_BlendDuration);
-        const float weight = GetBlendProgress();
+        const float weight = GetBlendWeight();
         if (weight < 1.0f)
         {
             if (m_SourceModelPose.empty())

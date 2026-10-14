@@ -563,10 +563,12 @@ bool CharacterMovementComponent::SetSettings(const Settings& settings)
 }
 
 void CharacterMovementComponent::Update(Transform& transform, const StageCollisionData& collision,
-    const Vector3& horizontalDisplacement, bool jumpRequested, float deltaTime)
+    const Vector3& horizontalDisplacement, bool jumpRequested, float deltaTime,
+    std::optional<float> airJumpVelocity)
 {
     m_LandedThisFrame = false;
     m_JumpedThisFrame = false;
+    m_DoubleJumpedThisFrame = false;
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f)
         return;
     MovementStep step{transform.GetPosition(), transform.GetScale(), m_LocalBounds, collision,
@@ -581,6 +583,15 @@ void CharacterMovementComponent::Update(Transform& transform, const StageCollisi
         step.m_IsGrounded = false;
         m_JumpedThisFrame = true;
     }
+    else if (!wasGrounded && airJumpVelocity && std::isfinite(*airJumpVelocity) && *airJumpVelocity > 0.0f)
+    {
+        // 二段ジャンプは現在の上下速度を初速へ置き換える。回数制限は動作側が判断する。
+        step.m_VerticalVelocity = *airJumpVelocity;
+        m_JumpedThisFrame = true;
+        m_DoubleJumpedThisFrame = true;
+    }
+    if (m_JumpedThisFrame)
+        m_JumpStartPosition = step.m_Position;
     if (deltaTime > 0.0f)
     {
         // 大きなフレーム時間でも壁・天井を抜けないよう、物理だけを小分けにする。

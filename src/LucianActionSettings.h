@@ -27,6 +27,9 @@ struct LucianActionSettings
     float Acceleration = 0.0f;
     float Deceleration = 0.0f;
     float TurnDegreesPerSecond = 720.0f;
+    // V1 の曲線旋回時の最低速度比。
+    float MinimumTurnSpeedScale = 0.35f;
+    // 閃避の実行時間。攻撃 C と収刀はクリップの長さを上限にする。
     float DurationSeconds = 0.0f;
     float AccelerationSeconds = 0.0f;
     float DecelerationSeconds = 0.0f;
@@ -34,13 +37,13 @@ struct LucianActionSettings
     float ForwardDistance = 0.0f;
     float MoveStartNormalizedTime = 0.2f;
     float MoveEndNormalizedTime = 0.5f;
+
     float TimeoutSeconds = 0.0f;
     float DirectionMemorySeconds = 0.0f;
     float DirectionDot = -0.5f;
     float TurnSeconds = 0.12f;
     float ComboInputLeadSeconds = 0.12f;
     float ComboGate = 1.0f;
-    float MaxSeconds = 0.0f;
     float MoveCancelTailSeconds = 0.0f;
     float JumpVelocity = 8.5f;
     // 秒数で失効する先行入力。0 は無効。攻撃は ComboInputLeadSeconds を使う。
@@ -60,6 +63,7 @@ struct LucianActions
     {
         .AnimationFile = "DX11_Lucian_SF_Sword_Idle_Anim.fbx",
         .Loop = true,
+        .BlendSeconds = 0.15f,
         .FootIKDownwardReach = 0.75f,
         .TimeoutSeconds = 3.0f,
     };
@@ -72,6 +76,7 @@ struct LucianActions
         .MaxSpeed = 3.0f,
         .Acceleration = 9.0f,
         .TurnDegreesPerSecond = 1080.0f,
+        .MinimumTurnSpeedScale = 0.25f,
     };
     LucianActionSettings Jog =
     {
@@ -87,6 +92,7 @@ struct LucianActions
         .Loop = true,
         .StartSpeed = 9.0f,
         .MaxSpeed = 9.0f,
+        .MinimumTurnSpeedScale = 0.5f,
         .DirectionMemorySeconds = 0.25f,
     };
     LucianActionSettings RunTurn180 =
@@ -119,28 +125,39 @@ struct LucianActions
     LucianActionSettings AttackA =
     {
         .AnimationFile = "DX11_Lucian_SF_Sword_Regular_A_Anim.fbx",
+        .ForwardDistance = 1.2f,
+        .MoveStartNormalizedTime = 0.1f,
+        .MoveEndNormalizedTime = 0.3f,
     };
     LucianActionSettings AttackARecovery =
     {
         .AnimationFile = "DX11_Lucian_SF_Sword_Regular_A_Rec_Anim.fbx",
-        .MaxSeconds = 0.5f,
+        .DurationSeconds = 0.5f,
         .MoveCancelTailSeconds = 0.1f,
     };
     LucianActionSettings AttackB =
     {
         .AnimationFile = "DX11_Lucian_SF_Sword_Regular_B_Anim.fbx",
+        .ForwardDistance = 1.0f,
+        .MoveStartNormalizedTime = 0.1f,
+        .MoveEndNormalizedTime = 0.3f,
         .ComboGate = 0.8f,
     };
     LucianActionSettings AttackBRecovery =
     {
         .AnimationFile = "DX11_Lucian_SF_Sword_Regular_B_Rec_Anim.fbx",
-        .MaxSeconds = 0.5f,
+        .DurationSeconds = 0.8f,
         .MoveCancelTailSeconds = 0.1f,
     };
     LucianActionSettings AttackC =
     {
         .AnimationFile = "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx",
-        .MaxSeconds = 1.5f,
+        .PlaybackSpeed = 1.2f,
+        .DurationSeconds = 1.5f,
+        .ForwardDistance = 2.0f,
+        .MoveStartNormalizedTime = 0.1f,
+        .MoveEndNormalizedTime = 0.3f,
+
     };
     LucianActionSettings JumpStart =
     {
@@ -159,10 +176,12 @@ struct LucianActions
         .AnimationFile = "DX11_Lucian_SF_NinjaJump_Land_Anim.fbx",
     };
 
+    // 二段ジャンプは JumpStart の素材と再生設定を共有し、初速だけ独立して調整する。
+    LucianActionSettings DoubleJump{};
+
     // 未実装。設定を追加するだけでは行動を開始しない。
     LucianActionSettings HeavyAttackCharge{};
     LucianActionSettings HeavyAttack{};
-    LucianActionSettings DoubleJump{};
     LucianActionSettings PodGrab{};
     LucianActionSettings PodHold{};
     LucianActionSettings PodRelease{};

@@ -1,0 +1,15 @@
+{
+    "formatVersion": 1,
+    "transitions": [
+        {
+            "blendSeconds": 0.25,
+            "curve": "Linear",
+            "exitTimeStart": 0.21699999272823334,
+            "from": "AttackARecovery",
+            "preserveCurrentPose": false,
+            "startMode": "EarlyExitTime",
+            "targetStartNormalizedTime": 0.628000020980835,
+            "to": "CombatIdle"
+        }
+    ]
+}

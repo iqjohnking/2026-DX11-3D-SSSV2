@@ -788,6 +788,12 @@
     <ClInclude Include="src\LucianCharacter.h">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
+    <ClInclude Include="src\LucianActionController.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+    <ClCompile Include="src\LucianActionController.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
     <ClInclude Include="src\LucianActionSettings.h">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
@@ -1171,5 +1177,29 @@
   <ItemGroup>
     <ClInclude Include="src\OutlineSettings.h"><Filter>src\Graphics\04_MaterialAndShader</Filter></ClInclude>
     <None Include="shader\Outline.hlsli"><Filter>shader</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\LucianAnimationTransitions.h">
+      <Filter>src\Object\Character</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\LucianAnimationTransitions.cpp">
+      <Filter>src\Object\Character</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\DebugUI_AnimationTransitions.h">
+      <Filter>src\Debug</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\DebugUI_AnimationTransitions.cpp">
+      <Filter>src\Debug</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\PlayerGroundIndicator.h"><Filter>src\Object\Sprite</Filter></ClInclude>
+    <ClCompile Include="src\PlayerGroundIndicator.cpp"><Filter>src\Object\Sprite</Filter></ClCompile>
   </ItemGroup>
 </Project>

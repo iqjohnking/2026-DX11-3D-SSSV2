@@ -14,6 +14,7 @@
 #include "DebugUI_ShadowMapPass.h"
 #include "DebugUI_Camera.h"
 #include "DebugUI_Lighting.h"
+#include "DebugUI_AnimationTransitions.h"
 #include "DebugUI_Shader.h"
 #include "SceneManager.h"
 #include "ObjectManager.h"
@@ -85,6 +86,7 @@ void DebugManager::Draw(UINT width, UINT height, const std::string& adapterName,
         DebugUI_Shader::Draw(scene, m_SelectedObjectId);
         DebugUI_Lighting::Draw(scene);
     }
+    DebugUI_AnimationTransitions::Draw(m_Visible ? m_SelectedObjectId : 0);
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 }

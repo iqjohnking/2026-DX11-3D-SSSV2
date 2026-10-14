@@ -6,6 +6,7 @@
 #include "Animator.h"
 #include "FootIK.h"
 #include "LucianActionSettings.h"
+#include "LucianAnimationTransitions.h"
 
 class Transform;
 struct StageCollisionData;
@@ -31,32 +32,68 @@ public:
     // RunTurn180 の水平移動・旋回を一度だけ消費する。イベント走査は予約口。
     RootMotionDelta ConsumeRootMotionDelta();
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
+    void RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision);
     std::span<const AnimationEvent> GetTriggeredEvents() const;
     // 同じ状態への要求では再生を巻き戻さない。再開には PlayStateImmediately を使う。
+    // true は開始済み。false の待機要求は GetPendingState で確認する。
     bool TransitionTo(State state);
     bool TransitionTo(State state, float blendSeconds);
+    // 次動作の候補だけを先に表示する。正式動作の時間・終了判定は変えない。
+    void PrepareEarlyTransition(std::optional<State> next);
+    void CancelEarlyTransition();
     bool PlayStateImmediately(State state);
+    AnimationTransitionSettings GetTransitionSettings(State from, State to) const;
+    bool SetTransitionSettings(State from, State to, const AnimationTransitionSettings& settings) { return m_Transitions.Set(from, to, settings); }
+    void ResetTransitionSettings(State from, State to) { m_Transitions.Reset(from, to); }
+    void ResetAllTransitionSettings() { m_Transitions.ResetAll(); }
+    bool LoadTransitionSettings(const std::string& path, std::string& error) { return m_Transitions.Load(path, error); }
+    bool SaveTransitionSettings(const std::string& path, std::string& error) const { return m_Transitions.Save(path, error); }
+    // Pending はまだ表示も動作も切り替えていない要求。動作側が開始を同期する。
+    std::optional<State> GetPendingState() const { return m_Pending ? std::optional(m_Pending->To) : std::nullopt; }
+    bool TryStartPendingTransition();
+    void CancelPendingTransition() { m_Pending.reset(); }
+    State GetTransitionSource() const { return IsTransitioning() ? m_TransitionSource : GetDisplayState(); }
+    bool StartPreview(State from);
+    void StopPreview(State idle);
+    void SeekPreview(float normalizedTime);
+    bool IsPreviewing() const { return m_Previewing; }
     bool HasState(State state) const;
     std::shared_ptr<const AnimationClip> GetClip(State state) const;
     static const char* GetStateName(State state);
     bool GetLooping(State state) const;
     float GetPlaybackSpeed(State state) const;
     float GetDurationSeconds(State state) const;
-    // 混合中は切り替え先の状態と再生進捗を返す。
+    // 動作規則用。先行表示しても、正式動作の状態・時間を返す。
     State GetState() const { return m_State; }
     float GetNormalizedTime() const { return m_Animator.GetNormalizedTime(); }
-    bool IsTransitioning() const { return m_Animator.IsBlending(); }
-    float GetTransitionProgress() const { return m_Animator.GetBlendProgress(); }
+    State GetDisplayState() const { return m_DisplayAnimator ? m_DisplayState : m_State; }
+    float GetDisplayNormalizedTime() const { return GetPoseAnimator().GetNormalizedTime(); }
+    bool IsTransitioning() const { return GetPoseAnimator().IsBlending(); }
+    float GetTransitionProgress() const { return GetPoseAnimator().GetBlendProgress(); }
     bool HasFinished() const { return m_Animator.IsPlaybackFinished(); }
-    const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_Animator.GetBoneMatrices(); }
+    const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return GetPoseAnimator().GetBoneMatrices(); }
     DirectX::SimpleMath::Matrix GetNodeModelMatrix(int nodeIndex) const
-    { return m_Animator.GetNodeModelMatrix(nodeIndex); }
+    { return GetPoseAnimator().GetNodeModelMatrix(nodeIndex); }
 private:
+    struct PendingTransition { State From; State To; float SourceProgress; };
+    bool RequestTransition(State state, const AnimationTransitionSettings& settings);
+    void BeginTransition(State state, const AnimationTransitionSettings& settings);
+    void CorrectPose(Animator& animator, State state);
+    Animator& GetPoseAnimator() { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
+    const Animator& GetPoseAnimator() const { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
     void ResetRootMotion();
+    LucianAnimationTransitions m_Transitions;
+    std::optional<PendingTransition> m_Pending;
+    State m_TransitionSource = State::Idle;
+    bool m_Previewing = false;
     std::array<std::shared_ptr<const AnimationClip>, kStateCount> m_Clips;
     const LucianActions* m_Actions = nullptr;
     Animator m_Animator;
+    // 先行表示が必要な間だけ CPU 姿勢を別再生する。資源は元 Animator と共有する。
+    std::optional<Animator> m_DisplayAnimator;
+    State m_DisplayState = State::Idle;
+    bool m_DisplayAlignedToAction = false;
     FootIK m_FootIK;
     State m_State = State::Idle;
     int m_RootMotionNodeIndex = -1;

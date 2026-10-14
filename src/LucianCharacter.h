@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "ModelAppearance.h"
-#include <optional>
+#include "LucianActionController.h"
 
 #include "PlayableCharacterBase.h"
 #include "LucianDrone.h"
@@ -15,7 +15,7 @@
 class ObjectManager;
 class CollisionSystem;
 
-// Lucian 本体。操作と行動の判断を担当し、専用の武器を直接所有する。
+// Lucian 本体。資源・入力・動作制御・姿勢・装備・描画を協調する。
 class LucianCharacter final : public PlayableCharacterBase
 {
 public:
@@ -29,15 +29,9 @@ public:
     void SetMode(Mode mode);
 
     // 移動意図と排他的な行動を分ける。未実装の行動は状態を変更しない。
-    enum class ActionState
-    {
-        Locomotion, CombatIdle, RunTurn180, DashForward, DashBackward,
-        AttackA, AttackARecovery, AttackB, AttackBRecovery, AttackC,
-        HeavyAttackCharge, HeavyAttack, JumpStart, Airborne, Landing, DoubleJump,
-        PodGrab, PodHold, PodRelease, SelfDestruct, Dead,
-    };
-    enum class ActionResult { Rejected, NotImplemented, Started };
-    ActionState GetActionState() const { return m_ActionState; }
+    using ActionState = LucianActionController::State;
+    using ActionResult = LucianActionController::Result;
+    ActionState GetActionState() const { return m_ActionController.GetState(); }
     // 素材のある行動を開始し、条件を満たさない要求では状態を変更しない。
     ActionResult TryStartAction(ActionState action, const DirectX::SimpleMath::Vector3& direction);
     ActionResult TryInteract();
@@ -63,7 +57,7 @@ public:
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
     LucianAnimationController& GetAnimationController() { return m_Animation; }
     const LucianAnimationController& GetAnimationController() const { return m_Animation; }
-    // objects は所属シーンの集合。Lucian が破棄されるまで有効でなければならない。
+    // objects は Game の世界管理。Lucian が破棄されるまで有効でなければならない。
     LucianCharacter(int maxHealth, ObjectManager& objects, CollisionSystem& collision);
     bool Initialize(std::string& error);
     void SetTransform(const Transform& transform) override;
@@ -73,6 +67,8 @@ public:
     bool CastsShadow() const override { return IsAlive(); }
     void FireDrone();
     void AttackWithSword();
+    bool StartAnimationPreview(LucianAnimationState from);
+    void StopAnimationPreview();
     void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) override;
 
 protected:
@@ -80,41 +76,10 @@ protected:
     void OnDamaged() override;
 
 private:
-    // 移動と通常状態の更新だけで共有する、そのフレームの入力。
-    struct LocomotionInput
-    {
-        DirectX::SimpleMath::Vector3 Direction;
-        bool Moving;
-        bool Walk;
-        bool Run;
-        bool MovementLocked;
-        bool JumpRequested;
-    };
-    enum class BufferPriority { Jump, Attack, Dodge };
-    struct BufferedAction
-    {
-        ActionState Target;
-        DirectX::SimpleMath::Vector3 Direction;
-        // nullopt は連段門檻か行動の解除まで保持し、秒数では失効しない。
-        std::optional<float> RemainingSeconds;
-        BufferPriority Priority;
-    };
-    bool BeginAction(ActionState action, const DirectX::SimpleMath::Vector3& direction);
-    void FinishAction();
-    void QueueAttackInput(const DirectX::SimpleMath::Vector3& direction);
-    void QueueBufferedAction(ActionState target, const DirectX::SimpleMath::Vector3& direction);
-    bool TryConsumeBufferedAction();
-    bool IsMovementLocked() const;
-    float GetActionPlaybackSeconds() const;
-    const LucianActionSettings* GetAttackMovementSettings() const;
-    bool IsAttackComboReady() const;
-    void UpdateActionInput(float deltaTime);
-    void UpdateActionState(float deltaTime);
-    bool UpdateAttackSequence();
-    void UpdateLocomotion(float deltaTime, const StageCollisionData& stageCollision, float attackMoveDistance);
-    void ApplyMovement(float deltaTime, const StageCollisionData& stageCollision,
-        const LocomotionInput& locomotionInput, float attackMoveDistance);
-    void UpdateLocomotionState(float deltaTime, const LocomotionInput& locomotionInput);
+    friend class LucianActionController;
+    LucianActionController::Input ReadActionInput() const;
+    void UpdateIndependentInput(float deltaTime);
+    void UpdateLockOn();
     void UpdateWeapons(float deltaTime);
     void UpdateSwordCollider();
     void UpdateAnimationEvents();
@@ -130,19 +95,7 @@ private:
     // AnimationController はこのデータを借用するので、先に宣言して寿命を保つ。
     LucianActions m_Actions;
     Mode m_Mode = Mode::Normal;
-    float m_CombatIdleSeconds = 0.0f;
-    ActionState m_ActionState = ActionState::Locomotion;
-    std::optional<BufferedAction> m_BufferedAction;
-    float m_ActionElapsedSeconds = 0.0f;
-    DirectX::SimpleMath::Vector3 m_DashDirection = DirectX::SimpleMath::Vector3::Zero;
-    bool m_CanContinueDashAsRun = false;
-    DirectX::SimpleMath::Vector3 m_AttackMoveDirection = DirectX::SimpleMath::Vector3::Zero;
-    DirectX::SimpleMath::Vector3 m_PreviousRunDirection = DirectX::SimpleMath::Vector3::Zero;
-    float m_RunDirectionMemorySeconds = 0.0f;
-    float m_ActionStartYaw = 0.0f;
-    float m_AttackTurnStartYaw = 0.0f;
-    float m_AttackTurnTargetYaw = 0.0f;
-    float m_AttackTurnProgress = 1.0f;
+    LucianActionController m_ActionController;
     std::uint64_t m_LockOnTargetId = 0;
     // 共有モデルより先に、モデルの骨格を参照する AnimationController を破棄する宣言順。
     std::shared_ptr<const SkinnedModel> m_Model;

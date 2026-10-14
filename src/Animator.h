@@ -10,10 +10,13 @@
 class Animator final
 {
 public:
+    enum class BlendCurve { Linear, SmoothStep };
     bool Initialize(const Skeleton& skeleton);
-    void Play(std::shared_ptr<const AnimationClip> clip, bool loop = true, float speed = 1.0f);
+    void Play(std::shared_ptr<const AnimationClip> clip, bool loop = true, float speed = 1.0f,
+        float startNormalizedTime = 0.0f);
     void BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSeconds,
-                 bool loop = true, float speed = 1.0f, bool freezeSourcePose = false);
+                 bool loop = true, float speed = 1.0f, bool freezeSourcePose = false,
+                 BlendCurve curve = BlendCurve::Linear, float targetStartNormalizedTime = 0.0f);
     void Update(float deltaTime);
     void SetPlaybackSettings(bool loop, float speed);
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
@@ -28,6 +31,7 @@ public:
     float GetNormalizedTime() const;
     bool IsBlending() const { return m_BlendDuration > 0.0f; }
     float GetBlendProgress() const;
+    float GetBlendWeight() const;
     bool IsPlaybackFinished() const;
 private:
     void RebuildPoseMatrices();
@@ -46,4 +50,5 @@ private:
     bool m_SourceLoop = true;
     float m_BlendTime = 0.0f;
     float m_BlendDuration = 0.0f;
+    BlendCurve m_BlendCurve = BlendCurve::Linear;
 };

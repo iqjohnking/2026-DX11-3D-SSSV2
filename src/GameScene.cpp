@@ -8,6 +8,7 @@
 #include "StageRamp.h"
 #include "StageCylinder.h"
 #include "LucianCharacter.h"
+#include "PlayerGroundIndicator.h"
 #include "Game.h"
 #include "CameraManager.h"
 
@@ -48,6 +49,9 @@ bool GameScene::Initialize(Game& game, std::string& error)
     character->GetTransform().SetRotation({0.0f, DirectX::XMConvertToRadians(630.0f), 0.0f});
     if (!character->Initialize(error)) return false;
     objects.Add(character);
+    auto groundIndicator = std::make_shared<PlayerGroundIndicator>(character, collision);
+    if (!groundIndicator->Initialize(error)) return false;
+    objects.Add(groundIndicator);
     auto cameras = CameraManager::GetInstance();
     cameras->GetCamera().SetView({4.0f, 2.3f, -7.0f}, {0.0f, 0.9f, -3.0f});
     cameras->GetCamera().SetPerspective(DirectX::XMConvertToRadians(kGameplayFovDegrees), 0.1f, 1000.0f);

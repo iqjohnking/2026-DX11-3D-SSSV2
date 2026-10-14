@@ -70,12 +70,13 @@ namespace
 namespace EnvironmentSurfaceQuery
 {
     bool FindSurface(const StageCollisionData& collision, const Vector3& worldPosition,
-                     float minY, float maxY, SurfaceHit& outHit)
+                     float minY, float maxY, SurfaceHit& outHit, float minimumNormalY)
     {
         bool found = false;
         const auto accept = [&](SurfaceHit hit)
         {
-            if (hit.Height < minY || hit.Height > maxY || (found && hit.Height <= outHit.Height))
+            if (hit.Normal.y < minimumNormalY || hit.Height < minY || hit.Height > maxY ||
+                (found && hit.Height <= outHit.Height))
                 return;
             // 箱・円柱の上面検索は中心を返すため、実際に照会した X/Z に揃える。
             hit.Position.x = worldPosition.x;
