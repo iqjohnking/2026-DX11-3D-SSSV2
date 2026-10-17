@@ -11,7 +11,7 @@ using Vector3 = DirectX::SimpleMath::Vector3;
 using Matrix = DirectX::SimpleMath::Matrix;
 
 // ===== 攻撃 A/B/C: 入力方向の固定・前進・接続時の転向 =====
-Vector3 LucianActionController::UpdateAttack(float distance, float deltaTime)
+Vector3 LucianActionController::UpdateAttackVelocity(float speed, float deltaTime)
 {
     if ((m_State == State::AttackB || m_State == State::AttackC) && m_AttackTurnProgress < 1.0f)
     {
@@ -21,5 +21,6 @@ Vector3 LucianActionController::UpdateAttack(float distance, float deltaTime)
         rotation.y = m_AttackTurnStartYaw + (m_AttackTurnTargetYaw - m_AttackTurnStartYaw) * m_AttackTurnProgress;
         m_Character.GetTransform().SetRotation(rotation);
     }
-    return m_AttackMoveDirection * distance;
+    // 壁に阻まれた距離は持ち越さず、この区間の速度だけを返す。
+    return m_AttackMoveDirection * speed;
 }

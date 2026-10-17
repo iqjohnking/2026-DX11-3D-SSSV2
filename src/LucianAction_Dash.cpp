@@ -12,7 +12,7 @@ using Matrix = DirectX::SimpleMath::Matrix;
 
 namespace
 {
-    // V1 の加速・減速曲線。区間の中点で速度を評価し、移動距離へ変換する。
+    // V1 の加速・減速曲線。区間の中点で速度を評価する。
     float DashSpeedAt(float seconds, const LucianActionSettings& settings)
     {
         const float time = std::clamp(seconds, 0.0f, settings.DurationSeconds);
@@ -40,14 +40,16 @@ void LucianActionController::EnterDash(const Vector3& horizontal)
         m_DashDirection = Vector3::TransformNormal(Vector3::Backward, Matrix::CreateRotationY(m_ActionStartYaw));
 }
 
-Vector3 LucianActionController::UpdateDash(float deltaTime)
+Vector3 LucianActionController::UpdateDashVelocity(float deltaTime)
 {
     const auto& settings = *m_Character.m_Actions.Find(m_State);
     const float start = std::clamp(m_ActionElapsedSeconds, 0.0f, settings.DurationSeconds);
     const float end = std::clamp(m_ActionElapsedSeconds + deltaTime, 0.0f, settings.DurationSeconds);
-    const auto displacement = m_DashDirection * DashSpeedAt((start + end) * 0.5f, settings) * (end - start);
+    // 終了をまたぐフレームは、残りの有効時間を含めた平均速度にする。
+    const float activeTimeRatio = deltaTime > 0.0f ? (end - start) / deltaTime : 0.0f;
+    const auto velocity = m_DashDirection * DashSpeedAt((start + end) * 0.5f, settings) * activeTimeRatio;
     m_ActionElapsedSeconds += deltaTime;
-    return displacement;
+    return velocity;
 }
 
 void LucianActionController::UpdateDashCompletion(const Input& input)

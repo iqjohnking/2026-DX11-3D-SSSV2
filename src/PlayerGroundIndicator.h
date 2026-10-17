@@ -22,7 +22,7 @@ private:
         DirectX::SimpleMath::Vector3 Position;
         float AgeSeconds = 0.0f;
     };
-    // 追跡対象の寿命は延長しない。CollisionSystem は Game が所有する。
+    // 追跡対象の寿命は延長しない。CollisionSystem は共用インスタンスを参照する。
     std::weak_ptr<CharacterBase> m_Character;
     const CollisionSystem& m_Collision;
     DirectX::SimpleMath::Vector3 m_SurfaceNormal = DirectX::SimpleMath::Vector3::Up;

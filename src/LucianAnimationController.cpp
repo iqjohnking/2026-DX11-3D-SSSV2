@@ -186,6 +186,8 @@ void LucianAnimationController::ResetRootMotion()
 void LucianAnimationController::ApplyFootIK(bool isGrounded, const Transform& transform,
     const StageCollisionData& stageCollision)
 {
+    // IK が無効なフレームでは前回の描画情報を残さない。
+    m_FootIKDebugLegs = {};
     const State displayState = GetDisplayState();
     if (!isGrounded || !m_FootIK.IsInitialized() || !m_Animations || !m_Animations->Find(displayState)->FootIKEnabled) return;
     const auto actorWorld = transform.GetWorldMatrix();
@@ -193,7 +195,7 @@ void LucianAnimationController::ApplyFootIK(bool isGrounded, const Transform& tr
     GetPoseAnimator().ModifyLocalPose([&](const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& localPose)
     {
-        m_FootIK.Apply(skeleton, localPose, actorWorld, stageCollision, downwardReach);
+        m_FootIK.Apply(skeleton, localPose, actorWorld, stageCollision, downwardReach, &m_FootIKDebugLegs);
     });
 }
 

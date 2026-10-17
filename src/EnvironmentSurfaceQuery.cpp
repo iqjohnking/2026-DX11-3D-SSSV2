@@ -268,6 +268,7 @@ namespace EnvironmentSurfaceQuery
         return true;
     }
 
+    
     bool FindRampSupportSurface(const RampCollider& ramp, const Vector3& worldPosition, SurfaceHit& outHit)
     {
 

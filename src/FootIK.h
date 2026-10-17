@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -11,6 +12,21 @@
 class FootIK final
 {
 public:
+    // 実際の IK 判定で使ったワールド座標を描画側へ渡す。
+    struct DebugLeg
+    {
+        bool Active = false;
+        bool HasSurface = false;
+        bool Applied = false;
+        DirectX::SimpleMath::Vector3 SamplePoint{};
+        DirectX::SimpleMath::Vector3 ProbeStart{};
+        DirectX::SimpleMath::Vector3 ProbeEnd{};
+        DirectX::SimpleMath::Vector3 SurfacePoint{};
+        DirectX::SimpleMath::Vector3 SurfaceNormal{};
+        DirectX::SimpleMath::Vector3 CorrectedPoint{};
+    };
+    using DebugLegs = std::array<DebugLeg, 2>;
+
     struct Settings
     {
         // キャラクターが指定する脚ボーン名と Toes ローカルの足底上方向。
@@ -32,6 +48,8 @@ public:
         float SoleOffset = 0.02f; // 足底と接地面の間に保つ距離。
         float PositionWeight = 1.0f;
         float RotationWeight = 1.0f;
+        // 接地判定位置。0 は Foot、1 は Toes、その間は両者を補間する。
+        //float SampleRatio = 0.95f;
     };
 
     bool Initialize(const Skeleton& skeleton, const Settings& settings);
@@ -42,7 +60,7 @@ public:
         std::vector<DirectX::SimpleMath::Matrix>& localPose,
         const DirectX::SimpleMath::Matrix& actorWorld,
         const StageCollisionData& collision,
-        float plantedFootDownwardReach = 0.0f) const;
+        float plantedFootDownwardReach = 0.0f, DebugLegs* debugLegs = nullptr) const;
 
 private:
     struct Leg
@@ -60,6 +78,10 @@ private:
     Leg m_RightLeg{};
     bool m_Initialized = false;
 
+    // 判定・接触補正・デバッグ表示で同じ接地位置を使う。
+    DirectX::SimpleMath::Vector3 GetSamplePosition(
+        const std::vector<DirectX::SimpleMath::Matrix>& modelGlobals, const Leg& leg) const;
+
     // 初期化とバインドポーズ補正。
     // 脚ボーンのインデックスと親子関係が正しいか検証する。
     static bool IsLegChainValid(const Skeleton& skeleton, const Leg& leg);
@@ -73,6 +95,15 @@ private:
         const Skeleton& skeleton,
         const Leg& leg);
 
+    // 地面検索と補正を許す高さの条件。デバッグ情報も実際の検索結果から記録する。
+    bool FindContactSurface(
+        const StageCollisionData& collision,
+        const DirectX::SimpleMath::Vector3& sampleWorldPosition,
+        float probeDown,
+        float contactTolerance,
+        EnvironmentSurfaceQuery::SurfaceHit& outSurface,
+        DebugLeg* debugLeg) const;
+
     // フレームごとの接地判定と脚の補正。
     // 片脚の接地面を検索し、位置・向き・接触補正を順に適用する。
     bool ApplyLeg(
@@ -83,7 +114,7 @@ private:
         const StageCollisionData& collision,
         const Leg& leg,
         float probeDown,
-        float contactTolerance) const;
+        float contactTolerance, DebugLeg* debugLeg) const;
 
     // Two-Bone IKで足首を指定位置へ移動する。
     bool SolveLegToFootTarget(

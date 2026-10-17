@@ -81,8 +81,9 @@ void FootIK::Apply(
     std::vector<Matrix>& localPose,
     const Matrix& actorWorld,
     const StageCollisionData& collision,
-    float plantedFootDownwardReach) const
+    float plantedFootDownwardReach, DebugLegs* debugLegs) const
 {
+    if (debugLegs) *debugLegs = {};
     if (!m_Initialized || localPose.size() != skeleton.Nodes.size())
     {
         return;
@@ -95,16 +96,75 @@ void FootIK::Apply(
     const float contactTolerance = std::max(m_Settings.ContactTolerance, downwardReach);
     const bool changedLeft = ApplyLeg(
         skeleton, modelGlobals, actorWorld, actorInverse, collision, m_LeftLeg,
-        probeDown, contactTolerance);
+        probeDown, contactTolerance, debugLegs ? &(*debugLegs)[0] : nullptr);
     const bool changedRight = ApplyLeg(
         skeleton, modelGlobals, actorWorld, actorInverse, collision, m_RightLeg,
-        probeDown, contactTolerance);
+        probeDown, contactTolerance, debugLegs ? &(*debugLegs)[1] : nullptr);
+    if (debugLegs)
+    {
+        // 両脚の補正が終わった最終姿勢を記録する。
+        (*debugLegs)[0].CorrectedPoint = Vector3::Transform(GetSamplePosition(modelGlobals, m_LeftLeg), actorWorld);
+        (*debugLegs)[1].CorrectedPoint = Vector3::Transform(GetSamplePosition(modelGlobals, m_RightLeg), actorWorld);
+        (*debugLegs)[0].Applied = changedLeft;
+        (*debugLegs)[1].Applied = changedRight;
+    }
     if (!changedLeft && !changedRight)
     {
         return;
     }
 
     WriteLocalPoseFromModelGlobals(skeleton, modelGlobals, localPose);
+}
+
+Vector3 FootIK::GetSamplePosition(const std::vector<Matrix>& modelGlobals, const Leg& leg) const
+{
+    // 両脚の接地位置を統一する。
+    //const float sampleRatio = std::clamp(m_Settings.SampleRatio, 0.0f, 1.0f);
+    //const Vector3 footPosition = modelGlobals[leg.Foot].Translation();
+    const Vector3 toesPosition = modelGlobals[leg.Toes].Translation();
+    return toesPosition;
+}
+
+bool FootIK::FindContactSurface(
+    const StageCollisionData& collision,
+    const Vector3& sampleWorldPosition,
+    float probeDown,
+    float contactTolerance,
+    EnvironmentSurfaceQuery::SurfaceHit& outSurface,
+    DebugLeg* debugLeg) const
+{
+    const float minY = sampleWorldPosition.y - std::max(probeDown, 0.0f);
+    const float maxY = sampleWorldPosition.y + std::max(m_Settings.ProbeUp, 0.0f);
+    const bool hasSurface = EnvironmentSurfaceQuery::FindSurface(
+        collision, sampleWorldPosition, minY, maxY, outSurface);
+
+    // 判定に使った範囲と結果を記録する。面があっても高さの条件で補正しない場合がある。
+    if (debugLeg)
+    {
+        debugLeg->Active = true;
+        debugLeg->SamplePoint = sampleWorldPosition;
+        debugLeg->ProbeStart = Vector3(sampleWorldPosition.x, maxY, sampleWorldPosition.z);
+        debugLeg->ProbeEnd = Vector3(sampleWorldPosition.x, minY, sampleWorldPosition.z);
+        debugLeg->HasSurface = hasSurface;
+        if (hasSurface)
+        {
+            debugLeg->SurfacePoint = outSurface.Position;
+            debugLeg->SurfaceNormal = outSurface.Normal;
+        }
+    }
+    if (!hasSurface)
+    {
+        return false;
+    }
+
+    // 遊脚は引き下げず、走行中のアニメーションを保つ。
+    const float contactHeight = outSurface.Height + m_Settings.SoleOffset;
+    const float maximumHeight = contactHeight + std::max(contactTolerance, 0.0f);
+    if (sampleWorldPosition.y > maximumHeight)
+    {
+        return false;
+    }
+    return true;
 }
 
 bool FootIK::ApplyLeg(
@@ -115,45 +175,37 @@ bool FootIK::ApplyLeg(
     const StageCollisionData& collision,
     const Leg& leg,
     float probeDown,
-    float contactTolerance) const
+    float contactTolerance, DebugLeg* debugLeg) const
 {
     const Vector3 footPosition = modelGlobals[leg.Foot].Translation();
-    const Vector3 toesPosition = modelGlobals[leg.Toes].Translation();
-    const Vector3 toesWorldPosition = Vector3::Transform(toesPosition, actorWorld);
+    const Vector3 samplePosition = GetSamplePosition(modelGlobals, leg);
+    const Vector3 sampleWorldPosition = Vector3::Transform(samplePosition, actorWorld);
 
+    // 接地面がない場合や、足が高すぎる場合はアニメーションの姿勢を保つ。
     EnvironmentSurfaceQuery::SurfaceHit surface{};
-    if (!EnvironmentSurfaceQuery::FindSurface(
-        collision,
-        toesWorldPosition,
-        toesWorldPosition.y - std::max(probeDown, 0.0f),
-        toesWorldPosition.y + std::max(m_Settings.ProbeUp, 0.0f),
-        surface))
+    if (!FindContactSurface(collision, sampleWorldPosition, probeDown, contactTolerance, surface, debugLeg))
     {
         return false;
     }
 
-    // 遊脚は引き下げず、走行中のアニメーションを保つ。
+    // 接地判定点の移動量を足首の目標位置へ反映する。
     const float contactHeight = surface.Height + m_Settings.SoleOffset;
-    if (toesWorldPosition.y > contactHeight + std::max(contactTolerance, 0.0f))
-    {
-        return false;
-    }
-
     const float positionWeight = std::clamp(m_Settings.PositionWeight, 0.0f, 1.0f);
-    const Vector3 targetToesWorldPosition(
-        toesWorldPosition.x,
+    const Vector3 targetSampleWorldPosition(
+        sampleWorldPosition.x,
         contactHeight,
-        toesWorldPosition.z);
-    const Vector3 targetToesPosition = Vector3::Transform(
-        targetToesWorldPosition,
+        sampleWorldPosition.z);
+    const Vector3 targetSamplePosition = Vector3::Transform(
+        targetSampleWorldPosition,
         actorInverse);
     const Vector3 targetPosition = footPosition +
-        (targetToesPosition - toesPosition) * positionWeight;
+        (targetSamplePosition - samplePosition) * positionWeight;
     if (!SolveLegToFootTarget(skeleton, modelGlobals, leg, targetPosition))
     {
         return false;
     }
 
+    // 足裏の向きを合わせた後、回転で生じた接地位置のずれを補正する。
     const float rotationWeight = std::clamp(m_Settings.RotationWeight, 0.0f, 1.0f);
     if (rotationWeight <= 0.0f)
     {
@@ -338,9 +390,9 @@ void FootIK::CorrectFootContactAfterRotation(
     float positionWeight,
     float rotationWeight) const
 {
-    // 足首の回転で移動した Toes を、接地面との符号付き距離から一度再補正する。
-    const Vector3 adjustedToesWorldPosition = Vector3::Transform(
-        modelGlobals[leg.Toes].Translation(),
+    // 足首の回転で移動した接地判定点を、面との符号付き距離から一度再補正する。
+    const Vector3 adjustedSampleWorldPosition = Vector3::Transform(
+        GetSamplePosition(modelGlobals, leg),
         actorWorld);
     const Vector3 worldSurfaceNormal = NormalizeOr(surface.Normal, Vector3::Up);
     if (std::abs(worldSurfaceNormal.y) <= kEpsilon)
@@ -348,7 +400,7 @@ void FootIK::CorrectFootContactAfterRotation(
         return;
     }
 
-    const Vector3 solePoint = adjustedToesWorldPosition -
+    const Vector3 solePoint = adjustedSampleWorldPosition -
         Vector3::Up * m_Settings.SoleOffset;
     const float planeDistance = (solePoint - surface.Position).Dot(worldSurfaceNormal);
     const float verticalCorrection = -planeDistance / worldSurfaceNormal.y;

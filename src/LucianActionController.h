@@ -82,15 +82,16 @@ private:
     void UpdatePendingAction();
     void CancelPendingAction();
     void EnterDash(const DirectX::SimpleMath::Vector3& direction);
-    DirectX::SimpleMath::Vector3 UpdateDash(float deltaTime);
+    DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime);
     bool CanStartAttackA() const;
     bool CanStartAttackB() const;
     bool CanStartAttackC() const;
     void EnterAttackA();
     void EnterAttackB(const DirectX::SimpleMath::Vector3& direction);
     void EnterAttackC(const DirectX::SimpleMath::Vector3& direction);
-    DirectX::SimpleMath::Vector3 UpdateAttack(float distance, float deltaTime);
-    DirectX::SimpleMath::Vector3 UpdateRunTurn(const DirectX::SimpleMath::Vector3& translation, float yaw);
+    DirectX::SimpleMath::Vector3 UpdateAttackVelocity(float speed, float deltaTime);
+    DirectX::SimpleMath::Vector3 UpdateRunTurnVelocity(const DirectX::SimpleMath::Vector3& translation,
+        float yaw, float deltaTime);
     void FinishAction();
     void QueueBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction);
     bool TryConsumeBufferedAction();
@@ -116,7 +117,7 @@ private:
     const LucianActionSettings* GetCurrentAttackSettings() const;
     bool IsAttackComboReady() const;
     void ApplyMovement(float deltaTime, const StageCollisionData& collision,
-        const MovementInput& input, float attackMoveDistance);
+        const MovementInput& input, float attackMoveSpeed);
     void UpdateLocomotionState(float deltaTime, const MovementInput& input);
 
     // キャラクターと同じ寿命のメンバー。資源・物理・装備の所有権は移さない。

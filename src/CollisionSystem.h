@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include "Collider.h"
 #include "StageCollisionData.h"
@@ -24,11 +25,11 @@ struct CollisionPair
     bool NotifiedB = false;
 };
 
-// Game が管理する物件から Collider を収集し、Enter / Stay / Exit を通知する。
+// 共用 ObjectManager の物件から Collider を収集し、Enter / Stay / Exit を通知する。
 class CollisionSystem final
 {
 public:
-    explicit CollisionSystem(ObjectManager& objects) : m_Objects(objects) {}
+    static std::shared_ptr<CollisionSystem> GetInstance();
     CollisionSystem(const CollisionSystem&) = delete;
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
@@ -44,6 +45,7 @@ public:
     const std::vector<CollisionPair>& GetCollisionPairs() const { return m_Pairs; }
 
 private:
+    explicit CollisionSystem(ObjectManager& objects) : m_Objects(objects) {}
     enum class EventType { Enter, Stay, Exit };
     struct Entry
     {

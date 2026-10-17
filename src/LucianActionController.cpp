@@ -247,6 +247,7 @@ void LucianActionController::UpdateCompletion(const Input& input)
 
 void LucianActionController::OnDeath()
 {
+    m_Character.GetMovement().StopHorizontalMovement();
     ExitCurrentAction();
     m_Character.m_Animation.CancelEarlyTransition();
     m_State = State::Dead;
@@ -270,6 +271,7 @@ void LucianActionController::ClearBufferedInput()
 
 void LucianActionController::Cancel()
 {
+    m_Character.GetMovement().StopHorizontalMovement();
     m_Character.m_Animation.CancelEarlyTransition();
     FinishAction();
     m_DoubleJumpRequested = false;
@@ -481,8 +483,9 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     const bool sampleBeforeMovement = m_State == State::RunTurn180 || (attack && attack->ForwardDistance > 0.0f);
     const float previousTime = animation.GetNormalizedTime();
     if (sampleBeforeMovement) animation.Update(deltaTime);
-    const float attackDistance = sampleBeforeMovement && attack ?
-        AttackDistanceAt(animation.GetNormalizedTime(), *attack) - AttackDistanceAt(previousTime, *attack) : 0.0f;
+    // 区間の平均速度に変換し、再生速度と前進距離を維持する。
+    const float attackSpeed = sampleBeforeMovement && attack && deltaTime > 0.0f ?
+        (AttackDistanceAt(animation.GetNormalizedTime(), *attack) - AttackDistanceAt(previousTime, *attack)) / deltaTime : 0.0f;
 
     const bool moving = HasDirection(input.Direction);
     const bool locked = IsMovementLocked();
@@ -490,7 +493,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     const MovementInput movementInput{input.Direction, moving, input.Walk,
         m_Character.IsInputEnabled() && !input.Walk && (input.Run || m_IsRunning), locked,
         m_Character.IsInputEnabled() && input.JumpPressed && !locked && !dodgePending};
-    ApplyMovement(deltaTime, collision, movementInput, attackDistance);
+    ApplyMovement(deltaTime, collision, movementInput, attackSpeed);
     if (m_PendingAction && !m_Character.GetMovement().IsGrounded()) CancelPendingAction();
     if (!m_PendingAction) UpdateLocomotionState(deltaTime, movementInput);
     if (wasTurning)

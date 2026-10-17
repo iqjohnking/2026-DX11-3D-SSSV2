@@ -16,7 +16,7 @@ namespace
 }
 
 void LucianActionController::ApplyMovement(float deltaTime, const StageCollisionData& stageCollision,
-    const MovementInput& locomotionInput, float attackMoveDistance)
+    const MovementInput& locomotionInput, float attackMoveSpeed)
 {
     using namespace DirectX::SimpleMath;
     auto& movement = m_Character.GetMovement();
@@ -27,11 +27,11 @@ void LucianActionController::ApplyMovement(float deltaTime, const StageCollision
     const float speed = useAirSpeed ? std::min(groundSpeed.MaxSpeed, m_Character.m_Actions.AirIdle.MaxSpeed) :
         groundSpeed.MaxSpeed;
     const auto rootMotion = m_Character.m_Animation.ConsumeRootMotionDelta();
-    // 壁に阻まれた分は持ち越さず、今回のアニメーション区間の距離だけを渡す。
-    Vector3 displacement = m_AttackMoveDirection * attackMoveDistance;
-    if (m_State == State::RunTurn180) displacement = UpdateRunTurn(rootMotion.Translation, rootMotion.Yaw);
-    else if (IsDash(m_State)) displacement = UpdateDash(deltaTime);
-    else if (IsAttack(m_State)) displacement = UpdateAttack(attackMoveDistance, deltaTime);
+    // 動作は水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
+    Vector3 velocity = Vector3::Zero;
+    if (m_State == State::RunTurn180) velocity = UpdateRunTurnVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
+    else if (IsDash(m_State)) velocity = UpdateDashVelocity(deltaTime);
+    else if (IsAttack(m_State)) velocity = UpdateAttackVelocity(attackMoveSpeed, deltaTime);
     else if (!locomotionInput.MovementLocked && locomotionInput.Moving)
     {
         Vector3 direction = locomotionInput.Direction;
@@ -60,11 +60,11 @@ void LucianActionController::ApplyMovement(float deltaTime, const StageCollision
             facingDelta = DirectX::XM_PI * m_LastTurnSign;
         rotation.y += std::clamp(facingDelta, -maxTurn * 2.0f, maxTurn * 2.0f);
         m_Character.GetTransform().SetRotation(rotation);
-        displacement = direction * speed * speedScale * deltaTime;
+        velocity = direction * speed * speedScale;
         m_PreviousMoveDirection = direction;
     }
     else m_PreviousMoveDirection = Vector3::Zero;
-    movement.Update(m_Character.GetTransform(), stageCollision, displacement,
+    movement.Update(m_Character.GetTransform(), stageCollision, velocity,
         locomotionInput.JumpRequested, deltaTime,
         m_DoubleJumpRequested ? std::optional<float>(m_Character.m_Actions.DoubleJump.JumpVelocity) : std::nullopt);
     m_DoubleJumpRequested = false;
@@ -75,7 +75,7 @@ void LucianActionController::ApplyMovement(float deltaTime, const StageCollision
         movement.IsGrounded() && !locomotionInput.MovementLocked)
     {
         // 着地したフレームで初速だけ適用する。deltaTime を二度進めない。
-        movement.Update(m_Character.GetTransform(), stageCollision, Vector3::Zero, true, 0.0f);
+        movement.Update(m_Character.GetTransform(), stageCollision, movement.GetVelocity(), true, 0.0f);
         if (movement.DidJumpThisFrame()) m_BufferedAction.reset();
     }
 

@@ -12,7 +12,8 @@ void DebugUI_LucianCharacter::Draw(LucianCharacter& character)
     ImGui::Text("Health: %d / %d", character.GetHealth(), character.GetMaxHealth());
     const auto& movement = character.GetMovement();
     ImGui::Text("Grounded: %s", movement.IsGrounded() ? "Yes" : "No");
-    ImGui::Text("Vertical velocity: %.3f", movement.GetVerticalVelocity());
+    const auto& velocity = movement.GetVelocity();
+    ImGui::Text("Velocity: (%.3f, %.3f, %.3f)", velocity.x, velocity.y, velocity.z);
     const auto& animation = character.GetAnimationController();
     ImGui::Text("Action animation: %s (%.3f)", LucianAnimationController::GetStateName(animation.GetState()), animation.GetNormalizedTime());
     ImGui::Text("Displayed animation: %s (%.3f)", LucianAnimationController::GetStateName(animation.GetDisplayState()),

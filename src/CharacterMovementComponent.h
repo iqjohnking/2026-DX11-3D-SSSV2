@@ -19,8 +19,16 @@ public:
     const Settings& GetSettings() const { return m_Settings; }
     bool SetSettings(const Settings& settings);
     void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
+    // 動作を中断しても、ジャンプと落下の上下速度は保持する。
+    void StopHorizontalMovement()
+    {
+        m_Velocity.x = 0.0f;
+        m_Velocity.z = 0.0f;
+        m_SlopeSlideVelocity = Vector3::Zero;
+    }
+    // 水平速度はワールド単位/秒。上下速度はジャンプと重力で更新する。
     void Update(Transform& transform, const StageCollisionData& collision,
-        const Vector3& horizontalDisplacement, bool jumpRequested, float deltaTime,
+        const Vector3& horizontalVelocity, bool jumpRequested, float deltaTime,
         std::optional<float> airJumpVelocity = std::nullopt);
     bool IsGrounded() const { return m_IsGrounded; }
     bool DidLandThisFrame() const { return m_LandedThisFrame; }
@@ -28,7 +36,9 @@ public:
     bool DidDoubleJumpThisFrame() const { return m_DoubleJumpedThisFrame; }
     // 移動前の足元。二段ジャンプの演出を、その場に残すために使う。
     const Vector3& GetJumpStartPosition() const { return m_JumpStartPosition; }
-    float GetVerticalVelocity() const { return m_VerticalVelocity; }
+    // 衝突で制限された動作・重力・斜面滑りの速度。接地補正の位置差は含めない。
+    Vector3 GetVelocity() const { return m_Velocity + m_SlopeSlideVelocity; }
+    float GetVerticalVelocity() const { return m_Velocity.y; }
     const BoundingCapsule& GetCapsule() const { return m_Capsule; }
 
 private:
@@ -36,7 +46,9 @@ private:
     Settings m_Settings{};
     BoundingBoxAABB m_LocalBounds{{-0.3f, 0.0f, -0.3f}, {0.3f, 1.8f, 0.3f}};
     BoundingCapsule m_Capsule{};
-    float m_VerticalVelocity = 0.0f;
+    Vector3 m_Velocity{};
+    // 斜面による速度は毎ステップ再計算し、落下速度へ累積しない。
+    Vector3 m_SlopeSlideVelocity{};
     bool m_IsGrounded = false;
     bool m_LandedThisFrame = false;
     bool m_JumpedThisFrame = false;

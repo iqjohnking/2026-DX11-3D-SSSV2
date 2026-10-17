@@ -1,5 +1,51 @@
 ﻿#pragma once
 
+/*
+アニメーション遷移の時間設定：From（現在のアニメーション A）→ To（目標のアニメーション B）
+
+■ 時間の単位と秒数への換算
+    0～1 の値は、各アニメーションの全クリップに対する再生位置を表す。0.3 は 30%。
+    GetDurationSeconds(state) は、クリップの長さを PlaybackSpeed で割った実再生秒数。
+    開始位置の秒数 = 対象クリップの実再生秒数 × 正規化位置。
+    PlaybackSpeed を変えると換算秒数は変わるが、指定した再生位置の割合は変わらない。
+
+■ ExitTimeStart：A のどこで遷移を開始するか（UI: Exit Time Start）
+    A の全クリップに対する 0～1 の位置。B の開始位置やブレンド時間ではない。
+    UI の Source exit 秒数 = GetDurationSeconds(A) × ExitTimeStart。
+    動作側の DurationSeconds 上限に対する割合ではない。Early の出口は動作終了より前に置く。
+
+■ TargetStartNormalizedTime：B のどこから再生するか（UI: Target Start Time）
+    B の全クリップに対する 0～1 の開始位置。A の現在時刻は変更しない。
+    UI の Target Start Seconds = GetDurationSeconds(B) × TargetStartNormalizedTime。
+    割合と秒数は同じ設定の別表示であり、両方を加算しない。
+    0.3 なら B の先頭 30% を飛ばす。正式な B の開始位置にも適用されるため、
+    B の攻撃イベント、前進区間、収刀の残り時間にも影響する。省略した区間は後から補わない。
+    開始位置が攻撃判定の有効区間内なら、その位置で判定の開閉状態だけを復元する。
+
+■ BlendSeconds：A の姿勢から B の姿勢へ混ぜる実時間（秒）
+    0.15 は 0.15 秒。クリップの割合ではなく、PlaybackSpeed でも割らない。
+    ブレンド終了と、攻撃・収刀の正式な動作終了は別の判定。
+
+■ StartMode：上記の出口を使う方法
+    Immediate：許可された遷移要求をすぐ開始する。ExitTimeStart は使わない。
+    AfterExitTime：動作側が許可して要求した後、A が ExitTimeStart に達するまで正式遷移を待つ。
+    EarlyExitTime：次の候補が分かり、A が出口に達したら、表示専用の B を先に混ぜる。
+        正式動作の時計・攻撃イベント・収刀終了・入力解放は元の規則で進む。
+        表示が収刀や次の攻撃になっても、正式な攻撃判定が残る場合がある。
+        正式に B へ移る時、先行表示済みの姿勢は巻き戻さない。表示時刻と正式時刻は異なり得る。
+        Early を選んだだけでは判定時間は変わらないが、Target Start Time の変更は正式再生にも効く。
+        プレビュー操作では指定出口まで待つ。実ゲームの動作開始許可を示すものではない。
+
+■ 換算例（説明用に A = 2.0 秒、B = 1.0 秒と仮定。実際の素材の固定値ではない）
+    ExitTimeStart = 0.6：A の 1.2 秒地点が出口。
+    TargetStartNormalizedTime = 0.3：B の 0.3 秒地点から再生。
+    BlendSeconds = 0.15：混合に 0.15 秒使う。
+    実際の換算秒数は F3 の遷移エディターにある Source exit / Target Start Seconds で確認する。
+
+攻撃イベントの位置は LucianAnimationSettings.h、収刀時間と移動キャンセルは
+LucianActionSettings.h を参照する。この設定だけで動作の許可条件は変更しない。
+*/
+
 #include <map>
 #include <optional>
 #include <string>

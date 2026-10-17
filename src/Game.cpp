@@ -18,12 +18,13 @@ std::shared_ptr<Game> Game::GetInstance()
     return instance;
 }
 
-Game::Game() : m_Renderer(Renderer::GetInstance()), m_DebugManager(DebugManager::GetInstance()),
+Game::Game() : 
+    m_Renderer(Renderer::GetInstance()), m_DebugManager(DebugManager::GetInstance()),
     m_InputManager(InputManager::GetInstance()), m_InputActions(InputActions::GetInstance()),
     m_SceneManager(SceneManager::GetInstance()),
     m_ResourceManager(ResourceManager::GetInstance()), m_SoundManager(SoundManager::GetInstance()),
     m_CameraManager(CameraManager::GetInstance()), m_ObjectManager(ObjectManager::GetInstance()),
-    m_CollisionSystem(*m_ObjectManager)
+    m_CollisionSystem(CollisionSystem::GetInstance())
 {
 }
 
@@ -87,7 +88,7 @@ void Game::Update(float deltaTime)
     }
     m_CameraManager->HandleInput();
     m_ObjectManager->Update(deltaTime);
-    m_CollisionSystem.Update();
+    m_CollisionSystem->Update();
     m_ObjectManager->EndFrame();
     m_CameraManager->Update(deltaTime);
     m_DebugManager->BeginFrame();
@@ -172,7 +173,7 @@ void Game::ClearWorld()
 {
     // 借用対象と接触履歴を先に解除し、正式物件と追加待ち物件の保持を解放する。
     m_CameraManager->Reset();
-    m_CollisionSystem.Clear();
+    m_CollisionSystem->Clear();
     m_ObjectManager->Clear();
     m_DebugManager->ClearObjectSelection();
     m_LoadedSceneSettingsRevision = 0;

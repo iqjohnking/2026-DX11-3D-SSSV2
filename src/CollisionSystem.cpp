@@ -20,6 +20,13 @@ namespace
     }
 }
 
+std::shared_ptr<CollisionSystem> CollisionSystem::GetInstance()
+{
+    static const auto instance = std::shared_ptr<CollisionSystem>(
+        new CollisionSystem(*ObjectManager::GetInstance()));
+    return instance;
+}
+
 void CollisionSystem::Clear()
 {
     m_Pairs.clear();

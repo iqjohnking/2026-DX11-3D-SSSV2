@@ -218,6 +218,9 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
         m_ResetFrameClock = true;
         break;
     case WM_SYSCOMMAND:
+        // Alt によるメニューモードへの移行を防ぎ、ゲームの更新を継続する。
+        if ((wParam & 0xfff0) == SC_KEYMENU)
+            return 0;
         if ((wParam & 0xfff0) == SC_SIZE || (wParam & 0xfff0) == SC_MAXIMIZE)
             return 0;
         break;

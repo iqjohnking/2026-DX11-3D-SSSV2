@@ -34,6 +34,7 @@ public:
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision);
+    const FootIK::DebugLegs& GetFootIKDebugLegs() const { return m_FootIKDebugLegs; }
     void BeginFrame() { m_TriggeredEvents.clear(); }
     std::span<const AnimationPlaybackEvent> GetTriggeredEvents() const { return m_TriggeredEvents; }
     AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
@@ -98,6 +99,7 @@ private:
     State m_DisplayState = State::Idle;
     bool m_DisplayAlignedToAction = false;
     FootIK m_FootIK;
+    FootIK::DebugLegs m_FootIKDebugLegs{};
     State m_State = State::Idle;
     int m_RootMotionNodeIndex = -1;
     bool m_RootMotionInitialized = false;
