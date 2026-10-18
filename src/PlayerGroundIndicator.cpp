@@ -21,7 +21,6 @@ namespace
     // V1 LandingIndicatorDefaults の表示条件・時間・投影範囲。
     constexpr float kSearchDepth = 20.0f;
     constexpr float kSurfaceTolerance = 0.05f;
-    constexpr float kMinimumNormalY = 0.42261827f;
     constexpr float kMinimumVisibleHeight = 0.25f;
     constexpr float kFadeInSeconds = 0.12f;
     constexpr float kFadeOutSeconds = 0.16f;
@@ -75,8 +74,9 @@ namespace
         {
             for (std::uint32_t x = 0; x < kTextureSize; ++x)
             {
-                const Vector2 point((static_cast<float>(x) + 0.5f) * 2.0f / kTextureSize - 1.0f,
-                                    (static_cast<float>(y) + 0.5f) * 2.0f / kTextureSize - 1.0f);
+                const Vector2 point(
+                    (static_cast<float>(x) + 0.5f) * 2.0f / kTextureSize - 1.0f,
+                    (static_cast<float>(y) + 0.5f) * 2.0f / kTextureSize - 1.0f);
                 const float radius = point.Length();
                 float distance = std::min({std::abs(radius - 0.9f), std::abs(radius - 0.83f),
                                            std::abs(radius - 0.62f)});
@@ -94,8 +94,9 @@ namespace
     }
 }
 
-PlayerGroundIndicator::PlayerGroundIndicator(const std::shared_ptr<CharacterBase>& character,
-                                           const CollisionSystem& collision)
+PlayerGroundIndicator::PlayerGroundIndicator(
+    const std::shared_ptr<CharacterBase>& character,
+    const CollisionSystem& collision)
     : m_Character(character), m_Collision(collision)
 {
 }
@@ -142,9 +143,13 @@ void PlayerGroundIndicator::Update(float deltaTime)
     const Vector3 position = character->GetTransform().GetPosition();
     EnvironmentSurfaceQuery::SurfaceHit hit;
     const auto collision = m_Collision.CollectStageCollision();
-    // 頭上の足場は選ばず、現在の足元以下で一番高い地面を使う。
-    m_HasSurface = EnvironmentSurfaceQuery::FindSurface(collision, position,
-        position.y - kSearchDepth, position.y + kSurfaceTolerance, hit, kMinimumNormalY);
+    // 頭上の足場を除き、歩行可否に関係なく足元以下の最も高い面へ表示する。
+    m_HasSurface = EnvironmentSurfaceQuery::FindSurface(
+        collision,
+        position,
+        position.y - kSearchDepth,
+        position.y + kSurfaceTolerance,
+        hit);
     if (movement.IsGrounded() || !m_HasSurface)
         m_Shown = false;
     else if (!m_Shown && position.y - hit.Position.y >= kMinimumVisibleHeight)
@@ -177,10 +182,23 @@ void PlayerGroundIndicator::Draw()
         right.Normalize();
         const Vector3 down = m_SurfaceNormal.Cross(right);
         const Vector3 position = GetTransform().GetPosition();
-        const Matrix surface(right.x, right.y, right.z, 0.0f,
-                             down.x, down.y, down.z, 0.0f,
-                             m_SurfaceNormal.x, m_SurfaceNormal.y, m_SurfaceNormal.z, 0.0f,
-                             position.x, position.y, position.z, 1.0f);
+        const Matrix surface(
+            right.x,
+            right.y,
+            right.z,
+            0.0f,
+            down.x,
+            down.y,
+            down.z,
+            0.0f,
+            m_SurfaceNormal.x,
+            m_SurfaceNormal.y,
+            m_SurfaceNormal.z,
+            0.0f,
+            position.x,
+            position.y,
+            position.z,
+            1.0f);
         SetSize({kDiameter, kDiameter});
         SetColor({kColor.x, kColor.y, kColor.z, kColor.w * m_Opacity});
         SetVisible(true);
@@ -191,7 +209,7 @@ void PlayerGroundIndicator::Draw()
         const float progress = std::clamp(circle.AgeSeconds / kJumpLifetimeSeconds, 0.0f, 1.0f);
         const float expansion = 1.0f - (1.0f - progress) * (1.0f - progress);
         const float diameter = kJumpStartDiameter + (kJumpEndDiameter - kJumpStartDiameter) * expansion;
-        const float opacity = circle.AgeSeconds < kJumpAppearSeconds ? circle.AgeSeconds / kJumpAppearSeconds :
+        const float opacity = (circle.AgeSeconds < kJumpAppearSeconds) ? circle.AgeSeconds / kJumpAppearSeconds :
             (kJumpLifetimeSeconds - circle.AgeSeconds) / (kJumpLifetimeSeconds - kJumpAppearSeconds);
         SetSize({diameter, diameter});
         SetColor({kColor.x, kColor.y, kColor.z, kColor.w * opacity});

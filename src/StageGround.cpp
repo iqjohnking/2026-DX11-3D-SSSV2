@@ -1,5 +1,7 @@
 ﻿#include "StageGround.h"
 
+#include <utility>
+
 using namespace DirectX::SimpleMath;
 
 StageGround::StageGround(float width, float depth)
@@ -7,6 +9,23 @@ StageGround::StageGround(float width, float depth)
       m_Width(PositiveDimension(width)), m_Depth(PositiveDimension(depth))
 {
     m_Mesh.Create(m_Width, m_Depth);
+}
+
+bool StageGround::SetSize(float width, float depth, std::string& error)
+{
+    PlaneMesh mesh;
+    if (!mesh.Create(width, depth))
+    {
+        error = "Ground size must be finite and positive.";
+        return false;
+    }
+    if (!RebuildModel(mesh, error))
+        return false;
+    m_Mesh = std::move(mesh);
+    m_Width = width;
+    m_Depth = depth;
+    UpdateCollision();
+    return true;
 }
 
 void StageGround::UpdateCollision()

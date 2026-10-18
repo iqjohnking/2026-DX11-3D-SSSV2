@@ -27,9 +27,18 @@ public:
         m_SlopeSlideVelocity = Vector3::Zero;
     }
     // 水平速度はワールド単位/秒。上下速度はジャンプと重力で更新する。
-    void Update(Transform& transform, const StageCollisionData& collision,
-        const Vector3& horizontalVelocity, bool jumpRequested, float deltaTime,
-        std::optional<float> airJumpVelocity = std::nullopt);
+    // allowLedgeFall は動作側が指定する。false でも空中移動やジャンプは止めない。
+    void Update(
+        Transform& transform,
+        const StageCollisionData& collision,
+        const Vector3& horizontalVelocity,
+        bool jumpRequested,
+        float deltaTime,
+        std::optional<float> airJumpVelocity = std::nullopt,
+        bool allowLedgeFall = true);
+    // 外力は入力速度より優先し、時間とともに減衰する。上向き速度は開始時に一度だけ適用する。
+    void StartKnockback(const Vector3& velocity, float seconds);
+    bool IsKnockbackActive() const { return m_KnockbackRemaining > 0.0f; }
     bool IsGrounded() const { return m_IsGrounded; }
     bool DidLandThisFrame() const { return m_LandedThisFrame; }
     bool DidJumpThisFrame() const { return m_JumpedThisFrame; }
@@ -44,6 +53,10 @@ public:
 private:
     struct MovementStep;
     Settings m_Settings{};
+    Vector3 m_KnockbackVelocity{};
+    float m_KnockbackSeconds = 0.0f;
+    float m_KnockbackRemaining = 0.0f;
+    bool m_KnockbackLaunchPending = false;
     BoundingBoxAABB m_LocalBounds{{-0.3f, 0.0f, -0.3f}, {0.3f, 1.8f, 0.3f}};
     BoundingCapsule m_Capsule{};
     Vector3 m_Velocity{};

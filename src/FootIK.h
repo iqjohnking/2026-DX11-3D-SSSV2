@@ -42,14 +42,13 @@ public:
         DirectX::SimpleMath::Vector3 ToesUpAxisLocal = DirectX::SimpleMath::Vector3::Up;
 
         // 接地面の検索範囲と姿勢補正の設定。
-        float ProbeUp = 0.50f;
-        float ProbeDown = 0.50f;
-        float ContactTolerance = 0.08f;
-        float SoleOffset = 0.02f; // 足底と接地面の間に保つ距離。
-        float PositionWeight = 1.0f;
-        float RotationWeight = 1.0f;
-        // 接地判定位置。0 は Foot、1 は Toes、その間は両者を補間する。
-        //float SampleRatio = 0.95f;
+        float SearchUp = 0.50f;          // 接地判定点から上へ地面を探す距離。
+        float SearchDown = 0.50f;        // 接地判定点から下へ地面を探す距離。
+        float ContactRange = 0.06f; // 判定点が目標接地高さより高くても、補正を許す高さの差。
+        float SoleOffset = 0.04f;       // 地面に加える判定点の目標高さ。実際の靴底との距離ではない。
+        float PositionWeight = 1.0f;    // 位置補正の割合。0 は補正なし、1 は全量。脚の長さによる制限は残る。
+        float RotationWeight = 1.0f;    // 足裏を地面の法線へ合わせる割合。0 は補正なし、1 は全量。
+   
     };
 
     bool Initialize(const Skeleton& skeleton, const Settings& settings);
@@ -60,7 +59,9 @@ public:
         std::vector<DirectX::SimpleMath::Matrix>& localPose,
         const DirectX::SimpleMath::Matrix& actorWorld,
         const StageCollisionData& collision,
-        float plantedFootDownwardReach = 0.0f, DebugLegs* debugLegs = nullptr) const;
+        float animationSearchDown = 0.0f,
+        float animationContactRange = 0.0f,
+        DebugLegs* debugLegs = nullptr) const;
 
 private:
     struct Leg
@@ -69,6 +70,8 @@ private:
         int LowerLeg = -1;
         int Foot = -1;
         int Toes = -1;
+        // バインド姿勢での足首から足底までの高さ。Toes と同じ足底余白を保つ。
+        float FootToSoleHeight = 0.0f;
         DirectX::SimpleMath::Vector3 ForwardAxisLocal = DirectX::SimpleMath::Vector3::Forward;
         DirectX::SimpleMath::Vector3 PoleDirectionParentLocal = DirectX::SimpleMath::Vector3::Forward;
     };
@@ -78,9 +81,10 @@ private:
     Leg m_RightLeg{};
     bool m_Initialized = false;
 
-    // 判定・接触補正・デバッグ表示で同じ接地位置を使う。
+    // Foot の真下を判定点にし、足首から足底までの高さを差し引く。
     DirectX::SimpleMath::Vector3 GetSamplePosition(
-        const std::vector<DirectX::SimpleMath::Matrix>& modelGlobals, const Leg& leg) const;
+        const std::vector<DirectX::SimpleMath::Matrix>& modelGlobals,
+        const Leg& leg) const;
 
     // 初期化とバインドポーズ補正。
     // 脚ボーンのインデックスと親子関係が正しいか検証する。
@@ -99,8 +103,8 @@ private:
     bool FindContactSurface(
         const StageCollisionData& collision,
         const DirectX::SimpleMath::Vector3& sampleWorldPosition,
-        float probeDown,
-        float contactTolerance,
+        float searchDown,
+        float contactRange,
         EnvironmentSurfaceQuery::SurfaceHit& outSurface,
         DebugLeg* debugLeg) const;
 
@@ -113,8 +117,9 @@ private:
         const DirectX::SimpleMath::Matrix& actorInverse,
         const StageCollisionData& collision,
         const Leg& leg,
-        float probeDown,
-        float contactTolerance, DebugLeg* debugLeg) const;
+        float searchDown,
+        float contactRange,
+        DebugLeg* debugLeg) const;
 
     // Two-Bone IKで足首を指定位置へ移動する。
     bool SolveLegToFootTarget(

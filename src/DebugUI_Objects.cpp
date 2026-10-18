@@ -1,5 +1,6 @@
 ﻿#include "DebugUI_Objects.h"
 
+#include <algorithm>
 #include <string>
 #include <typeinfo>
 #include <imgui.h>
@@ -33,14 +34,77 @@ namespace
             [](ObjectBase& object) { DrawFunction(static_cast<T&>(object)); }};
     }
 
+    void DrawStageGround(StageGround& ground)
+    {
+        ImGui::SeparatorText("Ground");
+        ImGui::TextUnformatted("Original Size");
+        DirectX::SimpleMath::Vector2 size(ground.GetWidth(), ground.GetDepth());
+        if (ImGui::DragFloat2("Size (X/Z)", &size.x, 0.05f, 0.01f, 1000.0f, "%.3f",
+                             ImGuiSliderFlags_AlwaysClamp))
+        {
+            std::string error;
+            if (!ground.SetSize(size.x, size.y, error))
+                ImGui::TextWrapped("%s", error.c_str());
+        }
+        DebugUI_StageTerrainBase::Draw(ground);
+    }
+
+    void DrawStageRamp(StageRamp& ramp)
+    {
+        ImGui::SeparatorText("Ramp");
+        ImGui::TextUnformatted("Original Size");
+        float width = ramp.GetWidth();
+        float height = ramp.GetHeight();
+        float bottomLength = ramp.GetBottomLength();
+        float topLength = ramp.GetTopLength();
+        float topPosition = ramp.GetTopPosition();
+        bool changed = ImGui::DragFloat("Width", &width, 0.05f, 0.01f, 1000.0f, "%.3f",
+                                        ImGuiSliderFlags_AlwaysClamp);
+        changed |= ImGui::DragFloat("Height", &height, 0.05f, 0.01f, 1000.0f, "%.3f",
+                                    ImGuiSliderFlags_AlwaysClamp);
+        changed |= ImGui::DragFloat("Bottom length", &bottomLength, 0.05f, 0.01f, 1000.0f, "%.3f",
+                                    ImGuiSliderFlags_AlwaysClamp);
+        topLength = std::min(topLength, bottomLength);
+        changed |= ImGui::DragFloat("Top length", &topLength, 0.05f, 0.01f, bottomLength, "%.3f",
+                                    ImGuiSliderFlags_AlwaysClamp);
+        changed |= ImGui::DragFloat("Top position", &topPosition, 0.01f, 0.0f, 1.0f, "%.3f",
+                                    ImGuiSliderFlags_AlwaysClamp);
+        if (changed)
+        {
+            std::string error;
+            if (!ramp.SetSize(width, height, bottomLength, topLength, topPosition, error))
+                ImGui::TextWrapped("%s", error.c_str());
+        }
+        DebugUI_StageTerrainBase::Draw(ramp);
+    }
+
+    void DrawStageCylinder(StageCylinder& cylinder)
+    {
+        ImGui::SeparatorText("Cylinder");
+        ImGui::TextUnformatted("Original Size");
+        float radius = cylinder.GetRadius();
+        float height = cylinder.GetHeight();
+        bool changed = ImGui::DragFloat("Radius", &radius, 0.05f, 0.01f, 1000.0f, "%.3f",
+                                        ImGuiSliderFlags_AlwaysClamp);
+        changed |= ImGui::DragFloat("Height", &height, 0.05f, 0.01f, 1000.0f, "%.3f",
+                                    ImGuiSliderFlags_AlwaysClamp);
+        if (changed)
+        {
+            std::string error;
+            if (!cylinder.SetSize(radius, height, error))
+                ImGui::TextWrapped("%s", error.c_str());
+        }
+        DebugUI_StageTerrainBase::Draw(cylinder);
+    }
+
     // 対応は型ごとに一度だけ定義する。場面内の各実体は登録しない。
     // 派生型を先に調べ、最後に共通の地形 UI へフォールバックする。
     const ObjectUIEntry kObjectUIs[]
     {
         MakeObjectUI<StagePlatform, DebugUI_StagePlatform::Draw>("StagePlatform"),
-        MakeObjectUI<StageGround, DebugUI_StageTerrainBase::Draw>("StageGround"),
-        MakeObjectUI<StageRamp, DebugUI_StageTerrainBase::Draw>("StageRamp"),
-        MakeObjectUI<StageCylinder, DebugUI_StageTerrainBase::Draw>("StageCylinder"),
+        MakeObjectUI<StageGround, DrawStageGround>("StageGround"),
+        MakeObjectUI<StageRamp, DrawStageRamp>("StageRamp"),
+        MakeObjectUI<StageCylinder, DrawStageCylinder>("StageCylinder"),
         MakeObjectUI<LucianCharacter, DebugUI_LucianCharacter::Draw>("LucianCharacter"),
         MakeObjectUI<TestModelObj, DebugUI_TestModelObj::Draw>("TestModelObj"),
         MakeObjectUI<StageTerrainBase, DebugUI_StageTerrainBase::Draw>("StageTerrainBase"),

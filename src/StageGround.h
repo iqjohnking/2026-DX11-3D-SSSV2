@@ -10,6 +10,7 @@ public:
     StageGround(float width, float depth);
     float GetWidth() const { return m_Width; }
     float GetDepth() const { return m_Depth; }
+    bool SetSize(float width, float depth, std::string& error);
 
 protected:
     const MeshBase& GetMesh() const override { return m_Mesh; }

@@ -11,6 +11,7 @@ public:
     float GetWidth() const { return m_Width; }
     float GetHeight() const { return m_Height; }
     float GetDepth() const { return m_Depth; }
+    bool SetSize(const DirectX::SimpleMath::Vector3& size, std::string& error);
 
 protected:
     const MeshBase& GetMesh() const override { return m_Mesh; }

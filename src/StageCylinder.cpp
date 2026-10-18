@@ -1,5 +1,7 @@
 ﻿#include "StageCylinder.h"
 
+#include <utility>
+
 using namespace DirectX::SimpleMath;
 
 StageCylinder::StageCylinder(float radius, float height)
@@ -7,6 +9,23 @@ StageCylinder::StageCylinder(float radius, float height)
       m_Radius(PositiveDimension(radius)), m_Height(PositiveDimension(height))
 {
     m_Mesh.Create(m_Radius, m_Height);
+}
+
+bool StageCylinder::SetSize(float radius, float height, std::string& error)
+{
+    CylinderMesh mesh;
+    if (!mesh.Create(radius, height))
+    {
+        error = "Cylinder radius and height must be finite and positive.";
+        return false;
+    }
+    if (!RebuildModel(mesh, error))
+        return false;
+    m_Mesh = std::move(mesh);
+    m_Radius = radius;
+    m_Height = height;
+    UpdateCollision();
+    return true;
 }
 
 void StageCylinder::NormalizeTransform()

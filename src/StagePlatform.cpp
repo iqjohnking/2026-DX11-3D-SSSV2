@@ -1,5 +1,7 @@
 ﻿#include "StagePlatform.h"
 
+#include <utility>
+
 using namespace DirectX::SimpleMath;
 
 StagePlatform::StagePlatform(float width, float height, float depth)
@@ -7,6 +9,24 @@ StagePlatform::StagePlatform(float width, float height, float depth)
       m_Width(PositiveDimension(width)), m_Height(PositiveDimension(height)), m_Depth(PositiveDimension(depth))
 {
     m_Mesh.Create(m_Width, m_Height, m_Depth);
+}
+
+bool StagePlatform::SetSize(const Vector3& size, std::string& error)
+{
+    BoxMesh mesh;
+    if (!mesh.Create(size.x, size.y, size.z))
+    {
+        error = "Platform size must be finite and positive.";
+        return false;
+    }
+    if (!RebuildModel(mesh, error))
+        return false;
+    m_Mesh = std::move(mesh);
+    m_Width = size.x;
+    m_Height = size.y;
+    m_Depth = size.z;
+    UpdateCollision();
+    return true;
 }
 
 void StagePlatform::UpdateCollision()

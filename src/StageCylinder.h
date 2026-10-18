@@ -10,6 +10,7 @@ public:
     StageCylinder(float radius, float height);
     float GetRadius() const { return m_Radius; }
     float GetHeight() const { return m_Height; }
+    bool SetSize(float radius, float height, std::string& error);
 
 protected:
     const MeshBase& GetMesh() const override { return m_Mesh; }

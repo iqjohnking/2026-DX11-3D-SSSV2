@@ -37,7 +37,9 @@ bool StageTerrainBase::Initialize(std::string& error)
     error.clear();
     Update(0.0f);
     auto shader = ResourceManager::GetInstance()->LoadShader(
-        "shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
+        "shader/SU_VS.cso",
+        "shader/SU_Toon_AlphaDitherPS.cso",
+        error);
     if (!shader)
         return false;
     // 小さな手続き画像を使うため、地形専用の画像ファイルは必要ない。
@@ -47,21 +49,34 @@ bool StageTerrainBase::Initialize(std::string& error)
         error = "Failed to create the terrain checkerboard.";
         return false;
     }
+    m_TerrainTexture = std::move(texture);
+    if (!RebuildModel(GetMesh(), error))
+        return false;
+    m_Shader = std::move(shader);
+    return true;
+}
+
+bool StageTerrainBase::RebuildModel(const MeshBase& sourceMesh, std::string& error)
+{
+    if (!m_TerrainTexture)
+    {
+        error.clear();
+        return true;
+    }
     ModelData source;
     ModelMeshData mesh;
     mesh.Name = "StageTerrain";
-    mesh.Vertices = GetMesh().GetVertices();
-    mesh.Indices = GetMesh().GetIndices();
+    mesh.Vertices = sourceMesh.GetVertices();
+    mesh.Indices = sourceMesh.GetIndices();
     // 面の明暗は Toon Shader がワールド法線と場面の光源から計算する。
     source.Meshes.push_back(std::move(mesh));
     ModelMaterialData material;
     material.Parameters.Diffuse = m_Color;
     source.Materials.push_back(material);
     StaticModel model;
-    if (!model.Create(source, {texture}, error))
+    if (!model.Create(source, {m_TerrainTexture}, error))
         return false;
     m_Model = std::move(model);
-    m_Shader = std::move(shader);
     return true;
 }
 
