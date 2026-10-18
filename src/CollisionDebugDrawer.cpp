@@ -20,16 +20,24 @@ namespace
     constexpr float kEpsilon = 1.0e-6f;
 
     // IK の判定結果を線分にして、既存の投影処理で画面へ描く。
-    void DrawFootIK(const FootIK::DebugLegs& legs, const Matrix& viewProjection,
-                    float width, float height, const ImVec2& origin, ImDrawList& drawList)
+    void DrawFootIK(
+        const FootIK::DebugLegs& legs,
+        const Matrix& viewProjection,
+        float width,
+        float height,
+        const ImVec2& origin,
+        ImDrawList& drawList)
     {
         const auto drawLine = [&](const Vector3& from, const Vector3& to, ImU32 color)
         {
             DirectX::SimpleMath::Vector2 start, end;
             if (CollisionDebugDrawer::ProjectLine({from, to}, viewProjection, width, height, start, end))
             {
-                drawList.AddLine(ImVec2(origin.x + start.x, origin.y + start.y),
-                                 ImVec2(origin.x + end.x, origin.y + end.y), color, 2.0f);
+                drawList.AddLine(
+                    ImVec2(origin.x + start.x, origin.y + start.y),
+                    ImVec2(origin.x + end.x, origin.y + end.y),
+                    color,
+                    2.0f);
             }
         };
         const auto drawCross = [&](const Vector3& point, ImU32 color)
@@ -70,16 +78,22 @@ namespace
     }
 
     // 中心と平面内の二軸から円周を作り、短い線分として追加する。
-    void AddRing(std::vector<CollisionDebugLine>& lines, const Vector3& center,
-                 const Vector3& axisX, const Vector3& axisY, float radius)
+    void AddRing(
+        std::vector<CollisionDebugLine>& lines,
+        const Vector3& center,
+        const Vector3& axisX,
+        const Vector3& axisY,
+        float radius)
     {
         if (!std::isfinite(radius) || radius <= 0.0f) return;
         for (int i = 0; i < kCircleSegments; ++i)
         {
             const float a = DirectX::XM_2PI * static_cast<float>(i) / kCircleSegments;
             const float b = DirectX::XM_2PI * static_cast<float>(i + 1) / kCircleSegments;
-            AddLine(lines, center + radius * (axisX * std::cos(a) + axisY * std::sin(a)),
-                           center + radius * (axisX * std::cos(b) + axisY * std::sin(b)));
+            AddLine(
+                lines,
+                center + radius * (axisX * std::cos(a) + axisY * std::sin(a)),
+                center + radius * (axisX * std::cos(b) + axisY * std::sin(b)));
         }
     }
 
@@ -92,8 +106,12 @@ namespace
     }
 
     // 中心と三方向の半辺ベクトルから八頂点と十二辺を作る。AABB と OBB で共用する。
-    void AddBox(std::vector<CollisionDebugLine>& lines, const Vector3& center,
-                const Vector3& halfX, const Vector3& halfY, const Vector3& halfZ)
+    void AddBox(
+        std::vector<CollisionDebugLine>& lines,
+        const Vector3& center,
+        const Vector3& halfX,
+        const Vector3& halfY,
+        const Vector3& halfZ)
     {
         std::array<Vector3, 8> corners;
         // 頂点番号の各ビットを使い、半辺の正負と隣接頂点を決める。辺は重複追加しない。
@@ -110,7 +128,7 @@ namespace
     void GetPlaneAxes(Vector3 normal, Vector3& axisX, Vector3& axisY)
     {
         normal.Normalize();
-        const Vector3 reference = std::abs(normal.y) < 0.9f ? Vector3::UnitY : Vector3::UnitX;
+        const Vector3 reference = (std::abs(normal.y) < 0.9f) ? Vector3::UnitY : Vector3::UnitX;
         axisX = normal.Cross(reference);
         axisX.Normalize();
         axisY = normal.Cross(axisX);
@@ -137,8 +155,10 @@ namespace
         {
             const float angle = DirectX::XM_PIDIV2 * static_cast<float>(side);
             const Vector3 radial = sideX * std::cos(angle) + sideY * std::sin(angle);
-            AddLine(lines, capsule.StartPoint + radial * capsule.Radius,
-                           capsule.EndPoint + radial * capsule.Radius);
+            AddLine(
+                lines,
+                capsule.StartPoint + radial * capsule.Radius,
+                capsule.EndPoint + radial * capsule.Radius);
             // 各側面方向について、両端から外向きに半球の弧を追加する。
             for (int part = 0; part < kCapSegments; ++part)
             {
@@ -148,8 +168,10 @@ namespace
                 {
                     const Vector3 center = end ? capsule.EndPoint : capsule.StartPoint;
                     const Vector3 outward = end ? axis : -axis;
-                    AddLine(lines, center + capsule.Radius * (radial * std::cos(a) + outward * std::sin(a)),
-                                   center + capsule.Radius * (radial * std::cos(b) + outward * std::sin(b)));
+                    AddLine(
+                        lines,
+                        center + capsule.Radius * (radial * std::cos(a) + outward * std::sin(a)),
+                        center + capsule.Radius * (radial * std::cos(b) + outward * std::sin(b)));
                 }
             }
         }
@@ -216,9 +238,12 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
     {
         const Vector3 size = collider.aabb.Max - collider.aabb.Min;
         if (size.x <= 0.0f || size.y <= 0.0f || size.z <= 0.0f) break;
-        AddBox(lines, (collider.aabb.Min + collider.aabb.Max) * 0.5f,
-               Vector3::UnitX * size.x * 0.5f, Vector3::UnitY * size.y * 0.5f,
-               Vector3::UnitZ * size.z * 0.5f);
+        AddBox(
+            lines,
+            (collider.aabb.Min + collider.aabb.Max) * 0.5f,
+            Vector3::UnitX * size.x * 0.5f,
+            Vector3::UnitY * size.y * 0.5f,
+            Vector3::UnitZ * size.z * 0.5f);
         break;
     }
     // 有向ボックスは保存済みの中心・ローカル軸・辺長を使って表示する。
@@ -226,8 +251,12 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
     {
         const auto& box = collider.obb;
         if (box.LengthX <= 0.0f || box.LengthY <= 0.0f || box.LengthZ <= 0.0f) break;
-        AddBox(lines, box.WorldCenter, box.AxisX * box.LengthX * 0.5f,
-               box.AxisY * box.LengthY * 0.5f, box.AxisZ * box.LengthZ * 0.5f);
+        AddBox(
+            lines,
+            box.WorldCenter,
+            box.AxisX * box.LengthX * 0.5f,
+            box.AxisY * box.LengthY * 0.5f,
+            box.AxisZ * box.LengthZ * 0.5f);
         break;
     }
     // Ramp の八頂点を既定の十二辺で結ぶ。重なる辺や退化した辺も定義どおりに扱う。
@@ -249,11 +278,13 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
 }
 
 // ワールド線分を視錐台で切り取り、画面内の二次元座標へ変換する。表示できない場合は false。
-bool CollisionDebugDrawer::ProjectLine(const CollisionDebugLine& line, 
-                                       const Matrix& viewProjection,
-                                       float width, float height,
-                                       DirectX::SimpleMath::Vector2& start, 
-                                       DirectX::SimpleMath::Vector2& end)
+bool CollisionDebugDrawer::ProjectLine(
+    const CollisionDebugLine& line,
+    const Matrix& viewProjection,
+    float width,
+    float height,
+    DirectX::SimpleMath::Vector2& start,
+    DirectX::SimpleMath::Vector2& end)
 {
     using DirectX::SimpleMath::Vector4;
     if (!std::isfinite(width) || !std::isfinite(height) || width <= 0.0f || height <= 0.0f) return false;
@@ -292,8 +323,11 @@ bool CollisionDebugDrawer::ProjectLine(const CollisionDebugLine& line,
 }
 
 // 有効な世界物件の Collider を集め、ImGui の背景描画リストへ線を描く。
-void CollisionDebugDrawer::Draw(const ObjectManager& objects, const Camera& camera,
-                                float width, float height)
+void CollisionDebugDrawer::Draw(
+    const ObjectManager& objects,
+    const Camera& camera,
+    float width,
+    float height)
 {
     if (!ImGui::GetCurrentContext() || width <= 0.0f || height <= 0.0f) return;
     // 現在のカメラと表示領域の縦横比から投影行列を作る。
@@ -306,8 +340,13 @@ void CollisionDebugDrawer::Draw(const ObjectManager& objects, const Camera& came
         if (!object->IsActive()) continue;
         if (const auto* lucian = dynamic_cast<const LucianCharacter*>(object.get()); lucian && lucian->IsAlive())
         {
-            DrawFootIK(lucian->GetAnimationController().GetFootIKDebugLegs(),
-                       viewProjection, width, height, origin, *drawList);
+            DrawFootIK(
+                lucian->GetAnimationController().GetFootIKDebugLegs(),
+                viewProjection,
+                width,
+                height,
+                origin,
+                *drawList);
         }
         for (const auto& collider : object->GetColliders())
         {
@@ -318,8 +357,11 @@ void CollisionDebugDrawer::Draw(const ObjectManager& objects, const Camera& came
             {
                 DirectX::SimpleMath::Vector2 start, end;
                 if (ProjectLine(line, viewProjection, width, height, start, end))
-                    drawList->AddLine(ImVec2(origin.x + start.x, origin.y + start.y),
-                                      ImVec2(origin.x + end.x, origin.y + end.y), color, 1.5f);
+                    drawList->AddLine(
+                        ImVec2(origin.x + start.x, origin.y + start.y),
+                        ImVec2(origin.x + end.x, origin.y + end.y),
+                        color,
+                        1.5f);
             }
         }
     }

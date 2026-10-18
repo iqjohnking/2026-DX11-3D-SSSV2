@@ -21,10 +21,23 @@ void SpriteBillboard::Draw()
         right = {view._11, view._21, view._31};
     right.Normalize();
     const Vector3 up = forward.Cross(right);
-    const Matrix facing(right.x, right.y, right.z, 0.0f,
-                        up.x, up.y, up.z, 0.0f,
-                        forward.x, forward.y, forward.z, 0.0f,
-                        position.x, position.y, position.z, 1.0f);
+    const Matrix facing(
+        right.x,
+        right.y,
+        right.z,
+        0.0f,
+        up.x,
+        up.y,
+        up.z,
+        0.0f,
+        forward.x,
+        forward.y,
+        forward.z,
+        0.0f,
+        position.x,
+        position.y,
+        position.z,
+        1.0f);
     const auto& scale = transform.GetScale();
     // 共通頂点は下が +Y。ワールドの上方向へ合わせるため Y を反転する。
     const Matrix world = Matrix::CreateScale(scale.x, -scale.y, 1.0f) *

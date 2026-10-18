@@ -13,8 +13,11 @@
 
 using Microsoft::WRL::ComPtr;
 
-bool Texture::CreateTextureResource(const unsigned char* pixels, int width, int height,
-                                    TextureSamplingMode samplingMode)
+bool Texture::CreateTextureResource(
+    const unsigned char* pixels,
+    int width,
+    int height,
+    TextureSamplingMode samplingMode)
 {
     if (pixels == nullptr || width <= 0 || height <= 0 ||
         width > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION || height > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
@@ -31,7 +34,7 @@ bool Texture::CreateTextureResource(const unsigned char* pixels, int width, int 
     desc.Height = static_cast<UINT>(height);
     desc.MipLevels = 0;
     desc.ArraySize = 1;
-    desc.Format = samplingMode == TextureSamplingMode::ColorSRGB
+    desc.Format = (samplingMode == TextureSamplingMode::ColorSRGB)
                       ? DXGI_FORMAT_R8G8B8A8_UNORM_SRGB : DXGI_FORMAT_R8G8B8A8_UNORM;
     desc.SampleDesc.Count = 1;
     desc.Usage = D3D11_USAGE_DEFAULT;
@@ -66,11 +69,19 @@ bool Texture::LoadDDS(const std::string& filename, TextureSamplingMode samplingM
     ComPtr<ID3D11ShaderResourceView> view;
     const std::wstring path = std::filesystem::path(std::u8string(filename.begin(), filename.end())).wstring();
     // DDS に保存された圧縮形式とミップを維持する。
-    const auto flags = samplingMode == TextureSamplingMode::ColorSRGB
+    const auto flags = (samplingMode == TextureSamplingMode::ColorSRGB)
                            ? DirectX::DDS_LOADER_FORCE_SRGB : DirectX::DDS_LOADER_DEFAULT;
     const HRESULT hr = DirectX::CreateDDSTextureFromFileEx(
-        device, path.c_str(), 0, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0,
-        flags, resource.GetAddressOf(), view.GetAddressOf());
+        device,
+        path.c_str(),
+        0,
+        D3D11_USAGE_DEFAULT,
+        D3D11_BIND_SHADER_RESOURCE,
+        0,
+        0,
+        flags,
+        resource.GetAddressOf(),
+        view.GetAddressOf());
     return SUCCEEDED(hr) && ApplyDDSResource(resource.Get(), view.Get());
 }
 
@@ -81,11 +92,20 @@ bool Texture::LoadDDSFromMemory(const unsigned char* data, size_t length, Textur
         return false;
     ComPtr<ID3D11Resource> resource;
     ComPtr<ID3D11ShaderResourceView> view;
-    const auto flags = samplingMode == TextureSamplingMode::ColorSRGB
+    const auto flags = (samplingMode == TextureSamplingMode::ColorSRGB)
                            ? DirectX::DDS_LOADER_FORCE_SRGB : DirectX::DDS_LOADER_DEFAULT;
     const HRESULT hr = DirectX::CreateDDSTextureFromMemoryEx(
-        device, data, length, 0, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0,
-        flags, resource.GetAddressOf(), view.GetAddressOf());
+        device,
+        data,
+        length,
+        0,
+        D3D11_USAGE_DEFAULT,
+        D3D11_BIND_SHADER_RESOURCE,
+        0,
+        0,
+        flags,
+        resource.GetAddressOf(),
+        view.GetAddressOf());
     return SUCCEEDED(hr) && ApplyDDSResource(resource.Get(), view.Get());
 }
 
@@ -147,8 +167,11 @@ bool Texture::Load(const TextureSource& source, std::string& error, TextureSampl
             error = "RGBA texture dimensions or pixel size are invalid: " + source.Name;
             return false;
         }
-        loaded = CreateTextureResource(source.Bytes.data(), static_cast<int>(source.Width),
-                                       static_cast<int>(source.Height), samplingMode);
+        loaded = CreateTextureResource(
+            source.Bytes.data(),
+            static_cast<int>(source.Width),
+            static_cast<int>(source.Height),
+            samplingMode);
         break;
     }
     if (!loaded)
@@ -159,8 +182,11 @@ bool Texture::Load(const TextureSource& source, std::string& error, TextureSampl
 bool Texture::Load(const std::string& filename, TextureSamplingMode samplingMode)
 {
     std::string extension = std::filesystem::path(std::u8string(filename.begin(), filename.end())).extension().string();
-    std::transform(extension.begin(), extension.end(), extension.begin(),
-                   [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
+    std::transform(
+        extension.begin(),
+        extension.end(),
+        extension.begin(),
+        [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
     if (extension == ".dds")
         return LoadDDS(filename, samplingMode);
 
@@ -194,8 +220,12 @@ bool Texture::CreateWhite(TextureSamplingMode samplingMode)
     return CreateSolidColor(255, 255, 255, 255, samplingMode);
 }
 
-bool Texture::CreateSolidColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a,
-                               TextureSamplingMode samplingMode)
+bool Texture::CreateSolidColor(
+    unsigned char r,
+    unsigned char g,
+    unsigned char b,
+    unsigned char a,
+    TextureSamplingMode samplingMode)
 {
     const unsigned char pixels[4] = {r, g, b, a};
     return CreateTextureResource(pixels, 1, 1, samplingMode);

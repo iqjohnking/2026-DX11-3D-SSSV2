@@ -30,8 +30,11 @@ public:
 
     HRESULT Initialize();
     void Shutdown();
-    bool RegisterSound(const std::string& name, const std::shared_ptr<const SoundData>& sound,
-                       std::string& error, const SoundSettings& settings = {});
+    bool RegisterSound(
+        const std::string& name,
+        const std::shared_ptr<const SoundData>& sound,
+        std::string& error,
+        const SoundSettings& settings = {});
     void UnregisterSound(const std::string& name);
     bool Play(const std::string& name);
     // Stop は先頭へ戻す。Pause / Resume は再生位置を維持する。

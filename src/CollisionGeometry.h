@@ -97,8 +97,14 @@ struct QuadCollider
 };
 
 // rotation と yaw は元プロジェクトと同じラジアン単位。
-RampCollider SetRamp(const Vector3& basePosition, float yaw, float width, float height,
-                     float bottomLength, float topLength, float topPosition);
+RampCollider SetRamp(
+    const Vector3& basePosition,
+    float yaw,
+    float width,
+    float height,
+    float bottomLength,
+    float topLength,
+    float topPosition);
 bool CollisionCapsuleQuad(const BoundingCapsule& capsule, const QuadCollider& quad);
 bool CollisionSphereQuad(const CollisionBoundingSphere& sphere, const QuadCollider& quad);
 
@@ -123,15 +129,21 @@ bool CollisionSegmentAABB(const Segment& segment, const BoundingBoxAABB& aabb, f
 bool CollisionSegmentOBB(const Segment& segment, const BoundingBoxOBB& obb, float* hitT = nullptr);
 bool CollisionSegmentCylinder(const Segment& segment, const BoundingCylinder& cylinder, float* hitT = nullptr);
 bool CollisionSegmentRamp(const Segment& segment, const RampCollider& ramp, float* hitT = nullptr);
-bool CollisionSegmentQuad(const Segment& segment, const Vector3 corners[4], float* hitT = nullptr,
-                          Vector3* hitPoint = nullptr);
+bool CollisionSegmentQuad(
+    const Segment& segment,
+    const Vector3 corners[4],
+    float* hitT = nullptr,
+    Vector3* hitPoint = nullptr);
 
 void ClosestPtPointOBB(const Vector3& point, const BoundingBoxOBB& obb, Vector3& answer);
 float DistPointOBB(const Vector3& point, const BoundingBoxOBB& obb);
 
 BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerPosition, float width, float height, float depth);
-BoundingBoxOBB SetOBBFromAABB(const BoundingBoxAABB& localAABB, const Vector3& position, const Vector3& rotation,
-                              const Vector3& scale = Vector3(1.0f, 1.0f, 1.0f));
+BoundingBoxOBB SetOBBFromAABB(
+    const BoundingBoxAABB& localAABB,
+    const Vector3& position,
+    const Vector3& rotation,
+    const Vector3& scale = Vector3(1.0f, 1.0f, 1.0f));
 
 bool CollisionSphereOBB(const CollisionBoundingSphere& sphere, const BoundingBoxOBB& obb);
 bool CollisionOBB(const BoundingBoxOBB& obbA, const BoundingBoxOBB& obbB);
@@ -145,8 +157,11 @@ bool CollisionSegmentSphere(const Segment& segment, const CollisionBoundingSpher
 bool CollisionSegmentCapsule(const Segment& segment, const BoundingCapsule& capsule);
 
 bool CollisionSpherePlane(const CollisionBoundingSphere& sphere, const CollisionPlane& plane);
-bool CollisionSegmentPlane(const Segment& segment, const CollisionPlane& plane, Vector3* hitPoint = nullptr,
-                           float* hitT = nullptr);
+bool CollisionSegmentPlane(
+    const Segment& segment,
+    const CollisionPlane& plane,
+    Vector3* hitPoint = nullptr,
+    float* hitT = nullptr);
 bool CollisionAABBPlane(const BoundingBoxAABB& aabb, const CollisionPlane& plane);
 bool CollisionOBBPlane(const BoundingBoxOBB& obb, const CollisionPlane& plane);
 bool CollisionCapsulePlane(const BoundingCapsule& capsule, const CollisionPlane& plane);
@@ -154,17 +169,33 @@ bool CollisionCapsulePlane(const BoundingCapsule& capsule, const CollisionPlane&
 bool CollisionCapsuleAABBApprox(const BoundingCapsule& capsule, const BoundingBoxAABB& aabb);
 bool CollisionCapsuleOBBApprox(const BoundingCapsule& capsule, const BoundingBoxOBB& obb);
 bool GetCapsuleOBBContact(const BoundingCapsule& capsule, const BoundingBoxOBB& obb, CollisionContact& outContact);
-bool GetSweptCapsuleOBBEntryContact(const BoundingCapsule& capsule, const Vector3& displacement,
-                                    const BoundingBoxOBB& obb, CollisionContact& outContact);
-bool GetCapsuleCylinderContact(const BoundingCapsule& capsule, const BoundingCylinder& cylinder,
-                               CollisionContact& outContact);
-bool GetSweptCapsuleCylinderEntryContact(const BoundingCapsule& capsule, const Vector3& displacement,
-                                         const BoundingCylinder& cylinder, CollisionContact& outContact);
-bool GetCapsuleRampContact(const BoundingCapsule& capsule, const RampCollider& ramp, CollisionContact& outContact,
-                           float minFaceNormalY = -1.0f, float maxFaceNormalY = 1.0f);
-bool GetSweptCapsuleRampEntryContact(const BoundingCapsule& capsule, const Vector3& displacement,
-                                     const RampCollider& ramp, CollisionContact& outContact,
-                                     float minFaceNormalY = -1.0f, float maxFaceNormalY = 1.0f);
+bool GetSweptCapsuleOBBEntryContact(
+    const BoundingCapsule& capsule,
+    const Vector3& displacement,
+    const BoundingBoxOBB& obb,
+    CollisionContact& outContact);
+bool GetCapsuleCylinderContact(
+    const BoundingCapsule& capsule,
+    const BoundingCylinder& cylinder,
+    CollisionContact& outContact);
+bool GetSweptCapsuleCylinderEntryContact(
+    const BoundingCapsule& capsule,
+    const Vector3& displacement,
+    const BoundingCylinder& cylinder,
+    CollisionContact& outContact);
+bool GetCapsuleRampContact(
+    const BoundingCapsule& capsule,
+    const RampCollider& ramp,
+    CollisionContact& outContact,
+    float minFaceNormalY = -1.0f,
+    float maxFaceNormalY = 1.0f);
+bool GetSweptCapsuleRampEntryContact(
+    const BoundingCapsule& capsule,
+    const Vector3& displacement,
+    const RampCollider& ramp,
+    CollisionContact& outContact,
+    float minFaceNormalY = -1.0f,
+    float maxFaceNormalY = 1.0f);
 
 BoundingBoxAABB CalcAABB(const std::vector<Vector3>& vertices);
 BoundingBoxAABB CalcAABB(const std::vector<Vector3>& vertices, const Matrix& worldMatrix);

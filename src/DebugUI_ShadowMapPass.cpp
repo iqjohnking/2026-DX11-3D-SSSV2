@@ -19,8 +19,11 @@ void DebugUI_ShadowMapPass::Draw(ShadowMapPass& shadowPass, Renderer& renderer, 
             settings.Quality = static_cast<ShadowQuality>(quality);
             changed = true;
         }
-        ImGui::Text("CSM: %u cascades, %u x %u each", ShadowMapPass::kCascadeCount,
-                    shadowPass.GetResolution(), shadowPass.GetResolution());
+        ImGui::Text(
+            "CSM: %u cascades, %u x %u each",
+            ShadowMapPass::kCascadeCount,
+            shadowPass.GetResolution(),
+            shadowPass.GetResolution());
         changed |= ImGui::SliderFloat("Strength", &settings.Strength, 0.0f, 1.0f);
         changed |= ImGui::SliderFloat("Normal offset", &settings.NormalOffsetScale, 0.0f, 10.0f);
         changed |= ImGui::SliderFloat("Depth bias", &settings.DepthBias, 0.0f, 0.01f, "%.5f");

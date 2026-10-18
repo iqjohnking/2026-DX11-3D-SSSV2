@@ -70,14 +70,26 @@ void DebugManager::BeginFrame()
     ImGui::NewFrame();
 }
 
-void DebugManager::Draw(UINT width, UINT height, const std::string& adapterName, const char* sceneName,
-                        ShadowMapPass& shadowPass, Renderer& renderer)
+void DebugManager::Draw(
+    UINT width,
+    UINT height,
+    const std::string& adapterName,
+    const char* sceneName,
+    ShadowMapPass& shadowPass,
+    Renderer& renderer)
 {
     if (!m_Initialized) return;
     if (m_Visible)
     {
-        DebugUI_Performance::Draw(m_Performance, m_Fps, m_ViewMode, m_NormalDebugLength,
-                                  width, height, adapterName, m_CanSaveSettings);
+        DebugUI_Performance::Draw(
+            m_Performance,
+            m_Fps,
+            m_ViewMode,
+            m_NormalDebugLength,
+            width,
+            height,
+            adapterName,
+            m_CanSaveSettings);
         auto* scene = SceneManager::GetInstance()->GetCurrentScene();
         const auto objects = ObjectManager::GetInstance();
         DebugUI_Objects::Draw(scene ? objects.get() : nullptr, sceneName, m_SelectedObjectId);
@@ -129,8 +141,11 @@ void DebugManager::CycleDebugView()
     }
 }
 
-void DebugManager::DrawColliders(const ObjectManager& objects, const Camera& camera,
-                                 UINT width, UINT height)
+void DebugManager::DrawColliders(
+    const ObjectManager& objects,
+    const Camera& camera,
+    UINT width,
+    UINT height)
 {
     if (m_Initialized && m_ViewMode == ViewMode::Colliders)
         CollisionDebugDrawer::Draw(objects, camera, static_cast<float>(width), static_cast<float>(height));

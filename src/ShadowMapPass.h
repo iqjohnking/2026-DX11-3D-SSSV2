@@ -22,8 +22,11 @@ public:
     ShadowMapPass& operator=(const ShadowMapPass&) = delete;
     HRESULT Initialize(Renderer& renderer);
     void Shutdown();
-    void Render(Renderer& renderer, const Camera& camera, const DirectionalLightSettings& light,
-                ObjectManager& objects);
+    void Render(
+        Renderer& renderer,
+        const Camera& camera,
+        const DirectionalLightSettings& light,
+        ObjectManager& objects);
     void BindForLighting(Renderer& renderer) const;
     const ShadowSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(Renderer& renderer, const ShadowSettings& settings);
@@ -40,8 +43,10 @@ private:
         DirectX::SimpleMath::Vector4 CameraDepthPlane{};
         float NearDepth = 0.1f;
     };
-    CascadeData BuildCascades(const Camera& camera, const DirectX::SimpleMath::Vector3& direction,
-                             float aspectRatio) const;
+    CascadeData BuildCascades(
+        const Camera& camera,
+        const DirectX::SimpleMath::Vector3& direction,
+        float aspectRatio) const;
     HRESULT CreateMaps(ID3D11Device* device, unsigned int resolution);
     ShadowSettings m_Settings;
     CascadeData m_Cascades;

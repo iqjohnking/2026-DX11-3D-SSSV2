@@ -16,7 +16,7 @@ namespace
     float GetBlend(float speed, float deltaTime)
     {
         // 速度 0 は遅延を無効にする。
-        return speed > 0.0f ? 1.0f - std::exp(-speed * deltaTime) : 1.0f;
+        return (speed > 0.0f) ? 1.0f - std::exp(-speed * deltaTime) : 1.0f;
     }
 }
 
@@ -39,8 +39,13 @@ void CameraArm::ResetState()
     m_Recovering = false;
 }
 
-void CameraArm::Update(const Vector3& targetPosition, float yaw, float pitch,
-                       const CollisionSystem& collision, float deltaTime, bool snap)
+void CameraArm::Update(
+    const Vector3& targetPosition,
+    float yaw,
+    float pitch,
+    const CollisionSystem& collision,
+    float deltaTime,
+    bool snap)
 {
     if (!IsFinite(targetPosition) || !std::isfinite(yaw) || !std::isfinite(pitch) ||
         !std::isfinite(deltaTime) || deltaTime < 0.0f)
@@ -50,11 +55,14 @@ void CameraArm::Update(const Vector3& targetPosition, float yaw, float pitch,
     m_Forward = {std::sin(yaw) * std::cos(pitch), -std::sin(pitch),
                  std::cos(yaw) * std::cos(pitch)};
     const Vector3 socketOffset = Vector3::TransformNormal(
-        m_Settings.SocketOffset, Matrix::CreateRotationY(yaw));
+        m_Settings.SocketOffset,
+        Matrix::CreateRotationY(yaw));
     m_DesiredPosition = m_Pivot + socketOffset - m_Forward * m_Settings.ArmLength;
     const bool reset = snap || !m_Initialized;
     m_LaggedPosition = reset ? m_DesiredPosition : Vector3::Lerp(
-        m_LaggedPosition, m_DesiredPosition, GetBlend(m_Settings.PositionLagSpeed, deltaTime));
+        m_LaggedPosition,
+        m_DesiredPosition,
+        GetBlend(m_Settings.PositionLagSpeed, deltaTime));
 
     const Vector3 toEnd = m_LaggedPosition - m_Pivot;
     const float length = toEnd.Length();
@@ -81,6 +89,6 @@ void CameraArm::Update(const Vector3& targetPosition, float yaw, float pitch,
         m_ActualLength = safeLength;
         m_Recovering = m_HasCollision;
     }
-    m_EndPosition = length > 1.0e-6f ? m_Pivot + toEnd * (m_ActualLength / length) : m_Pivot;
+    m_EndPosition = (length > 1.0e-6f) ? m_Pivot + toEnd * (m_ActualLength / length) : m_Pivot;
     m_Initialized = true;
 }

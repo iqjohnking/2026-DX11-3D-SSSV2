@@ -27,13 +27,19 @@ void DebugUI_Lighting::Draw(SceneBase* scene)
     }
 
     auto& settings = scene->GetDirectionalLight();
-    ImGui::ColorEdit3("Ambient (linear)", &settings.Ambient.x,
+    ImGui::ColorEdit3(
+        "Ambient (linear)",
+        &settings.Ambient.x,
         ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-    ImGui::ColorEdit3("Diffuse (linear)", &settings.Diffuse.x,
+    ImGui::ColorEdit3(
+        "Diffuse (linear)",
+        &settings.Diffuse.x,
         ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
 
     DirectX::SimpleMath::Vector3 direction(
-        settings.Direction.x, settings.Direction.y, settings.Direction.z);
+        settings.Direction.x,
+        settings.Direction.y,
+        settings.Direction.z);
     if (direction.LengthSquared() <= 1.0e-6f)
         direction = DirectX::SimpleMath::Vector3(0.0f, -1.0f, 0.0f);
     direction.Normalize();
@@ -42,8 +48,13 @@ void DebugUI_Lighting::Draw(SceneBase* scene)
     const float pitchDegrees = DirectX::XMConvertToDegrees(
         std::asin(std::clamp(direction.y, -1.0f, 1.0f)));
     float directionAnglesDegrees[2] = {yawDegrees, pitchDegrees};
-    if (ImGui::DragFloat2("Direction Angle Yaw/Pitch", directionAnglesDegrees,
-                          0.5f, -180.0f, 180.0f, "%.1f deg"))
+    if (ImGui::DragFloat2(
+        "Direction Angle Yaw/Pitch",
+        directionAnglesDegrees,
+        0.5f,
+        -180.0f,
+        180.0f,
+        "%.1f deg"))
     {
         directionAnglesDegrees[1] = std::clamp(directionAnglesDegrees[1], -89.0f, 89.0f);
         const float yawRadians = DirectX::XMConvertToRadians(directionAnglesDegrees[0]);
@@ -54,8 +65,11 @@ void DebugUI_Lighting::Draw(SceneBase* scene)
         direction.Normalize();
         settings.Direction = {direction.x, direction.y, direction.z, 0.0f};
     }
-    ImGui::Text("Direction XYZ: %.2f, %.2f, %.2f",
-        settings.Direction.x, settings.Direction.y, settings.Direction.z);
+    ImGui::Text(
+        "Direction XYZ: %.2f, %.2f, %.2f",
+        settings.Direction.x,
+        settings.Direction.y,
+        settings.Direction.z);
 
     static std::string message;
     if (ImGui::Button("Save Scene Settings"))

@@ -43,8 +43,9 @@ void MeshBase::AddQuad(const std::array<Vector3, 4>& points)
     m_Indices.insert(m_Indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
 }
 
-void MeshBase::AddTriangle(const std::array<Vector3, 3>& points,
-                           const std::array<Vector2, 3>& uv)
+void MeshBase::AddTriangle(
+    const std::array<Vector3, 3>& points,
+    const std::array<Vector2, 3>& uv)
 {
     const auto base = static_cast<unsigned int>(m_Vertices.size());
     const Vector3 normal = Normalized((points[1] - points[0]).Cross(points[2] - points[0]));

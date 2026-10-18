@@ -21,7 +21,8 @@ void LucianActionController::OnAnimationEvent(const AnimationPlaybackEvent& even
 }
 
 // A/B/C の共通効果。イベント位置は LucianAnimationSettings.h で個別に設定する。
-void LucianActionController::HandleSwordAttackEvent(const AnimationPlaybackEvent& event,
+void LucianActionController::HandleSwordAttackEvent(
+    const AnimationPlaybackEvent& event,
     const LucianActionSettings& settings)
 {
     if (event.Name == "HitboxOn" && m_Character.GetMovement().IsGrounded())

@@ -16,8 +16,9 @@ public:
 protected:
     // UV は 2 ローカル単位で 1 回繰り返す。各面は外向きの順序で渡す。
     void AddQuad(const std::array<DirectX::SimpleMath::Vector3, 4>& points);
-    void AddTriangle(const std::array<DirectX::SimpleMath::Vector3, 3>& points,
-                     const std::array<DirectX::SimpleMath::Vector2, 3>& uv);
+    void AddTriangle(
+        const std::array<DirectX::SimpleMath::Vector3, 3>& points,
+        const std::array<DirectX::SimpleMath::Vector2, 3>& uv);
     static bool IsPositiveDimension(float value);
     void Clear() { m_Vertices.clear(); m_Indices.clear(); }
     std::vector<Vertex3D> m_Vertices;

@@ -16,7 +16,9 @@ void DebugUI_LucianCharacter::Draw(LucianCharacter& character)
     ImGui::Text("Velocity: (%.3f, %.3f, %.3f)", velocity.x, velocity.y, velocity.z);
     const auto& animation = character.GetAnimationController();
     ImGui::Text("Action animation: %s (%.3f)", LucianAnimationController::GetStateName(animation.GetState()), animation.GetNormalizedTime());
-    ImGui::Text("Displayed animation: %s (%.3f)", LucianAnimationController::GetStateName(animation.GetDisplayState()),
+    ImGui::Text(
+        "Displayed animation: %s (%.3f)",
+        LucianAnimationController::GetStateName(animation.GetDisplayState()),
         animation.GetDisplayNormalizedTime());
     if (ImGui::Button("Animation transition editor")) DebugUI_AnimationTransitions::Open();
     DebugUI_ModelAppearance::Draw(character.GetModelAppearance());

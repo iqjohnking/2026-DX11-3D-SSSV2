@@ -18,8 +18,12 @@ class CollisionDebugDrawer final
 {
 public:
     static std::vector<CollisionDebugLine> BuildLines(const Collider& collider);
-    static bool ProjectLine(const CollisionDebugLine& line, const Matrix& viewProjection,
-                            float width, float height,
-                            DirectX::SimpleMath::Vector2& start, DirectX::SimpleMath::Vector2& end);
+    static bool ProjectLine(
+        const CollisionDebugLine& line,
+        const Matrix& viewProjection,
+        float width,
+        float height,
+        DirectX::SimpleMath::Vector2& start,
+        DirectX::SimpleMath::Vector2& end);
     static void Draw(const ObjectManager& objects, const Camera& camera, float width, float height);
 };

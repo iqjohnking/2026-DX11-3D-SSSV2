@@ -5,20 +5,28 @@
 
 #include "Renderer.h"
 
-bool MeshRenderer::Create(const std::vector<Vertex3D>& vertices,
-    const std::vector<unsigned int>& indices, std::string& error)
+bool MeshRenderer::Create(
+    const std::vector<Vertex3D>& vertices,
+    const std::vector<unsigned int>& indices,
+    std::string& error)
 {
     return CreateBuffers(vertices.data(), vertices.size(), sizeof(Vertex3D), indices, error);
 }
 
-bool MeshRenderer::Create(const std::vector<SkinnedVertex3D>& vertices,
-    const std::vector<unsigned int>& indices, std::string& error)
+bool MeshRenderer::Create(
+    const std::vector<SkinnedVertex3D>& vertices,
+    const std::vector<unsigned int>& indices,
+    std::string& error)
 {
     return CreateBuffers(vertices.data(), vertices.size(), sizeof(SkinnedVertex3D), indices, error);
 }
 
-bool MeshRenderer::CreateBuffers(const void* vertices, std::size_t vertexCount, UINT stride,
-    const std::vector<unsigned int>& indices, std::string& error)
+bool MeshRenderer::CreateBuffers(
+    const void* vertices,
+    std::size_t vertexCount,
+    UINT stride,
+    const std::vector<unsigned int>& indices,
+    std::string& error)
 {
     error.clear();
     ID3D11Device* device = Renderer::GetInstance()->GetDevice();

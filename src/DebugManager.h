@@ -34,8 +34,13 @@ public:
     bool Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context);
     bool ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     void BeginFrame();
-    void Draw(UINT width, UINT height, const std::string& adapterName, const char* sceneName,
-              ShadowMapPass& shadowPass, Renderer& renderer);
+    void Draw(
+        UINT width,
+        UINT height,
+        const std::string& adapterName,
+        const char* sceneName,
+        ShadowMapPass& shadowPass,
+        Renderer& renderer);
     void SetPerformance(const FramePerformance& performance);
     void ToggleVisible();
     bool IsVisible() const { return m_Initialized && m_Visible; }

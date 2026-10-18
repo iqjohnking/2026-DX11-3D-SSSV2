@@ -20,8 +20,14 @@ void DebugUI_ObjectBase::Draw(ObjectBase& object)
     auto scale = transform.GetScale();
     bool changed = ImGui::DragFloat3("Position", &position.x, 0.05f);
     changed |= ImGui::DragFloat3("Rotation (deg)", &rotation.x, 0.5f);
-    changed |= ImGui::DragFloat3("Scale", &scale.x, 0.01f, 0.01f, 1000.0f,
-        "%.3f", ImGuiSliderFlags_AlwaysClamp);
+    changed |= ImGui::DragFloat3(
+        "Scale",
+        &scale.x,
+        0.01f,
+        0.01f,
+        1000.0f,
+        "%.3f",
+        ImGuiSliderFlags_AlwaysClamp);
     const auto finite = [](const DirectX::SimpleMath::Vector3& value)
     {
         return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);

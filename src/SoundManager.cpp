@@ -60,8 +60,11 @@ void SoundManager::Shutdown()
     }
 }
 
-bool SoundManager::RegisterSound(const std::string& name, const std::shared_ptr<const SoundData>& sound,
-                                std::string& error, const SoundSettings& settings)
+bool SoundManager::RegisterSound(
+    const std::string& name,
+    const std::shared_ptr<const SoundData>& sound,
+    std::string& error,
+    const SoundSettings& settings)
 {
     error.clear();
     if (!m_Engine || !sound || name.empty() || !std::isfinite(settings.Volume) ||
@@ -96,7 +99,7 @@ void SoundManager::UnregisterSound(const std::string& name)
 SoundManager::SoundEntry* SoundManager::FindSound(const std::string& name) const
 {
     const auto found = m_Sounds.find(name);
-    return found == m_Sounds.end() ? nullptr : found->second.get();
+    return (found == m_Sounds.end()) ? nullptr : found->second.get();
 }
 
 bool SoundManager::Play(const std::string& name)
@@ -221,7 +224,7 @@ bool SoundManager::RecreateVoice(SoundEntry& entry)
 
 void SoundManager::ApplyVolume(SoundEntry& entry)
 {
-    const float group = entry.Settings.Category == SoundCategory::BGM ? m_BgmVolume * m_BgmDucking : m_SeVolume;
+    const float group = (entry.Settings.Category == SoundCategory::BGM) ? m_BgmVolume * m_BgmDucking : m_SeVolume;
     if (entry.Voice)
         entry.Voice->SetVolume(entry.Settings.Volume * group);
 }

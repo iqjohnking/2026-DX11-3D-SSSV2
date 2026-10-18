@@ -16,9 +16,12 @@ class LucianSword final
 {
 public:
     bool Initialize(const Skeleton& skeleton, std::string& error);
-    void Update(const DirectX::SimpleMath::Matrix& characterWorld,
-        const DirectX::SimpleMath::Matrix& gripNodeModel, const DirectX::SimpleMath::Matrix& backNodeModel,
-        bool inCombatMode, float deltaTime);
+    void Update(
+        const DirectX::SimpleMath::Matrix& characterWorld,
+        const DirectX::SimpleMath::Matrix& gripNodeModel,
+        const DirectX::SimpleMath::Matrix& backNodeModel,
+        bool inCombatMode,
+        float deltaTime);
     void Attack();
     void BeginFrame() { m_AttackWindowPassedThisFrame = m_AttackHitboxEnabled; }
     void EnableAttackHitbox(const DirectX::SimpleMath::Vector3& localCenter, float radius);

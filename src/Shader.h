@@ -8,8 +8,12 @@
 class Shader final
 {
 public:
-    bool Create(const std::string& vertexShaderPath, const std::string& pixelShaderPath, std::string& error,
-                bool skinned = false, const std::string& geometryShaderPath = {});
+    bool Create(
+        const std::string& vertexShaderPath,
+        const std::string& pixelShaderPath,
+        std::string& error,
+        bool skinned = false,
+        const std::string& geometryShaderPath = {});
     void SetGpu() const;
     // 陰影パスの PS を維持し、頂点側だけ設定する。
     void SetVertexGpu() const;

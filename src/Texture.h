@@ -25,14 +25,22 @@ public:
     Texture& operator=(Texture&&) noexcept = default;
 
     // CPU の画像入力を読み込む。失敗時は error に理由を格納し、以前の GPU リソースを維持する。
-    bool Load(const TextureSource& source, std::string& error,
-              TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
+    bool Load(
+        const TextureSource& source,
+        std::string& error,
+        TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
     bool Load(const std::string& filename, TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
     // PNG、JPEG、DDS などの画像ファイル全体を受け取る。RGBA の画素配列ではない。
-    bool LoadFromMemory(const unsigned char* data, int length,
-                        TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
-    bool CreateSolidColor(unsigned char r, unsigned char g, unsigned char b, unsigned char a,
-                          TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
+    bool LoadFromMemory(
+        const unsigned char* data,
+        int length,
+        TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
+    bool CreateSolidColor(
+        unsigned char r,
+        unsigned char g,
+        unsigned char b,
+        unsigned char a,
+        TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
     bool CreateWhite(TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
     bool CreateCheckerboard(int textureSize = 128, TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
 

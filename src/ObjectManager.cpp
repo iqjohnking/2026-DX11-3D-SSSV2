@@ -79,7 +79,10 @@ void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
             if (object->IsActive() && object->GetRenderLayer() == layer)
                 objects.push_back(object.get());
         const auto forward = camera.GetTarget() - camera.GetPosition();
-        std::stable_sort(objects.begin(), objects.end(), [&](const auto* left, const auto* right)
+        std::stable_sort(
+            objects.begin(),
+            objects.end(),
+            [&](const auto* left, const auto* right)
         {
             return (left->GetTransform().GetPosition() - camera.GetPosition()).Dot(forward) >
                    (right->GetTransform().GetPosition() - camera.GetPosition()).Dot(forward);

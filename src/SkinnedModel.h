@@ -12,12 +12,16 @@ class ModelAppearance;
 class SkinnedModel final
 {
 public:
-    bool Create(const SkinnedModelData& source, const std::vector<std::shared_ptr<const Texture>>& textures,
-                std::string& error);
+    bool Create(
+        const SkinnedModelData& source,
+        const std::vector<std::shared_ptr<const Texture>>& textures,
+        std::string& error);
     // ワールドと外観は呼び出し元が渡す。Shader は呼び出し元で設定する。
     // ponytail: 材質番号で画像だけを選ぶ。未指定の槽は既定画像を使う。
-    void Draw(const DirectX::SimpleMath::Matrix& world, const InstanceOverride& instanceOverride,
-              const std::vector<std::shared_ptr<const Texture>>& textureOverrides = {}) const;
+    void Draw(
+        const DirectX::SimpleMath::Matrix& world,
+        const InstanceOverride& instanceOverride,
+        const std::vector<std::shared_ptr<const Texture>>& textureOverrides = {}) const;
     // 外輪郭も、本体と同じ更新済みの骨行列を使う。
     void Draw(const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance) const;
     const BoundingBoxAABB& GetLocalBounds() const { return m_LocalBounds; }

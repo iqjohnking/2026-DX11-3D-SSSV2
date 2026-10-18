@@ -64,13 +64,13 @@ bool LucianAnimationTransitions::IsValid(const AnimationTransitionSettings& sett
 const char* LucianAnimationTransitions::GetStateName(State state)
 {
     const auto index = static_cast<std::size_t>(state);
-    return index < std::size(kStateNames) ? kStateNames[index] : "Unknown";
+    return (index < std::size(kStateNames)) ? kStateNames[index] : "Unknown";
 }
 
 std::optional<AnimationTransitionSettings> LucianAnimationTransitions::Find(State from, State to) const
 {
     const auto found = m_Overrides.find({from, to});
-    return found == m_Overrides.end() ? std::nullopt : std::optional(found->second);
+    return (found == m_Overrides.end()) ? std::nullopt : std::optional(found->second);
 }
 
 bool LucianAnimationTransitions::Set(State from, State to, const AnimationTransitionSettings& settings)
@@ -113,11 +113,11 @@ bool LucianAnimationTransitions::Save(const std::string& path, std::string& erro
         for (const auto& [pair, settings] : m_Overrides)
         {
             transitions.push_back({{"from", GetStateName(pair.first)}, {"to", GetStateName(pair.second)},
-                {"startMode", settings.StartMode == AnimationTransitionStartMode::EarlyExitTime ? "EarlyExitTime" :
-                    settings.StartMode == AnimationTransitionStartMode::AfterExitTime ? "AfterExitTime" : "Immediate"},
+                {"startMode", (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) ? "EarlyExitTime" :
+                    (settings.StartMode == AnimationTransitionStartMode::AfterExitTime) ? "AfterExitTime" : "Immediate"},
                 {"exitTimeStart", settings.ExitTimeStart}, {"blendSeconds", settings.BlendSeconds},
                 {"targetStartNormalizedTime", settings.TargetStartNormalizedTime},
-                {"curve", settings.Curve == Animator::BlendCurve::SmoothStep ? "SmoothStep" : "Linear"},
+                {"curve", (settings.Curve == Animator::BlendCurve::SmoothStep) ? "SmoothStep" : "Linear"},
                 {"preserveCurrentPose", settings.PreserveCurrentPose}});
         }
         JsonFile::Save(Resolve(path), {{"formatVersion", 1}, {"transitions", transitions}});

@@ -27,7 +27,9 @@ void CameraManager::Reset()
 }
 
 // プレイヤーを追従するゲームプレイ用相機を設定する。
-void CameraManager::ConfigureGameplay(const ObjectManager& objects, const CollisionSystem& collision,
+void CameraManager::ConfigureGameplay(
+    const ObjectManager& objects,
+    const CollisionSystem& collision,
     std::weak_ptr<PlayableCharacterBase> player)
 {
     m_Objects = &objects;

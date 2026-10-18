@@ -100,8 +100,11 @@ std::string ResolveTexturePath(const std::string& importedPath, const std::strin
     return std::string(utf8.begin(), utf8.end());
 }
 
-std::optional<TextureSource> ToTextureSource(const aiScene& scene, const std::string& importedPath,
-                                            const std::string& textureDirectory, std::string& error)
+std::optional<TextureSource> ToTextureSource(
+    const aiScene& scene,
+    const std::string& importedPath,
+    const std::string& textureDirectory,
+    std::string& error)
 {
     error.clear();
     if (importedPath.empty())
@@ -188,8 +191,11 @@ Vertex3D ToVertex(const aiMesh& mesh, unsigned int vertexIndex)
     const aiVector3D tangent =
         mesh.HasTangentsAndBitangents() ? mesh.mTangents[vertexIndex] : BuildFallbackTangent(normal);
     vertex.Tangent = Vector3(tangent.x, tangent.y, tangent.z);
-    vertex.Color = mesh.HasVertexColors(0) ? Color(mesh.mColors[0][vertexIndex].r, mesh.mColors[0][vertexIndex].g,
-                                                   mesh.mColors[0][vertexIndex].b, mesh.mColors[0][vertexIndex].a)
+    vertex.Color = mesh.HasVertexColors(0) ? Color(
+        mesh.mColors[0][vertexIndex].r,
+        mesh.mColors[0][vertexIndex].g,
+        mesh.mColors[0][vertexIndex].b,
+        mesh.mColors[0][vertexIndex].a)
                                            : Color(1.0f, 1.0f, 1.0f, 1.0f);
     if (mesh.HasTextureCoords(0))
     {

@@ -38,8 +38,9 @@ bool CylinderMesh::Create(float radius, float height, unsigned int segments)
             m_Vertices[first + side].Tangent = tangent;
         }
         AddTriangle({{topCenter, topB, topA}}, {{capUv(topCenter), capUv(topB), capUv(topA)}});
-        AddTriangle({{bottomCenter, bottomA, bottomB}},
-                    {{capUv(bottomCenter), capUv(bottomA), capUv(bottomB)}});
+        AddTriangle(
+            {{bottomCenter, bottomA, bottomB}},
+            {{capUv(bottomCenter), capUv(bottomA), capUv(bottomB)}});
     }
     return true;
 }

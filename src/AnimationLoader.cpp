@@ -23,10 +23,23 @@ constexpr unsigned int kImportFlags = aiProcess_ConvertToLeftHanded |
 // Assimp の列ベクトル用行列を、SimpleMath の行ベクトル用へ転置する。
 Matrix ToMatrix(const aiMatrix4x4& value)
 {
-    return Matrix(value.a1, value.b1, value.c1, value.d1,
-                  value.a2, value.b2, value.c2, value.d2,
-                  value.a3, value.b3, value.c3, value.d3,
-                  value.a4, value.b4, value.c4, value.d4);
+    return Matrix(
+        value.a1,
+        value.b1,
+        value.c1,
+        value.d1,
+        value.a2,
+        value.b2,
+        value.c2,
+        value.d2,
+        value.a3,
+        value.b3,
+        value.c3,
+        value.d3,
+        value.a4,
+        value.b4,
+        value.c4,
+        value.d4);
 }
 
 void AddNodes(const aiNode& node, int parent, Skeleton& skeleton)
@@ -36,7 +49,7 @@ void AddNodes(const aiNode& node, int parent, Skeleton& skeleton)
     item.Name = node.mName.C_Str();
     item.ParentIndex = parent;
     item.Local = ToMatrix(node.mTransformation);
-    item.Global = parent >= 0 ? item.Local * skeleton.Nodes[parent].Global : item.Local;
+    item.Global = (parent >= 0) ? item.Local * skeleton.Nodes[parent].Global : item.Local;
     skeleton.Nodes.push_back(std::move(item));
     for (unsigned int i = 0; i < node.mNumChildren; ++i)
         AddNodes(*node.mChildren[i], index, skeleton);
@@ -78,15 +91,21 @@ void CompleteFaceSDFUVs(const aiScene& scene, SkinnedModelData& model)
         }
     }
     if (!faceMesh) return;
-    const auto [minX, maxX] = std::minmax_element(faceMesh->mVertices, faceMesh->mVertices + faceMesh->mNumVertices,
+    const auto [minX, maxX] = std::minmax_element(
+        faceMesh->mVertices,
+        faceMesh->mVertices + faceMesh->mNumVertices,
         [](const aiVector3D& a, const aiVector3D& b) { return a.x < b.x; });
-    const auto [minY, maxY] = std::minmax_element(faceMesh->mVertices, faceMesh->mVertices + faceMesh->mNumVertices,
+    const auto [minY, maxY] = std::minmax_element(
+        faceMesh->mVertices,
+        faceMesh->mVertices + faceMesh->mNumVertices,
         [](const aiVector3D& a, const aiVector3D& b) { return a.y < b.y; });
     if (maxX->x - minX->x < 1.0e-6f || maxY->y - minY->y < 1.0e-6f) return;
     const aiVector3D* uv = faceMesh->mTextureCoords[1];
-    const Vector2 scale((uv[maxX - faceMesh->mVertices].x - uv[minX - faceMesh->mVertices].x) / (maxX->x - minX->x),
+    const Vector2 scale(
+        (uv[maxX - faceMesh->mVertices].x - uv[minX - faceMesh->mVertices].x) / (maxX->x - minX->x),
         (uv[maxY - faceMesh->mVertices].y - uv[minY - faceMesh->mVertices].y) / (maxY->y - minY->y));
-    const Vector2 offset(uv[minX - faceMesh->mVertices].x - minX->x * scale.x,
+    const Vector2 offset(
+        uv[minX - faceMesh->mVertices].x - minX->x * scale.x,
         uv[minY - faceMesh->mVertices].y - minY->y * scale.y);
     for (auto& mesh : model.Meshes)
     {
@@ -132,8 +151,11 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
             if (material.GetTexture(aiTextureType_DIFFUSE, 0, &texture) == AI_SUCCESS)
             {
                 std::string textureError;
-                data.DiffuseTexture = AssimpConverter::ToTextureSource(*scene, texture.C_Str(),
-                    textureDirectory, textureError);
+                data.DiffuseTexture = AssimpConverter::ToTextureSource(
+                    *scene,
+                    texture.C_Str(),
+                    textureDirectory,
+                    textureError);
                 if (!data.DiffuseTexture)
                     result.Warnings.push_back("Material " + data.Name + ": " + textureError);
             }
@@ -220,8 +242,11 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
     return result;
 }
 
-std::optional<AnimationClip> AnimationLoader::LoadClip(const std::string& filename, const Skeleton& skeleton,
-    std::string& error, const std::string& animationName)
+std::optional<AnimationClip> AnimationLoader::LoadClip(
+    const std::string& filename,
+    const Skeleton& skeleton,
+    std::string& error,
+    const std::string& animationName)
 {
     error.clear();
     Assimp::Importer importer;
@@ -252,7 +277,7 @@ std::optional<AnimationClip> AnimationLoader::LoadClip(const std::string& filena
     AnimationClip result;
     result.Name = selected->mName.C_Str();
     result.Duration = selected->mDuration;
-    result.TicksPerSecond = selected->mTicksPerSecond > 0.0 ? selected->mTicksPerSecond : 24.0;
+    result.TicksPerSecond = (selected->mTicksPerSecond > 0.0) ? selected->mTicksPerSecond : 24.0;
     for (unsigned int i = 0; i < selected->mNumChannels; ++i)
     {
         const auto& source = *selected->mChannels[i];

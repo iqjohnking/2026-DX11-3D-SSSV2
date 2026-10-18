@@ -7,7 +7,10 @@ namespace
 {
     const CollisionPair* FindPair(const std::vector<CollisionPair>& pairs, const CollisionPair& target)
     {
-        const auto found = std::find_if(pairs.begin(), pairs.end(), [&](const CollisionPair& pair)
+        const auto found = std::find_if(
+            pairs.begin(),
+            pairs.end(),
+            [&](const CollisionPair& pair)
         {
             // 収集順序が変わっても同じ組み合わせを追跡する。
             const bool same = pair.ObjectA == target.ObjectA && pair.ObjectB == target.ObjectB &&
@@ -16,7 +19,7 @@ namespace
                                   pair.ColliderA == target.ColliderB && pair.ColliderB == target.ColliderA;
             return (same || reversed) && pair.Trigger == target.Trigger;
         });
-        return found != pairs.end() ? &*found : nullptr;
+        return (found != pairs.end()) ? &*found : nullptr;
     }
 }
 
@@ -67,7 +70,7 @@ void CollisionSystem::Notify(CollisionPair& pair, EventType event)
         if (!receiver || !receiver->IsActive()) return;
         bool& notified = first ? pair.NotifiedA : pair.NotifiedB;
         if (event == EventType::Exit && !notified) return;
-        const EventType sideEvent = event == EventType::Exit ? EventType::Exit :
+        const EventType sideEvent = (event == EventType::Exit) ? EventType::Exit :
                                     (notified ? EventType::Stay : EventType::Enter);
         notified = event != EventType::Exit;
         const auto otherId = first ? pair.ObjectB : pair.ObjectA;
@@ -134,8 +137,10 @@ void CollisionSystem::Update()
     }
 }
 
-std::vector<ObjectBase*> CollisionSystem::Overlap(const Collider& collider, const ObjectBase* ignored,
-                                                 bool includeTriggers) const
+std::vector<ObjectBase*> CollisionSystem::Overlap(
+    const Collider& collider,
+    const ObjectBase* ignored,
+    bool includeTriggers) const
 {
     std::vector<ObjectBase*> result;
     if (!collider.Enabled) return result;
@@ -169,8 +174,12 @@ StageCollisionData CollisionSystem::CollectStageCollision() const
                 Collider platform;
                 platform.type = ColliderType::OBB;
                 const Vector3 size = collider.aabb.Max - collider.aabb.Min;
-                platform.obb = SetOBB(Vector3::Zero, (collider.aabb.Min + collider.aabb.Max) * 0.5f,
-                    size.x, size.y, size.z);
+                platform.obb = SetOBB(
+                    Vector3::Zero,
+                    (collider.aabb.Min + collider.aabb.Max) * 0.5f,
+                    size.x,
+                    size.y,
+                    size.z);
                 data.Platforms.push_back(std::move(platform));
                 break;
             }

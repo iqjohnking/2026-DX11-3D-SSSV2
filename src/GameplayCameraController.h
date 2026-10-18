@@ -26,7 +26,9 @@ struct GameplayCameraControllerSettings
 class GameplayCameraController final : public CameraControllerBase
 {
 public:
-    GameplayCameraController(const ObjectManager& objects, const CollisionSystem& collision,
+    GameplayCameraController(
+        const ObjectManager& objects,
+        const CollisionSystem& collision,
         std::weak_ptr<ObjectBase> target);
     void ResetFromCamera(const Camera& camera) override;
     void Update(Camera& camera, float deltaTime) override;

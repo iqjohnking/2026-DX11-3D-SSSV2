@@ -27,7 +27,9 @@ public:
     // 相機・追従先・各モードの設定を初期状態に戻す。
     void Reset();
     // プレイヤーを追従するゲームプレイ用相機を設定する。
-    void ConfigureGameplay(const ObjectManager& objects, const CollisionSystem& collision,
+    void ConfigureGameplay(
+        const ObjectManager& objects,
+        const CollisionSystem& collision,
         std::weak_ptr<PlayableCharacterBase> player);
     // F1 の視点切り替えと、プレイヤー入力の有効・無効を管理する。
     void HandleInput();

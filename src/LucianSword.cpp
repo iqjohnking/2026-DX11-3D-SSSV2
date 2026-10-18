@@ -27,8 +27,10 @@ namespace
     Matrix MakeOffset(const Vector3& position, const Vector3& rotationDegrees)
     {
         return Matrix::CreateScale(kModelScale) *
-            Matrix::CreateFromYawPitchRoll(DirectX::XMConvertToRadians(rotationDegrees.y),
-                DirectX::XMConvertToRadians(rotationDegrees.x), DirectX::XMConvertToRadians(rotationDegrees.z)) *
+            Matrix::CreateFromYawPitchRoll(
+                DirectX::XMConvertToRadians(rotationDegrees.y),
+                DirectX::XMConvertToRadians(rotationDegrees.x),
+                DirectX::XMConvertToRadians(rotationDegrees.z)) *
             Matrix::CreateTranslation(position);
     }
 }
@@ -56,8 +58,12 @@ bool LucianSword::Initialize(const Skeleton& skeleton, std::string& error)
     return true;
 }
 
-void LucianSword::Update(const Matrix& characterWorld, const Matrix& gripNodeModel,
-    const Matrix& backNodeModel, bool inCombatMode, float deltaTime)
+void LucianSword::Update(
+    const Matrix& characterWorld,
+    const Matrix& gripNodeModel,
+    const Matrix& backNodeModel,
+    bool inCombatMode,
+    float deltaTime)
 {
     m_CharacterWorld = characterWorld;
     if (m_GripNodeIndex < 0 || m_BackNodeIndex < 0) return;
