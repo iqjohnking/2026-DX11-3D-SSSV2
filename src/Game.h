@@ -3,8 +3,6 @@
 #include <Windows.h>
 #include <cstdint>
 #include <memory>
-#include "ObjectManager.h"
-#include "CollisionSystem.h"
 #include "ShadowMapPass.h"
 
 class Renderer;
@@ -15,6 +13,9 @@ class SceneManager;
 class ResourceManager;
 class SoundManager;
 class CameraManager;
+class ObjectManager;
+class CollisionSystem;
+class ParticleManager;
 
 // ゲームと開発用表示の更新順序、描画順序を管理する。
 class Game final
@@ -33,6 +34,7 @@ public:
     bool IsMouseLookActive() const;
     ObjectManager& GetObjectManager() { return *m_ObjectManager; }
     const ObjectManager& GetObjectManager() const { return *m_ObjectManager; }
+    std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
     CollisionSystem& GetCollisionSystem() { return *m_CollisionSystem; }
     const CollisionSystem& GetCollisionSystem() const { return *m_CollisionSystem; }
 
@@ -51,6 +53,7 @@ private:
     // 現在の世界を保持する。場面の切り替えでは管理者を残し、内容だけを解放する。
     std::shared_ptr<ObjectManager> m_ObjectManager;
     std::shared_ptr<CollisionSystem> m_CollisionSystem;
+    std::shared_ptr<ParticleManager> m_ParticleManager;
     ShadowMapPass m_ShadowMapPass;
     float m_FrameSeconds = 0.0f;
     float m_UpdateMilliseconds = 0.0f;

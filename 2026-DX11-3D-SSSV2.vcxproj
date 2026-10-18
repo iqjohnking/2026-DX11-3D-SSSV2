@@ -116,6 +116,9 @@
     <ClCompile Include="src\InputActions.cpp" />
     <ClCompile Include="src\ObjectManager.cpp" />
     <ClCompile Include="src\CharacterBase.cpp" />
+    <ClCompile Include="src\EnemyRobot.cpp" />
+    <ClCompile Include="src\EnemyRobotActionController.cpp" />
+    <ClCompile Include="src\EnemyRobotAnimationController.cpp" />
     <ClCompile Include="src\CollisionSystem.cpp" />
     <ClCompile Include="src\SceneManager.cpp" />
     <ClCompile Include="src\Collider.cpp" />
@@ -138,8 +141,12 @@
     <ClInclude Include="src\ObjectBase.h" />
     <ClInclude Include="src\CharacterBase.h" />
     <ClInclude Include="src\PlayableCharacterBase.h" />
-    <ClInclude Include="src\NPCBase.h" />
     <ClInclude Include="src\EnemyBase.h" />
+    <ClInclude Include="src\EnemyRobot.h" />
+    <ClInclude Include="src\EnemyRobotStates.h" />
+    <ClInclude Include="src\EnemyRobotAnimationSettings.h" />
+    <ClInclude Include="src\EnemyRobotActionController.h" />
+    <ClInclude Include="src\EnemyRobotAnimationController.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />
   </ItemGroup>
@@ -597,5 +604,24 @@
     <ClCompile Include="src\LucianAction_AttackMovement.cpp" />
     <ClInclude Include="src\AnimationPlaybackEvent.h" />
     <ClInclude Include="src\LucianAnimationSettings.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Particle.h" />
+    <ClInclude Include="src\ParticleEmitterSettings.h" />
+    <ClInclude Include="src\ParticleEffectData.h" />
+    <ClInclude Include="src\ParticleEffectPresets.h" />
+    <ClInclude Include="src\ParticleManager.h" />
+    <ClInclude Include="src\ParticleEmitter.h" />
+    <ClCompile Include="src\ParticleEffectPresets.cpp" />
+    <ClCompile Include="src\ParticleManager.cpp" />
+    <ClCompile Include="src\ParticleEmitter.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="shader\ParticlePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
   </ItemGroup>
 </Project>

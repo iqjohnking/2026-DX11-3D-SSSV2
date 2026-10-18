@@ -22,6 +22,7 @@
     <Filter Include="src\Object" />
     <Filter Include="src\Object\Character" />
     <Filter Include="src\Object\Character\Lucian" />
+    <Filter Include="src\Object\Character\EnemyRobot" />
     <Filter Include="src\Object\Terrain" />
     <Filter Include="src\Object\Projectile" />
     <Filter Include="src\Object\Text" />
@@ -757,9 +758,6 @@
     <ClInclude Include="src\PlayableCharacterBase.h">
       <Filter>src\Object\Character</Filter>
     </ClInclude>
-    <ClInclude Include="src\NPCBase.h">
-      <Filter>src\Object\Character</Filter>
-    </ClInclude>
     <ClInclude Include="src\EnemyBase.h">
       <Filter>src\Object\Character</Filter>
     </ClInclude>
@@ -937,10 +935,10 @@
       <Filter>src\Graphics\03_Animation</Filter>
     </ClCompile>
     <ClInclude Include="src\LucianAnimationController.h">
-      <Filter>src\Graphics\03_Animation</Filter>
+      <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
     <ClCompile Include="src\LucianAnimationController.cpp">
-      <Filter>src\Graphics\03_Animation</Filter>
+      <Filter>src\Object\Character\Lucian</Filter>
     </ClCompile>
     <ClInclude Include="src\AnimationLoader.h">
       <Filter>src\Graphics\01_Import</Filter>
@@ -1180,12 +1178,12 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\LucianAnimationTransitions.h">
-      <Filter>src\Object\Character</Filter>
+      <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\LucianAnimationTransitions.cpp">
-      <Filter>src\Object\Character</Filter>
+      <Filter>src\Object\Character\Lucian</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1233,5 +1231,84 @@
     <ClInclude Include="src\LucianAnimationSettings.h">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\EnemyRobot.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClCompile Include="src\EnemyRobot.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\EnemyRobotStates.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClInclude Include="src\EnemyRobotActionController.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClCompile Include="src\EnemyRobotActionController.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+    <ClInclude Include="src\EnemyRobotAnimationController.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClCompile Include="src\EnemyRobotAnimationController.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\EnemyRobotAnimationSettings.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\DebugUI_Shader.h">
+      <Filter>src\Debug</Filter>
+    </ClInclude>
+    <ClCompile Include="src\DebugUI_Shader.cpp">
+      <Filter>src\Debug</Filter>
+    </ClCompile>
+    <ClInclude Include="src\DebugUI_Lighting.h">
+      <Filter>src\Debug</Filter>
+    </ClInclude>
+    <ClCompile Include="src\DebugUI_Lighting.cpp">
+      <Filter>src\Debug</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="src\Graphics\06_Particles" />
+    <ClInclude Include="src\Particle.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleEmitterSettings.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleEffectData.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleEffectPresets.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleManager.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleEmitter.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClCompile Include="src\ParticleEffectPresets.cpp">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ParticleManager.cpp">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ParticleEmitter.cpp">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="shader\ParticlePS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>
