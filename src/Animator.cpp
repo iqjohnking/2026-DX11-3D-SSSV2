@@ -52,7 +52,11 @@ bool Animator::Initialize(const Skeleton& skeleton)
     return true;
 }
 
-void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float speed, float startNormalizedTime,
+void Animator::Play(
+    std::shared_ptr<const AnimationClip> clip,
+    bool loop,
+    float speed,
+    float startNormalizedTime,
     std::span<const AnimationEventMarker> events)
 {
     m_Clip = std::move(clip);
@@ -68,8 +72,14 @@ void Animator::Play(std::shared_ptr<const AnimationClip> clip, bool loop, float 
     Update(0.0f);
 }
 
-void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSeconds, bool loop, float speed,
-    bool freezeSourcePose, BlendCurve curve, float targetStartNormalizedTime,
+void Animator::BlendTo(
+    std::shared_ptr<const AnimationClip> clip,
+    float blendSeconds,
+    bool freezeSourcePose,
+    BlendCurve curve,
+    bool loop,
+    float speed,
+    float targetStartNormalizedTime,
     std::span<const AnimationEventMarker> events)
 {
     if (!m_Skeleton) return;
@@ -79,7 +89,7 @@ void Animator::BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSec
         return;
     }
     // 混合を割り込む場合は、現在見えている姿勢を始点として保持する。
-    m_SourceClip = IsBlending() || freezeSourcePose ? nullptr : m_Clip;
+    m_SourceClip = (IsBlending() || freezeSourcePose) ? nullptr : m_Clip;
     m_SourceLocals.clear();
     m_SourceModelPose.clear();
     if (m_SourceClip)
@@ -115,12 +125,17 @@ void Animator::BeginEventPlayback(std::span<const AnimationEventMarker> events)
     if (events.empty() && m_Clip && m_Clip->Duration > 0.0)
         for (const auto& event : m_Clip->Events)
             m_EventMarkers.push_back({event.Time / m_Clip->Duration, event.Name});
-    std::erase_if(m_EventMarkers, [](const auto& event)
+    std::erase_if(
+        m_EventMarkers,
+        [](const auto& event)
     {
         return !std::isfinite(event.NormalizedTime) || event.NormalizedTime < 0.0 ||
             event.NormalizedTime > 1.0 || event.Name.empty();
     });
-    std::stable_sort(m_EventMarkers.begin(), m_EventMarkers.end(), [](const auto& a, const auto& b)
+    std::stable_sort(
+        m_EventMarkers.begin(),
+        m_EventMarkers.end(),
+        [](const auto& a, const auto& b)
     { return a.NormalizedTime < b.NormalizedTime; });
     m_IncludeStartEvents = true;
     m_FinishedEventSent = false;
@@ -177,7 +192,7 @@ Matrix Animator::GetNodeModelMatrix(int nodeIndex) const
 
 float Animator::GetNormalizedTime() const
 {
-    return m_Clip && m_Clip->Duration > 0.0
+    return (m_Clip && m_Clip->Duration > 0.0)
         ? static_cast<float>(std::clamp(m_Time / m_Clip->Duration, 0.0, 1.0)) : 0.0f;
 }
 
@@ -189,7 +204,7 @@ float Animator::GetBlendProgress() const
 float Animator::GetBlendWeight() const
 {
     const float progress = GetBlendProgress();
-    return m_BlendCurve == BlendCurve::SmoothStep ? progress * progress * (3.0f - 2.0f * progress) : progress;
+    return (m_BlendCurve == BlendCurve::SmoothStep) ? progress * progress * (3.0f - 2.0f * progress) : progress;
 }
 
 bool Animator::IsPlaybackFinished() const
@@ -233,15 +248,17 @@ void Animator::Update(float deltaTime)
                 for (std::size_t i = 0; i < m_Locals.size(); ++i)
                 {
                     const int parent = m_Skeleton->Nodes[i].ParentIndex;
-                    targetGlobals[i] = parent >= 0 ? m_Locals[i] * targetGlobals[parent] : m_Locals[i];
-                    blendedModels[i] = BlendLocalMatrix(m_SourceModelPose[i],
-                        targetGlobals[i] * m_Skeleton->RootInverse, weight);
+                    targetGlobals[i] = (parent >= 0) ? m_Locals[i] * targetGlobals[parent] : m_Locals[i];
+                    blendedModels[i] = BlendLocalMatrix(
+                        m_SourceModelPose[i],
+                        targetGlobals[i] * m_Skeleton->RootInverse,
+                        weight);
                 }
                 const Matrix root = m_Skeleton->RootInverse.Invert();
                 for (std::size_t i = 0; i < m_Locals.size(); ++i)
                 {
                     const int parent = m_Skeleton->Nodes[i].ParentIndex;
-                    m_Locals[i] = parent >= 0 ? blendedModels[i] * blendedModels[parent].Invert() :
+                    m_Locals[i] = (parent >= 0) ? blendedModels[i] * blendedModels[parent].Invert() :
                         blendedModels[i] * root;
                 }
             }
@@ -274,7 +291,7 @@ void Animator::RebuildPoseMatrices()
     for (std::size_t i = 0; i < m_Locals.size(); ++i)
     {
         const int parent = m_Skeleton->Nodes[i].ParentIndex;
-        m_Globals[i] = parent >= 0 ? m_Locals[i] * m_Globals[parent] : m_Locals[i];
+        m_Globals[i] = (parent >= 0) ? m_Locals[i] * m_Globals[parent] : m_Locals[i];
     }
     std::fill(m_BoneMatrices.begin(), m_BoneMatrices.end(), Matrix::Identity);
     for (std::size_t i = 0; i < m_Skeleton->Bones.size(); ++i)

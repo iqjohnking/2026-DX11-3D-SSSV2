@@ -22,7 +22,8 @@ void LucianActionController::EnterAttackB(const DirectX::SimpleMath::Vector3& di
     {
         m_AttackTurnStartYaw = m_Character.GetTransform().GetRotation().y;
         m_AttackTurnTargetYaw = m_AttackTurnStartYaw + std::remainder(
-            std::atan2(-direction.x, -direction.z) - m_AttackTurnStartYaw, DirectX::XM_2PI);
+            std::atan2(-direction.x, -direction.z) - m_AttackTurnStartYaw,
+            DirectX::XM_2PI);
         m_AttackTurnProgress = 0.0f;
     }
 }
@@ -44,5 +45,5 @@ void LucianActionController::UpdateAttackBRecovery(const Input& input)
 
 void LucianActionController::HandleAttackBEvent(const AnimationPlaybackEvent& event)
 {
-    HandleSwordAttackEvent(event, m_Character.m_Actions.AttackB);
+    HandleSwordAttackEvent(event, m_Character.m_ActionSettings.AttackB);
 }

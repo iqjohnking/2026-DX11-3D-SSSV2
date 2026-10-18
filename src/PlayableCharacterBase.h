@@ -12,7 +12,7 @@ public:
     DirectX::SimpleMath::Vector3 GetMoveDirection() const;
 
 protected:
-    explicit PlayableCharacterBase(int maxHealth) : CharacterBase(maxHealth) {}
+    explicit PlayableCharacterBase(int maxHealth) : CharacterBase(maxHealth, Faction::Ally) {}
 private:
     bool m_InputEnabled = true;
 };

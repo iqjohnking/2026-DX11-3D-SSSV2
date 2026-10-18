@@ -42,11 +42,11 @@ void LucianActionController::EnterDash(const Vector3& horizontal)
 
 Vector3 LucianActionController::UpdateDashVelocity(float deltaTime)
 {
-    const auto& settings = *m_Character.m_Actions.Find(m_State);
+    const auto& settings = *m_Character.m_ActionSettings.Find(m_State);
     const float start = std::clamp(m_ActionElapsedSeconds, 0.0f, settings.DurationSeconds);
     const float end = std::clamp(m_ActionElapsedSeconds + deltaTime, 0.0f, settings.DurationSeconds);
     // 終了をまたぐフレームは、残りの有効時間を含めた平均速度にする。
-    const float activeTimeRatio = deltaTime > 0.0f ? (end - start) / deltaTime : 0.0f;
+    const float activeTimeRatio = (deltaTime > 0.0f) ? (end - start) / deltaTime : 0.0f;
     const auto velocity = m_DashDirection * DashSpeedAt((start + end) * 0.5f, settings) * activeTimeRatio;
     m_ActionElapsedSeconds += deltaTime;
     return velocity;
@@ -59,7 +59,7 @@ void LucianActionController::UpdateDashCompletion(const Input& input)
     {
         m_IsRunning = true;
         m_PreviousRunDirection = m_DashDirection;
-        m_RunDirectionMemorySeconds = m_Character.m_Actions.Run.DirectionMemorySeconds;
+        m_RunDirectionMemorySeconds = m_Character.m_ActionSettings.Run.DirectionMemorySeconds;
     }
     FinishAction();
 }

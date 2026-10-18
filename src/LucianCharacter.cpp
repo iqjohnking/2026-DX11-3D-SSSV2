@@ -23,12 +23,15 @@ LucianCharacter::LucianCharacter(int maxHealth, ObjectManager& objects, Collisio
     : PlayableCharacterBase(maxHealth), m_Objects(objects), m_Collision(collision), m_ActionController(*this)
 {
     m_Appearance.Outline.Enabled = true;
-    GetMovement().SetSettings({m_Actions.Gravity, m_Actions.JumpStart.JumpVelocity});
+    // 重力は Movement の設定を維持し、ジャンプ初速だけを動作設定から渡す。
+    auto movementSettings = GetMovement().GetSettings();
+    movementSettings.JumpVelocity = m_ActionSettings.JumpStart.JumpVelocity;
+    GetMovement().SetSettings(movementSettings);
 }
 
 bool LucianCharacter::Initialize(std::string& error)
 {
-    if (!SetActions(m_Actions) || !SetAnimations(m_Animations))
+    if (!SetActionSettings(m_ActionSettings) || !SetAnimations(m_Animations))
     {
         error = "Lucian action settings are invalid.";
         return false;
@@ -76,8 +79,12 @@ void LucianCharacter::SetTransform(const Transform& transform)
         return;
     // 無効化中の編集でも Body と装備の座標を古いままにしない。
     const auto stageCollision = m_Collision.CollectStageCollision();
-    GetMovement().Update(GetTransform(), stageCollision,
-        DirectX::SimpleMath::Vector3::Zero, false, 0.0f);
+    GetMovement().Update(
+        GetTransform(),
+        stageCollision,
+        DirectX::SimpleMath::Vector3::Zero,
+        false,
+        0.0f);
     if (auto* body = FindCollider(m_BodyColliderId))
         body->capsule = GetMovement().GetCapsule();
     // 編集前の IK 結果へ重ねて補正せず、同じ再生時刻の姿勢から作り直す。
@@ -91,6 +98,7 @@ void LucianCharacter::Update(float deltaTime)
 {
     if (!IsAlive()) { UpdateDeathPresentation(deltaTime); return; }
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+    UpdateHitReaction(deltaTime);
     m_Sword.BeginFrame();
     const auto collision = m_Collision.CollectStageCollision();
     if (m_Animation.IsPreviewing())
@@ -114,11 +122,10 @@ void LucianCharacter::Update(float deltaTime)
     m_Drone.UpdateShooting(m_Objects, deltaTime);
 }
 
-bool LucianCharacter::SetActions(const LucianActions& actions)
+bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actions)
 {
     const auto isValidValue = [](float value) { return std::isfinite(value) && value >= 0.0f; };
-    if (!std::isfinite(actions.Gravity) || actions.Gravity > 0.0f ||
-        !std::isfinite(actions.DoubleJump.JumpVelocity) || actions.DoubleJump.JumpVelocity <= 0.0f) return false;
+    if (!std::isfinite(actions.DoubleJump.JumpVelocity) || actions.DoubleJump.JumpVelocity <= 0.0f) return false;
     const LucianActionSettings* settings[] =
     {
         &actions.Idle, &actions.CombatIdle, &actions.Walk, &actions.Jog, &actions.Run,
@@ -133,7 +140,7 @@ bool LucianCharacter::SetActions(const LucianActions& actions)
         const auto& action = *entry;
         if (!std::isfinite(action.AttackHitboxCenter.x) || !std::isfinite(action.AttackHitboxCenter.y) ||
             !std::isfinite(action.AttackHitboxCenter.z) || !isValidValue(action.AttackHitboxRadius) ||
-            action.AttackHitboxRadius <= 0.0f || !isValidValue(action.StartSpeed) ||
+            action.AttackHitboxRadius <= 0.0f || !action.Attack.IsValid() || !isValidValue(action.StartSpeed) ||
             !isValidValue(action.MaxSpeed) || action.StartSpeed > action.MaxSpeed ||
             !isValidValue(action.Acceleration) || !isValidValue(action.Deceleration) ||
             !isValidValue(action.TurnDegreesPerSecond) || !isValidValue(action.MinimumTurnSpeedScale) ||
@@ -153,8 +160,11 @@ bool LucianCharacter::SetActions(const LucianActions& actions)
             (action.DurationSeconds <= 0.0f || action.AccelerationSeconds + action.DecelerationSeconds > action.DurationSeconds))
             return false;
     }
-    m_Actions = actions;
-    GetMovement().SetSettings({m_Actions.Gravity, m_Actions.JumpStart.JumpVelocity});
+    m_ActionSettings = actions;
+    // 重力は Movement の設定を維持し、ジャンプ初速だけを動作設定から渡す。
+    auto movementSettings = GetMovement().GetSettings();
+    movementSettings.JumpVelocity = m_ActionSettings.JumpStart.JumpVelocity;
+    GetMovement().SetSettings(movementSettings);
     return true;
 }
 
@@ -166,7 +176,8 @@ bool LucianCharacter::SetAnimations(const LucianAnimations& animations)
         const auto& settings = *animations.Find(state);
         if (settings.AnimationFile.empty() || !std::isfinite(settings.PlaybackSpeed) || settings.PlaybackSpeed <= 0.0f ||
             !std::isfinite(settings.BlendSeconds) || settings.BlendSeconds < 0.0f ||
-            !std::isfinite(settings.FootIKDownwardReach) || settings.FootIKDownwardReach < 0.0f ||
+            !std::isfinite(settings.FootIKSearchDown) || settings.FootIKSearchDown < 0.0f ||
+            !std::isfinite(settings.FootIKContactRange) || settings.FootIKContactRange < 0.0f ||
             !std::isfinite(settings.ModelYawOffsetDegrees)) return false;
         for (const auto& event : settings.Events)
             if (!std::isfinite(event.NormalizedTime) || event.NormalizedTime < 0.0 ||
@@ -311,6 +322,7 @@ void LucianCharacter::UpdateSwordCollider()
         attack = FindCollider(m_SwordColliderId);
     }
     attack->sphere = sphere;
+    attack->Attack = m_ActionSettings.Find(GetActionState())->Attack;
     attack->Enabled = true;
 }
 
@@ -318,8 +330,29 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
 {
     if (!IsAlive() || ownCollider.kind != ColliderKind::Attack || otherCollider.kind != ColliderKind::Hurt)
         return;
-    (void)other;
-    // 未実装。同じ攻撃での重複命中を防ぎ、対象の体力へダメージを渡す。
+    if (m_Animation.IsPreviewing()) return;
+    auto* character = dynamic_cast<CharacterBase*>(&other);
+    if (!character || !character->IsAlive() || !IsEnemyOf(*character)) return;
+    const auto playbackId = m_Animation.GetPlaybackId();
+    if (m_MeleePlaybackId != playbackId)
+    {
+        m_MeleePlaybackId = playbackId;
+        m_MeleeHitObjects.clear();
+    }
+    if (std::find(m_MeleeHitObjects.begin(), m_MeleeHitObjects.end(), other.GetId()) != m_MeleeHitObjects.end())
+        return;
+    // 壁の向こうへ剣の球が届いても、遮蔽物越しには命中させない。
+    Segment trace;
+    trace.StartPoint = GetTransform().GetPosition();
+    const auto targetCenter = otherCollider.GetCenter();
+    trace.StartPoint.y = targetCenter.y;
+    trace.EndPoint = targetCenter;
+    float hitT = 1.0f;
+    if (m_Collision.RaycastStage(trace, hitT) && hitT < 1.0f) return;
+    m_MeleeHitObjects.push_back(other.GetId());
+    // 方向は命中時に確定し、以後の旋回や判定移動には追従しない。
+    const auto forward = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
+    character->TakeHit(MakeHitInfo(ownCollider, otherCollider, forward));
 }
 
 void LucianCharacter::UpdateWeapons(float deltaTime)
@@ -327,10 +360,12 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
     const auto& transform = GetTransform();
     m_Drone.Update(transform.GetPosition(), transform.GetRotation().y, deltaTime);
     // Animator の現在姿勢を渡す。武器側はキャラクターや入力を読み取らない。
-    m_Sword.Update(transform.GetWorldMatrix(),
+    m_Sword.Update(
+        transform.GetWorldMatrix(),
         m_Animation.GetNodeModelMatrix(m_Sword.GetGripNodeIndex()),
         m_Animation.GetNodeModelMatrix(m_Sword.GetBackNodeIndex()),
-        IsCombatModeActive(), deltaTime);
+        IsCombatModeActive(),
+        deltaTime);
 }
 
 // ===== 顔 SDF の設定とキャラクター描画 =====
@@ -338,7 +373,7 @@ void LucianCharacter::BindFaceSDF()
 {
     using namespace DirectX::SimpleMath;
     // V1 と同じ Head の現在姿勢から、モデルの -Z 前方・+X 右・+Y 上を求める。
-    const Matrix headWorld = m_Animation.GetNodeModelMatrix(m_HeadNodeIndex) * GetTransform().GetWorldMatrix();
+    const Matrix headWorld = m_Animation.GetNodeModelMatrix(m_HeadNodeIndex) * GetHitModelWorld();
     Vector3 forward = Vector3::TransformNormal({0.0f, 0.0f, -1.0f}, headWorld);
     Vector3 right = Vector3::TransformNormal(Vector3::UnitX, headWorld);
     Vector3 up = Vector3::TransformNormal(Vector3::Up, headWorld);
@@ -361,7 +396,7 @@ void LucianCharacter::Draw()
     if (m_FaceSDFEnabled)
         BindFaceSDF();
     m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
-    m_Model->Draw(GetTransform().GetWorldMatrix(), m_Appearance);
+    m_Model->Draw(GetHitModelWorld(), m_Appearance);
     renderer->SetCullMode(D3D11_CULL_BACK);
     // 次の装備・物件へ、顔のマスクや頭の姿勢を残さない。
     renderer->BindToonForDraw();
@@ -406,7 +441,7 @@ void LucianCharacter::DrawShadow()
     Renderer::GetInstance()->SetCullMode(D3D11_CULL_NONE);
     m_Shader->SetVertexGpu();
     m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
-    m_Model->DrawGeometry(GetTransform().GetWorldMatrix());
+    m_Model->DrawGeometry(GetHitModelWorld());
     m_Sword.DrawShadow();
     m_Drone.DrawShadow();
 }

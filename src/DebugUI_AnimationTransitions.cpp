@@ -42,15 +42,20 @@ namespace
         }
     }
 
-    void DrawTimeline(const LucianAnimationController& animation, State from, State to,
+    void DrawTimeline(
+        const LucianAnimationController& animation,
+        State from,
+        State to,
         const AnimationTransitionSettings& settings)
     {
         constexpr float kPreviewHeight = 180.0f;
         constexpr float kLabelWidth = 128.0f;
         constexpr float kTimelinePixelsPerSecond = 800.0f;
         const bool childVisible = ImGui::BeginChild(
-            "Transition Timeline##AnimationTransitionPreview", ImVec2(0.0f, kPreviewHeight),
-            ImGuiChildFlags_Border | ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_HorizontalScrollbar);
+            "Transition Timeline##AnimationTransitionPreview",
+            ImVec2(0.0f, kPreviewHeight),
+            ImGuiChildFlags_Border | ImGuiChildFlags_AlwaysUseWindowPadding,
+            ImGuiWindowFlags_HorizontalScrollbar);
         if (childVisible)
         {
             if (from == to)
@@ -62,7 +67,7 @@ namespace
                 using AnimationController = LucianAnimationController;
                 const float sourceDuration = std::max(animation.GetDurationSeconds(from), 0.001f);
                 const float targetDuration = std::max(animation.GetDurationSeconds(to), 0.001f);
-                const float transitionStart = settings.StartMode == AnimationTransitionStartMode::Immediate
+                const float transitionStart = (settings.StartMode == AnimationTransitionStartMode::Immediate)
                     ? 0.0f
                     : sourceDuration * settings.ExitTimeStart;
                 const float targetOffset = targetDuration * settings.TargetStartNormalizedTime;
@@ -75,12 +80,18 @@ namespace
                 char startBuffer[64]{};
                 if (settings.StartMode != AnimationTransitionStartMode::Immediate)
                 {
-                    std::snprintf(startBuffer, sizeof(startBuffer), "%s %.0f%% of A",
-                        settings.StartMode == AnimationTransitionStartMode::EarlyExitTime ? "Early blend at" : "After",
+                    std::snprintf(
+                        startBuffer,
+                        sizeof(startBuffer),
+                        "%s %.0f%% of A",
+                        (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) ? "Early blend at" : "After",
                         settings.ExitTimeStart * 100.0f);
                     startDescription = startBuffer;
                 }
-                ImGui::Text("%s  |  Blend %.2f s  |  B starts at %.0f%%", startDescription, settings.BlendSeconds,
+                ImGui::Text(
+                    "%s  |  Blend %.2f s  |  B starts at %.0f%%",
+                    startDescription,
+                    settings.BlendSeconds,
                     settings.TargetStartNormalizedTime * 100.0f);
 
                 // ponytail: 固定の時間倍率と標準スクロールを使う。長いアニメーションの拡縮が必要になったら Zoom を追加する。
@@ -125,17 +136,23 @@ namespace
                     char timeLabel[24]{};
                     std::snprintf(timeLabel, sizeof(timeLabel), "%.2f s", timelineDuration * ratio);
                     const ImVec2 labelSize = ImGui::CalcTextSize(timeLabel);
-                    const float labelX = tick == 0 ? x : (tick == 2 ? x - labelSize.x : x - labelSize.x * 0.5f);
+                    const float labelX = (tick == 0) ? x : ((tick == 2) ? x - labelSize.x : x - labelSize.x * 0.5f);
                     drawList->AddText(ImVec2(labelX, canvasPosition.y), mutedColor, timeLabel);
                 }
 
                 const float transitionStartX = timeToX(transitionStart);
                 const float blendEndX = timeToX(blendEnd);
-                drawList->AddRectFilled(ImVec2(plotLeft, sourceTop), ImVec2(timeToX(sourceEnd), sourceTop + laneHeight),
+                drawList->AddRectFilled(
+                    ImVec2(plotLeft, sourceTop),
+                    ImVec2(timeToX(sourceEnd), sourceTop + laneHeight),
                     laneColor);
-                drawList->AddRectFilled(ImVec2(transitionStartX, targetTop),
-                    ImVec2(timeToX(targetEnd), targetTop + laneHeight), laneColor);
-                drawList->AddRectFilled(ImVec2(transitionStartX, axisY), ImVec2(blendEndX, targetTop + laneHeight),
+                drawList->AddRectFilled(
+                    ImVec2(transitionStartX, targetTop),
+                    ImVec2(timeToX(targetEnd), targetTop + laneHeight),
+                    laneColor);
+                drawList->AddRectFilled(
+                    ImVec2(transitionStartX, axisY),
+                    ImVec2(blendEndX, targetTop + laneHeight),
                     blendColor);
 
                 const std::string sourceLabel = std::string("A  ") + AnimationController::GetStateName(from);
@@ -144,24 +161,38 @@ namespace
                 drawList->AddText(ImVec2(canvasPosition.x, targetTop + 2.0f), textColor, targetLabel.c_str());
                 if (transitionStartX > plotLeft)
                 {
-                    drawList->AddRectFilled(ImVec2(plotLeft, sourceTop), ImVec2(transitionStartX, sourceTop + laneHeight),
+                    drawList->AddRectFilled(
+                        ImVec2(plotLeft, sourceTop),
+                        ImVec2(transitionStartX, sourceTop + laneHeight),
                         sourceColor);
                 }
-                drawList->AddTriangleFilled(ImVec2(transitionStartX, sourceTop),
+                drawList->AddTriangleFilled(
+                    ImVec2(transitionStartX, sourceTop),
                     ImVec2(transitionStartX, sourceTop + laneHeight),
-                    ImVec2(blendEndX, sourceTop + laneHeight), sourceColor);
-                drawList->AddTriangleFilled(ImVec2(transitionStartX, targetTop), ImVec2(blendEndX, targetTop),
-                    ImVec2(blendEndX, targetTop + laneHeight), targetColor);
+                    ImVec2(blendEndX, sourceTop + laneHeight),
+                    sourceColor);
+                drawList->AddTriangleFilled(
+                    ImVec2(transitionStartX, targetTop),
+                    ImVec2(blendEndX, targetTop),
+                    ImVec2(blendEndX, targetTop + laneHeight),
+                    targetColor);
                 if (timeToX(targetEnd) > blendEndX)
                 {
-                    drawList->AddRectFilled(ImVec2(blendEndX, targetTop),
-                        ImVec2(timeToX(targetEnd), targetTop + laneHeight), targetColor);
+                    drawList->AddRectFilled(
+                        ImVec2(blendEndX, targetTop),
+                        ImVec2(timeToX(targetEnd), targetTop + laneHeight),
+                        targetColor);
                 }
 
-                drawList->AddLine(ImVec2(transitionStartX, axisY), ImVec2(transitionStartX, targetTop + laneHeight),
-                    markerColor, 2.0f);
-                drawList->AddText(ImVec2(std::min(transitionStartX + 4.0f, plotRight - 64.0f), axisY + 1.0f), markerColor,
-                    settings.StartMode == AnimationTransitionStartMode::Immediate ? "Request" : "Exit");
+                drawList->AddLine(
+                    ImVec2(transitionStartX, axisY),
+                    ImVec2(transitionStartX, targetTop + laneHeight),
+                    markerColor,
+                    2.0f);
+                drawList->AddText(
+                    ImVec2(std::min(transitionStartX + 4.0f, plotRight - 64.0f), axisY + 1.0f),
+                    markerColor,
+                    (settings.StartMode == AnimationTransitionStartMode::Immediate) ? "Request" : "Exit");
 
                 char sourceTime[24]{};
                 char targetTime[32]{};
@@ -197,7 +228,7 @@ namespace
         ImGui::TextDisabled("Source exit: %.3f seconds", animation.GetDurationSeconds(s_Editor.From) * settings.ExitTimeStart);
         const LucianActionSettings* sourceAction = nullptr;
         // 表示状態から動作の上限時間を調べるのは、編集画面の説明だけに使う。
-        const auto& actions = character.GetActions();
+        const auto& actions = character.GetActionSettings();
         switch (s_Editor.From)
         {
         case State::DashForward: sourceAction = &actions.DashForward; break;
@@ -208,7 +239,8 @@ namespace
         default: break;
         }
         if (sourceAction && sourceAction->DurationSeconds > 0.0f)
-            ImGui::TextWrapped("Action duration limit: %.3f s. Exit Time uses the full clip; choose a time before the action ends for an early blend.",
+            ImGui::TextWrapped(
+                "Action duration limit: %.3f s. Exit Time uses the full clip; choose a time before the action ends for an early blend.",
                 sourceAction->DurationSeconds);
         changed |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
         changed |= ImGui::SliderFloat("Target Start Time (0-1)", &settings.TargetStartNormalizedTime, 0.0f, 1.0f, "%.3f");
@@ -254,8 +286,11 @@ namespace
         ImGui::EndDisabled();
         ImGui::Text("Playing: %s", LucianAnimationTransitions::GetStateName(animation.GetState()));
         if (animation.GetDisplayState() != animation.GetState())
-            ImGui::Text("Early display: %s (%.3f) | Action progress: %.3f",
-                LucianAnimationTransitions::GetStateName(animation.GetDisplayState()), animation.GetDisplayNormalizedTime(), animation.GetNormalizedTime());
+            ImGui::Text(
+                "Early display: %s (%.3f) | Action progress: %.3f",
+                LucianAnimationTransitions::GetStateName(animation.GetDisplayState()),
+                animation.GetDisplayNormalizedTime(),
+                animation.GetNormalizedTime());
         if (const auto pending = animation.GetPendingState()) ImGui::Text("Waiting for exit time: %s", LucianAnimationTransitions::GetStateName(*pending));
         if (animation.IsTransitioning())
         {

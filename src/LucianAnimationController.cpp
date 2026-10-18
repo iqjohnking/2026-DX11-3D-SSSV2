@@ -6,6 +6,76 @@
 #include "ResourceManager.h"
 #include "Transform.h"
 
+LucianAnimationSettings::LucianAnimationSettings()
+    : Loop(false),
+      PlaybackSpeed(1.0f),
+      BlendSeconds(0.15f),
+      FootIKEnabled(true),
+      FootIKSearchDown(0.0f),
+      FootIKContactRange(0.0f),
+      ModelYawOffsetDegrees(0.0f)
+{
+}
+
+// アニメーションの調整値はここで編集する。ヘッダー変更による再コンパイルを避ける。
+LucianAnimations::LucianAnimations()
+{
+    Idle.AnimationFile = "DX11_Lucian_SF_Idel_Anim.fbx";
+    Idle.Loop = true;
+    Idle.FootIKContactRange = 0.75f;
+
+    CombatIdle.AnimationFile = "DX11_Lucian_SF_Sword_Idle_Anim.fbx";
+    CombatIdle.Loop = true;
+    CombatIdle.BlendSeconds = 0.15f;
+    //CombatIdle.FootIKSearchDown = 0.75f;
+    CombatIdle.FootIKContactRange = 0.75f;
+
+    Walk.AnimationFile = "DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx";
+    Walk.Loop = true;
+    Walk.PlaybackSpeed = 0.6f;
+
+    Jog.AnimationFile = "DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx";
+    Jog.Loop = true;
+    Jog.PlaybackSpeed = 1.2f;
+
+    Run.AnimationFile = "DX11_Lucian_SF_RunFast_Anim.fbx";
+    Run.Loop = true;
+    Run.PlaybackSpeed = 1.2f;
+
+    RunTurn180.AnimationFile = "DX11_Lucian_SF_RunTurnL180_Anim.fbx";
+    RunTurn180.PlaybackSpeed = 1.5f;
+
+    DashForward.AnimationFile = "DX11_Lucian_SF_DashFoward_Anim.fbx";
+    DashForward.FootIKEnabled = false;
+
+    DashBackward.AnimationFile = "DX11_Lucian_SF_DashBackward_Anim.fbx";
+    DashBackward.ModelYawOffsetDegrees = 90.0f;
+
+    // 判定窓は V1 の 0.20～0.65 を初期値として使う。前進窓とは独立。
+    // イベント名と位置をここで編集する。再生中の変更は次回開始から反映する。
+    AttackA.AnimationFile = "DX11_Lucian_SF_Sword_Regular_A_Anim.fbx";
+    AttackA.Events = {{0.20, "HitboxOn"}, {0.65, "HitboxOff"}};
+
+    AttackARecovery.AnimationFile = "DX11_Lucian_SF_Sword_Regular_A_Rec_Anim.fbx";
+
+    AttackB.AnimationFile = "DX11_Lucian_SF_Sword_Regular_B_Anim.fbx";
+    AttackB.Events = {{0.20, "HitboxOn"}, {0.65, "HitboxOff"}};
+
+    AttackBRecovery.AnimationFile = "DX11_Lucian_SF_Sword_Regular_B_Rec_Anim.fbx";
+
+    AttackC.AnimationFile = "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx";
+    AttackC.PlaybackSpeed = 1.2f;
+    AttackC.Events = {{0.20, "HitboxOn"}, {0.65, "HitboxOff"}};
+
+    JumpStart.AnimationFile = "DX11_Lucian_SF_NinjaJump_Start_Anim.fbx";
+
+    AirIdle.AnimationFile = "DX11_Lucian_SF_NinjaJump_Idle_Loop_Anim.fbx";
+    AirIdle.Loop = true;
+
+    Land.AnimationFile = "DX11_Lucian_SF_NinjaJump_Land_Anim.fbx";
+    Land.PlaybackSpeed = 1.5f;
+}
+
 namespace
 {
     using State = LucianAnimationController::State;
@@ -89,7 +159,7 @@ void LucianAnimationController::Update(float deltaTime)
     {
         // ループが 0 に戻っても、今回の要求が通過した終了位置を失わない。
         const float duration = GetDurationSeconds(m_State);
-        const float advance = duration > 0.0f && std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) / duration : 0.0f;
+        const float advance = (duration > 0.0f && std::isfinite(deltaTime)) ? std::max(deltaTime, 0.0f) / duration : 0.0f;
         m_Pending->SourceProgress = std::max(m_Pending->SourceProgress, GetNormalizedTime() + advance);
     }
     using namespace DirectX::SimpleMath;
@@ -143,7 +213,7 @@ void LucianAnimationController::CorrectPose(Animator& animator, State state)
         animator.ModifyLocalPose([&](const Skeleton& skeleton, std::vector<Matrix>& pose)
         {
             const int parent = skeleton.Nodes[m_RootMotionNodeIndex].ParentIndex;
-            const Matrix parentModel = parent >= 0 ? animator.GetNodeModelMatrix(parent) : skeleton.RootInverse;
+            const Matrix parentModel = (parent >= 0) ? animator.GetNodeModelMatrix(parent) : skeleton.RootInverse;
             pose[m_RootMotionNodeIndex] = correctedRoot * parentModel.Invert();
         });
     }
@@ -183,7 +253,9 @@ void LucianAnimationController::ResetRootMotion()
     m_RootMotionDelta = {};
 }
 
-void LucianAnimationController::ApplyFootIK(bool isGrounded, const Transform& transform,
+void LucianAnimationController::ApplyFootIK(
+    bool isGrounded,
+    const Transform& transform,
     const StageCollisionData& stageCollision)
 {
     // IK が無効なフレームでは前回の描画情報を残さない。
@@ -191,11 +263,19 @@ void LucianAnimationController::ApplyFootIK(bool isGrounded, const Transform& tr
     const State displayState = GetDisplayState();
     if (!isGrounded || !m_FootIK.IsInitialized() || !m_Animations || !m_Animations->Find(displayState)->FootIKEnabled) return;
     const auto actorWorld = transform.GetWorldMatrix();
-    const float downwardReach = m_Animations->Find(displayState)->FootIKDownwardReach;
-    GetPoseAnimator().ModifyLocalPose([&](const Skeleton& skeleton,
+    const auto& settings = *m_Animations->Find(displayState);
+    GetPoseAnimator().ModifyLocalPose([&](
+        const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& localPose)
     {
-        m_FootIK.Apply(skeleton, localPose, actorWorld, stageCollision, downwardReach, &m_FootIKDebugLegs);
+        m_FootIK.Apply(
+            skeleton,
+            localPose,
+            actorWorld,
+            stageCollision,
+            settings.FootIKSearchDown,
+            settings.FootIKContactRange,
+            &m_FootIKDebugLegs);
     });
 }
 
@@ -223,8 +303,15 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
     const State source = GetDisplayState();
     if (!m_DisplayAnimator) m_DisplayAnimator = m_Animator;
     const bool freezeSource = source == State::RunTurn180 || m_Animations->Find(source)->ModelYawOffsetDegrees != 0.0f;
-    m_DisplayAnimator->BlendTo(GetClip(*next), settings.BlendSeconds, GetLooping(*next), GetPlaybackSpeed(*next),
-        freezeSource || settings.PreserveCurrentPose, settings.Curve, settings.TargetStartNormalizedTime);
+    const bool freezeSourcePose = freezeSource || settings.PreserveCurrentPose;
+    m_DisplayAnimator->BlendTo(
+        GetClip(*next),
+        settings.BlendSeconds,
+        freezeSourcePose,
+        settings.Curve, // 混合設定。
+        GetLooping(*next),
+        GetPlaybackSpeed(*next),              // 目標の再生設定。
+        settings.TargetStartNormalizedTime);
     m_TransitionSource = source;
     m_DisplayState = *next;
     m_DisplayAlignedToAction = false;
@@ -235,8 +322,16 @@ void LucianAnimationController::CancelEarlyTransition()
     if (!m_DisplayAnimator || m_DisplayState == m_State) return;
     const auto settings = GetTransitionSettings(m_State, m_DisplayState);
     m_TransitionSource = m_DisplayState;
-    m_DisplayAnimator->BlendTo(GetClip(m_State), settings.BlendSeconds, GetLooping(m_State), GetPlaybackSpeed(m_State),
-        true, settings.Curve, GetNormalizedTime());
+    // 現在の表示姿勢から、正式動作の再生位置へ戻す。
+    constexpr bool kFreezeSourcePose = true;
+    m_DisplayAnimator->BlendTo(
+        GetClip(m_State),
+        settings.BlendSeconds,
+        kFreezeSourcePose,
+        settings.Curve,
+        GetLooping(m_State),
+        GetPlaybackSpeed(m_State),
+        GetNormalizedTime());
     m_DisplayState = m_State;
     m_DisplayAlignedToAction = true;
 }
@@ -294,8 +389,15 @@ void LucianAnimationController::BeginTransition(State state, const AnimationTran
     if (m_DisplayAnimator && m_DisplayState != state)
     {
         const bool freezeDisplaySource = source == State::RunTurn180 || m_Animations->Find(source)->ModelYawOffsetDegrees != 0.0f;
-        m_DisplayAnimator->BlendTo(GetClip(state), settings.BlendSeconds, GetLooping(state), GetPlaybackSpeed(state),
-            freezeDisplaySource || settings.PreserveCurrentPose, settings.Curve, settings.TargetStartNormalizedTime);
+        const bool freezeDisplayPose = freezeDisplaySource || settings.PreserveCurrentPose;
+        m_DisplayAnimator->BlendTo(
+            GetClip(state),
+            settings.BlendSeconds,
+            freezeDisplayPose,
+            settings.Curve,
+            GetLooping(state),
+            GetPlaybackSpeed(state),
+            settings.TargetStartNormalizedTime);
         m_TransitionSource = source;
         m_DisplayState = state;
         m_DisplayAlignedToAction = true;
@@ -303,8 +405,16 @@ void LucianAnimationController::BeginTransition(State state, const AnimationTran
     if (!m_DisplayAnimator) m_TransitionSource = source;
     // 補正済みの姿勢を混合元に固定し、元クリップの Root Motion を再サンプリングしない。
     const bool freezeSourcePose = m_State == State::RunTurn180 || m_Animations->Find(m_State)->ModelYawOffsetDegrees != 0.0f;
-    m_Animator.BlendTo(GetClip(state), settings.BlendSeconds, GetLooping(state), GetPlaybackSpeed(state),
-        freezeSourcePose || settings.PreserveCurrentPose, settings.Curve, settings.TargetStartNormalizedTime, m_Animations->Find(state)->Events);
+    const bool preserveSourcePose = freezeSourcePose || settings.PreserveCurrentPose;
+    m_Animator.BlendTo(
+        GetClip(state),
+        settings.BlendSeconds,
+        preserveSourcePose,
+        settings.Curve,
+        GetLooping(state),
+        GetPlaybackSpeed(state),
+        settings.TargetStartNormalizedTime,
+        m_Animations->Find(state)->Events);
     m_State = state;
     ResetRootMotion();
 }
@@ -374,6 +484,6 @@ float LucianAnimationController::GetDurationSeconds(State state) const
 {
     const auto clip = GetClip(state);
     const float speed = GetPlaybackSpeed(state);
-    return clip && clip->TicksPerSecond > 0.0 && speed > 0.0f
+    return (clip && clip->TicksPerSecond > 0.0 && speed > 0.0f)
         ? static_cast<float>(clip->Duration / (clip->TicksPerSecond * speed)) : 0.0f;
 }

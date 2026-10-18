@@ -2,6 +2,7 @@
 
 #include <utility>
 #include <atomic>
+#include <cmath>
 
 ColliderId Collider::NextId()
 {
@@ -20,6 +21,7 @@ Collider& Collider::operator=(const Collider& other)
     kind = other.kind;
     Enabled = other.Enabled;
     Trigger = other.Trigger;
+    Attack = other.Attack;
     segment = other.segment;
     plane = other.plane;
     planeSize = other.planeSize;
@@ -141,4 +143,66 @@ bool IsCollisionSupported(ColliderType first, ColliderType second)
     case ColliderType::OBB: return second == ColliderType::OBB;
     default: return false;
     }
+}
+
+// 攻撃共通の初期値。各招式では必要な項目だけを上書きする。
+AttackSettings::AttackSettings()
+    : Damage(1),
+      Type(AttackType::Melee),
+      Strength(HitStrength::Medium),
+      KnockbackSpeed(4.0f),
+      LaunchSpeed(0.0f),
+      KnockbackSeconds(0.20f),
+      ShakeDistance(0.035f),
+      ShakeSeconds(0.12f)
+{
+}
+
+bool AttackSettings::IsValid() const
+{
+    const auto valid = [](float value) { return std::isfinite(value) && value >= 0.0f; };
+    return Damage > 0 && Type >= AttackType::Melee && Type <= AttackType::Ranged &&
+        Strength >= HitStrength::None && Strength <= HitStrength::Heavy &&
+        valid(KnockbackSpeed) && valid(LaunchSpeed) && valid(KnockbackSeconds) &&
+        valid(ShakeDistance) && valid(ShakeSeconds);
+}
+
+Vector3 Collider::GetCenter() const
+{
+    switch (type)
+    {
+    case ColliderType::Segment: return (segment.StartPoint + segment.EndPoint) * 0.5f;
+    case ColliderType::Plane: return plane.Point;
+    case ColliderType::Sphere: return sphere.Center;
+    case ColliderType::Capsule: return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+    case ColliderType::Cylinder: return cylinder.Center;
+    case ColliderType::AABB: return (aabb.Min + aabb.Max) * 0.5f;
+    case ColliderType::OBB: return obb.WorldCenter;
+    case ColliderType::Ramp: return ramp.BroadPhaseBounds.WorldCenter;
+    case ColliderType::Quad:
+        return (quad.Corners[0] + quad.Corners[1] + quad.Corners[2] + quad.Corners[3]) * 0.25f;
+    default: return Vector3::Zero;
+    }
+}
+
+HitInfo MakeHitInfo(const Collider& attack, const Collider& hurt, const Vector3& ownerForward)
+{
+    HitInfo hit;
+    hit.Attack = attack.Attack;
+    hit.Direction = ownerForward;
+    if (hit.Attack.Type == AttackType::Ranged)
+        hit.Direction = hurt.GetCenter() - attack.GetCenter();
+    hit.Direction.y = 0.0f;
+    const auto hasDirection = [](const Vector3& direction)
+    {
+        return std::isfinite(direction.x) && std::isfinite(direction.z) &&
+            direction.LengthSquared() > 1.0e-6f;
+    };
+    // 中心が重なった場合は持ち主の前方、無効なら固定方向へ退避する。
+    if (!hasDirection(hit.Direction))
+        hit.Direction = Vector3(ownerForward.x, 0.0f, ownerForward.z);
+    if (!hasDirection(hit.Direction))
+        hit.Direction = Vector3::Forward;
+    hit.Direction.Normalize();
+    return hit;
 }

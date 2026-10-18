@@ -14,17 +14,30 @@ class Animator final
 public:
     enum class BlendCurve { Linear, SmoothStep };
     bool Initialize(const Skeleton& skeleton);
-    void Play(std::shared_ptr<const AnimationClip> clip, bool loop = true, float speed = 1.0f,
-        float startNormalizedTime = 0.0f, std::span<const AnimationEventMarker> events = {});
-    void BlendTo(std::shared_ptr<const AnimationClip> clip, float blendSeconds,
-                 bool loop = true, float speed = 1.0f, bool freezeSourcePose = false,
-                 BlendCurve curve = BlendCurve::Linear, float targetStartNormalizedTime = 0.0f,
-                 std::span<const AnimationEventMarker> events = {});
+    void Play(
+        std::shared_ptr<const AnimationClip> clip,  // クリップ。 
+        bool loop = true,                           // ループ再生するか。
+        float speed = 1.0f,                         // 再生速度。
+        float startNormalizedTime = 0.0f,           // 開始位置。0～1。
+        std::span<const AnimationEventMarker> events = {}); // 空ならクリップのイベントを使う。
+
+    // 混合設定を先に、切り替え先の再生設定を後に指定する。
+    void BlendTo(
+        std::shared_ptr<const AnimationClip> clip,  // 切り替え先のクリップ。
+        float blendSeconds,                         // 混合にかける秒数。0 以下なら即時再生。
+        bool freezeSourcePose = false,              // 混合元を現在の姿勢に固定する。
+        BlendCurve curve = BlendCurve::Linear,      // 混合率の変化。
+        bool loop = true,                           // 切り替え先をループ再生するか。
+        float speed = 1.0f,                         // 切り替え先の再生速度。
+        float targetStartNormalizedTime = 0.0f,     // 切り替え先の開始位置。0～1。
+        std::span<const AnimationEventMarker> events = {}); // 空ならクリップのイベントを使う。
+
     void Update(float deltaTime);
     void SetPlaybackSettings(bool loop, float speed);
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     // 姿勢行列のみを補正する。ノード数は変更せず、補正後に描画・装備用行列を再構築する。
-    void ModifyLocalPose(const std::function<void(const Skeleton&,
+    void ModifyLocalPose(const std::function<void(
+        const Skeleton&,
         std::vector<DirectX::SimpleMath::Matrix>&)>& modifier);
     const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_BoneMatrices; }
     // 装備の取り付けに使うモデル空間の姿勢。スキニング用 Offset は含めない。

@@ -30,15 +30,20 @@ public:
 
     explicit LucianActionController(LucianCharacter& character) : m_Character(character) {}
     State GetState() const { return m_State; }
-    void ClearBufferedInput();
-    void Cancel();
-    void ResetCombatIdleTime() { m_CombatIdleSeconds = 0.0f; }
-    void OnDeath();
-    Result TryStart(State action, const DirectX::SimpleMath::Vector3& direction);
-    void RequestAttack(const DirectX::SimpleMath::Vector3& direction);
-    // 入力処理と移動を分け、間にキャラクター側の並行操作を実行する。
+
+    // 毎フレームの入力と更新。並行操作は両者の間で実行する。
     void HandleInput(const Input& input, float deltaTime);
     void Update(const Input& input, const StageCollisionData& collision, float deltaTime);
+
+    // 外部からの動作要求と取消。
+    Result TryStart(State action, const DirectX::SimpleMath::Vector3& direction);
+    void RequestAttack(const DirectX::SimpleMath::Vector3& direction);
+    void Cancel();
+    void ClearBufferedInput();
+    void ResetCombatIdleTime() { m_CombatIdleSeconds = 0.0f; }
+
+    // 死亡と正式なアニメーションイベントの通知。
+    void OnDeath();
     void OnAnimationEvent(const AnimationPlaybackEvent& event);
 
 private:
@@ -74,15 +79,47 @@ private:
         bool JumpRequested;
     };
 
-    bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
+    // 動作の開始・終了・表示切替。
     bool CanTransition(State target, const DirectX::SimpleMath::Vector3& direction, bool buffered = false) const;
-    std::optional<State> ResolveAttackTarget() const;
     bool BeginAction(State action, const DirectX::SimpleMath::Vector3& direction, bool requiresInput = true);
     void StartActionExecution(State action, const DirectX::SimpleMath::Vector3& direction);
+    void UpdateCompletion(const Input& input);
+    void FinishAction();
+    void ExitCurrentAction();
+    void UpdateEarlyTransition(const Input& input);
+
+    // 先行入力と開始待ち。
+    void QueueBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction);
+    bool TryConsumeBufferedAction();
     void UpdatePendingAction();
     void CancelPendingAction();
+    std::optional<State> ResolveAttackTarget() const;
+
+    // 状態と時間の問い合わせ。
+    const LucianActionSettings* GetCurrentAttackSettings() const;
+    bool IsAttackComboReady() const;
+    bool IsMovementLocked() const;
+    float GetActionElapsedSeconds() const;
+    float GetActionDurationSeconds() const;
+
+    // 歩行・旋回・閃避。実装は動作別 cpp に置く。
+    void ApplyMovement(
+        float deltaTime,
+        const StageCollisionData& collision,
+        const MovementInput& input,
+        float attackMoveSpeed);
+    void UpdateLocomotionState(float deltaTime, const MovementInput& input);
+    bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
+    DirectX::SimpleMath::Vector3 UpdateRunTurnVelocity(
+        const DirectX::SimpleMath::Vector3& translation,
+        float yaw,
+        float deltaTime);
+    void UpdateRunTurnCompletion();
     void EnterDash(const DirectX::SimpleMath::Vector3& direction);
     DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime);
+    void UpdateDashCompletion(const Input& input);
+
+    // 攻撃と判定イベント。実装は動作別 cpp に置く。
     bool CanStartAttackA() const;
     bool CanStartAttackB() const;
     bool CanStartAttackC() const;
@@ -90,35 +127,16 @@ private:
     void EnterAttackB(const DirectX::SimpleMath::Vector3& direction);
     void EnterAttackC(const DirectX::SimpleMath::Vector3& direction);
     DirectX::SimpleMath::Vector3 UpdateAttackVelocity(float speed, float deltaTime);
-    DirectX::SimpleMath::Vector3 UpdateRunTurnVelocity(const DirectX::SimpleMath::Vector3& translation,
-        float yaw, float deltaTime);
-    void FinishAction();
-    void QueueBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction);
-    bool TryConsumeBufferedAction();
-    void UpdateCompletion(const Input& input);
     void UpdateAttackA();
     void UpdateAttackARecovery(const Input& input);
     void UpdateAttackB();
     void UpdateAttackBRecovery(const Input& input);
     void UpdateAttackC();
-    void UpdateDashCompletion(const Input& input);
-    void UpdateRunTurnCompletion();
     void HandleAttackAEvent(const AnimationPlaybackEvent& event);
     void HandleAttackBEvent(const AnimationPlaybackEvent& event);
     void HandleAttackCEvent(const AnimationPlaybackEvent& event);
     void HandleSwordAttackEvent(const AnimationPlaybackEvent& event, const LucianActionSettings& settings);
     void RestoreAttackHitboxWindow();
-    void ExitCurrentAction();
-    // 入力または自然終了から次の表示候補を求める。動作の開始条件は変更しない。
-    void UpdateEarlyTransition(const Input& input);
-    bool IsMovementLocked() const;
-    float GetActionElapsedSeconds() const;
-    float GetActionDurationSeconds() const;
-    const LucianActionSettings* GetCurrentAttackSettings() const;
-    bool IsAttackComboReady() const;
-    void ApplyMovement(float deltaTime, const StageCollisionData& collision,
-        const MovementInput& input, float attackMoveSpeed);
-    void UpdateLocomotionState(float deltaTime, const MovementInput& input);
 
     // キャラクターと同じ寿命のメンバー。資源・物理・装備の所有権は移さない。
     LucianCharacter& m_Character;

@@ -1,20 +1,79 @@
 ﻿#include "CharacterBase.h"
 
 #include <algorithm>
+#include <cmath>
 
-CharacterBase::CharacterBase(int maxHealth)
-    : m_MaxHealth(std::max(1, maxHealth)), m_Health(m_MaxHealth)
+CharacterBase::CharacterBase(int maxHealth, Faction faction)
+    : m_Faction(faction), m_MaxHealth(std::max(1, maxHealth)), m_Health(m_MaxHealth)
 {
 }
 
 void CharacterBase::TakeDamage(int damage)
 {
-    // 無効なダメージと、無効化・削除要求済み・死亡済みの物件には反応しない。
-    if (damage <= 0 || !IsAlive())
-        return;
-    m_Health = std::max(0, m_Health - damage);
+    HitInfo hit;
+    hit.Attack.Damage = damage;
+    hit.Attack.Strength = HitStrength::None;
+    TakeHit(hit);
+}
+
+void CharacterBase::TakeHit(const HitInfo& hit)
+{
+    // 死亡済みや無効な命中を再処理しない。
+    if (!IsAlive() || !hit.Attack.IsValid()) return;
+    ApplyHitReaction(hit);
+    m_Health = std::max(0, m_Health - hit.Attack.Damage);
     if (m_Health == 0)
         OnDeath();
     else
         OnDamaged();
+}
+
+void CharacterBase::ApplyHitReaction(const HitInfo& hit)
+{
+    Vector3 direction(hit.Direction.x, 0.0f, hit.Direction.z);
+    if (!std::isfinite(direction.x) || !std::isfinite(direction.z) ||
+        direction.LengthSquared() <= 1.0e-6f) return;
+    direction.Normalize();
+    const auto& attack = hit.Attack;
+    switch (attack.Strength)
+    {
+    case HitStrength::None:
+        break;
+    case HitStrength::Light:
+        m_ShakeDirection = direction;
+        m_ShakeDistance = attack.ShakeDistance;
+        m_ShakeSeconds = attack.ShakeSeconds;
+        m_ShakeRemaining = attack.ShakeSeconds;
+        break;
+    case HitStrength::Medium:
+    case HitStrength::Heavy:
+    {
+        m_ShakeRemaining = 0.0f;
+        Vector3 velocity = direction * attack.KnockbackSpeed;
+        if (attack.Strength == HitStrength::Heavy)
+            velocity.y = attack.LaunchSpeed;
+        m_Movement.StartKnockback(velocity, attack.KnockbackSeconds);
+        break;
+    }
+    }
+}
+
+void CharacterBase::UpdateHitReaction(float deltaTime)
+{
+    if (std::isfinite(deltaTime) && deltaTime >= 0.0f)
+        m_ShakeRemaining = std::max(0.0f, m_ShakeRemaining - deltaTime);
+}
+
+DirectX::SimpleMath::Matrix CharacterBase::GetHitModelWorld() const
+{
+    Vector3 offset = Vector3::Zero;
+    if (m_ShakeRemaining > 0.0f && m_ShakeSeconds > 0.0f)
+    {
+        constexpr float kShakeCycles = 3.0f;
+        const float progress = 1.0f - m_ShakeRemaining / m_ShakeSeconds;
+        const float wave = std::sin(progress * DirectX::XM_2PI * kShakeCycles);
+        offset = m_ShakeDirection * (wave * m_ShakeDistance * (1.0f - progress));
+    }
+    // 見た目だけをずらし、Transform と当たり判定は移動しない。
+    return GetTransform().GetWorldMatrix() * Matrix::CreateTranslation(offset);
 }

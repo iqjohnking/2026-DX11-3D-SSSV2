@@ -15,18 +15,24 @@ namespace
     bool HasDirection(const Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
 }
 
-void LucianActionController::ApplyMovement(float deltaTime, const StageCollisionData& stageCollision,
-    const MovementInput& locomotionInput, float attackMoveSpeed)
+void LucianActionController::ApplyMovement(
+    float deltaTime,
+    const StageCollisionData& stageCollision,
+    const MovementInput& locomotionInput,
+    float attackMoveSpeed)
 {
     using namespace DirectX::SimpleMath;
     auto& movement = m_Character.GetMovement();
-    const auto& groundSpeed = locomotionInput.Walk ? m_Character.m_Actions.Walk :
-        locomotionInput.Run ? m_Character.m_Actions.Run : m_Character.m_Actions.Jog;
+    const auto& groundSpeed = locomotionInput.Walk ? m_Character.m_ActionSettings.Walk :
+        locomotionInput.Run ? m_Character.m_ActionSettings.Run : m_Character.m_ActionSettings.Jog;
     // 通常移動は V1 の固定速度と曲線旋回。空中には既存の速度上限を適用する。
     const bool useAirSpeed = !movement.IsGrounded() || locomotionInput.JumpRequested;
-    const float speed = useAirSpeed ? std::min(groundSpeed.MaxSpeed, m_Character.m_Actions.AirIdle.MaxSpeed) :
+    const float speed = useAirSpeed ? std::min(groundSpeed.MaxSpeed, m_Character.m_ActionSettings.AirIdle.MaxSpeed) :
         groundSpeed.MaxSpeed;
     const auto rootMotion = m_Character.m_Animation.ConsumeRootMotionDelta();
+    // 崖の制限は正式な動作設定から決める。表示中のアニメーションは参照しない。
+    const auto* actionSettings = m_Character.m_ActionSettings.Find(m_State);
+    bool allowLedgeFall = !actionSettings || actionSettings->AllowLedgeFall;
     // 動作は水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
     Vector3 velocity = Vector3::Zero;
     if (m_State == State::RunTurn180) velocity = UpdateRunTurnVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
@@ -34,6 +40,7 @@ void LucianActionController::ApplyMovement(float deltaTime, const StageCollision
     else if (IsAttack(m_State)) velocity = UpdateAttackVelocity(attackMoveSpeed, deltaTime);
     else if (!locomotionInput.MovementLocked && locomotionInput.Moving)
     {
+        allowLedgeFall = groundSpeed.AllowLedgeFall;
         Vector3 direction = locomotionInput.Direction;
         direction.y = 0.0f;
         direction.Normalize();
@@ -49,7 +56,7 @@ void LucianActionController::ApplyMovement(float deltaTime, const StageCollision
             if (std::abs(std::abs(turnDelta) - DirectX::XM_PI) < 0.001f)
                 turnDelta = DirectX::XM_PI * m_LastTurnSign;
             else if (std::abs(turnDelta) > 0.001f)
-                m_LastTurnSign = turnDelta > 0.0f ? 1.0f : -1.0f;
+                m_LastTurnSign = (turnDelta > 0.0f) ? 1.0f : -1.0f;
             movementYaw = previousYaw + std::clamp(turnDelta, -maxTurn, maxTurn);
             direction = Vector3(-std::sin(movementYaw), 0.0f, -std::cos(movementYaw));
             const float turnAmount = std::min(std::abs(turnDelta) / DirectX::XM_PIDIV2, 1.0f);
@@ -64,9 +71,14 @@ void LucianActionController::ApplyMovement(float deltaTime, const StageCollision
         m_PreviousMoveDirection = direction;
     }
     else m_PreviousMoveDirection = Vector3::Zero;
-    movement.Update(m_Character.GetTransform(), stageCollision, velocity,
-        locomotionInput.JumpRequested, deltaTime,
-        m_DoubleJumpRequested ? std::optional<float>(m_Character.m_Actions.DoubleJump.JumpVelocity) : std::nullopt);
+    movement.Update(
+        m_Character.GetTransform(),
+        stageCollision,
+        velocity,
+        locomotionInput.JumpRequested,
+        deltaTime,
+        m_DoubleJumpRequested ? std::optional<float>(m_Character.m_ActionSettings.DoubleJump.JumpVelocity) : std::nullopt,
+        allowLedgeFall);
     m_DoubleJumpRequested = false;
     if (movement.IsGrounded()) m_HasUsedDoubleJump = false;
     if (movement.DidJumpThisFrame())
@@ -97,14 +109,14 @@ void LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         locomotionInput.Run ? Animation::Run : Animation::Jog;
     if (movement.DidJumpThisFrame()) next = Animation::JumpStart;
     else if (!movement.IsGrounded())
-        next = current == Animation::JumpStart && !m_Character.m_Animation.HasFinished() ? Animation::JumpStart : Animation::AirIdle;
+        next = (current == Animation::JumpStart && !m_Character.m_Animation.HasFinished()) ? Animation::JumpStart : Animation::AirIdle;
     else if (movement.DidLandThisFrame()) next = Animation::Land;
     else if (!locomotionInput.Moving && current == Animation::Land && !m_Character.m_Animation.HasFinished()) next = Animation::Land;
     // 戦闘待機を連続して再生した時間だけを数え、走行・空中・着地中は収刀しない。
     if (next == Animation::CombatIdle)
     {
-        m_CombatIdleSeconds = current == Animation::CombatIdle ? m_CombatIdleSeconds + deltaTime : 0.0f;
-        if (m_CombatIdleSeconds >= m_Character.m_Actions.CombatIdle.TimeoutSeconds)
+        m_CombatIdleSeconds = (current == Animation::CombatIdle) ? m_CombatIdleSeconds + deltaTime : 0.0f;
+        if (m_CombatIdleSeconds >= m_Character.m_ActionSettings.CombatIdle.TimeoutSeconds)
         {
             m_Character.SetMode(Mode::Normal);
             next = Animation::Idle;
@@ -117,13 +129,13 @@ void LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         m_PreviousRunDirection = m_PreviousMoveDirection;
         m_PreviousRunDirection.Normalize();
-        m_RunDirectionMemorySeconds = m_Character.m_Actions.Run.DirectionMemorySeconds;
+        m_RunDirectionMemorySeconds = m_Character.m_ActionSettings.Run.DirectionMemorySeconds;
     }
     else if (!movement.IsGrounded()) m_RunDirectionMemorySeconds = 0.0f;
     // 待機と移動・ジャンプを記録する。CombatIdle は移動を妨げない。
     const bool playingDoubleJump = m_State == State::DoubleJump && next == Animation::JumpStart;
     if (animationStarted && !playingDoubleJump)
-        m_State = next == Animation::JumpStart ? State::JumpStart : next == Animation::AirIdle ?
-            State::Airborne : next == Animation::Land ? State::Landing : next == Animation::CombatIdle ?
+        m_State = (next == Animation::JumpStart) ? State::JumpStart : (next == Animation::AirIdle) ?
+            State::Airborne : (next == Animation::Land) ? State::Landing : (next == Animation::CombatIdle) ?
             State::CombatIdle : State::Locomotion;
 }
