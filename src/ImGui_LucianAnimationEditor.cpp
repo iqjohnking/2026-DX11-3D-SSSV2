@@ -1,4 +1,5 @@
-﻿#include "DebugUI_AnimationTransitions.h"
+﻿#include "ImGui_LucianAnimationEditor.h"
+#include "ImGui_ToolLayout.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -11,7 +12,6 @@ namespace
     using State = LucianAnimationState;
     struct EditorState
     {
-        bool Open = false;
         std::uint64_t Owner = 0;
         State From = State::AttackARecovery;
         State To = State::CombatIdle;
@@ -205,7 +205,7 @@ namespace
         ImGui::EndChild();
     }
 
-    void DrawSettings(LucianCharacter& character)
+    bool DrawSettings(LucianCharacter& character, LucianAnimationTransitions& draft)
     {
         LucianAnimationController& animation = character.GetAnimationController();
         ImGui::TextWrapped("Each From -> To pair has its own settings. Early Exit Time starts the visual blend when the next action is known. Action timing, movement and input gates keep their original rules.");
@@ -257,13 +257,17 @@ namespace
         changed |= ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
         settings.Curve = static_cast<Animator::BlendCurve>(curve);
         changed |= ImGui::Checkbox("Preserve Current Pose", &settings.PreserveCurrentPose);
-        if (changed && !animation.SetTransitionSettings(s_Editor.From, s_Editor.To, settings))
+        if (changed && !draft.Set(s_Editor.From, s_Editor.To, settings))
+        {
             s_Editor.Message = "Invalid values. Times must be finite; normalized positions must be between 0 and 1.";
-        if (ImGui::Button("Reset This Pair")) animation.ResetTransitionSettings(s_Editor.From, s_Editor.To);
+            changed = false;
+        }
+        if (ImGui::Button("Reset This Pair")) { draft.Reset(s_Editor.From, s_Editor.To); changed = true; }
         ImGui::EndDisabled();
         settings = animation.GetTransitionSettings(s_Editor.From, s_Editor.To);
         ImGui::SeparatorText("Transition Preview");
         DrawTimeline(animation, s_Editor.From, s_Editor.To, settings);
+        return changed;
     }
 
     void DrawPreview(LucianCharacter& character)
@@ -299,35 +303,33 @@ namespace
         }
     }
 
-    void DrawFileControls(LucianAnimationController& animation)
+    bool DrawFileControls(LucianAnimationTransitions& draft)
     {
-        ImGui::SeparatorText("Settings File");
-        const char* path = LucianAnimationTransitions::kDefaultPath;
-        if (ImGui::Button("Save"))
+        bool changed = false;
+        ImGui::SeparatorText("Shared transition settings");
+        ImGui::TextWrapped("Save in the scene toolbar keeps these settings for all Lucian instances.");
+        if (ImGui::Button("Reload animation transitions"))
         {
             std::string error;
-            s_Editor.Message = animation.SaveTransitionSettings(path, error) ? "Saved transition settings." : error;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Reload"))
-        {
-            std::string error;
-            s_Editor.Message = animation.LoadTransitionSettings(path, error) ? "Loaded transition settings." : error;
+            changed = draft.Load(LucianAnimationTransitions::kDefaultPath, error);
+            s_Editor.Message = (changed) ? "Loaded transition settings." : error;
         }
         ImGui::SameLine();
         if (ImGui::Button("Reset All Pairs"))
         {
-            animation.ResetAllTransitionSettings();
+            draft.ResetAll();
+            changed = true;
             s_Editor.Message = "Restored inherited blend settings. Save to keep this change.";
         }
-        ImGui::TextWrapped("%s", path);
         if (!s_Editor.Message.empty()) ImGui::TextWrapped("%s", s_Editor.Message.c_str());
+        return changed;
     }
+
 }
 
-void DebugUI_AnimationTransitions::Open() { s_Editor.Open = true; }
+void ImGui_LucianAnimationEditor::Open() { ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Animation) = true; }
 
-void DebugUI_AnimationTransitions::Draw(std::uint64_t selectedObjectId)
+bool ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, LucianAnimationTransitions& draft, bool visible)
 {
     if (s_Editor.Owner != selectedObjectId)
     {
@@ -336,15 +338,27 @@ void DebugUI_AnimationTransitions::Draw(std::uint64_t selectedObjectId)
         s_Editor.Message.clear();
     }
     LucianCharacter* character = FindCharacter(selectedObjectId);
-    if (!character || !s_Editor.Open) return;
-    ImGui::SetNextWindowSize({620.0f, 720.0f}, ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Animation Transitions (F3)", &s_Editor.Open, ImGuiWindowFlags_NoSavedSettings))
+    bool& open = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Animation);
+    if (!visible || !open)
     {
+        StopPreview(character);
+        return false;
+    }
+    bool changed = false;
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Animation), &open))
+    {
+        if (!character)
+        {
+            ImGui::TextWrapped("Select Lucian in Scene Contents to edit animation transitions.");
+            ImGui::End();
+            return false;
+        }
         ImGui::Text("Lucian #%llu", static_cast<unsigned long long>(character->GetId()));
-        DrawSettings(*character);
+        changed |= DrawSettings(*character, draft);
         DrawPreview(*character);
-        DrawFileControls(character->GetAnimationController());
+        changed |= DrawFileControls(draft);
     }
     ImGui::End();
-    if (!s_Editor.Open) StopPreview(character);
+    if (!open) StopPreview(character);
+    return changed;
 }

@@ -1,30 +1,24 @@
-﻿#include "DebugUI_ModelAppearance.h"
+﻿#include "ImGui_ModelAppearance.h"
 
 #include <imgui.h>
 
-#include "ModelAppearance.h"
+#include "SceneDefinition.h"
 
-void DebugUI_ModelAppearance::Draw(ModelAppearance& appearance)
+bool ImGui_ModelAppearance::Draw(SceneObjectAppearanceSettings& appearance)
 {
     ImGui::SeparatorText("Appearance");
     // 共有モデルの既定材質ではなく、この物件の色だけを編集する。
-    ImGui::ColorEdit4(
+    bool changed = ImGui::ColorEdit4(
         "Tint (linear)",
-        &appearance.Parameters.Tint.x,
+        &appearance.Tint.x,
         ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-    ImGui::ColorEdit3(
-        "Flash (linear)",
-        &appearance.Parameters.Flash.x,
-        ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-    ImGui::SliderFloat("Flash intensity", &appearance.Parameters.Flash.w, 0.0f, 1.0f);
-
     ImGui::SeparatorText("Outline");
-    ImGui::Checkbox("Outline enabled", &appearance.Outline.Enabled);
+    changed |= ImGui::Checkbox("Outline enabled", &appearance.Outline.Enabled);
     if (appearance.Outline.Enabled)
     {
         OutlineSettings& outline = appearance.Outline;
-        ImGui::ColorEdit4("Outline color (linear)", &outline.Color.x);
-        ImGui::DragFloat(
+        changed |= ImGui::ColorEdit4("Outline color (linear)", &outline.Color.x);
+        changed |= ImGui::DragFloat(
             "Near distance",
             &outline.NearDistance,
             0.1f,
@@ -32,7 +26,7 @@ void DebugUI_ModelAppearance::Draw(ModelAppearance& appearance)
             outline.FarDistance,
             "%.2f world units",
             ImGuiSliderFlags_AlwaysClamp);
-        ImGui::DragFloat(
+        changed |= ImGui::DragFloat(
             "Far distance",
             &outline.FarDistance,
             0.1f,
@@ -40,7 +34,7 @@ void DebugUI_ModelAppearance::Draw(ModelAppearance& appearance)
             1000.0f,
             "%.2f world units",
             ImGuiSliderFlags_AlwaysClamp);
-        ImGui::DragFloat(
+        changed |= ImGui::DragFloat(
             "Near expansion",
             &outline.NearExpansion,
             0.0005f,
@@ -48,7 +42,7 @@ void DebugUI_ModelAppearance::Draw(ModelAppearance& appearance)
             1.0f,
             "%.4f world units",
             ImGuiSliderFlags_AlwaysClamp);
-        ImGui::DragFloat(
+        changed |= ImGui::DragFloat(
             "Far expansion",
             &outline.FarExpansion,
             0.0005f,
@@ -57,4 +51,5 @@ void DebugUI_ModelAppearance::Draw(ModelAppearance& appearance)
             "%.4f world units",
             ImGuiSliderFlags_AlwaysClamp);
     }
+    return changed;
 }

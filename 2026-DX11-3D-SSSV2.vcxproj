@@ -47,7 +47,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(ProjectDir)third_party\assimp\5.2.5\include;$(ProjectDir)third_party\DirectXTK;$(ProjectDir)third_party;$(ProjectDir)third_party\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)third_party\assimp\5.2.5\include;$(ProjectDir)third_party\DirectXTK;$(ProjectDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -60,6 +60,7 @@
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
     <ClCompile>
       <Optimization>Disabled</Optimization>
+      <AdditionalIncludeDirectories>$(ProjectDir)third_party\imgui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
@@ -78,15 +79,29 @@
     <ClCompile Include="src\Game.cpp" />
     <ClCompile Include="src\ResourceManager.cpp" />
     <ClCompile Include="src\Renderer.cpp" />
-    <ClCompile Include="src\DebugManager.cpp" />
+    <ClCompile Include="src\DebugManager.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="src\JsonFile.cpp" />
     <ClCompile Include="src\IniFile.cpp" />
-    <ClCompile Include="third_party\imgui\imgui.cpp" />
-    <ClCompile Include="third_party\imgui\imgui_draw.cpp" />
-    <ClCompile Include="third_party\imgui\imgui_impl_dx11.cpp" />
-    <ClCompile Include="third_party\imgui\imgui_impl_win32.cpp" />
-    <ClCompile Include="third_party\imgui\imgui_tables.cpp" />
-    <ClCompile Include="third_party\imgui\imgui_widgets.cpp" />
+    <ClCompile Include="third_party\imgui\imgui.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_impl_dx11.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_impl_win32.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Game.h" />
@@ -261,11 +276,13 @@
     <None Include="third_party\stb\LICENSE" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\AssimpPerse.cpp" />
+    <ClCompile Include="src\AssimpModelLoader.cpp" />
     <ClCompile Include="src\AssimpConverter.cpp" />
-    <ClCompile Include="src\AssimpSceneReport.cpp" />
+    <ClCompile Include="src\AssimpSceneReport.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="src\Texture.cpp" />
-    <ClInclude Include="src\AssimpPerse.h" />
+    <ClInclude Include="src\AssimpModelLoader.h" />
     <ClInclude Include="src\AssimpConverter.h" />
     <ClInclude Include="src\AssimpSceneReport.h" />
     <ClInclude Include="src\Texture.h" />
@@ -403,7 +420,9 @@
   <ItemGroup>
     <ClInclude Include="src\CollisionEvent.h" />
     <ClInclude Include="src\CollisionDebugDrawer.h" />
-    <ClCompile Include="src\CollisionDebugDrawer.cpp" />
+    <ClCompile Include="src\CollisionDebugDrawer.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\MeshBase.h" />
@@ -499,12 +518,14 @@
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
     <FxCompile Include="shader\DebugNormalGS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
       <ShaderType>Geometry</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
     <FxCompile Include="shader\DebugNormalPS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>
@@ -531,18 +552,10 @@
     <ClCompile Include="src\PlayableCharacterBase.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\DebugUI_ObjectBase.cpp" />
-    <ClInclude Include="src\DebugUI_ObjectBase.h" />
-    <ClCompile Include="src\DebugUI_ModelAppearance.cpp" />
-    <ClInclude Include="src\DebugUI_ModelAppearance.h" />
-    <ClCompile Include="src\DebugUI_StageTerrainBase.cpp" />
-    <ClInclude Include="src\DebugUI_StageTerrainBase.h" />
-    <ClCompile Include="src\DebugUI_StagePlatform.cpp" />
-    <ClInclude Include="src\DebugUI_StagePlatform.h" />
-    <ClCompile Include="src\DebugUI_LucianCharacter.cpp" />
-    <ClInclude Include="src\DebugUI_LucianCharacter.h" />
-    <ClCompile Include="src\DebugUI_TestModelObj.cpp" />
-    <ClInclude Include="src\DebugUI_TestModelObj.h" />
+    <ClCompile Include="src\ImGui_ModelAppearance.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="src\ImGui_ModelAppearance.h" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\ShadowSettings.h" />
@@ -550,16 +563,14 @@
     <ClCompile Include="src\ShadowMapPass.cpp" />
     <ClInclude Include="src\RenderingSettings.h" />
     <ClCompile Include="src\RenderingSettings.cpp" />
-    <ClInclude Include="src\DebugUI_Performance.h" />
-    <ClCompile Include="src\DebugUI_Performance.cpp" />
-    <ClInclude Include="src\DebugUI_Objects.h" />
-    <ClCompile Include="src\DebugUI_Objects.cpp" />
-    <ClInclude Include="src\DebugUI_ShadowMapPass.h" />
-    <ClCompile Include="src\DebugUI_ShadowMapPass.cpp" />
-    <ClInclude Include="src\DebugUI_Shader.h" />
-    <ClCompile Include="src\DebugUI_Shader.cpp" />
-    <ClInclude Include="src\DebugUI_Lighting.h" />
-    <ClCompile Include="src\DebugUI_Lighting.cpp" />
+    <ClInclude Include="src\ImGui_Performance.h" />
+    <ClCompile Include="src\ImGui_Performance.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="src\ImGui_LightingDebug.h" />
+    <ClCompile Include="src\ImGui_LightingDebug.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
     <None Include="shader\ShadowSampling.hlsli" />
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
       <ShaderType>Pixel</ShaderType>
@@ -571,8 +582,10 @@
   <ItemGroup>
     <ClInclude Include="src\CameraArm.h" />
     <ClCompile Include="src\CameraArm.cpp" />
-    <ClInclude Include="src\DebugUI_Camera.h" />
-    <ClCompile Include="src\DebugUI_Camera.cpp" />
+    <ClInclude Include="src\ImGui_CameraDebug.h" />
+    <ClCompile Include="src\ImGui_CameraDebug.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\OutlineSettings.h" />
@@ -585,10 +598,12 @@
     <ClCompile Include="src\LucianAnimationTransitions.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\DebugUI_AnimationTransitions.h" />
+    <ClInclude Include="src\ImGui_LucianAnimationEditor.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\DebugUI_AnimationTransitions.cpp" />
+    <ClCompile Include="src\ImGui_LucianAnimationEditor.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\PlayerGroundIndicator.h" />
@@ -635,5 +650,45 @@
     <ClCompile Include="src\SceneDefinitionLoader.cpp" />
     <ClCompile Include="src\StageAreaController.cpp" />
     <None Include="assets\stage\v2_test.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\SceneDefinitionWriter.h" />
+    <ClCompile Include="src\SceneDefinitionWriter.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="src\SceneEditor.h" />
+    <ClInclude Include="src\ImGui_AreaSettings.h" />
+    <ClInclude Include="src\ImGui_Transform.h" />
+    <ClCompile Include="src\SceneEditor.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="src\ImGui_AreaSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="src\ImGui_Transform.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\ImGui_ToolLayout.h" />
+    <ClCompile Include="src\ImGui_ToolLayout.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\SceneDefinitionApplier.h" />
+    <ClCompile Include="src\SceneDefinitionApplier.cpp" />
+    <ClInclude Include="src\ImGui_SceneEditor.h" />
+    <ClCompile Include="src\ImGui_SceneEditor.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="src\ImGui_LucianRenderingSettings.h" />
+    <ClCompile Include="src\ImGui_LucianRenderingSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="src\ImGui_ShadowSettings.h" />
+    <ClCompile Include="src\ImGui_ShadowSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
   </ItemGroup>
 </Project>

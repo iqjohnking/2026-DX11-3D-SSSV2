@@ -4,7 +4,7 @@
 #include <vector>
 #include <Windows.h>
 
-#include "AssimpPerse.h"
+#include "AssimpModelLoader.h"
 #include "AnimationLoader.h"
 #include "Shader.h"
 #include "StaticModel.h"
@@ -159,9 +159,9 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
     if (const auto found = m_Models.find(path); found != m_Models.end())
         return found->second;
 
-    AssimpPerse::ImportOptions options;
+    AssimpModelLoader::ImportOptions options;
     options.BakeNodeTransforms = true;
-    std::optional<ModelData> data = AssimpPerse::Load(path, error, options);
+    std::optional<ModelData> data = AssimpModelLoader::Load(path, error, options);
     if (!data)
         return nullptr;
     std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());

@@ -5,7 +5,9 @@
 #include <cwchar>
 #include <imm.h>
 
+#if defined(_DEBUG)
 #include "DebugManager.h"
+#endif
 #include "Game.h"
 #include "InputManager.h"
 
@@ -31,7 +33,9 @@ int Application::Run(HINSTANCE instance, int showCommand)
 {
     m_Game = Game::GetInstance();
     m_InputManager = InputManager::GetInstance();
+#if defined(_DEBUG)
     m_DebugManager = DebugManager::GetInstance();
+#endif
     m_Window = CreateAppWindow(instance);
     if (!m_Window)
     {
@@ -289,8 +293,11 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
         PostQuitMessage(EXIT_SUCCESS);
         return 0;
     }
+    // Debug ビルドでは Windows の入力メッセージを ImGui にも渡す。
+#if defined(_DEBUG)
     if (m_DebugManager->ProcessMessage(m_Window, message, wParam, lParam))
         return 1;
+#endif
     return DefWindowProcW(m_Window, message, wParam, lParam);
 }
 

@@ -1,8 +1,9 @@
-﻿#include "DebugUI_Performance.h"
+﻿#include "ImGui_Performance.h"
+#include "ImGui_ToolLayout.h"
 
 #include <imgui.h>
 
-void DebugUI_Performance::Draw(
+void ImGui_Performance::Draw(
     const FramePerformance& performance,
     float fps,
     DebugManager::ViewMode& viewMode,
@@ -12,10 +13,9 @@ void DebugUI_Performance::Draw(
     const std::string& adapterName,
     bool canSaveSettings)
 {
-    ImGui::SetNextWindowPos(ImVec2(12.0f, 12.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(480.0f, 300.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowBgAlpha(0.85f);
-    if (ImGui::Begin("Performance (F3)", nullptr, ImGuiWindowFlags_NoSavedSettings))
+    bool& open = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Performance);
+    if (!open) return;
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Performance), &open))
     {
         ImGui::Text("FPS: %.1f", fps);
         ImGui::Text("Frame: %.3f ms", performance.FrameSeconds * 1000.0f);

@@ -19,6 +19,7 @@ public:
         const DirectX::SimpleMath::Vector3& playerPosition,
         const SceneDefinition& definition);
     void Reset();
+    std::optional<std::size_t> GetCurrentAreaIndex() const { return m_CurrentAreaIndex; }
 
 private:
     std::optional<std::size_t> m_CurrentAreaIndex;

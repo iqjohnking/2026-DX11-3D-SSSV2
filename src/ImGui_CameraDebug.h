@@ -2,7 +2,7 @@
 
 class CameraManager;
 
-namespace DebugUI_Camera
+namespace ImGui_CameraDebug
 {
     void Draw(CameraManager* manager);
 }

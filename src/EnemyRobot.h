@@ -17,6 +17,8 @@ class EnemyRobot final : public EnemyBase
 {
 public:
     EnemyRobot(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles);
+    ModelAppearance& GetModelAppearance() { return m_Appearance; }
+    const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     using ActionState = EnemyRobotActionState;
     ActionState GetActionState() const { return m_ActionController.GetState(); }
     bool TryStartAction(ActionState state) { return m_ActionController.TryStart(state); }

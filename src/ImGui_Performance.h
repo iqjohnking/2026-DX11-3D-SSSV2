@@ -2,7 +2,7 @@
 
 #include "DebugManager.h"
 
-namespace DebugUI_Performance
+namespace ImGui_Performance
 {
     void Draw(
         const FramePerformance& performance,

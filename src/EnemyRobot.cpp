@@ -14,7 +14,7 @@ using namespace DirectX::SimpleMath;
 namespace
 {
     constexpr int kMaxHealth = 3;
-    // 転存 FBX は高さ約 239。V1 と同じ約 1.6 単位に合わせる。
+    // 転存 FBX は高さ約 239。
     constexpr float kModelScale = 0.0067f;
     constexpr const char* kModelPath = "assets/model/samgrady_mech_low_poly/converted/idle_.fbx";
     constexpr float kBodyRadius = 0.6f;

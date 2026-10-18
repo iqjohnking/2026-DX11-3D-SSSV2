@@ -5,13 +5,15 @@
 
 #include "ModelData.h"
 
-namespace AssimpPerse
+namespace AssimpModelLoader
 {
 struct ImportOptions
 {
     std::string TextureDirectory;    // 空の場合はモデルのあるフォルダを使用する。
     bool BakeNodeTransforms = false; // ノード変換を頂点へ焼き込む。
+#if defined(_DEBUG)
     bool WriteReport = false;        // 指定時だけモデルの隣に .assimp.txt を出力する。
+#endif
 };
 
 // GPU の初期化は不要。成功時は独立したデータを返し、失敗時は error に理由を格納する。

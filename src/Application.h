@@ -4,7 +4,9 @@
 #include <memory>
 
 class Game;
+#if defined(_DEBUG)
 class DebugManager;
+#endif
 class InputManager;
 
 // Windows の設定、メッセージ処理、主ループを担当する。
@@ -31,6 +33,8 @@ private:
     bool m_ResetFrameClock = false;
     bool m_Failed = false;
     std::shared_ptr<Game> m_Game;
+#if defined(_DEBUG)
     std::shared_ptr<DebugManager> m_DebugManager;
+#endif
     std::shared_ptr<InputManager> m_InputManager;
 };

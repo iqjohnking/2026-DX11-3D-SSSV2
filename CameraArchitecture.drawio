@@ -1,2 +1,300 @@
-<?xml version='1.0' encoding='utf-8'?>
-<mxfile host="app.diagrams.net" modified="2026-10-12T02:40:36+00:00" agent="Codex" version="25.0.3" type="device"><diagram id="camera-architecture" name="Camera Architecture"><mxGraphModel dx="1800" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1920" pageHeight="1360" math="0" shadow="0"><root><mxCell id="0" /><mxCell id="1" parent="0" /><mxCell id="gameScene" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;GameScene&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;inherits SceneBase&lt;br/&gt;Keeps tuning values while switching&lt;br/&gt;SelectCameraController()" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#e1d5e7;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="30" y="50" width="330" height="160" as="geometry" /></mxCell><mxCell id="sceneBase" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;SceneBase «abstract»&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Camera m_Camera&lt;br/&gt;unique_ptr&lt;CameraControllerBase&gt;&lt;br/&gt;GameObjectCollection&lt;br/&gt;CollisionSystem&lt;br/&gt;SetCameraController()" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#dae8fc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="450" y="50" width="390" height="230" as="geometry" /></mxCell><mxCell id="camera" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;Camera&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Position / target&lt;br/&gt;FOV / near / far&lt;br/&gt;SetView(position, target)&lt;br/&gt;SetPerspective(fov, near, far)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#d5e8d4;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="480" y="390" width="330" height="180" as="geometry" /></mxCell><mxCell id="controllerBase" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;CameraControllerBase «abstract»&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;ResetFromCamera(camera)&lt;br/&gt;Update(camera, deltaTime)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#dae8fc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="1010" y="55" width="360" height="130" as="geometry" /></mxCell><mxCell id="gameplay" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;GameplayCameraController&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Borrowed: GameObjectCollection&amp;&lt;br/&gt;Borrowed: CollisionSystem&amp;&lt;br/&gt;Target ID + yaw/pitch&lt;br/&gt;CameraArm m_Arm&lt;br/&gt;Update(Camera&amp;, deltaTime)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#fff2cc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="920" y="300" width="390" height="230" as="geometry" /></mxCell><mxCell id="free" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;FreeCameraController&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Free position / orientation control&lt;br/&gt;FreeCameraControllerSettings&lt;br/&gt;Update(Camera&amp;, deltaTime)" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#fff2cc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="1480" y="300" width="370" height="175" as="geometry" /></mxCell><mxCell id="arm" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;CameraArm&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Pivot and desired orbit position&lt;br/&gt;Position lag + stage line test&lt;br/&gt;Collision retract / recovery&lt;br/&gt;GetEndPosition()" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#f8cecc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="1450" y="590" width="380" height="210" as="geometry" /></mxCell><mxCell id="gameplaySettings" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;GameplayCameraControllerSettings&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Yaw / pitch speed and limits&lt;br/&gt;Mouse sensitivity / invert&lt;br/&gt;Initial pitch / look-at offset" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#fff2cc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="25" y="320" width="340" height="190" as="geometry" /></mxCell><mxCell id="armSettings" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;CameraArmSettings&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;ArmLength&lt;br/&gt;TargetOffset / SocketOffset&lt;br/&gt;PositionLagSpeed&lt;br/&gt;CollisionEnabled / Margin&lt;br/&gt;RecoverSpeed" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#f8cecc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="440" y="710" width="330" height="210" as="geometry" /></mxCell><mxCell id="freeSettings" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;FreeCameraControllerSettings&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Move / vertical speed&lt;br/&gt;Mouse / gamepad sensitivity&lt;br/&gt;Pitch limits / invert / gamepad" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#fff2cc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="1480" y="850" width="370" height="190" as="geometry" /></mxCell><mxCell id="objects" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;GameObjectCollection&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Owns scene objects&lt;br/&gt;Gameplay controller finds target by ID" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#e1d5e7;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="830" y="700" width="340" height="145" as="geometry" /></mxCell><mxCell id="collision" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;CollisionSystem&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Owned by SceneBase&lt;br/&gt;Stage collision queries" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#e1d5e7;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="1130" y="970" width="320" height="130" as="geometry" /></mxCell><mxCell id="cameraManager" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;CameraManager&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Gets current scene camera/controller&lt;br/&gt;Calls controller Update()" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#dae8fc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="690" y="1060" width="340" height="145" as="geometry" /></mxCell><mxCell id="sceneManager" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;SceneManager&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Provides current SceneBase" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#dae8fc;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="1070" y="1160" width="300" height="115" as="geometry" /></mxCell><mxCell id="debugManager" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;DebugManager&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Calls camera debug UI" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="30" y="720" width="260" height="110" as="geometry" /></mxCell><mxCell id="debugUI" value="&lt;div style=&quot;font-size:15px&quot;&gt;&lt;b&gt;DebugUI_Camera «utility»&lt;/b&gt;&lt;/div&gt;&lt;hr/&gt;Draw(SceneBase*)&lt;br/&gt;F3 runtime tuning window&lt;br/&gt;Edits lens / controllers / arm" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=10;fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;" vertex="1" parent="1"><mxGeometry x="30" y="930" width="340" height="170" as="geometry" /></mxCell><mxCell id="e_game_scene" value="inherits" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=0;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameScene" target="sceneBase"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_scene_camera" value="owns by value" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="sceneBase" target="camera"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_scene_controller" value="owns unique_ptr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="sceneBase" target="controllerBase"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_scene_objects" value="owns" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="sceneBase" target="objects"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_scene_collision" value="owns" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="sceneBase" target="collision"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_gameplay_base" value="inherits" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=0;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameplay" target="controllerBase"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_free_base" value="inherits" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=0;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="free" target="controllerBase"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_gameplay_arm" value="owns by value" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameplay" target="arm"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_gameplay_camera" value="writes camera pose" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameplay" target="camera"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_free_camera" value="writes camera pose" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="free" target="camera"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_gameplay_objects" value="target lookup by ID" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameplay" target="objects"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_gameplay_collision" value="passes collision queries" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameplay" target="collision"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_arm_collision" value="receives per update" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="arm" target="collision"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_gameplay_settings" value="has settings" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameplay" target="gameplaySettings"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_arm_settings" value="has settings" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="arm" target="armSettings"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_free_settings" value="has settings" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="free" target="freeSettings"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_game_scene_settings" value="caches on switch" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameScene" target="gameplaySettings"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_game_scene_armsettings" value="caches on switch" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameScene" target="armSettings"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_game_scene_freesettings" value="caches on switch" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;startArrow=diamond;startFill=1;endArrow=none;strokeColor=#555555;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="gameScene" target="freeSettings"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_manager_scene_manager" value="gets current scene" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cameraManager" target="sceneManager"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_manager_scene" value="updates current scene" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cameraManager" target="sceneBase"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_debug_manager_ui" value="draws" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="debugManager" target="debugUI"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_debug_ui_scene" value="reads active scene" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="debugUI" target="sceneBase"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_debug_ui_camera" value="edits lens settings" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="debugUI" target="camera"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_debug_ui_gameplay" value="edits controller settings" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="debugUI" target="gameplay"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_debug_ui_arm" value="edits arm settings" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="debugUI" target="arm"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_debug_ui_free" value="edits free camera settings" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=open;endFill=0;strokeColor=#666666;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="debugUI" target="free"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="note" value="Ownership: SceneBase owns Camera and the active controller. GameplayCameraController owns CameraArm. CameraArm outputs an endpoint only; the controller writes the pose into Camera. Dashed arrows mean use/access, not ownership. F3 edits the active scene values at runtime." style="shape=note;whiteSpace=wrap;html=1;size=18;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=13;" vertex="1" parent="1"><mxGeometry x="420" y="1240" width="960" height="75" as="geometry" /></mxCell></root></mxGraphModel></diagram></mxfile>
+<?xml version="1.0" encoding="utf-8"?>
+<mxfile host="app.diagrams.net" type="device" version="25.0.3">
+  <diagram id="camera-ownership" name="01  相機：所有權與控制器">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1540" pageHeight="1230">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="01  相機：所有權與控制器" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=27;fontColor=#223247;" vertex="1" parent="1">
+          <mxGeometry x="60" y="28" width="1420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="這是實際持有關係：SceneBase 不持有 Camera。控制器每幀借用 Camera&amp; 寫入結果；CameraArm 只輸出幾何結果。另見第 02 頁的設定資料、第 03 頁的運算與輸入依賴。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" vertex="1" parent="1">
+          <mxGeometry x="60" y="90" width="1420" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="Game" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;Game&lt;/div&gt;&lt;hr/&gt;持有 CameraManager 的 shared_ptr&lt;br/&gt;更新相機，並交給 Renderer 使用&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/Game.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="60" y="190" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="CameraManager" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;CameraManager&lt;/div&gt;&lt;hr/&gt;m_Camera：值成員&lt;br/&gt;m_CameraController：unique_ptr&lt;br/&gt;m_Player：weak_ptr&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/CameraManager.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="570" y="190" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="Camera" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;Camera&lt;/div&gt;&lt;hr/&gt;Position / Target / Projection&lt;br/&gt;SetView() / SetPerspective()&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/Camera.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="190" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="FreeCameraController" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;FreeCameraController&lt;/div&gt;&lt;hr/&gt;自由鏡頭的通用移動計算&lt;br/&gt;F1 切換入口只在 Debug&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/FreeCameraController.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="60" y="500" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="CameraControllerBase" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;CameraControllerBase &lt;span style=&quot;font-size:13px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;ResetFromCamera(const Camera&amp;amp;)&lt;br/&gt;Update(Camera&amp;amp;, deltaTime)&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/CameraControllerBase.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="570" y="500" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="GameplayCameraController" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;GameplayCameraController&lt;/div&gt;&lt;hr/&gt;m_Target：weak_ptr&amp;lt;ObjectBase&amp;gt;&lt;br/&gt;m_Objects / m_Collision：借用&lt;br/&gt;m_Arm：值成員&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/GameplayCameraController.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="500" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="PlayableCharacterBase" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;PlayableCharacterBase &lt;span style=&quot;font-size:13px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;相機追蹤與輸入切換的對象&lt;br/&gt;角色由 ObjectManager 持有&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/PlayableCharacterBase.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="60" y="810" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="CameraArm" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;CameraArm&lt;/div&gt;&lt;hr/&gt;計算跟隨支點與碰撞修正後端點&lt;br/&gt;不持有 Camera 或追蹤角色&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/CameraArm.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="810" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-0" value="shared_ptr" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.2;exitPerimeter=0;exitX=1;exitY=0.5;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=0;strokeColor=#607287;" edge="1" parent="1" source="Game" target="CameraManager">
+          <mxGeometry relative="1" as="geometry" x="-0.3933333333" y="0">
+            <Array as="points">
+              <mxPoint x="550" y="290" />
+              <mxPoint x="550" y="230" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-1" value="直接成員" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.3333333333;exitPerimeter=0;exitX=1;exitY=0.4;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" edge="1" parent="1" source="CameraManager" target="Camera">
+          <mxGeometry relative="1" as="geometry" x="-0.1193548387" y="0">
+            <Array as="points">
+              <mxPoint x="1060" y="270" />
+              <mxPoint x="1060" y="256.666667" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-2" value="unique_ptr" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.4;entryY=0;exitPerimeter=0;exitX=0.6;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" edge="1" parent="1" source="CameraManager" target="CameraControllerBase">
+          <mxGeometry relative="1" as="geometry" x="0.2309278351" y="0">
+            <Array as="points">
+              <mxPoint x="822" y="480" />
+              <mxPoint x="738" y="480" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-3" value="繼承" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0;entryY=0.6;exitPerimeter=0;exitX=1;exitY=0.5;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="FreeCameraController" target="CameraControllerBase">
+          <mxGeometry relative="1" as="geometry" x="-0.1727272727" y="0">
+            <Array as="points">
+              <mxPoint x="550" y="600" />
+              <mxPoint x="550" y="620" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-4" value="繼承" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=1;entryY=0.8;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="GameplayCameraController" target="CameraControllerBase">
+          <mxGeometry relative="1" as="geometry" x="-0.5036363636" y="0">
+            <Array as="points">
+              <mxPoint x="1010" y="566.666667" />
+              <mxPoint x="1010" y="660" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-5" value="m_Arm" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.6666666667;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" edge="1" parent="1" source="GameplayCameraController" target="CameraArm">
+          <mxGeometry relative="1" as="geometry" x="0.2722222222" y="0">
+            <Array as="points">
+              <mxPoint x="1360" y="790" />
+              <mxPoint x="1290" y="790" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-6" value="weak_ptr" style="dashed=1;edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=0;exitY=0.8;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="CameraManager" target="PlayableCharacterBase">
+          <mxGeometry relative="1" as="geometry" x="-0.1009009009" y="0">
+            <Array as="points">
+              <mxPoint x="500" y="350" />
+              <mxPoint x="500" y="480" />
+              <mxPoint x="40" y="480" />
+              <mxPoint x="40" y="910" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-7" value="Update() 期間借用 Camera&amp;" style="edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=0.6;exitY=0;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="CameraControllerBase" target="Camera">
+          <mxGeometry relative="1" as="geometry" x="-0.1961656442" y="0">
+            <Array as="points">
+              <mxPoint x="822" y="480" />
+              <mxPoint x="1060" y="480" />
+              <mxPoint x="1060" y="323.333333" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend" value="◆ 值成員／unique_ptr　◇ shared_ptr 共持　空心三角：繼承　虛線箭頭：函式依賴／weak_ptr（依標籤）&#xD;&#xA;藍色：Debug／Release 共用　橘色：僅 Debug　[Debug]：共用類別內的工具部分" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=15;fontColor=#223247;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1130" width="1420" height="75" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="camera-settings" name="02  相機：Area 設定資料與套用">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1540" pageHeight="1230">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="02  相機：Area 設定資料與套用" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=27;fontColor=#223247;" vertex="1" parent="1">
+          <mxGeometry x="60" y="28" width="1420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="設定結構中的成員初始值是預設參數；載入 JSON 後的值由遊戲使用。Editor 修改相同資料，Writer 的 WriteCamera() 只轉成 JSON，最後由 Save() 寫檔。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" vertex="1" parent="1">
+          <mxGeometry x="60" y="90" width="1420" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="SceneDefinition" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;SceneDefinition &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;CameraProfiles：ID → 設定&lt;br/&gt;DefaultCameraProfileId&lt;br/&gt;StageAreas 的 CameraProfileId&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/SceneDefinition.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="60" y="190" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="AreaCameraSettings" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;AreaCameraSettings &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Mode：Orbit / FixedAngle&lt;br/&gt;InputMode：Orbit / LookAhead / None&lt;br/&gt;Yaw / Pitch / FOV 與平滑設定&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/AreaCameraSettings.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="570" y="190" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="GameScene" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;GameScene&lt;/div&gt;&lt;hr/&gt;依 Area 選擇結果取得鏡頭設定&lt;br/&gt;呼叫 ApplyAreaCameraSettings()&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/GameScene.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="190" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="GameplayCameraControllerSettings" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;GameplayCameraControllerSettings &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;輸入速度、角度限制、反轉&lt;br/&gt;LookAtOffset：世界座標注視點偏移&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/AreaCameraSettings.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="60" y="500" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="CameraArmSettings" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;CameraArmSettings &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;ArmLength / TargetOffset / SocketOffset&lt;br/&gt;PositionLagSpeed / Collision / Recover&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/CameraArm.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="570" y="500" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="CameraManager" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;CameraManager&lt;/div&gt;&lt;hr/&gt;保存目前 AreaCameraSettings&lt;br/&gt;把設定轉交 Gameplay 控制器&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/CameraManager.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="500" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="GameplayCameraController" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;GameplayCameraController&lt;/div&gt;&lt;hr/&gt;ApplyAreaCameraSettings(settings)&lt;br/&gt;處理角度、FOV、LookAhead&lt;br/&gt;將 Arm 設定交給 CameraArm&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/GameplayCameraController.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="810" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-0" value="CameraProfiles：值資料" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.2;exitPerimeter=0;exitX=1;exitY=0.5;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" edge="1" parent="1" source="SceneDefinition" target="AreaCameraSettings">
+          <mxGeometry relative="1" as="geometry" x="-0.3933333333" y="0">
+            <Array as="points">
+              <mxPoint x="550" y="290" />
+              <mxPoint x="550" y="230" />
+            </Array>
+            <mxPoint as="offset" x="0" y="150" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-1" value="Controller：值成員" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=1;entryY=0.5;exitPerimeter=0;exitX=0.4;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" edge="1" parent="1" source="AreaCameraSettings" target="GameplayCameraControllerSettings">
+          <mxGeometry relative="1" as="geometry" x="0.0457264957" y="0">
+            <Array as="points">
+              <mxPoint x="738" y="480" />
+              <mxPoint x="500" y="480" />
+              <mxPoint x="500" y="600" />
+            </Array>
+            <mxPoint as="offset" x="16" y="0" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-2" value="Arm：值成員" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.6;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" edge="1" parent="1" source="AreaCameraSettings" target="CameraArmSettings">
+          <mxGeometry relative="1" as="geometry" x="0.3776315789" y="0">
+            <Array as="points">
+              <mxPoint x="822" y="480" />
+              <mxPoint x="780" y="480" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-3" value="套用當前 Area 設定" style="dashed=1;edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.5;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="GameScene" target="CameraManager">
+          <mxGeometry relative="1" as="geometry" x="0" y="0">
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-4" value="保存設定副本" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=1;entryY=0.8;exitPerimeter=0;exitX=0;exitY=0.25;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" edge="1" parent="1" source="CameraManager" target="AreaCameraSettings">
+          <mxGeometry relative="1" as="geometry" x="-0.6862068966" y="0">
+            <Array as="points">
+              <mxPoint x="1010" y="550" />
+              <mxPoint x="1010" y="350" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-5" value="ApplyAreaCameraSettings()" style="dashed=1;edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.75;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="CameraManager" target="GameplayCameraController">
+          <mxGeometry relative="1" as="geometry" x="0.1790697674" y="0">
+            <Array as="points">
+              <mxPoint x="1395" y="790" />
+              <mxPoint x="1290" y="790" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend" value="◆ 值成員／unique_ptr　◇ shared_ptr 共持　空心三角：繼承　虛線箭頭：函式依賴／weak_ptr（依標籤）&#xD;&#xA;藍色：Debug／Release 共用　橘色：僅 Debug　[Debug]：共用類別內的工具部分" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=15;fontColor=#223247;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1130" width="1420" height="75" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="camera-flow" name="03  相機：運算、輸入與碰撞依賴">
+    <mxGraphModel grid="1" gridSize="10" page="1" pageWidth="1540" pageHeight="1230">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="03  相機：運算、輸入與碰撞依賴" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=27;fontColor=#223247;" vertex="1" parent="1">
+          <mxGeometry x="60" y="28" width="1420" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="此頁虛線是呼叫／資料依賴，不是持有。CameraArm 不會自行移動 Camera。TargetOffset 是世界座標支點偏移，SocketOffset 以 yaw 為基準且 Y 維持世界上方，LookAtOffset 獨立控制注視點。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" vertex="1" parent="1">
+          <mxGeometry x="60" y="90" width="1420" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="Game" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;Game&lt;/div&gt;&lt;hr/&gt;[Debug] 先處理 F1 切換&lt;br/&gt;角色移動與碰撞後更新相機&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/Game.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="60" y="190" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="GameplayCameraController" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;GameplayCameraController&lt;/div&gt;&lt;hr/&gt;讀取追蹤對象位置與輸入&lt;br/&gt;處理 Orbit / FixedAngle / LookAhead&lt;br/&gt;Update() 最後寫入 Camera&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/GameplayCameraController.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="570" y="190" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="InputActions" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;InputActions&lt;/div&gt;&lt;hr/&gt;提供相機操作與滑鼠差值&lt;br/&gt;F1 操作信號僅 Debug 編譯&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/InputActions.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="190" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="CollisionSystem" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;CollisionSystem&lt;/div&gt;&lt;hr/&gt;RaycastStage()：地形線段查詢&lt;br/&gt;不持有 CameraArm 或相機控制器&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/CollisionSystem.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="60" y="500" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="CameraArm" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;CameraArm&lt;/div&gt;&lt;hr/&gt;Update(targetPosition, yaw, pitch, ...)&lt;br/&gt;計算支點、跟隨與碰撞修正&lt;br/&gt;GetPivot() / GetEndPosition()&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/CameraArm.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="570" y="500" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="Camera" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;Camera&lt;/div&gt;&lt;hr/&gt;SetView(position, target)&lt;br/&gt;提供實際繪製用的視圖與投影&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/Camera.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="500" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="ImGui_CameraDebug" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;ImGui_CameraDebug &lt;span style=&quot;font-size:13px&quot;&gt;«namespace»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Debug：顯示目前相機狀態&lt;br/&gt;調整 FreeCameraController 參數&lt;br/&gt;遊戲鏡頭設定由 Inspector 編輯&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;src/ImGui_CameraDebug.h&lt;/span&gt;&lt;br/&gt;&lt;b style=&quot;color:#995500&quot;&gt;Debug only&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#fff0d9;strokeColor=#c98a2d;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="810" width="420" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-0" value="經 CameraManager::Update() 呼叫" style="dashed=1;edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=0;entryY=0.2;exitPerimeter=0;exitX=1;exitY=0.5;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="Game" target="GameplayCameraController">
+          <mxGeometry relative="1" as="geometry" x="-0.3933333333" y="0">
+            <Array as="points">
+              <mxPoint x="550" y="290" />
+              <mxPoint x="550" y="230" />
+            </Array>
+            <mxPoint as="offset" x="0" y="150" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-1" value="讀取操作信號" style="dashed=1;edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.4;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="GameplayCameraController" target="InputActions">
+          <mxGeometry relative="1" as="geometry" x="-0.1727272727" y="0">
+            <Array as="points">
+              <mxPoint x="1060" y="270" />
+              <mxPoint x="1060" y="290" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-2" value="Update()；取得幾何結果" style="dashed=1;edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=0.3333333333;entryY=0;exitPerimeter=0;exitX=0.6;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="GameplayCameraController" target="CameraArm">
+          <mxGeometry relative="1" as="geometry" x="0.163963964" y="0">
+            <Array as="points">
+              <mxPoint x="822" y="480" />
+              <mxPoint x="710" y="480" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-3" value="Update() 期間借用；RaycastStage()" style="edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=1;entryY=0.5;exitPerimeter=0;exitX=0;exitY=0.6666666667;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="CameraArm" target="CollisionSystem">
+          <mxGeometry relative="1" as="geometry" x="-0.2621621622" y="0">
+            <Array as="points">
+              <mxPoint x="500" y="633.333333" />
+              <mxPoint x="500" y="600" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-150" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-4" value="Update(Camera&amp;) 寫入視點" style="edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=0;entryY=0.3333333333;exitPerimeter=0;exitX=1;exitY=0.8;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;" edge="1" parent="1" source="GameplayCameraController" target="Camera">
+          <mxGeometry relative="1" as="geometry" x="-0.0489130435" y="0">
+            <Array as="points">
+              <mxPoint x="1060" y="350" />
+              <mxPoint x="1060" y="566.666667" />
+            </Array>
+            <mxPoint as="offset" x="0" y="-15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="edge-5" value="[Debug] 讀取目前結果" style="dashed=1;edgeStyle=none;endArrow=open;endFill=0;entryPerimeter=0;entryX=0.6666666667;entryY=1;exitPerimeter=0;exitX=0.5;exitY=0;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#c98a2d;" edge="1" parent="1" source="ImGui_CameraDebug" target="Camera">
+          <mxGeometry relative="1" as="geometry" x="0.2722222222" y="0">
+            <Array as="points">
+              <mxPoint x="1290" y="720" />
+              <mxPoint x="1360" y="720" />
+            </Array>
+            <mxPoint as="offset" x="0" y="15" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend" value="◆ 值成員／unique_ptr　◇ shared_ptr 共持　空心三角：繼承　虛線箭頭：函式依賴／weak_ptr（依標籤）&#xD;&#xA;藍色：Debug／Release 共用　橘色：僅 Debug　[Debug]：共用類別內的工具部分" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=15;fontColor=#223247;" vertex="1" parent="1">
+          <mxGeometry x="60" y="1130" width="1420" height="75" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

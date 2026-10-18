@@ -221,6 +221,22 @@ namespace
         result.BottomLength = Range(properties, "bottomLength", result.BottomLength, 0.01f, 10000.0f);
         result.TopLength = Range(properties, "topLength", result.TopLength, 0.01f, result.BottomLength);
         result.TopPosition = Range(properties, "topPosition", result.TopPosition, 0.0f, 1.0f);
+        if (value.contains("appearance"))
+        {
+            const Json& appearance = value.at("appearance");
+            Require(appearance.is_object(), "Object appearance must be an object.");
+            SceneObjectAppearanceSettings settings;
+            settings.Tint = ReadColor(appearance, "tint", settings.Tint);
+            const Json& outline = appearance.at("outline");
+            Require(outline.is_object(), "Object outline must be an object.");
+            settings.Outline.Enabled = outline.value("enabled", settings.Outline.Enabled);
+            settings.Outline.Color = ReadColor(outline, "color", settings.Outline.Color);
+            settings.Outline.NearDistance = Range(outline, "nearDistance", settings.Outline.NearDistance, 0.0f, 10000.0f);
+            settings.Outline.FarDistance = Range(outline, "farDistance", settings.Outline.FarDistance, settings.Outline.NearDistance, 10000.0f);
+            settings.Outline.NearExpansion = Range(outline, "nearExpansion", settings.Outline.NearExpansion, 0.0f, 1.0f);
+            settings.Outline.FarExpansion = Range(outline, "farExpansion", settings.Outline.FarExpansion, 0.0f, 1.0f);
+            result.Appearance = settings;
+        }
         return result;
     }
 }

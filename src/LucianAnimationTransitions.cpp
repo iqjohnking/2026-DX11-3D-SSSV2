@@ -104,6 +104,7 @@ bool LucianAnimationTransitions::Load(const std::string& path, std::string& erro
     catch (const std::exception& exception) { error = path + ": " + exception.what(); return false; }
 }
 
+#if defined(_DEBUG)
 bool LucianAnimationTransitions::Save(const std::string& path, std::string& error) const
 {
     error.clear();
@@ -125,3 +126,4 @@ bool LucianAnimationTransitions::Save(const std::string& path, std::string& erro
     }
     catch (const std::exception& exception) { error = path + ": " + exception.what(); return false; }
 }
+#endif

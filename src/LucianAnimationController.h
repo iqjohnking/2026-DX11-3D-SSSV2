@@ -46,21 +46,32 @@ public:
     void PrepareEarlyTransition(std::optional<State> next);
     void CancelEarlyTransition();
     bool PlayStateImmediately(State state);
+#if defined(_DEBUG)
+    const LucianAnimationTransitions& GetTransitionOverrides() const { return m_Transitions; }
+    void SetTransitionOverrides(const LucianAnimationTransitions& settings) { m_Transitions = settings; }
+#endif
     AnimationTransitionSettings GetTransitionSettings(State from, State to) const;
     bool SetTransitionSettings(State from, State to, const AnimationTransitionSettings& settings) { return m_Transitions.Set(from, to, settings); }
     void ResetTransitionSettings(State from, State to) { m_Transitions.Reset(from, to); }
     void ResetAllTransitionSettings() { m_Transitions.ResetAll(); }
     bool LoadTransitionSettings(const std::string& path, std::string& error) { return m_Transitions.Load(path, error); }
+#if defined(_DEBUG)
     bool SaveTransitionSettings(const std::string& path, std::string& error) const { return m_Transitions.Save(path, error); }
+#endif
     // Pending はまだ表示も動作も切り替えていない要求。動作側が開始を同期する。
     std::optional<State> GetPendingState() const { return m_Pending ? std::optional(m_Pending->To) : std::nullopt; }
     bool TryStartPendingTransition();
     void CancelPendingTransition() { m_Pending.reset(); }
     State GetTransitionSource() const { return IsTransitioning() ? m_TransitionSource : GetDisplayState(); }
+#if defined(_DEBUG)
     bool StartPreview(State from);
     void StopPreview(State idle);
     void SeekPreview(float normalizedTime);
     bool IsPreviewing() const { return m_Previewing; }
+#else
+    // 通常版ではプレビュー状態を持たず、動作側の判定を共用する。
+    bool IsPreviewing() const { return false; }
+#endif
     bool HasState(State state) const;
     std::shared_ptr<const AnimationClip> GetClip(State state) const;
     static const char* GetStateName(State state);
@@ -89,7 +100,9 @@ private:
     LucianAnimationTransitions m_Transitions;
     std::optional<PendingTransition> m_Pending;
     State m_TransitionSource = State::Idle;
+#if defined(_DEBUG)
     bool m_Previewing = false;
+#endif
     std::array<std::shared_ptr<const AnimationClip>, kStateCount> m_Clips;
     const LucianAnimations* m_Animations = nullptr;
     std::vector<AnimationPlaybackEvent> m_TriggeredEvents;

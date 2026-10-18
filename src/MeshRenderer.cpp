@@ -82,8 +82,10 @@ bool MeshRenderer::CreateBuffers(
 void MeshRenderer::Draw() const
 {
     DrawGeometry();
+#if defined(_DEBUG)
     if (IsValid())
         Renderer::GetInstance()->DrawVertexNormals(m_VertexCount, m_VertexStride == sizeof(SkinnedVertex3D));
+#endif
 }
 
 void MeshRenderer::DrawGeometry() const

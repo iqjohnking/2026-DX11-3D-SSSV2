@@ -2,7 +2,7 @@
 
 class SceneBase;
 
-namespace DebugUI_Lighting
+namespace ImGui_LightingDebug
 {
     void Draw(SceneBase* scene);
 }

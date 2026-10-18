@@ -64,7 +64,7 @@ std::shared_ptr<InputActions> InputActions::GetInstance()
 
 void InputActions::Update(const InputManager& input, bool captureKeyboard, bool captureMouse)
 {
-    const std::array<InputActions::ActionState, 26> previousStates = m_States;
+    const std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> previousStates = m_States;
     m_States = {};
     // フォーカス喪失は通常の解放と区別し、全信号を消す。
     if (!input.IsActive())
@@ -91,11 +91,13 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     const ButtonSample rightMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseRightButton);
     const ButtonSample middleMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseMiddleButton);
 
+#if defined(_DEBUG)
     // 開発用の既存ショートカット。
     setButton(InputAction::ToggleCameraMode, key(VK_F1));
     setButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
     setButton(InputAction::CycleDebugView, ReadKey(input, VK_F2));
     setButton(InputAction::NextScene, key('0'));
+#endif
 
     // キーボード・マウスのプレイヤー操作。切替状態はここに持たない。
     setButton(InputAction::Walk, control);

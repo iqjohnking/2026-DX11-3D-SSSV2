@@ -4,9 +4,15 @@
 #include <cstdint>
 #include <memory>
 #include "ShadowMapPass.h"
+#if defined(_DEBUG)
+#include "SceneEditor.h"
+#endif
+#include "SceneDefinitionApplier.h"
 
 class Renderer;
+#if defined(_DEBUG)
 class DebugManager;
+#endif
 class InputManager;
 class InputActions;
 class SceneManager;
@@ -35,6 +41,9 @@ public:
     ObjectManager& GetObjectManager() { return *m_ObjectManager; }
     const ObjectManager& GetObjectManager() const { return *m_ObjectManager; }
     std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
+    ShadowMapPass& GetShadowMapPass() { return m_ShadowMapPass; }
+    SceneDefinitionApplier& GetSceneDefinitionApplier() { return m_SceneDefinitionApplier; }
+    const SceneDefinitionApplier& GetSceneDefinitionApplier() const { return m_SceneDefinitionApplier; }
     CollisionSystem& GetCollisionSystem() { return *m_CollisionSystem; }
     const CollisionSystem& GetCollisionSystem() const { return *m_CollisionSystem; }
 
@@ -43,7 +52,9 @@ private:
     Game();
     void ClearWorld();
     std::shared_ptr<Renderer> m_Renderer;
+#if defined(_DEBUG)
     std::shared_ptr<DebugManager> m_DebugManager;
+#endif
     std::shared_ptr<InputManager> m_InputManager;
     std::shared_ptr<InputActions> m_InputActions;
     std::shared_ptr<SceneManager> m_SceneManager;
@@ -54,7 +65,14 @@ private:
     std::shared_ptr<ObjectManager> m_ObjectManager;
     std::shared_ptr<CollisionSystem> m_CollisionSystem;
     std::shared_ptr<ParticleManager> m_ParticleManager;
+    SceneDefinitionApplier m_SceneDefinitionApplier;
+    // Debug ビルドだけ、ステージの編集状態を保持する。
+#if defined(_DEBUG)
+    SceneEditor m_SceneEditor;
+#endif
     ShadowMapPass m_ShadowMapPass;
+#if defined(_DEBUG)
     float m_FrameSeconds = 0.0f;
     float m_UpdateMilliseconds = 0.0f;
+#endif
 };

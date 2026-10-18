@@ -9,10 +9,12 @@ class InputManager;
 // キー名ではなく、ゲーム内の操作を表す。
 enum class InputAction
 {
+#if defined(_DEBUG)
     ToggleCameraMode,
     TogglePerformance,
     CycleDebugView,
     NextScene,
+#endif
     CameraMove,
     CameraLook,
     CameraLookDelta,
@@ -49,7 +51,7 @@ public:
     InputActions& operator=(const InputActions&) = delete;
 
     // Game が InputManager::Update の直後に一度呼ぶ。
-    // UI が使うキーボード・マウスだけを除外し、F2/F3 とゲームパッドは保つ。
+    // 開発版ではツールが使う入力を除外する。ゲームパッドは占有しない。
     void Update(const InputManager& input, bool captureKeyboard = false, bool captureMouse = false);
     void Shutdown();
     // ボタン操作の押下状態。別名キーを合算してから変化を判定する。

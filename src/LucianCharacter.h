@@ -69,8 +69,10 @@ public:
     bool CastsShadow() const override { return IsAlive(); }
     void FireDrone();
     void AttackWithSword();
+#if defined(_DEBUG)
     bool StartAnimationPreview(LucianAnimationState from);
     void StopAnimationPreview();
+#endif
     void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) override;
 
 protected:

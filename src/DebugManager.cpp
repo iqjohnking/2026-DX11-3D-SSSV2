@@ -8,16 +8,12 @@
 #include <imgui_impl_win32.h>
 
 #include "JsonFile.h"
+#include "ImGui_ToolLayout.h"
 #include "CollisionDebugDrawer.h"
-#include "DebugUI_Performance.h"
-#include "DebugUI_Objects.h"
-#include "DebugUI_ShadowMapPass.h"
-#include "DebugUI_Camera.h"
-#include "DebugUI_Lighting.h"
-#include "DebugUI_AnimationTransitions.h"
-#include "DebugUI_Shader.h"
+#include "ImGui_Performance.h"
+#include "ImGui_CameraDebug.h"
+#include "ImGui_LightingDebug.h"
 #include "SceneManager.h"
-#include "ObjectManager.h"
 #include "CameraManager.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -35,7 +31,8 @@ bool DebugManager::Initialize(HWND window, ID3D11Device* device, ID3D11DeviceCon
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
-    // レイアウトの自動保存と IME は使用せず、数値入力は ImGui に渡す。
+    // 配置は既存の JSON にまとめて保存する。独立した OS ウィンドウは使わない。
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
     io.PlatformSetImeDataFn = nullptr;
@@ -68,20 +65,18 @@ void DebugManager::BeginFrame()
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
+    ImGui_ToolLayout::Draw(m_Visible);
 }
 
-void DebugManager::Draw(
+void DebugManager::DrawContent(
     UINT width,
     UINT height,
-    const std::string& adapterName,
-    const char* sceneName,
-    ShadowMapPass& shadowPass,
-    Renderer& renderer)
+    const std::string& adapterName)
 {
     if (!m_Initialized) return;
     if (m_Visible)
     {
-        DebugUI_Performance::Draw(
+        ImGui_Performance::Draw(
             m_Performance,
             m_Fps,
             m_ViewMode,
@@ -91,16 +86,21 @@ void DebugManager::Draw(
             adapterName,
             m_CanSaveSettings);
         SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene();
-        const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
-        DebugUI_Objects::Draw(scene ? objects.get() : nullptr, sceneName, m_SelectedObjectId);
-        DebugUI_ShadowMapPass::Draw(shadowPass, renderer, m_RenderingSettingsMessage);
-        DebugUI_Camera::Draw(scene ? CameraManager::GetInstance().get() : nullptr);
-        DebugUI_Shader::Draw(scene, m_SelectedObjectId);
-        DebugUI_Lighting::Draw(scene);
+        ImGui_CameraDebug::Draw((scene) ? CameraManager::GetInstance().get() : nullptr);
+        ImGui_LightingDebug::Draw(scene);
     }
-    DebugUI_AnimationTransitions::Draw(m_Visible ? m_SelectedObjectId : 0);
+}
+
+void DebugManager::EndFrame()
+{
+    if (!m_Initialized) return;
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    if (ImGui::GetIO().WantSaveIniSettings)
+    {
+        SaveSettings();
+        ImGui::GetIO().WantSaveIniSettings = false;
+    }
 }
 
 bool DebugManager::WantsKeyboardInput() const
@@ -155,6 +155,7 @@ void DebugManager::LoadSettings()
 {
     m_Visible = true;
     m_CanSaveSettings = true;
+    ImGui_ToolLayout::Load(nlohmann::json::object());
     try
     {
         // 作業ディレクトリに依存せず、実行ファイルの隣へ保存する。
@@ -169,6 +170,7 @@ void DebugManager::LoadSettings()
             if (!settings.is_object())
                 throw std::runtime_error("Debug settings must be a JSON object.");
             m_Visible = settings.value("visible", settings.value("showPerformance", true));
+            ImGui_ToolLayout::Load(settings);
         }
     }
     catch (const std::exception&)
@@ -185,10 +187,11 @@ void DebugManager::SaveSettings()
         return;
     try
     {
-        nlohmann::json settings = std::filesystem::exists(m_SettingsPath) ? JsonFile::Load(m_SettingsPath) : nlohmann::json::object();
+        nlohmann::json settings = (std::filesystem::exists(m_SettingsPath)) ? JsonFile::Load(m_SettingsPath) : nlohmann::json::object();
         if (!settings.is_object())
             throw std::runtime_error("Debug settings must be a JSON object.");
         settings["visible"] = m_Visible;
+        ImGui_ToolLayout::Save(settings);
         JsonFile::Save(m_SettingsPath, settings);
     }
     catch (const std::exception&)
@@ -212,5 +215,4 @@ void DebugManager::Shutdown()
     m_Fps = 0.0f;
     m_SampleSeconds = 0.0f;
     m_SampleFrames = 0;
-    m_SelectedObjectId = 0;
 }

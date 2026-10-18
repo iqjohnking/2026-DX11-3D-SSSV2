@@ -2,7 +2,9 @@
 
 #include <utility>
 #include "ObjectManager.h"
+#if defined(_DEBUG)
 #include "InputActions.h"
+#endif
 #include "PlayableCharacterBase.h"
 
 // 共通の相機管理インスタンスを取得する。
@@ -75,6 +77,7 @@ void CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
 }
 
 // F1 の視点切り替えと、プレイヤー入力の有効・無効を管理する。
+#if defined(_DEBUG)
 void CameraManager::HandleInput()
 {
     if (!m_Objects) return;
@@ -87,6 +90,7 @@ void CameraManager::HandleInput()
         m_Objects->FindObject(player->GetId()) == player.get())
         player->SetInputEnabled(!m_FreeCameraMode);
 }
+#endif
 
 // 現在の制御に従って相機の視点を更新する。
 void CameraManager::Update(float deltaTime)

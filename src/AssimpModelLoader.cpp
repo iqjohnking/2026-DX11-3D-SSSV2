@@ -1,16 +1,18 @@
-﻿#include "AssimpPerse.h"
+﻿#include "AssimpModelLoader.h"
 
 #include <filesystem>
 #include <utility>
 
 #include "AssimpConverter.h"
+#if defined(_DEBUG)
 #include "AssimpSceneReport.h"
+#endif
 
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
 
-namespace AssimpPerse
+namespace AssimpModelLoader
 {
 std::optional<ModelData> Load(const std::string& filename, std::string& error, const ImportOptions& options)
 {
@@ -124,8 +126,10 @@ std::optional<ModelData> Load(const std::string& filename, std::string& error, c
         error = "Model has no usable triangles: " + filename;
         return std::nullopt;
     }
+#if defined(_DEBUG)
     if (options.WriteReport && !AssimpSceneReport::Write(scene, filename, flags))
         result.Warnings.push_back("Failed to write model diagnostic report: " + filename);
+#endif
     return result;
 }
 }

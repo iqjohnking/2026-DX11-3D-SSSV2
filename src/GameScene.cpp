@@ -1,107 +1,76 @@
 ﻿#include "GameScene.h"
 
 #include <memory>
-#include "StageGround.h"
-#include "StagePlatform.h"
-#include "StageRamp.h"
-#include "StageCylinder.h"
-#include "LucianCharacter.h"
-#include "EnemyRobot.h"
-#include "PlayerGroundIndicator.h"
+#include <utility>
 #include "Game.h"
+#include "PlayableCharacterBase.h"
+#include "SceneDefinitionApplier.h"
 #include "ObjectManager.h"
 #include "CameraManager.h"
-#include "RenderingSettings.h"
 #include "SceneDefinitionLoader.h"
 
 using namespace DirectX::SimpleMath;
 
+GameScene::GameScene(SceneDefinition definition, std::string sourcePath)
+    : m_Definition(std::move(definition)), m_SourcePath(std::move(sourcePath)), m_LoadFromFile(false)
+{
+}
+
 bool GameScene::Initialize(Game& game, std::string& error)
 {
-    if (!SceneDefinitionLoader::Load("assets/stage/v2_test.json", m_Definition, error)) return false;
+    if (m_LoadFromFile && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
     m_AreaController.Reset();
-    // 1. ステージの既定光源へ保存設定を重ね、区画を離れた時に戻す値をここで確定する。
-    AreaLightingSettings& defaultLighting = m_Definition.LightingProfiles.at(m_Definition.DefaultLightingProfileId);
-    ApplyAreaLightingSettings(defaultLighting);
-    if (!SceneBase::Initialize(game, error)) return false;
-    defaultLighting = AreaLightingSettings{GetDirectionalLight(), GetToonSettings()};
+    // 光源の正式な設定元はステージ配置だけにする。
+    ApplyAreaLightingSettings(m_Definition.LightingProfiles.at(m_Definition.DefaultLightingProfileId));
+    m_DefinitionApplier = &game.GetSceneDefinitionApplier();
+    if (!m_DefinitionApplier->CreateObjects(game, m_Definition, error)) return false;
+    const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier->GetPlayer();
+    m_Player = player;
     ObjectManager& objects = game.GetObjectManager();
     CollisionSystem& collision = game.GetCollisionSystem();
-    // 2. 地形を初期化する。素材の準備は各物件が担当する。
-    for (const SceneObjectDefinition& definition : m_Definition.Objects)
-    {
-        std::shared_ptr<StageTerrainBase> terrain;
-        switch (definition.Type)
-        {
-        case SceneObjectType::StageGround:
-            terrain = std::make_shared<StageGround>(definition.Size.x, definition.Size.z);
-            break;
-        case SceneObjectType::StagePlatform:
-            terrain = std::make_shared<StagePlatform>(definition.Size.x, definition.Size.y, definition.Size.z);
-            break;
-        case SceneObjectType::StageRamp:
-            terrain = std::make_shared<StageRamp>(definition.Size.x, definition.Size.y,
-                definition.BottomLength, definition.TopLength, definition.TopPosition);
-            break;
-        case SceneObjectType::StageCylinder:
-            terrain = std::make_shared<StageCylinder>(definition.Radius, definition.Size.y);
-            break;
-        default:
-            continue;
-        }
-        terrain->SetTransform(definition.InitialTransform);
-        if (!terrain->Initialize(error)) { error = definition.Id + ": " + error; return false; }
-        terrain->SetActive(definition.Active);
-        objects.Add(terrain);
-    }
-    // 3. 地形を正式登録してから、接地を調べるキャラクターを初期化する。
-    objects.ApplyPendingObjects();
-    // JSON 内の並び順に依存せず、敵の追従先となるプレイヤーを先に用意する。
-    std::shared_ptr<LucianCharacter> player;
-    for (const SceneObjectDefinition& definition : m_Definition.Objects)
-    {
-        if (definition.Id != m_Definition.PlayerId) continue;
-        player = std::make_shared<LucianCharacter>(100, objects, collision);
-        player->SetTransform(definition.InitialTransform);
-        if (!player->Initialize(error)) { error = definition.Id + ": " + error; return false; }
-        std::string settingsMessage;
-        if (!RenderingSettings::LoadLucianSettings(GetName(), *player, settingsMessage))
-            OutputDebugStringA((settingsMessage + "\n").c_str());
-        objects.Add(player);
-    }
-    m_Player = player;
-    objects.ApplyPendingObjects();
-    for (const SceneObjectDefinition& definition : m_Definition.Objects)
-    {
-        if (definition.Type != SceneObjectType::EnemyRobot) continue;
-        auto enemy = std::make_shared<EnemyRobot>(objects, collision, player, game.GetParticleManager());
-        enemy->SetTransform(definition.InitialTransform);
-        if (!enemy->Initialize(error)) { error = definition.Id + ": " + error; return false; }
-        enemy->SetActive(definition.Active);
-        objects.Add(enemy);
-    }
-    // 接地マーカーはプレイヤーに付随する表示で、配置物件としては保存しない。
-    auto indicator = std::make_shared<PlayerGroundIndicator>(player, collision);
-    if (!indicator->Initialize(error)) return false;
-    objects.Add(indicator);
-    // 4. 全物件を正式登録し、相機の追従先と出生区画を参照できる状態にする。
-    objects.ApplyPendingObjects();
+    m_Definition = {};
 
-    // 5. 相機を初期化し、出生位置の区画設定を一度だけ適用する。
+    // 相機を初期化し、出生位置の区画設定を一度だけ適用する。
     std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
-    const AreaCameraSettings& cameraSettings = m_Definition.CameraProfiles.at(m_Definition.DefaultCameraProfileId);
-    cameras->GetCamera().SetView(m_Definition.CameraPosition, m_Definition.CameraTarget);
+    const AreaCameraSettings& cameraSettings = GetDefinition().CameraProfiles.at(GetDefinition().DefaultCameraProfileId);
+    cameras->GetCamera().SetView(GetDefinition().CameraPosition, GetDefinition().CameraTarget);
     cameras->GetCamera().SetPerspective(DirectX::XMConvertToRadians(cameraSettings.FieldOfViewDegrees),
-        m_Definition.NearPlane, m_Definition.FarPlane);
+        GetDefinition().NearPlane, GetDefinition().FarPlane);
     cameras->ConfigureGameplay(objects, collision, player);
     cameras->ApplyAreaCameraSettings(cameraSettings);
+#if defined(_DEBUG)
+    m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
+#endif
     ApplyPlayerAreaSettings(game);
     return true;
+}
+
+const SceneDefinition& GameScene::GetDefinition() const
+{
+    return (m_DefinitionApplier) ? m_DefinitionApplier->GetAppliedDefinition() : m_Definition;
+}
+
+const StageAreaDefinition* GameScene::GetCurrentArea() const
+{
+    const std::optional<std::size_t> index = m_AreaController.GetCurrentAreaIndex();
+    return (index && *index < GetDefinition().StageAreas.size()) ? &GetDefinition().StageAreas[*index] : nullptr;
 }
 
 void GameScene::Update(Game& game, float deltaTime)
 {
     (void)deltaTime;
+#if defined(_DEBUG)
+    if (m_DefinitionApplier && m_AppliedSettingsRevision != m_DefinitionApplier->GetSettingsRevision())
+    {
+        m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
+        m_AreaController.Reset();
+        const SceneDefinition& definition = GetDefinition();
+        ApplyAreaLightingSettings(definition.LightingProfiles.at(definition.DefaultLightingProfileId));
+        Camera& camera = CameraManager::GetInstance()->GetCamera();
+        camera.SetPerspective(camera.GetFieldOfView(), definition.NearPlane, definition.FarPlane);
+    }
+#endif
+
     ApplyPlayerAreaSettings(game);
 }
 
@@ -111,7 +80,7 @@ void GameScene::ApplyPlayerAreaSettings(Game& game)
     std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!player || !player->IsActive() ||
         game.GetObjectManager().FindObject(player->GetId()) != player.get() || !cameras->IsGameplayCameraActive()) return;
-    if (const std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetTransform().GetPosition(), m_Definition))
+    if (const std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetTransform().GetPosition(), GetDefinition()))
     {
         player->ApplyAreaMovementSettings(selection->MovementSettings);
         cameras->ApplyAreaCameraSettings(*selection->CameraSettings);

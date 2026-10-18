@@ -84,7 +84,54 @@
     "lighting": {
         "defaultProfileId": "default",
         "profiles": {
-            "default": {},
+            "default": {
+                "directional": {
+                    "ambient": [
+                        0.15000000596046448,
+                        0.18000000715255737,
+                        0.25,
+                        1
+                    ],
+                    "diffuse": [
+                        1,
+                        0.9200000166893005,
+                        0.8600000143051147,
+                        1
+                    ],
+                    "direction": [
+                        0.46984630823135376,
+                        -0.5735763907432556,
+                        0.6710100769996643
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "minLight": 0.25,
+                        "shadowColor": [
+                            0.2632734179496765,
+                            0.295699805021286,
+                            0.5225216150283813,
+                            1
+                        ],
+                        "shadowSmoothness": 0.03999999910593033,
+                        "shadowThreshold": 0.44999998807907104
+                    },
+                    "face": {
+                        "minLight": 0.3499999940395355,
+                        "shadowColor": [
+                            0.2632734179496765,
+                            0.295699805021286,
+                            0.5225216150283813,
+                            1
+                        ],
+                        "shadowSmoothness": 0,
+                        "shadowThreshold": 0.4519999921321869
+                    },
+                    "maskSmoothness": 0.019999999552965164,
+                    "maskThreshold": 0,
+                    "showAreaMask": false
+                }
+            },
             "side": {
                 "directional": {"ambient": [0.12, 0.15, 0.20, 1], "diffuse": [0.90, 0.94, 1.0, 1]}
             },

@@ -19,6 +19,8 @@
     <Filter Include="assets\font" />
     <Filter Include="src\Input" />
     <Filter Include="src\Scene" />
+    <Filter Include="src\Scene\Definition" />
+    <Filter Include="src\Scene\Area" />
     <Filter Include="src\Object" />
     <Filter Include="src\Object\Character" />
     <Filter Include="src\Object\Character\Lucian" />
@@ -28,7 +30,9 @@
     <Filter Include="src\Object\Text" />
     <Filter Include="src\Object\Sprite" />
     <Filter Include="src\Collision" />
-    <Filter Include="src\Debug" />
+    <Filter Include="src\Tools" />
+    <Filter Include="src\Tools\Editor" />
+    <Filter Include="src\Tools\Debug" />
     <Filter Include="src\File" />
     <Filter Include="src\Resource" />
     <Filter Include="src\Audio" />
@@ -58,7 +62,7 @@
       <Filter>src\Graphics\00_DeviceAndFrame</Filter>
     </ClCompile>
     <ClCompile Include="src\DebugManager.cpp">
-      <Filter>src\Debug</Filter>
+      <Filter>src\Tools\Debug</Filter>
     </ClCompile>
     <ClCompile Include="src\JsonFile.cpp">
       <Filter>src\File</Filter>
@@ -88,16 +92,10 @@
       <Filter>src\Graphics\05_FramePasses</Filter>
     </ClCompile>
     <ClCompile Include="src\RenderingSettings.cpp">
-      <Filter>src\Graphics\05_FramePasses</Filter>
+      <Filter>src\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="src\DebugUI_Performance.cpp">
-      <Filter>src\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="src\DebugUI_Objects.cpp">
-      <Filter>src\Debug</Filter>
-    </ClCompile>
-    <ClCompile Include="src\DebugUI_ShadowMapPass.cpp">
-      <Filter>src\Debug</Filter>
+    <ClCompile Include="src\ImGui_Performance.cpp">
+      <Filter>src\Tools\Debug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -114,7 +112,7 @@
       <Filter>src\Graphics\00_DeviceAndFrame</Filter>
     </ClInclude>
     <ClInclude Include="src\DebugManager.h">
-      <Filter>src\Debug</Filter>
+      <Filter>src\Tools\Debug</Filter>
     </ClInclude>
     <ClInclude Include="src\JsonFile.h">
       <Filter>src\File</Filter>
@@ -156,16 +154,10 @@
       <Filter>src\Graphics\05_FramePasses</Filter>
     </ClInclude>
     <ClInclude Include="src\RenderingSettings.h">
-      <Filter>src\Graphics\05_FramePasses</Filter>
+      <Filter>src\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="src\DebugUI_Performance.h">
-      <Filter>src\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="src\DebugUI_Objects.h">
-      <Filter>src\Debug</Filter>
-    </ClInclude>
-    <ClInclude Include="src\DebugUI_ShadowMapPass.h">
-      <Filter>src\Debug</Filter>
+    <ClInclude Include="src\ImGui_Performance.h">
+      <Filter>src\Tools\Debug</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -561,26 +553,26 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\AssimpPerse.cpp">
+    <ClCompile Include="src\AssimpModelLoader.cpp">
       <Filter>src\Graphics\01_Import</Filter>
     </ClCompile>
     <ClCompile Include="src\AssimpConverter.cpp">
       <Filter>src\Graphics\01_Import</Filter>
     </ClCompile>
     <ClCompile Include="src\AssimpSceneReport.cpp">
-      <Filter>src\Debug</Filter>
+      <Filter>src\Tools\Debug</Filter>
     </ClCompile>
     <ClCompile Include="src\Texture.cpp">
       <Filter>src\Graphics\04_MaterialAndShader</Filter>
     </ClCompile>
-    <ClInclude Include="src\AssimpPerse.h">
+    <ClInclude Include="src\AssimpModelLoader.h">
       <Filter>src\Graphics\01_Import</Filter>
     </ClInclude>
     <ClInclude Include="src\AssimpConverter.h">
       <Filter>src\Graphics\01_Import</Filter>
     </ClInclude>
     <ClInclude Include="src\AssimpSceneReport.h">
-      <Filter>src\Debug</Filter>
+      <Filter>src\Tools\Debug</Filter>
     </ClInclude>
     <ClInclude Include="src\Texture.h">
       <Filter>src\Graphics\04_MaterialAndShader</Filter>
@@ -848,10 +840,10 @@
       <Filter>src\Collision</Filter>
     </ClInclude>
     <ClInclude Include="src\CollisionDebugDrawer.h">
-      <Filter>src\Debug</Filter>
+      <Filter>src\Tools\Debug</Filter>
     </ClInclude>
     <ClCompile Include="src\CollisionDebugDrawer.cpp">
-      <Filter>src\Debug</Filter>
+      <Filter>src\Tools\Debug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1116,41 +1108,11 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\DebugUI_ObjectBase.cpp">
-      <Filter>src\Debug</Filter>
+    <ClCompile Include="src\ImGui_ModelAppearance.cpp">
+      <Filter>src\Tools\Editor</Filter>
     </ClCompile>
-    <ClInclude Include="src\DebugUI_ObjectBase.h">
-      <Filter>src\Debug</Filter>
-    </ClInclude>
-    <ClCompile Include="src\DebugUI_ModelAppearance.cpp">
-      <Filter>src\Debug</Filter>
-    </ClCompile>
-    <ClInclude Include="src\DebugUI_ModelAppearance.h">
-      <Filter>src\Debug</Filter>
-    </ClInclude>
-    <ClCompile Include="src\DebugUI_StageTerrainBase.cpp">
-      <Filter>src\Debug</Filter>
-    </ClCompile>
-    <ClInclude Include="src\DebugUI_StageTerrainBase.h">
-      <Filter>src\Debug</Filter>
-    </ClInclude>
-    <ClCompile Include="src\DebugUI_StagePlatform.cpp">
-      <Filter>src\Debug</Filter>
-    </ClCompile>
-    <ClInclude Include="src\DebugUI_StagePlatform.h">
-      <Filter>src\Debug</Filter>
-    </ClInclude>
-    <ClCompile Include="src\DebugUI_LucianCharacter.cpp">
-      <Filter>src\Debug</Filter>
-    </ClCompile>
-    <ClInclude Include="src\DebugUI_LucianCharacter.h">
-      <Filter>src\Debug</Filter>
-    </ClInclude>
-    <ClCompile Include="src\DebugUI_TestModelObj.cpp">
-      <Filter>src\Debug</Filter>
-    </ClCompile>
-    <ClInclude Include="src\DebugUI_TestModelObj.h">
-      <Filter>src\Debug</Filter>
+    <ClInclude Include="src\ImGui_ModelAppearance.h">
+      <Filter>src\Tools\Editor</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1160,11 +1122,11 @@
     <ClCompile Include="src\CameraArm.cpp">
       <Filter>src\Camera</Filter>
     </ClCompile>
-    <ClInclude Include="src\DebugUI_Camera.h">
-      <Filter>src\Debug</Filter>
+    <ClInclude Include="src\ImGui_CameraDebug.h">
+      <Filter>src\Tools\Debug</Filter>
     </ClInclude>
-    <ClCompile Include="src\DebugUI_Camera.cpp">
-      <Filter>src\Debug</Filter>
+    <ClCompile Include="src\ImGui_CameraDebug.cpp">
+      <Filter>src\Tools\Debug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1187,13 +1149,13 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\DebugUI_AnimationTransitions.h">
-      <Filter>src\Debug</Filter>
+    <ClInclude Include="src\ImGui_LucianAnimationEditor.h">
+      <Filter>src\Tools\Editor</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\DebugUI_AnimationTransitions.cpp">
-      <Filter>src\Debug</Filter>
+    <ClCompile Include="src\ImGui_LucianAnimationEditor.cpp">
+      <Filter>src\Tools\Editor</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1263,17 +1225,11 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\DebugUI_Shader.h">
-      <Filter>src\Debug</Filter>
+    <ClInclude Include="src\ImGui_LightingDebug.h">
+      <Filter>src\Tools\Debug</Filter>
     </ClInclude>
-    <ClCompile Include="src\DebugUI_Shader.cpp">
-      <Filter>src\Debug</Filter>
-    </ClCompile>
-    <ClInclude Include="src\DebugUI_Lighting.h">
-      <Filter>src\Debug</Filter>
-    </ClInclude>
-    <ClCompile Include="src\DebugUI_Lighting.cpp">
-      <Filter>src\Debug</Filter>
+    <ClCompile Include="src\ImGui_LightingDebug.cpp">
+      <Filter>src\Tools\Debug</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1312,17 +1268,49 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\AreaMovementSettings.h"><Filter>src\Scene</Filter></ClInclude>
-    <ClInclude Include="src\AreaCameraSettings.h"><Filter>src\Scene</Filter></ClInclude>
-    <ClInclude Include="src\AreaLightingSettings.h"><Filter>src\Scene</Filter></ClInclude>
-    <ClInclude Include="src\SceneDefinition.h"><Filter>src\Scene</Filter></ClInclude>
-    <ClInclude Include="src\SceneDefinitionLoader.h"><Filter>src\Scene</Filter></ClInclude>
-    <ClInclude Include="src\StageAreaController.h"><Filter>src\Scene</Filter></ClInclude>
-    <ClCompile Include="src\SceneDefinitionLoader.cpp"><Filter>src\Scene</Filter></ClCompile>
-    <ClCompile Include="src\StageAreaController.cpp"><Filter>src\Scene</Filter></ClCompile>
+    <ClInclude Include="src\AreaMovementSettings.h"><Filter>src\Scene\Area</Filter></ClInclude>
+    <ClInclude Include="src\AreaCameraSettings.h"><Filter>src\Scene\Area</Filter></ClInclude>
+    <ClInclude Include="src\AreaLightingSettings.h"><Filter>src\Scene\Area</Filter></ClInclude>
+    <ClInclude Include="src\SceneDefinition.h"><Filter>src\Scene\Definition</Filter></ClInclude>
+    <ClInclude Include="src\SceneDefinitionLoader.h"><Filter>src\Scene\Definition</Filter></ClInclude>
+    <ClInclude Include="src\StageAreaController.h"><Filter>src\Scene\Area</Filter></ClInclude>
+    <ClCompile Include="src\SceneDefinitionLoader.cpp"><Filter>src\Scene\Definition</Filter></ClCompile>
+    <ClCompile Include="src\StageAreaController.cpp"><Filter>src\Scene\Area</Filter></ClCompile>
     <None Include="assets\stage\v2_test.json"><Filter>assets</Filter></None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\SceneBase.cpp"><Filter>src\Scene</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\SceneDefinitionWriter.h"><Filter>src\Tools\Editor</Filter></ClInclude>
+    <ClCompile Include="src\SceneDefinitionWriter.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
+    <ClInclude Include="src\SceneEditor.h"><Filter>src\Tools\Editor</Filter></ClInclude>
+    <ClInclude Include="src\ImGui_AreaSettings.h">
+      <Filter>src\Tools\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ImGui_Transform.h">
+      <Filter>src\Tools\Editor</Filter>
+    </ClInclude>
+    <ClCompile Include="src\SceneEditor.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
+    <ClCompile Include="src\ImGui_AreaSettings.cpp">
+      <Filter>src\Tools\Editor</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ImGui_Transform.cpp">
+      <Filter>src\Tools\Editor</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\ImGui_ToolLayout.h"><Filter>src\Tools</Filter></ClInclude>
+    <ClCompile Include="src\ImGui_ToolLayout.cpp"><Filter>src\Tools</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\SceneDefinitionApplier.h"><Filter>src\Scene\Definition</Filter></ClInclude>
+    <ClCompile Include="src\SceneDefinitionApplier.cpp"><Filter>src\Scene\Definition</Filter></ClCompile>
+    <ClInclude Include="src\ImGui_SceneEditor.h"><Filter>src\Tools\Editor</Filter></ClInclude>
+    <ClCompile Include="src\ImGui_SceneEditor.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
+    <ClInclude Include="src\ImGui_LucianRenderingSettings.h"><Filter>src\Tools\Editor</Filter></ClInclude>
+    <ClCompile Include="src\ImGui_LucianRenderingSettings.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
+    <ClInclude Include="src\ImGui_ShadowSettings.h"><Filter>src\Tools\Editor</Filter></ClInclude>
+    <ClCompile Include="src\ImGui_ShadowSettings.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
   </ItemGroup>
 </Project>

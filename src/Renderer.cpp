@@ -254,6 +254,8 @@ HRESULT Renderer::Create3DResources()
     samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     result = m_Device->CreateSamplerState(&samplerDesc, m_ClampSampler.GetAddressOf());
     if (FAILED(result)) return result;
+    // Debug ビルドの法線表示に使う GPU バッファーと Shader を作る。
+#if defined(_DEBUG)
     static_assert(sizeof(NormalDebugBufferData) == 16);
     static_assert(offsetof(NormalDebugBufferData, Padding) == 4);
     const NormalDebugBufferData normalDefaults;
@@ -279,6 +281,8 @@ HRESULT Renderer::Create3DResources()
         OutputDebugStringA((textureError + "\n").c_str());
         return E_FAIL;
     }
+#endif
+
     SetDirectionalLight(DirectionalLightSettings{});
     SetToonParams(ToonSettings{});
     SetFaceSDF({}, {}, {}, false);
@@ -311,6 +315,7 @@ void Renderer::SetTextureAddressMode(TextureAddressMode mode)
     ID3D11SamplerState* sampler = (mode == TextureAddressMode::Clamp) ? m_ClampSampler.Get() : m_Sampler.Get();
     m_Context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
 }
+#if defined(_DEBUG)
 void Renderer::SetNormalDebug(bool enabled, float length)
 {
     m_NormalDebugEnabled = enabled;
@@ -371,6 +376,8 @@ void Renderer::DrawVertexNormals(UINT vertexCount, bool skinned)
     m_Context->GSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &matrices);
     m_Context->GSSetConstantBuffers(ShaderSlots::kNormalDebug, 1, &normalParams);
 }
+
+#endif
 
 void Renderer::SetProjection2D()
 {
@@ -603,10 +610,12 @@ void Renderer::Shutdown()
     m_FaceSDFBuffer.Reset();
     m_AlphaDitherBuffer.Reset();
     m_DitherTexture.reset();
+#if defined(_DEBUG)
     m_NormalDebugStaticShader.reset();
     m_NormalDebugSkinnedShader.reset();
     m_NormalDebugBuffer.Reset();
     m_NormalDebugEnabled = false;
+#endif
     m_ToonParams = {};
     for (Microsoft::WRL::ComPtr<ID3D11DepthStencilState>& state : m_DepthStates) state.Reset();
     for (Microsoft::WRL::ComPtr<ID3D11BlendState>& state : m_BlendStates) state.Reset();

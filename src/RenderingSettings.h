@@ -1,21 +1,32 @@
 ﻿#pragma once
 
 #include <string>
+#include "SceneLightingSettings.h"
 class ShadowMapPass;
 class Renderer;
 class SceneBase;
 class LucianCharacter;
 enum class SceneName;
 
-// ファイル操作だけを担当し、設定の実行中コピーは保持しない。
+struct LucianRenderingSettings
+{
+    bool FaceSDFEnabled = true;
+    AlphaDitherParams AlphaDither;
+};
+
+// 描画・Lucian 設定を読み込み、実体へ適用する。Debug では設定の保存も行う。
 namespace RenderingSettings
 {
     bool Load(ShadowMapPass& shadowPass, Renderer& renderer, std::string& message);
+#if defined(_DEBUG)
     bool Save(const ShadowMapPass& shadowPass, std::string& message);
-    // lucian が nullptr の場合は場面設定だけを扱う。対象は呼び出し中だけ借用する。
-    bool LoadSceneSettings(SceneBase& scene, std::string& message, LucianCharacter* lucian = nullptr);
-    bool SaveSceneSettings(const SceneBase& scene, std::string& message, const LucianCharacter* lucian = nullptr);
-    void ResetSceneSettings(SceneBase& scene, LucianCharacter* lucian = nullptr);
-    // 場面の生成側が、初期化済みの Lucian 本人へ保存設定を適用する。
+#endif
+    bool LoadSceneSettings(SceneBase& scene, std::string& message);
+    LucianRenderingSettings DefaultLucianSettings();
+    void ApplyLucianSettings(const LucianRenderingSettings& settings, LucianCharacter& lucian);
+#if defined(_DEBUG)
+    bool SaveLucianSettings(SceneName sceneName, const LucianRenderingSettings& settings, std::string& message);
+#endif
+    bool LoadLucianSettings(SceneName sceneName, LucianRenderingSettings& settings, std::string& message);
     bool LoadLucianSettings(SceneName sceneName, LucianCharacter& lucian, std::string& message);
 }

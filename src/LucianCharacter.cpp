@@ -208,19 +208,23 @@ void LucianCharacter::AttackWithSword()
     m_ActionController.RequestAttack(GetMoveDirection());
 }
 
+#if defined(_DEBUG)
 bool LucianCharacter::StartAnimationPreview(LucianAnimationState from)
 {
     if (!IsAlive() || !m_Animation.HasState(from)) return false;
     m_ActionController.Cancel();
     return m_Animation.StartPreview(from);
 }
+#endif
 
+#if defined(_DEBUG)
 void LucianCharacter::StopAnimationPreview()
 {
     if (!IsAlive()) { m_Animation.StopPreview(m_Animation.GetState()); return; }
     m_ActionController.Cancel();
     m_Animation.StopPreview(IsCombatModeActive() ? LucianAnimationState::CombatIdle : LucianAnimationState::Idle);
 }
+#endif
 
 LucianActionController::Input LucianCharacter::ReadActionInput() const
 {

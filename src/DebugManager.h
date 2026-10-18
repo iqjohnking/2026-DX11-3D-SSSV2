@@ -8,8 +8,6 @@
 #include <string>
 
 class Camera;
-class Renderer;
-class ShadowMapPass;
 class ObjectManager;
 
 // すべて CPU 側の計測値。GPU の実行時間は含まない。
@@ -21,7 +19,7 @@ struct FramePerformance
     float PresentMilliseconds = 0.0f;
 };
 
-// ImGui と F3 の表示をまとめ、物件の編集は専用 DebugUI に委ねる。
+// ImGui の寿命と F3 の表示を管理する。配置と編集処理は各 UI に委ねる。
 class DebugManager final
 {
 public:
@@ -34,13 +32,11 @@ public:
     bool Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context);
     bool ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     void BeginFrame();
-    void Draw(
+    void DrawContent(
         UINT width,
         UINT height,
-        const std::string& adapterName,
-        const char* sceneName,
-        ShadowMapPass& shadowPass,
-        Renderer& renderer);
+        const std::string& adapterName);
+    void EndFrame();
     void SetPerformance(const FramePerformance& performance);
     void ToggleVisible();
     bool IsVisible() const { return m_Initialized && m_Visible; }
@@ -50,7 +46,6 @@ public:
     bool IsNormalDebugEnabled() const { return m_Initialized && m_ViewMode == ViewMode::Normals; }
     float GetNormalDebugLength() const { return m_NormalDebugLength; }
     void DrawColliders(const ObjectManager& objects, const Camera& camera, UINT width, UINT height);
-    void ClearObjectSelection() { m_SelectedObjectId = 0; }
     void Shutdown();
 
 private:
@@ -68,7 +63,4 @@ private:
     float m_Fps = 0.0f;
     float m_SampleSeconds = 0.0f;
     unsigned int m_SampleFrames = 0;
-    std::string m_RenderingSettingsMessage;
-    // 借用ポインターを保持せず、現在の場面から毎回探し直す。
-    std::uint64_t m_SelectedObjectId = 0;
 };

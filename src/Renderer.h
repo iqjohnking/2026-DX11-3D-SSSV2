@@ -62,9 +62,11 @@ public:
     void SetBlendMode(BlendMode mode);
     void SetCullMode(D3D11_CULL_MODE mode);
     void SetTextureAddressMode(TextureAddressMode mode);
+#if defined(_DEBUG)
     // 頂点の法線表示だけ追加し、モデルの描画状態は呼び出し前へ戻す。
     void SetNormalDebug(bool enabled, float length);
     void DrawVertexNormals(UINT vertexCount, bool skinned);
+#endif
 
     // フォント設定・文字提出は TextRenderer 側へ委譲する。
     TextRenderer* GetTextRenderer() const { return m_TextRenderer.get(); }
@@ -106,11 +108,13 @@ private:
         float Padding;
     };
 
+#if defined(_DEBUG)
     struct NormalDebugBufferData
     {
         float Length = 0.05f;
         float Padding[3]{};
     };
+#endif
 
     struct OutlineBufferData
     {
@@ -137,10 +141,12 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_FaceSDFBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_AlphaDitherBuffer;
     std::shared_ptr<const Texture> m_DitherTexture;
+#if defined(_DEBUG)
     std::shared_ptr<const Shader> m_NormalDebugStaticShader;
     std::shared_ptr<const Shader> m_NormalDebugSkinnedShader;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_NormalDebugBuffer;
     bool m_NormalDebugEnabled = false;
+#endif
     ToonSettings m_ToonParams;
     std::array<Microsoft::WRL::ComPtr<ID3D11DepthStencilState>, 3> m_DepthStates;
     std::array<Microsoft::WRL::ComPtr<ID3D11BlendState>, 3> m_BlendStates;

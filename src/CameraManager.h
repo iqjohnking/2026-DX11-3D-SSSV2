@@ -31,8 +31,10 @@ public:
         const ObjectManager& objects,
         const CollisionSystem& collision,
         std::weak_ptr<PlayableCharacterBase> player);
+#if defined(_DEBUG)
     // F1 の視点切り替えと、プレイヤー入力の有効・無効を管理する。
     void HandleInput();
+#endif
     bool IsGameplayCameraActive() const { return m_Objects && !m_FreeCameraMode; }
     void ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     // 現在の制御に従って相機の視点を更新する。

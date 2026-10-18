@@ -141,7 +141,9 @@ bool LucianAnimationController::Initialize(const std::string& modelPath, const S
     }
     m_Clips = std::move(clips);
     m_Animations = &animations;
+#if defined(_DEBUG)
     m_Previewing = false;
+#endif
     m_Transitions.ResetAll();
     std::string settingsPath, settingsError;
     std::error_code fileError;
@@ -154,7 +156,7 @@ bool LucianAnimationController::Initialize(const std::string& modelPath, const S
 void LucianAnimationController::Update(float deltaTime)
 {
     if (!m_Animations) return;
-    if (m_Previewing) TryStartPendingTransition();
+    if (IsPreviewing()) TryStartPendingTransition();
     if (m_Pending)
     {
         // ループが 0 に戻っても、今回の要求が通過した終了位置を失わない。
@@ -172,7 +174,7 @@ void LucianAnimationController::Update(float deltaTime)
         m_RootMotionInitialized = true;
     }
     m_Animator.Update(deltaTime);
-    if (!m_Previewing)
+    if (!IsPreviewing())
     {
         const std::span<const AnimationPlaybackEvent> events = m_Animator.GetTriggeredEvents();
         m_TriggeredEvents.insert(m_TriggeredEvents.end(), events.begin(), events.end());
@@ -364,7 +366,7 @@ bool LucianAnimationController::RequestTransition(State state, const AnimationTr
     const float sourceProgress = sameRequest ? std::max(GetNormalizedTime(), m_Pending->SourceProgress) : GetNormalizedTime();
     // Early は正式動作を遅らせない。プレビューだけは指定出口まで待つ。
     const bool waitsForExit = settings.StartMode == AnimationTransitionStartMode::AfterExitTime ||
-        (m_Previewing && settings.StartMode == AnimationTransitionStartMode::EarlyExitTime);
+        (IsPreviewing() && settings.StartMode == AnimationTransitionStartMode::EarlyExitTime);
     if (waitsForExit && sourceProgress < settings.ExitTimeStart)
     {
         m_Pending = PendingTransition{m_State, state, sourceProgress};
@@ -430,6 +432,7 @@ bool LucianAnimationController::PlayStateImmediately(State state)
     return true;
 }
 
+#if defined(_DEBUG)
 bool LucianAnimationController::StartPreview(State from)
 {
     if (!PlayStateImmediately(from)) return false;
@@ -452,6 +455,8 @@ void LucianAnimationController::SeekPreview(float normalizedTime)
     ResetRootMotion();
     Update(0.0f);
 }
+
+#endif
 
 bool LucianAnimationController::HasState(State state) const
 {

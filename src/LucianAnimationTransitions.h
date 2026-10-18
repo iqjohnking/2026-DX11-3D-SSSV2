@@ -76,7 +76,9 @@ public:
     void Reset(State from, State to) { m_Overrides.erase({from, to}); }
     void ResetAll() { m_Overrides.clear(); }
     bool Load(const std::string& path, std::string& error);
+#if defined(_DEBUG)
     bool Save(const std::string& path, std::string& error) const;
+#endif
     static bool IsValid(const AnimationTransitionSettings& settings);
     static const char* GetStateName(State state);
 
