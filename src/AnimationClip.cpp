@@ -19,15 +19,17 @@ Vector3 AnimationClip::SampleVector(const std::vector<VectorKey>& keys, double t
         if (time <= keys[i + 1].Time)
         {
             const double span = keys[i + 1].Time - keys[i].Time;
-            const float t = span > 0.0 ? static_cast<float>((time - keys[i].Time) / span) : 0.0f;
+            const float t = (span > 0.0) ? static_cast<float>((time - keys[i].Time) / span) : 0.0f;
             return keys[i].Value + (keys[i + 1].Value - keys[i].Value) * t;
         }
     }
     return keys.back().Value;
 }
 
-Quaternion AnimationClip::SampleQuaternion(const std::vector<QuaternionKey>& keys, double time,
-                                           const Quaternion& fallback)
+Quaternion AnimationClip::SampleQuaternion(
+    const std::vector<QuaternionKey>& keys,
+    double time,
+    const Quaternion& fallback)
 {
     if (keys.empty())
     {
@@ -42,7 +44,7 @@ Quaternion AnimationClip::SampleQuaternion(const std::vector<QuaternionKey>& key
         if (time <= keys[i + 1].Time)
         {
             const double span = keys[i + 1].Time - keys[i].Time;
-            const float t = span > 0.0 ? static_cast<float>((time - keys[i].Time) / span) : 0.0f;
+            const float t = (span > 0.0) ? static_cast<float>((time - keys[i].Time) / span) : 0.0f;
             Quaternion result = Quaternion::Slerp(keys[i].Value, keys[i + 1].Value, t);
             result.Normalize();
             return result;
@@ -94,8 +96,10 @@ AnimationTransform AnimationClip::SampleTransform(int nodeIndex, double time, co
     return transform;
 }
 
-void AnimationClip::SampleLocalMatrices(double time, const std::vector<Matrix>& fallbackLocals,
-                                        std::vector<Matrix>& outLocals) const
+void AnimationClip::SampleLocalMatrices(
+    double time,
+    const std::vector<Matrix>& fallbackLocals,
+    std::vector<Matrix>& outLocals) const
 {
     outLocals = fallbackLocals;
     for (const AnimationChannel& channel : Channels)

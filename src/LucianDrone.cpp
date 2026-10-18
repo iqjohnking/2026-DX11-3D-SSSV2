@@ -79,7 +79,7 @@ void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, f
         yaw + std::remainder(targetYaw - yaw, DirectX::XM_2PI) * rotationBlend, 0.0f});
 }
 
-void LucianDrone::Fire(GameObjectCollection& objects)
+void LucianDrone::Fire(ObjectManager& objects)
 {
     (void)objects;
     // 未実装。発射位置・方向・速度を設定した DroneProjectile を生成し、集合へ渡す。
@@ -91,14 +91,14 @@ bool LucianDrone::TryToggleContinuousFire()
     return false;
 }
 
-bool LucianDrone::TryFireProgram(GameObjectCollection& objects)
+bool LucianDrone::TryFireProgram(ObjectManager& objects)
 {
     (void)objects;
     // 未実装。冷却を確認し、Program 弾をシーンの集合へ渡す。
     return false;
 }
 
-void LucianDrone::UpdateShooting(GameObjectCollection& objects, float deltaTime)
+void LucianDrone::UpdateShooting(ObjectManager& objects, float deltaTime)
 {
     (void)objects;
     (void)deltaTime;

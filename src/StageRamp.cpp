@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 using namespace DirectX::SimpleMath;
 
@@ -15,6 +16,27 @@ StageRamp::StageRamp(float width, float height, float bottomLength, float topLen
     m_Mesh.Create(m_Width, m_Height, m_BottomLength, m_TopLength, m_TopPosition);
 }
 
+bool StageRamp::SetSize(float width, float height, float bottomLength, float topLength, float topPosition,
+                        std::string& error)
+{
+    RampMesh mesh;
+    if (!mesh.Create(width, height, bottomLength, topLength, topPosition))
+    {
+        error = "Invalid Ramp size: dimensions must be positive, top length <= bottom length, top position 0 to 1.";
+        return false;
+    }
+    if (!RebuildModel(mesh, error))
+        return false;
+    m_Mesh = std::move(mesh);
+    m_Width = width;
+    m_Height = height;
+    m_BottomLength = bottomLength;
+    m_TopLength = topLength;
+    m_TopPosition = topPosition;
+    UpdateCollision();
+    return true;
+}
+
 void StageRamp::UpdateCollision()
 {
     auto* collider = GetTerrainCollider();
@@ -23,6 +45,12 @@ void StageRamp::UpdateCollision()
     const auto& transform = GetTransform();
     const auto scale = transform.GetScale();
     collider->type = ColliderType::Ramp;
-    collider->ramp = SetRamp(transform.GetPosition(), transform.GetRotation().y,
-        m_Width * scale.x, m_Height * scale.y, m_BottomLength * scale.z, m_TopLength * scale.z, m_TopPosition);
+    collider->ramp = SetRamp(
+        transform.GetPosition(),
+        transform.GetRotation().y,
+        m_Width * scale.x,
+        m_Height * scale.y,
+        m_BottomLength * scale.z,
+        m_TopLength * scale.z,
+        m_TopPosition);
 }

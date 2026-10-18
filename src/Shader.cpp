@@ -8,8 +8,12 @@
 #include "Vertex3D.h"
 #include "SkinnedVertex3D.h"
 
-bool Shader::Create(const std::string& vertexShaderPath, const std::string& pixelShaderPath, std::string& error,
-                    bool skinned, const std::string& geometryShaderPath)
+bool Shader::Create(
+    const std::string& vertexShaderPath,
+    const std::string& pixelShaderPath,
+    std::string& error,
+    bool skinned,
+    const std::string& geometryShaderPath)
 {
     error.clear();
     ID3D11Device* device = Renderer::GetInstance()->GetDevice();
@@ -64,18 +68,31 @@ bool Shader::Create(const std::string& vertexShaderPath, const std::string& pixe
         {"BLENDWEIGHT", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, offsetof(SkinnedVertex3D, BoneWeights), D3D11_INPUT_PER_VERTEX_DATA, 0},
     };
     static_assert(offsetof(SkinnedVertex3D, Vertex) == 0);
-    if (FAILED(device->CreateVertexShader(vertexCode->GetBufferPointer(), vertexCode->GetBufferSize(),
-                                          nullptr, vertexShader.GetAddressOf())) ||
-        FAILED(device->CreatePixelShader(pixelCode->GetBufferPointer(), pixelCode->GetBufferSize(),
-                                         nullptr, pixelShader.GetAddressOf())) ||
-        FAILED(device->CreateInputLayout(layout, skinned ? ARRAYSIZE(layout) : 6, vertexCode->GetBufferPointer(),
-                                         vertexCode->GetBufferSize(), inputLayout.GetAddressOf())))
+    if (FAILED(device->CreateVertexShader(
+        vertexCode->GetBufferPointer(),
+        vertexCode->GetBufferSize(),
+        nullptr,
+        vertexShader.GetAddressOf())) ||
+        FAILED(device->CreatePixelShader(
+            pixelCode->GetBufferPointer(),
+            pixelCode->GetBufferSize(),
+            nullptr,
+            pixelShader.GetAddressOf())) ||
+        FAILED(device->CreateInputLayout(
+            layout,
+            skinned ? ARRAYSIZE(layout) : 6,
+            vertexCode->GetBufferPointer(),
+            vertexCode->GetBufferSize(),
+            inputLayout.GetAddressOf())))
     {
         error = "Failed to create shader or input layout: " + vertexShaderPath + ", " + pixelShaderPath;
         return false;
     }
-    if (geometryCode && FAILED(device->CreateGeometryShader(geometryCode->GetBufferPointer(),
-        geometryCode->GetBufferSize(), nullptr, geometryShader.GetAddressOf())))
+    if (geometryCode && FAILED(device->CreateGeometryShader(
+        geometryCode->GetBufferPointer(),
+        geometryCode->GetBufferSize(),
+        nullptr,
+        geometryShader.GetAddressOf())))
     {
         error = "Failed to create geometry shader: " + geometryShaderPath;
         return false;

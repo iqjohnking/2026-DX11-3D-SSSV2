@@ -8,6 +8,9 @@
 namespace AnimationLoader
 {
 std::optional<SkinnedModelData> LoadModel(const std::string& filename, std::string& error);
-std::optional<AnimationClip> LoadClip(const std::string& filename, const Skeleton& skeleton,
-    std::string& error, const std::string& animationName = {});
+std::optional<AnimationClip> LoadClip(
+    const std::string& filename,
+    const Skeleton& skeleton,
+    std::string& error,
+    const std::string& animationName = {});
 }

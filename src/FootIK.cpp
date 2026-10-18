@@ -60,6 +60,16 @@ bool FootIK::Initialize(const Skeleton& skeleton, const Settings& settings)
         m_RightLeg.PoleDirectionParentLocal = BuildPoleDirectionParentLocal(skeleton, m_RightLeg);
     }
 
+    if (leftLegValid && rightLegValid)
+    {
+        // 足首を地面に埋めないよう、初期姿勢の Toes 高さを足底の基準にする。
+        for (Leg* leg : {&m_LeftLeg, &m_RightLeg})
+        {
+            const Matrix foot = skeleton.Nodes[leg->Foot].Global * skeleton.RootInverse;
+            const Matrix toes = skeleton.Nodes[leg->Toes].Global * skeleton.RootInverse;
+            leg->FootToSoleHeight = std::max(foot.Translation().y - toes.Translation().y, 0.0f);
+        }
+    }
     m_Initialized = leftLegValid && rightLegValid;
     return m_Initialized;
 }
@@ -81,8 +91,11 @@ void FootIK::Apply(
     std::vector<Matrix>& localPose,
     const Matrix& actorWorld,
     const StageCollisionData& collision,
-    float plantedFootDownwardReach) const
+    float animationSearchDown,
+    float animationContactRange,
+    DebugLegs* debugLegs) const
 {
+    if (debugLegs) *debugLegs = {};
     if (!m_Initialized || localPose.size() != skeleton.Nodes.size())
     {
         return;
@@ -90,21 +103,96 @@ void FootIK::Apply(
 
     std::vector<Matrix> modelGlobals = BuildModelGlobals(skeleton, localPose);
     const Matrix actorInverse = actorWorld.Invert();
-    const float downwardReach = std::max(plantedFootDownwardReach, 0.0f);
-    const float probeDown = std::max(m_Settings.ProbeDown, downwardReach);
-    const float contactTolerance = std::max(m_Settings.ContactTolerance, downwardReach);
+    // アニメーション側は各範囲を個別に広げる。0 は共通設定のまま。
+    const float searchDown = std::max(m_Settings.SearchDown, std::max(animationSearchDown, 0.0f));
+    const float contactRange = std::max(m_Settings.ContactRange, std::max(animationContactRange, 0.0f));
     const bool changedLeft = ApplyLeg(
-        skeleton, modelGlobals, actorWorld, actorInverse, collision, m_LeftLeg,
-        probeDown, contactTolerance);
+        skeleton,
+        modelGlobals,
+        actorWorld,
+        actorInverse,
+        collision,
+        m_LeftLeg,
+        searchDown,
+        contactRange,
+        debugLegs ? &(*debugLegs)[0] : nullptr);
     const bool changedRight = ApplyLeg(
-        skeleton, modelGlobals, actorWorld, actorInverse, collision, m_RightLeg,
-        probeDown, contactTolerance);
+        skeleton,
+        modelGlobals,
+        actorWorld,
+        actorInverse,
+        collision,
+        m_RightLeg,
+        searchDown,
+        contactRange,
+        debugLegs ? &(*debugLegs)[1] : nullptr);
+    if (debugLegs)
+    {
+        // 両脚の補正が終わった最終姿勢を記録する。
+        (*debugLegs)[0].CorrectedPoint = Vector3::Transform(GetSamplePosition(modelGlobals, m_LeftLeg), actorWorld);
+        (*debugLegs)[1].CorrectedPoint = Vector3::Transform(GetSamplePosition(modelGlobals, m_RightLeg), actorWorld);
+        (*debugLegs)[0].Applied = changedLeft;
+        (*debugLegs)[1].Applied = changedRight;
+    }
     if (!changedLeft && !changedRight)
     {
         return;
     }
 
     WriteLocalPoseFromModelGlobals(skeleton, modelGlobals, localPose);
+}
+
+Vector3 FootIK::GetSamplePosition(const std::vector<Matrix>& modelGlobals, const Leg& leg) const
+{
+    // 地面検索は Foot の真下。Toes は足裏の向きを合わせるために使う。
+    const Vector3 footPosition = modelGlobals[leg.Foot].Translation();
+    return footPosition - Vector3::Up * leg.FootToSoleHeight;
+}
+
+bool FootIK::FindContactSurface(
+    const StageCollisionData& collision,
+    const Vector3& sampleWorldPosition,
+    float searchDown,
+    float contactRange,
+    EnvironmentSurfaceQuery::SurfaceHit& outSurface,
+    DebugLeg* debugLeg) const
+{
+    const float minY = sampleWorldPosition.y - std::max(searchDown, 0.0f);
+    const float maxY = sampleWorldPosition.y + std::max(m_Settings.SearchUp, 0.0f);
+    const bool hasSurface = EnvironmentSurfaceQuery::FindSurface(
+        collision,
+        sampleWorldPosition,
+        minY,
+        maxY,
+        outSurface);
+
+    // 判定に使った範囲と結果を記録する。面があっても高さの条件で補正しない場合がある。
+    if (debugLeg)
+    {
+        debugLeg->Active = true;
+        debugLeg->SamplePoint = sampleWorldPosition;
+        debugLeg->ProbeStart = Vector3(sampleWorldPosition.x, maxY, sampleWorldPosition.z);
+        debugLeg->ProbeEnd = Vector3(sampleWorldPosition.x, minY, sampleWorldPosition.z);
+        debugLeg->HasSurface = hasSurface;
+        if (hasSurface)
+        {
+            debugLeg->SurfacePoint = outSurface.Position;
+            debugLeg->SurfaceNormal = outSurface.Normal;
+        }
+    }
+    if (!hasSurface)
+    {
+        return false;
+    }
+
+    // 遊脚は引き下げず、走行中のアニメーションを保つ。
+    const float contactHeight = outSurface.Height + m_Settings.SoleOffset;
+    const float maximumHeight = contactHeight + std::max(contactRange, 0.0f);
+    if (sampleWorldPosition.y > maximumHeight)
+    {
+        return false;
+    }
+    return true;
 }
 
 bool FootIK::ApplyLeg(
@@ -114,46 +202,39 @@ bool FootIK::ApplyLeg(
     const Matrix& actorInverse,
     const StageCollisionData& collision,
     const Leg& leg,
-    float probeDown,
-    float contactTolerance) const
+    float searchDown,
+    float contactRange,
+    DebugLeg* debugLeg) const
 {
     const Vector3 footPosition = modelGlobals[leg.Foot].Translation();
-    const Vector3 toesPosition = modelGlobals[leg.Toes].Translation();
-    const Vector3 toesWorldPosition = Vector3::Transform(toesPosition, actorWorld);
+    const Vector3 samplePosition = GetSamplePosition(modelGlobals, leg);
+    const Vector3 sampleWorldPosition = Vector3::Transform(samplePosition, actorWorld);
 
+    // 接地面がない場合や、足が高すぎる場合はアニメーションの姿勢を保つ。
     EnvironmentSurfaceQuery::SurfaceHit surface{};
-    if (!EnvironmentSurfaceQuery::FindSurface(
-        collision,
-        toesWorldPosition,
-        toesWorldPosition.y - std::max(probeDown, 0.0f),
-        toesWorldPosition.y + std::max(m_Settings.ProbeUp, 0.0f),
-        surface))
+    if (!FindContactSurface(collision, sampleWorldPosition, searchDown, contactRange, surface, debugLeg))
     {
         return false;
     }
 
-    // 遊脚は引き下げず、走行中のアニメーションを保つ。
+    // 接地判定点の移動量を足首の目標位置へ反映する。
     const float contactHeight = surface.Height + m_Settings.SoleOffset;
-    if (toesWorldPosition.y > contactHeight + std::max(contactTolerance, 0.0f))
-    {
-        return false;
-    }
-
     const float positionWeight = std::clamp(m_Settings.PositionWeight, 0.0f, 1.0f);
-    const Vector3 targetToesWorldPosition(
-        toesWorldPosition.x,
+    const Vector3 targetSampleWorldPosition(
+        sampleWorldPosition.x,
         contactHeight,
-        toesWorldPosition.z);
-    const Vector3 targetToesPosition = Vector3::Transform(
-        targetToesWorldPosition,
+        sampleWorldPosition.z);
+    const Vector3 targetSamplePosition = Vector3::Transform(
+        targetSampleWorldPosition,
         actorInverse);
     const Vector3 targetPosition = footPosition +
-        (targetToesPosition - toesPosition) * positionWeight;
+        (targetSamplePosition - samplePosition) * positionWeight;
     if (!SolveLegToFootTarget(skeleton, modelGlobals, leg, targetPosition))
     {
         return false;
     }
 
+    // 足裏の向きを合わせた後、回転で生じた接地位置のずれを補正する。
     const float rotationWeight = std::clamp(m_Settings.RotationWeight, 0.0f, 1.0f);
     if (rotationWeight <= 0.0f)
     {
@@ -209,7 +290,7 @@ bool FootIK::SolveLegToFootTarget(
 
     // 膝の向きをバインド姿勢の基準から制限し、左右の脚の過剰なねじれを防ぐ。
     const int upperParentIndex = skeleton.Nodes[leg.UpperLeg].ParentIndex;
-    const Matrix upperParentGlobal = upperParentIndex >= 0
+    const Matrix upperParentGlobal = (upperParentIndex >= 0)
         ? modelGlobals[upperParentIndex]
         : Matrix::Identity;
     Vector3 preferredPoleDirection = Vector3::TransformNormal(
@@ -281,7 +362,7 @@ void FootIK::AlignFootToSurface(
     const Vector3& surfaceNormal,
     float rotationWeight) const
 {
-    // 足底の上方向は設定値、前方向はバインド姿勢の校正値から求める。
+    // Toes の足底方向と地面法線から足首の曲げ角を求める。前方向は初期姿勢を基準に保つ。
     const Vector3 currentUp = NormalizeOr(
         Vector3::TransformNormal(m_Settings.ToesUpAxisLocal, modelGlobals[leg.Toes]),
         Vector3::Up);
@@ -338,9 +419,9 @@ void FootIK::CorrectFootContactAfterRotation(
     float positionWeight,
     float rotationWeight) const
 {
-    // 足首の回転で移動した Toes を、接地面との符号付き距離から一度再補正する。
-    const Vector3 adjustedToesWorldPosition = Vector3::Transform(
-        modelGlobals[leg.Toes].Translation(),
+    // 足首の回転で移動した接地判定点を、面との符号付き距離から一度再補正する。
+    const Vector3 adjustedSampleWorldPosition = Vector3::Transform(
+        GetSamplePosition(modelGlobals, leg),
         actorWorld);
     const Vector3 worldSurfaceNormal = NormalizeOr(surface.Normal, Vector3::Up);
     if (std::abs(worldSurfaceNormal.y) <= kEpsilon)
@@ -348,7 +429,7 @@ void FootIK::CorrectFootContactAfterRotation(
         return;
     }
 
-    const Vector3 solePoint = adjustedToesWorldPosition -
+    const Vector3 solePoint = adjustedSampleWorldPosition -
         Vector3::Up * m_Settings.SoleOffset;
     const float planeDistance = (solePoint - surface.Position).Dot(worldSurfaceNormal);
     const float verticalCorrection = -planeDistance / worldSurfaceNormal.y;
@@ -423,7 +504,7 @@ Vector3 FootIK::BuildPoleDirectionParentLocal(
         poleDirection = legDirection.Cross(Vector3::Right);
     }
     const int upperParentIndex = skeleton.Nodes[leg.UpperLeg].ParentIndex;
-    const Matrix bindParent = upperParentIndex >= 0
+    const Matrix bindParent = (upperParentIndex >= 0)
         ? skeleton.Nodes[upperParentIndex].Global * skeleton.RootInverse
         : Matrix::Identity;
     return NormalizeOr(
@@ -439,7 +520,7 @@ std::vector<Matrix> FootIK::BuildModelGlobals(
     for (std::size_t index = 0; index < localPose.size(); ++index)
     {
         const int parentIndex = skeleton.Nodes[index].ParentIndex;
-        skeletonGlobals[index] = parentIndex >= 0
+        skeletonGlobals[index] = (parentIndex >= 0)
             ? localPose[index] * skeletonGlobals[parentIndex]
             : localPose[index];
     }
@@ -467,7 +548,7 @@ void FootIK::WriteLocalPoseFromModelGlobals(
     for (std::size_t index = 0; index < localPose.size(); ++index)
     {
         const int parentIndex = skeleton.Nodes[index].ParentIndex;
-        localPose[index] = parentIndex >= 0
+        localPose[index] = (parentIndex >= 0)
             ? skeletonGlobals[index] * skeletonGlobals[parentIndex].Invert()
             : skeletonGlobals[index];
     }

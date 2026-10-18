@@ -9,13 +9,25 @@
 // 相対パスは作業ディレクトリ基準。ゲーム側は解決済みの設定パスを渡す。
 namespace IniFile
 {
-    std::wstring ReadString(const std::filesystem::path& path, std::wstring_view section,
-        std::wstring_view key, std::wstring_view defaultValue = L"");
-    int ReadInt(const std::filesystem::path& path, std::wstring_view section,
-        std::wstring_view key, int defaultValue);
-    float ReadFloat(const std::filesystem::path& path, std::wstring_view section,
-        std::wstring_view key, float defaultValue);
+    std::wstring ReadString(
+        const std::filesystem::path& path,
+        std::wstring_view section,
+        std::wstring_view key,
+        std::wstring_view defaultValue = L"");
+    int ReadInt(
+        const std::filesystem::path& path,
+        std::wstring_view section,
+        std::wstring_view key,
+        int defaultValue);
+    float ReadFloat(
+        const std::filesystem::path& path,
+        std::wstring_view section,
+        std::wstring_view key,
+        float defaultValue);
     // true/false、1/0、yes/no、on/off を大文字・小文字を区別せずに読む。
-    bool ReadBool(const std::filesystem::path& path, std::wstring_view section,
-        std::wstring_view key, bool defaultValue);
+    bool ReadBool(
+        const std::filesystem::path& path,
+        std::wstring_view section,
+        std::wstring_view key,
+        bool defaultValue);
 }

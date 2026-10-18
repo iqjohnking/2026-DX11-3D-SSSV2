@@ -44,7 +44,9 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
     {
         adapter.Reset();
         result = preferredFactory
-            ? preferredFactory->EnumAdapterByGpuPreference(index, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
+            ? preferredFactory->EnumAdapterByGpuPreference(
+                index,
+                DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
                 IID_PPV_ARGS(adapter.GetAddressOf()))
             : factory->EnumAdapters1(index, adapter.GetAddressOf());
         if (result == DXGI_ERROR_NOT_FOUND)
@@ -54,16 +56,31 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
         DXGI_ADAPTER_DESC1 adapterDescription{};
         if (FAILED(adapter->GetDesc1(&adapterDescription)) || (adapterDescription.Flags & DXGI_ADAPTER_FLAG_SOFTWARE))
             continue;
-        if (SUCCEEDED(D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr,
-            D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels, 1, D3D11_SDK_VERSION,
-            m_Device.GetAddressOf(), nullptr, m_Context.GetAddressOf())))
+        if (SUCCEEDED(D3D11CreateDevice(
+            adapter.Get(),
+            D3D_DRIVER_TYPE_UNKNOWN,
+            nullptr,
+            D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+            levels,
+            1,
+            D3D11_SDK_VERSION,
+            m_Device.GetAddressOf(),
+            nullptr,
+            m_Context.GetAddressOf())))
         {
             const int length = WideCharToMultiByte(CP_UTF8, 0, adapterDescription.Description, -1, nullptr, 0, nullptr, nullptr);
             if (length > 0)
             {
                 m_AdapterName.resize(static_cast<size_t>(length));
-                WideCharToMultiByte(CP_UTF8, 0, adapterDescription.Description, -1,
-                    m_AdapterName.data(), length, nullptr, nullptr);
+                WideCharToMultiByte(
+                    CP_UTF8,
+                    0,
+                    adapterDescription.Description,
+                    -1,
+                    m_AdapterName.data(),
+                    length,
+                    nullptr,
+                    nullptr);
                 m_AdapterName.pop_back();
             }
             break;
@@ -123,7 +140,9 @@ HRESULT Renderer::CreateRenderTarget()
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthTexture;
     result = m_Device->CreateTexture2D(&depthDesc, nullptr, depthTexture.GetAddressOf());
     return FAILED(result) ? result : m_Device->CreateDepthStencilView(
-        depthTexture.Get(), nullptr, m_DepthTarget.GetAddressOf());
+        depthTexture.Get(),
+        nullptr,
+        m_DepthTarget.GetAddressOf());
 }
 
 HRESULT Renderer::Create3DResources()
@@ -172,7 +191,9 @@ HRESULT Renderer::Create3DResources()
     if (FAILED(result)) return result;
     std::string textureError;
     m_DitherTexture = ResourceManager::GetInstance()->LoadTexture(
-        "assets/texture/BayerMatrix.png", textureError, TextureSamplingMode::Raw);
+        "assets/texture/BayerMatrix.png",
+        textureError,
+        TextureSamplingMode::Raw);
     if (!m_DitherTexture)
     {
         OutputDebugStringA((textureError + "\n").c_str());
@@ -182,7 +203,7 @@ HRESULT Renderer::Create3DResources()
     {
         D3D11_DEPTH_STENCIL_DESC desc{};
         desc.DepthEnable = i != static_cast<size_t>(DepthMode::Disabled);
-        desc.DepthWriteMask = i == static_cast<size_t>(DepthMode::ReadWrite)
+        desc.DepthWriteMask = (i == static_cast<size_t>(DepthMode::ReadWrite))
                                  ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
         desc.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
         desc.StencilReadMask = D3D11_DEFAULT_STENCIL_READ_MASK;
@@ -201,8 +222,8 @@ HRESULT Renderer::Create3DResources()
         target.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
         target.BlendEnable = i != static_cast<size_t>(BlendMode::Opaque);
         target.SrcBlend = target.BlendEnable ? D3D11_BLEND_SRC_ALPHA : D3D11_BLEND_ONE;
-        target.DestBlend = i == static_cast<size_t>(BlendMode::Alpha) ? D3D11_BLEND_INV_SRC_ALPHA :
-                           i == static_cast<size_t>(BlendMode::Additive) ? D3D11_BLEND_ONE : D3D11_BLEND_ZERO;
+        target.DestBlend = (i == static_cast<size_t>(BlendMode::Alpha)) ? D3D11_BLEND_INV_SRC_ALPHA :
+                           (i == static_cast<size_t>(BlendMode::Additive)) ? D3D11_BLEND_ONE : D3D11_BLEND_ZERO;
         target.BlendOp = D3D11_BLEND_OP_ADD;
         target.SrcBlendAlpha = D3D11_BLEND_ONE;
         target.DestBlendAlpha = target.DestBlend;
@@ -241,10 +262,18 @@ HRESULT Renderer::Create3DResources()
     result = m_Device->CreateBuffer(&bufferDesc, &initialData, m_NormalDebugBuffer.GetAddressOf());
     if (FAILED(result)) return result;
     const auto resources = ResourceManager::GetInstance();
-    m_NormalDebugStaticShader = resources->LoadShader("shader/SU_VS.cso", "shader/DebugNormalPS.cso",
-        textureError, false, "shader/DebugNormalGS.cso");
-    m_NormalDebugSkinnedShader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/DebugNormalPS.cso",
-        textureError, true, "shader/DebugNormalGS.cso");
+    m_NormalDebugStaticShader = resources->LoadShader(
+        "shader/SU_VS.cso",
+        "shader/DebugNormalPS.cso",
+        textureError,
+        false,
+        "shader/DebugNormalGS.cso");
+    m_NormalDebugSkinnedShader = resources->LoadShader(
+        "shader/SU_SkinningVS.cso",
+        "shader/DebugNormalPS.cso",
+        textureError,
+        true,
+        "shader/DebugNormalGS.cso");
     if (!m_NormalDebugStaticShader || !m_NormalDebugSkinnedShader)
     {
         OutputDebugStringA((textureError + "\n").c_str());
@@ -279,7 +308,7 @@ void Renderer::SetTextureAddressMode(TextureAddressMode mode)
 {
     if (!m_Context)
         return;
-    auto* sampler = mode == TextureAddressMode::Clamp ? m_ClampSampler.Get() : m_Sampler.Get();
+    auto* sampler = (mode == TextureAddressMode::Clamp) ? m_ClampSampler.Get() : m_Sampler.Get();
     m_Context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
 }
 void Renderer::SetNormalDebug(bool enabled, float length)
@@ -348,8 +377,12 @@ void Renderer::SetProjection2D()
     // 左上原点のピクセル座標。画面サイズ変更後も現在の描画先を使用する。
     m_Matrices.View = DirectX::SimpleMath::Matrix::Identity;
     m_Matrices.Projection = DirectX::SimpleMath::Matrix(DirectX::XMMatrixOrthographicOffCenterLH(
-        0.0f, static_cast<float>(m_Width ? m_Width : 1),
-        static_cast<float>(m_Height ? m_Height : 1), 0.0f, 0.0f, 1.0f));
+        0.0f,
+        static_cast<float>(m_Width ? m_Width : 1),
+        static_cast<float>(m_Height ? m_Height : 1),
+        0.0f,
+        0.0f,
+        1.0f));
 }
 void Renderer::SetCamera(const Camera& camera)
 {
@@ -396,11 +429,12 @@ void Renderer::SetModelOutline(const OutlineSettings& settings, bool drawingOutl
         std::min(nonNegativeValue(settings.Color.w, defaults.Color.w), 1.0f)
     };
     data.NearDistance = nonNegativeValue(settings.NearDistance, defaults.NearDistance);
-    data.FarDistance = std::max(data.NearDistance,
+    data.FarDistance = std::max(
+        data.NearDistance,
         nonNegativeValue(settings.FarDistance, defaults.FarDistance));
     data.NearExpansion = nonNegativeValue(settings.NearExpansion, defaults.NearExpansion);
     data.FarExpansion = nonNegativeValue(settings.FarExpansion, defaults.FarExpansion);
-    data.DrawingEnabled = settings.Enabled && drawingOutline ? 1.0f : 0.0f;
+    data.DrawingEnabled = (settings.Enabled && drawingOutline) ? 1.0f : 0.0f;
     m_Context->UpdateSubresource(m_OutlineBuffer.Get(), 0, nullptr, &data, 0, 0);
     ID3D11Buffer* buffer = m_OutlineBuffer.Get();
     m_Context->VSSetConstantBuffers(ShaderSlots::kOutline, 1, &buffer);
@@ -443,8 +477,11 @@ void Renderer::BindToonForDraw(const Texture* areaMask)
     m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
 }
 
-void Renderer::SetFaceSDF(const DirectX::SimpleMath::Vector3& forward,
-    const DirectX::SimpleMath::Vector3& right, const DirectX::SimpleMath::Vector3& up, bool enabled)
+void Renderer::SetFaceSDF(
+    const DirectX::SimpleMath::Vector3& forward,
+    const DirectX::SimpleMath::Vector3& right,
+    const DirectX::SimpleMath::Vector3& up,
+    bool enabled)
 {
     if (!m_Context || !m_FaceSDFBuffer) return;
     const FaceSDFBufferData data{

@@ -59,8 +59,11 @@ std::optional<ModelData> Load(const std::string& filename, std::string& error, c
             if (material.GetTexture(aiTextureType_DIFFUSE, 0, &path) == AI_SUCCESS)
             {
                 std::string textureError;
-                data.DiffuseTexture = AssimpConverter::ToTextureSource(*scene, path.C_Str(),
-                                                                      textureDirectory, textureError);
+                data.DiffuseTexture = AssimpConverter::ToTextureSource(
+                    *scene,
+                    path.C_Str(),
+                    textureDirectory,
+                    textureError);
                 if (!data.DiffuseTexture)
                     result.Warnings.push_back("Material " + data.Name + ": " + textureError);
             }

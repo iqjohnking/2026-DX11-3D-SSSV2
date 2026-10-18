@@ -114,8 +114,11 @@
   <ItemGroup>
     <ClCompile Include="src\InputManager.cpp" />
     <ClCompile Include="src\InputActions.cpp" />
-    <ClCompile Include="src\GameObjectCollection.cpp" />
+    <ClCompile Include="src\ObjectManager.cpp" />
     <ClCompile Include="src\CharacterBase.cpp" />
+    <ClCompile Include="src\EnemyRobot.cpp" />
+    <ClCompile Include="src\EnemyRobotActionController.cpp" />
+    <ClCompile Include="src\EnemyRobotAnimationController.cpp" />
     <ClCompile Include="src\CollisionSystem.cpp" />
     <ClCompile Include="src\SceneManager.cpp" />
     <ClCompile Include="src\Collider.cpp" />
@@ -125,7 +128,7 @@
   <ItemGroup>
     <ClInclude Include="src\InputManager.h" />
     <ClInclude Include="src\InputActions.h" />
-    <ClInclude Include="src\GameObjectCollection.h" />
+    <ClInclude Include="src\ObjectManager.h" />
     <ClInclude Include="src\CollisionSystem.h" />
     <ClInclude Include="src\SceneManager.h" />
     <ClInclude Include="src\Collider.h" />
@@ -138,8 +141,12 @@
     <ClInclude Include="src\ObjectBase.h" />
     <ClInclude Include="src\CharacterBase.h" />
     <ClInclude Include="src\PlayableCharacterBase.h" />
-    <ClInclude Include="src\NPCBase.h" />
     <ClInclude Include="src\EnemyBase.h" />
+    <ClInclude Include="src\EnemyRobot.h" />
+    <ClInclude Include="src\EnemyRobotStates.h" />
+    <ClInclude Include="src\EnemyRobotAnimationSettings.h" />
+    <ClInclude Include="src\EnemyRobotActionController.h" />
+    <ClInclude Include="src\EnemyRobotAnimationController.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />
   </ItemGroup>
@@ -371,6 +378,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\LucianCharacter.h" />
+    <ClInclude Include="src\LucianActionController.h" />
+    <ClCompile Include="src\LucianActionController.cpp" />
     <ClInclude Include="src\LucianActionSettings.h" />
     <ClCompile Include="src\LucianCharacter.cpp" />
     <ClInclude Include="src\LucianDrone.h" />
@@ -546,6 +555,10 @@
     <ClCompile Include="src\DebugUI_Objects.cpp" />
     <ClInclude Include="src\DebugUI_ShadowMapPass.h" />
     <ClCompile Include="src\DebugUI_ShadowMapPass.cpp" />
+    <ClInclude Include="src\DebugUI_Shader.h" />
+    <ClCompile Include="src\DebugUI_Shader.cpp" />
+    <ClInclude Include="src\DebugUI_Lighting.h" />
+    <ClCompile Include="src\DebugUI_Lighting.cpp" />
     <None Include="shader\ShadowSampling.hlsli" />
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
       <ShaderType>Pixel</ShaderType>
@@ -563,5 +576,52 @@
   <ItemGroup>
     <ClInclude Include="src\OutlineSettings.h" />
     <None Include="shader\Outline.hlsli" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\LucianAnimationTransitions.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\LucianAnimationTransitions.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\DebugUI_AnimationTransitions.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\DebugUI_AnimationTransitions.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\PlayerGroundIndicator.h" />
+    <ClCompile Include="src\PlayerGroundIndicator.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\LucianAction_AttackA.cpp" />
+    <ClCompile Include="src\LucianAction_AttackB.cpp" />
+    <ClCompile Include="src\LucianAction_AttackC.cpp" />
+    <ClCompile Include="src\LucianAction_AnimationEvents.cpp" />
+    <ClCompile Include="src\LucianAction_Dash.cpp" />
+    <ClCompile Include="src\LucianAction_RunTurn.cpp" />
+    <ClCompile Include="src\LucianAction_Locomotion.cpp" />
+    <ClCompile Include="src\LucianAction_AttackMovement.cpp" />
+    <ClInclude Include="src\AnimationPlaybackEvent.h" />
+    <ClInclude Include="src\LucianAnimationSettings.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Particle.h" />
+    <ClInclude Include="src\ParticleEmitterSettings.h" />
+    <ClInclude Include="src\ParticleEffectData.h" />
+    <ClInclude Include="src\ParticleEffectPresets.h" />
+    <ClInclude Include="src\ParticleManager.h" />
+    <ClInclude Include="src\ParticleEmitter.h" />
+    <ClCompile Include="src\ParticleEffectPresets.cpp" />
+    <ClCompile Include="src\ParticleManager.cpp" />
+    <ClCompile Include="src\ParticleEmitter.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="shader\ParticlePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
   </ItemGroup>
 </Project>

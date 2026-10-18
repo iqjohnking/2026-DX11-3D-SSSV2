@@ -16,6 +16,8 @@ struct ImportOptions
 
 // GPU の初期化は不要。成功時は独立したデータを返し、失敗時は error に理由を格納する。
 // 呼び出しごとに Importer を生成するため、前に取得した結果を書き換えない。
-std::optional<ModelData> Load(const std::string& filename, std::string& error,
-                              const ImportOptions& options = {});
+std::optional<ModelData> Load(
+    const std::string& filename,
+    std::string& error,
+    const ImportOptions& options = {});
 }

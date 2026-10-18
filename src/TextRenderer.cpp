@@ -29,7 +29,10 @@ bool IsFinite(const Vector2& value)
 bool IsValidColor(const D2D1_COLOR_F& color)
 {
     const float channels[] = {color.r, color.g, color.b, color.a};
-    return std::all_of(std::begin(channels), std::end(channels), [](float value)
+    return std::all_of(
+        std::begin(channels),
+        std::end(channels),
+        [](float value)
     {
         return std::isfinite(value) && value >= 0.0f && value <= 1.0f;
     });
@@ -48,7 +51,9 @@ HRESULT TextRenderer::Initialize(IDXGISwapChain* swapChain)
     Shutdown();
     HRESULT result = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, m_DrawFactory.GetAddressOf());
     if (SUCCEEDED(result))
-        result = DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory5),
+        result = DWriteCreateFactory(
+            DWRITE_FACTORY_TYPE_SHARED,
+            __uuidof(IDWriteFactory5),
             reinterpret_cast<IUnknown**>(m_WriteFactory.GetAddressOf()));
     if (SUCCEEDED(result))
         result = LoadFonts();
@@ -82,8 +87,10 @@ HRESULT TextRenderer::LoadFonts()
     for (const auto* file : files)
     {
         ComPtr<IDWriteFontFile> fontFile;
-        result = m_WriteFactory->CreateFontFileReference((directory / file).c_str(), nullptr,
-                                                       fontFile.GetAddressOf());
+        result = m_WriteFactory->CreateFontFileReference(
+            (directory / file).c_str(),
+            nullptr,
+            fontFile.GetAddressOf());
         if (SUCCEEDED(result))
             result = builder->AddFontFile(fontFile.Get());
         if (FAILED(result))
@@ -93,7 +100,8 @@ HRESULT TextRenderer::LoadFonts()
     ComPtr<IDWriteFontSet> fontSet;
     result = builder->CreateFontSet(fontSet.GetAddressOf());
     return FAILED(result) ? result : m_WriteFactory->CreateFontCollectionFromFontSet(
-        fontSet.Get(), m_FontCollection.GetAddressOf());
+        fontSet.Get(),
+        m_FontCollection.GetAddressOf());
 }
 
 HRESULT TextRenderer::SetFont(const TextStyle& style)
@@ -110,8 +118,15 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
     if (FAILED(result) || !exists)
         return FAILED(result) ? result : DWRITE_E_NOFONT;
     ComPtr<IDWriteTextFormat> format;
-    result = m_WriteFactory->CreateTextFormat(family, m_FontCollection.Get(), style.Weight,
-        style.Style, DWRITE_FONT_STRETCH_NORMAL, style.Size, L"ja-jp", format.GetAddressOf());
+    result = m_WriteFactory->CreateTextFormat(
+        family,
+        m_FontCollection.Get(),
+        style.Weight,
+        style.Style,
+        DWRITE_FONT_STRETCH_NORMAL,
+        style.Size,
+        L"ja-jp",
+        format.GetAddressOf());
     if (SUCCEEDED(result))
         result = format->SetTextAlignment(style.Alignment);
     if (FAILED(result))
@@ -131,17 +146,23 @@ HRESULT TextRenderer::RecreateRenderTarget(IDXGISwapChain* swapChain)
     if (FAILED(result))
         return result;
     // 96 DPI に固定して SpriteUI のピクセル座標と揃える。画面全体は不透明。
-    const auto properties = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
-        D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_IGNORE), 96.0f, 96.0f);
-    result = m_DrawFactory->CreateDxgiSurfaceRenderTarget(surface.Get(), properties,
-                                                        m_RenderTarget.GetAddressOf());
+    const auto properties = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_IGNORE),
+        96.0f,
+        96.0f);
+    result = m_DrawFactory->CreateDxgiSurfaceRenderTarget(
+        surface.Get(),
+        properties,
+        m_RenderTarget.GetAddressOf());
     if (SUCCEEDED(result))
     {
         m_RenderTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
         const auto size = m_RenderTarget->GetSize();
         m_PixelSize = {size.width, size.height};
-        result = m_RenderTarget->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::White),
-                                                     m_Brush.GetAddressOf());
+        result = m_RenderTarget->CreateSolidColorBrush(
+            D2D1::ColorF(D2D1::ColorF::White),
+            m_Brush.GetAddressOf());
     }
     if (FAILED(result))
         ReleaseRenderTarget();
@@ -170,16 +191,23 @@ void TextRenderer::BeginFrame()
     m_PendingText.clear();
 }
 
-HRESULT TextRenderer::CreateLayout(const std::wstring& text, const Vector2& size,
-                                  ComPtr<IDWriteTextLayout>& layout)
+HRESULT TextRenderer::CreateLayout(
+    const std::wstring& text,
+    const Vector2& size,
+    ComPtr<IDWriteTextLayout>& layout)
 {
     if (!m_WriteFactory || !m_TextFormat)
         return E_UNEXPECTED;
     if (text.size() > (std::numeric_limits<UINT32>::max)() ||
         !IsFinite(size) || size.x <= 0.0f || size.y <= 0.0f)
         return E_INVALIDARG;
-    return m_WriteFactory->CreateTextLayout(text.c_str(), static_cast<UINT32>(text.size()),
-        m_TextFormat.Get(), size.x, size.y, layout.GetAddressOf());
+    return m_WriteFactory->CreateTextLayout(
+        text.c_str(),
+        static_cast<UINT32>(text.size()),
+        m_TextFormat.Get(),
+        size.x,
+        size.y,
+        layout.GetAddressOf());
 }
 
 HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& position, bool shadow)
@@ -203,19 +231,32 @@ HRESULT TextRenderer::DrawStringUtf8(std::string_view text, const Vector2& posit
         return E_INVALIDARG;
     if (text.empty())
         return DrawString({}, position, shadow);
-    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
-        static_cast<int>(text.size()), nullptr, 0);
+    const int length = MultiByteToWideChar(
+        CP_UTF8,
+        MB_ERR_INVALID_CHARS,
+        text.data(),
+        static_cast<int>(text.size()),
+        nullptr,
+        0);
     if (!length)
         return HRESULT_FROM_WIN32(GetLastError());
     std::wstring wideText(static_cast<size_t>(length), L'\0');
-    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), static_cast<int>(text.size()),
-        wideText.data(), length))
+    if (!MultiByteToWideChar(
+        CP_UTF8,
+        MB_ERR_INVALID_CHARS,
+        text.data(),
+        static_cast<int>(text.size()),
+        wideText.data(),
+        length))
         return HRESULT_FROM_WIN32(GetLastError());
     return DrawString(wideText, position, shadow);
 }
 
-HRESULT TextRenderer::DrawStringInBox(const std::wstring& text, const Vector2& position,
-                                    const Vector2& size, bool shadow)
+HRESULT TextRenderer::DrawStringInBox(
+    const std::wstring& text,
+    const Vector2& position,
+    const Vector2& size,
+    bool shadow)
 {
     if (!IsFinite(position))
         return E_INVALIDARG;
@@ -235,9 +276,12 @@ HRESULT TextRenderer::DrawStringInBox(const std::wstring& text, const Vector2& p
     return S_OK;
 }
 
-HRESULT TextRenderer::DrawStringPartial(const std::wstring& text, const Vector2& position,
-                                      size_t visibleCodeUnits, bool shadow,
-                                      const std::vector<PartialTextStyle>& styles)
+HRESULT TextRenderer::DrawStringPartial(
+    const std::wstring& text,
+    const Vector2& position,
+    size_t visibleCodeUnits,
+    bool shadow,
+    const std::vector<PartialTextStyle>& styles)
 {
     if (!IsFinite(position))
         return E_INVALIDARG;
@@ -279,8 +323,13 @@ HRESULT TextRenderer::DrawRequest(const TextRequest& request)
     {
         // 部分色を設定する前に影を描き、影まで本文色になることを防ぐ。
         m_Brush->SetColor(request.Style.ShadowColor);
-        m_RenderTarget->DrawTextLayout(D2D1::Point2F(position.x + request.Style.ShadowOffset.x,
-            position.y + request.Style.ShadowOffset.y), request.Layout.Get(), m_Brush.Get(), request.Options);
+        m_RenderTarget->DrawTextLayout(
+            D2D1::Point2F(
+            position.x + request.Style.ShadowOffset.x,
+            position.y + request.Style.ShadowOffset.y),
+            request.Layout.Get(),
+            m_Brush.Get(),
+            request.Options);
     }
     for (const auto& style : request.PartialStyles)
     {

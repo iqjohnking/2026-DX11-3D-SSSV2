@@ -26,12 +26,17 @@ bool Camera::SetPerspective(float fieldOfView, float nearPlane, float farPlane)
 DirectX::SimpleMath::Matrix Camera::GetViewMatrix() const
 {
     return DirectX::SimpleMath::Matrix(DirectX::XMMatrixLookAtLH(
-        m_Position, m_Target, DirectX::SimpleMath::Vector3::Up));
+        m_Position,
+        m_Target,
+        DirectX::SimpleMath::Vector3::Up));
 }
 DirectX::SimpleMath::Matrix Camera::GetProjectionMatrix(float aspectRatio) const
 {
     if (!std::isfinite(aspectRatio) || aspectRatio <= 0.0f)
         aspectRatio = 1.0f;
     return DirectX::SimpleMath::Matrix(DirectX::XMMatrixPerspectiveFovLH(
-        m_FieldOfView, aspectRatio, m_NearPlane, m_FarPlane));
+        m_FieldOfView,
+        aspectRatio,
+        m_NearPlane,
+        m_FarPlane));
 }

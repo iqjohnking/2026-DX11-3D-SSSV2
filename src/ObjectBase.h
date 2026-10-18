@@ -7,7 +7,7 @@
 #include "CollisionEvent.h"
 #include "Transform.h"
 
-class GameObjectCollection;
+class ObjectManager;
 
 // Game が投影と GPU 状態を切り替える描画順序。
 enum class RenderLayer { World3D, WorldTransparent, UI };
@@ -71,7 +71,7 @@ protected:
     ObjectBase() = default;
 
 private:
-    friend class GameObjectCollection;
+    friend class ObjectManager;
     // アドレスの再利用と区別するため、物件の寿命ごとに新しい Id を割り当てる。
     inline static std::atomic<std::uint64_t> s_NextId{1};
     const std::uint64_t m_Id = s_NextId.fetch_add(1, std::memory_order_relaxed);

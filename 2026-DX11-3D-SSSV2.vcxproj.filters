@@ -22,6 +22,7 @@
     <Filter Include="src\Object" />
     <Filter Include="src\Object\Character" />
     <Filter Include="src\Object\Character\Lucian" />
+    <Filter Include="src\Object\Character\EnemyRobot" />
     <Filter Include="src\Object\Terrain" />
     <Filter Include="src\Object\Projectile" />
     <Filter Include="src\Object\Text" />
@@ -188,7 +189,7 @@
     <ClCompile Include="src\InputActions.cpp">
       <Filter>src\Input</Filter>
     </ClCompile>
-    <ClCompile Include="src\GameObjectCollection.cpp">
+    <ClCompile Include="src\ObjectManager.cpp">
       <Filter>src\Object</Filter>
     </ClCompile>
     <ClCompile Include="src\CollisionSystem.cpp">
@@ -214,7 +215,7 @@
     <ClInclude Include="src\InputActions.h">
       <Filter>src\Input</Filter>
     </ClInclude>
-    <ClInclude Include="src\GameObjectCollection.h">
+    <ClInclude Include="src\ObjectManager.h">
       <Filter>src\Object</Filter>
     </ClInclude>
     <ClInclude Include="src\CollisionSystem.h">
@@ -757,9 +758,6 @@
     <ClInclude Include="src\PlayableCharacterBase.h">
       <Filter>src\Object\Character</Filter>
     </ClInclude>
-    <ClInclude Include="src\NPCBase.h">
-      <Filter>src\Object\Character</Filter>
-    </ClInclude>
     <ClInclude Include="src\EnemyBase.h">
       <Filter>src\Object\Character</Filter>
     </ClInclude>
@@ -788,6 +786,12 @@
     <ClInclude Include="src\LucianCharacter.h">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
+    <ClInclude Include="src\LucianActionController.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+    <ClCompile Include="src\LucianActionController.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
     <ClInclude Include="src\LucianActionSettings.h">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
@@ -931,10 +935,10 @@
       <Filter>src\Graphics\03_Animation</Filter>
     </ClCompile>
     <ClInclude Include="src\LucianAnimationController.h">
-      <Filter>src\Graphics\03_Animation</Filter>
+      <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
     <ClCompile Include="src\LucianAnimationController.cpp">
-      <Filter>src\Graphics\03_Animation</Filter>
+      <Filter>src\Object\Character\Lucian</Filter>
     </ClCompile>
     <ClInclude Include="src\AnimationLoader.h">
       <Filter>src\Graphics\01_Import</Filter>
@@ -1171,5 +1175,140 @@
   <ItemGroup>
     <ClInclude Include="src\OutlineSettings.h"><Filter>src\Graphics\04_MaterialAndShader</Filter></ClInclude>
     <None Include="shader\Outline.hlsli"><Filter>shader</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\LucianAnimationTransitions.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\LucianAnimationTransitions.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\DebugUI_AnimationTransitions.h">
+      <Filter>src\Debug</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\DebugUI_AnimationTransitions.cpp">
+      <Filter>src\Debug</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\PlayerGroundIndicator.h"><Filter>src\Object\Sprite</Filter></ClInclude>
+    <ClCompile Include="src\PlayerGroundIndicator.cpp"><Filter>src\Object\Sprite</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\LucianAction_AttackA.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_AttackB.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_AttackC.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_AnimationEvents.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_Dash.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_RunTurn.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_Locomotion.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_AttackMovement.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClInclude Include="src\AnimationPlaybackEvent.h">
+      <Filter>src\Graphics\03_Animation</Filter>
+    </ClInclude>
+    <ClInclude Include="src\LucianAnimationSettings.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\EnemyRobot.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClCompile Include="src\EnemyRobot.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\EnemyRobotStates.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClInclude Include="src\EnemyRobotActionController.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClCompile Include="src\EnemyRobotActionController.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+    <ClInclude Include="src\EnemyRobotAnimationController.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClCompile Include="src\EnemyRobotAnimationController.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\EnemyRobotAnimationSettings.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\DebugUI_Shader.h">
+      <Filter>src\Debug</Filter>
+    </ClInclude>
+    <ClCompile Include="src\DebugUI_Shader.cpp">
+      <Filter>src\Debug</Filter>
+    </ClCompile>
+    <ClInclude Include="src\DebugUI_Lighting.h">
+      <Filter>src\Debug</Filter>
+    </ClInclude>
+    <ClCompile Include="src\DebugUI_Lighting.cpp">
+      <Filter>src\Debug</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="src\Graphics\06_Particles" />
+    <ClInclude Include="src\Particle.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleEmitterSettings.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleEffectData.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleEffectPresets.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleManager.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ParticleEmitter.h">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClInclude>
+    <ClCompile Include="src\ParticleEffectPresets.cpp">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ParticleManager.cpp">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ParticleEmitter.cpp">
+      <Filter>src\Graphics\06_Particles</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="shader\ParticlePS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>

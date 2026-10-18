@@ -24,8 +24,13 @@ public:
     const CameraArmSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(const CameraArmSettings& settings);
     void ResetState();
-    void Update(const DirectX::SimpleMath::Vector3& targetPosition, float yaw, float pitch,
-                const CollisionSystem& collision, float deltaTime, bool snap = false);
+    void Update(
+        const DirectX::SimpleMath::Vector3& targetPosition,
+        float yaw,
+        float pitch,
+        const CollisionSystem& collision,
+        float deltaTime,
+        bool snap = false);
 
     const DirectX::SimpleMath::Vector3& GetPivot() const { return m_Pivot; }
     const DirectX::SimpleMath::Vector3& GetDesiredPosition() const { return m_DesiredPosition; }

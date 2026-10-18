@@ -13,7 +13,12 @@
 #include "DebugUI_Objects.h"
 #include "DebugUI_ShadowMapPass.h"
 #include "DebugUI_Camera.h"
+#include "DebugUI_Lighting.h"
+#include "DebugUI_AnimationTransitions.h"
+#include "DebugUI_Shader.h"
 #include "SceneManager.h"
+#include "ObjectManager.h"
+#include "CameraManager.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -65,19 +70,35 @@ void DebugManager::BeginFrame()
     ImGui::NewFrame();
 }
 
-void DebugManager::Draw(UINT width, UINT height, const std::string& adapterName, const char* sceneName,
-                        ShadowMapPass& shadowPass, Renderer& renderer)
+void DebugManager::Draw(
+    UINT width,
+    UINT height,
+    const std::string& adapterName,
+    const char* sceneName,
+    ShadowMapPass& shadowPass,
+    Renderer& renderer)
 {
     if (!m_Initialized) return;
     if (m_Visible)
     {
-        DebugUI_Performance::Draw(m_Performance, m_Fps, m_ViewMode, m_NormalDebugLength,
-                                  width, height, adapterName, m_CanSaveSettings);
+        DebugUI_Performance::Draw(
+            m_Performance,
+            m_Fps,
+            m_ViewMode,
+            m_NormalDebugLength,
+            width,
+            height,
+            adapterName,
+            m_CanSaveSettings);
         auto* scene = SceneManager::GetInstance()->GetCurrentScene();
-        DebugUI_Objects::Draw(scene ? &scene->GetGameObjectCollection() : nullptr, sceneName, m_SelectedObjectId);
+        const auto objects = ObjectManager::GetInstance();
+        DebugUI_Objects::Draw(scene ? objects.get() : nullptr, sceneName, m_SelectedObjectId);
         DebugUI_ShadowMapPass::Draw(shadowPass, renderer, m_RenderingSettingsMessage);
-        DebugUI_Camera::Draw(scene);
+        DebugUI_Camera::Draw(scene ? CameraManager::GetInstance().get() : nullptr);
+        DebugUI_Shader::Draw(scene, m_SelectedObjectId);
+        DebugUI_Lighting::Draw(scene);
     }
+    DebugUI_AnimationTransitions::Draw(m_Visible ? m_SelectedObjectId : 0);
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 }
@@ -120,8 +141,11 @@ void DebugManager::CycleDebugView()
     }
 }
 
-void DebugManager::DrawColliders(const GameObjectCollection& objects, const Camera& camera,
-                                 UINT width, UINT height)
+void DebugManager::DrawColliders(
+    const ObjectManager& objects,
+    const Camera& camera,
+    UINT width,
+    UINT height)
 {
     if (m_Initialized && m_ViewMode == ViewMode::Colliders)
         CollisionDebugDrawer::Draw(objects, camera, static_cast<float>(width), static_cast<float>(height));

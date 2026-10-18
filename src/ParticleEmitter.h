@@ -1,0 +1,39 @@
+﻿#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+#include "ParticleEffectData.h"
+#include "ParticleManager.h"
+
+// 発射要求だけを管理する。発射済みの粒子は Manager が独立して所有する。
+class ParticleEmitter final
+{
+public:
+    explicit ParticleEmitter(std::shared_ptr<ParticleManager> manager);
+    ~ParticleEmitter() { Shutdown(); }
+    ParticleEmitter(const ParticleEmitter&) = delete;
+    ParticleEmitter& operator=(const ParticleEmitter&) = delete;
+    bool Initialize(const ParticleEffectData& data, std::string& error);
+    void Shutdown();
+    void Emit();
+    void EmitAt(const DirectX::SimpleMath::Vector3& position);
+    void ClearParticles();
+    void SetPosition(const DirectX::SimpleMath::Vector3& position);
+    const DirectX::SimpleMath::Vector3& GetPosition() const { return m_Position; }
+    void SetEmissionEnabled(bool enabled);
+    bool IsEmissionEnabled() const { return m_EmissionEnabled; }
+    bool IsInitialized() const { return !m_Layers.empty(); }
+    bool IsPlaying() const { return GetAliveParticleCount() > 0; }
+    std::size_t GetAliveParticleCount() const;
+private:
+    struct Layer
+    {
+        ParticleManager::EmitterId Id;
+        std::size_t BurstCount;
+    };
+    std::shared_ptr<ParticleManager> m_Manager;
+    std::vector<Layer> m_Layers;
+    DirectX::SimpleMath::Vector3 m_Position{};
+    bool m_EmissionEnabled = true;
+};

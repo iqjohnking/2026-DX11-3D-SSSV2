@@ -120,8 +120,14 @@ namespace AssimpSceneReport
                     aiTextureOp operation = aiTextureOp_Multiply;
                     aiTextureMapMode modes[3] = {};
                     const aiReturn result = material->GetTexture(
-                        type, i, &path, &mapping, &uvIndex,
-                        &blend, &operation, modes);
+                        type,
+                        i,
+                        &path,
+                        &mapping,
+                        &uvIndex,
+                        &blend,
+                        &operation,
+                        modes);
 
                     out << "    [" << i << "] Path=\"" << path.C_Str()
                         << "\", UV=" << uvIndex
@@ -131,7 +137,7 @@ namespace AssimpSceneReport
                         << ", MapMode=(" << static_cast<int>(modes[0]) << ", "
                         << static_cast<int>(modes[1]) << ", "
                         << static_cast<int>(modes[2]) << ')'
-                        << ", Read=" << (result == AI_SUCCESS ? "OK" : "Failed")
+                        << ", Read=" << ((result == AI_SUCCESS) ? "OK" : "Failed")
                         << "\n";
                 }
             }
@@ -248,12 +254,16 @@ namespace AssimpSceneReport
 
                 float value = 0.0f;
                 if (aiGetMaterialFloat(
-                    material, AI_MATKEY_SHININESS, &value) == AI_SUCCESS)
+                    material,
+                    AI_MATKEY_SHININESS,
+                    &value) == AI_SUCCESS)
                 {
                     out << "  Shininess: " << value << "\n";
                 }
                 if (aiGetMaterialFloat(
-                    material, AI_MATKEY_OPACITY, &value) == AI_SUCCESS)
+                    material,
+                    AI_MATKEY_OPACITY,
+                    &value) == AI_SUCCESS)
                 {
                     out << "  Opacity: " << value << "\n";
                 }

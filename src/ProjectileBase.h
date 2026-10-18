@@ -15,6 +15,6 @@ public:
 
 protected:
     ProjectileBase() = default;
-    // 寿命や命中による削除は GameObjectCollection::Remove に依頼する。
+    // 寿命や命中による削除は ObjectManager::Remove に依頼する。
     // 更新・衝突通知の途中で物件を直接破棄しない。
 };

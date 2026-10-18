@@ -2,15 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
-#include "GameObjectCollection.h"
+#include <utility>
+#include "ObjectManager.h"
 #include "CollisionSystem.h"
 #include "InputActions.h"
 
 using namespace DirectX::SimpleMath;
 
-GameplayCameraController::GameplayCameraController(const GameObjectCollection& objects,
-    const CollisionSystem& collision, std::uint64_t targetId)
-    : m_Objects(objects), m_Collision(collision), m_TargetId(targetId)
+GameplayCameraController::GameplayCameraController(
+    const ObjectManager& objects,
+    const CollisionSystem& collision,
+    std::weak_ptr<ObjectBase> target)
+    : m_Objects(objects), m_Collision(collision), m_Target(std::move(target))
 {
 }
 
@@ -26,8 +29,10 @@ bool GameplayCameraController::SetSettings(const GameplayCameraControllerSetting
         !std::isfinite(settings.LookAtOffset.z))
         return false;
     m_Settings = settings;
-    m_Pitch = std::clamp(m_Pitch, DirectX::XMConvertToRadians(settings.MinPitchDegrees),
-                        DirectX::XMConvertToRadians(settings.MaxPitchDegrees));
+    m_Pitch = std::clamp(
+        m_Pitch,
+        DirectX::XMConvertToRadians(settings.MinPitchDegrees),
+        DirectX::XMConvertToRadians(settings.MaxPitchDegrees));
     return true;
 }
 
@@ -36,7 +41,9 @@ bool GameplayCameraController::SetAngles(float yawDegrees, float pitchDegrees)
     if (!std::isfinite(yawDegrees) || !std::isfinite(pitchDegrees)) return false;
     m_Yaw = std::remainder(DirectX::XMConvertToRadians(yawDegrees), DirectX::XM_2PI);
     m_Pitch = DirectX::XMConvertToRadians(std::clamp(
-        pitchDegrees, m_Settings.MinPitchDegrees, m_Settings.MaxPitchDegrees));
+        pitchDegrees,
+        m_Settings.MinPitchDegrees,
+        m_Settings.MaxPitchDegrees));
     m_ResetBehindTarget = false;
     return true;
 }
@@ -48,7 +55,8 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
     {
         forward.Normalize();
         m_Yaw = std::atan2(forward.x, forward.z);
-        m_Pitch = std::clamp(-std::asin(std::clamp(forward.y, -1.0f, 1.0f)),
+        m_Pitch = std::clamp(
+            -std::asin(std::clamp(forward.y, -1.0f, 1.0f)),
             DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
             DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
     }
@@ -60,16 +68,19 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
 void GameplayCameraController::Update(Camera& camera, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
-    const auto* target = m_Objects.FindObject(m_TargetId);
-    if (!target || !target->IsActive()) return;
+    const auto target = m_Target.lock();
+    // 生存していても、追加待ちや世界から外れた対象には追従しない。
+    if (!target || !target->IsActive() || m_Objects.FindObject(target->GetId()) != target.get()) return;
     const auto input = InputActions::GetInstance();
     const bool reset = m_ResetBehindTarget || input->IsPressed(InputAction::CameraReset);
     if (reset)
     {
         // モデルの前方は -Z。背後から見た視線は役者と同じ向きになる。
         m_Yaw = std::remainder(target->GetTransform().GetRotation().y + DirectX::XM_PI, DirectX::XM_2PI);
-        m_Pitch = DirectX::XMConvertToRadians(std::clamp(m_Settings.InitialPitchDegrees,
-            m_Settings.MinPitchDegrees, m_Settings.MaxPitchDegrees));
+        m_Pitch = DirectX::XMConvertToRadians(std::clamp(
+            m_Settings.InitialPitchDegrees,
+            m_Settings.MinPitchDegrees,
+            m_Settings.MaxPitchDegrees));
         m_ResetBehindTarget = false;
     }
     else
@@ -83,8 +94,10 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         m_Yaw += m_Settings.InvertX ? -yawDelta : yawDelta;
         m_Pitch -= m_Settings.InvertY ? -pitchDelta : pitchDelta;
         m_Yaw = std::remainder(m_Yaw, DirectX::XM_2PI);
-        m_Pitch = std::clamp(m_Pitch, DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
-                            DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
+        m_Pitch = std::clamp(
+            m_Pitch,
+            DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
+            DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
     }
     const Vector3 targetPosition = target->GetTransform().GetPosition();
     m_Arm.Update(targetPosition, m_Yaw, m_Pitch, m_Collision, deltaTime, reset);

@@ -3,7 +3,8 @@
 #include "Renderer.h"
 #include "ShaderSlots.h"
 
-void ModelMaterial::Create(const ModelMaterialData& source,
+void ModelMaterial::Create(
+    const ModelMaterialData& source,
     const std::shared_ptr<const Texture>& diffuseTexture)
 {
     m_Parameters = source.Parameters;
@@ -12,14 +13,16 @@ void ModelMaterial::Create(const ModelMaterialData& source,
     m_Parameters.TextureEnable = m_DiffuseTexture && m_DiffuseTexture->IsLoaded();
 }
 
-void ModelMaterial::SetGpu(ID3D11Buffer* materialBuffer, const std::shared_ptr<const Texture>& textureOverride,
+void ModelMaterial::SetGpu(
+    ID3D11Buffer* materialBuffer,
+    const std::shared_ptr<const Texture>& textureOverride,
     bool useTextureColor) const
 {
     auto* context = Renderer::GetInstance()->GetContext();
     if (!context || !materialBuffer)
         return;
     // 空槽・未ロード画像は既定画像を使う。物件ごとの変更を共有データへ書き戻さない。
-    const auto& texture = textureOverride && textureOverride->IsLoaded() ? textureOverride : m_DiffuseTexture;
+    const auto& texture = (textureOverride && textureOverride->IsLoaded()) ? textureOverride : m_DiffuseTexture;
     MaterialData parameters = m_Parameters;
     parameters.TextureEnable = texture && texture->IsLoaded();
     // V1 の Drone と同じく画像の色を使う。共有材質の Diffuse は書き換えない。

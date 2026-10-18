@@ -17,18 +17,37 @@ namespace EnvironmentSurfaceQuery
         SurfaceType Type = SurfaceType::Terrain;
     };
     // 指定したワールド X/Z と高さ範囲にある最も高い上面を返す。
-    bool FindSurface(const StageCollisionData& collision, const Vector3& worldPosition,
-        float minY, float maxY, SurfaceHit& outHit);
-    FootSupportPoints BuildFootSupportPoints(const Vector3& center, const Vector3& axisX, const Vector3& axisZ,
+    bool FindSurface(
+        const StageCollisionData& collision,
+        const Vector3& worldPosition,
+        float minY,
+        float maxY,
+        SurfaceHit& outHit,
+        float minimumNormalY = 0.0f);
+    FootSupportPoints BuildFootSupportPoints(
+        const Vector3& center,
+        const Vector3& axisX,
+        const Vector3& axisZ,
         float radius);
-    bool FindTerrainSurface(const QuadCollider& surface, const Vector3& worldPosition, float minY, float maxY,
+    bool FindTerrainSurface(
+        const QuadCollider& surface,
+        const Vector3& worldPosition,
+        float minY,
+        float maxY,
         SurfaceHit& outHit);
     bool HasPlatformSupport(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius, int minimumSamples);
     bool FindPlatformTopSurface(const BoundingBoxOBB& box, float minY, float maxY, SurfaceHit& outHit);
-    bool HasCylinderSupport(const BoundingCylinder& cylinder, const Vector3& position, float sampleRadius,
+    bool HasCylinderSupport(
+        const BoundingCylinder& cylinder,
+        const Vector3& position,
+        float sampleRadius,
         int minimumSamples);
     bool FindCylinderTopSurface(const BoundingCylinder& cylinder, float minY, float maxY, SurfaceHit& outHit);
-    bool FindRampFootSupport(const RampCollider& ramp, const Vector3& position, float sampleRadius, int minimumSamples,
+    bool FindRampFootSupport(
+        const RampCollider& ramp,
+        const Vector3& position,
+        float sampleRadius,
+        int minimumSamples,
         SurfaceHit& outHit);
     bool FindRampSupportSurface(const RampCollider& ramp, const Vector3& worldPosition, SurfaceHit& outHit);
 }

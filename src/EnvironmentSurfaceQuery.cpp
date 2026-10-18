@@ -24,8 +24,10 @@ namespace
         return std::abs(outX) <= ramp.Width * 0.5f && outZ >= -ramp.BottomLength * 0.5f && outZ <= ramp.BottomLength * 0.5f;
     }
 
-    bool FindRampSurfaceInternal(const RampCollider& ramp, const Vector3& worldPosition,
-                                 EnvironmentSurfaceQuery::SurfaceHit& outHit)
+    bool FindRampSurfaceInternal(
+        const RampCollider& ramp,
+        const Vector3& worldPosition,
+        EnvironmentSurfaceQuery::SurfaceHit& outHit)
     {
         float localX = 0.0f;
         float localZ = 0.0f;
@@ -69,13 +71,19 @@ namespace
 
 namespace EnvironmentSurfaceQuery
 {
-    bool FindSurface(const StageCollisionData& collision, const Vector3& worldPosition,
-                     float minY, float maxY, SurfaceHit& outHit)
+    bool FindSurface(
+        const StageCollisionData& collision,
+        const Vector3& worldPosition,
+        float minY,
+        float maxY,
+        SurfaceHit& outHit,
+        float minimumNormalY)
     {
         bool found = false;
         const auto accept = [&](SurfaceHit hit)
         {
-            if (hit.Height < minY || hit.Height > maxY || (found && hit.Height <= outHit.Height))
+            if (hit.Normal.y < minimumNormalY || hit.Height < minY || hit.Height > maxY ||
+                (found && hit.Height <= outHit.Height))
                 return;
             // 箱・円柱の上面検索は中心を返すため、実際に照会した X/Z に揃える。
             hit.Position.x = worldPosition.x;
@@ -106,8 +114,11 @@ namespace EnvironmentSurfaceQuery
         return found;
     }
 
-    FootSupportPoints BuildFootSupportPoints(const Vector3& center, const Vector3& axisX, const Vector3& axisZ,
-                                             float radius)
+    FootSupportPoints BuildFootSupportPoints(
+        const Vector3& center,
+        const Vector3& axisX,
+        const Vector3& axisZ,
+        float radius)
     {
         FootSupportPoints points{};
         points[0] = center;
@@ -122,8 +133,12 @@ namespace EnvironmentSurfaceQuery
         return points;
     }
 
-    bool FindTerrainSurface(const QuadCollider& surface, const Vector3& worldPosition, float minY, float maxY,
-                            SurfaceHit& outHit)
+    bool FindTerrainSurface(
+        const QuadCollider& surface,
+        const Vector3& worldPosition,
+        float minY,
+        float maxY,
+        SurfaceHit& outHit)
     {
         const Vector3 point(worldPosition.x, 0.0f, worldPosition.z);
         Vector3 normal = (surface.Corners[1] - surface.Corners[0]).Cross(surface.Corners[3] - surface.Corners[0]);
@@ -184,8 +199,11 @@ namespace EnvironmentSurfaceQuery
         return true;
     }
 
-    bool HasCylinderSupport(const BoundingCylinder& cylinder, const Vector3& position, float sampleRadius,
-                            int minimumSamples)
+    bool HasCylinderSupport(
+        const BoundingCylinder& cylinder,
+        const Vector3& position,
+        float sampleRadius,
+        int minimumSamples)
     {
         const FootSupportPoints points =
             BuildFootSupportPoints(position, Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), sampleRadius);
@@ -220,8 +238,12 @@ namespace EnvironmentSurfaceQuery
         return true;
     }
 
-    bool FindRampFootSupport(const RampCollider& ramp, const Vector3& position, float sampleRadius, int minimumSamples,
-                             SurfaceHit& outHit)
+    bool FindRampFootSupport(
+        const RampCollider& ramp,
+        const Vector3& position,
+        float sampleRadius,
+        int minimumSamples,
+        SurfaceHit& outHit)
     {
         const FootSupportPoints points =
             BuildFootSupportPoints(position, ramp.BroadPhaseBounds.AxisX, ramp.BroadPhaseBounds.AxisZ, sampleRadius);
@@ -267,6 +289,7 @@ namespace EnvironmentSurfaceQuery
         return true;
     }
 
+    
     bool FindRampSupportSurface(const RampCollider& ramp, const Vector3& worldPosition, SurfaceHit& outHit)
     {
 

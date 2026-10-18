@@ -60,17 +60,27 @@ HRESULT InputManager::Initialize()
     // 接続済みの装置の列挙と、その後の接続・切断通知を登録する。
     // this は通知関数の context として受け取り、InputManager に戻すために使う。
     if (SUCCEEDED(result))
-        result = m_GameInput->RegisterDeviceCallback(nullptr,
+        result = m_GameInput->RegisterDeviceCallback(
+            nullptr,
             GameInputKindController | GameInputKindGamepad | GameInputKindArcadeStick |
-            GameInputKindFlightStick | GameInputKindRacingWheel, GameInputDeviceConnected,
-            GameInputBlockingEnumeration, this, DeviceChanged, &m_DeviceCallback);
+            GameInputKindFlightStick | GameInputKindRacingWheel,
+            GameInputDeviceConnected,
+            GameInputBlockingEnumeration,
+            this,
+            DeviceChanged,
+            &m_DeviceCallback);
     if (FAILED(result))
         Shutdown();
     return result;
 }
 
-void CALLBACK InputManager::DeviceChanged(GameInputCallbackToken, void* context,
-    IGameInputDevice* device, std::uint64_t, GameInputDeviceStatus current, GameInputDeviceStatus)
+void CALLBACK InputManager::DeviceChanged(
+    GameInputCallbackToken,
+    void* context,
+    IGameInputDevice* device,
+    std::uint64_t,
+    GameInputDeviceStatus current,
+    GameInputDeviceStatus)
 {
     // static 関数には this がないため、登録時に渡した context から取得する。
     auto& manager = *static_cast<InputManager*>(context);
@@ -89,7 +99,10 @@ void InputManager::ApplyDeviceChanges()
     }
     for (const auto& change : changes)
     {
-        auto found = std::find_if(m_Controllers.begin(), m_Controllers.end(), [&](const Controller& controller)
+        auto found = std::find_if(
+            m_Controllers.begin(),
+            m_Controllers.end(),
+            [&](const Controller& controller)
             { return controller.m_Device.Get() == change.Device.Get(); });
         if (change.Connected && found == m_Controllers.end())
         {

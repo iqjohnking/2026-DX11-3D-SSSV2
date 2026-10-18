@@ -156,8 +156,13 @@ Vector3 ClosestPointOnTriangle(const Vector3& point, const Vector3& a, const Vec
     return a + ab * v + ac * w;
 }
 
-float SqDistSegmentTriangle(const Segment& segment, const Vector3& a, const Vector3& b, const Vector3& c,
-                            Vector3& outSegmentPoint, Vector3& outTrianglePoint)
+float SqDistSegmentTriangle(
+    const Segment& segment,
+    const Vector3& a,
+    const Vector3& b,
+    const Vector3& c,
+    Vector3& outSegmentPoint,
+    Vector3& outTrianglePoint)
 {
     float bestDistanceSq = std::numeric_limits<float>::max();
     const auto consider = [&](const Vector3& segmentPoint, const Vector3& trianglePoint)
@@ -473,8 +478,11 @@ BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerPosition, fl
     return obb;
 }
 
-BoundingBoxOBB SetOBBFromAABB(const BoundingBoxAABB& localAABB, const Vector3& position, const Vector3& rotation,
-                              const Vector3& scale)
+BoundingBoxOBB SetOBBFromAABB(
+    const BoundingBoxAABB& localAABB,
+    const Vector3& position,
+    const Vector3& rotation,
+    const Vector3& scale)
 {
     Vector3 localCenter = (localAABB.Min + localAABB.Max) * 0.5f;
     Vector3 localSize = localAABB.Max - localAABB.Min;
@@ -775,8 +783,13 @@ bool CollisionSegmentOBB(const Segment& segment, const BoundingBoxOBB& obb, floa
     float tMax = 1.0f;
     for (int axis = 0; axis < 3; ++axis)
     {
-        if (!IntersectSlab(startOffset.Dot(axes[axis]), direction.Dot(axes[axis]), -halfExtents[axis],
-                           halfExtents[axis], tMin, tMax))
+        if (!IntersectSlab(
+            startOffset.Dot(axes[axis]),
+            direction.Dot(axes[axis]),
+            -halfExtents[axis],
+            halfExtents[axis],
+            tMin,
+            tMax))
         {
             return false;
         }
@@ -937,8 +950,11 @@ bool CollisionSegmentQuad(const Segment& segment, const Vector3 corners[4], floa
     return true;
 }
 
-bool GetSweptCapsuleOBBEntryContact(const BoundingCapsule& capsule, const Vector3& displacement,
-                                    const BoundingBoxOBB& obb, CollisionContact& outContact)
+bool GetSweptCapsuleOBBEntryContact(
+    const BoundingCapsule& capsule,
+    const Vector3& displacement,
+    const BoundingBoxOBB& obb,
+    CollisionContact& outContact)
 {
     outContact = {};
     const Vector3 axes[3] = {obb.AxisX, obb.AxisY, obb.AxisZ};
@@ -977,7 +993,7 @@ bool GetSweptCapsuleOBBEntryContact(const BoundingCapsule& capsule, const Vector
         {
             enterT = axisEnterT;
             enterAxis = axis;
-            enterSign = delta > 0.0f ? -1.0f : 1.0f;
+            enterSign = (delta > 0.0f) ? -1.0f : 1.0f;
         }
         exitT = std::min(exitT, axisExitT);
         if (enterT > exitT || enterT > 1.0f)
@@ -990,8 +1006,12 @@ bool GetSweptCapsuleOBBEntryContact(const BoundingCapsule& capsule, const Vector
     return true;
 }
 
-bool GetCapsuleRampContact(const BoundingCapsule& capsule, const RampCollider& ramp, CollisionContact& outContact,
-                           float minFaceNormalY, float maxFaceNormalY)
+bool GetCapsuleRampContact(
+    const BoundingCapsule& capsule,
+    const RampCollider& ramp,
+    CollisionContact& outContact,
+    float minFaceNormalY,
+    float maxFaceNormalY)
 {
     outContact = {};
 
@@ -1019,8 +1039,9 @@ bool GetCapsuleRampContact(const BoundingCapsule& capsule, const RampCollider& r
             }
 
             const CollisionPlane& plane = ramp.Planes[planeIndex];
-            const float minCenterDistance = std::min(SignedDistanceToPlane(capsule.StartPoint, plane),
-                                                     SignedDistanceToPlane(capsule.EndPoint, plane));
+            const float minCenterDistance = std::min(
+                SignedDistanceToPlane(capsule.StartPoint, plane),
+                SignedDistanceToPlane(capsule.EndPoint, plane));
             const float exitDepth = capsule.Radius - minCenterDistance;
             if (exitDepth < smallestExitDepth)
             {
@@ -1061,8 +1082,13 @@ bool GetCapsuleRampContact(const BoundingCapsule& capsule, const RampCollider& r
         Vector3 capsulePoint = Vector3::Zero;
         Vector3 rampPoint = Vector3::Zero;
         const float distanceSq =
-            SqDistSegmentTriangle(centerLine, ramp.Vertices[triangle.Indices[0]], ramp.Vertices[triangle.Indices[1]],
-                                  ramp.Vertices[triangle.Indices[2]], capsulePoint, rampPoint);
+            SqDistSegmentTriangle(
+                centerLine,
+                ramp.Vertices[triangle.Indices[0]],
+                ramp.Vertices[triangle.Indices[1]],
+                ramp.Vertices[triangle.Indices[2]],
+                capsulePoint,
+                rampPoint);
         if (distanceSq < closestDistanceSq)
         {
             closestDistanceSq = distanceSq;
@@ -1079,15 +1105,19 @@ bool GetCapsuleRampContact(const BoundingCapsule& capsule, const RampCollider& r
     }
 
     const float closestDistance = std::sqrt(std::max(closestDistanceSq, 0.0f));
-    outContact.Normal = closestDistance > kEpsilon ? (closestCapsulePoint - closestRampPoint) / closestDistance
+    outContact.Normal = (closestDistance > kEpsilon) ? (closestCapsulePoint - closestRampPoint) / closestDistance
                                                    : ramp.Planes[closestPlaneIndex].Normal;
     outContact.PenetrationDepth = capsule.Radius - closestDistance;
     return true;
 }
 
-bool GetSweptCapsuleRampEntryContact(const BoundingCapsule& capsule, const Vector3& displacement,
-                                     const RampCollider& ramp, CollisionContact& outContact, float minFaceNormalY,
-                                     float maxFaceNormalY)
+bool GetSweptCapsuleRampEntryContact(
+    const BoundingCapsule& capsule,
+    const Vector3& displacement,
+    const RampCollider& ramp,
+    CollisionContact& outContact,
+    float minFaceNormalY,
+    float maxFaceNormalY)
 {
     outContact = {};
     if (GetCapsuleRampContact(capsule, ramp, outContact, minFaceNormalY, maxFaceNormalY))
@@ -1139,8 +1169,10 @@ bool GetSweptCapsuleRampEntryContact(const BoundingCapsule& capsule, const Vecto
     return false;
 }
 
-bool GetCapsuleCylinderContact(const BoundingCapsule& capsule, const BoundingCylinder& cylinder,
-                               CollisionContact& outContact)
+bool GetCapsuleCylinderContact(
+    const BoundingCapsule& capsule,
+    const BoundingCylinder& cylinder,
+    CollisionContact& outContact)
 {
     outContact = {};
 
@@ -1168,7 +1200,7 @@ bool GetCapsuleCylinderContact(const BoundingCapsule& capsule, const BoundingCyl
     const float topDepth = expandedTop - segmentMinY;
     const float bottomDepth = segmentMaxY - expandedBottom;
 
-    outContact.Normal = horizontalDistance > kEpsilon
+    outContact.Normal = (horizontalDistance > kEpsilon)
                             ? Vector3(deltaX / horizontalDistance, 0.0f, deltaZ / horizontalDistance)
                             : Vector3(1.0f, 0.0f, 0.0f);
     outContact.PenetrationDepth = sideDepth;
@@ -1187,8 +1219,11 @@ bool GetCapsuleCylinderContact(const BoundingCapsule& capsule, const BoundingCyl
     return true;
 }
 
-bool GetSweptCapsuleCylinderEntryContact(const BoundingCapsule& capsule, const Vector3& displacement,
-                                         const BoundingCylinder& cylinder, CollisionContact& outContact)
+bool GetSweptCapsuleCylinderEntryContact(
+    const BoundingCapsule& capsule,
+    const Vector3& displacement,
+    const BoundingCylinder& cylinder,
+    CollisionContact& outContact)
 {
     outContact = {};
 
@@ -1355,8 +1390,14 @@ std::vector<Vector3> GetCornersOBB(const BoundingBoxOBB& obb)
     };
 }
 
-RampCollider SetRamp(const Vector3& basePosition, float yaw, float width, float height,
-                     float bottomLength, float topLength, float topPosition)
+RampCollider SetRamp(
+    const Vector3& basePosition,
+    float yaw,
+    float width,
+    float height,
+    float bottomLength,
+    float topLength,
+    float topPosition)
 {
     RampCollider ramp;
     ramp.Width = std::max(width, kEpsilon);
@@ -1365,8 +1406,12 @@ RampCollider SetRamp(const Vector3& basePosition, float yaw, float width, float 
     ramp.TopLength = std::clamp(topLength, kEpsilon, ramp.BottomLength);
     ramp.TopPosition = std::clamp(topPosition, 0.0f, 1.0f);
     ramp.BasePosition = basePosition;
-    ramp.BroadPhaseBounds = SetOBB(Vector3(0.0f, yaw, 0.0f),
-        basePosition + Vector3(0.0f, ramp.Height * 0.5f, 0.0f), ramp.Width, ramp.Height, ramp.BottomLength);
+    ramp.BroadPhaseBounds = SetOBB(
+        Vector3(0.0f, yaw, 0.0f),
+        basePosition + Vector3(0.0f, ramp.Height * 0.5f, 0.0f),
+        ramp.Width,
+        ramp.Height,
+        ramp.BottomLength);
     const float bottomStartZ = -ramp.BottomLength * 0.5f;
     const float bottomEndZ = ramp.BottomLength * 0.5f;
     const float topStartZ = bottomStartZ + (ramp.BottomLength - ramp.TopLength) * ramp.TopPosition;
@@ -1424,10 +1469,20 @@ bool CollisionCapsuleQuad(const BoundingCapsule& capsule, const QuadCollider& qu
     const Segment segment{ capsule.StartPoint, capsule.EndPoint };
     if (CollisionSegmentQuad(segment, quad.Corners.data()))
         return true;
-    return SqDistSegmentTriangle(segment, quad.Corners[0], quad.Corners[1], quad.Corners[2],
-               segmentPoint, trianglePoint) <= capsule.Radius * capsule.Radius ||
-           SqDistSegmentTriangle(segment, quad.Corners[0], quad.Corners[2], quad.Corners[3],
-               segmentPoint, trianglePoint) <= capsule.Radius * capsule.Radius;
+    return SqDistSegmentTriangle(
+        segment,
+        quad.Corners[0],
+        quad.Corners[1],
+        quad.Corners[2],
+        segmentPoint,
+        trianglePoint) <= capsule.Radius * capsule.Radius ||
+           SqDistSegmentTriangle(
+               segment,
+               quad.Corners[0],
+               quad.Corners[2],
+               quad.Corners[3],
+               segmentPoint,
+               trianglePoint) <= capsule.Radius * capsule.Radius;
 }
 
 bool CollisionSphereQuad(const CollisionBoundingSphere& sphere, const QuadCollider& quad)

@@ -6,8 +6,10 @@
 #include <algorithm>
 #include <limits>
 
-bool SkinnedModel::Create(const SkinnedModelData& source,
-    const std::vector<std::shared_ptr<const Texture>>& textures, std::string& error)
+bool SkinnedModel::Create(
+    const SkinnedModelData& source,
+    const std::vector<std::shared_ptr<const Texture>>& textures,
+    std::string& error)
 {
     error.clear();
     auto* device = Renderer::GetInstance()->GetDevice();
@@ -55,7 +57,9 @@ bool SkinnedModel::Create(const SkinnedModelData& source,
     return true;
 }
 
-void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const InstanceOverride& instanceOverride,
+void SkinnedModel::Draw(
+    const DirectX::SimpleMath::Matrix& world,
+    const InstanceOverride& instanceOverride,
     const std::vector<std::shared_ptr<const Texture>>& textureOverrides) const
 {
     const auto renderer = Renderer::GetInstance();
@@ -67,7 +71,7 @@ void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const Instance
     for (const auto& mesh : m_Meshes)
     {
         const auto& material = m_Materials[mesh.MaterialIndex];
-        const auto textureOverride = mesh.MaterialIndex < textureOverrides.size()
+        const auto textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         material.SetGpu(m_MaterialBuffer.Get(), textureOverride);
         mesh.Renderer.Draw();
@@ -90,7 +94,7 @@ void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const ModelApp
     const auto& textureOverrides = appearance.GetTextureOverrides();
     for (const auto& mesh : m_Meshes)
     {
-        const auto textureOverride = mesh.MaterialIndex < textureOverrides.size()
+        const auto textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         m_Materials[mesh.MaterialIndex].SetGpu(m_MaterialBuffer.Get(), textureOverride);
         mesh.Renderer.DrawGeometry();

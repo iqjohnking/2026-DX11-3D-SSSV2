@@ -1,0 +1,355 @@
+﻿#include "ParticleManager.h"
+
+#include <algorithm>
+#include <cmath>
+#include <climits>
+#include <utility>
+
+#include "Texture.h"
+#include "ShaderSlots.h"
+#include "Renderer.h"
+#include "ResourceManager.h"
+
+using DirectX::SimpleMath::Color;
+using DirectX::SimpleMath::Vector3;
+
+namespace
+{
+    constexpr float kEpsilon = 0.0001f;
+
+    float Clamp01(float value)
+    {
+        return std::clamp(value, 0.0f, 1.0f);
+    }
+}
+
+std::shared_ptr<ParticleManager> ParticleManager::GetInstance()
+{
+    static const auto instance = std::shared_ptr<ParticleManager>(new ParticleManager());
+    return instance;
+}
+
+void ParticleManager::Shutdown()
+{
+    Clear();
+    m_Billboard.reset();
+}
+
+ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEmitterSettings& settings, std::string& error)
+{
+    error.clear();
+    if (settings.TexturePaths.empty())
+    {
+        error = "Particle emitter requires a texture.";
+        return kInvalidEmitter;
+    }
+    Emitter emitter;
+    emitter.Settings = settings;
+    auto& normalized = emitter.Settings;
+    normalized.AtlasColumns = std::max(settings.AtlasColumns, 1);
+    normalized.AtlasRows = std::max(settings.AtlasRows, 1);
+    const auto atlasFrames = static_cast<long long>(normalized.AtlasColumns) * normalized.AtlasRows;
+    if (atlasFrames > INT_MAX)
+    {
+        error = "Particle atlas has too many frames.";
+        return kInvalidEmitter;
+    }
+    normalized.AtlasFrameStart = std::clamp(settings.AtlasFrameStart, 0, static_cast<int>(atlasFrames) - 1);
+    normalized.AtlasPaddingPixels = std::max(settings.AtlasPaddingPixels, 0);
+    normalized.FrameCount = std::clamp(settings.FrameCount, 1, static_cast<int>(atlasFrames) - normalized.AtlasFrameStart);
+    normalized.MaxParticles = std::max<std::size_t>(settings.MaxParticles, 1);
+    normalized.SpawnInterval = std::max(settings.SpawnInterval, 0.0f);
+    normalized.SpawnCountMin = std::max(settings.SpawnCountMin, 0);
+    normalized.SpawnCountMax = std::max(settings.SpawnCountMax, normalized.SpawnCountMin);
+    for (const auto& path : settings.TexturePaths)
+    {
+        auto texture = ResourceManager::GetInstance()->LoadTexture(path, error, TextureSamplingMode::Raw);
+        if (!texture) return kInvalidEmitter;
+        emitter.Textures.push_back(std::move(texture));
+    }
+    if (!m_Billboard)
+    {
+        auto billboard = std::make_unique<SpriteBillboard>();
+        if (!billboard->Initialize(emitter.Textures.front(), error, "shader/ParticlePS.cso")) return kInvalidEmitter;
+        m_Billboard = std::move(billboard);
+    }
+    const EmitterId id = m_NextEmitter++;
+    m_Emitters.emplace(id, std::move(emitter));
+    return id;
+}
+
+void ParticleManager::SetEmissionEnabled(EmitterId id, bool enabled)
+{
+    if (IsValidEmitter(id)) m_Emitters.at(id).EmissionEnabled = enabled;
+}
+
+void ParticleManager::SetEmitterPosition(EmitterId emitter, const Vector3& position)
+{
+    if (!IsValidEmitter(emitter))
+    {
+        return;
+    }
+
+    m_Emitters.at(emitter).Position = position;
+}
+
+void ParticleManager::UnregisterEmitter(EmitterId emitter)
+{
+    auto it = m_Emitters.find(emitter);
+    if (it == m_Emitters.end())
+        return;
+    it->second.EmissionEnabled = false;
+    it->second.Registered = false;
+    if (it->second.AliveCount == 0)
+        m_Emitters.erase(it);
+}
+
+std::size_t ParticleManager::GetAliveParticleCount(EmitterId emitter) const
+{
+    const auto it = m_Emitters.find(emitter);
+    return (it != m_Emitters.end()) ? it->second.AliveCount : 0;
+}
+
+std::size_t ParticleManager::GetRegisteredEmitterCount() const
+{
+    return std::count_if(m_Emitters.begin(), m_Emitters.end(),
+                         [](const auto& entry) { return entry.second.Registered; });
+}
+
+void ParticleManager::ClearEmitter(EmitterId emitter)
+{
+    auto it = m_Emitters.find(emitter);
+    if (it == m_Emitters.end())
+        return;
+    std::erase_if(m_Particles, [emitter](const Particle& particle) { return particle.Emitter == emitter; });
+    it->second.AliveCount = 0;
+    it->second.SpawnAccumulator = 0.0f;
+    if (!it->second.Registered)
+        m_Emitters.erase(it);
+}
+
+void ParticleManager::Emit(EmitterId emitter, std::size_t count)
+{
+    if (!IsValidEmitter(emitter))
+    {
+        return;
+    }
+
+    Emitter& source = m_Emitters.at(emitter);
+    const std::size_t remaining =
+        (source.Settings.MaxParticles > source.AliveCount) ? source.Settings.MaxParticles - source.AliveCount : 0;
+    const std::size_t spawnCount = std::min(count, remaining);
+    for (std::size_t i = 0; i < spawnCount; ++i)
+    {
+        SpawnParticle(emitter);
+    }
+}
+
+void ParticleManager::Clear()
+{
+    m_Particles.clear();
+    m_Emitters.clear();
+}
+
+void ParticleManager::Update(float deltaTime)
+{
+    if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+    const float safeDeltaTime = deltaTime;
+    for (auto& [emitterId, emitter] : m_Emitters)
+    {
+        if (!emitter.Registered || !emitter.EmissionEnabled)
+            continue;
+
+        const ParticleEmitterSettings& settings = emitter.Settings;
+        if (settings.SpawnInterval <= kEpsilon || settings.SpawnCountMax <= 0)
+        {
+            continue;
+        }
+
+        emitter.SpawnAccumulator += safeDeltaTime;
+        int safety = 0;
+        while (emitter.SpawnAccumulator >= settings.SpawnInterval && safety < 64)
+        {
+            emitter.SpawnAccumulator -= settings.SpawnInterval;
+            Emit(emitterId, static_cast<std::size_t>(RandomInt(settings.SpawnCountMin, settings.SpawnCountMax)));
+            ++safety;
+        }
+        if (safety == 64)
+        {
+            emitter.SpawnAccumulator = 0.0f;
+        }
+    }
+
+    for (std::size_t i = 0; i < m_Particles.size();)
+    {
+        Particle& particle = m_Particles[i];
+        particle.Age += safeDeltaTime;
+        if (particle.Age >= particle.LifeTime)
+        {
+            if (m_Emitters.at(particle.Emitter).AliveCount > 0)
+            {
+                --m_Emitters.at(particle.Emitter).AliveCount;
+            }
+            particle = std::move(m_Particles.back());
+            m_Particles.pop_back();
+            continue;
+        }
+
+        const ParticleEmitterSettings& settings = m_Emitters.at(particle.Emitter).Settings;
+        particle.Velocity.y -= settings.Gravity * safeDeltaTime;
+        particle.Position += particle.Velocity * safeDeltaTime;
+        particle.Rotation += particle.RotationSpeed * safeDeltaTime;
+        ++i;
+    }
+    std::erase_if(m_Emitters,
+                  [](const auto& entry) { return !entry.second.Registered && entry.second.AliveCount == 0; });
+}
+
+void ParticleManager::Draw()
+{
+    if (!m_Billboard || m_Particles.empty()) return;
+    const auto renderer = Renderer::GetInstance();
+    auto* context = renderer->GetContext();
+    if (!context) return;
+    // 深度は読み取り専用。呼び出し元の描画状態を保存して戻す。
+    Microsoft::WRL::ComPtr<ID3D11BlendState> blend;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depth;
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState> raster;
+    Microsoft::WRL::ComPtr<ID3D11SamplerState> sampler;
+    FLOAT factors[4]{};
+    UINT mask = 0, stencil = 0;
+    context->OMGetBlendState(blend.GetAddressOf(), factors, &mask);
+    context->OMGetDepthStencilState(depth.GetAddressOf(), &stencil);
+    context->RSGetState(raster.GetAddressOf());
+    context->PSGetSamplers(ShaderSlots::DefaultSampler, 1, sampler.GetAddressOf());
+    renderer->SetCullMode(D3D11_CULL_NONE);
+    renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
+    renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
+    for (const auto& particle : m_Particles)
+    {
+        const auto& emitter = m_Emitters.at(particle.Emitter);
+        const auto& settings = emitter.Settings;
+        renderer->SetBlendMode(settings.Additive ? Renderer::BlendMode::Additive : Renderer::BlendMode::Alpha);
+        const float progress = Clamp01(particle.Age / particle.LifeTime);
+        const auto frameAtProgress = [progress](int count, bool equalDuration, float offset = 0.0f)
+        {
+            const int span = equalDuration ? count : count - 1;
+            return static_cast<int>(std::clamp(progress * span + offset, 0.0f, static_cast<float>(count - 1)));
+        };
+        const auto textureIndex = settings.TextureSequence
+            ? static_cast<std::size_t>(frameAtProgress(static_cast<int>(emitter.Textures.size()), true))
+            : particle.TextureIndex;
+        const auto& texture = emitter.Textures[textureIndex];
+        m_Billboard->SetTexture(texture);
+        const int relativeFrame = settings.RandomAtlasFrame ? particle.AtlasFrame :
+            frameAtProgress(settings.FrameCount, settings.TextureSequence, particle.FrameOffset);
+        const int frame = settings.AtlasFrameStart + relativeFrame;
+        const float cellWidth = 1.0f / settings.AtlasColumns;
+        const float cellHeight = 1.0f / settings.AtlasRows;
+        const float paddingU = std::min(static_cast<float>(settings.AtlasPaddingPixels) / texture->GetWidth(), cellWidth * 0.499f);
+        const float paddingV = std::min(static_cast<float>(settings.AtlasPaddingPixels) / texture->GetHeight(), cellHeight * 0.499f);
+        m_Billboard->SetUV({(frame % settings.AtlasColumns) * cellWidth + paddingU,
+            (frame / settings.AtlasColumns) * cellHeight + paddingV},
+            {cellWidth - 2.0f * paddingU, cellHeight - 2.0f * paddingV});
+        const float scale = particle.StartScale + (particle.EndScale - particle.StartScale) * progress;
+        auto& transform = m_Billboard->GetTransform();
+        transform.SetPosition(particle.Position);
+        transform.SetScale({scale, scale, scale});
+        transform.SetRotation({0.0f, 0.0f, particle.Rotation});
+        m_Billboard->SetColor(Color::Lerp(particle.StartColor, particle.EndColor, progress));
+        m_Billboard->Draw();
+    }
+    context->OMSetBlendState(blend.Get(), factors, mask);
+    context->OMSetDepthStencilState(depth.Get(), stencil);
+    context->RSSetState(raster.Get());
+    auto* restoredSampler = sampler.Get();
+    context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &restoredSampler);
+}
+
+float ParticleManager::RandomFloat(float minValue, float maxValue)
+{
+    if (minValue > maxValue)
+    {
+        std::swap(minValue, maxValue);
+    }
+    std::uniform_real_distribution<float> distribution(minValue, maxValue);
+    return distribution(m_Random);
+}
+
+int ParticleManager::RandomInt(int minValue, int maxValue)
+{
+    if (minValue > maxValue)
+    {
+        std::swap(minValue, maxValue);
+    }
+    std::uniform_int_distribution<int> distribution(minValue, maxValue);
+    return distribution(m_Random);
+}
+
+Vector3 ParticleManager::GenerateVelocity(const ParticleEmitterSettings& settings)
+{
+    if (settings.VelocityDistribution == ParticleVelocityMode::AxisRange)
+    {
+        return Vector3(RandomFloat(settings.VelocityMin.x, settings.VelocityMax.x),
+                       RandomFloat(settings.VelocityMin.y, settings.VelocityMax.y),
+                       RandomFloat(settings.VelocityMin.z, settings.VelocityMax.z));
+    }
+
+    Vector3 direction;
+    for (;;)
+    {
+        direction = Vector3(RandomFloat(-1.0f, 1.0f), RandomFloat(-1.0f, 1.0f), RandomFloat(-1.0f, 1.0f));
+        if (direction.LengthSquared() > kEpsilon && direction.LengthSquared() <= 1.0f)
+        {
+            break;
+        }
+    }
+    if (settings.VelocityDistribution == ParticleVelocityMode::Hemisphere)
+    {
+        direction.y = std::abs(direction.y);
+    }
+    direction.Normalize();
+    const float speed = RandomFloat(settings.SpeedMin, settings.SpeedMax);
+    return direction * speed;
+}
+
+void ParticleManager::SpawnParticle(EmitterId emitterId)
+{
+    if (!IsValidEmitter(emitterId))
+    {
+        return;
+    }
+
+    Emitter& emitter = m_Emitters.at(emitterId);
+    if (emitter.AliveCount >= emitter.Settings.MaxParticles)
+    {
+        return;
+    }
+
+    const ParticleEmitterSettings& settings = emitter.Settings;
+    Particle particle;
+    particle.Position = emitter.Position;
+    particle.Velocity = GenerateVelocity(settings);
+    particle.LifeTime = std::max(RandomFloat(settings.LifeTimeMin, settings.LifeTimeMax), kEpsilon);
+    particle.StartScale = RandomFloat(settings.StartScaleMin, settings.StartScaleMax);
+    particle.EndScale = RandomFloat(settings.EndScaleMin, settings.EndScaleMax);
+    particle.StartColor = settings.StartColor;
+    particle.EndColor = settings.EndColor;
+    particle.Rotation = RandomFloat(settings.RotationMin, settings.RotationMax);
+    particle.RotationSpeed = RandomFloat(settings.RotationSpeedMin, settings.RotationSpeedMax);
+    particle.FrameOffset = RandomFloat(settings.FrameOffsetMin, settings.FrameOffsetMax);
+    if (settings.RandomAtlasFrame)
+    {
+        particle.AtlasFrame = RandomInt(0, settings.FrameCount - 1);
+    }
+    particle.TextureIndex = static_cast<std::size_t>(RandomInt(0, static_cast<int>(settings.TexturePaths.size()) - 1));
+    particle.Emitter = emitterId;
+    m_Particles.emplace_back(std::move(particle));
+    ++emitter.AliveCount;
+}
+
+bool ParticleManager::IsValidEmitter(EmitterId emitter) const
+{
+    const auto it = m_Emitters.find(emitter);
+    return it != m_Emitters.end() && it->second.Registered;
+}

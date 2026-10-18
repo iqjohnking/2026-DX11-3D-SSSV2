@@ -38,7 +38,9 @@ bool ResourceManager::ResolvePath(const std::string& path, std::string& normaliz
             {
                 // VS が指定した開発用素材を使う。未指定なら配布用の EXE/assets を使う。
                 std::wstring assetRoot(32768, L'\0');
-                const DWORD rootLength = GetEnvironmentVariableW(L"SSS_ASSET_ROOT", assetRoot.data(),
+                const DWORD rootLength = GetEnvironmentVariableW(
+                    L"SSS_ASSET_ROOT",
+                    assetRoot.data(),
                     static_cast<DWORD>(assetRoot.size()));
                 if (rootLength >= assetRoot.size())
                 {
@@ -76,8 +78,10 @@ std::shared_ptr<ResourceManager> ResourceManager::GetInstance()
     return instance;
 }
 
-std::shared_ptr<const Texture> ResourceManager::LoadTexture(const std::string& filePath,
-    std::string& error, TextureSamplingMode samplingMode)
+std::shared_ptr<const Texture> ResourceManager::LoadTexture(
+    const std::string& filePath,
+    std::string& error,
+    TextureSamplingMode samplingMode)
 {
     error.clear();
     std::string path;
@@ -85,7 +89,7 @@ std::shared_ptr<const Texture> ResourceManager::LoadTexture(const std::string& f
         return nullptr;
     // 色用とマスク用では GPU の形式が異なるため、同じファイルでも区別する。
     const std::string key = "file|" + path +
-        (samplingMode == TextureSamplingMode::ColorSRGB ? "|srgb" : "|raw");
+        ((samplingMode == TextureSamplingMode::ColorSRGB) ? "|srgb" : "|raw");
     if (const auto found = m_Textures.find(key); found != m_Textures.end())
         return found->second;
 
@@ -99,8 +103,10 @@ std::shared_ptr<const Texture> ResourceManager::LoadTexture(const std::string& f
     return texture;
 }
 
-std::shared_ptr<const Texture> ResourceManager::LoadModelTexture(const TextureSource& source,
-    const std::string& modelPath, std::string& error)
+std::shared_ptr<const Texture> ResourceManager::LoadModelTexture(
+    const TextureSource& source,
+    const std::string& modelPath,
+    std::string& error)
 {
     if (source.Type == TextureSource::Kind::ExternalFile)
         return LoadTexture(source.FilePath, error);
@@ -117,8 +123,11 @@ std::shared_ptr<const Texture> ResourceManager::LoadModelTexture(const TextureSo
     return texture;
 }
 
-std::shared_ptr<const Shader> ResourceManager::LoadShader(const std::string& vertexShaderPath,
-    const std::string& pixelShaderPath, std::string& error, bool skinned,
+std::shared_ptr<const Shader> ResourceManager::LoadShader(
+    const std::string& vertexShaderPath,
+    const std::string& pixelShaderPath,
+    std::string& error,
+    bool skinned,
     const std::string& geometryShaderPath)
 {
     error.clear();
@@ -139,7 +148,8 @@ std::shared_ptr<const Shader> ResourceManager::LoadShader(const std::string& ver
     return shader;
 }
 
-std::shared_ptr<const StaticModel> ResourceManager::LoadModel(const std::string& modelPath,
+std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
+    const std::string& modelPath,
     std::string& error)
 {
     error.clear();
@@ -201,8 +211,11 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
     return model;
 }
 
-std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(const std::string& modelPath,
-    const std::string& animationPath, std::string& error, const std::string& animationName)
+std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(
+    const std::string& modelPath,
+    const std::string& animationPath,
+    std::string& error,
+    const std::string& animationName)
 {
     error.clear();
     std::string modelFile, animationFile;

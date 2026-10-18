@@ -28,18 +28,26 @@ public:
 
     // 完成したテクスチャ・Shader は読み取り専用。SetGpu は共有資源を変更しない。
     // キャッシュがあれば再利用する。失敗時は nullptr と error を返し、登録しない。
-    std::shared_ptr<const Texture> LoadTexture(const std::string& filePath, std::string& error,
+    std::shared_ptr<const Texture> LoadTexture(
+        const std::string& filePath,
+        std::string& error,
         TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
-    std::shared_ptr<const Shader> LoadShader(const std::string& vertexShaderPath,
-        const std::string& pixelShaderPath, std::string& error, bool skinned = false,
+    std::shared_ptr<const Shader> LoadShader(
+        const std::string& vertexShaderPath,
+        const std::string& pixelShaderPath,
+        std::string& error,
+        bool skinned = false,
         const std::string& geometryShaderPath = {});
     // 完成した共有モデルは読み取り専用。Create で他の利用者の資源を書き換えない。
     // 静的モデルのノード変換は頂点へ焼き込む。物件の Transform は共有しない。
     std::shared_ptr<const StaticModel> LoadModel(const std::string& modelPath, std::string& error);
     std::shared_ptr<const SkinnedModel> LoadSkinnedModel(const std::string& modelPath, std::string& error);
     // チャンネル番号はモデルの骨格に依存するため、モデルと animation stack をキーに含める。
-    std::shared_ptr<const AnimationClip> LoadAnimationClip(const std::string& modelPath,
-        const std::string& animationPath, std::string& error, const std::string& animationName = {});
+    std::shared_ptr<const AnimationClip> LoadAnimationClip(
+        const std::string& modelPath,
+        const std::string& animationPath,
+        std::string& error,
+        const std::string& animationName = {});
 
     // WAV の CPU データだけを共有する。再生状態は SoundManager が持つ。
     std::shared_ptr<SoundData> LoadSound(const std::string& filePath, std::string& error);
@@ -50,8 +58,10 @@ public:
 
 private:
     ResourceManager() = default;
-    std::shared_ptr<const Texture> LoadModelTexture(const TextureSource& source,
-        const std::string& modelPath, std::string& error);
+    std::shared_ptr<const Texture> LoadModelTexture(
+        const TextureSource& source,
+        const std::string& modelPath,
+        std::string& error);
 
     std::unordered_map<std::string, std::shared_ptr<const Texture>> m_Textures;
     std::unordered_map<std::string, std::shared_ptr<const Shader>> m_Shaders;

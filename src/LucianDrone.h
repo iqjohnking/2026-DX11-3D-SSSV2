@@ -5,7 +5,7 @@
 #include "ModelAppearance.h"
 #include "Transform.h"
 
-class GameObjectCollection;
+class ObjectManager;
 class StaticModel;
 class Shader;
 
@@ -16,11 +16,11 @@ public:
     bool Initialize(std::string& error);
     void Update(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw, float deltaTime);
     // 未実装。生成した DroneProjectile の所有権を集合へ渡す。
-    void Fire(GameObjectCollection& objects);
+    void Fire(ObjectManager& objects);
     // 未実装。切替・射撃間隔・Program の冷却は Pod 自身が管理する。
     bool TryToggleContinuousFire();
-    bool TryFireProgram(GameObjectCollection& objects);
-    void UpdateShooting(GameObjectCollection& objects, float deltaTime);
+    bool TryFireProgram(ObjectManager& objects);
+    void UpdateShooting(ObjectManager& objects, float deltaTime);
     bool IsContinuousFireEnabled() const { return m_ContinuousFireEnabled; }
     void StopFiring() { m_ContinuousFireEnabled = false; }
     // 掴む位置の解算に使う。キャラクターの空中状態は Lucian 本体が管理する。

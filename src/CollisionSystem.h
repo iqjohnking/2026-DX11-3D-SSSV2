@@ -1,11 +1,12 @@
 ﻿#pragma once
 
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include "Collider.h"
 #include "StageCollisionData.h"
 
-class GameObjectCollection;
+class ObjectManager;
 class ObjectBase;
 
 // 最新の判定結果。所有権や物件ポインターを保存せず、Id と形状の写しを持つ。
@@ -24,11 +25,11 @@ struct CollisionPair
     bool NotifiedB = false;
 };
 
-// SceneBase ごとに Collider を自動収集し、判定と Enter / Stay / Exit を通知する。
+// 共用 ObjectManager の物件から Collider を収集し、Enter / Stay / Exit を通知する。
 class CollisionSystem final
 {
 public:
-    explicit CollisionSystem(GameObjectCollection& objects) : m_Objects(objects) {}
+    static std::shared_ptr<CollisionSystem> GetInstance();
     CollisionSystem(const CollisionSystem&) = delete;
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
@@ -37,11 +38,17 @@ public:
     StageCollisionData CollectStageCollision() const;
     bool RaycastStage(const Segment& segment, float& outHitT) const;
     // 通常の検索は Trigger も含む。移動用の検索では false を指定する。
-    std::vector<ObjectBase*> Overlap(const Collider& collider, const ObjectBase* ignored = nullptr,
-                                    bool includeTriggers = true) const;
+    std::vector<ObjectBase*> Overlap(
+        const Collider& collider,
+        const ObjectBase* ignored = nullptr,
+        bool includeTriggers = true) const;
     const std::vector<CollisionPair>& GetCollisionPairs() const { return m_Pairs; }
 
 private:
+    friend class Game;
+    // Game が走査と通知の外の切替境界で呼び、前の物件との接触履歴を捨てる。
+    void Clear();
+    explicit CollisionSystem(ObjectManager& objects) : m_Objects(objects) {}
     enum class EventType { Enter, Stay, Exit };
     struct Entry
     {
@@ -52,7 +59,7 @@ private:
     std::vector<Entry> CollectColliders() const;
     bool IsCurrentPairEnabled(const CollisionPair& pair) const;
     void Notify(CollisionPair& pair, EventType event);
-    GameObjectCollection& m_Objects;
+    ObjectManager& m_Objects;
     std::vector<CollisionPair> m_Pairs;
     bool m_Updating = false;
 };

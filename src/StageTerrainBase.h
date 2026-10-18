@@ -10,6 +10,7 @@
 
 class MeshBase;
 class Shader;
+class Texture;
 
 // 地形の共通描画資源と更新順序を持つ抽象基底。
 // 派生側が形状と衝突範囲を選び、接地・重力・移動の補正はキャラクター側が行う。
@@ -29,6 +30,8 @@ protected:
     // 派生地形が持つ CPU メッシュを参照する。移動では GPU バッファを作り直さない。
     virtual const MeshBase& GetMesh() const = 0;
     virtual void UpdateCollision() = 0;
+    // 原寸の変更時だけ描画モデルを再生成し、Transform の拡大率は維持する。
+    bool RebuildModel(const MeshBase& sourceMesh, std::string& error);
     // 地形は直立させ、正の拡大率と Yaw を描画・衝突で共用する。
     virtual void NormalizeTransform();
     Collider* GetTerrainCollider() { return FindCollider(m_TerrainColliderId); }
@@ -39,5 +42,6 @@ private:
     ColliderId m_TerrainColliderId;
     DirectX::SimpleMath::Color m_Color;
     StaticModel m_Model;
+    std::shared_ptr<const Texture> m_TerrainTexture;
     std::shared_ptr<const Shader> m_Shader;
 };

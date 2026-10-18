@@ -57,17 +57,27 @@ public:
 
     // 以後の提出に適用する。すでに提出した文字の書式は変更しない。
     HRESULT SetFont(const TextStyle& style);
-    HRESULT DrawString(const std::wstring& text, const DirectX::SimpleMath::Vector2& position,
-                       bool shadow = false);
-    HRESULT DrawStringUtf8(std::string_view text, const DirectX::SimpleMath::Vector2& position,
-                           bool shadow = false);
+    HRESULT DrawString(
+        const std::wstring& text,
+        const DirectX::SimpleMath::Vector2& position,
+        bool shadow = false);
+    HRESULT DrawStringUtf8(
+        std::string_view text,
+        const DirectX::SimpleMath::Vector2& position,
+        bool shadow = false);
     // 一行の文字を矩形内で縦中央に置き、はみ出す部分を切り取る。
-    HRESULT DrawStringInBox(const std::wstring& text, const DirectX::SimpleMath::Vector2& position,
-                            const DirectX::SimpleMath::Vector2& size, bool shadow = false);
+    HRESULT DrawStringInBox(
+        const std::wstring& text,
+        const DirectX::SimpleMath::Vector2& position,
+        const DirectX::SimpleMath::Vector2& size,
+        bool shadow = false);
     // 表示数は UTF-16 のコード単位。表示タイマーは各 UI / 会話側が持つ。
-    HRESULT DrawStringPartial(const std::wstring& text, const DirectX::SimpleMath::Vector2& position,
-                              size_t visibleCodeUnits, bool shadow = false,
-                              const std::vector<PartialTextStyle>& styles = {});
+    HRESULT DrawStringPartial(
+        const std::wstring& text,
+        const DirectX::SimpleMath::Vector2& position,
+        size_t visibleCodeUnits,
+        bool shadow = false,
+        const std::vector<PartialTextStyle>& styles = {});
 
 private:
     struct TextRequest
@@ -80,8 +90,10 @@ private:
         D2D1_DRAW_TEXT_OPTIONS Options = D2D1_DRAW_TEXT_OPTIONS_NONE;
     };
     HRESULT LoadFonts();
-    HRESULT CreateLayout(const std::wstring& text, const DirectX::SimpleMath::Vector2& size,
-                         Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout);
+    HRESULT CreateLayout(
+        const std::wstring& text,
+        const DirectX::SimpleMath::Vector2& size,
+        Microsoft::WRL::ComPtr<IDWriteTextLayout>& layout);
     HRESULT DrawRequest(const TextRequest& request);
 
     Microsoft::WRL::ComPtr<IDWriteFactory5> m_WriteFactory;

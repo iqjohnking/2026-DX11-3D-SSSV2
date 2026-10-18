@@ -13,18 +13,26 @@
 class MeshRenderer final
 {
 public:
-    bool Create(const std::vector<Vertex3D>& vertices, const std::vector<unsigned int>& indices,
-                std::string& error);
-    bool Create(const std::vector<SkinnedVertex3D>& vertices, const std::vector<unsigned int>& indices,
-                std::string& error);
+    bool Create(
+        const std::vector<Vertex3D>& vertices,
+        const std::vector<unsigned int>& indices,
+        std::string& error);
+    bool Create(
+        const std::vector<SkinnedVertex3D>& vertices,
+        const std::vector<unsigned int>& indices,
+        std::string& error);
     void Draw() const;
     // 材質とデバッグ法線を描かず、現在の Shader で幾何だけを提出する。
     void DrawGeometry() const;
     bool IsValid() const { return m_VertexBuffer && m_IndexBuffer && m_IndexCount != 0; }
 
 private:
-    bool CreateBuffers(const void* vertices, std::size_t vertexCount, UINT stride,
-                       const std::vector<unsigned int>& indices, std::string& error);
+    bool CreateBuffers(
+        const void* vertices,
+        std::size_t vertexCount,
+        UINT stride,
+        const std::vector<unsigned int>& indices,
+        std::string& error);
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_IndexBuffer;
     UINT m_IndexCount = 0;

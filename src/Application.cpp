@@ -42,8 +42,10 @@ int Application::Run(HINSTANCE instance, int showCommand)
     // このゲームでは文字を入力しないため、ウィンドウの IME を無効にする。
     ImmAssociateContextEx(m_Window, nullptr, 0);
     RECT client{};
-    if (!GetClientRect(m_Window, &client) || FAILED(m_Game->Initialize(m_Window,
-        static_cast<UINT>(client.right - client.left), static_cast<UINT>(client.bottom - client.top))))
+    if (!GetClientRect(m_Window, &client) || FAILED(m_Game->Initialize(
+        m_Window,
+        static_cast<UINT>(client.right - client.left),
+        static_cast<UINT>(client.bottom - client.top))))
     {
         MessageBoxW(m_Window, L"ゲームの初期化に失敗しました。", kWindowTitle, MB_OK | MB_ICONERROR);
         m_Game->Shutdown();
@@ -53,7 +55,7 @@ int Application::Run(HINSTANCE instance, int showCommand)
     }
 
     // 起動時に最大化を指定されても、固定サイズの通常ウィンドウで表示する。
-    ShowWindow(m_Window, showCommand == SW_SHOWMINIMIZED ? SW_SHOWMINIMIZED : SW_SHOWNORMAL);
+    ShowWindow(m_Window, (showCommand == SW_SHOWMINIMIZED) ? SW_SHOWMINIMIZED : SW_SHOWNORMAL);
     const int exitCode = MainLoop();
     UpdateMouseCapture(false);
     m_Game->Shutdown();
@@ -84,9 +86,19 @@ HWND Application::CreateAppWindow(HINSTANCE instance)
         UnregisterClassW(kWindowClass, instance);
         return nullptr;
     }
-    HWND window = CreateWindowExW(0, kWindowClass, kWindowTitle, kWindowStyle,
-        CW_USEDEFAULT, CW_USEDEFAULT, rectangle.right - rectangle.left, rectangle.bottom - rectangle.top,
-        nullptr, nullptr, instance, this);
+    HWND window = CreateWindowExW(
+        0,
+        kWindowClass,
+        kWindowTitle,
+        kWindowStyle,
+        CW_USEDEFAULT,
+        CW_USEDEFAULT,
+        rectangle.right - rectangle.left,
+        rectangle.bottom - rectangle.top,
+        nullptr,
+        nullptr,
+        instance,
+        this);
     if (!window)
         UnregisterClassW(kWindowClass, instance);
     return window;
@@ -168,7 +180,13 @@ void Application::UpdateWindowForDpi(const RECT& suggested)
     }
     const int width = m_Fullscreen ? kFullscreenWidth : rectangle.right - rectangle.left;
     const int height = m_Fullscreen ? kFullscreenHeight : rectangle.bottom - rectangle.top;
-    if (!SetWindowPos(m_Window, nullptr, suggested.left, suggested.top, width, height,
+    if (!SetWindowPos(
+        m_Window,
+        nullptr,
+        suggested.left,
+        suggested.top,
+        width,
+        height,
         SWP_NOZORDER | SWP_NOACTIVATE))
         ReportFailure(L"ウィンドウサイズの更新に失敗しました。");
     m_ResetFrameClock = true;
@@ -218,6 +236,9 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
         m_ResetFrameClock = true;
         break;
     case WM_SYSCOMMAND:
+        // Alt によるメニューモードへの移行を防ぎ、ゲームの更新を継続する。
+        if ((wParam & 0xfff0) == SC_KEYMENU)
+            return 0;
         if ((wParam & 0xfff0) == SC_SIZE || (wParam & 0xfff0) == SC_MAXIMIZE)
             return 0;
         break;
@@ -252,7 +273,10 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
             UpdateMouseCapture(false);
             m_ConfirmingClose = true;
             m_InputManager->SetActive(false);
-            const int result = MessageBoxW(m_Window, L"ゲームを終了しますか？", kWindowTitle,
+            const int result = MessageBoxW(
+                m_Window,
+                L"ゲームを終了しますか？",
+                kWindowTitle,
                 MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
             m_ConfirmingClose = false;
             m_InputManager->SetActive(GetForegroundWindow() == m_Window);

@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <optional>
 #include "CollisionGeometry.h"
 #include "StageCollisionData.h"
 
@@ -18,22 +19,53 @@ public:
     const Settings& GetSettings() const { return m_Settings; }
     bool SetSettings(const Settings& settings);
     void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
-    void Update(Transform& transform, const StageCollisionData& collision,
-        const Vector3& horizontalDisplacement, bool jumpRequested, float deltaTime);
+    // 動作を中断しても、ジャンプと落下の上下速度は保持する。
+    void StopHorizontalMovement()
+    {
+        m_Velocity.x = 0.0f;
+        m_Velocity.z = 0.0f;
+        m_SlopeSlideVelocity = Vector3::Zero;
+    }
+    // 水平速度はワールド単位/秒。上下速度はジャンプと重力で更新する。
+    // allowLedgeFall は動作側が指定する。false でも空中移動やジャンプは止めない。
+    void Update(
+        Transform& transform,
+        const StageCollisionData& collision,
+        const Vector3& horizontalVelocity,
+        bool jumpRequested,
+        float deltaTime,
+        std::optional<float> airJumpVelocity = std::nullopt,
+        bool allowLedgeFall = true);
+    // 外力は入力速度より優先し、時間とともに減衰する。上向き速度は開始時に一度だけ適用する。
+    void StartKnockback(const Vector3& velocity, float seconds);
+    bool IsKnockbackActive() const { return m_KnockbackRemaining > 0.0f; }
     bool IsGrounded() const { return m_IsGrounded; }
     bool DidLandThisFrame() const { return m_LandedThisFrame; }
     bool DidJumpThisFrame() const { return m_JumpedThisFrame; }
-    float GetVerticalVelocity() const { return m_VerticalVelocity; }
+    bool DidDoubleJumpThisFrame() const { return m_DoubleJumpedThisFrame; }
+    // 移動前の足元。二段ジャンプの演出を、その場に残すために使う。
+    const Vector3& GetJumpStartPosition() const { return m_JumpStartPosition; }
+    // 衝突で制限された動作・重力・斜面滑りの速度。接地補正の位置差は含めない。
+    Vector3 GetVelocity() const { return m_Velocity + m_SlopeSlideVelocity; }
+    float GetVerticalVelocity() const { return m_Velocity.y; }
     const BoundingCapsule& GetCapsule() const { return m_Capsule; }
 
 private:
     struct MovementStep;
     Settings m_Settings{};
+    Vector3 m_KnockbackVelocity{};
+    float m_KnockbackSeconds = 0.0f;
+    float m_KnockbackRemaining = 0.0f;
+    bool m_KnockbackLaunchPending = false;
     BoundingBoxAABB m_LocalBounds{{-0.3f, 0.0f, -0.3f}, {0.3f, 1.8f, 0.3f}};
     BoundingCapsule m_Capsule{};
-    float m_VerticalVelocity = 0.0f;
+    Vector3 m_Velocity{};
+    // 斜面による速度は毎ステップ再計算し、落下速度へ累積しない。
+    Vector3 m_SlopeSlideVelocity{};
     bool m_IsGrounded = false;
     bool m_LandedThisFrame = false;
     bool m_JumpedThisFrame = false;
+    bool m_DoubleJumpedThisFrame = false;
+    Vector3 m_JumpStartPosition{};
     bool m_HasPhysicsFrame = false;
 };

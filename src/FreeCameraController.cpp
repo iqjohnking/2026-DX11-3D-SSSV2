@@ -13,7 +13,8 @@ void FreeCameraController::ResetFromCamera(const Camera& camera)
     if (direction.LengthSquared() < 1.0e-6f) direction = Vector3::UnitZ;
     direction.Normalize();
     m_Yaw = std::atan2(direction.x, direction.z);
-    m_Pitch = std::clamp(std::asin(std::clamp(direction.y, -1.0f, 1.0f)),
+    m_Pitch = std::clamp(
+        std::asin(std::clamp(direction.y, -1.0f, 1.0f)),
         DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
         DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
 }
@@ -29,8 +30,10 @@ bool FreeCameraController::SetSettings(const FreeCameraControllerSettings& setti
         settings.MinPitchDegrees > settings.MaxPitchDegrees)
         return false;
     m_Settings = settings;
-    m_Pitch = std::clamp(m_Pitch, DirectX::XMConvertToRadians(settings.MinPitchDegrees),
-                        DirectX::XMConvertToRadians(settings.MaxPitchDegrees));
+    m_Pitch = std::clamp(
+        m_Pitch,
+        DirectX::XMConvertToRadians(settings.MinPitchDegrees),
+        DirectX::XMConvertToRadians(settings.MaxPitchDegrees));
     return true;
 }
 
@@ -39,7 +42,9 @@ bool FreeCameraController::SetAngles(float yawDegrees, float pitchDegrees)
     if (!std::isfinite(yawDegrees) || !std::isfinite(pitchDegrees)) return false;
     m_Yaw = std::remainder(DirectX::XMConvertToRadians(yawDegrees), DirectX::XM_2PI);
     m_Pitch = DirectX::XMConvertToRadians(std::clamp(
-        pitchDegrees, m_Settings.MinPitchDegrees, m_Settings.MaxPitchDegrees));
+        pitchDegrees,
+        m_Settings.MinPitchDegrees,
+        m_Settings.MaxPitchDegrees));
     return true;
 }
 
@@ -67,8 +72,10 @@ void FreeCameraController::Update(Camera& camera, float deltaTime)
     m_Yaw += m_Settings.InvertX ? -yawDelta : yawDelta;
     m_Pitch += m_Settings.InvertY ? -pitchDelta : pitchDelta;
     m_Yaw = std::remainder(m_Yaw, DirectX::XM_2PI);
-    m_Pitch = std::clamp(m_Pitch, DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
-                        DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
+    m_Pitch = std::clamp(
+        m_Pitch,
+        DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
+        DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
 
     const Vector3 viewForward = GetViewDirection();
     Vector3 flatForward(viewForward.x, 0.0f, viewForward.z);

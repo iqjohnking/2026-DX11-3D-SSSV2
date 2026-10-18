@@ -7,7 +7,7 @@
 #include <utility>
 #include <d3dcompiler.h>
 #include "Camera.h"
-#include "GameObjectCollection.h"
+#include "ObjectManager.h"
 #include "Renderer.h"
 #include "ResourceManager.h"
 #include "SceneLightingSettings.h"
@@ -168,8 +168,11 @@ bool ShadowMapPass::SetSettings(Renderer& renderer, const ShadowSettings& settin
     return true;
 }
 
-void ShadowMapPass::Render(Renderer& renderer, const Camera& camera, const DirectionalLightSettings& light,
-                           GameObjectCollection& objects)
+void ShadowMapPass::Render(
+    Renderer& renderer,
+    const Camera& camera,
+    const DirectionalLightSettings& light,
+    ObjectManager& objects)
 {
     m_Ready = false;
     auto* context = renderer.GetContext();
@@ -230,7 +233,7 @@ void ShadowMapPass::BindForLighting(Renderer& renderer) const
     data.SplitDepths = m_Cascades.SplitDepths;
     data.CameraDepthPlane = m_Cascades.CameraDepthPlane;
     data.Parameters = {1.0f / GetResolution(), 1.0f / GetResolution(), m_Settings.DepthBias,
-                       m_Ready && m_Settings.Enabled ? m_Settings.Strength : 0.0f};
+                       (m_Ready && m_Settings.Enabled) ? m_Settings.Strength : 0.0f};
     data.CascadeParameters = {m_Cascades.NearDepth, static_cast<float>(m_Settings.PcfRadius), m_Settings.ForcedShadowNdotLThreshold, 0.0f};
     const NormalBiasBufferData normal{{m_Cascades.WorldTexelSizes[0], m_Cascades.WorldTexelSizes[1], m_Cascades.WorldTexelSizes[2]}, m_Settings.NormalOffsetScale};
     context->UpdateSubresource(m_ShadowBuffer.Get(), 0, nullptr, &data, 0, 0);
@@ -268,8 +271,11 @@ ShadowMapPass::CascadeData ShadowMapPass::BuildCascades(const Camera& camera, co
     const float farDepth = std::max(cascades.NearDepth + 0.01f, std::min(camera.GetFarPlane(), settings.MaxDistance));
     const float range = farDepth - cascades.NearDepth;
     cascades.SplitDepths =
-        Vector4(cascades.NearDepth + range * settings.FirstSplitFraction,
-                cascades.NearDepth + range * settings.SecondSplitFraction, farDepth, settings.CascadeBlendFraction);
+        Vector4(
+            cascades.NearDepth + range * settings.FirstSplitFraction,
+            cascades.NearDepth + range * settings.SecondSplitFraction,
+            farDepth,
+            settings.CascadeBlendFraction);
     const std::array<float, kCascadeCount> splits{cascades.SplitDepths.x, cascades.SplitDepths.y,
                                                  cascades.SplitDepths.z};
 
@@ -286,7 +292,7 @@ ShadowMapPass::CascadeData ShadowMapPass::BuildCascades(const Camera& camera, co
         direction = Vector3(0.0f, -1.0f, 0.0f);
     }
     direction.Normalize();
-    const Vector3 lightUp = std::abs(direction.Dot(Vector3::Up)) > 0.95f ? Vector3::Right : Vector3::Up;
+    const Vector3 lightUp = (std::abs(direction.Dot(Vector3::Up)) > 0.95f) ? Vector3::Right : Vector3::Up;
     const Matrix lightRotation = DirectX::XMMatrixLookAtLH(Vector3::Zero, direction, lightUp);
     const Matrix inverseLightRotation = lightRotation.Invert();
     const float resolution = static_cast<float>(GetResolution());
@@ -296,7 +302,7 @@ ShadowMapPass::CascadeData ShadowMapPass::BuildCascades(const Camera& camera, co
         float nearDepth = cascades.NearDepth;
         if (cascade > 0)
         {
-            const float previousNear = cascade > 1 ? splits[cascade - 2] : cascades.NearDepth;
+            const float previousNear = (cascade > 1) ? splits[cascade - 2] : cascades.NearDepth;
             // 前段との混合区間を次段の投影範囲にも含める。
             nearDepth = splits[cascade - 1] - (splits[cascade - 1] - previousNear) * settings.CascadeBlendFraction;
         }
@@ -320,8 +326,11 @@ ShadowMapPass::CascadeData ShadowMapPass::BuildCascades(const Camera& camera, co
         const Vector3 snappedCenter = Vector3::Transform(lightCenter, inverseLightRotation);
         const Vector3 lightPosition = snappedCenter - direction * (radius + settings.CasterMargin);
         cascades.Views[cascade] = DirectX::XMMatrixLookAtLH(lightPosition, snappedCenter, lightUp);
-        cascades.Projections[cascade] = DirectX::XMMatrixOrthographicLH(2.0f * radius, 2.0f * radius, 0.1f,
-                                                                      2.0f * (radius + settings.CasterMargin));
+        cascades.Projections[cascade] = DirectX::XMMatrixOrthographicLH(
+            2.0f * radius,
+            2.0f * radius,
+            0.1f,
+            2.0f * (radius + settings.CasterMargin));
     }
     return cascades;
 }

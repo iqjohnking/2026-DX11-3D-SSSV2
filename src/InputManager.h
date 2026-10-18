@@ -103,9 +103,13 @@ private:
         Microsoft::WRL::ComPtr<InputAPI::IGameInputDevice> Device;
         bool Connected;
     };
-    static void CALLBACK DeviceChanged(InputAPI::GameInputCallbackToken token, void* context,
-        InputAPI::IGameInputDevice* device, std::uint64_t timestamp,
-        InputAPI::GameInputDeviceStatus current, InputAPI::GameInputDeviceStatus previous);
+    static void CALLBACK DeviceChanged(
+        InputAPI::GameInputCallbackToken token,
+        void* context,
+        InputAPI::IGameInputDevice* device,
+        std::uint64_t timestamp,
+        InputAPI::GameInputDeviceStatus current,
+        InputAPI::GameInputDeviceStatus previous);
     void ApplyDeviceChanges();
     void ReadKeyboard();
     void ReadMouse();

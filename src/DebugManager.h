@@ -10,7 +10,7 @@
 class Camera;
 class Renderer;
 class ShadowMapPass;
-class GameObjectCollection;
+class ObjectManager;
 
 // すべて CPU 側の計測値。GPU の実行時間は含まない。
 struct FramePerformance
@@ -34,8 +34,13 @@ public:
     bool Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context);
     bool ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     void BeginFrame();
-    void Draw(UINT width, UINT height, const std::string& adapterName, const char* sceneName,
-              ShadowMapPass& shadowPass, Renderer& renderer);
+    void Draw(
+        UINT width,
+        UINT height,
+        const std::string& adapterName,
+        const char* sceneName,
+        ShadowMapPass& shadowPass,
+        Renderer& renderer);
     void SetPerformance(const FramePerformance& performance);
     void ToggleVisible();
     bool IsVisible() const { return m_Initialized && m_Visible; }
@@ -44,7 +49,8 @@ public:
     void CycleDebugView();
     bool IsNormalDebugEnabled() const { return m_Initialized && m_ViewMode == ViewMode::Normals; }
     float GetNormalDebugLength() const { return m_NormalDebugLength; }
-    void DrawColliders(const GameObjectCollection& objects, const Camera& camera, UINT width, UINT height);
+    void DrawColliders(const ObjectManager& objects, const Camera& camera, UINT width, UINT height);
+    void ClearObjectSelection() { m_SelectedObjectId = 0; }
     void Shutdown();
 
 private:

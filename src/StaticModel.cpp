@@ -6,8 +6,10 @@
 #include "Renderer.h"
 #include "ModelAppearance.h"
 
-bool StaticModel::Create(const ModelData& source,
-    const std::vector<std::shared_ptr<const Texture>>& textures, std::string& error)
+bool StaticModel::Create(
+    const ModelData& source,
+    const std::vector<std::shared_ptr<const Texture>>& textures,
+    std::string& error)
 {
     error.clear();
     ID3D11Device* device = Renderer::GetInstance()->GetDevice();
@@ -66,8 +68,11 @@ bool StaticModel::Create(const ModelData& source,
     *this = std::move(next);
     return true;
 }
-void StaticModel::Draw(const DirectX::SimpleMath::Matrix& world, const InstanceOverride& instanceOverride,
-    const std::vector<std::shared_ptr<const Texture>>& textureOverrides, bool useTextureColor) const
+void StaticModel::Draw(
+    const DirectX::SimpleMath::Matrix& world,
+    const InstanceOverride& instanceOverride,
+    const std::vector<std::shared_ptr<const Texture>>& textureOverrides,
+    bool useTextureColor) const
 {
     const auto renderer = Renderer::GetInstance();
     ID3D11DeviceContext* context = renderer->GetContext();
@@ -79,15 +84,17 @@ void StaticModel::Draw(const DirectX::SimpleMath::Matrix& world, const InstanceO
     for (const auto& mesh : m_Meshes)
     {
         const auto& material = m_Materials[mesh.MaterialIndex];
-        const auto textureOverride = mesh.MaterialIndex < textureOverrides.size()
+        const auto textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         material.SetGpu(m_MaterialBuffer.Get(), textureOverride, useTextureColor);
         mesh.Renderer.Draw();
     }
 }
 
-void StaticModel::Draw(const DirectX::SimpleMath::Matrix& world,
-    const ModelAppearance& appearance, bool useTextureColor) const
+void StaticModel::Draw(
+    const DirectX::SimpleMath::Matrix& world,
+    const ModelAppearance& appearance,
+    bool useTextureColor) const
 {
     Draw(world, appearance.Parameters, appearance.GetTextureOverrides(), useTextureColor);
     const auto renderer = Renderer::GetInstance();
@@ -103,7 +110,7 @@ void StaticModel::Draw(const DirectX::SimpleMath::Matrix& world,
     const auto& textureOverrides = appearance.GetTextureOverrides();
     for (const auto& mesh : m_Meshes)
     {
-        const auto textureOverride = mesh.MaterialIndex < textureOverrides.size()
+        const auto textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         m_Materials[mesh.MaterialIndex].SetGpu(m_MaterialBuffer.Get(), textureOverride, useTextureColor);
         // 外輪郭には F2 の法線を重ねない。

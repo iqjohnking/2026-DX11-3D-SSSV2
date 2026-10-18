@@ -51,8 +51,11 @@ public:
     // 場面設定を変更せず、今回のマスクを渡す。顔 SDF は初期状態へ戻す。
     // Lucian はこの後に Head の姿勢と SDF 画像を別途設定する。
     void BindToonForDraw(const Texture* areaMask = nullptr);
-    void SetFaceSDF(const DirectX::SimpleMath::Vector3& forward,
-        const DirectX::SimpleMath::Vector3& right, const DirectX::SimpleMath::Vector3& up, bool enabled);
+    void SetFaceSDF(
+        const DirectX::SimpleMath::Vector3& forward,
+        const DirectX::SimpleMath::Vector3& right,
+        const DirectX::SimpleMath::Vector3& up,
+        bool enabled);
     void BindAlphaDither(const AlphaDitherParams& params);
     void BindAlphaDitherWithoutFarFade();
     void SetDepthMode(DepthMode mode);

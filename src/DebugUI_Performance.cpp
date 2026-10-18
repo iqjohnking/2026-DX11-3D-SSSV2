@@ -2,9 +2,15 @@
 
 #include <imgui.h>
 
-void DebugUI_Performance::Draw(const FramePerformance& performance, float fps, DebugManager::ViewMode& viewMode,
-                               float& normalLength, UINT width, UINT height, const std::string& adapterName,
-                               bool canSaveSettings)
+void DebugUI_Performance::Draw(
+    const FramePerformance& performance,
+    float fps,
+    DebugManager::ViewMode& viewMode,
+    float& normalLength,
+    UINT width,
+    UINT height,
+    const std::string& adapterName,
+    bool canSaveSettings)
 {
     ImGui::SetNextWindowPos(ImVec2(12.0f, 12.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(480.0f, 300.0f), ImGuiCond_FirstUseEver);

@@ -1,7 +1,7 @@
 ﻿#include "DebugUI_Camera.h"
 
 #include <imgui.h>
-#include "SceneBase.h"
+#include "CameraManager.h"
 #include "GameplayCameraController.h"
 #include "FreeCameraController.h"
 
@@ -114,21 +114,21 @@ namespace
     }
 }
 
-void DebugUI_Camera::Draw(SceneBase* scene)
+void DebugUI_Camera::Draw(CameraManager* manager)
 {
     ImGui::SetNextWindowPos(ImVec2(940.0f, 12.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(330.0f, 650.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Camera (F3)", nullptr, ImGuiWindowFlags_NoSavedSettings))
     {
-        if (!scene)
+        if (!manager)
         {
             ImGui::TextDisabled("No active scene.");
         }
         else
         {
             ImGui::PushItemWidth(-135.0f);
-            Camera& camera = scene->GetCamera();
-            auto* controller = scene->GetCameraController();
+            Camera& camera = manager->GetCamera();
+            auto* controller = manager->GetCameraController();
             auto* gameplay = dynamic_cast<GameplayCameraController*>(controller);
             auto* free = dynamic_cast<FreeCameraController*>(controller);
             ImGui::Text("Controller: %s", gameplay ? "Gameplay" : free ? "Free / Debug" : "Fixed");

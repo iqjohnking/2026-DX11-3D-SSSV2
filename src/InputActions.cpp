@@ -41,15 +41,18 @@ namespace
         return {down, down ? !input.IsMouseButtonPressed(button) : input.IsMouseButtonReleased(button)};
     }
 
-    ButtonSample ReadModifier(const InputManager& input, std::uint8_t generic,
-        std::uint8_t left, std::uint8_t right)
+    ButtonSample ReadModifier(
+        const InputManager& input,
+        std::uint8_t generic,
+        std::uint8_t left,
+        std::uint8_t right)
     {
         return AnyOf(ReadKey(input, generic), AnyOf(ReadKey(input, left), ReadKey(input, right)));
     }
 
     float ApplyDeadZone(float value)
     {
-        return std::abs(value) < kStickDeadZone ? 0.0f : value;
+        return (std::abs(value) < kStickDeadZone) ? 0.0f : value;
     }
 }
 
@@ -123,11 +126,15 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     move.Value = Vector3(horizontal, 0.0f, forward);
     // 自由相機は従来の Q/E 昇降を保つ。プレイヤーとの使い分けは利用側が決める。
     auto& cameraMove = m_States[static_cast<std::size_t>(InputAction::CameraMove)];
-    cameraMove.Value = Vector3(horizontal,
-        static_cast<float>(key('Q').Down) - static_cast<float>(key('E').Down), forward);
+    cameraMove.Value = Vector3(
+        horizontal,
+        static_cast<float>(key('Q').Down) - static_cast<float>(key('E').Down),
+        forward);
     auto& look = m_States[static_cast<std::size_t>(InputAction::CameraLook)];
-    look.Value = Vector3(static_cast<float>(key('L').Down) - static_cast<float>(key('J').Down),
-        static_cast<float>(key('I').Down) - static_cast<float>(key('K').Down), 0.0f);
+    look.Value = Vector3(
+        static_cast<float>(key('L').Down) - static_cast<float>(key('J').Down),
+        static_cast<float>(key('I').Down) - static_cast<float>(key('K').Down),
+        0.0f);
     const auto& mouse = input.GetMouse();
     const Vector3 mouseDelta = captureMouse ? Vector3::Zero :
         Vector3(static_cast<float>(mouse.DeltaX), -static_cast<float>(mouse.DeltaY), 0.0f);
@@ -143,12 +150,18 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
         if ((state.Kind & InputAPI::GameInputKindGamepad) == 0)
             continue;
         const auto& gamepad = state.Gamepad;
-        move.GamepadValue = Vector3(ApplyDeadZone(gamepad.leftThumbstickX), 0.0f,
+        move.GamepadValue = Vector3(
+            ApplyDeadZone(gamepad.leftThumbstickX),
+            0.0f,
             ApplyDeadZone(gamepad.leftThumbstickY));
-        cameraMove.GamepadValue = Vector3(move.GamepadValue.x,
-            gamepad.rightTrigger - gamepad.leftTrigger, move.GamepadValue.z);
-        look.GamepadValue = Vector3(ApplyDeadZone(gamepad.rightThumbstickX),
-            ApplyDeadZone(gamepad.rightThumbstickY), 0.0f);
+        cameraMove.GamepadValue = Vector3(
+            move.GamepadValue.x,
+            gamepad.rightTrigger - gamepad.leftTrigger,
+            move.GamepadValue.z);
+        look.GamepadValue = Vector3(
+            ApplyDeadZone(gamepad.rightThumbstickX),
+            ApplyDeadZone(gamepad.rightThumbstickY),
+            0.0f);
         trigger = {gamepad.rightTrigger >= kTriggerThreshold,
             state.PreviousGamepad.rightTrigger >= kTriggerThreshold};
         break;
@@ -176,8 +189,10 @@ Vector3 InputActions::GetValue(InputAction action, bool includeGamepad) const
 {
     const auto& state = m_States.at(static_cast<std::size_t>(action));
     if (state.IsButton)
-        return Vector3(state.Value.x != 0.0f || (includeGamepad && state.GamepadValue.x != 0.0f) ? 1.0f : 0.0f,
-            0.0f, 0.0f);
+        return Vector3(
+            (state.Value.x != 0.0f || (includeGamepad && state.GamepadValue.x != 0.0f)) ? 1.0f : 0.0f,
+            0.0f,
+            0.0f);
     Vector3 value = state.Value + (includeGamepad ? state.GamepadValue : Vector3::Zero);
     if (action == InputAction::Move && value.LengthSquared() > 1.0f)
         value.Normalize();
