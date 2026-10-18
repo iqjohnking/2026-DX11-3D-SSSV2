@@ -23,8 +23,6 @@ public:
     // 継続して観察する利用側は、この共有参照から weak_ptr を作る。
     std::shared_ptr<ObjectBase> FindSharedObject(std::uint64_t id) const;
     std::span<const std::shared_ptr<ObjectBase>> GetObjects() const { return m_Objects; }
-    // Game が走査と通知の外で呼び、外部の共有参照が残る物件も無効にする。
-    void Clear();
     void Update(float deltaTime);
     void Draw(RenderLayer layer, const Camera& camera);
     void DrawShadow();
@@ -32,6 +30,8 @@ public:
 private:
     friend class Game;
     ObjectManager() = default;
+    // Game が走査と通知の外で呼び、外部の共有参照が残る物件も無効にする。
+    void Clear();
     void BeginFrame();
     void EndFrame();
 

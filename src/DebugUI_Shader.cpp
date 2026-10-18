@@ -22,7 +22,9 @@ namespace
 
     void DrawToonArea(ToonAreaSettings& settings, bool drawMinLight, float maxSmoothness)
     {
-        ImGui::ColorEdit3("Shadow color (linear)", &settings.ShadowColor.x,
+        ImGui::ColorEdit3(
+            "Shadow color (linear)",
+            &settings.ShadowColor.x,
             ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
         ImGui::SliderFloat("Shadow threshold", &settings.ShadowThreshold, 0.0f, 1.0f);
         ImGui::SliderFloat("Shadow smoothness", &settings.ShadowSmoothness, 0.0f, maxSmoothness);
@@ -39,31 +41,59 @@ namespace
         }
 
         auto& params = character->GetAlphaDitherParams();
-        ImGui::DragFloat("Near fade end", &params.NearFadeEnd, 0.05f, 0.0f,
-            params.NearFadeStart, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::DragFloat("Near fade start", &params.NearFadeStart, 0.05f,
-            params.NearFadeEnd, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::DragFloat("Far fade start", &params.FarFadeStart, 0.25f, 0.0f,
-            params.FarFadeEnd, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::DragFloat("Far fade end", &params.FarFadeEnd, 0.25f,
-            params.FarFadeStart, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::DragFloat(
+            "Near fade end",
+            &params.NearFadeEnd,
+            0.05f,
+            0.0f,
+            params.NearFadeStart,
+            "%.2f",
+            ImGuiSliderFlags_AlwaysClamp);
+        ImGui::DragFloat(
+            "Near fade start",
+            &params.NearFadeStart,
+            0.05f,
+            params.NearFadeEnd,
+            100.0f,
+            "%.2f",
+            ImGuiSliderFlags_AlwaysClamp);
+        ImGui::DragFloat(
+            "Far fade start",
+            &params.FarFadeStart,
+            0.25f,
+            0.0f,
+            params.FarFadeEnd,
+            "%.2f",
+            ImGuiSliderFlags_AlwaysClamp);
+        ImGui::DragFloat(
+            "Far fade end",
+            &params.FarFadeEnd,
+            0.25f,
+            params.FarFadeStart,
+            1000.0f,
+            "%.2f",
+            ImGuiSliderFlags_AlwaysClamp);
         ImGui::SliderFloat("Dither pattern size", &params.DitherPatternSize, 1.0f, 32.0f, "%.1f");
     }
 
-    void DrawSceneSettingsActions(SceneBase& scene)
+    void DrawSceneSettingsActions(SceneBase& scene, LucianCharacter* lucian)
     {
         static std::string message;
         if (ImGui::Button("Save Scene Settings"))
-            RenderingSettings::SaveSceneSettings(scene, message);
+            RenderingSettings::SaveSceneSettings(scene, message, lucian);
         ImGui::SameLine();
         if (ImGui::Button("Reload Saved"))
-            RenderingSettings::LoadSceneSettings(scene, message);
+            RenderingSettings::LoadSceneSettings(scene, message, lucian);
         ImGui::SameLine();
         if (ImGui::Button("Restore Defaults"))
         {
-            RenderingSettings::ResetSceneSettings(scene);
+            RenderingSettings::ResetSceneSettings(scene, lucian);
             message = "Restored scene rendering defaults. Save to keep them.";
         }
+        if (lucian)
+            ImGui::TextDisabled("Includes the Lucian selected in Objects (F3).");
+        else
+            ImGui::TextDisabled("Scene only. Select Lucian in Objects (F3) to include its shader settings.");
         if (!message.empty())
             ImGui::TextWrapped("%s", message.c_str());
         ImGui::TextDisabled("config/rendering.json (next to executable)");
@@ -93,13 +123,13 @@ void DebugUI_Shader::Draw(SceneBase* scene, std::uint64_t selectedObjectId)
         return;
     }
 
-    DrawSceneSettingsActions(*scene);
-    ImGui::Separator();
-
     ObjectBase* selectedObject = ObjectManager::GetInstance()->FindObject(selectedObjectId);
     if (selectedObject && selectedObject->IsDestroyRequested())
         selectedObject = nullptr;
     auto* lucian = dynamic_cast<LucianCharacter*>(selectedObject);
+
+    DrawSceneSettingsActions(*scene, lucian);
+    ImGui::Separator();
 
     switch (static_cast<ParameterSet>(selectedParameterSet))
     {

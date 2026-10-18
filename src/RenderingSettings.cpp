@@ -6,7 +6,6 @@
 #include <stdexcept>
 #include <string>
 
-#include "ObjectManager.h"
 #include "JsonFile.h"
 #include "LucianCharacter.h"
 #include "ResourceManager.h"
@@ -45,7 +44,7 @@ namespace
         {
             if (!shadow.contains(key)) continue;
             const auto& value = shadow.at(key);
-            const double maximum = std::string(key) == "quality" ? 2.0 : 3.0;
+            const double maximum = (std::string(key) == "quality") ? 2.0 : 3.0;
             if (!value.is_number_integer() || value.get<double>() < 0.0 || value.get<double>() > maximum)
                 throw std::runtime_error("Shadow quality and PCF radius must be valid integers.");
         }
@@ -98,8 +97,10 @@ namespace
         return value.get<bool>();
     }
 
-    DirectX::SimpleMath::Color ReadColor(const Json& object, const char* key,
-                                         const DirectX::SimpleMath::Color& defaultValue)
+    DirectX::SimpleMath::Color ReadColor(
+        const Json& object,
+        const char* key,
+        const DirectX::SimpleMath::Color& defaultValue)
     {
         if (!object.contains(key))
             return defaultValue;
@@ -120,8 +121,9 @@ namespace
         return {components[0], components[1], components[2], components[3]};
     }
 
-    DirectX::SimpleMath::Vector4 ReadDirection(const Json& object,
-                                               const DirectX::SimpleMath::Vector4& defaultValue)
+    DirectX::SimpleMath::Vector4 ReadDirection(
+        const Json& object,
+        const DirectX::SimpleMath::Vector4& defaultValue)
     {
         if (!object.contains("direction"))
             return defaultValue;
@@ -228,8 +230,12 @@ namespace
                 if (settings.AlphaDither.NearFadeEnd > 100.0f || settings.AlphaDither.NearFadeStart > 100.0f ||
                     settings.AlphaDither.FarFadeStart > 1000.0f || settings.AlphaDither.FarFadeEnd > 1000.0f)
                     throw std::runtime_error("Alpha dither fade distances are out of range.");
-                settings.AlphaDither.DitherPatternSize = ReadRange(alphaDither, "ditherPatternSize",
-                    settings.AlphaDither.DitherPatternSize, 1.0f, 32.0f);
+                settings.AlphaDither.DitherPatternSize = ReadRange(
+                    alphaDither,
+                    "ditherPatternSize",
+                    settings.AlphaDither.DitherPatternSize,
+                    1.0f,
+                    32.0f);
                 if (settings.AlphaDither.NearFadeEnd < 0.0f ||
                     settings.AlphaDither.NearFadeStart < settings.AlphaDither.NearFadeEnd ||
                     settings.AlphaDither.FarFadeStart < 0.0f ||
@@ -254,9 +260,7 @@ namespace
         area["minLight"] = settings.MinLight;
     }
 
-    LucianCharacter* FindLucian(const ObjectManager& objects);
-
-    void EncodeSceneSettings(Json& document, const SceneBase& scene)
+    void EncodeSceneSettings(Json& document, const SceneBase& scene, const LucianCharacter* lucian)
     {
         if (!document.is_object())
             throw std::runtime_error("Rendering settings must be an object.");
@@ -285,7 +289,7 @@ namespace
         toon["maskSmoothness"] = settings.MaskSmoothness;
         toon["showAreaMask"] = settings.ShowAreaMask > 0.5f;
 
-        if (const auto* lucian = FindLucian(*ObjectManager::GetInstance()))
+        if (lucian)
         {
             auto& lucianDocument = sceneDocument["lucian"];
             lucianDocument["faceSdfEnabled"] = lucian->IsFaceSDFEnabled();
@@ -301,16 +305,14 @@ namespace
         DecodeSceneSettings(document, scene.GetName());
     }
 
-    LucianCharacter* FindLucian(const ObjectManager& objects)
+    void ApplyLucianSettings(const SceneSettingsData& settings, LucianCharacter& lucian)
     {
-        for (const auto& object : objects.GetObjects())
+        lucian.ResetShaderSettings();
+        if (settings.HasLucianSettings)
         {
-            if (object->IsDestroyRequested())
-                continue;
-            if (auto* lucian = dynamic_cast<LucianCharacter*>(object.get()))
-                return lucian;
+            lucian.SetFaceSDFEnabled(settings.FaceSDFEnabled);
+            lucian.GetAlphaDitherParams() = settings.AlphaDither;
         }
-        return nullptr;
     }
 }
 
@@ -370,7 +372,7 @@ bool RenderingSettings::Save(const ShadowMapPass& shadowPass, std::string& messa
     }
 }
 
-bool RenderingSettings::LoadSceneSettings(SceneBase& scene, std::string& message)
+bool RenderingSettings::LoadSceneSettings(SceneBase& scene, std::string& message, LucianCharacter* lucian)
 {
     try
     {
@@ -380,15 +382,7 @@ bool RenderingSettings::LoadSceneSettings(SceneBase& scene, std::string& message
 
         scene.GetDirectionalLight() = settings.Lighting;
         scene.GetToonSettings() = settings.Toon;
-        if (auto* lucian = FindLucian(*ObjectManager::GetInstance()))
-        {
-            lucian->ResetShaderSettings();
-            if (settings.HasLucianSettings)
-            {
-                lucian->SetFaceSDFEnabled(settings.FaceSDFEnabled);
-                lucian->GetAlphaDitherParams() = settings.AlphaDither;
-            }
-        }
+        if (lucian) ApplyLucianSettings(settings, *lucian);
 
         message = std::filesystem::exists(path)
             ? std::string("Loaded ") + GetSceneNameText(scene.GetName()) + " rendering settings."
@@ -402,7 +396,7 @@ bool RenderingSettings::LoadSceneSettings(SceneBase& scene, std::string& message
     }
 }
 
-bool RenderingSettings::SaveSceneSettings(const SceneBase& scene, std::string& message)
+bool RenderingSettings::SaveSceneSettings(const SceneBase& scene, std::string& message, const LucianCharacter* lucian)
 {
     try
     {
@@ -410,7 +404,7 @@ bool RenderingSettings::SaveSceneSettings(const SceneBase& scene, std::string& m
         auto document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
         Decode(document);
         DecodeSceneSettings(document, scene.GetName());
-        EncodeSceneSettings(document, scene);
+        EncodeSceneSettings(document, scene, lucian);
         JsonFile::Save(path, document);
         message = std::string("Saved ") + GetSceneNameText(scene.GetName()) +
             " rendering settings to config/rendering.json";
@@ -423,10 +417,27 @@ bool RenderingSettings::SaveSceneSettings(const SceneBase& scene, std::string& m
     }
 }
 
-void RenderingSettings::ResetSceneSettings(SceneBase& scene)
+void RenderingSettings::ResetSceneSettings(SceneBase& scene, LucianCharacter* lucian)
 {
     scene.GetDirectionalLight() = DirectionalLightSettings{};
     scene.GetToonSettings() = ToonSettings{};
-    if (auto* lucian = FindLucian(*ObjectManager::GetInstance()))
-        lucian->ResetShaderSettings();
+    if (lucian) lucian->ResetShaderSettings();
+}
+
+bool RenderingSettings::LoadLucianSettings(SceneName sceneName, LucianCharacter& lucian, std::string& message)
+{
+    try
+    {
+        const auto path = SettingsPath();
+        const auto document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
+        const auto settings = DecodeSceneSettings(document, sceneName);
+        ApplyLucianSettings(settings, lucian);
+        message = std::string("Loaded ") + GetSceneNameText(sceneName) + " Lucian rendering settings.";
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        message = error.what();
+        return false;
+    }
 }

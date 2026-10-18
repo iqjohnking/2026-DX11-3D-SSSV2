@@ -34,17 +34,20 @@ public:
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
     void Update();
-    // Game が走査と通知の外の切替境界で呼び、前の物件との接触履歴を捨てる。
-    void Clear();
     // 移動と相機が、現在の有効な地形だけを問い合わせる。
     StageCollisionData CollectStageCollision() const;
     bool RaycastStage(const Segment& segment, float& outHitT) const;
     // 通常の検索は Trigger も含む。移動用の検索では false を指定する。
-    std::vector<ObjectBase*> Overlap(const Collider& collider, const ObjectBase* ignored = nullptr,
-                                    bool includeTriggers = true) const;
+    std::vector<ObjectBase*> Overlap(
+        const Collider& collider,
+        const ObjectBase* ignored = nullptr,
+        bool includeTriggers = true) const;
     const std::vector<CollisionPair>& GetCollisionPairs() const { return m_Pairs; }
 
 private:
+    friend class Game;
+    // Game が走査と通知の外の切替境界で呼び、前の物件との接触履歴を捨てる。
+    void Clear();
     explicit CollisionSystem(ObjectManager& objects) : m_Objects(objects) {}
     enum class EventType { Enter, Stay, Exit };
     struct Entry
