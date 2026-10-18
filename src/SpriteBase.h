@@ -19,8 +19,9 @@ class SpriteBase : public ObjectBase
 {
 public:
     bool Initialize(const std::string& texturePath, std::string& error);
-    // ColorSRGB で読み込んだ共有画像を受け取る。
-    bool Initialize(const std::shared_ptr<const Texture>& texture, std::string& error);
+    // 既定 PS は ColorSRGB 用。Raw 画像には対応する PS を指定する。
+    bool Initialize(const std::shared_ptr<const Texture>& texture, std::string& error,
+        const std::string& pixelShaderPath = "shader/SpritePS.cso");
     void SetTexture(const std::shared_ptr<const Texture>& texture) { m_Texture = texture; }
     bool SetSize(const DirectX::SimpleMath::Vector2& size);
     // UV は 0～1。指定した範囲の中を Animation2D がさらに分割する。

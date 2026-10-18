@@ -17,7 +17,7 @@ bool SpriteBase::Initialize(const std::string& texturePath, std::string& error)
     return texture && Initialize(texture, error);
 }
 
-bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error)
+bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error, const std::string& pixelShaderPath)
 {
     error.clear();
     auto* device = Renderer::GetInstance()->GetDevice();
@@ -27,7 +27,9 @@ bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::
         return false;
     }
     auto shader = ResourceManager::GetInstance()->LoadShader(
-        "shader/SpriteVS.cso", "shader/SpritePS.cso", error);
+        "shader/SpriteVS.cso",
+        pixelShaderPath,
+        error);
     if (!shader)
         return false;
     D3D11_BUFFER_DESC desc{};
