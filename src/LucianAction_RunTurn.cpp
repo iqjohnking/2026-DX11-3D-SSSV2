@@ -16,7 +16,7 @@ namespace
 }
 bool LucianActionController::CanStartRunTurn(const Vector3& direction) const
 {
-    auto horizontal = direction;
+    Vector3 horizontal = direction;
     horizontal.y = 0.0f;
     if (m_WalkRequested || m_RunDirectionMemorySeconds <= 0.0f || !HasDirection(horizontal)) return false;
     horizontal.Normalize();
@@ -26,8 +26,8 @@ bool LucianActionController::CanStartRunTurn(const Vector3& direction) const
 // ===== 走行転向: 開始時の座標系で Root Motion を一度だけ適用する =====
 Vector3 LucianActionController::UpdateRunTurnVelocity(const Vector3& translation, float yaw, float deltaTime)
 {
-    auto& transform = m_Character.GetTransform();
-    auto rotation = transform.GetRotation();
+    Transform& transform = m_Character.GetTransform();
+    Vector3 rotation = transform.GetRotation();
     rotation.y += yaw;
     transform.SetRotation(rotation);
     // 平行移動だけをワールド速度にする。向きは元の Root Motion の角度で更新する。

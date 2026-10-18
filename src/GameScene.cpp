@@ -1,8 +1,6 @@
 ﻿#include "GameScene.h"
 
 #include <memory>
-#include <utility>
-
 #include "StageGround.h"
 #include "StagePlatform.h"
 #include "StageRamp.h"
@@ -14,59 +12,109 @@
 #include "ObjectManager.h"
 #include "CameraManager.h"
 #include "RenderingSettings.h"
+#include "SceneDefinitionLoader.h"
 
 using namespace DirectX::SimpleMath;
 
-namespace
-{
-    constexpr float kGameplayFovDegrees = 50.0f;
-}
-
 bool GameScene::Initialize(Game& game, std::string& error)
 {
-    auto& objects = game.GetObjectManager();
-    auto& collision = game.GetCollisionSystem();
-    // 場面は配置だけを決める。メッシュ・Shader・Collider の準備は地形自身が行う。
-    const auto addTerrain = [&](std::shared_ptr<StageTerrainBase> terrain, const Vector3& position, float yaw = 0.0f)
+    if (!SceneDefinitionLoader::Load("assets/stage/v2_test.json", m_Definition, error)) return false;
+    m_AreaController.Reset();
+    // 1. ステージの既定光源へ保存設定を重ね、区画を離れた時に戻す値をここで確定する。
+    AreaLightingSettings& defaultLighting = m_Definition.LightingProfiles.at(m_Definition.DefaultLightingProfileId);
+    ApplyAreaLightingSettings(defaultLighting);
+    if (!SceneBase::Initialize(game, error)) return false;
+    defaultLighting = AreaLightingSettings{GetDirectionalLight(), GetToonSettings()};
+    ObjectManager& objects = game.GetObjectManager();
+    CollisionSystem& collision = game.GetCollisionSystem();
+    // 2. 地形を初期化する。素材の準備は各物件が担当する。
+    for (const SceneObjectDefinition& definition : m_Definition.Objects)
     {
-        terrain->GetTransform().SetPosition(position);
-        terrain->GetTransform().SetRotation({0.0f, yaw, 0.0f});
-        if (!terrain->Initialize(error))
-            return false;
+        std::shared_ptr<StageTerrainBase> terrain;
+        switch (definition.Type)
+        {
+        case SceneObjectType::StageGround:
+            terrain = std::make_shared<StageGround>(definition.Size.x, definition.Size.z);
+            break;
+        case SceneObjectType::StagePlatform:
+            terrain = std::make_shared<StagePlatform>(definition.Size.x, definition.Size.y, definition.Size.z);
+            break;
+        case SceneObjectType::StageRamp:
+            terrain = std::make_shared<StageRamp>(definition.Size.x, definition.Size.y,
+                definition.BottomLength, definition.TopLength, definition.TopPosition);
+            break;
+        case SceneObjectType::StageCylinder:
+            terrain = std::make_shared<StageCylinder>(definition.Radius, definition.Size.y);
+            break;
+        default:
+            continue;
+        }
+        terrain->SetTransform(definition.InitialTransform);
+        if (!terrain->Initialize(error)) { error = definition.Id + ": " + error; return false; }
+        terrain->SetActive(definition.Active);
         objects.Add(terrain);
-        return true;
-    };
-    // 平地、段差、平頂の斜面、回転した斜面、円形の足場を比較できる配置。
-    // 配置では斜面を50度未満、壁を70度超にし、50～70度の紛らわしい傾斜を避ける。
-    // 角度は Scale 適用後の高さと斜面の水平長で確認する。形状自体に角度制限は設けない。
-    if (!addTerrain(std::make_shared<StageGround>(32.0f, 28.0f), {0.0f, 0.0f, 0.0f}) ||
-        !addTerrain(std::make_shared<StagePlatform>(4.0f, 0.5f, 4.0f), {-6.0f, 0.25f, -2.0f}) ||
-        !addTerrain(std::make_shared<StagePlatform>(4.0f, 1.5f, 4.0f), {-6.0f, 0.75f, 3.0f}) ||
-        !addTerrain(std::make_shared<StagePlatform>(4.0f, 3.0f, 4.0f), {-6.0f, 1.5f, 8.0f}) ||
-        !addTerrain(std::make_shared<StageRamp>(3.0f, 2.0f, 6.0f, 2.0f, 1.0f), {0.0f, 0.0f, 2.0f}) ||
-        !addTerrain(std::make_shared<StageRamp>(3.0f, 1.5f, 5.0f, 1.0f, 1.0f), {6.0f, 0.0f, 3.0f}, DirectX::XM_PIDIV2) ||
-        !addTerrain(std::make_shared<StageCylinder>(1.5f, 2.0f), {3.0f, 1.0f, -5.0f}) ||
-        !addTerrain(std::make_shared<StageCylinder>(2.0f, 4.0f), {8.0f, 2.0f, 8.0f}))
-        return false;
-    auto character = std::make_shared<LucianCharacter>(100, objects, collision);
-    character->GetTransform().SetPosition({0.0f, 0.0f, -3.0f});
-    // V1 test3d.json の Lucian と同じ等倍、630 度の Y 回転。
-    character->GetTransform().SetRotation({0.0f, DirectX::XMConvertToRadians(630.0f), 0.0f});
-    if (!character->Initialize(error)) return false;
-    std::string settingsMessage;
-    if (!RenderingSettings::LoadLucianSettings(GetName(), *character, settingsMessage))
-        OutputDebugStringA((settingsMessage + "\n").c_str());
-    objects.Add(character);
-    auto enemy = std::make_shared<EnemyRobot>(objects, collision, character, game.GetParticleManager());
-    enemy->GetTransform().SetPosition({4.0f, 0.0f, 2.0f});
-    if (!enemy->Initialize(error)) return false;
-    objects.Add(enemy);
-    auto groundIndicator = std::make_shared<PlayerGroundIndicator>(character, collision);
-    if (!groundIndicator->Initialize(error)) return false;
-    objects.Add(groundIndicator);
-    auto cameras = CameraManager::GetInstance();
-    cameras->GetCamera().SetView({4.0f, 2.3f, -7.0f}, {0.0f, 0.9f, -3.0f});
-    cameras->GetCamera().SetPerspective(DirectX::XMConvertToRadians(kGameplayFovDegrees), 0.1f, 1000.0f);
-    cameras->ConfigureGameplay(objects, collision, character);
+    }
+    // 3. 地形を正式登録してから、接地を調べるキャラクターを初期化する。
+    objects.ApplyPendingObjects();
+    // JSON 内の並び順に依存せず、敵の追従先となるプレイヤーを先に用意する。
+    std::shared_ptr<LucianCharacter> player;
+    for (const SceneObjectDefinition& definition : m_Definition.Objects)
+    {
+        if (definition.Id != m_Definition.PlayerId) continue;
+        player = std::make_shared<LucianCharacter>(100, objects, collision);
+        player->SetTransform(definition.InitialTransform);
+        if (!player->Initialize(error)) { error = definition.Id + ": " + error; return false; }
+        std::string settingsMessage;
+        if (!RenderingSettings::LoadLucianSettings(GetName(), *player, settingsMessage))
+            OutputDebugStringA((settingsMessage + "\n").c_str());
+        objects.Add(player);
+    }
+    m_Player = player;
+    objects.ApplyPendingObjects();
+    for (const SceneObjectDefinition& definition : m_Definition.Objects)
+    {
+        if (definition.Type != SceneObjectType::EnemyRobot) continue;
+        auto enemy = std::make_shared<EnemyRobot>(objects, collision, player, game.GetParticleManager());
+        enemy->SetTransform(definition.InitialTransform);
+        if (!enemy->Initialize(error)) { error = definition.Id + ": " + error; return false; }
+        enemy->SetActive(definition.Active);
+        objects.Add(enemy);
+    }
+    // 接地マーカーはプレイヤーに付随する表示で、配置物件としては保存しない。
+    auto indicator = std::make_shared<PlayerGroundIndicator>(player, collision);
+    if (!indicator->Initialize(error)) return false;
+    objects.Add(indicator);
+    // 4. 全物件を正式登録し、相機の追従先と出生区画を参照できる状態にする。
+    objects.ApplyPendingObjects();
+
+    // 5. 相機を初期化し、出生位置の区画設定を一度だけ適用する。
+    std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+    const AreaCameraSettings& cameraSettings = m_Definition.CameraProfiles.at(m_Definition.DefaultCameraProfileId);
+    cameras->GetCamera().SetView(m_Definition.CameraPosition, m_Definition.CameraTarget);
+    cameras->GetCamera().SetPerspective(DirectX::XMConvertToRadians(cameraSettings.FieldOfViewDegrees),
+        m_Definition.NearPlane, m_Definition.FarPlane);
+    cameras->ConfigureGameplay(objects, collision, player);
+    cameras->ApplyAreaCameraSettings(cameraSettings);
+    ApplyPlayerAreaSettings(game);
     return true;
+}
+
+void GameScene::Update(Game& game, float deltaTime)
+{
+    (void)deltaTime;
+    ApplyPlayerAreaSettings(game);
+}
+
+void GameScene::ApplyPlayerAreaSettings(Game& game)
+{
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+    if (!player || !player->IsActive() ||
+        game.GetObjectManager().FindObject(player->GetId()) != player.get() || !cameras->IsGameplayCameraActive()) return;
+    if (const std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetTransform().GetPosition(), m_Definition))
+    {
+        player->ApplyAreaMovementSettings(selection->MovementSettings);
+        cameras->ApplyAreaCameraSettings(*selection->CameraSettings);
+        ApplyAreaLightingSettings(*selection->LightingSettings);
+    }
 }

@@ -35,11 +35,11 @@ namespace
     AnimationTransitionSettings Decode(const nlohmann::json& value)
     {
         AnimationTransitionSettings settings;
-        const auto mode = value.value("startMode", std::string("Immediate"));
+        const std::string mode = value.value("startMode", std::string("Immediate"));
         if (mode == "AfterExitTime") settings.StartMode = AnimationTransitionStartMode::AfterExitTime;
         else if (mode == "EarlyExitTime") settings.StartMode = AnimationTransitionStartMode::EarlyExitTime;
         else if (mode != "Immediate") throw std::runtime_error("Invalid transition start mode.");
-        const auto curve = value.value("curve", std::string("Linear"));
+        const std::string curve = value.value("curve", std::string("Linear"));
         if (curve == "SmoothStep") settings.Curve = Animator::BlendCurve::SmoothStep;
         else if (curve != "Linear") throw std::runtime_error("Invalid blend curve.");
         settings.ExitTimeStart = value.value("exitTimeStart", settings.ExitTimeStart);
@@ -86,14 +86,14 @@ bool LucianAnimationTransitions::Load(const std::string& path, std::string& erro
     error.clear();
     try
     {
-        const auto document = JsonFile::Load(Resolve(path));
+        const nlohmann::json document = JsonFile::Load(Resolve(path));
         if (!document.is_object() || document.at("formatVersion") != 1 || !document.at("transitions").is_array())
             throw std::runtime_error("Unsupported animation transition document.");
         LucianAnimationTransitions candidate;
-        for (const auto& value : document.at("transitions"))
+        for (const nlohmann::json& value : document.at("transitions"))
         {
-            const auto from = ParseState(value.at("from").get<std::string>());
-            const auto to = ParseState(value.at("to").get<std::string>());
+            const State from = ParseState(value.at("from").get<std::string>());
+            const State to = ParseState(value.at("to").get<std::string>());
             if (candidate.Find(from, to) || !candidate.Set(from, to, Decode(value)))
                 throw std::runtime_error("Duplicate or invalid transition pair.");
         }

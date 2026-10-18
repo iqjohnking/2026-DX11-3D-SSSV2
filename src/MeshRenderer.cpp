@@ -42,7 +42,7 @@ bool MeshRenderer::CreateBuffers(
         error = "Mesh data is invalid or too large";
         return false;
     }
-    for (const auto index : indices)
+    for (const unsigned int index : indices)
     {
         if (index >= vertexCount)
         {

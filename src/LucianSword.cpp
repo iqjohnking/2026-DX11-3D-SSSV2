@@ -44,10 +44,10 @@ bool LucianSword::Initialize(const Skeleton& skeleton, std::string& error)
         error = "Lucian skeleton is missing Hand.R or Chest attachment node.";
         return false;
     }
-    const auto resources = ResourceManager::GetInstance();
-    auto model = resources->LoadModel(kModelPath, error);
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    std::shared_ptr<const StaticModel> model = resources->LoadModel(kModelPath, error);
     if (!model) return false;
-    auto shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
+    std::shared_ptr<const Shader> shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
     if (!shader) return false;
     m_Model = std::move(model);
     m_Shader = std::move(shader);
@@ -86,8 +86,8 @@ void LucianSword::Update(
     {
         const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
         const float blend = 1.0f - std::exp(-kBackFollowSpeed * safeDeltaTime);
-        const auto currentPose = AnimationClip::DecomposeLocalMatrix(m_BackSmoothedModel);
-        const auto targetPose = AnimationClip::DecomposeLocalMatrix(target);
+        const AnimationTransform currentPose = AnimationClip::DecomposeLocalMatrix(m_BackSmoothedModel);
+        const AnimationTransform targetPose = AnimationClip::DecomposeLocalMatrix(target);
         Quaternion rotation = Quaternion::Slerp(currentPose.Rotation, targetPose.Rotation, blend);
         rotation.Normalize();
         m_BackSmoothedModel = Matrix::CreateScale(Vector3::Lerp(currentPose.Scale, targetPose.Scale, blend)) *
@@ -125,7 +125,7 @@ void LucianSword::Draw(const AlphaDitherParams& alphaDither)
 {
     if (!m_Model || !m_Shader || !m_BackFollowInitialized) return;
     m_Shader->SetGpu();
-    const auto renderer = Renderer::GetInstance();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     renderer->BindToonForDraw();
     renderer->BindAlphaDither(alphaDither);
     m_Model->Draw(m_World, m_Appearance);

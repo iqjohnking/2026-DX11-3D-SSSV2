@@ -98,7 +98,7 @@ namespace AssimpSceneReport
 
         void Textures(std::ostream& out, const aiMaterial* material)
         {
-            for (int value = static_cast<int>(aiTextureType_DIFFUSE);
+            for (auto value = static_cast<int>(aiTextureType_DIFFUSE);
                 value <= static_cast<int>(aiTextureType_UNKNOWN);
                 ++value)
             {
@@ -237,7 +237,7 @@ namespace AssimpSceneReport
                     { "Emissive", AI_MATKEY_COLOR_EMISSIVE }
                 };
 
-                for (const auto& property : properties)
+                for (const ColorProperty& property : properties)
                 {
                     if (aiGetMaterialColor(
                         material,

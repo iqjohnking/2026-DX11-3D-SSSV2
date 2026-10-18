@@ -33,7 +33,7 @@ bool ResourceManager::ResolvePath(const std::string& path, std::string& normaliz
                 return false;
             }
             executable.resize(length);
-            auto baseDirectory = std::filesystem::path(executable).parent_path();
+            std::filesystem::path baseDirectory = std::filesystem::path(executable).parent_path();
             if (*resolved.begin() == L"assets")
             {
                 // VS が指定した開発用素材を使う。未指定なら配布用の EXE/assets を使う。
@@ -61,7 +61,7 @@ bool ResourceManager::ResolvePath(const std::string& path, std::string& normaliz
             }
             resolved = baseDirectory / resolved;
         }
-        const auto utf8 = std::filesystem::absolute(resolved).lexically_normal().generic_u8string();
+        const std::u8string utf8 = std::filesystem::absolute(resolved).lexically_normal().generic_u8string();
         normalized.assign(utf8.begin(), utf8.end());
         return true;
     }
@@ -161,13 +161,13 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
 
     AssimpPerse::ImportOptions options;
     options.BakeNodeTransforms = true;
-    auto data = AssimpPerse::Load(path, error, options);
+    std::optional<ModelData> data = AssimpPerse::Load(path, error, options);
     if (!data)
         return nullptr;
     std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());
     for (size_t i = 0; i < data->Materials.size(); ++i)
     {
-        const auto& material = data->Materials[i];
+        const ModelMaterialData& material = data->Materials[i];
         if (!material.DiffuseTexture)
             continue;
         std::string textureError;
@@ -179,7 +179,7 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
     auto model = std::make_shared<StaticModel>();
     if (!model->Create(*data, textures, error))
         return nullptr;
-    for (const auto& warning : model->GetWarnings())
+    for (const std::string& warning : model->GetWarnings())
         OutputDebugStringA((warning + "\n").c_str());
     m_Models.emplace(path, model);
     return model;
@@ -191,12 +191,12 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
     std::string path;
     if (!ResolvePath(modelPath, path, error)) return nullptr;
     if (const auto found = m_SkinnedModels.find(path); found != m_SkinnedModels.end()) return found->second;
-    auto data = AnimationLoader::LoadModel(path, error);
+    std::optional<SkinnedModelData> data = AnimationLoader::LoadModel(path, error);
     if (!data) return nullptr;
     std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());
     for (std::size_t i = 0; i < data->Materials.size(); ++i)
     {
-        const auto& material = data->Materials[i];
+        const ModelMaterialData& material = data->Materials[i];
         if (!material.DiffuseTexture) continue;
         std::string textureError;
         textures[i] = LoadModelTexture(*material.DiffuseTexture, path, textureError);
@@ -205,7 +205,7 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
     }
     auto model = std::make_shared<SkinnedModel>();
     if (!model->Create(*data, textures, error)) return nullptr;
-    for (const auto& warning : model->GetWarnings())
+    for (const std::string& warning : model->GetWarnings())
         OutputDebugStringA((warning + "\n").c_str());
     m_SkinnedModels.emplace(path, model);
     return model;
@@ -223,9 +223,9 @@ std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(
         return nullptr;
     const std::string key = modelFile + "|" + animationFile + "|" + animationName;
     if (const auto found = m_AnimationClips.find(key); found != m_AnimationClips.end()) return found->second;
-    auto model = LoadSkinnedModel(modelFile, error);
+    std::shared_ptr<const SkinnedModel> model = LoadSkinnedModel(modelFile, error);
     if (!model) return nullptr;
-    auto data = AnimationLoader::LoadClip(animationFile, model->GetSkeleton(), error, animationName);
+    std::optional<AnimationClip> data = AnimationLoader::LoadClip(animationFile, model->GetSkeleton(), error, animationName);
     if (!data) return nullptr;
     auto clip = std::make_shared<const AnimationClip>(std::move(*data));
     m_AnimationClips.emplace(key, clip);
@@ -240,7 +240,7 @@ std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePat
         return nullptr;
     if (const auto found = m_Sounds.find(path); found != m_Sounds.end())
         return found->second;
-    auto sound = SoundData::Load(path, error);
+    std::shared_ptr<SoundData> sound = SoundData::Load(path, error);
     if (!sound)
         return nullptr;
     m_Sounds.emplace(path, sound);

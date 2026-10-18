@@ -3,6 +3,7 @@
 #include <optional>
 #include "CollisionGeometry.h"
 #include "StageCollisionData.h"
+#include "AreaMovementSettings.h"
 
 class Transform;
 
@@ -18,6 +19,10 @@ public:
     };
     const Settings& GetSettings() const { return m_Settings; }
     bool SetSettings(const Settings& settings);
+    void ApplyAreaMovementSettings(const AreaMovementSettings& settings) { m_AreaSettings = settings; }
+    const AreaMovementSettings& GetAreaMovementSettings() const { return m_AreaSettings; }
+    Vector3 ConstrainAreaDirection(const Vector3& direction) const;
+    Vector3 CalculateAreaRailCorrection(const Vector3& position, float deltaTime) const;
     void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
     // 動作を中断しても、ジャンプと落下の上下速度は保持する。
     void StopHorizontalMovement()
@@ -35,7 +40,8 @@ public:
         bool jumpRequested,
         float deltaTime,
         std::optional<float> airJumpVelocity = std::nullopt,
-        bool allowLedgeFall = true);
+        bool allowLedgeFall = true,
+        bool railAlignRequested = false);
     // 外力は入力速度より優先し、時間とともに減衰する。上向き速度は開始時に一度だけ適用する。
     void StartKnockback(const Vector3& velocity, float seconds);
     bool IsKnockbackActive() const { return m_KnockbackRemaining > 0.0f; }
@@ -53,6 +59,7 @@ public:
 private:
     struct MovementStep;
     Settings m_Settings{};
+    AreaMovementSettings m_AreaSettings{};
     Vector3 m_KnockbackVelocity{};
     float m_KnockbackSeconds = 0.0f;
     float m_KnockbackRemaining = 0.0f;

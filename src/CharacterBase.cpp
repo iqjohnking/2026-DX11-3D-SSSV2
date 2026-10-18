@@ -34,7 +34,7 @@ void CharacterBase::ApplyHitReaction(const HitInfo& hit)
     if (!std::isfinite(direction.x) || !std::isfinite(direction.z) ||
         direction.LengthSquared() <= 1.0e-6f) return;
     direction.Normalize();
-    const auto& attack = hit.Attack;
+    const AttackSettings& attack = hit.Attack;
     switch (attack.Strength)
     {
     case HitStrength::None:

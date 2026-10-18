@@ -46,7 +46,7 @@ namespace
             for (const Vector3& axis : {Vector3::UnitX, Vector3::UnitY, Vector3::UnitZ})
                 drawLine(point - axis * kMarkerHalfSize, point + axis * kMarkerHalfSize, color);
         };
-        for (const auto& leg : legs)
+        for (const FootIK::DebugLeg& leg : legs)
         {
             if (!leg.Active) continue;
             // 緑は補正済み、橙は面を検出したが補正なし、赤は面なし。
@@ -198,7 +198,7 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
     case ColliderType::Plane:
     {
         // 無限平面の表示だけ有限サイズに切り取る。衝突範囲は変更しない。
-        const auto& plane = collider.plane;
+        const CollisionPlane& plane = collider.plane;
         if (!IsFinite(plane.Normal) || plane.Normal.LengthSquared() < kEpsilon ||
             !std::isfinite(collider.planeSize) || collider.planeSize <= 0.0f) break;
         Vector3 x, y;
@@ -222,14 +222,14 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
     // 直立円柱は上下の円と四方向の側面線で表示する。
     case ColliderType::Cylinder:
     {
-        const auto& cylinder = collider.cylinder;
+        const BoundingCylinder& cylinder = collider.cylinder;
         if (!std::isfinite(cylinder.Height) || cylinder.Height <= 0.0f ||
             !std::isfinite(cylinder.Radius) || cylinder.Radius <= 0.0f) break;
         const Vector3 top = cylinder.Center + Vector3::UnitY * cylinder.Height * 0.5f;
         const Vector3 bottom = cylinder.Center - Vector3::UnitY * cylinder.Height * 0.5f;
         AddRing(lines, top, Vector3::UnitX, Vector3::UnitZ, cylinder.Radius);
         AddRing(lines, bottom, Vector3::UnitX, Vector3::UnitZ, cylinder.Radius);
-        for (const auto& direction : {Vector3::UnitX, -Vector3::UnitX, Vector3::UnitZ, -Vector3::UnitZ})
+        for (const DirectX::SimpleMath::Vector3& direction : {Vector3::UnitX, -Vector3::UnitX, Vector3::UnitZ, -Vector3::UnitZ})
             AddLine(lines, top + direction * cylinder.Radius, bottom + direction * cylinder.Radius);
         break;
     }
@@ -249,7 +249,7 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
     // 有向ボックスは保存済みの中心・ローカル軸・辺長を使って表示する。
     case ColliderType::OBB:
     {
-        const auto& box = collider.obb;
+        const BoundingBoxOBB& box = collider.obb;
         if (box.LengthX <= 0.0f || box.LengthY <= 0.0f || box.LengthZ <= 0.0f) break;
         AddBox(
             lines,
@@ -264,7 +264,7 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
     {
         constexpr std::size_t edges[12][2] = {
             {0,1}, {1,2}, {2,3}, {3,0}, {4,5}, {5,6}, {6,7}, {7,4}, {0,4}, {1,5}, {2,6}, {3,7}};
-        for (const auto& edge : edges)
+        for (const std::size_t (&edge)[2] : edges)
             AddLine(lines, collider.ramp.Vertices[edge[0]], collider.ramp.Vertices[edge[1]]);
         break;
     }
@@ -332,10 +332,10 @@ void CollisionDebugDrawer::Draw(
     if (!ImGui::GetCurrentContext() || width <= 0.0f || height <= 0.0f) return;
     // 現在のカメラと表示領域の縦横比から投影行列を作る。
     const Matrix viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(width / height);
-    auto* drawList = ImGui::GetBackgroundDrawList();
+    ImDrawList* drawList = ImGui::GetBackgroundDrawList();
     // 投影結果は表示領域内の座標なので、ImGui ビューポートの原点を加えて描画する。
     const ImVec2 origin = ImGui::GetMainViewport()->Pos;
-    for (const auto& object : objects.GetObjects())
+    for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
     {
         if (!object->IsActive()) continue;
         if (const auto* lucian = dynamic_cast<const LucianCharacter*>(object.get()); lucian && lucian->IsAlive())
@@ -348,12 +348,12 @@ void CollisionDebugDrawer::Draw(
                 origin,
                 *drawList);
         }
-        for (const auto& collider : object->GetColliders())
+        for (const Collider& collider : object->GetColliders())
         {
             // トリガーは黄色、それ以外の衝突形状は緑色で区別する。
             const ImU32 color = collider.IsTrigger() ? IM_COL32(255, 220, 0, 255) : IM_COL32(0, 255, 100, 255);
             // 形状の各線分を画面へ投影して描く。深度バッファを使わないため、物体の裏側も表示される。
-            for (const auto& line : BuildLines(collider))
+            for (const CollisionDebugLine& line : BuildLines(collider))
             {
                 DirectX::SimpleMath::Vector2 start, end;
                 if (ProjectLine(line, viewProjection, width, height, start, end))

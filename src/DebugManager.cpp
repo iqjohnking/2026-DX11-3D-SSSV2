@@ -90,8 +90,8 @@ void DebugManager::Draw(
             height,
             adapterName,
             m_CanSaveSettings);
-        auto* scene = SceneManager::GetInstance()->GetCurrentScene();
-        const auto objects = ObjectManager::GetInstance();
+        SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene();
+        const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
         DebugUI_Objects::Draw(scene ? objects.get() : nullptr, sceneName, m_SelectedObjectId);
         DebugUI_ShadowMapPass::Draw(shadowPass, renderer, m_RenderingSettingsMessage);
         DebugUI_Camera::Draw(scene ? CameraManager::GetInstance().get() : nullptr);
@@ -165,7 +165,7 @@ void DebugManager::LoadSettings()
         m_SettingsPath = std::filesystem::path(executable).parent_path() / L"config" / L"debug.json";
         if (std::filesystem::exists(m_SettingsPath))
         {
-            const auto settings = JsonFile::Load(m_SettingsPath);
+            const nlohmann::json settings = JsonFile::Load(m_SettingsPath);
             if (!settings.is_object())
                 throw std::runtime_error("Debug settings must be a JSON object.");
             m_Visible = settings.value("visible", settings.value("showPerformance", true));
@@ -185,7 +185,7 @@ void DebugManager::SaveSettings()
         return;
     try
     {
-        auto settings = std::filesystem::exists(m_SettingsPath) ? JsonFile::Load(m_SettingsPath) : nlohmann::json::object();
+        nlohmann::json settings = std::filesystem::exists(m_SettingsPath) ? JsonFile::Load(m_SettingsPath) : nlohmann::json::object();
         if (!settings.is_object())
             throw std::runtime_error("Debug settings must be a JSON object.");
         settings["visible"] = m_Visible;

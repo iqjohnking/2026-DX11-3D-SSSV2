@@ -45,7 +45,7 @@ bool EnemyRobotActionController::TryStart(State state)
 void EnemyRobotActionController::Update(const StageCollisionData& collision, float deltaTime)
 {
     // アニメーションが先に終わっても、後退中・撃ち上げ中には追跡へ戻さない。
-    const auto& movement = m_Character.GetMovement();
+    const CharacterMovementComponent& movement = m_Character.GetMovement();
     if (m_State == State::Damaged && m_DamageAnimationFinished &&
         !movement.IsKnockbackActive() && movement.IsGrounded())
         ChangeState(State::Idle);
@@ -95,7 +95,7 @@ void EnemyRobotActionController::ChangeState(State state)
 {
     m_State = state;
     m_DamageAnimationFinished = false;
-    auto& animation = m_Character.m_Animation;
+    EnemyRobotAnimationController& animation = m_Character.m_Animation;
     switch (state)
     {
     case State::Idle: animation.TransitionTo(Animation::Idle); break;
@@ -111,22 +111,22 @@ void EnemyRobotActionController::ChangeState(State state)
 
 Vector3 EnemyRobotActionController::CalculateApproachVelocity(float deltaTime)
 {
-    const auto& settings = m_Character.m_ActionSettings;
+    const EnemyRobotActionSettingsSet& settings = m_Character.m_ActionSettings;
     // Idle 中も追跡を開始できるよう、移動の候補は Walk とする。
-    const auto* movementSettings = &settings.Walk;
+    const EnemyRobotActionSettings* movementSettings = &settings.Walk;
     if (m_State == State::Run) movementSettings = &settings.Run;
     else if (m_State == State::WalkBack) movementSettings = &settings.WalkBack;
-    const auto target = m_Target.lock();
+    const std::shared_ptr<CharacterBase> target = m_Target.lock();
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target) || deltaTime <= 0.0f)
         return Vector3::Zero;
-    auto& transform = m_Character.GetTransform();
+    Transform& transform = m_Character.GetTransform();
     Vector3 toward = target->GetTransform().GetPosition() - transform.GetPosition();
     toward.y = 0.0f;
     const float distance = toward.Length();
     if (distance <= 1.0e-6f || distance > movementSettings->DetectionRange) return Vector3::Zero;
     if (m_State != State::WalkBack && distance <= movementSettings->StopDistance) return Vector3::Zero;
     toward /= distance;
-    auto rotation = transform.GetRotation();
+    Vector3 rotation = transform.GetRotation();
     const float wantedYaw = std::atan2(-toward.x, -toward.z);
     const float angle = std::remainder(wantedYaw - rotation.y, DirectX::XM_2PI);
     rotation.y += std::clamp(angle, -movementSettings->TurnSpeed * deltaTime, movementSettings->TurnSpeed * deltaTime);

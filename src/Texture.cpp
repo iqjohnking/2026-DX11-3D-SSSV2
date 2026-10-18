@@ -23,7 +23,7 @@ bool Texture::CreateTextureResource(
         width > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION || height > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
         return false;
 
-    const auto renderer = Renderer::GetInstance();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     ID3D11Device* device = renderer->GetDevice();
     ID3D11DeviceContext* context = renderer->GetContext();
     if (device == nullptr || context == nullptr)
@@ -69,7 +69,7 @@ bool Texture::LoadDDS(const std::string& filename, TextureSamplingMode samplingM
     ComPtr<ID3D11ShaderResourceView> view;
     const std::wstring path = std::filesystem::path(std::u8string(filename.begin(), filename.end())).wstring();
     // DDS に保存された圧縮形式とミップを維持する。
-    const auto flags = (samplingMode == TextureSamplingMode::ColorSRGB)
+    const DirectX::DDS_LOADER_FLAGS flags = (samplingMode == TextureSamplingMode::ColorSRGB)
                            ? DirectX::DDS_LOADER_FORCE_SRGB : DirectX::DDS_LOADER_DEFAULT;
     const HRESULT hr = DirectX::CreateDDSTextureFromFileEx(
         device,
@@ -92,7 +92,7 @@ bool Texture::LoadDDSFromMemory(const unsigned char* data, size_t length, Textur
         return false;
     ComPtr<ID3D11Resource> resource;
     ComPtr<ID3D11ShaderResourceView> view;
-    const auto flags = (samplingMode == TextureSamplingMode::ColorSRGB)
+    const DirectX::DDS_LOADER_FLAGS flags = (samplingMode == TextureSamplingMode::ColorSRGB)
                            ? DirectX::DDS_LOADER_FORCE_SRGB : DirectX::DDS_LOADER_DEFAULT;
     const HRESULT hr = DirectX::CreateDDSTextureFromMemoryEx(
         device,
@@ -130,7 +130,7 @@ bool Texture::ApplyDDSResource(ID3D11Resource* resource, ID3D11ShaderResourceVie
 bool Texture::Load(const TextureSource& source, std::string& error, TextureSamplingMode samplingMode)
 {
     error.clear();
-    const auto renderer = Renderer::GetInstance();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (renderer->GetDevice() == nullptr || renderer->GetContext() == nullptr)
     {
         error = "Renderer must be initialized before loading texture: " + source.Name;

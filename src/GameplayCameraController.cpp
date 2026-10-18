@@ -9,6 +9,30 @@
 
 using namespace DirectX::SimpleMath;
 
+namespace
+{
+    float Blend(float speed, float deltaTime)
+    {
+        return (speed > 0.0f) ? 1.0f - std::exp(-speed * deltaTime) : 1.0f;
+    }
+}
+
+void GameplayCameraController::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
+{
+    if (!SetSettings(settings.Controller) || !m_Arm.SetSettings(settings.Arm)) return;
+    m_AreaSettings = settings;
+    m_LookAheadOffset = Vector3::Zero;
+    m_FovTransition = true;
+}
+
+AreaCameraSettings GameplayCameraController::GetAreaCameraSettings() const
+{
+    AreaCameraSettings settings = m_AreaSettings;
+    settings.Controller = m_Settings;
+    settings.Arm = m_Arm.GetSettings();
+    return settings;
+}
+
 GameplayCameraController::GameplayCameraController(
     const ObjectManager& objects,
     const CollisionSystem& collision,
@@ -68,10 +92,10 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
 void GameplayCameraController::Update(Camera& camera, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
-    const auto target = m_Target.lock();
+    const std::shared_ptr<ObjectBase> target = m_Target.lock();
     // 生存していても、追加待ちや世界から外れた対象には追従しない。
     if (!target || !target->IsActive() || m_Objects.FindObject(target->GetId()) != target.get()) return;
-    const auto input = InputActions::GetInstance();
+    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     const bool reset = m_ResetBehindTarget || input->IsPressed(InputAction::CameraReset);
     if (reset)
     {
@@ -82,8 +106,20 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
             m_Settings.MinPitchDegrees,
             m_Settings.MaxPitchDegrees));
         m_ResetBehindTarget = false;
+        if (m_AreaSettings.Mode == AreaCameraMode::FixedAngle)
+        {
+            m_Yaw = DirectX::XMConvertToRadians(m_AreaSettings.YawDegrees);
+            m_Pitch = DirectX::XMConvertToRadians(m_AreaSettings.PitchDegrees);
+        }
     }
-    else
+    else if (m_AreaSettings.Mode == AreaCameraMode::FixedAngle)
+    {
+        const float blend = Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
+        const float targetYaw = DirectX::XMConvertToRadians(m_AreaSettings.YawDegrees);
+        m_Yaw += std::remainder(targetYaw - m_Yaw, DirectX::XM_2PI) * blend;
+        m_Pitch += (DirectX::XMConvertToRadians(m_AreaSettings.PitchDegrees) - m_Pitch) * blend;
+    }
+    else if (m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
     {
         const Vector3 look = input->GetValue(InputAction::CameraLook);
         const Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
@@ -91,21 +127,58 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
             mouse.x * m_Settings.MouseRadiansPerPixel;
         const float pitchDelta = look.y * DirectX::XMConvertToRadians(m_Settings.PitchSpeedDegrees) * deltaTime +
             mouse.y * m_Settings.MouseRadiansPerPixel;
-        m_Yaw += m_Settings.InvertX ? -yawDelta : yawDelta;
-        m_Pitch -= m_Settings.InvertY ? -pitchDelta : pitchDelta;
+        m_Yaw += (m_Settings.InvertX) ? -yawDelta : yawDelta;
+        m_Pitch -= (m_Settings.InvertY) ? -pitchDelta : pitchDelta;
         m_Yaw = std::remainder(m_Yaw, DirectX::XM_2PI);
         m_Pitch = std::clamp(
             m_Pitch,
             DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
             DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
     }
-    const Vector3 targetPosition = target->GetTransform().GetPosition();
+    Vector3 desiredLookAhead = Vector3::Zero;
+    if (m_AreaSettings.InputMode == AreaCameraInputMode::LookAhead)
+    {
+        const Vector3 look = input->GetValue(InputAction::CameraLook);
+        const Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
+        // 絶対位置の偏移なので秒数を掛けない。マウスは相対移動分を補助入力にする。
+        const float horizontal = std::clamp(look.x + mouse.x * m_Settings.MouseRadiansPerPixel, -1.0f, 1.0f) *
+            ((m_Settings.InvertX) ? -1.0f : 1.0f);
+        const float vertical = std::clamp(look.y + mouse.y * m_Settings.MouseRadiansPerPixel, -1.0f, 1.0f) *
+            ((m_Settings.InvertY) ? -1.0f : 1.0f);
+        if (m_AreaSettings.LookAheadSpace == AreaLookAheadSpace::WorldXZ)
+            desiredLookAhead = {horizontal * m_AreaSettings.LookAheadMaxOffset.x, 0.0f,
+                vertical * m_AreaSettings.LookAheadMaxOffset.y};
+        else
+        {
+            const Vector3 right{std::cos(m_Yaw), 0.0f, -std::sin(m_Yaw)};
+            const Vector3 forward{std::sin(m_Yaw) * std::cos(m_Pitch), -std::sin(m_Pitch),
+                std::cos(m_Yaw) * std::cos(m_Pitch)};
+            desiredLookAhead = right * (horizontal * m_AreaSettings.LookAheadMaxOffset.x) +
+                forward.Cross(right) * (vertical * m_AreaSettings.LookAheadMaxOffset.y);
+        }
+    }
+    m_LookAheadOffset = Vector3::Lerp(m_LookAheadOffset, desiredLookAhead,
+        Blend(m_AreaSettings.LookAheadSmoothSpeed, deltaTime));
+    const Vector3 targetPosition = target->GetTransform().GetPosition() + m_LookAheadOffset;
     m_Arm.Update(targetPosition, m_Yaw, m_Pitch, m_Collision, deltaTime, reset);
     const Vector3 position = m_Arm.GetEndPosition();
-    Vector3 lookAt = targetPosition + m_Settings.LookAtOffset;
+    // 注視点だけ先行させると、大きな俯角で視線の水平向きが不安定になる。
+    Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
     const Vector3 direction = lookAt - position;
     // 臂が支点まで縮んだ場合も、位置を動かさずに有効な視線を作る。
     if (direction.LengthSquared() < 1.0e-6f || direction.Cross(Vector3::Up).LengthSquared() < 1.0e-6f)
         lookAt = position + m_Arm.GetForwardDirection();
     camera.SetView(position, lookAt);
+    if (m_FovTransition)
+    {
+        const float desiredFov = DirectX::XMConvertToRadians(m_AreaSettings.FieldOfViewDegrees);
+        float fov = camera.GetFieldOfView() + (desiredFov - camera.GetFieldOfView()) *
+            Blend(m_AreaSettings.FieldOfViewSmoothSpeed, deltaTime);
+        if (reset || std::abs(fov - desiredFov) < 1.0e-5f)
+        {
+            fov = desiredFov;
+            m_FovTransition = false;
+        }
+        camera.SetPerspective(fov, camera.GetNearPlane(), camera.GetFarPlane());
+    }
 }

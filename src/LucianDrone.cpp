@@ -25,10 +25,10 @@ namespace
 
 bool LucianDrone::Initialize(std::string& error)
 {
-    const auto resources = ResourceManager::GetInstance();
-    auto model = resources->LoadModel(kModelPath, error);
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    std::shared_ptr<const StaticModel> model = resources->LoadModel(kModelPath, error);
     if (!model) return false;
-    auto shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
+    std::shared_ptr<const Shader> shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
     if (!shader) return false;
     const int m1Index = model->FindMaterialIndex("M1Robot");
     const int m2Index = model->FindMaterialIndex("M2Robot");
@@ -38,11 +38,11 @@ bool LucianDrone::Initialize(std::string& error)
         return false;
     }
     // M2 の画像参照は元の FBX にないため、V1 と同じ同梱画像を明示的に使う。
-    auto m1Texture = resources->LoadTexture(kM1TexturePath, error);
+    std::shared_ptr<const Texture> m1Texture = resources->LoadTexture(kM1TexturePath, error);
     if (!m1Texture) return false;
-    auto m2Texture = resources->LoadTexture(kM2TexturePath, error);
+    std::shared_ptr<const Texture> m2Texture = resources->LoadTexture(kM2TexturePath, error);
     if (!m2Texture) return false;
-    const auto& size = model->GetLocalSize();
+    const Vector3& size = model->GetLocalSize();
     const float diameter = std::max({size.x, size.y, size.z});
     if (!std::isfinite(diameter) || diameter <= 1.0e-6f)
     {
@@ -109,7 +109,7 @@ void LucianDrone::Draw()
 {
     if (!m_Model || !m_Shader || !m_TransformInitialized) return;
     m_Shader->SetGpu();
-    const auto renderer = Renderer::GetInstance();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     renderer->BindToonForDraw();
     renderer->BindAlphaDitherWithoutFarFade();
     m_Model->Draw(m_Transform.GetWorldMatrix(), m_Appearance, true);

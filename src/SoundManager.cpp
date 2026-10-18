@@ -104,7 +104,7 @@ SoundManager::SoundEntry* SoundManager::FindSound(const std::string& name) const
 
 bool SoundManager::Play(const std::string& name)
 {
-    auto* entry = FindSound(name);
+    SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !RecreateVoice(*entry))
         return false;
     XAUDIO2_BUFFER buffer{};
@@ -117,7 +117,7 @@ bool SoundManager::Play(const std::string& name)
 
 bool SoundManager::Stop(const std::string& name)
 {
-    auto* entry = FindSound(name);
+    SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry)
         return false;
     if (entry->Voice)
@@ -131,7 +131,7 @@ bool SoundManager::Stop(const std::string& name)
 
 bool SoundManager::Pause(const std::string& name)
 {
-    auto* entry = FindSound(name);
+    SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !entry->Voice || IsFinished(name) || FAILED(entry->Voice->Stop()))
         return false;
     entry->Paused = true;
@@ -140,7 +140,7 @@ bool SoundManager::Pause(const std::string& name)
 
 bool SoundManager::Resume(const std::string& name)
 {
-    auto* entry = FindSound(name);
+    SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !entry->Voice || !entry->Paused || FAILED(entry->Voice->Start()))
         return false;
     entry->Paused = false;
@@ -149,7 +149,7 @@ bool SoundManager::Resume(const std::string& name)
 
 bool SoundManager::IsFinished(const std::string& name) const
 {
-    const auto* entry = FindSound(name);
+    const SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !entry->Voice)
         return true;
     XAUDIO2_VOICE_STATE state{};
@@ -159,7 +159,7 @@ bool SoundManager::IsFinished(const std::string& name) const
 
 bool SoundManager::SetSpeed(const std::string& name, float ratio)
 {
-    auto* entry = FindSound(name);
+    SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !entry->Voice || !std::isfinite(ratio))
         return false;
     return SUCCEEDED(entry->Voice->SetFrequencyRatio(std::clamp(ratio, XAUDIO2_MIN_FREQ_RATIO, XAUDIO2_MAX_FREQ_RATIO)));
@@ -167,7 +167,7 @@ bool SoundManager::SetSpeed(const std::string& name, float ratio)
 
 bool SoundManager::SetVolume(const std::string& name, float volume)
 {
-    auto* entry = FindSound(name);
+    SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !std::isfinite(volume))
         return false;
     entry->Settings.Volume = std::clamp(volume, 0.0f, XAUDIO2_MAX_VOLUME_LEVEL);

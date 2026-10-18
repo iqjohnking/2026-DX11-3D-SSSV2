@@ -44,7 +44,7 @@ Matrix ToMatrix(const aiMatrix4x4& value)
 
 void AddNodes(const aiNode& node, int parent, Skeleton& skeleton)
 {
-    const int index = static_cast<int>(skeleton.Nodes.size());
+    const auto index = static_cast<int>(skeleton.Nodes.size());
     SkeletonNode item;
     item.Name = node.mName.C_Str();
     item.ParentIndex = parent;
@@ -107,13 +107,13 @@ void CompleteFaceSDFUVs(const aiScene& scene, SkinnedModelData& model)
     const Vector2 offset(
         uv[minX - faceMesh->mVertices].x - minX->x * scale.x,
         uv[minY - faceMesh->mVertices].y - minY->y * scale.y);
-    for (auto& mesh : model.Meshes)
+    for (SkinnedMeshData& mesh : model.Meshes)
     {
         if (mesh.Name != faceMesh->mName.C_Str() || model.Materials[mesh.MaterialIndex].Name == "MAT_FaceSDF")
             continue;
-        for (auto& vertex : mesh.Vertices)
+        for (SkinnedVertex3D& vertex : mesh.Vertices)
         {
-            const auto& position = vertex.Vertex.Position;
+            const Vector3& position = vertex.Vertex.Position;
             vertex.Vertex.Uv1 = {position.x * scale.x + offset.x, position.y * scale.y + offset.y};
         }
     }
@@ -131,15 +131,15 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
         return std::nullopt;
     }
     SkinnedModelData result;
-    auto& skeleton = result.SkeletonData;
+    Skeleton& skeleton = result.SkeletonData;
     AddNodes(*scene->mRootNode, -1, skeleton);
     skeleton.RootInverse = skeleton.Nodes.front().Global.Invert();
 
-    const auto directory = std::filesystem::path(std::u8string(filename.begin(), filename.end())).parent_path().u8string();
+    const std::u8string directory = std::filesystem::path(std::u8string(filename.begin(), filename.end())).parent_path().u8string();
     const std::string textureDirectory(directory.begin(), directory.end());
     for (unsigned int i = 0; i < scene->mNumMaterials; ++i)
     {
-        const auto& material = *scene->mMaterials[i];
+        const aiMaterial& material = *scene->mMaterials[i];
         ModelMaterialData data;
         data.Name = material.GetName().C_Str();
         data.Parameters = AssimpConverter::ToMaterial(material);
@@ -168,7 +168,7 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
     std::unordered_map<std::string, std::uint32_t> bones;
     for (unsigned int i = 0; i < scene->mNumMeshes; ++i)
     {
-        const auto& source = *scene->mMeshes[i];
+        const aiMesh& source = *scene->mMeshes[i];
         if (!source.HasPositions() || source.mMaterialIndex >= result.Materials.size())
         {
             error = "Invalid skinned mesh: " + std::string(source.mName.C_Str());
@@ -182,7 +182,7 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
             mesh.Vertices[vertex].Vertex = AssimpConverter::ToVertex(source, vertex);
         for (unsigned int face = 0; face < source.mNumFaces; ++face)
         {
-            const auto& triangle = source.mFaces[face];
+            const aiFace& triangle = source.mFaces[face];
             if (triangle.mNumIndices != 3)
                 continue;
             for (unsigned int corner = 0; corner < 3; ++corner)
@@ -197,7 +197,7 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
         }
         for (unsigned int iBone = 0; iBone < source.mNumBones; ++iBone)
         {
-            const auto& bone = *source.mBones[iBone];
+            const aiBone& bone = *source.mBones[iBone];
             const std::string name = bone.mName.C_Str();
             auto found = bones.find(name);
             if (found == bones.end())
@@ -214,7 +214,7 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
             }
             for (unsigned int weight = 0; weight < bone.mNumWeights; ++weight)
             {
-                const auto& value = bone.mWeights[weight];
+                const aiVertexWeight& value = bone.mWeights[weight];
                 if (value.mVertexId >= mesh.Vertices.size())
                 {
                     error = "Bone vertex index is out of range: " + name;
@@ -223,7 +223,7 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
                 InsertWeight(mesh.Vertices[value.mVertexId], found->second, value.mWeight);
             }
         }
-        for (auto& vertex : mesh.Vertices)
+        for (SkinnedVertex3D& vertex : mesh.Vertices)
         {
             float total = 0.0f;
             for (float weight : vertex.BoneWeights) total += weight;
@@ -261,7 +261,7 @@ std::optional<AnimationClip> AnimationLoader::LoadClip(
     const aiAnimation* selected = nullptr;
     for (unsigned int i = 0; i < scene->mNumAnimations; ++i)
     {
-        const auto* candidate = scene->mAnimations[i];
+        const aiAnimation* candidate = scene->mAnimations[i];
         const std::string name = candidate->mName.C_Str();
         if (animationName.empty() || name == animationName || name.ends_with("|" + animationName))
         {
@@ -280,24 +280,24 @@ std::optional<AnimationClip> AnimationLoader::LoadClip(
     result.TicksPerSecond = (selected->mTicksPerSecond > 0.0) ? selected->mTicksPerSecond : 24.0;
     for (unsigned int i = 0; i < selected->mNumChannels; ++i)
     {
-        const auto& source = *selected->mChannels[i];
+        const aiNodeAnim& source = *selected->mChannels[i];
         const int node = skeleton.FindNodeIndex(source.mNodeName.C_Str());
         if (node < 0) continue;
         AnimationChannel channel;
         channel.NodeIndex = node;
         for (unsigned int key = 0; key < source.mNumPositionKeys; ++key)
         {
-            const auto& value = source.mPositionKeys[key];
+            const aiVectorKey& value = source.mPositionKeys[key];
             channel.Positions.push_back({value.mTime, Vector3(value.mValue.x, value.mValue.y, value.mValue.z)});
         }
         for (unsigned int key = 0; key < source.mNumRotationKeys; ++key)
         {
-            const auto& value = source.mRotationKeys[key];
+            const aiQuatKey& value = source.mRotationKeys[key];
             channel.Rotations.push_back({value.mTime, Quaternion(value.mValue.x, value.mValue.y, value.mValue.z, value.mValue.w)});
         }
         for (unsigned int key = 0; key < source.mNumScalingKeys; ++key)
         {
-            const auto& value = source.mScalingKeys[key];
+            const aiVectorKey& value = source.mScalingKeys[key];
             channel.Scales.push_back({value.mTime, Vector3(value.mValue.x, value.mValue.y, value.mValue.z)});
         }
         result.Channels.push_back(std::move(channel));

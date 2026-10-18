@@ -12,12 +12,12 @@ void DebugUI_ObjectBase::Draw(ObjectBase& object)
     if (ImGui::Checkbox("Active", &active))
         object.SetActive(active);
 
-    auto transform = object.GetTransform();
-    auto position = transform.GetPosition();
-    auto rotation = transform.GetRotation();
+    Transform transform = object.GetTransform();
+    DirectX::SimpleMath::Vector3 position = transform.GetPosition();
+    DirectX::SimpleMath::Vector3 rotation = transform.GetRotation();
     rotation = {DirectX::XMConvertToDegrees(rotation.x), DirectX::XMConvertToDegrees(rotation.y),
         DirectX::XMConvertToDegrees(rotation.z)};
-    auto scale = transform.GetScale();
+    DirectX::SimpleMath::Vector3 scale = transform.GetScale();
     bool changed = ImGui::DragFloat3("Position", &position.x, 0.05f);
     changed |= ImGui::DragFloat3("Rotation (deg)", &rotation.x, 0.5f);
     changed |= ImGui::DragFloat3(

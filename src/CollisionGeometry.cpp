@@ -1282,7 +1282,7 @@ BoundingBoxAABB CalcVertexBounds(const std::vector<VertexType>& vertices, Positi
     }
     BoundingBoxAABB bounds{};
     bounds.Min = bounds.Max = positionOf(vertices.front());
-    for (const auto& vertex : vertices)
+    for (const Vector3& vertex : vertices)
     {
         const Vector3& position = positionOf(vertex);
         bounds.Min.x = std::min(bounds.Min.x, position.x);

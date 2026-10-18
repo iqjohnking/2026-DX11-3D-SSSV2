@@ -84,7 +84,7 @@ HRESULT TextRenderer::LoadFonts()
     HRESULT result = m_WriteFactory->CreateFontSetBuilder(builder.GetAddressOf());
     if (FAILED(result))
         return result;
-    for (const auto* file : files)
+    for (const wchar_t* file : files)
     {
         ComPtr<IDWriteFontFile> fontFile;
         result = m_WriteFactory->CreateFontFileReference(
@@ -108,7 +108,7 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
 {
     if (!m_WriteFactory || !m_FontCollection)
         return E_UNEXPECTED;
-    const auto* family = GetFontFamily(style.Font);
+    const wchar_t* family = GetFontFamily(style.Font);
     if (!family || !std::isfinite(style.Size) || style.Size <= 0.0f ||
         !IsFinite(style.ShadowOffset) || !IsValidColor(style.Color) || !IsValidColor(style.ShadowColor))
         return E_INVALIDARG;
@@ -146,7 +146,7 @@ HRESULT TextRenderer::RecreateRenderTarget(IDXGISwapChain* swapChain)
     if (FAILED(result))
         return result;
     // 96 DPI に固定して SpriteUI のピクセル座標と揃える。画面全体は不透明。
-    const auto properties = D2D1::RenderTargetProperties(
+    const D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
         D2D1_RENDER_TARGET_TYPE_DEFAULT,
         D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_IGNORE),
         96.0f,
@@ -158,7 +158,7 @@ HRESULT TextRenderer::RecreateRenderTarget(IDXGISwapChain* swapChain)
     if (SUCCEEDED(result))
     {
         m_RenderTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-        const auto size = m_RenderTarget->GetSize();
+        const D2D1_SIZE_F size = m_RenderTarget->GetSize();
         m_PixelSize = {size.width, size.height};
         result = m_RenderTarget->CreateSolidColorBrush(
             D2D1::ColorF(D2D1::ColorF::White),
@@ -294,7 +294,7 @@ HRESULT TextRenderer::DrawStringPartial(
     HRESULT result = CreateLayout(text.substr(0, count), m_PixelSize, request.Layout);
     if (FAILED(result))
         return result;
-    for (auto style : styles)
+    for (PartialTextStyle style : styles)
     {
         if (style.Start >= count || style.Length == 0)
             continue;
@@ -318,7 +318,7 @@ HRESULT TextRenderer::DrawStringPartial(
 
 HRESULT TextRenderer::DrawRequest(const TextRequest& request)
 {
-    const auto position = D2D1::Point2F(request.Position.x, request.Position.y);
+    const D2D1_POINT_2F position = D2D1::Point2F(request.Position.x, request.Position.y);
     if (request.Shadow)
     {
         // 部分色を設定する前に影を描き、影まで本文色になることを防ぐ。
@@ -331,7 +331,7 @@ HRESULT TextRenderer::DrawRequest(const TextRequest& request)
             m_Brush.Get(),
             request.Options);
     }
-    for (const auto& style : request.PartialStyles)
+    for (const PartialTextStyle& style : request.PartialStyles)
     {
         if (!style.UseColor)
             continue;
@@ -355,7 +355,7 @@ HRESULT TextRenderer::DrawPending(IDXGISwapChain* swapChain)
     {
         // 描画先を失った場合だけ再作成する。通常フレームでは資源を作り直さない。
         // 提出済み Layout は GPU 資源を持たないため、一時的に退避できる。
-        auto pending = std::move(m_PendingText);
+        std::vector<TextRenderer::TextRequest> pending = std::move(m_PendingText);
         const HRESULT result = RecreateRenderTarget(swapChain);
         m_PendingText = std::move(pending);
         if (FAILED(result))
@@ -366,7 +366,7 @@ HRESULT TextRenderer::DrawPending(IDXGISwapChain* swapChain)
     }
     m_RenderTarget->BeginDraw();
     HRESULT drawResult = S_OK;
-    for (const auto& request : m_PendingText)
+    for (const TextRenderer::TextRequest& request : m_PendingText)
     {
         drawResult = DrawRequest(request);
         if (FAILED(drawResult))

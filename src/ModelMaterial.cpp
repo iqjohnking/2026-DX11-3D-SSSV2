@@ -18,11 +18,11 @@ void ModelMaterial::SetGpu(
     const std::shared_ptr<const Texture>& textureOverride,
     bool useTextureColor) const
 {
-    auto* context = Renderer::GetInstance()->GetContext();
+    ID3D11DeviceContext* context = Renderer::GetInstance()->GetContext();
     if (!context || !materialBuffer)
         return;
     // 空槽・未ロード画像は既定画像を使う。物件ごとの変更を共有データへ書き戻さない。
-    const auto& texture = (textureOverride && textureOverride->IsLoaded()) ? textureOverride : m_DiffuseTexture;
+    const std::shared_ptr<const Texture>& texture = (textureOverride && textureOverride->IsLoaded()) ? textureOverride : m_DiffuseTexture;
     MaterialData parameters = m_Parameters;
     parameters.TextureEnable = texture && texture->IsLoaded();
     // V1 の Drone と同じく画像の色を使う。共有材質の Diffuse は書き換えない。

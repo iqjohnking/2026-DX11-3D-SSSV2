@@ -40,7 +40,7 @@ namespace
             return;
         }
 
-        auto& params = character->GetAlphaDitherParams();
+        AlphaDitherParams& params = character->GetAlphaDitherParams();
         ImGui::DragFloat(
             "Near fade end",
             &params.NearFadeEnd,
@@ -110,7 +110,7 @@ void DebugUI_Shader::Draw(SceneBase* scene, std::uint64_t selectedObjectId)
         return;
     }
 
-    static int selectedParameterSet = static_cast<int>(ParameterSet::FaceSDF);
+    static auto selectedParameterSet = static_cast<int>(ParameterSet::FaceSDF);
     const char* parameterSets[] = {"Body Toon", "Face SDF", "Area Mask", "Alpha Dither"};
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::Combo("Shader parameters", &selectedParameterSet, parameterSets, IM_ARRAYSIZE(parameterSets));
@@ -154,7 +154,7 @@ void DebugUI_Shader::Draw(SceneBase* scene, std::uint64_t selectedObjectId)
     }
     case ParameterSet::AreaMask:
     {
-        auto& settings = scene->GetToonSettings();
+        ToonSettings& settings = scene->GetToonSettings();
         ImGui::SliderFloat("Face / body threshold", &settings.MaskThreshold, 0.0f, 1.0f);
         ImGui::SliderFloat("Boundary smoothness", &settings.MaskSmoothness, 0.0f, 0.5f);
         bool showAreaMask = settings.ShowAreaMask > 0.5f;

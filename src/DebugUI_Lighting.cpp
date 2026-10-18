@@ -26,7 +26,7 @@ void DebugUI_Lighting::Draw(SceneBase* scene)
         return;
     }
 
-    auto& settings = scene->GetDirectionalLight();
+    DirectionalLightSettings& settings = scene->GetDirectionalLight();
     ImGui::ColorEdit3(
         "Ambient (linear)",
         &settings.Ambient.x,

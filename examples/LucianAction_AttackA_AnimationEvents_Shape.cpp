@@ -159,7 +159,7 @@ namespace AttackAAnimationEventsShape
     // ===== 4. キャラクター側は通知を動作へ渡す =====
     void DispatchAttackANotices(AnimationPlaybackExample& animation, AttackAExample& attackA)
     {
-        for (const auto& notice : animation.GetNotices())
+        for (const PlaybackNotice& notice : animation.GetNotices())
         {
             attackA.OnAnimationEvent(notice);
 

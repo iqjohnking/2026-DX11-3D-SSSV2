@@ -87,7 +87,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
 
 void Game::Update(float deltaTime)
 {
-    const auto start = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     m_FrameSeconds = deltaTime;
 
     // 入力を読み取り、開発用表示の切り替えを処理する。
@@ -118,30 +118,16 @@ void Game::Update(float deltaTime)
     }
 
     // 更新を始める前に、追加待ちの物件を世界へ反映する。
-    m_ObjectManager->BeginFrame();
+    m_ObjectManager->ApplyPendingObjects();
 
-    // 場面の設定は、切り替わった後に一度だけ読み込む。
     SceneBase* scene = m_SceneManager->GetCurrentScene();
-    if (scene)
-    {
-        const std::uint64_t sceneRevision = m_SceneManager->GetSceneRevision();
-        if (m_LoadedSceneSettingsRevision != sceneRevision)
-        {
-            std::string settingsMessage;
-            if (!RenderingSettings::LoadSceneSettings(*scene, settingsMessage))
-            {
-                OutputDebugStringA((settingsMessage + "\n").c_str());
-            }
-            m_LoadedSceneSettingsRevision = sceneRevision;
-        }
-    }
 
-    // 場面のルールを更新し、物件更新前に視点モードと操作可否を決める。
+    // F1 の切替を先に適用し、同じフレームの区画判定と操作可否を揃える。
+    m_CameraManager->HandleInput();
     if (scene)
     {
         scene->Update(*this, deltaTime);
     }
-    m_CameraManager->HandleInput();
 
     // 全物件を更新してから衝突を通知し、最後に削除待ちの物件を解放する。
     m_ObjectManager->Update(deltaTime);
@@ -162,7 +148,7 @@ void Game::Update(float deltaTime)
 
 HRESULT Game::Draw()
 {
-    const auto start = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
 
     // 描画先を設定し、背景色と深度をクリアする。
     const HRESULT beginFrameResult = m_Renderer->BeginFrame();
@@ -174,8 +160,8 @@ HRESULT Game::Draw()
     const SceneBase* scene = m_SceneManager->GetCurrentScene();
     if (scene)
     {
-        const auto& camera = m_CameraManager->GetCamera();
-        auto& objects = *m_ObjectManager;
+        const Camera& camera = m_CameraManager->GetCamera();
+        ObjectManager& objects = *m_ObjectManager;
 
         // 本描画で使う陰影を先に生成する。
         m_ShadowMapPass.Render(*m_Renderer, camera, scene->GetDirectionalLight(), objects);
@@ -237,9 +223,9 @@ HRESULT Game::Draw()
         *m_Renderer);
 
     // 完成した画面を表示する。
-    const auto presentStart = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point presentStart = std::chrono::steady_clock::now();
     const HRESULT presentResult = m_Renderer->Present();
-    const auto finish = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point finish = std::chrono::steady_clock::now();
 
     // CPU の描画時間と Present の待機時間を分けて記録する。
     m_DebugManager->SetPerformance({
@@ -281,11 +267,10 @@ void Game::ClearWorld()
     m_ObjectManager->Clear();
     m_ParticleManager->Clear();
     m_DebugManager->ClearObjectSelection();
-    m_LoadedSceneSettingsRevision = 0;
 }
 
 bool Game::IsMouseLookActive() const
 {
-    const auto* scene = m_SceneManager->GetCurrentScene();
+    const SceneBase* scene = m_SceneManager->GetCurrentScene();
     return scene && m_CameraManager->UsesMouseLook() && !m_DebugManager->IsVisible();
 }

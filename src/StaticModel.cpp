@@ -32,7 +32,7 @@ bool StaticModel::Create(
     const float maximum = std::numeric_limits<float>::max();
     Vector3 boundsMin(maximum, maximum, maximum);
     Vector3 boundsMax(-maximum, -maximum, -maximum);
-    for (const auto& mesh : source.Meshes)
+    for (const ModelMeshData& mesh : source.Meshes)
     {
         if (mesh.MaterialIndex >= next.m_Materials.size())
         {
@@ -47,7 +47,7 @@ bool StaticModel::Create(
             return false;
         }
         next.m_Meshes.push_back(std::move(gpuMesh));
-        for (const auto& vertex : mesh.Vertices)
+        for (const Vertex3D& vertex : mesh.Vertices)
         {
             boundsMin = Vector3::Min(boundsMin, vertex.Position);
             boundsMax = Vector3::Max(boundsMax, vertex.Position);
@@ -74,17 +74,17 @@ void StaticModel::Draw(
     const std::vector<std::shared_ptr<const Texture>>& textureOverrides,
     bool useTextureColor) const
 {
-    const auto renderer = Renderer::GetInstance();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !IsValid())
         return;
     renderer->SetModelOutline({}, false);
     renderer->SetWorldMatrix(world);
     renderer->SetInstanceOverride(instanceOverride);
-    for (const auto& mesh : m_Meshes)
+    for (const StaticModel::Mesh& mesh : m_Meshes)
     {
-        const auto& material = m_Materials[mesh.MaterialIndex];
-        const auto textureOverride = (mesh.MaterialIndex < textureOverrides.size())
+        const ModelMaterial& material = m_Materials[mesh.MaterialIndex];
+        const std::shared_ptr<const Texture> textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         material.SetGpu(m_MaterialBuffer.Get(), textureOverride, useTextureColor);
         mesh.Renderer.Draw();
@@ -97,8 +97,8 @@ void StaticModel::Draw(
     bool useTextureColor) const
 {
     Draw(world, appearance.Parameters, appearance.GetTextureOverrides(), useTextureColor);
-    const auto renderer = Renderer::GetInstance();
-    auto* context = renderer->GetContext();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !IsValid() || !appearance.Outline.Enabled)
         return;
 
@@ -107,10 +107,10 @@ void StaticModel::Draw(
     renderer->SetCullMode(D3D11_CULL_FRONT);
     renderer->SetModelOutline(appearance.Outline, true);
     // 本体と同じ深度・透明裁切を使い、後から描く物件にも遮蔽を残す。
-    const auto& textureOverrides = appearance.GetTextureOverrides();
-    for (const auto& mesh : m_Meshes)
+    const std::vector<std::shared_ptr<const Texture>>& textureOverrides = appearance.GetTextureOverrides();
+    for (const StaticModel::Mesh& mesh : m_Meshes)
     {
-        const auto textureOverride = (mesh.MaterialIndex < textureOverrides.size())
+        const std::shared_ptr<const Texture> textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         m_Materials[mesh.MaterialIndex].SetGpu(m_MaterialBuffer.Get(), textureOverride, useTextureColor);
         // 外輪郭には F2 の法線を重ねない。
@@ -130,6 +130,6 @@ int StaticModel::FindMaterialIndex(const std::string& name) const
 void StaticModel::DrawGeometry(const DirectX::SimpleMath::Matrix& world) const
 {
     Renderer::GetInstance()->SetWorldMatrix(world);
-    for (const auto& mesh : m_Meshes)
+    for (const StaticModel::Mesh& mesh : m_Meshes)
         mesh.Renderer.DrawGeometry();
 }

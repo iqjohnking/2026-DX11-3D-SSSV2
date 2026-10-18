@@ -120,7 +120,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
 {
     SpriteBase::Update(deltaTime);
     m_HasSurface = false;
-    const auto character = m_Character.lock();
+    const std::shared_ptr<CharacterBase> character = m_Character.lock();
     if (!character || !character->IsAlive())
     {
         SetVisible(false);
@@ -132,9 +132,9 @@ void PlayerGroundIndicator::Update(float deltaTime)
     }
 
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-    for (auto& circle : m_JumpCircles) circle.AgeSeconds += safeDeltaTime;
+    for (PlayerGroundIndicator::JumpCircle& circle : m_JumpCircles) circle.AgeSeconds += safeDeltaTime;
     std::erase_if(m_JumpCircles, [](const JumpCircle& circle) { return circle.AgeSeconds >= kJumpLifetimeSeconds; });
-    const auto& movement = character->GetMovement();
+    const CharacterMovementComponent& movement = character->GetMovement();
     const bool doubleJump = movement.DidDoubleJumpThisFrame();
     if (doubleJump && !m_WasDoubleJump)
         m_JumpCircles.push_back({movement.GetJumpStartPosition()});
@@ -142,7 +142,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
 
     const Vector3 position = character->GetTransform().GetPosition();
     EnvironmentSurfaceQuery::SurfaceHit hit;
-    const auto collision = m_Collision.CollectStageCollision();
+    const StageCollisionData collision = m_Collision.CollectStageCollision();
     // 頭上の足場を除き、歩行可否に関係なく足元以下の最も高い面へ表示する。
     m_HasSurface = EnvironmentSurfaceQuery::FindSurface(
         collision,
@@ -169,7 +169,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
 
 void PlayerGroundIndicator::Draw()
 {
-    const auto character = m_Character.lock();
+    const std::shared_ptr<CharacterBase> character = m_Character.lock();
     if (!character || !character->IsAlive())
         return;
 
@@ -204,7 +204,7 @@ void PlayerGroundIndicator::Draw()
         SetVisible(true);
         DrawQuad(Matrix::CreateRotationZ(m_Angle) * surface);
     }
-    for (const auto& circle : m_JumpCircles)
+    for (const PlayerGroundIndicator::JumpCircle& circle : m_JumpCircles)
     {
         const float progress = std::clamp(circle.AgeSeconds / kJumpLifetimeSeconds, 0.0f, 1.0f);
         const float expansion = 1.0f - (1.0f - progress) * (1.0f - progress);

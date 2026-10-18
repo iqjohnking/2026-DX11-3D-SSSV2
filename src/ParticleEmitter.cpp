@@ -16,9 +16,9 @@ bool ParticleEmitter::Initialize(const ParticleEffectData& data, std::string& er
         return false;
     }
     m_Layers.reserve(data.Layers.size());
-    for (const auto& layer : data.Layers)
+    for (const ParticleEffectLayerData& layer : data.Layers)
     {
-        const auto id = m_Manager->CreateEmitter(layer.Settings, error);
+        const ParticleManager::EmitterId id = m_Manager->CreateEmitter(layer.Settings, error);
         if (id == ParticleManager::kInvalidEmitter)
         {
             Shutdown();
@@ -35,14 +35,14 @@ void ParticleEmitter::Shutdown()
 {
     // 発射を止めても、発射済みの粒子は消さない。
 
-    for (const auto& layer : m_Layers)
+    for (const ParticleEmitter::Layer& layer : m_Layers)
         m_Manager->UnregisterEmitter(layer.Id);
     m_Layers.clear();
 }
 
 void ParticleEmitter::Emit()
 {
-    for (const auto& layer : m_Layers)
+    for (const ParticleEmitter::Layer& layer : m_Layers)
     {
         m_Manager->SetEmitterPosition(layer.Id, m_Position);
         m_Manager->Emit(layer.Id, layer.BurstCount);
@@ -57,14 +57,14 @@ void ParticleEmitter::EmitAt(const DirectX::SimpleMath::Vector3& position)
 
 void ParticleEmitter::ClearParticles()
 {
-    for (const auto& layer : m_Layers)
+    for (const ParticleEmitter::Layer& layer : m_Layers)
         m_Manager->ClearEmitter(layer.Id);
 }
 
 std::size_t ParticleEmitter::GetAliveParticleCount() const
 {
     std::size_t count = 0;
-    for (const auto& layer : m_Layers)
+    for (const ParticleEmitter::Layer& layer : m_Layers)
         count += m_Manager->GetAliveParticleCount(layer.Id);
     return count;
 }
@@ -72,11 +72,11 @@ std::size_t ParticleEmitter::GetAliveParticleCount() const
 void ParticleEmitter::SetPosition(const DirectX::SimpleMath::Vector3& position)
 {
     m_Position = position;
-    for (const auto& layer : m_Layers) m_Manager->SetEmitterPosition(layer.Id, position);
+    for (const ParticleEmitter::Layer& layer : m_Layers) m_Manager->SetEmitterPosition(layer.Id, position);
 }
 
 void ParticleEmitter::SetEmissionEnabled(bool enabled)
 {
     m_EmissionEnabled = enabled;
-    for (const auto& layer : m_Layers) m_Manager->SetEmissionEnabled(layer.Id, enabled);
+    for (const ParticleEmitter::Layer& layer : m_Layers) m_Manager->SetEmissionEnabled(layer.Id, enabled);
 }

@@ -39,11 +39,11 @@ bool StageRamp::SetSize(float width, float height, float bottomLength, float top
 
 void StageRamp::UpdateCollision()
 {
-    auto* collider = GetTerrainCollider();
+    Collider* collider = GetTerrainCollider();
     if (!collider)
         return;
-    const auto& transform = GetTransform();
-    const auto scale = transform.GetScale();
+    const Transform& transform = GetTransform();
+    const Vector3 scale = transform.GetScale();
     collider->type = ColliderType::Ramp;
     collider->ramp = SetRamp(
         transform.GetPosition(),

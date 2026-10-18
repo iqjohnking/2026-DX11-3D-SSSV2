@@ -38,7 +38,7 @@ std::optional<ModelData> Load(const std::string& filename, std::string& error, c
     if (textureDirectory.empty())
     {
         const auto path = std::filesystem::path(std::u8string(filename.begin(), filename.end()));
-        const auto directory = path.parent_path().u8string();
+        const std::u8string directory = path.parent_path().u8string();
         textureDirectory.assign(directory.begin(), directory.end());
         if (textureDirectory.empty())
             textureDirectory = ".";

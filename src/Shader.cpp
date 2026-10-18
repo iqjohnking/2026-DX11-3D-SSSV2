@@ -116,7 +116,7 @@ void Shader::SetGpu() const
 
 void Shader::SetVertexGpu() const
 {
-    auto* context = Renderer::GetInstance()->GetContext();
+    ID3D11DeviceContext* context = Renderer::GetInstance()->GetContext();
     if (!context || !IsValid()) return;
     context->VSSetShader(m_VertexShader.Get(), nullptr, 0);
     context->GSSetShader(nullptr, nullptr, 0);

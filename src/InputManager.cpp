@@ -83,7 +83,7 @@ void CALLBACK InputManager::DeviceChanged(
     GameInputDeviceStatus)
 {
     // static 関数には this がないため、登録時に渡した context から取得する。
-    auto& manager = *static_cast<InputManager*>(context);
+    InputManager& manager = *static_cast<InputManager*>(context);
     std::lock_guard lock(manager.m_DeviceMutex);
     // 非同期通知ではゲーム側の配列を変更しない。
     manager.m_DeviceChanges.push_back({ ComPtr<IGameInputDevice>(device),
@@ -97,7 +97,7 @@ void InputManager::ApplyDeviceChanges()
         // キューをまとめて取り出し、装置リストの処理中はロックを保持しない。
         changes.swap(m_DeviceChanges);
     }
-    for (const auto& change : changes)
+    for (const InputManager::DeviceChange& change : changes)
     {
         auto found = std::find_if(
             m_Controllers.begin(),
@@ -130,9 +130,9 @@ void InputManager::SetActive(bool active)
     m_PreviousKeys.fill(false);
     m_Mouse = {};
     m_PreviousMouseButtons = GameInputMouseNone;
-    for (auto& controller : m_Controllers)
+    for (InputManager::Controller& controller : m_Controllers)
     {
-        auto& input = controller.m_Input;
+        ControllerInput& input = controller.m_Input;
         input.Gamepad = {};
         input.PreviousGamepad = {};
         std::fill(input.Buttons.begin(), input.Buttons.end(), std::uint8_t{0});
@@ -162,9 +162,9 @@ void InputManager::Update()
         m_PreviousKeys = m_Keys;
         m_PreviousMouseButtons = m_Mouse.State.buttons;
         m_Mouse.DeltaX = m_Mouse.DeltaY = m_Mouse.WheelX = m_Mouse.WheelY = 0;
-        for (auto& controller : m_Controllers)
+        for (InputManager::Controller& controller : m_Controllers)
         {
-            auto& input = controller.m_Input;
+            ControllerInput& input = controller.m_Input;
             input.PreviousGamepad = input.Gamepad;
             input.PreviousButtons = input.Buttons;
         }
@@ -180,13 +180,13 @@ void InputManager::ReadKeyboard()
     if (FAILED(m_GameInput->GetCurrentReading(GameInputKindKeyboard, m_KeyboardDevice.Get(), reading.GetAddressOf())))
         return;
     std::vector<GameInputKeyState> keys(reading->GetKeyCount());
-    const auto count = reading->GetKeyState(static_cast<std::uint32_t>(keys.size()), keys.data());
+    const std::uint32_t count = reading->GetKeyState(static_cast<std::uint32_t>(keys.size()), keys.data());
     for (std::uint32_t index = 0; index < count; ++index)
         m_Keys[keys[index].virtualKey] = true;
 }
 void InputManager::ReadMouse()
 {
-    const auto previous = m_Mouse.State;
+    const GameInput::v3::GameInputMouseState previous = m_Mouse.State;
     m_PreviousMouseButtons = previous.buttons;
     m_Mouse = {};
     ComPtr<IGameInputReading> reading;
@@ -208,9 +208,9 @@ void InputManager::ReadMouse()
 }
 void InputManager::ReadControllers()
 {
-    for (auto& controller : m_Controllers)
+    for (InputManager::Controller& controller : m_Controllers)
     {
-        auto& input = controller.m_Input;
+        ControllerInput& input = controller.m_Input;
         input.PreviousGamepad = input.Gamepad;
         input.PreviousButtons = input.Buttons;
         // 読み取りに失敗した種類は中立状態とし、前フレームの入力を残さない。
@@ -232,7 +232,7 @@ void InputManager::ReadControllers()
             continue;
         input.Axes.resize(reading->GetControllerAxisCount());
         reading->GetControllerAxisState(static_cast<std::uint32_t>(input.Axes.size()), input.Axes.data());
-        const auto buttonCount = reading->GetControllerButtonCount();
+        const std::uint32_t buttonCount = reading->GetControllerButtonCount();
         // API は bool* を要求する。vector<bool> は bool 配列として渡せないため、
         // 一時配列で受け取って、保存用の uint8_t の 0/1 に変換する。
         auto buttons = std::make_unique<bool[]>(buttonCount);

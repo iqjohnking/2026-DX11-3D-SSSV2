@@ -207,13 +207,13 @@ namespace
 
     void DrawSettings(LucianCharacter& character)
     {
-        auto& animation = character.GetAnimationController();
+        LucianAnimationController& animation = character.GetAnimationController();
         ImGui::TextWrapped("Each From -> To pair has its own settings. Early Exit Time starts the visual blend when the next action is known. Action timing, movement and input gates keep their original rules.");
         SelectState("From State", s_Editor.From);
         SelectState("To State", s_Editor.To);
-        auto settings = animation.GetTransitionSettings(s_Editor.From, s_Editor.To);
+        AnimationTransitionSettings settings = animation.GetTransitionSettings(s_Editor.From, s_Editor.To);
         ImGui::BeginDisabled(s_Editor.From == s_Editor.To);
-        int mode = static_cast<int>(settings.StartMode);
+        auto mode = static_cast<int>(settings.StartMode);
         bool changed = ImGui::Combo("Start Mode", &mode, "Immediate\0After Exit Time\0Early Exit Time\0");
         settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
         const bool usesExit = settings.StartMode != AnimationTransitionStartMode::Immediate;
@@ -228,7 +228,7 @@ namespace
         ImGui::TextDisabled("Source exit: %.3f seconds", animation.GetDurationSeconds(s_Editor.From) * settings.ExitTimeStart);
         const LucianActionSettings* sourceAction = nullptr;
         // 表示状態から動作の上限時間を調べるのは、編集画面の説明だけに使う。
-        const auto& actions = character.GetActionSettings();
+        const LucianActionSettingsSet& actions = character.GetActionSettings();
         switch (s_Editor.From)
         {
         case State::DashForward: sourceAction = &actions.DashForward; break;
@@ -253,7 +253,7 @@ namespace
             changed = true;
         }
         ImGui::EndDisabled();
-        int curve = static_cast<int>(settings.Curve);
+        auto curve = static_cast<int>(settings.Curve);
         changed |= ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
         settings.Curve = static_cast<Animator::BlendCurve>(curve);
         changed |= ImGui::Checkbox("Preserve Current Pose", &settings.PreserveCurrentPose);
@@ -268,7 +268,7 @@ namespace
 
     void DrawPreview(LucianCharacter& character)
     {
-        auto& animation = character.GetAnimationController();
+        LucianAnimationController& animation = character.GetAnimationController();
         ImGui::SeparatorText("Character Preview");
         ImGui::TextWrapped("Preview pauses this character's controls and movement. Stop Preview returns to idle.");
         ImGui::BeginDisabled(!character.IsAlive());
@@ -291,7 +291,7 @@ namespace
                 LucianAnimationTransitions::GetStateName(animation.GetDisplayState()),
                 animation.GetDisplayNormalizedTime(),
                 animation.GetNormalizedTime());
-        if (const auto pending = animation.GetPendingState()) ImGui::Text("Waiting for exit time: %s", LucianAnimationTransitions::GetStateName(*pending));
+        if (const std::optional<LucianAnimationController::State> pending = animation.GetPendingState()) ImGui::Text("Waiting for exit time: %s", LucianAnimationTransitions::GetStateName(*pending));
         if (animation.IsTransitioning())
         {
             ImGui::Text("Blend from: %s", LucianAnimationTransitions::GetStateName(animation.GetTransitionSource()));
@@ -302,7 +302,7 @@ namespace
     void DrawFileControls(LucianAnimationController& animation)
     {
         ImGui::SeparatorText("Settings File");
-        const auto* path = LucianAnimationTransitions::kDefaultPath;
+        const char* path = LucianAnimationTransitions::kDefaultPath;
         if (ImGui::Button("Save"))
         {
             std::string error;
@@ -335,7 +335,7 @@ void DebugUI_AnimationTransitions::Draw(std::uint64_t selectedObjectId)
         s_Editor.Owner = selectedObjectId;
         s_Editor.Message.clear();
     }
-    auto* character = FindCharacter(selectedObjectId);
+    LucianCharacter* character = FindCharacter(selectedObjectId);
     if (!character || !s_Editor.Open) return;
     ImGui::SetNextWindowSize({620.0f, 720.0f}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Animation Transitions (F3)", &s_Editor.Open, ImGuiWindowFlags_NoSavedSettings))

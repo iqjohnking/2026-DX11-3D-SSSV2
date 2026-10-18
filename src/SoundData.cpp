@@ -24,7 +24,7 @@ bool ReadBytes(std::ifstream& file, void* destination, size_t size)
 
 bool IsSupportedFormat(const WAVEFORMATEXTENSIBLE& format, UINT32 chunkSize)
 {
-    const auto& wave = format.Format;
+    const WAVEFORMATEX& wave = format.Format;
     WORD encoding = wave.wFormatTag;
     if (encoding == WAVE_FORMAT_EXTENSIBLE)
     {
@@ -65,7 +65,7 @@ std::shared_ptr<SoundData> SoundData::Load(const std::string& filePath, std::str
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     if (!file)
         return fail("Failed to open WAV:");
-    const auto fileLength = file.tellg();
+    const std::streampos fileLength = file.tellg();
     if (fileLength < 12)
         return fail("WAV header is missing:");
     file.seekg(0);

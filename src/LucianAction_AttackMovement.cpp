@@ -17,7 +17,7 @@ Vector3 LucianActionController::UpdateAttackVelocity(float speed, float deltaTim
     {
         const float seconds = GetCurrentAttackSettings()->TurnSeconds;
         m_AttackTurnProgress = (seconds > 0.0f) ? std::min(m_AttackTurnProgress + deltaTime / seconds, 1.0f) : 1.0f;
-        auto rotation = m_Character.GetTransform().GetRotation();
+        Vector3 rotation = m_Character.GetTransform().GetRotation();
         rotation.y = m_AttackTurnStartYaw + (m_AttackTurnTargetYaw - m_AttackTurnStartYaw) * m_AttackTurnProgress;
         m_Character.GetTransform().SetRotation(rotation);
     }

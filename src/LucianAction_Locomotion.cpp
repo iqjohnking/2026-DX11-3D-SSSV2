@@ -22,16 +22,19 @@ void LucianActionController::ApplyMovement(
     float attackMoveSpeed)
 {
     using namespace DirectX::SimpleMath;
-    auto& movement = m_Character.GetMovement();
-    const auto& groundSpeed = locomotionInput.Walk ? m_Character.m_ActionSettings.Walk :
+    CharacterMovementComponent& movement = m_Character.GetMovement();
+    const LucianActionSettings& groundSpeed = locomotionInput.Walk ? m_Character.m_ActionSettings.Walk :
         locomotionInput.Run ? m_Character.m_ActionSettings.Run : m_Character.m_ActionSettings.Jog;
+    const AreaMovementMode areaMode = movement.GetAreaMovementSettings().Mode;
+    const bool axisConstrained = areaMode == AreaMovementMode::SideAxis || areaMode == AreaMovementMode::Rail;
+    bool railAlignRequested = false;
     // 通常移動は V1 の固定速度と曲線旋回。空中には既存の速度上限を適用する。
     const bool useAirSpeed = !movement.IsGrounded() || locomotionInput.JumpRequested;
     const float speed = useAirSpeed ? std::min(groundSpeed.MaxSpeed, m_Character.m_ActionSettings.AirIdle.MaxSpeed) :
         groundSpeed.MaxSpeed;
-    const auto rootMotion = m_Character.m_Animation.ConsumeRootMotionDelta();
+    const LucianAnimationController::RootMotionDelta rootMotion = m_Character.m_Animation.ConsumeRootMotionDelta();
     // 崖の制限は正式な動作設定から決める。表示中のアニメーションは参照しない。
-    const auto* actionSettings = m_Character.m_ActionSettings.Find(m_State);
+    const LucianActionSettings* actionSettings = m_Character.m_ActionSettings.Find(m_State);
     bool allowLedgeFall = !actionSettings || actionSettings->AllowLedgeFall;
     // 動作は水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
     Vector3 velocity = Vector3::Zero;
@@ -40,6 +43,7 @@ void LucianActionController::ApplyMovement(
     else if (IsAttack(m_State)) velocity = UpdateAttackVelocity(attackMoveSpeed, deltaTime);
     else if (!locomotionInput.MovementLocked && locomotionInput.Moving)
     {
+        railAlignRequested = true;
         allowLedgeFall = groundSpeed.AllowLedgeFall;
         Vector3 direction = locomotionInput.Direction;
         direction.y = 0.0f;
@@ -49,7 +53,7 @@ void LucianActionController::ApplyMovement(
         const float maxTurn = DirectX::XMConvertToRadians(groundSpeed.TurnDegreesPerSecond) * deltaTime;
         float movementYaw = targetYaw;
         float speedScale = 1.0f;
-        if (movement.IsGrounded() && HasDirection(m_PreviousMoveDirection))
+        if (movement.IsGrounded() && !axisConstrained && HasDirection(m_PreviousMoveDirection))
         {
             const float previousYaw = std::atan2(-m_PreviousMoveDirection.x, -m_PreviousMoveDirection.z);
             float turnDelta = std::remainder(targetYaw - previousYaw, DirectX::XM_2PI);
@@ -67,6 +71,11 @@ void LucianActionController::ApplyMovement(
             facingDelta = DirectX::XM_PI * m_LastTurnSign;
         rotation.y += std::clamp(facingDelta, -maxTurn * 2.0f, maxTurn * 2.0f);
         m_Character.GetTransform().SetRotation(rotation);
+        if (movement.IsGrounded() && axisConstrained)
+        {
+            const float remainingYaw = std::remainder(targetYaw - rotation.y, DirectX::XM_2PI);
+            speedScale = std::max(std::cos(remainingYaw), 0.0f);
+        }
         velocity = direction * speed * speedScale;
         m_PreviousMoveDirection = direction;
     }
@@ -78,7 +87,8 @@ void LucianActionController::ApplyMovement(
         locomotionInput.JumpRequested,
         deltaTime,
         m_DoubleJumpRequested ? std::optional<float>(m_Character.m_ActionSettings.DoubleJump.JumpVelocity) : std::nullopt,
-        allowLedgeFall);
+        allowLedgeFall,
+        railAlignRequested);
     m_DoubleJumpRequested = false;
     if (movement.IsGrounded()) m_HasUsedDoubleJump = false;
     if (movement.DidJumpThisFrame())
@@ -95,7 +105,7 @@ void LucianActionController::ApplyMovement(
 
 void LucianActionController::UpdateLocomotionState(float deltaTime, const MovementInput& locomotionInput)
 {
-    auto& movement = m_Character.GetMovement();
+    CharacterMovementComponent& movement = m_Character.GetMovement();
 
     if (IsExclusive(m_State))
     {

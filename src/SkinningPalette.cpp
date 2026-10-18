@@ -15,7 +15,7 @@ static_assert(kPaletteBytes <= D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16, "Bo
 bool SkinningPalette::Initialize(std::string& error)
 {
     error.clear();
-    auto* device = Renderer::GetInstance()->GetDevice();
+    ID3D11Device* device = Renderer::GetInstance()->GetDevice();
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth = static_cast<UINT>(kPaletteBytes);
     desc.Usage = D3D11_USAGE_DEFAULT;
@@ -30,7 +30,7 @@ bool SkinningPalette::Initialize(std::string& error)
 
 void SkinningPalette::Bind(const std::vector<DirectX::SimpleMath::Matrix>& matrices) const
 {
-    auto* context = Renderer::GetInstance()->GetContext();
+    ID3D11DeviceContext* context = Renderer::GetInstance()->GetContext();
     if (!context || !m_Buffer || matrices.size() != SkinningConstants::kMaxBones) return;
     context->UpdateSubresource(m_Buffer.Get(), 0, nullptr, matrices.data(), 0, 0);
     ID3D11Buffer* buffer = m_Buffer.Get();

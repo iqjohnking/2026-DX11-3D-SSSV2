@@ -4,7 +4,7 @@
 
 bool Camera::SetView(const DirectX::SimpleMath::Vector3& position, const DirectX::SimpleMath::Vector3& target)
 {
-    const auto direction = target - position;
+    const DirectX::SimpleMath::Vector3 direction = target - position;
     if (!std::isfinite(direction.x) || !std::isfinite(direction.y) || !std::isfinite(direction.z) ||
         direction.LengthSquared() < 1.0e-6f ||
         direction.Cross(DirectX::SimpleMath::Vector3::Up).LengthSquared() < 1.0e-6f)

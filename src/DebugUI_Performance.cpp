@@ -23,7 +23,7 @@ void DebugUI_Performance::Draw(
         ImGui::Text("CPU render: %.3f ms", performance.RenderMilliseconds);
         ImGui::Text("Present / VSync: %.3f ms", performance.PresentMilliseconds);
         const char* viewModes[] = {"Off", "Colliders", "Normals"};
-        int mode = static_cast<int>(viewMode);
+        auto mode = static_cast<int>(viewMode);
         if (ImGui::Combo("3D debug (F2)", &mode, viewModes, IM_ARRAYSIZE(viewModes)))
             viewMode = static_cast<DebugManager::ViewMode>(mode);
         if (viewMode == DebugManager::ViewMode::Colliders)

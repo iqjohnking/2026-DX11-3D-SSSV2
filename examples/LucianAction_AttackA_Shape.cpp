@@ -100,8 +100,8 @@ void LucianActionController::HandleAttackAInput(const Input& input)
         return;
     }
 
-    const auto& settings = m_Character.m_Actions.AttackA;
-    const auto& animation = m_Character.m_Animation;
+    const LucianActionSettings& settings = m_Character.m_Actions.AttackA;
+    const LucianAnimationController& animation = m_Character.m_Animation;
     const float progress = animation.GetNormalizedTime();
     const bool comboReady = settings.ComboGate >= 1.0f ? animation.HasFinished() :
                                                        progress >= settings.ComboGate;
@@ -122,7 +122,7 @@ void LucianActionController::HandleAttackAInput(const Input& input)
 // ===== 4. A 本体の接続・取消・自然終了 =====
 void LucianActionController::UpdateAttackA()
 {
-    const auto& animation = m_Character.m_Animation;
+    const LucianAnimationController& animation = m_Character.m_Animation;
     if (!m_Character.GetMovement().IsGrounded() || animation.GetState() != Animation::AttackA)
     {
         FinishAction();
@@ -136,13 +136,13 @@ void LucianActionController::UpdateAttackA()
     // 本体中の先行閃避は、A のアニメーション終了まで待つ。
     if (finished && m_BufferedAction && m_BufferedAction->RemainingSeconds)
     {
-        const auto request = *m_BufferedAction;
+        const BufferedAction request = *m_BufferedAction;
         const bool dodge = request.Target == State::DashForward || request.Target == State::DashBackward;
         if (dodge && RequestAllowedAction(request.Target, request.Direction, true))
             return;
     }
 
-    const auto& settings = m_Character.m_Actions.AttackA;
+    const LucianActionSettings& settings = m_Character.m_Actions.AttackA;
     const bool comboReady = settings.ComboGate >= 1.0f ? finished :
         animation.GetNormalizedTime() >= settings.ComboGate;
     if (comboReady && m_BufferedAction && m_BufferedAction->Target == State::AttackB)
@@ -161,7 +161,7 @@ void LucianActionController::UpdateAttackA()
 // ===== 5. A の前進: 既存の衝突解算へ渡す一フレーム分の距離 =====
 Vector3 LucianActionController::CalculateAttackAMovement(float previousProgress, float currentProgress) const
 {
-    const auto& settings = m_Character.m_Actions.AttackA;
+    const LucianActionSettings& settings = m_Character.m_Actions.AttackA;
     const float window = settings.MoveEndNormalizedTime - settings.MoveStartNormalizedTime;
     const float before = std::clamp((previousProgress - settings.MoveStartNormalizedTime) / window, 0.0f, 1.0f);
     const float after = std::clamp((currentProgress - settings.MoveStartNormalizedTime) / window, 0.0f, 1.0f);
@@ -173,7 +173,7 @@ Vector3 LucianActionController::CalculateAttackAMovement(float previousProgress,
 // ===== 6. A の収刀: 移動・閃避は末尾だけ、B とジャンプは上の入力処理 =====
 void LucianActionController::UpdateAttackARecovery(const Input& input)
 {
-    const auto& animation = m_Character.m_Animation;
+    const LucianAnimationController& animation = m_Character.m_Animation;
     if (!m_Character.GetMovement().IsGrounded() || animation.GetState() != Animation::AttackARecovery)
     {
         FinishAction();
@@ -182,7 +182,7 @@ void LucianActionController::UpdateAttackARecovery(const Input& input)
     if (m_PendingAction)
         return;
 
-    const auto& settings = m_Character.m_Actions.AttackARecovery;
+    const LucianActionSettings& settings = m_Character.m_Actions.AttackARecovery;
     const float duration = std::min(settings.DurationSeconds,
         animation.GetDurationSeconds(Animation::AttackARecovery));
     const float elapsed = animation.GetNormalizedTime() *
@@ -192,7 +192,7 @@ void LucianActionController::UpdateAttackARecovery(const Input& input)
 
     if (movementUnlocked && m_BufferedAction && m_BufferedAction->RemainingSeconds)
     {
-        const auto request = *m_BufferedAction;
+        const BufferedAction request = *m_BufferedAction;
         const bool dodge = request.Target == State::DashForward || request.Target == State::DashBackward;
         if (dodge && RequestAllowedAction(request.Target, request.Direction, true))
             return;

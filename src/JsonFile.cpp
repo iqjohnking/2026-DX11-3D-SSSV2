@@ -10,7 +10,7 @@ nlohmann::json JsonFile::Load(const std::filesystem::path& path)
     std::ifstream stream(path, std::ios::binary);
     if (!stream)
         throw std::runtime_error("Cannot open JSON file for reading.");
-    auto result = nlohmann::json::parse(stream);
+    nlohmann::json result = nlohmann::json::parse(stream);
     if (stream.bad())
         throw std::runtime_error("Cannot read JSON file.");
     return result;
@@ -22,7 +22,7 @@ void JsonFile::Save(const std::filesystem::path& path, const nlohmann::json& val
     const std::string text = value.dump(4) + '\n';
     if (!path.parent_path().empty())
         std::filesystem::create_directories(path.parent_path());
-    auto temporary = path;
+    std::filesystem::path temporary = path;
     temporary += L".tmp." + std::to_wstring(GetCurrentProcessId());
     try
     {

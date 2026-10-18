@@ -22,7 +22,7 @@ void DebugUI_ModelAppearance::Draw(ModelAppearance& appearance)
     ImGui::Checkbox("Outline enabled", &appearance.Outline.Enabled);
     if (appearance.Outline.Enabled)
     {
-        auto& outline = appearance.Outline;
+        OutlineSettings& outline = appearance.Outline;
         ImGui::ColorEdit4("Outline color (linear)", &outline.Color.x);
         ImGui::DragFloat(
             "Near distance",

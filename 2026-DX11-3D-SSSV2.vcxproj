@@ -121,6 +121,7 @@
     <ClCompile Include="src\EnemyRobotAnimationController.cpp" />
     <ClCompile Include="src\CollisionSystem.cpp" />
     <ClCompile Include="src\SceneManager.cpp" />
+    <ClCompile Include="src\SceneBase.cpp" />
     <ClCompile Include="src\Collider.cpp" />
     <ClCompile Include="src\CollisionGeometry.cpp" />
     <ClCompile Include="third_party\DirectXTK\SimpleMath.cpp" />
@@ -623,5 +624,16 @@
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\AreaMovementSettings.h" />
+    <ClInclude Include="src\AreaCameraSettings.h" />
+    <ClInclude Include="src\AreaLightingSettings.h" />
+    <ClInclude Include="src\SceneDefinition.h" />
+    <ClInclude Include="src\SceneDefinitionLoader.h" />
+    <ClInclude Include="src\StageAreaController.h" />
+    <ClCompile Include="src\SceneDefinitionLoader.cpp" />
+    <ClCompile Include="src\StageAreaController.cpp" />
+    <None Include="assets\stage\v2_test.json" />
   </ItemGroup>
 </Project>

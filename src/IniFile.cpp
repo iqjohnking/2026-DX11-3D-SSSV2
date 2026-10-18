@@ -13,10 +13,10 @@ namespace
 {
     std::wstring_view Trim(std::wstring_view value)
     {
-        const auto first = value.find_first_not_of(L" \t\r\n");
+        const std::wstring_view::size_type first = value.find_first_not_of(L" \t\r\n");
         if (first == std::wstring_view::npos)
             return {};
-        const auto last = value.find_last_not_of(L" \t\r\n");
+        const std::wstring_view::size_type last = value.find_last_not_of(L" \t\r\n");
         return value.substr(first, last - first + 1);
     }
 
@@ -48,7 +48,7 @@ std::wstring IniFile::ReadString(
     if (path.empty() || section.empty() || key.empty())
         throw std::invalid_argument("INI path, section and key must not be empty.");
     // Win32 に相対パスを渡すと Windows ディレクトリが基準になるため、ここで絶対化する。
-    const auto absolutePath = std::filesystem::absolute(path);
+    const std::filesystem::path absolutePath = std::filesystem::absolute(path);
     const std::wstring sectionText(section);
     const std::wstring keyText(key);
     const std::wstring defaultText(defaultValue);
@@ -97,7 +97,7 @@ bool IniFile::ReadBool(
     bool defaultValue)
 {
     const std::wstring text = ReadString(path, section, key);
-    const auto trimmed = Trim(text);
+    const std::wstring_view trimmed = Trim(text);
     std::wstring value(trimmed);
     std::transform(
         value.begin(),

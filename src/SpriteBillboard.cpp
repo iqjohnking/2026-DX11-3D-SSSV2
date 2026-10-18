@@ -6,10 +6,10 @@ using namespace DirectX::SimpleMath;
 
 void SpriteBillboard::Draw()
 {
-    const auto renderer = Renderer::GetInstance();
-    const auto& transform = GetTransform();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    const Transform& transform = GetTransform();
     const Vector3 position = transform.GetPosition();
-    const auto& view = renderer->GetViewMatrix();
+    const Matrix& view = renderer->GetViewMatrix();
     Vector3 forward = position - renderer->GetCameraPosition();
     // カメラと同じ位置にある場合も、ゼロ長のベクトルを正規化しない。
     if (forward.LengthSquared() < 1.0e-6f)
@@ -38,7 +38,7 @@ void SpriteBillboard::Draw()
         position.y,
         position.z,
         1.0f);
-    const auto& scale = transform.GetScale();
+    const Vector3& scale = transform.GetScale();
     // 共通頂点は下が +Y。ワールドの上方向へ合わせるため Y を反転する。
     const Matrix world = Matrix::CreateScale(scale.x, -scale.y, 1.0f) *
         Matrix::CreateRotationZ(-transform.GetRotation().z) * facing;

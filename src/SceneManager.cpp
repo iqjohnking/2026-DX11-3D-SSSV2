@@ -57,7 +57,7 @@ bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
     if (!m_PendingScene)
         return true;
     // 安全な境界で旧世界を解放し、新しい場面が同じ管理者へ内容を登録する。
-    auto nextScene = std::move(m_PendingScene);
+    std::unique_ptr<SceneBase> nextScene = std::move(m_PendingScene);
     game.ClearWorld();
     m_CurrentScene.reset();
     ++m_SceneRevision;

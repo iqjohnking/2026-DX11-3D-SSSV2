@@ -38,10 +38,10 @@ void CollisionSystem::Clear()
 std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
 {
     std::vector<Entry> entries;
-    for (const auto& object : m_Objects.GetObjects())
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
         if (!object->IsActive()) continue;
-        for (const auto& collider : object->GetColliders())
+        for (const Collider& collider : object->GetColliders())
             if (collider.Enabled && collider.type != ColliderType::None)
                 entries.push_back({object->GetId(), collider.GetId(), collider});
     }
@@ -50,11 +50,11 @@ std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
 
 bool CollisionSystem::IsCurrentPairEnabled(const CollisionPair& pair) const
 {
-    const auto* a = m_Objects.FindObject(pair.ObjectA);
-    const auto* b = m_Objects.FindObject(pair.ObjectB);
+    const ObjectBase* a = m_Objects.FindObject(pair.ObjectA);
+    const ObjectBase* b = m_Objects.FindObject(pair.ObjectB);
     if (!a || !b || !a->IsActive() || !b->IsActive()) return false;
-    const auto* colliderA = a->FindCollider(pair.ColliderA);
-    const auto* colliderB = b->FindCollider(pair.ColliderB);
+    const Collider* colliderA = a->FindCollider(pair.ColliderA);
+    const Collider* colliderB = b->FindCollider(pair.ColliderB);
     return colliderA && colliderB && colliderA->Enabled && colliderB->Enabled &&
            colliderA->type != ColliderType::None && colliderB->type != ColliderType::None &&
            (colliderA->IsTrigger() || colliderB->IsTrigger()) == pair.Trigger;
@@ -73,7 +73,7 @@ void CollisionSystem::Notify(CollisionPair& pair, EventType event)
         const EventType sideEvent = (event == EventType::Exit) ? EventType::Exit :
                                     (notified ? EventType::Stay : EventType::Enter);
         notified = event != EventType::Exit;
-        const auto otherId = first ? pair.ObjectB : pair.ObjectA;
+        const std::uint64_t otherId = first ? pair.ObjectB : pair.ObjectA;
         ObjectBase* other = m_Objects.FindObject(otherId);
         const CollisionEvent data{other, otherId,
             first ? pair.ColliderA : pair.ColliderB, first ? pair.ColliderB : pair.ColliderA,
@@ -107,27 +107,27 @@ void CollisionSystem::Update()
     if (m_Updating) return;
     m_Updating = true;
     struct UpdateGuard { bool& Flag; ~UpdateGuard() { Flag = false; } } guard{m_Updating};
-    auto previousPairs = std::move(m_Pairs);
+    std::vector<CollisionPair> previousPairs = std::move(m_Pairs);
     m_Pairs.clear();
     // 通知中の変更が今回の幾何判定を変えないよう、形状を写してから判定する。
-    const auto entries = CollectColliders();
+    const std::vector<CollisionSystem::Entry> entries = CollectColliders();
     for (std::size_t first = 0; first < entries.size(); ++first)
     {
         for (std::size_t second = first + 1; second < entries.size(); ++second)
         {
-            const auto& a = entries[first];
-            const auto& b = entries[second];
+            const CollisionSystem::Entry& a = entries[first];
+            const CollisionSystem::Entry& b = entries[second];
             if (a.Object == b.Object || !CheckCollision(a.Shape, b.Shape)) continue;
             m_Pairs.push_back({a.Object, b.Object, a.Id, b.Id, a.Shape, b.Shape,
                                a.Shape.IsTrigger() || b.Shape.IsTrigger()});
         }
     }
     // Trigger への切替も、古い接触の Exit を通知してから新しい Enter を通知する。
-    for (auto& pair : previousPairs)
+    for (CollisionPair& pair : previousPairs)
         if (!FindPair(m_Pairs, pair)) Notify(pair, EventType::Exit);
-    for (auto& pair : m_Pairs)
+    for (CollisionPair& pair : m_Pairs)
     {
-        if (const auto* previous = FindPair(previousPairs, pair))
+        if (const CollisionPair* previous = FindPair(previousPairs, pair))
         {
             const bool sameOrder = previous->ObjectA == pair.ObjectA && previous->ColliderA == pair.ColliderA;
             pair.NotifiedA = sameOrder ? previous->NotifiedA : previous->NotifiedB;
@@ -144,7 +144,7 @@ std::vector<ObjectBase*> CollisionSystem::Overlap(
 {
     std::vector<ObjectBase*> result;
     if (!collider.Enabled) return result;
-    for (const auto& entry : CollectColliders())
+    for (const CollisionSystem::Entry& entry : CollectColliders())
     {
         ObjectBase* owner = m_Objects.FindObject(entry.Object);
         if (owner != ignored && (includeTriggers || !entry.Shape.IsTrigger()) &&
@@ -158,10 +158,10 @@ std::vector<ObjectBase*> CollisionSystem::Overlap(
 StageCollisionData CollisionSystem::CollectStageCollision() const
 {
     StageCollisionData data;
-    for (const auto& object : m_Objects.GetObjects())
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
         if (!object->IsActive()) continue;
-        for (const auto& collider : object->GetColliders())
+        for (const Collider& collider : object->GetColliders())
         {
             if (!collider.Enabled || collider.IsTrigger() || collider.kind != ColliderKind::Stage) continue;
             switch (collider.type)
@@ -195,10 +195,10 @@ bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
 {
     bool found = false;
     outHitT = 1.0f;
-    for (const auto& object : m_Objects.GetObjects())
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
         if (!object->IsActive()) continue;
-        for (const auto& collider : object->GetColliders())
+        for (const Collider& collider : object->GetColliders())
         {
             if (!collider.Enabled || collider.IsTrigger() || collider.kind != ColliderKind::Stage) continue;
             float hitT = 1.0f;

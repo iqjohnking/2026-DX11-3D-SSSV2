@@ -619,7 +619,8 @@ void CharacterMovementComponent::Update(
     bool jumpRequested,
     float deltaTime,
     std::optional<float> airJumpVelocity,
-    bool allowLedgeFall)
+    bool allowLedgeFall,
+    bool railAlignRequested)
 {
     m_LandedThisFrame = false;
     m_JumpedThisFrame = false;
@@ -686,6 +687,11 @@ void CharacterMovementComponent::Update(
                 requestedVelocity = m_KnockbackVelocity * (averageWeight * activeSeconds / stepSeconds);
                 m_KnockbackRemaining = nextRemaining;
             }
+            else if (railAlignRequested)
+            {
+                // 回軌補正も速度として同じ衝突解算へ渡す。Transform を直接動かさない。
+                requestedVelocity += CalculateAreaRailCorrection(step.m_Position, stepSeconds) / stepSeconds;
+            }
             step.m_Velocity.x = requestedVelocity.x;
             step.m_Velocity.z = requestedVelocity.z;
             step.ResolveHorizontalMovement(step.m_Velocity, stepSeconds);
@@ -726,4 +732,31 @@ void CharacterMovementComponent::Update(
     m_LandedThisFrame = m_HasPhysicsFrame && !m_IsGrounded && step.m_IsGrounded;
     m_HasPhysicsFrame = m_HasPhysicsFrame || deltaTime > 0.0f;
     m_IsGrounded = step.m_IsGrounded;
+}
+
+Vector3 CharacterMovementComponent::ConstrainAreaDirection(const Vector3& direction) const
+{
+    Vector3 horizontal{direction.x, 0.0f, direction.z};
+    if (m_AreaSettings.Mode != AreaMovementMode::SideAxis && m_AreaSettings.Mode != AreaMovementMode::Rail)
+        return horizontal;
+    Vector3 axis = (m_AreaSettings.Mode == AreaMovementMode::Rail) ? m_AreaSettings.RailAxis : m_AreaSettings.MoveAxis;
+    axis.y = 0.0f;
+    if (axis.LengthSquared() <= 1.0e-6f) return Vector3::Zero;
+    axis.Normalize();
+    const float amount = horizontal.Dot(axis);
+    if (std::abs(amount) <= 1.0e-6f) return Vector3::Zero;
+    return axis * ((amount > 0.0f) ? 1.0f : -1.0f);
+}
+
+Vector3 CharacterMovementComponent::CalculateAreaRailCorrection(const Vector3& position, float deltaTime) const
+{
+    if (!m_AreaSettings.EnableRailAlign || deltaTime <= 0.0f) return Vector3::Zero;
+    Vector3 axis = m_AreaSettings.RailAxis;
+    axis.y = 0.0f;
+    if (axis.LengthSquared() <= 1.0e-6f) return Vector3::Zero;
+    axis.Normalize();
+    const Vector3 offset = position - m_AreaSettings.RailPoint;
+    Vector3 correction = m_AreaSettings.RailPoint + axis * offset.Dot(axis) - position;
+    correction.y = 0.0f;
+    return correction * (1.0f - std::exp(-m_AreaSettings.RailAlignSpeed * deltaTime));
 }

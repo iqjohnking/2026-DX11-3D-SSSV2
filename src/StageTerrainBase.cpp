@@ -25,10 +25,10 @@ float StageTerrainBase::PositiveDimension(float value)
 
 void StageTerrainBase::NormalizeTransform()
 {
-    auto& transform = GetTransform();
-    const auto rotation = transform.GetRotation();
+    Transform& transform = GetTransform();
+    const Vector3 rotation = transform.GetRotation();
     transform.SetRotation({0.0f, std::isfinite(rotation.y) ? rotation.y : 0.0f, 0.0f});
-    const auto scale = transform.GetScale();
+    const Vector3 scale = transform.GetScale();
     transform.SetScale({PositiveDimension(scale.x), PositiveDimension(scale.y), PositiveDimension(scale.z)});
 }
 
@@ -36,7 +36,7 @@ bool StageTerrainBase::Initialize(std::string& error)
 {
     error.clear();
     Update(0.0f);
-    auto shader = ResourceManager::GetInstance()->LoadShader(
+    std::shared_ptr<const Shader> shader = ResourceManager::GetInstance()->LoadShader(
         "shader/SU_VS.cso",
         "shader/SU_Toon_AlphaDitherPS.cso",
         error);
@@ -99,7 +99,7 @@ void StageTerrainBase::Draw()
     if (!m_Shader || !m_Model.IsValid())
         return;
     m_Shader->SetGpu();
-    const auto renderer = Renderer::GetInstance();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     renderer->BindToonForDraw();
     // V1 の地形と同じく、近距離フェードを使い、遠距離で地形を消さない。
     renderer->BindAlphaDitherWithoutFarFade();

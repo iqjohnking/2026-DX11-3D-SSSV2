@@ -13,20 +13,20 @@ using namespace DirectX::SimpleMath;
 
 bool SpriteBase::Initialize(const std::string& texturePath, std::string& error)
 {
-    auto texture = ResourceManager::GetInstance()->LoadTexture(texturePath, error);
+    std::shared_ptr<const Texture> texture = ResourceManager::GetInstance()->LoadTexture(texturePath, error);
     return texture && Initialize(texture, error);
 }
 
 bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error, const std::string& pixelShaderPath)
 {
     error.clear();
-    auto* device = Renderer::GetInstance()->GetDevice();
+    ID3D11Device* device = Renderer::GetInstance()->GetDevice();
     if (!device || !texture || !texture->IsLoaded())
     {
         error = "Renderer and sprite texture must be ready.";
         return false;
     }
-    auto shader = ResourceManager::GetInstance()->LoadShader(
+    std::shared_ptr<const Shader> shader = ResourceManager::GetInstance()->LoadShader(
         "shader/SpriteVS.cso",
         pixelShaderPath,
         error);
@@ -100,8 +100,8 @@ void SpriteBase::DrawQuad(const Matrix& world)
     if (!IsActive() || !m_Visible || !m_Texture || !m_Texture->IsLoaded() ||
         !m_Shader || !m_VertexBuffer)
         return;
-    auto renderer = Renderer::GetInstance();
-    auto* context = renderer->GetContext();
+    std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    ID3D11DeviceContext* context = renderer->GetContext();
     if (!context)
         return;
     const Vector2 framePosition = m_Animation2D.GetUvPosition();
@@ -111,7 +111,7 @@ void SpriteBase::DrawQuad(const Matrix& world)
     constexpr Vector2 corners[] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}};
     for (size_t i = 0; i < m_Vertices.size(); ++i)
     {
-        auto& vertex = m_Vertices[i];
+        Vertex3D& vertex = m_Vertices[i];
         vertex.Position = {(corners[i].x - m_Pivot.x) * m_Size.x,
                            (corners[i].y - m_Pivot.y) * m_Size.y, 0.0f};
         vertex.Color = m_Color;
@@ -127,7 +127,7 @@ void SpriteBase::DrawQuad(const Matrix& world)
     m_Shader->SetGpu();
     m_Texture->SetGpu(ShaderSlots::DiffuseTexture);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-    auto* buffer = m_VertexBuffer.Get();
+    ID3D11Buffer* buffer = m_VertexBuffer.Get();
     constexpr UINT stride = sizeof(Vertex3D), offset = 0;
     context->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
     // 四頂点を直接描画するため、インデックスバッファは不要。

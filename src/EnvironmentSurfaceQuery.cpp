@@ -92,11 +92,11 @@ namespace EnvironmentSurfaceQuery
             found = true;
         };
         SurfaceHit hit{};
-        for (const auto& surface : collision.WalkableSurfaces)
+        for (const QuadCollider& surface : collision.WalkableSurfaces)
         {
             if (FindTerrainSurface(surface, worldPosition, minY, maxY, hit)) accept(hit);
         }
-        for (const auto& platform : collision.Platforms)
+        for (const Collider& platform : collision.Platforms)
         {
             if (platform.type == ColliderType::OBB &&
                 HasPlatformSupport(platform.obb, worldPosition, 0.0f, 1) &&
@@ -107,7 +107,7 @@ namespace EnvironmentSurfaceQuery
                 FindCylinderTopSurface(platform.cylinder, minY, maxY, hit))
                 accept(hit);
         }
-        for (const auto& ramp : collision.Ramps)
+        for (const RampCollider& ramp : collision.Ramps)
         {
             if (FindRampSurfaceInternal(ramp, worldPosition, hit)) accept(hit);
         }

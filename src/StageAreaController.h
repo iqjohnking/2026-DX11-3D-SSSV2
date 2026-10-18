@@ -1,0 +1,26 @@
+﻿#pragma once
+
+#include <optional>
+#include "SceneDefinition.h"
+
+struct StageAreaSelection
+{
+    AreaMovementSettings MovementSettings;
+    // 戻り値の参照先はステージデータ。受け手は設定値をコピーし、ポインタを保持しない。
+    const AreaCameraSettings* CameraSettings = nullptr;
+    const AreaLightingSettings* LightingSettings = nullptr;
+};
+
+// 位置と定義だけから設定を選ぶ。物件、Manager、Scene は参照しない。
+class StageAreaController final
+{
+public:
+    std::optional<StageAreaSelection> Update(
+        const DirectX::SimpleMath::Vector3& playerPosition,
+        const SceneDefinition& definition);
+    void Reset();
+
+private:
+    std::optional<std::size_t> m_CurrentAreaIndex;
+    bool m_HasSelectedArea = false;
+};

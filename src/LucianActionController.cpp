@@ -163,7 +163,7 @@ void LucianActionController::HandleInput(const Input& input, float deltaTime)
     // 閃避 → 接地ジャンプ → 転向 → 攻撃。同じフレームの優先順序をここだけで決める。
     if (input.DashPressed)
     {
-        const auto target = HasDirection(input.Direction) ? State::DashForward : State::DashBackward;
+        const LucianActionState target = HasDirection(input.Direction) ? State::DashForward : State::DashBackward;
         if (TryStart(target, input.Direction) == Result::Rejected) QueueBufferedAction(target, input.Direction);
     }
     const bool dodgePending = m_PendingAction && IsDash(m_PendingAction->Target);
@@ -202,11 +202,11 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     m_Character.m_Animation.BeginFrame();
     UpdatePendingAction();
     UpdateCompletion(input);
-    auto& animation = m_Character.m_Animation;
-    auto& transform = m_Character.GetTransform();
+    LucianAnimationController& animation = m_Character.m_Animation;
+    Transform& transform = m_Character.GetTransform();
     const bool wasTurning = animation.GetState() == Animation::RunTurn180;
-    const auto worldBeforeMovement = wasTurning ? transform.GetWorldMatrix() : Matrix::Identity;
-    const auto* attack = GetCurrentAttackSettings();
+    const DirectX::SimpleMath::Matrix worldBeforeMovement = wasTurning ? transform.GetWorldMatrix() : Matrix::Identity;
+    const LucianActionSettings* attack = GetCurrentAttackSettings();
     const bool sampleBeforeMovement = m_State == State::RunTurn180 || (attack && attack->ForwardDistance > 0.0f);
     const float previousTime = animation.GetNormalizedTime();
     if (sampleBeforeMovement) animation.Update(deltaTime);
@@ -214,10 +214,11 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     const float attackSpeed = (sampleBeforeMovement && attack && deltaTime > 0.0f) ?
         (AttackDistanceAt(animation.GetNormalizedTime(), *attack) - AttackDistanceAt(previousTime, *attack)) / deltaTime : 0.0f;
 
-    const bool moving = HasDirection(input.Direction);
+    const Vector3 locomotionDirection = m_Character.GetLocomotionMoveDirection(input.Direction);
+    const bool moving = HasDirection(locomotionDirection);
     const bool locked = IsMovementLocked();
     const bool dodgePending = m_PendingAction && IsDash(m_PendingAction->Target);
-    const MovementInput movementInput{input.Direction, moving, input.Walk,
+    const MovementInput movementInput{locomotionDirection, moving, input.Walk,
         m_Character.IsInputEnabled() && !input.Walk && (input.Run || m_IsRunning), locked,
         m_Character.IsInputEnabled() && input.JumpPressed && !locked && !dodgePending};
     ApplyMovement(deltaTime, collision, movementInput, attackSpeed);
@@ -225,7 +226,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     if (!m_PendingAction) UpdateLocomotionState(deltaTime, movementInput);
     if (wasTurning)
     {
-        const auto modelTransform = worldBeforeMovement * transform.GetWorldMatrix().Invert();
+        const DirectX::SimpleMath::Matrix modelTransform = worldBeforeMovement * transform.GetWorldMatrix().Invert();
         if (animation.GetState() != Animation::RunTurn180) animation.RebaseBlendSource(modelTransform);
         else animation.RebaseEarlyBlendSource(modelTransform);
     }
@@ -270,7 +271,7 @@ void LucianActionController::RequestAttack(const Vector3& direction)
     if (!m_Character.IsAlive() || !m_Character.IsInputEnabled()) return;
     m_Character.SetMode(LucianCharacter::Mode::Combat);
     if (!m_Character.GetMovement().IsGrounded() || (m_BufferedAction && !m_BufferedAction->RemainingSeconds)) return;
-    const auto target = ResolveAttackTarget();
+    const std::optional<LucianActionController::State> target = ResolveAttackTarget();
     if (!target) return;
     if (!IsExclusive(m_State) || IsRecovery(m_State) || IsAttackComboReady()) TryStart(*target, direction);
     else QueueBufferedAction(*target, direction);
@@ -352,7 +353,7 @@ bool LucianActionController::CanTransition(State target, const Vector3& directio
 
 bool LucianActionController::BeginAction(State action, const DirectX::SimpleMath::Vector3& direction, bool requiresInput)
 {
-    const auto state = GetActionAnimation(action);
+    const Animation state = GetActionAnimation(action);
     if (!m_Character.m_Animation.HasState(state)) return false;
     // 同順位の再要求では、待機中に捕まえた方向を変更しない。閃避は攻撃より優先する。
     if (m_PendingAction && GetStartPriority(action) <= GetStartPriority(m_PendingAction->Target)) return false;
@@ -411,9 +412,9 @@ void LucianActionController::UpdateCompletion(const Input& input)
     if (TryConsumeBufferedAction()) return;
     if (m_BufferedAction && !m_BufferedAction->RemainingSeconds && IsAttackComboReady())
     {
-        const auto request = *m_BufferedAction;
+        const LucianActionController::BufferedAction request = *m_BufferedAction;
         ClearBufferedInput();
-        const auto result = TryStart(request.Target, request.Direction);
+        const LucianActionController::Result result = TryStart(request.Target, request.Direction);
         if (result == Result::Started || result == Result::Pending) return;
     }
     switch (m_State)
@@ -443,8 +444,8 @@ void LucianActionController::FinishAction()
 
 void LucianActionController::UpdateEarlyTransition(const Input& input)
 {
-    auto& animation = m_Character.m_Animation;
-    const auto& movement = m_Character.GetMovement();
+    LucianAnimationController& animation = m_Character.m_Animation;
+    const CharacterMovementComponent& movement = m_Character.GetMovement();
     const bool moving = HasDirection(input.Direction);
     const bool run = !input.Walk && (input.Run || m_IsRunning ||
         (m_State == State::DashForward && m_DashCanStartRun));
@@ -485,7 +486,7 @@ void LucianActionController::QueueBufferedAction(State target, const DirectX::Si
     case State::AttackC:
     {
         if (!m_Character.GetMovement().IsGrounded() || !IsAttack(m_State) || ResolveAttackTarget() != target) return;
-        const auto& settings = *GetCurrentAttackSettings();
+        const LucianActionSettings& settings = *GetCurrentAttackSettings();
         const float remaining = (settings.ComboGate - m_Character.m_Animation.GetNormalizedTime()) *
             m_Character.m_Animation.GetDurationSeconds(GetActionAnimation(m_State));
         if (remaining <= 0.0f || remaining > settings.ComboInputLeadSeconds) return;
@@ -509,7 +510,7 @@ void LucianActionController::QueueBufferedAction(State target, const DirectX::Si
     default:
         return;
     }
-    const auto animation = (target == State::JumpStart) ? Animation::JumpStart : GetActionAnimation(target);
+    const Animation animation = (target == State::JumpStart) ? Animation::JumpStart : GetActionAnimation(target);
     if (!m_Character.m_Animation.HasState(animation) || (remainingSeconds && *remainingSeconds <= 0.0f)) return;
     if (m_BufferedAction && m_BufferedAction->Priority >= priority) return;
     m_BufferedAction = BufferedAction{target, direction, remainingSeconds, priority};
@@ -519,7 +520,7 @@ bool LucianActionController::TryConsumeBufferedAction()
 {
     if (!m_BufferedAction || !m_BufferedAction->RemainingSeconds || !IsDash(m_BufferedAction->Target) ||
         !m_Character.IsAlive() || !m_Character.IsInputEnabled() || !m_Character.GetMovement().IsGrounded()) return false;
-    const auto request = *m_BufferedAction;
+    const LucianActionController::BufferedAction request = *m_BufferedAction;
     if (!CanTransition(request.Target, request.Direction, true)) return false;
     if (BeginAction(request.Target, request.Direction)) return true;
     return m_PendingAction && m_PendingAction->Target == request.Target;
@@ -528,8 +529,8 @@ bool LucianActionController::TryConsumeBufferedAction()
 void LucianActionController::UpdatePendingAction()
 {
     if (!m_PendingAction) return;
-    const auto request = *m_PendingAction;
-    auto& animation = m_Character.m_Animation;
+    const LucianActionController::PendingAction request = *m_PendingAction;
+    LucianAnimationController& animation = m_Character.m_Animation;
     if (m_State != request.Source || !m_Character.IsAlive() || !m_Character.GetMovement().IsGrounded() ||
         (request.RequiresInput && !m_Character.IsInputEnabled()) || animation.GetPendingState() != GetActionAnimation(request.Target))
     {
@@ -585,7 +586,7 @@ const LucianActionSettings* LucianActionController::GetCurrentAttackSettings() c
 
 bool LucianActionController::IsAttackComboReady() const
 {
-    const auto* settings = GetCurrentAttackSettings();
+    const LucianActionSettings* settings = GetCurrentAttackSettings();
     return settings && ((settings->ComboGate >= 1.0f) ? m_Character.m_Animation.HasFinished() :
         m_Character.m_Animation.GetNormalizedTime() >= settings->ComboGate);
 }
@@ -609,7 +610,7 @@ float LucianActionController::GetActionElapsedSeconds() const
 
 float LucianActionController::GetActionDurationSeconds() const
 {
-    const auto animation = GetActionAnimation(m_State);
+    const Animation animation = GetActionAnimation(m_State);
     const float duration = m_Character.m_ActionSettings.Find(m_State)->DurationSeconds;
     return IsDash(m_State) ? duration : std::min(m_Character.m_Animation.GetDurationSeconds(animation), duration);
 }

@@ -10,9 +10,19 @@ public:
     void SetInputEnabled(bool enabled) { m_InputEnabled = enabled; }
     bool IsInputEnabled() const { return m_InputEnabled; }
     DirectX::SimpleMath::Vector3 GetMoveDirection() const;
+    DirectX::SimpleMath::Vector3 GetLocomotionMoveDirection(
+        const DirectX::SimpleMath::Vector3& inputDirection) const;
+    void ApplyAreaMovementSettings(const AreaMovementSettings& settings);
 
 protected:
     explicit PlayableCharacterBase(int maxHealth) : CharacterBase(maxHealth, Faction::Ally) {}
+    void UpdateAreaMovementInput(float deltaTime);
 private:
     bool m_InputEnabled = true;
+    DirectX::SimpleMath::Vector3 BuildMoveDirection() const;
+    DirectX::SimpleMath::Vector3 m_LastMoveInput{};
+    DirectX::SimpleMath::Vector3 m_LastMoveDirection{};
+    DirectX::SimpleMath::Vector3 m_HeldMoveInput{};
+    DirectX::SimpleMath::Vector3 m_HeldMoveDirection{};
+    float m_DirectionHoldRemaining = 0.0f;
 };

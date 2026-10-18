@@ -56,13 +56,13 @@ public:
     { std::erase_if(m_Colliders, [id](const Collider& collider) { return collider.GetId() == id; }); }
     Collider* FindCollider(ColliderId id)
     {
-        for (auto& collider : m_Colliders)
+        for (Collider& collider : m_Colliders)
             if (collider.GetId() == id) return &collider;
         return nullptr;
     }
     const Collider* FindCollider(ColliderId id) const
     {
-        for (const auto& collider : m_Colliders)
+        for (const Collider& collider : m_Colliders)
             if (collider.GetId() == id) return &collider;
         return nullptr;
     }

@@ -17,8 +17,8 @@ namespace
 
     Matrix BlendLocalMatrix(const Matrix& source, const Matrix& target, float weight)
     {
-        const auto from = AnimationClip::DecomposeLocalMatrix(source);
-        const auto to = AnimationClip::DecomposeLocalMatrix(target);
+        const AnimationTransform from = AnimationClip::DecomposeLocalMatrix(source);
+        const AnimationTransform to = AnimationClip::DecomposeLocalMatrix(target);
         Quaternion rotation = Quaternion::Slerp(from.Rotation, to.Rotation, weight);
         rotation.Normalize();
         return Matrix::CreateScale(Vector3::Lerp(from.Scale, to.Scale, weight)) *
@@ -34,7 +34,7 @@ bool Animator::Initialize(const Skeleton& skeleton)
     for (std::size_t i = 0; i < skeleton.Nodes.size(); ++i)
         if (skeleton.Nodes[i].ParentIndex < -1 || skeleton.Nodes[i].ParentIndex >= static_cast<int>(i))
             return false;
-    for (const auto& bone : skeleton.Bones)
+    for (const SkeletonBone& bone : skeleton.Bones)
         if (bone.NodeIndex < 0 || static_cast<std::size_t>(bone.NodeIndex) >= skeleton.Nodes.size())
             return false;
     m_Skeleton = &skeleton;
@@ -45,7 +45,7 @@ bool Animator::Initialize(const Skeleton& skeleton)
     m_BlendTime = m_BlendDuration = 0.0f;
     m_Time = 0.0;
     m_FallbackLocals.clear();
-    for (const auto& node : skeleton.Nodes) m_FallbackLocals.push_back(node.Local);
+    for (const SkeletonNode& node : skeleton.Nodes) m_FallbackLocals.push_back(node.Local);
     m_Globals.resize(skeleton.Nodes.size());
     m_BoneMatrices.assign(SkinningConstants::kMaxBones, Matrix::Identity);
     Update(0.0f);
@@ -123,11 +123,11 @@ void Animator::BeginEventPlayback(std::span<const AnimationEventMarker> events)
     m_TriggeredEvents.clear();
     m_EventMarkers.assign(events.begin(), events.end());
     if (events.empty() && m_Clip && m_Clip->Duration > 0.0)
-        for (const auto& event : m_Clip->Events)
+        for (const AnimationEvent& event : m_Clip->Events)
             m_EventMarkers.push_back({event.Time / m_Clip->Duration, event.Name});
     std::erase_if(
         m_EventMarkers,
-        [](const auto& event)
+        [](const AnimationEventMarker& event)
     {
         return !std::isfinite(event.NormalizedTime) || event.NormalizedTime < 0.0 ||
             event.NormalizedTime > 1.0 || event.Name.empty();
@@ -135,7 +135,7 @@ void Animator::BeginEventPlayback(std::span<const AnimationEventMarker> events)
     std::stable_sort(
         m_EventMarkers.begin(),
         m_EventMarkers.end(),
-        [](const auto& a, const auto& b)
+        [](const AnimationEventMarker& a, const AnimationEventMarker& b)
     { return a.NormalizedTime < b.NormalizedTime; });
     m_IncludeStartEvents = true;
     m_FinishedEventSent = false;
@@ -150,7 +150,7 @@ void Animator::CollectEvents(double advanceTicks)
     do
     {
         const double end = std::min(start + remaining, m_Clip->Duration);
-        for (const auto& marker : m_EventMarkers)
+        for (const AnimationEventMarker& marker : m_EventMarkers)
         {
             const double time = marker.NormalizedTime * m_Clip->Duration;
             if ((time > start || (includeStart && time == start)) && time <= end)
@@ -163,7 +163,7 @@ void Animator::CollectEvents(double advanceTicks)
         // ちょうどループ境界に着いた場合も、次周期の 0 イベントを一度だけ返す。
         if (remaining == 0.0)
         {
-            for (const auto& marker : m_EventMarkers)
+            for (const AnimationEventMarker& marker : m_EventMarkers)
                 if (marker.NormalizedTime == 0.0)
                     m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name});
         }
@@ -296,7 +296,7 @@ void Animator::RebuildPoseMatrices()
     std::fill(m_BoneMatrices.begin(), m_BoneMatrices.end(), Matrix::Identity);
     for (std::size_t i = 0; i < m_Skeleton->Bones.size(); ++i)
     {
-        const auto& bone = m_Skeleton->Bones[i];
+        const SkeletonBone& bone = m_Skeleton->Bones[i];
         // V1 と同じ積順。V2 の HLSL は row_major なので GPU 用の転置は不要。
         m_BoneMatrices[i] = bone.Offset * m_Globals[bone.NodeIndex] * m_Skeleton->RootInverse;
     }

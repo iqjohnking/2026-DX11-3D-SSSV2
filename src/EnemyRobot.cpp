@@ -35,14 +35,16 @@ EnemyRobot::EnemyRobot(ObjectManager& objects, CollisionSystem& collision, std::
 
 bool EnemyRobot::Initialize(std::string& error)
 {
-    const auto resources = ResourceManager::GetInstance();
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     m_Model = resources->LoadSkinnedModel(kModelPath, error);
     if (!m_Model) return false;
     m_Shader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true);
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
     if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_Animations, error)) return false;
     if (!m_DeathParticles.Initialize(ParticleEffectPresets::RobotExplosion(), error)) return false;
-    Update(0.0f);
+    // 初期接地と Collider だけを同期する。初期化で毎フレームの行動処理は呼ばない。
+    GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, 0.0f);
+    UpdateHurtCollider();
     return true;
 }
 
@@ -54,7 +56,7 @@ bool EnemyRobot::SetActionSettings(const EnemyRobotActionSettingsSet& actions)
         &actions.Idle, &actions.Walk, &actions.WalkBack, &actions.Run,
         &actions.Shoot, &actions.Damaged, &actions.Dead,
     };
-    for (const auto* action : settings)
+    for (const EnemyRobotActionSettings* action : settings)
         if (!valid(action->DetectionRange) || !valid(action->StopDistance) ||
             !valid(action->MaxSpeed) || !valid(action->TurnSpeed)) return false;
     m_ActionSettings = actions;
@@ -76,9 +78,9 @@ void EnemyRobot::Update(float deltaTime)
     m_Appearance.Parameters.Flash = {0.8f, 0.12f, 0.08f, (m_HitFlashRemaining > 0.0f) ? 1.0f : 0.0f};
     m_Animation.Update(deltaTime);
     // 通知中に次の再生へ切り替わるため、今回のイベントだけをコピーして渡す。
-    const auto triggered = m_Animation.GetTriggeredEvents();
+    const std::span<const AnimationPlaybackEvent> triggered = m_Animation.GetTriggeredEvents();
     const std::vector<AnimationPlaybackEvent> events(triggered.begin(), triggered.end());
-    for (const auto& event : events) m_ActionController.OnAnimationEvent(event);
+    for (const AnimationPlaybackEvent& event : events) m_ActionController.OnAnimationEvent(event);
     if (IsDestroyRequested()) return;
     m_ActionController.Update(m_Collision.CollectStageCollision(), deltaTime);
     UpdateHurtCollider();
@@ -88,7 +90,7 @@ void EnemyRobot::Draw()
 {
     if (!m_Model || !m_Shader) return;
     m_Shader->SetGpu();
-    const auto renderer = Renderer::GetInstance();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     renderer->BindToonForDraw();
     renderer->BindAlphaDitherWithoutFarFade();
     m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
@@ -115,7 +117,7 @@ void EnemyRobot::OnDamaged()
 void EnemyRobot::OnDeath()
 {
     // 死亡直後に判定を止め、アニメーション終了後に遅延削除する。
-    if (auto* hurt = FindCollider(m_HurtColliderId)) hurt->Enabled = false;
+    if (Collider* hurt = FindCollider(m_HurtColliderId)) hurt->Enabled = false;
     m_HitFlashRemaining = 0.0f;
     m_Appearance.Parameters.Flash.w = 0.0f;
     m_ActionController.OnDeath();
@@ -124,9 +126,9 @@ void EnemyRobot::OnDeath()
 // ===== 判定・削除・モデル座標の内部処理 =====
 void EnemyRobot::UpdateHurtCollider()
 {
-    auto* hurt = FindCollider(m_HurtColliderId);
+    Collider* hurt = FindCollider(m_HurtColliderId);
     if (!hurt) return;
-    const auto& scale = GetTransform().GetScale();
+    const Vector3& scale = GetTransform().GetScale();
     hurt->cylinder.Height = kBodyHeight * std::abs(scale.y);
     hurt->cylinder.Radius = kBodyRadius * std::max(std::abs(scale.x), std::abs(scale.z));
     hurt->cylinder.Center = GetTransform().GetPosition() + Vector3(0.0f, hurt->cylinder.Height * 0.5f, 0.0f);

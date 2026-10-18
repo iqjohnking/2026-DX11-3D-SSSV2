@@ -107,7 +107,7 @@ HWND Application::CreateAppWindow(HINSTANCE instance)
 int Application::MainLoop()
 {
     MSG message{};
-    auto previousTime = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::time_point previousTime = std::chrono::steady_clock::now();
     while (message.message != WM_QUIT && !m_Failed)
     {
         if (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
@@ -122,7 +122,7 @@ int Application::MainLoop()
         }
         else
         {
-            const auto currentTime = std::chrono::steady_clock::now();
+            const std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
             if (m_ResetFrameClock)
             {
                 previousTime = currentTime;

@@ -1,0 +1,121 @@
+{
+    "formatVersion": 1,
+    "name": "V2 Test Stage",
+    "playerId": "player",
+    "objects": [
+        {
+            "id": "ground", "type": "StageGround",
+            "transform": {"position": [0, 0, 0]},
+            "properties": {"size": [32, 1, 28]}
+        },
+        {
+            "id": "platform_low", "type": "StagePlatform",
+            "transform": {"position": [-6, 0.25, -2]},
+            "properties": {"size": [4, 0.5, 4]}
+        },
+        {
+            "id": "platform_middle", "type": "StagePlatform",
+            "transform": {"position": [-6, 0.75, 3]},
+            "properties": {"size": [4, 1.5, 4]}
+        },
+        {
+            "id": "platform_high", "type": "StagePlatform",
+            "transform": {"position": [-6, 1.5, 8]},
+            "properties": {"size": [4, 3, 4]}
+        },
+        {
+            "id": "ramp_front", "type": "StageRamp",
+            "transform": {"position": [0, 0, 2]},
+            "properties": {"size": [3, 2, 1], "bottomLength": 6, "topLength": 2, "topPosition": 1}
+        },
+        {
+            "id": "ramp_rotated", "type": "StageRamp",
+            "transform": {"position": [6, 0, 3], "rotationDegrees": [0, 90, 0]},
+            "properties": {"size": [3, 1.5, 1], "bottomLength": 5, "topLength": 1, "topPosition": 1}
+        },
+        {
+            "id": "cylinder_low", "type": "StageCylinder",
+            "transform": {"position": [3, 1, -5]},
+            "properties": {"radius": 1.5, "size": [1, 2, 1]}
+        },
+        {
+            "id": "cylinder_high", "type": "StageCylinder",
+            "transform": {"position": [8, 2, 8]},
+            "properties": {"radius": 2, "size": [1, 4, 1]}
+        },
+        {
+            "id": "player", "type": "Lucian",
+            "transform": {"position": [0, 0, -3], "rotationDegrees": [0, 630, 0]}
+        },
+        {
+            "id": "enemy_robot", "type": "EnemyRobot",
+            "transform": {"position": [4, 0, 2]}
+        }
+    ],
+    "defaultMovementSettings": {"mode": "Free3D"},
+    "camera": {
+        "position": [4, 2.3, -7],
+        "target": [0, 0.9, -3],
+        "nearPlane": 0.1,
+        "farPlane": 1000,
+        "defaultProfileId": "third_person",
+        "profiles": {
+            "third_person": {},
+            "side": {
+                "mode": "FixedAngle",
+                "inputMode": "LookAhead",
+                "yawDegrees": 0,
+                "pitchDegrees": 12,
+                "fieldOfViewDegrees": 40,
+                "arm": {"length": 9}
+            },
+            "top_down": {
+                "mode": "FixedAngle",
+                "inputMode": "LookAhead",
+                "yawDegrees": 0,
+                "pitchDegrees": 75,
+                "lookAtOffset": [0, 1, 0],
+                "lookAheadSpace": "WorldXZ",
+                "lookAheadMaxOffset": [2, 2],
+                "arm": {"length": 12, "socketOffset": [0, 0, 0]}
+            }
+        }
+    },
+    "lighting": {
+        "defaultProfileId": "default",
+        "profiles": {
+            "default": {},
+            "side": {
+                "directional": {"ambient": [0.12, 0.15, 0.20, 1], "diffuse": [0.90, 0.94, 1.0, 1]}
+            },
+            "top_down": {
+                "directional": {"ambient": [0.20, 0.18, 0.15, 1], "diffuse": [1.0, 0.88, 0.76, 1]}
+            }
+        }
+    },
+    "stageAreas": [
+        {
+            "id": "side_area",
+            "bounds": {"min": [-16, -100, -14], "max": [-9, 100, 14]},
+            "priority": 10,
+            "cameraProfileId": "side",
+            "lightingProfileId": "side",
+            "movementSettings": {
+                "mode": "SideAxis",
+                "moveAxis": [1, 0, 0],
+                "enableRailAlign": true,
+                "railPoint": [0, 0, -3],
+                "railAxis": [1, 0, 0],
+                "railAlignSpeed": 4
+            }
+        },
+        {
+            "id": "top_down_area",
+            "bounds": {"min": [10, -100, -14], "max": [16, 100, 14]},
+            "priority": 10,
+            "cameraProfileId": "top_down",
+            "lightingProfileId": "top_down",
+            "movementSettings": {"mode": "TopDown2D"}
+        }
+    ]
+}

@@ -61,7 +61,7 @@ void FreeCameraController::Update(Camera& camera, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
         return;
-    const auto input = InputActions::GetInstance();
+    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     const Vector3 lookDelta = input->GetValue(InputAction::CameraLookDelta);
     // マウス差分は一フレーム分の距離なので、deltaTime を掛けない。
     const Vector3 look = input->GetValue(InputAction::CameraLook, m_Settings.GamepadEnabled);

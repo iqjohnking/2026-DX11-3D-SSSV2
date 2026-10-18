@@ -38,12 +38,12 @@ namespace
         if (!document.is_object()) throw std::runtime_error("Rendering settings must be an object.");
         ShadowSettings settings;
         if (!document.contains("shadow")) return settings;
-        const auto& shadow = document.at("shadow");
+        const nlohmann::json& shadow = document.at("shadow");
         if (!shadow.is_object()) throw std::runtime_error("Shadow settings must be an object.");
         for (const char* key : {"quality", "pcfRadius"})
         {
             if (!shadow.contains(key)) continue;
-            const auto& value = shadow.at(key);
+            const nlohmann::json& value = shadow.at(key);
             const double maximum = (std::string(key) == "quality") ? 2.0 : 3.0;
             if (!value.is_number_integer() || value.get<double>() < 0.0 || value.get<double>() > maximum)
                 throw std::runtime_error("Shadow quality and PCF radius must be valid integers.");
@@ -69,11 +69,11 @@ namespace
     {
         if (!object.contains(key))
             return defaultValue;
-        const auto& value = object.at(key);
+        const nlohmann::json& value = object.at(key);
         if (!value.is_number())
             throw std::runtime_error(std::string("Expected a number for ") + key + ".");
         const double number = value.get<double>();
-        const float result = static_cast<float>(number);
+        const auto result = static_cast<float>(number);
         if (!std::isfinite(number) || !std::isfinite(result))
             throw std::runtime_error(std::string("Expected a finite number for ") + key + ".");
         return result;
@@ -91,7 +91,7 @@ namespace
     {
         if (!object.contains(key))
             return defaultValue;
-        const auto& value = object.at(key);
+        const nlohmann::json& value = object.at(key);
         if (!value.is_boolean())
             throw std::runtime_error(std::string("Expected a boolean for ") + key + ".");
         return value.get<bool>();
@@ -104,7 +104,7 @@ namespace
     {
         if (!object.contains(key))
             return defaultValue;
-        const auto& value = object.at(key);
+        const nlohmann::json& value = object.at(key);
         if (!value.is_array() || value.size() != 4)
             throw std::runtime_error(std::string("Expected four color values for ") + key + ".");
         float components[4]{};
@@ -113,7 +113,7 @@ namespace
             if (!value[index].is_number())
                 throw std::runtime_error(std::string("Expected numeric color values for ") + key + ".");
             const double component = value[index].get<double>();
-            const float converted = static_cast<float>(component);
+            const auto converted = static_cast<float>(component);
             if (!std::isfinite(component) || !std::isfinite(converted))
                 throw std::runtime_error(std::string("Expected finite color values for ") + key + ".");
             components[index] = converted;
@@ -127,7 +127,7 @@ namespace
     {
         if (!object.contains("direction"))
             return defaultValue;
-        const auto& value = object.at("direction");
+        const nlohmann::json& value = object.at("direction");
         if (!value.is_array() || value.size() != 3)
             throw std::runtime_error("Expected three direction values.");
         double components[3]{};
@@ -160,7 +160,7 @@ namespace
             settings.ShadowSmoothness = std::min(settings.ShadowSmoothness, maxSmoothness);
             return settings;
         }
-        const auto& area = toon.at(key);
+        const nlohmann::json& area = toon.at(key);
         if (!area.is_object())
             throw std::runtime_error(std::string("Toon settings must be an object: ") + key + ".");
         settings.ShadowColor = ReadColor(area, "shadowColor", settings.ShadowColor);
@@ -172,26 +172,25 @@ namespace
         return settings;
     }
 
-    SceneSettingsData DecodeSceneSettings(const Json& document, SceneName sceneName)
+    SceneSettingsData DecodeSceneSettings(const Json& document, SceneName sceneName, SceneSettingsData settings = {})
     {
         if (!document.is_object())
             throw std::runtime_error("Rendering settings must be an object.");
-        SceneSettingsData settings;
         if (!document.contains("scenes"))
             return settings;
-        const auto& scenes = document.at("scenes");
+        const nlohmann::json& scenes = document.at("scenes");
         if (!scenes.is_object())
             throw std::runtime_error("Scene rendering settings must be an object.");
         const char* name = GetSceneNameText(sceneName);
         if (!scenes.contains(name))
             return settings;
-        const auto& scene = scenes.at(name);
+        const nlohmann::json& scene = scenes.at(name);
         if (!scene.is_object())
             throw std::runtime_error(std::string("Scene settings must be an object: ") + name + ".");
 
         if (scene.contains("lighting"))
         {
-            const auto& lighting = scene.at("lighting");
+            const nlohmann::json& lighting = scene.at("lighting");
             if (!lighting.is_object())
                 throw std::runtime_error("Scene lighting settings must be an object.");
             settings.Lighting.Ambient = ReadColor(lighting, "ambient", settings.Lighting.Ambient);
@@ -201,7 +200,7 @@ namespace
 
         if (scene.contains("toon"))
         {
-            const auto& toon = scene.at("toon");
+            const nlohmann::json& toon = scene.at("toon");
             if (!toon.is_object())
                 throw std::runtime_error("Scene Toon settings must be an object.");
             settings.Toon.BodyToon = DecodeToonArea(toon, "body", settings.Toon.BodyToon, 0.5f);
@@ -213,14 +212,14 @@ namespace
 
         if (scene.contains("lucian"))
         {
-            const auto& lucian = scene.at("lucian");
+            const nlohmann::json& lucian = scene.at("lucian");
             if (!lucian.is_object())
                 throw std::runtime_error("Lucian rendering settings must be an object.");
             settings.HasLucianSettings = true;
             settings.FaceSDFEnabled = ReadBool(lucian, "faceSdfEnabled", settings.FaceSDFEnabled);
             if (lucian.contains("alphaDither"))
             {
-                const auto& alphaDither = lucian.at("alphaDither");
+                const nlohmann::json& alphaDither = lucian.at("alphaDither");
                 if (!alphaDither.is_object())
                     throw std::runtime_error("Alpha dither settings must be an object.");
                 settings.AlphaDither.NearFadeEnd = ReadFloat(alphaDither, "nearFadeEnd", settings.AlphaDither.NearFadeEnd);
@@ -253,7 +252,7 @@ namespace
 
     void EncodeToonArea(Json& toon, const char* key, const ToonAreaSettings& settings)
     {
-        auto& area = toon[key];
+        nlohmann::json& area = toon[key];
         area["shadowColor"] = EncodeColor(settings.ShadowColor);
         area["shadowThreshold"] = settings.ShadowThreshold;
         area["shadowSmoothness"] = settings.ShadowSmoothness;
@@ -267,22 +266,22 @@ namespace
         if (document.contains("scenes") && !document.at("scenes").is_object())
             throw std::runtime_error("Scene rendering settings must be an object.");
 
-        auto& scenes = document["scenes"];
+        nlohmann::json& scenes = document["scenes"];
         const char* name = GetSceneNameText(scene.GetName());
         if (scenes.contains(name) && !scenes.at(name).is_object())
             throw std::runtime_error(std::string("Scene settings must be an object: ") + name + ".");
 
         // 既存の未知項目は維持し、現在の場面だけを更新する。
-        auto& sceneDocument = scenes[name];
-        const auto& lighting = scene.GetDirectionalLight();
-        auto& lightingDocument = sceneDocument["lighting"];
+        nlohmann::json& sceneDocument = scenes[name];
+        const DirectionalLightSettings& lighting = scene.GetDirectionalLight();
+        nlohmann::json& lightingDocument = sceneDocument["lighting"];
         lightingDocument["ambient"] = EncodeColor(lighting.Ambient);
         lightingDocument["diffuse"] = EncodeColor(lighting.Diffuse);
         lightingDocument["direction"] = Json::array({
             lighting.Direction.x, lighting.Direction.y, lighting.Direction.z});
 
-        const auto& settings = scene.GetToonSettings();
-        auto& toon = sceneDocument["toon"];
+        const ToonSettings& settings = scene.GetToonSettings();
+        nlohmann::json& toon = sceneDocument["toon"];
         EncodeToonArea(toon, "body", settings.BodyToon);
         EncodeToonArea(toon, "face", settings.FaceToon);
         toon["maskThreshold"] = settings.MaskThreshold;
@@ -291,10 +290,10 @@ namespace
 
         if (lucian)
         {
-            auto& lucianDocument = sceneDocument["lucian"];
+            nlohmann::json& lucianDocument = sceneDocument["lucian"];
             lucianDocument["faceSdfEnabled"] = lucian->IsFaceSDFEnabled();
-            const auto& alphaDither = lucian->GetAlphaDitherParams();
-            auto& alphaDitherDocument = lucianDocument["alphaDither"];
+            const AlphaDitherParams& alphaDither = lucian->GetAlphaDitherParams();
+            nlohmann::json& alphaDitherDocument = lucianDocument["alphaDither"];
             alphaDitherDocument["nearFadeEnd"] = alphaDither.NearFadeEnd;
             alphaDitherDocument["nearFadeStart"] = alphaDither.NearFadeStart;
             alphaDitherDocument["farFadeStart"] = alphaDither.FarFadeStart;
@@ -320,13 +319,13 @@ bool RenderingSettings::Load(ShadowMapPass& shadowPass, Renderer& renderer, std:
 {
     try
     {
-        const auto path = SettingsPath();
+        const std::filesystem::path path = SettingsPath();
         if (!std::filesystem::exists(path))
         {
             message = "No saved rendering settings; using V1 defaults.";
             return true;
         }
-        const auto settings = Decode(JsonFile::Load(path));
+        const ShadowSettings settings = Decode(JsonFile::Load(path));
         if (!shadowPass.SetSettings(renderer, settings))
             throw std::runtime_error("Cannot apply shadow quality; previous resources preserved.");
         message = "Loaded config/rendering.json";
@@ -343,12 +342,12 @@ bool RenderingSettings::Save(const ShadowMapPass& shadowPass, std::string& messa
 {
     try
     {
-        const auto path = SettingsPath();
-        auto document = std::filesystem::exists(path) ? JsonFile::Load(path) : nlohmann::json::object();
+        const std::filesystem::path path = SettingsPath();
+        nlohmann::json document = std::filesystem::exists(path) ? JsonFile::Load(path) : nlohmann::json::object();
         // 読み取れない元ファイルを上書きしない。他の設定項目も保持する。
         Decode(document);
-        auto& shadow = document["shadow"];
-        const auto& settings = shadowPass.GetSettings();
+        nlohmann::json& shadow = document["shadow"];
+        const ShadowSettings& settings = shadowPass.GetSettings();
         shadow["enabled"] = settings.Enabled;
         shadow["quality"] = static_cast<int>(settings.Quality);
         shadow["depthBias"] = settings.DepthBias;
@@ -376,9 +375,12 @@ bool RenderingSettings::LoadSceneSettings(SceneBase& scene, std::string& message
 {
     try
     {
-        const auto path = SettingsPath();
-        const auto document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
-        const auto settings = DecodeSceneSettings(document, scene.GetName());
+        const std::filesystem::path path = SettingsPath();
+        const nlohmann::json document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
+        SceneSettingsData defaults;
+        defaults.Lighting = scene.GetDirectionalLight();
+        defaults.Toon = scene.GetToonSettings();
+        const SceneSettingsData settings = DecodeSceneSettings(document, scene.GetName(), defaults);
 
         scene.GetDirectionalLight() = settings.Lighting;
         scene.GetToonSettings() = settings.Toon;
@@ -400,8 +402,8 @@ bool RenderingSettings::SaveSceneSettings(const SceneBase& scene, std::string& m
 {
     try
     {
-        const auto path = SettingsPath();
-        auto document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
+        const std::filesystem::path path = SettingsPath();
+        nlohmann::json document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
         Decode(document);
         DecodeSceneSettings(document, scene.GetName());
         EncodeSceneSettings(document, scene, lucian);
@@ -428,9 +430,9 @@ bool RenderingSettings::LoadLucianSettings(SceneName sceneName, LucianCharacter&
 {
     try
     {
-        const auto path = SettingsPath();
-        const auto document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
-        const auto settings = DecodeSceneSettings(document, sceneName);
+        const std::filesystem::path path = SettingsPath();
+        const nlohmann::json document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
+        const SceneSettingsData settings = DecodeSceneSettings(document, sceneName);
         ApplyLucianSettings(settings, lucian);
         message = std::string("Loaded ") + GetSceneNameText(sceneName) + " Lucian rendering settings.";
         return true;

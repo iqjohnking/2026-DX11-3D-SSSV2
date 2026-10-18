@@ -33,6 +33,8 @@ public:
         std::weak_ptr<PlayableCharacterBase> player);
     // F1 の視点切り替えと、プレイヤー入力の有効・無効を管理する。
     void HandleInput();
+    bool IsGameplayCameraActive() const { return m_Objects && !m_FreeCameraMode; }
+    void ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     // 現在の制御に従って相機の視点を更新する。
     void Update(float deltaTime);
 
@@ -47,7 +49,6 @@ private:
     const CollisionSystem* m_Collision = nullptr;
     std::weak_ptr<PlayableCharacterBase> m_Player;
     bool m_FreeCameraMode = false;
-    GameplayCameraControllerSettings m_GameplayCameraSettings{};
-    CameraArmSettings m_CameraArmSettings{};
+    AreaCameraSettings m_AreaCameraSettings{};
     FreeCameraControllerSettings m_FreeCameraSettings{};
 };

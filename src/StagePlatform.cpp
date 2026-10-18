@@ -31,10 +31,10 @@ bool StagePlatform::SetSize(const Vector3& size, std::string& error)
 
 void StagePlatform::UpdateCollision()
 {
-    auto* collider = GetTerrainCollider();
+    Collider* collider = GetTerrainCollider();
     if (!collider)
         return;
-    const auto& transform = GetTransform();
+    const Transform& transform = GetTransform();
     const Vector3 size = Vector3(m_Width, m_Height, m_Depth) * transform.GetScale();
     collider->type = ColliderType::OBB;
     collider->obb = SetOBB(transform.GetRotation(), transform.GetPosition(), size.x, size.y, size.z);

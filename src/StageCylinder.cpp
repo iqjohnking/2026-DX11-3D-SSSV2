@@ -31,7 +31,7 @@ bool StageCylinder::SetSize(float radius, float height, std::string& error)
 void StageCylinder::NormalizeTransform()
 {
     StageTerrainBase::NormalizeTransform();
-    auto scale = GetTransform().GetScale();
+    Vector3 scale = GetTransform().GetScale();
     // 円柱 Collider は真円なので、横方向は X の拡大率に統一する。
     scale.z = scale.x;
     GetTransform().SetScale(scale);
@@ -39,10 +39,10 @@ void StageCylinder::NormalizeTransform()
 
 void StageCylinder::UpdateCollision()
 {
-    auto* collider = GetTerrainCollider();
+    Collider* collider = GetTerrainCollider();
     if (!collider)
         return;
-    const auto& transform = GetTransform();
+    const Transform& transform = GetTransform();
     collider->type = ColliderType::Cylinder;
     collider->cylinder = {transform.GetPosition(), m_Radius * transform.GetScale().x,
                           m_Height * transform.GetScale().y};

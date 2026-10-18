@@ -11,7 +11,7 @@ bool CylinderMesh::Create(float radius, float height, unsigned int segments)
     if (!(IsPositiveDimension(radius) && IsPositiveDimension(height) && segments >= 3))
         return false;
     constexpr float twoPi = 2.0f * std::numbers::pi_v<float>;
-    const float divisionCount = static_cast<float>(segments);
+    const auto divisionCount = static_cast<float>(segments);
     const float y = height * 0.5f;
     const auto capUv = [&](const Vector3& point)
     {
@@ -31,7 +31,7 @@ bool CylinderMesh::Create(float radius, float height, unsigned int segments)
         const Vector2 sideUv[] = {{u0, y}, {u0, 0.0f}, {u1, 0.0f}, {u1, y}};
         Vector3 tangent = topB - topA;
         tangent.Normalize();
-        const auto first = m_Vertices.size() - 4;
+        const std::size_t first = m_Vertices.size() - 4;
         for (size_t side = 0; side < 4; ++side)
         {
             m_Vertices[first + side].Uv = sideUv[side];

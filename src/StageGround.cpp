@@ -30,7 +30,7 @@ bool StageGround::SetSize(float width, float depth, std::string& error)
 
 void StageGround::UpdateCollision()
 {
-    auto* collider = GetTerrainCollider();
+    Collider* collider = GetTerrainCollider();
     if (!collider)
         return;
     collider->type = ColliderType::Quad;

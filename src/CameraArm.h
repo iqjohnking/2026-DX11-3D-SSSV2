@@ -32,6 +32,7 @@ public:
         float deltaTime,
         bool snap = false);
 
+    // 追従補間済みの支点。注視点もこの支点を基準にする。
     const DirectX::SimpleMath::Vector3& GetPivot() const { return m_Pivot; }
     const DirectX::SimpleMath::Vector3& GetDesiredPosition() const { return m_DesiredPosition; }
     const DirectX::SimpleMath::Vector3& GetEndPosition() const { return m_EndPosition; }

@@ -21,8 +21,7 @@ void CameraManager::Reset()
     m_Collision = nullptr;
     m_Camera = Camera{};
     m_FreeCameraMode = false;
-    m_GameplayCameraSettings = GameplayCameraControllerSettings{};
-    m_CameraArmSettings = CameraArmSettings{};
+    m_AreaCameraSettings = AreaCameraSettings{};
     m_FreeCameraSettings = FreeCameraControllerSettings{};
 }
 
@@ -44,8 +43,9 @@ void CameraManager::SelectCameraController()
 {
     if (auto* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
     {
-        m_GameplayCameraSettings = gameplay->GetSettings();
-        m_CameraArmSettings = gameplay->GetArm().GetSettings();
+        m_AreaCameraSettings = gameplay->GetAreaCameraSettings();
+        if (!gameplay->IsFieldOfViewTransitionActive())
+            m_AreaCameraSettings.FieldOfViewDegrees = DirectX::XMConvertToDegrees(m_Camera.GetFieldOfView());
     }
     else if (auto* free = dynamic_cast<FreeCameraController*>(m_CameraController.get()))
         m_FreeCameraSettings = free->GetSettings();
@@ -60,12 +60,18 @@ void CameraManager::SelectCameraController()
     else
     {
         auto gameplay = std::make_unique<GameplayCameraController>(*m_Objects, *m_Collision, m_Player);
-        gameplay->SetSettings(m_GameplayCameraSettings);
-        gameplay->GetArm().SetSettings(m_CameraArmSettings);
+        gameplay->ApplyAreaCameraSettings(m_AreaCameraSettings);
         controller = std::move(gameplay);
     }
     controller->ResetFromCamera(m_Camera);
     m_CameraController = std::move(controller);
+}
+
+void CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
+{
+    m_AreaCameraSettings = settings;
+    if (auto* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
+        gameplay->ApplyAreaCameraSettings(settings);
 }
 
 // F1 の視点切り替えと、プレイヤー入力の有効・無効を管理する。
@@ -77,7 +83,7 @@ void CameraManager::HandleInput()
         m_FreeCameraMode = !m_FreeCameraMode;
         SelectCameraController();
     }
-    if (const auto player = m_Player.lock(); player && player->IsActive() &&
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); player && player->IsActive() &&
         m_Objects->FindObject(player->GetId()) == player.get())
         player->SetInputEnabled(!m_FreeCameraMode);
 }

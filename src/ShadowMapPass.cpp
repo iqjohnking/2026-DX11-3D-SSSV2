@@ -126,7 +126,7 @@ HRESULT ShadowMapPass::Initialize(Renderer& renderer)
 {
     Shutdown();
     m_Settings = ShadowSettings{};
-    auto* device = renderer.GetDevice();
+    ID3D11Device* device = renderer.GetDevice();
     if (!device) return E_UNEXPECTED;
     std::string path, error;
     if (!ResourceManager::ResolvePath("shader/ShadowDepthPS.cso", path, error)) return E_FAIL;
@@ -158,7 +158,7 @@ HRESULT ShadowMapPass::Initialize(Renderer& renderer)
 
 bool ShadowMapPass::SetSettings(Renderer& renderer, const ShadowSettings& settings)
 {
-    const auto next = SanitizeSettings(settings);
+    const ShadowSettings next = SanitizeSettings(settings);
     if (next.Quality != m_Settings.Quality && m_Texture)
     {
         if (FAILED(CreateMaps(renderer.GetDevice(), Resolution(next.Quality)))) return false;
@@ -175,7 +175,7 @@ void ShadowMapPass::Render(
     ObjectManager& objects)
 {
     m_Ready = false;
-    auto* context = renderer.GetContext();
+    ID3D11DeviceContext* context = renderer.GetContext();
     if (!m_Settings.Enabled || !context || !m_View || !m_DepthShader) return;
     const float aspect = static_cast<float>(renderer.GetWidth()) / static_cast<float>(std::max(renderer.GetHeight(), 1u));
     m_Cascades = BuildCascades(camera, {light.Direction.x, light.Direction.y, light.Direction.z}, aspect);
@@ -205,14 +205,14 @@ void ShadowMapPass::Render(
     constexpr float clear[] = {1.0f, 1.0f, 1.0f, 1.0f};
     for (unsigned int i = 0; i < kCascadeCount; ++i)
     {
-        auto* target = m_Targets[i].Get();
+        ID3D11RenderTargetView* target = m_Targets[i].Get();
         context->ClearRenderTargetView(target, clear);
         context->ClearDepthStencilView(m_Depth.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
         context->OMSetRenderTargets(1, &target, m_Depth.Get());
         renderer.SetViewProjection(m_Cascades.Views[i], m_Cascades.Projections[i]);
         objects.DrawShadow();
     }
-    auto* target = previousTarget.Get();
+    ID3D11RenderTargetView* target = previousTarget.Get();
     context->OMSetRenderTargets(1, &target, previousDepth.Get());
     if (viewportCount) context->RSSetViewports(viewportCount, &previousViewport);
     context->OMSetDepthStencilState(previousDepthState.Get(), stencil);
@@ -224,7 +224,7 @@ void ShadowMapPass::Render(
 
 void ShadowMapPass::BindForLighting(Renderer& renderer) const
 {
-    auto* context = renderer.GetContext();
+    ID3D11DeviceContext* context = renderer.GetContext();
     if (!context || !m_ShadowBuffer || !m_NormalBiasBuffer) return;
     ShadowBufferData data;
     for (unsigned int i = 0; i < kCascadeCount; ++i)
@@ -238,13 +238,13 @@ void ShadowMapPass::BindForLighting(Renderer& renderer) const
     const NormalBiasBufferData normal{{m_Cascades.WorldTexelSizes[0], m_Cascades.WorldTexelSizes[1], m_Cascades.WorldTexelSizes[2]}, m_Settings.NormalOffsetScale};
     context->UpdateSubresource(m_ShadowBuffer.Get(), 0, nullptr, &data, 0, 0);
     context->UpdateSubresource(m_NormalBiasBuffer.Get(), 0, nullptr, &normal, 0, 0);
-    auto* buffer = m_ShadowBuffer.Get();
+    ID3D11Buffer* buffer = m_ShadowBuffer.Get();
     context->PSSetConstantBuffers(ShaderSlots::kShadow, 1, &buffer);
     buffer = m_NormalBiasBuffer.Get();
     context->PSSetConstantBuffers(ShaderSlots::kShadowNormalBias, 1, &buffer);
-    auto* view = m_View.Get();
+    ID3D11ShaderResourceView* view = m_View.Get();
     context->PSSetShaderResources(ShaderSlots::kShadowMap, 1, &view);
-    auto* sampler = m_Sampler.Get();
+    ID3D11SamplerState* sampler = m_Sampler.Get();
     context->PSSetSamplers(ShaderSlots::kShadowSampler, 1, &sampler);
 }
 
@@ -253,7 +253,7 @@ void ShadowMapPass::Shutdown()
     m_Ready = false;
     m_Cascades = {};
     m_View.Reset();
-    for (auto& target : m_Targets) target.Reset();
+    for (Microsoft::WRL::ComPtr<ID3D11RenderTargetView>& target : m_Targets) target.Reset();
     m_Texture.Reset();
     m_Depth.Reset();
     m_Sampler.Reset();
@@ -295,7 +295,7 @@ ShadowMapPass::CascadeData ShadowMapPass::BuildCascades(const Camera& camera, co
     const Vector3 lightUp = (std::abs(direction.Dot(Vector3::Up)) > 0.95f) ? Vector3::Right : Vector3::Up;
     const Matrix lightRotation = DirectX::XMMatrixLookAtLH(Vector3::Zero, direction, lightUp);
     const Matrix inverseLightRotation = lightRotation.Invert();
-    const float resolution = static_cast<float>(GetResolution());
+    const auto resolution = static_cast<float>(GetResolution());
 
     for (UINT cascade = 0; cascade < kCascadeCount; ++cascade)
     {

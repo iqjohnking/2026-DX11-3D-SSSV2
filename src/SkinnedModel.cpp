@@ -12,7 +12,7 @@ bool SkinnedModel::Create(
     std::string& error)
 {
     error.clear();
-    auto* device = Renderer::GetInstance()->GetDevice();
+    ID3D11Device* device = Renderer::GetInstance()->GetDevice();
     if (!device || source.Meshes.empty() || textures.size() != source.Materials.size())
     {
         error = "Renderer or skinned model data is not ready.";
@@ -26,16 +26,16 @@ bool SkinnedModel::Create(
         next.m_Materials[i].Create(source.Materials[i], textures[i]);
     const float boundLimit = std::numeric_limits<float>::max();
     next.m_LocalBounds = {{boundLimit, boundLimit, boundLimit}, {-boundLimit, -boundLimit, -boundLimit}};
-    for (const auto& sourceMesh : source.Meshes)
+    for (const SkinnedMeshData& sourceMesh : source.Meshes)
     {
         if (sourceMesh.MaterialIndex >= next.m_Materials.size())
         {
             error = "Invalid skinned material index.";
             return false;
         }
-        for (const auto& vertex : sourceMesh.Vertices)
+        for (const SkinnedVertex3D& vertex : sourceMesh.Vertices)
         {
-            const auto& point = vertex.Vertex.Position;
+            const DirectX::SimpleMath::Vector3& point = vertex.Vertex.Position;
             next.m_LocalBounds.Min = DirectX::SimpleMath::Vector3::Min(next.m_LocalBounds.Min, point);
             next.m_LocalBounds.Max = DirectX::SimpleMath::Vector3::Max(next.m_LocalBounds.Max, point);
         }
@@ -62,16 +62,16 @@ void SkinnedModel::Draw(
     const InstanceOverride& instanceOverride,
     const std::vector<std::shared_ptr<const Texture>>& textureOverrides) const
 {
-    const auto renderer = Renderer::GetInstance();
-    auto* context = renderer->GetContext();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !m_MaterialBuffer) return;
     renderer->SetModelOutline({}, false);
     renderer->SetWorldMatrix(world);
     renderer->SetInstanceOverride(instanceOverride);
-    for (const auto& mesh : m_Meshes)
+    for (const SkinnedModel::Mesh& mesh : m_Meshes)
     {
-        const auto& material = m_Materials[mesh.MaterialIndex];
-        const auto textureOverride = (mesh.MaterialIndex < textureOverrides.size())
+        const ModelMaterial& material = m_Materials[mesh.MaterialIndex];
+        const std::shared_ptr<const Texture> textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         material.SetGpu(m_MaterialBuffer.Get(), textureOverride);
         mesh.Renderer.Draw();
@@ -81,8 +81,8 @@ void SkinnedModel::Draw(
 void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance) const
 {
     Draw(world, appearance.Parameters, appearance.GetTextureOverrides());
-    const auto renderer = Renderer::GetInstance();
-    auto* context = renderer->GetContext();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !m_MaterialBuffer || !appearance.Outline.Enabled)
         return;
 
@@ -91,10 +91,10 @@ void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const ModelApp
     renderer->SetCullMode(D3D11_CULL_FRONT);
     renderer->SetModelOutline(appearance.Outline, true);
     // 骨行列は本体と同じものを借用し、ここではアニメーションを更新しない。
-    const auto& textureOverrides = appearance.GetTextureOverrides();
-    for (const auto& mesh : m_Meshes)
+    const std::vector<std::shared_ptr<const Texture>>& textureOverrides = appearance.GetTextureOverrides();
+    for (const SkinnedModel::Mesh& mesh : m_Meshes)
     {
-        const auto textureOverride = (mesh.MaterialIndex < textureOverrides.size())
+        const std::shared_ptr<const Texture> textureOverride = (mesh.MaterialIndex < textureOverrides.size())
             ? textureOverrides[mesh.MaterialIndex] : nullptr;
         m_Materials[mesh.MaterialIndex].SetGpu(m_MaterialBuffer.Get(), textureOverride);
         mesh.Renderer.DrawGeometry();
@@ -106,6 +106,6 @@ void SkinnedModel::Draw(const DirectX::SimpleMath::Matrix& world, const ModelApp
 void SkinnedModel::DrawGeometry(const DirectX::SimpleMath::Matrix& world) const
 {
     Renderer::GetInstance()->SetWorldMatrix(world);
-    for (const auto& mesh : m_Meshes)
+    for (const SkinnedModel::Mesh& mesh : m_Meshes)
         mesh.Renderer.DrawGeometry();
 }

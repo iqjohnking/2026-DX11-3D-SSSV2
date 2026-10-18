@@ -17,6 +17,8 @@ public:
 
     // 同じ物件の共有所有権を保持し、次のフレーム開始時に登録する。
     ObjectBase& Add(const std::shared_ptr<ObjectBase>& object);
+    // 初期化の区切り、またはフレーム開始時に呼ぶ。物件の走査・回呼中には呼ばない。
+    void ApplyPendingObjects();
     void Remove(ObjectBase& object);
     // 登録済み物件を Id で探す。削除後は nullptr。返すポインターは借用する。
     ObjectBase* FindObject(std::uint64_t id) const;
@@ -32,7 +34,6 @@ private:
     ObjectManager() = default;
     // Game が走査と通知の外で呼び、外部の共有参照が残る物件も無効にする。
     void Clear();
-    void BeginFrame();
     void EndFrame();
 
     // 登録済み物件の共有所有権を保持し、更新と描画に使用する。

@@ -52,8 +52,8 @@ bool CheckCollision(const Collider& first, const Collider& second)
     if (first.type > second.type)
         return CheckCollision(second, first);
 
-    const auto& a = first;
-    const auto& b = second;
+    const Collider& a = first;
+    const Collider& b = second;
     switch (a.type)
     {
     case ColliderType::Segment:

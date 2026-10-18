@@ -1311,4 +1311,18 @@
       <Filter>shader</Filter>
     </FxCompile>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\AreaMovementSettings.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\AreaCameraSettings.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\AreaLightingSettings.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\SceneDefinition.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\SceneDefinitionLoader.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\StageAreaController.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClCompile Include="src\SceneDefinitionLoader.cpp"><Filter>src\Scene</Filter></ClCompile>
+    <ClCompile Include="src\StageAreaController.cpp"><Filter>src\Scene</Filter></ClCompile>
+    <None Include="assets\stage\v2_test.json"><Filter>assets</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\SceneBase.cpp"><Filter>src\Scene</Filter></ClCompile>
+  </ItemGroup>
 </Project>

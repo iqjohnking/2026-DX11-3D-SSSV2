@@ -112,7 +112,7 @@ bool LucianAnimationController::Initialize(const std::string& modelPath, const S
 {
     error.clear();
     std::array<std::shared_ptr<const AnimationClip>, kStateCount> clips;
-    const auto resources = ResourceManager::GetInstance();
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     for (std::size_t i = 0; i < kStateCount; ++i)
     {
         const std::string path = std::string("assets/model/DrHeart_Lucian_SF/") + animations.Find(static_cast<State>(i))->AnimationFile;
@@ -174,7 +174,7 @@ void LucianAnimationController::Update(float deltaTime)
     m_Animator.Update(deltaTime);
     if (!m_Previewing)
     {
-        const auto events = m_Animator.GetTriggeredEvents();
+        const std::span<const AnimationPlaybackEvent> events = m_Animator.GetTriggeredEvents();
         m_TriggeredEvents.insert(m_TriggeredEvents.end(), events.begin(), events.end());
     }
     m_RootMotionDelta = {};
@@ -262,8 +262,8 @@ void LucianAnimationController::ApplyFootIK(
     m_FootIKDebugLegs = {};
     const State displayState = GetDisplayState();
     if (!isGrounded || !m_FootIK.IsInitialized() || !m_Animations || !m_Animations->Find(displayState)->FootIKEnabled) return;
-    const auto actorWorld = transform.GetWorldMatrix();
-    const auto& settings = *m_Animations->Find(displayState);
+    const Matrix actorWorld = transform.GetWorldMatrix();
+    const LucianAnimationSettings& settings = *m_Animations->Find(displayState);
     GetPoseAnimator().ModifyLocalPose([&](
         const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& localPose)
@@ -293,7 +293,7 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
         CancelEarlyTransition();
         return;
     }
-    const auto settings = GetTransitionSettings(m_State, *next);
+    const AnimationTransitionSettings settings = GetTransitionSettings(m_State, *next);
     if (settings.StartMode != AnimationTransitionStartMode::EarlyExitTime || GetNormalizedTime() < settings.ExitTimeStart)
     {
         CancelEarlyTransition();
@@ -320,7 +320,7 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
 void LucianAnimationController::CancelEarlyTransition()
 {
     if (!m_DisplayAnimator || m_DisplayState == m_State) return;
-    const auto settings = GetTransitionSettings(m_State, m_DisplayState);
+    const AnimationTransitionSettings settings = GetTransitionSettings(m_State, m_DisplayState);
     m_TransitionSource = m_DisplayState;
     // 現在の表示姿勢から、正式動作の再生位置へ戻す。
     constexpr bool kFreezeSourcePose = true;
@@ -350,7 +350,7 @@ bool LucianAnimationController::TransitionTo(State state, float blendSeconds)
 
 AnimationTransitionSettings LucianAnimationController::GetTransitionSettings(State from, State to) const
 {
-    if (const auto settings = m_Transitions.Find(from, to)) return *settings;
+    if (const std::optional<AnimationTransitionSettings> settings = m_Transitions.Find(from, to)) return *settings;
     AnimationTransitionSettings settings;
     if (m_Animations && IsValid(to)) settings.BlendSeconds = m_Animations->Find(to)->BlendSeconds;
     return settings;
@@ -470,19 +470,19 @@ const char* LucianAnimationController::GetStateName(State state)
 
 bool LucianAnimationController::GetLooping(State state) const
 {
-    const auto* settings = m_Animations ? m_Animations->Find(state) : nullptr;
+    const LucianAnimationSettings* settings = m_Animations ? m_Animations->Find(state) : nullptr;
     return settings && settings->Loop;
 }
 
 float LucianAnimationController::GetPlaybackSpeed(State state) const
 {
-    const auto* settings = m_Animations ? m_Animations->Find(state) : nullptr;
+    const LucianAnimationSettings* settings = m_Animations ? m_Animations->Find(state) : nullptr;
     return settings ? settings->PlaybackSpeed : 1.0f;
 }
 
 float LucianAnimationController::GetDurationSeconds(State state) const
 {
-    const auto clip = GetClip(state);
+    const std::shared_ptr<const AnimationClip> clip = GetClip(state);
     const float speed = GetPlaybackSpeed(state);
     return (clip && clip->TicksPerSecond > 0.0 && speed > 0.0f)
         ? static_cast<float>(clip->Duration / (clip->TicksPerSecond * speed)) : 0.0f;

@@ -10,9 +10,9 @@ void DebugUI_ShadowMapPass::Draw(ShadowMapPass& shadowPass, Renderer& renderer, 
     ImGui::SetNextWindowSize(ImVec2(430.0f, 540.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Shadow (F3)", nullptr, ImGuiWindowFlags_NoSavedSettings))
     {
-        auto settings = shadowPass.GetSettings();
+        ShadowSettings settings = shadowPass.GetSettings();
         bool changed = ImGui::Checkbox("Enabled", &settings.Enabled);
-        int quality = static_cast<int>(settings.Quality);
+        auto quality = static_cast<int>(settings.Quality);
         const char* qualities[] = {"Performance (1024)", "Standard (2048)", "High (4096)"};
         if (ImGui::Combo("Quality", &quality, qualities, IM_ARRAYSIZE(qualities)))
         {

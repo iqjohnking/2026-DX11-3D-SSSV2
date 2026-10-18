@@ -64,15 +64,15 @@ std::shared_ptr<InputActions> InputActions::GetInstance()
 
 void InputActions::Update(const InputManager& input, bool captureKeyboard, bool captureMouse)
 {
-    const auto previousStates = m_States;
+    const std::array<InputActions::ActionState, 26> previousStates = m_States;
     m_States = {};
     // フォーカス喪失は通常の解放と区別し、全信号を消す。
     if (!input.IsActive())
         return;
     const auto setButton = [&](InputAction action, ButtonSample keyboardMouse, ButtonSample gamepad = {})
     {
-        auto& state = m_States[static_cast<std::size_t>(action)];
-        const auto combined = AnyOf(keyboardMouse, gamepad);
+        InputActions::ActionState& state = m_States[static_cast<std::size_t>(action)];
+        const ButtonSample combined = AnyOf(keyboardMouse, gamepad);
         state.IsButton = true;
         state.Down = combined.Down;
         // 装置の切断で生の前回値がなくなっても、操作の解放を通知する。
@@ -84,12 +84,12 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
         state.GamepadValue.x = gamepad.Down ? 1.0f : 0.0f;
     };
     const auto key = [&](std::uint8_t code) { return captureKeyboard ? ButtonSample{} : ReadKey(input, code); };
-    const auto shift = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_SHIFT, VK_LSHIFT, VK_RSHIFT);
-    const auto control = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
-    const auto alt = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_MENU, VK_LMENU, VK_RMENU);
-    const auto leftMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseLeftButton);
-    const auto rightMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseRightButton);
-    const auto middleMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseMiddleButton);
+    const ButtonSample shift = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_SHIFT, VK_LSHIFT, VK_RSHIFT);
+    const ButtonSample control = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
+    const ButtonSample alt = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_MENU, VK_LMENU, VK_RMENU);
+    const ButtonSample leftMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseLeftButton);
+    const ButtonSample rightMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseRightButton);
+    const ButtonSample middleMouse = captureMouse ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseMiddleButton);
 
     // 開発用の既存ショートカット。
     setButton(InputAction::ToggleCameraMode, key(VK_F1));
@@ -122,20 +122,20 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
 
     const float horizontal = static_cast<float>(key('D').Down) - static_cast<float>(key('A').Down);
     const float forward = static_cast<float>(key('W').Down) - static_cast<float>(key('S').Down);
-    auto& move = m_States[static_cast<std::size_t>(InputAction::Move)];
+    InputActions::ActionState& move = m_States[static_cast<std::size_t>(InputAction::Move)];
     move.Value = Vector3(horizontal, 0.0f, forward);
     // 自由相機は従来の Q/E 昇降を保つ。プレイヤーとの使い分けは利用側が決める。
-    auto& cameraMove = m_States[static_cast<std::size_t>(InputAction::CameraMove)];
+    InputActions::ActionState& cameraMove = m_States[static_cast<std::size_t>(InputAction::CameraMove)];
     cameraMove.Value = Vector3(
         horizontal,
         static_cast<float>(key('Q').Down) - static_cast<float>(key('E').Down),
         forward);
-    auto& look = m_States[static_cast<std::size_t>(InputAction::CameraLook)];
+    InputActions::ActionState& look = m_States[static_cast<std::size_t>(InputAction::CameraLook)];
     look.Value = Vector3(
         static_cast<float>(key('L').Down) - static_cast<float>(key('J').Down),
         static_cast<float>(key('I').Down) - static_cast<float>(key('K').Down),
         0.0f);
-    const auto& mouse = input.GetMouse();
+    const MouseInput& mouse = input.GetMouse();
     const Vector3 mouseDelta = captureMouse ? Vector3::Zero :
         Vector3(static_cast<float>(mouse.DeltaX), -static_cast<float>(mouse.DeltaY), 0.0f);
     m_States[static_cast<std::size_t>(InputAction::MouseLookDelta)].Value = mouseDelta;
@@ -144,12 +144,12 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
 
     ButtonSample trigger;
     // 複数装置を合算せず、従来と同じ先頭の標準ゲームパッドを使う。
-    for (const auto& controller : input.GetControllers())
+    for (const InputManager::Controller& controller : input.GetControllers())
     {
-        const auto& state = controller.GetInput();
+        const ControllerInput& state = controller.GetInput();
         if ((state.Kind & InputAPI::GameInputKindGamepad) == 0)
             continue;
-        const auto& gamepad = state.Gamepad;
+        const GameInput::v3::GameInputGamepadState& gamepad = state.Gamepad;
         move.GamepadValue = Vector3(
             ApplyDeadZone(gamepad.leftThumbstickX),
             0.0f,
@@ -187,7 +187,7 @@ bool InputActions::IsReleased(InputAction action) const
 
 Vector3 InputActions::GetValue(InputAction action, bool includeGamepad) const
 {
-    const auto& state = m_States.at(static_cast<std::size_t>(action));
+    const InputActions::ActionState& state = m_States.at(static_cast<std::size_t>(action));
     if (state.IsButton)
         return Vector3(
             (state.Value.x != 0.0f || (includeGamepad && state.GamepadValue.x != 0.0f)) ? 1.0f : 0.0f,

@@ -26,7 +26,7 @@ namespace
         void (*Draw)(ObjectBase&);
     };
 
-    template<typename T, auto DrawFunction>
+    template<typename T, void (*DrawFunction)(T&)>
     ObjectUIEntry MakeObjectUI(const char* name)
     {
         return {name,
@@ -112,7 +112,7 @@ namespace
 
     const ObjectUIEntry* FindObjectUI(const ObjectBase& object)
     {
-        for (const auto& entry : kObjectUIs)
+        for (const ObjectUIEntry& entry : kObjectUIs)
             if (entry.Matches(object))
                 return &entry;
         return nullptr;
@@ -120,7 +120,7 @@ namespace
 
     std::string GetObjectLabel(const ObjectBase& object)
     {
-        const auto* entry = FindObjectUI(object);
+        const ObjectUIEntry* entry = FindObjectUI(object);
         std::string name = entry ? entry->Name : typeid(object).name();
         if (name.starts_with("class "))
             name.erase(0, 6);
@@ -141,8 +141,8 @@ void DebugUI_Objects::Draw(ObjectManager* collection, const char* sceneName, std
         ImGui::End();
         return;
     }
-    auto& objects = *collection;
-    auto* selected = objects.FindObject(selectedObjectId);
+    ObjectManager& objects = *collection;
+    ObjectBase* selected = objects.FindObject(selectedObjectId);
     if (!selected || selected->IsDestroyRequested())
     {
         selectedObjectId = 0;
@@ -155,7 +155,7 @@ void DebugUI_Objects::Draw(ObjectManager* collection, const char* sceneName, std
         if (ImGui::Selectable("None", selectedObjectId == 0))
             selectedObjectId = 0;
         // 停用した物件も選べる。削除予約済みの物件は編集しない。
-        for (const auto& object : objects.GetObjects())
+        for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
         {
             if (object->IsDestroyRequested())
                 continue;
@@ -181,7 +181,7 @@ void DebugUI_Objects::Draw(ObjectManager* collection, const char* sceneName, std
     ImGui::PushID(id.c_str());
     ImGui::SeparatorText("Object");
     DebugUI_ObjectBase::Draw(*selected);
-    if (const auto* entry = FindObjectUI(*selected))
+    if (const ObjectUIEntry* entry = FindObjectUI(*selected))
         entry->Draw(*selected);
     ImGui::PopID();
     ImGui::End();

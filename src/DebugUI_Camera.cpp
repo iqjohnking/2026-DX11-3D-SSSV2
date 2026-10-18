@@ -12,7 +12,7 @@ namespace
     void DrawArm(CameraArm& arm)
     {
         if (!ImGui::CollapsingHeader("Camera Arm", ImGuiTreeNodeFlags_DefaultOpen)) return;
-        auto settings = arm.GetSettings();
+        CameraArmSettings settings = arm.GetSettings();
         bool changed = ImGui::DragFloat("Arm length", &settings.ArmLength, 0.05f, 0.01f, 100.0f);
         changed |= ImGui::DragFloat3("Target offset", &settings.TargetOffset.x, 0.01f);
         ImGui::TextDisabled("Target offset: world-space arm origin.");
@@ -31,8 +31,8 @@ namespace
             arm.SetSettings(CameraArmSettings{});
             arm.ResetState();
         }
-        const auto& pivot = arm.GetPivot();
-        const auto& desired = arm.GetDesiredPosition();
+        const Vector3& pivot = arm.GetPivot();
+        const Vector3& desired = arm.GetDesiredPosition();
         ImGui::Text("Pivot: %.2f, %.2f, %.2f", pivot.x, pivot.y, pivot.z);
         ImGui::Text("Ideal: %.2f, %.2f, %.2f", desired.x, desired.y, desired.z);
         ImGui::Text("Actual pivot distance: %.3f", arm.GetActualLength());
@@ -43,7 +43,7 @@ namespace
     {
         if (ImGui::CollapsingHeader("Gameplay Controller", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            auto settings = controller.GetSettings();
+            GameplayCameraControllerSettings settings = controller.GetSettings();
             float angles[] = {DirectX::XMConvertToDegrees(controller.GetYaw()),
                               DirectX::XMConvertToDegrees(controller.GetPitch())};
             if (ImGui::DragFloat2("Yaw / pitch", angles, 0.25f))
@@ -77,7 +77,7 @@ namespace
     void DrawFree(FreeCameraController& controller, Camera& camera)
     {
         if (!ImGui::CollapsingHeader("Free / Debug Controller", ImGuiTreeNodeFlags_DefaultOpen)) return;
-        auto settings = controller.GetSettings();
+        FreeCameraControllerSettings settings = controller.GetSettings();
         Vector3 position = camera.GetPosition();
         float angles[] = {DirectX::XMConvertToDegrees(controller.GetYaw()),
                           DirectX::XMConvertToDegrees(controller.GetPitch())};
@@ -128,12 +128,12 @@ void DebugUI_Camera::Draw(CameraManager* manager)
         {
             ImGui::PushItemWidth(-135.0f);
             Camera& camera = manager->GetCamera();
-            auto* controller = manager->GetCameraController();
+            CameraControllerBase* controller = manager->GetCameraController();
             auto* gameplay = dynamic_cast<GameplayCameraController*>(controller);
             auto* free = dynamic_cast<FreeCameraController*>(controller);
             ImGui::Text("Controller: %s", gameplay ? "Gameplay" : free ? "Free / Debug" : "Fixed");
-            const auto& position = camera.GetPosition();
-            const auto& target = camera.GetTarget();
+            const Vector3& position = camera.GetPosition();
+            const Vector3& target = camera.GetTarget();
             ImGui::Text("Camera: %.2f, %.2f, %.2f", position.x, position.y, position.z);
             ImGui::Text("Look-at: %.2f, %.2f, %.2f", target.x, target.y, target.z);
             if (ImGui::CollapsingHeader("Camera Lens", ImGuiTreeNodeFlags_DefaultOpen))

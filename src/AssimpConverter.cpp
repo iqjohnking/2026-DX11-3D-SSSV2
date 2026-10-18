@@ -79,7 +79,7 @@ std::string ResolveTexturePath(const std::string& importedPath, const std::strin
     const auto directory = std::filesystem::path(std::u8string(textureDirectory.begin(), textureDirectory.end()));
     std::error_code fileError;
     // 相対参照は子フォルダを保つ。作者 PC の絶対参照は、同梱画像を先に探す。
-    auto resolved = directory / (imported.is_absolute() ? imported.filename() : imported);
+    std::filesystem::path resolved = directory / (imported.is_absolute() ? imported.filename() : imported);
     if (!std::filesystem::is_regular_file(resolved, fileError))
     {
         if (imported.is_absolute() && std::filesystem::is_regular_file(imported, fileError))
@@ -87,16 +87,16 @@ std::string ResolveTexturePath(const std::string& importedPath, const std::strin
         else
         {
             // 存在しない .fbm フォルダなどの参照は、同梱の同名画像へ回退する。
-            const auto fallback = directory / imported.filename();
+            const std::filesystem::path fallback = directory / imported.filename();
             if (std::filesystem::is_regular_file(fallback, fileError))
                 resolved = fallback;
         }
     }
     // インポート後に作業フォルダが変わっても、同じ画像を読み込めるようにする。
-    const auto absolute = std::filesystem::absolute(resolved, fileError);
+    const std::filesystem::path absolute = std::filesystem::absolute(resolved, fileError);
     if (!fileError)
         resolved = absolute;
-    const auto utf8 = resolved.u8string();
+    const std::u8string utf8 = resolved.u8string();
     return std::string(utf8.begin(), utf8.end());
 }
 

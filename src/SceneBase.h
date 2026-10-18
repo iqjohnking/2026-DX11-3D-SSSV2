@@ -2,6 +2,7 @@
 
 #include "SceneName.h"
 #include "SceneLightingSettings.h"
+#include "AreaLightingSettings.h"
 #include <string>
 
 class Game;
@@ -15,12 +16,18 @@ public:
     SceneBase& operator=(const SceneBase&) = delete;
 
     virtual SceneName GetName() const = 0;
-    virtual bool Initialize(Game& game, std::string& error) { (void)game; error.clear(); return true; }
+    // 派生 Scene は既定値を用意した後に呼び、保存済みの表示設定を重ねる。
+    virtual bool Initialize(Game& game, std::string& error);
     virtual void Update(Game& game, float deltaTime) { (void)game; (void)deltaTime; }
     DirectionalLightSettings& GetDirectionalLight() { return m_DirectionalLight; }
     const DirectionalLightSettings& GetDirectionalLight() const { return m_DirectionalLight; }
     ToonSettings& GetToonSettings() { return m_ToonSettings; }
     const ToonSettings& GetToonSettings() const { return m_ToonSettings; }
+    void ApplyAreaLightingSettings(const AreaLightingSettings& settings)
+    {
+        m_DirectionalLight = settings.Directional;
+        m_ToonSettings = settings.Toon;
+    }
 
 protected:
     SceneBase() = default;

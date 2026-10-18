@@ -218,7 +218,7 @@ HRESULT Renderer::Create3DResources()
     for (size_t i = 0; i < m_BlendStates.size(); ++i)
     {
         D3D11_BLEND_DESC desc{};
-        auto& target = desc.RenderTarget[0];
+        D3D11_RENDER_TARGET_BLEND_DESC& target = desc.RenderTarget[0];
         target.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
         target.BlendEnable = i != static_cast<size_t>(BlendMode::Opaque);
         target.SrcBlend = target.BlendEnable ? D3D11_BLEND_SRC_ALPHA : D3D11_BLEND_ONE;
@@ -261,7 +261,7 @@ HRESULT Renderer::Create3DResources()
     initialData.pSysMem = &normalDefaults;
     result = m_Device->CreateBuffer(&bufferDesc, &initialData, m_NormalDebugBuffer.GetAddressOf());
     if (FAILED(result)) return result;
-    const auto resources = ResourceManager::GetInstance();
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     m_NormalDebugStaticShader = resources->LoadShader(
         "shader/SU_VS.cso",
         "shader/DebugNormalPS.cso",
@@ -308,7 +308,7 @@ void Renderer::SetTextureAddressMode(TextureAddressMode mode)
 {
     if (!m_Context)
         return;
-    auto* sampler = (mode == TextureAddressMode::Clamp) ? m_ClampSampler.Get() : m_Sampler.Get();
+    ID3D11SamplerState* sampler = (mode == TextureAddressMode::Clamp) ? m_ClampSampler.Get() : m_Sampler.Get();
     m_Context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
 }
 void Renderer::SetNormalDebug(bool enabled, float length)
@@ -323,7 +323,7 @@ void Renderer::SetNormalDebug(bool enabled, float length)
 
 void Renderer::DrawVertexNormals(UINT vertexCount, bool skinned)
 {
-    const auto& shader = skinned ? m_NormalDebugSkinnedShader : m_NormalDebugStaticShader;
+    const std::shared_ptr<const Shader>& shader = skinned ? m_NormalDebugSkinnedShader : m_NormalDebugStaticShader;
     if (!m_NormalDebugEnabled || !m_Context || !shader || !m_NormalDebugBuffer || vertexCount == 0)
         return;
 
@@ -608,9 +608,9 @@ void Renderer::Shutdown()
     m_NormalDebugBuffer.Reset();
     m_NormalDebugEnabled = false;
     m_ToonParams = {};
-    for (auto& state : m_DepthStates) state.Reset();
-    for (auto& state : m_BlendStates) state.Reset();
-    for (auto& state : m_CullStates) state.Reset();
+    for (Microsoft::WRL::ComPtr<ID3D11DepthStencilState>& state : m_DepthStates) state.Reset();
+    for (Microsoft::WRL::ComPtr<ID3D11BlendState>& state : m_BlendStates) state.Reset();
+    for (Microsoft::WRL::ComPtr<ID3D11RasterizerState>& state : m_CullStates) state.Reset();
     m_Sampler.Reset();
     m_ClampSampler.Reset();
     m_CameraPosition = {};

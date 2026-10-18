@@ -51,18 +51,21 @@ void CameraArm::Update(
         !std::isfinite(deltaTime) || deltaTime < 0.0f)
         return;
 
-    m_Pivot = targetPosition + m_Settings.TargetOffset;
+    const Vector3 desiredPivot = targetPosition + m_Settings.TargetOffset;
+    const bool reset = snap || !m_Initialized;
+    const float positionBlend = GetBlend(m_Settings.PositionLagSpeed, deltaTime);
+    // 支点と臂端を同じ割合で追従させ、対象の移動で視線を傾けない。
+    m_Pivot = (reset) ? desiredPivot : Vector3::Lerp(m_Pivot, desiredPivot, positionBlend);
     m_Forward = {std::sin(yaw) * std::cos(pitch), -std::sin(pitch),
                  std::cos(yaw) * std::cos(pitch)};
     const Vector3 socketOffset = Vector3::TransformNormal(
         m_Settings.SocketOffset,
         Matrix::CreateRotationY(yaw));
-    m_DesiredPosition = m_Pivot + socketOffset - m_Forward * m_Settings.ArmLength;
-    const bool reset = snap || !m_Initialized;
-    m_LaggedPosition = reset ? m_DesiredPosition : Vector3::Lerp(
+    m_DesiredPosition = desiredPivot + socketOffset - m_Forward * m_Settings.ArmLength;
+    m_LaggedPosition = (reset) ? m_DesiredPosition : Vector3::Lerp(
         m_LaggedPosition,
         m_DesiredPosition,
-        GetBlend(m_Settings.PositionLagSpeed, deltaTime));
+        positionBlend);
 
     const Vector3 toEnd = m_LaggedPosition - m_Pivot;
     const float length = toEnd.Length();

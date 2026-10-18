@@ -46,11 +46,11 @@ namespace
         if (settings.AnimationFile.empty() || !std::isfinite(settings.PlaybackSpeed) || settings.PlaybackSpeed <= 0.0f ||
             !std::isfinite(settings.BlendSeconds) || settings.BlendSeconds < 0.0f)
             return false;
-        for (const auto& event : settings.Events)
+        for (const AnimationEventMarker& event : settings.Events)
             if (!std::isfinite(event.NormalizedTime) || event.NormalizedTime < 0.0 ||
                 event.NormalizedTime > 1.0 || event.Name.empty()) return false;
         return !requiredEvent || std::any_of(settings.Events.begin(), settings.Events.end(),
-            [requiredEvent](const auto& event) { return event.Name == requiredEvent; });
+            [requiredEvent](const AnimationEventMarker& event) { return event.Name == requiredEvent; });
     }
 }
 
@@ -64,7 +64,7 @@ bool EnemyRobotAnimationController::Initialize(
         error = "Robot animation settings are invalid or required action events are missing.";
         return false;
     }
-    const auto resources = ResourceManager::GetInstance();
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     const std::string directory = "assets/model/samgrady_mech_low_poly/converted/";
     m_IdleClip = resources->LoadAnimationClip(modelPath, directory + settings.Idle.AnimationFile, error);
     if (!m_IdleClip) return false;
@@ -106,7 +106,7 @@ void EnemyRobotAnimationController::TransitionTo(State state, bool restart)
     case State::Damage: clip = m_DamageClip; break;
     case State::Death: clip = m_DeathClip; break;
     }
-    const auto& settings = m_Settings.Find(state);
+    const EnemyRobotAnimationSettings& settings = m_Settings.Find(state);
     const bool freezeSource = state == State::Damage || state == State::Death;
     m_Animator.BlendTo(clip, settings.BlendSeconds, freezeSource, Animator::BlendCurve::Linear,
         settings.Loop, settings.PlaybackSpeed, 0.0f, settings.Events);

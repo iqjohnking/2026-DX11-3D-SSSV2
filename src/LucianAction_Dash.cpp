@@ -32,7 +32,7 @@ void LucianActionController::EnterDash(const Vector3& horizontal)
     if (m_State == State::DashForward)
     {
         m_DashDirection = horizontal;
-        auto rotation = m_Character.GetTransform().GetRotation();
+        Vector3 rotation = m_Character.GetTransform().GetRotation();
         rotation.y = std::atan2(-horizontal.x, -horizontal.z);
         m_Character.GetTransform().SetRotation(rotation);
     }
@@ -42,12 +42,12 @@ void LucianActionController::EnterDash(const Vector3& horizontal)
 
 Vector3 LucianActionController::UpdateDashVelocity(float deltaTime)
 {
-    const auto& settings = *m_Character.m_ActionSettings.Find(m_State);
+    const LucianActionSettings& settings = *m_Character.m_ActionSettings.Find(m_State);
     const float start = std::clamp(m_ActionElapsedSeconds, 0.0f, settings.DurationSeconds);
     const float end = std::clamp(m_ActionElapsedSeconds + deltaTime, 0.0f, settings.DurationSeconds);
     // 終了をまたぐフレームは、残りの有効時間を含めた平均速度にする。
     const float activeTimeRatio = (deltaTime > 0.0f) ? (end - start) / deltaTime : 0.0f;
-    const auto velocity = m_DashDirection * DashSpeedAt((start + end) * 0.5f, settings) * activeTimeRatio;
+    const Vector3 velocity = m_DashDirection * DashSpeedAt((start + end) * 0.5f, settings) * activeTimeRatio;
     m_ActionElapsedSeconds += deltaTime;
     return velocity;
 }

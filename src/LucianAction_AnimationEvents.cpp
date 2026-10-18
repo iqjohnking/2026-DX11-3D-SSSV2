@@ -37,10 +37,10 @@ void LucianActionController::RestoreAttackHitboxWindow()
 {
     const double progress = m_Character.m_Animation.GetNormalizedTime();
     if (progress <= 0.0) return;
-    const auto* animation = m_Character.m_Animations.Find(m_Character.m_Animation.GetState());
+    const LucianAnimationSettings* animation = m_Character.m_Animations.Find(m_Character.m_Animation.GetState());
     double lastTime = -1.0;
     bool open = false;
-    for (const auto& marker : animation->Events)
+    for (const AnimationEventMarker& marker : animation->Events)
     {
         if (marker.NormalizedTime > progress || marker.NormalizedTime < lastTime) continue;
         if (marker.Name != "HitboxOn" && marker.Name != "HitboxOff") continue;
@@ -49,7 +49,7 @@ void LucianActionController::RestoreAttackHitboxWindow()
     }
     if (open)
     {
-        const auto& settings = *GetCurrentAttackSettings();
+        const LucianActionSettings& settings = *GetCurrentAttackSettings();
         m_Character.m_Sword.EnableAttackHitbox(settings.AttackHitboxCenter, settings.AttackHitboxRadius);
     }
 }
@@ -59,6 +59,6 @@ void LucianActionController::ExitCurrentAction()
 {
     m_ActionPlaybackId = 0;
     m_Character.m_Sword.DisableAttackHitbox();
-    if (auto* attack = m_Character.FindCollider(m_Character.m_SwordColliderId))
+    if (Collider* attack = m_Character.FindCollider(m_Character.m_SwordColliderId))
         attack->Enabled = false;
 }
