@@ -112,7 +112,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     case SceneObjectType::StageCylinder: terrain = std::make_shared<StageCylinder>(definition.Radius, definition.Size.y); break;
     case SceneObjectType::Lucian:
     {
-        auto player = std::make_shared<LucianCharacter>(100, objects, collision);
+        auto player = std::make_shared<LucianCharacter>(objects, collision);
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
         std::string message;

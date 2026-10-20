@@ -67,6 +67,9 @@
     <ClCompile Include="src\JsonFile.cpp">
       <Filter>src\File</Filter>
     </ClCompile>
+    <ClCompile Include="src\LucianActionSettings.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
     <ClCompile Include="src\JsonData.cpp">
       <Filter>src\File</Filter>
     </ClCompile>
@@ -784,6 +787,12 @@
     <ClInclude Include="src\LucianCharacter.h">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
+    <ClInclude Include="src\LucianDataLoader.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+    <ClInclude Include="src\SkirtCloth.h">
+      <Filter>src\Graphics\03_Animation</Filter>
+    </ClInclude>
     <ClInclude Include="src\LucianActionController.h">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
@@ -795,6 +804,12 @@
     </ClInclude>
     <ClCompile Include="src\LucianCharacter.cpp">
       <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianDataLoader.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\SkirtCloth.cpp">
+      <Filter>src\Graphics\03_Animation</Filter>
     </ClCompile>
     <ClInclude Include="src\LucianDrone.h">
       <Filter>src\Object\Character\Lucian</Filter>
@@ -1178,6 +1193,12 @@
     <ClCompile Include="src\LucianAction_AttackC.cpp">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClCompile>
+    <ClCompile Include="src\LucianAction_HeavyAttack.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="src\LucianAction_AirHeavyAttack.cpp">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClCompile>
     <ClCompile Include="src\LucianAction_AnimationEvents.cpp">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClCompile>
@@ -1196,7 +1217,7 @@
     <ClInclude Include="src\AnimationPlaybackEvent.h">
       <Filter>src\Graphics\03_Animation</Filter>
     </ClInclude>
-    <ClInclude Include="src\LucianAnimationSettings.h">
+    <ClInclude Include="src\LucianAnimationDefinition.h">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
   </ItemGroup>
@@ -1204,7 +1225,13 @@
     <ClInclude Include="src\EnemyRobot.h">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClInclude>
+    <ClInclude Include="src\EnemyRobotDataLoader.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
     <ClCompile Include="src\EnemyRobot.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+    <ClCompile Include="src\EnemyRobotDataLoader.cpp">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClCompile>
   </ItemGroup>
@@ -1226,7 +1253,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\EnemyRobotAnimationSettings.h">
+    <ClInclude Include="src\EnemyRobotAnimationDefinition.h">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClInclude>
   </ItemGroup>

@@ -83,6 +83,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\JsonFile.cpp" />
+    <ClCompile Include="src\LucianActionSettings.cpp" />
     <ClCompile Include="src\JsonData.cpp" />
     <ClCompile Include="src\IniFile.cpp" />
     <ClCompile Include="third_party\imgui\imgui.cpp">
@@ -134,6 +135,7 @@
     <ClCompile Include="src\ObjectManager.cpp" />
     <ClCompile Include="src\CharacterBase.cpp" />
     <ClCompile Include="src\EnemyRobot.cpp" />
+    <ClCompile Include="src\EnemyRobotDataLoader.cpp" />
     <ClCompile Include="src\EnemyRobotActionController.cpp" />
     <ClCompile Include="src\EnemyRobotAnimationController.cpp" />
     <ClCompile Include="src\CollisionSystem.cpp" />
@@ -161,8 +163,9 @@
     <ClInclude Include="src\PlayableCharacterBase.h" />
     <ClInclude Include="src\EnemyBase.h" />
     <ClInclude Include="src\EnemyRobot.h" />
+    <ClInclude Include="src\EnemyRobotDataLoader.h" />
     <ClInclude Include="src\EnemyRobotStates.h" />
-    <ClInclude Include="src\EnemyRobotAnimationSettings.h" />
+    <ClInclude Include="src\EnemyRobotAnimationDefinition.h" />
     <ClInclude Include="src\EnemyRobotActionController.h" />
     <ClInclude Include="src\EnemyRobotAnimationController.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
@@ -398,10 +401,14 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\LucianCharacter.h" />
+    <ClInclude Include="src\LucianDataLoader.h" />
+    <ClInclude Include="src\SkirtCloth.h" />
     <ClInclude Include="src\LucianActionController.h" />
     <ClCompile Include="src\LucianActionController.cpp" />
     <ClInclude Include="src\LucianActionSettings.h" />
     <ClCompile Include="src\LucianCharacter.cpp" />
+    <ClCompile Include="src\LucianDataLoader.cpp" />
+    <ClCompile Include="src\SkirtCloth.cpp" />
     <ClInclude Include="src\LucianDrone.h" />
     <ClCompile Include="src\LucianDrone.cpp" />
     <ClInclude Include="src\LucianSword.h" />
@@ -615,13 +622,15 @@
     <ClCompile Include="src\LucianAction_AttackA.cpp" />
     <ClCompile Include="src\LucianAction_AttackB.cpp" />
     <ClCompile Include="src\LucianAction_AttackC.cpp" />
+    <ClCompile Include="src\LucianAction_HeavyAttack.cpp" />
+    <ClCompile Include="src\LucianAction_AirHeavyAttack.cpp" />
     <ClCompile Include="src\LucianAction_AnimationEvents.cpp" />
     <ClCompile Include="src\LucianAction_Dash.cpp" />
     <ClCompile Include="src\LucianAction_RunTurn.cpp" />
     <ClCompile Include="src\LucianAction_Locomotion.cpp" />
     <ClCompile Include="src\LucianAction_AttackMovement.cpp" />
     <ClInclude Include="src\AnimationPlaybackEvent.h" />
-    <ClInclude Include="src\LucianAnimationSettings.h" />
+    <ClInclude Include="src\LucianAnimationDefinition.h" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Particle.h" />

@@ -145,19 +145,6 @@ bool IsCollisionSupported(ColliderType first, ColliderType second)
     }
 }
 
-// 攻撃共通の初期値。各招式では必要な項目だけを上書きする。
-AttackSettings::AttackSettings()
-    : Damage(1),
-      Type(AttackType::Melee),
-      Strength(HitStrength::Medium),
-      KnockbackSpeed(4.0f),
-      LaunchSpeed(0.0f),
-      KnockbackSeconds(0.20f),
-      ShakeDistance(0.035f),
-      ShakeSeconds(0.12f)
-{
-}
-
 bool AttackSettings::IsValid() const
 {
     const auto valid = [](float value) { return std::isfinite(value) && value >= 0.0f; };

@@ -1,0 +1,198 @@
+{
+    "formatVersion": 1,
+    "maxHealth": 100,
+    "movement": {
+        "gravity": -24.0
+    },
+    "footIK": {
+        "searchUp": 0.5,
+        "searchDown": 0.5,
+        "contactRange": 0.06,
+        "soleOffset": 0.04,
+        "positionWeight": 1.0,
+        "rotationWeight": 1.0
+    },
+    "skirt": {
+        "thighRadius": 0.115,
+        "calfRadius": 0.06,
+        "legMargin": 0.008,
+        "followStrength": 50.0,
+        "damping": 10.0,
+        "gravity": 2.0,
+        "edgeStiffness": 0.7,
+        "maxDisplacement": 0.1,
+        "maxSpeed": 3.0,
+        "resetDistance": 0.65
+    },
+    "sword": {
+        "gripPosition": [-0.195, 0.05, -0.01],
+        "gripRotationDegrees": [90.0, 90.0, -5.0],
+        "backPosition": [0.0, 0.5, 0.25],
+        "backRotationDegrees": [190.0, -90.0, -15.0],
+        "backFollowSpeed": 8.0
+    },
+    "drone": {
+        "offset": [1.0, 1.0, 0.5],
+        "followSpeed": 5.0,
+        "rotationSpeed": 5.0,
+        "displayDiameter": 0.4
+    },
+    "actionDefaults": {
+        "attackHitboxCenter": [0.0, 0.9, -1.0],
+        "attackHitboxRadius": 0.86,
+        "attack": {
+            "damage": 1,
+            "type": "Melee",
+            "strength": "Medium",
+            "knockbackSpeed": 4.0,
+            "launchSpeed": 0.0,
+            "knockbackSeconds": 0.2,
+            "shakeDistance": 0.035,
+            "shakeSeconds": 0.12
+        },
+        "startSpeed": 0.0,
+        "maxSpeed": 0.0,
+        "acceleration": 0.0,
+        "deceleration": 0.0,
+        "turnDegreesPerSecond": 720.0,
+        "minimumTurnSpeedScale": 0.35,
+        "durationSeconds": 0.0,
+        "accelerationSeconds": 0.0,
+        "decelerationSeconds": 0.0,
+        "allowLedgeFall": true,
+        "forwardDistance": 0.0,
+        "moveStartNormalizedTime": 0.2,
+        "moveEndNormalizedTime": 0.5,
+        "timeoutSeconds": 0.0,
+        "directionMemorySeconds": 0.0,
+        "directionDot": -0.5,
+        "turnSeconds": 0.12,
+        "comboInputLeadSeconds": 0.12,
+        "comboGate": 1.0,
+        "moveCancelTailSeconds": 0.0,
+        "jumpVelocity": 0.0,
+        "inputBufferSeconds": 0.0
+    },
+    "actions": {
+        "Idle": {},
+        "CombatIdle": {
+            "timeoutSeconds": 3.0
+        },
+        "Walk": {
+            "startSpeed": 1.0,
+            "maxSpeed": 3.0,
+            "acceleration": 9.0,
+            "turnDegreesPerSecond": 1080.0,
+            "minimumTurnSpeedScale": 0.25
+        },
+        "Jog": {
+            "startSpeed": 6.0,
+            "maxSpeed": 6.0
+        },
+        "Run": {
+            "startSpeed": 9.0,
+            "maxSpeed": 9.0,
+            "minimumTurnSpeedScale": 0.5,
+            "directionMemorySeconds": 0.25
+        },
+        "RunTurn180": {},
+        "DashForward": {
+            "maxSpeed": 12.0,
+            "durationSeconds": 0.7,
+            "accelerationSeconds": 0.08,
+            "decelerationSeconds": 0.18,
+            "inputBufferSeconds": 0.15
+        },
+        "DashBackward": {
+            "maxSpeed": 12.0,
+            "durationSeconds": 0.7,
+            "accelerationSeconds": 0.08,
+            "decelerationSeconds": 0.18,
+            "inputBufferSeconds": 0.15
+        },
+        "AttackA": {
+            "attack": {
+                "strength": "Light"
+            },
+            "allowLedgeFall": false,
+            "forwardDistance": 1.2,
+            "moveStartNormalizedTime": 0.1,
+            "moveEndNormalizedTime": 0.3
+        },
+        "AttackARecovery": {
+            "durationSeconds": 0.5,
+            "moveCancelTailSeconds": 0.1
+        },
+        "AttackB": {
+            "attack": {
+                "strength": "Medium",
+                "knockbackSpeed": 12.0,
+                "knockbackSeconds": 0.2
+            },
+            "allowLedgeFall": false,
+            "forwardDistance": 1.0,
+            "moveStartNormalizedTime": 0.1,
+            "moveEndNormalizedTime": 0.3,
+            "comboGate": 0.8
+        },
+        "AttackBRecovery": {
+            "durationSeconds": 0.8,
+            "moveCancelTailSeconds": 0.1
+        },
+        "AttackC": {
+            "attack": {
+                "strength": "Heavy",
+                "knockbackSpeed": 30.0,
+                "launchSpeed": 5.0,
+                "knockbackSeconds": 0.45
+            },
+            "durationSeconds": 1.5,
+            "allowLedgeFall": false,
+            "forwardDistance": 2.0,
+            "moveStartNormalizedTime": 0.1,
+            "moveEndNormalizedTime": 0.3
+        },
+        "JumpStart": {
+            "jumpVelocity": 8.5,
+            "inputBufferSeconds": 0.1
+        },
+        "AirIdle": {
+            "maxSpeed": 9.0
+        },
+        "Land": {
+            "durationSeconds": 0.2
+        },
+        "DoubleJump": {
+            "jumpVelocity": 8.5
+        },
+        "HeavyAttack": {
+            "attack": {
+                "strength": "Heavy",
+                "knockbackSpeed": 30.0,
+                "launchSpeed": 5.0,
+                "knockbackSeconds": 0.45
+            },
+            "durationSeconds": 1.5,
+            "allowLedgeFall": false,
+            "forwardDistance": 2.0,
+            "moveStartNormalizedTime": 0.1,
+            "moveEndNormalizedTime": 0.3
+        },
+        "AirHeavyAttack": {
+            "attack": {
+                "strength": "Heavy",
+                "knockbackSpeed": 30.0,
+                "launchSpeed": 5.0,
+                "knockbackSeconds": 0.45
+            },
+            "allowLedgeFall": false
+        }
+    },
+    "airHeavyAttack": {
+        "riseHeight": 1.0,
+        "riseSeconds": 0.5,
+        "hoverSeconds": 0.0,
+        "fallSpeed": 20.0,
+        "landingHoldSeconds": 0.25
+    }
+}

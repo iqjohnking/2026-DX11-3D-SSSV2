@@ -5,106 +5,6 @@
 #include <utility>
 #include "LucianCharacter.h"
 
-LucianActionSettings::LucianActionSettings()
-    : AttackHitboxCenter(0.0f, 0.9f, -1.0f),
-      AttackHitboxRadius(0.86f),
-      StartSpeed(0.0f),
-      MaxSpeed(0.0f),
-      Acceleration(0.0f),
-      Deceleration(0.0f),
-      TurnDegreesPerSecond(720.0f),
-      MinimumTurnSpeedScale(0.35f),
-      DurationSeconds(0.0f),
-      AccelerationSeconds(0.0f),
-      DecelerationSeconds(0.0f),
-      AllowLedgeFall(true),
-      ForwardDistance(0.0f),
-      MoveStartNormalizedTime(0.2f),
-      MoveEndNormalizedTime(0.5f),
-      TimeoutSeconds(0.0f),
-      DirectionMemorySeconds(0.0f),
-      DirectionDot(-0.5f),
-      TurnSeconds(0.12f),
-      ComboInputLeadSeconds(0.12f),
-      ComboGate(1.0f),
-      MoveCancelTailSeconds(0.0f),
-      JumpVelocity(8.5f),
-      InputBufferSeconds(0.0f)
-{
-}
-
-// 動作と攻撃の調整値はここで編集する。宣言だけのヘッダーへ数値を戻さない。
-LucianActionSettingsSet::LucianActionSettingsSet()
-{
-    CombatIdle.TimeoutSeconds = 3.0f;
-
-    Walk.StartSpeed = 1.0f;
-    Walk.MaxSpeed = 3.0f;
-    Walk.Acceleration = 9.0f;
-    Walk.TurnDegreesPerSecond = 1080.0f;
-    Walk.MinimumTurnSpeedScale = 0.25f;
-
-    Jog.StartSpeed = 6.0f;
-    Jog.MaxSpeed = 6.0f;
-
-    Run.StartSpeed = 9.0f;
-    Run.MaxSpeed = 9.0f;
-    Run.MinimumTurnSpeedScale = 0.5f;
-    Run.DirectionMemorySeconds = 0.25f;
-
-    // 仮の値。実機で調整する。
-    DashForward.MaxSpeed = 12.0f;
-    DashForward.DurationSeconds = 0.7f;
-    DashForward.AccelerationSeconds = 0.08f;
-    DashForward.DecelerationSeconds = 0.18f;
-    DashForward.InputBufferSeconds = 0.15f;
-
-    // 仮の値。実機で調整する。
-    DashBackward.MaxSpeed = 12.0f;
-    DashBackward.DurationSeconds = 0.7f;
-    DashBackward.AccelerationSeconds = 0.08f;
-    DashBackward.DecelerationSeconds = 0.18f;
-    DashBackward.InputBufferSeconds = 0.15f;
-
-    AttackA.Attack.Strength = HitStrength::Light;
-    AttackA.AllowLedgeFall = false;
-    AttackA.ForwardDistance = 1.2f;
-    AttackA.MoveStartNormalizedTime = 0.1f;
-    AttackA.MoveEndNormalizedTime = 0.3f;
-
-    AttackARecovery.DurationSeconds = 0.5f;
-    AttackARecovery.MoveCancelTailSeconds = 0.1f;
-
-    AttackB.Attack.Strength = HitStrength::Medium;
-    AttackB.Attack.KnockbackSpeed = 12.0f;
-    AttackB.Attack.KnockbackSeconds = 0.20f;
-    AttackB.AllowLedgeFall = false;
-    AttackB.ForwardDistance = 1.0f;
-    AttackB.MoveStartNormalizedTime = 0.1f;
-    AttackB.MoveEndNormalizedTime = 0.3f;
-    AttackB.ComboGate = 0.8f;
-
-    AttackBRecovery.DurationSeconds = 0.8f;
-    AttackBRecovery.MoveCancelTailSeconds = 0.1f;
-
-    AttackC.Attack.Strength = HitStrength::Heavy;
-    AttackC.Attack.KnockbackSpeed = 30.0f;
-    AttackC.Attack.LaunchSpeed = 5.0f;
-    AttackC.Attack.KnockbackSeconds = 0.45f;
-    AttackC.DurationSeconds = 1.5f;
-    AttackC.AllowLedgeFall = false;
-    AttackC.ForwardDistance = 2.0f;
-    AttackC.MoveStartNormalizedTime = 0.1f;
-    AttackC.MoveEndNormalizedTime = 0.3f;
-
-    // 仮の値。実機で調整する。
-    JumpStart.InputBufferSeconds = 0.1f;
-
-    AirIdle.MaxSpeed = 9.0f;
-
-    Land.DurationSeconds = 0.20f;
-}
-
 namespace
 {
     using State = LucianActionController::State;
@@ -127,6 +27,8 @@ namespace
         case State::AttackB: return Animation::AttackB;
         case State::AttackBRecovery: return Animation::AttackBRecovery;
         case State::AttackC: return Animation::AttackC;
+        case State::HeavyAttack: return Animation::HeavyAttack;
+        case State::AirHeavyAttack: return Animation::AirHeavyAttack;
         default: return Animation::Count;
         }
     }
@@ -182,9 +84,12 @@ void LucianActionController::HandleInput(const Input& input, float deltaTime)
     if (input.HeavyAttackPressed)
     {
         m_Character.SetMode(LucianCharacter::Mode::Combat);
-        TryStart(State::HeavyAttackCharge, input.Direction);
+        if (!jumpPending)
+        {
+            const State target = (m_Character.GetMovement().IsGrounded()) ? State::HeavyAttack : State::AirHeavyAttack;
+            TryStart(target, input.Direction);
+        }
     }
-    if (input.HeavyAttackReleased) TryStart(State::HeavyAttack, input.Direction);
     if (!m_Character.GetMovement().IsGrounded())
     {
         if (input.JumpPressed)
@@ -207,7 +112,8 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     const bool wasTurning = animation.GetState() == Animation::RunTurn180;
     const DirectX::SimpleMath::Matrix worldBeforeMovement = wasTurning ? transform.GetWorldMatrix() : Matrix::Identity;
     const LucianActionSettings* attack = GetCurrentAttackSettings();
-    const bool sampleBeforeMovement = m_State == State::RunTurn180 || (attack && attack->ForwardDistance > 0.0f);
+    const bool sampleBeforeMovement = m_State == State::RunTurn180 ||
+        (m_State != State::AirHeavyAttack && attack && attack->ForwardDistance > 0.0f);
     const float previousTime = animation.GetNormalizedTime();
     if (sampleBeforeMovement) animation.Update(deltaTime);
     // 区間の平均速度に変換し、再生速度と前進距離を維持する。
@@ -230,7 +136,11 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
         if (animation.GetState() != Animation::RunTurn180) animation.RebaseBlendSource(modelTransform);
         else animation.RebaseEarlyBlendSource(modelTransform);
     }
-    if (!sampleBeforeMovement) animation.Update(deltaTime);
+    if (!sampleBeforeMovement)
+    {
+        animation.Update(deltaTime);
+        if (m_State == State::AirHeavyAttack) MaintainAirHeavyAttackHitbox();
+    }
     UpdateEarlyTransition(input);
 }
 
@@ -239,6 +149,8 @@ LucianActionController::Result LucianActionController::TryStart(State action, co
 {
     if (!m_Character.IsAlive() || !m_Character.IsInputEnabled() || !std::isfinite(direction.x) ||
         !std::isfinite(direction.y) || !std::isfinite(direction.z)) return Result::Rejected;
+    if (action == State::HeavyAttack) return TryStartHeavyAttack(direction);
+    if (action == State::AirHeavyAttack) return TryStartAirHeavyAttack(direction);
     if (action == State::DoubleJump)
     {
         if (m_Character.GetMovement().IsGrounded() || m_HasUsedDoubleJump || IsExclusive(m_State) ||
@@ -254,7 +166,6 @@ LucianActionController::Result LucianActionController::TryStart(State action, co
     switch (action)
     {
     case State::HeavyAttackCharge:
-    case State::HeavyAttack:
     case State::PodGrab:
     case State::PodHold:
     case State::PodRelease:
@@ -396,7 +307,7 @@ void LucianActionController::StartActionExecution(State action, const Vector3& d
     if (IsDash(action)) EnterDash(horizontal);
     else if (action == State::AttackA) EnterAttackA();
     else if (action == State::AttackB) EnterAttackB(horizontal);
-    else if (action == State::AttackC) EnterAttackC(horizontal);
+    else if (action == State::AttackC || IsHeavyAttack(action)) EnterSwordAttack(horizontal);
     if (IsAttack(action)) RestoreAttackHitboxWindow();
 }
 
@@ -404,6 +315,15 @@ void LucianActionController::UpdateCompletion(const Input& input)
 {
     if (m_PendingAction) return;
     if (!IsExclusive(m_State)) return;
+    // 空中重攻撃は接地まで継続し、地上重攻撃は C の時間上限では打ち切らない。
+    if (IsHeavyAttack(m_State))
+    {
+        if (m_Character.m_Animation.GetState() != GetActionAnimation(m_State))
+            FinishAction();
+        else if (m_State == State::HeavyAttack)
+            UpdateHeavyAttack();
+        return;
+    }
     if (!m_Character.GetMovement().IsGrounded() || m_Character.m_Animation.GetState() != GetActionAnimation(m_State))
     {
         FinishAction();
@@ -445,11 +365,13 @@ void LucianActionController::FinishAction()
 void LucianActionController::UpdateEarlyTransition(const Input& input)
 {
     LucianAnimationController& animation = m_Character.m_Animation;
+    // 重攻撃の姿勢は動作側で保持する。空中版は着地前に通常姿勢へ先行ブレンドしない。
+    if (IsHeavyAttack(m_State)) return;
     const CharacterMovementComponent& movement = m_Character.GetMovement();
     const bool moving = HasDirection(input.Direction);
     const bool run = !input.Walk && (input.Run || m_IsRunning ||
         (m_State == State::DashForward && m_DashCanStartRun));
-    const Animation ground = !moving ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
+    const Animation ground = (!moving) ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
         input.Walk ? Animation::Walk : run ? Animation::Run : Animation::Jog;
     std::optional<Animation> next;
     if (m_PendingAction)
@@ -486,10 +408,11 @@ void LucianActionController::QueueBufferedAction(State target, const DirectX::Si
     case State::AttackC:
     {
         if (!m_Character.GetMovement().IsGrounded() || !IsAttack(m_State) || ResolveAttackTarget() != target) return;
-        const LucianActionSettings& settings = *GetCurrentAttackSettings();
-        const float remaining = (settings.ComboGate - m_Character.m_Animation.GetNormalizedTime()) *
+        const LucianActionSettings* settings = GetCurrentAttackSettings();
+        if (!settings) return;
+        const float remaining = (settings->ComboGate - m_Character.m_Animation.GetNormalizedTime()) *
             m_Character.m_Animation.GetDurationSeconds(GetActionAnimation(m_State));
-        if (remaining <= 0.0f || remaining > settings.ComboInputLeadSeconds) return;
+        if (remaining <= 0.0f || remaining > settings->ComboInputLeadSeconds) return;
         priority = BufferPriority::Attack;
         // 攻撃は門檻か行動解除まで保持する。秒数では失効させない。
         break;
@@ -575,13 +498,8 @@ LucianActionController::StartPriority LucianActionController::GetStartPriority(S
 
 const LucianActionSettings* LucianActionController::GetCurrentAttackSettings() const
 {
-    switch (m_State)
-    {
-    case State::AttackA: return &m_Character.m_ActionSettings.AttackA;
-    case State::AttackB: return &m_Character.m_ActionSettings.AttackB;
-    case State::AttackC: return &m_Character.m_ActionSettings.AttackC;
-    default: return nullptr;
-    }
+    if (!IsAttack(m_State)) return nullptr;
+    return m_Character.m_ActionSettings.Find(m_State);
 }
 
 bool LucianActionController::IsAttackComboReady() const
@@ -594,10 +512,13 @@ bool LucianActionController::IsAttackComboReady() const
 bool LucianActionController::IsMovementLocked() const
 {
     if (IsRecovery(m_State))
+    {
+        const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_State);
+        if (!settings) return true;
         return GetActionElapsedSeconds() < std::max(
             0.0f,
-            GetActionDurationSeconds() -
-            m_Character.m_ActionSettings.Find(m_State)->MoveCancelTailSeconds);
+            GetActionDurationSeconds() - settings->MoveCancelTailSeconds);
+    }
     return IsExclusive(m_State);
 }
 
@@ -611,6 +532,8 @@ float LucianActionController::GetActionElapsedSeconds() const
 float LucianActionController::GetActionDurationSeconds() const
 {
     const Animation animation = GetActionAnimation(m_State);
-    const float duration = m_Character.m_ActionSettings.Find(m_State)->DurationSeconds;
+    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_State);
+    if (!settings) return 0.0f;
+    const float duration = settings->DurationSeconds;
     return IsDash(m_State) ? duration : std::min(m_Character.m_Animation.GetDurationSeconds(animation), duration);
 }

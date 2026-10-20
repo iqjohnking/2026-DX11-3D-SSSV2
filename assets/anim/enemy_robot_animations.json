@@ -1,0 +1,47 @@
+{
+    "formatVersion": 1,
+    "defaults": {
+        "animationFile": "",
+        "loop": false,
+        "playbackSpeed": 0.5,
+        "blendSeconds": 0.08,
+        "events": []
+    },
+    "animations": {
+        "Idle": {
+            "animationFile": "idle_.fbx",
+            "loop": true
+        },
+        "Walk": {
+            "animationFile": "walk_forward.fbx",
+            "loop": true
+        },
+        "WalkBack": {
+            "animationFile": "walk_back.fbx",
+            "loop": true
+        },
+        "Run": {
+            "animationFile": "run_.fbx",
+            "loop": true
+        },
+        "Shoot": {
+            "animationFile": "shooting_.fbx",
+            "events": [
+                {"normalizedTime": 0.5, "name": "Shoot"},
+                {"normalizedTime": 1.0, "name": "ShootEnd"}
+            ]
+        },
+        "Damage": {
+            "animationFile": "damage_.fbx",
+            "events": [
+                {"normalizedTime": 1.0, "name": "DamageEnd"}
+            ]
+        },
+        "Death": {
+            "animationFile": "death_.fbx",
+            "events": [
+                {"normalizedTime": 1.0, "name": "DeathRemove"}
+            ]
+        }
+    }
+}

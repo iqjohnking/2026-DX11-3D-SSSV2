@@ -5,7 +5,7 @@
 #include <string>
 #include "Animator.h"
 #include "FootIK.h"
-#include "LucianAnimationSettings.h"
+#include "LucianAnimationDefinition.h"
 #include "LucianAnimationTransitions.h"
 
 class Transform;
@@ -26,7 +26,12 @@ public:
 
     // skeleton は共有モデルが所有し、このコントローラーより長く生存する。
     // animations は所有者が保持し、このコントローラーより長く生存する。
-    bool Initialize(const std::string& modelPath, const Skeleton& skeleton, const LucianAnimations& animations, std::string& error);
+    bool Initialize(
+        const std::string& modelPath,
+        const Skeleton& skeleton,
+        const LucianAnimationDefinitionSet& animations,
+        const FootIK::Settings& footIK,
+        std::string& error);
     void RefreshPlaybackSettings();
     void Update(float deltaTime);
     // RunTurn180 の水平移動・旋回を一度だけ消費する。
@@ -42,10 +47,14 @@ public:
     // true は開始済み。false の待機要求は GetPendingState で確認する。
     bool TransitionTo(State state);
     bool TransitionTo(State state, float blendSeconds);
+    bool TransitionTo(State state, const AnimationTransitionSettings& settings);
     // 次動作の候補だけを先に表示する。正式動作の時間・終了判定は変えない。
     void PrepareEarlyTransition(std::optional<State> next);
     void CancelEarlyTransition();
+    // 開始位置を指定して正式再生をやり直す。イベントもその位置から進める。
     bool PlayStateImmediately(State state);
+    bool PlayStateImmediately(State state, float startNormalizedTime);
+    bool IsAtHoldTime() const;
 #if defined(_DEBUG)
     const LucianAnimationTransitions& GetTransitionOverrides() const { return m_Transitions; }
     void SetTransitionOverrides(const LucianAnimationTransitions& settings) { m_Transitions = settings; }
@@ -92,7 +101,7 @@ public:
 private:
     struct PendingTransition { State From; State To; float SourceProgress; };
     bool RequestTransition(State state, const AnimationTransitionSettings& settings);
-    void BeginTransition(State state, const AnimationTransitionSettings& settings);
+    bool BeginTransition(State state, const AnimationTransitionSettings& settings);
     void CorrectPose(Animator& animator, State state);
     Animator& GetPoseAnimator() { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
     const Animator& GetPoseAnimator() const { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
@@ -104,7 +113,7 @@ private:
     bool m_Previewing = false;
 #endif
     std::array<std::shared_ptr<const AnimationClip>, kStateCount> m_Clips;
-    const LucianAnimations* m_Animations = nullptr;
+    const LucianAnimationDefinitionSet* m_AnimationDefinitions = nullptr;
     std::vector<AnimationPlaybackEvent> m_TriggeredEvents;
     Animator m_Animator;
     // 先行表示が必要な間だけ CPU 姿勢を別再生する。資源は元 Animator と共有する。

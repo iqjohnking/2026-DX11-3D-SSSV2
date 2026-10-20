@@ -15,6 +15,7 @@ namespace
     {
         "Idle", "CombatIdle", "Walk", "Jog", "Run", "RunTurn180", "DashForward", "DashBackward",
         "AttackA", "AttackARecovery", "AttackB", "AttackBRecovery", "AttackC", "JumpStart", "AirIdle", "Land",
+        "HeavyAttack", "AirHeavyAttack",
     };
     static_assert(std::size(kStateNames) == static_cast<std::size_t>(State::Count));
 

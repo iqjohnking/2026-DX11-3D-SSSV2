@@ -8,6 +8,7 @@
 #include "EnemyRobotAnimationController.h"
 #include "SkinningPalette.h"
 #include "ParticleEmitter.h"
+#include "EnemyRobotDataLoader.h"
 
 class CollisionSystem;
 class ObjectManager;
@@ -24,9 +25,9 @@ public:
     bool TryStartAction(ActionState state) { return m_ActionController.TryStart(state); }
     EnemyRobotAnimationController& GetAnimationController() { return m_Animation; }
     const EnemyRobotAnimationController& GetAnimationController() const { return m_Animation; }
-    // 設定の編集は Initialize 前に行う。再初期化は復活や再読込には使わない。
-    EnemyRobotAnimations& GetAnimations() { return m_Animations; }
-    const EnemyRobotAnimations& GetAnimations() const { return m_Animations; }
+    // Initialize が資料檔から読み込む。再初期化は復活や再読込には使わない。
+    EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() { return m_AnimationDefinitions; }
+    const EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
     const EnemyRobotActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
     bool Initialize(std::string& error);
@@ -49,7 +50,7 @@ private:
     // Animator が借用する骨格を、再生状態より長く保持する。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
-    EnemyRobotAnimations m_Animations;
+    EnemyRobotAnimationDefinitionSet m_AnimationDefinitions;
     EnemyRobotAnimationController m_Animation;
     EnemyRobotActionSettingsSet m_ActionSettings;
     EnemyRobotActionController m_ActionController;
@@ -57,5 +58,6 @@ private:
     ModelAppearance m_Appearance;
     ColliderId m_HurtColliderId = 0;
     float m_HitFlashRemaining = 0.0f;
+    EnemyRobotBodySettings m_Body{};
     ParticleEmitter m_DeathParticles;
 };

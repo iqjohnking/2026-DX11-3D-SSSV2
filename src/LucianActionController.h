@@ -49,7 +49,8 @@ public:
 private:
     static bool IsDash(State state) { return state == State::DashForward || state == State::DashBackward; }
     static bool IsRecovery(State state) { return state == State::AttackARecovery || state == State::AttackBRecovery; }
-    static bool IsAttack(State state) { return state == State::AttackA || state == State::AttackB || state == State::AttackC; }
+    static bool IsHeavyAttack(State state) { return state == State::HeavyAttack || state == State::AirHeavyAttack; }
+    static bool IsAttack(State state) { return state == State::AttackA || state == State::AttackB || state == State::AttackC || IsHeavyAttack(state); }
     static bool IsExclusive(State state) { return IsDash(state) || IsRecovery(state) || IsAttack(state) || state == State::RunTurn180; }
     enum class StartPriority { Completion, Attack, Turn, Dodge };
     static StartPriority GetStartPriority(State state);
@@ -125,7 +126,13 @@ private:
     bool CanStartAttackC() const;
     void EnterAttackA();
     void EnterAttackB(const DirectX::SimpleMath::Vector3& direction);
-    void EnterAttackC(const DirectX::SimpleMath::Vector3& direction);
+    void EnterSwordAttack(const DirectX::SimpleMath::Vector3& direction);
+    Result TryStartHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
+    Result TryStartAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
+    void UpdateHeavyAttack();
+    void UpdateAirHeavyAttack(float deltaTime);
+    void ApplyAirHeavyAttackMovement(const StageCollisionData& collision, float deltaTime);
+    void MaintainAirHeavyAttackHitbox();
     DirectX::SimpleMath::Vector3 UpdateAttackVelocity(float speed, float deltaTime);
     void UpdateAttackA();
     void UpdateAttackARecovery(const Input& input);
@@ -135,6 +142,8 @@ private:
     void HandleAttackAEvent(const AnimationPlaybackEvent& event);
     void HandleAttackBEvent(const AnimationPlaybackEvent& event);
     void HandleAttackCEvent(const AnimationPlaybackEvent& event);
+    void HandleHeavyAttackEvent(const AnimationPlaybackEvent& event);
+    void HandleAirHeavyAttackEvent(const AnimationPlaybackEvent& event);
     void HandleSwordAttackEvent(const AnimationPlaybackEvent& event, const LucianActionSettings& settings);
     void RestoreAttackHitboxWindow();
 
@@ -146,6 +155,7 @@ private:
     AnimationPlaybackId m_ActionPlaybackId = 0;
     float m_CombatIdleSeconds = 0.0f;
     float m_ActionElapsedSeconds = 0.0f;
+    float m_AirHeavyAttackAirborneSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 m_DashDirection{};
     // Run 意図は動作とは独立。停止・Walk・攻撃開始で解除する。
     bool m_IsRunning = false;

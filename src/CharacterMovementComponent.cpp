@@ -620,14 +620,16 @@ void CharacterMovementComponent::Update(
     float deltaTime,
     std::optional<float> airJumpVelocity,
     bool allowLedgeFall,
-    bool railAlignRequested)
+    bool railAlignRequested,
+    std::optional<float> verticalVelocity)
 {
     m_LandedThisFrame = false;
     m_JumpedThisFrame = false;
     m_DoubleJumpedThisFrame = false;
 
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f ||
-        !std::isfinite(horizontalVelocity.x) || !std::isfinite(horizontalVelocity.z))
+        !std::isfinite(horizontalVelocity.x) || !std::isfinite(horizontalVelocity.z) ||
+        (verticalVelocity && !std::isfinite(*verticalVelocity)))
         return;
 
     MovementStep step{transform.GetPosition(), 
@@ -639,7 +641,11 @@ void CharacterMovementComponent::Update(
 
     // 出生直後・崖から離れた直後にも、現在の位置で接地を確認してからジャンプを判定する。
     step.m_IsGrounded = false;
-    step.UpdateGroundProbe();
+    // 滞空中は近くの床へ吸着させない。被弾による外力は通常どおり優先する。
+    if (IsKnockbackActive()) verticalVelocity.reset();
+    const bool hovering = verticalVelocity && *verticalVelocity == 0.0f;
+    if (verticalVelocity) step.m_Velocity.y = *verticalVelocity;
+    if (!hovering) step.UpdateGroundProbe();
     const bool wasGrounded = step.m_IsGrounded;
     if (IsKnockbackActive())
     {
@@ -695,10 +701,16 @@ void CharacterMovementComponent::Update(
             step.m_Velocity.x = requestedVelocity.x;
             step.m_Velocity.z = requestedVelocity.z;
             step.ResolveHorizontalMovement(step.m_Velocity, stepSeconds);
-            step.m_Velocity.y += m_Settings.Gravity * stepSeconds;
-            step.ResolveVerticalMovement(step.m_Velocity, stepSeconds);
-            step.ApplySteepRampSlide(stepSeconds);
-            step.UpdateGroundProbe();
+            if (verticalVelocity)
+                step.m_Velocity.y = (step.m_IsGrounded) ? 0.0f : *verticalVelocity;
+            else
+                step.m_Velocity.y += m_Settings.Gravity * stepSeconds;
+            if (!hovering)
+            {
+                step.ResolveVerticalMovement(step.m_Velocity, stepSeconds);
+                step.ApplySteepRampSlide(stepSeconds);
+                step.UpdateGroundProbe();
+            }
             if (preventLedgeFall && step.m_IsGrounded)
             {
                 Vector3 lookAheadDirection = step.m_Position - startPosition;

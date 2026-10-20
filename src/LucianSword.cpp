@@ -16,13 +16,8 @@ using namespace DirectX::SimpleMath;
 namespace
 {
     constexpr const char* kModelPath = "assets/model/katana_prototype2-1.0.0/katana_prototype2.fbx";
-    // V1 で調整済みの握持・背中取り付け値。
-    const Vector3 kGripPosition(-0.195f, 0.05f, -0.01f);
-    const Vector3 kGripRotationDegrees(90.0f, 90.0f, -5.0f);
-    const Vector3 kBackPosition(0.0f, 0.5f, 0.25f);
-    const Vector3 kBackRotationDegrees(190.0f, -90.0f, -15.0f);
+    // FBX の単位をワールド単位へ換算する。
     constexpr float kModelScale = 0.01f;
-    constexpr float kBackFollowSpeed = 8.0f;
 
     Matrix MakeOffset(const Vector3& position, const Vector3& rotationDegrees)
     {
@@ -35,8 +30,13 @@ namespace
     }
 }
 
-bool LucianSword::Initialize(const Skeleton& skeleton, std::string& error)
+bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings& settings, std::string& error)
 {
+    if (!std::isfinite(settings.BackFollowSpeed) || settings.BackFollowSpeed < 0.0f)
+    {
+        error = "Lucian sword follow speed must not be negative.";
+        return false;
+    }
     const int gripNode = skeleton.FindNodeIndex("Hand.R");
     const int backNode = skeleton.FindNodeIndex("Chest");
     if (gripNode < 0 || backNode < 0)
@@ -51,6 +51,7 @@ bool LucianSword::Initialize(const Skeleton& skeleton, std::string& error)
     if (!shader) return false;
     m_Model = std::move(model);
     m_Shader = std::move(shader);
+    m_Settings = settings;
     m_GripNodeIndex = gripNode;
     m_BackNodeIndex = backNode;
     m_BackFollowInitialized = false;
@@ -67,7 +68,7 @@ void LucianSword::Update(
 {
     m_CharacterWorld = characterWorld;
     if (m_GripNodeIndex < 0 || m_BackNodeIndex < 0) return;
-    const Matrix gripModel = MakeOffset(kGripPosition, kGripRotationDegrees) * gripNodeModel;
+    const Matrix gripModel = MakeOffset(m_Settings.GripPosition, m_Settings.GripRotationDegrees) * gripNodeModel;
     if (inCombatMode)
     {
         // 戦闘終了時は、最後に握っていた姿勢から背中へ移動する。
@@ -76,7 +77,7 @@ void LucianSword::Update(
         m_World = gripModel * characterWorld;
         return;
     }
-    const Matrix target = MakeOffset(kBackPosition, kBackRotationDegrees) * backNodeModel;
+    const Matrix target = MakeOffset(m_Settings.BackPosition, m_Settings.BackRotationDegrees) * backNodeModel;
     if (!m_BackFollowInitialized)
     {
         m_BackSmoothedModel = target;
@@ -85,7 +86,7 @@ void LucianSword::Update(
     else
     {
         const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-        const float blend = 1.0f - std::exp(-kBackFollowSpeed * safeDeltaTime);
+        const float blend = 1.0f - std::exp(-m_Settings.BackFollowSpeed * safeDeltaTime);
         const AnimationTransform currentPose = AnimationClip::DecomposeLocalMatrix(m_BackSmoothedModel);
         const AnimationTransform targetPose = AnimationClip::DecomposeLocalMatrix(target);
         Quaternion rotation = Quaternion::Slerp(currentPose.Rotation, targetPose.Rotation, blend);

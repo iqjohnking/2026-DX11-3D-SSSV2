@@ -9,22 +9,6 @@
 using namespace DirectX::SimpleMath;
 using Animation = EnemyRobotAnimationState;
 
-EnemyRobotActionSettings::EnemyRobotActionSettings()
-    : DetectionRange(12.0f),
-      StopDistance(1.3f),
-      MaxSpeed(0.0f),
-      TurnSpeed(5.0f)
-{
-}
-
-// 各動作の調整値。共通初期値から変更する項目だけを書く。
-EnemyRobotActionSettingsSet::EnemyRobotActionSettingsSet()
-{
-    Walk.MaxSpeed = 1.5f;
-    WalkBack.MaxSpeed = 1.5f;
-    Run.MaxSpeed = 3.0f;
-}
-
 // ===== 初期化 =====
 EnemyRobotActionController::EnemyRobotActionController(EnemyRobot& character, std::weak_ptr<CharacterBase> target)
     : m_Character(character), m_Target(std::move(target))

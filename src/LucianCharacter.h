@@ -9,8 +9,12 @@
 #include "LucianAnimationController.h"
 #include "SkinningPalette.h"
 #include "SkinnedModel.h"
+#include "SkirtCloth.h"
 #include "Shader.h"
-#include "SceneLightingSettings.h"
+#include "RenderingSettings.h"
+#include "LucianDataLoader.h"
+
+#include <array>
 
 class ObjectManager;
 class CollisionSystem;
@@ -22,8 +26,8 @@ public:
     const LucianActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
     // 無効な値は反映しない。読み込み済みの素材ファイルを変える場合は再初期化が必要。
     bool SetActionSettings(const LucianActionSettingsSet& actions);
-    const LucianAnimations& GetAnimations() const { return m_Animations; }
-    bool SetAnimations(const LucianAnimations& animations);
+    const LucianAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
+    bool SetAnimationDefinitions(const LucianAnimationDefinitionSet& animations);
     // モードは行動・アニメーションから独立し、刀の位置と接地時の待機を決める。
     enum class Mode { Normal, Combat };
     Mode GetMode() const { return m_Mode; }
@@ -43,25 +47,17 @@ public:
     std::uint64_t GetLockOnTargetId() const { return m_LockOnTargetId; }
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
-    static constexpr bool kDefaultFaceSDFEnabled = true;
-    static constexpr AlphaDitherParams GetDefaultAlphaDitherParams()
-    {
-        return {0.0f, 1.05f, 50.0f, 55.0f, 4.0f};
-    }
     bool IsFaceSDFEnabled() const { return m_FaceSDFEnabled; }
     void SetFaceSDFEnabled(bool enabled) { m_FaceSDFEnabled = enabled; }
-    void ResetShaderSettings()
-    {
-        m_FaceSDFEnabled = kDefaultFaceSDFEnabled;
-        m_AlphaDitherParams = GetDefaultAlphaDitherParams();
-    }
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
     LucianAnimationController& GetAnimationController() { return m_Animation; }
     const LucianAnimationController& GetAnimationController() const { return m_Animation; }
     // objects は Game の世界管理。Lucian が破棄されるまで有効でなければならない。
-    LucianCharacter(int maxHealth, ObjectManager& objects, CollisionSystem& collision);
+    LucianCharacter(ObjectManager& objects, CollisionSystem& collision);
     bool Initialize(std::string& error);
+    bool IsSkirtPhysicsEnabled() const { return m_SkirtPhysicsEnabled; }
+    void SetSkirtPhysicsEnabled(bool enabled);
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
     void Draw() override;
@@ -85,6 +81,7 @@ private:
     void UpdateIndependentInput(float deltaTime);
     void UpdateLockOn();
     void UpdateWeapons(float deltaTime);
+    void UpdateSkirtCloth(float deltaTime);
     void UpdateSwordCollider();
     void UpdateAnimationEvents();
     void UpdateSelfDestructInput(bool held, bool released, float deltaTime);
@@ -102,7 +99,7 @@ private:
     // 動作の調整値と、素材・表示・イベント位置の調整値を別々に所有する。
     LucianActionSettingsSet m_ActionSettings;
     // AnimationController の借用元。コントローラーより長く生存する。
-    LucianAnimations m_Animations;
+    LucianAnimationDefinitionSet m_AnimationDefinitions;
     Mode m_Mode = Mode::Normal;
     LucianActionController m_ActionController;
     std::uint64_t m_LockOnTargetId = 0;
@@ -111,12 +108,19 @@ private:
     std::shared_ptr<const Shader> m_Shader;
     std::shared_ptr<const Texture> m_AreaMaskTexture;
     std::shared_ptr<const Texture> m_FaceSDFTexture;
-    bool m_FaceSDFEnabled = kDefaultFaceSDFEnabled;
+    // 描画効果は assets/settings/rendering.json から適用する。
+    bool m_FaceSDFEnabled = false;
     int m_HeadNodeIndex = -1;
-    // V1 Lucian の近距離・遠距離フェード。
-    AlphaDitherParams m_AlphaDitherParams = GetDefaultAlphaDitherParams();
+    AlphaDitherParams m_AlphaDitherParams{};
     LucianAnimationController m_Animation;
     SkinningPalette m_SkinningPalette;
+    // 共有モデルは変更せず、各 Lucian がスカートの粒子と更新用 GPU メッシュを持つ。
+    SkirtCloth m_SkirtCloth;
+    bool m_SkirtPhysicsEnabled = true;
+    LucianSkirtSettings m_SkirtSettings{};
+    std::size_t m_SkirtMeshIndex = 0;
+    // 左右それぞれ、股・膝・足首のノード番号。
+    std::array<int, 6> m_SkirtLegNodes{{-1, -1, -1, -1, -1, -1}};
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     LucianSword m_Sword;

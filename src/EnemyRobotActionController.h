@@ -9,20 +9,18 @@ class CharacterBase;
 class EnemyRobot;
 struct StageCollisionData;
 
-// 一動作の完全な設定。共通の初期値はコンストラクターで与える。
+// 一動作の完全な設定。調整値は assets/settings/enemy_robot.json の actionDefaults と各動作の差分に置く。
 struct EnemyRobotActionSettings
 {
-    EnemyRobotActionSettings();
-    float DetectionRange;
-    float StopDistance;
-    float MaxSpeed;
-    float TurnSpeed; // ラジアン/秒。
+    float DetectionRange = 0.0f;
+    float StopDistance = 0.0f;
+    float MaxSpeed = 0.0f;
+    float TurnSpeed = 0.0f; // ラジアン/秒。
 };
 
-// 各動作は共通初期値を持ち、必要な項目だけを個別に変更する。
+// 各動作の設定を値で保持する。値は EnemyRobotDataLoader が資料檔から作る。
 struct EnemyRobotActionSettingsSet
 {
-    EnemyRobotActionSettingsSet();
     EnemyRobotActionSettings Idle;
     EnemyRobotActionSettings Walk;
     EnemyRobotActionSettings WalkBack;

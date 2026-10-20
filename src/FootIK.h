@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <array>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,8 @@ public:
     };
     using DebugLegs = std::array<DebugLeg, 2>;
 
-    struct Settings
+    // モデルごとに必須の脚ボーンと、足底の向きを指定する。
+    struct RigDefinition
     {
         // キャラクターが指定する脚ボーン名と Toes ローカルの足底上方向。
         std::string LeftUpperLeg;
@@ -41,17 +43,33 @@ public:
 
         DirectX::SimpleMath::Vector3 ToesUpAxisLocal = DirectX::SimpleMath::Vector3::Up;
 
-        // 接地面の検索範囲と姿勢補正の設定。
-        float SearchUp = 0.50f;          // 接地判定点から上へ地面を探す距離。
-        float SearchDown = 0.50f;        // 接地判定点から下へ地面を探す距離。
-        float ContactRange = 0.06f; // 判定点が目標接地高さより高くても、補正を許す高さの差。
-        float SoleOffset = 0.04f;       // 地面に加える判定点の目標高さ。実際の靴底との距離ではない。
-        float PositionWeight = 1.0f;    // 位置補正の割合。0 は補正なし、1 は全量。脚の長さによる制限は残る。
-        float RotationWeight = 1.0f;    // 足裏を地面の法線へ合わせる割合。0 は補正なし、1 は全量。
-   
     };
 
-    bool Initialize(const Skeleton& skeleton, const Settings& settings);
+    // モデルのボーン名に依存しない、接地検索と姿勢補正の設定。
+    struct Settings
+    {
+        // 接地面の検索範囲と姿勢補正の設定。
+        // 調整値は各キャラクターの資料檔から設定する。既定値は補正なし。
+        float SearchUp = 0.0f;          // 接地判定点から上へ地面を探す距離。
+        float SearchDown = 0.0f;        // 接地判定点から下へ地面を探す距離。
+        float ContactRange = 0.0f;      // 判定点が目標接地高さより高くても、補正を許す高さの差。
+        float SoleOffset = 0.0f;        // 地面に加える判定点の目標高さ。実際の靴底との距離ではない。
+        float PositionWeight = 0.0f;    // 位置補正の割合。0 は補正なし、1 は全量。脚の長さによる制限は残る。
+        float RotationWeight = 0.0f;    // 足裏を地面の法線へ合わせる割合。0 は補正なし、1 は全量。
+
+        // 有効範囲。FootIK::Initialize と資料檔の読み込みで同じ条件を使う。
+        static bool IsValidDistance(float value) { return std::isfinite(value) && value >= 0.0f; }
+        static bool IsValidOffset(float value) { return std::isfinite(value); }
+        static bool IsValidWeight(float value) { return std::isfinite(value) && value >= 0.0f && value <= 1.0f; }
+        bool IsValid() const
+        {
+            return IsValidDistance(SearchUp) && IsValidDistance(SearchDown) && IsValidDistance(ContactRange) &&
+                IsValidOffset(SoleOffset) && IsValidWeight(PositionWeight) && IsValidWeight(RotationWeight);
+        }
+    };
+
+    // 失敗時は、それまでの骨格との接続と設定を保持する。
+    bool Initialize(const Skeleton& skeleton, const RigDefinition& rig, const Settings& settings);
     bool IsInitialized() const { return m_Initialized; }
 
     void Apply(
@@ -77,6 +95,7 @@ private:
     };
 
     Settings m_Settings{};
+    DirectX::SimpleMath::Vector3 m_ToesUpAxisLocal = DirectX::SimpleMath::Vector3::Up;
     Leg m_LeftLeg{};
     Leg m_RightLeg{};
     bool m_Initialized = false;

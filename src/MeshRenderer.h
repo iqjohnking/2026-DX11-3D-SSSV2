@@ -21,6 +21,12 @@ public:
         const std::vector<SkinnedVertex3D>& vertices,
         const std::vector<unsigned int>& indices,
         std::string& error);
+    // CPU で変形する頂点だけを更新可能にし、インデックスは固定する。
+    bool CreateDynamic(
+        const std::vector<SkinnedVertex3D>& vertices,
+        const std::vector<unsigned int>& indices,
+        std::string& error);
+    bool UpdateVertices(const std::vector<SkinnedVertex3D>& vertices);
     void Draw() const;
     // 材質とデバッグ法線を描かず、現在の Shader で幾何だけを提出する。
     void DrawGeometry() const;
@@ -32,10 +38,12 @@ private:
         std::size_t vertexCount,
         UINT stride,
         const std::vector<unsigned int>& indices,
-        std::string& error);
+        std::string& error,
+        bool dynamic = false);
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_IndexBuffer;
     UINT m_IndexCount = 0;
     UINT m_VertexCount = 0;
     UINT m_VertexStride = sizeof(Vertex3D);
+    bool m_Dynamic = false;
 };

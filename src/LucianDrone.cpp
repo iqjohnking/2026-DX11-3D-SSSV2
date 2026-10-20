@@ -15,16 +15,19 @@ namespace
     constexpr const char* kModelPath = "assets/model/DroneSciFi/DroneSciFi.fbx";
     constexpr const char* kM1TexturePath = "assets/model/DroneSciFi/DroneSciFi.01_M1Robot_BaseColor.png";
     constexpr const char* kM2TexturePath = "assets/model/DroneSciFi/DroneSciFi.01_M2Robot_BaseColor.png";
-    // V1 の通常追従値。Lucian の前方はローカル -Z。
-    const Vector3 kNormalOffset(1.0f, 1.0f, 0.5f);
-    constexpr float kNormalFollowSpeed = 5.0f;
-    constexpr float kNormalRotationSpeed = 5.0f;
-    constexpr float kDisplayDiameter = 0.4f;
+    // モデルの正面を Lucian の前方へ合わせる。
     constexpr float kModelYawOffset = DirectX::XM_PIDIV2;
 }
 
-bool LucianDrone::Initialize(std::string& error)
+bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& error)
 {
+    if (!std::isfinite(settings.FollowSpeed) || settings.FollowSpeed < 0.0f ||
+        !std::isfinite(settings.RotationSpeed) || settings.RotationSpeed < 0.0f ||
+        !std::isfinite(settings.DisplayDiameter) || settings.DisplayDiameter <= 0.0f)
+    {
+        error = "Lucian drone follow speeds must not be negative and the display diameter must be positive.";
+        return false;
+    }
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     std::shared_ptr<const StaticModel> model = resources->LoadModel(kModelPath, error);
     if (!model) return false;
@@ -51,7 +54,8 @@ bool LucianDrone::Initialize(std::string& error)
     }
     m_Appearance.SetTextureOverride(static_cast<std::size_t>(m1Index), std::move(m1Texture));
     m_Appearance.SetTextureOverride(static_cast<std::size_t>(m2Index), std::move(m2Texture));
-    m_Transform.SetScale(Vector3(kDisplayDiameter / diameter));
+    m_Settings = settings;
+    m_Transform.SetScale(Vector3(m_Settings.DisplayDiameter / diameter));
     m_Model = std::move(model);
     m_Shader = std::move(shader);
     m_TransformInitialized = false;
@@ -61,7 +65,7 @@ bool LucianDrone::Initialize(std::string& error)
 void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, float deltaTime)
 {
     const Vector3 target = characterPosition +
-        Vector3::TransformNormal(kNormalOffset, Matrix::CreateRotationY(characterYaw));
+        Vector3::TransformNormal(m_Settings.Offset, Matrix::CreateRotationY(characterYaw));
     const float targetYaw = characterYaw + kModelYawOffset;
     if (!m_TransformInitialized)
     {
@@ -71,8 +75,8 @@ void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, f
         return;
     }
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-    const float positionBlend = 1.0f - std::exp(-kNormalFollowSpeed * safeDeltaTime);
-    const float rotationBlend = 1.0f - std::exp(-kNormalRotationSpeed * safeDeltaTime);
+    const float positionBlend = 1.0f - std::exp(-m_Settings.FollowSpeed * safeDeltaTime);
+    const float rotationBlend = 1.0f - std::exp(-m_Settings.RotationSpeed * safeDeltaTime);
     m_Transform.SetPosition(Vector3::Lerp(m_Transform.GetPosition(), target, positionBlend));
     const float yaw = m_Transform.GetRotation().y;
     m_Transform.SetRotation({0.0f,

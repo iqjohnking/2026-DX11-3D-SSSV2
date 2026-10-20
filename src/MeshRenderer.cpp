@@ -2,6 +2,7 @@
 
 #include <limits>
 #include <utility>
+#include <cstring>
 
 #include "Renderer.h"
 
@@ -21,12 +22,35 @@ bool MeshRenderer::Create(
     return CreateBuffers(vertices.data(), vertices.size(), sizeof(SkinnedVertex3D), indices, error);
 }
 
+bool MeshRenderer::CreateDynamic(
+    const std::vector<SkinnedVertex3D>& vertices,
+    const std::vector<unsigned int>& indices,
+    std::string& error)
+{
+    return CreateBuffers(vertices.data(), vertices.size(), sizeof(SkinnedVertex3D), indices, error, true);
+}
+
+bool MeshRenderer::UpdateVertices(const std::vector<SkinnedVertex3D>& vertices)
+{
+    ID3D11DeviceContext* context = Renderer::GetInstance()->GetContext();
+    if (!context || !IsValid() || !m_Dynamic || m_VertexStride != sizeof(SkinnedVertex3D) ||
+        vertices.size() != m_VertexCount)
+        return false;
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (FAILED(context->Map(m_VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+        return false;
+    std::memcpy(mapped.pData, vertices.data(), vertices.size() * sizeof(SkinnedVertex3D));
+    context->Unmap(m_VertexBuffer.Get(), 0);
+    return true;
+}
+
 bool MeshRenderer::CreateBuffers(
     const void* vertices,
     std::size_t vertexCount,
     UINT stride,
     const std::vector<unsigned int>& indices,
-    std::string& error)
+    std::string& error,
+    bool dynamic)
 {
     error.clear();
     ID3D11Device* device = Renderer::GetInstance()->GetDevice();
@@ -54,7 +78,8 @@ bool MeshRenderer::CreateBuffers(
     // 両方のバッファが完成するまで、以前のメッシュを置き換えない。
     MeshRenderer next;
     D3D11_BUFFER_DESC desc{};
-    desc.Usage = D3D11_USAGE_IMMUTABLE;
+    desc.Usage = (dynamic) ? D3D11_USAGE_DYNAMIC : D3D11_USAGE_IMMUTABLE;
+    desc.CPUAccessFlags = (dynamic) ? D3D11_CPU_ACCESS_WRITE : 0;
     desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     desc.ByteWidth = static_cast<UINT>(vertexCount * stride);
     D3D11_SUBRESOURCE_DATA data{};
@@ -64,6 +89,8 @@ bool MeshRenderer::CreateBuffers(
         error = "Failed to create vertex buffer";
         return false;
     }
+    desc.Usage = D3D11_USAGE_IMMUTABLE;
+    desc.CPUAccessFlags = 0;
     desc.BindFlags = D3D11_BIND_INDEX_BUFFER;
     desc.ByteWidth = static_cast<UINT>(indices.size() * sizeof(unsigned int));
     data.pSysMem = indices.data();
@@ -75,6 +102,7 @@ bool MeshRenderer::CreateBuffers(
     next.m_IndexCount = static_cast<UINT>(indices.size());
     next.m_VertexCount = static_cast<UINT>(vertexCount);
     next.m_VertexStride = stride;
+    next.m_Dynamic = dynamic;
     *this = std::move(next);
     return true;
 }

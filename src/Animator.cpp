@@ -288,6 +288,7 @@ void Animator::ModifyLocalPose(const std::function<void(const Skeleton&, std::ve
 
 void Animator::RebuildPoseMatrices()
 {
+    if (!m_Skeleton) return;
     for (std::size_t i = 0; i < m_Locals.size(); ++i)
     {
         const int parent = m_Skeleton->Nodes[i].ParentIndex;

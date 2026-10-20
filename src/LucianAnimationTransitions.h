@@ -42,7 +42,7 @@
     BlendSeconds = 0.15：混合に 0.15 秒使う。
     実際の換算秒数は F3 の遷移エディターにある Source exit / Target Start Seconds で確認する。
 
-攻撃イベントの位置は LucianAnimationSettings.h、収刀時間と移動キャンセルは
+攻撃イベントの位置は LucianAnimationDefinition.h、収刀時間と移動キャンセルは
 LucianActionSettings.h を参照する。この設定だけで動作の許可条件は変更しない。
 */
 
@@ -50,7 +50,7 @@ LucianActionSettings.h を参照する。この設定だけで動作の許可条
 #include <optional>
 #include <string>
 #include "Animator.h"
-#include "LucianAnimationSettings.h"
+#include "LucianAnimationDefinition.h"
 
 enum class AnimationTransitionStartMode { Immediate, AfterExitTime, EarlyExitTime };
 

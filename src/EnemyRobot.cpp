@@ -13,20 +13,16 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr int kMaxHealth = 3;
     // 転存 FBX は高さ約 239。
     constexpr float kModelScale = 0.0067f;
     constexpr const char* kModelPath = "assets/model/samgrady_mech_low_poly/converted/idle_.fbx";
-    constexpr float kBodyRadius = 0.6f;
-    constexpr float kBodyHeight = 1.6f;
-    constexpr float kHitFlashSeconds = 0.12f;
 }
 
 // ===== 初期化と外部からの編集 =====
+// 最大体力は Initialize で資料檔から設定する。
 EnemyRobot::EnemyRobot(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)
-    : EnemyBase(kMaxHealth), m_Objects(objects), m_Collision(collision), m_ActionController(*this, std::move(target)), m_DeathParticles(std::move(particles))
+    : EnemyBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this, std::move(target)), m_DeathParticles(std::move(particles))
 {
-    GetMovement().SetLocalBounds({{-kBodyRadius, 0.0f, -kBodyRadius}, {kBodyRadius, kBodyHeight, kBodyRadius}});
     Collider hurt;
     hurt.type = ColliderType::Cylinder;
     hurt.kind = ColliderKind::Hurt;
@@ -35,12 +31,26 @@ EnemyRobot::EnemyRobot(ObjectManager& objects, CollisionSystem& collision, std::
 
 bool EnemyRobot::Initialize(std::string& error)
 {
+    // 調整値は資料檔だけから読む。読めない場合はロボットを作成しない。
+    EnemyRobotData data;
+    EnemyRobotAnimationDefinitionSet animations;
+    if (!EnemyRobotDataLoader::LoadCharacter(data, error) || !EnemyRobotDataLoader::LoadAnimations(animations, error))
+        return false;
+    if (!GetMovement().SetSettings(data.Movement) || !SetActionSettings(data.Actions))
+    {
+        error = "Robot movement or action settings are invalid.";
+        return false;
+    }
+    m_AnimationDefinitions = std::move(animations);
+    m_Body = data.Body;
+    ResetMaxHealth(data.MaxHealth);
+    GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     m_Model = resources->LoadSkinnedModel(kModelPath, error);
     if (!m_Model) return false;
     m_Shader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true);
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
-    if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_Animations, error)) return false;
+    if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, error)) return false;
     ParticleEffectData explosion;
     if (!ParticleEffectPresets::Load("RobotExplosion", explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
@@ -112,7 +122,7 @@ void EnemyRobot::DrawShadow()
 void EnemyRobot::OnDamaged()
 {
     m_ActionController.OnDamaged();
-    m_HitFlashRemaining = kHitFlashSeconds;
+    m_HitFlashRemaining = m_Body.HitFlashSeconds;
     m_Appearance.Parameters.Flash = {0.8f, 0.12f, 0.08f, 1.0f};
 }
 
@@ -131,8 +141,8 @@ void EnemyRobot::UpdateHurtCollider()
     Collider* hurt = FindCollider(m_HurtColliderId);
     if (!hurt) return;
     const Vector3& scale = GetTransform().GetScale();
-    hurt->cylinder.Height = kBodyHeight * std::abs(scale.y);
-    hurt->cylinder.Radius = kBodyRadius * std::max(std::abs(scale.x), std::abs(scale.z));
+    hurt->cylinder.Height = m_Body.Height * std::abs(scale.y);
+    hurt->cylinder.Radius = m_Body.Radius * std::max(std::abs(scale.x), std::abs(scale.z));
     hurt->cylinder.Center = GetTransform().GetPosition() + Vector3(0.0f, hurt->cylinder.Height * 0.5f, 0.0f);
 }
 
@@ -140,7 +150,7 @@ void EnemyRobot::FinishDeath()
 {
     if (IsDestroyRequested()) return;
     // 本体を消した後も、発射済みの粒子は Manager 側で寿命まで残る。
-    const float height = kBodyHeight * std::abs(GetTransform().GetScale().y);
+    const float height = m_Body.Height * std::abs(GetTransform().GetScale().y);
     m_DeathParticles.EmitAt(GetTransform().GetPosition() + Vector3(0.0f, height * 0.5f, 0.0f));
     m_Objects.Remove(*this);
 }

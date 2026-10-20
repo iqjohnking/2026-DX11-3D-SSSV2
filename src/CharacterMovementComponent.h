@@ -14,8 +14,9 @@ class CharacterMovementComponent final
 public:
     struct Settings
     {
-        float Gravity = -24.0f;
-        float JumpVelocity = 8.5f;
+        // 調整値は各キャラクターの資料檔から設定する。
+        float Gravity = 0.0f;
+        float JumpVelocity = 0.0f;
     };
     const Settings& GetSettings() const { return m_Settings; }
     bool SetSettings(const Settings& settings);
@@ -33,6 +34,7 @@ public:
     }
     // 水平速度はワールド単位/秒。上下速度はジャンプと重力で更新する。
     // allowLedgeFall は動作側が指定する。false でも空中移動やジャンプは止めない。
+    // verticalVelocity 指定時は重力の代わりにその速度を使う。0 は空中で高度を保つ。
     void Update(
         Transform& transform,
         const StageCollisionData& collision,
@@ -41,7 +43,8 @@ public:
         float deltaTime,
         std::optional<float> airJumpVelocity = std::nullopt,
         bool allowLedgeFall = true,
-        bool railAlignRequested = false);
+        bool railAlignRequested = false,
+        std::optional<float> verticalVelocity = std::nullopt);
     // 外力は入力速度より優先し、時間とともに減衰する。上向き速度は開始時に一度だけ適用する。
     void StartKnockback(const Vector3& velocity, float seconds);
     bool IsKnockbackActive() const { return m_KnockbackRemaining > 0.0f; }

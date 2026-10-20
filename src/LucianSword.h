@@ -11,11 +11,22 @@ class Shader;
 struct CollisionBoundingSphere;
 struct AlphaDitherParams;
 
+// 握持と背中収納の取り付け値。位置は各ノード基準、角度は度。調整値は assets/settings/lucian.json に置く。
+struct LucianSwordSettings
+{
+    DirectX::SimpleMath::Vector3 GripPosition{};
+    DirectX::SimpleMath::Vector3 GripRotationDegrees{};
+    DirectX::SimpleMath::Vector3 BackPosition{};
+    DirectX::SimpleMath::Vector3 BackRotationDegrees{};
+    // 非戦闘時に背中の位置へ追従する速さ。大きいほど速い。
+    float BackFollowSpeed = 0.0f;
+};
+
 // Lucian が所有する近接武器。本体から受け取った骨の姿勢へ取り付ける。
 class LucianSword final
 {
 public:
-    bool Initialize(const Skeleton& skeleton, std::string& error);
+    bool Initialize(const Skeleton& skeleton, const LucianSwordSettings& settings, std::string& error);
     void Update(
         const DirectX::SimpleMath::Matrix& characterWorld,
         const DirectX::SimpleMath::Matrix& gripNodeModel,
@@ -38,6 +49,7 @@ private:
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
     ModelAppearance m_Appearance;
+    LucianSwordSettings m_Settings{};
     DirectX::SimpleMath::Matrix m_World = DirectX::SimpleMath::Matrix::Identity;
     DirectX::SimpleMath::Matrix m_BackSmoothedModel = DirectX::SimpleMath::Matrix::Identity;
     int m_GripNodeIndex = -1;

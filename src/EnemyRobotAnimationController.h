@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "Animator.h"
-#include "EnemyRobotAnimationSettings.h"
+#include "EnemyRobotAnimationDefinition.h"
 
 // 素材と再生状態だけを持つ。追跡・移動・削除の判断は行動側に置く。
 class EnemyRobotAnimationController final
@@ -9,7 +9,7 @@ class EnemyRobotAnimationController final
 public:
     using State = EnemyRobotAnimationState;
     // skeleton は所有者の共有モデルが保持し、このコントローラーより長く生存する。
-    bool Initialize(const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimations& settings, std::string& error);
+    bool Initialize(const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings, std::string& error);
     void Update(float deltaTime) { m_Animator.Update(deltaTime); }
     void TransitionTo(State state, bool restart = false);
     State GetState() const { return m_State; }
@@ -26,7 +26,7 @@ private:
     std::shared_ptr<const AnimationClip> m_ShootClip;
     std::shared_ptr<const AnimationClip> m_DamageClip;
     std::shared_ptr<const AnimationClip> m_DeathClip;
-    EnemyRobotAnimations m_Settings;
+    EnemyRobotAnimationDefinitionSet m_Definitions;
     Animator m_Animator;
     State m_State = State::Idle;
 };

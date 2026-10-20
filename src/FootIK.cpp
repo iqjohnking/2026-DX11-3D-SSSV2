@@ -22,9 +22,14 @@ namespace
     }
 }
 
-bool FootIK::Initialize(const Skeleton& skeleton, const Settings& settings)
+bool FootIK::Initialize(const Skeleton& skeleton, const RigDefinition& rig, const Settings& settings)
 {
-    m_Initialized = false;
+    if (!settings.IsValid() || !std::isfinite(rig.ToesUpAxisLocal.x) || !std::isfinite(rig.ToesUpAxisLocal.y) ||
+        !std::isfinite(rig.ToesUpAxisLocal.z) || !std::isfinite(rig.ToesUpAxisLocal.LengthSquared()) ||
+        rig.ToesUpAxisLocal.LengthSquared() <= kEpsilon ||
+        rig.LeftUpperLeg.empty() || rig.LeftLowerLeg.empty() || rig.LeftFoot.empty() || rig.LeftToes.empty() ||
+        rig.RightUpperLeg.empty() || rig.RightLowerLeg.empty() || rig.RightFoot.empty() || rig.RightToes.empty())
+        return false;
     for (std::size_t index = 0; index < skeleton.Nodes.size(); ++index)
     {
         if (skeleton.Nodes[index].ParentIndex < -1 ||
@@ -33,45 +38,35 @@ bool FootIK::Initialize(const Skeleton& skeleton, const Settings& settings)
             return false;
         }
     }
-    m_Settings = settings;
-    m_LeftLeg = {
-        skeleton.FindNodeIndex(m_Settings.LeftUpperLeg),
-        skeleton.FindNodeIndex(m_Settings.LeftLowerLeg),
-        skeleton.FindNodeIndex(m_Settings.LeftFoot),
-        skeleton.FindNodeIndex(m_Settings.LeftToes),
+    Leg leftLeg = {
+        skeleton.FindNodeIndex(rig.LeftUpperLeg),
+        skeleton.FindNodeIndex(rig.LeftLowerLeg),
+        skeleton.FindNodeIndex(rig.LeftFoot),
+        skeleton.FindNodeIndex(rig.LeftToes),
     };
-    m_RightLeg = {
-        skeleton.FindNodeIndex(m_Settings.RightUpperLeg),
-        skeleton.FindNodeIndex(m_Settings.RightLowerLeg),
-        skeleton.FindNodeIndex(m_Settings.RightFoot),
-        skeleton.FindNodeIndex(m_Settings.RightToes),
+    Leg rightLeg = {
+        skeleton.FindNodeIndex(rig.RightUpperLeg),
+        skeleton.FindNodeIndex(rig.RightLowerLeg),
+        skeleton.FindNodeIndex(rig.RightFoot),
+        skeleton.FindNodeIndex(rig.RightToes),
     };
-
-    const bool leftLegValid = IsLegChainValid(skeleton, m_LeftLeg);
-    const bool rightLegValid = IsLegChainValid(skeleton, m_RightLeg);
-    if (leftLegValid)
+    if (!IsLegChainValid(skeleton, leftLeg) || !IsLegChainValid(skeleton, rightLeg)) return false;
+    for (Leg* leg : {&leftLeg, &rightLeg})
     {
-        m_LeftLeg.ForwardAxisLocal = BuildForwardAxisLocal(skeleton, m_LeftLeg, m_Settings.ToesUpAxisLocal);
-        m_LeftLeg.PoleDirectionParentLocal = BuildPoleDirectionParentLocal(skeleton, m_LeftLeg);
-    }
-    if (rightLegValid)
-    {
-        m_RightLeg.ForwardAxisLocal = BuildForwardAxisLocal(skeleton, m_RightLeg, m_Settings.ToesUpAxisLocal);
-        m_RightLeg.PoleDirectionParentLocal = BuildPoleDirectionParentLocal(skeleton, m_RightLeg);
-    }
-
-    if (leftLegValid && rightLegValid)
-    {
+        leg->ForwardAxisLocal = BuildForwardAxisLocal(skeleton, *leg, rig.ToesUpAxisLocal);
+        leg->PoleDirectionParentLocal = BuildPoleDirectionParentLocal(skeleton, *leg);
         // 足首を地面に埋めないよう、初期姿勢の Toes 高さを足底の基準にする。
-        for (Leg* leg : {&m_LeftLeg, &m_RightLeg})
-        {
-            const Matrix foot = skeleton.Nodes[leg->Foot].Global * skeleton.RootInverse;
-            const Matrix toes = skeleton.Nodes[leg->Toes].Global * skeleton.RootInverse;
-            leg->FootToSoleHeight = std::max(foot.Translation().y - toes.Translation().y, 0.0f);
-        }
+        const Matrix foot = skeleton.Nodes[leg->Foot].Global * skeleton.RootInverse;
+        const Matrix toes = skeleton.Nodes[leg->Toes].Global * skeleton.RootInverse;
+        leg->FootToSoleHeight = std::max(foot.Translation().y - toes.Translation().y, 0.0f);
     }
-    m_Initialized = leftLegValid && rightLegValid;
-    return m_Initialized;
+    // 必須の接続と全設定を確認してから、実際の状態をまとめて更新する。
+    m_Settings = settings;
+    m_ToesUpAxisLocal = rig.ToesUpAxisLocal;
+    m_LeftLeg = leftLeg;
+    m_RightLeg = rightLeg;
+    m_Initialized = true;
+    return true;
 }
 
 bool FootIK::IsLegChainValid(const Skeleton& skeleton, const Leg& leg)
@@ -364,7 +359,7 @@ void FootIK::AlignFootToSurface(
 {
     // Toes の足底方向と地面法線から足首の曲げ角を求める。前方向は初期姿勢を基準に保つ。
     const Vector3 currentUp = NormalizeOr(
-        Vector3::TransformNormal(m_Settings.ToesUpAxisLocal, modelGlobals[leg.Toes]),
+        Vector3::TransformNormal(m_ToesUpAxisLocal, modelGlobals[leg.Toes]),
         Vector3::Up);
     const Vector3 desiredUp = NormalizeOr(
         Vector3::Lerp(currentUp, surfaceNormal, rotationWeight),

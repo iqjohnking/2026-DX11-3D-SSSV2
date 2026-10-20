@@ -6,6 +6,7 @@
 #include "InputActions.h"
 #include "CollisionSystem.h"
 #include "ObjectManager.h"
+#include "LucianDataLoader.h"
 #include <algorithm>
 #include <cmath>
 
@@ -13,29 +14,44 @@ namespace
 {
     //constexpr const char* kModelPath = "assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_FaceSDF.fbx";
     constexpr const char* kModelPath = "assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_1011.fbx";
+    // 現素材で Dress ウェイトを持つスカート。インポート後の並び順には依存しない。
+    constexpr const char* kSkirtMeshName = "Cube.003";
     constexpr const char* kAreaMaskPath = "assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
 
 }
 
 // ===== 初期化・設定・フレーム更新 =====
-LucianCharacter::LucianCharacter(int maxHealth, ObjectManager& objects, CollisionSystem& collision)
-    : PlayableCharacterBase(maxHealth), m_Objects(objects), m_Collision(collision), m_ActionController(*this)
+// 最大体力は Initialize で資料檔から設定する。
+LucianCharacter::LucianCharacter(ObjectManager& objects, CollisionSystem& collision)
+    : PlayableCharacterBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this)
 {
     m_Appearance.Outline.Enabled = true;
-    // 重力は Movement の設定を維持し、ジャンプ初速だけを動作設定から渡す。
-    CharacterMovementComponent::Settings movementSettings = GetMovement().GetSettings();
-    movementSettings.JumpVelocity = m_ActionSettings.JumpStart.JumpVelocity;
-    GetMovement().SetSettings(movementSettings);
+}
+
+void LucianCharacter::SetSkirtPhysicsEnabled(bool enabled)
+{
+    if (m_SkirtPhysicsEnabled == enabled) return;
+    m_SkirtPhysicsEnabled = enabled;
+    // 再開時は現在の姿勢から始め、停止前の位置と速度を持ち越さない。
+    m_SkirtCloth.ResetMotion();
 }
 
 bool LucianCharacter::Initialize(std::string& error)
 {
-    if (!SetActionSettings(m_ActionSettings) || !SetAnimations(m_Animations))
+    // 調整値は資料檔だけから読む。読めない場合は Lucian を作成しない。
+    LucianCharacterData data;
+    LucianAnimationDefinitionSet animations;
+    if (!LucianDataLoader::LoadCharacter(data, error) || !LucianDataLoader::LoadAnimations(animations, error))
+        return false;
+    if (!GetMovement().SetSettings(data.Movement) || !SetActionSettings(data.Actions) ||
+        !SetAnimationDefinitions(animations))
     {
-        error = "Lucian action settings are invalid.";
+        error = "Lucian movement, action or animation settings are invalid.";
         return false;
     }
+    m_SkirtSettings = data.Skirt;
+    ResetMaxHealth(data.MaxHealth);
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     std::shared_ptr<const SkinnedModel> model = resources->LoadSkinnedModel(kModelPath, error);
     if (!model) return false;
@@ -56,8 +72,31 @@ bool LucianCharacter::Initialize(std::string& error)
     m_AreaMaskTexture = std::move(areaMask);
     m_FaceSDFTexture = std::move(faceSDF);
     m_HeadNodeIndex = headNode;
-    if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_Animations, error)) return false;
-    if (!m_Sword.Initialize(m_Model->GetSkeleton(), error) || !m_Drone.Initialize(error)) return false;
+    const std::vector<SkinnedMeshData>& meshes = m_Model->GetMeshes();
+    const auto skirt = std::find_if(meshes.begin(), meshes.end(),
+        [](const SkinnedMeshData& mesh) { return mesh.Name == kSkirtMeshName; });
+    if (skirt == meshes.end())
+    {
+        error = "Lucian model is missing the skirt mesh: " + std::string(kSkirtMeshName);
+        return false;
+    }
+    m_SkirtMeshIndex = static_cast<std::size_t>(skirt - meshes.begin());
+    if (!m_SkirtCloth.Initialize(*skirt, m_Model->GetSkeleton(), m_SkirtSettings.Cloth, error)) return false;
+    constexpr std::array<const char*, 6> legNodeNames =
+    {
+        "UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R"
+    };
+    for (std::size_t i = 0; i < legNodeNames.size(); ++i)
+    {
+        m_SkirtLegNodes[i] = m_Model->GetSkeleton().FindNodeIndex(legNodeNames[i]);
+        if (m_SkirtLegNodes[i] < 0)
+        {
+            error = "Lucian skirt collision is missing the leg node: " + std::string(legNodeNames[i]);
+            return false;
+        }
+    }
+    if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, data.FootIK, error)) return false;
+    if (!m_Sword.Initialize(m_Model->GetSkeleton(), data.Sword, error) || !m_Drone.Initialize(data.Drone, error)) return false;
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
     const StageCollisionData stageCollision = m_Collision.CollectStageCollision();
     GetMovement().Update(GetTransform(), stageCollision, DirectX::SimpleMath::Vector3::Zero, false, 0.0f);
@@ -67,6 +106,7 @@ bool LucianCharacter::Initialize(std::string& error)
     body.capsule = GetMovement().GetCapsule();
     m_BodyColliderId = AddCollider(std::move(body)).GetId();
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
+    UpdateSkirtCloth(0.0f);
     UpdateWeapons(0.0f);
     return true;
 }
@@ -90,6 +130,8 @@ void LucianCharacter::SetTransform(const Transform& transform)
     // 編集前の IK 結果へ重ねて補正せず、同じ再生時刻の姿勢から作り直す。
     m_Animation.Update(0.0f);
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
+    m_SkirtCloth.ResetMotion();
+    UpdateSkirtCloth(0.0f);
     UpdateWeapons(0.0f);
     UpdateSwordCollider();
 }
@@ -117,50 +159,37 @@ void LucianCharacter::Update(float deltaTime)
     }
     if (Collider* body = FindCollider(m_BodyColliderId)) body->capsule = GetMovement().GetCapsule();
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision);
+    UpdateSkirtCloth(deltaTime);
     UpdateAnimationEvents();
     UpdateWeapons(deltaTime);
     UpdateSwordCollider();
     m_Drone.UpdateShooting(m_Objects, deltaTime);
 }
 
+void LucianCharacter::UpdateSkirtCloth(float deltaTime)
+{
+    if (!m_SkirtPhysicsEnabled) return;
+    const Matrix world = GetTransform().GetWorldMatrix();
+    const Vector3& scale = GetTransform().GetScale();
+    // 非等方拡縮では、最大軸を使って脚の厚みを保守的に覆う。
+    const float radiusScale = std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
+    std::array<BoundingCapsule, 4> capsules;
+    for (std::size_t leg = 0; leg < 2; ++leg)
+    {
+        const std::size_t first = leg * 3;
+        // 関節位置を使う。スキニング用 Offset を含む骨行列からは求めない。
+        const Vector3 hip = (m_Animation.GetNodeModelMatrix(m_SkirtLegNodes[first]) * world).Translation();
+        const Vector3 knee = (m_Animation.GetNodeModelMatrix(m_SkirtLegNodes[first + 1]) * world).Translation();
+        const Vector3 ankle = (m_Animation.GetNodeModelMatrix(m_SkirtLegNodes[first + 2]) * world).Translation();
+        capsules[leg * 2] = {hip, knee, (m_SkirtSettings.ThighRadius + m_SkirtSettings.LegMargin) * radiusScale};
+        capsules[leg * 2 + 1] = {knee, ankle, (m_SkirtSettings.CalfRadius + m_SkirtSettings.LegMargin) * radiusScale};
+    }
+    m_SkirtCloth.Update(deltaTime, m_Animation.GetBoneMatrices(), world, capsules);
+}
+
 bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actions)
 {
-    const auto isValidValue = [](float value) { return std::isfinite(value) && value >= 0.0f; };
-    if (!std::isfinite(actions.DoubleJump.JumpVelocity) || actions.DoubleJump.JumpVelocity <= 0.0f) return false;
-    const LucianActionSettings* settings[] =
-    {
-        &actions.Idle, &actions.CombatIdle, &actions.Walk, &actions.Jog, &actions.Run,
-        &actions.RunTurn180, &actions.DashForward, &actions.DashBackward,
-        &actions.AttackA, &actions.AttackARecovery, &actions.AttackB, &actions.AttackBRecovery,
-        &actions.AttackC, &actions.JumpStart, &actions.AirIdle, &actions.Land, &actions.DoubleJump,
-        &actions.HeavyAttackCharge, &actions.HeavyAttack, &actions.PodGrab, &actions.PodHold,
-        &actions.PodRelease, &actions.SelfDestruct, &actions.Dead,
-    };
-    for (const LucianActionSettings* entry : settings)
-    {
-        const LucianActionSettings& action = *entry;
-        if (!std::isfinite(action.AttackHitboxCenter.x) || !std::isfinite(action.AttackHitboxCenter.y) ||
-            !std::isfinite(action.AttackHitboxCenter.z) || !isValidValue(action.AttackHitboxRadius) ||
-            action.AttackHitboxRadius <= 0.0f || !action.Attack.IsValid() || !isValidValue(action.StartSpeed) ||
-            !isValidValue(action.MaxSpeed) || action.StartSpeed > action.MaxSpeed ||
-            !isValidValue(action.Acceleration) || !isValidValue(action.Deceleration) ||
-            !isValidValue(action.TurnDegreesPerSecond) || !isValidValue(action.MinimumTurnSpeedScale) ||
-            action.MinimumTurnSpeedScale > 1.0f || !isValidValue(action.DurationSeconds) ||
-            !isValidValue(action.AccelerationSeconds) || !isValidValue(action.DecelerationSeconds) ||
-            !isValidValue(action.ForwardDistance) || !std::isfinite(action.MoveStartNormalizedTime) ||
-            !std::isfinite(action.MoveEndNormalizedTime) || action.MoveStartNormalizedTime < 0.0f ||
-            action.MoveStartNormalizedTime >= action.MoveEndNormalizedTime || action.MoveEndNormalizedTime > 1.0f ||
-            !isValidValue(action.TimeoutSeconds) || !isValidValue(action.DirectionMemorySeconds) ||
-            !std::isfinite(action.DirectionDot) || action.DirectionDot < -1.0f || action.DirectionDot > 1.0f ||
-            !isValidValue(action.TurnSeconds) || !isValidValue(action.ComboInputLeadSeconds) ||
-            !std::isfinite(action.ComboGate) || action.ComboGate < 0.0f || action.ComboGate > 1.0f ||
-            !isValidValue(action.MoveCancelTailSeconds) ||
-            action.MoveCancelTailSeconds > action.DurationSeconds || !isValidValue(action.JumpVelocity) || !isValidValue(action.InputBufferSeconds))
-            return false;
-        if ((entry == &actions.DashForward || entry == &actions.DashBackward) &&
-            (action.DurationSeconds <= 0.0f || action.AccelerationSeconds + action.DecelerationSeconds > action.DurationSeconds))
-            return false;
-    }
+    if (!actions.IsValid()) return false;
     m_ActionSettings = actions;
     // 重力は Movement の設定を維持し、ジャンプ初速だけを動作設定から渡す。
     CharacterMovementComponent::Settings movementSettings = GetMovement().GetSettings();
@@ -169,24 +198,20 @@ bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actions)
     return true;
 }
 
-bool LucianCharacter::SetAnimations(const LucianAnimations& animations)
+bool LucianCharacter::SetAnimationDefinitions(const LucianAnimationDefinitionSet& animations)
 {
     for (std::size_t index = 0; index < LucianAnimationController::kStateCount; ++index)
     {
         const auto state = static_cast<LucianAnimationState>(index);
-        const LucianAnimationSettings& settings = *animations.Find(state);
-        if (settings.AnimationFile.empty() || !std::isfinite(settings.PlaybackSpeed) || settings.PlaybackSpeed <= 0.0f ||
-            !std::isfinite(settings.BlendSeconds) || settings.BlendSeconds < 0.0f ||
-            !std::isfinite(settings.FootIKSearchDown) || settings.FootIKSearchDown < 0.0f ||
-            !std::isfinite(settings.FootIKContactRange) || settings.FootIKContactRange < 0.0f ||
-            !std::isfinite(settings.ModelYawOffsetDegrees)) return false;
-        for (const AnimationEventMarker& event : settings.Events)
-            if (!std::isfinite(event.NormalizedTime) || event.NormalizedTime < 0.0 ||
-                event.NormalizedTime > 1.0 || event.Name.empty()) return false;
-        if (m_Animation.HasState(state) && settings.AnimationFile != m_Animations.Find(state)->AnimationFile)
+        const LucianAnimationDefinition* found = animations.Find(state);
+        if (!found) return false;
+        const LucianAnimationDefinition& settings = *found;
+        if (!settings.IsValid()) return false;
+        const LucianAnimationDefinition* current = m_AnimationDefinitions.Find(state);
+        if (m_Animation.HasState(state) && (!current || settings.AnimationFile != current->AnimationFile))
             return false;
     }
-    m_Animations = animations;
+    m_AnimationDefinitions = animations;
     m_Animation.RefreshPlaybackSettings();
     return true;
 }
@@ -317,6 +342,12 @@ void LucianCharacter::UpdateSwordCollider()
         if (Collider* attack = FindCollider(m_SwordColliderId)) attack->Enabled = false;
         return;
     }
+    const LucianActionSettings* settings = m_ActionSettings.Find(GetActionState());
+    if (!settings)
+    {
+        if (Collider* attack = FindCollider(m_SwordColliderId)) attack->Enabled = false;
+        return;
+    }
     Collider* attack = FindCollider(m_SwordColliderId);
     if (!attack)
     {
@@ -327,7 +358,7 @@ void LucianCharacter::UpdateSwordCollider()
         attack = FindCollider(m_SwordColliderId);
     }
     attack->sphere = sphere;
-    attack->Attack = m_ActionSettings.Find(GetActionState())->Attack;
+    attack->Attack = settings->Attack;
     attack->Enabled = true;
 }
 
@@ -376,6 +407,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
 // ===== 顔 SDF の設定とキャラクター描画 =====
 void LucianCharacter::BindFaceSDF()
 {
+    if (!m_FaceSDFTexture) return;
     using namespace DirectX::SimpleMath;
     // V1 と同じ Head の現在姿勢から、モデルの -Z 前方・+X 右・+Y 上を求める。
     const Matrix headWorld = m_Animation.GetNodeModelMatrix(m_HeadNodeIndex) * GetHitModelWorld();
@@ -401,7 +433,8 @@ void LucianCharacter::Draw()
     if (m_FaceSDFEnabled)
         BindFaceSDF();
     m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
-    m_Model->Draw(GetHitModelWorld(), m_Appearance);
+    const MeshRenderer* skirtMesh = (m_SkirtPhysicsEnabled) ? m_SkirtCloth.GetRenderMesh() : nullptr;
+    m_Model->Draw(GetHitModelWorld(), m_Appearance, {m_SkirtMeshIndex, skirtMesh});
     renderer->SetCullMode(D3D11_CULL_BACK);
     // 次の装備・物件へ、顔のマスクや頭の姿勢を残さない。
     renderer->BindToonForDraw();
@@ -446,7 +479,8 @@ void LucianCharacter::DrawShadow()
     Renderer::GetInstance()->SetCullMode(D3D11_CULL_NONE);
     m_Shader->SetVertexGpu();
     m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
-    m_Model->DrawGeometry(GetHitModelWorld());
+    const MeshRenderer* skirtMesh = (m_SkirtPhysicsEnabled) ? m_SkirtCloth.GetRenderMesh() : nullptr;
+    m_Model->DrawGeometry(GetHitModelWorld(), {m_SkirtMeshIndex, skirtMesh});
     m_Sword.DrawShadow();
     m_Drone.DrawShadow();
 }

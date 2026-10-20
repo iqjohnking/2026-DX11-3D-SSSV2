@@ -23,6 +23,13 @@ void LucianActionController::ApplyMovement(
 {
     using namespace DirectX::SimpleMath;
     CharacterMovementComponent& movement = m_Character.GetMovement();
+    if (m_State == State::AirHeavyAttack)
+    {
+        // 空中版には C の水平前進やレール補正を適用しない。
+        UpdateAttackVelocity(0.0f, deltaTime);
+        ApplyAirHeavyAttackMovement(stageCollision, deltaTime);
+        return;
+    }
     const LucianActionSettings& groundSpeed = locomotionInput.Walk ? m_Character.m_ActionSettings.Walk :
         locomotionInput.Run ? m_Character.m_ActionSettings.Run : m_Character.m_ActionSettings.Jog;
     const AreaMovementMode areaMode = movement.GetAreaMovementSettings().Mode;
@@ -110,12 +117,20 @@ void LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     if (IsExclusive(m_State))
     {
         m_CombatIdleSeconds = 0.0f;
-        if (movement.IsGrounded()) return;
-        FinishAction();
+        if (m_State == State::AirHeavyAttack)
+        {
+            UpdateAirHeavyAttack(deltaTime);
+            return;
+        }
+        else
+        {
+            if (movement.IsGrounded()) return;
+            FinishAction();
+        }
     }
     const Animation current = m_Character.m_Animation.GetState();
     const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
-    Animation next = !locomotionInput.Moving ? idle : locomotionInput.Walk ? Animation::Walk :
+    Animation next = (!locomotionInput.Moving) ? idle : locomotionInput.Walk ? Animation::Walk :
         locomotionInput.Run ? Animation::Run : Animation::Jog;
     if (movement.DidJumpThisFrame()) next = Animation::JumpStart;
     else if (!movement.IsGrounded())

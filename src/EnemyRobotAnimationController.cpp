@@ -2,46 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include "ResourceManager.h"
-
-EnemyRobotAnimationSettings::EnemyRobotAnimationSettings()
-    : Loop(false),
-      PlaybackSpeed(0.5f),
-      BlendSeconds(0.08f)
-{
-}
-
-// アニメーションの調整値はここで編集する。ヘッダー変更による再コンパイルを避ける。
-EnemyRobotAnimations::EnemyRobotAnimations()
-{
-    Idle.AnimationFile = "idle_.fbx";
-    Idle.Loop = true;
-
-    Walk.AnimationFile = "walk_forward.fbx";
-    Walk.Loop = true;
-
-    WalkBack.AnimationFile = "walk_back.fbx";
-    WalkBack.Loop = true;
-
-    Run.AnimationFile = "run_.fbx";
-    Run.Loop = true;
-
-    Shoot.AnimationFile = "shooting_.fbx";
-    // TODO: Shoot は発射位置の通知だけ。弾の生成は未実装。
-    Shoot.Events = {{0.5, "Shoot"}, {1.0, "ShootEnd"}};
-
-    Damage.AnimationFile = "damage_.fbx";
-    // 行動側がこの通知を受けて硬直を終了する。ループでも最初の通知で終了する。
-    Damage.Events = {{1.0, "DamageEnd"}};
-
-    Death.AnimationFile = "death_.fbx";
-    // 削除を予約する時刻。最終姿勢を長く見せる処理は行動側で追加する。
-    Death.Events = {{1.0, "DeathRemove"}};
-}
 
 namespace
 {
-    bool IsValid(const EnemyRobotAnimationSettings& settings, const char* requiredEvent = nullptr)
+    bool IsValid(const EnemyRobotAnimationDefinition& settings, const char* requiredEvent = nullptr)
     {
         if (settings.AnimationFile.empty() || !std::isfinite(settings.PlaybackSpeed) || settings.PlaybackSpeed <= 0.0f ||
             !std::isfinite(settings.BlendSeconds) || settings.BlendSeconds < 0.0f)
@@ -55,8 +21,10 @@ namespace
 }
 
 bool EnemyRobotAnimationController::Initialize(
-    const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimations& settings, std::string& error)
+    const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings, std::string& error)
 {
+    error.clear();
+    EnemyRobotAnimationController next;
     if (!IsValid(settings.Idle) || !IsValid(settings.Walk) || !IsValid(settings.WalkBack) ||
         !IsValid(settings.Run) || !IsValid(settings.Shoot, "ShootEnd") ||
         !IsValid(settings.Damage, "DamageEnd") || !IsValid(settings.Death, "DeathRemove"))
@@ -66,35 +34,37 @@ bool EnemyRobotAnimationController::Initialize(
     }
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     const std::string directory = "assets/model/samgrady_mech_low_poly/converted/";
-    m_IdleClip = resources->LoadAnimationClip(modelPath, directory + settings.Idle.AnimationFile, error);
-    if (!m_IdleClip) return false;
-    m_WalkClip = resources->LoadAnimationClip(modelPath, directory + settings.Walk.AnimationFile, error);
-    if (!m_WalkClip) return false;
-    m_WalkBackClip = resources->LoadAnimationClip(modelPath, directory + settings.WalkBack.AnimationFile, error);
-    if (!m_WalkBackClip) return false;
-    m_RunClip = resources->LoadAnimationClip(modelPath, directory + settings.Run.AnimationFile, error);
-    if (!m_RunClip) return false;
-    m_ShootClip = resources->LoadAnimationClip(modelPath, directory + settings.Shoot.AnimationFile, error);
-    if (!m_ShootClip) return false;
-    m_DamageClip = resources->LoadAnimationClip(modelPath, directory + settings.Damage.AnimationFile, error);
-    if (!m_DamageClip) return false;
-    m_DeathClip = resources->LoadAnimationClip(modelPath, directory + settings.Death.AnimationFile, error);
-    if (!m_DeathClip) return false;
-    if (!m_Animator.Initialize(skeleton))
+    next.m_IdleClip = resources->LoadAnimationClip(modelPath, directory + settings.Idle.AnimationFile, error);
+    if (!next.m_IdleClip) return false;
+    next.m_WalkClip = resources->LoadAnimationClip(modelPath, directory + settings.Walk.AnimationFile, error);
+    if (!next.m_WalkClip) return false;
+    next.m_WalkBackClip = resources->LoadAnimationClip(modelPath, directory + settings.WalkBack.AnimationFile, error);
+    if (!next.m_WalkBackClip) return false;
+    next.m_RunClip = resources->LoadAnimationClip(modelPath, directory + settings.Run.AnimationFile, error);
+    if (!next.m_RunClip) return false;
+    next.m_ShootClip = resources->LoadAnimationClip(modelPath, directory + settings.Shoot.AnimationFile, error);
+    if (!next.m_ShootClip) return false;
+    next.m_DamageClip = resources->LoadAnimationClip(modelPath, directory + settings.Damage.AnimationFile, error);
+    if (!next.m_DamageClip) return false;
+    next.m_DeathClip = resources->LoadAnimationClip(modelPath, directory + settings.Death.AnimationFile, error);
+    if (!next.m_DeathClip) return false;
+    if (!next.m_Animator.Initialize(skeleton))
     {
         error = "Robot skeleton is invalid.";
         return false;
     }
-    m_Settings = settings;
-    m_State = State::Idle;
-    m_Animator.Play(m_IdleClip, settings.Idle.Loop, settings.Idle.PlaybackSpeed, 0.0f, settings.Idle.Events);
+    next.m_Definitions = settings;
+    next.m_State = State::Idle;
+    next.m_Animator.Play(next.m_IdleClip, settings.Idle.Loop, settings.Idle.PlaybackSpeed, 0.0f, settings.Idle.Events);
+    *this = std::move(next);
     return true;
 }
 
 void EnemyRobotAnimationController::TransitionTo(State state, bool restart)
 {
     if (m_State == state && !restart) return;
-    m_State = state;
+    const EnemyRobotAnimationDefinition* definition = m_Definitions.Find(state);
+    if (!definition) return;
     std::shared_ptr<const AnimationClip> clip;
     switch (state)
     {
@@ -106,7 +76,9 @@ void EnemyRobotAnimationController::TransitionTo(State state, bool restart)
     case State::Damage: clip = m_DamageClip; break;
     case State::Death: clip = m_DeathClip; break;
     }
-    const EnemyRobotAnimationSettings& settings = m_Settings.Find(state);
+    if (!clip) return;
+    m_State = state;
+    const EnemyRobotAnimationDefinition& settings = *definition;
     const bool freezeSource = state == State::Damage || state == State::Death;
     m_Animator.BlendTo(clip, settings.BlendSeconds, freezeSource, Animator::BlendCurve::Linear,
         settings.Loop, settings.PlaybackSpeed, 0.0f, settings.Events);

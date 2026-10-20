@@ -16,16 +16,19 @@ void LucianActionController::OnAnimationEvent(const AnimationPlaybackEvent& even
     case State::AttackA: HandleAttackAEvent(event); break;
     case State::AttackB: HandleAttackBEvent(event); break;
     case State::AttackC: HandleAttackCEvent(event); break;
+    case State::HeavyAttack: HandleHeavyAttackEvent(event); break;
+    case State::AirHeavyAttack: HandleAirHeavyAttackEvent(event); break;
     default: break;
     }
 }
 
-// A/B/C の共通効果。イベント位置は LucianAnimationSettings.h で個別に設定する。
+// 刀攻撃の共通効果。イベント位置は各 LucianAction_*.cpp で設定する。
 void LucianActionController::HandleSwordAttackEvent(
     const AnimationPlaybackEvent& event,
     const LucianActionSettings& settings)
 {
-    if (event.Name == "HitboxOn" && m_Character.GetMovement().IsGrounded())
+    if (event.Name == "HitboxOn" &&
+        (m_Character.GetMovement().IsGrounded() || m_State == State::AirHeavyAttack))
         m_Character.m_Sword.EnableAttackHitbox(settings.AttackHitboxCenter, settings.AttackHitboxRadius);
     else if (event.Name == "HitboxOff")
         m_Character.m_Sword.EndAttackHitboxWindow();
@@ -37,7 +40,8 @@ void LucianActionController::RestoreAttackHitboxWindow()
 {
     const double progress = m_Character.m_Animation.GetNormalizedTime();
     if (progress <= 0.0) return;
-    const LucianAnimationSettings* animation = m_Character.m_Animations.Find(m_Character.m_Animation.GetState());
+    const LucianAnimationDefinition* animation = m_Character.m_AnimationDefinitions.Find(m_Character.m_Animation.GetState());
+    if (!animation) return;
     double lastTime = -1.0;
     bool open = false;
     for (const AnimationEventMarker& marker : animation->Events)
@@ -49,8 +53,9 @@ void LucianActionController::RestoreAttackHitboxWindow()
     }
     if (open)
     {
-        const LucianActionSettings& settings = *GetCurrentAttackSettings();
-        m_Character.m_Sword.EnableAttackHitbox(settings.AttackHitboxCenter, settings.AttackHitboxRadius);
+        const LucianActionSettings* settings = GetCurrentAttackSettings();
+        if (!settings) return;
+        m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxCenter, settings->AttackHitboxRadius);
     }
 }
 
