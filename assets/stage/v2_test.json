@@ -1,86 +1,179 @@
 {
-    "formatVersion": 1,
-    "name": "V2 Test Stage",
-    "playerId": "player",
-    "objects": [
-        {
-            "id": "ground", "type": "StageGround",
-            "transform": {"position": [0, 0, 0]},
-            "properties": {"size": [32, 1, 28]}
-        },
-        {
-            "id": "platform_low", "type": "StagePlatform",
-            "transform": {"position": [-6, 0.25, -2]},
-            "properties": {"size": [4, 0.5, 4]}
-        },
-        {
-            "id": "platform_middle", "type": "StagePlatform",
-            "transform": {"position": [-6, 0.75, 3]},
-            "properties": {"size": [4, 1.5, 4]}
-        },
-        {
-            "id": "platform_high", "type": "StagePlatform",
-            "transform": {"position": [-6, 1.5, 8]},
-            "properties": {"size": [4, 3, 4]}
-        },
-        {
-            "id": "ramp_front", "type": "StageRamp",
-            "transform": {"position": [0, 0, 2]},
-            "properties": {"size": [3, 2, 1], "bottomLength": 6, "topLength": 2, "topPosition": 1}
-        },
-        {
-            "id": "ramp_rotated", "type": "StageRamp",
-            "transform": {"position": [6, 0, 3], "rotationDegrees": [0, 90, 0]},
-            "properties": {"size": [3, 1.5, 1], "bottomLength": 5, "topLength": 1, "topPosition": 1}
-        },
-        {
-            "id": "cylinder_low", "type": "StageCylinder",
-            "transform": {"position": [3, 1, -5]},
-            "properties": {"radius": 1.5, "size": [1, 2, 1]}
-        },
-        {
-            "id": "cylinder_high", "type": "StageCylinder",
-            "transform": {"position": [8, 2, 8]},
-            "properties": {"radius": 2, "size": [1, 4, 1]}
-        },
-        {
-            "id": "player", "type": "Lucian",
-            "transform": {"position": [0, 0, -3], "rotationDegrees": [0, 630, 0]}
-        },
-        {
-            "id": "enemy_robot", "type": "EnemyRobot",
-            "transform": {"position": [4, 0, 2]}
-        }
-    ],
-    "defaultMovementSettings": {"mode": "Free3D"},
     "camera": {
-        "position": [4, 2.3, -7],
-        "target": [0, 0.9, -3],
-        "nearPlane": 0.1,
-        "farPlane": 1000,
         "defaultProfileId": "third_person",
+        "farPlane": 1000.0,
+        "nearPlane": 0.10000000149011612,
+        "position": [
+            4.0,
+            2.299999952316284,
+            -7.0
+        ],
         "profiles": {
-            "third_person": {},
             "side": {
-                "mode": "FixedAngle",
+                "angleSmoothSpeed": 8.0,
+                "arm": {
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15000000596046448,
+                    "length": 9.0,
+                    "positionLagSpeed": 8.0,
+                    "recoverSpeed": 8.0,
+                    "socketOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ]
+                },
+                "fieldOfViewDegrees": 40.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "initialPitchDegrees": 12.0,
                 "inputMode": "LookAhead",
-                "yawDegrees": 0,
-                "pitchDegrees": 12,
-                "fieldOfViewDegrees": 40,
-                "arm": {"length": 9}
+                "invertX": false,
+                "invertY": false,
+                "lookAheadMaxOffset": [
+                    2.0,
+                    1.0
+                ],
+                "lookAheadSmoothSpeed": 6.0,
+                "lookAheadSpace": "CameraLocal",
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "maxPitchDegrees": 75.0,
+                "minPitchDegrees": -75.0,
+                "mode": "FixedAngle",
+                "mouseRadiansPerPixel": 0.004999999888241291,
+                "pitchDegrees": 12.0,
+                "pitchSpeedDegrees": 90.0,
+                "yawDegrees": 0.0,
+                "yawSpeedDegrees": 120.0
+            },
+            "third_person": {
+                "angleSmoothSpeed": 8.0,
+                "arm": {
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15000000596046448,
+                    "length": 5.0,
+                    "positionLagSpeed": 8.0,
+                    "recoverSpeed": 8.0,
+                    "socketOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ]
+                },
+                "fieldOfViewDegrees": 50.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "initialPitchDegrees": 12.0,
+                "inputMode": "Orbit",
+                "invertX": false,
+                "invertY": false,
+                "lookAheadMaxOffset": [
+                    2.0,
+                    1.0
+                ],
+                "lookAheadSmoothSpeed": 6.0,
+                "lookAheadSpace": "CameraLocal",
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "maxPitchDegrees": 75.0,
+                "minPitchDegrees": -75.0,
+                "mode": "Orbit",
+                "mouseRadiansPerPixel": 0.004999999888241291,
+                "pitchDegrees": 12.0,
+                "pitchSpeedDegrees": 90.0,
+                "yawDegrees": 0.0,
+                "yawSpeedDegrees": 120.0
             },
             "top_down": {
-                "mode": "FixedAngle",
+                "angleSmoothSpeed": 8.0,
+                "arm": {
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15000000596046448,
+                    "length": 12.0,
+                    "positionLagSpeed": 8.0,
+                    "recoverSpeed": 8.0,
+                    "socketOffset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ]
+                },
+                "fieldOfViewDegrees": 50.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "initialPitchDegrees": 12.0,
                 "inputMode": "LookAhead",
-                "yawDegrees": 0,
-                "pitchDegrees": 75,
-                "lookAtOffset": [0, 1, 0],
+                "invertX": false,
+                "invertY": false,
+                "lookAheadMaxOffset": [
+                    2.0,
+                    2.0
+                ],
+                "lookAheadSmoothSpeed": 6.0,
                 "lookAheadSpace": "WorldXZ",
-                "lookAheadMaxOffset": [2, 2],
-                "arm": {"length": 12, "socketOffset": [0, 0, 0]}
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "maxPitchDegrees": 75.0,
+                "minPitchDegrees": -75.0,
+                "mode": "FixedAngle",
+                "mouseRadiansPerPixel": 0.004999999888241291,
+                "pitchDegrees": 75.0,
+                "pitchSpeedDegrees": 90.0,
+                "yawDegrees": 0.0,
+                "yawSpeedDegrees": 120.0
             }
-        }
+        },
+        "target": [
+            0.0,
+            0.8999999761581421,
+            -3.0
+        ]
     },
+    "defaultMovementSettings": {
+        "directionHoldBreakAngleDegrees": 15.0,
+        "directionHoldSeconds": 3.0,
+        "enableRailAlign": false,
+        "mode": "Free3D",
+        "moveAxis": [
+            1.0,
+            0.0,
+            0.0
+        ],
+        "railAlignSpeed": 4.0,
+        "railAxis": [
+            1.0,
+            0.0,
+            0.0
+        ],
+        "railPoint": [
+            0.0,
+            0.0,
+            0.0
+        ]
+    },
+    "formatVersion": 1,
     "lighting": {
         "defaultProfileId": "default",
         "profiles": {
@@ -90,13 +183,13 @@
                         0.15000000596046448,
                         0.18000000715255737,
                         0.25,
-                        1
+                        1.0
                     ],
                     "diffuse": [
-                        1,
+                        1.0,
                         0.9200000166893005,
                         0.8600000143051147,
-                        1
+                        1.0
                     ],
                     "direction": [
                         0.46984630823135376,
@@ -111,7 +204,7 @@
                             0.2632734179496765,
                             0.295699805021286,
                             0.5225216150283813,
-                            1
+                            1.0
                         ],
                         "shadowSmoothness": 0.03999999910593033,
                         "shadowThreshold": 0.44999998807907104
@@ -122,47 +215,528 @@
                             0.2632734179496765,
                             0.295699805021286,
                             0.5225216150283813,
-                            1
+                            1.0
                         ],
-                        "shadowSmoothness": 0,
+                        "shadowSmoothness": 0.0,
                         "shadowThreshold": 0.4519999921321869
                     },
                     "maskSmoothness": 0.019999999552965164,
-                    "maskThreshold": 0,
+                    "maskThreshold": 0.0,
                     "showAreaMask": false
                 }
             },
             "side": {
-                "directional": {"ambient": [0.12, 0.15, 0.20, 1], "diffuse": [0.90, 0.94, 1.0, 1]}
+                "directional": {
+                    "ambient": [
+                        0.11999999731779099,
+                        0.15000000596046448,
+                        0.20000000298023224,
+                        1.0
+                    ],
+                    "diffuse": [
+                        0.8999999761581421,
+                        0.9399999976158142,
+                        1.0,
+                        1.0
+                    ],
+                    "direction": [
+                        0.46984630823135376,
+                        -0.5735763907432556,
+                        0.6710100769996643
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "minLight": 0.25,
+                        "shadowColor": [
+                            0.2632734179496765,
+                            0.295699805021286,
+                            0.5225216150283813,
+                            1.0
+                        ],
+                        "shadowSmoothness": 0.03999999910593033,
+                        "shadowThreshold": 0.44999998807907104
+                    },
+                    "face": {
+                        "minLight": 0.3499999940395355,
+                        "shadowColor": [
+                            0.2632734179496765,
+                            0.295699805021286,
+                            0.5225216150283813,
+                            1.0
+                        ],
+                        "shadowSmoothness": 0.0,
+                        "shadowThreshold": 0.0
+                    },
+                    "maskSmoothness": 0.019999999552965164,
+                    "maskThreshold": 0.0,
+                    "showAreaMask": false
+                }
             },
             "top_down": {
-                "directional": {"ambient": [0.20, 0.18, 0.15, 1], "diffuse": [1.0, 0.88, 0.76, 1]}
+                "directional": {
+                    "ambient": [
+                        0.20000000298023224,
+                        0.18000000715255737,
+                        0.15000000596046448,
+                        1.0
+                    ],
+                    "diffuse": [
+                        1.0,
+                        0.8799999952316284,
+                        0.7599999904632568,
+                        1.0
+                    ],
+                    "direction": [
+                        0.46984630823135376,
+                        -0.5735763907432556,
+                        0.6710100769996643
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "minLight": 0.25,
+                        "shadowColor": [
+                            0.2632734179496765,
+                            0.295699805021286,
+                            0.5225216150283813,
+                            1.0
+                        ],
+                        "shadowSmoothness": 0.03999999910593033,
+                        "shadowThreshold": 0.44999998807907104
+                    },
+                    "face": {
+                        "minLight": 0.3499999940395355,
+                        "shadowColor": [
+                            0.2632734179496765,
+                            0.295699805021286,
+                            0.5225216150283813,
+                            1.0
+                        ],
+                        "shadowSmoothness": 0.0,
+                        "shadowThreshold": 0.0
+                    },
+                    "maskSmoothness": 0.019999999552965164,
+                    "maskThreshold": 0.0,
+                    "showAreaMask": false
+                }
             }
         }
     },
-    "stageAreas": [
+    "name": "V2 Test Stage",
+    "objects": [
         {
-            "id": "side_area",
-            "bounds": {"min": [-16, -100, -14], "max": [-9, 100, 14]},
-            "priority": 10,
-            "cameraProfileId": "side",
-            "lightingProfileId": "side",
-            "movementSettings": {
-                "mode": "SideAxis",
-                "moveAxis": [1, 0, 0],
-                "enableRailAlign": true,
-                "railPoint": [0, 0, -3],
-                "railAxis": [1, 0, 0],
-                "railAlignSpeed": 4
-            }
+            "active": true,
+            "id": "ground",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.0,
+                "size": [
+                    32.0,
+                    1.0,
+                    28.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StageGround"
         },
         {
-            "id": "top_down_area",
-            "bounds": {"min": [10, -100, -14], "max": [16, 100, 14]},
-            "priority": 10,
+            "active": true,
+            "id": "platform_low",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.0,
+                "size": [
+                    4.0,
+                    0.5,
+                    4.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    -6.0,
+                    0.25,
+                    -2.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StagePlatform"
+        },
+        {
+            "active": true,
+            "id": "platform_middle",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.0,
+                "size": [
+                    4.0,
+                    1.5,
+                    4.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    -6.0,
+                    0.75,
+                    3.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StagePlatform"
+        },
+        {
+            "active": true,
+            "id": "platform_high",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.0,
+                "size": [
+                    5.0,
+                    3.0,
+                    4.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    -6.0,
+                    1.5,
+                    8.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StagePlatform"
+        },
+        {
+            "active": true,
+            "id": "ramp_front",
+            "properties": {
+                "bottomLength": 6.0,
+                "radius": 1.0,
+                "size": [
+                    3.0,
+                    2.0,
+                    1.0
+                ],
+                "topLength": 2.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    2.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StageRamp"
+        },
+        {
+            "active": true,
+            "id": "ramp_rotated",
+            "properties": {
+                "bottomLength": 5.0,
+                "radius": 1.0,
+                "size": [
+                    3.0,
+                    1.5,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    6.0,
+                    0.0,
+                    3.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    90.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StageRamp"
+        },
+        {
+            "active": true,
+            "id": "cylinder_low",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.5,
+                "size": [
+                    1.0,
+                    2.0,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    3.0,
+                    1.0,
+                    -5.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StageCylinder"
+        },
+        {
+            "active": true,
+            "id": "cylinder_high",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 2.0,
+                "size": [
+                    1.0,
+                    4.0,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    8.0,
+                    2.0,
+                    8.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StageCylinder"
+        },
+        {
+            "active": true,
+            "id": "player",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.0,
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    -3.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    629.9998779296875,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "Lucian"
+        },
+        {
+            "active": true,
+            "id": "enemy_robot",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.0,
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    4.0,
+                    0.0,
+                    2.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "EnemyRobot"
+        }
+    ],
+    "playerId": "player",
+    "stageAreas": [
+        {
+            "bounds": {
+                "max": [
+                    -9.0,
+                    100.0,
+                    14.0
+                ],
+                "min": [
+                    -16.0,
+                    -100.0,
+                    -14.0
+                ]
+            },
+            "cameraProfileId": "side",
+            "id": "side_area",
+            "lightingProfileId": "side",
+            "movementSettings": {
+                "directionHoldBreakAngleDegrees": 15.0,
+                "directionHoldSeconds": 3.0,
+                "enableRailAlign": true,
+                "mode": "SideAxis",
+                "moveAxis": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "railAlignSpeed": 4.0,
+                "railAxis": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "railPoint": [
+                    0.0,
+                    0.0,
+                    -3.0
+                ]
+            },
+            "priority": 10
+        },
+        {
+            "bounds": {
+                "max": [
+                    16.0,
+                    100.0,
+                    14.0
+                ],
+                "min": [
+                    10.0,
+                    -100.0,
+                    -14.0
+                ]
+            },
             "cameraProfileId": "top_down",
+            "id": "top_down_area",
             "lightingProfileId": "top_down",
-            "movementSettings": {"mode": "TopDown2D"}
+            "movementSettings": {
+                "directionHoldBreakAngleDegrees": 15.0,
+                "directionHoldSeconds": 3.0,
+                "enableRailAlign": false,
+                "mode": "TopDown2D",
+                "moveAxis": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "railAlignSpeed": 4.0,
+                "railAxis": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "railPoint": [
+                    0.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "priority": 10
         }
     ]
 }
