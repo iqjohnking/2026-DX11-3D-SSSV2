@@ -31,6 +31,14 @@ public:
     const ShadowSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(Renderer& renderer, const ShadowSettings& settings);
     unsigned int GetResolution() const;
+    // プレイヤー選択値。-1 は作者設定、0 は影なし、1/2/3 は ShadowQuality + 1。
+    static constexpr int kPlayerQualityAuthored = -1;
+    static constexpr int kPlayerQualityOff = 0;
+    static int ToPlayerQuality(const ShadowSettings& settings);
+    bool SetPlayerQuality(Renderer& renderer, int quality);
+    int GetPlayerQuality() const { return m_PlayerQuality; }
+    // 作者設定へプレイヤー選択値を重ねた、実際に使う Enabled と Quality。
+    ShadowSettings GetEffectiveSettings() const;
     static ShadowSettings SanitizeSettings(ShadowSettings settings);
 
 private:
@@ -48,7 +56,10 @@ private:
         const DirectX::SimpleMath::Vector3& direction,
         float aspectRatio) const;
     HRESULT CreateMaps(ID3D11Device* device, unsigned int resolution);
+    static ShadowQuality ResolveQuality(const ShadowSettings& authored, int playerQuality);
+    bool EnsureResolution(Renderer& renderer, ShadowQuality quality);
     ShadowSettings m_Settings;
+    int m_PlayerQuality = kPlayerQualityAuthored;
     CascadeData m_Cascades;
     bool m_Ready = false;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> m_Texture;

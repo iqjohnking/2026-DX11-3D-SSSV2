@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include <cstdint>
 #include <memory>
+#include "PlayerPreferences.h"
 #include "ShadowMapPass.h"
 #if defined(_DEBUG)
 #include "SceneEditor.h"
@@ -10,6 +11,7 @@
 #include "SceneDefinitionApplier.h"
 
 class Renderer;
+class PauseMenu;
 #if defined(_DEBUG)
 class DebugManager;
 #endif
@@ -28,7 +30,7 @@ class Game final
 {
 public:
     static std::shared_ptr<Game> GetInstance();
-    ~Game() = default;
+    ~Game();
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
 
@@ -38,6 +40,7 @@ public:
     HRESULT Resize(UINT width, UINT height);
     void Shutdown();
     bool IsMouseLookActive() const;
+    bool IsPaused() const;
     ObjectManager& GetObjectManager() { return *m_ObjectManager; }
     const ObjectManager& GetObjectManager() const { return *m_ObjectManager; }
     std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
@@ -51,6 +54,15 @@ private:
     friend class SceneManager;
     Game();
     void ClearWorld();
+    bool ApplyPlayerPreferences(const PlayerPreferencesData& preferences);
+    // メニューがこのフレームを使った(開く・操作する)場合に true を返し、世界を進めない。
+    bool UpdatePauseMenu();
+    // メニューを閉じたときなど、変更済みのプレイヤー設定をまとめて保存する。
+    void SavePreferencesIfDirty();
+    std::unique_ptr<PauseMenu> m_PauseMenu;
+    // プレイヤー設定の正本。メニューは変更を要求するだけで、採否は Game が決める。
+    PlayerPreferencesData m_PlayerPreferences;
+    bool m_PreferencesDirty = false;
     std::shared_ptr<Renderer> m_Renderer;
 #if defined(_DEBUG)
     std::shared_ptr<DebugManager> m_DebugManager;

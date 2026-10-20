@@ -1,0 +1,221 @@
+﻿#include "PauseMenuView.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cwchar>
+#include "PlayerPreferences.h"
+#include "Renderer.h"
+#include "TextRenderer.h"
+
+using namespace DirectX::SimpleMath;
+
+namespace
+{
+    constexpr const wchar_t* kPageNames[] = {L"CAMERA", L"AUDIO", L"DISPLAY"};
+    constexpr const wchar_t* kToggleLabels[] = {L"OFF", L"ON"};
+}
+
+struct PauseMenuView::DrawContext
+{
+    Renderer& Target;
+    TextRenderer& TextTarget;
+    const PauseMenuDefinition& Definition;
+    const PauseMenuStyle& Style;
+    const PauseMenuViewState& State;
+    const PlayerPreferencesData& Preferences;
+    float Width;
+    float Height;
+};
+
+bool PauseMenuView::Initialize(std::string& error)
+{
+    return m_Quads.Initialize(error);
+}
+
+// 斜めの帯(平行四辺形)を 1 枚積む。選択枠・タブ・スライダー・選択肢の色塊はすべてこれで作る。
+// 左右の斜め幅は BandSlope で決まり、ここではまだ画面へ描かない。
+void PauseMenuView::Band(const DrawContext& c, float left, float top, float width, float height, const Color& color)
+{
+    const float offset = std::min(height * c.Style.BandSlope, width * 0.5f);
+    m_Quads.AddQuad({left, top}, {left + width - offset, top}, {left + width, top + height}, {left + offset, top + height}, color);
+}
+
+void PauseMenuView::Text(const DrawContext& c, const wchar_t* label, float left, float top, float width, float height,
+    const Color& color, bool centered)
+{
+    TextStyle style;
+    style.Font = FontName::NotoSansJP;
+    style.Size = c.Style.FontSize;
+    style.Weight = DWRITE_FONT_WEIGHT_BOLD;
+    style.Color = D2D1::ColorF(color.x, color.y, color.z, color.w);
+    style.Alignment = centered ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING;
+    if (SUCCEEDED(c.TextTarget.SetFont(style))) c.TextTarget.DrawStringInBox(label, {left, top}, {width, height});
+}
+
+void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definition, const PauseMenuViewState& state,
+    const PlayerPreferencesData& preferences)
+{
+    TextRenderer* text = renderer.GetTextRenderer();
+    if (state.Screen == PauseMenuScreen::Closed || !text) return;
+    const bool photo = state.Screen == PauseMenuScreen::PhotoMode;
+    if (photo && !state.HudVisible) return;
+    const PauseMenuStyle& s = definition.Style;
+    const float w = static_cast<float>(renderer.GetWidth());
+    const float h = static_cast<float>(renderer.GetHeight());
+    const DrawContext c{renderer, *text, definition, s, state, preferences, w, h};
+    // 以降の AddRect / AddQuad / Band は、この 1 フレーム分の頂点バッファへ追加される。
+    m_Quads.Begin();
+    if (photo)
+    {
+        m_Quads.AddRect(0, h * s.FooterTop, w, h * (1.0f - s.FooterTop), s.Bars);
+        Text(c, L"PHOTO MODE", w * s.PhotoTitleLeft, h * s.PhotoTitleTop, w * s.PhotoTitleWidth, h * s.TitleHeight, s.Text);
+        Text(c, L"WASD/STICK MOVE   Q/E/LT/RT HEIGHT   CTRL+LMB/STICK LOOK   H/Y HUD   ESC/B/P/MENU BACK",
+            0, h * s.FooterTextTop, w, h * s.FooterTextHeight, s.Text, true);
+    }
+    else
+    {
+        m_Quads.AddRect(0, 0, w, h, s.Overlay);
+        m_Quads.AddRect(0, 0, w, h * s.HeaderBottom, s.Bars);
+        m_Quads.AddRect(0, h * s.FooterTop, w, h * (1.0f - s.FooterTop), s.Bars);
+        m_Quads.AddQuad({w * s.RibbonTopLeftX, h * s.RibbonTopLeftY}, {w * s.RibbonTopRightX, h * s.RibbonTopRightY},
+            {w * s.RibbonBottomRightX, h * s.RibbonBottomRightY}, {w * s.RibbonBottomLeftX, h * s.RibbonBottomLeftY}, s.Ribbon);
+        Text(c, L"OPTIONS", w * s.TitleLeft, h * s.TitleTop, w * s.TitleWidth, h * s.TitleHeight, s.Text);
+        if (state.Screen == PauseMenuScreen::MainMenu) DrawMain(c);
+        else if (state.Screen == PauseMenuScreen::Options) DrawOptions(c);
+        else DrawConfirmation(c);
+        const wchar_t* hint = (state.Screen == PauseMenuScreen::Options) ?
+            L"UP/DOWN SELECT   LEFT/RIGHT ADJUST   Q/E/LB/RB PAGE   R/Y RESET ITEM   T/X RESET PAGE   ESC/B BACK" :
+            L"UP/DOWN SELECT   ENTER/A CONFIRM   ESC/B/P/MENU BACK";
+        Text(c, hint, 0, h * s.FooterTextTop, w, h * s.FooterTextHeight, s.Text, true);
+        if (!state.Message.empty())
+        {
+            TextStyle style;
+            style.Size = s.FontSize;
+            style.Color = D2D1::ColorF(s.Text.x, s.Text.y, s.Text.z, s.Text.w);
+            if (SUCCEEDED(text->SetFont(style))) text->DrawStringUtf8(state.Message, {w * s.TitleLeft, h * s.MessageTop});
+        }
+    }
+    // 積んだ色塊をここで一度に GPU へ描く。文字は別経路で、Game::Draw の DrawText が最前面に重ねる。
+    m_Quads.Draw(renderer);
+}
+
+void PauseMenuView::DrawMain(const DrawContext& c)
+{
+    const PauseMenuStyle& s = c.Style;
+    const float w = c.Width, h = c.Height;
+    for (int index = 0; index < static_cast<int>(std::size(kPauseMenuMainItems)); ++index)
+    {
+        const bool selected = index == c.State.SelectedMain;
+        const float top = h * (s.MainTop + s.MainPitch * static_cast<float>(index));
+        const float left = w * (s.MainLeft + s.MainDiagonal * static_cast<float>(index));
+        if (selected) Band(c, left - w * (s.MainInset + s.MainFocusLeftExtra), top - h * s.FocusTopInset,
+            w * (s.MainWidth + s.MainFocusWidthExtra), h * (s.MainHeight + s.FocusHeightExtra), s.Focus);
+        Band(c, left - w * s.MainInset, top, w * s.MainWidth, h * s.MainHeight, selected ? s.Selected : s.Unselected);
+        Text(c, kPauseMenuMainItems[index].Label, left, top + h * s.TextTopInset, w * s.MainWidth,
+            h * (s.MainHeight - s.TextTopInset), selected ? s.SelectedText : s.Text);
+    }
+}
+
+// ラベルの文字数に応じて幅を配分し、長いラベルが枠で切れないようにする。
+void PauseMenuView::DrawChoiceRow(const DrawContext& c, const PreferenceBinding& binding, float controlLeft,
+    float controlTop, float controlWidth, float controlHeight, float value)
+{
+    const PauseMenuStyle& s = c.Style;
+    const int count = binding.Toggle ? static_cast<int>(std::size(kToggleLabels)) : static_cast<int>(binding.Choices.size());
+    if (count <= 0) return;
+    const auto label = [&binding](int choice) -> const wchar_t*
+    {
+        return binding.Toggle ? kToggleLabels[choice] : binding.Choices[static_cast<std::size_t>(choice)];
+    };
+    float totalWeight = 0.0f;
+    for (int choice = 0; choice < count; ++choice)
+        totalWeight += static_cast<float>(std::wcslen(label(choice))) + s.ChoiceTextPadding;
+    const float usableWidth = c.Width * controlWidth - s.ChoiceGap * static_cast<float>(count - 1);
+    float x = controlLeft;
+    for (int choice = 0; choice < count; ++choice)
+    {
+        const bool selected = static_cast<int>(value) == choice;
+        const float weight = static_cast<float>(std::wcslen(label(choice))) + s.ChoiceTextPadding;
+        const float width = usableWidth * weight / totalWeight;
+        Band(c, x, controlTop, width, controlHeight, selected ? s.Selected : s.Unselected);
+        Text(c, label(choice), x, controlTop, width, controlHeight, selected ? s.SelectedText : s.Text, true);
+        x += width + s.ChoiceGap;
+    }
+}
+
+void PauseMenuView::DrawOptions(const DrawContext& c)
+{
+    const PauseMenuStyle& s = c.Style;
+    const float w = c.Width, h = c.Height;
+    for (int page = 0; page < static_cast<int>(PreferencePage::Count); ++page)
+    {
+        const bool selected = page == static_cast<int>(c.State.Page);
+        const float left = w * (s.TabLeft + s.TabPitch * static_cast<float>(page));
+        if (selected) Band(c, left, h * s.TabTop, w * s.TabWidth, h * s.TabHeight, s.Selected);
+        Text(c, kPageNames[page], left, h * s.TabTop, w * s.TabWidth, h * s.TabHeight, selected ? s.SelectedText : s.Text, true);
+    }
+    const std::vector<const PreferenceOption*>& options = c.State.PageOptions;
+    const int scroll = std::max(0, c.State.SelectedOption - c.Definition.FocusRow);
+    for (std::size_t index = 0; index < options.size(); ++index)
+    {
+        const PreferenceOption* optionPointer = options[index];
+        if (!optionPointer || !optionPointer->Binding) continue;
+        const int row = static_cast<int>(index) - scroll;
+        const float top = h * (s.OptionTop + s.OptionPitch * static_cast<float>(row));
+        const float left = w * (s.OptionLeft + s.OptionDiagonal * static_cast<float>(row));
+        // 幾何と文字を同じ条件で切り、ヘッダーの上に行を描かない。
+        if (row < 0 || top + h * s.OptionHeight > h * s.FooterTop || left >= w) continue;
+        const PreferenceOption& option = *optionPointer;
+        const PreferenceBinding& binding = *option.Binding;
+        const float controlWidth = binding.Toggle ? s.ToggleWidth :
+            (binding.Choice ? s.ChoiceWidth : s.SliderWidth + s.SliderValueGap + s.SliderValueWidth);
+        if (static_cast<int>(index) == c.State.SelectedOption)
+            Band(c, left - w * s.OptionInset, top - h * s.FocusTopInset,
+                w * (s.ControlOffset + controlWidth + s.RowPadding + s.OptionInset),
+                h * (s.OptionHeight + s.FocusHeightExtra), s.Focus);
+        Text(c, binding.Name, left + w * s.LabelInset, top + h * s.TextTopInset,
+            w * (s.ControlOffset - s.LabelInset), h * (s.OptionHeight - s.TextTopInset), s.Text);
+        const float controlLeft = left + w * s.ControlOffset;
+        const float controlTop = top + h * s.ControlTopInset;
+        const float controlHeight = h * s.ControlHeight;
+        const float value = PlayerPreferences::GetDisplayValue(c.Preferences, binding, c.State.AuthoredShadowQuality);
+        if (binding.Toggle || binding.Choice)
+        {
+            DrawChoiceRow(c, binding, controlLeft, controlTop, controlWidth, controlHeight, value);
+        }
+        else
+        {
+            const float range = option.Maximum - option.Minimum;
+            const float normalized = (range > 0.0f) ? std::clamp((value - option.Minimum) / range, 0.0f, 1.0f) : 0.0f;
+            const float width = w * s.SliderWidth, trackHeight = controlHeight * s.SliderTrackHeight;
+            const float trackTop = controlTop + (controlHeight - trackHeight) * 0.5f;
+            const float handleWidth = trackHeight * s.SliderHandleWidth;
+            Band(c, controlLeft, trackTop, width, trackHeight, s.Unselected);
+            Band(c, controlLeft, trackTop, std::max(handleWidth, width * normalized), trackHeight, s.Selected);
+            Band(c, controlLeft + (width - handleWidth) * normalized, controlTop, handleWidth, controlHeight, s.Selected);
+            const std::wstring percent = std::to_wstring(static_cast<int>(std::lround(value * 100.0f))) + L"%";
+            Text(c, percent.c_str(), controlLeft + width + w * s.SliderValueGap, controlTop, w * s.SliderValueWidth,
+                controlHeight, s.Text, true);
+        }
+    }
+}
+
+void PauseMenuView::DrawConfirmation(const DrawContext& c)
+{
+    const PauseMenuStyle& s = c.Style;
+    const float w = c.Width, h = c.Height;
+    m_Quads.AddRect(w * s.ConfirmLeft, h * s.ConfirmTop, w * s.ConfirmWidth, h * s.ConfirmHeight, s.Confirmation);
+    const wchar_t* question = (c.State.Screen == PauseMenuScreen::ConfirmTitle) ? L"RETURN TO TITLE?" :
+        ((c.State.Screen == PauseMenuScreen::ConfirmResetItem) ? L"RESET THIS ITEM?" : L"RESET THIS PAGE?");
+    Text(c, question, w * s.ConfirmLeft, h * s.ConfirmTextTop, w * s.ConfirmWidth, h * s.ConfirmTextHeight, s.Text, true);
+    for (int choice = 0; choice < 2; ++choice)
+    {
+        const bool selected = c.State.ConfirmYes == (choice == 0);
+        const float left = w * (s.ConfirmButtonLeft + static_cast<float>(choice) * s.ConfirmButtonPitch);
+        if (selected) Band(c, left - w * s.ConfirmFocusLeftExtra, h * (s.ConfirmButtonTop - s.FocusTopInset),
+            w * (s.ConfirmButtonWidth + s.ConfirmFocusWidthExtra), h * (s.ConfirmButtonHeight + s.FocusHeightExtra), s.Focus);
+        Band(c, left, h * s.ConfirmButtonTop, w * s.ConfirmButtonWidth, h * s.ConfirmButtonHeight, selected ? s.Selected : s.Unselected);
+        Text(c, (choice == 0) ? L"YES" : L"NO", left, h * s.ConfirmButtonTop, w * s.ConfirmButtonWidth,
+            h * s.ConfirmButtonHeight, selected ? s.SelectedText : s.Text, true);
+    }
+}

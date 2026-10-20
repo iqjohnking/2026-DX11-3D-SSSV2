@@ -18,6 +18,7 @@ std::shared_ptr<CameraManager> CameraManager::GetInstance()
 // 相機・追従先・各モードの設定を初期状態に戻す。
 void CameraManager::Reset()
 {
+    EndPhotoMode();
     m_CameraController.reset();
     m_Player.reset();
     m_Objects = nullptr;
@@ -65,6 +66,7 @@ bool CameraManager::SelectCameraController()
         if (!m_Objects || !m_Collision) return false;
         auto gameplay = std::make_unique<GameplayCameraController>(*m_Objects, *m_Collision, m_Player);
         if (!gameplay->ApplyAreaCameraSettings(m_AreaCameraSettings)) return false;
+        gameplay->SetPlayerPreferences(m_PlayerPreferences);
         controller = std::move(gameplay);
     }
     controller->ResetFromCamera(m_Camera);
@@ -107,4 +109,30 @@ void CameraManager::Update(float deltaTime)
 {
     if (m_CameraController)
         m_CameraController->Update(m_Camera, deltaTime);
+}
+
+
+void CameraManager::SetPlayerPreferences(const PlayerPreferencesData& preferences)
+{
+    m_PlayerPreferences = preferences;
+    if (auto* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
+        gameplay->SetPlayerPreferences(preferences);
+}
+bool CameraManager::BeginPhotoMode(const FreeCameraControllerSettings& settings)
+{
+    if (m_SavedPhotoCamera) return true;
+    if (!m_PhotoController.SetSettings(settings)) return false;
+    m_SavedPhotoCamera = m_Camera;
+    m_PhotoController.ResetFromCamera(m_Camera);
+    return true;
+}
+void CameraManager::UpdatePhotoMode(float deltaTime)
+{
+    if (m_SavedPhotoCamera) m_PhotoController.Update(m_Camera, deltaTime);
+}
+void CameraManager::EndPhotoMode()
+{
+    if (!m_SavedPhotoCamera) return;
+    m_Camera = *m_SavedPhotoCamera;
+    m_SavedPhotoCamera.reset();
 }

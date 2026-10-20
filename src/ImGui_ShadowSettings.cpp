@@ -15,6 +15,8 @@ bool ImGui_ShadowSettings::Draw(ShadowMapPass& shadowPass, Renderer& renderer, s
         settings.Quality = static_cast<ShadowQuality>(quality);
         changed = true;
     }
+    if (shadowPass.GetPlayerQuality() != ShadowMapPass::kPlayerQualityAuthored)
+        ImGui::TextDisabled("Player preference overrides Enabled/Quality at runtime.");
     ImGui::Text(
         "CSM: %u cascades, %u x %u each",
         ShadowMapPass::kCascadeCount,

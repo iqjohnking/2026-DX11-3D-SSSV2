@@ -1,0 +1,176 @@
+{
+    "formatVersion": 1,
+    "bgmDucking": 0.35,
+    "focusRow": 3,
+    "style": {
+        "fontSize": 22.0,
+        "titleLeft": 0.052,
+        "titleTop": 0.042,
+        "headerBottom": 0.175,
+        "footerTop": 0.895,
+        "mainTop": 0.137,
+        "mainPitch": 0.106,
+        "mainHeight": 0.062,
+        "mainLeft": 0.09,
+        "mainDiagonal": 0.03,
+        "mainInset": 0.04,
+        "mainWidth": 0.405,
+        "optionTop": 0.207,
+        "optionPitch": 0.073,
+        "optionHeight": 0.059,
+        "optionLeft": 0.047,
+        "optionDiagonal": 0.03,
+        "optionInset": 0.017,
+        "controlOffset": 0.46,
+        "toggleWidth": 0.175,
+        "choiceWidth": 0.38,
+        "sliderWidth": 0.145,
+        "sliderValueGap": 0.01,
+        "sliderValueWidth": 0.06,
+        "rowPadding": 0.03,
+        "controlTopInset": 0.008,
+        "controlHeight": 0.041,
+        "focusTopInset": 0.006,
+        "focusHeightExtra": 0.012,
+        "bandSlope": 0.58,
+        "tabLeft": 0.145,
+        "tabPitch": 0.177,
+        "tabWidth": 0.17,
+        "tabTop": 0.101,
+        "tabHeight": 0.053,
+        "labelInset": 0.065,
+        "textTopInset": 0.01,
+        "footerTextTop": 0.916,
+        "footerTextHeight": 0.052,
+        "titleWidth": 0.25,
+        "titleHeight": 0.06,
+        "ribbonTopLeftX": -0.0123,
+        "ribbonTopLeftY": -0.0092,
+        "ribbonTopRightX": 0.0047,
+        "ribbonTopRightY": -0.0162,
+        "ribbonBottomRightX": 0.3203,
+        "ribbonBottomRightY": 1.1262,
+        "ribbonBottomLeftX": 0.3033,
+        "ribbonBottomLeftY": 1.1332,
+        "confirmLeft": 0.29,
+        "confirmTop": 0.355,
+        "confirmWidth": 0.44,
+        "confirmHeight": 0.29,
+        "confirmButtonTop": 0.53,
+        "confirmButtonLeft": 0.378,
+        "confirmButtonWidth": 0.122,
+        "confirmButtonPitch": 0.177,
+        "confirmButtonHeight": 0.052,
+        "confirmTextTop": 0.405,
+        "confirmTextHeight": 0.08,
+        "choiceGap": 8.0,
+        "choiceTextPadding": 4.0,
+        "sliderTrackHeight": 0.3,
+        "sliderHandleWidth": 1.6,
+        "mainFocusLeftExtra": 0.024,
+        "mainFocusWidthExtra": 0.072,
+        "confirmFocusLeftExtra": 0.012,
+        "confirmFocusWidthExtra": 0.04,
+        "photoTitleLeft": 0.034,
+        "photoTitleTop": 0.037,
+        "photoTitleWidth": 0.3,
+        "messageTop": 0.83,
+        "messageHeight": 0.05
+    },
+    "colors": {
+        "overlay": [
+            0.0,
+            0.0,
+            0.0,
+            0.6
+        ],
+        "bars": [
+            0.00784313725490196,
+            0.023529411764705882,
+            0.03137254901960784,
+            0.8549019607843137
+        ],
+        "unselected": [
+            0.0,
+            0.0,
+            0.0,
+            0.9019607843137255
+        ],
+        "selected": [
+            1.0,
+            1.0,
+            1.0,
+            0.9019607843137255
+        ],
+        "focus": [
+            0.5019607843137255,
+            0.5019607843137255,
+            0.5019607843137255,
+            0.9019607843137255
+        ],
+        "ribbon": [
+            0.8549019607843137,
+            0.8980392156862745,
+            0.9098039215686274,
+            0.9019607843137255
+        ],
+        "confirmation": [
+            0.00392156862745098,
+            0.0196078431372549,
+            0.027450980392156862,
+            0.9333333333333333
+        ],
+        "text": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "selectedText": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+        ]
+    },
+    "options": {
+        "invertLookY": {},
+        "invertLookX": {},
+        "invertMouseY": {},
+        "invertMouseX": {},
+        "mouseSensitivity": {
+            "minimum": 0.1,
+            "maximum": 2.0,
+            "step": 0.05
+        },
+        "lookSensitivity": {
+            "minimum": 0.1,
+            "maximum": 2.0,
+            "step": 0.05
+        },
+        "masterVolume": {
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "step": 0.05
+        },
+        "bgmVolume": {
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "step": 0.05
+        },
+        "seVolume": {
+            "minimum": 0.0,
+            "maximum": 1.0,
+            "step": 0.05
+        },
+        "shadowQuality": {}
+    },
+    "photoCamera": {
+        "moveSpeed": 6.0,
+        "verticalSpeed": 6.0,
+        "mouseRadiansPerPixel": 0.005,
+        "gamepadRadiansPerSecond": 2.2,
+        "minPitchDegrees": -85.0,
+        "maxPitchDegrees": 85.0
+    }
+}

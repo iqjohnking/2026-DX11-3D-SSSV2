@@ -77,6 +77,11 @@
     <ClCompile Include="src\main.cpp" />
     <ClCompile Include="src\Application.cpp" />
     <ClCompile Include="src\Game.cpp" />
+    <ClCompile Include="src\PlayerPreferences.cpp" />
+    <ClCompile Include="src\PauseMenu.cpp" />
+    <ClCompile Include="src\PauseMenuRenderer.cpp" />
+    <ClCompile Include="src\PauseMenuView.cpp" />
+    <ClCompile Include="src\PauseMenuDataLoader.cpp" />
     <ClCompile Include="src\ResourceManager.cpp" />
     <ClCompile Include="src\Renderer.cpp" />
     <ClCompile Include="src\DebugManager.cpp">
@@ -107,6 +112,11 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Game.h" />
+    <ClInclude Include="src\PlayerPreferences.h" />
+    <ClInclude Include="src\PauseMenu.h" />
+    <ClInclude Include="src\PauseMenuRenderer.h" />
+    <ClInclude Include="src\PauseMenuView.h" />
+    <ClInclude Include="src\PauseMenuDefinition.h" />
     <ClInclude Include="src\ResourceManager.h" />
     <ClInclude Include="src\Application.h" />
     <ClInclude Include="src\Renderer.h" />

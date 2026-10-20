@@ -3,6 +3,7 @@
 #include <memory>
 #include "CameraControllerBase.h"
 #include "AreaCameraSettings.h"
+#include "PlayerPreferences.h"
 
 class ObjectManager;
 class CollisionSystem;
@@ -24,6 +25,7 @@ public:
     AreaCameraSettings GetAreaCameraSettings() const;
     bool IsFieldOfViewTransitionActive() const { return m_FovTransition; }
 
+    void SetPlayerPreferences(const PlayerPreferencesData& preferences) { m_PlayerPreferences = preferences; }
     const GameplayCameraControllerSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(const GameplayCameraControllerSettings& settings);
     float GetYaw() const { return m_Yaw; }
@@ -38,6 +40,7 @@ private:
     const CollisionSystem& m_Collision;
     std::weak_ptr<ObjectBase> m_Target;
     GameplayCameraControllerSettings m_Settings{};
+    PlayerPreferencesData m_PlayerPreferences{};
     CameraArm m_Arm{};
     float m_Yaw = 0.0f;
     float m_Pitch = 0.0f;

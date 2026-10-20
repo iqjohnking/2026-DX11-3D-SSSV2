@@ -58,6 +58,21 @@
     <ClCompile Include="src\Game.cpp">
       <Filter>src\Core</Filter>
     </ClCompile>
+    <ClCompile Include="src\PauseMenuDataLoader.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PauseMenuRenderer.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PauseMenuView.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PauseMenu.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PlayerPreferences.cpp">
+      <Filter>src\Core</Filter>
+    </ClCompile>
     <ClCompile Include="src\Renderer.cpp">
       <Filter>src\Graphics\00_DeviceAndFrame</Filter>
     </ClCompile>
@@ -109,6 +124,21 @@
       <Filter>src\Resource</Filter>
     </ClInclude>
     <ClInclude Include="src\Game.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PauseMenuDefinition.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PauseMenuRenderer.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PauseMenuView.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PauseMenu.h">
+      <Filter>src\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PlayerPreferences.h">
       <Filter>src\Core</Filter>
     </ClInclude>
     <ClInclude Include="src\Application.h">

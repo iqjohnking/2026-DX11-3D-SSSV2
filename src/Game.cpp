@@ -19,6 +19,7 @@
 #include "CollisionSystem.h"
 #include "RenderingSettings.h"
 #include "ParticleManager.h"
+#include "PauseMenu.h"
 
 std::shared_ptr<Game> Game::GetInstance()
 {
@@ -42,6 +43,8 @@ Game::Game()
     m_CollisionSystem = CollisionSystem::GetInstance();
     m_ParticleManager = ParticleManager::GetInstance();
 }
+
+Game::~Game() = default;
 
 HRESULT Game::Initialize(HWND window, UINT width, UINT height)
 {
@@ -74,6 +77,27 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     if (FAILED(soundResult))
     {
         return soundResult;
+    }
+
+    m_PauseMenu = std::make_unique<PauseMenu>();
+    std::string pauseError;
+    if (!m_PauseMenu->Initialize(pauseError))
+    {
+        OutputDebugStringA((pauseError + "\n").c_str());
+        return E_FAIL;
+    }
+    // 保存済みの設定が壊れていれば元ファイルを残し、中性値で続ける。
+    std::string preferenceError;
+    if (!PlayerPreferences::Load(m_PlayerPreferences, m_PauseMenu->GetDefinition().Options, preferenceError))
+    {
+        OutputDebugStringA((preferenceError + "\n").c_str());
+        m_PauseMenu->SetMessage(preferenceError);
+    }
+    if (!ApplyPlayerPreferences(m_PlayerPreferences))
+    {
+        m_PlayerPreferences = PlayerPreferencesData{};
+        ApplyPlayerPreferences(m_PlayerPreferences);
+        m_PauseMenu->SetMessage("Could not apply saved display settings; using authored settings.");
     }
 
     // Debug ビルドでは ImGui と開発用ウィンドウを初期化する。
@@ -145,29 +169,38 @@ void Game::Update(float deltaTime)
 
 #endif
 
-    // 更新を始める前に、追加待ちの物件を世界へ反映する。
-    m_ObjectManager->ApplyPendingObjects();
+    // 開閉のフレームも世界を進めず、メニュー操作をゲームへ漏らさない。
+    const bool pauseFrame = UpdatePauseMenu();
+    if (!pauseFrame)
+    {
+        // 更新を始める前に、追加待ちの物件を世界へ反映する。
+        m_ObjectManager->ApplyPendingObjects();
 
-    SceneBase* scene = m_SceneManager->GetCurrentScene();
+        SceneBase* scene = m_SceneManager->GetCurrentScene();
 
 #if defined(_DEBUG)
-    // F1 の切替を先に適用し、同じフレームの区画判定と操作可否を揃える。
-    m_CameraManager->HandleInput();
+        // F1 の切替を先に適用し、同じフレームの区画判定と操作可否を揃える。
+        m_CameraManager->HandleInput();
 #endif
-    if (scene)
-    {
-        scene->Update(*this, deltaTime);
+        if (scene)
+        {
+            scene->Update(*this, deltaTime);
+        }
+
+        // 全物件を更新してから衝突を通知し、最後に削除待ちの物件を解放する。
+        m_ObjectManager->Update(deltaTime);
+        m_CollisionSystem->Update();
+        m_ObjectManager->EndFrame();
+
+        m_ParticleManager->Update(deltaTime);
+
+        // 移動後の物件を追従するため、相機の位置更新は後に行う。
+        m_CameraManager->Update(deltaTime);
     }
-
-    // 全物件を更新してから衝突を通知し、最後に削除待ちの物件を解放する。
-    m_ObjectManager->Update(deltaTime);
-    m_CollisionSystem->Update();
-    m_ObjectManager->EndFrame();
-
-    m_ParticleManager->Update(deltaTime);
-
-    // 移動後の物件を追従するため、相機の位置更新は後に行う。
-    m_CameraManager->Update(deltaTime);
+    else if (m_PauseMenu && m_PauseMenu->IsPhotoMode())
+    {
+        m_CameraManager->UpdatePhotoMode(deltaTime);
+    }
 
 #if defined(_DEBUG)
     // 更新済みの状態で、このフレームの開発用 UI を準備する。
@@ -243,7 +276,7 @@ HRESULT Game::Draw()
         m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
         m_Renderer->SetCullMode(D3D11_CULL_NONE);
         m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
-        objects.Draw(RenderLayer::UI, camera);
+        if (!m_PauseMenu || m_PauseMenu->IsHudVisible()) objects.Draw(RenderLayer::UI, camera);
 
         // 描画中の削除要求を、物件の走査が終わってから反映する。
         objects.EndFrame();
@@ -254,6 +287,15 @@ HRESULT Game::Draw()
     if (FAILED(textResult))
     {
         return textResult;
+    }
+
+    // 色塊は PauseMenu::Draw の中で PauseMenuView が作り、PauseMenuRenderer が画面へ描く。
+    // 世界と HUD の文字を出した後に重ね、メニューの文字はこの直後の DrawText で最前面に出す。
+    if (m_PauseMenu && m_PauseMenu->IsOpen())
+    {
+        m_PauseMenu->Draw(*m_Renderer, m_PlayerPreferences);
+        const HRESULT menuText = m_Renderer->DrawText();
+        if (FAILED(menuText)) return menuText;
     }
 
 #if defined(_DEBUG)
@@ -310,12 +352,19 @@ void Game::Shutdown()
     // 世界の物件を解放した後、GPU が有効な間に共有リソースを解放する。
     m_ParticleManager->Shutdown();
     m_ResourceManager->Shutdown();
+    SavePreferencesIfDirty();
+    if (m_PauseMenu) m_PauseMenu->Shutdown();
+    m_PauseMenu.reset();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
 }
 
 void Game::ClearWorld()
 {
+    if (m_PauseMenu) m_PauseMenu->Close();
+    SavePreferencesIfDirty();
+    m_CameraManager->EndPhotoMode();
+    m_SoundManager->SetBgmDucking(1.0f);
     // 借用対象と接触履歴を先に解除し、正式物件と追加待ち物件の保持を解放する。
     m_CameraManager->Reset();
     m_CollisionSystem->Clear();
@@ -326,9 +375,82 @@ void Game::ClearWorld()
 
 bool Game::IsMouseLookActive() const
 {
+    if (IsPaused()) return false;
     const SceneBase* scene = m_SceneManager->GetCurrentScene();
 #if defined(_DEBUG)
     if (m_DebugManager->IsVisible()) return false;
 #endif
     return scene && m_CameraManager->UsesMouseLook();
+}
+
+
+bool Game::IsPaused() const { return m_PauseMenu && m_PauseMenu->IsOpen(); }
+bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
+{
+    // 画質は先に検証し、GPU 資源を作れない場合は他の選択値も変更しない。
+    if (!m_ShadowMapPass.SetPlayerQuality(*m_Renderer, preferences.ShadowQuality)) return false;
+    m_CameraManager->SetPlayerPreferences(preferences);
+    m_SoundManager->SetMasterVolume(preferences.MasterVolume);
+    m_SoundManager->SetBgmVolume(preferences.BgmVolume);
+    m_SoundManager->SetSeVolume(preferences.SeVolume);
+    return true;
+}
+bool Game::UpdatePauseMenu()
+{
+    if (!m_PauseMenu) return false;
+    const SceneBase* scene = m_SceneManager->GetCurrentScene();
+    if (!m_PauseMenu->IsOpen())
+    {
+        if (!scene || scene->GetName() != SceneName::GAME || !m_InputActions->IsPressed(InputAction::Pause)) return false;
+        m_PauseMenu->Open(ShadowMapPass::ToPlayerQuality(m_ShadowMapPass.GetSettings()));
+        m_SoundManager->SetBgmDucking(m_PauseMenu->GetDefinition().BgmDucking);
+        return true;
+    }
+    PlayerPreferencesData proposed = m_PlayerPreferences;
+    const PauseMenu::Command command = m_PauseMenu->Update(*m_InputActions, m_PlayerPreferences, proposed);
+    switch (command)
+    {
+    case PauseMenu::Command::BeginPhoto:
+        if (m_CameraManager->BeginPhotoMode(m_PauseMenu->GetDefinition().PhotoCamera)) m_PauseMenu->EnterPhotoMode();
+        else m_PauseMenu->SetMessage("Cannot enter photo mode.");
+        break;
+    case PauseMenu::Command::EndPhoto:
+        m_CameraManager->EndPhotoMode();
+        break;
+    case PauseMenu::Command::Resume:
+    case PauseMenu::Command::ReturnToTitle:
+        m_CameraManager->EndPhotoMode();
+        m_SoundManager->SetBgmDucking(1.0f);
+        if (command == PauseMenu::Command::ReturnToTitle) m_SceneManager->ChangeScene(SceneName::TITLE);
+        break;
+    case PauseMenu::Command::PreferencesChanged:
+        // 適用できたときだけ採用する。失敗時は現在の設定のまま変わらない。
+        if (!ApplyPlayerPreferences(proposed))
+        {
+            m_PauseMenu->SetMessage("Could not apply display settings; previous settings kept.");
+            break;
+        }
+        m_PlayerPreferences = proposed;
+        m_PreferencesDirty = true;
+        m_PauseMenu->SetMessage(std::string());
+        break;
+    default:
+        break;
+    }
+    // 操作のたびではなく、メニューを閉じた時点でまとめて保存する。
+    if (!m_PauseMenu->IsOpen()) SavePreferencesIfDirty();
+    return true;
+}
+
+void Game::SavePreferencesIfDirty()
+{
+    if (!m_PreferencesDirty || !m_PauseMenu) return;
+    std::string error;
+    if (!PlayerPreferences::Save(m_PlayerPreferences, m_PauseMenu->GetDefinition().Options, error))
+    {
+        // 待ち状態を残し、次の ClearWorld / Shutdown で再度保存を試みる。
+        OutputDebugStringA(("Player preferences were not saved: " + error + "\n").c_str());
+        return;
+    }
+    m_PreferencesDirty = false;
 }

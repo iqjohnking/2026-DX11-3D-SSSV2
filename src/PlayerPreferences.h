@@ -1,0 +1,56 @@
+﻿#pragma once
+
+#include <span>
+#include <string>
+#include <vector>
+
+// 本機の選択値。倍率 1、反転なし、影 -1 は作者設定を使う中性値。
+struct PlayerPreferencesData
+{
+    bool InvertLookX = false;
+    bool InvertLookY = false;
+    bool InvertMouseX = false;
+    bool InvertMouseY = false;
+    float MouseSensitivity = 1.0f;
+    float LookSensitivity = 1.0f;
+    float MasterVolume = 1.0f;
+    float BgmVolume = 1.0f;
+    float SeVolume = 1.0f;
+    int ShadowQuality = -1;
+};
+
+enum class PreferencePage { Camera, Audio, Display, Count };
+
+// 項目を追加するときは、データのメンバーとこの表への一行を追加する。
+// 調整、表示、リセット、JSON の読書きはこの対応を共用する。
+struct PreferenceBinding
+{
+    const char* Key;
+    const wchar_t* Name;
+    PreferencePage Page;
+    bool PlayerPreferencesData::* Toggle = nullptr;
+    float PlayerPreferencesData::* Slider = nullptr;
+    int PlayerPreferencesData::* Choice = nullptr;
+    std::span<const wchar_t* const> Choices;
+};
+struct PreferenceOption
+{
+    const PreferenceBinding* Binding = nullptr;
+    float Minimum = 0.0f;
+    float Maximum = 0.0f;
+    float Step = 0.0f;
+};
+
+namespace PlayerPreferences
+{
+    constexpr const char* kPath = "config/player_preferences.json";
+    std::span<const PreferenceBinding> GetBindings();
+    const char* GetPageKey(PreferencePage page);
+    bool Validate(const PlayerPreferencesData& data, std::span<const PreferenceOption> options, std::string& error);
+    bool Load(PlayerPreferencesData& outData, std::span<const PreferenceOption> options, std::string& error);
+    bool Save(const PlayerPreferencesData& data, std::span<const PreferenceOption> options, std::string& error);
+    float GetValue(const PlayerPreferencesData& data, const PreferenceBinding& binding);
+    // 作者設定を継承する選択項目(-1)を、表示と操作の基準になる authoredChoice へ展開する。
+    float GetDisplayValue(const PlayerPreferencesData& data, const PreferenceBinding& binding, int authoredChoice);
+    void SetValue(PlayerPreferencesData& data, const PreferenceBinding& binding, float value);
+}

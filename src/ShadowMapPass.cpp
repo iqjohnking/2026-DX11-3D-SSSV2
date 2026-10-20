@@ -71,7 +71,7 @@ ShadowSettings ShadowMapPass::SanitizeSettings(ShadowSettings settings)
 
 unsigned int ShadowMapPass::GetResolution() const
 {
-    return Resolution(m_Settings.Quality);
+    return Resolution(GetEffectiveSettings().Quality);
 }
 
 HRESULT ShadowMapPass::CreateMaps(ID3D11Device* device, unsigned int resolution)
@@ -159,11 +159,7 @@ HRESULT ShadowMapPass::Initialize(Renderer& renderer)
 bool ShadowMapPass::SetSettings(Renderer& renderer, const ShadowSettings& settings)
 {
     const ShadowSettings next = SanitizeSettings(settings);
-    if (next.Quality != m_Settings.Quality && m_Texture)
-    {
-        if (FAILED(CreateMaps(renderer.GetDevice(), Resolution(next.Quality)))) return false;
-        m_Ready = false;
-    }
+    if (!EnsureResolution(renderer, ResolveQuality(next, m_PlayerQuality))) return false;
     m_Settings = next;
     return true;
 }
@@ -176,7 +172,7 @@ void ShadowMapPass::Render(
 {
     m_Ready = false;
     ID3D11DeviceContext* context = renderer.GetContext();
-    if (!m_Settings.Enabled || !context || !m_View || !m_DepthShader) return;
+    if (!GetEffectiveSettings().Enabled || !context || !m_View || !m_DepthShader) return;
     const float aspect = static_cast<float>(renderer.GetWidth()) / static_cast<float>(std::max(renderer.GetHeight(), 1u));
     m_Cascades = BuildCascades(camera, {light.Direction.x, light.Direction.y, light.Direction.z}, aspect);
     ComPtr<ID3D11RenderTargetView> previousTarget;
@@ -233,7 +229,7 @@ void ShadowMapPass::BindForLighting(Renderer& renderer) const
     data.SplitDepths = m_Cascades.SplitDepths;
     data.CameraDepthPlane = m_Cascades.CameraDepthPlane;
     data.Parameters = {1.0f / GetResolution(), 1.0f / GetResolution(), m_Settings.DepthBias,
-                       (m_Ready && m_Settings.Enabled) ? m_Settings.Strength : 0.0f};
+                       (m_Ready && GetEffectiveSettings().Enabled) ? m_Settings.Strength : 0.0f};
     data.CascadeParameters = {m_Cascades.NearDepth, static_cast<float>(m_Settings.PcfRadius), m_Settings.ForcedShadowNdotLThreshold, 0.0f};
     const NormalBiasBufferData normal{{m_Cascades.WorldTexelSizes[0], m_Cascades.WorldTexelSizes[1], m_Cascades.WorldTexelSizes[2]}, m_Settings.NormalOffsetScale};
     context->UpdateSubresource(m_ShadowBuffer.Get(), 0, nullptr, &data, 0, 0);
@@ -250,6 +246,7 @@ void ShadowMapPass::BindForLighting(Renderer& renderer) const
 
 void ShadowMapPass::Shutdown()
 {
+    m_PlayerQuality = kPlayerQualityAuthored;
     m_Ready = false;
     m_Cascades = {};
     m_View.Reset();
@@ -333,4 +330,43 @@ ShadowMapPass::CascadeData ShadowMapPass::BuildCascades(const Camera& camera, co
             2.0f * (radius + settings.CasterMargin));
     }
     return cascades;
+}
+
+
+ShadowSettings ShadowMapPass::GetEffectiveSettings() const
+{
+    ShadowSettings settings = m_Settings;
+    if (m_PlayerQuality != kPlayerQualityAuthored)
+    {
+        settings.Enabled = m_PlayerQuality != kPlayerQualityOff;
+        settings.Quality = ResolveQuality(m_Settings, m_PlayerQuality);
+    }
+    return settings;
+}
+
+int ShadowMapPass::ToPlayerQuality(const ShadowSettings& settings)
+{
+    return settings.Enabled ? static_cast<int>(settings.Quality) + 1 : kPlayerQualityOff;
+}
+
+ShadowQuality ShadowMapPass::ResolveQuality(const ShadowSettings& authored, int playerQuality)
+{
+    return (playerQuality > kPlayerQualityOff) ? static_cast<ShadowQuality>(playerQuality - 1) : authored.Quality;
+}
+
+// 現在の影マップと解像度が違うときだけ作り直す。失敗時は既存の資源を残す。
+bool ShadowMapPass::EnsureResolution(Renderer& renderer, ShadowQuality quality)
+{
+    if (!m_Texture || Resolution(quality) == GetResolution()) return true;
+    if (FAILED(CreateMaps(renderer.GetDevice(), Resolution(quality)))) return false;
+    m_Ready = false;
+    return true;
+}
+
+bool ShadowMapPass::SetPlayerQuality(Renderer& renderer, int quality)
+{
+    if (quality < kPlayerQualityAuthored || quality > static_cast<int>(ShadowQuality::High) + 1) return false;
+    if (!EnsureResolution(renderer, ResolveQuality(m_Settings, quality))) return false;
+    m_PlayerQuality = quality;
+    return true;
 }

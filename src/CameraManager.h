@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <memory>
+#include <optional>
 #include "Camera.h"
 #include "GameplayCameraController.h"
 #include "FreeCameraController.h"
@@ -39,6 +40,11 @@ public:
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     // 現在の制御に従って相機の視点を更新する。
     void Update(float deltaTime);
+    void SetPlayerPreferences(const PlayerPreferencesData& preferences);
+    bool BeginPhotoMode(const FreeCameraControllerSettings& settings);
+    void UpdatePhotoMode(float deltaTime);
+    void EndPhotoMode();
+    bool IsPhotoModeActive() const { return m_SavedPhotoCamera.has_value(); }
 
 private:
     CameraManager() = default;
@@ -46,6 +52,10 @@ private:
     bool SelectCameraController();
 
     Camera m_Camera;
+    // 通常制御の状態を残したまま、同じ Camera の表示だけ一時的に変更する。
+    std::optional<Camera> m_SavedPhotoCamera;
+    FreeCameraController m_PhotoController;
+    PlayerPreferencesData m_PlayerPreferences;
     std::unique_ptr<CameraControllerBase> m_CameraController;
     const ObjectManager* m_Objects = nullptr;
     const CollisionSystem* m_Collision = nullptr;

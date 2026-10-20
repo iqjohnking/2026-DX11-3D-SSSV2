@@ -153,8 +153,13 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     }
     else if (m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
     {
-        const Vector3 look = input->GetValue(InputAction::CameraLook);
-        const Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
+        Vector3 look = input->GetValue(InputAction::CameraLook);
+        Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
+        // Area の基準値は書き換えず、プレイヤーの入力倍率を各入力元へ加える。
+        look.x *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.InvertLookX ? -1.0f : 1.0f);
+        look.y *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.InvertLookY ? -1.0f : 1.0f);
+        mouse.x *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.InvertMouseX ? -1.0f : 1.0f);
+        mouse.y *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.InvertMouseY ? -1.0f : 1.0f);
         const float yawDelta = look.x * DirectX::XMConvertToRadians(m_Settings.YawSpeedDegrees) * deltaTime +
             mouse.x * m_Settings.MouseRadiansPerPixel;
         const float pitchDelta = look.y * DirectX::XMConvertToRadians(m_Settings.PitchSpeedDegrees) * deltaTime +
@@ -170,8 +175,13 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     Vector3 desiredLookAhead = Vector3::Zero;
     if (m_AreaSettings.InputMode == AreaCameraInputMode::LookAhead)
     {
-        const Vector3 look = input->GetValue(InputAction::CameraLook);
-        const Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
+        Vector3 look = input->GetValue(InputAction::CameraLook);
+        Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
+        // Area の基準値は書き換えず、プレイヤーの入力倍率を各入力元へ加える。
+        look.x *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.InvertLookX ? -1.0f : 1.0f);
+        look.y *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.InvertLookY ? -1.0f : 1.0f);
+        mouse.x *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.InvertMouseX ? -1.0f : 1.0f);
+        mouse.y *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.InvertMouseY ? -1.0f : 1.0f);
         // 絶対位置の偏移なので秒数を掛けない。マウスは相対移動分を補助入力にする。
         const float horizontal = std::clamp(look.x + mouse.x * m_Settings.MouseRadiansPerPixel, -1.0f, 1.0f) *
             ((m_Settings.InvertX) ? -1.0f : 1.0f);

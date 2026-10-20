@@ -113,7 +113,6 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     setButton(InputAction::PodProgram, key('1'));
     setButton(InputAction::CameraReset, AnyOf(key('C'), middleMouse));
     setButton(InputAction::SelfDestruct, key('B'));
-    setButton(InputAction::Pause, AnyOf(key('P'), key(VK_ESCAPE)));
     // 道具とライトは入力だけを予約し、UI や動作はまだ実装しない。
     const ButtonSample wheelDown{!captureMouse && input.GetMouse().WheelY < 0, false};
     setButton(InputAction::UseItem, AnyOf(AllOf(alt, key(VK_DOWN)), wheelDown));
@@ -145,12 +144,14 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
         m_States[static_cast<std::size_t>(InputAction::CameraLookDelta)].Value = mouseDelta;
 
     ButtonSample trigger;
+    const ControllerInput* menuPad = nullptr;
     // 複数装置を合算せず、従来と同じ先頭の標準ゲームパッドを使う。
     for (const InputManager::Controller& controller : input.GetControllers())
     {
         const ControllerInput& state = controller.GetInput();
         if ((state.Kind & InputAPI::GameInputKindGamepad) == 0)
             continue;
+        menuPad = &state;
         const GameInput::v3::GameInputGamepadState& gamepad = state.Gamepad;
         move.GamepadValue = Vector3(
             ApplyDeadZone(gamepad.leftThumbstickX),
@@ -170,6 +171,23 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     }
     // Shift と RT は同じ Down/Pressed/Released を公開し、行動側で閃避と継続走行を処理する。
     setButton(InputAction::Dash, shift, trigger);
+    const auto pad = [menuPad](InputAPI::GameInputGamepadButtons button) -> ButtonSample
+    {
+        if (!menuPad) return {};
+        return {(menuPad->Gamepad.buttons & button) != 0, (menuPad->PreviousGamepad.buttons & button) != 0};
+    };
+    setButton(InputAction::Pause, AnyOf(key('P'), key(VK_ESCAPE)), pad(InputAPI::GameInputGamepadMenu));
+    setButton(InputAction::MenuUp, AnyOf(key(VK_UP), key('W')), pad(InputAPI::GameInputGamepadDPadUp));
+    setButton(InputAction::MenuDown, AnyOf(key(VK_DOWN), key('S')), pad(InputAPI::GameInputGamepadDPadDown));
+    setButton(InputAction::MenuLeft, AnyOf(key(VK_LEFT), key('A')), pad(InputAPI::GameInputGamepadDPadLeft));
+    setButton(InputAction::MenuRight, AnyOf(key(VK_RIGHT), key('D')), pad(InputAPI::GameInputGamepadDPadRight));
+    setButton(InputAction::MenuConfirm, key(VK_RETURN), pad(InputAPI::GameInputGamepadA));
+    setButton(InputAction::MenuBack, {}, pad(InputAPI::GameInputGamepadB));
+    setButton(InputAction::MenuPreviousPage, key('Q'), pad(InputAPI::GameInputGamepadLeftShoulder));
+    setButton(InputAction::MenuNextPage, key('E'), pad(InputAPI::GameInputGamepadRightShoulder));
+    setButton(InputAction::MenuResetItem, key('R'), pad(InputAPI::GameInputGamepadY));
+    setButton(InputAction::MenuResetPage, key('T'), pad(InputAPI::GameInputGamepadX));
+    setButton(InputAction::MenuToggleHud, key('H'), pad(InputAPI::GameInputGamepadY));
 }
 
 bool InputActions::IsDown(InputAction action) const
