@@ -1,164 +1,152 @@
 ﻿#include "ParticleEffectPresets.h"
 
-using DirectX::SimpleMath::Color;
-using DirectX::SimpleMath::Vector3;
+#include <climits>
+#include <map>
+#include <stdexcept>
+#include <utility>
+#include "JsonData.h"
 
 namespace
 {
+    using Json = nlohmann::json;
+    constexpr int kFormatVersion = 1;
 
-    constexpr int kAtlasPaddingPixels = 8;
-    constexpr int kDebrisSparkAtlasColumns = 5;
-    constexpr int kSparkAtlasFrame = 4;
-    constexpr int kDebrisAtlasFrameCount = 4;
-    constexpr int kExplosionAtlasColumns = 6;
-    constexpr int kExplosionAtlasRows = 5;
-    constexpr int kExplosionAtlasFrameCount = 30;
-
-    ParticleEmitterSettings MakeSparkSettings()
+    // ParticleManager::CreateEmitter が補正していた条件を、読み込み時の誤りとして扱う。
+    // 0 の spawnInterval は手動発射だけを表す有効な値。
+    void ValidateLayer(const ParticleEffectLayerData& layer, const std::string& context)
     {
-        ParticleEmitterSettings settings;
-        settings.TexturePaths = { "assets/texture/particle/debris_spark_sheet.png" };
-        settings.AtlasColumns = kDebrisSparkAtlasColumns;
-        settings.AtlasFrameStart = kSparkAtlasFrame;
-        settings.AtlasPaddingPixels = kAtlasPaddingPixels;
-        settings.VelocityDistribution = ParticleVelocityMode::Sphere;
-        settings.SpeedMin = 2.5f;
-        settings.SpeedMax = 7.0f;
-        settings.LifeTimeMin = 0.35f;
-        settings.LifeTimeMax = 0.7f;
-        settings.StartScaleMin = 0.06f;
-        settings.StartScaleMax = 0.10f;
-        settings.EndScaleMin = 0.015f;
-        settings.EndScaleMax = 0.03f;
-        settings.StartColor = Color(1.0f, 0.72f, 0.20f, 0.95f);
-        settings.EndColor = Color(0.90f, 0.12f, 0.02f, 0.0f);
-        settings.Gravity = 4.0f;
-        settings.RotationMin = -3.1415926535f;
-        settings.RotationMax = 3.1415926535f;
-        settings.RotationSpeedMin = -5.0f;
-        settings.RotationSpeedMax = 5.0f;
-        settings.MaxParticles = 128;
-        return settings;
+        const ParticleEmitterSettings& settings = layer.Settings;
+        if (layer.TexturePaths.empty()) JsonData::Fail(context + ".textures", "must not be empty.");
+        if (settings.AtlasColumns < 1) JsonData::Fail(context + ".atlasColumns", "must be at least 1.");
+        if (settings.AtlasRows < 1) JsonData::Fail(context + ".atlasRows", "must be at least 1.");
+        const long long atlasFrames = static_cast<long long>(settings.AtlasColumns) * settings.AtlasRows;
+        if (atlasFrames > INT_MAX) JsonData::Fail(context + ".atlasRows", "atlasColumns x atlasRows is too large.");
+        if (settings.AtlasFrameStart < 0 || settings.AtlasFrameStart >= atlasFrames)
+            JsonData::Fail(context + ".atlasFrameStart", "must be 0 to " + std::to_string(atlasFrames - 1) +
+                " (atlasColumns x atlasRows - 1).");
+        if (settings.AtlasPaddingPixels < 0) JsonData::Fail(context + ".atlasPaddingPixels", "must not be negative.");
+        const long long availableFrames = atlasFrames - settings.AtlasFrameStart;
+        if (settings.FrameCount < 1 || settings.FrameCount > availableFrames)
+            JsonData::Fail(context + ".frameCount", "must be 1 to " + std::to_string(availableFrames) +
+                " (atlas frames after atlasFrameStart).");
+        if (settings.SpawnInterval < 0.0f) JsonData::Fail(context + ".spawnInterval", "must not be negative.");
+        if (settings.SpawnCountMin < 0) JsonData::Fail(context + ".spawnCountMin", "must not be negative.");
+        if (settings.SpawnCountMax < settings.SpawnCountMin)
+            JsonData::Fail(context + ".spawnCountMax", "must not be less than spawnCountMin.");
     }
 
-    ParticleEmitterSettings MakeFireSettings()
+    // requireAll は layerDefaults 用。各層は差分だけを書く。
+    void ReadLayer(const Json& object, ParticleEffectLayerData& layer, bool requireAll, const std::string& context)
     {
-        ParticleEmitterSettings settings;
-        settings.TexturePaths = { "assets/texture/particle/explosion_sheet.png" };
-        settings.AtlasColumns = kExplosionAtlasColumns;
-        settings.AtlasRows = kExplosionAtlasRows;
-        settings.AtlasPaddingPixels = kAtlasPaddingPixels;
-        settings.FrameCount = kExplosionAtlasFrameCount;
-        settings.VelocityDistribution = ParticleVelocityMode::AxisRange;
-        settings.VelocityMin = Vector3(-0.18f, -0.18f, -0.18f);
-        settings.VelocityMax = Vector3(0.18f, 0.18f, 0.18f);
-        settings.LifeTimeMin = 0.8f;
-        settings.LifeTimeMax = 1.0f;
-        settings.StartScaleMin = 1.8f;
-        settings.StartScaleMax = 2.4f;
-        settings.EndScaleMin = 2.4f;
-        settings.EndScaleMax = 3.2f;
-        settings.StartColor = Color(1.0f, 0.90f, 0.70f, 0.9f);
-        settings.EndColor = Color(1.0f, 0.25f, 0.02f, 0.0f);
-        settings.RotationMin = -3.1415926535f;
-        settings.RotationMax = 3.1415926535f;
-        settings.RotationSpeedMin = -1.0f;
-        settings.RotationSpeedMax = 1.0f;
-        settings.TextureSequence = true;
-        settings.MaxParticles = 8;
-        return settings;
-    }
+        JsonData::CheckKeys(object, {"textures", "burstCount", "velocityDistribution", "velocityMin", "velocityMax",
+            "speedMin", "speedMax", "lifeTimeMin", "lifeTimeMax", "startScaleMin", "startScaleMax", "endScaleMin",
+            "endScaleMax", "startColor", "endColor", "gravity", "rotationMin", "rotationMax", "rotationSpeedMin",
+            "rotationSpeedMax", "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount",
+            "randomAtlasFrame", "frameOffsetMin", "frameOffsetMax", "textureSequence", "additive", "spawnInterval",
+            "spawnCountMin", "spawnCountMax", "maxParticles"}, requireAll, context);
+        if (object.contains("textures"))
+        {
+            const Json& textures = object.at("textures");
+            if (!textures.is_array()) JsonData::Fail(context + ".textures", "expected an array of paths.");
+            std::vector<std::string> paths;
+            for (const Json& path : textures)
+            {
+                if (!path.is_string() || path.get<std::string>().empty())
+                    JsonData::Fail(context + ".textures", "expected non-empty path strings.");
+                paths.push_back(path.get<std::string>());
+            }
+            layer.TexturePaths = std::move(paths);
+        }
+        int burstCount = static_cast<int>(layer.BurstCount);
+        JsonData::Read(object, "burstCount", burstCount, context);
+        if (burstCount < 0) JsonData::Fail(context + ".burstCount", "must not be negative.");
+        layer.BurstCount = static_cast<std::size_t>(burstCount);
 
-    ParticleEmitterSettings MakeSmokeSettings()
-    {
-        ParticleEmitterSettings settings;
-        settings.TexturePaths = { "assets/texture/particle/smoke_sheet.png" };
-        settings.VelocityDistribution = ParticleVelocityMode::AxisRange;
-        settings.VelocityMin = Vector3(-0.75f, 0.55f, -0.75f);
-        settings.VelocityMax = Vector3(0.75f, 1.35f, 0.75f);
-        settings.LifeTimeMin = 1.8f;
-        settings.LifeTimeMax = 2.8f;
-        settings.StartScaleMin = 1.0f;
-        settings.StartScaleMax = 1.7f;
-        settings.EndScaleMin = 3.2f;
-        settings.EndScaleMax = 5.2f;
-        settings.StartColor = Color(0.32f, 0.32f, 0.32f, 0.65f);
-        settings.EndColor = Color(0.16f, 0.16f, 0.16f, 0.0f);
-        settings.Gravity = -0.09f;
-        settings.RotationMin = -3.1415926535f;
-        settings.RotationMax = 3.1415926535f;
-        settings.RotationSpeedMin = -0.45f;
-        settings.RotationSpeedMax = 0.45f;
-        settings.AtlasColumns = 5;
-        settings.AtlasRows = 5;
-        settings.FrameCount = 21;
-        settings.FrameOffsetMin = 0.0f;
-        settings.FrameOffsetMax = 3.0f;
-        settings.MaxParticles = 64;
-        return settings;
-    }
-
-    ParticleEmitterSettings MakeDebrisSettings()
-    {
-        ParticleEmitterSettings settings;
-        settings.TexturePaths = { "assets/texture/particle/debris_spark_sheet.png" };
-        settings.AtlasColumns = kDebrisSparkAtlasColumns;
-        settings.AtlasPaddingPixels = kAtlasPaddingPixels;
-        settings.FrameCount = kDebrisAtlasFrameCount;
-        settings.RandomAtlasFrame = true;
-        settings.VelocityDistribution = ParticleVelocityMode::Sphere;
-        settings.SpeedMin = 8.0f;
-        settings.SpeedMax = 14.0f;
-        settings.LifeTimeMin = 0.9f;
-        settings.LifeTimeMax = 1.3f;
-        settings.StartScaleMin = 1.0f;
-        settings.StartScaleMax = 2.0f;
-        settings.EndScaleMin = 0.04f;
-        settings.EndScaleMax = 0.10f;
-        settings.StartColor = Color(1.0f, 1.0f, 1.0f, 1.0f);
-        settings.EndColor = Color(0.2f, 0.2f, 0.2f, 0.25f);
-        settings.Gravity = 9.8f;
-        settings.RotationMin = -3.1415926535f;
-        settings.RotationMax = 3.1415926535f;
-        settings.RotationSpeedMin = -3.5f;
-        settings.RotationSpeedMax = 3.5f;
-        settings.MaxParticles = 96;
-        return settings;
+        ParticleEmitterSettings& settings = layer.Settings;
+        JsonData::ReadEnum(object, "velocityDistribution", settings.VelocityDistribution,
+            {{"AxisRange", ParticleVelocityMode::AxisRange}, {"Sphere", ParticleVelocityMode::Sphere},
+            {"Hemisphere", ParticleVelocityMode::Hemisphere}}, context);
+        JsonData::Read(object, "velocityMin", settings.VelocityMin, context);
+        JsonData::Read(object, "velocityMax", settings.VelocityMax, context);
+        JsonData::Read(object, "speedMin", settings.SpeedMin, context);
+        JsonData::Read(object, "speedMax", settings.SpeedMax, context);
+        JsonData::Read(object, "lifeTimeMin", settings.LifeTimeMin, context);
+        JsonData::Read(object, "lifeTimeMax", settings.LifeTimeMax, context);
+        JsonData::Read(object, "startScaleMin", settings.StartScaleMin, context);
+        JsonData::Read(object, "startScaleMax", settings.StartScaleMax, context);
+        JsonData::Read(object, "endScaleMin", settings.EndScaleMin, context);
+        JsonData::Read(object, "endScaleMax", settings.EndScaleMax, context);
+        JsonData::Read(object, "startColor", settings.StartColor, context);
+        JsonData::Read(object, "endColor", settings.EndColor, context);
+        JsonData::Read(object, "gravity", settings.Gravity, context);
+        JsonData::Read(object, "rotationMin", settings.RotationMin, context);
+        JsonData::Read(object, "rotationMax", settings.RotationMax, context);
+        JsonData::Read(object, "rotationSpeedMin", settings.RotationSpeedMin, context);
+        JsonData::Read(object, "rotationSpeedMax", settings.RotationSpeedMax, context);
+        JsonData::Read(object, "atlasColumns", settings.AtlasColumns, context);
+        JsonData::Read(object, "atlasRows", settings.AtlasRows, context);
+        JsonData::Read(object, "atlasFrameStart", settings.AtlasFrameStart, context);
+        JsonData::Read(object, "atlasPaddingPixels", settings.AtlasPaddingPixels, context);
+        JsonData::Read(object, "frameCount", settings.FrameCount, context);
+        JsonData::Read(object, "randomAtlasFrame", settings.RandomAtlasFrame, context);
+        JsonData::Read(object, "frameOffsetMin", settings.FrameOffsetMin, context);
+        JsonData::Read(object, "frameOffsetMax", settings.FrameOffsetMax, context);
+        JsonData::Read(object, "textureSequence", settings.TextureSequence, context);
+        JsonData::Read(object, "additive", settings.Additive, context);
+        JsonData::Read(object, "spawnInterval", settings.SpawnInterval, context);
+        JsonData::Read(object, "spawnCountMin", settings.SpawnCountMin, context);
+        JsonData::Read(object, "spawnCountMax", settings.SpawnCountMax, context);
+        int maxParticles = static_cast<int>(settings.MaxParticles);
+        JsonData::Read(object, "maxParticles", maxParticles, context);
+        if (maxParticles <= 0) JsonData::Fail(context + ".maxParticles", "must be positive.");
+        settings.MaxParticles = static_cast<std::size_t>(maxParticles);
     }
 }
 
-namespace ParticleEffectPresets
+bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectData& outData, std::string& error)
 {
-    const ParticleEffectData& Sparks()
+    error.clear();
+    try
     {
-        static const ParticleEffectData data{ { { MakeSparkSettings(), 24 } } };
-        return data;
+        const std::string context = kPath;
+        const Json document = JsonData::LoadAsset(kPath);
+        JsonData::RequireFormatVersion(document, kFormatVersion, context);
+        JsonData::CheckKeys(document, {"formatVersion", "layerDefaults", "layers", "effects"}, true, context);
+        ParticleEffectLayerData defaults;
+        ReadLayer(JsonData::Object(document, "layerDefaults", context), defaults, true, context + ".layerDefaults");
+        // 使う効果に関係なく全ての層を確認し、壊れた層を含む資料檔は読み込まない。
+        const Json& layers = JsonData::Object(document, "layers", context);
+        std::map<std::string, ParticleEffectLayerData> checkedLayers;
+        for (const auto& [name, value] : layers.items())
+        {
+            (void)value;
+            const std::string layerContext = context + ".layers." + name;
+            ParticleEffectLayerData layer = defaults;
+            ReadLayer(JsonData::Object(layers, name.c_str(), context + ".layers"), layer, false, layerContext);
+            ValidateLayer(layer, layerContext);
+            checkedLayers.emplace(name, std::move(layer));
+        }
+        const Json& effects = JsonData::Object(document, "effects", context);
+        const std::string effectContext = context + ".effects." + effectName;
+        if (!effects.contains(effectName)) JsonData::Fail(context + ".effects", "\"" + effectName + "\" is missing.");
+        const Json& layerNames = effects.at(effectName);
+        if (!layerNames.is_array() || layerNames.empty())
+            JsonData::Fail(effectContext, "expected a non-empty array of layer names.");
+        ParticleEffectData data;
+        for (const Json& layerName : layerNames)
+        {
+            if (!layerName.is_string()) JsonData::Fail(effectContext, "expected layer name strings.");
+            const std::string name = layerName.get<std::string>();
+            const auto found = checkedLayers.find(name);
+            if (found == checkedLayers.end()) JsonData::Fail(context + ".layers", "\"" + name + "\" is missing.");
+            data.Layers.push_back(found->second);
+        }
+        outData = std::move(data);
+        return true;
     }
-
-    const ParticleEffectData& Fire()
+    catch (const std::exception& exception)
     {
-        static const ParticleEffectData data{ { { MakeFireSettings(), 3 } } };
-        return data;
-    }
-
-    const ParticleEffectData& Smoke()
-    {
-        static const ParticleEffectData data{ { { MakeSmokeSettings(), 15 } } };
-        return data;
-    }
-
-    const ParticleEffectData& Debris()
-    {
-        static const ParticleEffectData data{ { { MakeDebrisSettings(), 30 } } };
-        return data;
-    }
-
-    const ParticleEffectData& RobotExplosion()
-    {
-
-        static const ParticleEffectData data{ {
-            Sparks().Layers.front(), Fire().Layers.front(),
-            Smoke().Layers.front(), Debris().Layers.front() } };
-        return data;
+        error = exception.what();
+        return false;
     }
 }

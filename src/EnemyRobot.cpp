@@ -41,7 +41,9 @@ bool EnemyRobot::Initialize(std::string& error)
     m_Shader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true);
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
     if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_Animations, error)) return false;
-    if (!m_DeathParticles.Initialize(ParticleEffectPresets::RobotExplosion(), error)) return false;
+    ParticleEffectData explosion;
+    if (!ParticleEffectPresets::Load("RobotExplosion", explosion, error) ||
+        !m_DeathParticles.Initialize(explosion, error)) return false;
     // 初期接地と Collider だけを同期する。初期化で毎フレームの行動処理は呼ばない。
     GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, 0.0f);
     UpdateHurtCollider();

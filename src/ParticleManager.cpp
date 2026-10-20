@@ -35,10 +35,10 @@ void ParticleManager::Shutdown()
     m_Billboard.reset();
 }
 
-ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEmitterSettings& settings, std::string& error)
+ParticleManager::EmitterId ParticleManager::CreateEmitter(const std::vector<std::string>& texturePaths, const ParticleEmitterSettings& settings, std::string& error)
 {
     error.clear();
-    if (settings.TexturePaths.empty())
+    if (texturePaths.empty())
     {
         error = "Particle emitter requires a texture.";
         return kInvalidEmitter;
@@ -61,7 +61,7 @@ ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEmitterS
     normalized.SpawnInterval = std::max(settings.SpawnInterval, 0.0f);
     normalized.SpawnCountMin = std::max(settings.SpawnCountMin, 0);
     normalized.SpawnCountMax = std::max(settings.SpawnCountMax, normalized.SpawnCountMin);
-    for (const std::string& path : settings.TexturePaths)
+    for (const std::string& path : texturePaths)
     {
         std::shared_ptr<const Texture> texture = ResourceManager::GetInstance()->LoadTexture(path, error, TextureSamplingMode::Raw);
         if (!texture) return kInvalidEmitter;
@@ -239,7 +239,9 @@ void ParticleManager::Draw()
         const std::size_t textureIndex = settings.TextureSequence
             ? static_cast<std::size_t>(frameAtProgress(static_cast<int>(emitter.Textures.size()), true))
             : particle.TextureIndex;
-        const std::shared_ptr<const Texture>& texture = emitter.Textures[textureIndex];
+        if (emitter.Textures.empty()) continue;
+        const std::shared_ptr<const Texture>& texture = emitter.Textures[std::min(textureIndex, emitter.Textures.size() - 1)];
+        if (!texture) continue;
         m_Billboard->SetTexture(texture);
         const int relativeFrame = settings.RandomAtlasFrame ? particle.AtlasFrame :
             frameAtProgress(settings.FrameCount, settings.TextureSequence, particle.FrameOffset);
@@ -342,7 +344,7 @@ void ParticleManager::SpawnParticle(EmitterId emitterId)
     {
         particle.AtlasFrame = RandomInt(0, settings.FrameCount - 1);
     }
-    particle.TextureIndex = static_cast<std::size_t>(RandomInt(0, static_cast<int>(settings.TexturePaths.size()) - 1));
+    particle.TextureIndex = static_cast<std::size_t>(RandomInt(0, static_cast<int>(emitter.Textures.size()) - 1));
     particle.Emitter = emitterId;
     m_Particles.emplace_back(std::move(particle));
     ++emitter.AliveCount;

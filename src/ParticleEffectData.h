@@ -1,13 +1,16 @@
 ﻿#pragma once
 
 #include <cstddef>
+#include <string>
 #include <vector>
 
 #include "ParticleEmitterSettings.h"
 
-// 一種類の粒子設定と、手動発射一回分の個数。
+// 発射元の作成に使う素材、数値設定、手動発射一回分の個数。
 struct ParticleEffectLayerData
 {
+    // 必須の素材は数値設定から分離し、作成時にだけ読み込む。
+    std::vector<std::string> TexturePaths;
     ParticleEmitterSettings Settings;
     std::size_t BurstCount = 0;
 };

@@ -20,7 +20,7 @@ public:
     ParticleManager(const ParticleManager&) = delete;
     ParticleManager& operator=(const ParticleManager&) = delete;
 
-    EmitterId CreateEmitter(const ParticleEmitterSettings& settings, std::string& error);
+    EmitterId CreateEmitter(const std::vector<std::string>& texturePaths, const ParticleEmitterSettings& settings, std::string& error);
     void UnregisterEmitter(EmitterId emitter);
     void SetEmitterPosition(EmitterId emitter, const DirectX::SimpleMath::Vector3& position);
     void SetEmissionEnabled(EmitterId emitter, bool enabled);

@@ -1,8 +1,6 @@
 ﻿#pragma once
 
 #include <cstddef>
-#include <string>
-#include <vector>
 
 #include <SimpleMath.h>
 
@@ -13,9 +11,9 @@ enum class ParticleVelocityMode
     Hemisphere,
 };
 
+// 素材や再生中の状態を含まない、粒子生成と表示の数値設定。
 struct ParticleEmitterSettings
 {
-    std::vector<std::string> TexturePaths;
     ParticleVelocityMode VelocityDistribution = ParticleVelocityMode::AxisRange;
     DirectX::SimpleMath::Vector3 VelocityMin = DirectX::SimpleMath::Vector3::Zero;
     DirectX::SimpleMath::Vector3 VelocityMax = DirectX::SimpleMath::Vector3::Zero;

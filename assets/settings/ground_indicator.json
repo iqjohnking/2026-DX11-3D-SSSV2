@@ -1,0 +1,16 @@
+{
+    "formatVersion": 1,
+    "diameter": 1.4,
+    "surfaceOffset": 0.012,
+    "rotationRadiansPerSecond": 0.2,
+    "searchDepth": 20.0,
+    "surfaceTolerance": 0.05,
+    "minimumVisibleHeight": 0.25,
+    "fadeInSeconds": 0.12,
+    "fadeOutSeconds": 0.16,
+    "color": [0.18, 0.8, 1.0, 0.8],
+    "jumpAppearSeconds": 0.04,
+    "jumpLifetimeSeconds": 0.45,
+    "jumpStartDiameter": 1.0,
+    "jumpEndDiameter": 2.2
+}

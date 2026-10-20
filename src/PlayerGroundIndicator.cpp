@@ -2,35 +2,64 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "CharacterBase.h"
 #include "CollisionSystem.h"
 #include "EnvironmentSurfaceQuery.h"
+#include "JsonData.h"
 #include "Texture.h"
 
 using namespace DirectX::SimpleMath;
 
 namespace
 {
-    // ワールド単位の直径・浮かせ幅と、秒あたりの回転角。見た目の調整はここにまとめる。
-    constexpr float kDiameter = 1.4f;
-    constexpr float kSurfaceOffset = 0.012f;
-    constexpr float kRotationRadiansPerSecond = 0.2f;
-    // V1 LandingIndicatorDefaults の表示条件・時間・投影範囲。
-    constexpr float kSearchDepth = 20.0f;
-    constexpr float kSurfaceTolerance = 0.05f;
-    constexpr float kMinimumVisibleHeight = 0.25f;
-    constexpr float kFadeInSeconds = 0.12f;
-    constexpr float kFadeOutSeconds = 0.16f;
-    constexpr Color kColor{0.18f, 0.8f, 1.0f, 0.8f};
+    constexpr const char* kSettingsPath = "assets/settings/ground_indicator.json";
+    // 生成する円形画像の一辺の画素数。
     constexpr std::uint32_t kTextureSize = 512;
-    // 二段ジャンプの円は足元に固定し、短く現れてから拡大しながら消える。
-    constexpr float kJumpAppearSeconds = 0.04f;
-    constexpr float kJumpLifetimeSeconds = 0.45f;
-    constexpr float kJumpStartDiameter = 1.0f;
-    constexpr float kJumpEndDiameter = 2.2f;
+
+    bool LoadSettings(PlayerGroundIndicatorSettings& outSettings, std::string& error)
+    {
+        try
+        {
+            const std::string context = kSettingsPath;
+            const nlohmann::json document = JsonData::LoadAsset(kSettingsPath);
+            JsonData::RequireFormatVersion(document, 1, context);
+            JsonData::CheckKeys(document, {"formatVersion", "diameter", "surfaceOffset", "rotationRadiansPerSecond",
+                "searchDepth", "surfaceTolerance", "minimumVisibleHeight", "fadeInSeconds", "fadeOutSeconds", "color",
+                "jumpAppearSeconds", "jumpLifetimeSeconds", "jumpStartDiameter", "jumpEndDiameter"}, true, context);
+            PlayerGroundIndicatorSettings settings;
+            JsonData::Read(document, "diameter", settings.Diameter, context);
+            JsonData::Read(document, "surfaceOffset", settings.SurfaceOffset, context);
+            JsonData::Read(document, "rotationRadiansPerSecond", settings.RotationRadiansPerSecond, context);
+            JsonData::Read(document, "searchDepth", settings.SearchDepth, context);
+            JsonData::Read(document, "surfaceTolerance", settings.SurfaceTolerance, context);
+            JsonData::Read(document, "minimumVisibleHeight", settings.MinimumVisibleHeight, context);
+            JsonData::Read(document, "fadeInSeconds", settings.FadeInSeconds, context);
+            JsonData::Read(document, "fadeOutSeconds", settings.FadeOutSeconds, context);
+            JsonData::Read(document, "color", settings.Color, context);
+            JsonData::Read(document, "jumpAppearSeconds", settings.JumpAppearSeconds, context);
+            JsonData::Read(document, "jumpLifetimeSeconds", settings.JumpLifetimeSeconds, context);
+            JsonData::Read(document, "jumpStartDiameter", settings.JumpStartDiameter, context);
+            JsonData::Read(document, "jumpEndDiameter", settings.JumpEndDiameter, context);
+            // 時間は除数に使うため正の値に限る。
+            if (settings.Diameter <= 0.0f || settings.SearchDepth <= 0.0f || settings.SurfaceTolerance < 0.0f ||
+                settings.FadeInSeconds <= 0.0f || settings.FadeOutSeconds <= 0.0f || settings.JumpAppearSeconds <= 0.0f ||
+                settings.JumpLifetimeSeconds <= settings.JumpAppearSeconds || settings.JumpStartDiameter <= 0.0f ||
+                settings.JumpEndDiameter <= 0.0f)
+                JsonData::Fail(context, "sizes and times must be positive, and the jump lifetime must exceed its appear time.");
+            outSettings = settings;
+            return true;
+        }
+        catch (const std::exception& exception)
+        {
+            error = exception.what();
+            return false;
+        }
+    }
 
     float DistanceToLine(const Vector2& point, const Vector2& start, const Vector2& end)
     {
@@ -103,11 +132,12 @@ PlayerGroundIndicator::PlayerGroundIndicator(
 
 bool PlayerGroundIndicator::Initialize(std::string& error)
 {
+    if (!LoadSettings(m_Settings, error)) return false;
     auto texture = std::make_shared<Texture>();
     if (!texture->Load(BuildCircleTexture(), error) || !SpriteBase::Initialize(texture, error))
         return false;
-    SetSize({kDiameter, kDiameter});
-    SetColor(kColor);
+    SetSize({m_Settings.Diameter, m_Settings.Diameter});
+    SetColor(m_Settings.Color);
     SetVisible(false);
     m_Shown = false;
     m_Opacity = 0.0f;
@@ -133,7 +163,8 @@ void PlayerGroundIndicator::Update(float deltaTime)
 
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     for (PlayerGroundIndicator::JumpCircle& circle : m_JumpCircles) circle.AgeSeconds += safeDeltaTime;
-    std::erase_if(m_JumpCircles, [](const JumpCircle& circle) { return circle.AgeSeconds >= kJumpLifetimeSeconds; });
+    const float lifetime = m_Settings.JumpLifetimeSeconds;
+    std::erase_if(m_JumpCircles, [lifetime](const JumpCircle& circle) { return circle.AgeSeconds >= lifetime; });
     const CharacterMovementComponent& movement = character->GetMovement();
     const bool doubleJump = movement.DidDoubleJumpThisFrame();
     if (doubleJump && !m_WasDoubleJump)
@@ -147,24 +178,24 @@ void PlayerGroundIndicator::Update(float deltaTime)
     m_HasSurface = EnvironmentSurfaceQuery::FindSurface(
         collision,
         position,
-        position.y - kSearchDepth,
-        position.y + kSurfaceTolerance,
+        position.y - m_Settings.SearchDepth,
+        position.y + m_Settings.SurfaceTolerance,
         hit);
     if (movement.IsGrounded() || !m_HasSurface)
         m_Shown = false;
-    else if (!m_Shown && position.y - hit.Position.y >= kMinimumVisibleHeight)
+    else if (!m_Shown && position.y - hit.Position.y >= m_Settings.MinimumVisibleHeight)
         m_Shown = true;
     if (m_Shown)
-        m_Opacity = std::min(1.0f, m_Opacity + safeDeltaTime / kFadeInSeconds);
+        m_Opacity = std::min(1.0f, m_Opacity + safeDeltaTime / m_Settings.FadeInSeconds);
     else
-        m_Opacity = std::max(0.0f, m_Opacity - safeDeltaTime / kFadeOutSeconds);
+        m_Opacity = std::max(0.0f, m_Opacity - safeDeltaTime / m_Settings.FadeOutSeconds);
     SetVisible((m_HasSurface && m_Opacity > 0.0f) || !m_JumpCircles.empty());
     if (m_HasSurface)
     {
         m_SurfaceNormal = hit.Normal;
-        GetTransform().SetPosition(hit.Position + hit.Normal * kSurfaceOffset);
+        GetTransform().SetPosition(hit.Position + hit.Normal * m_Settings.SurfaceOffset);
     }
-    m_Angle = std::remainder(m_Angle + kRotationRadiansPerSecond * safeDeltaTime, DirectX::XM_2PI);
+    m_Angle = std::remainder(m_Angle + m_Settings.RotationRadiansPerSecond * safeDeltaTime, DirectX::XM_2PI);
 }
 
 void PlayerGroundIndicator::Draw()
@@ -199,25 +230,25 @@ void PlayerGroundIndicator::Draw()
             position.y,
             position.z,
             1.0f);
-        SetSize({kDiameter, kDiameter});
-        SetColor({kColor.x, kColor.y, kColor.z, kColor.w * m_Opacity});
+        SetSize({m_Settings.Diameter, m_Settings.Diameter});
+        SetColor({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * m_Opacity});
         SetVisible(true);
         DrawQuad(Matrix::CreateRotationZ(m_Angle) * surface);
     }
     for (const PlayerGroundIndicator::JumpCircle& circle : m_JumpCircles)
     {
-        const float progress = std::clamp(circle.AgeSeconds / kJumpLifetimeSeconds, 0.0f, 1.0f);
+        const float progress = std::clamp(circle.AgeSeconds / m_Settings.JumpLifetimeSeconds, 0.0f, 1.0f);
         const float expansion = 1.0f - (1.0f - progress) * (1.0f - progress);
-        const float diameter = kJumpStartDiameter + (kJumpEndDiameter - kJumpStartDiameter) * expansion;
-        const float opacity = (circle.AgeSeconds < kJumpAppearSeconds) ? circle.AgeSeconds / kJumpAppearSeconds :
-            (kJumpLifetimeSeconds - circle.AgeSeconds) / (kJumpLifetimeSeconds - kJumpAppearSeconds);
+        const float diameter = m_Settings.JumpStartDiameter + (m_Settings.JumpEndDiameter - m_Settings.JumpStartDiameter) * expansion;
+        const float opacity = (circle.AgeSeconds < m_Settings.JumpAppearSeconds) ? circle.AgeSeconds / m_Settings.JumpAppearSeconds :
+            (m_Settings.JumpLifetimeSeconds - circle.AgeSeconds) / (m_Settings.JumpLifetimeSeconds - m_Settings.JumpAppearSeconds);
         SetSize({diameter, diameter});
-        SetColor({kColor.x, kColor.y, kColor.z, kColor.w * opacity});
+        SetColor({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * opacity});
         SetVisible(true);
         // 出現時のワールド座標と高さを保存し、地面にも人物にも追従させない。
         DrawQuad(Matrix::CreateRotationX(DirectX::XM_PIDIV2) * Matrix::CreateTranslation(circle.Position));
     }
-    SetSize({kDiameter, kDiameter});
-    SetColor(kColor);
+    SetSize({m_Settings.Diameter, m_Settings.Diameter});
+    SetColor(m_Settings.Color);
     SetVisible((m_HasSurface && m_Opacity > 0.0f) || !m_JumpCircles.empty());
 }
