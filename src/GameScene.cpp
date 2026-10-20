@@ -1,5 +1,6 @@
 ﻿#include "GameScene.h"
 
+#include <Windows.h>
 #include <memory>
 #include <utility>
 #include "Game.h"
@@ -37,7 +38,11 @@ bool GameScene::Initialize(Game& game, std::string& error)
     cameras->GetCamera().SetPerspective(DirectX::XMConvertToRadians(cameraSettings.FieldOfViewDegrees),
         GetDefinition().NearPlane, GetDefinition().FarPlane);
     cameras->ConfigureGameplay(objects, collision, player);
-    cameras->ApplyAreaCameraSettings(cameraSettings);
+    if (!cameras->ApplyAreaCameraSettings(cameraSettings))
+    {
+        error = "Invalid initial area camera settings.";
+        return false;
+    }
 #if defined(_DEBUG)
     m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
 #endif
@@ -82,8 +87,13 @@ void GameScene::ApplyPlayerAreaSettings(Game& game)
         game.GetObjectManager().FindObject(player->GetId()) != player.get() || !cameras->IsGameplayCameraActive()) return;
     if (const std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetTransform().GetPosition(), GetDefinition()))
     {
+        if (!cameras->ApplyAreaCameraSettings(*selection->CameraSettings))
+        {
+            m_AreaController.Reset();
+            OutputDebugStringA("Invalid area camera settings; keeping the previous settings.\n");
+            return;
+        }
         player->ApplyAreaMovementSettings(selection->MovementSettings);
-        cameras->ApplyAreaCameraSettings(*selection->CameraSettings);
         ApplyAreaLightingSettings(*selection->LightingSettings);
     }
 }

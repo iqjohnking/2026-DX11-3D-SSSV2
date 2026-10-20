@@ -1,5 +1,6 @@
 ﻿#include "CameraManager.h"
 
+#include <Windows.h>
 #include <utility>
 #include "ObjectManager.h"
 #if defined(_DEBUG)
@@ -37,11 +38,11 @@ void CameraManager::ConfigureGameplay(
     m_Collision = &collision;
     m_Player = std::move(player);
     m_FreeCameraMode = false;
-    SelectCameraController();
+    if (!SelectCameraController()) OutputDebugStringA("Failed to configure the camera controller.\n");
 }
 
 // 調整値を引き継ぎ、自由相機または第三者視点の制御に切り替える。
-void CameraManager::SelectCameraController()
+bool CameraManager::SelectCameraController()
 {
     if (auto* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
     {
@@ -56,24 +57,29 @@ void CameraManager::SelectCameraController()
     if (m_FreeCameraMode)
     {
         auto free = std::make_unique<FreeCameraController>();
-        free->SetSettings(m_FreeCameraSettings);
+        if (!free->SetSettings(m_FreeCameraSettings)) return false;
         controller = std::move(free);
     }
     else
     {
+        if (!m_Objects || !m_Collision) return false;
         auto gameplay = std::make_unique<GameplayCameraController>(*m_Objects, *m_Collision, m_Player);
-        gameplay->ApplyAreaCameraSettings(m_AreaCameraSettings);
+        if (!gameplay->ApplyAreaCameraSettings(m_AreaCameraSettings)) return false;
         controller = std::move(gameplay);
     }
     controller->ResetFromCamera(m_Camera);
     m_CameraController = std::move(controller);
+    return true;
 }
 
-void CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
+bool CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
 {
+    if (!GameplayCameraController::IsValidAreaCameraSettings(settings)) return false;
+    if (auto* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get());
+        gameplay && !gameplay->ApplyAreaCameraSettings(settings))
+        return false;
     m_AreaCameraSettings = settings;
-    if (auto* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
-        gameplay->ApplyAreaCameraSettings(settings);
+    return true;
 }
 
 // F1 の視点切り替えと、プレイヤー入力の有効・無効を管理する。
@@ -84,7 +90,11 @@ void CameraManager::HandleInput()
     if (InputActions::GetInstance()->IsPressed(InputAction::ToggleCameraMode))
     {
         m_FreeCameraMode = !m_FreeCameraMode;
-        SelectCameraController();
+        if (!SelectCameraController())
+        {
+            m_FreeCameraMode = !m_FreeCameraMode;
+            OutputDebugStringA("Failed to switch the camera controller.\n");
+        }
     }
     if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); player && player->IsActive() &&
         m_Objects->FindObject(player->GetId()) == player.get())

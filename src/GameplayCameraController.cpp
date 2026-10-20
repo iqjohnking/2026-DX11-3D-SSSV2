@@ -11,18 +11,58 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
+    bool IsValidControllerSettings(const GameplayCameraControllerSettings& settings)
+    {
+        if (!std::isfinite(settings.YawSpeedDegrees) || settings.YawSpeedDegrees < 0.0f ||
+            !std::isfinite(settings.PitchSpeedDegrees) || settings.PitchSpeedDegrees < 0.0f ||
+            !std::isfinite(settings.MouseRadiansPerPixel) || settings.MouseRadiansPerPixel < 0.0f ||
+            !std::isfinite(settings.MinPitchDegrees) || !std::isfinite(settings.MaxPitchDegrees) ||
+            settings.MinPitchDegrees <= -89.0f || settings.MaxPitchDegrees >= 89.0f ||
+            settings.MinPitchDegrees > settings.MaxPitchDegrees || !std::isfinite(settings.InitialPitchDegrees) ||
+            !std::isfinite(settings.LookAtOffset.x) || !std::isfinite(settings.LookAtOffset.y) ||
+            !std::isfinite(settings.LookAtOffset.z))
+            return false;
+        return true;
+    }
+
     float Blend(float speed, float deltaTime)
     {
         return (speed > 0.0f) ? 1.0f - std::exp(-speed * deltaTime) : 1.0f;
     }
 }
 
-void GameplayCameraController::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
+bool GameplayCameraController::IsValidAreaCameraSettings(const AreaCameraSettings& settings)
 {
-    if (!SetSettings(settings.Controller) || !m_Arm.SetSettings(settings.Arm)) return;
+    if (!IsValidControllerSettings(settings.Controller) ||
+        (settings.Mode != AreaCameraMode::Orbit && settings.Mode != AreaCameraMode::FixedAngle) ||
+        (settings.InputMode != AreaCameraInputMode::Orbit && settings.InputMode != AreaCameraInputMode::LookAhead &&
+            settings.InputMode != AreaCameraInputMode::None) ||
+        (settings.Mode == AreaCameraMode::FixedAngle && settings.InputMode == AreaCameraInputMode::Orbit) ||
+        !std::isfinite(settings.FieldOfViewDegrees) || settings.FieldOfViewDegrees < 1.0f || settings.FieldOfViewDegrees > 179.0f ||
+        !std::isfinite(settings.YawDegrees) || !std::isfinite(settings.PitchDegrees) ||
+        settings.PitchDegrees < -88.0f || settings.PitchDegrees > 88.0f ||
+        !std::isfinite(settings.AngleSmoothSpeed) || settings.AngleSmoothSpeed < 0.0f ||
+        !std::isfinite(settings.FieldOfViewSmoothSpeed) || settings.FieldOfViewSmoothSpeed < 0.0f ||
+        (settings.LookAheadSpace != AreaLookAheadSpace::CameraLocal && settings.LookAheadSpace != AreaLookAheadSpace::WorldXZ) ||
+        !std::isfinite(settings.LookAheadMaxOffset.x) || settings.LookAheadMaxOffset.x < 0.0f ||
+        !std::isfinite(settings.LookAheadMaxOffset.y) || settings.LookAheadMaxOffset.y < 0.0f ||
+        !std::isfinite(settings.LookAheadSmoothSpeed) || settings.LookAheadSmoothSpeed < 0.0f)
+        return false;
+    CameraArm arm;
+    return arm.SetSettings(settings.Arm);
+}
+
+bool GameplayCameraController::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
+{
+    if (!IsValidAreaCameraSettings(settings)) return false;
+    // Arm の検証も終えてから、Controller と実際の Arm をまとめて更新する。
+    CameraArm nextArm = m_Arm;
+    if (!nextArm.SetSettings(settings.Arm) || !SetSettings(settings.Controller)) return false;
+    m_Arm = nextArm;
     m_AreaSettings = settings;
     m_LookAheadOffset = Vector3::Zero;
     m_FovTransition = true;
+    return true;
 }
 
 AreaCameraSettings GameplayCameraController::GetAreaCameraSettings() const
@@ -43,15 +83,7 @@ GameplayCameraController::GameplayCameraController(
 
 bool GameplayCameraController::SetSettings(const GameplayCameraControllerSettings& settings)
 {
-    if (!std::isfinite(settings.YawSpeedDegrees) || settings.YawSpeedDegrees < 0.0f ||
-        !std::isfinite(settings.PitchSpeedDegrees) || settings.PitchSpeedDegrees < 0.0f ||
-        !std::isfinite(settings.MouseRadiansPerPixel) || settings.MouseRadiansPerPixel < 0.0f ||
-        !std::isfinite(settings.MinPitchDegrees) || !std::isfinite(settings.MaxPitchDegrees) ||
-        settings.MinPitchDegrees <= -89.0f || settings.MaxPitchDegrees >= 89.0f ||
-        settings.MinPitchDegrees > settings.MaxPitchDegrees || !std::isfinite(settings.InitialPitchDegrees) ||
-        !std::isfinite(settings.LookAtOffset.x) || !std::isfinite(settings.LookAtOffset.y) ||
-        !std::isfinite(settings.LookAtOffset.z))
-        return false;
+    if (!IsValidControllerSettings(settings)) return false;
     m_Settings = settings;
     m_Pitch = std::clamp(
         m_Pitch,

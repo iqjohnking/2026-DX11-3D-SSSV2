@@ -36,14 +36,14 @@ public:
     void HandleInput();
 #endif
     bool IsGameplayCameraActive() const { return m_Objects && !m_FreeCameraMode; }
-    void ApplyAreaCameraSettings(const AreaCameraSettings& settings);
+    bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     // 現在の制御に従って相機の視点を更新する。
     void Update(float deltaTime);
 
 private:
     CameraManager() = default;
     // 調整値を引き継ぎ、自由相機または第三者視点の制御に切り替える。
-    void SelectCameraController();
+    bool SelectCameraController();
 
     Camera m_Camera;
     std::unique_ptr<CameraControllerBase> m_CameraController;

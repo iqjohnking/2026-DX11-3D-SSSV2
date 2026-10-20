@@ -18,7 +18,9 @@ public:
         std::weak_ptr<ObjectBase> target);
     void ResetFromCamera(const Camera& camera) override;
     void Update(Camera& camera, float deltaTime) override;
-    void ApplyAreaCameraSettings(const AreaCameraSettings& settings);
+    // 検証に失敗した場合は、設定と補間状態を変更しない。
+    static bool IsValidAreaCameraSettings(const AreaCameraSettings& settings);
+    bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     AreaCameraSettings GetAreaCameraSettings() const;
     bool IsFieldOfViewTransitionActive() const { return m_FovTransition; }
 

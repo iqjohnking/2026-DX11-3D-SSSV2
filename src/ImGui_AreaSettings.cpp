@@ -1,5 +1,7 @@
 ﻿#include "ImGui_AreaSettings.h"
 
+#include <algorithm>
+#include <cmath>
 #include <imgui.h>
 
 namespace
@@ -15,6 +17,34 @@ namespace
         ImGui::TreePop();
         return changed;
     }
+
+    // 光の進む向きを方位角と仰角で編集する。XYZ と同じベクトルから毎回求めるため、どちらで編集しても連動する。
+    bool DrawLightDirection(DirectX::SimpleMath::Vector4& direction)
+    {
+        // 真上・真下では方位角が決まらないため、仰角は少し手前で止める。
+        constexpr float kMaxPitchDegrees = 89.9f;
+        const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y + direction.z * direction.z);
+        bool changed = false;
+        if (std::isfinite(length) && length > 1.0e-6f)
+        {
+            float yaw = DirectX::XMConvertToDegrees(std::atan2(direction.x, direction.z));
+            float pitch = DirectX::XMConvertToDegrees(std::asin(std::clamp(-direction.y / length, -1.0f, 1.0f)));
+            bool angleChanged = ImGui::SliderFloat("Light yaw (deg)", &yaw, -180.0f, 180.0f, "%.1f");
+            angleChanged |= ImGui::SliderFloat("Light pitch (deg)", &pitch, -kMaxPitchDegrees, kMaxPitchDegrees, "%.1f");
+            if (angleChanged)
+            {
+                const float yawRadians = DirectX::XMConvertToRadians(yaw);
+                const float pitchRadians = DirectX::XMConvertToRadians(std::clamp(pitch, -kMaxPitchDegrees, kMaxPitchDegrees));
+                direction.x = std::cos(pitchRadians) * std::sin(yawRadians);
+                direction.y = -std::sin(pitchRadians);
+                direction.z = std::cos(pitchRadians) * std::cos(yawRadians);
+                changed = true;
+            }
+            ImGui::TextDisabled("Yaw 0 = +Z, 90 = +X. Pitch + = light from above.");
+        }
+        changed |= ImGui::DragFloat3("Light direction (xyz)", &direction.x, 0.01f);
+        return changed;
+    }
 }
 
 bool ImGui_AreaSettings::DrawLighting(AreaLightingSettings& settings)
@@ -24,7 +54,7 @@ bool ImGui_AreaSettings::DrawLighting(AreaLightingSettings& settings)
         ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
     changed |= ImGui::ColorEdit3("Diffuse (linear)", &light.Diffuse.x,
         ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-    changed |= ImGui::DragFloat3("Light direction", &light.Direction.x, 0.01f);
+    changed |= DrawLightDirection(light.Direction);
     ImGui::TextDisabled("Direction must be non-zero. Invalid changes keep the previous values.");
     changed |= DrawToon("Body Toon", settings.Toon.BodyToon, 0.5f);
     changed |= DrawToon("Face Toon", settings.Toon.FaceToon, 0.001f);
