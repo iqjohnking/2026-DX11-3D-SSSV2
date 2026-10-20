@@ -10,6 +10,8 @@
 #include "LucianCharacter.h"
 #include "SceneDefinitionApplier.h"
 
+SceneEditor::SceneEditor() = default;
+
 bool SceneEditor::HasUnsavedChanges() const
 {
     return m_Modified || m_LucianModified || m_AnimationModified || m_RenderingModified;
@@ -153,7 +155,7 @@ bool SceneEditor::SaveAll(Game& game, const std::string& path, std::string& erro
     if (!Save(path, error)) return false;
     if (m_LucianModified)
     {
-        if (!RenderingSettings::SaveLucianSettings(SceneName::GAME, m_LucianSettings, error)) return false;
+        if (!RenderingSettings::SaveLucianSettings(m_LucianSettings, error)) return false;
         m_LucianModified = false;
     }
     if (m_AnimationModified)
@@ -317,7 +319,7 @@ void SceneEditor::SetAnimationSettings(const LucianAnimationTransitions& setting
 bool SceneEditor::ReloadLucianSettings(std::string& error)
 {
     LucianRenderingSettings settings;
-    if (!RenderingSettings::LoadLucianSettings(SceneName::GAME, settings, error)) return false;
+    if (!RenderingSettings::LoadLucianSettings(settings, error)) return false;
     m_LucianSettings = settings;
     m_PendingShared = true;
     m_LucianModified = false;

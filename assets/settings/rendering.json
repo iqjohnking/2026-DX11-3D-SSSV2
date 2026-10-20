@@ -1,0 +1,32 @@
+{
+    "formatVersion": 1,
+    "shadow": {
+        "cascadeBlendFraction": 0.1,
+        "casterMargin": 60.0,
+        "depthBias": 0.0,
+        "enabled": true,
+        "firstSplitFraction": 0.05,
+        "maxDistance": 160.0,
+        "ndotlCutoff": 0.01,
+        "normalOffsetScale": 2.0,
+        "pcfRadius": 1,
+        "quality": 2,
+        "secondSplitFraction": 0.15625,
+        "strength": 0.82
+    },
+    "defaultAlphaDither": {
+        "nearFadeEnd": 0.0,
+        "nearFadeStart": 1.05,
+        "ditherPatternSize": 4.0
+    },
+    "lucian": {
+        "alphaDither": {
+            "ditherPatternSize": 4.0,
+            "farFadeEnd": 55.0,
+            "farFadeStart": 50.0,
+            "nearFadeEnd": 0.0,
+            "nearFadeStart": 0.5
+        },
+        "faceSdfEnabled": true
+    }
+}

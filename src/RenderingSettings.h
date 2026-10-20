@@ -2,31 +2,31 @@
 
 #include <string>
 #include "SceneLightingSettings.h"
+
 class ShadowMapPass;
 class Renderer;
-class SceneBase;
 class LucianCharacter;
-enum class SceneName;
 
+// Lucian の描画効果。調整値は assets/settings/rendering.json に置き、ここは中性値だけを持つ。
 struct LucianRenderingSettings
 {
-    bool FaceSDFEnabled = true;
-    AlphaDitherParams AlphaDither;
+    bool FaceSDFEnabled = false;
+    AlphaDitherParams AlphaDither{};
 };
 
-// 描画・Lucian 設定を読み込み、実体へ適用する。Debug では設定の保存も行う。
+// assets/settings/rendering.json の陰影と Lucian 描画効果を読み込み、実体へ適用する。Debug では保存も行う。
 namespace RenderingSettings
 {
+    constexpr const char* kPath = "assets/settings/rendering.json";
+
     bool Load(ShadowMapPass& shadowPass, Renderer& renderer, std::string& message);
 #if defined(_DEBUG)
     bool Save(const ShadowMapPass& shadowPass, std::string& message);
 #endif
-    bool LoadSceneSettings(SceneBase& scene, std::string& message);
-    LucianRenderingSettings DefaultLucianSettings();
     void ApplyLucianSettings(const LucianRenderingSettings& settings, LucianCharacter& lucian);
 #if defined(_DEBUG)
-    bool SaveLucianSettings(SceneName sceneName, const LucianRenderingSettings& settings, std::string& message);
+    bool SaveLucianSettings(const LucianRenderingSettings& settings, std::string& message);
 #endif
-    bool LoadLucianSettings(SceneName sceneName, LucianRenderingSettings& settings, std::string& message);
-    bool LoadLucianSettings(SceneName sceneName, LucianCharacter& lucian, std::string& message);
+    bool LoadLucianSettings(LucianRenderingSettings& settings, std::string& message);
+    bool LoadLucianSettings(LucianCharacter& lucian, std::string& message);
 }

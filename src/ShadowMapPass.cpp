@@ -50,22 +50,22 @@ namespace
 }
 ShadowSettings ShadowMapPass::SanitizeSettings(ShadowSettings settings)
 {
-    const ShadowSettings defaults;
-    const auto finite = [](float value, float minimum, float maximum, float fallback)
-    { return std::clamp(std::isfinite(value) ? value : fallback, minimum, maximum); };
+    // 有限でない値は許容範囲の下限に置き換える。
+    const auto finite = [](float value, float minimum, float maximum)
+    { return std::clamp(std::isfinite(value) ? value : minimum, minimum, maximum); };
     if (settings.Quality != ShadowQuality::Performance && settings.Quality != ShadowQuality::Standard &&
         settings.Quality != ShadowQuality::High)
-        settings.Quality = defaults.Quality;
-    settings.DepthBias = finite(settings.DepthBias, 0.0f, 0.01f, defaults.DepthBias);
-    settings.Strength = finite(settings.Strength, 0.0f, 1.0f, defaults.Strength);
-    settings.NormalOffsetScale = finite(settings.NormalOffsetScale, 0.0f, 10.0f, defaults.NormalOffsetScale);
-    settings.ForcedShadowNdotLThreshold = finite(settings.ForcedShadowNdotLThreshold, -1.0f, 1.0f, defaults.ForcedShadowNdotLThreshold);
+        settings.Quality = ShadowQuality::Performance;
+    settings.DepthBias = finite(settings.DepthBias, 0.0f, 0.01f);
+    settings.Strength = finite(settings.Strength, 0.0f, 1.0f);
+    settings.NormalOffsetScale = finite(settings.NormalOffsetScale, 0.0f, 10.0f);
+    settings.ForcedShadowNdotLThreshold = finite(settings.ForcedShadowNdotLThreshold, -1.0f, 1.0f);
     settings.PcfRadius = std::clamp(settings.PcfRadius, 0, 3);
-    settings.MaxDistance = finite(settings.MaxDistance, 1.0f, 500.0f, defaults.MaxDistance);
-    settings.FirstSplitFraction = finite(settings.FirstSplitFraction, 0.001f, 0.998f, defaults.FirstSplitFraction);
-    settings.SecondSplitFraction = finite(settings.SecondSplitFraction, settings.FirstSplitFraction + 0.001f, 0.999f, defaults.SecondSplitFraction);
-    settings.CascadeBlendFraction = finite(settings.CascadeBlendFraction, 0.0f, 0.5f, defaults.CascadeBlendFraction);
-    settings.CasterMargin = finite(settings.CasterMargin, 1.0f, 200.0f, defaults.CasterMargin);
+    settings.MaxDistance = finite(settings.MaxDistance, 1.0f, 500.0f);
+    settings.FirstSplitFraction = finite(settings.FirstSplitFraction, 0.001f, 0.998f);
+    settings.SecondSplitFraction = finite(settings.SecondSplitFraction, settings.FirstSplitFraction + 0.001f, 0.999f);
+    settings.CascadeBlendFraction = finite(settings.CascadeBlendFraction, 0.0f, 0.5f);
+    settings.CasterMargin = finite(settings.CasterMargin, 1.0f, 200.0f);
     return settings;
 }
 

@@ -518,7 +518,7 @@ void Renderer::BindAlphaDither(const AlphaDitherParams& params)
 
 void Renderer::BindAlphaDitherWithoutFarFade()
 {
-    AlphaDitherParams params;
+    AlphaDitherParams params = m_DefaultAlphaDither;
     params.FarFadeStart = (std::numeric_limits<float>::max)();
     params.FarFadeEnd = params.FarFadeStart;
     BindAlphaDither(params);

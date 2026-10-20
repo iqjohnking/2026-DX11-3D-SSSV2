@@ -1,302 +1,133 @@
 ﻿#include "RenderingSettings.h"
 
-#include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
 
+#include "JsonData.h"
 #include "JsonFile.h"
 #include "LucianCharacter.h"
+#include "Renderer.h"
 #include "ResourceManager.h"
-#include "SceneBase.h"
 #include "ShadowMapPass.h"
 
 namespace
 {
     using Json = nlohmann::json;
+    constexpr int kFormatVersion = 1;
 
-    struct SceneSettingsData
+    void CheckDocument(const Json& document)
     {
-        DirectionalLightSettings Lighting{};
-        ToonSettings Toon{};
-        bool FaceSDFEnabled = LucianCharacter::kDefaultFaceSDFEnabled;
-        AlphaDitherParams AlphaDither = LucianCharacter::GetDefaultAlphaDitherParams();
-        bool HasLucianSettings = false;
-    };
-
-    std::filesystem::path SettingsPath()
-    {
-        std::string path, error;
-        if (!ResourceManager::ResolvePath("config/rendering.json", path, error))
-            throw std::runtime_error(error);
-        return std::filesystem::path(std::u8string(path.begin(), path.end()));
+        JsonData::RequireFormatVersion(document, kFormatVersion, RenderingSettings::kPath);
+        JsonData::CheckKeys(document, {"formatVersion", "shadow", "defaultAlphaDither", "lucian"}, true,
+            RenderingSettings::kPath);
     }
 
-    ShadowSettings Decode(const nlohmann::json& document)
+    ShadowSettings DecodeShadow(const Json& document)
     {
-        if (!document.is_object()) throw std::runtime_error("Rendering settings must be an object.");
+        const std::string context = std::string(RenderingSettings::kPath) + ".shadow";
+        const Json& shadow = JsonData::Object(document, "shadow", RenderingSettings::kPath);
+        JsonData::CheckKeys(shadow, {"enabled", "quality", "depthBias", "strength", "normalOffsetScale", "ndotlCutoff",
+            "pcfRadius", "maxDistance", "firstSplitFraction", "secondSplitFraction", "cascadeBlendFraction",
+            "casterMargin"}, true, context);
         ShadowSettings settings;
-        if (!document.contains("shadow")) return settings;
-        const nlohmann::json& shadow = document.at("shadow");
-        if (!shadow.is_object()) throw std::runtime_error("Shadow settings must be an object.");
-        for (const char* key : {"quality", "pcfRadius"})
-        {
-            if (!shadow.contains(key)) continue;
-            const nlohmann::json& value = shadow.at(key);
-            const double maximum = (std::string(key) == "quality") ? 2.0 : 3.0;
-            if (!value.is_number_integer() || value.get<double>() < 0.0 || value.get<double>() > maximum)
-                throw std::runtime_error("Shadow quality and PCF radius must be valid integers.");
-        }
-        settings.Enabled = shadow.value("enabled", settings.Enabled);
-        settings.Quality = static_cast<ShadowQuality>(shadow.value("quality", static_cast<int>(settings.Quality)));
-        settings.DepthBias = shadow.value("depthBias", settings.DepthBias);
-        settings.Strength = shadow.value("strength", settings.Strength);
-        settings.NormalOffsetScale = shadow.value("normalOffsetScale", settings.NormalOffsetScale);
-        settings.ForcedShadowNdotLThreshold = shadow.value("ndotlCutoff", settings.ForcedShadowNdotLThreshold);
-        settings.PcfRadius = shadow.value("pcfRadius", settings.PcfRadius);
-        settings.MaxDistance = shadow.value("maxDistance", settings.MaxDistance);
-        settings.FirstSplitFraction = shadow.value("firstSplitFraction", settings.FirstSplitFraction);
-        settings.SecondSplitFraction = shadow.value("secondSplitFraction", settings.SecondSplitFraction);
-        settings.CascadeBlendFraction = shadow.value("cascadeBlendFraction", settings.CascadeBlendFraction);
-        settings.CasterMargin = shadow.value("casterMargin", settings.CasterMargin);
+        int quality = 0;
+        JsonData::Read(shadow, "quality", quality, context);
+        if (quality < 0 || quality > 2) JsonData::Fail(context + ".quality", "must be 0, 1 or 2.");
+        settings.Quality = static_cast<ShadowQuality>(quality);
+        JsonData::Read(shadow, "pcfRadius", settings.PcfRadius, context);
+        if (settings.PcfRadius < 0 || settings.PcfRadius > 3) JsonData::Fail(context + ".pcfRadius", "must be 0 to 3.");
+        JsonData::Read(shadow, "enabled", settings.Enabled, context);
+        JsonData::Read(shadow, "depthBias", settings.DepthBias, context);
+        JsonData::Read(shadow, "strength", settings.Strength, context);
+        JsonData::Read(shadow, "normalOffsetScale", settings.NormalOffsetScale, context);
+        JsonData::Read(shadow, "ndotlCutoff", settings.ForcedShadowNdotLThreshold, context);
+        JsonData::Read(shadow, "maxDistance", settings.MaxDistance, context);
+        JsonData::Read(shadow, "firstSplitFraction", settings.FirstSplitFraction, context);
+        JsonData::Read(shadow, "secondSplitFraction", settings.SecondSplitFraction, context);
+        JsonData::Read(shadow, "cascadeBlendFraction", settings.CascadeBlendFraction, context);
+        JsonData::Read(shadow, "casterMargin", settings.CasterMargin, context);
         if (settings != ShadowMapPass::SanitizeSettings(settings))
-            throw std::runtime_error("Shadow settings contain invalid values; original file preserved.");
+            JsonData::Fail(context, "contains values outside the allowed ranges.");
         return settings;
     }
 
-    float ReadFloat(const Json& object, const char* key, float defaultValue)
+    LucianRenderingSettings DecodeLucian(const Json& document)
     {
-        if (!object.contains(key))
-            return defaultValue;
-        const nlohmann::json& value = object.at(key);
-        if (!value.is_number())
-            throw std::runtime_error(std::string("Expected a number for ") + key + ".");
-        const double number = value.get<double>();
-        const auto result = static_cast<float>(number);
-        if (!std::isfinite(number) || !std::isfinite(result))
-            throw std::runtime_error(std::string("Expected a finite number for ") + key + ".");
-        return result;
-    }
-
-    float ReadRange(const Json& object, const char* key, float defaultValue, float minimum, float maximum)
-    {
-        const float value = ReadFloat(object, key, defaultValue);
-        if (value < minimum || value > maximum)
-            throw std::runtime_error(std::string("Value out of range for ") + key + ".");
-        return value;
-    }
-
-    bool ReadBool(const Json& object, const char* key, bool defaultValue)
-    {
-        if (!object.contains(key))
-            return defaultValue;
-        const nlohmann::json& value = object.at(key);
-        if (!value.is_boolean())
-            throw std::runtime_error(std::string("Expected a boolean for ") + key + ".");
-        return value.get<bool>();
-    }
-
-    DirectX::SimpleMath::Color ReadColor(
-        const Json& object,
-        const char* key,
-        const DirectX::SimpleMath::Color& defaultValue)
-    {
-        if (!object.contains(key))
-            return defaultValue;
-        const nlohmann::json& value = object.at(key);
-        if (!value.is_array() || value.size() != 4)
-            throw std::runtime_error(std::string("Expected four color values for ") + key + ".");
-        float components[4]{};
-        for (std::size_t index = 0; index < 4; ++index)
-        {
-            if (!value[index].is_number())
-                throw std::runtime_error(std::string("Expected numeric color values for ") + key + ".");
-            const double component = value[index].get<double>();
-            const auto converted = static_cast<float>(component);
-            if (!std::isfinite(component) || !std::isfinite(converted))
-                throw std::runtime_error(std::string("Expected finite color values for ") + key + ".");
-            components[index] = converted;
-        }
-        return {components[0], components[1], components[2], components[3]};
-    }
-
-    DirectX::SimpleMath::Vector4 ReadDirection(
-        const Json& object,
-        const DirectX::SimpleMath::Vector4& defaultValue)
-    {
-        if (!object.contains("direction"))
-            return defaultValue;
-        const nlohmann::json& value = object.at("direction");
-        if (!value.is_array() || value.size() != 3)
-            throw std::runtime_error("Expected three direction values.");
-        double components[3]{};
-        for (std::size_t index = 0; index < 3; ++index)
-        {
-            if (!value[index].is_number())
-                throw std::runtime_error("Expected numeric direction values.");
-            components[index] = value[index].get<double>();
-            if (!std::isfinite(components[index]))
-                throw std::runtime_error("Expected finite direction values.");
-        }
-        const double length = std::hypot(components[0], components[1], components[2]);
-        if (length <= 1.0e-6)
-            throw std::runtime_error("Light direction must not be zero.");
-        return {
-            static_cast<float>(components[0] / length),
-            static_cast<float>(components[1] / length),
-            static_cast<float>(components[2] / length),
-            0.0f};
-    }
-
-    ToonAreaSettings DecodeToonArea(
-        const Json& toon,
-        const char* key,
-        ToonAreaSettings settings,
-        float maxSmoothness)
-    {
-        if (!toon.contains(key))
-        {
-            settings.ShadowSmoothness = std::min(settings.ShadowSmoothness, maxSmoothness);
-            return settings;
-        }
-        const nlohmann::json& area = toon.at(key);
-        if (!area.is_object())
-            throw std::runtime_error(std::string("Toon settings must be an object: ") + key + ".");
-        settings.ShadowColor = ReadColor(area, "shadowColor", settings.ShadowColor);
-        settings.ShadowThreshold = ReadRange(area, "shadowThreshold", settings.ShadowThreshold, 0.0f, 1.0f);
-        settings.ShadowSmoothness = std::min(
-            ReadRange(area, "shadowSmoothness", settings.ShadowSmoothness, 0.0f, 0.5f),
-            maxSmoothness);
-        settings.MinLight = ReadRange(area, "minLight", settings.MinLight, 0.0f, 1.0f);
+        const std::string context = std::string(RenderingSettings::kPath) + ".lucian";
+        const Json& lucian = JsonData::Object(document, "lucian", RenderingSettings::kPath);
+        JsonData::CheckKeys(lucian, {"faceSdfEnabled", "alphaDither"}, true, context);
+        LucianRenderingSettings settings;
+        JsonData::Read(lucian, "faceSdfEnabled", settings.FaceSDFEnabled, context);
+        const std::string ditherContext = context + ".alphaDither";
+        const Json& alphaDither = JsonData::Object(lucian, "alphaDither", context);
+        JsonData::CheckKeys(alphaDither, {"nearFadeEnd", "nearFadeStart", "farFadeStart", "farFadeEnd",
+            "ditherPatternSize"}, true, ditherContext);
+        AlphaDitherParams& dither = settings.AlphaDither;
+        JsonData::Read(alphaDither, "nearFadeEnd", dither.NearFadeEnd, ditherContext);
+        JsonData::Read(alphaDither, "nearFadeStart", dither.NearFadeStart, ditherContext);
+        JsonData::Read(alphaDither, "farFadeStart", dither.FarFadeStart, ditherContext);
+        JsonData::Read(alphaDither, "farFadeEnd", dither.FarFadeEnd, ditherContext);
+        JsonData::Read(alphaDither, "ditherPatternSize", dither.DitherPatternSize, ditherContext);
+        if (dither.NearFadeEnd > 100.0f || dither.NearFadeStart > 100.0f ||
+            dither.FarFadeStart > 1000.0f || dither.FarFadeEnd > 1000.0f)
+            JsonData::Fail(ditherContext, "fade distances are out of range.");
+        if (dither.DitherPatternSize < 1.0f || dither.DitherPatternSize > 32.0f)
+            JsonData::Fail(ditherContext + ".ditherPatternSize", "must be 1 to 32.");
+        if (dither.NearFadeEnd < 0.0f || dither.NearFadeStart < dither.NearFadeEnd ||
+            dither.FarFadeStart < 0.0f || dither.FarFadeEnd < dither.FarFadeStart)
+            JsonData::Fail(ditherContext, "fade distances are invalid.");
         return settings;
     }
 
-    SceneSettingsData DecodeSceneSettings(const Json& document, SceneName sceneName, SceneSettingsData settings = {})
+    // Lucian 以外のモデルは近距離フェードだけを使う。
+    AlphaDitherParams DecodeDefaultAlphaDither(const Json& document)
     {
-        if (!document.is_object())
-            throw std::runtime_error("Rendering settings must be an object.");
-        if (!document.contains("scenes"))
-            return settings;
-        const nlohmann::json& scenes = document.at("scenes");
-        if (!scenes.is_object())
-            throw std::runtime_error("Scene rendering settings must be an object.");
-        const char* name = GetSceneNameText(sceneName);
-        if (!scenes.contains(name))
-            return settings;
-        const nlohmann::json& scene = scenes.at(name);
-        if (!scene.is_object())
-            throw std::runtime_error(std::string("Scene settings must be an object: ") + name + ".");
+        const std::string context = std::string(RenderingSettings::kPath) + ".defaultAlphaDither";
+        const Json& dither = JsonData::Object(document, "defaultAlphaDither", RenderingSettings::kPath);
+        JsonData::CheckKeys(dither, {"nearFadeEnd", "nearFadeStart", "ditherPatternSize"}, true, context);
+        AlphaDitherParams params;
+        JsonData::Read(dither, "nearFadeEnd", params.NearFadeEnd, context);
+        JsonData::Read(dither, "nearFadeStart", params.NearFadeStart, context);
+        JsonData::Read(dither, "ditherPatternSize", params.DitherPatternSize, context);
+        if (params.NearFadeEnd < 0.0f || params.NearFadeStart < params.NearFadeEnd || params.NearFadeStart > 100.0f)
+            JsonData::Fail(context, "near fade distances are invalid.");
+        if (params.DitherPatternSize < 1.0f || params.DitherPatternSize > 32.0f)
+            JsonData::Fail(context + ".ditherPatternSize", "must be 1 to 32.");
+        return params;
+    }
 
-        if (scene.contains("lighting"))
-        {
-            const nlohmann::json& lighting = scene.at("lighting");
-            if (!lighting.is_object())
-                throw std::runtime_error("Scene lighting settings must be an object.");
-            settings.Lighting.Ambient = ReadColor(lighting, "ambient", settings.Lighting.Ambient);
-            settings.Lighting.Diffuse = ReadColor(lighting, "diffuse", settings.Lighting.Diffuse);
-            settings.Lighting.Direction = ReadDirection(lighting, settings.Lighting.Direction);
-        }
-
-        if (scene.contains("toon"))
-        {
-            const nlohmann::json& toon = scene.at("toon");
-            if (!toon.is_object())
-                throw std::runtime_error("Scene Toon settings must be an object.");
-            settings.Toon.BodyToon = DecodeToonArea(toon, "body", settings.Toon.BodyToon, 0.5f);
-            settings.Toon.FaceToon = DecodeToonArea(toon, "face", settings.Toon.FaceToon, 0.001f);
-            settings.Toon.MaskThreshold = ReadRange(toon, "maskThreshold", settings.Toon.MaskThreshold, 0.0f, 1.0f);
-            settings.Toon.MaskSmoothness = ReadRange(toon, "maskSmoothness", settings.Toon.MaskSmoothness, 0.0f, 0.5f);
-            settings.Toon.ShowAreaMask = ReadBool(toon, "showAreaMask", false) ? 1.0f : 0.0f;
-        }
-
-        if (scene.contains("lucian"))
-        {
-            const nlohmann::json& lucian = scene.at("lucian");
-            if (!lucian.is_object())
-                throw std::runtime_error("Lucian rendering settings must be an object.");
-            settings.HasLucianSettings = true;
-            settings.FaceSDFEnabled = ReadBool(lucian, "faceSdfEnabled", settings.FaceSDFEnabled);
-            if (lucian.contains("alphaDither"))
-            {
-                const nlohmann::json& alphaDither = lucian.at("alphaDither");
-                if (!alphaDither.is_object())
-                    throw std::runtime_error("Alpha dither settings must be an object.");
-                settings.AlphaDither.NearFadeEnd = ReadFloat(alphaDither, "nearFadeEnd", settings.AlphaDither.NearFadeEnd);
-                settings.AlphaDither.NearFadeStart = ReadFloat(alphaDither, "nearFadeStart", settings.AlphaDither.NearFadeStart);
-                settings.AlphaDither.FarFadeStart = ReadFloat(alphaDither, "farFadeStart", settings.AlphaDither.FarFadeStart);
-                settings.AlphaDither.FarFadeEnd = ReadFloat(alphaDither, "farFadeEnd", settings.AlphaDither.FarFadeEnd);
-                if (settings.AlphaDither.NearFadeEnd > 100.0f || settings.AlphaDither.NearFadeStart > 100.0f ||
-                    settings.AlphaDither.FarFadeStart > 1000.0f || settings.AlphaDither.FarFadeEnd > 1000.0f)
-                    throw std::runtime_error("Alpha dither fade distances are out of range.");
-                settings.AlphaDither.DitherPatternSize = ReadRange(
-                    alphaDither,
-                    "ditherPatternSize",
-                    settings.AlphaDither.DitherPatternSize,
-                    1.0f,
-                    32.0f);
-                if (settings.AlphaDither.NearFadeEnd < 0.0f ||
-                    settings.AlphaDither.NearFadeStart < settings.AlphaDither.NearFadeEnd ||
-                    settings.AlphaDither.FarFadeStart < 0.0f ||
-                    settings.AlphaDither.FarFadeEnd < settings.AlphaDither.FarFadeStart)
-                    throw std::runtime_error("Alpha dither fade distances are invalid.");
-            }
-        }
-        return settings;
+    // 読み取れる文書だけを返す。壊れた元ファイルは上書きしない。
+    Json LoadDocument()
+    {
+        Json document = JsonData::LoadAsset(RenderingSettings::kPath);
+        CheckDocument(document);
+        DecodeShadow(document);
+        DecodeDefaultAlphaDither(document);
+        DecodeLucian(document);
+        return document;
     }
 
 #if defined(_DEBUG)
-    void EncodeLucian(Json& lucianDocument, const LucianRenderingSettings& settings)
+    void SaveDocument(const Json& document)
     {
-        lucianDocument["faceSdfEnabled"] = settings.FaceSDFEnabled;
-        const AlphaDitherParams& alphaDither = settings.AlphaDither;
-        nlohmann::json& alphaDitherDocument = lucianDocument["alphaDither"];
-        alphaDitherDocument["nearFadeEnd"] = alphaDither.NearFadeEnd;
-        alphaDitherDocument["nearFadeStart"] = alphaDither.NearFadeStart;
-        alphaDitherDocument["farFadeStart"] = alphaDither.FarFadeStart;
-        alphaDitherDocument["farFadeEnd"] = alphaDither.FarFadeEnd;
-        alphaDitherDocument["ditherPatternSize"] = alphaDither.DitherPatternSize;
+        std::string resolved, error;
+        if (!ResourceManager::ResolvePath(RenderingSettings::kPath, resolved, error)) throw std::runtime_error(error);
+        JsonFile::Save(std::filesystem::path(std::u8string(resolved.begin(), resolved.end())), document);
     }
-
 #endif
-
-    SceneSettingsData DecodeLucianSettings(const Json& document, SceneName sceneName)
-    {
-        // 旧ファイルの光源項目に依存せず、キャラクター項目だけを検証する。
-        if (!document.is_object()) throw std::runtime_error("Rendering settings must be an object.");
-        Json characterOnly = Json::object();
-        if (document.contains("scenes"))
-        {
-            const Json& scenes = document.at("scenes");
-            if (!scenes.is_object()) throw std::runtime_error("Scene settings must be an object.");
-            const char* name = GetSceneNameText(sceneName);
-            if (scenes.contains(name))
-            {
-                const Json& scene = scenes.at(name);
-                if (!scene.is_object()) throw std::runtime_error("Scene settings must be an object.");
-                if (scene.contains("lucian")) characterOnly["scenes"][name]["lucian"] = scene.at("lucian");
-            }
-        }
-        return DecodeSceneSettings(characterOnly, sceneName);
-    }
-
-
 }
 
 bool RenderingSettings::Load(ShadowMapPass& shadowPass, Renderer& renderer, std::string& message)
 {
     try
     {
-        const std::filesystem::path path = SettingsPath();
-        if (!std::filesystem::exists(path))
-        {
-            message = "No saved rendering settings; using V1 defaults.";
-            return true;
-        }
-        const ShadowSettings settings = Decode(JsonFile::Load(path));
+        const Json document = LoadDocument();
+        const ShadowSettings settings = DecodeShadow(document);
         if (!shadowPass.SetSettings(renderer, settings))
             throw std::runtime_error("Cannot apply shadow quality; previous resources preserved.");
-        message = "Loaded config/rendering.json";
+        renderer.SetDefaultAlphaDither(DecodeDefaultAlphaDither(document));
+        message = std::string("Loaded ") + kPath;
         return true;
     }
     catch (const std::exception& error)
@@ -311,26 +142,50 @@ bool RenderingSettings::Save(const ShadowMapPass& shadowPass, std::string& messa
 {
     try
     {
-        const std::filesystem::path path = SettingsPath();
-        nlohmann::json document = std::filesystem::exists(path) ? JsonFile::Load(path) : nlohmann::json::object();
-        // 読み取れない元ファイルを上書きしない。他の設定項目も保持する。
-        Decode(document);
-        nlohmann::json& shadow = document["shadow"];
+        Json document = LoadDocument();
+        Json& shadow = document["shadow"];
         const ShadowSettings& settings = shadowPass.GetSettings();
         shadow["enabled"] = settings.Enabled;
         shadow["quality"] = static_cast<int>(settings.Quality);
-        shadow["depthBias"] = settings.DepthBias;
-        shadow["strength"] = settings.Strength;
-        shadow["normalOffsetScale"] = settings.NormalOffsetScale;
-        shadow["ndotlCutoff"] = settings.ForcedShadowNdotLThreshold;
+        shadow["depthBias"] = JsonData::Number(settings.DepthBias);
+        shadow["strength"] = JsonData::Number(settings.Strength);
+        shadow["normalOffsetScale"] = JsonData::Number(settings.NormalOffsetScale);
+        shadow["ndotlCutoff"] = JsonData::Number(settings.ForcedShadowNdotLThreshold);
         shadow["pcfRadius"] = settings.PcfRadius;
-        shadow["maxDistance"] = settings.MaxDistance;
-        shadow["firstSplitFraction"] = settings.FirstSplitFraction;
-        shadow["secondSplitFraction"] = settings.SecondSplitFraction;
-        shadow["cascadeBlendFraction"] = settings.CascadeBlendFraction;
-        shadow["casterMargin"] = settings.CasterMargin;
-        JsonFile::Save(path, document);
-        message = "Saved config/rendering.json";
+        shadow["maxDistance"] = JsonData::Number(settings.MaxDistance);
+        shadow["firstSplitFraction"] = JsonData::Number(settings.FirstSplitFraction);
+        shadow["secondSplitFraction"] = JsonData::Number(settings.SecondSplitFraction);
+        shadow["cascadeBlendFraction"] = JsonData::Number(settings.CascadeBlendFraction);
+        shadow["casterMargin"] = JsonData::Number(settings.CasterMargin);
+        DecodeShadow(document);
+        SaveDocument(document);
+        message = std::string("Saved ") + kPath;
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        message = error.what();
+        return false;
+    }
+}
+
+bool RenderingSettings::SaveLucianSettings(const LucianRenderingSettings& settings, std::string& message)
+{
+    try
+    {
+        Json document = LoadDocument();
+        Json& lucian = document["lucian"];
+        lucian["faceSdfEnabled"] = settings.FaceSDFEnabled;
+        const AlphaDitherParams& dither = settings.AlphaDither;
+        Json& alphaDither = lucian["alphaDither"];
+        alphaDither["nearFadeEnd"] = JsonData::Number(dither.NearFadeEnd);
+        alphaDither["nearFadeStart"] = JsonData::Number(dither.NearFadeStart);
+        alphaDither["farFadeStart"] = JsonData::Number(dither.FarFadeStart);
+        alphaDither["farFadeEnd"] = JsonData::Number(dither.FarFadeEnd);
+        alphaDither["ditherPatternSize"] = JsonData::Number(dither.DitherPatternSize);
+        DecodeLucian(document);
+        SaveDocument(document);
+        message = std::string("Saved Lucian effects: ") + kPath;
         return true;
     }
     catch (const std::exception& error)
@@ -341,23 +196,12 @@ bool RenderingSettings::Save(const ShadowMapPass& shadowPass, std::string& messa
 }
 #endif
 
-bool RenderingSettings::LoadSceneSettings(SceneBase& scene, std::string& message)
+bool RenderingSettings::LoadLucianSettings(LucianRenderingSettings& settings, std::string& message)
 {
     try
     {
-        const std::filesystem::path path = SettingsPath();
-        const nlohmann::json document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
-        SceneSettingsData defaults;
-        defaults.Lighting = scene.GetDirectionalLight();
-        defaults.Toon = scene.GetToonSettings();
-        const SceneSettingsData settings = DecodeSceneSettings(document, scene.GetName(), defaults);
-
-        scene.GetDirectionalLight() = settings.Lighting;
-        scene.GetToonSettings() = settings.Toon;
-
-        message = std::filesystem::exists(path)
-            ? std::string("Loaded ") + GetSceneNameText(scene.GetName()) + " rendering settings."
-            : "No saved scene rendering settings; using defaults.";
+        settings = DecodeLucian(LoadDocument());
+        message = std::string("Loaded Lucian effects: ") + kPath;
         return true;
     }
     catch (const std::exception& error)
@@ -365,57 +209,6 @@ bool RenderingSettings::LoadSceneSettings(SceneBase& scene, std::string& message
         message = error.what();
         return false;
     }
-}
-
-bool RenderingSettings::LoadLucianSettings(SceneName sceneName, LucianRenderingSettings& lucian, std::string& message)
-{
-    try
-    {
-        const std::filesystem::path path = SettingsPath();
-        const nlohmann::json document = std::filesystem::exists(path) ? JsonFile::Load(path) : Json::object();
-        const SceneSettingsData settings = DecodeLucianSettings(document, sceneName);
-        LucianRenderingSettings loaded = DefaultLucianSettings();
-        if (settings.HasLucianSettings)
-        {
-            loaded.FaceSDFEnabled = settings.FaceSDFEnabled;
-            loaded.AlphaDither = settings.AlphaDither;
-        }
-        lucian = loaded;
-        message = std::string("Loaded ") + GetSceneNameText(sceneName) + " Lucian rendering settings.";
-        return true;
-    }
-    catch (const std::exception& error)
-    {
-        message = error.what();
-        return false;
-    }
-}
-
-#if defined(_DEBUG)
-bool RenderingSettings::SaveLucianSettings(SceneName sceneName, const LucianRenderingSettings& lucian, std::string& message)
-{
-    try
-    {
-        const std::filesystem::path path = SettingsPath();
-        nlohmann::json document = (std::filesystem::exists(path)) ? JsonFile::Load(path) : Json::object();
-        DecodeLucianSettings(document, sceneName);
-        EncodeLucian(document["scenes"][GetSceneNameText(sceneName)]["lucian"], lucian);
-        DecodeLucianSettings(document, sceneName);
-        JsonFile::Save(path, document);
-        message = "Saved character effects only: config/rendering.json";
-        return true;
-    }
-    catch (const std::exception& error)
-    {
-        message = error.what();
-        return false;
-    }
-}
-#endif
-
-LucianRenderingSettings RenderingSettings::DefaultLucianSettings()
-{
-    return {LucianCharacter::kDefaultFaceSDFEnabled, LucianCharacter::GetDefaultAlphaDitherParams()};
 }
 
 void RenderingSettings::ApplyLucianSettings(const LucianRenderingSettings& settings, LucianCharacter& lucian)
@@ -424,10 +217,10 @@ void RenderingSettings::ApplyLucianSettings(const LucianRenderingSettings& setti
     lucian.GetAlphaDitherParams() = settings.AlphaDither;
 }
 
-bool RenderingSettings::LoadLucianSettings(SceneName sceneName, LucianCharacter& lucian, std::string& message)
+bool RenderingSettings::LoadLucianSettings(LucianCharacter& lucian, std::string& message)
 {
-    LucianRenderingSettings settings = DefaultLucianSettings();
-    if (!LoadLucianSettings(sceneName, settings, message)) return false;
+    LucianRenderingSettings settings;
+    if (!LoadLucianSettings(settings, message)) return false;
     ApplyLucianSettings(settings, lucian);
     return true;
 }

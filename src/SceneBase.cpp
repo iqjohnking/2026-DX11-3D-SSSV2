@@ -1,15 +1,9 @@
 ﻿#include "SceneBase.h"
 
-#include <Windows.h>
-#include "RenderingSettings.h"
-
+// 光源と Toon は関卡配置の profile から設定する。基底は追加の読み込みを行わない。
 bool SceneBase::Initialize(Game& game, std::string& error)
 {
     (void)game;
     error.clear();
-    std::string message;
-    // 設定が壊れていても既定値と元ファイルを保持する。
-    if (!RenderingSettings::LoadSceneSettings(*this, message))
-        OutputDebugStringA((message + "\n").c_str());
     return true;
 }

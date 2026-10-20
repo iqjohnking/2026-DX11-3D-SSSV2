@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <cstddef>
+#include <limits>
 #include "ColorSpace.h"
 
 // V1 assets/stage/test3d.json の調整値。光源は既存のリニア値をそのまま渡す。
@@ -30,13 +31,14 @@ struct ToonSettings
     float ShowAreaMask = 0.0f;
 };
 
+// 近距離・遠距離の距離フェード。既定値はフェードなし。調整値は assets/settings/rendering.json に置く。
 struct AlphaDitherParams
 {
     float NearFadeEnd = 0.0f;
-    float NearFadeStart = 1.05f;
-    float FarFadeStart = 10.0f;
-    float FarFadeEnd = 10.5f;
-    float DitherPatternSize = 4.0f;
+    float NearFadeStart = 0.0f;
+    float FarFadeStart = (std::numeric_limits<float>::max)();
+    float FarFadeEnd = (std::numeric_limits<float>::max)();
+    float DitherPatternSize = 1.0f;
 };
 
 static_assert(sizeof(DirectionalLightSettings) == 48);

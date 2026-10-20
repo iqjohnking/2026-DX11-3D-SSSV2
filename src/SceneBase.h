@@ -16,7 +16,7 @@ public:
     SceneBase& operator=(const SceneBase&) = delete;
 
     virtual SceneName GetName() const = 0;
-    // 派生 Scene は既定値を用意した後に呼び、保存済みの表示設定を重ねる。
+    // 派生 Scene は自身の配置を読み込む。光源は関卡配置の profile が正式な設定元。
     virtual bool Initialize(Game& game, std::string& error);
     virtual void Update(Game& game, float deltaTime) { (void)game; (void)deltaTime; }
     DirectionalLightSettings& GetDirectionalLight() { return m_DirectionalLight; }

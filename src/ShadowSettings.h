@@ -2,21 +2,22 @@
 
 enum class ShadowQuality { Performance, Standard, High };
 
-// V1 の保存済み調整値。初期化とリセットで同じ値を使用する。
+// 調整値は assets/settings/rendering.json に置く。既定値は影を無効にした安全な下限値。
 struct ShadowSettings
 {
-    bool Enabled = true;
-    ShadowQuality Quality = ShadowQuality::High;
+    bool Enabled = false;
+    ShadowQuality Quality = ShadowQuality::Performance;
     float DepthBias = 0.0f;
-    float Strength = 0.82f;
-    float NormalOffsetScale = 2.0f;
+    float Strength = 0.0f;
+    float NormalOffsetScale = 0.0f;
     // 表面法線と光源方向の内積が閾値未満なら遮蔽する。-1 で無効。
-    float ForcedShadowNdotLThreshold = 0.01f;
-    int PcfRadius = 1;
-    float MaxDistance = 160.0f;
-    float FirstSplitFraction = 0.05f;
-    float SecondSplitFraction = 0.15625f;
-    float CascadeBlendFraction = 0.10f;
-    float CasterMargin = 60.0f;
+    float ForcedShadowNdotLThreshold = -1.0f;
+    int PcfRadius = 0;
+    float MaxDistance = 1.0f;
+    float FirstSplitFraction = 0.001f;
+    float SecondSplitFraction = 0.002f;
+    float CascadeBlendFraction = 0.0f;
+    float CasterMargin = 1.0f;
+
     bool operator==(const ShadowSettings&) const = default;
 };

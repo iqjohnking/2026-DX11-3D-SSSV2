@@ -57,6 +57,8 @@ public:
         const DirectX::SimpleMath::Vector3& up,
         bool enabled);
     void BindAlphaDither(const AlphaDitherParams& params);
+    // Lucian 以外のモデルの近距離フェード。遠距離フェードは使わない。
+    void SetDefaultAlphaDither(const AlphaDitherParams& params) { m_DefaultAlphaDither = params; }
     void BindAlphaDitherWithoutFarFade();
     void SetDepthMode(DepthMode mode);
     void SetBlendMode(BlendMode mode);
@@ -141,6 +143,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_FaceSDFBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_AlphaDitherBuffer;
     std::shared_ptr<const Texture> m_DitherTexture;
+    AlphaDitherParams m_DefaultAlphaDither{};
 #if defined(_DEBUG)
     std::shared_ptr<const Shader> m_NormalDebugStaticShader;
     std::shared_ptr<const Shader> m_NormalDebugSkinnedShader;

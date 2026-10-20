@@ -31,19 +31,15 @@ bool ImGui_ShadowSettings::Draw(ShadowMapPass& shadowPass, Renderer& renderer, s
     changed |= ImGui::SliderFloat("Second split", &settings.SecondSplitFraction, 0.002f, 0.999f);
     changed |= ImGui::SliderFloat("Cascade blend", &settings.CascadeBlendFraction, 0.0f, 0.5f);
     changed |= ImGui::SliderFloat("Caster margin", &settings.CasterMargin, 1.0f, 200.0f);
-    if (ImGui::Button("Reset Shadow Defaults"))
-    {
-        settings = ShadowSettings{};
-        changed = true;
-    }
     if (changed && !shadowPass.SetSettings(renderer, settings))
     {
         message = "Cannot change shadow quality; previous resources preserved.";
         changed = false;
     }
     ImGui::Separator();
-    if (ImGui::Button("Reload rendering settings")) changed |= RenderingSettings::Load(shadowPass, renderer, message);
-    ImGui::TextDisabled("config/rendering.json (next to executable)");
+    // 保存済みの値へ戻す操作も、資料檔の再読込で行う。
+    if (ImGui::Button("Reload saved shadow settings")) changed |= RenderingSettings::Load(shadowPass, renderer, message);
+    ImGui::TextDisabled("%s", RenderingSettings::kPath);
     if (!message.empty()) ImGui::TextWrapped("%s", message.c_str());
     return changed;
 }

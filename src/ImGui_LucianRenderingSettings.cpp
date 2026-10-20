@@ -53,10 +53,16 @@ bool ImGui_LucianRenderingSettings::Draw(LucianRenderingSettings& settings)
     ImGui::TextWrapped("Shared by Lucian instances in GAME. Save in the scene toolbar keeps these settings.");
     bool changed = ImGui::Checkbox("Use Face SDF", &settings.FaceSDFEnabled);
     changed |= DrawAlphaDither(settings.AlphaDither);
-    if (ImGui::Button("Restore effect defaults"))
+    // 保存済みの値へ戻す。読めない場合は編集中の値を保持する。
+    if (ImGui::Button("Reload saved effects"))
     {
-        settings = RenderingSettings::DefaultLucianSettings();
-        changed = true;
+        std::string message;
+        LucianRenderingSettings saved;
+        if (RenderingSettings::LoadLucianSettings(saved, message))
+        {
+            settings = saved;
+            changed = true;
+        }
     }
     return changed;
 }

@@ -21,6 +21,7 @@ struct EditorSelection
 class SceneEditor final
 {
 public:
+    SceneEditor();
     const SceneDefinition& GetDefinition() const { return m_Definition; }
     const std::string& GetSourcePath() const { return m_SourcePath; }
     bool HasDefinition() const { return m_HasDefinition; }
@@ -62,7 +63,7 @@ private:
     SceneDefinition m_Definition;
     EditorSelection m_Selection;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。
-    LucianRenderingSettings m_LucianSettings = RenderingSettings::DefaultLucianSettings();
+    LucianRenderingSettings m_LucianSettings;
     LucianAnimationTransitions m_AnimationSettings;
     std::string m_SourcePath;
     std::string m_SavePath;

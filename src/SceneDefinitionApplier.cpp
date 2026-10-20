@@ -116,7 +116,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
         std::string message;
-        if (!RenderingSettings::LoadLucianSettings(SceneName::GAME, *player, message)) OutputDebugStringA((message + "\n").c_str());
+        if (!RenderingSettings::LoadLucianSettings(*player, message)) OutputDebugStringA((message + "\n").c_str());
         object = player;
         break;
     }
