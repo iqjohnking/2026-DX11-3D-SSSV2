@@ -67,6 +67,9 @@
     <ClCompile Include="src\JsonFile.cpp">
       <Filter>src\File</Filter>
     </ClCompile>
+    <ClCompile Include="src\JsonData.cpp">
+      <Filter>src\File</Filter>
+    </ClCompile>
     <ClCompile Include="src\IniFile.cpp">
       <Filter>src\File</Filter>
     </ClCompile>
@@ -115,6 +118,9 @@
       <Filter>src\Tools\Debug</Filter>
     </ClInclude>
     <ClInclude Include="src\JsonFile.h">
+      <Filter>src\File</Filter>
+    </ClInclude>
+    <ClInclude Include="src\JsonData.h">
       <Filter>src\File</Filter>
     </ClInclude>
     <ClInclude Include="src\IniFile.h">

@@ -1,0 +1,84 @@
+﻿#pragma once
+
+#include <initializer_list>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+#include <nlohmann/json.hpp>
+#include <SimpleMath.h>
+#include "AnimationPlaybackEvent.h"
+
+// 資料檔の値を検証しながら読み取る。失敗時は鍵の位置を含む例外で通知する。
+namespace JsonData
+{
+    // assets/... を ResourceManager で解決して読み込む。
+    nlohmann::json LoadAsset(const std::string& assetPath);
+    void RequireFormatVersion(const nlohmann::json& document, int version, const std::string& context);
+    void RequireObject(const nlohmann::json& value, const std::string& context);
+    const nlohmann::json& Object(const nlohmann::json& parent, const char* key, const std::string& context);
+    // 許可された鍵だけを持つことを確認する。requireAll は全鍵を必須にする。
+    void CheckKeys(
+        const nlohmann::json& object,
+        std::initializer_list<const char*> keys,
+        bool requireAll,
+        const std::string& context);
+
+    void CheckKeys(
+        const nlohmann::json& object,
+        std::span<const char* const> keys,
+        bool requireAll,
+        const std::string& context);
+
+    // 鍵があれば読み取って value を置き換える。鍵がなければ value を変更しない。
+    void Read(const nlohmann::json& object, const char* key, float& value, const std::string& context);
+    void Read(const nlohmann::json& object, const char* key, double& value, const std::string& context);
+    void Read(const nlohmann::json& object, const char* key, int& value, const std::string& context);
+    void Read(const nlohmann::json& object, const char* key, bool& value, const std::string& context);
+    void Read(const nlohmann::json& object, const char* key, std::string& value, const std::string& context);
+    void Read(
+        const nlohmann::json& object,
+        const char* key,
+        DirectX::SimpleMath::Vector3& value,
+        const std::string& context);
+    void Read(
+        const nlohmann::json& object,
+        const char* key,
+        DirectX::SimpleMath::Color& value,
+        const std::string& context);
+
+    // [{"normalizedTime": 0.2, "name": "HitboxOn"}] 形式のイベント一覧。位置はクリップ内の 0～1。
+    void ReadEvents(
+        const nlohmann::json& object,
+        const char* key,
+        std::vector<AnimationEventMarker>& events,
+        const std::string& context);
+
+    [[noreturn]] void Fail(const std::string& context, const std::string& message);
+
+    // float を、読み戻すと同じ値になる最短の十進表記で保存する。
+    nlohmann::json Number(float value);
+
+    // 文字列と列挙値の対応表で読み取る。
+    template <typename T>
+    void ReadEnum(
+        const nlohmann::json& object,
+        const char* key,
+        T& value,
+        std::initializer_list<std::pair<const char*, T>> names,
+        const std::string& context)
+    {
+        if (!object.contains(key)) return;
+        std::string name;
+        Read(object, key, name, context);
+        for (const auto& [text, entry] : names)
+        {
+            if (name == text)
+            {
+                value = entry;
+                return;
+            }
+        }
+        Fail(context + "." + key, "unknown value \"" + name + "\".");
+    }
+}

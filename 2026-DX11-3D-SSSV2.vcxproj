@@ -83,6 +83,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="src\JsonFile.cpp" />
+    <ClCompile Include="src\JsonData.cpp" />
     <ClCompile Include="src\IniFile.cpp" />
     <ClCompile Include="third_party\imgui\imgui.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
@@ -110,6 +111,7 @@
     <ClInclude Include="src\Renderer.h" />
     <ClInclude Include="src\DebugManager.h" />
     <ClInclude Include="src\JsonFile.h" />
+    <ClInclude Include="src\JsonData.h" />
     <ClInclude Include="src\IniFile.h" />
     <ClInclude Include="third_party\imgui\imconfig.h" />
     <ClInclude Include="third_party\imgui\imgui.h" />

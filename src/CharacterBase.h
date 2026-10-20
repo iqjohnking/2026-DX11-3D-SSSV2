@@ -29,6 +29,8 @@ public:
 protected:
     // 最大体力は 1 以上に補正し、初期体力を最大体力に合わせる。
     explicit CharacterBase(int maxHealth, Faction faction = Faction::Neutral);
+    // 資料檔から読んだ最大体力を初期化時に設定し、体力も最大に戻す。
+    void ResetMaxHealth(int maxHealth);
     // 体力が 0 になった時だけ通知する。演出や物件の削除要求は派生側が決める。
     virtual void OnDeath() = 0;
     // 生存中の有効な被弾だけ通知する。硬直や演出が不要なら何もしない。

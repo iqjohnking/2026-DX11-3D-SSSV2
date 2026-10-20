@@ -8,6 +8,12 @@ CharacterBase::CharacterBase(int maxHealth, Faction faction)
 {
 }
 
+void CharacterBase::ResetMaxHealth(int maxHealth)
+{
+    m_MaxHealth = std::max(1, maxHealth);
+    m_Health = m_MaxHealth;
+}
+
 void CharacterBase::TakeDamage(int damage)
 {
     HitInfo hit;
