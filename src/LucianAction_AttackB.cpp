@@ -6,7 +6,7 @@
 
 bool LucianActionController::CanStartAttackB() const
 {
-    return m_State == State::AttackARecovery || (m_State == State::AttackA && IsAttackComboReady());
+    return m_State == State::AttackA && IsAttackComboReady();
 }
 
 void LucianActionController::EnterAttackB(const DirectX::SimpleMath::Vector3& direction)
@@ -28,22 +28,17 @@ void LucianActionController::EnterAttackB(const DirectX::SimpleMath::Vector3& di
     }
 }
 
-// B 本体: C 接続は B の ComboGate を使う。入力なしなら B 収刀へ進む。
+// B の揮刀: C 接続は B の ComboGate を使う。入力なしなら同じ動作の収刀段階へ進む。
 void LucianActionController::UpdateAttackB()
 {
-    if (m_Character.m_Animation.HasFinished())
-        BeginAction(State::AttackBRecovery, DirectX::SimpleMath::Vector3::Zero, false);
+    if (IsPhaseFinished()) EnterRecoveryPhase();
 }
 
+// B の収刀段階: 閃避とジャンプは全区間、通常移動だけ末尾で許可する。
 void LucianActionController::UpdateAttackBRecovery(const Input& input)
 {
     const bool finished = GetActionElapsedSeconds() >= GetActionDurationSeconds();
     const bool moveCancel = !IsMovementLocked() && input.Direction.LengthSquared() > 1.0e-6f;
     if (finished || moveCancel)
         FinishAction();
-}
-
-void LucianActionController::HandleAttackBEvent(const AnimationPlaybackEvent& event)
-{
-    HandleSwordAttackEvent(event, m_Character.m_ActionSettings.AttackB);
 }

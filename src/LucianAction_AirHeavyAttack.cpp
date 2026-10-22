@@ -1,100 +1,68 @@
 ﻿#include "LucianActionController.h"
 
+#include <algorithm>
 #include "LucianCharacter.h"
 
-#include <algorithm>
-
-LucianActionController::Result LucianActionController::TryStartAirHeavyAttack(
-    const DirectX::SimpleMath::Vector3& direction)
+bool LucianActionController::CanStartAirHeavyAttack() const
 {
-    if (m_PendingAction || IsExclusive(m_State) || m_Character.GetMovement().IsGrounded())
-        return Result::Rejected;
-
-    if (!m_Character.m_Animation.PlayStateImmediately(LucianAnimationState::AirHeavyAttack))
-        return Result::Rejected;
-    StartActionExecution(State::AirHeavyAttack, direction);
-    m_AirHeavyAttackAirborneSeconds = 0.0f;
-    return Result::Started;
+    return !IsExclusive(m_State) && !m_Character.GetMovement().IsGrounded();
 }
 
 void LucianActionController::ApplyAirHeavyAttackMovement(const StageCollisionData& collision, float deltaTime)
 {
-    const LucianAirHeavyAttackSettings& settings = m_Character.m_ActionSettings.AirHeavyAttack;
-    const bool grounded = m_Character.GetMovement().IsGrounded();
-    const bool readyToFall = m_AirHeavyAttackAirborneSeconds >= settings.RiseSeconds + settings.HoverSeconds &&
-        m_Character.m_Animation.IsAtHoldTime();
+    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
+    if (!phase) return;
     float verticalVelocity = 0.0f;
-    if (grounded || readyToFall)
-        verticalVelocity = -settings.FallSpeed;
-    else if (deltaTime > 0.0f && settings.RiseSeconds > 0.0f)
+    if (m_Phase == LucianPhase::Fall || m_Phase == LucianPhase::Landing)
+        verticalVelocity = -phase->FallSpeed * phase->Playback.PlaybackSpeed;
+    else if (m_Phase == LucianPhase::Rise && deltaTime > 0.0f && phase->DurationSeconds > 0.0f)
     {
-        // 高さの差分を速度にする。上昇の始点・終点を滑らかにし、幀時間による高さの差を抑える。
-        const auto riseHeightAt = [&settings](float seconds)
+        // 設定時間の差分から速度を求める。倍率を変えても上昇距離は変わらない。
+        const auto heightAt = [phase](float seconds)
         {
-            const float progress = std::clamp(seconds / settings.RiseSeconds, 0.0f, 1.0f);
-            return settings.RiseHeight * progress * progress * (3.0f - 2.0f * progress);
+            const float t = std::clamp(seconds / phase->DurationSeconds, 0.0f, 1.0f);
+            return phase->RiseHeight * t * t * (3.0f - 2.0f * t);
         };
-        verticalVelocity = (riseHeightAt(m_AirHeavyAttackAirborneSeconds + deltaTime) -
-            riseHeightAt(m_AirHeavyAttackAirborneSeconds)) / deltaTime;
+        verticalVelocity = (heightAt(m_PhaseElapsedSeconds) - heightAt(m_PreviousPhaseSeconds)) / deltaTime;
     }
-    if (!grounded) m_AirHeavyAttackAirborneSeconds += deltaTime;
-    m_Character.GetMovement().Update(
-        m_Character.GetTransform(), collision, DirectX::SimpleMath::Vector3::Zero, false, deltaTime,
-        std::nullopt, true, false, verticalVelocity);
+    m_Character.GetMovement().Update(m_Character.GetTransform(), collision, DirectX::SimpleMath::Vector3::Zero,
+        false, deltaTime, std::nullopt, true, false, verticalVelocity);
     if (m_Character.GetMovement().IsGrounded()) m_HasUsedDoubleJump = false;
 }
 
-void LucianActionController::MaintainAirHeavyAttackHitbox()
+// 着地後は移動入力に関係なく戦闘待機へ移る。先行表示もこの終了先を使う。
+LucianAnimationState LucianActionController::GetAirHeavyAttackExitAnimation() const
 {
-    // 再生位置の制限は再生側で行い、動作側は着地まで判定を維持する。
-    if (!m_Character.GetMovement().IsGrounded() && m_Character.m_Animation.IsAtHoldTime())
-    {
-        const LucianActionSettings* settings = GetCurrentAttackSettings();
-        if (!settings) return;
-        m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxCenter, settings->AttackHitboxRadius);
-    }
+    return LucianAnimationState::CombatIdle;
 }
 
 void LucianActionController::UpdateAirHeavyAttack(float deltaTime)
 {
-    const CharacterMovementComponent& movement = m_Character.GetMovement();
-    if (!movement.IsGrounded())
+    (void)deltaTime;
+    // 接地は時刻に優先する。上昇中に地面へ当たった場合も判定を閉じる。
+    if (m_Character.GetMovement().IsGrounded() && m_Phase != LucianPhase::Landing)
     {
-        m_ActionElapsedSeconds = 0.0f;
+        EnterPhase(3);
         return;
     }
-    // 着地した瞬間に判定を消し、同じ姿勢を実時間で保持する。
-    m_Character.m_Sword.DisableAttackHitbox();
-    if (Collider* attack = m_Character.FindCollider(m_Character.m_SwordColliderId)) attack->Enabled = false;
-    if (movement.DidLandThisFrame())
+    if (!IsPhaseFinished()) return;
+    if (m_Phase == LucianPhase::Rise)
     {
-        m_ActionElapsedSeconds = 0.0f;
-        return;
+        EnterPhase(1);
+        if (IsPhaseFinished()) EnterPhase(2);
     }
-    m_ActionElapsedSeconds += deltaTime;
-    const LucianAirHeavyAttackSettings& settings = m_Character.m_ActionSettings.AirHeavyAttack;
-    if (m_ActionElapsedSeconds < settings.LandingHoldSeconds) return;
-    LucianAnimationController& animation = m_Character.m_Animation;
-    AnimationTransitionSettings transition = animation.GetTransitionSettings(
-        animation.GetState(), LucianAnimationState::CombatIdle);
-    // 動作側の着地待機は完了済み。停止中の素材に Exit Time を待たせない。
-    transition.StartMode = AnimationTransitionStartMode::Immediate;
-    transition.BlendSeconds = m_Character.m_AnimationDefinitions.AirHeavyAttack.BlendSeconds;
-    transition.PreserveCurrentPose = true;
-    if (animation.TransitionTo(LucianAnimationState::CombatIdle, transition))
+    else if (m_Phase == LucianPhase::Hover) EnterPhase(2);
+    else if (m_Phase == LucianPhase::Landing)
     {
-        FinishAction();
-        m_State = State::CombatIdle;
+        // 混合方法は AirHeavyAttack → 終了先の転場設定に従う。着地で動作が終わるため、開始は待たない。
+        LucianAnimationController& animation = m_Character.m_Animation;
+        const LucianAnimationState exit = GetAirHeavyAttackExitAnimation();
+        AnimationTransitionSettings transition = animation.GetTransitionSettings(animation.GetState(), exit);
+        transition.StartMode = AnimationTransitionStartMode::Immediate;
+        if (animation.TransitionTo(exit, transition))
+        {
+            FinishAction();
+            m_State = State::CombatIdle;
+        }
     }
-}
-
-void LucianActionController::HandleAirHeavyAttackEvent(const AnimationPlaybackEvent& event)
-{
-    // 着地後は判定を再開しない。振り下ろし後の終了イベントも落下中は使わない。
-    if (m_Character.GetMovement().IsGrounded()) return;
-    if (m_Character.m_Animation.IsAtHoldTime())
-        return;
-    const LucianActionSettings* settings = GetCurrentAttackSettings();
-    if (!settings) return;
-    HandleSwordAttackEvent(event, *settings);
 }

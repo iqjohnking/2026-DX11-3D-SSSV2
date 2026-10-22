@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <string>
 #include <vector>
-#include "AnimationPlaybackEvent.h"
 
 enum class LucianAnimationState : std::size_t
 {
@@ -13,27 +12,34 @@ enum class LucianAnimationState : std::size_t
     Count,
 };
 
-// 素材と表示の定義。利用前に AnimationFile が必須。開始条件・移動・連段は動作側に置く。
-// 調整値は assets/anim/lucian_animations.json の defaults と各状態の差分に置く。
-struct LucianAnimationDefinition
+// 動作がアニメーションへ要求する再生方法。値は動作側（assets/settings/lucian.json の phases[].playback）が持つ。
+struct LucianPlaybackSettings
 {
     bool IsValid() const;
 
-    std::string AnimationFile;
-    bool Loop = false;
-    // 空中重攻撃は通常の攻撃 C の速度に空中倍率を掛けた実効速度を入れる。
+    // 段階の時間と素材の再生を、同じ倍率で進める。
     float PlaybackSpeed = 1.0f;
     // クリップ全体の 0～1。Hold で停止しても動作終了にはしない。
     float StartNormalizedTime = 0.0f;
     float HoldNormalizedTime = 1.0f;
-    // 空中重攻撃では、着地待機後の Combat Idle への混合時間に使う。
-    float BlendSeconds = 0.0f;
+};
+
+// 素材そのものの性質。どの動作が再生しても変わらない値だけを持つ。開始条件・移動・連段は動作側、
+// 混合時間などの転場は assets/anim/lucian_animation_transitions.json に置く。
+// 調整値は assets/anim/lucian_animations.json の defaults と各状態の差分に置く。
+struct LucianAnimationDefinition
+{
+    bool IsValid() const;
+    // ループ素材は途中で止められないため、停止位置を指定する再生方法とは組み合わせられない。
+    bool IsCompatible(const LucianPlaybackSettings& playback) const { return !Loop || playback.HoldNormalizedTime >= 1.0f; }
+
+    std::string AnimationFile;
+    bool Loop = false;
     bool FootIKEnabled = false;
     // 共通 IK 設定に対する下限。0 は範囲を広げない。
     float FootIKSearchDown = 0.0f;
     float FootIKContactRange = 0.0f;
     float ModelYawOffsetDegrees = 0.0f;
-    std::vector<AnimationEventMarker> Events;
 };
 
 // 各動作の素材・表示定義を値で保持する。再生中の状態や読込済み資源は含めない。

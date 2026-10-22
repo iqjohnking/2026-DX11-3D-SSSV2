@@ -13,14 +13,14 @@ using Matrix = DirectX::SimpleMath::Matrix;
 namespace
 {
     // V1 の加速・減速曲線。区間の中点で速度を評価する。
-    float DashSpeedAt(float seconds, const LucianActionSettings& settings)
+    float DashSpeedAt(float seconds, const LucianActionSettings& settings, float duration)
     {
-        const float time = std::clamp(seconds, 0.0f, settings.DurationSeconds);
+        const float time = std::clamp(seconds, 0.0f, duration);
         float t = 1.0f;
         if (settings.AccelerationSeconds > 0.0f && time < settings.AccelerationSeconds)
             t = time / settings.AccelerationSeconds;
-        else if (settings.DecelerationSeconds > 0.0f && time > settings.DurationSeconds - settings.DecelerationSeconds)
-            t = (settings.DurationSeconds - time) / settings.DecelerationSeconds;
+        else if (settings.DecelerationSeconds > 0.0f && time > duration - settings.DecelerationSeconds)
+            t = (duration - time) / settings.DecelerationSeconds;
         return settings.MaxSpeed * t * t * (3.0f - 2.0f * t);
     }
 
@@ -49,19 +49,28 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime)
         return Vector3::Zero;
     }
     const LucianActionSettings& settings = *found;
-    const float start = std::clamp(m_ActionElapsedSeconds, 0.0f, settings.DurationSeconds);
-    const float end = std::clamp(m_ActionElapsedSeconds + deltaTime, 0.0f, settings.DurationSeconds);
+    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
+    if (!phase) return Vector3::Zero;
+    const float duration = phase->DurationSeconds;
+    const float start = std::clamp(m_PreviousPhaseSeconds, 0.0f, duration);
+    const float end = std::clamp(m_PhaseElapsedSeconds, 0.0f, duration);
     // 終了をまたぐフレームは、残りの有効時間を含めた平均速度にする。
     const float activeTimeRatio = (deltaTime > 0.0f) ? (end - start) / deltaTime : 0.0f;
-    const Vector3 velocity = m_DashDirection * DashSpeedAt((start + end) * 0.5f, settings) * activeTimeRatio;
-    m_ActionElapsedSeconds += deltaTime;
+    const Vector3 velocity = m_DashDirection * DashSpeedAt((start + end) * 0.5f, settings, duration) * activeTimeRatio;
     return velocity;
+}
+
+bool LucianActionController::CanContinueDashAsRun(const Input& input) const
+{
+    // 空中で終わった前衝刺も従来どおり接続する。入力無効時は方向が 0 になる。
+    return m_State == State::DashForward && m_DashCanStartRun &&
+        input.Direction.LengthSquared() > 1.0e-6f && !input.Walk;
 }
 
 void LucianActionController::UpdateDashCompletion(const Input& input)
 {
     if (GetActionElapsedSeconds() < GetActionDurationSeconds()) return;
-    if (m_State == State::DashForward && m_DashCanStartRun && input.Direction.LengthSquared() > 1.0e-6f && !input.Walk)
+    if (CanContinueDashAsRun(input))
     {
         m_IsRunning = true;
         m_PreviousRunDirection = m_DashDirection;

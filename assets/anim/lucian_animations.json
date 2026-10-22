@@ -1,17 +1,12 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 2,
     "defaults": {
         "animationFile": "",
         "loop": false,
-        "playbackSpeed": 1.0,
-        "startNormalizedTime": 0.0,
-        "holdNormalizedTime": 1.0,
-        "blendSeconds": 0.15,
         "footIKEnabled": true,
         "footIKSearchDown": 0.0,
         "footIKContactRange": 0.0,
-        "modelYawOffsetDegrees": 0.0,
-        "events": []
+        "modelYawOffsetDegrees": 0.0
     },
     "animations": {
         "Idle": {
@@ -22,27 +17,22 @@
         "CombatIdle": {
             "animationFile": "DX11_Lucian_SF_Sword_Idle_Anim.fbx",
             "loop": true,
-            "blendSeconds": 0.15,
             "footIKContactRange": 0.75
         },
         "Walk": {
             "animationFile": "DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx",
-            "loop": true,
-            "playbackSpeed": 0.6
+            "loop": true
         },
         "Jog": {
             "animationFile": "DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx",
-            "loop": true,
-            "playbackSpeed": 1.2
+            "loop": true
         },
         "Run": {
             "animationFile": "DX11_Lucian_SF_RunFast_Anim.fbx",
-            "loop": true,
-            "playbackSpeed": 1.2
+            "loop": true
         },
         "RunTurn180": {
-            "animationFile": "DX11_Lucian_SF_RunTurnL180_Anim.fbx",
-            "playbackSpeed": 1.5
+            "animationFile": "DX11_Lucian_SF_RunTurnL180_Anim.fbx"
         },
         "DashForward": {
             "animationFile": "DX11_Lucian_SF_DashFoward_Anim.fbx",
@@ -53,32 +43,21 @@
             "modelYawOffsetDegrees": 90.0
         },
         "AttackA": {
-            "animationFile": "DX11_Lucian_SF_Sword_Regular_A_Anim.fbx",
-            "events": [
-                {"normalizedTime": 0.2, "name": "HitboxOn"},
-                {"normalizedTime": 0.65, "name": "HitboxOff"}
-            ]
+            "animationFile": "DX11_Lucian_SF_Sword_Regular_A_Anim.fbx"
         },
         "AttackARecovery": {
             "animationFile": "DX11_Lucian_SF_Sword_Regular_A_Rec_Anim.fbx"
         },
         "AttackB": {
             "animationFile": "DX11_Lucian_SF_Sword_Regular_B_Anim.fbx",
-            "events": [
-                {"normalizedTime": 0.2, "name": "HitboxOn"},
-                {"normalizedTime": 0.65, "name": "HitboxOff"}
-            ]
+            "footIKEnabled": false
         },
         "AttackBRecovery": {
-            "animationFile": "DX11_Lucian_SF_Sword_Regular_B_Rec_Anim.fbx"
+            "animationFile": "DX11_Lucian_SF_Sword_Regular_B_Rec_Anim.fbx",
+            "footIKEnabled": false
         },
         "AttackC": {
-            "animationFile": "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx",
-            "playbackSpeed": 1.2,
-            "events": [
-                {"normalizedTime": 0.2, "name": "HitboxOn"},
-                {"normalizedTime": 0.65, "name": "HitboxOff"}
-            ]
+            "animationFile": "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx"
         },
         "JumpStart": {
             "animationFile": "DX11_Lucian_SF_NinjaJump_Start_Anim.fbx"
@@ -88,28 +67,14 @@
             "loop": true
         },
         "Land": {
-            "animationFile": "DX11_Lucian_SF_NinjaJump_Land_Anim.fbx",
-            "playbackSpeed": 1.5
+            "animationFile": "DX11_Lucian_SF_NinjaJump_Land_Anim.fbx"
         },
         "HeavyAttack": {
-            "animationFile": "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx",
-            "playbackSpeed": 1.2,
-            "events": [
-                {"normalizedTime": 0.2, "name": "HitboxOn"},
-                {"normalizedTime": 0.65, "name": "HitboxOff"}
-            ]
+            "animationFile": "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx"
         },
         "AirHeavyAttack": {
             "animationFile": "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx",
-            "startNormalizedTime": 0.0,
-            "holdNormalizedTime": 0.35,
-            "playbackSpeed": 1.44,
-            "blendSeconds": 0.2,
-            "footIKEnabled": false,
-            "events": [
-                {"normalizedTime": 0.2, "name": "HitboxOn"},
-                {"normalizedTime": 0.65, "name": "HitboxOff"}
-            ]
+            "footIKEnabled": false
         }
     }
 }

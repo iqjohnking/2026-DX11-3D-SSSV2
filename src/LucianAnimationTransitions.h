@@ -54,34 +54,39 @@ LucianActionSettings.h を参照する。この設定だけで動作の許可条
 
 enum class AnimationTransitionStartMode { Immediate, AfterExitTime, EarlyExitTime };
 
-// 動作の許可とは分離した、アニメーション A → B の表示設定。
+// 動作の許可とは分離した、アニメーション A → B の表示設定。値は資料檔が持ち、ここは中性値だけを置く。
 struct AnimationTransitionSettings
 {
     AnimationTransitionStartMode StartMode = AnimationTransitionStartMode::Immediate;
     float ExitTimeStart = 0.0f;
-    float BlendSeconds = 0.15f;
+    float BlendSeconds = 0.0f;
     float TargetStartNormalizedTime = 0.0f;
     Animator::BlendCurve Curve = Animator::BlendCurve::Linear;
     bool PreserveCurrentPose = false;
 };
 
-// 編集した組み合わせだけを保持する。未設定の組み合わせは動作側の既定値を使う。
+// 全組み合わせの既定値と、既定値と異なる組み合わせを保持する。
+// 既定値の TargetStartNormalizedTime は使わず、目標の開始位置は動作側の再生範囲に従う。
 class LucianAnimationTransitions final
 {
 public:
     using State = LucianAnimationState;
     static constexpr const char* kDefaultPath = "assets/anim/lucian_animation_transitions.json";
+    const AnimationTransitionSettings& GetDefaults() const { return m_Defaults; }
+    bool SetDefaults(const AnimationTransitionSettings& settings);
     std::optional<AnimationTransitionSettings> Find(State from, State to) const;
     bool Set(State from, State to, const AnimationTransitionSettings& settings);
     void Reset(State from, State to) { m_Overrides.erase({from, to}); }
     void ResetAll() { m_Overrides.clear(); }
-    bool Load(const std::string& path, std::string& error);
+    // 資料檔の全項目を検証してから置き換える。失敗時は現在の設定を保持する。
+    bool Load(const std::string& assetPath, std::string& error);
 #if defined(_DEBUG)
-    bool Save(const std::string& path, std::string& error) const;
+    bool Save(const std::string& assetPath, std::string& error) const;
 #endif
     static bool IsValid(const AnimationTransitionSettings& settings);
     static const char* GetStateName(State state);
 
 private:
+    AnimationTransitionSettings m_Defaults;
     std::map<std::pair<State, State>, AnimationTransitionSettings> m_Overrides;
 };

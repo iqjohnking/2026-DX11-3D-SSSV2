@@ -41,17 +41,18 @@ void LucianActionController::ApplyMovement(
         groundSpeed.MaxSpeed;
     const LucianAnimationController::RootMotionDelta rootMotion = m_Character.m_Animation.ConsumeRootMotionDelta();
     // 崖の制限は正式な動作設定から決める。表示中のアニメーションは参照しない。
-    const LucianActionSettings* actionSettings = m_Character.m_ActionSettings.Find(m_State);
-    bool allowLedgeFall = !actionSettings || actionSettings->AllowLedgeFall;
+    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
+    bool allowLedgeFall = phase && phase->AllowLedgeFall;
     // 動作は水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
     Vector3 velocity = Vector3::Zero;
     if (m_State == State::RunTurn180) velocity = UpdateRunTurnVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
     else if (IsDash(m_State)) velocity = UpdateDashVelocity(deltaTime);
-    else if (IsAttack(m_State)) velocity = UpdateAttackVelocity(attackMoveSpeed, deltaTime);
+    else if (IsInAttackSwing()) velocity = UpdateAttackVelocity(attackMoveSpeed, deltaTime);
     else if (!locomotionInput.MovementLocked && locomotionInput.Moving)
     {
         railAlignRequested = true;
-        allowLedgeFall = groundSpeed.AllowLedgeFall;
+        const LucianActionPhaseSettings* groundPhase = groundSpeed.FindPhase(LucianPhase::Main);
+        allowLedgeFall = groundPhase && groundPhase->AllowLedgeFall;
         Vector3 direction = locomotionInput.Direction;
         direction.y = 0.0f;
         direction.Normalize();
@@ -101,7 +102,7 @@ void LucianActionController::ApplyMovement(
     if (movement.DidJumpThisFrame())
         m_BufferedAction.reset();
     else if (m_BufferedAction && m_BufferedAction->Target == State::JumpStart &&
-        movement.IsGrounded() && !locomotionInput.MovementLocked)
+        !IsExclusive(m_State) && CanStartGroundJump())
     {
         // 着地したフレームで初速だけ適用する。deltaTime を二度進めない。
         movement.Update(m_Character.GetTransform(), stageCollision, movement.GetVelocity(), true, 0.0f);
@@ -110,7 +111,7 @@ void LucianActionController::ApplyMovement(
 
 }
 
-void LucianActionController::UpdateLocomotionState(float deltaTime, const MovementInput& locomotionInput)
+bool LucianActionController::UpdateLocomotionState(float deltaTime, const MovementInput& locomotionInput)
 {
     CharacterMovementComponent& movement = m_Character.GetMovement();
 
@@ -120,23 +121,25 @@ void LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         if (m_State == State::AirHeavyAttack)
         {
             UpdateAirHeavyAttack(deltaTime);
-            return;
+            return false;
         }
         else
         {
-            if (movement.IsGrounded()) return;
+            if (movement.IsGrounded()) return false;
             FinishAction();
         }
     }
+    // 空中ジャンプも DidJumpThisFrame を立てる。二段ジャンプは TryStart で開始済みなので、地上ジャンプとして再開しない。
+    const bool groundJumpStarted = movement.DidJumpThisFrame() && !movement.DidDoubleJumpThisFrame();
     const Animation current = m_Character.m_Animation.GetState();
     const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
     Animation next = (!locomotionInput.Moving) ? idle : locomotionInput.Walk ? Animation::Walk :
         locomotionInput.Run ? Animation::Run : Animation::Jog;
     if (movement.DidJumpThisFrame()) next = Animation::JumpStart;
     else if (!movement.IsGrounded())
-        next = (current == Animation::JumpStart && !m_Character.m_Animation.HasFinished()) ? Animation::JumpStart : Animation::AirIdle;
+        next = (current == Animation::JumpStart && !IsPhaseFinished()) ? Animation::JumpStart : Animation::AirIdle;
     else if (movement.DidLandThisFrame()) next = Animation::Land;
-    else if (!locomotionInput.Moving && current == Animation::Land && !m_Character.m_Animation.HasFinished()) next = Animation::Land;
+    else if (!locomotionInput.Moving && current == Animation::Land && !IsPhaseFinished()) next = Animation::Land;
     // 戦闘待機を連続して再生した時間だけを数え、走行・空中・着地中は収刀しない。
     if (next == Animation::CombatIdle)
     {
@@ -149,8 +152,37 @@ void LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     }
     else
         m_CombatIdleSeconds = 0.0f;
-    const bool animationStarted = m_Character.m_Animation.TransitionTo(next);
-    if (next == Animation::Run && locomotionInput.Moving && movement.IsGrounded())
+    const LucianPlaybackSettings* playback = m_Character.m_ActionSettings.FindPlayback(next);
+    if (next == Animation::JumpStart && m_State == State::DoubleJump && !groundJumpStarted)
+    {
+        const LucianActionPhaseSettings* phase = m_Character.m_ActionSettings.DoubleJump.FindPhase(LucianPhase::Main);
+        if (phase) playback = &phase->Playback;
+    }
+    if (playback) m_Character.m_Playbacks[static_cast<std::size_t>(next)] = *playback;
+    bool animationStarted = false;
+    if (groundJumpStarted)
+    {
+        // 着地直後の再跳躍も別の動作。同じ素材でも、二段ジャンプの時間と設定を引き継がない。
+        if (current == next)
+            animationStarted = m_Character.m_Animation.PlayStateImmediately(next);
+        else
+        {
+            AnimationTransitionSettings transition = m_Character.m_Animation.GetTransitionSettings(current, next);
+            // 物理側では跳躍済みなので、表示の Exit Time でもう一度待たない。
+            transition.StartMode = AnimationTransitionStartMode::Immediate;
+            animationStarted = m_Character.m_Animation.TransitionTo(next, transition);
+        }
+    }
+    else animationStarted = m_Character.m_Animation.TransitionTo(next);
+    if (animationStarted && (current != next || groundJumpStarted))
+    {
+        m_Phase = ActionPhase::Main;
+        m_PhaseElapsedSeconds = 0.0f;
+        m_PreviousPhaseSeconds = 0.0f;
+    }
+    // 動作終了時の切替では今回の移動方向がまだない。閃避から引き継いだ走行方向を保持する。
+    if (next == Animation::Run && locomotionInput.Moving && movement.IsGrounded() &&
+        m_PreviousMoveDirection.LengthSquared() > 1.0e-6f)
     {
         m_PreviousRunDirection = m_PreviousMoveDirection;
         m_PreviousRunDirection.Normalize();
@@ -158,9 +190,12 @@ void LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     }
     else if (!movement.IsGrounded()) m_RunDirectionMemorySeconds = 0.0f;
     // 待機と移動・ジャンプを記録する。CombatIdle は移動を妨げない。
-    const bool playingDoubleJump = m_State == State::DoubleJump && next == Animation::JumpStart;
+    const bool playingDoubleJump = m_State == State::DoubleJump && next == Animation::JumpStart && !groundJumpStarted;
     if (animationStarted && !playingDoubleJump)
         m_State = (next == Animation::JumpStart) ? State::JumpStart : (next == Animation::AirIdle) ?
             State::Airborne : (next == Animation::Land) ? State::Landing : (next == Animation::CombatIdle) ?
             State::CombatIdle : State::Locomotion;
+    const bool started = animationStarted && (current != next || groundJumpStarted);
+    if (started) BeginActionEvents(true);
+    return started;
 }

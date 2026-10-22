@@ -1,9 +1,12 @@
 ﻿#pragma once
 
+#include <cstdint>
 #include <optional>
+#include <vector>
 #include <SimpleMath.h>
+#include "ActionHint.h"
 #include "LucianActionSettings.h"
-#include "AnimationPlaybackEvent.h"
+#include <span>
 
 class LucianCharacter;
 struct StageCollisionData;
@@ -21,15 +24,29 @@ public:
         bool Run = false;
         bool DashPressed = false;
         bool JumpPressed = false;
-        bool JumpHeld = false;
         bool AttackPressed = false;
         bool HeavyAttackPressed = false;
-        bool HeavyAttackReleased = false;
-        bool PodReleasePressed = false;
     };
+
+    // 当フレームに通過した動作イベント。閃避も同じ通知経路を使う。
+    struct Event
+    {
+        State Action;
+        LucianPhase Phase;
+        std::string Name;
+    };
+    void BeginFrame() { m_TriggeredEvents.clear(); }
+    std::span<const Event> GetTriggeredEvents() const { return m_TriggeredEvents; }
 
     explicit LucianActionController(LucianCharacter& character) : m_Character(character) {}
     State GetState() const { return m_State; }
+    // 正式開始ごとに変わる番号。段階の切替では変わらないため、命中の重複除外に使う。
+    std::uint64_t GetActionInstanceId() const { return m_ActionInstanceId; }
+    // 不定長の動作は nullopt。段階が切り替わっても進度を巻き戻さない。
+    std::optional<float> GetActionProgress() const;
+    std::optional<float> GetTotalActionSeconds() const;
+    // 操作判定を読むだけで、入力・時間・回数を消費しない。outHints は毎回作り直す。
+    void GetActionHints(const Input& input, std::vector<ActionHint>& outHints) const;
 
     // 毎フレームの入力と更新。並行操作は両者の間で実行する。
     void HandleInput(const Input& input, float deltaTime);
@@ -42,33 +59,37 @@ public:
     void ClearBufferedInput();
     void ResetCombatIdleTime() { m_CombatIdleSeconds = 0.0f; }
 
-    // 死亡と正式なアニメーションイベントの通知。
+    // 強制中断（被弾動作を伴う攻撃と死亡）。
+    void OnKnockback();
     void OnDeath();
-    void OnAnimationEvent(const AnimationPlaybackEvent& event);
 
 private:
     static bool IsDash(State state) { return state == State::DashForward || state == State::DashBackward; }
-    static bool IsRecovery(State state) { return state == State::AttackARecovery || state == State::AttackBRecovery; }
     static bool IsHeavyAttack(State state) { return state == State::HeavyAttack || state == State::AirHeavyAttack; }
+    // 空中で始まり、接地で段階が進む動作。地上動作の「空中へ出たら終える」規則を受けない。
+    static bool IsAirAction(State state) { return state == State::AirHeavyAttack; }
     static bool IsAttack(State state) { return state == State::AttackA || state == State::AttackB || state == State::AttackC || IsHeavyAttack(state); }
-    static bool IsExclusive(State state) { return IsDash(state) || IsRecovery(state) || IsAttack(state) || state == State::RunTurn180; }
-    enum class StartPriority { Completion, Attack, Turn, Dodge };
-    static StartPriority GetStartPriority(State state);
-    enum class BufferPriority { Jump, Attack, Dodge };
+    static bool IsExclusive(State state) { return IsDash(state) || IsAttack(state) || state == State::RunTurn180; }
+    // 動作の中の段階。A／B は揮刀と収刀、空中重攻撃は上昇・待機・落下・着地。
+    using ActionPhase = LucianPhase;
+    bool IsInRecovery() const { return m_Phase == ActionPhase::Recovery; }
+    // 攻撃判定・前進・旋回の対象。連段受付は収刀中も全体進度で判定する。
+    bool IsInAttackSwing() const { return IsAttack(m_State) && !IsInRecovery(); }
+    // 先行入力は一つだけ。受付条件を満たす後の入力が、前の入力を方向と有効時間ごと置き換える。
     struct BufferedAction
     {
         State Target;
         DirectX::SimpleMath::Vector3 Direction;
-        // nullopt は連段接続まで保持する入力。秒数では失効させない。
-        std::optional<float> RemainingSeconds;
-        BufferPriority Priority;
+        // 実時間の有効期限。アニメーションの速度とは独立。
+        float RemainingSeconds = 0.0f;
     };
     struct PendingAction
     {
         State Source;
         State Target;
         DirectX::SimpleMath::Vector3 Direction;
-        bool RequiresInput;
+        // 待っている間に元の段階が変わったら、待つ理由がなくなる。
+        ActionPhase SourcePhase = ActionPhase::Main;
     };
     struct MovementInput
     {
@@ -80,24 +101,56 @@ private:
         bool JumpRequested;
     };
 
-    // 動作の開始・終了・表示切替。
-    bool CanTransition(State target, const DirectX::SimpleMath::Vector3& direction, bool buffered = false) const;
-    bool BeginAction(State action, const DirectX::SimpleMath::Vector3& direction, bool requiresInput = true);
+    // 開始条件の判定。実際の要求と操作提示の両方から呼び、状態を変更しない。
+    bool CanHandleActionInput(const DirectX::SimpleMath::Vector3& direction) const;
+    bool CanStartGroundJump() const;
+    bool CanStartAction(State action, const DirectX::SimpleMath::Vector3& direction) const;
+    bool CanTransition(State target, const DirectX::SimpleMath::Vector3& direction) const;
+    bool CanBeginAction(State action) const;
+    std::optional<float> GetCancelDelaySeconds(State target) const;
+    std::optional<float> GetCancelWindowDelaySeconds(const LucianActionCancelWindowSettings& window) const;
+    std::optional<State> GetAttackInputTarget(const DirectX::SimpleMath::Vector3& direction) const;
+    std::optional<State> ResolveAttackTarget() const;
+
+    // 動作の開始。
+    bool BeginAction(State action, const DirectX::SimpleMath::Vector3& direction);
     void StartActionExecution(State action, const DirectX::SimpleMath::Vector3& direction);
+    bool EnterRecoveryPhase();
+    bool EnterPhase(std::size_t index);
+    bool IsPhaseFinished() const;
+    bool RequestInputAction(State target, const DirectX::SimpleMath::Vector3& direction);
+    std::optional<float> GetInputDelaySeconds(State target) const;
+    bool CanOfferInput(State target, const DirectX::SimpleMath::Vector3& direction) const;
+    const LucianActionSettings* GetCurrentSettings() const;
+    const LucianActionPhaseSettings* GetCurrentPhaseSettings() const;
+    LucianAnimationState GetActionAnimation(State action) const;
+    float GetPhaseDurationSeconds(const LucianActionPhaseSettings& phase) const;
+    std::optional<float> GetEventPhaseSeconds(const LucianActionEventDefinition& event) const;
+    void BeginActionEvents(bool firstPhase);
+    void DispatchActionEvents(float previousPhaseSeconds);
+    void EmitActionEvent(const std::string& name);
+    void ApplyActionEvent(const std::string& name);
+
+    // 先行入力と開始待ち。
+    bool QueueBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction);
+    std::optional<BufferedAction> MakeBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction) const;
+    bool TryConsumeBufferedAction();
+    void UpdatePendingAction();
+    void CancelPendingAction();
+
+    MovementInput MakeMovementInput(const Input& input) const;
+
+    // 動作の終了と次の表示。ExitCurrentAction の実装は LucianAction_AnimationEvents.cpp に置く。
     void UpdateCompletion(const Input& input);
     void FinishAction();
     void ExitCurrentAction();
     void UpdateEarlyTransition(const Input& input);
-
-    // 先行入力と開始待ち。
-    void QueueBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction);
-    bool TryConsumeBufferedAction();
-    void UpdatePendingAction();
-    void CancelPendingAction();
-    std::optional<State> ResolveAttackTarget() const;
+    LucianAnimationState GetActionExitAnimation(LucianAnimationState ground) const;
 
     // 状態と時間の問い合わせ。
     const LucianActionSettings* GetCurrentAttackSettings() const;
+
+    LucianAnimationState GetCurrentAnimation() const;
     bool IsAttackComboReady() const;
     bool IsMovementLocked() const;
     float GetActionElapsedSeconds() const;
@@ -109,7 +162,7 @@ private:
         const StageCollisionData& collision,
         const MovementInput& input,
         float attackMoveSpeed);
-    void UpdateLocomotionState(float deltaTime, const MovementInput& input);
+    bool UpdateLocomotionState(float deltaTime, const MovementInput& input);
     bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
     DirectX::SimpleMath::Vector3 UpdateRunTurnVelocity(
         const DirectX::SimpleMath::Vector3& translation,
@@ -118,44 +171,43 @@ private:
     void UpdateRunTurnCompletion();
     void EnterDash(const DirectX::SimpleMath::Vector3& direction);
     DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime);
+    bool CanContinueDashAsRun(const Input& input) const;
     void UpdateDashCompletion(const Input& input);
 
     // 攻撃と判定イベント。実装は動作別 cpp に置く。
     bool CanStartAttackA() const;
     bool CanStartAttackB() const;
     bool CanStartAttackC() const;
+    bool CanStartHeavyAttack() const;
+    bool CanStartAirHeavyAttack() const;
     void EnterAttackA();
     void EnterAttackB(const DirectX::SimpleMath::Vector3& direction);
     void EnterSwordAttack(const DirectX::SimpleMath::Vector3& direction);
-    Result TryStartHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
-    Result TryStartAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateHeavyAttack();
     void UpdateAirHeavyAttack(float deltaTime);
+    LucianAnimationState GetAirHeavyAttackExitAnimation() const;
     void ApplyAirHeavyAttackMovement(const StageCollisionData& collision, float deltaTime);
-    void MaintainAirHeavyAttackHitbox();
     DirectX::SimpleMath::Vector3 UpdateAttackVelocity(float speed, float deltaTime);
     void UpdateAttackA();
     void UpdateAttackARecovery(const Input& input);
     void UpdateAttackB();
     void UpdateAttackBRecovery(const Input& input);
     void UpdateAttackC();
-    void HandleAttackAEvent(const AnimationPlaybackEvent& event);
-    void HandleAttackBEvent(const AnimationPlaybackEvent& event);
-    void HandleAttackCEvent(const AnimationPlaybackEvent& event);
-    void HandleHeavyAttackEvent(const AnimationPlaybackEvent& event);
-    void HandleAirHeavyAttackEvent(const AnimationPlaybackEvent& event);
-    void HandleSwordAttackEvent(const AnimationPlaybackEvent& event, const LucianActionSettings& settings);
     void RestoreAttackHitboxWindow();
 
     // キャラクターと同じ寿命のメンバー。資源・物理・装備の所有権は移さない。
     LucianCharacter& m_Character;
     State m_State = State::Locomotion;
+    ActionPhase m_Phase = ActionPhase::Main;
+    std::uint64_t m_ActionInstanceId = 0;
     std::optional<BufferedAction> m_BufferedAction;
     std::optional<PendingAction> m_PendingAction;
-    AnimationPlaybackId m_ActionPlaybackId = 0;
+    std::vector<Event> m_TriggeredEvents;
     float m_CombatIdleSeconds = 0.0f;
-    float m_ActionElapsedSeconds = 0.0f;
-    float m_AirHeavyAttackAirborneSeconds = 0.0f;
+    // 段階時間は速度 1 の秒数。更新時だけ PlaybackSpeed を掛け、移動では二重に掛けない。
+    float m_PhaseElapsedSeconds = 0.0f;
+    float m_PreviousPhaseSeconds = 0.0f;
+    bool m_GroundJumpRequested = false;
     DirectX::SimpleMath::Vector3 m_DashDirection{};
     // Run 意図は動作とは独立。停止・Walk・攻撃開始で解除する。
     bool m_IsRunning = false;

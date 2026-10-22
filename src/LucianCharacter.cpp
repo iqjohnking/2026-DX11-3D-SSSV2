@@ -1,4 +1,6 @@
 ﻿#include "LucianCharacter.h"
+#include "SkinnedModel.h"
+#include "Shader.h"
 
 #include "ResourceManager.h"
 #include "Renderer.h"
@@ -16,7 +18,6 @@ namespace
     constexpr const char* kModelPath = "assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_1011.fbx";
     // 現素材で Dress ウェイトを持つスカート。インポート後の並び順には依存しない。
     constexpr const char* kSkirtMeshName = "Cube.003";
-    constexpr const char* kAreaMaskPath = "assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
 
 }
@@ -26,7 +27,6 @@ namespace
 LucianCharacter::LucianCharacter(ObjectManager& objects, CollisionSystem& collision)
     : PlayableCharacterBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this)
 {
-    m_Appearance.Outline.Enabled = true;
 }
 
 void LucianCharacter::SetSkirtPhysicsEnabled(bool enabled)
@@ -57,8 +57,6 @@ bool LucianCharacter::Initialize(std::string& error)
     if (!model) return false;
     std::shared_ptr<const Shader> shader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true);
     if (!shader || !m_SkinningPalette.Initialize(error)) return false;
-    std::shared_ptr<const Texture> areaMask = resources->LoadTexture(kAreaMaskPath, error, TextureSamplingMode::Raw);
-    if (!areaMask) return false;
     std::shared_ptr<const Texture> faceSDF = resources->LoadTexture(kFaceSDFPath, error, TextureSamplingMode::Raw);
     if (!faceSDF) return false;
     const int headNode = model->GetSkeleton().FindNodeIndex("Head");
@@ -69,7 +67,6 @@ bool LucianCharacter::Initialize(std::string& error)
     }
     m_Model = std::move(model);
     m_Shader = std::move(shader);
-    m_AreaMaskTexture = std::move(areaMask);
     m_FaceSDFTexture = std::move(faceSDF);
     m_HeadNodeIndex = headNode;
     const std::vector<SkinnedMeshData>& meshes = m_Model->GetMeshes();
@@ -95,7 +92,7 @@ bool LucianCharacter::Initialize(std::string& error)
             return false;
         }
     }
-    if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, data.FootIK, error)) return false;
+    if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, m_Playbacks, data.FootIK, error)) return false;
     if (!m_Sword.Initialize(m_Model->GetSkeleton(), data.Sword, error) || !m_Drone.Initialize(data.Drone, error)) return false;
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
     const StageCollisionData stageCollision = m_Collision.CollectStageCollision();
@@ -143,10 +140,10 @@ void LucianCharacter::Update(float deltaTime)
     UpdateHitReaction(deltaTime);
     UpdateAreaMovementInput(deltaTime);
     m_Sword.BeginFrame();
+    m_ActionController.BeginFrame();
     const StageCollisionData collision = m_Collision.CollectStageCollision();
     if (m_Animation.IsPreviewing())
     {
-        m_Animation.BeginFrame();
         m_Animation.Update(deltaTime);
     }
     else
@@ -160,7 +157,6 @@ void LucianCharacter::Update(float deltaTime)
     if (Collider* body = FindCollider(m_BodyColliderId)) body->capsule = GetMovement().GetCapsule();
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision);
     UpdateSkirtCloth(deltaTime);
-    UpdateAnimationEvents();
     UpdateWeapons(deltaTime);
     UpdateSwordCollider();
     m_Drone.UpdateShooting(m_Objects, deltaTime);
@@ -189,8 +185,19 @@ void LucianCharacter::UpdateSkirtCloth(float deltaTime)
 
 bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actions)
 {
-    if (!actions.IsValid()) return false;
+    if (!actions.IsValid() || !actions.IsCompatible(m_AnimationDefinitions)) return false;
+    // 動作の再生方法は、素材の性質（ループなど）と矛盾してはいけない。
+    for (std::size_t index = 0; index < LucianAnimationController::kStateCount; ++index)
+    {
+        const auto state = static_cast<LucianAnimationState>(index);
+        const LucianPlaybackSettings* playback = actions.FindPlayback(state);
+        const LucianAnimationDefinition* animation = m_AnimationDefinitions.Find(state);
+        if (!playback || (animation && !animation->IsCompatible(*playback))) return false;
+    }
     m_ActionSettings = actions;
+    for (std::size_t index = 0; index < LucianAnimationController::kStateCount; ++index)
+        m_Playbacks[index] = *m_ActionSettings.FindPlayback(static_cast<LucianAnimationState>(index));
+    m_Animation.RefreshPlaybackSettings();
     // 重力は Movement の設定を維持し、ジャンプ初速だけを動作設定から渡す。
     CharacterMovementComponent::Settings movementSettings = GetMovement().GetSettings();
     movementSettings.JumpVelocity = m_ActionSettings.JumpStart.JumpVelocity;
@@ -200,13 +207,14 @@ bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actions)
 
 bool LucianCharacter::SetAnimationDefinitions(const LucianAnimationDefinitionSet& animations)
 {
+    if (!m_ActionSettings.IsCompatible(animations)) return false;
     for (std::size_t index = 0; index < LucianAnimationController::kStateCount; ++index)
     {
         const auto state = static_cast<LucianAnimationState>(index);
         const LucianAnimationDefinition* found = animations.Find(state);
         if (!found) return false;
         const LucianAnimationDefinition& settings = *found;
-        if (!settings.IsValid()) return false;
+        if (!settings.IsValid() || !settings.IsCompatible(m_Playbacks[index])) return false;
         const LucianAnimationDefinition* current = m_AnimationDefinitions.Find(state);
         if (m_Animation.HasState(state) && (!current || settings.AnimationFile != current->AnimationFile))
             return false;
@@ -221,6 +229,11 @@ void LucianCharacter::SetMode(Mode mode)
 {
     m_Mode = mode;
     m_ActionController.ResetCombatIdleTime();
+}
+
+void LucianCharacter::GetActionHints(std::vector<ActionHint>& outHints) const
+{
+    m_ActionController.GetActionHints(ReadActionInput(), outHints);
 }
 
 LucianCharacter::ActionResult LucianCharacter::TryStartAction(ActionState action, const DirectX::SimpleMath::Vector3& direction)
@@ -256,16 +269,14 @@ LucianActionController::Input LucianCharacter::ReadActionInput() const
     LucianActionController::Input result;
     if (!IsInputEnabled()) return result;
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+    if (!input) return result;
     result.Direction = GetMoveDirection();
     result.Walk = input->IsDown(InputAction::Walk);
     result.Run = input->IsDown(InputAction::Dash);
     result.DashPressed = input->IsPressed(InputAction::Dash);
     result.JumpPressed = input->IsPressed(InputAction::Jump);
-    result.JumpHeld = input->IsDown(InputAction::Jump);
     result.AttackPressed = input->IsPressed(InputAction::LightAttack);
     result.HeavyAttackPressed = input->IsPressed(InputAction::HeavyAttack);
-    result.HeavyAttackReleased = input->IsReleased(InputAction::HeavyAttack);
-    result.PodReleasePressed = input->IsPressed(InputAction::PodRelease);
     return result;
 }
 
@@ -325,15 +336,7 @@ void LucianCharacter::UpdateSelfDestructInput(bool held, bool released, float de
     // 未実装。長押し成立時に TryStartAction(SelfDestruct) を一度だけ要求する。
 }
 
-// ===== アニメーションイベント・装備・当たり判定の同期 =====
-void LucianCharacter::UpdateAnimationEvents()
-{
-    for (const AnimationPlaybackEvent& event : m_Animation.GetTriggeredEvents())
-    {
-        m_ActionController.OnAnimationEvent(event);
-    }
-}
-
+// ===== 装備・当たり判定の同期 =====
 void LucianCharacter::UpdateSwordCollider()
 {
     CollisionBoundingSphere sphere;
@@ -369,10 +372,11 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
     if (m_Animation.IsPreviewing()) return;
     auto* character = dynamic_cast<CharacterBase*>(&other);
     if (!character || !character->IsAlive() || !IsEnemyOf(*character)) return;
-    const AnimationPlaybackId playbackId = m_Animation.GetPlaybackId();
-    if (m_MeleePlaybackId != playbackId)
+    // 段階の切替で素材を再開しても、同じ動作の中では同じ相手に一度だけ命中させる。
+    const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
+    if (m_MeleeActionId != actionId)
     {
-        m_MeleePlaybackId = playbackId;
+        m_MeleeActionId = actionId;
         m_MeleeHitObjects.clear();
     }
     if (std::find(m_MeleeHitObjects.begin(), m_MeleeHitObjects.end(), other.GetId()) != m_MeleeHitObjects.end())
@@ -428,7 +432,7 @@ void LucianCharacter::Draw()
     // V1 と同じく、髪や服の両面を描画する。後続物件には既定の Cull を戻す。
     renderer->SetCullMode(D3D11_CULL_NONE);
     m_Shader->SetGpu();
-    renderer->BindToonForDraw(m_AreaMaskTexture.get());
+    renderer->BindToonForDraw();
     renderer->BindAlphaDither(m_AlphaDitherParams);
     if (m_FaceSDFEnabled)
         BindFaceSDF();
@@ -436,7 +440,7 @@ void LucianCharacter::Draw()
     const MeshRenderer* skirtMesh = (m_SkirtPhysicsEnabled) ? m_SkirtCloth.GetRenderMesh() : nullptr;
     m_Model->Draw(GetHitModelWorld(), m_Appearance, {m_SkirtMeshIndex, skirtMesh});
     renderer->SetCullMode(D3D11_CULL_BACK);
-    // 次の装備・物件へ、顔のマスクや頭の姿勢を残さない。
+    // 次の装備・物件へ、顔 SDF や頭の姿勢を残さない。
     renderer->BindToonForDraw();
     m_Sword.Draw(m_AlphaDitherParams);
     m_Drone.Draw();
@@ -449,9 +453,13 @@ void LucianCharacter::FireDrone()
         m_Drone.Fire(m_Objects);
 }
 
-void LucianCharacter::OnDamaged()
+// ノックバックは被弾動作として扱い、動作と先行入力を強制的に中断する。
+// 揺れだけの軽攻撃では、動作も先行入力も維持する。
+void LucianCharacter::ApplyHitReaction(const HitInfo& hit)
 {
-    m_ActionController.ClearBufferedInput();
+    PlayableCharacterBase::ApplyHitReaction(hit);
+    const bool knockback = hit.Attack.Strength == HitStrength::Medium || hit.Attack.Strength == HitStrength::Heavy;
+    if (knockback && GetMovement().IsKnockbackActive()) m_ActionController.OnKnockback();
 }
 
 void LucianCharacter::OnDeath()

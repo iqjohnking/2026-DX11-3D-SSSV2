@@ -17,23 +17,17 @@ void LucianActionController::EnterAttackA()
     m_Character.m_Sword.Attack();
 }
 
-// A 本体: 先行閃避・B 接続を共通入口で処理した後、入力なしなら収刀へ進む。
+// A の揮刀: 先行閃避・B 接続を共通入口で処理した後、入力なしなら同じ動作の収刀段階へ進む。
 void LucianActionController::UpdateAttackA()
 {
-    if (m_Character.m_Animation.HasFinished())
-        BeginAction(State::AttackARecovery, DirectX::SimpleMath::Vector3::Zero, false);
+    if (IsPhaseFinished()) EnterRecoveryPhase();
 }
 
-// A 収刀: B とジャンプは入力側。閃避・通常移動は末尾だけ許可する。
+// A の収刀段階: 閃避とジャンプは全区間、通常移動だけ末尾で許可する。
 void LucianActionController::UpdateAttackARecovery(const Input& input)
 {
     const bool finished = GetActionElapsedSeconds() >= GetActionDurationSeconds();
     const bool moveCancel = !IsMovementLocked() && input.Direction.LengthSquared() > 1.0e-6f;
     if (finished || moveCancel)
         FinishAction();
-}
-
-void LucianActionController::HandleAttackAEvent(const AnimationPlaybackEvent& event)
-{
-    HandleSwordAttackEvent(event, m_Character.m_ActionSettings.AttackA);
 }

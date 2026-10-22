@@ -17,6 +17,8 @@ class LucianAnimationController final
 public:
     using State = LucianAnimationState;
     static constexpr std::size_t kStateCount = static_cast<std::size_t>(State::Count);
+    // アニメーション状態ごとの再生方法。動作の設定から所有者が作り、このコントローラーは読むだけ。
+    using PlaybackTable = std::array<LucianPlaybackSettings, kStateCount>;
 
     struct RootMotionDelta
     {
@@ -25,11 +27,12 @@ public:
     };
 
     // skeleton は共有モデルが所有し、このコントローラーより長く生存する。
-    // animations は所有者が保持し、このコントローラーより長く生存する。
+    // animations と playbacks は所有者が保持し、このコントローラーより長く生存する。
     bool Initialize(
         const std::string& modelPath,
         const Skeleton& skeleton,
         const LucianAnimationDefinitionSet& animations,
+        const PlaybackTable& playbacks,
         const FootIK::Settings& footIK,
         std::string& error);
     void RefreshPlaybackSettings();
@@ -40,33 +43,27 @@ public:
     void RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision);
     const FootIK::DebugLegs& GetFootIKDebugLegs() const { return m_FootIKDebugLegs; }
-    void BeginFrame() { m_TriggeredEvents.clear(); }
-    std::span<const AnimationPlaybackEvent> GetTriggeredEvents() const { return m_TriggeredEvents; }
     AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
-    // 同じ状態への要求では再生を巻き戻さない。再開には PlayStateImmediately を使う。
+    // 同じ状態への要求では再生を巻き戻さない。混合して再開するには RestartTransition を使う。
     // true は開始済み。false の待機要求は GetPendingState で確認する。
     bool TransitionTo(State state);
-    bool TransitionTo(State state, float blendSeconds);
     bool TransitionTo(State state, const AnimationTransitionSettings& settings);
+    // 同じ状態でも現在の姿勢から先頭へ混合し直す。別の状態では TransitionTo と同じ。
+    bool RestartTransition(State state, const AnimationTransitionSettings& settings);
     // 次動作の候補だけを先に表示する。正式動作の時間・終了判定は変えない。
     void PrepareEarlyTransition(std::optional<State> next);
     void CancelEarlyTransition();
-    // 開始位置を指定して正式再生をやり直す。イベントもその位置から進める。
+    // 開始位置を指定して正式再生をやり直す。動作イベントはここでは扱わない。
     bool PlayStateImmediately(State state);
     bool PlayStateImmediately(State state, float startNormalizedTime);
     bool IsAtHoldTime() const;
 #if defined(_DEBUG)
-    const LucianAnimationTransitions& GetTransitionOverrides() const { return m_Transitions; }
-    void SetTransitionOverrides(const LucianAnimationTransitions& settings) { m_Transitions = settings; }
+    // 既定値と個別の組み合わせを合わせた転場設定。編集器の即時反映に使う。
+    const LucianAnimationTransitions& GetTransitions() const { return m_Transitions; }
+    void SetTransitions(const LucianAnimationTransitions& settings) { m_Transitions = settings; }
 #endif
+    // 個別の組み合わせがなければ既定値を返す。開始位置の既定は動作の再生方法に従う。
     AnimationTransitionSettings GetTransitionSettings(State from, State to) const;
-    bool SetTransitionSettings(State from, State to, const AnimationTransitionSettings& settings) { return m_Transitions.Set(from, to, settings); }
-    void ResetTransitionSettings(State from, State to) { m_Transitions.Reset(from, to); }
-    void ResetAllTransitionSettings() { m_Transitions.ResetAll(); }
-    bool LoadTransitionSettings(const std::string& path, std::string& error) { return m_Transitions.Load(path, error); }
-#if defined(_DEBUG)
-    bool SaveTransitionSettings(const std::string& path, std::string& error) const { return m_Transitions.Save(path, error); }
-#endif
     // Pending はまだ表示も動作も切り替えていない要求。動作側が開始を同期する。
     std::optional<State> GetPendingState() const { return m_Pending ? std::optional(m_Pending->To) : std::nullopt; }
     bool TryStartPendingTransition();
@@ -106,6 +103,7 @@ private:
     Animator& GetPoseAnimator() { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
     const Animator& GetPoseAnimator() const { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
     void ResetRootMotion();
+    const LucianPlaybackSettings* FindPlayback(State state) const;
     LucianAnimationTransitions m_Transitions;
     std::optional<PendingTransition> m_Pending;
     State m_TransitionSource = State::Idle;
@@ -114,7 +112,7 @@ private:
 #endif
     std::array<std::shared_ptr<const AnimationClip>, kStateCount> m_Clips;
     const LucianAnimationDefinitionSet* m_AnimationDefinitions = nullptr;
-    std::vector<AnimationPlaybackEvent> m_TriggeredEvents;
+    const PlaybackTable* m_Playbacks = nullptr;
     Animator m_Animator;
     // 先行表示が必要な間だけ CPU 姿勢を別再生する。資源は元 Animator と共有する。
     std::optional<Animator> m_DisplayAnimator;

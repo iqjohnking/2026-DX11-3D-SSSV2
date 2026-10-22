@@ -8,13 +8,14 @@
 #include "LucianSword.h"
 #include "LucianAnimationController.h"
 #include "SkinningPalette.h"
-#include "SkinnedModel.h"
 #include "SkirtCloth.h"
-#include "Shader.h"
-#include "RenderingSettings.h"
+#include "LucianRenderingSettings.h"
 #include "LucianDataLoader.h"
 
 #include <array>
+
+class SkinnedModel;
+class Shader;
 
 class ObjectManager;
 class CollisionSystem;
@@ -38,6 +39,7 @@ public:
     using ActionState = LucianActionController::State;
     using ActionResult = LucianActionController::Result;
     ActionState GetActionState() const { return m_ActionController.GetState(); }
+    void GetActionHints(std::vector<ActionHint>& outHints) const override;
     // 素材のある行動を開始し、条件を満たさない要求では状態を変更しない。
     ActionResult TryStartAction(ActionState action, const DirectX::SimpleMath::Vector3& direction);
     ActionResult TryInteract();
@@ -47,6 +49,12 @@ public:
     std::uint64_t GetLockOnTargetId() const { return m_LockOnTargetId; }
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
+    // 持っている剣と無人機の外輪郭。値は rendering.json の class ごとの設定から渡される。
+    void SetEquipmentOutlines(const OutlineSettings& sword, const OutlineSettings& drone)
+    {
+        m_Sword.SetOutline(sword);
+        m_Drone.SetOutline(drone);
+    }
     bool IsFaceSDFEnabled() const { return m_FaceSDFEnabled; }
     void SetFaceSDFEnabled(bool enabled) { m_FaceSDFEnabled = enabled; }
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
@@ -73,7 +81,7 @@ public:
 
 protected:
     void OnDeath() override;
-    void OnDamaged() override;
+    void ApplyHitReaction(const HitInfo& hit) override;
 
 private:
     friend class LucianActionController;
@@ -83,7 +91,6 @@ private:
     void UpdateWeapons(float deltaTime);
     void UpdateSkirtCloth(float deltaTime);
     void UpdateSwordCollider();
-    void UpdateAnimationEvents();
     void UpdateSelfDestructInput(bool held, bool released, float deltaTime);
     void UpdateDeathPresentation(float deltaTime);
     void BindFaceSDF();
@@ -93,20 +100,21 @@ private:
     CollisionSystem& m_Collision;
     ColliderId m_BodyColliderId = 0;
     ColliderId m_SwordColliderId = 0;
-    // 正式な攻撃再生ごとに、命中した物件 Id を一度だけ記録する。
-    std::uint64_t m_MeleePlaybackId = 0;
+    // 正式な動作ごとに、命中した物件 Id を一度だけ記録する。
+    std::uint64_t m_MeleeActionId = 0;
     std::vector<std::uint64_t> m_MeleeHitObjects;
     // 動作の調整値と、素材・表示・イベント位置の調整値を別々に所有する。
     LucianActionSettingsSet m_ActionSettings;
     // AnimationController の借用元。コントローラーより長く生存する。
     LucianAnimationDefinitionSet m_AnimationDefinitions;
+    // 動作設定から作る、アニメーション状態ごとの再生方法。AnimationController の借用元。
+    LucianAnimationController::PlaybackTable m_Playbacks{};
     Mode m_Mode = Mode::Normal;
     LucianActionController m_ActionController;
     std::uint64_t m_LockOnTargetId = 0;
     // 共有モデルより先に、モデルの骨格を参照する AnimationController を破棄する宣言順。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
-    std::shared_ptr<const Texture> m_AreaMaskTexture;
     std::shared_ptr<const Texture> m_FaceSDFTexture;
     // 描画効果は assets/settings/rendering.json から適用する。
     bool m_FaceSDFEnabled = false;

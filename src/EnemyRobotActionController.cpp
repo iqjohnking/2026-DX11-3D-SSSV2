@@ -4,7 +4,6 @@
 #include <cmath>
 #include <utility>
 #include "EnemyRobot.h"
-#include "ObjectManager.h"
 
 using namespace DirectX::SimpleMath;
 using Animation = EnemyRobotAnimationState;

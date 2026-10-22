@@ -1,7 +1,5 @@
 ﻿#include "LucianActionController.h"
 
-#include <algorithm>
-#include <cmath>
 #include "LucianCharacter.h"
 
 using State = LucianActionController::State;
@@ -39,6 +37,6 @@ Vector3 LucianActionController::UpdateRunTurnVelocity(const Vector3& translation
 
 void LucianActionController::UpdateRunTurnCompletion()
 {
-    if (m_Character.m_Animation.HasFinished())
+    if (IsPhaseFinished())
         FinishAction();
 }

@@ -6,6 +6,7 @@
 #include <imgui.h>
 #include "LucianCharacter.h"
 #include "ObjectManager.h"
+#include "SceneEditor.h"
 
 namespace
 {
@@ -16,6 +17,8 @@ namespace
         State From = State::AttackARecovery;
         State To = State::CombatIdle;
         std::string Message;
+        // Inspector と同じドックのタブなので、開く要求時は前面へ切り替える。
+        bool FocusRequested = false;
     };
     EditorState s_Editor;
 
@@ -205,12 +208,42 @@ namespace
         ImGui::EndChild();
     }
 
+    // 個別設定のない組み合わせで使う既定値。目標の開始位置は動作の再生範囲に従うため編集しない。
+    bool DrawDefaults(LucianAnimationTransitions& draft)
+    {
+        if (!ImGui::CollapsingHeader("Defaults")) return false;
+        ImGui::TextWrapped("Used by every pair without its own settings. Target start follows each action's playback start.");
+        AnimationTransitionSettings settings = draft.GetDefaults();
+        ImGui::PushID("Defaults");
+        auto mode = static_cast<int>(settings.StartMode);
+        bool changed = ImGui::Combo("Start Mode", &mode, "Immediate\0After Exit Time\0Early Exit Time\0");
+        settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
+        ImGui::BeginDisabled(settings.StartMode == AnimationTransitionStartMode::Immediate);
+        changed |= ImGui::SliderFloat("Exit Time Start (0-1)", &settings.ExitTimeStart, 0.0f, 1.0f, "%.3f");
+        ImGui::EndDisabled();
+        changed |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
+        auto curve = static_cast<int>(settings.Curve);
+        changed |= ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
+        settings.Curve = static_cast<Animator::BlendCurve>(curve);
+        changed |= ImGui::Checkbox("Preserve Current Pose", &settings.PreserveCurrentPose);
+        ImGui::PopID();
+        if (changed && !draft.SetDefaults(settings))
+        {
+            s_Editor.Message = "Invalid default values. Exit time must be 0 to 1; blend seconds must not be negative.";
+            changed = false;
+        }
+        return changed;
+    }
+
     bool DrawSettings(LucianCharacter& character, LucianAnimationTransitions& draft)
     {
         LucianAnimationController& animation = character.GetAnimationController();
-        ImGui::TextWrapped("Each From -> To pair has its own settings. Early Exit Time starts the visual blend when the next action is known. Action timing, movement and input gates keep their original rules.");
+        ImGui::SeparatorText("Pair settings");
+        ImGui::TextWrapped("Pairs without their own settings use Defaults. Early Exit Time starts the visual blend when the next action is known. Action timing, movement and input gates keep their original rules.");
         SelectState("From State", s_Editor.From);
         SelectState("To State", s_Editor.To);
+        if (s_Editor.From != s_Editor.To)
+            ImGui::TextDisabled((draft.Find(s_Editor.From, s_Editor.To)) ? "This pair has its own settings." : "This pair uses Defaults.");
         AnimationTransitionSettings settings = animation.GetTransitionSettings(s_Editor.From, s_Editor.To);
         ImGui::BeginDisabled(s_Editor.From == s_Editor.To);
         auto mode = static_cast<int>(settings.StartMode);
@@ -226,22 +259,15 @@ namespace
         else if (settings.StartMode == AnimationTransitionStartMode::AfterExitTime)
             ImGui::TextWrapped("Wait for exit: an already allowed transition waits for this source progress.");
         ImGui::TextDisabled("Source exit: %.3f seconds", animation.GetDurationSeconds(s_Editor.From) * settings.ExitTimeStart);
-        const LucianActionSettings* sourceAction = nullptr;
-        // 表示状態から動作の上限時間を調べるのは、編集画面の説明だけに使う。
+        float durationLimit = 0.0f;
+        // 表示状態から動作や段階の上限時間を調べるのは、編集画面の説明だけに使う。収刀は A／B の収刀段階が持つ。
         const LucianActionSettingsSet& actions = character.GetActionSettings();
-        switch (s_Editor.From)
-        {
-        case State::DashForward: sourceAction = &actions.DashForward; break;
-        case State::DashBackward: sourceAction = &actions.DashBackward; break;
-        case State::AttackARecovery: sourceAction = &actions.AttackARecovery; break;
-        case State::AttackBRecovery: sourceAction = &actions.AttackBRecovery; break;
-        case State::AttackC: sourceAction = &actions.AttackC; break;
-        default: break;
-        }
-        if (sourceAction && sourceAction->DurationSeconds > 0.0f)
+        const LucianActionPhaseSettings* phase = actions.FindAnimationPhase(s_Editor.From);
+        if (phase) durationLimit = phase->DurationSeconds / phase->Playback.PlaybackSpeed;
+        if (durationLimit > 0.0f)
             ImGui::TextWrapped(
                 "Action duration limit: %.3f s. Exit Time uses the full clip; choose a time before the action ends for an early blend.",
-                sourceAction->DurationSeconds);
+                durationLimit);
         changed |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
         changed |= ImGui::SliderFloat("Target Start Time (0-1)", &settings.TargetStartNormalizedTime, 0.0f, 1.0f, "%.3f");
         const float duration = animation.GetDurationSeconds(s_Editor.To);
@@ -303,33 +329,42 @@ namespace
         }
     }
 
-    bool DrawFileControls(LucianAnimationTransitions& draft)
+    void DrawFileControls(SceneEditor& editor)
     {
-        bool changed = false;
         ImGui::SeparatorText("Shared transition settings");
-        ImGui::TextWrapped("Save in the scene toolbar keeps these settings for all Lucian instances.");
+        ImGui::TextWrapped("Shared by all Lucian instances. Saved to %s.", LucianAnimationTransitions::kDefaultPath);
+        if (ImGui::Button("Save animation transitions"))
+        {
+            std::string error;
+            s_Editor.Message = (editor.SaveAnimationSettings(error)) ? "Saved animation transitions." : error;
+        }
+        ImGui::SameLine();
         if (ImGui::Button("Reload animation transitions"))
         {
             std::string error;
-            changed = draft.Load(LucianAnimationTransitions::kDefaultPath, error);
-            s_Editor.Message = (changed) ? "Loaded transition settings." : error;
+            s_Editor.Message = (editor.ReloadAnimationSettings(error)) ? "Loaded transition settings." : error;
         }
         ImGui::SameLine();
         if (ImGui::Button("Reset All Pairs"))
         {
+            LucianAnimationTransitions draft = editor.GetAnimationSettings();
             draft.ResetAll();
-            changed = true;
-            s_Editor.Message = "Restored inherited blend settings. Save to keep this change.";
+            editor.SetAnimationSettings(draft);
+            s_Editor.Message = "All pairs now use Defaults. Save to keep this change.";
         }
+        ImGui::TextUnformatted((editor.IsAnimationModified()) ? "Unsaved transition changes" : "Transitions saved");
         if (!s_Editor.Message.empty()) ImGui::TextWrapped("%s", s_Editor.Message.c_str());
-        return changed;
     }
 
 }
 
-void ImGui_LucianAnimationEditor::Open() { ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Animation) = true; }
+void ImGui_LucianAnimationEditor::Open()
+{
+    ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Animation) = true;
+    s_Editor.FocusRequested = true;
+}
 
-bool ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, LucianAnimationTransitions& draft, bool visible)
+void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEditor& editor, bool visible)
 {
     if (s_Editor.Owner != selectedObjectId)
     {
@@ -342,23 +377,29 @@ bool ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, LucianAni
     if (!visible || !open)
     {
         StopPreview(character);
-        return false;
+        return;
     }
-    bool changed = false;
+    if (s_Editor.FocusRequested)
+    {
+        ImGui::SetNextWindowFocus();
+        s_Editor.FocusRequested = false;
+    }
     if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Animation), &open))
     {
         if (!character)
         {
             ImGui::TextWrapped("Select Lucian in Scene Contents to edit animation transitions.");
             ImGui::End();
-            return false;
+            return;
         }
         ImGui::Text("Lucian #%llu", static_cast<unsigned long long>(character->GetId()));
+        LucianAnimationTransitions draft = editor.GetAnimationSettings();
+        bool changed = DrawDefaults(draft);
         changed |= DrawSettings(*character, draft);
+        if (changed) editor.SetAnimationSettings(draft);
         DrawPreview(*character);
-        changed |= DrawFileControls(draft);
+        DrawFileControls(editor);
     }
     ImGui::End();
     if (!open) StopPreview(character);
-    return changed;
 }
