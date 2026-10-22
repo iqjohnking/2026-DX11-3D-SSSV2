@@ -3,6 +3,8 @@
 #include <Windows.h>
 #include <cstdint>
 #include <memory>
+#include <vector>
+#include "ActionHint.h"
 #include "PlayerPreferences.h"
 #include "ShadowMapPass.h"
 #include "ToneMappingPass.h"
@@ -13,6 +15,7 @@
 
 class Renderer;
 class PauseMenu;
+class ActionHintsUI;
 #if defined(_DEBUG)
 class DebugManager;
 #endif
@@ -62,6 +65,10 @@ private:
     // メニューを閉じたときなど、変更済みのプレイヤー設定をまとめて保存する。
     void SavePreferencesIfDirty();
     std::unique_ptr<PauseMenu> m_PauseMenu;
+    std::unique_ptr<ActionHintsUI> m_ActionHintsUI;
+    // 毎フレーム作り直す操作一覧。確保を使い回すためだけに持つ。
+    std::vector<ActionHint> m_ActionHints;
+    bool m_ActionHintsFailureReported = false;
     // プレイヤー設定の正本。メニューは変更を要求するだけで、採否は Game が決める。
     PlayerPreferencesData m_PlayerPreferences;
     bool m_PreferencesDirty = false;

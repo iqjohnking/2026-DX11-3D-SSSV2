@@ -1393,5 +1393,15 @@
     <ClCompile Include="src\ImGui_ToneMappingSettings.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\ActionHint.h"><Filter>src\Object\Character</Filter></ClInclude>
+    <ClInclude Include="src\ActionHintsDefinition.h"><Filter>src\Object\Text</Filter></ClInclude>
+    <ClInclude Include="src\ActionHintsDataLoader.h">
+      <Filter>src\Object\Text</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ActionHintsUI.h"><Filter>src\Object\Text</Filter></ClInclude>
+    <ClCompile Include="src\ActionHintsDataLoader.cpp"><Filter>src\Object\Text</Filter></ClCompile>
+    <ClCompile Include="src\ActionHintsUI.cpp"><Filter>src\Object\Text</Filter></ClCompile>
+    <ClCompile Include="src\LucianAction_Hints.cpp"><Filter>src\Object\Character\Lucian</Filter></ClCompile>
+    <None Include="assets\settings\action_hints.json"><Filter>assets</Filter></None>
   </ItemGroup>
 </Project>

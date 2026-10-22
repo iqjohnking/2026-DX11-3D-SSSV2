@@ -12,6 +12,27 @@ namespace
     constexpr float kStickDeadZone = 0.15f;
     constexpr float kTriggerThreshold = 0.5f;
 
+    // 操作の読取とヒントが同じ割り当てを見る。ゲームパッドは実装済みの操作だけ。
+    struct GameplayBinding
+    {
+        InputAction Action;
+        std::uint8_t Key;
+        InputAPI::GameInputMouseButtons Mouse;
+        bool RightTrigger;
+    };
+    constexpr auto kNoMouse = static_cast<InputAPI::GameInputMouseButtons>(0);
+    constexpr GameplayBinding kGameplayBindings[] =
+    {
+        {InputAction::Jump, VK_SPACE, kNoMouse, false},
+        {InputAction::LightAttack, 'H', InputAPI::GameInputMouseLeftButton, false},
+        {InputAction::HeavyAttack, 'U', InputAPI::GameInputMouseRightButton, false},
+        {InputAction::Dash, VK_SHIFT, kNoMouse, true}
+    };
+    constexpr std::uint8_t kMoveForward = 'W';
+    constexpr std::uint8_t kMoveLeft = 'A';
+    constexpr std::uint8_t kMoveBackward = 'S';
+    constexpr std::uint8_t kMoveRight = 'D';
+
     struct ButtonSample
     {
         bool Down = false;
@@ -66,6 +87,9 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
 {
     const std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> previousStates = m_States;
     m_States = {};
+    m_KeyboardAvailable = input.IsActive() && !captureKeyboard;
+    m_MouseAvailable = input.IsActive() && !captureMouse;
+    m_GamepadAvailable = false;
     // フォーカス喪失は通常の解放と区別し、全信号を消す。
     if (!input.IsActive())
         return;
@@ -101,12 +125,9 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
 
     // キーボード・マウスのプレイヤー操作。切替状態はここに持たない。
     setButton(InputAction::Walk, control);
-    setButton(InputAction::Jump, key(VK_SPACE));
     setButton(InputAction::PodFireToggle, key(VK_TAB));
     setButton(InputAction::PodRelease, AnyOf(leftMouse, rightMouse));
     setButton(InputAction::Interact, key('E'));
-    setButton(InputAction::LightAttack, AnyOf(key('H'), leftMouse));
-    setButton(InputAction::HeavyAttack, AnyOf(key('U'), rightMouse));
     setButton(InputAction::LockOn, key('Q'));
     setButton(InputAction::LockTargetPrevious, AllOf(key('Q'), key(VK_LEFT)));
     setButton(InputAction::LockTargetNext, AllOf(key('Q'), key(VK_RIGHT)));
@@ -121,8 +142,8 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
         m_States[static_cast<std::size_t>(InputAction::UseItem)].Pressed = true;
     setButton(InputAction::ToggleLight, key('2'));
 
-    const float horizontal = static_cast<float>(key('D').Down) - static_cast<float>(key('A').Down);
-    const float forward = static_cast<float>(key('W').Down) - static_cast<float>(key('S').Down);
+    const float horizontal = static_cast<float>(key(kMoveRight).Down) - static_cast<float>(key(kMoveLeft).Down);
+    const float forward = static_cast<float>(key(kMoveForward).Down) - static_cast<float>(key(kMoveBackward).Down);
     InputActions::ActionState& move = m_States[static_cast<std::size_t>(InputAction::Move)];
     move.Value = Vector3(horizontal, 0.0f, forward);
     // 自由相機は従来の Q/E 昇降を保つ。プレイヤーとの使い分けは利用側が決める。
@@ -152,6 +173,7 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
         if ((state.Kind & InputAPI::GameInputKindGamepad) == 0)
             continue;
         menuPad = &state;
+        m_GamepadAvailable = true;
         const GameInput::v3::GameInputGamepadState& gamepad = state.Gamepad;
         move.GamepadValue = Vector3(
             ApplyDeadZone(gamepad.leftThumbstickX),
@@ -170,7 +192,12 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
         break;
     }
     // Shift と RT は同じ Down/Pressed/Released を公開し、行動側で閃避と継続走行を処理する。
-    setButton(InputAction::Dash, shift, trigger);
+    for (const GameplayBinding& binding : kGameplayBindings)
+    {
+        const ButtonSample keyboard = (binding.Key == VK_SHIFT) ? shift : key(binding.Key);
+        const ButtonSample mouseButton = (!captureMouse && binding.Mouse != kNoMouse) ? ReadMouseButton(input, binding.Mouse) : ButtonSample{};
+        setButton(binding.Action, AnyOf(keyboard, mouseButton), binding.RightTrigger ? trigger : ButtonSample{});
+    }
     const auto pad = [menuPad](InputAPI::GameInputGamepadButtons button) -> ButtonSample
     {
         if (!menuPad) return {};
@@ -224,7 +251,40 @@ Vector3 InputActions::GetValue(InputAction action, bool includeGamepad) const
     return value;
 }
 
+void InputActions::GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const
+{
+    outSources.clear();
+    if (action == InputAction::Move)
+    {
+        if (m_KeyboardAvailable)
+        {
+            outSources.push_back({InputSource::Keys, {static_cast<wchar_t>(kMoveForward), static_cast<wchar_t>(kMoveLeft),
+                static_cast<wchar_t>(kMoveBackward), static_cast<wchar_t>(kMoveRight)}});
+        }
+        if (m_GamepadAvailable) outSources.push_back({InputSource::LeftStick, {}});
+        return;
+    }
+    for (const GameplayBinding& binding : kGameplayBindings)
+    {
+        if (binding.Action != action) continue;
+        if (m_KeyboardAvailable)
+        {
+            if (binding.Key == VK_SPACE) outSources.push_back({InputSource::Space, {}});
+            else if (binding.Key == VK_SHIFT) outSources.push_back({InputSource::Shift, {}});
+            else outSources.push_back({InputSource::Keys, std::wstring(1, static_cast<wchar_t>(binding.Key))});
+        }
+        if (m_MouseAvailable)
+        {
+            if (binding.Mouse == InputAPI::GameInputMouseLeftButton) outSources.push_back({InputSource::MouseLeft, {}});
+            else if (binding.Mouse == InputAPI::GameInputMouseRightButton) outSources.push_back({InputSource::MouseRight, {}});
+        }
+        if (m_GamepadAvailable && binding.RightTrigger) outSources.push_back({InputSource::RightTrigger, {}});
+        break;
+    }
+}
+
 void InputActions::Shutdown()
 {
     m_States = {};
+    m_KeyboardAvailable = m_MouseAvailable = m_GamepadAvailable = false;
 }

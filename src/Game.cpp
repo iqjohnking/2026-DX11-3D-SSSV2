@@ -20,6 +20,8 @@
 #include "RenderingSettingsLoader.h"
 #include "ParticleManager.h"
 #include "PauseMenu.h"
+#include "ActionHintsUI.h"
+#include "PlayableCharacterBase.h"
 
 std::shared_ptr<Game> Game::GetInstance()
 {
@@ -90,6 +92,14 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     if (!m_PauseMenu->Initialize(pauseError))
     {
         OutputDebugStringA((pauseError + "\n").c_str());
+        return E_FAIL;
+    }
+    m_ActionHintsUI = std::make_unique<ActionHintsUI>();
+    std::string hintsError;
+    if (!m_ActionHintsUI || !m_ActionHintsUI->Initialize(hintsError))
+    {
+        OutputDebugStringA((hintsError + "\n").c_str());
+        m_ActionHintsUI.reset();
         return E_FAIL;
     }
     // 保存済みの設定が壊れていれば元ファイルを残し、中性値で続ける。
@@ -293,6 +303,21 @@ HRESULT Game::Draw()
         m_Renderer->SetCullMode(D3D11_CULL_NONE);
         m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
         if (!m_PauseMenu || m_PauseMenu->IsHudVisible()) objects.Draw(RenderLayer::UI, camera);
+        // 衝突・死亡・削除まで反映した当フレームの値を渡す。UI はプレイヤーを保持しない。
+        if (!IsPaused() && m_ActionHintsUI && m_InputActions)
+        {
+            const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer();
+            if (player && player->IsActive() && player->IsAlive())
+            {
+                player->GetActionHints(m_ActionHints);
+                // 補助表示の失敗でフレームを中断しない。同じ記録を毎フレーム出さない。
+                if (!m_ActionHintsUI->Draw(*m_Renderer, *m_InputActions, m_ActionHints) && !m_ActionHintsFailureReported)
+                {
+                    OutputDebugStringA("Action hints could not be drawn.\n");
+                    m_ActionHintsFailureReported = true;
+                }
+            }
+        }
 
         // 描画中の削除要求を、物件の走査が終わってから反映する。
         objects.EndFrame();
@@ -371,6 +396,7 @@ void Game::Shutdown()
     SavePreferencesIfDirty();
     if (m_PauseMenu) m_PauseMenu->Shutdown();
     m_PauseMenu.reset();
+    m_ActionHintsUI.reset();
     m_ToneMappingPass.Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();

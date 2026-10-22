@@ -3,8 +3,20 @@
 #include <SimpleMath.h>
 #include <array>
 #include <memory>
+#include <string>
+#include <vector>
 
 class InputManager;
+
+// 表示用の入力元。表示文字は UI 側の資料檔で決め、ここでは割り当てだけを返す。
+enum class InputSource { Keys, Space, Shift, MouseLeft, MouseRight, LeftStick, RightTrigger };
+
+struct InputBindingSource
+{
+    InputSource Source = InputSource::Keys;
+    // Source が Keys のときの文字キー。移動は前・左・後・右の順に並べる。
+    std::wstring Keys;
+};
 
 // キー名ではなく、ゲーム内の操作を表す。
 enum class InputAction
@@ -70,6 +82,8 @@ public:
     bool IsDown(InputAction action) const;
     bool IsPressed(InputAction action) const;
     bool IsReleased(InputAction action) const;
+    // 実際の割り当てから入力元を返す。未接続・ツール占有中の入力は含めない。outSources は毎回作り直す。
+    void GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const;
     // CameraMove は右・上・前、CameraLook は右・上の方向量。
     // Move も右・上・前で、水平移動だけを返す。
     // CameraLookDelta は自由相機のドラッグ差分、MouseLookDelta は通常の視点差分。
@@ -88,4 +102,7 @@ private:
         bool Released = false;
     };
     std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_States{};
+    bool m_KeyboardAvailable = false;
+    bool m_MouseAvailable = false;
+    bool m_GamepadAvailable = false;
 };

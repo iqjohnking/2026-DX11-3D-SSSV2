@@ -1,0 +1,39 @@
+{
+    "formatVersion": 1,
+    "style": {
+        "referenceWidth": 1920.0,
+        "referenceHeight": 1080.0,
+        "width": 640.0,
+        "right": 36.0,
+        "top": 28.0,
+        "fontSize": 24.0,
+        "rowHeight": 36.0,
+        "rowGap": 2.0,
+        "shadowOffset": 2.0,
+        "color": [1.0, 1.0, 1.0, 1.0],
+        "shadowColor": [0.0, 0.0, 0.0, 0.9]
+    },
+    "labels": {
+        "attackA": "攻擊 A",
+        "attackB": "攻擊 B",
+        "attackC": "攻擊 C",
+        "heavyAttack": "重攻擊",
+        "airHeavyAttack": "空中重攻擊",
+        "jump": "跳躍",
+        "doubleJump": "二段跳",
+        "dodge": "閃避",
+        "continueRun": "接續奔跑"
+    },
+    "holdSuffix": "（按住）",
+    "inputNames": {
+        "space": "Space",
+        "shift": "Shift",
+        "mouseLeft": "滑鼠左鍵",
+        "mouseRight": "滑鼠右鍵",
+        "leftStick": "左搖桿",
+        "rightTrigger": "RT"
+    },
+    "bindingPrefix": "   [",
+    "bindingSeparator": " / ",
+    "bindingSuffix": "]"
+}

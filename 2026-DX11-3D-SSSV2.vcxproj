@@ -731,5 +731,13 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\ActionHint.h" />
+    <ClInclude Include="src\ActionHintsDefinition.h" />
+    <ClInclude Include="src\ActionHintsDataLoader.h" />
+    <ClInclude Include="src\ActionHintsUI.h" />
+    <ClCompile Include="src\ActionHintsDataLoader.cpp" />
+    <ClCompile Include="src\ActionHintsUI.cpp" />
+    <ClCompile Include="src\LucianAction_Hints.cpp" />
+    <None Include="assets\settings\action_hints.json" />
   </ItemGroup>
 </Project>

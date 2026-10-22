@@ -5,6 +5,7 @@
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#include <utility>
 
 using Microsoft::WRL::ComPtr;
 using DirectX::SimpleMath::Vector2;
@@ -117,6 +118,13 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
     HRESULT result = m_FontCollection->FindFamilyName(family, &familyIndex, &exists);
     if (FAILED(result) || !exists)
         return FAILED(result) ? result : DWRITE_E_NOFONT;
+    // 書式が同じなら作成済みの TextFormat を使い、色と影だけを更新する。
+    if (m_TextFormat && style.Font == m_Style.Font && style.Size == m_Style.Size &&
+        style.Weight == m_Style.Weight && style.Style == m_Style.Style && style.Alignment == m_Style.Alignment)
+    {
+        m_Style = style;
+        return S_OK;
+    }
     ComPtr<IDWriteTextFormat> format;
     result = m_WriteFactory->CreateTextFormat(
         family,
@@ -225,12 +233,15 @@ HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& positi
     return S_OK;
 }
 
-HRESULT TextRenderer::DrawStringUtf8(std::string_view text, const Vector2& position, bool shadow)
+HRESULT TextRenderer::ConvertUtf8(std::string_view text, std::wstring& outText)
 {
     if (text.size() > (std::numeric_limits<int>::max)())
         return E_INVALIDARG;
     if (text.empty())
-        return DrawString({}, position, shadow);
+    {
+        outText.clear();
+        return S_OK;
+    }
     const int length = MultiByteToWideChar(
         CP_UTF8,
         MB_ERR_INVALID_CHARS,
@@ -249,6 +260,16 @@ HRESULT TextRenderer::DrawStringUtf8(std::string_view text, const Vector2& posit
         wideText.data(),
         length))
         return HRESULT_FROM_WIN32(GetLastError());
+    outText = std::move(wideText);
+    return S_OK;
+}
+
+HRESULT TextRenderer::DrawStringUtf8(std::string_view text, const Vector2& position, bool shadow)
+{
+    std::wstring wideText;
+    const HRESULT result = ConvertUtf8(text, wideText);
+    if (FAILED(result))
+        return result;
     return DrawString(wideText, position, shadow);
 }
 
