@@ -187,7 +187,9 @@ void DebugManager::SaveSettings()
         return;
     try
     {
-        nlohmann::json settings = (std::filesystem::exists(m_SettingsPath)) ? JsonFile::Load(m_SettingsPath) : nlohmann::json::object();
+        // 既存の項目順を保ち、変更する鍵だけを書き換える。
+        nlohmann::ordered_json settings = (std::filesystem::exists(m_SettingsPath)) ?
+            JsonFile::LoadOrdered(m_SettingsPath) : nlohmann::ordered_json::object();
         if (!settings.is_object())
             throw std::runtime_error("Debug settings must be a JSON object.");
         settings["visible"] = m_Visible;

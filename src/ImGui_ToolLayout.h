@@ -12,5 +12,6 @@ namespace ImGui_ToolLayout
     // 各パネルより先に呼ぶ。非表示中もドッキング先を維持する。
     void Draw(bool visible);
     void Load(const nlohmann::json& settings);
-    void Save(nlohmann::json& settings);
+    // 保存は既存の項目順を保つ ordered_json に書き込む。
+    void Save(nlohmann::ordered_json& settings);
 }

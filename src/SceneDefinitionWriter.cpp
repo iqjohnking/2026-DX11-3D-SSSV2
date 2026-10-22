@@ -1,8 +1,10 @@
 ﻿#include "SceneDefinitionWriter.h"
+#include "SceneDefinition.h"
 
 #include <filesystem>
 #include <stdexcept>
 #include <utility>
+#include "JsonData.h"
 #include "JsonFile.h"
 #include "ResourceManager.h"
 #include "SceneDefinitionLoader.h"
@@ -11,16 +13,18 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    using Json = nlohmann::json;
+    // 書いた順に鍵を並べ、読み込み側の項目順と同じ順で保存する。
+    using Json = nlohmann::ordered_json;
+    using JsonData::Number;
 
     Json Vector(const Vector3& value)
     {
-        return Json::array({value.x, value.y, value.z});
+        return Json::array({Number(value.x), Number(value.y), Number(value.z)});
     }
 
     Json WriteColor(const Color& value)
     {
-        return Json::array({value.x, value.y, value.z, value.w});
+        return Json::array({Number(value.x), Number(value.y), Number(value.z), Number(value.w)});
     }
 
     const char* ObjectTypeName(SceneObjectType type)
@@ -51,9 +55,9 @@ namespace
         if (!mode) throw std::runtime_error("Invalid area movement mode.");
         return {{"mode", mode}, {"moveAxis", Vector(settings.MoveAxis)},
             {"railPoint", Vector(settings.RailPoint)}, {"railAxis", Vector(settings.RailAxis)},
-            {"enableRailAlign", settings.EnableRailAlign}, {"railAlignSpeed", settings.RailAlignSpeed},
-            {"directionHoldSeconds", settings.DirectionHoldSeconds},
-            {"directionHoldBreakAngleDegrees", settings.DirectionHoldBreakAngleDegrees}};
+            {"enableRailAlign", settings.EnableRailAlign}, {"railAlignSpeed", Number(settings.RailAlignSpeed)},
+            {"directionHoldSeconds", Number(settings.DirectionHoldSeconds)},
+            {"directionHoldBreakAngleDegrees", Number(settings.DirectionHoldBreakAngleDegrees)}};
     }
 
     // 受け取ったカメラ設定を JSON データに変換する。
@@ -75,31 +79,31 @@ namespace
         const GameplayCameraControllerSettings& controller = settings.Controller;
         const CameraArmSettings& arm = settings.Arm;
         return {{"mode", (settings.Mode == AreaCameraMode::Orbit) ? "Orbit" : "FixedAngle"},
-            {"inputMode", input}, {"fieldOfViewDegrees", settings.FieldOfViewDegrees},
-            {"yawDegrees", settings.YawDegrees}, {"pitchDegrees", settings.PitchDegrees},
-            {"angleSmoothSpeed", settings.AngleSmoothSpeed},
-            {"fieldOfViewSmoothSpeed", settings.FieldOfViewSmoothSpeed},
-            {"yawSpeedDegrees", controller.YawSpeedDegrees}, {"pitchSpeedDegrees", controller.PitchSpeedDegrees},
-            {"mouseRadiansPerPixel", controller.MouseRadiansPerPixel},
-            {"minPitchDegrees", controller.MinPitchDegrees}, {"maxPitchDegrees", controller.MaxPitchDegrees},
-            {"initialPitchDegrees", controller.InitialPitchDegrees},
+            {"inputMode", input}, {"fieldOfViewDegrees", Number(settings.FieldOfViewDegrees)},
+            {"yawDegrees", Number(settings.YawDegrees)}, {"pitchDegrees", Number(settings.PitchDegrees)},
+            {"angleSmoothSpeed", Number(settings.AngleSmoothSpeed)},
+            {"fieldOfViewSmoothSpeed", Number(settings.FieldOfViewSmoothSpeed)},
+            {"yawSpeedDegrees", Number(controller.YawSpeedDegrees)}, {"pitchSpeedDegrees", Number(controller.PitchSpeedDegrees)},
+            {"mouseRadiansPerPixel", Number(controller.MouseRadiansPerPixel)},
+            {"minPitchDegrees", Number(controller.MinPitchDegrees)}, {"maxPitchDegrees", Number(controller.MaxPitchDegrees)},
+            {"initialPitchDegrees", Number(controller.InitialPitchDegrees)},
             {"invertX", controller.InvertX}, {"invertY", controller.InvertY},
             {"lookAtOffset", Vector(controller.LookAtOffset)},
-            {"arm", {{"length", arm.ArmLength}, {"targetOffset", Vector(arm.TargetOffset)},
-                {"socketOffset", Vector(arm.SocketOffset)}, {"positionLagSpeed", arm.PositionLagSpeed},
-                {"collisionEnabled", arm.CollisionEnabled}, {"collisionMargin", arm.CollisionMargin},
-                {"recoverSpeed", arm.RecoverSpeed}}},
+            {"arm", {{"length", Number(arm.ArmLength)}, {"targetOffset", Vector(arm.TargetOffset)},
+                {"socketOffset", Vector(arm.SocketOffset)}, {"positionLagSpeed", Number(arm.PositionLagSpeed)},
+                {"collisionEnabled", arm.CollisionEnabled}, {"collisionMargin", Number(arm.CollisionMargin)},
+                {"recoverSpeed", Number(arm.RecoverSpeed)}}},
             {"lookAheadSpace", (settings.LookAheadSpace == AreaLookAheadSpace::WorldXZ) ? "WorldXZ" : "CameraLocal"},
-            {"lookAheadMaxOffset", Json::array({settings.LookAheadMaxOffset.x, settings.LookAheadMaxOffset.y})},
-            {"lookAheadSmoothSpeed", settings.LookAheadSmoothSpeed}};
+            {"lookAheadMaxOffset", Json::array({Number(settings.LookAheadMaxOffset.x), Number(settings.LookAheadMaxOffset.y)})},
+            {"lookAheadSmoothSpeed", Number(settings.LookAheadSmoothSpeed)}};
     }
 
     // Toon の陰影設定を JSON データに変換する。
     Json WriteToonArea(const ToonAreaSettings& settings)
     {
         return {{"shadowColor", WriteColor(settings.ShadowColor)},
-            {"shadowThreshold", settings.ShadowThreshold}, {"shadowSmoothness", settings.ShadowSmoothness},
-            {"minLight", settings.MinLight}};
+            {"shadowThreshold", Number(settings.ShadowThreshold)}, {"shadowSmoothness", Number(settings.ShadowSmoothness)},
+            {"minLight", Number(settings.MinLight)}};
     }
 
     // 光源と Toon の設定を一つの JSON データにまとめる。
@@ -108,16 +112,14 @@ namespace
         const Vector4& direction = settings.Directional.Direction;
         return {{"directional", {{"ambient", WriteColor(settings.Directional.Ambient)},
             {"diffuse", WriteColor(settings.Directional.Diffuse)},
-            {"direction", Json::array({direction.x, direction.y, direction.z})}}},
+            {"direction", Json::array({Number(direction.x), Number(direction.y), Number(direction.z)})}}},
             {"toon", {{"body", WriteToonArea(settings.Toon.BodyToon)},
-                {"face", WriteToonArea(settings.Toon.FaceToon)}, {"maskThreshold", settings.Toon.MaskThreshold},
-                {"maskSmoothness", settings.Toon.MaskSmoothness},
-                {"showAreaMask", settings.Toon.ShowAreaMask != 0.0f}}}};
+                {"face", WriteToonArea(settings.Toon.FaceToon)}}}};
     }
 }
 
 // 物件・Area・各設定をまとめて、ステージ全体の JSON データを作る。
-nlohmann::json SceneDefinitionWriter::Encode(const SceneDefinition& definition)
+nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& definition)
 {
     Json objects = Json::array();
     for (const SceneObjectDefinition& object : definition.Objects)
@@ -126,17 +128,13 @@ nlohmann::json SceneDefinitionWriter::Encode(const SceneDefinition& definition)
             {"transform", {{"position", Vector(object.InitialTransform.GetPosition())},
                 {"rotationDegrees", Vector(object.InitialTransform.GetRotation() * (180.0f / DirectX::XM_PI))},
                 {"scale", Vector(object.InitialTransform.GetScale())}}},
-            {"properties", {{"size", Vector(object.Size)}, {"radius", object.Radius},
-                {"bottomLength", object.BottomLength}, {"topLength", object.TopLength},
-                {"topPosition", object.TopPosition}}}});
+            {"properties", {{"size", Vector(object.Size)}, {"radius", Number(object.Radius)},
+                {"bottomLength", Number(object.BottomLength)}, {"topLength", Number(object.TopLength)},
+                {"topPosition", Number(object.TopPosition)}}}});
         if (object.Appearance)
         {
             const SceneObjectAppearanceSettings& appearance = *object.Appearance;
-            const OutlineSettings& outline = appearance.Outline;
-            objects.back()["appearance"] = {{"tint", WriteColor(appearance.Tint)},
-                {"outline", {{"enabled", outline.Enabled}, {"color", WriteColor(outline.Color)},
-                    {"nearDistance", outline.NearDistance}, {"farDistance", outline.FarDistance},
-                    {"nearExpansion", outline.NearExpansion}, {"farExpansion", outline.FarExpansion}}}};
+            objects.back()["appearance"] = {{"tint", WriteColor(appearance.Tint)}};
         }
     }
     Json cameras = Json::object();
@@ -152,7 +150,7 @@ nlohmann::json SceneDefinitionWriter::Encode(const SceneDefinition& definition)
     return {{"formatVersion", 1}, {"name", definition.Name}, {"playerId", definition.PlayerId},
         {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
         {"camera", {{"position", Vector(definition.CameraPosition)}, {"target", Vector(definition.CameraTarget)},
-            {"nearPlane", definition.NearPlane}, {"farPlane", definition.FarPlane},
+            {"nearPlane", Number(definition.NearPlane)}, {"farPlane", Number(definition.FarPlane)},
             {"defaultProfileId", definition.DefaultCameraProfileId}, {"profiles", std::move(cameras)}}},
         {"lighting", {{"defaultProfileId", definition.DefaultLightingProfileId}, {"profiles", std::move(lighting)}}},
         {"stageAreas", std::move(areas)}};
@@ -165,7 +163,8 @@ bool SceneDefinitionWriter::Save(const std::string& filePath, const SceneDefinit
     {
         const Json document = Encode(definition);
         SceneDefinition checked;
-        if (!SceneDefinitionLoader::Decode(document, checked, error)) return false;
+        // 検証は読み込みと同じ形式で行う。項目順は検証結果に影響しない。
+        if (!SceneDefinitionLoader::Decode(nlohmann::json(document), checked, error)) return false;
         std::string resolved;
         if (!ResourceManager::ResolvePath(filePath, resolved, error)) return false;
         const auto path = std::filesystem::path(std::u8string(resolved.begin(), resolved.end()));

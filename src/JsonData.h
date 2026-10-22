@@ -56,8 +56,8 @@ namespace JsonData
 
     [[noreturn]] void Fail(const std::string& context, const std::string& message);
 
-    // float を、読み戻すと同じ値になる最短の十進表記で保存する。
-    nlohmann::json Number(float value);
+    // float を、読み戻すと同じ値になる最短の十進表記で保存する。json と ordered_json のどちらにも代入できる。
+    double Number(float value);
 
     // 文字列と列挙値の対応表で読み取る。
     template <typename T>

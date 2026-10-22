@@ -34,7 +34,7 @@ void JsonData::Fail(const std::string& context, const std::string& message)
     throw std::runtime_error(context + ": " + message);
 }
 
-Json JsonData::Number(float value)
+double JsonData::Number(float value)
 {
     char buffer[64]{};
     const std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), value);

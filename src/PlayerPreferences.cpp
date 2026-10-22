@@ -1,7 +1,7 @@
 ﻿#include "PlayerPreferences.h"
 
-#include <array>
 #include <cmath>
+#include <vector>
 #include <filesystem>
 #include <stdexcept>
 #include "JsonData.h"
@@ -131,10 +131,11 @@ bool PlayerPreferences::Save(const PlayerPreferencesData& data, std::span<const 
         const std::filesystem::path path = Resolve();
         // 読めない既存ファイルは保存操作でも上書きしない。
         if (std::filesystem::exists(path)) Decode(JsonFile::Load(path), options);
-        nlohmann::json document = {{"formatVersion", 1}};
+        // 頁と項目は kBindings の順、つまり選択画面と同じ順で書く。
+        nlohmann::ordered_json document = {{"formatVersion", 1}};
         for (const PreferenceBinding& binding : kBindings)
         {
-            nlohmann::json& value = document[GetPageKey(binding.Page)][binding.Key];
+            nlohmann::ordered_json& value = document[GetPageKey(binding.Page)][binding.Key];
             if (binding.Toggle) value = data.*binding.Toggle;
             if (binding.Slider) value = JsonData::Number(data.*binding.Slider);
             if (binding.Choice) value = data.*binding.Choice;

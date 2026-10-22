@@ -2,7 +2,6 @@
 
 #include <span>
 #include <string>
-#include <vector>
 
 // 本機の選択値。倍率 1、反転なし、影 -1 は作者設定を使う中性値。
 struct PlayerPreferencesData

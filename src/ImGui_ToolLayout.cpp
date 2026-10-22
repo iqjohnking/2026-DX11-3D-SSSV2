@@ -132,10 +132,10 @@ void ImGui_ToolLayout::Load(const nlohmann::json& settings)
     if (!ini.empty()) ImGui::LoadIniSettingsFromMemory(ini.c_str(), ini.size());
 }
 
-void ImGui_ToolLayout::Save(nlohmann::json& settings)
+void ImGui_ToolLayout::Save(nlohmann::ordered_json& settings)
 {
     settings["toolLayoutVersion"] = 2;
     settings["toolLayout"] = ImGui::SaveIniSettingsToMemory();
-    settings["toolWindows"] = nlohmann::json::object();
+    settings["toolWindows"] = nlohmann::ordered_json::object();
     for (size_t index = 0; index < kNames.size(); ++index) settings["toolWindows"][kNames[index]] = s_Open[index];
 }
