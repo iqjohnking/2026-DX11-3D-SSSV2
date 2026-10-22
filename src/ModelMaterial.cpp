@@ -1,4 +1,6 @@
 ﻿#include "ModelMaterial.h"
+#include "ModelData.h"
+#include "Texture.h"
 
 #include "Renderer.h"
 #include "ShaderSlots.h"

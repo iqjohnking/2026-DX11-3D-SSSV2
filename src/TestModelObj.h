@@ -3,10 +3,12 @@
 #include "ModelAppearance.h"
 
 #include <memory>
+#include <string>
+
+class Shader;
+class StaticModel;
 
 #include "ObjectBase.h"
-#include "Shader.h"
-#include "StaticModel.h"
 
 // モデルの読み込みと描画を確認する具体的な場面物件。
 class TestModelObj final : public ObjectBase

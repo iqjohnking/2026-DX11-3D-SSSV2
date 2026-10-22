@@ -1,4 +1,6 @@
 ﻿#include "TestModelObj.h"
+#include "Shader.h"
+#include "StaticModel.h"
 
 #include "ResourceManager.h"
 #include "Renderer.h"

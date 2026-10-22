@@ -6,9 +6,10 @@
 #include <vector>
 
 #include "EnvironmentSurfaceQuery.h"
-#include "Skeleton.h"
 
 #include <SimpleMath.h>
+
+class Skeleton;
 
 class FootIK final
 {

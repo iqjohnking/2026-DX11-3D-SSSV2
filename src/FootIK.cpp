@@ -1,4 +1,5 @@
 ﻿#include "FootIK.h"
+#include "Skeleton.h"
 
 #include <algorithm>
 #include <cmath>

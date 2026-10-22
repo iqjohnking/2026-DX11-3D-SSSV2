@@ -1,4 +1,6 @@
 ﻿#include "EnemyRobot.h"
+#include "SkinnedModel.h"
+#include "Shader.h"
 
 #include <algorithm>
 #include <cmath>

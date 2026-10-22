@@ -1,9 +1,12 @@
 ﻿#pragma once
 
 #include <memory>
+#include "MaterialData.h"
 
-#include "ModelData.h"
-#include "Texture.h"
+struct ModelMaterialData;
+struct ID3D11Buffer;
+class Texture;
+
 
 // 一つの材質のパラメーターと、キャッシュから取得した共有画像を保持する。
 // ファイルの読み込みや定数バッファの作成は担当しない。

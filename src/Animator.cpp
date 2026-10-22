@@ -1,4 +1,5 @@
 ﻿#include "Animator.h"
+#include "SkinningConstants.h"
 
 #include <algorithm>
 #include <cmath>

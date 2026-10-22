@@ -3,7 +3,6 @@
 #include "Renderer.h"
 #include "ModelAppearance.h"
 #include <utility>
-#include <algorithm>
 #include <limits>
 
 bool SkinnedModel::Create(

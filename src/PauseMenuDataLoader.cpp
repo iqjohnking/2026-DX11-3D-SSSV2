@@ -1,6 +1,5 @@
 ﻿#include "PauseMenuDefinition.h"
 
-#include <array>
 #include <algorithm>
 #include <utility>
 #include "JsonData.h"

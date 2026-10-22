@@ -2,14 +2,14 @@
 
 #include "EnemyBase.h"
 #include "ModelAppearance.h"
-#include "SkinnedModel.h"
-#include "Shader.h"
 #include "EnemyRobotActionController.h"
 #include "EnemyRobotAnimationController.h"
 #include "SkinningPalette.h"
 #include "ParticleEmitter.h"
 #include "EnemyRobotDataLoader.h"
 
+class SkinnedModel;
+class Shader;
 class CollisionSystem;
 class ObjectManager;
 

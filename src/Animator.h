@@ -6,7 +6,6 @@
 #include "AnimationClip.h"
 #include "AnimationPlaybackEvent.h"
 #include "Skeleton.h"
-#include "SkinningConstants.h"
 
 // 一体分の CPU 再生状態。共有モデルや GPU リソースには姿勢を書き込まない。
 class Animator final
