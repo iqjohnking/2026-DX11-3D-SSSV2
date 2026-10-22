@@ -3,8 +3,9 @@
 #include <memory>
 #include <optional>
 #include "Camera.h"
-#include "GameplayCameraController.h"
 #include "FreeCameraController.h"
+#include "AreaSettings.h"
+#include "PlayerPreferences.h"
 
 class ObjectManager;
 class CollisionSystem;

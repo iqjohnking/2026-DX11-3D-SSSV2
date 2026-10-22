@@ -1,7 +1,28 @@
 ﻿#pragma once
 
+#include <SimpleMath.h>
 #include "CameraArm.h"
+#include "SceneLightingSettings.h"
 
+// ステージの Area が切り替える移動・カメラ・光源の設定。ステージ JSON、エディター、実行側で共用する。
+
+// ===== 移動 =====
+enum class AreaMovementMode { Free3D, SideAxis, TopDown2D, Rail };
+
+struct AreaMovementSettings
+{
+    AreaMovementMode Mode = AreaMovementMode::Free3D;
+    DirectX::SimpleMath::Vector3 MoveAxis{1.0f, 0.0f, 0.0f};
+    DirectX::SimpleMath::Vector3 RailPoint{};
+    DirectX::SimpleMath::Vector3 RailAxis{1.0f, 0.0f, 0.0f};
+    bool EnableRailAlign = false;
+    float RailAlignSpeed = 4.0f;
+    float DirectionHoldSeconds = 3.0f;
+    float DirectionHoldBreakAngleDegrees = 15.0f;
+    bool operator==(const AreaMovementSettings&) const = default;
+};
+
+// ===== 相機 =====
 enum class AreaCameraMode { Orbit, FixedAngle };
 enum class AreaCameraInputMode { Orbit, LookAhead, None };
 enum class AreaLookAheadSpace { CameraLocal, WorldXZ };
@@ -34,4 +55,11 @@ struct AreaCameraSettings
     AreaLookAheadSpace LookAheadSpace = AreaLookAheadSpace::CameraLocal;
     DirectX::SimpleMath::Vector2 LookAheadMaxOffset{2.0f, 1.0f};
     float LookAheadSmoothSpeed = 6.0f;
+};
+
+// ===== 光源 =====
+struct AreaLightingSettings
+{
+    DirectionalLightSettings Directional{};
+    ToonSettings Toon{};
 };

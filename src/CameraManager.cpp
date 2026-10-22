@@ -1,4 +1,5 @@
 ﻿#include "CameraManager.h"
+#include "GameplayCameraController.h"
 
 #include <Windows.h>
 #include <utility>

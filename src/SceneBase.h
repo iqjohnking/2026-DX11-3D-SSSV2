@@ -2,7 +2,7 @@
 
 #include "SceneName.h"
 #include "SceneLightingSettings.h"
-#include "AreaLightingSettings.h"
+#include "AreaSettings.h"
 #include <string>
 
 class Game;

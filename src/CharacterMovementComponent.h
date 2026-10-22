@@ -2,10 +2,10 @@
 
 #include <optional>
 #include "CollisionGeometry.h"
-#include "StageCollisionData.h"
-#include "AreaMovementSettings.h"
+#include "AreaSettings.h"
 
 class Transform;
+struct StageCollisionData;
 
 // キャラクターの重力・接地・地形との移動解算。入力・相機・アニメーションは扱わない。
 // 永続する位置は ObjectBase の Transform だけが持つ。

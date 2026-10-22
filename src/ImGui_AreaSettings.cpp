@@ -1,4 +1,5 @@
 ﻿#include "ImGui_AreaSettings.h"
+#include "AreaSettings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -58,14 +59,6 @@ bool ImGui_AreaSettings::DrawLighting(AreaLightingSettings& settings)
     ImGui::TextDisabled("Direction must be non-zero. Invalid changes keep the previous values.");
     changed |= DrawToon("Body Toon", settings.Toon.BodyToon, 0.5f);
     changed |= DrawToon("Face Toon", settings.Toon.FaceToon, 0.001f);
-    changed |= ImGui::SliderFloat("Mask threshold", &settings.Toon.MaskThreshold, 0.0f, 1.0f);
-    changed |= ImGui::SliderFloat("Mask smoothness", &settings.Toon.MaskSmoothness, 0.0f, 0.5f);
-    bool showMask = settings.Toon.ShowAreaMask > 0.5f;
-    if (ImGui::Checkbox("Show area mask", &showMask))
-    {
-        settings.Toon.ShowAreaMask = (showMask) ? 1.0f : 0.0f;
-        changed = true;
-    }
     return changed;
 }
 

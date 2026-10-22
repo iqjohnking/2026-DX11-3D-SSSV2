@@ -2,7 +2,7 @@
 
 #include <memory>
 #include "CameraControllerBase.h"
-#include "AreaCameraSettings.h"
+#include "AreaSettings.h"
 #include "PlayerPreferences.h"
 
 class ObjectManager;

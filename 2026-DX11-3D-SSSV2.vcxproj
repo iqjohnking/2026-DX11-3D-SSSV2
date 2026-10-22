@@ -662,9 +662,7 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\AreaMovementSettings.h" />
-    <ClInclude Include="src\AreaCameraSettings.h" />
-    <ClInclude Include="src\AreaLightingSettings.h" />
+    <ClInclude Include="src\AreaSettings.h" />
     <ClInclude Include="src\SceneDefinition.h" />
     <ClInclude Include="src\SceneDefinitionLoader.h" />
     <ClInclude Include="src\StageAreaController.h" />

@@ -1331,9 +1331,7 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\AreaMovementSettings.h"><Filter>src\Scene\Area</Filter></ClInclude>
-    <ClInclude Include="src\AreaCameraSettings.h"><Filter>src\Scene\Area</Filter></ClInclude>
-    <ClInclude Include="src\AreaLightingSettings.h"><Filter>src\Scene\Area</Filter></ClInclude>
+    <ClInclude Include="src\AreaSettings.h"><Filter>src\Scene\Area</Filter></ClInclude>
     <ClInclude Include="src\SceneDefinition.h"><Filter>src\Scene\Definition</Filter></ClInclude>
     <ClInclude Include="src\SceneDefinitionLoader.h"><Filter>src\Scene\Definition</Filter></ClInclude>
     <ClInclude Include="src\StageAreaController.h"><Filter>src\Scene\Area</Filter></ClInclude>
