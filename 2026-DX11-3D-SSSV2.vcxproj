@@ -557,7 +557,6 @@
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
     <None Include="assets\texture\BayerMatrix.png" />
-    <None Include="assets\model\DrHeart_Lucian_SF\TEX_Body--mask_1face0body.png" />
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png" />
   </ItemGroup>
   <ItemGroup>
@@ -580,8 +579,12 @@
     <ClInclude Include="src\ShadowSettings.h" />
     <ClInclude Include="src\ShadowMapPass.h" />
     <ClCompile Include="src\ShadowMapPass.cpp" />
-    <ClInclude Include="src\RenderingSettings.h" />
-    <ClCompile Include="src\RenderingSettings.cpp" />
+    <ClInclude Include="src\ToneMappingSettings.h" />
+    <ClInclude Include="src\ToneMappingPass.h" />
+    <ClCompile Include="src\ToneMappingPass.cpp" />
+    <ClInclude Include="src\RenderingSettingsLoader.h" />
+    <ClInclude Include="src\LucianRenderingSettings.h" />
+    <ClCompile Include="src\RenderingSettingsLoader.cpp" />
     <ClInclude Include="src\ImGui_Performance.h" />
     <ClCompile Include="src\ImGui_Performance.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
@@ -592,6 +595,18 @@
     </ClCompile>
     <None Include="shader\ShadowSampling.hlsli" />
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\FullscreenVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\ToneMappingPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>
@@ -608,6 +623,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\OutlineSettings.h" />
+    <ClInclude Include="src\ObjectOutlineSettings.h" />
     <None Include="shader\Outline.hlsli" />
   </ItemGroup>
   <ItemGroup>
@@ -709,5 +725,11 @@
     <ClCompile Include="src\ImGui_ShadowSettings.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClInclude Include="src\ImGui_ToneMappingSettings.h" />
+    <ClCompile Include="src\ImGui_ToneMappingSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
   </ItemGroup>
 </Project>

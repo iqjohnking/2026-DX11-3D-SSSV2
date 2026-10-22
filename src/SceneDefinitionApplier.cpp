@@ -12,7 +12,7 @@
 #include "LucianCharacter.h"
 #include "EnemyRobot.h"
 #include "PlayerGroundIndicator.h"
-#include "RenderingSettings.h"
+#include "RenderingSettingsLoader.h"
 #include "SceneName.h"
 #if defined(_DEBUG)
 #include "CameraManager.h"
@@ -31,11 +31,15 @@ namespace
 
     void ApplyAppearance(ObjectBase& object, const SceneObjectAppearanceSettings& settings)
     {
-        if (ModelAppearance* appearance = Appearance(object))
-        {
-            appearance->Parameters.Tint = settings.Tint;
-            appearance->Outline = settings.Outline;
-        }
+        if (ModelAppearance* appearance = Appearance(object)) appearance->Parameters.Tint = settings.Tint;
+    }
+
+    // 物件本体と、Lucian が持つ剣・無人機へ class ごとの外輪郭を設定する。
+    void ApplyOutline(ObjectBase& object, SceneObjectType type, const ObjectOutlineSettings& outlines)
+    {
+        if (ModelAppearance* appearance = Appearance(object)) appearance->Outline = outlines.Get(type);
+        if (auto* player = dynamic_cast<LucianCharacter*>(&object))
+            player->SetEquipmentOutlines(outlines.LucianSword, outlines.LucianDrone);
     }
 
 #if defined(_DEBUG)
@@ -116,7 +120,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
         std::string message;
-        if (!RenderingSettings::LoadLucianSettings(*player, message)) OutputDebugStringA((message + "\n").c_str());
+        if (!RenderingSettingsLoader::LoadLucianSettings(*player, message)) OutputDebugStringA((message + "\n").c_str());
         object = player;
         break;
     }
@@ -142,9 +146,9 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     if (const ModelAppearance* appearance = Appearance(*object))
     {
         binding.DefaultAppearance.Tint = appearance->Parameters.Tint;
-        binding.DefaultAppearance.Outline = appearance->Outline;
     }
 #endif
+    ApplyOutline(*object, definition.Type, m_Outlines);
     if (definition.Appearance) ApplyAppearance(*object, *definition.Appearance);
     object->SetActive(definition.Active);
     objects.Add(object);
@@ -156,6 +160,13 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
 {
     Clear();
     m_Definition = definition;
+    // 外輪郭の読み込み失敗では場面を止めず、外輪郭なしで続けて報告する。
+    std::string outlineMessage;
+    if (!RenderingSettingsLoader::LoadOutlineSettings(m_Outlines, outlineMessage))
+    {
+        m_Outlines = ObjectOutlineSettings{};
+        OutputDebugStringA((outlineMessage + "\n").c_str());
+    }
     // 接地の依存順を守り、追加時も同じ生成関数を使う。
     enum class BuildPhase { Terrain, Player, Enemy };
     for (BuildPhase phase : {BuildPhase::Terrain, BuildPhase::Player, BuildPhase::Enemy})
@@ -178,6 +189,16 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
 }
 
 #if defined(_DEBUG)
+void SceneDefinitionApplier::SetOutlineSettings(const ObjectOutlineSettings& settings)
+{
+    m_Outlines = settings;
+    for (const SceneObjectDefinition& definition : m_Definition.Objects)
+    {
+        const std::shared_ptr<ObjectBase> object = FindObject(definition.Id);
+        if (object) ApplyOutline(*object, definition.Type, m_Outlines);
+    }
+}
+
 // 編集前後の配置を比較し、追加・削除・変更を現在の世界へ反映する。
 bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& definition, bool settingsChanged, std::string& error)
 {

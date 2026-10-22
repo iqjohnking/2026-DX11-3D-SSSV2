@@ -112,7 +112,10 @@
     <ClCompile Include="src\ShadowMapPass.cpp">
       <Filter>src\Graphics\05_FramePasses</Filter>
     </ClCompile>
-    <ClCompile Include="src\RenderingSettings.cpp">
+    <ClCompile Include="src\ToneMappingPass.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\RenderingSettingsLoader.cpp">
       <Filter>src\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="src\ImGui_Performance.cpp">
@@ -192,7 +195,16 @@
     <ClInclude Include="src\ShadowMapPass.h">
       <Filter>src\Graphics\05_FramePasses</Filter>
     </ClInclude>
-    <ClInclude Include="src\RenderingSettings.h">
+    <ClInclude Include="src\ToneMappingSettings.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ToneMappingPass.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\RenderingSettingsLoader.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="src\LucianRenderingSettings.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="src\ImGui_Performance.h">
@@ -1125,9 +1137,6 @@
     <None Include="assets\texture\BayerMatrix.png">
       <Filter>assets\texture</Filter>
     </None>
-    <None Include="assets\model\DrHeart_Lucian_SF\TEX_Body--mask_1face0body.png">
-      <Filter>assets\model\DrHeart_Lucian_SF</Filter>
-    </None>
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
@@ -1184,9 +1193,16 @@
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
       <Filter>shader</Filter>
     </FxCompile>
+    <FxCompile Include="shader\FullscreenVS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\ToneMappingPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\OutlineSettings.h"><Filter>src\Graphics\04_MaterialAndShader</Filter></ClInclude>
+    <ClInclude Include="src\ObjectOutlineSettings.h"><Filter>src\Graphics\04_MaterialAndShader</Filter></ClInclude>
     <None Include="shader\Outline.hlsli"><Filter>shader</Filter></None>
   </ItemGroup>
   <ItemGroup>
@@ -1373,5 +1389,9 @@
     <ClCompile Include="src\ImGui_LucianRenderingSettings.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
     <ClInclude Include="src\ImGui_ShadowSettings.h"><Filter>src\Tools\Editor</Filter></ClInclude>
     <ClCompile Include="src\ImGui_ShadowSettings.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
+    <ClInclude Include="src\ImGui_ToneMappingSettings.h"><Filter>src\Tools\Editor</Filter></ClInclude>
+    <ClCompile Include="src\ImGui_ToneMappingSettings.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
   </ItemGroup>
 </Project>

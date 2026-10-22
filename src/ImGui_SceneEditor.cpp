@@ -10,6 +10,7 @@
 #include "Camera.h"
 #include "Renderer.h"
 #include "ResourceManager.h"
+#include "RenderingSettingsLoader.h"
 #include "LucianCharacter.h"
 #include "ImGui_LucianAnimationEditor.h"
 #include "CollisionDebugDrawer.h"
@@ -17,6 +18,7 @@
 #include "ImGui_Transform.h"
 #include "ImGui_AreaSettings.h"
 #include "ImGui_ModelAppearance.h"
+#include "ImGui_ToneMappingSettings.h"
 #include "ImGui_LucianRenderingSettings.h"
 #include "ImGui_ShadowSettings.h"
 
@@ -195,8 +197,8 @@ namespace
             if (ImGui::Button("Cancel")) { s_Files.Pending = FileAction::None; ImGui::CloseCurrentPopup(); }
             ImGui::EndPopup();
         }
-        ImGui::TextUnformatted((editor.HasUnsavedChanges()) ? "Unsaved changes" : "Saved");
-        ImGui::TextWrapped("Changes appear immediately. Save keeps the stage and modified shared settings.");
+        ImGui::TextUnformatted((editor.IsModified()) ? "Unsaved stage changes" : "Stage saved");
+        ImGui::TextWrapped("Changes appear immediately. Save keeps only this stage file; shared settings use their own Save buttons.");
         if (!editor.GetMessage().empty()) ImGui::TextWrapped("%s", editor.GetMessage().c_str());
     }
 
@@ -324,8 +326,41 @@ namespace
         SceneObjectAppearanceSettings appearance = object.Appearance.value_or((defaults) ? *defaults : SceneObjectAppearanceSettings{});
         if (ImGui_ModelAppearance::Draw(appearance)) { object.Appearance = appearance; changed = true; }
         if (ImGui::Button("Reset appearance")) { object.Appearance.reset(); changed = true; }
-        ImGui::TextDisabled("Reset appearance keeps placement and geometry.");
+        ImGui::TextDisabled("Tint is saved with the stage. Reset appearance keeps placement and geometry.");
         if (changed) { editor.UpdateObject(object, error); editor.SetMessage(error); }
+        // 外輪郭は同じ種類の物件で共有し、配置とは別に rendering.json へ保存する。
+        ImGui::SeparatorText("Outline");
+        ObjectOutlineSettings outlines = editor.GetOutlineSettings();
+        bool outlineChanged = ImGui_ModelAppearance::DrawOutline(outlines.Get(object.Type));
+        if (object.Type == SceneObjectType::Lucian)
+        {
+            // 剣と無人機は Lucian が持つ別 class。同じ入力名を区別するため ID を分ける。
+            ImGui::SeparatorText("Sword outline (LucianSword)");
+            ImGui::PushID("LucianSword");
+            outlineChanged |= ImGui_ModelAppearance::DrawOutline(outlines.LucianSword);
+            ImGui::PopID();
+            ImGui::SeparatorText("Drone outline (LucianDrone)");
+            ImGui::PushID("LucianDrone");
+            outlineChanged |= ImGui_ModelAppearance::DrawOutline(outlines.LucianDrone);
+            ImGui::PopID();
+            ImGui::Separator();
+        }
+        if (outlineChanged) editor.SetOutlineSettings(outlines);
+        if (ImGui::Button("Save outline"))
+        {
+            std::string message;
+            editor.SaveOutlineSettings(message);
+            editor.SetMessage(message);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Reload saved outline"))
+        {
+            std::string message;
+            editor.ReloadOutlineSettings(message);
+            editor.SetMessage(message);
+        }
+        ImGui::TextUnformatted((editor.IsOutlineModified()) ? "Unsaved outline changes" : "Outlines saved");
+        ImGui::TextDisabled("Shared by all %s objects: %s outline", ObjectTypeName(object.Type), RenderingSettingsLoader::kPath);
         const std::shared_ptr<ObjectBase> live = game.GetSceneDefinitionApplier().FindObject(id);
         if (live)
         {
@@ -334,7 +369,10 @@ namespace
             {
                 LucianRenderingSettings settings = editor.GetLucianSettings();
                 if (ImGui_LucianRenderingSettings::Draw(settings)) editor.SetLucianSettings(settings);
+                if (ImGui::Button("Save Lucian effects")) { editor.SaveLucianSettings(error); editor.SetMessage(error); }
+                ImGui::SameLine();
                 if (ImGui::Button("Reload effects")) { editor.ReloadLucianSettings(error); editor.SetMessage(error); }
+                ImGui::TextUnformatted((editor.IsLucianModified()) ? "Unsaved Lucian effect changes" : "Lucian effects saved");
                 if (ImGui::Button("Edit animation transitions")) ImGui_LucianAnimationEditor::Open();
             }
         }
@@ -470,7 +508,19 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, const Camera& came
                     case Kind::Rendering:
                     {
                         std::string message;
+                        ImGui::SeparatorText("Shadow");
                         if (ImGui_ShadowSettings::Draw(game.GetShadowMapPass(), *Renderer::GetInstance(), message)) editor.MarkRenderingModified();
+                        ImGui::SeparatorText("Tone mapping");
+                        if (ImGui_ToneMappingSettings::Draw(game.GetToneMappingPass())) editor.MarkRenderingModified();
+                        ImGui::Separator();
+                        if (ImGui::Button("Save rendering settings"))
+                            editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetToneMappingPass(), message);
+                        ImGui::SameLine();
+                        if (ImGui::Button("Reload saved rendering settings"))
+                            editor.ReloadRenderingSettings(game.GetShadowMapPass(), game.GetToneMappingPass(),
+                                *Renderer::GetInstance(), message);
+                        ImGui::TextUnformatted((editor.IsRenderingModified()) ? "Unsaved rendering changes" : "Rendering settings saved");
+                        ImGui::TextDisabled("%s", RenderingSettingsLoader::kPath);
                         if (!message.empty()) editor.SetMessage(message);
                         break;
                     }
@@ -488,6 +538,5 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, const Camera& came
             if (object && dynamic_cast<LucianCharacter*>(object.get())) characterId = object->GetId();
         }
     }
-    LucianAnimationTransitions transitions = editor.GetAnimationSettings();
-    if (ImGui_LucianAnimationEditor::Draw(characterId, transitions, visible)) editor.SetAnimationSettings(transitions);
+    ImGui_LucianAnimationEditor::Draw(characterId, editor, visible);
 }

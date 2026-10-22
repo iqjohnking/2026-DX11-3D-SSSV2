@@ -42,6 +42,7 @@ public:
     bool TryGetAttackCollider(CollisionBoundingSphere& outSphere) const;
     void Draw(const AlphaDitherParams& alphaDither);
     void DrawShadow();
+    void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
     int GetGripNodeIndex() const { return m_GripNodeIndex; }
     int GetBackNodeIndex() const { return m_BackNodeIndex; }
 

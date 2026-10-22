@@ -8,14 +8,10 @@
 #include "SceneDefinitionLoader.h"
 #include "SceneDefinitionWriter.h"
 #include "LucianCharacter.h"
+#include "RenderingSettingsLoader.h"
 #include "SceneDefinitionApplier.h"
 
 SceneEditor::SceneEditor() = default;
-
-bool SceneEditor::HasUnsavedChanges() const
-{
-    return m_Modified || m_LucianModified || m_AnimationModified || m_RenderingModified;
-}
 
 void SceneEditor::Select(EditorSelection::Kind type, const std::string& id)
 {
@@ -50,7 +46,8 @@ void SceneEditor::Update(Game& game)
         if (!m_SharedLoaded && player)
         {
             m_LucianSettings = {player->IsFaceSDFEnabled(), player->GetAlphaDitherParams()};
-            m_AnimationSettings = player->GetAnimationController().GetTransitionOverrides();
+            m_AnimationSettings = player->GetAnimationController().GetTransitions();
+            m_OutlineSettings = game.GetSceneDefinitionApplier().GetOutlineSettings();
             m_SharedLoaded = true;
         }
         m_PendingShared = true;
@@ -68,7 +65,7 @@ void SceneEditor::Update(Game& game)
         if (m_SaveRequested && !m_WaitingForReload)
         {
             m_SaveRequested = false;
-            SaveAll(game, m_SavePath, m_Message);
+            SaveStage(m_SavePath, m_Message);
         }
         return;
     }
@@ -86,15 +83,17 @@ void SceneEditor::Update(Game& game)
     {
         if (const auto player = std::dynamic_pointer_cast<LucianCharacter>(game.GetSceneDefinitionApplier().GetPlayer()))
         {
-            RenderingSettings::ApplyLucianSettings(m_LucianSettings, *player);
-            player->GetAnimationController().SetTransitionOverrides(m_AnimationSettings);
+            RenderingSettingsLoader::ApplyLucianSettings(m_LucianSettings, *player);
+            player->GetAnimationController().SetTransitions(m_AnimationSettings);
         }
+        // 編集稿を読み込む前の中性値で、生成済みの外輪郭を消さない。
+        if (m_SharedLoaded) game.GetSceneDefinitionApplier().SetOutlineSettings(m_OutlineSettings);
         m_PendingShared = false;
     }
     if (m_SaveRequested)
     {
         m_SaveRequested = false;
-        if (applied) SaveAll(game, m_SavePath, m_Message);
+        if (applied) SaveStage(m_SavePath, m_Message);
     }
 }
 
@@ -148,27 +147,13 @@ bool SceneEditor::Save(const std::string& path, std::string& error)
     return true;
 }
 
-bool SceneEditor::SaveAll(Game& game, const std::string& path, std::string& error)
+// 配置ファイルだけを保存する。共通設定はそれぞれの保存操作で保存する。
+bool SceneEditor::SaveStage(const std::string& path, std::string& message)
 {
     // 保存元は編集稿。遊びで変化した物件の状態は収集しない。
-    if (m_PendingReload || m_WaitingForReload) { error = "Stage is loading. Save again after loading finishes."; return false; }
-    if (!Save(path, error)) return false;
-    if (m_LucianModified)
-    {
-        if (!RenderingSettings::SaveLucianSettings(m_LucianSettings, error)) return false;
-        m_LucianModified = false;
-    }
-    if (m_AnimationModified)
-    {
-        if (!m_AnimationSettings.Save(LucianAnimationTransitions::kDefaultPath, error)) return false;
-        m_AnimationModified = false;
-    }
-    if (m_RenderingModified)
-    {
-        if (!RenderingSettings::Save(game.GetShadowMapPass(), error)) return false;
-        m_RenderingModified = false;
-    }
-    error = "Saved stage and modified shared settings.";
+    if (m_PendingReload || m_WaitingForReload) { message = "Stage is loading. Save again after loading finishes."; return false; }
+    if (!Save(path, message)) return false;
+    message = "Saved stage: " + path;
     return true;
 }
 
@@ -178,7 +163,7 @@ bool SceneEditor::SetDefinition(const SceneDefinition& definition, bool stageSet
     try
     {
         SceneDefinition checked;
-        if (!SceneDefinitionLoader::Decode(SceneDefinitionWriter::Encode(definition), checked, error)) return false;
+        if (!SceneDefinitionLoader::Decode(nlohmann::json(SceneDefinitionWriter::Encode(definition)), checked, error)) return false;
         m_Definition = std::move(checked);
         m_Modified = m_PendingApply = true;
         m_PendingStageSettings |= stageSettingsChanged;
@@ -316,10 +301,76 @@ void SceneEditor::SetAnimationSettings(const LucianAnimationTransitions& setting
     m_AnimationModified = m_PendingShared = true;
 }
 
+bool SceneEditor::SaveAnimationSettings(std::string& error)
+{
+    if (!m_AnimationSettings.Save(LucianAnimationTransitions::kDefaultPath, error)) return false;
+    m_AnimationModified = false;
+    return true;
+}
+
+// 保存済みの内容へ戻す。読み込みに失敗した場合は編集稿を保持する。
+bool SceneEditor::ReloadAnimationSettings(std::string& error)
+{
+    LucianAnimationTransitions settings;
+    if (!settings.Load(LucianAnimationTransitions::kDefaultPath, error)) return false;
+    m_AnimationSettings = settings;
+    m_AnimationModified = false;
+    m_PendingShared = true;
+    return true;
+}
+
+bool SceneEditor::SaveLucianSettings(std::string& message)
+{
+    if (!RenderingSettingsLoader::SaveLucianSettings(m_LucianSettings, message)) return false;
+    m_LucianModified = false;
+    return true;
+}
+
+// 陰影と Tone Mapping は各パスが現在値を持つ。rendering.json の該当部分だけを書き換える。
+bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const ToneMappingPass& toneMappingPass,
+    std::string& message)
+{
+    if (!RenderingSettingsLoader::Save(shadowPass, toneMappingPass, message)) return false;
+    m_RenderingModified = false;
+    return true;
+}
+
+bool SceneEditor::ReloadRenderingSettings(ShadowMapPass& shadowPass, ToneMappingPass& toneMappingPass,
+    Renderer& renderer, std::string& message)
+{
+    if (!RenderingSettingsLoader::Load(shadowPass, toneMappingPass, renderer, message)) return false;
+    m_RenderingModified = false;
+    return true;
+}
+
+void SceneEditor::SetOutlineSettings(const ObjectOutlineSettings& settings)
+{
+    m_OutlineSettings = settings;
+    m_OutlineModified = m_PendingShared = true;
+}
+
+bool SceneEditor::SaveOutlineSettings(std::string& message)
+{
+    if (!RenderingSettingsLoader::SaveOutlineSettings(m_OutlineSettings, message)) return false;
+    m_OutlineModified = false;
+    return true;
+}
+
+// 保存済みの内容へ戻す。読み込みに失敗した場合は編集稿を保持する。
+bool SceneEditor::ReloadOutlineSettings(std::string& message)
+{
+    ObjectOutlineSettings settings;
+    if (!RenderingSettingsLoader::LoadOutlineSettings(settings, message)) return false;
+    m_OutlineSettings = settings;
+    m_OutlineModified = false;
+    m_PendingShared = true;
+    return true;
+}
+
 bool SceneEditor::ReloadLucianSettings(std::string& error)
 {
     LucianRenderingSettings settings;
-    if (!RenderingSettings::LoadLucianSettings(settings, error)) return false;
+    if (!RenderingSettingsLoader::LoadLucianSettings(settings, error)) return false;
     m_LucianSettings = settings;
     m_PendingShared = true;
     m_LucianModified = false;

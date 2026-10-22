@@ -37,6 +37,7 @@ public:
     const Transform& GetTransform() const { return m_Transform; }
     void Draw();
     void DrawShadow();
+    void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
 
 private:
     std::shared_ptr<const StaticModel> m_Model;

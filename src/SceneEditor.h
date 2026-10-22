@@ -4,10 +4,14 @@
 #include <string>
 #include <utility>
 #include "SceneDefinition.h"
-#include "RenderingSettings.h"
+#include "LucianRenderingSettings.h"
+#include "ObjectOutlineSettings.h"
 #include "LucianAnimationTransitions.h"
 
 class Game;
+class ShadowMapPass;
+class ToneMappingPass;
+class Renderer;
 
 // 一つの一覧と Inspector が共用する選択対象。
 struct EditorSelection
@@ -25,13 +29,13 @@ public:
     const SceneDefinition& GetDefinition() const { return m_Definition; }
     const std::string& GetSourcePath() const { return m_SourcePath; }
     bool HasDefinition() const { return m_HasDefinition; }
+    // 配置ファイルの未保存状態。共通設定の変更は含めない。
     bool IsModified() const { return m_Modified; }
-    bool HasUnsavedChanges() const;
     const EditorSelection& GetSelection() const { return m_Selection; }
     void Select(EditorSelection::Kind type, const std::string& id = {});
     const std::string& GetMessage() const { return m_Message; }
     void SetMessage(std::string message) { m_Message = std::move(message); }
-    // 次の更新で、配置と変更済みの共通設定を保存するよう予約する。
+    // 次の更新で、配置ファイルだけを保存するよう予約する。
     void RequestSave(const std::string& path) { m_SavePath = path; m_SaveRequested = true; }
     void OnSceneLoadFailed(const std::string& error);
     // Game の物件更新前に、予約された読み込み・反映・保存を処理する。
@@ -39,7 +43,7 @@ public:
     void NewStage();
     bool Load(const std::string& path, std::string& error);
     bool Save(const std::string& path, std::string& error);
-    bool SaveAll(Game& game, const std::string& path, std::string& error);
+    bool SaveStage(const std::string& path, std::string& message);
     // 編集候補を検証し、受け付けた配置の即時反映を予約する。
     bool SetDefinition(const SceneDefinition& definition, bool stageSettingsChanged, std::string& error);
     bool UpdateObject(const SceneObjectDefinition& object, std::string& error);
@@ -52,10 +56,27 @@ public:
     bool RemoveArea(const std::string& id, std::string& error);
     const LucianRenderingSettings& GetLucianSettings() const { return m_LucianSettings; }
     void SetLucianSettings(const LucianRenderingSettings& settings);
+    // 共通設定は種類ごとに保存・再読込し、他の設定や配置には触れない。
+    bool IsLucianModified() const { return m_LucianModified; }
+    bool SaveLucianSettings(std::string& message);
     bool ReloadLucianSettings(std::string& error);
+    // 種類ごとの外輪郭。rendering.json の outline に保存し、同じ種類の物件すべてへ反映する。
+    const ObjectOutlineSettings& GetOutlineSettings() const { return m_OutlineSettings; }
+    void SetOutlineSettings(const ObjectOutlineSettings& settings);
+    bool IsOutlineModified() const { return m_OutlineModified; }
+    bool SaveOutlineSettings(std::string& message);
+    bool ReloadOutlineSettings(std::string& message);
     const LucianAnimationTransitions& GetAnimationSettings() const { return m_AnimationSettings; }
     void SetAnimationSettings(const LucianAnimationTransitions& settings);
+    bool IsAnimationModified() const { return m_AnimationModified; }
+    bool SaveAnimationSettings(std::string& error);
+    bool ReloadAnimationSettings(std::string& error);
     void MarkRenderingModified() { m_RenderingModified = true; }
+    bool IsRenderingModified() const { return m_RenderingModified; }
+    bool SaveRenderingSettings(const ShadowMapPass& shadowPass, const ToneMappingPass& toneMappingPass,
+        std::string& message);
+    bool ReloadRenderingSettings(ShadowMapPass& shadowPass, ToneMappingPass& toneMappingPass, Renderer& renderer,
+        std::string& message);
 
 private:
     std::string MakeObjectId() const;
@@ -65,6 +86,7 @@ private:
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。
     LucianRenderingSettings m_LucianSettings;
     LucianAnimationTransitions m_AnimationSettings;
+    ObjectOutlineSettings m_OutlineSettings;
     std::string m_SourcePath;
     std::string m_SavePath;
     bool m_SaveRequested = false;
@@ -79,8 +101,9 @@ private:
     bool m_WaitingForReload = false;
     bool m_SharedLoaded = false;
     bool m_PendingShared = false;
-    // 一括保存の対象となる共通設定の変更状態。
+    // 共通設定ごとの未保存状態。
     bool m_LucianModified = false;
     bool m_AnimationModified = false;
     bool m_RenderingModified = false;
+    bool m_OutlineModified = false;
 };

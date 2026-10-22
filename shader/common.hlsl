@@ -81,15 +81,4 @@ cbuffer BoneBuffer : register(b2)
 #include "ShadowSampling.hlsli"
 #include "Outline.hlsli"
 
-// V1 の最終出力パスに代わり、V2 の UNORM バックバッファへ sRGB 色を出す。
-float4 EncodeOutputColor(float4 color)
-{
-    float3 linearColor = saturate(color.rgb);
-    color.rgb = float3(
-        linearColor.r <= 0.0031308f ? linearColor.r * 12.92f : 1.055f * pow(linearColor.r, 1.0f / 2.4f) - 0.055f,
-        linearColor.g <= 0.0031308f ? linearColor.g * 12.92f : 1.055f * pow(linearColor.g, 1.0f / 2.4f) - 0.055f,
-        linearColor.b <= 0.0031308f ? linearColor.b * 12.92f : 1.055f * pow(linearColor.b, 1.0f / 2.4f) - 0.055f);
-    return color;
-}
-
 #endif

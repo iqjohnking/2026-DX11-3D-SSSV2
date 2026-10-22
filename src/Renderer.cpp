@@ -465,21 +465,12 @@ void Renderer::SetToonParams(const ToonSettings& params)
     m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
 }
 
-void Renderer::BindToonForDraw(const Texture* areaMask)
+void Renderer::BindToonForDraw()
 {
     if (!m_Context || !m_ToonBuffer) return;
-    const bool useAreaMask = areaMask && areaMask->IsLoaded();
-    ToonSettings drawParams = m_ToonParams;
-    drawParams.UseAreaMask = useAreaMask ? 1.0f : 0.0f;
-    drawParams.ShowAreaMask = useAreaMask ? drawParams.ShowAreaMask : 0.0f;
-    m_Context->UpdateSubresource(m_ToonBuffer.Get(), 0, nullptr, &drawParams, 0, 0);
     ID3D11Buffer* buffer = m_ToonBuffer.Get();
     m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
     ID3D11ShaderResourceView* emptyTexture = nullptr;
-    if (useAreaMask)
-        areaMask->SetGpu(ShaderSlots::AreaMaskTexture);
-    else
-        m_Context->PSSetShaderResources(ShaderSlots::AreaMaskTexture, 1, &emptyTexture);
     SetFaceSDF({}, {}, {}, false);
     m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
 }
@@ -563,8 +554,7 @@ HRESULT Renderer::BeginFrame()
     viewport.Height = static_cast<float>(m_Height);
     viewport.MaxDepth = 1.0f;
     m_Context->RSSetViewports(1, &viewport);
-    constexpr float background[] = { 0.08f, 0.10f, 0.14f, 1.0f };
-    m_Context->ClearRenderTargetView(target, background);
+    m_Context->ClearRenderTargetView(target, kBackgroundColor);
     m_Context->ClearDepthStencilView(m_DepthTarget.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
     // 毎フレームの 3D 状態を明示し、前フレームの UI や物件の状態を引き継がない。
     SetDepthMode(DepthMode::ReadWrite);
@@ -572,6 +562,13 @@ HRESULT Renderer::BeginFrame()
     SetCullMode(D3D11_CULL_BACK);
     SetTextureAddressMode(TextureAddressMode::Wrap);
     return S_OK;
+}
+
+void Renderer::BindBackBuffer()
+{
+    if (!m_Context || !m_RenderTarget) return;
+    ID3D11RenderTargetView* target = m_RenderTarget.Get();
+    m_Context->OMSetRenderTargets(1, &target, m_DepthTarget.Get());
 }
 
 HRESULT Renderer::DrawText()

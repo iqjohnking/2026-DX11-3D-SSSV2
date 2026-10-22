@@ -1,4 +1,5 @@
 ﻿#include "SceneDefinitionLoader.h"
+#include "SceneDefinition.h"
 
 #include <cmath>
 #include <filesystem>
@@ -180,9 +181,6 @@ namespace
         Require(toon.is_object(), "Toon settings must be an object.");
         result.Toon.BodyToon = ReadToonArea(toon.value("body", Json::object()), result.Toon.BodyToon, 0.5f);
         result.Toon.FaceToon = ReadToonArea(toon.value("face", Json::object()), result.Toon.FaceToon, 0.001f);
-        result.Toon.MaskThreshold = Range(toon, "maskThreshold", result.Toon.MaskThreshold, 0.0f, 1.0f);
-        result.Toon.MaskSmoothness = Range(toon, "maskSmoothness", result.Toon.MaskSmoothness, 0.0f, 0.5f);
-        result.Toon.ShowAreaMask = (toon.value("showAreaMask", false)) ? 1.0f : 0.0f;
         return result;
     }
 
@@ -226,15 +224,10 @@ namespace
             const Json& appearance = value.at("appearance");
             Require(appearance.is_object(), "Object appearance must be an object.");
             SceneObjectAppearanceSettings settings;
+            // 外輪郭は種類ごとの共通設定へ移した。古い配置の値を黙って捨てない。
+            Require(!appearance.contains("outline"),
+                "Object outline moved to assets/settings/rendering.json outline; remove appearance.outline.");
             settings.Tint = ReadColor(appearance, "tint", settings.Tint);
-            const Json& outline = appearance.at("outline");
-            Require(outline.is_object(), "Object outline must be an object.");
-            settings.Outline.Enabled = outline.value("enabled", settings.Outline.Enabled);
-            settings.Outline.Color = ReadColor(outline, "color", settings.Outline.Color);
-            settings.Outline.NearDistance = Range(outline, "nearDistance", settings.Outline.NearDistance, 0.0f, 10000.0f);
-            settings.Outline.FarDistance = Range(outline, "farDistance", settings.Outline.FarDistance, settings.Outline.NearDistance, 10000.0f);
-            settings.Outline.NearExpansion = Range(outline, "nearExpansion", settings.Outline.NearExpansion, 0.0f, 1.0f);
-            settings.Outline.FarExpansion = Range(outline, "farExpansion", settings.Outline.FarExpansion, 0.0f, 1.0f);
             result.Appearance = settings;
         }
         return result;

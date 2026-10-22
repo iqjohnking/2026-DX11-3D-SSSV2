@@ -2,7 +2,7 @@
 
 #include <string>
 #include <imgui.h>
-#include "RenderingSettings.h"
+#include "RenderingSettingsLoader.h"
 
 namespace
 {
@@ -50,19 +50,8 @@ namespace
 bool ImGui_LucianRenderingSettings::Draw(LucianRenderingSettings& settings)
 {
     ImGui::SeparatorText("Lucian shared effects");
-    ImGui::TextWrapped("Shared by Lucian instances in GAME. Save in the scene toolbar keeps these settings.");
+    ImGui::TextWrapped("Shared by Lucian instances in GAME. Saved to %s with Save Lucian effects.", RenderingSettingsLoader::kPath);
     bool changed = ImGui::Checkbox("Use Face SDF", &settings.FaceSDFEnabled);
     changed |= DrawAlphaDither(settings.AlphaDither);
-    // 保存済みの値へ戻す。読めない場合は編集中の値を保持する。
-    if (ImGui::Button("Reload saved effects"))
-    {
-        std::string message;
-        LucianRenderingSettings saved;
-        if (RenderingSettings::LoadLucianSettings(saved, message))
-        {
-            settings = saved;
-            changed = true;
-        }
-    }
     return changed;
 }

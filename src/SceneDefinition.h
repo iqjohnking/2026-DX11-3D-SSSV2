@@ -1,29 +1,24 @@
 ﻿#pragma once
 
+#include <cstddef>
 #include <map>
 #include <optional>
-#include "OutlineSettings.h"
 #include <string>
 #include <vector>
-#include "AreaMovementSettings.h"
-#include "AreaCameraSettings.h"
-#include "AreaLightingSettings.h"
+#include "AreaSettings.h"
 #include "CollisionGeometry.h"
 #include "Transform.h"
 
 enum class SceneObjectType { StageGround, StagePlatform, StageRamp, StageCylinder, Lucian, EnemyRobot };
+inline constexpr std::size_t kSceneObjectTypeCount = 6;
+static_assert(static_cast<std::size_t>(SceneObjectType::EnemyRobot) + 1 == kSceneObjectTypeCount);
 
-// 保存する外観だけを持つ。被弾 Flash や GPU 資源は含めない。
+// 物件ごとに保存する外観だけを持つ。外輪郭は種類ごとの共通設定（rendering.json）に置く。
+// 被弾 Flash や GPU 資源は含めない。
 struct SceneObjectAppearanceSettings
 {
     DirectX::SimpleMath::Color Tint{1.0f, 1.0f, 1.0f, 1.0f};
-    OutlineSettings Outline;
-    bool operator==(const SceneObjectAppearanceSettings& other) const
-    {
-        return Tint == other.Tint && Outline.Enabled == other.Outline.Enabled && Outline.Color == other.Outline.Color &&
-            Outline.NearDistance == other.Outline.NearDistance && Outline.FarDistance == other.Outline.FarDistance &&
-            Outline.NearExpansion == other.Outline.NearExpansion && Outline.FarExpansion == other.Outline.FarExpansion;
-    }
+    bool operator==(const SceneObjectAppearanceSettings& other) const { return Tint == other.Tint; }
 };
 
 // ステージに作る物件の種類、初期配置、寸法、外観を保持する。

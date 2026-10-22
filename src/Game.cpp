@@ -17,7 +17,7 @@
 #include "CameraManager.h"
 #include "ObjectManager.h"
 #include "CollisionSystem.h"
-#include "RenderingSettings.h"
+#include "RenderingSettingsLoader.h"
 #include "ParticleManager.h"
 #include "PauseMenu.h"
 
@@ -60,8 +60,14 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
         return shadowResult;
     }
 
+    const HRESULT toneMappingResult = m_ToneMappingPass.Initialize(*m_Renderer);
+    if (FAILED(toneMappingResult))
+    {
+        return toneMappingResult;
+    }
+
     std::string renderingMessage;
-    if (!RenderingSettings::Load(m_ShadowMapPass, *m_Renderer, renderingMessage))
+    if (!RenderingSettingsLoader::Load(m_ShadowMapPass, m_ToneMappingPass, *m_Renderer, renderingMessage))
     {
         OutputDebugStringA((renderingMessage + "\n").c_str());
     }
@@ -231,7 +237,14 @@ HRESULT Game::Draw()
         const Camera& camera = m_CameraManager->GetCamera();
         ObjectManager& objects = *m_ObjectManager;
 
-        // 本描画で使う陰影を先に生成する。
+        // 不透明な 3D 世界は HDR 描画先へ描き、後で Tone Mapping して画面へ出す。
+        const HRESULT sceneResult = m_ToneMappingPass.BeginScene(*m_Renderer);
+        if (FAILED(sceneResult))
+        {
+            return sceneResult;
+        }
+
+        // 本描画で使う陰影を先に生成する。陰影パスは描画先を HDR へ戻す。
         m_ShadowMapPass.Render(*m_Renderer, camera, scene->GetDirectionalLight(), objects);
         m_ShadowMapPass.BindForLighting(*m_Renderer);
 
@@ -245,6 +258,9 @@ HRESULT Game::Draw()
             m_DebugManager->GetNormalDebugLength());
 #endif
         objects.Draw(RenderLayer::World3D, camera);
+
+        // HDR を画面へ変換する。以降の半透明・粒子・UI は従来どおり画面へ直接描く。
+        m_ToneMappingPass.Execute(*m_Renderer);
 
         // 半透明物件は先に描いた 3D の深度を参照し、深度には書き込まない。
         m_Renderer->SetCamera(camera);
@@ -355,6 +371,7 @@ void Game::Shutdown()
     SavePreferencesIfDirty();
     if (m_PauseMenu) m_PauseMenu->Shutdown();
     m_PauseMenu.reset();
+    m_ToneMappingPass.Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
 }

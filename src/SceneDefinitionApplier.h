@@ -3,6 +3,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include "ObjectOutlineSettings.h"
 #include "SceneDefinition.h"
 
 class Game;
@@ -32,6 +33,12 @@ public:
     const SceneObjectAppearanceSettings* GetDefaultAppearance(const std::string& id) const;
 #endif
     std::shared_ptr<PlayableCharacterBase> GetPlayer() const;
+    // 種類ごとの外輪郭。CreateObjects で rendering.json から読み、生成する物件へ設定する。
+    const ObjectOutlineSettings& GetOutlineSettings() const { return m_Outlines; }
+#if defined(_DEBUG)
+    // Debug の即時編集で、同じ種類の現在の物件すべてへ反映する。
+    void SetOutlineSettings(const ObjectOutlineSettings& settings);
+#endif
 
 private:
     struct Binding
@@ -43,6 +50,7 @@ private:
     };
     bool CreateObject(Game& game, const SceneObjectDefinition& definition, std::string& error);
     SceneDefinition m_Definition;
+    ObjectOutlineSettings m_Outlines;
     // 配置ファイルの ID から、現在の物件を参照する対応表。
     std::map<std::string, Binding> m_Objects;
 #if defined(_DEBUG)

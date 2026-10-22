@@ -219,10 +219,7 @@
                         ],
                         "shadowSmoothness": 0.0,
                         "shadowThreshold": 0.4519999921321869
-                    },
-                    "maskSmoothness": 0.019999999552965164,
-                    "maskThreshold": 0.0,
-                    "showAreaMask": false
+                    }
                 }
             },
             "side": {
@@ -267,10 +264,7 @@
                         ],
                         "shadowSmoothness": 0.0,
                         "shadowThreshold": 0.0
-                    },
-                    "maskSmoothness": 0.019999999552965164,
-                    "maskThreshold": 0.0,
-                    "showAreaMask": false
+                    }
                 }
             },
             "top_down": {
@@ -315,10 +309,7 @@
                         ],
                         "shadowSmoothness": 0.0,
                         "shadowThreshold": 0.0
-                    },
-                    "maskSmoothness": 0.019999999552965164,
-                    "maskThreshold": 0.0,
-                    "showAreaMask": false
+                    }
                 }
             }
         }

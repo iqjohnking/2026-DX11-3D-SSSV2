@@ -2,13 +2,21 @@
 
 #include <SimpleMath.h>
 
-// 各物件が持つ外輪郭の設定。距離と押し出し量はワールド単位。
+// 物件の外輪郭の設定。距離と押し出し量はワールド単位。
+// 調整値は assets/settings/rendering.json の outline に置き、ここは外輪郭なしの中性値だけを持つ。
 struct OutlineSettings
 {
     bool Enabled = false;
     DirectX::SimpleMath::Color Color{0.0f, 0.0f, 0.0f, 1.0f};
-    float NearDistance = 2.0f;
-    float FarDistance = 20.0f;
-    float NearExpansion = 0.01f;
-    float FarExpansion = 0.005f;
+    float NearDistance = 0.0f;
+    float FarDistance = 0.0f;
+    float NearExpansion = 0.0f;
+    float FarExpansion = 0.0f;
+
+    bool operator==(const OutlineSettings& other) const
+    {
+        return Enabled == other.Enabled && Color == other.Color && NearDistance == other.NearDistance &&
+            FarDistance == other.FarDistance && NearExpansion == other.NearExpansion &&
+            FarExpansion == other.FarExpansion;
+    }
 };

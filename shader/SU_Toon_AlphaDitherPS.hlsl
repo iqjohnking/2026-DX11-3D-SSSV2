@@ -4,7 +4,6 @@
 
 Texture2D g_Texture : register(t0);
 Texture2D g_DitherTexture : register(t1);
-Texture2D g_AreaMaskTexture : register(t2);
 Texture2D g_FaceSDFTexture : register(t4);
 SamplerState g_SamplerState : register(s0);
 SamplerState g_FaceSDFSampler : register(s2);
@@ -48,11 +47,6 @@ cbuffer ToonBuffer : register(b8)
 {
     ToonAreaParams BodyToon;
     ToonAreaParams FaceToon;
-
-    float MaskThreshold;
-    float MaskSmoothness;
-    float UseAreaMask;
-    float ShowAreaMask;
 };
 
 float ComputeFadeFactor(float startDistance, float endDistance, float currentDistance)
@@ -160,7 +154,7 @@ float4 main(in PixelInput input) : SV_Target
         // 完全透明な髪・衣服の texel は、外輪郭にも残さない。
         clip(outlineColor.a - 0.0001f);
         ApplyAlphaDither(input, outlineColor.a);
-        return EncodeOutputColor(outlineColor);
+        return outlineColor;
     }
 
     float3 normal = normalize(input.Normal);
@@ -170,34 +164,23 @@ float4 main(in PixelInput input) : SV_Target
 
     float3 baseLit = baseColor.rgb * Material.Diffuse.rgb;
     float shadowVisibility = ComputeShadowVisibility(input.WorldPosition, normal);
-    float3 bodyToon = ApplyToon(baseLit, halfLambert, shadowVisibility, BodyToon);
-    bool useFaceSDF = FaceSDFEnabled > 0.5f;
-    float3 faceToon;
-    if (useFaceSDF)
+    // 顔は MAT_FaceSDF 材質だけで判定する。条件は描画単位で一定なので分岐で fwidth を使える。
+    float3 toonColor;
+    if (Material.FaceSDFEnable)
     {
-        faceToon = ApplyFaceSDF(baseLit, ComputeFaceSDFLighting(input.FaceUv, lightDirection));
+        if (FaceSDFEnabled > 0.5f)
+        {
+            toonColor = ApplyFaceSDF(baseLit, ComputeFaceSDFLighting(input.FaceUv, lightDirection));
+        }
+        else
+        {
+            toonColor = ApplyToon(baseLit, halfLambert, shadowVisibility, FaceToon);
+        }
     }
     else
     {
-        faceToon = ApplyToon(baseLit, halfLambert, shadowVisibility, FaceToon);
+        toonColor = ApplyToon(baseLit, halfLambert, shadowVisibility, BodyToon);
     }
-
-    float faceWeight = useFaceSDF && Material.FaceSDFEnable ? 1.0f : 0.0f;
-    float mask = 0.0f;
-    if (UseAreaMask > 0.5f)
-    {
-        mask = g_AreaMaskTexture.Sample(g_SamplerState, input.Uv).r;
-        if (ShowAreaMask > 0.5f)
-        {
-            return EncodeOutputColor(float4(mask, mask, mask, 1.0f));
-        }
-
-        float lower = clamp(MaskThreshold - MaskSmoothness, 0.0f, 0.9999f);
-        float upper = clamp(MaskThreshold + MaskSmoothness, lower + 0.0001f, 1.0f);
-        faceWeight = smoothstep(lower, upper, mask);
-    }
-
-    float3 toonColor = lerp(bodyToon, faceToon, faceWeight);
 
     float4 color;
     color.rgb = toonColor + Material.Emissive.rgb;
@@ -205,5 +188,6 @@ float4 main(in PixelInput input) : SV_Target
     color = ApplyInstanceOverride(color);
 
     ApplyAlphaDither(input, color.a);
-    return EncodeOutputColor(color);
+    // HDR 描画先へリニア値を書き、sRGB への変換は ToneMappingPS で行う。
+    return color;
 }

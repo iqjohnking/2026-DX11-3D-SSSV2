@@ -2,21 +2,24 @@
 
 #include <imgui.h>
 
+#include "OutlineSettings.h"
 #include "SceneDefinition.h"
 
 bool ImGui_ModelAppearance::Draw(SceneObjectAppearanceSettings& appearance)
 {
     ImGui::SeparatorText("Appearance");
     // 共有モデルの既定材質ではなく、この物件の色だけを編集する。
-    bool changed = ImGui::ColorEdit4(
+    return ImGui::ColorEdit4(
         "Tint (linear)",
         &appearance.Tint.x,
         ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
-    ImGui::SeparatorText("Outline");
-    changed |= ImGui::Checkbox("Outline enabled", &appearance.Outline.Enabled);
-    if (appearance.Outline.Enabled)
+}
+
+bool ImGui_ModelAppearance::DrawOutline(OutlineSettings& outline)
+{
+    bool changed = ImGui::Checkbox("Outline enabled", &outline.Enabled);
+    if (outline.Enabled)
     {
-        OutlineSettings& outline = appearance.Outline;
         changed |= ImGui::ColorEdit4("Outline color (linear)", &outline.Color.x);
         changed |= ImGui::DragFloat(
             "Near distance",

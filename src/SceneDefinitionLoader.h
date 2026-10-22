@@ -2,7 +2,8 @@
 
 #include <string>
 #include <nlohmann/json.hpp>
-#include "SceneDefinition.h"
+
+struct SceneDefinition;
 
 // ゲームとエディターが共用する、ステージ配置の読み込み処理。
 namespace SceneDefinitionLoader

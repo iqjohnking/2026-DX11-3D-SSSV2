@@ -1,5 +1,50 @@
 {
+    "defaultAlphaDither": {
+        "ditherPatternSize": 4.0,
+        "nearFadeEnd": 0.0,
+        "nearFadeStart": 1.05
+    },
     "formatVersion": 1,
+    "lucian": {
+        "alphaDither": {
+            "ditherPatternSize": 4.0,
+            "farFadeEnd": 55.0,
+            "farFadeStart": 50.0,
+            "nearFadeEnd": 0.0,
+            "nearFadeStart": 0.5
+        },
+        "faceSdfEnabled": true
+    },
+    "outline": {
+        "defaults": {
+            "color": [
+                0.0,
+                0.0,
+                0.0,
+                1.0
+            ],
+            "enabled": false,
+            "farDistance": 20.0,
+            "farExpansion": 0.005,
+            "nearDistance": 2.0,
+            "nearExpansion": 0.01
+        },
+        "lucian": {
+            "enabled": true,
+            "farExpansion": 0.001,
+            "nearExpansion": 0.004
+        },
+        "lucianDrone": {
+            "enabled": true,
+            "farExpansion": 0.001,
+            "nearExpansion": 0.004
+        },
+        "lucianSword": {
+            "enabled": true,
+            "farExpansion": 0.001,
+            "nearExpansion": 0.004
+        }
+    },
     "shadow": {
         "cascadeBlendFraction": 0.1,
         "casterMargin": 60.0,
@@ -14,19 +59,8 @@
         "secondSplitFraction": 0.15625,
         "strength": 0.82
     },
-    "defaultAlphaDither": {
-        "nearFadeEnd": 0.0,
-        "nearFadeStart": 1.05,
-        "ditherPatternSize": 4.0
-    },
-    "lucian": {
-        "alphaDither": {
-            "ditherPatternSize": 4.0,
-            "farFadeEnd": 55.0,
-            "farFadeStart": 50.0,
-            "nearFadeEnd": 0.0,
-            "nearFadeStart": 0.5
-        },
-        "faceSdfEnabled": true
+    "toneMapping": {
+        "enabled": true,
+        "exposure": 1.0
     }
 }

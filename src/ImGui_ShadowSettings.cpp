@@ -1,7 +1,6 @@
 ﻿#include "ImGui_ShadowSettings.h"
 
 #include <imgui.h>
-#include "RenderingSettings.h"
 #include "ShadowMapPass.h"
 
 bool ImGui_ShadowSettings::Draw(ShadowMapPass& shadowPass, Renderer& renderer, std::string& message)
@@ -38,10 +37,7 @@ bool ImGui_ShadowSettings::Draw(ShadowMapPass& shadowPass, Renderer& renderer, s
         message = "Cannot change shadow quality; previous resources preserved.";
         changed = false;
     }
-    ImGui::Separator();
-    // 保存済みの値へ戻す操作も、資料檔の再読込で行う。
-    if (ImGui::Button("Reload saved shadow settings")) changed |= RenderingSettings::Load(shadowPass, renderer, message);
-    ImGui::TextDisabled("%s", RenderingSettings::kPath);
+    // 保存と再読込は SceneEditor が未保存状態と合わせて扱う。
     if (!message.empty()) ImGui::TextWrapped("%s", message.c_str());
     return changed;
 }

@@ -22,6 +22,8 @@ public:
     enum class DepthMode { ReadWrite, ReadOnly, Disabled };
     enum class BlendMode { Opaque, Alpha, Additive };
     enum class TextureAddressMode { Wrap, Clamp };
+    // 画面の背景色。表示用の sRGB 値。
+    static constexpr float kBackgroundColor[4] = {0.08f, 0.10f, 0.14f, 1.0f};
     static std::shared_ptr<Renderer> GetInstance();
     ~Renderer();
     Renderer(const Renderer&) = delete;
@@ -48,9 +50,9 @@ public:
     void SetDirectionalLight(const DirectionalLightSettings& light);
     void SetToonParams(const ToonSettings& params);
     const ToonSettings& GetToonParams() const { return m_ToonParams; }
-    // 場面設定を変更せず、今回のマスクを渡す。顔 SDF は初期状態へ戻す。
+    // 場面の Toon 設定を結び、顔 SDF は初期状態へ戻す。
     // Lucian はこの後に Head の姿勢と SDF 画像を別途設定する。
-    void BindToonForDraw(const Texture* areaMask = nullptr);
+    void BindToonForDraw();
     void SetFaceSDF(
         const DirectX::SimpleMath::Vector3& forward,
         const DirectX::SimpleMath::Vector3& right,
@@ -75,6 +77,11 @@ public:
 
     ID3D11Device* GetDevice() const { return m_Device.Get(); }
     ID3D11DeviceContext* GetContext() const { return m_Context.Get(); }
+    // HDR パスが画面と深度を借用する。所有権は Renderer に残る。
+    ID3D11RenderTargetView* GetBackBufferTarget() const { return m_RenderTarget.Get(); }
+    ID3D11DepthStencilView* GetDepthTarget() const { return m_DepthTarget.Get(); }
+    // 画面と深度を描画先に戻す。Tone Mapping 後の半透明・UI 描画で使う。
+    void BindBackBuffer();
     UINT GetWidth() const { return m_Width; }
     UINT GetHeight() const { return m_Height; }
     const std::string& GetAdapterName() const { return m_AdapterName; }

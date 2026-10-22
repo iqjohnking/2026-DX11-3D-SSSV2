@@ -25,10 +25,6 @@ struct ToonSettings
 {
     ToonAreaSettings BodyToon{};
     ToonAreaSettings FaceToon{ColorSpace::SrgbToLinear({0.55f, 0.58f, 0.75f, 1.0f}), 0.0f, 0.0f, 0.35f, 0.0f};
-    float MaskThreshold = 0.0f;
-    float MaskSmoothness = 0.02f;
-    float UseAreaMask = 0.0f;
-    float ShowAreaMask = 0.0f;
 };
 
 // 近距離・遠距離の距離フェード。既定値はフェードなし。調整値は assets/settings/rendering.json に置く。
@@ -45,6 +41,5 @@ static_assert(sizeof(DirectionalLightSettings) == 48);
 static_assert(offsetof(DirectionalLightSettings, Direction) == 32);
 static_assert(sizeof(ToonAreaSettings) == 32);
 static_assert(offsetof(ToonAreaSettings, ShadowThreshold) == 16);
-static_assert(sizeof(ToonSettings) == 80);
+static_assert(sizeof(ToonSettings) == 64);
 static_assert(offsetof(ToonSettings, FaceToon) == 32);
-static_assert(offsetof(ToonSettings, MaskThreshold) == 64);
