@@ -79,12 +79,16 @@ bool EnemyRobotDataLoader::LoadCharacter(EnemyRobotData& outData, std::string& e
 
         const std::string bodyContext = context + ".body";
         const Json& body = JsonData::Object(document, "body", context);
-        JsonData::CheckKeys(body, {"radius", "height", "hitFlashSeconds"}, true, bodyContext);
+        JsonData::CheckKeys(body, {"radius", "height", "hitFlashSeconds", "hitFlashColor"}, true, bodyContext);
         JsonData::Read(body, "radius", data.Body.Radius, bodyContext);
         JsonData::Read(body, "height", data.Body.Height, bodyContext);
         JsonData::Read(body, "hitFlashSeconds", data.Body.HitFlashSeconds, bodyContext);
+        JsonData::Read(body, "hitFlashColor", data.Body.HitFlashColor, bodyContext);
         if (data.Body.Radius <= 0.0f || data.Body.Height <= 0.0f || data.Body.HitFlashSeconds < 0.0f)
             JsonData::Fail(bodyContext, "radius and height must be positive and the flash time must not be negative.");
+        const DirectX::SimpleMath::Vector3& flashColor = data.Body.HitFlashColor;
+        if (flashColor.x < 0.0f || flashColor.y < 0.0f || flashColor.z < 0.0f)
+            JsonData::Fail(bodyContext + ".hitFlashColor", "must not be negative.");
 
         EnemyRobotActionSettings defaults;
         ReadAction(JsonData::Object(document, "actionDefaults", context), defaults, true, context + ".actionDefaults");

@@ -3,6 +3,7 @@
 #include "EnemyBase.h"
 #include "ModelAppearance.h"
 #include "EnemyRobotActionController.h"
+#include "EnemyRobotAIController.h"
 #include "EnemyRobotAnimationController.h"
 #include "SkinningPalette.h"
 #include "ParticleEmitter.h"
@@ -54,6 +55,8 @@ private:
     EnemyRobotAnimationController m_Animation;
     EnemyRobotActionSettingsSet m_ActionSettings;
     EnemyRobotActionController m_ActionController;
+    // 行動層を借用するため、m_ActionController より後に宣言する。
+    EnemyRobotAIController m_AIController;
     SkinningPalette m_SkinningPalette;
     ModelAppearance m_Appearance;
     ColliderId m_HurtColliderId = 0;

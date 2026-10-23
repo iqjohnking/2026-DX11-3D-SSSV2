@@ -23,7 +23,7 @@ namespace
 // ===== 初期化と外部からの編集 =====
 // 最大体力は Initialize で資料檔から設定する。
 EnemyRobot::EnemyRobot(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)
-    : EnemyBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this, std::move(target)), m_DeathParticles(std::move(particles))
+    : EnemyBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_AIController(*this, m_ActionController, std::move(target)), m_DeathParticles(std::move(particles))
 {
     Collider hurt;
     hurt.type = ColliderType::Cylinder;
@@ -89,13 +89,16 @@ void EnemyRobot::Update(float deltaTime)
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
     UpdateHitReaction(deltaTime);
     m_HitFlashRemaining = std::max(0.0f, m_HitFlashRemaining - deltaTime);
-    m_Appearance.Parameters.Flash = {0.8f, 0.12f, 0.08f, (m_HitFlashRemaining > 0.0f) ? 1.0f : 0.0f};
+    // 色は被弾時に設定済み。ここでは混合率だけを切り替える。
+    m_Appearance.Parameters.Flash.w = (m_HitFlashRemaining > 0.0f) ? 1.0f : 0.0f;
     m_Animation.Update(deltaTime);
     // 通知中に次の再生へ切り替わるため、今回のイベントだけをコピーして渡す。
     const std::span<const AnimationPlaybackEvent> triggered = m_Animation.GetTriggeredEvents();
     const std::vector<AnimationPlaybackEvent> events(triggered.begin(), triggered.end());
     for (const AnimationPlaybackEvent& event : events) m_ActionController.OnAnimationEvent(event);
     if (IsDestroyRequested()) return;
+    // AI 層が次の行動を選んでから、行動層が実行する。
+    m_AIController.Update();
     m_ActionController.Update(m_Collision.CollectStageCollision(), deltaTime);
     UpdateHurtCollider();
 }
@@ -125,10 +128,13 @@ void EnemyRobot::DrawShadow()
 void EnemyRobot::ApplyHitReaction(const HitInfo& hit, bool survived)
 {
     CharacterBase::ApplyHitReaction(hit, survived);
+
+    m_HitFlashRemaining = m_Body.HitFlashSeconds;
+    const Vector3& flashColor = m_Body.HitFlashColor;
+    m_Appearance.Parameters.Flash = {flashColor.x, flashColor.y, flashColor.z, 1.0f};
+
     if (!survived) return;
     m_ActionController.OnDamaged();
-    m_HitFlashRemaining = m_Body.HitFlashSeconds;
-    m_Appearance.Parameters.Flash = {0.8f, 0.12f, 0.08f, 1.0f};
 }
 
 void EnemyRobot::OnDeath()
@@ -136,7 +142,7 @@ void EnemyRobot::OnDeath()
     // 死亡直後に判定を止め、アニメーション終了後に遅延削除する。
     if (Collider* hurt = FindCollider(m_HurtColliderId)) hurt->Enabled = false;
     m_HitFlashRemaining = 0.0f;
-    m_Appearance.Parameters.Flash.w = 0.0f;
+    //m_Appearance.Parameters.Flash.w = 0.0f;
     m_ActionController.OnDeath();
 }
 

@@ -1291,6 +1291,12 @@
     <ClCompile Include="src\EnemyRobotActionController.cpp">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClCompile>
+    <ClInclude Include="src\EnemyRobotAIController.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClCompile Include="src\EnemyRobotAIController.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
     <ClInclude Include="src\EnemyRobotAnimationController.h">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClInclude>

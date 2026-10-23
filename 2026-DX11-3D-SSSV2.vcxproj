@@ -147,6 +147,7 @@
     <ClCompile Include="src\EnemyRobot.cpp" />
     <ClCompile Include="src\EnemyRobotDataLoader.cpp" />
     <ClCompile Include="src\EnemyRobotActionController.cpp" />
+    <ClCompile Include="src\EnemyRobotAIController.cpp" />
     <ClCompile Include="src\EnemyRobotAnimationController.cpp" />
     <ClCompile Include="src\CollisionSystem.cpp" />
     <ClCompile Include="src\SceneManager.cpp" />
@@ -177,6 +178,7 @@
     <ClInclude Include="src\EnemyRobotStates.h" />
     <ClInclude Include="src\EnemyRobotAnimationDefinition.h" />
     <ClInclude Include="src\EnemyRobotActionController.h" />
+    <ClInclude Include="src\EnemyRobotAIController.h" />
     <ClInclude Include="src\EnemyRobotAnimationController.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />

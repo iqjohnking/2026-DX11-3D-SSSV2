@@ -1,11 +1,10 @@
 ﻿#pragma once
 
-#include <memory>
+#include <optional>
 #include "EnemyRobotStates.h"
 #include "AnimationPlaybackEvent.h"
 #include <SimpleMath.h>
 
-class CharacterBase;
 class EnemyRobot;
 struct StageCollisionData;
 
@@ -45,15 +44,19 @@ struct EnemyRobotActionSettingsSet
     }
 };
 
-// 追跡・移動・被弾と死亡の行動状態を管理する。モデルや再生時間は所有しない。
+// 移動・射撃・被弾と死亡の行動状態を実行する。どの行動を選ぶかは AI 層が決める。モデルや再生時間は所有しない。
 class EnemyRobotActionController final
 {
 public:
     using State = EnemyRobotActionState;
-    EnemyRobotActionController(EnemyRobot& character, std::weak_ptr<CharacterBase> target);
+    // 停止距離ちょうどへ寄せた位置の浮動小数点誤差で、微小な速度の Walk が続かないようにする。
+    static constexpr float kStopDistanceTolerance = 1.0e-3f;
+    explicit EnemyRobotActionController(EnemyRobot& character);
     State GetState() const { return m_State; }
-    // 明示要求専用。新しい三動作は自動選択や入力に接続しない。
+    // AI 層や明示要求からの開始要求。被弾・死亡は体力側の通知だけから始まる。
     bool TryStart(State state);
+    // 移動系の動作が向かう位置。標的がいない場合は std::nullopt。
+    void SetMoveTarget(const std::optional<DirectX::SimpleMath::Vector3>& position) { m_MoveTarget = position; }
     void Update(const StageCollisionData& collision, float deltaTime);
     // 被弾と死亡の通知。行動終了は正式なアニメーションイベントで判断する。
     void OnDamaged();
@@ -62,9 +65,14 @@ public:
 
 private:
     void ChangeState(State state);
-    DirectX::SimpleMath::Vector3 CalculateApproachVelocity(float deltaTime);
+    // 各状態の開始・毎フレーム・終了の処理。UpdateState は水平速度を返す。
+    void EnterState(State state);
+    DirectX::SimpleMath::Vector3 UpdateState(float deltaTime);
+    void ExitState(State state);
+    bool CanFinishDamage() const;
+    DirectX::SimpleMath::Vector3 CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime);
     EnemyRobot& m_Character;
-    std::weak_ptr<CharacterBase> m_Target;
+    std::optional<DirectX::SimpleMath::Vector3> m_MoveTarget;
     State m_State = State::Idle;
     AnimationPlaybackId m_ActionPlaybackId = 0;
     bool m_DamageAnimationFinished = false;

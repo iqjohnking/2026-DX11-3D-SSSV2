@@ -1,16 +1,19 @@
 ﻿#pragma once
 
 #include <string>
+#include <SimpleMath.h>
 #include "CharacterMovementComponent.h"
 #include "EnemyRobotActionController.h"
 #include "EnemyRobotAnimationDefinition.h"
 
-// 判定円柱の大きさと被弾時の点滅時間。距離はワールド単位。
+// 判定円柱の大きさと被弾時の点滅。距離はワールド単位。
 struct EnemyRobotBodySettings
 {
     float Radius = 0.0f;
     float Height = 0.0f;
     float HitFlashSeconds = 0.0f;
+    // リニア RGB の点滅色。
+    DirectX::SimpleMath::Vector3 HitFlashColor{};
 };
 
 // assets/settings/enemy_robot.json から読み込むロボットの調整値一式。
