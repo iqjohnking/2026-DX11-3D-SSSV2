@@ -1,5 +1,5 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 2,
     "layerDefaults": {
         "textures": [],
         "burstCount": 0,
@@ -108,11 +108,11 @@
             "velocityMin": [-0.75, 0.55, -0.75]
         },
         "Debris": {
-            "textures": ["assets/texture/particle/debris_spark_sheet.png"],
+            "textures": [ "assets/texture/particle/debris_spark_sheet.png" ],
             "burstCount": 30,
             "atlasColumns": 5,
             "atlasPaddingPixels": 8,
-            "endColor": [0.2, 0.2, 0.2, 0.25],
+            "endColor": [ 0.2, 0.2, 0.2, 0.25 ],
             "endScaleMax": 0.1,
             "endScaleMin": 0.04,
             "frameCount": 4,
@@ -129,13 +129,35 @@
             "speedMin": 8.0,
             "startScaleMax": 2.0,
             "velocityDistribution": "Sphere"
+        },
+        "ChargeFire": {
+            "textures": [ "assets/texture/particle/explosion_sheet.png" ],
+            "burstCount": 1,
+            "atlasColumns": 6,
+            "atlasPaddingPixels": 8,
+            "atlasRows": 5,
+            "endColor": [ 1.0, 0.3, 0.05, 0.0 ],
+            "endScaleMax": 0.9,
+            "endScaleMin": 0.9,
+            "frameCount": 30,
+            "lifeTimeMax": 0.6,
+            "lifeTimeMin": 0.6,
+            "maxParticles": 4,
+            "spawnCountMax": 1,
+            "spawnCountMin": 1,
+            "spawnInterval": 0.6,
+            "startColor": [ 1.0, 0.85, 0.6, 0.9 ],
+            "startScaleMax": 0.6,
+            "startScaleMin": 0.6,
+            "textureSequence": true
         }
     },
     "effects": {
-        "Sparks": ["Sparks"],
-        "Fire": ["Fire"],
-        "Smoke": ["Smoke"],
-        "Debris": ["Debris"],
-        "RobotExplosion": ["Sparks", "Fire", "Smoke", "Debris"]
+        "Sparks": { "loop": false, "layers": ["Sparks"] },
+        "Fire": { "loop": false, "layers": ["Fire"] },
+        "Smoke": { "loop": false, "layers": ["Smoke"] },
+        "Debris": { "loop": false, "layers": ["Debris"] },
+        "RobotExplosion": { "loop": false, "layers": ["Sparks", "Fire", "Smoke", "Debris"] },
+        "ChargeFire": { "loop": true, "layers": ["ChargeFire"] }
     }
 }

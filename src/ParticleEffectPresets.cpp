@@ -9,7 +9,7 @@
 namespace
 {
     using Json = nlohmann::json;
-    constexpr int kFormatVersion = 1;
+    constexpr int kFormatVersion = 2;
 
     // ParticleManager::CreateEmitter が補正していた条件を、読み込み時の誤りとして扱う。
     // 0 の spawnInterval は手動発射だけを表す有効な値。
@@ -129,18 +129,31 @@ bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectDa
         const Json& effects = JsonData::Object(document, "effects", context);
         const std::string effectContext = context + ".effects." + effectName;
         if (!effects.contains(effectName)) JsonData::Fail(context + ".effects", "\"" + effectName + "\" is missing.");
-        const Json& layerNames = effects.at(effectName);
-        if (!layerNames.is_array() || layerNames.empty())
-            JsonData::Fail(effectContext, "expected a non-empty array of layer names.");
+        // 効果は自身の再生方法（単発か循環か）と層だけを持つ。いつ始めて止めるかは呼び出し側が決める。
+        const Json& effect = JsonData::Object(effects, effectName.c_str(), context + ".effects");
+        JsonData::CheckKeys(effect, {"loop", "layers"}, true, effectContext);
         ParticleEffectData data;
+        JsonData::Read(effect, "loop", data.Loop, effectContext);
+        const Json& layerNames = effect.at("layers");
+        if (!layerNames.is_array() || layerNames.empty())
+            JsonData::Fail(effectContext + ".layers", "expected a non-empty array of layer names.");
+        bool hasContinuousLayer = false;
         for (const Json& layerName : layerNames)
         {
-            if (!layerName.is_string()) JsonData::Fail(effectContext, "expected layer name strings.");
+            if (!layerName.is_string()) JsonData::Fail(effectContext + ".layers", "expected layer name strings.");
             const std::string name = layerName.get<std::string>();
             const auto found = checkedLayers.find(name);
             if (found == checkedLayers.end()) JsonData::Fail(context + ".layers", "\"" + name + "\" is missing.");
+            const ParticleEmitterSettings& settings = found->second.Settings;
+            const bool continuous = settings.SpawnInterval > 0.0f && settings.SpawnCountMax > 0;
+            // 単発の効果では連続発射の設定が使われないため、書き忘れや取り違えとして扱う。
+            if (!data.Loop && continuous)
+                JsonData::Fail(effectContext + ".layers", "\"" + name + "\" uses spawnInterval, but loop is false.");
+            hasContinuousLayer = hasContinuousLayer || continuous;
             data.Layers.push_back(found->second);
         }
+        if (data.Loop && !hasContinuousLayer)
+            JsonData::Fail(effectContext + ".loop", "requires at least one layer with spawnInterval and spawnCountMax.");
         outData = std::move(data);
         return true;
     }
