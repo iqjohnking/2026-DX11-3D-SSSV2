@@ -20,6 +20,12 @@ namespace
 
     bool HasDirection(const Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
 
+    // 動作時計を持つ段階。開始位置と長さは動作の再生範囲で決まる。
+    bool IsTimedPhase(const LucianActionPhaseSettings& phase)
+    {
+        return phase.End == LucianPhaseEnd::Animation || phase.End == LucianPhaseEnd::Time;
+    }
+
     // 攻撃の前進窓の中で、指定した再生位置までに進む距離。
     float AttackDistanceAt(float normalizedTime, const LucianActionPhaseSettings& settings)
     {
@@ -68,7 +74,7 @@ void LucianActionController::HandleInput(const Input& input, float deltaTime)
         const std::optional<State> target = GetAttackInputTarget(input.Direction);
         if (target && RequestInputAction(*target, input.Direction)) return;
     }
-    if (!m_PendingAction && !m_BufferedAction && HasDirection(input.Direction) && !input.Walk) TryStart(State::RunTurn180, input.Direction);
+    if (!m_BufferedAction && HasDirection(input.Direction) && !input.Walk) TryStart(State::RunTurn180, input.Direction);
 }
 
 // 開始待ちの確定 → 動作の終了 → 必要な事前サンプリング → 移動 → 通常状態 → 残りのサンプリング
@@ -77,7 +83,6 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
 {
     deltaTime = (std::isfinite(deltaTime) && deltaTime > 0.0f) ? deltaTime : 0.0f;
     LucianAnimationController& animation = m_Character.m_Animation;
-    UpdatePendingAction();
     UpdateCompletion(input);
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     m_PreviousPhaseSeconds = m_PhaseElapsedSeconds;
@@ -95,8 +100,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     const MovementInput movementInput = MakeMovementInput(input);
     ApplyMovement(deltaTime, collision, movementInput, attackSpeed);
     m_GroundJumpRequested = false;
-    if (m_PendingAction && !m_Character.GetMovement().IsGrounded()) CancelPendingAction();
-    const bool phaseStartedAfterMovement = !m_PendingAction && UpdateLocomotionState(deltaTime, movementInput);
+    const bool phaseStartedAfterMovement = UpdateLocomotionState(deltaTime, movementInput);
     if (wasTurning)
     {
         const Matrix correction = worldBeforeMovement * transform.GetWorldMatrix().Invert();
@@ -127,7 +131,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
         m_GroundJumpRequested = false;
         UpdateLocomotionState(0.0f, movementInput);
     }
-    else if (wasExclusive && !IsExclusive(m_State) && !m_PendingAction)
+    else if (wasExclusive && !IsExclusive(m_State))
     {
         // 自然終了した動作の次の表示を、同じ更新で正式に始める。翌フレームまで待つと先行表示が取り消される。
         // 時間と移動は進めない。Run 接続など終了処理で変わった意図は読み直す。
@@ -147,7 +151,7 @@ LucianActionController::MovementInput LucianActionController::MakeMovementInput(
 
 // ===== 外部からの要求 =====
 
-// 動作の開始を要求する。今すぐ始まれば Started、表示の切替待ちなら Pending を返す。
+// 動作の開始を要求する。始まれば Started、条件を満たさなければ Rejected を返す。
 LucianActionController::Result LucianActionController::TryStart(State action, const Vector3& direction)
 {
     if (!CanHandleActionInput(direction)) return Result::Rejected;
@@ -161,16 +165,9 @@ LucianActionController::Result LucianActionController::TryStart(State action, co
     case State::SelfDestruct: return Result::NotImplemented;
     default: break;
     }
-    if (!CanStartAction(action, direction))
-    {
-        // 同じ動作が開始待ちなら待機中として返し、呼び出し側が先行入力を重ねないようにする。
-        const bool waiting = m_PendingAction && m_PendingAction->Target == action &&
-            m_Character.GetMovement().IsGrounded() && CanTransition(action, direction);
-        return waiting ? Result::Pending : Result::Rejected;
-    }
+    if (!CanStartAction(action, direction)) return Result::Rejected;
     if (action == State::JumpStart)
     {
-        CancelPendingAction();
         if (IsExclusive(m_State)) FinishAction();
         m_BufferedAction.reset();
         m_GroundJumpRequested = true;
@@ -181,13 +178,10 @@ LucianActionController::Result LucianActionController::TryStart(State action, co
         ClearBufferedInput();
         const LucianActionPhaseSettings* phase = m_Character.m_ActionSettings.DoubleJump.FindPhase(LucianPhase::Main);
         if (!phase) return Result::Rejected;
-        LucianAnimationController& animation = m_Character.m_Animation;
         m_Character.m_Playbacks[static_cast<std::size_t>(Animation::JumpStart)] = phase->Playback;
-        AnimationTransitionSettings transition = animation.GetTransitionSettings(animation.GetState(), Animation::JumpStart);
-        // 物理側は同じ更新で跳ぶため、表示の Exit Time で待たない。混合方法は遷移設定に従う。
-        transition.StartMode = AnimationTransitionStartMode::Immediate;
         // 同じ跳躍アニメーションの途中でも、先頭から混合し直す。上昇速度は移動側が次の更新で与える。
-        if (!animation.RestartTransition(Animation::JumpStart, transition)) return Result::Rejected;
+        if (!m_Character.m_Animation.RestartTransition(Animation::JumpStart, MakeTransition(Animation::JumpStart, phase)))
+            return Result::Rejected;
         m_DoubleJumpRequested = true;
         m_HasUsedDoubleJump = true;
         m_State = State::DoubleJump;
@@ -196,8 +190,7 @@ LucianActionController::Result LucianActionController::TryStart(State action, co
         BeginActionEvents(true);
         return Result::Started;
     }
-    if (BeginAction(action, direction)) return Result::Started;
-    return (m_PendingAction && m_PendingAction->Target == action) ? Result::Pending : Result::Rejected;
+    return BeginAction(action, direction) ? Result::Started : Result::Rejected;
 }
 
 // 軽攻撃の入力。連段の受付時刻前なら先行入力として保存する。
@@ -393,42 +386,39 @@ std::optional<LucianActionController::State> LucianActionController::ResolveAtta
 
 // ===== 動作の開始 =====
 
-// 表示を切り替えて動作を始める。表示側が切替を待つ場合は開始待ちとして保存し、false を返す。
+// 表示を切り替えて動作を始める。開始の時機は動作側が決め、転場は混合方法だけを与える。
 bool LucianActionController::BeginAction(State action, const DirectX::SimpleMath::Vector3& direction)
 {
     const Animation state = GetActionAnimation(action);
     if (!CanBeginAction(action)) return false;
-    // 新しい合法な要求は開始待ちも置き換える。元の動作は正式開始まで継続する。
-    CancelPendingAction();
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
     if (!settings || settings->Phases.empty()) return false;
-    m_Character.m_Playbacks[static_cast<std::size_t>(state)] = settings->Phases.front().Playback;
+    const LucianActionPhaseSettings& phase = settings->Phases.front();
+    m_Character.m_Playbacks[static_cast<std::size_t>(state)] = phase.Playback;
     m_Character.m_Animation.RefreshPlaybackSettings();
-    AnimationTransitionSettings transition = m_Character.m_Animation.GetTransitionSettings(m_Character.m_Animation.GetState(), state);
-    // 取消窓に入った要求をアニメーション側の Exit Time で遅らせない。混合方法は維持する。
-    // 空中の動作は開始待ちを持てない（接地していない開始待ちは取り消す）ため、同じく即時に始める。
-    if ((IsExclusive(m_State) && IsDash(action)) || IsAirAction(action))
-        transition.StartMode = AnimationTransitionStartMode::Immediate;
     const bool started = (action != State::CombatIdle && m_Character.m_Animation.GetState() == state) ? m_Character.m_Animation.PlayStateImmediately(state) :
-        m_Character.m_Animation.TransitionTo(state, transition);
-    if (!started && m_Character.m_Animation.GetPendingState() != state) return false;
-    // 開始時も開始待ちでも、前衝刺の Run 接続資格は要求した時点の Walk 状態で決める。
+        m_Character.m_Animation.TransitionTo(state, MakeTransition(state, &phase));
+    if (!started) return false;
+    // 前衝刺の Run 接続資格は、要求した時点の Walk 状態で決める。
     if (IsDash(action)) m_DashCanStartRun = action == State::DashForward && !m_WalkRequested;
-    if (!started)
-    {
-        m_PendingAction = PendingAction{m_State, action, direction, m_Phase};
-        m_BufferedAction.reset();
-        return false;
-    }
     StartActionExecution(action, direction);
     return true;
+}
+
+// 正式な転場の設定。動作時計を持つ段階へ移るときは、開始位置を動作の再生範囲で決める。
+// 転場の Target Start は待機・移動など、動作時計を持たない表示にだけ使う。
+AnimationTransitionSettings LucianActionController::MakeTransition(Animation to, const LucianActionPhaseSettings* phase) const
+{
+    const LucianAnimationController& animation = m_Character.m_Animation;
+    AnimationTransitionSettings transition = animation.GetTransitionSettings(animation.GetState(), to);
+    if (phase && IsTimedPhase(*phase)) transition.TargetStartNormalizedTime = phase->Playback.StartNormalizedTime;
+    return transition;
 }
 
 // 正式に動作を切り替える。前の動作の判定を閉じ、時間・向き・入力の状態を新しい動作用に初期化する。
 void LucianActionController::StartActionExecution(State action, const Vector3& direction)
 {
     ExitCurrentAction();
-    m_PendingAction.reset();
     ++m_ActionInstanceId;
     m_State = action;
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
@@ -444,17 +434,8 @@ void LucianActionController::StartActionExecution(State action, const Vector3& d
         BeginActionEvents(true);
         return;
     }
-    m_PhaseElapsedSeconds = 0.0f;
-    // Time の動作は素材の開始位置によらず 0 秒から開始する。
-    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
-    if (phase && phase->End == LucianPhaseEnd::Animation)
-    {
-        const std::shared_ptr<const AnimationClip> clip = m_Character.m_Animation.GetClip(phase->Animation);
-        if (clip && clip->TicksPerSecond > 0.0)
-            m_PhaseElapsedSeconds = std::max(0.0f, m_Character.m_Animation.GetNormalizedTime() - phase->Playback.StartNormalizedTime) *
-                static_cast<float>(clip->Duration / clip->TicksPerSecond);
-    }
-    m_PreviousPhaseSeconds = m_PhaseElapsedSeconds;
+    // 素材は動作の再生範囲の先頭から始まるため、動作時計も常に 0 秒から始める。
+    m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
     m_BufferedAction.reset();
     m_RunDirectionMemorySeconds = 0.0f;
     m_AttackTurnProgress = 1.0f;
@@ -475,14 +456,13 @@ bool LucianActionController::EnterRecoveryPhase()
     return EnterPhase(1);
 }
 
-// ===== 先行入力と開始待ち =====
+// ===== 先行入力 =====
 
 // 条件を満たす先行入力だけを保存し、前の入力を置き換える。条件を満たさない入力は無視し、前の入力を残す。
 bool LucianActionController::QueueBufferedAction(State target, const Vector3& direction)
 {
     const std::optional<BufferedAction> request = MakeBufferedAction(target, direction);
     if (!request) return false;
-    CancelPendingAction();
     m_BufferedAction = request;
     return true;
 }
@@ -519,45 +499,18 @@ std::optional<LucianActionController::BufferedAction> LucianActionController::Ma
     return BufferedAction{target, direction, lifetime};
 }
 
-// 保存した入力を受付窓に入った時点で開始する。開始または開始待ちになれば true。
+// 保存した入力を受付窓に入った時点で開始する。開始すれば true。
 bool LucianActionController::TryConsumeBufferedAction()
 {
     if (!m_BufferedAction || m_BufferedAction->RemainingSeconds < 0.0f) return false;
     const BufferedAction request = *m_BufferedAction;
     if (!CanStartAction(request.Target, request.Direction)) return false;
-    const Result result = TryStart(request.Target, request.Direction);
-    return result == Result::Started || result == Result::Pending;
+    return TryStart(request.Target, request.Direction) == Result::Started;
 }
 
-// 開始待ちの動作を、表示の切替が始まった瞬間に正式な動作へ切り替える。
-void LucianActionController::UpdatePendingAction()
-{
-    if (!m_PendingAction) return;
-    const LucianActionController::PendingAction request = *m_PendingAction;
-    LucianAnimationController& animation = m_Character.m_Animation;
-    // 元の動作や段階が変わった・空中へ出た・入力が無効になった場合は、待つ理由がなくなる。
-    if (m_State != request.Source || m_Phase != request.SourcePhase || !m_Character.IsAlive() ||
-        !m_Character.GetMovement().IsGrounded() || !m_Character.IsInputEnabled() ||
-        animation.GetPendingState() != GetActionAnimation(request.Target))
-    {
-        CancelPendingAction();
-        return;
-    }
-    // 表示が切り替わる瞬間にだけ、方向・時間・正式動作を初期化する。
-    if (animation.TryStartPendingTransition()) StartActionExecution(request.Target, request.Direction);
-}
-
-void LucianActionController::CancelPendingAction()
-{
-    m_PendingAction.reset();
-    m_Character.m_Animation.CancelPendingTransition();
-}
-
-// 先行入力と開始待ちを両方捨てる。
 void LucianActionController::ClearBufferedInput()
 {
     m_BufferedAction.reset();
-    CancelPendingAction();
 }
 
 // ===== 動作の終了と次の表示 =====
@@ -565,7 +518,6 @@ void LucianActionController::ClearBufferedInput()
 // 排他的な動作の終了判定。最後に保存した先行入力を、自然終了より先に確認する。
 void LucianActionController::UpdateCompletion(const Input& input)
 {
-    if (m_PendingAction) return;
     if (TryConsumeBufferedAction()) return;
     if (!IsExclusive(m_State)) return;
     // 空中へ出た地上動作、または現在の段階とは別の表示へ切り替わった動作は終える。
@@ -628,13 +580,17 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
     const Animation ground = (!moving) ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
         input.Walk ? Animation::Walk : run ? Animation::Run : Animation::Jog;
     std::optional<Animation> next;
-    if (m_PendingAction)
-        next = GetActionAnimation(m_PendingAction->Target);
-    else if (IsExclusive(m_State) && movement.IsGrounded())
+    // 次が動作の段階なら、先行表示も正式な開始と同じ再生範囲の先頭から始める。
+    const LucianActionPhaseSettings* nextPhase = nullptr;
+    if (IsExclusive(m_State) && movement.IsGrounded())
     {
         // 有効な先行入力を自然終了より優先する。入力のない攻撃連段は予測しない。
         if (m_BufferedAction && m_BufferedAction->Target != State::JumpStart)
+        {
             next = GetActionAnimation(m_BufferedAction->Target);
+            const LucianActionSettings* target = m_Character.m_ActionSettings.Find(m_BufferedAction->Target);
+            if (target && !target->Phases.empty()) nextPhase = &target->Phases.front();
+        }
         else if ((m_State == State::AttackA || m_State == State::AttackB) && !IsInRecovery())
         {
             // 先行表示も正式な段階切替と同じ動作設定を読む。
@@ -643,6 +599,7 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
             if (recovery)
             {
                 next = recovery->Animation;
+                nextPhase = recovery;
                 if (*next != animation.GetState())
                     m_Character.m_Playbacks[static_cast<std::size_t>(*next)] = recovery->Playback;
             }
@@ -655,7 +612,9 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
         next = ground;
     else if (animation.GetState() == Animation::CombatIdle && !moving && movement.IsGrounded())
         next = Animation::Idle;
-    animation.PrepareEarlyTransition(next);
+    std::optional<float> targetStart;
+    if (nextPhase && IsTimedPhase(*nextPhase)) targetStart = nextPhase->Playback.StartNormalizedTime;
+    animation.PrepareEarlyTransition(next, targetStart);
 }
 
 // ===== 状態と時間の問い合わせ =====
@@ -801,10 +760,7 @@ bool LucianActionController::EnterPhase(std::size_t index)
     const bool sameAnimation = animation.GetState() == phase.Animation;
     if (!sameAnimation)
     {
-        AnimationTransitionSettings transition = animation.GetTransitionSettings(animation.GetState(), phase.Animation);
-        // 段階の終了条件は成立済み。素材側の Exit Time で二度待たない。
-        transition.StartMode = AnimationTransitionStartMode::Immediate;
-        if (!animation.TransitionTo(phase.Animation, transition)) return false;
+        if (!animation.TransitionTo(phase.Animation, MakeTransition(phase.Animation, &phase))) return false;
     }
     else
     {
@@ -813,16 +769,8 @@ bool LucianActionController::EnterPhase(std::size_t index)
     }
     if (phase.Name == LucianPhase::Recovery || phase.Name == LucianPhase::Landing) ExitCurrentAction();
     m_Phase = phase.Name;
-    m_PhaseElapsedSeconds = 0.0f;
-    m_PreviousPhaseSeconds = 0.0f;
-    if (!sameAnimation && phase.End == LucianPhaseEnd::Animation)
-    {
-        const std::shared_ptr<const AnimationClip> clip = animation.GetClip(phase.Animation);
-        if (clip && clip->TicksPerSecond > 0.0)
-            m_PhaseElapsedSeconds = std::max(0.0f, animation.GetNormalizedTime() - phase.Playback.StartNormalizedTime) *
-                static_cast<float>(clip->Duration / clip->TicksPerSecond);
-        m_PreviousPhaseSeconds = m_PhaseElapsedSeconds;
-    }
+    // 別素材は再生範囲の先頭から始まる。同じ素材の継続でも、段階の時計は 0 秒から数える。
+    m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
     BeginActionEvents(false);
     // 段階の切替では入力枠を消さない。次の動作を開始するときだけ消費する。
     return true;
@@ -848,10 +796,6 @@ bool LucianActionController::CanOfferInput(State target, const Vector3& directio
 
 bool LucianActionController::RequestInputAction(State target, const Vector3& direction)
 {
-    if (CanStartAction(target, direction))
-    {
-        const Result result = TryStart(target, direction);
-        return result == Result::Started || result == Result::Pending;
-    }
+    if (CanStartAction(target, direction)) return TryStart(target, direction) == Result::Started;
     return QueueBufferedAction(target, direction);
 }

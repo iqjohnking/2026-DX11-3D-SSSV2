@@ -6,6 +6,7 @@
 #include <SimpleMath.h>
 #include "ActionHint.h"
 #include "LucianActionSettings.h"
+#include "LucianAnimationTransitions.h"
 #include <span>
 
 class LucianCharacter;
@@ -16,7 +17,7 @@ class LucianActionController final
 {
 public:
     using State = LucianActionState;
-    enum class Result { Rejected, NotImplemented, Started, Pending };
+    enum class Result { Rejected, NotImplemented, Started };
     struct Input
     {
         DirectX::SimpleMath::Vector3 Direction{};
@@ -56,6 +57,7 @@ public:
     Result TryStart(State action, const DirectX::SimpleMath::Vector3& direction);
     void RequestAttack(const DirectX::SimpleMath::Vector3& direction);
     void Cancel();
+    // 保存中の先行入力を捨てる。
     void ClearBufferedInput();
     void ResetCombatIdleTime() { m_CombatIdleSeconds = 0.0f; }
 
@@ -83,14 +85,6 @@ private:
         // 実時間の有効期限。アニメーションの速度とは独立。
         float RemainingSeconds = 0.0f;
     };
-    struct PendingAction
-    {
-        State Source;
-        State Target;
-        DirectX::SimpleMath::Vector3 Direction;
-        // 待っている間に元の段階が変わったら、待つ理由がなくなる。
-        ActionPhase SourcePhase = ActionPhase::Main;
-    };
     struct MovementInput
     {
         DirectX::SimpleMath::Vector3 Direction;
@@ -114,6 +108,7 @@ private:
 
     // 動作の開始。
     bool BeginAction(State action, const DirectX::SimpleMath::Vector3& direction);
+    AnimationTransitionSettings MakeTransition(LucianAnimationState to, const LucianActionPhaseSettings* phase) const;
     void StartActionExecution(State action, const DirectX::SimpleMath::Vector3& direction);
     bool EnterRecoveryPhase();
     bool EnterPhase(std::size_t index);
@@ -131,12 +126,10 @@ private:
     void EmitActionEvent(const std::string& name);
     void ApplyActionEvent(const std::string& name);
 
-    // 先行入力と開始待ち。
+    // 先行入力。
     bool QueueBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction);
     std::optional<BufferedAction> MakeBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction) const;
     bool TryConsumeBufferedAction();
-    void UpdatePendingAction();
-    void CancelPendingAction();
 
     MovementInput MakeMovementInput(const Input& input) const;
 
@@ -193,7 +186,6 @@ private:
     void UpdateAttackB();
     void UpdateAttackBRecovery(const Input& input);
     void UpdateAttackC();
-    void RestoreAttackHitboxWindow();
 
     // キャラクターと同じ寿命のメンバー。資源・物理・装備の所有権は移さない。
     LucianCharacter& m_Character;
@@ -201,7 +193,6 @@ private:
     ActionPhase m_Phase = ActionPhase::Main;
     std::uint64_t m_ActionInstanceId = 0;
     std::optional<BufferedAction> m_BufferedAction;
-    std::optional<PendingAction> m_PendingAction;
     std::vector<Event> m_TriggeredEvents;
     float m_CombatIdleSeconds = 0.0f;
     // 段階時間は速度 1 の秒数。更新時だけ PlaybackSpeed を掛け、移動では二重に掛けない。

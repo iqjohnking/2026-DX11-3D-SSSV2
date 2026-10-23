@@ -81,7 +81,7 @@ public:
 
 protected:
     void OnDeath() override;
-    void ApplyHitReaction(const HitInfo& hit) override;
+    void ApplyHitReaction(const HitInfo& hit, bool survived) override;
 
 private:
     friend class LucianActionController;

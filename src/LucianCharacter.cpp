@@ -455,9 +455,9 @@ void LucianCharacter::FireDrone()
 
 // ノックバックは被弾動作として扱い、動作と先行入力を強制的に中断する。
 // 揺れだけの軽攻撃では、動作も先行入力も維持する。
-void LucianCharacter::ApplyHitReaction(const HitInfo& hit)
+void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool survived)
 {
-    PlayableCharacterBase::ApplyHitReaction(hit);
+    PlayableCharacterBase::ApplyHitReaction(hit, survived);
     const bool knockback = hit.Attack.Strength == HitStrength::Medium || hit.Attack.Strength == HitStrength::Heavy;
     if (knockback && GetMovement().IsKnockbackActive()) m_ActionController.OnKnockback();
 }

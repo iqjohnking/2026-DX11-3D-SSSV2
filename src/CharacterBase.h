@@ -33,10 +33,10 @@ protected:
     void ResetMaxHealth(int maxHealth);
     // 体力が 0 になった時だけ通知する。演出や物件の削除要求は派生側が決める。
     virtual void OnDeath() = 0;
-    // 生存中の有効な被弾だけ通知する。硬直や演出が不要なら何もしない。
-    virtual void OnDamaged() {}
-    // 反応を受け入れるかは派生側で上書きできる。既定処理は特定の攻撃者を参照しない。
-    virtual void ApplyHitReaction(const HitInfo& hit);
+    // 有効な被弾ごとに、体力を減らす前に一度だけ呼ぶ。被弾の反応はこの一つで受ける。
+    // survived は被弾後も生存する場合に true。死亡する被弾では OnDeath が続けて呼ばれる。
+    // 既定は揺れとノックバックの開始だけで、特定の攻撃者を参照しない。派生側は基底を呼んでから固有の反応を足す。
+    virtual void ApplyHitReaction(const HitInfo& hit, bool survived);
     void UpdateHitReaction(float deltaTime);
     DirectX::SimpleMath::Matrix GetHitModelWorld() const;
 

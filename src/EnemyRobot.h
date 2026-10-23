@@ -37,7 +37,7 @@ public:
     void DrawShadow() override;
 
 protected:
-    void OnDamaged() override;
+    void ApplyHitReaction(const HitInfo& hit, bool survived) override;
     void OnDeath() override;
 
 private:

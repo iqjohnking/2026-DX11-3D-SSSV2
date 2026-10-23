@@ -37,6 +37,6 @@ void LucianActionController::GetActionHints(const Input& input, std::vector<Acti
     if (CanOfferInput(dodge, input.Direction)) hints.push_back({ActionHintId::Dodge, InputAction::Dash});
 
     // 別の動作が予約済みなら、自然終了からの Run 接続は案内しない。
-    if (!m_BufferedAction && !m_PendingAction && CanContinueDashAsRun(input))
+    if (!m_BufferedAction && CanContinueDashAsRun(input))
         hints.push_back({ActionHintId::ContinueRun, InputAction::Move, true});
 }

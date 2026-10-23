@@ -45,7 +45,6 @@ namespace
         }
         AnimationTransitionSettings settings;
         JsonData::ReadEnum(object, "startMode", settings.StartMode, {{"Immediate", AnimationTransitionStartMode::Immediate},
-            {"AfterExitTime", AnimationTransitionStartMode::AfterExitTime},
             {"EarlyExitTime", AnimationTransitionStartMode::EarlyExitTime}}, context);
         JsonData::Read(object, "exitTimeStart", settings.ExitTimeStart, context);
         JsonData::Read(object, "blendSeconds", settings.BlendSeconds, context);
@@ -69,8 +68,7 @@ namespace
     // 開始時機 → 混合方法の順に書く。組み合わせではこの前に from／to、後に目標の開始位置を置く。
     void WriteSettings(nlohmann::ordered_json& object, const AnimationTransitionSettings& settings)
     {
-        object["startMode"] = (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) ? "EarlyExitTime" :
-            (settings.StartMode == AnimationTransitionStartMode::AfterExitTime) ? "AfterExitTime" : "Immediate";
+        object["startMode"] = (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) ? "EarlyExitTime" : "Immediate";
         object["exitTimeStart"] = JsonData::Number(settings.ExitTimeStart);
         object["blendSeconds"] = JsonData::Number(settings.BlendSeconds);
         object["curve"] = (settings.Curve == Animator::BlendCurve::SmoothStep) ? "SmoothStep" : "Linear";
@@ -84,8 +82,7 @@ bool LucianAnimationTransitions::IsValid(const AnimationTransitionSettings& sett
     const auto normalized = [](float value) { return std::isfinite(value) && value >= 0.0f && value <= 1.0f; };
     return normalized(settings.ExitTimeStart) && normalized(settings.TargetStartNormalizedTime) &&
         std::isfinite(settings.BlendSeconds) && settings.BlendSeconds >= 0.0f &&
-        (settings.StartMode == AnimationTransitionStartMode::Immediate || settings.StartMode == AnimationTransitionStartMode::AfterExitTime ||
-            settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) &&
+        (settings.StartMode == AnimationTransitionStartMode::Immediate || settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) &&
         (settings.Curve == Animator::BlendCurve::Linear || settings.Curve == Animator::BlendCurve::SmoothStep);
 }
 

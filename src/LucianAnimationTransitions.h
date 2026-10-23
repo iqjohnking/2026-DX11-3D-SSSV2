@@ -18,22 +18,21 @@
     B の全クリップに対する 0～1 の開始位置。A の現在時刻は変更しない。
     UI の Target Start Seconds = GetDurationSeconds(B) × TargetStartNormalizedTime。
     割合と秒数は同じ設定の別表示であり、両方を加算しない。
-    0.3 なら B の先頭 30% を飛ばす。正式な B の開始位置にも適用されるため、
-    B の攻撃イベント、前進区間、収刀の残り時間にも影響する。省略した区間は後から補わない。
-    開始位置が攻撃判定の有効区間内なら、その位置で判定の開閉状態だけを復元する。
+    0.3 なら B の先頭 30% を飛ばす。待機・移動など動作時計を持たない表示にだけ使う。
+    B が動作時計を持つ段階（終了条件 Animation／Time）の場合は無視し、
+    動作側の phases[].playback.startNormalizedTime から再生する。前段を飛ばす場合は動作側で指定する。
 
 ■ BlendSeconds：A の姿勢から B の姿勢へ混ぜる実時間（秒）
     0.15 は 0.15 秒。クリップの割合ではなく、PlaybackSpeed でも割らない。
     ブレンド終了と、攻撃・収刀の正式な動作終了は別の判定。
 
 ■ StartMode：上記の出口を使う方法
-    Immediate：許可された遷移要求をすぐ開始する。ExitTimeStart は使わない。
-    AfterExitTime：動作側が許可して要求した後、A が ExitTimeStart に達するまで正式遷移を待つ。
+    正式な遷移は常に動作側が要求した時点で始まる。転場設定で開始を遅らせることはない。
+    Immediate：先行表示をしない。ExitTimeStart は使わない。
     EarlyExitTime：次の候補が分かり、A が出口に達したら、表示専用の B を先に混ぜる。
         正式動作の時計・攻撃イベント・収刀終了・入力解放は元の規則で進む。
         表示が収刀や次の攻撃になっても、正式な攻撃判定が残る場合がある。
         正式に B へ移る時、先行表示済みの姿勢は巻き戻さない。表示時刻と正式時刻は異なり得る。
-        Early を選んだだけでは判定時間は変わらないが、Target Start Time の変更は正式再生にも効く。
         プレビュー操作では指定出口まで待つ。実ゲームの動作開始許可を示すものではない。
 
 ■ 換算例（説明用に A = 2.0 秒、B = 1.0 秒と仮定。実際の素材の固定値ではない）
@@ -42,8 +41,8 @@
     BlendSeconds = 0.15：混合に 0.15 秒使う。
     実際の換算秒数は F3 の遷移エディターにある Source exit / Target Start Seconds で確認する。
 
-攻撃イベントの位置は LucianAnimationDefinition.h、収刀時間と移動キャンセルは
-LucianActionSettings.h を参照する。この設定だけで動作の許可条件は変更しない。
+攻撃イベント、収刀時間と移動キャンセルは LucianActionSettings.h（assets/settings/lucian.json）を参照する。
+この設定だけで動作の許可条件と時間は変更しない。
 */
 
 #include <map>
@@ -52,7 +51,7 @@ LucianActionSettings.h を参照する。この設定だけで動作の許可条
 #include "Animator.h"
 #include "LucianAnimationDefinition.h"
 
-enum class AnimationTransitionStartMode { Immediate, AfterExitTime, EarlyExitTime };
+enum class AnimationTransitionStartMode { Immediate, EarlyExitTime };
 
 // 動作の許可とは分離した、アニメーション A → B の表示設定。値は資料檔が持ち、ここは中性値だけを置く。
 struct AnimationTransitionSettings

@@ -122,7 +122,9 @@ bool LucianAnimationController::Initialize(
 void LucianAnimationController::Update(float deltaTime)
 {
     if (!m_AnimationDefinitions) return;
-    if (IsPreviewing()) TryStartPendingTransition();
+#if defined(_DEBUG)
+    if (IsPreviewing()) TryStartPreviewTransition();
+#endif
     const LucianAnimationDefinition* definition = m_AnimationDefinitions->Find(m_State);
     const LucianPlaybackSettings* playback = FindPlayback(m_State);
     if (!definition || !playback) return;
@@ -133,13 +135,15 @@ void LucianAnimationController::Update(float deltaTime)
             GetDurationSeconds(m_State);
         deltaTime = std::min(deltaTime, remainingSeconds);
     }
-    if (m_Pending)
+#if defined(_DEBUG)
+    if (m_PreviewPending)
     {
         // ループが 0 に戻っても、今回の要求が通過した終了位置を失わない。
         const float duration = GetDurationSeconds(m_State);
         const float advance = (duration > 0.0f && std::isfinite(deltaTime)) ? std::max(deltaTime, 0.0f) / duration : 0.0f;
-        m_Pending->SourceProgress = std::max(m_Pending->SourceProgress, GetNormalizedTime() + advance);
+        m_PreviewPending->SourceProgress = std::max(m_PreviewPending->SourceProgress, GetNormalizedTime() + advance);
     }
+#endif
     using namespace DirectX::SimpleMath;
     const bool usesRootMotion = m_State == State::RunTurn180 && m_RootMotionNodeIndex >= 0;
     if (usesRootMotion && !m_RootMotionInitialized)
@@ -263,14 +267,15 @@ void LucianAnimationController::RefreshPlaybackSettings()
     if (m_DisplayAnimator) m_DisplayAnimator->SetPlaybackSettings(GetLooping(m_DisplayState), GetPlaybackSpeed(m_DisplayState));
 }
 
-void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next)
+void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next, std::optional<float> targetStartNormalizedTime)
 {
     if (!next || *next == m_State || !HasState(*next))
     {
         CancelEarlyTransition();
         return;
     }
-    const AnimationTransitionSettings settings = GetTransitionSettings(m_State, *next);
+    AnimationTransitionSettings settings = GetTransitionSettings(m_State, *next);
+    if (targetStartNormalizedTime) settings.TargetStartNormalizedTime = *targetStartNormalizedTime;
     if (settings.StartMode != AnimationTransitionStartMode::EarlyExitTime || GetNormalizedTime() < settings.ExitTimeStart)
     {
         CancelEarlyTransition();
@@ -341,29 +346,36 @@ AnimationTransitionSettings LucianAnimationController::GetTransitionSettings(Sta
     return settings;
 }
 
+// 正式な転場は待たずに始める。開始の時機は動作側が決める。
 bool LucianAnimationController::RequestTransition(State state, const AnimationTransitionSettings& settings)
 {
     if (!HasState(state) || !LucianAnimationTransitions::IsValid(settings)) return false;
-    if (state == m_State) { CancelPendingTransition(); return true; }
-    const bool sameRequest = m_Pending && m_Pending->From == m_State && m_Pending->To == state;
-    const float sourceProgress = sameRequest ? std::max(GetNormalizedTime(), m_Pending->SourceProgress) : GetNormalizedTime();
-    // Early は正式動作を遅らせない。プレビューだけは指定出口まで待つ。
-    const bool waitsForExit = settings.StartMode == AnimationTransitionStartMode::AfterExitTime ||
-        (IsPreviewing() && settings.StartMode == AnimationTransitionStartMode::EarlyExitTime);
-    if (waitsForExit && sourceProgress < settings.ExitTimeStart)
+    if (state == m_State) { CancelPreviewTransition(); return true; }
+#if defined(_DEBUG)
+    // プレビューだけは Early の出口まで待ち、実ゲームで先行表示が始まる位置を確認できるようにする。
+    if (IsPreviewing() && settings.StartMode == AnimationTransitionStartMode::EarlyExitTime)
     {
-        m_Pending = PendingTransition{m_State, state, sourceProgress};
-        return false;
+        const bool sameRequest = m_PreviewPending && m_PreviewPending->From == m_State && m_PreviewPending->To == state;
+        const float sourceProgress = sameRequest ?
+            std::max(GetNormalizedTime(), m_PreviewPending->SourceProgress) : GetNormalizedTime();
+        if (sourceProgress < settings.ExitTimeStart)
+        {
+            m_PreviewPending = PreviewTransition{m_State, state, sourceProgress};
+            return false;
+        }
     }
+#endif
     return BeginTransition(state, settings);
 }
 
-bool LucianAnimationController::TryStartPendingTransition()
+#if defined(_DEBUG)
+bool LucianAnimationController::TryStartPreviewTransition()
 {
-    if (!m_Pending) return false;
-    if (m_Pending->From != m_State || !HasState(m_Pending->To)) { CancelPendingTransition(); return false; }
-    return TransitionTo(m_Pending->To);
+    if (!m_PreviewPending) return false;
+    if (m_PreviewPending->From != m_State || !HasState(m_PreviewPending->To)) { CancelPreviewTransition(); return false; }
+    return TransitionTo(m_PreviewPending->To);
 }
+#endif
 
 bool LucianAnimationController::BeginTransition(State state, const AnimationTransitionSettings& settings)
 {
@@ -373,7 +385,7 @@ bool LucianAnimationController::BeginTransition(State state, const AnimationTran
     const LucianAnimationDefinition* currentDefinition = m_AnimationDefinitions->Find(m_State);
     const LucianPlaybackSettings* targetPlayback = FindPlayback(state);
     if (!sourceDefinition || !currentDefinition || !targetPlayback) return false;
-    CancelPendingTransition();
+    CancelPreviewTransition();
     // 先行表示した目標へ正式に移る際は、表示を巻き戻さない。同じ状態の再開は表示も混合し直す。
     if (m_DisplayAnimator && (m_DisplayState != state || m_State == state))
     {
@@ -425,7 +437,7 @@ bool LucianAnimationController::PlayStateImmediately(State state, float startNor
 {
     const LucianPlaybackSettings* playback = FindPlayback(state);
     if (!m_AnimationDefinitions || !playback || !HasState(state)) return false;
-    CancelPendingTransition();
+    CancelPreviewTransition();
     m_DisplayAnimator.reset();
     m_Animator.Play(GetClip(state), GetLooping(state), GetPlaybackSpeed(state), startNormalizedTime);
     m_State = state;
@@ -452,7 +464,7 @@ void LucianAnimationController::SeekPreview(float normalizedTime)
     if (!m_Previewing || !std::isfinite(normalizedTime)) return;
     const LucianPlaybackSettings* playback = FindPlayback(m_State);
     if (!playback) return;
-    CancelPendingTransition();
+    CancelPreviewTransition();
     m_DisplayAnimator.reset();
     m_Animator.Play(GetClip(m_State), GetLooping(m_State), GetPlaybackSpeed(m_State), normalizedTime);
     ResetRootMotion();

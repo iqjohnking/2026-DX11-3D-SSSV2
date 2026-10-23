@@ -121,8 +121,11 @@ void EnemyRobot::DrawShadow()
 }
 
 // ===== 被弾と死亡の通知 =====
-void EnemyRobot::OnDamaged()
+// 致命傷では被弾動作と閃光を出さず、死亡の処理に任せる。
+void EnemyRobot::ApplyHitReaction(const HitInfo& hit, bool survived)
 {
+    CharacterBase::ApplyHitReaction(hit, survived);
+    if (!survived) return;
     m_ActionController.OnDamaged();
     m_HitFlashRemaining = m_Body.HitFlashSeconds;
     m_Appearance.Parameters.Flash = {0.8f, 0.12f, 0.08f, 1.0f};

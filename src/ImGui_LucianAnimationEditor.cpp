@@ -83,12 +83,7 @@ namespace
                 char startBuffer[64]{};
                 if (settings.StartMode != AnimationTransitionStartMode::Immediate)
                 {
-                    std::snprintf(
-                        startBuffer,
-                        sizeof(startBuffer),
-                        "%s %.0f%% of A",
-                        (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) ? "Early blend at" : "After",
-                        settings.ExitTimeStart * 100.0f);
+                    std::snprintf(startBuffer, sizeof(startBuffer), "Early blend at %.0f%% of A", settings.ExitTimeStart * 100.0f);
                     startDescription = startBuffer;
                 }
                 ImGui::Text(
@@ -216,7 +211,7 @@ namespace
         AnimationTransitionSettings settings = draft.GetDefaults();
         ImGui::PushID("Defaults");
         auto mode = static_cast<int>(settings.StartMode);
-        bool changed = ImGui::Combo("Start Mode", &mode, "Immediate\0After Exit Time\0Early Exit Time\0");
+        bool changed = ImGui::Combo("Start Mode", &mode, "Immediate\0Early Exit Time\0");
         settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
         ImGui::BeginDisabled(settings.StartMode == AnimationTransitionStartMode::Immediate);
         changed |= ImGui::SliderFloat("Exit Time Start (0-1)", &settings.ExitTimeStart, 0.0f, 1.0f, "%.3f");
@@ -247,7 +242,7 @@ namespace
         AnimationTransitionSettings settings = animation.GetTransitionSettings(s_Editor.From, s_Editor.To);
         ImGui::BeginDisabled(s_Editor.From == s_Editor.To);
         auto mode = static_cast<int>(settings.StartMode);
-        bool changed = ImGui::Combo("Start Mode", &mode, "Immediate\0After Exit Time\0Early Exit Time\0");
+        bool changed = ImGui::Combo("Start Mode", &mode, "Immediate\0Early Exit Time\0");
         settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
         const bool usesExit = settings.StartMode != AnimationTransitionStartMode::Immediate;
         ImGui::BeginDisabled(!usesExit);
@@ -256,8 +251,6 @@ namespace
         if (!usesExit) { ImGui::SameLine(); ImGui::TextDisabled("Not used"); }
         if (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime)
             ImGui::TextWrapped("Early blend: starts at this source progress, once the next action is known. Input actions still need input. Save to keep this pair.");
-        else if (settings.StartMode == AnimationTransitionStartMode::AfterExitTime)
-            ImGui::TextWrapped("Wait for exit: an already allowed transition waits for this source progress.");
         ImGui::TextDisabled("Source exit: %.3f seconds", animation.GetDurationSeconds(s_Editor.From) * settings.ExitTimeStart);
         float durationLimit = 0.0f;
         // 表示状態から動作や段階の上限時間を調べるのは、編集画面の説明だけに使う。収刀は A／B の収刀段階が持つ。
@@ -270,6 +263,7 @@ namespace
                 durationLimit);
         changed |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
         changed |= ImGui::SliderFloat("Target Start Time (0-1)", &settings.TargetStartNormalizedTime, 0.0f, 1.0f, "%.3f");
+        ImGui::TextDisabled("Ignored when B is a timed action phase; actions start at their playback start.");
         const float duration = animation.GetDurationSeconds(s_Editor.To);
         float targetSeconds = duration * settings.TargetStartNormalizedTime;
         ImGui::BeginDisabled(duration <= 0.0f);
@@ -321,7 +315,7 @@ namespace
                 LucianAnimationTransitions::GetStateName(animation.GetDisplayState()),
                 animation.GetDisplayNormalizedTime(),
                 animation.GetNormalizedTime());
-        if (const std::optional<LucianAnimationController::State> pending = animation.GetPendingState()) ImGui::Text("Waiting for exit time: %s", LucianAnimationTransitions::GetStateName(*pending));
+        if (const std::optional<LucianAnimationController::State> pending = animation.GetPreviewPendingState()) ImGui::Text("Waiting for exit time: %s", LucianAnimationTransitions::GetStateName(*pending));
         if (animation.IsTransitioning())
         {
             ImGui::Text("Blend from: %s", LucianAnimationTransitions::GetStateName(animation.GetTransitionSource()));

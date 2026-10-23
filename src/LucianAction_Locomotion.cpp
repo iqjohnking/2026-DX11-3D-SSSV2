@@ -152,28 +152,20 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     }
     else
         m_CombatIdleSeconds = 0.0f;
-    const LucianPlaybackSettings* playback = m_Character.m_ActionSettings.FindPlayback(next);
+    // 次の表示に対応する動作の段階。跳躍・着地は動作時計を持つため、開始位置もこの段階で決める。
+    const LucianActionPhaseSettings* nextPhase = m_Character.m_ActionSettings.FindAnimationPhase(next);
     if (next == Animation::JumpStart && m_State == State::DoubleJump && !groundJumpStarted)
     {
         const LucianActionPhaseSettings* phase = m_Character.m_ActionSettings.DoubleJump.FindPhase(LucianPhase::Main);
-        if (phase) playback = &phase->Playback;
+        if (phase) nextPhase = phase;
     }
-    if (playback) m_Character.m_Playbacks[static_cast<std::size_t>(next)] = *playback;
+    if (nextPhase) m_Character.m_Playbacks[static_cast<std::size_t>(next)] = nextPhase->Playback;
     bool animationStarted = false;
-    if (groundJumpStarted)
-    {
-        // 着地直後の再跳躍も別の動作。同じ素材でも、二段ジャンプの時間と設定を引き継がない。
-        if (current == next)
-            animationStarted = m_Character.m_Animation.PlayStateImmediately(next);
-        else
-        {
-            AnimationTransitionSettings transition = m_Character.m_Animation.GetTransitionSettings(current, next);
-            // 物理側では跳躍済みなので、表示の Exit Time でもう一度待たない。
-            transition.StartMode = AnimationTransitionStartMode::Immediate;
-            animationStarted = m_Character.m_Animation.TransitionTo(next, transition);
-        }
-    }
-    else animationStarted = m_Character.m_Animation.TransitionTo(next);
+    // 着地直後の再跳躍も別の動作。同じ素材でも、二段ジャンプの時間と設定を引き継がない。
+    if (groundJumpStarted && current == next)
+        animationStarted = m_Character.m_Animation.PlayStateImmediately(next);
+    else
+        animationStarted = m_Character.m_Animation.TransitionTo(next, MakeTransition(next, nextPhase));
     if (animationStarted && (current != next || groundJumpStarted))
     {
         m_Phase = ActionPhase::Main;

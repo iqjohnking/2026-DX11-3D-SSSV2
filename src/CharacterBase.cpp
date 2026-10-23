@@ -26,16 +26,16 @@ void CharacterBase::TakeHit(const HitInfo& hit)
 {
     // 死亡済みや無効な命中を再処理しない。
     if (!IsAlive() || !hit.Attack.IsValid()) return;
-    ApplyHitReaction(hit);
+    const bool survived = (m_Health - hit.Attack.Damage) > 0;
+    ApplyHitReaction(hit, survived);
     m_Health = std::max(0, m_Health - hit.Attack.Damage);
-    if (m_Health == 0)
+    if (!survived)
         OnDeath();
-    else
-        OnDamaged();
 }
 
-void CharacterBase::ApplyHitReaction(const HitInfo& hit)
+void CharacterBase::ApplyHitReaction(const HitInfo& hit, bool survived)
 {
+    (void)survived;
     Vector3 direction(hit.Direction.x, 0.0f, hit.Direction.z);
     if (!std::isfinite(direction.x) || !std::isfinite(direction.z) ||
         direction.LengthSquared() <= 1.0e-6f) return;

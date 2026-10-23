@@ -54,12 +54,8 @@ void LucianActionController::UpdateAirHeavyAttack(float deltaTime)
     else if (m_Phase == LucianPhase::Hover) EnterPhase(2);
     else if (m_Phase == LucianPhase::Landing)
     {
-        // 混合方法は AirHeavyAttack → 終了先の転場設定に従う。着地で動作が終わるため、開始は待たない。
-        LucianAnimationController& animation = m_Character.m_Animation;
-        const LucianAnimationState exit = GetAirHeavyAttackExitAnimation();
-        AnimationTransitionSettings transition = animation.GetTransitionSettings(animation.GetState(), exit);
-        transition.StartMode = AnimationTransitionStartMode::Immediate;
-        if (animation.TransitionTo(exit, transition))
+        // 混合方法は AirHeavyAttack → 終了先の転場設定に従う。
+        if (m_Character.m_Animation.TransitionTo(GetAirHeavyAttackExitAnimation()))
         {
             FinishAction();
             m_State = State::CombatIdle;

@@ -64,25 +64,7 @@ void LucianActionController::BeginActionEvents(bool firstPhase)
         if (event.Progress != 0.0f) continue;
         if (event.Phase ? *event.Phase == m_Phase : firstPhase) EmitActionEvent(event.Name);
     }
-    // 途中開始で飛ばした通知は再送せず、継続状態である攻撃判定だけを復元する。
-    if (IsAttack(m_State) && m_PhaseElapsedSeconds > 0.0f) RestoreAttackHitboxWindow();
-}
-
-void LucianActionController::RestoreAttackHitboxWindow()
-{
-    const LucianActionSettings* settings = GetCurrentSettings();
-    if (!settings) return;
-    float lastTime = -1.0f;
-    const LucianActionEventDefinition* last = nullptr;
-    for (const LucianActionEventDefinition& event : settings->Events)
-    {
-        if (event.Name != "HitboxOn" && event.Name != "HitboxOff") continue;
-        const std::optional<float> seconds = GetEventPhaseSeconds(event);
-        if (!seconds || *seconds > GetActionElapsedSeconds() || *seconds < lastTime) continue;
-        lastTime = *seconds;
-        last = &event;
-    }
-    if (last) ApplyActionEvent(last->Name);
+    // 段階は常に再生範囲の先頭（0 秒）から始まるため、途中開始で飛ばすイベントはない。
 }
 
 // 攻撃判定を必ず閉じる。中断でも着地でも、終了イベントを待たずに後片付けする。

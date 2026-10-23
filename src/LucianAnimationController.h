@@ -45,13 +45,14 @@ public:
     const FootIK::DebugLegs& GetFootIKDebugLegs() const { return m_FootIKDebugLegs; }
     AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
     // 同じ状態への要求では再生を巻き戻さない。混合して再開するには RestartTransition を使う。
-    // true は開始済み。false の待機要求は GetPendingState で確認する。
+    // true は開始済み。false は無効な要求（Debug のプレビューでは Early の出口待ち）。
     bool TransitionTo(State state);
     bool TransitionTo(State state, const AnimationTransitionSettings& settings);
     // 同じ状態でも現在の姿勢から先頭へ混合し直す。別の状態では TransitionTo と同じ。
     bool RestartTransition(State state, const AnimationTransitionSettings& settings);
     // 次動作の候補だけを先に表示する。正式動作の時間・終了判定は変えない。
-    void PrepareEarlyTransition(std::optional<State> next);
+    // targetStartNormalizedTime は動作の段階へ移るときの開始位置。nullopt は転場設定に従う。
+    void PrepareEarlyTransition(std::optional<State> next, std::optional<float> targetStartNormalizedTime);
     void CancelEarlyTransition();
     // 開始位置を指定して正式再生をやり直す。動作イベントはここでは扱わない。
     bool PlayStateImmediately(State state);
@@ -64,10 +65,10 @@ public:
 #endif
     // 個別の組み合わせがなければ既定値を返す。開始位置の既定は動作の再生方法に従う。
     AnimationTransitionSettings GetTransitionSettings(State from, State to) const;
-    // Pending はまだ表示も動作も切り替えていない要求。動作側が開始を同期する。
-    std::optional<State> GetPendingState() const { return m_Pending ? std::optional(m_Pending->To) : std::nullopt; }
-    bool TryStartPendingTransition();
-    void CancelPendingTransition() { m_Pending.reset(); }
+#if defined(_DEBUG)
+    // プレビューで Early の出口を待っている目標。実ゲームの転場は待たない。
+    std::optional<State> GetPreviewPendingState() const { return m_PreviewPending ? std::optional(m_PreviewPending->To) : std::nullopt; }
+#endif
     State GetTransitionSource() const { return IsTransitioning() ? m_TransitionSource : GetDisplayState(); }
 #if defined(_DEBUG)
     bool StartPreview(State from);
@@ -96,7 +97,6 @@ public:
     DirectX::SimpleMath::Matrix GetNodeModelMatrix(int nodeIndex) const
     { return GetPoseAnimator().GetNodeModelMatrix(nodeIndex); }
 private:
-    struct PendingTransition { State From; State To; float SourceProgress; };
     bool RequestTransition(State state, const AnimationTransitionSettings& settings);
     bool BeginTransition(State state, const AnimationTransitionSettings& settings);
     void CorrectPose(Animator& animator, State state);
@@ -105,10 +105,15 @@ private:
     void ResetRootMotion();
     const LucianPlaybackSettings* FindPlayback(State state) const;
     LucianAnimationTransitions m_Transitions;
-    std::optional<PendingTransition> m_Pending;
     State m_TransitionSource = State::Idle;
 #if defined(_DEBUG)
     bool m_Previewing = false;
+    struct PreviewTransition { State From; State To; float SourceProgress; };
+    std::optional<PreviewTransition> m_PreviewPending;
+    bool TryStartPreviewTransition();
+    void CancelPreviewTransition() { m_PreviewPending.reset(); }
+#else
+    void CancelPreviewTransition() {}
 #endif
     std::array<std::shared_ptr<const AnimationClip>, kStateCount> m_Clips;
     const LucianAnimationDefinitionSet* m_AnimationDefinitions = nullptr;
