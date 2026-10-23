@@ -36,7 +36,7 @@ public:
     bool Initialize(std::string& error);
     void Update(float deltaTime) override;
     void Draw() override;
-    RenderLayer GetRenderLayer() const override { return RenderLayer::WorldTransparent; }
+    RenderLayer GetRenderLayer() const override { return RenderLayer::WorldOverlay; }
 
 private:
     struct JumpCircle

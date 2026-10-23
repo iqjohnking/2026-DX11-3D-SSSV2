@@ -740,4 +740,60 @@
     <ClCompile Include="src\LucianAction_Hints.cpp" />
     <None Include="assets\settings\action_hints.json" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\FullscreenPass.cpp" />
+    <ClCompile Include="src\PostProcessTarget.cpp" />
+    <ClCompile Include="src\BloomPass.cpp" />
+    <ClCompile Include="src\ColorGradingPass.cpp" />
+    <ClCompile Include="src\FxaaPass.cpp" />
+    <ClCompile Include="src\PostProcessPipeline.cpp" />
+    <ClCompile Include="src\ImGui_PostProcessSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="src\FullscreenPass.h" />
+    <ClInclude Include="src\PostProcessTarget.h" />
+    <ClInclude Include="src\BloomPass.h" />
+    <ClInclude Include="src\ColorGradingPass.h" />
+    <ClInclude Include="src\FxaaPass.h" />
+    <ClInclude Include="src\PostProcessPipeline.h" />
+    <ClInclude Include="src\ImGui_PostProcessSettings.h" />
+    <ClInclude Include="src\PostProcessSettings.h" />
+    <FxCompile Include="shader\BloomExtractPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\BloomBlurPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\BloomCompositePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\ColorGradingPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\FxaaPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\OutputTransformPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <None Include="shader\BloomCommon.hlsli" />
+  </ItemGroup>
 </Project>

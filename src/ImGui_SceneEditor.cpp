@@ -18,7 +18,7 @@
 #include "ImGui_Transform.h"
 #include "ImGui_AreaSettings.h"
 #include "ImGui_ModelAppearance.h"
-#include "ImGui_ToneMappingSettings.h"
+#include "ImGui_PostProcessSettings.h"
 #include "ImGui_LucianRenderingSettings.h"
 #include "ImGui_ShadowSettings.h"
 
@@ -510,14 +510,13 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, const Camera& came
                         std::string message;
                         ImGui::SeparatorText("Shadow");
                         if (ImGui_ShadowSettings::Draw(game.GetShadowMapPass(), *Renderer::GetInstance(), message)) editor.MarkRenderingModified();
-                        ImGui::SeparatorText("Tone mapping");
-                        if (ImGui_ToneMappingSettings::Draw(game.GetToneMappingPass())) editor.MarkRenderingModified();
+                        if (ImGui_PostProcessSettings::Draw(game.GetPostProcessPipeline())) editor.MarkRenderingModified();
                         ImGui::Separator();
                         if (ImGui::Button("Save rendering settings"))
-                            editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetToneMappingPass(), message);
+                            editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(), message);
                         ImGui::SameLine();
                         if (ImGui::Button("Reload saved rendering settings"))
-                            editor.ReloadRenderingSettings(game.GetShadowMapPass(), game.GetToneMappingPass(),
+                            editor.ReloadRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(),
                                 *Renderer::GetInstance(), message);
                         ImGui::TextUnformatted((editor.IsRenderingModified()) ? "Unsaved rendering changes" : "Rendering settings saved");
                         ImGui::TextDisabled("%s", RenderingSettingsLoader::kPath);

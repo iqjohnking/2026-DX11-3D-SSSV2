@@ -1,5 +1,4 @@
-// V1 の toneMappingPS.hlsl と outputTransformPS.hlsl を一つにまとめる。
-// HDR のリニア色を Khronos PBR Neutral で圧縮し、V2 の UNORM 画面へ sRGB 色を出す。
+// HDR をリニア SDR へ圧縮する。表示色への変換は後段で一度だけ行う。
 Texture2D HdrTexture : register(t0);
 
 cbuffer ToneMappingBuffer : register(b10)
@@ -36,19 +35,11 @@ float3 PbrNeutralToneMapping(float3 color)
     return saturate(mappedColor);
 }
 
-float3 LinearToSrgb(float3 color)
-{
-    color = saturate(color);
-    const float3 lower = color * 12.92f;
-    const float3 higher = 1.055f * pow(color, 1.0f / 2.4f) - 0.055f;
-    return lerp(lower, higher, step(0.0031308f, color));
-}
-
 float4 main(float4 position : SV_POSITION) : SV_TARGET
 {
     float3 hdrColor = max(HdrTexture.Load(int3(position.xy, 0)).rgb, 0.0f);
     float3 mappedColor = (ToneMappingEnabled > 0.5f)
         ? PbrNeutralToneMapping(hdrColor * Exposure)
         : saturate(hdrColor);
-    return float4(LinearToSrgb(mappedColor), 1.0f);
+    return float4(mappedColor, 1.0f);
 }

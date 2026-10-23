@@ -10,7 +10,8 @@
 class ObjectManager;
 
 // Game が投影と GPU 状態を切り替える描画順序。
-enum class RenderLayer { World3D, WorldTransparent, UI };
+// WorldOverlay は Tone Mapping 後も 3D の深度を使う操作用表示。
+enum class RenderLayer { World3D, WorldTransparent, WorldOverlay, UI };
 
 // 各物件が振る舞いとワールド座標の Collider を所有する。
 class ObjectBase

@@ -62,14 +62,14 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
         return shadowResult;
     }
 
-    const HRESULT toneMappingResult = m_ToneMappingPass.Initialize(*m_Renderer);
-    if (FAILED(toneMappingResult))
+    const HRESULT postProcessResult = m_PostProcess.Initialize(*m_Renderer);
+    if (FAILED(postProcessResult))
     {
-        return toneMappingResult;
+        return postProcessResult;
     }
 
     std::string renderingMessage;
-    if (!RenderingSettingsLoader::Load(m_ShadowMapPass, m_ToneMappingPass, *m_Renderer, renderingMessage))
+    if (!RenderingSettingsLoader::Load(m_ShadowMapPass, m_PostProcess, *m_Renderer, renderingMessage))
     {
         OutputDebugStringA((renderingMessage + "\n").c_str());
     }
@@ -247,8 +247,8 @@ HRESULT Game::Draw()
         const Camera& camera = m_CameraManager->GetCamera();
         ObjectManager& objects = *m_ObjectManager;
 
-        // 不透明な 3D 世界は HDR 描画先へ描き、後で Tone Mapping して画面へ出す。
-        const HRESULT sceneResult = m_ToneMappingPass.BeginScene(*m_Renderer);
+        // 3D 世界と半透明エフェクトを HDR へ描き、まとめて後処理する。
+        const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer);
         if (FAILED(sceneResult))
         {
             return sceneResult;
@@ -269,10 +269,7 @@ HRESULT Game::Draw()
 #endif
         objects.Draw(RenderLayer::World3D, camera);
 
-        // HDR を画面へ変換する。以降の半透明・粒子・UI は従来どおり画面へ直接描く。
-        m_ToneMappingPass.Execute(*m_Renderer);
-
-        // 半透明物件は先に描いた 3D の深度を参照し、深度には書き込まない。
+        // 半透明は HDR 内で混色し、先に描いた 3D の深度には書き込まない。
         m_Renderer->SetCamera(camera);
         m_Renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
         m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
@@ -285,6 +282,18 @@ HRESULT Game::Draw()
         m_Renderer->SetNormalDebug(false, m_DebugManager->GetNormalDebugLength());
 #endif
         m_ParticleManager->Draw();
+
+        // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。
+        const HRESULT postProcessResult = m_PostProcess.Execute(*m_Renderer);
+        if (FAILED(postProcessResult)) return postProcessResult;
+
+        // 着地点などの表示は露出の影響を受けず、3D の深度による遮蔽だけを使う。
+        m_Renderer->SetCamera(camera);
+        m_Renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
+        m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
+        m_Renderer->SetCullMode(D3D11_CULL_NONE);
+        m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
+        objects.Draw(RenderLayer::WorldOverlay, camera);
 
 #if defined(_DEBUG)
         // Collider の図形を提出する。表示は後の Debug UI 描画で行う。
@@ -397,7 +406,7 @@ void Game::Shutdown()
     if (m_PauseMenu) m_PauseMenu->Shutdown();
     m_PauseMenu.reset();
     m_ActionHintsUI.reset();
-    m_ToneMappingPass.Shutdown();
+    m_PostProcess.Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
 }

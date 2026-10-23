@@ -326,19 +326,19 @@ bool SceneEditor::SaveLucianSettings(std::string& message)
     return true;
 }
 
-// 陰影と Tone Mapping は各パスが現在値を持つ。rendering.json の該当部分だけを書き換える。
-bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const ToneMappingPass& toneMappingPass,
+// 陰影と後処理は各パスが現在値を持つ。rendering.json の該当部分だけを書き換える。
+bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
     std::string& message)
 {
-    if (!RenderingSettingsLoader::Save(shadowPass, toneMappingPass, message)) return false;
+    if (!RenderingSettingsLoader::Save(shadowPass, postProcess, message)) return false;
     m_RenderingModified = false;
     return true;
 }
 
-bool SceneEditor::ReloadRenderingSettings(ShadowMapPass& shadowPass, ToneMappingPass& toneMappingPass,
+bool SceneEditor::ReloadRenderingSettings(ShadowMapPass& shadowPass, PostProcessPipeline& postProcess,
     Renderer& renderer, std::string& message)
 {
-    if (!RenderingSettingsLoader::Load(shadowPass, toneMappingPass, renderer, message)) return false;
+    if (!RenderingSettingsLoader::Load(shadowPass, postProcess, renderer, message)) return false;
     m_RenderingModified = false;
     return true;
 }

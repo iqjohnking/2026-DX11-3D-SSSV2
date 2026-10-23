@@ -26,9 +26,13 @@ bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::
         error = "Renderer and sprite texture must be ready.";
         return false;
     }
+    // 粒子用 PS はテクスチャと頂点色の乗算だけなので、HDR の Billboard でも共用する。
+    std::string shaderPath = pixelShaderPath;
+    if (shaderPath.empty())
+        shaderPath = (GetRenderLayer() == RenderLayer::WorldTransparent) ? "shader/ParticlePS.cso" : "shader/SpritePS.cso";
     std::shared_ptr<const Shader> shader = ResourceManager::GetInstance()->LoadShader(
         "shader/SpriteVS.cso",
-        pixelShaderPath,
+        shaderPath,
         error);
     if (!shader)
         return false;

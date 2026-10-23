@@ -22,6 +22,6 @@ inline constexpr unsigned int FaceSDFSampler = 2;      // PS: s2
     inline constexpr unsigned int kShadow = 13;          // PS: b13
     inline constexpr unsigned int kShadowMap = 3;        // PS: t3
     inline constexpr unsigned int kShadowSampler = 1;    // PS: s1
-    inline constexpr unsigned int kToneMapping = 10;     // PS: b10
-    inline constexpr unsigned int kToneMappingInput = 0; // PS: t0
+    inline constexpr unsigned int kPostProcess = 10;     // PS: b10
+    inline constexpr unsigned int kPostProcessInput = 0; // PS: t0
 }

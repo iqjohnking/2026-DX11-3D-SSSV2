@@ -10,7 +10,7 @@
 
 class Game;
 class ShadowMapPass;
-class ToneMappingPass;
+class PostProcessPipeline;
 class Renderer;
 
 // 一つの一覧と Inspector が共用する選択対象。
@@ -73,9 +73,9 @@ public:
     bool ReloadAnimationSettings(std::string& error);
     void MarkRenderingModified() { m_RenderingModified = true; }
     bool IsRenderingModified() const { return m_RenderingModified; }
-    bool SaveRenderingSettings(const ShadowMapPass& shadowPass, const ToneMappingPass& toneMappingPass,
+    bool SaveRenderingSettings(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
         std::string& message);
-    bool ReloadRenderingSettings(ShadowMapPass& shadowPass, ToneMappingPass& toneMappingPass, Renderer& renderer,
+    bool ReloadRenderingSettings(ShadowMapPass& shadowPass, PostProcessPipeline& postProcess, Renderer& renderer,
         std::string& message);
 
 private:

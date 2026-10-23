@@ -7,7 +7,7 @@
 #include "ActionHint.h"
 #include "PlayerPreferences.h"
 #include "ShadowMapPass.h"
-#include "ToneMappingPass.h"
+#include "PostProcessPipeline.h"
 #if defined(_DEBUG)
 #include "SceneEditor.h"
 #endif
@@ -49,7 +49,8 @@ public:
     const ObjectManager& GetObjectManager() const { return *m_ObjectManager; }
     std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
     ShadowMapPass& GetShadowMapPass() { return m_ShadowMapPass; }
-    ToneMappingPass& GetToneMappingPass() { return m_ToneMappingPass; }
+    ToneMappingPass& GetToneMappingPass() { return m_PostProcess.GetToneMappingPass(); }
+    PostProcessPipeline& GetPostProcessPipeline() { return m_PostProcess; }
     SceneDefinitionApplier& GetSceneDefinitionApplier() { return m_SceneDefinitionApplier; }
     const SceneDefinitionApplier& GetSceneDefinitionApplier() const { return m_SceneDefinitionApplier; }
     CollisionSystem& GetCollisionSystem() { return *m_CollisionSystem; }
@@ -92,7 +93,7 @@ private:
     SceneEditor m_SceneEditor;
 #endif
     ShadowMapPass m_ShadowMapPass;
-    ToneMappingPass m_ToneMappingPass;
+    PostProcessPipeline m_PostProcess;
 #if defined(_DEBUG)
     float m_FrameSeconds = 0.0f;
     float m_UpdateMilliseconds = 0.0f;

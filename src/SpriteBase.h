@@ -19,15 +19,17 @@ class SpriteBase : public ObjectBase
 {
 public:
     bool Initialize(const std::string& texturePath, std::string& error);
-    // 既定 PS は ColorSRGB 用。Raw 画像には対応する PS を指定する。
+    // PS 未指定時は ColorSRGB 画像用。WorldTransparent だけ HDR へリニア出力する。
+    // Raw 画像には対応する PS を指定する。
     bool Initialize(const std::shared_ptr<const Texture>& texture, std::string& error,
-        const std::string& pixelShaderPath = "shader/SpritePS.cso");
+        const std::string& pixelShaderPath = "");
     void SetTexture(const std::shared_ptr<const Texture>& texture) { m_Texture = texture; }
     bool SetSize(const DirectX::SimpleMath::Vector2& size);
     // UV は 0～1。指定した範囲の中を Animation2D がさらに分割する。
     bool SetUV(const DirectX::SimpleMath::Vector2& position, const DirectX::SimpleMath::Vector2& size);
     // 0,0 は左上、0.5,0.5 は中心。Transform の位置にこの点を合わせる。
     bool SetPivot(const DirectX::SimpleMath::Vector2& pivot);
+    // RGB はリニア値、Alpha は不透明度。
     bool SetColor(const DirectX::SimpleMath::Color& color);
     void SetFlipX(bool flip) { m_FlipX = flip; }
     void SetFlipY(bool flip) { m_FlipY = flip; }

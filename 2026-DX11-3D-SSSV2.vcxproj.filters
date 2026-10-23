@@ -1404,4 +1404,72 @@
     <ClCompile Include="src\LucianAction_Hints.cpp"><Filter>src\Object\Character\Lucian</Filter></ClCompile>
     <None Include="assets\settings\action_hints.json"><Filter>assets</Filter></None>
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\FullscreenPass.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PostProcessTarget.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\BloomPass.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ColorGradingPass.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\FxaaPass.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PostProcessPipeline.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ImGui_PostProcessSettings.cpp">
+      <Filter>src\Tools\Editor</Filter>
+    </ClCompile>
+    <ClInclude Include="src\FullscreenPass.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PostProcessTarget.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\BloomPass.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ColorGradingPass.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\FxaaPass.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PostProcessPipeline.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ImGui_PostProcessSettings.h">
+      <Filter>src\Tools\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PostProcessSettings.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <FxCompile Include="shader\BloomExtractPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\BloomBlurPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\BloomCompositePS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\ColorGradingPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\FxaaPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\OutputTransformPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <None Include="shader\BloomCommon.hlsli">
+      <Filter>shader</Filter>
+    </None>
+  </ItemGroup>
 </Project>
