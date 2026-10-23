@@ -11,8 +11,13 @@
 #include "SkirtCloth.h"
 #include "LucianRenderingSettings.h"
 #include "LucianDataLoader.h"
+#include "ParticleEmitter.h"
 
 #include <array>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
 
 class SkinnedModel;
 class Shader;
@@ -91,6 +96,8 @@ private:
     void UpdateWeapons(float deltaTime);
     void UpdateSkirtCloth(float deltaTime);
     void UpdateSwordCollider();
+    void UpdatePhaseEffects();
+    void StopPhaseEffects();
     void UpdateSelfDestructInput(bool held, bool released, float deltaTime);
     void UpdateDeathPresentation(float deltaTime);
     void BindFaceSDF();
@@ -132,4 +139,14 @@ private:
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     LucianSword m_Sword;
+    // 動作の段階が使う粒子効果の発射元。効果名ごとに一つ、Initialize で作る。
+    std::map<std::string, std::unique_ptr<ParticleEmitter>> m_PhaseEffectEmitters;
+    // 循環中の効果。要求した段階が終わったら止める。発射元は上の集合が所有する。
+    struct ActivePhaseEffect
+    {
+        ParticleEmitter* Emitter = nullptr;
+        DirectX::SimpleMath::Vector3 Offset{};
+        std::uint64_t PhaseSerial = 0;
+    };
+    std::vector<ActivePhaseEffect> m_ActivePhaseEffects;
 };

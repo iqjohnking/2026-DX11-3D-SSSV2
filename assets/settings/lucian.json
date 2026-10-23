@@ -1,5 +1,5 @@
 {
-    "formatVersion": 3,
+    "formatVersion": 4,
     "maxHealth": 100,
     "movement": {
         "gravity": -24.0
@@ -87,11 +87,12 @@
         "directionDot": -0.5,
         "turnSeconds": 0.12,
         "comboInputLeadSeconds": 0.12,
-        "comboGate": 1.0,
+        "comboGateActionRatio": 1.0,
         "jumpVelocity": 0.0,
         "inputBufferSeconds": 0.0,
         "events": [],
-        "cancelWindows": []
+        "cancelWindows": [],
+        "chargeLevels": []
     },
     "actions": {
         "Idle": {
@@ -167,8 +168,8 @@
                         "DashForward",
                         "DashBackward"
                     ],
-                    "startProgress": 1.0,
-                    "endProgress": 1.0
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0
                 }
             ],
             "phases": [
@@ -189,8 +190,8 @@
                         "DashForward",
                         "DashBackward"
                     ],
-                    "startProgress": 1.0,
-                    "endProgress": 1.0
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0
                 }
             ],
             "maxSpeed": 12.0,
@@ -213,8 +214,8 @@
                         "DashForward",
                         "DashBackward"
                     ],
-                    "startProgress": 1.0,
-                    "endProgress": 1.0
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0
                 }
             ],
             "maxSpeed": 12.0,
@@ -239,8 +240,8 @@
                         "JumpStart"
                     ],
                     "phase": "Recovery",
-                    "startProgress": 0.0,
-                    "endProgress": 1.0
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0
                 }
             ],
             "attack": {
@@ -253,8 +254,8 @@
                     "end": "Animation",
                     "allowLedgeFall": false,
                     "forwardDistance": 1.2,
-                    "moveStartNormalizedTime": 0.1,
-                    "moveEndNormalizedTime": 0.3
+                    "moveStartClipRatio": 0.1,
+                    "moveEndClipRatio": 0.3
                 },
                 {
                     "name": "Recovery",
@@ -265,16 +266,16 @@
                     "allowLedgeFall": true
                 }
             ],
-            "comboGate": 0.4642857142857143,
+            "comboGateActionRatio": 0.4642857142857143,
             "events": [
                 {
                     "phase": "Main",
-                    "progress": 0.2,
+                    "atPhaseRatio": 0.2,
                     "name": "HitboxOn"
                 },
                 {
                     "phase": "Main",
-                    "progress": 0.65,
+                    "atPhaseRatio": 0.65,
                     "name": "HitboxOff"
                 }
             ]
@@ -288,8 +289,8 @@
                         "JumpStart"
                     ],
                     "phase": "Recovery",
-                    "startProgress": 0.0,
-                    "endProgress": 1.0
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0
                 }
             ],
             "attack": {
@@ -297,7 +298,7 @@
                 "knockbackSpeed": 12.0,
                 "knockbackSeconds": 0.2
             },
-            "comboGate": 0.32,
+            "comboGateActionRatio": 0.32,
             "phases": [
                 {
                     "name": "Main",
@@ -305,8 +306,8 @@
                     "end": "Animation",
                     "allowLedgeFall": false,
                     "forwardDistance": 1.0,
-                    "moveStartNormalizedTime": 0.1,
-                    "moveEndNormalizedTime": 0.3
+                    "moveStartClipRatio": 0.1,
+                    "moveEndClipRatio": 0.3
                 },
                 {
                     "name": "Recovery",
@@ -320,12 +321,12 @@
             "events": [
                 {
                     "phase": "Main",
-                    "progress": 0.2,
+                    "atPhaseRatio": 0.2,
                     "name": "HitboxOn"
                 },
                 {
                     "phase": "Main",
-                    "progress": 0.65,
+                    "atPhaseRatio": 0.65,
                     "name": "HitboxOff"
                 }
             ]
@@ -338,8 +339,8 @@
                         "DashBackward",
                         "JumpStart"
                     ],
-                    "startProgress": 0.8,
-                    "endProgress": 1.0
+                    "startActionRatio": 0.8,
+                    "endActionRatio": 1.0
                 }
             ],
             "attack": {
@@ -353,11 +354,11 @@
                     "name": "Main",
                     "animation": "AttackC",
                     "end": "Animation",
-                    "durationSeconds": 1.8,
+                    "durationSeconds": 1.5,
                     "allowLedgeFall": false,
                     "forwardDistance": 2.0,
-                    "moveStartNormalizedTime": 0.1,
-                    "moveEndNormalizedTime": 0.3,
+                    "moveStartClipRatio": 0.1,
+                    "moveEndClipRatio": 0.3,
                     "playback": {
                         "playbackSpeed": 1.2
                     }
@@ -366,12 +367,12 @@
             "events": [
                 {
                     "phase": "Main",
-                    "progress": 0.22222222222222224,
+                    "atPhaseRatio": 0.22222222222222224,
                     "name": "HitboxOn"
                 },
                 {
                     "phase": "Main",
-                    "progress": 0.7222222222222222,
+                    "atPhaseRatio": 0.7222222222222222,
                     "name": "HitboxOff"
                 }
             ]
@@ -426,29 +427,69 @@
                 "launchSpeed": 5.0,
                 "knockbackSeconds": 0.45
             },
+            "chargeLevels": [
+                {
+                    "minSeconds": 1.5,
+                    "attack": {
+                        "damage": 3,
+                        "knockbackSpeed": 40.0
+                    }
+                }
+            ],
             "phases": [
+                {
+                    "name": "Charge",
+                    "animation": "HeavyAttack",
+                    "end": "Hold",
+                    "allowLedgeFall": false,
+                    "playback": {
+                        "playbackSpeed": 0.5,
+                        "holdClipRatio": 0.2
+                    },
+                    "effects": [
+                        {
+                            "effect": "ChargeFire",
+                            "atSeconds": 0.8,
+                            "offset": [
+                                0.0,
+                                0.0,
+                                0.0
+                            ]
+                        },
+                        {
+                            "effect": "ChargeFire",
+                            "atSeconds": 1.5,
+                            "offset": [
+                                0.0,
+                                2.0,
+                                0.0
+                            ]
+                        }
+                    ]
+                },
                 {
                     "name": "Main",
                     "animation": "HeavyAttack",
                     "end": "Animation",
                     "allowLedgeFall": false,
-                    "forwardDistance": 2.0,
-                    "moveStartNormalizedTime": 0.1,
-                    "moveEndNormalizedTime": 0.3,
+                    "forwardDistance": 1.0,
+                    "moveStartClipRatio": 0.0,
+                    "moveEndClipRatio": 0.3,
                     "playback": {
-                        "playbackSpeed": 1.2
+                        "playbackSpeed": 1.2,
+                        "startClipRatio": 0.2
                     }
                 }
             ],
             "events": [
                 {
                     "phase": "Main",
-                    "progress": 0.2,
+                    "atPhaseRatio": 0.1111111111111111,
                     "name": "HitboxOn"
                 },
                 {
                     "phase": "Main",
-                    "progress": 0.65,
+                    "atPhaseRatio": 0.6111111111111112,
                     "name": "HitboxOff"
                 }
             ]
@@ -468,9 +509,9 @@
                     "allowLedgeFall": false,
                     "playback": {
                         "playbackSpeed": 1.44,
-                        "holdNormalizedTime": 0.35
+                        "holdClipRatio": 0.35
                     },
-                    "durationSeconds": 0.72,
+                    "durationSeconds": 0.5,
                     "riseHeight": 1.0
                 },
                 {
@@ -480,7 +521,7 @@
                     "allowLedgeFall": false,
                     "playback": {
                         "playbackSpeed": 1.44,
-                        "holdNormalizedTime": 0.35
+                        "holdClipRatio": 0.35
                     }
                 },
                 {
@@ -490,9 +531,9 @@
                     "allowLedgeFall": false,
                     "playback": {
                         "playbackSpeed": 1.44,
-                        "holdNormalizedTime": 0.35
+                        "holdClipRatio": 0.35
                     },
-                    "fallSpeed": 13.88888888888889
+                    "fallSpeed": 20.0
                 },
                 {
                     "name": "Landing",
@@ -501,21 +542,21 @@
                     "allowLedgeFall": false,
                     "playback": {
                         "playbackSpeed": 1.44,
-                        "holdNormalizedTime": 0.35
+                        "holdClipRatio": 0.35
                     },
-                    "durationSeconds": 0.36,
-                    "fallSpeed": 13.88888888888889
+                    "durationSeconds": 0.25,
+                    "fallSpeed": 20.0
                 }
             ],
             "events": [
                 {
                     "phase": "Rise",
-                    "progress": 0.5555555555555556,
+                    "atPhaseRatio": 0.5555555555555556,
                     "name": "HitboxOn"
                 },
                 {
                     "phase": "Landing",
-                    "progress": 0.0,
+                    "atPhaseRatio": 0.0,
                     "name": "HitboxOff"
                 }
             ]
@@ -526,14 +567,15 @@
         "moveCancelTailSeconds": 0.0,
         "allowLedgeFall": true,
         "forwardDistance": 0.0,
-        "moveStartNormalizedTime": 0.2,
-        "moveEndNormalizedTime": 0.5,
+        "moveStartClipRatio": 0.2,
+        "moveEndClipRatio": 0.5,
         "playback": {
             "playbackSpeed": 1.0,
-            "startNormalizedTime": 0.0,
-            "holdNormalizedTime": 1.0
+            "startClipRatio": 0.0,
+            "holdClipRatio": 1.0
         },
         "riseHeight": 0.0,
-        "fallSpeed": 0.0
+        "fallSpeed": 0.0,
+        "effects": []
     }
 }

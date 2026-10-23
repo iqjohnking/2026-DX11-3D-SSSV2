@@ -214,7 +214,7 @@ namespace
         bool changed = ImGui::Combo("Start Mode", &mode, "Immediate\0Early Exit Time\0");
         settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
         ImGui::BeginDisabled(settings.StartMode == AnimationTransitionStartMode::Immediate);
-        changed |= ImGui::SliderFloat("Exit Time Start (0-1)", &settings.ExitTimeStart, 0.0f, 1.0f, "%.3f");
+        changed |= ImGui::SliderFloat("Exit Clip Ratio (0-1)", &settings.ExitTimeStart, 0.0f, 1.0f, "%.3f");
         ImGui::EndDisabled();
         changed |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
         auto curve = static_cast<int>(settings.Curve);
@@ -246,7 +246,7 @@ namespace
         settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
         const bool usesExit = settings.StartMode != AnimationTransitionStartMode::Immediate;
         ImGui::BeginDisabled(!usesExit);
-        changed |= ImGui::SliderFloat("Exit Time Start (0-1)", &settings.ExitTimeStart, 0.0f, 1.0f, "%.3f");
+        changed |= ImGui::SliderFloat("Exit Clip Ratio (0-1)", &settings.ExitTimeStart, 0.0f, 1.0f, "%.3f");
         ImGui::EndDisabled();
         if (!usesExit) { ImGui::SameLine(); ImGui::TextDisabled("Not used"); }
         if (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime)
@@ -256,14 +256,14 @@ namespace
         // 表示状態から動作や段階の上限時間を調べるのは、編集画面の説明だけに使う。収刀は A／B の収刀段階が持つ。
         const LucianActionSettingsSet& actions = character.GetActionSettings();
         const LucianActionPhaseSettings* phase = actions.FindAnimationPhase(s_Editor.From);
-        if (phase) durationLimit = phase->DurationSeconds / phase->Playback.PlaybackSpeed;
+        if (phase) durationLimit = phase->DurationSeconds;
         if (durationLimit > 0.0f)
             ImGui::TextWrapped(
                 "Action duration limit: %.3f s. Exit Time uses the full clip; choose a time before the action ends for an early blend.",
                 durationLimit);
         changed |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
-        changed |= ImGui::SliderFloat("Target Start Time (0-1)", &settings.TargetStartNormalizedTime, 0.0f, 1.0f, "%.3f");
-        ImGui::TextDisabled("Ignored when B is a timed action phase; actions start at their playback start.");
+        changed |= ImGui::SliderFloat("Target Start Clip Ratio (0-1)", &settings.TargetStartNormalizedTime, 0.0f, 1.0f, "%.3f");
+        ImGui::TextDisabled("Ignored when B is an action phase; actions start at their playback start.");
         const float duration = animation.GetDurationSeconds(s_Editor.To);
         float targetSeconds = duration * settings.TargetStartNormalizedTime;
         ImGui::BeginDisabled(duration <= 0.0f);

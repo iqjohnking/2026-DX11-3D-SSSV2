@@ -20,10 +20,10 @@ namespace
 
     bool HasDirection(const Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
 
-    // 動作時計を持つ段階。開始位置と長さは動作の再生範囲で決まる。
-    bool IsTimedPhase(const LucianActionPhaseSettings& phase)
+    // 動作が再生範囲を決める段階。入力待ちの待機・移動以外は、素材を動作の開始位置から再生する。
+    bool UsesActionStart(const LucianActionPhaseSettings& phase)
     {
-        return phase.End == LucianPhaseEnd::Animation || phase.End == LucianPhaseEnd::Time;
+        return phase.End != LucianPhaseEnd::Input;
     }
 
     // 攻撃の前進窓の中で、指定した再生位置までに進む距離。
@@ -83,10 +83,11 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
 {
     deltaTime = (std::isfinite(deltaTime) && deltaTime > 0.0f) ? deltaTime : 0.0f;
     LucianAnimationController& animation = m_Character.m_Animation;
+    m_ActionInputHeld = IsActionInputHeld(input);
     UpdateCompletion(input);
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     m_PreviousPhaseSeconds = m_PhaseElapsedSeconds;
-    if (phase) m_PhaseElapsedSeconds += deltaTime * phase->Playback.PlaybackSpeed;
+    if (phase) m_PhaseElapsedSeconds += deltaTime;
     Transform& transform = m_Character.GetTransform();
     const bool wasTurning = m_State == State::RunTurn180;
     const Matrix worldBeforeMovement = wasTurning ? transform.GetWorldMatrix() : Matrix::Identity;
@@ -117,7 +118,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
             if (currentPhase)
             {
                 const float previousSeconds = m_PhaseElapsedSeconds;
-                m_PhaseElapsedSeconds += deltaTime * currentPhase->Playback.PlaybackSpeed;
+                m_PhaseElapsedSeconds += deltaTime;
                 DispatchActionEvents(previousSeconds);
             }
         }
@@ -158,7 +159,6 @@ LucianActionController::Result LucianActionController::TryStart(State action, co
     // 予約済みで未実装の動作。入口だけを明示し、状態は変更しない。
     switch (action)
     {
-    case State::HeavyAttackCharge:
     case State::PodGrab:
     case State::PodHold:
     case State::PodRelease:
@@ -229,6 +229,7 @@ void LucianActionController::OnDeath()
 {
     m_Character.GetMovement().StopHorizontalMovement();
     ExitCurrentAction();
+    ++m_PhaseSerial;
     m_Character.m_Animation.CancelEarlyTransition();
     m_State = State::Dead;
     m_IsRunning = false;
@@ -411,7 +412,7 @@ AnimationTransitionSettings LucianActionController::MakeTransition(Animation to,
 {
     const LucianAnimationController& animation = m_Character.m_Animation;
     AnimationTransitionSettings transition = animation.GetTransitionSettings(animation.GetState(), to);
-    if (phase && IsTimedPhase(*phase)) transition.TargetStartNormalizedTime = phase->Playback.StartNormalizedTime;
+    if (phase && UsesActionStart(*phase)) transition.TargetStartNormalizedTime = phase->Playback.StartNormalizedTime;
     return transition;
 }
 
@@ -420,6 +421,7 @@ void LucianActionController::StartActionExecution(State action, const Vector3& d
 {
     ExitCurrentAction();
     ++m_ActionInstanceId;
+    m_ChargeLevel.reset();
     m_State = action;
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
     m_Phase = (settings && !settings->Phases.empty()) ? settings->Phases.front().Name : ActionPhase::Main;
@@ -551,12 +553,15 @@ void LucianActionController::UpdateCompletion(const Input& input)
 void LucianActionController::FinishAction()
 {
     ExitCurrentAction();
+    // 動作の段階が終わったことを、段階に属する効果へ伝える。
+    ++m_PhaseSerial;
     m_State = State::Locomotion;
     m_Phase = ActionPhase::Main;
     m_DashCanStartRun = false;
     m_PreviousMoveDirection = Vector3::Zero;
     m_PhaseElapsedSeconds = 0.0f;
     m_PreviousPhaseSeconds = 0.0f;
+    m_ChargeLevel.reset();
     ClearBufferedInput();
     m_AttackTurnProgress = 1.0f;
 }
@@ -613,7 +618,7 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
     else if (animation.GetState() == Animation::CombatIdle && !moving && movement.IsGrounded())
         next = Animation::Idle;
     std::optional<float> targetStart;
-    if (nextPhase && IsTimedPhase(*nextPhase)) targetStart = nextPhase->Playback.StartNormalizedTime;
+    if (nextPhase && UsesActionStart(*nextPhase)) targetStart = nextPhase->Playback.StartNormalizedTime;
     animation.PrepareEarlyTransition(next, targetStart);
 }
 
@@ -661,19 +666,16 @@ LucianAnimationState LucianActionController::GetCurrentAnimation() const
     return phase ? phase->Animation : Animation::Count;
 }
 
-// 素材の長さと再生範囲から実時間を求める。Time は定格姿勢でも進み続ける。
+// 段階の実時間の長さ。Time などは DurationSeconds そのもので、素材が停止しても進み続ける。
+// Animation は再生範囲を再生速度で割った長さで、DurationSeconds があればそれを上限にする。
 float LucianActionController::GetPhaseDurationSeconds(const LucianActionPhaseSettings& phase) const
 {
-    float seconds = phase.DurationSeconds;
-    if (phase.End == LucianPhaseEnd::Animation)
-    {
-        const std::shared_ptr<const AnimationClip> clip = m_Character.m_Animation.GetClip(phase.Animation);
-        if (!clip || clip->TicksPerSecond <= 0.0) return 0.0f;
-        const float range = phase.Playback.HoldNormalizedTime - phase.Playback.StartNormalizedTime;
-        const float clipSeconds = static_cast<float>(clip->Duration / clip->TicksPerSecond) * range;
-        seconds = (seconds > 0.0f) ? std::min(seconds, clipSeconds) : clipSeconds;
-    }
-    return seconds / phase.Playback.PlaybackSpeed;
+    if (phase.End != LucianPhaseEnd::Animation) return phase.DurationSeconds;
+    const std::shared_ptr<const AnimationClip> clip = m_Character.m_Animation.GetClip(phase.Animation);
+    if (!clip || clip->TicksPerSecond <= 0.0) return 0.0f;
+    const float range = phase.Playback.HoldNormalizedTime - phase.Playback.StartNormalizedTime;
+    const float clipSeconds = static_cast<float>(clip->Duration / clip->TicksPerSecond) * range / phase.Playback.PlaybackSpeed;
+    return (phase.DurationSeconds > 0.0f) ? std::min(phase.DurationSeconds, clipSeconds) : clipSeconds;
 }
 
 std::optional<float> LucianActionController::GetTotalActionSeconds() const
@@ -700,7 +702,7 @@ std::optional<float> LucianActionController::GetActionProgress() const
         const float duration = GetPhaseDurationSeconds(phase);
         if (phase.Name == m_Phase)
         {
-            elapsed += std::min(m_PhaseElapsedSeconds / phase.Playback.PlaybackSpeed, duration);
+            elapsed += std::min(m_PhaseElapsedSeconds, duration);
             break;
         }
         elapsed += duration;
@@ -719,20 +721,34 @@ bool LucianActionController::IsMovementLocked() const
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (IsInRecovery() && phase)
-        return GetActionElapsedSeconds() < std::max(0.0f, GetActionDurationSeconds() - phase->MoveCancelTailSeconds / phase->Playback.PlaybackSpeed);
+        return GetActionElapsedSeconds() < std::max(0.0f, GetActionDurationSeconds() - phase->MoveCancelTailSeconds);
     return IsExclusive(m_State);
 }
 
 float LucianActionController::GetActionElapsedSeconds() const
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
-    return phase ? m_PhaseElapsedSeconds / phase->Playback.PlaybackSpeed : 0.0f;
+    return phase ? m_PhaseElapsedSeconds : 0.0f;
 }
 
 float LucianActionController::GetActionDurationSeconds() const
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     return phase ? GetPhaseDurationSeconds(*phase) : 0.0f;
+}
+
+// Hold 段階を続ける入力。動作を始めた入力が押され続けている間だけ true。
+bool LucianActionController::IsActionInputHeld(const Input& input) const
+{
+    return m_State == State::HeavyAttack && input.HeavyAttackHeld;
+}
+
+const AttackSettings* LucianActionController::GetActiveAttack() const
+{
+    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_State);
+    if (!settings) return nullptr;
+    if (m_ChargeLevel && *m_ChargeLevel < settings->ChargeLevels.size()) return &settings->ChargeLevels[*m_ChargeLevel].Attack;
+    return &settings->Attack;
 }
 
 bool LucianActionController::IsPhaseFinished() const
@@ -745,6 +761,8 @@ bool LucianActionController::IsPhaseFinished() const
     case LucianPhaseEnd::Grounded: return m_Character.GetMovement().IsGrounded();
     case LucianPhaseEnd::TimeAndHold:
         return m_PhaseElapsedSeconds + 1.0e-6f >= phase->DurationSeconds && m_Character.m_Animation.IsAtHoldTime();
+    // 早く放しても、停止位置までの前段は再生してから次へ進む。
+    case LucianPhaseEnd::Hold: return !m_ActionInputHeld && m_Character.m_Animation.IsAtHoldTime();
     default: return GetActionElapsedSeconds() + 1.0e-6f >= GetActionDurationSeconds();
     }
 }
@@ -753,6 +771,15 @@ bool LucianActionController::EnterPhase(std::size_t index)
 {
     const LucianActionSettings* settings = GetCurrentSettings();
     if (!settings || index >= settings->Phases.size()) return false;
+    // Hold 段階を放した時点の押下時間で、以降の攻撃に使う蓄力段階を決める。
+    const LucianActionPhaseSettings* current = GetCurrentPhaseSettings();
+    if (current && current->End == LucianPhaseEnd::Hold)
+    {
+        const float heldSeconds = GetActionElapsedSeconds();
+        m_ChargeLevel.reset();
+        for (std::size_t i = 0; i < settings->ChargeLevels.size(); ++i)
+            if (heldSeconds + 1.0e-6f >= settings->ChargeLevels[i].MinSeconds) m_ChargeLevel = i;
+    }
     const LucianActionPhaseSettings& phase = settings->Phases[index];
     LucianAnimationController& animation = m_Character.m_Animation;
     m_Character.m_Playbacks[static_cast<std::size_t>(phase.Animation)] = phase.Playback;
@@ -764,8 +791,8 @@ bool LucianActionController::EnterPhase(std::size_t index)
     }
     else
     {
-        // 同じ素材は現在位置から継続する。段階の時計は独立して開始する。
-        if (!animation.PlayStateImmediately(phase.Animation, animation.GetNormalizedTime())) return false;
+        // 同じアニメーションは再生と混合を継続し、古い先行表示だけを戻す。
+        animation.CancelEarlyTransition();
     }
     if (phase.Name == LucianPhase::Recovery || phase.Name == LucianPhase::Landing) ExitCurrentAction();
     m_Phase = phase.Name;

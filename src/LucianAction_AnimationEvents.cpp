@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <utility>
 
-// 全体進度と段階進度を、現在の段階を起点とする実時間へ揃える。
+// 全体進度・段階進度・段階内の秒数を、現在の段階を起点とする実時間へ揃える。
 // Animation 終了の段階も長さだけを参照し、イベント判定には再生位置を使わない。
 std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianActionEventDefinition& event) const
 {
@@ -16,6 +16,8 @@ std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianAc
     if (event.Phase)
     {
         if (*event.Phase != m_Phase) return std::nullopt;
+        // 秒数指定は不定長の段階に限るため、段階の長さに関係なく経過時間で比べる。
+        if (event.Seconds) return *event.Seconds;
         return event.Progress * duration;
     }
     const std::optional<float> total = GetTotalActionSeconds();
@@ -53,16 +55,22 @@ void LucianActionController::ApplyActionEvent(const std::string& name)
     }
 }
 
-// 正式開始時だけ 0 のイベントを発行する。表示の先行ブレンドやプレビューでは発行しない。
+// 段階の開始ごとに呼ぶ。正式開始時だけ 0 のイベントと効果を発行する。表示の先行ブレンドやプレビューでは発行しない。
 void LucianActionController::BeginActionEvents(bool firstPhase)
 {
+    ++m_PhaseSerial;
     if (!m_Character.IsAlive() || m_Character.m_Animation.IsPreviewing()) return;
     const LucianActionSettings* settings = GetCurrentSettings();
     if (!settings) return;
     for (const LucianActionEventDefinition& event : settings->Events)
     {
-        if (event.Progress != 0.0f) continue;
+        if (event.Seconds || event.Progress != 0.0f) continue;
         if (event.Phase ? *event.Phase == m_Phase : firstPhase) EmitActionEvent(event.Name);
+    }
+    if (const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings())
+    {
+        for (const LucianPhaseEffectSettings& effect : phase->Effects)
+            if (!effect.Seconds && effect.Progress == 0.0f) m_StartedEffects.push_back({effect, m_PhaseSerial});
     }
     // 段階は常に再生範囲の先頭（0 秒）から始まるため、途中開始で飛ばすイベントはない。
 }
@@ -81,8 +89,8 @@ void LucianActionController::DispatchActionEvents(float previousPhaseSeconds)
     if (!m_Character.IsAlive() || m_Character.m_Animation.IsPreviewing()) return;
     const LucianActionSettings* settings = GetCurrentSettings();
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
-    if (!settings || !phase || settings->Events.empty()) return;
-    float previous = previousPhaseSeconds / phase->Playback.PlaybackSpeed;
+    if (!settings || !phase) return;
+    float previous = previousPhaseSeconds;
     float current = GetActionElapsedSeconds();
     if (phase->End == LucianPhaseEnd::Animation || phase->End == LucianPhaseEnd::Time)
     {
@@ -103,5 +111,13 @@ void LucianActionController::DispatchActionEvents(float previousPhaseSeconds)
     {
         (void)seconds;
         if (event) EmitActionEvent(event->Name);
+    }
+    // 段階の効果も同じ動作時計で開始する。秒数指定は不定長の段階だけなので、段階の長さに関係なく比べる。
+    const float duration = GetPhaseDurationSeconds(*phase);
+    for (const LucianPhaseEffectSettings& effect : phase->Effects)
+    {
+        if (!effect.Seconds && effect.Progress == 0.0f) continue;
+        const float start = (effect.Seconds) ? *effect.Seconds : effect.Progress * duration;
+        if (start > previous && start <= current) m_StartedEffects.push_back({effect, m_PhaseSerial});
     }
 }

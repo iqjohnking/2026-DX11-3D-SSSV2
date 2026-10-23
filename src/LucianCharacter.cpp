@@ -9,6 +9,8 @@
 #include "CollisionSystem.h"
 #include "ObjectManager.h"
 #include "LucianDataLoader.h"
+#include "ParticleEffectPresets.h"
+#include "ParticleManager.h"
 #include <algorithm>
 #include <cmath>
 
@@ -94,6 +96,28 @@ bool LucianCharacter::Initialize(std::string& error)
     }
     if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, m_Playbacks, data.FootIK, error)) return false;
     if (!m_Sword.Initialize(m_Model->GetSkeleton(), data.Sword, error) || !m_Drone.Initialize(data.Drone, error)) return false;
+    // 動作の段階が使う粒子効果。効果名が particles.json にない場合は Lucian を作成しない。
+    std::map<std::string, std::unique_ptr<ParticleEmitter>> phaseEffectEmitters;
+    for (const LucianActionSettings* action : m_ActionSettings.GetAllActions())
+    {
+        for (const LucianActionPhaseSettings& phase : action->Phases)
+        {
+            for (const LucianPhaseEffectSettings& setting : phase.Effects)
+            {
+                if (phaseEffectEmitters.contains(setting.Effect)) continue;
+                ParticleEffectData effect;
+                auto emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+                if (!ParticleEffectPresets::Load(setting.Effect, effect, error) || !emitter->Initialize(effect, error))
+                {
+                    error = "Lucian phase effect \"" + setting.Effect + "\": " + error;
+                    return false;
+                }
+                phaseEffectEmitters.emplace(setting.Effect, std::move(emitter));
+            }
+        }
+    }
+    m_ActivePhaseEffects.clear();
+    m_PhaseEffectEmitters = std::move(phaseEffectEmitters);
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
     const StageCollisionData stageCollision = m_Collision.CollectStageCollision();
     GetMovement().Update(GetTransform(), stageCollision, DirectX::SimpleMath::Vector3::Zero, false, 0.0f);
@@ -154,6 +178,8 @@ void LucianCharacter::Update(float deltaTime)
         UpdateLockOn();
         m_ActionController.Update(input, collision, deltaTime);
     }
+    // プレビュー開始で動作を取り消した場合も、循環効果をここで止める。
+    UpdatePhaseEffects();
     if (Collider* body = FindCollider(m_BodyColliderId)) body->capsule = GetMovement().GetCapsule();
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision);
     UpdateSkirtCloth(deltaTime);
@@ -277,6 +303,7 @@ LucianActionController::Input LucianCharacter::ReadActionInput() const
     result.JumpPressed = input->IsPressed(InputAction::Jump);
     result.AttackPressed = input->IsPressed(InputAction::LightAttack);
     result.HeavyAttackPressed = input->IsPressed(InputAction::HeavyAttack);
+    result.HeavyAttackHeld = input->IsDown(InputAction::HeavyAttack);
     return result;
 }
 
@@ -337,6 +364,36 @@ void LucianCharacter::UpdateSelfDestructInput(bool held, bool released, float de
 }
 
 // ===== 装備・当たり判定の同期 =====
+// 段階が要求した粒子効果を始め、要求した段階が終わった循環効果を止める。循環中は Lucian に追従する。
+void LucianCharacter::UpdatePhaseEffects()
+{
+    using namespace DirectX::SimpleMath;
+    const std::uint64_t phaseSerial = m_ActionController.GetPhaseSerial();
+    for (const ActivePhaseEffect& active : m_ActivePhaseEffects)
+        if (active.PhaseSerial != phaseSerial) active.Emitter->Stop();
+    std::erase_if(m_ActivePhaseEffects, [phaseSerial](const ActivePhaseEffect& active) { return active.PhaseSerial != phaseSerial; });
+    const Matrix world = GetTransform().GetWorldMatrix();
+    for (const LucianActionController::EffectStart& start : m_ActionController.GetStartedEffects())
+    {
+        const auto found = m_PhaseEffectEmitters.find(start.Effect.Effect);
+        if (found == m_PhaseEffectEmitters.end() || !found->second) continue;
+        ParticleEmitter& emitter = *found->second;
+        emitter.Play(Vector3::Transform(start.Effect.Offset, world));
+        if (!emitter.IsLooping()) continue;
+        // 同じフレームで要求元の段階が終わっていれば、開始時の発射だけにする。
+        if (start.PhaseSerial != phaseSerial) emitter.Stop();
+        else m_ActivePhaseEffects.push_back({&emitter, start.Effect.Offset, phaseSerial});
+    }
+    for (const ActivePhaseEffect& active : m_ActivePhaseEffects)
+        active.Emitter->SetPosition(Vector3::Transform(active.Offset, world));
+}
+
+void LucianCharacter::StopPhaseEffects()
+{
+    for (const ActivePhaseEffect& active : m_ActivePhaseEffects) active.Emitter->Stop();
+    m_ActivePhaseEffects.clear();
+}
+
 void LucianCharacter::UpdateSwordCollider()
 {
     CollisionBoundingSphere sphere;
@@ -345,8 +402,9 @@ void LucianCharacter::UpdateSwordCollider()
         if (Collider* attack = FindCollider(m_SwordColliderId)) attack->Enabled = false;
         return;
     }
-    const LucianActionSettings* settings = m_ActionSettings.Find(GetActionState());
-    if (!settings)
+    // 蓄力段階で変わる攻撃も含め、現在の動作が与える攻撃を使う。
+    const AttackSettings* attackSettings = m_ActionController.GetActiveAttack();
+    if (!attackSettings)
     {
         if (Collider* attack = FindCollider(m_SwordColliderId)) attack->Enabled = false;
         return;
@@ -361,7 +419,7 @@ void LucianCharacter::UpdateSwordCollider()
         attack = FindCollider(m_SwordColliderId);
     }
     attack->sphere = sphere;
-    attack->Attack = settings->Attack;
+    attack->Attack = *attackSettings;
     attack->Enabled = true;
 }
 
@@ -466,6 +524,7 @@ void LucianCharacter::OnDeath()
 {
     SetInputEnabled(false);
     m_ActionController.OnDeath();
+    StopPhaseEffects();
     m_LockOnTargetId = 0;
     m_Drone.StopFiring();
     if (Collider* attack = FindCollider(m_SwordColliderId)) attack->Enabled = false;

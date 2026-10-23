@@ -19,7 +19,8 @@ namespace
         "HeavyAttack", "AirHeavyAttack",
     };
     static_assert(std::size(kStateNames) == static_cast<std::size_t>(State::Count));
-    constexpr int kFormatVersion = 2;
+    // 3 で時刻の鍵名を単位つき（exitClipRatio／targetStartClipRatio）にした。
+    constexpr int kFormatVersion = 3;
 
     State ReadState(const nlohmann::json& object, const char* key, const std::string& context)
     {
@@ -35,25 +36,25 @@ namespace
     {
         if (isPair)
         {
-            JsonData::CheckKeys(object, {"from", "to", "startMode", "exitTimeStart", "blendSeconds", "curve",
-                "preserveCurrentPose", "targetStartNormalizedTime"}, true, context);
+            JsonData::CheckKeys(object, {"from", "to", "startMode", "exitClipRatio", "blendSeconds", "curve",
+                "preserveCurrentPose", "targetStartClipRatio"}, true, context);
         }
         else
         {
-            JsonData::CheckKeys(object, {"startMode", "exitTimeStart", "blendSeconds", "curve", "preserveCurrentPose"},
+            JsonData::CheckKeys(object, {"startMode", "exitClipRatio", "blendSeconds", "curve", "preserveCurrentPose"},
                 true, context);
         }
         AnimationTransitionSettings settings;
         JsonData::ReadEnum(object, "startMode", settings.StartMode, {{"Immediate", AnimationTransitionStartMode::Immediate},
             {"EarlyExitTime", AnimationTransitionStartMode::EarlyExitTime}}, context);
-        JsonData::Read(object, "exitTimeStart", settings.ExitTimeStart, context);
+        JsonData::Read(object, "exitClipRatio", settings.ExitTimeStart, context);
         JsonData::Read(object, "blendSeconds", settings.BlendSeconds, context);
         JsonData::ReadEnum(object, "curve", settings.Curve, {{"Linear", Animator::BlendCurve::Linear},
             {"SmoothStep", Animator::BlendCurve::SmoothStep}}, context);
         JsonData::Read(object, "preserveCurrentPose", settings.PreserveCurrentPose, context);
-        if (isPair) JsonData::Read(object, "targetStartNormalizedTime", settings.TargetStartNormalizedTime, context);
+        if (isPair) JsonData::Read(object, "targetStartClipRatio", settings.TargetStartNormalizedTime, context);
         if (!LucianAnimationTransitions::IsValid(settings))
-            JsonData::Fail(context, "exitTimeStart and targetStartNormalizedTime must be 0 to 1; blendSeconds must not be negative.");
+            JsonData::Fail(context, "exitClipRatio and targetStartClipRatio must be 0 to 1; blendSeconds must not be negative.");
         return settings;
     }
 
@@ -69,7 +70,7 @@ namespace
     void WriteSettings(nlohmann::ordered_json& object, const AnimationTransitionSettings& settings)
     {
         object["startMode"] = (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) ? "EarlyExitTime" : "Immediate";
-        object["exitTimeStart"] = JsonData::Number(settings.ExitTimeStart);
+        object["exitClipRatio"] = JsonData::Number(settings.ExitTimeStart);
         object["blendSeconds"] = JsonData::Number(settings.BlendSeconds);
         object["curve"] = (settings.Curve == Animator::BlendCurve::SmoothStep) ? "SmoothStep" : "Linear";
         object["preserveCurrentPose"] = settings.PreserveCurrentPose;
@@ -162,7 +163,7 @@ bool LucianAnimationTransitions::Save(const std::string& assetPath, std::string&
             entry["from"] = GetStateName(pair.first);
             entry["to"] = GetStateName(pair.second);
             WriteSettings(entry, settings);
-            entry["targetStartNormalizedTime"] = JsonData::Number(settings.TargetStartNormalizedTime);
+            entry["targetStartClipRatio"] = JsonData::Number(settings.TargetStartNormalizedTime);
             transitions.push_back(std::move(entry));
         }
         nlohmann::ordered_json document;

@@ -33,6 +33,8 @@ public:
 
     void Update(float deltaTime);
     void SetPlaybackSettings(bool loop, float speed);
+    // 非ループの目標だけを止める。1 は制限なし。現在位置は巻き戻さない。
+    void SetHoldNormalizedTime(float normalizedTime);
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     // 姿勢行列のみを補正する。ノード数は変更せず、補正後に描画・装備用行列を再構築する。
     void ModifyLocalPose(const std::function<void(
@@ -60,6 +62,7 @@ private:
     std::vector<DirectX::SimpleMath::Matrix> m_FallbackLocals, m_Locals, m_Globals, m_BoneMatrices;
     double m_Time = 0.0;
     float m_Speed = 1.0f;
+    float m_HoldNormalizedTime = 1.0f;
     bool m_Loop = true;
     AnimationPlaybackId m_PlaybackId = 0;
     std::vector<AnimationEventMarker> m_EventMarkers;

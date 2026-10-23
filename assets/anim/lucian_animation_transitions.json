@@ -1,8 +1,8 @@
 {
-    "formatVersion": 2,
+    "formatVersion": 3,
     "defaults": {
         "startMode": "Immediate",
-        "exitTimeStart": 0.0,
+        "exitClipRatio": 0.0,
         "blendSeconds": 0.15000000596046448,
         "curve": "Linear",
         "preserveCurrentPose": false
@@ -12,61 +12,61 @@
             "from": "AttackARecovery",
             "to": "CombatIdle",
             "startMode": "EarlyExitTime",
-            "exitTimeStart": 0.21699999272823334,
+            "exitClipRatio": 0.21699999272823334,
             "blendSeconds": 0.25,
             "curve": "Linear",
             "preserveCurrentPose": false,
-            "targetStartNormalizedTime": 0.628000020980835
+            "targetStartClipRatio": 0.628000020980835
         },
         {
             "from": "AttackC",
             "to": "CombatIdle",
             "startMode": "EarlyExitTime",
-            "exitTimeStart": 0.7990000247955322,
+            "exitClipRatio": 0.7990000247955322,
             "blendSeconds": 0.25,
             "curve": "SmoothStep",
             "preserveCurrentPose": false,
-            "targetStartNormalizedTime": 0.0
+            "targetStartClipRatio": 0.0
         },
         {
             "from": "Land",
             "to": "Idle",
             "startMode": "EarlyExitTime",
-            "exitTimeStart": 0.23000000417232513,
+            "exitClipRatio": 0.23000000417232513,
             "blendSeconds": 0.27000001072883606,
             "curve": "Linear",
             "preserveCurrentPose": false,
-            "targetStartNormalizedTime": 0.0
+            "targetStartClipRatio": 0.0
         },
         {
             "from": "Land",
             "to": "CombatIdle",
             "startMode": "EarlyExitTime",
-            "exitTimeStart": 0.23000000417232513,
+            "exitClipRatio": 0.23000000417232513,
             "blendSeconds": 0.27000004053115845,
             "curve": "Linear",
             "preserveCurrentPose": false,
-            "targetStartNormalizedTime": 0.0
+            "targetStartClipRatio": 0.0
         },
         {
             "from": "HeavyAttack",
             "to": "CombatIdle",
             "startMode": "EarlyExitTime",
-            "exitTimeStart": 0.7919999957084656,
+            "exitClipRatio": 0.7919999957084656,
             "blendSeconds": 0.25,
             "curve": "Linear",
             "preserveCurrentPose": false,
-            "targetStartNormalizedTime": 0.0
+            "targetStartClipRatio": 0.0
         },
         {
             "from": "AirHeavyAttack",
             "to": "CombatIdle",
             "startMode": "Immediate",
-            "exitTimeStart": 0.0,
+            "exitClipRatio": 0.0,
             "blendSeconds": 0.20000000298023224,
             "curve": "Linear",
             "preserveCurrentPose": true,
-            "targetStartNormalizedTime": 0.0
+            "targetStartClipRatio": 0.0
         }
     ]
 }

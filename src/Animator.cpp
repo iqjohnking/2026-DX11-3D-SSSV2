@@ -45,6 +45,7 @@ bool Animator::Initialize(const Skeleton& skeleton)
     m_SourceModelPose.clear();
     m_BlendTime = m_BlendDuration = 0.0f;
     m_Time = 0.0;
+    m_HoldNormalizedTime = 1.0f;
     m_FallbackLocals.clear();
     for (const SkeletonNode& node : skeleton.Nodes) m_FallbackLocals.push_back(node.Local);
     m_Globals.resize(skeleton.Nodes.size());
@@ -66,6 +67,7 @@ void Animator::Play(
     m_SourceModelPose.clear();
     m_BlendTime = m_BlendDuration = 0.0f;
     m_Time = 0.0;
+    m_HoldNormalizedTime = 1.0f;
     m_Loop = loop;
     m_Speed = std::isfinite(speed) ? std::max(speed, 0.0f) : 0.0f;
     if (m_Clip && std::isfinite(startNormalizedTime)) m_Time = m_Clip->Duration * std::clamp(startNormalizedTime, 0.0f, 1.0f);
@@ -90,7 +92,9 @@ void Animator::BlendTo(
         return;
     }
     // 混合を割り込む場合は、現在見えている姿勢を始点として保持する。
-    m_SourceClip = (IsBlending() || freezeSourcePose) ? nullptr : m_Clip;
+    const bool sourceHeld = !m_Loop && m_HoldNormalizedTime < 1.0f &&
+        m_Time >= m_Clip->Duration * m_HoldNormalizedTime;
+    m_SourceClip = (IsBlending() || freezeSourcePose || sourceHeld) ? nullptr : m_Clip;
     m_SourceLocals.clear();
     m_SourceModelPose.clear();
     if (m_SourceClip)
@@ -108,6 +112,7 @@ void Animator::BlendTo(
     m_SourceLoop = m_Loop;
     m_Clip = std::move(clip);
     m_Time = 0.0;
+    m_HoldNormalizedTime = 1.0f;
     m_Speed = std::isfinite(speed) ? std::max(speed, 0.0f) : 0.0f;
     m_Loop = loop;
     m_BlendTime = 0.0f;
@@ -178,6 +183,11 @@ void Animator::SetPlaybackSettings(bool loop, float speed)
     m_Speed = std::isfinite(speed) ? std::max(speed, 0.0f) : 0.0f;
 }
 
+void Animator::SetHoldNormalizedTime(float normalizedTime)
+{
+    m_HoldNormalizedTime = std::isfinite(normalizedTime) ? std::clamp(normalizedTime, 0.0f, 1.0f) : 1.0f;
+}
+
 void Animator::RebaseBlendSource(const Matrix& modelTransform)
 {
     for (Matrix& model : m_SourceModelPose)
@@ -220,8 +230,20 @@ void Animator::Update(float deltaTime)
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     if (m_Clip)
     {
-        CollectEvents(static_cast<double>(safeDeltaTime) * m_Clip->TicksPerSecond * m_Speed);
-        AdvanceTime(m_Time, *m_Clip, safeDeltaTime, m_Loop, m_Speed);
+        double advanceTicks = static_cast<double>(safeDeltaTime) * m_Clip->TicksPerSecond * m_Speed;
+        if (!m_Loop && m_HoldNormalizedTime < 1.0f)
+        {
+            // 目標とイベントだけを制限し、混合時間と混合元は止めない。
+            const double remaining = std::max(m_Clip->Duration * m_HoldNormalizedTime - m_Time, 0.0);
+            advanceTicks = std::min(advanceTicks, remaining);
+            CollectEvents(advanceTicks);
+            m_Time += advanceTicks;
+        }
+        else
+        {
+            CollectEvents(advanceTicks);
+            AdvanceTime(m_Time, *m_Clip, safeDeltaTime, m_Loop, m_Speed);
+        }
         m_Clip->SampleLocalMatrices(m_Time, m_FallbackLocals, m_Locals);
     }
     else

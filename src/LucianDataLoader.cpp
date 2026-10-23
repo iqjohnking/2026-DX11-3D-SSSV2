@@ -1,7 +1,9 @@
 ﻿#include "LucianDataLoader.h"
 
+#include <algorithm>
 #include <array>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include "JsonData.h"
 
@@ -77,27 +79,63 @@ namespace
     // 動作が要求する再生方法。requireAll は phaseDefaults 用。
     void ReadPlayback(const Json& object, LucianPlaybackSettings& playback, bool requireAll, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"playbackSpeed", "startNormalizedTime", "holdNormalizedTime"},
+        JsonData::CheckKeys(object, {"playbackSpeed", "startClipRatio", "holdClipRatio"},
             requireAll, context);
         JsonData::Read(object, "playbackSpeed", playback.PlaybackSpeed, context);
-        JsonData::Read(object, "startNormalizedTime", playback.StartNormalizedTime, context);
-        JsonData::Read(object, "holdNormalizedTime", playback.HoldNormalizedTime, context);
-        if (!playback.IsValid()) JsonData::Fail(context, "speed must be positive, start must be before hold within 0 to 1.");
+        JsonData::Read(object, "startClipRatio", playback.StartNormalizedTime, context);
+        JsonData::Read(object, "holdClipRatio", playback.HoldNormalizedTime, context);
+        if (!playback.IsValid()) JsonData::Fail(context, "playbackSpeed must be positive, and startClipRatio must be less than holdClipRatio within 0 to 1.");
+    }
+
+    // 段階が始める粒子効果。開始は進度か秒数のどちらか一つで書く。
+    void ReadPhaseEffects(const Json& object, LucianActionPhaseSettings& phase, const std::string& context)
+    {
+        if (!object.contains("effects")) return;
+        const Json& effects = object["effects"];
+        const std::string effectsContext = context + ".effects";
+        if (!effects.is_array()) JsonData::Fail(effectsContext, "expected an array.");
+        phase.Effects.clear();
+        for (std::size_t i = 0; i < effects.size(); ++i)
+        {
+            const Json& entry = effects[i];
+            const std::string entryContext = effectsContext + "[" + std::to_string(i) + "]";
+            JsonData::CheckKeys(entry, {"effect", "atPhaseRatio", "atSeconds", "offset"}, false, entryContext);
+            for (const char* key : {"effect", "offset"})
+                if (!entry.contains(key)) JsonData::Fail(entryContext + "." + key, "is required.");
+            if (entry.contains("atPhaseRatio") == entry.contains("atSeconds"))
+                JsonData::Fail(entryContext, "requires exactly one of atPhaseRatio or atSeconds.");
+            LucianPhaseEffectSettings effect;
+            JsonData::Read(entry, "effect", effect.Effect, entryContext);
+            JsonData::Read(entry, "atPhaseRatio", effect.Progress, entryContext);
+            JsonData::Read(entry, "offset", effect.Offset, entryContext);
+            if (effect.Effect.empty()) JsonData::Fail(entryContext + ".effect", "must not be empty.");
+            if (effect.Progress < 0.0f || effect.Progress > 1.0f)
+                JsonData::Fail(entryContext + ".atPhaseRatio", "must be within 0 to 1.");
+            if (entry.contains("atSeconds"))
+            {
+                float seconds = 0.0f;
+                JsonData::Read(entry, "atSeconds", seconds, entryContext);
+                if (seconds <= 0.0f) JsonData::Fail(entryContext + ".atSeconds", "must be greater than 0.");
+                effect.Seconds = seconds;
+            }
+            phase.Effects.push_back(std::move(effect));
+        }
     }
 
     void ReadPhaseValues(const Json& object, LucianActionPhaseSettings& phase, bool requireAll, const std::string& context)
     {
         JsonData::CheckKeys(object, {"durationSeconds", "moveCancelTailSeconds", "allowLedgeFall", "forwardDistance",
-            "moveStartNormalizedTime", "moveEndNormalizedTime", "riseHeight", "fallSpeed", "playback"}, requireAll, context);
+            "moveStartClipRatio", "moveEndClipRatio", "riseHeight", "fallSpeed", "playback", "effects"}, requireAll, context);
         JsonData::Read(object, "durationSeconds", phase.DurationSeconds, context);
         JsonData::Read(object, "moveCancelTailSeconds", phase.MoveCancelTailSeconds, context);
         JsonData::Read(object, "allowLedgeFall", phase.AllowLedgeFall, context);
         JsonData::Read(object, "forwardDistance", phase.ForwardDistance, context);
-        JsonData::Read(object, "moveStartNormalizedTime", phase.MoveStartNormalizedTime, context);
-        JsonData::Read(object, "moveEndNormalizedTime", phase.MoveEndNormalizedTime, context);
+        JsonData::Read(object, "moveStartClipRatio", phase.MoveStartNormalizedTime, context);
+        JsonData::Read(object, "moveEndClipRatio", phase.MoveEndNormalizedTime, context);
         JsonData::Read(object, "riseHeight", phase.RiseHeight, context);
         JsonData::Read(object, "fallSpeed", phase.FallSpeed, context);
         if (object.contains("playback")) ReadPlayback(JsonData::Object(object, "playback", context), phase.Playback, requireAll, context + ".playback");
+        ReadPhaseEffects(object, phase, context);
     }
 
     void ReadActionEvents(const Json& object, LucianActionSettings& action, const std::string& context)
@@ -111,20 +149,37 @@ namespace
         {
             const Json& entry = events[i];
             const std::string entryContext = eventsContext + "[" + std::to_string(i) + "]";
-            JsonData::CheckKeys(entry, {"name", "progress", "phase"}, false, entryContext);
-            for (const char* key : {"name", "progress"})
-                if (!entry.contains(key)) JsonData::Fail(entryContext + "." + key, "is required.");
+            JsonData::CheckKeys(entry, {"name", "phase", "atPhaseRatio", "atActionRatio", "atSeconds"}, false, entryContext);
+            if (!entry.contains("name")) JsonData::Fail(entryContext + ".name", "is required.");
+            // 時刻は段階の比率・動作全体の比率・段階内の秒数のどれか一つで書く。動作全体の比率だけは phase を書かない。
+            const int timeKeys = static_cast<int>(entry.contains("atPhaseRatio")) +
+                static_cast<int>(entry.contains("atActionRatio")) + static_cast<int>(entry.contains("atSeconds"));
+            if (timeKeys != 1) JsonData::Fail(entryContext, "requires exactly one of atPhaseRatio, atActionRatio or atSeconds.");
+            const bool actionRatio = entry.contains("atActionRatio");
+            if (actionRatio && entry.contains("phase"))
+                JsonData::Fail(entryContext + ".phase", "must be omitted with atActionRatio.");
+            if (!actionRatio && !entry.contains("phase"))
+                JsonData::Fail(entryContext + ".phase", "is required with atPhaseRatio or atSeconds.");
             LucianActionEventDefinition event;
             JsonData::Read(entry, "name", event.Name, entryContext);
-            JsonData::Read(entry, "progress", event.Progress, entryContext);
             if (event.Name.empty()) JsonData::Fail(entryContext + ".name", "must not be empty.");
+            const char* ratioKey = actionRatio ? "atActionRatio" : "atPhaseRatio";
+            JsonData::Read(entry, ratioKey, event.Progress, entryContext);
             if (event.Progress < 0.0f || event.Progress > 1.0f)
-                JsonData::Fail(entryContext + ".progress", "must be within 0 to 1.");
+                JsonData::Fail(entryContext + "." + ratioKey, "must be within 0 to 1.");
+            if (entry.contains("atSeconds"))
+            {
+                float seconds = 0.0f;
+                JsonData::Read(entry, "atSeconds", seconds, entryContext);
+                if (seconds <= 0.0f) JsonData::Fail(entryContext + ".atSeconds", "must be greater than 0.");
+                event.Seconds = seconds;
+            }
             if (entry.contains("phase"))
             {
                 LucianPhase phase = LucianPhase::Main;
                 JsonData::ReadEnum(entry, "phase", phase, {{"Main", LucianPhase::Main}, {"Recovery", LucianPhase::Recovery},
-                    {"Rise", LucianPhase::Rise}, {"Hover", LucianPhase::Hover}, {"Fall", LucianPhase::Fall}, {"Landing", LucianPhase::Landing}}, entryContext);
+                    {"Rise", LucianPhase::Rise}, {"Hover", LucianPhase::Hover}, {"Fall", LucianPhase::Fall}, {"Landing", LucianPhase::Landing},
+                    {"Charge", LucianPhase::Charge}}, entryContext);
                 event.Phase = phase;
             }
             action.Events.push_back(event);
@@ -142,9 +197,20 @@ namespace
         {
             const Json& entry = windows[i];
             const std::string entryContext = windowsContext + "[" + std::to_string(i) + "]";
-            JsonData::CheckKeys(entry, {"targets", "phase", "startProgress", "endProgress"}, false, entryContext);
-            for (const char* key : {"targets", "startProgress", "endProgress"})
+            JsonData::CheckKeys(entry, {"targets", "phase", "startPhaseRatio", "endPhaseRatio", "startActionRatio",
+                "endActionRatio"}, false, entryContext);
+            // phase を書けばその段階の比率、書かなければ動作全体の比率で範囲を書く。
+            const bool hasPhase = entry.contains("phase");
+            const char* startKey = hasPhase ? "startPhaseRatio" : "startActionRatio";
+            const char* endKey = hasPhase ? "endPhaseRatio" : "endActionRatio";
+            for (const char* key : {"targets", startKey, endKey})
                 if (!entry.contains(key)) JsonData::Fail(entryContext + "." + key, "is required.");
+            for (const char* key : {"startPhaseRatio", "endPhaseRatio", "startActionRatio", "endActionRatio"})
+            {
+                if (std::string_view(key) == startKey || std::string_view(key) == endKey || !entry.contains(key)) continue;
+                JsonData::Fail(entryContext + "." + key, hasPhase ? "is not used with phase; use startPhaseRatio and endPhaseRatio." :
+                    "requires phase; without phase use startActionRatio and endActionRatio.");
+            }
             LucianActionCancelWindowSettings window;
             const Json& targets = entry["targets"];
             if (!targets.is_array() || targets.empty()) JsonData::Fail(entryContext + ".targets", "expected a non-empty array.");
@@ -162,12 +228,38 @@ namespace
             {
                 LucianPhase phase = LucianPhase::Main;
                 JsonData::ReadEnum(entry, "phase", phase, {{"Main", LucianPhase::Main}, {"Recovery", LucianPhase::Recovery},
-                    {"Rise", LucianPhase::Rise}, {"Hover", LucianPhase::Hover}, {"Fall", LucianPhase::Fall}, {"Landing", LucianPhase::Landing}}, entryContext);
+                    {"Rise", LucianPhase::Rise}, {"Hover", LucianPhase::Hover}, {"Fall", LucianPhase::Fall}, {"Landing", LucianPhase::Landing},
+                    {"Charge", LucianPhase::Charge}}, entryContext);
                 window.Phase = phase;
             }
-            JsonData::Read(entry, "startProgress", window.StartProgress, entryContext);
-            JsonData::Read(entry, "endProgress", window.EndProgress, entryContext);
+            JsonData::Read(entry, startKey, window.StartProgress, entryContext);
+            JsonData::Read(entry, endKey, window.EndProgress, entryContext);
             action.CancelWindows.push_back(std::move(window));
+        }
+    }
+
+    // 蓄力段階を放したときの攻撃。各段階は動作の attack からの差分だけを書く。
+    void ReadChargeLevels(const Json& object, LucianActionSettings& action, const std::string& context)
+    {
+        if (!object.contains("chargeLevels")) return;
+        const Json& levels = object["chargeLevels"];
+        const std::string levelsContext = context + ".chargeLevels";
+        if (!levels.is_array()) JsonData::Fail(levelsContext, "expected an array.");
+        action.ChargeLevels.clear();
+        for (std::size_t i = 0; i < levels.size(); ++i)
+        {
+            const Json& entry = levels[i];
+            const std::string entryContext = levelsContext + "[" + std::to_string(i) + "]";
+            JsonData::CheckKeys(entry, {"minSeconds", "attack"}, true, entryContext);
+            LucianChargeLevelSettings level;
+            level.Attack = action.Attack;
+            JsonData::Read(entry, "minSeconds", level.MinSeconds, entryContext);
+            const float previous = (action.ChargeLevels.empty()) ? 0.0f : action.ChargeLevels.back().MinSeconds;
+            if (!(level.MinSeconds > previous))
+                JsonData::Fail(entryContext + ".minSeconds", "must be greater than 0 and the previous level.");
+            ReadAttack(JsonData::Object(entry, "attack", entryContext), level.Attack, false, entryContext + ".attack");
+            if (!level.Attack.IsValid()) JsonData::Fail(entryContext + ".attack", "contains values outside the allowed ranges.");
+            action.ChargeLevels.push_back(level);
         }
     }
 
@@ -178,8 +270,8 @@ namespace
             "acceleration", "deceleration", "turnDegreesPerSecond", "minimumTurnSpeedScale",
             "accelerationSeconds", "decelerationSeconds",
             "timeoutSeconds", "directionMemorySeconds",
-            "directionDot", "turnSeconds", "comboInputLeadSeconds", "comboGate",
-            "jumpVelocity", "inputBufferSeconds", "events", "cancelWindows"}, requireAll, context);
+            "directionDot", "turnSeconds", "comboInputLeadSeconds", "comboGateActionRatio",
+            "jumpVelocity", "inputBufferSeconds", "events", "cancelWindows", "chargeLevels"}, requireAll, context);
         JsonData::Read(object, "attackHitboxCenter", action.AttackHitboxCenter, context);
         JsonData::Read(object, "attackHitboxRadius", action.AttackHitboxRadius, context);
         if (object.contains("attack"))
@@ -197,11 +289,12 @@ namespace
         JsonData::Read(object, "directionDot", action.DirectionDot, context);
         JsonData::Read(object, "turnSeconds", action.TurnSeconds, context);
         JsonData::Read(object, "comboInputLeadSeconds", action.ComboInputLeadSeconds, context);
-        JsonData::Read(object, "comboGate", action.ComboGate, context);
+        JsonData::Read(object, "comboGateActionRatio", action.ComboGate, context);
         JsonData::Read(object, "jumpVelocity", action.JumpVelocity, context);
         JsonData::Read(object, "inputBufferSeconds", action.InputBufferSeconds, context);
         ReadActionEvents(object, action, context);
         ReadCancelWindows(object, action, context);
+        ReadChargeLevels(object, action, context);
     }
 
     LucianActionSettingsSet ReadActions(const Json& document, const std::string& context)
@@ -233,7 +326,8 @@ namespace
                     if (!phaseJson.contains(key)) JsonData::Fail(phaseContext + "." + key, "is required.");
                 LucianActionPhaseSettings phase = phaseDefaults;
                 JsonData::ReadEnum(phaseJson, "name", phase.Name, {{"Main", LucianPhase::Main}, {"Recovery", LucianPhase::Recovery},
-                    {"Rise", LucianPhase::Rise}, {"Hover", LucianPhase::Hover}, {"Fall", LucianPhase::Fall}, {"Landing", LucianPhase::Landing}}, phaseContext);
+                    {"Rise", LucianPhase::Rise}, {"Hover", LucianPhase::Hover}, {"Fall", LucianPhase::Fall}, {"Landing", LucianPhase::Landing},
+                    {"Charge", LucianPhase::Charge}}, phaseContext);
                 std::string animationName;
                 JsonData::Read(phaseJson, "animation", animationName, phaseContext);
                 phase.Animation = LucianAnimationState::Count;
@@ -241,10 +335,13 @@ namespace
                     if (animationName == kAnimations[i].first) phase.Animation = static_cast<LucianAnimationState>(i);
                 if (phase.Animation == LucianAnimationState::Count) JsonData::Fail(phaseContext + ".animation", "unknown animation.");
                 JsonData::ReadEnum(phaseJson, "end", phase.End, {{"Animation", LucianPhaseEnd::Animation}, {"Time", LucianPhaseEnd::Time},
-                    {"Input", LucianPhaseEnd::Input}, {"Grounded", LucianPhaseEnd::Grounded}, {"TimeAndHold", LucianPhaseEnd::TimeAndHold}}, phaseContext);
+                    {"Input", LucianPhaseEnd::Input}, {"Grounded", LucianPhaseEnd::Grounded}, {"TimeAndHold", LucianPhaseEnd::TimeAndHold},
+                    {"Hold", LucianPhaseEnd::Hold}}, phaseContext);
                 phaseJson.erase("name"); phaseJson.erase("animation"); phaseJson.erase("end");
                 ReadPhaseValues(phaseJson, phase, false, phaseContext);
-                if (!phase.IsValid()) JsonData::Fail(phaseContext, "invalid duration, movement range or playback.");
+                if (!phase.IsValid())
+                    JsonData::Fail(phaseContext, "invalid duration, movement range, playback or effects; effects use atPhaseRatio in "
+                        "timed phases and atPhaseRatio 0 or atSeconds in indefinite phases.");
                 action.Phases.push_back(phase);
             }
             entry.erase("phases");
@@ -252,11 +349,17 @@ namespace
             for (std::size_t i = 0; i < action.Events.size(); ++i)
                 if (!action.Events[i].IsValid(action.Phases))
                     JsonData::Fail(actionContext + ".events[" + std::to_string(i) + "]",
-                        "invalid phase or progress; indefinite actions require a phase, and indefinite phases only support progress 0.");
+                        "invalid phase or time; atActionRatio needs every phase to be timed, indefinite phases only support "
+                        "atPhaseRatio 0 or atSeconds, and atSeconds is only for indefinite phases.");
             for (std::size_t i = 0; i < action.CancelWindows.size(); ++i)
                 if (!action.CancelWindows[i].IsValid(action.Phases))
                     JsonData::Fail(actionContext + ".cancelWindows[" + std::to_string(i) + "]",
-                        "invalid targets, phase or progress range; indefinite phases only allow the full phase (0 to 1).");
+                        "invalid targets, phase or ratio range; startActionRatio needs every phase to be timed, and indefinite "
+                        "phases only allow the full phase (startPhaseRatio 0 to endPhaseRatio 1).");
+            const bool hasHoldPhase = std::any_of(action.Phases.begin(), action.Phases.end(),
+                [](const LucianActionPhaseSettings& phase) { return phase.End == LucianPhaseEnd::Hold; });
+            if (!action.ChargeLevels.empty() && !hasHoldPhase)
+                JsonData::Fail(actionContext + ".chargeLevels", "requires a phase that ends with Hold.");
         }
         if (!result.IsValid()) JsonData::Fail(actionsContext, "contains values outside the allowed ranges.");
         return result;
@@ -282,7 +385,8 @@ bool LucianDataLoader::LoadCharacter(LucianCharacterData& outData, std::string& 
     {
         const std::string context = kCharacterPath;
         const Json document = JsonData::LoadAsset(kCharacterPath);
-        JsonData::RequireFormatVersion(document, 3, context);
+        // 4 で時刻の鍵名を単位つき（Seconds／ClipRatio／PhaseRatio／ActionRatio）にした。
+        JsonData::RequireFormatVersion(document, 4, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
             "actionDefaults", "phaseDefaults", "actions"}, true, context);
         LucianCharacterData data;

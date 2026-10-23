@@ -27,6 +27,8 @@ public:
         bool JumpPressed = false;
         bool AttackPressed = false;
         bool HeavyAttackPressed = false;
+        // 押し続けている間 true。蓄力など Hold 段階の継続に使う。
+        bool HeavyAttackHeld = false;
     };
 
     // 当フレームに通過した動作イベント。閃避も同じ通知経路を使う。
@@ -36,11 +38,22 @@ public:
         LucianPhase Phase;
         std::string Name;
     };
-    void BeginFrame() { m_TriggeredEvents.clear(); }
+    // 当フレームに段階が始めた粒子効果。PhaseSerial は要求した段階の番号。
+    struct EffectStart
+    {
+        LucianPhaseEffectSettings Effect;
+        std::uint64_t PhaseSerial = 0;
+    };
+    void BeginFrame() { m_TriggeredEvents.clear(); m_StartedEffects.clear(); }
     std::span<const Event> GetTriggeredEvents() const { return m_TriggeredEvents; }
+    std::span<const EffectStart> GetStartedEffects() const { return m_StartedEffects; }
+    // 段階が始まる・終わるたびに変わる番号。循環効果はこの番号が変わったら止める。
+    std::uint64_t GetPhaseSerial() const { return m_PhaseSerial; }
 
     explicit LucianActionController(LucianCharacter& character) : m_Character(character) {}
     State GetState() const { return m_State; }
+    // 現在の動作が与える攻撃。蓄力した動作は、放した時点の蓄力段階の攻撃を返す。設定がなければ nullptr。
+    const AttackSettings* GetActiveAttack() const;
     // 正式開始ごとに変わる番号。段階の切替では変わらないため、命中の重複除外に使う。
     std::uint64_t GetActionInstanceId() const { return m_ActionInstanceId; }
     // 不定長の動作は nullopt。段階が切り替わっても進度を巻き戻さない。
@@ -113,6 +126,7 @@ private:
     bool EnterRecoveryPhase();
     bool EnterPhase(std::size_t index);
     bool IsPhaseFinished() const;
+    bool IsActionInputHeld(const Input& input) const;
     bool RequestInputAction(State target, const DirectX::SimpleMath::Vector3& direction);
     std::optional<float> GetInputDelaySeconds(State target) const;
     bool CanOfferInput(State target, const DirectX::SimpleMath::Vector3& direction) const;
@@ -192,10 +206,16 @@ private:
     State m_State = State::Locomotion;
     ActionPhase m_Phase = ActionPhase::Main;
     std::uint64_t m_ActionInstanceId = 0;
+    // 動作を始めた入力が押され続けているか。Hold 段階の終了判定に使う。
+    bool m_ActionInputHeld = false;
+    // Hold 段階を放した時点で決まる蓄力段階。nullopt は動作の基本の攻撃。
+    std::optional<std::size_t> m_ChargeLevel;
     std::optional<BufferedAction> m_BufferedAction;
     std::vector<Event> m_TriggeredEvents;
+    std::vector<EffectStart> m_StartedEffects;
+    std::uint64_t m_PhaseSerial = 0;
     float m_CombatIdleSeconds = 0.0f;
-    // 段階時間は速度 1 の秒数。更新時だけ PlaybackSpeed を掛け、移動では二重に掛けない。
+    // 段階の経過時間（実時間の秒）。再生速度には影響されない。
     float m_PhaseElapsedSeconds = 0.0f;
     float m_PreviousPhaseSeconds = 0.0f;
     bool m_GroundJumpRequested = false;

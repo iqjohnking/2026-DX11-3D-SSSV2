@@ -17,7 +17,7 @@ struct LucianPlaybackSettings
 {
     bool IsValid() const;
 
-    // 段階の時間と素材の再生を、同じ倍率で進める。
+    // 素材の再生速度。Animation で終わる段階の長さは再生範囲÷速度になる。指定した秒数は速度に影響されない。
     float PlaybackSpeed = 1.0f;
     // クリップ全体の 0～1。Hold で停止しても動作終了にはしない。
     float StartNormalizedTime = 0.0f;
