@@ -7,6 +7,7 @@
 #include "LucianCharacter.h"
 #include "ObjectManager.h"
 #include "SceneEditor.h"
+#include "ImGui_LucianSettings.h"
 
 namespace
 {
@@ -382,17 +383,35 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
     {
         if (!character)
         {
-            ImGui::TextWrapped("Select Lucian in Scene Contents to edit animation transitions.");
+            ImGui::TextWrapped("Select Lucian in Scene Contents to edit actions, animations and transitions.");
             ImGui::End();
             return;
         }
         ImGui::Text("Lucian #%llu", static_cast<unsigned long long>(character->GetId()));
-        LucianAnimationTransitions draft = editor.GetAnimationSettings();
-        bool changed = DrawDefaults(draft);
-        changed |= DrawSettings(*character, draft);
-        if (changed) editor.SetAnimationSettings(draft);
-        DrawPreview(*character);
-        DrawFileControls(editor);
+        if (ImGui::BeginTabBar("Character settings"))
+        {
+            if (ImGui::BeginTabItem("Actions"))
+            {
+                ImGui_LucianSettings::DrawActions(editor.GetCharacterSettingsEditor(), *character);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Animations"))
+            {
+                ImGui_LucianSettings::DrawAnimations(editor.GetCharacterSettingsEditor(), *character);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Transitions"))
+            {
+                LucianAnimationTransitions draft = editor.GetAnimationSettings();
+                bool changed = DrawDefaults(draft);
+                changed |= DrawSettings(*character, draft);
+                if (changed) editor.SetAnimationSettings(draft);
+                DrawPreview(*character);
+                DrawFileControls(editor);
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+        }
     }
     ImGui::End();
     if (!open) StopPreview(character);

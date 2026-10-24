@@ -7,7 +7,7 @@ bool LucianActionController::CanStartHeavyAttack() const
     return !IsExclusive(m_State) && m_Character.GetMovement().IsGrounded();
 }
 
-// 蓄力を放したら揮刀へ進み、揮刀が自身の段階設定の長さに達したら終える。
+// 溜めを放したら振りへ進み、振りが自身の段階設定の長さに達したら終える。
 void LucianActionController::UpdateHeavyAttack()
 {
     if (!IsPhaseFinished()) return;

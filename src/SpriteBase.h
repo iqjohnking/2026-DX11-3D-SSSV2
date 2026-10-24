@@ -19,7 +19,7 @@ class SpriteBase : public ObjectBase
 {
 public:
     bool Initialize(const std::string& texturePath, std::string& error);
-    // PS 未指定時は ColorSRGB 画像用。WorldTransparent だけ HDR へリニア出力する。
+    // PS 未指定時は派生クラスの GetDefaultPixelShaderPath() を使う。
     // Raw 画像には対応する PS を指定する。
     bool Initialize(const std::shared_ptr<const Texture>& texture, std::string& error,
         const std::string& pixelShaderPath = "");
@@ -43,6 +43,9 @@ public:
 
 protected:
     SpriteBase() = default;
+    // 既定 PS は ColorSRGB 画像を表示色で出力する。HDR へ描く派生クラスはリニア出力の PS に置き換える。
+    // Initialize から呼ぶため、派生クラスの構築完了後に Initialize すること。
+    virtual const char* GetDefaultPixelShaderPath() const { return "shader/SpritePS.cso"; }
     void DrawQuad(const DirectX::SimpleMath::Matrix& world);
 
 private:

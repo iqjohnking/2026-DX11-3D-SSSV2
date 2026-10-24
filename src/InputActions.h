@@ -36,6 +36,8 @@ enum class InputAction
     Dash,
     Jump,
     PodFireToggle,
+    // 2D 子機の位置と照準。右スティックの右・上。
+    PodAim,
     PodRelease,
     Interact,
     LightAttack,

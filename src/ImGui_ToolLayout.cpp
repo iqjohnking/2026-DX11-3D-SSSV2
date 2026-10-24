@@ -12,9 +12,9 @@ namespace
     using Panel = ImGui_ToolLayout::Panel;
     constexpr std::array<const char*, static_cast<size_t>(Panel::Count)> kNames = {
         "Scene Contents (F3)", "Inspector (F3)", "Runtime Camera (F3)", "Runtime Lighting (F3)",
-        "Performance (F3)", "Animation Transitions (F3)"
+        "Performance (F3)", "Lucian Editor (F3)###Animation Transitions (F3)", "Rendering / Post Process (F3)"
     };
-    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false};
+    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false};
     std::array<bool, kNames.size()> s_Open = kDefaultOpen;
 
     // 配置一覧を左、Inspector を右、診断ウィンドウを下に並べる。
@@ -30,6 +30,7 @@ namespace
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Stage), left);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Inspector), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Animation), right);
+        ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Rendering), right);
         for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance})
             ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(panel), bottom);
         ImGui::DockBuilderFinish(dockspaceId);
@@ -86,7 +87,7 @@ void ImGui_ToolLayout::Draw(bool visible)
         if (ImGui::BeginMenu("Windows"))
         {
             ImGui::TextDisabled("Editors");
-            for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Animation})
+            for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Animation, Panel::Rendering})
                 if (ImGui::MenuItem(GetName(panel), nullptr, &GetOpenState(panel))) ImGui::MarkIniSettingsDirty();
             ImGui::Separator();
             ImGui::TextDisabled("Runtime inspection");
@@ -126,6 +127,8 @@ void ImGui_ToolLayout::Load(const nlohmann::json& settings)
     {
         const nlohmann::json& windows = settings.at("toolWindows");
         if (!windows.is_object()) throw std::runtime_error("Tool window settings must be a JSON object.");
+        // 表示名を変えても以前の Animation ウィンドウの開閉状態を引き継ぐ。
+        open[static_cast<size_t>(Panel::Animation)] = windows.value("Animation Transitions (F3)", false);
         for (size_t index = 0; index < kNames.size(); ++index) open[index] = windows.value(kNames[index], open[index]);
     }
     s_Open = open;

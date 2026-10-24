@@ -5,7 +5,7 @@
 // 開発用 ImGui ウィンドウのドッキング配置、開閉状態、配置の保存を扱う。
 namespace ImGui_ToolLayout
 {
-    enum class Panel { Stage, Inspector, Camera, Lighting, Performance, Animation, Count };
+    enum class Panel { Stage, Inspector, Camera, Lighting, Performance, Animation, Rendering, Count };
 
     const char* GetName(Panel panel);
     bool& GetOpenState(Panel panel);

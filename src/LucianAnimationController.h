@@ -35,6 +35,14 @@ public:
         const PlaybackTable& playbacks,
         const FootIK::Settings& footIK,
         std::string& error);
+#if defined(_DEBUG)
+    // 編集用に準備したコントローラーを採用するとき、所有者の長寿命データへ借用先を戻す。
+    void RebindEditorSettings(const LucianAnimationDefinitionSet& animations, const PlaybackTable& playbacks)
+    {
+        m_AnimationDefinitions = &animations;
+        m_Playbacks = &playbacks;
+    }
+#endif
     void RefreshPlaybackSettings();
     void Update(float deltaTime);
     // RunTurn180 の水平移動・旋回を一度だけ消費する。

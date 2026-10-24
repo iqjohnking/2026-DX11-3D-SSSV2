@@ -4,8 +4,11 @@
 
 #include "ResourceManager.h"
 #include "Renderer.h"
+#include "TextRenderer.h"
 #include "ShaderSlots.h"
 #include "InputActions.h"
+#include "CameraManager.h"
+#include "DroneProjectile.h"
 #include "CollisionSystem.h"
 #include "ObjectManager.h"
 #include "LucianDataLoader.h"
@@ -21,6 +24,17 @@ namespace
     // 現素材で Dress ウェイトを持つスカート。インポート後の並び順には依存しない。
     constexpr const char* kSkirtMeshName = "Cube.003";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
+
+    Vector3 GetLockOnPosition(const CharacterBase& target)
+    {
+        for (const Collider& collider : target.GetColliders())
+        {
+            if (collider.Enabled && collider.kind == ColliderKind::Hurt)
+                return collider.GetCenter();
+        }
+        const BoundingCapsule& capsule = target.GetMovement().GetCapsule();
+        return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+    }
 
 }
 
@@ -53,6 +67,8 @@ bool LucianCharacter::Initialize(std::string& error)
         return false;
     }
     m_SkirtSettings = data.Skirt;
+    m_LockOnSettings = data.LockOn;
+    m_JustEvadeSettings = data.JustEvade;
     ResetMaxHealth(data.MaxHealth);
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     std::shared_ptr<const SkinnedModel> model = resources->LoadSkinnedModel(kModelPath, error);
@@ -96,28 +112,11 @@ bool LucianCharacter::Initialize(std::string& error)
     }
     if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, m_Playbacks, data.FootIK, error)) return false;
     if (!m_Sword.Initialize(m_Model->GetSkeleton(), data.Sword, error) || !m_Drone.Initialize(data.Drone, error)) return false;
-    // 動作の段階が使う粒子効果。効果名が particles.json にない場合は Lucian を作成しない。
-    std::map<std::string, std::unique_ptr<ParticleEmitter>> phaseEffectEmitters;
-    for (const LucianActionSettings* action : m_ActionSettings.GetAllActions())
-    {
-        for (const LucianActionPhaseSettings& phase : action->Phases)
-        {
-            for (const LucianPhaseEffectSettings& setting : phase.Effects)
-            {
-                if (phaseEffectEmitters.contains(setting.Effect)) continue;
-                ParticleEffectData effect;
-                auto emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-                if (!ParticleEffectPresets::Load(setting.Effect, effect, error) || !emitter->Initialize(effect, error))
-                {
-                    error = "Lucian phase effect \"" + setting.Effect + "\": " + error;
-                    return false;
-                }
-                phaseEffectEmitters.emplace(setting.Effect, std::move(emitter));
-            }
-        }
-    }
-    m_ActivePhaseEffects.clear();
-    m_PhaseEffectEmitters = std::move(phaseEffectEmitters);
+    // 動作が使う発射元を準備する。編集時の再構築も同じ処理を使う。
+    if (!BuildPhaseEffectEmitters(m_ActionSettings, m_PhaseEffectEmitters, error)) return false;
+#if defined(_DEBUG)
+    m_EditorFootIKSettings = data.FootIK;
+#endif
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
     const StageCollisionData stageCollision = m_Collision.CollectStageCollision();
     GetMovement().Update(GetTransform(), stageCollision, DirectX::SimpleMath::Vector3::Zero, false, 0.0f);
@@ -126,9 +125,47 @@ bool LucianCharacter::Initialize(std::string& error)
     body.kind = ColliderKind::Body;
     body.capsule = GetMovement().GetCapsule();
     m_BodyColliderId = AddCollider(std::move(body)).GetId();
+    Collider hurt;
+    hurt.type = ColliderType::Capsule;
+    hurt.kind = ColliderKind::Hurt;
+    m_HurtColliderId = AddCollider(std::move(hurt)).GetId();
+    Collider just;
+    just.type = ColliderType::Sphere;
+    just.kind = ColliderKind::Sensor;
+    just.Enabled = false;
+    m_JustEvadeColliderId = AddCollider(std::move(just)).GetId();
+    UpdateCombatColliders();
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
     UpdateSkirtCloth(0.0f);
     UpdateWeapons(0.0f);
+    return true;
+}
+
+bool LucianCharacter::BuildPhaseEffectEmitters(const LucianActionSettingsSet& actions,
+    PhaseEffectEmitters& outEmitters, std::string& error)
+{
+    PhaseEffectEmitters phaseEffectEmitters;
+    for (const LucianActionSettings* action : actions.GetAllActions())
+    {
+        for (const LucianActionPhaseSettings& phase : action->Phases)
+        {
+            std::map<std::string, std::size_t> countsInPhase;
+            for (const LucianPhaseEffectSettings& setting : phase.Effects)
+            {
+                std::vector<std::unique_ptr<ParticleEmitter>>& emitters = phaseEffectEmitters[setting.Effect];
+                if (++countsInPhase[setting.Effect] <= emitters.size()) continue;
+                ParticleEffectData effect;
+                auto emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+                if (!ParticleEffectPresets::Load(setting.Effect, effect, error) || !emitter->Initialize(effect, error))
+                {
+                    error = "Lucian phase effect \"" + setting.Effect + "\": " + error;
+                    return false;
+                }
+                emitters.push_back(std::move(emitter));
+            }
+        }
+    }
+    outEmitters = std::move(phaseEffectEmitters);
     return true;
 }
 
@@ -155,12 +192,14 @@ void LucianCharacter::SetTransform(const Transform& transform)
     UpdateSkirtCloth(0.0f);
     UpdateWeapons(0.0f);
     UpdateSwordCollider();
+    UpdateCombatColliders();
 }
 
 void LucianCharacter::Update(float deltaTime)
 {
     if (!IsAlive()) { UpdateDeathPresentation(deltaTime); return; }
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+    m_JustEvadeMessageRemaining = std::max(0.0f, m_JustEvadeMessageRemaining - deltaTime);
     UpdateHitReaction(deltaTime);
     UpdateAreaMovementInput(deltaTime);
     m_Sword.BeginFrame();
@@ -175,8 +214,8 @@ void LucianCharacter::Update(float deltaTime)
         const LucianActionController::Input input = ReadActionInput();
         m_ActionController.HandleInput(input, deltaTime);
         UpdateIndependentInput(deltaTime);
-        UpdateLockOn();
         m_ActionController.Update(input, collision, deltaTime);
+        UpdateLockOn();
     }
     // プレビュー開始で動作を取り消した場合も、循環効果をここで止める。
     UpdatePhaseEffects();
@@ -185,7 +224,11 @@ void LucianCharacter::Update(float deltaTime)
     UpdateSkirtCloth(deltaTime);
     UpdateWeapons(deltaTime);
     UpdateSwordCollider();
-    m_Drone.UpdateShooting(m_Objects, deltaTime);
+    UpdateCombatColliders();
+    if (IsInputEnabled() && !m_Animation.IsPreviewing())
+        m_Drone.UpdateShooting(m_Objects, deltaTime);
+    else
+        m_Drone.StopFiring();
 }
 
 void LucianCharacter::UpdateSkirtCloth(float deltaTime)
@@ -273,6 +316,55 @@ void LucianCharacter::AttackWithSword()
 }
 
 #if defined(_DEBUG)
+bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actions,
+    const LucianAnimationDefinitionSet& animations, std::string& error)
+{
+    error.clear();
+    if (!IsAlive() || !GetMovement().IsGrounded() || !m_Model)
+    {
+        error = "Apply settings while Lucian is alive and grounded.";
+        return false;
+    }
+    if (!actions.IsValid() || !actions.IsCompatible(animations))
+    {
+        error = "Invalid actions or incompatible animation playback. Check phases, events and cancel windows.";
+        return false;
+    }
+    LucianAnimationController::PlaybackTable playbacks{};
+    for (std::size_t index = 0; index < playbacks.size(); ++index)
+    {
+        const LucianPlaybackSettings* playback = actions.FindPlayback(static_cast<LucianAnimationState>(index));
+        if (!playback) { error = "An animation has no action playback settings."; return false; }
+        playbacks[index] = *playback;
+    }
+    PhaseEffectEmitters emitters;
+    if (!BuildPhaseEffectEmitters(actions, emitters, error)) return false;
+    LucianAnimationController animation;
+    if (!animation.Initialize(kModelPath, m_Model->GetSkeleton(), animations, playbacks, m_EditorFootIKSettings, error)) return false;
+    animation.SetTransitions(m_Animation.GetTransitions());
+
+    // 資源の準備が終わるまで現在の動作には触れない。借用先はローカル変数からメンバーへ戻す。
+    m_ActionController.Cancel();
+    StopPhaseEffects();
+    m_ActionSettings = actions;
+    m_AnimationDefinitions = animations;
+    m_Playbacks = playbacks;
+    animation.RebindEditorSettings(m_AnimationDefinitions, m_Playbacks);
+    m_Animation = std::move(animation);
+    m_PhaseEffectEmitters = std::move(emitters);
+    CharacterMovementComponent::Settings movement = GetMovement().GetSettings();
+    movement.JumpVelocity = actions.JumpStart.JumpVelocity;
+    GetMovement().SetSettings(movement);
+    m_MeleeHitObjects.clear();
+    UpdateSwordCollider();
+    UpdateCombatColliders();
+    m_SkirtCloth.ResetMotion();
+    UpdateWeapons(0.0f);
+    return true;
+}
+#endif
+
+#if defined(_DEBUG)
 bool LucianCharacter::StartAnimationPreview(LucianAnimationState from)
 {
     if (!IsAlive() || !m_Animation.HasState(from)) return false;
@@ -324,12 +416,89 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
 void LucianCharacter::UpdateLockOn()
 {
     if (m_LockOnTargetId == 0) return;
-    const ObjectBase* target = m_Objects.FindObject(m_LockOnTargetId);
-    if (!target || !target->IsActive())
+    if (!GetLockOnTargetPosition())
     {
         m_LockOnTargetId = 0;
         m_ActionController.ClearBufferedInput();
     }
+}
+
+bool LucianCharacter::IsLockOnCandidate(const CharacterBase& target, float maxDistance) const
+{
+    const AreaMovementMode mode = GetMovement().GetAreaMovementSettings().Mode;
+    return IsAlive() && (mode == AreaMovementMode::Free3D || mode == AreaMovementMode::SideAxis ||
+        mode == AreaMovementMode::TopDown2D) && target.IsAlive() && !target.IsDestroyRequested() && IsEnemyOf(target) &&
+        Vector3::Distance(GetTransform().GetPosition(), target.GetTransform().GetPosition()) <= maxDistance;
+}
+
+std::optional<Vector3> LucianCharacter::GetLockOnTargetPosition() const
+{
+    const auto* target = dynamic_cast<const CharacterBase*>(m_Objects.FindObject(m_LockOnTargetId));
+    if (!target || !IsLockOnCandidate(*target, m_LockOnSettings.ReleaseDistance)) return std::nullopt;
+    return GetLockOnPosition(*target);
+}
+
+std::uint64_t LucianCharacter::SelectLockOnTarget(int switchDirection) const
+{
+    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+    if (!cameras || !cameras->IsGameplayCameraActive()) return 0;
+    const Camera& camera = cameras->GetCamera();
+    Vector3 forward = camera.GetTarget() - camera.GetPosition();
+    if (forward.LengthSquared() < 1.0e-6f) return 0;
+    forward.Normalize();
+    Vector3 right = Vector3::Up.Cross(forward);
+    if (right.LengthSquared() < 1.0e-6f) return 0;
+    right.Normalize();
+    struct Candidate
+    {
+        std::uint64_t Id;
+        float CenterScore;
+        float HorizontalAngle;
+        float Distance;
+    };
+    std::vector<Candidate> candidates;
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+    {
+        const auto* enemy = dynamic_cast<const CharacterBase*>(object.get());
+        if (!enemy) continue;
+        const float maxDistance = (enemy->GetId() == m_LockOnTargetId) ?
+            m_LockOnSettings.ReleaseDistance : m_LockOnSettings.AcquireDistance;
+        if (!IsLockOnCandidate(*enemy, maxDistance)) continue;
+        Vector3 direction = GetLockOnPosition(*enemy) - camera.GetPosition();
+        const float distance = direction.Length();
+        if (distance < 1.0e-6f) continue;
+        direction /= distance;
+        const float centerScore = direction.Dot(forward);
+        if (centerScore <= 0.0f) continue;
+        candidates.push_back({enemy->GetId(), centerScore,
+            std::atan2(direction.Dot(right), centerScore), distance});
+    }
+    if (candidates.empty()) return 0;
+    if (switchDirection == 0)
+    {
+        // 画面中央に近い敵を優先し、同じ方向なら近い敵を選ぶ。
+        const auto best = std::max_element(candidates.begin(), candidates.end(),
+            [](const Candidate& left, const Candidate& rightCandidate)
+            {
+                if (left.CenterScore != rightCandidate.CenterScore)
+                    return left.CenterScore < rightCandidate.CenterScore;
+                return left.Distance > rightCandidate.Distance;
+            });
+        return best->Id;
+    }
+    std::sort(candidates.begin(), candidates.end(), [](const Candidate& left, const Candidate& rightCandidate)
+    {
+        if (left.HorizontalAngle != rightCandidate.HorizontalAngle)
+            return left.HorizontalAngle < rightCandidate.HorizontalAngle;
+        return left.Id < rightCandidate.Id;
+    });
+    const auto current = std::find_if(candidates.begin(), candidates.end(),
+        [this](const Candidate& candidate) { return candidate.Id == m_LockOnTargetId; });
+    if (current == candidates.end()) return SelectLockOnTarget(0);
+    const std::size_t index = static_cast<std::size_t>(current - candidates.begin());
+    const std::size_t nextIndex = (switchDirection > 0) ?
+        (index + 1) % candidates.size() : (index + candidates.size() - 1) % candidates.size();
+    return candidates[nextIndex].Id;
 }
 
 // ===== インタラクション・ロックオン・補助入力 =====
@@ -343,16 +512,23 @@ LucianCharacter::ActionResult LucianCharacter::TryInteract()
 LucianCharacter::ActionResult LucianCharacter::TryToggleLockOn()
 {
     if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
-    // 未実装。対象候補と視界を確認し、選択した物件の Id を保存する。
-    return ActionResult::NotImplemented;
+    if (m_LockOnTargetId != 0)
+    {
+        m_LockOnTargetId = 0;
+        return ActionResult::Started;
+    }
+    m_LockOnTargetId = SelectLockOnTarget(0);
+    return (m_LockOnTargetId != 0) ? ActionResult::Started : ActionResult::Rejected;
 }
 
 LucianCharacter::ActionResult LucianCharacter::TryChangeLockOnTarget(bool next)
 {
     if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
-    (void)next;
-    // 未実装。現在の対象から前・次の候補へ切り替える。
-    return ActionResult::NotImplemented;
+    if (!GetLockOnTargetPosition()) return ActionResult::Rejected;
+    const std::uint64_t targetId = SelectLockOnTarget(next ? 1 : -1);
+    if (targetId == 0 || targetId == m_LockOnTargetId) return ActionResult::Rejected;
+    m_LockOnTargetId = targetId;
+    return ActionResult::Started;
 }
 
 void LucianCharacter::UpdateSelfDestructInput(bool held, bool released, float deltaTime)
@@ -370,14 +546,30 @@ void LucianCharacter::UpdatePhaseEffects()
     using namespace DirectX::SimpleMath;
     const std::uint64_t phaseSerial = m_ActionController.GetPhaseSerial();
     for (const ActivePhaseEffect& active : m_ActivePhaseEffects)
-        if (active.PhaseSerial != phaseSerial) active.Emitter->Stop();
-    std::erase_if(m_ActivePhaseEffects, [phaseSerial](const ActivePhaseEffect& active) { return active.PhaseSerial != phaseSerial; });
+        if (active.Emitter && active.PhaseSerial != phaseSerial) active.Emitter->Stop();
+    std::erase_if(m_ActivePhaseEffects, [phaseSerial](const ActivePhaseEffect& active)
+    {
+        return !active.Emitter || active.PhaseSerial != phaseSerial;
+    });
     const Matrix world = GetTransform().GetWorldMatrix();
     for (const LucianActionController::EffectStart& start : m_ActionController.GetStartedEffects())
     {
         const auto found = m_PhaseEffectEmitters.find(start.Effect.Effect);
-        if (found == m_PhaseEffectEmitters.end() || !found->second) continue;
-        ParticleEmitter& emitter = *found->second;
+        if (found == m_PhaseEffectEmitters.end()) continue;
+        // 循環中でない発射元を使う。同名の効果を重ねても、位置と発射を取り合わない。
+        ParticleEmitter* idleEmitter = nullptr;
+        for (const std::unique_ptr<ParticleEmitter>& candidate : found->second)
+        {
+            const bool looping = std::any_of(m_ActivePhaseEffects.begin(), m_ActivePhaseEffects.end(),
+                [&candidate](const ActivePhaseEffect& active) { return active.Emitter == candidate.get(); });
+            if (candidate && !looping)
+            {
+                idleEmitter = candidate.get();
+                break;
+            }
+        }
+        if (!idleEmitter) continue;
+        ParticleEmitter& emitter = *idleEmitter;
         emitter.Play(Vector3::Transform(start.Effect.Offset, world));
         if (!emitter.IsLooping()) continue;
         // 同じフレームで要求元の段階が終わっていれば、開始時の発射だけにする。
@@ -385,12 +577,13 @@ void LucianCharacter::UpdatePhaseEffects()
         else m_ActivePhaseEffects.push_back({&emitter, start.Effect.Offset, phaseSerial});
     }
     for (const ActivePhaseEffect& active : m_ActivePhaseEffects)
-        active.Emitter->SetPosition(Vector3::Transform(active.Offset, world));
+        if (active.Emitter) active.Emitter->SetPosition(Vector3::Transform(active.Offset, world));
 }
 
 void LucianCharacter::StopPhaseEffects()
 {
-    for (const ActivePhaseEffect& active : m_ActivePhaseEffects) active.Emitter->Stop();
+    for (const ActivePhaseEffect& active : m_ActivePhaseEffects)
+        if (active.Emitter) active.Emitter->Stop();
     m_ActivePhaseEffects.clear();
 }
 
@@ -402,7 +595,7 @@ void LucianCharacter::UpdateSwordCollider()
         if (Collider* attack = FindCollider(m_SwordColliderId)) attack->Enabled = false;
         return;
     }
-    // 蓄力段階で変わる攻撃も含め、現在の動作が与える攻撃を使う。
+    // 溜め段階で変わる攻撃も含め、現在の動作が与える攻撃を使う。
     const AttackSettings* attackSettings = m_ActionController.GetActiveAttack();
     if (!attackSettings)
     {
@@ -421,6 +614,65 @@ void LucianCharacter::UpdateSwordCollider()
     attack->sphere = sphere;
     attack->Attack = *attackSettings;
     attack->Enabled = true;
+}
+
+void LucianCharacter::UpdateCombatColliders()
+{
+    const BoundingCapsule& capsule = GetMovement().GetCapsule();
+    const ActionState state = m_ActionController.GetState();
+    const bool evading = IsAlive() && !m_Animation.IsPreviewing() &&
+        (state == ActionState::DashForward || state == ActionState::DashBackward);
+    if (Collider* hurt = FindCollider(m_HurtColliderId))
+    {
+        hurt->capsule = capsule;
+        hurt->Enabled = IsAlive() && !m_Animation.IsPreviewing() && !evading;
+    }
+    if (Collider* just = FindCollider(m_JustEvadeColliderId))
+    {
+        just->sphere = {(capsule.StartPoint + capsule.EndPoint) * 0.5f, capsule.Radius * m_JustEvadeSettings.RadiusScale};
+        just->Enabled = evading;
+    }
+}
+
+void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
+{
+    for (std::size_t index = 0; index < events.size(); ++index)
+    {
+        const CollisionEvent& event = events[index];
+        if (event.OwnColliderId != m_JustEvadeColliderId) continue;
+        const auto* attacker = dynamic_cast<const CharacterBase*>(event.Other);
+        // 集合外の弾は提出側で敵味方を絞る。通常の接触は敵キャラクターだけを受ける。
+        responses[index].Accepted = event.OtherCollider.kind == ColliderKind::Attack &&
+            (!event.Other || (attacker && IsEnemyOf(*attacker)));
+        responses[index].Priority = 1; // Just 通知を通常の命中より先に処理する。
+    }
+}
+
+void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
+{
+    if (event.OwnColliderId != m_JustEvadeColliderId || event.OtherCollider.kind != ColliderKind::Attack) return;
+    const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
+    // 一回の回避で複数の弾に触れても、成功演出・イベントは一度だけ。
+    if (m_LastJustEvadeActionId == actionId) return;
+    m_LastJustEvadeActionId = actionId;
+    m_JustEvadeMessageRemaining = m_JustEvadeSettings.MessageSeconds;
+    m_ActionController.NotifyJustEvade();
+}
+
+void LucianCharacter::DrawJustEvadeMessage()
+{
+    if (m_JustEvadeMessageRemaining <= 0.0f) return;
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!renderer) return;
+    TextRenderer* text = renderer->GetTextRenderer();
+    if (!text) return;
+    TextStyle style;
+    style.Size = m_JustEvadeSettings.MessageFontSize;
+    style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
+    if (FAILED(text->SetFont(style))) return;
+    const float width = static_cast<float>(renderer->GetWidth());
+    const float top = static_cast<float>(renderer->GetHeight()) * m_JustEvadeSettings.MessageTopRatio;
+    text->DrawStringInBox(L"JUST EVADE", {0.0f, top}, {width, style.Size * 2.0f}, true);
 }
 
 void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)
@@ -456,7 +708,82 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
 void LucianCharacter::UpdateWeapons(float deltaTime)
 {
     const Transform& transform = GetTransform();
-    m_Drone.Update(transform.GetPosition(), transform.GetRotation().y, deltaTime);
+    const AreaMovementSettings& movement = GetMovement().GetAreaMovementSettings();
+    const bool is2D = movement.Mode == AreaMovementMode::SideAxis || movement.Mode == AreaMovementMode::TopDown2D;
+    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+    const Camera* camera = (cameras && cameras->IsGameplayCameraActive()) ? &cameras->GetCamera() : nullptr;
+    std::optional<Vector3> aimPosition = GetLockOnTargetPosition();
+    std::optional<Segment> aimRay;
+    Vector3 orbitDirection = Vector3::Zero;
+    Vector3 planeNormal = Vector3::Up;
+    if (is2D)
+    {
+        Vector3 screenRight = Vector3::UnitX;
+        if (camera)
+        {
+            const Vector3 view = camera->GetTarget() - camera->GetPosition();
+            const Vector3 right = Vector3::Up.Cross(view);
+            if (right.LengthSquared() > 1.0e-6f)
+            {
+                screenRight = right;
+                screenRight.Normalize();
+            }
+        }
+        Vector3 planeRight = screenRight;
+        Vector3 planeUp = screenRight.Cross(Vector3::Up);
+        if (movement.Mode == AreaMovementMode::SideAxis)
+        {
+            planeRight = movement.MoveAxis;
+            planeRight.y = 0.0f;
+            if (planeRight.LengthSquared() <= 1.0e-6f) planeRight = Vector3::UnitX;
+            planeRight.Normalize();
+            if (planeRight.Dot(screenRight) < 0.0f) planeRight = -planeRight;
+            planeUp = Vector3::Up;
+        }
+        planeNormal = planeRight.Cross(planeUp);
+        const Vector3 center = m_Drone.GetOrbitCenter2D(transform.GetPosition());
+        orbitDirection = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(transform.GetRotation().y));
+        orbitDirection -= planeNormal * orbitDirection.Dot(planeNormal);
+        if (orbitDirection.LengthSquared() <= 1.0e-6f) orbitDirection = planeRight;
+        const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+        if (aimPosition)
+        {
+            const Vector3 toEnemy = *aimPosition - center;
+            const Vector3 inPlane = toEnemy - planeNormal * toEnemy.Dot(planeNormal);
+            if (inPlane.LengthSquared() > 1.0e-6f) orbitDirection = inPlane;
+        }
+        else if (input && IsInputEnabled() && !m_Animation.IsPreviewing())
+        {
+            const Vector3 aimInput = input->GetValue(InputAction::PodAim);
+            if (aimInput.LengthSquared() > 1.0e-6f)
+                orbitDirection = planeRight * aimInput.x + planeUp * aimInput.y;
+        }
+        orbitDirection.Normalize();
+        // 非ロック時は主役の前方、またはスティック方向へ主役側から照準線を伸ばす。
+        if (!aimPosition) aimRay = Segment{center, center + orbitDirection * m_Drone.GetAimRayDistance()};
+    }
+    else if (!aimPosition && camera)
+    {
+        Vector3 direction = camera->GetTarget() - camera->GetPosition();
+        if (direction.LengthSquared() > 1.0e-6f)
+        {
+            direction.Normalize();
+            aimRay = Segment{camera->GetPosition(), camera->GetPosition() + direction * m_Drone.GetAimRayDistance()};
+        }
+    }
+    if (aimRay)
+    {
+        float stageT = 1.0f;
+        m_Collision.RaycastStage(*aimRay, stageT);
+        float enemyT = 1.0f;
+        DroneProjectile::FindEnemyOnSegment(m_Objects, *aimRay, 0.0f, enemyT);
+        aimPosition = Vector3::Lerp(aimRay->StartPoint, aimRay->EndPoint, std::min(stageT, enemyT));
+    }
+    if (is2D && aimPosition)
+        m_Drone.Update2D(transform.GetPosition(), orbitDirection, planeNormal, deltaTime, *aimPosition);
+    else
+        m_Drone.Update(transform.GetPosition(), transform.GetRotation().y, deltaTime,
+            aimPosition ? &*aimPosition : nullptr);
     // Animator の現在姿勢を渡す。武器側はキャラクターや入力を読み取らない。
     m_Sword.Update(
         transform.GetWorldMatrix(),
@@ -502,12 +829,13 @@ void LucianCharacter::Draw()
     renderer->BindToonForDraw();
     m_Sword.Draw(m_AlphaDitherParams);
     m_Drone.Draw();
+    DrawJustEvadeMessage();
 }
 
 // ===== ドローン攻撃・ダメージ・死亡処理 =====
 void LucianCharacter::FireDrone()
 {
-    if (IsAlive())
+    if (IsAlive() && IsInputEnabled() && !m_Animation.IsPreviewing())
         m_Drone.Fire(m_Objects);
 }
 
@@ -524,6 +852,8 @@ void LucianCharacter::OnDeath()
 {
     SetInputEnabled(false);
     m_ActionController.OnDeath();
+    UpdateCombatColliders();
+    m_JustEvadeMessageRemaining = 0.0f;
     StopPhaseEffects();
     m_LockOnTargetId = 0;
     m_Drone.StopFiring();

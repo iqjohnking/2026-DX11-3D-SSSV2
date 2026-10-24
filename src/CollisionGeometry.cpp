@@ -582,23 +582,69 @@ bool CollisionSphereCapsule(const CollisionBoundingSphere& sphere, const Boundin
     return distance <= radiusSum;
 }
 
-bool CollisionSegmentSphere(const Segment& segment, const CollisionBoundingSphere& sphere)
+bool CollisionSegmentSphere(const Segment& segment, const CollisionBoundingSphere& sphere, float* hitT)
 {
-    Vector3 closestPoint{};
-    float t = 0.0f;
-    float distance = CalcPointSegmentDist(sphere.Center, segment, closestPoint, t);
-    return distance <= sphere.Radius;
+    const Vector3 offset = segment.StartPoint - sphere.Center;
+    const Vector3 direction = segment.EndPoint - segment.StartPoint;
+    const float c = offset.LengthSquared() - sphere.Radius * sphere.Radius;
+    if (c <= 0.0f)
+    {
+        if (hitT) *hitT = 0.0f;
+        return true;
+    }
+    const float a = direction.LengthSquared();
+    if (a <= kEpsilon * kEpsilon) return false;
+    const float b = offset.Dot(direction);
+    const float discriminant = b * b - a * c;
+    if (discriminant < 0.0f) return false;
+    const float t = (-b - std::sqrt(discriminant)) / a;
+    if (t < 0.0f || t > 1.0f) return false;
+    if (hitT) *hitT = t;
+    return true;
 }
 
-bool CollisionSegmentCapsule(const Segment& segment, const BoundingCapsule& capsule)
+bool CollisionSegmentCapsule(const Segment& segment, const BoundingCapsule& capsule, float* hitT)
 {
-    Segment capsuleSegment{capsule.StartPoint, capsule.EndPoint};
-    Vector3 p1{};
-    Vector3 p2{};
-    float s = 0.0f;
+    Vector3 nearest{};
+    float nearestT = 0.0f;
+    if (CalcPointSegmentDist(segment.StartPoint, {capsule.StartPoint, capsule.EndPoint}, nearest, nearestT) <= capsule.Radius)
+    {
+        if (hitT) *hitT = 0.0f;
+        return true;
+    }
+    float firstT = std::numeric_limits<float>::max();
     float t = 0.0f;
-    float distance = ClosestPtSegmentSegment(segment, capsuleSegment, s, t, p1, p2);
-    return distance <= capsule.Radius;
+    if (CollisionSegmentSphere(segment, {capsule.StartPoint, capsule.Radius}, &t)) firstT = t;
+    if (CollisionSegmentSphere(segment, {capsule.EndPoint, capsule.Radius}, &t)) firstT = std::min(firstT, t);
+    Vector3 axis = capsule.EndPoint - capsule.StartPoint;
+    const float length = axis.Length();
+    if (length > kEpsilon)
+    {
+        axis /= length;
+        const Vector3 direction = segment.EndPoint - segment.StartPoint;
+        const Vector3 offset = segment.StartPoint - capsule.StartPoint;
+        const float along = offset.Dot(axis);
+        const float deltaAlong = direction.Dot(axis);
+        const Vector3 radial = offset - axis * along;
+        const Vector3 deltaRadial = direction - axis * deltaAlong;
+        const float a = deltaRadial.LengthSquared();
+        const float b = radial.Dot(deltaRadial);
+        const float c = radial.LengthSquared() - capsule.Radius * capsule.Radius;
+        const float discriminant = b * b - a * c;
+        if (a > kEpsilon * kEpsilon && discriminant >= 0.0f)
+        {
+            const float roots[]{(-b - std::sqrt(discriminant)) / a, (-b + std::sqrt(discriminant)) / a};
+            for (float root : roots)
+            {
+                const float height = along + deltaAlong * root;
+                if (root >= 0.0f && root <= 1.0f && height >= 0.0f && height <= length)
+                    firstT = std::min(firstT, root);
+            }
+        }
+    }
+    if (firstT > 1.0f) return false;
+    if (hitT) *hitT = firstT;
+    return true;
 }
 
 bool CollisionSpherePlane(const CollisionBoundingSphere& sphere, const CollisionPlane& plane)

@@ -9,4 +9,8 @@ public:
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldTransparent; }
     // 向きはカメラから計算し、Transform の Z 回転だけを画像のロールに使用する。
     void Draw() override;
+
+private:
+    // 粒子用 PS はテクスチャと頂点色の乗算だけなので、HDR へ描く Billboard でも共用する。
+    const char* GetDefaultPixelShaderPath() const override { return "shader/ParticlePS.cso"; }
 };

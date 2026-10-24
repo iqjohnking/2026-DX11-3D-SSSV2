@@ -16,6 +16,7 @@
 #include <array>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,9 @@ public:
     ActionResult TryChangeLockOnTarget(bool next);
     // 対象の所有権は持たず、毎フレーム所属シーンから再検索する。
     std::uint64_t GetLockOnTargetId() const { return m_LockOnTargetId; }
+    // 相機と子機は同じ受撃判定の中心を使う。失効した対象は返さない。
+    std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const;
+    const LucianLockOnSettings& GetLockOnSettings() const { return m_LockOnSettings; }
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     // 持っている剣と無人機の外輪郭。値は rendering.json の class ごとの設定から渡される。
@@ -79,9 +83,17 @@ public:
     void FireDrone();
     void AttackWithSword();
 #if defined(_DEBUG)
+    // 必要な資源を先に用意し、成功後だけ動作・素材定義をまとめて切り替える。
+    bool ApplyEditorSettings(const LucianActionSettingsSet& actions,
+        const LucianAnimationDefinitionSet& animations, std::string& error);
     bool StartAnimationPreview(LucianAnimationState from);
     void StopAnimationPreview();
 #endif
+    // 衝突処理の後に読む。次の Update でイベント一覧を更新する。
+    std::span<const LucianActionController::Event> GetActionEvents() const { return m_ActionController.GetTriggeredEvents(); }
+    void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
+    void OnTriggerEnter(const CollisionEvent& event) override;
+    void OnTriggerStay(const CollisionEvent& event) override { OnTriggerEnter(event); }
     void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) override;
 
 protected:
@@ -93,9 +105,13 @@ private:
     LucianActionController::Input ReadActionInput() const;
     void UpdateIndependentInput(float deltaTime);
     void UpdateLockOn();
+    bool IsLockOnCandidate(const CharacterBase& target, float maxDistance) const;
+    std::uint64_t SelectLockOnTarget(int switchDirection) const;
     void UpdateWeapons(float deltaTime);
     void UpdateSkirtCloth(float deltaTime);
     void UpdateSwordCollider();
+    void UpdateCombatColliders();
+    void DrawJustEvadeMessage();
     void UpdatePhaseEffects();
     void StopPhaseEffects();
     void UpdateSelfDestructInput(bool held, bool released, float deltaTime);
@@ -106,6 +122,11 @@ private:
     ObjectManager& m_Objects;
     CollisionSystem& m_Collision;
     ColliderId m_BodyColliderId = 0;
+    ColliderId m_HurtColliderId = 0;
+    ColliderId m_JustEvadeColliderId = 0;
+    LucianJustEvadeSettings m_JustEvadeSettings{};
+    std::uint64_t m_LastJustEvadeActionId = 0;
+    float m_JustEvadeMessageRemaining = 0.0f;
     ColliderId m_SwordColliderId = 0;
     // 正式な動作ごとに、命中した物件 Id を一度だけ記録する。
     std::uint64_t m_MeleeActionId = 0;
@@ -119,6 +140,7 @@ private:
     Mode m_Mode = Mode::Normal;
     LucianActionController m_ActionController;
     std::uint64_t m_LockOnTargetId = 0;
+    LucianLockOnSettings m_LockOnSettings{};
     // 共有モデルより先に、モデルの骨格を参照する AnimationController を破棄する宣言順。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
@@ -139,8 +161,13 @@ private:
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     LucianSword m_Sword;
-    // 動作の段階が使う粒子効果の発射元。効果名ごとに一つ、Initialize で作る。
-    std::map<std::string, std::unique_ptr<ParticleEmitter>> m_PhaseEffectEmitters;
+    // 動作の段階が使う粒子効果の発射元。効果名ごとに、一つの段階で同時に使う数だけ Initialize で作る。
+    using PhaseEffectEmitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
+    static bool BuildPhaseEffectEmitters(const LucianActionSettingsSet& actions, PhaseEffectEmitters& outEmitters, std::string& error);
+    PhaseEffectEmitters m_PhaseEffectEmitters;
+#if defined(_DEBUG)
+    FootIK::Settings m_EditorFootIKSettings{};
+#endif
     // 循環中の効果。要求した段階が終わったら止める。発射元は上の集合が所有する。
     struct ActivePhaseEffect
     {

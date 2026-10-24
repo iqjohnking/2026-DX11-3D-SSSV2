@@ -187,6 +187,7 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
             ApplyDeadZone(gamepad.rightThumbstickX),
             ApplyDeadZone(gamepad.rightThumbstickY),
             0.0f);
+        m_States[static_cast<std::size_t>(InputAction::PodAim)].GamepadValue = look.GamepadValue;
         trigger = {gamepad.rightTrigger >= kTriggerThreshold,
             state.PreviousGamepad.rightTrigger >= kTriggerThreshold};
         break;

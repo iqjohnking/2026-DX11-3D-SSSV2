@@ -6,6 +6,7 @@
 #include "ObjectManager.h"
 #include "CollisionSystem.h"
 #include "InputActions.h"
+#include "LucianCharacter.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -118,6 +119,8 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
     }
     // 初回・自由相機から戻る時は、追従対象の背後へ一度だけ配置する。
     m_ResetBehindTarget = true;
+    m_LockLookTransition = false;
+    m_LockLookOffset = Vector2::Zero;
     m_Arm.ResetState();
 }
 
@@ -128,7 +131,22 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     // 生存していても、追加待ちや世界から外れた対象には追従しない。
     if (!target || !target->IsActive() || m_Objects.FindObject(target->GetId()) != target.get()) return;
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
-    const bool reset = m_ResetBehindTarget || input->IsPressed(InputAction::CameraReset);
+    if (!input) return;
+    const auto* player = dynamic_cast<const LucianCharacter*>(target.get());
+    const bool allowCameraLock = player &&
+        player->GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D;
+    if (!allowCameraLock)
+    {
+        m_LockLookTransition = false;
+        m_LockLookOffset = Vector2::Zero;
+    }
+    std::optional<Vector3> lockPosition;
+    if (allowCameraLock && m_AreaSettings.Mode == AreaCameraMode::Orbit &&
+        m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
+        lockPosition = player->GetLockOnTargetPosition();
+    const bool locked = lockPosition.has_value();
+    const bool reset = !locked && (m_ResetBehindTarget || input->IsPressed(InputAction::CameraReset));
+    if (locked) m_ResetBehindTarget = false;
     if (reset)
     {
         // モデルの前方は -Z。背後から見た視線は役者と同じ向きになる。
@@ -151,7 +169,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         m_Yaw += std::remainder(targetYaw - m_Yaw, DirectX::XM_2PI) * blend;
         m_Pitch += (DirectX::XMConvertToRadians(m_AreaSettings.PitchDegrees) - m_Pitch) * blend;
     }
-    else if (m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
+    else if (!locked && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
     {
         Vector3 look = input->GetValue(InputAction::CameraLook);
         Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
@@ -204,12 +222,67 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     const Vector3 targetPosition = target->GetTransform().GetPosition() + m_LookAheadOffset;
     m_Arm.Update(targetPosition, m_Yaw, m_Pitch, m_Collision, deltaTime, reset);
     const Vector3 position = m_Arm.GetEndPosition();
-    // 注視点だけ先行させると、大きな俯角で視線の水平向きが不安定になる。
     Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
+    if (player && player->GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D &&
+        m_AreaSettings.Mode == AreaCameraMode::Orbit && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
+    {
+        // 3D の注視点は現在の主役に合わせる。Arm の遅れを使うと、解除後の移動で主役が中央から外れる。
+        lookAt = targetPosition + m_Settings.LookAtOffset;
+    }
     const Vector3 direction = lookAt - position;
     // 臂が支点まで縮んだ場合も、位置を動かさずに有効な視線を作る。
     if (direction.LengthSquared() < 1.0e-6f || direction.Cross(Vector3::Up).LengthSquared() < 1.0e-6f)
         lookAt = position + m_Arm.GetForwardDirection();
+    if (locked) m_LockLookTransition = true;
+    if (player && m_LockLookTransition)
+    {
+        Vector3 playerDirection = lookAt - position;
+        playerDirection.Normalize();
+        const float playerYaw = std::atan2(playerDirection.x, playerDirection.z);
+        const float playerPitch = std::asin(std::clamp(playerDirection.y, -1.0f, 1.0f));
+        // 真上・真下でも view 行列の up と平行にならないようにする。
+        const float pitchLimit = DirectX::XM_PIDIV2 - 0.002f;
+        const LucianLockOnSettings& lockSettings = player->GetLockOnSettings();
+        float yaw = playerYaw;
+        float pitch = playerPitch;
+        if (locked)
+        {
+            // Arm は変えず、描画用の視線を敵へ向ける。
+            Vector3 currentDirection = camera.GetTarget() - camera.GetPosition();
+            currentDirection.Normalize();
+            Vector3 desiredDirection = *lockPosition - position;
+            if (desiredDirection.LengthSquared() > 1.0e-6f)
+                desiredDirection.Normalize();
+            else
+                desiredDirection = currentDirection;
+            const float currentYaw = std::atan2(currentDirection.x, currentDirection.z);
+            const float currentPitch = std::asin(std::clamp(currentDirection.y, -1.0f, 1.0f));
+            const float desiredYaw = (desiredDirection.x * desiredDirection.x +
+                desiredDirection.z * desiredDirection.z > 1.0e-6f) ?
+                std::atan2(desiredDirection.x, desiredDirection.z) : currentYaw;
+            const float desiredPitch = std::clamp(
+                std::asin(std::clamp(desiredDirection.y, -1.0f, 1.0f)), -pitchLimit, pitchLimit);
+            const float blend = Blend(lockSettings.LockLookSpeed, deltaTime);
+            yaw = currentYaw + std::remainder(desiredYaw - currentYaw, DirectX::XM_2PI) * blend;
+            pitch = currentPitch + (desiredPitch - currentPitch) * blend;
+            m_LockLookOffset = {std::remainder(yaw - playerYaw, DirectX::XM_2PI), pitch - playerPitch};
+        }
+        else
+        {
+            // 入力で動く注視方向を追いかけず、ロックオンによる差だけを減らす。
+            // マウス操作中も解除が終わり、通常の相機操作へ戻れる。
+            m_LockLookOffset *= 1.0f - Blend(lockSettings.UnlockLookSpeed, deltaTime);
+            if (std::abs(m_LockLookOffset.x) < 1.0e-4f && std::abs(m_LockLookOffset.y) < 1.0e-4f)
+            {
+                m_LockLookOffset = Vector2::Zero;
+                m_LockLookTransition = false;
+            }
+            yaw += m_LockLookOffset.x;
+            pitch = std::clamp(pitch + m_LockLookOffset.y, -pitchLimit, pitchLimit);
+        }
+        lookAt = position + Vector3{std::sin(yaw) * std::cos(pitch), std::sin(pitch),
+            std::cos(yaw) * std::cos(pitch)};
+    }
     camera.SetView(position, lookAt);
     if (m_FovTransition)
     {

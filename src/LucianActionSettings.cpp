@@ -138,7 +138,7 @@ bool LucianActionSettingsSet::IsValid() const
             if (!event.IsValid(a.Phases)) return false;
         for (const LucianActionCancelWindowSettings& window : a.CancelWindows)
             if (!window.IsValid(a.Phases)) return false;
-        // 蓄力段階は Hold 段階を持つ動作だけ。押した秒数の昇順に並べる。
+        // 溜め段階は Hold 段階を持つ動作だけ。押した秒数の昇順に並べる。
         float previousChargeSeconds = 0.0f;
         for (const LucianChargeLevelSettings& level : a.ChargeLevels)
         {
@@ -161,7 +161,7 @@ bool LucianActionSettingsSet::IsValid() const
     if (DashForward.Phases[0].End != End::Time || DashBackward.Phases[0].End != End::Time ||
         AirHeavyAttack.Phases[0].End != End::Time || AirHeavyAttack.Phases[1].End != End::TimeAndHold ||
         AirHeavyAttack.Phases[2].End != End::Grounded || AirHeavyAttack.Phases[3].End != End::Time) return false;
-    // 重攻撃は同じ素材の蓄力（放すまで停止位置で待つ）から揮刀へ続く。揮刀は停止位置から始める。
+    // 重攻撃は同じ素材の溜め（放すまで停止位置で待つ）から振りへ続く。振りは停止位置から始める。
     const LucianActionPhaseSettings& charge = HeavyAttack.Phases[0];
     const LucianActionPhaseSettings& swing = HeavyAttack.Phases[1];
     if (charge.End != End::Hold || swing.End != End::Animation || charge.Animation != swing.Animation ||

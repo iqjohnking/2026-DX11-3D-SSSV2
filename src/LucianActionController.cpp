@@ -83,7 +83,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
 {
     deltaTime = (std::isfinite(deltaTime) && deltaTime > 0.0f) ? deltaTime : 0.0f;
     LucianAnimationController& animation = m_Character.m_Animation;
-    m_ActionInputHeld = IsActionInputHeld(input);
+    UpdateHoldRelease(input);
     UpdateCompletion(input);
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     m_PreviousPhaseSeconds = m_PhaseElapsedSeconds;
@@ -422,6 +422,7 @@ void LucianActionController::StartActionExecution(State action, const Vector3& d
     ExitCurrentAction();
     ++m_ActionInstanceId;
     m_ChargeLevel.reset();
+    m_HoldReleaseSeconds.reset();
     m_State = action;
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
     m_Phase = (settings && !settings->Phases.empty()) ? settings->Phases.front().Name : ActionPhase::Main;
@@ -562,6 +563,7 @@ void LucianActionController::FinishAction()
     m_PhaseElapsedSeconds = 0.0f;
     m_PreviousPhaseSeconds = 0.0f;
     m_ChargeLevel.reset();
+    m_HoldReleaseSeconds.reset();
     ClearBufferedInput();
     m_AttackTurnProgress = 1.0f;
 }
@@ -737,10 +739,23 @@ float LucianActionController::GetActionDurationSeconds() const
     return phase ? GetPhaseDurationSeconds(*phase) : 0.0f;
 }
 
-// Hold 段階を続ける入力。動作を始めた入力が押され続けている間だけ true。
-bool LucianActionController::IsActionInputHeld(const Input& input) const
+// Hold 段階を続ける入力。動作を始めたボタンが押され続けている間だけ true。
+// Hold 段階を持てる動作は LucianActionSettingsSet::IsValid が限定する。Hold を許す動作を増やすときは、ここにその動作のボタンを追加する。
+bool LucianActionController::IsHoldInputHeld(const Input& input) const
 {
-    return m_State == State::HeavyAttack && input.HeavyAttackHeld;
+    switch (m_State)
+    {
+    case State::HeavyAttack: return input.HeavyAttackHeld;
+    default: return false;
+    }
+}
+
+// Hold 段階で初めてボタンを放した時刻を記録する。放した後は押し直しても溜めを再開しない。
+void LucianActionController::UpdateHoldRelease(const Input& input)
+{
+    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
+    if (!phase || phase->End != LucianPhaseEnd::Hold || m_HoldReleaseSeconds || IsHoldInputHeld(input)) return;
+    m_HoldReleaseSeconds = m_PhaseElapsedSeconds;
 }
 
 const AttackSettings* LucianActionController::GetActiveAttack() const
@@ -762,7 +777,7 @@ bool LucianActionController::IsPhaseFinished() const
     case LucianPhaseEnd::TimeAndHold:
         return m_PhaseElapsedSeconds + 1.0e-6f >= phase->DurationSeconds && m_Character.m_Animation.IsAtHoldTime();
     // 早く放しても、停止位置までの前段は再生してから次へ進む。
-    case LucianPhaseEnd::Hold: return !m_ActionInputHeld && m_Character.m_Animation.IsAtHoldTime();
+    case LucianPhaseEnd::Hold: return m_HoldReleaseSeconds && m_Character.m_Animation.IsAtHoldTime();
     default: return GetActionElapsedSeconds() + 1.0e-6f >= GetActionDurationSeconds();
     }
 }
@@ -771,11 +786,12 @@ bool LucianActionController::EnterPhase(std::size_t index)
 {
     const LucianActionSettings* settings = GetCurrentSettings();
     if (!settings || index >= settings->Phases.size()) return false;
-    // Hold 段階を放した時点の押下時間で、以降の攻撃に使う蓄力段階を決める。
+    // Hold 段階でボタンを押していた時間で、以降の攻撃に使う溜め段階を決める。
+    // 放した後に停止位置まで再生した時間は含めない。
     const LucianActionPhaseSettings* current = GetCurrentPhaseSettings();
     if (current && current->End == LucianPhaseEnd::Hold)
     {
-        const float heldSeconds = GetActionElapsedSeconds();
+        const float heldSeconds = m_HoldReleaseSeconds.value_or(GetActionElapsedSeconds());
         m_ChargeLevel.reset();
         for (std::size_t i = 0; i < settings->ChargeLevels.size(); ++i)
             if (heldSeconds + 1.0e-6f >= settings->ChargeLevels[i].MinSeconds) m_ChargeLevel = i;
@@ -796,6 +812,7 @@ bool LucianActionController::EnterPhase(std::size_t index)
     }
     if (phase.Name == LucianPhase::Recovery || phase.Name == LucianPhase::Landing) ExitCurrentAction();
     m_Phase = phase.Name;
+    m_HoldReleaseSeconds.reset();
     // 別素材は再生範囲の先頭から始まる。同じ素材の継続でも、段階の時計は 0 秒から数える。
     m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
     BeginActionEvents(false);

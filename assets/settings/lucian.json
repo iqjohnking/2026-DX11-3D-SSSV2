@@ -1,5 +1,11 @@
 {
     "formatVersion": 4,
+    "justEvade": {
+        "radiusScale": 1.0,
+        "messageSeconds": 1.0,
+        "messageFontSize": 32.0,
+        "messageTopRatio": 0.25
+    },
     "maxHealth": 100,
     "movement": {
         "gravity": -24.0
@@ -47,6 +53,12 @@
         ],
         "backFollowSpeed": 8.0
     },
+    "lockOn": {
+        "acquireDistance": 20.0,
+        "releaseDistance": 25.0,
+        "lockLookSpeed": 6.0,
+        "unlockLookSpeed": 4.0
+    },
     "drone": {
         "offset": [
             1.0,
@@ -55,7 +67,29 @@
         ],
         "followSpeed": 5.0,
         "rotationSpeed": 5.0,
-        "displayDiameter": 0.4
+        "displayDiameter": 0.4,
+        "orbitDistance2D": 1.0,
+        "orbitHeight2D": 1.0,
+        "shooting": {
+            "intervalSeconds": 0.1,
+            "projectileSpeed": 35.0,
+            "projectileLifetimeSeconds": 2.0,
+            "projectileRadius": 0.06,
+            "aimRayDistance": 100.0,
+            "muzzleOffset": [0.25, 0.0, 0.0],
+            "projectileDiffuse": [0.9, 0.95, 1.0],
+            "projectileEmission": [4.0, 5.0, 8.0],
+            "attack": {
+                "damage": 1,
+                "type": "Ranged",
+                "strength": "None",
+                "knockbackSpeed": 0.0,
+                "launchSpeed": 0.0,
+                "knockbackSeconds": 0.0,
+                "shakeDistance": 0.0,
+                "shakeSeconds": 0.0
+            }
+        }
     },
     "actionDefaults": {
         "attackHitboxCenter": [

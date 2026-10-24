@@ -7,6 +7,7 @@
 #include "LucianRenderingSettings.h"
 #include "ObjectOutlineSettings.h"
 #include "LucianAnimationTransitions.h"
+#include "LucianSettingsEditor.h"
 
 class Game;
 class ShadowMapPass;
@@ -26,6 +27,7 @@ class SceneEditor final
 {
 public:
     SceneEditor();
+    LucianSettingsEditor& GetCharacterSettingsEditor() { return m_CharacterSettingsEditor; }
     const SceneDefinition& GetDefinition() const { return m_Definition; }
     const std::string& GetSourcePath() const { return m_SourcePath; }
     bool HasDefinition() const { return m_HasDefinition; }
@@ -81,6 +83,7 @@ public:
 private:
     std::string MakeObjectId() const;
     std::string MakeAreaId() const;
+    LucianSettingsEditor m_CharacterSettingsEditor;
     SceneDefinition m_Definition;
     EditorSelection m_Selection;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。

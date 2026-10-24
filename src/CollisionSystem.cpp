@@ -1,6 +1,7 @@
 ﻿#include "CollisionSystem.h"
 
 #include <algorithm>
+#include <limits>
 #include "ObjectManager.h"
 
 namespace
@@ -33,6 +34,7 @@ std::shared_ptr<CollisionSystem> CollisionSystem::GetInstance()
 void CollisionSystem::Clear()
 {
     m_Pairs.clear();
+    m_SweptAttacks.clear();
 }
 
 std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
@@ -48,57 +50,41 @@ std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
     return entries;
 }
 
-bool CollisionSystem::IsCurrentPairEnabled(const CollisionPair& pair) const
+void CollisionSystem::Notify(CollisionPair& pair, CollisionEventType type, ObjectBase& receiver, ObjectBase* other, bool first)
 {
-    const ObjectBase* a = m_Objects.FindObject(pair.ObjectA);
-    const ObjectBase* b = m_Objects.FindObject(pair.ObjectB);
-    if (!a || !b || !a->IsActive() || !b->IsActive()) return false;
-    const Collider* colliderA = a->FindCollider(pair.ColliderA);
-    const Collider* colliderB = b->FindCollider(pair.ColliderB);
-    return colliderA && colliderB && colliderA->Enabled && colliderB->Enabled &&
-           colliderA->type != ColliderType::None && colliderB->type != ColliderType::None &&
-           (colliderA->IsTrigger() || colliderB->IsTrigger()) == pair.Trigger;
+    bool& notified = first ? pair.NotifiedA : pair.NotifiedB;
+    if (type == CollisionEventType::Exit && !notified) return;
+    const CollisionEventType sideType = (type == CollisionEventType::Exit) ? CollisionEventType::Exit :
+                                       (notified ? CollisionEventType::Stay : CollisionEventType::Enter);
+    notified = type != CollisionEventType::Exit;
+    const CollisionEvent data{other, first ? pair.ObjectB : pair.ObjectA,
+        first ? pair.ColliderA : pair.ColliderB, first ? pair.ColliderB : pair.ColliderA,
+        first ? pair.ShapeA : pair.ShapeB, first ? pair.ShapeB : pair.ShapeA, sideType, pair.HitT};
+    // 採用済みの通知は、先の回呼による無効化・削除要求で取り消さない。
+    if (pair.Trigger)
+    {
+        switch (sideType)
+        {
+        case CollisionEventType::Enter: receiver.OnTriggerEnter(data); break;
+        case CollisionEventType::Stay: receiver.OnTriggerStay(data); break;
+        case CollisionEventType::Exit: receiver.OnTriggerExit(data); break;
+        }
+    }
+    else
+    {
+        switch (sideType)
+        {
+        case CollisionEventType::Enter: receiver.OnCollisionEnter(data); break;
+        case CollisionEventType::Stay: receiver.OnCollisionStay(data); break;
+        case CollisionEventType::Exit: receiver.OnCollisionExit(data); break;
+        }
+    }
 }
 
-void CollisionSystem::Notify(CollisionPair& pair, EventType event)
+void CollisionSystem::SubmitSweptAttack(SweptAttack attack)
 {
-    const auto notifySide = [&](bool first)
-    {
-        // 回呼で物件や Collider が無効化されるため、通知ごとに Id を解決する。
-        if (event != EventType::Exit && !IsCurrentPairEnabled(pair)) return;
-        ObjectBase* receiver = m_Objects.FindObject(first ? pair.ObjectA : pair.ObjectB);
-        if (!receiver || !receiver->IsActive()) return;
-        bool& notified = first ? pair.NotifiedA : pair.NotifiedB;
-        if (event == EventType::Exit && !notified) return;
-        const EventType sideEvent = (event == EventType::Exit) ? EventType::Exit :
-                                    (notified ? EventType::Stay : EventType::Enter);
-        notified = event != EventType::Exit;
-        const std::uint64_t otherId = first ? pair.ObjectB : pair.ObjectA;
-        ObjectBase* other = m_Objects.FindObject(otherId);
-        const CollisionEvent data{other, otherId,
-            first ? pair.ColliderA : pair.ColliderB, first ? pair.ColliderB : pair.ColliderA,
-            first ? pair.ShapeA : pair.ShapeB, first ? pair.ShapeB : pair.ShapeA};
-        if (pair.Trigger)
-        {
-            switch (sideEvent)
-            {
-            case EventType::Enter: receiver->OnTriggerEnter(data); break;
-            case EventType::Stay: receiver->OnTriggerStay(data); break;
-            case EventType::Exit: receiver->OnTriggerExit(data); break;
-            }
-        }
-        else
-        {
-            switch (sideEvent)
-            {
-            case EventType::Enter: receiver->OnCollisionEnter(data); break;
-            case EventType::Stay: receiver->OnCollisionStay(data); break;
-            case EventType::Exit: receiver->OnCollisionExit(data); break;
-            }
-        }
-    };
-    notifySide(true);
-    notifySide(false);
+    // Update 中の追加は次のフレームへ回す。射手は Update より前に提出する。
+    m_SweptAttacks.push_back(std::move(attack));
 }
 
 void CollisionSystem::Update()
@@ -107,34 +93,188 @@ void CollisionSystem::Update()
     if (m_Updating) return;
     m_Updating = true;
     struct UpdateGuard { bool& Flag; ~UpdateGuard() { Flag = false; } } guard{m_Updating};
+    const std::vector<SweptAttack> sweeps = std::move(m_SweptAttacks);
+    m_SweptAttacks.clear();
     std::vector<CollisionPair> previousPairs = std::move(m_Pairs);
     m_Pairs.clear();
     // 通知中の変更が今回の幾何判定を変えないよう、形状を写してから判定する。
     const std::vector<CollisionSystem::Entry> entries = CollectColliders();
+    const auto sweptId = [&](ColliderId id)
+    { return std::any_of(sweeps.begin(), sweeps.end(), [id](const SweptAttack& sweep) { return sweep.Id == id; }); };
     for (std::size_t first = 0; first < entries.size(); ++first)
     {
         for (std::size_t second = first + 1; second < entries.size(); ++second)
         {
             const CollisionSystem::Entry& a = entries[first];
             const CollisionSystem::Entry& b = entries[second];
-            if (a.Object == b.Object || !CheckCollision(a.Shape, b.Shape)) continue;
+            if (a.Object == b.Object || sweptId(a.Id) || sweptId(b.Id) || !CheckCollision(a.Shape, b.Shape)) continue;
             m_Pairs.push_back({a.Object, b.Object, a.Id, b.Id, a.Shape, b.Shape,
                                a.Shape.IsTrigger() || b.Shape.IsTrigger()});
         }
     }
-    // Trigger への切替も、古い接触の Exit を通知してから新しい Enter を通知する。
+    // 物件の最終位置が揃ってから、弾の移動区間を同じ接触一覧へ加える。
+    for (const SweptAttack& sweep : sweeps)
+    {
+        if (sweep.OwnerObjectId != 0)
+        {
+            const ObjectBase* owner = m_Objects.FindObject(sweep.OwnerObjectId);
+            if (!owner || !owner->IsActive()) continue;
+        }
+        float stageT = 1.0f;
+        const bool hitStage = RaycastStage(sweep.Path, stageT);
+        for (const Entry& target : entries)
+        {
+            if (target.Object == sweep.OwnerObjectId ||
+                (target.Shape.kind != ColliderKind::Hurt && target.Shape.kind != ColliderKind::Sensor)) continue;
+            const ObjectBase* object = m_Objects.FindObject(target.Object);
+            if (!object || !sweep.CanHit || !sweep.CanHit(*object, target.Shape)) continue;
+            float hitT = 1.0f;
+            bool hit = false;
+            switch (target.Shape.type)
+            {
+            case ColliderType::Sphere:
+            {
+                CollisionBoundingSphere bounds = target.Shape.sphere;
+                bounds.Radius += sweep.Radius;
+                hit = CollisionSegmentSphere(sweep.Path, bounds, &hitT);
+                break;
+            }
+            case ColliderType::Capsule:
+            {
+                BoundingCapsule bounds = target.Shape.capsule;
+                bounds.Radius += sweep.Radius;
+                hit = CollisionSegmentCapsule(sweep.Path, bounds, &hitT);
+                break;
+            }
+            case ColliderType::Cylinder:
+            {
+                BoundingCylinder bounds = target.Shape.cylinder;
+                bounds.Radius += sweep.Radius;
+                bounds.Height += sweep.Radius * 2.0f;
+                hit = CollisionSegmentCylinder(sweep.Path, bounds, &hitT);
+                break;
+            }
+            default: break;
+            }
+            if (!hit || (hitStage && hitT >= stageT)) continue;
+            Collider attack;
+            attack.type = ColliderType::Sphere;
+            attack.kind = ColliderKind::Attack;
+            attack.Attack = sweep.Attack;
+            attack.sphere = {Vector3::Lerp(sweep.Path.StartPoint, sweep.Path.EndPoint, hitT), sweep.Radius};
+            m_Pairs.push_back({sweep.OwnerObjectId, target.Object, sweep.Id, target.Id, attack, target.Shape,
+                target.Shape.IsTrigger(), false, false, true, hitT});
+        }
+    }
+    // この処理中だけ寿命を保持する。接触履歴には所有権を残さない。
+    const std::span<const std::shared_ptr<ObjectBase>> currentObjects = m_Objects.GetObjects();
+    const std::vector<std::shared_ptr<ObjectBase>> objects(currentObjects.begin(), currentObjects.end());
+    struct PendingPair
+    {
+        CollisionPair* Pair;
+        CollisionEventType Type;
+        ObjectBase* ObjectA;
+        ObjectBase* ObjectB;
+        bool NotifyA;
+        bool NotifyB;
+        CollisionResponse ResponseA{};
+        CollisionResponse ResponseB{};
+    };
+    std::vector<PendingPair> pending;
+    const auto queuePair = [&](CollisionPair& pair, CollisionEventType type)
+    {
+        ObjectBase* a = m_Objects.FindObject(pair.ObjectA);
+        ObjectBase* b = m_Objects.FindObject(pair.ObjectB);
+        // 通知対象も回呼前に確定する。Exit の相手は既に削除されている場合がある。
+        pending.push_back({&pair, type, a, b, a && a->IsActive(), b && b->IsActive()});
+    };
     for (CollisionPair& pair : previousPairs)
-        if (!FindPair(m_Pairs, pair)) Notify(pair, EventType::Exit);
+        if (!pair.Swept && !FindPair(m_Pairs, pair)) queuePair(pair, CollisionEventType::Exit);
     for (CollisionPair& pair : m_Pairs)
     {
-        if (const CollisionPair* previous = FindPair(previousPairs, pair))
+        if (const CollisionPair* previous = pair.Swept ? nullptr : FindPair(previousPairs, pair))
         {
             const bool sameOrder = previous->ObjectA == pair.ObjectA && previous->ColliderA == pair.ColliderA;
             pair.NotifiedA = sameOrder ? previous->NotifiedA : previous->NotifiedB;
             pair.NotifiedB = sameOrder ? previous->NotifiedB : previous->NotifiedA;
         }
-        Notify(pair, EventType::Enter);
+        queuePair(pair, CollisionEventType::Enter);
     }
+
+    // 各物件は全接触から防御や命中対象を選ぶ。全員の判定が終わるまで効果を実行しない。
+    for (const std::shared_ptr<ObjectBase>& object : objects)
+    {
+        std::vector<CollisionEvent> events;
+        std::vector<std::size_t> indices;
+        for (std::size_t index = 0; index < pending.size(); ++index)
+        {
+            const PendingPair& entry = pending[index];
+            if (entry.Type == CollisionEventType::Exit) continue;
+            const bool first = entry.ObjectA == object.get();
+            if (!(first ? entry.NotifyA : (entry.ObjectB == object.get() && entry.NotifyB))) continue;
+            const CollisionPair& pair = *entry.Pair;
+            const bool notified = first ? pair.NotifiedA : pair.NotifiedB;
+            events.push_back({first ? entry.ObjectB : entry.ObjectA, first ? pair.ObjectB : pair.ObjectA,
+                first ? pair.ColliderA : pair.ColliderB, first ? pair.ColliderB : pair.ColliderA,
+                first ? pair.ShapeA : pair.ShapeB, first ? pair.ShapeB : pair.ShapeA,
+                notified ? CollisionEventType::Stay : CollisionEventType::Enter, pair.HitT});
+            indices.push_back(index);
+        }
+        if (events.empty()) continue;
+        std::vector<CollisionResponse> responses(events.size());
+        object->ResolveCollisions(events, responses);
+        for (std::size_t index = 0; index < indices.size(); ++index)
+        {
+            PendingPair& entry = pending[indices[index]];
+            CollisionResponse& response = (entry.ObjectA == object.get()) ? entry.ResponseA : entry.ResponseB;
+            response = responses[index];
+        }
+    }
+
+    // 採用された Hurt のうち最も手前の一つにだけ当てる。その奥の Sensor には届かない。
+    for (const SweptAttack& sweep : sweeps)
+    {
+        PendingPair* firstHit = nullptr;
+        for (PendingPair& entry : pending)
+        {
+            const CollisionPair& pair = *entry.Pair;
+            if (!pair.Swept || pair.ColliderA != sweep.Id || pair.Trigger ||
+                !entry.ResponseA.Accepted || !entry.ResponseB.Accepted) continue;
+            if (!firstHit || pair.HitT < firstHit->Pair->HitT ||
+                (pair.HitT == firstHit->Pair->HitT && pair.ObjectB < firstHit->Pair->ObjectB)) firstHit = &entry;
+        }
+        if (!firstHit) continue;
+        for (PendingPair& entry : pending)
+        {
+            const CollisionPair& pair = *entry.Pair;
+            if (!pair.Swept || pair.ColliderA != sweep.Id) continue;
+            if ((!pair.Trigger && &entry != firstHit) || (pair.Trigger && pair.HitT > firstHit->Pair->HitT))
+                entry.ResponseA.Accepted = false;
+        }
+    }
+    // 古い接触の Exit を先に送り、採用した接触は優先度順。同順位は従来の順序を保つ。
+    std::stable_sort(pending.begin(), pending.end(), [](const PendingPair& a, const PendingPair& b)
+    {
+        if (a.Type != b.Type) return a.Type == CollisionEventType::Exit;
+        return std::max(a.ResponseA.Priority, a.ResponseB.Priority) > std::max(b.ResponseA.Priority, b.ResponseB.Priority);
+    });
+    for (PendingPair& entry : pending)
+    {
+        if (entry.Type != CollisionEventType::Exit && (!entry.ResponseA.Accepted || !entry.ResponseB.Accepted)) continue;
+        if (entry.NotifyA && entry.ObjectA) Notify(*entry.Pair, entry.Type, *entry.ObjectA, entry.ObjectB, true);
+        if (entry.NotifyB && entry.ObjectB) Notify(*entry.Pair, entry.Type, *entry.ObjectB, entry.ObjectA, false);
+        const CollisionPair& pair = *entry.Pair;
+        if (pair.Swept && entry.ObjectB)
+        {
+            const auto sweep = std::find_if(sweeps.begin(), sweeps.end(),
+                [&](const SweptAttack& value) { return value.Id == pair.ColliderA; });
+            if (sweep != sweeps.end() && sweep->OnHit)
+                sweep->OnHit({entry.ObjectB, pair.ObjectB, pair.ColliderA, pair.ColliderB,
+                    pair.ShapeA, pair.ShapeB, CollisionEventType::Enter, pair.HitT});
+        }
+    }
+    for (const SweptAttack& sweep : sweeps)
+        if (sweep.OnComplete) sweep.OnComplete();
 }
 
 std::vector<ObjectBase*> CollisionSystem::Overlap(

@@ -9,9 +9,12 @@
 #include <SimpleMath.h>
 #include "AnimationPlaybackEvent.h"
 
+struct AttackSettings;
+
 // 資料檔の値を検証しながら読み取る。失敗時は鍵の位置を含む例外で通知する。
 namespace JsonData
 {
+    void ReadAttack(const nlohmann::json& object, AttackSettings& attack, bool requireAll, const std::string& context);
     // assets/... を ResourceManager で解決して読み込む。
     nlohmann::json LoadAsset(const std::string& assetPath);
     void RequireFormatVersion(const nlohmann::json& document, int version, const std::string& context);

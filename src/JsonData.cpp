@@ -1,4 +1,5 @@
 ﻿#include "JsonData.h"
+#include "Collider.h"
 
 #include <charconv>
 #include <cmath>
@@ -198,4 +199,24 @@ void JsonData::Read(
     const std::string path = KeyPath(context, key);
     if (!entry.is_array() || entry.size() != 4) Fail(path, "expected four numbers.");
     value = {ToFloat(entry[0], path), ToFloat(entry[1], path), ToFloat(entry[2], path), ToFloat(entry[3], path)};
+}
+
+namespace JsonData
+{
+    void ReadAttack(const Json& object, AttackSettings& attack, bool requireAll, const std::string& context)
+    {
+        JsonData::CheckKeys(object, {"damage", "type", "strength", "knockbackSpeed", "launchSpeed",
+            "knockbackSeconds", "shakeDistance", "shakeSeconds"}, requireAll, context);
+        JsonData::Read(object, "damage", attack.Damage, context);
+        JsonData::ReadEnum(object, "type", attack.Type, {{"Melee", AttackType::Melee}, {"Ranged", AttackType::Ranged}},
+            context);
+        JsonData::ReadEnum(object, "strength", attack.Strength, {{"None", HitStrength::None},
+            {"Light", HitStrength::Light}, {"Medium", HitStrength::Medium}, {"Heavy", HitStrength::Heavy}}, context);
+        JsonData::Read(object, "knockbackSpeed", attack.KnockbackSpeed, context);
+        JsonData::Read(object, "launchSpeed", attack.LaunchSpeed, context);
+        JsonData::Read(object, "knockbackSeconds", attack.KnockbackSeconds, context);
+        JsonData::Read(object, "shakeDistance", attack.ShakeDistance, context);
+        JsonData::Read(object, "shakeSeconds", attack.ShakeSeconds, context);
+    }
+
 }

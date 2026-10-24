@@ -5,7 +5,7 @@
 #include "ColorGradingPass.h"
 #include "FxaaPass.h"
 
-// Game が所有する描画画像と効果の順序。設定ファイル・ImGui・ゲーム物件は扱わない。
+// Game が所有する描画画像と効果の順序。設定ファイル・ImGui・ゲームオブジェクトは扱わない。
 class PostProcessPipeline final
 {
 public:
