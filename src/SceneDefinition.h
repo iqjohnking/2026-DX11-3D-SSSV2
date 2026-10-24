@@ -9,9 +9,10 @@
 #include "CollisionGeometry.h"
 #include "Transform.h"
 
-enum class SceneObjectType { StageGround, StagePlatform, StageRamp, StageCylinder, Lucian, EnemyRobot };
-inline constexpr std::size_t kSceneObjectTypeCount = 6;
-static_assert(static_cast<std::size_t>(SceneObjectType::EnemyRobot) + 1 == kSceneObjectTypeCount);
+// EnemyRobot は近戦ロボット（EnemyRobotMelee）。
+enum class SceneObjectType { StageGround, StagePlatform, StageRamp, StageCylinder, Lucian, EnemyRobot, EnemyRobotRanged };
+inline constexpr std::size_t kSceneObjectTypeCount = 7;
+static_assert(static_cast<std::size_t>(SceneObjectType::EnemyRobotRanged) + 1 == kSceneObjectTypeCount);
 
 // 物件ごとに保存する外観だけを持つ。外輪郭は種類ごとの共通設定（rendering.json）に置く。
 // 被弾 Flash や GPU 資源は含めない。

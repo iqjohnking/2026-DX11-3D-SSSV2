@@ -3,7 +3,6 @@
 #include "EnemyBase.h"
 #include "ModelAppearance.h"
 #include "EnemyRobotActionController.h"
-#include "EnemyRobotAIController.h"
 #include "EnemyRobotAnimationController.h"
 #include "SkinningPalette.h"
 #include "ParticleEmitter.h"
@@ -14,11 +13,11 @@ class Shader;
 class CollisionSystem;
 class ObjectManager;
 
-// 資源・行動・アニメーション・判定・描画を協調する基本の敵。
-class EnemyRobot final : public EnemyBase
+// 同じロボットモデルを使う敵の抽象基底。資源・行動・アニメーション・判定・描画を協調する。
+// 行動の選び方（AI）と射撃時の処理は派生クラスが決める。
+class EnemyRobotBase : public EnemyBase
 {
 public:
-    EnemyRobot(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     using ActionState = EnemyRobotActionState;
@@ -38,8 +37,20 @@ public:
     void DrawShadow() override;
 
 protected:
+    // 最大体力は Initialize で資料檔から設定する。
+    EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles);
+    // 派生クラスごとの資料檔を読む。失敗時は false と error を返す。
+    virtual bool LoadCharacterData(EnemyRobotData& outData, std::string& error) = 0;
+    // 共通の初期化が成功した後に、派生クラス固有の資源を作る。既定では何もしない。
+    virtual bool InitializeVariant(std::string& error) { (void)error; return true; }
+    // 行動層の Update より先に毎フレーム呼ぶ。次の行動を選んで行動層へ要求する。
+    virtual void UpdateAI(float deltaTime) = 0;
+    // 射撃アニメーションの "Shoot" 通知。既定では何もしない。
+    virtual void OnShootEvent() {}
     void ApplyHitReaction(const HitInfo& hit, bool survived) override;
     void OnDeath() override;
+    EnemyRobotActionController& GetActionController() { return m_ActionController; }
+    ObjectManager& GetObjectManager() { return m_Objects; }
 
 private:
     friend class EnemyRobotActionController;
@@ -55,8 +66,6 @@ private:
     EnemyRobotAnimationController m_Animation;
     EnemyRobotActionSettingsSet m_ActionSettings;
     EnemyRobotActionController m_ActionController;
-    // 行動層を借用するため、m_ActionController より後に宣言する。
-    EnemyRobotAIController m_AIController;
     SkinningPalette m_SkinningPalette;
     ModelAppearance m_Appearance;
     ColliderId m_HurtColliderId = 0;

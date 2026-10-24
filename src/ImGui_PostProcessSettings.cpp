@@ -13,6 +13,7 @@ bool ImGui_PostProcessSettings::Draw(PostProcessPipeline& postProcess)
     bloomChanged |= ImGui::SliderFloat("Brightness threshold", &bloom.Threshold, 0.0f, 16.0f, "%.3f");
     bloomChanged |= ImGui::SliderFloat("Bloom intensity", &bloom.Intensity, 0.0f, 8.0f, "%.3f");
     bloomChanged |= ImGui::SliderInt("Blur iterations", &bloom.BlurIterations, 1, 16);
+    bloomChanged |= ImGui::Checkbox("Extract by max RGB channel", &bloom.ExtractMaxChannel);
     ImGui::TextDisabled("Bright parts of the HDR scene. More iterations cost more GPU time.");
     if (bloomChanged)
     {

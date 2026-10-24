@@ -90,6 +90,7 @@ void SceneEditor::Update(Game& game)
         if (m_SharedLoaded) game.GetSceneDefinitionApplier().SetOutlineSettings(m_OutlineSettings);
         m_PendingShared = false;
     }
+    m_CharacterSettingsEditor.Update();
     if (m_SaveRequested)
     {
         m_SaveRequested = false;
@@ -214,7 +215,7 @@ std::string SceneEditor::MakeAreaId() const
 
 bool SceneEditor::AddObject(SceneObjectType type, std::string& error)
 {
-    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::EnemyRobot)
+    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::EnemyRobotRanged)
     { error = "Choose terrain or an enemy; the stage keeps one player."; return false; }
     SceneDefinition next = m_Definition;
     SceneObjectDefinition object;

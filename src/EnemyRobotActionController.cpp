@@ -2,13 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
-#include "EnemyRobot.h"
+#include "EnemyRobotBase.h"
 
 using namespace DirectX::SimpleMath;
 using Animation = EnemyRobotAnimationState;
 
 // ===== 初期化 =====
-EnemyRobotActionController::EnemyRobotActionController(EnemyRobot& character)
+EnemyRobotActionController::EnemyRobotActionController(EnemyRobotBase& character)
     : m_Character(character)
 {
 }
@@ -50,6 +50,8 @@ void EnemyRobotActionController::OnAnimationEvent(const AnimationPlaybackEvent& 
         event.PlaybackId != m_Character.m_Animation.GetPlaybackId()) return;
     if (m_State == State::Damaged && event.Name == "DamageEnd")
         m_DamageAnimationFinished = true;
+    else if (m_State == State::Shoot && event.Name == "Shoot")
+        m_Character.OnShootEvent();
     else if (m_State == State::Shoot && event.Name == "ShootEnd")
         ChangeState(State::Idle);
     else if (m_State == State::Dead && event.Name == "DeathRemove")
@@ -95,13 +97,19 @@ Vector3 EnemyRobotActionController::UpdateState(float deltaTime)
         const EnemyRobotActionSettings* settings = m_Character.m_ActionSettings.Find(m_State);
         return settings ? CalculateMoveVelocity(*settings, deltaTime) : Vector3::Zero;
     }
+    case State::Idle:
+    case State::Shoot:
+    {
+        // その場で標的へ向く。旋回速度 0 の設定では向きを変えない。射撃は ShootEnd の通知で終わる。
+        const EnemyRobotActionSettings* settings = m_Character.m_ActionSettings.Find(m_State);
+        if (settings) FaceMoveTarget(*settings, deltaTime);
+        return Vector3::Zero;
+    }
     case State::Damaged:
         // AI 層からの要求がなくても、硬直が解けたら待機へ戻る。
         if (CanFinishDamage()) ChangeState(State::Idle);
         return Vector3::Zero;
-    // 射撃は ShootEnd、死亡は DeathRemove の通知で終わる。
-    case State::Idle:
-    case State::Shoot:
+    // 死亡は DeathRemove の通知で終わる。
     case State::Dead:
     default:
         return Vector3::Zero;
@@ -135,13 +143,30 @@ Vector3 EnemyRobotActionController::CalculateMoveVelocity(const EnemyRobotAction
     if (distance <= 1.0e-6f) return Vector3::Zero;
     if (m_State != State::WalkBack && distance <= settings.StopDistance + kStopDistanceTolerance) return Vector3::Zero;
     toward /= distance;
-    Vector3 rotation = transform.GetRotation();
-    const float wantedYaw = std::atan2(-toward.x, -toward.z);
-    const float angle = std::remainder(wantedYaw - rotation.y, DirectX::XM_2PI);
-    rotation.y += std::clamp(angle, -settings.TurnSpeed * deltaTime, settings.TurnSpeed * deltaTime);
-    transform.SetRotation(rotation);
+    RotateToward(toward, settings.TurnSpeed, deltaTime);
     // 停止距離を一フレームで通り過ぎないよう、速度だけを制限する。
     const float speed = settings.MaxSpeed;
     if (m_State == State::WalkBack) return -toward * speed;
     return toward * std::min(speed, (distance - settings.StopDistance) / deltaTime);
+}
+
+// ===== 向き =====
+void EnemyRobotActionController::FaceMoveTarget(const EnemyRobotActionSettings& settings, float deltaTime)
+{
+    if (!m_MoveTarget || deltaTime <= 0.0f || settings.TurnSpeed <= 0.0f) return;
+    Vector3 toward = *m_MoveTarget - m_Character.GetTransform().GetPosition();
+    toward.y = 0.0f;
+    const float distance = toward.Length();
+    if (distance <= 1.0e-6f) return;
+    RotateToward(toward / distance, settings.TurnSpeed, deltaTime);
+}
+
+void EnemyRobotActionController::RotateToward(const Vector3& direction, float turnSpeed, float deltaTime)
+{
+    Transform& transform = m_Character.GetTransform();
+    Vector3 rotation = transform.GetRotation();
+    const float wantedYaw = std::atan2(-direction.x, -direction.z);
+    const float angle = std::remainder(wantedYaw - rotation.y, DirectX::XM_2PI);
+    rotation.y += std::clamp(angle, -turnSpeed * deltaTime, turnSpeed * deltaTime);
+    transform.SetRotation(rotation);
 }

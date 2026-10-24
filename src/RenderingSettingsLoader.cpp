@@ -72,12 +72,14 @@ namespace
     {
         const std::string context = std::string(RenderingSettingsLoader::kPath) + ".bloom";
         const Json& bloom = JsonData::Object(document, "bloom", RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(bloom, {"enabled", "threshold", "intensity", "blurIterations"}, true, context);
+        JsonData::CheckKeys(bloom, {"enabled", "threshold", "intensity", "blurIterations", "extractMaxChannel"}, true,
+            context);
         BloomSettings settings;
         JsonData::Read(bloom, "enabled", settings.Enabled, context);
         JsonData::Read(bloom, "threshold", settings.Threshold, context);
         JsonData::Read(bloom, "intensity", settings.Intensity, context);
         JsonData::Read(bloom, "blurIterations", settings.BlurIterations, context);
+        JsonData::Read(bloom, "extractMaxChannel", settings.ExtractMaxChannel, context);
         const BloomSettings valid = BloomPass::SanitizeSettings(settings);
         if (settings.Threshold != valid.Threshold) JsonData::Fail(context + ".threshold", "must be 0 to 16.");
         if (settings.Intensity != valid.Intensity) JsonData::Fail(context + ".intensity", "must be 0 to 8.");
@@ -114,7 +116,7 @@ namespace
 
     // rendering.json の outline 内の鍵名。OutlineEntries と同じ順。
     constexpr std::array<const char*, kSceneObjectTypeCount + 2> kOutlineTypeKeys{
-        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot",
+        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot", "enemyRobotRanged",
         "lucianSword", "lucianDrone"};
 
     std::array<OutlineSettings*, kOutlineTypeKeys.size()> OutlineEntries(ObjectOutlineSettings& settings)
@@ -122,7 +124,7 @@ namespace
         return {&settings.Get(SceneObjectType::StageGround), &settings.Get(SceneObjectType::StagePlatform),
             &settings.Get(SceneObjectType::StageRamp), &settings.Get(SceneObjectType::StageCylinder),
             &settings.Get(SceneObjectType::Lucian), &settings.Get(SceneObjectType::EnemyRobot),
-            &settings.LucianSword, &settings.LucianDrone};
+            &settings.Get(SceneObjectType::EnemyRobotRanged), &settings.LucianSword, &settings.LucianDrone};
     }
     constexpr std::array<const char*, 6> kOutlineValueKeys{
         "enabled", "color", "nearDistance", "farDistance", "nearExpansion", "farExpansion"};
@@ -320,7 +322,8 @@ bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const PostPr
         toneMapping["exposure"] = JsonData::Number(toneMappingSettings.Exposure);
         const BloomSettings& bloom = postProcess.GetBloomPass().GetSettings();
         document["bloom"] = {{"enabled", bloom.Enabled}, {"threshold", JsonData::Number(bloom.Threshold)},
-            {"intensity", JsonData::Number(bloom.Intensity)}, {"blurIterations", bloom.BlurIterations}};
+            {"intensity", JsonData::Number(bloom.Intensity)}, {"blurIterations", bloom.BlurIterations},
+            {"extractMaxChannel", bloom.ExtractMaxChannel}};
         const ColorGradingSettings& grading = postProcess.GetColorGradingPass().GetSettings();
         document["colorGrading"] = {{"enabled", grading.Enabled}, {"contrast", JsonData::Number(grading.Contrast)},
             {"saturation", JsonData::Number(grading.Saturation)}, {"temperature", JsonData::Number(grading.Temperature)}};

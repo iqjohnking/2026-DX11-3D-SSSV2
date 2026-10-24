@@ -19,6 +19,7 @@
 #include "CollisionSystem.h"
 #include "RenderingSettingsLoader.h"
 #include "ParticleManager.h"
+#include "BulletManager.h"
 #include "PauseMenu.h"
 #include "ActionHintsUI.h"
 #include "PlayableCharacterBase.h"
@@ -44,6 +45,7 @@ Game::Game()
     m_ObjectManager = ObjectManager::GetInstance();
     m_CollisionSystem = CollisionSystem::GetInstance();
     m_ParticleManager = ParticleManager::GetInstance();
+    m_BulletManager = BulletManager::GetInstance();
 }
 
 Game::~Game() = default;
@@ -72,6 +74,13 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     if (!RenderingSettingsLoader::Load(m_ShadowMapPass, m_PostProcess, *m_Renderer, renderingMessage))
     {
         OutputDebugStringA((renderingMessage + "\n").c_str());
+    }
+
+    // 弾の外見を読めない場合は、弾を使う敵が作成時に失敗を報告する。
+    std::string bulletMessage;
+    if (!m_BulletManager->Initialize(bulletMessage))
+    {
+        OutputDebugStringA((bulletMessage + "\n").c_str());
     }
 
     const HRESULT inputResult = m_InputManager->Initialize();
@@ -205,8 +214,11 @@ void Game::Update(float deltaTime)
 
         // 全物件を更新してから衝突を通知し、最後に削除待ちの物件を解放する。
         m_ObjectManager->Update(deltaTime);
+        // 弾も移動区間を提出してから、全物件の接触をまとめて判定する。
+        m_BulletManager->Update(deltaTime);
         m_CollisionSystem->Update();
         m_ObjectManager->EndFrame();
+        m_BulletManager->EndFrame();
 
         m_ParticleManager->Update(deltaTime);
 
@@ -268,6 +280,8 @@ HRESULT Game::Draw()
             m_DebugManager->GetNormalDebugLength());
 #endif
         objects.Draw(RenderLayer::World3D, camera);
+        // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
+        m_BulletManager->DrawOpaque();
 
         // 半透明は HDR 内で混色し、先に描いた 3D の深度には書き込まない。
         m_Renderer->SetCamera(camera);
@@ -276,6 +290,7 @@ HRESULT Game::Draw()
         m_Renderer->SetCullMode(D3D11_CULL_NONE);
         m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
         objects.Draw(RenderLayer::WorldTransparent, camera);
+        m_BulletManager->DrawTranslucent();
 
 #if defined(_DEBUG)
         // 粒子は法線表示の対象にしない。
@@ -400,6 +415,8 @@ void Game::Shutdown()
     m_InputManager->Shutdown();
     m_InputActions->Shutdown();
     // 世界の物件を解放した後、GPU が有効な間に共有リソースを解放する。
+    // 弾は命中特效の発射元を持つため、粒子より先に解放する。
+    m_BulletManager->Shutdown();
     m_ParticleManager->Shutdown();
     m_ResourceManager->Shutdown();
     SavePreferencesIfDirty();
@@ -422,6 +439,7 @@ void Game::ClearWorld()
     m_CollisionSystem->Clear();
     m_ObjectManager->Clear();
     m_ParticleManager->Clear();
+    m_BulletManager->Clear();
     m_SceneDefinitionApplier.Clear();
 }
 

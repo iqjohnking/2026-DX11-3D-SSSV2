@@ -13,12 +13,14 @@ namespace
         float Direction[2]{};
         float Threshold;
         float Intensity;
-        float Padding[2]{};
+        float ExtractMaxChannel = 0.0f;
+        float Padding = 0.0f;
     };
     static_assert(sizeof(BloomBufferData) == 32);
     static_assert(offsetof(BloomBufferData, Direction) == 8);
     static_assert(offsetof(BloomBufferData, Threshold) == 16);
     static_assert(offsetof(BloomBufferData, Intensity) == 20);
+    static_assert(offsetof(BloomBufferData, ExtractMaxChannel) == 24);
 }
 
 HRESULT BloomPass::Initialize(Renderer& renderer)
@@ -60,7 +62,7 @@ HRESULT BloomPass::Execute(Renderer& renderer, ID3D11ShaderResourceView* input,
     result = m_BlurB.EnsureSize(renderer.GetDevice(), blurWidth, blurHeight);
     if (FAILED(result)) return result;
     BloomBufferData data{{1.0f / static_cast<float>(blurWidth), 1.0f / static_cast<float>(blurHeight)}, {}, m_Settings.Threshold,
-        m_Settings.Enabled ? m_Settings.Intensity : 0.0f};
+        m_Settings.Enabled ? m_Settings.Intensity : 0.0f, m_Settings.ExtractMaxChannel ? 1.0f : 0.0f};
     result = m_Extract.Execute(renderer, input, m_BlurA.GetTarget(), blurWidth, blurHeight, &data);
     if (FAILED(result)) return result;
     for (int iteration = 0; iteration < m_Settings.BlurIterations; ++iteration)

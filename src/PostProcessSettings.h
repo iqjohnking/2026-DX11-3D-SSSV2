@@ -7,6 +7,8 @@ struct BloomSettings
     float Threshold = 0.0f;
     float Intensity = 0.0f;
     int BlurIterations = 1;
+    // true なら RGB の最大値、false なら輝度で閾値と比べる。最大値では赤や青も低い明るさで光る。
+    bool ExtractMaxChannel = false;
     bool operator==(const BloomSettings&) const = default;
 };
 

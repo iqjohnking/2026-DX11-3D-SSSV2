@@ -1,4 +1,4 @@
-﻿#include "EnemyRobot.h"
+﻿#include "EnemyRobotBase.h"
 #include "SkinnedModel.h"
 #include "Shader.h"
 
@@ -21,9 +21,8 @@ namespace
 }
 
 // ===== 初期化と外部からの編集 =====
-// 最大体力は Initialize で資料檔から設定する。
-EnemyRobot::EnemyRobot(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)
-    : EnemyBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_AIController(*this, m_ActionController, std::move(target)), m_DeathParticles(std::move(particles))
+EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles)
+    : EnemyBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_DeathParticles(std::move(particles))
 {
     Collider hurt;
     hurt.type = ColliderType::Cylinder;
@@ -31,12 +30,12 @@ EnemyRobot::EnemyRobot(ObjectManager& objects, CollisionSystem& collision, std::
     m_HurtColliderId = AddCollider(std::move(hurt)).GetId();
 }
 
-bool EnemyRobot::Initialize(std::string& error)
+bool EnemyRobotBase::Initialize(std::string& error)
 {
     // 調整値は資料檔だけから読む。読めない場合はロボットを作成しない。
     EnemyRobotData data;
     EnemyRobotAnimationDefinitionSet animations;
-    if (!EnemyRobotDataLoader::LoadCharacter(data, error) || !EnemyRobotDataLoader::LoadAnimations(animations, error))
+    if (!LoadCharacterData(data, error) || !EnemyRobotDataLoader::LoadAnimations(animations, error))
         return false;
     if (!GetMovement().SetSettings(data.Movement) || !SetActionSettings(data.Actions))
     {
@@ -56,13 +55,14 @@ bool EnemyRobot::Initialize(std::string& error)
     ParticleEffectData explosion;
     if (!ParticleEffectPresets::Load("RobotExplosion", explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
+    if (!InitializeVariant(error)) return false;
     // 初期接地と Collider だけを同期する。初期化で毎フレームの行動処理は呼ばない。
     GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, 0.0f);
     UpdateHurtCollider();
     return true;
 }
 
-bool EnemyRobot::SetActionSettings(const EnemyRobotActionSettingsSet& actions)
+bool EnemyRobotBase::SetActionSettings(const EnemyRobotActionSettingsSet& actions)
 {
     const auto valid = [](float value) { return std::isfinite(value) && value >= 0.0f; };
     const EnemyRobotActionSettings* settings[] =
@@ -77,14 +77,14 @@ bool EnemyRobot::SetActionSettings(const EnemyRobotActionSettingsSet& actions)
     return true;
 }
 
-void EnemyRobot::SetTransform(const Transform& transform)
+void EnemyRobotBase::SetTransform(const Transform& transform)
 {
     ObjectBase::SetTransform(transform);
     UpdateHurtCollider();
 }
 
 // ===== 毎フレームの更新と描画 =====
-void EnemyRobot::Update(float deltaTime)
+void EnemyRobotBase::Update(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
     UpdateHitReaction(deltaTime);
@@ -98,12 +98,12 @@ void EnemyRobot::Update(float deltaTime)
     for (const AnimationPlaybackEvent& event : events) m_ActionController.OnAnimationEvent(event);
     if (IsDestroyRequested()) return;
     // AI 層が次の行動を選んでから、行動層が実行する。
-    m_AIController.Update();
+    UpdateAI(deltaTime);
     m_ActionController.Update(m_Collision.CollectStageCollision(), deltaTime);
     UpdateHurtCollider();
 }
 
-void EnemyRobot::Draw()
+void EnemyRobotBase::Draw()
 {
     if (!m_Model || !m_Shader) return;
     m_Shader->SetGpu();
@@ -114,7 +114,7 @@ void EnemyRobot::Draw()
     m_Model->Draw(GetModelWorld(), m_Appearance);
 }
 
-void EnemyRobot::DrawShadow()
+void EnemyRobotBase::DrawShadow()
 {
     if (!m_Model || !m_Shader) return;
     Renderer::GetInstance()->SetCullMode(D3D11_CULL_FRONT);
@@ -124,8 +124,8 @@ void EnemyRobot::DrawShadow()
 }
 
 // ===== 被弾と死亡の通知 =====
-// 致命傷では被弾動作と閃光を出さず、死亡の処理に任せる。
-void EnemyRobot::ApplyHitReaction(const HitInfo& hit, bool survived)
+// 致命傷では被弾動作を出さず、死亡の処理に任せる。閃光は致命傷でも出す。
+void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool survived)
 {
     CharacterBase::ApplyHitReaction(hit, survived);
 
@@ -137,17 +137,19 @@ void EnemyRobot::ApplyHitReaction(const HitInfo& hit, bool survived)
     m_ActionController.OnDamaged();
 }
 
-void EnemyRobot::OnDeath()
+void EnemyRobotBase::OnDeath()
 {
     // 死亡直後に判定を止め、アニメーション終了後に遅延削除する。
     if (Collider* hurt = FindCollider(m_HurtColliderId)) hurt->Enabled = false;
     m_HitFlashRemaining = 0.0f;
+    // 致命傷の命中でも閃光を見せるため、ここでは混合率を 0 に戻さない。
+    // ApplyHitReaction が先に閃光を設定し、残り時間 0 により次の Update で消える。
     //m_Appearance.Parameters.Flash.w = 0.0f;
     m_ActionController.OnDeath();
 }
 
 // ===== 判定・削除・モデル座標の内部処理 =====
-void EnemyRobot::UpdateHurtCollider()
+void EnemyRobotBase::UpdateHurtCollider()
 {
     Collider* hurt = FindCollider(m_HurtColliderId);
     if (!hurt) return;
@@ -157,7 +159,7 @@ void EnemyRobot::UpdateHurtCollider()
     hurt->cylinder.Center = GetTransform().GetPosition() + Vector3(0.0f, hurt->cylinder.Height * 0.5f, 0.0f);
 }
 
-void EnemyRobot::FinishDeath()
+void EnemyRobotBase::FinishDeath()
 {
     if (IsDestroyRequested()) return;
     // 本体を消した後も、発射済みの粒子は Manager 側で寿命まで残る。
@@ -166,7 +168,7 @@ void EnemyRobot::FinishDeath()
     m_Objects.Remove(*this);
 }
 
-Matrix EnemyRobot::GetModelWorld() const
+Matrix EnemyRobotBase::GetModelWorld() const
 {
     // 転存 FBX は +Z が上。足元を原点に保ち、ワールドの +Y に合わせる。
     return Matrix::CreateScale(kModelScale) * Matrix::CreateRotationX(-DirectX::XM_PIDIV2) *

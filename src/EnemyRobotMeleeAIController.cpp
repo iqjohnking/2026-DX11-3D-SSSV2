@@ -1,19 +1,19 @@
-﻿#include "EnemyRobotAIController.h"
+﻿#include "EnemyRobotMeleeAIController.h"
 
 #include <utility>
-#include "EnemyRobot.h"
+#include "EnemyRobotBase.h"
 
 using namespace DirectX::SimpleMath;
 
 // ===== 初期化 =====
-EnemyRobotAIController::EnemyRobotAIController(
-    const EnemyRobot& character, EnemyRobotActionController& action, std::weak_ptr<CharacterBase> target)
+EnemyRobotMeleeAIController::EnemyRobotMeleeAIController(
+    const EnemyRobotBase& character, EnemyRobotActionController& action, std::weak_ptr<CharacterBase> target)
     : m_Character(character), m_Action(action), m_Target(std::move(target))
 {
 }
 
 // ===== 行動の選択 =====
-void EnemyRobotAIController::Update()
+void EnemyRobotMeleeAIController::Update()
 {
     // 被弾・射撃・死亡中の要求は行動層が拒否するため、ここでは毎フレーム希望だけを伝える。
     const std::optional<Vector3> targetPosition = FindTargetPosition();
@@ -26,14 +26,14 @@ void EnemyRobotAIController::Update()
 }
 
 // ===== 標的の判定 =====
-std::optional<Vector3> EnemyRobotAIController::FindTargetPosition() const
+std::optional<Vector3> EnemyRobotMeleeAIController::FindTargetPosition() const
 {
     const std::shared_ptr<CharacterBase> target = m_Target.lock();
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
     return target->GetTransform().GetPosition();
 }
 
-bool EnemyRobotAIController::CanApproach(const Vector3& targetPosition, State moveState) const
+bool EnemyRobotMeleeAIController::CanApproach(const Vector3& targetPosition, State moveState) const
 {
     const EnemyRobotActionSettings* settings = m_Character.GetActionSettings().Find(moveState);
     if (!settings || settings->MaxSpeed <= 0.0f) return false;

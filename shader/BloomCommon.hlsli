@@ -7,5 +7,7 @@ cbuffer BloomBuffer : register(b10)
     float2 Direction;
     float Threshold;
     float Intensity;
-    float2 BloomPadding;
+    // 1 なら RGB の最大値、0 なら輝度で閾値と比べる。
+    float ExtractMaxChannel;
+    float BloomPadding;
 };

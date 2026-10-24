@@ -103,7 +103,8 @@ namespace
         case SceneObjectType::StageRamp: return "Ramp";
         case SceneObjectType::StageCylinder: return "Cylinder";
         case SceneObjectType::Lucian: return "Player";
-        case SceneObjectType::EnemyRobot: return "Enemy Robot";
+        case SceneObjectType::EnemyRobot: return "Enemy Robot (Melee)";
+        case SceneObjectType::EnemyRobotRanged: return "Enemy Robot (Ranged)";
         }
         return "Unknown";
     }
@@ -211,6 +212,31 @@ namespace
         ImGui::PopID();
     }
 
+    // Inspector と独立パネルで同じ設定・保存処理を使う。
+    void DrawRendering(SceneEditor& editor, Game& game)
+    {
+        const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+        if (!renderer)
+        {
+            ImGui::TextDisabled("Renderer is unavailable.");
+            return;
+        }
+        std::string message;
+        ImGui::SeparatorText("Shadow");
+        if (ImGui_ShadowSettings::Draw(game.GetShadowMapPass(), *renderer, message)) editor.MarkRenderingModified();
+        if (ImGui_PostProcessSettings::Draw(game.GetPostProcessPipeline())) editor.MarkRenderingModified();
+        ImGui::Separator();
+        if (ImGui::Button("Save rendering settings"))
+            editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(), message);
+        ImGui::SameLine();
+        if (ImGui::Button("Reload saved rendering settings"))
+            editor.ReloadRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(),
+                *renderer, message);
+        ImGui::TextUnformatted((editor.IsRenderingModified()) ? "Unsaved rendering changes" : "Rendering settings saved");
+        ImGui::TextDisabled("%s", RenderingSettingsLoader::kPath);
+        if (!message.empty()) editor.SetMessage(message);
+    }
+
     // 検索付きの配置一覧を描き、Inspector の選択対象を切り替える。
     void DrawContents(SceneEditor& editor)
     {
@@ -220,11 +246,12 @@ namespace
         Item(editor, Kind::Stage, {}, "Stage settings");
         Item(editor, Kind::Rendering, {}, "Global rendering settings");
         static int objectType = 0;
-        ImGui::Combo("New type", &objectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot\0");
+        ImGui::Combo("New type", &objectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0");
         std::string error;
         if (ImGui::Button("Add object"))
         {
-            const SceneObjectType type = (objectType == 4) ? SceneObjectType::EnemyRobot : static_cast<SceneObjectType>(objectType);
+            // 一覧は Lucian を飛ばすため、敵の項目は種類の値を一つずらす。
+            const SceneObjectType type = (objectType >= 4) ? static_cast<SceneObjectType>(objectType + 1) : static_cast<SceneObjectType>(objectType);
             editor.AddObject(type, error);
             editor.SetMessage(error);
         }
@@ -293,7 +320,7 @@ namespace
         bool changed = ImGui::Checkbox("Active", &object.Active);
         ImGui::EndDisabled();
         if (player) ImGui::TextWrapped("One active player is required; it cannot be duplicated, deleted or disabled.");
-        if (player || object.Type == SceneObjectType::EnemyRobot)
+        if (player || object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged)
             ImGui::TextWrapped("Position is the saved spawn. Editing also moves the current character; gameplay continues.");
         changed |= ImGui_Transform::Draw(object.InitialTransform, true, object.Type == SceneObjectType::StageCylinder);
         ImGui::SeparatorText("Original Size");
@@ -373,7 +400,7 @@ namespace
                 ImGui::SameLine();
                 if (ImGui::Button("Reload effects")) { editor.ReloadLucianSettings(error); editor.SetMessage(error); }
                 ImGui::TextUnformatted((editor.IsLucianModified()) ? "Unsaved Lucian effect changes" : "Lucian effects saved");
-                if (ImGui::Button("Edit animation transitions")) ImGui_LucianAnimationEditor::Open();
+                if (ImGui::Button("Edit actions / animations")) ImGui_LucianAnimationEditor::Open();
             }
         }
         else ImGui::TextWrapped("This object is not present in the running world. Its authored configuration is preserved.");
@@ -490,6 +517,18 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, const Camera& came
             if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Stage), &contents)) DrawContents(editor);
             ImGui::End();
         }
+        bool& rendering = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Rendering);
+        if (rendering)
+        {
+            if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Rendering), &rendering))
+            {
+                ImGui::PushItemWidth(-150.0f);
+                DrawRendering(editor, game);
+                ImGui::TextWrapped("%s", editor.GetMessage().c_str());
+                ImGui::PopItemWidth();
+            }
+            ImGui::End();
+        }
         bool& inspector = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Inspector);
         if (inspector)
         {
@@ -507,20 +546,7 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, const Camera& came
                     case Kind::LightingProfile: DrawProfile(editor, false); break;
                     case Kind::Rendering:
                     {
-                        std::string message;
-                        ImGui::SeparatorText("Shadow");
-                        if (ImGui_ShadowSettings::Draw(game.GetShadowMapPass(), *Renderer::GetInstance(), message)) editor.MarkRenderingModified();
-                        if (ImGui_PostProcessSettings::Draw(game.GetPostProcessPipeline())) editor.MarkRenderingModified();
-                        ImGui::Separator();
-                        if (ImGui::Button("Save rendering settings"))
-                            editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(), message);
-                        ImGui::SameLine();
-                        if (ImGui::Button("Reload saved rendering settings"))
-                            editor.ReloadRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(),
-                                *Renderer::GetInstance(), message);
-                        ImGui::TextUnformatted((editor.IsRenderingModified()) ? "Unsaved rendering changes" : "Rendering settings saved");
-                        ImGui::TextDisabled("%s", RenderingSettingsLoader::kPath);
-                        if (!message.empty()) editor.SetMessage(message);
+                        DrawRendering(editor, game);
                         break;
                     }
                     }

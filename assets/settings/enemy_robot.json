@@ -17,7 +17,9 @@
         "turnSpeed": 5.0
     },
     "actions": {
-        "Idle": {},
+        "Idle": {
+            "turnSpeed": 0.0
+        },
         "Walk": {
             "maxSpeed": 1.5
         },

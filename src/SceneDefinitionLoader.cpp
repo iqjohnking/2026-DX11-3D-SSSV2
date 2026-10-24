@@ -196,6 +196,7 @@ namespace
         else if (type == "StageCylinder") result.Type = SceneObjectType::StageCylinder;
         else if (type == "Lucian") result.Type = SceneObjectType::Lucian;
         else if (type == "EnemyRobot") result.Type = SceneObjectType::EnemyRobot;
+        else if (type == "EnemyRobotRanged") result.Type = SceneObjectType::EnemyRobotRanged;
         else throw std::runtime_error("Unsupported V2 object type: " + type);
         result.Active = value.value("active", true);
         const nlohmann::json& transform = value.value("transform", Json::object());

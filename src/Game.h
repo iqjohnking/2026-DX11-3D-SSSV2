@@ -28,6 +28,7 @@ class CameraManager;
 class ObjectManager;
 class CollisionSystem;
 class ParticleManager;
+class BulletManager;
 
 // ゲームと開発用表示の更新順序、描画順序を管理する。
 class Game final
@@ -87,6 +88,7 @@ private:
     std::shared_ptr<ObjectManager> m_ObjectManager;
     std::shared_ptr<CollisionSystem> m_CollisionSystem;
     std::shared_ptr<ParticleManager> m_ParticleManager;
+    std::shared_ptr<BulletManager> m_BulletManager;
     SceneDefinitionApplier m_SceneDefinitionApplier;
     // Debug ビルドだけ、ステージの編集状態を保持する。
 #if defined(_DEBUG)

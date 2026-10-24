@@ -150,6 +150,25 @@
             "startScaleMax": 0.6,
             "startScaleMin": 0.6,
             "textureSequence": true
+        },
+        "BulletHitFlash": {
+            "textures": [ "assets/texture/particle/explosion_sheet.png" ],
+            "burstCount": 1,
+            "additive": true,
+            "atlasColumns": 6,
+            "atlasPaddingPixels": 8,
+            "atlasRows": 5,
+            "endColor": [ 1.0, 0.3, 0.05, 0.0 ],
+            "endScaleMax": 0.7,
+            "endScaleMin": 0.7,
+            "frameCount": 30,
+            "lifeTimeMax": 0.35,
+            "lifeTimeMin": 0.35,
+            "maxParticles": 16,
+            "startColor": [ 1.0, 0.85, 0.6, 1.0 ],
+            "startScaleMax": 0.35,
+            "startScaleMin": 0.35,
+            "textureSequence": true
         }
     },
     "effects": {
@@ -158,6 +177,7 @@
         "Smoke": { "loop": false, "layers": ["Smoke"] },
         "Debris": { "loop": false, "layers": ["Debris"] },
         "RobotExplosion": { "loop": false, "layers": ["Sparks", "Fire", "Smoke", "Debris"] },
-        "ChargeFire": { "loop": true, "layers": ["ChargeFire"] }
+        "ChargeFire": { "loop": true, "layers": ["ChargeFire"] },
+        "BulletHit": { "loop": false, "layers": ["Sparks", "BulletHitFlash"] }
     }
 }
