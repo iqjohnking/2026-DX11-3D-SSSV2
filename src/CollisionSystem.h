@@ -1,9 +1,10 @@
 ﻿#pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
-#include "Collider.h"
+#include "CollisionEvent.h"
 #include "StageCollisionData.h"
 
 class ObjectManager;
@@ -20,12 +21,14 @@ struct CollisionPair
     Collider ShapeA;
     Collider ShapeB;
     bool Trigger;
-    // 一方の回呼で無効化されても、未通知側に Stay を送らないための履歴。
+    // 採用した通知の履歴。未通知の接触には Stay / Exit を送らない。
     bool NotifiedA = false;
     bool NotifiedB = false;
+    bool Swept = false;
+    float HitT = 1.0f;
 };
 
-// 共用 ObjectManager の物件から Collider を収集し、Enter / Stay / Exit を通知する。
+// 全接触の収集、物件ごとの採否判定、通知を順に実行する。
 class CollisionSystem final
 {
 public:
@@ -33,6 +36,19 @@ public:
     CollisionSystem(const CollisionSystem&) = delete;
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
+    // 球形弾の一フレーム分。判定時は CanHit だけを呼び、採用後に OnHit、最後に OnComplete を呼ぶ。
+    struct SweptAttack
+    {
+        ColliderId Id = 0;
+        std::uint64_t OwnerObjectId = 0; // 集合外の弾は 0。
+        Segment Path{};
+        float Radius = 0.0f;
+        AttackSettings Attack{};
+        std::function<bool(const ObjectBase&, const Collider&)> CanHit;
+        std::function<void(const CollisionEvent&)> OnHit;
+        std::function<void()> OnComplete;
+    };
+    void SubmitSweptAttack(SweptAttack attack);
     void Update();
     // 移動と相機が、現在の有効な地形だけを問い合わせる。
     StageCollisionData CollectStageCollision() const;
@@ -49,7 +65,6 @@ private:
     // Game が走査と通知の外の切替境界で呼び、前の物件との接触履歴を捨てる。
     void Clear();
     explicit CollisionSystem(ObjectManager& objects) : m_Objects(objects) {}
-    enum class EventType { Enter, Stay, Exit };
     struct Entry
     {
         std::uint64_t Object;
@@ -57,9 +72,9 @@ private:
         Collider Shape;
     };
     std::vector<Entry> CollectColliders() const;
-    bool IsCurrentPairEnabled(const CollisionPair& pair) const;
-    void Notify(CollisionPair& pair, EventType event);
+    void Notify(CollisionPair& pair, CollisionEventType type, ObjectBase& receiver, ObjectBase* other, bool first);
     ObjectManager& m_Objects;
     std::vector<CollisionPair> m_Pairs;
     bool m_Updating = false;
+    std::vector<SweptAttack> m_SweptAttacks;
 };

@@ -57,18 +57,10 @@ namespace
         JsonData::Read(object, "blendSeconds", animation.BlendSeconds, context);
         JsonData::ReadEvents(object, "events", animation.Events, context);
     }
-}
 
-bool EnemyRobotDataLoader::LoadCharacter(EnemyRobotData& outData, std::string& error)
-{
-    error.clear();
-    try
+    // 最上位の鍵の確認は呼び出し側が行う。
+    EnemyRobotData ReadCharacter(const Json& document, const std::string& context)
     {
-        const std::string context = kCharacterPath;
-        const Json document = JsonData::LoadAsset(kCharacterPath);
-        JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions"},
-            true, context);
         EnemyRobotData data;
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0) JsonData::Fail(context + ".maxHealth", "must be positive.");
@@ -79,12 +71,16 @@ bool EnemyRobotDataLoader::LoadCharacter(EnemyRobotData& outData, std::string& e
 
         const std::string bodyContext = context + ".body";
         const Json& body = JsonData::Object(document, "body", context);
-        JsonData::CheckKeys(body, {"radius", "height", "hitFlashSeconds"}, true, bodyContext);
+        JsonData::CheckKeys(body, {"radius", "height", "hitFlashSeconds", "hitFlashColor"}, true, bodyContext);
         JsonData::Read(body, "radius", data.Body.Radius, bodyContext);
         JsonData::Read(body, "height", data.Body.Height, bodyContext);
         JsonData::Read(body, "hitFlashSeconds", data.Body.HitFlashSeconds, bodyContext);
+        JsonData::Read(body, "hitFlashColor", data.Body.HitFlashColor, bodyContext);
         if (data.Body.Radius <= 0.0f || data.Body.Height <= 0.0f || data.Body.HitFlashSeconds < 0.0f)
             JsonData::Fail(bodyContext, "radius and height must be positive and the flash time must not be negative.");
+        const DirectX::SimpleMath::Vector3& flashColor = data.Body.HitFlashColor;
+        if (flashColor.x < 0.0f || flashColor.y < 0.0f || flashColor.z < 0.0f)
+            JsonData::Fail(bodyContext + ".hitFlashColor", "must not be negative.");
 
         EnemyRobotActionSettings defaults;
         ReadAction(JsonData::Object(document, "actionDefaults", context), defaults, true, context + ".actionDefaults");
@@ -98,7 +94,79 @@ bool EnemyRobotDataLoader::LoadCharacter(EnemyRobotData& outData, std::string& e
             action = defaults;
             ReadAction(JsonData::Object(actions, name, actionsContext), action, false, actionsContext + "." + name);
         }
+        return data;
+    }
+
+    EnemyRobotShootingSettings ReadShooting(const Json& object, const std::string& context)
+    {
+        JsonData::CheckKeys(object, {"attackRange", "retreatDistance", "cooldownSeconds", "aimTolerance",
+            "projectileSpeed", "projectileLifetimeSeconds", "muzzleOffset", "projectileRadius", "projectileStyle",
+            "projectileIntensity", "attack"}, true, context);
+        EnemyRobotShootingSettings settings;
+        JsonData::Read(object, "attackRange", settings.AttackRange, context);
+        JsonData::Read(object, "retreatDistance", settings.RetreatDistance, context);
+        JsonData::Read(object, "cooldownSeconds", settings.CooldownSeconds, context);
+        JsonData::Read(object, "aimTolerance", settings.AimTolerance, context);
+        JsonData::Read(object, "projectileSpeed", settings.ProjectileSpeed, context);
+        JsonData::Read(object, "projectileLifetimeSeconds", settings.ProjectileLifetimeSeconds, context);
+        JsonData::Read(object, "muzzleOffset", settings.MuzzleOffset, context);
+        JsonData::Read(object, "projectileRadius", settings.ProjectileRadius, context);
+        JsonData::Read(object, "projectileStyle", settings.ProjectileStyle, context);
+        JsonData::Read(object, "projectileIntensity", settings.ProjectileIntensity, context);
+        JsonData::ReadAttack(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
+        if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Ranged)
+            JsonData::Fail(context + ".attack", "must be valid with type Ranged.");
+        if (settings.AttackRange <= 0.0f || settings.RetreatDistance < 0.0f ||
+            settings.RetreatDistance >= settings.AttackRange)
+            JsonData::Fail(context, "attackRange must be positive and retreatDistance must be 0 or more and below it.");
+        if (settings.CooldownSeconds < 0.0f || settings.AimTolerance < 0.0f)
+            JsonData::Fail(context, "cooldownSeconds and aimTolerance must not be negative.");
+        if (settings.ProjectileSpeed <= 0.0f || settings.ProjectileLifetimeSeconds <= 0.0f)
+            JsonData::Fail(context, "projectileSpeed and projectileLifetimeSeconds must be positive.");
+        if (settings.ProjectileRadius <= 0.0f || settings.ProjectileIntensity < 0.0f)
+            JsonData::Fail(context, "projectileRadius must be positive and projectileIntensity must not be negative.");
+        if (settings.ProjectileStyle.empty()) JsonData::Fail(context + ".projectileStyle", "must not be empty.");
+        return settings;
+    }
+}
+
+bool EnemyRobotDataLoader::LoadCharacter(const char* path, EnemyRobotData& outData, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::string context = path;
+        const Json document = JsonData::LoadAsset(path);
+        JsonData::RequireFormatVersion(document, kFormatVersion, context);
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions"},
+            true, context);
+        outData = ReadCharacter(document, context);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool EnemyRobotDataLoader::LoadRangedCharacter(
+    EnemyRobotData& outData, EnemyRobotShootingSettings& outShooting, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::string context = kRangedCharacterPath;
+        const Json document = JsonData::LoadAsset(kRangedCharacterPath);
+        JsonData::RequireFormatVersion(document, kFormatVersion, context);
+        JsonData::CheckKeys(document,
+            {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting"}, true, context);
+        EnemyRobotData data = ReadCharacter(document, context);
+        EnemyRobotShootingSettings shooting = ReadShooting(JsonData::Object(document, "shooting", context),
+            context + ".shooting");
+        // 両方の読み込みが成功してから出力を置き換える。
         outData = std::move(data);
+        outShooting = std::move(shooting);
         return true;
     }
     catch (const std::exception& exception)

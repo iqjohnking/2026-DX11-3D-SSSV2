@@ -10,7 +10,8 @@
 #include "StageRamp.h"
 #include "StageCylinder.h"
 #include "LucianCharacter.h"
-#include "EnemyRobot.h"
+#include "EnemyRobotMelee.h"
+#include "EnemyRobotRanged.h"
 #include "PlayerGroundIndicator.h"
 #include "RenderingSettingsLoader.h"
 #include "SceneName.h"
@@ -25,7 +26,7 @@ namespace
     {
         if (auto* terrain = dynamic_cast<StageTerrainBase*>(&object)) return &terrain->GetModelAppearance();
         if (auto* player = dynamic_cast<LucianCharacter*>(&object)) return &player->GetModelAppearance();
-        if (auto* enemy = dynamic_cast<EnemyRobot*>(&object)) return &enemy->GetModelAppearance();
+        if (auto* enemy = dynamic_cast<EnemyRobotBase*>(&object)) return &enemy->GetModelAppearance();
         return nullptr;
     }
 
@@ -125,8 +126,13 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         break;
     }
     case SceneObjectType::EnemyRobot:
+    case SceneObjectType::EnemyRobotRanged:
     {
-        auto enemy = std::make_shared<EnemyRobot>(objects, collision, GetPlayer(), game.GetParticleManager());
+        std::shared_ptr<EnemyRobotBase> enemy;
+        if (definition.Type == SceneObjectType::EnemyRobot)
+            enemy = std::make_shared<EnemyRobotMelee>(objects, collision, GetPlayer(), game.GetParticleManager());
+        else
+            enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager());
         enemy->SetTransform(definition.InitialTransform);
         if (!enemy->Initialize(error)) return false;
         object = enemy;
@@ -173,8 +179,9 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
     {
         for (const SceneObjectDefinition& object : definition.Objects)
         {
+            const bool enemy = object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged;
             const BuildPhase objectPhase = (object.Type == SceneObjectType::Lucian) ? BuildPhase::Player :
-                ((object.Type == SceneObjectType::EnemyRobot) ? BuildPhase::Enemy : BuildPhase::Terrain);
+                (enemy ? BuildPhase::Enemy : BuildPhase::Terrain);
             if (objectPhase != phase) continue;
             if (!CreateObject(game, object, error)) { error = object.Id + ": " + error; return false; }
         }

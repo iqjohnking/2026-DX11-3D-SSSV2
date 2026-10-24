@@ -71,7 +71,7 @@ void ObjectManager::Update(float deltaTime)
 }
 void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
 {
-    if (layer == RenderLayer::WorldTransparent)
+    if (layer == RenderLayer::WorldTransparent || layer == RenderLayer::WorldOverlay)
     {
         // 半透明は深度を書かないため、カメラの視線方向で奥から手前へ描画する。
         std::vector<ObjectBase*> objects;

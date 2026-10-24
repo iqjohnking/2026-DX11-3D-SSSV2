@@ -70,7 +70,7 @@
             "animationFile": "DX11_Lucian_SF_NinjaJump_Land_Anim.fbx"
         },
         "HeavyAttack": {
-            "animationFile": "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx"
+            "animationFile": "DX11_Lucian_SF_Sword_Regular_B_Anim.fbx"
         },
         "AirHeavyAttack": {
             "animationFile": "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx",

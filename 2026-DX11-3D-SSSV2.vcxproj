@@ -144,9 +144,16 @@
     <ClCompile Include="src\InputActions.cpp" />
     <ClCompile Include="src\ObjectManager.cpp" />
     <ClCompile Include="src\CharacterBase.cpp" />
-    <ClCompile Include="src\EnemyRobot.cpp" />
+    <ClCompile Include="src\EnemyRobotBase.cpp" />
+    <ClCompile Include="src\EnemyRobotMelee.cpp" />
+    <ClCompile Include="src\EnemyRobotRanged.cpp" />
     <ClCompile Include="src\EnemyRobotDataLoader.cpp" />
     <ClCompile Include="src\EnemyRobotActionController.cpp" />
+    <ClCompile Include="src\EnemyRobotMeleeAIController.cpp" />
+    <ClCompile Include="src\EnemyRobotRangedAIController.cpp" />
+    <ClCompile Include="src\BulletManager.cpp" />
+    <ClCompile Include="src\BulletRenderer.cpp" />
+    <ClCompile Include="src\BulletStyleLoader.cpp" />
     <ClCompile Include="src\EnemyRobotAnimationController.cpp" />
     <ClCompile Include="src\CollisionSystem.cpp" />
     <ClCompile Include="src\SceneManager.cpp" />
@@ -172,11 +179,20 @@
     <ClInclude Include="src\CharacterBase.h" />
     <ClInclude Include="src\PlayableCharacterBase.h" />
     <ClInclude Include="src\EnemyBase.h" />
-    <ClInclude Include="src\EnemyRobot.h" />
+    <ClInclude Include="src\EnemyRobotBase.h" />
+    <ClInclude Include="src\EnemyRobotMelee.h" />
+    <ClInclude Include="src\EnemyRobotRanged.h" />
     <ClInclude Include="src\EnemyRobotDataLoader.h" />
     <ClInclude Include="src\EnemyRobotStates.h" />
     <ClInclude Include="src\EnemyRobotAnimationDefinition.h" />
     <ClInclude Include="src\EnemyRobotActionController.h" />
+    <ClInclude Include="src\EnemyRobotActionSettings.h" />
+    <ClInclude Include="src\EnemyRobotMeleeAIController.h" />
+    <ClInclude Include="src\EnemyRobotRangedAIController.h" />
+    <ClInclude Include="src\BulletManager.h" />
+    <ClInclude Include="src\BulletRenderer.h" />
+    <ClInclude Include="src\BulletStyleLoader.h" />
+    <ClInclude Include="src\BulletStyleSettings.h" />
     <ClInclude Include="src\EnemyRobotAnimationController.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />
@@ -306,6 +322,8 @@
     <ClInclude Include="src\ModelAppearance.h" />
     <None Include="shader\InstanceOverride.hlsli" />
     <None Include="shader\SkinningConstants.hlsli" />
+    <None Include="shader\BulletConstants.hlsli" />
+    <None Include="shader\BulletOrb.hlsli" />
     <ClInclude Include="src\Vertex3D.h" />
     <ClCompile Include="third_party\DirectXTex\DDSTextureLoader11.cpp" />
     <ClInclude Include="third_party\DirectXTex\DDSTextureLoader11.h" />
@@ -452,6 +470,8 @@
     <ClCompile Include="src\PlaneMesh.cpp" />
     <ClInclude Include="src\CylinderMesh.h" />
     <ClCompile Include="src\CylinderMesh.cpp" />
+    <ClInclude Include="src\SphereMesh.h" />
+    <ClCompile Include="src\SphereMesh.cpp" />
     <ClInclude Include="src\RampMesh.h" />
     <ClCompile Include="src\RampMesh.cpp" />
   </ItemGroup>
@@ -551,6 +571,18 @@
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
     <FxCompile Include="shader\SU_Toon_AlphaDitherPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\BulletOrbVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\BulletOrbPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>
@@ -739,5 +771,71 @@
     <ClCompile Include="src\ActionHintsUI.cpp" />
     <ClCompile Include="src\LucianAction_Hints.cpp" />
     <None Include="assets\settings\action_hints.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\FullscreenPass.cpp" />
+    <ClCompile Include="src\PostProcessTarget.cpp" />
+    <ClCompile Include="src\BloomPass.cpp" />
+    <ClCompile Include="src\ColorGradingPass.cpp" />
+    <ClCompile Include="src\FxaaPass.cpp" />
+    <ClCompile Include="src\PostProcessPipeline.cpp" />
+    <ClCompile Include="src\ImGui_PostProcessSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="src\FullscreenPass.h" />
+    <ClInclude Include="src\PostProcessTarget.h" />
+    <ClInclude Include="src\BloomPass.h" />
+    <ClInclude Include="src\ColorGradingPass.h" />
+    <ClInclude Include="src\FxaaPass.h" />
+    <ClInclude Include="src\PostProcessPipeline.h" />
+    <ClInclude Include="src\ImGui_PostProcessSettings.h" />
+    <ClInclude Include="src\PostProcessSettings.h" />
+    <FxCompile Include="shader\BloomExtractPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\BloomBlurPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\BloomCompositePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\ColorGradingPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\FxaaPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\OutputTransformPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <None Include="shader\BloomCommon.hlsli" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\LucianSettingsEditor.h" />
+    <ClCompile Include="src\LucianSettingsEditor.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="src\ImGui_LucianSettings.h" />
+    <ClCompile Include="src\ImGui_LucianSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
   </ItemGroup>
 </Project>

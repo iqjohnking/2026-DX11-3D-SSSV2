@@ -128,15 +128,9 @@ void LucianAnimationController::Update(float deltaTime)
     const LucianAnimationDefinition* definition = m_AnimationDefinitions->Find(m_State);
     const LucianPlaybackSettings* playback = FindPlayback(m_State);
     if (!definition || !playback) return;
-    // 停止位置を指定された再生は、その位置を越えて進めない。
-    if (!definition->Loop && playback->HoldNormalizedTime < 1.0f)
-    {
-        const float remainingSeconds = std::max(playback->HoldNormalizedTime - GetNormalizedTime(), 0.0f) *
-            GetDurationSeconds(m_State);
-        deltaTime = std::min(deltaTime, remainingSeconds);
-    }
+    RefreshPlaybackSettings();
 #if defined(_DEBUG)
-    if (m_PreviewPending)
+    if (m_PreviewPending && definition->Loop)
     {
         // ループが 0 に戻っても、今回の要求が通過した終了位置を失わない。
         const float duration = GetDurationSeconds(m_State);
@@ -154,6 +148,11 @@ void LucianAnimationController::Update(float deltaTime)
         m_RootMotionInitialized = true;
     }
     m_Animator.Update(deltaTime);
+#if defined(_DEBUG)
+    // 停止中のプレビューは、実際に進んだ位置だけで終了位置を判定する。
+    if (m_PreviewPending && !definition->Loop)
+        m_PreviewPending->SourceProgress = std::max(m_PreviewPending->SourceProgress, GetNormalizedTime());
+#endif
     m_RootMotionDelta = {};
     if (usesRootMotion)
     {
@@ -264,7 +263,14 @@ void LucianAnimationController::RefreshPlaybackSettings()
 {
     if (!m_AnimationDefinitions) return;
     m_Animator.SetPlaybackSettings(GetLooping(m_State), GetPlaybackSpeed(m_State));
-    if (m_DisplayAnimator) m_DisplayAnimator->SetPlaybackSettings(GetLooping(m_DisplayState), GetPlaybackSpeed(m_DisplayState));
+    const LucianPlaybackSettings* playback = FindPlayback(m_State);
+    m_Animator.SetHoldNormalizedTime(playback ? playback->HoldNormalizedTime : 1.0f);
+    if (m_DisplayAnimator)
+    {
+        m_DisplayAnimator->SetPlaybackSettings(GetLooping(m_DisplayState), GetPlaybackSpeed(m_DisplayState));
+        const LucianPlaybackSettings* displayPlayback = FindPlayback(m_DisplayState);
+        m_DisplayAnimator->SetHoldNormalizedTime(displayPlayback ? displayPlayback->HoldNormalizedTime : 1.0f);
+    }
 }
 
 void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next, std::optional<float> targetStartNormalizedTime)
@@ -299,6 +305,7 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
     m_TransitionSource = source;
     m_DisplayState = *next;
     m_DisplayAlignedToAction = false;
+    RefreshPlaybackSettings();
 }
 
 void LucianAnimationController::CancelEarlyTransition()
@@ -318,6 +325,7 @@ void LucianAnimationController::CancelEarlyTransition()
         GetNormalizedTime());
     m_DisplayState = m_State;
     m_DisplayAlignedToAction = true;
+    RefreshPlaybackSettings();
 }
 
 bool LucianAnimationController::TransitionTo(State state)
@@ -416,6 +424,7 @@ bool LucianAnimationController::BeginTransition(State state, const AnimationTran
         GetPlaybackSpeed(state),
         settings.TargetStartNormalizedTime);
     m_State = state;
+    RefreshPlaybackSettings();
     ResetRootMotion();
     return true;
 }
@@ -430,7 +439,8 @@ bool LucianAnimationController::PlayStateImmediately(State state)
 bool LucianAnimationController::IsAtHoldTime() const
 {
     const LucianPlaybackSettings* playback = FindPlayback(m_State);
-    return playback && GetNormalizedTime() >= playback->HoldNormalizedTime;
+    // 停止位置への接近は float と double の換算を挟むため、わずかな手前で止まっても到達とみなす。
+    return playback && GetNormalizedTime() + 1.0e-5f >= playback->HoldNormalizedTime;
 }
 
 bool LucianAnimationController::PlayStateImmediately(State state, float startNormalizedTime)
@@ -441,6 +451,7 @@ bool LucianAnimationController::PlayStateImmediately(State state, float startNor
     m_DisplayAnimator.reset();
     m_Animator.Play(GetClip(state), GetLooping(state), GetPlaybackSpeed(state), startNormalizedTime);
     m_State = state;
+    RefreshPlaybackSettings();
     ResetRootMotion();
     return true;
 }

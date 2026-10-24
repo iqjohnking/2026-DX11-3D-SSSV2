@@ -18,6 +18,11 @@ public:
     void Shutdown();
     void Emit();
     void EmitAt(const DirectX::SimpleMath::Vector3& position);
+    // 開始時の発射を行い、循環効果なら Stop まで連続発射を続ける。
+    void Play(const DirectX::SimpleMath::Vector3& position);
+    // 連続発射だけを止める。発射済みの粒子は寿命まで残る。
+    void Stop() { SetEmissionEnabled(false); }
+    bool IsLooping() const { return m_Loop; }
     void ClearParticles();
     void SetPosition(const DirectX::SimpleMath::Vector3& position);
     const DirectX::SimpleMath::Vector3& GetPosition() const { return m_Position; }
@@ -35,5 +40,7 @@ private:
     std::shared_ptr<ParticleManager> m_Manager;
     std::vector<Layer> m_Layers;
     DirectX::SimpleMath::Vector3 m_Position{};
-    bool m_EmissionEnabled = true;
+    // 連続発射は Play で明示的に始める。作成しただけでは発射しない。
+    bool m_EmissionEnabled = false;
+    bool m_Loop = false;
 };

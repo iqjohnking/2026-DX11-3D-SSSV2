@@ -1,6 +1,8 @@
 ﻿#pragma once
 
 #include <memory>
+#include <optional>
+#include "Collider.h"
 #include <string>
 #include "ModelAppearance.h"
 #include "Transform.h"
@@ -8,6 +10,20 @@
 class ObjectManager;
 class StaticModel;
 class Shader;
+
+// 通常射撃の調整値。位置と距離はワールド単位、発射口の前方は子機素材の +X。
+struct LucianDroneShootingSettings
+{
+    float IntervalSeconds = 0.0f;
+    float ProjectileSpeed = 0.0f;
+    float ProjectileLifetimeSeconds = 0.0f;
+    float ProjectileRadius = 0.0f;
+    float AimRayDistance = 0.0f;
+    DirectX::SimpleMath::Vector3 MuzzleOffset{};
+    DirectX::SimpleMath::Vector3 ProjectileDiffuse{};
+    DirectX::SimpleMath::Vector3 ProjectileEmission{};
+    AttackSettings Attack{};
+};
 
 // 通常時の追従値。Offset は Lucian のローカル座標（前方は -Z）。調整値は assets/settings/lucian.json に置く。
 struct LucianDroneSettings
@@ -17,6 +33,10 @@ struct LucianDroneSettings
     float RotationSpeed = 0.0f;
     // モデルの最大辺をこの直径へ拡縮する。
     float DisplayDiameter = 0.0f;
+    // 2D の環軌道。中心は主役の足元から OrbitHeight2D だけ上。
+    float OrbitDistance2D = 0.0f;
+    float OrbitHeight2D = 0.0f;
+    LucianDroneShootingSettings Shooting{};
 };
 
 // Lucian が所有する射撃武器。入力の判断は本体が行い、姿勢を渡す。
@@ -24,14 +44,21 @@ class LucianDrone final
 {
 public:
     bool Initialize(const LucianDroneSettings& settings, std::string& error);
-    void Update(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw, float deltaTime);
-    // 未実装。生成した DroneProjectile の所有権を集合へ渡す。
+    void Update(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw, float deltaTime,
+        const DirectX::SimpleMath::Vector3* aimPosition = nullptr);
+    // 平面内で距離を保って移動し、照準は敵の実際の位置へ向ける。
+    void Update2D(const DirectX::SimpleMath::Vector3& characterPosition,
+        const DirectX::SimpleMath::Vector3& direction, const DirectX::SimpleMath::Vector3& planeNormal,
+        float deltaTime, const DirectX::SimpleMath::Vector3& aimPosition);
+    DirectX::SimpleMath::Vector3 GetOrbitCenter2D(const DirectX::SimpleMath::Vector3& characterPosition) const;
+    // 発射した弾を集合へ渡す。照準方向はモデルの回転補間を待たずに使う。
     void Fire(ObjectManager& objects);
-    // 未実装。切替・射撃間隔・Program の冷却は Pod 自身が管理する。
+    // 通常射撃の切替と間隔を子機自身が管理する。Program は未実装。
     bool TryToggleContinuousFire();
     bool TryFireProgram(ObjectManager& objects);
     void UpdateShooting(ObjectManager& objects, float deltaTime);
     bool IsContinuousFireEnabled() const { return m_ContinuousFireEnabled; }
+    float GetAimRayDistance() const { return m_Settings.Shooting.AimRayDistance; }
     void StopFiring() { m_ContinuousFireEnabled = false; }
     // 掴む位置の解算に使う。キャラクターの空中状態は Lucian 本体が管理する。
     const Transform& GetTransform() const { return m_Transform; }
@@ -40,9 +67,16 @@ public:
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
 
 private:
+    void UpdatePose(const DirectX::SimpleMath::Vector3& target, float characterYaw, float deltaTime,
+        const DirectX::SimpleMath::Vector3* aimPosition, bool followPosition);
+    DirectX::SimpleMath::Vector3 m_OrbitDirection2D{};
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
     ModelAppearance m_Appearance;
+    std::shared_ptr<const StaticModel> m_ProjectileModel;
+    std::shared_ptr<const Shader> m_ProjectileShader;
+    std::optional<DirectX::SimpleMath::Vector3> m_AimPosition;
+    float m_ShotRemainingSeconds = 0.0f;
     LucianDroneSettings m_Settings{};
     Transform m_Transform;
     bool m_TransformInitialized = false;

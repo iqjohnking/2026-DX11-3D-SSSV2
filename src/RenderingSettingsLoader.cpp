@@ -11,7 +11,7 @@
 #include "Renderer.h"
 #include "ResourceManager.h"
 #include "ShadowMapPass.h"
-#include "ToneMappingPass.h"
+#include "PostProcessPipeline.h"
 
 namespace
 {
@@ -22,7 +22,7 @@ namespace
     void CheckDocument(const Json& document)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "outline", "defaultAlphaDither", "lucian"}, true,
+        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "bloom", "colorGrading", "fxaa", "outline", "defaultAlphaDither", "lucian"}, true,
             RenderingSettingsLoader::kPath);
     }
 
@@ -68,9 +68,55 @@ namespace
         return settings;
     }
 
+    BloomSettings DecodeBloom(const Json& document)
+    {
+        const std::string context = std::string(RenderingSettingsLoader::kPath) + ".bloom";
+        const Json& bloom = JsonData::Object(document, "bloom", RenderingSettingsLoader::kPath);
+        JsonData::CheckKeys(bloom, {"enabled", "threshold", "intensity", "blurIterations", "extractMaxChannel"}, true,
+            context);
+        BloomSettings settings;
+        JsonData::Read(bloom, "enabled", settings.Enabled, context);
+        JsonData::Read(bloom, "threshold", settings.Threshold, context);
+        JsonData::Read(bloom, "intensity", settings.Intensity, context);
+        JsonData::Read(bloom, "blurIterations", settings.BlurIterations, context);
+        JsonData::Read(bloom, "extractMaxChannel", settings.ExtractMaxChannel, context);
+        const BloomSettings valid = BloomPass::SanitizeSettings(settings);
+        if (settings.Threshold != valid.Threshold) JsonData::Fail(context + ".threshold", "must be 0 to 16.");
+        if (settings.Intensity != valid.Intensity) JsonData::Fail(context + ".intensity", "must be 0 to 8.");
+        if (settings.BlurIterations != valid.BlurIterations) JsonData::Fail(context + ".blurIterations", "must be 1 to 16.");
+        return settings;
+    }
+
+    ColorGradingSettings DecodeColorGrading(const Json& document)
+    {
+        const std::string context = std::string(RenderingSettingsLoader::kPath) + ".colorGrading";
+        const Json& grading = JsonData::Object(document, "colorGrading", RenderingSettingsLoader::kPath);
+        JsonData::CheckKeys(grading, {"enabled", "contrast", "saturation", "temperature"}, true, context);
+        ColorGradingSettings settings;
+        JsonData::Read(grading, "enabled", settings.Enabled, context);
+        JsonData::Read(grading, "contrast", settings.Contrast, context);
+        JsonData::Read(grading, "saturation", settings.Saturation, context);
+        JsonData::Read(grading, "temperature", settings.Temperature, context);
+        const ColorGradingSettings valid = ColorGradingPass::SanitizeSettings(settings);
+        if (settings.Contrast != valid.Contrast) JsonData::Fail(context + ".contrast", "must be 0 to 2.");
+        if (settings.Saturation != valid.Saturation) JsonData::Fail(context + ".saturation", "must be 0 to 2.");
+        if (settings.Temperature != valid.Temperature) JsonData::Fail(context + ".temperature", "must be -1 to 1.");
+        return settings;
+    }
+
+    FxaaSettings DecodeFxaa(const Json& document)
+    {
+        const std::string context = std::string(RenderingSettingsLoader::kPath) + ".fxaa";
+        const Json& fxaa = JsonData::Object(document, "fxaa", RenderingSettingsLoader::kPath);
+        JsonData::CheckKeys(fxaa, {"enabled"}, true, context);
+        FxaaSettings settings;
+        JsonData::Read(fxaa, "enabled", settings.Enabled, context);
+        return settings;
+    }
+
     // rendering.json の outline 内の鍵名。OutlineEntries と同じ順。
     constexpr std::array<const char*, kSceneObjectTypeCount + 2> kOutlineTypeKeys{
-        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot",
+        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot", "enemyRobotRanged",
         "lucianSword", "lucianDrone"};
 
     std::array<OutlineSettings*, kOutlineTypeKeys.size()> OutlineEntries(ObjectOutlineSettings& settings)
@@ -78,7 +124,7 @@ namespace
         return {&settings.Get(SceneObjectType::StageGround), &settings.Get(SceneObjectType::StagePlatform),
             &settings.Get(SceneObjectType::StageRamp), &settings.Get(SceneObjectType::StageCylinder),
             &settings.Get(SceneObjectType::Lucian), &settings.Get(SceneObjectType::EnemyRobot),
-            &settings.LucianSword, &settings.LucianDrone};
+            &settings.Get(SceneObjectType::EnemyRobotRanged), &settings.LucianSword, &settings.LucianDrone};
     }
     constexpr std::array<const char*, 6> kOutlineValueKeys{
         "enabled", "color", "nearDistance", "farDistance", "nearExpansion", "farExpansion"};
@@ -184,6 +230,9 @@ namespace
         CheckDocument(document);
         DecodeShadow(document);
         DecodeToneMapping(document);
+        DecodeBloom(document);
+        DecodeColorGrading(document);
+        DecodeFxaa(document);
         DecodeOutline(document);
         DecodeDefaultAlphaDither(document);
         DecodeLucian(document);
@@ -222,7 +271,7 @@ namespace
 #endif
 }
 
-bool RenderingSettingsLoader::Load(ShadowMapPass& shadowPass, ToneMappingPass& toneMappingPass, Renderer& renderer,
+bool RenderingSettingsLoader::Load(ShadowMapPass& shadowPass, PostProcessPipeline& postProcess, Renderer& renderer,
     std::string& message)
 {
     try
@@ -231,7 +280,10 @@ bool RenderingSettingsLoader::Load(ShadowMapPass& shadowPass, ToneMappingPass& t
         const ShadowSettings settings = DecodeShadow(document);
         if (!shadowPass.SetSettings(renderer, settings))
             throw std::runtime_error("Cannot apply shadow quality; previous resources preserved.");
-        toneMappingPass.SetSettings(DecodeToneMapping(document));
+        postProcess.GetToneMappingPass().SetSettings(DecodeToneMapping(document));
+        postProcess.GetBloomPass().SetSettings(DecodeBloom(document));
+        postProcess.GetColorGradingPass().SetSettings(DecodeColorGrading(document));
+        postProcess.GetFxaaPass().SetSettings(DecodeFxaa(document));
         renderer.SetDefaultAlphaDither(DecodeDefaultAlphaDither(document));
         message = std::string("Loaded ") + kPath;
         return true;
@@ -244,7 +296,7 @@ bool RenderingSettingsLoader::Load(ShadowMapPass& shadowPass, ToneMappingPass& t
 }
 
 #if defined(_DEBUG)
-bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const ToneMappingPass& toneMappingPass,
+bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
     std::string& message)
 {
     try
@@ -265,9 +317,17 @@ bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const ToneMa
         shadow["cascadeBlendFraction"] = JsonData::Number(settings.CascadeBlendFraction);
         shadow["casterMargin"] = JsonData::Number(settings.CasterMargin);
         OrderedJson& toneMapping = document["toneMapping"];
-        const ToneMappingSettings& toneMappingSettings = toneMappingPass.GetSettings();
+        const ToneMappingSettings& toneMappingSettings = postProcess.GetToneMappingPass().GetSettings();
         toneMapping["enabled"] = toneMappingSettings.Enabled;
         toneMapping["exposure"] = JsonData::Number(toneMappingSettings.Exposure);
+        const BloomSettings& bloom = postProcess.GetBloomPass().GetSettings();
+        document["bloom"] = {{"enabled", bloom.Enabled}, {"threshold", JsonData::Number(bloom.Threshold)},
+            {"intensity", JsonData::Number(bloom.Intensity)}, {"blurIterations", bloom.BlurIterations},
+            {"extractMaxChannel", bloom.ExtractMaxChannel}};
+        const ColorGradingSettings& grading = postProcess.GetColorGradingPass().GetSettings();
+        document["colorGrading"] = {{"enabled", grading.Enabled}, {"contrast", JsonData::Number(grading.Contrast)},
+            {"saturation", JsonData::Number(grading.Saturation)}, {"temperature", JsonData::Number(grading.Temperature)}};
+        document["fxaa"] = {{"enabled", postProcess.GetFxaaPass().GetSettings().Enabled}};
         SaveDocument(document);
         message = std::string("Saved ") + kPath;
         return true;

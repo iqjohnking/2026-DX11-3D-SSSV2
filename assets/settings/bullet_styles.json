@@ -1,0 +1,40 @@
+{
+    "formatVersion": 1,
+    "defaults": {
+        "blendMode": "opaque",
+        "coreColor": [ 0.25, 0.02, 0.02 ],
+        "rimColor": [ 3.0, 0.3, 0.2 ],
+        "rimPower": 2.5,
+        "opacity": 1.0,
+        "noiseColor": [ 0.8, 0.05, 0.03 ],
+        "noiseScale": 3.0,
+        "noiseSpeed": 0.6,
+        "noiseContrast": 2.0,
+        "highlightColor": [ 0.6, 0.4, 0.4 ],
+        "highlightPower": 24.0,
+        "highlightDirection": [ -0.5, 0.6, 1.0 ],
+        "shading": 0.5,
+        "hitEffect": "BulletHit"
+    },
+    "styles": {
+        "Red": {},
+        "Yellow": {
+            "blendMode": "additive",
+            "coreColor": [ 0.4, 0.25, 0.02 ],
+            "rimColor": [ 4.0, 3.0, 0.4 ],
+            "noiseColor": [ 1.2, 0.8, 0.05 ],
+            "noiseContrast": 1.5,
+            "shading": 0.3
+        },
+        "Blue": {
+            "blendMode": "alpha",
+            "opacity": 0.35,
+            "coreColor": [ 0.02, 0.1, 0.3 ],
+            "rimColor": [ 0.5, 2.5, 5.0 ],
+            "noiseColor": [ 0.3, 1.2, 2.5 ],
+            "noiseScale": 2.5,
+            "noiseSpeed": 0.4,
+            "shading": 0.2
+        }
+    }
+}

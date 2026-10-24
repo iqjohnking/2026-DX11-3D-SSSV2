@@ -45,6 +45,10 @@ private:
     float m_Yaw = 0.0f;
     float m_Pitch = 0.0f;
     bool m_ResetBehindTarget = true;
+    // 解除後も通常の注視方向へ戻り終えるまで補間する。
+    bool m_LockLookTransition = false;
+    // 通常の視線との差。解除中は入力に関係なく 0 へ戻す。
+    DirectX::SimpleMath::Vector2 m_LockLookOffset{};
     AreaCameraSettings m_AreaSettings{};
     DirectX::SimpleMath::Vector3 m_LookAheadOffset{};
     bool m_FovTransition = false;

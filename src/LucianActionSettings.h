@@ -1,6 +1,8 @@
 ﻿#pragma once
 
+#include <array>
 #include <optional>
+#include <string>
 #include <vector>
 #include <SimpleMath.h>
 #include "Collider.h"
@@ -10,13 +12,27 @@ enum class LucianActionState
 {
     Locomotion, CombatIdle, RunTurn180, DashForward, DashBackward,
     AttackA, AttackB, AttackC,
-    HeavyAttackCharge, HeavyAttack, AirHeavyAttack, JumpStart, Airborne, Landing, DoubleJump,
+    HeavyAttack, AirHeavyAttack, JumpStart, Airborne, Landing, DoubleJump,
     PodGrab, PodHold, PodRelease, SelfDestruct, Dead,
 };
 
-// 段階の終了条件。Input／Grounded は全体の長さが未確定なので、動作全体の進度を持たない。
-enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndHold };
-enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing };
+// 段階の終了条件。Input／Grounded／TimeAndHold／Hold は全体の長さが未確定なので、動作全体の進度を持たない。
+// Hold は動作を始めた入力を放し、素材が停止位置に達したら終える。
+enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndHold, Hold };
+enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing, Charge };
+
+// 段階が始める粒子効果。開始は段階内の進度（固定長の段階）か秒数（不定長の段階）で指定する。
+// 効果自身は単発か循環かだけを持ち、循環効果はこの段階が終わると動作側が止める。
+struct LucianPhaseEffectSettings
+{
+    // assets/settings/particles.json の effects の名前。
+    std::string Effect;
+    float Progress = 0.0f;
+    // 不定長の段階だけで使う、段階開始からの実時間。指定時は Progress を使わない。
+    std::optional<float> Seconds;
+    // Lucian の局所座標での発射位置。前方は -Z。
+    DirectX::SimpleMath::Vector3 Offset{};
+};
 
 struct LucianActionPhaseSettings
 {
@@ -24,7 +40,7 @@ struct LucianActionPhaseSettings
     LucianPhase Name = LucianPhase::Main;
     LucianAnimationState Animation = LucianAnimationState::Count;
     LucianPhaseEnd End = LucianPhaseEnd::Input;
-    // 速度 1 の秒数。Animation では 0 が素材全体、それ以外は指定時間を使う。
+    // 実時間の秒数。Time などは段階の長さ、Animation では 0 が素材の再生範囲全体で、正の値はその上限。
     float DurationSeconds = 0.0f;
     float MoveCancelTailSeconds = 0.0f;
     bool AllowLedgeFall = false;
@@ -34,14 +50,17 @@ struct LucianActionPhaseSettings
     float RiseHeight = 0.0f;
     float FallSpeed = 0.0f;
     LucianPlaybackSettings Playback;
+    std::vector<LucianPhaseEffectSettings> Effects;
 };
 
 // 時刻は動作の進度。Phase 指定時はその段階の進度で、素材の再生位置は参照しない。
-// 不定長の段階は進度を計算できないため、開始時の Progress = 0 だけを扱う。
+// 不定長の段階は進度を計算できないため、開始時の Progress = 0 か、段階開始からの Seconds で指定する。
 struct LucianActionEventDefinition
 {
     bool IsValid(const std::vector<LucianActionPhaseSettings>& phases) const;
     float Progress = 0.0f;
+    // 不定長の段階だけで使う、段階開始からの実時間。指定時は Progress を使わない。
+    std::optional<float> Seconds;
     std::string Name;
     std::optional<LucianPhase> Phase;
 };
@@ -55,6 +74,13 @@ struct LucianActionCancelWindowSettings
     std::optional<LucianPhase> Phase;
     float StartProgress = 0.0f;
     float EndProgress = 1.0f;
+};
+
+// Hold 段階を放したときの攻撃。MinSeconds 以上押し続けた最後の段階を使い、どれにも届かなければ動作の Attack を使う。
+struct LucianChargeLevelSettings
+{
+    float MinSeconds = 0.0f;
+    AttackSettings Attack;
 };
 
 // 一動作の完全な設定。調整値は assets/settings/lucian.json の actionDefaults と各動作の差分に置く。
@@ -91,6 +117,8 @@ struct LucianActionSettings
     std::vector<LucianActionPhaseSettings> Phases;
     // 受付・先行入力・操作提示は同じ取消窓を参照する。
     std::vector<LucianActionCancelWindowSettings> CancelWindows;
+    // Hold 段階を持つ動作だけが使う。MinSeconds の昇順。
+    std::vector<LucianChargeLevelSettings> ChargeLevels;
     const LucianActionPhaseSettings* FindPhase(LucianPhase name) const
     {
         for (const LucianActionPhaseSettings& phase : Phases) if (phase.Name == name) return &phase;
@@ -123,6 +151,13 @@ struct LucianActionSettingsSet
     LucianActionSettings DoubleJump;
     LucianActionSettings AirHeavyAttack;
     LucianActionSettings HeavyAttack;
+
+    // 全動作を順に調べる用途（資源の事前読み込みなど）に使う。
+    std::array<const LucianActionSettings*, 17> GetAllActions() const
+    {
+        return {&Idle, &CombatIdle, &Walk, &Jog, &Run, &RunTurn180, &DashForward, &DashBackward, &AttackA, &AttackB,
+            &AttackC, &JumpStart, &AirIdle, &Land, &DoubleJump, &AirHeavyAttack, &HeavyAttack};
+    }
 
     // 汎用設定を持たない状態は nullptr。呼び出し側で確認する。
     const LucianActionSettings* Find(LucianActionState state) const

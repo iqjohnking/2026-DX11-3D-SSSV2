@@ -19,9 +19,11 @@ inline constexpr unsigned int DitherTexture = 1;       // PS: t1
 inline constexpr unsigned int FaceSDFTexture = 4;      // PS: t4
 inline constexpr unsigned int FaceSDFSampler = 2;      // PS: s2
     inline constexpr unsigned int kShadowNormalBias = 5; // PS: b5
+    inline constexpr unsigned int kBulletStyles = 6;     // PS: b6
+    inline constexpr unsigned int kBulletInstances = 0;  // VS: t0
     inline constexpr unsigned int kShadow = 13;          // PS: b13
     inline constexpr unsigned int kShadowMap = 3;        // PS: t3
     inline constexpr unsigned int kShadowSampler = 1;    // PS: s1
-    inline constexpr unsigned int kToneMapping = 10;     // PS: b10
-    inline constexpr unsigned int kToneMappingInput = 0; // PS: t0
+    inline constexpr unsigned int kPostProcess = 10;     // PS: b10
+    inline constexpr unsigned int kPostProcessInput = 0; // PS: t0
 }

@@ -7,6 +7,11 @@
 #include "StaticModel.h"
 #include "Shader.h"
 #include "Renderer.h"
+#include "CollisionSystem.h"
+#include "DroneProjectile.h"
+#include "ObjectManager.h"
+#include "SphereMesh.h"
+#include "Texture.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -29,6 +34,7 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
         return false;
     }
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources) { error = "ResourceManager is unavailable."; return false; }
     std::shared_ptr<const StaticModel> model = resources->LoadModel(kModelPath, error);
     if (!model) return false;
     std::shared_ptr<const Shader> shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
@@ -54,7 +60,32 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     }
     m_Appearance.SetTextureOverride(static_cast<std::size_t>(m1Index), std::move(m1Texture));
     m_Appearance.SetTextureOverride(static_cast<std::size_t>(m2Index), std::move(m2Texture));
+    // 敵の球形弾と同じ生成手順。全弾で共有し、発射時には GPU 資源を作らない。
+    SphereMesh sphere;
+    if (!sphere.Create(1.0f)) { error = "Failed to create the drone projectile sphere."; return false; }
+    auto texture = std::make_shared<Texture>();
+    if (!texture->CreateWhite()) { error = "Failed to create the drone projectile texture."; return false; }
+    ModelData source;
+    ModelMeshData mesh;
+    mesh.Name = "DroneProjectile";
+    mesh.Vertices = sphere.GetVertices();
+    mesh.Indices = sphere.GetIndices();
+    source.Meshes.push_back(std::move(mesh));
+    ModelMaterialData material;
+    const Vector3& diffuse = settings.Shooting.ProjectileDiffuse;
+    const Vector3& emission = settings.Shooting.ProjectileEmission;
+    material.Parameters.Diffuse = Color(diffuse.x, diffuse.y, diffuse.z, 1.0f);
+    material.Parameters.Emission = Color(emission.x, emission.y, emission.z, 1.0f);
+    source.Materials.push_back(material);
+    auto projectileModel = std::make_shared<StaticModel>();
+    if (!projectileModel->Create(source, {texture}, error)) return false;
+    m_ProjectileModel = std::move(projectileModel);
+    m_ProjectileShader = shader;
+    m_AimPosition.reset();
+    m_ShotRemainingSeconds = 0.0f;
+    m_ContinuousFireEnabled = false;
     m_Settings = settings;
+    m_OrbitDirection2D = Vector3::Zero;
     m_Transform.SetScale(Vector3(m_Settings.DisplayDiameter / diameter));
     m_Model = std::move(model);
     m_Shader = std::move(shader);
@@ -62,11 +93,47 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     return true;
 }
 
-void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, float deltaTime)
+void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, float deltaTime,
+    const Vector3* aimPosition)
 {
+    m_OrbitDirection2D = Vector3::Zero;
     const Vector3 target = characterPosition +
         Vector3::TransformNormal(m_Settings.Offset, Matrix::CreateRotationY(characterYaw));
-    const float targetYaw = characterYaw + kModelYawOffset;
+    UpdatePose(target, characterYaw, deltaTime, aimPosition, true);
+}
+
+Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
+{
+    return characterPosition + Vector3::Up * m_Settings.OrbitHeight2D;
+}
+
+void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& direction,
+    const Vector3& planeNormal, float deltaTime, const Vector3& aimPosition)
+{
+    Vector3 desired = direction - planeNormal * direction.Dot(planeNormal);
+    if (desired.LengthSquared() <= 1.0e-6f) return;
+    desired.Normalize();
+    Vector3 current = m_OrbitDirection2D - planeNormal * m_OrbitDirection2D.Dot(planeNormal);
+    if (current.LengthSquared() <= 1.0e-6f)
+        current = desired;
+    else
+        current.Normalize();
+    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
+    const float blend = 1.0f - std::exp(-m_Settings.FollowSpeed * safeDeltaTime);
+    const float angle = std::atan2(planeNormal.Dot(current.Cross(desired)), current.Dot(desired));
+    // 座標の Lerp では内側へ縮むため、平面の角度だけを補間する。
+    m_OrbitDirection2D = Vector3::TransformNormal(current, Matrix::CreateFromAxisAngle(planeNormal, angle * blend));
+    m_OrbitDirection2D.Normalize();
+    const Vector3 target = GetOrbitCenter2D(characterPosition) + m_OrbitDirection2D * m_Settings.OrbitDistance2D;
+    const float yaw = std::atan2(-desired.x, -desired.z);
+    UpdatePose(target, yaw, deltaTime, &aimPosition, false);
+}
+
+void LucianDrone::UpdatePose(const Vector3& target, float characterYaw, float deltaTime,
+    const Vector3* aimPosition, bool followPosition)
+{
+    m_AimPosition = aimPosition ? std::optional<Vector3>(*aimPosition) : std::nullopt;
+    float targetYaw = characterYaw + kModelYawOffset;
     if (!m_TransformInitialized)
     {
         m_Transform.SetPosition(target);
@@ -77,22 +144,52 @@ void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, f
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     const float positionBlend = 1.0f - std::exp(-m_Settings.FollowSpeed * safeDeltaTime);
     const float rotationBlend = 1.0f - std::exp(-m_Settings.RotationSpeed * safeDeltaTime);
-    m_Transform.SetPosition(Vector3::Lerp(m_Transform.GetPosition(), target, positionBlend));
-    const float yaw = m_Transform.GetRotation().y;
+    m_Transform.SetPosition(followPosition ? Vector3::Lerp(m_Transform.GetPosition(), target, positionBlend) : target);
+    float targetRoll = 0.0f;
+    if (aimPosition)
+    {
+        const Vector3 direction = *aimPosition - m_Transform.GetPosition();
+        const float horizontal = std::hypot(direction.x, direction.z);
+        if (direction.LengthSquared() > 1.0e-6f)
+        {
+            // 素材の正面は +X。上下の狙いはローカル Z 回転で合わせる。
+            targetYaw = (horizontal > 1.0e-6f) ? std::atan2(-direction.z, direction.x) :
+                m_Transform.GetRotation().y;
+            targetRoll = std::atan2(direction.y, horizontal);
+        }
+    }
+    const Vector3 rotation = m_Transform.GetRotation();
     m_Transform.SetRotation({0.0f,
-        yaw + std::remainder(targetYaw - yaw, DirectX::XM_2PI) * rotationBlend, 0.0f});
+        rotation.y + std::remainder(targetYaw - rotation.y, DirectX::XM_2PI) * rotationBlend,
+        rotation.z + (targetRoll - rotation.z) * rotationBlend});
 }
 
 void LucianDrone::Fire(ObjectManager& objects)
 {
-    (void)objects;
-    // 未実装。発射位置・方向・速度を設定した DroneProjectile を生成し、集合へ渡す。
+    if (!m_TransformInitialized || !m_ProjectileModel || !m_ProjectileShader) return;
+    const LucianDroneShootingSettings& shooting = m_Settings.Shooting;
+    const Vector3 rotation = m_Transform.GetRotation();
+    const Matrix orientation = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
+    const Vector3 muzzle = m_Transform.GetPosition() + Vector3::TransformNormal(shooting.MuzzleOffset, orientation);
+    const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
+    if (!collision) return;
+    float hitT = 1.0f;
+    // 発射口だけが壁の反対側に出ても、壁越しに生成しない。
+    if (collision->RaycastStage({m_Transform.GetPosition(), muzzle}, hitT)) return;
+    Vector3 direction = m_AimPosition ? *m_AimPosition - muzzle : Vector3::TransformNormal(Vector3::UnitX, orientation);
+    if (direction.LengthSquared() <= 1.0e-6f) return;
+    direction.Normalize();
+    auto projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
+        shooting.ProjectileRadius, shooting.Attack);
+    projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
+    objects.Add(projectile);
 }
 
 bool LucianDrone::TryToggleContinuousFire()
 {
-    // 未実装。射撃の実装前は切替成功として扱わず、停止状態を保つ。
-    return false;
+    if (!m_TransformInitialized || !m_ProjectileModel || !m_ProjectileShader) return false;
+    m_ContinuousFireEnabled = !m_ContinuousFireEnabled;
+    return true;
 }
 
 bool LucianDrone::TryFireProgram(ObjectManager& objects)
@@ -104,9 +201,17 @@ bool LucianDrone::TryFireProgram(ObjectManager& objects)
 
 void LucianDrone::UpdateShooting(ObjectManager& objects, float deltaTime)
 {
-    (void)objects;
-    (void)deltaTime;
-    // 未実装。通常射撃の間隔と Program の冷却を進め、発射時に Fire を呼ぶ。
+    if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
+    if (m_ShotRemainingSeconds > 0.0f) m_ShotRemainingSeconds -= deltaTime;
+    if (!m_ContinuousFireEnabled)
+    {
+        m_ShotRemainingSeconds = std::max(0.0f, m_ShotRemainingSeconds);
+        return;
+    }
+    if (m_ShotRemainingSeconds > 0.0f) return;
+    Fire(objects);
+    // 通常の端数は保持し、長い停止後も一度に大量の弾を補充しない。
+    m_ShotRemainingSeconds = std::max(0.0f, m_ShotRemainingSeconds + m_Settings.Shooting.IntervalSeconds);
 }
 
 void LucianDrone::Draw()

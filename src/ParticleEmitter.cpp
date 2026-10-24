@@ -31,6 +31,7 @@ bool ParticleEmitter::Initialize(const ParticleEffectData& data, std::string& er
     // 全レイヤーの作成が成功してから、以前の発射元を置き換える。
     Shutdown();
     m_Layers = std::move(nextLayers);
+    m_Loop = data.Loop;
     return true;
 }
 
@@ -60,6 +61,12 @@ void ParticleEmitter::EmitAt(const DirectX::SimpleMath::Vector3& position)
 {
     SetPosition(position);
     Emit();
+}
+
+void ParticleEmitter::Play(const DirectX::SimpleMath::Vector3& position)
+{
+    EmitAt(position);
+    if (m_Loop) SetEmissionEnabled(true);
 }
 
 void ParticleEmitter::ClearParticles()

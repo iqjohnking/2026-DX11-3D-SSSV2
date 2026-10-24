@@ -5,6 +5,7 @@
 #include <climits>
 #include <utility>
 
+#include "ColorSpace.h"
 #include "Texture.h"
 #include "ShaderSlots.h"
 #include "Renderer.h"
@@ -63,7 +64,7 @@ ParticleManager::EmitterId ParticleManager::CreateEmitter(const std::vector<std:
     normalized.SpawnCountMax = std::max(settings.SpawnCountMax, normalized.SpawnCountMin);
     for (const std::string& path : texturePaths)
     {
-        std::shared_ptr<const Texture> texture = ResourceManager::GetInstance()->LoadTexture(path, error, TextureSamplingMode::Raw);
+        std::shared_ptr<const Texture> texture = ResourceManager::GetInstance()->LoadTexture(path, error, TextureSamplingMode::ColorSRGB);
         if (!texture) return kInvalidEmitter;
         emitter.Textures.push_back(std::move(texture));
     }
@@ -258,7 +259,9 @@ void ParticleManager::Draw()
         transform.SetPosition(particle.Position);
         transform.SetScale({scale, scale, scale});
         transform.SetRotation({0.0f, 0.0f, particle.Rotation});
-        m_Billboard->SetColor(Color::Lerp(particle.StartColor, particle.EndColor, progress));
+        // 設定色の補間は従来どおり行い、描画時に RGB だけをリニアへ変換する。
+        const Color color = Color::Lerp(particle.StartColor, particle.EndColor, progress);
+        m_Billboard->SetColor(ColorSpace::SrgbToLinear(color));
         m_Billboard->Draw();
     }
     context->OMSetBlendState(blend.Get(), factors, mask);

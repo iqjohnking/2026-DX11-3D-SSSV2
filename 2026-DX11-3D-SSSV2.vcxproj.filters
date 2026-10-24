@@ -868,6 +868,27 @@
     <ClInclude Include="src\DroneProjectile.h">
       <Filter>src\Object\Projectile</Filter>
     </ClInclude>
+    <ClInclude Include="src\BulletManager.h">
+      <Filter>src\Object\Projectile</Filter>
+    </ClInclude>
+    <ClInclude Include="src\BulletRenderer.h">
+      <Filter>src\Object\Projectile</Filter>
+    </ClInclude>
+    <ClInclude Include="src\BulletStyleLoader.h">
+      <Filter>src\Object\Projectile</Filter>
+    </ClInclude>
+    <ClInclude Include="src\BulletStyleSettings.h">
+      <Filter>src\Object\Projectile</Filter>
+    </ClInclude>
+    <ClCompile Include="src\BulletManager.cpp">
+      <Filter>src\Object\Projectile</Filter>
+    </ClCompile>
+    <ClCompile Include="src\BulletRenderer.cpp">
+      <Filter>src\Object\Projectile</Filter>
+    </ClCompile>
+    <ClCompile Include="src\BulletStyleLoader.cpp">
+      <Filter>src\Object\Projectile</Filter>
+    </ClCompile>
     <ClCompile Include="src\DroneProjectile.cpp">
       <Filter>src\Object\Projectile</Filter>
     </ClCompile>
@@ -932,6 +953,12 @@
       <Filter>src\Graphics\02_ModelAndMesh</Filter>
     </ClInclude>
     <ClCompile Include="src\CylinderMesh.cpp">
+      <Filter>src\Graphics\02_ModelAndMesh</Filter>
+    </ClCompile>
+    <ClInclude Include="src\SphereMesh.h">
+      <Filter>src\Graphics\02_ModelAndMesh</Filter>
+    </ClInclude>
+    <ClCompile Include="src\SphereMesh.cpp">
       <Filter>src\Graphics\02_ModelAndMesh</Filter>
     </ClCompile>
     <ClInclude Include="src\RampMesh.h">
@@ -1084,6 +1111,12 @@
     <None Include="shader\SkinningConstants.hlsli">
       <Filter>shader</Filter>
     </None>
+    <None Include="shader\BulletConstants.hlsli">
+      <Filter>shader</Filter>
+    </None>
+    <None Include="shader\BulletOrb.hlsli">
+      <Filter>shader</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="assets\model\DroneSciFi" />
@@ -1126,6 +1159,12 @@
       <Filter>shader</Filter>
     </FxCompile>
     <FxCompile Include="shader\SU_Toon_AlphaDitherPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\BulletOrbVS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\BulletOrbPS.hlsl">
       <Filter>shader</Filter>
     </FxCompile>
     <FxCompile Include="shader\DebugNormalGS.hlsl">
@@ -1268,13 +1307,25 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\EnemyRobot.h">
+    <ClInclude Include="src\EnemyRobotBase.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClInclude Include="src\EnemyRobotMelee.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClInclude Include="src\EnemyRobotRanged.h">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClInclude>
     <ClInclude Include="src\EnemyRobotDataLoader.h">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClInclude>
-    <ClCompile Include="src\EnemyRobot.cpp">
+    <ClCompile Include="src\EnemyRobotBase.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+    <ClCompile Include="src\EnemyRobotMelee.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+    <ClCompile Include="src\EnemyRobotRanged.cpp">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClCompile>
     <ClCompile Include="src\EnemyRobotDataLoader.cpp">
@@ -1288,7 +1339,22 @@
     <ClInclude Include="src\EnemyRobotActionController.h">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClInclude>
+    <ClInclude Include="src\EnemyRobotActionSettings.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
     <ClCompile Include="src\EnemyRobotActionController.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+    <ClInclude Include="src\EnemyRobotMeleeAIController.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClInclude Include="src\EnemyRobotRangedAIController.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
+    <ClCompile Include="src\EnemyRobotMeleeAIController.cpp">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClCompile>
+    <ClCompile Include="src\EnemyRobotRangedAIController.cpp">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClCompile>
     <ClInclude Include="src\EnemyRobotAnimationController.h">
@@ -1403,5 +1469,79 @@
     <ClCompile Include="src\ActionHintsUI.cpp"><Filter>src\Object\Text</Filter></ClCompile>
     <ClCompile Include="src\LucianAction_Hints.cpp"><Filter>src\Object\Character\Lucian</Filter></ClCompile>
     <None Include="assets\settings\action_hints.json"><Filter>assets</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\FullscreenPass.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PostProcessTarget.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\BloomPass.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ColorGradingPass.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\FxaaPass.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\PostProcessPipeline.cpp">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClCompile>
+    <ClCompile Include="src\ImGui_PostProcessSettings.cpp">
+      <Filter>src\Tools\Editor</Filter>
+    </ClCompile>
+    <ClInclude Include="src\FullscreenPass.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PostProcessTarget.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\BloomPass.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ColorGradingPass.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\FxaaPass.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PostProcessPipeline.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <ClInclude Include="src\ImGui_PostProcessSettings.h">
+      <Filter>src\Tools\Editor</Filter>
+    </ClInclude>
+    <ClInclude Include="src\PostProcessSettings.h">
+      <Filter>src\Graphics\05_FramePasses</Filter>
+    </ClInclude>
+    <FxCompile Include="shader\BloomExtractPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\BloomBlurPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\BloomCompositePS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\ColorGradingPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\FxaaPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\OutputTransformPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <None Include="shader\BloomCommon.hlsli">
+      <Filter>shader</Filter>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\LucianSettingsEditor.h"><Filter>src\Tools\Editor</Filter></ClInclude>
+    <ClCompile Include="src\LucianSettingsEditor.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
+    <ClInclude Include="src\ImGui_LucianSettings.h"><Filter>src\Tools\Editor</Filter></ClInclude>
+    <ClCompile Include="src\ImGui_LucianSettings.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
   </ItemGroup>
 </Project>

@@ -9,6 +9,6 @@ struct PixelInput
 };
 float4 main(PixelInput input) : SV_TARGET
 {
-    // V1 と同じ Raw 画像と乗算色。既に表示用の色なので再変換しない。
+    // sRGB 画像のサンプルと頂点色はリニア値。HDR へ出し、sRGB 変換は Tone Mapping に任せる。
     return ParticleTexture.Sample(ParticleSampler, input.Uv) * input.Color;
 }

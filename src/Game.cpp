@@ -19,6 +19,7 @@
 #include "CollisionSystem.h"
 #include "RenderingSettingsLoader.h"
 #include "ParticleManager.h"
+#include "BulletManager.h"
 #include "PauseMenu.h"
 #include "ActionHintsUI.h"
 #include "PlayableCharacterBase.h"
@@ -44,6 +45,7 @@ Game::Game()
     m_ObjectManager = ObjectManager::GetInstance();
     m_CollisionSystem = CollisionSystem::GetInstance();
     m_ParticleManager = ParticleManager::GetInstance();
+    m_BulletManager = BulletManager::GetInstance();
 }
 
 Game::~Game() = default;
@@ -62,16 +64,23 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
         return shadowResult;
     }
 
-    const HRESULT toneMappingResult = m_ToneMappingPass.Initialize(*m_Renderer);
-    if (FAILED(toneMappingResult))
+    const HRESULT postProcessResult = m_PostProcess.Initialize(*m_Renderer);
+    if (FAILED(postProcessResult))
     {
-        return toneMappingResult;
+        return postProcessResult;
     }
 
     std::string renderingMessage;
-    if (!RenderingSettingsLoader::Load(m_ShadowMapPass, m_ToneMappingPass, *m_Renderer, renderingMessage))
+    if (!RenderingSettingsLoader::Load(m_ShadowMapPass, m_PostProcess, *m_Renderer, renderingMessage))
     {
         OutputDebugStringA((renderingMessage + "\n").c_str());
+    }
+
+    // 弾の外見を読めない場合は、弾を使う敵が作成時に失敗を報告する。
+    std::string bulletMessage;
+    if (!m_BulletManager->Initialize(bulletMessage))
+    {
+        OutputDebugStringA((bulletMessage + "\n").c_str());
     }
 
     const HRESULT inputResult = m_InputManager->Initialize();
@@ -205,8 +214,11 @@ void Game::Update(float deltaTime)
 
         // 全物件を更新してから衝突を通知し、最後に削除待ちの物件を解放する。
         m_ObjectManager->Update(deltaTime);
+        // 弾も移動区間を提出してから、全物件の接触をまとめて判定する。
+        m_BulletManager->Update(deltaTime);
         m_CollisionSystem->Update();
         m_ObjectManager->EndFrame();
+        m_BulletManager->EndFrame();
 
         m_ParticleManager->Update(deltaTime);
 
@@ -247,8 +259,8 @@ HRESULT Game::Draw()
         const Camera& camera = m_CameraManager->GetCamera();
         ObjectManager& objects = *m_ObjectManager;
 
-        // 不透明な 3D 世界は HDR 描画先へ描き、後で Tone Mapping して画面へ出す。
-        const HRESULT sceneResult = m_ToneMappingPass.BeginScene(*m_Renderer);
+        // 3D 世界と半透明エフェクトを HDR へ描き、まとめて後処理する。
+        const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer);
         if (FAILED(sceneResult))
         {
             return sceneResult;
@@ -268,23 +280,35 @@ HRESULT Game::Draw()
             m_DebugManager->GetNormalDebugLength());
 #endif
         objects.Draw(RenderLayer::World3D, camera);
+        // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
+        m_BulletManager->DrawOpaque();
 
-        // HDR を画面へ変換する。以降の半透明・粒子・UI は従来どおり画面へ直接描く。
-        m_ToneMappingPass.Execute(*m_Renderer);
-
-        // 半透明物件は先に描いた 3D の深度を参照し、深度には書き込まない。
+        // 半透明は HDR 内で混色し、先に描いた 3D の深度には書き込まない。
         m_Renderer->SetCamera(camera);
         m_Renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
         m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
         m_Renderer->SetCullMode(D3D11_CULL_NONE);
         m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
         objects.Draw(RenderLayer::WorldTransparent, camera);
+        m_BulletManager->DrawTranslucent();
 
 #if defined(_DEBUG)
         // 粒子は法線表示の対象にしない。
         m_Renderer->SetNormalDebug(false, m_DebugManager->GetNormalDebugLength());
 #endif
         m_ParticleManager->Draw();
+
+        // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。
+        const HRESULT postProcessResult = m_PostProcess.Execute(*m_Renderer);
+        if (FAILED(postProcessResult)) return postProcessResult;
+
+        // 着地点などの表示は露出の影響を受けず、3D の深度による遮蔽だけを使う。
+        m_Renderer->SetCamera(camera);
+        m_Renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
+        m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
+        m_Renderer->SetCullMode(D3D11_CULL_NONE);
+        m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
+        objects.Draw(RenderLayer::WorldOverlay, camera);
 
 #if defined(_DEBUG)
         // Collider の図形を提出する。表示は後の Debug UI 描画で行う。
@@ -391,13 +415,15 @@ void Game::Shutdown()
     m_InputManager->Shutdown();
     m_InputActions->Shutdown();
     // 世界の物件を解放した後、GPU が有効な間に共有リソースを解放する。
+    // 弾は命中特效の発射元を持つため、粒子より先に解放する。
+    m_BulletManager->Shutdown();
     m_ParticleManager->Shutdown();
     m_ResourceManager->Shutdown();
     SavePreferencesIfDirty();
     if (m_PauseMenu) m_PauseMenu->Shutdown();
     m_PauseMenu.reset();
     m_ActionHintsUI.reset();
-    m_ToneMappingPass.Shutdown();
+    m_PostProcess.Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
 }
@@ -413,6 +439,7 @@ void Game::ClearWorld()
     m_CollisionSystem->Clear();
     m_ObjectManager->Clear();
     m_ParticleManager->Clear();
+    m_BulletManager->Clear();
     m_SceneDefinitionApplier.Clear();
 }
 

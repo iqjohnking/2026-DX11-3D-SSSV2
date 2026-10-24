@@ -26,9 +26,10 @@ bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::
         error = "Renderer and sprite texture must be ready.";
         return false;
     }
+    const std::string shaderPath = pixelShaderPath.empty() ? GetDefaultPixelShaderPath() : pixelShaderPath;
     std::shared_ptr<const Shader> shader = ResourceManager::GetInstance()->LoadShader(
         "shader/SpriteVS.cso",
-        pixelShaderPath,
+        shaderPath,
         error);
     if (!shader)
         return false;

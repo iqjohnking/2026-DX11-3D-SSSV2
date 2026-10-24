@@ -645,6 +645,39 @@
                 ]
             },
             "type": "EnemyRobot"
+        },
+        {
+            "active": true,
+            "id": "enemy_robot_ranged",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.0,
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    6.0,
+                    0.0,
+                    0.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "EnemyRobotRanged"
         }
     ],
     "playerId": "player",

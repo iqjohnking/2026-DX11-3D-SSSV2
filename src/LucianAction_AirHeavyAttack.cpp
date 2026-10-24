@@ -14,10 +14,10 @@ void LucianActionController::ApplyAirHeavyAttackMovement(const StageCollisionDat
     if (!phase) return;
     float verticalVelocity = 0.0f;
     if (m_Phase == LucianPhase::Fall || m_Phase == LucianPhase::Landing)
-        verticalVelocity = -phase->FallSpeed * phase->Playback.PlaybackSpeed;
+        verticalVelocity = -phase->FallSpeed;
     else if (m_Phase == LucianPhase::Rise && deltaTime > 0.0f && phase->DurationSeconds > 0.0f)
     {
-        // 設定時間の差分から速度を求める。倍率を変えても上昇距離は変わらない。
+        // 設定時間（実時間）内に上昇距離を配分し、前回からの差分を速度にする。
         const auto heightAt = [phase](float seconds)
         {
             const float t = std::clamp(seconds / phase->DurationSeconds, 0.0f, 1.0f);

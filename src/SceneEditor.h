@@ -7,10 +7,11 @@
 #include "LucianRenderingSettings.h"
 #include "ObjectOutlineSettings.h"
 #include "LucianAnimationTransitions.h"
+#include "LucianSettingsEditor.h"
 
 class Game;
 class ShadowMapPass;
-class ToneMappingPass;
+class PostProcessPipeline;
 class Renderer;
 
 // 一つの一覧と Inspector が共用する選択対象。
@@ -26,6 +27,7 @@ class SceneEditor final
 {
 public:
     SceneEditor();
+    LucianSettingsEditor& GetCharacterSettingsEditor() { return m_CharacterSettingsEditor; }
     const SceneDefinition& GetDefinition() const { return m_Definition; }
     const std::string& GetSourcePath() const { return m_SourcePath; }
     bool HasDefinition() const { return m_HasDefinition; }
@@ -73,14 +75,15 @@ public:
     bool ReloadAnimationSettings(std::string& error);
     void MarkRenderingModified() { m_RenderingModified = true; }
     bool IsRenderingModified() const { return m_RenderingModified; }
-    bool SaveRenderingSettings(const ShadowMapPass& shadowPass, const ToneMappingPass& toneMappingPass,
+    bool SaveRenderingSettings(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
         std::string& message);
-    bool ReloadRenderingSettings(ShadowMapPass& shadowPass, ToneMappingPass& toneMappingPass, Renderer& renderer,
+    bool ReloadRenderingSettings(ShadowMapPass& shadowPass, PostProcessPipeline& postProcess, Renderer& renderer,
         std::string& message);
 
 private:
     std::string MakeObjectId() const;
     std::string MakeAreaId() const;
+    LucianSettingsEditor m_CharacterSettingsEditor;
     SceneDefinition m_Definition;
     EditorSelection m_Selection;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。

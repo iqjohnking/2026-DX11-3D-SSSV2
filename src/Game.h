@@ -7,7 +7,7 @@
 #include "ActionHint.h"
 #include "PlayerPreferences.h"
 #include "ShadowMapPass.h"
-#include "ToneMappingPass.h"
+#include "PostProcessPipeline.h"
 #if defined(_DEBUG)
 #include "SceneEditor.h"
 #endif
@@ -28,6 +28,7 @@ class CameraManager;
 class ObjectManager;
 class CollisionSystem;
 class ParticleManager;
+class BulletManager;
 
 // ゲームと開発用表示の更新順序、描画順序を管理する。
 class Game final
@@ -49,7 +50,8 @@ public:
     const ObjectManager& GetObjectManager() const { return *m_ObjectManager; }
     std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
     ShadowMapPass& GetShadowMapPass() { return m_ShadowMapPass; }
-    ToneMappingPass& GetToneMappingPass() { return m_ToneMappingPass; }
+    ToneMappingPass& GetToneMappingPass() { return m_PostProcess.GetToneMappingPass(); }
+    PostProcessPipeline& GetPostProcessPipeline() { return m_PostProcess; }
     SceneDefinitionApplier& GetSceneDefinitionApplier() { return m_SceneDefinitionApplier; }
     const SceneDefinitionApplier& GetSceneDefinitionApplier() const { return m_SceneDefinitionApplier; }
     CollisionSystem& GetCollisionSystem() { return *m_CollisionSystem; }
@@ -86,13 +88,14 @@ private:
     std::shared_ptr<ObjectManager> m_ObjectManager;
     std::shared_ptr<CollisionSystem> m_CollisionSystem;
     std::shared_ptr<ParticleManager> m_ParticleManager;
+    std::shared_ptr<BulletManager> m_BulletManager;
     SceneDefinitionApplier m_SceneDefinitionApplier;
     // Debug ビルドだけ、ステージの編集状態を保持する。
 #if defined(_DEBUG)
     SceneEditor m_SceneEditor;
 #endif
     ShadowMapPass m_ShadowMapPass;
-    ToneMappingPass m_ToneMappingPass;
+    PostProcessPipeline m_PostProcess;
 #if defined(_DEBUG)
     float m_FrameSeconds = 0.0f;
     float m_UpdateMilliseconds = 0.0f;

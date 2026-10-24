@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <span>
 #include <utility>
 #include <vector>
 #include "CollisionEvent.h"
@@ -10,7 +11,8 @@
 class ObjectManager;
 
 // Game が投影と GPU 状態を切り替える描画順序。
-enum class RenderLayer { World3D, WorldTransparent, UI };
+// WorldOverlay は Tone Mapping 後も 3D の深度を使う操作用表示。
+enum class RenderLayer { World3D, WorldTransparent, WorldOverlay, UI };
 
 // 各物件が振る舞いとワールド座標の Collider を所有する。
 class ObjectBase
@@ -26,7 +28,11 @@ public:
     // 各具体物件が持つ幾何だけを提出する。更新・UI・エフェクトは実行しない。
     virtual void DrawShadow() {}
     virtual RenderLayer GetRenderLayer() const { return RenderLayer::World3D; }
-    // 既存物件用。通常の Enter / Stay の既定処理から呼び出す。
+    // 本フレームの全接触を見て、同じ添字の採否・優先度だけを返す。Exit は含まない。
+    // 全物件の判定後に通知するため、ここでは自身・相手の状態変更や効果の実行をしない。
+    virtual void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
+    { (void)events; (void)responses; }
+    // 既存物件用。採用された通常の Enter / Stay の既定処理から呼び出す。
     virtual void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)
     { (void)other; (void)ownCollider; (void)otherCollider; }
     virtual void OnCollisionEnter(const CollisionEvent& event)

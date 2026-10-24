@@ -153,8 +153,8 @@ bool CollisionSphereCapsule(const CollisionBoundingSphere& sphere, const Boundin
 bool CollisionCylinder(const BoundingCylinder& cylinderA, const BoundingCylinder& cylinderB);
 bool CollisionSphereCylinder(const CollisionBoundingSphere& sphere, const BoundingCylinder& cylinder);
 bool CollisionCapsuleCylinderApprox(const BoundingCapsule& capsule, const BoundingCylinder& cylinder);
-bool CollisionSegmentSphere(const Segment& segment, const CollisionBoundingSphere& sphere);
-bool CollisionSegmentCapsule(const Segment& segment, const BoundingCapsule& capsule);
+bool CollisionSegmentSphere(const Segment& segment, const CollisionBoundingSphere& sphere, float* hitT = nullptr);
+bool CollisionSegmentCapsule(const Segment& segment, const BoundingCapsule& capsule, float* hitT = nullptr);
 
 bool CollisionSpherePlane(const CollisionBoundingSphere& sphere, const CollisionPlane& plane);
 bool CollisionSegmentPlane(

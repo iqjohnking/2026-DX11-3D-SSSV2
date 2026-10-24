@@ -9,17 +9,17 @@
     開始位置の秒数 = 対象クリップの実再生秒数 × 正規化位置。
     PlaybackSpeed を変えると換算秒数は変わるが、指定した再生位置の割合は変わらない。
 
-■ ExitTimeStart：A のどこで遷移を開始するか（UI: Exit Time Start）
+■ ExitTimeStart：A のどこで遷移を開始するか（JSON: exitClipRatio、UI: Exit Clip Ratio）
     A の全クリップに対する 0～1 の位置。B の開始位置やブレンド時間ではない。
     UI の Source exit 秒数 = GetDurationSeconds(A) × ExitTimeStart。
     動作側の DurationSeconds 上限に対する割合ではない。Early の出口は動作終了より前に置く。
 
-■ TargetStartNormalizedTime：B のどこから再生するか（UI: Target Start Time）
+■ TargetStartNormalizedTime：B のどこから再生するか（JSON: targetStartClipRatio、UI: Target Start Clip Ratio）
     B の全クリップに対する 0～1 の開始位置。A の現在時刻は変更しない。
     UI の Target Start Seconds = GetDurationSeconds(B) × TargetStartNormalizedTime。
     割合と秒数は同じ設定の別表示であり、両方を加算しない。
-    0.3 なら B の先頭 30% を飛ばす。待機・移動など動作時計を持たない表示にだけ使う。
-    B が動作時計を持つ段階（終了条件 Animation／Time）の場合は無視し、
+    0.3 なら B の先頭 30% を飛ばす。入力待ちの待機・移動の表示にだけ使う。
+    B が動作の段階（終了条件が Input 以外）の場合は無視し、
     動作側の phases[].playback.startNormalizedTime から再生する。前段を飛ばす場合は動作側で指定する。
 
 ■ BlendSeconds：A の姿勢から B の姿勢へ混ぜる実時間（秒）

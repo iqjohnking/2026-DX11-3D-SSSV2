@@ -90,6 +90,7 @@ void SceneEditor::Update(Game& game)
         if (m_SharedLoaded) game.GetSceneDefinitionApplier().SetOutlineSettings(m_OutlineSettings);
         m_PendingShared = false;
     }
+    m_CharacterSettingsEditor.Update();
     if (m_SaveRequested)
     {
         m_SaveRequested = false;
@@ -214,7 +215,7 @@ std::string SceneEditor::MakeAreaId() const
 
 bool SceneEditor::AddObject(SceneObjectType type, std::string& error)
 {
-    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::EnemyRobot)
+    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::EnemyRobotRanged)
     { error = "Choose terrain or an enemy; the stage keeps one player."; return false; }
     SceneDefinition next = m_Definition;
     SceneObjectDefinition object;
@@ -326,19 +327,19 @@ bool SceneEditor::SaveLucianSettings(std::string& message)
     return true;
 }
 
-// 陰影と Tone Mapping は各パスが現在値を持つ。rendering.json の該当部分だけを書き換える。
-bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const ToneMappingPass& toneMappingPass,
+// 陰影と後処理は各パスが現在値を持つ。rendering.json の該当部分だけを書き換える。
+bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
     std::string& message)
 {
-    if (!RenderingSettingsLoader::Save(shadowPass, toneMappingPass, message)) return false;
+    if (!RenderingSettingsLoader::Save(shadowPass, postProcess, message)) return false;
     m_RenderingModified = false;
     return true;
 }
 
-bool SceneEditor::ReloadRenderingSettings(ShadowMapPass& shadowPass, ToneMappingPass& toneMappingPass,
+bool SceneEditor::ReloadRenderingSettings(ShadowMapPass& shadowPass, PostProcessPipeline& postProcess,
     Renderer& renderer, std::string& message)
 {
-    if (!RenderingSettingsLoader::Load(shadowPass, toneMappingPass, renderer, message)) return false;
+    if (!RenderingSettingsLoader::Load(shadowPass, postProcess, renderer, message)) return false;
     m_RenderingModified = false;
     return true;
 }

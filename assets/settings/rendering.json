@@ -62,5 +62,21 @@
     "toneMapping": {
         "enabled": true,
         "exposure": 1.0
+    },
+    "bloom": {
+        "enabled": true,
+        "threshold": 1.0,
+        "intensity": 0.65,
+        "blurIterations": 4,
+        "extractMaxChannel": false
+    },
+    "colorGrading": {
+        "enabled": true,
+        "contrast": 1.0,
+        "saturation": 1.0,
+        "temperature": 0.0
+    },
+    "fxaa": {
+        "enabled": true
     }
 }

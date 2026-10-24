@@ -19,4 +19,6 @@ struct ParticleEffectLayerData
 struct ParticleEffectData
 {
     std::vector<ParticleEffectLayerData> Layers;
+    // true は開始時の発射に続けて、止められるまで各層の連続発射を行う。false は開始時の発射だけ。
+    bool Loop = false;
 };
