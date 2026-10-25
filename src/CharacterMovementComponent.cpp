@@ -596,10 +596,48 @@ void CharacterMovementComponent::MovementStep::ApplySteepRampSlide(float deltaTi
 bool CharacterMovementComponent::SetSettings(const Settings& settings)
 {
     if (!std::isfinite(settings.Gravity) || settings.Gravity > 0.0f ||
-        !std::isfinite(settings.JumpVelocity) || settings.JumpVelocity < 0.0f)
+        !std::isfinite(settings.JumpVelocity) || settings.JumpVelocity < 0.0f ||
+        !std::isfinite(settings.BodyPushWeight) || settings.BodyPushWeight < 0.0f)
         return false;
     m_Settings = settings;
     return true;
+}
+
+Vector3 CharacterMovementComponent::ConstrainBodyPush(const Transform& transform, const StageCollisionData& collision, const Vector3& displacement) const
+{
+    MovementStep step{transform.GetPosition(), transform.GetScale(), m_LocalBounds, collision, Vector3::Zero, m_IsGrounded};
+    Vector3 horizontal(displacement.x, 0.0f, displacement.z);
+    const float distance = horizontal.Length();
+    if (!std::isfinite(distance) || distance <= 1.0e-6f) return Vector3::Zero;
+    // 一回の補正も半径より小さく刻み、壁を飛び越えないようにする。
+    const float stepLength = std::max(step.BuildCapsuleAt(step.m_Position).Radius * 0.5f, 0.01f);
+    const int steps = std::clamp(static_cast<int>(std::ceil(std::min(distance / stepLength, 64.0f))), 1, 64);
+    const Vector3 increment = horizontal * (std::min(distance, stepLength * 64.0f) / distance / static_cast<float>(steps));
+    for (int index = 0; index < steps; ++index)
+    {
+        Vector3 velocity = increment;
+        step.ResolveHorizontalMovement(velocity, 1.0f);
+        if (m_IsGrounded)
+        {
+            // 通常移動と同じ斜面追従を使い、重力や動作時間は進めない。
+            step.ResolveVerticalMovement(step.m_Velocity, 0.0f);
+            step.UpdateGroundProbe();
+        }
+    }
+    return step.m_Position - transform.GetPosition();
+}
+
+void CharacterMovementComponent::SyncBodyPosition(Transform& transform, const StageCollisionData& collision)
+{
+    MovementStep step{transform.GetPosition(), transform.GetScale(), m_LocalBounds, collision, m_Velocity, m_IsGrounded};
+    if (m_IsGrounded)
+    {
+        step.ResolveVerticalMovement(step.m_Velocity, 0.0f);
+        step.UpdateGroundProbe();
+        m_IsGrounded = step.m_IsGrounded;
+    }
+    transform.SetPosition(step.m_Position);
+    m_Capsule = step.BuildCapsuleAt(step.m_Position);
 }
 
 void CharacterMovementComponent::StartKnockback(const Vector3& velocity, float seconds)

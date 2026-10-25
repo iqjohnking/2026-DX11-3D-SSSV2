@@ -52,7 +52,7 @@ protected:
 
 private:
     friend class EnemyRobotActionController;
-    void UpdateHurtCollider();
+    void UpdateBodyAndHurtColliders();
     void FinishDeath();
     DirectX::SimpleMath::Matrix GetModelWorld() const;
     ObjectManager& m_Objects;
@@ -66,6 +66,7 @@ private:
     EnemyRobotActionController m_ActionController;
     SkinningPalette m_SkinningPalette;
     ModelAppearance m_Appearance;
+    ColliderId m_BodyColliderId = 0;
     ColliderId m_HurtColliderId = 0;
     float m_HitFlashRemaining = 0.0f;
     EnemyRobotBodySettings m_Body{};

@@ -25,6 +25,10 @@ namespace
 EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles)
     : EnemyBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_DeathParticles(std::move(particles))
 {
+    Collider body;
+    body.type = ColliderType::Cylinder;
+    body.kind = ColliderKind::Body;
+    m_BodyColliderId = AddCollider(std::move(body)).GetId();
     Collider hurt;
     hurt.type = ColliderType::Cylinder;
     hurt.kind = ColliderKind::Hurt;
@@ -58,7 +62,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
         !m_DeathParticles.Initialize(explosion, error)) return false;
     // 初期接地と Collider だけを同期する。初期化で毎フレームの行動処理は呼ばない。
     GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, 0.0f);
-    UpdateHurtCollider();
+    UpdateBodyAndHurtColliders();
     return true;
 }
 
@@ -80,7 +84,7 @@ bool EnemyRobotBase::SetActionSettings(const EnemyRobotActionSettingsSet& action
 void EnemyRobotBase::SetTransform(const Transform& transform)
 {
     ObjectBase::SetTransform(transform);
-    UpdateHurtCollider();
+    UpdateBodyAndHurtColliders();
 }
 
 // ===== 毎フレームの更新と描画 =====
@@ -100,7 +104,7 @@ void EnemyRobotBase::Update(float deltaTime)
     // AI 層が次の行動を選んでから、行動層が実行する。
     UpdateAI(deltaTime);
     m_ActionController.Update(m_Collision.CollectStageCollision(), deltaTime);
-    UpdateHurtCollider();
+    UpdateBodyAndHurtColliders();
 }
 
 void EnemyRobotBase::Draw()
@@ -140,6 +144,7 @@ void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool survived)
 void EnemyRobotBase::OnDeath()
 {
     // 死亡直後に判定を止め、アニメーション終了後に遅延削除する。
+    if (Collider* body = FindCollider(m_BodyColliderId)) body->Enabled = false;
     if (Collider* hurt = FindCollider(m_HurtColliderId)) hurt->Enabled = false;
     m_HitFlashRemaining = 0.0f;
     // 致命傷の命中でも閃光を見せるため、ここでは混合率を 0 に戻さない。
@@ -149,14 +154,16 @@ void EnemyRobotBase::OnDeath()
 }
 
 // ===== 判定・削除・モデル座標の内部処理 =====
-void EnemyRobotBase::UpdateHurtCollider()
+void EnemyRobotBase::UpdateBodyAndHurtColliders()
 {
-    Collider* hurt = FindCollider(m_HurtColliderId);
-    if (!hurt) return;
     const Vector3& scale = GetTransform().GetScale();
-    hurt->cylinder.Height = m_Body.Height * std::abs(scale.y);
-    hurt->cylinder.Radius = m_Body.Radius * std::max(std::abs(scale.x), std::abs(scale.z));
-    hurt->cylinder.Center = GetTransform().GetPosition() + Vector3(0.0f, hurt->cylinder.Height * 0.5f, 0.0f);
+    BoundingCylinder bounds{};
+    bounds.Height = m_Body.Height * std::abs(scale.y);
+    bounds.Radius = m_Body.Radius * std::max(std::abs(scale.x), std::abs(scale.z));
+    bounds.Center = GetTransform().GetPosition() + Vector3(0.0f, bounds.Height * 0.5f, 0.0f);
+    // 寸法は共通でも判定は分け、受傷判定だけを無効にできるようにする。
+    if (Collider* body = FindCollider(m_BodyColliderId)) body->cylinder = bounds;
+    if (Collider* hurt = FindCollider(m_HurtColliderId)) hurt->cylinder = bounds;
 }
 
 void EnemyRobotBase::FinishDeath()

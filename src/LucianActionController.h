@@ -69,7 +69,7 @@ public:
     void GetActionHints(const Input& input, std::vector<ActionHint>& outHints) const;
 
     // 毎フレームの入力と更新。並行操作は両者の間で実行する。
-    void HandleInput(const Input& input, float deltaTime);
+    void HandleInput(const Input& input, float gameDeltaTime, float realDeltaTime);
     void Update(const Input& input, const StageCollisionData& collision, float deltaTime);
 
     // 外部からの動作要求と取消。

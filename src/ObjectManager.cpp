@@ -63,11 +63,11 @@ void ObjectManager::ApplyPendingObjects()
         m_Objects.push_back(std::move(object));
     m_PendingObjects.clear();
 }
-void ObjectManager::Update(float deltaTime)
+void ObjectManager::Update(float gameDeltaTime, float realDeltaTime)
 {
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
         if (object->IsActive())
-            object->Update(deltaTime);
+            object->UpdateFrame(gameDeltaTime, realDeltaTime);
 }
 void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
 {

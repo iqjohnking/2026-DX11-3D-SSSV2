@@ -23,6 +23,9 @@ public:
     ObjectBase& operator=(const ObjectBase&) = delete;
 
     virtual void Update(float deltaTime) { (void)deltaTime; }
+    // 管理側の更新入口。通常はゲーム時間だけ使い、UI や混在する物件だけが選び直す。
+    virtual void UpdateFrame(float gameDeltaTime, float realDeltaTime)
+    { (void)realDeltaTime; Update(gameDeltaTime); }
     virtual void Draw() {}
     virtual bool CastsShadow() const { return GetRenderLayer() == RenderLayer::World3D; }
     // 各具体物件が持つ幾何だけを提出する。更新・UI・エフェクトは実行しない。

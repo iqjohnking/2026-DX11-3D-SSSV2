@@ -17,7 +17,7 @@ void LucianActionController::ApplyAirHeavyAttackMovement(const StageCollisionDat
         verticalVelocity = -phase->FallSpeed;
     else if (m_Phase == LucianPhase::Rise && deltaTime > 0.0f && phase->DurationSeconds > 0.0f)
     {
-        // 設定時間（実時間）内に上昇距離を配分し、前回からの差分を速度にする。
+        // 設定時間（ゲーム時間）内に上昇距離を配分し、前回からの差分を速度にする。
         const auto heightAt = [phase](float seconds)
         {
             const float t = std::clamp(seconds / phase->DurationSeconds, 0.0f, 1.0f);

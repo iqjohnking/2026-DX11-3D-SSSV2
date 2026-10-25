@@ -25,6 +25,8 @@ public:
     void TakeHit(const HitInfo& hit);
     CharacterMovementComponent& GetMovement() { return m_Movement; }
     const CharacterMovementComponent& GetMovement() const { return m_Movement; }
+    // 衝突通知後の一括補正。派生型や攻撃側を参照せず、各判定を同じ量だけ移動する。
+    void ApplyBodyPush(const Vector3& displacement, const StageCollisionData& collision);
     void Draw() override = 0;
 
 protected:
@@ -34,6 +36,7 @@ protected:
     void ResetMaxHealth(int maxHealth);
     // 体力が 0 になった時だけ通知する。演出や物件の削除要求は派生側が決める。
     virtual void OnDeath() = 0;
+    virtual void OnBodyPushed() {}
     // 有効な被弾ごとに、体力を減らす前に一度だけ呼ぶ。被弾の反応はこの一つで受ける。
     // survived は被弾後も生存する場合に true。死亡する被弾では OnDeath が続けて呼ばれる。
     // 既定は揺れとノックバックの開始だけで、特定の攻撃者を参照しない。派生側は基底を呼んでから固有の反応を足す。

@@ -42,9 +42,10 @@ namespace
 
 // 入力を動作要求へ変換する。同一フレームは閃避 → ジャンプ → 重攻撃 → 通常攻撃の順。
 // 閃避が受け付けられたフレームでは、他の動作入力を処理しない。
-void LucianActionController::HandleInput(const Input& input, float deltaTime)
+void LucianActionController::HandleInput(const Input& input, float gameDeltaTime, float realDeltaTime)
 {
-    deltaTime = (std::isfinite(deltaTime) && deltaTime > 0.0f) ? deltaTime : 0.0f;
+    gameDeltaTime = (std::isfinite(gameDeltaTime) && gameDeltaTime > 0.0f) ? gameDeltaTime : 0.0f;
+    realDeltaTime = (std::isfinite(realDeltaTime) && realDeltaTime > 0.0f) ? realDeltaTime : 0.0f;
     m_WalkRequested = input.Walk;
     m_HasMoveInput = HasDirection(input.Direction);
     m_GroundJumpRequested = false;
@@ -53,7 +54,7 @@ void LucianActionController::HandleInput(const Input& input, float deltaTime)
         m_IsRunning = false;
         m_DashCanStartRun = false;
     }
-    m_RunDirectionMemorySeconds = std::max(m_RunDirectionMemorySeconds - deltaTime, 0.0f);
+    m_RunDirectionMemorySeconds = std::max(m_RunDirectionMemorySeconds - realDeltaTime, 0.0f);
     if (!CanHandleActionInput(input.Direction)) { ClearBufferedInput(); return; }
     if (m_BufferedAction)
     {

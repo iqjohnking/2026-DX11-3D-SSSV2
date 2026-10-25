@@ -61,8 +61,8 @@ bool LucianCharacter::Initialize(std::string& error)
     LucianAnimationDefinitionSet animations;
     if (!LucianDataLoader::LoadCharacter(data, error) || !LucianDataLoader::LoadAnimations(animations, error))
         return false;
-    if (!GetMovement().SetSettings(data.Movement) || !SetActionSettings(data.Actions) ||
-        !SetAnimationDefinitions(animations))
+    if (!GetMovement().SetSettings(data.Movement) || !SetAnimationDefinitions(animations) ||
+        !SetActionSettings(data.Actions))
     {
         error = "Lucian movement, action or animation settings are invalid.";
         return false;
@@ -199,24 +199,30 @@ void LucianCharacter::SetTransform(const Transform& transform)
 
 void LucianCharacter::Update(float deltaTime)
 {
-    if (!IsAlive()) { UpdateDeathPresentation(deltaTime); return; }
-    if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
-    m_JustEvadeMessageRemaining = std::max(0.0f, m_JustEvadeMessageRemaining - deltaTime);
-    UpdateHitReaction(deltaTime);
-    UpdateAreaMovementInput(deltaTime);
+    UpdateFrame(deltaTime, deltaTime);
+}
+
+void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
+{
+    if (!std::isfinite(gameDeltaTime) || gameDeltaTime < 0.0f ||
+        !std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
+    if (!IsAlive()) { UpdateDeathPresentation(gameDeltaTime); return; }
+    m_JustEvadeMessageRemaining = std::max(0.0f, m_JustEvadeMessageRemaining - realDeltaTime);
+    UpdateHitReaction(gameDeltaTime);
+    UpdateAreaMovementInput(realDeltaTime);
     m_Sword.BeginFrame();
     m_ActionController.BeginFrame();
     const StageCollisionData collision = m_Collision.CollectStageCollision();
     if (m_Animation.IsPreviewing())
     {
-        m_Animation.Update(deltaTime);
+        m_Animation.Update(realDeltaTime);
     }
     else
     {
         const LucianActionController::Input input = ReadActionInput();
-        m_ActionController.HandleInput(input, deltaTime);
-        UpdateIndependentInput(deltaTime);
-        m_ActionController.Update(input, collision, deltaTime);
+        m_ActionController.HandleInput(input, gameDeltaTime, realDeltaTime);
+        UpdateIndependentInput(realDeltaTime);
+        m_ActionController.Update(input, collision, gameDeltaTime);
         UpdateLockOn();
     }
     // プレビュー開始で動作を取り消した場合も、循環効果をここで止める。
@@ -407,6 +413,7 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
 {
     if (!IsInputEnabled()) { UpdateSelfDestructInput(false, false, deltaTime); return; }
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+    if (!input) return;
     if (input->IsPressed(InputAction::PodFireToggle)) m_Drone.TryToggleContinuousFire();
     if (input->IsPressed(InputAction::PodProgram)) m_Drone.TryFireProgram(m_Objects);
     if (input->IsPressed(InputAction::Interact)) TryInteract();
@@ -543,7 +550,7 @@ void LucianCharacter::UpdateSelfDestructInput(bool held, bool released, float de
 }
 
 // ===== 装備・当たり判定の同期 =====
-// 段階が要求した粒子効果を始め、要求した段階が終わった循環効果を止める。循環中は Lucian に追従する。
+// イベントが要求した粒子効果を始め、所有する動作・段階が終わった循環効果を止める。
 void LucianCharacter::UpdatePhaseEffects()
 {
     using namespace DirectX::SimpleMath;

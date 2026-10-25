@@ -25,7 +25,7 @@ public:
     // 継続して観察する利用側は、この共有参照から weak_ptr を作る。
     std::shared_ptr<ObjectBase> FindSharedObject(std::uint64_t id) const;
     std::span<const std::shared_ptr<ObjectBase>> GetObjects() const { return m_Objects; }
-    void Update(float deltaTime);
+    void Update(float gameDeltaTime, float realDeltaTime);
     void Draw(RenderLayer layer, const Camera& camera);
     void DrawShadow();
 

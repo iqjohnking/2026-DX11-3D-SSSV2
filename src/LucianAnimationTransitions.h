@@ -22,7 +22,7 @@
     B が動作の段階（終了条件が Input 以外）の場合は無視し、
     動作側の phases[].playback.startNormalizedTime から再生する。前段を飛ばす場合は動作側で指定する。
 
-■ BlendSeconds：A の姿勢から B の姿勢へ混ぜる実時間（秒）
+■ BlendSeconds：A の姿勢から B の姿勢へ混ぜる更新時間（秒。ゲーム中は時間倍率に従う）
     0.15 は 0.15 秒。クリップの割合ではなく、PlaybackSpeed でも割らない。
     ブレンド終了と、攻撃・収刀の正式な動作終了は別の判定。
 

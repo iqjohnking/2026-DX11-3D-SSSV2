@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include <unordered_map>
 #include "CollisionEvent.h"
 #include "StageCollisionData.h"
 
@@ -49,6 +50,8 @@ public:
         std::function<void()> OnComplete;
     };
     void SubmitSweptAttack(SweptAttack attack);
+    // 全物件の移動前に呼ぶ。完全重合時の方向と、押せない者同士の移動制限に使う。
+    void BeginFrame();
     void Update();
     // 移動と相機が、現在の有効な地形だけを問い合わせる。
     StageCollisionData CollectStageCollision() const;
@@ -70,6 +73,7 @@ private:
         std::uint64_t Object;
         ColliderId Id;
         Collider Shape;
+        ObjectBase* Owner;
     };
     std::vector<Entry> CollectColliders() const;
     void Notify(CollisionPair& pair, CollisionEventType type, ObjectBase& receiver, ObjectBase* other, bool first);
@@ -77,4 +81,5 @@ private:
     std::vector<CollisionPair> m_Pairs;
     bool m_Updating = false;
     std::vector<SweptAttack> m_SweptAttacks;
+    std::unordered_map<std::uint64_t, Vector3> m_BodyStartPositions;
 };

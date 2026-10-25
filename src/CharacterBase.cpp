@@ -14,6 +14,29 @@ void CharacterBase::ResetMaxHealth(int maxHealth)
     m_Health = m_MaxHealth;
 }
 
+void CharacterBase::ApplyBodyPush(const Vector3& displacement, const StageCollisionData& collision)
+{
+    if (!IsAlive() || displacement.LengthSquared() <= 1.0e-12f) return;
+    const Vector3 previousPosition = GetTransform().GetPosition();
+    GetTransform().SetPosition(previousPosition + displacement);
+    m_Movement.SyncBodyPosition(GetTransform(), collision);
+    const Vector3 appliedDisplacement = GetTransform().GetPosition() - previousPosition;
+    for (Collider& collider : GetColliders())
+    {
+        switch (collider.type)
+        {
+        case ColliderType::Capsule:
+            collider.capsule.StartPoint += appliedDisplacement;
+            collider.capsule.EndPoint += appliedDisplacement;
+            break;
+        case ColliderType::Cylinder: collider.cylinder.Center += appliedDisplacement; break;
+        case ColliderType::Sphere: collider.sphere.Center += appliedDisplacement; break;
+        default: break;
+        }
+    }
+    OnBodyPushed();
+}
+
 void CharacterBase::TakeDamage(int damage)
 {
     HitInfo hit;

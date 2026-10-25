@@ -77,6 +77,7 @@ public:
     void SetSkirtPhysicsEnabled(bool enabled);
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
+    void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
     void Draw() override;
     void DrawShadow() override;
     bool CastsShadow() const override { return IsAlive(); }
@@ -97,6 +98,7 @@ public:
     void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) override;
 
 protected:
+    void OnBodyPushed() override;
     void OnDeath() override;
     void ApplyHitReaction(const HitInfo& hit, bool survived) override;
 
@@ -168,7 +170,7 @@ private:
 #if defined(_DEBUG)
     FootIK::Settings m_EditorFootIKSettings{};
 #endif
-    // 循環中の効果。要求した段階が終わったら止める。発射元は上の集合が所有する。
+    // 循環中の効果。所有する動作・段階が終わったら止める。発射元は上の集合が所有する。
     struct ActivePhaseEffect
     {
         ParticleEmitter* Emitter = nullptr;

@@ -17,6 +17,7 @@ public:
         // 調整値は各キャラクターの資料檔から設定する。
         float Gravity = 0.0f;
         float JumpVelocity = 0.0f;
+        float BodyPushWeight = 0.0f; // 0 は押されない。自分の移動は止めない。
     };
     const Settings& GetSettings() const { return m_Settings; }
     bool SetSettings(const Settings& settings);
@@ -58,6 +59,9 @@ public:
     Vector3 GetVelocity() const { return m_Velocity + m_SlopeSlideVelocity; }
     float GetVerticalVelocity() const { return m_Velocity.y; }
     const BoundingCapsule& GetCapsule() const { return m_Capsule; }
+    // 地形だけで補正量を制限する。入力速度・外力時間・着地イベントは更新しない。
+    Vector3 ConstrainBodyPush(const Transform& transform, const StageCollisionData& collision, const Vector3& displacement) const;
+    void SyncBodyPosition(Transform& transform, const StageCollisionData& collision);
 
 private:
     struct MovementStep;

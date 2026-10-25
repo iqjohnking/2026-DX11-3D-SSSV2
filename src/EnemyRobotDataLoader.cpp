@@ -67,8 +67,10 @@ namespace
         if (data.MaxHealth <= 0) JsonData::Fail(context + ".maxHealth", "must be positive.");
 
         const Json& movement = JsonData::Object(document, "movement", context);
-        JsonData::CheckKeys(movement, {"gravity"}, true, context + ".movement");
+        JsonData::CheckKeys(movement, {"gravity", "bodyPushWeight"}, true, context + ".movement");
         JsonData::Read(movement, "gravity", data.Movement.Gravity, context + ".movement");
+        JsonData::Read(movement, "bodyPushWeight", data.Movement.BodyPushWeight, context + ".movement");
+        if (data.Movement.BodyPushWeight < 0.0f) JsonData::Fail(context + ".movement.bodyPushWeight", "must not be negative.");
 
         const std::string bodyContext = context + ".body";
         const Json& body = JsonData::Object(document, "body", context);

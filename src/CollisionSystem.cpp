@@ -2,10 +2,164 @@
 
 #include <algorithm>
 #include <limits>
+#include <cmath>
+#include <unordered_set>
+#include "CharacterBase.h"
 #include "ObjectManager.h"
 
 namespace
 {
+    bool NeedsContact(const Collider& a, const Collider& b)
+    {
+        if (a.IsTrigger() || b.IsTrigger()) return true;
+        if (a.kind == ColliderKind::Body && b.kind == ColliderKind::Body) return true;
+        return (a.kind == ColliderKind::Attack && b.kind == ColliderKind::Hurt) ||
+               (b.kind == ColliderKind::Attack && a.kind == ColliderKind::Hurt);
+    }
+
+    struct BodyPush
+    {
+        CharacterBase* Character;
+        ColliderId Id;
+        Vector3 Center;
+        Vector3 Start;
+        float Radius;
+        float Bottom;
+        float Top;
+        float Weight;
+        Vector3 Offset{};
+        Vector3 Correction{};
+        float MaxCorrection = 0.0f;
+    };
+
+    bool GetBodyBounds(const Collider& shape, Vector3& center, float& radius, float& bottom, float& top)
+    {
+        center = shape.GetCenter();
+        switch (shape.type)
+        {
+        case ColliderType::Capsule:
+            radius = shape.capsule.Radius;
+            bottom = std::min(shape.capsule.StartPoint.y, shape.capsule.EndPoint.y) - radius;
+            top = std::max(shape.capsule.StartPoint.y, shape.capsule.EndPoint.y) + radius;
+            break;
+        case ColliderType::Cylinder:
+            radius = shape.cylinder.Radius;
+            bottom = center.y - shape.cylinder.Height * 0.5f;
+            top = center.y + shape.cylinder.Height * 0.5f;
+            break;
+        case ColliderType::Sphere:
+            radius = shape.sphere.Radius;
+            bottom = center.y - radius;
+            top = center.y + radius;
+            break;
+        default: return false;
+        }
+        return radius > 0.0f && top > bottom;
+    }
+
+    void ResolveBodyPushes(std::vector<BodyPush>& bodies, const StageCollisionData& stage)
+    {
+        // Body だけを X 軸で絞る。反復ごとに候補を更新し、押された先の隣人も扱う。
+        std::vector<std::size_t> order;
+        order.reserve(bodies.size());
+        for (std::size_t index = 0; index < bodies.size(); ++index)
+        {
+            const BodyPush& body = bodies[index];
+            const Collider* collider = body.Character->FindCollider(body.Id);
+            if (body.Character->IsAlive() && collider && collider->Enabled) order.push_back(index);
+        }
+        const auto minX = [&](const BodyPush& body) { return std::min(body.Start.x, body.Center.x + body.Offset.x) - body.Radius; };
+        const auto maxX = [&](const BodyPush& body) { return std::max(body.Start.x, body.Center.x + body.Offset.x) + body.Radius; };
+        const auto accumulate = [](BodyPush& body, const Vector3& correction)
+        {
+            body.Correction += correction;
+            body.MaxCorrection = std::max(body.MaxCorrection, correction.Length());
+        };
+        constexpr int kMaxBodyIterations = 8; // 密集時の計算量を制限する解算上限。
+        for (int iteration = 0; iteration < kMaxBodyIterations; ++iteration)
+        {
+            for (BodyPush& body : bodies) { body.Correction = Vector3::Zero; body.MaxCorrection = 0.0f; }
+            std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b)
+            {
+                const float left = minX(bodies[a]);
+                const float right = minX(bodies[b]);
+                return (left != right) ? left < right : bodies[a].Character->GetId() < bodies[b].Character->GetId();
+            });
+            for (std::size_t first = 0; first < order.size(); ++first)
+            {
+                BodyPush& a = bodies[order[first]];
+                for (std::size_t second = first + 1; second < order.size(); ++second)
+                {
+                    BodyPush& b = bodies[order[second]];
+                    if (minX(b) > maxX(a)) break;
+                    if (a.Character == b.Character || a.Top + a.Offset.y <= b.Bottom + b.Offset.y ||
+                        b.Top + b.Offset.y <= a.Bottom + a.Offset.y) continue;
+                    const float radius = a.Radius + b.Radius;
+                    Vector3 start = b.Start - a.Start;
+                    Vector3 delta = b.Center + b.Offset - a.Center - a.Offset;
+                    start.y = delta.y = 0.0f;
+                    Vector3 normal = delta;
+                    float hitT = 1.0f;
+                    bool swept = false;
+                    // 最終位置が入れ替わる移動も、最初に接触した側で止める。
+                    if (start.LengthSquared() >= radius * radius && (delta - start).LengthSquared() > 1.0e-12f)
+                    {
+                        swept = CollisionSegmentSphere({start, delta}, {Vector3::Zero, radius}, &hitT);
+                        if (swept) normal = Vector3::Lerp(start, delta, hitT);
+                    }
+                    if (!swept && delta.LengthSquared() >= radius * radius) continue;
+                    if (normal.LengthSquared() <= 1.0e-12f) normal = start;
+                    if (normal.LengthSquared() <= 1.0e-12f)
+                        normal = (a.Character->GetId() < b.Character->GetId()) ? Vector3::UnitX : -Vector3::UnitX;
+                    normal.Normalize();
+                    const float penetration = radius - delta.Dot(normal);
+                    if (penetration <= 1.0e-5f) continue;
+                    if (a.Weight == 0.0f && b.Weight == 0.0f)
+                    {
+                        // 押すのではなく、自分が接触後に進んだ分を取り消す。
+                        Vector3 moveA = a.Center + a.Offset - a.Start;
+                        Vector3 moveB = b.Center + b.Offset - b.Start;
+                        moveA.y = moveB.y = 0.0f;
+                        if (swept)
+                        {
+                            accumulate(a, moveA * (hitT - 1.0f));
+                            accumulate(b, moveB * (hitT - 1.0f));
+                        }
+                        else
+                        {
+                            accumulate(a, -normal * std::min(penetration, std::max(0.0f, moveA.Dot(normal))));
+                            accumulate(b, normal * std::min(penetration, std::max(0.0f, -moveB.Dot(normal))));
+                        }
+                        continue;
+                    }
+                    // 最大値で割ってから比率化し、大きな設定値でも加算を溢れさせない。
+                    const float scale = std::max(a.Weight, b.Weight);
+                    const float weightA = a.Weight / scale;
+                    const float weightB = b.Weight / scale;
+                    accumulate(a, -normal * (penetration * weightA / (weightA + weightB)));
+                    accumulate(b, normal * (penetration * weightB / (weightA + weightB)));
+                }
+            }
+            bool moved = false;
+            for (std::size_t index : order)
+            {
+                BodyPush& body = bodies[index];
+                const float length = body.Correction.Length();
+                if (length <= 1.0e-6f) continue;
+                // 多数の接触の和で飛ばないよう、最大の一接触分までに抑える。
+                body.Correction *= std::min(1.0f, body.MaxCorrection / length);
+                Transform transform = body.Character->GetTransform();
+                transform.SetPosition(transform.GetPosition() + body.Offset);
+                const Vector3 correction = body.Character->GetMovement().ConstrainBodyPush(transform, stage, body.Correction);
+                body.Offset += correction;
+                moved = moved || correction.LengthSquared() > 1.0e-12f;
+            }
+            if (!moved) break;
+        }
+        // 解算中は実物を動かさず、装備や Collider の同期は一人一回だけ行う。
+        for (std::size_t index : order) bodies[index].Character->ApplyBodyPush(bodies[index].Offset, stage);
+    }
+
     const CollisionPair* FindPair(const std::vector<CollisionPair>& pairs, const CollisionPair& target)
     {
         const auto found = std::find_if(
@@ -35,6 +189,16 @@ void CollisionSystem::Clear()
 {
     m_Pairs.clear();
     m_SweptAttacks.clear();
+    m_BodyStartPositions.clear();
+}
+
+void CollisionSystem::BeginFrame()
+{
+    if (m_Updating) return;
+    m_BodyStartPositions.clear();
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+        if (const auto* character = dynamic_cast<const CharacterBase*>(object.get()); character && character->IsAlive())
+            m_BodyStartPositions.emplace(character->GetId(), character->GetTransform().GetPosition());
 }
 
 std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
@@ -45,7 +209,7 @@ std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
         if (!object->IsActive()) continue;
         for (const Collider& collider : object->GetColliders())
             if (collider.Enabled && collider.type != ColliderType::None)
-                entries.push_back({object->GetId(), collider.GetId(), collider});
+                entries.push_back({object->GetId(), collider.GetId(), collider, object.get()});
     }
     return entries;
 }
@@ -99,6 +263,25 @@ void CollisionSystem::Update()
     m_Pairs.clear();
     // 通知中の変更が今回の幾何判定を変えないよう、形状を写してから判定する。
     const std::vector<CollisionSystem::Entry> entries = CollectColliders();
+    std::vector<BodyPush> bodies;
+    std::unordered_set<ColliderId> physicalBodies;
+    for (const Entry& entry : entries)
+    {
+        if (entry.Shape.kind != ColliderKind::Body || entry.Shape.IsTrigger()) continue;
+        auto* character = dynamic_cast<CharacterBase*>(entry.Owner);
+        if (!character || !character->IsAlive()) continue;
+        BodyPush body{};
+        body.Character = character;
+        body.Id = entry.Id;
+        if (!GetBodyBounds(entry.Shape, body.Center, body.Radius, body.Bottom, body.Top)) continue;
+        body.Start = body.Center;
+        if (const auto start = m_BodyStartPositions.find(entry.Object); start != m_BodyStartPositions.end())
+            body.Start += start->second - character->GetTransform().GetPosition();
+        body.Weight = character->GetMovement().GetSettings().BodyPushWeight;
+        bodies.push_back(body);
+        physicalBodies.insert(entry.Id);
+    }
+    m_BodyStartPositions.clear();
     const auto sweptId = [&](ColliderId id)
     { return std::any_of(sweeps.begin(), sweeps.end(), [id](const SweptAttack& sweep) { return sweep.Id == id; }); };
     for (std::size_t first = 0; first < entries.size(); ++first)
@@ -107,7 +290,10 @@ void CollisionSystem::Update()
         {
             const CollisionSystem::Entry& a = entries[first];
             const CollisionSystem::Entry& b = entries[second];
-            if (a.Object == b.Object || sweptId(a.Id) || sweptId(b.Id) || !CheckCollision(a.Shape, b.Shape)) continue;
+            if (a.Object == b.Object || !NeedsContact(a.Shape, b.Shape) || sweptId(a.Id) || sweptId(b.Id)) continue;
+            if (physicalBodies.contains(a.Id) && physicalBodies.contains(b.Id)) continue;
+            // 役割で絞った後にだけ幾何判定を行う。Body の押し戻しは専用の水平解算で扱う。
+            if (!CheckCollision(a.Shape, b.Shape)) continue;
             m_Pairs.push_back({a.Object, b.Object, a.Id, b.Id, a.Shape, b.Shape,
                                a.Shape.IsTrigger() || b.Shape.IsTrigger()});
         }
@@ -275,6 +461,7 @@ void CollisionSystem::Update()
     }
     for (const SweptAttack& sweep : sweeps)
         if (sweep.OnComplete) sweep.OnComplete();
+    if (bodies.size() > 1) ResolveBodyPushes(bodies, CollectStageCollision());
 }
 
 std::vector<ObjectBase*> CollisionSystem::Overlap(
