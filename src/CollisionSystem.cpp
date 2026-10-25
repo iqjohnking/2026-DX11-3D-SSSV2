@@ -4,6 +4,11 @@
 #include <limits>
 #include <cmath>
 #include <unordered_set>
+#include <cstddef>
+#include <memory>
+#include <span>
+#include <utility>
+#include <vector>
 #include "CharacterBase.h"
 #include "ObjectManager.h"
 
@@ -57,6 +62,23 @@ namespace
         return radius > 0.0f && top > bottom;
     }
 
+    // 移動の開始位置と押し戻し後の位置を含む、X 軸上の範囲。
+    float BodyMinX(const BodyPush& body)
+    {
+        return std::min(body.Start.x, body.Center.x + body.Offset.x) - body.Radius;
+    }
+
+    float BodyMaxX(const BodyPush& body)
+    {
+        return std::max(body.Start.x, body.Center.x + body.Offset.x) + body.Radius;
+    }
+
+    void AccumulateCorrection(BodyPush& body, const Vector3& correction)
+    {
+        body.Correction += correction;
+        body.MaxCorrection = std::max(body.MaxCorrection, correction.Length());
+    }
+
     void ResolveBodyPushes(std::vector<BodyPush>& bodies, const StageCollisionData& stage)
     {
         // Body だけを X 軸で絞る。反復ごとに候補を更新し、押された先の隣人も扱う。
@@ -68,21 +90,14 @@ namespace
             const Collider* collider = body.Character->FindCollider(body.Id);
             if (body.Character->IsAlive() && collider && collider->Enabled) order.push_back(index);
         }
-        const auto minX = [&](const BodyPush& body) { return std::min(body.Start.x, body.Center.x + body.Offset.x) - body.Radius; };
-        const auto maxX = [&](const BodyPush& body) { return std::max(body.Start.x, body.Center.x + body.Offset.x) + body.Radius; };
-        const auto accumulate = [](BodyPush& body, const Vector3& correction)
-        {
-            body.Correction += correction;
-            body.MaxCorrection = std::max(body.MaxCorrection, correction.Length());
-        };
         constexpr int kMaxBodyIterations = 8; // 密集時の計算量を制限する解算上限。
         for (int iteration = 0; iteration < kMaxBodyIterations; ++iteration)
         {
             for (BodyPush& body : bodies) { body.Correction = Vector3::Zero; body.MaxCorrection = 0.0f; }
             std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b)
             {
-                const float left = minX(bodies[a]);
-                const float right = minX(bodies[b]);
+                const float left = BodyMinX(bodies[a]);
+                const float right = BodyMinX(bodies[b]);
                 return (left != right) ? left < right : bodies[a].Character->GetId() < bodies[b].Character->GetId();
             });
             for (std::size_t first = 0; first < order.size(); ++first)
@@ -91,7 +106,7 @@ namespace
                 for (std::size_t second = first + 1; second < order.size(); ++second)
                 {
                     BodyPush& b = bodies[order[second]];
-                    if (minX(b) > maxX(a)) break;
+                    if (BodyMinX(b) > BodyMaxX(a)) break;
                     if (a.Character == b.Character || a.Top + a.Offset.y <= b.Bottom + b.Offset.y ||
                         b.Top + b.Offset.y <= a.Bottom + a.Offset.y) continue;
                     const float radius = a.Radius + b.Radius;
@@ -122,13 +137,13 @@ namespace
                         moveA.y = moveB.y = 0.0f;
                         if (swept)
                         {
-                            accumulate(a, moveA * (hitT - 1.0f));
-                            accumulate(b, moveB * (hitT - 1.0f));
+                            AccumulateCorrection(a, moveA * (hitT - 1.0f));
+                            AccumulateCorrection(b, moveB * (hitT - 1.0f));
                         }
                         else
                         {
-                            accumulate(a, -normal * std::min(penetration, std::max(0.0f, moveA.Dot(normal))));
-                            accumulate(b, normal * std::min(penetration, std::max(0.0f, -moveB.Dot(normal))));
+                            AccumulateCorrection(a, -normal * std::min(penetration, std::max(0.0f, moveA.Dot(normal))));
+                            AccumulateCorrection(b, normal * std::min(penetration, std::max(0.0f, -moveB.Dot(normal))));
                         }
                         continue;
                     }
@@ -136,8 +151,8 @@ namespace
                     const float scale = std::max(a.Weight, b.Weight);
                     const float weightA = a.Weight / scale;
                     const float weightB = b.Weight / scale;
-                    accumulate(a, -normal * (penetration * weightA / (weightA + weightB)));
-                    accumulate(b, normal * (penetration * weightB / (weightA + weightB)));
+                    AccumulateCorrection(a, -normal * (penetration * weightA / (weightA + weightB)));
+                    AccumulateCorrection(b, normal * (penetration * weightB / (weightA + weightB)));
                 }
             }
             bool moved = false;
@@ -162,19 +177,44 @@ namespace
 
     const CollisionPair* FindPair(const std::vector<CollisionPair>& pairs, const CollisionPair& target)
     {
-        const auto found = std::find_if(
-            pairs.begin(),
-            pairs.end(),
-            [&](const CollisionPair& pair)
+        for (const CollisionPair& pair : pairs)
         {
             // 収集順序が変わっても同じ組み合わせを追跡する。
             const bool same = pair.ObjectA == target.ObjectA && pair.ObjectB == target.ObjectB &&
                               pair.ColliderA == target.ColliderA && pair.ColliderB == target.ColliderB;
             const bool reversed = pair.ObjectA == target.ObjectB && pair.ObjectB == target.ObjectA &&
                                   pair.ColliderA == target.ColliderB && pair.ColliderB == target.ColliderA;
-            return (same || reversed) && pair.Trigger == target.Trigger;
-        });
-        return (found != pairs.end()) ? &*found : nullptr;
+            if ((same || reversed) && pair.Trigger == target.Trigger) return &pair;
+        }
+        return nullptr;
+    }
+
+    const CollisionSystem::SweptAttack* FindSweep(const std::vector<CollisionSystem::SweptAttack>& sweeps, ColliderId id)
+    {
+        for (const CollisionSystem::SweptAttack& sweep : sweeps)
+            if (sweep.Id == id) return &sweep;
+        return nullptr;
+    }
+
+    // 通知前に確定する一組の接触。効果は全物件の判定が終わってから実行する。
+    struct PendingPair
+    {
+        CollisionPair* Pair;
+        CollisionEventType Type;
+        ObjectBase* ObjectA;
+        ObjectBase* ObjectB;
+        bool NotifyA;
+        bool NotifyB;
+        CollisionResponse ResponseA{};
+        CollisionResponse ResponseB{};
+    };
+
+    PendingPair MakePendingPair(const ObjectManager& objects, CollisionPair& pair, CollisionEventType type)
+    {
+        ObjectBase* a = objects.FindObject(pair.ObjectA);
+        ObjectBase* b = objects.FindObject(pair.ObjectB);
+        // 通知対象も回呼前に確定する。Exit の相手は既に削除されている場合がある。
+        return {&pair, type, a, b, a && a->IsActive(), b && b->IsActive()};
     }
 }
 
@@ -282,15 +322,13 @@ void CollisionSystem::Update()
         physicalBodies.insert(entry.Id);
     }
     m_BodyStartPositions.clear();
-    const auto sweptId = [&](ColliderId id)
-    { return std::any_of(sweeps.begin(), sweeps.end(), [id](const SweptAttack& sweep) { return sweep.Id == id; }); };
     for (std::size_t first = 0; first < entries.size(); ++first)
     {
         for (std::size_t second = first + 1; second < entries.size(); ++second)
         {
             const CollisionSystem::Entry& a = entries[first];
             const CollisionSystem::Entry& b = entries[second];
-            if (a.Object == b.Object || !NeedsContact(a.Shape, b.Shape) || sweptId(a.Id) || sweptId(b.Id)) continue;
+            if (a.Object == b.Object || !NeedsContact(a.Shape, b.Shape) || FindSweep(sweeps, a.Id) || FindSweep(sweeps, b.Id)) continue;
             if (physicalBodies.contains(a.Id) && physicalBodies.contains(b.Id)) continue;
             // 役割で絞った後にだけ幾何判定を行う。Body の押し戻しは専用の水平解算で扱う。
             if (!CheckCollision(a.Shape, b.Shape)) continue;
@@ -355,27 +393,9 @@ void CollisionSystem::Update()
     // この処理中だけ寿命を保持する。接触履歴には所有権を残さない。
     const std::span<const std::shared_ptr<ObjectBase>> currentObjects = m_Objects.GetObjects();
     const std::vector<std::shared_ptr<ObjectBase>> objects(currentObjects.begin(), currentObjects.end());
-    struct PendingPair
-    {
-        CollisionPair* Pair;
-        CollisionEventType Type;
-        ObjectBase* ObjectA;
-        ObjectBase* ObjectB;
-        bool NotifyA;
-        bool NotifyB;
-        CollisionResponse ResponseA{};
-        CollisionResponse ResponseB{};
-    };
     std::vector<PendingPair> pending;
-    const auto queuePair = [&](CollisionPair& pair, CollisionEventType type)
-    {
-        ObjectBase* a = m_Objects.FindObject(pair.ObjectA);
-        ObjectBase* b = m_Objects.FindObject(pair.ObjectB);
-        // 通知対象も回呼前に確定する。Exit の相手は既に削除されている場合がある。
-        pending.push_back({&pair, type, a, b, a && a->IsActive(), b && b->IsActive()});
-    };
     for (CollisionPair& pair : previousPairs)
-        if (!pair.Swept && !FindPair(m_Pairs, pair)) queuePair(pair, CollisionEventType::Exit);
+        if (!pair.Swept && !FindPair(m_Pairs, pair)) pending.push_back(MakePendingPair(m_Objects, pair, CollisionEventType::Exit));
     for (CollisionPair& pair : m_Pairs)
     {
         if (const CollisionPair* previous = pair.Swept ? nullptr : FindPair(previousPairs, pair))
@@ -384,7 +404,7 @@ void CollisionSystem::Update()
             pair.NotifiedA = sameOrder ? previous->NotifiedA : previous->NotifiedB;
             pair.NotifiedB = sameOrder ? previous->NotifiedB : previous->NotifiedA;
         }
-        queuePair(pair, CollisionEventType::Enter);
+        pending.push_back(MakePendingPair(m_Objects, pair, CollisionEventType::Enter));
     }
 
     // 各物件は全接触から防御や命中対象を選ぶ。全員の判定が終わるまで効果を実行しない。
@@ -452,9 +472,8 @@ void CollisionSystem::Update()
         const CollisionPair& pair = *entry.Pair;
         if (pair.Swept && entry.ObjectB)
         {
-            const auto sweep = std::find_if(sweeps.begin(), sweeps.end(),
-                [&](const SweptAttack& value) { return value.Id == pair.ColliderA; });
-            if (sweep != sweeps.end() && sweep->OnHit)
+            const SweptAttack* sweep = FindSweep(sweeps, pair.ColliderA);
+            if (sweep && sweep->OnHit)
                 sweep->OnHit({entry.ObjectB, pair.ObjectB, pair.ColliderA, pair.ColliderB,
                     pair.ShapeA, pair.ShapeB, CollisionEventType::Enter, pair.HitT});
         }

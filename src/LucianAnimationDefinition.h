@@ -25,8 +25,8 @@ struct LucianPlaybackSettings
 };
 
 // 素材そのものの性質。どの動作が再生しても変わらない値だけを持つ。開始条件・移動・連段は動作側、
-// 混合時間などの転場は assets/anim/lucian_animation_transitions.json に置く。
-// 調整値は assets/anim/lucian_animations.json の defaults と各状態の差分に置く。
+// 混合時間などの転場は assets/animation_settings/lucian_animation_transitions.json に置く。
+// 調整値は assets/animation_settings/lucian_animations.json の defaults と各状態の差分に置く。
 struct LucianAnimationDefinition
 {
     bool IsValid() const;

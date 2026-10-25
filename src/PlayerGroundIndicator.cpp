@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -68,6 +71,12 @@ namespace
         return (point - start - edge * t).Length();
     }
 
+    // 角度（ラジアン）と半径から、円の中心を原点とする位置を求める。
+    Vector2 Polar(float radius, float angle)
+    {
+        return Vector2(std::cos(angle), std::sin(angle)) * radius;
+    }
+
     // 二重円・六芒星・周囲の刻印を一度だけ画像化する。透明な中央は足元を隠さない。
     TextureSource BuildCircleTexture()
     {
@@ -77,19 +86,15 @@ namespace
         source.Width = source.Height = kTextureSize;
         source.Bytes.resize(static_cast<std::size_t>(kTextureSize) * kTextureSize * 4);
         std::vector<std::pair<Vector2, Vector2>> lines;
-        const auto polar = [](float radius, float angle)
-        {
-            return Vector2(std::cos(angle), std::sin(angle)) * radius;
-        };
         for (int i = 0; i < 6; ++i)
         {
             const float angle = DirectX::XM_2PI * static_cast<float>(i) / 6.0f;
-            lines.emplace_back(polar(0.59f, angle), polar(0.59f, angle + DirectX::XM_2PI / 3.0f));
+            lines.emplace_back(Polar(0.59f, angle), Polar(0.59f, angle + DirectX::XM_2PI / 3.0f));
         }
         for (int i = 0; i < 24; ++i)
         {
             const float angle = DirectX::XM_2PI * static_cast<float>(i) / 24.0f;
-            const Vector2 radial = polar(1.0f, angle);
+            const Vector2 radial = Polar(1.0f, angle);
             const Vector2 tangent(-radial.y, radial.x);
             const Vector2 center = radial * 0.71f;
             lines.emplace_back(center - radial * 0.035f, center + radial * 0.035f);

@@ -73,6 +73,13 @@ enum class InputAction
 };
 
 // ハードウェア状態を操作信号へ変換し、同じフレームの全利用側に公開する。
+// 一つのボタンの今回と前回の押下。InputActions の内部計算で使う。
+struct InputButtonSample
+{
+    bool Down = false;
+    bool Previous = false;
+};
+
 class InputActions final
 {
 public:
@@ -111,7 +118,13 @@ private:
         bool Pressed = false;
         bool Released = false;
     };
+    // キーボード・マウスとゲームパッドの取得結果を合わせ、前フレームとの差から Pressed／Released を求める。
+    void SetButton(InputAction action, InputButtonSample keyboardMouse, InputButtonSample gamepad = {});
     std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_States{};
+    // Update の開始時点の状態。SetButton が押下の変化を求めるために使う。
+    std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_PreviousStates{};
+    // 装置の切断などで前回値が信頼できないフレーム。前フレームの Down を使わない。
+    bool m_ResetTransitions = false;
     bool m_KeyboardAvailable = false;
     bool m_MouseAvailable = false;
     bool m_GamepadAvailable = false;

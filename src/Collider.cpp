@@ -145,15 +145,6 @@ bool IsCollisionSupported(ColliderType first, ColliderType second)
     }
 }
 
-bool AttackSettings::IsValid() const
-{
-    const auto valid = [](float value) { return std::isfinite(value) && value >= 0.0f; };
-    return Damage > 0 && Type >= AttackType::Melee && Type <= AttackType::Ranged &&
-        Strength >= HitStrength::None && Strength <= HitStrength::Heavy &&
-        valid(KnockbackSpeed) && valid(LaunchSpeed) && valid(KnockbackSeconds) &&
-        valid(ShakeDistance) && valid(ShakeSeconds);
-}
-
 Vector3 Collider::GetCenter() const
 {
     switch (type)
@@ -172,6 +163,16 @@ Vector3 Collider::GetCenter() const
     }
 }
 
+namespace
+{
+    // 水平成分が有限で、正規化できる長さを持つか。
+    bool HasHorizontalDirection(const Vector3& direction)
+    {
+        return std::isfinite(direction.x) && std::isfinite(direction.z) &&
+            direction.LengthSquared() > 1.0e-6f;
+    }
+}
+
 HitInfo MakeHitInfo(const Collider& attack, const Collider& hurt, const Vector3& ownerForward)
 {
     HitInfo hit;
@@ -180,15 +181,10 @@ HitInfo MakeHitInfo(const Collider& attack, const Collider& hurt, const Vector3&
     if (hit.Attack.Type == AttackType::Ranged)
         hit.Direction = hurt.GetCenter() - attack.GetCenter();
     hit.Direction.y = 0.0f;
-    const auto hasDirection = [](const Vector3& direction)
-    {
-        return std::isfinite(direction.x) && std::isfinite(direction.z) &&
-            direction.LengthSquared() > 1.0e-6f;
-    };
     // 中心が重なった場合は持ち主の前方、無効なら固定方向へ退避する。
-    if (!hasDirection(hit.Direction))
+    if (!HasHorizontalDirection(hit.Direction))
         hit.Direction = Vector3(ownerForward.x, 0.0f, ownerForward.z);
-    if (!hasDirection(hit.Direction))
+    if (!HasHorizontalDirection(hit.Direction))
         hit.Direction = Vector3::Forward;
     hit.Direction.Normalize();
     return hit;

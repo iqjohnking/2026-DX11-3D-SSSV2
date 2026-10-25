@@ -38,7 +38,8 @@
     <AssimpLibraryName>assimp-vc143-mt</AssimpLibraryName>
     <AssimpLibraryName Condition="'$(Configuration)'=='Debug'">assimp-vc143-mtd</AssimpLibraryName>
     <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
-    <LocalDebuggerEnvironment>SSS_ASSET_ROOT=$(ProjectDir)assets&#xA;$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
+    <LocalDebuggerEnvironment>SSS_ASSET_ROOT=$(ProjectDir)assets
+$(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </PropertyGroup>
   <ItemDefinitionGroup>
     <ClCompile>
@@ -64,6 +65,7 @@
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MultiProcessorCompilation Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</MultiProcessorCompilation>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
@@ -124,6 +126,7 @@
     <ClInclude Include="src\DebugManager.h" />
     <ClInclude Include="src\JsonFile.h" />
     <ClInclude Include="src\JsonData.h" />
+    <ClInclude Include="src\MathUtil.h" />
     <ClInclude Include="src\IniFile.h" />
     <ClInclude Include="third_party\imgui\imconfig.h" />
     <ClInclude Include="third_party\imgui\imgui.h" />
@@ -161,6 +164,7 @@
     <ClCompile Include="src\SceneManager.cpp" />
     <ClCompile Include="src\SceneBase.cpp" />
     <ClCompile Include="src\Collider.cpp" />
+    <ClCompile Include="src\AttackSettings.cpp" />
     <ClCompile Include="src\CollisionGeometry.cpp" />
     <ClCompile Include="third_party\DirectXTK\SimpleMath.cpp" />
   </ItemGroup>
@@ -171,6 +175,8 @@
     <ClInclude Include="src\CollisionSystem.h" />
     <ClInclude Include="src\SceneManager.h" />
     <ClInclude Include="src\Collider.h" />
+    <ClInclude Include="src\AttackSettings.h" />
+    <ClInclude Include="src\AlphaDitherParams.h" />
     <ClInclude Include="src\AttackSettingsLoader.h" />
     <ClInclude Include="src\CollisionGeometry.h" />
     <ClInclude Include="src\SceneBase.h" />
@@ -723,6 +729,8 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\AreaSettings.h" />
+    <ClInclude Include="src\AreaCameraSettings.h" />
+    <ClInclude Include="src\GameplayCameraSettings.h" />
     <ClInclude Include="src\SceneDefinition.h" />
     <ClInclude Include="src\SceneObjectType.h" />
     <ClInclude Include="src\SceneDefinitionLoader.h" />

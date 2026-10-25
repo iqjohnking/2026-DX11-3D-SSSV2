@@ -1,5 +1,6 @@
 ﻿#include "ImGui_AreaSettings.h"
 #include "AreaSettings.h"
+#include "AreaCameraSettings.h"
 
 #include <algorithm>
 #include <cmath>
@@ -99,6 +100,13 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
         changed |= ImGui::DragFloat3("Target offset (world)", &arm.TargetOffset.x, 0.01f);
         changed |= ImGui::DragFloat3("Socket offset (yaw local)", &arm.SocketOffset.x, 0.01f);
         changed |= ImGui::DragFloat("Position lag", &arm.PositionLagSpeed, 0.1f, 0.0f, 1000.0f);
+        changed |= ImGui::DragFloat("Focus radius", &arm.FocusRadius, 0.05f, 0.0f, 10000.0f);
+        if (arm.FocusRadius > 0.0f)
+        {
+            changed |= ImGui::SliderFloat("Focus centering", &arm.FocusCentering, 0.0f, 1.0f);
+            ImGui::TextDisabled("Centering: 0 = hold within radius, 1 = immediate. Position lag affects orbit offset only.");
+        }
+        else ImGui::TextDisabled("Focus radius 0 uses the original position lag.");
         changed |= ImGui::Checkbox("Collision enabled", &arm.CollisionEnabled);
         changed |= ImGui::DragFloat("Collision margin", &arm.CollisionMargin, 0.01f, 0.0f, 1000.0f);
         changed |= ImGui::DragFloat("Recover speed", &arm.RecoverSpeed, 0.1f, 0.0f, 1000.0f);

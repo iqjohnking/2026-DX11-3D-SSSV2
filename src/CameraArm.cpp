@@ -1,18 +1,15 @@
 ﻿#include "CameraArm.h"
+#include "MathUtil.h"
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include "CollisionSystem.h"
 
 using namespace DirectX::SimpleMath;
 
 namespace
 {
-    bool IsFinite(const Vector3& value)
-    {
-        return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
-    }
-
     float GetBlend(float speed, float deltaTime)
     {
         // 速度 0 は遅延を無効にする。
@@ -23,8 +20,10 @@ namespace
 bool CameraArm::SetSettings(const CameraArmSettings& settings)
 {
     if (!std::isfinite(settings.ArmLength) || settings.ArmLength <= 0.0f ||
-        !IsFinite(settings.TargetOffset) || !IsFinite(settings.SocketOffset) ||
+        !MathUtil::IsFinite(settings.TargetOffset) || !MathUtil::IsFinite(settings.SocketOffset) ||
         !std::isfinite(settings.PositionLagSpeed) || settings.PositionLagSpeed < 0.0f ||
+        !std::isfinite(settings.FocusRadius) || settings.FocusRadius < 0.0f ||
+        !std::isfinite(settings.FocusCentering) || settings.FocusCentering < 0.0f || settings.FocusCentering > 1.0f ||
         !std::isfinite(settings.CollisionMargin) || settings.CollisionMargin < 0.0f ||
         !std::isfinite(settings.RecoverSpeed) || settings.RecoverSpeed < 0.0f)
         return false;
@@ -39,6 +38,24 @@ void CameraArm::ResetState()
     m_Recovering = false;
 }
 
+Vector3 CameraArm::CalculatePivotPosition(const Vector3& targetPosition, float deltaTime, bool snap) const
+{
+    if (!MathUtil::IsFinite(targetPosition) || !std::isfinite(deltaTime) || deltaTime < 0.0f) return m_Pivot;
+    const Vector3 targetPivot = targetPosition + m_Settings.TargetOffset;
+    if (snap || !m_Initialized) return targetPivot;
+    if (m_Settings.FocusRadius <= 0.0f)
+        return Vector3::Lerp(m_Pivot, targetPivot, GetBlend(m_Settings.PositionLagSpeed, deltaTime));
+
+    const float distance = Vector3::Distance(targetPivot, m_Pivot);
+    if (distance <= 1.0e-6f) return targetPivot;
+    // 戻し率 0 は範囲内で静止。時間 0 では pow(0, 0) を使わない。
+    float remaining = 1.0f;
+    if (deltaTime > 0.0f)
+        remaining = std::pow(1.0f - m_Settings.FocusCentering, deltaTime);
+    remaining = std::min(remaining, m_Settings.FocusRadius / distance);
+    return Vector3::Lerp(targetPivot, m_Pivot, remaining);
+}
+
 void CameraArm::Update(
     const Vector3& targetPosition,
     float yaw,
@@ -49,7 +66,7 @@ void CameraArm::Update(
     std::optional<float> armLength)
 {
     const float desiredLength = armLength.value_or(m_Settings.ArmLength);
-    if (!IsFinite(targetPosition) || !std::isfinite(yaw) || !std::isfinite(pitch) ||
+    if (!MathUtil::IsFinite(targetPosition) || !std::isfinite(yaw) || !std::isfinite(pitch) ||
         !std::isfinite(deltaTime) || deltaTime < 0.0f ||
         !std::isfinite(desiredLength) || desiredLength <= 0.0f)
         return;
@@ -57,27 +74,50 @@ void CameraArm::Update(
     const Vector3 desiredPivot = targetPosition + m_Settings.TargetOffset;
     const bool reset = snap || !m_Initialized;
     const float positionBlend = GetBlend(m_Settings.PositionLagSpeed, deltaTime);
-    // 支点と臂端を同じ割合で追従させ、対象の移動で視線を傾けない。
-    m_Pivot = (reset) ? desiredPivot : Vector3::Lerp(m_Pivot, desiredPivot, positionBlend);
+    const Vector3 previousPivot = m_Pivot;
+    m_Pivot = CalculatePivotPosition(targetPosition, deltaTime, reset);
+    const bool useFocusRadius = m_Settings.FocusRadius > 0.0f;
     m_Forward = {std::sin(yaw) * std::cos(pitch), -std::sin(pitch),
                  std::cos(yaw) * std::cos(pitch)};
     const Vector3 socketOffset = Vector3::TransformNormal(
         m_Settings.SocketOffset,
         Matrix::CreateRotationY(yaw));
-    m_DesiredPosition = desiredPivot + socketOffset - m_Forward * desiredLength;
+    const Vector3 orbitPivot = useFocusRadius ? m_Pivot : desiredPivot;
+    m_DesiredPosition = orbitPivot + socketOffset - m_Forward * desiredLength;
+    // 支点の移動に二重の遅延を掛けず、旋回と長さの変化だけを補間する。
+    if (useFocusRadius && !reset) m_LaggedPosition += m_Pivot - previousPivot;
     m_LaggedPosition = (reset) ? m_DesiredPosition : Vector3::Lerp(
         m_LaggedPosition,
         m_DesiredPosition,
         positionBlend);
 
-    const Vector3 toEnd = m_LaggedPosition - m_Pivot;
-    const float length = toEnd.Length();
+    // 遅れた支点は壁内に入ることがあるため、実際の対象から探査する。
+    const Vector3 collisionOrigin = useFocusRadius ? desiredPivot : m_Pivot;
+    Vector3 toEnd = m_LaggedPosition - collisionOrigin;
+    float length = toEnd.Length();
     float safeLength = length;
     float hitT = 1.0f;
     m_HasCollision = m_Settings.CollisionEnabled && length > 1.0e-6f &&
-        collision.RaycastStage({m_Pivot, m_LaggedPosition}, hitT);
+        collision.RaycastStage({collisionOrigin, m_LaggedPosition}, hitT);
     if (m_HasCollision)
         safeLength = std::max(0.0f, length * hitT - m_Settings.CollisionMargin);
+
+    if (useFocusRadius && !reset && m_HasCollision)
+    {
+        // 遮蔽時は支点を対象へ戻し、注視点のずれを抑える。
+        const Vector3 pivotDelta = desiredPivot - m_Pivot;
+        m_Pivot = desiredPivot;
+        m_DesiredPosition += pivotDelta;
+        m_LaggedPosition += pivotDelta;
+        toEnd = m_LaggedPosition - collisionOrigin;
+        length = toEnd.Length();
+        safeLength = length;
+        hitT = 1.0f;
+        m_HasCollision = m_Settings.CollisionEnabled && length > 1.0e-6f &&
+            collision.RaycastStage({collisionOrigin, m_LaggedPosition}, hitT);
+        if (m_HasCollision)
+            safeLength = std::max(0.0f, length * hitT - m_Settings.CollisionMargin);
+    }
 
     // 障害物へ入るときは即座に安全距離まで縮め、離れたときだけ補間する。
     if (!reset && m_Settings.CollisionEnabled && m_Recovering && safeLength > m_ActualLength)
@@ -95,6 +135,6 @@ void CameraArm::Update(
         m_ActualLength = safeLength;
         m_Recovering = m_HasCollision;
     }
-    m_EndPosition = (length > 1.0e-6f) ? m_Pivot + toEnd * (m_ActualLength / length) : m_Pivot;
+    m_EndPosition = (length > 1.0e-6f) ? collisionOrigin + toEnd * (m_ActualLength / length) : collisionOrigin;
     m_Initialized = true;
 }

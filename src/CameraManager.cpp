@@ -17,7 +17,8 @@ std::shared_ptr<CameraManager> CameraManager::GetInstance()
 
 std::optional<float> CameraManager::GetGameplayMovementYaw() const
 {
-    if (!IsGameplayCameraActive()) return std::nullopt;
+    // 視線基準を選んだ場合、役者側の Camera 視線による計算を使う。
+    if (!IsGameplayCameraActive() || m_PlayerPreferences.CameraViewMovement) return std::nullopt;
     const auto* gameplay = dynamic_cast<const GameplayCameraController*>(m_CameraController.get());
     if (!gameplay) return std::nullopt;
     return gameplay->GetYaw();

@@ -45,6 +45,18 @@ namespace JsonData
         DirectX::SimpleMath::Color& value,
         const std::string& context);
 
+    // Read の後に範囲を確認する。鍵がない場合も現在の value を確認する。
+    void ReadPositive(const nlohmann::json& object, const char* key, float& value, const std::string& context);
+    void ReadNonNegative(const nlohmann::json& object, const char* key, float& value, const std::string& context);
+    // RGBA の各成分が 0～1 であることを確認する。
+    void ReadColor01(
+        const nlohmann::json& object,
+        const char* key,
+        DirectX::SimpleMath::Color& value,
+        const std::string& context);
+    // リニア RGB の色に負の成分があるか。
+    bool HasNegativeComponent(const DirectX::SimpleMath::Vector3& color);
+
     [[noreturn]] void Fail(const std::string& context, const std::string& message);
 
     // float を、読み戻すと同じ値になる最短の十進表記で保存する。json と ordered_json のどちらにも代入できる。

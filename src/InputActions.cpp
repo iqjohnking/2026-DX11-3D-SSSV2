@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <vector>
 
 #include "InputManager.h"
 
@@ -33,11 +37,7 @@ namespace
     constexpr std::uint8_t kMoveBackward = 'S';
     constexpr std::uint8_t kMoveRight = 'D';
 
-    struct ButtonSample
-    {
-        bool Down = false;
-        bool Previous = false;
-    };
+    using ButtonSample = InputButtonSample;
 
     ButtonSample AnyOf(ButtonSample first, ButtonSample second)
     {
@@ -71,6 +71,19 @@ namespace
         return AnyOf(ReadKey(input, generic), AnyOf(ReadKey(input, left), ReadKey(input, right)));
     }
 
+    // ツールがキーボードを占有している間は、ゲーム操作のキーを押していない扱いにする。
+    ButtonSample ReadGameKey(const InputManager& input, bool captureKeyboard, std::uint8_t key)
+    {
+        return captureKeyboard ? ButtonSample{} : ReadKey(input, key);
+    }
+
+    // 標準ゲームパッドがない場合は押していない扱いにする。
+    ButtonSample ReadPadButton(const ControllerInput* pad, InputAPI::GameInputGamepadButtons button)
+    {
+        if (!pad) return {};
+        return {(pad->Gamepad.buttons & button) != 0, (pad->PreviousGamepad.buttons & button) != 0};
+    }
+
     float ApplyDeadZone(float value)
     {
         return (std::abs(value) < kStickDeadZone) ? 0.0f : value;
@@ -83,10 +96,26 @@ std::shared_ptr<InputActions> InputActions::GetInstance()
     return instance;
 }
 
+void InputActions::SetButton(InputAction action, ButtonSample keyboardMouse, ButtonSample gamepad)
+{
+    ActionState& state = m_States[static_cast<std::size_t>(action)];
+    const ButtonSample combined = AnyOf(keyboardMouse, gamepad);
+    state.IsButton = true;
+    state.Down = combined.Down;
+    // 装置の切断で生の前回値がなくなっても、操作の解放を通知する。
+    const bool previous = combined.Previous ||
+        (!m_ResetTransitions && m_PreviousStates[static_cast<std::size_t>(action)].Down);
+    state.Pressed = combined.Down && !previous;
+    state.Released = !combined.Down && previous;
+    state.Value.x = keyboardMouse.Down ? 1.0f : 0.0f;
+    state.GamepadValue.x = gamepad.Down ? 1.0f : 0.0f;
+}
+
 void InputActions::Update(const InputManager& input, bool captureKeyboard, bool captureMouse)
 {
-    const std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> previousStates = m_States;
+    m_PreviousStates = m_States;
     m_States = {};
+    m_ResetTransitions = input.DidResetTransitions();
     m_KeyboardAvailable = input.IsActive() && !captureKeyboard;
     m_MouseAvailable = input.IsActive() && !captureMouse;
     m_GamepadAvailable = false;
@@ -94,21 +123,6 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     // フォーカス喪失は通常の解放と区別し、全信号を消す。
     if (!input.IsActive())
         return;
-    const auto setButton = [&](InputAction action, ButtonSample keyboardMouse, ButtonSample gamepad = {})
-    {
-        InputActions::ActionState& state = m_States[static_cast<std::size_t>(action)];
-        const ButtonSample combined = AnyOf(keyboardMouse, gamepad);
-        state.IsButton = true;
-        state.Down = combined.Down;
-        // 装置の切断で生の前回値がなくなっても、操作の解放を通知する。
-        const bool previous = combined.Previous ||
-            (!input.DidResetTransitions() && previousStates[static_cast<std::size_t>(action)].Down);
-        state.Pressed = combined.Down && !previous;
-        state.Released = !combined.Down && previous;
-        state.Value.x = keyboardMouse.Down ? 1.0f : 0.0f;
-        state.GamepadValue.x = gamepad.Down ? 1.0f : 0.0f;
-    };
-    const auto key = [&](std::uint8_t code) { return captureKeyboard ? ButtonSample{} : ReadKey(input, code); };
     const ButtonSample shift = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_SHIFT, VK_LSHIFT, VK_RSHIFT);
     const ButtonSample control = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
     const ButtonSample alt = captureKeyboard ? ButtonSample{} : ReadModifier(input, VK_MENU, VK_LMENU, VK_RMENU);
@@ -118,47 +132,47 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
 
 #if defined(_DEBUG)
     // 開発用の既存ショートカット。
-    setButton(InputAction::ToggleCameraMode, key(VK_F1));
-    setButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
-    setButton(InputAction::ToggleGizmos, ReadKey(input, VK_F2));
-    setButton(InputAction::NextScene, key('0'));
+    SetButton(InputAction::ToggleCameraMode, ReadGameKey(input, captureKeyboard, VK_F1));
+    SetButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
+    SetButton(InputAction::ToggleGizmos, ReadKey(input, VK_F2));
+    SetButton(InputAction::NextScene, ReadGameKey(input, captureKeyboard, '0'));
 #endif
 
     // キーボード・マウスのプレイヤー操作。切替状態はここに持たない。
-    setButton(InputAction::Walk, control);
-    setButton(InputAction::PodFireToggle, key(VK_TAB));
-    setButton(InputAction::PodRelease, AnyOf(leftMouse, rightMouse));
-    setButton(InputAction::Interact, key('E'));
-    setButton(InputAction::LockOn, key('Q'));
-    setButton(InputAction::LockTargetLookPrevious, key('J'));
-    setButton(InputAction::LockTargetLookNext, key('L'));
-    setButton(InputAction::LockTargetPrevious, AllOf(key('Q'), key(VK_LEFT)));
-    setButton(InputAction::LockTargetNext, AllOf(key('Q'), key(VK_RIGHT)));
-    setButton(InputAction::PodProgram, key('1'));
-    setButton(InputAction::CameraReset, AnyOf(key('C'), middleMouse));
-    setButton(InputAction::SelfDestruct, key('B'));
+    SetButton(InputAction::Walk, control);
+    SetButton(InputAction::PodFireToggle, ReadGameKey(input, captureKeyboard, VK_TAB));
+    SetButton(InputAction::PodRelease, AnyOf(leftMouse, rightMouse));
+    SetButton(InputAction::Interact, ReadGameKey(input, captureKeyboard, 'E'));
+    SetButton(InputAction::LockOn, ReadGameKey(input, captureKeyboard, 'Q'));
+    SetButton(InputAction::LockTargetLookPrevious, ReadGameKey(input, captureKeyboard, 'J'));
+    SetButton(InputAction::LockTargetLookNext, ReadGameKey(input, captureKeyboard, 'L'));
+    SetButton(InputAction::LockTargetPrevious, AllOf(ReadGameKey(input, captureKeyboard, 'Q'), ReadGameKey(input, captureKeyboard, VK_LEFT)));
+    SetButton(InputAction::LockTargetNext, AllOf(ReadGameKey(input, captureKeyboard, 'Q'), ReadGameKey(input, captureKeyboard, VK_RIGHT)));
+    SetButton(InputAction::PodProgram, ReadGameKey(input, captureKeyboard, '1'));
+    SetButton(InputAction::CameraReset, AnyOf(ReadGameKey(input, captureKeyboard, 'C'), middleMouse));
+    SetButton(InputAction::SelfDestruct, ReadGameKey(input, captureKeyboard, 'B'));
     // 道具とライトは入力だけを予約し、UI や動作はまだ実装しない。
     const ButtonSample wheelDown{!captureMouse && input.GetMouse().WheelY < 0, false};
-    setButton(InputAction::UseItem, AnyOf(AllOf(alt, key(VK_DOWN)), wheelDown));
+    SetButton(InputAction::UseItem, AnyOf(AllOf(alt, ReadGameKey(input, captureKeyboard, VK_DOWN)), wheelDown));
     // ホイール差分は長押しではなく、各フレームの独立した入力イベント。
     if (wheelDown.Down)
         m_States[static_cast<std::size_t>(InputAction::UseItem)].Pressed = true;
-    setButton(InputAction::ToggleLight, key('2'));
+    SetButton(InputAction::ToggleLight, ReadGameKey(input, captureKeyboard, '2'));
 
-    const float horizontal = static_cast<float>(key(kMoveRight).Down) - static_cast<float>(key(kMoveLeft).Down);
-    const float forward = static_cast<float>(key(kMoveForward).Down) - static_cast<float>(key(kMoveBackward).Down);
+    const float horizontal = static_cast<float>(ReadGameKey(input, captureKeyboard, kMoveRight).Down) - static_cast<float>(ReadGameKey(input, captureKeyboard, kMoveLeft).Down);
+    const float forward = static_cast<float>(ReadGameKey(input, captureKeyboard, kMoveForward).Down) - static_cast<float>(ReadGameKey(input, captureKeyboard, kMoveBackward).Down);
     InputActions::ActionState& move = m_States[static_cast<std::size_t>(InputAction::Move)];
     move.Value = Vector3(horizontal, 0.0f, forward);
     // 自由相機は従来の Q/E 昇降を保つ。プレイヤーとの使い分けは利用側が決める。
     InputActions::ActionState& cameraMove = m_States[static_cast<std::size_t>(InputAction::CameraMove)];
     cameraMove.Value = Vector3(
         horizontal,
-        static_cast<float>(key('Q').Down) - static_cast<float>(key('E').Down),
+        static_cast<float>(ReadGameKey(input, captureKeyboard, 'Q').Down) - static_cast<float>(ReadGameKey(input, captureKeyboard, 'E').Down),
         forward);
     InputActions::ActionState& look = m_States[static_cast<std::size_t>(InputAction::CameraLook)];
     look.Value = Vector3(
-        static_cast<float>(key('L').Down) - static_cast<float>(key('J').Down),
-        static_cast<float>(key('I').Down) - static_cast<float>(key('K').Down),
+        static_cast<float>(ReadGameKey(input, captureKeyboard, 'L').Down) - static_cast<float>(ReadGameKey(input, captureKeyboard, 'J').Down),
+        static_cast<float>(ReadGameKey(input, captureKeyboard, 'I').Down) - static_cast<float>(ReadGameKey(input, captureKeyboard, 'K').Down),
         0.0f);
     const MouseInput& mouse = input.GetMouse();
     const Vector3 mouseDelta = captureMouse ? Vector3::Zero :
@@ -200,29 +214,24 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     // Shift と RT は同じ Down/Pressed/Released を公開し、行動側で閃避と継続走行を処理する。
     for (const GameplayBinding& binding : kGameplayBindings)
     {
-        const ButtonSample keyboard = (binding.Key == VK_SHIFT) ? shift : key(binding.Key);
+        const ButtonSample keyboard = (binding.Key == VK_SHIFT) ? shift : ReadGameKey(input, captureKeyboard, binding.Key);
         const ButtonSample mouseButton = (!captureMouse && binding.Mouse != kNoMouse) ? ReadMouseButton(input, binding.Mouse) : ButtonSample{};
-        setButton(binding.Action, AnyOf(keyboard, mouseButton), binding.RightTrigger ? trigger : ButtonSample{});
+        SetButton(binding.Action, AnyOf(keyboard, mouseButton), binding.RightTrigger ? trigger : ButtonSample{});
     }
-    const auto pad = [menuPad](InputAPI::GameInputGamepadButtons button) -> ButtonSample
-    {
-        if (!menuPad) return {};
-        return {(menuPad->Gamepad.buttons & button) != 0, (menuPad->PreviousGamepad.buttons & button) != 0};
-    };
-    setButton(InputAction::Pause, AnyOf(key('P'), key(VK_ESCAPE)), pad(InputAPI::GameInputGamepadMenu));
-    setButton(InputAction::StartGame, key('P'), pad(InputAPI::GameInputGamepadMenu));
-    setButton(InputAction::Quit, key(VK_ESCAPE));
-    setButton(InputAction::MenuUp, AnyOf(key(VK_UP), key('W')), pad(InputAPI::GameInputGamepadDPadUp));
-    setButton(InputAction::MenuDown, AnyOf(key(VK_DOWN), key('S')), pad(InputAPI::GameInputGamepadDPadDown));
-    setButton(InputAction::MenuLeft, AnyOf(key(VK_LEFT), key('A')), pad(InputAPI::GameInputGamepadDPadLeft));
-    setButton(InputAction::MenuRight, AnyOf(key(VK_RIGHT), key('D')), pad(InputAPI::GameInputGamepadDPadRight));
-    setButton(InputAction::MenuConfirm, key(VK_RETURN), pad(InputAPI::GameInputGamepadA));
-    setButton(InputAction::MenuBack, {}, pad(InputAPI::GameInputGamepadB));
-    setButton(InputAction::MenuPreviousPage, key('Q'), pad(InputAPI::GameInputGamepadLeftShoulder));
-    setButton(InputAction::MenuNextPage, key('E'), pad(InputAPI::GameInputGamepadRightShoulder));
-    setButton(InputAction::MenuResetItem, key('R'), pad(InputAPI::GameInputGamepadY));
-    setButton(InputAction::MenuResetPage, key('T'), pad(InputAPI::GameInputGamepadX));
-    setButton(InputAction::MenuToggleHud, key('H'), pad(InputAPI::GameInputGamepadY));
+    SetButton(InputAction::Pause, AnyOf(ReadGameKey(input, captureKeyboard, 'P'), ReadGameKey(input, captureKeyboard, VK_ESCAPE)), ReadPadButton(menuPad, InputAPI::GameInputGamepadMenu));
+    SetButton(InputAction::StartGame, ReadGameKey(input, captureKeyboard, 'P'), ReadPadButton(menuPad, InputAPI::GameInputGamepadMenu));
+    SetButton(InputAction::Quit, ReadGameKey(input, captureKeyboard, VK_ESCAPE));
+    SetButton(InputAction::MenuUp, AnyOf(ReadGameKey(input, captureKeyboard, VK_UP), ReadGameKey(input, captureKeyboard, 'W')), ReadPadButton(menuPad, InputAPI::GameInputGamepadDPadUp));
+    SetButton(InputAction::MenuDown, AnyOf(ReadGameKey(input, captureKeyboard, VK_DOWN), ReadGameKey(input, captureKeyboard, 'S')), ReadPadButton(menuPad, InputAPI::GameInputGamepadDPadDown));
+    SetButton(InputAction::MenuLeft, AnyOf(ReadGameKey(input, captureKeyboard, VK_LEFT), ReadGameKey(input, captureKeyboard, 'A')), ReadPadButton(menuPad, InputAPI::GameInputGamepadDPadLeft));
+    SetButton(InputAction::MenuRight, AnyOf(ReadGameKey(input, captureKeyboard, VK_RIGHT), ReadGameKey(input, captureKeyboard, 'D')), ReadPadButton(menuPad, InputAPI::GameInputGamepadDPadRight));
+    SetButton(InputAction::MenuConfirm, ReadGameKey(input, captureKeyboard, VK_RETURN), ReadPadButton(menuPad, InputAPI::GameInputGamepadA));
+    SetButton(InputAction::MenuBack, {}, ReadPadButton(menuPad, InputAPI::GameInputGamepadB));
+    SetButton(InputAction::MenuPreviousPage, ReadGameKey(input, captureKeyboard, 'Q'), ReadPadButton(menuPad, InputAPI::GameInputGamepadLeftShoulder));
+    SetButton(InputAction::MenuNextPage, ReadGameKey(input, captureKeyboard, 'E'), ReadPadButton(menuPad, InputAPI::GameInputGamepadRightShoulder));
+    SetButton(InputAction::MenuResetItem, ReadGameKey(input, captureKeyboard, 'R'), ReadPadButton(menuPad, InputAPI::GameInputGamepadY));
+    SetButton(InputAction::MenuResetPage, ReadGameKey(input, captureKeyboard, 'T'), ReadPadButton(menuPad, InputAPI::GameInputGamepadX));
+    SetButton(InputAction::MenuToggleHud, ReadGameKey(input, captureKeyboard, 'H'), ReadPadButton(menuPad, InputAPI::GameInputGamepadY));
 }
 
 int InputActions::GetLockTargetSwitchDirection(float stickDeadZone) const

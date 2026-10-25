@@ -2,6 +2,9 @@
 
 #if defined(_DEBUG)
 #include <algorithm>
+#include <memory>
+#include <string>
+#include <utility>
 #endif
 #include "Game.h"
 #include "ObjectManager.h"
@@ -219,34 +222,35 @@ void SceneDefinitionApplier::SetOutlineSettings(const ObjectOutlineSettings& set
     }
 }
 
+// 途中で失敗した変更を打ち切り、それまでに成功した変更だけを配置に残す。
+bool SceneDefinitionApplier::RejectChanges(SceneDefinition& accepted, const std::string& id, std::string& error)
+{
+    m_Definition = std::move(accepted);
+    error = id + ": " + error;
+    return false;
+}
+
 // 編集前後の配置を比較し、追加・削除・変更を現在の世界へ反映する。
 bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& definition, bool settingsChanged, std::string& error)
 {
     if (definition.PlayerId != m_Definition.PlayerId) { error = "Reload the stage to replace its player."; return false; }
     // 複数操作が重なっても、成功した変更だけを配置に残す。
     SceneDefinition accepted = m_Definition;
-    const auto fail = [&](const std::string& id)
-    {
-        m_Definition = std::move(accepted);
-        error = id + ": " + error;
-        return false;
-    };
     // 幾何の再作成が失敗した場合、対象物件の以前のモデルは各 setter が保持する。
     for (const SceneObjectDefinition& next : definition.Objects)
     {
-        const auto previous = std::find_if(m_Definition.Objects.begin(), m_Definition.Objects.end(),
-            [&next](const SceneObjectDefinition& value) { return value.Id == next.Id; });
-        if (previous == m_Definition.Objects.end())
+        const SceneObjectDefinition* previous = m_Definition.FindObject(next.Id);
+        if (!previous)
         {
-            if (!CreateObject(game, next, error)) return fail(next.Id);
+            if (!CreateObject(game, next, error)) return RejectChanges(accepted, next.Id, error);
             accepted.Objects.push_back(next);
             continue;
         }
-        if (next.Type != previous->Type) { error = "An existing object cannot change type."; return fail(next.Id); }
+        if (next.Type != previous->Type) { error = "An existing object cannot change type."; return RejectChanges(accepted, next.Id, error); }
         std::shared_ptr<ObjectBase> object = FindObject(next.Id);
         // 遊びで消えた敵を、関係のない設定変更で復活させない。
         if (!object) continue;
-        if (!SameGeometry(next, *previous) && !ResizeObject(*object, next, error)) return fail(next.Id);
+        if (!SameGeometry(next, *previous) && !ResizeObject(*object, next, error)) return RejectChanges(accepted, next.Id, error);
         if (!SameTransform(next.InitialTransform, previous->InitialTransform)) object->SetTransform(next.InitialTransform);
         if (next.Active != previous->Active) object->SetActive(next.Active);
         if (next.Appearance != previous->Appearance)
@@ -254,14 +258,11 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
             const SceneObjectAppearanceSettings& appearance = (next.Appearance) ? *next.Appearance : m_Objects.at(next.Id).DefaultAppearance;
             ApplyAppearance(*object, appearance);
         }
-        const auto saved = std::find_if(accepted.Objects.begin(), accepted.Objects.end(),
-            [&next](const SceneObjectDefinition& value) { return value.Id == next.Id; });
-        if (saved != accepted.Objects.end()) *saved = next;
+        if (SceneObjectDefinition* saved = accepted.FindObject(next.Id)) *saved = next;
     }
     for (const SceneObjectDefinition& previous : m_Definition.Objects)
     {
-        if (std::none_of(definition.Objects.begin(), definition.Objects.end(),
-            [&previous](const SceneObjectDefinition& value) { return value.Id == previous.Id; }))
+        if (!definition.FindObject(previous.Id))
         {
             if (std::shared_ptr<ObjectBase> object = FindObject(previous.Id)) game.GetObjectManager().Remove(*object);
             m_Objects.erase(previous.Id);

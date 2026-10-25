@@ -5,6 +5,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+#include "MathUtil.h"
 #include <utility>
 #include "CollisionSystem.h"
 #include "ObjectManager.h"
@@ -68,15 +73,14 @@ bool EnemyRobotBase::Initialize(std::string& error)
 
 bool EnemyRobotBase::SetActionSettings(const EnemyRobotActionSettingsSet& actions)
 {
-    const auto valid = [](float value) { return std::isfinite(value) && value >= 0.0f; };
     const EnemyRobotActionSettings* settings[] =
     {
         &actions.Idle, &actions.Walk, &actions.WalkBack, &actions.Run,
         &actions.Shoot, &actions.Damaged, &actions.Dead,
     };
     for (const EnemyRobotActionSettings* action : settings)
-        if (!valid(action->DetectionRange) || !valid(action->StopDistance) ||
-            !valid(action->MaxSpeed) || !valid(action->TurnSpeed)) return false;
+        if (!MathUtil::IsNonNegative(action->DetectionRange) || !MathUtil::IsNonNegative(action->StopDistance) ||
+            !MathUtil::IsNonNegative(action->MaxSpeed) || !MathUtil::IsNonNegative(action->TurnSpeed)) return false;
     m_ActionSettings = actions;
     return true;
 }

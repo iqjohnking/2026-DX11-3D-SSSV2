@@ -43,6 +43,7 @@ public:
 #endif
 
 private:
+    bool RejectChanges(SceneDefinition& accepted, const std::string& id, std::string& error);
     struct Binding
     {
         std::weak_ptr<ObjectBase> Object;

@@ -1,8 +1,23 @@
 ﻿#include "ObjectManager.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <memory>
 #include <stdexcept>
+#include <utility>
+#include <vector>
 #include "Camera.h"
+
+namespace
+{
+    // 登録済みまたは登録待ちの一覧に、同じ物件があるか。
+    bool Contains(const std::vector<std::shared_ptr<ObjectBase>>& objects, const ObjectBase* target)
+    {
+        for (const std::shared_ptr<ObjectBase>& entry : objects)
+            if (entry.get() == target) return true;
+        return false;
+    }
+}
 
 std::shared_ptr<ObjectManager> ObjectManager::GetInstance()
 {
@@ -16,22 +31,14 @@ ObjectBase& ObjectManager::Add(const std::shared_ptr<ObjectBase>& object)
         throw std::invalid_argument("ObjectManager::Add requires an object");
     if (object->IsDestroyRequested())
         throw std::invalid_argument("ObjectManager::Add cannot register a removed object");
-    const auto contains = [&](const std::vector<std::shared_ptr<ObjectBase>>& objects)
-    {
-        return std::any_of(objects.begin(), objects.end(), [&](const std::shared_ptr<ObjectBase>& entry) { return entry.get() == object.get(); });
-    };
-    if (contains(m_Objects) || contains(m_PendingObjects))
+    if (Contains(m_Objects, object.get()) || Contains(m_PendingObjects, object.get()))
         throw std::invalid_argument("ObjectManager::Add cannot register the same object twice");
     m_PendingObjects.push_back(object);
     return *object;
 }
 void ObjectManager::Remove(ObjectBase& object)
 {
-    const auto owns = [&](const std::vector<std::shared_ptr<ObjectBase>>& objects)
-    {
-        return std::any_of(objects.begin(), objects.end(), [&](const std::shared_ptr<ObjectBase>& entry) { return entry.get() == &object; });
-    };
-    if (owns(m_Objects) || owns(m_PendingObjects))
+    if (Contains(m_Objects, &object) || Contains(m_PendingObjects, &object))
         object.m_DestroyRequested = true;
 }
 ObjectBase* ObjectManager::FindObject(std::uint64_t id) const

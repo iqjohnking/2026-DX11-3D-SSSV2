@@ -58,9 +58,11 @@
                 "angleSmoothSpeed": 8.0,
                 "arm": {
                     "collisionEnabled": true,
-                    "collisionMargin": 0.15000000596046448,
+                    "collisionMargin": 0.15,
                     "length": 5.0,
                     "positionLagSpeed": 8.0,
+                    "focusRadius": 0.5,
+                    "focusCentering": 0.9,
                     "recoverSpeed": 8.0,
                     "socketOffset": [
                         0.0,

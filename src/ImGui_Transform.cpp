@@ -1,4 +1,5 @@
 ﻿#include "ImGui_Transform.h"
+#include "MathUtil.h"
 
 #include <cmath>
 #include <imgui.h>
@@ -24,11 +25,7 @@ bool ImGui_Transform::Draw(Transform& transform, bool yawOnly, bool uniformXZ)
         }
     }
     else changed |= ImGui::DragFloat3("Scale", &scale.x, 0.01f, 0.01f, 1000.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-    const auto finite = [](const DirectX::SimpleMath::Vector3& value)
-    {
-        return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
-    };
-    if (changed && finite(position) && finite(rotation) && finite(scale))
+    if (changed && MathUtil::IsFinite(position) && MathUtil::IsFinite(rotation) && MathUtil::IsFinite(scale))
     {
         if (yawOnly) rotation.x = rotation.z = 0.0f;
         if (uniformXZ) scale.z = scale.x;

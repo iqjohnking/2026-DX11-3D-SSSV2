@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 #include <SimpleMath.h>
-#include "Collider.h"
+#include "AttackSettings.h"
 #include "AnimationPlaybackEvent.h"
 #include "LucianAnimationDefinition.h"
 

@@ -2,11 +2,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <initializer_list>
+#include <vector>
+#include "MathUtil.h"
 
 namespace
 {
-    bool NonNegative(float value) { return std::isfinite(value) && value >= 0.0f; }
     bool HasPhases(const LucianActionSettings& action, std::initializer_list<LucianPhase> names)
     {
         if (action.Phases.size() != names.size()) return false;
@@ -35,11 +37,11 @@ bool LucianActionPhaseSettings::IsValid() const
 {
     const bool valid = Name >= LucianPhase::Main && Name <= LucianPhase::Charge &&
         End >= LucianPhaseEnd::Animation && End <= LucianPhaseEnd::Hold &&
-        Animation < LucianAnimationState::Count && NonNegative(DurationSeconds) &&
-        NonNegative(MoveCancelTailSeconds) && (DurationSeconds == 0.0f || MoveCancelTailSeconds <= DurationSeconds) &&
-        NonNegative(ForwardDistance) && NonNegative(RiseHeight) && NonNegative(FallSpeed) &&
+        Animation < LucianAnimationState::Count && MathUtil::IsNonNegative(DurationSeconds) &&
+        MathUtil::IsNonNegative(MoveCancelTailSeconds) && (DurationSeconds == 0.0f || MoveCancelTailSeconds <= DurationSeconds) &&
+        MathUtil::IsNonNegative(ForwardDistance) && MathUtil::IsNonNegative(RiseHeight) && MathUtil::IsNonNegative(FallSpeed) &&
         (RiseHeight == 0.0f || DurationSeconds > 0.0f) &&
-        NonNegative(MoveStartNormalizedTime) && std::isfinite(MoveEndNormalizedTime) &&
+        MathUtil::IsNonNegative(MoveStartNormalizedTime) && std::isfinite(MoveEndNormalizedTime) &&
         MoveStartNormalizedTime < MoveEndNormalizedTime && MoveEndNormalizedTime <= 1.0f && Playback.IsValid();
     if (!valid) return false;
     return true;
@@ -47,7 +49,7 @@ bool LucianActionPhaseSettings::IsValid() const
 
 bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSettings>& phases) const
 {
-    if (!NonNegative(Time) || TimeBasis < LucianEventTime::ActionRatio || TimeBasis > LucianEventTime::ClipRatio ||
+    if (!MathUtil::IsNonNegative(Time) || TimeBasis < LucianEventTime::ActionRatio || TimeBasis > LucianEventTime::ClipRatio ||
         Repeat < LucianEventRepeat::Once || Repeat > LucianEventRepeat::EachLoop) return false;
     if (TimeBasis != LucianEventTime::PhaseSeconds && Time > 1.0f) return false;
     if (TimeBasis != LucianEventTime::ClipRatio && Repeat != LucianEventRepeat::Once) return false;
@@ -71,7 +73,7 @@ bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSet
 
 bool LucianActionCancelWindowSettings::IsValid(const std::vector<LucianActionPhaseSettings>& phases) const
 {
-    if (Targets.empty() || !NonNegative(StartProgress) || !std::isfinite(EndProgress) ||
+    if (Targets.empty() || !MathUtil::IsNonNegative(StartProgress) || !std::isfinite(EndProgress) ||
         StartProgress > EndProgress || EndProgress > 1.0f) return false;
     for (std::size_t i = 0; i < Targets.size(); ++i)
     {
@@ -103,15 +105,15 @@ bool LucianActionSettingsSet::IsValid() const
     {
         const LucianActionSettings& a = *entry;
         if (!std::isfinite(a.AttackHitboxCenter.x) || !std::isfinite(a.AttackHitboxCenter.y) || !std::isfinite(a.AttackHitboxCenter.z) ||
-            !NonNegative(a.AttackHitboxRadius) || a.AttackHitboxRadius == 0.0f || !a.Attack.IsValid() ||
-            !NonNegative(a.StartSpeed) || !NonNegative(a.MaxSpeed) || a.StartSpeed > a.MaxSpeed ||
-            !NonNegative(a.Acceleration) || !NonNegative(a.Deceleration) || !NonNegative(a.TurnDegreesPerSecond) ||
-            !NonNegative(a.MinimumTurnSpeedScale) || a.MinimumTurnSpeedScale > 1.0f ||
-            !NonNegative(a.AccelerationSeconds) || !NonNegative(a.DecelerationSeconds) ||
-            !NonNegative(a.TimeoutSeconds) || !NonNegative(a.DirectionMemorySeconds) ||
+            !MathUtil::IsNonNegative(a.AttackHitboxRadius) || a.AttackHitboxRadius == 0.0f || !a.Attack.IsValid() ||
+            !MathUtil::IsNonNegative(a.StartSpeed) || !MathUtil::IsNonNegative(a.MaxSpeed) || a.StartSpeed > a.MaxSpeed ||
+            !MathUtil::IsNonNegative(a.Acceleration) || !MathUtil::IsNonNegative(a.Deceleration) || !MathUtil::IsNonNegative(a.TurnDegreesPerSecond) ||
+            !MathUtil::IsNonNegative(a.MinimumTurnSpeedScale) || a.MinimumTurnSpeedScale > 1.0f ||
+            !MathUtil::IsNonNegative(a.AccelerationSeconds) || !MathUtil::IsNonNegative(a.DecelerationSeconds) ||
+            !MathUtil::IsNonNegative(a.TimeoutSeconds) || !MathUtil::IsNonNegative(a.DirectionMemorySeconds) ||
             !std::isfinite(a.DirectionDot) || a.DirectionDot < -1.0f || a.DirectionDot > 1.0f ||
-            !NonNegative(a.TurnSeconds) || !NonNegative(a.ComboInputLeadSeconds) || !NonNegative(a.ComboGate) || a.ComboGate > 1.0f ||
-            !NonNegative(a.JumpVelocity) || !NonNegative(a.InputBufferSeconds)) return false;
+            !MathUtil::IsNonNegative(a.TurnSeconds) || !MathUtil::IsNonNegative(a.ComboInputLeadSeconds) || !MathUtil::IsNonNegative(a.ComboGate) || a.ComboGate > 1.0f ||
+            !MathUtil::IsNonNegative(a.JumpVelocity) || !MathUtil::IsNonNegative(a.InputBufferSeconds)) return false;
         // 今ある動作だけを表現する。未実装の段階構成を読み込んで無視しない。
         if (entry == &AttackA || entry == &AttackB)
         {

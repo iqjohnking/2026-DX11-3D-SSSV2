@@ -59,8 +59,6 @@ public:
     std::uint64_t GetLockOnTargetId() const { return m_LockOnTargetId; }
     // 相機と子機は同じ受撃判定の中心を使う。失効した対象は返さない。
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
-    float GetCameraLockLookSpeed() const override { return m_LockOnSettings.LockLookSpeed; }
-    float GetCameraUnlockLookSpeed() const override { return m_LockOnSettings.UnlockLookSpeed; }
     const CameraLockFramingSettings& GetCameraLockFramingSettings() const override
     { return m_LockOnSettings.CameraFraming; }
     void ApplyRenderingSettings(const LucianRenderingSettings& settings);

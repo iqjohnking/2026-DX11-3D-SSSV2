@@ -2,17 +2,22 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace
 {
     constexpr float kDiagonalFootSupportSample = 0.70710678f;
+    // lhs→rhs の辺に対して value がどちら側にあるか（XZ 平面の外積）。
+    float CrossXZ(const Vector3& lhs, const Vector3& rhs, const Vector3& value)
+    {
+        return (rhs.x - lhs.x) * (value.z - lhs.z) - (rhs.z - lhs.z) * (value.x - lhs.x);
+    }
+
     bool IsPointInsideTriangleXZ(const Vector3& point, const Vector3& a, const Vector3& b, const Vector3& c)
     {
-        const auto crossXZ = [](const Vector3& lhs, const Vector3& rhs, const Vector3& value)
-        { return (rhs.x - lhs.x) * (value.z - lhs.z) - (rhs.z - lhs.z) * (value.x - lhs.x); };
-        const float c0 = crossXZ(a, b, point);
-        const float c1 = crossXZ(b, c, point);
-        const float c2 = crossXZ(c, a, point);
+        const float c0 = CrossXZ(a, b, point);
+        const float c1 = CrossXZ(b, c, point);
+        const float c2 = CrossXZ(c, a, point);
         return (c0 >= -1.0e-4f && c1 >= -1.0e-4f && c2 >= -1.0e-4f) || (c0 <= 1.0e-4f && c1 <= 1.0e-4f && c2 <= 1.0e-4f);
     }
 

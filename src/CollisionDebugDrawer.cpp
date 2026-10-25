@@ -1,8 +1,11 @@
 ﻿#include "CollisionDebugDrawer.h"
+#include "MathUtil.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <vector>
 
 namespace
 {
@@ -15,16 +18,10 @@ namespace
     // 長さの退化や透視除算のゼロ付近を判定するしきい値。
     constexpr float kEpsilon = 1.0e-6f;
 
-    // 座標に NaN や無限大が含まれていないか確認する。
-    bool IsFinite(const Vector3& point)
-    {
-        return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
-    }
-
     // 両端が有効な線分だけをワールド座標の描画リストへ追加する。
     void AddLine(std::vector<CollisionDebugLine>& lines, const Vector3& start, const Vector3& end)
     {
-        if (IsFinite(start) && IsFinite(end)) lines.push_back({start, end});
+        if (MathUtil::IsFinite(start) && MathUtil::IsFinite(end)) lines.push_back({start, end});
     }
 
     // 中心と平面内の二軸から円周を作り、短い線分として追加する。
@@ -87,7 +84,7 @@ namespace
     // 中心線の両端に円と半球の輪郭を作り、側面の四本の線で結ぶ。
     void AddCapsule(std::vector<CollisionDebugLine>& lines, const BoundingCapsule& capsule)
     {
-        if (!IsFinite(capsule.StartPoint) || !IsFinite(capsule.EndPoint) ||
+        if (!MathUtil::IsFinite(capsule.StartPoint) || !MathUtil::IsFinite(capsule.EndPoint) ||
             !std::isfinite(capsule.Radius) || capsule.Radius <= 0.0f) return;
         Vector3 axis = capsule.EndPoint - capsule.StartPoint;
         // 中心線がほぼゼロなら球として表示し、方向の正規化を避ける。
@@ -149,7 +146,7 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
     {
         // 無限平面の表示だけ有限サイズに切り取る。衝突範囲は変更しない。
         const CollisionPlane& plane = collider.plane;
-        if (!IsFinite(plane.Normal) || plane.Normal.LengthSquared() < kEpsilon ||
+        if (!MathUtil::IsFinite(plane.Normal) || plane.Normal.LengthSquared() < kEpsilon ||
             !std::isfinite(collider.planeSize) || collider.planeSize <= 0.0f) break;
         Vector3 x, y;
         GetPlaneAxes(plane.Normal, x, y);
@@ -241,9 +238,7 @@ bool CollisionDebugDrawer::ProjectLine(
     // 両端を同次クリップ座標へ変換する。w による除算は切り取りの後で行う。
     Vector4 a = Vector4::Transform(Vector4(line.Start.x, line.Start.y, line.Start.z, 1.0f), viewProjection);
     Vector4 b = Vector4::Transform(Vector4(line.End.x, line.End.y, line.End.z, 1.0f), viewProjection);
-    const auto finite = [](const Vector4& point)
-    { return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z) && std::isfinite(point.w); };
-    if (!finite(a) || !finite(b)) return false;
+    if (!MathUtil::IsFinite(a) || !MathUtil::IsFinite(b)) return false;
     // 除算前に視錐台の六面で切り取り、背後や近距離の線が画面全体へ飛ぶのを防ぐ。
     float enter = 0.0f, leave = 1.0f;
     // 左・右・下・上・近・遠の各境界に対する内側距離。DirectX の奥行き範囲は 0～w。

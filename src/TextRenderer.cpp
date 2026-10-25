@@ -1,11 +1,14 @@
 ﻿#include "TextRenderer.h"
+#include "MathUtil.h"
 
 #include "ResourceManager.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <limits>
+#include <string>
 #include <utility>
+#include <vector>
 
 using Microsoft::WRL::ComPtr;
 using DirectX::SimpleMath::Vector2;
@@ -20,11 +23,6 @@ const wchar_t* GetFontFamily(FontName font)
     case FontName::MelodyLine: return L"MelodyLineFree";
     default: return nullptr;
     }
-}
-
-bool IsFinite(const Vector2& value)
-{
-    return std::isfinite(value.x) && std::isfinite(value.y);
 }
 
 bool IsValidColor(const D2D1_COLOR_F& color)
@@ -111,7 +109,7 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
         return E_UNEXPECTED;
     const wchar_t* family = GetFontFamily(style.Font);
     if (!family || !std::isfinite(style.Size) || style.Size <= 0.0f ||
-        !IsFinite(style.ShadowOffset) || !IsValidColor(style.Color) || !IsValidColor(style.ShadowColor))
+        !MathUtil::IsFinite(style.ShadowOffset) || !IsValidColor(style.Color) || !IsValidColor(style.ShadowColor))
         return E_INVALIDARG;
     UINT32 familyIndex = 0;
     BOOL exists = FALSE;
@@ -207,7 +205,7 @@ HRESULT TextRenderer::CreateLayout(
     if (!m_WriteFactory || !m_TextFormat)
         return E_UNEXPECTED;
     if (text.size() > (std::numeric_limits<UINT32>::max)() ||
-        !IsFinite(size) || size.x <= 0.0f || size.y <= 0.0f)
+        !MathUtil::IsFinite(size) || size.x <= 0.0f || size.y <= 0.0f)
         return E_INVALIDARG;
     return m_WriteFactory->CreateTextLayout(
         text.c_str(),
@@ -220,7 +218,7 @@ HRESULT TextRenderer::CreateLayout(
 
 HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& position, bool shadow)
 {
-    if (!IsFinite(position))
+    if (!MathUtil::IsFinite(position))
         return E_INVALIDARG;
     TextRequest request{};
     HRESULT result = CreateLayout(text, m_PixelSize, request.Layout);
@@ -279,7 +277,7 @@ HRESULT TextRenderer::DrawStringInBox(
     const Vector2& size,
     bool shadow)
 {
-    if (!IsFinite(position))
+    if (!MathUtil::IsFinite(position))
         return E_INVALIDARG;
     TextRequest request{};
     HRESULT result = CreateLayout(text, size, request.Layout);
@@ -304,7 +302,7 @@ HRESULT TextRenderer::DrawStringPartial(
     bool shadow,
     const std::vector<PartialTextStyle>& styles)
 {
-    if (!IsFinite(position))
+    if (!MathUtil::IsFinite(position))
         return E_INVALIDARG;
     size_t count = (std::min)(visibleCodeUnits, text.size());
     // UTF-16 のサロゲートペアの途中を表示して、文字を壊さない。

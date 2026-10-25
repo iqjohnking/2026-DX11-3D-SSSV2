@@ -17,7 +17,17 @@
 #include "ParticleEffectPresets.h"
 #include "ParticleManager.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -36,6 +46,12 @@ namespace
         }
         const BoundingCapsule& capsule = target.GetMovement().GetCapsule();
         return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+    }
+
+    // 効果を所有する動作・段階が、現在の番号から外れたか。段階番号 0 は動作全体が所有する。
+    bool IsPhaseEffectExpired(std::uint64_t ownerAction, std::uint64_t ownerPhase, std::uint64_t actionSerial, std::uint64_t phaseSerial)
+    {
+        return ownerAction != actionSerial || (ownerPhase != 0 && ownerPhase != phaseSerial);
     }
 
 }
@@ -560,14 +576,17 @@ void LucianCharacter::UpdatePhaseEffects()
     using namespace DirectX::SimpleMath;
     const std::uint64_t phaseSerial = m_ActionController.GetPhaseSerial();
     const std::uint64_t actionSerial = m_ActionController.GetEventActionSerial();
-    const auto expired = [phaseSerial, actionSerial](const ActivePhaseEffect& active)
-    { return active.ActionSerial != actionSerial || (active.PhaseSerial != 0 && active.PhaseSerial != phaseSerial); };
-    for (const ActivePhaseEffect& active : m_ActivePhaseEffects)
-        if (active.Emitter && expired(active)) active.Emitter->Stop();
-    std::erase_if(m_ActivePhaseEffects, [&expired](const ActivePhaseEffect& active)
+    // 所有する動作・段階が終わった効果を止めて一覧から外す。
+    for (auto it = m_ActivePhaseEffects.begin(); it != m_ActivePhaseEffects.end();)
     {
-        return !active.Emitter || expired(active);
-    });
+        if (it->Emitter && !IsPhaseEffectExpired(it->ActionSerial, it->PhaseSerial, actionSerial, phaseSerial))
+        {
+            ++it;
+            continue;
+        }
+        if (it->Emitter) it->Emitter->Stop();
+        it = m_ActivePhaseEffects.erase(it);
+    }
     const Matrix world = GetTransform().GetWorldMatrix();
     for (const LucianActionController::EffectStart& start : m_ActionController.GetStartedEffects())
     {
@@ -590,7 +609,7 @@ void LucianCharacter::UpdatePhaseEffects()
         emitter.Play(Vector3::Transform(start.Offset, world));
         if (!emitter.IsLooping()) continue;
         // 同じフレームで要求元の段階が終わっていれば、開始時の発射だけにする。
-        if (start.ActionSerial != actionSerial || (start.PhaseSerial != 0 && start.PhaseSerial != phaseSerial)) emitter.Stop();
+        if (IsPhaseEffectExpired(start.ActionSerial, start.PhaseSerial, actionSerial, phaseSerial)) emitter.Stop();
         else m_ActivePhaseEffects.push_back({&emitter, start.Offset, start.ActionSerial, start.PhaseSerial});
     }
     for (const ActivePhaseEffect& active : m_ActivePhaseEffects)

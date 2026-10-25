@@ -3,7 +3,7 @@
 #include <string>
 #include <SimpleMath.h>
 #include "CharacterMovementComponent.h"
-#include "Collider.h"
+#include "AttackSettings.h"
 #include "EnemyRobotActionSettings.h"
 
 // 判定円柱の大きさと被弾時の点滅。距離はワールド単位。

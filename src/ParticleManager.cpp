@@ -1,9 +1,14 @@
 ﻿#include "ParticleManager.h"
+#include "MathUtil.h"
 
 #include <algorithm>
 #include <cmath>
 #include <climits>
 #include <utility>
+#include <cstddef>
+#include <memory>
+#include <string>
+#include <vector>
 
 #include "ColorSpace.h"
 #include "Texture.h"
@@ -22,9 +27,11 @@ namespace
 {
     constexpr float kEpsilon = 0.0001f;
 
-    float Clamp01(float value)
+    // 寿命の進度から連番の何枚目を使うか。equalDuration は各枚を同じ長さで表示する。
+    int FrameAtProgress(float progress, int count, bool equalDuration, float offset = 0.0f)
     {
-        return std::clamp(value, 0.0f, 1.0f);
+        const int span = equalDuration ? count : count - 1;
+        return static_cast<int>(std::clamp(progress * span + offset, 0.0f, static_cast<float>(count - 1)));
     }
 }
 
@@ -235,21 +242,16 @@ void ParticleManager::Draw()
         const ParticleManager::Emitter& emitter = m_Emitters.at(particle.Emitter);
         const ParticleEmitterSettings& settings = emitter.Settings;
         renderer->SetBlendMode(settings.Additive ? Renderer::BlendMode::Additive : Renderer::BlendMode::Alpha);
-        const float progress = Clamp01(particle.Age / particle.LifeTime);
-        const auto frameAtProgress = [progress](int count, bool equalDuration, float offset = 0.0f)
-        {
-            const int span = equalDuration ? count : count - 1;
-            return static_cast<int>(std::clamp(progress * span + offset, 0.0f, static_cast<float>(count - 1)));
-        };
+        const float progress = MathUtil::Clamp01(particle.Age / particle.LifeTime);
         const std::size_t textureIndex = settings.TextureSequence
-            ? static_cast<std::size_t>(frameAtProgress(static_cast<int>(emitter.Textures.size()), true))
+            ? static_cast<std::size_t>(FrameAtProgress(progress, static_cast<int>(emitter.Textures.size()), true))
             : particle.TextureIndex;
         if (emitter.Textures.empty()) continue;
         const std::shared_ptr<const Texture>& texture = emitter.Textures[std::min(textureIndex, emitter.Textures.size() - 1)];
         if (!texture) continue;
         m_Billboard->SetTexture(texture);
         const int relativeFrame = settings.RandomAtlasFrame ? particle.AtlasFrame :
-            frameAtProgress(settings.FrameCount, settings.TextureSequence, particle.FrameOffset);
+            FrameAtProgress(progress, settings.FrameCount, settings.TextureSequence, particle.FrameOffset);
         const int frame = settings.AtlasFrameStart + relativeFrame;
         const float cellWidth = 1.0f / settings.AtlasColumns;
         const float cellHeight = 1.0f / settings.AtlasRows;

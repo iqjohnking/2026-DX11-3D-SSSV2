@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <optional>
 
 #include "EnvironmentSurfaceQuery.h"
 #include "Transform.h"
@@ -15,6 +16,22 @@ namespace
     constexpr float kMaximumFrameSeconds = 0.25f;
     constexpr float kPhysicsStepSeconds = 1.0f / 120.0f;
     constexpr float kLedgeLookAheadDistance = 0.15f;
+
+    // 候補の中で陥入が最も深い接触だけを保持する。
+    struct DeepestContact
+    {
+        CollisionContact Contact{};
+        float Penetration = -1.0f;
+        bool Found = false;
+
+        void Consider(const CollisionContact& contact)
+        {
+            if (contact.PenetrationDepth <= Penetration) return;
+            Contact = contact;
+            Penetration = contact.PenetrationDepth;
+            Found = true;
+        }
+    };
 }
 
 // キャラクターの移動ステップを表す構造体
@@ -103,67 +120,36 @@ bool CharacterMovementComponent::MovementStep::FindPlatformWallContact(
     const Vector3& horizontalDisplacement,
     CollisionContact& outContact) const
 {
-    outContact = {};
-    bool found = false;
-    float deepestPenetration = -1.0f;
     const float capsuleBottomY = std::min(capsule.StartPoint.y, capsule.EndPoint.y) - capsule.Radius;
-    const auto tryPlatformContact = [&](const BoundingBoxOBB& body)
-    {
-        const float platformTopY = body.WorldCenter.y + body.LengthY * 0.5f;
-        if (capsuleBottomY >= platformTopY - kCollisionSkinWidth)
-        {
-            return;
-        }
-
-        CollisionContact contact{};
-        const bool hasContact = (horizontalDisplacement.LengthSquared() > 1.0e-6f)
-                                    ? GetSweptCapsuleOBBEntryContact(capsule, horizontalDisplacement, body, contact)
-                                    : GetCapsuleOBBContact(capsule, body, contact);
-        if (!hasContact)
-        {
-            return;
-        }
-        if (std::abs(contact.Normal.y) < kGroundNormalThreshold && contact.PenetrationDepth > deepestPenetration)
-        {
-            outContact = contact;
-            deepestPenetration = contact.PenetrationDepth;
-            found = true;
-        }
-    };
-    const auto tryCylinderContact = [&](const BoundingCylinder& body)
-    {
-        const float platformTopY = body.Center.y + body.Height * 0.5f;
-        if (capsuleBottomY >= platformTopY - kCollisionSkinWidth)
-        {
-            return;
-        }
-
-        CollisionContact contact{};
-        const bool hasContact =
-            (horizontalDisplacement.LengthSquared() > 1.0e-6f)
-                ? GetSweptCapsuleCylinderEntryContact(capsule, horizontalDisplacement, body, contact)
-                : GetCapsuleCylinderContact(capsule, body, contact);
-        if (hasContact && std::abs(contact.Normal.y) < kGroundNormalThreshold &&
-            contact.PenetrationDepth > deepestPenetration)
-        {
-            outContact = contact;
-            deepestPenetration = contact.PenetrationDepth;
-            found = true;
-        }
-    };
-
+    const bool sweeping = horizontalDisplacement.LengthSquared() > 1.0e-6f;
+    DeepestContact deepest;
     for (const Collider& platform : m_Collision.Platforms)
     {
+        // 足元が上面より上にある足場は、壁ではなく床として扱う。
+        float platformTopY = 0.0f;
+        if (platform.type == ColliderType::OBB) platformTopY = platform.obb.WorldCenter.y + platform.obb.LengthY * 0.5f;
+        else if (platform.type == ColliderType::Cylinder) platformTopY = platform.cylinder.Center.y + platform.cylinder.Height * 0.5f;
+        else continue;
+        if (capsuleBottomY >= platformTopY - kCollisionSkinWidth) continue;
+
+        CollisionContact contact{};
+        bool hasContact = false;
         if (platform.type == ColliderType::OBB)
         {
-            tryPlatformContact(platform.obb);
+            hasContact = sweeping
+                ? GetSweptCapsuleOBBEntryContact(capsule, horizontalDisplacement, platform.obb, contact)
+                : GetCapsuleOBBContact(capsule, platform.obb, contact);
         }
-        else if (platform.type == ColliderType::Cylinder)
+        else
         {
-            tryCylinderContact(platform.cylinder);
+            hasContact = sweeping
+                ? GetSweptCapsuleCylinderEntryContact(capsule, horizontalDisplacement, platform.cylinder, contact)
+                : GetCapsuleCylinderContact(capsule, platform.cylinder, contact);
         }
+        if (hasContact && std::abs(contact.Normal.y) < kGroundNormalThreshold) deepest.Consider(contact);
     }
-    return found;
+    outContact = deepest.Contact;
+    return deepest.Found;
 }
 
 bool CharacterMovementComponent::MovementStep::FindRampWallContact(
@@ -205,54 +191,26 @@ bool CharacterMovementComponent::MovementStep::FindRampWallContact(
 // 天井との接触を判定する。天井の接触は、キャラクターが上方向に移動している場合のみ判定する。
 bool CharacterMovementComponent::MovementStep::FindCeilingContact(const BoundingCapsule& capsule, CollisionContact& outContact) const
 {
-    outContact = {};
-    bool found = false;
-    float deepestPenetration = -1.0f;
-    const auto tryContact = [&](const BoundingBoxOBB& body)
-    {
-        CollisionContact contact{};
-        if (GetCapsuleOBBContact(capsule, body, contact) &&
-            contact.Normal.y <= -kGroundNormalThreshold &&
-            contact.PenetrationDepth > deepestPenetration)
-        {
-            outContact = contact;
-            deepestPenetration = contact.PenetrationDepth;
-            found = true;
-        }
-    };
-    const auto tryCylinderContact = [&](const BoundingCylinder& body)
-    {
-        CollisionContact contact{};
-        if (GetCapsuleCylinderContact(capsule, body, contact) && contact.Normal.y <= -kGroundNormalThreshold &&
-            contact.PenetrationDepth > deepestPenetration)
-        {
-            outContact = contact;
-            deepestPenetration = contact.PenetrationDepth;
-            found = true;
-        }
-    };
-
+    DeepestContact deepest;
     for (const Collider& platform : m_Collision.Platforms)
     {
-        if (platform.type == ColliderType::OBB)
-            tryContact(platform.obb);
-        else if (platform.type == ColliderType::Cylinder)
-            tryCylinderContact(platform.cylinder);
+        CollisionContact contact{};
+        bool hasContact = false;
+        if (platform.type == ColliderType::OBB) hasContact = GetCapsuleOBBContact(capsule, platform.obb, contact);
+        else if (platform.type == ColliderType::Cylinder) hasContact = GetCapsuleCylinderContact(capsule, platform.cylinder, contact);
+        if (hasContact && contact.Normal.y <= -kGroundNormalThreshold) deepest.Consider(contact);
     }
 
     for (const RampCollider& ramp : m_Collision.Ramps)
     {
         CollisionContact contact{};
         if (GetCapsuleRampContact(capsule, ramp, contact, -1.0f, -kGroundNormalThreshold) &&
-            contact.Normal.y <= -kGroundNormalThreshold && contact.PenetrationDepth > deepestPenetration)
-        {
-            outContact = contact;
-            deepestPenetration = contact.PenetrationDepth;
-            found = true;
-        }
+            contact.Normal.y <= -kGroundNormalThreshold)
+            deepest.Consider(contact);
     }
 
-    return found;
+    outContact = deepest.Contact;
+    return deepest.Found;
 }
 
 bool CharacterMovementComponent::MovementStep::FindTerrainGround(float minY, float maxY, float& outHeight) const

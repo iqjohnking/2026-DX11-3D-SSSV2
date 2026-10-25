@@ -2,9 +2,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <filesystem>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 #include "JsonData.h"
 #include "AttackSettingsLoader.h"
 #include "SoundDefinitionsLoader.h"
@@ -438,9 +442,8 @@ namespace
             JsonData::Fail(shootingContext + ".projectileLifetimeSeconds", "must be positive.");
         if (settings.ProjectileRadius <= 0.0f) JsonData::Fail(shootingContext + ".projectileRadius", "must be positive.");
         if (settings.AimRayDistance <= 0.0f) JsonData::Fail(shootingContext + ".aimRayDistance", "must be positive.");
-        const auto negative = [](const Vector3& color) { return color.x < 0.0f || color.y < 0.0f || color.z < 0.0f; };
-        if (negative(settings.ProjectileDiffuse)) JsonData::Fail(shootingContext + ".projectileDiffuse", "must not be negative.");
-        if (negative(settings.ProjectileEmission)) JsonData::Fail(shootingContext + ".projectileEmission", "must not be negative.");
+        if (JsonData::HasNegativeComponent(settings.ProjectileDiffuse)) JsonData::Fail(shootingContext + ".projectileDiffuse", "must not be negative.");
+        if (JsonData::HasNegativeComponent(settings.ProjectileEmission)) JsonData::Fail(shootingContext + ".projectileEmission", "must not be negative.");
         AttackSettingsLoader::Read(JsonData::Object(shooting, "attack", shootingContext), settings.Attack, true, shootingContext + ".attack");
         if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Ranged)
             JsonData::Fail(shootingContext + ".attack", "must be valid with type Ranged.");
@@ -466,17 +469,10 @@ namespace
             true, lockContext);
         JsonData::Read(lockOn, "acquireDistance", data.LockOn.AcquireDistance, lockContext);
         JsonData::Read(lockOn, "releaseDistance", data.LockOn.ReleaseDistance, lockContext);
-        JsonData::Read(lockOn, "lockLookSpeed", data.LockOn.LockLookSpeed, lockContext);
-        JsonData::Read(lockOn, "unlockLookSpeed", data.LockOn.UnlockLookSpeed, lockContext);
         if (data.LockOn.AcquireDistance <= 0.0f)
             JsonData::Fail(lockContext + ".acquireDistance", "must be positive.");
         if (data.LockOn.ReleaseDistance < data.LockOn.AcquireDistance)
             JsonData::Fail(lockContext + ".releaseDistance", "must be at least acquireDistance.");
-        if (data.LockOn.LockLookSpeed <= 0.0f)
-            JsonData::Fail(lockContext + ".lockLookSpeed", "must be positive.");
-        if (data.LockOn.UnlockLookSpeed <= 0.0f)
-            JsonData::Fail(lockContext + ".unlockLookSpeed", "must be positive.");
-
         JsonData::Read(lockOn, "switchStickDeadZone", data.LockOn.SwitchStickDeadZone, lockContext);
         if (data.LockOn.SwitchStickDeadZone <= 0.0f || data.LockOn.SwitchStickDeadZone >= 1.0f)
             JsonData::Fail(lockContext + ".switchStickDeadZone", "must be greater than 0 and less than 1.");
@@ -489,6 +485,8 @@ namespace
         JsonData::Read(lockOn, "maxArmLength", framing.MaxArmLength, lockContext);
         JsonData::Read(lockOn, "armDistanceScale", framing.ArmDistanceScale, lockContext);
         JsonData::Read(lockOn, "armLengthSpeed", framing.ArmLengthSpeed, lockContext);
+        JsonData::Read(lockOn, "lockLookSpeed", framing.LockLookSpeed, lockContext);
+        JsonData::Read(lockOn, "unlockLookSpeed", framing.UnlockLookSpeed, lockContext);
         if (framing.NearLookDistance < 0.0f)
             JsonData::Fail(lockContext + ".nearLookDistance", "must not be negative.");
         if (framing.FarLookDistance <= framing.NearLookDistance)
@@ -503,6 +501,10 @@ namespace
             JsonData::Fail(lockContext + ".armDistanceScale", "must not be negative.");
         if (framing.ArmLengthSpeed <= 0.0f)
             JsonData::Fail(lockContext + ".armLengthSpeed", "must be positive.");
+        if (framing.LockLookSpeed <= 0.0f)
+            JsonData::Fail(lockContext + ".lockLookSpeed", "must be positive.");
+        if (framing.UnlockLookSpeed <= 0.0f)
+            JsonData::Fail(lockContext + ".unlockLookSpeed", "must be positive.");
 
         data.Actions = ReadActions(document, context);
         return data;

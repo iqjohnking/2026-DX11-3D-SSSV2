@@ -93,6 +93,7 @@ namespace
             {"lookAtOffset", Vector(controller.LookAtOffset)},
             {"arm", {{"length", Number(arm.ArmLength)}, {"targetOffset", Vector(arm.TargetOffset)},
                 {"socketOffset", Vector(arm.SocketOffset)}, {"positionLagSpeed", Number(arm.PositionLagSpeed)},
+                {"focusRadius", Number(arm.FocusRadius)}, {"focusCentering", Number(arm.FocusCentering)},
                 {"collisionEnabled", arm.CollisionEnabled}, {"collisionMargin", Number(arm.CollisionMargin)},
                 {"recoverSpeed", Number(arm.RecoverSpeed)}}},
             {"lookAheadSpace", (settings.LookAheadSpace == AreaLookAheadSpace::WorldXZ) ? "WorldXZ" : "CameraLocal"},

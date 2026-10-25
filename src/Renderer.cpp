@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <string>
 #include "Camera.h"
 #include "ShaderSlots.h"
 #include "InstanceOverride.h"
@@ -417,30 +419,35 @@ void Renderer::SetInstanceOverride(const InstanceOverride& instanceOverride)
     m_Context->PSSetConstantBuffers(ShaderSlots::InstanceOverride, 1, &buffer);
 }
 
+namespace
+{
+    // 有限なら 0 以上に収め、有限でなければ fallback を使う。
+    float NonNegativeOr(float value, float fallback)
+    {
+        return std::isfinite(value) ? std::max(value, 0.0f) : fallback;
+    }
+}
+
 void Renderer::SetModelOutline(const OutlineSettings& settings, bool drawingOutline)
 {
     if (!m_Context || !m_OutlineBuffer)
         return;
 
     // 公開の外観データから、不正な数値を GPU へ渡さない。
-    const auto nonNegativeValue = [](float value, float fallback)
-    {
-        return std::isfinite(value) ? std::max(value, 0.0f) : fallback;
-    };
     const OutlineSettings defaults;
     OutlineBufferData data;
     data.Color = {
-        nonNegativeValue(settings.Color.x, defaults.Color.x),
-        nonNegativeValue(settings.Color.y, defaults.Color.y),
-        nonNegativeValue(settings.Color.z, defaults.Color.z),
-        std::min(nonNegativeValue(settings.Color.w, defaults.Color.w), 1.0f)
+        NonNegativeOr(settings.Color.x, defaults.Color.x),
+        NonNegativeOr(settings.Color.y, defaults.Color.y),
+        NonNegativeOr(settings.Color.z, defaults.Color.z),
+        std::min(NonNegativeOr(settings.Color.w, defaults.Color.w), 1.0f)
     };
-    data.NearDistance = nonNegativeValue(settings.NearDistance, defaults.NearDistance);
+    data.NearDistance = NonNegativeOr(settings.NearDistance, defaults.NearDistance);
     data.FarDistance = std::max(
         data.NearDistance,
-        nonNegativeValue(settings.FarDistance, defaults.FarDistance));
-    data.NearExpansion = nonNegativeValue(settings.NearExpansion, defaults.NearExpansion);
-    data.FarExpansion = nonNegativeValue(settings.FarExpansion, defaults.FarExpansion);
+        NonNegativeOr(settings.FarDistance, defaults.FarDistance));
+    data.NearExpansion = NonNegativeOr(settings.NearExpansion, defaults.NearExpansion);
+    data.FarExpansion = NonNegativeOr(settings.FarExpansion, defaults.FarExpansion);
     data.DrawingEnabled = (settings.Enabled && drawingOutline) ? 1.0f : 0.0f;
     m_Context->UpdateSubresource(m_OutlineBuffer.Get(), 0, nullptr, &data, 0, 0);
     ID3D11Buffer* buffer = m_OutlineBuffer.Get();

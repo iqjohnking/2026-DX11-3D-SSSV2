@@ -1,7 +1,9 @@
 ﻿#include "BulletStyleLoader.h"
 
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 #include "JsonData.h"
 
 namespace
@@ -43,12 +45,8 @@ namespace
 
     void Validate(const BulletStyleSettings& style, const std::string& context)
     {
-        const auto negative = [](const DirectX::SimpleMath::Vector3& color)
-        {
-            return color.x < 0.0f || color.y < 0.0f || color.z < 0.0f;
-        };
-        if (negative(style.CoreColor) || negative(style.RimColor) || negative(style.NoiseColor) ||
-            negative(style.HighlightColor))
+        if (JsonData::HasNegativeComponent(style.CoreColor) || JsonData::HasNegativeComponent(style.RimColor) || JsonData::HasNegativeComponent(style.NoiseColor) ||
+            JsonData::HasNegativeComponent(style.HighlightColor))
             JsonData::Fail(context, "colors must not be negative.");
         if (style.RimPower <= 0.0f || style.NoiseContrast <= 0.0f || style.HighlightPower <= 0.0f)
             JsonData::Fail(context, "rimPower, noiseContrast and highlightPower must be positive.");

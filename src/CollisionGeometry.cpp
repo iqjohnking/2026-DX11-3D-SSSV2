@@ -2,16 +2,54 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
+#include <utility>
+#include <vector>
 
 
 namespace
 {
 constexpr float kEpsilon = 1.0e-6f;
 
-float AbsFloat(float value)
+// 候補の中で最も近い線分上の点と三角形上の点の組を保持する。
+struct ClosestPointPair
 {
-    return std::fabs(value);
+    float DistanceSq = std::numeric_limits<float>::max();
+    Vector3 SegmentPoint = Vector3::Zero;
+    Vector3 TrianglePoint = Vector3::Zero;
+    bool Found = false;
+
+    void Consider(const Vector3& segmentPoint, const Vector3& trianglePoint)
+    {
+        const float distanceSq = (segmentPoint - trianglePoint).LengthSquared();
+        if (distanceSq >= DistanceSq) return;
+        DistanceSq = distanceSq;
+        SegmentPoint = segmentPoint;
+        TrianglePoint = trianglePoint;
+        Found = true;
+    }
+};
+
+// ワールド座標を OBB の中心と軸に対する局所座標へ変換する。
+Vector3 ToObbLocal(const BoundingBoxOBB& obb, const Vector3& worldPoint)
+{
+    const Vector3 offset = worldPoint - obb.WorldCenter;
+    return Vector3(offset.Dot(obb.AxisX), offset.Dot(obb.AxisY), offset.Dot(obb.AxisZ));
+}
+
+// 面の法線の Y 成分が、呼び出し側の許可範囲に入るか。
+bool IsRampFaceAllowed(const RampCollider& ramp, std::size_t planeIndex, float minFaceNormalY, float maxFaceNormalY)
+{
+    const float normalY = ramp.Planes[planeIndex].Normal.y;
+    return normalY >= minFaceNormalY && normalY <= maxFaceNormalY;
+}
+
+// 斜面の局所座標（幅・高さ・奥行き）をワールド座標へ変換する。
+Vector3 RampLocalToWorld(const RampCollider& ramp, float x, float y, float z)
+{
+    return ramp.BasePosition + ramp.BroadPhaseBounds.AxisX * x + ramp.BroadPhaseBounds.AxisY * y +
+           ramp.BroadPhaseBounds.AxisZ * z;
 }
 
 float ClampFloat(float value, float minValue, float maxValue)
@@ -43,8 +81,8 @@ Vector3 GetPlaneNormal(const CollisionPlane& plane)
 
 float ProjectOBB(const BoundingBoxOBB& obb, const Vector3& axis)
 {
-    return AbsFloat(axis.Dot(obb.AxisX)) * (obb.LengthX * 0.5f) + AbsFloat(axis.Dot(obb.AxisY)) * (obb.LengthY * 0.5f) +
-           AbsFloat(axis.Dot(obb.AxisZ)) * (obb.LengthZ * 0.5f);
+    return std::abs(axis.Dot(obb.AxisX)) * (obb.LengthX * 0.5f) + std::abs(axis.Dot(obb.AxisY)) * (obb.LengthY * 0.5f) +
+           std::abs(axis.Dot(obb.AxisZ)) * (obb.LengthZ * 0.5f);
 }
 
 bool OverlapOnAxis(const BoundingBoxOBB& obbA, const BoundingBoxOBB& obbB, const Vector3& axis)
@@ -57,7 +95,7 @@ bool OverlapOnAxis(const BoundingBoxOBB& obbA, const BoundingBoxOBB& obbB, const
     Vector3 normalizedAxis = SafeNormalize(axis);
     Vector3 distance = obbB.WorldCenter - obbA.WorldCenter;
 
-    float centerDistance = AbsFloat(distance.Dot(normalizedAxis));
+    float centerDistance = std::abs(distance.Dot(normalizedAxis));
     float radiusA = ProjectOBB(obbA, normalizedAxis);
     float radiusB = ProjectOBB(obbB, normalizedAxis);
 
@@ -66,7 +104,7 @@ bool OverlapOnAxis(const BoundingBoxOBB& obbA, const BoundingBoxOBB& obbB, const
 
 bool IntersectSlab(float start, float direction, float minValue, float maxValue, float& tMin, float& tMax)
 {
-    if (AbsFloat(direction) <= kEpsilon)
+    if (std::abs(direction) <= kEpsilon)
     {
         return start >= minValue && start <= maxValue;
     }
@@ -97,7 +135,7 @@ bool PointInTriangle(const Vector3& point, const Vector3& a, const Vector3& b, c
     const float dot11 = v1.Dot(v1);
     const float dot12 = v1.Dot(v2);
     const float denominator = dot00 * dot11 - dot01 * dot01;
-    if (AbsFloat(denominator) <= kEpsilon)
+    if (std::abs(denominator) <= kEpsilon)
     {
         return false;
     }
@@ -164,20 +202,9 @@ float SqDistSegmentTriangle(
     Vector3& outSegmentPoint,
     Vector3& outTrianglePoint)
 {
-    float bestDistanceSq = std::numeric_limits<float>::max();
-    const auto consider = [&](const Vector3& segmentPoint, const Vector3& trianglePoint)
-    {
-        const float distanceSq = (segmentPoint - trianglePoint).LengthSquared();
-        if (distanceSq < bestDistanceSq)
-        {
-            bestDistanceSq = distanceSq;
-            outSegmentPoint = segmentPoint;
-            outTrianglePoint = trianglePoint;
-        }
-    };
-
-    consider(segment.StartPoint, ClosestPointOnTriangle(segment.StartPoint, a, b, c));
-    consider(segment.EndPoint, ClosestPointOnTriangle(segment.EndPoint, a, b, c));
+    ClosestPointPair best;
+    best.Consider(segment.StartPoint, ClosestPointOnTriangle(segment.StartPoint, a, b, c));
+    best.Consider(segment.EndPoint, ClosestPointOnTriangle(segment.EndPoint, a, b, c));
 
     const Segment triangleEdges[3] = {
         {a, b},
@@ -191,9 +218,15 @@ float SqDistSegmentTriangle(
         Vector3 segmentPoint = Vector3::Zero;
         Vector3 edgePoint = Vector3::Zero;
         ClosestPtSegmentSegment(segment, edge, segmentT, edgeT, segmentPoint, edgePoint);
-        consider(segmentPoint, edgePoint);
+        best.Consider(segmentPoint, edgePoint);
     }
-    return bestDistanceSq;
+    // 有限な候補がない場合、出力は変更しない。
+    if (best.Found)
+    {
+        outSegmentPoint = best.SegmentPoint;
+        outTrianglePoint = best.TrianglePoint;
+    }
+    return best.DistanceSq;
 }
 
 float SignedDistanceToPlane(const Vector3& point, const CollisionPlane& plane)
@@ -219,7 +252,7 @@ bool SegmentIntersectsRamp(const Segment& segment, const RampCollider& ramp)
         }
 
         const float denominator = startDistance - endDistance;
-        if (AbsFloat(denominator) <= kEpsilon)
+        if (std::abs(denominator) <= kEpsilon)
         {
             continue;
         }
@@ -314,7 +347,7 @@ float ClosestPtSegmentSegment(const Segment& seg1, const Segment& seg2, float& s
             float b = d1.Dot(d2);
             float denom = a * e - b * b;
 
-            if (AbsFloat(denom) > kEpsilon)
+            if (std::abs(denom) > kEpsilon)
             {
                 s = ClampFloat((b * f - c * e) / denom, 0.0f, 1.0f);
             }
@@ -378,9 +411,9 @@ bool CollisionAABB(const BoundingBoxAABB& p1, const BoundingBoxAABB& p2)
 
 BoundingBoxAABB SetAABB(const Vector3& centerPosition, float width, float height, float depth)
 {
-    width = AbsFloat(width);
-    height = AbsFloat(height);
-    depth = AbsFloat(depth);
+    width = std::abs(width);
+    height = std::abs(height);
+    depth = std::abs(depth);
 
     BoundingBoxAABB aabb{};
     aabb.Min =
@@ -465,9 +498,9 @@ BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerPosition, fl
     obb.Center = Vector3(0.0f, 0.0f, 0.0f);
     obb.WorldCenter = centerPosition;
 
-    obb.LengthX = AbsFloat(width);
-    obb.LengthY = AbsFloat(height);
-    obb.LengthZ = AbsFloat(depth);
+    obb.LengthX = std::abs(width);
+    obb.LengthY = std::abs(height);
+    obb.LengthZ = std::abs(depth);
 
     Matrix rotationMatrix = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
 
@@ -649,7 +682,7 @@ bool CollisionSegmentCapsule(const Segment& segment, const BoundingCapsule& caps
 
 bool CollisionSpherePlane(const CollisionBoundingSphere& sphere, const CollisionPlane& plane)
 {
-    return AbsFloat(SignedDistancePointPlane(sphere.Center, plane)) <= sphere.Radius;
+    return std::abs(SignedDistancePointPlane(sphere.Center, plane)) <= sphere.Radius;
 }
 
 bool CollisionSegmentPlane(const Segment& segment, const CollisionPlane& plane, Vector3* hitPoint, float* hitT)
@@ -658,10 +691,10 @@ bool CollisionSegmentPlane(const Segment& segment, const CollisionPlane& plane, 
     Vector3 direction = segment.EndPoint - segment.StartPoint;
     float denom = direction.Dot(normal);
 
-    if (AbsFloat(denom) <= kEpsilon)
+    if (std::abs(denom) <= kEpsilon)
     {
         float dist = SignedDistancePointPlane(segment.StartPoint, plane);
-        if (AbsFloat(dist) <= kEpsilon)
+        if (std::abs(dist) <= kEpsilon)
         {
             if (hitPoint != nullptr)
                 *hitPoint = segment.StartPoint;
@@ -696,9 +729,9 @@ bool CollisionAABBPlane(const BoundingBoxAABB& aabb, const CollisionPlane& plane
     Vector3 center = (aabb.Min + aabb.Max) * 0.5f;
     Vector3 extents = (aabb.Max - aabb.Min) * 0.5f;
 
-    float radius = extents.x * AbsFloat(normal.x) + extents.y * AbsFloat(normal.y) + extents.z * AbsFloat(normal.z);
+    float radius = extents.x * std::abs(normal.x) + extents.y * std::abs(normal.y) + extents.z * std::abs(normal.z);
 
-    float distance = AbsFloat(SignedDistancePointPlane(center, plane));
+    float distance = std::abs(SignedDistancePointPlane(center, plane));
     return distance <= radius;
 }
 
@@ -706,7 +739,7 @@ bool CollisionOBBPlane(const BoundingBoxOBB& obb, const CollisionPlane& plane)
 {
     Vector3 normal = GetPlaneNormal(plane);
     float radius = ProjectOBB(obb, normal);
-    float distance = AbsFloat(SignedDistancePointPlane(obb.WorldCenter, plane));
+    float distance = std::abs(SignedDistancePointPlane(obb.WorldCenter, plane));
     return distance <= radius;
 }
 
@@ -754,14 +787,8 @@ bool GetCapsuleOBBContact(const BoundingCapsule& capsule, const BoundingBoxOBB& 
         obb.LengthZ * 0.5f,
     };
 
-    const auto toLocal = [&obb, &localAxis](const Vector3& worldPoint)
-    {
-        const Vector3 offset = worldPoint - obb.WorldCenter;
-        return Vector3(offset.Dot(localAxis[0]), offset.Dot(localAxis[1]), offset.Dot(localAxis[2]));
-    };
-
-    const Vector3 localStart = toLocal(capsule.StartPoint);
-    const Vector3 localEnd = toLocal(capsule.EndPoint);
+    const Vector3 localStart = ToObbLocal(obb, capsule.StartPoint);
+    const Vector3 localEnd = ToObbLocal(obb, capsule.EndPoint);
     const Vector3 direction = localEnd - localStart;
 
     const float expandedExtent[3] = {
@@ -890,7 +917,7 @@ bool CollisionSegmentCylinder(const Segment& segment, const BoundingCylinder& cy
         }
     }
 
-    if (AbsFloat(direction.y) > kEpsilon)
+    if (std::abs(direction.y) > kEpsilon)
     {
         const float capY[2] = {-halfHeight, halfHeight};
         for (float y : capY)
@@ -938,7 +965,7 @@ bool CollisionSegmentRamp(const Segment& segment, const RampCollider& ramp, floa
         }
 
         const float denominator = startDistance - endDistance;
-        if (AbsFloat(denominator) <= kEpsilon)
+        if (std::abs(denominator) <= kEpsilon)
         {
             continue;
         }
@@ -1061,12 +1088,6 @@ bool GetCapsuleRampContact(
 {
     outContact = {};
 
-    const auto isFaceAllowed = [&](std::size_t planeIndex)
-    {
-        const float normalY = ramp.Planes[planeIndex].Normal.y;
-        return normalY >= minFaceNormalY && normalY <= maxFaceNormalY;
-    };
-
     CollisionContact broadPhaseContact{};
     if (!GetCapsuleOBBContact(capsule, ramp.BroadPhaseBounds, broadPhaseContact))
     {
@@ -1079,7 +1100,7 @@ bool GetCapsuleRampContact(
         float smallestExitDepth = std::numeric_limits<float>::max();
         for (std::size_t planeIndex = 0; planeIndex < ramp.Planes.size(); ++planeIndex)
         {
-            if (!isFaceAllowed(planeIndex))
+            if (!IsRampFaceAllowed(ramp, planeIndex, minFaceNormalY, maxFaceNormalY))
             {
                 continue;
             }
@@ -1120,7 +1141,7 @@ bool GetCapsuleRampContact(
     std::size_t closestPlaneIndex = 0;
     for (const FaceTriangle& triangle : faceTriangles)
     {
-        if (!isFaceAllowed(triangle.PlaneIndex))
+        if (!IsRampFaceAllowed(ramp, triangle.PlaneIndex, minFaceNormalY, maxFaceNormalY))
         {
             continue;
         }
@@ -1463,20 +1484,15 @@ RampCollider SetRamp(
     const float topStartZ = bottomStartZ + (ramp.BottomLength - ramp.TopLength) * ramp.TopPosition;
     const float topEndZ = topStartZ + ramp.TopLength;
     const float halfWidth = ramp.Width * 0.5f;
-    const auto toWorld = [&](float x, float y, float z)
-    {
-        return ramp.BasePosition + ramp.BroadPhaseBounds.AxisX * x + ramp.BroadPhaseBounds.AxisY * y +
-               ramp.BroadPhaseBounds.AxisZ * z;
-    };
     ramp.Vertices = {
-        toWorld(-halfWidth, 0.0f, bottomStartZ),
-        toWorld(halfWidth, 0.0f, bottomStartZ),
-        toWorld(halfWidth, 0.0f, bottomEndZ),
-        toWorld(-halfWidth, 0.0f, bottomEndZ),
-        toWorld(-halfWidth, ramp.Height, topStartZ),
-        toWorld(halfWidth, ramp.Height, topStartZ),
-        toWorld(halfWidth, ramp.Height, topEndZ),
-        toWorld(-halfWidth, ramp.Height, topEndZ),
+        RampLocalToWorld(ramp, -halfWidth, 0.0f, bottomStartZ),
+        RampLocalToWorld(ramp, halfWidth, 0.0f, bottomStartZ),
+        RampLocalToWorld(ramp, halfWidth, 0.0f, bottomEndZ),
+        RampLocalToWorld(ramp, -halfWidth, 0.0f, bottomEndZ),
+        RampLocalToWorld(ramp, -halfWidth, ramp.Height, topStartZ),
+        RampLocalToWorld(ramp, halfWidth, ramp.Height, topStartZ),
+        RampLocalToWorld(ramp, halfWidth, ramp.Height, topEndZ),
+        RampLocalToWorld(ramp, -halfWidth, ramp.Height, topEndZ),
     };
 
     Vector3 interior = Vector3::Zero;

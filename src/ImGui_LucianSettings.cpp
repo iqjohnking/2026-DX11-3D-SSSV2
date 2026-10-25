@@ -257,7 +257,7 @@ namespace
         ImGui::EndDisabled();
         const bool modified = actions ? editor.ActionsModified : editor.AnimationsModified;
         ImGui::TextUnformatted(modified ? "Unsaved draft changes" : "No unsaved draft edits");
-        ImGui::TextDisabled("%s", actions ? "assets/settings/lucian.json (actions only)" : "assets/anim/lucian_animations.json");
+        ImGui::TextDisabled("%s", actions ? "assets/settings/lucian.json (actions only)" : "assets/animation_settings/lucian_animations.json");
         ImGui::TextWrapped("%s", editor.Message.c_str());
         ImGui::Separator();
     }

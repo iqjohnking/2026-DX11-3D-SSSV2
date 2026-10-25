@@ -13,6 +13,7 @@ namespace
     constexpr const wchar_t* kShadowChoices[] = {L"OFF", L"LOW", L"STANDARD", L"HIGH"};
     const PreferenceBinding kBindings[] =
     {
+        {"cameraViewMovement", L"VIEW MOVE + AUTO ROTATE", PreferencePage::Camera, &PlayerPreferencesData::CameraViewMovement},
         {"invertLookY", L"STICK INVERT Y", PreferencePage::Camera, &PlayerPreferencesData::InvertLookY},
         {"invertLookX", L"STICK INVERT X", PreferencePage::Camera, &PlayerPreferencesData::InvertLookX},
         {"invertMouseY", L"MOUSE INVERT Y", PreferencePage::Camera, &PlayerPreferencesData::InvertMouseY},

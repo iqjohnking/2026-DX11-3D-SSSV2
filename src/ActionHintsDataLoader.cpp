@@ -1,8 +1,10 @@
 ﻿#include "ActionHintsDataLoader.h"
 
 #include <array>
+#include <cstddef>
 #include <iterator>
 #include <span>
+#include <string>
 #include <utility>
 #include "JsonData.h"
 #include "TextRenderer.h"
@@ -46,35 +48,25 @@ bool ActionHintsDataLoader::Load(ActionHintsDefinition& outDefinition, std::stri
         const std::string stylePath = path + ".style";
         JsonData::CheckKeys(style, {"referenceWidth", "referenceHeight", "width", "right", "top", "fontSize",
             "rowHeight", "rowGap", "shadowOffset", "color", "shadowColor"}, true, stylePath);
-        const auto readNumber = [&](const char* key, float& value, bool positive)
-        {
-            JsonData::Read(style, key, value, stylePath);
-            if (positive ? value <= 0.0f : value < 0.0f)
-                JsonData::Fail(stylePath + "." + key, positive ? "expected a positive number." : "expected a nonnegative number.");
-        };
-        readNumber("referenceWidth", definition.ReferenceWidth, true);
-        readNumber("referenceHeight", definition.ReferenceHeight, true);
-        readNumber("width", definition.Width, true);
-        readNumber("right", definition.Right, false);
-        readNumber("top", definition.Top, false);
-        readNumber("fontSize", definition.FontSize, true);
-        readNumber("rowHeight", definition.RowHeight, true);
-        readNumber("rowGap", definition.RowGap, false);
-        readNumber("shadowOffset", definition.ShadowOffset, false);
+        JsonData::ReadPositive(style, "referenceWidth", definition.ReferenceWidth, stylePath);
+        JsonData::ReadPositive(style, "referenceHeight", definition.ReferenceHeight, stylePath);
+        JsonData::ReadPositive(style, "width", definition.Width, stylePath);
+        JsonData::ReadNonNegative(style, "right", definition.Right, stylePath);
+        JsonData::ReadNonNegative(style, "top", definition.Top, stylePath);
+        JsonData::ReadPositive(style, "fontSize", definition.FontSize, stylePath);
+        JsonData::ReadPositive(style, "rowHeight", definition.RowHeight, stylePath);
+        JsonData::ReadNonNegative(style, "rowGap", definition.RowGap, stylePath);
+        JsonData::ReadNonNegative(style, "shadowOffset", definition.ShadowOffset, stylePath);
         if (definition.Width + definition.Right > definition.ReferenceWidth)
             JsonData::Fail(stylePath + ".width", "width and right must fit referenceWidth.");
         if (definition.RowHeight < definition.FontSize || definition.Top + definition.RowHeight > definition.ReferenceHeight)
             JsonData::Fail(stylePath + ".rowHeight", "must fit the font and referenceHeight.");
-        const auto readColor = [&](const char* key, std::array<float, 4>& value)
-        {
-            DirectX::SimpleMath::Color color;
-            JsonData::Read(style, key, color, stylePath);
-            value = {color.x, color.y, color.z, color.w};
-            for (float component : value)
-                if (component < 0.0f || component > 1.0f) JsonData::Fail(stylePath + "." + key, "expected RGBA in [0, 1].");
-        };
-        readColor("color", definition.Color);
-        readColor("shadowColor", definition.ShadowColor);
+        DirectX::SimpleMath::Color color;
+        JsonData::ReadColor01(style, "color", color, stylePath);
+        definition.Color = {color.x, color.y, color.z, color.w};
+        DirectX::SimpleMath::Color shadowColor;
+        JsonData::ReadColor01(style, "shadowColor", shadowColor, stylePath);
+        definition.ShadowColor = {shadowColor.x, shadowColor.y, shadowColor.z, shadowColor.w};
         const nlohmann::json& labels = JsonData::Object(document, "labels", path);
         JsonData::CheckKeys(labels, std::span<const char* const>(kLabelKeys), true, path + ".labels");
         for (std::size_t i = 0; i < std::size(kLabelKeys); ++i)

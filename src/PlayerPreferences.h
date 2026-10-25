@@ -6,6 +6,8 @@
 // 本機の選択値。倍率 1、反転なし、影 -1 は作者設定を使う中性値。
 struct PlayerPreferencesData
 {
+    // 視線基準では移動時に自動旋回する。false は Arm の水平角を使う。
+    bool CameraViewMovement = false;
     bool InvertLookX = false;
     bool InvertLookY = false;
     bool InvertMouseX = false;

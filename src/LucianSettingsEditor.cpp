@@ -53,7 +53,7 @@ void LucianSettingsEditor::Update()
         if (!LucianDataLoader::SaveAnimations(Animations, Message))
         { AnimationsModified = true; Message = "Applied, but save failed: " + Message; return; }
         AnimationsModified = false;
-        Message = "Applied and saved animations to assets/anim/lucian_animations.json.";
+        Message = "Applied and saved animations to assets/animation_settings/lucian_animations.json.";
     }
     else if (command == Command::ReloadActions)
     { ActionsModified = false; Message = "Reloaded and applied saved actions."; }

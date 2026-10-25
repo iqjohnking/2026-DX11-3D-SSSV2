@@ -162,6 +162,9 @@
     <ClInclude Include="src\JsonData.h">
       <Filter>src\File</Filter>
     </ClInclude>
+    <ClInclude Include="src\MathUtil.h">
+      <Filter>src\File</Filter>
+    </ClInclude>
     <ClInclude Include="src\IniFile.h">
       <Filter>src\File</Filter>
     </ClInclude>
@@ -250,6 +253,7 @@
     <ClCompile Include="src\Collider.cpp">
       <Filter>src\Collision</Filter>
     </ClCompile>
+    <ClCompile Include="src\AttackSettings.cpp"><Filter>src\Collision</Filter></ClCompile>
     <ClCompile Include="src\CollisionGeometry.cpp">
       <Filter>src\Collision</Filter>
     </ClCompile>
@@ -276,6 +280,7 @@
     <ClInclude Include="src\Collider.h">
       <Filter>src\Collision</Filter>
     </ClInclude>
+    <ClInclude Include="src\AttackSettings.h"><Filter>src\Collision</Filter></ClInclude>
     <ClInclude Include="src\AttackSettingsLoader.h">
       <Filter>src\Collision</Filter>
     </ClInclude>
@@ -1182,6 +1187,7 @@
     <ClInclude Include="src\SceneLightingSettings.h">
       <Filter>src\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="src\AlphaDitherParams.h"><Filter>src\Graphics\04_MaterialAndShader</Filter></ClInclude>
     <None Include="shader\common.hlsl">
       <Filter>shader</Filter>
     </None>
@@ -1232,6 +1238,8 @@
     <ClInclude Include="src\GameplayCameraController.h">
       <Filter>src\Camera</Filter>
     </ClInclude>
+    <ClInclude Include="src\AreaCameraSettings.h"><Filter>src\Camera</Filter></ClInclude>
+    <ClInclude Include="src\GameplayCameraSettings.h"><Filter>src\Camera</Filter></ClInclude>
     <ClCompile Include="src\GameplayCameraController.cpp">
       <Filter>src\Camera</Filter>
     </ClCompile>

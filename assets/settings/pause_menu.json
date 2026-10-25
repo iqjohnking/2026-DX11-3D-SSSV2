@@ -134,6 +134,7 @@
         ]
     },
     "options": {
+        "cameraViewMovement": {},
         "invertLookY": {},
         "invertLookX": {},
         "invertMouseY": {},

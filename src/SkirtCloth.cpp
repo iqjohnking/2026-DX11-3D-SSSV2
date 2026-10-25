@@ -5,6 +5,11 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <span>
+#include <string>
+#include <vector>
+#include "MathUtil.h"
 #include <cstdint>
 #include <unordered_set>
 #include <utility>
@@ -21,20 +26,6 @@ constexpr float kFixedStep = 1.0f / 120.0f;
 constexpr int kMaxSteps = 8;
 constexpr float kNormalLengthSquaredEpsilon = 1.0e-12f;
 constexpr int kConstraintIterations = 3;
-
-bool IsFinite(const Vector3& value)
-{
-    return std::isfinite(value.x) && std::isfinite(value.y) && std::isfinite(value.z);
-}
-
-bool IsFinite(const Matrix& value)
-{
-    return std::isfinite(value._11) && std::isfinite(value._12) && std::isfinite(value._13) &&
-        std::isfinite(value._14) && std::isfinite(value._21) && std::isfinite(value._22) &&
-        std::isfinite(value._23) && std::isfinite(value._24) && std::isfinite(value._31) &&
-        std::isfinite(value._32) && std::isfinite(value._33) && std::isfinite(value._34) &&
-        std::isfinite(value._41) && std::isfinite(value._42) && std::isfinite(value._43) && std::isfinite(value._44);
-}
 
 bool SameSkinSignature(const SkinnedVertex3D& a, const SkinnedVertex3D& b)
 {
@@ -89,7 +80,7 @@ Vector3 SkinDirection(const Vector3& direction, const SkinnedVertex3D& vertex, s
         result += Vector3::TransformNormal(direction, boneMatrices[bone]) * weight;
         totalWeight += weight;
     }
-    if (totalWeight <= 0.0f || !IsFinite(result) || result.LengthSquared() <= kLengthEpsilon)
+    if (totalWeight <= 0.0f || !MathUtil::IsFinite(result) || result.LengthSquared() <= kLengthEpsilon)
         return direction;
     result.Normalize();
     return result;
@@ -102,10 +93,9 @@ bool SkirtCloth::Initialize(
     const SkirtClothSettings& settings,
     std::string& error)
 {
-    const auto valid = [](float value) { return std::isfinite(value) && value >= 0.0f; };
-    if (!valid(settings.FollowStrength) || !valid(settings.Damping) || !valid(settings.Gravity) ||
-        !valid(settings.EdgeStiffness) || settings.EdgeStiffness > 1.0f || !valid(settings.MaxDisplacement) ||
-        !valid(settings.MaxSpeed) || !valid(settings.ResetDistance))
+    if (!MathUtil::IsNonNegative(settings.FollowStrength) || !MathUtil::IsNonNegative(settings.Damping) || !MathUtil::IsNonNegative(settings.Gravity) ||
+        !MathUtil::IsNonNegative(settings.EdgeStiffness) || settings.EdgeStiffness > 1.0f || !MathUtil::IsNonNegative(settings.MaxDisplacement) ||
+        !MathUtil::IsNonNegative(settings.MaxSpeed) || !MathUtil::IsNonNegative(settings.ResetDistance))
     {
         error = "Skirt cloth settings must be finite and not negative; edge stiffness must be at most 1.";
         return false;
@@ -135,7 +125,7 @@ bool SkirtCloth::CopySkirtMesh(const SkinnedMeshData& mesh, std::string& error)
     m_Indices = mesh.Indices;
     for (SkinnedVertex3D& vertex : m_OutputVertices)
     {
-        if (!IsFinite(vertex.Vertex.Position) || !IsFinite(vertex.Vertex.Normal) || !IsFinite(vertex.Vertex.Tangent))
+        if (!MathUtil::IsFinite(vertex.Vertex.Position) || !MathUtil::IsFinite(vertex.Vertex.Normal) || !MathUtil::IsFinite(vertex.Vertex.Tangent))
         {
             error = "Skirt mesh contains non-finite vertices.";
             return false;
@@ -230,13 +220,13 @@ void SkirtCloth::Update(
 {
     if (!m_Ready)
         return;
-    if (m_BoneCount == 0 || boneMatrices.size() < m_BoneCount || !IsFinite(actorWorld))
+    if (m_BoneCount == 0 || boneMatrices.size() < m_BoneCount || !MathUtil::IsFinite(actorWorld))
     {
         m_HasPose = false;
         return;
     }
     const Matrix actorInverse = actorWorld.Invert();
-    if (!IsFinite(actorInverse))
+    if (!MathUtil::IsFinite(actorInverse))
     {
         m_HasPose = false;
         return;
@@ -267,7 +257,7 @@ bool SkirtCloth::UpdateAnimationTargets(std::span<const Matrix> boneMatrices, co
     {
         const Vector3 modelPosition = SkinPosition(m_SourceVertices[particle.SourceVertex], boneMatrices);
         const Vector3 target = Vector3::Transform(modelPosition, actorWorld);
-        if (!IsFinite(target))
+        if (!MathUtil::IsFinite(target))
             return false;
         if (m_HasPose && (target - particle.Target).LengthSquared() > m_Settings.ResetDistance * m_Settings.ResetDistance)
             resetMotion = true;
@@ -350,7 +340,7 @@ void SkirtCloth::Step(float stepSeconds, std::span<const BoundingCapsule> legCap
     for (std::size_t i = 0; i < m_Particles.size(); ++i)
     {
         Particle& particle = m_Particles[i];
-        if (particle.Mobility <= 0.0f || !IsFinite(particle.Position))
+        if (particle.Mobility <= 0.0f || !MathUtil::IsFinite(particle.Position))
         {
             particle.Position = particle.Target;
             particle.Velocity = Vector3::Zero;
@@ -364,7 +354,7 @@ void SkirtCloth::Step(float stepSeconds, std::span<const BoundingCapsule> legCap
             particle.Position = particle.Target + displacement * limit;
         }
         particle.Velocity = (particle.Position - oldPositions[i]) / stepSeconds;
-        if (!IsFinite(particle.Velocity))
+        if (!MathUtil::IsFinite(particle.Velocity))
             particle.Velocity = Vector3::Zero;
         else if (particle.Velocity.LengthSquared() > m_Settings.MaxSpeed * m_Settings.MaxSpeed)
         {
@@ -382,7 +372,7 @@ void SkirtCloth::ResolveLegCollisions(Particle& particle, std::span<const Boundi
     for (const BoundingCapsule& capsule : legCapsules)
     {
         if (!std::isfinite(capsule.Radius) || capsule.Radius <= 0.0f ||
-            !IsFinite(capsule.StartPoint) || !IsFinite(capsule.EndPoint))
+            !MathUtil::IsFinite(capsule.StartPoint) || !MathUtil::IsFinite(capsule.EndPoint))
             continue;
         const Segment axis{capsule.StartPoint, capsule.EndPoint};
         Vector3 closest;
@@ -420,7 +410,7 @@ void SkirtCloth::UpdateRenderMesh(std::span<const Matrix> boneMatrices, const Ma
         const SkinnedVertex3D& source = m_SourceVertices[i];
         Vertex3D& output = m_OutputVertices[i].Vertex;
         Vector3 position = Vector3::Transform(m_Particles[m_VertexParticles[i]].Position, actorInverse);
-        if (!IsFinite(position))
+        if (!MathUtil::IsFinite(position))
             position = SkinPosition(source, boneMatrices);
         output.Position = position;
         output.Normal = SkinDirection(source.Vertex.Normal, source, boneMatrices);
@@ -437,7 +427,7 @@ void SkirtCloth::UpdateRenderMesh(std::span<const Matrix> boneMatrices, const Ma
         const Vector3 edgeA = m_OutputVertices[b].Vertex.Position - m_OutputVertices[a].Vertex.Position;
         const Vector3 edgeB = m_OutputVertices[c].Vertex.Position - m_OutputVertices[a].Vertex.Position;
         const Vector3 normal = edgeA.Cross(edgeB);
-        if (!IsFinite(normal) || normal.LengthSquared() <= kNormalLengthSquaredEpsilon)
+        if (!MathUtil::IsFinite(normal) || normal.LengthSquared() <= kNormalLengthSquaredEpsilon)
             continue;
         faceNormals[a] += normal;
         faceNormals[b] += normal;
@@ -448,7 +438,7 @@ void SkirtCloth::UpdateRenderMesh(std::span<const Matrix> boneMatrices, const Ma
         Vertex3D& output = m_OutputVertices[i].Vertex;
         Vector3 normal = output.Normal;
         Vector3 geometric = faceNormals[i];
-        if (IsFinite(geometric) && geometric.LengthSquared() > kLengthEpsilon)
+        if (MathUtil::IsFinite(geometric) && geometric.LengthSquared() > kLengthEpsilon)
         {
             geometric.Normalize();
             if (geometric.Dot(normal) < 0.0f)
@@ -460,7 +450,7 @@ void SkirtCloth::UpdateRenderMesh(std::span<const Matrix> boneMatrices, const Ma
         }
         output.Normal = normal;
         Vector3 tangent = output.Tangent - normal * output.Tangent.Dot(normal);
-        if (IsFinite(tangent) && tangent.LengthSquared() > kLengthEpsilon)
+        if (MathUtil::IsFinite(tangent) && tangent.LengthSquared() > kLengthEpsilon)
             tangent.Normalize();
         else
             tangent = output.Tangent;

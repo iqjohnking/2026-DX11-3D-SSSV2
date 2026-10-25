@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <optional>
 #include <utility>
 #include "ObjectManager.h"
 #include "CollisionSystem.h"
@@ -178,6 +180,24 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         look.y *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.InvertLookY ? -1.0f : 1.0f);
         mouse.x *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.InvertMouseX ? -1.0f : 1.0f);
         mouse.y *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.InvertMouseY ? -1.0f : 1.0f);
+        // 視線基準だけ、移動中の主役へ Arm の水平角を寄せる。手動操作を優先する。
+        const Vector3 velocity = player->GetMovement().GetVelocity();
+        if (m_PlayerPreferences.CameraViewMovement && allowCameraLock && player->IsAlive() && player->IsInputEnabled() &&
+            look.LengthSquared() == 0.0f && mouse.LengthSquared() == 0.0f &&
+            input->GetValue(InputAction::Move).LengthSquared() > 1.0e-6f &&
+            velocity.x * velocity.x + velocity.z * velocity.z > 1.0e-6f)
+        {
+            // 避障で縮んだ実位置ではなく、通常の Arm 位置を使って補正量を保つ。
+            Vector3 followPosition = player->GetTransform().GetPosition();
+            if (m_Arm.GetSettings().FocusRadius > 0.0f)
+                followPosition = m_Arm.CalculatePivotPosition(followPosition, deltaTime) - m_Arm.GetSettings().TargetOffset;
+            const Vector3 toPlayer = followPosition + m_Settings.LookAtOffset - m_Arm.GetDesiredPosition();
+            if (toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z > 1.0e-6f)
+            {
+                const float desiredYaw = std::atan2(toPlayer.x, toPlayer.z);
+                m_Yaw += std::remainder(desiredYaw - m_Yaw, DirectX::XM_2PI) * Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
+            }
+        }
         const float yawDelta = look.x * DirectX::XMConvertToRadians(m_Settings.YawSpeedDegrees) * deltaTime +
             mouse.x * m_Settings.MouseRadiansPerPixel;
         const float pitchDelta = look.y * DirectX::XMConvertToRadians(m_Settings.PitchSpeedDegrees) * deltaTime +
@@ -256,10 +276,9 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     m_Arm.Update(targetPosition, m_Yaw, m_Pitch, m_Collision, deltaTime, reset, armLength);
     const Vector3 position = m_Arm.GetEndPosition();
     Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
-    if (player->GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D &&
-        m_AreaSettings.Mode == AreaCameraMode::Orbit && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
+    if (allowCameraLock && m_Arm.GetSettings().FocusRadius <= 0.0f)
     {
-        // 3D の注視点は現在の主役に合わせる。Arm の遅れを使うと、解除後の移動で主役が中央から外れる。
+        // 半径が無効なら従来どおり主役を見る。有効時は支点を見て範囲内の動きを許す。
         lookAt = targetPosition + m_Settings.LookAtOffset;
     }
     const Vector3 direction = lookAt - position;
@@ -294,7 +313,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
                 std::atan2(desiredDirection.x, desiredDirection.z) : currentYaw;
             const float desiredPitch = std::clamp(
                 std::asin(std::clamp(desiredDirection.y, -1.0f, 1.0f)), -pitchLimit, pitchLimit);
-            const float blend = Blend(player->GetCameraLockLookSpeed(), deltaTime);
+            const float blend = Blend(framing.LockLookSpeed, deltaTime);
             yaw = currentYaw + std::remainder(desiredYaw - currentYaw, DirectX::XM_2PI) * blend;
             pitch = currentPitch + (desiredPitch - currentPitch) * blend;
             m_LockLookOffset = {std::remainder(yaw - playerYaw, DirectX::XM_2PI), pitch - playerPitch};
@@ -303,7 +322,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         {
             // 入力で動く注視方向を追いかけず、ロックオンによる差だけを減らす。
             // マウス操作中も解除が終わり、通常の相機操作へ戻れる。
-            m_LockLookOffset *= 1.0f - Blend(player->GetCameraUnlockLookSpeed(), deltaTime);
+            m_LockLookOffset *= 1.0f - Blend(framing.UnlockLookSpeed, deltaTime);
             if (std::abs(m_LockLookOffset.x) < 1.0e-4f && std::abs(m_LockLookOffset.y) < 1.0e-4f)
             {
                 m_LockLookOffset = Vector2::Zero;

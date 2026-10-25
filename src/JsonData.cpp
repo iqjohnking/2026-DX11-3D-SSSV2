@@ -5,7 +5,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <limits>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include "JsonFile.h"
 #include "ResourceManager.h"
@@ -111,6 +113,30 @@ void JsonData::CheckKeys(
 void JsonData::Read(const Json& object, const char* key, float& value, const std::string& context)
 {
     if (object.contains(key)) value = ToFloat(object.at(key), KeyPath(context, key));
+}
+
+void JsonData::ReadPositive(const Json& object, const char* key, float& value, const std::string& context)
+{
+    Read(object, key, value, context);
+    if (value <= 0.0f) Fail(KeyPath(context, key), "expected a positive number.");
+}
+
+void JsonData::ReadNonNegative(const Json& object, const char* key, float& value, const std::string& context)
+{
+    Read(object, key, value, context);
+    if (value < 0.0f) Fail(KeyPath(context, key), "expected a nonnegative number.");
+}
+
+void JsonData::ReadColor01(const Json& object, const char* key, DirectX::SimpleMath::Color& value, const std::string& context)
+{
+    Read(object, key, value, context);
+    for (float component : {value.x, value.y, value.z, value.w})
+        if (component < 0.0f || component > 1.0f) Fail(KeyPath(context, key), "expected RGBA in [0, 1].");
+}
+
+bool JsonData::HasNegativeComponent(const DirectX::SimpleMath::Vector3& color)
+{
+    return color.x < 0.0f || color.y < 0.0f || color.z < 0.0f;
 }
 
 void JsonData::Read(const Json& object, const char* key, double& value, const std::string& context)

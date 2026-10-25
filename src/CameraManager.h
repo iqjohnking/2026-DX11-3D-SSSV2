@@ -4,7 +4,7 @@
 #include <optional>
 #include "Camera.h"
 #include "FreeCameraController.h"
-#include "AreaSettings.h"
+#include "AreaCameraSettings.h"
 #include "PlayerPreferences.h"
 
 class ObjectManager;

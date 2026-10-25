@@ -8,7 +8,7 @@
 namespace LucianDataLoader
 {
     constexpr const char* kCharacterPath = "assets/settings/lucian.json";
-    constexpr const char* kAnimationPath = "assets/anim/lucian_animations.json";
+    constexpr const char* kAnimationPath = "assets/animation_settings/lucian_animations.json";
 
     bool ValidateEventResources(const LucianActionSettingsSet& actions, std::string& error);
     bool LoadCharacter(LucianCharacterData& outData, std::string& error);

@@ -3,6 +3,7 @@
 #include <optional>
 #include <vector>
 #include "CharacterBase.h"
+#include "GameplayCameraSettings.h"
 #include "ActionHint.h"
 
 class Camera;
@@ -23,8 +24,6 @@ public:
     }
     // 相機が必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
-    virtual float GetCameraLockLookSpeed() const { return 0.0f; }
-    virtual float GetCameraUnlockLookSpeed() const { return 0.0f; }
     virtual const CameraLockFramingSettings& GetCameraLockFramingSettings() const
     {
         static const CameraLockFramingSettings settings{};

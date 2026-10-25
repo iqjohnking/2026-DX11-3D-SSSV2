@@ -1,7 +1,11 @@
 ﻿#include "SceneEditor.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <exception>
+#include <memory>
+#include <string>
+#include <utility>
 #include "Game.h"
 #include "GameScene.h"
 #include "SceneManager.h"
@@ -176,9 +180,8 @@ bool SceneEditor::SetDefinition(const SceneDefinition& definition, bool stageSet
 bool SceneEditor::UpdateObject(const SceneObjectDefinition& object, std::string& error)
 {
     SceneDefinition next = m_Definition;
-    const auto found = std::find_if(next.Objects.begin(), next.Objects.end(),
-        [&object](const SceneObjectDefinition& value) { return value.Id == object.Id; });
-    if (found == next.Objects.end()) { error = "Object was not found."; return false; }
+    SceneObjectDefinition* found = next.FindObject(object.Id);
+    if (!found) { error = "Object was not found."; return false; }
     *found = object;
     return SetDefinition(next, false, error);
 }
@@ -186,9 +189,8 @@ bool SceneEditor::UpdateObject(const SceneObjectDefinition& object, std::string&
 bool SceneEditor::UpdateArea(const StageAreaDefinition& area, std::string& error)
 {
     SceneDefinition next = m_Definition;
-    const auto found = std::find_if(next.StageAreas.begin(), next.StageAreas.end(),
-        [&area](const StageAreaDefinition& value) { return value.Id == area.Id; });
-    if (found == next.StageAreas.end()) { error = "Area was not found."; return false; }
+    StageAreaDefinition* found = next.FindArea(area.Id);
+    if (!found) { error = "Area was not found."; return false; }
     *found = area;
     return SetDefinition(next, true, error);
 }
@@ -198,8 +200,7 @@ std::string SceneEditor::MakeObjectId() const
     for (std::size_t index = 1;; ++index)
     {
         const std::string id = "object_" + std::to_string(index);
-        if (std::none_of(m_Definition.Objects.begin(), m_Definition.Objects.end(),
-            [&id](const SceneObjectDefinition& object) { return object.Id == id; })) return id;
+        if (!m_Definition.FindObject(id)) return id;
     }
 }
 
@@ -208,8 +209,7 @@ std::string SceneEditor::MakeAreaId() const
     for (std::size_t index = 1;; ++index)
     {
         const std::string id = "area_" + std::to_string(index);
-        if (std::none_of(m_Definition.StageAreas.begin(), m_Definition.StageAreas.end(),
-            [&id](const StageAreaDefinition& area) { return area.Id == id; })) return id;
+        if (!m_Definition.FindArea(id)) return id;
     }
 }
 
@@ -221,9 +221,9 @@ bool SceneEditor::AddObject(SceneObjectType type, std::string& error)
     SceneObjectDefinition object;
     object.Id = MakeObjectId();
     object.Type = type;
-    const auto selected = std::find_if(next.Objects.begin(), next.Objects.end(),
-        [this](const SceneObjectDefinition& value) { return value.Id == m_Selection.Id && m_Selection.Type == EditorSelection::Kind::Object; });
-    if (selected != next.Objects.end()) object.InitialTransform.SetPosition(selected->InitialTransform.GetPosition() + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f));
+    const SceneObjectDefinition* selected =
+        (m_Selection.Type == EditorSelection::Kind::Object) ? next.FindObject(m_Selection.Id) : nullptr;
+    if (selected) object.InitialTransform.SetPosition(selected->InitialTransform.GetPosition() + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f));
     next.Objects.push_back(object);
     if (!SetDefinition(next, false, error)) return false;
     Select(EditorSelection::Kind::Object, object.Id);
@@ -232,9 +232,8 @@ bool SceneEditor::AddObject(SceneObjectType type, std::string& error)
 
 bool SceneEditor::DuplicateObject(const std::string& id, std::string& error)
 {
-    const auto found = std::find_if(m_Definition.Objects.begin(), m_Definition.Objects.end(),
-        [&id](const SceneObjectDefinition& object) { return object.Id == id; });
-    if (found == m_Definition.Objects.end() || id == m_Definition.PlayerId) { error = "Only terrain and enemies can be duplicated."; return false; }
+    const SceneObjectDefinition* found = m_Definition.FindObject(id);
+    if (!found || id == m_Definition.PlayerId) { error = "Only terrain and enemies can be duplicated."; return false; }
     SceneDefinition next = m_Definition;
     SceneObjectDefinition copy = *found;
     copy.Id = MakeObjectId();
@@ -249,7 +248,7 @@ bool SceneEditor::RemoveObject(const std::string& id, std::string& error)
 {
     if (id == m_Definition.PlayerId) { error = "The stage requires its player."; return false; }
     SceneDefinition next = m_Definition;
-    if (!std::erase_if(next.Objects, [&id](const SceneObjectDefinition& value) { return value.Id == id; })) { error = "Object was not found."; return false; }
+    if (!next.RemoveObject(id)) { error = "Object was not found."; return false; }
     if (!SetDefinition(next, false, error)) return false;
     Select(EditorSelection::Kind::Stage);
     return true;
@@ -269,9 +268,8 @@ void SceneEditor::AddArea()
 
 bool SceneEditor::DuplicateArea(const std::string& id, std::string& error)
 {
-    const auto found = std::find_if(m_Definition.StageAreas.begin(), m_Definition.StageAreas.end(),
-        [&id](const StageAreaDefinition& value) { return value.Id == id; });
-    if (found == m_Definition.StageAreas.end()) { error = "Area was not found."; return false; }
+    const StageAreaDefinition* found = m_Definition.FindArea(id);
+    if (!found) { error = "Area was not found."; return false; }
     SceneDefinition next = m_Definition;
     StageAreaDefinition copy = *found;
     copy.Id = MakeAreaId();
@@ -284,7 +282,7 @@ bool SceneEditor::DuplicateArea(const std::string& id, std::string& error)
 bool SceneEditor::RemoveArea(const std::string& id, std::string& error)
 {
     SceneDefinition next = m_Definition;
-    if (!std::erase_if(next.StageAreas, [&id](const StageAreaDefinition& value) { return value.Id == id; })) { error = "Area was not found."; return false; }
+    if (!next.RemoveArea(id)) { error = "Area was not found."; return false; }
     if (!SetDefinition(next, true, error)) return false;
     Select(EditorSelection::Kind::Stage);
     return true;

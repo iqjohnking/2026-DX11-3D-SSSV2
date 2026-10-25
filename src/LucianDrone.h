@@ -4,7 +4,7 @@
 
 #include <memory>
 #include <optional>
-#include "Collider.h"
+#include "AttackSettings.h"
 #include <string>
 #include "ModelAppearance.h"
 #include "Transform.h"

@@ -1,12 +1,16 @@
 ﻿#include "LucianAnimationTransitions.h"
 
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include "JsonData.h"
 #include "JsonFile.h"
+#include "MathUtil.h"
 #include "ResourceManager.h"
 
 namespace
@@ -80,8 +84,7 @@ namespace
 
 bool LucianAnimationTransitions::IsValid(const AnimationTransitionSettings& settings)
 {
-    const auto normalized = [](float value) { return std::isfinite(value) && value >= 0.0f && value <= 1.0f; };
-    return normalized(settings.ExitTimeStart) && normalized(settings.TargetStartNormalizedTime) &&
+    return MathUtil::IsInUnitRange(settings.ExitTimeStart) && MathUtil::IsInUnitRange(settings.TargetStartNormalizedTime) &&
         std::isfinite(settings.BlendSeconds) && settings.BlendSeconds >= 0.0f &&
         (settings.StartMode == AnimationTransitionStartMode::Immediate || settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) &&
         (settings.Curve == Animator::BlendCurve::Linear || settings.Curve == Animator::BlendCurve::SmoothStep);

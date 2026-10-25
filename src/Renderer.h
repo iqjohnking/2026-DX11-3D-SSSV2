@@ -7,6 +7,7 @@
 #include <array>
 #include <SimpleMath.h>
 #include "SceneLightingSettings.h"
+#include "AlphaDitherParams.h"
 
 struct InstanceOverride;
 struct OutlineSettings;

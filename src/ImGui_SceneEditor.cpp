@@ -2,8 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
 #include <imgui.h>
 #include "SceneEditor.h"
 #include "Game.h"
@@ -303,9 +307,8 @@ namespace
     {
         const SceneDefinition& definition = editor.GetDefinition();
         const std::string id = editor.GetSelection().Id;
-        const auto found = std::find_if(definition.Objects.begin(), definition.Objects.end(),
-            [&id](const SceneObjectDefinition& object) { return object.Id == id; });
-        if (found == definition.Objects.end()) { ImGui::TextDisabled("Object was removed."); return; }
+        const SceneObjectDefinition* found = definition.FindObject(id);
+        if (!found) { ImGui::TextDisabled("Object was removed."); return; }
         SceneObjectDefinition object = *found;
         const bool player = object.Id == definition.PlayerId;
         ImGui::Text("%s (%s)", object.Id.c_str(), ObjectTypeName(object.Type));
@@ -408,9 +411,8 @@ namespace
     {
         const SceneDefinition& definition = editor.GetDefinition();
         const std::string id = editor.GetSelection().Id;
-        const auto found = std::find_if(definition.StageAreas.begin(), definition.StageAreas.end(),
-            [&id](const StageAreaDefinition& area) { return area.Id == id; });
-        if (found == definition.StageAreas.end()) return;
+        const StageAreaDefinition* found = definition.FindArea(id);
+        if (!found) return;
         StageAreaDefinition area = *found;
         std::string error;
         if (ImGui::Button("Duplicate")) { editor.DuplicateArea(id, error); editor.SetMessage(error); return; }

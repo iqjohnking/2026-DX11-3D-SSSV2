@@ -131,6 +131,8 @@ namespace
         result.Arm.TargetOffset = Vector(arm, "targetOffset", result.Arm.TargetOffset);
         result.Arm.SocketOffset = Vector(arm, "socketOffset", result.Arm.SocketOffset);
         result.Arm.PositionLagSpeed = Range(arm, "positionLagSpeed", result.Arm.PositionLagSpeed, 0.0f, 1000.0f);
+        result.Arm.FocusRadius = Range(arm, "focusRadius", result.Arm.FocusRadius, 0.0f, 10000.0f);
+        result.Arm.FocusCentering = Range(arm, "focusCentering", result.Arm.FocusCentering, 0.0f, 1.0f);
         result.Arm.CollisionEnabled = arm.value("collisionEnabled", result.Arm.CollisionEnabled);
         result.Arm.CollisionMargin = Range(arm, "collisionMargin", result.Arm.CollisionMargin, 0.0f, 1000.0f);
         result.Arm.RecoverSpeed = Range(arm, "recoverSpeed", result.Arm.RecoverSpeed, 0.0f, 1000.0f);

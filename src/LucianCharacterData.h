@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "CharacterMovementComponent.h"
+#include "GameplayCameraSettings.h"
 #include "FootIK.h"
 #include "LucianActionSettings.h"
 #include "LucianDrone.h"
@@ -21,8 +22,6 @@ struct LucianLockOnSettings
 {
     float AcquireDistance = 0.0f;
     float ReleaseDistance = 0.0f;
-    float LockLookSpeed = 0.0f;
-    float UnlockLookSpeed = 0.0f;
     float SwitchStickDeadZone = 0.0f;
     CameraLockFramingSettings CameraFraming{};
 };

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "AreaSettings.h"
+#include "AreaCameraSettings.h"
 #include "CollisionGeometry.h"
 #include "Transform.h"
 #include "SceneObjectType.h"
@@ -62,4 +63,47 @@ struct SceneDefinition
     DirectX::SimpleMath::Vector3 CameraTarget{0.0f, 0.9f, -3.0f};
     float NearPlane = 0.1f;
     float FarPlane = 1000.0f;
+
+    // Id で物件と Area を検索する。見つからなければ nullptr。
+    SceneObjectDefinition* FindObject(const std::string& id)
+    {
+        for (SceneObjectDefinition& object : Objects) if (object.Id == id) return &object;
+        return nullptr;
+    }
+    const SceneObjectDefinition* FindObject(const std::string& id) const
+    {
+        for (const SceneObjectDefinition& object : Objects) if (object.Id == id) return &object;
+        return nullptr;
+    }
+    StageAreaDefinition* FindArea(const std::string& id)
+    {
+        for (StageAreaDefinition& area : StageAreas) if (area.Id == id) return &area;
+        return nullptr;
+    }
+    const StageAreaDefinition* FindArea(const std::string& id) const
+    {
+        for (const StageAreaDefinition& area : StageAreas) if (area.Id == id) return &area;
+        return nullptr;
+    }
+    // Id の項目を削除する。Id は一意なので最初の一件だけを消す。削除した場合は true。
+    bool RemoveObject(const std::string& id)
+    {
+        for (auto it = Objects.begin(); it != Objects.end(); ++it)
+        {
+            if (it->Id != id) continue;
+            Objects.erase(it);
+            return true;
+        }
+        return false;
+    }
+    bool RemoveArea(const std::string& id)
+    {
+        for (auto it = StageAreas.begin(); it != StageAreas.end(); ++it)
+        {
+            if (it->Id != id) continue;
+            StageAreas.erase(it);
+            return true;
+        }
+        return false;
+    }
 };
