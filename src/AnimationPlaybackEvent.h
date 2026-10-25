@@ -3,11 +3,14 @@
 #include <cstdint>
 #include <string>
 
+enum class AnimationEventRepeat { Once, EachLoop };
+
 // 共有クリップを変更せず、再生側の設定で編集できるイベント位置。
 struct AnimationEventMarker
 {
-    double NormalizedTime = 0.0;
+    double ClipRatio = 0.0;
     std::string Name;
+    AnimationEventRepeat Repeat = AnimationEventRepeat::Once;
 };
 
 using AnimationPlaybackId = std::uint64_t;

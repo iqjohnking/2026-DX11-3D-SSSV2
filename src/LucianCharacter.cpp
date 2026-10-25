@@ -112,6 +112,7 @@ bool LucianCharacter::Initialize(std::string& error)
         }
     }
     if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, m_Playbacks, data.FootIK, error)) return false;
+    if (!m_Animation.ValidateActionEvents(m_ActionSettings, error)) return false;
     if (!m_Sword.Initialize(m_Model->GetSkeleton(), data.Sword, error) || !m_Drone.Initialize(data.Drone, error)) return false;
     // 動作が使う発射元を準備する。編集時の再構築も同じ処理を使う。
     if (!BuildPhaseEffectEmitters(m_ActionSettings, m_PhaseEffectEmitters, error)) return false;
@@ -145,25 +146,25 @@ bool LucianCharacter::Initialize(std::string& error)
 bool LucianCharacter::BuildPhaseEffectEmitters(const LucianActionSettingsSet& actions,
     PhaseEffectEmitters& outEmitters, std::string& error)
 {
+    if (!LucianDataLoader::ValidateEventResources(actions, error)) return false;
     PhaseEffectEmitters phaseEffectEmitters;
     for (const LucianActionSettings* action : actions.GetAllActions())
     {
-        for (const LucianActionPhaseSettings& phase : action->Phases)
+        std::map<std::string, std::size_t> countsInAction;
+        for (const LucianActionEventDefinition& event : action->Events)
         {
-            std::map<std::string, std::size_t> countsInPhase;
-            for (const LucianPhaseEffectSettings& setting : phase.Effects)
+            if (!event.Name.starts_with("Effect:")) continue;
+            const std::string name = event.Name.substr(7);
+            std::vector<std::unique_ptr<ParticleEmitter>>& emitters = phaseEffectEmitters[name];
+            if (++countsInAction[name] <= emitters.size()) continue;
+            ParticleEffectData effect;
+            auto emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+            if (!ParticleEffectPresets::Load(name, effect, error) || !emitter->Initialize(effect, error))
             {
-                std::vector<std::unique_ptr<ParticleEmitter>>& emitters = phaseEffectEmitters[setting.Effect];
-                if (++countsInPhase[setting.Effect] <= emitters.size()) continue;
-                ParticleEffectData effect;
-                auto emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-                if (!ParticleEffectPresets::Load(setting.Effect, effect, error) || !emitter->Initialize(effect, error))
-                {
-                    error = "Lucian phase effect \"" + setting.Effect + "\": " + error;
-                    return false;
-                }
-                emitters.push_back(std::move(emitter));
+                error = "Lucian event Effect:" + name + ": " + error;
+                return false;
             }
+            emitters.push_back(std::move(emitter));
         }
     }
     outEmitters = std::move(phaseEffectEmitters);
@@ -222,12 +223,12 @@ void LucianCharacter::Update(float deltaTime)
     UpdatePhaseEffects();
     if (Collider* body = FindCollider(m_BodyColliderId)) body->capsule = GetMovement().GetCapsule();
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision);
-    UpdateSkirtCloth(deltaTime);
-    UpdateWeapons(deltaTime);
+    UpdateSkirtCloth(gameDeltaTime);
+    UpdateWeapons(gameDeltaTime);
     UpdateSwordCollider();
     UpdateCombatColliders();
     if (IsInputEnabled() && !m_Animation.IsPreviewing())
-        m_Drone.UpdateShooting(m_Objects, deltaTime);
+        m_Drone.UpdateShooting(m_Objects, gameDeltaTime);
     else
         m_Drone.StopFiring();
 }
@@ -342,6 +343,7 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actions
     if (!BuildPhaseEffectEmitters(actions, emitters, error)) return false;
     LucianAnimationController animation;
     if (!animation.Initialize(kModelPath, m_Model->GetSkeleton(), animations, playbacks, m_EditorFootIKSettings, error)) return false;
+    if (!animation.ValidateActionEvents(actions, error)) return false;
     animation.SetTransitions(m_Animation.GetTransitions());
 
     // 資源の準備が終わるまで現在の動作には触れない。借用先はローカル変数からメンバーへ戻す。
@@ -546,16 +548,19 @@ void LucianCharacter::UpdatePhaseEffects()
 {
     using namespace DirectX::SimpleMath;
     const std::uint64_t phaseSerial = m_ActionController.GetPhaseSerial();
+    const std::uint64_t actionSerial = m_ActionController.GetEventActionSerial();
+    const auto expired = [phaseSerial, actionSerial](const ActivePhaseEffect& active)
+    { return active.ActionSerial != actionSerial || (active.PhaseSerial != 0 && active.PhaseSerial != phaseSerial); };
     for (const ActivePhaseEffect& active : m_ActivePhaseEffects)
-        if (active.Emitter && active.PhaseSerial != phaseSerial) active.Emitter->Stop();
-    std::erase_if(m_ActivePhaseEffects, [phaseSerial](const ActivePhaseEffect& active)
+        if (active.Emitter && expired(active)) active.Emitter->Stop();
+    std::erase_if(m_ActivePhaseEffects, [&expired](const ActivePhaseEffect& active)
     {
-        return !active.Emitter || active.PhaseSerial != phaseSerial;
+        return !active.Emitter || expired(active);
     });
     const Matrix world = GetTransform().GetWorldMatrix();
     for (const LucianActionController::EffectStart& start : m_ActionController.GetStartedEffects())
     {
-        const auto found = m_PhaseEffectEmitters.find(start.Effect.Effect);
+        const auto found = m_PhaseEffectEmitters.find(start.Effect);
         if (found == m_PhaseEffectEmitters.end()) continue;
         // 循環中でない発射元を使う。同名の効果を重ねても、位置と発射を取り合わない。
         ParticleEmitter* idleEmitter = nullptr;
@@ -571,11 +576,11 @@ void LucianCharacter::UpdatePhaseEffects()
         }
         if (!idleEmitter) continue;
         ParticleEmitter& emitter = *idleEmitter;
-        emitter.Play(Vector3::Transform(start.Effect.Offset, world));
+        emitter.Play(Vector3::Transform(start.Offset, world));
         if (!emitter.IsLooping()) continue;
         // 同じフレームで要求元の段階が終わっていれば、開始時の発射だけにする。
-        if (start.PhaseSerial != phaseSerial) emitter.Stop();
-        else m_ActivePhaseEffects.push_back({&emitter, start.Effect.Offset, phaseSerial});
+        if (start.ActionSerial != actionSerial || (start.PhaseSerial != 0 && start.PhaseSerial != phaseSerial)) emitter.Stop();
+        else m_ActivePhaseEffects.push_back({&emitter, start.Offset, start.ActionSerial, start.PhaseSerial});
     }
     for (const ActivePhaseEffect& active : m_ActivePhaseEffects)
         if (active.Emitter) active.Emitter->SetPosition(Vector3::Transform(active.Offset, world));

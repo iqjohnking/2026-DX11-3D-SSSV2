@@ -47,7 +47,7 @@ void EnemyRobotActionController::OnAnimationEvent(const AnimationPlaybackEvent& 
 {
     // 中断前の通知や表示だけの終了通知で、現在の行動を変更しない。
     if (event.Kind != AnimationPlaybackEventKind::Marker || event.PlaybackId != m_ActionPlaybackId ||
-        event.PlaybackId != m_Character.m_Animation.GetPlaybackId()) return;
+        event.PlaybackId != m_Character.GetAnimationController().GetPlaybackId()) return;
     if (m_State == State::Damaged && event.Name == "DamageEnd")
         m_DamageAnimationFinished = true;
     else if (m_State == State::Shoot && event.Name == "Shoot")
@@ -69,7 +69,7 @@ void EnemyRobotActionController::ChangeState(State state)
 
 void EnemyRobotActionController::EnterState(State state)
 {
-    EnemyRobotAnimationController& animation = m_Character.m_Animation;
+    EnemyRobotAnimationController& animation = m_Character.GetAnimationController();
     switch (state)
     {
     case State::Idle: animation.TransitionTo(Animation::Idle); break;
@@ -94,14 +94,14 @@ Vector3 EnemyRobotActionController::UpdateState(float deltaTime)
     case State::WalkBack:
     case State::Run:
     {
-        const EnemyRobotActionSettings* settings = m_Character.m_ActionSettings.Find(m_State);
+        const EnemyRobotActionSettings* settings = m_Character.GetActionSettings().Find(m_State);
         return settings ? CalculateMoveVelocity(*settings, deltaTime) : Vector3::Zero;
     }
     case State::Idle:
     case State::Shoot:
     {
         // その場で標的へ向く。旋回速度 0 の設定では向きを変えない。射撃は ShootEnd の通知で終わる。
-        const EnemyRobotActionSettings* settings = m_Character.m_ActionSettings.Find(m_State);
+        const EnemyRobotActionSettings* settings = m_Character.GetActionSettings().Find(m_State);
         if (settings) FaceMoveTarget(*settings, deltaTime);
         return Vector3::Zero;
     }

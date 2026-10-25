@@ -5,6 +5,7 @@
 #include <cmath>
 #include "ResourceManager.h"
 #include "Transform.h"
+#include "LucianActionSettings.h"
 
 bool LucianAnimationDefinition::IsValid() const
 {
@@ -522,4 +523,41 @@ float LucianAnimationController::GetDurationSeconds(State state) const
     const float speed = GetPlaybackSpeed(state);
     return (clip && clip->TicksPerSecond > 0.0 && speed > 0.0f)
         ? static_cast<float>(clip->Duration / (clip->TicksPerSecond * speed)) : 0.0f;
+}
+
+// クリップを読んだ後にしか分からない長さを検証する。段階時計と同じ計算を使う。
+bool LucianAnimationController::ValidateActionEvents(const LucianActionSettingsSet& actions, std::string& error) const
+{
+    for (const LucianActionSettings* action : actions.GetAllActions())
+    {
+        for (std::size_t phaseIndex = 0; phaseIndex < action->Phases.size(); ++phaseIndex)
+        {
+            const LucianActionPhaseSettings& phase = action->Phases[phaseIndex];
+            const std::shared_ptr<const AnimationClip> clip = GetClip(phase.Animation);
+            if (!clip || clip->Duration <= 0.0 || clip->TicksPerSecond <= 0.0)
+            { error = "events: animation clip must have a positive duration."; return false; }
+            const float fullSeconds = static_cast<float>(clip->Duration / clip->TicksPerSecond);
+            const float duration = phase.GetDurationSeconds(fullSeconds);
+            const bool timed = phase.End == LucianPhaseEnd::Animation || phase.End == LucianPhaseEnd::Time;
+            const bool continuedClip = phaseIndex > 0 && action->Phases[phaseIndex - 1].Animation == phase.Animation;
+            for (std::size_t index = 0; index < action->Events.size(); ++index)
+            {
+                const LucianActionEventDefinition& event = action->Events[index];
+                if (event.Phase && *event.Phase != phase.Name) continue;
+                bool unreachable = timed && event.TimeBasis == LucianEventTime::PhaseSeconds && event.Time > duration + 1.0e-6f;
+                if (timed && !continuedClip && event.TimeBasis == LucianEventTime::ClipRatio)
+                {
+                    const float seconds = (event.Time - phase.Playback.StartNormalizedTime) * fullSeconds / phase.Playback.PlaybackSpeed;
+                    unreachable = seconds > duration + 1.0e-6f;
+                }
+                if (unreachable)
+                {
+                    const char* key = (event.TimeBasis == LucianEventTime::PhaseSeconds) ? "atPhaseSeconds" : "atClipRatio";
+                    error = "events[" + std::to_string(index) + "]." + key + " exceeds the phase duration (animation " + GetStateName(phase.Animation) + ").";
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
 }

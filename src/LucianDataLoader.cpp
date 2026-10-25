@@ -78,45 +78,10 @@ namespace
         if (!playback.IsValid()) JsonData::Fail(context, "playbackSpeed must be positive, and startClipRatio must be less than holdClipRatio within 0 to 1.");
     }
 
-    // 段階が始める粒子効果。開始は進度か秒数のどちらか一つで書く。
-    void ReadPhaseEffects(const Json& object, LucianActionPhaseSettings& phase, const std::string& context)
-    {
-        if (!object.contains("effects")) return;
-        const Json& effects = object["effects"];
-        const std::string effectsContext = context + ".effects";
-        if (!effects.is_array()) JsonData::Fail(effectsContext, "expected an array.");
-        phase.Effects.clear();
-        for (std::size_t i = 0; i < effects.size(); ++i)
-        {
-            const Json& entry = effects[i];
-            const std::string entryContext = effectsContext + "[" + std::to_string(i) + "]";
-            JsonData::CheckKeys(entry, {"effect", "atPhaseRatio", "atSeconds", "offset"}, false, entryContext);
-            for (const char* key : {"effect", "offset"})
-                if (!entry.contains(key)) JsonData::Fail(entryContext + "." + key, "is required.");
-            if (entry.contains("atPhaseRatio") == entry.contains("atSeconds"))
-                JsonData::Fail(entryContext, "requires exactly one of atPhaseRatio or atSeconds.");
-            LucianPhaseEffectSettings effect;
-            JsonData::Read(entry, "effect", effect.Effect, entryContext);
-            JsonData::Read(entry, "atPhaseRatio", effect.Progress, entryContext);
-            JsonData::Read(entry, "offset", effect.Offset, entryContext);
-            if (effect.Effect.empty()) JsonData::Fail(entryContext + ".effect", "must not be empty.");
-            if (effect.Progress < 0.0f || effect.Progress > 1.0f)
-                JsonData::Fail(entryContext + ".atPhaseRatio", "must be within 0 to 1.");
-            if (entry.contains("atSeconds"))
-            {
-                float seconds = 0.0f;
-                JsonData::Read(entry, "atSeconds", seconds, entryContext);
-                if (seconds <= 0.0f) JsonData::Fail(entryContext + ".atSeconds", "must be greater than 0.");
-                effect.Seconds = seconds;
-            }
-            phase.Effects.push_back(std::move(effect));
-        }
-    }
-
     void ReadPhaseValues(const Json& object, LucianActionPhaseSettings& phase, bool requireAll, const std::string& context)
     {
         JsonData::CheckKeys(object, {"durationSeconds", "moveCancelTailSeconds", "allowLedgeFall", "forwardDistance",
-            "moveStartClipRatio", "moveEndClipRatio", "riseHeight", "fallSpeed", "playback", "effects"}, requireAll, context);
+            "moveStartClipRatio", "moveEndClipRatio", "riseHeight", "fallSpeed", "playback"}, requireAll, context);
         JsonData::Read(object, "durationSeconds", phase.DurationSeconds, context);
         JsonData::Read(object, "moveCancelTailSeconds", phase.MoveCancelTailSeconds, context);
         JsonData::Read(object, "allowLedgeFall", phase.AllowLedgeFall, context);
@@ -126,7 +91,6 @@ namespace
         JsonData::Read(object, "riseHeight", phase.RiseHeight, context);
         JsonData::Read(object, "fallSpeed", phase.FallSpeed, context);
         if (object.contains("playback")) ReadPlayback(JsonData::Object(object, "playback", context), phase.Playback, requireAll, context + ".playback");
-        ReadPhaseEffects(object, phase, context);
     }
 
     void ReadActionEvents(const Json& object, LucianActionSettings& action, const std::string& context)
@@ -140,31 +104,31 @@ namespace
         {
             const Json& entry = events[i];
             const std::string entryContext = eventsContext + "[" + std::to_string(i) + "]";
-            JsonData::CheckKeys(entry, {"name", "phase", "atPhaseRatio", "atActionRatio", "atSeconds"}, false, entryContext);
+            JsonData::CheckKeys(entry, {"name", "phase", "atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio", "repeat", "offset"}, false, entryContext);
             if (!entry.contains("name")) JsonData::Fail(entryContext + ".name", "is required.");
-            // 時刻は段階の比率・動作全体の比率・段階内の秒数のどれか一つで書く。動作全体の比率だけは phase を書かない。
-            const int timeKeys = static_cast<int>(entry.contains("atPhaseRatio")) +
-                static_cast<int>(entry.contains("atActionRatio")) + static_cast<int>(entry.contains("atSeconds"));
-            if (timeKeys != 1) JsonData::Fail(entryContext, "requires exactly one of atPhaseRatio, atActionRatio or atSeconds.");
-            const bool actionRatio = entry.contains("atActionRatio");
-            if (actionRatio && entry.contains("phase"))
-                JsonData::Fail(entryContext + ".phase", "must be omitted with atActionRatio.");
-            if (!actionRatio && !entry.contains("phase"))
-                JsonData::Fail(entryContext + ".phase", "is required with atPhaseRatio or atSeconds.");
             LucianActionEventDefinition event;
             JsonData::Read(entry, "name", event.Name, entryContext);
-            if (event.Name.empty()) JsonData::Fail(entryContext + ".name", "must not be empty.");
-            const char* ratioKey = actionRatio ? "atActionRatio" : "atPhaseRatio";
-            JsonData::Read(entry, ratioKey, event.Progress, entryContext);
-            if (event.Progress < 0.0f || event.Progress > 1.0f)
-                JsonData::Fail(entryContext + "." + ratioKey, "must be within 0 to 1.");
-            if (entry.contains("atSeconds"))
+            constexpr const char* timeKeys[] = {"atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio"};
+            int count = 0;
+            for (int index = 0; index < 4; ++index)
             {
-                float seconds = 0.0f;
-                JsonData::Read(entry, "atSeconds", seconds, entryContext);
-                if (seconds <= 0.0f) JsonData::Fail(entryContext + ".atSeconds", "must be greater than 0.");
-                event.Seconds = seconds;
+                if (!entry.contains(timeKeys[index])) continue;
+                ++count;
+                event.TimeBasis = static_cast<LucianEventTime>(index);
+                JsonData::Read(entry, timeKeys[index], event.Time, entryContext);
             }
+            if (count != 1) JsonData::Fail(entryContext, "requires exactly one of atActionRatio, atPhaseRatio, atPhaseSeconds or atClipRatio.");
+            const bool actionRatio = event.TimeBasis == LucianEventTime::ActionRatio;
+            if (actionRatio == entry.contains("phase")) JsonData::Fail(entryContext + ".phase", "must be omitted for atActionRatio and is required for other time bases.");
+            const bool clipRatio = event.TimeBasis == LucianEventTime::ClipRatio;
+            if (clipRatio != entry.contains("repeat")) JsonData::Fail(entryContext + ".repeat", "is required only for atClipRatio (once or eachLoop).");
+            JsonData::ReadEnum(entry, "repeat", event.Repeat, {{"once", LucianEventRepeat::Once}, {"eachLoop", LucianEventRepeat::EachLoop}}, entryContext);
+            if (event.Name.starts_with("Effect:"))
+            {
+                if (!entry.contains("offset")) JsonData::Fail(entryContext + ".offset", "is required for Effect events.");
+                JsonData::Read(entry, "offset", event.Offset, entryContext);
+            }
+            else if (entry.contains("offset")) JsonData::Fail(entryContext + ".offset", "is only valid for Effect events.");
             if (entry.contains("phase"))
             {
                 LucianPhase phase = LucianPhase::Main;
@@ -331,8 +295,7 @@ namespace
                 phaseJson.erase("name"); phaseJson.erase("animation"); phaseJson.erase("end");
                 ReadPhaseValues(phaseJson, phase, false, phaseContext);
                 if (!phase.IsValid())
-                    JsonData::Fail(phaseContext, "invalid duration, movement range, playback or effects; effects use atPhaseRatio in "
-                        "timed phases and atPhaseRatio 0 or atSeconds in indefinite phases.");
+                    JsonData::Fail(phaseContext, "invalid duration, movement range or playback.");
                 action.Phases.push_back(phase);
             }
             entry.erase("phases");
@@ -340,8 +303,7 @@ namespace
             for (std::size_t i = 0; i < action.Events.size(); ++i)
                 if (!action.Events[i].IsValid(action.Phases))
                     JsonData::Fail(actionContext + ".events[" + std::to_string(i) + "]",
-                        "invalid phase or time; atActionRatio needs every phase to be timed, indefinite phases only support "
-                        "atPhaseRatio 0 or atSeconds, and atSeconds is only for indefinite phases.");
+                        "invalid name, phase or time basis; ratios require fixed durations, clip positions must be in the playback range, and phase seconds must be nonnegative.");
             for (std::size_t i = 0; i < action.CancelWindows.size(); ++i)
                 if (!action.CancelWindows[i].IsValid(action.Phases))
                     JsonData::Fail(actionContext + ".cancelWindows[" + std::to_string(i) + "]",
@@ -353,6 +315,8 @@ namespace
                 JsonData::Fail(actionContext + ".chargeLevels", "requires a phase that ends with Hold.");
         }
         if (!result.IsValid()) JsonData::Fail(actionsContext, "contains values outside the allowed ranges.");
+        std::string eventError;
+        if (!LucianDataLoader::ValidateEventResources(result, eventError)) JsonData::Fail(actionsContext, eventError);
         return result;
     }
 
@@ -374,8 +338,8 @@ namespace
     LucianCharacterData DecodeCharacter(const Json& document)
     {
         const std::string context = LucianDataLoader::kCharacterPath;
-        // 4 で時刻の鍵名を単位つき（Seconds／ClipRatio／PhaseRatio／ActionRatio）にした。
-        JsonData::RequireFormatVersion(document, 4, context);
+        // 5 で全イベントを actions.events へ統合し、時間基準を明示した。
+        JsonData::RequireFormatVersion(document, 5, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
             "actionDefaults", "phaseDefaults", "actions", "lockOn", "justEvade"}, true, context);
         LucianCharacterData data;
@@ -612,15 +576,6 @@ namespace
         playback["startClipRatio"] = JsonData::Number(value.Playback.StartNormalizedTime);
         playback["holdClipRatio"] = JsonData::Number(value.Playback.HoldNormalizedTime);
         result["playback"] = std::move(playback);
-        result["effects"] = OrderedJson::array();
-        for (const LucianPhaseEffectSettings& effect : value.Effects)
-        {
-            OrderedJson entry{{"effect", effect.Effect}};
-            if (effect.Seconds) entry["atSeconds"] = JsonData::Number(*effect.Seconds);
-            else entry["atPhaseRatio"] = JsonData::Number(effect.Progress);
-            entry["offset"] = {JsonData::Number(effect.Offset.x), JsonData::Number(effect.Offset.y), JsonData::Number(effect.Offset.z)};
-            result["effects"].push_back(std::move(entry));
-        }
         return result;
     }
 
@@ -651,8 +606,10 @@ namespace
         {
             OrderedJson entry{{"name", event.Name}};
             if (event.Phase) entry["phase"] = kPhaseNames[static_cast<int>(*event.Phase)];
-            if (event.Seconds) entry["atSeconds"] = JsonData::Number(*event.Seconds);
-            else entry[event.Phase ? "atPhaseRatio" : "atActionRatio"] = JsonData::Number(event.Progress);
+            constexpr const char* timeKeys[] = {"atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio"};
+            entry[timeKeys[static_cast<int>(event.TimeBasis)]] = JsonData::Number(event.Time);
+            if (event.TimeBasis == LucianEventTime::ClipRatio) entry["repeat"] = (event.Repeat == LucianEventRepeat::EachLoop) ? "eachLoop" : "once";
+            if (event.Name.starts_with("Effect:")) entry["offset"] = {JsonData::Number(event.Offset.x), JsonData::Number(event.Offset.y), JsonData::Number(event.Offset.z)};
             result["events"].push_back(std::move(entry));
         }
         result["cancelWindows"] = OrderedJson::array();
@@ -764,3 +721,34 @@ bool LucianDataLoader::SaveAnimations(const LucianAnimationDefinitionSet& animat
     catch (const std::exception& exception) { error = exception.what(); return false; }
 }
 #endif
+
+bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& actions, std::string& error)
+{
+    error.clear();
+    std::vector<SoundDefinition> sounds;
+    if (!SoundDefinitionsLoader::Load(sounds, error)) return false;
+    for (const auto& [name, member] : kActions)
+    {
+        const LucianActionSettings& action = actions.*member;
+        for (std::size_t index = 0; index < action.Events.size(); ++index)
+        {
+            const LucianActionEventDefinition& event = action.Events[index];
+            const std::string context = std::string(name) + ".events[" + std::to_string(index) + "].name: ";
+            if (event.Name.starts_with("Sound:"))
+            {
+                const auto found = std::find_if(sounds.begin(), sounds.end(), [&event](const SoundDefinition& sound) { return sound.Name == event.Name.substr(6); });
+                if (found == sounds.end()) { error = context + "unknown " + event.Name; return false; }
+                if (found->Settings.Category == SoundCategory::BGM || (found->Settings.Loop && event.Repeat == LucianEventRepeat::EachLoop))
+                { error = context + "action sounds must be SE; a looping sound uses repeat once."; return false; }
+            }
+            else if (event.Name.starts_with("Effect:"))
+            {
+                ParticleEffectData effect;
+                if (!ParticleEffectPresets::Load(event.Name.substr(7), effect, error)) { error = context + error; return false; }
+                if (effect.Loop && event.Repeat == LucianEventRepeat::EachLoop)
+                { error = context + "a looping effect uses repeat once."; return false; }
+            }
+        }
+    }
+    return true;
+}

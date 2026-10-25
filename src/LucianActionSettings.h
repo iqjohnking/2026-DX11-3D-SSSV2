@@ -6,6 +6,7 @@
 #include <vector>
 #include <SimpleMath.h>
 #include "Collider.h"
+#include "AnimationPlaybackEvent.h"
 #include "LucianAnimationDefinition.h"
 
 enum class LucianActionState
@@ -21,26 +22,14 @@ enum class LucianActionState
 enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndHold, Hold };
 enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing, Charge };
 
-// 段階が始める粒子効果。開始は段階内の進度（固定長の段階）か秒数（不定長の段階）で指定する。
-// 効果自身は単発か循環かだけを持ち、循環効果はこの段階が終わると動作側が止める。
-struct LucianPhaseEffectSettings
-{
-    // assets/settings/particles.json の effects の名前。
-    std::string Effect;
-    float Progress = 0.0f;
-    // 不定長の段階だけで使う、段階開始からの実時間。指定時は Progress を使わない。
-    std::optional<float> Seconds;
-    // Lucian の局所座標での発射位置。前方は -Z。
-    DirectX::SimpleMath::Vector3 Offset{};
-};
-
 struct LucianActionPhaseSettings
 {
     bool IsValid() const;
+    float GetDurationSeconds(float fullClipSeconds) const;
     LucianPhase Name = LucianPhase::Main;
     LucianAnimationState Animation = LucianAnimationState::Count;
     LucianPhaseEnd End = LucianPhaseEnd::Input;
-    // 実時間の秒数。Time などは段階の長さ、Animation では 0 が素材の再生範囲全体で、正の値はその上限。
+    // ゲーム時間の秒数。Time などは段階の長さ、Animation では 0 が素材の再生範囲全体で、正の値はその上限。
     float DurationSeconds = 0.0f;
     float MoveCancelTailSeconds = 0.0f;
     bool AllowLedgeFall = false;
@@ -50,19 +39,22 @@ struct LucianActionPhaseSettings
     float RiseHeight = 0.0f;
     float FallSpeed = 0.0f;
     LucianPlaybackSettings Playback;
-    std::vector<LucianPhaseEffectSettings> Effects;
 };
 
-// 時刻は動作の進度。Phase 指定時はその段階の進度で、素材の再生位置は参照しない。
-// 不定長の段階は進度を計算できないため、開始時の Progress = 0 か、段階開始からの Seconds で指定する。
+// 時間の基準と値は一組だけ持つ。保存位置から基準を推測しない。
+enum class LucianEventTime { ActionRatio, PhaseRatio, PhaseSeconds, ClipRatio };
+using LucianEventRepeat = AnimationEventRepeat;
+
 struct LucianActionEventDefinition
 {
     bool IsValid(const std::vector<LucianActionPhaseSettings>& phases) const;
-    float Progress = 0.0f;
-    // 不定長の段階だけで使う、段階開始からの実時間。指定時は Progress を使わない。
-    std::optional<float> Seconds;
+    LucianEventTime TimeBasis = LucianEventTime::ActionRatio;
+    float Time = 0.0f;
     std::string Name;
     std::optional<LucianPhase> Phase;
+    LucianEventRepeat Repeat = LucianEventRepeat::Once;
+    // Effect: の発射位置。Lucian の局所座標で前方は -Z。
+    DirectX::SimpleMath::Vector3 Offset{};
 };
 
 // 取消先は前方・後方回避と接地ジャンプ。動作の CancelWindows が空なら取消不可。
@@ -112,7 +104,7 @@ struct LucianActionSettings
     float JumpVelocity = 0.0f;
     // 秒数で失効する先行入力。0 は無効。攻撃は ComboInputLeadSeconds を使う。
     float InputBufferSeconds = 0.0f;
-    // Phase のないイベントと ComboGate は、固定長の全段階を合計した 0～1。
+    // 音・粒子・攻撃判定の予定。各イベントが時間基準を明示する。
     std::vector<LucianActionEventDefinition> Events;
     std::vector<LucianActionPhaseSettings> Phases;
     // 受付・先行入力・操作提示は同じ取消窓を参照する。

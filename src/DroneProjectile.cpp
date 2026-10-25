@@ -1,4 +1,5 @@
 ﻿#include "DroneProjectile.h"
+#include "SoundManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -87,7 +88,11 @@ void DroneProjectile::Update(float deltaTime)
     sweep.OnHit = [this, velocity = GetVelocity()](const CollisionEvent& event)
     {
         auto* target = dynamic_cast<CharacterBase*>(event.Other);
-        if (target) target->TakeHit({event.OwnCollider.Attack, velocity});
+        if (target)
+        {
+            target->TakeHit({event.OwnCollider.Attack, velocity});
+            if (!SoundManager::GetInstance()->Play("DroneHit")) OutputDebugStringA("Sound playback failed: DroneHit.\n");
+        }
         GetTransform().SetPosition(event.OwnCollider.sphere.Center);
         ObjectManager::GetInstance()->Remove(*this);
     };

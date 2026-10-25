@@ -10,6 +10,7 @@
 
 class Transform;
 struct StageCollisionData;
+struct LucianActionSettingsSet;
 
 // Lucian の素材一覧と再生設定を持つ。行動の可否や入力はキャラクター側が判断する。
 class LucianAnimationController final
@@ -43,6 +44,7 @@ public:
         m_Playbacks = &playbacks;
     }
 #endif
+    bool ValidateActionEvents(const LucianActionSettingsSet& actions, std::string& error) const;
     void RefreshPlaybackSettings();
     void Update(float deltaTime);
     // RunTurn180 の水平移動・旋回を一度だけ消費する。
@@ -51,6 +53,7 @@ public:
     void RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision);
     const FootIK::DebugLegs& GetFootIKDebugLegs() const { return m_FootIKDebugLegs; }
+    const Animator::PlaybackStep& GetPlaybackStep() const { return m_Animator.GetPlaybackStep(); }
     AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
     // 同じ状態への要求では再生を巻き戻さない。混合して再開するには RestartTransition を使う。
     // true は開始済み。false は無効な要求（Debug のプレビューでは Early の出口待ち）。
@@ -108,6 +111,7 @@ private:
     bool RequestTransition(State state, const AnimationTransitionSettings& settings);
     bool BeginTransition(State state, const AnimationTransitionSettings& settings);
     void CorrectPose(Animator& animator, State state);
+
     Animator& GetPoseAnimator() { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
     const Animator& GetPoseAnimator() const { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
     void ResetRootMotion();

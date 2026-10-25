@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <random>
 #include "SoundData.h"
 
 std::shared_ptr<SoundManager> SoundManager::GetInstance()
@@ -66,9 +67,22 @@ bool SoundManager::RegisterSound(
     std::string& error,
     const SoundSettings& settings)
 {
+    return RegisterSound(name, std::vector<std::shared_ptr<const SoundData>>{sound}, error, settings);
+}
+
+bool SoundManager::RegisterSound(
+    const std::string& name,
+    const std::vector<std::shared_ptr<const SoundData>>& variants,
+    std::string& error,
+    const SoundSettings& settings)
+{
     error.clear();
-    if (!m_Engine || !sound || name.empty() || !std::isfinite(settings.Volume) ||
+    if (!m_Engine || variants.empty() ||
+        std::any_of(variants.begin(), variants.end(), [](const auto& sound) { return !sound; }) || name.empty() || !std::isfinite(settings.Volume) ||
         settings.Volume < 0.0f || settings.Volume > XAUDIO2_MAX_VOLUME_LEVEL ||
+        !std::isfinite(settings.MinSpeed) || !std::isfinite(settings.MaxSpeed) ||
+        settings.MinSpeed < XAUDIO2_MIN_FREQ_RATIO || settings.MaxSpeed > XAUDIO2_MAX_FREQ_RATIO ||
+        settings.MinSpeed > settings.MaxSpeed ||
         (settings.Category != SoundCategory::BGM && settings.Category != SoundCategory::SE))
     {
         error = "SoundManager, sound data or playback settings are invalid.";
@@ -80,7 +94,8 @@ bool SoundManager::RegisterSound(
         return false;
     }
     auto entry = std::make_unique<SoundEntry>();
-    entry->Data = sound;
+    entry->Variants = variants;
+    entry->Data = variants.front();
     entry->Settings = settings;
     if (!RecreateVoice(*entry))
     {
@@ -105,8 +120,13 @@ SoundManager::SoundEntry* SoundManager::FindSound(const std::string& name) const
 bool SoundManager::Play(const std::string& name)
 {
     SoundManager::SoundEntry* entry = FindSound(name);
-    if (!entry || !RecreateVoice(*entry))
-        return false;
+    if (!entry || entry->Variants.empty()) return false;
+    static std::mt19937 random(std::random_device{}());
+    std::uniform_int_distribution<std::size_t> variant(0, entry->Variants.size() - 1);
+    entry->Data = entry->Variants[variant(random)];
+    if (!RecreateVoice(*entry)) return false;
+    std::uniform_real_distribution<float> speed(entry->Settings.MinSpeed, entry->Settings.MaxSpeed);
+    if (FAILED(entry->Voice->SetFrequencyRatio(speed(random)))) return false;
     XAUDIO2_BUFFER buffer{};
     buffer.AudioBytes = entry->Data->GetDataSize();
     buffer.pAudioData = entry->Data->GetData();
@@ -233,4 +253,10 @@ void SoundManager::ApplyAllVolumes()
 {
     for (const auto& [name, entry] : m_Sounds)
         ApplyVolume(*entry);
+}
+
+bool SoundManager::IsLooping(const std::string& name) const
+{
+    const SoundEntry* entry = FindSound(name);
+    return entry && entry->Settings.Loop;
 }

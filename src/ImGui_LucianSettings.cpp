@@ -96,24 +96,6 @@ namespace
         return changed;
     }
 
-    bool DrawTime(float& progress, std::optional<float>& seconds, bool indefinite, const char* ratioLabel)
-    {
-        bool changed = false;
-        if (indefinite || seconds)
-        {
-            bool useSeconds = seconds.has_value();
-            if (ImGui::Checkbox("Use seconds", &useSeconds))
-            {
-                if (useSeconds) { seconds = 0.0f; progress = 0.0f; }
-                else seconds.reset();
-                changed = true;
-            }
-        }
-        if (seconds) changed |= Number("Time (seconds, > 0)", *seconds);
-        else changed |= ImGui::SliderFloat(ratioLabel, &progress, 0.0f, 1.0f, "%.4f");
-        return changed;
-    }
-
     bool DrawAttack(AttackSettings& attack)
     {
         bool changed = ImGui::InputInt("Damage", &attack.Damage);
@@ -128,30 +110,6 @@ namespace
         changed |= Number("Knockback seconds", attack.KnockbackSeconds);
         changed |= Number("Shake distance", attack.ShakeDistance);
         changed |= Number("Shake seconds", attack.ShakeSeconds);
-        return changed;
-    }
-
-    bool DrawEffects(LucianActionPhaseSettings& phase)
-    {
-        bool changed = false;
-        if (!ImGui::TreeNode("Particle effects")) return false;
-        const bool indefinite = phase.End != LucianPhaseEnd::Animation && phase.End != LucianPhaseEnd::Time;
-        int remove = -1;
-        for (std::size_t index = 0; index < phase.Effects.size(); ++index)
-        {
-            ImGui::PushID(static_cast<int>(index));
-            LucianPhaseEffectSettings& effect = phase.Effects[index];
-            changed |= Text("Effect name", effect.Effect);
-            changed |= DrawTime(effect.Progress, effect.Seconds, indefinite, "Phase ratio");
-            changed |= ImGui::InputFloat3("Local offset", &effect.Offset.x);
-            if (ImGui::Button("Remove effect")) remove = static_cast<int>(index);
-            ImGui::Separator();
-            ImGui::PopID();
-        }
-        if (remove >= 0) { phase.Effects.erase(phase.Effects.begin() + remove); changed = true; }
-        if (ImGui::Button("Add effect")) { phase.Effects.emplace_back(); changed = true; }
-        ImGui::TextDisabled("Effect names come from assets/settings/particles.json.");
-        ImGui::TreePop();
         return changed;
     }
 
@@ -178,7 +136,6 @@ namespace
                 changed |= ImGui::SliderFloat("Move end clip ratio", &phase.MoveEndNormalizedTime, 0.0f, 1.0f, "%.4f");
                 changed |= Number("Rise height", phase.RiseHeight);
                 changed |= Number("Fall speed", phase.FallSpeed);
-                changed |= DrawEffects(phase);
                 ImGui::TreePop();
             }
             ImGui::PopID();
@@ -197,17 +154,45 @@ namespace
             ImGui::PushID(static_cast<int>(index));
             LucianActionEventDefinition& event = action.Events[index];
             changed |= Text("Event name", event.Name);
-            changed |= SelectPhase("Timeline", event.Phase, action);
-            const LucianActionPhaseSettings* phase = event.Phase ? action.FindPhase(*event.Phase) : nullptr;
-            const bool indefinite = phase && phase->End != LucianPhaseEnd::Animation && phase->End != LucianPhaseEnd::Time;
-            changed |= DrawTime(event.Progress, event.Seconds, indefinite, event.Phase ? "Phase ratio" : "Action ratio");
+            int basis = static_cast<int>(event.TimeBasis);
+            if (ImGui::Combo("Time basis", &basis, "Action ratio\0Phase ratio\0Phase seconds\0Full clip ratio\0"))
+            {
+                event.TimeBasis = static_cast<LucianEventTime>(basis);
+                event.Time = 0.0f;
+                event.Repeat = LucianEventRepeat::Once;
+                if (event.TimeBasis == LucianEventTime::ActionRatio) event.Phase.reset();
+                else if (!event.Phase && !action.Phases.empty()) event.Phase = action.Phases.front().Name;
+                changed = true;
+            }
+            if (event.TimeBasis != LucianEventTime::ActionRatio)
+            {
+                const char* selected = event.Phase ? kPhaseNames[static_cast<int>(*event.Phase)] : "Select phase";
+                if (ImGui::BeginCombo("Phase", selected))
+                {
+                    for (const LucianActionPhaseSettings& phase : action.Phases)
+                        if (ImGui::Selectable(kPhaseNames[static_cast<int>(phase.Name)], event.Phase == phase.Name))
+                        { event.Phase = phase.Name; changed = true; }
+                    ImGui::EndCombo();
+                }
+            }
+            constexpr const char* labels[] = {"atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio"};
+            if (event.TimeBasis == LucianEventTime::PhaseSeconds) changed |= Number(labels[basis], event.Time);
+            else changed |= ImGui::SliderFloat(labels[basis], &event.Time, 0.0f, 1.0f, "%.4f");
+            if (event.TimeBasis == LucianEventTime::ClipRatio)
+            {
+                int repeat = static_cast<int>(event.Repeat);
+                if (ImGui::Combo("Repeat", &repeat, "Once\0Each loop\0"))
+                { event.Repeat = static_cast<LucianEventRepeat>(repeat); changed = true; }
+                ImGui::TextDisabled("Full clip position; start / hold do not rescale it.");
+            }
+            if (event.Name.starts_with("Effect:")) changed |= ImGui::InputFloat3("Local offset", &event.Offset.x);
             if (ImGui::Button("Remove event")) remove = static_cast<int>(index);
             ImGui::Separator();
             ImGui::PopID();
         }
         if (remove >= 0) { action.Events.erase(action.Events.begin() + remove); changed = true; }
         if (ImGui::Button("Add event")) { action.Events.emplace_back(); changed = true; }
-        ImGui::TextWrapped("Use names handled by the action, such as HitboxOn / HitboxOff. Indefinite phases allow ratio 0 or a positive time in seconds.");
+        ImGui::TextWrapped("HitboxOn / HitboxOff, Sound:<sounds.json name>, Effect:<particles.json name>. Ratios need fixed durations; use phase seconds for indefinite phases.");
         ImGui::PopID();
         return changed;
     }

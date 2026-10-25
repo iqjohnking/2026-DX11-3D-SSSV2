@@ -173,6 +173,7 @@ private:
     {
         ParticleEmitter* Emitter = nullptr;
         DirectX::SimpleMath::Vector3 Offset{};
+        std::uint64_t ActionSerial = 0;
         std::uint64_t PhaseSerial = 0;
     };
     std::vector<ActivePhaseEffect> m_ActivePhaseEffects;

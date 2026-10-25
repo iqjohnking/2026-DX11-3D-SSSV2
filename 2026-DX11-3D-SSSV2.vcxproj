@@ -405,6 +405,9 @@
     <ClCompile Include="src\SoundManager.cpp" />
     <ClInclude Include="src\SoundData.h" />
     <ClInclude Include="src\SoundManager.h" />
+    <ClInclude Include="src\SoundDefinition.h" />
+    <ClInclude Include="src\SoundDefinitionsLoader.h" />
+    <ClCompile Include="src\SoundDefinitionsLoader.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="packages\Microsoft.GameInput.3.5.283\build\native\targets\Microsoft.GameInput.targets" Condition="Exists('packages\Microsoft.GameInput.3.5.283\build\native\targets\Microsoft.GameInput.targets')" />

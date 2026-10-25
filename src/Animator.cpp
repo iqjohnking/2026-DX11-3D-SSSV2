@@ -130,19 +130,20 @@ void Animator::BeginEventPlayback(std::span<const AnimationEventMarker> events)
     m_EventMarkers.assign(events.begin(), events.end());
     if (events.empty() && m_Clip && m_Clip->Duration > 0.0)
         for (const AnimationEvent& event : m_Clip->Events)
-            m_EventMarkers.push_back({event.Time / m_Clip->Duration, event.Name});
+            m_EventMarkers.push_back({event.Time / m_Clip->Duration, event.Name, AnimationEventRepeat::EachLoop});
     std::erase_if(
         m_EventMarkers,
         [](const AnimationEventMarker& event)
     {
-        return !std::isfinite(event.NormalizedTime) || event.NormalizedTime < 0.0 ||
-            event.NormalizedTime > 1.0 || event.Name.empty();
+        return !std::isfinite(event.ClipRatio) || event.ClipRatio < 0.0 ||
+            event.ClipRatio > 1.0 || event.Name.empty();
     });
     std::stable_sort(
         m_EventMarkers.begin(),
         m_EventMarkers.end(),
         [](const AnimationEventMarker& a, const AnimationEventMarker& b)
-    { return a.NormalizedTime < b.NormalizedTime; });
+    { return a.ClipRatio < b.ClipRatio; });
+    m_EventFired.assign(m_EventMarkers.size(), false);
     m_IncludeStartEvents = true;
     m_FinishedEventSent = false;
 }
@@ -156,11 +157,16 @@ void Animator::CollectEvents(double advanceTicks)
     do
     {
         const double end = std::min(start + remaining, m_Clip->Duration);
-        for (const AnimationEventMarker& marker : m_EventMarkers)
+        for (std::size_t index = 0; index < m_EventMarkers.size(); ++index)
         {
-            const double time = marker.NormalizedTime * m_Clip->Duration;
+            const AnimationEventMarker& marker = m_EventMarkers[index];
+            if (m_EventFired[index] && marker.Repeat == AnimationEventRepeat::Once) continue;
+            const double time = marker.ClipRatio * m_Clip->Duration;
             if ((time > start || (includeStart && time == start)) && time <= end)
+            {
+                m_EventFired[index] = true;
                 m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name});
+            }
         }
         remaining -= end - start;
         if (!m_Loop || end < m_Clip->Duration) break;
@@ -169,9 +175,13 @@ void Animator::CollectEvents(double advanceTicks)
         // ちょうどループ境界に着いた場合も、次周期の 0 イベントを一度だけ返す。
         if (remaining == 0.0)
         {
-            for (const AnimationEventMarker& marker : m_EventMarkers)
-                if (marker.NormalizedTime == 0.0)
-                    m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name});
+            for (std::size_t index = 0; index < m_EventMarkers.size(); ++index)
+            {
+                const AnimationEventMarker& marker = m_EventMarkers[index];
+                if (marker.ClipRatio != 0.0 || (m_EventFired[index] && marker.Repeat == AnimationEventRepeat::Once)) continue;
+                m_EventFired[index] = true;
+                m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Marker, marker.Name});
+            }
         }
     } while (remaining > 0.0);
     m_IncludeStartEvents = false;
@@ -225,12 +235,20 @@ bool Animator::IsPlaybackFinished() const
 
 void Animator::Update(float deltaTime)
 {
+    m_PlaybackStep = {};
     m_TriggeredEvents.clear();
     if (!m_Skeleton) return;
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     if (m_Clip)
     {
         double advanceTicks = static_cast<double>(safeDeltaTime) * m_Clip->TicksPerSecond * m_Speed;
+        if (m_Clip->Duration > 0.0)
+        {
+            m_PlaybackStep.StartClipRatio = m_Time / m_Clip->Duration;
+            m_PlaybackStep.RequestedClipAdvance = advanceTicks / m_Clip->Duration;
+            m_PlaybackStep.AdvanceClipRatio = m_Loop ? m_PlaybackStep.RequestedClipAdvance :
+                std::min(m_PlaybackStep.RequestedClipAdvance, std::max(static_cast<double>(m_HoldNormalizedTime) - m_PlaybackStep.StartClipRatio, 0.0));
+        }
         if (!m_Loop && m_HoldNormalizedTime < 1.0f)
         {
             // 目標とイベントだけを制限し、混合時間と混合元は止めない。

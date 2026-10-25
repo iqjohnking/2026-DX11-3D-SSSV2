@@ -23,6 +23,14 @@ bool LucianPlaybackSettings::IsValid() const
         StartNormalizedTime >= 0.0f && StartNormalizedTime < HoldNormalizedTime && HoldNormalizedTime <= 1.0f;
 }
 
+// 時間終了はゲーム時間、Animation 終了は再生範囲と速度から長さを求める。
+float LucianActionPhaseSettings::GetDurationSeconds(float fullClipSeconds) const
+{
+    if (End != LucianPhaseEnd::Animation) return DurationSeconds;
+    const float seconds = fullClipSeconds * (Playback.HoldNormalizedTime - Playback.StartNormalizedTime) / Playback.PlaybackSpeed;
+    return (DurationSeconds > 0.0f) ? std::min(DurationSeconds, seconds) : seconds;
+}
+
 bool LucianActionPhaseSettings::IsValid() const
 {
     const bool valid = Name >= LucianPhase::Main && Name <= LucianPhase::Charge &&
@@ -34,43 +42,29 @@ bool LucianActionPhaseSettings::IsValid() const
         NonNegative(MoveStartNormalizedTime) && std::isfinite(MoveEndNormalizedTime) &&
         MoveStartNormalizedTime < MoveEndNormalizedTime && MoveEndNormalizedTime <= 1.0f && Playback.IsValid();
     if (!valid) return false;
-    // 効果の開始はイベントと同じ規則。固定長の段階は進度、不定長の段階は 0 の進度か秒数。
-    const bool timed = End == LucianPhaseEnd::Animation || End == LucianPhaseEnd::Time;
-    for (const LucianPhaseEffectSettings& effect : Effects)
-    {
-        if (effect.Effect.empty() || !NonNegative(effect.Progress) || effect.Progress > 1.0f ||
-            !std::isfinite(effect.Offset.x) || !std::isfinite(effect.Offset.y) || !std::isfinite(effect.Offset.z)) return false;
-        if (effect.Seconds)
-        {
-            if (timed || !std::isfinite(*effect.Seconds) || *effect.Seconds <= 0.0f || effect.Progress != 0.0f) return false;
-        }
-        else if (effect.Progress != 0.0f && (!timed || (End == LucianPhaseEnd::Time && DurationSeconds == 0.0f))) return false;
-    }
     return true;
 }
 
 bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSettings>& phases) const
 {
-    if (!NonNegative(Progress) || Progress > 1.0f || Name.empty()) return false;
-    // 秒数指定は段階を指定した不定長の段階だけ。固定長の段階は進度で指定する。
-    if (Seconds)
-    {
-        if (!Phase || !std::isfinite(*Seconds) || *Seconds <= 0.0f || Progress != 0.0f) return false;
-        for (const LucianActionPhaseSettings& phase : phases)
-            if (phase.Name == *Phase)
-                return phase.End != LucianPhaseEnd::Animation && phase.End != LucianPhaseEnd::Time;
-        return false;
-    }
+    if (!NonNegative(Time) || TimeBasis < LucianEventTime::ActionRatio || TimeBasis > LucianEventTime::ClipRatio ||
+        Repeat < LucianEventRepeat::Once || Repeat > LucianEventRepeat::EachLoop) return false;
+    if (TimeBasis != LucianEventTime::PhaseSeconds && Time > 1.0f) return false;
+    if (TimeBasis != LucianEventTime::ClipRatio && Repeat != LucianEventRepeat::Once) return false;
+    if ((TimeBasis == LucianEventTime::ActionRatio) == Phase.has_value()) return false;
+    const bool effect = Name.starts_with("Effect:") && Name.size() > 7;
+    if (Name != "HitboxOn" && Name != "HitboxOff" && !effect && !(Name.starts_with("Sound:") && Name.size() > 6)) return false;
+    if (!std::isfinite(Offset.x) || !std::isfinite(Offset.y) || !std::isfinite(Offset.z)) return false;
+    if (!effect && Offset != DirectX::SimpleMath::Vector3::Zero) return false;
     bool found = false;
     for (const LucianActionPhaseSettings& phase : phases)
     {
         if (Phase && phase.Name != *Phase) continue;
         found = true;
-        if (phase.End != LucianPhaseEnd::Animation && phase.End != LucianPhaseEnd::Time)
-        {
-            if (!Phase || Progress != 0.0f) return false;
-        }
-        if (phase.End == LucianPhaseEnd::Time && phase.DurationSeconds == 0.0f && Progress != 0.0f) return false;
+        const bool timed = phase.End == LucianPhaseEnd::Animation || (phase.End == LucianPhaseEnd::Time && phase.DurationSeconds > 0.0f);
+        if ((TimeBasis == LucianEventTime::ActionRatio || TimeBasis == LucianEventTime::PhaseRatio) && !timed) return false;
+        if (TimeBasis == LucianEventTime::ClipRatio && (Time < phase.Playback.StartNormalizedTime || Time > phase.Playback.HoldNormalizedTime)) return false;
+        if (TimeBasis == LucianEventTime::PhaseSeconds && phase.End == LucianPhaseEnd::Time && Time > phase.DurationSeconds) return false;
     }
     return found;
 }
@@ -183,6 +177,8 @@ bool LucianActionSettingsSet::IsCompatible(const LucianAnimationDefinitionSet& a
         {
             const LucianAnimationDefinition* animation = animations.Find(phase.Animation);
             if (!animation || !animation->IsCompatible(phase.Playback)) return false;
+            for (const LucianActionEventDefinition& event : action->Events)
+                if (event.Phase == phase.Name && event.Repeat == LucianEventRepeat::EachLoop && !animation->Loop) return false;
         }
     return true;
 }

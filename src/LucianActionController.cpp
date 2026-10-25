@@ -57,7 +57,7 @@ void LucianActionController::HandleInput(const Input& input, float deltaTime)
     if (!CanHandleActionInput(input.Direction)) { ClearBufferedInput(); return; }
     if (m_BufferedAction)
     {
-        m_BufferedAction->RemainingSeconds -= deltaTime;
+        m_BufferedAction->RemainingSeconds -= gameDeltaTime;
         if (m_BufferedAction->RemainingSeconds < 0.0f) m_BufferedAction.reset();
     }
     if (input.AttackPressed || input.HeavyAttackPressed) m_Character.SetMode(Mode::Combat);
@@ -86,18 +86,20 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     UpdateHoldRelease(input);
     UpdateCompletion(input);
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
+    if (!m_EventActionActive && phase && phase->Animation == animation.GetState()) BeginActionEvents(true);
     m_PreviousPhaseSeconds = m_PhaseElapsedSeconds;
     if (phase) m_PhaseElapsedSeconds += deltaTime;
     Transform& transform = m_Character.GetTransform();
     const bool wasTurning = m_State == State::RunTurn180;
     const Matrix worldBeforeMovement = wasTurning ? transform.GetWorldMatrix() : Matrix::Identity;
-    const bool sampleBeforeMovement = IsExclusive(m_State);
+    // 跳躍・着地の自然終了も、通常状態へ渡す前に末尾のイベントを処理する。
+    const bool sampleBeforeMovement = IsExclusive(m_State) || (phase && phase->End == LucianPhaseEnd::Animation);
     const float previousTime = animation.GetNormalizedTime();
     if (sampleBeforeMovement) animation.Update(deltaTime);
     const float attackSpeed = (sampleBeforeMovement && phase && IsInAttackSwing() && m_State != State::AirHeavyAttack && deltaTime > 0.0f) ?
         (AttackDistanceAt(animation.GetNormalizedTime(), *phase) - AttackDistanceAt(previousTime, *phase)) / deltaTime : 0.0f;
     // 動作時計で通過したイベントを処理してから移動する。接地・中断ではこの後に判定を閉じる。
-    DispatchActionEvents(m_PreviousPhaseSeconds);
+    if (sampleBeforeMovement) DispatchActionEvents(m_PreviousPhaseSeconds);
     const MovementInput movementInput = MakeMovementInput(input);
     ApplyMovement(deltaTime, collision, movementInput, attackSpeed);
     m_GroundJumpRequested = false;
@@ -119,9 +121,10 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
             {
                 const float previousSeconds = m_PhaseElapsedSeconds;
                 m_PhaseElapsedSeconds += deltaTime;
-                DispatchActionEvents(previousSeconds);
+                m_PreviousPhaseSeconds = previousSeconds;
             }
         }
+        DispatchActionEvents(m_PreviousPhaseSeconds);
     }
     // 時間を進めたフレームで窓を確認する。最後の入力を自然終了より先に消費する。
     const bool wasExclusive = IsExclusive(m_State);
@@ -227,6 +230,7 @@ void LucianActionController::OnKnockback()
 // 死亡後は Dead に固定し、以後の要求をすべて拒否する。
 void LucianActionController::OnDeath()
 {
+    EndActionEvents();
     m_Character.GetMovement().StopHorizontalMovement();
     ExitCurrentAction();
     ++m_PhaseSerial;
@@ -304,7 +308,7 @@ bool LucianActionController::CanBeginAction(State action) const
     return m_Character.m_Animation.HasState(GetActionAnimation(action));
 }
 
-// 取消窓までの実時間。0 は今すぐ、nullopt は該当する窓がないことを表す。
+// 取消窓までのゲーム時間。0 は今すぐ、nullopt は該当する窓がないことを表す。
 // 通常移動中は取消ではないため即時。動作中の許可先と時刻は JSON だけで決める。
 std::optional<float> LucianActionController::GetCancelDelaySeconds(State target) const
 {
@@ -553,6 +557,7 @@ void LucianActionController::UpdateCompletion(const Input& input)
 // 動作を終えて通常状態へ戻す。先行入力と開始待ちも捨てる。
 void LucianActionController::FinishAction()
 {
+    EndActionEvents();
     ExitCurrentAction();
     // 動作の段階が終わったことを、段階に属する効果へ伝える。
     ++m_PhaseSerial;
@@ -668,16 +673,14 @@ LucianAnimationState LucianActionController::GetCurrentAnimation() const
     return phase ? phase->Animation : Animation::Count;
 }
 
-// 段階の実時間の長さ。Time などは DurationSeconds そのもので、素材が停止しても進み続ける。
+// 段階のゲーム時間の長さ。Time などは DurationSeconds そのもので、素材が停止しても進み続ける。
 // Animation は再生範囲を再生速度で割った長さで、DurationSeconds があればそれを上限にする。
 float LucianActionController::GetPhaseDurationSeconds(const LucianActionPhaseSettings& phase) const
 {
     if (phase.End != LucianPhaseEnd::Animation) return phase.DurationSeconds;
     const std::shared_ptr<const AnimationClip> clip = m_Character.m_Animation.GetClip(phase.Animation);
     if (!clip || clip->TicksPerSecond <= 0.0) return 0.0f;
-    const float range = phase.Playback.HoldNormalizedTime - phase.Playback.StartNormalizedTime;
-    const float clipSeconds = static_cast<float>(clip->Duration / clip->TicksPerSecond) * range / phase.Playback.PlaybackSpeed;
-    return (phase.DurationSeconds > 0.0f) ? std::min(phase.DurationSeconds, clipSeconds) : clipSeconds;
+    return phase.GetDurationSeconds(static_cast<float>(clip->Duration / clip->TicksPerSecond));
 }
 
 std::optional<float> LucianActionController::GetTotalActionSeconds() const

@@ -1,5 +1,5 @@
 {
-    "formatVersion": 4,
+    "formatVersion": 5,
     "justEvade": {
         "radiusScale": 1.0,
         "messageSeconds": 1.0,
@@ -8,7 +8,8 @@
     },
     "maxHealth": 100,
     "movement": {
-        "gravity": -24.0
+        "gravity": -24.0,
+        "bodyPushWeight": 1.0
     },
     "footIK": {
         "searchUp": 0.5,
@@ -57,7 +58,15 @@
         "acquireDistance": 20.0,
         "releaseDistance": 25.0,
         "lockLookSpeed": 6.0,
-        "unlockLookSpeed": 4.0
+        "unlockLookSpeed": 4.0,
+        "nearLookDistance": 4.0,
+        "farLookDistance": 12.0,
+        "armYawSpeed": 4.0,
+        "minArmLength": 5.0,
+        "maxArmLength": 12.0,
+        "armDistanceScale": 0.3,
+        "armLengthSpeed": 3.0,
+        "switchStickDeadZone": 0.5
     },
     "drone": {
         "offset": [
@@ -163,6 +172,20 @@
                         "playbackSpeed": 0.6
                     }
                 }
+            ],
+            "events": [
+                {
+                    "name": "Sound:FootstepRight",
+                    "phase": "Main",
+                    "atClipRatio": 0.15,
+                    "repeat": "eachLoop"
+                },
+                {
+                    "name": "Sound:FootstepLeft",
+                    "phase": "Main",
+                    "atClipRatio": 0.65,
+                    "repeat": "eachLoop"
+                }
             ]
         },
         "Jog": {
@@ -176,6 +199,20 @@
                     "playback": {
                         "playbackSpeed": 1.2
                     }
+                }
+            ],
+            "events": [
+                {
+                    "name": "Sound:FootstepRight",
+                    "phase": "Main",
+                    "atClipRatio": 0.15,
+                    "repeat": "eachLoop"
+                },
+                {
+                    "name": "Sound:FootstepLeft",
+                    "phase": "Main",
+                    "atClipRatio": 0.65,
+                    "repeat": "eachLoop"
                 }
             ]
         },
@@ -192,6 +229,20 @@
                     "playback": {
                         "playbackSpeed": 1.2
                     }
+                }
+            ],
+            "events": [
+                {
+                    "name": "Sound:FootstepRight",
+                    "phase": "Main",
+                    "atClipRatio": 0.15,
+                    "repeat": "eachLoop"
+                },
+                {
+                    "name": "Sound:FootstepLeft",
+                    "phase": "Main",
+                    "atClipRatio": 0.65,
+                    "repeat": "eachLoop"
                 }
             ]
         },
@@ -311,6 +362,12 @@
                     "phase": "Main",
                     "atPhaseRatio": 0.65,
                     "name": "HitboxOff"
+                },
+                {
+                    "name": "Sound:AttackA",
+                    "phase": "Main",
+                    "atClipRatio": 0,
+                    "repeat": "once"
                 }
             ]
         },
@@ -362,6 +419,12 @@
                     "phase": "Main",
                     "atPhaseRatio": 0.65,
                     "name": "HitboxOff"
+                },
+                {
+                    "name": "Sound:AttackB",
+                    "phase": "Main",
+                    "atClipRatio": 0,
+                    "repeat": "once"
                 }
             ]
         },
@@ -408,6 +471,12 @@
                     "phase": "Main",
                     "atPhaseRatio": 0.7222222222222222,
                     "name": "HitboxOff"
+                },
+                {
+                    "name": "Sound:AttackC",
+                    "phase": "Main",
+                    "atClipRatio": 0.25,
+                    "repeat": "once"
                 }
             ]
         },
@@ -419,6 +488,14 @@
                     "name": "Main",
                     "animation": "JumpStart",
                     "end": "Animation"
+                }
+            ],
+            "events": [
+                {
+                    "name": "Sound:Jump",
+                    "phase": "Main",
+                    "atClipRatio": 0,
+                    "repeat": "once"
                 }
             ]
         },
@@ -442,6 +519,14 @@
                         "playbackSpeed": 1.5
                     }
                 }
+            ],
+            "events": [
+                {
+                    "name": "Sound:Land",
+                    "phase": "Main",
+                    "atClipRatio": 0,
+                    "repeat": "once"
+                }
             ]
         },
         "DoubleJump": {
@@ -451,6 +536,14 @@
                     "name": "Main",
                     "animation": "JumpStart",
                     "end": "Animation"
+                }
+            ],
+            "events": [
+                {
+                    "name": "Sound:Jump",
+                    "phase": "Main",
+                    "atClipRatio": 0,
+                    "repeat": "once"
                 }
             ]
         },
@@ -479,27 +572,7 @@
                     "playback": {
                         "playbackSpeed": 0.5,
                         "holdClipRatio": 0.2
-                    },
-                    "effects": [
-                        {
-                            "effect": "ChargeFire",
-                            "atSeconds": 0.8,
-                            "offset": [
-                                0.0,
-                                0.0,
-                                0.0
-                            ]
-                        },
-                        {
-                            "effect": "ChargeFire",
-                            "atSeconds": 1.5,
-                            "offset": [
-                                0.0,
-                                2.0,
-                                0.0
-                            ]
-                        }
-                    ]
+                    }
                 },
                 {
                     "name": "Main",
@@ -525,6 +598,26 @@
                     "phase": "Main",
                     "atPhaseRatio": 0.6111111111111112,
                     "name": "HitboxOff"
+                },
+                {
+                    "name": "Effect:ChargeFire",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.8,
+                    "offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                },
+                {
+                    "name": "Effect:ChargeFire",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 1.5,
+                    "offset": [
+                        0.0,
+                        2.0,
+                        0.0
+                    ]
                 }
             ]
         },
@@ -609,7 +702,6 @@
             "holdClipRatio": 1.0
         },
         "riseHeight": 0.0,
-        "fallSpeed": 0.0,
-        "effects": []
+        "fallSpeed": 0.0
     }
 }

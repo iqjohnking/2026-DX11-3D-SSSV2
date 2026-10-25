@@ -14,6 +14,7 @@
 #include "SceneManager.h"
 #include "ResourceManager.h"
 #include "SoundManager.h"
+#include "SoundDefinitionsLoader.h"
 #include "CameraManager.h"
 #include "ObjectManager.h"
 #include "CollisionSystem.h"
@@ -94,6 +95,33 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     if (FAILED(soundResult))
     {
         return soundResult;
+    }
+
+    std::vector<SoundDefinition> soundDefinitions;
+    std::string soundError;
+    if (!SoundDefinitionsLoader::Load(soundDefinitions, soundError))
+    {
+        OutputDebugStringA((soundError + "\n").c_str());
+        return E_FAIL;
+    }
+    for (const SoundDefinition& definition : soundDefinitions)
+    {
+        std::vector<std::shared_ptr<const SoundData>> variants;
+        for (const std::string& file : definition.Files)
+        {
+            std::shared_ptr<const SoundData> sound = m_ResourceManager->LoadSound(file, soundError);
+            if (!sound)
+            {
+                OutputDebugStringA((file + ": " + soundError + "\n").c_str());
+                return E_FAIL;
+            }
+            variants.push_back(std::move(sound));
+        }
+        if (!m_SoundManager->RegisterSound(definition.Name, variants, soundError, definition.Settings))
+        {
+            OutputDebugStringA((soundError + "\n").c_str());
+            return E_FAIL;
+        }
     }
 
     m_PauseMenu = std::make_unique<PauseMenu>();

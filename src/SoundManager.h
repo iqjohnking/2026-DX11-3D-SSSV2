@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 class SoundData;
 
@@ -15,6 +16,8 @@ struct SoundSettings
     SoundCategory Category = SoundCategory::SE;
     bool Loop = false;
     float Volume = 1.0f;
+    float MinSpeed = 1.0f;
+    float MaxSpeed = 1.0f;
 };
 
 // XAudio2 の初期化と再生制御。WAV の読み込みは ResourceManager / SoundData が担当する。
@@ -35,8 +38,14 @@ public:
         const std::shared_ptr<const SoundData>& sound,
         std::string& error,
         const SoundSettings& settings = {});
+    bool RegisterSound(
+        const std::string& name,
+        const std::vector<std::shared_ptr<const SoundData>>& variants,
+        std::string& error,
+        const SoundSettings& settings);
     void UnregisterSound(const std::string& name);
     bool Play(const std::string& name);
+    bool IsLooping(const std::string& name) const;
     // Stop は先頭へ戻す。Pause / Resume は再生位置を維持する。
     bool Stop(const std::string& name);
     bool Pause(const std::string& name);
@@ -54,6 +63,7 @@ private:
     {
         ~SoundEntry();
         std::shared_ptr<const SoundData> Data;
+        std::vector<std::shared_ptr<const SoundData>> Variants;
         SoundSettings Settings;
         IXAudio2SourceVoice* Voice = nullptr;
         bool Paused = false;

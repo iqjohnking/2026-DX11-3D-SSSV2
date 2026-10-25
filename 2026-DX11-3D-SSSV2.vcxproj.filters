@@ -797,6 +797,15 @@
     <ClInclude Include="src\SoundManager.h">
       <Filter>src\Audio</Filter>
     </ClInclude>
+    <ClInclude Include="src\SoundDefinition.h">
+      <Filter>src\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="src\SoundDefinitionsLoader.h">
+      <Filter>src\Audio</Filter>
+    </ClInclude>
+    <ClCompile Include="src\SoundDefinitionsLoader.cpp">
+      <Filter>src\Audio</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\CharacterBase.cpp">

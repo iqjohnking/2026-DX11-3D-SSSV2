@@ -1,0 +1,107 @@
+{
+    "formatVersion": 1,
+    "sounds": {
+        "Bgm": {
+            "files": [
+                "assets/sound/y2mate-BGMPianoHouseLoop59_1.wav"
+            ],
+            "category": "BGM",
+            "loop": true,
+            "volume": 0.08,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "AttackA": {
+            "files": [
+                "assets/sound/sword_01.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "AttackB": {
+            "files": [
+                "assets/sound/sword_02.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "AttackC": {
+            "files": [
+                "assets/sound/sword_03.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "Jump": {
+            "files": [
+                "assets/sound/jump-kai.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "Land": {
+            "files": [
+                "assets/sound/landing.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "DroneFire": {
+            "files": [
+                "assets/sound/drone_fire.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.85,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "DroneHit": {
+            "files": [
+                "assets/sound/drone_hit.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.9,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "FootstepRight": {
+            "files": [
+                "assets/sound/run_R_01.wav",
+                "assets/sound/run_R_02.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 0.7,
+            "maxSpeed": 1.2
+        },
+        "FootstepLeft": {
+            "files": [
+                "assets/sound/run_L_01.wav",
+                "assets/sound/run_L_02.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 0.7,
+            "maxSpeed": 1.2
+        }
+    }
+}

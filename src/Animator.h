@@ -31,6 +31,14 @@ public:
         float targetStartNormalizedTime = 0.0f,     // 切り替え先の開始位置。0～1。
         std::span<const AnimationEventMarker> events = {}); // 空ならクリップのイベントを使う。
 
+    // 今回の正式再生の通過範囲。循環をまたぐ場合も Advance は折り返さない。
+    struct PlaybackStep
+    {
+        double StartClipRatio = 0.0;
+        double AdvanceClipRatio = 0.0;
+        double RequestedClipAdvance = 0.0;
+    };
+    const PlaybackStep& GetPlaybackStep() const { return m_PlaybackStep; }
     void Update(float deltaTime);
     void SetPlaybackSettings(bool loop, float speed);
     // 非ループの目標だけを止める。1 は制限なし。現在位置は巻き戻さない。
@@ -61,11 +69,13 @@ private:
     std::shared_ptr<const AnimationClip> m_Clip;
     std::vector<DirectX::SimpleMath::Matrix> m_FallbackLocals, m_Locals, m_Globals, m_BoneMatrices;
     double m_Time = 0.0;
+    PlaybackStep m_PlaybackStep;
     float m_Speed = 1.0f;
     float m_HoldNormalizedTime = 1.0f;
     bool m_Loop = true;
     AnimationPlaybackId m_PlaybackId = 0;
     std::vector<AnimationEventMarker> m_EventMarkers;
+    std::vector<bool> m_EventFired;
     std::vector<AnimationPlaybackEvent> m_TriggeredEvents;
     bool m_IncludeStartEvents = false;
     bool m_FinishedEventSent = false;

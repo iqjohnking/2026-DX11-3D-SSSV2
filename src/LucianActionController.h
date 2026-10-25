@@ -38,10 +38,12 @@ public:
         LucianPhase Phase;
         std::string Name;
     };
-    // 当フレームに段階が始めた粒子効果。PhaseSerial は要求した段階の番号。
+    // 当フレームの粒子効果要求。PhaseSerial が 0 なら動作全体に属する。
     struct EffectStart
     {
-        LucianPhaseEffectSettings Effect;
+        std::string Effect;
+        DirectX::SimpleMath::Vector3 Offset{};
+        std::uint64_t ActionSerial = 0;
         std::uint64_t PhaseSerial = 0;
     };
     void BeginFrame() { m_TriggeredEvents.clear(); m_StartedEffects.clear(); }
@@ -50,8 +52,10 @@ public:
     void NotifyJustEvade() { m_TriggeredEvents.push_back({m_State, m_Phase, "JustEvade"}); }
     std::span<const EffectStart> GetStartedEffects() const { return m_StartedEffects; }
     // 段階が始まる・終わるたびに変わる番号。循環効果はこの番号が変わったら止める。
+    std::uint64_t GetEventActionSerial() const { return m_EventActionSerial; }
     std::uint64_t GetPhaseSerial() const { return m_PhaseSerial; }
 
+    ~LucianActionController();
     explicit LucianActionController(LucianCharacter& character) : m_Character(character) {}
     State GetState() const { return m_State; }
     // 現在の動作が与える攻撃。溜めた動作は、放した時点の溜め段階の攻撃を返す。設定がなければ nullptr。
@@ -97,7 +101,7 @@ private:
     {
         State Target;
         DirectX::SimpleMath::Vector3 Direction;
-        // 実時間の有効期限。アニメーションの速度とは独立。
+        // ゲーム時間の有効期限。アニメーションの速度とは独立。
         float RemainingSeconds = 0.0f;
     };
     struct MovementInput
@@ -140,8 +144,9 @@ private:
     std::optional<float> GetEventPhaseSeconds(const LucianActionEventDefinition& event) const;
     void BeginActionEvents(bool firstPhase);
     void DispatchActionEvents(float previousPhaseSeconds);
-    void EmitActionEvent(const std::string& name);
-    void ApplyActionEvent(const std::string& name);
+    void EmitActionEvent(const LucianActionEventDefinition& event);
+    void EndActionEvents();
+    void StopEventSounds(bool wholeAction);
 
     // 先行入力。
     bool QueueBufferedAction(State target, const DirectX::SimpleMath::Vector3& direction);
@@ -217,8 +222,16 @@ private:
     std::vector<Event> m_TriggeredEvents;
     std::vector<EffectStart> m_StartedEffects;
     std::uint64_t m_PhaseSerial = 0;
+    std::uint64_t m_EventActionSerial = 0;
+    bool m_EventActionActive = false;
+    // 実行開始時の予定を保持する。編集中の値で発行済みイベントを再評価しない。
+    std::vector<LucianActionEventDefinition> m_EventDefinitions;
+    std::vector<bool> m_EventFired;
+    std::vector<std::pair<LucianPhase, float>> m_EventPhaseDurations;
+    struct EventSound { std::string Name; bool PhaseOwned = false; };
+    std::vector<EventSound> m_EventSounds;
     float m_CombatIdleSeconds = 0.0f;
-    // 段階の経過時間（実時間の秒）。再生速度には影響されない。
+    // 段階の経過時間（ゲーム時間の秒）。再生速度には影響されない。
     float m_PhaseElapsedSeconds = 0.0f;
     float m_PreviousPhaseSeconds = 0.0f;
     bool m_GroundJumpRequested = false;

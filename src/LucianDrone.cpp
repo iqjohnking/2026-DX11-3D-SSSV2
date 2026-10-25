@@ -1,4 +1,5 @@
 ﻿#include "LucianDrone.h"
+#include "SoundManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -183,6 +184,7 @@ void LucianDrone::Fire(ObjectManager& objects)
         shooting.ProjectileRadius, shooting.Attack);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
+    if (!SoundManager::GetInstance()->Play("DroneFire")) OutputDebugStringA("Sound playback failed: DroneFire.\n");
 }
 
 bool LucianDrone::TryToggleContinuousFire()

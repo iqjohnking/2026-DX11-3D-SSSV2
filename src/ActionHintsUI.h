@@ -8,7 +8,7 @@
 
 class Renderer;
 
-// Game が更新後の操作一覧を渡す。キャラクターや制御クラスは保持しない。
+// GameUIManager が更新後の操作一覧を渡す。キャラクターや制御クラスは保持しない。
 class ActionHintsUI final
 {
 public:
