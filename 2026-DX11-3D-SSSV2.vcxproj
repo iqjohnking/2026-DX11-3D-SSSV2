@@ -90,6 +90,7 @@
     <ClCompile Include="src\JsonFile.cpp" />
     <ClCompile Include="src\LucianActionSettings.cpp" />
     <ClCompile Include="src\JsonData.cpp" />
+    <ClCompile Include="src\AttackSettingsLoader.cpp" />
     <ClCompile Include="src\IniFile.cpp" />
     <ClCompile Include="third_party\imgui\imgui.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
@@ -169,6 +170,7 @@
     <ClInclude Include="src\CollisionSystem.h" />
     <ClInclude Include="src\SceneManager.h" />
     <ClInclude Include="src\Collider.h" />
+    <ClInclude Include="src\AttackSettingsLoader.h" />
     <ClInclude Include="src\CollisionGeometry.h" />
     <ClInclude Include="src\SceneBase.h" />
     <ClInclude Include="src\TitleScene.h" />
@@ -177,12 +179,14 @@
     <ClInclude Include="src\ResultScene.h" />
     <ClInclude Include="src\ObjectBase.h" />
     <ClInclude Include="src\CharacterBase.h" />
+    <ClInclude Include="src\CharacterFaction.h" />
     <ClInclude Include="src\PlayableCharacterBase.h" />
     <ClInclude Include="src\EnemyBase.h" />
     <ClInclude Include="src\EnemyRobotBase.h" />
     <ClInclude Include="src\EnemyRobotMelee.h" />
     <ClInclude Include="src\EnemyRobotRanged.h" />
     <ClInclude Include="src\EnemyRobotDataLoader.h" />
+    <ClInclude Include="src\EnemyRobotData.h" />
     <ClInclude Include="src\EnemyRobotStates.h" />
     <ClInclude Include="src\EnemyRobotAnimationDefinition.h" />
     <ClInclude Include="src\EnemyRobotActionController.h" />
@@ -430,6 +434,7 @@
   <ItemGroup>
     <ClInclude Include="src\LucianCharacter.h" />
     <ClInclude Include="src\LucianDataLoader.h" />
+    <ClInclude Include="src\LucianCharacterData.h" />
     <ClInclude Include="src\SkirtCloth.h" />
     <ClInclude Include="src\LucianActionController.h" />
     <ClCompile Include="src\LucianActionController.cpp" />
@@ -615,6 +620,7 @@
     <ClInclude Include="src\ToneMappingPass.h" />
     <ClCompile Include="src\ToneMappingPass.cpp" />
     <ClInclude Include="src\RenderingSettingsLoader.h" />
+    <ClInclude Include="src\RenderingSettingsData.h" />
     <ClInclude Include="src\LucianRenderingSettings.h" />
     <ClCompile Include="src\RenderingSettingsLoader.cpp" />
     <ClInclude Include="src\ImGui_Performance.h" />
@@ -712,6 +718,7 @@
   <ItemGroup>
     <ClInclude Include="src\AreaSettings.h" />
     <ClInclude Include="src\SceneDefinition.h" />
+    <ClInclude Include="src\SceneObjectType.h" />
     <ClInclude Include="src\SceneDefinitionLoader.h" />
     <ClInclude Include="src\StageAreaController.h" />
     <ClCompile Include="src\SceneDefinitionLoader.cpp" />
@@ -837,5 +844,7 @@
     <ClCompile Include="src\ImGui_LucianSettings.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
   </ItemGroup>
 </Project>

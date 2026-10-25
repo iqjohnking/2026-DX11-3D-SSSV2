@@ -230,8 +230,7 @@ namespace
             editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(), message);
         ImGui::SameLine();
         if (ImGui::Button("Reload saved rendering settings"))
-            editor.ReloadRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(),
-                *renderer, message);
+            editor.ReloadRenderingSettings(game, message);
         ImGui::TextUnformatted((editor.IsRenderingModified()) ? "Unsaved rendering changes" : "Rendering settings saved");
         ImGui::TextDisabled("%s", RenderingSettingsLoader::kPath);
         if (!message.empty()) editor.SetMessage(message);

@@ -83,7 +83,7 @@ void SceneEditor::Update(Game& game)
     {
         if (const auto player = std::dynamic_pointer_cast<LucianCharacter>(game.GetSceneDefinitionApplier().GetPlayer()))
         {
-            RenderingSettingsLoader::ApplyLucianSettings(m_LucianSettings, *player);
+            player->ApplyRenderingSettings(m_LucianSettings);
             player->GetAnimationController().SetTransitions(m_AnimationSettings);
         }
         // 編集稿を読み込む前の中性値で、生成済みの外輪郭を消さない。
@@ -336,10 +336,9 @@ bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const P
     return true;
 }
 
-bool SceneEditor::ReloadRenderingSettings(ShadowMapPass& shadowPass, PostProcessPipeline& postProcess,
-    Renderer& renderer, std::string& message)
+bool SceneEditor::ReloadRenderingSettings(Game& game, std::string& message)
 {
-    if (!RenderingSettingsLoader::Load(shadowPass, postProcess, renderer, message)) return false;
+    if (!game.ReloadRenderingSettings(message)) return false;
     m_RenderingModified = false;
     return true;
 }

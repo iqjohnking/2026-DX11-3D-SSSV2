@@ -1,5 +1,4 @@
 ﻿#include "JsonData.h"
-#include "Collider.h"
 
 #include <charconv>
 #include <cmath>
@@ -162,32 +161,6 @@ void JsonData::Read(
     value = {ToFloat(entry[0], path), ToFloat(entry[1], path), ToFloat(entry[2], path)};
 }
 
-void JsonData::ReadEvents(
-    const Json& object,
-    const char* key,
-    std::vector<AnimationEventMarker>& events,
-    const std::string& context)
-{
-    if (!object.contains(key)) return;
-    const Json& entries = object.at(key);
-    const std::string path = KeyPath(context, key);
-    if (!entries.is_array()) Fail(path, "expected an array.");
-    std::vector<AnimationEventMarker> result;
-    for (std::size_t index = 0; index < entries.size(); ++index)
-    {
-        const std::string entryPath = path + "[" + std::to_string(index) + "]";
-        const Json& entry = entries[index];
-        CheckKeys(entry, {"normalizedTime", "name"}, true, entryPath);
-        AnimationEventMarker marker;
-        Read(entry, "normalizedTime", marker.NormalizedTime, entryPath);
-        Read(entry, "name", marker.Name, entryPath);
-        if (marker.NormalizedTime < 0.0 || marker.NormalizedTime > 1.0 || marker.Name.empty())
-            Fail(entryPath, "time must be 0 to 1 and the name must not be empty.");
-        result.push_back(std::move(marker));
-    }
-    events = std::move(result);
-}
-
 void JsonData::Read(
     const Json& object,
     const char* key,
@@ -199,24 +172,4 @@ void JsonData::Read(
     const std::string path = KeyPath(context, key);
     if (!entry.is_array() || entry.size() != 4) Fail(path, "expected four numbers.");
     value = {ToFloat(entry[0], path), ToFloat(entry[1], path), ToFloat(entry[2], path), ToFloat(entry[3], path)};
-}
-
-namespace JsonData
-{
-    void ReadAttack(const Json& object, AttackSettings& attack, bool requireAll, const std::string& context)
-    {
-        JsonData::CheckKeys(object, {"damage", "type", "strength", "knockbackSpeed", "launchSpeed",
-            "knockbackSeconds", "shakeDistance", "shakeSeconds"}, requireAll, context);
-        JsonData::Read(object, "damage", attack.Damage, context);
-        JsonData::ReadEnum(object, "type", attack.Type, {{"Melee", AttackType::Melee}, {"Ranged", AttackType::Ranged}},
-            context);
-        JsonData::ReadEnum(object, "strength", attack.Strength, {{"None", HitStrength::None},
-            {"Light", HitStrength::Light}, {"Medium", HitStrength::Medium}, {"Heavy", HitStrength::Heavy}}, context);
-        JsonData::Read(object, "knockbackSpeed", attack.KnockbackSpeed, context);
-        JsonData::Read(object, "launchSpeed", attack.LaunchSpeed, context);
-        JsonData::Read(object, "knockbackSeconds", attack.KnockbackSeconds, context);
-        JsonData::Read(object, "shakeDistance", attack.ShakeDistance, context);
-        JsonData::Read(object, "shakeSeconds", attack.ShakeSeconds, context);
-    }
-
 }

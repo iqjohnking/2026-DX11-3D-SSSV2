@@ -2,28 +2,23 @@
 
 #include <string>
 #include "LucianRenderingSettings.h"
+#include "RenderingSettingsData.h"
 #include "ObjectOutlineSettings.h"
 
 class ShadowMapPass;
 class PostProcessPipeline;
-class Renderer;
-class LucianCharacter;
 
-// assets/settings/rendering.json の陰影・後処理・外輪郭と Lucian 描画効果を読み込み、実体へ適用する。Debug では保存も行う。
+// assets/settings/rendering.json の陰影・後処理・外輪郭と Lucian 描画効果を読み込む。Debug では保存も行う。
 namespace RenderingSettingsLoader
 {
     constexpr const char* kPath = "assets/settings/rendering.json";
 
-    bool Load(ShadowMapPass& shadowPass, PostProcessPipeline& postProcess, Renderer& renderer, std::string& message);
+    bool Load(RenderingSettingsData& outData, std::string& message);
 #if defined(_DEBUG)
     bool Save(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess, std::string& message);
-#endif
-    void ApplyLucianSettings(const LucianRenderingSettings& settings, LucianCharacter& lucian);
-#if defined(_DEBUG)
     bool SaveLucianSettings(const LucianRenderingSettings& settings, std::string& message);
 #endif
     bool LoadLucianSettings(LucianRenderingSettings& settings, std::string& message);
-    bool LoadLucianSettings(LucianCharacter& lucian, std::string& message);
     // 種類ごとの外輪郭。defaults に各種類の差分を重ねた値を返す。
     bool LoadOutlineSettings(ObjectOutlineSettings& settings, std::string& message);
 #if defined(_DEBUG)

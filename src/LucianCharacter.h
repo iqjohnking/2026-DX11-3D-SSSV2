@@ -10,7 +10,7 @@
 #include "SkinningPalette.h"
 #include "SkirtCloth.h"
 #include "LucianRenderingSettings.h"
-#include "LucianDataLoader.h"
+#include "LucianCharacterData.h"
 #include "ParticleEmitter.h"
 
 #include <array>

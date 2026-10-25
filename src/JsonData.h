@@ -4,17 +4,12 @@
 #include <span>
 #include <string>
 #include <utility>
-#include <vector>
 #include <nlohmann/json.hpp>
 #include <SimpleMath.h>
-#include "AnimationPlaybackEvent.h"
-
-struct AttackSettings;
 
 // 資料檔の値を検証しながら読み取る。失敗時は鍵の位置を含む例外で通知する。
 namespace JsonData
 {
-    void ReadAttack(const nlohmann::json& object, AttackSettings& attack, bool requireAll, const std::string& context);
     // assets/... を ResourceManager で解決して読み込む。
     nlohmann::json LoadAsset(const std::string& assetPath);
     void RequireFormatVersion(const nlohmann::json& document, int version, const std::string& context);
@@ -48,13 +43,6 @@ namespace JsonData
         const nlohmann::json& object,
         const char* key,
         DirectX::SimpleMath::Color& value,
-        const std::string& context);
-
-    // [{"normalizedTime": 0.2, "name": "HitboxOn"}] 形式のイベント一覧。位置はクリップ内の 0～1。
-    void ReadEvents(
-        const nlohmann::json& object,
-        const char* key,
-        std::vector<AnimationEventMarker>& events,
         const std::string& context);
 
     [[noreturn]] void Fail(const std::string& context, const std::string& message);

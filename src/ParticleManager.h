@@ -7,7 +7,9 @@
 #include <vector>
 #include "Particle.h"
 #include "ParticleEmitterSettings.h"
-#include "SpriteBillboard.h"
+
+class SpriteBillboard;
+class Texture;
 
 // 現在の世界の粒子を所有する。発射元やキャラクターへの参照は持たない。
 class ParticleManager final
@@ -16,7 +18,7 @@ public:
     using EmitterId = ParticleEmitterId;
     static constexpr EmitterId kInvalidEmitter = kInvalidParticleEmitter;
     static std::shared_ptr<ParticleManager> GetInstance();
-    ~ParticleManager() = default;
+    ~ParticleManager();
     ParticleManager(const ParticleManager&) = delete;
     ParticleManager& operator=(const ParticleManager&) = delete;
 
@@ -37,7 +39,7 @@ public:
     const std::vector<Particle>& GetParticles() const { return m_Particles; }
 
 private:
-    ParticleManager() = default;
+    ParticleManager();
     struct Emitter
     {
         ParticleEmitterSettings Settings;

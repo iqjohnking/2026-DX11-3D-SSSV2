@@ -10,7 +10,7 @@ public:
     EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles);
 
 protected:
-    bool LoadCharacterData(EnemyRobotData& outData, std::string& error) override;
+    bool InitializeVariant(EnemyRobotData& outData, std::string& error) override;
     void UpdateAI(float deltaTime) override;
 
 private:

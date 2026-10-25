@@ -88,6 +88,9 @@
     <ClCompile Include="src\JsonData.cpp">
       <Filter>src\File</Filter>
     </ClCompile>
+    <ClCompile Include="src\AttackSettingsLoader.cpp">
+      <Filter>src\Collision</Filter>
+    </ClCompile>
     <ClCompile Include="src\IniFile.cpp">
       <Filter>src\File</Filter>
     </ClCompile>
@@ -204,6 +207,9 @@
     <ClInclude Include="src\RenderingSettingsLoader.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
+    <ClInclude Include="src\RenderingSettingsData.h">
+      <Filter>src\Graphics</Filter>
+    </ClInclude>
     <ClInclude Include="src\LucianRenderingSettings.h">
       <Filter>src\Graphics</Filter>
     </ClInclude>
@@ -268,6 +274,9 @@
       <Filter>src\Scene</Filter>
     </ClInclude>
     <ClInclude Include="src\Collider.h">
+      <Filter>src\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="src\AttackSettingsLoader.h">
       <Filter>src\Collision</Filter>
     </ClInclude>
     <ClInclude Include="src\CollisionGeometry.h">
@@ -798,6 +807,9 @@
     <ClInclude Include="src\CharacterBase.h">
       <Filter>src\Object\Character</Filter>
     </ClInclude>
+    <ClInclude Include="src\CharacterFaction.h">
+      <Filter>src\Object\Character</Filter>
+    </ClInclude>
     <ClInclude Include="src\PlayableCharacterBase.h">
       <Filter>src\Object\Character</Filter>
     </ClInclude>
@@ -830,6 +842,9 @@
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
     <ClInclude Include="src\LucianDataLoader.h">
+      <Filter>src\Object\Character\Lucian</Filter>
+    </ClInclude>
+    <ClInclude Include="src\LucianCharacterData.h">
       <Filter>src\Object\Character\Lucian</Filter>
     </ClInclude>
     <ClInclude Include="src\SkirtCloth.h">
@@ -1319,6 +1334,9 @@
     <ClInclude Include="src\EnemyRobotDataLoader.h">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClInclude>
+    <ClInclude Include="src\EnemyRobotData.h">
+      <Filter>src\Object\Character\EnemyRobot</Filter>
+    </ClInclude>
     <ClCompile Include="src\EnemyRobotBase.cpp">
       <Filter>src\Object\Character\EnemyRobot</Filter>
     </ClCompile>
@@ -1415,6 +1433,9 @@
   <ItemGroup>
     <ClInclude Include="src\AreaSettings.h"><Filter>src\Scene\Area</Filter></ClInclude>
     <ClInclude Include="src\SceneDefinition.h"><Filter>src\Scene\Definition</Filter></ClInclude>
+    <ClInclude Include="src\SceneObjectType.h">
+      <Filter>src\Scene\Definition</Filter>
+    </ClInclude>
     <ClInclude Include="src\SceneDefinitionLoader.h"><Filter>src\Scene\Definition</Filter></ClInclude>
     <ClInclude Include="src\StageAreaController.h"><Filter>src\Scene\Area</Filter></ClInclude>
     <ClCompile Include="src\SceneDefinitionLoader.cpp"><Filter>src\Scene\Definition</Filter></ClCompile>
@@ -1543,5 +1564,7 @@
     <ClCompile Include="src\LucianSettingsEditor.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
     <ClInclude Include="src\ImGui_LucianSettings.h"><Filter>src\Tools\Editor</Filter></ClInclude>
     <ClCompile Include="src\ImGui_LucianSettings.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
   </ItemGroup>
 </Project>

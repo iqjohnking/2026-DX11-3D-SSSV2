@@ -12,6 +12,7 @@
 #include "CollisionSystem.h"
 #include "ObjectManager.h"
 #include "LucianDataLoader.h"
+#include "LucianRenderingSettings.h"
 #include "ParticleEffectPresets.h"
 #include "ParticleManager.h"
 #include <algorithm>
@@ -703,6 +704,19 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
     // 方向は命中時に確定し、以後の旋回や判定移動には追従しない。
     const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
     character->TakeHit(MakeHitInfo(ownCollider, otherCollider, forward));
+}
+
+void LucianCharacter::ApplyRenderingSettings(const LucianRenderingSettings& settings)
+{
+    SetFaceSDFEnabled(settings.FaceSDFEnabled);
+    GetAlphaDitherParams() = settings.AlphaDither;
+}
+
+void LucianCharacter::OnBodyPushed()
+{
+    // 装備の描画座標だけを同期し、動作や攻撃イベントを再実行しない。
+    UpdateWeapons(0.0f);
+    UpdateSwordCollider();
 }
 
 void LucianCharacter::UpdateWeapons(float deltaTime)

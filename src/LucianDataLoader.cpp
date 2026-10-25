@@ -6,6 +6,9 @@
 #include <string_view>
 #include <utility>
 #include "JsonData.h"
+#include "AttackSettingsLoader.h"
+#include "SoundDefinitionsLoader.h"
+#include "ParticleEffectPresets.h"
 #if defined(_DEBUG)
 #include "JsonFile.h"
 #include "ResourceManager.h"
@@ -245,7 +248,7 @@ namespace
             const float previous = (action.ChargeLevels.empty()) ? 0.0f : action.ChargeLevels.back().MinSeconds;
             if (!(level.MinSeconds > previous))
                 JsonData::Fail(entryContext + ".minSeconds", "must be greater than 0 and the previous level.");
-            JsonData::ReadAttack(JsonData::Object(entry, "attack", entryContext), level.Attack, false, entryContext + ".attack");
+            AttackSettingsLoader::Read(JsonData::Object(entry, "attack", entryContext), level.Attack, false, entryContext + ".attack");
             if (!level.Attack.IsValid()) JsonData::Fail(entryContext + ".attack", "contains values outside the allowed ranges.");
             action.ChargeLevels.push_back(level);
         }
@@ -263,7 +266,7 @@ namespace
         JsonData::Read(object, "attackHitboxCenter", action.AttackHitboxCenter, context);
         JsonData::Read(object, "attackHitboxRadius", action.AttackHitboxRadius, context);
         if (object.contains("attack"))
-            JsonData::ReadAttack(JsonData::Object(object, "attack", context), action.Attack, requireAll, context + ".attack");
+            AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), action.Attack, requireAll, context + ".attack");
         JsonData::Read(object, "startSpeed", action.StartSpeed, context);
         JsonData::Read(object, "maxSpeed", action.MaxSpeed, context);
         JsonData::Read(object, "acceleration", action.Acceleration, context);
@@ -472,7 +475,7 @@ namespace
         const auto negative = [](const Vector3& color) { return color.x < 0.0f || color.y < 0.0f || color.z < 0.0f; };
         if (negative(settings.ProjectileDiffuse)) JsonData::Fail(shootingContext + ".projectileDiffuse", "must not be negative.");
         if (negative(settings.ProjectileEmission)) JsonData::Fail(shootingContext + ".projectileEmission", "must not be negative.");
-        JsonData::ReadAttack(JsonData::Object(shooting, "attack", shootingContext), settings.Attack, true, shootingContext + ".attack");
+        AttackSettingsLoader::Read(JsonData::Object(shooting, "attack", shootingContext), settings.Attack, true, shootingContext + ".attack");
         if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Ranged)
             JsonData::Fail(shootingContext + ".attack", "must be valid with type Ranged.");
 

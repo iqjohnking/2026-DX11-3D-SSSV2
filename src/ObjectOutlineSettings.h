@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 #include "OutlineSettings.h"
-#include "SceneDefinition.h"
+#include "SceneObjectType.h"
 
 // 物件の class ごとの外輪郭。同じ class の物件はすべて同じ設定を共有する。
 // 配置物件は SceneObjectType で引き、Lucian が持つ剣と無人機は個別の欄に置く。

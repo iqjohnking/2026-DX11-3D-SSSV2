@@ -121,7 +121,9 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
         std::string message;
-        if (!RenderingSettingsLoader::LoadLucianSettings(*player, message)) OutputDebugStringA((message + "\n").c_str());
+        LucianRenderingSettings renderingSettings;
+        if (RenderingSettingsLoader::LoadLucianSettings(renderingSettings, message)) player->ApplyRenderingSettings(renderingSettings);
+        else OutputDebugStringA((message + "\n").c_str());
         object = player;
         break;
     }
@@ -132,7 +134,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         if (definition.Type == SceneObjectType::EnemyRobot)
             enemy = std::make_shared<EnemyRobotMelee>(objects, collision, GetPlayer(), game.GetParticleManager());
         else
-            enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager());
+            enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager(), game.GetBulletManager());
         enemy->SetTransform(definition.InitialTransform);
         if (!enemy->Initialize(error)) return false;
         object = enemy;

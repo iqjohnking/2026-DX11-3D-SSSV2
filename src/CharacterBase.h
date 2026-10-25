@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "ObjectBase.h"
+#include "CharacterFaction.h"
 #include "CharacterMovementComponent.h"
 
 // 操作キャラクターと NPC が共用する体力と生死判定を扱う。
@@ -8,7 +9,7 @@
 class CharacterBase : public ObjectBase
 {
 public:
-    enum class Faction { Neutral, Ally, Enemy };
+    using Faction = CharacterFaction;
     Faction GetFaction() const { return m_Faction; }
     void SetFaction(Faction faction) { m_Faction = faction; }
     // 中立は敵対しない。操作方法や派生型ではなく、所属で敵味方を判定する。

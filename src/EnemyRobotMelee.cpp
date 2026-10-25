@@ -1,4 +1,5 @@
 ﻿#include "EnemyRobotMelee.h"
+#include "EnemyRobotDataLoader.h"
 
 #include <utility>
 
@@ -8,7 +9,7 @@ EnemyRobotMelee::EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collis
 {
 }
 
-bool EnemyRobotMelee::LoadCharacterData(EnemyRobotData& outData, std::string& error)
+bool EnemyRobotMelee::InitializeVariant(EnemyRobotData& outData, std::string& error)
 {
     return EnemyRobotDataLoader::LoadCharacter(EnemyRobotDataLoader::kCharacterPath, outData, error);
 }

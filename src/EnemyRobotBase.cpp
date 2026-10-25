@@ -1,4 +1,5 @@
 ﻿#include "EnemyRobotBase.h"
+#include "EnemyRobotDataLoader.h"
 #include "SkinnedModel.h"
 #include "Shader.h"
 
@@ -35,7 +36,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     // 調整値は資料檔だけから読む。読めない場合はロボットを作成しない。
     EnemyRobotData data;
     EnemyRobotAnimationDefinitionSet animations;
-    if (!LoadCharacterData(data, error) || !EnemyRobotDataLoader::LoadAnimations(animations, error))
+    if (!InitializeVariant(data, error) || !EnemyRobotDataLoader::LoadAnimations(animations, error))
         return false;
     if (!GetMovement().SetSettings(data.Movement) || !SetActionSettings(data.Actions))
     {
@@ -55,7 +56,6 @@ bool EnemyRobotBase::Initialize(std::string& error)
     ParticleEffectData explosion;
     if (!ParticleEffectPresets::Load("RobotExplosion", explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
-    if (!InitializeVariant(error)) return false;
     // 初期接地と Collider だけを同期する。初期化で毎フレームの行動処理は呼ばない。
     GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, 0.0f);
     UpdateHurtCollider();

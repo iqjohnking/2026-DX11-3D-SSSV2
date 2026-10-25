@@ -4,11 +4,10 @@
 #include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "JsonData.h"
 #include "JsonFile.h"
-#include "LucianCharacter.h"
-#include "Renderer.h"
 #include "ResourceManager.h"
 #include "ShadowMapPass.h"
 #include "PostProcessPipeline.h"
@@ -271,20 +270,19 @@ namespace
 #endif
 }
 
-bool RenderingSettingsLoader::Load(ShadowMapPass& shadowPass, PostProcessPipeline& postProcess, Renderer& renderer,
-    std::string& message)
+bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& message)
 {
     try
     {
         const Json document = LoadDocument();
-        const ShadowSettings settings = DecodeShadow(document);
-        if (!shadowPass.SetSettings(renderer, settings))
-            throw std::runtime_error("Cannot apply shadow quality; previous resources preserved.");
-        postProcess.GetToneMappingPass().SetSettings(DecodeToneMapping(document));
-        postProcess.GetBloomPass().SetSettings(DecodeBloom(document));
-        postProcess.GetColorGradingPass().SetSettings(DecodeColorGrading(document));
-        postProcess.GetFxaaPass().SetSettings(DecodeFxaa(document));
-        renderer.SetDefaultAlphaDither(DecodeDefaultAlphaDither(document));
+        RenderingSettingsData data;
+        data.Shadow = DecodeShadow(document);
+        data.ToneMapping = DecodeToneMapping(document);
+        data.Bloom = DecodeBloom(document);
+        data.ColorGrading = DecodeColorGrading(document);
+        data.Fxaa = DecodeFxaa(document);
+        data.DefaultAlphaDither = DecodeDefaultAlphaDither(document);
+        outData = std::move(data);
         message = std::string("Loaded ") + kPath;
         return true;
     }
@@ -431,18 +429,4 @@ bool RenderingSettingsLoader::LoadLucianSettings(LucianRenderingSettings& settin
         message = error.what();
         return false;
     }
-}
-
-void RenderingSettingsLoader::ApplyLucianSettings(const LucianRenderingSettings& settings, LucianCharacter& lucian)
-{
-    lucian.SetFaceSDFEnabled(settings.FaceSDFEnabled);
-    lucian.GetAlphaDitherParams() = settings.AlphaDither;
-}
-
-bool RenderingSettingsLoader::LoadLucianSettings(LucianCharacter& lucian, std::string& message)
-{
-    LucianRenderingSettings settings;
-    if (!LoadLucianSettings(settings, message)) return false;
-    ApplyLucianSettings(settings, lucian);
-    return true;
 }

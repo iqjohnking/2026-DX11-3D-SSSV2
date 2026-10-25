@@ -1,4 +1,5 @@
 ﻿#include "EnemyRobotRanged.h"
+#include "EnemyRobotDataLoader.h"
 
 #include <optional>
 #include <utility>
@@ -13,7 +14,7 @@ EnemyRobotRanged::EnemyRobotRanged(ObjectManager& objects, CollisionSystem& coll
 {
 }
 
-bool EnemyRobotRanged::LoadCharacterData(EnemyRobotData& outData, std::string& error)
+bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& error)
 {
     EnemyRobotData data;
     EnemyRobotShootingSettings shooting;
@@ -25,20 +26,22 @@ bool EnemyRobotRanged::LoadCharacterData(EnemyRobotData& outData, std::string& e
             ": actions.Walk.stopDistance must be below shooting.attackRange.";
         return false;
     }
-    outData = std::move(data);
-    m_Shooting = std::move(shooting);
-    return true;
-}
-
-bool EnemyRobotRanged::InitializeVariant(std::string& error)
-{
-    const std::optional<std::uint32_t> style = BulletManager::GetInstance()->FindStyle(m_Shooting.ProjectileStyle);
-    if (!style)
+    BulletPatternSettings pattern;
+    if (!BulletPatternLoader::Load(shooting.Pattern, pattern, error))
     {
-        error = std::string(EnemyRobotDataLoader::kRangedCharacterPath) + ": shooting.projectileStyle \"" +
-            m_Shooting.ProjectileStyle + "\" is not in the bullet styles.";
+        error = std::string(EnemyRobotDataLoader::kRangedCharacterPath) + ": shooting.pattern: " + error;
         return false;
     }
+    const std::optional<std::uint32_t> style = m_Bullets.FindStyle(pattern.ProjectileStyle);
+    if (!style)
+    {
+        error = std::string(BulletPatternLoader::kPath) + ".patterns." + pattern.Name + ".projectileStyle \"" +
+            pattern.ProjectileStyle + "\" is not in the bullet styles.";
+        return false;
+    }
+    outData = std::move(data);
+    m_Shooting = std::move(shooting);
+    m_Pattern = std::move(pattern);
     m_ProjectileStyleIndex = *style;
     return true;
 }
@@ -58,14 +61,24 @@ void EnemyRobotRanged::OnShootEvent()
     if (forward.LengthSquared() <= 1.0e-6f) return;
     forward.Normalize();
     const Vector3 muzzle = Vector3::Transform(m_Shooting.MuzzleOffset, world);
-    Bullet bullet;
-    bullet.Position = muzzle;
-    bullet.Attack = m_Shooting.Attack;
-    bullet.Faction = GetFaction();
-    bullet.Velocity = forward * m_Shooting.ProjectileSpeed;
-    bullet.RemainingSeconds = m_Shooting.ProjectileLifetimeSeconds;
-    bullet.Radius = m_Shooting.ProjectileRadius;
-    bullet.StyleIndex = m_ProjectileStyleIndex;
-    bullet.Intensity = m_Shooting.ProjectileIntensity;
-    BulletManager::GetInstance()->Spawn(bullet);
+    // 一波の弾を正面を中心に角度幅へ等間隔で並べる。
+    const int count = m_Pattern.Count;
+    const float spread = DirectX::XMConvertToRadians(m_Pattern.SpreadDegrees);
+    const float step = (count <= 1) ? 0.0f : spread / static_cast<float>(count - 1);
+    const float first = (count <= 1) ? 0.0f : -spread * 0.5f;
+    for (int index = 0; index < count; ++index)
+    {
+        const Matrix turn = Matrix::CreateRotationY(first + step * static_cast<float>(index));
+        Bullet bullet;
+        bullet.Position = muzzle;
+        bullet.Attack = m_Shooting.Attack;
+        bullet.Faction = GetFaction();
+        bullet.Velocity = Vector3::TransformNormal(forward, turn) * m_Pattern.ProjectileSpeed;
+        bullet.RemainingSeconds = m_Pattern.ProjectileLifetimeSeconds;
+        bullet.Radius = m_Pattern.ProjectileRadius;
+        bullet.StyleIndex = m_ProjectileStyleIndex;
+        bullet.Intensity = m_Pattern.ProjectileIntensity;
+        m_Bullets.Spawn(bullet);
+    }
+    m_AIController.OnWaveFired();
 }

@@ -9,7 +9,8 @@
 #include <vector>
 #include <SimpleMath.h>
 #include "BulletRenderer.h"
-#include "CharacterBase.h"
+#include "CharacterFaction.h"
+#include "Collider.h"
 #include "BulletStyleSettings.h"
 #include "ParticleEffectData.h"
 
@@ -28,7 +29,7 @@ struct Bullet
     // 模様の流れに使う秒数。Spawn が弾ごとにずらし、Update が進める。
     float AnimationTime = 0.0f;
     AttackSettings Attack{};
-    CharacterBase::Faction Faction = CharacterBase::Faction::Neutral;
+    CharacterFaction Faction = CharacterFaction::Neutral;
     ColliderId AttackId = 0;
     std::vector<std::uint64_t> JustEvadedTargets; // 同じ弾で同じ相手の Just を繰り返さない。
     bool HitCharacter = false; // 地形より手前でキャラクターに当たった。地形の命中特效を重ねない。

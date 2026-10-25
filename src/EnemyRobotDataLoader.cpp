@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <utility>
 #include "JsonData.h"
+#include "AttackSettingsLoader.h"
 
 namespace
 {
@@ -110,10 +111,8 @@ namespace
         JsonData::Read(object, "projectileSpeed", settings.ProjectileSpeed, context);
         JsonData::Read(object, "projectileLifetimeSeconds", settings.ProjectileLifetimeSeconds, context);
         JsonData::Read(object, "muzzleOffset", settings.MuzzleOffset, context);
-        JsonData::Read(object, "projectileRadius", settings.ProjectileRadius, context);
-        JsonData::Read(object, "projectileStyle", settings.ProjectileStyle, context);
-        JsonData::Read(object, "projectileIntensity", settings.ProjectileIntensity, context);
-        JsonData::ReadAttack(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
+        JsonData::Read(object, "pattern", settings.Pattern, context);
+        AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
         if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Ranged)
             JsonData::Fail(context + ".attack", "must be valid with type Ranged.");
         if (settings.AttackRange <= 0.0f || settings.RetreatDistance < 0.0f ||

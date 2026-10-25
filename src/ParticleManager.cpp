@@ -7,12 +7,16 @@
 
 #include "ColorSpace.h"
 #include "Texture.h"
+#include "SpriteBillboard.h"
 #include "ShaderSlots.h"
 #include "Renderer.h"
 #include "ResourceManager.h"
 
 using DirectX::SimpleMath::Color;
 using DirectX::SimpleMath::Vector3;
+
+ParticleManager::ParticleManager() = default;
+ParticleManager::~ParticleManager() = default;
 
 namespace
 {

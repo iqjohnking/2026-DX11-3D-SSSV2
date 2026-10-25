@@ -12,9 +12,8 @@ public:
     EnemyRobotRanged(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles);
 
 protected:
-    bool LoadCharacterData(EnemyRobotData& outData, std::string& error) override;
-    // 資料檔の弾の外見名を BulletManager の番号へ変換する。見つからなければ作成しない。
-    bool InitializeVariant(std::string& error) override;
+    // 個別設定とパターンを読み、弾の外見が存在することを確認する。
+    bool InitializeVariant(EnemyRobotData& outData, std::string& error) override;
     void UpdateAI(float deltaTime) override;
     void OnShootEvent() override;
 

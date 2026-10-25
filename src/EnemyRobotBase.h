@@ -6,7 +6,7 @@
 #include "EnemyRobotAnimationController.h"
 #include "SkinningPalette.h"
 #include "ParticleEmitter.h"
-#include "EnemyRobotDataLoader.h"
+#include "EnemyRobotData.h"
 
 class SkinnedModel;
 class Shader;
@@ -39,10 +39,8 @@ public:
 protected:
     // 最大体力は Initialize で資料檔から設定する。
     EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles);
-    // 派生クラスごとの資料檔を読む。失敗時は false と error を返す。
-    virtual bool LoadCharacterData(EnemyRobotData& outData, std::string& error) = 0;
-    // 共通の初期化が成功した後に、派生クラス固有の資源を作る。既定では何もしない。
-    virtual bool InitializeVariant(std::string& error) { (void)error; return true; }
+    // 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
+    virtual bool InitializeVariant(EnemyRobotData& outData, std::string& error) = 0;
     // 行動層の Update より先に毎フレーム呼ぶ。次の行動を選んで行動層へ要求する。
     virtual void UpdateAI(float deltaTime) = 0;
     // 射撃アニメーションの "Shoot" 通知。既定では何もしない。

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 #include "BulletStyleLoader.h"
+#include "CharacterBase.h"
 #include "CollisionGeometry.h"
 #include "CollisionSystem.h"
 #include "ParticleEffectPresets.h"

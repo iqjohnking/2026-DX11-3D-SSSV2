@@ -71,7 +71,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     }
 
     std::string renderingMessage;
-    if (!RenderingSettingsLoader::Load(m_ShadowMapPass, m_PostProcess, *m_Renderer, renderingMessage))
+    if (!ReloadRenderingSettings(renderingMessage))
     {
         OutputDebugStringA((renderingMessage + "\n").c_str());
     }
@@ -455,6 +455,31 @@ bool Game::IsMouseLookActive() const
 
 
 bool Game::IsPaused() const { return m_PauseMenu && m_PauseMenu->IsOpen(); }
+bool Game::ConsumeExitRequest()
+{
+    const bool requested = m_ExitRequested;
+    m_ExitRequested = false;
+    return requested;
+}
+
+bool Game::ReloadRenderingSettings(std::string& message)
+{
+    RenderingSettingsData data;
+    if (!RenderingSettingsLoader::Load(data, message)) return false;
+    // GPU 資源を作れた場合だけ、残りの設定も反映する。
+    if (!m_ShadowMapPass.SetSettings(*m_Renderer, data.Shadow))
+    {
+        message = "Cannot apply shadow quality; previous resources preserved.";
+        return false;
+    }
+    m_PostProcess.GetToneMappingPass().SetSettings(data.ToneMapping);
+    m_PostProcess.GetBloomPass().SetSettings(data.Bloom);
+    m_PostProcess.GetColorGradingPass().SetSettings(data.ColorGrading);
+    m_PostProcess.GetFxaaPass().SetSettings(data.Fxaa);
+    m_Renderer->SetDefaultAlphaDither(data.DefaultAlphaDither);
+    return true;
+}
+
 bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
 {
     // 画質は先に検証し、GPU 資源を作れない場合は他の選択値も変更しない。
