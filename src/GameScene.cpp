@@ -9,6 +9,11 @@
 #include "ObjectManager.h"
 #include "CameraManager.h"
 #include "SceneDefinitionLoader.h"
+#include "VictorySettingsLoader.h"
+#include "GoalObject.h"
+#include "InputActions.h"
+#include "SceneManager.h"
+#include "SoundManager.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -20,6 +25,8 @@ GameScene::GameScene(SceneDefinition definition, std::string sourcePath)
 bool GameScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error)) return false;
+    m_Progress = Progress::Playing;
+    if (!VictorySettingsLoader::Load(m_VictorySettings, error)) return false;
     if (!m_UIManager.Initialize(error)) return false;
     if (m_LoadFromFile && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
     m_AreaController.Reset();
@@ -29,6 +36,11 @@ bool GameScene::Initialize(Game& game, std::string& error)
     if (!m_DefinitionApplier->CreateObjects(game, m_Definition, error)) return false;
     const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier->GetPlayer();
     m_Player = player;
+    if (!player || !player->CanBeginVictory(m_VictorySettings))
+    {
+        error = "assets/settings/victory.json.animation: the player cannot play this animation.";
+        return false;
+    }
     ObjectManager& objects = game.GetObjectManager();
     CollisionSystem& collision = game.GetCollisionSystem();
     m_Definition = {};
@@ -66,6 +78,13 @@ const StageAreaDefinition* GameScene::GetCurrentArea() const
 void GameScene::Update(Game& game, float deltaTime)
 {
     (void)deltaTime;
+    if (!IsGameplayActive()) return;
+    for (const SceneObjectDefinition& definition : GetDefinition().Objects)
+    {
+        if (definition.Type != SceneObjectType::Goal || !m_DefinitionApplier) continue;
+        const auto goal = std::dynamic_pointer_cast<GoalObject>(m_DefinitionApplier->FindObject(definition.Id));
+        if (goal && goal->IsPlayerTouching()) { BeginVictory(); return; }
+    }
 #if defined(_DEBUG)
     if (m_DefinitionApplier && m_AppliedSettingsRevision != m_DefinitionApplier->GetSettingsRevision())
     {
@@ -88,12 +107,14 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     const std::shared_ptr<PlayableCharacterBase> player = game.GetSceneDefinitionApplier().GetPlayer();
     if (!player || !player->IsActive()) return;
     GameUIState state;
+    state.ShowVictory = !IsGameplayActive();
+    state.ShowVictoryConfirm = m_Progress == Progress::WaitingForConfirm;
     state.Health = player->GetHealth();
     state.MaxHealth = player->GetMaxHealth();
     if (player->IsAlive())
     {
-        state.LockOnPosition = player->GetLockOnTargetPosition();
-        if (!game.IsPaused()) player->GetActionHints(m_ActionHints);
+        if (IsGameplayActive()) state.LockOnPosition = player->GetLockOnTargetPosition();
+        if (IsGameplayActive() && !game.IsPaused()) player->GetActionHints(m_ActionHints);
     }
     state.ActionHints = m_ActionHints;
     m_UIManager.Draw(renderer, camera, input, state);
@@ -127,4 +148,47 @@ bool GameScene::PreloadResources(const std::atomic_bool& cancelled, std::string&
         m_LoadFromFile = false;
     }
     return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error);
+}
+
+void GameScene::BeginVictory()
+{
+    if (!IsGameplayActive()) return;
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+    if (!player || !player->IsAlive() || !player->CanBeginVictory(m_VictorySettings) || !cameras) return;
+    if (!cameras->BeginVictory(player->GetTransform().GetWorldMatrix(), m_VictorySettings.Camera) || !player->BeginVictory(m_VictorySettings))
+    {
+        OutputDebugStringA("Victory presentation could not be started.\n");
+        return;
+    }
+    m_Progress = Progress::Victory;
+    const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
+    if (sounds)
+    {
+        sounds->SetBgmDucking(m_VictorySettings.BgmDucking);
+        if (!sounds->Play(m_VictorySettings.Sound)) OutputDebugStringA("Victory sound could not be played.\n");
+    }
+}
+
+void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
+{
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    if (!player || IsGameplayActive()) return;
+    player->UpdateVictory(realDeltaTime);
+    if (m_Progress == Progress::Victory)
+    {
+        const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+        const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
+        if (player->IsVictoryFinished() && cameras && cameras->IsVictoryFinished() && (!sounds || sounds->IsFinished(m_VictorySettings.Sound)))
+            m_Progress = Progress::WaitingForConfirm;
+        // 切り替わったフレームの確認入力では演出を閉じない。
+        return;
+    }
+    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+    if (input && input->IsPressed(InputAction::MenuConfirm))
+    {
+        const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance();
+        if (scenes) scenes->ChangeScene(SceneName::RESULT);
+    }
+    (void)game;
 }

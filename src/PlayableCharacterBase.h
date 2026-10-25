@@ -6,6 +6,7 @@
 #include "ActionHint.h"
 
 class Camera;
+struct VictorySettings;
 
 // プレイヤーが操作するキャラクターの抽象基底。
 // 入力に対する行動と外見は、具体的なキャラクターが実装する。
@@ -32,6 +33,11 @@ public:
     // UI へは操作の値だけを渡し、具体キャラクターの型を公開しない。
     // 呼び出し側の配列を再利用して毎フレームの確保を避ける。outHints は毎回作り直す。
     virtual void GetActionHints(std::vector<ActionHint>& outHints) const { outHints.clear(); }
+    // 場面の演出入口。通常の入力・戦闘更新とは分けて呼ぶ。
+    virtual bool CanBeginVictory(const VictorySettings& settings) const { (void)settings; return false; }
+    virtual bool BeginVictory(const VictorySettings& settings) { (void)settings; return false; }
+    virtual void UpdateVictory(float deltaTime) { (void)deltaTime; }
+    virtual bool IsVictoryFinished() const { return true; }
     DirectX::SimpleMath::Vector3 GetMoveDirection() const;
     DirectX::SimpleMath::Vector3 GetLocomotionMoveDirection(
         const DirectX::SimpleMath::Vector3& inputDirection) const;

@@ -9,7 +9,7 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health"}, true, path);
+        JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory"}, true, path);
         JsonData::RequireFormatVersion(document, 1, path);
         GameUISettings settings;
         const auto readNumber = [](const nlohmann::json& object, const char* key, float& value, const std::string& context, bool positive)
@@ -49,6 +49,19 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
         readColor(health, "shadowColor", settings.Health.ShadowColor, healthPath);
         if (settings.Health.Left >= settings.ReferenceWidth || settings.Health.Top + settings.Health.FontSize > settings.ReferenceHeight)
             JsonData::Fail(healthPath, "left, top and fontSize must fit the reference resolution.");
+        const std::string victoryPath = path + ".victory";
+        const nlohmann::json& victory = JsonData::Object(document, "victory", path);
+        JsonData::CheckKeys(victory, {"text", "confirmText", "fontSize", "topRatio", "confirmFontSize", "confirmTopRatio", "color"}, true, victoryPath);
+        JsonData::Read(victory, "text", settings.Victory.Text, victoryPath);
+        JsonData::Read(victory, "confirmText", settings.Victory.ConfirmText, victoryPath);
+        if (settings.Victory.Text.empty() || settings.Victory.ConfirmText.empty()) JsonData::Fail(victoryPath, "text and confirmText must not be empty.");
+        readNumber(victory, "fontSize", settings.Victory.FontSize, victoryPath, true);
+        readNumber(victory, "topRatio", settings.Victory.TopRatio, victoryPath, false);
+        readNumber(victory, "confirmFontSize", settings.Victory.ConfirmFontSize, victoryPath, true);
+        readNumber(victory, "confirmTopRatio", settings.Victory.ConfirmTopRatio, victoryPath, false);
+        readColor(victory, "color", settings.Victory.Color, victoryPath);
+        if (settings.Victory.TopRatio > 1.0f || settings.Victory.ConfirmTopRatio > 1.0f)
+            JsonData::Fail(victoryPath, "topRatio and confirmTopRatio must be 0 to 1.");
         outSettings = settings;
         error.clear();
         return true;

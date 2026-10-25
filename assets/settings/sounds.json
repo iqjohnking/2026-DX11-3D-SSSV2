@@ -102,6 +102,16 @@
             "volume": 1,
             "minSpeed": 0.7,
             "maxSpeed": 1.2
+        },
+        "Victory": {
+            "files": [
+                "assets/sound/victory.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.7,
+            "minSpeed": 1,
+            "maxSpeed": 1
         }
     }
 }

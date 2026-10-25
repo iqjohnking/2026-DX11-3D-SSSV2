@@ -242,19 +242,21 @@ void Game::Update(float realDeltaTime)
         if (!m_SceneManager->GetLoadError().empty() && m_InputActions->IsPressed(InputAction::Pause))
             m_SceneManager->ChangeScene(SceneName::TITLE);
     }
+    SceneBase* scene = m_SceneManager->GetCurrentScene();
+    const bool gameplayActive = !scene || scene->IsGameplayActive();
 #if defined(_DEBUG)
-    if (!loading && m_InputActions->IsPressed(InputAction::NextScene))
+    if (!loading && gameplayActive && m_InputActions->IsPressed(InputAction::NextScene))
     {
         m_SceneManager->ChangeToNextScene();
     }
 
     // 編集操作は物件の走査前に反映する。遊びの位置は編集稿へ書き戻さない。
-    if (!loading) m_SceneEditor.Update(*this);
+    if (!loading && gameplayActive) m_SceneEditor.Update(*this);
 
 #endif
 
     // 開閉のフレームも世界を進めず、メニュー操作をゲームへ漏らさない。
-    const bool pauseFrame = loading || sceneChanged || UpdatePauseMenu();
+    const bool pauseFrame = loading || sceneChanged || (gameplayActive && UpdatePauseMenu());
     if (!pauseFrame)
     {
         // 同じフレーム内の全ゲーム更新に同じ倍率を使う。実時間は UI と相機へ渡す。
@@ -262,36 +264,44 @@ void Game::Update(float realDeltaTime)
         // 更新を始める前に、追加待ちの物件を世界へ反映する。
         m_ObjectManager->ApplyPendingObjects();
 
-        SceneBase* scene = m_SceneManager->GetCurrentScene();
-
 #if defined(_DEBUG)
         // F1 の切替を先に適用し、同じフレームの区画判定と操作可否を揃える。
-        m_CameraManager->HandleInput();
+        if (gameplayActive) m_CameraManager->HandleInput();
 #endif
         if (const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer();
             player && player->IsActive() && m_ObjectManager->FindObject(player->GetId()) == player.get())
         {
+            if (!gameplayActive) player->SetInputEnabled(false);
 #if defined(_DEBUG)
-            player->SetInputEnabled(m_CameraManager->IsGameplayCameraActive());
+            else player->SetInputEnabled(m_CameraManager->IsGameplayCameraActive());
 #endif
             player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
                 m_CameraManager->GetGameplayMovementYaw());
         }
         if (scene)
         {
-            scene->Update(*this, gameDeltaTime);
+            scene->Update(*this, gameplayActive ? gameDeltaTime : realDeltaTime);
         }
 
-        // 全物件を更新してから衝突を通知し、最後に削除待ちの物件を解放する。
-        m_CollisionSystem->BeginFrame();
-        m_ObjectManager->Update(gameDeltaTime, realDeltaTime);
-        // 弾も移動区間を提出してから、全物件の接触をまとめて判定する。
-        m_BulletManager->Update(gameDeltaTime);
-        m_CollisionSystem->Update();
-        m_ObjectManager->EndFrame();
-        m_BulletManager->EndFrame();
+        if (!scene || scene->IsGameplayActive())
+        {
+            // 全物件を更新してから衝突を通知し、最後に削除待ちの物件を解放する。
+            m_CollisionSystem->BeginFrame();
+            m_ObjectManager->Update(gameDeltaTime, realDeltaTime);
+            // 弾も移動区間を提出してから、全物件の接触をまとめて判定する。
+            m_BulletManager->Update(gameDeltaTime);
+            m_CollisionSystem->Update();
+            m_ObjectManager->EndFrame();
+            m_BulletManager->EndFrame();
 
-        m_ParticleManager->Update(gameDeltaTime);
+            m_ParticleManager->Update(gameDeltaTime);
+
+        }
+        else
+        {
+            scene->UpdatePresentation(*this, realDeltaTime);
+            m_ParticleManager->Update(realDeltaTime);
+        }
 
         // 移動後の物件を追従するため、相機の位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
@@ -427,7 +437,7 @@ HRESULT Game::Draw()
     }
 
 #if defined(_DEBUG)
-    if (!loading)
+    if (!loading && (!scene || scene->IsGameplayActive()))
     {
         m_DebugManager->DrawContent(
             m_Renderer->GetWidth(),
@@ -519,7 +529,7 @@ bool Game::IsMouseLookActive() const
 #if defined(_DEBUG)
     if (m_DebugManager->IsVisible()) return false;
 #endif
-    return scene && m_CameraManager->UsesMouseLook();
+    return scene && scene->IsGameplayActive() && m_CameraManager->UsesMouseLook();
 }
 
 

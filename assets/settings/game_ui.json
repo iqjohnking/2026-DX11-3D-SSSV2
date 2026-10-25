@@ -14,5 +14,19 @@
         "shadowOffset": 2.0,
         "color": [1.0, 1.0, 1.0, 1.0],
         "shadowColor": [0.0, 0.0, 0.0, 0.9]
+    },
+    "victory": {
+        "text": "STAGE CLEAR",
+        "confirmText": "Enter / A：前往結果畫面",
+        "fontSize": 64.0,
+        "topRatio": 0.16,
+        "confirmFontSize": 28.0,
+        "confirmTopRatio": 0.78,
+        "color": [
+            1.0,
+            0.85,
+            0.2,
+            1.0
+        ]
     }
 }

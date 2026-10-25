@@ -47,6 +47,8 @@ public:
     bool ValidateActionEvents(const LucianActionSettingsSet& actions, std::string& error) const;
     void RefreshPlaybackSettings();
     void Update(float deltaTime);
+    bool HasVictoryAnimation(const std::string& name) const;
+    bool PlayVictory(const std::string& name, float blendSeconds, float speed);
     // RunTurn180 の水平移動・旋回を一度だけ消費する。
     RootMotionDelta ConsumeRootMotionDelta();
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
@@ -131,6 +133,7 @@ private:
     const LucianAnimationDefinitionSet* m_AnimationDefinitions = nullptr;
     const PlaybackTable* m_Playbacks = nullptr;
     Animator m_Animator;
+    std::optional<float> m_VictorySpeed;
     // 先行表示が必要な間だけ CPU 姿勢を別再生する。資源は元 Animator と共有する。
     std::optional<Animator> m_DisplayAnimator;
     State m_DisplayState = State::Idle;

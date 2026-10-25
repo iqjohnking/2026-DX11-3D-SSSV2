@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <string>
 #include <SimpleMath.h>
 
 struct LockOnUISettings
@@ -19,6 +20,17 @@ struct HealthUISettings
     DirectX::SimpleMath::Color ShadowColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
+struct VictoryUISettings
+{
+    std::string Text;
+    std::string ConfirmText;
+    float FontSize = 0.0f;
+    float TopRatio = 0.0f;
+    float ConfirmFontSize = 0.0f;
+    float ConfirmTopRatio = 0.0f;
+    DirectX::SimpleMath::Color Color{0.0f, 0.0f, 0.0f, 0.0f};
+};
+
 // 共通の基準解像度と、各 HUD の外観。調整値の正本は JSON とする。
 struct GameUISettings
 {
@@ -26,4 +38,5 @@ struct GameUISettings
     float ReferenceHeight = 0.0f;
     LockOnUISettings LockOn;
     HealthUISettings Health;
+    VictoryUISettings Victory;
 };

@@ -10,6 +10,7 @@
 class ObjectManager;
 class CollisionSystem;
 class PlayableCharacterBase;
+struct VictoryCameraSettings;
 
 // 相機と制御を所有し、Game が入力処理と更新の順序を決める。
 class CameraManager final
@@ -25,7 +26,7 @@ public:
     Camera* GetCurrentCamera() { return &m_Camera; }
     const Camera* GetCurrentCamera() const { return &m_Camera; }
     CameraControllerBase* GetCameraController() const { return m_CameraController.get(); }
-    bool UsesMouseLook() const { return m_Objects && !m_FreeCameraMode; }
+    bool UsesMouseLook() const { return IsGameplayCameraActive(); }
     // 描画用 LookAt の補正を含まない、Arm の水平角度を移動へ渡す。
     std::optional<float> GetGameplayMovementYaw() const;
     // 相機・追従先・各モードの設定を初期状態に戻す。
@@ -39,7 +40,10 @@ public:
     // F1 の視点切り替えを管理する。操作可否は Game が更新前に設定する。
     void HandleInput();
 #endif
-    bool IsGameplayCameraActive() const { return m_Objects && !m_FreeCameraMode; }
+    bool IsGameplayCameraActive() const { return m_Objects && !m_FreeCameraMode && !IsVictoryCameraActive(); }
+    bool BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings);
+    bool IsVictoryCameraActive() const;
+    bool IsVictoryFinished() const;
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     // 現在の制御に従って相機の視点を更新する。
     void Update(float deltaTime);

@@ -13,6 +13,7 @@
 #include "ObjectManager.h"
 #include "LucianDataLoader.h"
 #include "LucianRenderingSettings.h"
+#include "VictorySettings.h"
 #include "ParticleEffectPresets.h"
 #include "ParticleManager.h"
 #include <algorithm>
@@ -935,4 +936,39 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
             if (event.Name.starts_with("Effect:") && !ParticleEffectPresets::Preload(event.Name.substr(7), cancelled, error)) return false;
     }
     return LucianSword::PreloadResources(cancelled, error) && LucianDrone::PreloadResources(cancelled, error);
+}
+
+bool LucianCharacter::CanBeginVictory(const VictorySettings& settings) const
+{
+    return m_Animation.HasVictoryAnimation(settings.Animation);
+}
+
+bool LucianCharacter::BeginVictory(const VictorySettings& settings)
+{
+    if (!IsAlive() || !m_Animation.PlayVictory(settings.Animation, settings.AnimationBlendSeconds, settings.AnimationSpeed)) return false;
+    m_ActionController.Cancel();
+    StopPhaseEffects();
+    m_Drone.StopFiring();
+    m_LockOnTargetId = 0;
+    m_JustEvadeMessageRemaining = 0.0f;
+    m_MeleeHitObjects.clear();
+    SetInputEnabled(false);
+    SetGameplayCamera(nullptr);
+    UpdateSwordCollider();
+    return true;
+}
+
+void LucianCharacter::UpdateVictory(float deltaTime)
+{
+    if (!std::isfinite(deltaTime) || deltaTime < 0.0f || !IsAlive()) return;
+    const StageCollisionData stage = m_Collision.CollectStageCollision();
+    // 空中で触れても地形には着地させる。戦闘入力・攻撃イベント・射撃は更新しない。
+    GetMovement().Update(GetTransform(), stage, Vector3::Zero, false, deltaTime);
+    m_Animation.Update(deltaTime);
+    m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stage);
+    UpdateSkirtCloth(deltaTime);
+    UpdateWeapons(deltaTime);
+    if (Collider* body = FindCollider(m_BodyColliderId)) body->capsule = GetMovement().GetCapsule();
+    UpdateSwordCollider();
+    UpdateCombatColliders();
 }

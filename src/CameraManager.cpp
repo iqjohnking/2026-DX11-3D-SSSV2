@@ -1,5 +1,6 @@
 ﻿#include "CameraManager.h"
 #include "GameplayCameraController.h"
+#include "VictoryCameraController.h"
 
 #include <Windows.h>
 #include <utility>
@@ -95,7 +96,7 @@ bool CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
 #if defined(_DEBUG)
 void CameraManager::HandleInput()
 {
-    if (!m_Objects) return;
+    if (!m_Objects || IsVictoryCameraActive()) return;
     if (InputActions::GetInstance()->IsPressed(InputAction::ToggleCameraMode))
     {
         m_FreeCameraMode = !m_FreeCameraMode;
@@ -139,4 +140,25 @@ void CameraManager::EndPhotoMode()
     if (!m_SavedPhotoCamera) return;
     m_Camera = *m_SavedPhotoCamera;
     m_SavedPhotoCamera.reset();
+}
+
+bool CameraManager::BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings)
+{
+    auto controller = std::make_unique<VictoryCameraController>();
+    if (!controller->Initialize(m_Camera, playerWorld, settings)) return false;
+    EndPhotoMode();
+    m_CameraController = std::move(controller);
+    m_FreeCameraMode = false;
+    return true;
+}
+
+bool CameraManager::IsVictoryCameraActive() const
+{
+    return dynamic_cast<const VictoryCameraController*>(m_CameraController.get()) != nullptr;
+}
+
+bool CameraManager::IsVictoryFinished() const
+{
+    const auto* controller = dynamic_cast<const VictoryCameraController*>(m_CameraController.get());
+    return controller && controller->IsFinished();
 }

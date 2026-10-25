@@ -105,6 +105,7 @@ namespace
         case SceneObjectType::Lucian: return "Player";
         case SceneObjectType::EnemyRobot: return "Enemy Robot (Melee)";
         case SceneObjectType::EnemyRobotRanged: return "Enemy Robot (Ranged)";
+        case SceneObjectType::Goal: return "Goal";
         }
         return "Unknown";
     }
@@ -245,11 +246,11 @@ namespace
         Item(editor, Kind::Stage, {}, "Stage settings");
         Item(editor, Kind::Rendering, {}, "Global rendering settings");
         static int objectType = 0;
-        ImGui::Combo("New type", &objectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0");
+        ImGui::Combo("New type", &objectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0");
         std::string error;
         if (ImGui::Button("Add object"))
         {
-            // 一覧は Lucian を飛ばすため、敵の項目は種類の値を一つずらす。
+            // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
             const SceneObjectType type = (objectType >= 4) ? static_cast<SceneObjectType>(objectType + 1) : static_cast<SceneObjectType>(objectType);
             editor.AddObject(type, error);
             editor.SetMessage(error);
@@ -333,6 +334,7 @@ namespace
             break;
         }
         case SceneObjectType::StagePlatform:
+        case SceneObjectType::Goal:
             changed |= ImGui::DragFloat3("Width / height / depth", &object.Size.x, 0.05f, 0.01f, 10000.0f);
             break;
         case SceneObjectType::StageCylinder:

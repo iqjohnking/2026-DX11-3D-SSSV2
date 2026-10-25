@@ -86,6 +86,10 @@ public:
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
     void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
+    bool CanBeginVictory(const VictorySettings& settings) const override;
+    bool BeginVictory(const VictorySettings& settings) override;
+    void UpdateVictory(float deltaTime) override;
+    bool IsVictoryFinished() const override { return m_Animation.HasFinished(); }
     void Draw() override;
     void DrawShadow() override;
     bool CastsShadow() const override { return IsAlive(); }

@@ -5,6 +5,7 @@
 #include <cmath>
 #include "GameUISettingsLoader.h"
 #include "Renderer.h"
+#include "TextRenderer.h"
 
 bool GameUIManager::Initialize(std::string& error)
 {
@@ -13,6 +14,7 @@ bool GameUIManager::Initialize(std::string& error)
     GameUISettings settings;
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error)) return false;
     m_HealthUI.Initialize(settings.Health);
+    m_VictorySettings = settings.Victory;
     m_ReferenceSize = {settings.ReferenceWidth, settings.ReferenceHeight};
     return true;
 }
@@ -22,6 +24,25 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputAc
     if (m_ReferenceSize.x <= 0.0f || m_ReferenceSize.y <= 0.0f) return;
     const float scale = std::min(static_cast<float>(renderer.GetWidth()) / m_ReferenceSize.x, static_cast<float>(renderer.GetHeight()) / m_ReferenceSize.y);
     if (!std::isfinite(scale) || scale <= 0.0f) return;
+    if (state.ShowVictory)
+    {
+        TextRenderer* text = renderer.GetTextRenderer();
+        if (!text) return;
+        TextStyle style;
+        style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
+        style.Weight = DWRITE_FONT_WEIGHT_BOLD;
+        style.Size = m_VictorySettings.FontSize * scale;
+        style.Color = {m_VictorySettings.Color.x, m_VictorySettings.Color.y, m_VictorySettings.Color.z, m_VictorySettings.Color.w};
+        if (SUCCEEDED(text->SetFont(style)))
+            text->DrawStringUtf8(m_VictorySettings.Text, {0.0f, renderer.GetHeight() * m_VictorySettings.TopRatio}, true);
+        if (state.ShowVictoryConfirm)
+        {
+            style.Size = m_VictorySettings.ConfirmFontSize * scale;
+            if (SUCCEEDED(text->SetFont(style)))
+                text->DrawStringUtf8(m_VictorySettings.ConfirmText, {0.0f, renderer.GetHeight() * m_VictorySettings.ConfirmTopRatio}, true);
+        }
+        return;
+    }
     if (state.LockOnPosition) m_LockOnUI.Draw(renderer, camera, *state.LockOnPosition, scale);
     if (!m_HealthUI.Draw(renderer, state.Health, state.MaxHealth, scale) && !m_HealthFailureReported)
     {

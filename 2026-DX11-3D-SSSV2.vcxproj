@@ -880,4 +880,13 @@
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\VictorySettings.h" />
+    <ClInclude Include="src\VictorySettingsLoader.h" />
+    <ClCompile Include="src\VictorySettingsLoader.cpp" />
+    <ClInclude Include="src\GoalObject.h" />
+    <ClCompile Include="src\GoalObject.cpp" />
+    <ClInclude Include="src\VictoryCameraController.h" />
+    <ClCompile Include="src\VictoryCameraController.cpp" />
+  </ItemGroup>
 </Project>

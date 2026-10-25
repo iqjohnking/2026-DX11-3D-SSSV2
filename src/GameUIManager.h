@@ -14,6 +14,8 @@ class Camera;
 // Draw の間だけ有効な表示値。ActionHints は呼び出し側の配列を借用する。
 struct GameUIState
 {
+    bool ShowVictory = false;
+    bool ShowVictoryConfirm = false;
     int Health = 0;
     int MaxHealth = 0;
     std::optional<DirectX::SimpleMath::Vector3> LockOnPosition;
@@ -31,6 +33,7 @@ private:
     ActionHintsUI m_ActionHintsUI;
     LockOnUI m_LockOnUI;
     HealthUI m_HealthUI;
+    VictoryUISettings m_VictorySettings;
     DirectX::SimpleMath::Vector2 m_ReferenceSize{0.0f, 0.0f};
     bool m_ActionHintsFailureReported = false;
     bool m_HealthFailureReported = false;

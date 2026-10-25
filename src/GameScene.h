@@ -3,6 +3,7 @@
 #include "SceneBase.h"
 #include "StageAreaController.h"
 #include "GameUIManager.h"
+#include "VictorySettings.h"
 #include <memory>
 #include <vector>
 
@@ -23,12 +24,18 @@ public:
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
     // プレイヤーの現在位置から、Area の操作・カメラ・光源設定を更新する。
     void Update(Game& game, float deltaTime) override;
+    bool IsGameplayActive() const override { return m_Progress == Progress::Playing; }
+    void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
     const StageAreaDefinition* GetCurrentArea() const;
     const SceneDefinition& GetDefinition() const;
     const std::string& GetSourcePath() const { return m_SourcePath; }
 
 private:
+    enum class Progress { Playing, Victory, WaitingForConfirm };
+    Progress m_Progress = Progress::Playing;
+    VictorySettings m_VictorySettings;
+    void BeginVictory();
     SceneDefinition m_Definition;
     std::string m_SourcePath = "assets/stage/v2_test.json";
     bool m_LoadFromFile = true;

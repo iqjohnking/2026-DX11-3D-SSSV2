@@ -1607,4 +1607,13 @@
     <None Include="assets\texture\loadingMovie\loading_atlas.dds"><Filter>assets</Filter></None>
     <FxCompile Include="shader\SpriteMaskPS.hlsl"><Filter>shader</Filter></FxCompile>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\VictorySettings.h"><Filter>src\Scene\Definition</Filter></ClInclude>
+    <ClInclude Include="src\VictorySettingsLoader.h"><Filter>src\Scene\Definition</Filter></ClInclude>
+    <ClCompile Include="src\VictorySettingsLoader.cpp"><Filter>src\Scene\Definition</Filter></ClCompile>
+    <ClInclude Include="src\GoalObject.h"><Filter>src\Object</Filter></ClInclude>
+    <ClCompile Include="src\GoalObject.cpp"><Filter>src\Object</Filter></ClCompile>
+    <ClInclude Include="src\VictoryCameraController.h"><Filter>src\Camera</Filter></ClInclude>
+    <ClCompile Include="src\VictoryCameraController.cpp"><Filter>src\Camera</Filter></ClCompile>
+  </ItemGroup>
 </Project>

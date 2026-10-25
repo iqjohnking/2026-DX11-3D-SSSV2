@@ -25,6 +25,8 @@ public:
     // 派生 Scene は自身の配置を読み込む。光源は関卡配置の profile が正式な設定元。
     virtual bool Initialize(Game& game, std::string& error);
     virtual void Update(Game& game, float deltaTime);
+    virtual bool IsGameplayActive() const { return true; }
+    virtual void UpdatePresentation(Game& game, float realDeltaTime) { (void)game; (void)realDeltaTime; }
     // Game が後処理後の UI 描画段階で呼ぶ。文字は既存の文字パスへ提出する。
     virtual void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) { (void)game; (void)renderer; (void)camera; (void)input; }
     // 重い素材だけを先に読む。世界の物件や相機は Initialize で作る。

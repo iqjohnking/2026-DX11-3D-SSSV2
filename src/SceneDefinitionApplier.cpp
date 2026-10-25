@@ -12,6 +12,7 @@
 #include "LucianCharacter.h"
 #include "EnemyRobotMelee.h"
 #include "EnemyRobotRanged.h"
+#include "GoalObject.h"
 #include "PlayerGroundIndicator.h"
 #include "RenderingSettingsLoader.h"
 #include "SceneName.h"
@@ -24,6 +25,7 @@ namespace
     // 配置の外観設定を適用するため、対応する物件の外観を取得する。
     ModelAppearance* Appearance(ObjectBase& object)
     {
+        if (auto* goal = dynamic_cast<GoalObject*>(&object)) return &goal->GetModelAppearance();
         if (auto* terrain = dynamic_cast<StageTerrainBase*>(&object)) return &terrain->GetModelAppearance();
         if (auto* player = dynamic_cast<LucianCharacter*>(&object)) return &player->GetModelAppearance();
         if (auto* enemy = dynamic_cast<EnemyRobotBase*>(&object)) return &enemy->GetModelAppearance();
@@ -58,6 +60,7 @@ namespace
 
     bool ResizeObject(ObjectBase& object, const SceneObjectDefinition& definition, std::string& error)
     {
+        if (auto* goal = dynamic_cast<GoalObject*>(&object)) return goal->SetSize(definition.Size, error);
         if (auto* ground = dynamic_cast<StageGround*>(&object)) return ground->SetSize(definition.Size.x, definition.Size.z, error);
         if (auto* platform = dynamic_cast<StagePlatform*>(&object)) return platform->SetSize(definition.Size, error);
         if (auto* ramp = dynamic_cast<StageRamp*>(&object)) return ramp->SetSize(definition.Size.x, definition.Size.y,
@@ -115,6 +118,14 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
             definition.BottomLength, definition.TopLength, definition.TopPosition);
         break;
     case SceneObjectType::StageCylinder: terrain = std::make_shared<StageCylinder>(definition.Radius, definition.Size.y); break;
+    case SceneObjectType::Goal:
+    {
+        auto goal = std::make_shared<GoalObject>(definition.Size, GetPlayer());
+        goal->SetTransform(definition.InitialTransform);
+        if (!goal->Initialize(error)) return false;
+        object = goal;
+        break;
+    }
     case SceneObjectType::Lucian:
     {
         auto player = std::make_shared<LucianCharacter>(objects, collision);
@@ -176,14 +187,14 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
         OutputDebugStringA((outlineMessage + "\n").c_str());
     }
     // 接地の依存順を守り、追加時も同じ生成関数を使う。
-    enum class BuildPhase { Terrain, Player, Enemy };
-    for (BuildPhase phase : {BuildPhase::Terrain, BuildPhase::Player, BuildPhase::Enemy})
+    enum class BuildPhase { Terrain, Player, Actors };
+    for (BuildPhase phase : {BuildPhase::Terrain, BuildPhase::Player, BuildPhase::Actors})
     {
         for (const SceneObjectDefinition& object : definition.Objects)
         {
-            const bool enemy = object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged;
+            const bool afterPlayer = object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged || object.Type == SceneObjectType::Goal;
             const BuildPhase objectPhase = (object.Type == SceneObjectType::Lucian) ? BuildPhase::Player :
-                (enemy ? BuildPhase::Enemy : BuildPhase::Terrain);
+                (afterPlayer ? BuildPhase::Actors : BuildPhase::Terrain);
             if (objectPhase != phase) continue;
             if (!CreateObject(game, object, error)) { error = object.Id + ": " + error; return false; }
         }

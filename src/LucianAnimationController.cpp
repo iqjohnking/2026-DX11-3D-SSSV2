@@ -35,6 +35,16 @@ namespace
         return rig;
     }
 
+    std::optional<State> FindStateName(const std::string& name)
+    {
+        for (std::size_t index = 0; index < LucianAnimationController::kStateCount; ++index)
+        {
+            const auto state = static_cast<State>(index);
+            if (name == LucianAnimationController::GetStateName(state)) return state;
+        }
+        return std::nullopt;
+    }
+
     bool IsValid(State state)
     {
         return static_cast<std::size_t>(state) < LucianAnimationController::kStateCount;
@@ -140,7 +150,7 @@ void LucianAnimationController::Update(float deltaTime)
     }
 #endif
     using namespace DirectX::SimpleMath;
-    const bool usesRootMotion = m_State == State::RunTurn180 && m_RootMotionNodeIndex >= 0;
+    const bool usesRootMotion = !m_VictorySpeed && m_State == State::RunTurn180 && m_RootMotionNodeIndex >= 0;
     if (usesRootMotion && !m_RootMotionInitialized)
     {
         const Matrix root = m_Animator.GetNodeModelMatrix(m_RootMotionNodeIndex);
@@ -263,9 +273,9 @@ void LucianAnimationController::ApplyFootIK(
 void LucianAnimationController::RefreshPlaybackSettings()
 {
     if (!m_AnimationDefinitions) return;
-    m_Animator.SetPlaybackSettings(GetLooping(m_State), GetPlaybackSpeed(m_State));
+    m_Animator.SetPlaybackSettings(m_VictorySpeed ? false : GetLooping(m_State), m_VictorySpeed.value_or(GetPlaybackSpeed(m_State)));
     const LucianPlaybackSettings* playback = FindPlayback(m_State);
-    m_Animator.SetHoldNormalizedTime(playback ? playback->HoldNormalizedTime : 1.0f);
+    m_Animator.SetHoldNormalizedTime(m_VictorySpeed ? 1.0f : (playback ? playback->HoldNormalizedTime : 1.0f));
     if (m_DisplayAnimator)
     {
         m_DisplayAnimator->SetPlaybackSettings(GetLooping(m_DisplayState), GetPlaybackSpeed(m_DisplayState));
@@ -389,6 +399,7 @@ bool LucianAnimationController::TryStartPreviewTransition()
 bool LucianAnimationController::BeginTransition(State state, const AnimationTransitionSettings& settings)
 {
     if (!m_AnimationDefinitions) return false;
+    m_VictorySpeed.reset();
     const State source = GetDisplayState();
     const LucianAnimationDefinition* sourceDefinition = m_AnimationDefinitions->Find(source);
     const LucianAnimationDefinition* currentDefinition = m_AnimationDefinitions->Find(m_State);
@@ -446,6 +457,7 @@ bool LucianAnimationController::IsAtHoldTime() const
 
 bool LucianAnimationController::PlayStateImmediately(State state, float startNormalizedTime)
 {
+    m_VictorySpeed.reset();
     const LucianPlaybackSettings* playback = FindPlayback(state);
     if (!m_AnimationDefinitions || !playback || !HasState(state)) return false;
     CancelPreviewTransition();
@@ -559,5 +571,29 @@ bool LucianAnimationController::ValidateActionEvents(const LucianActionSettingsS
             }
         }
     }
+    return true;
+}
+
+bool LucianAnimationController::HasVictoryAnimation(const std::string& name) const
+{
+    const std::optional<State> state = FindStateName(name);
+    return state && HasState(*state);
+}
+
+bool LucianAnimationController::PlayVictory(const std::string& name, float blendSeconds, float speed)
+{
+    const std::optional<State> state = FindStateName(name);
+    if (!state || !HasState(*state) || !std::isfinite(blendSeconds) || blendSeconds < 0.0f || !std::isfinite(speed) || speed <= 0.0f) return false;
+    m_DisplayAnimator.reset();
+    CancelPreviewTransition();
+    ResetRootMotion();
+    m_State = *state;
+#if defined(_DEBUG)
+    m_Previewing = false;
+#endif
+    m_VictorySpeed = speed;
+    // 通常動作のループ設定は変えず、演出中の一回だけ最後まで再生する。
+    m_Animator.BlendTo(GetClip(*state), blendSeconds, true, Animator::BlendCurve::SmoothStep, false, speed, 0.0f);
+    m_Animator.SetHoldNormalizedTime(1.0f);
     return true;
 }

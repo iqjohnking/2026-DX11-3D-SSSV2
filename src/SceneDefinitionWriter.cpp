@@ -38,6 +38,7 @@ namespace
         case SceneObjectType::Lucian: return "Lucian";
         case SceneObjectType::EnemyRobot: return "EnemyRobot";
         case SceneObjectType::EnemyRobotRanged: return "EnemyRobotRanged";
+        case SceneObjectType::Goal: return "Goal";
         }
         throw std::runtime_error("Invalid V2 object type.");
     }
