@@ -90,6 +90,7 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     m_KeyboardAvailable = input.IsActive() && !captureKeyboard;
     m_MouseAvailable = input.IsActive() && !captureMouse;
     m_GamepadAvailable = false;
+    m_PreviousRightStickX = 0.0f;
     // フォーカス喪失は通常の解放と区別し、全信号を消す。
     if (!input.IsActive())
         return;
@@ -129,6 +130,8 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     setButton(InputAction::PodRelease, AnyOf(leftMouse, rightMouse));
     setButton(InputAction::Interact, key('E'));
     setButton(InputAction::LockOn, key('Q'));
+    setButton(InputAction::LockTargetLookPrevious, key('J'));
+    setButton(InputAction::LockTargetLookNext, key('L'));
     setButton(InputAction::LockTargetPrevious, AllOf(key('Q'), key(VK_LEFT)));
     setButton(InputAction::LockTargetNext, AllOf(key('Q'), key(VK_RIGHT)));
     setButton(InputAction::PodProgram, key('1'));
@@ -188,6 +191,8 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
             ApplyDeadZone(gamepad.rightThumbstickY),
             0.0f);
         m_States[static_cast<std::size_t>(InputAction::PodAim)].GamepadValue = look.GamepadValue;
+        // 復帰・再接続時も InputManager と同じ比較基準を使う。
+        m_PreviousRightStickX = ApplyDeadZone(state.PreviousGamepad.rightThumbstickX);
         trigger = {gamepad.rightTrigger >= kTriggerThreshold,
             state.PreviousGamepad.rightTrigger >= kTriggerThreshold};
         break;
@@ -216,6 +221,17 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     setButton(InputAction::MenuResetItem, key('R'), pad(InputAPI::GameInputGamepadY));
     setButton(InputAction::MenuResetPage, key('T'), pad(InputAPI::GameInputGamepadX));
     setButton(InputAction::MenuToggleHud, key('H'), pad(InputAPI::GameInputGamepadY));
+}
+
+int InputActions::GetLockTargetSwitchDirection(float stickDeadZone) const
+{
+    if (IsPressed(InputAction::LockTargetLookPrevious)) return -1;
+    if (IsPressed(InputAction::LockTargetLookNext)) return 1;
+    if (!std::isfinite(stickDeadZone) || stickDeadZone <= 0.0f || stickDeadZone >= 1.0f) return 0;
+    const float current = GetValue(InputAction::PodAim).x;
+    if (current <= -stickDeadZone && m_PreviousRightStickX > -stickDeadZone) return -1;
+    if (current >= stickDeadZone && m_PreviousRightStickX < stickDeadZone) return 1;
+    return 0;
 }
 
 bool InputActions::IsDown(InputAction action) const
@@ -288,4 +304,5 @@ void InputActions::Shutdown()
 {
     m_States = {};
     m_KeyboardAvailable = m_MouseAvailable = m_GamepadAvailable = false;
+    m_PreviousRightStickX = 0.0f;
 }

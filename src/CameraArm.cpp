@@ -45,10 +45,13 @@ void CameraArm::Update(
     float pitch,
     const CollisionSystem& collision,
     float deltaTime,
-    bool snap)
+    bool snap,
+    std::optional<float> armLength)
 {
+    const float desiredLength = armLength.value_or(m_Settings.ArmLength);
     if (!IsFinite(targetPosition) || !std::isfinite(yaw) || !std::isfinite(pitch) ||
-        !std::isfinite(deltaTime) || deltaTime < 0.0f)
+        !std::isfinite(deltaTime) || deltaTime < 0.0f ||
+        !std::isfinite(desiredLength) || desiredLength <= 0.0f)
         return;
 
     const Vector3 desiredPivot = targetPosition + m_Settings.TargetOffset;
@@ -61,7 +64,7 @@ void CameraArm::Update(
     const Vector3 socketOffset = Vector3::TransformNormal(
         m_Settings.SocketOffset,
         Matrix::CreateRotationY(yaw));
-    m_DesiredPosition = desiredPivot + socketOffset - m_Forward * m_Settings.ArmLength;
+    m_DesiredPosition = desiredPivot + socketOffset - m_Forward * desiredLength;
     m_LaggedPosition = (reset) ? m_DesiredPosition : Vector3::Lerp(
         m_LaggedPosition,
         m_DesiredPosition,

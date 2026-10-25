@@ -460,7 +460,9 @@ namespace
 
         const std::string lockContext = context + ".lockOn";
         const Json& lockOn = JsonData::Object(document, "lockOn", context);
-        JsonData::CheckKeys(lockOn, {"acquireDistance", "releaseDistance", "lockLookSpeed", "unlockLookSpeed"},
+        JsonData::CheckKeys(lockOn, {"acquireDistance", "releaseDistance", "lockLookSpeed", "unlockLookSpeed",
+            "nearLookDistance", "farLookDistance", "armYawSpeed", "minArmLength", "maxArmLength",
+            "armDistanceScale", "armLengthSpeed", "switchStickDeadZone"},
             true, lockContext);
         JsonData::Read(lockOn, "acquireDistance", data.LockOn.AcquireDistance, lockContext);
         JsonData::Read(lockOn, "releaseDistance", data.LockOn.ReleaseDistance, lockContext);
@@ -474,6 +476,33 @@ namespace
             JsonData::Fail(lockContext + ".lockLookSpeed", "must be positive.");
         if (data.LockOn.UnlockLookSpeed <= 0.0f)
             JsonData::Fail(lockContext + ".unlockLookSpeed", "must be positive.");
+
+        JsonData::Read(lockOn, "switchStickDeadZone", data.LockOn.SwitchStickDeadZone, lockContext);
+        if (data.LockOn.SwitchStickDeadZone <= 0.0f || data.LockOn.SwitchStickDeadZone >= 1.0f)
+            JsonData::Fail(lockContext + ".switchStickDeadZone", "must be greater than 0 and less than 1.");
+
+        CameraLockFramingSettings& framing = data.LockOn.CameraFraming;
+        JsonData::Read(lockOn, "nearLookDistance", framing.NearLookDistance, lockContext);
+        JsonData::Read(lockOn, "farLookDistance", framing.FarLookDistance, lockContext);
+        JsonData::Read(lockOn, "armYawSpeed", framing.ArmYawSpeed, lockContext);
+        JsonData::Read(lockOn, "minArmLength", framing.MinArmLength, lockContext);
+        JsonData::Read(lockOn, "maxArmLength", framing.MaxArmLength, lockContext);
+        JsonData::Read(lockOn, "armDistanceScale", framing.ArmDistanceScale, lockContext);
+        JsonData::Read(lockOn, "armLengthSpeed", framing.ArmLengthSpeed, lockContext);
+        if (framing.NearLookDistance < 0.0f)
+            JsonData::Fail(lockContext + ".nearLookDistance", "must not be negative.");
+        if (framing.FarLookDistance <= framing.NearLookDistance)
+            JsonData::Fail(lockContext + ".farLookDistance", "must be greater than nearLookDistance.");
+        if (framing.ArmYawSpeed <= 0.0f)
+            JsonData::Fail(lockContext + ".armYawSpeed", "must be positive.");
+        if (framing.MinArmLength <= 0.0f)
+            JsonData::Fail(lockContext + ".minArmLength", "must be positive.");
+        if (framing.MaxArmLength < framing.MinArmLength)
+            JsonData::Fail(lockContext + ".maxArmLength", "must be at least minArmLength.");
+        if (framing.ArmDistanceScale < 0.0f)
+            JsonData::Fail(lockContext + ".armDistanceScale", "must not be negative.");
+        if (framing.ArmLengthSpeed <= 0.0f)
+            JsonData::Fail(lockContext + ".armLengthSpeed", "must be positive.");
 
         data.Actions = ReadActions(document, context);
         return data;

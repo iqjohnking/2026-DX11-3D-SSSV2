@@ -7,7 +7,7 @@
 #include "TextRenderer.h"
 #include "ShaderSlots.h"
 #include "InputActions.h"
-#include "CameraManager.h"
+#include "Camera.h"
 #include "DroneProjectile.h"
 #include "CollisionSystem.h"
 #include "ObjectManager.h"
@@ -417,8 +417,11 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     if (input->IsPressed(InputAction::PodFireToggle)) m_Drone.TryToggleContinuousFire();
     if (input->IsPressed(InputAction::PodProgram)) m_Drone.TryFireProgram(m_Objects);
     if (input->IsPressed(InputAction::Interact)) TryInteract();
-    if (input->IsPressed(InputAction::LockTargetPrevious)) TryChangeLockOnTarget(false);
-    else if (input->IsPressed(InputAction::LockTargetNext)) TryChangeLockOnTarget(true);
+    int switchDirection = 0;
+    if (GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D && GetLockOnTargetPosition())
+        switchDirection = input->GetLockTargetSwitchDirection(m_LockOnSettings.SwitchStickDeadZone);
+    if (input->IsPressed(InputAction::LockTargetPrevious) || switchDirection < 0) TryChangeLockOnTarget(false);
+    else if (input->IsPressed(InputAction::LockTargetNext) || switchDirection > 0) TryChangeLockOnTarget(true);
     else if (input->IsPressed(InputAction::LockOn)) TryToggleLockOn();
     UpdateSelfDestructInput(input->IsDown(InputAction::SelfDestruct), input->IsReleased(InputAction::SelfDestruct), deltaTime);
 }
@@ -450,9 +453,9 @@ std::optional<Vector3> LucianCharacter::GetLockOnTargetPosition() const
 
 std::uint64_t LucianCharacter::SelectLockOnTarget(int switchDirection) const
 {
-    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
-    if (!cameras || !cameras->IsGameplayCameraActive()) return 0;
-    const Camera& camera = cameras->GetCamera();
+    const Camera* gameplayCamera = GetGameplayCamera();
+    if (!gameplayCamera) return 0;
+    const Camera& camera = *gameplayCamera;
     Vector3 forward = camera.GetTarget() - camera.GetPosition();
     if (forward.LengthSquared() < 1.0e-6f) return 0;
     forward.Normalize();
@@ -736,8 +739,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
     const Transform& transform = GetTransform();
     const AreaMovementSettings& movement = GetMovement().GetAreaMovementSettings();
     const bool is2D = movement.Mode == AreaMovementMode::SideAxis || movement.Mode == AreaMovementMode::TopDown2D;
-    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
-    const Camera* camera = (cameras && cameras->IsGameplayCameraActive()) ? &cameras->GetCamera() : nullptr;
+    const Camera* camera = GetGameplayCamera();
     std::optional<Vector3> aimPosition = GetLockOnTargetPosition();
     std::optional<Segment> aimRay;
     Vector3 orbitDirection = Vector3::Zero;

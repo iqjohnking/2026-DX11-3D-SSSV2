@@ -1,21 +1,9 @@
 ﻿#pragma once
 
-#include <SimpleMath.h>
+#include "AreaSettings.h"
+#include <optional>
 
 class CollisionSystem;
-
-struct CameraArmSettings
-{
-    float ArmLength = 5.0f;
-    // 支点は追従対象からのワールド座標オフセット。
-    DirectX::SimpleMath::Vector3 TargetOffset{0.0f, 1.0f, 0.0f};
-    // 臂端は yaw 基準のローカル座標。上下はワールド Y を維持する。
-    DirectX::SimpleMath::Vector3 SocketOffset{0.0f, 1.0f, 0.0f};
-    float PositionLagSpeed = 8.0f;
-    bool CollisionEnabled = true;
-    float CollisionMargin = 0.15f;
-    float RecoverSpeed = 8.0f;
-};
 
 // Camera や追従対象を所有せず、臂端の位置だけを計算する。
 class CameraArm final
@@ -30,7 +18,9 @@ public:
         float pitch,
         const CollisionSystem& collision,
         float deltaTime,
-        bool snap = false);
+        bool snap = false,
+        // 実行中だけの長さ。Area の保存値は変更しない。
+        std::optional<float> armLength = std::nullopt);
 
     // 追従補間済みの支点。注視点もこの支点を基準にする。
     const DirectX::SimpleMath::Vector3& GetPivot() const { return m_Pivot; }

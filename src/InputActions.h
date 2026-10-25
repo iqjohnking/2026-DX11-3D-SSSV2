@@ -45,6 +45,9 @@ enum class InputAction
     LockOn,
     LockTargetPrevious,
     LockTargetNext,
+    // 通常の視点キーを、3D ロック中だけ対象切替として使う。
+    LockTargetLookPrevious,
+    LockTargetLookNext,
     PodProgram,
     CameraReset,
     MouseLookDelta,
@@ -84,6 +87,9 @@ public:
     bool IsDown(InputAction action) const;
     bool IsPressed(InputAction action) const;
     bool IsReleased(InputAction action) const;
+    // J/L の押下、または右スティックが閾値を越えたフレームだけ -1/1 を返す。
+    // マウスは含めない。3D ロック中に使うかどうかはキャラクターが決める。
+    int GetLockTargetSwitchDirection(float stickDeadZone) const;
     // 実際の割り当てから入力元を返す。未接続・ツール占有中の入力は含めない。outSources は毎回作り直す。
     void GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const;
     // CameraMove は右・上・前、CameraLook は右・上の方向量。
@@ -107,4 +113,5 @@ private:
     bool m_KeyboardAvailable = false;
     bool m_MouseAvailable = false;
     bool m_GamepadAvailable = false;
+    float m_PreviousRightStickX = 0.0f;
 };

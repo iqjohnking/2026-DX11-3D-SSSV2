@@ -3,11 +3,12 @@
 #include <memory>
 #include "CameraControllerBase.h"
 #include "AreaSettings.h"
+#include "CameraArm.h"
 #include "PlayerPreferences.h"
 
 class ObjectManager;
 class CollisionSystem;
-class ObjectBase;
+class PlayableCharacterBase;
 
 // 相機 Manager が所有する第三者視点。追従対象は弱参照で観察する。
 class GameplayCameraController final : public CameraControllerBase
@@ -16,7 +17,7 @@ public:
     GameplayCameraController(
         const ObjectManager& objects,
         const CollisionSystem& collision,
-        std::weak_ptr<ObjectBase> target);
+        std::weak_ptr<PlayableCharacterBase> target);
     void ResetFromCamera(const Camera& camera) override;
     void Update(Camera& camera, float deltaTime) override;
     // 検証に失敗した場合は、設定と補間状態を変更しない。
@@ -38,7 +39,7 @@ public:
 private:
     const ObjectManager& m_Objects;
     const CollisionSystem& m_Collision;
-    std::weak_ptr<ObjectBase> m_Target;
+    std::weak_ptr<PlayableCharacterBase> m_Target;
     GameplayCameraControllerSettings m_Settings{};
     PlayerPreferencesData m_PlayerPreferences{};
     CameraArm m_Arm{};
@@ -49,6 +50,8 @@ private:
     bool m_LockLookTransition = false;
     // 通常の視線との差。解除中は入力に関係なく 0 へ戻す。
     DirectX::SimpleMath::Vector2 m_LockLookOffset{};
+    // Area の通常長との差。解除後は 0 へ戻す。
+    float m_LockArmLengthOffset = 0.0f;
     AreaCameraSettings m_AreaSettings{};
     DirectX::SimpleMath::Vector3 m_LookAheadOffset{};
     bool m_FovTransition = false;

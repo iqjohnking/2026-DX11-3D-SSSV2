@@ -1,8 +1,11 @@
 ﻿#pragma once
 
+#include <optional>
 #include <vector>
 #include "CharacterBase.h"
 #include "ActionHint.h"
+
+class Camera;
 
 // プレイヤーが操作するキャラクターの抽象基底。
 // 入力に対する行動と外見は、具体的なキャラクターが実装する。
@@ -11,6 +14,21 @@ class PlayableCharacterBase : public CharacterBase
 public:
     void SetInputEnabled(bool enabled) { m_InputEnabled = enabled; }
     bool IsInputEnabled() const { return m_InputEnabled; }
+    // Game が更新前に渡す借用。自由相機中は nullptr にする。
+    void SetGameplayCamera(const Camera* camera, std::optional<float> movementYaw = std::nullopt)
+    {
+        m_GameplayCamera = camera;
+        m_GameplayMovementYaw = camera ? movementYaw : std::nullopt;
+    }
+    // 相機が必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
+    virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
+    virtual float GetCameraLockLookSpeed() const { return 0.0f; }
+    virtual float GetCameraUnlockLookSpeed() const { return 0.0f; }
+    virtual const CameraLockFramingSettings& GetCameraLockFramingSettings() const
+    {
+        static const CameraLockFramingSettings settings{};
+        return settings;
+    }
     // UI へは操作の値だけを渡し、具体キャラクターの型を公開しない。
     // 呼び出し側の配列を再利用して毎フレームの確保を避ける。outHints は毎回作り直す。
     virtual void GetActionHints(std::vector<ActionHint>& outHints) const { outHints.clear(); }
@@ -22,8 +40,11 @@ public:
 protected:
     explicit PlayableCharacterBase(int maxHealth) : CharacterBase(maxHealth, Faction::Ally) {}
     void UpdateAreaMovementInput(float deltaTime);
+    const Camera* GetGameplayCamera() const { return m_GameplayCamera; }
 private:
     bool m_InputEnabled = true;
+    const Camera* m_GameplayCamera = nullptr;
+    std::optional<float> m_GameplayMovementYaw;
     DirectX::SimpleMath::Vector3 BuildMoveDirection() const;
     DirectX::SimpleMath::Vector3 m_LastMoveInput{};
     DirectX::SimpleMath::Vector3 m_LastMoveDirection{};

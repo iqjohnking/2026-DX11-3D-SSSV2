@@ -54,8 +54,12 @@ public:
     // 対象の所有権は持たず、毎フレーム所属シーンから再検索する。
     std::uint64_t GetLockOnTargetId() const { return m_LockOnTargetId; }
     // 相機と子機は同じ受撃判定の中心を使う。失効した対象は返さない。
-    std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const;
-    const LucianLockOnSettings& GetLockOnSettings() const { return m_LockOnSettings; }
+    std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
+    float GetCameraLockLookSpeed() const override { return m_LockOnSettings.LockLookSpeed; }
+    float GetCameraUnlockLookSpeed() const override { return m_LockOnSettings.UnlockLookSpeed; }
+    const CameraLockFramingSettings& GetCameraLockFramingSettings() const override
+    { return m_LockOnSettings.CameraFraming; }
+    void ApplyRenderingSettings(const LucianRenderingSettings& settings);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     // 持っている剣と無人機の外輪郭。値は rendering.json の class ごとの設定から渡される。

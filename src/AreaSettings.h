@@ -1,7 +1,6 @@
 ﻿#pragma once
 
 #include <SimpleMath.h>
-#include "CameraArm.h"
 #include "SceneLightingSettings.h"
 
 // ステージの Area が切り替える移動・カメラ・光源の設定。ステージ JSON、エディター、実行側で共用する。
@@ -26,6 +25,31 @@ struct AreaMovementSettings
 enum class AreaCameraMode { Orbit, FixedAngle };
 enum class AreaCameraInputMode { Orbit, LookAhead, None };
 enum class AreaLookAheadSpace { CameraLocal, WorldXZ };
+
+struct CameraArmSettings
+{
+    float ArmLength = 5.0f;
+    // 支点は追従対象からのワールド座標オフセット。
+    DirectX::SimpleMath::Vector3 TargetOffset{0.0f, 1.0f, 0.0f};
+    // 臂端は yaw 基準のローカル座標。上下はワールド Y を維持する。
+    DirectX::SimpleMath::Vector3 SocketOffset{0.0f, 1.0f, 0.0f};
+    float PositionLagSpeed = 8.0f;
+    bool CollisionEnabled = true;
+    float CollisionMargin = 0.15f;
+    float RecoverSpeed = 8.0f;
+};
+
+// ロック中の構図。主役が持つ JSON 設定を相機へ渡す。
+struct CameraLockFramingSettings
+{
+    float NearLookDistance = 0.0f;
+    float FarLookDistance = 0.0f;
+    float ArmYawSpeed = 0.0f;
+    float MinArmLength = 0.0f;
+    float MaxArmLength = 0.0f;
+    float ArmDistanceScale = 0.0f;
+    float ArmLengthSpeed = 0.0f;
+};
 
 struct GameplayCameraControllerSettings
 {

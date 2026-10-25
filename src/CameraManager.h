@@ -26,6 +26,8 @@ public:
     const Camera* GetCurrentCamera() const { return &m_Camera; }
     CameraControllerBase* GetCameraController() const { return m_CameraController.get(); }
     bool UsesMouseLook() const { return m_Objects && !m_FreeCameraMode; }
+    // 描画用 LookAt の補正を含まない、Arm の水平角度を移動へ渡す。
+    std::optional<float> GetGameplayMovementYaw() const;
     // 相機・追従先・各モードの設定を初期状態に戻す。
     void Reset();
     // プレイヤーを追従するゲームプレイ用相機を設定する。
@@ -34,7 +36,7 @@ public:
         const CollisionSystem& collision,
         std::weak_ptr<PlayableCharacterBase> player);
 #if defined(_DEBUG)
-    // F1 の視点切り替えと、プレイヤー入力の有効・無効を管理する。
+    // F1 の視点切り替えを管理する。操作可否は Game が更新前に設定する。
     void HandleInput();
 #endif
     bool IsGameplayCameraActive() const { return m_Objects && !m_FreeCameraMode; }

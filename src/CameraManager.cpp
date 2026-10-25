@@ -3,17 +3,23 @@
 
 #include <Windows.h>
 #include <utility>
-#include "ObjectManager.h"
 #if defined(_DEBUG)
 #include "InputActions.h"
 #endif
-#include "PlayableCharacterBase.h"
 
 // 共通の相機管理インスタンスを取得する。
 std::shared_ptr<CameraManager> CameraManager::GetInstance()
 {
     static std::shared_ptr<CameraManager> instance(new CameraManager());
     return instance;
+}
+
+std::optional<float> CameraManager::GetGameplayMovementYaw() const
+{
+    if (!IsGameplayCameraActive()) return std::nullopt;
+    const auto* gameplay = dynamic_cast<const GameplayCameraController*>(m_CameraController.get());
+    if (!gameplay) return std::nullopt;
+    return gameplay->GetYaw();
 }
 
 // 相機・追従先・各モードの設定を初期状態に戻す。
@@ -85,7 +91,7 @@ bool CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
     return true;
 }
 
-// F1 の視点切り替えと、プレイヤー入力の有効・無効を管理する。
+// F1 の視点切り替えを管理する。操作可否は Game が更新前に設定する。
 #if defined(_DEBUG)
 void CameraManager::HandleInput()
 {
@@ -99,9 +105,6 @@ void CameraManager::HandleInput()
             OutputDebugStringA("Failed to switch the camera controller.\n");
         }
     }
-    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); player && player->IsActive() &&
-        m_Objects->FindObject(player->GetId()) == player.get())
-        player->SetInputEnabled(!m_FreeCameraMode);
 }
 #endif
 
