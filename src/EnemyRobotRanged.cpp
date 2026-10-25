@@ -1,16 +1,18 @@
 ﻿#include "EnemyRobotRanged.h"
 #include "EnemyRobotDataLoader.h"
 
+#include <cmath>
 #include <optional>
 #include <utility>
 #include "BulletManager.h"
+#include "BulletPatternLoader.h"
 
 using namespace DirectX::SimpleMath;
 
 // ===== 初期化 =====
-EnemyRobotRanged::EnemyRobotRanged(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)
-    : EnemyRobotBase(objects, collision, std::move(particles)),
-    m_AIController(*this, GetActionController(), m_Shooting, std::move(target))
+EnemyRobotRanged::EnemyRobotRanged(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles, BulletManager& bullets)
+    : EnemyRobotBase(objects, collision, std::move(particles)), m_Bullets(bullets),
+    m_AIController(*this, GetActionController(), m_Shooting, m_Pattern, std::move(target))
 {
 }
 
@@ -55,6 +57,7 @@ void EnemyRobotRanged::UpdateAI(float deltaTime)
 void EnemyRobotRanged::OnShootEvent()
 {
     // 発射位置と向きはロボットの Transform に合わせる。弾は水平に飛ぶ。
+    // 向きを固定するパターンでは AI が向きを変えないため、正面が一波目と同じ方向になる。
     const Matrix world = GetTransform().GetWorldMatrix();
     Vector3 forward = Vector3::TransformNormal(Vector3::Forward, world);
     forward.y = 0.0f;

@@ -901,6 +901,12 @@
     <ClInclude Include="src\BulletStyleLoader.h">
       <Filter>src\Object\Projectile</Filter>
     </ClInclude>
+    <ClInclude Include="src\BulletPatternLoader.h">
+      <Filter>src\Object\Projectile</Filter>
+    </ClInclude>
+    <ClInclude Include="src\BulletPatternSettings.h">
+      <Filter>src\Object\Projectile</Filter>
+    </ClInclude>
     <ClInclude Include="src\BulletStyleSettings.h">
       <Filter>src\Object\Projectile</Filter>
     </ClInclude>
@@ -911,6 +917,9 @@
       <Filter>src\Object\Projectile</Filter>
     </ClCompile>
     <ClCompile Include="src\BulletStyleLoader.cpp">
+      <Filter>src\Object\Projectile</Filter>
+    </ClCompile>
+    <ClCompile Include="src\BulletPatternLoader.cpp">
       <Filter>src\Object\Projectile</Filter>
     </ClCompile>
     <ClCompile Include="src\DroneProjectile.cpp">

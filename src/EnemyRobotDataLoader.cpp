@@ -44,6 +44,33 @@ namespace
         JsonData::Read(object, "turnSpeed", action.TurnSpeed, context);
     }
 
+    void ReadEvents(
+        const Json& object,
+        const char* key,
+        std::vector<AnimationEventMarker>& events,
+        const std::string& context)
+    {
+        if (!object.contains(key)) return;
+        const Json& entries = object.at(key);
+        const std::string path = context + "." + key;
+        if (!entries.is_array()) JsonData::Fail(path, "expected an array.");
+        std::vector<AnimationEventMarker> result;
+        for (std::size_t index = 0; index < entries.size(); ++index)
+        {
+            const std::string entryPath = path + "[" + std::to_string(index) + "]";
+            const Json& entry = entries[index];
+            JsonData::CheckKeys(entry, {"atClipRatio", "name", "repeat"}, true, entryPath);
+            AnimationEventMarker marker;
+            JsonData::Read(entry, "atClipRatio", marker.ClipRatio, entryPath);
+            JsonData::Read(entry, "name", marker.Name, entryPath);
+            JsonData::ReadEnum(entry, "repeat", marker.Repeat, {{"once", AnimationEventRepeat::Once}, {"eachLoop", AnimationEventRepeat::EachLoop}}, entryPath);
+            if (marker.ClipRatio < 0.0 || marker.ClipRatio > 1.0 || marker.Name.empty())
+                JsonData::Fail(entryPath, "time must be 0 to 1 and the name must not be empty.");
+            result.push_back(std::move(marker));
+        }
+        events = std::move(result);
+    }
+
     void ReadAnimation(
         const Json& object,
         EnemyRobotAnimationDefinition& animation,
@@ -56,7 +83,16 @@ namespace
         JsonData::Read(object, "loop", animation.Loop, context);
         JsonData::Read(object, "playbackSpeed", animation.PlaybackSpeed, context);
         JsonData::Read(object, "blendSeconds", animation.BlendSeconds, context);
-        JsonData::ReadEvents(object, "events", animation.Events, context);
+        ReadEvents(object, "events", animation.Events, context);
+        for (std::size_t index = 0; index < animation.Events.size(); ++index)
+        {
+            const AnimationEventMarker& event = animation.Events[index];
+            const std::string eventContext = context + ".events[" + std::to_string(index) + "]";
+            if (!animation.Loop && event.Repeat == AnimationEventRepeat::EachLoop) JsonData::Fail(eventContext + ".repeat", "eachLoop requires a looping animation.");
+            const bool validName = (context.ends_with(".Shoot") && (event.Name == "Shoot" || event.Name == "ShootEnd")) ||
+                (context.ends_with(".Damage") && event.Name == "DamageEnd") || (context.ends_with(".Death") && event.Name == "DeathRemove");
+            if (!validName) JsonData::Fail(eventContext + ".name", "unknown event for this action.");
+        }
     }
 
     // 最上位の鍵の確認は呼び出し側が行う。
@@ -103,15 +139,12 @@ namespace
     EnemyRobotShootingSettings ReadShooting(const Json& object, const std::string& context)
     {
         JsonData::CheckKeys(object, {"attackRange", "retreatDistance", "cooldownSeconds", "aimTolerance",
-            "projectileSpeed", "projectileLifetimeSeconds", "muzzleOffset", "projectileRadius", "projectileStyle",
-            "projectileIntensity", "attack"}, true, context);
+            "muzzleOffset", "pattern", "attack"}, true, context);
         EnemyRobotShootingSettings settings;
         JsonData::Read(object, "attackRange", settings.AttackRange, context);
         JsonData::Read(object, "retreatDistance", settings.RetreatDistance, context);
         JsonData::Read(object, "cooldownSeconds", settings.CooldownSeconds, context);
         JsonData::Read(object, "aimTolerance", settings.AimTolerance, context);
-        JsonData::Read(object, "projectileSpeed", settings.ProjectileSpeed, context);
-        JsonData::Read(object, "projectileLifetimeSeconds", settings.ProjectileLifetimeSeconds, context);
         JsonData::Read(object, "muzzleOffset", settings.MuzzleOffset, context);
         JsonData::Read(object, "pattern", settings.Pattern, context);
         AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
@@ -122,11 +155,7 @@ namespace
             JsonData::Fail(context, "attackRange must be positive and retreatDistance must be 0 or more and below it.");
         if (settings.CooldownSeconds < 0.0f || settings.AimTolerance < 0.0f)
             JsonData::Fail(context, "cooldownSeconds and aimTolerance must not be negative.");
-        if (settings.ProjectileSpeed <= 0.0f || settings.ProjectileLifetimeSeconds <= 0.0f)
-            JsonData::Fail(context, "projectileSpeed and projectileLifetimeSeconds must be positive.");
-        if (settings.ProjectileRadius <= 0.0f || settings.ProjectileIntensity < 0.0f)
-            JsonData::Fail(context, "projectileRadius must be positive and projectileIntensity must not be negative.");
-        if (settings.ProjectileStyle.empty()) JsonData::Fail(context + ".projectileStyle", "must not be empty.");
+        if (settings.Pattern.empty()) JsonData::Fail(context + ".pattern", "must not be empty.");
         return settings;
     }
 }
@@ -184,7 +213,7 @@ bool EnemyRobotDataLoader::LoadAnimations(EnemyRobotAnimationDefinitionSet& outA
     {
         const std::string context = kAnimationPath;
         const Json document = JsonData::LoadAsset(kAnimationPath);
-        JsonData::RequireFormatVersion(document, kFormatVersion, context);
+        JsonData::RequireFormatVersion(document, 2, context);
         JsonData::CheckKeys(document, {"formatVersion", "defaults", "animations"}, true, context);
         EnemyRobotAnimationDefinition defaults;
         ReadAnimation(JsonData::Object(document, "defaults", context), defaults, true, context + ".defaults");

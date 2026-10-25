@@ -1,0 +1,25 @@
+{
+    "formatVersion": 1,
+    "defaults": {
+        "count": 1,
+        "spreadDegrees": 0.0,
+        "waves": 1,
+        "aim": "eachWave",
+        "projectileSpeed": 3.0,
+        "projectileLifetimeSeconds": 2.0,
+        "projectileRadius": 0.125,
+        "projectileStyle": "Red",
+        "projectileIntensity": 1.0
+    },
+    "patterns": {
+        "AimedTriple": {
+            "waves": 3
+        },
+        "LockedFan": {
+            "count": 5,
+            "spreadDegrees": 40.0,
+            "waves": 3,
+            "aim": "lockAtStart"
+        }
+    }
+}

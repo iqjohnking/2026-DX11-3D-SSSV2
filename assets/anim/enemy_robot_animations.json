@@ -1,5 +1,5 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 2,
     "defaults": {
         "animationFile": "",
         "loop": false,
@@ -27,20 +27,20 @@
         "Shoot": {
             "animationFile": "shooting_.fbx",
             "events": [
-                {"normalizedTime": 0.5, "name": "Shoot"},
-                {"normalizedTime": 1.0, "name": "ShootEnd"}
+                {"atClipRatio": 0.5, "name": "Shoot", "repeat": "once"},
+                {"atClipRatio": 1.0, "name": "ShootEnd", "repeat": "once"}
             ]
         },
         "Damage": {
             "animationFile": "damage_.fbx",
             "events": [
-                {"normalizedTime": 1.0, "name": "DamageEnd"}
+                {"atClipRatio": 1.0, "name": "DamageEnd", "repeat": "once"}
             ]
         },
         "Death": {
             "animationFile": "death_.fbx",
             "events": [
-                {"normalizedTime": 1.0, "name": "DeathRemove"}
+                {"atClipRatio": 1.0, "name": "DeathRemove", "repeat": "once"}
             ]
         }
     }

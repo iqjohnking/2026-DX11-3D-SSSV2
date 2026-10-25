@@ -155,6 +155,7 @@
     <ClCompile Include="src\BulletManager.cpp" />
     <ClCompile Include="src\BulletRenderer.cpp" />
     <ClCompile Include="src\BulletStyleLoader.cpp" />
+    <ClCompile Include="src\BulletPatternLoader.cpp" />
     <ClCompile Include="src\EnemyRobotAnimationController.cpp" />
     <ClCompile Include="src\CollisionSystem.cpp" />
     <ClCompile Include="src\SceneManager.cpp" />
@@ -196,6 +197,8 @@
     <ClInclude Include="src\BulletManager.h" />
     <ClInclude Include="src\BulletRenderer.h" />
     <ClInclude Include="src\BulletStyleLoader.h" />
+    <ClInclude Include="src\BulletPatternLoader.h" />
+    <ClInclude Include="src\BulletPatternSettings.h" />
     <ClInclude Include="src\BulletStyleSettings.h" />
     <ClInclude Include="src\EnemyRobotAnimationController.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />

@@ -2,7 +2,8 @@
     "formatVersion": 1,
     "maxHealth": 3,
     "movement": {
-        "gravity": -24.0
+        "gravity": -24.0,
+        "bodyPushWeight": 1.0
     },
     "body": {
         "radius": 0.6,

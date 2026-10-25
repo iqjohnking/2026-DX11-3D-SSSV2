@@ -2,7 +2,8 @@
     "formatVersion": 1,
     "maxHealth": 3,
     "movement": {
-        "gravity": -24.0
+        "gravity": -24.0,
+        "bodyPushWeight": 1.0
     },
     "body": {
         "radius": 0.6,
@@ -38,12 +39,8 @@
         "retreatDistance": 4.0,
         "cooldownSeconds": 2.5,
         "aimTolerance": 0.15,
-        "projectileSpeed": 3.0,
-        "projectileLifetimeSeconds": 2.0,
         "muzzleOffset": [ 0.35, 1.0, -0.6 ],
-        "projectileRadius": 0.125,
-        "projectileStyle": "Red",
-        "projectileIntensity": 1.0,
+        "pattern": "LockedFan",
         "attack": {
             "damage": 1,
             "type": "Ranged",
