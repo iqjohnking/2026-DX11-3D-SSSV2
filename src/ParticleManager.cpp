@@ -253,11 +253,9 @@ void ParticleManager::Draw()
         const int frame = settings.AtlasFrameStart + relativeFrame;
         const float cellWidth = 1.0f / settings.AtlasColumns;
         const float cellHeight = 1.0f / settings.AtlasRows;
-        const float paddingU = std::min(static_cast<float>(settings.AtlasPaddingPixels) / texture->GetWidth(), cellWidth * 0.499f);
-        const float paddingV = std::min(static_cast<float>(settings.AtlasPaddingPixels) / texture->GetHeight(), cellHeight * 0.499f);
-        m_Billboard->SetUV({(frame % settings.AtlasColumns) * cellWidth + paddingU,
-            (frame / settings.AtlasColumns) * cellHeight + paddingV},
-            {cellWidth - 2.0f * paddingU, cellHeight - 2.0f * paddingV});
+        m_Billboard->SetUV({(frame % settings.AtlasColumns) * cellWidth,
+            (frame / settings.AtlasColumns) * cellHeight}, {cellWidth, cellHeight});
+        m_Billboard->SetFramePaddingPixels(settings.AtlasPaddingPixels);
         const float scale = particle.StartScale + (particle.EndScale - particle.StartScale) * progress;
         Transform& transform = m_Billboard->GetTransform();
         transform.SetPosition(particle.Position);

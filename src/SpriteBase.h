@@ -27,6 +27,8 @@ public:
     bool SetSize(const DirectX::SimpleMath::Vector2& size);
     // UV は 0～1。指定した範囲の中を Animation2D がさらに分割する。
     bool SetUV(const DirectX::SimpleMath::Vector2& position, const DirectX::SimpleMath::Vector2& size);
+    // 各コマの外周にある留め白を、画像全体のピクセル数で指定する。
+    bool SetFramePaddingPixels(int pixels);
     // 0,0 は左上、0.5,0.5 は中心。Transform の位置にこの点を合わせる。
     bool SetPivot(const DirectX::SimpleMath::Vector2& pivot);
     // RGB はリニア値、Alpha は不透明度。
@@ -60,6 +62,7 @@ private:
     DirectX::SimpleMath::Vector2 m_Pivot{0.5f, 0.5f};
     DirectX::SimpleMath::Color m_Color{1.0f, 1.0f, 1.0f, 1.0f};
     Animation2D m_Animation2D;
+    int m_FramePaddingPixels = 0;
     bool m_FlipX = false;
     bool m_FlipY = false;
     bool m_Visible = true;

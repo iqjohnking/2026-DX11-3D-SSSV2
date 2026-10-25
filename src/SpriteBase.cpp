@@ -71,6 +71,13 @@ bool SpriteBase::SetUV(const Vector2& position, const Vector2& size)
     return true;
 }
 
+bool SpriteBase::SetFramePaddingPixels(int pixels)
+{
+    if (pixels < 0) return false;
+    m_FramePaddingPixels = pixels;
+    return true;
+}
+
 bool SpriteBase::SetPivot(const Vector2& pivot)
 {
     if (!std::isfinite(pivot.x) || !std::isfinite(pivot.y) ||
@@ -107,8 +114,13 @@ void SpriteBase::DrawQuad(const Matrix& world)
         return;
     const Vector2 framePosition = m_Animation2D.GetUvPosition();
     const Vector2 frameSize = m_Animation2D.GetUvSize();
-    const Vector2 uvPosition = m_UvPosition + m_UvSize * framePosition;
-    const Vector2 uvSize = m_UvSize * frameSize;
+    const Vector2 frameUvSize = m_UvSize * frameSize;
+    // 留め白が大きくても、コマの UV をゼロや負の幅にしない。
+    const Vector2 padding{std::min(static_cast<float>(m_FramePaddingPixels) / m_Texture->GetWidth(), frameUvSize.x * 0.499f),
+        std::min(static_cast<float>(m_FramePaddingPixels) / m_Texture->GetHeight(), frameUvSize.y * 0.499f)};
+    const Vector2 uvPosition = m_UvPosition + m_UvSize * framePosition + padding;
+    const Vector2 uvSize = frameUvSize - padding * 2.0f;
+    if (uvSize.x <= 0.0f || uvSize.y <= 0.0f) return;
     constexpr Vector2 corners[] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}};
     for (size_t i = 0; i < m_Vertices.size(); ++i)
     {
