@@ -1,4 +1,5 @@
 ﻿#include "ParticleEffectPresets.h"
+#include "ResourceManager.h"
 
 #include <climits>
 #include <map>
@@ -162,4 +163,17 @@ bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectDa
         error = exception.what();
         return false;
     }
+}
+
+bool ParticleEffectPresets::Preload(const std::string& effectName, const std::atomic_bool& cancelled, std::string& error)
+{
+    if (cancelled.load()) return false;
+    ParticleEffectData data;
+    if (!Load(effectName, data, error)) return false;
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources) { error = "ResourceManager is unavailable."; return false; }
+    for (const ParticleEffectLayerData& layer : data.Layers)
+        for (const std::string& path : layer.TexturePaths)
+            if (cancelled.load() || !resources->LoadTexture(path, error)) return false;
+    return !cancelled.load() && resources->LoadShader("shader/SpriteVS.cso", "shader/ParticlePS.cso", error);
 }

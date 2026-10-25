@@ -1,0 +1,20 @@
+{
+    "formatVersion": 1,
+    "titleTexture": "assets/texture/TitleBeta.png",
+    "resultTexture": "assets/texture/resultBeta.png",
+    "backgroundMusic": "Bgm",
+    "loading": {
+        "texture": "assets/texture/loadingMovie/loading_atlas.dds",
+        "columns": 6,
+        "rows": 4,
+        "frameCount": 24,
+        "frameWidth": 350,
+        "frameHeight": 350,
+        "paddingPixels": 8,
+        "framesPerSecond": 30.0,
+        "displaySize": 350.0,
+        "errorFontSize": 32.0,
+        "errorTopRatio": 0.8,
+        "errorText": "讀取失敗，按 Esc / P / Menu 返回標題畫面。"
+    }
+}

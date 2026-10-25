@@ -2,7 +2,9 @@
 
 #include "SceneBase.h"
 #include "StageAreaController.h"
+#include "GameUIManager.h"
 #include <memory>
+#include <vector>
 
 class PlayableCharacterBase;
 class SceneDefinitionApplier;
@@ -17,8 +19,11 @@ public:
     SceneName GetName() const override { return SceneName::GAME; }
     // 配置から物件を作り、初期カメラと出生位置の Area 設定を適用する。
     bool Initialize(Game& game, std::string& error) override;
+    bool RequiresPreload() const override { return true; }
+    bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
     // プレイヤーの現在位置から、Area の操作・カメラ・光源設定を更新する。
     void Update(Game& game, float deltaTime) override;
+    void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
     const StageAreaDefinition* GetCurrentArea() const;
     const SceneDefinition& GetDefinition() const;
     const std::string& GetSourcePath() const { return m_SourcePath; }
@@ -33,5 +38,8 @@ private:
 #endif
     StageAreaController m_AreaController;
     std::weak_ptr<PlayableCharacterBase> m_Player;
+    GameUIManager m_UIManager;
+    // 当フレームの表示値。配列の領域だけを再利用し、UI へ渡す前に作り直す。
+    std::vector<ActionHint> m_ActionHints;
     void ApplyPlayerAreaSettings(Game& game);
 };

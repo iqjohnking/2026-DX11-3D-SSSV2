@@ -73,7 +73,7 @@ bool LucianAnimationController::Initialize(
             error = std::string("Lucian animation playback is invalid: ") + GetStateName(static_cast<State>(i));
             return false;
         }
-        const std::string path = std::string("assets/model/DrHeart_Lucian_SF/") + definition->AnimationFile;
+        const std::string path = std::string(LucianAnimationDefinitionSet::kDirectory) + definition->AnimationFile;
         clips[i] = resources->LoadAnimationClip(modelPath, path, error);
         if (!clips[i])
         {

@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <atomic>
+
 #include <memory>
 #include <optional>
 #include "Collider.h"
@@ -43,6 +45,8 @@ struct LucianDroneSettings
 class LucianDrone final
 {
 public:
+    // 共用素材だけを先に読み、物件や発射元は作らない。
+    static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     bool Initialize(const LucianDroneSettings& settings, std::string& error);
     void Update(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw, float deltaTime,
         const DirectX::SimpleMath::Vector3* aimPosition = nullptr);

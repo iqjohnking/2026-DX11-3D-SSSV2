@@ -1,5 +1,6 @@
 ﻿#include "SpriteBase.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 

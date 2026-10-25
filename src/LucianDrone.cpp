@@ -233,3 +233,13 @@ void LucianDrone::DrawShadow()
     m_Shader->SetVertexGpu();
     m_Model->DrawGeometry(m_Transform.GetWorldMatrix());
 }
+
+bool LucianDrone::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+{
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources) { error = "ResourceManager is unavailable."; return false; }
+    return !cancelled.load() && resources->LoadModel(kModelPath, error) &&
+        !cancelled.load() && resources->LoadTexture(kM1TexturePath, error) &&
+        !cancelled.load() && resources->LoadTexture(kM2TexturePath, error) &&
+        !cancelled.load() && resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
+}

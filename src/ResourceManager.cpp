@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <vector>
 #include <Windows.h>
+#include <chrono>
+#include "Renderer.h"
 
 #include "AssimpModelLoader.h"
 #include "AnimationLoader.h"
@@ -83,6 +85,7 @@ std::shared_ptr<const Texture> ResourceManager::LoadTexture(
     std::string& error,
     TextureSamplingMode samplingMode)
 {
+    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string path;
     if (!ResolvePath(filePath, path, error))
@@ -130,6 +133,7 @@ std::shared_ptr<const Shader> ResourceManager::LoadShader(
     bool skinned,
     const std::string& geometryShaderPath)
 {
+    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string vertexPath, pixelPath, geometryPath;
     if (!ResolvePath(vertexShaderPath, vertexPath, error) ||
@@ -152,6 +156,7 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
     const std::string& modelPath,
     std::string& error)
 {
+    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string path;
     if (!ResolvePath(modelPath, path, error))
@@ -187,6 +192,7 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
 
 std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std::string& modelPath, std::string& error)
 {
+    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string path;
     if (!ResolvePath(modelPath, path, error)) return nullptr;
@@ -217,6 +223,7 @@ std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(
     std::string& error,
     const std::string& animationName)
 {
+    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string modelFile, animationFile;
     if (!ResolvePath(modelPath, modelFile, error) || !ResolvePath(animationPath, animationFile, error))
@@ -234,6 +241,7 @@ std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(
 
 std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePath, std::string& error)
 {
+    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string path;
     if (!ResolvePath(filePath, path, error))
@@ -249,6 +257,8 @@ std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePat
 
 void ResourceManager::Shutdown()
 {
+    CancelPreload();
+    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     // モデルが持つ画像の参照を先に外してから、画像側のキャッシュも解放する。
     m_AnimationClips.clear();
     m_SkinnedModels.clear();
@@ -256,4 +266,89 @@ void ResourceManager::Shutdown()
     m_Shaders.clear();
     m_Textures.clear();
     m_Sounds.clear();
+}
+
+ResourceManager::~ResourceManager()
+{
+    CancelPreload();
+}
+
+bool ResourceManager::BeginPreload(std::function<bool(const std::atomic_bool&, std::string&)> load, std::string& error)
+{
+    error.clear();
+    if (m_Preload.valid()) { error = "A resource preload is already running."; return false; }
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    ID3D11Device* device = renderer ? renderer->GetDevice() : nullptr;
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext> uploadContext;
+    if (!device || FAILED(device->CreateDeferredContext(0, uploadContext.GetAddressOf())))
+    {
+        error = "Could not create the resource upload context.";
+        return false;
+    }
+    m_PreloadCancelled = std::make_shared<std::atomic_bool>(false);
+    try
+    {
+        m_Preload = std::async(std::launch::async, [load = std::move(load), cancelled = m_PreloadCancelled, uploadContext]()
+        {
+            PreloadResult result;
+            Texture::ScopedUploadContext uploadScope(uploadContext.Get());
+            try
+            {
+                result.Success = load && load(*cancelled, result.Error);
+            }
+            catch (const std::exception& exception) { result.Error = exception.what(); }
+            catch (...) { result.Error = "Unexpected resource loading failure."; }
+            // 中断時も、キャッシュへ入った画像の転送を最後まで確定する。
+            result.UploadsComplete = SUCCEEDED(uploadContext->FinishCommandList(FALSE, result.Uploads.GetAddressOf()));
+            if (!result.UploadsComplete) result.Error = "Could not finish resource uploads.";
+            return result;
+        });
+    }
+    catch (const std::exception& exception)
+    {
+        m_PreloadCancelled.reset();
+        error = exception.what();
+        return false;
+    }
+    return true;
+}
+
+bool ResourceManager::IsPreloadReady() const
+{
+    return m_Preload.valid() && m_Preload.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+}
+
+bool ResourceManager::FinishPreload(std::string& error)
+{
+    if (!m_Preload.valid()) { error = "No resource preload is running."; return false; }
+    PreloadResult result = m_Preload.get();
+    m_PreloadCancelled.reset();
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    ID3D11DeviceContext* context = renderer ? renderer->GetContext() : nullptr;
+    if (!result.UploadsComplete || !result.Uploads || !context)
+    {
+        // 転送が成立しない画像を、次の読み込みで再利用しない。
+        std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
+        m_AnimationClips.clear();
+        m_SkinnedModels.clear();
+        m_Models.clear();
+        m_Shaders.clear();
+        m_Textures.clear();
+        error = "Resource uploads could not be applied.";
+        return false;
+    }
+    context->ExecuteCommandList(result.Uploads.Get(), TRUE);
+    error = std::move(result.Error);
+    if (!result.Success && error.empty()) error = "Resource loading was cancelled or failed.";
+    return result.Success && error.empty();
+}
+
+void ResourceManager::CancelPreload()
+{
+    if (m_PreloadCancelled) m_PreloadCancelled->store(true);
+    if (m_Preload.valid())
+    {
+        std::string error;
+        FinishPreload(error);
+    }
 }

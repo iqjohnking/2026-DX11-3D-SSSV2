@@ -264,3 +264,25 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
     return true;
 }
 #endif
+
+bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition, const std::atomic_bool& cancelled, std::string& error)
+{
+    bool playerLoaded = false;
+    bool robotLoaded = false;
+    for (const SceneObjectDefinition& object : definition.Objects)
+    {
+        if (cancelled.load()) return false;
+        if (object.Type == SceneObjectType::Lucian && !playerLoaded)
+        {
+            if (!LucianCharacter::PreloadResources(cancelled, error)) return false;
+            playerLoaded = true;
+        }
+        if ((object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged) && !robotLoaded)
+        {
+            if (!EnemyRobotBase::PreloadResources(cancelled, error)) return false;
+            robotLoaded = true;
+        }
+    }
+    error.clear();
+    return !cancelled.load();
+}

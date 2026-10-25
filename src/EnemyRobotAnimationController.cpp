@@ -13,8 +13,8 @@ namespace
             !std::isfinite(settings.BlendSeconds) || settings.BlendSeconds < 0.0f)
             return false;
         for (const AnimationEventMarker& event : settings.Events)
-            if (!std::isfinite(event.NormalizedTime) || event.NormalizedTime < 0.0 ||
-                event.NormalizedTime > 1.0 || event.Name.empty()) return false;
+            if (!std::isfinite(event.ClipRatio) || event.ClipRatio < 0.0 ||
+                event.ClipRatio > 1.0 || event.Name.empty()) return false;
         return !requiredEvent || std::any_of(settings.Events.begin(), settings.Events.end(),
             [requiredEvent](const AnimationEventMarker& event) { return event.Name == requiredEvent; });
     }
@@ -33,7 +33,7 @@ bool EnemyRobotAnimationController::Initialize(
         return false;
     }
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
-    const std::string directory = "assets/model/samgrady_mech_low_poly/converted/";
+    const std::string directory = EnemyRobotAnimationDefinitionSet::kDirectory;
     next.m_IdleClip = resources->LoadAnimationClip(modelPath, directory + settings.Idle.AnimationFile, error);
     if (!next.m_IdleClip) return false;
     next.m_WalkClip = resources->LoadAnimationClip(modelPath, directory + settings.Walk.AnimationFile, error);

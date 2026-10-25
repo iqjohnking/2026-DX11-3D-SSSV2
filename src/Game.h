@@ -3,8 +3,8 @@
 #include <Windows.h>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
-#include "ActionHint.h"
 #include "PlayerPreferences.h"
 #include "ShadowMapPass.h"
 #include "PostProcessPipeline.h"
@@ -12,10 +12,10 @@
 #include "SceneEditor.h"
 #endif
 #include "SceneDefinitionApplier.h"
+#include "SceneFlowData.h"
 
 class Renderer;
 class PauseMenu;
-class ActionHintsUI;
 #if defined(_DEBUG)
 class DebugManager;
 #endif
@@ -29,6 +29,7 @@ class ObjectManager;
 class CollisionSystem;
 class ParticleManager;
 class BulletManager;
+class LoadingScreen;
 
 // ゲームと開発用表示の更新順序、描画順序を管理する。
 class Game final
@@ -40,15 +41,23 @@ public:
     Game& operator=(const Game&) = delete;
 
     HRESULT Initialize(HWND window, UINT width, UINT height);
-    void Update(float deltaTime);
+    void Update(float realDeltaTime);
+    // 0 < scale <= 1。停止は既存の Pause を使う。世界更新中の変更は次フレームから反映する。
+    bool SetTimeScale(float scale);
+    float GetTimeScale() const { return m_TimeScale; }
     HRESULT Draw();
     HRESULT Resize(UINT width, UINT height);
     void Shutdown();
     bool IsMouseLookActive() const;
     bool IsPaused() const;
+    void RequestExit() { m_ExitRequested = true; }
+    bool ConsumeExitRequest();
+    const SceneFlowData& GetSceneFlowData() const { return m_SceneFlowData; }
+    bool ReloadRenderingSettings(std::string& message);
     ObjectManager& GetObjectManager() { return *m_ObjectManager; }
     const ObjectManager& GetObjectManager() const { return *m_ObjectManager; }
     std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
+    BulletManager& GetBulletManager() { return *m_BulletManager; }
     ShadowMapPass& GetShadowMapPass() { return m_ShadowMapPass; }
     ToneMappingPass& GetToneMappingPass() { return m_PostProcess.GetToneMappingPass(); }
     PostProcessPipeline& GetPostProcessPipeline() { return m_PostProcess; }
@@ -67,10 +76,10 @@ private:
     // メニューを閉じたときなど、変更済みのプレイヤー設定をまとめて保存する。
     void SavePreferencesIfDirty();
     std::unique_ptr<PauseMenu> m_PauseMenu;
-    std::unique_ptr<ActionHintsUI> m_ActionHintsUI;
-    // 毎フレーム作り直す操作一覧。確保を使い回すためだけに持つ。
-    std::vector<ActionHint> m_ActionHints;
-    bool m_ActionHintsFailureReported = false;
+    std::unique_ptr<LoadingScreen> m_LoadingScreen;
+    SceneFlowData m_SceneFlowData;
+    bool m_ExitRequested = false;
+    float m_TimeScale = 1.0f;
     // プレイヤー設定の正本。メニューは変更を要求するだけで、採否は Game が決める。
     PlayerPreferencesData m_PlayerPreferences;
     bool m_PreferencesDirty = false;

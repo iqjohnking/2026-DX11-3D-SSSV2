@@ -21,6 +21,7 @@ struct EnemyRobotAnimationDefinition
 // ループでも最初の通知で終了する。"DeathRemove" は削除を予約する時刻。
 struct EnemyRobotAnimationDefinitionSet
 {
+    static constexpr const char* kDirectory = "assets/model/samgrady_mech_low_poly/converted/";
 
     EnemyRobotAnimationDefinition Idle;
     EnemyRobotAnimationDefinition Walk;

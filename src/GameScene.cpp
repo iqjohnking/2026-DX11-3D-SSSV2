@@ -19,6 +19,8 @@ GameScene::GameScene(SceneDefinition definition, std::string sourcePath)
 
 bool GameScene::Initialize(Game& game, std::string& error)
 {
+    if (!SceneBase::Initialize(game, error)) return false;
+    if (!m_UIManager.Initialize(error)) return false;
     if (m_LoadFromFile && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
     m_AreaController.Reset();
     // 光源の正式な設定元はステージ配置だけにする。
@@ -79,6 +81,24 @@ void GameScene::Update(Game& game, float deltaTime)
     ApplyPlayerAreaSettings(game);
 }
 
+void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
+{
+    m_ActionHints.clear();
+    // 衝突・死亡・削除まで反映した現在のプレイヤーから、表示用の値だけを取得する。
+    const std::shared_ptr<PlayableCharacterBase> player = game.GetSceneDefinitionApplier().GetPlayer();
+    if (!player || !player->IsActive()) return;
+    GameUIState state;
+    state.Health = player->GetHealth();
+    state.MaxHealth = player->GetMaxHealth();
+    if (player->IsAlive())
+    {
+        state.LockOnPosition = player->GetLockOnTargetPosition();
+        if (!game.IsPaused()) player->GetActionHints(m_ActionHints);
+    }
+    state.ActionHints = m_ActionHints;
+    m_UIManager.Draw(renderer, camera, input, state);
+}
+
 void GameScene::ApplyPlayerAreaSettings(Game& game)
 {
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
@@ -96,4 +116,15 @@ void GameScene::ApplyPlayerAreaSettings(Game& game)
         player->ApplyAreaMovementSettings(selection->MovementSettings);
         ApplyAreaLightingSettings(*selection->LightingSettings);
     }
+}
+
+bool GameScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+{
+    if (cancelled.load()) return false;
+    if (m_LoadFromFile)
+    {
+        if (!SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
+        m_LoadFromFile = false;
+    }
+    return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error);
 }

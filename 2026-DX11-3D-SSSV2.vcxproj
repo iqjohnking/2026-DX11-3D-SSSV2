@@ -780,10 +780,20 @@
     <ClInclude Include="src\ActionHintsDefinition.h" />
     <ClInclude Include="src\ActionHintsDataLoader.h" />
     <ClInclude Include="src\ActionHintsUI.h" />
+    <ClInclude Include="src\GameUIManager.h" />
+    <ClInclude Include="src\GameUISettings.h" />
+    <ClInclude Include="src\GameUISettingsLoader.h" />
+    <ClInclude Include="src\LockOnUI.h" />
+    <ClInclude Include="src\HealthUI.h" />
     <ClCompile Include="src\ActionHintsDataLoader.cpp" />
     <ClCompile Include="src\ActionHintsUI.cpp" />
+    <ClCompile Include="src\GameUIManager.cpp" />
+    <ClCompile Include="src\GameUISettingsLoader.cpp" />
+    <ClCompile Include="src\LockOnUI.cpp" />
+    <ClCompile Include="src\HealthUI.cpp" />
     <ClCompile Include="src\LucianAction_Hints.cpp" />
     <None Include="assets\settings\action_hints.json" />
+    <None Include="assets\settings\game_ui.json" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\FullscreenPass.cpp" />
@@ -852,5 +862,22 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\TitleScene.cpp" />
+    <ClCompile Include="src\ResultScene.cpp" />
+    <ClCompile Include="src\LoadingScreen.cpp" />
+    <ClCompile Include="src\SceneFlowLoader.cpp" />
+    <ClInclude Include="src\LoadingScreen.h" />
+    <ClInclude Include="src\SceneFlowData.h" />
+    <ClInclude Include="src\SceneFlowLoader.h" />
+    <None Include="assets\settings\scene_flow.json" />
+    <None Include="assets\texture\TitleBeta.png" />
+    <None Include="assets\texture\resultBeta.png" />
+    <None Include="assets\texture\loadingMovie\loading_atlas.dds" />
+    <FxCompile Include="shader\SpriteMaskPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
   </ItemGroup>
 </Project>

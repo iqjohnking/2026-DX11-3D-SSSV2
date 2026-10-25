@@ -6,6 +6,8 @@
 #include "GameScene.h"
 #include "ResultScene.h"
 #include "Game.h"
+#include "ObjectManager.h"
+#include "ResourceManager.h"
 
 std::shared_ptr<SceneManager> SceneManager::GetInstance()
 {
@@ -54,26 +56,80 @@ void SceneManager::ChangeToNextScene()
 bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
 {
     error.clear();
-    if (!m_PendingScene)
-        return true;
-    // 安全な境界で旧世界を解放し、新しい場面が同じ管理者へ内容を登録する。
-    std::unique_ptr<SceneBase> nextScene = std::move(m_PendingScene);
-    game.ClearWorld();
-    m_CurrentScene.reset();
-    ++m_SceneRevision;
-    if (!nextScene->Initialize(game, error))
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources) { error = "ResourceManager is unavailable."; return false; }
+    if (m_PendingScene)
     {
-        // 初期化途中の物件や相機も残さず、空の世界として失敗を通知する。
+        // 背景処理が参照する Scene を破棄する前に、必ず処理を回収する。
+        resources->CancelPreload();
+        m_PreparingScene.reset();
         game.ClearWorld();
-        if (error.empty())
-            error = "Scene initialization failed.";
-        return false;
+        m_CurrentScene.reset();
+        ++m_SceneRevision;
+        m_LoadError.clear();
+        m_LoadingFramePresented = false;
+        m_PreloadStarted = false;
+        m_PreparingScene = std::move(m_PendingScene);
+        if (!m_PreparingScene->RequiresPreload()) return InitializePreparedScene(game, error);
     }
-    m_CurrentScene = std::move(nextScene);
+    if (!m_PreparingScene || !m_LoadingFramePresented) return true;
+    if (!m_PreloadStarted)
+    {
+        SceneBase* target = m_PreparingScene.get();
+        if (!target) { error = "The target scene is unavailable."; return FailTransition(game, error); }
+        if (!resources->BeginPreload([target](const std::atomic_bool& cancelled, std::string& loadError)
+            { return target->PreloadResources(cancelled, loadError); }, error)) return FailTransition(game, error);
+        m_PreloadStarted = true;
+        return true;
+    }
+    if (!resources->IsPreloadReady()) return true;
+    if (!resources->FinishPreload(error)) return FailTransition(game, error);
+    m_PreloadStarted = false;
+    return InitializePreparedScene(game, error);
+}
+
+// TITLE・GAME・RESULT は必ずここから一度だけ Initialize する。
+bool SceneManager::InitializePreparedScene(Game& game, std::string& error)
+{
+    if (!m_PreparingScene) { error = "The target scene is unavailable."; return FailTransition(game, error); }
+    try
+    {
+        if (!m_PreparingScene->Initialize(game, error)) return FailTransition(game, error);
+        game.GetObjectManager().ApplyPendingObjects();
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return FailTransition(game, error);
+    }
+    m_CurrentScene = std::move(m_PreparingScene);
+    m_LoadError.clear();
     return true;
 }
+
+bool SceneManager::FailTransition(Game& game, std::string& error)
+{
+    game.ClearWorld();
+    m_PreparingScene.reset();
+    m_PreloadStarted = false;
+    if (error.empty()) error = "Scene initialization failed.";
+    m_LoadError = error;
+    return false;
+}
+
+void SceneManager::NotifyFramePresented()
+{
+    if (m_PreparingScene) m_LoadingFramePresented = true;
+}
+
 void SceneManager::Shutdown()
 {
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (resources) resources->CancelPreload();
     m_PendingScene.reset();
+    m_PreparingScene.reset();
     m_CurrentScene.reset();
+    m_LoadError.clear();
+    m_PreloadStarted = false;
+    m_LoadingFramePresented = false;
 }

@@ -13,6 +13,18 @@
 
 using Microsoft::WRL::ComPtr;
 
+thread_local ID3D11DeviceContext* Texture::s_UploadContext = nullptr;
+
+Texture::ScopedUploadContext::ScopedUploadContext(ID3D11DeviceContext* context) : m_Previous(s_UploadContext)
+{
+    s_UploadContext = context;
+}
+
+Texture::ScopedUploadContext::~ScopedUploadContext()
+{
+    s_UploadContext = m_Previous;
+}
+
 bool Texture::CreateTextureResource(
     const unsigned char* pixels,
     int width,
@@ -25,7 +37,7 @@ bool Texture::CreateTextureResource(
 
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     ID3D11Device* device = renderer->GetDevice();
-    ID3D11DeviceContext* context = renderer->GetContext();
+    ID3D11DeviceContext* context = s_UploadContext ? s_UploadContext : renderer->GetContext();
     if (device == nullptr || context == nullptr)
         return false;
 

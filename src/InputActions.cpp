@@ -210,6 +210,8 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
         return {(menuPad->Gamepad.buttons & button) != 0, (menuPad->PreviousGamepad.buttons & button) != 0};
     };
     setButton(InputAction::Pause, AnyOf(key('P'), key(VK_ESCAPE)), pad(InputAPI::GameInputGamepadMenu));
+    setButton(InputAction::StartGame, key('P'), pad(InputAPI::GameInputGamepadMenu));
+    setButton(InputAction::Quit, key(VK_ESCAPE));
     setButton(InputAction::MenuUp, AnyOf(key(VK_UP), key('W')), pad(InputAPI::GameInputGamepadDPadUp));
     setButton(InputAction::MenuDown, AnyOf(key(VK_DOWN), key('S')), pad(InputAPI::GameInputGamepadDPadDown));
     setButton(InputAction::MenuLeft, AnyOf(key(VK_LEFT), key('A')), pad(InputAPI::GameInputGamepadDPadLeft));

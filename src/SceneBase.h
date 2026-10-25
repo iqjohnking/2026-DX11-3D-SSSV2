@@ -4,8 +4,14 @@
 #include "SceneLightingSettings.h"
 #include "AreaSettings.h"
 #include <string>
+#include <atomic>
+#include <memory>
 
 class Game;
+class Renderer;
+class Camera;
+class InputActions;
+class SpriteUI;
 
 // 場面の初期配置と遷移条件を担当し、物件と各システムは Game が管理する。
 class SceneBase
@@ -18,7 +24,12 @@ public:
     virtual SceneName GetName() const = 0;
     // 派生 Scene は自身の配置を読み込む。光源は関卡配置の profile が正式な設定元。
     virtual bool Initialize(Game& game, std::string& error);
-    virtual void Update(Game& game, float deltaTime) { (void)game; (void)deltaTime; }
+    virtual void Update(Game& game, float deltaTime);
+    // Game が後処理後の UI 描画段階で呼ぶ。文字は既存の文字パスへ提出する。
+    virtual void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) { (void)game; (void)renderer; (void)camera; (void)input; }
+    // 重い素材だけを先に読む。世界の物件や相機は Initialize で作る。
+    virtual bool RequiresPreload() const { return false; }
+    virtual bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     DirectionalLightSettings& GetDirectionalLight() { return m_DirectionalLight; }
     const DirectionalLightSettings& GetDirectionalLight() const { return m_DirectionalLight; }
     ToonSettings& GetToonSettings() { return m_ToonSettings; }
@@ -31,11 +42,13 @@ public:
 
 protected:
     SceneBase() = default;
+    bool InitializeBackground(const std::string& texturePath, std::string& error);
 
 private:
     // 場面の設定は場面が持ち、Renderer は描画時の GPU データだけを持つ。
     DirectionalLightSettings m_DirectionalLight;
     ToonSettings m_ToonSettings;
+    std::weak_ptr<SpriteUI> m_Background;
 };
 
 inline SceneBase::~SceneBase() = default;

@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <map>
+#include <atomic>
 #include <memory>
 #include <string>
 #include "ObjectOutlineSettings.h"
@@ -15,6 +16,7 @@ class SceneDefinitionApplier final
 {
 public:
     // 地形、プレイヤー、敵の順に初期化し、ObjectManager へ登録する。
+    static bool PreloadResources(const SceneDefinition& definition, const std::atomic_bool& cancelled, std::string& error);
     bool CreateObjects(Game& game, const SceneDefinition& definition, std::string& error);
 #if defined(_DEBUG)
     // Debug の即時編集で、配置の変更分を現在の物件へ反映する。

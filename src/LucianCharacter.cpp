@@ -909,3 +909,30 @@ void LucianCharacter::DrawShadow()
     m_Sword.DrawShadow();
     m_Drone.DrawShadow();
 }
+
+bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+{
+    if (cancelled.load()) return false;
+    LucianCharacterData data;
+    LucianAnimationDefinitionSet animations;
+    if (!LucianDataLoader::LoadCharacter(data, error) || !LucianDataLoader::LoadAnimations(animations, error)) return false;
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources) { error = "ResourceManager is unavailable."; return false; }
+    if (!resources->LoadSkinnedModel(kModelPath, error) || cancelled.load() ||
+        !resources->LoadTexture(kFaceSDFPath, error, TextureSamplingMode::Raw) ||
+        !resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
+    for (std::size_t index = 0; index < static_cast<std::size_t>(LucianAnimationState::Count); ++index)
+    {
+        if (cancelled.load()) return false;
+        const LucianAnimationDefinition* animation = animations.Find(static_cast<LucianAnimationState>(index));
+        if (!animation) { error = "Lucian animation definition is missing."; return false; }
+        if (!resources->LoadAnimationClip(kModelPath, std::string(LucianAnimationDefinitionSet::kDirectory) + animation->AnimationFile, error)) return false;
+    }
+    for (const LucianActionSettings* action : data.Actions.GetAllActions())
+    {
+        if (!action) continue;
+        for (const LucianActionEventDefinition& event : action->Events)
+            if (event.Name.starts_with("Effect:") && !ParticleEffectPresets::Preload(event.Name.substr(7), cancelled, error)) return false;
+    }
+    return LucianSword::PreloadResources(cancelled, error) && LucianDrone::PreloadResources(cancelled, error);
+}

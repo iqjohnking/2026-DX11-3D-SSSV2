@@ -1504,10 +1504,20 @@
       <Filter>src\Object\Text</Filter>
     </ClInclude>
     <ClInclude Include="src\ActionHintsUI.h"><Filter>src\Object\Text</Filter></ClInclude>
+    <ClInclude Include="src\GameUIManager.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\GameUISettings.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\GameUISettingsLoader.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\LockOnUI.h"><Filter>src\Object\Text</Filter></ClInclude>
+    <ClInclude Include="src\HealthUI.h"><Filter>src\Object\Text</Filter></ClInclude>
     <ClCompile Include="src\ActionHintsDataLoader.cpp"><Filter>src\Object\Text</Filter></ClCompile>
     <ClCompile Include="src\ActionHintsUI.cpp"><Filter>src\Object\Text</Filter></ClCompile>
+    <ClCompile Include="src\GameUIManager.cpp"><Filter>src\Scene</Filter></ClCompile>
+    <ClCompile Include="src\GameUISettingsLoader.cpp"><Filter>src\Scene</Filter></ClCompile>
+    <ClCompile Include="src\LockOnUI.cpp"><Filter>src\Object\Text</Filter></ClCompile>
+    <ClCompile Include="src\HealthUI.cpp"><Filter>src\Object\Text</Filter></ClCompile>
     <ClCompile Include="src\LucianAction_Hints.cpp"><Filter>src\Object\Character\Lucian</Filter></ClCompile>
     <None Include="assets\settings\action_hints.json"><Filter>assets</Filter></None>
+    <None Include="assets\settings\game_ui.json"><Filter>assets</Filter></None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\FullscreenPass.cpp">
@@ -1584,5 +1594,17 @@
     <ClCompile Include="src\ImGui_LucianSettings.cpp"><Filter>src\Tools\Editor</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\TitleScene.cpp"><Filter>src\Scene</Filter></ClCompile>
+    <ClCompile Include="src\ResultScene.cpp"><Filter>src\Scene</Filter></ClCompile>
+    <ClCompile Include="src\LoadingScreen.cpp"><Filter>src\Scene</Filter></ClCompile>
+    <ClCompile Include="src\SceneFlowLoader.cpp"><Filter>src\Scene</Filter></ClCompile>
+    <ClInclude Include="src\LoadingScreen.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\SceneFlowData.h"><Filter>src\Scene</Filter></ClInclude>
+    <ClInclude Include="src\SceneFlowLoader.h"><Filter>src\Scene</Filter></ClInclude>
+    <None Include="assets\settings\scene_flow.json"><Filter>assets</Filter></None>
+    <None Include="assets\texture\TitleBeta.png"><Filter>assets</Filter></None>
+    <None Include="assets\texture\resultBeta.png"><Filter>assets</Filter></None>
+    <None Include="assets\texture\loadingMovie\loading_atlas.dds"><Filter>assets</Filter></None>
+    <FxCompile Include="shader\SpriteMaskPS.hlsl"><Filter>shader</Filter></FxCompile>
   </ItemGroup>
 </Project>

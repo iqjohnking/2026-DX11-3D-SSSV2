@@ -135,6 +135,7 @@ int Application::MainLoop()
             const float deltaTime = std::chrono::duration<float>(currentTime - previousTime).count();
             previousTime = currentTime;
             m_Game->Update(deltaTime);
+            if (m_Game->ConsumeExitRequest()) PostMessageW(m_Window, WM_CLOSE, 0, 0);
             UpdateMouseCapture(m_Game->IsMouseLookActive() && m_InputManager->IsActive() && !m_ConfirmingClose);
             if (m_Failed)
                 return EXIT_FAILURE;

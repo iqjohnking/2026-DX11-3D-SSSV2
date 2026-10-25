@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <SimpleMath.h>
+#include <optional>
 
 // CameraManager が所有する相機。Assimp の左手系に合わせて行列を作る。
 class Camera final
@@ -17,6 +18,8 @@ public:
     bool SetPerspective(float fieldOfView, float nearPlane, float farPlane);
     DirectX::SimpleMath::Matrix GetViewMatrix() const;
     DirectX::SimpleMath::Matrix GetProjectionMatrix(float aspectRatio) const;
+    // 現在の相機でワールド座標を左上原点の画面座標へ変換する。画面外・クリップ範囲外は返さない。
+    std::optional<DirectX::SimpleMath::Vector2> ProjectToScreen(const DirectX::SimpleMath::Vector3& position, float width, float height) const;
 private:
     DirectX::SimpleMath::Vector3 m_Position{3.0f, 2.0f, -4.0f};
     DirectX::SimpleMath::Vector3 m_Target{0.0f, 0.5f, 0.0f};

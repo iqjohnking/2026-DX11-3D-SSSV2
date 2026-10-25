@@ -53,6 +53,8 @@ enum class InputAction
     MouseLookDelta,
     SelfDestruct,
     Pause,
+    StartGame,
+    Quit,
     MenuUp,
     MenuDown,
     MenuLeft,

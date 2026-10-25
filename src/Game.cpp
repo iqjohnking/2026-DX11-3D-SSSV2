@@ -3,6 +3,7 @@
 #if defined(_DEBUG)
 #include <chrono>
 #endif
+#include <cmath>
 
 #if defined(_DEBUG)
 #include "DebugManager.h"
@@ -22,8 +23,9 @@
 #include "ParticleManager.h"
 #include "BulletManager.h"
 #include "PauseMenu.h"
-#include "ActionHintsUI.h"
 #include "PlayableCharacterBase.h"
+#include "LoadingScreen.h"
+#include "SceneFlowLoader.h"
 
 std::shared_ptr<Game> Game::GetInstance()
 {
@@ -131,14 +133,6 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
         OutputDebugStringA((pauseError + "\n").c_str());
         return E_FAIL;
     }
-    m_ActionHintsUI = std::make_unique<ActionHintsUI>();
-    std::string hintsError;
-    if (!m_ActionHintsUI || !m_ActionHintsUI->Initialize(hintsError))
-    {
-        OutputDebugStringA((hintsError + "\n").c_str());
-        m_ActionHintsUI.reset();
-        return E_FAIL;
-    }
     // 保存済みの設定が壊れていれば元ファイルを残し、中性値で続ける。
     std::string preferenceError;
     if (!PlayerPreferences::Load(m_PlayerPreferences, m_PauseMenu->GetDefinition().Options, preferenceError))
@@ -161,7 +155,19 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     }
 #endif
 
-    m_SceneManager->ChangeScene(SceneName::GAME);
+    std::string flowError;
+    if (!SceneFlowLoader::Load(m_SceneFlowData, flowError))
+    {
+        OutputDebugStringA((flowError + "\n").c_str());
+        return E_FAIL;
+    }
+    m_LoadingScreen = std::make_unique<LoadingScreen>();
+    if (!m_LoadingScreen || !m_LoadingScreen->Initialize(m_SceneFlowData, flowError))
+    {
+        OutputDebugStringA((flowError + "\n").c_str());
+        return E_FAIL;
+    }
+    m_SceneManager->ChangeScene(SceneName::TITLE);
     std::string sceneError;
     if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
     {
@@ -175,11 +181,19 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     return S_OK;
 }
 
-void Game::Update(float deltaTime)
+bool Game::SetTimeScale(float scale)
 {
+    if (!std::isfinite(scale) || scale <= 0.0f || scale > 1.0f) return false;
+    m_TimeScale = scale;
+    return true;
+}
+
+void Game::Update(float realDeltaTime)
+{
+    if (!std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
 #if defined(_DEBUG)
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
-    m_FrameSeconds = deltaTime;
+    m_FrameSeconds = realDeltaTime;
 #endif
 
     // 入力を読み取り、開発版だけツールの入力占有を反映する。
@@ -206,26 +220,45 @@ void Game::Update(float deltaTime)
 #endif
 
     // 前フレームの切り替え予約を適用する。今回の要求は次フレームへ送る。
+    const bool wasLoading = m_SceneManager->IsLoading();
+    const std::uint64_t sceneRevision = m_SceneManager->GetSceneRevision();
     std::string sceneError;
     if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
     {
         OutputDebugStringA((sceneError + "\n").c_str());
+#if defined(_DEBUG)
+        m_SceneEditor.OnSceneLoadFailed(sceneError);
+#endif
+    }
+    const bool loading = m_SceneManager->IsLoading();
+    const bool sceneChanged = sceneRevision != m_SceneManager->GetSceneRevision() || (wasLoading && !loading);
+    if (loading)
+    {
+        if (m_LoadingScreen)
+        {
+            if (!wasLoading || sceneChanged) m_LoadingScreen->Restart();
+            m_LoadingScreen->Update(realDeltaTime);
+        }
+        if (!m_SceneManager->GetLoadError().empty() && m_InputActions->IsPressed(InputAction::Pause))
+            m_SceneManager->ChangeScene(SceneName::TITLE);
     }
 #if defined(_DEBUG)
-    if (m_InputActions->IsPressed(InputAction::NextScene))
+    if (!loading && m_InputActions->IsPressed(InputAction::NextScene))
     {
         m_SceneManager->ChangeToNextScene();
     }
 
     // 編集操作は物件の走査前に反映する。遊びの位置は編集稿へ書き戻さない。
-    m_SceneEditor.Update(*this);
+    if (!loading) m_SceneEditor.Update(*this);
 
 #endif
 
     // 開閉のフレームも世界を進めず、メニュー操作をゲームへ漏らさない。
-    const bool pauseFrame = UpdatePauseMenu();
+    const bool pauseFrame = loading || sceneChanged || UpdatePauseMenu();
     if (!pauseFrame)
     {
+        // 同じフレーム内の全ゲーム更新に同じ倍率を使う。実時間は UI と相機へ渡す。
+        const float gameDeltaTime = realDeltaTime * m_TimeScale;
         // 更新を始める前に、追加待ちの物件を世界へ反映する。
         m_ObjectManager->ApplyPendingObjects();
 
@@ -235,27 +268,37 @@ void Game::Update(float deltaTime)
         // F1 の切替を先に適用し、同じフレームの区画判定と操作可否を揃える。
         m_CameraManager->HandleInput();
 #endif
+        if (const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer();
+            player && player->IsActive() && m_ObjectManager->FindObject(player->GetId()) == player.get())
+        {
+#if defined(_DEBUG)
+            player->SetInputEnabled(m_CameraManager->IsGameplayCameraActive());
+#endif
+            player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
+                m_CameraManager->GetGameplayMovementYaw());
+        }
         if (scene)
         {
-            scene->Update(*this, deltaTime);
+            scene->Update(*this, gameDeltaTime);
         }
 
         // 全物件を更新してから衝突を通知し、最後に削除待ちの物件を解放する。
-        m_ObjectManager->Update(deltaTime);
+        m_CollisionSystem->BeginFrame();
+        m_ObjectManager->Update(gameDeltaTime, realDeltaTime);
         // 弾も移動区間を提出してから、全物件の接触をまとめて判定する。
-        m_BulletManager->Update(deltaTime);
+        m_BulletManager->Update(gameDeltaTime);
         m_CollisionSystem->Update();
         m_ObjectManager->EndFrame();
         m_BulletManager->EndFrame();
 
-        m_ParticleManager->Update(deltaTime);
+        m_ParticleManager->Update(gameDeltaTime);
 
         // 移動後の物件を追従するため、相機の位置更新は後に行う。
-        m_CameraManager->Update(deltaTime);
+        m_CameraManager->Update(realDeltaTime);
     }
     else if (m_PauseMenu && m_PauseMenu->IsPhotoMode())
     {
-        m_CameraManager->UpdatePhotoMode(deltaTime);
+        m_CameraManager->UpdatePhotoMode(realDeltaTime);
     }
 
 #if defined(_DEBUG)
@@ -281,8 +324,10 @@ HRESULT Game::Draw()
         return beginFrameResult;
     }
 
-    const SceneBase* scene = m_SceneManager->GetCurrentScene();
-    if (scene)
+    const bool loading = m_SceneManager->IsLoading();
+    if (loading && m_LoadingScreen) m_LoadingScreen->Draw(*m_Renderer, m_SceneManager->GetLoadError());
+    SceneBase* scene = m_SceneManager->GetCurrentScene();
+    if (scene && !loading)
     {
         const Camera& camera = m_CameraManager->GetCamera();
         ObjectManager& objects = *m_ObjectManager;
@@ -354,21 +399,11 @@ HRESULT Game::Draw()
         m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
         m_Renderer->SetCullMode(D3D11_CULL_NONE);
         m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
-        if (!m_PauseMenu || m_PauseMenu->IsHudVisible()) objects.Draw(RenderLayer::UI, camera);
-        // 衝突・死亡・削除まで反映した当フレームの値を渡す。UI はプレイヤーを保持しない。
-        if (!IsPaused() && m_ActionHintsUI && m_InputActions)
+        if (!m_PauseMenu || m_PauseMenu->IsHudVisible())
         {
-            const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer();
-            if (player && player->IsActive() && player->IsAlive())
-            {
-                player->GetActionHints(m_ActionHints);
-                // 補助表示の失敗でフレームを中断しない。同じ記録を毎フレーム出さない。
-                if (!m_ActionHintsUI->Draw(*m_Renderer, *m_InputActions, m_ActionHints) && !m_ActionHintsFailureReported)
-                {
-                    OutputDebugStringA("Action hints could not be drawn.\n");
-                    m_ActionHintsFailureReported = true;
-                }
-            }
+            objects.Draw(RenderLayer::UI, camera);
+            // 3D と同じ当フレームの Camera を渡し、HUD 非表示は場面 UI にも適用する。
+            if (m_InputActions) scene->DrawUI(*this, *m_Renderer, camera, *m_InputActions);
         }
 
         // 描画中の削除要求を、物件の走査が終わってから反映する。
@@ -392,14 +427,16 @@ HRESULT Game::Draw()
     }
 
 #if defined(_DEBUG)
-    m_DebugManager->DrawContent(
-        m_Renderer->GetWidth(),
-        m_Renderer->GetHeight(),
-        m_Renderer->GetAdapterName());
-
-    ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_CameraManager->GetCamera(),
-        static_cast<float>(m_Renderer->GetWidth()), static_cast<float>(m_Renderer->GetHeight()),
-        m_DebugManager->IsVisible());
+    if (!loading)
+    {
+        m_DebugManager->DrawContent(
+            m_Renderer->GetWidth(),
+            m_Renderer->GetHeight(),
+            m_Renderer->GetAdapterName());
+        ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_CameraManager->GetCamera(),
+            static_cast<float>(m_Renderer->GetWidth()), static_cast<float>(m_Renderer->GetHeight()),
+            m_DebugManager->IsVisible());
+    }
     m_DebugManager->EndFrame();
 
 #endif
@@ -409,6 +446,7 @@ HRESULT Game::Draw()
     const std::chrono::steady_clock::time_point presentStart = std::chrono::steady_clock::now();
 #endif
     const HRESULT presentResult = m_Renderer->Present();
+    if (SUCCEEDED(presentResult) && loading) m_SceneManager->NotifyFramePresented();
 #if defined(_DEBUG)
     const std::chrono::steady_clock::time_point finish = std::chrono::steady_clock::now();
 
@@ -446,11 +484,11 @@ void Game::Shutdown()
     // 弾は命中特效の発射元を持つため、粒子より先に解放する。
     m_BulletManager->Shutdown();
     m_ParticleManager->Shutdown();
+    m_LoadingScreen.reset();
     m_ResourceManager->Shutdown();
     SavePreferencesIfDirty();
     if (m_PauseMenu) m_PauseMenu->Shutdown();
     m_PauseMenu.reset();
-    m_ActionHintsUI.reset();
     m_PostProcess.Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
@@ -458,11 +496,14 @@ void Game::Shutdown()
 
 void Game::ClearWorld()
 {
+    m_TimeScale = 1.0f;
     if (m_PauseMenu) m_PauseMenu->Close();
     SavePreferencesIfDirty();
     m_CameraManager->EndPhotoMode();
     m_SoundManager->SetBgmDucking(1.0f);
     // 借用対象と接触履歴を先に解除し、正式物件と追加待ち物件の保持を解放する。
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer())
+        player->SetGameplayCamera(nullptr);
     m_CameraManager->Reset();
     m_CollisionSystem->Clear();
     m_ObjectManager->Clear();

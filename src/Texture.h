@@ -13,10 +13,20 @@ enum class TextureSamplingMode
 };
 
 // 2D テクスチャの読み込みと GPU リソースの所有を担当する。
-// Renderer の初期化後、即時コンテキストを使用するスレッドから呼び出す。
+// 通常は主スレッド、事前読み込み中は専用の転送コンテキストを使う。
 class Texture final
 {
 public:
+    class ScopedUploadContext final
+    {
+    public:
+        explicit ScopedUploadContext(ID3D11DeviceContext* context);
+        ~ScopedUploadContext();
+        ScopedUploadContext(const ScopedUploadContext&) = delete;
+        ScopedUploadContext& operator=(const ScopedUploadContext&) = delete;
+    private:
+        ID3D11DeviceContext* m_Previous = nullptr;
+    };
     Texture() = default;
     ~Texture() = default;
     Texture(const Texture&) = delete;
@@ -51,6 +61,7 @@ public:
     DXGI_FORMAT GetFormat() const { return m_Format; }
 
 private:
+    static thread_local ID3D11DeviceContext* s_UploadContext;
     bool LoadDDS(const std::string& filename, TextureSamplingMode samplingMode);
     bool LoadDDSFromMemory(const unsigned char* data, size_t length, TextureSamplingMode samplingMode);
     bool ApplyDDSResource(ID3D11Resource* resource, ID3D11ShaderResourceView* view);

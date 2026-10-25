@@ -181,3 +181,24 @@ Matrix EnemyRobotBase::GetModelWorld() const
     return Matrix::CreateScale(kModelScale) * Matrix::CreateRotationX(-DirectX::XM_PIDIV2) *
         GetHitModelWorld();
 }
+
+bool EnemyRobotBase::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+{
+    if (cancelled.load()) return false;
+    EnemyRobotAnimationDefinitionSet animations;
+    if (!EnemyRobotDataLoader::LoadAnimations(animations, error)) return false;
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources) { error = "ResourceManager is unavailable."; return false; }
+    if (!resources->LoadSkinnedModel(kModelPath, error) || cancelled.load() ||
+        !resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
+    for (EnemyRobotAnimationState state : {EnemyRobotAnimationState::Idle, EnemyRobotAnimationState::Walk,
+        EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
+        EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
+    {
+        if (cancelled.load()) return false;
+        const EnemyRobotAnimationDefinition* animation = animations.Find(state);
+        if (!animation) { error = "Robot animation definition is missing."; return false; }
+        if (!resources->LoadAnimationClip(kModelPath, std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile, error)) return false;
+    }
+    return ParticleEffectPresets::Preload("RobotExplosion", cancelled, error);
+}

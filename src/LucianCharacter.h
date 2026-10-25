@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <atomic>
+
 #include "ModelAppearance.h"
 #include "LucianActionController.h"
 
@@ -30,6 +32,8 @@ class CollisionSystem;
 class LucianCharacter final : public PlayableCharacterBase
 {
 public:
+    // 共用素材だけを先に読み、物件や発射元は作らない。
+    static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     const LucianActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
     // 無効な値は反映しない。読み込み済みの素材ファイルを変える場合は再初期化が必要。
     bool SetActionSettings(const LucianActionSettingsSet& actions);
