@@ -7,13 +7,11 @@
 #include <imgui.h>
 #include "SceneEditor.h"
 #include "Game.h"
-#include "Camera.h"
 #include "Renderer.h"
 #include "ResourceManager.h"
 #include "RenderingSettingsLoader.h"
 #include "LucianCharacter.h"
 #include "ImGui_LucianAnimationEditor.h"
-#include "CollisionDebugDrawer.h"
 #include "ImGui_ToolLayout.h"
 #include "ImGui_Transform.h"
 #include "ImGui_AreaSettings.h"
@@ -37,7 +35,6 @@ namespace
     };
     FileControls s_Files;
     ImGuiTextFilter s_Filter;
-    bool s_ShowAreaBounds = true;
 
     bool EditText(const char* label, std::string& value)
     {
@@ -419,7 +416,6 @@ namespace
         if (ImGui::Button("Duplicate")) { editor.DuplicateArea(id, error); editor.SetMessage(error); return; }
         ImGui::SameLine();
         if (ImGui::Button("Delete")) { editor.RemoveArea(id, error); editor.SetMessage(error); return; }
-        ImGui::Checkbox("Show area bounds", &s_ShowAreaBounds);
         bool changed = ImGui::DragFloat3("Bounds min", &area.Bounds.Min.x, 0.05f);
         changed |= ImGui::DragFloat3("Bounds max", &area.Bounds.Max.x, 0.05f);
         changed |= ImGui::InputInt("Priority", &area.Priority);
@@ -474,40 +470,9 @@ namespace
         if (changed) { std::string error; editor.SetDefinition(definition, true, error); editor.SetMessage(error); }
     }
 
-    // Area の範囲と選択物件の Collider をゲーム画面へ重ねて描く。
-    void DrawOverlay(const SceneEditor& editor, const SceneDefinitionApplier& definitionApplier, const Camera& camera, float width, float height)
-    {
-        if (width <= 0.0f || height <= 0.0f) return;
-        const Matrix projection = camera.GetViewMatrix() * camera.GetProjectionMatrix(width / height);
-        const ImVec2 origin = ImGui::GetMainViewport()->Pos;
-        ImDrawList* drawList = ImGui::GetBackgroundDrawList();
-        const auto lines = [&](const Collider& collider, ImU32 color)
-        {
-            for (const CollisionDebugLine& line : CollisionDebugDrawer::BuildLines(collider))
-            {
-                Vector2 start, end;
-                if (CollisionDebugDrawer::ProjectLine(line, projection, width, height, start, end))
-                    drawList->AddLine({origin.x + start.x, origin.y + start.y}, {origin.x + end.x, origin.y + end.y}, color, 2.0f);
-            }
-        };
-        const EditorSelection& selected = editor.GetSelection();
-        if (s_ShowAreaBounds)
-        {
-            for (const StageAreaDefinition& area : editor.GetDefinition().StageAreas)
-            {
-                Collider collider;
-                collider.type = ColliderType::AABB;
-                collider.aabb = area.Bounds;
-                lines(collider, (selected.Type == Kind::Area && selected.Id == area.Id) ? IM_COL32(255, 210, 40, 255) : IM_COL32(60, 190, 255, 160));
-            }
-        }
-        if (selected.Type == Kind::Object)
-            if (const std::shared_ptr<ObjectBase> object = definitionApplier.FindObject(selected.Id))
-                for (const Collider& collider : object->GetColliders()) lines(collider, IM_COL32(255, 210, 40, 255));
-    }
 }
 
-void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, const Camera& camera, float width, float height, bool visible)
+void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool visible)
 {
     std::uint64_t characterId = 0;
     if (visible)
@@ -557,7 +522,6 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, const Camera& came
             }
             ImGui::End();
         }
-        if (editor.HasDefinition()) DrawOverlay(editor, game.GetSceneDefinitionApplier(), camera, width, height);
         if (editor.GetSelection().Type == Kind::Object)
         {
             const std::shared_ptr<ObjectBase> object = game.GetSceneDefinitionApplier().FindObject(editor.GetSelection().Id);

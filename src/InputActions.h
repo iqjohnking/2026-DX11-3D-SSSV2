@@ -24,7 +24,7 @@ enum class InputAction
 #if defined(_DEBUG)
     ToggleCameraMode,
     TogglePerformance,
-    CycleDebugView,
+    ToggleGizmos,
     NextScene,
 #endif
     CameraMove,

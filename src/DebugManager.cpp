@@ -1,5 +1,7 @@
 ﻿#include "DebugManager.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iterator>
 #include <stdexcept>
 
@@ -9,7 +11,12 @@
 
 #include "JsonFile.h"
 #include "ImGui_ToolLayout.h"
-#include "CollisionDebugDrawer.h"
+#include "GizmoDrawer.h"
+#include "ImGui_Gizmos.h"
+#include "LucianCharacter.h"
+#include "ObjectManager.h"
+#include "SceneEditor.h"
+#include "SceneDefinitionApplier.h"
 #include "ImGui_Performance.h"
 #include "ImGui_CameraDebug.h"
 #include "ImGui_LightingDebug.h"
@@ -17,6 +24,32 @@
 #include "CameraManager.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+
+namespace
+{
+    // IK の探査線と接地点を共通の Gizmo 描画へ渡す。
+    void DrawFootIK(const FootIK::DebugLegs& legs, const GizmoDrawer& drawer)
+    {
+        constexpr float kMarkerHalfSize = 0.035f;
+        for (const FootIK::DebugLeg& leg : legs)
+        {
+            if (!leg.Active) continue;
+            // 緑は補正済み、橙は面を検出したが補正なし、赤は面なし。
+            ImU32 probeColor = IM_COL32(255, 80, 80, 255);
+            if (leg.Applied) probeColor = IM_COL32(80, 255, 80, 255);
+            else if (leg.HasSurface) probeColor = IM_COL32(255, 160, 40, 255);
+            drawer.DrawLine(leg.ProbeStart, leg.ProbeEnd, probeColor);
+            drawer.DrawCross(leg.SamplePoint, kMarkerHalfSize, IM_COL32(255, 220, 0, 255));
+            if (leg.HasSurface)
+            {
+                constexpr ImU32 kSurfaceColor = IM_COL32(0, 220, 255, 255);
+                drawer.DrawCross(leg.SurfacePoint, kMarkerHalfSize, kSurfaceColor);
+                drawer.DrawLine(leg.SurfacePoint, leg.SurfacePoint + leg.SurfaceNormal * 0.15f, kSurfaceColor);
+            }
+            drawer.DrawCross(leg.CorrectedPoint, kMarkerHalfSize, IM_COL32(255, 255, 255, 255));
+        }
+    }
+}
 
 std::shared_ptr<DebugManager> DebugManager::GetInstance()
 {
@@ -79,12 +112,11 @@ void DebugManager::DrawContent(
         ImGui_Performance::Draw(
             m_Performance,
             m_Fps,
-            m_ViewMode,
-            m_NormalDebugLength,
             width,
             height,
             adapterName,
             m_CanSaveSettings);
+        ImGui_Gizmos::Draw(*this);
         SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene();
         ImGui_CameraDebug::Draw((scene) ? CameraManager::GetInstance().get() : nullptr);
         ImGui_LightingDebug::Draw(scene);
@@ -131,24 +163,73 @@ void DebugManager::ToggleVisible()
     m_Visible = !m_Visible;
 }
 
-void DebugManager::CycleDebugView()
+bool DebugManager::IsGizmoSelected(GizmoCategory category) const
 {
-    switch (m_ViewMode)
-    {
-    case ViewMode::Off: m_ViewMode = ViewMode::Colliders; break;
-    case ViewMode::Colliders: m_ViewMode = ViewMode::Normals; break;
-    case ViewMode::Normals: m_ViewMode = ViewMode::Off; break;
-    }
+    const auto index = static_cast<std::size_t>(category);
+    return index < m_GizmoSelected.size() && m_GizmoSelected[index];
 }
 
-void DebugManager::DrawColliders(
-    const ObjectManager& objects,
-    const Camera& camera,
-    UINT width,
-    UINT height)
+void DebugManager::SetGizmoSelected(GizmoCategory category, bool selected)
 {
-    if (m_Initialized && m_ViewMode == ViewMode::Colliders)
-        CollisionDebugDrawer::Draw(objects, camera, static_cast<float>(width), static_cast<float>(height));
+    const auto index = static_cast<std::size_t>(category);
+    if (index < m_GizmoSelected.size()) m_GizmoSelected[index] = selected;
+}
+
+bool DebugManager::IsGizmoEnabled(GizmoCategory category) const
+{
+    return m_Initialized && m_GizmosVisible && IsGizmoSelected(category);
+}
+
+void DebugManager::SetNormalDebugLength(float length)
+{
+    if (std::isfinite(length)) m_NormalDebugLength = std::clamp(length, 0.005f, 0.2f);
+}
+
+void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& editor,
+    const SceneDefinitionApplier& definitionApplier, const Camera& camera, UINT width, UINT height)
+{
+    if (!m_Initialized || !m_GizmosVisible || width == 0 || height == 0) return;
+    const GizmoDrawer drawer(camera, static_cast<float>(width), static_cast<float>(height));
+    for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
+    {
+        if (!object || !object->IsActive()) continue;
+        if (IsGizmoEnabled(GizmoCategory::FootIK))
+        {
+            const auto* lucian = dynamic_cast<const LucianCharacter*>(object.get());
+            if (lucian && lucian->IsAlive())
+                DrawFootIK(lucian->GetAnimationController().GetFootIKDebugLegs(), drawer);
+        }
+        for (const Collider& collider : object->GetColliders())
+        {
+            const bool trigger = collider.IsTrigger();
+            const GizmoCategory category = trigger ? GizmoCategory::Triggers : GizmoCategory::Colliders;
+            if (!IsGizmoEnabled(category)) continue;
+            const ImU32 color = trigger ? IM_COL32(255, 220, 0, 255) : IM_COL32(0, 255, 100, 255);
+            drawer.DrawCollider(collider, color, 1.5f);
+        }
+    }
+    if (!editor.HasDefinition()) return;
+    const EditorSelection& selected = editor.GetSelection();
+    const bool showSelection = IsGizmoEnabled(GizmoCategory::Selection);
+    const bool showAreas = IsGizmoEnabled(GizmoCategory::AreaBounds);
+    for (const StageAreaDefinition& area : editor.GetDefinition().StageAreas)
+    {
+        const bool highlighted = showSelection && selected.Type == EditorSelection::Kind::Area && selected.Id == area.Id;
+        // 全 Area を隠していても、選択中の範囲は独立して表示できる。
+        if (!showAreas && !highlighted) continue;
+        Collider collider;
+        collider.type = ColliderType::AABB;
+        collider.aabb = area.Bounds;
+        const ImU32 color = highlighted ? IM_COL32(255, 210, 40, 255) : IM_COL32(60, 190, 255, 160);
+        drawer.DrawCollider(collider, color);
+    }
+    if (showSelection && selected.Type == EditorSelection::Kind::Object)
+    {
+        const std::shared_ptr<ObjectBase> object = definitionApplier.FindObject(selected.Id);
+        if (object)
+            for (const Collider& collider : object->GetColliders())
+                drawer.DrawCollider(collider, IM_COL32(255, 210, 40, 255));
+    }
 }
 
 void DebugManager::LoadSettings()
@@ -211,7 +292,8 @@ void DebugManager::Shutdown()
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
     m_Initialized = false;
-    m_ViewMode = ViewMode::Off;
+    m_GizmosVisible = false;
+    m_GizmoSelected = {true, true, true, true, true, false};
     m_NormalDebugLength = 0.05f;
     m_Performance = {};
     m_Fps = 0.0f;

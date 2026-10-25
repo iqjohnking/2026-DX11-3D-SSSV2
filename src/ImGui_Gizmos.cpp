@@ -1,0 +1,38 @@
+﻿#include "ImGui_Gizmos.h"
+
+#include <array>
+#include <imgui.h>
+#include "DebugManager.h"
+#include "ImGui_ToolLayout.h"
+
+void ImGui_Gizmos::Draw(DebugManager& debug)
+{
+    bool& open = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Gizmos);
+    if (!open) return;
+    ImGui::SetNextWindowSize(ImVec2(340.0f, 310.0f), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Gizmos), &open))
+    {
+        bool visible = debug.AreGizmosVisible();
+        if (ImGui::Checkbox("Show gizmos (F2)", &visible)) debug.SetGizmosVisible(visible);
+        ImGui::TextWrapped("F2 preserves category choices. F3 only hides tool windows.");
+        ImGui::Separator();
+        constexpr std::array<const char*, static_cast<std::size_t>(GizmoCategory::Count)> labels = {
+            "Colliders", "Triggers", "Foot IK", "Area bounds", "Selection highlight", "Model normals"
+        };
+        for (std::size_t index = 0; index < labels.size(); ++index)
+        {
+            const auto category = static_cast<GizmoCategory>(index);
+            bool selected = debug.IsGizmoSelected(category);
+            if (ImGui::Checkbox(labels[index], &selected)) debug.SetGizmoSelected(category, selected);
+        }
+        if (debug.IsGizmoSelected(GizmoCategory::Normals))
+        {
+            float length = debug.GetNormalDebugLength();
+            if (ImGui::SliderFloat("Normal length", &length, 0.005f, 0.2f, "%.3f"))
+                debug.SetNormalDebugLength(length);
+        }
+        ImGui::TextWrapped("Green: collision | Yellow: trigger / selection | Blue: area");
+        ImGui::TextWrapped("Lines show through objects. Model normals use scene depth.");
+    }
+    ImGui::End();
+}

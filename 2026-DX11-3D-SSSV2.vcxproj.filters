@@ -1616,4 +1616,10 @@
     <ClInclude Include="src\VictoryCameraController.h"><Filter>src\Camera</Filter></ClInclude>
     <ClCompile Include="src\VictoryCameraController.cpp"><Filter>src\Camera</Filter></ClCompile>
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\GizmoDrawer.h"><Filter>src\Tools\Debug</Filter></ClInclude>
+    <ClCompile Include="src\GizmoDrawer.cpp"><Filter>src\Tools\Debug</Filter></ClCompile>
+    <ClInclude Include="src\ImGui_Gizmos.h"><Filter>src\Tools\Debug</Filter></ClInclude>
+    <ClCompile Include="src\ImGui_Gizmos.cpp"><Filter>src\Tools\Debug</Filter></ClCompile>
+  </ItemGroup>
 </Project>

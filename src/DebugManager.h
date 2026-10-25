@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 #include <d3d11.h>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -9,6 +10,10 @@
 
 class Camera;
 class ObjectManager;
+class SceneEditor;
+class SceneDefinitionApplier;
+
+enum class GizmoCategory { Colliders, Triggers, FootIK, AreaBounds, Selection, Normals, Count };
 
 // すべて CPU 側の計測値。GPU の実行時間は含まない。
 struct FramePerformance
@@ -23,7 +28,6 @@ struct FramePerformance
 class DebugManager final
 {
 public:
-    enum class ViewMode { Off, Colliders, Normals };
     static std::shared_ptr<DebugManager> GetInstance();
     ~DebugManager() = default;
     DebugManager(const DebugManager&) = delete;
@@ -42,10 +46,17 @@ public:
     bool IsVisible() const { return m_Initialized && m_Visible; }
     bool WantsKeyboardInput() const;
     bool WantsMouseInput() const;
-    void CycleDebugView();
-    bool IsNormalDebugEnabled() const { return m_Initialized && m_ViewMode == ViewMode::Normals; }
+    void ToggleGizmos() { m_GizmosVisible = !m_GizmosVisible; }
+    bool AreGizmosVisible() const { return m_GizmosVisible; }
+    void SetGizmosVisible(bool visible) { m_GizmosVisible = visible; }
+    // 分類の選択を保ったまま、F2 で全体を表示・非表示にする。
+    bool IsGizmoSelected(GizmoCategory category) const;
+    void SetGizmoSelected(GizmoCategory category, bool selected);
+    bool IsGizmoEnabled(GizmoCategory category) const;
     float GetNormalDebugLength() const { return m_NormalDebugLength; }
-    void DrawColliders(const ObjectManager& objects, const Camera& camera, UINT width, UINT height);
+    void SetNormalDebugLength(float length);
+    void DrawGizmos(const ObjectManager& objects, const SceneEditor& editor,
+        const SceneDefinitionApplier& definitionApplier, const Camera& camera, UINT width, UINT height);
     void Shutdown();
 
 private:
@@ -55,7 +66,8 @@ private:
 
     bool m_Initialized = false;
     bool m_Visible = true;
-    ViewMode m_ViewMode = ViewMode::Off;
+    bool m_GizmosVisible = false;
+    std::array<bool, static_cast<std::size_t>(GizmoCategory::Count)> m_GizmoSelected{true, true, true, true, true, false};
     float m_NormalDebugLength = 0.05f;
     bool m_CanSaveSettings = true;
     std::filesystem::path m_SettingsPath;

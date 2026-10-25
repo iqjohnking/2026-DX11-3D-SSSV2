@@ -3,10 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <imgui.h>
-#include "Camera.h"
-#include "LucianCharacter.h"
-#include "ObjectManager.h"
 
 namespace
 {
@@ -18,52 +14,6 @@ namespace
 
     // 長さの退化や透視除算のゼロ付近を判定するしきい値。
     constexpr float kEpsilon = 1.0e-6f;
-
-    // IK の判定結果を線分にして、既存の投影処理で画面へ描く。
-    void DrawFootIK(
-        const FootIK::DebugLegs& legs,
-        const Matrix& viewProjection,
-        float width,
-        float height,
-        const ImVec2& origin,
-        ImDrawList& drawList)
-    {
-        const auto drawLine = [&](const Vector3& from, const Vector3& to, ImU32 color)
-        {
-            DirectX::SimpleMath::Vector2 start, end;
-            if (CollisionDebugDrawer::ProjectLine({from, to}, viewProjection, width, height, start, end))
-            {
-                drawList.AddLine(
-                    ImVec2(origin.x + start.x, origin.y + start.y),
-                    ImVec2(origin.x + end.x, origin.y + end.y),
-                    color,
-                    2.0f);
-            }
-        };
-        const auto drawCross = [&](const Vector3& point, ImU32 color)
-        {
-            constexpr float kMarkerHalfSize = 0.035f;
-            for (const Vector3& axis : {Vector3::UnitX, Vector3::UnitY, Vector3::UnitZ})
-                drawLine(point - axis * kMarkerHalfSize, point + axis * kMarkerHalfSize, color);
-        };
-        for (const FootIK::DebugLeg& leg : legs)
-        {
-            if (!leg.Active) continue;
-            // 緑は補正済み、橙は面を検出したが補正なし、赤は面なし。
-            ImU32 probeColor = IM_COL32(255, 80, 80, 255);
-            if (leg.Applied) probeColor = IM_COL32(80, 255, 80, 255);
-            else if (leg.HasSurface) probeColor = IM_COL32(255, 160, 40, 255);
-            drawLine(leg.ProbeStart, leg.ProbeEnd, probeColor);
-            drawCross(leg.SamplePoint, IM_COL32(255, 220, 0, 255));
-            if (leg.HasSurface)
-            {
-                constexpr ImU32 kSurfaceColor = IM_COL32(0, 220, 255, 255);
-                drawCross(leg.SurfacePoint, kSurfaceColor);
-                drawLine(leg.SurfacePoint, leg.SurfacePoint + leg.SurfaceNormal * 0.15f, kSurfaceColor);
-            }
-            drawCross(leg.CorrectedPoint, IM_COL32(255, 255, 255, 255));
-        }
-    }
 
     // 座標に NaN や無限大が含まれていないか確認する。
     bool IsFinite(const Vector3& point)
@@ -320,49 +270,4 @@ bool CollisionDebugDrawer::ProjectLine(
     start = {(a.x/a.w + 1.0f) * width * 0.5f, (1.0f - a.y/a.w) * height * 0.5f};
     end = {(b.x/b.w + 1.0f) * width * 0.5f, (1.0f - b.y/b.w) * height * 0.5f};
     return true;
-}
-
-// 有効な世界物件の Collider を集め、ImGui の背景描画リストへ線を描く。
-void CollisionDebugDrawer::Draw(
-    const ObjectManager& objects,
-    const Camera& camera,
-    float width,
-    float height)
-{
-    if (!ImGui::GetCurrentContext() || width <= 0.0f || height <= 0.0f) return;
-    // 現在のカメラと表示領域の縦横比から投影行列を作る。
-    const Matrix viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(width / height);
-    ImDrawList* drawList = ImGui::GetBackgroundDrawList();
-    // 投影結果は表示領域内の座標なので、ImGui ビューポートの原点を加えて描画する。
-    const ImVec2 origin = ImGui::GetMainViewport()->Pos;
-    for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
-    {
-        if (!object->IsActive()) continue;
-        if (const auto* lucian = dynamic_cast<const LucianCharacter*>(object.get()); lucian && lucian->IsAlive())
-        {
-            DrawFootIK(
-                lucian->GetAnimationController().GetFootIKDebugLegs(),
-                viewProjection,
-                width,
-                height,
-                origin,
-                *drawList);
-        }
-        for (const Collider& collider : object->GetColliders())
-        {
-            // トリガーは黄色、それ以外の衝突形状は緑色で区別する。
-            const ImU32 color = collider.IsTrigger() ? IM_COL32(255, 220, 0, 255) : IM_COL32(0, 255, 100, 255);
-            // 形状の各線分を画面へ投影して描く。深度バッファを使わないため、物体の裏側も表示される。
-            for (const CollisionDebugLine& line : BuildLines(collider))
-            {
-                DirectX::SimpleMath::Vector2 start, end;
-                if (ProjectLine(line, viewProjection, width, height, start, end))
-                    drawList->AddLine(
-                        ImVec2(origin.x + start.x, origin.y + start.y),
-                        ImVec2(origin.x + end.x, origin.y + end.y),
-                        color,
-                        1.5f);
-            }
-        }
-    }
 }

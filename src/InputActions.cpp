@@ -120,7 +120,7 @@ void InputActions::Update(const InputManager& input, bool captureKeyboard, bool 
     // 開発用の既存ショートカット。
     setButton(InputAction::ToggleCameraMode, key(VK_F1));
     setButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
-    setButton(InputAction::CycleDebugView, ReadKey(input, VK_F2));
+    setButton(InputAction::ToggleGizmos, ReadKey(input, VK_F2));
     setButton(InputAction::NextScene, key('0'));
 #endif
 

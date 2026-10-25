@@ -212,9 +212,9 @@ void Game::Update(float realDeltaTime)
     {
         m_DebugManager->ToggleVisible();
     }
-    if (m_InputActions->IsPressed(InputAction::CycleDebugView))
+    if (m_InputActions->IsPressed(InputAction::ToggleGizmos))
     {
-        m_DebugManager->CycleDebugView();
+        m_DebugManager->ToggleGizmos();
     }
 
 #endif
@@ -359,7 +359,7 @@ HRESULT Game::Draw()
         m_Renderer->SetToonParams(scene->GetToonSettings());
 #if defined(_DEBUG)
         m_Renderer->SetNormalDebug(
-            m_DebugManager->IsNormalDebugEnabled(),
+            m_DebugManager->IsGizmoEnabled(GizmoCategory::Normals),
             m_DebugManager->GetNormalDebugLength());
 #endif
         objects.Draw(RenderLayer::World3D, camera);
@@ -392,16 +392,6 @@ HRESULT Game::Draw()
         m_Renderer->SetCullMode(D3D11_CULL_NONE);
         m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
         objects.Draw(RenderLayer::WorldOverlay, camera);
-
-#if defined(_DEBUG)
-        // Collider の図形を提出する。表示は後の Debug UI 描画で行う。
-        m_DebugManager->DrawColliders(
-            objects,
-            camera,
-            m_Renderer->GetWidth(),
-            m_Renderer->GetHeight());
-
-#endif
 
         // ゲーム UI は画面座標で描き、3D の深度を使わない。
         m_Renderer->SetProjection2D();
@@ -443,9 +433,10 @@ HRESULT Game::Draw()
             m_Renderer->GetWidth(),
             m_Renderer->GetHeight(),
             m_Renderer->GetAdapterName());
-        ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_CameraManager->GetCamera(),
-            static_cast<float>(m_Renderer->GetWidth()), static_cast<float>(m_Renderer->GetHeight()),
-            m_DebugManager->IsVisible());
+        ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_DebugManager->IsVisible());
+        if (scene && m_ObjectManager && m_CameraManager)
+            m_DebugManager->DrawGizmos(*m_ObjectManager, m_SceneEditor, m_SceneDefinitionApplier,
+                m_CameraManager->GetCamera(), m_Renderer->GetWidth(), m_Renderer->GetHeight());
     }
     m_DebugManager->EndFrame();
 

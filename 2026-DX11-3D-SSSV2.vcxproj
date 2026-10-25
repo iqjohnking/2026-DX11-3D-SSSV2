@@ -889,4 +889,14 @@
     <ClInclude Include="src\VictoryCameraController.h" />
     <ClCompile Include="src\VictoryCameraController.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\GizmoDrawer.h" />
+    <ClCompile Include="src\GizmoDrawer.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="src\ImGui_Gizmos.h" />
+    <ClCompile Include="src\ImGui_Gizmos.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+  </ItemGroup>
 </Project>
