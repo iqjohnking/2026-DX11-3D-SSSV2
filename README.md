@@ -1,6 +1,6 @@
 # 2026-DX11-3D-SSSV2
 
-獨立的 DX11 專案，使用 Visual Studio 2026、v145、Windows SDK 與 C++20。
+獨立的 DX11 專案，使用 Visual Studio 2022 17.13 以上或 Visual Studio 2026、v143 工具集、Windows SDK 與 C++20；需安裝 C++ 桌面開發工具及 v143 工具集。
 
 Debug 是開發工具版，Release 是純遊戲版（規則見 [AGENTS.md](AGENTS.md) 的「Debug 開發工具與 Release 遊戲本體」）。F1／F2／F3 與 0 鍵場景切換等開發快捷鍵、關卡編輯器及 ImGui 面板只在 Debug 提供。
 以下的階段章節保留各階段當時的說明；與現行程式碼或 AGENTS.md 不同時，以程式碼與 AGENTS.md 為準。
@@ -243,7 +243,7 @@ main 的主控台 UTF-8 設定、CRT 記憶體報告及集中引入標頭也未�
 
 ## 建置與檢查
 
-用 Visual Studio 2026 開啟 `2026-DX11-3D-SSSV2.slnx`，選擇 Debug／x64。
+用 Visual Studio 2022 17.13 以上或 Visual Studio 2026 開啟 `2026-DX11-3D-SSSV2.slnx`，選擇 Debug／x64。Visual Studio 2026 也需要安裝 v143 工具集。
 輸出位於 `bin/x64/Debug/2026-DX11-3D-SSSV2.exe`。
 Release／x64 是純遊戲版，輸出位於 `bin/x64/Release/`，不編譯 Editor、ImGui 與其他開發工具；Debug／Release 的分界規則見 AGENTS.md。
 
