@@ -95,7 +95,9 @@ void SkinnedModel::Draw(
     if (!renderer) return;
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !m_MaterialBuffer || !appearance.Outline.IsEnabled)
+    {
         return;
+    }
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
     context->RSGetState(previousRasterizer.GetAddressOf());
@@ -130,6 +132,8 @@ void SkinnedModel::DrawGeometry(
 const MeshRenderer& SkinnedModel::GetMeshRenderer(std::size_t index, const SkinnedMeshReplacement& replacement) const
 {
     if (replacement.MeshIndex == index && replacement.Geometry && replacement.Geometry->IsValid())
+    {
         return *replacement.Geometry;
+    }
     return m_Meshes[index].Renderer;
 }

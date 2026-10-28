@@ -15,7 +15,9 @@ namespace
     {
         const std::wstring_view::size_type first = value.find_first_not_of(L" \t\r\n");
         if (first == std::wstring_view::npos)
+        {
             return {};
+        }
         const std::wstring_view::size_type last = value.find_last_not_of(L" \t\r\n");
         return value.substr(first, last - first + 1);
     }
@@ -32,7 +34,9 @@ namespace
         stream.imbue(std::locale::classic());
         T value{};
         if (!(stream >> value))
+        {
             return defaultValue;
+        }
         stream >> std::ws;
         // '12abc' のように数値の後ろに余計な文字がある場合は受け入れない。
         return stream.eof() ? value : defaultValue;
@@ -65,7 +69,9 @@ std::wstring IniFile::ReadString(
             static_cast<DWORD>(buffer.size()),
             absolutePath.c_str());
         if (length < buffer.size() - 1)
+        {
             return std::wstring(buffer.data(), length);
+        }
         // 固定長のバッファで長い値を途中まで返さない。
         if (buffer.size() > std::numeric_limits<DWORD>::max() / 2)
         {
@@ -112,8 +118,12 @@ bool IniFile::ReadBool(
         return (character >= L'A' && character <= L'Z') ? static_cast<wchar_t>(character + (L'a' - L'A')) : character;
     });
     if (value == L"true" || value == L"1" || value == L"yes" || value == L"on")
+    {
         return true;
+    }
     if (value == L"false" || value == L"0" || value == L"no" || value == L"off")
+    {
         return false;
+    }
     return isDefaultValue;
 }

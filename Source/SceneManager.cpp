@@ -76,7 +76,10 @@ bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
         m_IsLoadingFramePresented = false;
         m_IsPreloadStarted = false;
         m_PreparingScene = std::move(m_PendingScene);
-        if (!m_PreparingScene->IsPreloadRequired()) return InitializePreparedScene(game, error);
+        if (!m_PreparingScene->IsPreloadRequired())
+        {
+            return InitializePreparedScene(game, error);
+        }
     }
     if (!m_PreparingScene || !m_IsLoadingFramePresented) return true;
     if (!m_IsPreloadStarted)
@@ -88,12 +91,18 @@ bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
             return FailTransition(game, error);
         }
         if (!resources->BeginPreload([target](const std::atomic_bool& cancelled, std::string& loadError)
-            { return target->PreloadResources(cancelled, loadError); }, error)) return FailTransition(game, error);
+            { return target->PreloadResources(cancelled, loadError); }, error))
+        {
+            return FailTransition(game, error);
+        }
         m_IsPreloadStarted = true;
         return true;
     }
     if (!resources->IsPreloadReady()) return true;
-    if (!resources->FinishPreload(error)) return FailTransition(game, error);
+    if (!resources->FinishPreload(error))
+    {
+        return FailTransition(game, error);
+    }
     m_IsPreloadStarted = false;
     return InitializePreparedScene(game, error);
 }
@@ -108,7 +117,10 @@ bool SceneManager::InitializePreparedScene(Game& game, std::string& error)
     }
     try
     {
-        if (!m_PreparingScene->Initialize(game, error)) return FailTransition(game, error);
+        if (!m_PreparingScene->Initialize(game, error))
+        {
+            return FailTransition(game, error);
+        }
         game.GetObjectManager().ApplyPendingObjects();
     }
     catch (const std::exception& exception)

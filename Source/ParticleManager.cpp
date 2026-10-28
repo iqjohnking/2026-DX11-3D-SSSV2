@@ -118,7 +118,9 @@ void ParticleManager::UnregisterEmitter(EmitterId emitter)
 {
     std::map<EmitterId, Emitter>::iterator it = m_Emitters.find(emitter);
     if (it == m_Emitters.end())
+    {
         return;
+    }
     it->second.IsEmissionEnabled = false;
     it->second.IsRegistered = false;
     if (it->second.AliveCount == 0)
@@ -143,7 +145,9 @@ void ParticleManager::ClearEmitter(EmitterId emitter)
 {
     std::map<EmitterId, Emitter>::iterator it = m_Emitters.find(emitter);
     if (it == m_Emitters.end())
+    {
         return;
+    }
     std::erase_if(m_Particles, [emitter](const Particle& particle) { return particle.Emitter == emitter; });
     it->second.AliveCount = 0;
     it->second.SpawnAccumulator = 0.0f;

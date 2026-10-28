@@ -101,9 +101,18 @@ const char* PlayerPreferences::GetPageKey(PreferencePage page)
 }
 float PlayerPreferences::GetValue(const PlayerPreferencesData& data, const PreferenceBinding& binding)
 {
-    if (binding.Toggle) return data.*binding.Toggle ? 1.0f : 0.0f;
-    if (binding.Slider) return data.*binding.Slider;
-    if (binding.Choice) return static_cast<float>(data.*binding.Choice);
+    if (binding.Toggle)
+    {
+        return data.*binding.Toggle ? 1.0f : 0.0f;
+    }
+    if (binding.Slider)
+    {
+        return data.*binding.Slider;
+    }
+    if (binding.Choice)
+    {
+        return static_cast<float>(data.*binding.Choice);
+    }
     return 0.0f;
 }
 float PlayerPreferences::GetDisplayValue(const PlayerPreferencesData& data, const PreferenceBinding& binding, int authoredChoice)

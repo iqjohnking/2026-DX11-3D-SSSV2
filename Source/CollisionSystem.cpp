@@ -213,7 +213,10 @@ namespace
                               pair.ColliderA == target.ColliderA && pair.ColliderB == target.ColliderB;
             const bool isReversed = pair.ObjectA == target.ObjectB && pair.ObjectB == target.ObjectA &&
                                   pair.ColliderA == target.ColliderB && pair.ColliderB == target.ColliderA;
-            if ((isSame || isReversed) && pair.IsTrigger == target.IsTrigger) return &pair;
+            if ((isSame || isReversed) && pair.IsTrigger == target.IsTrigger)
+            {
+                return &pair;
+            }
         }
         return nullptr;
     }
@@ -221,7 +224,10 @@ namespace
     const CollisionSystem::SweptAttack* FindSweep(const std::vector<CollisionSystem::SweptAttack>& sweeps, ColliderId id)
     {
         for (const CollisionSystem::SweptAttack& sweep : sweeps)
-            if (sweep.Id == id) return &sweep;
+            if (sweep.Id == id)
+            {
+                return &sweep;
+            }
         return nullptr;
     }
 
@@ -555,7 +561,10 @@ void CollisionSystem::Update()
     // 古い接触の Exit を先に送り、採用した接触は優先度順。同順位は従来の順序を保つ。
     std::stable_sort(pending.begin(), pending.end(), [](const PendingPair& a, const PendingPair& b)
     {
-        if (a.Type != b.Type) return a.Type == CollisionEventType::Exit;
+        if (a.Type != b.Type)
+        {
+            return a.Type == CollisionEventType::Exit;
+        }
         return std::max(a.ResponseA.Priority, a.ResponseB.Priority) > std::max(b.ResponseA.Priority, b.ResponseB.Priority);
     });
     for (PendingPair& entry : pending)

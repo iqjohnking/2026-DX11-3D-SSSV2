@@ -86,7 +86,9 @@ HWND Application::CreateAppWindow(HINSTANCE instance)
     windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     windowClass.lpszClassName = kWindowClass;
     if (!RegisterClassExW(&windowClass))
+    {
         return nullptr;
+    }
 
     RECT rectangle{ 0, 0, kWindowWidth, kWindowHeight };
     if (!AdjustWindowRectExForDpi(&rectangle, kWindowStyle, FALSE, 0, GetDpiForSystem()))
@@ -147,7 +149,9 @@ int Application::MainLoop()
             }
             UpdateMouseCapture(m_Game->IsMouseLookActive() && m_InputManager->IsActive() && !m_IsConfirmingClose);
             if (m_IsFailed)
+            {
                 return EXIT_FAILURE;
+            }
             // Present の垂直同期を利用し、別の待機処理は追加しない。
             const HRESULT drawResult = m_Game->Draw();
             if (FAILED(drawResult))
@@ -164,13 +168,17 @@ bool Application::ToggleFullscreen()
 {
     const bool isFullscreen = !m_IsFullscreen;
     if (isFullscreen && !GetWindowRect(m_Window, &m_WindowedRectangle))
+    {
         return false;
+    }
 
     // V1 と同じく、元のウィンドウ位置・寸法を保存してからスタイルを切り替える。
     SetLastError(0);
     const DWORD style = isFullscreen ? WS_POPUP | WS_MINIMIZEBOX : kWindowStyle;
     if (!SetWindowLongPtrW(m_Window, GWL_STYLE, style) && GetLastError())
+    {
         return false;
+    }
 
     const int x = isFullscreen ? 0 : m_WindowedRectangle.left;
     const int y = isFullscreen ? 0 : m_WindowedRectangle.top;
@@ -178,7 +186,9 @@ bool Application::ToggleFullscreen()
     const int height = isFullscreen ? kFullscreenHeight : m_WindowedRectangle.bottom - m_WindowedRectangle.top;
     // SetWindowPos に伴う WM_SIZE で描画先を更新し、完了後に次のフレームへ進む。
     if (!SetWindowPos(m_Window, HWND_TOP, x, y, width, height, SWP_FRAMECHANGED | SWP_SHOWWINDOW))
+    {
         return false;
+    }
     m_IsFullscreen = isFullscreen;
     m_IsFrameClockResetRequested = true;
     return true;
@@ -212,7 +222,9 @@ void Application::ReportFailure(const wchar_t* text, HRESULT error)
 {
     // ダイアログ中の再通知で同じエラーを重ねず、失敗後は描画を停止する。
     if (m_IsFailed)
+    {
         return;
+    }
     m_IsFailed = true;
     wchar_t details[256]{};
     swprintf_s(details, L"%s\nHRESULT: 0x%08lX", text, static_cast<unsigned long>(error));
@@ -261,9 +273,13 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
     case WM_SYSCOMMAND:
         // Alt によるメニューモードへの移行を防ぎ、ゲームの更新を継続する。
         if ((wParam & 0xfff0) == SC_KEYMENU)
+        {
             return 0;
+        }
         if ((wParam & 0xfff0) == SC_SIZE || (wParam & 0xfff0) == SC_MAXIMIZE)
+        {
             return 0;
+        }
         break;
     case WM_SIZE:
         if (wParam != SIZE_MINIMIZED && !m_IsFailed)
@@ -319,7 +335,9 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
     // Debug ビルドでは Windows の入力メッセージを ImGui にも渡す。
 #if defined(_DEBUG)
     if (m_DebugManager->ProcessMessage(m_Window, message, wParam, lParam))
+    {
         return 1;
+    }
 #endif
     return DefWindowProcW(m_Window, message, wParam, lParam);
 }

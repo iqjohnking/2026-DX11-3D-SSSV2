@@ -75,7 +75,9 @@ DirectX::SimpleMath::Vector3 PlayableCharacterBase::BuildMoveDirection() const
         input = actions->GetValue(InputAction::Move);
     }
     if (GetMovement().GetAreaMovementSettings().Mode != AreaMovementMode::Free3D)
+    {
         return {input.x, 0.0f, input.z};
+    }
     Vector3 forward(0.0f, 0.0f, 1.0f);
     if (m_GameplayMovementYaw)
     {

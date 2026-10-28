@@ -39,10 +39,14 @@ bool MeshRenderer::UpdateVertices(const std::vector<SkinnedVertex3D>& vertices)
     }
     if (!context || !IsValid() || !m_IsDynamic || m_VertexStride != sizeof(SkinnedVertex3D) ||
         vertices.size() != m_VertexCount)
+    {
         return false;
+    }
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (FAILED(context->Map(m_VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+    {
         return false;
+    }
     std::memcpy(mapped.pData, vertices.data(), vertices.size() * sizeof(SkinnedVertex3D));
     context->Unmap(m_VertexBuffer.Get(), 0);
     return true;
@@ -137,7 +141,9 @@ void MeshRenderer::DrawGeometry() const
         context = renderer->GetContext();
     }
     if (!context || !IsValid())
+    {
         return;
+    }
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ID3D11Buffer* vertices = m_VertexBuffer.Get();
     const UINT stride = m_VertexStride, offset = 0;

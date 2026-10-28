@@ -9,7 +9,9 @@ bool SphereMesh::Create(float radius, unsigned int slices, unsigned int stacks)
 {
     Clear();
     if (!(IsPositiveDimension(radius) && slices >= 3 && stacks >= 2))
+    {
         return false;
+    }
     constexpr float pi = std::numbers::pi_v<float>;
     for (unsigned int stack = 0; stack <= stacks; ++stack)
     {

@@ -418,7 +418,9 @@ bool SceneDefinitionLoader::Load(const std::string& filePath, SceneDefinition& o
     try
     {
         if (Decode(JsonFile::Load(std::filesystem::path(std::u8string(resolved.begin(), resolved.end()))), outDefinition, error))
+        {
             return true;
+        }
     }
     catch (const std::exception& exception)
     {

@@ -20,7 +20,9 @@ bool StageGround::SetSize(float width, float depth, std::string& error)
         return false;
     }
     if (!RebuildModel(mesh, error))
+    {
         return false;
+    }
     m_Mesh = std::move(mesh);
     m_Width = width;
     m_Depth = depth;
@@ -32,7 +34,9 @@ void StageGround::UpdateCollision()
 {
     Collider* collider = GetTerrainCollider();
     if (!collider)
+    {
         return;
+    }
     collider->type = ColliderType::Quad;
     const Matrix world = GetTransform().GetWorldMatrix();
     // 描画した四隅から直接作り、有限の地面と衝突範囲を一致させる。

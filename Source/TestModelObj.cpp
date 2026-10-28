@@ -21,10 +21,14 @@ bool TestModelObj::Initialize(const std::string& modelPath, std::string& error)
     }
     std::shared_ptr<const StaticModel> model = resourceManager->LoadModel(modelPath, error);
     if (!model)
+    {
         return false;
+    }
     std::shared_ptr<const Shader> shader = resourceManager->LoadShader(kVertexShaderPath, kPixelShaderPath, error);
     if (!shader)
+    {
         return false;
+    }
     // 両方を取得してから置き換え、失敗時は以前の描画資源を維持する。
     m_Model = std::move(model);
     m_Shader = std::move(shader);
@@ -34,7 +38,9 @@ bool TestModelObj::Initialize(const std::string& modelPath, std::string& error)
 void TestModelObj::Draw()
 {
     if (!m_Shader || !m_Model)
+    {
         return;
+    }
     m_Shader->SetGpu();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;

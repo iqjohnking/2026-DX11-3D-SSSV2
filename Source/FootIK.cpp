@@ -30,7 +30,9 @@ bool FootIK::Initialize(const Skeleton& skeleton, const RigDefinition& rig, cons
         rig.ToesUpAxisLocal.LengthSquared() <= kEpsilon ||
         rig.LeftUpperLeg.empty() || rig.LeftLowerLeg.empty() || rig.LeftFoot.empty() || rig.LeftToes.empty() ||
         rig.RightUpperLeg.empty() || rig.RightLowerLeg.empty() || rig.RightFoot.empty() || rig.RightToes.empty())
+    {
         return false;
+    }
     for (std::size_t index = 0; index < skeleton.Nodes.size(); ++index)
     {
         if (skeleton.Nodes[index].ParentIndex < -1 ||

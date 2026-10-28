@@ -374,14 +374,20 @@ bool LucianAnimationController::TransitionTo(State state, const AnimationTransit
 
 bool LucianAnimationController::RestartTransition(State state, const AnimationTransitionSettings& settings)
 {
-    if (state != m_State) return TransitionTo(state, settings);
+    if (state != m_State)
+    {
+        return TransitionTo(state, settings);
+    }
     if (!HasAnimationClip(state) || !LucianAnimationTransitions::IsValid(settings)) return false;
     return BeginTransition(state, settings);
 }
 
 AnimationTransitionSettings LucianAnimationController::GetTransitionSettings(State from, State to) const
 {
-    if (const std::optional<AnimationTransitionSettings> settings = m_Transitions.Find(from, to)) return *settings;
+    if (const std::optional<AnimationTransitionSettings> settings = m_Transitions.Find(from, to))
+    {
+        return *settings;
+    }
     // 個別の転場設定がなければ転場の既定値を使い、開始位置だけは動作の再生方法に従う。
     AnimationTransitionSettings settings = m_Transitions.GetDefaults();
     if (const LucianPlaybackSettings* playback = FindPlayback(to))

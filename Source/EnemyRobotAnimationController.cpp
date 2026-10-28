@@ -11,7 +11,9 @@ namespace
     {
         if (settings.AnimationFile.empty() || !std::isfinite(settings.PlaybackSpeed) || settings.PlaybackSpeed <= 0.0f ||
             !std::isfinite(settings.BlendSeconds) || settings.BlendSeconds < 0.0f)
+        {
             return false;
+        }
         for (const AnimationEventMarker& event : settings.Events)
             if (!std::isfinite(event.ClipRatio) || event.ClipRatio < 0.0 ||
                 event.ClipRatio > 1.0 || event.Name.empty()) return false;

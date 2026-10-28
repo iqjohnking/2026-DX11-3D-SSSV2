@@ -46,7 +46,9 @@ bool EnemyRobotBase::Initialize(std::string& error)
     EnemyRobotData data;
     EnemyRobotAnimationDefinitionSet animations;
     if (!InitializeVariant(data, error) || !EnemyRobotDataLoader::LoadAnimations(animations, error))
+    {
         return false;
+    }
     if (!GetMovement().SetSettings(data.Movement) || !SetActionSettings(data.Actions))
     {
         error = "Robot movement or action settings are invalid.";

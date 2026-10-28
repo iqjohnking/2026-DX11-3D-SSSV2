@@ -20,7 +20,9 @@ bool StagePlatform::SetSize(const Vector3& size, std::string& error)
         return false;
     }
     if (!RebuildModel(mesh, error))
+    {
         return false;
+    }
     m_Mesh = std::move(mesh);
     m_Width = size.x;
     m_Height = size.y;
@@ -33,7 +35,9 @@ void StagePlatform::UpdateCollision()
 {
     Collider* collider = GetTerrainCollider();
     if (!collider)
+    {
         return;
+    }
     const Transform& transform = GetTransform();
     const Vector3 size = Vector3(m_Width, m_Height, m_Depth) * transform.GetScale();
     collider->type = ColliderType::OBB;

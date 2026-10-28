@@ -586,7 +586,9 @@ bool CharacterMovementComponent::SetSettings(const Settings& settings)
     if (!std::isfinite(settings.Gravity) || settings.Gravity > 0.0f ||
         !std::isfinite(settings.JumpVelocity) || settings.JumpVelocity < 0.0f ||
         !std::isfinite(settings.BodyPushWeight) || settings.BodyPushWeight < 0.0f)
+    {
         return false;
+    }
     m_Settings = settings;
     return true;
 }
@@ -657,7 +659,9 @@ void CharacterMovementComponent::Update(
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f ||
         !std::isfinite(horizontalVelocity.x) || !std::isfinite(horizontalVelocity.z) ||
         (verticalVelocity && !std::isfinite(*verticalVelocity)))
+    {
         return;
+    }
 
     MovementStep step{transform.GetPosition(), 
                       transform.GetScale(), 
@@ -792,7 +796,9 @@ Vector3 CharacterMovementComponent::ConstrainAreaDirection(const Vector3& direct
 {
     Vector3 horizontal{direction.x, 0.0f, direction.z};
     if (m_AreaSettings.Mode != AreaMovementMode::SideAxis && m_AreaSettings.Mode != AreaMovementMode::Rail)
+    {
         return horizontal;
+    }
     Vector3 axis = (m_AreaSettings.Mode == AreaMovementMode::Rail) ? m_AreaSettings.RailAxis : m_AreaSettings.MoveAxis;
     axis.y = 0.0f;
     if (axis.LengthSquared() <= 1.0e-6f) return Vector3::Zero;

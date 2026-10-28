@@ -7,7 +7,9 @@ bool Animation2D::SetSpriteSheet(int columns, int rows, int frameCount)
 {
     if (columns <= 0 || rows <= 0 || frameCount <= 0 ||
         static_cast<long long>(columns) * rows < frameCount)
+    {
         return false;
+    }
     m_Columns = columns;
     m_Rows = rows;
     m_FrameCount = frameCount;
@@ -18,7 +20,9 @@ bool Animation2D::SetSpriteSheet(int columns, int rows, int frameCount)
 bool Animation2D::Play(float framesPerSecond, bool isLooping)
 {
     if (!std::isfinite(framesPerSecond) || framesPerSecond <= 0.0f)
+    {
         return false;
+    }
     m_FramesPerSecond = framesPerSecond;
     m_IsLooping = isLooping;
     m_CurrentFrame = 0;
@@ -39,7 +43,9 @@ void Animation2D::Stop()
 bool Animation2D::SetFrame(int frame)
 {
     if (frame < 0 || frame >= m_FrameCount)
+    {
         return false;
+    }
     m_CurrentFrame = frame;
     m_FramePosition = frame;
     return true;
@@ -48,10 +54,14 @@ bool Animation2D::SetFrame(int frame)
 void Animation2D::Update(double deltaSeconds)
 {
     if (!IsPlaying() || !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
+    {
         return;
+    }
     const double advancedFrames = deltaSeconds * m_FramesPerSecond;
     if (!std::isfinite(advancedFrames))
+    {
         return;
+    }
     if (m_IsLooping)
     {
         m_FramePosition = std::fmod(m_FramePosition + std::fmod(advancedFrames, m_FrameCount), m_FrameCount);

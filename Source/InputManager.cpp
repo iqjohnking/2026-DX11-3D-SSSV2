@@ -44,10 +44,14 @@ InputManager::~InputManager()
 HRESULT InputManager::Initialize()
 {
     if (m_GameInput)
+    {
         return S_OK;
+    }
     HRESULT result = GameInputCreate(m_GameInput.GetAddressOf());
     if (FAILED(result))
+    {
         return result;
+    }
     m_GameInput->SetFocusPolicy(GameInputDefaultFocusPolicy);
     // 複数のキーボードとマウスは、種類ごとに一つの入力として集約する。
     result = m_GameInput->CreateAggregateDevice(GameInputKindKeyboard, &m_KeyboardId);
@@ -130,7 +134,9 @@ void InputManager::ApplyDeviceChanges()
 void InputManager::SetActive(bool isActive)
 {
     if (m_IsActive == isActive)
+    {
         return;
+    }
     // 切り替えの両方向でキャッシュを消し、以前の押下や移動を持ち越さない。
     m_IsActive = isActive;
     m_IsTransitionResetPending = true;
@@ -155,11 +161,15 @@ void InputManager::Update()
 {
     m_IsTransitionResetThisFrame = false;
     if (!m_GameInput)
+    {
         return;
+    }
     // 入力停止中も接続・切断は反映し、復帰時に装置一覧が古くならないようにする。
     ApplyDeviceChanges();
     if (!m_IsActive)
+    {
         return;
+    }
     // 最新状態を読み取る方式。フレーム間の全入力イベントを走査する処理ではない。
     ReadKeyboard();
     ReadMouse();
@@ -188,7 +198,9 @@ void InputManager::ReadKeyboard()
     m_Keys.fill(false);
     ComPtr<IGameInputReading> reading;
     if (FAILED(m_GameInput->GetCurrentReading(GameInputKindKeyboard, m_KeyboardDevice.Get(), reading.GetAddressOf())))
+    {
         return;
+    }
     std::vector<GameInputKeyState> keys(reading->GetKeyCount());
     const std::uint32_t count = reading->GetKeyState(static_cast<std::uint32_t>(keys.size()), keys.data());
     for (std::uint32_t index = 0; index < count; ++index)

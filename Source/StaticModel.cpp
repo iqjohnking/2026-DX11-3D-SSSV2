@@ -82,7 +82,9 @@ void StaticModel::Draw(
     if (!renderer) return;
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !IsValid())
+    {
         return;
+    }
     renderer->SetModelOutline({}, false);
     renderer->SetWorldMatrix(world);
     renderer->SetInstanceOverride(instanceOverride);
@@ -106,7 +108,9 @@ void StaticModel::Draw(
     if (!renderer) return;
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !IsValid() || !appearance.Outline.IsEnabled)
+    {
         return;
+    }
 
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
     context->RSGetState(previousRasterizer.GetAddressOf());
@@ -129,7 +133,10 @@ void StaticModel::Draw(
 int StaticModel::FindMaterialIndex(const std::string& name) const
 {
     for (std::size_t i = 0; i < m_MaterialNames.size(); ++i)
-        if (m_MaterialNames[i] == name) return static_cast<int>(i);
+        if (m_MaterialNames[i] == name)
+        {
+            return static_cast<int>(i);
+        }
     return -1;
 }
 

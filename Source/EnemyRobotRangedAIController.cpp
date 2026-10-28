@@ -88,9 +88,13 @@ EnemyRobotRangedAIController::State EnemyRobotRangedAIController::SelectAction(c
 {
     const EnemyRobotActionSettingsSet& actions = m_Character.GetActionSettings();
     if (distance < m_Shooting.RetreatDistance)
+    {
         return (actions.WalkBack.MaxSpeed > 0.0f) ? State::WalkBack : State::Idle;
+    }
     if (distance > m_Shooting.AttackRange)
+    {
         return (actions.Walk.MaxSpeed > 0.0f) ? State::Walk : State::Idle;
+    }
     if (m_CooldownRemaining <= 0.0f && IsAimed(toward)) return State::Shoot;
     // 射程内で待機し、行動層がその場で標的へ向ける。
     return State::Idle;

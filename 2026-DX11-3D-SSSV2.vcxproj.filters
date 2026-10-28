@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
   <ItemGroup>
-    <Filter Include="src" />
+    <Filter Include="Source" />
     <Filter Include="shader" />
     <Filter Include="assets" />
     <Filter Include="assets\model" />

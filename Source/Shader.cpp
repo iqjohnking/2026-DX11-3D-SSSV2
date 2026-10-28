@@ -115,7 +115,9 @@ void Shader::SetGpu() const
         context = renderer->GetContext();
     }
     if (!context || !IsValid())
+    {
         return;
+    }
     context->VSSetShader(m_VertexShader.Get(), nullptr, 0);
     context->PSSetShader(m_PixelShader.Get(), nullptr, 0);
     context->GSSetShader(m_GeometryShader.Get(), nullptr, 0);

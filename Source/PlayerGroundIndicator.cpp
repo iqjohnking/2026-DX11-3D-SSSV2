@@ -146,7 +146,9 @@ bool PlayerGroundIndicator::Initialize(std::string& error)
     if (!LoadSettings(m_Settings, error)) return false;
     std::shared_ptr<Texture> texture = std::make_shared<Texture>();
     if (!texture->Load(BuildCircleTexture(), error) || !SpriteBase::Initialize(texture, error))
+    {
         return false;
+    }
     SetSize({m_Settings.Diameter, m_Settings.Diameter});
     SetColor(m_Settings.Color);
     SetVisible(false);
@@ -223,7 +225,9 @@ void PlayerGroundIndicator::Draw()
 {
     const std::shared_ptr<CharacterBase> character = m_Character.lock();
     if (!character || !character->IsAlive())
+    {
         return;
+    }
 
     if (m_IsSurfacePresent && m_Opacity > 0.0f)
     {

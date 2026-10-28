@@ -26,7 +26,9 @@ void ModelMaterial::SetGpu(
         context = renderer->GetContext();
     }
     if (!context || !materialBuffer)
+    {
         return;
+    }
     // 空槽・未ロード画像は既定画像を使う。物件ごとの変更を共有データへ書き戻さない。
     const std::shared_ptr<const Texture>& texture = (textureOverride && textureOverride->IsLoaded()) ? textureOverride : m_DiffuseTexture;
     MaterialData parameters = m_Parameters;

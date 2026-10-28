@@ -31,7 +31,9 @@ bool FreeCameraController::SetSettings(const FreeCameraControllerSettings& setti
         !std::isfinite(settings.MinPitchDegrees) || !std::isfinite(settings.MaxPitchDegrees) ||
         settings.MinPitchDegrees <= -89.0f || settings.MaxPitchDegrees >= 89.0f ||
         settings.MinPitchDegrees > settings.MaxPitchDegrees)
+    {
         return false;
+    }
     m_Settings = settings;
     m_Pitch = std::clamp(
         m_Pitch,
@@ -54,7 +56,9 @@ bool FreeCameraController::SetAngles(float yawDegrees, float pitchDegrees)
 bool FreeCameraController::SetMoveSpeed(float speed)
 {
     if (!std::isfinite(speed) || speed < 0.0f)
+    {
         return false;
+    }
     m_Settings.MoveSpeed = speed;
     m_Settings.VerticalSpeed = speed;
     return true;
@@ -63,7 +67,9 @@ bool FreeCameraController::SetMoveSpeed(float speed)
 void FreeCameraController::Update(Camera& camera, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
+    {
         return;
+    }
     Vector3 lookDelta = Vector3::Zero;
     Vector3 look = Vector3::Zero;
     Vector3 move = Vector3::Zero;

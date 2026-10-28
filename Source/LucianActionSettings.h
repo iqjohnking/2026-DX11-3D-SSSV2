@@ -182,7 +182,10 @@ struct LucianActionSettingsSet
             &HeavyAttack, &AirHeavyAttack};
         for (const LucianActionSettings* action : actions)
             for (const LucianActionPhaseSettings& phase : action->Phases)
-                if (phase.Animation == animation) return &phase;
+                if (phase.Animation == animation)
+                {
+                    return &phase;
+                }
         return nullptr;
     }
     const LucianPlaybackSettings* FindPlayback(LucianAnimationState animation) const

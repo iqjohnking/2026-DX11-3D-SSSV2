@@ -69,7 +69,9 @@ std::shared_ptr<DebugManager> DebugManager::GetInstance()
 bool DebugManager::Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context)
 {
     if (m_IsInitialized)
+    {
         return true;
+    }
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
@@ -103,7 +105,9 @@ bool DebugManager::ProcessMessage(HWND window, UINT message, WPARAM wParam, LPAR
 void DebugManager::BeginFrame()
 {
     if (!m_IsInitialized)
+    {
         return;
+    }
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
@@ -305,7 +309,9 @@ void DebugManager::LoadSettings()
 void DebugManager::SaveSettings()
 {
     if (!m_CanSaveSettings || m_SettingsPath.empty())
+    {
         return;
+    }
     try
     {
         // 既存の項目順を保ち、変更する鍵だけを書き換える。
@@ -328,7 +334,9 @@ void DebugManager::SaveSettings()
 void DebugManager::Shutdown()
 {
     if (!m_IsInitialized)
+    {
         return;
+    }
     SaveSettings();
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();

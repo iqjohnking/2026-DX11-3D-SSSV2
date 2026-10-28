@@ -24,7 +24,9 @@ namespace
             settings.MinPitchDegrees > settings.MaxPitchDegrees || !std::isfinite(settings.InitialPitchDegrees) ||
             !std::isfinite(settings.LookAtOffset.x) || !std::isfinite(settings.LookAtOffset.y) ||
             !std::isfinite(settings.LookAtOffset.z))
+        {
             return false;
+        }
         return true;
     }
 
@@ -50,7 +52,9 @@ bool GameplayCameraController::IsValidAreaCameraSettings(const AreaCameraSetting
         !std::isfinite(settings.LookAheadMaxOffset.x) || settings.LookAheadMaxOffset.x < 0.0f ||
         !std::isfinite(settings.LookAheadMaxOffset.y) || settings.LookAheadMaxOffset.y < 0.0f ||
         !std::isfinite(settings.LookAheadSmoothSpeed) || settings.LookAheadSmoothSpeed < 0.0f)
+    {
         return false;
+    }
     CameraArm arm;
     return arm.SetSettings(settings.Arm);
 }

@@ -95,7 +95,9 @@ bool CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
     if (!GameplayCameraController::IsValidAreaCameraSettings(settings)) return false;
     if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get());
         gameplay && !gameplay->ApplyAreaCameraSettings(settings))
+    {
         return false;
+    }
     m_AreaCameraSettings = settings;
     return true;
 }

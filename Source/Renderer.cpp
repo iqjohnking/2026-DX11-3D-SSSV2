@@ -28,14 +28,18 @@ std::shared_ptr<Renderer> Renderer::GetInstance()
 HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
 {
     if (m_SwapChain)
+    {
         return S_OK;
+    }
     m_Width = width;
     m_Height = height;
 
     Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
     HRESULT result = CreateDXGIFactory1(IID_PPV_ARGS(factory.GetAddressOf()));
     if (FAILED(result))
+    {
         return result;
+    }
     Microsoft::WRL::ComPtr<IDXGIFactory6> preferredFactory;
     factory.As(&preferredFactory);
 
@@ -52,9 +56,13 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
                 IID_PPV_ARGS(adapter.GetAddressOf()))
             : factory->EnumAdapters1(index, adapter.GetAddressOf());
         if (result == DXGI_ERROR_NOT_FOUND)
+        {
             return DXGI_ERROR_UNSUPPORTED;
+        }
         if (FAILED(result))
+        {
             return result;
+        }
         DXGI_ADAPTER_DESC1 adapterDescription{};
         if (FAILED(adapter->GetDesc1(&adapterDescription)) || (adapterDescription.Flags & DXGI_ADAPTER_FLAG_SOFTWARE))
         {
@@ -106,7 +114,9 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
     description.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
     result = factory->CreateSwapChain(m_Device.Get(), &description, m_SwapChain.GetAddressOf());
     if (FAILED(result))
+    {
         return result;
+    }
     // 独占全画面への Alt+Enter 切り替えは使用しない。
     result = factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER);
     if (SUCCEEDED(result))
@@ -134,10 +144,14 @@ HRESULT Renderer::CreateRenderTarget()
     Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
     HRESULT result = m_SwapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
     if (FAILED(result))
+    {
         return result;
+    }
     result = m_Device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_RenderTarget.GetAddressOf());
     if (FAILED(result))
+    {
         return result;
+    }
     D3D11_TEXTURE2D_DESC depthDesc{};
     depthDesc.Width = m_Width;
     depthDesc.Height = m_Height;
@@ -164,14 +178,18 @@ HRESULT Renderer::Create3DResources()
     bufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     HRESULT result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_MatrixBuffer.GetAddressOf());
     if (FAILED(result))
+    {
         return result;
+    }
     bufferDesc.ByteWidth = sizeof(InstanceOverride);
     const InstanceOverride defaults;
     D3D11_SUBRESOURCE_DATA initialData{};
     initialData.pSysMem = &defaults;
     result = m_Device->CreateBuffer(&bufferDesc, &initialData, m_InstanceOverrideBuffer.GetAddressOf());
     if (FAILED(result))
+    {
         return result;
+    }
     static_assert(sizeof(FaceSDFBufferData) == 64);
     static_assert(offsetof(FaceSDFBufferData, Options) == 48);
     static_assert(sizeof(AlphaDitherBufferData) == 48);
@@ -225,7 +243,9 @@ HRESULT Renderer::Create3DResources()
         desc.BackFace = desc.FrontFace;
         result = m_Device->CreateDepthStencilState(&desc, m_DepthStates[i].GetAddressOf());
         if (FAILED(result))
+        {
             return result;
+        }
     }
     for (size_t i = 0; i < m_BlendStates.size(); ++i)
     {
@@ -242,7 +262,9 @@ HRESULT Renderer::Create3DResources()
         target.BlendOpAlpha = D3D11_BLEND_OP_ADD;
         result = m_Device->CreateBlendState(&desc, m_BlendStates[i].GetAddressOf());
         if (FAILED(result))
+        {
             return result;
+        }
     }
     for (size_t i = 0; i < m_CullStates.size(); ++i)
     {
@@ -252,7 +274,9 @@ HRESULT Renderer::Create3DResources()
         desc.DepthClipEnable = TRUE;
         result = m_Device->CreateRasterizerState(&desc, m_CullStates[i].GetAddressOf());
         if (FAILED(result))
+        {
             return result;
+        }
     }
     D3D11_SAMPLER_DESC samplerDesc{};
     samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
@@ -262,7 +286,9 @@ HRESULT Renderer::Create3DResources()
     samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
     result = m_Device->CreateSamplerState(&samplerDesc, m_Sampler.GetAddressOf());
     if (FAILED(result))
+    {
         return result;
+    }
     samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     result = m_Device->CreateSamplerState(&samplerDesc, m_ClampSampler.GetAddressOf());
     if (FAILED(result)) return result;
@@ -328,7 +354,9 @@ void Renderer::SetCullMode(D3D11_CULL_MODE mode)
 void Renderer::SetTextureAddressMode(TextureAddressMode mode)
 {
     if (!m_Context)
+    {
         return;
+    }
     ID3D11SamplerState* sampler = (mode == TextureAddressMode::Clamp) ? m_ClampSampler.Get() : m_Sampler.Get();
     m_Context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
 }
@@ -337,7 +365,9 @@ void Renderer::SetNormalDebug(bool isEnabled, float length)
 {
     m_IsNormalDebugEnabled = isEnabled;
     if (!isEnabled || !m_Context || !m_NormalDebugBuffer)
+    {
         return;
+    }
     NormalDebugBufferData params;
     params.Length = std::isfinite(length) ? std::clamp(length, 0.005f, 0.2f) : params.Length;
     m_Context->UpdateSubresource(m_NormalDebugBuffer.Get(), 0, nullptr, &params, 0, 0);
@@ -347,7 +377,9 @@ void Renderer::DrawVertexNormals(UINT vertexCount, bool isSkinned)
 {
     const std::shared_ptr<const Shader>& shader = isSkinned ? m_NormalDebugSkinnedShader : m_NormalDebugStaticShader;
     if (!m_IsNormalDebugEnabled || !m_Context || !shader || !m_NormalDebugBuffer || vertexCount == 0)
+    {
         return;
+    }
 
     // メッシュの頂点・World・骨行列をそのまま使い、CPU 側に姿勢のコピーを作らない。
     Microsoft::WRL::ComPtr<ID3D11VertexShader> previousVertexShader;
@@ -418,7 +450,9 @@ void Renderer::SetCamera(const Camera& camera)
 void Renderer::SetWorldMatrix(const DirectX::SimpleMath::Matrix& world)
 {
     if (!m_Context || !m_MatrixBuffer)
+    {
         return;
+    }
     m_Matrices.World = world;
     m_Context->UpdateSubresource(m_MatrixBuffer.Get(), 0, nullptr, &m_Matrices, 0, 0);
     ID3D11Buffer* buffer = m_MatrixBuffer.Get();
@@ -428,7 +462,9 @@ void Renderer::SetWorldMatrix(const DirectX::SimpleMath::Matrix& world)
 void Renderer::SetInstanceOverride(const InstanceOverride& instanceOverride)
 {
     if (!m_Context || !m_InstanceOverrideBuffer)
+    {
         return;
+    }
     m_Context->UpdateSubresource(m_InstanceOverrideBuffer.Get(), 0, nullptr, &instanceOverride, 0, 0);
     ID3D11Buffer* buffer = m_InstanceOverrideBuffer.Get();
     m_Context->PSSetConstantBuffers(ShaderSlots::InstanceOverride, 1, &buffer);
@@ -446,7 +482,9 @@ namespace
 void Renderer::SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline)
 {
     if (!m_Context || !m_OutlineBuffer)
+    {
         return;
+    }
 
     // 公開の外観データから、不正な数値を GPU へ渡さない。
     const OutlineSettings defaults;
@@ -540,9 +578,13 @@ void Renderer::BindAlphaDitherWithoutFarFade()
 HRESULT Renderer::Resize(UINT width, UINT height)
 {
     if (!m_SwapChain || width == 0 || height == 0)
+    {
         return S_OK;
+    }
     if (width == m_Width && height == m_Height)
+    {
         return S_OK;
+    }
     // Direct2D も旧バックバッファを参照するため、ResizeBuffers より先に解放する。
     if (m_TextRenderer)
     {
@@ -556,7 +598,9 @@ HRESULT Renderer::Resize(UINT width, UINT height)
     m_DepthTarget.Reset();
     const HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
     if (FAILED(result))
+    {
         return result;
+    }
     m_Width = width;
     m_Height = height;
     HRESULT targetResult = CreateRenderTarget();
@@ -570,7 +614,9 @@ HRESULT Renderer::Resize(UINT width, UINT height)
 HRESULT Renderer::BeginFrame()
 {
     if (!m_RenderTarget || !m_DepthTarget)
+    {
         return E_UNEXPECTED;
+    }
     if (m_TextRenderer)
     {
         m_TextRenderer->BeginFrame();
@@ -602,7 +648,9 @@ void Renderer::BindBackBuffer()
 HRESULT Renderer::DrawText()
 {
     if (!m_TextRenderer || !m_Context || !m_RenderTarget)
+    {
         return E_UNEXPECTED;
+    }
     // DX11 と Direct2D は同じ画面を共有する。文字パスの前後だけ描画先を切り替える。
     m_Context->OMSetRenderTargets(0, nullptr, nullptr);
     const HRESULT result = m_TextRenderer->DrawPending(m_SwapChain.Get());

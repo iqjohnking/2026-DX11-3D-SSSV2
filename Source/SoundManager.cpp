@@ -28,11 +28,15 @@ SoundManager::SoundEntry::~SoundEntry()
 HRESULT SoundManager::Initialize()
 {
     if (m_Engine)
+    {
         return S_OK;
+    }
     const HRESULT comResult = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     // 既に別の COM モードで初期化されている場合は、その初期化を利用する。
     if (FAILED(comResult) && comResult != RPC_E_CHANGED_MODE)
+    {
         return comResult;
+    }
     m_IsComInitialized = SUCCEEDED(comResult);
     HRESULT result = XAudio2Create(m_Engine.GetAddressOf(), 0);
     if (SUCCEEDED(result))
@@ -143,7 +147,9 @@ bool SoundManager::Stop(const std::string& name)
 {
     SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry)
+    {
         return false;
+    }
     if (entry->Voice)
     {
         entry->Voice->DestroyVoice();
@@ -157,7 +163,9 @@ bool SoundManager::Pause(const std::string& name)
 {
     SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !entry->Voice || IsFinished(name) || FAILED(entry->Voice->Stop()))
+    {
         return false;
+    }
     entry->IsPaused = true;
     return true;
 }
@@ -166,7 +174,9 @@ bool SoundManager::Resume(const std::string& name)
 {
     SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !entry->Voice || !entry->IsPaused || FAILED(entry->Voice->Start()))
+    {
         return false;
+    }
     entry->IsPaused = false;
     return true;
 }
@@ -175,7 +185,9 @@ bool SoundManager::IsFinished(const std::string& name) const
 {
     const SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !entry->Voice)
+    {
         return true;
+    }
     XAUDIO2_VOICE_STATE state{};
     entry->Voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
     return state.BuffersQueued == 0;
@@ -185,7 +197,9 @@ bool SoundManager::SetSpeed(const std::string& name, float ratio)
 {
     SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !entry->Voice || !std::isfinite(ratio))
+    {
         return false;
+    }
     return SUCCEEDED(entry->Voice->SetFrequencyRatio(std::clamp(ratio, XAUDIO2_MIN_FREQ_RATIO, XAUDIO2_MAX_FREQ_RATIO)));
 }
 
@@ -193,7 +207,9 @@ bool SoundManager::SetVolume(const std::string& name, float volume)
 {
     SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || !std::isfinite(volume))
+    {
         return false;
+    }
     entry->Settings.Volume = std::clamp(volume, 0.0f, XAUDIO2_MAX_VOLUME_LEVEL);
     ApplyVolume(*entry);
     return true;
@@ -202,7 +218,9 @@ bool SoundManager::SetVolume(const std::string& name, float volume)
 void SoundManager::SetMasterVolume(float volume)
 {
     if (!std::isfinite(volume))
+    {
         return;
+    }
     m_MasterVolume = std::clamp(volume, 0.0f, 1.0f);
     if (m_MasteringVoice)
     {
@@ -213,7 +231,9 @@ void SoundManager::SetMasterVolume(float volume)
 void SoundManager::SetBgmVolume(float volume)
 {
     if (!std::isfinite(volume))
+    {
         return;
+    }
     m_BgmVolume = std::clamp(volume, 0.0f, 1.0f);
     ApplyAllVolumes();
 }
@@ -221,7 +241,9 @@ void SoundManager::SetBgmVolume(float volume)
 void SoundManager::SetSeVolume(float volume)
 {
     if (!std::isfinite(volume))
+    {
         return;
+    }
     m_SeVolume = std::clamp(volume, 0.0f, 1.0f);
     ApplyAllVolumes();
 }
@@ -229,7 +251,9 @@ void SoundManager::SetSeVolume(float volume)
 void SoundManager::SetBgmDucking(float multiplier)
 {
     if (!std::isfinite(multiplier))
+    {
         return;
+    }
     m_BgmDucking = std::clamp(multiplier, 0.0f, 1.0f);
     ApplyAllVolumes();
 }
@@ -238,7 +262,9 @@ bool SoundManager::RecreateVoice(SoundEntry& entry)
 {
     IXAudio2SourceVoice* voice = nullptr;
     if (FAILED(m_Engine->CreateSourceVoice(&voice, &entry.Data->GetFormat(), 0, XAUDIO2_MAX_FREQ_RATIO)))
+    {
         return false;
+    }
     // Stop は非同期なので、再生し直すときは旧 Voice を破棄して位置を確実に戻す。
     if (entry.Voice)
     {

@@ -4,7 +4,7 @@
 
 #include <cmath>
 
-bool LucianActionController::CanStartAttackB() const
+bool LucianActionController::IsAttackBAllowed() const
 {
     return m_State == State::AttackA && IsAttackComboReady();
 }

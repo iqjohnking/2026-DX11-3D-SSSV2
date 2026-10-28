@@ -76,13 +76,19 @@ public:
     Collider* FindCollider(ColliderId id)
     {
         for (Collider& collider : m_Colliders)
-            if (collider.GetId() == id) return &collider;
+            if (collider.GetId() == id)
+            {
+                return &collider;
+            }
         return nullptr;
     }
     const Collider* FindCollider(ColliderId id) const
     {
         for (const Collider& collider : m_Colliders)
-            if (collider.GetId() == id) return &collider;
+            if (collider.GetId() == id)
+            {
+                return &collider;
+            }
         return nullptr;
     }
 

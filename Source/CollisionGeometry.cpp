@@ -154,13 +154,17 @@ Vector3 ClosestPointOnTriangle(const Vector3& point, const Vector3& a, const Vec
     const float d1 = ab.Dot(ap);
     const float d2 = ac.Dot(ap);
     if (d1 <= 0.0f && d2 <= 0.0f)
+    {
         return a;
+    }
 
     const Vector3 bp = point - b;
     const float d3 = ab.Dot(bp);
     const float d4 = ac.Dot(bp);
     if (d3 >= 0.0f && d4 <= d3)
+    {
         return b;
+    }
 
     const float vc = d1 * d4 - d3 * d2;
     if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f)
@@ -172,7 +176,9 @@ Vector3 ClosestPointOnTriangle(const Vector3& point, const Vector3& a, const Vec
     const float d5 = ab.Dot(cp);
     const float d6 = ac.Dot(cp);
     if (d6 >= 0.0f && d5 <= d6)
+    {
         return c;
+    }
 
     const float vb = d5 * d2 - d1 * d6;
     if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f)
@@ -392,19 +398,31 @@ bool IsCollisionSphere(const CollisionBoundingSphere& p1, const CollisionBoundin
 bool IsCollisionAABB(const BoundingBoxAABB& p1, const BoundingBoxAABB& p2)
 {
     if (p1.Max.x < p2.Min.x)
+    {
         return false;
+    }
     if (p1.Min.x > p2.Max.x)
+    {
         return false;
+    }
 
     if (p1.Max.y < p2.Min.y)
+    {
         return false;
+    }
     if (p1.Min.y > p2.Max.y)
+    {
         return false;
+    }
 
     if (p1.Max.z < p2.Min.z)
+    {
         return false;
+    }
     if (p1.Min.z > p2.Max.z)
+    {
         return false;
+    }
 
     return true;
 }
@@ -452,11 +470,17 @@ bool CollisionSegmentAABB(const Segment& segment, const BoundingBoxAABB& aabb, f
     float tMax = 1.0f;
 
     if (!IntersectSlab(segment.StartPoint.x, direction.x, aabb.Min.x, aabb.Max.x, tMin, tMax))
+    {
         return false;
+    }
     if (!IntersectSlab(segment.StartPoint.y, direction.y, aabb.Min.y, aabb.Max.y, tMin, tMax))
+    {
         return false;
+    }
     if (!IntersectSlab(segment.StartPoint.z, direction.z, aabb.Min.z, aabb.Max.z, tMin, tMax))
+    {
         return false;
+    }
 
     if (hitT != nullptr)
     {
@@ -543,9 +567,13 @@ bool IsCollisionOBB(const BoundingBoxOBB& obbA, const BoundingBoxOBB& obbB)
     for (int i = 0; i < 3; ++i)
     {
         if (!IsOverlappingOnAxis(obbA, obbB, axesA[i]))
+        {
             return false;
+        }
         if (!IsOverlappingOnAxis(obbA, obbB, axesB[i]))
+        {
             return false;
+        }
     }
 
     for (int i = 0; i < 3; ++i)
@@ -553,7 +581,9 @@ bool IsCollisionOBB(const BoundingBoxOBB& obbA, const BoundingBoxOBB& obbB)
         for (int j = 0; j < 3; ++j)
         {
             if (!IsOverlappingOnAxis(obbA, obbB, axesA[i].Cross(axesB[j])))
+            {
                 return false;
+            }
         }
     }
 
@@ -1078,7 +1108,9 @@ bool GetSweptCapsuleOBBEntryContact(
         if (std::abs(delta) <= kEpsilon)
         {
             if (intervalMax < -extent || intervalMin > extent)
+            {
                 return false;
+            }
             continue;
         }
 
@@ -1094,11 +1126,15 @@ bool GetSweptCapsuleOBBEntryContact(
         }
         exitT = std::min(exitT, axisExitT);
         if (enterT > exitT || enterT > 1.0f)
+        {
             return false;
+        }
     }
 
     if (enterAxis < 0 || enterT < 0.0f)
+    {
         return false;
+    }
     outContact.Normal = axes[enterAxis] * enterSign;
     return true;
 }
@@ -1554,7 +1590,9 @@ bool IsCollisionCapsuleQuad(const BoundingCapsule& capsule, const QuadCollider& 
     Vector3 segmentPoint, trianglePoint;
     const Segment segment{ capsule.StartPoint, capsule.EndPoint };
     if (CollisionSegmentQuad(segment, quad.Corners.data()))
+    {
         return true;
+    }
     return SqDistSegmentTriangle(
         segment,
         quad.Corners[0],

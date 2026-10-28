@@ -117,9 +117,8 @@ private:
     // 開始条件の判定。実際の要求と操作提示の両方から呼び、状態を変更しない。
     bool CanHandleActionInput(const DirectX::SimpleMath::Vector3& direction) const;
     bool CanStartGroundJump() const;
-    bool CanStartAction(State action, const DirectX::SimpleMath::Vector3& direction) const;
+    bool CanStartAction(State targetState, const DirectX::SimpleMath::Vector3& direction) const;
     bool CanTransition(State target, const DirectX::SimpleMath::Vector3& direction) const;
-    bool CanBeginAction(State action) const;
     std::optional<float> GetCancelDelaySeconds(State target) const;
     std::optional<float> GetCancelWindowDelaySeconds(const LucianActionCancelWindowSettings& window) const;
     std::optional<State> GetAttackInputTarget(const DirectX::SimpleMath::Vector3& direction) const;
@@ -190,11 +189,11 @@ private:
     void UpdateDashCompletion(const Input& input);
 
     // 攻撃と判定イベント。実装は動作別 cpp に置く。
-    bool CanStartAttackA() const;
-    bool CanStartAttackB() const;
-    bool CanStartAttackC() const;
-    bool CanStartHeavyAttack() const;
-    bool CanStartAirHeavyAttack() const;
+    bool IsAttackAAllowed() const;
+    bool IsAttackBAllowed() const;
+    bool IsAttackCAllowed() const;
+    bool IsHeavyAttackAllowed() const;
+    bool IsAirHeavyAttackAllowed() const;
     void EnterAttackA();
     void EnterAttackB(const DirectX::SimpleMath::Vector3& direction);
     void EnterSwordAttack(const DirectX::SimpleMath::Vector3& direction);

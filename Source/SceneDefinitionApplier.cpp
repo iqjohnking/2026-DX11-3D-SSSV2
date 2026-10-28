@@ -28,10 +28,22 @@ namespace
     // 配置の外観設定を適用するため、対応する物件の外観を取得する。
     ModelAppearance* Appearance(ObjectBase& object)
     {
-        if (GoalObject* goal = dynamic_cast<GoalObject*>(&object)) return &goal->GetModelAppearance();
-        if (StageTerrainBase* terrain = dynamic_cast<StageTerrainBase*>(&object)) return &terrain->GetModelAppearance();
-        if (LucianCharacter* player = dynamic_cast<LucianCharacter*>(&object)) return &player->GetModelAppearance();
-        if (EnemyRobotBase* enemy = dynamic_cast<EnemyRobotBase*>(&object)) return &enemy->GetModelAppearance();
+        if (GoalObject* goal = dynamic_cast<GoalObject*>(&object))
+        {
+            return &goal->GetModelAppearance();
+        }
+        if (StageTerrainBase* terrain = dynamic_cast<StageTerrainBase*>(&object))
+        {
+            return &terrain->GetModelAppearance();
+        }
+        if (LucianCharacter* player = dynamic_cast<LucianCharacter*>(&object))
+        {
+            return &player->GetModelAppearance();
+        }
+        if (EnemyRobotBase* enemy = dynamic_cast<EnemyRobotBase*>(&object))
+        {
+            return &enemy->GetModelAppearance();
+        }
         return nullptr;
     }
 
@@ -71,12 +83,27 @@ namespace
 
     bool ResizeObject(ObjectBase& object, const SceneObjectDefinition& definition, std::string& error)
     {
-        if (GoalObject* goal = dynamic_cast<GoalObject*>(&object)) return goal->SetSize(definition.Size, error);
-        if (StageGround* ground = dynamic_cast<StageGround*>(&object)) return ground->SetSize(definition.Size.x, definition.Size.z, error);
-        if (StagePlatform* platform = dynamic_cast<StagePlatform*>(&object)) return platform->SetSize(definition.Size, error);
-        if (StageRamp* ramp = dynamic_cast<StageRamp*>(&object)) return ramp->SetSize(definition.Size.x, definition.Size.y,
+        if (GoalObject* goal = dynamic_cast<GoalObject*>(&object))
+        {
+            return goal->SetSize(definition.Size, error);
+        }
+        if (StageGround* ground = dynamic_cast<StageGround*>(&object))
+        {
+            return ground->SetSize(definition.Size.x, definition.Size.z, error);
+        }
+        if (StagePlatform* platform = dynamic_cast<StagePlatform*>(&object))
+        {
+            return platform->SetSize(definition.Size, error);
+        }
+        if (StageRamp* ramp = dynamic_cast<StageRamp*>(&object))
+        {
+            return ramp->SetSize(definition.Size.x, definition.Size.y,
             definition.BottomLength, definition.TopLength, definition.TopPosition, error);
-        if (StageCylinder* cylinder = dynamic_cast<StageCylinder*>(&object)) return cylinder->SetSize(definition.Radius, definition.Size.y, error);
+        }
+        if (StageCylinder* cylinder = dynamic_cast<StageCylinder*>(&object))
+        {
+            return cylinder->SetSize(definition.Radius, definition.Size.y, error);
+        }
         return true;
     }
 #endif
@@ -280,7 +307,10 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         const SceneObjectDefinition* previous = m_Definition.FindObject(next.Id);
         if (!previous)
         {
-            if (!CreateObject(game, next, error)) return RejectChanges(accepted, next.Id, error);
+            if (!CreateObject(game, next, error))
+            {
+                return RejectChanges(accepted, next.Id, error);
+            }
             accepted.Objects.push_back(next);
             continue;
         }
@@ -295,7 +325,10 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         {
             continue;
         }
-        if (!IsSameGeometry(next, *previous) && !ResizeObject(*object, next, error)) return RejectChanges(accepted, next.Id, error);
+        if (!IsSameGeometry(next, *previous) && !ResizeObject(*object, next, error))
+        {
+            return RejectChanges(accepted, next.Id, error);
+        }
         if (!IsSameTransform(next.InitialTransform, previous->InitialTransform))
         {
             object->SetTransform(next.InitialTransform);

@@ -46,7 +46,9 @@ TextRenderer::~TextRenderer()
 HRESULT TextRenderer::Initialize(IDXGISwapChain* swapChain)
 {
     if (!swapChain)
+    {
         return E_POINTER;
+    }
     Shutdown();
     HRESULT result = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, m_DrawFactory.GetAddressOf());
     if (SUCCEEDED(result))
@@ -92,7 +94,9 @@ HRESULT TextRenderer::LoadFonts()
     ComPtr<IDWriteFontSetBuilder1> builder;
     HRESULT result = m_WriteFactory->CreateFontSetBuilder(builder.GetAddressOf());
     if (FAILED(result))
+    {
         return result;
+    }
     for (const wchar_t* file : files)
     {
         ComPtr<IDWriteFontFile> fontFile;
@@ -105,7 +109,9 @@ HRESULT TextRenderer::LoadFonts()
             result = builder->AddFontFile(fontFile.Get());
         }
         if (FAILED(result))
+        {
             return result;
+        }
     }
     // OS のフォントセット API を使い、独自 COM ローダーは持たない。
     ComPtr<IDWriteFontSet> fontSet;
@@ -118,16 +124,22 @@ HRESULT TextRenderer::LoadFonts()
 HRESULT TextRenderer::SetFont(const TextStyle& style)
 {
     if (!m_WriteFactory || !m_FontCollection)
+    {
         return E_UNEXPECTED;
+    }
     const wchar_t* family = GetFontFamily(style.Font);
     if (!family || !std::isfinite(style.Size) || style.Size <= 0.0f ||
         !MathUtil::IsFinite(style.ShadowOffset) || !IsValidColor(style.Color) || !IsValidColor(style.ShadowColor))
+    {
         return E_INVALIDARG;
+    }
     UINT32 familyIndex = 0;
     BOOL exists = FALSE;
     HRESULT result = m_FontCollection->FindFamilyName(family, &familyIndex, &exists);
     if (FAILED(result) || !exists)
+    {
         return FAILED(result) ? result : DWRITE_E_NOFONT;
+    }
     // 書式が同じなら作成済みの TextFormat を使い、色と影だけを更新する。
     if (m_TextFormat && style.Font == m_Style.Font && style.Size == m_Style.Size &&
         style.Weight == m_Style.Weight && style.Style == m_Style.Style && style.Alignment == m_Style.Alignment)
@@ -150,7 +162,9 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
         result = format->SetTextAlignment(style.Alignment);
     }
     if (FAILED(result))
+    {
         return result;
+    }
     m_TextFormat = std::move(format);
     m_Style = style;
     return S_OK;
@@ -159,12 +173,16 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
 HRESULT TextRenderer::RecreateRenderTarget(IDXGISwapChain* swapChain)
 {
     if (!m_DrawFactory || !swapChain)
+    {
         return E_UNEXPECTED;
+    }
     ReleaseRenderTarget();
     ComPtr<IDXGISurface> surface;
     HRESULT result = swapChain->GetBuffer(0, IID_PPV_ARGS(surface.GetAddressOf()));
     if (FAILED(result))
+    {
         return result;
+    }
     // 96 DPI に固定して SpriteUI のピクセル座標と揃える。画面全体は不透明。
     const D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
         D2D1_RENDER_TARGET_TYPE_DEFAULT,
@@ -219,10 +237,14 @@ HRESULT TextRenderer::CreateLayout(
     ComPtr<IDWriteTextLayout>& layout)
 {
     if (!m_WriteFactory || !m_TextFormat)
+    {
         return E_UNEXPECTED;
+    }
     if (text.size() > (std::numeric_limits<UINT32>::max)() ||
         !MathUtil::IsFinite(size) || size.x <= 0.0f || size.y <= 0.0f)
+    {
         return E_INVALIDARG;
+    }
     return m_WriteFactory->CreateTextLayout(
         text.c_str(),
         static_cast<UINT32>(text.size()),
@@ -235,11 +257,15 @@ HRESULT TextRenderer::CreateLayout(
 HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& position, bool isShadow)
 {
     if (!MathUtil::IsFinite(position))
+    {
         return E_INVALIDARG;
+    }
     TextRequest request{};
     HRESULT result = CreateLayout(text, m_PixelSize, request.Layout);
     if (FAILED(result))
+    {
         return result;
+    }
     request.Position = position;
     request.Style = m_Style;
     request.IsShadow = isShadow;
@@ -250,7 +276,9 @@ HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& positi
 HRESULT TextRenderer::ConvertUtf8(std::string_view text, std::wstring& outText)
 {
     if (text.size() > (std::numeric_limits<int>::max)())
+    {
         return E_INVALIDARG;
+    }
     if (text.empty())
     {
         outText.clear();
@@ -264,7 +292,9 @@ HRESULT TextRenderer::ConvertUtf8(std::string_view text, std::wstring& outText)
         nullptr,
         0);
     if (!length)
+    {
         return HRESULT_FROM_WIN32(GetLastError());
+    }
     std::wstring wideText(static_cast<size_t>(length), L'\0');
     if (!MultiByteToWideChar(
         CP_UTF8,
@@ -273,7 +303,9 @@ HRESULT TextRenderer::ConvertUtf8(std::string_view text, std::wstring& outText)
         static_cast<int>(text.size()),
         wideText.data(),
         length))
+    {
         return HRESULT_FROM_WIN32(GetLastError());
+    }
     outText = std::move(wideText);
     return S_OK;
 }
@@ -283,7 +315,9 @@ HRESULT TextRenderer::DrawStringUtf8(std::string_view text, const Vector2& posit
     std::wstring wideText;
     const HRESULT result = ConvertUtf8(text, wideText);
     if (FAILED(result))
+    {
         return result;
+    }
     return DrawString(wideText, position, isShadow);
 }
 
@@ -294,7 +328,9 @@ HRESULT TextRenderer::DrawStringInBox(
     bool isShadow)
 {
     if (!MathUtil::IsFinite(position))
+    {
         return E_INVALIDARG;
+    }
     TextRequest request{};
     HRESULT result = CreateLayout(text, size, request.Layout);
     if (SUCCEEDED(result))
@@ -306,7 +342,9 @@ HRESULT TextRenderer::DrawStringInBox(
         result = request.Layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
     }
     if (FAILED(result))
+    {
         return result;
+    }
     request.Position = position;
     request.Style = m_Style;
     request.IsShadow = isShadow;
@@ -323,7 +361,9 @@ HRESULT TextRenderer::DrawStringPartial(
     const std::vector<PartialTextStyle>& styles)
 {
     if (!MathUtil::IsFinite(position))
+    {
         return E_INVALIDARG;
+    }
     size_t count = (std::min)(visibleCodeUnits, text.size());
     // UTF-16 のサロゲートペアの途中を表示して、文字を壊さない。
     if (count > 0 && count < text.size() && text[count - 1] >= 0xD800 && text[count - 1] <= 0xDBFF &&
@@ -334,7 +374,9 @@ HRESULT TextRenderer::DrawStringPartial(
     TextRequest request{};
     HRESULT result = CreateLayout(text.substr(0, count), m_PixelSize, request.Layout);
     if (FAILED(result))
+    {
         return result;
+    }
     for (PartialTextStyle style : styles)
     {
         if (style.Start >= count || style.Length == 0)
@@ -343,12 +385,16 @@ HRESULT TextRenderer::DrawStringPartial(
         }
         style.Length = (std::min)(style.Length, static_cast<UINT32>(count - style.Start));
         if ((style.IsFontUsed && !GetFontFamily(style.Font)) || (style.IsColorUsed && !IsValidColor(style.Color)))
+        {
             return E_INVALIDARG;
+        }
         if (style.IsFontUsed)
         {
             result = request.Layout->SetFontFamilyName(GetFontFamily(style.Font), {style.Start, style.Length});
             if (FAILED(result))
+            {
                 return result;
+            }
         }
         request.PartialStyles.push_back(style);
     }
@@ -387,7 +433,9 @@ HRESULT TextRenderer::DrawRequest(const TextRequest& request)
             result = request.Layout->SetDrawingEffect(brush.Get(), {style.Start, style.Length});
         }
         if (FAILED(result))
+        {
             return result;
+        }
     }
     m_Brush->SetColor(request.Style.Color);
     m_RenderTarget->DrawTextLayout(position, request.Layout.Get(), m_Brush.Get(), request.Options);
@@ -397,7 +445,9 @@ HRESULT TextRenderer::DrawRequest(const TextRequest& request)
 HRESULT TextRenderer::DrawPending(IDXGISwapChain* swapChain)
 {
     if (m_PendingText.empty())
+    {
         return S_OK;
+    }
     if (!m_RenderTarget)
     {
         // 描画先を失った場合だけ再作成する。通常フレームでは資源を作り直さない。

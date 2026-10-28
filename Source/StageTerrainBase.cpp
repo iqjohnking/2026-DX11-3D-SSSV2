@@ -47,7 +47,9 @@ bool StageTerrainBase::Initialize(std::string& error)
         "shader/SU_Toon_AlphaDitherPS.cso",
         error);
     if (!shader)
+    {
         return false;
+    }
     // 小さな手続き画像を使うため、地形専用の画像ファイルは必要ない。
     std::shared_ptr<Texture> texture = std::make_shared<Texture>();
     if (!texture->CreateCheckerboard())
@@ -57,7 +59,9 @@ bool StageTerrainBase::Initialize(std::string& error)
     }
     m_TerrainTexture = std::move(texture);
     if (!RebuildModel(GetMesh(), error))
+    {
         return false;
+    }
     m_Shader = std::move(shader);
     return true;
 }
@@ -81,7 +85,9 @@ bool StageTerrainBase::RebuildModel(const MeshBase& sourceMesh, std::string& err
     source.Materials.push_back(material);
     StaticModel model;
     if (!model.Create(source, {m_TerrainTexture}, error))
+    {
         return false;
+    }
     m_Model = std::move(model);
     return true;
 }
@@ -103,7 +109,9 @@ void StageTerrainBase::Update(float deltaTime)
 void StageTerrainBase::Draw()
 {
     if (!m_Shader || !m_Model.IsValid())
+    {
         return;
+    }
     m_Shader->SetGpu();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;

@@ -218,7 +218,9 @@ LucianActionController::Result LucianActionController::TryStart(State action, co
         m_Character.m_Playbacks[static_cast<std::size_t>(Animation::JumpStart)] = phase->Playback;
         // 同じ跳躍アニメーションの途中でも、先頭から混合し直す。上昇速度は移動側が次の更新で与える。
         if (!m_Character.m_Animation.RestartTransition(Animation::JumpStart, MakeTransition(Animation::JumpStart, phase)))
+        {
             return Result::Rejected;
+        }
         m_IsDoubleJumpRequested = true;
         m_HasUsedDoubleJump = true;
         m_State = State::DoubleJump;
@@ -300,22 +302,28 @@ bool LucianActionController::CanStartGroundJump() const
 }
 
 // 各動作の開始条件。空中動作と重攻撃は専用の条件、それ以外は地上での遷移規則に従う。
-bool LucianActionController::CanStartAction(State action, const Vector3& direction) const
+bool LucianActionController::CanStartAction(State targetState, const Vector3& direction) const
 {
     if (!CanHandleActionInput(direction)) return false;
     const CharacterMovementComponent& movement = m_Character.GetMovement();
-    if (action == State::JumpStart) return CanStartGroundJump();
-    if (action == State::DoubleJump)
+    if (targetState == State::JumpStart)
+    {
+        return CanStartGroundJump();
+    }
+    if (targetState == State::DoubleJump)
     {
         // ノックバック中は CanHandleActionInput が拒否するため、空中ジャンプの回数も消費しない。
-        return !movement.IsGrounded() && !m_HasUsedDoubleJump &&
-            !IsExclusive(m_State) && m_Character.m_Animation.HasAnimationClip(Animation::JumpStart);
+        return !movement.IsGrounded() && !m_HasUsedDoubleJump && !IsExclusive(m_State);
     }
-    if (action == State::HeavyAttack)
-        return CanStartHeavyAttack() && CanBeginAction(action);
-    if (action == State::AirHeavyAttack)
-        return CanStartAirHeavyAttack() && m_Character.m_Animation.HasAnimationClip(Animation::AirHeavyAttack);
-    return movement.IsGrounded() && CanTransition(action, direction) && CanBeginAction(action);
+    if (targetState == State::HeavyAttack)
+    {
+        return IsHeavyAttackAllowed();
+    }
+    if (targetState == State::AirHeavyAttack)
+    {
+        return IsAirHeavyAttackAllowed();
+    }
+    return movement.IsGrounded() && CanTransition(targetState, direction);
 }
 
 // 現在の状態から目標へ移れるか。新規入力と先行入力で同じ条件を使う。
@@ -332,17 +340,11 @@ bool LucianActionController::CanTransition(State target, const Vector3& directio
         const std::optional<float> delay = GetCancelDelaySeconds(target);
         return delay && *delay <= 1.0e-6f;
     }
-    case State::AttackA: return CanStartAttackA();
-    case State::AttackB: return CanStartAttackB();
-    case State::AttackC: return CanStartAttackC();
+    case State::AttackA: return IsAttackAAllowed();
+    case State::AttackB: return IsAttackBAllowed();
+    case State::AttackC: return IsAttackCAllowed();
     default: return false;
     }
-}
-
-// 開始待ちへの上書きは許可する。接続条件は要求元で確認する。
-bool LucianActionController::CanBeginAction(State action) const
-{
-    return m_Character.m_Animation.HasAnimationClip(GetActionAnimation(action));
 }
 
 // 取消窓までのゲーム時間。0 は今すぐ、nullopt は該当する窓がないことを表す。
@@ -444,7 +446,6 @@ std::optional<LucianActionController::State> LucianActionController::ResolveAtta
 bool LucianActionController::BeginAction(State action, const DirectX::SimpleMath::Vector3& direction)
 {
     const Animation state = GetActionAnimation(action);
-    if (!CanBeginAction(action)) return false;
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
     if (!settings || settings->Phases.empty()) return false;
     const LucianActionPhaseSettings& phase = settings->Phases.front();
@@ -667,7 +668,10 @@ void LucianActionController::FinishAction()
 // 動作が終わった後に表示する状態。独自の終了先を持つ動作はそれを返し、他は地上の通常状態を返す。
 LucianAnimationState LucianActionController::GetActionExitAnimation(LucianAnimationState ground) const
 {
-    if (m_State == State::AirHeavyAttack) return GetAirHeavyAttackExitAnimation();
+    if (m_State == State::AirHeavyAttack)
+    {
+        return GetAirHeavyAttackExitAnimation();
+    }
     return ground;
 }
 
@@ -747,7 +751,10 @@ const LucianActionSettings* LucianActionController::GetCurrentAttackSettings() c
 
 const LucianActionSettings* LucianActionController::GetCurrentSettings() const
 {
-    if (IsExclusive(m_State) || m_State == State::DoubleJump) return m_Character.m_ActionSettings.Find(m_State);
+    if (IsExclusive(m_State) || m_State == State::DoubleJump)
+    {
+        return m_Character.m_ActionSettings.Find(m_State);
+    }
     const LucianActionSettingsSet& settings = m_Character.m_ActionSettings;
     switch (m_Character.m_Animation.GetState())
     {
@@ -784,7 +791,10 @@ LucianAnimationState LucianActionController::GetCurrentAnimation() const
 // Animation は再生範囲を再生速度で割った長さで、DurationSeconds があればそれを上限にする。
 float LucianActionController::GetPhaseDurationSeconds(const LucianActionPhaseSettings& phase) const
 {
-    if (phase.End != LucianPhaseEnd::Animation) return phase.DurationSeconds;
+    if (phase.End != LucianPhaseEnd::Animation)
+    {
+        return phase.DurationSeconds;
+    }
     const std::shared_ptr<const AnimationClip> clip = m_Character.m_Animation.GetClip(phase.Animation);
     if (!clip || clip->TicksPerSecond <= 0.0) return 0.0f;
     return phase.GetDurationSeconds(static_cast<float>(clip->Duration / clip->TicksPerSecond));
@@ -833,7 +843,9 @@ bool LucianActionController::IsMovementLocked() const
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (IsInRecovery() && phase)
+    {
         return GetActionElapsedSeconds() < std::max(0.0f, GetActionDurationSeconds() - phase->MoveCancelTailSeconds);
+    }
     return IsExclusive(m_State);
 }
 
@@ -872,7 +884,10 @@ const AttackSettings* LucianActionController::GetActiveAttack() const
 {
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_State);
     if (!settings) return nullptr;
-    if (m_ChargeLevel && *m_ChargeLevel < settings->ChargeLevels.size()) return &settings->ChargeLevels[*m_ChargeLevel].Attack;
+    if (m_ChargeLevel && *m_ChargeLevel < settings->ChargeLevels.size())
+    {
+        return &settings->ChargeLevels[*m_ChargeLevel].Attack;
+    }
     return &settings->Attack;
 }
 
@@ -937,13 +952,19 @@ bool LucianActionController::EnterPhase(std::size_t index)
 
 std::optional<float> LucianActionController::GetInputDelaySeconds(State target) const
 {
-    if (IsDash(target) || target == State::JumpStart) return GetCancelDelaySeconds(target);
+    if (IsDash(target) || target == State::JumpStart)
+    {
+        return GetCancelDelaySeconds(target);
+    }
     if ((target == State::AttackB || target == State::AttackC) && ResolveAttackTarget() == target)
     {
         const LucianActionSettings* settings = GetCurrentSettings();
         const std::optional<float> progress = GetActionProgress();
         const std::optional<float> total = GetTotalActionSeconds();
-        if (settings && progress && total) return std::max(0.0f, (settings->ComboGate - *progress) * *total);
+        if (settings && progress && total)
+        {
+            return std::max(0.0f, (settings->ComboGate - *progress) * *total);
+        }
     }
     return std::nullopt;
 }
@@ -955,6 +976,9 @@ bool LucianActionController::CanOfferInput(State target, const Vector3& directio
 
 bool LucianActionController::RequestInputAction(State target, const Vector3& direction)
 {
-    if (CanStartAction(target, direction)) return TryStart(target, direction) == Result::Started;
+    if (CanStartAction(target, direction))
+    {
+        return TryStart(target, direction) == Result::Started;
+    }
     return QueueBufferedAction(target, direction);
 }

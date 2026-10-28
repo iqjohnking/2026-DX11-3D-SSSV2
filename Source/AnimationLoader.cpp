@@ -58,7 +58,9 @@ void AddNodes(const aiNode& node, int parent, Skeleton& skeleton)
 void InsertWeight(SkinnedVertex3D& vertex, std::uint32_t bone, float weight)
 {
     if (!std::isfinite(weight) || weight <= 0.0f)
+    {
         return;
+    }
     // V1 と同じく、大きい四つを残す。全ての骨を読んだ後に正規化する。
     for (int slot = 0; slot < 4; ++slot)
     {

@@ -12,7 +12,7 @@ void LucianActionController::GetActionHints(const Input& input, std::vector<Acti
     // 実際の攻撃要求と同じ入口で、連段先・受付時刻・入力枠を確認する。
     // 再入力で方向と期限を更新できるため、保存中の動作も案内する。
     const std::optional<State> attack = GetAttackInputTarget(input.Direction);
-    if (attack && CanBeginAction(*attack))
+    if (attack)
     {
         switch (*attack)
         {

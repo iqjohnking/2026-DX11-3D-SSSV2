@@ -51,7 +51,9 @@ namespace
         {
             const float run = topStartZ - bottomStartZ;
             if (run <= 1.0e-6f)
+            {
                 return false;
+            }
             surfaceY = ramp.Height * (localZ - bottomStartZ) / run;
             localNormal = Vector3(0.0f, 1.0f, -ramp.Height / run);
         }
@@ -59,7 +61,9 @@ namespace
         {
             const float run = bottomEndZ - topEndZ;
             if (run <= 1.0e-6f)
+            {
                 return false;
+            }
             surfaceY = ramp.Height * (bottomEndZ - localZ) / run;
             localNormal = Vector3(0.0f, 1.0f, ramp.Height / run);
         }
@@ -89,7 +93,9 @@ namespace EnvironmentSurfaceQuery
         {
             if (hit.Normal.y < minimumNormalY || hit.Height < minY || hit.Height > maxY ||
                 (isFound && hit.Height <= outHit.Height))
+            {
                 return;
+            }
             // 箱・円柱の上面検索は中心を返すため、実際に照会した X/Z に揃える。
             hit.Position.x = worldPosition.x;
             hit.Position.z = worldPosition.z;

@@ -9,7 +9,9 @@ bool CylinderMesh::Create(float radius, float height, unsigned int segments)
 {
     Clear();
     if (!(IsPositiveDimension(radius) && IsPositiveDimension(height) && segments >= 3))
+    {
         return false;
+    }
     constexpr float twoPi = 2.0f * std::numbers::pi_v<float>;
     const float divisionCount = static_cast<float>(segments);
     const float y = height * 0.5f;

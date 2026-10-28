@@ -31,7 +31,10 @@ namespace
         std::string name;
         JsonData::Read(object, key, name, context);
         for (std::size_t index = 0; index < std::size(kStateNames); ++index)
-            if (name == kStateNames[index]) return static_cast<State>(index);
+            if (name == kStateNames[index])
+            {
+                return static_cast<State>(index);
+            }
         JsonData::Fail(context + "." + key, "unknown animation state \"" + name + "\".");
     }
 

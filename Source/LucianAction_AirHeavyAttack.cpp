@@ -3,7 +3,7 @@
 #include <algorithm>
 #include "LucianCharacter.h"
 
-bool LucianActionController::CanStartAirHeavyAttack() const
+bool LucianActionController::IsAirHeavyAttackAllowed() const
 {
     return !IsExclusive(m_State) && !m_Character.GetMovement().IsGrounded();
 }

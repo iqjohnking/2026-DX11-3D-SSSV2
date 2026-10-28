@@ -122,7 +122,9 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
     m_PreviousRightStickX = 0.0f;
     // フォーカス喪失は通常の解放と区別し、全信号を消す。
     if (!input.IsActive())
+    {
         return;
+    }
     const ButtonSample shift = isKeyboardCaptured ? ButtonSample{} : ReadModifier(input, VK_SHIFT, VK_LSHIFT, VK_RSHIFT);
     const ButtonSample control = isKeyboardCaptured ? ButtonSample{} : ReadModifier(input, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
     const ButtonSample alt = isKeyboardCaptured ? ButtonSample{} : ReadModifier(input, VK_MENU, VK_LMENU, VK_RMENU);
@@ -270,10 +272,12 @@ Vector3 InputActions::GetValue(InputAction action, bool isGamepadIncluded) const
 {
     const InputActions::ActionState& state = m_States.at(static_cast<std::size_t>(action));
     if (state.IsButton)
+    {
         return Vector3(
             (state.Value.x != 0.0f || (isGamepadIncluded && state.GamepadValue.x != 0.0f)) ? 1.0f : 0.0f,
             0.0f,
             0.0f);
+    }
     Vector3 value = state.Value + (isGamepadIncluded ? state.GamepadValue : Vector3::Zero);
     if (action == InputAction::Move && value.LengthSquared() > 1.0f)
     {

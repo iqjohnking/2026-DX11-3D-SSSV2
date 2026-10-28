@@ -2,7 +2,7 @@
 
 #include "LucianCharacter.h"
 
-bool LucianActionController::CanStartAttackA() const
+bool LucianActionController::IsAttackAAllowed() const
 {
     return m_State == State::Locomotion || m_State == State::CombatIdle || m_State == State::Landing;
 }

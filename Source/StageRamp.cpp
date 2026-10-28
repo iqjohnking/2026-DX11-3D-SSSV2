@@ -26,7 +26,9 @@ bool StageRamp::SetSize(float width, float height, float bottomLength, float top
         return false;
     }
     if (!RebuildModel(mesh, error))
+    {
         return false;
+    }
     m_Mesh = std::move(mesh);
     m_Width = width;
     m_Height = height;
@@ -41,7 +43,9 @@ void StageRamp::UpdateCollision()
 {
     Collider* collider = GetTerrainCollider();
     if (!collider)
+    {
         return;
+    }
     const Transform& transform = GetTransform();
     const Vector3 scale = transform.GetScale();
     collider->type = ColliderType::Ramp;

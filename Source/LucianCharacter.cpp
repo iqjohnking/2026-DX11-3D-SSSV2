@@ -42,7 +42,9 @@ namespace
         for (const Collider& collider : target.GetColliders())
         {
             if (collider.IsEnabled && collider.kind == ColliderKind::Hurt)
+            {
                 return collider.GetCenter();
+            }
         }
         const BoundingCapsule& capsule = target.GetMovement().GetCapsule();
         return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
@@ -77,7 +79,9 @@ bool LucianCharacter::Initialize(std::string& error)
     LucianCharacterData data;
     LucianAnimationDefinitionSet animations;
     if (!LucianDataLoader::LoadCharacter(data, error) || !LucianDataLoader::LoadAnimations(animations, error))
+    {
         return false;
+    }
     if (!GetMovement().SetSettings(data.Movement) || !SetAnimationDefinitions(animations) ||
         !SetActionSettings(data.Actions))
     {
@@ -204,7 +208,9 @@ void LucianCharacter::SetTransform(const Transform& transform)
     m_ActionController.ClearBufferedInput();
     ObjectBase::SetTransform(transform);
     if (!m_Model)
+    {
         return;
+    }
     // 無効化中の編集でも Body と装備の座標を古いままにしない。
     const StageCollisionData stageCollision = m_Collision.CollectStageCollision();
     GetMovement().Update(
@@ -335,7 +341,9 @@ bool LucianCharacter::SetAnimationDefinitions(const LucianAnimationDefinitionSet
         if (!settings.IsValid() || !settings.IsCompatible(m_Playbacks[index])) return false;
         const LucianAnimationDefinition* current = m_AnimationDefinitions.Find(state);
         if (m_Animation.HasAnimationClip(state) && (!current || settings.AnimationFile != current->AnimationFile))
+        {
             return false;
+        }
     }
     m_AnimationDefinitions = animations;
     m_Animation.RefreshPlaybackSettings();
@@ -579,7 +587,9 @@ std::uint64_t LucianCharacter::SelectLockOnTarget(int switchDirection) const
             [](const Candidate& left, const Candidate& rightCandidate)
             {
                 if (left.CenterScore != rightCandidate.CenterScore)
+                {
                     return left.CenterScore < rightCandidate.CenterScore;
+                }
                 return left.Distance > rightCandidate.Distance;
             });
         return best->Id;
@@ -587,12 +597,17 @@ std::uint64_t LucianCharacter::SelectLockOnTarget(int switchDirection) const
     std::sort(candidates.begin(), candidates.end(), [](const Candidate& left, const Candidate& rightCandidate)
     {
         if (left.HorizontalAngle != rightCandidate.HorizontalAngle)
+        {
             return left.HorizontalAngle < rightCandidate.HorizontalAngle;
+        }
         return left.Id < rightCandidate.Id;
     });
     const std::vector<Candidate>::iterator current = std::find_if(candidates.begin(), candidates.end(),
         [this](const Candidate& candidate) { return candidate.Id == m_LockOnTargetId; });
-    if (current == candidates.end()) return SelectLockOnTarget(0);
+    if (current == candidates.end())
+    {
+        return SelectLockOnTarget(0);
+    }
     const std::size_t index = static_cast<std::size_t>(current - candidates.begin());
     const std::size_t nextIndex = (switchDirection > 0) ?
         (index + 1) % candidates.size() : (index + candidates.size() - 1) % candidates.size();
@@ -817,7 +832,9 @@ void LucianCharacter::DrawJustEvadeMessage()
 void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)
 {
     if (!IsAlive() || ownCollider.kind != ColliderKind::Attack || otherCollider.kind != ColliderKind::Hurt)
+    {
         return;
+    }
     if (m_Animation.IsPreviewing()) return;
     CharacterBase* character = dynamic_cast<CharacterBase*>(&other);
     if (!character || !character->IsAlive() || !IsEnemyOf(*character)) return;
@@ -829,7 +846,9 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
         m_MeleeHitObjects.clear();
     }
     if (std::find(m_MeleeHitObjects.begin(), m_MeleeHitObjects.end(), other.GetId()) != m_MeleeHitObjects.end())
+    {
         return;
+    }
     // 壁の向こうへ剣の球が届いても、遮蔽物越しには命中させない。
     Segment trace;
     trace.StartPoint = GetTransform().GetPosition();

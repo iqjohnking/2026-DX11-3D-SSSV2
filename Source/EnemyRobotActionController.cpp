@@ -162,7 +162,10 @@ Vector3 EnemyRobotActionController::CalculateMoveVelocity(const EnemyRobotAction
     RotateToward(toward, settings.TurnSpeed, deltaTime);
     // 停止距離を一フレームで通り過ぎないよう、速度だけを制限する。
     const float speed = settings.MaxSpeed;
-    if (m_State == State::WalkBack) return -toward * speed;
+    if (m_State == State::WalkBack)
+    {
+        return -toward * speed;
+    }
     return toward * std::min(speed, (distance - settings.StopDistance) / deltaTime);
 }
 

@@ -52,7 +52,10 @@ void ObjectManager::Remove(ObjectBase& object)
 ObjectBase* ObjectManager::FindObject(std::uint64_t id) const
 {
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
-        if (object->GetId() == id) return object.get();
+        if (object->GetId() == id)
+        {
+            return object.get();
+        }
     return nullptr;
 }
 std::shared_ptr<ObjectBase> ObjectManager::FindSharedObject(std::uint64_t id) const

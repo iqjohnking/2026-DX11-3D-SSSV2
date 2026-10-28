@@ -48,9 +48,13 @@ Collider& Collider::operator=(Collider&& other) noexcept
 bool IsColliding(const Collider& first, const Collider& second)
 {
     if (!first.IsEnabled || !second.IsEnabled)
+    {
         return false;
+    }
     if (first.type > second.type)
+    {
         return IsColliding(second, first);
+    }
 
     const Collider& a = first;
     const Collider& b = second;

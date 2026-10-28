@@ -2,7 +2,7 @@
 
 #include "LucianCharacter.h"
 
-bool LucianActionController::CanStartAttackC() const
+bool LucianActionController::IsAttackCAllowed() const
 {
     return m_State == State::AttackB && IsAttackComboReady();
 }

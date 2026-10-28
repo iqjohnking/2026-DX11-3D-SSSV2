@@ -46,7 +46,10 @@ double JsonData::Number(float value)
 {
     char buffer[64]{};
     const std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), value);
-    if (result.ec != std::errc{}) return static_cast<double>(value);
+    if (result.ec != std::errc{})
+    {
+        return static_cast<double>(value);
+    }
     return std::strtod(buffer, nullptr);
 }
 

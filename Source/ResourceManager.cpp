@@ -89,19 +89,25 @@ std::shared_ptr<const Texture> ResourceManager::LoadTexture(
     error.clear();
     std::string path;
     if (!ResolvePath(filePath, path, error))
+    {
         return nullptr;
+    }
     // 色用とマスク用では GPU の形式が異なるため、同じファイルでも区別する。
     const std::string key = "file|" + path +
         ((samplingMode == TextureSamplingMode::ColorSRGB) ? "|srgb" : "|raw");
     if (const std::unordered_map<std::string, std::shared_ptr<const Texture>>::iterator found = m_Textures.find(key); found != m_Textures.end())
+    {
         return found->second;
+    }
 
     TextureSource source;
     source.Name = path;
     source.FilePath = path;
     std::shared_ptr<Texture> texture = std::make_shared<Texture>();
     if (!texture->Load(source, error, samplingMode))
+    {
         return nullptr;
+    }
     m_Textures.emplace(key, texture);
     return texture;
 }
@@ -112,16 +118,22 @@ std::shared_ptr<const Texture> ResourceManager::LoadModelTexture(
     std::string& error)
 {
     if (source.Type == TextureSource::Kind::ExternalFile)
+    {
         return LoadTexture(source.FilePath, error);
+    }
 
     error.clear();
     // *0 などの内蔵画像名はモデルごとに重複する。モデルのパスも識別に使う。
     const std::string key = "embedded|" + modelPath + "|" + source.Name;
     if (const std::unordered_map<std::string, std::shared_ptr<const Texture>>::iterator found = m_Textures.find(key); found != m_Textures.end())
+    {
         return found->second;
+    }
     std::shared_ptr<Texture> texture = std::make_shared<Texture>();
     if (!texture->Load(source, error))
+    {
         return nullptr;
+    }
     m_Textures.emplace(key, texture);
     return texture;
 }
@@ -138,16 +150,24 @@ std::shared_ptr<const Shader> ResourceManager::LoadShader(
     std::string vertexPath, pixelPath, geometryPath;
     if (!ResolvePath(vertexShaderPath, vertexPath, error) ||
         !ResolvePath(pixelShaderPath, pixelPath, error))
+    {
         return nullptr;
+    }
     if (!geometryShaderPath.empty() && !ResolvePath(geometryShaderPath, geometryPath, error))
+    {
         return nullptr;
+    }
     const std::string key = vertexPath + "|" + pixelPath + (isSkinned ? "|skinned" : "|static") + "|" + geometryPath;
     if (const std::unordered_map<std::string, std::shared_ptr<const Shader>>::iterator found = m_Shaders.find(key); found != m_Shaders.end())
+    {
         return found->second;
+    }
 
     std::shared_ptr<Shader> shader = std::make_shared<Shader>();
     if (!shader->Create(vertexPath, pixelPath, error, isSkinned, geometryPath))
+    {
         return nullptr;
+    }
     m_Shaders.emplace(key, shader);
     return shader;
 }
@@ -160,15 +180,21 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
     error.clear();
     std::string path;
     if (!ResolvePath(modelPath, path, error))
+    {
         return nullptr;
+    }
     if (const std::unordered_map<std::string, std::shared_ptr<const StaticModel>>::iterator found = m_Models.find(path); found != m_Models.end())
+    {
         return found->second;
+    }
 
     AssimpModelLoader::ImportOptions options;
     options.IsNodeTransformBakingEnabled = true;
     std::optional<ModelData> data = AssimpModelLoader::Load(path, error, options);
     if (!data)
+    {
         return nullptr;
+    }
     std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());
     for (size_t i = 0; i < data->Materials.size(); ++i)
     {
@@ -187,7 +213,9 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
     }
     std::shared_ptr<StaticModel> model = std::make_shared<StaticModel>();
     if (!model->Create(*data, textures, error))
+    {
         return nullptr;
+    }
     for (const std::string& warning : model->GetWarnings())
         OutputDebugStringA((warning + "\n").c_str());
     m_Models.emplace(path, model);
@@ -200,7 +228,10 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
     error.clear();
     std::string path;
     if (!ResolvePath(modelPath, path, error)) return nullptr;
-    if (const std::unordered_map<std::string, std::shared_ptr<const SkinnedModel>>::iterator found = m_SkinnedModels.find(path); found != m_SkinnedModels.end()) return found->second;
+    if (const std::unordered_map<std::string, std::shared_ptr<const SkinnedModel>>::iterator found = m_SkinnedModels.find(path); found != m_SkinnedModels.end())
+    {
+        return found->second;
+    }
     std::optional<SkinnedModelData> data = AnimationLoader::LoadModel(path, error);
     if (!data) return nullptr;
     std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());
@@ -236,9 +267,14 @@ std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(
     error.clear();
     std::string modelFile, animationFile;
     if (!ResolvePath(modelPath, modelFile, error) || !ResolvePath(animationPath, animationFile, error))
+    {
         return nullptr;
+    }
     const std::string key = modelFile + "|" + animationFile + "|" + animationName;
-    if (const std::unordered_map<std::string, std::shared_ptr<const AnimationClip>>::iterator found = m_AnimationClips.find(key); found != m_AnimationClips.end()) return found->second;
+    if (const std::unordered_map<std::string, std::shared_ptr<const AnimationClip>>::iterator found = m_AnimationClips.find(key); found != m_AnimationClips.end())
+    {
+        return found->second;
+    }
     std::shared_ptr<const SkinnedModel> model = LoadSkinnedModel(modelFile, error);
     if (!model) return nullptr;
     std::optional<AnimationClip> data = AnimationLoader::LoadClip(animationFile, model->GetSkeleton(), error, animationName);
@@ -254,12 +290,18 @@ std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePat
     error.clear();
     std::string path;
     if (!ResolvePath(filePath, path, error))
+    {
         return nullptr;
+    }
     if (const std::unordered_map<std::string, std::shared_ptr<SoundData>>::iterator found = m_Sounds.find(path); found != m_Sounds.end())
+    {
         return found->second;
+    }
     std::shared_ptr<SoundData> sound = SoundData::Load(path, error);
     if (!sound)
+    {
         return nullptr;
+    }
     m_Sounds.emplace(path, sound);
     return sound;
 }

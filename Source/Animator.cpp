@@ -33,13 +33,19 @@ namespace
 bool Animator::Initialize(const Skeleton& skeleton)
 {
     if (skeleton.Nodes.empty() || skeleton.Bones.empty() || skeleton.Bones.size() > SkinningConstants::kMaxBones)
+    {
         return false;
+    }
     for (std::size_t i = 0; i < skeleton.Nodes.size(); ++i)
         if (skeleton.Nodes[i].ParentIndex < -1 || skeleton.Nodes[i].ParentIndex >= static_cast<int>(i))
+        {
             return false;
+        }
     for (const SkeletonBone& bone : skeleton.Bones)
         if (bone.NodeIndex < 0 || static_cast<std::size_t>(bone.NodeIndex) >= skeleton.Nodes.size())
+        {
             return false;
+        }
     m_Skeleton = &skeleton;
     m_Clip.reset();
     m_SourceClip.reset();
@@ -226,7 +232,9 @@ void Animator::RebaseBlendSource(const Matrix& modelTransform)
 Matrix Animator::GetNodeModelMatrix(int nodeIndex) const
 {
     if (!m_Skeleton || nodeIndex < 0 || static_cast<std::size_t>(nodeIndex) >= m_Globals.size())
+    {
         return Matrix::Identity;
+    }
     return m_Globals[static_cast<std::size_t>(nodeIndex)] * m_Skeleton->RootInverse;
 }
 

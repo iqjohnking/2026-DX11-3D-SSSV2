@@ -16,7 +16,10 @@ LucianActionController::~LucianActionController()
 std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianActionEventDefinition& event) const
 {
     if (event.TimeBasis == LucianEventTime::ClipRatio || (event.Phase && *event.Phase != m_Phase)) return std::nullopt;
-    if (event.TimeBasis == LucianEventTime::PhaseSeconds) return event.Time;
+    if (event.TimeBasis == LucianEventTime::PhaseSeconds)
+    {
+        return event.Time;
+    }
     float total = 0.0f;
     float start = 0.0f;
     float duration = 0.0f;
@@ -35,7 +38,10 @@ std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianAc
         total += seconds;
     }
     if (!isFound) return std::nullopt;
-    if (event.TimeBasis == LucianEventTime::PhaseRatio) return event.Time * duration;
+    if (event.TimeBasis == LucianEventTime::PhaseRatio)
+    {
+        return event.Time * duration;
+    }
     const float seconds = event.Time * total - start;
     if (seconds < 0.0f || seconds > duration + 1.0e-6f) return std::nullopt;
     return std::min(seconds, duration);

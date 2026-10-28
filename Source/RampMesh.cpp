@@ -10,7 +10,9 @@ bool RampMesh::Create(float width, float height, float bottomLength, float topLe
     if (!(IsPositiveDimension(width) && IsPositiveDimension(height) &&
         IsPositiveDimension(bottomLength) && IsPositiveDimension(topLength) && topLength <= bottomLength &&
         std::isfinite(topPosition) && topPosition >= 0.0f && topPosition <= 1.0f))
+    {
         return false;
+    }
     // 底面と頂部の Z 範囲から、台形断面の 8 頂点を求める。
     const float x = width * 0.5f;
     const float bottomStart = -bottomLength * 0.5f;

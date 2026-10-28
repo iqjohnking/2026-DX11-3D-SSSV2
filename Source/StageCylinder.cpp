@@ -20,7 +20,9 @@ bool StageCylinder::SetSize(float radius, float height, std::string& error)
         return false;
     }
     if (!RebuildModel(mesh, error))
+    {
         return false;
+    }
     m_Mesh = std::move(mesh);
     m_Radius = radius;
     m_Height = height;
@@ -41,7 +43,9 @@ void StageCylinder::UpdateCollision()
 {
     Collider* collider = GetTerrainCollider();
     if (!collider)
+    {
         return;
+    }
     const Transform& transform = GetTransform();
     collider->type = ColliderType::Cylinder;
     collider->cylinder = {transform.GetPosition(), m_Radius * transform.GetScale().x,

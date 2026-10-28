@@ -26,7 +26,9 @@ bool CameraArm::SetSettings(const CameraArmSettings& settings)
         !std::isfinite(settings.FocusCentering) || settings.FocusCentering < 0.0f || settings.FocusCentering > 1.0f ||
         !std::isfinite(settings.CollisionMargin) || settings.CollisionMargin < 0.0f ||
         !std::isfinite(settings.RecoverSpeed) || settings.RecoverSpeed < 0.0f)
+    {
         return false;
+    }
     m_Settings = settings;
     return true;
 }
@@ -44,7 +46,9 @@ Vector3 CameraArm::CalculatePivotPosition(const Vector3& targetPosition, float d
     const Vector3 targetPivot = targetPosition + m_Settings.TargetOffset;
     if (isSnap || !m_IsInitialized) return targetPivot;
     if (m_Settings.FocusRadius <= 0.0f)
+    {
         return Vector3::Lerp(m_Pivot, targetPivot, GetBlend(m_Settings.PositionLagSpeed, deltaTime));
+    }
 
     const float distance = Vector3::Distance(targetPivot, m_Pivot);
     if (distance <= 1.0e-6f) return targetPivot;
@@ -71,7 +75,9 @@ void CameraArm::Update(
     if (!MathUtil::IsFinite(targetPosition) || !std::isfinite(yaw) || !std::isfinite(pitch) ||
         !std::isfinite(deltaTime) || deltaTime < 0.0f ||
         !std::isfinite(desiredLength) || desiredLength <= 0.0f)
+    {
         return;
+    }
 
     const Vector3 desiredPivot = targetPosition + m_Settings.TargetOffset;
     const bool isReset = isSnap || !m_IsInitialized;

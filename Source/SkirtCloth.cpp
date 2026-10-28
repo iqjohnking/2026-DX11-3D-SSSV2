@@ -32,7 +32,9 @@ bool IsSameSkinSignature(const SkinnedVertex3D& a, const SkinnedVertex3D& b)
     for (std::size_t i = 0; i < 4; ++i)
     {
         if (a.BoneIndices[i] != b.BoneIndices[i] || std::abs(a.BoneWeights[i] - b.BoneWeights[i]) > kWeightEpsilon)
+        {
             return false;
+        }
     }
     return true;
 }
@@ -87,7 +89,9 @@ Vector3 SkinDirection(const Vector3& direction, const SkinnedVertex3D& vertex, s
         totalWeight += weight;
     }
     if (totalWeight <= 0.0f || !MathUtil::IsFinite(result) || result.LengthSquared() <= kLengthEpsilon)
+    {
         return direction;
+    }
     result.Normalize();
     return result;
 }
@@ -111,9 +115,13 @@ bool SkirtCloth::Initialize(
     m_Settings = settings;
     error.clear();
     if (!CopySkirtMesh(mesh, error) || !BuildParticles(skeleton, error) || !BuildEdges(error))
+    {
         return false;
+    }
     if (!m_RenderMesh.CreateDynamic(m_OutputVertices, m_Indices, error))
+    {
         return false;
+    }
     m_BoneCount = std::min(skeleton.Bones.size(), SkinningConstants::kMaxBones);
     m_IsReady = true;
     return true;
@@ -231,7 +239,9 @@ void SkirtCloth::Update(
     std::span<const BoundingCapsule> legCapsules)
 {
     if (!m_IsReady)
+    {
         return;
+    }
     if (m_BoneCount == 0 || boneMatrices.size() < m_BoneCount || !MathUtil::IsFinite(actorWorld))
     {
         m_IsPoseAvailable = false;
@@ -274,7 +284,9 @@ bool SkirtCloth::UpdateAnimationTargets(std::span<const Matrix> boneMatrices, co
         const Vector3 modelPosition = SkinPosition(m_SourceVertices[particle.SourceVertex], boneMatrices);
         const Vector3 target = Vector3::Transform(modelPosition, actorWorld);
         if (!MathUtil::IsFinite(target))
+        {
             return false;
+        }
         if (m_IsPoseAvailable && (target - particle.Target).LengthSquared() > m_Settings.ResetDistance * m_Settings.ResetDistance)
         {
             isMotionResetRequested = true;

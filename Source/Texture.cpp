@@ -33,14 +33,18 @@ bool Texture::CreateTextureResource(
 {
     if (pixels == nullptr || width <= 0 || height <= 0 ||
         width > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION || height > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+    {
         return false;
+    }
 
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return false;
     ID3D11Device* device = renderer->GetDevice();
     ID3D11DeviceContext* context = s_UploadContext ? s_UploadContext : renderer->GetContext();
     if (device == nullptr || context == nullptr)
+    {
         return false;
+    }
 
     D3D11_TEXTURE2D_DESC desc{};
     desc.Width = static_cast<UINT>(width);
@@ -56,12 +60,16 @@ bool Texture::CreateTextureResource(
 
     ComPtr<ID3D11Texture2D> texture;
     if (FAILED(device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf())))
+    {
         return false;
+    }
     context->UpdateSubresource(texture.Get(), 0, nullptr, pixels, static_cast<UINT>(width * 4), 0);
 
     ComPtr<ID3D11ShaderResourceView> view;
     if (FAILED(device->CreateShaderResourceView(texture.Get(), nullptr, view.GetAddressOf())))
+    {
         return false;
+    }
     context->GenerateMips(view.Get());
 
     // 作成に成功してから置き換え、失敗時は以前の画像とサイズを維持する。
@@ -80,7 +88,9 @@ bool Texture::LoadDDS(const std::string& filename, TextureSamplingMode samplingM
         device = renderer->GetDevice();
     }
     if (device == nullptr)
+    {
         return false;
+    }
 
     ComPtr<ID3D11Resource> resource;
     ComPtr<ID3D11ShaderResourceView> view;
@@ -110,7 +120,9 @@ bool Texture::LoadDDSFromMemory(const unsigned char* data, size_t length, Textur
         device = renderer->GetDevice();
     }
     if (device == nullptr)
+    {
         return false;
+    }
     ComPtr<ID3D11Resource> resource;
     ComPtr<ID3D11ShaderResourceView> view;
     const DirectX::DDS_LOADER_FLAGS flags = (samplingMode == TextureSamplingMode::ColorSRGB)
@@ -133,14 +145,20 @@ bool Texture::LoadDDSFromMemory(const unsigned char* data, size_t length, Textur
 bool Texture::ApplyDDSResource(ID3D11Resource* resource, ID3D11ShaderResourceView* view)
 {
     if (resource == nullptr || view == nullptr)
+    {
         return false;
+    }
     ComPtr<ID3D11Texture2D> texture;
     if (FAILED(resource->QueryInterface(IID_PPV_ARGS(texture.GetAddressOf()))))
+    {
         return false;
+    }
     D3D11_TEXTURE2D_DESC desc{};
     texture->GetDesc(&desc);
     if (desc.ArraySize != 1 || desc.SampleDesc.Count != 1)
+    {
         return false;
+    }
     m_Width = static_cast<int>(desc.Width);
     m_Height = static_cast<int>(desc.Height);
     m_Format = desc.Format;
@@ -211,12 +229,16 @@ bool Texture::Load(const std::string& filename, TextureSamplingMode samplingMode
         extension.begin(),
         [](unsigned char value) { return static_cast<char>(std::tolower(value)); });
     if (extension == ".dds")
+    {
         return LoadDDS(filename, samplingMode);
+    }
 
     int width = 0, height = 0, channels = 0;
     unsigned char* pixels = stbi_load(filename.c_str(), &width, &height, &channels, STBI_rgb_alpha);
     if (pixels == nullptr)
+    {
         return false;
+    }
     const bool isCreated = CreateTextureResource(pixels, width, height, samplingMode);
     stbi_image_free(pixels);
     return isCreated;
@@ -225,14 +247,20 @@ bool Texture::Load(const std::string& filename, TextureSamplingMode samplingMode
 bool Texture::LoadFromMemory(const unsigned char* data, int length, TextureSamplingMode samplingMode)
 {
     if (data == nullptr || length <= 0)
+    {
         return false;
+    }
     // 内蔵 DDS もファイル入力と同じ形式・ミップ保持の経路を使う。
     if (length >= 4 && std::memcmp(data, "DDS ", 4) == 0)
+    {
         return LoadDDSFromMemory(data, static_cast<size_t>(length), samplingMode);
+    }
     int width = 0, height = 0, channels = 0;
     unsigned char* pixels = stbi_load_from_memory(data, length, &width, &height, &channels, STBI_rgb_alpha);
     if (pixels == nullptr)
+    {
         return false;
+    }
     const bool isCreated = CreateTextureResource(pixels, width, height, samplingMode);
     stbi_image_free(pixels);
     return isCreated;
@@ -262,7 +290,9 @@ void Texture::SetGpu(UINT slot) const
         context = renderer->GetContext();
     }
     if (context == nullptr)
+    {
         return;
+    }
     // 未読み込みの場合は nullptr を渡し、前のテクスチャのバインドを解除する。
     ID3D11ShaderResourceView* view = m_ShaderResourceView.Get();
     context->PSSetShaderResources(slot, 1, &view);
@@ -271,7 +301,9 @@ void Texture::SetGpu(UINT slot) const
 bool Texture::CreateCheckerboard(int textureSize, TextureSamplingMode samplingMode)
 {
     if (textureSize < 2 || textureSize > D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION)
+    {
         return false;
+    }
     std::vector<unsigned char> pixels(static_cast<size_t>(textureSize) * textureSize * 4);
     const int halfSize = textureSize / 2;
     for (int y = 0; y < textureSize; ++y)

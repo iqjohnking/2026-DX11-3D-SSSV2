@@ -49,7 +49,9 @@ bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::
         shaderPath,
         error);
     if (!shader)
+    {
         return false;
+    }
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth = sizeof(Vertex3D) * 4;
     desc.Usage = D3D11_USAGE_DYNAMIC;
@@ -71,7 +73,9 @@ bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::
 bool SpriteBase::SetSize(const Vector2& size)
 {
     if (!std::isfinite(size.x) || !std::isfinite(size.y) || size.x <= 0.0f || size.y <= 0.0f)
+    {
         return false;
+    }
     m_Size = size;
     return true;
 }
@@ -82,7 +86,9 @@ bool SpriteBase::SetUV(const Vector2& position, const Vector2& size)
         !std::isfinite(size.x) || !std::isfinite(size.y) ||
         position.x < 0.0f || position.y < 0.0f || size.x <= 0.0f || size.y <= 0.0f ||
         position.x + size.x > 1.0f || position.y + size.y > 1.0f)
+    {
         return false;
+    }
     m_UvPosition = position;
     m_UvSize = size;
     return true;
@@ -99,7 +105,9 @@ bool SpriteBase::SetPivot(const Vector2& pivot)
 {
     if (!std::isfinite(pivot.x) || !std::isfinite(pivot.y) ||
         pivot.x < 0.0f || pivot.x > 1.0f || pivot.y < 0.0f || pivot.y > 1.0f)
+    {
         return false;
+    }
     m_Pivot = pivot;
     return true;
 }
@@ -110,7 +118,9 @@ bool SpriteBase::SetColor(const Color& color)
         !std::isfinite(color.z) || !std::isfinite(color.w) ||
         color.x < 0.0f || color.x > 1.0f || color.y < 0.0f || color.y > 1.0f ||
         color.z < 0.0f || color.z > 1.0f || color.w < 0.0f || color.w > 1.0f)
+    {
         return false;
+    }
     m_Color = color;
     return true;
 }
@@ -124,12 +134,16 @@ void SpriteBase::DrawQuad(const Matrix& world)
 {
     if (!IsActive() || !m_IsVisible || !m_Texture || !m_Texture->IsLoaded() ||
         !m_Shader || !m_VertexBuffer)
+    {
         return;
+    }
     std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context)
+    {
         return;
+    }
     const Vector2 framePosition = m_Animation2D.GetUvPosition();
     const Vector2 frameSize = m_Animation2D.GetUvSize();
     const Vector2 frameUvSize = m_UvSize * frameSize;
@@ -151,7 +165,9 @@ void SpriteBase::DrawQuad(const Matrix& world)
     }
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (FAILED(context->Map(m_VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+    {
         return;
+    }
     std::memcpy(mapped.pData, m_Vertices.data(), sizeof(m_Vertices));
     context->Unmap(m_VertexBuffer.Get(), 0);
     renderer->SetWorldMatrix(world);

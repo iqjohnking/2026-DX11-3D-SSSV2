@@ -2,7 +2,7 @@
 
 #include "LucianCharacter.h"
 
-bool LucianActionController::CanStartHeavyAttack() const
+bool LucianActionController::IsHeavyAttackAllowed() const
 {
     return !IsExclusive(m_State) && m_Character.GetMovement().IsGrounded();
 }
