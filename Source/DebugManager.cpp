@@ -1,0 +1,344 @@
+﻿#include "DebugManager.h"
+
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <stdexcept>
+
+#include <imgui.h>
+#include <imgui_impl_dx11.h>
+#include <imgui_impl_win32.h>
+
+#include "JsonFile.h"
+#include "ImGui_ToolLayout.h"
+#include "GizmoDrawer.h"
+#include "ImGui_Gizmos.h"
+#include "LucianCharacter.h"
+#include "ObjectManager.h"
+#include "SceneEditor.h"
+#include "SceneDefinitionApplier.h"
+#include "ImGui_Performance.h"
+#include "ImGui_CameraDebug.h"
+#include "ImGui_LightingDebug.h"
+#include "SceneManager.h"
+#include "CameraManager.h"
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+
+namespace
+{
+    // IK の探査線と接地点を共通の Gizmo 描画へ渡す。
+    void DrawFootIK(const FootIK::DebugLegs& legs, const GizmoDrawer& drawer)
+    {
+        constexpr float kMarkerHalfSize = 0.035f;
+        for (const FootIK::DebugLeg& leg : legs)
+        {
+            if (!leg.IsActive)
+            {
+                continue;
+            }
+            // 緑は補正済み、橙は面を検出したが補正なし、赤は面なし。
+            ImU32 probeColor = IM_COL32(255, 80, 80, 255);
+            if (leg.IsApplied)
+            {
+                probeColor = IM_COL32(80, 255, 80, 255);
+            }
+            else if (leg.IsSurfacePresent)
+            {
+                probeColor = IM_COL32(255, 160, 40, 255);
+            }
+            drawer.DrawLine(leg.ProbeStart, leg.ProbeEnd, probeColor);
+            drawer.DrawCross(leg.SamplePoint, kMarkerHalfSize, IM_COL32(255, 220, 0, 255));
+            if (leg.IsSurfacePresent)
+            {
+                constexpr ImU32 kSurfaceColor = IM_COL32(0, 220, 255, 255);
+                drawer.DrawCross(leg.SurfacePoint, kMarkerHalfSize, kSurfaceColor);
+                drawer.DrawLine(leg.SurfacePoint, leg.SurfacePoint + leg.SurfaceNormal * 0.15f, kSurfaceColor);
+            }
+            drawer.DrawCross(leg.CorrectedPoint, kMarkerHalfSize, IM_COL32(255, 255, 255, 255));
+        }
+    }
+}
+
+std::shared_ptr<DebugManager> DebugManager::GetInstance()
+{
+    static std::shared_ptr<DebugManager> instance(new DebugManager());
+    return instance;
+}
+
+bool DebugManager::Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context)
+{
+    if (m_IsInitialized)
+        return true;
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    // 配置は既存の JSON にまとめて保存する。独立した OS ウィンドウは使わない。
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.IniFilename = nullptr;
+    io.LogFilename = nullptr;
+    io.PlatformSetImeDataFn = nullptr;
+    ImGui::StyleColorsDark();
+    if (!ImGui_ImplWin32_Init(window))
+    {
+        ImGui::DestroyContext();
+        return false;
+    }
+    if (!ImGui_ImplDX11_Init(device, context))
+    {
+        ImGui_ImplWin32_Shutdown();
+        ImGui::DestroyContext();
+        return false;
+    }
+    m_IsInitialized = true;
+    LoadSettings();
+    return true;
+}
+
+bool DebugManager::ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    return m_IsInitialized && ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam) != 0;
+}
+
+void DebugManager::BeginFrame()
+{
+    if (!m_IsInitialized)
+        return;
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+    ImGui_ToolLayout::Draw(m_IsVisible);
+}
+
+void DebugManager::DrawContent(
+    UINT width,
+    UINT height,
+    const std::string& adapterName)
+{
+    if (!m_IsInitialized) return;
+    if (m_IsVisible)
+    {
+        ImGui_Performance::Draw(
+            m_Performance,
+            m_Fps,
+            width,
+            height,
+            adapterName,
+            m_CanSaveSettings);
+        ImGui_Gizmos::Draw(*this);
+        SceneBase* scene = nullptr;
+        if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
+        {
+            scene = scenes->GetCurrentScene();
+        }
+        std::shared_ptr<CameraManager> cameras;
+        if (scene)
+        {
+            cameras = CameraManager::GetInstance();
+        }
+        ImGui_CameraDebug::Draw(cameras.get());
+        ImGui_LightingDebug::Draw(scene);
+    }
+}
+
+void DebugManager::EndFrame()
+{
+    if (!m_IsInitialized) return;
+    ImGui::Render();
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    if (ImGui::GetIO().WantSaveIniSettings)
+    {
+        SaveSettings();
+        ImGui::GetIO().WantSaveIniSettings = false;
+    }
+}
+
+bool DebugManager::IsKeyboardInputCaptured() const
+{
+    return IsVisible() && ImGui::GetIO().WantCaptureKeyboard;
+}
+
+bool DebugManager::IsMouseInputCaptured() const
+{
+    return IsVisible() && ImGui::GetIO().WantCaptureMouse;
+}
+
+void DebugManager::SetPerformance(const FramePerformance& performance)
+{
+    m_Performance = performance;
+    m_SampleSeconds += performance.FrameSeconds;
+    ++m_SampleFrames;
+    if (m_SampleSeconds >= 0.5f)
+    {
+        m_Fps = static_cast<float>(m_SampleFrames) / m_SampleSeconds;
+        m_SampleSeconds = 0.0f;
+        m_SampleFrames = 0;
+    }
+}
+
+void DebugManager::ToggleVisible()
+{
+    m_IsVisible = !m_IsVisible;
+}
+
+bool DebugManager::IsGizmoSelected(GizmoCategory category) const
+{
+    const std::size_t index = static_cast<std::size_t>(category);
+    return index < m_GizmoSelected.size() && m_GizmoSelected[index];
+}
+
+void DebugManager::SetGizmoSelected(GizmoCategory category, bool isSelected)
+{
+    const std::size_t index = static_cast<std::size_t>(category);
+    if (index < m_GizmoSelected.size())
+    {
+        m_GizmoSelected[index] = isSelected;
+    }
+}
+
+bool DebugManager::IsGizmoEnabled(GizmoCategory category) const
+{
+    return m_IsInitialized && m_IsGizmosVisible && IsGizmoSelected(category);
+}
+
+void DebugManager::SetNormalDebugLength(float length)
+{
+    if (std::isfinite(length))
+    {
+        m_NormalDebugLength = std::clamp(length, 0.005f, 0.2f);
+    }
+}
+
+void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& editor,
+    const SceneDefinitionApplier& definitionApplier, const Camera& camera, UINT width, UINT height)
+{
+    if (!m_IsInitialized || !m_IsGizmosVisible || width == 0 || height == 0) return;
+    const GizmoDrawer drawer(camera, static_cast<float>(width), static_cast<float>(height));
+    for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
+    {
+        if (!object || !object->IsActive())
+        {
+            continue;
+        }
+        if (IsGizmoEnabled(GizmoCategory::FootIK))
+        {
+            const LucianCharacter* lucian = dynamic_cast<const LucianCharacter*>(object.get());
+            if (lucian && lucian->IsAlive())
+            {
+                DrawFootIK(lucian->GetAnimationController().GetFootIKDebugLegs(), drawer);
+            }
+        }
+        for (const Collider& collider : object->GetColliders())
+        {
+            const bool isTrigger = collider.IsTrigger();
+            const GizmoCategory category = isTrigger ? GizmoCategory::Triggers : GizmoCategory::Colliders;
+            if (!IsGizmoEnabled(category))
+            {
+                continue;
+            }
+            const ImU32 color = isTrigger ? IM_COL32(255, 220, 0, 255) : IM_COL32(0, 255, 100, 255);
+            drawer.DrawCollider(collider, color, 1.5f);
+        }
+    }
+    if (!editor.HasDefinition()) return;
+    const EditorSelection& selected = editor.GetSelection();
+    const bool isSelectionVisible = IsGizmoEnabled(GizmoCategory::Selection);
+    const bool isAreaVisible = IsGizmoEnabled(GizmoCategory::AreaBounds);
+    for (const StageAreaDefinition& area : editor.GetDefinition().StageAreas)
+    {
+        const bool isHighlighted = isSelectionVisible && selected.Type == EditorSelection::Kind::Area && selected.Id == area.Id;
+        // 全 Area を隠していても、選択中の範囲は独立して表示できる。
+        if (!isAreaVisible && !isHighlighted)
+        {
+            continue;
+        }
+        Collider collider;
+        collider.type = ColliderType::AABB;
+        collider.aabb = area.Bounds;
+        const ImU32 color = isHighlighted ? IM_COL32(255, 210, 40, 255) : IM_COL32(60, 190, 255, 160);
+        drawer.DrawCollider(collider, color);
+    }
+    if (isSelectionVisible && selected.Type == EditorSelection::Kind::Object)
+    {
+        if (const std::shared_ptr<ObjectBase> object = definitionApplier.FindObject(selected.Id))
+        {
+            for (const Collider& collider : object->GetColliders())
+                drawer.DrawCollider(collider, IM_COL32(255, 210, 40, 255));
+        }
+    }
+}
+
+void DebugManager::LoadSettings()
+{
+    m_IsVisible = true;
+    m_CanSaveSettings = true;
+    ImGui_ToolLayout::Load(nlohmann::json::object());
+    try
+    {
+        // 作業ディレクトリに依存せず、実行ファイルの隣へ保存する。
+        wchar_t executable[32768]{};
+        const DWORD length = GetModuleFileNameW(nullptr, executable, static_cast<DWORD>(std::size(executable)));
+        if (!length || length >= std::size(executable))
+        {
+            throw std::runtime_error("Cannot locate executable.");
+        }
+        m_SettingsPath = std::filesystem::path(executable).parent_path() / L"config" / L"debug.json";
+        if (std::filesystem::exists(m_SettingsPath))
+        {
+            const nlohmann::json settings = JsonFile::Load(m_SettingsPath);
+            if (!settings.is_object())
+            {
+                throw std::runtime_error("Debug settings must be a JSON object.");
+            }
+            m_IsVisible = settings.value("visible", settings.value("showPerformance", true));
+            ImGui_ToolLayout::Load(settings);
+        }
+    }
+    catch (const std::exception&)
+    {
+        // 壊れた設定を初期値で上書きしない。
+        m_CanSaveSettings = false;
+        OutputDebugStringW(L"性能表示の JSON 設定を読み込めませんでした。既存ファイルを保持します。\n");
+    }
+}
+
+void DebugManager::SaveSettings()
+{
+    if (!m_CanSaveSettings || m_SettingsPath.empty())
+        return;
+    try
+    {
+        // 既存の項目順を保ち、変更する鍵だけを書き換える。
+        nlohmann::ordered_json settings = (std::filesystem::exists(m_SettingsPath)) ?
+            JsonFile::LoadOrdered(m_SettingsPath) : nlohmann::ordered_json::object();
+        if (!settings.is_object())
+        {
+            throw std::runtime_error("Debug settings must be a JSON object.");
+        }
+        settings["visible"] = m_IsVisible;
+        ImGui_ToolLayout::Save(settings);
+        JsonFile::Save(m_SettingsPath, settings);
+    }
+    catch (const std::exception&)
+    {
+        OutputDebugStringW(L"性能表示の JSON 設定を保存できませんでした。\n");
+    }
+}
+
+void DebugManager::Shutdown()
+{
+    if (!m_IsInitialized)
+        return;
+    SaveSettings();
+    ImGui_ImplDX11_Shutdown();
+    ImGui_ImplWin32_Shutdown();
+    ImGui::DestroyContext();
+    m_IsInitialized = false;
+    m_IsGizmosVisible = false;
+    m_GizmoSelected = {true, true, true, true, true, false};
+    m_NormalDebugLength = 0.05f;
+    m_Performance = {};
+    m_Fps = 0.0f;
+    m_SampleSeconds = 0.0f;
+    m_SampleFrames = 0;
+}

@@ -6,8 +6,6 @@
 *.user
 *.suo
 
-AGENTS.md
-/README.md
 /.ai/
 /.codex/
 /debugKiroku/

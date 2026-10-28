@@ -1,0 +1,469 @@
+﻿#include "ImGui_LucianAnimationEditor.h"
+#include "ImGui_ToolLayout.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <imgui.h>
+#include "LucianCharacter.h"
+#include "ObjectManager.h"
+#include "SceneEditor.h"
+#include "ImGui_LucianSettings.h"
+
+namespace
+{
+    using State = LucianAnimationState;
+    struct EditorState
+    {
+        std::uint64_t Owner = 0;
+        State From = State::AttackARecovery;
+        State To = State::CombatIdle;
+        std::string Message;
+        // Inspector と同じドックのタブなので、開く要求時は前面へ切り替える。
+        bool IsFocusRequested = false;
+    };
+    EditorState s_Editor;
+
+    LucianCharacter* FindCharacter(std::uint64_t id)
+    {
+        const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
+        if (!objects) return nullptr;
+        return dynamic_cast<LucianCharacter*>(objects->FindObject(id));
+    }
+
+    void StopPreview(LucianCharacter* character)
+    {
+        if (character && character->GetAnimationController().IsPreviewing())
+        {
+            character->StopAnimationPreview();
+        }
+    }
+
+    void SelectState(const char* label, State& state)
+    {
+        if (ImGui::BeginCombo(label, LucianAnimationTransitions::GetStateName(state)))
+        {
+            for (std::size_t index = 0; index < static_cast<std::size_t>(State::Count); ++index)
+            {
+                const State candidate = static_cast<State>(index);
+                if (ImGui::Selectable(LucianAnimationTransitions::GetStateName(candidate), state == candidate))
+                {
+                    state = candidate;
+                }
+            }
+            ImGui::EndCombo();
+        }
+    }
+
+    void DrawTimeline(
+        const LucianAnimationController& animation,
+        State from,
+        State to,
+        const AnimationTransitionSettings& settings)
+    {
+        constexpr float kPreviewHeight = 180.0f;
+        constexpr float kLabelWidth = 128.0f;
+        constexpr float kTimelinePixelsPerSecond = 800.0f;
+        const bool isChildVisible = ImGui::BeginChild(
+            "Transition Timeline##AnimationTransitionPreview",
+            ImVec2(0.0f, kPreviewHeight),
+            ImGuiChildFlags_Border | ImGuiChildFlags_AlwaysUseWindowPadding,
+            ImGuiWindowFlags_HorizontalScrollbar);
+        if (isChildVisible)
+        {
+            if (from == to)
+            {
+                ImGui::TextDisabled("Select two different states to preview the transition.");
+            }
+            else
+            {
+                using AnimationController = LucianAnimationController;
+                const float sourceDuration = std::max(animation.GetDurationSeconds(from), 0.001f);
+                const float targetDuration = std::max(animation.GetDurationSeconds(to), 0.001f);
+                const float transitionStart = (settings.StartMode == AnimationTransitionStartMode::Immediate)
+                    ? 0.0f
+                    : sourceDuration * settings.ExitTimeStart;
+                const float targetOffset = targetDuration * settings.TargetStartNormalizedTime;
+                const float blendEnd = transitionStart + settings.BlendSeconds;
+                const float sourceEnd = std::max(sourceDuration, blendEnd);
+                const float targetEnd = transitionStart + std::max(targetDuration - targetOffset, settings.BlendSeconds);
+                const float timelineDuration = std::max({sourceEnd, targetEnd, 0.1f});
+
+                const char* startDescription = "Immediate request";
+                char startBuffer[64]{};
+                if (settings.StartMode != AnimationTransitionStartMode::Immediate)
+                {
+                    std::snprintf(startBuffer, sizeof(startBuffer), "Early blend at %.0f%% of A", settings.ExitTimeStart * 100.0f);
+                    startDescription = startBuffer;
+                }
+                ImGui::Text(
+                    "%s  |  Blend %.2f s  |  B starts at %.0f%%",
+                    startDescription,
+                    settings.BlendSeconds,
+                    settings.TargetStartNormalizedTime * 100.0f);
+
+                // ponytail: 固定の時間倍率と標準スクロールを使う。長いアニメーションの拡縮が必要になったら Zoom を追加する。
+                const float timelineWidth = timelineDuration * kTimelinePixelsPerSecond;
+                const float availableCanvasWidth = std::max(ImGui::GetContentRegionAvail().x, 1.0f);
+                const ImVec2 canvasPosition = ImGui::GetCursorScreenPos();
+                const ImVec2 canvasSize(std::max(availableCanvasWidth, kLabelWidth + timelineWidth + 8.0f), 116.0f);
+                ImGui::InvisibleButton("Transition Timeline Canvas##AnimationTransitionPreview", canvasSize);
+                ImDrawList* drawList = ImGui::GetWindowDrawList();
+                const ImGuiStyle& style = ImGui::GetStyle();
+                auto colorWithAlpha = [&style](ImGuiCol colorIndex, float alpha)
+                {
+                    ImVec4 color = style.Colors[colorIndex];
+                    color.w *= alpha;
+                    return ImGui::ColorConvertFloat4ToU32(color);
+                };
+
+                const float plotLeft = canvasPosition.x + kLabelWidth;
+                const float plotRight = plotLeft + timelineWidth;
+                const float plotWidth = std::max(timelineWidth, 1.0f);
+                const float axisY = canvasPosition.y + 17.0f;
+                const float sourceTop = canvasPosition.y + 37.0f;
+                const float targetTop = canvasPosition.y + 75.0f;
+                const float laneHeight = 21.0f;
+                auto timeToX = [plotLeft, plotWidth, timelineDuration](float seconds)
+                { return plotLeft + std::clamp(seconds / timelineDuration, 0.0f, 1.0f) * plotWidth; };
+
+                const ImU32 textColor = ImGui::GetColorU32(ImGuiCol_Text);
+                const ImU32 mutedColor = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+                const ImU32 gridColor = colorWithAlpha(ImGuiCol_Separator, 0.65f);
+                const ImU32 laneColor = colorWithAlpha(ImGuiCol_FrameBg, 1.0f);
+                const ImU32 sourceColor = colorWithAlpha(ImGuiCol_PlotHistogram, 0.78f);
+                const ImU32 targetColor = colorWithAlpha(ImGuiCol_SliderGrabActive, 0.90f);
+                const ImU32 blendColor = colorWithAlpha(ImGuiCol_HeaderHovered, 0.45f);
+                const ImU32 markerColor = ImGui::GetColorU32(ImGuiCol_CheckMark);
+
+                for (int tick = 0; tick <= 2; ++tick)
+                {
+                    const float ratio = static_cast<float>(tick) / 2.0f;
+                    const float x = plotLeft + plotWidth * ratio;
+                    drawList->AddLine(ImVec2(x, axisY), ImVec2(x, targetTop + laneHeight), gridColor);
+                    char timeLabel[24]{};
+                    std::snprintf(timeLabel, sizeof(timeLabel), "%.2f s", timelineDuration * ratio);
+                    const ImVec2 labelSize = ImGui::CalcTextSize(timeLabel);
+                    const float labelX = (tick == 0) ? x : ((tick == 2) ? x - labelSize.x : x - labelSize.x * 0.5f);
+                    drawList->AddText(ImVec2(labelX, canvasPosition.y), mutedColor, timeLabel);
+                }
+
+                const float transitionStartX = timeToX(transitionStart);
+                const float blendEndX = timeToX(blendEnd);
+                drawList->AddRectFilled(
+                    ImVec2(plotLeft, sourceTop),
+                    ImVec2(timeToX(sourceEnd), sourceTop + laneHeight),
+                    laneColor);
+                drawList->AddRectFilled(
+                    ImVec2(transitionStartX, targetTop),
+                    ImVec2(timeToX(targetEnd), targetTop + laneHeight),
+                    laneColor);
+                drawList->AddRectFilled(
+                    ImVec2(transitionStartX, axisY),
+                    ImVec2(blendEndX, targetTop + laneHeight),
+                    blendColor);
+
+                const std::string sourceLabel = std::string("A  ") + AnimationController::GetStateName(from);
+                const std::string targetLabel = std::string("B  ") + AnimationController::GetStateName(to);
+                drawList->AddText(ImVec2(canvasPosition.x, sourceTop + 2.0f), textColor, sourceLabel.c_str());
+                drawList->AddText(ImVec2(canvasPosition.x, targetTop + 2.0f), textColor, targetLabel.c_str());
+                if (transitionStartX > plotLeft)
+                {
+                    drawList->AddRectFilled(
+                        ImVec2(plotLeft, sourceTop),
+                        ImVec2(transitionStartX, sourceTop + laneHeight),
+                        sourceColor);
+                }
+                drawList->AddTriangleFilled(
+                    ImVec2(transitionStartX, sourceTop),
+                    ImVec2(transitionStartX, sourceTop + laneHeight),
+                    ImVec2(blendEndX, sourceTop + laneHeight),
+                    sourceColor);
+                drawList->AddTriangleFilled(
+                    ImVec2(transitionStartX, targetTop),
+                    ImVec2(blendEndX, targetTop),
+                    ImVec2(blendEndX, targetTop + laneHeight),
+                    targetColor);
+                if (timeToX(targetEnd) > blendEndX)
+                {
+                    drawList->AddRectFilled(
+                        ImVec2(blendEndX, targetTop),
+                        ImVec2(timeToX(targetEnd), targetTop + laneHeight),
+                        targetColor);
+                }
+
+                drawList->AddLine(
+                    ImVec2(transitionStartX, axisY),
+                    ImVec2(transitionStartX, targetTop + laneHeight),
+                    markerColor,
+                    2.0f);
+                drawList->AddText(
+                    ImVec2(std::min(transitionStartX + 4.0f, plotRight - 64.0f), axisY + 1.0f),
+                    markerColor,
+                    (settings.StartMode == AnimationTransitionStartMode::Immediate) ? "Request" : "Exit");
+
+                char sourceTime[24]{};
+                char targetTime[32]{};
+                std::snprintf(sourceTime, sizeof(sourceTime), "%.2f s", sourceDuration);
+                std::snprintf(targetTime, sizeof(targetTime), "offset %.0f%%", settings.TargetStartNormalizedTime * 100.0f);
+                drawList->AddText(ImVec2(plotLeft + 4.0f, sourceTop + 2.0f), textColor, sourceTime);
+                drawList->AddText(ImVec2(transitionStartX + 4.0f, targetTop + 2.0f), textColor, targetTime);
+            }
+        }
+        ImGui::EndChild();
+    }
+
+    // 個別設定のない組み合わせで使う既定値。目標の開始位置は動作の再生範囲に従うため編集しない。
+    bool DrawDefaults(LucianAnimationTransitions& draft)
+    {
+        if (!ImGui::CollapsingHeader("Defaults")) return false;
+        ImGui::TextWrapped("Used by every pair without its own settings. Target start follows each action's playback start.");
+        AnimationTransitionSettings settings = draft.GetDefaults();
+        ImGui::PushID("Defaults");
+        int mode = static_cast<int>(settings.StartMode);
+        bool isChanged = ImGui::Combo("Start Mode", &mode, "Immediate\0Early Exit Time\0");
+        settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
+        ImGui::BeginDisabled(settings.StartMode == AnimationTransitionStartMode::Immediate);
+        isChanged |= ImGui::SliderFloat("Exit Clip Ratio (0-1)", &settings.ExitTimeStart, 0.0f, 1.0f, "%.3f");
+        ImGui::EndDisabled();
+        isChanged |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
+        int curve = static_cast<int>(settings.Curve);
+        isChanged |= ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
+        settings.Curve = static_cast<Animator::BlendCurve>(curve);
+        isChanged |= ImGui::Checkbox("Preserve Current Pose", &settings.IsCurrentPosePreserved);
+        ImGui::PopID();
+        if (isChanged && !draft.SetDefaults(settings))
+        {
+            s_Editor.Message = "Invalid default values. Exit time must be 0 to 1; blend seconds must not be negative.";
+            isChanged = false;
+        }
+        return isChanged;
+    }
+
+    bool DrawSettings(LucianCharacter& character, LucianAnimationTransitions& draft)
+    {
+        LucianAnimationController& animation = character.GetAnimationController();
+        ImGui::SeparatorText("Pair settings");
+        ImGui::TextWrapped("Pairs without their own settings use Defaults. Early Exit Time starts the visual blend when the next action is known. Action timing, movement and input gates keep their original rules.");
+        SelectState("From State", s_Editor.From);
+        SelectState("To State", s_Editor.To);
+        if (s_Editor.From != s_Editor.To)
+        {
+            ImGui::TextDisabled((draft.Find(s_Editor.From, s_Editor.To)) ? "This pair has its own settings." : "This pair uses Defaults.");
+        }
+        AnimationTransitionSettings settings = animation.GetTransitionSettings(s_Editor.From, s_Editor.To);
+        ImGui::BeginDisabled(s_Editor.From == s_Editor.To);
+        int mode = static_cast<int>(settings.StartMode);
+        bool isChanged = ImGui::Combo("Start Mode", &mode, "Immediate\0Early Exit Time\0");
+        settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
+        const bool isUsesExit = settings.StartMode != AnimationTransitionStartMode::Immediate;
+        ImGui::BeginDisabled(!isUsesExit);
+        isChanged |= ImGui::SliderFloat("Exit Clip Ratio (0-1)", &settings.ExitTimeStart, 0.0f, 1.0f, "%.3f");
+        ImGui::EndDisabled();
+        if (!isUsesExit)
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("Not used");
+        }
+        if (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime)
+        {
+            ImGui::TextWrapped("Early blend: starts at this source progress, once the next action is known. Input actions still need input. Save to keep this pair.");
+        }
+        ImGui::TextDisabled("Source exit: %.3f seconds", animation.GetDurationSeconds(s_Editor.From) * settings.ExitTimeStart);
+        float durationLimit = 0.0f;
+        // 表示状態から動作や段階の上限時間を調べるのは、編集画面の説明だけに使う。収刀は A／B の収刀段階が持つ。
+        const LucianActionSettingsSet& actions = character.GetActionSettings();
+        const LucianActionPhaseSettings* phase = actions.FindAnimationPhase(s_Editor.From);
+        if (phase)
+        {
+            durationLimit = phase->DurationSeconds;
+        }
+        if (durationLimit > 0.0f)
+        {
+            ImGui::TextWrapped(
+                "Action duration limit: %.3f s. Exit Time uses the full clip; choose a time before the action ends for an early blend.",
+                durationLimit);
+        }
+        isChanged |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
+        isChanged |= ImGui::SliderFloat("Target Start Clip Ratio (0-1)", &settings.TargetStartNormalizedTime, 0.0f, 1.0f, "%.3f");
+        ImGui::TextDisabled("Ignored when B is an action phase; actions start at their playback start.");
+        const float duration = animation.GetDurationSeconds(s_Editor.To);
+        float targetSeconds = duration * settings.TargetStartNormalizedTime;
+        ImGui::BeginDisabled(duration <= 0.0f);
+        if (ImGui::InputFloat("Target Start Seconds", &targetSeconds, 0.01f, 0.05f, "%.3f") && duration > 0.0f)
+        {
+            settings.TargetStartNormalizedTime = targetSeconds / duration;
+            isChanged = true;
+        }
+        ImGui::EndDisabled();
+        int curve = static_cast<int>(settings.Curve);
+        isChanged |= ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
+        settings.Curve = static_cast<Animator::BlendCurve>(curve);
+        isChanged |= ImGui::Checkbox("Preserve Current Pose", &settings.IsCurrentPosePreserved);
+        if (isChanged && !draft.Set(s_Editor.From, s_Editor.To, settings))
+        {
+            s_Editor.Message = "Invalid values. Times must be finite; normalized positions must be between 0 and 1.";
+            isChanged = false;
+        }
+        if (ImGui::Button("Reset This Pair"))
+        {
+            draft.Reset(s_Editor.From, s_Editor.To);
+            isChanged = true;
+        }
+        ImGui::EndDisabled();
+        settings = animation.GetTransitionSettings(s_Editor.From, s_Editor.To);
+        ImGui::SeparatorText("Transition Preview");
+        DrawTimeline(animation, s_Editor.From, s_Editor.To, settings);
+        return isChanged;
+    }
+
+    void DrawPreview(LucianCharacter& character)
+    {
+        LucianAnimationController& animation = character.GetAnimationController();
+        ImGui::SeparatorText("Character Preview");
+        ImGui::TextWrapped("Preview pauses this character's controls and movement. Stop Preview returns to idle.");
+        ImGui::BeginDisabled(!character.IsAlive());
+        if (ImGui::Button("Play From State"))
+        {
+            character.StartAnimationPreview(s_Editor.From);
+        }
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!animation.IsPreviewing() || animation.GetState() != s_Editor.From || s_Editor.From == s_Editor.To);
+        if (ImGui::Button("Start Blend To Target"))
+        {
+            animation.TransitionTo(s_Editor.To);
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Stop Preview"))
+        {
+            StopPreview(&character);
+        }
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(!animation.IsPreviewing());
+        float time = animation.GetNormalizedTime();
+        if (ImGui::SliderFloat("Preview Time (0-1)", &time, 0.0f, 1.0f, "%.3f"))
+        {
+            animation.SeekPreview(time);
+        }
+        ImGui::EndDisabled();
+        ImGui::Text("Playing: %s", LucianAnimationTransitions::GetStateName(animation.GetState()));
+        if (animation.GetDisplayState() != animation.GetState())
+        {
+            ImGui::Text(
+                "Early display: %s (%.3f) | Action progress: %.3f",
+                LucianAnimationTransitions::GetStateName(animation.GetDisplayState()),
+                animation.GetDisplayNormalizedTime(),
+                animation.GetNormalizedTime());
+        }
+        if (const std::optional<LucianAnimationController::State> pending = animation.GetPreviewPendingState())
+        {
+            ImGui::Text("Waiting for exit time: %s", LucianAnimationTransitions::GetStateName(*pending));
+        }
+        if (animation.IsTransitioning())
+        {
+            ImGui::Text("Blend from: %s", LucianAnimationTransitions::GetStateName(animation.GetTransitionSource()));
+            ImGui::ProgressBar(animation.GetTransitionProgress());
+        }
+    }
+
+    void DrawFileControls(SceneEditor& editor)
+    {
+        ImGui::SeparatorText("Shared transition settings");
+        ImGui::TextWrapped("Shared by all Lucian instances. Saved to %s.", LucianAnimationTransitions::kDefaultPath);
+        if (ImGui::Button("Save animation transitions"))
+        {
+            std::string error;
+            s_Editor.Message = (editor.SaveAnimationSettings(error)) ? "Saved animation transitions." : error;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Reload animation transitions"))
+        {
+            std::string error;
+            s_Editor.Message = (editor.ReloadAnimationSettings(error)) ? "Loaded transition settings." : error;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Reset All Pairs"))
+        {
+            LucianAnimationTransitions draft = editor.GetAnimationSettings();
+            draft.ResetAll();
+            editor.SetAnimationSettings(draft);
+            s_Editor.Message = "All pairs now use Defaults. Save to keep this change.";
+        }
+        ImGui::TextUnformatted((editor.IsAnimationModified()) ? "Unsaved transition changes" : "Transitions saved");
+        if (!s_Editor.Message.empty())
+        {
+            ImGui::TextWrapped("%s", s_Editor.Message.c_str());
+        }
+    }
+
+}
+
+void ImGui_LucianAnimationEditor::Open()
+{
+    ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Animation) = true;
+    s_Editor.IsFocusRequested = true;
+}
+
+void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEditor& editor, bool isVisible)
+{
+    if (s_Editor.Owner != selectedObjectId)
+    {
+        StopPreview(FindCharacter(s_Editor.Owner));
+        s_Editor.Owner = selectedObjectId;
+        s_Editor.Message.clear();
+    }
+    LucianCharacter* character = FindCharacter(selectedObjectId);
+    bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Animation);
+    if (!isVisible || !isOpen)
+    {
+        StopPreview(character);
+        return;
+    }
+    if (s_Editor.IsFocusRequested)
+    {
+        ImGui::SetNextWindowFocus();
+        s_Editor.IsFocusRequested = false;
+    }
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Animation), &isOpen))
+    {
+        if (!character)
+        {
+            ImGui::TextWrapped("Select Lucian in Scene Contents to edit actions, animations and transitions.");
+            ImGui::End();
+            return;
+        }
+        ImGui::Text("Lucian #%llu", static_cast<unsigned long long>(character->GetId()));
+        if (ImGui::BeginTabBar("Character settings"))
+        {
+            if (ImGui::BeginTabItem("Actions"))
+            {
+                ImGui_LucianSettings::DrawActions(editor.GetCharacterSettingsEditor(), *character);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Animations"))
+            {
+                ImGui_LucianSettings::DrawAnimations(editor.GetCharacterSettingsEditor(), *character);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Transitions"))
+            {
+                LucianAnimationTransitions draft = editor.GetAnimationSettings();
+                bool isChanged = DrawDefaults(draft);
+                isChanged |= DrawSettings(*character, draft);
+                if (isChanged)
+                {
+                    editor.SetAnimationSettings(draft);
+                }
+                DrawPreview(*character);
+                DrawFileControls(editor);
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+        }
+    }
+    ImGui::End();
+    if (!isOpen)
+    {
+        StopPreview(character);
+    }
+}

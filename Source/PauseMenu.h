@@ -1,0 +1,49 @@
+﻿#pragma once
+
+#include <string>
+#include <utility>
+#include <vector>
+#include "PauseMenuDefinition.h"
+#include "PauseMenuView.h"
+
+class InputActions;
+class Renderer;
+
+// Game が所有するメニュー。操作の判断だけを行い、プレイヤー設定は持たない。
+// 設定の変更や拍照モードの開始は要求として返し、採否は Game が決める。
+class PauseMenu final
+{
+public:
+    using Screen = PauseMenuScreen;
+    enum class Command { None, Resume, ReturnToTitle, BeginPhoto, EndPhoto, PreferencesChanged };
+    PauseMenu();
+    ~PauseMenu();
+    bool Initialize(std::string& error);
+    void Shutdown();
+    void Open(int authoredShadowQuality);
+    void Close();
+    // BeginPhoto が採用されたときに Game が呼び、拍照画面へ移る。
+    void EnterPhotoMode();
+    // current は現在の設定。PreferencesChanged のとき、変更後の全体を outProposed へ返す。
+    Command Update(const InputActions& input, const PlayerPreferencesData& current, PlayerPreferencesData& outProposed);
+    void Draw(Renderer& renderer, const PlayerPreferencesData& preferences);
+    bool IsOpen() const { return m_Screen != Screen::Closed; }
+    bool IsPhotoMode() const { return m_Screen == Screen::PhotoMode; }
+    bool IsHudVisible() const { return !IsPhotoMode() || m_IsHudVisible; }
+    Screen GetScreen() const { return m_Screen; }
+    const PauseMenuDefinition& GetDefinition() const { return m_Definition; }
+    void SetMessage(std::string message) { m_Message = std::move(message); }
+
+private:
+    std::vector<const PreferenceOption*> GetPageOptions() const;
+    PauseMenuDefinition m_Definition;
+    PauseMenuView m_View;
+    Screen m_Screen = Screen::Closed;
+    PreferencePage m_Page = PreferencePage::Camera;
+    int m_SelectedMain = 0;
+    int m_SelectedOption = 0;
+    int m_AuthoredShadowQuality = 0;
+    bool m_IsConfirmYes = false;
+    bool m_IsHudVisible = true;
+    std::string m_Message;
+};

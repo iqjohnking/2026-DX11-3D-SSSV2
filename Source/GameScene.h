@@ -1,0 +1,32 @@
+﻿#pragma once
+
+#include "SceneBase.h"
+#include "GameplayStage.h"
+#include "GameUIManager.h"
+#include <vector>
+
+// ステージと UI を持ち、ステージの終了要求を Scene の切り替えへつなぐ。
+class GameScene final : public SceneBase
+{
+public:
+    GameScene() = default;
+    // Editor が検証した配置を受け取り、ファイルを変更せずに再構築する。
+    GameScene(SceneDefinition definition, std::string sourcePath);
+    SceneName GetName() const override { return SceneName::GAME; }
+    bool Initialize(Game& game, std::string& error) override;
+    bool IsPreloadRequired() const override { return true; }
+    bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
+    void Update(Game& game, float deltaTime) override;
+    bool IsGameplayActive() const override { return m_Stage.IsGameplayActive(); }
+    void UpdatePresentation(Game& game, float realDeltaTime) override;
+    void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
+    const StageAreaDefinition* GetCurrentArea() const { return m_Stage.GetCurrentArea(); }
+    const SceneDefinition& GetDefinition() const { return m_Stage.GetDefinition(); }
+    const std::string& GetSourcePath() const { return m_Stage.GetSourcePath(); }
+
+private:
+    GameplayStage m_Stage;
+    GameUIManager m_UIManager;
+    // 当フレームの表示値。配列の領域だけを再利用し、UI へ渡す前に作り直す。
+    std::vector<ActionHint> m_ActionHints;
+};

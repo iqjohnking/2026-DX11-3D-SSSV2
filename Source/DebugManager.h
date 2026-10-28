@@ -1,0 +1,78 @@
+﻿#pragma once
+
+#include <Windows.h>
+#include <d3d11.h>
+#include <array>
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+
+class Camera;
+class ObjectManager;
+class SceneEditor;
+class SceneDefinitionApplier;
+
+enum class GizmoCategory { Colliders, Triggers, FootIK, AreaBounds, Selection, Normals, Count };
+
+// すべて CPU 側の計測値。GPU の実行時間は含まない。
+struct FramePerformance
+{
+    float FrameSeconds = 0.0f;
+    float UpdateMilliseconds = 0.0f;
+    float RenderMilliseconds = 0.0f;
+    float PresentMilliseconds = 0.0f;
+};
+
+// ImGui の寿命と F3 の表示を管理する。配置と編集処理は各 UI に委ねる。
+class DebugManager final
+{
+public:
+    static std::shared_ptr<DebugManager> GetInstance();
+    ~DebugManager() = default;
+    DebugManager(const DebugManager&) = delete;
+    DebugManager& operator=(const DebugManager&) = delete;
+
+    bool Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context);
+    bool ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+    void BeginFrame();
+    void DrawContent(
+        UINT width,
+        UINT height,
+        const std::string& adapterName);
+    void EndFrame();
+    void SetPerformance(const FramePerformance& performance);
+    void ToggleVisible();
+    bool IsVisible() const { return m_IsInitialized && m_IsVisible; }
+    bool IsKeyboardInputCaptured() const;
+    bool IsMouseInputCaptured() const;
+    void ToggleGizmos() { m_IsGizmosVisible = !m_IsGizmosVisible; }
+    bool IsGizmosVisible() const { return m_IsGizmosVisible; }
+    void SetGizmosVisible(bool isVisible) { m_IsGizmosVisible = isVisible; }
+    // 分類の選択を保ったまま、F2 で全体を表示・非表示にする。
+    bool IsGizmoSelected(GizmoCategory category) const;
+    void SetGizmoSelected(GizmoCategory category, bool isSelected);
+    bool IsGizmoEnabled(GizmoCategory category) const;
+    float GetNormalDebugLength() const { return m_NormalDebugLength; }
+    void SetNormalDebugLength(float length);
+    void DrawGizmos(const ObjectManager& objects, const SceneEditor& editor,
+        const SceneDefinitionApplier& definitionApplier, const Camera& camera, UINT width, UINT height);
+    void Shutdown();
+
+private:
+    DebugManager() = default;
+    void LoadSettings();
+    void SaveSettings();
+
+    bool m_IsInitialized = false;
+    bool m_IsVisible = true;
+    bool m_IsGizmosVisible = false;
+    std::array<bool, static_cast<std::size_t>(GizmoCategory::Count)> m_GizmoSelected{true, true, true, true, true, false};
+    float m_NormalDebugLength = 0.05f;
+    bool m_CanSaveSettings = true;
+    std::filesystem::path m_SettingsPath;
+    FramePerformance m_Performance{};
+    float m_Fps = 0.0f;
+    float m_SampleSeconds = 0.0f;
+    unsigned int m_SampleFrames = 0;
+};
