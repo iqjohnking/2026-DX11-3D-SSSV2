@@ -199,7 +199,7 @@ private:
     void EnterSwordAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAttackA(const Input& input);
     void UpdateAttackB(const Input& input);
-    void UpdateAttackC(const Input& input);
+    void UpdateAttackC();
     DirectX::SimpleMath::Vector3 UpdateSpinAttackVelocity();
     void UpdateSpinAttack();
     void UpdateAirAttack(const Input& input);

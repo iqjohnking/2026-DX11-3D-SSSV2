@@ -99,8 +99,8 @@ bool LucianActionWindowSettings::IsValid(const std::vector<LucianActionPhaseSett
 
 bool LucianTransitionRule::IsValid(const std::vector<LucianActionPhaseSettings>* phases) const
 {
-    // 移り先は、設定を持つ実在の動作だけ。
-    if (Target >= LucianActionState::Count || !LucianActionTable::GetState(Target).Settings) return false;
+    // 移り先は、総表で移り先にできる動作だけ（通常状態・未実装は不可）。
+    if (Target >= LucianActionState::Count || !LucianActionTable::GetState(Target).IsTransitionTarget) return false;
     if (Input < LucianTransitionInput::AttackPressed || Input > LucianTransitionInput::Move) return false;
     if (!MathUtil::IsNonNegative(BufferSeconds) || !MathUtil::IsNonNegative(HoldSeconds)) return false;
     const bool isPressed = Input == LucianTransitionInput::AttackPressed || Input == LucianTransitionInput::HeavyAttackPressed ||

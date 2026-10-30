@@ -501,6 +501,30 @@ Update（LucianActionController.cpp）
 | 空中攻擊 | `AirAttack.cpp` |
 | 所有動作／狀態／動畫的清單與分類 | `LucianActionTable.h` |
 
+### 動作的分類
+
+每個動作狀態的分類都寫在 `LucianActionTable.h` 的 `kStates` 一列，程式只查表。
+
+| 狀態 | 控制 | 地點 | 長度 | 揮刀 | 可當接續目標 |
+|---|---|---|---|---|---|
+| Locomotion（待機／走／慢跑／跑）、CombatIdle | 一般 | 地上 | 不定長 | | 否（自動選擇） |
+| JumpStart、DoubleJump | 一般 | 地上→空中／空中 | 固定 | | 是 |
+| Airborne | 一般 | 空中 | 不定長 | | 否（自動選擇） |
+| Landing | 一般 | 地上 | 固定 | | 否（落地時自動） |
+| RunTurn180、DashForward、DashBackward | 排他 | 地上 | 固定 | | 是 |
+| AttackA、AttackB、AttackC、SpinAttack | 排他 | 地上 | 固定 | ✓ | 是（SpinAttack 只從 A／B／C 接續） |
+| HeavyAttack | 排他 | 地上 | 不定長（蓄力） | ✓ | 是 |
+| AirAttack | 排他 | 空中 | 固定 | ✓ | 是 |
+| AirHeavyAttack | 排他 | 空中→地上 | 不定長（滯空、下墜） | ✓ | 是 |
+| PodHold | 排他 | 空中 | 不定長 | | 是 |
+| SelfDestruct | 預留（未實作） | | | | 否 |
+| Dead | 終止 | | | | 否 |
+
+- **一般**：使用共用的 `freeTransitions`，由一般移動的判斷選擇狀態；過程中隨時可以出招。
+- **排他**：自己決定何時結束，有自己的 `transitions`；一般移動的判斷不會蓋過它。
+- **不定長**：含有結束時間無法事先算出的段落（等放開按鍵、等落地）。這種動作的規則不能用「整個動作的進度」，要指定段落（例如 `"phase": "Main"`）。
+- **可當接續目標**：規則的 `target` 只能寫這一欄為「是」的動作；寫其他狀態會在啟動時報錯，F3 的下拉選單也不會列出。
+
 ### 接續規則（transitions）
 
 「什麼時候能接什麼招」全部寫在 `assets/settings/lucian.json`，不寫在程式裡。每一條規則是：**在這個時間範圍內、按了這個鍵、滿足這些條件，就接到這個動作**。
@@ -563,7 +587,7 @@ Update（LucianActionController.cpp）
 
 按住的時間只在空中的一般狀態下累計：放開跳躍鍵、落地、或開始抓取時歸零，所以放手後必須重新按住達到門檻才能再抓，次數不限。放開跳躍鍵或落地時放手；受擊沿用一般規則，Light 只扣血、繼續滑翔，Medium／Heavy 擊退並放手。抓住時無人機照常射擊；出空中攻擊或空中重攻擊時會放手，直接開始該攻擊。二段跳不受影響：在空中按一下跳躍鍵就是二段跳，之後繼續按住才會累計。放手後，無人機以原本的 `followSpeed` 回到定位。
 
-實作：動作狀態使用預留的 `PodHold`（`PodGrab`／`PodRelease` 仍保留為預留），移動在 `LucianAction_PodHold.cpp`，追手與貼手在 `LucianDrone::UpdateGrab()`，左手位置由 `LucianCharacter::UpdateWeapons()` 傳入。`drone` 的三個值只能在 JSON 調整（F3 目前沒有無人機設定面板），其餘可在 F3 選 PodHold 調整。
+實作：動作狀態為 `PodHold`（抓取、持有、放手都在這一個狀態內），移動在 `LucianAction_PodHold.cpp`，追手與貼手在 `LucianDrone::UpdateGrab()`，左手位置由 `LucianCharacter::UpdateWeapons()` 傳入。`drone` 的三個值只能在 JSON 調整（F3 目前沒有無人機設定面板），其餘可在 F3 選 PodHold 調整。
 
 ### 長按派生：回轉攻擊（SpinAttack）
 

@@ -477,7 +477,7 @@ namespace
     // 未指定（問わない）・true・false の三択。
     bool SelectCondition(const char* label, std::optional<bool>& value, const char* trueName, const char* falseName)
     {
-        int selected = !value ? 0 : (*value ? 1 : 2);
+        int selected = (!value) ? 0 : ((*value) ? 1 : 2);
         const char* names[] = {"Any", trueName, falseName};
         if (!ImGui::Combo(label, &selected, names, 3)) return false;
         value = (selected == 0) ? std::nullopt : std::optional<bool>(selected == 1);
@@ -505,7 +505,7 @@ namespace
             if (ImGui::BeginCombo("Target", targetName))
             {
                 for (const LucianActionTable::StateEntry& row : LucianActionTable::kStates)
-                    if (row.Settings && ImGui::Selectable(row.Name, row.State == rule.Target))
+                    if (row.IsTransitionTarget && ImGui::Selectable(row.Name, row.State == rule.Target))
                     {
                         rule.Target = row.State;
                         isChanged = true;
@@ -551,6 +551,13 @@ namespace
         {
             LucianTransitionRule& added = rules.emplace_back();
             added.Target = LucianActionState::AttackA;
+            // 不定長の段階を持つ動作では動作全体の範囲が使えないため、最初の段階の全体を範囲にする。
+            const bool isAnyPhaseIndefinite = action && std::any_of(action->Phases.begin(), action->Phases.end(),
+                [](const LucianActionPhaseSettings& phase) { return phase.End != LucianPhaseEnd::Animation && phase.End != LucianPhaseEnd::Time; });
+            if (isAnyPhaseIndefinite)
+            {
+                added.Window.Phase = action->Phases.front().Name;
+            }
             isChanged = true;
         }
         ImGui::TextWrapped("Rules are tried from the top; the first one that starts (or buffers) wins. Buffer seconds keep an early press until "

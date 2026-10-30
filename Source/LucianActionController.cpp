@@ -59,7 +59,9 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
     m_RunDirectionMemorySeconds = std::max(m_RunDirectionMemorySeconds - realDeltaTime, 0.0f);
     if (!CanHandleActionInput(input.Direction))
     {
+        // 被弾・プレビュー中は先行入力も押し続けも引き継がない。操作が戻ってから数え直す。
         ClearBufferedInput();
+        m_TransitionHoldList = nullptr;
         return;
     }
     if (m_BufferedAction)
@@ -178,8 +180,6 @@ LucianActionController::Result LucianActionController::TryStart(State action, co
     // 予約済みで未実装の動作。入口だけを明示し、状態は変更しない。
     switch (action)
     {
-    case State::PodGrab:
-    case State::PodRelease:
     case State::SelfDestruct: return CanHandleActionInput(direction) ? Result::NotImplemented : Result::Rejected;
     default: break;
     }
@@ -265,7 +265,8 @@ bool LucianActionController::CanHandleActionInput(const Vector3& direction) cons
 // 新規入力・先行入力・操作提示で同じ条件を使う。
 bool LucianActionController::CanStartAction(State targetState, const Vector3& direction) const
 {
-    if (!CanHandleActionInput(direction)) return false;
+    // 移り先にできない状態（通常状態・未実装）は、総表の IsTransitionTarget で一括して断る。
+    if (!CanHandleActionInput(direction) || !LucianActionTable::GetState(targetState).IsTransitionTarget) return false;
     const bool isGrounded = m_Character.GetMovement().IsGrounded();
     switch (targetState)
     {
@@ -286,13 +287,11 @@ bool LucianActionController::CanStartAction(State targetState, const Vector3& di
     case State::AirAttack:
     case State::SpinAttack:
     case State::PodHold: return true;
-    // 規則の移り先にならない状態。PodGrab／PodRelease／SelfDestruct は未実装。
+    // 総表で移り先にしていない状態。上の確認でここには来ない。SelfDestruct は未実装。
     case State::Locomotion:
     case State::CombatIdle:
     case State::Airborne:
     case State::Landing:
-    case State::PodGrab:
-    case State::PodRelease:
     case State::SelfDestruct:
     case State::Dead:
     case State::Count: return false;
@@ -395,8 +394,10 @@ std::optional<float> LucianActionController::GetWindowDelaySeconds(const LucianA
 bool LucianActionController::TryTransition(const LucianTransitionRule& rule, std::size_t ruleIndex, const Input& input)
 {
     if (!IsTransitionInputActive(rule, input) || !AreTransitionConditionsMet(rule, input.Direction)) return false;
+    // 押下秒数は HandleInput で数えた一覧のもの。同じ更新で別の動作へ移った後は、まだ数えていないため成立しない。
     if (rule.HoldSeconds > 0.0f &&
-        (ruleIndex >= m_TransitionHoldSeconds.size() || m_TransitionHoldSeconds[ruleIndex] + 1.0e-6f < rule.HoldSeconds)) return false;
+        (m_TransitionHoldList != &GetCurrentTransitions() || ruleIndex >= m_TransitionHoldSeconds.size() ||
+            m_TransitionHoldSeconds[ruleIndex] + 1.0e-6f < rule.HoldSeconds)) return false;
     const std::optional<float> delay = GetTransitionDelaySeconds(rule);
     if (!delay) return false;
     if (*delay <= 1.0e-6f && CanStartAction(rule.Target, input.Direction))
@@ -598,7 +599,7 @@ void LucianActionController::UpdateCompletion(const Input& input)
     {
     case State::AttackA: UpdateAttackA(input); break;
     case State::AttackB: UpdateAttackB(input); break;
-    case State::AttackC: UpdateAttackC(input); break;
+    case State::AttackC: UpdateAttackC(); break;
     case State::HeavyAttack: UpdateHeavyAttack(); break;
     case State::DashForward:
     case State::DashBackward: UpdateDashCompletion(input); break;
@@ -615,8 +616,6 @@ void LucianActionController::UpdateCompletion(const Input& input)
     case State::Airborne:
     case State::Landing:
     case State::DoubleJump:
-    case State::PodGrab:
-    case State::PodRelease:
     case State::SelfDestruct:
     case State::Dead:
     case State::Count: break;

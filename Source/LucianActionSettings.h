@@ -14,7 +14,7 @@ enum class LucianActionState
     Locomotion, CombatIdle, RunTurn180, DashForward, DashBackward,
     AttackA, AttackB, AttackC,
     HeavyAttack, AirHeavyAttack, AirAttack, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
-    PodGrab, PodHold, PodRelease, SelfDestruct, Dead,
+    PodHold, SelfDestruct, Dead,
     Count,
 };
 

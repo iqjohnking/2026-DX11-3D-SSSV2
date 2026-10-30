@@ -64,32 +64,32 @@ namespace LucianActionTable
         bool IsAirAction;
         // 揮刀して攻撃判定を開く。
         bool IsAttack;
+        // 接続規則の移り先（target）にできる。通常状態（待機・空中・着地）は自動で選ばれるため対象外。
+        bool IsTransitionTarget;
     };
 
     inline constexpr StateEntry kStates[] =
     {
-        // 状態                               名前                          動作設定                                    排他    空中    攻撃
-        {LucianActionState::Locomotion,     "Locomotion",     &LucianActionSettingsSet::Idle,           false, false, false},
-        {LucianActionState::CombatIdle,     "CombatIdle",     &LucianActionSettingsSet::CombatIdle,     false, false, false},
-        {LucianActionState::RunTurn180,     "RunTurn180",     &LucianActionSettingsSet::RunTurn180,     true,  false, false},
-        {LucianActionState::DashForward,    "DashForward",    &LucianActionSettingsSet::DashForward,    true,  false, false},
-        {LucianActionState::DashBackward,   "DashBackward",   &LucianActionSettingsSet::DashBackward,   true,  false, false},
-        {LucianActionState::AttackA,        "AttackA",        &LucianActionSettingsSet::AttackA,        true,  false, true},
-        {LucianActionState::AttackB,        "AttackB",        &LucianActionSettingsSet::AttackB,        true,  false, true},
-        {LucianActionState::AttackC,        "AttackC",        &LucianActionSettingsSet::AttackC,        true,  false, true},
-        {LucianActionState::HeavyAttack,    "HeavyAttack",    &LucianActionSettingsSet::HeavyAttack,    true,  false, true},
-        {LucianActionState::AirHeavyAttack, "AirHeavyAttack", &LucianActionSettingsSet::AirHeavyAttack, true,  true,  true},
-        {LucianActionState::AirAttack,      "AirAttack",      &LucianActionSettingsSet::AirAttack,      true,  true,  true},
-        {LucianActionState::SpinAttack,     "SpinAttack",     &LucianActionSettingsSet::SpinAttack,     true,  false, true},
-        {LucianActionState::JumpStart,      "JumpStart",      &LucianActionSettingsSet::JumpStart,      false, false, false},
-        {LucianActionState::Airborne,       "Airborne",       &LucianActionSettingsSet::AirIdle,        false, false, false},
-        {LucianActionState::Landing,        "Landing",        &LucianActionSettingsSet::Land,           false, false, false},
-        {LucianActionState::DoubleJump,     "DoubleJump",     &LucianActionSettingsSet::DoubleJump,     false, false, false},
-        {LucianActionState::PodGrab,        "PodGrab",        nullptr,                                  false, false, false},
-        {LucianActionState::PodHold,        "PodHold",        &LucianActionSettingsSet::PodHold,        true,  true,  false},
-        {LucianActionState::PodRelease,     "PodRelease",     nullptr,                                  false, false, false},
-        {LucianActionState::SelfDestruct,   "SelfDestruct",   nullptr,                                  false, false, false},
-        {LucianActionState::Dead,           "Dead",           nullptr,                                  false, false, false},
+        // 状態                               名前                          動作設定                                    排他    空中    攻撃    目標
+        {LucianActionState::Locomotion,     "Locomotion",     &LucianActionSettingsSet::Idle,           false, false, false, false},
+        {LucianActionState::CombatIdle,     "CombatIdle",     &LucianActionSettingsSet::CombatIdle,     false, false, false, false},
+        {LucianActionState::RunTurn180,     "RunTurn180",     &LucianActionSettingsSet::RunTurn180,     true,  false, false, true},
+        {LucianActionState::DashForward,    "DashForward",    &LucianActionSettingsSet::DashForward,    true,  false, false, true},
+        {LucianActionState::DashBackward,   "DashBackward",   &LucianActionSettingsSet::DashBackward,   true,  false, false, true},
+        {LucianActionState::AttackA,        "AttackA",        &LucianActionSettingsSet::AttackA,        true,  false, true,  true},
+        {LucianActionState::AttackB,        "AttackB",        &LucianActionSettingsSet::AttackB,        true,  false, true,  true},
+        {LucianActionState::AttackC,        "AttackC",        &LucianActionSettingsSet::AttackC,        true,  false, true,  true},
+        {LucianActionState::HeavyAttack,    "HeavyAttack",    &LucianActionSettingsSet::HeavyAttack,    true,  false, true,  true},
+        {LucianActionState::AirHeavyAttack, "AirHeavyAttack", &LucianActionSettingsSet::AirHeavyAttack, true,  true,  true,  true},
+        {LucianActionState::AirAttack,      "AirAttack",      &LucianActionSettingsSet::AirAttack,      true,  true,  true,  true},
+        {LucianActionState::SpinAttack,     "SpinAttack",     &LucianActionSettingsSet::SpinAttack,     true,  false, true,  true},
+        {LucianActionState::JumpStart,      "JumpStart",      &LucianActionSettingsSet::JumpStart,      false, false, false, true},
+        {LucianActionState::Airborne,       "Airborne",       &LucianActionSettingsSet::AirIdle,        false, false, false, false},
+        {LucianActionState::Landing,        "Landing",        &LucianActionSettingsSet::Land,           false, false, false, false},
+        {LucianActionState::DoubleJump,     "DoubleJump",     &LucianActionSettingsSet::DoubleJump,     false, false, false, true},
+        {LucianActionState::PodHold,        "PodHold",        &LucianActionSettingsSet::PodHold,        true,  true,  false, true},
+        {LucianActionState::SelfDestruct,   "SelfDestruct",   nullptr,                                  false, false, false, false},
+        {LucianActionState::Dead,           "Dead",           nullptr,                                  false, false, false, false},
     };
 
     // ===== 動画（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
