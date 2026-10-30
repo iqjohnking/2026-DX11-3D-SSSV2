@@ -2,35 +2,21 @@
 
 #include "LucianCharacter.h"
 
-bool LucianActionController::IsAttackAAllowed() const
+// A の揮刀と収刀。開始条件・B への連段・取消・回転派生は lucian.json の AttackA.transitions が決める。
+// 揮刀: 段階の終わりで収刀段階へ進む（押し続けの回転派生は、規則が先に試す）。
+// 収刀: 通常移動は収刀の末尾（moveCancelTailSeconds）から許可する。
+void LucianActionController::UpdateAttackA(const Input& input)
 {
-    return m_State == State::Locomotion || m_State == State::CombatIdle || m_State == State::Landing;
-}
-
-void LucianActionController::EnterAttackA()
-{
-    // A は入力方向へ振り向かず、開始時の Actor 正面へ前進する。
-    m_AttackMoveDirection = DirectX::SimpleMath::Vector3::TransformNormal(
-        DirectX::SimpleMath::Vector3::Forward,
-        DirectX::SimpleMath::Matrix::CreateRotationY(m_ActionStartYaw));
-    m_Character.SetMode(LucianCharacter::Mode::Combat);
-    m_Character.m_Sword.Attack();
-}
-
-// A の揮刀: 先行閃避・B 接続を共通入口で処理した後、入力なしなら同じ動作の収刀段階へ進む。
-void LucianActionController::UpdateAttackA()
-{
-    if (IsPhaseFinished())
+    if (!IsInRecovery())
     {
-        EnterRecoveryPhase();
+        if (IsPhaseFinished())
+        {
+            EnterPhase(1);
+        }
+        return;
     }
-}
-
-// A の収刀段階: 閃避とジャンプは全区間、通常移動だけ末尾で許可する。
-void LucianActionController::UpdateAttackARecovery(const Input& input)
-{
     const bool isFinished = GetActionElapsedSeconds() >= GetActionDurationSeconds();
-    const bool isMoveCancel = !IsMovementLocked() && input.Direction.LengthSquared() > 1.0e-6f;
+    const bool isMoveCancel = !IsMovementLocked() && IsDirectionPresent(input.Direction);
     if (isFinished || isMoveCancel)
     {
         FinishAction();

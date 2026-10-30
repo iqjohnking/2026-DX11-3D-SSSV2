@@ -79,15 +79,34 @@
         "displayDiameter": 0.4,
         "orbitDistance2D": 1.0,
         "orbitHeight2D": 1.0,
+        "grabSpeed": 20.0,
+        "grabDistance": 0.15,
+        "handOffset": [
+            0.0,
+            0.15,
+            0.0
+        ],
         "shooting": {
             "intervalSeconds": 0.1,
             "projectileSpeed": 35.0,
             "projectileLifetimeSeconds": 2.0,
             "projectileRadius": 0.06,
             "aimRayDistance": 100.0,
-            "muzzleOffset": [0.25, 0.0, 0.0],
-            "projectileDiffuse": [0.9, 0.95, 1.0],
-            "projectileEmission": [4.0, 5.0, 8.0],
+            "muzzleOffset": [
+                0.25,
+                0.0,
+                0.0
+            ],
+            "projectileDiffuse": [
+                0.9,
+                0.95,
+                1.0
+            ],
+            "projectileEmission": [
+                4.0,
+                5.0,
+                8.0
+            ],
             "attack": {
                 "damage": 1,
                 "type": "Ranged",
@@ -101,12 +120,7 @@
         }
     },
     "actionDefaults": {
-        "attackHitboxCenter": [
-            0.0,
-            0.9,
-            -1.0
-        ],
-        "attackHitboxRadius": 0.86,
+        "attackHitboxRadius": 0.3,
         "attack": {
             "damage": 1,
             "type": "Melee",
@@ -129,13 +143,10 @@
         "directionMemorySeconds": 0.0,
         "directionDot": -0.5,
         "turnSeconds": 0.12,
-        "comboInputLeadSeconds": 0.12,
-        "comboGateActionRatio": 1.0,
         "jumpVelocity": 0.0,
-        "inputBufferSeconds": 0.0,
         "events": [],
-        "cancelWindows": [],
-        "chargeLevels": []
+        "chargeLevels": [],
+        "transitions": []
     },
     "actions": {
         "Idle": {
@@ -163,6 +174,20 @@
             "acceleration": 9.0,
             "turnDegreesPerSecond": 1080.0,
             "minimumTurnSpeedScale": 0.25,
+            "events": [
+                {
+                    "name": "Sound:FootstepRight",
+                    "phase": "Main",
+                    "atClipRatio": 0.15,
+                    "repeat": "eachLoop"
+                },
+                {
+                    "name": "Sound:FootstepLeft",
+                    "phase": "Main",
+                    "atClipRatio": 0.65,
+                    "repeat": "eachLoop"
+                }
+            ],
             "phases": [
                 {
                     "name": "Main",
@@ -172,7 +197,11 @@
                         "playbackSpeed": 0.6
                     }
                 }
-            ],
+            ]
+        },
+        "Jog": {
+            "startSpeed": 6.0,
+            "maxSpeed": 6.0,
             "events": [
                 {
                     "name": "Sound:FootstepRight",
@@ -186,11 +215,7 @@
                     "atClipRatio": 0.65,
                     "repeat": "eachLoop"
                 }
-            ]
-        },
-        "Jog": {
-            "startSpeed": 6.0,
-            "maxSpeed": 6.0,
+            ],
             "phases": [
                 {
                     "name": "Main",
@@ -200,7 +225,13 @@
                         "playbackSpeed": 1.2
                     }
                 }
-            ],
+            ]
+        },
+        "Run": {
+            "startSpeed": 9.0,
+            "maxSpeed": 9.0,
+            "minimumTurnSpeedScale": 0.5,
+            "directionMemorySeconds": 0.25,
             "events": [
                 {
                     "name": "Sound:FootstepRight",
@@ -214,13 +245,7 @@
                     "atClipRatio": 0.65,
                     "repeat": "eachLoop"
                 }
-            ]
-        },
-        "Run": {
-            "startSpeed": 9.0,
-            "maxSpeed": 9.0,
-            "minimumTurnSpeedScale": 0.5,
-            "directionMemorySeconds": 0.25,
+            ],
             "phases": [
                 {
                     "name": "Main",
@@ -230,33 +255,9 @@
                         "playbackSpeed": 1.2
                     }
                 }
-            ],
-            "events": [
-                {
-                    "name": "Sound:FootstepRight",
-                    "phase": "Main",
-                    "atClipRatio": 0.15,
-                    "repeat": "eachLoop"
-                },
-                {
-                    "name": "Sound:FootstepLeft",
-                    "phase": "Main",
-                    "atClipRatio": 0.65,
-                    "repeat": "eachLoop"
-                }
             ]
         },
         "RunTurn180": {
-            "cancelWindows": [
-                {
-                    "targets": [
-                        "DashForward",
-                        "DashBackward"
-                    ],
-                    "startActionRatio": 1.0,
-                    "endActionRatio": 1.0
-                }
-            ],
             "phases": [
                 {
                     "name": "Main",
@@ -266,23 +267,32 @@
                         "playbackSpeed": 1.5
                     }
                 }
+            ],
+            "transitions": [
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
+                }
             ]
         },
         "DashForward": {
-            "cancelWindows": [
-                {
-                    "targets": [
-                        "DashForward",
-                        "DashBackward"
-                    ],
-                    "startActionRatio": 1.0,
-                    "endActionRatio": 1.0
-                }
-            ],
             "maxSpeed": 12.0,
             "accelerationSeconds": 0.08,
             "decelerationSeconds": 0.18,
-            "inputBufferSeconds": 0.15,
             "phases": [
                 {
                     "name": "Main",
@@ -290,23 +300,32 @@
                     "end": "Time",
                     "durationSeconds": 0.7
                 }
+            ],
+            "transitions": [
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
+                }
             ]
         },
         "DashBackward": {
-            "cancelWindows": [
-                {
-                    "targets": [
-                        "DashForward",
-                        "DashBackward"
-                    ],
-                    "startActionRatio": 1.0,
-                    "endActionRatio": 1.0
-                }
-            ],
             "maxSpeed": 12.0,
             "accelerationSeconds": 0.08,
             "decelerationSeconds": 0.18,
-            "inputBufferSeconds": 0.15,
             "phases": [
                 {
                     "name": "Main",
@@ -314,24 +333,50 @@
                     "end": "Time",
                     "durationSeconds": 0.7
                 }
+            ],
+            "transitions": [
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
+                }
             ]
         },
         "AttackA": {
-            "cancelWindows": [
-                {
-                    "targets": [
-                        "DashForward",
-                        "DashBackward",
-                        "JumpStart"
-                    ],
-                    "phase": "Recovery",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0
-                }
-            ],
             "attack": {
                 "strength": "Light"
             },
+            "events": [
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.2
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.65
+                },
+                {
+                    "name": "Sound:AttackA",
+                    "phase": "Main",
+                    "atClipRatio": 0.0,
+                    "repeat": "once"
+                }
+            ],
             "phases": [
                 {
                     "name": "Main",
@@ -347,49 +392,78 @@
                     "animation": "AttackARecovery",
                     "end": "Animation",
                     "durationSeconds": 0.5,
-                    "moveCancelTailSeconds": 0.1,
-                    "allowLedgeFall": true
+                    "moveCancelTailSeconds": 0.1
                 }
             ],
-            "comboGateActionRatio": 0.4642857142857143,
-            "events": [
+            "transitions": [
                 {
-                    "phase": "Main",
-                    "atPhaseRatio": 0.2,
-                    "name": "HitboxOn"
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
                 },
                 {
-                    "phase": "Main",
-                    "atPhaseRatio": 0.65,
-                    "name": "HitboxOff"
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
                 },
                 {
-                    "name": "Sound:AttackA",
+                    "input": "jumpPressed",
+                    "target": "JumpStart",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "AttackB",
+                    "startActionRatio": 0.4642857,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "bufferSeconds": 0.12
+                },
+                {
+                    "input": "attackHeld",
+                    "target": "SpinAttack",
                     "phase": "Main",
-                    "atClipRatio": 0,
-                    "repeat": "once"
+                    "startPhaseRatio": 1.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true
                 }
             ]
         },
         "AttackB": {
-            "cancelWindows": [
+            "attack": {
+                "knockbackSpeed": 12.0
+            },
+            "events": [
                 {
-                    "targets": [
-                        "DashForward",
-                        "DashBackward",
-                        "JumpStart"
-                    ],
-                    "phase": "Recovery",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.2
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.65
+                },
+                {
+                    "name": "Sound:AttackB",
+                    "phase": "Main",
+                    "atClipRatio": 0.0,
+                    "repeat": "once"
                 }
             ],
-            "attack": {
-                "strength": "Medium",
-                "knockbackSpeed": 12.0,
-                "knockbackSeconds": 0.2
-            },
-            "comboGateActionRatio": 0.32,
             "phases": [
                 {
                     "name": "Main",
@@ -405,47 +479,81 @@
                     "animation": "AttackBRecovery",
                     "end": "Animation",
                     "durationSeconds": 0.8,
-                    "moveCancelTailSeconds": 0.1,
-                    "allowLedgeFall": true
+                    "moveCancelTailSeconds": 0.1
                 }
             ],
-            "events": [
+            "transitions": [
                 {
-                    "phase": "Main",
-                    "atPhaseRatio": 0.2,
-                    "name": "HitboxOn"
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
                 },
                 {
-                    "phase": "Main",
-                    "atPhaseRatio": 0.65,
-                    "name": "HitboxOff"
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
                 },
                 {
-                    "name": "Sound:AttackB",
+                    "input": "jumpPressed",
+                    "target": "JumpStart",
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "AttackC",
+                    "startActionRatio": 0.32,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "bufferSeconds": 0.12
+                },
+                {
+                    "input": "attackHeld",
+                    "target": "SpinAttack",
                     "phase": "Main",
-                    "atClipRatio": 0,
-                    "repeat": "once"
+                    "startPhaseRatio": 1.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": true
                 }
             ]
         },
         "AttackC": {
-            "cancelWindows": [
-                {
-                    "targets": [
-                        "DashForward",
-                        "DashBackward",
-                        "JumpStart"
-                    ],
-                    "startActionRatio": 0.8,
-                    "endActionRatio": 1.0
-                }
-            ],
             "attack": {
-                "strength": "Heavy",
                 "knockbackSpeed": 30.0,
                 "launchSpeed": 5.0,
-                "knockbackSeconds": 0.45
+                "knockbackSeconds": 0.45,
+                "strength": "Heavy"
             },
+            "events": [
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.22222222
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.7222222
+                },
+                {
+                    "name": "Sound:AttackC",
+                    "phase": "Main",
+                    "atClipRatio": 0.25,
+                    "repeat": "once"
+                }
+            ],
             "phases": [
                 {
                     "name": "Main",
@@ -461,41 +569,56 @@
                     }
                 }
             ],
-            "events": [
+            "transitions": [
                 {
-                    "phase": "Main",
-                    "atPhaseRatio": 0.22222222222222224,
-                    "name": "HitboxOn"
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "startActionRatio": 0.8,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
                 },
                 {
-                    "phase": "Main",
-                    "atPhaseRatio": 0.7222222222222222,
-                    "name": "HitboxOff"
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "startActionRatio": 0.8,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
                 },
                 {
-                    "name": "Sound:AttackC",
-                    "phase": "Main",
-                    "atClipRatio": 0.25,
-                    "repeat": "once"
+                    "input": "jumpPressed",
+                    "target": "JumpStart",
+                    "startActionRatio": 0.8,
+                    "endActionRatio": 1.0,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "attackHeld",
+                    "target": "SpinAttack",
+                    "startActionRatio": 0.7000003,
+                    "endActionRatio": 1.0,
+                    "grounded": true
                 }
             ]
         },
         "JumpStart": {
             "jumpVelocity": 8.5,
-            "inputBufferSeconds": 0.15,
+            "events": [
+                {
+                    "name": "Sound:Jump",
+                    "phase": "Main",
+                    "atClipRatio": 0.0,
+                    "repeat": "once"
+                }
+            ],
             "phases": [
                 {
                     "name": "Main",
                     "animation": "JumpStart",
                     "end": "Animation"
-                }
-            ],
-            "events": [
-                {
-                    "name": "Sound:Jump",
-                    "phase": "Main",
-                    "atClipRatio": 0,
-                    "repeat": "once"
                 }
             ]
         },
@@ -510,6 +633,14 @@
             ]
         },
         "Land": {
+            "events": [
+                {
+                    "name": "Sound:Land",
+                    "phase": "Main",
+                    "atClipRatio": 0.0,
+                    "repeat": "once"
+                }
+            ],
             "phases": [
                 {
                     "name": "Main",
@@ -519,47 +650,77 @@
                         "playbackSpeed": 1.5
                     }
                 }
-            ],
-            "events": [
-                {
-                    "name": "Sound:Land",
-                    "phase": "Main",
-                    "atClipRatio": 0,
-                    "repeat": "once"
-                }
             ]
         },
         "DoubleJump": {
             "jumpVelocity": 8.5,
+            "events": [
+                {
+                    "name": "Sound:Jump",
+                    "phase": "Main",
+                    "atClipRatio": 0.0,
+                    "repeat": "once"
+                }
+            ],
             "phases": [
                 {
                     "name": "Main",
                     "animation": "JumpStart",
                     "end": "Animation"
                 }
-            ],
-            "events": [
-                {
-                    "name": "Sound:Jump",
-                    "phase": "Main",
-                    "atClipRatio": 0,
-                    "repeat": "once"
-                }
             ]
         },
         "HeavyAttack": {
             "attack": {
-                "strength": "Heavy",
                 "knockbackSpeed": 30.0,
                 "launchSpeed": 5.0,
-                "knockbackSeconds": 0.45
+                "knockbackSeconds": 0.45,
+                "strength": "Heavy"
             },
+            "events": [
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.11111111
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.6111111
+                },
+                {
+                    "name": "Effect:ChargeFire",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.8,
+                    "offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ]
+                },
+                {
+                    "name": "Effect:ChargeFire",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 1.5,
+                    "offset": [
+                        0.0,
+                        2.0,
+                        0.0
+                    ]
+                }
+            ],
             "chargeLevels": [
                 {
                     "minSeconds": 1.5,
                     "attack": {
                         "damage": 3,
-                        "knockbackSpeed": 40.0
+                        "knockbackSpeed": 40.0,
+                        "launchSpeed": 5.0,
+                        "knockbackSeconds": 0.45,
+                        "shakeDistance": 0.035,
+                        "shakeSeconds": 0.12,
+                        "type": "Melee",
+                        "strength": "Heavy"
                     }
                 }
             ],
@@ -587,59 +748,39 @@
                         "startClipRatio": 0.2
                     }
                 }
-            ],
-            "events": [
-                {
-                    "phase": "Main",
-                    "atPhaseRatio": 0.1111111111111111,
-                    "name": "HitboxOn"
-                },
-                {
-                    "phase": "Main",
-                    "atPhaseRatio": 0.6111111111111112,
-                    "name": "HitboxOff"
-                },
-                {
-                    "name": "Effect:ChargeFire",
-                    "phase": "Charge",
-                    "atPhaseSeconds": 0.8,
-                    "offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ]
-                },
-                {
-                    "name": "Effect:ChargeFire",
-                    "phase": "Charge",
-                    "atPhaseSeconds": 1.5,
-                    "offset": [
-                        0.0,
-                        2.0,
-                        0.0
-                    ]
-                }
             ]
         },
         "AirHeavyAttack": {
             "attack": {
-                "strength": "Heavy",
                 "knockbackSpeed": 30.0,
                 "launchSpeed": 5.0,
-                "knockbackSeconds": 0.45
+                "knockbackSeconds": 0.45,
+                "strength": "Heavy"
             },
+            "events": [
+                {
+                    "name": "HitboxOn",
+                    "phase": "Rise",
+                    "atPhaseRatio": 0.5555556
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Landing",
+                    "atPhaseRatio": 0.0
+                }
+            ],
             "phases": [
                 {
                     "name": "Rise",
                     "animation": "AirHeavyAttack",
                     "end": "Time",
+                    "durationSeconds": 0.5,
                     "allowLedgeFall": false,
+                    "riseHeight": 1.0,
                     "playback": {
                         "playbackSpeed": 1.44,
                         "holdClipRatio": 0.35
-                    },
-                    "durationSeconds": 0.5,
-                    "riseHeight": 1.0
+                    }
                 },
                 {
                     "name": "Hover",
@@ -656,39 +797,177 @@
                     "animation": "AirHeavyAttack",
                     "end": "Grounded",
                     "allowLedgeFall": false,
+                    "fallSpeed": 20.0,
                     "playback": {
                         "playbackSpeed": 1.44,
                         "holdClipRatio": 0.35
-                    },
-                    "fallSpeed": 20.0
+                    }
                 },
                 {
                     "name": "Landing",
                     "animation": "AirHeavyAttack",
                     "end": "Time",
+                    "durationSeconds": 0.25,
                     "allowLedgeFall": false,
+                    "fallSpeed": 20.0,
                     "playback": {
                         "playbackSpeed": 1.44,
                         "holdClipRatio": 0.35
-                    },
-                    "durationSeconds": 0.25,
-                    "fallSpeed": 20.0
+                    }
                 }
-            ],
+            ]
+        },
+        "AirAttack": {
+            "jumpVelocity": 5.0,
+            "attack": {
+                "strength": "Light"
+            },
             "events": [
                 {
-                    "phase": "Rise",
-                    "atPhaseRatio": 0.5555555555555556,
-                    "name": "HitboxOn"
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.0
                 },
                 {
-                    "phase": "Landing",
-                    "atPhaseRatio": 0.0,
-                    "name": "HitboxOff"
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.95
+                },
+                {
+                    "name": "Sound:AttackA",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.0
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "AirAttack",
+                    "end": "Time",
+                    "durationSeconds": 0.4,
+                    "spinTurns": 2.0
+                }
+            ]
+        },
+        "PodHold": {
+            "maxSpeed": 3.0,
+            "turnDegreesPerSecond": 360.0,
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "AirFloat",
+                    "end": "Input",
+                    "fallSpeed": 2.0
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttack",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false
+                },
+                {
+                    "input": "heavyAttackPressed",
+                    "target": "AirHeavyAttack",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.0,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false
+                }
+            ]
+        },
+        "SpinAttack": {
+            "maxSpeed": 4.0,
+            "attack": {
+                "strength": "Light"
+            },
+            "events": [
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.0
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.95
+                },
+                {
+                    "name": "Sound:AttackA",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.0
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "AirAttack",
+                    "end": "Time",
+                    "durationSeconds": 0.8,
+                    "allowLedgeFall": false,
+                    "spinTurns": 3.0
                 }
             ]
         }
     },
+    "freeTransitions": [
+        {
+            "input": "dashPressed",
+            "target": "DashForward",
+            "grounded": true,
+            "hasDirection": true
+        },
+        {
+            "input": "dashPressed",
+            "target": "DashBackward",
+            "grounded": true,
+            "hasDirection": false
+        },
+        {
+            "input": "jumpPressed",
+            "target": "DoubleJump",
+            "grounded": false
+        },
+        {
+            "input": "jumpPressed",
+            "target": "JumpStart",
+            "bufferSeconds": 0.15
+        },
+        {
+            "input": "heavyAttackPressed",
+            "target": "HeavyAttack",
+            "grounded": true
+        },
+        {
+            "input": "heavyAttackPressed",
+            "target": "AirHeavyAttack",
+            "grounded": false
+        },
+        {
+            "input": "attackPressed",
+            "target": "AttackA",
+            "grounded": true
+        },
+        {
+            "input": "attackPressed",
+            "target": "AirAttack",
+            "grounded": false
+        },
+        {
+            "input": "jumpHeld",
+            "target": "PodHold",
+            "grounded": false,
+            "holdSeconds": 0.25
+        },
+        {
+            "input": "move",
+            "target": "RunTurn180",
+            "grounded": true
+        }
+    ],
     "phaseDefaults": {
         "durationSeconds": 0.0,
         "moveCancelTailSeconds": 0.0,
@@ -702,6 +981,7 @@
             "holdClipRatio": 1.0
         },
         "riseHeight": 0.0,
-        "fallSpeed": 0.0
+        "fallSpeed": 0.0,
+        "spinTurns": 0.0
     }
 }

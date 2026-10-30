@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <vector>
 #include "MathUtil.h"
+#include "LucianActionTable.h"
 
 namespace
 {
@@ -40,6 +41,7 @@ bool LucianActionPhaseSettings::IsValid() const
         Animation < LucianAnimationState::Count && MathUtil::IsNonNegative(DurationSeconds) &&
         MathUtil::IsNonNegative(MoveCancelTailSeconds) && (DurationSeconds == 0.0f || MoveCancelTailSeconds <= DurationSeconds) &&
         MathUtil::IsNonNegative(ForwardDistance) && MathUtil::IsNonNegative(RiseHeight) && MathUtil::IsNonNegative(FallSpeed) &&
+        MathUtil::IsNonNegative(SpinTurns) && (SpinTurns == 0.0f || DurationSeconds > 0.0f) &&
         (RiseHeight == 0.0f || DurationSeconds > 0.0f) &&
         MathUtil::IsNonNegative(MoveStartNormalizedTime) && std::isfinite(MoveEndNormalizedTime) &&
         MoveStartNormalizedTime < MoveEndNormalizedTime && MoveEndNormalizedTime <= 1.0f && Playback.IsValid();
@@ -74,17 +76,10 @@ bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSet
     return isFound;
 }
 
-bool LucianActionCancelWindowSettings::IsValid(const std::vector<LucianActionPhaseSettings>& phases) const
+bool LucianActionWindowSettings::IsValid(const std::vector<LucianActionPhaseSettings>& phases) const
 {
-    if (Targets.empty() || !MathUtil::IsNonNegative(StartProgress) || !std::isfinite(EndProgress) ||
+    if (!MathUtil::IsNonNegative(StartProgress) || !std::isfinite(EndProgress) ||
         StartProgress > EndProgress || EndProgress > 1.0f) return false;
-    for (std::size_t i = 0; i < Targets.size(); ++i)
-    {
-        const LucianActionState target = Targets[i];
-        if (target != LucianActionState::DashForward && target != LucianActionState::DashBackward &&
-            target != LucianActionState::JumpStart) return false;
-        if (std::find(Targets.begin(), Targets.begin() + i, target) != Targets.begin() + i) return false;
-    }
     bool isFound = false;
     for (const LucianActionPhaseSettings& phase : phases)
     {
@@ -102,24 +97,83 @@ bool LucianActionCancelWindowSettings::IsValid(const std::vector<LucianActionPha
     return isFound;
 }
 
+bool LucianTransitionRule::IsValid(const std::vector<LucianActionPhaseSettings>* phases) const
+{
+    // 移り先は、設定を持つ実在の動作だけ。
+    if (Target >= LucianActionState::Count || !LucianActionTable::GetState(Target).Settings) return false;
+    if (Input < LucianTransitionInput::AttackPressed || Input > LucianTransitionInput::Move) return false;
+    if (!MathUtil::IsNonNegative(BufferSeconds) || !MathUtil::IsNonNegative(HoldSeconds)) return false;
+    const bool isPressed = Input == LucianTransitionInput::AttackPressed || Input == LucianTransitionInput::HeavyAttackPressed ||
+        Input == LucianTransitionInput::JumpPressed || Input == LucianTransitionInput::DashPressed;
+    const bool isHeld = Input == LucianTransitionInput::AttackHeld || Input == LucianTransitionInput::JumpHeld;
+    // 先行入力は押した瞬間の入力だけ、押下秒数は押し続けの入力だけが意味を持つ。
+    if ((BufferSeconds > 0.0f && !isPressed) || (HoldSeconds > 0.0f && !isHeld)) return false;
+    // 通常状態の規則は動作の時計を持たないため、時間の範囲を書かない。
+    return phases ? Window.IsValid(*phases) : Window.IsWholeAction();
+}
+
+namespace
+{
+    // 設定を使う状態が排他動作か。接続規則を持てるのは排他動作の設定だけ。
+    bool IsExclusiveSettings(const LucianActionSettingsSet& set, const LucianActionSettings& settings)
+    {
+        for (const LucianActionTable::StateEntry& row : LucianActionTable::kStates)
+            if (row.Settings && &(set.*row.Settings) == &settings && row.IsExclusive)
+            {
+                return true;
+            }
+        return false;
+    }
+}
+
+std::vector<const LucianActionSettings*> LucianActionSettingsSet::GetAllActions() const
+{
+    std::vector<const LucianActionSettings*> actions;
+    actions.reserve(std::size(LucianActionTable::kActions));
+    for (const LucianActionTable::ActionEntry& row : LucianActionTable::kActions)
+    {
+        actions.push_back(&(this->*row.Settings));
+    }
+    return actions;
+}
+
+const LucianActionSettings* LucianActionSettingsSet::Find(LucianActionState state) const
+{
+    if (static_cast<std::size_t>(state) >= std::size(LucianActionTable::kStates)) return nullptr;
+    const LucianActionTable::SettingsMember member = LucianActionTable::GetState(state).Settings;
+    return member ? &(this->*member) : nullptr;
+}
+
+const LucianActionPhaseSettings* LucianActionSettingsSet::FindAnimationPhase(LucianAnimationState animation) const
+{
+    for (const LucianActionTable::ActionEntry& row : LucianActionTable::kActions)
+    {
+        if (!row.IsPlaybackPreviewSource)
+        {
+            continue;
+        }
+        for (const LucianActionPhaseSettings& phase : (this->*row.Settings).Phases)
+            if (phase.Animation == animation)
+            {
+                return &phase;
+            }
+    }
+    return nullptr;
+}
+
 bool LucianActionSettingsSet::IsValid() const
 {
-    const LucianActionSettings* actions[] = {&Idle, &CombatIdle, &Walk, &Jog, &Run, &RunTurn180,
-        &DashForward, &DashBackward, &AttackA, &AttackB, &AttackC, &JumpStart, &AirIdle, &Land,
-        &DoubleJump, &HeavyAttack, &AirHeavyAttack};
-    for (const LucianActionSettings* entry : actions)
+    for (const LucianActionSettings* entry : GetAllActions())
     {
         const LucianActionSettings& a = *entry;
-        if (!std::isfinite(a.AttackHitboxCenter.x) || !std::isfinite(a.AttackHitboxCenter.y) || !std::isfinite(a.AttackHitboxCenter.z) ||
-            !MathUtil::IsNonNegative(a.AttackHitboxRadius) || a.AttackHitboxRadius == 0.0f || !a.Attack.IsValid() ||
+        if (!MathUtil::IsNonNegative(a.AttackHitboxRadius) || a.AttackHitboxRadius == 0.0f || !a.Attack.IsValid() ||
             !MathUtil::IsNonNegative(a.StartSpeed) || !MathUtil::IsNonNegative(a.MaxSpeed) || a.StartSpeed > a.MaxSpeed ||
             !MathUtil::IsNonNegative(a.Acceleration) || !MathUtil::IsNonNegative(a.Deceleration) || !MathUtil::IsNonNegative(a.TurnDegreesPerSecond) ||
             !MathUtil::IsNonNegative(a.MinimumTurnSpeedScale) || a.MinimumTurnSpeedScale > 1.0f ||
             !MathUtil::IsNonNegative(a.AccelerationSeconds) || !MathUtil::IsNonNegative(a.DecelerationSeconds) ||
             !MathUtil::IsNonNegative(a.TimeoutSeconds) || !MathUtil::IsNonNegative(a.DirectionMemorySeconds) ||
             !std::isfinite(a.DirectionDot) || a.DirectionDot < -1.0f || a.DirectionDot > 1.0f ||
-            !MathUtil::IsNonNegative(a.TurnSeconds) || !MathUtil::IsNonNegative(a.ComboInputLeadSeconds) || !MathUtil::IsNonNegative(a.ComboGate) || a.ComboGate > 1.0f ||
-            !MathUtil::IsNonNegative(a.JumpVelocity) || !MathUtil::IsNonNegative(a.InputBufferSeconds)) return false;
+            !MathUtil::IsNonNegative(a.TurnSeconds) || !MathUtil::IsNonNegative(a.JumpVelocity)) return false;
         // 今ある動作だけを表現する。未実装の段階構成を読み込んで無視しない。
         if (entry == &AttackA || entry == &AttackB)
         {
@@ -138,8 +192,10 @@ bool LucianActionSettingsSet::IsValid() const
             if (!phase.IsValid()) return false;
         for (const LucianActionEventDefinition& event : a.Events)
             if (!event.IsValid(a.Phases)) return false;
-        for (const LucianActionCancelWindowSettings& window : a.CancelWindows)
-            if (!window.IsValid(a.Phases)) return false;
+        // 規則は排他動作だけが持つ。通常状態の動作は FreeTransitions を使う。
+        if (!a.Transitions.empty() && !IsExclusiveSettings(*this, a)) return false;
+        for (const LucianTransitionRule& rule : a.Transitions)
+            if (!rule.IsValid(&a.Phases)) return false;
         // 溜め段階は Hold 段階を持つ動作だけ。押した秒数の昇順に並べる。
         float previousChargeSeconds = 0.0f;
         for (const LucianChargeLevelSettings& level : a.ChargeLevels)
@@ -163,6 +219,11 @@ bool LucianActionSettingsSet::IsValid() const
     if (DashForward.Phases[0].End != End::Time || DashBackward.Phases[0].End != End::Time ||
         AirHeavyAttack.Phases[0].End != End::Time || AirHeavyAttack.Phases[1].End != End::TimeAndHold ||
         AirHeavyAttack.Phases[2].End != End::Grounded || AirHeavyAttack.Phases[3].End != End::Time) return false;
+    // 空中攻撃と回転派生は一段だけで、時間で終わる。回転は段階の長さに配分するため、長さが必要。
+    for (const LucianActionSettings* action : {&AirAttack, &SpinAttack})
+        if (action->Phases.size() != 1 || action->Phases[0].End != End::Time || action->Phases[0].DurationSeconds <= 0.0f) return false;
+    // 子機を掴む動作は跳躍を放すまで続く一段だけ。手に届いた後の下降速度が必要。
+    if (PodHold.Phases.size() != 1 || PodHold.Phases[0].End != End::Input || PodHold.Phases[0].FallSpeed <= 0.0f) return false;
     // 重攻撃は同じ素材の溜め（放すまで停止位置で待つ）から振りへ続く。振りは停止位置から始める。
     const LucianActionPhaseSettings& charge = HeavyAttack.Phases[0];
     const LucianActionPhaseSettings& swing = HeavyAttack.Phases[1];
@@ -172,15 +233,14 @@ bool LucianActionSettingsSet::IsValid() const
     // 同じ素材を継続する空中攻撃では開始位置を飛ばさず、姿勢だけを保持する。
     for (const LucianActionPhaseSettings& phase : AirHeavyAttack.Phases)
         if (phase.Animation != LucianAnimationState::AirHeavyAttack) return false;
+    for (const LucianTransitionRule& rule : FreeTransitions)
+        if (!rule.IsValid(nullptr)) return false;
     return DoubleJump.JumpVelocity > 0.0f && AirHeavyAttack.Phases[2].FallSpeed > 0.0f;
 }
 
 bool LucianActionSettingsSet::IsCompatible(const LucianAnimationDefinitionSet& animations) const
 {
-    const LucianActionSettings* actions[] = {&Idle, &CombatIdle, &Walk, &Jog, &Run, &RunTurn180,
-        &DashForward, &DashBackward, &AttackA, &AttackB, &AttackC, &JumpStart, &AirIdle, &Land,
-        &DoubleJump, &HeavyAttack, &AirHeavyAttack};
-    for (const LucianActionSettings* action : actions)
+    for (const LucianActionSettings* action : GetAllActions())
         for (const LucianActionPhaseSettings& phase : action->Phases)
         {
             const LucianAnimationDefinition* animation = animations.Find(phase.Animation);

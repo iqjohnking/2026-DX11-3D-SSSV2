@@ -13,7 +13,7 @@ namespace
 {
     const char* const kLabelKeys[] =
     {
-        "attackA", "attackB", "attackC", "heavyAttack", "airHeavyAttack",
+        "attackA", "attackB", "attackC", "heavyAttack", "airHeavyAttack", "airAttack",
         "jump", "doubleJump", "dodge", "continueRun"
     };
     static_assert(std::size(kLabelKeys) == static_cast<std::size_t>(ActionHintId::Count));

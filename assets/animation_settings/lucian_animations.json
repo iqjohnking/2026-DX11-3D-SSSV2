@@ -75,6 +75,16 @@
         "AirHeavyAttack": {
             "animationFile": "DX11_Lucian_SF_Sword_Regular_C_Anim.fbx",
             "footIKEnabled": false
+        },
+        "AirAttack": {
+            "animationFile": "DX11_Lucian_SF_Sword_Air_Anim.fbx",
+            "loop": true,
+            "footIKEnabled": false
+        },
+        "AirFloat": {
+            "animationFile": "DX11_Lucian_SF_Air_Flote_Anim.fbx",
+            "loop": true,
+            "footIKEnabled": false
         }
     }
 }

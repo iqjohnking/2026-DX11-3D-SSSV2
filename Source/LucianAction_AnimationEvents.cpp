@@ -59,9 +59,9 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     else if (name == "HitboxOn")
     {
         if (const LucianActionSettings* settings = GetCurrentAttackSettings(); settings && m_Phase != LucianPhase::Landing &&
-            (m_Character.GetMovement().IsGrounded() || m_State == State::AirHeavyAttack))
+            (m_Character.GetMovement().IsGrounded() || IsAirAction(m_State)))
         {
-            m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxCenter, settings->AttackHitboxRadius);
+            m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxRadius);
         }
     }
     else if (name.starts_with("Effect:"))

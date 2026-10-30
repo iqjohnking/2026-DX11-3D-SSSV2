@@ -234,3 +234,29 @@ bool ParticleEffectPresets::Preload(const std::string& effectName, const std::at
             if (cancelled.load() || !resources->LoadTexture(path, error)) return false;
     return !cancelled.load() && resources->LoadShader("shader/SpriteVS.cso", "shader/ParticlePS.cso", error);
 }
+
+#if defined(_DEBUG)
+bool ParticleEffectPresets::GetEffectNames(std::vector<std::string>& outNames, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::string context = kPath;
+        const Json document = JsonData::LoadAsset(kPath);
+        JsonData::RequireFormatVersion(document, kFormatVersion, context);
+        std::vector<std::string> names;
+        for (const auto& [name, value] : JsonData::Object(document, "effects", context).items())
+        {
+            (void)value;
+            names.push_back(name);
+        }
+        outNames = std::move(names);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+#endif

@@ -5,9 +5,13 @@
 #include <utility>
 #include "LucianCharacter.h"
 
-// 処理の流れ：
-//   HandleInput … 当フレームの入力を、開始・開始待ち・先行入力のどれかに振り分ける。
-//   Update      … 開始待ちの確定 → 動作の終了判定 → 移動 → 通常状態 → 次の表示の予約。
+// 状態の switch で扱いを決めていない値があればビルドを止める（default を書かない switch が対象）。
+// 動作を増やしたときに、開始条件や更新の書き漏れを防ぐ。
+#pragma warning(error: 4062)
+
+// 処理の流れ（全体図は README「Lucian 動作控制器」節の「閱讀地圖」）：
+//   HandleInput … 当フレームの入力を、現在の状態の接続規則（JSON）に当て、開始か先行入力の保存をする。
+//   Update      … 動作の終了判定 → 移動 → 通常状態 → 時間を進めた後の終了判定 → 次の表示の予約。
 // 動作ごとの細かい処理（攻撃・閃避・旋回・移動）は LucianAction_*.cpp に置く。
 
 namespace
@@ -17,8 +21,6 @@ namespace
     using Mode = LucianCharacter::Mode;
     using Vector3 = DirectX::SimpleMath::Vector3;
     using Matrix = DirectX::SimpleMath::Matrix;
-
-    bool IsDirectionPresent(const Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
 
     // 動作が再生範囲を決める段階。入力待ちの待機・移動以外は、素材を動作の開始位置から再生する。
     bool IsActionStartUsed(const LucianActionPhaseSettings& phase)
@@ -40,8 +42,8 @@ namespace
 
 // ===== 毎フレームの処理 =====
 
-// 入力を動作要求へ変換する。同一フレームは閃避 → ジャンプ → 重攻撃 → 通常攻撃の順。
-// 閃避が受け付けられたフレームでは、他の動作入力を処理しない。
+// 入力を動作要求へ変換する。どの入力でどの動作へ移れるか、その優先順は接続規則の並び順だけで決まる。
+// 最初に始まった（または先行入力として保存された）規則で、このフレームの入力の処理を終える。
 void LucianActionController::HandleInput(const Input& input, float gameDeltaTime, float realDeltaTime)
 {
     gameDeltaTime = (std::isfinite(gameDeltaTime) && gameDeltaTime > 0.0f) ? gameDeltaTime : 0.0f;
@@ -72,26 +74,13 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
     {
         m_Character.SetMode(Mode::Combat);
     }
-    // 同じフレームだけ閃避 > ジャンプ > 重攻撃 > 通常攻撃。次のフレームは新しい選択を優先する。
-    if (input.IsDashPressed && RequestInputAction(IsDirectionPresent(input.Direction) ? State::DashForward : State::DashBackward, input.Direction)) return;
-    if (input.IsJumpPressed)
-    {
-        if (!m_Character.GetMovement().IsGrounded() && RequestInputAction(State::DoubleJump, input.Direction)) return;
-        if (RequestInputAction(State::JumpStart, input.Direction)) return;
-    }
-    if (input.IsHeavyAttackPressed && RequestInputAction(m_Character.GetMovement().IsGrounded() ? State::HeavyAttack : State::AirHeavyAttack, input.Direction)) return;
-    if (input.IsAttackPressed)
-    {
-        const std::optional<State> target = GetAttackInputTarget(input.Direction);
-        if (target && RequestInputAction(*target, input.Direction)) return;
-    }
-    if (!m_BufferedAction && IsDirectionPresent(input.Direction) && !input.IsWalkRequested)
-    {
-        TryStart(State::RunTurn180, input.Direction);
-    }
+    UpdateTransitionHoldSeconds(input, gameDeltaTime);
+    const std::vector<LucianTransitionRule>& rules = GetCurrentTransitions();
+    for (std::size_t index = 0; index < rules.size(); ++index)
+        if (TryTransition(rules[index], index, input)) return;
 }
 
-// 開始待ちの確定 → 動作の終了 → 必要な事前サンプリング → 移動 → 通常状態 → 残りのサンプリング
+// 先行入力の消費と動作の終了 → 必要な事前サンプリング → 移動 → 通常状態 → 残りのサンプリング
 // → 時間を進めた後の終了判定と、終了した動作から通常状態への切替 → 先行表示の予約。
 void LucianActionController::Update(const Input& input, const StageCollisionData& collision, float deltaTime)
 {
@@ -119,7 +108,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     {
         animation.Update(deltaTime);
     }
-    const float attackSpeed = (isSampleBeforeMovement && phase && IsInAttackSwing() && m_State != State::AirHeavyAttack && deltaTime > 0.0f) ?
+    const float attackSpeed = (isSampleBeforeMovement && phase && IsInAttackSwing() && !IsAirAction(m_State) && deltaTime > 0.0f) ?
         (AttackDistanceAt(animation.GetNormalizedTime(), *phase) - AttackDistanceAt(previousTime, *phase)) / deltaTime : 0.0f;
     // 動作時計で通過したイベントを処理してから移動する。接地・中断ではこの後に判定を閉じる。
     if (isSampleBeforeMovement)
@@ -146,14 +135,10 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     {
         animation.Update(deltaTime);
         // 移動後に始まった跳躍・着地は、その動作の時計を今回の更新分だけ進める。
-        if (isPhaseStartedAfterMovement)
+        if (isPhaseStartedAfterMovement && GetCurrentPhaseSettings())
         {
-            if (const LucianActionPhaseSettings* currentPhase = GetCurrentPhaseSettings())
-            {
-                const float previousSeconds = m_PhaseElapsedSeconds;
-                m_PhaseElapsedSeconds += deltaTime;
-                m_PreviousPhaseSeconds = previousSeconds;
-            }
+            m_PreviousPhaseSeconds = m_PhaseElapsedSeconds;
+            m_PhaseElapsedSeconds += deltaTime;
         }
         DispatchActionEvents(m_PreviousPhaseSeconds);
     }
@@ -186,84 +171,65 @@ LucianActionController::MovementInput LucianActionController::MakeMovementInput(
 
 // ===== 外部からの要求 =====
 
-// 動作の開始を要求する。始まれば Started、条件を満たさなければ Rejected を返す。
+// 外部からの開始要求。現在の状態の規則に、この動作へ今すぐ移れる行があるときだけ始める。
+// 始まれば Started、条件を満たさなければ Rejected を返す。
 LucianActionController::Result LucianActionController::TryStart(State action, const Vector3& direction)
 {
-    if (!CanHandleActionInput(direction)) return Result::Rejected;
     // 予約済みで未実装の動作。入口だけを明示し、状態は変更しない。
     switch (action)
     {
     case State::PodGrab:
-    case State::PodHold:
     case State::PodRelease:
-    case State::SelfDestruct: return Result::NotImplemented;
+    case State::SelfDestruct: return CanHandleActionInput(direction) ? Result::NotImplemented : Result::Rejected;
     default: break;
     }
-    if (!CanStartAction(action, direction)) return Result::Rejected;
-    if (action == State::JumpStart)
+    for (const LucianTransitionRule& rule : GetCurrentTransitions())
     {
-        if (IsExclusive(m_State))
+        if (rule.Target != action || !AreTransitionConditionsMet(rule, direction))
         {
-            FinishAction();
+            continue;
         }
-        m_BufferedAction.reset();
-        m_IsGroundJumpRequested = true;
-        return Result::Started;
-    }
-    if (action == State::DoubleJump)
-    {
-        ClearBufferedInput();
-        const LucianActionPhaseSettings* phase = m_Character.m_ActionSettings.DoubleJump.FindPhase(LucianPhase::Main);
-        if (!phase) return Result::Rejected;
-        m_Character.m_Playbacks[static_cast<std::size_t>(Animation::JumpStart)] = phase->Playback;
-        // 同じ跳躍アニメーションの途中でも、先頭から混合し直す。上昇速度は移動側が次の更新で与える。
-        if (!m_Character.m_Animation.RestartTransition(Animation::JumpStart, MakeTransition(Animation::JumpStart, phase)))
+        const std::optional<float> delay = GetTransitionDelaySeconds(rule);
+        if (delay && *delay <= 1.0e-6f && CanStartAction(action, direction))
         {
-            return Result::Rejected;
+            return BeginAction(action, direction) ? Result::Started : Result::Rejected;
         }
-        m_IsDoubleJumpRequested = true;
-        m_HasUsedDoubleJump = true;
-        m_State = State::DoubleJump;
-        m_Phase = ActionPhase::Main;
-        m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
-        BeginActionEvents(true);
-        return Result::Started;
     }
-    return BeginAction(action, direction) ? Result::Started : Result::Rejected;
+    return Result::Rejected;
 }
 
-// 軽攻撃の入力。連段の受付時刻前なら先行入力として保存する。
+// 軽攻撃の要求（ボタン以外から）。軽攻撃を押したのと同じく、軽攻撃の規則だけを試す。
 void LucianActionController::RequestAttack(const Vector3& direction)
 {
     if (!CanHandleActionInput(direction)) return;
     m_Character.SetMode(Mode::Combat);
-    const std::optional<State> target = GetAttackInputTarget(direction);
-    if (target)
-    {
-        RequestInputAction(*target, direction);
-    }
+    Input input;
+    input.Direction = direction;
+    input.IsAttackPressed = true;
+    const std::vector<LucianTransitionRule>& rules = GetCurrentTransitions();
+    for (std::size_t index = 0; index < rules.size(); ++index)
+        if (rules[index].Input == LucianTransitionInput::AttackPressed && TryTransition(rules[index], index, input)) return;
 }
 
 // アニメーションプレビューの開始・終了時に、動作と移動の意図をすべて捨てる。
+// ノックバックと同じ中断に加えて、水平移動も止める。
 void LucianActionController::Cancel()
 {
     m_Character.GetMovement().StopHorizontalMovement();
-    m_Character.m_Animation.CancelEarlyTransition();
-    FinishAction();
-    m_IsDoubleJumpRequested = false;
-    m_IsRunning = false;
-    m_RunDirectionMemorySeconds = 0.0f;
+    OnKnockback();
 }
 
-// 被弾動作を伴う攻撃（ノックバック）による強制中断。動作・先行入力・開始待ちをすべて捨てる。
+// 被弾動作を伴う攻撃（ノックバック）による強制中断。動作・先行入力・先行表示をすべて捨てる。
 // ノックバック中は CanHandleActionInput が入力を拒否するため、終わるまで新しい動作は始まらない。
 void LucianActionController::OnKnockback()
 {
     m_Character.m_Animation.CancelEarlyTransition();
     FinishAction();
     m_IsDoubleJumpRequested = false;
+    m_IsAirAttackHopRequested = false;
     m_IsRunning = false;
     m_RunDirectionMemorySeconds = 0.0f;
+    m_LocomotionSpeed = 0.0f;
 }
 
 // 死亡後は Dead に固定し、以後の要求をすべて拒否する。
@@ -278,6 +244,8 @@ void LucianActionController::OnDeath()
     m_IsRunning = false;
     m_CanDashStartRun = false;
     m_IsDoubleJumpRequested = false;
+    m_IsAirAttackHopRequested = false;
+    m_LocomotionSpeed = 0.0f;
     ClearBufferedInput();
 }
 
@@ -293,84 +261,88 @@ bool LucianActionController::CanHandleActionInput(const Vector3& direction) cons
         std::isfinite(direction.y) && std::isfinite(direction.z);
 }
 
-// 接地条件と取消窓を分ける。閃避・先行入力・操作提示も同じ窓を読む。
-bool LucianActionController::CanStartGroundJump() const
-{
-    if (!CanHandleActionInput(Vector3::Zero) || !m_Character.GetMovement().IsGrounded()) return false;
-    const std::optional<float> delay = GetCancelDelaySeconds(State::JumpStart);
-    return delay && *delay <= 1.0e-6f;
-}
-
-// 各動作の開始条件。空中動作と重攻撃は専用の条件、それ以外は地上での遷移規則に従う。
+// 移り先の動作が自身で持つ開始条件。いつ・どの入力で・どんな条件で移れるかは接続規則が決める。
+// 新規入力・先行入力・操作提示で同じ条件を使う。
 bool LucianActionController::CanStartAction(State targetState, const Vector3& direction) const
 {
     if (!CanHandleActionInput(direction)) return false;
-    const CharacterMovementComponent& movement = m_Character.GetMovement();
-    if (targetState == State::JumpStart)
+    const bool isGrounded = m_Character.GetMovement().IsGrounded();
+    switch (targetState)
     {
-        return CanStartGroundJump();
-    }
-    if (targetState == State::DoubleJump)
-    {
-        // ノックバック中は CanHandleActionInput が拒否するため、空中ジャンプの回数も消費しない。
-        return !movement.IsGrounded() && !m_HasUsedDoubleJump && !IsExclusive(m_State);
-    }
-    if (targetState == State::HeavyAttack)
-    {
-        return IsHeavyAttackAllowed();
-    }
-    if (targetState == State::AirHeavyAttack)
-    {
-        return IsAirHeavyAttackAllowed();
-    }
-    return movement.IsGrounded() && CanTransition(targetState, direction);
-}
-
-// 現在の状態から目標へ移れるか。新規入力と先行入力で同じ条件を使う。
-bool LucianActionController::CanTransition(State target, const Vector3& direction) const
-{
-    switch (target)
-    {
-    case State::CombatIdle: return !IsExclusive(m_State);
-    case State::RunTurn180: return !IsExclusive(m_State) && CanStartRunTurn(direction);
+    // 地上の跳躍は接地中だけ。空中で押した入力は、規則の bufferSeconds の間だけ着地まで覚えておける。
+    case State::JumpStart: return isGrounded;
+    // ノックバック中は CanHandleActionInput が拒否するため、空中ジャンプの回数も消費しない。
+    case State::DoubleJump: return !isGrounded && !m_HasUsedDoubleJump;
+    // 走行中に移動方向を大きく反転したときだけ。先行入力が残っている間は始めない。
+    case State::RunTurn180: return !m_BufferedAction && CanStartRunTurn(direction);
+    // 規則の条件だけで始められる動作。
     case State::DashForward:
     case State::DashBackward:
-    {
-        if (target == State::DashForward && !IsDirectionPresent(direction)) return false;
-        const std::optional<float> delay = GetCancelDelaySeconds(target);
-        return delay && *delay <= 1.0e-6f;
+    case State::AttackA:
+    case State::AttackB:
+    case State::AttackC:
+    case State::HeavyAttack:
+    case State::AirHeavyAttack:
+    case State::AirAttack:
+    case State::SpinAttack:
+    case State::PodHold: return true;
+    // 規則の移り先にならない状態。PodGrab／PodRelease／SelfDestruct は未実装。
+    case State::Locomotion:
+    case State::CombatIdle:
+    case State::Airborne:
+    case State::Landing:
+    case State::PodGrab:
+    case State::PodRelease:
+    case State::SelfDestruct:
+    case State::Dead:
+    case State::Count: return false;
     }
-    case State::AttackA: return IsAttackAAllowed();
-    case State::AttackB: return IsAttackBAllowed();
-    case State::AttackC: return IsAttackCAllowed();
-    default: return false;
-    }
+    return false;
 }
 
-// 取消窓までのゲーム時間。0 は今すぐ、nullopt は該当する窓がないことを表す。
-// 通常移動中は取消ではないため即時。動作中の許可先と時刻は JSON だけで決める。
-std::optional<float> LucianActionController::GetCancelDelaySeconds(State target) const
+// ===== 接続規則 =====
+
+// 現在の状態で試す規則。自身で終わりを決める動作はその動作の規則、それ以外は通常状態の規則。
+const std::vector<LucianTransitionRule>& LucianActionController::GetCurrentTransitions() const
+{
+    static const std::vector<LucianTransitionRule> kNoTransitions;
+    if (!IsExclusive(m_State)) return m_Character.m_ActionSettings.FreeTransitions;
+    const LucianActionSettings* settings = GetCurrentSettings();
+    return settings ? settings->Transitions : kNoTransitions;
+}
+
+bool LucianActionController::IsTransitionInputActive(const LucianTransitionRule& rule, const Input& input)
+{
+    switch (rule.Input)
+    {
+    case LucianTransitionInput::AttackPressed: return input.IsAttackPressed;
+    case LucianTransitionInput::AttackHeld: return input.IsAttackHeld;
+    case LucianTransitionInput::HeavyAttackPressed: return input.IsHeavyAttackPressed;
+    case LucianTransitionInput::JumpPressed: return input.IsJumpPressed;
+    case LucianTransitionInput::JumpHeld: return input.IsJumpHeld;
+    case LucianTransitionInput::DashPressed: return input.IsDashPressed;
+    case LucianTransitionInput::Move: return IsDirectionPresent(input.Direction) && !input.IsWalkRequested;
+    }
+    return false;
+}
+
+// 接地と方向の条件。未指定の条件は問わない。
+bool LucianActionController::AreTransitionConditionsMet(const LucianTransitionRule& rule, const Vector3& direction) const
+{
+    if (rule.IsGrounded && *rule.IsGrounded != m_Character.GetMovement().IsGrounded()) return false;
+    if (rule.HasDirection && *rule.HasDirection != IsDirectionPresent(direction)) return false;
+    return true;
+}
+
+// 規則の範囲が開くまでのゲーム時間。0 は今すぐ、nullopt は範囲を過ぎたか届かないことを表す。
+// 通常状態の規則は動作の時計を持たないため常に今すぐ。
+std::optional<float> LucianActionController::GetTransitionDelaySeconds(const LucianTransitionRule& rule) const
 {
     if (!IsExclusive(m_State)) return 0.0f;
-    const LucianActionSettings* settings = GetCurrentSettings();
-    if (!settings) return std::nullopt;
-    std::optional<float> earliest;
-    for (const LucianActionCancelWindowSettings& window : settings->CancelWindows)
-    {
-        if (std::find(window.Targets.begin(), window.Targets.end(), target) == window.Targets.end())
-        {
-            continue;
-        }
-        const std::optional<float> delay = GetCancelWindowDelaySeconds(window);
-        if (delay && (!earliest || *delay < *earliest))
-        {
-            earliest = delay;
-        }
-    }
-    return earliest;
+    return GetWindowDelaySeconds(rule.Window);
 }
 
-std::optional<float> LucianActionController::GetCancelWindowDelaySeconds(const LucianActionCancelWindowSettings& window) const
+std::optional<float> LucianActionController::GetWindowDelaySeconds(const LucianActionWindowSettings& window) const
 {
     float elapsed = 0.0f;
     float duration = 0.0f;
@@ -419,32 +391,84 @@ std::optional<float> LucianActionController::GetCancelWindowDelaySeconds(const L
     return std::max(0.0f, window.StartProgress * duration - elapsed);
 }
 
-// 軽攻撃の入力で実際に始まる、または先行入力として保存される攻撃。どちらもできなければ nullopt。
-std::optional<LucianActionController::State> LucianActionController::GetAttackInputTarget(const Vector3& direction) const
+// 規則の入力と条件が成り立つとき、範囲が開いていれば移り、まだなら先行入力として保存する。どちらかをしたら true。
+bool LucianActionController::TryTransition(const LucianTransitionRule& rule, std::size_t ruleIndex, const Input& input)
 {
-    if (!CanHandleActionInput(direction) || !m_Character.GetMovement().IsGrounded()) return std::nullopt;
-    const std::optional<State> target = ResolveAttackTarget();
-    return (target && CanOfferInput(*target, direction)) ? target : std::nullopt;
+    if (!IsTransitionInputActive(rule, input) || !AreTransitionConditionsMet(rule, input.Direction)) return false;
+    if (rule.HoldSeconds > 0.0f &&
+        (ruleIndex >= m_TransitionHoldSeconds.size() || m_TransitionHoldSeconds[ruleIndex] + 1.0e-6f < rule.HoldSeconds)) return false;
+    const std::optional<float> delay = GetTransitionDelaySeconds(rule);
+    if (!delay) return false;
+    if (*delay <= 1.0e-6f && CanStartAction(rule.Target, input.Direction))
+    {
+        return BeginAction(rule.Target, input.Direction);
+    }
+    // 範囲が開くまでの時間が保存秒数以内なら覚えておき、開いた最初の更新で始める。前の先行入力は置き換える。
+    if (rule.BufferSeconds <= 0.0f || *delay > rule.BufferSeconds + 1.0e-6f ||
+        !m_Character.m_Animation.HasAnimationClip(GetActionAnimation(rule.Target))) return false;
+    m_BufferedAction = BufferedAction{rule, input.Direction, rule.BufferSeconds};
+    return true;
 }
 
-// 現在の状態から見た連段の次の攻撃。通常状態では A、C と重攻撃の後は続かない。揮刀でも収刀でも同じ。
-std::optional<LucianActionController::State> LucianActionController::ResolveAttackTarget() const
+// 押し続けの規則ごとに、規則の入力と条件が成り立っている間だけ押下秒数を数える。外れたら 0 へ戻す。
+// 規則の一覧が変わった（別の動作に移った）ときも数え直すため、動作を終えた後は押し直さなくても改めて数える。
+void LucianActionController::UpdateTransitionHoldSeconds(const Input& input, float deltaTime)
 {
-    if (!IsExclusive(m_State)) return State::AttackA;
-    static constexpr std::pair<State, State> kComboLinks[] =
+    const std::vector<LucianTransitionRule>& rules = GetCurrentTransitions();
+    if (m_TransitionHoldList != &rules || m_TransitionHoldSeconds.size() != rules.size())
     {
-        {State::AttackA, State::AttackB},
-        {State::AttackB, State::AttackC},
-    };
-    for (const auto& [from, to] : kComboLinks) if (from == m_State) return to;
-    return std::nullopt;
+        m_TransitionHoldList = &rules;
+        m_TransitionHoldSeconds.assign(rules.size(), 0.0f);
+    }
+    for (std::size_t index = 0; index < rules.size(); ++index)
+    {
+        const LucianTransitionRule& rule = rules[index];
+        if (rule.HoldSeconds <= 0.0f)
+        {
+            continue;
+        }
+        const bool isActive = IsTransitionInputActive(rule, input) && AreTransitionConditionsMet(rule, input.Direction);
+        m_TransitionHoldSeconds[index] = isActive ? m_TransitionHoldSeconds[index] + deltaTime : 0.0f;
+    }
 }
 
 // ===== 動作の開始 =====
 
-// 表示を切り替えて動作を始める。開始の時機は動作側が決め、転場は混合方法だけを与える。
-bool LucianActionController::BeginAction(State action, const DirectX::SimpleMath::Vector3& direction)
+// 開始条件を確認済みの動作を始める。地上ジャンプは移動側へ要求するだけ、二段ジャンプは跳躍表示を再始動する。
+// それ以外は表示を切り替えてから、前の動作の判定を閉じ、時間・向き・入力の状態を新しい動作用に初期化する。
+bool LucianActionController::BeginAction(State action, const Vector3& direction)
 {
+    if (action == State::JumpStart)
+    {
+        if (IsExclusive(m_State))
+        {
+            FinishAction();
+        }
+        m_BufferedAction.reset();
+        m_IsGroundJumpRequested = true;
+        return true;
+    }
+    if (action == State::DoubleJump)
+    {
+        ClearBufferedInput();
+        const LucianActionPhaseSettings* phase = m_Character.m_ActionSettings.DoubleJump.FindPhase(LucianPhase::Main);
+        if (!phase) return false;
+        m_Character.m_Playbacks[static_cast<std::size_t>(Animation::JumpStart)] = phase->Playback;
+        // 同じ跳躍アニメーションの途中でも、先頭から混合し直す。上昇速度は移動側が次の更新で与える。
+        if (!m_Character.m_Animation.RestartTransition(Animation::JumpStart, MakeTransition(Animation::JumpStart, phase)))
+        {
+            return false;
+        }
+        m_IsDoubleJumpRequested = true;
+        m_HasUsedDoubleJump = true;
+        m_State = State::DoubleJump;
+        m_Phase = ActionPhase::Main;
+        m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
+        BeginActionEvents(true);
+        return true;
+    }
+
+    // 開始の時機は動作側が決め、転場は混合方法だけを与える。
     const Animation state = GetActionAnimation(action);
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
     if (!settings || settings->Phases.empty()) return false;
@@ -459,33 +483,13 @@ bool LucianActionController::BeginAction(State action, const DirectX::SimpleMath
     {
         m_CanDashStartRun = action == State::DashForward && !m_IsWalkRequested;
     }
-    StartActionExecution(action, direction);
-    return true;
-}
 
-// 正式な転場の設定。動作時計を持つ段階へ移るときは、開始位置を動作の再生範囲で決める。
-// 転場の Target Start は待機・移動など、動作時計を持たない表示にだけ使う。
-AnimationTransitionSettings LucianActionController::MakeTransition(Animation to, const LucianActionPhaseSettings* phase) const
-{
-    const LucianAnimationController& animation = m_Character.m_Animation;
-    AnimationTransitionSettings transition = animation.GetTransitionSettings(animation.GetState(), to);
-    if (phase && IsActionStartUsed(*phase))
-    {
-        transition.TargetStartNormalizedTime = phase->Playback.StartNormalizedTime;
-    }
-    return transition;
-}
-
-// 正式に動作を切り替える。前の動作の判定を閉じ、時間・向き・入力の状態を新しい動作用に初期化する。
-void LucianActionController::StartActionExecution(State action, const Vector3& direction)
-{
     ExitCurrentAction();
     ++m_ActionInstanceId;
     m_ChargeLevel.reset();
     m_HoldReleaseSeconds.reset();
     m_State = action;
-    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
-    m_Phase = (settings && !settings->Phases.empty()) ? settings->Phases.front().Name : ActionPhase::Main;
+    m_Phase = phase.Name;
     m_PreviousMoveDirection = Vector3::Zero;
     if (action != State::DashForward)
     {
@@ -504,7 +508,7 @@ void LucianActionController::StartActionExecution(State action, const Vector3& d
     {
         m_Character.SetMode(Mode::Combat);
         BeginActionEvents(true);
-        return;
+        return true;
     }
     // 素材は動作の再生範囲の先頭から始まるため、動作時計も常に 0 秒から始める。
     m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
@@ -514,7 +518,7 @@ void LucianActionController::StartActionExecution(State action, const Vector3& d
     m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
     Vector3 horizontal = direction;
     horizontal.y = 0.0f;
-    if (horizontal.LengthSquared() > 1.0e-6f)
+    if (IsDirectionPresent(horizontal))
     {
         horizontal.Normalize();
     }
@@ -522,77 +526,43 @@ void LucianActionController::StartActionExecution(State action, const Vector3& d
     {
         EnterDash(horizontal);
     }
-    else if (action == State::AttackA)
+    else if (IsAttack(action))
     {
-        EnterAttackA();
+        // A と空中攻撃は入力方向へ振り向かない。空中攻撃の向きは回転が決める。
+        EnterSwordAttack((action == State::AttackA || action == State::AirAttack) ? Vector3::Zero : horizontal);
     }
-    else if (action == State::AttackB)
+    if (action == State::AirAttack)
     {
-        EnterAttackB(horizontal);
-    }
-    else if (action == State::AttackC || IsHeavyAttack(action))
-    {
-        EnterSwordAttack(horizontal);
+        m_IsAirAttackHopRequested = true;
     }
     BeginActionEvents(true);
+    return true;
 }
 
-// 揮刀から収刀へ進む。動作の全体進度と先行入力は引き継ぐ。
-bool LucianActionController::EnterRecoveryPhase()
+// 正式な転場の設定。動作時計を持つ段階へ移るときは、開始位置を動作の再生範囲で決める。
+// 転場の Target Start は待機・移動など、動作時計を持たない表示にだけ使う。
+AnimationTransitionSettings LucianActionController::MakeTransition(Animation to, const LucianActionPhaseSettings* phase) const
 {
-    return EnterPhase(1);
+    const LucianAnimationController& animation = m_Character.m_Animation;
+    AnimationTransitionSettings transition = animation.GetTransitionSettings(animation.GetState(), to);
+    if (phase && IsActionStartUsed(*phase))
+    {
+        transition.TargetStartNormalizedTime = phase->Playback.StartNormalizedTime;
+    }
+    return transition;
 }
 
 // ===== 先行入力 =====
 
-// 条件を満たす先行入力だけを保存し、前の入力を置き換える。条件を満たさない入力は無視し、前の入力を残す。
-bool LucianActionController::QueueBufferedAction(State target, const Vector3& direction)
-{
-    const std::optional<BufferedAction> request = MakeBufferedAction(target, direction);
-    if (!request) return false;
-    m_BufferedAction = request;
-    return true;
-}
-
-// 先行入力を作る。保存はしないため、操作提示からも同じ条件で問い合わせられる。
-std::optional<LucianActionController::BufferedAction> LucianActionController::MakeBufferedAction(State target, const Vector3& direction) const
-{
-    if (!CanHandleActionInput(direction)) return std::nullopt;
-    float lifetime = 0.0f;
-    if (target == State::AttackB || target == State::AttackC)
-    {
-        if (!m_Character.GetMovement().IsGrounded() || ResolveAttackTarget() != target) return std::nullopt;
-        const LucianActionSettings* settings = GetCurrentSettings();
-        if (!settings) return std::nullopt;
-        lifetime = settings->ComboInputLeadSeconds;
-    }
-    else if (IsDash(target) || target == State::JumpStart)
-    {
-        if (IsDash(target) && (!m_Character.GetMovement().IsGrounded() || (target == State::DashForward && !IsDirectionPresent(direction)))) return std::nullopt;
-        const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(target);
-        if (!settings) return std::nullopt;
-        lifetime = settings->InputBufferSeconds;
-        // 着地時刻は予測しない。落下中のジャンプだけ、短い有効期限をそのまま使う。
-        if (target == State::JumpStart && !m_Character.GetMovement().IsGrounded())
-        {
-            if (IsExclusive(m_State) || m_Character.GetMovement().GetVerticalVelocity() > 0.0f || lifetime <= 0.0f) return std::nullopt;
-            return BufferedAction{target, direction, lifetime};
-        }
-    }
-    else return std::nullopt;
-    if (!m_Character.m_Animation.HasAnimationClip(GetActionAnimation(target)) || lifetime <= 0.0f) return std::nullopt;
-    const std::optional<float> delay = GetInputDelaySeconds(target);
-    if (!delay || *delay > lifetime + 1.0e-6f) return std::nullopt;
-    return BufferedAction{target, direction, lifetime};
-}
-
-// 保存した入力を受付窓に入った時点で開始する。開始すれば true。
+// 保存した入力を、規則の範囲が開いた時点で開始する。開始すれば true。
 bool LucianActionController::TryConsumeBufferedAction()
 {
     if (!m_BufferedAction || m_BufferedAction->RemainingSeconds < 0.0f) return false;
     const BufferedAction request = *m_BufferedAction;
-    if (!CanStartAction(request.Target, request.Direction)) return false;
-    return TryStart(request.Target, request.Direction) == Result::Started;
+    if (!AreTransitionConditionsMet(request.Rule, request.Direction)) return false;
+    const std::optional<float> delay = GetTransitionDelaySeconds(request.Rule);
+    if (!delay || *delay > 1.0e-6f || !CanStartAction(request.Rule.Target, request.Direction)) return false;
+    return BeginAction(request.Rule.Target, request.Direction);
 }
 
 void LucianActionController::ClearBufferedInput()
@@ -615,38 +585,45 @@ void LucianActionController::UpdateCompletion(const Input& input)
         FinishAction();
         return;
     }
+    // 押し続けの規則（揮刀の終わりの回転派生など）は、段階を進める前にここで動作の時計に当てる。
+    // 押した瞬間の規則は HandleInput で一度だけ試し、ここでは繰り返さない。
+    const std::vector<LucianTransitionRule>& rules = GetCurrentTransitions();
+    for (std::size_t index = 0; index < rules.size(); ++index)
+    {
+        const LucianTransitionInput ruleInput = rules[index].Input;
+        const bool isHeld = ruleInput == LucianTransitionInput::AttackHeld || ruleInput == LucianTransitionInput::JumpHeld;
+        if (isHeld && TryTransition(rules[index], index, input)) return;
+    }
     switch (m_State)
     {
-    case State::AttackA:
-        if (IsInRecovery())
-        {
-            UpdateAttackARecovery(input);
-        }
-        else
-        {
-            UpdateAttackA();
-        }
-        break;
-    case State::AttackB:
-        if (IsInRecovery())
-        {
-            UpdateAttackBRecovery(input);
-        }
-        else
-        {
-            UpdateAttackB();
-        }
-        break;
-    case State::AttackC: UpdateAttackC(); break;
+    case State::AttackA: UpdateAttackA(input); break;
+    case State::AttackB: UpdateAttackB(input); break;
+    case State::AttackC: UpdateAttackC(input); break;
     case State::HeavyAttack: UpdateHeavyAttack(); break;
     case State::DashForward:
     case State::DashBackward: UpdateDashCompletion(input); break;
     case State::RunTurn180: UpdateRunTurnCompletion(); break;
-    default: break;
+    case State::AirAttack: UpdateAirAttack(input); break;
+    case State::SpinAttack: UpdateSpinAttack(); break;
+    case State::PodHold: UpdatePodHold(input); break;
+    // 段階と接地は UpdateLocomotionState の UpdateAirHeavyAttack が進める。
+    case State::AirHeavyAttack: break;
+    // 排他でない状態は、上の IsExclusive の確認でここまで来ない。
+    case State::Locomotion:
+    case State::CombatIdle:
+    case State::JumpStart:
+    case State::Airborne:
+    case State::Landing:
+    case State::DoubleJump:
+    case State::PodGrab:
+    case State::PodRelease:
+    case State::SelfDestruct:
+    case State::Dead:
+    case State::Count: break;
     }
 }
 
-// 動作を終えて通常状態へ戻す。先行入力と開始待ちも捨てる。
+// 動作を終えて通常状態へ戻す。先行入力も捨てる。
 void LucianActionController::FinishAction()
 {
     EndActionEvents();
@@ -663,16 +640,6 @@ void LucianActionController::FinishAction()
     m_HoldReleaseSeconds.reset();
     ClearBufferedInput();
     m_AttackTurnProgress = 1.0f;
-}
-
-// 動作が終わった後に表示する状態。独自の終了先を持つ動作はそれを返し、他は地上の通常状態を返す。
-LucianAnimationState LucianActionController::GetActionExitAnimation(LucianAnimationState ground) const
-{
-    if (m_State == State::AirHeavyAttack)
-    {
-        return GetAirHeavyAttackExitAnimation();
-    }
-    return ground;
 }
 
 // 次に表示する予定のアニメーションを予約し、終了時刻の手前から先行して混合できるようにする。
@@ -692,14 +659,21 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
     if (IsExclusive(m_State) && movement.IsGrounded())
     {
         // 有効な先行入力を自然終了より優先する。入力のない攻撃連段は予測しない。
-        if (m_BufferedAction && m_BufferedAction->Target != State::JumpStart)
+        if (m_BufferedAction && m_BufferedAction->Rule.Target != State::JumpStart)
         {
-            next = GetActionAnimation(m_BufferedAction->Target);
-            const LucianActionSettings* target = m_Character.m_ActionSettings.Find(m_BufferedAction->Target);
+            next = GetActionAnimation(m_BufferedAction->Rule.Target);
+            const LucianActionSettings* target = m_Character.m_ActionSettings.Find(m_BufferedAction->Rule.Target);
             if (target && !target->Phases.empty())
             {
                 nextPhase = &target->Phases.front();
             }
+        }
+        else if (input.IsAttackHeld && (m_State == State::AttackA || m_State == State::AttackB || m_State == State::AttackC) && !IsInRecovery())
+        {
+            // 押し続けていれば揮刀の後は回転派生へ移るため、収刀・待機ではなくその姿勢を先行表示する。
+            const LucianActionSettings& spin = m_Character.m_ActionSettings.SpinAttack;
+            next = GetActionAnimation(State::SpinAttack);
+            nextPhase = spin.Phases.empty() ? nullptr : &spin.Phases.front();
         }
         else if ((m_State == State::AttackA || m_State == State::AttackB) && !IsInRecovery())
         {
@@ -717,7 +691,8 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
         }
         else
         {
-            next = GetActionExitAnimation(ground);
+            // 空中重攻撃は着地後、移動入力に関係なく戦闘待機へ移る。他は地上の通常状態。
+            next = (m_State == State::AirHeavyAttack) ? Animation::CombatIdle : ground;
         }
     }
     else if (!movement.IsGrounded() && animation.GetState() == Animation::JumpStart)
@@ -832,13 +807,6 @@ std::optional<float> LucianActionController::GetActionProgress() const
     return std::clamp(elapsed / *total, 0.0f, 1.0f);
 }
 
-bool LucianActionController::IsAttackComboReady() const
-{
-    const LucianActionSettings* settings = GetCurrentSettings();
-    const std::optional<float> progress = GetActionProgress();
-    return settings && progress && *progress + 1.0e-6f >= settings->ComboGate;
-}
-
 bool LucianActionController::IsMovementLocked() const
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
@@ -948,37 +916,4 @@ bool LucianActionController::EnterPhase(std::size_t index)
     BeginActionEvents(false);
     // 段階の切替では入力枠を消さない。次の動作を開始するときだけ消費する。
     return true;
-}
-
-std::optional<float> LucianActionController::GetInputDelaySeconds(State target) const
-{
-    if (IsDash(target) || target == State::JumpStart)
-    {
-        return GetCancelDelaySeconds(target);
-    }
-    if ((target == State::AttackB || target == State::AttackC) && ResolveAttackTarget() == target)
-    {
-        const LucianActionSettings* settings = GetCurrentSettings();
-        const std::optional<float> progress = GetActionProgress();
-        const std::optional<float> total = GetTotalActionSeconds();
-        if (settings && progress && total)
-        {
-            return std::max(0.0f, (settings->ComboGate - *progress) * *total);
-        }
-    }
-    return std::nullopt;
-}
-
-bool LucianActionController::CanOfferInput(State target, const Vector3& direction) const
-{
-    return CanStartAction(target, direction) || MakeBufferedAction(target, direction).has_value();
-}
-
-bool LucianActionController::RequestInputAction(State target, const Vector3& direction)
-{
-    if (CanStartAction(target, direction))
-    {
-        return TryStart(target, direction) == Result::Started;
-    }
-    return QueueBufferedAction(target, direction);
 }

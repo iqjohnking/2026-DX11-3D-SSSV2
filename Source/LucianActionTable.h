@@ -1,0 +1,186 @@
+﻿#pragma once
+
+#include <array>
+#include <cstddef>
+#include <iterator>
+#include <string_view>
+#include "LucianActionSettings.h"
+
+// Lucian の動作設定・動作状態・動画の唯一の一覧。
+// 読み込み・保存・検証・F3・分類はすべてこの表から決める。各所で一覧を書き直さない。
+// 動作を増やすときは、状態の enum と kStates に一行ずつ加えれば、漏れた場所はビルドが知らせる。
+namespace LucianActionTable
+{
+    using SettingsMember = LucianActionSettings LucianActionSettingsSet::*;
+    using AnimationMember = LucianAnimationDefinition LucianAnimationDefinitionSet::*;
+
+    // ===== 動作設定（assets/settings/lucian.json の actions） =====
+    // 状態と一対一ではない。Walk／Jog／Run は Locomotion の歩法、AirIdle／Land は空中・着地の通常状態の設定。
+    struct ActionEntry
+    {
+        // JSON の鍵名と F3 の表示名。
+        const char* Name;
+        SettingsMember Settings;
+        // 動画プレビューの再生方法を探す対象か。二段ジャンプは JumpStart の素材を再利用するため対象外。
+        // 同じ素材を使う動作が複数あるときは、この表で先にある動作の設定を使う。
+        bool IsPlaybackPreviewSource;
+    };
+
+    inline constexpr ActionEntry kActions[] =
+    {
+        {"Idle", &LucianActionSettingsSet::Idle, true},
+        {"CombatIdle", &LucianActionSettingsSet::CombatIdle, true},
+        {"Walk", &LucianActionSettingsSet::Walk, true},
+        {"Jog", &LucianActionSettingsSet::Jog, true},
+        {"Run", &LucianActionSettingsSet::Run, true},
+        {"RunTurn180", &LucianActionSettingsSet::RunTurn180, true},
+        {"DashForward", &LucianActionSettingsSet::DashForward, true},
+        {"DashBackward", &LucianActionSettingsSet::DashBackward, true},
+        {"AttackA", &LucianActionSettingsSet::AttackA, true},
+        {"AttackB", &LucianActionSettingsSet::AttackB, true},
+        {"AttackC", &LucianActionSettingsSet::AttackC, true},
+        {"JumpStart", &LucianActionSettingsSet::JumpStart, true},
+        {"AirIdle", &LucianActionSettingsSet::AirIdle, true},
+        {"Land", &LucianActionSettingsSet::Land, true},
+        {"DoubleJump", &LucianActionSettingsSet::DoubleJump, false},
+        {"HeavyAttack", &LucianActionSettingsSet::HeavyAttack, true},
+        {"AirHeavyAttack", &LucianActionSettingsSet::AirHeavyAttack, true},
+        {"AirAttack", &LucianActionSettingsSet::AirAttack, true},
+        {"SpinAttack", &LucianActionSettingsSet::SpinAttack, true},
+        {"PodHold", &LucianActionSettingsSet::PodHold, true},
+    };
+
+    // ===== 動作状態（LucianActionState と同じ順で、全ての値を一行ずつ） =====
+    struct StateEntry
+    {
+        LucianActionState State;
+        // 接続規則の移り先（JSON の target）として書く名前。
+        const char* Name;
+        // 状態が使う動作設定。汎用設定を持たない状態は nullptr。
+        SettingsMember Settings;
+        // 自身で終わりを決める。通常移動の状態選択に上書きされない。
+        bool IsExclusive;
+        // 空中で進み、離地しても終わらない（段階や終了は接地で決める）。
+        bool IsAirAction;
+        // 揮刀して攻撃判定を開く。
+        bool IsAttack;
+    };
+
+    inline constexpr StateEntry kStates[] =
+    {
+        // 状態                               名前                          動作設定                                    排他    空中    攻撃
+        {LucianActionState::Locomotion,     "Locomotion",     &LucianActionSettingsSet::Idle,           false, false, false},
+        {LucianActionState::CombatIdle,     "CombatIdle",     &LucianActionSettingsSet::CombatIdle,     false, false, false},
+        {LucianActionState::RunTurn180,     "RunTurn180",     &LucianActionSettingsSet::RunTurn180,     true,  false, false},
+        {LucianActionState::DashForward,    "DashForward",    &LucianActionSettingsSet::DashForward,    true,  false, false},
+        {LucianActionState::DashBackward,   "DashBackward",   &LucianActionSettingsSet::DashBackward,   true,  false, false},
+        {LucianActionState::AttackA,        "AttackA",        &LucianActionSettingsSet::AttackA,        true,  false, true},
+        {LucianActionState::AttackB,        "AttackB",        &LucianActionSettingsSet::AttackB,        true,  false, true},
+        {LucianActionState::AttackC,        "AttackC",        &LucianActionSettingsSet::AttackC,        true,  false, true},
+        {LucianActionState::HeavyAttack,    "HeavyAttack",    &LucianActionSettingsSet::HeavyAttack,    true,  false, true},
+        {LucianActionState::AirHeavyAttack, "AirHeavyAttack", &LucianActionSettingsSet::AirHeavyAttack, true,  true,  true},
+        {LucianActionState::AirAttack,      "AirAttack",      &LucianActionSettingsSet::AirAttack,      true,  true,  true},
+        {LucianActionState::SpinAttack,     "SpinAttack",     &LucianActionSettingsSet::SpinAttack,     true,  false, true},
+        {LucianActionState::JumpStart,      "JumpStart",      &LucianActionSettingsSet::JumpStart,      false, false, false},
+        {LucianActionState::Airborne,       "Airborne",       &LucianActionSettingsSet::AirIdle,        false, false, false},
+        {LucianActionState::Landing,        "Landing",        &LucianActionSettingsSet::Land,           false, false, false},
+        {LucianActionState::DoubleJump,     "DoubleJump",     &LucianActionSettingsSet::DoubleJump,     false, false, false},
+        {LucianActionState::PodGrab,        "PodGrab",        nullptr,                                  false, false, false},
+        {LucianActionState::PodHold,        "PodHold",        &LucianActionSettingsSet::PodHold,        true,  true,  false},
+        {LucianActionState::PodRelease,     "PodRelease",     nullptr,                                  false, false, false},
+        {LucianActionState::SelfDestruct,   "SelfDestruct",   nullptr,                                  false, false, false},
+        {LucianActionState::Dead,           "Dead",           nullptr,                                  false, false, false},
+    };
+
+    // ===== 動画（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
+    struct AnimationEntry
+    {
+        LucianAnimationState State;
+        // JSON の鍵名、転場の状態名、F3 の表示名。
+        const char* Name;
+        AnimationMember Definition;
+    };
+
+    inline constexpr AnimationEntry kAnimations[] =
+    {
+        {LucianAnimationState::Idle, "Idle", &LucianAnimationDefinitionSet::Idle},
+        {LucianAnimationState::CombatIdle, "CombatIdle", &LucianAnimationDefinitionSet::CombatIdle},
+        {LucianAnimationState::Walk, "Walk", &LucianAnimationDefinitionSet::Walk},
+        {LucianAnimationState::Jog, "Jog", &LucianAnimationDefinitionSet::Jog},
+        {LucianAnimationState::Run, "Run", &LucianAnimationDefinitionSet::Run},
+        {LucianAnimationState::RunTurn180, "RunTurn180", &LucianAnimationDefinitionSet::RunTurn180},
+        {LucianAnimationState::DashForward, "DashForward", &LucianAnimationDefinitionSet::DashForward},
+        {LucianAnimationState::DashBackward, "DashBackward", &LucianAnimationDefinitionSet::DashBackward},
+        {LucianAnimationState::AttackA, "AttackA", &LucianAnimationDefinitionSet::AttackA},
+        {LucianAnimationState::AttackARecovery, "AttackARecovery", &LucianAnimationDefinitionSet::AttackARecovery},
+        {LucianAnimationState::AttackB, "AttackB", &LucianAnimationDefinitionSet::AttackB},
+        {LucianAnimationState::AttackBRecovery, "AttackBRecovery", &LucianAnimationDefinitionSet::AttackBRecovery},
+        {LucianAnimationState::AttackC, "AttackC", &LucianAnimationDefinitionSet::AttackC},
+        {LucianAnimationState::JumpStart, "JumpStart", &LucianAnimationDefinitionSet::JumpStart},
+        {LucianAnimationState::AirIdle, "AirIdle", &LucianAnimationDefinitionSet::AirIdle},
+        {LucianAnimationState::Land, "Land", &LucianAnimationDefinitionSet::Land},
+        {LucianAnimationState::HeavyAttack, "HeavyAttack", &LucianAnimationDefinitionSet::HeavyAttack},
+        {LucianAnimationState::AirHeavyAttack, "AirHeavyAttack", &LucianAnimationDefinitionSet::AirHeavyAttack},
+        {LucianAnimationState::AirAttack, "AirAttack", &LucianAnimationDefinitionSet::AirAttack},
+        {LucianAnimationState::AirFloat, "AirFloat", &LucianAnimationDefinitionSet::AirFloat},
+    };
+
+    // ===== 表の整合性（ビルド時に確認する） =====
+
+    // 表の i 行目が enum の i 番目の値であること。状態から行を直接引くため、抜けや順序違いを許さない。
+    template <typename Entry, std::size_t Count>
+    consteval bool IsOrderedByState(const Entry (&entries)[Count])
+    {
+        for (std::size_t index = 0; index < Count; ++index)
+            if (static_cast<std::size_t>(entries[index].State) != index)
+            {
+                return false;
+            }
+        return true;
+    }
+
+    static_assert(std::size(kStates) == static_cast<std::size_t>(LucianActionState::Count),
+        "kStates must have one row for every LucianActionState.");
+    static_assert(IsOrderedByState(kStates), "kStates must follow the LucianActionState order.");
+    static_assert(std::size(kAnimations) == static_cast<std::size_t>(LucianAnimationState::Count),
+        "kAnimations must have one row for every LucianAnimationState.");
+    static_assert(IsOrderedByState(kAnimations), "kAnimations must follow the LucianAnimationState order.");
+
+    // ===== 表から作る一覧と引き方 =====
+
+    template <typename Entry, std::size_t Count>
+    consteval std::array<const char*, Count> MakeNames(const Entry (&entries)[Count])
+    {
+        std::array<const char*, Count> names{};
+        for (std::size_t index = 0; index < Count; ++index)
+        {
+            names[index] = entries[index].Name;
+        }
+        return names;
+    }
+
+    // JSON の必須鍵の一覧。
+    inline constexpr std::array<const char*, std::size(kActions)> kActionNames = MakeNames(kActions);
+    inline constexpr std::array<const char*, std::size(kAnimations)> kAnimationNames = MakeNames(kAnimations);
+
+    // 名前から状態を引く。見つからなければ Count。
+    constexpr LucianActionState FindStateByName(std::string_view name)
+    {
+        for (const StateEntry& row : kStates)
+            if (name == row.Name)
+            {
+                return row.State;
+            }
+        return LucianActionState::Count;
+    }
+
+    constexpr const StateEntry& GetState(LucianActionState state)
+    {
+        return kStates[static_cast<std::size_t>(state)];
+    }
+
+    constexpr const AnimationEntry& GetAnimation(LucianAnimationState state)
+    {
+        return kAnimations[static_cast<std::size_t>(state)];
+    }
+}

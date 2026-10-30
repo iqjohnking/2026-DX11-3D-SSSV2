@@ -5,8 +5,6 @@
 #include "LucianCharacter.h"
 
 using State = LucianActionController::State;
-using Animation = LucianAnimationState;
-using Mode = LucianCharacter::Mode;
 using Vector3 = DirectX::SimpleMath::Vector3;
 using Matrix = DirectX::SimpleMath::Matrix;
 
@@ -27,7 +25,6 @@ namespace
         }
         return settings.MaxSpeed * t * t * (3.0f - 2.0f * t);
     }
-
 }
 
 // ===== 閃避: 開始方向と時間曲線 =====
@@ -48,13 +45,12 @@ void LucianActionController::EnterDash(const Vector3& horizontal)
 
 Vector3 LucianActionController::UpdateDashVelocity(float deltaTime)
 {
-    const LucianActionSettings* found = m_Character.m_ActionSettings.Find(m_State);
-    if (!found)
+    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_State);
+    if (!settings)
     {
         FinishAction();
         return Vector3::Zero;
     }
-    const LucianActionSettings& settings = *found;
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (!phase) return Vector3::Zero;
     const float duration = phase->DurationSeconds;
@@ -62,15 +58,14 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime)
     const float end = std::clamp(m_PhaseElapsedSeconds, 0.0f, duration);
     // 終了をまたぐフレームは、残りの有効時間を含めた平均速度にする。
     const float activeTimeRatio = (deltaTime > 0.0f) ? (end - start) / deltaTime : 0.0f;
-    const Vector3 velocity = m_DashDirection * DashSpeedAt((start + end) * 0.5f, settings, duration) * activeTimeRatio;
-    return velocity;
+    return m_DashDirection * DashSpeedAt((start + end) * 0.5f, *settings, duration) * activeTimeRatio;
 }
 
 bool LucianActionController::CanContinueDashAsRun(const Input& input) const
 {
     // 空中で終わった前衝刺も従来どおり接続する。入力無効時は方向が 0 になる。
     return m_State == State::DashForward && m_CanDashStartRun &&
-        input.Direction.LengthSquared() > 1.0e-6f && !input.IsWalkRequested;
+        IsDirectionPresent(input.Direction) && !input.IsWalkRequested;
 }
 
 void LucianActionController::UpdateDashCompletion(const Input& input)

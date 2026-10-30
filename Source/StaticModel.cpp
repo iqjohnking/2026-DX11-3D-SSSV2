@@ -58,6 +58,7 @@ bool StaticModel::Create(
         }
     }
     next.m_LocalSize = boundsMax - boundsMin;
+    next.m_LocalCenter = (boundsMin + boundsMax) * 0.5f;
     static_assert(sizeof(MaterialData) == 80);
     static_assert(offsetof(MaterialData, TextureEnable) == 68);
     D3D11_BUFFER_DESC desc{};

@@ -461,9 +461,119 @@ Pod 抓取、一般互動、自爆與死亡演出仍有未完成項目；鎖定�
 
 保留原有的 Locomotion 與排他動作識別，Walk／Jog／Run 等播放差異由動畫狀態表示。`GetActionState()`、`TryStartAction()` 與 `AttackWithSword()` 保留原有利用方式，正式動作及預輸入只由 ActionController 修改。普通／戰鬥模式仍由角色持有。
 
-控制器把目標解析、開始條件、來源動作與窗口判斷分開。`CanTransition()` 直接判斷開始與取消條件；`BeginAction()` 確認素材與轉場開始後，才更新動作與執行資料。前後閃、A／B／C 與轉身使用各自的具名執行函式。保留同幀輸入順序、單槽預輸入、按下當刻方向、攻擊接續門檻與閃避續跑條件。物理與動畫每幀各推進一次；落地跳躍預輸入只額外設定初速，不重複積分時間。
+控制器把目標解析、開始條件、來源動作與窗口判斷分開。`CanStartAction()` 以單一 switch 判斷各動作的開始與取消條件，供新輸入、預輸入與操作提示共用；`BeginAction()` 只接收已確認可開始的動作，地上／二段跳躍各自處理，其他動作在素材與轉場開始後，才更新動作與執行資料。前後閃與轉身使用各自的具名執行函式；A／B／C 與重攻擊共用 `EnterSwordAttack()`（A 不轉向），各動作的揮刀、收刀與結束寫在自己的 `UpdateAttackA()`、`UpdateAttackB()` 等函式（A、B 內容相同也各自保留，方便日後分別調整）。保留同幀輸入順序、單槽預輸入、按下當刻方向、攻擊接續門檻與閃避續跑條件。物理與動畫每幀各推進一次；落地跳躍預輸入只額外設定初速，不重複積分時間。
 
 原有調整值與素材保持；當時重攻擊、二段跳、Pod 抓取／放手、自爆、命中傷害與死亡演出仍未實作，其中重攻擊、二段跳與命中傷害其後已實作。角色本體由 938 行減為 361 行。實際 `.vcxproj` Debug／x64 建置成功，0 警告、0 錯誤；記錄：`build/ActionController-20261013/Debug-x64.log`。`build/ActionController-20261013/Run.cmd` 以實際素材及無視窗 WARP 比較重構前後的 1,810 幀，動作、位置、朝向、動畫進度與預輸入一致。未啟動遊戲視窗。
+
+### 閱讀地圖
+
+先看這張圖，再挑需要的函式讀，不必從頭讀完。檔名省略共同前綴 `LucianAction_`。
+
+```
+每幀由 LucianCharacter 呼叫
+HandleInput（LucianActionController.cpp）
+  └ 依序試「目前狀態的接續規則」（lucian.json 的 transitions／freeTransitions），排在前面的優先
+       TryTransition：輸入與條件成立 →
+         ├ 時間範圍已開且 CanStartAction（目標自身的條件）成立 → BeginAction 開始動作
+         └ 還沒開但在 bufferSeconds 內 → 存成單槽預輸入
+Update（LucianActionController.cpp）
+  1. UpdateCompletion       先消費預輸入（TryConsumeBufferedAction），再試「按住」的規則（例如揮完接旋轉），最後判斷目前動作是否結束
+  2. 推進動作時鐘與動畫取樣，DispatchActionEvents 發出途經的事件
+  3. ApplyMovement          依動作決定水平速度並交給移動元件（Locomotion.cpp）
+  4. UpdateLocomotionState  非排他狀態下選 Idle／Walk／Jog／Run／跳躍／落地（Locomotion.cpp）
+  5. 時間推進後再跑一次 UpdateCompletion
+  6. UpdateEarlyTransition  預先排好下一段動畫的混合
+動作結束：FinishAction      回到 Locomotion，清掉預輸入
+```
+
+| 想看的內容 | 位置 |
+|---|---|
+| 什麼時候能接什麼（連段、取消、長按派生、從待機出招） | **`lucian.json` 的 `transitions`／`freeTransitions`**；讀規則的程式在控制器的「接続規則」區段 |
+| 目標動作自身的條件（二段跳次數、跑步轉身方向） | `CanStartAction()` |
+| 預輸入 | `TryTransition()`、`TryConsumeBufferedAction()` |
+| 多段 phase、Hold 蓄力 | `EnterPhase()`、`IsPhaseFinished()`、`UpdateHoldRelease()` |
+| 各動作的流程（段落推進、何時結束、專屬移動） | `AttackA`／`AttackB`／`AttackC`／`HeavyAttack`／`AirHeavyAttack`／`AirAttack`／`SpinAttack`／`PodHold.cpp` |
+| 攻擊共用的機制（拔刀與方向、前進與轉向、旋轉、結束朝向、無人機跟隨朝向） | `AttackCommon.cpp` |
+| 閃避／跑步轉身 | `Dash.cpp`／`RunTurn.cpp` |
+| 一般移動、跳躍、落地 | `Locomotion.cpp` |
+| 動作事件（判定、特效、音效） | `AnimationEvents.cpp` |
+| 操作提示 | `Hints.cpp` |
+| 空中攻擊 | `AirAttack.cpp` |
+| 所有動作／狀態／動畫的清單與分類 | `LucianActionTable.h` |
+
+### 接續規則（transitions）
+
+「什麼時候能接什麼招」全部寫在 `assets/settings/lucian.json`，不寫在程式裡。每一條規則是：**在這個時間範圍內、按了這個鍵、滿足這些條件，就接到這個動作**。
+
+- **自己決定何時結束的動作**（攻擊、閃避、跑步轉身、空中攻擊、抓無人機……）：寫在該動作的 `transitions`。
+- **一般狀態**（待機、移動、空中、落地）：寫在最上層的 `freeTransitions`，例如「地上按攻擊出 A、空中按攻擊出空中攻擊、空中按住跳躍抓無人機」。
+- 規則**由上往下試**，第一條成功開始（或存成先行入力）的規則就決定結果，所以排在前面的優先（例如閃避排在攻擊前面）。
+
+| 鍵 | 意思 |
+|---|---|
+| `input` | `attackPressed`／`attackHeld`／`heavyAttackPressed`／`jumpPressed`／`jumpHeld`／`dashPressed`／`move`（推搖桿且不是慢走） |
+| `target` | 接到的動作（`LucianActionTable.h` 的狀態名稱，寫錯會在啟動時報錯） |
+| `phase` ＋ `startPhaseRatio`／`endPhaseRatio` | 在某個段落的進度範圍內有效；不寫 `phase` 時用 `startActionRatio`／`endActionRatio`（整個動作的進度）。省略表示整個動作。`freeTransitions` 不寫範圍 |
+| `grounded` | `true` 只在地上、`false` 只在空中；不寫表示不限 |
+| `hasDirection` | `true` 要有推搖桿、`false` 要沒推；不寫表示不限 |
+| `bufferSeconds` | 範圍開始前多少秒內按下，就先記住、範圍一開就出招（只用於按下類的輸入） |
+| `holdSeconds` | 規則有效的期間要持續按住多久才觸發（只用於按住類的輸入）；條件不成立、放開或換動作時重新計時 |
+
+例：A 的連段與取消（實際內容見 `lucian.json`）
+
+```json
+"AttackA": {
+    "transitions": [
+        { "input": "dashPressed", "target": "DashForward", "phase": "Recovery", "startPhaseRatio": 0.0, "endPhaseRatio": 1.0,
+          "grounded": true, "hasDirection": true, "bufferSeconds": 0.15 },
+        { "input": "attackPressed", "target": "AttackB", "startActionRatio": 0.4642857, "endActionRatio": 1.0,
+          "grounded": true, "bufferSeconds": 0.12 },
+        { "input": "attackHeld", "target": "SpinAttack", "phase": "Main", "startPhaseRatio": 1.0, "endPhaseRatio": 1.0, "grounded": true }
+    ]
+}
+```
+
+目標動作本身的條件（例如二段跳是否已用過、跑步轉身是否真的反向）由 `CanStartAction()` 判斷，不寫在規則裡。F3 的 Actions 分頁可以編輯每個動作的「Transitions」以及「Free transitions」，包含排序（Move up）。
+
+這取代了舊的 `cancelWindows`、`comboGateActionRatio`、`comboInputLeadSeconds`、`inputBufferSeconds`、`holdToStartSeconds`，以及原本寫死在程式裡的 A→B→C、長按接旋轉、空中出招等判斷；舊的數值都已原樣轉成規則。
+
+### 新增動作的步驟
+
+動作設定、動作狀態、動畫的清單都只寫在 `LucianActionTable.h`；讀取器、驗證、F3、`IsExclusive()`／`IsAirAction()`／`IsAttack()` 都從這裡取得。漏寫的地方大多會在建置時報錯：
+
+1. 在 `LucianActionState`（`LucianActionSettings.h`）加入新狀態 → 建置失敗：`kStates` 少一列（`static_assert`）。
+2. 在 `kStates` 補上一列：名稱、對應的動作設定，以及「排他／空中動作／攻擊」三個分類 → 建置失敗：`CanStartAction`、`UpdateCompletion` 的 switch 沒有處理新狀態（C4062）。
+3. 補上 switch 的 case，並新增 `LucianAction_<動作名>.cpp` 撰寫流程（開始條件、更新、結束、專屬移動）。
+4. 在 `LucianActionSettingsSet` 加入設定成員，並在 `kActions` 加一列（JSON 鍵名）。若需要新動畫，就在 `LucianAnimationState`、`LucianAnimationDefinitionSet` 和 `kAnimations` 各加一項（數量和順序都由 `static_assert` 檢查）。
+5. 在 `lucian.json`／`lucian_animations.json` 加入設定 → 漏寫時，啟動時會回報缺少的鍵名。
+   再在接續規則裡寫「從哪裡、按什麼可以接到它」（`transitions`／`freeTransitions`），不需要改程式。
+6. 在 F3 的 `GetFieldUsage()` 標出新動作讀取的欄位（這一步沒有自動檢查）。
+
+### 起步加速（Walk／Jog／Run）
+
+一般移動依步法（Walk／Jog／Run）的設定加減速：從停止或低速開始時，先以 `startSpeed` 踏出，再以每秒 `acceleration` 加速到 `maxSpeed`；從較快的速度（例如 Run 換成 Walk、閃避剛結束）降回去時，以每秒 `deceleration` 減速。放開搖桿時，也以最後所用步法的 `deceleration` 滑行停下。這些值為 0 時就是立刻到達或立刻停止，也就是原本固定速度的手感。旋轉造成的減速（`minimumTurnSpeedScale`）另外乘在這個速度上。從閃避、攻擊等動作回到一般移動時，會沿用動作結束時的水平速度再加減速。目前的數值只有 Walk 會加速（`startSpeed` 1.0 → `maxSpeed` 3.0，`acceleration` 9.0）；Jog／Run 的 `startSpeed` 等於 `maxSpeed`，所有步法的 `deceleration` 都是 0。實作在 `LucianAction_Locomotion.cpp` 的 `StepLocomotionSpeed()`。
+
+### 空中攻擊（AirAttack）
+
+空中按輕攻擊時出招：先小幅彈起（初速為 `actions.AirAttack.jumpVelocity`），再維持 `DX11_Lucian_SF_Sword_Air_Anim.fbx` 的固定姿勢，在空中水平旋轉 `phases[0].spinTurns` 圈，持續 `durationSeconds` 秒。彈起不算跳躍，不消耗二段跳次數，也不觸發跳躍的動畫與事件。旋轉時保留出招前的水平慣性，不接受移動輸入。轉完回到空中待機落下；途中落地就直接中斷並落地。不論轉完或中途落地，角色都會轉向搖桿方向（沒有輸入時回到出招時的朝向），不會停在轉到一半的角度。空中可以重複出招，但旋轉中的再次輸入不會被受理，也不保留預輸入。`spinTurns` 是 phase 欄位（`phaseDefaults` 為 0），設成整數時，轉完會回到原本的朝向。攻擊判定跟著劍身，所以會隨旋轉繞一圈；但同一次出招對同一個敵人只命中一次。
+
+### 空中抓無人機（PodHold）
+
+在空中按住跳躍鍵超過 `freeTransitions` 裡 PodHold 規則的 `holdSeconds`（預設 0.25 秒），就會播放 `DX11_Lucian_SF_Air_Flote_Anim.fbx`（動畫狀態 `AirFloat`），無人機以 `drone.grabSpeed` 直線飛向左手（`Hand.L`）每幀的實際位置。距離小於 `drone.grabDistance` 時就固定在左手上（位置再加上 `drone.handOffset`），之後才開始滑翔：下降速度上限為 phase 的 `fallSpeed`（上升中仍受重力影響），水平方向依搖桿以 `maxSpeed` 移動，並以 `turnDegreesPerSecond` 轉向；接到手之前，則和一般空中一樣下落。
+
+按住的時間只在空中的一般狀態下累計：放開跳躍鍵、落地、或開始抓取時歸零，所以放手後必須重新按住達到門檻才能再抓，次數不限。放開跳躍鍵或落地時放手；受擊沿用一般規則，Light 只扣血、繼續滑翔，Medium／Heavy 擊退並放手。抓住時無人機照常射擊；出空中攻擊或空中重攻擊時會放手，直接開始該攻擊。二段跳不受影響：在空中按一下跳躍鍵就是二段跳，之後繼續按住才會累計。放手後，無人機以原本的 `followSpeed` 回到定位。
+
+實作：動作狀態使用預留的 `PodHold`（`PodGrab`／`PodRelease` 仍保留為預留），移動在 `LucianAction_PodHold.cpp`，追手與貼手在 `LucianDrone::UpdateGrab()`，左手位置由 `LucianCharacter::UpdateWeapons()` 傳入。`drone` 的三個值只能在 JSON 調整（F3 目前沒有無人機設定面板），其餘可在 F3 選 PodHold 調整。
+
+### 長按派生：回轉攻擊（SpinAttack）
+
+在地上打 A／B／C 時，如果揮刀段結束的瞬間輕攻擊鍵仍然按住，就不進入收刀（C 則是不結束），改為接入 `SpinAttack`。接入的時機是 A／B／C 各自 `transitions` 裡 `attackHeld → SpinAttack` 規則的時間範圍：A／B 是揮刀段（Main）的結尾，C 是動作進度 0.7 之後。中途放開的話，照原本的方式收刀或接下一段連段；已預約的連段（例如 A 中又按了一次要接 B）會優先執行。回轉攻擊沿用空中攻擊的 Sword_Air 固定姿勢，在 `durationSeconds` 秒內水平旋轉 `spinTurns` 圈，同時以 `maxSpeed` 往接入當下的方向直線前進（有搖桿輸入時用搖桿方向，否則用角色正面，之後不能轉彎）。轉完後面向前進方向，回到戰鬥待機。預設不會衝出平台邊緣（`allowLedgeFall: false`），也沒有接續規則，需要時可以在它的 `transitions` 加入。受擊沿用一般規則：Light 只扣血不中斷，Medium 擊退並打斷，Heavy 打飛並打斷。旋轉與收招朝向的處理和空中攻擊共用（`AttackCommon.cpp` 的 `ApplySpinRotation()`／`FaceSpinExit()`）；前進與結束在 `SpinAttack.cpp`，接入條件則在 A／B／C 的接續規則裡。
+
+旋轉期間（AirAttack、SpinAttack）無人機不會跟著角色的朝向繞圈：跟隨的基準朝向由 `LucianActionController::GetFollowYaw()` 提供，AirAttack 用出招前的朝向，SpinAttack 用直線前進的方向（轉完時角色會面向的方向），其他時候用角色目前的朝向。2D 環繞軌道的預設方向也用同一個朝向。
+
+### 攻擊判定（劍身膠囊）
+
+所有攻擊動作的判定都是沿著劍身的膠囊：每幀依劍目前的姿勢，把劍身兩端轉成世界座標。兩端由劍模型邊界框最長的軸自動算出（從柄頭到切先），不需要另外調整；粗細由各動作的 `attackHitboxRadius` 決定（`actionDefaults` 為 0.3）。何時開關仍由 `HitboxOn`／`HitboxOff` 事件決定。舊的 `attackHitboxCenter`（角色前方的固定點）已移除。F2 的碰撞顯示可以確認膠囊的位置。
 
 ## Lucian 動畫轉場編輯器
 
@@ -559,7 +669,7 @@ F3 的 Inspector 選取物件後，Outline 區塊可調整開關、顏色、近�
 2026-10-14：動作規則與動畫設定分開，保留動畫上編排事件的作業方式。`GetActionSettings()`／`SetActionSettings()` 調整位移、連段、取消與判定形狀；素材、播放速度、混合、Foot IK 和事件改用 `GetAnimationDefinitions()`／`SetAnimationDefinitions()`。動畫控制器不再讀取動作設定。
 
 - `Source/LucianAction_AttackA.cpp`、`AttackB.cpp`、`AttackC.cpp`：各攻擊的開始條件、開始處理、自然結束、收招與事件入口。
-- `Source/LucianAction_Dash.cpp`、`RunTurn.cpp`、`Locomotion.cpp`：前後閃、轉身、普通走跑與空中／落地切換；共用攻擊位移在 `LucianAction_AttackMovement.cpp`。
+- `Source/LucianAction_Dash.cpp`、`RunTurn.cpp`、`Locomotion.cpp`：前後閃、轉身、普通走跑與空中／落地切換；各動作的流程（開始條件、何時結束、接什麼）放在各自的 `LucianAction_*.cpp`，多個攻擊共用的機制放在 `LucianAction_AttackCommon.cpp`。
 - `Source/LucianAction_HeavyAttack.cpp`、`AirHeavyAttack.cpp`：地面／空中重攻擊的設定、開始條件與事件入口。
 - `Source/LucianAction_AnimationEvents.cpp`：把正式播放通知交給目前動作；共用判定開關、途中開始時的判定區間恢復，以及動作離開時的清理。
 - `Source/Animator.cpp`：共用事件走訪與播放 ID。開始位置以前的事件不補播，通過的事件按時間排序，循環與單幀跨過多個事件都支援；自然結束只通知一次，混合來源不另發事件。

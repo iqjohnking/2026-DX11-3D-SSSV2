@@ -10,19 +10,15 @@
 #include <utility>
 #include "JsonData.h"
 #include "JsonFile.h"
+#include "LucianActionTable.h"
 #include "MathUtil.h"
 #include "ResourceManager.h"
 
 namespace
 {
     using State = LucianAnimationState;
-    constexpr const char* kStateNames[] =
-    {
-        "Idle", "CombatIdle", "Walk", "Jog", "Run", "RunTurn180", "DashForward", "DashBackward",
-        "AttackA", "AttackARecovery", "AttackB", "AttackBRecovery", "AttackC", "JumpStart", "AirIdle", "Land",
-        "HeavyAttack", "AirHeavyAttack",
-    };
-    static_assert(std::size(kStateNames) == static_cast<std::size_t>(State::Count));
+    // 状態名は動画の表（LucianActionTable::kAnimations）から引く。
+    using LucianActionTable::kAnimations;
     // 3 で時刻の鍵名を単位つき（exitClipRatio／targetStartClipRatio）にした。
     constexpr int kFormatVersion = 3;
 
@@ -30,8 +26,8 @@ namespace
     {
         std::string name;
         JsonData::Read(object, key, name, context);
-        for (std::size_t index = 0; index < std::size(kStateNames); ++index)
-            if (name == kStateNames[index])
+        for (std::size_t index = 0; index < std::size(kAnimations); ++index)
+            if (name == kAnimations[index].Name)
             {
                 return static_cast<State>(index);
             }
@@ -104,7 +100,7 @@ bool LucianAnimationTransitions::IsValid(const AnimationTransitionSettings& sett
 const char* LucianAnimationTransitions::GetStateName(State state)
 {
     const std::size_t index = static_cast<std::size_t>(state);
-    return (index < std::size(kStateNames)) ? kStateNames[index] : "Unknown";
+    return (index < std::size(kAnimations)) ? kAnimations[index].Name : "Unknown";
 }
 
 std::optional<AnimationTransitionSettings> LucianAnimationTransitions::Find(State from, State to) const
@@ -115,8 +111,8 @@ std::optional<AnimationTransitionSettings> LucianAnimationTransitions::Find(Stat
 
 bool LucianAnimationTransitions::Set(State from, State to, const AnimationTransitionSettings& settings)
 {
-    if (static_cast<std::size_t>(from) >= std::size(kStateNames) ||
-        static_cast<std::size_t>(to) >= std::size(kStateNames) || from == to || !IsValid(settings)) return false;
+    if (static_cast<std::size_t>(from) >= std::size(kAnimations) ||
+        static_cast<std::size_t>(to) >= std::size(kAnimations) || from == to || !IsValid(settings)) return false;
     m_Overrides[{from, to}] = settings;
     return true;
 }

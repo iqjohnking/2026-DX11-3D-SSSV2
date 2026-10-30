@@ -2,46 +2,21 @@
 
 #include "LucianCharacter.h"
 
-#include <cmath>
-
-bool LucianActionController::IsAttackBAllowed() const
+// B の揮刀と収刀。開始条件・C への連段・取消・回転派生は lucian.json の AttackB.transitions が決める。
+// 揮刀: 段階の終わりで収刀段階へ進む（押し続けの回転派生は、規則が先に試す）。
+// 収刀: 通常移動は収刀の末尾（moveCancelTailSeconds）から許可する。
+void LucianActionController::UpdateAttackB(const Input& input)
 {
-    return m_State == State::AttackA && IsAttackComboReady();
-}
-
-void LucianActionController::EnterAttackB(const DirectX::SimpleMath::Vector3& direction)
-{
-    using namespace DirectX::SimpleMath;
-    const bool isDirectionPresent = direction.LengthSquared() > 1.0e-6f;
-    m_AttackMoveDirection = isDirectionPresent ? direction :
-        Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(m_ActionStartYaw));
-    m_Character.SetMode(LucianCharacter::Mode::Combat);
-    m_Character.m_Sword.Attack();
-    // B からは接続入力の方向へ、TurnSeconds を使って旋回する。
-    if (isDirectionPresent)
+    if (!IsInRecovery())
     {
-        m_AttackTurnStartYaw = m_Character.GetTransform().GetRotation().y;
-        m_AttackTurnTargetYaw = m_AttackTurnStartYaw + std::remainder(
-            std::atan2(-direction.x, -direction.z) - m_AttackTurnStartYaw,
-            DirectX::XM_2PI);
-        m_AttackTurnProgress = 0.0f;
+        if (IsPhaseFinished())
+        {
+            EnterPhase(1);
+        }
+        return;
     }
-}
-
-// B の揮刀: C 接続は B の ComboGate を使う。入力なしなら同じ動作の収刀段階へ進む。
-void LucianActionController::UpdateAttackB()
-{
-    if (IsPhaseFinished())
-    {
-        EnterRecoveryPhase();
-    }
-}
-
-// B の収刀段階: 閃避とジャンプは全区間、通常移動だけ末尾で許可する。
-void LucianActionController::UpdateAttackBRecovery(const Input& input)
-{
     const bool isFinished = GetActionElapsedSeconds() >= GetActionDurationSeconds();
-    const bool isMoveCancel = !IsMovementLocked() && input.Direction.LengthSquared() > 1.0e-6f;
+    const bool isMoveCancel = !IsMovementLocked() && IsDirectionPresent(input.Direction);
     if (isFinished || isMoveCancel)
     {
         FinishAction();

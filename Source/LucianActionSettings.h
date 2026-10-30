@@ -13,8 +13,9 @@ enum class LucianActionState
 {
     Locomotion, CombatIdle, RunTurn180, DashForward, DashBackward,
     AttackA, AttackB, AttackC,
-    HeavyAttack, AirHeavyAttack, JumpStart, Airborne, Landing, DoubleJump,
+    HeavyAttack, AirHeavyAttack, AirAttack, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     PodGrab, PodHold, PodRelease, SelfDestruct, Dead,
+    Count,
 };
 
 // 段階の終了条件。Input／Grounded／TimeAndHold／Hold は全体の長さが未確定なので、動作全体の進度を持たない。
@@ -38,6 +39,8 @@ struct LucianActionPhaseSettings
     float MoveEndNormalizedTime = 1.0f;
     float RiseHeight = 0.0f;
     float FallSpeed = 0.0f;
+    // 段階の間に水平に回る回数。整数なら開始時の向きへ戻る。0 は回らない。
+    float SpinTurns = 0.0f;
     LucianPlaybackSettings Playback;
 };
 
@@ -57,15 +60,36 @@ struct LucianActionEventDefinition
     DirectX::SimpleMath::Vector3 Offset{};
 };
 
-// 取消先は前方・後方回避と接地ジャンプ。動作の CancelWindows が空なら取消不可。
-// Phase がなければ動作全体の進度、指定時はその段階の進度を使う。
-struct LucianActionCancelWindowSettings
+// 接続規則が有効な時間の範囲。Phase がなければ動作全体の進度、指定時はその段階の進度（0～1）を使う。
+struct LucianActionWindowSettings
 {
     bool IsValid(const std::vector<LucianActionPhaseSettings>& phases) const;
-    std::vector<LucianActionState> Targets;
+    bool IsWholeAction() const { return !Phase && StartProgress == 0.0f && EndProgress == 1.0f; }
     std::optional<LucianPhase> Phase;
     float StartProgress = 0.0f;
     float EndProgress = 1.0f;
+};
+
+// 接続規則の入力。Pressed は押した瞬間、Held は押し続けている間、Move は移動入力がある間（歩き指定を除く）。
+enum class LucianTransitionInput { AttackPressed, AttackHeld, HeavyAttackPressed, JumpPressed, JumpHeld, DashPressed, Move };
+
+// 「この時間の範囲で、この入力があり、条件を満たせば Target へ移る」という一行。
+// 規則の一覧は上から順に試し、最初に始まった（または先行入力として保存した）規則で終える。上の行ほど優先。
+// 移った先の動作が自身で持つ条件（二段ジャンプの残り回数など）は、その動作の CanStart が確かめる。
+struct LucianTransitionRule
+{
+    // phases は規則を持つ動作の段階。通常状態の規則（FreeTransitions）は nullptr で、時間の範囲を持たない。
+    bool IsValid(const std::vector<LucianActionPhaseSettings>* phases) const;
+    LucianTransitionInput Input = LucianTransitionInput::AttackPressed;
+    LucianActionState Target = LucianActionState::Count;
+    LucianActionWindowSettings Window;
+    // 条件。未指定は問わない。
+    std::optional<bool> IsGrounded;
+    std::optional<bool> HasDirection;
+    // 範囲が開く前に押した入力を覚えておく秒数。0 は覚えない。Pressed の入力だけが使う。
+    float BufferSeconds = 0.0f;
+    // 規則が有効な間に、押し続けていなければならない秒数。Held の入力だけが使う。
+    float HoldSeconds = 0.0f;
 };
 
 // Hold 段階を放したときの攻撃。MinSeconds 以上押し続けた最後の段階を使い、どれにも届かなければ動作の Attack を使う。
@@ -76,11 +100,10 @@ struct LucianChargeLevelSettings
 };
 
 // 一動作の完全な設定。調整値は assets/settings/lucian.json の actionDefaults と各動作の差分に置く。
-// 速度・距離はワールド単位、時間は秒、NormalizedTime と ComboGate は再生率 0～1。
+// 速度・距離はワールド単位、時間は秒、NormalizedTime は再生率 0～1。
 struct LucianActionSettings
 {
-    // Actor の局所座標の攻撃判定。前進窓とは独立。
-    DirectX::SimpleMath::Vector3 AttackHitboxCenter{};
+    // 攻撃判定は剣身に沿ったカプセル。これはその太さ（ワールド単位）。前進窓とは独立。
     float AttackHitboxRadius = 0.0f;
     AttackSettings Attack; // ダメージ・方向規則・被弾反応。判定の有効期間とは独立。
 
@@ -98,17 +121,14 @@ struct LucianActionSettings
     float DirectionMemorySeconds = 0.0f;
     float DirectionDot = 0.0f;
     float TurnSeconds = 0.0f;
-    float ComboInputLeadSeconds = 0.0f;
-    float ComboGate = 1.0f;
-    // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプの初速。他の動作では使わない。
+    // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプ、AirAttack は開始時の小さな跳ね上がりの初速。他の動作では使わない。
     float JumpVelocity = 0.0f;
-    // 秒数で失効する先行入力。0 は無効。攻撃は ComboInputLeadSeconds を使う。
-    float InputBufferSeconds = 0.0f;
     // 音・粒子・攻撃判定の予定。各イベントが時間基準を明示する。
     std::vector<LucianActionEventDefinition> Events;
     std::vector<LucianActionPhaseSettings> Phases;
-    // 受付・先行入力・操作提示は同じ取消窓を参照する。
-    std::vector<LucianActionCancelWindowSettings> CancelWindows;
+    // この動作の最中に、どの入力でどの動作へ移れるか。自身で終わりを決める動作（排他動作）だけが持つ。
+    // 連段・取消・長押しの派生はすべてここに書き、受付・先行入力・操作提示が同じ規則を読む。
+    std::vector<LucianTransitionRule> Transitions;
     // Hold 段階を持つ動作だけが使う。MinSeconds の昇順。
     std::vector<LucianChargeLevelSettings> ChargeLevels;
     const LucianActionPhaseSettings* FindPhase(LucianPhase name) const
@@ -143,51 +163,24 @@ struct LucianActionSettingsSet
     LucianActionSettings DoubleJump;
     LucianActionSettings AirHeavyAttack;
     LucianActionSettings HeavyAttack;
+    // 空中の軽攻撃。小さく跳ね上がり、固定姿勢のまま水平に回る。ジャンプ回数には数えない。
+    LucianActionSettings AirAttack;
+    // 地上の連段で軽攻撃を押し続けたときの派生。空中攻撃の姿勢で回りながら、開始時の方向へ直進する。
+    LucianActionSettings SpinAttack;
+    // 空中で跳躍を押し続けたときに子機を左手で掴み、ゆっくり降りる。
+    LucianActionSettings PodHold;
 
-    // 全動作を順に調べる用途（資源の事前読み込みなど）に使う。
-    std::array<const LucianActionSettings*, 17> GetAllActions() const
-    {
-        return {&Idle, &CombatIdle, &Walk, &Jog, &Run, &RunTurn180, &DashForward, &DashBackward, &AttackA, &AttackB,
-            &AttackC, &JumpStart, &AirIdle, &Land, &DoubleJump, &AirHeavyAttack, &HeavyAttack};
-    }
+    // 通常状態（待機・移動・空中・着地など、排他動作でない状態）から始められる動作の規則。
+    std::vector<LucianTransitionRule> FreeTransitions;
 
-    // 汎用設定を持たない状態は nullptr。呼び出し側で確認する。
-    const LucianActionSettings* Find(LucianActionState state) const
-    {
-        switch (state)
-        {
-        case LucianActionState::Locomotion: return &Idle;
-        case LucianActionState::CombatIdle: return &CombatIdle;
-        case LucianActionState::RunTurn180: return &RunTurn180;
-        case LucianActionState::DashForward: return &DashForward;
-        case LucianActionState::DashBackward: return &DashBackward;
-        case LucianActionState::AttackA: return &AttackA;
-        case LucianActionState::AttackB: return &AttackB;
-        case LucianActionState::AttackC: return &AttackC;
-        case LucianActionState::HeavyAttack: return &HeavyAttack;
-        case LucianActionState::AirHeavyAttack: return &AirHeavyAttack;
-        case LucianActionState::JumpStart: return &JumpStart;
-        case LucianActionState::DoubleJump: return &DoubleJump;
-        case LucianActionState::Airborne: return &AirIdle;
-        case LucianActionState::Landing: return &Land;
-        default: return nullptr;
-        }
-    }
+    // 全動作を順に調べる用途（資源の事前読み込み・検証など）に使う。順序と対象は LucianActionTable::kActions。
+    std::vector<const LucianActionSettings*> GetAllActions() const;
+
+    // 状態が使う動作設定。汎用設定を持たない状態は nullptr。呼び出し側で確認する。対応は LucianActionTable::kStates。
+    const LucianActionSettings* Find(LucianActionState state) const;
 
     // プレビュー用の初期再生方法。同じ素材を使う後続段階は動作側が開始時に適用する。
-    const LucianActionPhaseSettings* FindAnimationPhase(LucianAnimationState animation) const
-    {
-        const LucianActionSettings* actions[] = {&Idle, &CombatIdle, &Walk, &Jog, &Run, &RunTurn180,
-            &DashForward, &DashBackward, &AttackA, &AttackB, &AttackC, &JumpStart, &AirIdle, &Land,
-            &HeavyAttack, &AirHeavyAttack};
-        for (const LucianActionSettings* action : actions)
-            for (const LucianActionPhaseSettings& phase : action->Phases)
-                if (phase.Animation == animation)
-                {
-                    return &phase;
-                }
-        return nullptr;
-    }
+    const LucianActionPhaseSettings* FindAnimationPhase(LucianAnimationState animation) const;
     const LucianPlaybackSettings* FindPlayback(LucianAnimationState animation) const
     {
         const LucianActionPhaseSettings* phase = FindAnimationPhase(animation);

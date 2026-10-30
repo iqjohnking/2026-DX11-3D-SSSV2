@@ -6,6 +6,13 @@
 #include "ResourceManager.h"
 #include "Transform.h"
 #include "LucianActionSettings.h"
+#include "LucianActionTable.h"
+
+const LucianAnimationDefinition* LucianAnimationDefinitionSet::Find(LucianAnimationState state) const
+{
+    if (static_cast<std::size_t>(state) >= std::size(LucianActionTable::kAnimations)) return nullptr;
+    return &(this->*LucianActionTable::GetAnimation(state).Definition);
+}
 
 bool LucianAnimationDefinition::IsValid() const
 {

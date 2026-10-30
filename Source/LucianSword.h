@@ -10,7 +10,7 @@
 class Skeleton;
 class StaticModel;
 class Shader;
-struct CollisionBoundingSphere;
+struct BoundingCapsule;
 struct AlphaDitherParams;
 
 // 握持と背中収納の取り付け値。位置は各ノード基準、角度は度。調整値は assets/settings/lucian.json に置く。
@@ -39,11 +39,12 @@ public:
         float deltaTime);
     void Attack();
     void BeginFrame() { m_IsAttackWindowPassedThisFrame = m_IsAttackHitboxEnabled; }
-    void EnableAttackHitbox(const DirectX::SimpleMath::Vector3& localCenter, float radius);
+    // 判定は剣身に沿ったカプセル。radius は動作ごとの太さ（ワールド単位）。
+    void EnableAttackHitbox(float radius);
     void EndAttackHitboxWindow() { m_IsAttackHitboxEnabled = false; }
     void DisableAttackHitbox() { m_IsAttackHitboxEnabled = m_IsAttackWindowPassedThisFrame = false; }
     // 有効な攻撃フレームだけ true を返す。false の時は出力を変更しない。
-    bool TryGetAttackCollider(CollisionBoundingSphere& outSphere) const;
+    bool TryGetAttackCollider(BoundingCapsule& outCapsule) const;
     void Draw(const AlphaDitherParams& alphaDither);
     void DrawShadow();
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
@@ -63,7 +64,9 @@ private:
     bool m_IsAttackHitboxEnabled = false;
     // 一フレームで On と Off を通過した窓も、そのフレームの衝突判定へ渡す。
     bool m_IsAttackWindowPassedThisFrame = false;
-    DirectX::SimpleMath::Vector3 m_AttackHitboxLocalCenter{};
+    // 剣身の両端（剣モデルの座標）。モデルを囲む箱の最も長い軸に沿って、柄頭から切っ先まで。
+    DirectX::SimpleMath::Vector3 m_BladeLocalStart{};
+    DirectX::SimpleMath::Vector3 m_BladeLocalEnd{};
     float m_AttackHitboxRadius = 0.0f;
     DirectX::SimpleMath::Matrix m_CharacterWorld = DirectX::SimpleMath::Matrix::Identity;
 };

@@ -160,6 +160,8 @@ private:
     // 描画効果は assets/settings/rendering.json から適用する。
     bool m_IsFaceSDFEnabled = false;
     int m_HeadNodeIndex = -1;
+    // 空中で子機を掴む手。
+    int m_LeftHandNodeIndex = -1;
     AlphaDitherParams m_AlphaDitherParams{};
     LucianAnimationController m_Animation;
     SkinningPalette m_SkinningPalette;

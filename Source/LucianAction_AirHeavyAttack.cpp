@@ -3,11 +3,6 @@
 #include <algorithm>
 #include "LucianCharacter.h"
 
-bool LucianActionController::IsAirHeavyAttackAllowed() const
-{
-    return !IsExclusive(m_State) && !m_Character.GetMovement().IsGrounded();
-}
-
 void LucianActionController::ApplyAirHeavyAttackMovement(const StageCollisionData& collision, float deltaTime)
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
@@ -29,21 +24,10 @@ void LucianActionController::ApplyAirHeavyAttackMovement(const StageCollisionDat
     }
     m_Character.GetMovement().Update(m_Character.GetTransform(), collision, DirectX::SimpleMath::Vector3::Zero,
         false, deltaTime, std::nullopt, true, false, verticalVelocity);
-    if (m_Character.GetMovement().IsGrounded())
-    {
-        m_HasUsedDoubleJump = false;
-    }
 }
 
-// 着地後は移動入力に関係なく戦闘待機へ移る。先行表示もこの終了先を使う。
-LucianAnimationState LucianActionController::GetAirHeavyAttackExitAnimation() const
+void LucianActionController::UpdateAirHeavyAttack()
 {
-    return LucianAnimationState::CombatIdle;
-}
-
-void LucianActionController::UpdateAirHeavyAttack(float deltaTime)
-{
-    (void)deltaTime;
     // 接地は時刻に優先する。上昇中に地面へ当たった場合も判定を閉じる。
     if (m_Character.GetMovement().IsGrounded() && m_Phase != LucianPhase::Landing)
     {
@@ -65,8 +49,9 @@ void LucianActionController::UpdateAirHeavyAttack(float deltaTime)
     }
     else if (m_Phase == LucianPhase::Landing)
     {
-        // 混合方法は AirHeavyAttack → 終了先の転場設定に従う。
-        if (m_Character.m_Animation.TransitionTo(GetAirHeavyAttackExitAnimation()))
+        // 着地後は移動入力に関係なく戦闘待機へ移る（先行表示も UpdateEarlyTransition で同じ終了先を使う）。
+        // 混合方法は AirHeavyAttack → CombatIdle の転場設定に従う。
+        if (m_Character.m_Animation.TransitionTo(LucianAnimationState::CombatIdle))
         {
             FinishAction();
             m_State = State::CombatIdle;

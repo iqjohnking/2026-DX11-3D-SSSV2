@@ -2,16 +2,9 @@
 
 #include "LucianCharacter.h"
 
-using State = LucianActionController::State;
-using Animation = LucianAnimationState;
-using Mode = LucianCharacter::Mode;
 using Vector3 = DirectX::SimpleMath::Vector3;
 using Matrix = DirectX::SimpleMath::Matrix;
 
-namespace
-{
-    bool IsDirectionPresent(const Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
-}
 bool LucianActionController::CanStartRunTurn(const Vector3& direction) const
 {
     Vector3 horizontal = direction;

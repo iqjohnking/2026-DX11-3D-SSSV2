@@ -103,12 +103,14 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     m_Model = std::move(model);
     m_Shader = std::move(shader);
     m_IsTransformInitialized = false;
+    m_IsHeld = false;
     return true;
 }
 
 void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, float deltaTime,
     const Vector3* aimPosition)
 {
+    m_IsHeld = false;
     m_OrbitDirection2D = Vector3::Zero;
     const Vector3 target = characterPosition +
         Vector3::TransformNormal(m_Settings.Offset, Matrix::CreateRotationY(characterYaw));
@@ -120,9 +122,32 @@ Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
     return characterPosition + Vector3::Up * m_Settings.OrbitHeight2D;
 }
 
+void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, float deltaTime, const Vector3* aimPosition)
+{
+    m_OrbitDirection2D = Vector3::Zero;
+    const Vector3 target = handPosition + Vector3::TransformNormal(m_Settings.HandOffset, Matrix::CreateRotationY(characterYaw));
+    Vector3 position = m_IsTransformInitialized ? m_Transform.GetPosition() : target;
+    if (!m_IsHeld)
+    {
+        // 手は動画で動き続けるため、毎フレーム現在の手の位置へ向かう。
+        const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
+        const Vector3 toTarget = target - position;
+        const float distance = toTarget.Length();
+        const float step = m_Settings.GrabSpeed * safeDeltaTime;
+        position = (distance <= step || distance <= 1.0e-6f) ? target : position + toTarget * (step / distance);
+        m_IsHeld = Vector3::Distance(position, target) <= m_Settings.GrabDistance;
+    }
+    if (m_IsHeld)
+    {
+        position = target;
+    }
+    UpdatePose(position, characterYaw, deltaTime, aimPosition, false);
+}
+
 void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& direction,
     const Vector3& planeNormal, float deltaTime, const Vector3& aimPosition)
 {
+    m_IsHeld = false;
     Vector3 desired = direction - planeNormal * direction.Dot(planeNormal);
     if (desired.LengthSquared() <= 1.0e-6f) return;
     desired.Normalize();

@@ -8,11 +8,25 @@ using State = LucianActionController::State;
 using Animation = LucianAnimationState;
 using Mode = LucianCharacter::Mode;
 using Vector3 = DirectX::SimpleMath::Vector3;
-using Matrix = DirectX::SimpleMath::Matrix;
 
 namespace
 {
-    bool IsDirectionPresent(const Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
+    // 通常移動の速さを目標へ近づける。停止・低速からは歩法の StartSpeed で踏み出し、Acceleration で目標まで上げる。
+    // 目標より速いとき（Run から Walk へ、閃避の直後など）は Deceleration で下げる。0 はどちらも即座に目標へ。
+    float StepLocomotionSpeed(float current, float target, const LucianActionSettings& gait, float deltaTime)
+    {
+        if (current < target)
+        {
+            current = std::max(current, std::min(gait.StartSpeed, target));
+            return (gait.Acceleration > 0.0f) ? std::min(current + gait.Acceleration * deltaTime, target) : target;
+        }
+        return (gait.Deceleration > 0.0f) ? std::max(current - gait.Deceleration * deltaTime, target) : target;
+    }
+
+    float GetHorizontalSpeed(const Vector3& velocity)
+    {
+        return Vector3(velocity.x, 0.0f, velocity.z).Length();
+    }
 }
 
 void LucianActionController::ApplyMovement(
@@ -21,13 +35,29 @@ void LucianActionController::ApplyMovement(
     const MovementInput& locomotionInput,
     float attackMoveSpeed)
 {
-    using namespace DirectX::SimpleMath;
     CharacterMovementComponent& movement = m_Character.GetMovement();
-    if (m_State == State::AirHeavyAttack)
+    // 空中動作は自身の移動だけを行う。通常移動の旋回・レール補正・ジャンプ先行入力は適用しない。
+    if (IsAirAction(m_State))
     {
-        // 空中版には C の水平前進やレール補正を適用しない。
-        UpdateAttackVelocity(0.0f, deltaTime);
-        ApplyAirHeavyAttackMovement(stageCollision, deltaTime);
+        if (m_State == State::AirHeavyAttack)
+        {
+            // 空中版には C の水平前進やレール補正を適用しない。
+            UpdateAttackVelocity(0.0f, deltaTime);
+            ApplyAirHeavyAttackMovement(stageCollision, deltaTime);
+        }
+        else if (m_State == State::AirAttack)
+        {
+            ApplyAirAttackMovement(stageCollision, deltaTime);
+        }
+        else
+        {
+            ApplyPodHoldMovement(stageCollision, locomotionInput, deltaTime);
+        }
+        if (movement.IsGrounded())
+        {
+            m_HasUsedDoubleJump = false;
+        }
+        m_LocomotionSpeed = GetHorizontalSpeed(movement.GetVelocity());
         return;
     }
     const LucianActionSettings& groundSpeed = locomotionInput.IsWalkRequested ? m_Character.m_ActionSettings.Walk :
@@ -35,7 +65,7 @@ void LucianActionController::ApplyMovement(
     const AreaMovementMode areaMode = movement.GetAreaMovementSettings().Mode;
     const bool isAxisConstrained = areaMode == AreaMovementMode::SideAxis || areaMode == AreaMovementMode::Rail;
     bool isRailAlignRequested = false;
-    // 通常移動は V1 の固定速度と曲線旋回。空中には既存の速度上限を適用する。
+    // 通常移動は歩法ごとの踏み出し・加減速と、V1 の曲線旋回。空中には既存の速度上限を適用する。
     const bool isAirSpeedUsed = !movement.IsGrounded() || locomotionInput.IsJumpRequested;
     const float speed = isAirSpeedUsed ? std::min(groundSpeed.MaxSpeed, m_Character.m_ActionSettings.AirIdle.MaxSpeed) :
         groundSpeed.MaxSpeed;
@@ -45,6 +75,7 @@ void LucianActionController::ApplyMovement(
     bool canFallOffLedge = phase && phase->IsLedgeFallAllowed;
     // 動作は水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
     Vector3 velocity = Vector3::Zero;
+    bool isLocomotionVelocity = false;
     if (m_State == State::RunTurn180)
     {
         velocity = UpdateRunTurnVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
@@ -52,6 +83,10 @@ void LucianActionController::ApplyMovement(
     else if (IsDash(m_State))
     {
         velocity = UpdateDashVelocity(deltaTime);
+    }
+    else if (m_State == State::SpinAttack)
+    {
+        velocity = UpdateSpinAttackVelocity();
     }
     else if (IsInAttackSwing())
     {
@@ -99,12 +134,28 @@ void LucianActionController::ApplyMovement(
             const float remainingYaw = std::remainder(targetYaw - rotation.y, DirectX::XM_2PI);
             speedScale = std::max(std::cos(remainingYaw), 0.0f);
         }
-        velocity = direction * speed * speedScale;
+        isLocomotionVelocity = true;
+        m_LocomotionSpeed = StepLocomotionSpeed(m_LocomotionSpeed, speed, groundSpeed, deltaTime);
+        m_LocomotionDeceleration = groundSpeed.Deceleration;
+        m_LocomotionDirection = direction;
+        velocity = direction * m_LocomotionSpeed * speedScale;
         m_PreviousMoveDirection = direction;
     }
     else
     {
         m_PreviousMoveDirection = Vector3::Zero;
+        // 動作のない通常状態で入力を放したときだけ、最後の歩法の Deceleration で滑って止まる。0 は即座に止まる。
+        if (!IsExclusive(m_State) && m_LocomotionDeceleration > 0.0f)
+        {
+            isLocomotionVelocity = true;
+            m_LocomotionSpeed = std::max(m_LocomotionSpeed - m_LocomotionDeceleration * deltaTime, 0.0f);
+            velocity = m_LocomotionDirection * m_LocomotionSpeed;
+        }
+    }
+    if (!isLocomotionVelocity)
+    {
+        // 動作・停止の速さを引き継ぐ。通常移動へ戻ったときは、この速さから加減速する。
+        m_LocomotionSpeed = GetHorizontalSpeed(velocity);
     }
     movement.Update(
         m_Character.GetTransform(),
@@ -120,21 +171,11 @@ void LucianActionController::ApplyMovement(
     {
         m_HasUsedDoubleJump = false;
     }
+    // 着地前に押した跳躍の先行入力は、着地した更新の終了判定（TryConsumeBufferedAction）で始まる。
     if (movement.HasJumpedThisFrame())
     {
         m_BufferedAction.reset();
     }
-    else if (m_BufferedAction && m_BufferedAction->Target == State::JumpStart &&
-        !IsExclusive(m_State) && CanStartGroundJump())
-    {
-        // 着地したフレームで初速だけ適用する。deltaTime を二度進めない。
-        movement.Update(m_Character.GetTransform(), stageCollision, movement.GetVelocity(), true, 0.0f);
-        if (movement.HasJumpedThisFrame())
-        {
-            m_BufferedAction.reset();
-        }
-    }
-
 }
 
 bool LucianActionController::UpdateLocomotionState(float deltaTime, const MovementInput& locomotionInput)
@@ -146,8 +187,19 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         m_CombatIdleSeconds = 0.0f;
         if (m_State == State::AirHeavyAttack)
         {
-            UpdateAirHeavyAttack(deltaTime);
+            UpdateAirHeavyAttack();
             return false;
+        }
+        else if (m_State == State::AirAttack)
+        {
+            if (!movement.IsGrounded()) return false;
+            LandAirAttack(locomotionInput.Direction);
+        }
+        else if (m_State == State::PodHold)
+        {
+            // 接地したら子機を放し、この更新で着地へ移る。
+            if (!movement.IsGrounded()) return false;
+            FinishAction();
         }
         else
         {
@@ -155,7 +207,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
             FinishAction();
         }
     }
-    // 空中ジャンプも DidJumpThisFrame を立てる。二段ジャンプは TryStart で開始済みなので、地上ジャンプとして再開しない。
+    // 空中ジャンプも DidJumpThisFrame を立てる。二段ジャンプは BeginAction で開始済みなので、地上ジャンプとして再開しない。
     const bool isGroundJumpStarted = movement.HasJumpedThisFrame() && !movement.HasDoubleJumpedThisFrame();
     const Animation current = m_Character.m_Animation.GetState();
     const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
@@ -222,7 +274,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     }
     // 動作終了時の切替では今回の移動方向がまだない。閃避から引き継いだ走行方向を保持する。
     if (next == Animation::Run && locomotionInput.IsMoving && movement.IsGrounded() &&
-        m_PreviousMoveDirection.LengthSquared() > 1.0e-6f)
+        IsDirectionPresent(m_PreviousMoveDirection))
     {
         m_PreviousRunDirection = m_PreviousMoveDirection;
         m_PreviousRunDirection.Normalize();

@@ -451,6 +451,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\LucianActionController.h" />
     <ClCompile Include="Source\LucianActionController.cpp" />
     <ClInclude Include="Source\LucianActionSettings.h" />
+    <ClInclude Include="Source\LucianActionTable.h" />
     <ClCompile Include="Source\LucianCharacter.cpp" />
     <ClCompile Include="Source\LucianDataLoader.cpp" />
     <ClCompile Include="Source\SkirtCloth.cpp" />
@@ -700,11 +701,14 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\LucianAction_AttackC.cpp" />
     <ClCompile Include="Source\LucianAction_HeavyAttack.cpp" />
     <ClCompile Include="Source\LucianAction_AirHeavyAttack.cpp" />
+    <ClCompile Include="Source\LucianAction_AirAttack.cpp" />
+    <ClCompile Include="Source\LucianAction_PodHold.cpp" />
     <ClCompile Include="Source\LucianAction_AnimationEvents.cpp" />
     <ClCompile Include="Source\LucianAction_Dash.cpp" />
     <ClCompile Include="Source\LucianAction_RunTurn.cpp" />
     <ClCompile Include="Source\LucianAction_Locomotion.cpp" />
-    <ClCompile Include="Source\LucianAction_AttackMovement.cpp" />
+    <ClCompile Include="Source\LucianAction_AttackCommon.cpp" />
+    <ClCompile Include="Source\LucianAction_SpinAttack.cpp" />
     <ClInclude Include="Source\AnimationPlaybackEvent.h" />
     <ClInclude Include="Source\LucianAnimationDefinition.h" />
   </ItemGroup>

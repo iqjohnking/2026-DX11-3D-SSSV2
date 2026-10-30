@@ -1,55 +1,78 @@
 ﻿#include "LucianActionController.h"
 
+#include <optional>
 #include "InputActions.h"
 #include "LucianCharacter.h"
 
-void LucianActionController::GetActionHints(const Input& input, std::vector<ActionHint>& outHints) const
+namespace
 {
-    std::vector<ActionHint>& hints = outHints;
-    hints.clear();
-    if (!CanHandleActionInput(input.Direction)) return;
+    using State = LucianActionController::State;
 
-    // 実際の攻撃要求と同じ入口で、連段先・受付時刻・入力枠を確認する。
-    // 再入力で方向と期限を更新できるため、保存中の動作も案内する。
-    const std::optional<State> attack = GetAttackInputTarget(input.Direction);
-    if (attack)
+    // 規則の移り先を、画面に出す操作提示へ対応させる。提示しない動作は nullopt。
+    // 地上の跳躍は、空中では着地までの先行入力になるだけなので提示しない。
+    std::optional<ActionHintId> GetHintId(State target, bool isGrounded)
     {
-        switch (*attack)
+        switch (target)
         {
-        case State::AttackA: hints.push_back({ActionHintId::AttackA, InputAction::LightAttack}); break;
-        case State::AttackB: hints.push_back({ActionHintId::AttackB, InputAction::LightAttack}); break;
-        case State::AttackC: hints.push_back({ActionHintId::AttackC, InputAction::LightAttack}); break;
-        default: break;
+        case State::AttackA: return ActionHintId::AttackA;
+        case State::AttackB: return ActionHintId::AttackB;
+        case State::AttackC: return ActionHintId::AttackC;
+        case State::AirAttack: return ActionHintId::AirAttack;
+        case State::HeavyAttack: return ActionHintId::HeavyAttack;
+        case State::AirHeavyAttack: return ActionHintId::AirHeavyAttack;
+        case State::JumpStart: return isGrounded ? std::optional<ActionHintId>(ActionHintId::Jump) : std::nullopt;
+        case State::DoubleJump: return ActionHintId::DoubleJump;
+        case State::DashForward:
+        case State::DashBackward: return ActionHintId::Dodge;
+        default: return std::nullopt;
         }
     }
+}
 
-    if (CanStartAction(State::HeavyAttack, input.Direction))
+// 押すと何が起きるかを、実際の入力処理と同じ規則・同じ順で調べて提示する。入力・時間・回数は消費しない。
+// 入力ごとに、今すぐ始められるか先行入力として受け付けられる最初の規則だけを使う。
+void LucianActionController::GetActionHints(const Input& input, std::vector<ActionHint>& outHints) const
+{
+    outHints.clear();
+    if (!CanHandleActionInput(input.Direction)) return;
+    const bool isGrounded = m_Character.GetMovement().IsGrounded();
+    constexpr std::pair<LucianTransitionInput, InputAction> kHintInputs[] =
     {
-        hints.push_back({ActionHintId::HeavyAttack, InputAction::HeavyAttack});
-    }
-    else if (CanStartAction(State::AirHeavyAttack, input.Direction))
+        {LucianTransitionInput::AttackPressed, InputAction::LightAttack},
+        {LucianTransitionInput::HeavyAttackPressed, InputAction::HeavyAttack},
+        {LucianTransitionInput::JumpPressed, InputAction::Jump},
+        {LucianTransitionInput::DashPressed, InputAction::Dash},
+    };
+    for (const auto& [transitionInput, button] : kHintInputs)
     {
-        hints.push_back({ActionHintId::AirHeavyAttack, InputAction::HeavyAttack});
-    }
-
-    if (CanOfferInput(State::JumpStart, input.Direction) && m_Character.GetMovement().IsGrounded())
-    {
-        hints.push_back({ActionHintId::Jump, InputAction::Jump});
-    }
-    else if (CanStartAction(State::DoubleJump, input.Direction))
-    {
-        hints.push_back({ActionHintId::DoubleJump, InputAction::Jump});
-    }
-
-    const State dodge = (input.Direction.LengthSquared() > 1.0e-6f) ? State::DashForward : State::DashBackward;
-    if (CanOfferInput(dodge, input.Direction))
-    {
-        hints.push_back({ActionHintId::Dodge, InputAction::Dash});
+        for (const LucianTransitionRule& rule : GetCurrentTransitions())
+        {
+            if (rule.Input != transitionInput || !AreTransitionConditionsMet(rule, input.Direction))
+            {
+                continue;
+            }
+            const std::optional<float> delay = GetTransitionDelaySeconds(rule);
+            if (!delay)
+            {
+                continue;
+            }
+            const bool canStart = *delay <= 1.0e-6f && CanStartAction(rule.Target, input.Direction);
+            const bool canBuffer = rule.BufferSeconds > 0.0f && *delay <= rule.BufferSeconds + 1.0e-6f;
+            if (!canStart && !canBuffer)
+            {
+                continue;
+            }
+            if (const std::optional<ActionHintId> hint = GetHintId(rule.Target, isGrounded))
+            {
+                outHints.push_back({*hint, button});
+            }
+            break;
+        }
     }
 
     // 別の動作が予約済みなら、自然終了からの Run 接続は案内しない。
     if (!m_BufferedAction && CanContinueDashAsRun(input))
     {
-        hints.push_back({ActionHintId::ContinueRun, InputAction::Move, true});
+        outHints.push_back({ActionHintId::ContinueRun, InputAction::Move, true});
     }
 }

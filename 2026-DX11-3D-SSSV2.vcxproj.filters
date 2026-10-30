@@ -912,6 +912,9 @@
     <ClInclude Include="Source\LucianActionSettings.h">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClInclude>
+    <ClInclude Include="Source\LucianActionTable.h">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClInclude>
     <ClCompile Include="Source\LucianCharacter.cpp">
       <Filter>Source\Object\Character\Lucian</Filter>
     </ClCompile>
@@ -1364,6 +1367,12 @@
     <ClCompile Include="Source\LucianAction_AirHeavyAttack.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
+    <ClCompile Include="Source\LucianAction_AirAttack.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\LucianAction_PodHold.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
     <ClCompile Include="Source\LucianAction_AnimationEvents.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
@@ -1376,7 +1385,10 @@
     <ClCompile Include="Source\LucianAction_Locomotion.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
-    <ClCompile Include="Source\LucianAction_AttackMovement.cpp">
+    <ClCompile Include="Source\LucianAction_AttackCommon.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\LucianAction_SpinAttack.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
     <ClInclude Include="Source\AnimationPlaybackEvent.h">

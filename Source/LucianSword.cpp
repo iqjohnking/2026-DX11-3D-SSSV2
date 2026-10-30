@@ -54,6 +54,23 @@ bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings
     if (!model) return false;
     std::shared_ptr<const Shader> shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
     if (!shader) return false;
+    // 剣身の向きはモデルの最も長い軸とみなす。値は素材から求め、調整値として持たない。
+    const Vector3& size = model->GetLocalSize();
+    Vector3 halfAxis = Vector3::Zero;
+    if (size.x >= size.y && size.x >= size.z)
+    {
+        halfAxis.x = size.x * 0.5f;
+    }
+    else if (size.y >= size.z)
+    {
+        halfAxis.y = size.y * 0.5f;
+    }
+    else
+    {
+        halfAxis.z = size.z * 0.5f;
+    }
+    m_BladeLocalStart = model->GetLocalCenter() - halfAxis;
+    m_BladeLocalEnd = model->GetLocalCenter() + halfAxis;
     m_Model = std::move(model);
     m_Shader = std::move(shader);
     m_Settings = settings;
@@ -109,21 +126,22 @@ void LucianSword::Attack()
     DisableAttackHitbox();
 }
 
-void LucianSword::EnableAttackHitbox(const Vector3& localCenter, float radius)
+void LucianSword::EnableAttackHitbox(float radius)
 {
-    m_AttackHitboxLocalCenter = localCenter;
     m_AttackHitboxRadius = radius;
     m_IsAttackHitboxEnabled = std::isfinite(radius) && radius > 0.0f;
     m_IsAttackWindowPassedThisFrame = m_IsAttackWindowPassedThisFrame || m_IsAttackHitboxEnabled;
 }
 
-bool LucianSword::TryGetAttackCollider(CollisionBoundingSphere& outSphere) const
+// 現在の剣の姿勢（m_World）で剣身の両端をワールドへ移す。太さはキャラクターの拡大率に合わせる。
+bool LucianSword::TryGetAttackCollider(BoundingCapsule& outCapsule) const
 {
     if ((!m_IsAttackHitboxEnabled && !m_IsAttackWindowPassedThisFrame) || !m_IsBackFollowInitialized) return false;
-    outSphere.Center = Vector3::Transform(m_AttackHitboxLocalCenter, m_CharacterWorld);
+    outCapsule.StartPoint = Vector3::Transform(m_BladeLocalStart, m_World);
+    outCapsule.EndPoint = Vector3::Transform(m_BladeLocalEnd, m_World);
     const float scale = std::max({m_CharacterWorld.Right().Length(), m_CharacterWorld.Up().Length(),
         m_CharacterWorld.Backward().Length()});
-    outSphere.Radius = m_AttackHitboxRadius * scale;
+    outCapsule.Radius = m_AttackHitboxRadius * scale;
     return true;
 }
 

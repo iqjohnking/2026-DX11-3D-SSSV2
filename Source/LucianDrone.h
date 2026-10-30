@@ -38,6 +38,11 @@ struct LucianDroneSettings
     // 2D の環軌道。中心は主役の足元から OrbitHeight2D だけ上。
     float OrbitDistance2D = 0.0f;
     float OrbitHeight2D = 0.0f;
+    // 空中で掴まれるとき、左手へ直進する速さ（ワールド単位／秒）と、手に届いたとみなす距離。
+    float GrabSpeed = 0.0f;
+    float GrabDistance = 0.0f;
+    // 掴まれている間の、左手からの位置（Lucian の向きの座標、前方は -Z）。
+    DirectX::SimpleMath::Vector3 HandOffset{};
     LucianDroneShootingSettings Shooting{};
 };
 
@@ -55,6 +60,11 @@ public:
         const DirectX::SimpleMath::Vector3& direction, const DirectX::SimpleMath::Vector3& planeNormal,
         float deltaTime, const DirectX::SimpleMath::Vector3& aimPosition);
     DirectX::SimpleMath::Vector3 GetOrbitCenter2D(const DirectX::SimpleMath::Vector3& characterPosition) const;
+    // 左手の現在位置へ GrabSpeed で直進し、GrabDistance 以内に入ったら手に固定する。
+    // 通常の Update／Update2D へ戻すと手を離れ、FollowSpeed で定位置へ戻る。
+    void UpdateGrab(const DirectX::SimpleMath::Vector3& handPosition, float characterYaw, float deltaTime,
+        const DirectX::SimpleMath::Vector3* aimPosition);
+    bool IsHeld() const { return m_IsHeld; }
     // 発射した弾を集合へ渡す。照準方向はモデルの回転補間を待たずに使う。
     void Fire(ObjectManager& objects);
     // 通常射撃の切替と間隔を子機自身が管理する。Program は未実装。
@@ -85,4 +95,5 @@ private:
     Transform m_Transform;
     bool m_IsTransformInitialized = false;
     bool m_IsContinuousFireEnabled = false;
+    bool m_IsHeld = false;
 };

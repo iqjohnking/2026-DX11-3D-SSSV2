@@ -39,6 +39,8 @@ public:
     const std::vector<std::string>& GetWarnings() const { return m_Warnings; }
     int FindMaterialIndex(const std::string& name) const;
     const DirectX::SimpleMath::Vector3& GetLocalSize() const { return m_LocalSize; }
+    // 全頂点を囲む箱の中心（モデル座標）。
+    const DirectX::SimpleMath::Vector3& GetLocalCenter() const { return m_LocalCenter; }
     void DrawGeometry(const DirectX::SimpleMath::Matrix& world) const;
 private:
     struct Mesh
@@ -50,6 +52,7 @@ private:
     std::vector<ModelMaterial> m_Materials;
     std::vector<std::string> m_MaterialNames;
     DirectX::SimpleMath::Vector3 m_LocalSize{};
+    DirectX::SimpleMath::Vector3 m_LocalCenter{};
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_MaterialBuffer;
     std::vector<std::string> m_Warnings;
 };

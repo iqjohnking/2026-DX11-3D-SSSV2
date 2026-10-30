@@ -110,10 +110,17 @@ bool LucianCharacter::Initialize(std::string& error)
         error = "Lucian skeleton is missing the Head node required for Face SDF.";
         return false;
     }
+    const int leftHandNode = model->GetSkeleton().FindNodeIndex("Hand.L");
+    if (leftHandNode < 0)
+    {
+        error = "Lucian skeleton is missing the Hand.L node used to hold the drone.";
+        return false;
+    }
     m_Model = std::move(model);
     m_Shader = std::move(shader);
     m_FaceSDFTexture = std::move(faceSDF);
     m_HeadNodeIndex = headNode;
+    m_LeftHandNodeIndex = leftHandNode;
     const std::vector<SkinnedMeshData>& meshes = m_Model->GetMeshes();
     const std::vector<SkinnedMeshData>::const_iterator skirt = std::find_if(meshes.begin(), meshes.end(),
         [](const SkinnedMeshData& mesh) { return mesh.Name == kSkirtMeshName; });
@@ -238,50 +245,86 @@ void LucianCharacter::Update(float deltaTime)
     UpdateFrame(deltaTime, deltaTime);
 }
 
+// Lucian の一フレームの更新。ここは順序だけを決め、動作の中身は LucianActionController が持つ。
+// 入力 → 動作と移動 → 見た目 → 装備と当たり判定 → 子機の射撃の順に、前の結果を後が使う。
+// gameDeltaTime はゲーム時間（スロー・停止の影響を受ける）。動作・移動・物理に使う。
+// realDeltaTime は実時間（影響を受けない）。表示の残り時間や入力の計時に使う。
 void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
 {
+    // ===== 1. 前提の確認 =====
+    // 時間が不正なフレームは何もしない（位置を壊さないため）。
     if (!std::isfinite(gameDeltaTime) || gameDeltaTime < 0.0f ||
         !std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
+    // 死亡後は死亡演出だけを進める（演出は未実装）。
     if (!IsAlive())
     {
         UpdateDeathPresentation(gameDeltaTime);
         return;
     }
+
+    // ===== 2. 動作と無関係な計時と、このフレームの準備 =====
+    // 「ジャスト回避」の表示の残り時間（実時間）。
     m_JustEvadeMessageRemaining = std::max(0.0f, m_JustEvadeMessageRemaining - realDeltaTime);
+    // Light の被弾による揺れの残り時間。
     UpdateHitReaction(gameDeltaTime);
+    // Area の切替でカメラ基準の方向が変わっても、スティックを大きく変えるまで元の移動方向を保つ。
     UpdateAreaMovementInput(realDeltaTime);
+    // 前フレームの判定窓・発生した効果の記録を消す。
     m_Sword.BeginFrame();
     m_ActionController.BeginFrame();
+    // 移動と Foot IK が使う地形の当たり判定を集める。
     const StageCollisionData collision = m_Collision.CollectStageCollision();
+
+    // ===== 3. 入力と動作（動作の処理はすべてここから LucianActionController へ入る） =====
     if (m_Animation.IsPreviewing())
     {
+        // F3 の動画プレビュー中は動画だけを再生し、操作は受けない。
         m_Animation.Update(realDeltaTime);
     }
     else
     {
+        // ボタンの状態を、このフレームの動作入力（方向・押下・押し続け）にまとめる。
         const LucianActionController::Input input = ReadActionInput();
+        // 先に「何を始めるか」を決める（閃避・跳躍・攻撃・子機を掴むなど）。
         m_ActionController.HandleInput(input, gameDeltaTime, realDeltaTime);
+        // 動作を中断しない操作（子機の連射切替・Program・ロックオン・自爆の長押し）。
         UpdateIndependentInput(realDeltaTime);
+        // 始めた動作と続いている動作を進める（終了判定・移動・動画の切替・先行混合）。
         m_ActionController.Update(input, collision, gameDeltaTime);
+        // ロックオン中の敵が消えたら解除する。
         UpdateLockOn();
     }
+
+    // ===== 4. 動作の後の見た目（移動と姿勢が確定してから行う） =====
+    // イベントが要求した粒子効果を始め、終わった動作・段階の循環効果を止める。
     // プレビュー開始で動作を取り消した場合も、循環効果をここで止める。
     UpdatePhaseEffects();
+    // 体の当たり判定を移動後の位置へ合わせる。
     if (Collider* body = FindCollider(m_BodyColliderId))
     {
         body->capsule = GetMovement().GetCapsule();
     }
+    // 足を地面へ合わせる（斜面・段差）。確定した姿勢と位置を使う。
     m_Animation.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision);
+    // スカートの布の揺れ。足の最終姿勢を使う。
     UpdateSkirtCloth(gameDeltaTime);
+
+    // ===== 5. 装備と当たり判定（剣を先に動かしてから、その位置で判定を作る） =====
+    // 剣を手か背中へ付け、子機を追従させる（PodHold 中は左手へ）。
     UpdateWeapons(gameDeltaTime);
+    // 剣身に沿った攻撃判定。HitboxOn の間だけ有効。
     UpdateSwordCollider();
+    // 被弾判定。閃避中はジャスト回避の検出範囲に切り替える。
     UpdateCombatColliders();
+
+    // ===== 6. 子機の射撃（このフレームの子機の位置と照準を使う） =====
     if (IsInputEnabled() && !m_Animation.IsPreviewing())
     {
         m_Drone.UpdateShooting(m_Objects, gameDeltaTime);
     }
     else
     {
+        // 操作できない間とプレビュー中は連射を止める。
         m_Drone.StopFiring();
     }
 }
@@ -459,8 +502,10 @@ LucianActionController::Input LucianCharacter::ReadActionInput() const
     result.IsRunRequested = input->IsDown(InputAction::Dash);
     result.IsDashPressed = input->IsPressed(InputAction::Dash);
     result.IsJumpPressed = input->IsPressed(InputAction::Jump);
+    result.IsJumpHeld = input->IsDown(InputAction::Jump);
     result.IsAttackPressed = input->IsPressed(InputAction::LightAttack);
     result.IsHeavyAttackPressed = input->IsPressed(InputAction::HeavyAttack);
+    result.IsAttackHeld = input->IsDown(InputAction::LightAttack);
     result.IsHeavyAttackHeld = input->IsDown(InputAction::HeavyAttack);
     return result;
 }
@@ -732,8 +777,8 @@ void LucianCharacter::StopPhaseEffects()
 
 void LucianCharacter::UpdateSwordCollider()
 {
-    CollisionBoundingSphere sphere;
-    if (!m_Sword.TryGetAttackCollider(sphere))
+    BoundingCapsule capsule;
+    if (!m_Sword.TryGetAttackCollider(capsule))
     {
         if (Collider* attack = FindCollider(m_SwordColliderId))
         {
@@ -755,13 +800,13 @@ void LucianCharacter::UpdateSwordCollider()
     if (!attack)
     {
         Collider collider;
-        collider.type = ColliderType::Sphere;
+        collider.type = ColliderType::Capsule;
         collider.kind = ColliderKind::Attack;
         m_SwordColliderId = AddCollider(std::move(collider)).GetId();
         attack = FindCollider(m_SwordColliderId);
     }
     if (!attack) return;
-    attack->sphere = sphere;
+    attack->capsule = capsule;
     attack->Attack = *attackSettings;
     attack->IsEnabled = true;
 }
@@ -879,6 +924,8 @@ void LucianCharacter::OnBodyPushed()
 void LucianCharacter::UpdateWeapons(float deltaTime)
 {
     const Transform& transform = GetTransform();
+    // 回転攻撃の間も子機は回転につられず、回転の外側の向きを基準に付いてくる。
+    const float followYaw = m_ActionController.GetFollowYaw();
     const AreaMovementSettings& movement = GetMovement().GetAreaMovementSettings();
     const bool is2D = movement.Mode == AreaMovementMode::SideAxis || movement.Mode == AreaMovementMode::TopDown2D;
     const Camera* camera = GetGameplayCamera();
@@ -918,7 +965,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         }
         planeNormal = planeRight.Cross(planeUp);
         const Vector3 center = m_Drone.GetOrbitCenter2D(transform.GetPosition());
-        orbitDirection = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(transform.GetRotation().y));
+        orbitDirection = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(followYaw));
         orbitDirection -= planeNormal * orbitDirection.Dot(planeNormal);
         if (orbitDirection.LengthSquared() <= 1.0e-6f)
         {
@@ -966,13 +1013,19 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         DroneProjectile::FindEnemyOnSegment(m_Objects, *aimRay, 0.0f, enemyT);
         aimPosition = Vector3::Lerp(aimRay->StartPoint, aimRay->EndPoint, std::min(stageT, enemyT));
     }
-    if (is2D && aimPosition)
+    if (m_ActionController.GetState() == ActionState::PodHold && m_LeftHandNodeIndex >= 0)
+    {
+        // 子機を掴む動作の間は、左手の現在位置へ飛び、届いたら手に付く。
+        const Matrix handWorld = m_Animation.GetNodeModelMatrix(m_LeftHandNodeIndex) * transform.GetWorldMatrix();
+        m_Drone.UpdateGrab(handWorld.Translation(), transform.GetRotation().y, deltaTime, aimPosition ? &*aimPosition : nullptr);
+    }
+    else if (is2D && aimPosition)
     {
         m_Drone.Update2D(transform.GetPosition(), orbitDirection, planeNormal, deltaTime, *aimPosition);
     }
     else
     {
-        m_Drone.Update(transform.GetPosition(), transform.GetRotation().y, deltaTime,
+        m_Drone.Update(transform.GetPosition(), followYaw, deltaTime,
             aimPosition ? &*aimPosition : nullptr);
     }
     // Animator の現在姿勢を渡す。武器側はキャラクターや入力を読み取らない。
