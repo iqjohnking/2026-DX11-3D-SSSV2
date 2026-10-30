@@ -29,6 +29,91 @@ namespace
     }
 }
 
+// 地上ジャンプは要求だけを立てる。速度と表示は、この後の移動更新で一度だけ適用する。
+bool LucianActionController::BeginJumpStart()
+{
+    if (IsExclusive(m_State))
+    {
+        FinishAction();
+    }
+    m_BufferedAction.reset();
+    m_IsGroundJumpRequested = true;
+    return true;
+}
+
+// 二段ジャンプは同じ素材でも再始動する。地上ジャンプ用の初期化へは通さない。
+bool LucianActionController::BeginDoubleJump()
+{
+    ClearBufferedInput();
+    const LucianActionPhaseSettings* phase = m_Character.m_ActionSettings.DoubleJump.FindPhase(LucianPhase::Main);
+    if (!phase) return false;
+    m_Character.m_Playbacks[static_cast<std::size_t>(Animation::JumpStart)] = phase->Playback;
+    // 同じ跳躍アニメーションの途中でも、先頭から混合し直す。上昇速度は移動側が次の更新で与える。
+    if (!m_Character.m_Animation.RestartTransition(Animation::JumpStart, MakeTransition(Animation::JumpStart, phase)))
+    {
+        return false;
+    }
+    m_IsDoubleJumpRequested = true;
+    m_HasUsedDoubleJump = true;
+    m_State = State::DoubleJump;
+    m_Phase = ActionPhase::Main;
+    m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
+    BeginActionEvents(true);
+    return true;
+}
+
+// 戦闘待機は表示だけを切り替え、動作時計と先行入力は引き継ぐ。
+bool LucianActionController::BeginCombatIdle()
+{
+    if (!BeginActionAnimation(State::CombatIdle, false)) return false;
+    InitializeActionState(State::CombatIdle);
+    m_CanDashStartRun = false;
+    m_Character.SetMode(Mode::Combat);
+    BeginActionEvents(true);
+    return true;
+}
+
+// 通常状態は主に UpdateLocomotionState が選ぶ。開始要求を受けた場合も従来の初期化を保つ。
+bool LucianActionController::BeginLocomotionAction(State action)
+{
+    if (!BeginActionAnimation(action)) return false;
+    InitializeActionState(action);
+    m_CanDashStartRun = false;
+    ResetActionTiming();
+    BeginActionEvents(true);
+    return true;
+}
+
+// 地上で動作が終わった後の表示。前衝刺の Run 接続意図も同じ規則で読む。
+LucianAnimationState LucianActionController::GetGroundAnimation(const Input& input) const
+{
+    const bool isMoving = IsDirectionPresent(input.Direction);
+    const bool isRun = !input.IsWalkRequested && (input.IsRunRequested || m_IsRunning ||
+        (m_State == State::DashForward && m_CanDashStartRun));
+    // 地上で動作が終わった後に表示する通常状態。
+    return (!isMoving) ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
+        input.IsWalkRequested ? Animation::Walk : isRun ? Animation::Run : Animation::Jog;
+}
+
+// 通常状態の先行表示。正式な跳躍・着地・収刀の時刻は変更しない。
+void LucianActionController::PreviewLocomotion(const Input& input, std::optional<Animation>& next) const
+{
+    const LucianAnimationController& animation = m_Character.m_Animation;
+    const CharacterMovementComponent& movement = m_Character.GetMovement();
+    if (!movement.IsGrounded() && animation.GetState() == Animation::JumpStart)
+    {
+        next = Animation::AirIdle;
+    }
+    else if (movement.IsGrounded() && animation.GetState() == Animation::Land)
+    {
+        next = GetGroundAnimation(input);
+    }
+    else if (animation.GetState() == Animation::CombatIdle && !IsDirectionPresent(input.Direction) && movement.IsGrounded())
+    {
+        next = Animation::Idle;
+    }
+}
+
 void LucianActionController::ApplyMovement(
     float deltaTime,
     const StageCollisionData& stageCollision,
@@ -41,8 +126,6 @@ void LucianActionController::ApplyMovement(
     {
         if (m_State == State::AirHeavyAttack)
         {
-            // 空中版には C の水平前進やレール補正を適用しない。
-            UpdateAttackVelocity(0.0f, deltaTime);
             ApplyAirHeavyAttackMovement(stageCollision, deltaTime);
         }
         else if (m_State == State::AirAttack)
@@ -192,14 +275,11 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         }
         else if (m_State == State::AirAttack)
         {
-            if (!movement.IsGrounded()) return false;
-            LandAirAttack(locomotionInput.Direction);
+            if (!LandAirAttack(locomotionInput.Direction)) return false;
         }
         else if (m_State == State::PodHold)
         {
-            // 接地したら子機を放し、この更新で着地へ移る。
-            if (!movement.IsGrounded()) return false;
-            FinishAction();
+            if (!LandPodHold()) return false;
         }
         else
         {

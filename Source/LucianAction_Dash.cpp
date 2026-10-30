@@ -27,6 +27,30 @@ namespace
     }
 }
 
+bool LucianActionController::BeginDashForward(const Vector3& direction)
+{
+    if (!BeginActionAnimation(State::DashForward)) return false;
+    // Run 接続資格は要求した時点の Walk 状態で決め、前の判定を閉じる前に保存する。
+    m_CanDashStartRun = !m_IsWalkRequested;
+    InitializeActionState(State::DashForward);
+    ResetActionTiming();
+    EnterDash(direction);
+    BeginActionEvents(true);
+    return true;
+}
+
+bool LucianActionController::BeginDashBackward(const Vector3& direction)
+{
+    if (!BeginActionAnimation(State::DashBackward)) return false;
+    m_CanDashStartRun = false;
+    InitializeActionState(State::DashBackward);
+    m_CanDashStartRun = false;
+    ResetActionTiming();
+    EnterDash(direction);
+    BeginActionEvents(true);
+    return true;
+}
+
 // ===== 閃避: 開始方向と時間曲線 =====
 void LucianActionController::EnterDash(const Vector3& horizontal)
 {

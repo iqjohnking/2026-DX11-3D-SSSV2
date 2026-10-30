@@ -5,6 +5,21 @@
 
 using Vector3 = DirectX::SimpleMath::Vector3;
 
+// 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
+bool LucianActionController::BeginAirAttack()
+{
+    if (!BeginActionAnimation(State::AirAttack)) return false;
+    InitializeActionState(State::AirAttack);
+    m_CanDashStartRun = false;
+    m_IsRunning = false;
+    ResetActionTiming();
+    // 入力方向へは振り向かず、開始時の正面を使う。
+    EnterSwordAttack(DirectX::SimpleMath::Vector3::Zero);
+    m_IsAirAttackHopRequested = true;
+    BeginActionEvents(true);
+    return true;
+}
+
 // 小さく跳ね上がり、固定姿勢のまま水平に回る。水平速度は開始前の慣性を保ち、入力では変えない。
 void LucianActionController::ApplyAirAttackMovement(const StageCollisionData& collision, float deltaTime)
 {
@@ -34,9 +49,11 @@ void LucianActionController::UpdateAirAttack(const Input& input)
 }
 
 // 回転中に接地したら中断し、この更新で着地へ移る。着地の向きは移動入力の方向（ワールド座標）へ揃える。
-void LucianActionController::LandAirAttack(const Vector3& moveDirection)
+bool LucianActionController::LandAirAttack(const Vector3& moveDirection)
 {
+    if (!m_Character.GetMovement().IsGrounded()) return false;
     FaceSpinExit(moveDirection);
     FinishAction();
+    return true;
 }
 

@@ -142,6 +142,9 @@ private:
 
     // 動作の開始。BeginAction は開始条件を確認済みの動作だけを受け取る。
     bool BeginAction(State action, const DirectX::SimpleMath::Vector3& direction);
+    bool BeginActionAnimation(State action, bool canRestartAnimation = true);
+    void InitializeActionState(State action);
+    void ResetActionTiming();
     AnimationTransitionSettings MakeTransition(LucianAnimationState to, const LucianActionPhaseSettings* phase) const;
     bool EnterPhase(std::size_t index);
     bool IsPhaseFinished() const;
@@ -177,43 +180,79 @@ private:
     float GetActionElapsedSeconds() const;
     float GetActionDurationSeconds() const;
 
-    // 歩行・旋回・閃避。実装は動作別 cpp に置く。
+    // 通常移動・跳躍・着地（LucianAction_Locomotion.cpp）。
+    bool BeginLocomotionAction(State action);
+    bool BeginCombatIdle();
+    bool BeginJumpStart();
+    bool BeginDoubleJump();
+    LucianAnimationState GetGroundAnimation(const Input& input) const;
+    void PreviewLocomotion(const Input& input, std::optional<LucianAnimationState>& next) const;
     void ApplyMovement(
         float deltaTime,
         const StageCollisionData& collision,
         const MovementInput& input,
         float attackMoveSpeed);
     bool UpdateLocomotionState(float deltaTime, const MovementInput& input);
+
+    // 走行転向（LucianAction_RunTurn.cpp）。
+    bool BeginRunTurn();
     bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
     DirectX::SimpleMath::Vector3 UpdateRunTurnVelocity(
         const DirectX::SimpleMath::Vector3& translation,
         float yaw,
         float deltaTime);
     void UpdateRunTurnCompletion();
+    void RebaseRunTurnBlend(const DirectX::SimpleMath::Matrix& worldBeforeMovement);
+
+    // 閃避（LucianAction_Dash.cpp）。
+    bool BeginDashForward(const DirectX::SimpleMath::Vector3& direction);
+    bool BeginDashBackward(const DirectX::SimpleMath::Vector3& direction);
     void EnterDash(const DirectX::SimpleMath::Vector3& direction);
     DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime);
     bool CanContinueDashAsRun(const Input& input) const;
     void UpdateDashCompletion(const Input& input);
 
-    // 攻撃と判定イベント。実装は動作別 cpp に置く。
-    void EnterSwordAttack(const DirectX::SimpleMath::Vector3& direction);
+    // 各動作の開始・更新・接地・先行表示は、同名の LucianAction_*.cpp にまとめる。
+    bool BeginAttackA();
     void UpdateAttackA(const Input& input);
+    void PreviewAttackA(const Input& input, std::optional<LucianAnimationState>& next, const LucianActionPhaseSettings*& nextPhase);
+
+    bool BeginAttackB(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAttackB(const Input& input);
+    void PreviewAttackB(const Input& input, std::optional<LucianAnimationState>& next, const LucianActionPhaseSettings*& nextPhase);
+
+    bool BeginAttackC(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAttackC();
-    DirectX::SimpleMath::Vector3 UpdateSpinAttackVelocity();
-    void UpdateSpinAttack();
-    void UpdateAirAttack(const Input& input);
-    void LandAirAttack(const DirectX::SimpleMath::Vector3& moveDirection);
-    void UpdatePodHold(const Input& input);
-    // 回転攻撃が共用する仕組み。実装は LucianAction_AttackCommon.cpp に置く。
-    void ApplySpinRotation();
-    void FaceSpinExit(const DirectX::SimpleMath::Vector3& moveDirection);
+    void PreviewAttackC(const Input& input, std::optional<LucianAnimationState>& next, const LucianActionPhaseSettings*& nextPhase);
+
+    bool BeginHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateHeavyAttack();
+
+    bool BeginAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAirHeavyAttack();
     void ApplyAirHeavyAttackMovement(const StageCollisionData& collision, float deltaTime);
+    void PreviewAirHeavyAttack(std::optional<LucianAnimationState>& next) const;
+
+    bool BeginAirAttack();
+    void UpdateAirAttack(const Input& input);
+    bool LandAirAttack(const DirectX::SimpleMath::Vector3& moveDirection);
     void ApplyAirAttackMovement(const StageCollisionData& collision, float deltaTime);
+
+    bool BeginSpinAttack(const DirectX::SimpleMath::Vector3& direction);
+    DirectX::SimpleMath::Vector3 UpdateSpinAttackVelocity();
+    void UpdateSpinAttack();
+
+    bool BeginPodHold();
+    void UpdatePodHold(const Input& input);
+    bool LandPodHold();
     void ApplyPodHoldMovement(const StageCollisionData& collision, const MovementInput& input, float deltaTime);
+
+    // 攻撃共用の計算と刀の準備（LucianAction_AttackCommon.cpp）。
+    void EnterSwordAttack(const DirectX::SimpleMath::Vector3& direction);
     DirectX::SimpleMath::Vector3 UpdateAttackVelocity(float speed, float deltaTime);
+    static float AttackDistanceAt(float normalizedTime, const LucianActionPhaseSettings& settings);
+    void ApplySpinRotation();
+    void FaceSpinExit(const DirectX::SimpleMath::Vector3& moveDirection);
 
     // キャラクターと同じ寿命のメンバー。資源・物理・装備の所有権は移さない。
     LucianCharacter& m_Character;

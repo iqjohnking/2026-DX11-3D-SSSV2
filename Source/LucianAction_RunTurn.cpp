@@ -5,6 +5,17 @@
 using Vector3 = DirectX::SimpleMath::Vector3;
 using Matrix = DirectX::SimpleMath::Matrix;
 
+bool LucianActionController::BeginRunTurn()
+{
+    if (!BeginActionAnimation(State::RunTurn180)) return false;
+    InitializeActionState(State::RunTurn180);
+    m_CanDashStartRun = false;
+    m_IsRunning = m_HasMoveInput && !m_IsWalkRequested;
+    ResetActionTiming();
+    BeginActionEvents(true);
+    return true;
+}
+
 bool LucianActionController::CanStartRunTurn(const Vector3& direction) const
 {
     Vector3 horizontal = direction;
@@ -33,5 +44,20 @@ void LucianActionController::UpdateRunTurnCompletion()
     if (IsPhaseFinished())
     {
         FinishAction();
+    }
+}
+
+// 移動前の座標系から、移動後の座標系へ混合元を補正する。
+// 呼び出しは通常状態の選択後。同じ更新で転向が終わった場合も、前の姿勢を保つ。
+void LucianActionController::RebaseRunTurnBlend(const Matrix& worldBeforeMovement)
+{
+    const Matrix correction = worldBeforeMovement * m_Character.GetTransform().GetWorldMatrix().Invert();
+    if (m_Character.m_Animation.GetState() != LucianAnimationState::RunTurn180)
+    {
+        m_Character.m_Animation.RebaseBlendSource(correction);
+    }
+    else
+    {
+        m_Character.m_Animation.RebaseEarlyBlendSource(correction);
     }
 }

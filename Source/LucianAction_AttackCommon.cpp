@@ -83,3 +83,14 @@ float LucianActionController::GetFollowYaw() const
     }
     return m_Character.GetTransform().GetRotation().y;
 }
+
+// 攻撃の前進窓の中で、指定した再生位置までに進む距離。
+float LucianActionController::AttackDistanceAt(float normalizedTime, const LucianActionPhaseSettings& settings)
+{
+    const float progress = std::clamp(
+        (normalizedTime - settings.MoveStartNormalizedTime) /
+        (settings.MoveEndNormalizedTime - settings.MoveStartNormalizedTime),
+        0.0f,
+        1.0f);
+    return settings.ForwardDistance * progress;
+}

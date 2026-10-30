@@ -7,6 +7,17 @@
 
 using Vector3 = DirectX::SimpleMath::Vector3;
 
+// 開始：掴む要求は正式状態を読む子機側へ渡し、ここでは動作と時計を始める。
+bool LucianActionController::BeginPodHold()
+{
+    if (!BeginActionAnimation(State::PodHold)) return false;
+    InitializeActionState(State::PodHold);
+    m_CanDashStartRun = false;
+    ResetActionTiming();
+    BeginActionEvents(true);
+    return true;
+}
+
 // 子機が手に届くまでは通常の空中と同じく落ち、届いた後は FallSpeed を下降速度の上限にする。
 // 水平は移動入力の方向へ進む。届くまでは掴む前の速さ、届いた後は MaxSpeed。
 void LucianActionController::ApplyPodHoldMovement(const StageCollisionData& collision, const MovementInput& input, float deltaTime)
@@ -39,11 +50,19 @@ void LucianActionController::ApplyPodHoldMovement(const StageCollisionData& coll
     movement.Update(transform, collision, velocity, false, deltaTime, std::nullopt, true, false, verticalVelocity);
 }
 
-// 跳躍を放したら子機を放す。接地は UpdateLocomotionState、Medium／Heavy の被弾は OnKnockback が終える。
+// 跳躍を放したら子機を放す。接地は LandPodHold、Medium／Heavy の被弾は OnKnockback が終える。
 void LucianActionController::UpdatePodHold(const Input& input)
 {
     if (!input.IsJumpHeld)
     {
         FinishAction();
     }
+}
+
+// 接地したら子機を放し、呼び出し元の通常状態選択で、この更新のうちに着地へ移る。
+bool LucianActionController::LandPodHold()
+{
+    if (!m_Character.GetMovement().IsGrounded()) return false;
+    FinishAction();
+    return true;
 }

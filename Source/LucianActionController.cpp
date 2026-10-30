@@ -27,17 +27,6 @@ namespace
     {
         return phase.End != LucianPhaseEnd::Input;
     }
-
-    // 攻撃の前進窓の中で、指定した再生位置までに進む距離。
-    float AttackDistanceAt(float normalizedTime, const LucianActionPhaseSettings& settings)
-    {
-        const float progress = std::clamp(
-            (normalizedTime - settings.MoveStartNormalizedTime) /
-            (settings.MoveEndNormalizedTime - settings.MoveStartNormalizedTime),
-            0.0f,
-            1.0f);
-        return settings.ForwardDistance * progress;
-    }
 }
 
 // ===== 毎フレームの処理 =====
@@ -123,15 +112,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     const bool isPhaseStartedAfterMovement = UpdateLocomotionState(deltaTime, movementInput);
     if (isPreviouslyTurning)
     {
-        const Matrix correction = worldBeforeMovement * transform.GetWorldMatrix().Invert();
-        if (animation.GetState() != Animation::RunTurn180)
-        {
-            animation.RebaseBlendSource(correction);
-        }
-        else
-        {
-            animation.RebaseEarlyBlendSource(correction);
-        }
+        RebaseRunTurnBlend(worldBeforeMovement);
     }
     if (!isSampleBeforeMovement)
     {
@@ -435,109 +416,78 @@ void LucianActionController::UpdateTransitionHoldSeconds(const Input& input, flo
 
 // ===== 動作の開始 =====
 
-// 開始条件を確認済みの動作を始める。地上ジャンプは移動側へ要求するだけ、二段ジャンプは跳躍表示を再始動する。
-// それ以外は表示を切り替えてから、前の動作の判定を閉じ、時間・向き・入力の状態を新しい動作用に初期化する。
+// 開始条件を確認済みの動作を、各動作の開始処理へ渡す。方向の水平化だけを共用する。
 bool LucianActionController::BeginAction(State action, const Vector3& direction)
 {
-    if (action == State::JumpStart)
-    {
-        if (IsExclusive(m_State))
-        {
-            FinishAction();
-        }
-        m_BufferedAction.reset();
-        m_IsGroundJumpRequested = true;
-        return true;
-    }
-    if (action == State::DoubleJump)
-    {
-        ClearBufferedInput();
-        const LucianActionPhaseSettings* phase = m_Character.m_ActionSettings.DoubleJump.FindPhase(LucianPhase::Main);
-        if (!phase) return false;
-        m_Character.m_Playbacks[static_cast<std::size_t>(Animation::JumpStart)] = phase->Playback;
-        // 同じ跳躍アニメーションの途中でも、先頭から混合し直す。上昇速度は移動側が次の更新で与える。
-        if (!m_Character.m_Animation.RestartTransition(Animation::JumpStart, MakeTransition(Animation::JumpStart, phase)))
-        {
-            return false;
-        }
-        m_IsDoubleJumpRequested = true;
-        m_HasUsedDoubleJump = true;
-        m_State = State::DoubleJump;
-        m_Phase = ActionPhase::Main;
-        m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
-        BeginActionEvents(true);
-        return true;
-    }
-
-    // 開始の時機は動作側が決め、転場は混合方法だけを与える。
-    const Animation state = GetActionAnimation(action);
-    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
-    if (!settings || settings->Phases.empty()) return false;
-    const LucianActionPhaseSettings& phase = settings->Phases.front();
-    m_Character.m_Playbacks[static_cast<std::size_t>(state)] = phase.Playback;
-    m_Character.m_Animation.RefreshPlaybackSettings();
-    const bool isStarted = (action != State::CombatIdle && m_Character.m_Animation.GetState() == state) ? m_Character.m_Animation.PlayStateImmediately(state) :
-        m_Character.m_Animation.TransitionTo(state, MakeTransition(state, &phase));
-    if (!isStarted) return false;
-    // 前衝刺の Run 接続資格は、要求した時点の Walk 状態で決める。
-    if (IsDash(action))
-    {
-        m_CanDashStartRun = action == State::DashForward && !m_IsWalkRequested;
-    }
-
-    ExitCurrentAction();
-    ++m_ActionInstanceId;
-    m_ChargeLevel.reset();
-    m_HoldReleaseSeconds.reset();
-    m_State = action;
-    m_Phase = phase.Name;
-    m_PreviousMoveDirection = Vector3::Zero;
-    if (action != State::DashForward)
-    {
-        m_CanDashStartRun = false;
-    }
-    if (IsAttack(action))
-    {
-        m_IsRunning = false;
-    }
-    else if (action == State::RunTurn180)
-    {
-        m_IsRunning = m_HasMoveInput && !m_IsWalkRequested;
-    }
-    // 戦闘待機は表示の切替だけで、動作時間や先行入力は引き継ぐ。
-    if (action == State::CombatIdle)
-    {
-        m_Character.SetMode(Mode::Combat);
-        BeginActionEvents(true);
-        return true;
-    }
-    // 素材は動作の再生範囲の先頭から始まるため、動作時計も常に 0 秒から始める。
-    m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
-    m_BufferedAction.reset();
-    m_RunDirectionMemorySeconds = 0.0f;
-    m_AttackTurnProgress = 1.0f;
-    m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
     Vector3 horizontal = direction;
     horizontal.y = 0.0f;
     if (IsDirectionPresent(horizontal))
     {
         horizontal.Normalize();
     }
-    if (IsDash(action))
+    switch (action)
     {
-        EnterDash(horizontal);
+    case State::Locomotion: return BeginLocomotionAction(action);
+    case State::CombatIdle: return BeginCombatIdle();
+    case State::RunTurn180: return BeginRunTurn();
+    case State::DashForward: return BeginDashForward(horizontal);
+    case State::DashBackward: return BeginDashBackward(horizontal);
+    case State::AttackA: return BeginAttackA();
+    case State::AttackB: return BeginAttackB(horizontal);
+    case State::AttackC: return BeginAttackC(horizontal);
+    case State::HeavyAttack: return BeginHeavyAttack(horizontal);
+    case State::AirHeavyAttack: return BeginAirHeavyAttack(horizontal);
+    case State::AirAttack: return BeginAirAttack();
+    case State::SpinAttack: return BeginSpinAttack(horizontal);
+    case State::JumpStart: return BeginJumpStart();
+    case State::Airborne: return BeginLocomotionAction(action);
+    case State::Landing: return BeginLocomotionAction(action);
+    case State::DoubleJump: return BeginDoubleJump();
+    case State::PodHold: return BeginPodHold();
+    case State::SelfDestruct: return false;
+    case State::Dead: return false;
+    case State::Count: return false;
     }
-    else if (IsAttack(action))
+    return false;
+}
+
+// 開始の時機は動作側が決め、転場は混合方法だけを与える。
+bool LucianActionController::BeginActionAnimation(State action, bool canRestartAnimation)
+{
+    const Animation state = GetActionAnimation(action);
+    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
+    if (!settings || settings->Phases.empty()) return false;
+    const LucianActionPhaseSettings& phase = settings->Phases.front();
+    m_Character.m_Playbacks[static_cast<std::size_t>(state)] = phase.Playback;
+    m_Character.m_Animation.RefreshPlaybackSettings();
+    return (canRestartAnimation && m_Character.m_Animation.GetState() == state) ? m_Character.m_Animation.PlayStateImmediately(state) :
+        m_Character.m_Animation.TransitionTo(state, MakeTransition(state, &phase));
+}
+
+// 表示の開始が成功してから、前の判定を閉じて正式な動作を切り替える。
+void LucianActionController::InitializeActionState(State action)
+{
+    ExitCurrentAction();
+    ++m_ActionInstanceId;
+    m_ChargeLevel.reset();
+    m_HoldReleaseSeconds.reset();
+    m_State = action;
+    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(action);
+    if (settings && !settings->Phases.empty())
     {
-        // A と空中攻撃は入力方向へ振り向かない。空中攻撃の向きは回転が決める。
-        EnterSwordAttack((action == State::AttackA || action == State::AirAttack) ? Vector3::Zero : horizontal);
+        m_Phase = settings->Phases.front().Name;
     }
-    if (action == State::AirAttack)
-    {
-        m_IsAirAttackHopRequested = true;
-    }
-    BeginActionEvents(true);
-    return true;
+    m_PreviousMoveDirection = Vector3::Zero;
+}
+
+// 素材は動作の再生範囲の先頭から始まるため、動作時計も常に 0 秒から始める。
+void LucianActionController::ResetActionTiming()
+{
+    m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
+    m_BufferedAction.reset();
+    m_RunDirectionMemorySeconds = 0.0f;
+    m_AttackTurnProgress = 1.0f;
+    m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
 }
 
 // 正式な転場の設定。動作時計を持つ段階へ移るときは、開始位置を動作の再生範囲で決める。
@@ -601,7 +551,7 @@ void LucianActionController::UpdateCompletion(const Input& input)
     case State::AttackB: UpdateAttackB(input); break;
     case State::AttackC: UpdateAttackC(); break;
     case State::HeavyAttack: UpdateHeavyAttack(); break;
-    case State::DashForward:
+    case State::DashForward: UpdateDashCompletion(input); break;
     case State::DashBackward: UpdateDashCompletion(input); break;
     case State::RunTurn180: UpdateRunTurnCompletion(); break;
     case State::AirAttack: UpdateAirAttack(input); break;
@@ -610,14 +560,14 @@ void LucianActionController::UpdateCompletion(const Input& input)
     // 段階と接地は UpdateLocomotionState の UpdateAirHeavyAttack が進める。
     case State::AirHeavyAttack: break;
     // 排他でない状態は、上の IsExclusive の確認でここまで来ない。
-    case State::Locomotion:
-    case State::CombatIdle:
-    case State::JumpStart:
-    case State::Airborne:
-    case State::Landing:
-    case State::DoubleJump:
-    case State::SelfDestruct:
-    case State::Dead:
+    case State::Locomotion: break;
+    case State::CombatIdle: break;
+    case State::JumpStart: break;
+    case State::Airborne: break;
+    case State::Landing: break;
+    case State::DoubleJump: break;
+    case State::SelfDestruct: break;
+    case State::Dead: break;
     case State::Count: break;
     }
 }
@@ -641,23 +591,15 @@ void LucianActionController::FinishAction()
     m_AttackTurnProgress = 1.0f;
 }
 
-// 次に表示する予定のアニメーションを予約し、終了時刻の手前から先行して混合できるようにする。
+// 先行入力を優先し、それがなければ各動作に次の表示を尋ねる。正式な動作時計は進めない。
 void LucianActionController::UpdateEarlyTransition(const Input& input)
 {
     LucianAnimationController& animation = m_Character.m_Animation;
-    const CharacterMovementComponent& movement = m_Character.GetMovement();
-    const bool isMoving = IsDirectionPresent(input.Direction);
-    const bool isRun = !input.IsWalkRequested && (input.IsRunRequested || m_IsRunning ||
-        (m_State == State::DashForward && m_CanDashStartRun));
-    // 地上で動作が終わった後に表示する通常状態。
-    const Animation ground = (!isMoving) ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
-        input.IsWalkRequested ? Animation::Walk : isRun ? Animation::Run : Animation::Jog;
     std::optional<Animation> next;
-    // 次が動作の段階なら、先行表示も正式な開始と同じ再生範囲の先頭から始める。
     const LucianActionPhaseSettings* nextPhase = nullptr;
-    if (IsExclusive(m_State) && movement.IsGrounded())
+    if (IsExclusive(m_State) && m_Character.GetMovement().IsGrounded())
     {
-        // 有効な先行入力を自然終了より優先する。入力のない攻撃連段は予測しない。
+        // 跳躍は物理更新で始めるため予告しない。それ以外の先行入力は自然終了より優先する。
         if (m_BufferedAction && m_BufferedAction->Rule.Target != State::JumpStart)
         {
             next = GetActionAnimation(m_BufferedAction->Rule.Target);
@@ -667,44 +609,37 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
                 nextPhase = &target->Phases.front();
             }
         }
-        else if (input.IsAttackHeld && (m_State == State::AttackA || m_State == State::AttackB || m_State == State::AttackC) && !IsInRecovery())
-        {
-            // 押し続けていれば揮刀の後は回転派生へ移るため、収刀・待機ではなくその姿勢を先行表示する。
-            const LucianActionSettings& spin = m_Character.m_ActionSettings.SpinAttack;
-            next = GetActionAnimation(State::SpinAttack);
-            nextPhase = spin.Phases.empty() ? nullptr : &spin.Phases.front();
-        }
-        else if ((m_State == State::AttackA || m_State == State::AttackB) && !IsInRecovery())
-        {
-            // 先行表示も正式な段階切替と同じ動作設定を読む。
-            const LucianActionSettings* settings = GetCurrentSettings();
-            if (const LucianActionPhaseSettings* recovery = settings ? settings->FindPhase(ActionPhase::Recovery) : nullptr)
-            {
-                next = recovery->Animation;
-                nextPhase = recovery;
-                if (*next != animation.GetState())
-                {
-                    m_Character.m_Playbacks[static_cast<std::size_t>(*next)] = recovery->Playback;
-                }
-            }
-        }
         else
         {
-            // 空中重攻撃は着地後、移動入力に関係なく戦闘待機へ移る。他は地上の通常状態。
-            next = (m_State == State::AirHeavyAttack) ? Animation::CombatIdle : ground;
+            next = GetGroundAnimation(input);
+            switch (m_State)
+            {
+            case State::AttackA: PreviewAttackA(input, next, nextPhase); break;
+            case State::AttackB: PreviewAttackB(input, next, nextPhase); break;
+            case State::AttackC: PreviewAttackC(input, next, nextPhase); break;
+            case State::AirHeavyAttack: PreviewAirHeavyAttack(next); break;
+            case State::Locomotion: break;
+            case State::CombatIdle: break;
+            case State::RunTurn180: break;
+            case State::DashForward: break;
+            case State::DashBackward: break;
+            case State::HeavyAttack: break;
+            case State::AirAttack: break;
+            case State::SpinAttack: break;
+            case State::JumpStart: break;
+            case State::Airborne: break;
+            case State::Landing: break;
+            case State::DoubleJump: break;
+            case State::PodHold: break;
+            case State::SelfDestruct: break;
+            case State::Dead: break;
+            case State::Count: break;
+            }
         }
     }
-    else if (!movement.IsGrounded() && animation.GetState() == Animation::JumpStart)
+    else
     {
-        next = Animation::AirIdle;
-    }
-    else if (movement.IsGrounded() && animation.GetState() == Animation::Land)
-    {
-        next = ground;
-    }
-    else if (animation.GetState() == Animation::CombatIdle && !isMoving && movement.IsGrounded())
-    {
-        next = Animation::Idle;
+        PreviewLocomotion(input, next);
     }
     std::optional<float> targetStart;
     if (nextPhase && IsActionStartUsed(*nextPhase))
@@ -826,17 +761,6 @@ float LucianActionController::GetActionDurationSeconds() const
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     return phase ? GetPhaseDurationSeconds(*phase) : 0.0f;
-}
-
-// Hold 段階を続ける入力。動作を始めたボタンが押され続けている間だけ true。
-// Hold 段階を持てる動作は LucianActionSettingsSet::IsValid が限定する。Hold を許す動作を増やすときは、ここにその動作のボタンを追加する。
-bool LucianActionController::IsHoldInputHeld(const Input& input) const
-{
-    switch (m_State)
-    {
-    case State::HeavyAttack: return input.IsHeavyAttackHeld;
-    default: return false;
-    }
 }
 
 // Hold 段階で初めてボタンを放した時刻を記録する。放した後は押し直しても溜めを再開しない。

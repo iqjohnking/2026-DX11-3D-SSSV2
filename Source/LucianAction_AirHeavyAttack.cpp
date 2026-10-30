@@ -3,8 +3,23 @@
 #include <algorithm>
 #include "LucianCharacter.h"
 
+// 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
+bool LucianActionController::BeginAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction)
+{
+    if (!BeginActionAnimation(State::AirHeavyAttack)) return false;
+    InitializeActionState(State::AirHeavyAttack);
+    m_CanDashStartRun = false;
+    m_IsRunning = false;
+    ResetActionTiming();
+    EnterSwordAttack(direction);
+    BeginActionEvents(true);
+    return true;
+}
+
 void LucianActionController::ApplyAirHeavyAttackMovement(const StageCollisionData& collision, float deltaTime)
 {
+    // 空中版には地上攻撃の水平前進やレール補正を適用せず、旋回だけを進める。
+    UpdateAttackVelocity(0.0f, deltaTime);
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (!phase) return;
     float verticalVelocity = 0.0f;
@@ -57,4 +72,10 @@ void LucianActionController::UpdateAirHeavyAttack()
             m_State = State::CombatIdle;
         }
     }
+}
+
+// 着地後の終了先は、移動入力に関係なく戦闘待機。正式な終了処理と同じ表示を予告する。
+void LucianActionController::PreviewAirHeavyAttack(std::optional<LucianAnimationState>& next) const
+{
+    next = LucianAnimationState::CombatIdle;
 }

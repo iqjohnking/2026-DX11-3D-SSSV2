@@ -450,39 +450,41 @@ Pod 抓取、一般互動、自爆與死亡演出仍有未完成項目；鎖定�
 
 ## Lucian 動作控制器：轉換規則與執行
 
-2026-10-13：動作邏輯依責任重新分開，設定的資料結構在 `LucianActionSettings.h`，各動作的預設值寫在對應的 `LucianAction_*.cpp`。
+動作流程從各自的 `LucianAction_<動作名>.cpp` 開始讀：開始、每幀更新與結束、專屬移動、落地處理及專屬的提前轉場預覽放在一起。調整值與接續時機寫在 `assets/settings/lucian.json`，資料結構在 `LucianActionSettings.h`。
 
 | 檔案 | 責任 |
 |---|---|
 | `LucianActionSettings.h` | 角色各自持有的動作設定：移動、連段、取消與判定形狀 |
 | `LucianAnimationDefinition.h` | 獨立的素材、播放、Foot IK 與動畫事件位置 |
-| `LucianActionController.h/.cpp` | 持有正式動作、預輸入與執行資料；共用輸入與切換排程；各動作的開始、執行與結束分置於 LucianAction_*.cpp |
+| `LucianActionController.h/.cpp` | 持有正式動作、預輸入與執行資料；安排輸入、時鐘、事件與更新順序；以 switch 呼叫各動作的開始、更新及預覽 |
 | `LucianCharacter.h/.cpp` | 資源初始化、操作意圖、模式、Body／IK／裝備同步、並行操作、傷害通知與繪製 |
 
 保留原有的 Locomotion 與排他動作識別，Walk／Jog／Run 等播放差異由動畫狀態表示。`GetActionState()`、`TryStartAction()` 與 `AttackWithSword()` 保留原有利用方式，正式動作及預輸入只由 ActionController 修改。普通／戰鬥模式仍由角色持有。
 
-控制器把目標解析、開始條件、來源動作與窗口判斷分開。`CanStartAction()` 以單一 switch 判斷各動作的開始與取消條件，供新輸入、預輸入與操作提示共用；`BeginAction()` 只接收已確認可開始的動作，地上／二段跳躍各自處理，其他動作在素材與轉場開始後，才更新動作與執行資料。前後閃與轉身使用各自的具名執行函式；A／B／C 與重攻擊共用 `EnterSwordAttack()`（A 不轉向），各動作的揮刀、收刀與結束寫在自己的 `UpdateAttackA()`、`UpdateAttackB()` 等函式（A、B 內容相同也各自保留，方便日後分別調整）。保留同幀輸入順序、單槽預輸入、按下當刻方向、攻擊接續門檻與閃避續跑條件。物理與動畫每幀各推進一次；落地跳躍預輸入只額外設定初速，不重複積分時間。
+`CanStartAction()` 判斷目標自身的開始條件，供新輸入、預輸入與操作提示共用；來源動作、輸入及時間窗口由 JSON 接續規則決定。`BeginAction()` 只做方向的水平化與完整的 switch 分派，接著進入各檔案的 `BeginAttackA()`、`BeginDashForward()` 等開始函式。一般動作依序呼叫共用的 `BeginActionAnimation()`（顯示開始成功才繼續）、`InitializeActionState()`（關閉舊判定並設定正式狀態）及 `ResetActionTiming()`（重設時計與預輸入），動作自己的跑步意圖、拔刀、方向與彈起要求仍直接寫在該動作檔。地上跳躍只送出物理要求，二段跳先重啟跳躍動畫；CombatIdle 只切換顯示、保留時計與預輸入，均在 `Locomotion.cpp` 各自處理。
 
-原有調整值與素材保持；當時重攻擊、二段跳、Pod 抓取／放手、自爆、命中傷害與死亡演出仍未實作，其中重攻擊、二段跳與命中傷害其後已實作。角色本體由 938 行減為 361 行。實際 `.vcxproj` Debug／x64 建置成功，0 警告、0 錯誤；記錄：`build/ActionController-20261013/Debug-x64.log`。`build/ActionController-20261013/Run.cmd` 以實際素材及無視窗 WARP 比較重構前後的 1,810 幀，動作、位置、朝向、動畫進度與預輸入一致。未啟動遊戲視窗。
+A／B 的揮刀與收刀流程即使相同也各自保留；共用的拔刀與轉向計算使用 `AttackCommon.cpp` 的 `EnterSwordAttack()`（A／空中攻擊不轉向）。保留同幀輸入順序、單槽預輸入、按下當刻方向、接續門檻及閃避續跑條件。物理與動畫每幀各推進一次；落地跳躍預輸入只額外設定初速，不重複積分時間。
+
+歷史記錄（2026-10-13）：原有調整值與素材保持；當時重攻擊、二段跳、Pod 抓取／放手、自爆、命中傷害與死亡演出仍未實作，其中重攻擊、二段跳與命中傷害其後已實作。角色本體由 938 行減為 361 行。實際 `.vcxproj` Debug／x64 建置成功，0 警告、0 錯誤；記錄：`build/ActionController-20261013/Debug-x64.log`。`build/ActionController-20261013/Run.cmd` 以實際素材及無視窗 WARP 比較重構前後的 1,810 幀，動作、位置、朝向、動畫進度與預輸入一致。未啟動遊戲視窗。
 
 ### 閱讀地圖
 
-先看這張圖，再挑需要的函式讀，不必從頭讀完。檔名省略共同前綴 `LucianAction_`。
+讀單一動作時，先開對應的 `LucianAction_<動作名>.cpp`，依 `Begin…` → `Update…` 的段落推進與結束 → 專屬移動 → `Land…`（若有）→ `Preview…`（若有）閱讀，再對照 `lucian.json` 的 phases／playback／events／transitions。需要看共用計算才讀 `AttackCommon.cpp`，需要追查呼叫時機才看控制器。下圖說明排程，檔名省略共同前綴 `LucianAction_`。
 
 ```
 每幀由 LucianCharacter 呼叫
 HandleInput（LucianActionController.cpp）
   └ 依序試「目前狀態的接續規則」（lucian.json 的 transitions／freeTransitions），排在前面的優先
        TryTransition：輸入與條件成立 →
-         ├ 時間範圍已開且 CanStartAction（目標自身的條件）成立 → BeginAction 開始動作
+         ├ 時間範圍已開且 CanStartAction（目標自身的條件）成立 → BeginAction → 該動作的 Begin…
          └ 還沒開但在 bufferSeconds 內 → 存成單槽預輸入
 Update（LucianActionController.cpp）
   1. UpdateCompletion       先消費預輸入（TryConsumeBufferedAction），再試「按住」的規則（例如揮完接旋轉），最後判斷目前動作是否結束
   2. 推進動作時鐘與動畫取樣，DispatchActionEvents 發出途經的事件
   3. ApplyMovement          依動作決定水平速度並交給移動元件（Locomotion.cpp）
-  4. UpdateLocomotionState  非排他狀態下選 Idle／Walk／Jog／Run／跳躍／落地（Locomotion.cpp）
+  4. UpdateLocomotionState  先呼叫空中動作自己的落地／段落處理，再選一般移動／跳躍／落地（Locomotion.cpp）
   5. 時間推進後再跑一次 UpdateCompletion
-  6. UpdateEarlyTransition  預先排好下一段動畫的混合
+  6. UpdateEarlyTransition  預輸入優先，否則呼叫動作的 Preview…；一般狀態交給 PreviewLocomotion
 動作結束：FinishAction      回到 Locomotion，清掉預輸入
 ```
 
@@ -492,14 +494,18 @@ Update（LucianActionController.cpp）
 | 目標動作自身的條件（二段跳次數、跑步轉身方向） | `CanStartAction()` |
 | 預輸入 | `TryTransition()`、`TryConsumeBufferedAction()` |
 | 多段 phase、Hold 蓄力 | `EnterPhase()`、`IsPhaseFinished()`、`UpdateHoldRelease()` |
-| 各動作的流程（段落推進、何時結束、專屬移動） | `AttackA`／`AttackB`／`AttackC`／`HeavyAttack`／`AirHeavyAttack`／`AirAttack`／`SpinAttack`／`PodHold.cpp` |
-| 攻擊共用的機制（拔刀與方向、前進與轉向、旋轉、結束朝向、無人機跟隨朝向） | `AttackCommon.cpp` |
-| 閃避／跑步轉身 | `Dash.cpp`／`RunTurn.cpp` |
-| 一般移動、跳躍、落地 | `Locomotion.cpp` |
+| 各動作的完整流程（開始、段落推進與結束、專屬移動、落地、專屬預覽） | 對應的 `AttackA`／`AttackB`／`AttackC`／`HeavyAttack`／`AirHeavyAttack`／`AirAttack`／`SpinAttack`／`PodHold.cpp`；沒有專屬預覽時沿用地上的一般顯示 |
+| 攻擊共用的機制（拔刀與方向、前進距離與轉向、旋轉、結束朝向、無人機跟隨朝向） | `AttackCommon.cpp` |
+| 閃避／跑步轉身 | `Dash.cpp`／`RunTurn.cpp`；轉身的移動後姿勢補正在 `RebaseRunTurnBlend()`，控制器保留移動前快照與移動後的呼叫順序 |
+| 一般移動、跳躍／二段跳的開始、CombatIdle、一般顯示與預覽 | `Locomotion.cpp` |
+| 空中動作落地 | `AirAttack.cpp` 的 `LandAirAttack()`、`PodHold.cpp` 的 `LandPodHold()`、`AirHeavyAttack.cpp` 的 `UpdateAirHeavyAttack()`；由移動後的 `UpdateLocomotionState()` 呼叫 |
+| 動作專屬的提前預覽 | `AttackA`／`AttackB`／`AttackC.cpp` 的 `Preview…()` 與 `AirHeavyAttack.cpp` 的 `PreviewAirHeavyAttack()`；只選顯示，不提早執行接續 |
 | 動作事件（判定、特效、音效） | `AnimationEvents.cpp` |
 | 操作提示 | `Hints.cpp` |
 | 空中攻擊 | `AirAttack.cpp` |
 | 所有動作／狀態／動畫的清單與分類 | `LucianActionTable.h` |
+
+提前預覽仍沿用既有的候選選法，沒有擴充支援範圍：共用排程先處理預輸入（地上跳躍須由物理更新開始，不預覽）；A／B 選收刀或長按旋轉、C 選長按旋轉，空中重攻擊固定預覽 CombatIdle。動作的專屬預覽只在原有的「排他且接地」位置被呼叫。`FinishAction()` 的共用狀態清除，以及 `AnimationEvents.cpp` 的事件派送與 `ExitCurrentAction()` 關閉劍判定，仍由控制器安排；各動作呼叫它們，不各自複製。
 
 ### 動作的分類
 
@@ -566,8 +572,8 @@ Update（LucianActionController.cpp）
 動作設定、動作狀態、動畫的清單都只寫在 `LucianActionTable.h`；讀取器、驗證、F3、`IsExclusive()`／`IsAirAction()`／`IsAttack()` 都從這裡取得。漏寫的地方大多會在建置時報錯：
 
 1. 在 `LucianActionState`（`LucianActionSettings.h`）加入新狀態 → 建置失敗：`kStates` 少一列（`static_assert`）。
-2. 在 `kStates` 補上一列：名稱、對應的動作設定，以及「排他／空中動作／攻擊」三個分類 → 建置失敗：`CanStartAction`、`UpdateCompletion` 的 switch 沒有處理新狀態（C4062）。
-3. 補上 switch 的 case，並新增 `LucianAction_<動作名>.cpp` 撰寫流程（開始條件、更新、結束、專屬移動）。
+2. 在 `kStates` 補上一列：名稱、對應的動作設定、「排他／空中動作／攻擊」分類與「可當接續目標」 → 建置失敗：`CanStartAction`、`BeginAction`、`UpdateCompletion`、`UpdateEarlyTransition` 的 switch 沒有處理新狀態（C4062）。
+3. 補上 switch 的 case，並新增 `LucianAction_<動作名>.cpp`：以 `Begin…()` 寫開始處理，再寫更新、結束、專屬移動；需要落地處理或專屬提前預覽時也放在同檔。共用排程只呼叫這些函式，保持原有的輸入、動畫取樣、事件與物理更新順序；真正共用的攻擊計算放在 `AttackCommon.cpp`。
 4. 在 `LucianActionSettingsSet` 加入設定成員，並在 `kActions` 加一列（JSON 鍵名）。若需要新動畫，就在 `LucianAnimationState`、`LucianAnimationDefinitionSet` 和 `kAnimations` 各加一項（數量和順序都由 `static_assert` 檢查）。
 5. 在 `lucian.json`／`lucian_animations.json` 加入設定 → 漏寫時，啟動時會回報缺少的鍵名。
    再在接續規則裡寫「從哪裡、按什麼可以接到它」（`transitions`／`freeTransitions`），不需要改程式。
