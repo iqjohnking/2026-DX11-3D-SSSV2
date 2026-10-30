@@ -52,7 +52,7 @@ void SceneEditor::Update(Game& game)
         const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(game.GetSceneDefinitionApplier().GetPlayer());
         if (!m_IsSharedLoaded && player)
         {
-            m_LucianSettings = {player->IsFaceSDFEnabled(), player->GetAlphaDitherParams()};
+            m_LucianSettings = player->GetRenderingSettings();
             m_AnimationSettings = player->GetAnimationController().GetTransitions();
             m_OutlineSettings = game.GetSceneDefinitionApplier().GetOutlineSettings();
             m_IsSharedLoaded = true;

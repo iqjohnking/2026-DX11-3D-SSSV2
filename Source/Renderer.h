@@ -54,11 +54,15 @@ public:
     // 場面の Toon 設定を結び、顔 SDF は初期状態へ戻す。
     // Lucian はこの後に Head の姿勢と SDF 画像を別途設定する。
     void BindToonForDraw();
+    // shadowOrigin は外部の投影を調べる頭部の位置。そこから光源方向へ shadowSampleOffset だけずらして取得する。
     void SetFaceSDF(
         const DirectX::SimpleMath::Vector3& forward,
         const DirectX::SimpleMath::Vector3& right,
         const DirectX::SimpleMath::Vector3& up,
-        bool isEnabled);
+        bool isEnabled,
+        const DirectX::SimpleMath::Vector3& shadowOrigin,
+        bool isCastShadowEnabled,
+        float shadowSampleOffset);
     void BindAlphaDither(const AlphaDitherParams& params);
     // Lucian 以外のモデルの近距離フェード。遠距離フェードは使わない。
     void SetDefaultAlphaDither(const AlphaDitherParams& params) { m_DefaultAlphaDither = params; }
@@ -103,7 +107,9 @@ private:
         DirectX::SimpleMath::Vector4 Forward;
         DirectX::SimpleMath::Vector4 Right;
         DirectX::SimpleMath::Vector4 Up;
+        // x: SDF 有効、y: 外部投影有効、z: 投影の取得点の偏移量。
         DirectX::SimpleMath::Vector4 Options;
+        DirectX::SimpleMath::Vector4 ShadowOrigin;
     };
     struct AlphaDitherBufferData
     {

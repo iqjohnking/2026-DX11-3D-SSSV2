@@ -190,8 +190,9 @@ HRESULT Renderer::Create3DResources()
     {
         return result;
     }
-    static_assert(sizeof(FaceSDFBufferData) == 64);
+    static_assert(sizeof(FaceSDFBufferData) == 80);
     static_assert(offsetof(FaceSDFBufferData, Options) == 48);
+    static_assert(offsetof(FaceSDFBufferData, ShadowOrigin) == 64);
     static_assert(sizeof(AlphaDitherBufferData) == 48);
     static_assert(offsetof(AlphaDitherBufferData, NearFadeEnd) == 16);
     static_assert(offsetof(AlphaDitherBufferData, ScreenWidth) == 32);
@@ -322,7 +323,7 @@ HRESULT Renderer::Create3DResources()
 
     SetDirectionalLight(DirectionalLightSettings{});
     SetToonParams(ToonSettings{});
-    SetFaceSDF({}, {}, {}, false);
+    SetFaceSDF({}, {}, {}, false, {}, false, 0.0f);
     BindAlphaDitherWithoutFarFade();
     SetModelOutline({}, false);
     return S_OK;
@@ -531,7 +532,7 @@ void Renderer::BindToonForDraw()
     ID3D11Buffer* buffer = m_ToonBuffer.Get();
     m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
     ID3D11ShaderResourceView* emptyTexture = nullptr;
-    SetFaceSDF({}, {}, {}, false);
+    SetFaceSDF({}, {}, {}, false, {}, false, 0.0f);
     m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
 }
 
@@ -539,14 +540,18 @@ void Renderer::SetFaceSDF(
     const DirectX::SimpleMath::Vector3& forward,
     const DirectX::SimpleMath::Vector3& right,
     const DirectX::SimpleMath::Vector3& up,
-    bool isEnabled)
+    bool isEnabled,
+    const DirectX::SimpleMath::Vector3& shadowOrigin,
+    bool isCastShadowEnabled,
+    float shadowSampleOffset)
 {
     if (!m_Context || !m_FaceSDFBuffer) return;
     const FaceSDFBufferData data{
         {forward.x, forward.y, forward.z, 0.0f},
         {right.x, right.y, right.z, 0.0f},
         {up.x, up.y, up.z, 0.0f},
-        {isEnabled ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f}};
+        {isEnabled ? 1.0f : 0.0f, isCastShadowEnabled ? 1.0f : 0.0f, shadowSampleOffset, 0.0f},
+        {shadowOrigin.x, shadowOrigin.y, shadowOrigin.z, 1.0f}};
     m_Context->UpdateSubresource(m_FaceSDFBuffer.Get(), 0, nullptr, &data, 0, 0);
     ID3D11Buffer* buffer = m_FaceSDFBuffer.Get();
     m_Context->PSSetConstantBuffers(ShaderSlots::FaceSDF, 1, &buffer);

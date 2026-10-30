@@ -216,9 +216,16 @@ namespace
     {
         const std::string context = std::string(RenderingSettingsLoader::kPath) + ".lucian";
         const Json& lucian = JsonData::Object(document, "lucian", RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(lucian, {"faceSdfEnabled", "alphaDither"}, true, context);
+        JsonData::CheckKeys(lucian, {"faceSdfEnabled", "faceCastShadowEnabled", "faceShadowSampleOffset", "alphaDither"},
+            true, context);
         LucianRenderingSettings settings;
         JsonData::Read(lucian, "faceSdfEnabled", settings.IsFaceSDFEnabled, context);
+        JsonData::Read(lucian, "faceCastShadowEnabled", settings.IsFaceCastShadowEnabled, context);
+        JsonData::Read(lucian, "faceShadowSampleOffset", settings.FaceShadowSampleOffset, context);
+        if (settings.FaceShadowSampleOffset < 0.0f || settings.FaceShadowSampleOffset > 10.0f)
+        {
+            JsonData::Fail(context + ".faceShadowSampleOffset", "must be 0 to 10.");
+        }
         const std::string ditherContext = context + ".alphaDither";
         const Json& alphaDither = JsonData::Object(lucian, "alphaDither", context);
         JsonData::CheckKeys(alphaDither, {"nearFadeEnd", "nearFadeStart", "farFadeStart", "farFadeEnd",
@@ -391,6 +398,8 @@ bool RenderingSettingsLoader::SaveLucianSettings(const LucianRenderingSettings& 
         OrderedJson document = LoadEditableDocument();
         OrderedJson& lucian = document["lucian"];
         lucian["faceSdfEnabled"] = settings.IsFaceSDFEnabled;
+        lucian["faceCastShadowEnabled"] = settings.IsFaceCastShadowEnabled;
+        lucian["faceShadowSampleOffset"] = JsonData::Number(settings.FaceShadowSampleOffset);
         const AlphaDitherParams& dither = settings.AlphaDither;
         OrderedJson& alphaDither = lucian["alphaDither"];
         alphaDither["nearFadeEnd"] = JsonData::Number(dither.NearFadeEnd);

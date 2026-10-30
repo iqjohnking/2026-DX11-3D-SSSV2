@@ -72,6 +72,8 @@ public:
     }
     bool IsFaceSDFEnabled() const { return m_IsFaceSDFEnabled; }
     void SetFaceSDFEnabled(bool isEnabled) { m_IsFaceSDFEnabled = isEnabled; }
+    // 現在適用中の描画効果。Debug の編集稿の初期値に使う。
+    LucianRenderingSettings GetRenderingSettings() const;
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
     LucianAnimationController& GetAnimationController() { return m_Animation; }
@@ -159,6 +161,8 @@ private:
     std::shared_ptr<const Texture> m_FaceSDFTexture;
     // 描画効果は assets/settings/rendering.json から適用する。
     bool m_IsFaceSDFEnabled = false;
+    bool m_IsFaceCastShadowEnabled = false;
+    float m_FaceShadowSampleOffset = 0.0f;
     int m_HeadNodeIndex = -1;
     AlphaDitherParams m_AlphaDitherParams{};
     LucianAnimationController m_Animation;

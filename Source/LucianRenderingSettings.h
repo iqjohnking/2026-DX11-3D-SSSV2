@@ -6,5 +6,8 @@
 struct LucianRenderingSettings
 {
     bool IsFaceSDFEnabled = false;
+    // 顔 SDF に他の物体の投影を重ねる。頭部から光源方向へ FaceShadowSampleOffset だけずらした一点で調べる。
+    bool IsFaceCastShadowEnabled = false;
+    float FaceShadowSampleOffset = 0.0f;
     AlphaDitherParams AlphaDither{};
 };

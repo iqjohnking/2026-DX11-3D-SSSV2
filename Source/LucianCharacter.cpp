@@ -866,7 +866,19 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
 void LucianCharacter::ApplyRenderingSettings(const LucianRenderingSettings& settings)
 {
     SetFaceSDFEnabled(settings.IsFaceSDFEnabled);
+    m_IsFaceCastShadowEnabled = settings.IsFaceCastShadowEnabled;
+    m_FaceShadowSampleOffset = settings.FaceShadowSampleOffset;
     GetAlphaDitherParams() = settings.AlphaDither;
+}
+
+LucianRenderingSettings LucianCharacter::GetRenderingSettings() const
+{
+    LucianRenderingSettings settings;
+    settings.IsFaceSDFEnabled = m_IsFaceSDFEnabled;
+    settings.IsFaceCastShadowEnabled = m_IsFaceCastShadowEnabled;
+    settings.FaceShadowSampleOffset = m_FaceShadowSampleOffset;
+    settings.AlphaDither = m_AlphaDitherParams;
+    return settings;
 }
 
 void LucianCharacter::OnBodyPushed()
@@ -999,7 +1011,8 @@ void LucianCharacter::BindFaceSDF()
     up.Normalize();
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
     {
-        renderer->SetFaceSDF(forward, right, up, true);
+        renderer->SetFaceSDF(forward, right, up, true,
+            headWorld.Translation(), m_IsFaceCastShadowEnabled, m_FaceShadowSampleOffset);
     }
     m_FaceSDFTexture->SetGpu(ShaderSlots::FaceSDFTexture);
 }
