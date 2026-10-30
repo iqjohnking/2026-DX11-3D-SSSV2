@@ -1,0 +1,22 @@
+﻿#pragma once
+
+#include <array>
+#include <cstddef>
+#include "Graphics/Material/OutlineSettings.h"
+#include "Scene/Definition/SceneObjectType.h"
+
+// 物件の class ごとの外輪郭。同じ class の物件はすべて同じ設定を共有する。
+// 配置物件は SceneObjectType で引き、Lucian が持つ剣と無人機は個別の欄に置く。
+struct ObjectOutlineSettings
+{
+    std::array<OutlineSettings, kSceneObjectTypeCount> Types{};
+    OutlineSettings LucianSword;
+    OutlineSettings LucianDrone;
+
+    OutlineSettings& Get(SceneObjectType type) { return Types[static_cast<std::size_t>(type)]; }
+    const OutlineSettings& Get(SceneObjectType type) const { return Types[static_cast<std::size_t>(type)]; }
+    bool operator==(const ObjectOutlineSettings& other) const
+    {
+        return Types == other.Types && LucianSword == other.LucianSword && LucianDrone == other.LucianDrone;
+    }
+};

@@ -1,0 +1,41 @@
+﻿#include "Scene/Stage/Area/StageAreaController.h"
+
+void StageAreaController::Reset()
+{
+    m_CurrentAreaIndex.reset();
+    m_IsAreaSelected = false;
+}
+
+std::optional<StageAreaSelection> StageAreaController::Update(
+    const DirectX::SimpleMath::Vector3& playerPosition,
+    const SceneDefinition& definition)
+{
+    std::optional<std::size_t> selected;
+    for (std::size_t index = 0; index < definition.StageAreas.size(); ++index)
+    {
+        const StageAreaDefinition& area = definition.StageAreas[index];
+        const BoundingBoxAABB& bounds = area.Bounds;
+        const bool isContains = playerPosition.x >= bounds.Min.x && playerPosition.x <= bounds.Max.x &&
+            playerPosition.y >= bounds.Min.y && playerPosition.y <= bounds.Max.y &&
+            playerPosition.z >= bounds.Min.z && playerPosition.z <= bounds.Max.z;
+        // 同じ優先度では、定義順が後の区画を選ぶ。
+        if (isContains && (!selected || area.Priority >= definition.StageAreas[*selected].Priority))
+        {
+            selected = index;
+        }
+    }
+    if (m_IsAreaSelected && selected == m_CurrentAreaIndex) return std::nullopt;
+    m_CurrentAreaIndex = selected;
+    m_IsAreaSelected = true;
+
+    const StageAreaDefinition* area = (selected) ? &definition.StageAreas[*selected] : nullptr;
+    const std::string& cameraId = (area && !area->CameraProfileId.empty()) ?
+        area->CameraProfileId : definition.DefaultCameraProfileId;
+    const std::string& lightingId = (area && !area->LightingProfileId.empty()) ?
+        area->LightingProfileId : definition.DefaultLightingProfileId;
+    // ID の存在は Loader で確認済み。更新中に定義を書き換えない。
+    return StageAreaSelection{
+        (area) ? area->MovementSettings : definition.DefaultMovementSettings,
+        &definition.CameraProfiles.at(cameraId),
+        &definition.LightingProfiles.at(lightingId)};
+}

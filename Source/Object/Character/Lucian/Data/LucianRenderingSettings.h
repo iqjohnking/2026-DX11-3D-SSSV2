@@ -1,0 +1,13 @@
+﻿#pragma once
+
+#include "Graphics/Material/AlphaDitherParams.h"
+
+// Lucian の描画効果。調整値は assets/settings/rendering.json に置き、ここは中性値だけを持つ。
+struct LucianRenderingSettings
+{
+    bool IsFaceSDFEnabled = false;
+    // 顔 SDF に他の物体の投影を重ねる。頭部から光源方向へ FaceShadowSampleOffset だけずらした一点で調べる。
+    bool IsFaceCastShadowEnabled = false;
+    float FaceShadowSampleOffset = 0.0f;
+    AlphaDitherParams AlphaDither{};
+};

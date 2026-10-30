@@ -14,7 +14,11 @@ cbuffer FaceSDFBuffer : register(b2)
     float4 FaceSDFRight;
     float4 FaceSDFUp;
     float FaceSDFEnabled;
-    float3 FaceSDFPadding;
+    float FaceCastShadowEnabled;
+    float FaceShadowSampleOffset;
+    float FaceSDFPadding;
+    // xyz は Head のワールド位置。外部の投影を調べる基準点。
+    float4 FaceShadowOrigin;
 };
 
 cbuffer AlphaDitherBuffer : register(b7)
@@ -125,6 +129,18 @@ float ComputeFaceSDFLighting(float2 uv, float3 lightDirection)
     return saturate(facingLight * 0.5f + sdf * 0.5f + 0.25f);
 }
 
+// 顔の自己陰影は SDF に任せ、他の物体による投影だけを頭部付近の一点で調べる。
+// 取得点は頭から光源方向へずらし、自分の髪や頭に遮られないようにする。
+float ComputeFaceCastShadowVisibility(float3 lightDirection)
+{
+    float visibility = 1.0f;
+    if (FaceCastShadowEnabled > 0.5f)
+    {
+        visibility = ComputePointShadowVisibility(FaceShadowOrigin.xyz + lightDirection * FaceShadowSampleOffset);
+    }
+    return visibility;
+}
+
 float3 ApplyFaceSDF(float3 baseLit, float sdfLighting)
 {
 
@@ -170,7 +186,10 @@ float4 main(in PixelInput input) : SV_Target
     {
         if (FaceSDFEnabled > 0.5f)
         {
-            toonColor = ApplyFaceSDF(baseLit, ComputeFaceSDFLighting(input.FaceUv, lightDirection));
+            // 身体の Half-Lambert × 投影と同じく、閾値判定の前に投影の可視度を掛ける。
+            float sdfLighting = ComputeFaceSDFLighting(input.FaceUv, lightDirection)
+                * ComputeFaceCastShadowVisibility(lightDirection);
+            toonColor = ApplyFaceSDF(baseLit, sdfLighting);
         }
         else
         {

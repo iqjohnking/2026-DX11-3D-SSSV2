@@ -1,0 +1,431 @@
+﻿#include "Scene/Definition/SceneDefinitionLoader.h"
+#include "Scene/Definition/SceneDefinition.h"
+
+#include <cmath>
+#include <filesystem>
+#include <limits>
+#include <set>
+#include <stdexcept>
+#include "File/JsonFile.h"
+#include "Resource/ResourceManager.h"
+
+using namespace DirectX::SimpleMath;
+
+namespace
+{
+    using Json = nlohmann::json;
+
+    void Require(bool isCondition, const std::string& message)
+    {
+        if (!isCondition)
+        {
+            throw std::runtime_error(message);
+        }
+    }
+
+    float Number(const Json& value)
+    {
+        Require(value.is_number(), "Expected a number.");
+        const float number = value.get<float>();
+        Require(std::isfinite(number), "Expected a finite number.");
+        return number;
+    }
+
+    float Number(const Json& object, const char* key, float fallback)
+    {
+        return (object.contains(key)) ? Number(object.at(key)) : fallback;
+    }
+
+    float Range(const Json& object, const char* key, float fallback, float minimum, float maximum)
+    {
+        const float number = Number(object, key, fallback);
+        Require(number >= minimum && number <= maximum, std::string(key) + " is out of range.");
+        return number;
+    }
+
+    Vector3 Vector(const Json& value)
+    {
+        Require(value.is_array() && value.size() == 3, "Expected three vector components.");
+        return {Number(value[0]), Number(value[1]), Number(value[2])};
+    }
+
+    Vector3 Vector(const Json& object, const char* key, const Vector3& fallback)
+    {
+        return (object.contains(key)) ? Vector(object.at(key)) : fallback;
+    }
+
+    Color ReadColor(const Json& object, const char* key, const Color& fallback)
+    {
+        if (!object.contains(key)) return fallback;
+        const nlohmann::json& value = object.at(key);
+        Require(value.is_array() && value.size() == 4, "Expected four linear color components.");
+        Color color{Number(value[0]), Number(value[1]), Number(value[2]), Number(value[3])};
+        Require(color.x >= 0.0f && color.y >= 0.0f && color.z >= 0.0f &&
+            color.w >= 0.0f && color.w <= 1.0f, "Invalid linear color.");
+        return color;
+    }
+
+    Vector3 Axis(const Json& object, const char* key, const Vector3& fallback)
+    {
+        Vector3 axis = Vector(object, key, fallback);
+        const double length = std::hypot(static_cast<double>(axis.x), static_cast<double>(axis.z));
+        Require(std::abs(axis.y) <= 1.0e-6f && length > 1.0e-6 && std::isfinite(length),
+            std::string(key) + " must be a nonzero horizontal axis.");
+        axis = {static_cast<float>(axis.x / length), 0.0f, static_cast<float>(axis.z / length)};
+        return axis;
+    }
+
+    AreaMovementSettings ReadMovement(const Json& value)
+    {
+        Require(value.is_object(), "Movement settings must be an object.");
+        AreaMovementSettings result;
+        const std::string mode = value.value("mode", "Free3D");
+        if (mode == "Free3D")
+        {
+            result.Mode = AreaMovementMode::Free3D;
+        }
+        else if (mode == "SideAxis")
+        {
+            result.Mode = AreaMovementMode::SideAxis;
+        }
+        else if (mode == "TopDown2D")
+        {
+            result.Mode = AreaMovementMode::TopDown2D;
+        }
+        else if (mode == "Rail")
+        {
+            result.Mode = AreaMovementMode::Rail;
+        }
+        else
+        {
+            throw std::runtime_error("Unknown movement mode: " + mode);
+        }
+        result.MoveAxis = Axis(value, "moveAxis", result.MoveAxis);
+        result.RailAxis = Axis(value, "railAxis", result.RailAxis);
+        result.RailPoint = Vector(value, "railPoint", result.RailPoint);
+        result.IsRailAlignmentEnabled = value.value("enableRailAlign", false);
+        result.RailAlignSpeed = Range(value, "railAlignSpeed", result.RailAlignSpeed, 0.0f, 1000.0f);
+        result.DirectionHoldSeconds = Range(value, "directionHoldSeconds", result.DirectionHoldSeconds, 0.0f, 60.0f);
+        result.DirectionHoldBreakAngleDegrees = Range(value, "directionHoldBreakAngleDegrees",
+            result.DirectionHoldBreakAngleDegrees, 0.0f, 180.0f);
+        return result;
+    }
+
+    AreaCameraSettings ReadCamera(const Json& value)
+    {
+        Require(value.is_object(), "Camera settings must be an object.");
+        AreaCameraSettings result;
+        const std::string mode = value.value("mode", "Orbit");
+        if (mode == "Orbit")
+        {
+            result.Mode = AreaCameraMode::Orbit;
+        }
+        else if (mode == "FixedAngle")
+        {
+            result.Mode = AreaCameraMode::FixedAngle;
+        }
+        else
+        {
+            throw std::runtime_error("Unknown camera mode: " + mode);
+        }
+        const std::string input = value.value("inputMode", "Orbit");
+        if (input == "Orbit")
+        {
+            result.InputMode = AreaCameraInputMode::Orbit;
+        }
+        else if (input == "LookAhead")
+        {
+            result.InputMode = AreaCameraInputMode::LookAhead;
+        }
+        else if (input == "None")
+        {
+            result.InputMode = AreaCameraInputMode::None;
+        }
+        else
+        {
+            throw std::runtime_error("Unknown camera input mode: " + input);
+        }
+        Require(result.Mode != AreaCameraMode::FixedAngle || result.InputMode != AreaCameraInputMode::Orbit,
+            "FixedAngle camera requires LookAhead or None input.");
+        result.FieldOfViewDegrees = Range(value, "fieldOfViewDegrees", result.FieldOfViewDegrees, 1.0f, 179.0f);
+        result.YawDegrees = Number(value, "yawDegrees", result.YawDegrees);
+        result.PitchDegrees = Range(value, "pitchDegrees", result.PitchDegrees, -88.0f, 88.0f);
+        result.AngleSmoothSpeed = Range(value, "angleSmoothSpeed", result.AngleSmoothSpeed, 0.0f, 1000.0f);
+        result.FieldOfViewSmoothSpeed = Range(value, "fieldOfViewSmoothSpeed", result.FieldOfViewSmoothSpeed, 0.0f, 1000.0f);
+        GameplayCameraControllerSettings& controller = result.Controller;
+        controller.YawSpeedDegrees = Range(value, "yawSpeedDegrees", controller.YawSpeedDegrees, 0.0f, 1000.0f);
+        controller.PitchSpeedDegrees = Range(value, "pitchSpeedDegrees", controller.PitchSpeedDegrees, 0.0f, 1000.0f);
+        controller.MouseRadiansPerPixel = Range(value, "mouseRadiansPerPixel", controller.MouseRadiansPerPixel, 0.0f, 1.0f);
+        controller.MinPitchDegrees = Range(value, "minPitchDegrees", controller.MinPitchDegrees, -88.0f, 88.0f);
+        controller.MaxPitchDegrees = Range(value, "maxPitchDegrees", controller.MaxPitchDegrees, -88.0f, 88.0f);
+        Require(controller.MinPitchDegrees <= controller.MaxPitchDegrees, "Invalid camera pitch limits.");
+        controller.InitialPitchDegrees = Range(value, "initialPitchDegrees", controller.InitialPitchDegrees,
+            controller.MinPitchDegrees, controller.MaxPitchDegrees);
+        controller.IsXInverted = value.value("invertX", false);
+        controller.IsYInverted = value.value("invertY", false);
+        controller.LookAtOffset = Vector(value, "lookAtOffset", controller.LookAtOffset);
+        const nlohmann::json& arm = value.value("arm", Json::object());
+        Require(arm.is_object(), "Camera arm must be an object.");
+        result.Arm.ArmLength = Range(arm, "length", result.Arm.ArmLength, 0.01f, 10000.0f);
+        result.Arm.TargetOffset = Vector(arm, "targetOffset", result.Arm.TargetOffset);
+        result.Arm.SocketOffset = Vector(arm, "socketOffset", result.Arm.SocketOffset);
+        result.Arm.PositionLagSpeed = Range(arm, "positionLagSpeed", result.Arm.PositionLagSpeed, 0.0f, 1000.0f);
+        result.Arm.FocusRadius = Range(arm, "focusRadius", result.Arm.FocusRadius, 0.0f, 10000.0f);
+        result.Arm.FocusCentering = Range(arm, "focusCentering", result.Arm.FocusCentering, 0.0f, 1.0f);
+        result.Arm.IsCollisionEnabled = arm.value("collisionEnabled", result.Arm.IsCollisionEnabled);
+        result.Arm.CollisionMargin = Range(arm, "collisionMargin", result.Arm.CollisionMargin, 0.0f, 1000.0f);
+        result.Arm.RecoverSpeed = Range(arm, "recoverSpeed", result.Arm.RecoverSpeed, 0.0f, 1000.0f);
+        const std::string space = value.value("lookAheadSpace", "CameraLocal");
+        if (space == "CameraLocal")
+        {
+            result.LookAheadSpace = AreaLookAheadSpace::CameraLocal;
+        }
+        else if (space == "WorldXZ")
+        {
+            result.LookAheadSpace = AreaLookAheadSpace::WorldXZ;
+        }
+        else
+        {
+            throw std::runtime_error("Unknown look-ahead space: " + space);
+        }
+        if (value.contains("lookAheadMaxOffset"))
+        {
+            const nlohmann::json& offset = value.at("lookAheadMaxOffset");
+            Require(offset.is_array() && offset.size() == 2, "Expected two look-ahead components.");
+            result.LookAheadMaxOffset = {Number(offset[0]), Number(offset[1])};
+            Require(result.LookAheadMaxOffset.x >= 0.0f && result.LookAheadMaxOffset.y >= 0.0f,
+                "Look-ahead offsets must not be negative.");
+        }
+        result.LookAheadSmoothSpeed = Range(value, "lookAheadSmoothSpeed", result.LookAheadSmoothSpeed, 0.0f, 1000.0f);
+        return result;
+    }
+
+    ToonAreaSettings ReadToonArea(const Json& value, ToonAreaSettings settings, float maxSmoothness)
+    {
+        Require(value.is_object(), "Toon area must be an object.");
+        settings.ShadowColor = ReadColor(value, "shadowColor", settings.ShadowColor);
+        settings.ShadowThreshold = Range(value, "shadowThreshold", settings.ShadowThreshold, 0.0f, 1.0f);
+        settings.ShadowSmoothness = Range(value, "shadowSmoothness", settings.ShadowSmoothness, 0.0f, maxSmoothness);
+        settings.MinLight = Range(value, "minLight", settings.MinLight, 0.0f, 1.0f);
+        return settings;
+    }
+
+    AreaLightingSettings ReadLighting(const Json& value)
+    {
+        Require(value.is_object(), "Lighting settings must be an object.");
+        AreaLightingSettings result;
+        const nlohmann::json& directional = value.value("directional", Json::object());
+        Require(directional.is_object(), "Directional light must be an object.");
+        result.Directional.Ambient = ReadColor(directional, "ambient", result.Directional.Ambient);
+        result.Directional.Diffuse = ReadColor(directional, "diffuse", result.Directional.Diffuse);
+        if (directional.contains("direction"))
+        {
+            Vector3 direction = Vector(directional.at("direction"));
+            const double length = std::hypot(static_cast<double>(direction.x),
+                static_cast<double>(direction.y), static_cast<double>(direction.z));
+            Require(length > 1.0e-6 && std::isfinite(length), "Light direction must not be zero.");
+            result.Directional.Direction = {static_cast<float>(direction.x / length),
+                static_cast<float>(direction.y / length), static_cast<float>(direction.z / length), 0.0f};
+        }
+        const nlohmann::json& toon = value.value("toon", Json::object());
+        Require(toon.is_object(), "Toon settings must be an object.");
+        result.Toon.BodyToon = ReadToonArea(toon.value("body", Json::object()), result.Toon.BodyToon, 0.5f);
+        result.Toon.FaceToon = ReadToonArea(toon.value("face", Json::object()), result.Toon.FaceToon, 0.001f);
+        return result;
+    }
+
+    SceneObjectDefinition ReadObject(const Json& value)
+    {
+        Require(value.is_object(), "Object definition must be an object.");
+        SceneObjectDefinition result;
+        result.Id = value.at("id").get<std::string>();
+        const std::string type = value.at("type").get<std::string>();
+        if (type == "StageGround")
+        {
+            result.Type = SceneObjectType::StageGround;
+        }
+        else if (type == "StagePlatform")
+        {
+            result.Type = SceneObjectType::StagePlatform;
+        }
+        else if (type == "StageRamp")
+        {
+            result.Type = SceneObjectType::StageRamp;
+        }
+        else if (type == "StageCylinder")
+        {
+            result.Type = SceneObjectType::StageCylinder;
+        }
+        else if (type == "Lucian")
+        {
+            result.Type = SceneObjectType::Lucian;
+        }
+        else if (type == "EnemyRobot")
+        {
+            result.Type = SceneObjectType::EnemyRobot;
+        }
+        else if (type == "EnemyRobotRanged")
+        {
+            result.Type = SceneObjectType::EnemyRobotRanged;
+        }
+        else if (type == "Goal")
+        {
+            result.Type = SceneObjectType::Goal;
+        }
+        else
+        {
+            throw std::runtime_error("Unsupported V2 object type: " + type);
+        }
+        result.IsActive = value.value("active", true);
+        const nlohmann::json& transform = value.value("transform", Json::object());
+        Require(transform.is_object(), "Transform must be an object.");
+        result.InitialTransform.SetPosition(Vector(transform, "position", Vector3::Zero));
+        const Vector3 degrees = Vector(transform, "rotationDegrees", Vector3::Zero);
+        result.InitialTransform.SetRotation(degrees * (DirectX::XM_PI / 180.0f));
+        const Vector3 scale = Vector(transform, "scale", Vector3::One);
+        Require(scale.x > 0.0f && scale.y > 0.0f && scale.z > 0.0f, "Object scale must be positive.");
+        result.InitialTransform.SetScale(scale);
+        Require(std::abs(degrees.x) < 1.0e-6f && std::abs(degrees.z) < 1.0e-6f,
+            "Current V2 level objects support yaw rotation only.");
+        if (result.Type == SceneObjectType::StageCylinder)
+        {
+            Require(std::abs(scale.x - scale.z) < 1.0e-6f, "Cylinder requires equal X/Z scale.");
+        }
+        const nlohmann::json& properties = value.value("properties", Json::object());
+        Require(properties.is_object(), "Object properties must be an object.");
+        result.Size = Vector(properties, "size", result.Size);
+        Require(result.Size.x >= 0.01f && result.Size.y >= 0.01f && result.Size.z >= 0.01f,
+            "Object size must be at least 0.01, matching V2 terrain limits.");
+        result.Radius = Range(properties, "radius", result.Radius, 0.01f, 10000.0f);
+        result.BottomLength = Range(properties, "bottomLength", result.BottomLength, 0.01f, 10000.0f);
+        result.TopLength = Range(properties, "topLength", result.TopLength, 0.01f, result.BottomLength);
+        result.TopPosition = Range(properties, "topPosition", result.TopPosition, 0.0f, 1.0f);
+        if (value.contains("appearance"))
+        {
+            const Json& appearance = value.at("appearance");
+            Require(appearance.is_object(), "Object appearance must be an object.");
+            SceneObjectAppearanceSettings settings;
+            // 外輪郭は種類ごとの共通設定へ移した。古い配置の値を黙って捨てない。
+            Require(!appearance.contains("outline"),
+                "Object outline moved to assets/settings/rendering.json outline; remove appearance.outline.");
+            settings.Tint = ReadColor(appearance, "tint", settings.Tint);
+            result.Appearance = settings;
+        }
+        return result;
+    }
+}
+
+bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefinition& outDefinition, std::string& error)
+{
+    try
+    {
+        Require(document.is_object(), "Level must be an object.");
+        Require(document.at("formatVersion").is_number_integer() && document.at("formatVersion") == 1,
+            "Unsupported V2 level formatVersion.");
+        SceneDefinition result;
+        result.Name = document.at("name").get<std::string>();
+        result.PlayerId = document.at("playerId").get<std::string>();
+        const nlohmann::json& objects = document.at("objects");
+        Require(objects.is_array(), "objects must be an array.");
+        std::set<std::string> objectIds;
+        std::size_t players = 0;
+        for (const nlohmann::json& object : objects)
+        {
+            SceneObjectDefinition definition = ReadObject(object);
+            Require(!definition.Id.empty() && objectIds.insert(definition.Id).second,
+                "Empty or duplicate object ID: " + definition.Id);
+            if (definition.Type == SceneObjectType::Lucian)
+            {
+                ++players;
+                Require(definition.Id == result.PlayerId && definition.IsActive, "playerId must name the active Lucian.");
+            }
+            result.Objects.push_back(std::move(definition));
+        }
+        Require(players == 1, "Level requires exactly one Lucian player.");
+        const nlohmann::json& camera = document.at("camera");
+        Require(camera.is_object(), "camera must be an object.");
+        result.DefaultCameraProfileId = camera.at("defaultProfileId").get<std::string>();
+        result.CameraPosition = Vector(camera, "position", result.CameraPosition);
+        result.CameraTarget = Vector(camera, "target", result.CameraTarget);
+        const Vector3 view = result.CameraTarget - result.CameraPosition;
+        Require(view.LengthSquared() > 1.0e-6f && view.Cross(Vector3::Up).LengthSquared() > 1.0e-6f,
+            "Invalid initial camera view.");
+        result.NearPlane = Range(camera, "nearPlane", result.NearPlane, 0.001f, 100000.0f);
+        result.FarPlane = Range(camera, "farPlane", result.FarPlane, result.NearPlane, 1000000.0f);
+        Require(result.FarPlane > result.NearPlane, "farPlane must exceed nearPlane.");
+        Require(camera.at("profiles").is_object(), "camera.profiles must be an object.");
+        for (const auto& [id, value] : camera.at("profiles").items())
+        {
+            Require(!id.empty(), "Camera profile ID must not be empty.");
+            result.CameraProfiles.emplace(id, ReadCamera(value));
+        }
+        const nlohmann::json& lighting = document.at("lighting");
+        Require(lighting.is_object(), "lighting must be an object.");
+        result.DefaultLightingProfileId = lighting.at("defaultProfileId").get<std::string>();
+        Require(lighting.at("profiles").is_object(), "lighting.profiles must be an object.");
+        for (const auto& [id, value] : lighting.at("profiles").items())
+        {
+            Require(!id.empty(), "Lighting profile ID must not be empty.");
+            result.LightingProfiles.emplace(id, ReadLighting(value));
+        }
+        Require(result.CameraProfiles.contains(result.DefaultCameraProfileId), "Default camera profile was not found.");
+        Require(result.LightingProfiles.contains(result.DefaultLightingProfileId), "Default lighting profile was not found.");
+        result.DefaultMovementSettings = ReadMovement(document.value("defaultMovementSettings", Json::object()));
+        const nlohmann::json& areas = document.at("stageAreas");
+        Require(areas.is_array(), "stageAreas must be an array.");
+        std::set<std::string> areaIds;
+        for (const nlohmann::json& value : areas)
+        {
+            Require(value.is_object(), "Area must be an object.");
+            StageAreaDefinition area;
+            area.Id = value.at("id").get<std::string>();
+            Require(!area.Id.empty() && areaIds.insert(area.Id).second, "Empty or duplicate area ID: " + area.Id);
+            area.Bounds.Min = Vector(value.at("bounds").at("min"));
+            area.Bounds.Max = Vector(value.at("bounds").at("max"));
+            Require(area.Bounds.Min.x <= area.Bounds.Max.x && area.Bounds.Min.y <= area.Bounds.Max.y &&
+                area.Bounds.Min.z <= area.Bounds.Max.z, "Area min must not exceed max: " + area.Id);
+            if (value.contains("priority"))
+            {
+                const nlohmann::json& priority = value.at("priority");
+                Require(priority.is_number_integer() && priority.get<double>() >= std::numeric_limits<int>::min() &&
+                    priority.get<double>() <= std::numeric_limits<int>::max(), "Invalid area priority: " + area.Id);
+                area.Priority = priority.get<int>();
+            }
+            area.CameraProfileId = value.value("cameraProfileId", "");
+            area.LightingProfileId = value.value("lightingProfileId", "");
+            Require(area.CameraProfileId.empty() || result.CameraProfiles.contains(area.CameraProfileId),
+                "Unknown camera profile in area: " + area.Id);
+            Require(area.LightingProfileId.empty() || result.LightingProfiles.contains(area.LightingProfileId),
+                "Unknown lighting profile in area: " + area.Id);
+            area.MovementSettings = ReadMovement(value.value("movementSettings", Json::object()));
+            result.StageAreas.push_back(std::move(area));
+        }
+        outDefinition = std::move(result);
+        error.clear();
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool SceneDefinitionLoader::Load(const std::string& filePath, SceneDefinition& outDefinition, std::string& error)
+{
+    std::string resolved;
+    if (!ResourceManager::ResolvePath(filePath, resolved, error)) return false;
+    try
+    {
+        if (Decode(JsonFile::Load(std::filesystem::path(std::u8string(resolved.begin(), resolved.end()))), outDefinition, error))
+        {
+            return true;
+        }
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+    }
+    error = filePath + ": " + error;
+    return false;
+}

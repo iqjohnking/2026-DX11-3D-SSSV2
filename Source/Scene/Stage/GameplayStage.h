@@ -1,0 +1,46 @@
+﻿#pragma once
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include "Scene/Stage/Area/StageAreaController.h"
+#include "Scene/Stage/Flow/StageFlowController.h"
+
+class Game;
+class PlayableCharacterBase;
+class SceneDefinitionApplier;
+
+// 遊び中のステージ。物件の所有と毎フレームの世界更新は Game に残す。
+class GameplayStage final
+{
+public:
+    GameplayStage() = default;
+    GameplayStage(SceneDefinition definition, std::string sourcePath);
+    bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
+    // 成功時は光源を借用として返し、失敗時は nullptr。Scene は直後に描画用データへコピーする。
+    const AreaLightingSettings* Initialize(Game& game, std::string& error);
+    // 光源が変わった場合だけ、Initialize と同じ寿命の借用を返す。
+    const AreaLightingSettings* Update(Game& game);
+    bool UpdatePresentation(float realDeltaTime) { return m_FlowController.UpdatePresentation(realDeltaTime); }
+    bool IsGameplayActive() const { return m_FlowController.IsGameplayActive(); }
+    const StageFlowController& GetFlowController() const { return m_FlowController; }
+    std::shared_ptr<PlayableCharacterBase> GetPlayer() const;
+    const StageAreaDefinition* GetCurrentArea() const;
+    const SceneDefinition& GetDefinition() const;
+    const std::string& GetSourcePath() const { return m_SourcePath; }
+
+private:
+    const AreaLightingSettings* ApplyPlayerAreaSettings(Game& game);
+    SceneDefinition m_Definition;
+    std::string m_SourcePath = "assets/stage/v2_test.json";
+    bool m_IsFileLoadPending = true;
+    // Game が持つ配置の対応表を借りる。ステージ自身は世界物件を所有しない。
+    SceneDefinitionApplier* m_DefinitionApplier = nullptr;
+    std::weak_ptr<PlayableCharacterBase> m_Player;
+    StageAreaController m_AreaController;
+    StageFlowController m_FlowController;
+#if defined(_DEBUG)
+    std::uint64_t m_AppliedSettingsRevision = 0;
+#endif
+};

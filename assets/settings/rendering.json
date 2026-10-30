@@ -13,7 +13,9 @@
             "nearFadeEnd": 0.0,
             "nearFadeStart": 0.5
         },
-        "faceSdfEnabled": true
+        "faceCastShadowEnabled": true,
+        "faceSdfEnabled": true,
+        "faceShadowSampleOffset": 0.5
     },
     "outline": {
         "defaults": {

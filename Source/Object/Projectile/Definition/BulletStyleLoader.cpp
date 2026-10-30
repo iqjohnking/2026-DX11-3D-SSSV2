@@ -1,0 +1,125 @@
+﻿#include "Object/Projectile/Definition/BulletStyleLoader.h"
+
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+#include "File/JsonData.h"
+
+namespace
+{
+    using Json = nlohmann::json;
+    constexpr int kFormatVersion = 1;
+
+    void ReadBlendMode(const Json& object, BulletBlendMode& mode, const std::string& context)
+    {
+        if (!object.contains("blendMode")) return;
+        std::string name;
+        JsonData::Read(object, "blendMode", name, context);
+        if (name == "opaque")
+        {
+            mode = BulletBlendMode::Opaque;
+        }
+        else if (name == "additive")
+        {
+            mode = BulletBlendMode::IsAdditive;
+        }
+        else if (name == "alpha")
+        {
+            mode = BulletBlendMode::Alpha;
+        }
+        else
+        {
+            JsonData::Fail(context + ".blendMode", "must be opaque, additive or alpha.");
+        }
+    }
+
+    void ReadStyle(const Json& object, BulletStyleSettings& style, bool isAllRequired, const std::string& context)
+    {
+        JsonData::CheckKeys(object, {"blendMode", "coreColor", "rimColor", "rimPower", "opacity", "noiseColor",
+            "noiseScale", "noiseSpeed", "noiseContrast", "highlightColor", "highlightPower", "highlightDirection",
+            "shading", "hitEffect"}, isAllRequired, context);
+        ReadBlendMode(object, style.BlendMode, context);
+        JsonData::Read(object, "coreColor", style.CoreColor, context);
+        JsonData::Read(object, "rimColor", style.RimColor, context);
+        JsonData::Read(object, "rimPower", style.RimPower, context);
+        JsonData::Read(object, "opacity", style.Opacity, context);
+        JsonData::Read(object, "noiseColor", style.NoiseColor, context);
+        JsonData::Read(object, "noiseScale", style.NoiseScale, context);
+        JsonData::Read(object, "noiseSpeed", style.NoiseSpeed, context);
+        JsonData::Read(object, "noiseContrast", style.NoiseContrast, context);
+        JsonData::Read(object, "highlightColor", style.HighlightColor, context);
+        JsonData::Read(object, "highlightPower", style.HighlightPower, context);
+        JsonData::Read(object, "highlightDirection", style.HighlightDirection, context);
+        JsonData::Read(object, "shading", style.Shading, context);
+        JsonData::Read(object, "hitEffect", style.HitEffect, context);
+    }
+
+    void Validate(const BulletStyleSettings& style, const std::string& context)
+    {
+        if (JsonData::HasNegativeComponent(style.CoreColor) || JsonData::HasNegativeComponent(style.RimColor) || JsonData::HasNegativeComponent(style.NoiseColor) ||
+            JsonData::HasNegativeComponent(style.HighlightColor))
+        {
+            JsonData::Fail(context, "colors must not be negative.");
+        }
+        if (style.RimPower <= 0.0f || style.NoiseContrast <= 0.0f || style.HighlightPower <= 0.0f)
+        {
+            JsonData::Fail(context, "rimPower, noiseContrast and highlightPower must be positive.");
+        }
+        if (style.Opacity < 0.0f || style.Opacity > 1.0f)
+        {
+            JsonData::Fail(context + ".opacity", "must be 0 to 1.");
+        }
+        if (style.Shading < 0.0f || style.Shading > 1.0f)
+        {
+            JsonData::Fail(context + ".shading", "must be 0 to 1.");
+        }
+        if (style.NoiseScale <= 0.0f)
+        {
+            JsonData::Fail(context + ".noiseScale", "must be positive.");
+        }
+        if (style.HighlightDirection.LengthSquared() <= 1.0e-6f)
+        {
+            JsonData::Fail(context + ".highlightDirection", "must not be zero.");
+        }
+    }
+}
+
+bool BulletStyleLoader::Load(std::vector<BulletStyleSettings>& outStyles, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::string context = kPath;
+        const Json document = JsonData::LoadAsset(kPath);
+        JsonData::RequireFormatVersion(document, kFormatVersion, context);
+        JsonData::CheckKeys(document, {"formatVersion", "defaults", "styles"}, true, context);
+        BulletStyleSettings defaults;
+        ReadStyle(JsonData::Object(document, "defaults", context), defaults, true, context + ".defaults");
+        const Json& styles = JsonData::Object(document, "styles", context);
+        const std::string stylesContext = context + ".styles";
+        if (styles.empty() || styles.size() > kMaxBulletStyles)
+        {
+            JsonData::Fail(stylesContext, "must have 1 to " + std::to_string(kMaxBulletStyles) + " styles.");
+        }
+        std::vector<BulletStyleSettings> result;
+        result.reserve(styles.size());
+        for (const auto& [name, value] : styles.items())
+        {
+            const std::string styleContext = stylesContext + "." + name;
+            JsonData::RequireObject(value, styleContext);
+            BulletStyleSettings style = defaults;
+            style.Name = name;
+            ReadStyle(value, style, false, styleContext);
+            Validate(style, styleContext);
+            result.push_back(std::move(style));
+        }
+        outStyles = std::move(result);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}

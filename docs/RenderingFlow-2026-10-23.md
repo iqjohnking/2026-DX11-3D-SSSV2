@@ -5,7 +5,7 @@
 
 ## 當時已實作的順序
 
-依據 `Source/Game.cpp` 的 `Game::Draw()`，有有效 Scene 時的主要流程如下：
+依據 `Source/Core/Game.cpp` 的 `Game::Draw()`，有有效 Scene 時的主要流程如下：
 
 1. `Renderer::BeginFrame()`：準備畫面，清除背景與深度。
 2. `ToneMappingPass::BeginScene()`：切換到浮點數 HDR 描畫目標。
