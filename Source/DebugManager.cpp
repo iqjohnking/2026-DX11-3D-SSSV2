@@ -1,9 +1,12 @@
 ﻿#include "DebugManager.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <filesystem>
 #include <iterator>
 #include <stdexcept>
+#include <string>
 
 #include <imgui.h>
 #include <imgui_impl_dx11.h>
@@ -27,6 +30,31 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT m
 
 namespace
 {
+    // マウス説明を日本語で表示するため、既定フォントへ Windows の日本語フォントの字形を重ねる。
+    // フォントがない環境では既定フォントだけで続ける。
+    void AddJapaneseFont(ImGuiIO& io)
+    {
+        io.Fonts->AddFontDefault();
+        std::array<wchar_t, MAX_PATH> windowsDirectory{};
+        const UINT length = GetWindowsDirectoryW(windowsDirectory.data(), static_cast<UINT>(windowsDirectory.size()));
+        if (length == 0 || length >= windowsDirectory.size())
+        {
+            return;
+        }
+        const std::filesystem::path fontPath = std::filesystem::path(windowsDirectory.data()) / L"Fonts" / L"meiryo.ttc";
+        std::error_code error;
+        if (!std::filesystem::exists(fontPath, error))
+        {
+            return;
+        }
+        ImFontConfig config;
+        config.MergeMode = true;
+        config.PixelSnapH = true;
+        const std::u8string utf8Path = fontPath.u8string();
+        const std::string path(utf8Path.begin(), utf8Path.end());
+        io.Fonts->AddFontFromFileTTF(path.c_str(), 13.0f, &config, io.Fonts->GetGlyphRangesJapanese());
+    }
+
     // IK の探査線と接地点を共通の Gizmo 描画へ渡す。
     void DrawFootIK(const FootIK::DebugLegs& legs, const GizmoDrawer& drawer)
     {
@@ -81,6 +109,7 @@ bool DebugManager::Initialize(HWND window, ID3D11Device* device, ID3D11DeviceCon
     io.LogFilename = nullptr;
     io.PlatformSetImeDataFn = nullptr;
     ImGui::StyleColorsDark();
+    AddJapaneseFont(io);
     if (!ImGui_ImplWin32_Init(window))
     {
         ImGui::DestroyContext();

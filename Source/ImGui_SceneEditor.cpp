@@ -80,6 +80,12 @@ namespace
     {
         int mode = static_cast<int>(settings.Mode);
         bool isChanged = ImGui::Combo("Movement mode", &mode, "Free3D\0SideAxis\0TopDown2D\0Rail\0");
+        ImGui::SetItemTooltip(
+            "移動方式。\n"
+            "Free3D: カメラ基準で自由に 3D 移動。\n"
+            "SideAxis: Move axis に沿った横スクロール移動。\n"
+            "TopDown2D: 見下ろし視点の 2D 移動。\n"
+            "Rail: Rail point / Rail axis の線上に沿って移動。");
         if (isChanged)
         {
             settings.Mode = static_cast<AreaMovementMode>(mode);
@@ -87,16 +93,25 @@ namespace
         if (settings.Mode == AreaMovementMode::SideAxis)
         {
             isChanged |= ImGui::DragFloat3("Move axis (XZ)", &settings.MoveAxis.x, 0.01f);
+            ImGui::SetItemTooltip("SideAxis で左右に移動する水平方向。Y は使わない。");
         }
         isChanged |= ImGui::Checkbox("Align to rail while moving", &settings.IsRailAlignmentEnabled);
+        ImGui::SetItemTooltip("移動中、キャラクターをレールの線へ少しずつ寄せる。");
         if (settings.Mode == AreaMovementMode::Rail || settings.IsRailAlignmentEnabled)
         {
             isChanged |= ImGui::DragFloat3("Rail point", &settings.RailPoint.x, 0.05f);
+            ImGui::SetItemTooltip("レールが通る一点（ワールド座標）。");
             isChanged |= ImGui::DragFloat3("Rail axis (XZ)", &settings.RailAxis.x, 0.01f);
+            ImGui::SetItemTooltip("レールの向き。水平方向だけを使う。");
             isChanged |= ImGui::DragFloat("Rail align speed", &settings.RailAlignSpeed, 0.1f, 0.0f, 1000.0f);
+            ImGui::SetItemTooltip("レールへ寄せる速さ。大きいほど早く線上へ戻る。");
         }
         isChanged |= ImGui::DragFloat("Direction hold (sec)", &settings.DirectionHoldSeconds, 0.05f, 0.0f, 60.0f);
+        ImGui::SetItemTooltip(
+            "移動方式が切り替わった直後、切り替え前の進行方向をこの秒数だけ保つ。\n"
+            "カメラが急に変わっても、同じ入力のまま走り続けられる。0 で無効。");
         isChanged |= ImGui::DragFloat("Hold break angle (deg)", &settings.DirectionHoldBreakAngleDegrees, 0.5f, 0.0f, 180.0f);
+        ImGui::SetItemTooltip("方向保持中に入力がこの角度以上変わったら、保持をやめて新しい入力に従う。");
         return isChanged;
     }
 
@@ -595,13 +610,21 @@ namespace
     {
         SceneDefinition definition = editor.GetDefinition();
         bool isChanged = EditText("Stage name", definition.Name);
+        ImGui::SetItemTooltip("ステージの名前。保存ファイル名とは別の表示用の名前。");
         isChanged |= SelectProfile("Default camera", definition.CameraProfiles, definition.DefaultCameraProfileId, false);
+        ImGui::SetItemTooltip("Area の外、またはカメラ profile を指定していない Area で使うカメラ設定。");
         isChanged |= SelectProfile("Default lighting", definition.LightingProfiles, definition.DefaultLightingProfileId, false);
+        ImGui::SetItemTooltip("Area の外、または光源 profile を指定していない Area で使う光源と Toon の設定。");
         isChanged |= ImGui::DragFloat3("Initial camera position", &definition.CameraPosition.x, 0.05f);
+        ImGui::SetItemTooltip("ステージ開始時のカメラ位置（ワールド座標）。開始後はゲームのカメラ制御が引き継ぐ。");
         isChanged |= ImGui::DragFloat3("Initial camera target", &definition.CameraTarget.x, 0.05f);
+        ImGui::SetItemTooltip("ステージ開始時にカメラが向く注視点（ワールド座標）。");
         isChanged |= ImGui::DragFloat("Near clip", &definition.NearPlane, 0.01f, 0.001f, definition.FarPlane);
+        ImGui::SetItemTooltip("カメラからこの距離より近いものは描画しない（ワールド単位）。\n小さすぎると深度の精度が落ち、ちらつきやすくなる。");
         isChanged |= ImGui::DragFloat("Far clip", &definition.FarPlane, 1.0f, definition.NearPlane, 1000000.0f);
+        ImGui::SetItemTooltip("カメラからこの距離より遠いものは描画しない（ワールド単位）。");
         ImGui::SeparatorText("Default movement");
+        ImGui::SetItemTooltip("Area の外で使う移動方式。Area 側で上書きできる。");
         isChanged |= DrawMovement(definition.DefaultMovementSettings);
         if (isChanged)
         {
