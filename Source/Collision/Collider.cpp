@@ -1,8 +1,8 @@
 ﻿#include "Collision/Collider.h"
 
-#include <utility>
 #include <atomic>
 #include <cmath>
+#include <utility>
 
 ColliderId Collider::NextId()
 {

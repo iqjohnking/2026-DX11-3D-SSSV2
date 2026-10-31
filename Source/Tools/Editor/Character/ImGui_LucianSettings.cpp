@@ -4,12 +4,17 @@
 #include <array>
 #include <cstring>
 #include <initializer_list>
+
 #include <imgui.h>
-#include "Tools/Editor/Character/LucianSettingsEditor.h"
+
+#include "Audio/SoundDefinitionsLoader.h"
+
+#include "Graphics/Particles/ParticleEffectPresets.h"
+
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
-#include "Graphics/Particles/ParticleEffectPresets.h"
-#include "Audio/SoundDefinitionsLoader.h"
+
+#include "Tools/Editor/Character/LucianSettingsEditor.h"
 
 namespace
 {
@@ -231,7 +236,7 @@ namespace
         return isChanged;
     }
 
-    // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は資料檔の契約のまま、面板だけ選択式にする。
+    // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
     enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Invalid };
     constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect"};
     constexpr const char* kSoundPrefix = "Sound:";
@@ -332,7 +337,7 @@ namespace
         return isChanged;
     }
 
-    // Sound:／Effect: の後ろの名前を、資料檔にある名前から選ぶ。資料檔にない名前は missing と表示する。
+    // Sound:／Effect: の後ろの名前を、設定ファイルにある名前から選ぶ。設定ファイルにない名前は missing と表示する。
     bool SelectEventResource(const char* label, const char* prefix, std::string& eventName, const std::vector<std::string>& names)
     {
         const std::string current = eventName.substr(std::strlen(prefix));

@@ -3,7 +3,7 @@
 #include <SimpleMath.h>
 #include "Scene/SceneLightingSettings.h"
 
-// ステージの Area が切り替える移動・光源設定。相機プロファイルは AreaCameraSettings.h に置く。
+// ステージの Area が切り替える移動・光源設定。カメラプロファイルは AreaCameraSettings.h に置く。
 
 // ===== 移動 =====
 enum class AreaMovementMode { Free3D, SideAxis, TopDown2D, Rail };

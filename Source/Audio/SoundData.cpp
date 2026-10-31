@@ -7,6 +7,8 @@
 #include <fstream>
 #include <memory>
 #include <string>
+
+// ksmedia.h より先に xaudio2.h を読み込む。
 #include <xaudio2.h>
 #include <ks.h>
 #include <ksmedia.h>

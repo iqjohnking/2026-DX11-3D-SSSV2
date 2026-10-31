@@ -1,6 +1,7 @@
 ﻿#include "Collision/AttackSettingsLoader.h"
 
 #include "Collision/AttackSettings.h"
+
 #include "File/JsonData.h"
 
 using Json = nlohmann::json;

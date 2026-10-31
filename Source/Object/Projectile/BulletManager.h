@@ -45,7 +45,7 @@ public:
     BulletManager(const BulletManager&) = delete;
     BulletManager& operator=(const BulletManager&) = delete;
 
-    // 外見の資料檔を読み、描画資源を作る。失敗時は種類が空のままで、弾を作れない。
+    // 外見の設定ファイルを読み、描画資源を作る。失敗時は種類が空のままで、弾を作れない。
     bool Initialize(std::string& error);
     void Shutdown();
     // 場面の切り替え時に全弾を消す。外見の種類は残す。

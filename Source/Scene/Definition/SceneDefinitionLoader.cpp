@@ -1,13 +1,16 @@
 ﻿#include "Scene/Definition/SceneDefinitionLoader.h"
-#include "Scene/Definition/SceneDefinition.h"
 
 #include <cmath>
 #include <filesystem>
 #include <limits>
 #include <set>
 #include <stdexcept>
+
 #include "File/JsonFile.h"
+
 #include "Resource/ResourceManager.h"
+
+#include "Scene/Definition/SceneDefinition.h"
 
 using namespace DirectX::SimpleMath;
 

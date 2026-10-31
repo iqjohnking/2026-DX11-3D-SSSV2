@@ -4,7 +4,7 @@
 enum class AttackType { Melee, Ranged };
 enum class HitStrength { None, Light, Medium, Heavy };
 
-// 攻撃の調整値は攻撃側の資料檔に置く。既定値は被弾反応のない中性値。
+// 攻撃の調整値は攻撃側の設定ファイルに置く。既定値は被弾反応のない中性値。
 struct AttackSettings
 {
     int Damage = 0;

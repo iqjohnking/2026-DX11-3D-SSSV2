@@ -167,7 +167,7 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
     const float forward = static_cast<float>(ReadGameKey(input, isKeyboardCaptured, kMoveForward).IsDown) - static_cast<float>(ReadGameKey(input, isKeyboardCaptured, kMoveBackward).IsDown);
     InputActions::ActionState& move = m_States[static_cast<std::size_t>(InputAction::Move)];
     move.Value = Vector3(horizontal, 0.0f, forward);
-    // 自由相機は従来の Q/E 昇降を保つ。プレイヤーとの使い分けは利用側が決める。
+    // 自由カメラは従来の Q/E 昇降を保つ。プレイヤーとの使い分けは利用側が決める。
     InputActions::ActionState& cameraMove = m_States[static_cast<std::size_t>(InputAction::CameraMove)];
     cameraMove.Value = Vector3(
         horizontal,

@@ -5,10 +5,13 @@
 #include <memory>
 #include <optional>
 #include <utility>
-#include "Object/ObjectManager.h"
+
 #include "Collision/CollisionSystem.h"
+
 #include "Input/InputActions.h"
+
 #include "Object/Character/PlayableCharacterBase.h"
+#include "Object/ObjectManager.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -123,7 +126,7 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
             DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
             DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
     }
-    // 初回・自由相機から戻る時は、追従対象の背後へ一度だけ配置する。
+    // 初回・自由カメラから戻る時は、追従対象の背後へ一度だけ配置する。
     m_IsResetBehindTarget = true;
     m_IsLockLookTransition = false;
     m_LockLookOffset = Vector2::Zero;
@@ -346,7 +349,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         else
         {
             // 入力で動く注視方向を追いかけず、ロックオンによる差だけを減らす。
-            // マウス操作中も解除が終わり、通常の相機操作へ戻れる。
+            // マウス操作中も解除が終わり、通常のカメラ操作へ戻れる。
             m_LockLookOffset *= 1.0f - Blend(framing.UnlockLookSpeed, deltaTime);
             if (std::abs(m_LockLookOffset.x) < 1.0e-4f && std::abs(m_LockLookOffset.y) < 1.0e-4f)
             {

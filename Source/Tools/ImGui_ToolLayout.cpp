@@ -2,8 +2,9 @@
 
 #include <algorithm>
 #include <array>
-#include <string>
 #include <stdexcept>
+#include <string>
+
 #include <imgui.h>
 #include <imgui_internal.h>
 

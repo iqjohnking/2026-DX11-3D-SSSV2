@@ -1,6 +1,7 @@
 ﻿#include "Tools/Editor/Rendering/ImGui_ToneMappingSettings.h"
 
 #include <imgui.h>
+
 #include "Graphics/Passes/PostProcess/ToneMappingPass.h"
 
 bool ImGui_ToneMappingSettings::Draw(ToneMappingPass& toneMappingPass)

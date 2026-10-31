@@ -16,13 +16,13 @@ class PlayableCharacterBase : public CharacterBase
 public:
     void SetInputEnabled(bool isEnabled) { m_IsInputEnabled = isEnabled; }
     bool IsInputEnabled() const { return m_IsInputEnabled; }
-    // Game が更新前に渡す借用。自由相機中は nullptr にする。
+    // Game が更新前に渡す借用。自由カメラ中は nullptr にする。
     void SetGameplayCamera(const Camera* camera, std::optional<float> movementYaw = std::nullopt)
     {
         m_GameplayCamera = camera;
         m_GameplayMovementYaw = camera ? movementYaw : std::nullopt;
     }
-    // 相機が必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
+    // カメラが必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
     virtual const CameraLockFramingSettings& GetCameraLockFramingSettings() const
     {

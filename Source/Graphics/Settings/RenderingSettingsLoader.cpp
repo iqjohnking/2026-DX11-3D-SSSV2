@@ -8,9 +8,11 @@
 
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
-#include "Resource/ResourceManager.h"
-#include "Graphics/Passes/Shadow/ShadowMapPass.h"
+
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
+#include "Graphics/Passes/Shadow/ShadowMapPass.h"
+
+#include "Resource/ResourceManager.h"
 
 namespace
 {

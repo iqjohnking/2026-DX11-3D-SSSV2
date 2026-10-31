@@ -1,6 +1,7 @@
 ﻿#include "Object/Trigger/GoalObject.h"
 
 #include <utility>
+
 #include "Object/Character/PlayableCharacterBase.h"
 
 using namespace DirectX::SimpleMath;

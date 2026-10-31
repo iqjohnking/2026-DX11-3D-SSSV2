@@ -1,8 +1,11 @@
 ﻿#include "Scene/SceneBase.h"
 
 #include "Core/Game.h"
-#include "Object/ObjectManager.h"
+
 #include "Graphics/Device/Renderer.h"
+
+#include "Object/ObjectManager.h"
+
 #include "UI/Elements/SpriteUI.h"
 
 // 光源と Toon は関卡配置の profile から設定する。基底は追加の読み込みを行わない。

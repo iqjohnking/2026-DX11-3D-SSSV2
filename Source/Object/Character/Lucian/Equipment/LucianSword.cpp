@@ -3,13 +3,16 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
-#include "Graphics/Animation/AnimationClip.h"
-#include "Resource/ResourceManager.h"
-#include "Graphics/Model/StaticModel.h"
-#include "Graphics/Material/Shader.h"
-#include "Graphics/Device/Renderer.h"
-#include "Graphics/Animation/Skeleton.h"
+
 #include "Collision/CollisionGeometry.h"
+
+#include "Graphics/Animation/AnimationClip.h"
+#include "Graphics/Animation/Skeleton.h"
+#include "Graphics/Device/Renderer.h"
+#include "Graphics/Material/Shader.h"
+#include "Graphics/Model/StaticModel.h"
+
+#include "Resource/ResourceManager.h"
 
 using namespace DirectX::SimpleMath;
 

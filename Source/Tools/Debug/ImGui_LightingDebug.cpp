@@ -1,9 +1,11 @@
 ﻿#include "Tools/Debug/ImGui_LightingDebug.h"
-#include "Tools/ImGui_ToolLayout.h"
 
 #include <imgui.h>
+
 #include "Scene/SceneBase.h"
 #include "Scene/Scenes/GameScene.h"
+
+#include "Tools/ImGui_ToolLayout.h"
 
 void ImGui_LightingDebug::Draw(SceneBase* scene)
 {

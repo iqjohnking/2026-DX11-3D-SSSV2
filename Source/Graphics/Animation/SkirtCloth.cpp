@@ -1,18 +1,19 @@
 ﻿#include "Graphics/Animation/SkirtCloth.h"
 
-#include "Graphics/Animation/SkinningConstants.h"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string>
-#include <vector>
-#include "Math/MathUtil.h"
-#include <cstdint>
 #include <unordered_set>
 #include <utility>
+#include <vector>
+
+#include "Graphics/Animation/SkinningConstants.h"
+
+#include "Math/MathUtil.h"
 
 using namespace DirectX::SimpleMath;
 

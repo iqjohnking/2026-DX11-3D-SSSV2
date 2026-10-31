@@ -53,7 +53,7 @@
 
 enum class AnimationTransitionStartMode { Immediate, EarlyExitTime };
 
-// 動作の許可とは分離した、アニメーション A → B の表示設定。値は資料檔が持ち、ここは中性値だけを置く。
+// 動作の許可とは分離した、アニメーション A → B の表示設定。値は設定ファイルが持ち、ここは中性値だけを置く。
 struct AnimationTransitionSettings
 {
     AnimationTransitionStartMode StartMode = AnimationTransitionStartMode::Immediate;
@@ -77,7 +77,7 @@ public:
     bool Set(State from, State to, const AnimationTransitionSettings& settings);
     void Reset(State from, State to) { m_Overrides.erase({from, to}); }
     void ResetAll() { m_Overrides.clear(); }
-    // 資料檔の全項目を検証してから置き換える。失敗時は現在の設定を保持する。
+    // 設定ファイルの全項目を検証してから置き換える。失敗時は現在の設定を保持する。
     bool Load(const std::string& assetPath, std::string& error);
 #if defined(_DEBUG)
     bool Save(const std::string& assetPath, std::string& error) const;

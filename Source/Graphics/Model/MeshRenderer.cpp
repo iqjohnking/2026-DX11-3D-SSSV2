@@ -1,8 +1,8 @@
 ﻿#include "Graphics/Model/MeshRenderer.h"
 
+#include <cstring>
 #include <limits>
 #include <utility>
-#include <cstring>
 
 #include "Graphics/Device/Renderer.h"
 

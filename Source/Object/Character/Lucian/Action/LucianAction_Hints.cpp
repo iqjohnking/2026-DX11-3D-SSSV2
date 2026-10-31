@@ -1,29 +1,31 @@
 ﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <optional>
+
 #include "Input/InputActions.h"
+
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 namespace
 {
-    using State = LucianActionController::State;
+    using ActionState = LucianActionController::ActionState;
 
     // 規則の移り先を、画面に出す操作提示へ対応させる。提示しない動作は nullopt。
     // 地上の跳躍は、空中では着地までの先行入力になるだけなので提示しない。
-    std::optional<ActionHintId> GetHintId(State target, bool isGrounded)
+    std::optional<ActionHintId> GetHintId(ActionState target, bool isGrounded)
     {
         switch (target)
         {
-        case State::AttackA: return ActionHintId::AttackA;
-        case State::AttackB: return ActionHintId::AttackB;
-        case State::AttackC: return ActionHintId::AttackC;
-        case State::AirAttack: return ActionHintId::AirAttack;
-        case State::HeavyAttack: return ActionHintId::HeavyAttack;
-        case State::AirHeavyAttack: return ActionHintId::AirHeavyAttack;
-        case State::JumpStart: return isGrounded ? std::optional<ActionHintId>(ActionHintId::Jump) : std::nullopt;
-        case State::DoubleJump: return ActionHintId::DoubleJump;
-        case State::DashForward:
-        case State::DashBackward: return ActionHintId::Dodge;
+        case ActionState::AttackA: return ActionHintId::AttackA;
+        case ActionState::AttackB: return ActionHintId::AttackB;
+        case ActionState::AttackC: return ActionHintId::AttackC;
+        case ActionState::AirAttack: return ActionHintId::AirAttack;
+        case ActionState::HeavyAttack: return ActionHintId::HeavyAttack;
+        case ActionState::AirHeavyAttack: return ActionHintId::AirHeavyAttack;
+        case ActionState::JumpStart: return isGrounded ? std::optional<ActionHintId>(ActionHintId::Jump) : std::nullopt;
+        case ActionState::DoubleJump: return ActionHintId::DoubleJump;
+        case ActionState::DashForward:
+        case ActionState::DashBackward: return ActionHintId::Dodge;
         default: return std::nullopt;
         }
     }

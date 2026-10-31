@@ -7,8 +7,8 @@ using Matrix = DirectX::SimpleMath::Matrix;
 
 bool LucianActionController::BeginRunTurn()
 {
-    if (!BeginActionAnimation(State::RunTurn180)) return false;
-    InitializeActionState(State::RunTurn180);
+    if (!BeginActionAnimation(ActionState::RunTurn180)) return false;
+    InitializeActionState(ActionState::RunTurn180);
     m_CanDashStartRun = false;
     m_IsRunning = m_HasMoveInput && !m_IsWalkRequested;
     ResetActionTiming();

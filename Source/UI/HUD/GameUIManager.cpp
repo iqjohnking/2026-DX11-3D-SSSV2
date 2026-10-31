@@ -1,11 +1,14 @@
 ﻿#include "UI/HUD/GameUIManager.h"
 
-#include <Windows.h>
 #include <algorithm>
 #include <cmath>
-#include "UI/HUD/GameUISettingsLoader.h"
+
+#include <Windows.h>
+
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
+
+#include "UI/HUD/GameUISettingsLoader.h"
 
 bool GameUIManager::Initialize(std::string& error)
 {

@@ -1,11 +1,13 @@
 ﻿#include "Core/Preferences/PlayerPreferences.h"
 
 #include <cmath>
-#include <vector>
 #include <filesystem>
 #include <stdexcept>
+#include <vector>
+
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
+
 #include "Resource/ResourceManager.h"
 
 namespace

@@ -1,9 +1,11 @@
 ﻿#include "Tools/Debug/ImGui_CameraDebug.h"
 
 #include <imgui.h>
-#include "Tools/ImGui_ToolLayout.h"
+
 #include "Camera/CameraManager.h"
 #include "Camera/FreeCameraController.h"
+
+#include "Tools/ImGui_ToolLayout.h"
 
 using namespace DirectX::SimpleMath;
 

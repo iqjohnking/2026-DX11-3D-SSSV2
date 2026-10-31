@@ -1,9 +1,11 @@
 ﻿#include "Object/Character/PlayableCharacterBase.h"
 
-#include "Input/InputActions.h"
-#include "Camera/Camera.h"
 #include <algorithm>
 #include <cmath>
+
+#include "Camera/Camera.h"
+
+#include "Input/InputActions.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -81,7 +83,7 @@ DirectX::SimpleMath::Vector3 PlayableCharacterBase::BuildMoveDirection() const
     Vector3 forward(0.0f, 0.0f, 1.0f);
     if (m_GameplayMovementYaw)
     {
-        // 相機の追従遅れで LookAt が傾いても、移動の左右を曲げない。
+        // カメラの追従遅れで LookAt が傾いても、移動の左右を曲げない。
         // 俯角を使わず、真下に近い視点でも水平の基準を保つ。
         forward = {std::sin(*m_GameplayMovementYaw), 0.0f, std::cos(*m_GameplayMovementYaw)};
     }

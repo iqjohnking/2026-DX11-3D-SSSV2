@@ -1,7 +1,9 @@
 ﻿#include "Tools/Debug/Gizmos/ImGui_Gizmos.h"
 
 #include <array>
+
 #include <imgui.h>
+
 #include "Tools/Debug/DebugManager.h"
 #include "Tools/ImGui_ToolLayout.h"
 

@@ -1,14 +1,16 @@
 ﻿#include "Camera/CameraManager.h"
-#include "Camera/GameplayCameraController.h"
-#include "Camera/VictoryCameraController.h"
+
+#include <utility>
 
 #include <Windows.h>
-#include <utility>
+
+#include "Camera/GameplayCameraController.h"
+#include "Camera/VictoryCameraController.h"
 #if defined(_DEBUG)
 #include "Input/InputActions.h"
 #endif
 
-// 共通の相機管理インスタンスを取得する。
+// 共通のカメラ管理インスタンスを取得する。
 std::shared_ptr<CameraManager> CameraManager::GetInstance()
 {
     static std::shared_ptr<CameraManager> instance(new CameraManager());
@@ -24,7 +26,7 @@ std::optional<float> CameraManager::GetGameplayMovementYaw() const
     return gameplay->GetYaw();
 }
 
-// 相機・追従先・各モードの設定を初期状態に戻す。
+// カメラ・追従先・各モードの設定を初期状態に戻す。
 void CameraManager::Reset()
 {
     EndPhotoMode();
@@ -38,7 +40,7 @@ void CameraManager::Reset()
     m_FreeCameraSettings = FreeCameraControllerSettings{};
 }
 
-// プレイヤーを追従するゲームプレイ用相機を設定する。
+// プレイヤーを追従するゲームプレイ用カメラを設定する。
 void CameraManager::ConfigureGameplay(
     const ObjectManager& objects,
     const CollisionSystem& collision,
@@ -54,7 +56,7 @@ void CameraManager::ConfigureGameplay(
     }
 }
 
-// 調整値を引き継ぎ、自由相機または第三者視点の制御に切り替える。
+// 調整値を引き継ぎ、自由カメラまたは第三者視点の制御に切り替える。
 bool CameraManager::SelectCameraController()
 {
     if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
@@ -119,7 +121,7 @@ void CameraManager::HandleInput()
 }
 #endif
 
-// 現在の制御に従って相機の視点を更新する。
+// 現在の制御に従ってカメラの視点を更新する。
 void CameraManager::Update(float deltaTime)
 {
     if (m_CameraController)

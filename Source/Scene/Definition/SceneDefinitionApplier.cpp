@@ -7,17 +7,20 @@
 #include <utility>
 #endif
 #include "Core/Game.h"
+
+#include "Graphics/Settings/RenderingSettingsLoader.h"
+
+#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
+#include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
+#include "Object/Character/Lucian/LucianCharacter.h"
+#include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/ObjectManager.h"
+#include "Object/Terrain/StageCylinder.h"
 #include "Object/Terrain/StageGround.h"
 #include "Object/Terrain/StagePlatform.h"
 #include "Object/Terrain/StageRamp.h"
-#include "Object/Terrain/StageCylinder.h"
-#include "Object/Character/Lucian/LucianCharacter.h"
-#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
-#include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
 #include "Object/Trigger/GoalObject.h"
-#include "Object/Character/PlayerGroundIndicator.h"
-#include "Graphics/Settings/RenderingSettingsLoader.h"
+
 #include "Scene/SceneName.h"
 #if defined(_DEBUG)
 #include "Camera/CameraManager.h"
@@ -55,7 +58,7 @@ namespace
         }
     }
 
-    // 物件本体と、Lucian が持つ剣・無人機へ class ごとの外輪郭を設定する。
+    // 物件本体と、Lucian が持つ剣・ドローンへ class ごとの外輪郭を設定する。
     void ApplyOutline(ObjectBase& object, SceneObjectType type, const ObjectOutlineSettings& outlines)
     {
         if (ModelAppearance* appearance = Appearance(object))

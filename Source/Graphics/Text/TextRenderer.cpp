@@ -1,7 +1,5 @@
 ﻿#include "Graphics/Text/TextRenderer.h"
-#include "Math/MathUtil.h"
 
-#include "Resource/ResourceManager.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -9,6 +7,10 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "Math/MathUtil.h"
+
+#include "Resource/ResourceManager.h"
 
 using Microsoft::WRL::ComPtr;
 using DirectX::SimpleMath::Vector2;

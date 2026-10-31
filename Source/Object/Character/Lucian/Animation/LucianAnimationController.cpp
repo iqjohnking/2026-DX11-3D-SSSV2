@@ -1,12 +1,14 @@
 ﻿#include "Object/Character/Lucian/Animation/LucianAnimationController.h"
 
 #include <algorithm>
-#include <utility>
 #include <cmath>
-#include "Resource/ResourceManager.h"
-#include "Object/Transform.h"
+#include <utility>
+
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
+#include "Object/Transform.h"
+
+#include "Resource/ResourceManager.h"
 
 const LucianAnimationDefinition* LucianAnimationDefinitionSet::Find(LucianAnimationState state) const
 {
@@ -126,7 +128,7 @@ bool LucianAnimationController::Initialize(
 #if defined(_DEBUG)
     next.m_IsPreviewing = false;
 #endif
-    // 転場の既定値は必要な素材データ。読めない場合は角色を作らない。
+    // 転場の既定値は必要な素材データ。読めない場合はキャラクターを作らない。
     if (!next.m_Transitions.Load(LucianAnimationTransitions::kDefaultPath, error))
     {
         error = "Lucian animation transitions: " + error;

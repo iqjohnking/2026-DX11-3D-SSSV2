@@ -5,8 +5,8 @@
 // 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
 bool LucianActionController::BeginAttackA()
 {
-    if (!BeginActionAnimation(State::AttackA)) return false;
-    InitializeActionState(State::AttackA);
+    if (!BeginActionAnimation(ActionState::AttackA)) return false;
+    InitializeActionState(ActionState::AttackA);
     m_CanDashStartRun = false;
     m_IsRunning = false;
     ResetActionTiming();
@@ -43,7 +43,7 @@ void LucianActionController::PreviewAttackA(AnimationPreview& preview)
     if (!IsInRecovery())
     {
         preview.Animation.reset();
-        const LucianActionSettings* settings = GetCurrentSettings();
+        const LucianActionSettings* settings = GetCurrentActionSettings();
         if (const LucianActionPhaseSettings* recovery = settings ? settings->FindPhase(ActionPhase::Recovery) : nullptr)
         {
             preview.Animation = recovery->Animation;

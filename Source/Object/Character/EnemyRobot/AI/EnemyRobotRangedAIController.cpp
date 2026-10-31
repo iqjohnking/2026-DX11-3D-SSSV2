@@ -3,8 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
-#include "Object/Projectile/Definition/BulletPatternSettings.h"
+
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
+#include "Object/Projectile/Definition/BulletPatternSettings.h"
 
 using namespace DirectX::SimpleMath;
 

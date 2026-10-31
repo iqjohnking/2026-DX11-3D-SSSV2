@@ -6,9 +6,8 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
-#include <string>
-
 #include <ostream>
+#include <string>
 
 #include <assimp/material.h>
 #include <assimp/scene.h>

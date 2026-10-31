@@ -1,9 +1,11 @@
 ﻿#include "UI/HUD/LockOnUI.h"
 
 #include <memory>
+
 #include "Camera/Camera.h"
-#include "Graphics/Material/ColorSpace.h"
+
 #include "Graphics/Device/Renderer.h"
+#include "Graphics/Material/ColorSpace.h"
 #include "Graphics/Material/Texture.h"
 
 bool LockOnUI::Initialize(const LockOnUISettings& settings, std::string& error)

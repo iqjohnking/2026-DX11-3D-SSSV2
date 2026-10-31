@@ -3,8 +3,10 @@
 #include <array>
 #include <stdexcept>
 #include <utility>
-#include "File/JsonData.h"
+
 #include "Collision/AttackSettingsLoader.h"
+
+#include "File/JsonData.h"
 
 namespace
 {

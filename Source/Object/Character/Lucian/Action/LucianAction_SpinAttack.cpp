@@ -2,14 +2,14 @@
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 
-using State = LucianActionController::State;
+using ActionState = LucianActionController::ActionState;
 using Vector3 = DirectX::SimpleMath::Vector3;
 
 // 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
 bool LucianActionController::BeginSpinAttack(const DirectX::SimpleMath::Vector3& direction)
 {
-    if (!BeginActionAnimation(State::SpinAttack)) return false;
-    InitializeActionState(State::SpinAttack);
+    if (!BeginActionAnimation(ActionState::SpinAttack)) return false;
+    InitializeActionState(ActionState::SpinAttack);
     m_CanDashStartRun = false;
     m_IsRunning = false;
     ResetActionTiming();
@@ -22,7 +22,7 @@ bool LucianActionController::BeginSpinAttack(const DirectX::SimpleMath::Vector3&
 Vector3 LucianActionController::UpdateSpinAttackVelocity()
 {
     ApplySpinRotation();
-    const LucianActionSettings* settings = GetCurrentSettings();
+    const LucianActionSettings* settings = GetCurrentActionSettings();
     return settings ? m_AttackMoveDirection * settings->MaxSpeed : Vector3::Zero;
 }
 

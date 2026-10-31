@@ -1,21 +1,26 @@
 ﻿#include "Object/Character/EnemyRobot/EnemyRobotBase.h"
-#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
-#include "Graphics/Model/SkinnedModel.h"
-#include "Graphics/Material/Shader.h"
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
 #include <span>
 #include <string>
-#include <vector>
-#include "Math/MathUtil.h"
 #include <utility>
+#include <vector>
+
 #include "Collision/CollisionSystem.h"
-#include "Object/ObjectManager.h"
+
 #include "Graphics/Device/Renderer.h"
-#include "Resource/ResourceManager.h"
+#include "Graphics/Material/Shader.h"
+#include "Graphics/Model/SkinnedModel.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"
+
+#include "Math/MathUtil.h"
+
+#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
+#include "Object/ObjectManager.h"
+
+#include "Resource/ResourceManager.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -42,7 +47,7 @@ EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collisio
 
 bool EnemyRobotBase::Initialize(std::string& error)
 {
-    // 調整値は資料檔だけから読む。読めない場合はロボットを作成しない。
+    // 調整値は設定ファイルだけから読む。読めない場合はロボットを作成しない。
     EnemyRobotData data;
     EnemyRobotAnimationDefinitionSet animations;
     if (!InitializeVariant(data, error) || !EnemyRobotDataLoader::LoadAnimations(animations, error))

@@ -2,9 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+
 #include "Object/Character/Lucian/LucianCharacter.h"
 
-using State = LucianActionController::State;
+using ActionState = LucianActionController::ActionState;
 using Vector3 = DirectX::SimpleMath::Vector3;
 using Matrix = DirectX::SimpleMath::Matrix;
 
@@ -29,10 +30,10 @@ namespace
 
 bool LucianActionController::BeginDashForward(const Vector3& direction)
 {
-    if (!BeginActionAnimation(State::DashForward)) return false;
+    if (!BeginActionAnimation(ActionState::DashForward)) return false;
     // Run 接続資格は要求した時点の Walk 状態で決め、前の判定を閉じる前に保存する。
     m_CanDashStartRun = !m_IsWalkRequested;
-    InitializeActionState(State::DashForward);
+    InitializeActionState(ActionState::DashForward);
     ResetActionTiming();
     EnterDash(direction);
     BeginActionEvents(true);
@@ -41,8 +42,8 @@ bool LucianActionController::BeginDashForward(const Vector3& direction)
 
 bool LucianActionController::BeginDashBackward(const Vector3& direction)
 {
-    if (!BeginActionAnimation(State::DashBackward)) return false;
-    InitializeActionState(State::DashBackward);
+    if (!BeginActionAnimation(ActionState::DashBackward)) return false;
+    InitializeActionState(ActionState::DashBackward);
     m_CanDashStartRun = false;
     ResetActionTiming();
     EnterDash(direction);
@@ -53,7 +54,7 @@ bool LucianActionController::BeginDashBackward(const Vector3& direction)
 // ===== 閃避: 開始方向と時間曲線 =====
 void LucianActionController::EnterDash(const Vector3& horizontal)
 {
-    if (m_State == State::DashForward)
+    if (m_State == ActionState::DashForward)
     {
         m_DashDirection = horizontal;
         Vector3 rotation = m_Character.GetTransform().GetRotation();
@@ -86,9 +87,12 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime)
 
 bool LucianActionController::CanContinueDashAsRun(const Input& input) const
 {
-    // 空中で終わった前衝刺も従来どおり接続する。入力無効時は方向が 0 になる。
-    return m_State == State::DashForward && m_CanDashStartRun &&
-        IsDirectionPresent(input.Direction) && !input.IsWalkRequested;
+    // 空中で終わった前方ダッシュも従来どおり接続する。入力無効時は方向が 0 になる。
+    if (m_State != ActionState::DashForward) return false;
+    if (!m_CanDashStartRun) return false;
+    if (!IsDirectionPresent(input.Direction)) return false;
+    if (input.IsWalkRequested) return false;
+    return true;
 }
 
 void LucianActionController::UpdateDashCompletion(const Input& input)

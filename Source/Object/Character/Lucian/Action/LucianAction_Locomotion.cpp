@@ -2,9 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+
 #include "Object/Character/Lucian/LucianCharacter.h"
 
-using State = LucianActionController::State;
+using ActionState = LucianActionController::ActionState;
 using Animation = LucianAnimationState;
 using Mode = LucianCharacter::Mode;
 using Vector3 = DirectX::SimpleMath::Vector3;
@@ -55,7 +56,7 @@ bool LucianActionController::BeginDoubleJump()
     }
     m_IsDoubleJumpRequested = true;
     m_HasUsedDoubleJump = true;
-    m_State = State::DoubleJump;
+    m_State = ActionState::DoubleJump;
     m_Phase = ActionPhase::Main;
     m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = 0.0f;
     BeginActionEvents(true);
@@ -65,8 +66,8 @@ bool LucianActionController::BeginDoubleJump()
 // 戦闘待機は表示だけを切り替え、動作時計と先行入力は引き継ぐ。
 bool LucianActionController::BeginCombatIdle()
 {
-    if (!BeginActionAnimation(State::CombatIdle, false)) return false;
-    InitializeActionState(State::CombatIdle);
+    if (!BeginActionAnimation(ActionState::CombatIdle, false)) return false;
+    InitializeActionState(ActionState::CombatIdle);
     m_CanDashStartRun = false;
     m_Character.SetMode(Mode::Combat);
     BeginActionEvents(true);
@@ -74,7 +75,7 @@ bool LucianActionController::BeginCombatIdle()
 }
 
 // 通常状態は主に UpdateLocomotionState が選ぶ。開始要求を受けた場合も従来の初期化を保つ。
-bool LucianActionController::BeginLocomotionAction(State action)
+bool LucianActionController::BeginLocomotionAction(ActionState action)
 {
     if (!BeginActionAnimation(action)) return false;
     InitializeActionState(action);
@@ -89,7 +90,7 @@ LucianAnimationState LucianActionController::GetGroundAnimation(const Input& inp
 {
     const bool isMoving = IsDirectionPresent(input.Direction);
     const bool isRun = !input.IsWalkRequested && (input.IsRunRequested || m_IsRunning ||
-        (m_State == State::DashForward && m_CanDashStartRun));
+        (m_State == ActionState::DashForward && m_CanDashStartRun));
     // 地上で動作が終わった後に表示する通常状態。
     return (!isMoving) ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
         input.IsWalkRequested ? Animation::Walk : isRun ? Animation::Run : Animation::Jog;
@@ -124,11 +125,11 @@ void LucianActionController::ApplyMovement(
     // 空中動作は自身の移動だけを行う。通常移動の旋回・レール補正・ジャンプ先行入力は適用しない。
     if (IsAirAction(m_State))
     {
-        if (m_State == State::AirHeavyAttack)
+        if (m_State == ActionState::AirHeavyAttack)
         {
             ApplyAirHeavyAttackMovement(stageCollision, deltaTime);
         }
-        else if (m_State == State::AirAttack)
+        else if (m_State == ActionState::AirAttack)
         {
             ApplyAirAttackMovement(stageCollision, deltaTime);
         }
@@ -159,7 +160,7 @@ void LucianActionController::ApplyMovement(
     // 動作は水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
     Vector3 velocity = Vector3::Zero;
     bool isLocomotionVelocity = false;
-    if (m_State == State::RunTurn180)
+    if (m_State == ActionState::RunTurn180)
     {
         velocity = UpdateRunTurnVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
     }
@@ -167,7 +168,7 @@ void LucianActionController::ApplyMovement(
     {
         velocity = UpdateDashVelocity(deltaTime);
     }
-    else if (m_State == State::SpinAttack)
+    else if (m_State == ActionState::SpinAttack)
     {
         velocity = UpdateSpinAttackVelocity();
     }
@@ -268,16 +269,16 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     if (IsExclusive(m_State))
     {
         m_CombatIdleSeconds = 0.0f;
-        if (m_State == State::AirHeavyAttack)
+        if (m_State == ActionState::AirHeavyAttack)
         {
             UpdateAirHeavyAttack();
             return false;
         }
-        else if (m_State == State::AirAttack)
+        else if (m_State == ActionState::AirAttack)
         {
             if (!LandAirAttack(locomotionInput.Direction)) return false;
         }
-        else if (m_State == State::PodHold)
+        else if (m_State == ActionState::PodHold)
         {
             if (!LandPodHold()) return false;
         }
@@ -325,7 +326,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     }
     // 次の表示に対応する動作の段階。跳躍・着地は動作時計を持つため、開始位置もこの段階で決める。
     const LucianActionPhaseSettings* nextPhase = m_Character.m_ActionSettings.FindAnimationPhase(next);
-    if (next == Animation::JumpStart && m_State == State::DoubleJump && !isGroundJumpStarted)
+    if (next == Animation::JumpStart && m_State == ActionState::DoubleJump && !isGroundJumpStarted)
     {
         if (const LucianActionPhaseSettings* phase = m_Character.m_ActionSettings.DoubleJump.FindPhase(LucianPhase::Main))
         {
@@ -365,12 +366,12 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         m_RunDirectionMemorySeconds = 0.0f;
     }
     // 待機と移動・ジャンプを記録する。CombatIdle は移動を妨げない。
-    const bool isPlayingDoubleJump = m_State == State::DoubleJump && next == Animation::JumpStart && !isGroundJumpStarted;
+    const bool isPlayingDoubleJump = m_State == ActionState::DoubleJump && next == Animation::JumpStart && !isGroundJumpStarted;
     if (isAnimationStarted && !isPlayingDoubleJump)
     {
-        m_State = (next == Animation::JumpStart) ? State::JumpStart : (next == Animation::AirIdle) ?
-            State::Airborne : (next == Animation::Land) ? State::Landing : (next == Animation::CombatIdle) ?
-            State::CombatIdle : State::Locomotion;
+        m_State = (next == Animation::JumpStart) ? ActionState::JumpStart : (next == Animation::AirIdle) ?
+            ActionState::Airborne : (next == Animation::Land) ? ActionState::Landing : (next == Animation::CombatIdle) ?
+            ActionState::CombatIdle : ActionState::Locomotion;
     }
     const bool isStarted = isAnimationStarted && (current != next || isGroundJumpStarted);
     if (isStarted)

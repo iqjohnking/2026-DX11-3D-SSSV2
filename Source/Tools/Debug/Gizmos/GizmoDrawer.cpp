@@ -1,7 +1,9 @@
 ﻿#include "Tools/Debug/Gizmos/GizmoDrawer.h"
 
 #include <imgui.h>
+
 #include "Camera/Camera.h"
+
 #include "Tools/Debug/Gizmos/CollisionDebugDrawer.h"
 
 GizmoDrawer::GizmoDrawer(const Camera& camera, float width, float height)

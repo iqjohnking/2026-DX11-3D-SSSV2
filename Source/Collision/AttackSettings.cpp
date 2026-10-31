@@ -1,6 +1,7 @@
 ﻿#include "Collision/AttackSettings.h"
 
 #include <cmath>
+
 #include "Math/MathUtil.h"
 
 bool AttackSettings::IsValid() const

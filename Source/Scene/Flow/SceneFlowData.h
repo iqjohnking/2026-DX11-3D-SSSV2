@@ -2,7 +2,7 @@
 
 #include <string>
 
-// タイトル・結果・読み込み画面で共用する資料檔の内容。
+// タイトル・結果・読み込み画面で共用する設定ファイルの内容。
 struct SceneFlowData
 {
     std::string TitleTexture;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+
 #include "Audio/SoundData.h"
 
 std::shared_ptr<SoundManager> SoundManager::GetInstance()

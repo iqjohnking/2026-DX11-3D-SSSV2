@@ -34,7 +34,7 @@ struct EnemyRobotShootingSettings
     AttackSettings Attack{};
 };
 
-// ロボットの資料檔（assets/settings/enemy_robot*.json）から読み込む共通の調整値一式。
+// ロボットの設定ファイル（assets/settings/enemy_robot*.json）から読み込む共通の調整値一式。
 struct EnemyRobotData
 {
     int MaxHealth = 1;

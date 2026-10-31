@@ -1,20 +1,23 @@
 ﻿#include "Graphics/Particles/ParticleManager.h"
-#include "Math/MathUtil.h"
 
 #include <algorithm>
-#include <cmath>
 #include <climits>
-#include <utility>
+#include <cmath>
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "Graphics/Material/ColorSpace.h"
-#include "Graphics/Material/Texture.h"
-#include "Object/Sprite/SpriteBillboard.h"
-#include "Graphics/Material/ShaderSlots.h"
 #include "Graphics/Device/Renderer.h"
+#include "Graphics/Material/ColorSpace.h"
+#include "Graphics/Material/ShaderSlots.h"
+#include "Graphics/Material/Texture.h"
+
+#include "Math/MathUtil.h"
+
+#include "Object/Sprite/SpriteBillboard.h"
+
 #include "Resource/ResourceManager.h"
 
 using DirectX::SimpleMath::Color;

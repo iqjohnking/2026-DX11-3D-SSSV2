@@ -1,11 +1,16 @@
 ﻿#include "Scene/Stage/GameplayStage.h"
 
-#include <Windows.h>
 #include <utility>
+
+#include <Windows.h>
+
 #include "Camera/CameraManager.h"
+
 #include "Core/Game.h"
-#include "Object/ObjectManager.h"
+
 #include "Object/Character/PlayableCharacterBase.h"
+#include "Object/ObjectManager.h"
+
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/Definition/SceneDefinitionLoader.h"
 

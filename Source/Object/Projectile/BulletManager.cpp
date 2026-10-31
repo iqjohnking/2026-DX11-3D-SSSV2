@@ -1,17 +1,21 @@
 ﻿#include "Object/Projectile/BulletManager.h"
 
-#include <Windows.h>
 #include <algorithm>
 #include <cmath>
 #include <utility>
-#include "Object/Projectile/Definition/BulletStyleLoader.h"
-#include "Object/Character/CharacterBase.h"
+
+#include <Windows.h>
+
 #include "Collision/CollisionGeometry.h"
 #include "Collision/CollisionSystem.h"
+
+#include "Graphics/Device/Renderer.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"
 #include "Graphics/Particles/ParticleEmitter.h"
 #include "Graphics/Particles/ParticleManager.h"
-#include "Graphics/Device/Renderer.h"
+
+#include "Object/Character/CharacterBase.h"
+#include "Object/Projectile/Definition/BulletStyleLoader.h"
 
 using namespace DirectX::SimpleMath;
 

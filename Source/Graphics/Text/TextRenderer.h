@@ -61,7 +61,7 @@ public:
         const std::wstring& text,
         const DirectX::SimpleMath::Vector2& position,
         bool isShadow = false);
-    // UTF-8 を UTF-16 へ変換する。描画と資料檔の読み込みで同じ変換を使う。
+    // UTF-8 を UTF-16 へ変換する。描画と設定ファイルの読み込みで同じ変換を使う。
     static HRESULT ConvertUtf8(std::string_view text, std::wstring& outText);
     HRESULT DrawStringUtf8(
         std::string_view text,

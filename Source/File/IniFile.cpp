@@ -1,6 +1,5 @@
 ﻿#include "File/IniFile.h"
 
-#include <Windows.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -8,6 +7,8 @@
 #include <sstream>
 #include <stdexcept>
 #include <vector>
+
+#include <Windows.h>
 
 namespace
 {

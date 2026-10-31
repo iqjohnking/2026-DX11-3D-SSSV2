@@ -5,8 +5,8 @@
 // 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
 bool LucianActionController::BeginHeavyAttack(const DirectX::SimpleMath::Vector3& direction)
 {
-    if (!BeginActionAnimation(State::HeavyAttack)) return false;
-    InitializeActionState(State::HeavyAttack);
+    if (!BeginActionAnimation(ActionState::HeavyAttack)) return false;
+    InitializeActionState(ActionState::HeavyAttack);
     m_CanDashStartRun = false;
     m_IsRunning = false;
     ResetActionTiming();
@@ -35,7 +35,7 @@ bool LucianActionController::IsHoldInputHeld(const Input& input) const
 {
     switch (m_State)
     {
-    case State::HeavyAttack: return input.IsHeavyAttackHeld;
+    case ActionState::HeavyAttack: return input.IsHeavyAttackHeld;
     default: return false;
     }
 }

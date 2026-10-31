@@ -1,7 +1,9 @@
 ﻿#include "Tools/Editor/Rendering/ImGui_LucianRenderingSettings.h"
 
 #include <string>
+
 #include <imgui.h>
+
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
 namespace

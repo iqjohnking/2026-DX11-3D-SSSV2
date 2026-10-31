@@ -1,13 +1,19 @@
 ﻿#include "Scene/Stage/Flow/StageFlowController.h"
 
-#include <Windows.h>
 #include <utility>
-#include "Camera/CameraManager.h"
-#include "Object/Trigger/GoalObject.h"
-#include "Input/InputActions.h"
-#include "Object/Character/PlayableCharacterBase.h"
-#include "Scene/Definition/SceneDefinitionApplier.h"
+
+#include <Windows.h>
+
 #include "Audio/SoundManager.h"
+
+#include "Camera/CameraManager.h"
+
+#include "Input/InputActions.h"
+
+#include "Object/Character/PlayableCharacterBase.h"
+#include "Object/Trigger/GoalObject.h"
+
+#include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/Stage/Flow/VictorySettingsLoader.h"
 
 bool StageFlowController::Initialize(std::weak_ptr<PlayableCharacterBase> player, std::string& error)

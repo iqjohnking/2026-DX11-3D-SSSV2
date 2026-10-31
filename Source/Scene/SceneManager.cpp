@@ -2,12 +2,15 @@
 
 #include <stdexcept>
 
-#include "Scene/Scenes/TitleScene.h"
+#include "Core/Game.h"
+
+#include "Object/ObjectManager.h"
+
+#include "Resource/ResourceManager.h"
+
 #include "Scene/Scenes/GameScene.h"
 #include "Scene/Scenes/ResultScene.h"
-#include "Core/Game.h"
-#include "Object/ObjectManager.h"
-#include "Resource/ResourceManager.h"
+#include "Scene/Scenes/TitleScene.h"
 
 std::shared_ptr<SceneManager> SceneManager::GetInstance()
 {

@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <utility>
-#include "File/JsonData.h"
+
 #include "Audio/SoundDefinitionsLoader.h"
+
+#include "File/JsonData.h"
 
 bool VictorySettingsLoader::Load(VictorySettings& outSettings, std::string& error)
 {

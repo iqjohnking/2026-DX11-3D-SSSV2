@@ -1,10 +1,12 @@
 ﻿#include "Camera/CameraArm.h"
-#include "Math/MathUtil.h"
 
 #include <algorithm>
 #include <cmath>
 #include <optional>
+
 #include "Collision/CollisionSystem.h"
+
+#include "Math/MathUtil.h"
 
 using namespace DirectX::SimpleMath;
 

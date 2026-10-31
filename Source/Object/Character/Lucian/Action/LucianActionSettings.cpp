@@ -5,7 +5,9 @@
 #include <cstddef>
 #include <initializer_list>
 #include <vector>
+
 #include "Math/MathUtil.h"
+
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
 
 namespace

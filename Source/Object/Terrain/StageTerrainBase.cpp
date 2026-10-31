@@ -4,10 +4,11 @@
 #include <cmath>
 #include <utility>
 
-#include "Graphics/Model/MeshBase.h"
 #include "Graphics/Device/Renderer.h"
-#include "Resource/ResourceManager.h"
 #include "Graphics/Material/Shader.h"
+#include "Graphics/Model/MeshBase.h"
+
+#include "Resource/ResourceManager.h"
 
 using namespace DirectX::SimpleMath;
 

@@ -2,14 +2,15 @@
 
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <vector>
 
-#include "Graphics/Device/Renderer.h"
 #include <DirectXTex/DDSTextureLoader11.h>
 #include <stb/stb_image.h>
+
+#include "Graphics/Device/Renderer.h"
 
 using Microsoft::WRL::ComPtr;
 

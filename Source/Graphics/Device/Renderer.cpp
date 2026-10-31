@@ -1,20 +1,24 @@
 ﻿#include "Graphics/Device/Renderer.h"
 
-#include <dxgi1_6.h>
-#include <limits>
-#include <cstddef>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <limits>
 #include <memory>
 #include <string>
+
+#include <dxgi1_6.h>
+
 #include "Camera/Camera.h"
-#include "Graphics/Material/ShaderSlots.h"
+
 #include "Graphics/Material/InstanceOverride.h"
 #include "Graphics/Material/OutlineSettings.h"
-#include "Graphics/Text/TextRenderer.h"
-#include "Resource/ResourceManager.h"
-#include "Graphics/Material/Texture.h"
 #include "Graphics/Material/Shader.h"
+#include "Graphics/Material/ShaderSlots.h"
+#include "Graphics/Material/Texture.h"
+#include "Graphics/Text/TextRenderer.h"
+
+#include "Resource/ResourceManager.h"
 
 Renderer::Renderer() = default;
 Renderer::~Renderer() = default;

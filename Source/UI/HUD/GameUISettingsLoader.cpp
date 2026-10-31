@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <string>
+
 #include "File/JsonData.h"
 
 bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)

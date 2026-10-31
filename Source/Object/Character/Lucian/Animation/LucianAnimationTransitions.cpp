@@ -8,10 +8,14 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
-#include "Object/Character/Lucian/Action/LucianActionTable.h"
+
 #include "Math/MathUtil.h"
+
+#include "Object/Character/Lucian/Action/LucianActionTable.h"
+
 #include "Resource/ResourceManager.h"
 
 namespace

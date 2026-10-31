@@ -2,9 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+
 #include "Object/Character/Lucian/LucianCharacter.h"
 
-using State = LucianActionController::State;
+using ActionState = LucianActionController::ActionState;
 using Vector3 = DirectX::SimpleMath::Vector3;
 using Matrix = DirectX::SimpleMath::Matrix;
 
@@ -34,7 +35,7 @@ void LucianActionController::EnterSwordAttack(const Vector3& direction)
 // ===== 攻撃の前進・接続時の転向 =====
 Vector3 LucianActionController::UpdateAttackVelocity(float speed, float deltaTime)
 {
-    if ((m_State == State::AttackB || m_State == State::AttackC || IsHeavyAttack(m_State)) && m_AttackTurnProgress < 1.0f)
+    if ((m_State == ActionState::AttackB || m_State == ActionState::AttackC || IsHeavyAttack(m_State)) && m_AttackTurnProgress < 1.0f)
     {
         const LucianActionSettings* settings = GetCurrentAttackSettings();
         if (!settings) return Vector3::Zero;
@@ -73,11 +74,11 @@ void LucianActionController::FaceSpinExit(const Vector3& moveDirection)
 // 空中攻撃は回転前の向き、回転派生は直進する方向（回り終えたときに向く方向）。それ以外は現在の向き。
 float LucianActionController::GetFollowYaw() const
 {
-    if (m_State == State::SpinAttack && IsDirectionPresent(m_AttackMoveDirection))
+    if (m_State == ActionState::SpinAttack && IsDirectionPresent(m_AttackMoveDirection))
     {
         return std::atan2(-m_AttackMoveDirection.x, -m_AttackMoveDirection.z);
     }
-    if (m_State == State::AirAttack || m_State == State::SpinAttack)
+    if (m_State == ActionState::AirAttack || m_State == ActionState::SpinAttack)
     {
         return m_ActionStartYaw;
     }

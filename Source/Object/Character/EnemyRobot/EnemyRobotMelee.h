@@ -3,7 +3,7 @@
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 #include "Object/Character/EnemyRobot/AI/EnemyRobotMeleeAIController.h"
 
-// 標的へ近づく近戦ロボット。資料檔は assets/settings/enemy_robot.json。
+// 標的へ近づく近戦ロボット。設定ファイルは assets/settings/enemy_robot.json。
 class EnemyRobotMelee final : public EnemyRobotBase
 {
 public:

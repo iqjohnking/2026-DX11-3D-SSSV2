@@ -1,10 +1,13 @@
 ﻿#include "Tools/Editor/Scene/ImGui_AreaSettings.h"
-#include "Scene/Stage/Area/AreaSettings.h"
-#include "Camera/AreaCameraSettings.h"
 
 #include <algorithm>
 #include <cmath>
+
 #include <imgui.h>
+
+#include "Camera/AreaCameraSettings.h"
+
+#include "Scene/Stage/Area/AreaSettings.h"
 
 namespace
 {

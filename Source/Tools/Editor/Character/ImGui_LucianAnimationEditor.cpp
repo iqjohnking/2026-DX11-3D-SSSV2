@@ -1,13 +1,16 @@
 ﻿#include "Tools/Editor/Character/ImGui_LucianAnimationEditor.h"
-#include "Tools/ImGui_ToolLayout.h"
 
 #include <algorithm>
 #include <cstdio>
+
 #include <imgui.h>
+
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/ObjectManager.h"
-#include "Tools/Editor/Scene/SceneEditor.h"
+
 #include "Tools/Editor/Character/ImGui_LucianSettings.h"
+#include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/ImGui_ToolLayout.h"
 
 namespace
 {

@@ -1,9 +1,11 @@
 ﻿#include "UI/Loading/LoadingScreen.h"
 
 #include "Graphics/Device/Renderer.h"
-#include "Resource/ResourceManager.h"
-#include "UI/Elements/SpriteUI.h"
 #include "Graphics/Text/TextRenderer.h"
+
+#include "Resource/ResourceManager.h"
+
+#include "UI/Elements/SpriteUI.h"
 
 using namespace DirectX::SimpleMath;
 

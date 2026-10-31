@@ -10,11 +10,14 @@
 #include <utility>
 #include <vector>
 
-#include "Object/Character/CharacterBase.h"
 #include "Collision/CollisionSystem.h"
 #include "Collision/EnvironmentSurfaceQuery.h"
+
 #include "File/JsonData.h"
+
 #include "Graphics/Material/Texture.h"
+
+#include "Object/Character/CharacterBase.h"
 
 using namespace DirectX::SimpleMath;
 

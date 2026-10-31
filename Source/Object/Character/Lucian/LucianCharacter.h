@@ -46,7 +46,7 @@ public:
     void SetMode(Mode mode);
 
     // 移動意図と排他的な行動を分ける。未実装の行動は状態を変更しない。
-    using ActionState = LucianActionController::State;
+    using ActionState = LucianActionController::ActionState;
     using ActionResult = LucianActionController::Result;
     ActionState GetActionState() const { return m_ActionController.GetState(); }
     void GetActionHints(std::vector<ActionHint>& outHints) const override;
@@ -57,14 +57,14 @@ public:
     ActionResult TryChangeLockOnTarget(bool isNext);
     // 対象の所有権は持たず、毎フレーム所属シーンから再検索する。
     std::uint64_t GetLockOnTargetId() const { return m_LockOnTargetId; }
-    // 相機と子機は同じ受撃判定の中心を使う。失効した対象は返さない。
+    // カメラと子機は同じ受撃判定の中心を使う。失効した対象は返さない。
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
     const CameraLockFramingSettings& GetCameraLockFramingSettings() const override
     { return m_LockOnSettings.CameraFraming; }
     void ApplyRenderingSettings(const LucianRenderingSettings& settings);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
-    // 持っている剣と無人機の外輪郭。値は rendering.json の class ごとの設定から渡される。
+    // 持っている剣とドローンの外輪郭。値は rendering.json の class ごとの設定から渡される。
     void SetEquipmentOutlines(const OutlineSettings& sword, const OutlineSettings& drone)
     {
         m_Sword.SetOutline(sword);

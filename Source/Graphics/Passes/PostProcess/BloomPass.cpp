@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+
 #include "Graphics/Device/Renderer.h"
 
 namespace

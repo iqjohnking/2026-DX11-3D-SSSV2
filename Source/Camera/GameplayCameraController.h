@@ -10,7 +10,7 @@ class ObjectManager;
 class CollisionSystem;
 class PlayableCharacterBase;
 
-// 相機 Manager が所有する第三者視点。追従対象は弱参照で観察する。
+// カメラ Manager が所有する第三者視点。追従対象は弱参照で観察する。
 class GameplayCameraController final : public CameraControllerBase
 {
 public:

@@ -1,6 +1,7 @@
 ﻿#include "Audio/SoundDefinitionsLoader.h"
 
 #include <utility>
+
 #include "File/JsonData.h"
 
 bool SoundDefinitionsLoader::Load(std::vector<SoundDefinition>& outDefinitions, std::string& error)

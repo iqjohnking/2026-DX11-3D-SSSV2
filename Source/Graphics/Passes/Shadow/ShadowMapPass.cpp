@@ -7,13 +7,19 @@
 #include <filesystem>
 #include <string>
 #include <utility>
+
 #include <d3dcompiler.h>
+
 #include "Camera/Camera.h"
-#include "Object/ObjectManager.h"
+
 #include "Graphics/Device/Renderer.h"
-#include "Resource/ResourceManager.h"
-#include "Scene/SceneLightingSettings.h"
 #include "Graphics/Material/ShaderSlots.h"
+
+#include "Object/ObjectManager.h"
+
+#include "Resource/ResourceManager.h"
+
+#include "Scene/SceneLightingSettings.h"
 
 using namespace DirectX::SimpleMath;
 using Microsoft::WRL::ComPtr;

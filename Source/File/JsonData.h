@@ -7,7 +7,7 @@
 #include <nlohmann/json.hpp>
 #include <SimpleMath.h>
 
-// 資料檔の値を検証しながら読み取る。失敗時は鍵の位置を含む例外で通知する。
+// 設定ファイルの値を検証しながら読み取る。失敗時は鍵の位置を含む例外で通知する。
 namespace JsonData
 {
     // assets/... を ResourceManager で解決して読み込む。

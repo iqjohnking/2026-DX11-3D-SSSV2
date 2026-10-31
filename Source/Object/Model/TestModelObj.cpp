@@ -1,9 +1,10 @@
 ﻿#include "Object/Model/TestModelObj.h"
+
+#include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Model/StaticModel.h"
 
 #include "Resource/ResourceManager.h"
-#include "Graphics/Device/Renderer.h"
 
 namespace
 {

@@ -6,6 +6,7 @@
 #include <stdexcept>
 #include <utility>
 #include <vector>
+
 #include "Camera/Camera.h"
 
 namespace

@@ -7,14 +7,14 @@
 class Transform;
 struct StageCollisionData;
 
-// キャラクターの重力・接地・地形との移動解算。入力・相機・アニメーションは扱わない。
+// キャラクターの重力・接地・地形との移動解算。入力・カメラ・アニメーションは扱わない。
 // 永続する位置は ObjectBase の Transform だけが持つ。
 class CharacterMovementComponent final
 {
 public:
     struct Settings
     {
-        // 調整値は各キャラクターの資料檔から設定する。
+        // 調整値は各キャラクターの設定ファイルから設定する。
         float Gravity = 0.0f;
         float JumpVelocity = 0.0f;
         float BodyPushWeight = 0.0f; // 0 は押されない。自分の移動は止めない。

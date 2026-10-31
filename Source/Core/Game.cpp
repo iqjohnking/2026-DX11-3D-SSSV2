@@ -9,23 +9,31 @@
 #include "Tools/Debug/DebugManager.h"
 #include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #endif
-#include "Graphics/Device/Renderer.h"
-#include "Input/InputManager.h"
-#include "Input/InputActions.h"
-#include "Scene/SceneManager.h"
-#include "Resource/ResourceManager.h"
-#include "Audio/SoundManager.h"
 #include "Audio/SoundDefinitionsLoader.h"
+#include "Audio/SoundManager.h"
+
 #include "Camera/CameraManager.h"
-#include "Object/ObjectManager.h"
+
 #include "Collision/CollisionSystem.h"
-#include "Graphics/Settings/RenderingSettingsLoader.h"
+
+#include "Graphics/Device/Renderer.h"
 #include "Graphics/Particles/ParticleManager.h"
-#include "Object/Projectile/BulletManager.h"
-#include "UI/Pause/PauseMenu.h"
+#include "Graphics/Settings/RenderingSettingsLoader.h"
+
+#include "Input/InputActions.h"
+#include "Input/InputManager.h"
+
 #include "Object/Character/PlayableCharacterBase.h"
-#include "UI/Loading/LoadingScreen.h"
+#include "Object/ObjectManager.h"
+#include "Object/Projectile/BulletManager.h"
+
+#include "Resource/ResourceManager.h"
+
 #include "Scene/Flow/SceneFlowLoader.h"
+#include "Scene/SceneManager.h"
+
+#include "UI/Loading/LoadingScreen.h"
+#include "UI/Pause/PauseMenu.h"
 
 std::shared_ptr<Game> Game::GetInstance()
 {
@@ -267,7 +275,7 @@ void Game::Update(float realDeltaTime)
     const bool isPauseFrame = isLoading || isSceneChanged || (isGameplayActive && UpdatePauseMenu());
     if (!isPauseFrame)
     {
-        // 同じフレーム内の全ゲーム更新に同じ倍率を使う。実時間は UI と相機へ渡す。
+        // 同じフレーム内の全ゲーム更新に同じ倍率を使う。実時間は UI とカメラへ渡す。
         const float gameDeltaTime = realDeltaTime * m_TimeScale;
         // 更新を始める前に、追加待ちの物件を世界へ反映する。
         m_ObjectManager->ApplyPendingObjects();
@@ -317,7 +325,7 @@ void Game::Update(float realDeltaTime)
             m_ParticleManager->Update(realDeltaTime);
         }
 
-        // 移動後の物件を追従するため、相機の位置更新は後に行う。
+        // 移動後の物件を追従するため、カメラの位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
     }
     else if (m_PauseMenu && m_PauseMenu->IsPhotoMode())
@@ -370,7 +378,7 @@ HRESULT Game::Draw()
         m_ShadowMapPass.Render(*m_Renderer, camera, scene->GetDirectionalLight(), objects);
         m_ShadowMapPass.BindForLighting(*m_Renderer);
 
-        // 場面の相機と光源を設定し、不透明な 3D 物件を描く。
+        // 場面のカメラと光源を設定し、不透明な 3D 物件を描く。
         m_Renderer->SetCamera(camera);
         m_Renderer->SetDirectionalLight(scene->GetDirectionalLight());
         m_Renderer->SetToonParams(scene->GetToonSettings());

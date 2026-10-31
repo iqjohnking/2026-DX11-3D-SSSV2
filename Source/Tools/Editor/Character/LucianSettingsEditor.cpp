@@ -1,7 +1,7 @@
 ﻿#include "Tools/Editor/Character/LucianSettingsEditor.h"
 
-#include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
+#include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/ObjectManager.h"
 
 void LucianSettingsEditor::Initialize(const LucianCharacter& character)

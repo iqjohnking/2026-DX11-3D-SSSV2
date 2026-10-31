@@ -11,7 +11,7 @@ class Camera;
 class ObjectManager;
 struct DirectionalLightSettings;
 
-// Game が所有し、場面の相機・光源・物件を呼出し中だけ借用する。
+// Game が所有し、場面のカメラ・光源・物件を呼出し中だけ借用する。
 // 陰影の GPU 資源と設定を所有する。ImGui とファイル操作は含まない。
 class ShadowMapPass final
 {

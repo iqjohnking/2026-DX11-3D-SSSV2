@@ -9,13 +9,19 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-#include "File/JsonData.h"
-#include "Collision/AttackSettingsLoader.h"
-#include "Object/Character/Lucian/Action/LucianActionTable.h"
+
 #include "Audio/SoundDefinitionsLoader.h"
+
+#include "Collision/AttackSettingsLoader.h"
+
+#include "File/JsonData.h"
+
 #include "Graphics/Particles/ParticleEffectPresets.h"
+
+#include "Object/Character/Lucian/Action/LucianActionTable.h"
 #if defined(_DEBUG)
 #include "File/JsonFile.h"
+
 #include "Resource/ResourceManager.h"
 #endif
 

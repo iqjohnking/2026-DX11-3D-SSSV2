@@ -1,15 +1,19 @@
 ﻿#include "Object/Projectile/DroneProjectile.h"
-#include "Audio/SoundManager.h"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
-#include "Object/Character/CharacterBase.h"
+
+#include "Audio/SoundManager.h"
+
 #include "Collision/CollisionSystem.h"
-#include "Object/ObjectManager.h"
+
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Model/StaticModel.h"
+
+#include "Object/Character/CharacterBase.h"
+#include "Object/ObjectManager.h"
 
 using namespace DirectX::SimpleMath;
 

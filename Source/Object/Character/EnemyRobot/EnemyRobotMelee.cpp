@@ -1,7 +1,8 @@
 ﻿#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
-#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 
 #include <utility>
+
+#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 
 // ===== 初期化 =====
 EnemyRobotMelee::EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)

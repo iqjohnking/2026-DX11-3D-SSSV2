@@ -1,9 +1,12 @@
 ﻿#include "Scene/Scenes/TitleScene.h"
 
-#include "Core/Game.h"
-#include "Input/InputActions.h"
-#include "Scene/SceneManager.h"
 #include "Audio/SoundManager.h"
+
+#include "Core/Game.h"
+
+#include "Input/InputActions.h"
+
+#include "Scene/SceneManager.h"
 
 bool TitleScene::Initialize(Game& game, std::string& error)
 {

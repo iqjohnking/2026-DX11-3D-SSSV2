@@ -9,7 +9,9 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+
 #include "File/JsonFile.h"
+
 #include "Resource/ResourceManager.h"
 
 using Json = nlohmann::json;

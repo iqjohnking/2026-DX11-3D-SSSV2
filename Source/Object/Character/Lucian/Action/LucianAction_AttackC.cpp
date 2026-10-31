@@ -5,8 +5,8 @@
 // 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
 bool LucianActionController::BeginAttackC(const DirectX::SimpleMath::Vector3& direction)
 {
-    if (!BeginActionAnimation(State::AttackC)) return false;
-    InitializeActionState(State::AttackC);
+    if (!BeginActionAnimation(ActionState::AttackC)) return false;
+    InitializeActionState(ActionState::AttackC);
     m_CanDashStartRun = false;
     m_IsRunning = false;
     ResetActionTiming();

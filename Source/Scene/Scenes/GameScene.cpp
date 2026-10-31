@@ -1,8 +1,11 @@
 ﻿#include "Scene/Scenes/GameScene.h"
 
 #include <utility>
+
 #include "Core/Game.h"
+
 #include "Object/Character/PlayableCharacterBase.h"
+
 #include "Scene/SceneManager.h"
 
 GameScene::GameScene(SceneDefinition definition, std::string sourcePath)

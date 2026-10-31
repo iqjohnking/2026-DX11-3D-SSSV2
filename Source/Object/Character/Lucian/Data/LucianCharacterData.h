@@ -17,7 +17,7 @@ struct LucianSkirtSettings
     SkirtClothSettings Cloth{};
 };
 
-// 3D ロックオンの距離と、対象を切り替える時の相機速度。
+// 3D ロックオンの距離と、対象を切り替える時のカメラ速度。
 struct LucianLockOnSettings
 {
     float AcquireDistance = 0.0f;

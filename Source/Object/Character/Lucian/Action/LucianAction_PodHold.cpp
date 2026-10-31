@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 using Vector3 = DirectX::SimpleMath::Vector3;
@@ -10,8 +11,8 @@ using Vector3 = DirectX::SimpleMath::Vector3;
 // 開始：掴む要求は正式状態を読む子機側へ渡し、ここでは動作と時計を始める。
 bool LucianActionController::BeginPodHold()
 {
-    if (!BeginActionAnimation(State::PodHold)) return false;
-    InitializeActionState(State::PodHold);
+    if (!BeginActionAnimation(ActionState::PodHold)) return false;
+    InitializeActionState(ActionState::PodHold);
     m_CanDashStartRun = false;
     ResetActionTiming();
     BeginActionEvents(true);

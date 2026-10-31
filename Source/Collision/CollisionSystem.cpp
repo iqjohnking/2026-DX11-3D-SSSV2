@@ -1,14 +1,15 @@
 ﻿#include "Collision/CollisionSystem.h"
 
 #include <algorithm>
-#include <limits>
 #include <cmath>
-#include <unordered_set>
 #include <cstddef>
+#include <limits>
 #include <memory>
 #include <span>
+#include <unordered_set>
 #include <utility>
 #include <vector>
+
 #include "Object/Character/CharacterBase.h"
 #include "Object/ObjectManager.h"
 

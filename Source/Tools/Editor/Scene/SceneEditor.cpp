@@ -6,14 +6,19 @@
 #include <memory>
 #include <string>
 #include <utility>
+
 #include "Core/Game.h"
-#include "Scene/Scenes/GameScene.h"
-#include "Scene/SceneManager.h"
-#include "Scene/Definition/SceneDefinitionLoader.h"
-#include "Tools/Editor/Scene/SceneDefinitionWriter.h"
-#include "Object/Character/Lucian/LucianCharacter.h"
+
 #include "Graphics/Settings/RenderingSettingsLoader.h"
+
+#include "Object/Character/Lucian/LucianCharacter.h"
+
 #include "Scene/Definition/SceneDefinitionApplier.h"
+#include "Scene/Definition/SceneDefinitionLoader.h"
+#include "Scene/SceneManager.h"
+#include "Scene/Scenes/GameScene.h"
+
+#include "Tools/Editor/Scene/SceneDefinitionWriter.h"
 
 SceneEditor::SceneEditor() = default;
 

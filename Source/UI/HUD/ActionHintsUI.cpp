@@ -1,9 +1,11 @@
 ﻿#include "UI/HUD/ActionHintsUI.h"
 
 #include <algorithm>
-#include "UI/HUD/ActionHintsDataLoader.h"
+
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
+
+#include "UI/HUD/ActionHintsDataLoader.h"
 
 bool ActionHintsUI::Initialize(std::string& error)
 {

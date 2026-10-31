@@ -1,5 +1,4 @@
 ﻿#include "Object/Character/CharacterMovementComponent.h"
-#include "Collision/StageCollisionData.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,6 +6,8 @@
 #include <optional>
 
 #include "Collision/EnvironmentSurfaceQuery.h"
+#include "Collision/StageCollisionData.h"
+
 #include "Object/Transform.h"
 
 using namespace DirectX::SimpleMath;

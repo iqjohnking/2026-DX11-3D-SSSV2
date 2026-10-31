@@ -2,10 +2,13 @@
 
 #include <filesystem>
 #include <string>
+
 #include <d3dcompiler.h>
+
 #include "Graphics/Device/Renderer.h"
-#include "Resource/ResourceManager.h"
 #include "Graphics/Material/ShaderSlots.h"
+
+#include "Resource/ResourceManager.h"
 
 namespace
 {

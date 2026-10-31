@@ -8,7 +8,7 @@
 
 class InputManager;
 
-// 表示用の入力元。表示文字は UI 側の資料檔で決め、ここでは割り当てだけを返す。
+// 表示用の入力元。表示文字は UI 側の設定ファイルで決め、ここでは割り当てだけを返す。
 enum class InputSource { Keys, Space, Shift, MouseLeft, MouseRight, LeftStick, IsRightTriggerPressed };
 
 struct InputBindingSource
@@ -103,7 +103,7 @@ public:
     void GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const;
     // CameraMove は右・上・前、CameraLook は右・上の方向量。
     // Move も右・上・前で、水平移動だけを返す。
-    // CameraLookDelta は自由相機のドラッグ差分、MouseLookDelta は通常の視点差分。
+    // CameraLookDelta は自由カメラのドラッグ差分、MouseLookDelta は通常の視点差分。
     // CameraLook は IJKL とスティックの方向量。マウス差分には deltaTime を掛けない。
     DirectX::SimpleMath::Vector3 GetValue(InputAction action, bool isGamepadIncluded = true) const;
 

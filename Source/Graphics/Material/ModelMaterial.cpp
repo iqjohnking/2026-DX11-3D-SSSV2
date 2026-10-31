@@ -1,9 +1,9 @@
 ﻿#include "Graphics/Material/ModelMaterial.h"
-#include "Graphics/Model/ModelData.h"
-#include "Graphics/Material/Texture.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ShaderSlots.h"
+#include "Graphics/Material/Texture.h"
+#include "Graphics/Model/ModelData.h"
 
 void ModelMaterial::Create(
     const ModelMaterialData& source,

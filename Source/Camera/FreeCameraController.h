@@ -15,7 +15,7 @@ struct FreeCameraControllerSettings
     bool IsGamepadEnabled = true;
 };
 
-// 開発ツールと Photo Mode で共用できる自由相機。各利用側が自身の実体を持つ。
+// 開発ツールと Photo Mode で共用できる自由カメラ。各利用側が自身の実体を持つ。
 class FreeCameraController final : public CameraControllerBase
 {
 public:

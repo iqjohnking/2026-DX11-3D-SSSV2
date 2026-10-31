@@ -1,7 +1,9 @@
 ﻿#include "Tools/Editor/Rendering/ImGui_PostProcessSettings.h"
 
 #include <imgui.h>
+
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
+
 #include "Tools/Editor/Rendering/ImGui_ToneMappingSettings.h"
 
 bool ImGui_PostProcessSettings::Draw(PostProcessPipeline& postProcess)

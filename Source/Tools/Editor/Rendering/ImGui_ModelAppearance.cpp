@@ -3,6 +3,7 @@
 #include <imgui.h>
 
 #include "Graphics/Material/OutlineSettings.h"
+
 #include "Scene/Definition/SceneDefinition.h"
 
 bool ImGui_ModelAppearance::Draw(SceneObjectAppearanceSettings& appearance)

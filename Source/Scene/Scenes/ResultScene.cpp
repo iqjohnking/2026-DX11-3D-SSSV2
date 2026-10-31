@@ -1,7 +1,9 @@
 ﻿#include "Scene/Scenes/ResultScene.h"
 
 #include "Core/Game.h"
+
 #include "Input/InputActions.h"
+
 #include "Scene/SceneManager.h"
 
 bool ResultScene::Initialize(Game& game, std::string& error)

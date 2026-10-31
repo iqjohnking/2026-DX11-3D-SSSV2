@@ -1,6 +1,7 @@
 ﻿#include "Tools/Editor/Rendering/ImGui_ShadowSettings.h"
 
 #include <imgui.h>
+
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 
 bool ImGui_ShadowSettings::Draw(ShadowMapPass& shadowPass, Renderer& renderer, std::string& message)

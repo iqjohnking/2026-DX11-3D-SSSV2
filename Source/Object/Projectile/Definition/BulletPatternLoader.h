@@ -3,7 +3,7 @@
 #include <string>
 #include "Object/Projectile/Definition/BulletPatternSettings.h"
 
-// 弾のパターンの資料檔を読み込む。失敗時は false と鍵の位置を含む error を返し、出力を変更しない。
+// 弾のパターンの設定ファイルを読み込む。失敗時は false と鍵の位置を含む error を返し、出力を変更しない。
 namespace BulletPatternLoader
 {
     constexpr const char* kPath = "assets/settings/bullet_patterns.json";

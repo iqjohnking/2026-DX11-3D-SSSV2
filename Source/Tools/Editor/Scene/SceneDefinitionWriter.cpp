@@ -1,12 +1,15 @@
 ﻿#include "Tools/Editor/Scene/SceneDefinitionWriter.h"
-#include "Scene/Definition/SceneDefinition.h"
 
 #include <filesystem>
 #include <stdexcept>
 #include <utility>
+
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
+
 #include "Resource/ResourceManager.h"
+
+#include "Scene/Definition/SceneDefinition.h"
 #include "Scene/Definition/SceneDefinitionLoader.h"
 
 using namespace DirectX::SimpleMath;

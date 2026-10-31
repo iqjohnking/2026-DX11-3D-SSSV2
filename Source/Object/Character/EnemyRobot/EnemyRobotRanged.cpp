@@ -1,9 +1,10 @@
 ﻿#include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
-#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 
 #include <cmath>
 #include <optional>
 #include <utility>
+
+#include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 #include "Object/Projectile/BulletManager.h"
 #include "Object/Projectile/Definition/BulletPatternLoader.h"
 

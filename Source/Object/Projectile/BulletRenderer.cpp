@@ -3,10 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+
 #include "Graphics/Device/Renderer.h"
-#include "Resource/ResourceManager.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/ShaderSlots.h"
+
+#include "Resource/ResourceManager.h"
 
 using namespace DirectX::SimpleMath;
 

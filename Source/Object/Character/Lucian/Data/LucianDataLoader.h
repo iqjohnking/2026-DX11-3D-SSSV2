@@ -4,7 +4,7 @@
 #include "Object/Character/Lucian/Data/LucianCharacterData.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationDefinition.h"
 
-// Lucian の資料檔を読み込む。失敗時は false と鍵の位置を含む error を返し、出力を変更しない。
+// Lucian の設定ファイルを読み込む。失敗時は false と鍵の位置を含む error を返し、出力を変更しない。
 namespace LucianDataLoader
 {
     constexpr const char* kCharacterPath = "assets/settings/lucian.json";

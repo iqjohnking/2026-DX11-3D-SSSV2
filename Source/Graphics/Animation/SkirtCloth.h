@@ -6,7 +6,7 @@
 
 #include <span>
 
-// 布の追従・減衰・重力・形状保持の調整値。調整値は所有キャラクターの資料檔に置く。
+// 布の追従・減衰・重力・形状保持の調整値。調整値は所有キャラクターの設定ファイルに置く。
 struct SkirtClothSettings
 {
     float FollowStrength = 0.0f;

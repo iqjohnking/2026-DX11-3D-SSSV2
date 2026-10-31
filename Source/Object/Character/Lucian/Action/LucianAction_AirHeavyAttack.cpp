@@ -1,13 +1,14 @@
 ﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <algorithm>
+
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 // 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
 bool LucianActionController::BeginAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction)
 {
-    if (!BeginActionAnimation(State::AirHeavyAttack)) return false;
-    InitializeActionState(State::AirHeavyAttack);
+    if (!BeginActionAnimation(ActionState::AirHeavyAttack)) return false;
+    InitializeActionState(ActionState::AirHeavyAttack);
     m_CanDashStartRun = false;
     m_IsRunning = false;
     ResetActionTiming();
@@ -69,7 +70,7 @@ void LucianActionController::UpdateAirHeavyAttack()
         if (m_Character.m_Animation.TransitionTo(LucianAnimationState::CombatIdle))
         {
             FinishAction();
-            m_State = State::CombatIdle;
+            m_State = ActionState::CombatIdle;
         }
     }
 }

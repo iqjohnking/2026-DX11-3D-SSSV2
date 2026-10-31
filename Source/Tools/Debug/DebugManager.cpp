@@ -12,19 +12,23 @@
 #include <imgui_impl_dx11.h>
 #include <imgui_impl_win32.h>
 
+#include "Camera/CameraManager.h"
+
 #include "File/JsonFile.h"
-#include "Tools/ImGui_ToolLayout.h"
-#include "Tools/Debug/Gizmos/GizmoDrawer.h"
-#include "Tools/Debug/Gizmos/ImGui_Gizmos.h"
+
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/ObjectManager.h"
-#include "Tools/Editor/Scene/SceneEditor.h"
+
 #include "Scene/Definition/SceneDefinitionApplier.h"
-#include "Tools/Debug/ImGui_Performance.h"
+#include "Scene/SceneManager.h"
+
+#include "Tools/Debug/Gizmos/GizmoDrawer.h"
+#include "Tools/Debug/Gizmos/ImGui_Gizmos.h"
 #include "Tools/Debug/ImGui_CameraDebug.h"
 #include "Tools/Debug/ImGui_LightingDebug.h"
-#include "Scene/SceneManager.h"
-#include "Camera/CameraManager.h"
+#include "Tools/Debug/ImGui_Performance.h"
+#include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/ImGui_ToolLayout.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 

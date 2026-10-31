@@ -1,8 +1,10 @@
 ﻿#include "Object/Projectile/ProjectileBase.h"
 
 #include <cmath>
+
 #include "Collision/CollisionGeometry.h"
 #include "Collision/CollisionSystem.h"
+
 #include "Object/ObjectManager.h"
 
 using namespace DirectX::SimpleMath;

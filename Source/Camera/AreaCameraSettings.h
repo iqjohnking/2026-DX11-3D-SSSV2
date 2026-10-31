@@ -3,7 +3,7 @@
 #include "Camera/CameraArm.h"
 #include "Camera/GameplayCameraSettings.h"
 
-// Area が選ぶ相機プロファイル。相機側の設定を組み合わせて保持する。
+// Area が選ぶカメラプロファイル。カメラ側の設定を組み合わせて保持する。
 enum class AreaCameraMode { Orbit, FixedAngle };
 enum class AreaCameraInputMode { Orbit, LookAhead, None };
 enum class AreaLookAheadSpace { CameraLocal, WorldXZ };

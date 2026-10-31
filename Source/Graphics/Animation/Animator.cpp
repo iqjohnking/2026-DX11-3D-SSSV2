@@ -1,9 +1,10 @@
 ﻿#include "Graphics/Animation/Animator.h"
-#include "Graphics/Animation/SkinningConstants.h"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
+
+#include "Graphics/Animation/SkinningConstants.h"
 
 using namespace DirectX::SimpleMath;
 

@@ -1,8 +1,9 @@
 ﻿#include "Graphics/Animation/FootIK.h"
-#include "Graphics/Animation/Skeleton.h"
 
 #include <algorithm>
 #include <cmath>
+
+#include "Graphics/Animation/Skeleton.h"
 
 using namespace DirectX::SimpleMath;
 

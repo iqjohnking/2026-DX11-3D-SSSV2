@@ -1,20 +1,20 @@
 # 2026-DX11-3D-SSSV2
 
-獨立的 DX11 專案，使用 Visual Studio 2022 17.13 以上或 Visual Studio 2026、v143 工具集、Windows SDK 與 C++20；需安裝 C++ 桌面開發工具及 v143 工具集。
+独立した DX11 プロジェクト。Visual Studio 2022 17.13 以降または Visual Studio 2026、v143 ツールセット、Windows SDK、C++20 を使用する。C++ によるデスクトップ開発ツールと v143 ツールセットが必要。
 
-Debug 是開發工具版，Release 是純遊戲版（規則見 [AGENTS.md](AGENTS.md) 的「Debug 開發工具與 Release 遊戲本體」）。F1／F2／F3 與 0 鍵場景切換等開發快捷鍵、關卡編輯器及 ImGui 面板只在 Debug 提供。
-以下的階段章節保留各階段當時的說明；與現行程式碼或 AGENTS.md 不同時，以程式碼與 AGENTS.md 為準。
+Debug は開発ツール版、Release はゲーム本体のみの版（規則は [AGENTS.md](AGENTS.md) の Debug／Release に関する項目を参照）。F1／F2／F3、0 キーによるシーン切り替えなどの開発用ショートカット、ステージエディター、ImGui パネルは Debug のみ提供する。
+以下の各段階の章は当時の説明を残している。現在のコードまたは AGENTS.md と異なる場合は、コードと AGENTS.md を優先する。
 
-## 程式流程
+## プログラムの流れ
 
 `main.cpp` → `Application::Run()` → `Game::Update()`／`Game::Draw()`。
-更新順序集中在 `Game::Update()`：
+更新順序は `Game::Update()` にまとめている：
 
-`InputManager` → `InputActions` → 套用場景切換與載入 → 暫停判斷 → 加入待新增物件 → Scene 邏輯 → 物件與彈體更新 → CollisionSystem 判定／通知 → 釋放待刪除物件及彈體 → ParticleManager 更新 → CameraManager 更新相機。載入、切換或暫停期間不進行一般世界更新；勝利演出期間由場景更新演出，粒子與相機使用實際時間更新。
+`InputManager` → `InputActions` → シーン切り替えと読み込みの適用 → ポーズ判定 → 追加待ちオブジェクトの追加 → Scene ロジック → オブジェクトと弾の更新 → CollisionSystem の判定／通知 → 削除待ちオブジェクトと弾の解放 → ParticleManager の更新 → CameraManager によるカメラの更新。読み込み、切り替え、ポーズ中は通常のワールド更新を行わない。勝利演出中はシーンが演出を更新し、パーティクルとカメラは実時間で更新する。
 
-Debug 版另有（Release 沒有）：InputActions 之後處理 F3／F2 切換；套用場景切換之後處理 0 鍵的場景切換要求與 SceneEditor 的預約操作；加入待新增物件之後、SceneBase 邏輯之前處理 CameraManager 的 F1 切換；最後由 DebugManager 準備 ImGui 每幀。
+Debug 版ではさらに次の処理を行う（Release にはない）。InputActions の後に F3／F2 の切り替えを処理する。シーン切り替えの適用後に 0 キーのシーン切り替え要求と SceneEditor の予約操作を処理する。追加待ちオブジェクトの追加後、SceneBase のロジックより前に CameraManager の F1 切り替えを処理する。最後に DebugManager が ImGui の各フレームを準備する。
 
-繪製順序為 Renderer 準備畫面 → HDR 目標與 ShadowMapPass → 不透明 3D 物件及彈體 → 半透明物件、彈體及粒子 → 後處理 → World Overlay → 物件與場景 UI → 遊戲內文字 → 暫停選單及其文字 → Present。載入期間繪製載入畫面；Debug 版在文字與暫停選單之後提交 Gizmos 和 ImGui 編輯面板。
+描画順は Renderer による画面の準備 → HDR ターゲットと ShadowMapPass → 不透明な 3D オブジェクトと弾 → 半透明のオブジェクト、弾、パーティクル → ポストプロセス → World Overlay → オブジェクトとシーンの UI → ゲーム内テキスト → ポーズメニューとそのテキスト → Present。読み込み中は読み込み画面を描画する。Debug 版ではテキストとポーズメニューの後に Gizmos と ImGui 編集パネルを描画する。
 
 下表列出主要檔案，其餘檔案的責任見各章節。
 
@@ -448,64 +448,64 @@ Pod 抓取、一般互動、自爆與死亡演出仍有未完成項目；鎖定�
 
 重力 -24 是 `CharacterMovementComponent` 移動設定的預設值，不在動作設定內；JumpStart 區塊的 `JumpVelocity` 預設 8.5，經 `SetActionSettings()` 同步到角色持有的移動元件，DoubleJump 區塊的 `JumpVelocity` 預設同為 8.5，供二段跳使用。起跳速度必須是有限的非負值（二段跳必須為正），無效設定保留原值。Jump 仍設定初始垂直速度，再由重力更新；修改設定不重設目前垂直速度。
 
-## Lucian 動作控制器：轉換規則與執行
+## Lucian アクションコントローラー：遷移規則と実行
 
-動作流程從各自的 `LucianAction_<動作名>.cpp` 開始讀：開始、每幀更新與結束、專屬移動、落地處理及專屬的提前轉場預覽放在一起。調整值與接續時機寫在 `assets/settings/lucian.json`，資料結構在 `LucianActionSettings.h`。
+各アクションの流れは対応する `LucianAction_<動作名>.cpp` から読む。開始、毎フレームの更新と終了、専用の移動、着地処理、専用の早期遷移プレビューをまとめている。調整値と遷移のタイミングは `assets/settings/lucian.json`、データ構造は `LucianActionSettings.h` にある。
 
-| 檔案 | 責任 |
+| ファイル | 役割 |
 |---|---|
-| `LucianActionSettings.h` | 角色各自持有的動作設定：移動、連段、取消與判定形狀 |
-| `LucianAnimationDefinition.h` | 獨立的素材、播放、Foot IK 與動畫事件位置 |
-| `LucianActionController.h/.cpp` | 持有正式動作、預輸入與執行資料；安排輸入、時鐘、事件與更新順序；以 switch 呼叫各動作的開始、更新及預覽 |
-| `LucianCharacter.h/.cpp` | 資源初始化、操作意圖、模式、Body／IK／裝備同步、並行操作、傷害通知與繪製 |
+| `LucianActionSettings.h` | キャラクターごとに保持するアクション設定：移動、連携、キャンセル、判定形状 |
+| `LucianAnimationDefinition.h` | 独立した素材、再生、Foot IK、アニメーションイベント位置 |
+| `LucianActionController.h/.cpp` | 現在のアクション、入力バッファ、実行データを保持し、入力、時計、イベント、更新順を管理する。switch から各アクションの開始、更新、プレビューを呼び出す |
+| `LucianCharacter.h/.cpp` | リソース初期化、操作意図、モード、Body／IK／装備の同期、並行操作、ダメージ通知、描画 |
 
-保留原有的 Locomotion 與排他動作識別，Walk／Jog／Run 等播放差異由動畫狀態表示。`GetActionState()`、`TryStartAction()` 與 `AttackWithSword()` 保留原有利用方式，正式動作及預輸入只由 ActionController 修改。普通／戰鬥模式仍由角色持有。
+Locomotion と排他アクションの区別は維持し、Walk／Jog／Run などの再生の違いはアニメーション状態で表す。`GetActionState()`、`TryStartAction()`、`AttackWithSword()` は従来どおり利用でき、現在のアクションと入力バッファは ActionController だけが変更する。通常／戦闘モードは引き続きキャラクターが保持する。
 
-`CanStartAction()` 判斷目標自身的開始條件，供新輸入、預輸入與操作提示共用；來源動作、輸入及時間窗口由 JSON 接續規則決定。`BeginAction()` 只做方向的水平化與完整的 switch 分派，接著進入各檔案的 `BeginAttackA()`、`BeginDashForward()` 等開始函式。一般動作依序呼叫共用的 `BeginActionAnimation()`（顯示開始成功才繼續）、`InitializeActionState()`（關閉舊判定並設定正式狀態）及 `ResetActionTiming()`（重設時計與預輸入），動作自己的跑步意圖、拔刀、方向與彈起要求仍直接寫在該動作檔。地上跳躍只送出物理要求，二段跳先重啟跳躍動畫；CombatIdle 只切換顯示、保留時計與預輸入，均在 `Locomotion.cpp` 各自處理。
+`CanStartAction()` は遷移先自身の開始条件を判定し、新しい入力、入力バッファ、操作ヒントで共用する。遷移元のアクション、入力、時間範囲は JSON の遷移規則で決める。`BeginAction()` は方向の水平化と全状態の switch 分岐だけを行い、各ファイルの `BeginAttackA()`、`BeginDashForward()` などを呼ぶ。通常のアクションは `BeginActionAnimation()`（表示の開始に成功した場合のみ続行）、`InitializeActionState()`（以前の判定を閉じて状態を設定）、`ResetActionTiming()`（時計と入力バッファをリセット）を順に呼ぶ。走行意図、抜刀、方向、跳ね上がりの要求は各アクションファイルに記述する。地上ジャンプは物理への要求だけを送り、二段ジャンプは先にジャンプアニメーションを再開する。CombatIdle は表示だけを切り替えて時計と入力バッファを維持する。いずれも `Locomotion.cpp` で個別に処理する。
 
-A／B 的揮刀與收刀流程即使相同也各自保留；共用的拔刀與轉向計算使用 `AttackCommon.cpp` 的 `EnterSwordAttack()`（A／空中攻擊不轉向）。保留同幀輸入順序、單槽預輸入、按下當刻方向、接續門檻及閃避續跑條件。物理與動畫每幀各推進一次；落地跳躍預輸入只額外設定初速，不重複積分時間。
+A／B の揮刀と収刀の流れは同じでも個別に保持する。共通の抜刀と方向計算には `AttackCommon.cpp` の `EnterSwordAttack()` を使う（A／空中攻撃は方向転換しない）。同一フレームの入力順、1 件の入力バッファ、押下時の方向、遷移のしきい値、回避後の走行継続条件を維持する。物理とアニメーションはそれぞれ毎フレーム一度進める。着地時のジャンプ入力バッファは初速だけを追加し、時間の積分は繰り返さない。
 
-歷史記錄（2026-10-13）：原有調整值與素材保持；當時重攻擊、二段跳、Pod 抓取／放手、自爆、命中傷害與死亡演出仍未實作，其中重攻擊、二段跳與命中傷害其後已實作。角色本體由 938 行減為 361 行。實際 `.vcxproj` Debug／x64 建置成功，0 警告、0 錯誤；記錄：`build/ActionController-20261013/Debug-x64.log`。`build/ActionController-20261013/Run.cmd` 以實際素材及無視窗 WARP 比較重構前後的 1,810 幀，動作、位置、朝向、動畫進度與預輸入一致。未啟動遊戲視窗。
+履歴（2026-10-13）：既存の調整値と素材は維持した。当時は重攻撃、二段ジャンプ、Pod の把持／解放、自爆、命中ダメージ、死亡演出が未実装だった。その後、重攻撃、二段ジャンプ、命中ダメージは実装された。キャラクター本体は 938 行から 361 行になった。実際の `.vcxproj` の Debug／x64 ビルドは警告 0、エラー 0 で成功した。記録：`build/ActionController-20261013/Debug-x64.log`。`build/ActionController-20261013/Run.cmd` は実際の素材とウィンドウなしの WARP を使い、リファクタリング前後の 1,810 フレームを比較した。アクション、位置、向き、アニメーション進行、入力バッファは一致した。ゲームウィンドウは起動していない。
 
-### 閱讀地圖
+### 読み方ガイド
 
-讀單一動作時，先開對應的 `LucianAction_<動作名>.cpp`，依 `Begin…` → `Update…` 的段落推進與結束 → 專屬移動 → `Land…`（若有）→ `Preview…`（若有）閱讀，再對照 `lucian.json` 的 phases／playback／events／transitions。需要看共用計算才讀 `AttackCommon.cpp`，需要追查呼叫時機才看控制器。下圖說明排程，檔名省略共同前綴 `LucianAction_`。
+一つのアクションを読む場合は、対応する `LucianAction_<動作名>.cpp` を開き、`Begin…` → `Update…` の段階進行と終了 → 専用移動 → `Land…`（存在する場合）→ `Preview…`（存在する場合）の順に読み、`lucian.json` の phases／playback／events／transitions と照らし合わせる。共通計算が必要なら `AttackCommon.cpp`、呼び出しタイミングを調べるならコントローラーを見る。下図は処理順を示し、ファイル名の共通接頭辞 `LucianAction_` は省略している。
 
 ```
-每幀由 LucianCharacter 呼叫
+毎フレーム LucianCharacter から呼び出す
 HandleInput（LucianActionController.cpp）
-  └ 依序試「目前狀態的接續規則」（lucian.json 的 transitions／freeTransitions），排在前面的優先
-       TryTransition：輸入與條件成立 →
-         ├ 時間範圍已開且 CanStartAction（目標自身的條件）成立 → BeginAction → 該動作的 Begin…
-         └ 還沒開但在 bufferSeconds 內 → 存成單槽預輸入
+  └ 「現在の状態の遷移規則」（lucian.json の transitions／freeTransitions）を順に試し、前にある規則を優先する
+       TryTransition：入力と条件が成立 →
+         ├ 時間範囲内で CanStartAction（遷移先自身の条件）が成立 → BeginAction → アクションの Begin…
+         └ 時間範囲前で bufferSeconds 内 → 1 件の入力バッファに保存
 Update（LucianActionController.cpp）
-  1. UpdateCompletion       先消費預輸入（TryConsumeBufferedAction），再試「按住」的規則（例如揮完接旋轉），最後判斷目前動作是否結束
-  2. 推進動作時鐘與動畫取樣，DispatchActionEvents 發出途經的事件
-  3. ApplyMovement          依動作決定水平速度並交給移動元件（Locomotion.cpp）
-  4. UpdateLocomotionState  先呼叫空中動作自己的落地／段落處理，再選一般移動／跳躍／落地（Locomotion.cpp）
-  5. 時間推進後再跑一次 UpdateCompletion
-  6. UpdateEarlyTransition  預輸入優先，否則呼叫動作的 Preview…；一般狀態交給 PreviewLocomotion
-動作結束：FinishAction      回到 Locomotion，清掉預輸入
+  1. UpdateCompletion       先に入力バッファを消費（TryConsumeBufferedAction）し、次に「長押し」の規則を試し、最後に現在のアクションの終了を判定
+  2. アクション時計とアニメーションのサンプリングを進め、DispatchActionEvents が通過したイベントを発行
+  3. ApplyMovement          アクションに応じた水平速度を移動コンポーネントへ渡す（Locomotion.cpp）
+  4. UpdateLocomotionState  先に空中アクション自身の着地／段階処理を呼び、通常移動／ジャンプ／着地を選ぶ（Locomotion.cpp）
+  5. 時間を進めた後、もう一度 UpdateCompletion を実行
+  6. UpdateEarlyTransition  入力バッファを優先し、それ以外はアクションの Preview… を呼ぶ。通常状態は PreviewLocomotion に任せる
+アクション終了：FinishAction  Locomotion に戻り、入力バッファを消去
 ```
 
-| 想看的內容 | 位置 |
+| 確認したい内容 | 場所 |
 |---|---|
-| 什麼時候能接什麼（連段、取消、長按派生、從待機出招） | **`lucian.json` 的 `transitions`／`freeTransitions`**；讀規則的程式在控制器的「接続規則」區段 |
-| 目標動作自身的條件（二段跳次數、跑步轉身方向） | `CanStartAction()` |
-| 預輸入 | `TryTransition()`、`TryConsumeBufferedAction()` |
-| 多段 phase、Hold 蓄力 | `EnterPhase()`、`IsPhaseFinished()`、`UpdateHoldRelease()` |
-| 各動作的完整流程（開始、段落推進與結束、專屬移動、落地、專屬預覽） | 對應的 `AttackA`／`AttackB`／`AttackC`／`HeavyAttack`／`AirHeavyAttack`／`AirAttack`／`SpinAttack`／`PodHold.cpp`；沒有專屬預覽時沿用地上的一般顯示 |
-| 攻擊共用的機制（拔刀與方向、前進距離與轉向、旋轉、結束朝向、無人機跟隨朝向） | `AttackCommon.cpp` |
-| 閃避／跑步轉身 | `Dash.cpp`／`RunTurn.cpp`；轉身的移動後姿勢補正在 `RebaseRunTurnBlend()`，控制器保留移動前快照與移動後的呼叫順序 |
-| 一般移動、跳躍／二段跳的開始、CombatIdle、一般顯示與預覽 | `Locomotion.cpp` |
-| 空中動作落地 | `AirAttack.cpp` 的 `LandAirAttack()`、`PodHold.cpp` 的 `LandPodHold()`、`AirHeavyAttack.cpp` 的 `UpdateAirHeavyAttack()`；由移動後的 `UpdateLocomotionState()` 呼叫 |
-| 動作專屬的提前預覽 | `AttackA`／`AttackB`／`AttackC.cpp` 的 `Preview…()` 與 `AirHeavyAttack.cpp` 的 `PreviewAirHeavyAttack()`；只選顯示，不提早執行接續 |
-| 動作事件（判定、特效、音效） | `AnimationEvents.cpp` |
-| 操作提示 | `Hints.cpp` |
-| 空中攻擊 | `AirAttack.cpp` |
-| 所有動作／狀態／動畫的清單與分類 | `LucianActionTable.h` |
+| 遷移できるアクションとタイミング（連携、キャンセル、長押し派生、待機からの開始） | **`lucian.json` の `transitions`／`freeTransitions`**。規則を読むコードはコントローラーの「接続規則」区間 |
+| 遷移先自身の条件（二段ジャンプ回数、走行中の方向転換方向） | `CanStartAction()` |
+| 入力バッファ | `TryTransition()`、`TryConsumeBufferedAction()` |
+| 複数 phase、Hold の溜め | `EnterPhase()`、`IsPhaseFinished()`、`UpdateHoldRelease()` |
+| 各アクションの全体の流れ（開始、段階進行と終了、専用移動、着地、専用プレビュー） | 対応する `AttackA`／`AttackB`／`AttackC`／`HeavyAttack`／`AirHeavyAttack`／`AirAttack`／`SpinAttack`／`PodHold.cpp`。専用プレビューがない場合は地上の通常表示を使う |
+| 攻撃共通の仕組み（抜刀と方向、前進距離と方向転換、回転、終了時の向き、ドローン追従の向き） | `AttackCommon.cpp` |
+| 回避／走行中の方向転換 | `Dash.cpp`／`RunTurn.cpp`。移動後の姿勢補正は `RebaseRunTurnBlend()`、移動前のスナップショットと移動後の呼び出し順はコントローラーが保持する |
+| 通常移動、ジャンプ／二段ジャンプの開始、CombatIdle、通常表示とプレビュー | `Locomotion.cpp` |
+| 空中アクションの着地 | `AirAttack.cpp` の `LandAirAttack()`、`PodHold.cpp` の `LandPodHold()`、`AirHeavyAttack.cpp` の `UpdateAirHeavyAttack()`。移動後の `UpdateLocomotionState()` から呼ぶ |
+| アクション専用の早期プレビュー | `AttackA`／`AttackB`／`AttackC.cpp` の `Preview…()` と `AirHeavyAttack.cpp` の `PreviewAirHeavyAttack()`。表示を選ぶだけで、遷移を早く実行しない |
+| アクションイベント（判定、エフェクト、音声） | `AnimationEvents.cpp` |
+| 操作ヒント | `Hints.cpp` |
+| 空中攻撃 | `AirAttack.cpp` |
+| 全アクション／状態／アニメーションの一覧と分類 | `LucianActionTable.h` |
 
-提前預覽仍沿用既有的候選選法，沒有擴充支援範圍：共用排程先處理預輸入（地上跳躍須由物理更新開始，不預覽）；A／B 選收刀或長按旋轉、C 選長按旋轉，空中重攻擊固定預覽 CombatIdle。動作的專屬預覽只在原有的「排他且接地」位置被呼叫。`FinishAction()` 的共用狀態清除，以及 `AnimationEvents.cpp` 的事件派送與 `ExitCurrentAction()` 關閉劍判定，仍由控制器安排；各動作呼叫它們，不各自複製。
+早期プレビューは既存の候補選択を維持し、対応範囲を広げていない。共通処理では先に入力バッファを処理する（地上ジャンプは物理更新で開始するためプレビューしない）。A／B は収刀または長押し回転、C は長押し回転を選び、空中重攻撃は CombatIdle を固定でプレビューする。専用プレビューは従来どおり「排他かつ接地」の位置でのみ呼ぶ。`FinishAction()` の共通状態の消去、`AnimationEvents.cpp` のイベント配信、`ExitCurrentAction()` による剣判定の停止は引き続きコントローラーが管理する。各アクションはそれらを呼び出し、処理を複製しない。
 
 ### 動作的分類
 

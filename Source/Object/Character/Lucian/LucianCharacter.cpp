@@ -1,21 +1,5 @@
 ﻿#include "Object/Character/Lucian/LucianCharacter.h"
-#include "Graphics/Model/SkinnedModel.h"
-#include "Graphics/Material/Shader.h"
 
-#include "Resource/ResourceManager.h"
-#include "Graphics/Device/Renderer.h"
-#include "Graphics/Text/TextRenderer.h"
-#include "Graphics/Material/ShaderSlots.h"
-#include "Input/InputActions.h"
-#include "Camera/Camera.h"
-#include "Object/Projectile/DroneProjectile.h"
-#include "Collision/CollisionSystem.h"
-#include "Object/ObjectManager.h"
-#include "Object/Character/Lucian/Data/LucianDataLoader.h"
-#include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
-#include "Scene/Stage/Flow/VictorySettings.h"
-#include "Graphics/Particles/ParticleEffectPresets.h"
-#include "Graphics/Particles/ParticleManager.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -28,6 +12,29 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "Camera/Camera.h"
+
+#include "Collision/CollisionSystem.h"
+
+#include "Graphics/Device/Renderer.h"
+#include "Graphics/Material/Shader.h"
+#include "Graphics/Material/ShaderSlots.h"
+#include "Graphics/Model/SkinnedModel.h"
+#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleManager.h"
+#include "Graphics/Text/TextRenderer.h"
+
+#include "Input/InputActions.h"
+
+#include "Object/Character/Lucian/Data/LucianDataLoader.h"
+#include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
+#include "Object/ObjectManager.h"
+#include "Object/Projectile/DroneProjectile.h"
+
+#include "Resource/ResourceManager.h"
+
+#include "Scene/Stage/Flow/VictorySettings.h"
 
 namespace
 {
@@ -59,7 +66,7 @@ namespace
 }
 
 // ===== 初期化・設定・フレーム更新 =====
-// 最大体力は Initialize で資料檔から設定する。
+// 最大体力は Initialize で設定ファイルから設定する。
 LucianCharacter::LucianCharacter(ObjectManager& objects, CollisionSystem& collision)
     : PlayableCharacterBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this)
 {
@@ -75,7 +82,7 @@ void LucianCharacter::SetSkirtPhysicsEnabled(bool isEnabled)
 
 bool LucianCharacter::Initialize(std::string& error)
 {
-    // 調整値は資料檔だけから読む。読めない場合は Lucian を作成しない。
+    // 調整値は設定ファイルだけから読む。読めない場合は Lucian を作成しない。
     LucianCharacterData data;
     LucianAnimationDefinitionSet animations;
     if (!LucianDataLoader::LoadCharacter(data, error) || !LucianDataLoader::LoadAnimations(animations, error))
@@ -363,7 +370,12 @@ bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actions)
     }
     m_ActionSettings = actions;
     for (std::size_t index = 0; index < LucianAnimationController::kStateCount; ++index)
-        m_Playbacks[index] = *m_ActionSettings.FindPlayback(static_cast<LucianAnimationState>(index));
+    {
+        const LucianAnimationState state = static_cast<LucianAnimationState>(index);
+        const LucianPlaybackSettings* playback = m_ActionSettings.FindPlayback(state);
+        if (!playback) return false;
+        m_Playbacks[index] = *playback;
+    }
     m_Animation.RefreshPlaybackSettings();
     // 重力は Movement の設定を維持し、ジャンプ初速だけを動作設定から渡す。
     CharacterMovementComponent::Settings movementSettings = GetMovement().GetSettings();

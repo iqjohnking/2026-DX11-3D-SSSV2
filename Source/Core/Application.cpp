@@ -3,12 +3,14 @@
 #include <chrono>
 #include <cstdlib>
 #include <cwchar>
+
 #include <imm.h>
 
 #if defined(_DEBUG)
 #include "Tools/Debug/DebugManager.h"
 #endif
 #include "Core/Game.h"
+
 #include "Input/InputManager.h"
 
 // GPU ベンダーにも高性能アダプターの使用を通知する。

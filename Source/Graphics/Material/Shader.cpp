@@ -2,11 +2,12 @@
 
 #include <cstddef>
 #include <filesystem>
+
 #include <d3dcompiler.h>
 
 #include "Graphics/Device/Renderer.h"
-#include "Graphics/Model/Vertex3D.h"
 #include "Graphics/Model/SkinnedVertex3D.h"
+#include "Graphics/Model/Vertex3D.h"
 
 bool Shader::Create(
     const std::string& vertexShaderPath,

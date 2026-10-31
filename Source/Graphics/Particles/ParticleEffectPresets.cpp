@@ -1,11 +1,13 @@
 ﻿#include "Graphics/Particles/ParticleEffectPresets.h"
-#include "Resource/ResourceManager.h"
 
 #include <climits>
 #include <map>
 #include <stdexcept>
 #include <utility>
+
 #include "File/JsonData.h"
+
+#include "Resource/ResourceManager.h"
 
 namespace
 {
@@ -153,7 +155,7 @@ bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectDa
         JsonData::CheckKeys(document, {"formatVersion", "layerDefaults", "layers", "effects"}, true, context);
         ParticleEffectLayerData defaults;
         ReadLayer(JsonData::Object(document, "layerDefaults", context), defaults, true, context + ".layerDefaults");
-        // 使う効果に関係なく全ての層を確認し、壊れた層を含む資料檔は読み込まない。
+        // 使う効果に関係なく全ての層を確認し、壊れた層を含む設定ファイルは読み込まない。
         const Json& layers = JsonData::Object(document, "layers", context);
         std::map<std::string, ParticleEffectLayerData> checkedLayers;
         for (const auto& [name, value] : layers.items())

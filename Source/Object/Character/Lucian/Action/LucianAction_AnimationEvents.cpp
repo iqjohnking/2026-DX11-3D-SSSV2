@@ -1,11 +1,12 @@
 ﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
 
-#include "Object/Character/Lucian/LucianCharacter.h"
-#include "Audio/SoundManager.h"
-
 #include <algorithm>
 #include <cmath>
 #include <utility>
+
+#include "Audio/SoundManager.h"
+
+#include "Object/Character/Lucian/LucianCharacter.h"
 
 LucianActionController::~LucianActionController()
 {
@@ -116,7 +117,7 @@ void LucianActionController::BeginActionEvents(bool isFirstPhase)
         StopEventSounds(false);
     }
     if (!m_Character.IsAlive() || m_Character.m_Animation.IsPreviewing()) return;
-    const LucianActionSettings* settings = GetCurrentSettings();
+    const LucianActionSettings* settings = GetCurrentActionSettings();
     if (!settings) return;
     if (isFirstPhase)
     {

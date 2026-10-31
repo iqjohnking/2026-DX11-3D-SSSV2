@@ -1,17 +1,19 @@
 ﻿#include "Resource/ResourceManager.h"
 
+#include <chrono>
 #include <filesystem>
 #include <vector>
-#include <Windows.h>
-#include <chrono>
-#include "Graphics/Device/Renderer.h"
 
-#include "Graphics/Import/AssimpModelLoader.h"
-#include "Graphics/Import/AnimationLoader.h"
-#include "Graphics/Material/Shader.h"
-#include "Graphics/Model/StaticModel.h"
-#include "Graphics/Model/SkinnedModel.h"
+#include <Windows.h>
+
 #include "Audio/SoundData.h"
+
+#include "Graphics/Device/Renderer.h"
+#include "Graphics/Import/AnimationLoader.h"
+#include "Graphics/Import/AssimpModelLoader.h"
+#include "Graphics/Material/Shader.h"
+#include "Graphics/Model/SkinnedModel.h"
+#include "Graphics/Model/StaticModel.h"
 
 bool ResourceManager::ResolvePath(const std::string& path, std::string& normalized, std::string& error)
 {

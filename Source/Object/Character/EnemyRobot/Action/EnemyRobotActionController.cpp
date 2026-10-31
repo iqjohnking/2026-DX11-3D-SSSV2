@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 
 using namespace DirectX::SimpleMath;

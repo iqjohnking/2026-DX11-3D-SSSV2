@@ -1,18 +1,23 @@
 ﻿#include "Object/Character/Lucian/Equipment/LucianDrone.h"
-#include "Audio/SoundManager.h"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
-#include "Resource/ResourceManager.h"
-#include "Graphics/Model/StaticModel.h"
-#include "Graphics/Material/Shader.h"
-#include "Graphics/Device/Renderer.h"
+
+#include "Audio/SoundManager.h"
+
 #include "Collision/CollisionSystem.h"
-#include "Object/Projectile/DroneProjectile.h"
-#include "Object/ObjectManager.h"
-#include "Graphics/Model/SphereMesh.h"
+
+#include "Graphics/Device/Renderer.h"
+#include "Graphics/Material/Shader.h"
 #include "Graphics/Material/Texture.h"
+#include "Graphics/Model/SphereMesh.h"
+#include "Graphics/Model/StaticModel.h"
+
+#include "Object/ObjectManager.h"
+#include "Object/Projectile/DroneProjectile.h"
+
+#include "Resource/ResourceManager.h"
 
 using namespace DirectX::SimpleMath;
 

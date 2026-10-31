@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cwchar>
+
 #include "Core/Preferences/PlayerPreferences.h"
+
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
 

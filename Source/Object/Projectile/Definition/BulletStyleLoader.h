@@ -4,7 +4,7 @@
 #include <vector>
 #include "Object/Projectile/Definition/BulletStyleSettings.h"
 
-// 弾の外見の資料檔を読み込む。失敗時は false と鍵の位置を含む error を返し、出力を変更しない。
+// 弾の外見の設定ファイルを読み込む。失敗時は false と鍵の位置を含む error を返し、出力を変更しない。
 namespace BulletStyleLoader
 {
     constexpr const char* kPath = "assets/settings/bullet_styles.json";

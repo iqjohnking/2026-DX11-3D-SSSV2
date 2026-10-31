@@ -53,7 +53,7 @@ public:
     // 全物件の移動前に呼ぶ。完全重合時の方向と、押せない者同士の移動制限に使う。
     void BeginFrame();
     void Update();
-    // 移動と相機が、現在の有効な地形だけを問い合わせる。
+    // 移動とカメラが、現在の有効な地形だけを問い合わせる。
     StageCollisionData CollectStageCollision() const;
     bool RaycastStage(const Segment& segment, float& outHitT) const;
     // 通常の検索は Trigger も含む。移動用の検索では false を指定する。

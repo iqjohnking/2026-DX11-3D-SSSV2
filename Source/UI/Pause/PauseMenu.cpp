@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+
 #include "Input/InputActions.h"
 
 PauseMenu::PauseMenu() = default;

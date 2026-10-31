@@ -1,6 +1,7 @@
 ﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <optional>
+
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 using Vector3 = DirectX::SimpleMath::Vector3;
@@ -8,8 +9,8 @@ using Vector3 = DirectX::SimpleMath::Vector3;
 // 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
 bool LucianActionController::BeginAirAttack()
 {
-    if (!BeginActionAnimation(State::AirAttack)) return false;
-    InitializeActionState(State::AirAttack);
+    if (!BeginActionAnimation(ActionState::AirAttack)) return false;
+    InitializeActionState(ActionState::AirAttack);
     m_CanDashStartRun = false;
     m_IsRunning = false;
     ResetActionTiming();

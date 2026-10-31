@@ -29,7 +29,7 @@ public:
     bool TryStartAction(ActionState state) { return m_ActionController.TryStart(state); }
     EnemyRobotAnimationController& GetAnimationController() { return m_Animation; }
     const EnemyRobotAnimationController& GetAnimationController() const { return m_Animation; }
-    // Initialize が資料檔から読み込む。再初期化は復活や再読込には使わない。
+    // Initialize が設定ファイルから読み込む。再初期化は復活や再読込には使わない。
     EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() { return m_AnimationDefinitions; }
     const EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
     const EnemyRobotActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
@@ -41,7 +41,7 @@ public:
     void DrawShadow() override;
 
 protected:
-    // 最大体力は Initialize で資料檔から設定する。
+    // 最大体力は Initialize で設定ファイルから設定する。
     EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles);
     // 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
     virtual bool InitializeVariant(EnemyRobotData& outData, std::string& error) = 0;

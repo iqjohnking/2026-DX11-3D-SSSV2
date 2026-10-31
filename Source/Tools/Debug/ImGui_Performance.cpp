@@ -1,7 +1,8 @@
 ﻿#include "Tools/Debug/ImGui_Performance.h"
-#include "Tools/ImGui_ToolLayout.h"
 
 #include <imgui.h>
+
+#include "Tools/ImGui_ToolLayout.h"
 
 void ImGui_Performance::Draw(
     const FramePerformance& performance,

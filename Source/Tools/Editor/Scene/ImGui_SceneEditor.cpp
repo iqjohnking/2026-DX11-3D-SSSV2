@@ -8,21 +8,27 @@
 #include <map>
 #include <memory>
 #include <string>
+
 #include <imgui.h>
-#include "Tools/Editor/Scene/SceneEditor.h"
+
 #include "Core/Game.h"
+
 #include "Graphics/Device/Renderer.h"
-#include "Resource/ResourceManager.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
+
 #include "Object/Character/Lucian/LucianCharacter.h"
+
+#include "Resource/ResourceManager.h"
+
 #include "Tools/Editor/Character/ImGui_LucianAnimationEditor.h"
-#include "Tools/ImGui_ToolLayout.h"
-#include "Tools/Editor/Scene/ImGui_Transform.h"
-#include "Tools/Editor/Scene/ImGui_AreaSettings.h"
+#include "Tools/Editor/Rendering/ImGui_LucianRenderingSettings.h"
 #include "Tools/Editor/Rendering/ImGui_ModelAppearance.h"
 #include "Tools/Editor/Rendering/ImGui_PostProcessSettings.h"
-#include "Tools/Editor/Rendering/ImGui_LucianRenderingSettings.h"
 #include "Tools/Editor/Rendering/ImGui_ShadowSettings.h"
+#include "Tools/Editor/Scene/ImGui_AreaSettings.h"
+#include "Tools/Editor/Scene/ImGui_Transform.h"
+#include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/ImGui_ToolLayout.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -496,7 +502,7 @@ namespace
         bool isOutlineChanged = ImGui_ModelAppearance::DrawOutline(outlines.Get(object.Type));
         if (object.Type == SceneObjectType::Lucian)
         {
-            // 剣と無人機は Lucian が持つ別 class。同じ入力名を区別するため ID を分ける。
+            // 剣とドローンは Lucian が持つ別 class。同じ入力名を区別するため ID を分ける。
             ImGui::SeparatorText("Sword outline (LucianSword)");
             ImGui::PushID("LucianSword");
             isOutlineChanged |= ImGui_ModelAppearance::DrawOutline(outlines.LucianSword);
