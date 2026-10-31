@@ -10,6 +10,7 @@
 class Game;
 class ObjectBase;
 class PlayableCharacterBase;
+class Texture;
 
 // 配置データから世界の物件を作り、配置 ID と実体を対応付ける。
 class SceneDefinitionApplier final
@@ -17,7 +18,7 @@ class SceneDefinitionApplier final
 public:
     // 地形、プレイヤー、敵の順に初期化し、ObjectManager へ登録する。
     static bool PreloadResources(const SceneDefinition& definition, const std::atomic_bool& cancelled, std::string& error);
-    bool CreateObjects(Game& game, const SceneDefinition& definition, std::string& error);
+    bool CreateObjects(Game& game, const SceneDefinition& definition, const std::shared_ptr<const Texture>& groundIndicatorTexture, std::string& error);
 #if defined(_DEBUG)
     // Debug の即時編集で、配置の変更分を現在の物件へ反映する。
     bool ApplyChanges(Game& game, const SceneDefinition& definition, bool isSettingsChanged, std::string& error);

@@ -33,7 +33,8 @@ class PlayerGroundIndicator final : public SpriteBase
 {
 public:
     PlayerGroundIndicator(const std::shared_ptr<CharacterBase>& character, const CollisionSystem& collision);
-    bool Initialize(std::string& error);
+    static std::shared_ptr<const Texture> LoadCircleTexture(std::string& error);
+    bool Initialize(const std::shared_ptr<const Texture>& texture, std::string& error);
     void Update(float deltaTime) override;
     void Draw() override;
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldOverlay; }

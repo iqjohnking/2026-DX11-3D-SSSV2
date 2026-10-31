@@ -10,6 +10,7 @@
 class Game;
 class PlayableCharacterBase;
 class SceneDefinitionApplier;
+class Texture;
 
 // 遊び中のステージ。物件の所有と毎フレームの世界更新は Game に残す。
 class GameplayStage final
@@ -38,6 +39,7 @@ private:
     // Game が持つ配置の対応表を借りる。ステージ自身は世界物件を所有しない。
     SceneDefinitionApplier* m_DefinitionApplier = nullptr;
     std::weak_ptr<PlayableCharacterBase> m_Player;
+    std::shared_ptr<const Texture> m_GroundIndicatorTexture;
     StageAreaController m_AreaController;
     StageFlowController m_FlowController;
 #if defined(_DEBUG)

@@ -900,6 +900,12 @@
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianCharacterData.h">
       <Filter>Source\Object\Character\Lucian\Data</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianSwordTrailSettings.h">
+      <Filter>Source\Object\Character\Lucian\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianSwordTrailLoader.h">
+      <Filter>Source\Object\Character\Lucian\Data</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Graphics\Animation\SkirtCloth.h">
       <Filter>Source\Graphics\Animation</Filter>
     </ClInclude>
@@ -921,6 +927,9 @@
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianDataLoader.cpp">
       <Filter>Source\Object\Character\Lucian\Data</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Data\LucianSwordTrailLoader.cpp">
+      <Filter>Source\Object\Character\Lucian\Data</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Graphics\Animation\SkirtCloth.cpp">
       <Filter>Source\Graphics\Animation</Filter>
     </ClCompile>
@@ -934,6 +943,12 @@
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClInclude>
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp">
+      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.h">
+      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
     <ClInclude Include="Source\Object\Projectile\DroneProjectile.h">

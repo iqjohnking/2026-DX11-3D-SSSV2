@@ -3,11 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "Collision/CollisionSystem.h"
@@ -19,13 +17,14 @@
 
 #include "Object/Character/CharacterBase.h"
 
+#include "Resource/ResourceManager.h"
+
 using namespace DirectX::SimpleMath;
 
 namespace
 {
     constexpr const char* kSettingsPath = "assets/settings/ground_indicator.json";
-    // 生成する円形画像の一辺の画素数。
-    constexpr std::uint32_t kTextureSize = 512;
+    constexpr const char* kTexturePath = "assets/texture/ground_indicator.png";
 
     bool LoadSettings(PlayerGroundIndicatorSettings& outSettings, std::string& error)
     {
@@ -68,73 +67,6 @@ namespace
             return false;
         }
     }
-
-    float DistanceToLine(const Vector2& point, const Vector2& start, const Vector2& end)
-    {
-        const Vector2 edge = end - start;
-        const float t = std::clamp((point - start).Dot(edge) / edge.LengthSquared(), 0.0f, 1.0f);
-        return (point - start - edge * t).Length();
-    }
-
-    // 角度（ラジアン）と半径から、円の中心を原点とする位置を求める。
-    Vector2 Polar(float radius, float angle)
-    {
-        return Vector2(std::cos(angle), std::sin(angle)) * radius;
-    }
-
-    // 二重円・六芒星・周囲の刻印を一度だけ画像化する。透明な中央は足元を隠さない。
-    TextureSource BuildCircleTexture()
-    {
-        TextureSource source;
-        source.Type = TextureSource::Kind::RgbaPixels;
-        source.Name = "Player ground magic circle";
-        source.Width = source.Height = kTextureSize;
-        source.Bytes.resize(static_cast<std::size_t>(kTextureSize) * kTextureSize * 4);
-        std::vector<std::pair<Vector2, Vector2>> lines;
-        for (int i = 0; i < 6; ++i)
-        {
-            const float angle = DirectX::XM_2PI * static_cast<float>(i) / 6.0f;
-            lines.emplace_back(Polar(0.59f, angle), Polar(0.59f, angle + DirectX::XM_2PI / 3.0f));
-        }
-        for (int i = 0; i < 24; ++i)
-        {
-            const float angle = DirectX::XM_2PI * static_cast<float>(i) / 24.0f;
-            const Vector2 radial = Polar(1.0f, angle);
-            const Vector2 tangent(-radial.y, radial.x);
-            const Vector2 center = radial * 0.71f;
-            lines.emplace_back(center - radial * 0.035f, center + radial * 0.035f);
-            lines.emplace_back(center, center + tangent * 0.024f + radial * 0.02f);
-            if (i % 2 == 0)
-            {
-                lines.emplace_back(center, center - tangent * 0.024f + radial * 0.02f);
-            }
-            if (i % 3 == 0)
-            {
-                lines.emplace_back(center - tangent * 0.024f, center + tangent * 0.024f);
-            }
-        }
-        for (std::uint32_t y = 0; y < kTextureSize; ++y)
-        {
-            for (std::uint32_t x = 0; x < kTextureSize; ++x)
-            {
-                const Vector2 point(
-                    (static_cast<float>(x) + 0.5f) * 2.0f / kTextureSize - 1.0f,
-                    (static_cast<float>(y) + 0.5f) * 2.0f / kTextureSize - 1.0f);
-                const float radius = point.Length();
-                float distance = std::min({std::abs(radius - 0.9f), std::abs(radius - 0.83f),
-                                           std::abs(radius - 0.62f)});
-                for (const auto& [start, end] : lines)
-                    distance = std::min(distance, DistanceToLine(point, start, end));
-                const float line = std::clamp((0.009f - distance) / 0.004f, 0.0f, 1.0f);
-                const float glow = 0.22f * std::exp(-distance * distance / 0.0004f);
-                const float alpha = std::min(line + glow, 1.0f);
-                const std::size_t index = (static_cast<std::size_t>(y) * kTextureSize + x) * 4;
-                source.Bytes[index] = source.Bytes[index + 1] = source.Bytes[index + 2] = 255;
-                source.Bytes[index + 3] = static_cast<unsigned char>(alpha * 255.0f + 0.5f);
-            }
-        }
-        return source;
-    }
 }
 
 PlayerGroundIndicator::PlayerGroundIndicator(
@@ -144,12 +76,22 @@ PlayerGroundIndicator::PlayerGroundIndicator(
 {
 }
 
-bool PlayerGroundIndicator::Initialize(std::string& error)
+std::shared_ptr<const Texture> PlayerGroundIndicator::LoadCircleTexture(std::string& error)
+{
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
+    {
+        error = "ResourceManager is unavailable.";
+        return nullptr;
+    }
+    return resources->LoadTexture(kTexturePath, error, TextureSamplingMode::ColorSRGB);
+}
+
+bool PlayerGroundIndicator::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error)
 {
     if (!LoadSettings(m_Settings, error)) return false;
 
-    std::shared_ptr<Texture> texture = std::make_shared<Texture>();
-    if (!texture->Load(BuildCircleTexture(), error) || !SpriteBase::Initialize(texture, error))
+    if (!texture || !SpriteBase::Initialize(texture, error))
     {
         return false;
     }

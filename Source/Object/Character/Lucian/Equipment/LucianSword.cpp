@@ -12,6 +12,8 @@
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Model/StaticModel.h"
 
+#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
+
 #include "Resource/ResourceManager.h"
 
 using namespace DirectX::SimpleMath;
@@ -103,6 +105,7 @@ void LucianSword::Update(
         m_BackSmoothedModel = gripModel;
         m_IsBackFollowInitialized = true;
         m_World = gripModel * characterWorld;
+        UpdateTrail(deltaTime);
         return;
     }
     const Matrix targetBackModel = MakeOffset(m_Settings.BackPosition, m_Settings.BackRotationDegrees) * backNodeModel;
@@ -124,6 +127,25 @@ void LucianSword::Update(
             Matrix::CreateTranslation(Vector3::Lerp(currentPose.Position, targetPose.Position, blend));
     }
     m_World = m_BackSmoothedModel * characterWorld;
+    UpdateTrail(deltaTime);
+}
+
+void LucianSword::UpdateTrail(float deltaTime)
+{
+    const std::shared_ptr<LucianSwordTrail> trail = m_Trail.lock();
+    // 停止中と非更新の呼び出し（deltaTime が 0）では、採点も窓の終了判定もしない。
+    if (!trail || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
+
+    // 判定と同じ条件。一フレームで開閉した窓もそのフレームの点を残す。
+    const bool isWindowActive = (m_IsAttackHitboxEnabled || m_IsAttackWindowPassedThisFrame) && m_IsBackFollowInitialized;
+    if (!isWindowActive)
+    {
+        trail->EndSegment();
+        return;
+    }
+    const Vector3 tip = Vector3::Transform(m_BladeLocalEnd, m_World);
+    const Vector3 rootLocal = Vector3::Lerp(m_BladeLocalStart, m_BladeLocalEnd, trail->GetBladeStartRatio(m_AttackStrength));
+    trail->AddSample(m_AttackStrength, Vector3::Transform(rootLocal, m_World), tip);
 }
 
 void LucianSword::Attack()
@@ -132,9 +154,10 @@ void LucianSword::Attack()
     DisableAttackHitbox();
 }
 
-void LucianSword::EnableAttackHitbox(float radius)
+void LucianSword::EnableAttackHitbox(float radius, HitStrength strength)
 {
     m_AttackHitboxRadius = radius;
+    m_AttackStrength = strength;
     m_IsAttackHitboxEnabled = std::isfinite(radius) && radius > 0.0f;
     m_IsAttackWindowPassedThisFrame = m_IsAttackWindowPassedThisFrame || m_IsAttackHitboxEnabled;
 }

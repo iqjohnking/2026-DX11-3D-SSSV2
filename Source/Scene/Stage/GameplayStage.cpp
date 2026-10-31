@@ -9,6 +9,7 @@
 #include "Core/Game.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
+#include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/ObjectManager.h"
 
 #include "Scene/Definition/SceneDefinitionApplier.h"
@@ -29,7 +30,11 @@ bool GameplayStage::PreloadResources(const std::atomic_bool& cancelled, std::str
 
         m_IsFileLoadPending = false;
     }
-    return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error);
+    if (!SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error)) return false;
+    if (cancelled.load()) return false;
+
+    m_GroundIndicatorTexture = PlayerGroundIndicator::LoadCircleTexture(error);
+    return m_GroundIndicatorTexture && !cancelled.load();
 }
 
 const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& error)
@@ -38,7 +43,8 @@ const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& e
 
     m_AreaController.Reset();
     m_DefinitionApplier = &game.GetSceneDefinitionApplier();
-    if (!m_DefinitionApplier->CreateObjects(game, m_Definition, error)) return nullptr;
+    if (!m_DefinitionApplier->CreateObjects(game, m_Definition, m_GroundIndicatorTexture, error)) return nullptr;
+    m_GroundIndicatorTexture.reset();
 
     const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier->GetPlayer();
     m_Player = player;

@@ -1,0 +1,27 @@
+{
+    "formatVersion": 1,
+    "defaults": {
+        "texture": "assets/texture/effect/sword_trail.png",
+        "blend": "Additive",
+        "startColor": [ 0.6, 0.85, 1.0, 0.9 ],
+        "endColor": [ 0.6, 0.85, 1.0, 0.0 ],
+        "intensity": 2.0,
+        "lifetimeSeconds": 0.22,
+        "bladeStartRatio": 0.4,
+        "subdivisions": 4,
+        "maxPoints": 48,
+        "breakDistance": 2.0
+    },
+    "styles": {
+        "Light": {
+            "lifetimeSeconds": 0.18
+        },
+        "Medium": {},
+        "Heavy": {
+            "startColor": [ 1.0, 0.7, 0.35, 0.9 ],
+            "endColor": [ 1.0, 0.7, 0.35, 0.0 ],
+            "intensity": 3.0,
+            "lifetimeSeconds": 0.3
+        }
+    }
+}

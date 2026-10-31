@@ -5,11 +5,13 @@
 #include <memory>
 #include <string>
 #include <SimpleMath.h>
+#include "Collision/AttackSettings.h"
 #include "Graphics/Material/ModelAppearance.h"
 
 class Skeleton;
 class StaticModel;
 class Shader;
+class LucianSwordTrail;
 struct BoundingCapsule;
 struct AlphaDitherParams;
 
@@ -39,8 +41,8 @@ public:
         float deltaTime);
     void Attack();
     void BeginFrame() { m_IsAttackWindowPassedThisFrame = m_IsAttackHitboxEnabled; }
-    // 判定は剣身に沿ったカプセル。radius は動作ごとの太さ（ワールド単位）。
-    void EnableAttackHitbox(float radius);
+    // 判定は剣身に沿ったカプセル。radius は動作ごとの太さ（ワールド単位）。strength は軌跡の見た目の選択に使う。
+    void EnableAttackHitbox(float radius, HitStrength strength);
     void EndAttackHitboxWindow() { m_IsAttackHitboxEnabled = false; }
     void DisableAttackHitbox() { m_IsAttackHitboxEnabled = m_IsAttackWindowPassedThisFrame = false; }
     // 有効な攻撃フレームだけ true を返す。false の時は出力を変更しない。
@@ -48,10 +50,14 @@ public:
     void Draw(const AlphaDitherParams& alphaDither);
     void DrawShadow();
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
+    // 軌跡の寿命は延長しない。軌跡は ObjectManager が所有する。
+    void SetTrail(const std::shared_ptr<LucianSwordTrail>& trail) { m_Trail = trail; }
     int GetGripNodeIndex() const { return m_GripNodeIndex; }
     int GetBackNodeIndex() const { return m_BackNodeIndex; }
 
 private:
+    // 判定の窓が開いている間、その姿勢の刀根と切っ先を軌跡へ渡す。
+    void UpdateTrail(float deltaTime);
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
     ModelAppearance m_Appearance;
@@ -68,5 +74,7 @@ private:
     DirectX::SimpleMath::Vector3 m_BladeLocalStart{};
     DirectX::SimpleMath::Vector3 m_BladeLocalEnd{};
     float m_AttackHitboxRadius = 0.0f;
+    HitStrength m_AttackStrength = HitStrength::None;
+    std::weak_ptr<LucianSwordTrail> m_Trail;
     DirectX::SimpleMath::Matrix m_CharacterWorld = DirectX::SimpleMath::Matrix::Identity;
 };

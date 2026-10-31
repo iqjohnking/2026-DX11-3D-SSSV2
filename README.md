@@ -94,6 +94,7 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 | `assets/animation_settings/enemy_robot_animations.json` | 7 個動畫狀態的素材、播放與事件位置 | `EnemyRobotDataLoader::LoadAnimations` |
 | `assets/settings/particles.json` | 粒子層（貼圖、atlas、速度、壽命、顏色等）與由層組成的命名效果 | `ParticleEffectPresets::Load` |
 | `assets/settings/ground_indicator.json` | 著地點表示的大小、顏色、淡入淡出與二段跳圓圈 | `PlayerGroundIndicator` |
+| `assets/settings/sword_trails.json` | 劍攻擊的軌跡（Ribbon）：依攻擊強度 Light／Medium／Heavy 的貼圖、混合、顏色、壽命、補點與斷開距離；在 `HitboxOn`～`HitboxOff` 期間記錄刀身兩點 | `LucianSwordTrailLoader` |
 | `assets/settings/scene_flow.json`、`assets/settings/victory.json` | Title／Result／Loading 素材與勝利演出設定 | `SceneFlowLoader`、`VictorySettingsLoader` |
 | `assets/settings/pause_menu.json`、`config/player_preferences.json` | 暫停選單版面與本機玩家偏好 | `PauseMenuDataLoader`、`PlayerPreferences` |
 | `config/debug.json`（執行檔旁） | Debug 的效能顯示與 ImGui 視窗配置 | `DebugManager`（僅 Debug） |

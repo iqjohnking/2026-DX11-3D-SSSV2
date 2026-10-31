@@ -238,7 +238,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     return true;
 }
 
-bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& definition, std::string& error)
+bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& definition, const std::shared_ptr<const Texture>& groundIndicatorTexture, std::string& error)
 {
     Clear();
     m_Definition = definition;
@@ -271,7 +271,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
         game.GetObjectManager().ApplyPendingObjects();
     }
     std::shared_ptr<PlayerGroundIndicator> indicator = std::make_shared<PlayerGroundIndicator>(GetPlayer(), game.GetCollisionSystem());
-    if (!indicator->Initialize(error)) return false;
+    if (!indicator->Initialize(groundIndicatorTexture, error)) return false;
 
     game.GetObjectManager().Add(indicator);
     game.GetObjectManager().ApplyPendingObjects();

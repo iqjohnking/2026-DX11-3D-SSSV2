@@ -761,7 +761,7 @@
                 {
                     "name": "HitboxOn",
                     "phase": "Rise",
-                    "atPhaseRatio": 0.5555556
+                    "atPhaseRatio": 0.95
                 },
                 {
                     "name": "HitboxOff",

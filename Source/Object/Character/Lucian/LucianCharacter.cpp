@@ -29,6 +29,8 @@
 
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
+#include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
+#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
 #include "Object/Projectile/DroneProjectile.h"
 
@@ -188,6 +190,16 @@ bool LucianCharacter::Initialize(std::string& error)
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
     UpdateSkirtCloth(0.0f);
     UpdateWeapons(0.0f);
+
+    // 軌跡は独立したオブジェクトとして世界へ登録する。後続の失敗で孤立させないよう、最後に作る。
+    LucianSwordTrailStyleSet trailStyles;
+    if (!LucianSwordTrailLoader::Load(trailStyles, error)) return false;
+
+    std::shared_ptr<LucianSwordTrail> swordTrail = std::make_shared<LucianSwordTrail>();
+    if (!swordTrail->Initialize(trailStyles, error)) return false;
+
+    m_Objects.Add(swordTrail);
+    m_Sword.SetTrail(swordTrail);
     return true;
 }
 
@@ -1250,7 +1262,8 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
         for (const LucianActionEventDefinition& event : actionSettings.Events)
             if (event.Name.starts_with("Effect:") && !ParticleEffectPresets::Preload(event.Name.substr(7), cancelled, error)) return false;
     }
-    return LucianSword::PreloadResources(cancelled, error) && LucianDrone::PreloadResources(cancelled, error);
+    return LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
+        LucianDrone::PreloadResources(cancelled, error);
 }
 
 bool LucianCharacter::CanBeginVictory(const VictorySettings& settings) const

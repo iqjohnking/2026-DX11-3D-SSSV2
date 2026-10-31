@@ -447,6 +447,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\Lucian\LucianCharacter.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianDataLoader.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianCharacterData.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianSwordTrailSettings.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianSwordTrailLoader.h" />
     <ClInclude Include="Source\Graphics\Animation\SkirtCloth.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionController.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionController.cpp" />
@@ -454,11 +456,14 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionTable.h" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianDataLoader.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Data\LucianSwordTrailLoader.cpp" />
     <ClCompile Include="Source\Graphics\Animation\SkirtCloth.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDrone.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp" />
     <ClInclude Include="Source\Object\Projectile\DroneProjectile.h" />
     <ClCompile Include="Source\Object\Projectile\DroneProjectile.cpp" />
   </ItemGroup>
