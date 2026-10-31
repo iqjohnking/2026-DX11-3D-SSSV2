@@ -40,6 +40,7 @@ bool Texture::CreateTextureResource(
 
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return false;
+
     ID3D11Device* device = renderer->GetDevice();
     ID3D11DeviceContext* context = s_UploadContext ? s_UploadContext : renderer->GetContext();
     if (device == nullptr || context == nullptr)

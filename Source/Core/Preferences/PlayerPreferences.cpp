@@ -181,6 +181,7 @@ bool PlayerPreferences::Load(PlayerPreferencesData& outData, std::span<const Pre
 bool PlayerPreferences::Save(const PlayerPreferencesData& data, std::span<const PreferenceOption> options, std::string& error)
 {
     if (!Validate(data, options, error)) return false;
+
     try
     {
         const std::filesystem::path path = Resolve();

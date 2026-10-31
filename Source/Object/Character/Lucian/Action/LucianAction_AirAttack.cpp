@@ -10,10 +10,11 @@ using Vector3 = DirectX::SimpleMath::Vector3;
 bool LucianActionController::BeginAirAttack()
 {
     if (!BeginActionAnimation(ActionState::AirAttack)) return false;
+
     InitializeActionState(ActionState::AirAttack);
-    m_CanDashStartRun = false;
-    m_IsRunning = false;
-    ResetActionTiming();
+    m_CanContinueDashAsRun = false;
+    m_HasRunIntent = false;
+    ResetForActionStart();
     // 入力方向へは振り向かず、開始時の正面を使う。
     EnterSwordAttack(DirectX::SimpleMath::Vector3::Zero);
     m_IsAirAttackHopRequested = true;
@@ -22,7 +23,7 @@ bool LucianActionController::BeginAirAttack()
 }
 
 // 小さく跳ね上がり、固定姿勢のまま水平に回る。水平速度は開始前の慣性を保ち、入力では変えない。
-void LucianActionController::ApplyAirAttackMovement(const StageCollisionData& collision, float deltaTime)
+void LucianActionController::ApplyAirAttackMovement(const StageCollisionData& stageCollision, float deltaTime)
 {
     CharacterMovementComponent& movement = m_Character.GetMovement();
     ApplySpinRotation();
@@ -36,7 +37,7 @@ void LucianActionController::ApplyAirAttackMovement(const StageCollisionData& co
         verticalVelocity = hopVelocity;
     }
     m_IsAirAttackHopRequested = false;
-    movement.Update(m_Character.GetTransform(), collision, velocity, false, deltaTime, std::nullopt, true, false, verticalVelocity);
+    movement.Update(m_Character.GetTransform(), stageCollision, velocity, false, deltaTime, std::nullopt, true, false, verticalVelocity);
 }
 
 // 回り終えたら通常状態へ戻り、空中待機で落ちる。途中の接地は LandAirAttack が終える。
@@ -53,6 +54,7 @@ void LucianActionController::UpdateAirAttack(const Input& input)
 bool LucianActionController::LandAirAttack(const Vector3& moveDirection)
 {
     if (!m_Character.GetMovement().IsGrounded()) return false;
+
     FaceSpinExit(moveDirection);
     FinishAction();
     return true;

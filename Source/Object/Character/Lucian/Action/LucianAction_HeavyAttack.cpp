@@ -6,10 +6,11 @@
 bool LucianActionController::BeginHeavyAttack(const DirectX::SimpleMath::Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::HeavyAttack)) return false;
+
     InitializeActionState(ActionState::HeavyAttack);
-    m_CanDashStartRun = false;
-    m_IsRunning = false;
-    ResetActionTiming();
+    m_CanContinueDashAsRun = false;
+    m_HasRunIntent = false;
+    ResetForActionStart();
     EnterSwordAttack(direction);
     BeginActionEvents(true);
     return true;
@@ -19,7 +20,8 @@ bool LucianActionController::BeginHeavyAttack(const DirectX::SimpleMath::Vector3
 void LucianActionController::UpdateHeavyAttack()
 {
     if (!IsPhaseFinished()) return;
-    if (m_Phase == LucianPhase::Charge)
+
+    if (m_ActionPhase == LucianPhase::Charge)
     {
         EnterPhase(1);
     }
@@ -33,7 +35,7 @@ void LucianActionController::UpdateHeavyAttack()
 // Hold 段階を持てる動作は LucianActionSettingsSet::IsValid が限定する。Hold を許す動作を増やすときは、ここにその動作のボタンを追加する。
 bool LucianActionController::IsHoldInputHeld(const Input& input) const
 {
-    switch (m_State)
+    switch (m_ActionState)
     {
     case ActionState::HeavyAttack: return input.IsHeavyAttackHeld;
     default: return false;

@@ -85,6 +85,7 @@ bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
         }
     }
     if (!m_PreparingScene || !m_IsLoadingFramePresented) return true;
+
     if (!m_IsPreloadStarted)
     {
         SceneBase* target = m_PreparingScene.get();
@@ -102,6 +103,7 @@ bool SceneManager::ApplyPendingScene(Game& game, std::string& error)
         return true;
     }
     if (!resources->IsPreloadReady()) return true;
+
     if (!resources->FinishPreload(error))
     {
         return FailTransition(game, error);

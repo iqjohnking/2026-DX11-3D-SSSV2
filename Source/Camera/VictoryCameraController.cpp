@@ -8,10 +8,12 @@ using namespace DirectX::SimpleMath;
 bool VictoryCameraController::Initialize(const Camera& camera, const Matrix& playerWorld, const VictoryCameraSettings& settings)
 {
     if (!std::isfinite(settings.DurationSeconds) || settings.DurationSeconds <= 0.0f) return false;
+
     const Vector3 position = Vector3::Transform(settings.PositionOffset, playerWorld);
     const Vector3 target = Vector3::Transform(settings.LookAtOffset, playerWorld);
     Camera candidate = camera;
     if (!candidate.SetView(position, target)) return false;
+
     m_EndPosition = position;
     m_EndTarget = target;
     m_DurationSeconds = settings.DurationSeconds;
@@ -29,6 +31,7 @@ void VictoryCameraController::ResetFromCamera(const Camera& camera)
 void VictoryCameraController::Update(Camera& camera, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f || m_DurationSeconds <= 0.0f) return;
+
     m_ElapsedSeconds = std::min(m_DurationSeconds, m_ElapsedSeconds + deltaTime);
     const float progress = m_ElapsedSeconds / m_DurationSeconds;
     const float blend = progress * progress * (3.0f - 2.0f * progress);

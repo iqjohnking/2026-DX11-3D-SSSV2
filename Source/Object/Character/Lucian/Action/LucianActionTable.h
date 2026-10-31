@@ -8,7 +8,7 @@
 
 // Lucian の動作設定・動作状態・動画の唯一の一覧。
 // 読み込み・保存・検証・F3・分類はすべてこの表から決める。各所で一覧を書き直さない。
-// 動作を増やすときは、状態の enum と kStates に一行ずつ加えれば、漏れた場所はビルドが知らせる。
+// 動作を増やすときは、状態の enum と kActionStates に一行ずつ加えれば、漏れた場所はビルドが知らせる。
 namespace LucianActionTable
 {
     using SettingsMember = LucianActionSettings LucianActionSettingsSet::*;
@@ -16,17 +16,17 @@ namespace LucianActionTable
 
     // ===== 動作設定（assets/settings/lucian.json の actions） =====
     // 状態と一対一ではない。Walk／Jog／Run は Locomotion の歩法、AirIdle／Land は空中・着地の通常状態の設定。
-    struct ActionEntry
+    struct ActionSettingsEntry
     {
         // JSON の鍵名と F3 の表示名。
         const char* Name;
         SettingsMember Settings;
-        // 動画プレビューの再生方法を探す対象か。二段ジャンプは JumpStart の素材を再利用するため対象外。
+        // アニメーションごとの Playback を、この動作の段階から探すか。二段ジャンプは JumpStart の素材を再利用するため対象外。
         // 同じ素材を使う動作が複数あるときは、この表で先にある動作の設定を使う。
-        bool IsPlaybackPreviewSource;
+        bool IsAnimationPlaybackSource;
     };
 
-    inline constexpr ActionEntry kActions[] =
+    inline constexpr ActionSettingsEntry kActionSettings[] =
     {
         {"Idle", &LucianActionSettingsSet::Idle, true},
         {"CombatIdle", &LucianActionSettingsSet::CombatIdle, true},
@@ -51,9 +51,9 @@ namespace LucianActionTable
     };
 
     // ===== 動作状態（LucianActionState と同じ順で、全ての値を一行ずつ） =====
-    struct StateEntry
+    struct ActionStateEntry
     {
-        LucianActionState State;
+        LucianActionState ActionState;
         // 接続規則の移り先（JSON の target）として書く名前。
         const char* Name;
         // 状態が使う動作設定。汎用設定を持たない状態は nullptr。
@@ -68,7 +68,7 @@ namespace LucianActionTable
         bool IsTransitionTarget;
     };
 
-    inline constexpr StateEntry kStates[] =
+    inline constexpr ActionStateEntry kActionStates[] =
     {
         // 状態                               名前                          動作設定                                    排他    空中    攻撃    目標
         {LucianActionState::Locomotion,     "Locomotion",     &LucianActionSettingsSet::Idle,           false, false, false, false},
@@ -95,8 +95,8 @@ namespace LucianActionTable
     // ===== 動画（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
     struct AnimationEntry
     {
-        LucianAnimationState State;
-        // JSON の鍵名、転場の状態名、F3 の表示名。
+        LucianAnimationState Animation;
+        // JSON の鍵名、遷移の状態名、F3 の表示名。
         const char* Name;
         AnimationMember Definition;
     };
@@ -128,23 +128,23 @@ namespace LucianActionTable
     // ===== 表の整合性（ビルド時に確認する） =====
 
     // 表の i 行目が enum の i 番目の値であること。状態から行を直接引くため、抜けや順序違いを許さない。
-    template <typename Entry, std::size_t Count>
-    consteval bool IsOrderedByState(const Entry (&entries)[Count])
+    template <typename Entry, typename Value, std::size_t Count>
+    consteval bool IsOrderedByEnum(const Entry (&entries)[Count], Value Entry::* enumMember)
     {
         for (std::size_t index = 0; index < Count; ++index)
-            if (static_cast<std::size_t>(entries[index].State) != index)
+            if (static_cast<std::size_t>(entries[index].*enumMember) != index)
             {
                 return false;
             }
         return true;
     }
 
-    static_assert(std::size(kStates) == static_cast<std::size_t>(LucianActionState::Count),
-        "kStates must have one row for every LucianActionState.");
-    static_assert(IsOrderedByState(kStates), "kStates must follow the LucianActionState order.");
+    static_assert(std::size(kActionStates) == static_cast<std::size_t>(LucianActionState::Count),
+        "kActionStates must have one row for every LucianActionState.");
+    static_assert(IsOrderedByEnum(kActionStates, &ActionStateEntry::ActionState), "kActionStates must follow the LucianActionState order.");
     static_assert(std::size(kAnimations) == static_cast<std::size_t>(LucianAnimationState::Count),
         "kAnimations must have one row for every LucianAnimationState.");
-    static_assert(IsOrderedByState(kAnimations), "kAnimations must follow the LucianAnimationState order.");
+    static_assert(IsOrderedByEnum(kAnimations, &AnimationEntry::Animation), "kAnimations must follow the LucianAnimationState order.");
 
     // ===== 表から作る一覧と引き方 =====
 
@@ -160,27 +160,27 @@ namespace LucianActionTable
     }
 
     // JSON の必須鍵の一覧。
-    inline constexpr std::array<const char*, std::size(kActions)> kActionNames = MakeNames(kActions);
+    inline constexpr std::array<const char*, std::size(kActionSettings)> kActionSettingsNames = MakeNames(kActionSettings);
     inline constexpr std::array<const char*, std::size(kAnimations)> kAnimationNames = MakeNames(kAnimations);
 
     // 名前から状態を引く。見つからなければ Count。
-    constexpr LucianActionState FindStateByName(std::string_view name)
+    constexpr LucianActionState FindActionStateByName(std::string_view name)
     {
-        for (const StateEntry& row : kStates)
+        for (const ActionStateEntry& row : kActionStates)
             if (name == row.Name)
             {
-                return row.State;
+                return row.ActionState;
             }
         return LucianActionState::Count;
     }
 
-    constexpr const StateEntry& GetState(LucianActionState state)
+    constexpr const ActionStateEntry& GetActionStateEntry(LucianActionState actionState)
     {
-        return kStates[static_cast<std::size_t>(state)];
+        return kActionStates[static_cast<std::size_t>(actionState)];
     }
 
-    constexpr const AnimationEntry& GetAnimation(LucianAnimationState state)
+    constexpr const AnimationEntry& GetAnimationEntry(LucianAnimationState animationState)
     {
-        return kAnimations[static_cast<std::size_t>(state)];
+        return kAnimations[static_cast<std::size_t>(animationState)];
     }
 }

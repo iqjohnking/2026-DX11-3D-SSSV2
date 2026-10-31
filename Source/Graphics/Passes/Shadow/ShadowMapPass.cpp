@@ -94,6 +94,7 @@ unsigned int ShadowMapPass::GetResolution() const
 HRESULT ShadowMapPass::CreateMaps(ID3D11Device* device, unsigned int resolution)
 {
     if (!device) return E_UNEXPECTED;
+
     // 全資源の作成が成功してから交換し、品質変更の失敗で以前の影を失わない。
     ComPtr<ID3D11Texture2D> texture, depthTexture;
     ComPtr<ID3D11ShaderResourceView> view;
@@ -108,6 +109,7 @@ HRESULT ShadowMapPass::CreateMaps(ID3D11Device* device, unsigned int resolution)
     desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
     HRESULT result = device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf());
     if (FAILED(result)) return result;
+
     for (unsigned int i = 0; i < kCascadeCount; ++i)
     {
         D3D11_RENDER_TARGET_VIEW_DESC targetDesc{};
@@ -125,13 +127,16 @@ HRESULT ShadowMapPass::CreateMaps(ID3D11Device* device, unsigned int resolution)
     viewDesc.Texture2DArray.ArraySize = kCascadeCount;
     result = device->CreateShaderResourceView(texture.Get(), &viewDesc, view.GetAddressOf());
     if (FAILED(result)) return result;
+
     desc.ArraySize = 1;
     desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
     desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
     result = device->CreateTexture2D(&desc, nullptr, depthTexture.GetAddressOf());
     if (FAILED(result)) return result;
+
     result = device->CreateDepthStencilView(depthTexture.Get(), nullptr, depth.GetAddressOf());
     if (FAILED(result)) return result;
+
     m_Texture = std::move(texture);
     m_Targets = std::move(targets);
     m_View = std::move(view);
@@ -145,22 +150,28 @@ HRESULT ShadowMapPass::Initialize(Renderer& renderer)
     m_Settings = ShadowSettings{};
     ID3D11Device* device = renderer.GetDevice();
     if (!device) return E_UNEXPECTED;
+
     std::string path, error;
     if (!ResourceManager::ResolvePath("shader/ShadowDepthPS.cso", path, error)) return E_FAIL;
+
     const std::filesystem::path shaderPath(std::u8string(path.begin(), path.end()));
     ComPtr<ID3DBlob> code;
     HRESULT result = D3DReadFileToBlob(shaderPath.c_str(), code.GetAddressOf());
     if (FAILED(result)) return result;
+
     result = device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, m_DepthShader.GetAddressOf());
     if (FAILED(result)) return result;
+
     D3D11_BUFFER_DESC buffer{};
     buffer.ByteWidth = sizeof(ShadowBufferData);
     buffer.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
     result = device->CreateBuffer(&buffer, nullptr, m_ShadowBuffer.GetAddressOf());
     if (FAILED(result)) return result;
+
     buffer.ByteWidth = sizeof(NormalBiasBufferData);
     result = device->CreateBuffer(&buffer, nullptr, m_NormalBiasBuffer.GetAddressOf());
     if (FAILED(result)) return result;
+
     D3D11_SAMPLER_DESC sampler{};
     sampler.Filter = D3D11_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
     sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -168,6 +179,7 @@ HRESULT ShadowMapPass::Initialize(Renderer& renderer)
     sampler.MaxLOD = D3D11_FLOAT32_MAX;
     result = device->CreateSamplerState(&sampler, m_Sampler.GetAddressOf());
     if (FAILED(result)) return result;
+
     result = CreateMaps(device, GetResolution());
     if (SUCCEEDED(result))
     {
@@ -180,6 +192,7 @@ bool ShadowMapPass::SetSettings(Renderer& renderer, const ShadowSettings& settin
 {
     const ShadowSettings next = SanitizeSettings(settings);
     if (!EnsureResolution(renderer, ResolveQuality(next, m_PlayerQuality))) return false;
+
     m_Settings = next;
     return true;
 }
@@ -193,6 +206,7 @@ void ShadowMapPass::Render(
     m_IsReady = false;
     ID3D11DeviceContext* context = renderer.GetContext();
     if (!GetEffectiveSettings().IsEnabled || !context || !m_View || !m_DepthShader) return;
+
     const float aspect = static_cast<float>(renderer.GetWidth()) / static_cast<float>(std::max(renderer.GetHeight(), 1u));
     m_Cascades = BuildCascades(camera, {light.Direction.x, light.Direction.y, light.Direction.z}, aspect);
     ComPtr<ID3D11RenderTargetView> previousTarget;
@@ -245,6 +259,7 @@ void ShadowMapPass::BindForLighting(Renderer& renderer) const
 {
     ID3D11DeviceContext* context = renderer.GetContext();
     if (!context || !m_ShadowBuffer || !m_NormalBiasBuffer) return;
+
     ShadowBufferData data;
     for (unsigned int i = 0; i < kCascadeCount; ++i)
         data.LightViewProjection[i] = m_Cascades.Views[i] * m_Cascades.Projections[i];
@@ -381,7 +396,9 @@ ShadowQuality ShadowMapPass::ResolveQuality(const ShadowSettings& authored, int 
 bool ShadowMapPass::EnsureResolution(Renderer& renderer, ShadowQuality quality)
 {
     if (!m_Texture || Resolution(quality) == GetResolution()) return true;
+
     if (FAILED(CreateMaps(renderer.GetDevice(), Resolution(quality)))) return false;
+
     m_IsReady = false;
     return true;
 }
@@ -389,7 +406,9 @@ bool ShadowMapPass::EnsureResolution(Renderer& renderer, ShadowQuality quality)
 bool ShadowMapPass::SetPlayerQuality(Renderer& renderer, int quality)
 {
     if (quality < kPlayerQualityAuthored || quality > static_cast<int>(ShadowQuality::High) + 1) return false;
+
     if (!EnsureResolution(renderer, ResolveQuality(m_Settings, quality))) return false;
+
     m_PlayerQuality = quality;
     return true;
 }

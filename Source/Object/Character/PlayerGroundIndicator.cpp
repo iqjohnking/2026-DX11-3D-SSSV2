@@ -147,6 +147,7 @@ PlayerGroundIndicator::PlayerGroundIndicator(
 bool PlayerGroundIndicator::Initialize(std::string& error)
 {
     if (!LoadSettings(m_Settings, error)) return false;
+
     std::shared_ptr<Texture> texture = std::make_shared<Texture>();
     if (!texture->Load(BuildCircleTexture(), error) || !SpriteBase::Initialize(texture, error))
     {

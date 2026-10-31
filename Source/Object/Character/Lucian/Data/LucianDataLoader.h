@@ -8,14 +8,14 @@
 namespace LucianDataLoader
 {
     constexpr const char* kCharacterPath = "assets/settings/lucian.json";
-    constexpr const char* kAnimationPath = "assets/animation_settings/lucian_animations.json";
+    constexpr const char* kAnimationDefinitionPath = "assets/animation_settings/lucian_animations.json";
 
-    bool ValidateEventResources(const LucianActionSettingsSet& actions, std::string& error);
+    bool ValidateEventResources(const LucianActionSettingsSet& actionSettingsSet, std::string& error);
     bool LoadCharacter(LucianCharacterData& outData, std::string& error);
-    bool LoadAnimations(LucianAnimationDefinitionSet& outAnimations, std::string& error);
+    bool LoadAnimationDefinitions(LucianAnimationDefinitionSet& outAnimationDefinitions, std::string& error);
 #if defined(_DEBUG)
     // 元の文書を検証し、担当する項目だけを書き換える。失敗時は元ファイルを保持する。
-    bool SaveActions(const LucianActionSettingsSet& actions, std::string& error);
-    bool SaveAnimations(const LucianAnimationDefinitionSet& animations, std::string& error);
+    bool SaveActionSettings(const LucianActionSettingsSet& actionSettingsSet, std::string& error);
+    bool SaveAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions, std::string& error);
 #endif
 }

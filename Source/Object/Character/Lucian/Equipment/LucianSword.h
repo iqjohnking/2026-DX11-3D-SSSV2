@@ -28,7 +28,7 @@ struct LucianSwordSettings
 class LucianSword final
 {
 public:
-    // 共用素材だけを先に読み、物件や発射元は作らない。
+    // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     bool Initialize(const Skeleton& skeleton, const LucianSwordSettings& settings, std::string& error);
     void Update(

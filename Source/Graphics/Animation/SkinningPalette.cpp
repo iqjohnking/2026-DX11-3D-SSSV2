@@ -40,6 +40,7 @@ void SkinningPalette::Bind(const std::vector<DirectX::SimpleMath::Matrix>& matri
         context = renderer->GetContext();
     }
     if (!context || !m_Buffer || matrices.size() != SkinningConstants::kMaxBones) return;
+
     context->UpdateSubresource(m_Buffer.Get(), 0, nullptr, matrices.data(), 0, 0);
     ID3D11Buffer* buffer = m_Buffer.Get();
     context->VSSetConstantBuffers(ShaderSlots::Bones, 1, &buffer);

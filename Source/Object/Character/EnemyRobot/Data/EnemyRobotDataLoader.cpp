@@ -53,6 +53,7 @@ namespace
         const std::string& context)
     {
         if (!object.contains(key)) return;
+
         const Json& entries = object.at(key);
         const std::string path = context + "." + key;
         if (!entries.is_array())

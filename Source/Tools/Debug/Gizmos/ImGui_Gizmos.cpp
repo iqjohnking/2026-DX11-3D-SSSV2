@@ -11,6 +11,7 @@ void ImGui_Gizmos::Draw(DebugManager& debug)
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Gizmos);
     if (!isOpen) return;
+
     ImGui::SetNextWindowSize(ImVec2(340.0f, 310.0f), ImGuiCond_FirstUseEver);
     if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Gizmos), &isOpen))
     {

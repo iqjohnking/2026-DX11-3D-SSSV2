@@ -55,8 +55,10 @@ bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings
     }
     std::shared_ptr<const StaticModel> model = resources->LoadModel(kModelPath, error);
     if (!model) return false;
+
     std::shared_ptr<const Shader> shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
     if (!shader) return false;
+
     // 剣身の向きはモデルの最も長い軸とみなす。値は素材から求め、調整値として持たない。
     const Vector3& size = model->GetLocalSize();
     Vector3 halfAxis = Vector3::Zero;
@@ -93,6 +95,7 @@ void LucianSword::Update(
 {
     m_CharacterWorld = characterWorld;
     if (m_GripNodeIndex < 0 || m_BackNodeIndex < 0) return;
+
     const Matrix gripModel = MakeOffset(m_Settings.GripPosition, m_Settings.GripRotationDegrees) * gripNodeModel;
     if (isInCombatMode)
     {
@@ -102,10 +105,10 @@ void LucianSword::Update(
         m_World = gripModel * characterWorld;
         return;
     }
-    const Matrix target = MakeOffset(m_Settings.BackPosition, m_Settings.BackRotationDegrees) * backNodeModel;
+    const Matrix targetBackModel = MakeOffset(m_Settings.BackPosition, m_Settings.BackRotationDegrees) * backNodeModel;
     if (!m_IsBackFollowInitialized)
     {
-        m_BackSmoothedModel = target;
+        m_BackSmoothedModel = targetBackModel;
         m_IsBackFollowInitialized = true;
     }
     else
@@ -113,7 +116,7 @@ void LucianSword::Update(
         const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
         const float blend = 1.0f - std::exp(-m_Settings.BackFollowSpeed * safeDeltaTime);
         const AnimationTransform currentPose = AnimationClip::DecomposeLocalMatrix(m_BackSmoothedModel);
-        const AnimationTransform targetPose = AnimationClip::DecomposeLocalMatrix(target);
+        const AnimationTransform targetPose = AnimationClip::DecomposeLocalMatrix(targetBackModel);
         Quaternion rotation = Quaternion::Slerp(currentPose.Rotation, targetPose.Rotation, blend);
         rotation.Normalize();
         m_BackSmoothedModel = Matrix::CreateScale(Vector3::Lerp(currentPose.Scale, targetPose.Scale, blend)) *
@@ -140,6 +143,7 @@ void LucianSword::EnableAttackHitbox(float radius)
 bool LucianSword::TryGetAttackCollider(BoundingCapsule& outCapsule) const
 {
     if ((!m_IsAttackHitboxEnabled && !m_IsAttackWindowPassedThisFrame) || !m_IsBackFollowInitialized) return false;
+
     outCapsule.StartPoint = Vector3::Transform(m_BladeLocalStart, m_World);
     outCapsule.EndPoint = Vector3::Transform(m_BladeLocalEnd, m_World);
     const float scale = std::max({m_CharacterWorld.Right().Length(), m_CharacterWorld.Up().Length(),
@@ -151,9 +155,11 @@ bool LucianSword::TryGetAttackCollider(BoundingCapsule& outCapsule) const
 void LucianSword::Draw(const AlphaDitherParams& alphaDither)
 {
     if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
+
     m_Shader->SetGpu();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     renderer->BindToonForDraw();
     renderer->BindAlphaDither(alphaDither);
     m_Model->Draw(m_World, m_Appearance);
@@ -162,6 +168,7 @@ void LucianSword::Draw(const AlphaDitherParams& alphaDither)
 void LucianSword::DrawShadow()
 {
     if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
+
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
     {
         renderer->SetCullMode(D3D11_CULL_FRONT);

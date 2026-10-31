@@ -88,7 +88,7 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 | `assets/stage/*.json` | 關卡配置、每個 Area 的相機／光源／移動 profile | `SceneDefinitionLoader` |
 | `assets/settings/rendering.json` | 陰影（`shadow`）、Tone Mapping（`toneMapping`）、各物件類型的外框（`outline`）、Lucian 以外模型的近距離淡出（`defaultAlphaDither`）、Lucian 的 Face SDF、臉部外部投影與距離淡出（`lucian`） | `RenderingSettingsLoader`（Debug 可儲存） |
 | `assets/settings/lucian.json` | 最大體力、重力、Foot IK、裙布與腿部碰撞、劍的握持／背負位置、無人機追隨、所有動作設定（含各動作的 `playback`：播放速度、播放範圍、事件位置） | `LucianDataLoader::LoadCharacter` |
-| `assets/animation_settings/lucian_animations.json` | 18 個動畫狀態的素材本身的性質：檔案、循環、預設混合時間、Foot IK、朝向修正 | `LucianDataLoader::LoadAnimations` |
+| `assets/animation_settings/lucian_animations.json` | 18 個動畫狀態的素材本身的性質：檔案、循環、預設混合時間、Foot IK、朝向修正 | `LucianDataLoader::LoadAnimationDefinitions` |
 | `assets/animation_settings/lucian_animation_transitions.json` | 各動畫組合的轉場覆寫（未登記的組合使用動畫定義的混合時間） | `LucianAnimationTransitions`（Debug 可儲存） |
 | `assets/settings/enemy_robot.json` | 最大體力、重力、判定圓柱、受擊閃爍、各動作的偵測距離與速度 | `EnemyRobotDataLoader::LoadCharacter` |
 | `assets/animation_settings/enemy_robot_animations.json` | 7 個動畫狀態的素材、播放與事件位置 | `EnemyRobotDataLoader::LoadAnimations` |
@@ -291,10 +291,10 @@ using State = LucianAnimationController::State;
 auto& animation = lucian.GetAnimationController();
 animation.TransitionTo(State::Run);                // 預設混合 0.15 秒。
 animation.TransitionTo(State::AttackA, 0.1f);       // 可指定混合時間。
-animation.PlayStateImmediately(State::AttackA);   // 立即從頭播放。
+animation.PlayAnimationImmediately(State::AttackA); // 立即從頭播放。
 ```
 
-控制器初始化後播放 Idle；相同狀態的 TransitionTo 不重設進度，單次動畫結束後停在最後姿勢，由角色行動邏輯決定下一個狀態。GetState／GetNormalizedTime 在混合中代表切換目標，IsFinished 要等非循環動畫與混合都結束。Animator 會讓混合來源繼續播放；混合被打斷時從當下顯示的姿勢重新混合，避免跳回舊動畫姿勢。
+控制器初始化後播放 Idle；相同狀態的 TransitionTo 不重設進度，單次動畫結束後停在最後姿勢，由角色行動邏輯決定下一個狀態。GetAnimationState／GetClipRatio 在混合中代表切換目標，IsFinished 要等非循環動畫與混合都結束。Animator 會讓混合來源繼續播放；混合被打斷時從當下顯示的姿勢重新混合，避免跳回舊動畫姿勢。
 
 動畫清單、播放設定、切換／混合與查詢已完成；移動、跳躍、攻擊與 Foot IK 的使用端見下方。轉場設定與編輯見「Lucian 動畫轉場編輯器」，動畫事件見「Lucian 動作與動畫事件分工」。RunTurn180 使用 Root Motion；動作事件也可觸發音效與粒子。
 
@@ -436,13 +436,13 @@ H／滑鼠左鍵開始 A；A 結束前 0.12 秒可預輸入 B，B 的 80% 接續
 
 Pod 抓取、一般互動、自爆與死亡演出仍有未完成項目；鎖定目標選取與暫停選單已接入。道具與手電筒目前僅預留輸入。
 
-動作的預設設定分成兩組：動作規則（位移、連段、取消、判定形狀）與播放方法（各動作的 `Playback`：播放速度、播放範圍、事件位置）放在 `LucianActionSettingsSet`，素材本身的性質（檔案、循環、預設混合、Foot IK、朝向修正）放在 `LucianAnimationDefinitionSet`。兩組的值分別寫在 `assets/settings/lucian.json` 的 `actions` 與 `assets/animation_settings/lucian_animations.json` 的 `animations`，涵蓋 Idle、CombatIdle、Walk、Jog、Run、RunTurn180、DashForward／Backward、AttackA／B／C 與收招、HeavyAttack、AirHeavyAttack、JumpStart、AirIdle、Land、DoubleJump；未填項目沿用同檔 `actionDefaults`／`defaults` 的共通值。例如調整 `actions.AttackA.phases` 的階段位移或播放設定，或在動畫定義中調整 `footIKEnabled`，不需要重新編譯；鍵名與有效範圍以目前 JSON 與讀取器為準。目前動作與動畫同名、一對一對應；`DoubleJump` 播放 JumpStart 動畫並沿用 `actions.JumpStart.playback`，不能另寫 `playback`。循環動畫不能指定停止位置（`holdNormalizedTime` 小於 1），兩份資料互相矛盾時角色不建立。空中重攻擊的上升、滯空、落下及落地等階段放在 `actions.AirHeavyAttack.phases`。
+動作的預設設定分成兩組：動作規則（位移、連段、取消、判定形狀）與播放方法（各動作段階的 `Playback`：播放速度、播放範圍；事件由各動作的 `Events` 持有，可用 `phase` 指定所屬段階）放在 `LucianActionSettingsSet`，素材本身的性質（檔案、循環、預設混合、Foot IK、朝向修正）放在 `LucianAnimationDefinitionSet`。兩組的值分別寫在 `assets/settings/lucian.json` 的 `actions` 與 `assets/animation_settings/lucian_animations.json` 的 `animations`，涵蓋 Idle、CombatIdle、Walk、Jog、Run、RunTurn180、DashForward／Backward、AttackA／B／C 與收招、HeavyAttack、AirHeavyAttack、JumpStart、AirIdle、Land、DoubleJump；未填項目沿用同檔 `actionDefaults`／`defaults` 的共通值。例如調整 `actions.AttackA.phases` 的階段位移或播放設定，或在動畫定義中調整 `footIKEnabled`，不需要重新編譯；鍵名與有效範圍以目前 JSON 與讀取器為準。目前動作與動畫同名、一對一對應；`DoubleJump` 播放 JumpStart 動畫並沿用 `actions.JumpStart.playback`，不能另寫 `playback`。循環動畫不能指定停止位置（`holdClipRatio` 小於 1），兩份資料互相矛盾時角色不建立。空中重攻擊的上升、滯空、落下及落地等階段放在 `actions.AirHeavyAttack.phases`。
 
 角色各自持有可修改的 `LucianActionSettingsSet` 與 `LucianAnimationDefinitionSet`，動畫控制器讀動畫定義，並讀角色依動作設定組成的「動畫狀態 → 播放方法」表，不另存副本。`GetActionSettings()`／`SetActionSettings()` 與 `GetAnimationDefinitions()`／`SetAnimationDefinitions()` 是編輯器的統一入口；可即時改變播放速度、循環與其他數值，保留當前再生時間。動畫檔案在初始化時載入，初始化後修改檔名的要求會被拒絕，需重新初始化。無效數值保留原設定。攻擊轉向時間 0 表示直接轉向；Debug 的角色設定編輯器可套用、重新載入並儲存動作與動畫設定；轉場設定存入 `assets/animation_settings/lucian_animation_transitions.json`。
 
 參數依動作與階段分組：各動作的共通項目及差異放在 `actionDefaults` 和 `actions`，階段資料放在各動作的 `phases` 並參照 `phaseDefaults`；A／B 的揮刀與收招是同一動作的不同階段。播放設定、事件與取消時機依目前 JSON 和讀取器驗證。Foot IK 的搜尋與接觸範圍下限由動畫定義的 `footIKSearchDown`／`footIKContactRange` 設定。
 
-2026-10-12：AttackA／B／C 的區塊各自包含 `ForwardDistance`、`MoveStartNormalizedTime`、`MoveEndNormalizedTime`。距離預設 0，播放區間預設 0.2～0.5（A／B／C 與重攻擊目前設為 0.1～0.3）；設定非零距離後，在區間內按播放進度線性推進。A 使用開始時的角色前方，B／C 使用接續指定方向，沒有方向輸入時使用原本前方。位移交給既有移動元件處理地形、滑牆與 Body Collider；被擋掉的距離直接消耗，不在後續幀補推。距離必須是非負有限值，區間必須滿足 0 ≤ 開始 < 結束 ≤ 1；連段或動作結束中斷尚未走完的區間時，不補走剩餘距離。
+2026-10-12：AttackA／B／C 的區塊各自包含 `ForwardDistance`、`MoveStartClipRatio`、`MoveEndClipRatio`。距離預設 0，播放區間預設 0.2～0.5（A／B／C 與重攻擊目前設為 0.1～0.3）；設定非零距離後，在區間內按播放進度線性推進。A 使用開始時的角色前方，B／C 使用接續指定方向，沒有方向輸入時使用原本前方。位移交給既有移動元件處理地形、滑牆與 Body Collider；被擋掉的距離直接消耗，不在後續幀補推。距離必須是非負有限值，區間必須滿足 0 ≤ 開始 < 結束 ≤ 1；連段或動作結束中斷尚未走完的區間時，不補走剩餘距離。
 
 2026-10-22 的歷史紀錄（下述 `recovery` 格式已被目前的 `phases` 取代）：A／B 與收刀合併為同一個動作的兩個階段。揮刀播完後，動作仍是 AttackA／AttackB，進入收刀階段並播放收刀動畫（動畫狀態 `AttackARecovery`／`AttackBRecovery` 與轉場資料不變）；攻擊判定、前進、轉向與連段受付只在揮刀階段有效，收刀階段的移動鎖定、閃避取消與崖邊處理使用 `recovery` 的設定。收刀階段目前只支援 A／B，其他動作寫 `recovery` 會回報錯誤；一般化的階段與整招 0%–100% 時間軸留待下一步。
 
@@ -450,18 +450,18 @@ Pod 抓取、一般互動、自爆與死亡演出仍有未完成項目；鎖定�
 
 ## Lucian アクションコントローラー：遷移規則と実行
 
-各アクションの流れは対応する `LucianAction_<動作名>.cpp` から読む。開始、毎フレームの更新と終了、専用の移動、着地処理、専用の早期遷移プレビューをまとめている。調整値と遷移のタイミングは `assets/settings/lucian.json`、データ構造は `LucianActionSettings.h` にある。
+各アクションの流れは対応する `LucianAction_<動作名>.cpp` から読む。開始、毎フレームの更新と終了、専用の移動、着地処理、専用の先行表示をまとめている。調整値と遷移のタイミングは `assets/settings/lucian.json`、データ構造は `LucianActionSettings.h` にある。
 
 | ファイル | 役割 |
 |---|---|
 | `LucianActionSettings.h` | キャラクターごとに保持するアクション設定：移動、連携、キャンセル、判定形状 |
-| `LucianAnimationDefinition.h` | 独立した素材、再生、Foot IK、アニメーションイベント位置 |
-| `LucianActionController.h/.cpp` | 現在のアクション、入力バッファ、実行データを保持し、入力、時計、イベント、更新順を管理する。switch から各アクションの開始、更新、プレビューを呼び出す |
+| `LucianAnimationDefinition.h` | 素材ファイル、ループ、Foot IK、モデルの向き補正（再生方法とイベントは動作設定が持つ） |
+| `LucianActionController.h/.cpp` | 現在のアクション、入力バッファ、実行データを保持し、入力、時計、イベント、更新順を管理する。switch から各アクションの開始、更新、先行表示を呼び出す |
 | `LucianCharacter.h/.cpp` | リソース初期化、操作意図、モード、Body／IK／装備の同期、並行操作、ダメージ通知、描画 |
 
 Locomotion と排他アクションの区別は維持し、Walk／Jog／Run などの再生の違いはアニメーション状態で表す。`GetActionState()`、`TryStartAction()`、`AttackWithSword()` は従来どおり利用でき、現在のアクションと入力バッファは ActionController だけが変更する。通常／戦闘モードは引き続きキャラクターが保持する。
 
-`CanStartAction()` は遷移先自身の開始条件を判定し、新しい入力、入力バッファ、操作ヒントで共用する。遷移元のアクション、入力、時間範囲は JSON の遷移規則で決める。`BeginAction()` は方向の水平化と全状態の switch 分岐だけを行い、各ファイルの `BeginAttackA()`、`BeginDashForward()` などを呼ぶ。通常のアクションは `BeginActionAnimation()`（表示の開始に成功した場合のみ続行）、`InitializeActionState()`（以前の判定を閉じて状態を設定）、`ResetActionTiming()`（時計と入力バッファをリセット）を順に呼ぶ。走行意図、抜刀、方向、跳ね上がりの要求は各アクションファイルに記述する。地上ジャンプは物理への要求だけを送り、二段ジャンプは先にジャンプアニメーションを再開する。CombatIdle は表示だけを切り替えて時計と入力バッファを維持する。いずれも `Locomotion.cpp` で個別に処理する。
+`CanStartAction()` は遷移先自身の開始条件を判定し、新しい入力、入力バッファ、操作ヒントで共用する。遷移元のアクション、入力、時間範囲は JSON の遷移規則で決める。`BeginAction()` は方向の水平化と全状態の switch 分岐だけを行い、各ファイルの `BeginAttackA()`、`BeginDashForward()` などを呼ぶ。通常のアクションは `BeginActionAnimation()`（表示の開始に成功した場合のみ続行）、`InitializeActionState()`（以前の判定を閉じて状態を設定）、`ResetForActionStart()`（時計・入力バッファ・走行方向の記憶・攻撃の旋回をリセットし、開始時の向きを記録）を順に呼ぶ。走行意図、抜刀、方向、跳ね上がりの要求は各アクションファイルに記述する。地上ジャンプは物理への要求だけを送り、二段ジャンプは先にジャンプアニメーションを再開する。CombatIdle は表示だけを切り替えて時計と入力バッファを維持する。いずれも `Locomotion.cpp` で個別に処理する。
 
 A／B の揮刀と収刀の流れは同じでも個別に保持する。共通の抜刀と方向計算には `AttackCommon.cpp` の `EnterSwordAttack()` を使う（A／空中攻撃は方向転換しない）。同一フレームの入力順、1 件の入力バッファ、押下時の方向、遷移のしきい値、回避後の走行継続条件を維持する。物理とアニメーションはそれぞれ毎フレーム一度進める。着地時のジャンプ入力バッファは初速だけを追加し、時間の積分は繰り返さない。
 
@@ -469,7 +469,7 @@ A／B の揮刀と収刀の流れは同じでも個別に保持する。共通�
 
 ### 読み方ガイド
 
-一つのアクションを読む場合は、対応する `LucianAction_<動作名>.cpp` を開き、`Begin…` → `Update…` の段階進行と終了 → 専用移動 → `Land…`（存在する場合）→ `Preview…`（存在する場合）の順に読み、`lucian.json` の phases／playback／events／transitions と照らし合わせる。共通計算が必要なら `AttackCommon.cpp`、呼び出しタイミングを調べるならコントローラーを見る。下図は処理順を示し、ファイル名の共通接頭辞 `LucianAction_` は省略している。
+一つのアクションを読む場合は、対応する `LucianAction_<動作名>.cpp` を開き、`Begin…` → `Update…` の段階進行と終了 → 専用移動 → `Land…`（存在する場合）→ `Select…EarlyTransition`（存在する場合）の順に読み、`lucian.json` の phases／playback／events／transitions と照らし合わせる。共通計算が必要なら `AttackCommon.cpp`、呼び出しタイミングを調べるならコントローラーを見る。下図は処理順を示し、ファイル名の共通接頭辞 `LucianAction_` は省略している。
 
 ```
 毎フレーム LucianCharacter から呼び出す
@@ -479,12 +479,12 @@ HandleInput（LucianActionController.cpp）
          ├ 時間範囲内で CanStartAction（遷移先自身の条件）が成立 → BeginAction → アクションの Begin…
          └ 時間範囲前で bufferSeconds 内 → 1 件の入力バッファに保存
 Update（LucianActionController.cpp）
-  1. UpdateCompletion       先に入力バッファを消費（TryConsumeBufferedAction）し、次に「長押し」の規則を試し、最後に現在のアクションの終了を判定
+  1. UpdateCurrentAction       先に入力バッファを消費（TryConsumeBufferedAction）し、次に「長押し」の規則を試し、最後に現在のアクションの終了を判定
   2. アクション時計とアニメーションのサンプリングを進め、DispatchActionEvents が通過したイベントを発行
   3. ApplyMovement          アクションに応じた水平速度を移動コンポーネントへ渡す（Locomotion.cpp）
   4. UpdateLocomotionState  先に空中アクション自身の着地／段階処理を呼び、通常移動／ジャンプ／着地を選ぶ（Locomotion.cpp）
-  5. 時間を進めた後、もう一度 UpdateCompletion を実行
-  6. UpdateEarlyTransition  入力バッファを優先し、それ以外はアクションの Preview… を呼ぶ。通常状態は PreviewLocomotion に任せる
+  5. 時間を進めた後、もう一度 UpdateCurrentAction を実行
+  6. UpdateEarlyTransition  入力バッファを優先し、それ以外はアクションの Select…EarlyTransition を呼ぶ。通常状態は SelectLocomotionEarlyTransition に任せる
 アクション終了：FinishAction  Locomotion に戻り、入力バッファを消去
 ```
 
@@ -494,22 +494,22 @@ Update（LucianActionController.cpp）
 | 遷移先自身の条件（二段ジャンプ回数、走行中の方向転換方向） | `CanStartAction()` |
 | 入力バッファ | `TryTransition()`、`TryConsumeBufferedAction()` |
 | 複数 phase、Hold の溜め | `EnterPhase()`、`IsPhaseFinished()`、`UpdateHoldRelease()` |
-| 各アクションの全体の流れ（開始、段階進行と終了、専用移動、着地、専用プレビュー） | 対応する `AttackA`／`AttackB`／`AttackC`／`HeavyAttack`／`AirHeavyAttack`／`AirAttack`／`SpinAttack`／`PodHold.cpp`。専用プレビューがない場合は地上の通常表示を使う |
+| 各アクションの全体の流れ（開始、段階進行と終了、専用移動、着地、専用の先行表示） | 対応する `AttackA`／`AttackB`／`AttackC`／`HeavyAttack`／`AirHeavyAttack`／`AirAttack`／`SpinAttack`／`PodHold.cpp`。専用の先行表示がない場合は地上の通常表示を使う |
 | 攻撃共通の仕組み（抜刀と方向、前進距離と方向転換、回転、終了時の向き、ドローン追従の向き） | `AttackCommon.cpp` |
 | 回避／走行中の方向転換 | `Dash.cpp`／`RunTurn.cpp`。移動後の姿勢補正は `RebaseRunTurnBlend()`、移動前のスナップショットと移動後の呼び出し順はコントローラーが保持する |
-| 通常移動、ジャンプ／二段ジャンプの開始、CombatIdle、通常表示とプレビュー | `Locomotion.cpp` |
+| 通常移動、ジャンプ／二段ジャンプの開始、CombatIdle、通常表示と先行表示 | `Locomotion.cpp` |
 | 空中アクションの着地 | `AirAttack.cpp` の `LandAirAttack()`、`PodHold.cpp` の `LandPodHold()`、`AirHeavyAttack.cpp` の `UpdateAirHeavyAttack()`。移動後の `UpdateLocomotionState()` から呼ぶ |
-| アクション専用の早期プレビュー | `AttackA`／`AttackB`／`AttackC.cpp` の `Preview…()` と `AirHeavyAttack.cpp` の `PreviewAirHeavyAttack()`。表示を選ぶだけで、遷移を早く実行しない |
+| アクション専用の先行表示 | `AttackA`／`AttackB.cpp` の `Select…RecoveryEarlyTransition()` と `AirHeavyAttack.cpp` の `SelectAirHeavyAttackExitEarlyTransition()`。表示を選ぶだけで、遷移を早く実行しない |
 | アクションイベント（判定、エフェクト、音声） | `AnimationEvents.cpp` |
 | 操作ヒント | `Hints.cpp` |
 | 空中攻撃 | `AirAttack.cpp` |
 | 全アクション／状態／アニメーションの一覧と分類 | `LucianActionTable.h` |
 
-早期プレビューは既存の候補選択を維持し、対応範囲を広げていない。共通処理では先に入力バッファを処理する（地上ジャンプは物理更新で開始するためプレビューしない）。A／B は収刀または長押し回転、C は長押し回転を選び、空中重攻撃は CombatIdle を固定でプレビューする。専用プレビューは従来どおり「排他かつ接地」の位置でのみ呼ぶ。`FinishAction()` の共通状態の消去、`AnimationEvents.cpp` のイベント配信、`ExitCurrentAction()` による剣判定の停止は引き続きコントローラーが管理する。各アクションはそれらを呼び出し、処理を複製しない。
+先行表示は既存の候補選択を維持し、対応範囲を広げていない。共通処理では先に入力バッファを処理する（地上ジャンプは物理更新で開始するため先行表示しない）。A／B は収刀または長押し回転、C は長押し回転を選び、空中重攻撃は CombatIdle を固定で先行表示する。専用の先行表示は従来どおり「排他かつ接地」の位置でのみ呼ぶ。`FinishAction()` の共通状態の消去、`AnimationEvents.cpp` のイベント配信、`CloseAttackHitbox()` による剣判定の停止は引き続きコントローラーが管理する。各アクションはそれらを呼び出し、処理を複製しない。
 
 ### 動作的分類
 
-每個動作狀態的分類都寫在 `LucianActionTable.h` 的 `kStates` 一列，程式只查表。
+每個動作狀態的分類都寫在 `LucianActionTable.h` 的 `kActionStates` 一列，程式只查表。
 
 | 狀態 | 控制 | 地點 | 長度 | 揮刀 | 可當接續目標 |
 |---|---|---|---|---|---|
@@ -571,10 +571,10 @@ Update（LucianActionController.cpp）
 
 動作設定、動作狀態、動畫的清單都只寫在 `LucianActionTable.h`；讀取器、驗證、F3、`IsExclusive()`／`IsAirAction()`／`IsAttack()` 都從這裡取得。漏寫的地方大多會在建置時報錯：
 
-1. 在 `LucianActionState`（`LucianActionSettings.h`）加入新狀態 → 建置失敗：`kStates` 少一列（`static_assert`）。
-2. 在 `kStates` 補上一列：名稱、對應的動作設定、「排他／空中動作／攻擊」分類與「可當接續目標」 → 建置失敗：`CanStartAction`、`BeginAction`、`UpdateCompletion`、`UpdateEarlyTransition` 的 switch 沒有處理新狀態（C4062）。
+1. 在 `LucianActionState`（`LucianActionSettings.h`）加入新狀態 → 建置失敗：`kActionStates` 少一列（`static_assert`）。
+2. 在 `kActionStates` 補上一列：名稱、對應的動作設定、「排他／空中動作／攻擊」分類與「可當接續目標」 → 建置失敗：`CanStartAction`、`BeginAction`、`UpdateCurrentAction`、`UpdateEarlyTransition` 的 switch 沒有處理新狀態（C4062）。
 3. 補上 switch 的 case，並新增 `LucianAction_<動作名>.cpp`：以 `Begin…()` 寫開始處理，再寫更新、結束、專屬移動；需要落地處理或專屬提前預覽時也放在同檔。共用排程只呼叫這些函式，保持原有的輸入、動畫取樣、事件與物理更新順序；真正共用的攻擊計算放在 `AttackCommon.cpp`。
-4. 在 `LucianActionSettingsSet` 加入設定成員，並在 `kActions` 加一列（JSON 鍵名）。若需要新動畫，就在 `LucianAnimationState`、`LucianAnimationDefinitionSet` 和 `kAnimations` 各加一項（數量和順序都由 `static_assert` 檢查）。
+4. 在 `LucianActionSettingsSet` 加入設定成員，並在 `kActionSettings` 加一列（JSON 鍵名）。若需要新動畫，就在 `LucianAnimationState`、`LucianAnimationDefinitionSet` 和 `kAnimations` 各加一項（數量和順序都由 `static_assert` 檢查）。
 5. 在 `lucian.json`／`lucian_animations.json` 加入設定 → 漏寫時，啟動時會回報缺少的鍵名。
    再在接續規則裡寫「從哪裡、按什麼可以接到它」（`transitions`／`freeTransitions`），不需要改程式。
 6. 在 F3 的 `GetFieldUsage()` 標出新動作讀取的欄位（這一步沒有自動檢查）。

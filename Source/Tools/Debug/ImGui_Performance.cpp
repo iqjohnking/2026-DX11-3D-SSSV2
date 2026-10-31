@@ -14,6 +14,7 @@ void ImGui_Performance::Draw(
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Performance);
     if (!isOpen) return;
+
     if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Performance), &isOpen))
     {
         ImGui::Text("FPS: %.1f", fps);

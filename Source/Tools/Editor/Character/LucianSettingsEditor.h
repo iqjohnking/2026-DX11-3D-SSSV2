@@ -10,15 +10,15 @@ class LucianCharacter;
 class LucianSettingsEditor final
 {
 public:
-    enum class Command { None, ApplyActions, SaveActions, ReloadActions, ApplyAnimations, SaveAnimations, ReloadAnimations };
+    enum class Command { None, ApplyActionSettings, SaveActionSettings, ReloadActionSettings, ApplyAnimationDefinitions, SaveAnimationDefinitions, ReloadAnimationDefinitions };
     void Initialize(const LucianCharacter& character);
     void Request(Command command, std::uint64_t owner);
     void Update();
     bool IsPending() const { return m_Command != Command::None; }
-    LucianActionSettingsSet Actions;
-    LucianAnimationDefinitionSet Animations;
-    bool IsActionsModified = false;
-    bool IsAnimationsModified = false;
+    LucianActionSettingsSet ActionSettings;
+    LucianAnimationDefinitionSet AnimationDefinitions;
+    bool IsActionSettingsModified = false;
+    bool IsAnimationDefinitionsModified = false;
     std::string Message;
 
 private:

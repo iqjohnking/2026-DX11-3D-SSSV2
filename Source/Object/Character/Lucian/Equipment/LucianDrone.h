@@ -50,7 +50,7 @@ struct LucianDroneSettings
 class LucianDrone final
 {
 public:
-    // 共用素材だけを先に読み、物件や発射元は作らない。
+    // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     bool Initialize(const LucianDroneSettings& settings, std::string& error);
     void Update(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw, float deltaTime,
@@ -64,7 +64,7 @@ public:
     // 通常の Update／Update2D へ戻すと手を離れ、FollowSpeed で定位置へ戻る。
     void UpdateGrab(const DirectX::SimpleMath::Vector3& handPosition, float characterYaw, float deltaTime,
         const DirectX::SimpleMath::Vector3* aimPosition);
-    bool IsHeld() const { return m_IsHeld; }
+    bool IsInHand() const { return m_IsInHand; }
     // 発射した弾を集合へ渡す。照準方向はモデルの回転補間を待たずに使う。
     void Fire(ObjectManager& objects);
     // 通常射撃の切替と間隔を子機自身が管理する。Program は未実装。
@@ -81,7 +81,7 @@ public:
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
 
 private:
-    void UpdatePose(const DirectX::SimpleMath::Vector3& target, float characterYaw, float deltaTime,
+    void UpdatePose(const DirectX::SimpleMath::Vector3& targetPosition, float facingYaw, float deltaTime,
         const DirectX::SimpleMath::Vector3* aimPosition, bool isFollowPosition);
     DirectX::SimpleMath::Vector3 m_OrbitDirection2D{};
     std::shared_ptr<const StaticModel> m_Model;
@@ -90,10 +90,10 @@ private:
     std::shared_ptr<const StaticModel> m_ProjectileModel;
     std::shared_ptr<const Shader> m_ProjectileShader;
     std::optional<DirectX::SimpleMath::Vector3> m_AimPosition;
-    float m_ShotRemainingSeconds = 0.0f;
+    float m_SecondsUntilNextShot = 0.0f;
     LucianDroneSettings m_Settings{};
     Transform m_Transform;
     bool m_IsTransformInitialized = false;
     bool m_IsContinuousFireEnabled = false;
-    bool m_IsHeld = false;
+    bool m_IsInHand = false;
 };

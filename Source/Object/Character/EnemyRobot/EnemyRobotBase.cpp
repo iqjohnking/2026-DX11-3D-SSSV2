@@ -71,9 +71,12 @@ bool EnemyRobotBase::Initialize(std::string& error)
     }
     m_Model = resources->LoadSkinnedModel(kModelPath, error);
     if (!m_Model) return false;
+
     m_Shader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true);
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
+
     if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, error)) return false;
+
     ParticleEffectData explosion;
     if (!ParticleEffectPresets::Load("RobotExplosion", explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
@@ -107,6 +110,7 @@ void EnemyRobotBase::SetTransform(const Transform& transform)
 void EnemyRobotBase::Update(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+
     UpdateHitReaction(deltaTime);
     m_HitFlashRemaining = std::max(0.0f, m_HitFlashRemaining - deltaTime);
     // 色は被弾時に設定済み。ここでは混合率だけを切り替える。
@@ -117,6 +121,7 @@ void EnemyRobotBase::Update(float deltaTime)
     const std::vector<AnimationPlaybackEvent> events(triggered.begin(), triggered.end());
     for (const AnimationPlaybackEvent& event : events) m_ActionController.OnAnimationEvent(event);
     if (IsDestroyRequested()) return;
+
     // AI 層が次の行動を選んでから、行動層が実行する。
     UpdateAI(deltaTime);
     m_ActionController.Update(m_Collision.CollectStageCollision(), deltaTime);
@@ -126,9 +131,11 @@ void EnemyRobotBase::Update(float deltaTime)
 void EnemyRobotBase::Draw()
 {
     if (!m_Model || !m_Shader) return;
+
     m_Shader->SetGpu();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     renderer->BindToonForDraw();
     renderer->BindAlphaDitherWithoutFarFade();
     m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
@@ -138,6 +145,7 @@ void EnemyRobotBase::Draw()
 void EnemyRobotBase::DrawShadow()
 {
     if (!m_Model || !m_Shader) return;
+
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
     {
         renderer->SetCullMode(D3D11_CULL_FRONT);
@@ -158,6 +166,7 @@ void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
     m_Appearance.Parameters.Flash = {flashColor.x, flashColor.y, flashColor.z, 1.0f};
 
     if (!isSurvived) return;
+
     m_ActionController.OnDamaged();
 }
 
@@ -201,6 +210,7 @@ void EnemyRobotBase::UpdateBodyAndHurtColliders()
 void EnemyRobotBase::FinishDeath()
 {
     if (IsDestroyRequested()) return;
+
     // 本体を消した後も、発射済みの粒子は Manager 側で寿命まで残る。
     const float height = m_Body.Height * std::abs(GetTransform().GetScale().y);
     m_DeathParticles.EmitAt(GetTransform().GetPosition() + Vector3(0.0f, height * 0.5f, 0.0f));
@@ -217,8 +227,10 @@ Matrix EnemyRobotBase::GetModelWorld() const
 bool EnemyRobotBase::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     if (cancelled.load()) return false;
+
     EnemyRobotAnimationDefinitionSet animations;
     if (!EnemyRobotDataLoader::LoadAnimations(animations, error)) return false;
+
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
     {
@@ -232,6 +244,7 @@ bool EnemyRobotBase::PreloadResources(const std::atomic_bool& cancelled, std::st
         EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
     {
         if (cancelled.load()) return false;
+
         const EnemyRobotAnimationDefinition* animation = animations.Find(state);
         if (!animation)
         {

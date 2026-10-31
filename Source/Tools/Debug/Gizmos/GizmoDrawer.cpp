@@ -18,11 +18,14 @@ GizmoDrawer::GizmoDrawer(const Camera& camera, float width, float height)
 void GizmoDrawer::DrawLine(const Vector3& start, const Vector3& end, std::uint32_t color, float thickness) const
 {
     if (!ImGui::GetCurrentContext()) return;
+
     DirectX::SimpleMath::Vector2 screenStart, screenEnd;
     if (!CollisionDebugDrawer::ProjectLine({start, end}, m_ViewProjection, m_Width, m_Height, screenStart, screenEnd)) return;
+
     ImDrawList* drawList = ImGui::GetBackgroundDrawList();
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     if (!drawList || !viewport) return;
+
     const ImVec2 origin = viewport->Pos;
     drawList->AddLine({origin.x + screenStart.x, origin.y + screenStart.y},
         {origin.x + screenEnd.x, origin.y + screenEnd.y}, color, thickness);

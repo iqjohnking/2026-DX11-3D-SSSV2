@@ -31,6 +31,7 @@ std::optional<Vector3> EnemyRobotMeleeAIController::FindTargetPosition() const
 {
     const std::shared_ptr<CharacterBase> target = m_Target.lock();
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
+
     return target->GetTransform().GetPosition();
 }
 
@@ -38,11 +39,14 @@ bool EnemyRobotMeleeAIController::CanApproach(const Vector3& targetPosition, Sta
 {
     const EnemyRobotActionSettings* settings = m_Character.GetActionSettings().Find(moveState);
     if (!settings || settings->MaxSpeed <= 0.0f) return false;
+
     Vector3 toward = targetPosition - m_Character.GetTransform().GetPosition();
     toward.y = 0.0f;
     const float distance = toward.Length();
     if (distance <= 1.0e-6f || distance > settings->DetectionRange) return false;
+
     // 後退は停止距離の内側でも続ける。
     if (moveState == State::WalkBack) return true;
+
     return distance > settings->StopDistance + EnemyRobotActionController::kStopDistanceTolerance;
 }

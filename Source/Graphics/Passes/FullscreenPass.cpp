@@ -15,8 +15,10 @@ namespace
     HRESULT ReadShader(const char* relativePath, Microsoft::WRL::ComPtr<ID3DBlob>& code)
     {
         if (!relativePath) return E_INVALIDARG;
+
         std::string path, error;
         if (!ResourceManager::ResolvePath(relativePath, path, error)) return E_FAIL;
+
         const std::filesystem::path shaderPath(std::u8string(path.begin(), path.end()));
         return D3DReadFileToBlob(shaderPath.c_str(), code.GetAddressOf());
     }
@@ -27,17 +29,23 @@ HRESULT FullscreenPass::Initialize(Renderer& renderer, const char* pixelShaderPa
     Shutdown();
     ID3D11Device* device = renderer.GetDevice();
     if (!device) return E_UNEXPECTED;
+
     if (parameterBytes % 16 != 0 || parameterBytes > D3D11_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16) return E_INVALIDARG;
+
     Microsoft::WRL::ComPtr<ID3DBlob> code;
     HRESULT result = ReadShader("shader/FullscreenVS.cso", code);
     if (FAILED(result)) return result;
+
     result = device->CreateVertexShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, m_VertexShader.GetAddressOf());
     if (FAILED(result)) return result;
+
     code.Reset();
     result = ReadShader(pixelShaderPath, code);
     if (FAILED(result)) return result;
+
     result = device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, m_PixelShader.GetAddressOf());
     if (FAILED(result)) return result;
+
     if (parameterBytes != 0)
     {
         D3D11_BUFFER_DESC desc{};
@@ -67,7 +75,9 @@ HRESULT FullscreenPass::Execute(Renderer& renderer, ID3D11ShaderResourceView* in
 {
     ID3D11DeviceContext* context = renderer.GetContext();
     if (!context || !input || !output || width == 0 || height == 0) return E_INVALIDARG;
+
     if (!m_VertexShader || !m_PixelShader || !m_Sampler || (m_Parameters && !parameters)) return E_UNEXPECTED;
+
     if (m_Parameters)
     {
         context->UpdateSubresource(m_Parameters.Get(), 0, nullptr, parameters, 0, 0);

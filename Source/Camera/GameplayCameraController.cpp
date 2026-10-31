@@ -65,9 +65,11 @@ bool GameplayCameraController::IsValidAreaCameraSettings(const AreaCameraSetting
 bool GameplayCameraController::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
 {
     if (!IsValidAreaCameraSettings(settings)) return false;
+
     // Arm の検証も終えてから、Controller と実際の Arm をまとめて更新する。
     CameraArm nextArm = m_Arm;
     if (!nextArm.SetSettings(settings.Arm) || !SetSettings(settings.Controller)) return false;
+
     m_Arm = nextArm;
     m_AreaSettings = settings;
     m_LookAheadOffset = Vector3::Zero;
@@ -94,6 +96,7 @@ GameplayCameraController::GameplayCameraController(
 bool GameplayCameraController::SetSettings(const GameplayCameraControllerSettings& settings)
 {
     if (!IsValidControllerSettings(settings)) return false;
+
     m_Settings = settings;
     m_Pitch = std::clamp(
         m_Pitch,
@@ -105,6 +108,7 @@ bool GameplayCameraController::SetSettings(const GameplayCameraControllerSetting
 bool GameplayCameraController::SetAngles(float yawDegrees, float pitchDegrees)
 {
     if (!std::isfinite(yawDegrees) || !std::isfinite(pitchDegrees)) return false;
+
     m_Yaw = std::remainder(DirectX::XMConvertToRadians(yawDegrees), DirectX::XM_2PI);
     m_Pitch = DirectX::XMConvertToRadians(std::clamp(
         pitchDegrees,
@@ -137,11 +141,14 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
 void GameplayCameraController::Update(Camera& camera, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+
     const std::shared_ptr<PlayableCharacterBase> player = m_Target.lock();
     // 生存していても、追加待ちや世界から外れた対象には追従しない。
     if (!player || !player->IsActive() || m_Objects.FindObject(player->GetId()) != player.get()) return;
+
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     if (!input) return;
+
     const bool canLockCamera = player->GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D &&
         m_AreaSettings.Mode == AreaCameraMode::Orbit && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit;
     if (!canLockCamera)

@@ -6,10 +6,11 @@
 bool LucianActionController::BeginAttackA()
 {
     if (!BeginActionAnimation(ActionState::AttackA)) return false;
+
     InitializeActionState(ActionState::AttackA);
-    m_CanDashStartRun = false;
-    m_IsRunning = false;
-    ResetActionTiming();
+    m_CanContinueDashAsRun = false;
+    m_HasRunIntent = false;
+    ResetForActionStart();
     // 入力方向へは振り向かず、開始時の正面を使う。
     EnterSwordAttack(DirectX::SimpleMath::Vector3::Zero);
     BeginActionEvents(true);
@@ -29,29 +30,31 @@ void LucianActionController::UpdateAttackA(const Input& input)
         }
         return;
     }
-    const bool isFinished = GetActionElapsedSeconds() >= GetActionDurationSeconds();
-    const bool isMoveCancel = !IsMovementLocked() && IsDirectionPresent(input.Direction);
+    const bool isFinished = GetCurrentPhaseElapsedSeconds() >= GetCurrentPhaseDurationSeconds();
+    const bool isMoveCancel = !IsMovementLocked() && HasDirection(input.Direction);
     if (isFinished || isMoveCancel)
     {
         FinishAction();
     }
 }
 
-// 揮刀後の収刀表示を準備する。
-void LucianActionController::PreviewAttackA(AnimationPreview& preview)
+// 揮刀後の収刀アニメーションを予告する。
+void LucianActionController::SelectAttackARecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget)
 {
-    if (!IsInRecovery())
+    if (IsInRecovery()) return;
+
+    earlyTransitionTarget.Animation.reset();
+    const LucianActionSettings* settings = GetCurrentActionSettings();
+    if (!settings) return;
+
+    const LucianActionPhaseSettings* recoveryPhase = settings->FindPhase(ActionPhase::Recovery);
+    if (!recoveryPhase) return;
+
+    const LucianAnimationState recoveryAnimation = recoveryPhase->Animation;
+    earlyTransitionTarget.Animation = recoveryAnimation;
+    earlyTransitionTarget.PhaseSettings = recoveryPhase;
+    if (recoveryAnimation != m_Character.m_AnimationController.GetAnimationState())
     {
-        preview.Animation.reset();
-        const LucianActionSettings* settings = GetCurrentActionSettings();
-        if (const LucianActionPhaseSettings* recovery = settings ? settings->FindPhase(ActionPhase::Recovery) : nullptr)
-        {
-            preview.Animation = recovery->Animation;
-            preview.Phase = recovery;
-            if (*preview.Animation != m_Character.m_Animation.GetState())
-            {
-                m_Character.m_Playbacks[static_cast<std::size_t>(*preview.Animation)] = recovery->Playback;
-            }
-        }
+        m_Character.m_Playbacks[static_cast<std::size_t>(recoveryAnimation)] = recoveryPhase->Playback;
     }
 }

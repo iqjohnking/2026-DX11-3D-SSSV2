@@ -230,12 +230,14 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
     error.clear();
     std::string path;
     if (!ResolvePath(modelPath, path, error)) return nullptr;
+
     if (const std::unordered_map<std::string, std::shared_ptr<const SkinnedModel>>::iterator found = m_SkinnedModels.find(path); found != m_SkinnedModels.end())
     {
         return found->second;
     }
     std::optional<SkinnedModelData> data = AnimationLoader::LoadModel(path, error);
     if (!data) return nullptr;
+
     std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());
     for (std::size_t i = 0; i < data->Materials.size(); ++i)
     {
@@ -253,6 +255,7 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
     }
     std::shared_ptr<SkinnedModel> model = std::make_shared<SkinnedModel>();
     if (!model->Create(*data, textures, error)) return nullptr;
+
     for (const std::string& warning : model->GetWarnings())
         OutputDebugStringA((warning + "\n").c_str());
     m_SkinnedModels.emplace(path, model);
@@ -279,8 +282,10 @@ std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(
     }
     std::shared_ptr<const SkinnedModel> model = LoadSkinnedModel(modelFile, error);
     if (!model) return nullptr;
+
     std::optional<AnimationClip> data = AnimationLoader::LoadClip(animationFile, model->GetSkeleton(), error, animationName);
     if (!data) return nullptr;
+
     std::shared_ptr<const AnimationClip> clip = std::make_shared<const AnimationClip>(std::move(*data));
     m_AnimationClips.emplace(key, clip);
     return clip;

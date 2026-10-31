@@ -53,15 +53,15 @@ namespace
         }
         AnimationTransitionSettings settings;
         JsonData::ReadEnum(object, "startMode", settings.StartMode, {{"Immediate", AnimationTransitionStartMode::Immediate},
-            {"EarlyExitTime", AnimationTransitionStartMode::EarlyExitTime}}, context);
-        JsonData::Read(object, "exitClipRatio", settings.ExitTimeStart, context);
+            {"EarlyExitTime", AnimationTransitionStartMode::EarlyExit}}, context);
+        JsonData::Read(object, "exitClipRatio", settings.ExitClipRatio, context);
         JsonData::Read(object, "blendSeconds", settings.BlendSeconds, context);
         JsonData::ReadEnum(object, "curve", settings.Curve, {{"Linear", Animator::BlendCurve::Linear},
             {"SmoothStep", Animator::BlendCurve::SmoothStep}}, context);
         JsonData::Read(object, "preserveCurrentPose", settings.IsCurrentPosePreserved, context);
         if (isPair)
         {
-            JsonData::Read(object, "targetStartClipRatio", settings.TargetStartNormalizedTime, context);
+            JsonData::Read(object, "targetStartClipRatio", settings.TargetStartClipRatio, context);
         }
         if (!LucianAnimationTransitions::IsValid(settings))
         {
@@ -84,8 +84,8 @@ namespace
     // 開始時機 → 混合方法の順に書く。組み合わせではこの前に from／to、後に目標の開始位置を置く。
     void WriteSettings(nlohmann::ordered_json& object, const AnimationTransitionSettings& settings)
     {
-        object["startMode"] = (settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) ? "EarlyExitTime" : "Immediate";
-        object["exitClipRatio"] = JsonData::Number(settings.ExitTimeStart);
+        object["startMode"] = (settings.StartMode == AnimationTransitionStartMode::EarlyExit) ? "EarlyExitTime" : "Immediate";
+        object["exitClipRatio"] = JsonData::Number(settings.ExitClipRatio);
         object["blendSeconds"] = JsonData::Number(settings.BlendSeconds);
         object["curve"] = (settings.Curve == Animator::BlendCurve::SmoothStep) ? "SmoothStep" : "Linear";
         object["preserveCurrentPose"] = settings.IsCurrentPosePreserved;
@@ -95,38 +95,39 @@ namespace
 
 bool LucianAnimationTransitions::IsValid(const AnimationTransitionSettings& settings)
 {
-    return MathUtil::IsInUnitRange(settings.ExitTimeStart) && MathUtil::IsInUnitRange(settings.TargetStartNormalizedTime) &&
+    return MathUtil::IsInUnitRange(settings.ExitClipRatio) && MathUtil::IsInUnitRange(settings.TargetStartClipRatio) &&
         std::isfinite(settings.BlendSeconds) && settings.BlendSeconds >= 0.0f &&
-        (settings.StartMode == AnimationTransitionStartMode::Immediate || settings.StartMode == AnimationTransitionStartMode::EarlyExitTime) &&
+        (settings.StartMode == AnimationTransitionStartMode::Immediate || settings.StartMode == AnimationTransitionStartMode::EarlyExit) &&
         (settings.Curve == Animator::BlendCurve::Linear || settings.Curve == Animator::BlendCurve::SmoothStep);
 }
 
-const char* LucianAnimationTransitions::GetStateName(State state)
+const char* LucianAnimationTransitions::GetAnimationStateName(State animationState)
 {
-    const std::size_t index = static_cast<std::size_t>(state);
+    const std::size_t index = static_cast<std::size_t>(animationState);
     return (index < std::size(kAnimations)) ? kAnimations[index].Name : "Unknown";
 }
 
-std::optional<AnimationTransitionSettings> LucianAnimationTransitions::Find(State from, State to) const
+std::optional<AnimationTransitionSettings> LucianAnimationTransitions::Find(State fromAnimation, State toAnimation) const
 {
-    const std::map<std::pair<State, State>, AnimationTransitionSettings>::const_iterator found = m_Overrides.find({from, to});
+    const std::map<std::pair<State, State>, AnimationTransitionSettings>::const_iterator found = m_Overrides.find({fromAnimation, toAnimation});
     return (found == m_Overrides.end()) ? std::nullopt : std::optional(found->second);
 }
 
-bool LucianAnimationTransitions::Set(State from, State to, const AnimationTransitionSettings& settings)
+bool LucianAnimationTransitions::Set(State fromAnimation, State toAnimation, const AnimationTransitionSettings& settings)
 {
-    if (static_cast<std::size_t>(from) >= std::size(kAnimations) ||
-        static_cast<std::size_t>(to) >= std::size(kAnimations) || from == to || !IsValid(settings)) return false;
-    m_Overrides[{from, to}] = settings;
+    if (static_cast<std::size_t>(fromAnimation) >= std::size(kAnimations) ||
+        static_cast<std::size_t>(toAnimation) >= std::size(kAnimations) || fromAnimation == toAnimation || !IsValid(settings)) return false;
+    m_Overrides[{fromAnimation, toAnimation}] = settings;
     return true;
 }
 
 bool LucianAnimationTransitions::SetDefaults(const AnimationTransitionSettings& settings)
 {
     if (!IsValid(settings)) return false;
+
     m_Defaults = settings;
     // 既定の目標開始位置は動作側の再生範囲に従うため保持しない。
-    m_Defaults.TargetStartNormalizedTime = 0.0f;
+    m_Defaults.TargetStartClipRatio = 0.0f;
     return true;
 }
 
@@ -151,17 +152,17 @@ bool LucianAnimationTransitions::Load(const std::string& assetPath, std::string&
             const nlohmann::json& entry = transitions[index];
             const std::string entryContext = context + ".transitions[" + std::to_string(index) + "]";
             const AnimationTransitionSettings settings = ReadSettings(entry, true, entryContext);
-            const State from = ReadState(entry, "from", entryContext);
-            const State to = ReadState(entry, "to", entryContext);
-            if (from == to)
+            const State fromAnimation = ReadState(entry, "from", entryContext);
+            const State toAnimation = ReadState(entry, "to", entryContext);
+            if (fromAnimation == toAnimation)
             {
                 JsonData::Fail(entryContext, "from and to must be different states.");
             }
-            if (candidate.Find(from, to))
+            if (candidate.Find(fromAnimation, toAnimation))
             {
                 JsonData::Fail(entryContext, "duplicate transition pair.");
             }
-            candidate.m_Overrides[{from, to}] = settings;
+            candidate.m_Overrides[{fromAnimation, toAnimation}] = settings;
         }
         // 全項目が正しい場合だけ反映し、失敗時は設定と原本を保持する。
         *this = std::move(candidate);
@@ -183,10 +184,10 @@ bool LucianAnimationTransitions::Save(const std::string& assetPath, std::string&
         for (const auto& [pair, settings] : m_Overrides)
         {
             nlohmann::ordered_json entry;
-            entry["from"] = GetStateName(pair.first);
-            entry["to"] = GetStateName(pair.second);
+            entry["from"] = GetAnimationStateName(pair.first);
+            entry["to"] = GetAnimationStateName(pair.second);
             WriteSettings(entry, settings);
-            entry["targetStartClipRatio"] = JsonData::Number(settings.TargetStartNormalizedTime);
+            entry["targetStartClipRatio"] = JsonData::Number(settings.TargetStartClipRatio);
             transitions.push_back(std::move(entry));
         }
         nlohmann::ordered_json document;

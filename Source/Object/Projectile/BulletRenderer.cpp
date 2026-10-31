@@ -102,6 +102,7 @@ bool BulletRenderer::Initialize(const std::vector<BulletStyleSettings>& styles, 
     std::shared_ptr<const Shader> shader = resources->LoadShader(
         "shader/BulletOrbVS.cso", "shader/BulletOrbPS.cso", error);
     if (!shader) return false;
+
     Shutdown();
     m_StyleBuffer = std::move(styleBuffer);
     m_Shader = std::move(shader);
@@ -126,6 +127,7 @@ void BulletRenderer::Shutdown()
 bool BulletRenderer::EnsureCapacity(std::size_t count)
 {
     if (count <= m_Capacity && m_InstanceBuffer) return true;
+
     std::size_t capacity = std::max(m_Capacity, kInitialCapacity);
     while (capacity < count) capacity *= 2;
     ID3D11Device* device = nullptr;
@@ -134,6 +136,7 @@ bool BulletRenderer::EnsureCapacity(std::size_t count)
         device = renderer->GetDevice();
     }
     if (!device) return false;
+
     D3D11_BUFFER_DESC desc{};
     desc.ByteWidth = static_cast<UINT>(capacity * sizeof(BulletInstanceData));
     desc.Usage = D3D11_USAGE_DYNAMIC;
@@ -143,12 +146,14 @@ bool BulletRenderer::EnsureCapacity(std::size_t count)
     desc.StructureByteStride = sizeof(BulletInstanceData);
     Microsoft::WRL::ComPtr<ID3D11Buffer> buffer;
     if (FAILED(device->CreateBuffer(&desc, nullptr, buffer.GetAddressOf()))) return false;
+
     D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc{};
     viewDesc.Format = DXGI_FORMAT_UNKNOWN;
     viewDesc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
     viewDesc.Buffer.NumElements = static_cast<UINT>(capacity);
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
     if (FAILED(device->CreateShaderResourceView(buffer.Get(), &viewDesc, view.GetAddressOf()))) return false;
+
     m_InstanceBuffer = std::move(buffer);
     m_InstanceView = std::move(view);
     m_Capacity = capacity;
@@ -159,12 +164,16 @@ bool BulletRenderer::EnsureCapacity(std::size_t count)
 void BulletRenderer::Draw(std::span<const BulletInstanceData> instances, BulletBlendMode blendMode)
 {
     if (instances.empty() || !m_Shader || !m_StyleBuffer) return;
+
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !EnsureCapacity(instances.size())) return;
+
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (FAILED(context->Map(m_InstanceBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+
     std::memcpy(mapped.pData, instances.data(), instances.size_bytes());
     context->Unmap(m_InstanceBuffer.Get(), 0);
 

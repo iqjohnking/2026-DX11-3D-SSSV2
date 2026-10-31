@@ -22,9 +22,11 @@ GameplayStage::GameplayStage(SceneDefinition definition, std::string sourcePath)
 bool GameplayStage::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     if (cancelled.load()) return false;
+
     if (m_IsFileLoadPending)
     {
         if (!SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
+
         m_IsFileLoadPending = false;
     }
     return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error);
@@ -33,12 +35,15 @@ bool GameplayStage::PreloadResources(const std::atomic_bool& cancelled, std::str
 const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& error)
 {
     if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return nullptr;
+
     m_AreaController.Reset();
     m_DefinitionApplier = &game.GetSceneDefinitionApplier();
     if (!m_DefinitionApplier->CreateObjects(game, m_Definition, error)) return nullptr;
+
     const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier->GetPlayer();
     m_Player = player;
     if (!m_FlowController.Initialize(player, error)) return nullptr;
+
     m_Definition = {};
 
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
@@ -86,7 +91,9 @@ const StageAreaDefinition* GameplayStage::GetCurrentArea() const
 const AreaLightingSettings* GameplayStage::Update(Game& game)
 {
     if (!IsGameplayActive() || !m_DefinitionApplier) return nullptr;
+
     if (m_FlowController.ProcessConditions(*m_DefinitionApplier)) return nullptr;
+
     const AreaLightingSettings* lighting = nullptr;
 #if defined(_DEBUG)
     if (m_AppliedSettingsRevision != m_DefinitionApplier->GetSettingsRevision())

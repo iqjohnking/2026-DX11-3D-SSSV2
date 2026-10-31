@@ -18,6 +18,7 @@ void ProjectileBase::Launch(const Vector3& velocity, float lifetimeSeconds)
 void ProjectileBase::Update(float deltaTime)
 {
     if (IsDestroyRequested() || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
+
     Transform& transform = GetTransform();
     Segment trace;
     trace.StartPoint = transform.GetPosition();
@@ -32,6 +33,7 @@ void ProjectileBase::Update(float deltaTime)
     transform.SetPosition(Vector3::Lerp(trace.StartPoint, trace.EndPoint, isHitStage ? hitT : 1.0f));
     m_RemainingSeconds -= deltaTime;
     if (!isHitStage && m_RemainingSeconds > 0.0f) return;
+
     if (const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance())
     {
         objects->Remove(*this);

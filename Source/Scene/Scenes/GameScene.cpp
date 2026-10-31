@@ -16,8 +16,10 @@ GameScene::GameScene(SceneDefinition definition, std::string sourcePath)
 bool GameScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !m_UIManager.Initialize(error)) return false;
+
     const AreaLightingSettings* lighting = m_Stage.Initialize(game, error);
     if (!lighting) return false;
+
     ApplyAreaLightingSettings(*lighting);
     return true;
 }
@@ -40,6 +42,7 @@ void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
 {
     (void)game;
     if (!m_Stage.UpdatePresentation(realDeltaTime)) return;
+
     if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
     {
         scenes->ChangeScene(SceneName::RESULT);
@@ -52,6 +55,7 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     // 衝突・死亡・削除まで反映した現在のプレイヤーから、表示用の値だけを取得する。
     const std::shared_ptr<PlayableCharacterBase> player = m_Stage.GetPlayer();
     if (!player || !player->IsActive()) return;
+
     const StageFlowController& flow = m_Stage.GetFlowController();
     GameUIState state;
     state.IsVictoryVisible = flow.IsVictoryActive();

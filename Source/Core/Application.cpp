@@ -351,8 +351,10 @@ LRESULT CALLBACK Application::WindowProcedure(HWND window, UINT message, WPARAM 
     {
         const CREATESTRUCTW* creation = reinterpret_cast<CREATESTRUCTW*>(lParam);
         if (!creation) return FALSE;
+
         app = static_cast<Application*>(creation->lpCreateParams);
         if (!app) return FALSE;
+
         app->m_Window = window;
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(app));
     }
@@ -366,10 +368,13 @@ void Application::UpdateMouseCapture(bool isEnabled)
     {
         RECT client{};
         if (!GetClientRect(m_Window, &client)) return;
+
         POINT corners[2]{{client.left, client.top}, {client.right, client.bottom}};
         if (!ClientToScreen(m_Window, &corners[0]) || !ClientToScreen(m_Window, &corners[1])) return;
+
         const RECT screen{corners[0].x, corners[0].y, corners[1].x, corners[1].y};
         if (!ClipCursor(&screen)) return;
+
         SetCursor(nullptr);
         m_IsMouseCaptured = true;
     }

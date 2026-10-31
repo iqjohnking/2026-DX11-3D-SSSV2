@@ -98,6 +98,7 @@ bool SpriteBase::SetUV(const Vector2& position, const Vector2& size)
 bool SpriteBase::SetFramePaddingPixels(int pixels)
 {
     if (pixels < 0) return false;
+
     m_FramePaddingPixels = pixels;
     return true;
 }
@@ -140,6 +141,7 @@ void SpriteBase::DrawQuad(const Matrix& world)
     }
     std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context)
     {
@@ -154,6 +156,7 @@ void SpriteBase::DrawQuad(const Matrix& world)
     const Vector2 uvPosition = m_UvPosition + m_UvSize * framePosition + padding;
     const Vector2 uvSize = frameUvSize - padding * 2.0f;
     if (uvSize.x <= 0.0f || uvSize.y <= 0.0f) return;
+
     constexpr Vector2 corners[] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}};
     for (size_t i = 0; i < m_Vertices.size(); ++i)
     {

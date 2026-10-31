@@ -6,10 +6,11 @@
 bool LucianActionController::BeginAttackC(const DirectX::SimpleMath::Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::AttackC)) return false;
+
     InitializeActionState(ActionState::AttackC);
-    m_CanDashStartRun = false;
-    m_IsRunning = false;
-    ResetActionTiming();
+    m_CanContinueDashAsRun = false;
+    m_HasRunIntent = false;
+    ResetForActionStart();
     EnterSwordAttack(direction);
     BeginActionEvents(true);
     return true;
@@ -19,7 +20,7 @@ bool LucianActionController::BeginAttackC(const DirectX::SimpleMath::Vector3& di
 // 設定時間とクリップ時間の短い方で通常状態へ戻る。
 void LucianActionController::UpdateAttackC()
 {
-    if (GetActionElapsedSeconds() >= GetActionDurationSeconds())
+    if (GetCurrentPhaseElapsedSeconds() >= GetCurrentPhaseDurationSeconds())
     {
         FinishAction();
     }

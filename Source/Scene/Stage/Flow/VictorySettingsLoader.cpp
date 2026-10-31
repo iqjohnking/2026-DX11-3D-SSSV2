@@ -39,6 +39,7 @@ bool VictorySettingsLoader::Load(VictorySettings& outSettings, std::string& erro
         }
         std::vector<SoundDefinition> sounds;
         if (!SoundDefinitionsLoader::Load(sounds, error)) return false;
+
         const std::vector<SoundDefinition>::iterator sound = std::find_if(sounds.begin(), sounds.end(), [&](const SoundDefinition& value) { return value.Name == settings.Sound; });
         if (sound == sounds.end() || sound->Settings.IsLooping || sound->Settings.Category != SoundCategory::SE)
         {

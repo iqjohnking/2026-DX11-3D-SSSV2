@@ -29,8 +29,10 @@ HRESULT BloomPass::Initialize(Renderer& renderer)
     Shutdown();
     HRESULT result = m_Extract.Initialize(renderer, "shader/BloomExtractPS.cso", sizeof(BloomBufferData));
     if (FAILED(result)) return result;
+
     result = m_Blur.Initialize(renderer, "shader/BloomBlurPS.cso", sizeof(BloomBufferData));
     if (FAILED(result)) return result;
+
     return m_Composite.Initialize(renderer, "shader/BloomCompositePS.cso", sizeof(BloomBufferData));
 }
 
@@ -56,22 +58,27 @@ HRESULT BloomPass::Execute(Renderer& renderer, ID3D11ShaderResourceView* input,
     ID3D11RenderTargetView* output, UINT width, UINT height)
 {
     if (!input || !output || width == 0 || height == 0) return E_INVALIDARG;
+
     const UINT blurWidth = std::max(1u, width / 2u);
     const UINT blurHeight = std::max(1u, height / 2u);
     HRESULT result = m_BlurA.EnsureSize(renderer.GetDevice(), blurWidth, blurHeight);
     if (FAILED(result)) return result;
+
     result = m_BlurB.EnsureSize(renderer.GetDevice(), blurWidth, blurHeight);
     if (FAILED(result)) return result;
+
     BloomBufferData data{{1.0f / static_cast<float>(blurWidth), 1.0f / static_cast<float>(blurHeight)}, {}, m_Settings.Threshold,
         m_Settings.IsEnabled ? m_Settings.Intensity : 0.0f, m_Settings.IsMaxChannelExtractionEnabled ? 1.0f : 0.0f};
     result = m_Extract.Execute(renderer, input, m_BlurA.GetTarget(), blurWidth, blurHeight, &data);
     if (FAILED(result)) return result;
+
     for (int iteration = 0; iteration < m_Settings.BlurIterations; ++iteration)
     {
         data.Direction[0] = 1.0f;
         data.Direction[1] = 0.0f;
         result = m_Blur.Execute(renderer, m_BlurA.GetView(), m_BlurB.GetTarget(), blurWidth, blurHeight, &data);
         if (FAILED(result)) return result;
+
         data.Direction[0] = 0.0f;
         data.Direction[1] = 1.0f;
         result = m_Blur.Execute(renderer, m_BlurB.GetView(), m_BlurA.GetTarget(), blurWidth, blurHeight, &data);

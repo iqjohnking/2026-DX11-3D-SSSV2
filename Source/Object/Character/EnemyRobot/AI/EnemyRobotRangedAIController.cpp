@@ -68,6 +68,7 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
 void EnemyRobotRangedAIController::OnWaveFired()
 {
     if (m_WavesRemaining <= 0) return;
+
     if (m_Pattern.Aim == BulletPatternAim::LockAtStart)
     {
         m_IsDirectionLocked = true;
@@ -97,6 +98,7 @@ EnemyRobotRangedAIController::State EnemyRobotRangedAIController::SelectAction(c
         return (actions.Walk.MaxSpeed > 0.0f) ? State::Walk : State::Idle;
     }
     if (m_CooldownRemaining <= 0.0f && IsAimed(toward)) return State::Shoot;
+
     // 射程内で待機し、行動層がその場で標的へ向ける。
     return State::Idle;
 }
@@ -106,6 +108,7 @@ std::optional<Vector3> EnemyRobotRangedAIController::FindTargetPosition() const
 {
     const std::shared_ptr<CharacterBase> target = m_Target.lock();
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
+
     return target->GetTransform().GetPosition();
 }
 

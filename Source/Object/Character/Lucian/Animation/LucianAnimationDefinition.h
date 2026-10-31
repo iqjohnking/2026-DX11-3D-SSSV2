@@ -19,19 +19,19 @@ struct LucianPlaybackSettings
 
     // 素材の再生速度。Animation で終わる段階の長さは再生範囲÷速度になる。指定した秒数は速度に影響されない。
     float PlaybackSpeed = 1.0f;
-    // クリップ全体の 0～1。Hold で停止しても動作終了にはしない。
-    float StartNormalizedTime = 0.0f;
-    float HoldNormalizedTime = 1.0f;
+    // クリップ全体の 0～1。StopClipRatio で止まっても動作は終えない（JSON は startClipRatio／holdClipRatio）。
+    float StartClipRatio = 0.0f;
+    float StopClipRatio = 1.0f;
 };
 
 // 素材そのものの性質。どの動作が再生しても変わらない値だけを持つ。開始条件・移動・連段は動作側、
-// 混合時間などの転場は assets/animation_settings/lucian_animation_transitions.json に置く。
+// 混合時間などの遷移は assets/animation_settings/lucian_animation_transitions.json に置く。
 // 調整値は assets/animation_settings/lucian_animations.json の defaults と各状態の差分に置く。
 struct LucianAnimationDefinition
 {
     bool IsValid() const;
     // ループ素材は途中で止められないため、停止位置を指定する再生方法とは組み合わせられない。
-    bool IsCompatible(const LucianPlaybackSettings& playback) const { return !IsLooping || playback.HoldNormalizedTime >= 1.0f; }
+    bool IsCompatible(const LucianPlaybackSettings& playback) const { return !IsLooping || playback.StopClipRatio >= 1.0f; }
 
     std::string AnimationFile;
     bool IsLooping = false;
@@ -69,5 +69,5 @@ struct LucianAnimationDefinitionSet
     LucianAnimationDefinition AirFloat;
 
     // 定義のない状態は nullptr。呼び出し側で確認する。対応は LucianActionTable::kAnimations。
-    const LucianAnimationDefinition* Find(LucianAnimationState state) const;
+    const LucianAnimationDefinition* Find(LucianAnimationState animationState) const;
 };

@@ -87,6 +87,7 @@ std::optional<std::uint32_t> BulletManager::FindStyle(const std::string& name) c
     const std::vector<BulletStyleSettings>::const_iterator found = std::find_if(m_Styles.begin(), m_Styles.end(),
         [&name](const BulletStyleSettings& style) { return style.Name == name; });
     if (found == m_Styles.end()) return std::nullopt;
+
     return static_cast<std::uint32_t>(std::distance(m_Styles.begin(), found));
 }
 
@@ -116,8 +117,10 @@ Bullet* BulletManager::FindBullet(ColliderId id)
 void BulletManager::Update(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f || m_Bullets.empty()) return;
+
     const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
     if (!collision) return;
+
     for (Bullet& bullet : m_Bullets)
     {
         const float seconds = std::min(deltaTime, std::max(bullet.RemainingSeconds, 0.0f));
@@ -149,6 +152,7 @@ void BulletManager::Update(float deltaTime)
         {
             const CharacterBase* target = dynamic_cast<const CharacterBase*>(&object);
             if (!target || !target->IsAlive() || target->GetFaction() == CharacterBase::Faction::Neutral || target->GetFaction() == faction) return false;
+
             return shape.kind == ColliderKind::Hurt || (shape.kind == ColliderKind::Sensor &&
                 std::find(ignored.begin(), ignored.end(), object.GetId()) == ignored.end());
         };
@@ -156,6 +160,7 @@ void BulletManager::Update(float deltaTime)
         {
             Bullet* current = FindBullet(id);
             if (!current) return;
+
             if (event.OtherCollider.kind == ColliderKind::Sensor)
             {
                 if (std::find(current->JustEvadedTargets.begin(), current->JustEvadedTargets.end(), event.OtherObjectId) == current->JustEvadedTargets.end())
@@ -231,6 +236,7 @@ void BulletManager::CollectInstances(BulletBlendMode blendMode)
 void BulletManager::DrawOpaque()
 {
     if (m_Bullets.empty()) return;
+
     CollectInstances(BulletBlendMode::Opaque);
     m_Renderer.Draw(m_Instances, BulletBlendMode::Opaque);
 }
@@ -238,6 +244,7 @@ void BulletManager::DrawOpaque()
 void BulletManager::DrawTranslucent()
 {
     if (m_Bullets.empty()) return;
+
     // 加算は順序に依存しない。
     CollectInstances(BulletBlendMode::IsAdditive);
     m_Renderer.Draw(m_Instances, BulletBlendMode::IsAdditive);
@@ -245,6 +252,7 @@ void BulletManager::DrawTranslucent()
     CollectInstances(BulletBlendMode::Alpha);
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     const Vector3 camera = renderer->GetCameraPosition();
     std::sort(m_Instances.begin(), m_Instances.end(),
         [&camera](const BulletInstanceData& a, const BulletInstanceData& b)

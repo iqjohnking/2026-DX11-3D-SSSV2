@@ -86,12 +86,14 @@ ParticleManager::EmitterId ParticleManager::CreateEmitter(const std::vector<std:
     {
         std::shared_ptr<const Texture> texture = resources->LoadTexture(path, error, TextureSamplingMode::ColorSRGB);
         if (!texture) return kInvalidEmitter;
+
         emitter.Textures.push_back(std::move(texture));
     }
     if (!m_Billboard)
     {
         std::unique_ptr<SpriteBillboard> billboard = std::make_unique<SpriteBillboard>();
         if (!billboard->Initialize(emitter.Textures.front(), error, "shader/ParticlePS.cso")) return kInvalidEmitter;
+
         m_Billboard = std::move(billboard);
     }
     const EmitterId id = m_NextEmitter++;
@@ -186,6 +188,7 @@ void ParticleManager::Clear()
 void ParticleManager::Update(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+
     const float safeDeltaTime = deltaTime;
     for (auto& [emitterId, emitter] : m_Emitters)
     {
@@ -242,10 +245,13 @@ void ParticleManager::Update(float deltaTime)
 void ParticleManager::Draw()
 {
     if (!m_Billboard || m_Particles.empty()) return;
+
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context) return;
+
     // 深度は読み取り専用。呼び出し元の描画状態を保存して戻す。
     Microsoft::WRL::ComPtr<ID3D11BlendState> blend;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depth;

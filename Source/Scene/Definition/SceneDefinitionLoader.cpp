@@ -60,6 +60,7 @@ namespace
     Color ReadColor(const Json& object, const char* key, const Color& fallback)
     {
         if (!object.contains(key)) return fallback;
+
         const nlohmann::json& value = object.at(key);
         Require(value.is_array() && value.size() == 4, "Expected four linear color components.");
         Color color{Number(value[0]), Number(value[1]), Number(value[2]), Number(value[3])};
@@ -418,6 +419,7 @@ bool SceneDefinitionLoader::Load(const std::string& filePath, SceneDefinition& o
 {
     std::string resolved;
     if (!ResourceManager::ResolvePath(filePath, resolved, error)) return false;
+
     try
     {
         if (Decode(JsonFile::Load(std::filesystem::path(std::u8string(resolved.begin(), resolved.end()))), outDefinition, error))

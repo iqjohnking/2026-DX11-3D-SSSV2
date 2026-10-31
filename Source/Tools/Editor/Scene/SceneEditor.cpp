@@ -154,6 +154,7 @@ bool SceneEditor::Load(const std::string& path, std::string& error)
 {
     SceneDefinition next;
     if (!SceneDefinitionLoader::Load(path, next, error)) return false;
+
     m_Definition = std::move(next);
     m_SourcePath = path;
     m_HasDefinition = m_IsReloadPending = true;
@@ -171,6 +172,7 @@ bool SceneEditor::Save(const std::string& path, std::string& error)
         return false;
     }
     if (!SceneDefinitionWriter::Save(path, m_Definition, error)) return false;
+
     m_SourcePath = path;
     m_IsModified = false;
     return true;
@@ -186,6 +188,7 @@ bool SceneEditor::SaveStage(const std::string& path, std::string& message)
         return false;
     }
     if (!Save(path, message)) return false;
+
     message = "Saved stage: " + path;
     return true;
 }
@@ -197,6 +200,7 @@ bool SceneEditor::SetDefinition(const SceneDefinition& definition, bool isStageS
     {
         SceneDefinition checked;
         if (!SceneDefinitionLoader::Decode(nlohmann::json(SceneDefinitionWriter::Encode(definition)), checked, error)) return false;
+
         m_Definition = std::move(checked);
         m_IsModified = m_IsApplyPending = true;
         m_IsStageSettingsPending |= isStageSettingsChanged;
@@ -268,6 +272,7 @@ bool SceneEditor::AddObject(SceneObjectType type, std::string& error)
     }
     next.Objects.push_back(object);
     if (!SetDefinition(next, false, error)) return false;
+
     Select(EditorSelection::Kind::Object, object.Id);
     return true;
 }
@@ -286,6 +291,7 @@ bool SceneEditor::DuplicateObject(const std::string& id, std::string& error)
     copy.InitialTransform.SetPosition(copy.InitialTransform.GetPosition() + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f));
     next.Objects.push_back(copy);
     if (!SetDefinition(next, false, error)) return false;
+
     Select(EditorSelection::Kind::Object, copy.Id);
     return true;
 }
@@ -304,6 +310,7 @@ bool SceneEditor::RemoveObject(const std::string& id, std::string& error)
         return false;
     }
     if (!SetDefinition(next, false, error)) return false;
+
     Select(EditorSelection::Kind::Stage);
     return true;
 }
@@ -311,6 +318,7 @@ bool SceneEditor::RemoveObject(const std::string& id, std::string& error)
 void SceneEditor::AddArea()
 {
     if (!m_HasDefinition) return;
+
     SceneDefinition next = m_Definition;
     StageAreaDefinition area;
     area.Id = MakeAreaId();
@@ -336,6 +344,7 @@ bool SceneEditor::DuplicateArea(const std::string& id, std::string& error)
     copy.Id = MakeAreaId();
     next.StageAreas.push_back(copy);
     if (!SetDefinition(next, true, error)) return false;
+
     Select(EditorSelection::Kind::Area, copy.Id);
     return true;
 }
@@ -349,6 +358,7 @@ bool SceneEditor::RemoveArea(const std::string& id, std::string& error)
         return false;
     }
     if (!SetDefinition(next, true, error)) return false;
+
     Select(EditorSelection::Kind::Stage);
     return true;
 }
@@ -368,6 +378,7 @@ void SceneEditor::SetAnimationSettings(const LucianAnimationTransitions& setting
 bool SceneEditor::SaveAnimationSettings(std::string& error)
 {
     if (!m_AnimationSettings.Save(LucianAnimationTransitions::kDefaultPath, error)) return false;
+
     m_IsAnimationModified = false;
     return true;
 }
@@ -377,6 +388,7 @@ bool SceneEditor::ReloadAnimationSettings(std::string& error)
 {
     LucianAnimationTransitions settings;
     if (!settings.Load(LucianAnimationTransitions::kDefaultPath, error)) return false;
+
     m_AnimationSettings = settings;
     m_IsAnimationModified = false;
     m_IsSharedPending = true;
@@ -386,6 +398,7 @@ bool SceneEditor::ReloadAnimationSettings(std::string& error)
 bool SceneEditor::SaveLucianSettings(std::string& message)
 {
     if (!RenderingSettingsLoader::SaveLucianSettings(m_LucianSettings, message)) return false;
+
     m_IsLucianModified = false;
     return true;
 }
@@ -395,6 +408,7 @@ bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const P
     std::string& message)
 {
     if (!RenderingSettingsLoader::Save(shadowPass, postProcess, message)) return false;
+
     m_IsRenderingModified = false;
     return true;
 }
@@ -402,6 +416,7 @@ bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const P
 bool SceneEditor::ReloadRenderingSettings(Game& game, std::string& message)
 {
     if (!game.ReloadRenderingSettings(message)) return false;
+
     m_IsRenderingModified = false;
     return true;
 }
@@ -415,6 +430,7 @@ void SceneEditor::SetOutlineSettings(const ObjectOutlineSettings& settings)
 bool SceneEditor::SaveOutlineSettings(std::string& message)
 {
     if (!RenderingSettingsLoader::SaveOutlineSettings(m_OutlineSettings, message)) return false;
+
     m_IsOutlineModified = false;
     return true;
 }
@@ -424,6 +440,7 @@ bool SceneEditor::ReloadOutlineSettings(std::string& message)
 {
     ObjectOutlineSettings settings;
     if (!RenderingSettingsLoader::LoadOutlineSettings(settings, message)) return false;
+
     m_OutlineSettings = settings;
     m_IsOutlineModified = false;
     m_IsSharedPending = true;
@@ -434,6 +451,7 @@ bool SceneEditor::ReloadLucianSettings(std::string& error)
 {
     LucianRenderingSettings settings;
     if (!RenderingSettingsLoader::LoadLucianSettings(settings, error)) return false;
+
     m_LucianSettings = settings;
     m_IsSharedPending = true;
     m_IsLucianModified = false;

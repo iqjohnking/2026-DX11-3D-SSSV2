@@ -18,6 +18,7 @@ bool LockOnUI::Initialize(const LockOnUISettings& settings, std::string& error)
         return false;
     }
     if (!m_Frame.Initialize(texture, error)) return false;
+
     if (!m_Frame.SetPivot({0.0f, 0.0f}) || !m_Frame.SetColor(ColorSpace::SrgbToLinear(settings.Color)))
     {
         error = "Invalid lock-on UI appearance.";
@@ -30,6 +31,7 @@ bool LockOnUI::Initialize(const LockOnUISettings& settings, std::string& error)
 void LockOnUI::DrawEdge(float left, float top, float width, float height)
 {
     if (!m_Frame.SetSize({width, height})) return;
+
     m_Frame.GetTransform().SetPosition({left, top, 0.0f});
     m_Frame.Draw();
 }
@@ -39,6 +41,7 @@ void LockOnUI::Draw(Renderer& renderer, const Camera& camera, const DirectX::Sim
     // Renderer は既に 2D 投影へ切り替わっているため、描画中の Camera から変換する。
     const std::optional<DirectX::SimpleMath::Vector2> screen = camera.ProjectToScreen(position, static_cast<float>(renderer.GetWidth()), static_cast<float>(renderer.GetHeight()));
     if (!screen) return;
+
     const float size = m_Settings.Size * scale;
     const float thickness = m_Settings.Thickness * scale;
     const float left = screen->x - size * 0.5f;

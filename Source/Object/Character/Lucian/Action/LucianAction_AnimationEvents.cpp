@@ -16,7 +16,8 @@ LucianActionController::~LucianActionController()
 // 動作開始時に確定した長さで、現在の段階を起点とする秒数へ変換する。
 std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianActionEventDefinition& event) const
 {
-    if (event.TimeBasis == LucianEventTime::ClipRatio || (event.Phase && *event.Phase != m_Phase)) return std::nullopt;
+    if (event.TimeBasis == LucianEventTime::ClipRatio || (event.Phase && *event.Phase != m_ActionPhase)) return std::nullopt;
+
     if (event.TimeBasis == LucianEventTime::PhaseSeconds)
     {
         return event.Time;
@@ -27,7 +28,7 @@ std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianAc
     bool isFound = false;
     for (const auto& [phase, seconds] : m_EventPhaseDurations)
     {
-        if (phase == m_Phase)
+        if (phase == m_ActionPhase)
         {
             duration = seconds;
             isFound = true;
@@ -39,12 +40,14 @@ std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianAc
         total += seconds;
     }
     if (!isFound) return std::nullopt;
+
     if (event.TimeBasis == LucianEventTime::PhaseRatio)
     {
         return event.Time * duration;
     }
     const float seconds = event.Time * total - start;
     if (seconds < 0.0f || seconds > duration + 1.0e-6f) return std::nullopt;
+
     return std::min(seconds, duration);
 }
 
@@ -52,22 +55,22 @@ std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianAc
 void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& event)
 {
     const std::string& name = event.Name;
-    m_TriggeredEvents.push_back({m_State, m_Phase, name});
+    m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, name});
     if (name == "HitboxOff")
     {
         m_Character.m_Sword.EndAttackHitboxWindow();
     }
     else if (name == "HitboxOn")
     {
-        if (const LucianActionSettings* settings = GetCurrentAttackSettings(); settings && m_Phase != LucianPhase::Landing &&
-            (m_Character.GetMovement().IsGrounded() || IsAirAction(m_State)))
+        if (const LucianActionSettings* settings = GetAttackPhaseActionSettings(); settings && m_ActionPhase != LucianPhase::Landing &&
+            (m_Character.GetMovement().IsGrounded() || IsAirAction(m_ActionState)))
         {
             m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxRadius);
         }
     }
     else if (name.starts_with("Effect:"))
     {
-        m_StartedEffects.push_back({name.substr(7), event.Offset, m_EventActionSerial, event.Phase ? m_PhaseSerial : 0});
+        m_StartedEffects.push_back({name.substr(7), event.Offset, m_ActionEventSerial, event.Phase ? m_PhaseSerial : 0});
     }
     else if (name.starts_with("Sound:"))
     {
@@ -98,17 +101,17 @@ void LucianActionController::StopEventSounds(bool isWholeAction)
 void LucianActionController::EndActionEvents()
 {
     StopEventSounds(true);
-    ++m_EventActionSerial;
-    m_IsEventActionActive = false;
+    ++m_ActionEventSerial;
+    m_IsActionEventActive = false;
     m_EventDefinitions.clear();
     m_EventFired.clear();
     m_EventPhaseDurations.clear();
 }
 
-void LucianActionController::BeginActionEvents(bool isFirstPhase)
+void LucianActionController::BeginActionEvents(bool isActionStart)
 {
     ++m_PhaseSerial;
-    if (isFirstPhase)
+    if (isActionStart)
     {
         EndActionEvents();
     }
@@ -116,29 +119,31 @@ void LucianActionController::BeginActionEvents(bool isFirstPhase)
     {
         StopEventSounds(false);
     }
-    if (!m_Character.IsAlive() || m_Character.m_Animation.IsPreviewing()) return;
+    if (!m_Character.IsAlive() || m_Character.m_AnimationController.IsPreviewing()) return;
+
     const LucianActionSettings* settings = GetCurrentActionSettings();
     if (!settings) return;
-    if (isFirstPhase)
+
+    if (isActionStart)
     {
-        m_IsEventActionActive = true;
+        m_IsActionEventActive = true;
         m_EventDefinitions = settings->Events;
         m_EventFired.assign(m_EventDefinitions.size(), false);
         for (const LucianActionPhaseSettings& phase : settings->Phases)
-            m_EventPhaseDurations.emplace_back(phase.Name, GetPhaseDurationSeconds(phase));
+            m_EventPhaseDurations.emplace_back(phase.Phase, GetPhaseDurationSeconds(phase));
     }
-    const float clipPosition = m_Character.m_Animation.GetNormalizedTime();
+    const float clipRatio = m_Character.m_AnimationController.GetClipRatio();
     for (std::size_t index = 0; index < m_EventDefinitions.size(); ++index)
     {
         const LucianActionEventDefinition& event = m_EventDefinitions[index];
-        if (m_EventFired[index] || (event.Phase && *event.Phase != m_Phase))
+        if (m_EventFired[index] || (event.Phase && *event.Phase != m_ActionPhase))
         {
             continue;
         }
         // 同じ素材の段階変更でも現在位置を使う。通過済みの位置は補完しない。
         const bool isAtEntry = (event.TimeBasis == LucianEventTime::ClipRatio) ?
-            std::abs(event.Time - clipPosition) <= 1.0e-6f :
-            event.Time == 0.0f && (event.Phase.has_value() || isFirstPhase);
+            std::abs(event.Time - clipRatio) <= 1.0e-6f :
+            event.Time == 0.0f && (event.Phase.has_value() || isActionStart);
         if (!isAtEntry)
         {
             continue;
@@ -149,7 +154,7 @@ void LucianActionController::BeginActionEvents(bool isFirstPhase)
 }
 
 // 中断でも着地でも、終了イベントを待たずに攻撃判定を閉じる。
-void LucianActionController::ExitCurrentAction()
+void LucianActionController::CloseAttackHitbox()
 {
     m_Character.m_Sword.DisableAttackHitbox();
     if (Collider* attack = m_Character.FindCollider(m_Character.m_SwordColliderId))
@@ -160,46 +165,49 @@ void LucianActionController::ExitCurrentAction()
 
 void LucianActionController::DispatchActionEvents(float previousPhaseSeconds)
 {
-    if (!m_Character.IsAlive() || m_Character.m_Animation.IsPreviewing()) return;
+    if (!m_Character.IsAlive() || m_Character.m_AnimationController.IsPreviewing()) return;
+
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (!phase) return;
-    float current = GetActionElapsedSeconds();
-    const float stepSeconds = current - previousPhaseSeconds;
+
+    float currentPhaseSeconds = GetCurrentPhaseElapsedSeconds();
+    const float stepSeconds = currentPhaseSeconds - previousPhaseSeconds;
     if (stepSeconds <= 0.0f) return;
+
     if (phase->End == LucianPhaseEnd::Animation || phase->End == LucianPhaseEnd::Time)
     {
-        for (const auto& [name, seconds] : m_EventPhaseDurations)
-            if (name == m_Phase && current + 1.0e-6f >= seconds)
+        for (const auto& [recordedPhase, phaseSeconds] : m_EventPhaseDurations)
+            if (recordedPhase == m_ActionPhase && currentPhaseSeconds + 1.0e-6f >= phaseSeconds)
             {
-                current = seconds;
+                currentPhaseSeconds = phaseSeconds;
             }
     }
-    const Animator::PlaybackStep& clip = m_Character.m_Animation.GetPlaybackStep();
-    const double clipAdvance = std::min(clip.AdvanceClipRatio,
-        clip.RequestedClipAdvance * std::max(static_cast<double>(current - previousPhaseSeconds) / stepSeconds, 0.0));
-    const bool isLooping = m_Character.m_Animation.IsLooping(m_Character.m_Animation.GetState());
+    const Animator::PlaybackStep& playbackStep = m_Character.m_AnimationController.GetPlaybackStep();
+    const double clipAdvance = std::min(playbackStep.AdvanceClipRatio,
+        playbackStep.RequestedClipAdvance * std::max(static_cast<double>(currentPhaseSeconds - previousPhaseSeconds) / stepSeconds, 0.0));
+    const bool isLooping = m_Character.m_AnimationController.IsLooping(m_Character.m_AnimationController.GetAnimationState());
     std::vector<std::pair<double, std::size_t>> due;
     for (std::size_t index = 0; index < m_EventDefinitions.size(); ++index)
     {
         const LucianActionEventDefinition& event = m_EventDefinitions[index];
-        if ((event.Phase && *event.Phase != m_Phase) || (m_EventFired[index] && event.Repeat == LucianEventRepeat::Once))
+        if ((event.Phase && *event.Phase != m_ActionPhase) || (m_EventFired[index] && event.Repeat == LucianEventRepeat::Once))
         {
             continue;
         }
         if (event.TimeBasis != LucianEventTime::ClipRatio)
         {
             const std::optional<float> seconds = GetEventPhaseSeconds(event);
-            if (seconds && *seconds > previousPhaseSeconds && *seconds <= current)
+            if (seconds && *seconds > previousPhaseSeconds && *seconds <= currentPhaseSeconds)
             {
                 due.emplace_back((*seconds - previousPhaseSeconds) / stepSeconds, index);
             }
             continue;
         }
-        if (clip.AdvanceClipRatio <= 0.0 || clip.RequestedClipAdvance <= 0.0)
+        if (playbackStep.AdvanceClipRatio <= 0.0 || playbackStep.RequestedClipAdvance <= 0.0)
         {
             continue;
         }
-        double offset = static_cast<double>(event.Time) - clip.StartClipRatio;
+        double offset = static_cast<double>(event.Time) - playbackStep.StartClipRatio;
         if (offset <= 1.0e-7)
         {
             if (!isLooping)
@@ -210,7 +218,7 @@ void LucianActionController::DispatchActionEvents(float previousPhaseSeconds)
         }
         while (offset <= clipAdvance + 1.0e-7)
         {
-            due.emplace_back(offset / clip.RequestedClipAdvance, index);
+            due.emplace_back(offset / playbackStep.RequestedClipAdvance, index);
             if (!isLooping || event.Repeat == LucianEventRepeat::Once)
             {
                 break;

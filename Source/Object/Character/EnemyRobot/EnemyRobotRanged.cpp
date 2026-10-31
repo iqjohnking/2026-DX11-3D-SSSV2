@@ -22,6 +22,7 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
     EnemyRobotData data;
     EnemyRobotShootingSettings shooting;
     if (!EnemyRobotDataLoader::LoadRangedCharacter(data, shooting, error)) return false;
+
     // 停止距離が射程以上だと、射程の外で Walk のまま止まってしまう。
     if (data.Actions.Walk.StopDistance >= shooting.AttackRange)
     {
@@ -63,6 +64,7 @@ void EnemyRobotRanged::OnShootEvent()
     Vector3 forward = Vector3::TransformNormal(Vector3::Forward, world);
     forward.y = 0.0f;
     if (forward.LengthSquared() <= 1.0e-6f) return;
+
     forward.Normalize();
     const Vector3 muzzle = Vector3::Transform(m_Shooting.MuzzleOffset, world);
     // 一波の弾を正面を中心に角度幅へ等間隔で並べる。

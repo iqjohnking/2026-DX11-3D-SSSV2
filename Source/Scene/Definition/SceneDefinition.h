@@ -68,21 +68,25 @@ struct SceneDefinition
     SceneObjectDefinition* FindObject(const std::string& id)
     {
         for (SceneObjectDefinition& object : Objects) if (object.Id == id) return &object;
+
         return nullptr;
     }
     const SceneObjectDefinition* FindObject(const std::string& id) const
     {
         for (const SceneObjectDefinition& object : Objects) if (object.Id == id) return &object;
+
         return nullptr;
     }
     StageAreaDefinition* FindArea(const std::string& id)
     {
         for (StageAreaDefinition& area : StageAreas) if (area.Id == id) return &area;
+
         return nullptr;
     }
     const StageAreaDefinition* FindArea(const std::string& id) const
     {
         for (const StageAreaDefinition& area : StageAreas) if (area.Id == id) return &area;
+
         return nullptr;
     }
     // Id の項目を削除する。Id は一意なので最初の一件だけを消す。削除した場合は true。

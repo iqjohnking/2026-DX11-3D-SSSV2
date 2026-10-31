@@ -41,6 +41,7 @@ namespace
     {
         // 縮小・保存済み配置の復元後も操作部分を画面内へ戻す。ドラッグ中は介入しない。
         if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) return;
+
         for (const char* name : kNames)
         {
             ImGuiWindow* window = ImGui::FindWindowByName(name);

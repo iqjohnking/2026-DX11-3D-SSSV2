@@ -72,6 +72,7 @@ namespace JsonData
         const std::string& context)
     {
         if (!object.contains(key)) return;
+
         std::string name;
         Read(object, key, name, context);
         for (const auto& [text, entry] : names)

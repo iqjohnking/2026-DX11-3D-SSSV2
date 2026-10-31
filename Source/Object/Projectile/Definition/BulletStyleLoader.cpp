@@ -15,6 +15,7 @@ namespace
     void ReadBlendMode(const Json& object, BulletBlendMode& mode, const std::string& context)
     {
         if (!object.contains("blendMode")) return;
+
         std::string name;
         JsonData::Read(object, "blendMode", name, context);
         if (name == "opaque")

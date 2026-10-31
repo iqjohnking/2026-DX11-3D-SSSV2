@@ -25,6 +25,7 @@ std::optional<StageAreaSelection> StageAreaController::Update(
         }
     }
     if (m_IsAreaSelected && selected == m_CurrentAreaIndex) return std::nullopt;
+
     m_CurrentAreaIndex = selected;
     m_IsAreaSelected = true;
 

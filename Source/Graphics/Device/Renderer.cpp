@@ -203,15 +203,19 @@ HRESULT Renderer::Create3DResources()
     bufferDesc.ByteWidth = sizeof(DirectionalLightSettings);
     result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_LightBuffer.GetAddressOf());
     if (FAILED(result)) return result;
+
     bufferDesc.ByteWidth = sizeof(ToonSettings);
     result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_ToonBuffer.GetAddressOf());
     if (FAILED(result)) return result;
+
     bufferDesc.ByteWidth = sizeof(FaceSDFBufferData);
     result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_FaceSDFBuffer.GetAddressOf());
     if (FAILED(result)) return result;
+
     bufferDesc.ByteWidth = sizeof(AlphaDitherBufferData);
     result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_AlphaDitherBuffer.GetAddressOf());
     if (FAILED(result)) return result;
+
     static_assert(sizeof(OutlineBufferData) == 48);
     static_assert(offsetof(OutlineBufferData, NearDistance) == 16);
     static_assert(offsetof(OutlineBufferData, NearExpansion) == 24);
@@ -222,9 +226,11 @@ HRESULT Renderer::Create3DResources()
     initialData.pSysMem = &outlineDefaults;
     result = m_Device->CreateBuffer(&bufferDesc, &initialData, m_OutlineBuffer.GetAddressOf());
     if (FAILED(result)) return result;
+
     std::string textureError;
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources) return E_FAIL;
+
     m_DitherTexture = resources->LoadTexture(
         "assets/texture/BayerMatrix.png",
         textureError,
@@ -297,6 +303,7 @@ HRESULT Renderer::Create3DResources()
     samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
     result = m_Device->CreateSamplerState(&samplerDesc, m_ClampSampler.GetAddressOf());
     if (FAILED(result)) return result;
+
     // Debug ビルドの法線表示に使う GPU バッファーと Shader を作る。
 #if defined(_DEBUG)
     static_assert(sizeof(NormalDebugBufferData) == 16);
@@ -306,6 +313,7 @@ HRESULT Renderer::Create3DResources()
     initialData.pSysMem = &normalDefaults;
     result = m_Device->CreateBuffer(&bufferDesc, &initialData, m_NormalDebugBuffer.GetAddressOf());
     if (FAILED(result)) return result;
+
     m_NormalDebugStaticShader = resources->LoadShader(
         "shader/SU_VS.cso",
         "shader/DebugNormalPS.cso",
@@ -516,6 +524,7 @@ void Renderer::SetModelOutline(const OutlineSettings& settings, bool isDrawingOu
 void Renderer::SetDirectionalLight(const DirectionalLightSettings& light)
 {
     if (!m_Context || !m_LightBuffer) return;
+
     m_Context->UpdateSubresource(m_LightBuffer.Get(), 0, nullptr, &light, 0, 0);
     ID3D11Buffer* buffer = m_LightBuffer.Get();
     m_Context->PSSetConstantBuffers(ShaderSlots::Light, 1, &buffer);
@@ -525,6 +534,7 @@ void Renderer::SetToonParams(const ToonSettings& params)
 {
     m_ToonParams = params;
     if (!m_Context || !m_ToonBuffer) return;
+
     m_Context->UpdateSubresource(m_ToonBuffer.Get(), 0, nullptr, &params, 0, 0);
     ID3D11Buffer* buffer = m_ToonBuffer.Get();
     m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
@@ -533,6 +543,7 @@ void Renderer::SetToonParams(const ToonSettings& params)
 void Renderer::BindToonForDraw()
 {
     if (!m_Context || !m_ToonBuffer) return;
+
     ID3D11Buffer* buffer = m_ToonBuffer.Get();
     m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
     ID3D11ShaderResourceView* emptyTexture = nullptr;
@@ -550,6 +561,7 @@ void Renderer::SetFaceSDF(
     float shadowSampleOffset)
 {
     if (!m_Context || !m_FaceSDFBuffer) return;
+
     const FaceSDFBufferData data{
         {forward.x, forward.y, forward.z, 0.0f},
         {right.x, right.y, right.z, 0.0f},
@@ -566,6 +578,7 @@ void Renderer::SetFaceSDF(
 void Renderer::BindAlphaDither(const AlphaDitherParams& params)
 {
     if (!m_Context || !m_AlphaDitherBuffer || !m_DitherTexture) return;
+
     const AlphaDitherBufferData data{
         {m_CameraPosition.x, m_CameraPosition.y, m_CameraPosition.z, 1.0f},
         params.NearFadeEnd, params.NearFadeStart, params.FarFadeStart, params.FarFadeEnd,
@@ -650,6 +663,7 @@ HRESULT Renderer::BeginFrame()
 void Renderer::BindBackBuffer()
 {
     if (!m_Context || !m_RenderTarget) return;
+
     ID3D11RenderTargetView* target = m_RenderTarget.Get();
     m_Context->OMSetRenderTargets(1, &target, m_DepthTarget.Get());
 }

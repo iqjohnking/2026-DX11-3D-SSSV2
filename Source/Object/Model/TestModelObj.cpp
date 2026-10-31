@@ -45,6 +45,7 @@ void TestModelObj::Draw()
     m_Shader->SetGpu();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     renderer->BindToonForDraw();
     renderer->BindAlphaDitherWithoutFarFade();
     m_Model->Draw(GetTransform().GetWorldMatrix(), m_Appearance);
@@ -53,6 +54,7 @@ void TestModelObj::Draw()
 void TestModelObj::DrawShadow()
 {
     if (!m_Shader || !m_Model) return;
+
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
     {
         renderer->SetCullMode(D3D11_CULL_FRONT);

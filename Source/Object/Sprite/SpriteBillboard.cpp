@@ -8,6 +8,7 @@ void SpriteBillboard::Draw()
 {
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     const Transform& transform = GetTransform();
     const Vector3 position = transform.GetPosition();
     const Matrix& view = renderer->GetViewMatrix();

@@ -181,11 +181,14 @@ bool SceneDefinitionWriter::Save(const std::string& filePath, const SceneDefinit
         SceneDefinition checked;
         // 検証は読み込みと同じ形式で行う。項目順は検証結果に影響しない。
         if (!SceneDefinitionLoader::Decode(nlohmann::json(document), checked, error)) return false;
+
         std::string resolved;
         if (!ResourceManager::ResolvePath(filePath, resolved, error)) return false;
+
         const std::filesystem::path path = std::filesystem::path(std::u8string(resolved.begin(), resolved.end()));
         // 壊れた元ファイルは残し、別名で保存できるようにする。
         if (std::filesystem::exists(path) && !SceneDefinitionLoader::Load(resolved, checked, error)) return false;
+
         JsonFile::Save(path, document);
         error.clear();
         return true;

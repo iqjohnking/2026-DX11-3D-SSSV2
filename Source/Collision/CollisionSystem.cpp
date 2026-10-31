@@ -18,7 +18,9 @@ namespace
     bool IsContactNeeded(const Collider& a, const Collider& b)
     {
         if (a.IsTrigger() || b.IsTrigger()) return true;
+
         if (a.kind == ColliderKind::Body && b.kind == ColliderKind::Body) return true;
+
         return (a.kind == ColliderKind::Attack && b.kind == ColliderKind::Hurt) ||
                (b.kind == ColliderKind::Attack && a.kind == ColliderKind::Hurt);
     }
@@ -271,6 +273,7 @@ void CollisionSystem::Clear()
 void CollisionSystem::BeginFrame()
 {
     if (m_IsUpdating) return;
+
     m_BodyStartPositions.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
         if (const CharacterBase* character = dynamic_cast<const CharacterBase*>(object.get()); character && character->IsAlive())
@@ -301,6 +304,7 @@ void CollisionSystem::Notify(CollisionPair& pair, CollisionEventType type, Objec
 {
     bool& isNotified = isFirst ? pair.IsANotified : pair.IsBNotified;
     if (type == CollisionEventType::Exit && !isNotified) return;
+
     const CollisionEventType sideType = (type == CollisionEventType::Exit) ? CollisionEventType::Exit :
                                        (isNotified ? CollisionEventType::Stay : CollisionEventType::Enter);
     isNotified = type != CollisionEventType::Exit;
@@ -338,6 +342,7 @@ void CollisionSystem::Update()
 {
     // 通知から同じシステムを再更新すると配列が壊れるため、入れ子の呼出しは無視する。
     if (m_IsUpdating) return;
+
     m_IsUpdating = true;
     struct UpdateGuard { bool& IsUpdating; ~UpdateGuard() { IsUpdating = false; } } guard{m_IsUpdating};
     const std::vector<SweptAttack> sweeps = std::move(m_SweptAttacks);
@@ -610,6 +615,7 @@ std::vector<ObjectBase*> CollisionSystem::Overlap(
 {
     std::vector<ObjectBase*> result;
     if (!collider.IsEnabled) return result;
+
     for (const CollisionSystem::Entry& entry : CollectColliders())
     {
         ObjectBase* owner = m_Objects.FindObject(entry.Object);

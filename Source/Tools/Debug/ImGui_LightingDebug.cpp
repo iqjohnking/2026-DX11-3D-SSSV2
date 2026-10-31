@@ -11,6 +11,7 @@ void ImGui_LightingDebug::Draw(SceneBase* scene)
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Lighting);
     if (!isOpen) return;
+
     if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Lighting), &isOpen) && scene)
     {
         if (const GameScene* gameScene = dynamic_cast<const GameScene*>(scene))

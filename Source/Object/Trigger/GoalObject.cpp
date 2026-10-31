@@ -21,6 +21,7 @@ bool GoalObject::Initialize(std::string& error) { return m_Visual.Initialize(err
 bool GoalObject::SetSize(const Vector3& size, std::string& error)
 {
     if (!m_Visual.SetSize(size, error)) return false;
+
     UpdateTrigger();
     return true;
 }
@@ -69,6 +70,7 @@ bool GoalObject::IsPlayerTouching() const
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     const Collider* trigger = FindCollider(m_TriggerId);
     if (!IsActive() || !m_IsPlayerTouching || !player || !player->IsAlive() || !trigger || !trigger->IsEnabled) return false;
+
     // Editor の移動や無効化が、前フレームの接触通知より先でも取り違えない。
     for (const Collider& body : player->GetColliders())
         if (body.IsEnabled && body.kind == ColliderKind::Body && IsColliding(*trigger, body)) return true;

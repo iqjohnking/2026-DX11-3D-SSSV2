@@ -51,6 +51,7 @@ namespace
         std::array<char, 2048> buffer{};
         std::snprintf(buffer.data(), buffer.size(), "%s", value.c_str());
         if (!ImGui::InputText(label, buffer.data(), buffer.size())) return false;
+
         value = buffer.data();
         return true;
     }
@@ -292,6 +293,7 @@ namespace
     void Item(SceneEditor& editor, Kind kind, const std::string& id, const std::string& label)
     {
         if (!s_Filter.PassFilter(label.c_str())) return;
+
         const EditorSelection& selected = editor.GetSelection();
         ImGui::PushID(static_cast<int>(kind));
         if (ImGui::Selectable(label.c_str(), selected.Type == kind && selected.Id == id))
@@ -343,6 +345,7 @@ namespace
     {
         DrawFiles(editor);
         if (!editor.HasDefinition()) return;
+
         s_Filter.Draw("Search", -1.0f);
         Item(editor, Kind::Stage, {}, "Stage settings");
         Item(editor, Kind::Rendering, {}, "Global rendering settings");
@@ -389,6 +392,7 @@ namespace
     void DrawDiagnostics(const ObjectBase& object)
     {
         if (!ImGui::CollapsingHeader("Runtime diagnostics")) return;
+
         const Vector3& position = object.GetTransform().GetPosition();
         ImGui::Text("Current position: %.3f, %.3f, %.3f", position.x, position.y, position.z);
         ImGui::Text("Active: %s", (object.IsActive()) ? "yes" : "no");
@@ -399,9 +403,9 @@ namespace
             const Vector3 velocity = movement.GetVelocity();
             ImGui::Text("Grounded: %s", (movement.IsGrounded()) ? "yes" : "no");
             ImGui::Text("Velocity: %.3f, %.3f, %.3f", velocity.x, velocity.y, velocity.z);
-            const LucianAnimationController& animation = character->GetAnimationController();
-            ImGui::Text("Action: %s (%.3f)", LucianAnimationController::GetStateName(animation.GetState()), animation.GetNormalizedTime());
-            ImGui::Text("Displayed: %s (%.3f)", LucianAnimationController::GetStateName(animation.GetDisplayState()), animation.GetDisplayNormalizedTime());
+            const LucianAnimationController& animationController = character->GetAnimationController();
+            ImGui::Text("Action: %s (%.3f)", LucianAnimationController::GetAnimationStateName(animationController.GetAnimationState()), animationController.GetClipRatio());
+            ImGui::Text("Displayed: %s (%.3f)", LucianAnimationController::GetAnimationStateName(animationController.GetDisplayAnimationState()), animationController.GetDisplayClipRatio());
         }
     }
 
@@ -572,6 +576,7 @@ namespace
         const std::string id = editor.GetSelection().Id;
         const StageAreaDefinition* found = definition.FindArea(id);
         if (!found) return;
+
         StageAreaDefinition area = *found;
         std::string error;
         if (ImGui::Button("Duplicate"))
@@ -651,6 +656,7 @@ namespace
         {
             const std::map<std::string, AreaCameraSettings>::iterator found = definition.CameraProfiles.find(id);
             if (found == definition.CameraProfiles.end()) return;
+
             isChanged = ImGui_AreaSettings::DrawCamera(found->second);
             if (ImGui::Button("Reset camera settings"))
             {
@@ -662,6 +668,7 @@ namespace
         {
             const std::map<std::string, AreaLightingSettings>::iterator found = definition.LightingProfiles.find(id);
             if (found == definition.LightingProfiles.end()) return;
+
             isChanged = ImGui_AreaSettings::DrawLighting(found->second);
             if (ImGui::Button("Reset lighting settings"))
             {

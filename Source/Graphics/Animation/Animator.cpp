@@ -98,6 +98,7 @@ void Animator::BlendTo(
     std::span<const AnimationEventMarker> events)
 {
     if (!m_Skeleton) return;
+
     if (!m_Clip || !clip || !std::isfinite(blendSeconds) || blendSeconds <= 0.0f)
     {
         Play(std::move(clip), isLooping, speed, targetStartNormalizedTime, events);
@@ -168,6 +169,7 @@ void Animator::BeginEventPlayback(std::span<const AnimationEventMarker> events)
 void Animator::CollectEvents(double advanceTicks)
 {
     if (!m_Clip || m_Clip->Duration <= 0.0 || advanceTicks <= 0.0) return;
+
     double start = m_Time;
     double remaining = advanceTicks;
     bool isStartIncluded = m_IsStartEventsIncluded;
@@ -266,6 +268,7 @@ void Animator::Update(float deltaTime)
     m_PlaybackStep = {};
     m_TriggeredEvents.clear();
     if (!m_Skeleton) return;
+
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     if (m_Clip)
     {
@@ -353,6 +356,7 @@ void Animator::Update(float deltaTime)
 void Animator::ModifyLocalPose(const std::function<void(const Skeleton&, std::vector<Matrix>&)>& modifier)
 {
     if (!m_Skeleton || !modifier) return;
+
     modifier(*m_Skeleton, m_Locals);
     RebuildPoseMatrices();
 }
@@ -360,6 +364,7 @@ void Animator::ModifyLocalPose(const std::function<void(const Skeleton&, std::ve
 void Animator::RebuildPoseMatrices()
 {
     if (!m_Skeleton) return;
+
     for (std::size_t i = 0; i < m_Locals.size(); ++i)
     {
         const int parent = m_Skeleton->Nodes[i].ParentIndex;

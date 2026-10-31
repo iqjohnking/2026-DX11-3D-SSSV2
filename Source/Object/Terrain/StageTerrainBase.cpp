@@ -116,6 +116,7 @@ void StageTerrainBase::Draw()
     m_Shader->SetGpu();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     renderer->BindToonForDraw();
     // V1 の地形と同じく、近距離フェードを使い、遠距離で地形を消さない。
     renderer->BindAlphaDitherWithoutFarFade();
@@ -125,6 +126,7 @@ void StageTerrainBase::Draw()
 void StageTerrainBase::DrawShadow()
 {
     if (!m_Shader || !m_Model.IsValid()) return;
+
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
     {
         renderer->SetCullMode(D3D11_CULL_FRONT);

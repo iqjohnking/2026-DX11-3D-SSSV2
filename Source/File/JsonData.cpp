@@ -138,6 +138,7 @@ void JsonData::CheckKeys(
         }
     }
     if (!isAllRequired) return;
+
     for (const char* key : keys)
         if (!object.contains(key))
         {
@@ -189,6 +190,7 @@ bool JsonData::HasNegativeComponent(const DirectX::SimpleMath::Vector3& color)
 void JsonData::Read(const Json& object, const char* key, double& value, const std::string& context)
 {
     if (!object.contains(key)) return;
+
     const Json& entry = object.at(key);
     if (!entry.is_number() || !std::isfinite(entry.get<double>()))
     {
@@ -200,6 +202,7 @@ void JsonData::Read(const Json& object, const char* key, double& value, const st
 void JsonData::Read(const Json& object, const char* key, int& value, const std::string& context)
 {
     if (!object.contains(key)) return;
+
     const Json& entry = object.at(key);
     if (!entry.is_number_integer())
     {
@@ -216,6 +219,7 @@ void JsonData::Read(const Json& object, const char* key, int& value, const std::
 void JsonData::Read(const Json& object, const char* key, bool& isValue, const std::string& context)
 {
     if (!object.contains(key)) return;
+
     const Json& entry = object.at(key);
     if (!entry.is_boolean())
     {
@@ -227,6 +231,7 @@ void JsonData::Read(const Json& object, const char* key, bool& isValue, const st
 void JsonData::Read(const Json& object, const char* key, std::string& value, const std::string& context)
 {
     if (!object.contains(key)) return;
+
     const Json& entry = object.at(key);
     if (!entry.is_string())
     {
@@ -242,6 +247,7 @@ void JsonData::Read(
     const std::string& context)
 {
     if (!object.contains(key)) return;
+
     const Json& entry = object.at(key);
     const std::string path = KeyPath(context, key);
     if (!entry.is_array() || entry.size() != 3)
@@ -258,6 +264,7 @@ void JsonData::Read(
     const std::string& context)
 {
     if (!object.contains(key)) return;
+
     const Json& entry = object.at(key);
     const std::string path = KeyPath(context, key);
     if (!entry.is_array() || entry.size() != 4)

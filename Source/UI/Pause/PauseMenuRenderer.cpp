@@ -33,6 +33,7 @@ bool PauseMenuRenderer::Initialize(std::string& error)
     }
     m_Shader = resources->LoadShader("shader/SpriteVS.cso", "shader/SpritePS.cso", error);
     if (!m_Shader) return false;
+
     std::shared_ptr<Texture> texture = std::make_shared<Texture>();
     if (!texture->CreateWhite())
     {
@@ -65,6 +66,7 @@ void PauseMenuRenderer::AddVertex(const Vector2& position, const Color& color)
 void PauseMenuRenderer::AddQuad(const Vector2& a, const Vector2& b, const Vector2& c, const Vector2& d, const Color& color)
 {
     if (m_Vertices.size() + 6 > kVertexCapacity) return;
+
     AddVertex(a, color); AddVertex(b, color); AddVertex(c, color);
     AddVertex(a, color); AddVertex(c, color); AddVertex(d, color);
 }
@@ -78,8 +80,10 @@ void PauseMenuRenderer::Draw(Renderer& renderer)
 {
     ID3D11DeviceContext* context = renderer.GetContext();
     if (!context || !m_Buffer || !m_Shader || !m_Texture || m_Vertices.empty()) return;
+
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (FAILED(context->Map(m_Buffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
+
     std::memcpy(mapped.pData, m_Vertices.data(), m_Vertices.size() * sizeof(Vertex3D));
     context->Unmap(m_Buffer.Get(), 0);
     renderer.SetProjection2D();

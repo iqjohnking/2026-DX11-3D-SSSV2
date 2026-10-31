@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <array>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -18,16 +19,17 @@ enum class LucianActionState
     Count,
 };
 
-// 段階の終了条件。Input／Grounded／TimeAndHold／Hold は全体の長さが未確定なので、動作全体の進度を持たない。
+// 段階の終了条件。TimeAndStop は時間を過ぎ、素材が停止位置（StopClipRatio）に達したら終える（JSON は "TimeAndHold"）。
+// Input／Grounded／TimeAndStop／Hold は全体の長さが未確定なので、動作全体の進度を持たない。
 // Hold は動作を始めた入力を放し、素材が停止位置に達したら終える。
-enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndHold, Hold };
+enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndStop, Hold };
 enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing, Charge };
 
 struct LucianActionPhaseSettings
 {
     bool IsValid() const;
     float GetDurationSeconds(float fullClipSeconds) const;
-    LucianPhase Name = LucianPhase::Main;
+    LucianPhase Phase = LucianPhase::Main;
     LucianAnimationState Animation = LucianAnimationState::Count;
     LucianPhaseEnd End = LucianPhaseEnd::Input;
     // ゲーム時間の秒数。Time などは段階の長さ、Animation では 0 が素材の再生範囲全体で、正の値はその上限。
@@ -35,8 +37,8 @@ struct LucianActionPhaseSettings
     float MoveCancelTailSeconds = 0.0f;
     bool IsLedgeFallAllowed = false;
     float ForwardDistance = 0.0f;
-    float MoveStartNormalizedTime = 0.0f;
-    float MoveEndNormalizedTime = 1.0f;
+    float MoveStartClipRatio = 0.0f;
+    float MoveEndClipRatio = 1.0f;
     float RiseHeight = 0.0f;
     float FallSpeed = 0.0f;
     // 段階の間に水平に回る回数。整数なら開始時の向きへ戻る。0 は回らない。
@@ -64,14 +66,14 @@ struct LucianActionEventDefinition
 struct LucianActionWindowSettings
 {
     bool IsValid(const std::vector<LucianActionPhaseSettings>& phases) const;
-    bool IsWholeAction() const { return !Phase && StartProgress == 0.0f && EndProgress == 1.0f; }
+    bool IsWholeAction() const { return !Phase && StartRatio == 0.0f && EndRatio == 1.0f; }
     std::optional<LucianPhase> Phase;
-    float StartProgress = 0.0f;
-    float EndProgress = 1.0f;
+    float StartRatio = 0.0f;
+    float EndRatio = 1.0f;
 };
 
 // 接続規則の入力。Pressed は押した瞬間、Held は押し続けている間、Move は移動入力がある間（歩き指定を除く）。
-enum class LucianTransitionInput { AttackPressed, AttackHeld, HeavyAttackPressed, JumpPressed, JumpHeld, DashPressed, Move };
+enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, JumpPressed, JumpHeld, DashPressed, Move };
 
 // 「この時間の範囲で、この入力があり、条件を満たせば Target へ移る」という一行。
 // 規則の一覧は上から順に試し、最初に始まった（または先行入力として保存した）規則で終える。上の行ほど優先。
@@ -80,7 +82,7 @@ struct LucianTransitionRule
 {
     // phases は規則を持つ動作の段階。通常状態の規則（FreeTransitions）は nullptr で、時間の範囲を持たない。
     bool IsValid(const std::vector<LucianActionPhaseSettings>* phases) const;
-    LucianTransitionInput Input = LucianTransitionInput::AttackPressed;
+    LucianTransitionInput Input = LucianTransitionInput::LightAttackPressed;
     LucianActionState Target = LucianActionState::Count;
     LucianActionWindowSettings Window;
     // 条件。未指定は問わない。
@@ -100,7 +102,7 @@ struct LucianChargeLevelSettings
 };
 
 // 一動作の完全な設定。調整値は assets/settings/lucian.json の actionDefaults と各動作の差分に置く。
-// 速度・距離はワールド単位、時間は秒、NormalizedTime は再生率 0～1。
+// 速度・距離はワールド単位、時間は秒、ClipRatio は素材全体に対する再生位置 0～1。
 struct LucianActionSettings
 {
     // 攻撃判定は剣身に沿ったカプセル。これはその太さ（ワールド単位）。前進窓とは独立。
@@ -131,9 +133,10 @@ struct LucianActionSettings
     std::vector<LucianTransitionRule> Transitions;
     // Hold 段階を持つ動作だけが使う。MinSeconds の昇順。
     std::vector<LucianChargeLevelSettings> ChargeLevels;
-    const LucianActionPhaseSettings* FindPhase(LucianPhase name) const
+    const LucianActionPhaseSettings* FindPhase(LucianPhase targetPhase) const
     {
-        for (const LucianActionPhaseSettings& phase : Phases) if (phase.Name == name) return &phase;
+        for (const LucianActionPhaseSettings& phase : Phases) if (phase.Phase == targetPhase) return &phase;
+
         return nullptr;
     }
 };
@@ -143,7 +146,7 @@ struct LucianActionSettingsSet
 {
     // 全動作の範囲と相互条件を確認する。
     bool IsValid() const;
-    bool IsCompatible(const LucianAnimationDefinitionSet& animations) const;
+    bool IsCompatible(const LucianAnimationDefinitionSet& animationDefinitions) const;
 
     LucianActionSettings Idle;
     LucianActionSettings CombatIdle;
@@ -173,17 +176,18 @@ struct LucianActionSettingsSet
     // 通常状態（待機・移動・空中・着地など、排他動作でない状態）から始められる動作の規則。
     std::vector<LucianTransitionRule> FreeTransitions;
 
-    // 全動作を順に調べる用途（資源の事前読み込み・検証など）に使う。順序と対象は LucianActionTable::kActions。
-    std::vector<const LucianActionSettings*> GetAllActions() const;
+    // 全動作を順に調べる用途（資源の事前読み込み・検証など）に使う。順序と対象は LucianActionTable::kActionSettings。
+    std::vector<std::reference_wrapper<const LucianActionSettings>> GetAllActionSettings() const;
 
-    // 状態が使う動作設定。汎用設定を持たない状態は nullptr。呼び出し側で確認する。対応は LucianActionTable::kStates。
-    const LucianActionSettings* Find(LucianActionState state) const;
+    // 状態が使う動作設定。汎用設定を持たない状態は nullptr。呼び出し側で確認する。対応は LucianActionTable::kActionStates。
+    const LucianActionSettings* Find(LucianActionState actionState) const;
 
-    // プレビュー用の初期再生方法。同じ素材を使う後続段階は動作側が開始時に適用する。
-    const LucianActionPhaseSettings* FindAnimationPhase(LucianAnimationState animation) const;
-    const LucianPlaybackSettings* FindPlayback(LucianAnimationState animation) const
+    // アニメーションの初期 Playback を持つ段階（IsAnimationPlaybackSource の動作から探す）。同じ素材を使う後続段階は動作側が開始時に適用する。
+    // FindPhasePlayback はその段階の Playback を返す。適用中の表は LucianAnimationController::FindAppliedPlayback で読む。
+    const LucianActionPhaseSettings* FindAnimationPhase(LucianAnimationState animationState) const;
+    const LucianPlaybackSettings* FindPhasePlayback(LucianAnimationState animationState) const
     {
-        const LucianActionPhaseSettings* phase = FindAnimationPhase(animation);
+        const LucianActionPhaseSettings* phase = FindAnimationPhase(animationState);
         return phase ? &phase->Playback : nullptr;
     }
 };

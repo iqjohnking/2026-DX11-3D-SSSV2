@@ -51,6 +51,7 @@ std::optional<DirectX::SimpleMath::Vector2> Camera::ProjectToScreen(const Direct
 {
     using namespace DirectX::SimpleMath;
     if (!std::isfinite(width) || !std::isfinite(height) || width <= 0.0f || height <= 0.0f) return std::nullopt;
+
     const Vector4 clip = Vector4::Transform(Vector4(position.x, position.y, position.z, 1.0f), GetViewMatrix() * GetProjectionMatrix(width / height));
     // 除算前に背面とクリップ範囲を調べ、鏡像やゼロ除算による表示の飛びを防ぐ。
     if (!std::isfinite(clip.x) || !std::isfinite(clip.y) || !std::isfinite(clip.z) || !std::isfinite(clip.w) ||

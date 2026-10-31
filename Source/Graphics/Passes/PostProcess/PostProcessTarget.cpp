@@ -5,7 +5,9 @@
 HRESULT PostProcessTarget::EnsureSize(ID3D11Device* device, UINT width, UINT height)
 {
     if (!device || width == 0 || height == 0) return E_INVALIDARG;
+
     if (m_Target && m_View && m_Width == width && m_Height == height) return S_OK;
+
     D3D11_TEXTURE2D_DESC desc{};
     desc.Width = width;
     desc.Height = height;
@@ -28,6 +30,7 @@ HRESULT PostProcessTarget::EnsureSize(ID3D11Device* device, UINT width, UINT hei
         result = device->CreateShaderResourceView(texture.Get(), nullptr, view.GetAddressOf());
     }
     if (FAILED(result)) return result;
+
     // 作成成功まで以前の描画先を残す。失敗したサイズでは呼び出し側が描画を中止する。
     m_Target = std::move(target);
     m_View = std::move(view);

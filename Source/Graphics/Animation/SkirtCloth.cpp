@@ -408,6 +408,7 @@ void SkirtCloth::Step(float stepSeconds, std::span<const BoundingCapsule> legCap
 void SkirtCloth::ResolveLegCollisions(Particle& particle, std::span<const BoundingCapsule> legCapsules)
 {
     if (particle.Mobility <= 0.0f) return;
+
     for (const BoundingCapsule& capsule : legCapsules)
     {
         if (!std::isfinite(capsule.Radius) || capsule.Radius <= 0.0f ||

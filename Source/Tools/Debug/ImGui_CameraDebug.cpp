@@ -14,6 +14,7 @@ namespace
     void DrawFree(FreeCameraController& controller, Camera& camera)
     {
         if (!ImGui::CollapsingHeader("Free / Debug Controller", ImGuiTreeNodeFlags_DefaultOpen)) return;
+
         FreeCameraControllerSettings settings = controller.GetSettings();
         Vector3 position = camera.GetPosition();
         float angles[] = {DirectX::XMConvertToDegrees(controller.GetYaw()),
@@ -63,6 +64,7 @@ void ImGui_CameraDebug::Draw(CameraManager* manager)
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Camera);
     if (!isOpen) return;
+
     if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Camera), &isOpen))
     {
         if (!manager)

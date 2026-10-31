@@ -14,6 +14,7 @@ namespace
     bool DrawToon(const char* label, ToonAreaSettings& settings, float maxSmoothness)
     {
         if (!ImGui::TreeNode(label)) return false;
+
         bool isChanged = ImGui::ColorEdit3("Shadow color (linear)", &settings.ShadowColor.x,
             ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
         isChanged |= ImGui::SliderFloat("Threshold", &settings.ShadowThreshold, 0.0f, 1.0f);

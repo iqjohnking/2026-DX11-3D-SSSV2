@@ -11,6 +11,7 @@
 bool TitleScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !InitializeBackground(game.GetSceneFlowData().TitleTexture, error)) return false;
+
     const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
     if (!sounds || !sounds->Play(game.GetSceneFlowData().BackgroundMusic))
     {
@@ -25,6 +26,7 @@ void TitleScene::Update(Game& game, float deltaTime)
     SceneBase::Update(game, deltaTime);
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     if (!input) return;
+
     if (input->IsPressed(InputAction::Quit))
     {
         game.RequestExit();

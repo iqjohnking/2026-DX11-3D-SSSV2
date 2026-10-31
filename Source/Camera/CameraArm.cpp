@@ -45,8 +45,10 @@ void CameraArm::ResetState()
 Vector3 CameraArm::CalculatePivotPosition(const Vector3& targetPosition, float deltaTime, bool isSnap) const
 {
     if (!MathUtil::IsFinite(targetPosition) || !std::isfinite(deltaTime) || deltaTime < 0.0f) return m_Pivot;
+
     const Vector3 targetPivot = targetPosition + m_Settings.TargetOffset;
     if (isSnap || !m_IsInitialized) return targetPivot;
+
     if (m_Settings.FocusRadius <= 0.0f)
     {
         return Vector3::Lerp(m_Pivot, targetPivot, GetBlend(m_Settings.PositionLagSpeed, deltaTime));
@@ -54,6 +56,7 @@ Vector3 CameraArm::CalculatePivotPosition(const Vector3& targetPosition, float d
 
     const float distance = Vector3::Distance(targetPivot, m_Pivot);
     if (distance <= 1.0e-6f) return targetPivot;
+
     // 戻し率 0 は範囲内で静止。時間 0 では pow(0, 0) を使わない。
     float remaining = 1.0f;
     if (deltaTime > 0.0f)

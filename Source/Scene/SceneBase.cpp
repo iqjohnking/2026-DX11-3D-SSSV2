@@ -27,7 +27,9 @@ bool SceneBase::InitializeBackground(const std::string& texturePath, std::string
 {
     std::shared_ptr<SpriteUI> sprite = std::make_shared<SpriteUI>();
     if (!sprite || !sprite->Initialize(texturePath, error)) return false;
+
     if (!sprite->SetPivot({0.0f, 0.0f})) return false;
+
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer)
     {

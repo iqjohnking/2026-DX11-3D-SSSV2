@@ -11,6 +11,7 @@ PauseMenu::~PauseMenu() = default;
 bool PauseMenu::Initialize(std::string& error)
 {
     if (!PauseMenuDataLoader::Load(m_Definition, error)) return false;
+
     return m_View.Initialize(error);
 }
 
@@ -51,6 +52,7 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
     PlayerPreferencesData& outProposed)
 {
     if (!IsOpen()) return Command::None;
+
     const bool isPause = input.IsPressed(InputAction::Pause);
     const bool isBack = input.IsPressed(InputAction::MenuBack);
     const bool isConfirm = input.IsPressed(InputAction::MenuConfirm);
@@ -85,6 +87,7 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         const int count = static_cast<int>(std::size(kPauseMenuMainItems));
         m_SelectedMain = (m_SelectedMain + count + vertical) % count;
         if (!isConfirm) return Command::None;
+
         switch (kPauseMenuMainItems[m_SelectedMain].Action)
         {
         case PauseMenuMainAction::Photo:
@@ -122,10 +125,12 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         }
         const std::vector<const PreferenceOption*> options = GetPageOptions();
         if (options.empty()) return Command::None;
+
         const int count = static_cast<int>(options.size());
         m_SelectedOption = (m_SelectedOption + count + vertical) % count;
         const PreferenceOption* option = options[static_cast<std::size_t>(m_SelectedOption)];
         if (!option || !option->Binding) return Command::None;
+
         const PreferenceBinding& binding = *option->Binding;
         if (horizontal)
         {
@@ -162,9 +167,11 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         m_IsConfirmYes = !m_IsConfirmYes;
     }
     if (!isConfirm) return Command::None;
+
     const Screen previous = m_Screen;
     m_Screen = (previous == Screen::ConfirmTitle) ? Screen::MainMenu : Screen::Options;
     if (!m_IsConfirmYes) return Command::None;
+
     if (previous == Screen::ConfirmTitle)
     {
         Close();
@@ -192,6 +199,7 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
 void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preferences)
 {
     if (!IsOpen()) return;
+
     PauseMenuViewState state;
     state.Screen = m_Screen;
     state.Page = m_Page;

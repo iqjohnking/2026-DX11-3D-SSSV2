@@ -223,8 +223,10 @@ bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectDa
 bool ParticleEffectPresets::Preload(const std::string& effectName, const std::atomic_bool& cancelled, std::string& error)
 {
     if (cancelled.load()) return false;
+
     ParticleEffectData data;
     if (!Load(effectName, data, error)) return false;
+
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
     {

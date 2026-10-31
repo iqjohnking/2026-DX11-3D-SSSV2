@@ -47,8 +47,10 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     }
     std::shared_ptr<const StaticModel> model = resources->LoadModel(kModelPath, error);
     if (!model) return false;
+
     std::shared_ptr<const Shader> shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
     if (!shader) return false;
+
     const int m1Index = model->FindMaterialIndex("M1Robot");
     const int m2Index = model->FindMaterialIndex("M2Robot");
     if (m1Index < 0 || m2Index < 0)
@@ -59,8 +61,10 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     // M2 の画像参照は元の FBX にないため、V1 と同じ同梱画像を明示的に使う。
     std::shared_ptr<const Texture> m1Texture = resources->LoadTexture(kM1TexturePath, error);
     if (!m1Texture) return false;
+
     std::shared_ptr<const Texture> m2Texture = resources->LoadTexture(kM2TexturePath, error);
     if (!m2Texture) return false;
+
     const Vector3& size = model->GetLocalSize();
     const float diameter = std::max({size.x, size.y, size.z});
     if (!std::isfinite(diameter) || diameter <= 1.0e-6f)
@@ -97,10 +101,11 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     source.Materials.push_back(material);
     std::shared_ptr<StaticModel> projectileModel = std::make_shared<StaticModel>();
     if (!projectileModel->Create(source, {texture}, error)) return false;
+
     m_ProjectileModel = std::move(projectileModel);
     m_ProjectileShader = shader;
     m_AimPosition.reset();
-    m_ShotRemainingSeconds = 0.0f;
+    m_SecondsUntilNextShot = 0.0f;
     m_IsContinuousFireEnabled = false;
     m_Settings = settings;
     m_OrbitDirection2D = Vector3::Zero;
@@ -108,18 +113,18 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     m_Model = std::move(model);
     m_Shader = std::move(shader);
     m_IsTransformInitialized = false;
-    m_IsHeld = false;
+    m_IsInHand = false;
     return true;
 }
 
 void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, float deltaTime,
     const Vector3* aimPosition)
 {
-    m_IsHeld = false;
+    m_IsInHand = false;
     m_OrbitDirection2D = Vector3::Zero;
-    const Vector3 target = characterPosition +
+    const Vector3 targetPosition = characterPosition +
         Vector3::TransformNormal(m_Settings.Offset, Matrix::CreateRotationY(characterYaw));
-    UpdatePose(target, characterYaw, deltaTime, aimPosition, true);
+    UpdatePose(targetPosition, characterYaw, deltaTime, aimPosition, true);
 }
 
 Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
@@ -130,21 +135,21 @@ Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
 void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, float deltaTime, const Vector3* aimPosition)
 {
     m_OrbitDirection2D = Vector3::Zero;
-    const Vector3 target = handPosition + Vector3::TransformNormal(m_Settings.HandOffset, Matrix::CreateRotationY(characterYaw));
-    Vector3 position = m_IsTransformInitialized ? m_Transform.GetPosition() : target;
-    if (!m_IsHeld)
+    const Vector3 targetPosition = handPosition + Vector3::TransformNormal(m_Settings.HandOffset, Matrix::CreateRotationY(characterYaw));
+    Vector3 position = m_IsTransformInitialized ? m_Transform.GetPosition() : targetPosition;
+    if (!m_IsInHand)
     {
         // 手は動画で動き続けるため、毎フレーム現在の手の位置へ向かう。
         const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-        const Vector3 toTarget = target - position;
+        const Vector3 toTarget = targetPosition - position;
         const float distance = toTarget.Length();
         const float step = m_Settings.GrabSpeed * safeDeltaTime;
-        position = (distance <= step || distance <= 1.0e-6f) ? target : position + toTarget * (step / distance);
-        m_IsHeld = Vector3::Distance(position, target) <= m_Settings.GrabDistance;
+        position = (distance <= step || distance <= 1.0e-6f) ? targetPosition : position + toTarget * (step / distance);
+        m_IsInHand = Vector3::Distance(position, targetPosition) <= m_Settings.GrabDistance;
     }
-    if (m_IsHeld)
+    if (m_IsInHand)
     {
-        position = target;
+        position = targetPosition;
     }
     UpdatePose(position, characterYaw, deltaTime, aimPosition, false);
 }
@@ -152,38 +157,39 @@ void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, fl
 void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& direction,
     const Vector3& planeNormal, float deltaTime, const Vector3& aimPosition)
 {
-    m_IsHeld = false;
-    Vector3 desired = direction - planeNormal * direction.Dot(planeNormal);
-    if (desired.LengthSquared() <= 1.0e-6f) return;
-    desired.Normalize();
-    Vector3 current = m_OrbitDirection2D - planeNormal * m_OrbitDirection2D.Dot(planeNormal);
-    if (current.LengthSquared() <= 1.0e-6f)
+    m_IsInHand = false;
+    Vector3 desiredOrbitDirection = direction - planeNormal * direction.Dot(planeNormal);
+    if (desiredOrbitDirection.LengthSquared() <= 1.0e-6f) return;
+
+    desiredOrbitDirection.Normalize();
+    Vector3 currentOrbitDirection = m_OrbitDirection2D - planeNormal * m_OrbitDirection2D.Dot(planeNormal);
+    if (currentOrbitDirection.LengthSquared() <= 1.0e-6f)
     {
-        current = desired;
+        currentOrbitDirection = desiredOrbitDirection;
     }
     else
     {
-        current.Normalize();
+        currentOrbitDirection.Normalize();
     }
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     const float blend = 1.0f - std::exp(-m_Settings.FollowSpeed * safeDeltaTime);
-    const float angle = std::atan2(planeNormal.Dot(current.Cross(desired)), current.Dot(desired));
+    const float angle = std::atan2(planeNormal.Dot(currentOrbitDirection.Cross(desiredOrbitDirection)), currentOrbitDirection.Dot(desiredOrbitDirection));
     // 座標の Lerp では内側へ縮むため、平面の角度だけを補間する。
-    m_OrbitDirection2D = Vector3::TransformNormal(current, Matrix::CreateFromAxisAngle(planeNormal, angle * blend));
+    m_OrbitDirection2D = Vector3::TransformNormal(currentOrbitDirection, Matrix::CreateFromAxisAngle(planeNormal, angle * blend));
     m_OrbitDirection2D.Normalize();
-    const Vector3 target = GetOrbitCenter2D(characterPosition) + m_OrbitDirection2D * m_Settings.OrbitDistance2D;
-    const float yaw = std::atan2(-desired.x, -desired.z);
-    UpdatePose(target, yaw, deltaTime, &aimPosition, false);
+    const Vector3 targetPosition = GetOrbitCenter2D(characterPosition) + m_OrbitDirection2D * m_Settings.OrbitDistance2D;
+    const float yaw = std::atan2(-desiredOrbitDirection.x, -desiredOrbitDirection.z);
+    UpdatePose(targetPosition, yaw, deltaTime, &aimPosition, false);
 }
 
-void LucianDrone::UpdatePose(const Vector3& target, float characterYaw, float deltaTime,
+void LucianDrone::UpdatePose(const Vector3& targetPosition, float facingYaw, float deltaTime,
     const Vector3* aimPosition, bool isFollowPosition)
 {
     m_AimPosition = aimPosition ? std::optional<Vector3>(*aimPosition) : std::nullopt;
-    float targetYaw = characterYaw + kModelYawOffset;
+    float targetYaw = facingYaw + kModelYawOffset;
     if (!m_IsTransformInitialized)
     {
-        m_Transform.SetPosition(target);
+        m_Transform.SetPosition(targetPosition);
         m_Transform.SetRotation({0.0f, targetYaw, 0.0f});
         m_IsTransformInitialized = true;
         return;
@@ -191,7 +197,7 @@ void LucianDrone::UpdatePose(const Vector3& target, float characterYaw, float de
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     const float positionBlend = 1.0f - std::exp(-m_Settings.FollowSpeed * safeDeltaTime);
     const float rotationBlend = 1.0f - std::exp(-m_Settings.RotationSpeed * safeDeltaTime);
-    m_Transform.SetPosition(isFollowPosition ? Vector3::Lerp(m_Transform.GetPosition(), target, positionBlend) : target);
+    m_Transform.SetPosition(isFollowPosition ? Vector3::Lerp(m_Transform.GetPosition(), targetPosition, positionBlend) : targetPosition);
     float targetRoll = 0.0f;
     if (aimPosition)
     {
@@ -214,17 +220,21 @@ void LucianDrone::UpdatePose(const Vector3& target, float characterYaw, float de
 void LucianDrone::Fire(ObjectManager& objects)
 {
     if (!m_IsTransformInitialized || !m_ProjectileModel || !m_ProjectileShader) return;
+
     const LucianDroneShootingSettings& shooting = m_Settings.Shooting;
     const Vector3 rotation = m_Transform.GetRotation();
     const Matrix orientation = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
     const Vector3 muzzle = m_Transform.GetPosition() + Vector3::TransformNormal(shooting.MuzzleOffset, orientation);
     const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
     if (!collision) return;
+
     float hitT = 1.0f;
     // 発射口だけが壁の反対側に出ても、壁越しに生成しない。
     if (collision->RaycastStage({m_Transform.GetPosition(), muzzle}, hitT)) return;
+
     Vector3 direction = m_AimPosition ? *m_AimPosition - muzzle : Vector3::TransformNormal(Vector3::UnitX, orientation);
     if (direction.LengthSquared() <= 1.0e-6f) return;
+
     direction.Normalize();
     std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
         shooting.ProjectileRadius, shooting.Attack);
@@ -239,6 +249,7 @@ void LucianDrone::Fire(ObjectManager& objects)
 bool LucianDrone::TryToggleContinuousFire()
 {
     if (!m_IsTransformInitialized || !m_ProjectileModel || !m_ProjectileShader) return false;
+
     m_IsContinuousFireEnabled = !m_IsContinuousFireEnabled;
     return true;
 }
@@ -253,27 +264,31 @@ bool LucianDrone::TryFireProgram(ObjectManager& objects)
 void LucianDrone::UpdateShooting(ObjectManager& objects, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
-    if (m_ShotRemainingSeconds > 0.0f)
+
+    if (m_SecondsUntilNextShot > 0.0f)
     {
-        m_ShotRemainingSeconds -= deltaTime;
+        m_SecondsUntilNextShot -= deltaTime;
     }
     if (!m_IsContinuousFireEnabled)
     {
-        m_ShotRemainingSeconds = std::max(0.0f, m_ShotRemainingSeconds);
+        m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot);
         return;
     }
-    if (m_ShotRemainingSeconds > 0.0f) return;
+    if (m_SecondsUntilNextShot > 0.0f) return;
+
     Fire(objects);
     // 通常の端数は保持し、長い停止後も一度に大量の弾を補充しない。
-    m_ShotRemainingSeconds = std::max(0.0f, m_ShotRemainingSeconds + m_Settings.Shooting.IntervalSeconds);
+    m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot + m_Settings.Shooting.IntervalSeconds);
 }
 
 void LucianDrone::Draw()
 {
     if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
+
     m_Shader->SetGpu();
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     renderer->BindToonForDraw();
     renderer->BindAlphaDitherWithoutFarFade();
     m_Model->Draw(m_Transform.GetWorldMatrix(), m_Appearance, true);
@@ -282,6 +297,7 @@ void LucianDrone::Draw()
 void LucianDrone::DrawShadow()
 {
     if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
+
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
     {
         renderer->SetCullMode(D3D11_CULL_FRONT);

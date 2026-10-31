@@ -12,9 +12,9 @@ namespace
 
     // 規則の移り先を、画面に出す操作提示へ対応させる。提示しない動作は nullopt。
     // 地上の跳躍は、空中では着地までの先行入力になるだけなので提示しない。
-    std::optional<ActionHintId> GetHintId(ActionState target, bool isGrounded)
+    std::optional<ActionHintId> GetHintId(ActionState targetAction, bool isGrounded)
     {
-        switch (target)
+        switch (targetAction)
         {
         case ActionState::AttackA: return ActionHintId::AttackA;
         case ActionState::AttackB: return ActionHintId::AttackB;
@@ -37,29 +37,30 @@ void LucianActionController::GetActionHints(const Input& input, std::vector<Acti
 {
     outHints.clear();
     if (!CanHandleActionInput(input.Direction)) return;
+
     const bool isGrounded = m_Character.GetMovement().IsGrounded();
     constexpr std::pair<LucianTransitionInput, InputAction> kHintInputs[] =
     {
-        {LucianTransitionInput::AttackPressed, InputAction::LightAttack},
+        {LucianTransitionInput::LightAttackPressed, InputAction::LightAttack},
         {LucianTransitionInput::HeavyAttackPressed, InputAction::HeavyAttack},
         {LucianTransitionInput::JumpPressed, InputAction::Jump},
         {LucianTransitionInput::DashPressed, InputAction::Dash},
     };
     for (const auto& [transitionInput, button] : kHintInputs)
     {
-        for (const LucianTransitionRule& rule : GetCurrentTransitions())
+        for (const LucianTransitionRule& rule : GetCurrentTransitionRules())
         {
-            if (rule.Input != transitionInput || !AreTransitionConditionsMet(rule, input.Direction))
+            if (rule.Input != transitionInput || !IsTransitionConditionMet(rule, input.Direction))
             {
                 continue;
             }
-            const std::optional<float> delay = GetTransitionDelaySeconds(rule);
-            if (!delay)
+            const std::optional<float> secondsUntilOpen = GetSecondsUntilTransitionOpens(rule);
+            if (!secondsUntilOpen.has_value())
             {
                 continue;
             }
-            const bool canStart = *delay <= 1.0e-6f && CanStartAction(rule.Target, input.Direction);
-            const bool canBuffer = rule.BufferSeconds > 0.0f && *delay <= rule.BufferSeconds + 1.0e-6f;
+            const bool canStart = secondsUntilOpen.value() <= 1.0e-6f && CanStartAction(rule.Target, input.Direction);
+            const bool canBuffer = rule.BufferSeconds > 0.0f && secondsUntilOpen.value() <= rule.BufferSeconds + 1.0e-6f;
             if (!canStart && !canBuffer)
             {
                 continue;

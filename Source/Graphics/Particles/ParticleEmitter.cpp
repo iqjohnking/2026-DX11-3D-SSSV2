@@ -50,6 +50,7 @@ void ParticleEmitter::Shutdown()
 void ParticleEmitter::Emit()
 {
     if (!m_Manager) return;
+
     for (const ParticleEmitter::Layer& layer : m_Layers)
     {
         m_Manager->SetEmitterPosition(layer.Id, m_Position);
@@ -75,6 +76,7 @@ void ParticleEmitter::Play(const DirectX::SimpleMath::Vector3& position)
 void ParticleEmitter::ClearParticles()
 {
     if (!m_Manager) return;
+
     for (const ParticleEmitter::Layer& layer : m_Layers)
         m_Manager->ClearEmitter(layer.Id);
 }
@@ -82,6 +84,7 @@ void ParticleEmitter::ClearParticles()
 std::size_t ParticleEmitter::GetAliveParticleCount() const
 {
     if (!m_Manager) return 0;
+
     std::size_t count = 0;
     for (const ParticleEmitter::Layer& layer : m_Layers)
         count += m_Manager->GetAliveParticleCount(layer.Id);
@@ -92,6 +95,7 @@ void ParticleEmitter::SetPosition(const DirectX::SimpleMath::Vector3& position)
 {
     m_Position = position;
     if (!m_Manager) return;
+
     for (const ParticleEmitter::Layer& layer : m_Layers) m_Manager->SetEmitterPosition(layer.Id, position);
 }
 
@@ -99,5 +103,6 @@ void ParticleEmitter::SetEmissionEnabled(bool isEnabled)
 {
     m_IsEmissionEnabled = isEnabled;
     if (!m_Manager) return;
+
     for (const ParticleEmitter::Layer& layer : m_Layers) m_Manager->SetEmissionEnabled(layer.Id, isEnabled);
 }

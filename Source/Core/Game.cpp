@@ -192,6 +192,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
 bool Game::SetTimeScale(float scale)
 {
     if (!std::isfinite(scale) || scale <= 0.0f || scale > 1.0f) return false;
+
     m_TimeScale = scale;
     return true;
 }
@@ -557,6 +558,7 @@ void Game::ClearWorld()
 bool Game::IsMouseLookActive() const
 {
     if (IsPaused()) return false;
+
     const SceneBase* scene = m_SceneManager->GetCurrentScene();
 #if defined(_DEBUG)
     if (m_DebugManager->IsVisible()) return false;
@@ -577,6 +579,7 @@ bool Game::ReloadRenderingSettings(std::string& message)
 {
     RenderingSettingsData data;
     if (!RenderingSettingsLoader::Load(data, message)) return false;
+
     // GPU 資源を作れた場合だけ、残りの設定も反映する。
     if (!m_ShadowMapPass.SetSettings(*m_Renderer, data.Shadow))
     {
@@ -595,6 +598,7 @@ bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
 {
     // 画質は先に検証し、GPU 資源を作れない場合は他の選択値も変更しない。
     if (!m_ShadowMapPass.SetPlayerQuality(*m_Renderer, preferences.ShadowQuality)) return false;
+
     m_CameraManager->SetPlayerPreferences(preferences);
     m_SoundManager->SetMasterVolume(preferences.MasterVolume);
     m_SoundManager->SetBgmVolume(preferences.BgmVolume);
@@ -604,10 +608,12 @@ bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
 bool Game::UpdatePauseMenu()
 {
     if (!m_PauseMenu) return false;
+
     const SceneBase* scene = m_SceneManager->GetCurrentScene();
     if (!m_PauseMenu->IsOpen())
     {
         if (!scene || scene->GetName() != SceneName::GAME || !m_InputActions->IsPressed(InputAction::Pause)) return false;
+
         m_PauseMenu->Open(ShadowMapPass::ToPlayerQuality(m_ShadowMapPass.GetSettings()));
         m_SoundManager->SetBgmDucking(m_PauseMenu->GetDefinition().BgmDucking);
         return true;
@@ -663,6 +669,7 @@ bool Game::UpdatePauseMenu()
 void Game::SavePreferencesIfDirty()
 {
     if (!m_IsPreferencesDirty || !m_PauseMenu) return;
+
     std::string error;
     if (!PlayerPreferences::Save(m_PlayerPreferences, m_PauseMenu->GetDefinition().Options, error))
     {

@@ -32,13 +32,13 @@ class CollisionSystem;
 class LucianCharacter final : public PlayableCharacterBase
 {
 public:
-    // 共用素材だけを先に読み、物件や発射元は作らない。
+    // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     const LucianActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
     // 無効な値は反映しない。読み込み済みの素材ファイルを変える場合は再初期化が必要。
-    bool SetActionSettings(const LucianActionSettingsSet& actions);
+    bool SetActionSettings(const LucianActionSettingsSet& actionSettingsSet);
     const LucianAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
-    bool SetAnimationDefinitions(const LucianAnimationDefinitionSet& animations);
+    bool SetAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions);
     // モードは行動・アニメーションから独立し、刀の位置と接地時の待機を決める。
     enum class Mode { Normal, Combat };
     Mode GetMode() const { return m_Mode; }
@@ -47,11 +47,11 @@ public:
 
     // 移動意図と排他的な行動を分ける。未実装の行動は状態を変更しない。
     using ActionState = LucianActionController::ActionState;
-    using ActionResult = LucianActionController::Result;
-    ActionState GetActionState() const { return m_ActionController.GetState(); }
+    using ActionResult = LucianActionController::StartResult;
+    ActionState GetActionState() const { return m_ActionController.GetActionState(); }
     void GetActionHints(std::vector<ActionHint>& outHints) const override;
     // 素材のある行動を開始し、条件を満たさない要求では状態を変更しない。
-    ActionResult TryStartAction(ActionState action, const DirectX::SimpleMath::Vector3& direction);
+    ActionResult TryStartAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
     ActionResult TryInteract();
     ActionResult TryToggleLockOn();
     ActionResult TryChangeLockOnTarget(bool isNext);
@@ -76,8 +76,8 @@ public:
     LucianRenderingSettings GetRenderingSettings() const;
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
-    LucianAnimationController& GetAnimationController() { return m_Animation; }
-    const LucianAnimationController& GetAnimationController() const { return m_Animation; }
+    LucianAnimationController& GetAnimationController() { return m_AnimationController; }
+    const LucianAnimationController& GetAnimationController() const { return m_AnimationController; }
     // objects は Game の世界管理。Lucian が破棄されるまで有効でなければならない。
     LucianCharacter(ObjectManager& objects, CollisionSystem& collision);
     bool Initialize(std::string& error);
@@ -89,7 +89,7 @@ public:
     bool CanBeginVictory(const VictorySettings& settings) const override;
     bool BeginVictory(const VictorySettings& settings) override;
     void UpdateVictory(float deltaTime) override;
-    bool IsVictoryFinished() const override { return m_Animation.IsFinished(); }
+    bool IsVictoryFinished() const override { return m_AnimationController.IsFinished(); }
     void Draw() override;
     void DrawShadow() override;
     bool IsShadowCaster() const override { return IsAlive(); }
@@ -97,9 +97,9 @@ public:
     void AttackWithSword();
 #if defined(_DEBUG)
     // 必要な資源を先に用意し、成功後だけ動作・素材定義をまとめて切り替える。
-    bool ApplyEditorSettings(const LucianActionSettingsSet& actions,
-        const LucianAnimationDefinitionSet& animations, std::string& error);
-    bool StartAnimationPreview(LucianAnimationState from);
+    bool ApplyEditorSettings(const LucianActionSettingsSet& actionSettingsSet,
+        const LucianAnimationDefinitionSet& animationDefinitions, std::string& error);
+    bool StartAnimationPreview(LucianAnimationState fromAnimation);
     void StopAnimationPreview();
 #endif
     // 衝突処理の後に読む。次の Update でイベント一覧を更新する。
@@ -119,15 +119,15 @@ private:
     LucianActionController::Input ReadActionInput() const;
     void UpdateIndependentInput(float deltaTime);
     void UpdateLockOn();
-    bool IsLockOnCandidate(const CharacterBase& target, float maxDistance) const;
+    bool IsLockOnCandidate(const CharacterBase& targetCharacter, float maxDistance) const;
     std::uint64_t SelectLockOnTarget(int switchDirection) const;
     void UpdateWeapons(float deltaTime);
     void UpdateSkirtCloth(float deltaTime);
     void UpdateSwordCollider();
     void UpdateCombatColliders();
     void DrawJustEvadeMessage();
-    void UpdatePhaseEffects();
-    void StopPhaseEffects();
+    void UpdateEventEffects();
+    void StopEventEffects();
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
     void UpdateDeathPresentation(float deltaTime);
     void BindFaceSDF();
@@ -139,13 +139,13 @@ private:
     ColliderId m_HurtColliderId = 0;
     ColliderId m_JustEvadeColliderId = 0;
     LucianJustEvadeSettings m_JustEvadeSettings{};
-    std::uint64_t m_LastJustEvadeActionId = 0;
-    float m_JustEvadeMessageRemaining = 0.0f;
+    std::uint64_t m_LastJustEvadeActionInstanceId = 0;
+    float m_JustEvadeMessageRemainingSeconds = 0.0f;
     ColliderId m_SwordColliderId = 0;
-    // 正式な動作ごとに、命中した物件 Id を一度だけ記録する。
-    std::uint64_t m_MeleeActionId = 0;
-    std::vector<std::uint64_t> m_MeleeHitObjects;
-    // 動作の調整値と、素材・表示・イベント位置の調整値を別々に所有する。
+    // 正式な動作ごとに、命中したオブジェクト Id を一度だけ記録する。
+    std::uint64_t m_MeleeActionInstanceId = 0;
+    std::vector<std::uint64_t> m_MeleeHitObjectIds;
+    // 動作の調整値（再生方法・イベントを含む）と、素材・表示の定義を別々に所有する。
     LucianActionSettingsSet m_ActionSettings;
     // AnimationController の借用元。コントローラーより長く生存する。
     LucianAnimationDefinitionSet m_AnimationDefinitions;
@@ -167,7 +167,7 @@ private:
     // 空中で子機を掴む手。
     int m_LeftHandNodeIndex = -1;
     AlphaDitherParams m_AlphaDitherParams{};
-    LucianAnimationController m_Animation;
+    LucianAnimationController m_AnimationController;
     SkinningPalette m_SkinningPalette;
     // 共有モデルは変更せず、各 Lucian がスカートの粒子と更新用 GPU メッシュを持つ。
     SkirtCloth m_SkirtCloth;
@@ -175,24 +175,24 @@ private:
     LucianSkirtSettings m_SkirtSettings{};
     std::size_t m_SkirtMeshIndex = 0;
     // 左右それぞれ、股・膝・足首のノード番号。
-    std::array<int, 6> m_SkirtLegNodes{{-1, -1, -1, -1, -1, -1}};
+    std::array<int, 6> m_SkirtLegNodeIndices{{-1, -1, -1, -1, -1, -1}};
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     LucianSword m_Sword;
-    // 動作の段階が使う粒子効果の発射元。効果名ごとに、一つの段階で同時に使う数だけ Initialize で作る。
-    using PhaseEffectEmitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
-    static bool BuildPhaseEffectEmitters(const LucianActionSettingsSet& actions, PhaseEffectEmitters& outEmitters, std::string& error);
-    PhaseEffectEmitters m_PhaseEffectEmitters;
+    // 動作イベントが使う粒子効果の発射元。効果名ごとに、一つの動作で同時に使う数だけ Initialize で作る。
+    using EventEffectEmitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
+    static bool BuildEventEffectEmitters(const LucianActionSettingsSet& actionSettingsSet, EventEffectEmitters& outEmitters, std::string& error);
+    EventEffectEmitters m_EventEffectEmitters;
 #if defined(_DEBUG)
     FootIK::Settings m_EditorFootIKSettings{};
 #endif
     // 循環中の効果。所有する動作・段階が終わったら止める。発射元は上の集合が所有する。
-    struct ActivePhaseEffect
+    struct ActiveEventEffect
     {
         ParticleEmitter* Emitter = nullptr;
         DirectX::SimpleMath::Vector3 Offset{};
         std::uint64_t ActionSerial = 0;
         std::uint64_t PhaseSerial = 0;
     };
-    std::vector<ActivePhaseEffect> m_ActivePhaseEffects;
+    std::vector<ActiveEventEffect> m_ActiveEventEffects;
 };

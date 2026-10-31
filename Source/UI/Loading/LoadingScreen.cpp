@@ -22,6 +22,7 @@ bool LoadingScreen::Initialize(const SceneFlowData& data, std::string& error)
     }
     const std::shared_ptr<const Texture> texture = resources->LoadTexture(data.LoadingTexture, error, TextureSamplingMode::Raw);
     if (!texture) return false;
+
     const long long cellWidth = static_cast<long long>(data.FrameWidth) + 2LL * data.PaddingPixels;
     const long long cellHeight = static_cast<long long>(data.FrameHeight) + 2LL * data.PaddingPixels;
     if (data.Columns <= 0 || data.Rows <= 0 || cellWidth <= 0 || cellHeight <= 0 ||
@@ -40,6 +41,7 @@ bool LoadingScreen::Initialize(const SceneFlowData& data, std::string& error)
     }
     std::unique_ptr<SpriteUI> sprite = std::make_unique<SpriteUI>();
     if (!sprite || !sprite->Initialize(texture, error, "shader/SpriteMaskPS.cso")) return false;
+
     if (!sprite->SetSize({data.DisplaySize, data.DisplaySize}) || !sprite->SetFramePaddingPixels(data.PaddingPixels) ||
         !sprite->GetAnimation2D().SetSpriteSheet(data.Columns, data.Rows, data.FrameCount) ||
         !sprite->GetAnimation2D().Play(data.FramesPerSecond))
@@ -73,6 +75,7 @@ void LoadingScreen::Draw(Renderer& renderer, const std::string& loadError)
     ID3D11DeviceContext* context = renderer.GetContext();
     ID3D11RenderTargetView* target = renderer.GetBackBufferTarget();
     if (!context || !target) return;
+
     constexpr float kBlack[] = {0.0f, 0.0f, 0.0f, 1.0f};
     context->OMSetRenderTargets(1, &target, nullptr);
     context->ClearRenderTargetView(target, kBlack);

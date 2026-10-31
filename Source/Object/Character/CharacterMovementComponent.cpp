@@ -28,6 +28,7 @@ namespace
         void Consider(const CollisionContact& contact)
         {
             if (contact.PenetrationDepth <= Penetration) return;
+
             Contact = contact;
             Penetration = contact.PenetrationDepth;
             IsFound = true;
@@ -600,6 +601,7 @@ Vector3 CharacterMovementComponent::ConstrainBodyPush(const Transform& transform
     Vector3 horizontal(displacement.x, 0.0f, displacement.z);
     const float distance = horizontal.Length();
     if (!std::isfinite(distance) || distance <= 1.0e-6f) return Vector3::Zero;
+
     // 一回の補正も半径より小さく刻み、壁を飛び越えないようにする。
     const float stepLength = std::max(step.BuildCapsuleAt(step.m_Position).Radius * 0.5f, 0.01f);
     const int steps = std::clamp(static_cast<int>(std::ceil(std::min(distance / stepLength, 64.0f))), 1, 64);
@@ -803,18 +805,22 @@ Vector3 CharacterMovementComponent::ConstrainAreaDirection(const Vector3& direct
     Vector3 axis = (m_AreaSettings.Mode == AreaMovementMode::Rail) ? m_AreaSettings.RailAxis : m_AreaSettings.MoveAxis;
     axis.y = 0.0f;
     if (axis.LengthSquared() <= 1.0e-6f) return Vector3::Zero;
+
     axis.Normalize();
     const float amount = horizontal.Dot(axis);
     if (std::abs(amount) <= 1.0e-6f) return Vector3::Zero;
+
     return axis * ((amount > 0.0f) ? 1.0f : -1.0f);
 }
 
 Vector3 CharacterMovementComponent::CalculateAreaRailCorrection(const Vector3& position, float deltaTime) const
 {
     if (!m_AreaSettings.IsRailAlignmentEnabled || deltaTime <= 0.0f) return Vector3::Zero;
+
     Vector3 axis = m_AreaSettings.RailAxis;
     axis.y = 0.0f;
     if (axis.LengthSquared() <= 1.0e-6f) return Vector3::Zero;
+
     axis.Normalize();
     const Vector3 offset = position - m_AreaSettings.RailPoint;
     Vector3 correction = m_AreaSettings.RailPoint + axis * offset.Dot(axis) - position;

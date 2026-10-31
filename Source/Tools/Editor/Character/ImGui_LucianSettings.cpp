@@ -20,7 +20,7 @@ namespace
 {
     constexpr const char* kPhaseNames[] = {"Main", "Recovery", "Rise", "Hover", "Fall", "Landing", "Charge"};
     constexpr const char* kEndNames[] = {"Animation", "Time", "Grounded", "Input", "TimeAndHold", "Hold"};
-    using LucianActionTable::kActions;
+    using LucianActionTable::kActionSettings;
     using LucianActionTable::kAnimations;
 
     bool Text(const char* label, std::string& value)
@@ -28,6 +28,7 @@ namespace
         std::vector<char> buffer(std::max(value.size() + 1, std::size_t{512}), '\0');
         std::copy(value.begin(), value.end(), buffer.begin());
         if (!ImGui::InputText(label, buffer.data(), buffer.size())) return false;
+
         value = buffer.data();
         return true;
     }
@@ -65,16 +66,16 @@ namespace
         return isChanged;
     }
 
-    bool SelectAnimation(const char* label, LucianAnimationState& state)
+    bool SelectAnimation(const char* label, LucianAnimationState& animationState)
     {
         bool isChanged = false;
-        if (ImGui::BeginCombo(label, LucianAnimationTransitions::GetStateName(state)))
+        if (ImGui::BeginCombo(label, LucianAnimationTransitions::GetAnimationStateName(animationState)))
         {
             for (std::size_t index = 0; index < std::size(kAnimations); ++index)
             {
-                if (ImGui::Selectable(kAnimations[index].Name, static_cast<std::size_t>(state) == index))
+                if (ImGui::Selectable(kAnimations[index].Name, static_cast<std::size_t>(animationState) == index))
                 {
-                    state = static_cast<LucianAnimationState>(index);
+                    animationState = static_cast<LucianAnimationState>(index);
                     isChanged = true;
                 }
             }
@@ -83,7 +84,7 @@ namespace
         return isChanged;
     }
 
-    bool SelectPhase(const char* label, std::optional<LucianPhase>& phase, const LucianActionSettings& action)
+    bool SelectPhase(const char* label, std::optional<LucianPhase>& phase, const LucianActionSettings& actionSettings)
     {
         bool isChanged = false;
         const char* selected = phase ? kPhaseNames[static_cast<int>(*phase)] : "Whole action";
@@ -94,10 +95,10 @@ namespace
                 phase.reset();
                 isChanged = true;
             }
-            for (const LucianActionPhaseSettings& entry : action.Phases)
-                if (ImGui::Selectable(kPhaseNames[static_cast<int>(entry.Name)], phase == entry.Name))
+            for (const LucianActionPhaseSettings& entry : actionSettings.Phases)
+                if (ImGui::Selectable(kPhaseNames[static_cast<int>(entry.Phase)], phase == entry.Phase))
                 {
-                    phase = entry.Name;
+                    phase = entry.Phase;
                     isChanged = true;
                 }
             ImGui::EndCombo();
@@ -129,21 +130,21 @@ namespace
     }
 
     // 自身で終わりを決める動作（排他動作）か。接続規則を持てるのはこの動作だけ。
-    bool IsExclusiveAction(const LucianActionSettingsSet& actions, const LucianActionSettings& action)
+    bool IsExclusiveActionSettings(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
     {
-        for (const LucianActionTable::StateEntry& row : LucianActionTable::kStates)
-            if (row.Settings && &(actions.*row.Settings) == &action && row.IsExclusive)
+        for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
+            if (row.Settings && &(actionSettingsSet.*row.Settings) == &actionSettings && row.IsExclusive)
             {
                 return true;
             }
         return false;
     }
 
-    // 攻撃動作かはゲーム本体と同じ動作状態の表（LucianActionTable::kStates）で判定し、一覧を二重に持たない。
-    bool IsAttackAction(const LucianActionSettingsSet& actions, const LucianActionSettings& action)
+    // 攻撃動作かはゲーム本体と同じ動作状態の表（LucianActionTable::kActionStates）で判定し、一覧を二重に持たない。
+    bool IsAttackActionSettings(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
     {
-        for (const LucianActionTable::StateEntry& row : LucianActionTable::kStates)
-            if (row.Settings && &(actions.*row.Settings) == &action && row.IsAttack)
+        for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
+            if (row.Settings && &(actionSettingsSet.*row.Settings) == &actionSettings && row.IsAttack)
             {
                 return true;
             }
@@ -172,61 +173,62 @@ namespace
         bool IsChargeUsed = false;
     };
 
-    bool IsOneOf(const LucianActionSettings& action, std::initializer_list<const LucianActionSettings*> actions)
+    bool IsOneOf(const LucianActionSettings& actionSettings, std::initializer_list<const LucianActionSettings*> candidateActionSettings)
     {
-        return std::find(actions.begin(), actions.end(), &action) != actions.end();
+        return std::find(candidateActionSettings.begin(), candidateActionSettings.end(), &actionSettings) != candidateActionSettings.end();
     }
 
-    FieldUsage GetFieldUsage(const LucianActionSettingsSet& set, const LucianActionSettings& action)
+    FieldUsage GetFieldUsage(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
     {
         FieldUsage usage;
-        // 地上移動の速度は Walk／Jog／Run、空中の上限は AirIdle、閃避と回転派生は自身の値を読む。
-        usage.IsMaxSpeedUsed = IsOneOf(action, {&set.Walk, &set.Jog, &set.Run, &set.AirIdle, &set.DashForward, &set.DashBackward,
-            &set.SpinAttack, &set.PodHold});
-        usage.IsGroundTurnUsed = IsOneOf(action, {&set.Walk, &set.Jog, &set.Run});
+        // 地上移動の速度は Walk／Jog／Run、空中の上限は AirIdle、回避と回転派生は自身の値を読む。
+        usage.IsMaxSpeedUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run, &actionSettingsSet.AirIdle, &actionSettingsSet.DashForward, &actionSettingsSet.DashBackward,
+            &actionSettingsSet.SpinAttack, &actionSettingsSet.PodHold});
+        usage.IsGroundTurnUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run});
         usage.IsGaitAccelerationUsed = usage.IsGroundTurnUsed;
-        usage.IsPodHold = &action == &set.PodHold;
+        usage.IsPodHold = &actionSettings == &actionSettingsSet.PodHold;
         usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsPodHold;
-        usage.IsDashCurveUsed = IsOneOf(action, {&set.DashForward, &set.DashBackward});
-        usage.IsTimeoutUsed = &action == &set.CombatIdle;
-        usage.IsDirectionMemoryUsed = &action == &set.Run;
-        usage.IsDirectionDotUsed = &action == &set.RunTurn180;
-        usage.IsTurnSecondsUsed = IsOneOf(action, {&set.AttackB, &set.AttackC, &set.HeavyAttack, &set.AirHeavyAttack});
-        usage.IsJumpVelocityUsed = IsOneOf(action, {&set.JumpStart, &set.DoubleJump, &set.AirAttack});
-        usage.IsAttack = IsAttackAction(set, action);
-        usage.IsGroundSwing = IsOneOf(action, {&set.AttackA, &set.AttackB, &set.AttackC, &set.HeavyAttack});
-        usage.IsAirHeavy = &action == &set.AirHeavyAttack;
-        usage.IsSpin = IsOneOf(action, {&set.AirAttack, &set.SpinAttack});
-        usage.IsChargeUsed = std::any_of(action.Phases.begin(), action.Phases.end(),
+        usage.IsDashCurveUsed = IsOneOf(actionSettings, {&actionSettingsSet.DashForward, &actionSettingsSet.DashBackward});
+        usage.IsTimeoutUsed = &actionSettings == &actionSettingsSet.CombatIdle;
+        usage.IsDirectionMemoryUsed = &actionSettings == &actionSettingsSet.Run;
+        usage.IsDirectionDotUsed = &actionSettings == &actionSettingsSet.RunTurn180;
+        usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack});
+        usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack});
+        usage.IsAttack = IsAttackActionSettings(actionSettingsSet, actionSettings);
+        usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack});
+        usage.IsAirHeavy = &actionSettings == &actionSettingsSet.AirHeavyAttack;
+        usage.IsSpin = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.SpinAttack});
+        usage.IsChargeUsed = std::any_of(actionSettings.Phases.begin(), actionSettings.Phases.end(),
             [](const LucianActionPhaseSettings& phase) { return phase.End == LucianPhaseEnd::Hold; });
         return usage;
     }
 
-    bool DrawPhases(LucianActionSettings& action, const FieldUsage& usage)
+    bool DrawPhases(LucianActionSettings& actionSettings, const FieldUsage& usage)
     {
         bool isChanged = false;
         if (!ImGui::CollapsingHeader("Phases and playback", ImGuiTreeNodeFlags_DefaultOpen)) return false;
+
         ImGui::TextWrapped("Phase names and end rules belong to the action. Playback ranges use clip ratios; duration uses real seconds.");
-        for (LucianActionPhaseSettings& phase : action.Phases)
+        for (LucianActionPhaseSettings& phase : actionSettings.Phases)
         {
-            ImGui::PushID(static_cast<int>(phase.Name));
-            if (ImGui::TreeNodeEx(kPhaseNames[static_cast<int>(phase.Name)], ImGuiTreeNodeFlags_DefaultOpen))
+            ImGui::PushID(static_cast<int>(phase.Phase));
+            if (ImGui::TreeNodeEx(kPhaseNames[static_cast<int>(phase.Phase)], ImGuiTreeNodeFlags_DefaultOpen))
             {
                 ImGui::Text("Ends: %s", kEndNames[static_cast<int>(phase.End)]);
                 isChanged |= SelectAnimation("Animation", phase.Animation);
                 isChanged |= Number("Playback speed", phase.Playback.PlaybackSpeed);
-                isChanged |= ImGui::SliderFloat("Start clip ratio", &phase.Playback.StartNormalizedTime, 0.0f, 1.0f, "%.4f");
-                isChanged |= ImGui::SliderFloat("Hold clip ratio", &phase.Playback.HoldNormalizedTime, 0.0f, 1.0f, "%.4f");
+                isChanged |= ImGui::SliderFloat("Start clip ratio", &phase.Playback.StartClipRatio, 0.0f, 1.0f, "%.4f");
+                isChanged |= ImGui::SliderFloat("Hold clip ratio", &phase.Playback.StopClipRatio, 0.0f, 1.0f, "%.4f");
                 isChanged |= Number("Duration seconds (0 = full clip)", phase.DurationSeconds);
                 // 移動の解除は収刀段階だけが読む。
-                isChanged |= NumberIf(phase.Name == LucianPhase::Recovery, "Move cancel tail seconds", phase.MoveCancelTailSeconds);
+                isChanged |= NumberIf(phase.Phase == LucianPhase::Recovery, "Move cancel tail seconds", phase.MoveCancelTailSeconds);
                 isChanged |= ImGui::Checkbox("Allow ledge fall", &phase.IsLedgeFallAllowed);
-                const bool isForwardUsed = usage.IsGroundSwing && phase.Name != LucianPhase::Recovery;
+                const bool isForwardUsed = usage.IsGroundSwing && phase.Phase != LucianPhase::Recovery;
                 isChanged |= NumberIf(isForwardUsed, "Forward distance", phase.ForwardDistance);
-                isChanged |= SliderIf(isForwardUsed, "Move start clip ratio", phase.MoveStartNormalizedTime);
-                isChanged |= SliderIf(isForwardUsed, "Move end clip ratio", phase.MoveEndNormalizedTime);
-                isChanged |= NumberIf(usage.IsAirHeavy && phase.Name == LucianPhase::Rise, "Rise height", phase.RiseHeight);
-                isChanged |= NumberIf(usage.IsPodHold || (usage.IsAirHeavy && (phase.Name == LucianPhase::Fall || phase.Name == LucianPhase::Landing)),
+                isChanged |= SliderIf(isForwardUsed, "Move start clip ratio", phase.MoveStartClipRatio);
+                isChanged |= SliderIf(isForwardUsed, "Move end clip ratio", phase.MoveEndClipRatio);
+                isChanged |= NumberIf(usage.IsAirHeavy && phase.Phase == LucianPhase::Rise, "Rise height", phase.RiseHeight);
+                isChanged |= NumberIf(usage.IsPodHold || (usage.IsAirHeavy && (phase.Phase == LucianPhase::Fall || phase.Phase == LucianPhase::Landing)),
                     "Fall speed", phase.FallSpeed);
                 isChanged |= NumberIf(usage.IsSpin, "Spin turns", phase.SpinTurns);
                 ImGui::TreePop();
@@ -289,9 +291,13 @@ namespace
     EventKind GetEventKind(const std::string& name)
     {
         if (name == "HitboxOn") return EventKind::HitboxOn;
+
         if (name == "HitboxOff") return EventKind::HitboxOff;
+
         if (name.starts_with(kSoundPrefix)) return EventKind::Sound;
+
         if (name.starts_with(kEffectPrefix)) return EventKind::Effect;
+
         return EventKind::Invalid;
     }
 
@@ -310,9 +316,9 @@ namespace
     bool SelectEventKind(LucianActionEventDefinition& event, bool isAttack, const EventResourceNames& resources)
     {
         const EventKind kind = GetEventKind(event.Name);
-        const std::string preview = (kind == EventKind::Invalid) ? "Invalid: " + event.Name : kEventKindNames[static_cast<int>(kind)];
+        const std::string comboPreviewText = (kind == EventKind::Invalid) ? "Invalid: " + event.Name : kEventKindNames[static_cast<int>(kind)];
         bool isChanged = false;
-        if (ImGui::BeginCombo("Event type", preview.c_str()))
+        if (ImGui::BeginCombo("Event type", comboPreviewText.c_str()))
         {
             for (int index = 0; index < static_cast<int>(std::size(kEventKindNames)); ++index)
             {
@@ -340,14 +346,14 @@ namespace
     // Sound:／Effect: の後ろの名前を、設定ファイルにある名前から選ぶ。設定ファイルにない名前は missing と表示する。
     bool SelectEventResource(const char* label, const char* prefix, std::string& eventName, const std::vector<std::string>& names)
     {
-        const std::string current = eventName.substr(std::strlen(prefix));
-        const bool isKnown = std::find(names.begin(), names.end(), current) != names.end();
-        const std::string preview = isKnown ? current : (current.empty() ? std::string("Select") : current + " (missing)");
+        const std::string currentResourceName = eventName.substr(std::strlen(prefix));
+        const bool isKnown = std::find(names.begin(), names.end(), currentResourceName) != names.end();
+        const std::string comboPreviewText = isKnown ? currentResourceName : (currentResourceName.empty() ? std::string("Select") : currentResourceName + " (missing)");
         bool isChanged = false;
-        if (ImGui::BeginCombo(label, preview.c_str()))
+        if (ImGui::BeginCombo(label, comboPreviewText.c_str()))
         {
             for (const std::string& name : names)
-                if (ImGui::Selectable(name.c_str(), name == current))
+                if (ImGui::Selectable(name.c_str(), name == currentResourceName))
                 {
                     eventName = prefix + name;
                     isChanged = true;
@@ -357,9 +363,10 @@ namespace
         return isChanged;
     }
 
-    bool DrawEvents(LucianActionSettings& action, bool isAttack)
+    bool DrawEvents(LucianActionSettings& actionSettings, bool isAttack)
     {
         if (!ImGui::CollapsingHeader("Events")) return false;
+
         ImGui::PushID("Events");
         EventResourceNames& resources = GetEventResourceNames();
         if (ImGui::Button("Reload sound / effect lists"))
@@ -372,10 +379,10 @@ namespace
         }
         bool isChanged = false;
         int remove = -1;
-        for (std::size_t index = 0; index < action.Events.size(); ++index)
+        for (std::size_t index = 0; index < actionSettings.Events.size(); ++index)
         {
             ImGui::PushID(static_cast<int>(index));
-            LucianActionEventDefinition& event = action.Events[index];
+            LucianActionEventDefinition& event = actionSettings.Events[index];
             isChanged |= SelectEventKind(event, isAttack, resources);
             const EventKind kind = GetEventKind(event.Name);
             if (kind == EventKind::Sound)
@@ -408,9 +415,9 @@ namespace
                 {
                     event.Phase.reset();
                 }
-                else if (!event.Phase && !action.Phases.empty())
+                else if (!event.Phase && !actionSettings.Phases.empty())
                 {
-                    event.Phase = action.Phases.front().Name;
+                    event.Phase = actionSettings.Phases.front().Phase;
                 }
                 isChanged = true;
             }
@@ -419,10 +426,10 @@ namespace
                 const char* selected = event.Phase ? kPhaseNames[static_cast<int>(*event.Phase)] : "Select phase";
                 if (ImGui::BeginCombo("Phase", selected))
                 {
-                    for (const LucianActionPhaseSettings& phase : action.Phases)
-                        if (ImGui::Selectable(kPhaseNames[static_cast<int>(phase.Name)], event.Phase == phase.Name))
+                    for (const LucianActionPhaseSettings& phase : actionSettings.Phases)
+                        if (ImGui::Selectable(kPhaseNames[static_cast<int>(phase.Phase)], event.Phase == phase.Phase))
                         {
-                            event.Phase = phase.Name;
+                            event.Phase = phase.Phase;
                             isChanged = true;
                         }
                     ImGui::EndCombo();
@@ -460,12 +467,12 @@ namespace
         }
         if (remove >= 0)
         {
-            action.Events.erase(action.Events.begin() + remove);
+            actionSettings.Events.erase(actionSettings.Events.begin() + remove);
             isChanged = true;
         }
         if (ImGui::Button("Add event"))
         {
-            LucianActionEventDefinition& added = action.Events.emplace_back();
+            LucianActionEventDefinition& added = actionSettings.Events.emplace_back();
             added.Name = MakeDefaultEventName(isAttack ? EventKind::HitboxOn : EventKind::Sound, resources);
             isChanged = true;
         }
@@ -485,12 +492,13 @@ namespace
         int selected = (!value) ? 0 : ((*value) ? 1 : 2);
         const char* names[] = {"Any", trueName, falseName};
         if (!ImGui::Combo(label, &selected, names, 3)) return false;
+
         value = (selected == 0) ? std::nullopt : std::optional<bool>(selected == 1);
         return true;
     }
 
     // 接続規則の一覧。上の行ほど優先するため、並び替えもできる。action が nullptr なら通常状態の規則で、時間の範囲を持たない。
-    bool DrawTransitions(std::vector<LucianTransitionRule>& rules, const LucianActionSettings* action)
+    bool DrawTransitions(std::vector<LucianTransitionRule>& rules, const LucianActionSettings* actionSettings)
     {
         bool isChanged = false;
         int remove = -1;
@@ -506,28 +514,28 @@ namespace
                 rule.Input = static_cast<LucianTransitionInput>(input);
                 isChanged = true;
             }
-            const char* targetName = (rule.Target < LucianActionState::Count) ? LucianActionTable::GetState(rule.Target).Name : "Select";
+            const char* targetName = (rule.Target < LucianActionState::Count) ? LucianActionTable::GetActionStateEntry(rule.Target).Name : "Select";
             if (ImGui::BeginCombo("Target", targetName))
             {
-                for (const LucianActionTable::StateEntry& row : LucianActionTable::kStates)
-                    if (row.IsTransitionTarget && ImGui::Selectable(row.Name, row.State == rule.Target))
+                for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
+                    if (row.IsTransitionTarget && ImGui::Selectable(row.Name, row.ActionState == rule.Target))
                     {
-                        rule.Target = row.State;
+                        rule.Target = row.ActionState;
                         isChanged = true;
                     }
                 ImGui::EndCombo();
             }
-            if (action)
+            if (actionSettings)
             {
-                isChanged |= SelectPhase("Timeline", rule.Window.Phase, *action);
-                isChanged |= ImGui::SliderFloat(rule.Window.Phase ? "Start phase ratio" : "Start action ratio", &rule.Window.StartProgress, 0.0f, 1.0f, "%.4f");
-                isChanged |= ImGui::SliderFloat(rule.Window.Phase ? "End phase ratio" : "End action ratio", &rule.Window.EndProgress, 0.0f, 1.0f, "%.4f");
+                isChanged |= SelectPhase("Timeline", rule.Window.Phase, *actionSettings);
+                isChanged |= ImGui::SliderFloat(rule.Window.Phase ? "Start phase ratio" : "Start action ratio", &rule.Window.StartRatio, 0.0f, 1.0f, "%.4f");
+                isChanged |= ImGui::SliderFloat(rule.Window.Phase ? "End phase ratio" : "End action ratio", &rule.Window.EndRatio, 0.0f, 1.0f, "%.4f");
             }
             isChanged |= SelectCondition("Grounded", rule.IsGrounded, "Grounded", "Airborne");
             isChanged |= SelectCondition("Direction", rule.HasDirection, "With direction", "Without direction");
-            const bool isPressed = rule.Input == LucianTransitionInput::AttackPressed || rule.Input == LucianTransitionInput::HeavyAttackPressed ||
+            const bool isPressed = rule.Input == LucianTransitionInput::LightAttackPressed || rule.Input == LucianTransitionInput::HeavyAttackPressed ||
                 rule.Input == LucianTransitionInput::JumpPressed || rule.Input == LucianTransitionInput::DashPressed;
-            const bool isHeld = rule.Input == LucianTransitionInput::AttackHeld || rule.Input == LucianTransitionInput::JumpHeld;
+            const bool isHeld = rule.Input == LucianTransitionInput::LightAttackHeld || rule.Input == LucianTransitionInput::JumpHeld;
             isChanged |= NumberIf(isPressed, "Buffer seconds", rule.BufferSeconds);
             isChanged |= NumberIf(isHeld, "Hold seconds", rule.HoldSeconds);
             if (index > 0 && ImGui::Button("Move up"))
@@ -557,11 +565,11 @@ namespace
             LucianTransitionRule& added = rules.emplace_back();
             added.Target = LucianActionState::AttackA;
             // 不定長の段階を持つ動作では動作全体の範囲が使えないため、最初の段階の全体を範囲にする。
-            const bool isAnyPhaseIndefinite = action && std::any_of(action->Phases.begin(), action->Phases.end(),
+            const bool isAnyPhaseIndefinite = actionSettings && std::any_of(actionSettings->Phases.begin(), actionSettings->Phases.end(),
                 [](const LucianActionPhaseSettings& phase) { return phase.End != LucianPhaseEnd::Animation && phase.End != LucianPhaseEnd::Time; });
             if (isAnyPhaseIndefinite)
             {
-                added.Window.Phase = action->Phases.front().Name;
+                added.Window.Phase = actionSettings->Phases.front().Phase;
             }
             isChanged = true;
         }
@@ -570,19 +578,19 @@ namespace
         return isChanged;
     }
 
-    void FileControls(LucianSettingsEditor& editor, LucianCharacter& character, bool isActions)
+    void FileControls(LucianSettingsEditor& editor, LucianCharacter& character, bool isActionSettings)
     {
         using Command = LucianSettingsEditor::Command;
         ImGui::TextWrapped("Edits are a draft. Apply stops the current action and rebuilds animation / effect resources. Lucian must be alive and grounded.");
         ImGui::BeginDisabled(editor.IsPending());
         if (ImGui::Button("Apply"))
         {
-            editor.Request(isActions ? Command::ApplyActions : Command::ApplyAnimations, character.GetId());
+            editor.Request(isActionSettings ? Command::ApplyActionSettings : Command::ApplyAnimationDefinitions, character.GetId());
         }
         ImGui::SameLine();
         if (ImGui::Button("Save"))
         {
-            editor.Request(isActions ? Command::SaveActions : Command::SaveAnimations, character.GetId());
+            editor.Request(isActionSettings ? Command::SaveActionSettings : Command::SaveAnimationDefinitions, character.GetId());
         }
         ImGui::SameLine();
         if (ImGui::Button("Reload saved"))
@@ -594,7 +602,7 @@ namespace
             ImGui::TextUnformatted("Replace this tab's draft with the saved settings and apply them?");
             if (ImGui::Button("Reload"))
             {
-                editor.Request(isActions ? Command::ReloadActions : Command::ReloadAnimations, character.GetId());
+                editor.Request(isActionSettings ? Command::ReloadActionSettings : Command::ReloadAnimationDefinitions, character.GetId());
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
@@ -605,9 +613,9 @@ namespace
             ImGui::EndPopup();
         }
         ImGui::EndDisabled();
-        const bool isModified = isActions ? editor.IsActionsModified : editor.IsAnimationsModified;
+        const bool isModified = isActionSettings ? editor.IsActionSettingsModified : editor.IsAnimationDefinitionsModified;
         ImGui::TextUnformatted(isModified ? "Unsaved draft changes" : "No unsaved draft edits");
-        ImGui::TextDisabled("%s", isActions ? "assets/settings/lucian.json (actions only)" : "assets/animation_settings/lucian_animations.json");
+        ImGui::TextDisabled("%s", isActionSettings ? "assets/settings/lucian.json (actions only)" : "assets/animation_settings/lucian_animations.json");
         ImGui::TextWrapped("%s", editor.Message.c_str());
         ImGui::Separator();
     }
@@ -619,54 +627,54 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     ImGui::PushID("Actions");
     FileControls(editor, character, true);
     static int selected = 0;
-    if (ImGui::BeginCombo("Action", kActions[selected].Name))
+    if (ImGui::BeginCombo("Action", kActionSettings[selected].Name))
     {
-        for (int index = 0; index < static_cast<int>(std::size(kActions)); ++index)
-            if (ImGui::Selectable(kActions[index].Name, index == selected))
+        for (int index = 0; index < static_cast<int>(std::size(kActionSettings)); ++index)
+            if (ImGui::Selectable(kActionSettings[index].Name, index == selected))
             {
                 selected = index;
             }
         ImGui::EndCombo();
     }
-    LucianActionSettings& action = editor.Actions.*kActions[selected].Settings;
-    const FieldUsage usage = GetFieldUsage(editor.Actions, action);
+    LucianActionSettings& actionSettings = editor.ActionSettings.*kActionSettings[selected].Settings;
+    const FieldUsage usage = GetFieldUsage(editor.ActionSettings, actionSettings);
     const bool isAttack = usage.IsAttack;
-    bool isChanged = DrawPhases(action, usage);
+    bool isChanged = DrawPhases(actionSettings, usage);
     if (ImGui::CollapsingHeader("Movement and input"))
     {
         ImGui::TextDisabled("Grayed-out fields are not read by this action.");
-        isChanged |= NumberIf(usage.IsGaitAccelerationUsed, "Start Speed", action.StartSpeed);
-        isChanged |= NumberIf(usage.IsMaxSpeedUsed, "Max Speed", action.MaxSpeed);
-        isChanged |= NumberIf(usage.IsGaitAccelerationUsed, "Acceleration", action.Acceleration);
-        isChanged |= NumberIf(usage.IsGaitAccelerationUsed, "Deceleration", action.Deceleration);
-        isChanged |= NumberIf(usage.IsTurnRateUsed, "Turn Degrees Per Second", action.TurnDegreesPerSecond);
-        isChanged |= NumberIf(usage.IsGroundTurnUsed, "Minimum Turn Speed Scale", action.MinimumTurnSpeedScale);
-        isChanged |= NumberIf(usage.IsDashCurveUsed, "Acceleration Seconds", action.AccelerationSeconds);
-        isChanged |= NumberIf(usage.IsDashCurveUsed, "Deceleration Seconds", action.DecelerationSeconds);
-        isChanged |= NumberIf(usage.IsTimeoutUsed, "Timeout Seconds", action.TimeoutSeconds);
-        isChanged |= NumberIf(usage.IsDirectionMemoryUsed, "Direction Memory Seconds", action.DirectionMemorySeconds);
-        isChanged |= NumberIf(usage.IsDirectionDotUsed, "Direction Dot", action.DirectionDot);
-        isChanged |= NumberIf(usage.IsTurnSecondsUsed, "Turn Seconds", action.TurnSeconds);
-        isChanged |= NumberIf(usage.IsJumpVelocityUsed, "Jump Velocity", action.JumpVelocity);
+        isChanged |= NumberIf(usage.IsGaitAccelerationUsed, "Start Speed", actionSettings.StartSpeed);
+        isChanged |= NumberIf(usage.IsMaxSpeedUsed, "Max Speed", actionSettings.MaxSpeed);
+        isChanged |= NumberIf(usage.IsGaitAccelerationUsed, "Acceleration", actionSettings.Acceleration);
+        isChanged |= NumberIf(usage.IsGaitAccelerationUsed, "Deceleration", actionSettings.Deceleration);
+        isChanged |= NumberIf(usage.IsTurnRateUsed, "Turn Degrees Per Second", actionSettings.TurnDegreesPerSecond);
+        isChanged |= NumberIf(usage.IsGroundTurnUsed, "Minimum Turn Speed Scale", actionSettings.MinimumTurnSpeedScale);
+        isChanged |= NumberIf(usage.IsDashCurveUsed, "Acceleration Seconds", actionSettings.AccelerationSeconds);
+        isChanged |= NumberIf(usage.IsDashCurveUsed, "Deceleration Seconds", actionSettings.DecelerationSeconds);
+        isChanged |= NumberIf(usage.IsTimeoutUsed, "Timeout Seconds", actionSettings.TimeoutSeconds);
+        isChanged |= NumberIf(usage.IsDirectionMemoryUsed, "Direction Memory Seconds", actionSettings.DirectionMemorySeconds);
+        isChanged |= NumberIf(usage.IsDirectionDotUsed, "Direction Dot", actionSettings.DirectionDot);
+        isChanged |= NumberIf(usage.IsTurnSecondsUsed, "Turn Seconds", actionSettings.TurnSeconds);
+        isChanged |= NumberIf(usage.IsJumpVelocityUsed, "Jump Velocity", actionSettings.JumpVelocity);
     }
     if (ImGui::CollapsingHeader("Attack and hitbox"))
     {
         ImGui::BeginDisabled(!usage.IsAttack);
-        isChanged |= Number("Blade hitbox radius", action.AttackHitboxRadius);
-        isChanged |= DrawAttack(action.Attack);
+        isChanged |= Number("Blade hitbox radius", actionSettings.AttackHitboxRadius);
+        isChanged |= DrawAttack(actionSettings.Attack);
         ImGui::EndDisabled();
         if (!usage.IsAttack)
         {
             ImGui::TextDisabled("Only attack actions use the hitbox and attack settings.");
         }
     }
-    isChanged |= DrawEvents(action, isAttack);
+    isChanged |= DrawEvents(actionSettings, isAttack);
     if (ImGui::CollapsingHeader("Transitions"))
     {
         ImGui::PushID("Transitions");
-        if (IsExclusiveAction(editor.Actions, action))
+        if (IsExclusiveActionSettings(editor.ActionSettings, actionSettings))
         {
-            isChanged |= DrawTransitions(action.Transitions, &action);
+            isChanged |= DrawTransitions(actionSettings.Transitions, &actionSettings);
         }
         else
         {
@@ -677,18 +685,18 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     if (ImGui::CollapsingHeader("Free transitions (idle, move, air, landing)"))
     {
         ImGui::PushID("FreeTransitions");
-        isChanged |= DrawTransitions(editor.Actions.FreeTransitions, nullptr);
+        isChanged |= DrawTransitions(editor.ActionSettings.FreeTransitions, nullptr);
         ImGui::PopID();
     }
     if (ImGui::CollapsingHeader("Charge levels"))
     {
         ImGui::BeginDisabled(!usage.IsChargeUsed);
         int remove = -1;
-        for (std::size_t index = 0; index < action.ChargeLevels.size(); ++index)
+        for (std::size_t index = 0; index < actionSettings.ChargeLevels.size(); ++index)
         {
             ImGui::PushID(static_cast<int>(index));
-            isChanged |= Number("Minimum held seconds", action.ChargeLevels[index].MinSeconds);
-            isChanged |= DrawAttack(action.ChargeLevels[index].Attack);
+            isChanged |= Number("Minimum held seconds", actionSettings.ChargeLevels[index].MinSeconds);
+            isChanged |= DrawAttack(actionSettings.ChargeLevels[index].Attack);
             if (ImGui::Button("Remove level"))
             {
                 remove = static_cast<int>(index);
@@ -698,12 +706,12 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         }
         if (remove >= 0)
         {
-            action.ChargeLevels.erase(action.ChargeLevels.begin() + remove);
+            actionSettings.ChargeLevels.erase(actionSettings.ChargeLevels.begin() + remove);
             isChanged = true;
         }
         if (ImGui::Button("Add charge level"))
         {
-            action.ChargeLevels.push_back({0.0f, action.Attack});
+            actionSettings.ChargeLevels.push_back({0.0f, actionSettings.Attack});
             isChanged = true;
         }
         ImGui::EndDisabled();
@@ -711,10 +719,10 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     }
     if (isChanged)
     {
-        editor.IsActionsModified = true;
+        editor.IsActionSettingsModified = true;
         editor.Message.clear();
     }
-    if (!editor.Actions.IsValid())
+    if (!editor.ActionSettings.IsValid())
     {
         ImGui::TextWrapped("Draft has invalid values or incompatible phase rules. Correct these before applying.");
     }
@@ -728,17 +736,17 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     FileControls(editor, character, false);
     static LucianAnimationState selected = LucianAnimationState::Idle;
     SelectAnimation("Animation", selected);
-    LucianAnimationDefinition& animation = editor.Animations.*kAnimations[static_cast<std::size_t>(selected)].Definition;
-    bool isChanged = Text("Animation file", animation.AnimationFile);
+    LucianAnimationDefinition& animationDefinition = editor.AnimationDefinitions.*kAnimations[static_cast<std::size_t>(selected)].Definition;
+    bool isChanged = Text("Animation file", animationDefinition.AnimationFile);
     ImGui::TextDisabled("Relative to assets/model/DrHeart_Lucian_SF/");
-    isChanged |= ImGui::Checkbox("Loop", &animation.IsLooping);
-    isChanged |= ImGui::Checkbox("Foot IK enabled", &animation.IsFootIKEnabled);
-    isChanged |= Number("Foot IK search down", animation.FootIKSearchDown);
-    isChanged |= Number("Foot IK contact range", animation.FootIKContactRange);
-    isChanged |= Number("Model yaw offset (degrees)", animation.ModelYawOffsetDegrees);
+    isChanged |= ImGui::Checkbox("Loop", &animationDefinition.IsLooping);
+    isChanged |= ImGui::Checkbox("Foot IK enabled", &animationDefinition.IsFootIKEnabled);
+    isChanged |= Number("Foot IK search down", animationDefinition.FootIKSearchDown);
+    isChanged |= Number("Foot IK contact range", animationDefinition.FootIKContactRange);
+    isChanged |= Number("Model yaw offset (degrees)", animationDefinition.ModelYawOffsetDegrees);
     if (isChanged)
     {
-        editor.IsAnimationsModified = true;
+        editor.IsAnimationDefinitionsModified = true;
         editor.Message.clear();
     }
     ImGui::TextWrapped("Playback speed and clip range belong to Actions. Preview uses the last applied settings.");
@@ -754,7 +762,7 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     }
     LucianAnimationController& controller = character.GetAnimationController();
     ImGui::BeginDisabled(!controller.IsPreviewing());
-    float time = controller.GetNormalizedTime();
+    float time = controller.GetClipRatio();
     if (ImGui::SliderFloat("Preview clip ratio", &time, 0.0f, 1.0f, "%.4f"))
     {
         controller.SeekPreview(time);

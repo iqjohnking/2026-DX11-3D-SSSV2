@@ -117,6 +117,7 @@ std::shared_ptr<ObjectBase> SceneDefinitionApplier::FindObject(const std::string
 {
     const std::map<std::string, Binding>::const_iterator found = m_Objects.find(id);
     if (found == m_Objects.end()) return nullptr;
+
     std::shared_ptr<ObjectBase> object = found->second.Object.lock();
     return (object && !object->IsDestroyRequested()) ? object : nullptr;
 }
@@ -164,6 +165,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         std::shared_ptr<GoalObject> goal = std::make_shared<GoalObject>(definition.Size, GetPlayer());
         goal->SetTransform(definition.InitialTransform);
         if (!goal->Initialize(error)) return false;
+
         object = goal;
         break;
     }
@@ -172,6 +174,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>(objects, collision);
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
+
         std::string message;
         LucianRenderingSettings renderingSettings;
         if (RenderingSettingsLoader::LoadLucianSettings(renderingSettings, message))
@@ -199,6 +202,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         }
         enemy->SetTransform(definition.InitialTransform);
         if (!enemy->Initialize(error)) return false;
+
         object = enemy;
         break;
     }
@@ -207,6 +211,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     {
         terrain->SetTransform(definition.InitialTransform);
         if (!terrain->Initialize(error)) return false;
+
         object = terrain;
     }
     if (!object)
@@ -267,6 +272,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
     }
     std::shared_ptr<PlayerGroundIndicator> indicator = std::make_shared<PlayerGroundIndicator>(GetPlayer(), game.GetCollisionSystem());
     if (!indicator->Initialize(error)) return false;
+
     game.GetObjectManager().Add(indicator);
     game.GetObjectManager().ApplyPendingObjects();
     error.clear();
@@ -385,14 +391,17 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
     for (const SceneObjectDefinition& object : definition.Objects)
     {
         if (cancelled.load()) return false;
+
         if (object.Type == SceneObjectType::Lucian && !isPlayerLoaded)
         {
             if (!LucianCharacter::PreloadResources(cancelled, error)) return false;
+
             isPlayerLoaded = true;
         }
         if ((object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged) && !isRobotLoaded)
         {
             if (!EnemyRobotBase::PreloadResources(cancelled, error)) return false;
+
             isRobotLoaded = true;
         }
     }

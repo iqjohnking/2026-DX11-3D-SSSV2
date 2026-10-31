@@ -47,5 +47,5 @@ struct LucianCharacterData
     LucianDroneSettings Drone{};
     LucianLockOnSettings LockOn{};
     LucianJustEvadeSettings JustEvade{};
-    LucianActionSettingsSet Actions{};
+    LucianActionSettingsSet ActionSettings{};
 };

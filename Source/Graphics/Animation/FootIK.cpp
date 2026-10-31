@@ -55,6 +55,7 @@ bool FootIK::Initialize(const Skeleton& skeleton, const RigDefinition& rig, cons
         skeleton.FindNodeIndex(rig.RightToes),
     };
     if (!IsLegChainValid(skeleton, leftLeg) || !IsLegChainValid(skeleton, rightLeg)) return false;
+
     for (Leg* leg : {&leftLeg, &rightLeg})
     {
         leg->ForwardAxisLocal = BuildForwardAxisLocal(skeleton, *leg, rig.ToesUpAxisLocal);

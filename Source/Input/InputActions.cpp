@@ -81,6 +81,7 @@ namespace
     ButtonSample ReadPadButton(const ControllerInput* pad, InputAPI::GameInputGamepadButtons button)
     {
         if (!pad) return {};
+
         return {(pad->Gamepad.buttons & button) != 0, (pad->PreviousGamepad.buttons & button) != 0};
     }
 
@@ -245,11 +246,16 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
 int InputActions::GetLockTargetSwitchDirection(float stickDeadZone) const
 {
     if (IsPressed(InputAction::LockTargetLookPrevious)) return -1;
+
     if (IsPressed(InputAction::LockTargetLookNext)) return 1;
+
     if (!std::isfinite(stickDeadZone) || stickDeadZone <= 0.0f || stickDeadZone >= 1.0f) return 0;
+
     const float current = GetValue(InputAction::PodAim).x;
     if (current <= -stickDeadZone && m_PreviousRightStickX > -stickDeadZone) return -1;
+
     if (current >= stickDeadZone && m_PreviousRightStickX < stickDeadZone) return 1;
+
     return 0;
 }
 

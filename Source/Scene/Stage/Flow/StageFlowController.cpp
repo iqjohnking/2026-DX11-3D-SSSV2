@@ -21,6 +21,7 @@ bool StageFlowController::Initialize(std::weak_ptr<PlayableCharacterBase> player
     m_Progress = Progress::Playing;
     m_Player = std::move(player);
     if (!VictorySettingsLoader::Load(m_VictorySettings, error)) return false;
+
     const std::shared_ptr<PlayableCharacterBase> character = m_Player.lock();
     if (!character || !character->CanBeginVictory(m_VictorySettings))
     {
@@ -33,6 +34,7 @@ bool StageFlowController::Initialize(std::weak_ptr<PlayableCharacterBase> player
 bool StageFlowController::ProcessConditions(const SceneDefinitionApplier& objects)
 {
     if (!IsGameplayActive()) return false;
+
     for (const SceneObjectDefinition& definition : objects.GetAppliedDefinition().Objects)
     {
         if (definition.Type != SceneObjectType::Goal)
@@ -52,9 +54,11 @@ bool StageFlowController::ProcessConditions(const SceneDefinitionApplier& object
 void StageFlowController::BeginVictory()
 {
     if (!IsGameplayActive()) return;
+
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!player || !player->IsAlive() || !player->CanBeginVictory(m_VictorySettings) || !cameras) return;
+
     if (!cameras->BeginVictory(player->GetTransform().GetWorldMatrix(), m_VictorySettings.Camera) || !player->BeginVictory(m_VictorySettings))
     {
         OutputDebugStringA("Victory presentation could not be started.\n");
@@ -75,6 +79,7 @@ bool StageFlowController::UpdatePresentation(float realDeltaTime)
 {
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     if (!player || IsGameplayActive()) return false;
+
     player->UpdateVictory(realDeltaTime);
     if (m_Progress == Progress::Victory)
     {

@@ -17,9 +17,9 @@ class LucianAnimationController final
 {
 public:
     using State = LucianAnimationState;
-    static constexpr std::size_t kStateCount = static_cast<std::size_t>(State::Count);
+    static constexpr std::size_t kAnimationStateCount = static_cast<std::size_t>(State::Count);
     // アニメーション状態ごとの再生方法。動作の設定から所有者が作り、このコントローラーは読むだけ。
-    using PlaybackTable = std::array<LucianPlaybackSettings, kStateCount>;
+    using PlaybackTable = std::array<LucianPlaybackSettings, kAnimationStateCount>;
 
     struct RootMotionDelta
     {
@@ -32,20 +32,21 @@ public:
     bool Initialize(
         const std::string& modelPath,
         const Skeleton& skeleton,
-        const LucianAnimationDefinitionSet& animations,
+        const LucianAnimationDefinitionSet& animationDefinitions,
         const PlaybackTable& playbacks,
         const FootIK::Settings& footIK,
         std::string& error);
 #if defined(_DEBUG)
     // 編集用に準備したコントローラーを採用するとき、所有者の長寿命データへ借用先を戻す。
-    void RebindEditorSettings(const LucianAnimationDefinitionSet& animations, const PlaybackTable& playbacks)
+    void RebindDefinitionsAndPlaybacks(const LucianAnimationDefinitionSet& animationDefinitions, const PlaybackTable& playbacks)
     {
-        m_AnimationDefinitions = &animations;
+        m_AnimationDefinitions = &animationDefinitions;
         m_Playbacks = &playbacks;
     }
 #endif
-    bool ValidateActionEvents(const LucianActionSettingsSet& actions, std::string& error) const;
-    void RefreshPlaybackSettings();
+    bool ValidateActionEvents(const LucianActionSettingsSet& actionSettingsSet, std::string& error) const;
+    // 適用中の Playback（速度・停止位置）と素材定義のループ設定を Animator へ反映する。
+    void ApplyPlaybackToAnimators();
     void Update(float deltaTime);
     bool IsVictoryAnimationAvailable(const std::string& name) const;
     bool PlayVictory(const std::string& name, float blendSeconds, float speed);
@@ -64,29 +65,29 @@ public:
     // 同じ状態でも現在の姿勢から先頭へ混合し直す。別の状態では TransitionTo と同じ。
     bool RestartTransition(State state, const AnimationTransitionSettings& settings);
     // 次動作の候補だけを先に表示する。正式動作の時間・終了判定は変えない。
-    // targetStartNormalizedTime は動作の段階へ移るときの開始位置。nullopt は転場設定に従う。
-    void PrepareEarlyTransition(std::optional<State> next, std::optional<float> targetStartNormalizedTime);
+    // targetStartClipRatio は動作の段階へ移るときの開始位置。nullopt は遷移設定に従う。
+    void PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio);
     void CancelEarlyTransition();
     // 開始位置を指定して正式再生をやり直す。動作イベントはここでは扱わない。
-    bool PlayStateImmediately(State state);
-    bool PlayStateImmediately(State state, float startNormalizedTime);
-    bool IsAtHoldTime() const;
+    bool PlayAnimationImmediately(State state);
+    bool PlayAnimationImmediately(State state, float startClipRatio);
+    bool IsAtStopClipRatio() const;
 #if defined(_DEBUG)
-    // 既定値と個別の組み合わせを合わせた転場設定。編集器の即時反映に使う。
+    // 既定値と個別の組み合わせを合わせた遷移設定。エディターの即時反映に使う。
     const LucianAnimationTransitions& GetTransitions() const { return m_Transitions; }
     void SetTransitions(const LucianAnimationTransitions& settings) { m_Transitions = settings; }
 #endif
     // 個別の組み合わせがなければ既定値を返す。開始位置の既定は動作の再生方法に従う。
-    AnimationTransitionSettings GetTransitionSettings(State from, State to) const;
+    AnimationTransitionSettings GetTransitionSettings(State fromAnimation, State toAnimation) const;
 #if defined(_DEBUG)
-    // プレビューで Early の出口を待っている目標。実ゲームの転場は待たない。
-    std::optional<State> GetPreviewPendingState() const { return m_PreviewPending ? std::optional(m_PreviewPending->To) : std::nullopt; }
+    // プレビューで Early の出口を待っている目標。実ゲームの遷移は待たない。
+    std::optional<State> GetPreviewPendingAnimation() const { return m_PreviewPending ? std::optional(m_PreviewPending->To) : std::nullopt; }
 #endif
-    State GetTransitionSource() const { return IsTransitioning() ? m_TransitionSource : GetDisplayState(); }
+    State GetTransitionSource() const { return IsTransitioning() ? m_TransitionSource : GetDisplayAnimationState(); }
 #if defined(_DEBUG)
-    bool StartPreview(State from);
-    void StopPreview(State idle);
-    void SeekPreview(float normalizedTime);
+    bool StartPreview(State fromAnimation);
+    void StopPreview(State returnAnimation);
+    void SeekPreview(float clipRatio);
     bool IsPreviewing() const { return m_IsPreviewing; }
 #else
     // 通常版ではプレビュー状態を持たず、動作側の判定を共用する。
@@ -94,15 +95,16 @@ public:
 #endif
     bool HasAnimationClip(State state) const;
     std::shared_ptr<const AnimationClip> GetClip(State state) const;
-    static const char* GetStateName(State state);
+    static const char* GetAnimationStateName(State state);
     bool IsLooping(State state) const;
     float GetPlaybackSpeed(State state) const;
-    float GetDurationSeconds(State state) const;
+    // 素材全体を、適用中の再生速度で再生したときの秒数。段階の長さ（再生範囲）ではない。
+    float GetFullClipSeconds(State state) const;
     // 動作規則用。先行表示しても、正式動作の状態・時間を返す。
-    State GetState() const { return m_State; }
-    float GetNormalizedTime() const { return m_Animator.GetNormalizedTime(); }
-    State GetDisplayState() const { return m_DisplayAnimator ? m_DisplayState : m_State; }
-    float GetDisplayNormalizedTime() const { return GetPoseAnimator().GetNormalizedTime(); }
+    State GetAnimationState() const { return m_AnimationState; }
+    float GetClipRatio() const { return m_Animator.GetNormalizedTime(); }
+    State GetDisplayAnimationState() const { return m_DisplayAnimator ? m_DisplayAnimationState : m_AnimationState; }
+    float GetDisplayClipRatio() const { return GetPoseAnimator().GetNormalizedTime(); }
     bool IsTransitioning() const { return GetPoseAnimator().IsBlending(); }
     float GetTransitionProgress() const { return GetPoseAnimator().GetBlendProgress(); }
     bool IsFinished() const { return m_Animator.IsPlaybackFinished(); }
@@ -117,30 +119,32 @@ private:
     Animator& GetPoseAnimator() { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
     const Animator& GetPoseAnimator() const { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
     void ResetRootMotion();
-    const LucianPlaybackSettings* FindPlayback(State state) const;
+    // キャラクターが持つ適用中の Playback 表（m_Playbacks）から読む。
+    const LucianPlaybackSettings* FindAppliedPlayback(State state) const;
     LucianAnimationTransitions m_Transitions;
     State m_TransitionSource = State::Idle;
 #if defined(_DEBUG)
     bool m_IsPreviewing = false;
-    struct PreviewTransition { State From; State To; float SourceProgress; };
+    struct PreviewTransition { State From; State To; float SourceClipRatio; };
     std::optional<PreviewTransition> m_PreviewPending;
     bool TryStartPreviewTransition();
     void CancelPreviewTransition() { m_PreviewPending.reset(); }
 #else
     void CancelPreviewTransition() {}
 #endif
-    std::array<std::shared_ptr<const AnimationClip>, kStateCount> m_Clips;
+    std::array<std::shared_ptr<const AnimationClip>, kAnimationStateCount> m_Clips;
     const LucianAnimationDefinitionSet* m_AnimationDefinitions = nullptr;
     const PlaybackTable* m_Playbacks = nullptr;
     Animator m_Animator;
-    std::optional<float> m_VictorySpeed;
+    // 勝利演出を再生している間だけ値を持つ（演出の再生速度）。nullopt は通常の再生。
+    std::optional<float> m_PlayingVictorySpeed;
     // 先行表示が必要な間だけ CPU 姿勢を別再生する。資源は元 Animator と共有する。
     std::optional<Animator> m_DisplayAnimator;
-    State m_DisplayState = State::Idle;
+    State m_DisplayAnimationState = State::Idle;
     bool m_IsDisplayAlignedToAction = false;
     FootIK m_FootIK;
     FootIK::DebugLegs m_FootIKDebugLegs{};
-    State m_State = State::Idle;
+    State m_AnimationState = State::Idle;
     int m_RootMotionNodeIndex = -1;
     bool m_IsRootMotionInitialized = false;
     DirectX::SimpleMath::Vector3 m_RootMotionAnchor = DirectX::SimpleMath::Vector3::Zero;

@@ -47,6 +47,7 @@ bool SkinnedModel::Create(
         Mesh mesh;
         mesh.MaterialIndex = sourceMesh.MaterialIndex;
         if (!mesh.Renderer.Create(sourceMesh.Vertices, sourceMesh.Indices, error)) return false;
+
         next.m_Meshes.push_back(std::move(mesh));
     }
     D3D11_BUFFER_DESC desc{};
@@ -70,8 +71,10 @@ void SkinnedModel::Draw(
 {
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !m_MaterialBuffer) return;
+
     renderer->SetModelOutline({}, false);
     renderer->SetWorldMatrix(world);
     renderer->SetInstanceOverride(instanceOverride);
@@ -94,6 +97,7 @@ void SkinnedModel::Draw(
     Draw(world, appearance.Parameters, appearance.GetTextureOverrides(), replacement);
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !m_MaterialBuffer || !appearance.Outline.IsEnabled)
     {

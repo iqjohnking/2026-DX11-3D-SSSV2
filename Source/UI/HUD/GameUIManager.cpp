@@ -16,6 +16,7 @@ bool GameUIManager::Initialize(std::string& error)
     m_IsHealthFailureReported = false;
     GameUISettings settings;
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error)) return false;
+
     m_HealthUI.Initialize(settings.Health);
     m_VictorySettings = settings.Victory;
     m_ReferenceSize = {settings.ReferenceWidth, settings.ReferenceHeight};
@@ -25,12 +26,15 @@ bool GameUIManager::Initialize(std::string& error)
 void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputActions& input, const GameUIState& state)
 {
     if (m_ReferenceSize.x <= 0.0f || m_ReferenceSize.y <= 0.0f) return;
+
     const float scale = std::min(static_cast<float>(renderer.GetWidth()) / m_ReferenceSize.x, static_cast<float>(renderer.GetHeight()) / m_ReferenceSize.y);
     if (!std::isfinite(scale) || scale <= 0.0f) return;
+
     if (state.IsVictoryVisible)
     {
         TextRenderer* text = renderer.GetTextRenderer();
         if (!text) return;
+
         TextStyle style;
         style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
         style.Weight = DWRITE_FONT_WEIGHT_BOLD;

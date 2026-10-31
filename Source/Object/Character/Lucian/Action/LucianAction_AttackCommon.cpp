@@ -16,13 +16,13 @@ using Matrix = DirectX::SimpleMath::Matrix;
 // 方向が 0（A と空中攻撃は常に 0 を渡す）なら振り向かず、開始時の Actor 正面へ前進する。
 void LucianActionController::EnterSwordAttack(const Vector3& direction)
 {
-    const bool isDirectionPresent = IsDirectionPresent(direction);
-    m_AttackMoveDirection = (isDirectionPresent) ? direction :
+    const bool hasDirection = HasDirection(direction);
+    m_AttackMoveDirection = (hasDirection) ? direction :
         Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(m_ActionStartYaw));
     m_Character.SetMode(LucianCharacter::Mode::Combat);
     m_Character.m_Sword.Attack();
     // 接続入力の方向へ、TurnSeconds を使って旋回する。
-    if (isDirectionPresent)
+    if (hasDirection)
     {
         m_AttackTurnStartYaw = m_Character.GetTransform().GetRotation().y;
         m_AttackTurnTargetYaw = m_AttackTurnStartYaw + std::remainder(
@@ -33,12 +33,13 @@ void LucianActionController::EnterSwordAttack(const Vector3& direction)
 }
 
 // ===== 攻撃の前進・接続時の転向 =====
-Vector3 LucianActionController::UpdateAttackVelocity(float speed, float deltaTime)
+Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float deltaTime)
 {
-    if ((m_State == ActionState::AttackB || m_State == ActionState::AttackC || IsHeavyAttack(m_State)) && m_AttackTurnProgress < 1.0f)
+    if ((m_ActionState == ActionState::AttackB || m_ActionState == ActionState::AttackC || IsHeavyAttack(m_ActionState)) && m_AttackTurnProgress < 1.0f)
     {
-        const LucianActionSettings* settings = GetCurrentAttackSettings();
+        const LucianActionSettings* settings = GetAttackPhaseActionSettings();
         if (!settings) return Vector3::Zero;
+
         const float seconds = settings->TurnSeconds;
         m_AttackTurnProgress = (seconds > 0.0f) ? std::min(m_AttackTurnProgress + deltaTime / seconds, 1.0f) : 1.0f;
         Vector3 rotation = m_Character.GetTransform().GetRotation();
@@ -56,9 +57,10 @@ void LucianActionController::ApplySpinRotation()
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (!phase || phase->DurationSeconds <= 0.0f) return;
-    const float progress = std::clamp(m_PhaseElapsedSeconds / phase->DurationSeconds, 0.0f, 1.0f);
+
+    const float phaseRatio = std::clamp(m_PhaseElapsedSeconds / phase->DurationSeconds, 0.0f, 1.0f);
     Vector3 rotation = m_Character.GetTransform().GetRotation();
-    rotation.y = m_ActionStartYaw + DirectX::XM_2PI * phase->SpinTurns * progress;
+    rotation.y = m_ActionStartYaw + DirectX::XM_2PI * phase->SpinTurns * phaseRatio;
     m_Character.GetTransform().SetRotation(rotation);
 }
 
@@ -67,18 +69,18 @@ void LucianActionController::ApplySpinRotation()
 void LucianActionController::FaceSpinExit(const Vector3& moveDirection)
 {
     Vector3 rotation = m_Character.GetTransform().GetRotation();
-    rotation.y = IsDirectionPresent(moveDirection) ? std::atan2(-moveDirection.x, -moveDirection.z) : m_ActionStartYaw;
+    rotation.y = HasDirection(moveDirection) ? std::atan2(-moveDirection.x, -moveDirection.z) : m_ActionStartYaw;
     m_Character.GetTransform().SetRotation(rotation);
 }
 
 // 空中攻撃は回転前の向き、回転派生は直進する方向（回り終えたときに向く方向）。それ以外は現在の向き。
 float LucianActionController::GetFollowYaw() const
 {
-    if (m_State == ActionState::SpinAttack && IsDirectionPresent(m_AttackMoveDirection))
+    if (m_ActionState == ActionState::SpinAttack && HasDirection(m_AttackMoveDirection))
     {
         return std::atan2(-m_AttackMoveDirection.x, -m_AttackMoveDirection.z);
     }
-    if (m_State == ActionState::AirAttack || m_State == ActionState::SpinAttack)
+    if (m_ActionState == ActionState::AirAttack || m_ActionState == ActionState::SpinAttack)
     {
         return m_ActionStartYaw;
     }
@@ -86,12 +88,12 @@ float LucianActionController::GetFollowYaw() const
 }
 
 // 攻撃の前進窓の中で、指定した再生位置までに進む距離。
-float LucianActionController::AttackDistanceAt(float normalizedTime, const LucianActionPhaseSettings& settings)
+float LucianActionController::GetAttackDistanceAt(float clipRatio, const LucianActionPhaseSettings& phase)
 {
-    const float progress = std::clamp(
-        (normalizedTime - settings.MoveStartNormalizedTime) /
-        (settings.MoveEndNormalizedTime - settings.MoveStartNormalizedTime),
+    const float moveRatio = std::clamp(
+        (clipRatio - phase.MoveStartClipRatio) /
+        (phase.MoveEndClipRatio - phase.MoveStartClipRatio),
         0.0f,
         1.0f);
-    return settings.ForwardDistance * progress;
+    return phase.ForwardDistance * moveRatio;
 }

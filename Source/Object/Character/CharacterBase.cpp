@@ -17,6 +17,7 @@ void CharacterBase::ResetMaxHealth(int maxHealth)
 void CharacterBase::ApplyBodyPush(const Vector3& displacement, const StageCollisionData& collision)
 {
     if (!IsAlive() || displacement.LengthSquared() <= 1.0e-12f) return;
+
     const Vector3 previousPosition = GetTransform().GetPosition();
     GetTransform().SetPosition(previousPosition + displacement);
     m_Movement.SyncBodyPosition(GetTransform(), collision);
@@ -49,6 +50,7 @@ void CharacterBase::TakeHit(const HitInfo& hit)
 {
     // 死亡済みや無効な命中を再処理しない。
     if (!IsAlive() || !hit.Attack.IsValid()) return;
+
     const bool isSurvived = (m_Health - hit.Attack.Damage) > 0;
     ApplyHitReaction(hit, isSurvived);
     m_Health = std::max(0, m_Health - hit.Attack.Damage);

@@ -30,12 +30,16 @@ void ActionHintsUI::AppendBinding(const InputBindingSource& source)
 bool ActionHintsUI::Draw(Renderer& renderer, const InputActions& input, std::span<const ActionHint> hints)
 {
     if (!m_IsInitialized) return false;
+
     if (hints.empty()) return true;
+
     TextRenderer* text = renderer.GetTextRenderer();
     if (!text) return false;
+
     const float width = static_cast<float>(renderer.GetWidth());
     const float height = static_cast<float>(renderer.GetHeight());
     if (width <= 0.0f || height <= 0.0f) return true;
+
     const ActionHintsDefinition& definition = m_Definition;
     const float scale = std::min(width / definition.ReferenceWidth, height / definition.ReferenceHeight);
     TextStyle style;
@@ -45,12 +49,14 @@ bool ActionHintsUI::Draw(Renderer& renderer, const InputActions& input, std::spa
     style.ShadowColor = {definition.ShadowColor[0], definition.ShadowColor[1], definition.ShadowColor[2], definition.ShadowColor[3]};
     style.ShadowOffset = {definition.ShadowOffset * scale, definition.ShadowOffset * scale};
     if (FAILED(text->SetFont(style))) return false;
+
     const float left = width - (definition.Right + definition.Width) * scale;
     float top = definition.Top * scale;
     for (const ActionHint& hint : hints)
     {
         const std::size_t index = static_cast<std::size_t>(hint.Id);
         if (index >= definition.Labels.size()) return false;
+
         input.GetBindingSources(hint.Input, m_Sources);
         if (m_Sources.empty())
         {

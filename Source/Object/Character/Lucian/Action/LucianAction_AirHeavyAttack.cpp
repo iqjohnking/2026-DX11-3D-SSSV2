@@ -8,27 +8,29 @@
 bool LucianActionController::BeginAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::AirHeavyAttack)) return false;
+
     InitializeActionState(ActionState::AirHeavyAttack);
-    m_CanDashStartRun = false;
-    m_IsRunning = false;
-    ResetActionTiming();
+    m_CanContinueDashAsRun = false;
+    m_HasRunIntent = false;
+    ResetForActionStart();
     EnterSwordAttack(direction);
     BeginActionEvents(true);
     return true;
 }
 
-void LucianActionController::ApplyAirHeavyAttackMovement(const StageCollisionData& collision, float deltaTime)
+void LucianActionController::ApplyAirHeavyAttackMovement(const StageCollisionData& stageCollision, float deltaTime)
 {
     // 空中版には地上攻撃の水平前進やレール補正を適用せず、旋回だけを進める。
-    UpdateAttackVelocity(0.0f, deltaTime);
+    UpdateAttackTurnAndVelocity(0.0f, deltaTime);
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (!phase) return;
+
     float verticalVelocity = 0.0f;
-    if (m_Phase == LucianPhase::Fall || m_Phase == LucianPhase::Landing)
+    if (m_ActionPhase == LucianPhase::Fall || m_ActionPhase == LucianPhase::Landing)
     {
         verticalVelocity = -phase->FallSpeed;
     }
-    else if (m_Phase == LucianPhase::Rise && deltaTime > 0.0f && phase->DurationSeconds > 0.0f)
+    else if (m_ActionPhase == LucianPhase::Rise && deltaTime > 0.0f && phase->DurationSeconds > 0.0f)
     {
         // 設定時間（ゲーム時間）内に上昇距離を配分し、前回からの差分を速度にする。
         const auto heightAt = [phase](float seconds)
@@ -38,20 +40,21 @@ void LucianActionController::ApplyAirHeavyAttackMovement(const StageCollisionDat
         };
         verticalVelocity = (heightAt(m_PhaseElapsedSeconds) - heightAt(m_PreviousPhaseSeconds)) / deltaTime;
     }
-    m_Character.GetMovement().Update(m_Character.GetTransform(), collision, DirectX::SimpleMath::Vector3::Zero,
+    m_Character.GetMovement().Update(m_Character.GetTransform(), stageCollision, DirectX::SimpleMath::Vector3::Zero,
         false, deltaTime, std::nullopt, true, false, verticalVelocity);
 }
 
 void LucianActionController::UpdateAirHeavyAttack()
 {
     // 接地は時刻に優先する。上昇中に地面へ当たった場合も判定を閉じる。
-    if (m_Character.GetMovement().IsGrounded() && m_Phase != LucianPhase::Landing)
+    if (m_Character.GetMovement().IsGrounded() && m_ActionPhase != LucianPhase::Landing)
     {
         EnterPhase(3);
         return;
     }
     if (!IsPhaseFinished()) return;
-    if (m_Phase == LucianPhase::Rise)
+
+    if (m_ActionPhase == LucianPhase::Rise)
     {
         EnterPhase(1);
         if (IsPhaseFinished())
@@ -59,24 +62,24 @@ void LucianActionController::UpdateAirHeavyAttack()
             EnterPhase(2);
         }
     }
-    else if (m_Phase == LucianPhase::Hover)
+    else if (m_ActionPhase == LucianPhase::Hover)
     {
         EnterPhase(2);
     }
-    else if (m_Phase == LucianPhase::Landing)
+    else if (m_ActionPhase == LucianPhase::Landing)
     {
         // 着地後は移動入力に関係なく戦闘待機へ移る（先行表示も UpdateEarlyTransition で同じ終了先を使う）。
-        // 混合方法は AirHeavyAttack → CombatIdle の転場設定に従う。
-        if (m_Character.m_Animation.TransitionTo(LucianAnimationState::CombatIdle))
+        // 混合方法は AirHeavyAttack → CombatIdle の遷移設定に従う。
+        if (m_Character.m_AnimationController.TransitionTo(LucianAnimationState::CombatIdle))
         {
             FinishAction();
-            m_State = ActionState::CombatIdle;
+            m_ActionState = ActionState::CombatIdle;
         }
     }
 }
 
-// 着地後の終了先は、移動入力に関係なく戦闘待機。正式な終了処理と同じ表示を予告する。
-void LucianActionController::PreviewAirHeavyAttack(std::optional<LucianAnimationState>& next) const
+// 着地後の終了先は、移動入力に関係なく戦闘待機。正式な終了処理と同じアニメーションを予告する。
+void LucianActionController::SelectAirHeavyAttackExitEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const
 {
-    next = LucianAnimationState::CombatIdle;
+    earlyTransitionTarget.Animation = LucianAnimationState::CombatIdle;
 }

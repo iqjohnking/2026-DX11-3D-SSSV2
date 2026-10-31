@@ -9,17 +9,18 @@ using Vector3 = DirectX::SimpleMath::Vector3;
 bool LucianActionController::BeginSpinAttack(const DirectX::SimpleMath::Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::SpinAttack)) return false;
+
     InitializeActionState(ActionState::SpinAttack);
-    m_CanDashStartRun = false;
-    m_IsRunning = false;
-    ResetActionTiming();
+    m_CanContinueDashAsRun = false;
+    m_HasRunIntent = false;
+    ResetForActionStart();
     EnterSwordAttack(direction);
     BeginActionEvents(true);
     return true;
 }
 
 // 開始時に決めた方向へ、回転とは独立に一定の速さで進む。
-Vector3 LucianActionController::UpdateSpinAttackVelocity()
+Vector3 LucianActionController::UpdateSpinAttackRotationAndVelocity()
 {
     ApplySpinRotation();
     const LucianActionSettings* settings = GetCurrentActionSettings();

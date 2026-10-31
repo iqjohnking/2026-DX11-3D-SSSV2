@@ -62,8 +62,10 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
 {
     TextRenderer* text = renderer.GetTextRenderer();
     if (state.Screen == PauseMenuScreen::Closed || !text) return;
+
     const bool isPhoto = state.Screen == PauseMenuScreen::PhotoMode;
     if (isPhoto && !state.IsHudVisible) return;
+
     const PauseMenuStyle& s = definition.Style;
     const float w = static_cast<float>(renderer.GetWidth());
     const float h = static_cast<float>(renderer.GetHeight());
@@ -143,6 +145,7 @@ void PauseMenuView::DrawChoiceRow(const DrawContext& c, const PreferenceBinding&
     const PauseMenuStyle& s = c.Style;
     const int count = binding.Toggle ? static_cast<int>(std::size(kToggleLabels)) : static_cast<int>(binding.Choices.size());
     if (count <= 0) return;
+
     const auto label = [&binding](int choice) -> const wchar_t*
     {
         return binding.Toggle ? kToggleLabels[choice] : binding.Choices[static_cast<std::size_t>(choice)];

@@ -24,6 +24,7 @@ struct ClosestPointPair
     {
         const float distanceSq = (segmentPoint - trianglePoint).LengthSquared();
         if (distanceSq >= DistanceSq) return;
+
         DistanceSq = distanceSq;
         SegmentPoint = segmentPoint;
         TrianglePoint = trianglePoint;
@@ -660,11 +661,14 @@ bool CollisionSegmentSphere(const Segment& segment, const CollisionBoundingSpher
     }
     const float a = direction.LengthSquared();
     if (a <= kEpsilon * kEpsilon) return false;
+
     const float b = offset.Dot(direction);
     const float discriminant = b * b - a * c;
     if (discriminant < 0.0f) return false;
+
     const float t = (-b - std::sqrt(discriminant)) / a;
     if (t < 0.0f || t > 1.0f) return false;
+
     if (hitT)
     {
         *hitT = t;
@@ -723,6 +727,7 @@ bool CollisionSegmentCapsule(const Segment& segment, const BoundingCapsule& caps
         }
     }
     if (firstT > 1.0f) return false;
+
     if (hitT)
     {
         *hitT = firstT;

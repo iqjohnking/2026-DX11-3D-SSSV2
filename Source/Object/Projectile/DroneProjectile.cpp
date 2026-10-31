@@ -75,9 +75,11 @@ CharacterBase* DroneProjectile::FindEnemyOnSegment(const ObjectManager& objects,
 void DroneProjectile::Update(float deltaTime)
 {
     if (IsDestroyRequested() || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
+
     const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
     const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
     if (!objects || !collision) return;
+
     const float seconds = std::min(deltaTime, std::max(0.0f, GetRemainingSeconds()));
     if (seconds <= 0.0f)
     {
@@ -138,8 +140,10 @@ void DroneProjectile::Update(float deltaTime)
 void DroneProjectile::Draw()
 {
     if (!m_Model || !m_Shader || !m_Model->IsValid()) return;
+
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     m_Shader->SetGpu();
     renderer->BindToonForDraw();
     renderer->BindAlphaDitherWithoutFarFade();

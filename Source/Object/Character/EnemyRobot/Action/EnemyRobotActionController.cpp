@@ -18,10 +18,13 @@ EnemyRobotActionController::EnemyRobotActionController(EnemyRobotBase& character
 bool EnemyRobotActionController::TryStart(State state)
 {
     if (!m_Character.IsAlive() || m_State == State::Dead || m_State == State::Shoot) return false;
+
     // 被弾中は硬直が解けるまで次の行動を受け付けない。
     if (m_State == State::Damaged && !CanFinishDamage()) return false;
+
     // 被弾と死亡は体力側の通知だけから開始する。
     if (state == State::Damaged || state == State::Dead) return false;
+
     if (state != m_State)
     {
         ChangeState(state);
@@ -153,12 +156,15 @@ bool EnemyRobotActionController::CanFinishDamage() const
 Vector3 EnemyRobotActionController::CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime)
 {
     if (!m_MoveTarget || deltaTime <= 0.0f) return Vector3::Zero;
+
     Transform& transform = m_Character.GetTransform();
     Vector3 toward = *m_MoveTarget - transform.GetPosition();
     toward.y = 0.0f;
     const float distance = toward.Length();
     if (distance <= 1.0e-6f) return Vector3::Zero;
+
     if (m_State != State::WalkBack && distance <= settings.StopDistance + kStopDistanceTolerance) return Vector3::Zero;
+
     toward /= distance;
     RotateToward(toward, settings.TurnSpeed, deltaTime);
     // 停止距離を一フレームで通り過ぎないよう、速度だけを制限する。
@@ -174,10 +180,12 @@ Vector3 EnemyRobotActionController::CalculateMoveVelocity(const EnemyRobotAction
 void EnemyRobotActionController::FaceMoveTarget(const EnemyRobotActionSettings& settings, float deltaTime)
 {
     if (!m_MoveTarget || deltaTime <= 0.0f || settings.TurnSpeed <= 0.0f) return;
+
     Vector3 toward = *m_MoveTarget - m_Character.GetTransform().GetPosition();
     toward.y = 0.0f;
     const float distance = toward.Length();
     if (distance <= 1.0e-6f) return;
+
     RotateToward(toward / distance, settings.TurnSpeed, deltaTime);
 }
 

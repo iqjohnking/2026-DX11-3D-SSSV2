@@ -153,6 +153,7 @@ void DebugManager::DrawContent(
     const std::string& adapterName)
 {
     if (!m_IsInitialized) return;
+
     if (m_IsVisible)
     {
         ImGui_Performance::Draw(
@@ -181,6 +182,7 @@ void DebugManager::DrawContent(
 void DebugManager::EndFrame()
 {
     if (!m_IsInitialized) return;
+
     ImGui::Render();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     if (ImGui::GetIO().WantSaveIniSettings)
@@ -250,6 +252,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
     const SceneDefinitionApplier& definitionApplier, const Camera& camera, UINT width, UINT height)
 {
     if (!m_IsInitialized || !m_IsGizmosVisible || width == 0 || height == 0) return;
+
     const GizmoDrawer drawer(camera, static_cast<float>(width), static_cast<float>(height));
     for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
     {
@@ -278,6 +281,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
         }
     }
     if (!editor.HasDefinition()) return;
+
     const EditorSelection& selected = editor.GetSelection();
     const bool isSelectionVisible = IsGizmoEnabled(GizmoCategory::Selection);
     const bool isAreaVisible = IsGizmoEnabled(GizmoCategory::AreaBounds);

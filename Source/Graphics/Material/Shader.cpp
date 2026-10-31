@@ -133,6 +133,7 @@ void Shader::SetVertexGpu() const
         context = renderer->GetContext();
     }
     if (!context || !IsValid()) return;
+
     context->VSSetShader(m_VertexShader.Get(), nullptr, 0);
     context->GSSetShader(nullptr, nullptr, 0);
     context->IASetInputLayout(m_InputLayout.Get());

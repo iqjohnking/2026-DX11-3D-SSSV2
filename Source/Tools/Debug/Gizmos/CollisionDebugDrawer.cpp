@@ -37,6 +37,7 @@ namespace
         float radius)
     {
         if (!std::isfinite(radius) || radius <= 0.0f) return;
+
         for (int i = 0; i < kCircleSegments; ++i)
         {
             const float a = DirectX::XM_2PI * static_cast<float>(i) / kCircleSegments;
@@ -141,6 +142,7 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
 {
     std::vector<CollisionDebugLine> lines;
     if (!collider.IsEnabled) return lines;
+
     switch (collider.type)
     {
     // 形状なしの場合は線を生成しない。
@@ -254,10 +256,12 @@ bool CollisionDebugDrawer::ProjectLine(
 {
     using DirectX::SimpleMath::Vector4;
     if (!std::isfinite(width) || !std::isfinite(height) || width <= 0.0f || height <= 0.0f) return false;
+
     // 両端を同次クリップ座標へ変換する。w による除算は切り取りの後で行う。
     Vector4 a = Vector4::Transform(Vector4(line.Start.x, line.Start.y, line.Start.z, 1.0f), viewProjection);
     Vector4 b = Vector4::Transform(Vector4(line.End.x, line.End.y, line.End.z, 1.0f), viewProjection);
     if (!MathUtil::IsFinite(a) || !MathUtil::IsFinite(b)) return false;
+
     // 除算前に視錐台の六面で切り取り、背後や近距離の線が画面全体へ飛ぶのを防ぐ。
     float enter = 0.0f, leave = 1.0f;
     // 左・右・下・上・近・遠の各境界に対する内側距離。DirectX の奥行き範囲は 0～w。
@@ -267,6 +271,7 @@ bool CollisionDebugDrawer::ProjectLine(
     for (std::size_t i = 0; i < distanceA.size(); ++i)
     {
         if (distanceA[i] < 0.0f && distanceB[i] < 0.0f) return false;
+
         if (distanceA[i] < 0.0f || distanceB[i] < 0.0f)
         {
             const float t = distanceA[i] / (distanceA[i] - distanceB[i]);
@@ -281,11 +286,13 @@ bool CollisionDebugDrawer::ProjectLine(
         }
     }
     if (enter > leave) return false;
+
     // 求めた進入・退出位置で両端を切り詰める。
     const Vector4 delta = b - a;
     b = a + delta * leave;
     a += delta * enter;
     if (a.w <= kEpsilon || b.w <= kEpsilon) return false;
+
     // 透視除算後の座標をピクセルへ変換する。画面の Y 軸は下向きなので符号を反転する。
     start = {(a.x/a.w + 1.0f) * width * 0.5f, (1.0f - a.y/a.w) * height * 0.5f};
     end = {(b.x/b.w + 1.0f) * width * 0.5f, (1.0f - b.y/b.w) * height * 0.5f};

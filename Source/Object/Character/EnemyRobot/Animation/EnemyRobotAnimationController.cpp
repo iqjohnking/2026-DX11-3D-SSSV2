@@ -44,18 +44,25 @@ bool EnemyRobotAnimationController::Initialize(
     const std::string directory = EnemyRobotAnimationDefinitionSet::kDirectory;
     next.m_IdleClip = resources->LoadAnimationClip(modelPath, directory + settings.Idle.AnimationFile, error);
     if (!next.m_IdleClip) return false;
+
     next.m_WalkClip = resources->LoadAnimationClip(modelPath, directory + settings.Walk.AnimationFile, error);
     if (!next.m_WalkClip) return false;
+
     next.m_WalkBackClip = resources->LoadAnimationClip(modelPath, directory + settings.WalkBack.AnimationFile, error);
     if (!next.m_WalkBackClip) return false;
+
     next.m_RunClip = resources->LoadAnimationClip(modelPath, directory + settings.Run.AnimationFile, error);
     if (!next.m_RunClip) return false;
+
     next.m_ShootClip = resources->LoadAnimationClip(modelPath, directory + settings.Shoot.AnimationFile, error);
     if (!next.m_ShootClip) return false;
+
     next.m_DamageClip = resources->LoadAnimationClip(modelPath, directory + settings.Damage.AnimationFile, error);
     if (!next.m_DamageClip) return false;
+
     next.m_DeathClip = resources->LoadAnimationClip(modelPath, directory + settings.Death.AnimationFile, error);
     if (!next.m_DeathClip) return false;
+
     if (!next.m_Animator.Initialize(skeleton))
     {
         error = "Robot skeleton is invalid.";
@@ -71,8 +78,10 @@ bool EnemyRobotAnimationController::Initialize(
 void EnemyRobotAnimationController::TransitionTo(State state, bool isRestart)
 {
     if (m_State == state && !isRestart) return;
+
     const EnemyRobotAnimationDefinition* definition = m_Definitions.Find(state);
     if (!definition) return;
+
     std::shared_ptr<const AnimationClip> clip;
     switch (state)
     {
@@ -85,6 +94,7 @@ void EnemyRobotAnimationController::TransitionTo(State state, bool isRestart)
     case State::Death: clip = m_DeathClip; break;
     }
     if (!clip) return;
+
     m_State = state;
     const EnemyRobotAnimationDefinition& settings = *definition;
     const bool isFreezeSource = state == State::Damage || state == State::Death;

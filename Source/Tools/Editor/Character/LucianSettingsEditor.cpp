@@ -8,14 +8,16 @@ void LucianSettingsEditor::Initialize(const LucianCharacter& character)
 {
     // 選択や場面が変わっても未保存の編集稿は捨てない。Apply で選択中の Lucian へ反映する。
     if (m_IsInitialized) return;
-    Actions = character.GetActionSettings();
-    Animations = character.GetAnimationDefinitions();
+
+    ActionSettings = character.GetActionSettings();
+    AnimationDefinitions = character.GetAnimationDefinitions();
     m_IsInitialized = true;
 }
 
 void LucianSettingsEditor::Request(Command command, std::uint64_t owner)
 {
     if (IsPending()) return;
+
     m_Command = command;
     m_Owner = owner;
 }
@@ -23,6 +25,7 @@ void LucianSettingsEditor::Request(Command command, std::uint64_t owner)
 void LucianSettingsEditor::Update()
 {
     if (!IsPending()) return;
+
     const Command command = m_Command;
     m_Command = Command::None;
     const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
@@ -32,55 +35,58 @@ void LucianSettingsEditor::Update()
         Message = "The selected Lucian no longer exists. Select a character and try again.";
         return;
     }
-    const bool isEditsActions = command == Command::ApplyActions || command == Command::SaveActions || command == Command::ReloadActions;
-    LucianActionSettingsSet actions = isEditsActions ? Actions : character->GetActionSettings();
-    LucianAnimationDefinitionSet animations = isEditsActions ? character->GetAnimationDefinitions() : Animations;
-    if (command == Command::ReloadActions)
+    const bool isEditingActionSettings = command == Command::ApplyActionSettings || command == Command::SaveActionSettings || command == Command::ReloadActionSettings;
+    LucianActionSettingsSet actionSettingsSet = isEditingActionSettings ? ActionSettings : character->GetActionSettings();
+    LucianAnimationDefinitionSet animationDefinitions = isEditingActionSettings ? character->GetAnimationDefinitions() : AnimationDefinitions;
+    if (command == Command::ReloadActionSettings)
     {
         LucianCharacterData data;
         if (!LucianDataLoader::LoadCharacter(data, Message)) return;
-        actions = std::move(data.Actions);
+
+        actionSettingsSet = std::move(data.ActionSettings);
     }
-    if (command == Command::ReloadAnimations && !LucianDataLoader::LoadAnimations(animations, Message)) return;
-    if (!character->ApplyEditorSettings(actions, animations, Message)) return;
-    if (isEditsActions)
+    if (command == Command::ReloadAnimationDefinitions && !LucianDataLoader::LoadAnimationDefinitions(animationDefinitions, Message)) return;
+
+    if (!character->ApplyEditorSettings(actionSettingsSet, animationDefinitions, Message)) return;
+
+    if (isEditingActionSettings)
     {
-        Actions = std::move(actions);
+        ActionSettings = std::move(actionSettingsSet);
     }
     else
     {
-        Animations = std::move(animations);
+        AnimationDefinitions = std::move(animationDefinitions);
     }
-    if (command == Command::SaveActions)
+    if (command == Command::SaveActionSettings)
     {
-        if (!LucianDataLoader::SaveActions(Actions, Message))
+        if (!LucianDataLoader::SaveActionSettings(ActionSettings, Message))
         {
-            IsActionsModified = true;
+            IsActionSettingsModified = true;
             Message = "Applied, but save failed: " + Message;
             return;
         }
-        IsActionsModified = false;
+        IsActionSettingsModified = false;
         Message = "Applied and saved actions to assets/settings/lucian.json.";
     }
-    else if (command == Command::SaveAnimations)
+    else if (command == Command::SaveAnimationDefinitions)
     {
-        if (!LucianDataLoader::SaveAnimations(Animations, Message))
+        if (!LucianDataLoader::SaveAnimationDefinitions(AnimationDefinitions, Message))
         {
-            IsAnimationsModified = true;
+            IsAnimationDefinitionsModified = true;
             Message = "Applied, but save failed: " + Message;
             return;
         }
-        IsAnimationsModified = false;
+        IsAnimationDefinitionsModified = false;
         Message = "Applied and saved animations to assets/animation_settings/lucian_animations.json.";
     }
-    else if (command == Command::ReloadActions)
+    else if (command == Command::ReloadActionSettings)
     {
-        IsActionsModified = false;
+        IsActionSettingsModified = false;
         Message = "Reloaded and applied saved actions.";
     }
-    else if (command == Command::ReloadAnimations)
+    else if (command == Command::ReloadAnimationDefinitions)
     {
-        IsAnimationsModified = false;
+        IsAnimationDefinitionsModified = false;
         Message = "Reloaded and applied saved animations.";
     }
     else

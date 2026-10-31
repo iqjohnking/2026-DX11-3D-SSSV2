@@ -130,12 +130,15 @@ bool SoundManager::Play(const std::string& name)
 {
     SoundManager::SoundEntry* entry = FindSound(name);
     if (!entry || entry->Variants.empty()) return false;
+
     static std::mt19937 random(std::random_device{}());
     std::uniform_int_distribution<std::size_t> variant(0, entry->Variants.size() - 1);
     entry->Data = entry->Variants[variant(random)];
     if (!RecreateVoice(*entry)) return false;
+
     std::uniform_real_distribution<float> speed(entry->Settings.MinSpeed, entry->Settings.MaxSpeed);
     if (FAILED(entry->Voice->SetFrequencyRatio(speed(random)))) return false;
+
     XAUDIO2_BUFFER buffer{};
     buffer.AudioBytes = entry->Data->GetDataSize();
     buffer.pAudioData = entry->Data->GetData();

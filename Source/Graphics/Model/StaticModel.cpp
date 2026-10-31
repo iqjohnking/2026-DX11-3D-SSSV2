@@ -82,6 +82,7 @@ void StaticModel::Draw(
 {
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !IsValid())
     {
@@ -108,6 +109,7 @@ void StaticModel::Draw(
     Draw(world, appearance.Parameters, appearance.GetTextureOverrides(), isTextureColorUsed);
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !IsValid() || !appearance.Outline.IsEnabled)
     {

@@ -94,6 +94,7 @@ void CompleteFaceSDFUVs(const aiScene& scene, SkinnedModelData& model)
         }
     }
     if (!faceMesh) return;
+
     const auto [minX, maxX] = std::minmax_element(
         faceMesh->mVertices,
         faceMesh->mVertices + faceMesh->mNumVertices,
@@ -103,6 +104,7 @@ void CompleteFaceSDFUVs(const aiScene& scene, SkinnedModelData& model)
         faceMesh->mVertices + faceMesh->mNumVertices,
         [](const aiVector3D& a, const aiVector3D& b) { return a.y < b.y; });
     if (maxX->x - minX->x < 1.0e-6f || maxY->y - minY->y < 1.0e-6f) return;
+
     const aiVector3D* uv = faceMesh->mTextureCoords[1];
     const Vector2 scale(
         (uv[maxX - faceMesh->mVertices].x - uv[minX - faceMesh->mVertices].x) / (maxX->x - minX->x),
