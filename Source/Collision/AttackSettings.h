@@ -1,0 +1,19 @@
+﻿#pragma once
+
+// 攻撃の方向規則と、受け側へ渡す反応の強さ。
+enum class AttackType { Melee, Ranged };
+enum class HitStrength { None, Light, Medium, Heavy };
+
+// 攻撃の調整値は攻撃側の設定ファイルに置く。既定値は被弾反応のない中性値。
+struct AttackSettings
+{
+    int Damage = 0;
+    AttackType Type = AttackType::Melee;
+    HitStrength Strength = HitStrength::None;
+    float KnockbackSpeed = 0.0f;   // 水平方向の初速。
+    float LaunchSpeed = 0.0f;      // Heavy の上向き初速。0 なら水平だけ。
+    float KnockbackSeconds = 0.0f;
+    float ShakeDistance = 0.0f;    // Light のモデルだけの揺れ幅。
+    float ShakeSeconds = 0.0f;
+    bool IsValid() const;
+};

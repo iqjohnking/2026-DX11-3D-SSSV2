@@ -1,0 +1,115 @@
+﻿#pragma once
+
+#include <cstddef>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+#include "Scene/Stage/Area/AreaSettings.h"
+#include "Camera/AreaCameraSettings.h"
+#include "Collision/CollisionGeometry.h"
+#include "Object/Transform.h"
+#include "Scene/Definition/SceneObjectType.h"
+
+// 物件ごとに保存する外観だけを持つ。外輪郭は種類ごとの共通設定（rendering.json）に置く。
+// 被弾 Flash や GPU 資源は含めない。
+struct SceneObjectAppearanceSettings
+{
+    DirectX::SimpleMath::Color Tint{1.0f, 1.0f, 1.0f, 1.0f};
+    bool operator==(const SceneObjectAppearanceSettings& other) const { return Tint == other.Tint; }
+};
+
+// ステージに作る物件の種類、初期配置、寸法、外観を保持する。
+struct SceneObjectDefinition
+{
+    std::string Id;
+    SceneObjectType Type = SceneObjectType::StageGround;
+    Transform InitialTransform;
+    bool IsActive = true;
+    // 寸法と Transform の拡大率は別の配置データとして保持する。
+    DirectX::SimpleMath::Vector3 Size{1.0f, 1.0f, 1.0f};
+    float Radius = 1.0f;
+    float BottomLength = 1.0f;
+    float TopLength = 1.0f;
+    float TopPosition = 1.0f;
+    // 省略時は具体物件の調整済み初期値を使う。
+    std::optional<SceneObjectAppearanceSettings> Appearance;
+};
+
+// Area の範囲と優先順位、使用するカメラ・光源・移動設定を保持する。
+struct StageAreaDefinition
+{
+    std::string Id;
+    BoundingBoxAABB Bounds{};
+    int Priority = 0;
+    std::string CameraProfileId;
+    std::string LightingProfileId;
+    AreaMovementSettings MovementSettings;
+};
+
+// ゲームの読み込みとエディターが共用する、ステージ全体の配置データ。
+struct SceneDefinition
+{
+    std::string Name;
+    std::string PlayerId;
+    std::vector<SceneObjectDefinition> Objects;
+    std::vector<StageAreaDefinition> StageAreas;
+    AreaMovementSettings DefaultMovementSettings;
+    std::string DefaultCameraProfileId = "default";
+    std::string DefaultLightingProfileId = "default";
+    std::map<std::string, AreaCameraSettings> CameraProfiles;
+    std::map<std::string, AreaLightingSettings> LightingProfiles;
+    DirectX::SimpleMath::Vector3 CameraPosition{4.0f, 2.3f, -7.0f};
+    DirectX::SimpleMath::Vector3 CameraTarget{0.0f, 0.9f, -3.0f};
+    float NearPlane = 0.1f;
+    float FarPlane = 1000.0f;
+
+    // Id で物件と Area を検索する。見つからなければ nullptr。
+    SceneObjectDefinition* FindObject(const std::string& id)
+    {
+        for (SceneObjectDefinition& object : Objects) if (object.Id == id) return &object;
+        return nullptr;
+    }
+    const SceneObjectDefinition* FindObject(const std::string& id) const
+    {
+        for (const SceneObjectDefinition& object : Objects) if (object.Id == id) return &object;
+        return nullptr;
+    }
+    StageAreaDefinition* FindArea(const std::string& id)
+    {
+        for (StageAreaDefinition& area : StageAreas) if (area.Id == id) return &area;
+        return nullptr;
+    }
+    const StageAreaDefinition* FindArea(const std::string& id) const
+    {
+        for (const StageAreaDefinition& area : StageAreas) if (area.Id == id) return &area;
+        return nullptr;
+    }
+    // Id の項目を削除する。Id は一意なので最初の一件だけを消す。削除した場合は true。
+    bool RemoveObject(const std::string& id)
+    {
+        for (std::vector<SceneObjectDefinition>::iterator it = Objects.begin(); it != Objects.end(); ++it)
+        {
+            if (it->Id != id)
+            {
+                continue;
+            }
+            Objects.erase(it);
+            return true;
+        }
+        return false;
+    }
+    bool RemoveArea(const std::string& id)
+    {
+        for (std::vector<StageAreaDefinition>::iterator it = StageAreas.begin(); it != StageAreas.end(); ++it)
+        {
+            if (it->Id != id)
+            {
+                continue;
+            }
+            StageAreas.erase(it);
+            return true;
+        }
+        return false;
+    }
+};

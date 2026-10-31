@@ -1,0 +1,132 @@
+﻿#pragma once
+
+#include <SimpleMath.h>
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
+
+class InputManager;
+
+// 表示用の入力元。表示文字は UI 側の設定ファイルで決め、ここでは割り当てだけを返す。
+enum class InputSource { Keys, Space, Shift, MouseLeft, MouseRight, LeftStick, IsRightTriggerPressed };
+
+struct InputBindingSource
+{
+    InputSource Source = InputSource::Keys;
+    // Source が Keys のときの文字キー。移動は前・左・後・右の順に並べる。
+    std::wstring Keys;
+};
+
+// キー名ではなく、ゲーム内の操作を表す。
+enum class InputAction
+{
+#if defined(_DEBUG)
+    ToggleCameraMode,
+    TogglePerformance,
+    ToggleGizmos,
+    NextScene,
+#endif
+    CameraMove,
+    CameraLook,
+    CameraLookDelta,
+    // 以下はプレイヤー操作。実際の行動・状態は利用側が決める。
+    Move,
+    Walk,
+    Dash,
+    Jump,
+    PodFireToggle,
+    // 2D 子機の位置と照準。右スティックの右・上。
+    PodAim,
+    PodRelease,
+    Interact,
+    LightAttack,
+    HeavyAttack,
+    LockOn,
+    LockTargetPrevious,
+    LockTargetNext,
+    // 通常の視点キーを、3D ロック中だけ対象切替として使う。
+    LockTargetLookPrevious,
+    LockTargetLookNext,
+    PodProgram,
+    CameraReset,
+    MouseLookDelta,
+    SelfDestruct,
+    Pause,
+    StartGame,
+    Quit,
+    MenuUp,
+    MenuDown,
+    MenuLeft,
+    MenuRight,
+    MenuConfirm,
+    MenuBack,
+    MenuPreviousPage,
+    MenuNextPage,
+    MenuResetItem,
+    MenuResetPage,
+    MenuToggleHud,
+    // 低優先度の機能用に入力だけを用意する。
+    UseItem,
+    ToggleLight,
+    Count
+};
+
+// ハードウェア状態を操作信号へ変換し、同じフレームの全利用側に公開する。
+// 一つのボタンの今回と前回の押下。InputActions の内部計算で使う。
+struct InputButtonSample
+{
+    bool IsDown = false;
+    bool IsPrevious = false;
+};
+
+class InputActions final
+{
+public:
+    static std::shared_ptr<InputActions> GetInstance();
+    InputActions(const InputActions&) = delete;
+    InputActions& operator=(const InputActions&) = delete;
+
+    // Game が InputManager::Update の直後に一度呼ぶ。
+    // 開発版ではツールが使う入力を除外する。ゲームパッドは占有しない。
+    void Update(const InputManager& input, bool isKeyboardCaptured = false, bool isMouseCaptured = false);
+    void Shutdown();
+    // ボタン操作の押下状態。別名キーを合算してから変化を判定する。
+    // 長押し時間、切替状態、連段、二段ジャンプは利用側で管理する。
+    bool IsDown(InputAction action) const;
+    bool IsPressed(InputAction action) const;
+    bool IsReleased(InputAction action) const;
+    // J/L の押下、または右スティックが閾値を越えたフレームだけ -1/1 を返す。
+    // マウスは含めない。3D ロック中に使うかどうかはキャラクターが決める。
+    int GetLockTargetSwitchDirection(float stickDeadZone) const;
+    // 実際の割り当てから入力元を返す。未接続・ツール占有中の入力は含めない。outSources は毎回作り直す。
+    void GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const;
+    // CameraMove は右・上・前、CameraLook は右・上の方向量。
+    // Move も右・上・前で、水平移動だけを返す。
+    // CameraLookDelta は自由カメラのドラッグ差分、MouseLookDelta は通常の視点差分。
+    // CameraLook は IJKL とスティックの方向量。マウス差分には deltaTime を掛けない。
+    DirectX::SimpleMath::Vector3 GetValue(InputAction action, bool isGamepadIncluded = true) const;
+
+private:
+    InputActions() = default;
+    struct ActionState
+    {
+        DirectX::SimpleMath::Vector3 Value{};
+        DirectX::SimpleMath::Vector3 GamepadValue{};
+        bool IsButton = false;
+        bool IsDown = false;
+        bool IsPressed = false;
+        bool IsReleased = false;
+    };
+    // キーボード・マウスとゲームパッドの取得結果を合わせ、前フレームとの差から Pressed／Released を求める。
+    void SetButton(InputAction action, InputButtonSample keyboardMouse, InputButtonSample gamepad = {});
+    std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_States{};
+    // Update の開始時点の状態。SetButton が押下の変化を求めるために使う。
+    std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_PreviousStates{};
+    // 装置の切断などで前回値が信頼できないフレーム。前フレームの Down を使わない。
+    bool m_IsTransitionResetPending = false;
+    bool m_IsKeyboardAvailable = false;
+    bool m_IsMouseAvailable = false;
+    bool m_IsGamepadAvailable = false;
+    float m_PreviousRightStickX = 0.0f;
+};

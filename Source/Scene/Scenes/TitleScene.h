@@ -1,0 +1,12 @@
+﻿#pragma once
+
+#include "Scene/SceneBase.h"
+
+// タイトル背景と、開始・終了の操作を担当する。
+class TitleScene final : public SceneBase
+{
+public:
+    bool Initialize(Game& game, std::string& error) override;
+    void Update(Game& game, float deltaTime) override;
+    SceneName GetName() const override { return SceneName::TITLE; }
+};

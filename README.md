@@ -1,62 +1,62 @@
 # 2026-DX11-3D-SSSV2
 
-獨立的 DX11 專案，使用 Visual Studio 2022 17.13 以上或 Visual Studio 2026、v143 工具集、Windows SDK 與 C++20；需安裝 C++ 桌面開發工具及 v143 工具集。
+独立した DX11 プロジェクト。Visual Studio 2022 17.13 以降または Visual Studio 2026、v143 ツールセット、Windows SDK、C++20 を使用する。C++ によるデスクトップ開発ツールと v143 ツールセットが必要。
 
-Debug 是開發工具版，Release 是純遊戲版（規則見 [AGENTS.md](AGENTS.md) 的「Debug 開發工具與 Release 遊戲本體」）。F1／F2／F3 與 0 鍵場景切換等開發快捷鍵、關卡編輯器及 ImGui 面板只在 Debug 提供。
-以下的階段章節保留各階段當時的說明；與現行程式碼或 AGENTS.md 不同時，以程式碼與 AGENTS.md 為準。
+Debug は開発ツール版、Release はゲーム本体のみの版（規則は [AGENTS.md](AGENTS.md) の Debug／Release に関する項目を参照）。F1／F2／F3、0 キーによるシーン切り替えなどの開発用ショートカット、ステージエディター、ImGui パネルは Debug のみ提供する。
+以下の各段階の章は当時の説明を残している。現在のコードまたは AGENTS.md と異なる場合は、コードと AGENTS.md を優先する。
 
-## 程式流程
+## プログラムの流れ
 
 `main.cpp` → `Application::Run()` → `Game::Update()`／`Game::Draw()`。
-更新順序集中在 `Game::Update()`：
+更新順序は `Game::Update()` にまとめている：
 
-`InputManager` → `InputActions` → 套用場景切換與載入 → 暫停判斷 → 加入待新增物件 → Scene 邏輯 → 物件與彈體更新 → CollisionSystem 判定／通知 → 釋放待刪除物件及彈體 → ParticleManager 更新 → CameraManager 更新相機。載入、切換或暫停期間不進行一般世界更新；勝利演出期間由場景更新演出，粒子與相機使用實際時間更新。
+`InputManager` → `InputActions` → シーン切り替えと読み込みの適用 → ポーズ判定 → 追加待ちオブジェクトの追加 → Scene ロジック → オブジェクトと弾の更新 → CollisionSystem の判定／通知 → 削除待ちオブジェクトと弾の解放 → ParticleManager の更新 → CameraManager によるカメラの更新。読み込み、切り替え、ポーズ中は通常のワールド更新を行わない。勝利演出中はシーンが演出を更新し、パーティクルとカメラは実時間で更新する。
 
-Debug 版另有（Release 沒有）：InputActions 之後處理 F3／F2 切換；套用場景切換之後處理 0 鍵的場景切換要求與 SceneEditor 的預約操作；加入待新增物件之後、SceneBase 邏輯之前處理 CameraManager 的 F1 切換；最後由 DebugManager 準備 ImGui 每幀。
+Debug 版ではさらに次の処理を行う（Release にはない）。InputActions の後に F3／F2 の切り替えを処理する。シーン切り替えの適用後に 0 キーのシーン切り替え要求と SceneEditor の予約操作を処理する。追加待ちオブジェクトの追加後、SceneBase のロジックより前に CameraManager の F1 切り替えを処理する。最後に DebugManager が ImGui の各フレームを準備する。
 
-繪製順序為 Renderer 準備畫面 → HDR 目標與 ShadowMapPass → 不透明 3D 物件及彈體 → 半透明物件、彈體及粒子 → 後處理 → World Overlay → 物件與場景 UI → 遊戲內文字 → 暫停選單及其文字 → Present。載入期間繪製載入畫面；Debug 版在文字與暫停選單之後提交 Gizmos 和 ImGui 編輯面板。
+描画順は Renderer による画面の準備 → HDR ターゲットと ShadowMapPass → 不透明な 3D オブジェクトと弾 → 半透明のオブジェクト、弾、パーティクル → ポストプロセス → World Overlay → オブジェクトとシーンの UI → ゲーム内テキスト → ポーズメニューとそのテキスト → Present。読み込み中は読み込み画面を描画する。Debug 版ではテキストとポーズメニューの後に Gizmos と ImGui 編集パネルを描画する。
 
 下表列出主要檔案，其餘檔案的責任見各章節。
 
 | 檔案 | 責任 |
 |---|---|
-| `Source/main.cpp` | Windows 入口，建立 App 並呼叫 Run |
-| `Source/Application.h`、`Source/Application.cpp` | 視窗、DPI、模式切換、IME、Windows 訊息、主迴圈及關閉確認 |
-| `Source/Game.h`、`Source/Game.cpp` | 遊戲更新與繪製順序、CPU 耗時計量及資源生命週期 |
-| `Source/Renderer.h`、`Source/Renderer.cpp` | 高效能 GPU 選擇、DX11 裝置、交換鏈、畫面目標與 Present |
-| `Source/DebugManager.h`、`Source/DebugManager.cpp` | （僅 Debug）ImGui 初始化與每幀流程、F3 面板開關、3D debug 顯示模式及 `config/debug.json` |
-| `Source/JsonFile.h`、`Source/JsonFile.cpp` | UTF-8 JSON 讀寫，寫完暫存檔再取代目標 |
-| `Source/IniFile.h`、`Source/IniFile.cpp` | Windows INI 唯讀函式，提供字串／整數／浮點數／布林值與預設值 |
-| `Source/InputManager.h`、`Source/InputManager.cpp` | Microsoft GameInput，鍵盤、滑鼠與各個控制器的每幀狀態 |
-| `Source/InputActions.h`、`Source/InputActions.cpp` | 把硬體狀態轉成操作訊號，集中按鍵對應、組合鍵與手把死區 |
-| `Source/SceneManager.h`、`Source/SceneManager.cpp` | 擁有當前 SceneBase，下一幀開始時套用場景切換 |
-| `Source/SceneBase.h` | 抽象場景基底，負責初始化、切換條件及光源／Toon 資料 |
-| `Source/CameraManager.h`、`Source/CameraManager.cpp` | 持有相機與控制器、套用 Area 的相機設定；Debug 版處理 F1 切換，由 Game 統一安排更新 |
-| `Source/CameraControllerBase.h` | 相機控制器抽象基底，定義接手目前相機與每幀更新 |
-| `Source/CameraArm.h`、`Source/CameraArm.cpp` | GameplayCameraController 的定位元件，計算支點、臂端偏移、跟隨與線段避障，不持有 Camera 或角色 |
-| `Source/FreeCameraController.h`、`Source/FreeCameraController.cpp` | 共用自由相機操作，可供開發工具與 Photo Mode 各自建立實例 |
-| `Source/SceneName.h` | TITLE／GAME／RESULT 識別子與顯示名稱 |
-| `Source/TitleScene.h`、`Source/GameScene.h`、`Source/ResultScene.h` | 三個具體場景；Title 顯示背景並播放 BGM，GameScene 安排關卡與遊戲 UI，Result 顯示結果背景並提供返回標題 |
-| `Source/ObjectBase.h` | 物件更新、繪製、碰撞通知，持有世界座標 Collider |
-| `Source/ObjectManager.h`、`Source/ObjectManager.cpp` | 目前世界物件的共用所有權、延後新增／刪除與走訪 |
-| `Source/CollisionSystem.h`、`Source/CollisionSystem.cpp` | 收集目前世界 Collider，重疊判定、通知與查詢 |
-| `Source/Collider.h`、`Source/Collider.cpp` | 形狀、用途、啟用狀態與形狀組合分派 |
-| `Source/CollisionGeometry.h`、`Source/CollisionGeometry.cpp` | 從原專案移植的幾何資料、判定、接觸與 Sweep 計算 |
-| `Source/ResourceManager.h`、`Source/ResourceManager.cpp` | 素材路徑解析（`ResolvePath()`）與貼圖、Shader、模型、動畫、音效資料的共享快取 |
-| `Source/SceneDefinition.h`、`Source/SceneDefinitionLoader.*`、`Source/SceneDefinitionApplier.*` | 關卡 JSON 的資料、讀取驗證（遊戲與編輯器共用）與物件建立；`SceneDefinitionWriter` 只在 Debug 編譯 |
-| `Source/GameplayStage.*`、`Source/StageFlowController.*`、`Source/StageAreaController.*` | GameplayStage 協調關卡；StageFlowController 判定 Goal 並推進勝利演出；StageAreaController 依玩家位置選出移動、相機與光源設定 |
-| `Source/GameUIManager.*`、`Source/PauseMenu.*`、`Source/PauseMenuView.*` | 場景遊戲 UI；暫停選單的操作與畫面 |
-| `Source/ShadowMapPass.*`、`Source/ToneMappingPass.*`、`Source/RenderingSettingsLoader.*`、`Source/LucianRenderingSettings.h` | 三層 CSM 陰影；HDR 描畫目標與 Tone Mapping；`assets/settings/rendering.json` 的讀取與套用（儲存只在 Debug）；Lucian 描畫效果的資料型別 |
-| `Source/AreaSettings.h` | Area 切換的移動、光源設定（關卡 JSON、編輯器與執行側共用） |
-| `Source/AreaCameraSettings.h` | Area 的相機 Profile，組合 Arm、控制器與視角設定 |
-| `Source/GameplayCameraSettings.h` | 遊戲相機的操作與鎖定構圖設定；`CameraArmSettings` 定義於 `CameraArm.h` |
-| `Source/JsonData.*` | 資料檔共用的 JSON 讀值：鍵名檢查、型別與有限值檢查、含鍵位置的錯誤訊息、float 的最短十進位輸出 |
-| `Source/LucianDataLoader.*`、`Source/EnemyRobotDataLoader.*`、`Source/ParticleEffectPresets.*` | 角色與粒子資料檔的讀取，見「資料檔與調整值」 |
-| `Source/SceneEditor.*`、`Source/ImGui_*.cpp` | （僅 Debug）關卡編輯器與 ImGui 面板，Release 不參與編譯 |
-| `Source/Lucian*.h/.cpp`、`Source/FootIK.*`、`Source/SkirtCloth.*`、`Source/PlayerGroundIndicator.*` | Lucian 角色、動作與動畫控制、Foot IK、裙布模擬與著地點表示，見下方 Lucian 各章節 |
-| `Source/CharacterBase.*`、`Source/EnemyBase.h`、`Source/EnemyRobot*.h/.cpp` | 角色共通的體力與受擊，以及基本敵人 EnemyRobot |
-| `Source/ParticleManager.*`、`Source/ParticleEmitter.*` | 粒子的共用所有權與發射要求 |
-| `Source/SoundManager.*`、`Source/TextRenderer.*` | XAudio2 音效播放；Direct2D／DirectWrite 的遊戲內文字 |
+| `Source/Core/main.cpp` | Windows 入口，建立 App 並呼叫 Run |
+| `Source/Core/Application.h`、`Source/Core/Application.cpp` | 視窗、DPI、模式切換、IME、Windows 訊息、主迴圈及關閉確認 |
+| `Source/Core/Game.h`、`Source/Core/Game.cpp` | 遊戲更新與繪製順序、CPU 耗時計量及資源生命週期 |
+| `Source/Graphics/Device/Renderer.h`、`Source/Graphics/Device/Renderer.cpp` | 高效能 GPU 選擇、DX11 裝置、交換鏈、畫面目標與 Present |
+| `Source/Tools/Debug/DebugManager.h`、`Source/Tools/Debug/DebugManager.cpp` | （僅 Debug）ImGui 初始化與每幀流程、F3 面板開關、3D debug 顯示模式及 `config/debug.json` |
+| `Source/File/JsonFile.h`、`Source/File/JsonFile.cpp` | UTF-8 JSON 讀寫，寫完暫存檔再取代目標 |
+| `Source/File/IniFile.h`、`Source/File/IniFile.cpp` | Windows INI 唯讀函式，提供字串／整數／浮點數／布林值與預設值 |
+| `Source/Input/InputManager.h`、`Source/Input/InputManager.cpp` | Microsoft GameInput，鍵盤、滑鼠與各個控制器的每幀狀態 |
+| `Source/Input/InputActions.h`、`Source/Input/InputActions.cpp` | 把硬體狀態轉成操作訊號，集中按鍵對應、組合鍵與手把死區 |
+| `Source/Scene/SceneManager.h`、`Source/Scene/SceneManager.cpp` | 擁有當前 SceneBase，下一幀開始時套用場景切換 |
+| `Source/Scene/SceneBase.h` | 抽象場景基底，負責初始化、切換條件及光源／Toon 資料 |
+| `Source/Camera/CameraManager.h`、`Source/Camera/CameraManager.cpp` | 持有相機與控制器、套用 Area 的相機設定；Debug 版處理 F1 切換，由 Game 統一安排更新 |
+| `Source/Camera/CameraControllerBase.h` | 相機控制器抽象基底，定義接手目前相機與每幀更新 |
+| `Source/Camera/CameraArm.h`、`Source/Camera/CameraArm.cpp` | GameplayCameraController 的定位元件，計算支點、臂端偏移、跟隨與線段避障，不持有 Camera 或角色 |
+| `Source/Camera/FreeCameraController.h`、`Source/Camera/FreeCameraController.cpp` | 共用自由相機操作，可供開發工具與 Photo Mode 各自建立實例 |
+| `Source/Scene/SceneName.h` | TITLE／GAME／RESULT 識別子與顯示名稱 |
+| `Source/Scene/Scenes/TitleScene.h`、`Source/Scene/Scenes/GameScene.h`、`Source/Scene/Scenes/ResultScene.h` | 三個具體場景；Title 顯示背景並播放 BGM，GameScene 安排關卡與遊戲 UI，Result 顯示結果背景並提供返回標題 |
+| `Source/Object/ObjectBase.h` | 物件更新、繪製、碰撞通知，持有世界座標 Collider |
+| `Source/Object/ObjectManager.h`、`Source/Object/ObjectManager.cpp` | 目前世界物件的共用所有權、延後新增／刪除與走訪 |
+| `Source/Collision/CollisionSystem.h`、`Source/Collision/CollisionSystem.cpp` | 收集目前世界 Collider，重疊判定、通知與查詢 |
+| `Source/Collision/Collider.h`、`Source/Collision/Collider.cpp` | 形狀、用途、啟用狀態與形狀組合分派 |
+| `Source/Collision/CollisionGeometry.h`、`Source/Collision/CollisionGeometry.cpp` | 從原專案移植的幾何資料、判定、接觸與 Sweep 計算 |
+| `Source/Resource/ResourceManager.h`、`Source/Resource/ResourceManager.cpp` | 素材路徑解析（`ResolvePath()`）與貼圖、Shader、模型、動畫、音效資料的共享快取 |
+| `Source/Scene/Definition/SceneDefinition.h`、`Source/Scene/Definition/SceneDefinitionLoader.*`、`Source/Scene/Definition/SceneDefinitionApplier.*` | 關卡 JSON 的資料、讀取驗證（遊戲與編輯器共用）與物件建立；`SceneDefinitionWriter` 只在 Debug 編譯 |
+| `Source/Scene/Stage/GameplayStage.*`、`Source/Scene/Stage/Flow/StageFlowController.*`、`Source/Scene/Stage/Area/StageAreaController.*` | GameplayStage 協調關卡；StageFlowController 判定 Goal 並推進勝利演出；StageAreaController 依玩家位置選出移動、相機與光源設定 |
+| `Source/UI/HUD/GameUIManager.*`、`Source/UI/Pause/PauseMenu.*`、`Source/UI/Pause/PauseMenuView.*` | 場景遊戲 UI；暫停選單的操作與畫面 |
+| `Source/Graphics/Passes/Shadow/ShadowMapPass.*`、`Source/Graphics/Passes/PostProcess/ToneMappingPass.*`、`Source/Graphics/Settings/RenderingSettingsLoader.*`、`Source/Object/Character/Lucian/Data/LucianRenderingSettings.h` | 三層 CSM 陰影；HDR 描畫目標與 Tone Mapping；`assets/settings/rendering.json` 的讀取與套用（儲存只在 Debug）；Lucian 描畫效果的資料型別 |
+| `Source/Scene/Stage/Area/AreaSettings.h` | Area 切換的移動、光源設定（關卡 JSON、編輯器與執行側共用） |
+| `Source/Camera/AreaCameraSettings.h` | Area 的相機 Profile，組合 Arm、控制器與視角設定 |
+| `Source/Camera/GameplayCameraSettings.h` | 遊戲相機的操作與鎖定構圖設定；`CameraArmSettings` 定義於 `CameraArm.h` |
+| `Source/File/JsonData.*` | 資料檔共用的 JSON 讀值：鍵名檢查、型別與有限值檢查、含鍵位置的錯誤訊息、float 的最短十進位輸出 |
+| `Source/Object/Character/Lucian/Data/LucianDataLoader.*`、`Source/Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.*`、`Source/Graphics/Particles/ParticleEffectPresets.*` | 角色與粒子資料檔的讀取，見「資料檔與調整值」 |
+| `Source/Tools/Editor/Scene/SceneEditor.*`、`Source/Tools/Editor/`、`Source/Tools/Debug/` 的 ImGui 面板 | （僅 Debug）關卡編輯器與 ImGui 面板，Release 不參與編譯 |
+| `Source/Object/Character/Lucian/`、`Source/Graphics/Animation/FootIK.*`、`Source/Graphics/Animation/SkirtCloth.*`、`Source/Object/Character/PlayerGroundIndicator.*` | Lucian 角色、動作與動畫控制、Foot IK、裙布模擬與著地點表示，見下方 Lucian 各章節 |
+| `Source/Object/Character/CharacterBase.*`、`Source/Object/Character/EnemyBase.h`、`Source/Object/Character/EnemyRobot/` | 角色共通的體力與受擊，以及基本敵人 EnemyRobot |
+| `Source/Graphics/Particles/ParticleManager.*`、`Source/Graphics/Particles/ParticleEmitter.*` | 粒子的共用所有權與發射要求 |
+| `Source/Audio/SoundManager.*`、`Source/Graphics/Text/TextRenderer.*` | XAudio2 音效播放；Direct2D／DirectWrite 的遊戲內文字 |
 
 Game、Renderer、InputManager、InputActions、SceneManager、CameraManager、ObjectManager、CollisionSystem、ParticleManager、ResourceManager、SoundManager 使用 `std::shared_ptr<T> GetInstance()`，每次取得同一個實例；DebugManager 同樣提供，但只在 Debug 編譯。
 Game 持有共用的 ObjectManager 與 CollisionSystem，GameScene 經 SceneDefinitionApplier 依關卡配置建立物件，並登錄到同一份目前世界清單。切換場景會清空正式與待加入物件、碰撞歷史、相機追蹤、粒子及關卡配置的對應表，再初始化新 Scene；初始化失敗時清理半成品並回報，不保留舊世界。
@@ -86,7 +86,7 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 | 檔案 | 內容 | 讀取 |
 |---|---|---|
 | `assets/stage/*.json` | 關卡配置、每個 Area 的相機／光源／移動 profile | `SceneDefinitionLoader` |
-| `assets/settings/rendering.json` | 陰影（`shadow`）、Tone Mapping（`toneMapping`）、各物件類型的外框（`outline`）、Lucian 以外模型的近距離淡出（`defaultAlphaDither`）、Lucian 的 Face SDF 與距離淡出（`lucian`） | `RenderingSettingsLoader`（Debug 可儲存） |
+| `assets/settings/rendering.json` | 陰影（`shadow`）、Tone Mapping（`toneMapping`）、各物件類型的外框（`outline`）、Lucian 以外模型的近距離淡出（`defaultAlphaDither`）、Lucian 的 Face SDF、臉部外部投影與距離淡出（`lucian`） | `RenderingSettingsLoader`（Debug 可儲存） |
 | `assets/settings/lucian.json` | 最大體力、重力、Foot IK、裙布與腿部碰撞、劍的握持／背負位置、無人機追隨、所有動作設定（含各動作的 `playback`：播放速度、播放範圍、事件位置） | `LucianDataLoader::LoadCharacter` |
 | `assets/animation_settings/lucian_animations.json` | 18 個動畫狀態的素材本身的性質：檔案、循環、預設混合時間、Foot IK、朝向修正 | `LucianDataLoader::LoadAnimations` |
 | `assets/animation_settings/lucian_animation_transitions.json` | 各動畫組合的轉場覆寫（未登記的組合使用動畫定義的混合時間） | `LucianAnimationTransitions`（Debug 可儲存） |
@@ -276,7 +276,7 @@ captain.GetModelAppearance().SetTextureOverride(0, nullptr);
 
 2026-10-11：動畫／資源 review 後續修正。動畫通道沒有 rotation key 時，保留骨架原始 Local 的旋轉；位置與縮放仍各自取樣。
 
-骨骼上限移至 SkinningConstants：shader/SkinningConstants.hlsli 唯一定義 128，Source/SkinningConstants.h 提供 C++ 的 SkinningConstants::kMaxBones；匯入器、Animator、SkinningPalette 與 HLSL 共用。SkinningPalette 以 static_assert 檢查矩陣大小、16-byte 對齊及 DX11 常數緩衝容量。
+骨骼上限移至 SkinningConstants：shader/SkinningConstants.hlsli 唯一定義 128，Source/Graphics/Animation/SkinningConstants.h 提供 C++ 的 SkinningConstants::kMaxBones；匯入器、Animator、SkinningPalette 與 HLSL 共用。SkinningPalette 以 static_assert 檢查矩陣大小、16-byte 對齊及 DX11 常數緩衝容量。
 
 Texture::SetGpu、Shader::SetGpu 與 SkinningPalette::Bind 原本就可由 const 物件呼叫，綁定只修改 GPU context。ResourceManager 的貼圖／Shader 快取、回傳值及使用端改為 shared_ptr<const T>；Create／Load 仍在完成載入前使用可修改的物件，每物件外觀仍由物件自身持有。
 
@@ -284,7 +284,7 @@ Texture::SetGpu、Shader::SetGpu 與 SkinningPalette::Bind 原本就可由 const
 
 LucianCharacter 持有自己的 LucianAnimationController；控制器持有 Animator 和唯讀 clip 引用，SkinningPalette 仍由角色在 Draw 上傳最終骨骼矩陣。共用 Animator 負責時間、取樣與混合，不依賴 Lucian 狀態或 GPU。
 
-角色各自持有的 `LucianAnimationDefinitionSet`（結構在 `Source/LucianAnimationDefinition.h`，值在 `assets/animation_settings/lucian_animations.json`）集中登記 18 個狀態的素材與循環。播放速度由動作的 `playback` 決定：Walk 與 Jog 共用 Jog clip，各自以 0.6／1.2 倍速播放；其餘狀態的播放速度以 `assets/settings/lucian.json` 為準。控制器實際使用的新增 FBX 從 V1 複製，來源專案未修改，建置會複製到輸出資料夾。
+角色各自持有的 `LucianAnimationDefinitionSet`（結構在 `Source/Object/Character/Lucian/Animation/LucianAnimationDefinition.h`，值在 `assets/animation_settings/lucian_animations.json`）集中登記 18 個狀態的素材與循環。播放速度由動作的 `playback` 決定：Walk 與 Jog 共用 Jog clip，各自以 0.6／1.2 倍速播放；其餘狀態的播放速度以 `assets/settings/lucian.json` 為準。控制器實際使用的新增 FBX 從 V1 複製，來源專案未修改，建置會複製到輸出資料夾。
 
 ```cpp
 using State = LucianAnimationController::State;
@@ -390,7 +390,7 @@ Lucian 本體使用 `SU_SkinningVS`，劍、無人機、StageGround／Platform�
 
 每個 SceneBase 擁有 DirectionalLightSettings 與 ToonSettings，GameScene 的正式設定來自關卡 JSON `assets/stage/v2_test.json` 的 `lighting.profiles`，依 Area 切換。Game 在 3D 物件繪製前把設定傳給 Renderer；Renderer 管理共用的 Light／Toon／FaceSDF／AlphaDither GPU buffer。光源的既有 linear 值保持原值，Toon ShadowColor 由 sRGB 轉成 linear。
 
-只新增 V1 實際使用的資料貼圖：`FaceSDF_UV.png`、`BayerMatrix.png`，全部採 Raw 取樣。AnimationLoader 標記 MAT_FaceSDF 並沿用 V1 的同名臉部 Mesh UV1 投影補完。臉部判定只看 MAT_FaceSDF 材質旗標：該材質套用 Face Toon（啟用 Face SDF 時改用 SDF 明暗），其餘材質套用 Body Toon；V1 的區域遮罩 `TEX_Body--mask_1face0body.png` 已不使用。Renderer::BindToonForDraw 綁定場景 Toon 設定並清除前一物件的 SDF；不改寫場景 Toon 設定，也不再由各物件複製／還原。Lucian 在綁定後從當前 Head 姿勢更新 SDF 軸。角色與劍維持 50～55 的遠距離漸隱；無人機、地形及 TestModelObj 保留近距離漸隱並停用遠距離漸隱。
+只新增 V1 實際使用的資料貼圖：`FaceSDF_UV.png`、`BayerMatrix.png`，全部採 Raw 取樣。AnimationLoader 標記 MAT_FaceSDF 並沿用 V1 的同名臉部 Mesh UV1 投影補完。臉部判定只看 MAT_FaceSDF 材質旗標：該材質套用 Face Toon（啟用 Face SDF 時改用 SDF 明暗），其餘材質套用 Body Toon；V1 的區域遮罩 `TEX_Body--mask_1face0body.png` 已不使用。Renderer::BindToonForDraw 綁定場景 Toon 設定並清除前一物件的 SDF；不改寫場景 Toon 設定，也不再由各物件複製／還原。Lucian 在綁定後從當前 Head 姿勢更新 SDF 軸，並傳入 Head 的世界位置。臉部的自身明暗只由 SDF 決定，不逐像素讀陰影圖；但其他物體投下的影子仍會反映到臉上：從 Head 往光源方向偏移 `faceShadowSampleOffset` 的一點查詢陰影圖（PCF，不套用 NdotL cutoff 與法線偏移），可見度乘在 SDF 明暗上再判斷亮暗，與身體的「Half-Lambert × 陰影可見度」相同。偏移量要讓取樣點落在頭髮外，避免被自己遮住；設定在 `rendering.json` 的 `lucian.faceCastShadowEnabled`／`faceShadowSampleOffset`，F3 的 Lucian effects 可調整。整張臉共用同一個可見度，影子邊界切過臉時不會出現半張臉的陰影。角色與劍維持 50～55 的遠距離漸隱；無人機、地形及 TestModelObj 保留近距離漸隱並停用遠距離漸隱。
 
 地形保留原有材質顏色、棋盤貼圖與碰撞，不再於初始化時把固定光向的明暗寫入頂點；面明暗改由場景光源與世界法線計算。UI 與 Billboard 保留原有 Sprite Shader。本段記錄 Toon 移植背景；目前已接入 Shadow Map、HDR、Tone Mapping、Bloom、Color Grading 與 FXAA，繪製順序見「程式流程」。法線控制的 Toon 明暗和臉部 SDF 已生效。
 
@@ -398,7 +398,7 @@ Lucian 本體使用 `SU_SkinningVS`，劍、無人機、StageGround／Platform�
 
 GameScene 預設第三人稱，F1 切換自由相機／第三人稱；長按不重複切換。WASD／第一支標準手把左搖桿依相機水平視線移動，Ctrl 慢走，Shift／RT 按下觸發閃避，持續輸入則在閃避結束後跑步，Space 一般跳躍。最高速度沿用 V1 的慢走 3、Jog 6、Run 9；二段跳已實作，Pod 空中動作仍待實作。
 
-Lucian 的速度參數當初參考 `DWsss/DWPlayableCharacterNormal.h`（參考來源會隨時間更替，不必逐項照抄）；動作設定的資料結構在 `Source/LucianActionSettings.h` 的 `LucianActionSettingsSet`，各動作的值寫在 `assets/settings/lucian.json` 的 `actions`（共通值在 `actionDefaults`）。Walk／Jog／Run 各自填寫 `StartSpeed`、`MaxSpeed`、`Acceleration`、`Deceleration`；AirIdle 的 `MaxSpeed` 是空中速度上限，`Acceleration`／`Deceleration` 仍是預留參數。速度單位為世界單位／秒，加減速為世界單位／秒²，不沿用 DWsss 的像素數值。執行中以 `GetActionSettings()` 取得設定副本，修改指定動作後交給 `SetActionSettings()`；無效值保留原設定。
+Lucian 的速度參數當初參考 `DWsss/DWPlayableCharacterNormal.h`（參考來源會隨時間更替，不必逐項照抄）；動作設定的資料結構在 `Source/Object/Character/Lucian/Action/LucianActionSettings.h` 的 `LucianActionSettingsSet`，各動作的值寫在 `assets/settings/lucian.json` 的 `actions`（共通值在 `actionDefaults`）。Walk／Jog／Run 各自填寫 `StartSpeed`、`MaxSpeed`、`Acceleration`、`Deceleration`；AirIdle 的 `MaxSpeed` 是空中速度上限，`Acceleration`／`Deceleration` 仍是預留參數。速度單位為世界單位／秒，加減速為世界單位／秒²，不沿用 DWsss 的像素數值。執行中以 `GetActionSettings()` 取得設定副本，修改指定動作後交給 `SetActionSettings()`；無效值保留原設定。
 
 地面最高速度為 Walk 3、Jog 6、Run 9，空中上限預設 9。走跑依各組 `MaxSpeed` 決定要求的水平速度；跳躍當幀與空中將選定速度限制在 `AirIdle.MaxSpeed` 以內。`StartSpeed`、`Acceleration`、`Deceleration` 仍保留為設定參數，這次不加入新的起步加速或放開後滑行行為。
 
@@ -448,22 +448,162 @@ Pod 抓取、一般互動、自爆與死亡演出仍有未完成項目；鎖定�
 
 重力 -24 是 `CharacterMovementComponent` 移動設定的預設值，不在動作設定內；JumpStart 區塊的 `JumpVelocity` 預設 8.5，經 `SetActionSettings()` 同步到角色持有的移動元件，DoubleJump 區塊的 `JumpVelocity` 預設同為 8.5，供二段跳使用。起跳速度必須是有限的非負值（二段跳必須為正），無效設定保留原值。Jump 仍設定初始垂直速度，再由重力更新；修改設定不重設目前垂直速度。
 
-## Lucian 動作控制器：轉換規則與執行
+## Lucian アクションコントローラー：遷移規則と実行
 
-2026-10-13：動作邏輯依責任重新分開，設定的資料結構在 `LucianActionSettings.h`，各動作的預設值寫在對應的 `LucianAction_*.cpp`。
+各アクションの流れは対応する `LucianAction_<動作名>.cpp` から読む。開始、毎フレームの更新と終了、専用の移動、着地処理、専用の早期遷移プレビューをまとめている。調整値と遷移のタイミングは `assets/settings/lucian.json`、データ構造は `LucianActionSettings.h` にある。
 
-| 檔案 | 責任 |
+| ファイル | 役割 |
 |---|---|
-| `LucianActionSettings.h` | 角色各自持有的動作設定：移動、連段、取消與判定形狀 |
-| `LucianAnimationDefinition.h` | 獨立的素材、播放、Foot IK 與動畫事件位置 |
-| `LucianActionController.h/.cpp` | 持有正式動作、預輸入與執行資料；共用輸入與切換排程；各動作的開始、執行與結束分置於 LucianAction_*.cpp |
-| `LucianCharacter.h/.cpp` | 資源初始化、操作意圖、模式、Body／IK／裝備同步、並行操作、傷害通知與繪製 |
+| `LucianActionSettings.h` | キャラクターごとに保持するアクション設定：移動、連携、キャンセル、判定形状 |
+| `LucianAnimationDefinition.h` | 独立した素材、再生、Foot IK、アニメーションイベント位置 |
+| `LucianActionController.h/.cpp` | 現在のアクション、入力バッファ、実行データを保持し、入力、時計、イベント、更新順を管理する。switch から各アクションの開始、更新、プレビューを呼び出す |
+| `LucianCharacter.h/.cpp` | リソース初期化、操作意図、モード、Body／IK／装備の同期、並行操作、ダメージ通知、描画 |
 
-保留原有的 Locomotion 與排他動作識別，Walk／Jog／Run 等播放差異由動畫狀態表示。`GetActionState()`、`TryStartAction()` 與 `AttackWithSword()` 保留原有利用方式，正式動作及預輸入只由 ActionController 修改。普通／戰鬥模式仍由角色持有。
+Locomotion と排他アクションの区別は維持し、Walk／Jog／Run などの再生の違いはアニメーション状態で表す。`GetActionState()`、`TryStartAction()`、`AttackWithSword()` は従来どおり利用でき、現在のアクションと入力バッファは ActionController だけが変更する。通常／戦闘モードは引き続きキャラクターが保持する。
 
-控制器把目標解析、開始條件、來源動作與窗口判斷分開。`CanTransition()` 直接判斷開始與取消條件；`BeginAction()` 確認素材與轉場開始後，才更新動作與執行資料。前後閃、A／B／C 與轉身使用各自的具名執行函式。保留同幀輸入順序、單槽預輸入、按下當刻方向、攻擊接續門檻與閃避續跑條件。物理與動畫每幀各推進一次；落地跳躍預輸入只額外設定初速，不重複積分時間。
+`CanStartAction()` は遷移先自身の開始条件を判定し、新しい入力、入力バッファ、操作ヒントで共用する。遷移元のアクション、入力、時間範囲は JSON の遷移規則で決める。`BeginAction()` は方向の水平化と全状態の switch 分岐だけを行い、各ファイルの `BeginAttackA()`、`BeginDashForward()` などを呼ぶ。通常のアクションは `BeginActionAnimation()`（表示の開始に成功した場合のみ続行）、`InitializeActionState()`（以前の判定を閉じて状態を設定）、`ResetActionTiming()`（時計と入力バッファをリセット）を順に呼ぶ。走行意図、抜刀、方向、跳ね上がりの要求は各アクションファイルに記述する。地上ジャンプは物理への要求だけを送り、二段ジャンプは先にジャンプアニメーションを再開する。CombatIdle は表示だけを切り替えて時計と入力バッファを維持する。いずれも `Locomotion.cpp` で個別に処理する。
 
-原有調整值與素材保持；當時重攻擊、二段跳、Pod 抓取／放手、自爆、命中傷害與死亡演出仍未實作，其中重攻擊、二段跳與命中傷害其後已實作。角色本體由 938 行減為 361 行。實際 `.vcxproj` Debug／x64 建置成功，0 警告、0 錯誤；記錄：`build/ActionController-20261013/Debug-x64.log`。`build/ActionController-20261013/Run.cmd` 以實際素材及無視窗 WARP 比較重構前後的 1,810 幀，動作、位置、朝向、動畫進度與預輸入一致。未啟動遊戲視窗。
+A／B の揮刀と収刀の流れは同じでも個別に保持する。共通の抜刀と方向計算には `AttackCommon.cpp` の `EnterSwordAttack()` を使う（A／空中攻撃は方向転換しない）。同一フレームの入力順、1 件の入力バッファ、押下時の方向、遷移のしきい値、回避後の走行継続条件を維持する。物理とアニメーションはそれぞれ毎フレーム一度進める。着地時のジャンプ入力バッファは初速だけを追加し、時間の積分は繰り返さない。
+
+履歴（2026-10-13）：既存の調整値と素材は維持した。当時は重攻撃、二段ジャンプ、Pod の把持／解放、自爆、命中ダメージ、死亡演出が未実装だった。その後、重攻撃、二段ジャンプ、命中ダメージは実装された。キャラクター本体は 938 行から 361 行になった。実際の `.vcxproj` の Debug／x64 ビルドは警告 0、エラー 0 で成功した。記録：`build/ActionController-20261013/Debug-x64.log`。`build/ActionController-20261013/Run.cmd` は実際の素材とウィンドウなしの WARP を使い、リファクタリング前後の 1,810 フレームを比較した。アクション、位置、向き、アニメーション進行、入力バッファは一致した。ゲームウィンドウは起動していない。
+
+### 読み方ガイド
+
+一つのアクションを読む場合は、対応する `LucianAction_<動作名>.cpp` を開き、`Begin…` → `Update…` の段階進行と終了 → 専用移動 → `Land…`（存在する場合）→ `Preview…`（存在する場合）の順に読み、`lucian.json` の phases／playback／events／transitions と照らし合わせる。共通計算が必要なら `AttackCommon.cpp`、呼び出しタイミングを調べるならコントローラーを見る。下図は処理順を示し、ファイル名の共通接頭辞 `LucianAction_` は省略している。
+
+```
+毎フレーム LucianCharacter から呼び出す
+HandleInput（LucianActionController.cpp）
+  └ 「現在の状態の遷移規則」（lucian.json の transitions／freeTransitions）を順に試し、前にある規則を優先する
+       TryTransition：入力と条件が成立 →
+         ├ 時間範囲内で CanStartAction（遷移先自身の条件）が成立 → BeginAction → アクションの Begin…
+         └ 時間範囲前で bufferSeconds 内 → 1 件の入力バッファに保存
+Update（LucianActionController.cpp）
+  1. UpdateCompletion       先に入力バッファを消費（TryConsumeBufferedAction）し、次に「長押し」の規則を試し、最後に現在のアクションの終了を判定
+  2. アクション時計とアニメーションのサンプリングを進め、DispatchActionEvents が通過したイベントを発行
+  3. ApplyMovement          アクションに応じた水平速度を移動コンポーネントへ渡す（Locomotion.cpp）
+  4. UpdateLocomotionState  先に空中アクション自身の着地／段階処理を呼び、通常移動／ジャンプ／着地を選ぶ（Locomotion.cpp）
+  5. 時間を進めた後、もう一度 UpdateCompletion を実行
+  6. UpdateEarlyTransition  入力バッファを優先し、それ以外はアクションの Preview… を呼ぶ。通常状態は PreviewLocomotion に任せる
+アクション終了：FinishAction  Locomotion に戻り、入力バッファを消去
+```
+
+| 確認したい内容 | 場所 |
+|---|---|
+| 遷移できるアクションとタイミング（連携、キャンセル、長押し派生、待機からの開始） | **`lucian.json` の `transitions`／`freeTransitions`**。規則を読むコードはコントローラーの「接続規則」区間 |
+| 遷移先自身の条件（二段ジャンプ回数、走行中の方向転換方向） | `CanStartAction()` |
+| 入力バッファ | `TryTransition()`、`TryConsumeBufferedAction()` |
+| 複数 phase、Hold の溜め | `EnterPhase()`、`IsPhaseFinished()`、`UpdateHoldRelease()` |
+| 各アクションの全体の流れ（開始、段階進行と終了、専用移動、着地、専用プレビュー） | 対応する `AttackA`／`AttackB`／`AttackC`／`HeavyAttack`／`AirHeavyAttack`／`AirAttack`／`SpinAttack`／`PodHold.cpp`。専用プレビューがない場合は地上の通常表示を使う |
+| 攻撃共通の仕組み（抜刀と方向、前進距離と方向転換、回転、終了時の向き、ドローン追従の向き） | `AttackCommon.cpp` |
+| 回避／走行中の方向転換 | `Dash.cpp`／`RunTurn.cpp`。移動後の姿勢補正は `RebaseRunTurnBlend()`、移動前のスナップショットと移動後の呼び出し順はコントローラーが保持する |
+| 通常移動、ジャンプ／二段ジャンプの開始、CombatIdle、通常表示とプレビュー | `Locomotion.cpp` |
+| 空中アクションの着地 | `AirAttack.cpp` の `LandAirAttack()`、`PodHold.cpp` の `LandPodHold()`、`AirHeavyAttack.cpp` の `UpdateAirHeavyAttack()`。移動後の `UpdateLocomotionState()` から呼ぶ |
+| アクション専用の早期プレビュー | `AttackA`／`AttackB`／`AttackC.cpp` の `Preview…()` と `AirHeavyAttack.cpp` の `PreviewAirHeavyAttack()`。表示を選ぶだけで、遷移を早く実行しない |
+| アクションイベント（判定、エフェクト、音声） | `AnimationEvents.cpp` |
+| 操作ヒント | `Hints.cpp` |
+| 空中攻撃 | `AirAttack.cpp` |
+| 全アクション／状態／アニメーションの一覧と分類 | `LucianActionTable.h` |
+
+早期プレビューは既存の候補選択を維持し、対応範囲を広げていない。共通処理では先に入力バッファを処理する（地上ジャンプは物理更新で開始するためプレビューしない）。A／B は収刀または長押し回転、C は長押し回転を選び、空中重攻撃は CombatIdle を固定でプレビューする。専用プレビューは従来どおり「排他かつ接地」の位置でのみ呼ぶ。`FinishAction()` の共通状態の消去、`AnimationEvents.cpp` のイベント配信、`ExitCurrentAction()` による剣判定の停止は引き続きコントローラーが管理する。各アクションはそれらを呼び出し、処理を複製しない。
+
+### 動作的分類
+
+每個動作狀態的分類都寫在 `LucianActionTable.h` 的 `kStates` 一列，程式只查表。
+
+| 狀態 | 控制 | 地點 | 長度 | 揮刀 | 可當接續目標 |
+|---|---|---|---|---|---|
+| Locomotion（待機／走／慢跑／跑）、CombatIdle | 一般 | 地上 | 不定長 | | 否（自動選擇） |
+| JumpStart、DoubleJump | 一般 | 地上→空中／空中 | 固定 | | 是 |
+| Airborne | 一般 | 空中 | 不定長 | | 否（自動選擇） |
+| Landing | 一般 | 地上 | 固定 | | 否（落地時自動） |
+| RunTurn180、DashForward、DashBackward | 排他 | 地上 | 固定 | | 是 |
+| AttackA、AttackB、AttackC、SpinAttack | 排他 | 地上 | 固定 | ✓ | 是（SpinAttack 只從 A／B／C 接續） |
+| HeavyAttack | 排他 | 地上 | 不定長（蓄力） | ✓ | 是 |
+| AirAttack | 排他 | 空中 | 固定 | ✓ | 是 |
+| AirHeavyAttack | 排他 | 空中→地上 | 不定長（滯空、下墜） | ✓ | 是 |
+| PodHold | 排他 | 空中 | 不定長 | | 是 |
+| SelfDestruct | 預留（未實作） | | | | 否 |
+| Dead | 終止 | | | | 否 |
+
+- **一般**：使用共用的 `freeTransitions`，由一般移動的判斷選擇狀態；過程中隨時可以出招。
+- **排他**：自己決定何時結束，有自己的 `transitions`；一般移動的判斷不會蓋過它。
+- **不定長**：含有結束時間無法事先算出的段落（等放開按鍵、等落地）。這種動作的規則不能用「整個動作的進度」，要指定段落（例如 `"phase": "Main"`）。
+- **可當接續目標**：規則的 `target` 只能寫這一欄為「是」的動作；寫其他狀態會在啟動時報錯，F3 的下拉選單也不會列出。
+
+### 接續規則（transitions）
+
+「什麼時候能接什麼招」全部寫在 `assets/settings/lucian.json`，不寫在程式裡。每一條規則是：**在這個時間範圍內、按了這個鍵、滿足這些條件，就接到這個動作**。
+
+- **自己決定何時結束的動作**（攻擊、閃避、跑步轉身、空中攻擊、抓無人機……）：寫在該動作的 `transitions`。
+- **一般狀態**（待機、移動、空中、落地）：寫在最上層的 `freeTransitions`，例如「地上按攻擊出 A、空中按攻擊出空中攻擊、空中按住跳躍抓無人機」。
+- 規則**由上往下試**，第一條成功開始（或存成先行入力）的規則就決定結果，所以排在前面的優先（例如閃避排在攻擊前面）。
+
+| 鍵 | 意思 |
+|---|---|
+| `input` | `attackPressed`／`attackHeld`／`heavyAttackPressed`／`jumpPressed`／`jumpHeld`／`dashPressed`／`move`（推搖桿且不是慢走） |
+| `target` | 接到的動作（`LucianActionTable.h` 的狀態名稱，寫錯會在啟動時報錯） |
+| `phase` ＋ `startPhaseRatio`／`endPhaseRatio` | 在某個段落的進度範圍內有效；不寫 `phase` 時用 `startActionRatio`／`endActionRatio`（整個動作的進度）。省略表示整個動作。`freeTransitions` 不寫範圍 |
+| `grounded` | `true` 只在地上、`false` 只在空中；不寫表示不限 |
+| `hasDirection` | `true` 要有推搖桿、`false` 要沒推；不寫表示不限 |
+| `bufferSeconds` | 範圍開始前多少秒內按下，就先記住、範圍一開就出招（只用於按下類的輸入） |
+| `holdSeconds` | 規則有效的期間要持續按住多久才觸發（只用於按住類的輸入）；條件不成立、放開或換動作時重新計時 |
+
+例：A 的連段與取消（實際內容見 `lucian.json`）
+
+```json
+"AttackA": {
+    "transitions": [
+        { "input": "dashPressed", "target": "DashForward", "phase": "Recovery", "startPhaseRatio": 0.0, "endPhaseRatio": 1.0,
+          "grounded": true, "hasDirection": true, "bufferSeconds": 0.15 },
+        { "input": "attackPressed", "target": "AttackB", "startActionRatio": 0.4642857, "endActionRatio": 1.0,
+          "grounded": true, "bufferSeconds": 0.12 },
+        { "input": "attackHeld", "target": "SpinAttack", "phase": "Main", "startPhaseRatio": 1.0, "endPhaseRatio": 1.0, "grounded": true }
+    ]
+}
+```
+
+目標動作本身的條件（例如二段跳是否已用過、跑步轉身是否真的反向）由 `CanStartAction()` 判斷，不寫在規則裡。F3 的 Actions 分頁可以編輯每個動作的「Transitions」以及「Free transitions」，包含排序（Move up）。
+
+這取代了舊的 `cancelWindows`、`comboGateActionRatio`、`comboInputLeadSeconds`、`inputBufferSeconds`、`holdToStartSeconds`，以及原本寫死在程式裡的 A→B→C、長按接旋轉、空中出招等判斷；舊的數值都已原樣轉成規則。
+
+### 新增動作的步驟
+
+動作設定、動作狀態、動畫的清單都只寫在 `LucianActionTable.h`；讀取器、驗證、F3、`IsExclusive()`／`IsAirAction()`／`IsAttack()` 都從這裡取得。漏寫的地方大多會在建置時報錯：
+
+1. 在 `LucianActionState`（`LucianActionSettings.h`）加入新狀態 → 建置失敗：`kStates` 少一列（`static_assert`）。
+2. 在 `kStates` 補上一列：名稱、對應的動作設定、「排他／空中動作／攻擊」分類與「可當接續目標」 → 建置失敗：`CanStartAction`、`BeginAction`、`UpdateCompletion`、`UpdateEarlyTransition` 的 switch 沒有處理新狀態（C4062）。
+3. 補上 switch 的 case，並新增 `LucianAction_<動作名>.cpp`：以 `Begin…()` 寫開始處理，再寫更新、結束、專屬移動；需要落地處理或專屬提前預覽時也放在同檔。共用排程只呼叫這些函式，保持原有的輸入、動畫取樣、事件與物理更新順序；真正共用的攻擊計算放在 `AttackCommon.cpp`。
+4. 在 `LucianActionSettingsSet` 加入設定成員，並在 `kActions` 加一列（JSON 鍵名）。若需要新動畫，就在 `LucianAnimationState`、`LucianAnimationDefinitionSet` 和 `kAnimations` 各加一項（數量和順序都由 `static_assert` 檢查）。
+5. 在 `lucian.json`／`lucian_animations.json` 加入設定 → 漏寫時，啟動時會回報缺少的鍵名。
+   再在接續規則裡寫「從哪裡、按什麼可以接到它」（`transitions`／`freeTransitions`），不需要改程式。
+6. 在 F3 的 `GetFieldUsage()` 標出新動作讀取的欄位（這一步沒有自動檢查）。
+
+### 起步加速（Walk／Jog／Run）
+
+一般移動依步法（Walk／Jog／Run）的設定加減速：從停止或低速開始時，先以 `startSpeed` 踏出，再以每秒 `acceleration` 加速到 `maxSpeed`；從較快的速度（例如 Run 換成 Walk、閃避剛結束）降回去時，以每秒 `deceleration` 減速。放開搖桿時，也以最後所用步法的 `deceleration` 滑行停下。這些值為 0 時就是立刻到達或立刻停止，也就是原本固定速度的手感。旋轉造成的減速（`minimumTurnSpeedScale`）另外乘在這個速度上。從閃避、攻擊等動作回到一般移動時，會沿用動作結束時的水平速度再加減速。目前的數值只有 Walk 會加速（`startSpeed` 1.0 → `maxSpeed` 3.0，`acceleration` 9.0）；Jog／Run 的 `startSpeed` 等於 `maxSpeed`，所有步法的 `deceleration` 都是 0。實作在 `LucianAction_Locomotion.cpp` 的 `StepLocomotionSpeed()`。
+
+### 空中攻擊（AirAttack）
+
+空中按輕攻擊時出招：先小幅彈起（初速為 `actions.AirAttack.jumpVelocity`），再維持 `DX11_Lucian_SF_Sword_Air_Anim.fbx` 的固定姿勢，在空中水平旋轉 `phases[0].spinTurns` 圈，持續 `durationSeconds` 秒。彈起不算跳躍，不消耗二段跳次數，也不觸發跳躍的動畫與事件。旋轉時保留出招前的水平慣性，不接受移動輸入。轉完回到空中待機落下；途中落地就直接中斷並落地。不論轉完或中途落地，角色都會轉向搖桿方向（沒有輸入時回到出招時的朝向），不會停在轉到一半的角度。空中可以重複出招，但旋轉中的再次輸入不會被受理，也不保留預輸入。`spinTurns` 是 phase 欄位（`phaseDefaults` 為 0），設成整數時，轉完會回到原本的朝向。攻擊判定跟著劍身，所以會隨旋轉繞一圈；但同一次出招對同一個敵人只命中一次。
+
+### 空中抓無人機（PodHold）
+
+在空中按住跳躍鍵超過 `freeTransitions` 裡 PodHold 規則的 `holdSeconds`（預設 0.25 秒），就會播放 `DX11_Lucian_SF_Air_Flote_Anim.fbx`（動畫狀態 `AirFloat`），無人機以 `drone.grabSpeed` 直線飛向左手（`Hand.L`）每幀的實際位置。距離小於 `drone.grabDistance` 時就固定在左手上（位置再加上 `drone.handOffset`），之後才開始滑翔：下降速度上限為 phase 的 `fallSpeed`（上升中仍受重力影響），水平方向依搖桿以 `maxSpeed` 移動，並以 `turnDegreesPerSecond` 轉向；接到手之前，則和一般空中一樣下落。
+
+按住的時間只在空中的一般狀態下累計：放開跳躍鍵、落地、或開始抓取時歸零，所以放手後必須重新按住達到門檻才能再抓，次數不限。放開跳躍鍵或落地時放手；受擊沿用一般規則，Light 只扣血、繼續滑翔，Medium／Heavy 擊退並放手。抓住時無人機照常射擊；出空中攻擊或空中重攻擊時會放手，直接開始該攻擊。二段跳不受影響：在空中按一下跳躍鍵就是二段跳，之後繼續按住才會累計。放手後，無人機以原本的 `followSpeed` 回到定位。
+
+實作：動作狀態為 `PodHold`（抓取、持有、放手都在這一個狀態內），移動在 `LucianAction_PodHold.cpp`，追手與貼手在 `LucianDrone::UpdateGrab()`，左手位置由 `LucianCharacter::UpdateWeapons()` 傳入。`drone` 的三個值只能在 JSON 調整（F3 目前沒有無人機設定面板），其餘可在 F3 選 PodHold 調整。
+
+### 長按派生：回轉攻擊（SpinAttack）
+
+在地上打 A／B／C 時，如果揮刀段結束的瞬間輕攻擊鍵仍然按住，就不進入收刀（C 則是不結束），改為接入 `SpinAttack`。接入的時機是 A／B／C 各自 `transitions` 裡 `attackHeld → SpinAttack` 規則的時間範圍：A／B 是揮刀段（Main）的結尾，C 是動作進度 0.7 之後。中途放開的話，照原本的方式收刀或接下一段連段；已預約的連段（例如 A 中又按了一次要接 B）會優先執行。回轉攻擊沿用空中攻擊的 Sword_Air 固定姿勢，在 `durationSeconds` 秒內水平旋轉 `spinTurns` 圈，同時以 `maxSpeed` 往接入當下的方向直線前進（有搖桿輸入時用搖桿方向，否則用角色正面，之後不能轉彎）。轉完後面向前進方向，回到戰鬥待機。預設不會衝出平台邊緣（`allowLedgeFall: false`），也沒有接續規則，需要時可以在它的 `transitions` 加入。受擊沿用一般規則：Light 只扣血不中斷，Medium 擊退並打斷，Heavy 打飛並打斷。旋轉與收招朝向的處理和空中攻擊共用（`AttackCommon.cpp` 的 `ApplySpinRotation()`／`FaceSpinExit()`）；前進與結束在 `SpinAttack.cpp`，接入條件則在 A／B／C 的接續規則裡。
+
+旋轉期間（AirAttack、SpinAttack）無人機不會跟著角色的朝向繞圈：跟隨的基準朝向由 `LucianActionController::GetFollowYaw()` 提供，AirAttack 用出招前的朝向，SpinAttack 用直線前進的方向（轉完時角色會面向的方向），其他時候用角色目前的朝向。2D 環繞軌道的預設方向也用同一個朝向。
+
+### 攻擊判定（劍身膠囊）
+
+所有攻擊動作的判定都是沿著劍身的膠囊：每幀依劍目前的姿勢，把劍身兩端轉成世界座標。兩端由劍模型邊界框最長的軸自動算出（從柄頭到切先），不需要另外調整；粗細由各動作的 `attackHitboxRadius` 決定（`actionDefaults` 為 0.3）。何時開關仍由 `HitboxOn`／`HitboxOff` 事件決定。舊的 `attackHitboxCenter`（角色前方的固定點）已移除。F2 的碰撞顯示可以確認膠囊的位置。
 
 ## Lucian 動畫轉場編輯器
 
@@ -524,7 +664,7 @@ F3 顯示期間滑鼠解除第三人稱的隱藏／限制；只有 ImGui 的 Wan
 
 Game 以成員持有 ShadowMapPass，先生成三層陰影，再繪製正常場景。Renderer 只提供 DX11 裝置與通用 GPU 操作，CameraManager 提供相機，SceneBase 提供光源，ObjectManager 提供世界物件集合。
 
-ShadowMapPass 沿用 V1 的三層 CSM、PCF、穩定範圍與 texel 對齊、層間混合、法線偏移與 NdotL cutoff。初始化及重設共用 ShadowSettings 的 V1 保存值。陰影 PS 只寫深度，臉部維持原有 FaceSDF 分支。
+ShadowMapPass 沿用 V1 的三層 CSM、PCF、穩定範圍與 texel 對齊、層間混合、法線偏移與 NdotL cutoff。初始化及重設共用 ShadowSettings 的 V1 保存值。陰影 PS 只寫深度，臉部維持原有 FaceSDF 分支；外部投影只在頭部的一點取樣（見「V1 Toon Shader」）。
 
 物件透過 IsShadowCaster／DrawShadow 提交幾何。ObjectManager 每次走訪當前清單，所以新加入的地形實例自動參與投影。Lucian 同時提交本體、劍與 Drone；DrawShadow 不更新動畫、不繪製 F2 法線。
 
@@ -558,11 +698,11 @@ F3 的 Inspector 選取物件後，Outline 區塊可調整開關、顏色、近�
 
 2026-10-14：動作規則與動畫設定分開，保留動畫上編排事件的作業方式。`GetActionSettings()`／`SetActionSettings()` 調整位移、連段、取消與判定形狀；素材、播放速度、混合、Foot IK 和事件改用 `GetAnimationDefinitions()`／`SetAnimationDefinitions()`。動畫控制器不再讀取動作設定。
 
-- `Source/LucianAction_AttackA.cpp`、`AttackB.cpp`、`AttackC.cpp`：各攻擊的開始條件、開始處理、自然結束、收招與事件入口。
-- `Source/LucianAction_Dash.cpp`、`RunTurn.cpp`、`Locomotion.cpp`：前後閃、轉身、普通走跑與空中／落地切換；共用攻擊位移在 `LucianAction_AttackMovement.cpp`。
-- `Source/LucianAction_HeavyAttack.cpp`、`AirHeavyAttack.cpp`：地面／空中重攻擊的設定、開始條件與事件入口。
-- `Source/LucianAction_AnimationEvents.cpp`：把正式播放通知交給目前動作；共用判定開關、途中開始時的判定區間恢復，以及動作離開時的清理。
-- `Source/Animator.cpp`：共用事件走訪與播放 ID。開始位置以前的事件不補播，通過的事件按時間排序，循環與單幀跨過多個事件都支援；自然結束只通知一次，混合來源不另發事件。
+- `Source/Object/Character/Lucian/Action/LucianAction_AttackA.cpp`、`AttackB.cpp`、`AttackC.cpp`：各攻擊的開始條件、開始處理、自然結束、收招與事件入口。
+- `Source/Object/Character/Lucian/Action/LucianAction_Dash.cpp`、`RunTurn.cpp`、`Locomotion.cpp`：前後閃、轉身、普通走跑與空中／落地切換；各動作的流程（開始條件、何時結束、接什麼）放在各自的 `LucianAction_*.cpp`，多個攻擊共用的機制放在 `LucianAction_AttackCommon.cpp`。
+- `Source/Object/Character/Lucian/Action/LucianAction_HeavyAttack.cpp`、`AirHeavyAttack.cpp`：地面／空中重攻擊的設定、開始條件與事件入口。
+- `Source/Object/Character/Lucian/Action/LucianAction_AnimationEvents.cpp`：把正式播放通知交給目前動作；共用判定開關、途中開始時的判定區間恢復，以及動作離開時的清理。
+- `Source/Graphics/Animation/Animator.cpp`：共用事件走訪與播放 ID。開始位置以前的事件不補播，通過的事件按時間排序，循環與單幀跨過多個事件都支援；自然結束只通知一次，混合來源不另發事件。
 
 時間點直接編輯 `assets/settings/lucian.json` 各動作的 `playback.events`，例如 `{"normalizedTime": 0.2, "name": "HitboxOn"}`。位置是完整 clip 的 0～1；事件在開始播放時複製到每個 Animator，資料檔在角色初始化時讀取。這份資料不由轉場編輯器的 Save 寫入。新事件的反應寫在動作事件入口，不讓播放元件直接操作角色或武器。
 

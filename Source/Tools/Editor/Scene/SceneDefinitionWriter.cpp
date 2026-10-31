@@ -1,0 +1,198 @@
+﻿#include "Tools/Editor/Scene/SceneDefinitionWriter.h"
+
+#include <filesystem>
+#include <stdexcept>
+#include <utility>
+
+#include "File/JsonData.h"
+#include "File/JsonFile.h"
+
+#include "Resource/ResourceManager.h"
+
+#include "Scene/Definition/SceneDefinition.h"
+#include "Scene/Definition/SceneDefinitionLoader.h"
+
+using namespace DirectX::SimpleMath;
+
+namespace
+{
+    // 書いた順に鍵を並べ、読み込み側の項目順と同じ順で保存する。
+    using Json = nlohmann::ordered_json;
+    using JsonData::Number;
+
+    Json Vector(const Vector3& value)
+    {
+        return Json::array({Number(value.x), Number(value.y), Number(value.z)});
+    }
+
+    Json WriteColor(const Color& value)
+    {
+        return Json::array({Number(value.x), Number(value.y), Number(value.z), Number(value.w)});
+    }
+
+    const char* ObjectTypeName(SceneObjectType type)
+    {
+        switch (type)
+        {
+        case SceneObjectType::StageGround: return "StageGround";
+        case SceneObjectType::StagePlatform: return "StagePlatform";
+        case SceneObjectType::StageRamp: return "StageRamp";
+        case SceneObjectType::StageCylinder: return "StageCylinder";
+        case SceneObjectType::Lucian: return "Lucian";
+        case SceneObjectType::EnemyRobot: return "EnemyRobot";
+        case SceneObjectType::EnemyRobotRanged: return "EnemyRobotRanged";
+        case SceneObjectType::Goal: return "Goal";
+        }
+        throw std::runtime_error("Invalid V2 object type.");
+    }
+
+    // 受け取った移動設定を JSON データに変換する。
+    Json WriteMovement(const AreaMovementSettings& settings)
+    {
+        const char* mode = nullptr;
+        switch (settings.Mode)
+        {
+        case AreaMovementMode::Free3D: mode = "Free3D"; break;
+        case AreaMovementMode::SideAxis: mode = "SideAxis"; break;
+        case AreaMovementMode::TopDown2D: mode = "TopDown2D"; break;
+        case AreaMovementMode::Rail: mode = "Rail"; break;
+        }
+        if (!mode)
+        {
+            throw std::runtime_error("Invalid area movement mode.");
+        }
+        return {{"mode", mode}, {"moveAxis", Vector(settings.MoveAxis)},
+            {"railPoint", Vector(settings.RailPoint)}, {"railAxis", Vector(settings.RailAxis)},
+            {"enableRailAlign", settings.IsRailAlignmentEnabled}, {"railAlignSpeed", Number(settings.RailAlignSpeed)},
+            {"directionHoldSeconds", Number(settings.DirectionHoldSeconds)},
+            {"directionHoldBreakAngleDegrees", Number(settings.DirectionHoldBreakAngleDegrees)}};
+    }
+
+    // 受け取ったカメラ設定を JSON データに変換する。
+    Json WriteCamera(const AreaCameraSettings& settings)
+    {
+        if (settings.Mode != AreaCameraMode::Orbit && settings.Mode != AreaCameraMode::FixedAngle)
+        {
+            throw std::runtime_error("Invalid area camera mode.");
+        }
+        const char* input = nullptr;
+        switch (settings.InputMode)
+        {
+        case AreaCameraInputMode::Orbit: input = "Orbit"; break;
+        case AreaCameraInputMode::LookAhead: input = "LookAhead"; break;
+        case AreaCameraInputMode::None: input = "None"; break;
+        }
+        if (!input)
+        {
+            throw std::runtime_error("Invalid area camera input mode.");
+        }
+        if (settings.LookAheadSpace != AreaLookAheadSpace::CameraLocal &&
+            settings.LookAheadSpace != AreaLookAheadSpace::WorldXZ)
+        {
+            throw std::runtime_error("Invalid look-ahead space.");
+        }
+        const GameplayCameraControllerSettings& controller = settings.Controller;
+        const CameraArmSettings& arm = settings.Arm;
+        return {{"mode", (settings.Mode == AreaCameraMode::Orbit) ? "Orbit" : "FixedAngle"},
+            {"inputMode", input}, {"fieldOfViewDegrees", Number(settings.FieldOfViewDegrees)},
+            {"yawDegrees", Number(settings.YawDegrees)}, {"pitchDegrees", Number(settings.PitchDegrees)},
+            {"angleSmoothSpeed", Number(settings.AngleSmoothSpeed)},
+            {"fieldOfViewSmoothSpeed", Number(settings.FieldOfViewSmoothSpeed)},
+            {"yawSpeedDegrees", Number(controller.YawSpeedDegrees)}, {"pitchSpeedDegrees", Number(controller.PitchSpeedDegrees)},
+            {"mouseRadiansPerPixel", Number(controller.MouseRadiansPerPixel)},
+            {"minPitchDegrees", Number(controller.MinPitchDegrees)}, {"maxPitchDegrees", Number(controller.MaxPitchDegrees)},
+            {"initialPitchDegrees", Number(controller.InitialPitchDegrees)},
+            {"invertX", controller.IsXInverted}, {"invertY", controller.IsYInverted},
+            {"lookAtOffset", Vector(controller.LookAtOffset)},
+            {"arm", {{"length", Number(arm.ArmLength)}, {"targetOffset", Vector(arm.TargetOffset)},
+                {"socketOffset", Vector(arm.SocketOffset)}, {"positionLagSpeed", Number(arm.PositionLagSpeed)},
+                {"focusRadius", Number(arm.FocusRadius)}, {"focusCentering", Number(arm.FocusCentering)},
+                {"collisionEnabled", arm.IsCollisionEnabled}, {"collisionMargin", Number(arm.CollisionMargin)},
+                {"recoverSpeed", Number(arm.RecoverSpeed)}}},
+            {"lookAheadSpace", (settings.LookAheadSpace == AreaLookAheadSpace::WorldXZ) ? "WorldXZ" : "CameraLocal"},
+            {"lookAheadMaxOffset", Json::array({Number(settings.LookAheadMaxOffset.x), Number(settings.LookAheadMaxOffset.y)})},
+            {"lookAheadSmoothSpeed", Number(settings.LookAheadSmoothSpeed)}};
+    }
+
+    // Toon の陰影設定を JSON データに変換する。
+    Json WriteToonArea(const ToonAreaSettings& settings)
+    {
+        return {{"shadowColor", WriteColor(settings.ShadowColor)},
+            {"shadowThreshold", Number(settings.ShadowThreshold)}, {"shadowSmoothness", Number(settings.ShadowSmoothness)},
+            {"minLight", Number(settings.MinLight)}};
+    }
+
+    // 光源と Toon の設定を一つの JSON データにまとめる。
+    Json WriteLighting(const AreaLightingSettings& settings)
+    {
+        const Vector4& direction = settings.Directional.Direction;
+        return {{"directional", {{"ambient", WriteColor(settings.Directional.Ambient)},
+            {"diffuse", WriteColor(settings.Directional.Diffuse)},
+            {"direction", Json::array({Number(direction.x), Number(direction.y), Number(direction.z)})}}},
+            {"toon", {{"body", WriteToonArea(settings.Toon.BodyToon)},
+                {"face", WriteToonArea(settings.Toon.FaceToon)}}}};
+    }
+}
+
+// 物件・Area・各設定をまとめて、ステージ全体の JSON データを作る。
+nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& definition)
+{
+    Json objects = Json::array();
+    for (const SceneObjectDefinition& object : definition.Objects)
+    {
+        objects.push_back({{"id", object.Id}, {"type", ObjectTypeName(object.Type)}, {"active", object.IsActive},
+            {"transform", {{"position", Vector(object.InitialTransform.GetPosition())},
+                {"rotationDegrees", Vector(object.InitialTransform.GetRotation() * (180.0f / DirectX::XM_PI))},
+                {"scale", Vector(object.InitialTransform.GetScale())}}},
+            {"properties", {{"size", Vector(object.Size)}, {"radius", Number(object.Radius)},
+                {"bottomLength", Number(object.BottomLength)}, {"topLength", Number(object.TopLength)},
+                {"topPosition", Number(object.TopPosition)}}}});
+        if (object.Appearance)
+        {
+            const SceneObjectAppearanceSettings& appearance = *object.Appearance;
+            objects.back()["appearance"] = {{"tint", WriteColor(appearance.Tint)}};
+        }
+    }
+    Json cameras = Json::object();
+    for (const auto& [id, settings] : definition.CameraProfiles) cameras[id] = WriteCamera(settings);
+    Json lighting = Json::object();
+    for (const auto& [id, settings] : definition.LightingProfiles) lighting[id] = WriteLighting(settings);
+    Json areas = Json::array();
+    for (const StageAreaDefinition& area : definition.StageAreas)
+        areas.push_back({{"id", area.Id}, {"priority", area.Priority},
+            {"bounds", {{"min", Vector(area.Bounds.Min)}, {"max", Vector(area.Bounds.Max)}}},
+            {"cameraProfileId", area.CameraProfileId}, {"lightingProfileId", area.LightingProfileId},
+            {"movementSettings", WriteMovement(area.MovementSettings)}});
+    return {{"formatVersion", 1}, {"name", definition.Name}, {"playerId", definition.PlayerId},
+        {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
+        {"camera", {{"position", Vector(definition.CameraPosition)}, {"target", Vector(definition.CameraTarget)},
+            {"nearPlane", Number(definition.NearPlane)}, {"farPlane", Number(definition.FarPlane)},
+            {"defaultProfileId", definition.DefaultCameraProfileId}, {"profiles", std::move(cameras)}}},
+        {"lighting", {{"defaultProfileId", definition.DefaultLightingProfileId}, {"profiles", std::move(lighting)}}},
+        {"stageAreas", std::move(areas)}};
+}
+
+// 配置と既存ファイルを検証し、JsonFile でファイルへ書き込む。
+bool SceneDefinitionWriter::Save(const std::string& filePath, const SceneDefinition& definition, std::string& error)
+{
+    try
+    {
+        const Json document = Encode(definition);
+        SceneDefinition checked;
+        // 検証は読み込みと同じ形式で行う。項目順は検証結果に影響しない。
+        if (!SceneDefinitionLoader::Decode(nlohmann::json(document), checked, error)) return false;
+        std::string resolved;
+        if (!ResourceManager::ResolvePath(filePath, resolved, error)) return false;
+        const std::filesystem::path path = std::filesystem::path(std::u8string(resolved.begin(), resolved.end()));
+        // 壊れた元ファイルは残し、別名で保存できるようにする。
+        if (std::filesystem::exists(path) && !SceneDefinitionLoader::Load(resolved, checked, error)) return false;
+        JsonFile::Save(path, document);
+        error.clear();
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}

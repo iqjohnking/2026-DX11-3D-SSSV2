@@ -19,6 +19,7 @@
         "attackC": "攻擊 C",
         "heavyAttack": "重攻擊",
         "airHeavyAttack": "空中重攻擊",
+        "airAttack": "空中攻擊",
         "jump": "跳躍",
         "doubleJump": "二段跳",
         "dodge": "閃避",

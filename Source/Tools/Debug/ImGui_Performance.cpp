@@ -1,0 +1,34 @@
+﻿#include "Tools/Debug/ImGui_Performance.h"
+
+#include <imgui.h>
+
+#include "Tools/ImGui_ToolLayout.h"
+
+void ImGui_Performance::Draw(
+    const FramePerformance& performance,
+    float fps,
+    UINT width,
+    UINT height,
+    const std::string& adapterName,
+    bool canSaveSettings)
+{
+    bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Performance);
+    if (!isOpen) return;
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Performance), &isOpen))
+    {
+        ImGui::Text("FPS: %.1f", fps);
+        ImGui::Text("Frame: %.3f ms", performance.FrameSeconds * 1000.0f);
+        ImGui::Text("CPU update: %.3f ms", performance.UpdateMilliseconds);
+        ImGui::Text("CPU render: %.3f ms", performance.RenderMilliseconds);
+        ImGui::Text("Present / VSync: %.3f ms", performance.PresentMilliseconds);
+        ImGui::Separator();
+        ImGui::Text("Window / back buffer: %u x %u", width, height);
+        ImGui::TextWrapped("GPU: %s", adapterName.c_str());
+        ImGui::TextWrapped("F1: camera    F2: gizmos    F3: debug windows    F11: borderless");
+        if (!canSaveSettings)
+        {
+            ImGui::TextUnformatted("Settings error: original JSON file is preserved.");
+        }
+    }
+    ImGui::End();
+}

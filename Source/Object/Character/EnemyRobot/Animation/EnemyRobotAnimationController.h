@@ -1,0 +1,32 @@
+﻿#pragma once
+
+#include "Graphics/Animation/Animator.h"
+#include "Object/Character/EnemyRobot/Animation/EnemyRobotAnimationDefinition.h"
+
+// 素材と再生状態だけを持つ。追跡・移動・削除の判断は行動側に置く。
+class EnemyRobotAnimationController final
+{
+public:
+    using State = EnemyRobotAnimationState;
+    // skeleton は所有者の共有モデルが保持し、このコントローラーより長く生存する。
+    bool Initialize(const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings, std::string& error);
+    void Update(float deltaTime) { m_Animator.Update(deltaTime); }
+    void TransitionTo(State state, bool isRestart = false);
+    State GetState() const { return m_State; }
+    AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
+    std::span<const AnimationPlaybackEvent> GetTriggeredEvents() const { return m_Animator.GetTriggeredEvents(); }
+    float GetNormalizedTime() const { return m_Animator.GetNormalizedTime(); }
+    const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_Animator.GetBoneMatrices(); }
+
+private:
+    std::shared_ptr<const AnimationClip> m_IdleClip;
+    std::shared_ptr<const AnimationClip> m_WalkClip;
+    std::shared_ptr<const AnimationClip> m_WalkBackClip;
+    std::shared_ptr<const AnimationClip> m_RunClip;
+    std::shared_ptr<const AnimationClip> m_ShootClip;
+    std::shared_ptr<const AnimationClip> m_DamageClip;
+    std::shared_ptr<const AnimationClip> m_DeathClip;
+    EnemyRobotAnimationDefinitionSet m_Definitions;
+    Animator m_Animator;
+    State m_State = State::Idle;
+};

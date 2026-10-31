@@ -1,0 +1,59 @@
+﻿#pragma once
+
+#include <optional>
+#include <vector>
+#include "Object/Character/CharacterBase.h"
+#include "Camera/GameplayCameraSettings.h"
+#include "Object/Character/ActionHint.h"
+
+class Camera;
+struct VictorySettings;
+
+// プレイヤーが操作するキャラクターの抽象基底。
+// 入力に対する行動と外見は、具体的なキャラクターが実装する。
+class PlayableCharacterBase : public CharacterBase
+{
+public:
+    void SetInputEnabled(bool isEnabled) { m_IsInputEnabled = isEnabled; }
+    bool IsInputEnabled() const { return m_IsInputEnabled; }
+    // Game が更新前に渡す借用。自由カメラ中は nullptr にする。
+    void SetGameplayCamera(const Camera* camera, std::optional<float> movementYaw = std::nullopt)
+    {
+        m_GameplayCamera = camera;
+        m_GameplayMovementYaw = camera ? movementYaw : std::nullopt;
+    }
+    // カメラが必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
+    virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
+    virtual const CameraLockFramingSettings& GetCameraLockFramingSettings() const
+    {
+        static const CameraLockFramingSettings settings{};
+        return settings;
+    }
+    // UI へは操作の値だけを渡し、具体キャラクターの型を公開しない。
+    // 呼び出し側の配列を再利用して毎フレームの確保を避ける。outHints は毎回作り直す。
+    virtual void GetActionHints(std::vector<ActionHint>& outHints) const { outHints.clear(); }
+    // 場面の演出入口。通常の入力・戦闘更新とは分けて呼ぶ。
+    virtual bool CanBeginVictory(const VictorySettings& settings) const { (void)settings; return false; }
+    virtual bool BeginVictory(const VictorySettings& settings) { (void)settings; return false; }
+    virtual void UpdateVictory(float deltaTime) { (void)deltaTime; }
+    virtual bool IsVictoryFinished() const { return true; }
+    DirectX::SimpleMath::Vector3 GetMoveDirection() const;
+    DirectX::SimpleMath::Vector3 GetLocomotionMoveDirection(
+        const DirectX::SimpleMath::Vector3& inputDirection) const;
+    void ApplyAreaMovementSettings(const AreaMovementSettings& settings);
+
+protected:
+    explicit PlayableCharacterBase(int maxHealth) : CharacterBase(maxHealth, Faction::Ally) {}
+    void UpdateAreaMovementInput(float deltaTime);
+    const Camera* GetGameplayCamera() const { return m_GameplayCamera; }
+private:
+    bool m_IsInputEnabled = true;
+    const Camera* m_GameplayCamera = nullptr;
+    std::optional<float> m_GameplayMovementYaw;
+    DirectX::SimpleMath::Vector3 BuildMoveDirection() const;
+    DirectX::SimpleMath::Vector3 m_LastMoveInput{};
+    DirectX::SimpleMath::Vector3 m_LastMoveDirection{};
+    DirectX::SimpleMath::Vector3 m_HeldMoveInput{};
+    DirectX::SimpleMath::Vector3 m_HeldMoveDirection{};
+    float m_DirectionHoldRemaining = 0.0f;
+};

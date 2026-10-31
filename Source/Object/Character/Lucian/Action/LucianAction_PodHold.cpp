@@ -1,0 +1,69 @@
+﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+
+#include "Object/Character/Lucian/LucianCharacter.h"
+
+using Vector3 = DirectX::SimpleMath::Vector3;
+
+// 開始：掴む要求は正式状態を読む子機側へ渡し、ここでは動作と時計を始める。
+bool LucianActionController::BeginPodHold()
+{
+    if (!BeginActionAnimation(ActionState::PodHold)) return false;
+    InitializeActionState(ActionState::PodHold);
+    m_CanDashStartRun = false;
+    ResetActionTiming();
+    BeginActionEvents(true);
+    return true;
+}
+
+// 子機が手に届くまでは通常の空中と同じく落ち、届いた後は FallSpeed を下降速度の上限にする。
+// 水平は移動入力の方向へ進む。届くまでは掴む前の速さ、届いた後は MaxSpeed。
+void LucianActionController::ApplyPodHoldMovement(const StageCollisionData& collision, const MovementInput& input, float deltaTime)
+{
+    CharacterMovementComponent& movement = m_Character.GetMovement();
+    Transform& transform = m_Character.GetTransform();
+    const LucianActionSettings& settings = m_Character.m_ActionSettings.PodHold;
+    const bool isHeld = m_Character.m_Drone.IsHeld();
+    Vector3 velocity = Vector3::Zero;
+    if (input.IsMoving)
+    {
+        Vector3 direction = input.Direction;
+        direction.y = 0.0f;
+        direction.Normalize();
+        velocity = direction * (isHeld ? settings.MaxSpeed : m_LocomotionSpeed);
+        // 向きは TurnDegreesPerSecond で移動方向へ回す。
+        Vector3 rotation = transform.GetRotation();
+        const float maxTurn = DirectX::XMConvertToRadians(settings.TurnDegreesPerSecond) * deltaTime;
+        const float turnDelta = std::remainder(std::atan2(-direction.x, -direction.z) - rotation.y, DirectX::XM_2PI);
+        rotation.y += std::clamp(turnDelta, -maxTurn, maxTurn);
+        transform.SetRotation(rotation);
+    }
+    // 上昇中は重力で減速し、FallSpeed より速く落ち始めたらその速さに抑える。
+    std::optional<float> verticalVelocity;
+    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
+    if (isHeld && phase && movement.GetVelocity().y <= -phase->FallSpeed)
+    {
+        verticalVelocity = -phase->FallSpeed;
+    }
+    movement.Update(transform, collision, velocity, false, deltaTime, std::nullopt, true, false, verticalVelocity);
+}
+
+// 跳躍を放したら子機を放す。接地は LandPodHold、Medium／Heavy の被弾は OnKnockback が終える。
+void LucianActionController::UpdatePodHold(const Input& input)
+{
+    if (!input.IsJumpHeld)
+    {
+        FinishAction();
+    }
+}
+
+// 接地したら子機を放し、呼び出し元の通常状態選択で、この更新のうちに着地へ移る。
+bool LucianActionController::LandPodHold()
+{
+    if (!m_Character.GetMovement().IsGrounded()) return false;
+    FinishAction();
+    return true;
+}

@@ -48,7 +48,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;NOMINMAX;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(ProjectDir)third_party\assimp\5.2.5\include;$(ProjectDir)third_party\DirectXTK;$(ProjectDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)Source;$(ProjectDir);$(ProjectDir)third_party\assimp\5.2.5\include;$(ProjectDir)third_party\DirectXTK;$(ProjectDir)third_party;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -76,24 +76,24 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="Source\main.cpp" />
-    <ClCompile Include="Source\Application.cpp" />
-    <ClCompile Include="Source\Game.cpp" />
-    <ClCompile Include="Source\PlayerPreferences.cpp" />
-    <ClCompile Include="Source\PauseMenu.cpp" />
-    <ClCompile Include="Source\PauseMenuRenderer.cpp" />
-    <ClCompile Include="Source\PauseMenuView.cpp" />
-    <ClCompile Include="Source\PauseMenuDataLoader.cpp" />
-    <ClCompile Include="Source\ResourceManager.cpp" />
-    <ClCompile Include="Source\Renderer.cpp" />
-    <ClCompile Include="Source\DebugManager.cpp">
+    <ClCompile Include="Source\Core\main.cpp" />
+    <ClCompile Include="Source\Core\Application.cpp" />
+    <ClCompile Include="Source\Core\Game.cpp" />
+    <ClCompile Include="Source\Core\Preferences\PlayerPreferences.cpp" />
+    <ClCompile Include="Source\UI\Pause\PauseMenu.cpp" />
+    <ClCompile Include="Source\UI\Pause\PauseMenuRenderer.cpp" />
+    <ClCompile Include="Source\UI\Pause\PauseMenuView.cpp" />
+    <ClCompile Include="Source\UI\Pause\PauseMenuDataLoader.cpp" />
+    <ClCompile Include="Source\Resource\ResourceManager.cpp" />
+    <ClCompile Include="Source\Graphics\Device\Renderer.cpp" />
+    <ClCompile Include="Source\Tools\Debug\DebugManager.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="Source\JsonFile.cpp" />
-    <ClCompile Include="Source\LucianActionSettings.cpp" />
-    <ClCompile Include="Source\JsonData.cpp" />
-    <ClCompile Include="Source\AttackSettingsLoader.cpp" />
-    <ClCompile Include="Source\IniFile.cpp" />
+    <ClCompile Include="Source\File\JsonFile.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionSettings.cpp" />
+    <ClCompile Include="Source\File\JsonData.cpp" />
+    <ClCompile Include="Source\Collision\AttackSettingsLoader.cpp" />
+    <ClCompile Include="Source\File\IniFile.cpp" />
     <ClCompile Include="third_party\imgui\imgui.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
@@ -114,20 +114,20 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Game.h" />
-    <ClInclude Include="Source\PlayerPreferences.h" />
-    <ClInclude Include="Source\PauseMenu.h" />
-    <ClInclude Include="Source\PauseMenuRenderer.h" />
-    <ClInclude Include="Source\PauseMenuView.h" />
-    <ClInclude Include="Source\PauseMenuDefinition.h" />
-    <ClInclude Include="Source\ResourceManager.h" />
-    <ClInclude Include="Source\Application.h" />
-    <ClInclude Include="Source\Renderer.h" />
-    <ClInclude Include="Source\DebugManager.h" />
-    <ClInclude Include="Source\JsonFile.h" />
-    <ClInclude Include="Source\JsonData.h" />
-    <ClInclude Include="Source\MathUtil.h" />
-    <ClInclude Include="Source\IniFile.h" />
+    <ClInclude Include="Source\Core\Game.h" />
+    <ClInclude Include="Source\Core\Preferences\PlayerPreferences.h" />
+    <ClInclude Include="Source\UI\Pause\PauseMenu.h" />
+    <ClInclude Include="Source\UI\Pause\PauseMenuRenderer.h" />
+    <ClInclude Include="Source\UI\Pause\PauseMenuView.h" />
+    <ClInclude Include="Source\UI\Pause\PauseMenuDefinition.h" />
+    <ClInclude Include="Source\Resource\ResourceManager.h" />
+    <ClInclude Include="Source\Core\Application.h" />
+    <ClInclude Include="Source\Graphics\Device\Renderer.h" />
+    <ClInclude Include="Source\Tools\Debug\DebugManager.h" />
+    <ClInclude Include="Source\File\JsonFile.h" />
+    <ClInclude Include="Source\File\JsonData.h" />
+    <ClInclude Include="Source\Math\MathUtil.h" />
+    <ClInclude Include="Source\File\IniFile.h" />
     <ClInclude Include="third_party\imgui\imconfig.h" />
     <ClInclude Include="third_party\imgui\imgui.h" />
     <ClInclude Include="third_party\imgui\imgui_impl_dx11.h" />
@@ -144,69 +144,69 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="third_party\nlohmann\LICENSE.MIT" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\InputManager.cpp" />
-    <ClCompile Include="Source\InputActions.cpp" />
-    <ClCompile Include="Source\ObjectManager.cpp" />
-    <ClCompile Include="Source\CharacterBase.cpp" />
-    <ClCompile Include="Source\EnemyRobotBase.cpp" />
-    <ClCompile Include="Source\EnemyRobotMelee.cpp" />
-    <ClCompile Include="Source\EnemyRobotRanged.cpp" />
-    <ClCompile Include="Source\EnemyRobotDataLoader.cpp" />
-    <ClCompile Include="Source\EnemyRobotActionController.cpp" />
-    <ClCompile Include="Source\EnemyRobotMeleeAIController.cpp" />
-    <ClCompile Include="Source\EnemyRobotRangedAIController.cpp" />
-    <ClCompile Include="Source\BulletManager.cpp" />
-    <ClCompile Include="Source\BulletRenderer.cpp" />
-    <ClCompile Include="Source\BulletStyleLoader.cpp" />
-    <ClCompile Include="Source\BulletPatternLoader.cpp" />
-    <ClCompile Include="Source\EnemyRobotAnimationController.cpp" />
-    <ClCompile Include="Source\CollisionSystem.cpp" />
-    <ClCompile Include="Source\SceneManager.cpp" />
-    <ClCompile Include="Source\SceneBase.cpp" />
-    <ClCompile Include="Source\Collider.cpp" />
-    <ClCompile Include="Source\AttackSettings.cpp" />
-    <ClCompile Include="Source\CollisionGeometry.cpp" />
+    <ClCompile Include="Source\Input\InputManager.cpp" />
+    <ClCompile Include="Source\Input\InputActions.cpp" />
+    <ClCompile Include="Source\Object\ObjectManager.cpp" />
+    <ClCompile Include="Source\Object\Character\CharacterBase.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotBase.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotMelee.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotRanged.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Data\EnemyRobotDataLoader.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionController.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.cpp" />
+    <ClCompile Include="Source\Object\Projectile\BulletManager.cpp" />
+    <ClCompile Include="Source\Object\Projectile\BulletRenderer.cpp" />
+    <ClCompile Include="Source\Object\Projectile\Definition\BulletStyleLoader.cpp" />
+    <ClCompile Include="Source\Object\Projectile\Definition\BulletPatternLoader.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationController.cpp" />
+    <ClCompile Include="Source\Collision\CollisionSystem.cpp" />
+    <ClCompile Include="Source\Scene\SceneManager.cpp" />
+    <ClCompile Include="Source\Scene\SceneBase.cpp" />
+    <ClCompile Include="Source\Collision\Collider.cpp" />
+    <ClCompile Include="Source\Collision\AttackSettings.cpp" />
+    <ClCompile Include="Source\Collision\CollisionGeometry.cpp" />
     <ClCompile Include="third_party\DirectXTK\SimpleMath.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\InputManager.h" />
-    <ClInclude Include="Source\InputActions.h" />
-    <ClInclude Include="Source\ObjectManager.h" />
-    <ClInclude Include="Source\CollisionSystem.h" />
-    <ClInclude Include="Source\SceneManager.h" />
-    <ClInclude Include="Source\Collider.h" />
-    <ClInclude Include="Source\AttackSettings.h" />
-    <ClInclude Include="Source\AlphaDitherParams.h" />
-    <ClInclude Include="Source\AttackSettingsLoader.h" />
-    <ClInclude Include="Source\CollisionGeometry.h" />
-    <ClInclude Include="Source\SceneBase.h" />
-    <ClInclude Include="Source\TitleScene.h" />
-    <ClInclude Include="Source\SceneName.h" />
-    <ClInclude Include="Source\GameScene.h" />
-    <ClInclude Include="Source\ResultScene.h" />
-    <ClInclude Include="Source\ObjectBase.h" />
-    <ClInclude Include="Source\CharacterBase.h" />
-    <ClInclude Include="Source\CharacterFaction.h" />
-    <ClInclude Include="Source\PlayableCharacterBase.h" />
-    <ClInclude Include="Source\EnemyBase.h" />
-    <ClInclude Include="Source\EnemyRobotBase.h" />
-    <ClInclude Include="Source\EnemyRobotMelee.h" />
-    <ClInclude Include="Source\EnemyRobotRanged.h" />
-    <ClInclude Include="Source\EnemyRobotDataLoader.h" />
-    <ClInclude Include="Source\EnemyRobotData.h" />
-    <ClInclude Include="Source\EnemyRobotStates.h" />
-    <ClInclude Include="Source\EnemyRobotAnimationDefinition.h" />
-    <ClInclude Include="Source\EnemyRobotActionController.h" />
-    <ClInclude Include="Source\EnemyRobotActionSettings.h" />
-    <ClInclude Include="Source\EnemyRobotMeleeAIController.h" />
-    <ClInclude Include="Source\EnemyRobotRangedAIController.h" />
-    <ClInclude Include="Source\BulletManager.h" />
-    <ClInclude Include="Source\BulletRenderer.h" />
-    <ClInclude Include="Source\BulletStyleLoader.h" />
-    <ClInclude Include="Source\BulletPatternLoader.h" />
-    <ClInclude Include="Source\BulletPatternSettings.h" />
-    <ClInclude Include="Source\BulletStyleSettings.h" />
-    <ClInclude Include="Source\EnemyRobotAnimationController.h" />
+    <ClInclude Include="Source\Input\InputManager.h" />
+    <ClInclude Include="Source\Input\InputActions.h" />
+    <ClInclude Include="Source\Object\ObjectManager.h" />
+    <ClInclude Include="Source\Collision\CollisionSystem.h" />
+    <ClInclude Include="Source\Scene\SceneManager.h" />
+    <ClInclude Include="Source\Collision\Collider.h" />
+    <ClInclude Include="Source\Collision\AttackSettings.h" />
+    <ClInclude Include="Source\Graphics\Material\AlphaDitherParams.h" />
+    <ClInclude Include="Source\Collision\AttackSettingsLoader.h" />
+    <ClInclude Include="Source\Collision\CollisionGeometry.h" />
+    <ClInclude Include="Source\Scene\SceneBase.h" />
+    <ClInclude Include="Source\Scene\Scenes\TitleScene.h" />
+    <ClInclude Include="Source\Scene\SceneName.h" />
+    <ClInclude Include="Source\Scene\Scenes\GameScene.h" />
+    <ClInclude Include="Source\Scene\Scenes\ResultScene.h" />
+    <ClInclude Include="Source\Object\ObjectBase.h" />
+    <ClInclude Include="Source\Object\Character\CharacterBase.h" />
+    <ClInclude Include="Source\Object\Character\CharacterFaction.h" />
+    <ClInclude Include="Source\Object\Character\PlayableCharacterBase.h" />
+    <ClInclude Include="Source\Object\Character\EnemyBase.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotBase.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotMelee.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotRanged.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Data\EnemyRobotDataLoader.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Data\EnemyRobotData.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotStates.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationDefinition.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionController.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionSettings.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
+    <ClInclude Include="Source\Object\Projectile\BulletManager.h" />
+    <ClInclude Include="Source\Object\Projectile\BulletRenderer.h" />
+    <ClInclude Include="Source\Object\Projectile\Definition\BulletStyleLoader.h" />
+    <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternLoader.h" />
+    <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternSettings.h" />
+    <ClInclude Include="Source\Object\Projectile\Definition\BulletStyleSettings.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationController.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />
   </ItemGroup>
@@ -320,48 +320,48 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="third_party\stb\LICENSE" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\AssimpModelLoader.cpp" />
-    <ClCompile Include="Source\AssimpConverter.cpp" />
-    <ClCompile Include="Source\AssimpSceneReport.cpp">
+    <ClCompile Include="Source\Graphics\Import\AssimpModelLoader.cpp" />
+    <ClCompile Include="Source\Graphics\Import\AssimpConverter.cpp" />
+    <ClCompile Include="Source\Tools\Debug\AssimpSceneReport.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="Source\Texture.cpp" />
-    <ClInclude Include="Source\AssimpModelLoader.h" />
-    <ClInclude Include="Source\AssimpConverter.h" />
-    <ClInclude Include="Source\AssimpSceneReport.h" />
-    <ClInclude Include="Source\Texture.h" />
-    <ClInclude Include="Source\MaterialData.h" />
-    <ClInclude Include="Source\InstanceOverride.h" />
-    <ClInclude Include="Source\ModelAppearance.h" />
+    <ClCompile Include="Source\Graphics\Material\Texture.cpp" />
+    <ClInclude Include="Source\Graphics\Import\AssimpModelLoader.h" />
+    <ClInclude Include="Source\Graphics\Import\AssimpConverter.h" />
+    <ClInclude Include="Source\Tools\Debug\AssimpSceneReport.h" />
+    <ClInclude Include="Source\Graphics\Material\Texture.h" />
+    <ClInclude Include="Source\Graphics\Material\MaterialData.h" />
+    <ClInclude Include="Source\Graphics\Material\InstanceOverride.h" />
+    <ClInclude Include="Source\Graphics\Material\ModelAppearance.h" />
     <None Include="shader\InstanceOverride.hlsli" />
     <None Include="shader\SkinningConstants.hlsli" />
     <None Include="shader\BulletConstants.hlsli" />
     <None Include="shader\BulletOrb.hlsli" />
-    <ClInclude Include="Source\Vertex3D.h" />
+    <ClInclude Include="Source\Graphics\Model\Vertex3D.h" />
     <ClCompile Include="third_party\DirectXTex\DDSTextureLoader11.cpp" />
     <ClInclude Include="third_party\DirectXTex\DDSTextureLoader11.h" />
     <None Include="third_party\DirectXTex\LICENSE" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\TextureSource.h" />
-    <ClInclude Include="Source\ModelData.h" />
-    <ClInclude Include="Source\ModelMaterial.h" />
-    <ClCompile Include="Source\ModelMaterial.cpp" />
+    <ClInclude Include="Source\Graphics\Import\TextureSource.h" />
+    <ClInclude Include="Source\Graphics\Model\ModelData.h" />
+    <ClInclude Include="Source\Graphics\Material\ModelMaterial.h" />
+    <ClCompile Include="Source\Graphics\Material\ModelMaterial.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Camera.cpp" />
-    <ClCompile Include="Source\Shader.cpp" />
-    <ClCompile Include="Source\StaticModel.cpp" />
-    <ClCompile Include="Source\MeshRenderer.cpp" />
-    <ClInclude Include="Source\Camera.h" />
-    <ClInclude Include="Source\Shader.h" />
-    <ClInclude Include="Source\StaticModel.h" />
-    <ClInclude Include="Source\MeshRenderer.h" />
-    <ClInclude Include="Source\ShaderSlots.h" />
-    <ClInclude Include="Source\Transform.h" />
-    <ClCompile Include="Source\TestModelObj.cpp" />
-    <ClInclude Include="Source\TestModelObj.h" />
-    <ClCompile Include="Source\GameScene.cpp" />
+    <ClCompile Include="Source\Camera\Camera.cpp" />
+    <ClCompile Include="Source\Graphics\Material\Shader.cpp" />
+    <ClCompile Include="Source\Graphics\Model\StaticModel.cpp" />
+    <ClCompile Include="Source\Graphics\Model\MeshRenderer.cpp" />
+    <ClInclude Include="Source\Camera\Camera.h" />
+    <ClInclude Include="Source\Graphics\Material\Shader.h" />
+    <ClInclude Include="Source\Graphics\Model\StaticModel.h" />
+    <ClInclude Include="Source\Graphics\Model\MeshRenderer.h" />
+    <ClInclude Include="Source\Graphics\Material\ShaderSlots.h" />
+    <ClInclude Include="Source\Object\Transform.h" />
+    <ClCompile Include="Source\Object\Model\TestModelObj.cpp" />
+    <ClInclude Include="Source\Object\Model\TestModelObj.h" />
+    <ClCompile Include="Source\Scene\Scenes\GameScene.cpp" />
     <None Include="assets\model\cylinder\cylinder.obj" />
     <None Include="assets\model\cylinder\cylinder.mtl" />
     <None Include="assets\model\cylinder\grass.jpg" />
@@ -380,14 +380,14 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Animation2D.cpp" />
-    <ClInclude Include="Source\Animation2D.h" />
-    <ClCompile Include="Source\SpriteBase.cpp" />
-    <ClInclude Include="Source\SpriteBase.h" />
-    <ClCompile Include="Source\SpriteUI.cpp" />
-    <ClInclude Include="Source\SpriteUI.h" />
-    <ClCompile Include="Source\SpriteBillboard.cpp" />
-    <ClInclude Include="Source\SpriteBillboard.h" />
+    <ClCompile Include="Source\Object\Sprite\Animation2D.cpp" />
+    <ClInclude Include="Source\Object\Sprite\Animation2D.h" />
+    <ClCompile Include="Source\Object\Sprite\SpriteBase.cpp" />
+    <ClInclude Include="Source\Object\Sprite\SpriteBase.h" />
+    <ClCompile Include="Source\UI\Elements\SpriteUI.cpp" />
+    <ClInclude Include="Source\UI\Elements\SpriteUI.h" />
+    <ClCompile Include="Source\Object\Sprite\SpriteBillboard.cpp" />
+    <ClInclude Include="Source\Object\Sprite\SpriteBillboard.h" />
     <FxCompile Include="shader\SpriteVS.hlsl">
       <ShaderType>Vertex</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -402,21 +402,21 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\TextRenderer.cpp" />
-    <ClInclude Include="Source\TextRenderer.h" />
+    <ClCompile Include="Source\Graphics\Text\TextRenderer.cpp" />
+    <ClInclude Include="Source\Graphics\Text\TextRenderer.h" />
     <None Include="assets\font\NotoSansJP-Regular.otf" />
     <None Include="assets\font\NotoSansJP-Bold.otf" />
     <None Include="assets\font\MelodyLine-free.otf" />
     <None Include="assets\font\OFL.txt" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\SoundData.cpp" />
-    <ClCompile Include="Source\SoundManager.cpp" />
-    <ClInclude Include="Source\SoundData.h" />
-    <ClInclude Include="Source\SoundManager.h" />
-    <ClInclude Include="Source\SoundDefinition.h" />
-    <ClInclude Include="Source\SoundDefinitionsLoader.h" />
-    <ClCompile Include="Source\SoundDefinitionsLoader.cpp" />
+    <ClCompile Include="Source\Audio\SoundData.cpp" />
+    <ClCompile Include="Source\Audio\SoundManager.cpp" />
+    <ClInclude Include="Source\Audio\SoundData.h" />
+    <ClInclude Include="Source\Audio\SoundManager.h" />
+    <ClInclude Include="Source\Audio\SoundDefinition.h" />
+    <ClInclude Include="Source\Audio\SoundDefinitionsLoader.h" />
+    <ClCompile Include="Source\Audio\SoundDefinitionsLoader.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Import Project="packages\Microsoft.GameInput.3.5.283\build\native\targets\Microsoft.GameInput.targets" Condition="Exists('packages\Microsoft.GameInput.3.5.283\build\native\targets\Microsoft.GameInput.targets')" />
@@ -436,89 +436,90 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <Copy SourceFiles="@(Asset)" DestinationFiles="@(Asset->'$(OutDir)assets\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
   <ItemGroup>
-    <ClCompile Include="Source\StageTerrainBase.cpp" />
-    <ClCompile Include="Source\ProjectileBase.cpp" />
-    <ClCompile Include="Source\TextUI.cpp" />
-    <ClInclude Include="Source\StageTerrainBase.h" />
-    <ClInclude Include="Source\ProjectileBase.h" />
-    <ClInclude Include="Source\TextUI.h" />
+    <ClCompile Include="Source\Object\Terrain\StageTerrainBase.cpp" />
+    <ClCompile Include="Source\Object\Projectile\ProjectileBase.cpp" />
+    <ClCompile Include="Source\UI\Elements\TextUI.cpp" />
+    <ClInclude Include="Source\Object\Terrain\StageTerrainBase.h" />
+    <ClInclude Include="Source\Object\Projectile\ProjectileBase.h" />
+    <ClInclude Include="Source\UI\Elements\TextUI.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\LucianCharacter.h" />
-    <ClInclude Include="Source\LucianDataLoader.h" />
-    <ClInclude Include="Source\LucianCharacterData.h" />
-    <ClInclude Include="Source\SkirtCloth.h" />
-    <ClInclude Include="Source\LucianActionController.h" />
-    <ClCompile Include="Source\LucianActionController.cpp" />
-    <ClInclude Include="Source\LucianActionSettings.h" />
-    <ClCompile Include="Source\LucianCharacter.cpp" />
-    <ClCompile Include="Source\LucianDataLoader.cpp" />
-    <ClCompile Include="Source\SkirtCloth.cpp" />
-    <ClInclude Include="Source\LucianDrone.h" />
-    <ClCompile Include="Source\LucianDrone.cpp" />
-    <ClInclude Include="Source\LucianSword.h" />
-    <ClCompile Include="Source\LucianSword.cpp" />
-    <ClInclude Include="Source\DroneProjectile.h" />
-    <ClCompile Include="Source\DroneProjectile.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\LucianCharacter.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianDataLoader.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianCharacterData.h" />
+    <ClInclude Include="Source\Graphics\Animation\SkirtCloth.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionController.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionController.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionSettings.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionTable.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Data\LucianDataLoader.cpp" />
+    <ClCompile Include="Source\Graphics\Animation\SkirtCloth.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDrone.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp" />
+    <ClInclude Include="Source\Object\Projectile\DroneProjectile.h" />
+    <ClCompile Include="Source\Object\Projectile\DroneProjectile.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\StageGround.h" />
-    <ClCompile Include="Source\StageGround.cpp" />
-    <ClInclude Include="Source\StagePlatform.h" />
-    <ClCompile Include="Source\StagePlatform.cpp" />
-    <ClInclude Include="Source\StageRamp.h" />
-    <ClCompile Include="Source\StageRamp.cpp" />
-    <ClInclude Include="Source\StageCylinder.h" />
-    <ClCompile Include="Source\StageCylinder.cpp" />
+    <ClInclude Include="Source\Object\Terrain\StageGround.h" />
+    <ClCompile Include="Source\Object\Terrain\StageGround.cpp" />
+    <ClInclude Include="Source\Object\Terrain\StagePlatform.h" />
+    <ClCompile Include="Source\Object\Terrain\StagePlatform.cpp" />
+    <ClInclude Include="Source\Object\Terrain\StageRamp.h" />
+    <ClCompile Include="Source\Object\Terrain\StageRamp.cpp" />
+    <ClInclude Include="Source\Object\Terrain\StageCylinder.h" />
+    <ClCompile Include="Source\Object\Terrain\StageCylinder.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\CollisionEvent.h" />
-    <ClInclude Include="Source\CollisionDebugDrawer.h" />
-    <ClCompile Include="Source\CollisionDebugDrawer.cpp">
+    <ClInclude Include="Source\Collision\CollisionEvent.h" />
+    <ClInclude Include="Source\Tools\Debug\Gizmos\CollisionDebugDrawer.h" />
+    <ClCompile Include="Source\Tools\Debug\Gizmos\CollisionDebugDrawer.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\MeshBase.h" />
-    <ClCompile Include="Source\MeshBase.cpp" />
-    <ClInclude Include="Source\BoxMesh.h" />
-    <ClCompile Include="Source\BoxMesh.cpp" />
-    <ClInclude Include="Source\PlaneMesh.h" />
-    <ClCompile Include="Source\PlaneMesh.cpp" />
-    <ClInclude Include="Source\CylinderMesh.h" />
-    <ClCompile Include="Source\CylinderMesh.cpp" />
-    <ClInclude Include="Source\SphereMesh.h" />
-    <ClCompile Include="Source\SphereMesh.cpp" />
-    <ClInclude Include="Source\RampMesh.h" />
-    <ClCompile Include="Source\RampMesh.cpp" />
+    <ClInclude Include="Source\Graphics\Model\MeshBase.h" />
+    <ClCompile Include="Source\Graphics\Model\MeshBase.cpp" />
+    <ClInclude Include="Source\Graphics\Model\BoxMesh.h" />
+    <ClCompile Include="Source\Graphics\Model\BoxMesh.cpp" />
+    <ClInclude Include="Source\Graphics\Model\PlaneMesh.h" />
+    <ClCompile Include="Source\Graphics\Model\PlaneMesh.cpp" />
+    <ClInclude Include="Source\Graphics\Model\CylinderMesh.h" />
+    <ClCompile Include="Source\Graphics\Model\CylinderMesh.cpp" />
+    <ClInclude Include="Source\Graphics\Model\SphereMesh.h" />
+    <ClCompile Include="Source\Graphics\Model\SphereMesh.cpp" />
+    <ClInclude Include="Source\Graphics\Model\RampMesh.h" />
+    <ClCompile Include="Source\Graphics\Model\RampMesh.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\CameraControllerBase.h" />
-    <ClInclude Include="Source\FreeCameraController.h" />
-    <ClCompile Include="Source\FreeCameraController.cpp" />
-    <ClInclude Include="Source\CameraManager.h" />
-    <ClCompile Include="Source\CameraManager.cpp" />
+    <ClInclude Include="Source\Camera\CameraControllerBase.h" />
+    <ClInclude Include="Source\Camera\FreeCameraController.h" />
+    <ClCompile Include="Source\Camera\FreeCameraController.cpp" />
+    <ClInclude Include="Source\Camera\CameraManager.h" />
+    <ClCompile Include="Source\Camera\CameraManager.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Skeleton.h" />
-    <ClCompile Include="Source\Skeleton.cpp" />
-    <ClInclude Include="Source\AnimationClip.h" />
-    <ClCompile Include="Source\AnimationClip.cpp" />
-    <ClInclude Include="Source\Animator.h" />
-    <ClInclude Include="Source\FootIK.h" />
-    <ClCompile Include="Source\FootIK.cpp" />
-    <ClInclude Include="Source\SkinningConstants.h" />
-    <ClCompile Include="Source\Animator.cpp" />
-    <ClInclude Include="Source\LucianAnimationController.h" />
-    <ClCompile Include="Source\LucianAnimationController.cpp" />
-    <ClInclude Include="Source\AnimationLoader.h" />
-    <ClCompile Include="Source\AnimationLoader.cpp" />
-    <ClInclude Include="Source\SkinnedModel.h" />
-    <ClCompile Include="Source\SkinnedModel.cpp" />
-    <ClInclude Include="Source\SkinningPalette.h" />
-    <ClCompile Include="Source\SkinningPalette.cpp" />
-    <ClInclude Include="Source\SkinnedVertex3D.h" />
-    <ClInclude Include="Source\SkinnedModelData.h" />
+    <ClInclude Include="Source\Graphics\Animation\Skeleton.h" />
+    <ClCompile Include="Source\Graphics\Animation\Skeleton.cpp" />
+    <ClInclude Include="Source\Graphics\Animation\AnimationClip.h" />
+    <ClCompile Include="Source\Graphics\Animation\AnimationClip.cpp" />
+    <ClInclude Include="Source\Graphics\Animation\Animator.h" />
+    <ClInclude Include="Source\Graphics\Animation\FootIK.h" />
+    <ClCompile Include="Source\Graphics\Animation\FootIK.cpp" />
+    <ClInclude Include="Source\Graphics\Animation\SkinningConstants.h" />
+    <ClCompile Include="Source\Graphics\Animation\Animator.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianAnimationController.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianAnimationController.cpp" />
+    <ClInclude Include="Source\Graphics\Import\AnimationLoader.h" />
+    <ClCompile Include="Source\Graphics\Import\AnimationLoader.cpp" />
+    <ClInclude Include="Source\Graphics\Model\SkinnedModel.h" />
+    <ClCompile Include="Source\Graphics\Model\SkinnedModel.cpp" />
+    <ClInclude Include="Source\Graphics\Animation\SkinningPalette.h" />
+    <ClCompile Include="Source\Graphics\Animation\SkinningPalette.cpp" />
+    <ClInclude Include="Source\Graphics\Model\SkinnedVertex3D.h" />
+    <ClInclude Include="Source\Graphics\Model\SkinnedModelData.h" />
     <FxCompile Include="shader\SkinnedModelVS.hlsl">
       <ShaderType>Vertex</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -558,8 +559,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\model\katana_prototype2-1.0.0\saya.jpg" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\ColorSpace.h" />
-    <ClInclude Include="Source\SceneLightingSettings.h" />
+    <ClInclude Include="Source\Graphics\Material\ColorSpace.h" />
+    <ClInclude Include="Source\Scene\SceneLightingSettings.h" />
     <None Include="shader\common.hlsl" />
     <FxCompile Include="shader\SU_VS.hlsl">
       <ShaderType>Vertex</ShaderType>
@@ -609,38 +610,38 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\CharacterMovementComponent.h" />
-    <ClCompile Include="Source\CharacterMovementComponent.cpp" />
-    <ClInclude Include="Source\EnvironmentSurfaceQuery.h" />
-    <ClCompile Include="Source\EnvironmentSurfaceQuery.cpp" />
-    <ClInclude Include="Source\StageCollisionData.h" />
-    <ClInclude Include="Source\GameplayCameraController.h" />
-    <ClCompile Include="Source\GameplayCameraController.cpp" />
-    <ClCompile Include="Source\PlayableCharacterBase.cpp" />
+    <ClInclude Include="Source\Object\Character\CharacterMovementComponent.h" />
+    <ClCompile Include="Source\Object\Character\CharacterMovementComponent.cpp" />
+    <ClInclude Include="Source\Collision\EnvironmentSurfaceQuery.h" />
+    <ClCompile Include="Source\Collision\EnvironmentSurfaceQuery.cpp" />
+    <ClInclude Include="Source\Collision\StageCollisionData.h" />
+    <ClInclude Include="Source\Camera\GameplayCameraController.h" />
+    <ClCompile Include="Source\Camera\GameplayCameraController.cpp" />
+    <ClCompile Include="Source\Object\Character\PlayableCharacterBase.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\ImGui_ModelAppearance.cpp">
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ModelAppearance.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClInclude Include="Source\ImGui_ModelAppearance.h" />
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ModelAppearance.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\ShadowSettings.h" />
-    <ClInclude Include="Source\ShadowMapPass.h" />
-    <ClCompile Include="Source\ShadowMapPass.cpp" />
-    <ClInclude Include="Source\ToneMappingSettings.h" />
-    <ClInclude Include="Source\ToneMappingPass.h" />
-    <ClCompile Include="Source\ToneMappingPass.cpp" />
-    <ClInclude Include="Source\RenderingSettingsLoader.h" />
-    <ClInclude Include="Source\RenderingSettingsData.h" />
-    <ClInclude Include="Source\LucianRenderingSettings.h" />
-    <ClCompile Include="Source\RenderingSettingsLoader.cpp" />
-    <ClInclude Include="Source\ImGui_Performance.h" />
-    <ClCompile Include="Source\ImGui_Performance.cpp">
+    <ClInclude Include="Source\Graphics\Passes\Shadow\ShadowSettings.h" />
+    <ClInclude Include="Source\Graphics\Passes\Shadow\ShadowMapPass.h" />
+    <ClCompile Include="Source\Graphics\Passes\Shadow\ShadowMapPass.cpp" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\ToneMappingSettings.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\ToneMappingPass.h" />
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\ToneMappingPass.cpp" />
+    <ClInclude Include="Source\Graphics\Settings\RenderingSettingsLoader.h" />
+    <ClInclude Include="Source\Graphics\Settings\RenderingSettingsData.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianRenderingSettings.h" />
+    <ClCompile Include="Source\Graphics\Settings\RenderingSettingsLoader.cpp" />
+    <ClInclude Include="Source\Tools\Debug\ImGui_Performance.h" />
+    <ClCompile Include="Source\Tools\Debug\ImGui_Performance.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClInclude Include="Source\ImGui_LightingDebug.h" />
-    <ClCompile Include="Source\ImGui_LightingDebug.cpp">
+    <ClInclude Include="Source\Tools\Debug\ImGui_LightingDebug.h" />
+    <ClCompile Include="Source\Tools\Debug\ImGui_LightingDebug.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <None Include="shader\ShadowSampling.hlsli" />
@@ -664,60 +665,63 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\CameraArm.h" />
-    <ClCompile Include="Source\CameraArm.cpp" />
-    <ClInclude Include="Source\ImGui_CameraDebug.h" />
-    <ClCompile Include="Source\ImGui_CameraDebug.cpp">
+    <ClInclude Include="Source\Camera\CameraArm.h" />
+    <ClCompile Include="Source\Camera\CameraArm.cpp" />
+    <ClInclude Include="Source\Tools\Debug\ImGui_CameraDebug.h" />
+    <ClCompile Include="Source\Tools\Debug\ImGui_CameraDebug.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\OutlineSettings.h" />
-    <ClInclude Include="Source\ObjectOutlineSettings.h" />
+    <ClInclude Include="Source\Graphics\Material\OutlineSettings.h" />
+    <ClInclude Include="Source\Graphics\Material\ObjectOutlineSettings.h" />
     <None Include="shader\Outline.hlsli" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\LucianAnimationTransitions.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianAnimationTransitions.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\LucianAnimationTransitions.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianAnimationTransitions.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\ImGui_LucianAnimationEditor.h" />
+    <ClInclude Include="Source\Tools\Editor\Character\ImGui_LucianAnimationEditor.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\ImGui_LucianAnimationEditor.cpp">
+    <ClCompile Include="Source\Tools\Editor\Character\ImGui_LucianAnimationEditor.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\PlayerGroundIndicator.h" />
-    <ClCompile Include="Source\PlayerGroundIndicator.cpp" />
+    <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h" />
+    <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\LucianAction_AttackA.cpp" />
-    <ClCompile Include="Source\LucianAction_AttackB.cpp" />
-    <ClCompile Include="Source\LucianAction_AttackC.cpp" />
-    <ClCompile Include="Source\LucianAction_HeavyAttack.cpp" />
-    <ClCompile Include="Source\LucianAction_AirHeavyAttack.cpp" />
-    <ClCompile Include="Source\LucianAction_AnimationEvents.cpp" />
-    <ClCompile Include="Source\LucianAction_Dash.cpp" />
-    <ClCompile Include="Source\LucianAction_RunTurn.cpp" />
-    <ClCompile Include="Source\LucianAction_Locomotion.cpp" />
-    <ClCompile Include="Source\LucianAction_AttackMovement.cpp" />
-    <ClInclude Include="Source\AnimationPlaybackEvent.h" />
-    <ClInclude Include="Source\LucianAnimationDefinition.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackA.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackB.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackC.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_HeavyAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirHeavyAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_PodHold.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AnimationEvents.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Dash.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_RunTurn.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Locomotion.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackCommon.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_SpinAttack.cpp" />
+    <ClInclude Include="Source\Graphics\Animation\AnimationPlaybackEvent.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianAnimationDefinition.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Particle.h" />
-    <ClInclude Include="Source\ParticleEmitterSettings.h" />
-    <ClInclude Include="Source\ParticleEffectData.h" />
-    <ClInclude Include="Source\ParticleEffectPresets.h" />
-    <ClInclude Include="Source\ParticleManager.h" />
-    <ClInclude Include="Source\ParticleEmitter.h" />
-    <ClCompile Include="Source\ParticleEffectPresets.cpp" />
-    <ClCompile Include="Source\ParticleManager.cpp" />
-    <ClCompile Include="Source\ParticleEmitter.cpp" />
+    <ClInclude Include="Source\Graphics\Particles\Particle.h" />
+    <ClInclude Include="Source\Graphics\Particles\ParticleEmitterSettings.h" />
+    <ClInclude Include="Source\Graphics\Particles\ParticleEffectData.h" />
+    <ClInclude Include="Source\Graphics\Particles\ParticleEffectPresets.h" />
+    <ClInclude Include="Source\Graphics\Particles\ParticleManager.h" />
+    <ClInclude Include="Source\Graphics\Particles\ParticleEmitter.h" />
+    <ClCompile Include="Source\Graphics\Particles\ParticleEffectPresets.cpp" />
+    <ClCompile Include="Source\Graphics\Particles\ParticleManager.cpp" />
+    <ClCompile Include="Source\Graphics\Particles\ParticleEmitter.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="shader\ParticlePS.hlsl">
@@ -728,99 +732,99 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\AreaSettings.h" />
-    <ClInclude Include="Source\AreaCameraSettings.h" />
-    <ClInclude Include="Source\GameplayCameraSettings.h" />
-    <ClInclude Include="Source\SceneDefinition.h" />
-    <ClInclude Include="Source\SceneObjectType.h" />
-    <ClInclude Include="Source\SceneDefinitionLoader.h" />
-    <ClInclude Include="Source\StageAreaController.h" />
-    <ClCompile Include="Source\SceneDefinitionLoader.cpp" />
-    <ClCompile Include="Source\StageAreaController.cpp" />
+    <ClInclude Include="Source\Scene\Stage\Area\AreaSettings.h" />
+    <ClInclude Include="Source\Camera\AreaCameraSettings.h" />
+    <ClInclude Include="Source\Camera\GameplayCameraSettings.h" />
+    <ClInclude Include="Source\Scene\Definition\SceneDefinition.h" />
+    <ClInclude Include="Source\Scene\Definition\SceneObjectType.h" />
+    <ClInclude Include="Source\Scene\Definition\SceneDefinitionLoader.h" />
+    <ClInclude Include="Source\Scene\Stage\Area\StageAreaController.h" />
+    <ClCompile Include="Source\Scene\Definition\SceneDefinitionLoader.cpp" />
+    <ClCompile Include="Source\Scene\Stage\Area\StageAreaController.cpp" />
     <None Include="assets\stage\v2_test.json" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\SceneDefinitionWriter.h" />
-    <ClCompile Include="Source\SceneDefinitionWriter.cpp">
+    <ClInclude Include="Source\Tools\Editor\Scene\SceneDefinitionWriter.h" />
+    <ClCompile Include="Source\Tools\Editor\Scene\SceneDefinitionWriter.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClInclude Include="Source\SceneEditor.h" />
-    <ClInclude Include="Source\ImGui_AreaSettings.h" />
-    <ClInclude Include="Source\ImGui_Transform.h" />
-    <ClCompile Include="Source\SceneEditor.cpp">
+    <ClInclude Include="Source\Tools\Editor\Scene\SceneEditor.h" />
+    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.h" />
+    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_Transform.h" />
+    <ClCompile Include="Source\Tools\Editor\Scene\SceneEditor.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="Source\ImGui_AreaSettings.cpp">
+    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="Source\ImGui_Transform.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="Source\ImGui_ToolLayout.h" />
-    <ClCompile Include="Source\ImGui_ToolLayout.cpp">
+    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_Transform.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\SceneDefinitionApplier.h" />
-    <ClCompile Include="Source\SceneDefinitionApplier.cpp" />
-    <ClInclude Include="Source\ImGui_SceneEditor.h" />
-    <ClCompile Include="Source\ImGui_SceneEditor.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClInclude Include="Source\ImGui_LucianRenderingSettings.h" />
-    <ClCompile Include="Source\ImGui_LucianRenderingSettings.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClInclude Include="Source\ImGui_ShadowSettings.h" />
-    <ClCompile Include="Source\ImGui_ShadowSettings.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClInclude Include="Source\ImGui_ToneMappingSettings.h" />
-    <ClCompile Include="Source\ImGui_ToneMappingSettings.cpp">
+    <ClInclude Include="Source\Tools\ImGui_ToolLayout.h" />
+    <ClCompile Include="Source\Tools\ImGui_ToolLayout.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\ActionHint.h" />
-    <ClInclude Include="Source\ActionHintsDefinition.h" />
-    <ClInclude Include="Source\ActionHintsDataLoader.h" />
-    <ClInclude Include="Source\ActionHintsUI.h" />
-    <ClInclude Include="Source\GameUIManager.h" />
-    <ClInclude Include="Source\GameUISettings.h" />
-    <ClInclude Include="Source\GameUISettingsLoader.h" />
-    <ClInclude Include="Source\LockOnUI.h" />
-    <ClInclude Include="Source\HealthUI.h" />
-    <ClCompile Include="Source\ActionHintsDataLoader.cpp" />
-    <ClCompile Include="Source\ActionHintsUI.cpp" />
-    <ClCompile Include="Source\GameUIManager.cpp" />
-    <ClCompile Include="Source\GameUISettingsLoader.cpp" />
-    <ClCompile Include="Source\LockOnUI.cpp" />
-    <ClCompile Include="Source\HealthUI.cpp" />
-    <ClCompile Include="Source\LucianAction_Hints.cpp" />
+    <ClInclude Include="Source\Scene\Definition\SceneDefinitionApplier.h" />
+    <ClCompile Include="Source\Scene\Definition\SceneDefinitionApplier.cpp" />
+    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_SceneEditor.h" />
+    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_SceneEditor.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_LucianRenderingSettings.h" />
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_LucianRenderingSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.h" />
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ToneMappingSettings.h" />
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ToneMappingSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\Object\Character\ActionHint.h" />
+    <ClInclude Include="Source\UI\HUD\ActionHintsDefinition.h" />
+    <ClInclude Include="Source\UI\HUD\ActionHintsDataLoader.h" />
+    <ClInclude Include="Source\UI\HUD\ActionHintsUI.h" />
+    <ClInclude Include="Source\UI\HUD\GameUIManager.h" />
+    <ClInclude Include="Source\UI\HUD\GameUISettings.h" />
+    <ClInclude Include="Source\UI\HUD\GameUISettingsLoader.h" />
+    <ClInclude Include="Source\UI\HUD\LockOnUI.h" />
+    <ClInclude Include="Source\UI\HUD\HealthUI.h" />
+    <ClCompile Include="Source\UI\HUD\ActionHintsDataLoader.cpp" />
+    <ClCompile Include="Source\UI\HUD\ActionHintsUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\GameUIManager.cpp" />
+    <ClCompile Include="Source\UI\HUD\GameUISettingsLoader.cpp" />
+    <ClCompile Include="Source\UI\HUD\LockOnUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\HealthUI.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp" />
     <None Include="assets\settings\action_hints.json" />
     <None Include="assets\settings\game_ui.json" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\FullscreenPass.cpp" />
-    <ClCompile Include="Source\PostProcessTarget.cpp" />
-    <ClCompile Include="Source\BloomPass.cpp" />
-    <ClCompile Include="Source\ColorGradingPass.cpp" />
-    <ClCompile Include="Source\FxaaPass.cpp" />
-    <ClCompile Include="Source\PostProcessPipeline.cpp" />
-    <ClCompile Include="Source\ImGui_PostProcessSettings.cpp">
+    <ClCompile Include="Source\Graphics\Passes\FullscreenPass.cpp" />
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\PostProcessTarget.cpp" />
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\BloomPass.cpp" />
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\ColorGradingPass.cpp" />
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\FxaaPass.cpp" />
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\PostProcessPipeline.cpp" />
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_PostProcessSettings.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClInclude Include="Source\FullscreenPass.h" />
-    <ClInclude Include="Source\PostProcessTarget.h" />
-    <ClInclude Include="Source\BloomPass.h" />
-    <ClInclude Include="Source\ColorGradingPass.h" />
-    <ClInclude Include="Source\FxaaPass.h" />
-    <ClInclude Include="Source\PostProcessPipeline.h" />
-    <ClInclude Include="Source\ImGui_PostProcessSettings.h" />
-    <ClInclude Include="Source\PostProcessSettings.h" />
+    <ClInclude Include="Source\Graphics\Passes\FullscreenPass.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\PostProcessTarget.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\BloomPass.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\ColorGradingPass.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\FxaaPass.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\PostProcessPipeline.h" />
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_PostProcessSettings.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\PostProcessSettings.h" />
     <FxCompile Include="shader\BloomExtractPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -860,23 +864,23 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="shader\BloomCommon.hlsli" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\LucianSettingsEditor.h" />
-    <ClCompile Include="Source\LucianSettingsEditor.cpp">
+    <ClInclude Include="Source\Tools\Editor\Character\LucianSettingsEditor.h" />
+    <ClCompile Include="Source\Tools\Editor\Character\LucianSettingsEditor.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClInclude Include="Source\ImGui_LucianSettings.h" />
-    <ClCompile Include="Source\ImGui_LucianSettings.cpp">
+    <ClInclude Include="Source\Tools\Editor\Character\ImGui_LucianSettings.h" />
+    <ClCompile Include="Source\Tools\Editor\Character\ImGui_LucianSettings.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\TitleScene.cpp" />
-    <ClCompile Include="Source\ResultScene.cpp" />
-    <ClCompile Include="Source\LoadingScreen.cpp" />
-    <ClCompile Include="Source\SceneFlowLoader.cpp" />
-    <ClInclude Include="Source\LoadingScreen.h" />
-    <ClInclude Include="Source\SceneFlowData.h" />
-    <ClInclude Include="Source\SceneFlowLoader.h" />
+    <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp" />
+    <ClCompile Include="Source\Scene\Scenes\ResultScene.cpp" />
+    <ClCompile Include="Source\UI\Loading\LoadingScreen.cpp" />
+    <ClCompile Include="Source\Scene\Flow\SceneFlowLoader.cpp" />
+    <ClInclude Include="Source\UI\Loading\LoadingScreen.h" />
+    <ClInclude Include="Source\Scene\Flow\SceneFlowData.h" />
+    <ClInclude Include="Source\Scene\Flow\SceneFlowLoader.h" />
     <None Include="assets\settings\scene_flow.json" />
     <None Include="assets\texture\TitleBeta.png" />
     <None Include="assets\texture\resultBeta.png" />
@@ -889,28 +893,28 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\VictorySettings.h" />
-    <ClInclude Include="Source\VictorySettingsLoader.h" />
-    <ClCompile Include="Source\VictorySettingsLoader.cpp" />
-    <ClInclude Include="Source\GoalObject.h" />
-    <ClCompile Include="Source\GoalObject.cpp" />
-    <ClInclude Include="Source\VictoryCameraController.h" />
-    <ClCompile Include="Source\VictoryCameraController.cpp" />
+    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettings.h" />
+    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettingsLoader.h" />
+    <ClCompile Include="Source\Scene\Stage\Flow\VictorySettingsLoader.cpp" />
+    <ClInclude Include="Source\Object\Trigger\GoalObject.h" />
+    <ClCompile Include="Source\Object\Trigger\GoalObject.cpp" />
+    <ClInclude Include="Source\Camera\VictoryCameraController.h" />
+    <ClCompile Include="Source\Camera\VictoryCameraController.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\GizmoDrawer.h" />
-    <ClCompile Include="Source\GizmoDrawer.cpp">
+    <ClInclude Include="Source\Tools\Debug\Gizmos\GizmoDrawer.h" />
+    <ClCompile Include="Source\Tools\Debug\Gizmos\GizmoDrawer.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClInclude Include="Source\ImGui_Gizmos.h" />
-    <ClCompile Include="Source\ImGui_Gizmos.cpp">
+    <ClInclude Include="Source\Tools\Debug\Gizmos\ImGui_Gizmos.h" />
+    <ClCompile Include="Source\Tools\Debug\Gizmos\ImGui_Gizmos.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\GameplayStage.h" />
-    <ClCompile Include="Source\GameplayStage.cpp" />
-    <ClInclude Include="Source\StageFlowController.h" />
-    <ClCompile Include="Source\StageFlowController.cpp" />
+    <ClInclude Include="Source\Scene\Stage\GameplayStage.h" />
+    <ClCompile Include="Source\Scene\Stage\GameplayStage.cpp" />
+    <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h" />
+    <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp" />
   </ItemGroup>
 </Project>
