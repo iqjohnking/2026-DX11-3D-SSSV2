@@ -133,7 +133,7 @@ void LucianSword::Update(
 void LucianSword::UpdateTrail(float deltaTime)
 {
     const std::shared_ptr<LucianSwordTrail> trail = m_Trail.lock();
-    // 停止中と非更新の呼び出し（deltaTime が 0）では、採点も窓の終了判定もしない。
+    // 停止中と非更新の呼び出し（deltaTime が 0）では、サンプリングも窓の終了判定もしない。
     if (!trail || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
 
     // 判定と同じ条件。一フレームで開閉した窓もそのフレームの点を残す。

@@ -155,7 +155,7 @@ bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectDa
         JsonData::CheckKeys(document, {"formatVersion", "layerDefaults", "layers", "effects"}, true, context);
         ParticleEffectLayerData defaults;
         ReadLayer(JsonData::Object(document, "layerDefaults", context), defaults, true, context + ".layerDefaults");
-        // 使う効果に関係なく全ての層を確認し、壊れた層を含む設定ファイルは読み込まない。
+        // 使うエフェクトに関係なく全ての層を確認し、壊れた層を含む設定ファイルは読み込まない。
         const Json& layers = JsonData::Object(document, "layers", context);
         std::map<std::string, ParticleEffectLayerData> checkedLayers;
         for (const auto& [name, value] : layers.items())
@@ -173,7 +173,7 @@ bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectDa
         {
             JsonData::Fail(context + ".effects", "\"" + effectName + "\" is missing.");
         }
-        // 効果は自身の再生方法（単発か循環か）と層だけを持つ。いつ始めて止めるかは呼び出し側が決める。
+        // エフェクトは自身の再生方法（単発か循環か）と層だけを持つ。いつ始めて止めるかは呼び出し側が決める。
         const Json& effect = JsonData::Object(effects, effectName.c_str(), context + ".effects");
         JsonData::CheckKeys(effect, {"loop", "layers"}, true, effectContext);
         ParticleEffectData data;
@@ -198,7 +198,7 @@ bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectDa
             }
             const ParticleEmitterSettings& settings = found->second.Settings;
             const bool isContinuous = settings.SpawnInterval > 0.0f && settings.SpawnCountMax > 0;
-            // 単発の効果では連続発射の設定が使われないため、書き忘れや取り違えとして扱う。
+            // 単発のエフェクトでは連続発射の設定が使われないため、書き忘れや取り違えとして扱う。
             if (!data.IsLooping && isContinuous)
             {
                 JsonData::Fail(effectContext + ".layers", "\"" + name + "\" uses spawnInterval, but loop is false.");

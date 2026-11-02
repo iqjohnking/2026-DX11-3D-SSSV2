@@ -349,13 +349,13 @@ namespace
         s_Filter.Draw("Search", -1.0f);
         Item(editor, Kind::Stage, {}, "Stage settings");
         Item(editor, Kind::Rendering, {}, "Global rendering settings");
-        static int objectType = 0;
-        ImGui::Combo("New type", &objectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0");
+        static int s_ObjectType = 0;
+        ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0");
         std::string error;
         if (ImGui::Button("Add object"))
         {
             // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
-            const SceneObjectType type = (objectType >= 4) ? static_cast<SceneObjectType>(objectType + 1) : static_cast<SceneObjectType>(objectType);
+            const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
             editor.AddObject(type, error);
             editor.SetMessage(error);
         }
@@ -388,7 +388,7 @@ namespace
         }
     }
 
-    // 選択物件の現在座標、体力、移動・アニメーション状態を表示する。
+    // 選択オブジェクトの現在座標、体力、移動・アニメーション状態を表示する。
     void DrawDiagnostics(const ObjectBase& object)
     {
         if (!ImGui::CollapsingHeader("Runtime diagnostics")) return;
@@ -409,7 +409,7 @@ namespace
         }
     }
 
-    // 選択した物件の配置・形状・外観と、キャラクター共通設定を編集する。
+    // 選択したオブジェクトの配置・形状・外観と、キャラクター共通設定を編集する。
     void DrawObject(SceneEditor& editor, Game& game)
     {
         const SceneDefinition& definition = editor.GetDefinition();
@@ -500,7 +500,7 @@ namespace
             editor.UpdateObject(object, error);
             editor.SetMessage(error);
         }
-        // 外輪郭は同じ種類の物件で共有し、配置とは別に rendering.json へ保存する。
+        // 外輪郭は同じ種類のオブジェクトで共有し、配置とは別に rendering.json へ保存する。
         ImGui::SeparatorText("Outline");
         ObjectOutlineSettings outlines = editor.GetOutlineSettings();
         bool isOutlineChanged = ImGui_ModelAppearance::DrawOutline(outlines.Get(object.Type));

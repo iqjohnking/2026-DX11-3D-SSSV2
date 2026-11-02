@@ -234,7 +234,7 @@ namespace
         return nullptr;
     }
 
-    // 通知前に確定する一組の接触。効果は全物件の判定が終わってから実行する。
+    // 通知前に確定する一組の接触。効果は全オブジェクトの判定が終わってから実行する。
     struct PendingPair
     {
         CollisionPair* Pair;
@@ -404,7 +404,7 @@ void CollisionSystem::Update()
                                a.Shape.IsTrigger() || b.Shape.IsTrigger()});
         }
     }
-    // 物件の最終位置が揃ってから、弾の移動区間を同じ接触一覧へ加える。
+    // オブジェクトの最終位置が揃ってから、弾の移動区間を同じ接触一覧へ加える。
     for (const SweptAttack& sweep : sweeps)
     {
         if (sweep.OwnerObjectId != 0)
@@ -490,7 +490,7 @@ void CollisionSystem::Update()
         pending.push_back(MakePendingPair(m_Objects, pair, CollisionEventType::Enter));
     }
 
-    // 各物件は全接触から防御や命中対象を選ぶ。全員の判定が終わるまで効果を実行しない。
+    // 各オブジェクトは全接触から防御や命中対象を選ぶ。全員の判定が終わるまで効果を実行しない。
     for (const std::shared_ptr<ObjectBase>& object : objects)
     {
         std::vector<CollisionEvent> events;

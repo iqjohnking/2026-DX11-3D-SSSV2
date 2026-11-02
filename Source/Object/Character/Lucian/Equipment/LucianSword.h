@@ -22,7 +22,7 @@ struct LucianSwordSettings
     DirectX::SimpleMath::Vector3 GripRotationDegrees{};
     DirectX::SimpleMath::Vector3 BackPosition{};
     DirectX::SimpleMath::Vector3 BackRotationDegrees{};
-    // 非戦闘時に背中の位置へ追従する速さ。大きいほど速い。
+    // 背中への追従の速さ（1/秒）。値が大きいほど速く近づく。
     float BackFollowSpeed = 0.0f;
 };
 

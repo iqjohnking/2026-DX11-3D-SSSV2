@@ -245,7 +245,7 @@ namespace
     constexpr const char* kEffectPrefix = "Effect:";
     constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
-    // 選択肢に出す sounds.json の SE 名と particles.json の効果名。毎フレーム読み直さず、初回と再読込ボタンでだけ読む。
+    // 選択肢に出す sounds.json の SE 名と particles.json のエフェクト名。毎フレーム読み直さず、初回と再読込ボタンでだけ読む。
     struct EventResourceNames
     {
         std::vector<std::string> Sounds;
@@ -280,12 +280,12 @@ namespace
 
     EventResourceNames& GetEventResourceNames()
     {
-        static EventResourceNames names;
-        if (!names.IsLoaded)
+        static EventResourceNames s_Names;
+        if (!s_Names.IsLoaded)
         {
-            LoadEventResourceNames(names);
+            LoadEventResourceNames(s_Names);
         }
-        return names;
+        return s_Names;
     }
 
     EventKind GetEventKind(const std::string& name)
@@ -626,17 +626,17 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     editor.Initialize(character);
     ImGui::PushID("Actions");
     FileControls(editor, character, true);
-    static int selected = 0;
-    if (ImGui::BeginCombo("Action", kActionSettings[selected].Name))
+    static int s_SelectedActionIndex = 0;
+    if (ImGui::BeginCombo("Action", kActionSettings[s_SelectedActionIndex].Name))
     {
         for (int index = 0; index < static_cast<int>(std::size(kActionSettings)); ++index)
-            if (ImGui::Selectable(kActionSettings[index].Name, index == selected))
+            if (ImGui::Selectable(kActionSettings[index].Name, index == s_SelectedActionIndex))
             {
-                selected = index;
+                s_SelectedActionIndex = index;
             }
         ImGui::EndCombo();
     }
-    LucianActionSettings& actionSettings = editor.ActionSettings.*kActionSettings[selected].Settings;
+    LucianActionSettings& actionSettings = editor.ActionSettings.*kActionSettings[s_SelectedActionIndex].Settings;
     const FieldUsage usage = GetFieldUsage(editor.ActionSettings, actionSettings);
     const bool isAttack = usage.IsAttack;
     bool isChanged = DrawPhases(actionSettings, usage);
@@ -734,9 +734,9 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     editor.Initialize(character);
     ImGui::PushID("Animations");
     FileControls(editor, character, false);
-    static LucianAnimationState selected = LucianAnimationState::Idle;
-    SelectAnimation("Animation", selected);
-    LucianAnimationDefinition& animationDefinition = editor.AnimationDefinitions.*kAnimations[static_cast<std::size_t>(selected)].Definition;
+    static LucianAnimationState s_SelectedAnimation = LucianAnimationState::Idle;
+    SelectAnimation("Animation", s_SelectedAnimation);
+    LucianAnimationDefinition& animationDefinition = editor.AnimationDefinitions.*kAnimations[static_cast<std::size_t>(s_SelectedAnimation)].Definition;
     bool isChanged = Text("Animation file", animationDefinition.AnimationFile);
     ImGui::TextDisabled("Relative to assets/model/DrHeart_Lucian_SF/");
     isChanged |= ImGui::Checkbox("Loop", &animationDefinition.IsLooping);
@@ -751,9 +751,9 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     }
     ImGui::TextWrapped("Playback speed and clip range belong to Actions. Preview uses the last applied settings.");
     ImGui::BeginDisabled(!character.IsAlive() || editor.IsPending());
-    if (ImGui::Button("Play selected animation"))
+    if (ImGui::Button("Play s_SelectedAnimation animation"))
     {
-        character.StartAnimationPreview(selected);
+        character.StartAnimationPreview(s_SelectedAnimation);
     }
     ImGui::SameLine();
     if (ImGui::Button("Stop preview"))

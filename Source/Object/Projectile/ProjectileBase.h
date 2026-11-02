@@ -4,7 +4,7 @@
 #include "Object/ObjectBase.h"
 
 // 弾やミサイルなどの投射物が共用する抽象基底。
-// 直線移動・地形との命中・寿命の共通処理を持ち、外見と命中時の反応は派生物件が決める。
+// 直線移動・地形との命中・寿命の共通処理を持ち、外見と命中時の反応は派生オブジェクトが決める。
 // 命中通知には ObjectBase::OnCollision を使い、対象の所有権は持たない。
 class ProjectileBase : public ObjectBase
 {
@@ -22,7 +22,7 @@ protected:
     float GetRemainingSeconds() const { return m_RemainingSeconds; }
     void AdvanceLifetime(float seconds) { m_RemainingSeconds -= seconds; }
     // 寿命や命中による削除は ObjectManager::Remove に依頼する。
-    // 更新・衝突通知の途中で物件を直接破棄しない。
+    // 更新・衝突通知の途中でオブジェクトを直接破棄しない。
 
 private:
     DirectX::SimpleMath::Vector3 m_Velocity{};

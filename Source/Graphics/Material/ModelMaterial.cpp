@@ -29,7 +29,7 @@ void ModelMaterial::SetGpu(
     {
         return;
     }
-    // 空槽・未ロード画像は既定画像を使う。物件ごとの変更を共有データへ書き戻さない。
+    // 空槽・未ロード画像は既定画像を使う。オブジェクトごとの変更を共有データへ書き戻さない。
     const std::shared_ptr<const Texture>& texture = (textureOverride && textureOverride->IsLoaded()) ? textureOverride : m_DiffuseTexture;
     MaterialData parameters = m_Parameters;
     parameters.TextureEnable = texture && texture->IsLoaded();
@@ -46,7 +46,7 @@ void ModelMaterial::SetGpu(
     }
     else
     {
-        // 既定画像もない場合、前の物件の画像を残さない。
+        // 既定画像もない場合、前のオブジェクトの画像を残さない。
         ID3D11ShaderResourceView* view = nullptr;
         context->PSSetShaderResources(ShaderSlots::DiffuseTexture, 1, &view);
     }

@@ -43,7 +43,7 @@ public:
         LucianPhase Phase;
         std::string Name;
     };
-    // 当フレームの粒子効果要求。PhaseSerial が 0 なら動作全体に属する。
+    // 当フレームの粒子エフェクト要求。PhaseSerial が 0 なら動作全体に属する。
     struct EffectStart
     {
         std::string EffectName;
@@ -57,9 +57,9 @@ public:
     // 衝突通知後の成功イベント。BeginFrame まで保持する。
     void NotifyJustEvade() { m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, "JustEvade"}); }
     std::span<const EffectStart> GetStartedEffects() const { return m_StartedEffects; }
-    // 動作のイベントを終えるたびに変わる番号。動作全体に属する循環効果は、この番号が変わったら止める。
+    // 動作のイベントを終えるたびに変わる番号。動作全体に属する循環エフェクトは、この番号が変わったら止める。
     std::uint64_t GetActionEventSerial() const { return m_ActionEventSerial; }
-    // 段階が始まる・終わるたびに変わる番号。段階に属する循環効果は、この番号が変わったら止める。
+    // 段階が始まる・終わるたびに変わる番号。段階に属する循環エフェクトは、この番号が変わったら止める。
     std::uint64_t GetPhaseSerial() const { return m_PhaseSerial; }
 
     ~LucianActionController();
@@ -121,7 +121,7 @@ private:
     struct MovementInput
     {
         DirectX::SimpleMath::Vector3 Direction;
-        bool IsMoving;
+        bool HasMoveInput;
         bool IsWalkRequested;
         bool IsRunRequested;
         bool IsMovementLocked;

@@ -922,4 +922,21 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h" />
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="assets\animation_settings\enemy_robot_animations.json" />
+    <None Include="assets\animation_settings\lucian_animation_transitions.json" />
+    <None Include="assets\animation_settings\lucian_animations.json" />
+    <None Include="assets\settings\bullet_patterns.json" />
+    <None Include="assets\settings\bullet_styles.json" />
+    <None Include="assets\settings\enemy_robot.json" />
+    <None Include="assets\settings\enemy_robot_ranged.json" />
+    <None Include="assets\settings\ground_indicator.json" />
+    <None Include="assets\settings\lucian.json" />
+    <None Include="assets\settings\particles.json" />
+    <None Include="assets\settings\pause_menu.json" />
+    <None Include="assets\settings\rendering.json" />
+    <None Include="assets\settings\sounds.json" />
+    <None Include="assets\settings\sword_trails.json" />
+    <None Include="assets\settings\victory.json" />
+  </ItemGroup>
 </Project>

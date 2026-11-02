@@ -16,7 +16,7 @@ class SkinnedModel;
 class AnimationClip;
 class SoundData;
 
-// 同じリソースを一度だけ読み込み、場面や物件へ共有する。
+// 同じリソースを一度だけ読み込み、場面やオブジェクトへ共有する。
 // 素材は SSS_ASSET_ROOT、未指定なら EXE/assets から読む。他の相対パスは EXE 基準。
 // Game が開始・回収する一つの事前読み込みと、共用資源のキャッシュを管理する。
 class ResourceManager final
@@ -43,7 +43,7 @@ public:
         bool isSkinned = false,
         const std::string& geometryShaderPath = {});
     // 完成した共有モデルは読み取り専用。Create で他の利用者の資源を書き換えない。
-    // 静的モデルのノード変換は頂点へ焼き込む。物件の Transform は共有しない。
+    // 静的モデルのノード変換は頂点へ焼き込む。オブジェクトの Transform は共有しない。
     std::shared_ptr<const StaticModel> LoadModel(const std::string& modelPath, std::string& error);
     std::shared_ptr<const SkinnedModel> LoadSkinnedModel(const std::string& modelPath, std::string& error);
     // チャンネル番号はモデルの骨格に依存するため、モデルと animation stack をキーに含める。

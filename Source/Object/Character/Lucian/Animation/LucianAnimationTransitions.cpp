@@ -21,7 +21,7 @@
 namespace
 {
     using State = LucianAnimationState;
-    // 状態名は動画の表（LucianActionTable::kAnimations）から引く。
+    // 状態名はアニメーションの表（LucianActionTable::kAnimations）から引く。
     using LucianActionTable::kAnimations;
     // 3 で時刻の鍵名を単位つき（exitClipRatio／targetStartClipRatio）にした。
     constexpr int kFormatVersion = 3;

@@ -6,8 +6,8 @@
 
 ColliderId Collider::NextId()
 {
-    static std::atomic<ColliderId> next{1};
-    return next.fetch_add(1, std::memory_order_relaxed);
+    static std::atomic<ColliderId> s_NextId{1};
+    return s_NextId.fetch_add(1, std::memory_order_relaxed);
 }
 
 Collider::Collider() : m_Id(NextId()) {}

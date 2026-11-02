@@ -179,7 +179,7 @@ private:
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     LucianSword m_Sword;
-    // 動作イベントが使う粒子効果の発射元。効果名ごとに、一つの動作で同時に使う数だけ Initialize で作る。
+    // 動作イベントが使う粒子エフェクトの発射元。エフェクト名ごとに、一つの動作で同時に使う数だけ Initialize で作る。
     using EventEffectEmitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
     static bool BuildEventEffectEmitters(const LucianActionSettingsSet& actionSettingsSet, EventEffectEmitters& outEmitters, std::string& error);
     EventEffectEmitters m_EventEffectEmitters;

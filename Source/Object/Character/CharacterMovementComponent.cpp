@@ -52,7 +52,7 @@ struct CharacterMovementComponent::MovementStep
     static constexpr float kMaxStepHeight = 0.1f; // 足元の段差を登れる高さ
     static constexpr float kRampFollowDistance = 0.50f; // 斜面の上り下りで、接地判定のために足元を追従する距離
     static constexpr float kCollisionSkinWidth = 0.001f; // 壁や天井の接触時に、キャラクターが少し押し出される距離
-    static constexpr int kMinimumFootSupportSamples = 3;
+    static constexpr int kMinimumSupportSamples = 3; // 平台と斜面で共用する通常の最小支持点数。円柱は下の値を使う。
     static constexpr int kMinimumCylinderSupportSamples = 1;
     static constexpr float kSteepSlopeNormalY = 0.64278761f; // cos(50度)。これより急な面は壁として扱う。
     static constexpr float kSteepSlopeSlideSpeed = 4.0f;
@@ -274,7 +274,7 @@ bool CharacterMovementComponent::MovementStep::FindPlatformGround(float minY, fl
                 box,
                 m_Position,
                 sampleRadius,
-                kMinimumFootSupportSamples);
+                kMinimumSupportSamples);
             // 小さい時間刻みでも低い段差を登れるよう、足先が届く高さだけ一地点の支持を認める。
             const float topHeight = box.WorldCenter.y + box.LengthY * 0.5f;
             const bool isLowStepSupport = !isSupported &&
@@ -322,11 +322,11 @@ bool CharacterMovementComponent::MovementStep::FindWalkableRampGround(float minY
     for (const RampCollider& ramp : m_Collision.Ramps)
     {
         EnvironmentSurfaceQuery::SurfaceHit footSupport{};
-        if (!EnvironmentSurfaceQuery::FindRampFootSupport(
+        if (!EnvironmentSurfaceQuery::FindRampSupportBySamples(
             ramp,
             m_Position,
             sampleRadius,
-            kMinimumFootSupportSamples,
+            kMinimumSupportSamples,
             footSupport))
         {
             continue;
@@ -557,7 +557,7 @@ void CharacterMovementComponent::MovementStep::ApplySteepRampSlide(float deltaTi
     for (const RampCollider& ramp : m_Collision.Ramps)
     {
         EnvironmentSurfaceQuery::SurfaceHit surface{};
-        if (!EnvironmentSurfaceQuery::FindRampFootSupport(ramp, m_Position, sampleRadius, kMinimumFootSupportSamples, surface) ||
+        if (!EnvironmentSurfaceQuery::FindRampSupportBySamples(ramp, m_Position, sampleRadius, kMinimumSupportSamples, surface) ||
                                                             surface.Normal.y >= kSteepSlopeNormalY)
         {
             continue;

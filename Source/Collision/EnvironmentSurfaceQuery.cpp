@@ -6,7 +6,8 @@
 
 namespace
 {
-    constexpr float kDiagonalFootSupportSample = 0.70710678f;
+    // 1/√2。斜め方向の点（axisX ± axisZ）を、軸方向の点と同じ半径の円周上に置くための係数。
+    constexpr float kDiagonalRadiusScale = 0.70710678f;
     // lhs→rhs の辺に対して value がどちら側にあるか（XZ 平面の外積）。
     float CrossXZ(const Vector3& lhs, const Vector3& rhs, const Vector3& value)
     {
@@ -135,22 +136,22 @@ namespace EnvironmentSurfaceQuery
         return isFound;
     }
 
-    FootSupportPoints BuildFootSupportPoints(
+    SamplePoints BuildSamplePoints(
         const Vector3& center,
         const Vector3& axisX,
         const Vector3& axisZ,
         float radius)
     {
-        FootSupportPoints points{};
+        SamplePoints points{};
         points[0] = center;
         points[1] = center + axisX * radius;
         points[2] = center - axisX * radius;
         points[3] = center + axisZ * radius;
         points[4] = center - axisZ * radius;
-        points[5] = center + (axisX + axisZ) * (radius * kDiagonalFootSupportSample);
-        points[6] = center + (axisX - axisZ) * (radius * kDiagonalFootSupportSample);
-        points[7] = center + (-axisX + axisZ) * (radius * kDiagonalFootSupportSample);
-        points[8] = center - (axisX + axisZ) * (radius * kDiagonalFootSupportSample);
+        points[5] = center + (axisX + axisZ) * (radius * kDiagonalRadiusScale);
+        points[6] = center + (axisX - axisZ) * (radius * kDiagonalRadiusScale);
+        points[7] = center + (-axisX + axisZ) * (radius * kDiagonalRadiusScale);
+        points[8] = center - (axisX + axisZ) * (radius * kDiagonalRadiusScale);
         return points;
     }
 
@@ -192,7 +193,7 @@ namespace EnvironmentSurfaceQuery
 
     bool IsPlatformSupported(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius, int minimumSamples)
     {
-        const FootSupportPoints points = BuildFootSupportPoints(position, box.AxisX, box.AxisZ, sampleRadius);
+        const SamplePoints points = BuildSamplePoints(position, box.AxisX, box.AxisZ, sampleRadius);
         int supportSamples = 0;
         for (const Vector3& point : points)
         {
@@ -226,8 +227,8 @@ namespace EnvironmentSurfaceQuery
         float sampleRadius,
         int minimumSamples)
     {
-        const FootSupportPoints points =
-            BuildFootSupportPoints(position, Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), sampleRadius);
+        const SamplePoints points =
+            BuildSamplePoints(position, Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), sampleRadius);
 
         int supportSamples = 0;
         for (const Vector3& point : points)
@@ -259,21 +260,21 @@ namespace EnvironmentSurfaceQuery
         return true;
     }
 
-    bool FindRampFootSupport(
+    bool FindRampSupportBySamples(
         const RampCollider& ramp,
         const Vector3& position,
         float sampleRadius,
         int minimumSamples,
         SurfaceHit& outHit)
     {
-        const FootSupportPoints points =
-            BuildFootSupportPoints(position, ramp.BroadPhaseBounds.AxisX, ramp.BroadPhaseBounds.AxisZ, sampleRadius);
+        const SamplePoints points =
+            BuildSamplePoints(position, ramp.BroadPhaseBounds.AxisX, ramp.BroadPhaseBounds.AxisZ, sampleRadius);
 
         SurfaceHit centerHit{};
         SurfaceHit accumulatedHit{};
         int supportSamples = 0;
         bool isCenterHitPresent = false;
-        for (std::size_t index = 0; index < FootSupportSampleCount; ++index)
+        for (std::size_t index = 0; index < kSampleCount; ++index)
         {
             SurfaceHit hit{};
             if (!FindRampSurfaceInternal(ramp, points[index], hit))

@@ -14,7 +14,7 @@ class ObjectManager;
 // WorldOverlay は Tone Mapping 後も 3D の深度を使う操作用表示。
 enum class RenderLayer { World3D, WorldTransparent, WorldOverlay, UI };
 
-// 各物件が振る舞いとワールド座標の Collider を所有する。
+// 各オブジェクトが振る舞いとワールド座標の Collider を所有する。
 class ObjectBase
 {
 public:
@@ -23,19 +23,19 @@ public:
     ObjectBase& operator=(const ObjectBase&) = delete;
 
     virtual void Update(float deltaTime) { (void)deltaTime; }
-    // 管理側の更新入口。通常はゲーム時間だけ使い、UI や混在する物件だけが選び直す。
+    // 管理側の更新入口。通常はゲーム時間だけ使い、UI や混在するオブジェクトだけが選び直す。
     virtual void UpdateFrame(float gameDeltaTime, float realDeltaTime)
     { (void)realDeltaTime; Update(gameDeltaTime); }
     virtual void Draw() {}
     virtual bool IsShadowCaster() const { return GetRenderLayer() == RenderLayer::World3D; }
-    // 各具体物件が持つ幾何だけを提出する。更新・UI・エフェクトは実行しない。
+    // 各具体オブジェクトが持つ幾何だけを提出する。更新・UI・エフェクトは実行しない。
     virtual void DrawShadow() {}
     virtual RenderLayer GetRenderLayer() const { return RenderLayer::World3D; }
     // 本フレームの全接触を見て、同じ添字の採否・優先度だけを返す。Exit は含まない。
-    // 全物件の判定後に通知するため、ここでは自身・相手の状態変更や効果の実行をしない。
+    // 全オブジェクトの判定後に通知するため、ここでは自身・相手の状態変更や効果の実行をしない。
     virtual void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
     { (void)events; (void)responses; }
-    // 既存物件用。採用された通常の Enter / Stay の既定処理から呼び出す。
+    // 既存オブジェクト用。採用された通常の Enter / Stay の既定処理から呼び出す。
     virtual void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)
     { (void)other; (void)ownCollider; (void)otherCollider; }
     virtual void OnCollisionEnter(const CollisionEvent& event)
@@ -61,7 +61,7 @@ public:
     std::uint64_t GetId() const { return m_Id; }
     Transform& GetTransform() { return m_Transform; }
     const Transform& GetTransform() const { return m_Transform; }
-    // 外部からの編集では、派生物件が座標と依存データを一緒に更新する。
+    // 外部からの編集では、派生オブジェクトが座標と依存データを一緒に更新する。
     virtual void SetTransform(const Transform& transform) { m_Transform = transform; }
     bool IsActive() const { return m_IsActive && !m_IsDestroyRequested; }
     void SetActive(bool isActive) { m_IsActive = isActive; }
@@ -97,7 +97,7 @@ protected:
 
 private:
     friend class ObjectManager;
-    // アドレスの再利用と区別するため、物件の寿命ごとに新しい Id を割り当てる。
+    // アドレスの再利用と区別するため、オブジェクトの寿命ごとに新しい Id を割り当てる。
     inline static std::atomic<std::uint64_t> s_NextId{1};
     const std::uint64_t m_Id = s_NextId.fetch_add(1, std::memory_order_relaxed);
     Transform m_Transform;

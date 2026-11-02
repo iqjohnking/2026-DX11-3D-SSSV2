@@ -39,7 +39,7 @@ public:
     // 次の更新で、配置ファイルだけを保存するよう予約する。
     void RequestSave(const std::string& path) { m_SavePath = path; m_IsSaveRequested = true; }
     void OnSceneLoadFailed(const std::string& error);
-    // Game の物件更新前に、予約された読み込み・反映・保存を処理する。
+    // Game のオブジェクト更新前に、予約された読み込み・反映・保存を処理する。
     void Update(Game& game);
     void NewStage();
     bool Load(const std::string& path, std::string& error);
@@ -61,7 +61,7 @@ public:
     bool IsLucianModified() const { return m_IsLucianModified; }
     bool SaveLucianSettings(std::string& message);
     bool ReloadLucianSettings(std::string& error);
-    // 種類ごとの外輪郭。rendering.json の outline に保存し、同じ種類の物件すべてへ反映する。
+    // 種類ごとの外輪郭。rendering.json の outline に保存し、同じ種類のオブジェクトすべてへ反映する。
     const ObjectOutlineSettings& GetOutlineSettings() const { return m_OutlineSettings; }
     void SetOutlineSettings(const ObjectOutlineSettings& settings);
     bool IsOutlineModified() const { return m_IsOutlineModified; }

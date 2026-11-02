@@ -120,7 +120,7 @@ void StaticModel::Draw(
     context->RSGetState(previousRasterizer.GetAddressOf());
     renderer->SetCullMode(D3D11_CULL_FRONT);
     renderer->SetModelOutline(appearance.Outline, true);
-    // 本体と同じ深度・透明裁切を使い、後から描く物件にも遮蔽を残す。
+    // 本体と同じ深度・透明裁切を使い、後から描くオブジェクトにも遮蔽を残す。
     const std::vector<std::shared_ptr<const Texture>>& textureOverrides = appearance.GetTextureOverrides();
     for (const StaticModel::Mesh& mesh : m_Meshes)
     {

@@ -426,7 +426,7 @@ namespace
     {
         const std::string context = LucianDataLoader::kCharacterPath;
         // 5 で全イベントを actions.events へ統合し、時間基準を明示した。
-        JsonData::RequireFormatVersion(document, 5, context);
+        JsonData::RequireFormatVersion(document, 6, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
             "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade"}, true, context);
         LucianCharacterData data;

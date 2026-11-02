@@ -139,7 +139,7 @@ void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, fl
     Vector3 position = m_IsTransformInitialized ? m_Transform.GetPosition() : targetPosition;
     if (!m_IsInHand)
     {
-        // 手は動画で動き続けるため、毎フレーム現在の手の位置へ向かう。
+        // 手はアニメーションで動き続けるため、毎フレーム現在の手の位置へ向かう。
         const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
         const Vector3 toTarget = targetPosition - position;
         const float distance = toTarget.Length();

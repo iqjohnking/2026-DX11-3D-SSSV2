@@ -11,7 +11,7 @@
 class ObjectManager;
 class ObjectBase;
 
-// 最新の判定結果。所有権や物件ポインターを保存せず、Id と形状の写しを持つ。
+// 最新の判定結果。所有権やオブジェクトポインターを保存せず、Id と形状の写しを持つ。
 // ShapeA/B は形状の写し。元 Collider の識別には ColliderA/B を使う。
 struct CollisionPair
 {
@@ -29,7 +29,7 @@ struct CollisionPair
     float HitT = 1.0f;
 };
 
-// 全接触の収集、物件ごとの採否判定、通知を順に実行する。
+// 全接触の収集、オブジェクトごとの採否判定、通知を順に実行する。
 class CollisionSystem final
 {
 public:
@@ -50,7 +50,7 @@ public:
         std::function<void()> OnComplete;
     };
     void SubmitSweptAttack(SweptAttack attack);
-    // 全物件の移動前に呼ぶ。完全重合時の方向と、押せない者同士の移動制限に使う。
+    // 全オブジェクトの移動前に呼ぶ。完全重合時の方向と、押せない者同士の移動制限に使う。
     void BeginFrame();
     void Update();
     // 移動とカメラが、現在の有効な地形だけを問い合わせる。
@@ -65,7 +65,7 @@ public:
 
 private:
     friend class Game;
-    // Game が走査と通知の外の切替境界で呼び、前の物件との接触履歴を捨てる。
+    // Game が走査と通知の外の切替境界で呼び、前のオブジェクトとの接触履歴を捨てる。
     void Clear();
     explicit CollisionSystem(ObjectManager& objects) : m_Objects(objects) {}
     struct Entry

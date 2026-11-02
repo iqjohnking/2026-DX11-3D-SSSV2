@@ -36,7 +36,7 @@ struct Bullet
 };
 
 // 現在の世界の弾を所有し、移動・寿命・地形との命中を更新する。描画は BulletRenderer に任せる。
-// 射手やキャラクターへの参照は持たず、物件の集合とは別に管理する。
+// 射手やキャラクターへの参照は持たず、オブジェクトの集合とは別に管理する。
 class BulletManager final
 {
 public:
@@ -56,7 +56,7 @@ public:
     void Spawn(const Bullet& bullet);
     void Update(float deltaTime);
     void EndFrame(); // 全衝突通知が終わってから弾を回収する。
-    // 不透明な弾を描き、深度を書く。不透明な物件の直後に呼ぶ。
+    // 不透明な弾を描き、深度を書く。不透明なオブジェクトの直後に呼ぶ。
     void DrawOpaque();
     // 加算と半透明の弾を描く。深度は読むだけなので、不透明な物を全て描いた後に呼ぶ。
     void DrawTranslucent();
@@ -74,7 +74,7 @@ private:
     // 描画用の配列は毎フレーム作り直し、容量だけを使い回す。
     std::vector<BulletInstanceData> m_Instances;
     BulletRenderer m_Renderer;
-    // 種類と同じ添字。効果名が空の種類は Layers が空。
+    // 種類と同じ添字。エフェクト名が空の種類は Layers が空。
     std::vector<ParticleEffectData> m_HitEffects;
     // ParticleManager::Clear で発射元が無効になるため、Clear で捨てて次の命中で作り直す。
     std::vector<std::unique_ptr<ParticleEmitter>> m_HitEmitters;

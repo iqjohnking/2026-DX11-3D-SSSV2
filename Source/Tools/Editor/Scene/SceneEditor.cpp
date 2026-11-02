@@ -181,7 +181,7 @@ bool SceneEditor::Save(const std::string& path, std::string& error)
 // 配置ファイルだけを保存する。共通設定はそれぞれの保存操作で保存する。
 bool SceneEditor::SaveStage(const std::string& path, std::string& message)
 {
-    // 保存元は編集稿。遊びで変化した物件の状態は収集しない。
+    // 保存元は編集稿。遊びで変化したオブジェクトの状態は収集しない。
     if (m_IsReloadPending || m_IsWaitingForReload)
     {
         message = "Stage is loading. Save again after loading finishes.";

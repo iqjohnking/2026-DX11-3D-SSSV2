@@ -9,7 +9,7 @@
 bool ImGui_ModelAppearance::Draw(SceneObjectAppearanceSettings& appearance)
 {
     ImGui::SeparatorText("Appearance");
-    // 共有モデルの既定材質ではなく、この物件の色だけを編集する。
+    // 共有モデルの既定材質ではなく、このオブジェクトの色だけを編集する。
     return ImGui::ColorEdit4(
         "Tint (linear)",
         &appearance.Tint.x,

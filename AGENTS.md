@@ -87,11 +87,11 @@
 1. **慣例**：類別、結構、enum 型別、型別別名與 namespace 使用 `PascalCase`，例如 `ResourceManager`、`MaterialData`、`RenderLayer`、`ColliderId`、`JsonFile`。
 2. **必須**：共用基底類別以 `Base` 結尾，且設為抽象類別，例如 `ObjectBase`、`SceneBase`、`CameraControllerBase`。
 3. **慣例**：函式與方法使用 `PascalCase`，例如 `LoadTexture()`、`Update()`。
-4. **慣例**：區域變數、函式參數及函式內的 static 變數使用 `camelCase`，例如 `deltaTime`、`filePath`、`instance`。
-5. **慣例**：一般區域 const／constexpr 變數依用途採 `camelCase`；表示具名固定設定或門檻時也可使用 `kPascalCase`，不因加上 const 就一律加 `k`。
+4. **慣例**：區域變數及函式參數使用 `camelCase`，例如 `deltaTime`、`filePath`。函式內可變的 static 變數見第 8 條。
+5. **必須**：區域 const 以是否為 `constexpr` 區分：非 `constexpr` 的 const（含計算結果）使用 `camelCase`，不因加上 const 就加 `k`；`constexpr` 具名常數不論宣告在函式內、匿名 namespace 或類別內，一律使用 `kPascalCase`，例如 `kFormatVersion`、`kStride`。
 6. **慣例**：私有及受保護的非 static 成員變數使用 `m_` 加 `PascalCase`，例如 `m_Position`。
 7. **慣例**：公開資料欄位使用 `PascalCase`，不加 `m_`，例如 `Name`、`Diffuse`、`ParentIndex`。
-8. **慣例**：可變的 static 成員變數使用 `s_` 加 `PascalCase`，例如 `s_NextId`；static constexpr 固定常數依常數慣例命名。
+8. **慣例**：可變的 static 變數使用 `s_` 加 `PascalCase`，成員與函式內皆同，例如 `s_NextId`、`s_SelectedAnimation`，讓讀者看出它會跨呼叫保留值；static constexpr 固定常數依常數慣例命名。`GetInstance()` 內保存單例的 `instance` 為保留例外。
 9. **慣例**：namespace 或類別範圍的具名固定常數使用 `kPascalCase`，例如 `kWindowWidth`、`kMaxBones`；下方明列的常數例外保留。
 10. **慣例**：enum 使用 `enum class`，一般列舉值使用 `PascalCase`，例如 `Opaque`、`ReadOnly`；下方明列的全大寫值保留。
 11. **慣例**：自製巨集使用 `UPPER_SNAKE_CASE`，例如 `SKINNING_MAX_BONES`。
@@ -109,6 +109,8 @@
 17. **慣例**：只有單一類別使用的設定 struct 巢狀在該類別內，例如 `FootIK::Settings`、`CharacterMovementComponent::Settings`；被關卡資料、編輯器、讀取器等多處使用的設定獨立成檔。
 18. **慣例**：同一組功能的設定放在同一個標頭，例如 Area 的移動／相機／光源設定都在 `AreaSettings.h`；不為每個小 struct 各開一個檔案。
 19. **必須**：`bool` 變數、函式參數及資料欄位依語意以 `is`／`can`／`has` 開頭，名稱需表達實際狀態、能力、擁有、存在或已發生；依原有大小寫及成員前綴慣例命名，例如 `isGrounded`、`canJump`、`hasMoveInput`、`m_IsGrounded`、`m_CanJump`、`m_HasUsedDoubleJump`、`IsEnabled`。
+20. **慣例**：`bool` 的語意詞彙固定：輸入用 `Pressed`（這一幀剛按下）、`Held`（持續按住）；尚未處理的請求用 `Requested`，放開輸入後仍保留的請求用 `Latched`（例如 `m_IsRunRequestLatched`）；設定開關用 `Enabled`；執行中用 `Active`；只在當幀成立用 `ThisFrame`。「有輸入方向」與「實際在移動」是不同的狀態，前者用 `HasMoveInput`，不叫 `IsMoving`。同一概念不並用 `Requested` 與 `Intent`。
+21. **慣例**：表示每秒衰減率或混合率（例如 `1 - exp(-rate * deltaTime)`）的欄位與 JSON 鍵以 `RatePerSecond` 結尾，不叫 `Speed`；`Speed` 只用於單位時間的位移或旋轉量。
 
 ### 語言用法
 
@@ -125,6 +127,7 @@
 10. **必須**：`return` 可直接串接少量、容易閱讀的布林條件；條件過多或過長而影響閱讀時，使用清楚的 `if` 判斷與提前返回，不以換行延續複雜的條件式。
 11. **必須**：初始化、賦值、函式呼叫或 `return` 中的條件、轉型或巢狀呼叫過於複雜而難以閱讀時，先以具體型別及表達用途的區域變數保存結果，再使用該變數。簡單且清楚的運算可直接寫；保留原有判斷順序、短路、生命週期與行為，不為形式增加無意義的變數。
 12. **慣例**：使用 `std::optional` 的條件和值不易分辨時，以 `has_value()` 明確判斷是否有值，確認後再取值；比較規則與實際狀態時，變數名稱應能區分兩者。
+13. **必須**：圓周率與角度弧度轉換統一使用 DirectXMath（`DirectX::XM_PI`、`XM_2PI`、`XM_PIDIV2`、`XM_PIDIV4`、`XMConvertToRadians`、`XMConvertToDegrees`），不另外定義 π 常數，也不使用 `std::numbers::pi_v`。向量一次換算（例如 `degrees * (DirectX::XM_PI / 180.0f)`）因 `XMConvertToRadians` 只接受單一 `float`，可保留此寫法。
 
 ### 檔案、排版與註解
 

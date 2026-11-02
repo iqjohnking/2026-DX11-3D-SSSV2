@@ -3,11 +3,11 @@
 #include <array>
 #include "Collision/StageCollisionData.h"
 
-// ワールド座標の地形形状から、足元の高さと支持を計算する。物件・入力は参照しない。
+// ワールド座標の地形形状から、足元の高さと支持を計算する。オブジェクト・入力は参照しない。
 namespace EnvironmentSurfaceQuery
 {
-    constexpr std::size_t FootSupportSampleCount = 9;
-    using FootSupportPoints = std::array<Vector3, FootSupportSampleCount>;
+    constexpr std::size_t kSampleCount = 9;
+    using SamplePoints = std::array<Vector3, kSampleCount>;
     enum class SurfaceType { Terrain, Platform, Ramp };
     struct SurfaceHit
     {
@@ -24,7 +24,7 @@ namespace EnvironmentSurfaceQuery
         float maxY,
         SurfaceHit& outHit,
         float minimumNormalY = 0.0f);
-    FootSupportPoints BuildFootSupportPoints(
+    SamplePoints BuildSamplePoints(
         const Vector3& center,
         const Vector3& axisX,
         const Vector3& axisZ,
@@ -43,7 +43,7 @@ namespace EnvironmentSurfaceQuery
         float sampleRadius,
         int minimumSamples);
     bool FindCylinderTopSurface(const BoundingCylinder& cylinder, float minY, float maxY, SurfaceHit& outHit);
-    bool FindRampFootSupport(
+    bool FindRampSupportBySamples(
         const RampCollider& ramp,
         const Vector3& position,
         float sampleRadius,

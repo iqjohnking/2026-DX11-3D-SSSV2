@@ -43,11 +43,11 @@ public:
     const DirectX::SimpleMath::Vector3& GetCameraPosition() const { return m_CameraPosition; }
     const DirectX::SimpleMath::Matrix& GetViewMatrix() const { return m_Matrices.View; }
     void SetWorldMatrix(const DirectX::SimpleMath::Matrix& world);
-    // 共用バッファへ描画直前に上書きする。物件ごとの GPU バッファは作らない。
+    // 共用バッファへ描画直前に上書きする。オブジェクトごとの GPU バッファは作らない。
     void SetInstanceOverride(const InstanceOverride& instanceOverride);
-    // 同じ Toon Shader で本体と外輪郭を描き分ける。設定は物件から借用する。
+    // 同じ Toon Shader で本体と外輪郭を描き分ける。設定はオブジェクトから借用する。
     void SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline);
-    // 場面の光源・Toon 設定と、物件ごとの顔・透過設定を描画直前に渡す。
+    // 場面の光源・Toon 設定と、オブジェクトごとの顔・透過設定を描画直前に渡す。
     void SetDirectionalLight(const DirectionalLightSettings& light);
     void SetToonParams(const ToonSettings& params);
     const ToonSettings& GetToonParams() const { return m_ToonParams; }

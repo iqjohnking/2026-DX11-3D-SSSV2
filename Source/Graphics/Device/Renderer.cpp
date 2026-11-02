@@ -425,7 +425,7 @@ void Renderer::DrawVertexNormals(UINT vertexCount, bool isSkinned)
     m_Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);
     m_Context->Draw(vertexCount, 0);
 
-    // 次のメッシュ・半透明物件・UI へ線用 Shader や深度設定を残さない。
+    // 次のメッシュ・半透明オブジェクト・UI へ線用 Shader や深度設定を残さない。
     m_Context->VSSetShader(previousVertexShader.Get(), nullptr, 0);
     m_Context->PSSetShader(previousPixelShader.Get(), nullptr, 0);
     m_Context->GSSetShader(previousGeometryShader.Get(), nullptr, 0);
@@ -652,7 +652,7 @@ HRESULT Renderer::BeginFrame()
     m_Context->RSSetViewports(1, &viewport);
     m_Context->ClearRenderTargetView(target, kBackgroundColor);
     m_Context->ClearDepthStencilView(m_DepthTarget.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
-    // 毎フレームの 3D 状態を明示し、前フレームの UI や物件の状態を引き継がない。
+    // 毎フレームの 3D 状態を明示し、前フレームの UI やオブジェクトの状態を引き継がない。
     SetDepthMode(DepthMode::ReadWrite);
     SetBlendMode(BlendMode::Opaque);
     SetCullMode(D3D11_CULL_BACK);

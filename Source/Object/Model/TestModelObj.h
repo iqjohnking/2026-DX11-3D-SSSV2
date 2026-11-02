@@ -10,7 +10,7 @@ class StaticModel;
 
 #include "Object/ObjectBase.h"
 
-// モデルの読み込みと描画を確認する具体的な場面物件。
+// モデルの読み込みと描画を確認する具体的な場面オブジェクト。
 class TestModelObj final : public ObjectBase
 {
 public:
@@ -22,7 +22,7 @@ public:
     void DrawShadow() override;
 private:
     ModelAppearance m_Appearance;
-    // モデルと Shader は共用し、ObjectBase の Transform は物件ごとに保持する。
+    // モデルと Shader は共用し、ObjectBase の Transform はオブジェクトごとに保持する。
     std::shared_ptr<const Shader> m_Shader;
     std::shared_ptr<const StaticModel> m_Model;
 };

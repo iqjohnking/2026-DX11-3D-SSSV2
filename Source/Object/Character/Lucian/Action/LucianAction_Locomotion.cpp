@@ -91,11 +91,11 @@ bool LucianActionController::BeginLocomotionAction(ActionState actionState)
 // 地上で動作が終わった後の表示。前方ダッシュからの Run 接続意図も同じ規則で読む。
 LucianAnimationState LucianActionController::GetGroundAnimation(const Input& input) const
 {
-    const bool isMoving = HasDirection(input.Direction);
+    const bool hasMoveInput = HasDirection(input.Direction);
     const bool isRun = !input.IsWalkRequested && (input.IsRunRequested || m_HasRunIntent ||
         (m_ActionState == ActionState::DashForward && m_CanContinueDashAsRun));
     // 地上で動作が終わった後に表示する通常状態。
-    return (!isMoving) ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
+    return (!hasMoveInput) ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
         input.IsWalkRequested ? Animation::Walk : isRun ? Animation::Run : Animation::Jog;
 }
 
@@ -179,7 +179,7 @@ void LucianActionController::ApplyMovement(
     {
         velocity = UpdateAttackTurnAndVelocity(attackMoveSpeed, deltaTime);
     }
-    else if (!movementInput.IsMovementLocked && movementInput.IsMoving)
+    else if (!movementInput.IsMovementLocked && movementInput.HasMoveInput)
     {
         isRailAlignRequested = true;
         const LucianActionPhaseSettings* groundPhase = groundSpeed.FindPhase(LucianPhase::Main);
@@ -296,7 +296,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     const bool isGroundJumpStarted = movement.HasJumpedThisFrame() && !movement.HasDoubleJumpedThisFrame();
     const Animation currentAnimation = m_Character.m_AnimationController.GetAnimationState();
     const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
-    Animation nextAnimation = (!movementInput.IsMoving) ? idle : movementInput.IsWalkRequested ? Animation::Walk :
+    Animation nextAnimation = (!movementInput.HasMoveInput) ? idle : movementInput.IsWalkRequested ? Animation::Walk :
         movementInput.IsRunRequested ? Animation::Run : Animation::Jog;
     if (movement.HasJumpedThisFrame())
     {
@@ -310,7 +310,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         nextAnimation = Animation::Land;
     }
-    else if (!movementInput.IsMoving && currentAnimation == Animation::Land && !IsPhaseFinished())
+    else if (!movementInput.HasMoveInput && currentAnimation == Animation::Land && !IsPhaseFinished())
     {
         nextAnimation = Animation::Land;
     }
@@ -358,7 +358,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         m_PreviousPhaseSeconds = 0.0f;
     }
     // 動作終了時の切替では今回の移動方向がまだない。回避から引き継いだ走行方向を保持する。
-    if (nextAnimation == Animation::Run && movementInput.IsMoving && movement.IsGrounded() &&
+    if (nextAnimation == Animation::Run && movementInput.HasMoveInput && movement.IsGrounded() &&
         HasDirection(m_PreviousMoveDirection))
     {
         m_PreviousRunDirection = m_PreviousMoveDirection;

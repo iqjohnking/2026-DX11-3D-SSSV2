@@ -11,7 +11,7 @@
 #include "Object/Transform.h"
 #include "Scene/Definition/SceneObjectType.h"
 
-// 物件ごとに保存する外観だけを持つ。外輪郭は種類ごとの共通設定（rendering.json）に置く。
+// オブジェクトごとに保存する外観だけを持つ。外輪郭は種類ごとの共通設定（rendering.json）に置く。
 // 被弾 Flash や GPU 資源は含めない。
 struct SceneObjectAppearanceSettings
 {
@@ -19,7 +19,7 @@ struct SceneObjectAppearanceSettings
     bool operator==(const SceneObjectAppearanceSettings& other) const { return Tint == other.Tint; }
 };
 
-// ステージに作る物件の種類、初期配置、寸法、外観を保持する。
+// ステージに作るオブジェクトの種類、初期配置、寸法、外観を保持する。
 struct SceneObjectDefinition
 {
     std::string Id;
@@ -32,7 +32,7 @@ struct SceneObjectDefinition
     float BottomLength = 1.0f;
     float TopLength = 1.0f;
     float TopPosition = 1.0f;
-    // 省略時は具体物件の調整済み初期値を使う。
+    // 省略時は具体オブジェクトの調整済み初期値を使う。
     std::optional<SceneObjectAppearanceSettings> Appearance;
 };
 
@@ -64,7 +64,7 @@ struct SceneDefinition
     float NearPlane = 0.1f;
     float FarPlane = 1000.0f;
 
-    // Id で物件と Area を検索する。見つからなければ nullptr。
+    // Id でオブジェクトと Area を検索する。見つからなければ nullptr。
     SceneObjectDefinition* FindObject(const std::string& id)
     {
         for (SceneObjectDefinition& object : Objects) if (object.Id == id) return &object;

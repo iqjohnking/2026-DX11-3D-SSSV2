@@ -11,7 +11,7 @@
 
 namespace
 {
-    // 登録済みまたは登録待ちの一覧に、同じ物件があるか。
+    // 登録済みまたは登録待ちの一覧に、同じオブジェクトがあるか。
     bool IsContained(const std::vector<std::shared_ptr<ObjectBase>>& objects, const ObjectBase* target)
     {
         for (const std::shared_ptr<ObjectBase>& entry : objects)
@@ -117,7 +117,7 @@ void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
             }
         return;
     }
-    // 通常の 3D と UI は追加順を維持する。UI は後の物件が上に重なる。
+    // 通常の 3D と UI は追加順を維持する。UI は後のオブジェクトが上に重なる。
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
         if (object->IsActive() && object->GetRenderLayer() == layer)
         {
@@ -134,7 +134,7 @@ void ObjectManager::EndFrame()
 
 void ObjectManager::DrawShadow()
 {
-    // 別の登録表を持たず、現在の世界に登録された物件を毎回走査する。
+    // 別の登録表を持たず、現在の世界に登録されたオブジェクトを毎回走査する。
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
         if (object->IsActive() && object->GetRenderLayer() == RenderLayer::World3D && object->IsShadowCaster())
         {

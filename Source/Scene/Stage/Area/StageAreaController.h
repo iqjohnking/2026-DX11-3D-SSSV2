@@ -11,7 +11,7 @@ struct StageAreaSelection
     const AreaLightingSettings* LightingSettings = nullptr;
 };
 
-// 位置と定義だけから設定を選ぶ。物件、Manager、Scene は参照しない。
+// 位置と定義だけから設定を選ぶ。オブジェクト、Manager、Scene は参照しない。
 class StageAreaController final
 {
 public:

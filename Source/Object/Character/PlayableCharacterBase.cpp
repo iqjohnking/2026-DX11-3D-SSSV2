@@ -65,7 +65,7 @@ Vector3 PlayableCharacterBase::GetLocomotionMoveDirection(const Vector3& inputDi
 {
     if (!m_IsInputEnabled || !IsAlive()) return Vector3::Zero;
 
-    // 方向保持は歩行だけに使い、攻撃・閃避の新しい方向入力は置き換えない。
+    // 方向保持は歩行だけに使い、攻撃・回避の新しい方向入力は置き換えない。
     const Vector3 direction = (m_DirectionHoldRemaining > 0.0f) ? m_HeldMoveDirection : inputDirection;
     return GetMovement().ConstrainAreaDirection(direction);
 }

@@ -159,7 +159,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
 LucianActionController::MovementInput LucianActionController::MakeMovementInput(const Input& input) const
 {
     const Vector3 direction = m_Character.GetLocomotionMoveDirection(input.Direction);
-    const bool isMoving = HasDirection(direction);
+    const bool hasMoveInput = HasDirection(direction);
 
     bool isRunRequested = false;
     if (m_Character.IsInputEnabled() && !input.IsWalkRequested)
@@ -169,7 +169,7 @@ LucianActionController::MovementInput LucianActionController::MakeMovementInput(
 
     const bool isMovementLocked = IsMovementLocked();
 
-    return MovementInput{direction, isMoving, input.IsWalkRequested, isRunRequested, isMovementLocked, m_IsGroundJumpRequested};
+    return MovementInput{direction, hasMoveInput, input.IsWalkRequested, isRunRequested, isMovementLocked, m_IsGroundJumpRequested};
 }
 
 // ===== 外部からの要求 =====
@@ -744,7 +744,7 @@ void LucianActionController::FinishAction()
 {
     EndActionEvents();
     CloseAttackHitbox();
-    // 動作の段階が終わったことを、段階に属する効果へ伝える。
+    // 動作の段階が終わったことを、段階に属するエフェクトへ伝える。
     ++m_PhaseSerial;
     m_ActionState = ActionState::Locomotion;
     m_ActionPhase = ActionPhase::Main;

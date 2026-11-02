@@ -134,7 +134,7 @@ namespace
     }
 }
 
-// 物件・Area・各設定をまとめて、ステージ全体の JSON データを作る。
+// オブジェクト・Area・各設定をまとめて、ステージ全体の JSON データを作る。
 nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& definition)
 {
     Json objects = Json::array();

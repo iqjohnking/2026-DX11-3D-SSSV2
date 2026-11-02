@@ -34,7 +34,7 @@ protected:
     explicit CharacterBase(int maxHealth, Faction faction = Faction::Neutral);
     // 設定ファイルから読んだ最大体力を初期化時に設定し、体力も最大に戻す。
     void ResetMaxHealth(int maxHealth);
-    // 体力が 0 になった時だけ通知する。演出や物件の削除要求は派生側が決める。
+    // 体力が 0 になった時だけ通知する。演出やオブジェクトの削除要求は派生側が決める。
     virtual void OnDeath() = 0;
     virtual void OnBodyPushed() {}
     // 有効な被弾ごとに、体力を減らす前に一度だけ呼ぶ。被弾の反応はこの一つで受ける。

@@ -29,7 +29,7 @@ public:
     bool Initialize(const LucianSwordTrailStyleSet& styles, std::string& error);
     // 刀身の長さのうち、軌跡を引く刀根の位置の割合は強度ごとの設定にある。
     float GetBladeStartRatio(HitStrength strength) const;
-    // 窓が開いている一フレームの採点。窓が開いた直後・強度の変更・瞬移の後は別の一本として始める。
+    // 窓が開いている一フレームのサンプリング。窓が開いた直後・強度の変更・瞬間移動の後は別の一本として始める。
     void AddSample(HitStrength strength, const DirectX::SimpleMath::Vector3& root, const DirectX::SimpleMath::Vector3& tip);
     // 窓が閉じた。記録済みの点は寿命まで残り、次の AddSample は新しい一本になる。
     void EndSegment() { m_IsSegmentOpen = false; }

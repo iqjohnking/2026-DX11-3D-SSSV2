@@ -12,7 +12,7 @@ class PlayableCharacterBase;
 class SceneDefinitionApplier;
 class Texture;
 
-// 遊び中のステージ。物件の所有と毎フレームの世界更新は Game に残す。
+// 遊び中のステージ。オブジェクトの所有と毎フレームの世界更新は Game に残す。
 class GameplayStage final
 {
 public:
@@ -36,7 +36,7 @@ private:
     SceneDefinition m_Definition;
     std::string m_SourcePath = "assets/stage/v2_test.json";
     bool m_IsFileLoadPending = true;
-    // Game が持つ配置の対応表を借りる。ステージ自身は世界物件を所有しない。
+    // Game が持つ配置の対応表を借りる。ステージ自身は世界オブジェクトを所有しない。
     SceneDefinitionApplier* m_DefinitionApplier = nullptr;
     std::weak_ptr<PlayableCharacterBase> m_Player;
     std::shared_ptr<const Texture> m_GroundIndicatorTexture;

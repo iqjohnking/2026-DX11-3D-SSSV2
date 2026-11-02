@@ -59,12 +59,22 @@ namespace
         return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
     }
 
-    // 効果を所有する動作・段階が、現在の番号から外れたか。段階番号 0 は動作全体が所有する。
+    // エフェクトを所有する動作・段階が、現在の番号から外れたか。段階番号 0 は動作全体が所有する。
     bool IsEventEffectExpired(std::uint64_t ownerActionSerial, std::uint64_t ownerPhaseSerial, std::uint64_t currentActionSerial, std::uint64_t currentPhaseSerial)
     {
-        return ownerActionSerial != currentActionSerial || (ownerPhaseSerial != 0 && ownerPhaseSerial != currentPhaseSerial);
+        //return ownerActionSerial != currentActionSerial || (ownerPhaseSerial != 0 && ownerPhaseSerial != currentPhaseSerial);
+        // 動作が変わった場合は期限切れ。
+        if (ownerActionSerial != currentActionSerial)
+        {
+            return true;
+        }
+        // 段階が指定されている場合、段階が変わったら期限切れ。
+        if (ownerPhaseSerial != 0 && (ownerPhaseSerial != currentPhaseSerial))
+        {
+            return true;
+        }
+        return false;
     }
-
 }
 
 // ===== 初期化・設定・フレーム更新 =====
@@ -134,6 +144,8 @@ bool LucianCharacter::Initialize(std::string& error)
     m_FaceSDFTexture = std::move(faceSDF);
     m_HeadNodeIndex = headNode;
     m_LeftHandNodeIndex = leftHandNode;
+
+    // スカートメッシュを探す。インポート後の並び順には依存しない。
     const std::vector<SkinnedMeshData>& meshes = m_Model->GetMeshes();
     const std::vector<SkinnedMeshData>::const_iterator skirt = std::find_if(meshes.begin(), meshes.end(),
         [](const SkinnedMeshData& mesh) { return mesh.Name == kSkirtMeshName; });
@@ -145,6 +157,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_SkirtMeshIndex = static_cast<std::size_t>(skirt - meshes.begin());
     if (!m_SkirtCloth.Initialize(*skirt, m_Model->GetSkeleton(), m_SkirtSettings.Cloth, error)) return false;
 
+    // スカートの衝突判定に使う脚のノード番号を探す。インポート後の並び順には依存しない。
     constexpr std::array<const char*, 6> legNodeNames =
     {
         "UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R"
@@ -306,7 +319,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 3. 入力と動作（動作の処理はすべてここから LucianActionController へ入る） =====
     if (m_AnimationController.IsPreviewing())
     {
-        // F3 の動画プレビュー中は動画だけを再生し、操作は受けない。
+        // F3 のアニメーションプレビュー中はアニメーションだけを再生し、操作は受けない。
         m_AnimationController.Update(realDeltaTime);
     }
     else
@@ -317,15 +330,15 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         m_ActionController.HandleInput(input, gameDeltaTime, realDeltaTime);
         // 動作を中断しない操作（子機の連射切替・Program・ロックオン・自爆の長押し）。
         UpdateIndependentInput(realDeltaTime);
-        // 始めた動作と続いている動作を進める（終了判定・移動・動画の切替・先行混合）。
+        // 始めた動作と続いている動作を進める（終了判定・移動・アニメーションの切替・先行混合）。
         m_ActionController.Update(input, collision, gameDeltaTime);
         // ロックオン中の敵が消えたら解除する。
         UpdateLockOn();
     }
 
     // ===== 4. 動作の後の見た目（移動と姿勢が確定してから行う） =====
-    // イベントが要求した粒子効果を始め、終わった動作・段階の循環効果を止める。
-    // プレビュー開始で動作を取り消した場合も、循環効果をここで止める。
+    // イベントが要求した粒子エフェクトを始め、終わった動作・段階の循環エフェクトを止める。
+    // プレビュー開始で動作を取り消した場合も、循環エフェクトをここで止める。
     UpdateEventEffects();
     // 体の当たり判定を移動後の位置へ合わせる。
     if (Collider* body = FindCollider(m_BodyColliderId))
@@ -755,13 +768,13 @@ void LucianCharacter::UpdateSelfDestructInput(bool isHeld, bool isReleased, floa
 }
 
 // ===== 装備・当たり判定の同期 =====
-// イベントが要求した粒子効果を始め、所有する動作・段階が終わった循環効果を止める。
+// イベントが要求した粒子エフェクトを始め、所有する動作・段階が終わった循環エフェクトを止める。
 void LucianCharacter::UpdateEventEffects()
 {
     using namespace DirectX::SimpleMath;
     const std::uint64_t phaseSerial = m_ActionController.GetPhaseSerial();
     const std::uint64_t actionSerial = m_ActionController.GetActionEventSerial();
-    // 所有する動作・段階が終わった効果を止めて一覧から外す。
+    // 所有する動作・段階が終わったエフェクトを止めて一覧から外す。
     for (std::vector<ActiveEventEffect>::iterator it = m_ActiveEventEffects.begin(); it != m_ActiveEventEffects.end();)
     {
         if (it->Emitter && !IsEventEffectExpired(it->ActionSerial, it->PhaseSerial, actionSerial, phaseSerial))
@@ -783,7 +796,7 @@ void LucianCharacter::UpdateEventEffects()
         {
             continue;
         }
-        // 循環中でない発射元を使う。同名の効果を重ねても、位置と発射を取り合わない。
+        // 循環中でない発射元を使う。同名のエフェクトを重ねても、位置と発射を取り合わない。
         ParticleEmitter* idleEmitter = nullptr;
         for (const std::unique_ptr<ParticleEmitter>& candidate : found->second)
         {

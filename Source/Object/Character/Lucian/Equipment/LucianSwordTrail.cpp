@@ -271,8 +271,8 @@ void LucianSwordTrail::Draw()
     m_Shader->SetGpu();
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     ID3D11Buffer* buffer = m_VertexBuffer.Get();
-    constexpr UINT stride = sizeof(Vertex3D), offset = 0;
-    context->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
+    constexpr UINT kStride = sizeof(Vertex3D), kOffset = 0;
+    context->IASetVertexBuffers(0, 1, &buffer, &kStride, &kOffset);
     for (const DrawRange& range : ranges)
     {
         const LucianSwordTrailSettings& style = m_Styles.Styles[range.StyleIndex];

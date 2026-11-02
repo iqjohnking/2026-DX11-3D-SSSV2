@@ -43,6 +43,7 @@
     <Filter Include="third_party\assimp" />
     <Filter Include="third_party\stb" />
     <Filter Include="third_party\DirectXTex" />
+    <Filter Include="assets\animation_settings" />
     <Filter Include="assets\settings" />
     <Filter Include="assets\stage" />
     <Filter Include="assets\texture\loadingMovie" />
@@ -1701,5 +1702,22 @@
     <ClCompile Include="Source\Scene\Stage\GameplayStage.cpp"><Filter>Source\Scene\Stage</Filter></ClCompile>
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h"><Filter>Source\Scene\Stage\Flow</Filter></ClInclude>
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp"><Filter>Source\Scene\Stage\Flow</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="assets\animation_settings\enemy_robot_animations.json"><Filter>assets\animation_settings</Filter></None>
+    <None Include="assets\animation_settings\lucian_animation_transitions.json"><Filter>assets\animation_settings</Filter></None>
+    <None Include="assets\animation_settings\lucian_animations.json"><Filter>assets\animation_settings</Filter></None>
+    <None Include="assets\settings\bullet_patterns.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\bullet_styles.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\enemy_robot.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\enemy_robot_ranged.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\ground_indicator.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\lucian.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\particles.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\pause_menu.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\rendering.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\sounds.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\sword_trails.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\victory.json"><Filter>assets\settings</Filter></None>
   </ItemGroup>
 </Project>

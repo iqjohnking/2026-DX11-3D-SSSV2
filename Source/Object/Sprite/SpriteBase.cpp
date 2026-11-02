@@ -179,8 +179,8 @@ void SpriteBase::DrawQuad(const Matrix& world)
     m_Texture->SetGpu(ShaderSlots::DiffuseTexture);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     ID3D11Buffer* buffer = m_VertexBuffer.Get();
-    constexpr UINT stride = sizeof(Vertex3D), offset = 0;
-    context->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
+    constexpr UINT kStride = sizeof(Vertex3D), kOffset = 0;
+    context->IASetVertexBuffers(0, 1, &buffer, &kStride, &kOffset);
     // 四頂点を直接描画するため、インデックスバッファは不要。
     context->Draw(4, 0);
 }

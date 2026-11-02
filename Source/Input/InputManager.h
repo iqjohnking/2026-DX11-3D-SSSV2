@@ -72,7 +72,7 @@ public:
     InputManager& operator=(const InputManager&) = delete;
 
     HRESULT Initialize();
-    // Game がフレームの先頭で一度呼ぶ。その後、場面や物件が同じ状態を参照する。
+    // Game がフレームの先頭で一度呼ぶ。その後、場面やオブジェクトが同じ状態を参照する。
     void Update();
     // Application がフォーカス変更や終了確認時に呼び、入力受付を切り替える。
     void SetActive(bool isActive);

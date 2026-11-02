@@ -31,7 +31,9 @@ struct LucianDroneShootingSettings
 struct LucianDroneSettings
 {
     DirectX::SimpleMath::Vector3 Offset{};
+    // 位置と 2D 周回方向の追従の速さ（1/秒）。値が大きいほど速く近づく。
     float FollowSpeed = 0.0f;
+    // 目標方向への旋回の速さ（1/秒）。値が大きいほど速く向きを合わせる。
     float RotationSpeed = 0.0f;
     // モデルの最大辺をこの直径へ拡縮する。
     float DisplayDiameter = 0.0f;

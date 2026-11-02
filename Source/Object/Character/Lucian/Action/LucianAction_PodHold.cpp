@@ -29,7 +29,7 @@ void LucianActionController::ApplyPodHoldMovement(const StageCollisionData& stag
     const LucianActionSettings& settings = m_Character.m_ActionSettings.PodHold;
     const bool isDroneInHand = m_Character.m_Drone.IsInHand();
     Vector3 velocity = Vector3::Zero;
-    if (movementInput.IsMoving)
+    if (movementInput.HasMoveInput)
     {
         Vector3 direction = movementInput.Direction;
         direction.y = 0.0f;

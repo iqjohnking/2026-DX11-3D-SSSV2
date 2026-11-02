@@ -6,7 +6,7 @@
 #include <string_view>
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 
-// Lucian の動作設定・動作状態・動画の唯一の一覧。
+// Lucian の動作設定・動作状態・アニメーションの唯一の一覧。
 // 読み込み・保存・検証・F3・分類はすべてこの表から決める。各所で一覧を書き直さない。
 // 動作を増やすときは、状態の enum と kActionStates に一行ずつ加えれば、漏れた場所はビルドが知らせる。
 namespace LucianActionTable
@@ -92,7 +92,7 @@ namespace LucianActionTable
         {LucianActionState::Dead,           "Dead",           nullptr,                                  false, false, false, false},
     };
 
-    // ===== 動画（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
+    // ===== アニメーション（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
     struct AnimationEntry
     {
         LucianAnimationState Animation;

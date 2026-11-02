@@ -220,7 +220,7 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
             state.PreviousGamepad.rightTrigger >= kTriggerThreshold};
         break;
     }
-    // Shift と RT は同じ Down/Pressed/Released を公開し、行動側で閃避と継続走行を処理する。
+    // Shift と RT は同じ Down/Pressed/Released を公開し、行動側で回避と継続走行を処理する。
     for (const GameplayBinding& binding : kGameplayBindings)
     {
         const ButtonSample keyboard = (binding.Key == VK_SHIFT) ? shift : ReadGameKey(input, isKeyboardCaptured, binding.Key);

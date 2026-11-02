@@ -9,7 +9,7 @@
 
 class Texture;
 
-// モデルを描く物件だけが持つ CPU 外観データ。読み込みや GPU 資源の作成は担当しない。
+// モデルを描くオブジェクトだけが持つ CPU 外観データ。読み込みや GPU 資源の作成は担当しない。
 class ModelAppearance final
 {
 public:

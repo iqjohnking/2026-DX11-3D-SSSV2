@@ -264,7 +264,7 @@ void Game::Update(float realDeltaTime)
         m_SceneManager->ChangeToNextScene();
     }
 
-    // 編集操作は物件の走査前に反映する。遊びの位置は編集稿へ書き戻さない。
+    // 編集操作はオブジェクトの走査前に反映する。遊びの位置は編集稿へ書き戻さない。
     if (!isLoading && isGameplayActive)
     {
         m_SceneEditor.Update(*this);
@@ -278,7 +278,7 @@ void Game::Update(float realDeltaTime)
     {
         // 同じフレーム内の全ゲーム更新に同じ倍率を使う。実時間は UI とカメラへ渡す。
         const float gameDeltaTime = realDeltaTime * m_TimeScale;
-        // 更新を始める前に、追加待ちの物件を世界へ反映する。
+        // 更新を始める前に、追加待ちのオブジェクトを世界へ反映する。
         m_ObjectManager->ApplyPendingObjects();
 
 #if defined(_DEBUG)
@@ -308,10 +308,10 @@ void Game::Update(float realDeltaTime)
 
         if (!scene || scene->IsGameplayActive())
         {
-            // 全物件を更新してから衝突を通知し、最後に削除待ちの物件を解放する。
+            // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
             m_CollisionSystem->BeginFrame();
             m_ObjectManager->Update(gameDeltaTime, realDeltaTime);
-            // 弾も移動区間を提出してから、全物件の接触をまとめて判定する。
+            // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
             m_BulletManager->Update(gameDeltaTime);
             m_CollisionSystem->Update();
             m_ObjectManager->EndFrame();
@@ -326,7 +326,7 @@ void Game::Update(float realDeltaTime)
             m_ParticleManager->Update(realDeltaTime);
         }
 
-        // 移動後の物件を追従するため、カメラの位置更新は後に行う。
+        // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
     }
     else if (m_PauseMenu && m_PauseMenu->IsPhotoMode())
@@ -379,7 +379,7 @@ HRESULT Game::Draw()
         m_ShadowMapPass.Render(*m_Renderer, camera, scene->GetDirectionalLight(), objects);
         m_ShadowMapPass.BindForLighting(*m_Renderer);
 
-        // 場面のカメラと光源を設定し、不透明な 3D 物件を描く。
+        // 場面のカメラと光源を設定し、不透明な 3D オブジェクトを描く。
         m_Renderer->SetCamera(camera);
         m_Renderer->SetDirectionalLight(scene->GetDirectionalLight());
         m_Renderer->SetToonParams(scene->GetToonSettings());
@@ -435,7 +435,7 @@ HRESULT Game::Draw()
             }
         }
 
-        // 描画中の削除要求を、物件の走査が終わってから反映する。
+        // 描画中の削除要求を、オブジェクトの走査が終わってから反映する。
         objects.EndFrame();
     }
 
@@ -515,7 +515,7 @@ void Game::Shutdown()
 #endif
     m_InputManager->Shutdown();
     m_InputActions->Shutdown();
-    // 世界の物件を解放した後、GPU が有効な間に共有リソースを解放する。
+    // 世界のオブジェクトを解放した後、GPU が有効な間に共有リソースを解放する。
     // 弾は命中特效の発射元を持つため、粒子より先に解放する。
     m_BulletManager->Shutdown();
     m_ParticleManager->Shutdown();
@@ -542,7 +542,7 @@ void Game::ClearWorld()
     SavePreferencesIfDirty();
     m_CameraManager->EndPhotoMode();
     m_SoundManager->SetBgmDucking(1.0f);
-    // 借用対象と接触履歴を先に解除し、正式物件と追加待ち物件の保持を解放する。
+    // 借用対象と接触履歴を先に解除し、正式オブジェクトと追加待ちオブジェクトの保持を解放する。
     if (const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer())
     {
         player->SetGameplayCamera(nullptr);

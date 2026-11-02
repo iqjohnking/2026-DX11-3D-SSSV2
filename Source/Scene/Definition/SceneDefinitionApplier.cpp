@@ -28,7 +28,7 @@
 
 namespace
 {
-    // 配置の外観設定を適用するため、対応する物件の外観を取得する。
+    // 配置の外観設定を適用するため、対応するオブジェクトの外観を取得する。
     ModelAppearance* Appearance(ObjectBase& object)
     {
         if (GoalObject* goal = dynamic_cast<GoalObject*>(&object))
@@ -58,7 +58,7 @@ namespace
         }
     }
 
-    // 物件本体と、Lucian が持つ剣・ドローンへ class ごとの外輪郭を設定する。
+    // オブジェクト本体と、Lucian が持つ剣・ドローンへ class ごとの外輪郭を設定する。
     void ApplyOutline(ObjectBase& object, SceneObjectType type, const ObjectOutlineSettings& outlines)
     {
         if (ModelAppearance* appearance = Appearance(object))
@@ -144,7 +144,7 @@ void SceneDefinitionApplier::Clear()
 #endif
 }
 
-// 物件の種類に応じて生成・初期化し、配置された外観と有効状態を設定する。
+// オブジェクトの種類に応じて生成・初期化し、配置された外観と有効状態を設定する。
 bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinition& definition, std::string& error)
 {
     ObjectManager& objects = game.GetObjectManager();
@@ -310,7 +310,7 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
     }
     // 複数操作が重なっても、成功した変更だけを配置に残す。
     SceneDefinition accepted = m_Definition;
-    // 幾何の再作成が失敗した場合、対象物件の以前のモデルは各 setter が保持する。
+    // 幾何の再作成が失敗した場合、対象オブジェクトの以前のモデルは各 setter が保持する。
     for (const SceneObjectDefinition& next : definition.Objects)
     {
         const SceneObjectDefinition* previous = m_Definition.FindObject(next.Id);

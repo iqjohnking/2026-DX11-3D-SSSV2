@@ -10,7 +10,7 @@ using namespace DirectX::SimpleMath;
 namespace
 {
     constexpr float kEpsilon = 1.0e-6f;
-    constexpr float kMaxKneePoleAngle = 35.0f * DirectX::XM_PI / 180.0f;
+    constexpr float kMaxKneePoleAngle = DirectX::XMConvertToRadians(35.0f);
 
     Vector3 NormalizeOr(const Vector3& value, const Vector3& fallback)
     {

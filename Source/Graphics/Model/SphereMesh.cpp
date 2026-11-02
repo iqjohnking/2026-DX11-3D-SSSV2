@@ -1,7 +1,6 @@
 ﻿#include "Graphics/Model/SphereMesh.h"
 
 #include <cmath>
-#include <numbers>
 
 using namespace DirectX::SimpleMath;
 
@@ -12,16 +11,15 @@ bool SphereMesh::Create(float radius, unsigned int slices, unsigned int stacks)
     {
         return false;
     }
-    constexpr float pi = std::numbers::pi_v<float>;
     for (unsigned int stack = 0; stack <= stacks; ++stack)
     {
         const float v = static_cast<float>(stack) / static_cast<float>(stacks);
-        const float y = std::cos(v * pi);
-        const float ring = std::sin(v * pi);
+        const float y = std::cos(v * DirectX::XM_PI);
+        const float ring = std::sin(v * DirectX::XM_PI);
         for (unsigned int slice = 0; slice <= slices; ++slice)
         {
             const float u = static_cast<float>(slice) / static_cast<float>(slices);
-            const float theta = u * 2.0f * pi;
+            const float theta = u * DirectX::XM_2PI;
             Vertex3D vertex{};
             vertex.Normal = Vector3(ring * std::cos(theta), y, ring * std::sin(theta));
             vertex.Normal.Normalize();

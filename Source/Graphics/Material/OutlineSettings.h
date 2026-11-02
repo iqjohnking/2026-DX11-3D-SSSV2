@@ -2,7 +2,7 @@
 
 #include <SimpleMath.h>
 
-// 物件の外輪郭の設定。距離と押し出し量はワールド単位。
+// オブジェクトの外輪郭の設定。距離と押し出し量はワールド単位。
 // 調整値は assets/settings/rendering.json の outline に置き、ここは外輪郭なしの中性値だけを持つ。
 struct OutlineSettings
 {

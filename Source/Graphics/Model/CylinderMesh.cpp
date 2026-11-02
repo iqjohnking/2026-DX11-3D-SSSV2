@@ -1,7 +1,6 @@
 ﻿#include "Graphics/Model/CylinderMesh.h"
 
 #include <cmath>
-#include <numbers>
 
 using namespace DirectX::SimpleMath;
 
@@ -12,7 +11,6 @@ bool CylinderMesh::Create(float radius, float height, unsigned int segments)
     {
         return false;
     }
-    constexpr float twoPi = 2.0f * std::numbers::pi_v<float>;
     const float divisionCount = static_cast<float>(segments);
     const float y = height * 0.5f;
     const auto capUv = [&](const Vector3& point)
@@ -21,8 +19,8 @@ bool CylinderMesh::Create(float radius, float height, unsigned int segments)
     };
     for (unsigned int i = 0; i < segments; ++i)
     {
-        const float a = twoPi * static_cast<float>(i) / divisionCount;
-        const float b = twoPi * static_cast<float>(i + 1) / divisionCount;
+        const float a = DirectX::XM_2PI * static_cast<float>(i) / divisionCount;
+        const float b = DirectX::XM_2PI * static_cast<float>(i + 1) / divisionCount;
         const Vector3 bottomA(radius * std::cos(a), -y, radius * std::sin(a));
         const Vector3 bottomB(radius * std::cos(b), -y, radius * std::sin(b));
         const Vector3 topA(bottomA.x, y, bottomA.z), topB(bottomB.x, y, bottomB.z);

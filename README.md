@@ -100,7 +100,7 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 | `config/debug.json`（執行檔旁） | Debug 的效能顯示與 ImGui 視窗配置 | `DebugManager`（僅 Debug） |
 
 格式：
-- 最上層放 `formatVersion`，版本依資料檔格式而定；例如目前 `lucian.json` 為 5、`lucian_animations.json` 為 2。鍵名使用 camelCase。
+- 最上層放 `formatVersion`，版本依資料檔格式而定；例如目前 `lucian.json` 為 6、`lucian_animations.json` 為 2。鍵名使用 camelCase。
 - 多個項目共用相同值時，`actionDefaults`／`defaults`／`layerDefaults` 必須列出全部鍵，各項目只寫差異。例如 Lucian 的 `actions.Walk` 只寫 `startSpeed` 等與 `actionDefaults` 不同的值；`attack` 也可以只寫要改的鍵。
 - 列舉以字串表示，例如 `"strength": "Heavy"`、`"velocityDistribution": "Sphere"`；向量與顏色以陣列表示。
 - Lucian 動作事件放在 `assets/settings/lucian.json` 的各動作 `events`，以事件名稱、階段與時點定義；可使用例如 `atClipRatio` 的播放進度位置。實際欄位與時點以資料檔及讀取驗證為準。

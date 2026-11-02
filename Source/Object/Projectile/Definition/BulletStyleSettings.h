@@ -38,6 +38,6 @@ struct BulletStyleSettings
     DirectX::SimpleMath::Vector3 HighlightDirection{0.0f, 0.0f, 1.0f};
     // 擬似光源の陰影を中心色と模様へ掛ける割合。0 で陰影なし、1 で裏側が真っ暗。
     float Shading = 0.0f;
-    // キャラクターや地形に当たったときの粒子。assets/settings/particles.json の効果名で、空なら出さない。
+    // キャラクターや地形に当たったときの粒子。assets/settings/particles.json のエフェクト名で、空なら出さない。
     std::string HitEffect;
 };

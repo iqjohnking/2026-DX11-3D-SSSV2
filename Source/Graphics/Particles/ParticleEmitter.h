@@ -18,7 +18,7 @@ public:
     void Shutdown();
     void Emit();
     void EmitAt(const DirectX::SimpleMath::Vector3& position);
-    // 開始時の発射を行い、循環効果なら Stop まで連続発射を続ける。
+    // 開始時の発射を行い、循環エフェクトなら Stop まで連続発射を続ける。
     void Play(const DirectX::SimpleMath::Vector3& position);
     // 連続発射だけを止める。発射済みの粒子は寿命まで残る。
     void Stop() { SetEmissionEnabled(false); }
