@@ -93,7 +93,7 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 | `assets/settings/enemy_robot.json` | 最大體力、重力、判定圓柱、受擊閃爍、各動作的偵測距離與速度 | `EnemyRobotDataLoader::LoadCharacter` |
 | `assets/animation_settings/enemy_robot_animations.json` | 7 個動畫狀態的素材、播放與事件位置 | `EnemyRobotDataLoader::LoadAnimations` |
 | `assets/settings/particles.json` | 粒子層（貼圖、atlas、速度、壽命、顏色等）與由層組成的命名效果 | `ParticleEffectPresets::Load` |
-| `assets/settings/ground_indicator.json` | 著地點表示的大小、顏色、淡入淡出與二段跳圓圈 | `PlayerGroundIndicator` |
+| `assets/settings/ground_indicator.json` | 著地點表示的貼圖、大小、顏色、淡入淡出與二段跳圓圈 | `PlayerGroundIndicator` |
 | `assets/settings/sword_trails.json` | 劍攻擊的軌跡（Ribbon）：依攻擊強度 Light／Medium／Heavy 的貼圖、混合、顏色、壽命、補點與斷開距離；在 `HitboxOn`～`HitboxOff` 期間記錄刀身兩點 | `LucianSwordTrailLoader` |
 | `assets/settings/scene_flow.json`、`assets/settings/victory.json` | Title／Result／Loading 素材與勝利演出設定 | `SceneFlowLoader`、`VictorySettingsLoader` |
 | `assets/settings/pause_menu.json`、`config/player_preferences.json` | 暫停選單版面與本機玩家偏好 | `PauseMenuDataLoader`、`PlayerPreferences` |
@@ -592,7 +592,7 @@ Update（LucianActionController.cpp）
 
 在空中按住跳躍鍵超過 `freeTransitions` 裡 PodHold 規則的 `holdSeconds`（預設 0.25 秒），就會播放 `DX11_Lucian_SF_Air_Flote_Anim.fbx`（動畫狀態 `AirFloat`），無人機以 `drone.grabSpeed` 直線飛向左手（`Hand.L`）每幀的實際位置。距離小於 `drone.grabDistance` 時就固定在左手上（位置再加上 `drone.handOffset`），之後才開始滑翔：下降速度上限為 phase 的 `fallSpeed`（上升中仍受重力影響），水平方向依搖桿以 `maxSpeed` 移動，並以 `turnDegreesPerSecond` 轉向；接到手之前，則和一般空中一樣下落。
 
-按住的時間只在空中的一般狀態下累計：放開跳躍鍵、落地、或開始抓取時歸零，所以放手後必須重新按住達到門檻才能再抓，次數不限。放開跳躍鍵或落地時放手；受擊沿用一般規則，Light 只扣血、繼續滑翔，Medium／Heavy 擊退並放手。抓住時無人機照常射擊；出空中攻擊或空中重攻擊時會放手，直接開始該攻擊。二段跳不受影響：在空中按一下跳躍鍵就是二段跳，之後繼續按住才會累計。放手後，無人機以原本的 `followSpeed` 回到定位。
+按住的時間只在空中的一般狀態下累計：放開跳躍鍵、落地、或開始抓取時歸零，所以放手後必須重新按住達到門檻才能再抓，次數不限。放開跳躍鍵或落地時放手；受擊沿用一般規則，Light 只扣血、繼續滑翔，Medium／Heavy 擊退並放手。抓住時無人機照常射擊；出空中攻擊或空中重攻擊時會放手，直接開始該攻擊。二段跳不受影響：在空中按一下跳躍鍵就是二段跳，之後繼續按住才會累計。放手後，無人機以原本的 `followRatePerSecond` 回到定位。
 
 實作：動作狀態為 `PodHold`（抓取、持有、放手都在這一個狀態內），移動在 `LucianAction_PodHold.cpp`，追手與貼手在 `LucianDrone::UpdateGrab()`，左手位置由 `LucianCharacter::UpdateWeapons()` 傳入。`drone` 的三個值只能在 JSON 調整（F3 目前沒有無人機設定面板），其餘可在 F3 選 PodHold 調整。
 

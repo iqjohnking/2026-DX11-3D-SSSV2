@@ -21,7 +21,7 @@
 namespace
 {
     using State = LucianAnimationState;
-    // 状態名はアニメーションの表（LucianActionTable::kAnimations）から引く。
+    // 状態名はAnimationの表（LucianActionTable::kAnimations）から引く。
     using LucianActionTable::kAnimations;
     // 3 で時刻の鍵名を単位つき（exitClipRatio／targetStartClipRatio）にした。
     constexpr int kFormatVersion = 3;
@@ -126,7 +126,7 @@ bool LucianAnimationTransitions::SetDefaults(const AnimationTransitionSettings& 
     if (!IsValid(settings)) return false;
 
     m_Defaults = settings;
-    // 既定の目標開始位置は動作側の再生範囲に従うため保持しない。
+    // 既定の目標開始位置はAction側の再生範囲に従うため保持しない。
     m_Defaults.TargetStartClipRatio = 0.0f;
     return true;
 }

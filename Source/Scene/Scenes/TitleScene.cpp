@@ -12,8 +12,7 @@ bool TitleScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !InitializeBackground(game.GetSceneFlowData().TitleTexture, error)) return false;
 
-    const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
-    if (!sounds || !sounds->Play(game.GetSceneFlowData().BackgroundMusic))
+    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance(); !sounds || !sounds->Play(game.GetSceneFlowData().BackgroundMusic))
     {
         error = "Title background music could not be started.";
         return false;

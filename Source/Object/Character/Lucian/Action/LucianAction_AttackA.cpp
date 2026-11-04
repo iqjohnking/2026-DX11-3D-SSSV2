@@ -18,7 +18,7 @@ bool LucianActionController::BeginAttackA()
 }
 
 // A の揮刀と収刀。開始条件・B への連段・取消・回転派生は lucian.json の AttackA.transitions が決める。
-// 揮刀: 段階の終わりで収刀段階へ進む（押し続けの回転派生は、規則が先に試す）。
+// 揮刀: Phaseの終わりで収刀Phaseへ進む（押し続けの回転派生は、規則が先に試す）。
 // 収刀: 通常移動は収刀の末尾（moveCancelTailSeconds）から許可する。
 void LucianActionController::UpdateAttackA(const Input& input)
 {
@@ -38,7 +38,7 @@ void LucianActionController::UpdateAttackA(const Input& input)
     }
 }
 
-// 揮刀後の収刀アニメーションを予告する。
+// 揮刀後の収刀Animationを予告する。
 void LucianActionController::SelectAttackARecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget)
 {
     if (IsInRecovery()) return;

@@ -112,9 +112,9 @@ void DroneProjectile::Update(float deltaTime)
         if (target)
         {
             target->TakeHit({event.OwnCollider.Attack, velocity});
-            if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance(); !sounds || !sounds->Play("DroneHit"))
+            if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
             {
-                OutputDebugStringA("Sound playback failed: DroneHit.\n");
+                sounds->Play("DroneHit");
             }
         }
         GetTransform().SetPosition(event.OwnCollider.sphere.Center);

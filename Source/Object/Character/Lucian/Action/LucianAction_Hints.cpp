@@ -10,7 +10,7 @@ namespace
 {
     using ActionState = LucianActionController::ActionState;
 
-    // 規則の移り先を、画面に出す操作提示へ対応させる。提示しない動作は nullopt。
+    // 規則の移り先を、画面に出す操作提示へ対応させる。提示しないActionは nullopt。
     // 地上の跳躍は、空中では着地までの先行入力になるだけなので提示しない。
     std::optional<ActionHintId> GetHintId(ActionState targetAction, bool isGrounded)
     {
@@ -73,7 +73,7 @@ void LucianActionController::GetActionHints(const Input& input, std::vector<Acti
         }
     }
 
-    // 別の動作が予約済みなら、自然終了からの Run 接続は案内しない。
+    // 別のActionが予約済みなら、自然終了からの Run 接続は案内しない。
     if (!m_BufferedAction && CanContinueDashAsRun(input))
     {
         outHints.push_back({ActionHintId::ContinueRun, InputAction::Move, true});

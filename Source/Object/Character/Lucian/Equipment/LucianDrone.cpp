@@ -240,9 +240,9 @@ void LucianDrone::Fire(ObjectManager& objects)
         shooting.ProjectileRadius, shooting.Attack);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
-    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance(); !sounds || !sounds->Play("DroneFire"))
+    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        OutputDebugStringA("Sound playback failed: DroneFire.\n");
+        sounds->Play("DroneFire");
     }
 }
 

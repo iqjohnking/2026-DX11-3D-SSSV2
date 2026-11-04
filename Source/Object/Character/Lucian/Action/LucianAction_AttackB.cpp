@@ -17,7 +17,7 @@ bool LucianActionController::BeginAttackB(const DirectX::SimpleMath::Vector3& di
 }
 
 // B の揮刀と収刀。開始条件・C への連段・取消・回転派生は lucian.json の AttackB.transitions が決める。
-// 揮刀: 段階の終わりで収刀段階へ進む（押し続けの回転派生は、規則が先に試す）。
+// 揮刀: Phaseの終わりで収刀Phaseへ進む（押し続けの回転派生は、規則が先に試す）。
 // 収刀: 通常移動は収刀の末尾（moveCancelTailSeconds）から許可する。
 void LucianActionController::UpdateAttackB(const Input& input)
 {
@@ -37,7 +37,7 @@ void LucianActionController::UpdateAttackB(const Input& input)
     }
 }
 
-// 揮刀後の収刀アニメーションを予告する。
+// 揮刀後の収刀Animationを予告する。
 void LucianActionController::SelectAttackBRecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget)
 {
     if (IsInRecovery()) return;

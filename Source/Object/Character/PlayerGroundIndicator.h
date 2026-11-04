@@ -9,6 +9,8 @@ class CollisionSystem;
 // 着地点表示の見た目と表示条件。距離はワールド単位。調整値は assets/settings/ground_indicator.json に置く。
 struct PlayerGroundIndicatorSettings
 {
+    // 魔法陣の貼図。素材ルートからの相対パス。
+    std::string TexturePath;
     float Diameter = 0.0f;
     // 地面から浮かせる距離。
     float SurfaceOffset = 0.0f;

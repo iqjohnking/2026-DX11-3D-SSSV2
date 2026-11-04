@@ -6,23 +6,23 @@
 #include <string_view>
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 
-// Lucian の動作設定・動作状態・アニメーションの唯一の一覧。
+// Lucian のAction設定・Action状態・Animationの唯一の一覧。
 // 読み込み・保存・検証・F3・分類はすべてこの表から決める。各所で一覧を書き直さない。
-// 動作を増やすときは、状態の enum と kActionStates に一行ずつ加えれば、漏れた場所はビルドが知らせる。
+// Actionを増やすときは、状態の enum と kActionStates に一行ずつ加えれば、漏れた場所はビルドが知らせる。
 namespace LucianActionTable
 {
     using SettingsMember = LucianActionSettings LucianActionSettingsSet::*;
     using AnimationMember = LucianAnimationDefinition LucianAnimationDefinitionSet::*;
 
-    // ===== 動作設定（assets/settings/lucian.json の actions） =====
+    // ===== Action設定（assets/settings/lucian.json の actions） =====
     // 状態と一対一ではない。Walk／Jog／Run は Locomotion の歩法、AirIdle／Land は空中・着地の通常状態の設定。
     struct ActionSettingsEntry
     {
         // JSON の鍵名と F3 の表示名。
         const char* Name;
         SettingsMember Settings;
-        // アニメーションごとの Playback を、この動作の段階から探すか。二段ジャンプは JumpStart の素材を再利用するため対象外。
-        // 同じ素材を使う動作が複数あるときは、この表で先にある動作の設定を使う。
+        // Animationごとの Playback を、このActionのPhaseから探すか。二段ジャンプは JumpStart の素材を再利用するため対象外。
+        // 同じ素材を使うActionが複数あるときは、この表で先にあるActionの設定を使う。
         bool IsAnimationPlaybackSource;
     };
 
@@ -50,17 +50,17 @@ namespace LucianActionTable
         {"PodHold", &LucianActionSettingsSet::PodHold, true},
     };
 
-    // ===== 動作状態（LucianActionState と同じ順で、全ての値を一行ずつ） =====
+    // ===== Action状態（LucianActionState と同じ順で、全ての値を一行ずつ） =====
     struct ActionStateEntry
     {
         LucianActionState ActionState;
         // 接続規則の移り先（JSON の target）として書く名前。
         const char* Name;
-        // 状態が使う動作設定。汎用設定を持たない状態は nullptr。
+        // 状態が使うAction設定。汎用設定を持たない状態は nullptr。
         SettingsMember Settings;
         // 自身で終わりを決める。通常移動の状態選択に上書きされない。
         bool IsExclusive;
-        // 空中で進み、離地しても終わらない（段階や終了は接地で決める）。
+        // 空中で進み、離地しても終わらない（Phaseや終了は接地で決める）。
         bool IsAirAction;
         // 揮刀して攻撃判定を開く。
         bool IsAttack;
@@ -70,7 +70,7 @@ namespace LucianActionTable
 
     inline constexpr ActionStateEntry kActionStates[] =
     {
-        // 状態                               名前                          動作設定                                    排他    空中    攻撃    目標
+        // 状態                               名前                          Action設定                                    排他    空中    攻撃    目標
         {LucianActionState::Locomotion,     "Locomotion",     &LucianActionSettingsSet::Idle,           false, false, false, false},
         {LucianActionState::CombatIdle,     "CombatIdle",     &LucianActionSettingsSet::CombatIdle,     false, false, false, false},
         {LucianActionState::RunTurn180,     "RunTurn180",     &LucianActionSettingsSet::RunTurn180,     true,  false, false, true},
@@ -92,7 +92,7 @@ namespace LucianActionTable
         {LucianActionState::Dead,           "Dead",           nullptr,                                  false, false, false, false},
     };
 
-    // ===== アニメーション（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
+    // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
     struct AnimationEntry
     {
         LucianAnimationState Animation;

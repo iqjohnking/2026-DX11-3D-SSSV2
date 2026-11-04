@@ -104,7 +104,7 @@ bool LucianActionWindowSettings::IsValid(const std::vector<LucianActionPhaseSett
         isFound = true;
         if (phase.End != LucianPhaseEnd::Animation && phase.End != LucianPhaseEnd::Time)
         {
-            // 終了時刻が未定の段階は、段階全体の許可だけを指定できる。
+            // 終了時刻が未定のPhaseは、Phase全体の許可だけを指定できる。
             if (!Phase || StartRatio != 0.0f || EndRatio != 1.0f) return false;
         }
     }
@@ -113,7 +113,7 @@ bool LucianActionWindowSettings::IsValid(const std::vector<LucianActionPhaseSett
 
 bool LucianTransitionRule::IsValid(const std::vector<LucianActionPhaseSettings>* phases) const
 {
-    // 移り先は、総表で移り先にできる動作だけ（通常状態・未実装は不可）。
+    // 移り先は、総表で移り先にできるActionだけ（通常状態・未実装は不可）。
     if (Target >= LucianActionState::Count || !LucianActionTable::GetActionStateEntry(Target).IsTransitionTarget) return false;
 
     if (Input < LucianTransitionInput::LightAttackPressed || Input > LucianTransitionInput::Move) return false;
@@ -124,15 +124,17 @@ bool LucianTransitionRule::IsValid(const std::vector<LucianActionPhaseSettings>*
         Input == LucianTransitionInput::JumpPressed || Input == LucianTransitionInput::DashPressed;
     const bool isHeld = Input == LucianTransitionInput::LightAttackHeld || Input == LucianTransitionInput::JumpHeld;
     // 先行入力は押した瞬間の入力だけ、押下秒数は押し続けの入力だけが意味を持つ。
-    if ((BufferSeconds > 0.0f && !isPressed) || (HoldSeconds > 0.0f && !isHeld)) return false;
+    if (BufferSeconds > 0.0f && !isPressed) return false;
 
-    // 通常状態の規則は動作の時計を持たないため、時間の範囲を書かない。
+    if (HoldSeconds > 0.0f && !isHeld) return false;
+
+    // 通常状態の規則はActionの時計を持たないため、時間の範囲を書かない。
     return phases ? Window.IsValid(*phases) : Window.IsWholeAction();
 }
 
 namespace
 {
-    // 設定を使う状態が排他動作か。接続規則を持てるのは排他動作の設定だけ。
+    // 設定を使う状態が排他Actionか。接続規則を持てるのは排他Actionの設定だけ。
     bool IsExclusiveActionSettings(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
     {
         for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
@@ -192,7 +194,7 @@ bool LucianActionSettingsSet::IsValid() const
             !MathUtil::IsNonNegative(actionSettings.TimeoutSeconds) || !MathUtil::IsNonNegative(actionSettings.DirectionMemorySeconds) ||
             !std::isfinite(actionSettings.DirectionDot) || actionSettings.DirectionDot < -1.0f || actionSettings.DirectionDot > 1.0f ||
             !MathUtil::IsNonNegative(actionSettings.TurnSeconds) || !MathUtil::IsNonNegative(actionSettings.JumpVelocity)) return false;
-        // 今ある動作だけを表現する。未実装の段階構成を読み込んで無視しない。
+        // 今あるActionだけを表現する。未実装のPhase構成を読み込んで無視しない。
         if (&actionSettings == &AttackA || &actionSettings == &AttackB)
         {
             if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Main, LucianPhase::Recovery})) return false;
@@ -211,12 +213,12 @@ bool LucianActionSettingsSet::IsValid() const
             if (!phase.IsValid()) return false;
         for (const LucianActionEventDefinition& event : actionSettings.Events)
             if (!event.IsValid(actionSettings.Phases)) return false;
-        // 規則は排他動作だけが持つ。通常状態の動作は FreeTransitions を使う。
+        // 規則は排他Actionだけが持つ。通常状態のActionは FreeTransitions を使う。
         if (!actionSettings.Transitions.empty() && !IsExclusiveActionSettings(*this, actionSettings)) return false;
 
         for (const LucianTransitionRule& rule : actionSettings.Transitions)
             if (!rule.IsValid(&actionSettings.Phases)) return false;
-        // 溜め段階は Hold 段階を持つ動作だけ。押した秒数の昇順に並べる。
+        // 溜め段階は Hold Phaseを持つActionだけ。押した秒数の昇順に並べる。
         float previousChargeSeconds = 0.0f;
         for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
         {
@@ -241,10 +243,10 @@ bool LucianActionSettingsSet::IsValid() const
     if (DashForward.Phases[0].End != End::Time || DashBackward.Phases[0].End != End::Time ||
         AirHeavyAttack.Phases[0].End != End::Time || AirHeavyAttack.Phases[1].End != End::TimeAndStop ||
         AirHeavyAttack.Phases[2].End != End::Grounded || AirHeavyAttack.Phases[3].End != End::Time) return false;
-    // 空中攻撃と回転派生は一段だけで、時間で終わる。回転は段階の長さに配分するため、長さが必要。
+    // 空中攻撃と回転派生は一段だけで、時間で終わる。回転はPhaseの長さに配分するため、長さが必要。
     for (const LucianActionSettings* actionSettings : {&AirAttack, &SpinAttack})
         if (actionSettings->Phases.size() != 1 || actionSettings->Phases[0].End != End::Time || actionSettings->Phases[0].DurationSeconds <= 0.0f) return false;
-    // 子機を掴む動作は跳躍を放すまで続く一段だけ。手に届いた後の下降速度が必要。
+    // 子機を掴むActionは跳躍を放すまで続く一段だけ。手に届いた後の下降速度が必要。
     if (PodHold.Phases.size() != 1 || PodHold.Phases[0].End != End::Input || PodHold.Phases[0].FallSpeed <= 0.0f) return false;
 
     // 重攻撃は同じ素材の溜め（放すまで停止位置で待つ）から振りへ続く。振りは停止位置から始める。

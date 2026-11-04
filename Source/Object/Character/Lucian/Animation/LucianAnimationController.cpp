@@ -217,7 +217,7 @@ void LucianAnimationController::CorrectPose(Animator& animator, State state)
     {
         const Matrix root = animator.GetNodeModelMatrix(m_RootMotionNodeIndex);
         const Vector3 position = root.Translation();
-        // Actor に渡した水平移動と旋回を Hips から除き、局所アニメーションを保つ。
+        // Actor に渡した水平移動と旋回を Hips から除き、局所Animationを保つ。
         Matrix correctedRoot = root * Matrix::CreateRotationY(-m_RootYaw);
         correctedRoot.Translation({m_RootMotionAnchor.x, position.y, m_RootMotionAnchor.z});
         animator.ModifyLocalPose([&](const Skeleton& skeleton, std::vector<Matrix>& pose)
@@ -371,7 +371,7 @@ void LucianAnimationController::CancelEarlyTransition()
 
     const AnimationTransitionSettings settings = GetTransitionSettings(m_AnimationState, m_DisplayAnimationState);
     m_TransitionSource = m_DisplayAnimationState;
-    // 現在の表示姿勢から、正式動作の再生位置へ戻す。
+    // 現在の表示姿勢から、正式Actionの再生位置へ戻す。
     constexpr bool kIsSourcePoseFrozen = true;
     m_DisplayAnimator->BlendTo(
         GetClip(m_AnimationState),
@@ -413,7 +413,7 @@ AnimationTransitionSettings LucianAnimationController::GetTransitionSettings(Sta
     {
         return *settings;
     }
-    // 個別の遷移設定がなければ遷移の既定値を使い、開始位置だけは動作の再生方法に従う。
+    // 個別の遷移設定がなければ遷移の既定値を使い、開始位置だけはActionの再生方法に従う。
     AnimationTransitionSettings settings = m_Transitions.GetDefaults();
     if (const LucianPlaybackSettings* playback = FindAppliedPlayback(toAnimation))
     {
@@ -422,7 +422,7 @@ AnimationTransitionSettings LucianAnimationController::GetTransitionSettings(Sta
     return settings;
 }
 
-// 正式な遷移は待たずに始める。開始の時機は動作側が決める。
+// 正式な遷移は待たずに始める。開始の時機はAction側が決める。
 bool LucianAnimationController::RequestTransition(State state, const AnimationTransitionSettings& settings)
 {
     if (!HasAnimationClip(state) || !LucianAnimationTransitions::IsValid(settings)) return false;
@@ -614,7 +614,7 @@ float LucianAnimationController::GetFullClipSeconds(State state) const
         ? static_cast<float>(clip->Duration / (clip->TicksPerSecond * speed)) : 0.0f;
 }
 
-// クリップを読んだ後にしか分からない長さを検証する。段階時計と同じ計算を使う。
+// クリップを読んだ後にしか分からない長さを検証する。Phase時計と同じ計算を使う。
 bool LucianAnimationController::ValidateActionEvents(const LucianActionSettingsSet& actionSettingsSet, std::string& error) const
 {
     for (const LucianActionSettings& actionSettings : actionSettingsSet.GetAllActionSettings())
@@ -676,7 +676,7 @@ bool LucianAnimationController::PlayVictory(const std::string& name, float blend
     m_IsPreviewing = false;
 #endif
     m_PlayingVictorySpeed = speed;
-    // 通常動作のループ設定は変えず、演出中の一回だけ最後まで再生する。
+    // 通常Actionのループ設定は変えず、演出中の一回だけ最後まで再生する。
     m_Animator.BlendTo(GetClip(*state), blendSeconds, true, Animator::BlendCurve::SmoothStep, false, speed, 0.0f);
     m_Animator.SetHoldNormalizedTime(1.0f);
     return true;

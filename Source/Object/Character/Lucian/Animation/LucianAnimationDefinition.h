@@ -12,19 +12,19 @@ enum class LucianAnimationState : std::size_t
     Count,
 };
 
-// 動作がアニメーションへ要求する再生方法。値は動作側（assets/settings/lucian.json の phases[].playback）が持つ。
+// ActionがAnimationへ要求する再生方法。値はAction側（assets/settings/lucian.json の phases[].playback）が持つ。
 struct LucianPlaybackSettings
 {
     bool IsValid() const;
 
-    // 素材の再生速度。Animation で終わる段階の長さは再生範囲÷速度になる。指定した秒数は速度に影響されない。
+    // 素材の再生速度。Animation で終わるPhaseの長さは再生範囲÷速度になる。指定した秒数は速度に影響されない。
     float PlaybackSpeed = 1.0f;
-    // クリップ全体の 0～1。StopClipRatio で止まっても動作は終えない（JSON は startClipRatio／holdClipRatio）。
+    // クリップ全体の 0～1。StopClipRatio で止まってもActionは終えない（JSON は startClipRatio／holdClipRatio）。
     float StartClipRatio = 0.0f;
     float StopClipRatio = 1.0f;
 };
 
-// 素材そのものの性質。どの動作が再生しても変わらない値だけを持つ。開始条件・移動・連段は動作側、
+// 素材そのものの性質。どのActionが再生しても変わらない値だけを持つ。開始条件・移動・連段はAction側、
 // 混合時間などの遷移は assets/animation_settings/lucian_animation_transitions.json に置く。
 // 調整値は assets/animation_settings/lucian_animations.json の defaults と各状態の差分に置く。
 struct LucianAnimationDefinition
@@ -42,7 +42,7 @@ struct LucianAnimationDefinition
     float ModelYawOffsetDegrees = 0.0f;
 };
 
-// 各動作の素材・表示定義を値で保持する。再生中の状態や読込済み資源は含めない。
+// 各Actionの素材・表示定義を値で保持する。再生中の状態や読込済み資源は含めない。
 struct LucianAnimationDefinitionSet
 {
     static constexpr const char* kDirectory = "assets/model/DrHeart_Lucian_SF/";

@@ -68,10 +68,7 @@ void StageFlowController::BeginVictory()
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
         sounds->SetBgmDucking(m_VictorySettings.BgmDucking);
-        if (!sounds->Play(m_VictorySettings.Sound))
-        {
-            OutputDebugStringA("Victory sound could not be played.\n");
-        }
+        sounds->Play(m_VictorySettings.Sound);
     }
 }
 

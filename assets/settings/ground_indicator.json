@@ -1,5 +1,6 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 2,
+    "texture": "assets/texture/ground_indicator.png",
     "diameter": 1.4,
     "surfaceOffset": 0.012,
     "rotationRadiansPerSecond": 0.2,

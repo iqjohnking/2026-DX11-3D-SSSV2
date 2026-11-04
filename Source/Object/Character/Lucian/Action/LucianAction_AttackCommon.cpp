@@ -9,8 +9,8 @@ using ActionState = LucianActionController::ActionState;
 using Vector3 = DirectX::SimpleMath::Vector3;
 using Matrix = DirectX::SimpleMath::Matrix;
 
-// 複数の攻撃動作が共用する仕組み（刀の準備、前進と転向、回転）。
-// いつ始めていつ終えるか、次に何へ接続するかは各動作の LucianAction_*.cpp が決める。
+// 複数の攻撃Actionが共用する仕組み（刀の準備、前進と転向、回転）。
+// いつ始めていつ終えるか、次に何へ接続するかは各Actionの LucianAction_*.cpp が決める。
 
 // 全攻撃で共用する、刀の準備と入力方向への旋回。
 // 方向が 0（A と空中攻撃は常に 0 を渡す）なら振り向かず、開始時の Actor 正面へ前進する。
@@ -52,7 +52,7 @@ Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float d
 
 // ===== 回転（空中攻撃と回転派生で共用） =====
 
-// 開始時の向きから、段階の長さで SpinTurns 回だけ水平に回す。整数回なら回り終えたときに元の向きへ戻る。
+// 開始時の向きから、Phaseの長さで SpinTurns 回だけ水平に回す。整数回なら回り終えたときに元の向きへ戻る。
 void LucianActionController::ApplySpinRotation()
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();

@@ -28,7 +28,7 @@ class Shader;
 class ObjectManager;
 class CollisionSystem;
 
-// Lucian 本体。資源・入力・動作制御・姿勢・装備・描画を協調する。
+// Lucian 本体。資源・入力・Action制御・姿勢・装備・描画を協調する。
 class LucianCharacter final : public PlayableCharacterBase
 {
 public:
@@ -39,7 +39,7 @@ public:
     bool SetActionSettings(const LucianActionSettingsSet& actionSettingsSet);
     const LucianAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
     bool SetAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions);
-    // モードは行動・アニメーションから独立し、刀の位置と接地時の待機を決める。
+    // モードは行動・Animationから独立し、刀の位置と接地時の待機を決める。
     enum class Mode { Normal, Combat };
     Mode GetMode() const { return m_Mode; }
     bool IsCombatModeActive() const { return m_Mode == Mode::Combat; }
@@ -96,7 +96,7 @@ public:
     void FireDrone();
     void AttackWithSword();
 #if defined(_DEBUG)
-    // 必要な資源を先に用意し、成功後だけ動作・素材定義をまとめて切り替える。
+    // 必要な資源を先に用意し、成功後だけAction・素材定義をまとめて切り替える。
     bool ApplyEditorSettings(const LucianActionSettingsSet& actionSettingsSet,
         const LucianAnimationDefinitionSet& animationDefinitions, std::string& error);
     bool StartAnimationPreview(LucianAnimationState fromAnimation);
@@ -142,14 +142,14 @@ private:
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
     ColliderId m_SwordColliderId = 0;
-    // 正式な動作ごとに、命中したオブジェクト Id を一度だけ記録する。
+    // 正式なActionごとに、命中したオブジェクト Id を一度だけ記録する。
     std::uint64_t m_MeleeActionInstanceId = 0;
     std::vector<std::uint64_t> m_MeleeHitObjectIds;
-    // 動作の調整値（再生方法・イベントを含む）と、素材・表示の定義を別々に所有する。
+    // Actionの調整値（再生方法・イベントを含む）と、素材・表示の定義を別々に所有する。
     LucianActionSettingsSet m_ActionSettings;
     // AnimationController の借用元。コントローラーより長く生存する。
     LucianAnimationDefinitionSet m_AnimationDefinitions;
-    // 動作設定から作る、アニメーション状態ごとの再生方法。AnimationController の借用元。
+    // Action設定から作る、Animation状態ごとの再生方法。AnimationController の借用元。
     LucianAnimationController::PlaybackTable m_Playbacks{};
     Mode m_Mode = Mode::Normal;
     LucianActionController m_ActionController;
@@ -179,14 +179,14 @@ private:
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     LucianSword m_Sword;
-    // 動作イベントが使う粒子エフェクトの発射元。エフェクト名ごとに、一つの動作で同時に使う数だけ Initialize で作る。
+    // Actionイベントが使う粒子エフェクトの発射元。エフェクト名ごとに、一つのActionで同時に使う数だけ Initialize で作る。
     using EventEffectEmitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
     static bool BuildEventEffectEmitters(const LucianActionSettingsSet& actionSettingsSet, EventEffectEmitters& outEmitters, std::string& error);
     EventEffectEmitters m_EventEffectEmitters;
 #if defined(_DEBUG)
     FootIK::Settings m_EditorFootIKSettings{};
 #endif
-    // 循環中の効果。所有する動作・段階が終わったら止める。発射元は上の集合が所有する。
+    // 循環中の効果。所有するAction・Phaseが終わったら止める。発射元は上の集合が所有する。
     struct ActiveEventEffect
     {
         ParticleEmitter* Emitter = nullptr;

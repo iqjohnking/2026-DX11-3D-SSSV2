@@ -165,7 +165,9 @@ void LucianSword::EnableAttackHitbox(float radius, HitStrength strength)
 // 現在の剣の姿勢（m_World）で剣身の両端をワールドへ移す。太さはキャラクターの拡大率に合わせる。
 bool LucianSword::TryGetAttackCollider(BoundingCapsule& outCapsule) const
 {
-    if ((!m_IsAttackHitboxEnabled && !m_IsAttackWindowPassedThisFrame) || !m_IsBackFollowInitialized) return false;
+    if (!m_IsAttackHitboxEnabled && !m_IsAttackWindowPassedThisFrame) return false;
+
+    if (!m_IsBackFollowInitialized) return false;
 
     outCapsule.StartPoint = Vector3::Transform(m_BladeLocalStart, m_World);
     outCapsule.EndPoint = Vector3::Transform(m_BladeLocalEnd, m_World);

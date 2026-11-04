@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 #include <utility>
 
 #include "Audio/SoundManager.h"
@@ -13,10 +14,12 @@ LucianActionController::~LucianActionController()
     StopEventSounds(true);
 }
 
-// 動作開始時に確定した長さで、現在の段階を起点とする秒数へ変換する。
+// Action開始時に確定した長さで、現在のPhaseを起点とする秒数へ変換する。
 std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianActionEventDefinition& event) const
 {
-    if (event.TimeBasis == LucianEventTime::ClipRatio || (event.Phase && *event.Phase != m_ActionPhase)) return std::nullopt;
+    if (event.TimeBasis == LucianEventTime::ClipRatio) return std::nullopt;
+
+    if (event.Phase && *event.Phase != m_ActionPhase) return std::nullopt;
 
     if (event.TimeBasis == LucianEventTime::PhaseSeconds)
     {
@@ -62,40 +65,53 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     }
     else if (name == "HitboxOn")
     {
-        if (const LucianActionSettings* settings = GetAttackPhaseActionSettings(); settings && m_ActionPhase != LucianPhase::Landing &&
-            (m_Character.GetMovement().IsGrounded() || IsAirAction(m_ActionState)))
-        {
-            m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxRadius, settings->Attack.Strength);
-        }
+        const LucianActionSettings* settings = GetAttackPhaseActionSettings();
+        if (!settings || m_ActionPhase == LucianPhase::Landing) return;
+
+        if (!m_Character.GetMovement().IsGrounded() && !IsAirAction(m_ActionState)) return;
+
+        m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxRadius, settings->Attack.Strength);
     }
     else if (name.starts_with("Effect:"))
     {
-        m_StartedEffects.push_back({name.substr(7), event.Offset, m_ActionEventSerial, event.Phase ? m_PhaseSerial : 0});
+        constexpr std::string_view prefix = "Effect:";
+        const std::string effectName = name.substr(prefix.size());
+        const std::uint64_t phaseSerial = event.Phase.has_value() ? m_PhaseSerial : 0;
+        m_StartedEffects.push_back({effectName, event.Offset, m_ActionEventSerial, phaseSerial});
     }
     else if (name.starts_with("Sound:"))
     {
-        const std::string sound = name.substr(6);
+        constexpr std::string_view prefix = "Sound:";
+        const std::string sound = name.substr(prefix.size());
         const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
-        if (!sounds || !sounds->Play(sound))
+        if (!sounds) return;
+
+        // 音を再生する。失敗した場合は、停止対象として記録しない。
+        const bool isPlayed = sounds->Play(sound);
+        if (!isPlayed) return;
+
+        // 循環音だけを記録し、ActionまたはPhaseの終了時に止める。
+        if (sounds->IsLooping(sound))
         {
-            OutputDebugStringA(("Sound playback failed: " + sound + "\n").c_str());
-        }
-        else if (sounds->IsLooping(sound))
-        {
-            m_EventSounds.push_back({sound, event.Phase.has_value()});
+            m_ActiveEventSounds.push_back({sound, event.Phase.has_value()});
         }
     }
 }
 
-void LucianActionController::StopEventSounds(bool isWholeAction)
+// Phase 切替時は BeginActionEvents(false)、Action 終了時は EndActionEvents() から呼ぶ。
+void LucianActionController::StopEventSounds(bool isStoppingAllSounds)
 {
-    const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
-    for (const EventSound& sound : m_EventSounds)
-        if (sounds && (isWholeAction || sound.IsPhaseOwned))
+    const std::shared_ptr<SoundManager> soundManager = SoundManager::GetInstance();
+    // Action終了時は全て、Phaseの切替時はPhaseに属する音だけを止める。
+    for (const EventSound& eventSound : m_ActiveEventSounds)
+    {
+        if (soundManager && (isStoppingAllSounds || eventSound.IsPhaseOwned))
         {
-            sounds->Stop(sound.Name);
+            soundManager->Stop(eventSound.Name);
         }
-    std::erase_if(m_EventSounds, [isWholeAction](const EventSound& sound) { return isWholeAction || sound.IsPhaseOwned; });
+    }
+    // 全停止なら全件、Phase切替ならPhaseに属する音の記録だけを一覧から消す。
+    std::erase_if(m_ActiveEventSounds, [isStoppingAllSounds](const EventSound& eventSound) { return isStoppingAllSounds || eventSound.IsPhaseOwned; });
 }
 
 void LucianActionController::EndActionEvents()
@@ -140,7 +156,7 @@ void LucianActionController::BeginActionEvents(bool isActionStart)
         {
             continue;
         }
-        // 同じ素材の段階変更でも現在位置を使う。通過済みの位置は補完しない。
+        // 同じ素材のPhase変更でも現在位置を使う。通過済みの位置は補完しない。
         const bool isAtEntry = (event.TimeBasis == LucianEventTime::ClipRatio) ?
             std::abs(event.Time - clipRatio) <= 1.0e-6f :
             event.Time == 0.0f && (event.Phase.has_value() || isActionStart);

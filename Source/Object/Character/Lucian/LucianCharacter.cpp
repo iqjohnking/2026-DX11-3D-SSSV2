@@ -59,16 +59,16 @@ namespace
         return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
     }
 
-    // エフェクトを所有する動作・段階が、現在の番号から外れたか。段階番号 0 は動作全体が所有する。
+    // エフェクトを所有するAction・Phaseが、現在の番号から外れたか。Phase番号 0 はAction全体が所有する。
     bool IsEventEffectExpired(std::uint64_t ownerActionSerial, std::uint64_t ownerPhaseSerial, std::uint64_t currentActionSerial, std::uint64_t currentPhaseSerial)
     {
         //return ownerActionSerial != currentActionSerial || (ownerPhaseSerial != 0 && ownerPhaseSerial != currentPhaseSerial);
-        // 動作が変わった場合は期限切れ。
+        // Actionが変わった場合は期限切れ。
         if (ownerActionSerial != currentActionSerial)
         {
             return true;
         }
-        // 段階が指定されている場合、段階が変わったら期限切れ。
+        // Phaseが指定されている場合、Phaseが変わったら期限切れ。
         if (ownerPhaseSerial != 0 && (ownerPhaseSerial != currentPhaseSerial))
         {
             return true;
@@ -177,7 +177,7 @@ bool LucianCharacter::Initialize(std::string& error)
 
     if (!m_Sword.Initialize(m_Model->GetSkeleton(), data.Sword, error) || !m_Drone.Initialize(data.Drone, error)) return false;
 
-    // 動作が使う発射元を準備する。編集時の再構築も同じ処理を使う。
+    // Actionが使う発射元を準備する。編集時の再構築も同じ処理を使う。
     if (!BuildEventEffectEmitters(m_ActionSettings, m_EventEffectEmitters, error)) return false;
 #if defined(_DEBUG)
     m_EditorFootIKSettings = data.FootIK;
@@ -286,9 +286,9 @@ void LucianCharacter::Update(float deltaTime)
     UpdateFrame(deltaTime, deltaTime);
 }
 
-// Lucian の一フレームの更新。ここは順序だけを決め、動作の中身は LucianActionController が持つ。
-// 入力 → 動作と移動 → 見た目 → 装備と当たり判定 → 子機の射撃の順に、前の結果を後が使う。
-// gameDeltaTime はゲーム時間（スロー・停止の影響を受ける）。動作・移動・物理に使う。
+// Lucian の一フレームの更新。ここは順序だけを決め、Actionの中身は LucianActionController が持つ。
+// 入力 → Actionと移動 → 見た目 → 装備と当たり判定 → 子機の射撃の順に、前の結果を後が使う。
+// gameDeltaTime はゲーム時間（スロー・停止の影響を受ける）。Action・移動・物理に使う。
 // realDeltaTime は実時間（影響を受けない）。表示の残り時間や入力の計時に使う。
 void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
 {
@@ -303,7 +303,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         return;
     }
 
-    // ===== 2. 動作と無関係な計時と、このフレームの準備 =====
+    // ===== 2. Actionと無関係な計時と、このフレームの準備 =====
     // 「ジャスト回避」の表示の残り時間（実時間）。
     m_JustEvadeMessageRemainingSeconds = std::max(0.0f, m_JustEvadeMessageRemainingSeconds - realDeltaTime);
     // Light の被弾による揺れの残り時間。
@@ -316,29 +316,29 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 移動と Foot IK が使う地形の当たり判定を集める。
     const StageCollisionData collision = m_Collision.CollectStageCollision();
 
-    // ===== 3. 入力と動作（動作の処理はすべてここから LucianActionController へ入る） =====
+    // ===== 3. 入力とAction（Actionの処理はすべてここから LucianActionController へ入る） =====
     if (m_AnimationController.IsPreviewing())
     {
-        // F3 のアニメーションプレビュー中はアニメーションだけを再生し、操作は受けない。
+        // F3 のAnimationプレビュー中はAnimationだけを再生し、操作は受けない。
         m_AnimationController.Update(realDeltaTime);
     }
     else
     {
-        // ボタンの状態を、このフレームの動作入力（方向・押下・押し続け）にまとめる。
+        // ボタンの状態を、このフレームのAction入力（方向・押下・押し続け）にまとめる。
         const LucianActionController::Input input = ReadActionInput();
         // 先に「何を始めるか」を決める（回避・跳躍・攻撃・子機を掴むなど）。
         m_ActionController.HandleInput(input, gameDeltaTime, realDeltaTime);
-        // 動作を中断しない操作（子機の連射切替・Program・ロックオン・自爆の長押し）。
+        // Actionを中断しない操作（子機の連射切替・Program・ロックオン・自爆の長押し）。
         UpdateIndependentInput(realDeltaTime);
-        // 始めた動作と続いている動作を進める（終了判定・移動・アニメーションの切替・先行混合）。
+        // 始めたActionと続いているActionを進める（終了判定・移動・Animationの切替・先行混合）。
         m_ActionController.Update(input, collision, gameDeltaTime);
         // ロックオン中の敵が消えたら解除する。
         UpdateLockOn();
     }
 
-    // ===== 4. 動作の後の見た目（移動と姿勢が確定してから行う） =====
-    // イベントが要求した粒子エフェクトを始め、終わった動作・段階の循環エフェクトを止める。
-    // プレビュー開始で動作を取り消した場合も、循環エフェクトをここで止める。
+    // ===== 4. Actionの後の見た目（移動と姿勢が確定してから行う） =====
+    // イベントが要求した粒子エフェクトを始め、終わったAction・Phaseの循環エフェクトを止める。
+    // プレビュー開始でActionを取り消した場合も、循環エフェクトをここで止める。
     UpdateEventEffects();
     // 体の当たり判定を移動後の位置へ合わせる。
     if (Collider* body = FindCollider(m_BodyColliderId))
@@ -396,13 +396,15 @@ bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actionSet
 {
     if (!actionSettingsSet.IsValid() || !actionSettingsSet.IsCompatible(m_AnimationDefinitions)) return false;
 
-    // 動作の再生方法は、素材の性質（ループなど）と矛盾してはいけない。
+    // Actionの再生方法は、素材の性質（ループなど）と矛盾してはいけない。
     for (std::size_t index = 0; index < LucianAnimationController::kAnimationStateCount; ++index)
     {
         const LucianAnimationState animationState = static_cast<LucianAnimationState>(index);
         const LucianPlaybackSettings* playback = actionSettingsSet.FindPhasePlayback(animationState);
         const LucianAnimationDefinition* animationDefinition = m_AnimationDefinitions.Find(animationState);
-        if (!playback || (animationDefinition && !animationDefinition->IsCompatible(*playback))) return false;
+        if (!playback) return false;
+
+        if (animationDefinition && !animationDefinition->IsCompatible(*playback)) return false;
     }
     m_ActionSettings = actionSettingsSet;
     for (std::size_t index = 0; index < LucianAnimationController::kAnimationStateCount; ++index)
@@ -414,7 +416,7 @@ bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actionSet
         m_Playbacks[index] = *playback;
     }
     m_AnimationController.ApplyPlaybackToAnimators();
-    // 重力は Movement の設定を維持し、ジャンプ初速だけを動作設定から渡す。
+    // 重力は Movement の設定を維持し、ジャンプ初速だけをAction設定から渡す。
     CharacterMovementComponent::Settings movementSettings = GetMovement().GetSettings();
     movementSettings.JumpVelocity = m_ActionSettings.JumpStart.JumpVelocity;
     GetMovement().SetSettings(movementSettings);
@@ -444,7 +446,7 @@ bool LucianCharacter::SetAnimationDefinitions(const LucianAnimationDefinitionSet
     m_AnimationController.ApplyPlaybackToAnimators();
     return true;
 }
-// ===== 操作モード・入力・動作要求 =====
+// ===== 操作モード・入力・Action要求 =====
 
 void LucianCharacter::SetMode(Mode mode)
 {
@@ -503,7 +505,7 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionS
 
     animationController.SetTransitions(m_AnimationController.GetTransitions());
 
-    // 資源の準備が終わるまで現在の動作には触れない。借用先はローカル変数からメンバーへ戻す。
+    // 資源の準備が終わるまで現在のActionには触れない。借用先はローカル変数からメンバーへ戻す。
     m_ActionController.CancelActionAndStopMovement();
     StopEventEffects();
     m_ActionSettings = actionSettingsSet;
@@ -568,7 +570,7 @@ LucianActionController::Input LucianCharacter::ReadActionInput() const
     return result;
 }
 
-// 排他動作と独立した装備操作・対話・ロックオン。
+// 排他Actionと独立した装備操作・対話・ロックオン。
 void LucianCharacter::UpdateIndependentInput(float deltaTime)
 {
     if (!IsInputEnabled())
@@ -768,13 +770,13 @@ void LucianCharacter::UpdateSelfDestructInput(bool isHeld, bool isReleased, floa
 }
 
 // ===== 装備・当たり判定の同期 =====
-// イベントが要求した粒子エフェクトを始め、所有する動作・段階が終わった循環エフェクトを止める。
+// イベントが要求した粒子エフェクトを始め、所有するAction・Phaseが終わった循環エフェクトを止める。
 void LucianCharacter::UpdateEventEffects()
 {
     using namespace DirectX::SimpleMath;
     const std::uint64_t phaseSerial = m_ActionController.GetPhaseSerial();
     const std::uint64_t actionSerial = m_ActionController.GetActionEventSerial();
-    // 所有する動作・段階が終わったエフェクトを止めて一覧から外す。
+    // 所有するAction・Phaseが終わったエフェクトを止めて一覧から外す。
     for (std::vector<ActiveEventEffect>::iterator it = m_ActiveEventEffects.begin(); it != m_ActiveEventEffects.end();)
     {
         if (it->Emitter && !IsEventEffectExpired(it->ActionSerial, it->PhaseSerial, actionSerial, phaseSerial))
@@ -818,7 +820,7 @@ void LucianCharacter::UpdateEventEffects()
         {
             continue;
         }
-        // 同じフレームで要求元の段階が終わっていれば、開始時の発射だけにする。
+        // 同じフレームで要求元のPhaseが終わっていれば、開始時の発射だけにする。
         if (IsEventEffectExpired(start.ActionSerial, start.PhaseSerial, actionSerial, phaseSerial))
         {
             emitter.Stop();
@@ -856,7 +858,7 @@ void LucianCharacter::UpdateSwordCollider()
         }
         return;
     }
-    // 溜め段階で変わる攻撃も含め、現在の動作が与える攻撃を使う。
+    // 溜め段階で変わる攻撃も含め、現在のActionが与える攻撃を使う。
     const AttackSettings* attackSettings = m_ActionController.GetActiveAttack();
     if (!attackSettings)
     {
@@ -963,7 +965,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
     CharacterBase* character = dynamic_cast<CharacterBase*>(&other);
     if (!character || !character->IsAlive() || !IsEnemyOf(*character)) return;
 
-    // 段階の切替で素材を再開しても、同じ動作の中では同じ相手に一度だけ命中させる。
+    // Phaseの切替で素材を再開しても、同じActionの中では同じ相手に一度だけ命中させる。
     const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
     if (m_MeleeActionInstanceId != actionId)
     {
@@ -1009,7 +1011,7 @@ LucianRenderingSettings LucianCharacter::GetRenderingSettings() const
 
 void LucianCharacter::OnBodyPushed()
 {
-    // 装備の描画座標だけを同期し、動作や攻撃イベントを再実行しない。
+    // 装備の描画座標だけを同期し、Actionや攻撃イベントを再実行しない。
     UpdateWeapons(0.0f);
     UpdateSwordCollider();
 }
@@ -1108,7 +1110,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
     }
     if (m_ActionController.GetActionState() == ActionState::PodHold && m_LeftHandNodeIndex >= 0)
     {
-        // 子機を掴む動作の間は、左手の現在位置へ飛び、届いたら手に付く。
+        // 子機を掴むActionの間は、左手の現在位置へ飛び、届いたら手に付く。
         const Matrix handWorld = m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex) * transform.GetWorldMatrix();
         m_Drone.UpdateGrab(handWorld.Translation(), transform.GetRotation().y, deltaTime, aimPosition ? &*aimPosition : nullptr);
     }
@@ -1188,8 +1190,8 @@ void LucianCharacter::FireDrone()
     }
 }
 
-// ノックバックは被弾動作として扱い、動作と先行入力を強制的に中断する。
-// 揺れだけの軽攻撃では、動作も先行入力も維持する。
+// ノックバックは被弾Actionとして扱い、Actionと先行入力を強制的に中断する。
+// 揺れだけの軽攻撃では、Actionも先行入力も維持する。
 void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
     PlayableCharacterBase::ApplyHitReaction(hit, isSurvived);

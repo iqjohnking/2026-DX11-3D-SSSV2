@@ -129,22 +129,39 @@ SoundManager::SoundEntry* SoundManager::FindSound(const std::string& name) const
 bool SoundManager::Play(const std::string& name)
 {
     SoundManager::SoundEntry* entry = FindSound(name);
-    if (!entry || entry->Variants.empty()) return false;
+    if (!entry || entry->Variants.empty())
+    {
+        OutputDebugStringA(("Sound playback failed (not registered): " + name + "\n").c_str());
+        return false;
+    }
 
     static std::mt19937 random(std::random_device{}());
     std::uniform_int_distribution<std::size_t> variant(0, entry->Variants.size() - 1);
     entry->Data = entry->Variants[variant(random)];
-    if (!RecreateVoice(*entry)) return false;
+    if (!RecreateVoice(*entry))
+    {
+        OutputDebugStringA(("Sound playback failed (voice): " + name + "\n").c_str());
+        return false;
+    }
 
     std::uniform_real_distribution<float> speed(entry->Settings.MinSpeed, entry->Settings.MaxSpeed);
-    if (FAILED(entry->Voice->SetFrequencyRatio(speed(random)))) return false;
+    if (FAILED(entry->Voice->SetFrequencyRatio(speed(random))))
+    {
+        OutputDebugStringA(("Sound playback failed (speed): " + name + "\n").c_str());
+        return false;
+    }
 
     XAUDIO2_BUFFER buffer{};
     buffer.AudioBytes = entry->Data->GetDataSize();
     buffer.pAudioData = entry->Data->GetData();
     buffer.Flags = XAUDIO2_END_OF_STREAM;
     buffer.LoopCount = entry->Settings.IsLooping ? XAUDIO2_LOOP_INFINITE : 0;
-    return SUCCEEDED(entry->Voice->SubmitSourceBuffer(&buffer)) && SUCCEEDED(entry->Voice->Start());
+    if (FAILED(entry->Voice->SubmitSourceBuffer(&buffer)) || FAILED(entry->Voice->Start()))
+    {
+        OutputDebugStringA(("Sound playback failed (start): " + name + "\n").c_str());
+        return false;
+    }
+    return true;
 }
 
 bool SoundManager::Stop(const std::string& name)

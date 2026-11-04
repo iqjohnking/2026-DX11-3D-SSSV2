@@ -50,7 +50,7 @@ bool LucianActionController::BeginDoubleJump()
     if (!phase) return false;
 
     m_Character.m_Playbacks[static_cast<std::size_t>(Animation::JumpStart)] = phase->Playback;
-    // 同じ跳躍アニメーションの途中でも、先頭から混合し直す。上昇速度は移動側が次の更新で与える。
+    // 同じ跳躍Animationの途中でも、先頭から混合し直す。上昇速度は移動側が次の更新で与える。
     if (!m_Character.m_AnimationController.RestartTransition(Animation::JumpStart, MakeAnimationTransition(Animation::JumpStart, phase)))
     {
         return false;
@@ -64,7 +64,7 @@ bool LucianActionController::BeginDoubleJump()
     return true;
 }
 
-// 戦闘待機は表示だけを切り替え、動作時計と先行入力は引き継ぐ。
+// 戦闘待機は表示だけを切り替え、Action時計と先行入力は引き継ぐ。
 bool LucianActionController::BeginCombatIdle()
 {
     if (!BeginActionAnimation(ActionState::CombatIdle, false)) return false;
@@ -88,13 +88,13 @@ bool LucianActionController::BeginLocomotionAction(ActionState actionState)
     return true;
 }
 
-// 地上で動作が終わった後の表示。前方ダッシュからの Run 接続意図も同じ規則で読む。
+// 地上でActionが終わった後の表示。前方ダッシュからの Run 接続意図も同じ規則で読む。
 LucianAnimationState LucianActionController::GetGroundAnimation(const Input& input) const
 {
     const bool hasMoveInput = HasDirection(input.Direction);
     const bool isRun = !input.IsWalkRequested && (input.IsRunRequested || m_HasRunIntent ||
         (m_ActionState == ActionState::DashForward && m_CanContinueDashAsRun));
-    // 地上で動作が終わった後に表示する通常状態。
+    // 地上でActionが終わった後に表示する通常状態。
     return (!hasMoveInput) ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
         input.IsWalkRequested ? Animation::Walk : isRun ? Animation::Run : Animation::Jog;
 }
@@ -125,7 +125,7 @@ void LucianActionController::ApplyMovement(
     float attackMoveSpeed)
 {
     CharacterMovementComponent& movement = m_Character.GetMovement();
-    // 空中動作は自身の移動だけを行う。通常移動の旋回・レール補正・ジャンプ先行入力は適用しない。
+    // 空中Actionは自身の移動だけを行う。通常移動の旋回・レール補正・ジャンプ先行入力は適用しない。
     if (IsAirAction(m_ActionState))
     {
         if (m_ActionState == ActionState::AirHeavyAttack)
@@ -157,10 +157,10 @@ void LucianActionController::ApplyMovement(
     const float speed = isAirSpeedUsed ? std::min(groundSpeed.MaxSpeed, m_Character.m_ActionSettings.AirIdle.MaxSpeed) :
         groundSpeed.MaxSpeed;
     const LucianAnimationController::RootMotionDelta rootMotion = m_Character.m_AnimationController.ConsumeRootMotionDelta();
-    // 崖の制限は正式な動作設定から決める。表示中のアニメーションは参照しない。
+    // 崖の制限は正式なAction設定から決める。表示中のAnimationは参照しない。
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     bool canFallOffLedge = phase && phase->IsLedgeFallAllowed;
-    // 動作は水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
+    // Actionは水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
     Vector3 velocity = Vector3::Zero;
     bool isLocomotionVelocity = false;
     if (m_ActionState == ActionState::RunTurn180)
@@ -231,7 +231,7 @@ void LucianActionController::ApplyMovement(
     else
     {
         m_PreviousMoveDirection = Vector3::Zero;
-        // 動作のない通常状態で入力を放したときだけ、最後の歩法の Deceleration で滑って止まる。0 は即座に止まる。
+        // Actionのない通常状態で入力を放したときだけ、最後の歩法の Deceleration で滑って止まる。0 は即座に止まる。
         if (!IsExclusive(m_ActionState) && m_LocomotionDeceleration > 0.0f)
         {
             isLocomotionVelocity = true;
@@ -241,7 +241,7 @@ void LucianActionController::ApplyMovement(
     }
     if (!isLocomotionVelocity)
     {
-        // 動作・停止の速さを引き継ぐ。通常移動へ戻ったときは、この速さから加減速する。
+        // Action・停止の速さを引き継ぐ。通常移動へ戻ったときは、この速さから加減速する。
         m_LocomotionSpeed = GetHorizontalSpeed(velocity);
     }
     movement.Update(
@@ -328,7 +328,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         m_CombatIdleSeconds = 0.0f;
     }
-    // 次のアニメーションに対応する動作の段階。跳躍・着地は動作時計を持つため、開始位置もこの段階で決める。
+    // 次のAnimationに対応するActionのPhase。跳躍・着地はAction時計を持つため、開始位置もこのPhaseで決める。
     const LucianActionPhaseSettings* nextPhaseSettings = m_Character.m_ActionSettings.FindAnimationPhase(nextAnimation);
     if (nextAnimation == Animation::JumpStart && m_ActionState == ActionState::DoubleJump && !isGroundJumpStarted)
     {
@@ -342,7 +342,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         m_Character.m_Playbacks[static_cast<std::size_t>(nextAnimation)] = nextPhaseSettings->Playback;
     }
     bool isAnimationStarted = false;
-    // 着地直後の再跳躍も別の動作。同じ素材でも、二段ジャンプの時間と設定を引き継がない。
+    // 着地直後の再跳躍も別のAction。同じ素材でも、二段ジャンプの時間と設定を引き継がない。
     if (isGroundJumpStarted && currentAnimation == nextAnimation)
     {
         isAnimationStarted = m_Character.m_AnimationController.PlayAnimationImmediately(nextAnimation);
@@ -357,7 +357,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         m_PhaseElapsedSeconds = 0.0f;
         m_PreviousPhaseSeconds = 0.0f;
     }
-    // 動作終了時の切替では今回の移動方向がまだない。回避から引き継いだ走行方向を保持する。
+    // Action終了時の切替では今回の移動方向がまだない。回避から引き継いだ走行方向を保持する。
     if (nextAnimation == Animation::Run && movementInput.HasMoveInput && movement.IsGrounded() &&
         HasDirection(m_PreviousMoveDirection))
     {

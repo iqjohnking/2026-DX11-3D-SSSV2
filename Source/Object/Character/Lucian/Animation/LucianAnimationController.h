@@ -18,7 +18,7 @@ class LucianAnimationController final
 public:
     using State = LucianAnimationState;
     static constexpr std::size_t kAnimationStateCount = static_cast<std::size_t>(State::Count);
-    // アニメーション状態ごとの再生方法。動作の設定から所有者が作り、このコントローラーは読むだけ。
+    // Animation状態ごとの再生方法。Actionの設定から所有者が作り、このコントローラーは読むだけ。
     using PlaybackTable = std::array<LucianPlaybackSettings, kAnimationStateCount>;
 
     struct RootMotionDelta
@@ -64,11 +64,11 @@ public:
     bool TransitionTo(State state, const AnimationTransitionSettings& settings);
     // 同じ状態でも現在の姿勢から先頭へ混合し直す。別の状態では TransitionTo と同じ。
     bool RestartTransition(State state, const AnimationTransitionSettings& settings);
-    // 次動作の候補だけを先に表示する。正式動作の時間・終了判定は変えない。
-    // targetStartClipRatio は動作の段階へ移るときの開始位置。nullopt は遷移設定に従う。
+    // 次Actionの候補だけを先に表示する。正式Actionの時間・終了判定は変えない。
+    // targetStartClipRatio はActionのPhaseへ移るときの開始位置。nullopt は遷移設定に従う。
     void PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio);
     void CancelEarlyTransition();
-    // 開始位置を指定して正式再生をやり直す。動作イベントはここでは扱わない。
+    // 開始位置を指定して正式再生をやり直す。Actionイベントはここでは扱わない。
     bool PlayAnimationImmediately(State state);
     bool PlayAnimationImmediately(State state, float startClipRatio);
     bool IsAtStopClipRatio() const;
@@ -77,7 +77,7 @@ public:
     const LucianAnimationTransitions& GetTransitions() const { return m_Transitions; }
     void SetTransitions(const LucianAnimationTransitions& settings) { m_Transitions = settings; }
 #endif
-    // 個別の組み合わせがなければ既定値を返す。開始位置の既定は動作の再生方法に従う。
+    // 個別の組み合わせがなければ既定値を返す。開始位置の既定はActionの再生方法に従う。
     AnimationTransitionSettings GetTransitionSettings(State fromAnimation, State toAnimation) const;
 #if defined(_DEBUG)
     // プレビューで Early の出口を待っている目標。実ゲームの遷移は待たない。
@@ -90,7 +90,7 @@ public:
     void SeekPreview(float clipRatio);
     bool IsPreviewing() const { return m_IsPreviewing; }
 #else
-    // 通常版ではプレビュー状態を持たず、動作側の判定を共用する。
+    // 通常版ではプレビュー状態を持たず、Action側の判定を共用する。
     bool IsPreviewing() const { return false; }
 #endif
     bool HasAnimationClip(State state) const;
@@ -98,9 +98,9 @@ public:
     static const char* GetAnimationStateName(State state);
     bool IsLooping(State state) const;
     float GetPlaybackSpeed(State state) const;
-    // 素材全体を、適用中の再生速度で再生したときの秒数。段階の長さ（再生範囲）ではない。
+    // 素材全体を、適用中の再生速度で再生したときの秒数。Phaseの長さ（再生範囲）ではない。
     float GetFullClipSeconds(State state) const;
-    // 動作規則用。先行表示しても、正式動作の状態・時間を返す。
+    // Action規則用。先行表示しても、正式Actionの状態・時間を返す。
     State GetAnimationState() const { return m_AnimationState; }
     float GetClipRatio() const { return m_Animator.GetNormalizedTime(); }
     State GetDisplayAnimationState() const { return m_DisplayAnimator ? m_DisplayAnimationState : m_AnimationState; }

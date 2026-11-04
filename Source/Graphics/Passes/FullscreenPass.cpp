@@ -76,7 +76,9 @@ HRESULT FullscreenPass::Execute(Renderer& renderer, ID3D11ShaderResourceView* in
     ID3D11DeviceContext* context = renderer.GetContext();
     if (!context || !input || !output || width == 0 || height == 0) return E_INVALIDARG;
 
-    if (!m_VertexShader || !m_PixelShader || !m_Sampler || (m_Parameters && !parameters)) return E_UNEXPECTED;
+    if (!m_VertexShader || !m_PixelShader || !m_Sampler) return E_UNEXPECTED;
+
+    if (m_Parameters && !parameters) return E_UNEXPECTED;
 
     if (m_Parameters)
     {

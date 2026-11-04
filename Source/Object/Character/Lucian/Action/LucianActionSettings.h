@@ -19,9 +19,9 @@ enum class LucianActionState
     Count,
 };
 
-// 段階の終了条件。TimeAndStop は時間を過ぎ、素材が停止位置（StopClipRatio）に達したら終える（JSON は "TimeAndHold"）。
-// Input／Grounded／TimeAndStop／Hold は全体の長さが未確定なので、動作全体の進度を持たない。
-// Hold は動作を始めた入力を放し、素材が停止位置に達したら終える。
+// Phaseの終了条件。TimeAndStop は時間を過ぎ、素材が停止位置（StopClipRatio）に達したら終える（JSON は "TimeAndHold"）。
+// Input／Grounded／TimeAndStop／Hold は全体の長さが未確定なので、Action全体の進度を持たない。
+// Hold はActionを始めた入力を放し、素材が停止位置に達したら終える。
 enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndStop, Hold };
 enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing, Charge };
 
@@ -32,7 +32,7 @@ struct LucianActionPhaseSettings
     LucianPhase Phase = LucianPhase::Main;
     LucianAnimationState Animation = LucianAnimationState::Count;
     LucianPhaseEnd End = LucianPhaseEnd::Input;
-    // ゲーム時間の秒数。Time などは段階の長さ、Animation では 0 が素材の再生範囲全体で、正の値はその上限。
+    // ゲーム時間の秒数。Time などはPhaseの長さ、Animation では 0 が素材の再生範囲全体で、正の値はその上限。
     float DurationSeconds = 0.0f;
     float MoveCancelTailSeconds = 0.0f;
     bool IsLedgeFallAllowed = false;
@@ -41,7 +41,7 @@ struct LucianActionPhaseSettings
     float MoveEndClipRatio = 1.0f;
     float RiseHeight = 0.0f;
     float FallSpeed = 0.0f;
-    // 段階の間に水平に回る回数。整数なら開始時の向きへ戻る。0 は回らない。
+    // Phaseの間に水平に回る回数。整数なら開始時の向きへ戻る。0 は回らない。
     float SpinTurns = 0.0f;
     LucianPlaybackSettings Playback;
 };
@@ -62,7 +62,7 @@ struct LucianActionEventDefinition
     DirectX::SimpleMath::Vector3 Offset{};
 };
 
-// 接続規則が有効な時間の範囲。Phase がなければ動作全体の進度、指定時はその段階の進度（0～1）を使う。
+// 接続規則が有効な時間の範囲。Phase がなければAction全体の進度、指定時はそのPhaseの進度（0～1）を使う。
 struct LucianActionWindowSettings
 {
     bool IsValid(const std::vector<LucianActionPhaseSettings>& phases) const;
@@ -77,10 +77,10 @@ enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAtt
 
 // 「この時間の範囲で、この入力があり、条件を満たせば Target へ移る」という一行。
 // 規則の一覧は上から順に試し、最初に始まった（または先行入力として保存した）規則で終える。上の行ほど優先。
-// 移った先の動作が自身で持つ条件（二段ジャンプの残り回数など）は、その動作の CanStart が確かめる。
+// 移った先のActionが自身で持つ条件（二段ジャンプの残り回数など）は、そのActionの CanStart が確かめる。
 struct LucianTransitionRule
 {
-    // phases は規則を持つ動作の段階。通常状態の規則（FreeTransitions）は nullptr で、時間の範囲を持たない。
+    // phases は規則を持つActionのPhase。通常状態の規則（FreeTransitions）は nullptr で、時間の範囲を持たない。
     bool IsValid(const std::vector<LucianActionPhaseSettings>* phases) const;
     LucianTransitionInput Input = LucianTransitionInput::LightAttackPressed;
     LucianActionState Target = LucianActionState::Count;
@@ -94,14 +94,14 @@ struct LucianTransitionRule
     float HoldSeconds = 0.0f;
 };
 
-// Hold 段階を放したときの攻撃。MinSeconds 以上押し続けた最後の段階を使い、どれにも届かなければ動作の Attack を使う。
+// Hold Phaseを放したときの攻撃。MinSeconds 以上押し続けた最後のPhaseを使い、どれにも届かなければActionの Attack を使う。
 struct LucianChargeLevelSettings
 {
     float MinSeconds = 0.0f;
     AttackSettings Attack;
 };
 
-// 一動作の完全な設定。調整値は assets/settings/lucian.json の actionDefaults と各動作の差分に置く。
+// 一Actionの完全な設定。調整値は assets/settings/lucian.json の actionDefaults と各Actionの差分に置く。
 // 速度・距離はワールド単位、時間は秒、ClipRatio は素材全体に対する再生位置 0～1。
 struct LucianActionSettings
 {
@@ -123,15 +123,15 @@ struct LucianActionSettings
     float DirectionMemorySeconds = 0.0f;
     float DirectionDot = 0.0f;
     float TurnSeconds = 0.0f;
-    // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプ、AirAttack は開始時の小さな跳ね上がりの初速。他の動作では使わない。
+    // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプ、AirAttack は開始時の小さな跳ね上がりの初速。他のActionでは使わない。
     float JumpVelocity = 0.0f;
     // 音・粒子・攻撃判定の予定。各イベントが時間基準を明示する。
     std::vector<LucianActionEventDefinition> Events;
     std::vector<LucianActionPhaseSettings> Phases;
-    // この動作の最中に、どの入力でどの動作へ移れるか。自身で終わりを決める動作（排他動作）だけが持つ。
+    // このActionの最中に、どの入力でどのActionへ移れるか。自身で終わりを決めるAction（排他Action）だけが持つ。
     // 連段・取消・長押しの派生はすべてここに書き、受付・先行入力・操作提示が同じ規則を読む。
     std::vector<LucianTransitionRule> Transitions;
-    // Hold 段階を持つ動作だけが使う。MinSeconds の昇順。
+    // Hold Phaseを持つActionだけが使う。MinSeconds の昇順。
     std::vector<LucianChargeLevelSettings> ChargeLevels;
     const LucianActionPhaseSettings* FindPhase(LucianPhase targetPhase) const
     {
@@ -141,10 +141,10 @@ struct LucianActionSettings
     }
 };
 
-// 各動作の完全な設定を保持する集合。値は LucianDataLoader がデータファイルから作る。
+// 各Actionの完全な設定を保持する集合。値は LucianDataLoader がデータファイルから作る。
 struct LucianActionSettingsSet
 {
-    // 全動作の範囲と相互条件を確認する。
+    // 全Actionの範囲と相互条件を確認する。
     bool IsValid() const;
     bool IsCompatible(const LucianAnimationDefinitionSet& animationDefinitions) const;
 
@@ -162,7 +162,7 @@ struct LucianActionSettingsSet
     LucianActionSettings JumpStart;
     LucianActionSettings AirIdle;
     LucianActionSettings Land;
-    // 二段ジャンプも独立した段階設定を持ち、JumpStart の素材を再利用する。
+    // 二段ジャンプも独立したPhase設定を持ち、JumpStart の素材を再利用する。
     LucianActionSettings DoubleJump;
     LucianActionSettings AirHeavyAttack;
     LucianActionSettings HeavyAttack;
@@ -173,17 +173,17 @@ struct LucianActionSettingsSet
     // 空中で跳躍を押し続けたときに子機を左手で掴み、ゆっくり降りる。
     LucianActionSettings PodHold;
 
-    // 通常状態（待機・移動・空中・着地など、排他動作でない状態）から始められる動作の規則。
+    // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;
 
-    // 全動作を順に調べる用途（資源の事前読み込み・検証など）に使う。順序と対象は LucianActionTable::kActionSettings。
+    // 全Actionを順に調べる用途（資源の事前読み込み・検証など）に使う。順序と対象は LucianActionTable::kActionSettings。
     std::vector<std::reference_wrapper<const LucianActionSettings>> GetAllActionSettings() const;
 
-    // 状態が使う動作設定。汎用設定を持たない状態は nullptr。呼び出し側で確認する。対応は LucianActionTable::kActionStates。
+    // 状態が使うAction設定。汎用設定を持たない状態は nullptr。呼び出し側で確認する。対応は LucianActionTable::kActionStates。
     const LucianActionSettings* Find(LucianActionState actionState) const;
 
-    // アニメーションの初期 Playback を持つ段階（IsAnimationPlaybackSource の動作から探す）。同じ素材を使う後続段階は動作側が開始時に適用する。
-    // FindPhasePlayback はその段階の Playback を返す。適用中の表は LucianAnimationController::FindAppliedPlayback で読む。
+    // Animationの初期 Playback を持つPhase（IsAnimationPlaybackSource のActionから探す）。同じ素材を使う後続PhaseはAction側が開始時に適用する。
+    // FindPhasePlayback はそのPhaseの Playback を返す。適用中の表は LucianAnimationController::FindAppliedPlayback で読む。
     const LucianActionPhaseSettings* FindAnimationPhase(LucianAnimationState animationState) const;
     const LucianPlaybackSettings* FindPhasePlayback(LucianAnimationState animationState) const
     {

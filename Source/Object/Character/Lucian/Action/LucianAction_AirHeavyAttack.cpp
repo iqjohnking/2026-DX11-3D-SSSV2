@@ -78,7 +78,7 @@ void LucianActionController::UpdateAirHeavyAttack()
     }
 }
 
-// 着地後の終了先は、移動入力に関係なく戦闘待機。正式な終了処理と同じアニメーションを予告する。
+// 着地後の終了先は、移動入力に関係なく戦闘待機。正式な終了処理と同じAnimationを予告する。
 void LucianActionController::SelectAirHeavyAttackExitEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const
 {
     earlyTransitionTarget.Animation = LucianAnimationState::CombatIdle;

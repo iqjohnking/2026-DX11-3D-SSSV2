@@ -24,7 +24,6 @@ using namespace DirectX::SimpleMath;
 namespace
 {
     constexpr const char* kSettingsPath = "assets/settings/ground_indicator.json";
-    constexpr const char* kTexturePath = "assets/texture/ground_indicator.png";
 
     bool LoadSettings(PlayerGroundIndicatorSettings& outSettings, std::string& error)
     {
@@ -32,11 +31,12 @@ namespace
         {
             const std::string context = kSettingsPath;
             const nlohmann::json document = JsonData::LoadAsset(kSettingsPath);
-            JsonData::RequireFormatVersion(document, 1, context);
-            JsonData::CheckKeys(document, {"formatVersion", "diameter", "surfaceOffset", "rotationRadiansPerSecond",
+            JsonData::RequireFormatVersion(document, 2, context);
+            JsonData::CheckKeys(document, {"formatVersion", "texture", "diameter", "surfaceOffset", "rotationRadiansPerSecond",
                 "searchDepth", "surfaceTolerance", "minimumVisibleHeight", "fadeInSeconds", "fadeOutSeconds", "color",
                 "jumpAppearSeconds", "jumpLifetimeSeconds", "jumpStartDiameter", "jumpEndDiameter"}, true, context);
             PlayerGroundIndicatorSettings settings;
+            JsonData::Read(document, "texture", settings.TexturePath, context);
             JsonData::Read(document, "diameter", settings.Diameter, context);
             JsonData::Read(document, "surfaceOffset", settings.SurfaceOffset, context);
             JsonData::Read(document, "rotationRadiansPerSecond", settings.RotationRadiansPerSecond, context);
@@ -50,6 +50,10 @@ namespace
             JsonData::Read(document, "jumpLifetimeSeconds", settings.JumpLifetimeSeconds, context);
             JsonData::Read(document, "jumpStartDiameter", settings.JumpStartDiameter, context);
             JsonData::Read(document, "jumpEndDiameter", settings.JumpEndDiameter, context);
+            if (settings.TexturePath.empty())
+            {
+                JsonData::Fail(context + ".texture", "must not be empty.");
+            }
             // 時間は除数に使うため正の値に限る。
             if (settings.Diameter <= 0.0f || settings.SearchDepth <= 0.0f || settings.SurfaceTolerance < 0.0f ||
                 settings.FadeInSeconds <= 0.0f || settings.FadeOutSeconds <= 0.0f || settings.JumpAppearSeconds <= 0.0f ||
@@ -84,7 +88,10 @@ std::shared_ptr<const Texture> PlayerGroundIndicator::LoadCircleTexture(std::str
         error = "ResourceManager is unavailable.";
         return nullptr;
     }
-    return resources->LoadTexture(kTexturePath, error, TextureSamplingMode::ColorSRGB);
+    PlayerGroundIndicatorSettings settings;
+    if (!LoadSettings(settings, error)) return nullptr;
+
+    return resources->LoadTexture(settings.TexturePath, error, TextureSamplingMode::ColorSRGB);
 }
 
 bool PlayerGroundIndicator::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error)

@@ -8,7 +8,7 @@
 
 using Vector3 = DirectX::SimpleMath::Vector3;
 
-// 開始：掴む要求は正式状態を読む子機側へ渡し、ここでは動作と時計を始める。
+// 開始：掴む要求は正式状態を読む子機側へ渡し、ここではActionと時計を始める。
 bool LucianActionController::BeginPodHold()
 {
     if (!BeginActionAnimation(ActionState::PodHold)) return false;

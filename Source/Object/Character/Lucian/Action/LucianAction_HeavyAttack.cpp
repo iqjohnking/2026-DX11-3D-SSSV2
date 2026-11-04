@@ -16,7 +16,7 @@ bool LucianActionController::BeginHeavyAttack(const DirectX::SimpleMath::Vector3
     return true;
 }
 
-// 溜めを放したら振りへ進み、振りが自身の段階設定の長さに達したら終える。
+// 溜めを放したら振りへ進み、振りが自身のPhase設定の長さに達したら終える。
 void LucianActionController::UpdateHeavyAttack()
 {
     if (!IsPhaseFinished()) return;
@@ -31,8 +31,8 @@ void LucianActionController::UpdateHeavyAttack()
     }
 }
 
-// Hold 段階を続ける入力。動作を始めたボタンが押され続けている間だけ true。
-// Hold 段階を持てる動作は LucianActionSettingsSet::IsValid が限定する。Hold を許す動作を増やすときは、ここにその動作のボタンを追加する。
+// Hold Phaseを続ける入力。Actionを始めたボタンが押され続けている間だけ true。
+// Hold Phaseを持てるActionは LucianActionSettingsSet::IsValid が限定する。Hold を許すActionを増やすときは、ここにそのActionのボタンを追加する。
 bool LucianActionController::IsHoldInputHeld(const Input& input) const
 {
     switch (m_ActionState)
