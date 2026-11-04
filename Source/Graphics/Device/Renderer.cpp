@@ -232,7 +232,7 @@ HRESULT Renderer::Create3DResources()
     if (!resources) return E_FAIL;
 
     m_DitherTexture = resources->LoadTexture(
-        "assets/texture/BayerMatrix.png",
+        "assets/texture/bayer_matrix.png",
         textureError,
         TextureSamplingMode::Raw);
     if (!m_DitherTexture)

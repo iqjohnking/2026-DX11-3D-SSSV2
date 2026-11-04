@@ -46,7 +46,7 @@
     <Filter Include="assets\animation_settings" />
     <Filter Include="assets\settings" />
     <Filter Include="assets\stage" />
-    <Filter Include="assets\texture\loadingMovie" />
+    <Filter Include="assets\texture\loading" />
     <Filter Include="shader\Debug" />
     <Filter Include="shader\Model" />
     <Filter Include="shader\Particles" />
@@ -1270,7 +1270,7 @@
     <FxCompile Include="shader\DebugNormalPS.hlsl">
       <Filter>shader\Debug</Filter>
     </FxCompile>
-    <None Include="assets\texture\BayerMatrix.png">
+    <None Include="assets\texture\bayer_matrix.png">
       <Filter>assets\texture</Filter>
     </None>
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png">
@@ -1677,9 +1677,9 @@
     <ClInclude Include="Source\Scene\Flow\SceneFlowData.h"><Filter>Source\Scene\Flow</Filter></ClInclude>
     <ClInclude Include="Source\Scene\Flow\SceneFlowLoader.h"><Filter>Source\Scene\Flow</Filter></ClInclude>
     <None Include="assets\settings\scene_flow.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\texture\TitleBeta.png"><Filter>assets\texture</Filter></None>
-    <None Include="assets\texture\resultBeta.png"><Filter>assets\texture</Filter></None>
-    <None Include="assets\texture\loadingMovie\loading_atlas.dds"><Filter>assets\texture\loadingMovie</Filter></None>
+    <None Include="assets\texture\title_screen.png"><Filter>assets\texture</Filter></None>
+    <None Include="assets\texture\result_screen.png"><Filter>assets\texture</Filter></None>
+    <None Include="assets\texture\loading\loading_atlas.dds"><Filter>assets\texture\loading</Filter></None>
     <FxCompile Include="shader\SpriteMaskPS.hlsl"><Filter>shader\Sprite</Filter></FxCompile>
   </ItemGroup>
   <ItemGroup>

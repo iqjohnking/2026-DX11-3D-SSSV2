@@ -1,10 +1,10 @@
 {
     "formatVersion": 1,
-    "titleTexture": "assets/texture/TitleBeta.png",
-    "resultTexture": "assets/texture/resultBeta.png",
+    "titleTexture": "assets/texture/title_screen.png",
+    "resultTexture": "assets/texture/result_screen.png",
     "backgroundMusic": "Bgm",
     "loading": {
-        "texture": "assets/texture/loadingMovie/loading_atlas.dds",
+        "texture": "assets/texture/loading/loading_atlas.dds",
         "columns": 6,
         "rows": 4,
         "frameCount": 24,

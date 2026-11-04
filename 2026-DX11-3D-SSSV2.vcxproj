@@ -611,7 +611,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
-    <None Include="assets\texture\BayerMatrix.png" />
+    <None Include="assets\texture\bayer_matrix.png" />
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png" />
   </ItemGroup>
   <ItemGroup>
@@ -887,9 +887,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Flow\SceneFlowData.h" />
     <ClInclude Include="Source\Scene\Flow\SceneFlowLoader.h" />
     <None Include="assets\settings\scene_flow.json" />
-    <None Include="assets\texture\TitleBeta.png" />
-    <None Include="assets\texture\resultBeta.png" />
-    <None Include="assets\texture\loadingMovie\loading_atlas.dds" />
+    <None Include="assets\texture\title_screen.png" />
+    <None Include="assets\texture\result_screen.png" />
+    <None Include="assets\texture\loading\loading_atlas.dds" />
     <FxCompile Include="shader\SpriteMaskPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
