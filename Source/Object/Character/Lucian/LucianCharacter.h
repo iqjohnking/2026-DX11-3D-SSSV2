@@ -4,6 +4,7 @@
 
 #include "Graphics/Material/ModelAppearance.h"
 #include "Object/Character/Lucian/Action/LucianActionController.h"
+#include "Object/Character/Lucian/LucianLockOn.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
@@ -56,11 +57,12 @@ public:
     ActionResult TryToggleLockOn();
     ActionResult TryChangeLockOnTarget(bool isNext);
     // 対象の所有権は持たず、毎フレーム所属シーンから再検索する。
-    std::uint64_t GetLockOnTargetId() const { return m_LockOnTargetId; }
+    std::uint64_t GetLockOnTargetId() const override { return m_LockOn.GetTargetId(); }
     // カメラと子機は同じ受撃判定の中心を使う。失効した対象は返さない。
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
+    std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const override;
     const CameraLockFramingSettings& GetCameraLockFramingSettings() const override
-    { return m_LockOnSettings.CameraFraming; }
+    { return m_LockOn.GetSettings().CameraFraming; }
     void ApplyRenderingSettings(const LucianRenderingSettings& settings);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
@@ -119,8 +121,6 @@ private:
     LucianActionController::Input ReadActionInput() const;
     void UpdateIndependentInput(float deltaTime);
     void UpdateLockOn();
-    bool IsLockOnCandidate(const CharacterBase& targetCharacter, float maxDistance) const;
-    std::uint64_t SelectLockOnTarget(int switchDirection) const;
     void UpdateWeapons(float deltaTime);
     void UpdateSkirtCloth(float deltaTime);
     void UpdateSwordCollider();
@@ -153,8 +153,7 @@ private:
     LucianAnimationController::PlaybackTable m_Playbacks{};
     Mode m_Mode = Mode::Normal;
     LucianActionController m_ActionController;
-    std::uint64_t m_LockOnTargetId = 0;
-    LucianLockOnSettings m_LockOnSettings{};
+    LucianLockOn m_LockOn;
     // 共有モデルより先に、モデルの骨格を参照する AnimationController を破棄する宣言順。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;

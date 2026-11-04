@@ -445,6 +445,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\Lucian\LucianCharacter.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\LucianLockOn.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianDataLoader.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianCharacterData.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianSwordTrailSettings.h" />
@@ -455,6 +456,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionSettings.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionTable.h" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\LucianLockOn.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianDataLoader.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianSwordTrailLoader.cpp" />
     <ClCompile Include="Source\Graphics\Animation\SkirtCloth.cpp" />

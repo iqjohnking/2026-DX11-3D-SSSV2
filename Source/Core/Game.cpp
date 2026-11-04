@@ -303,6 +303,7 @@ void Game::Update(float realDeltaTime)
         }
         if (scene)
         {
+            scene->UpdateUI(realDeltaTime);
             scene->Update(*this, isGameplayActive ? gameDeltaTime : realDeltaTime);
         }
 

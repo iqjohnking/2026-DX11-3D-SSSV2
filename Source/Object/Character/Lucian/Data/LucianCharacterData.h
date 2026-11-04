@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "Object/Character/CharacterMovementComponent.h"
-#include "Camera/GameplayCameraSettings.h"
+#include "Object/Character/Lucian/LucianLockOn.h"
 #include "Graphics/Animation/FootIK.h"
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
@@ -15,15 +15,6 @@ struct LucianSkirtSettings
     float CalfRadius = 0.0f;
     float LegMargin = 0.0f;
     SkirtClothSettings Cloth{};
-};
-
-// 3D ロックオンの距離と、対象を切り替える時のカメラ速度。
-struct LucianLockOnSettings
-{
-    float AcquireDistance = 0.0f;
-    float ReleaseDistance = 0.0f;
-    float SwitchStickDeadZone = 0.0f;
-    CameraLockFramingSettings CameraFraming{};
 };
 
 // Just の球半径は Body の半径に倍率を掛ける。表示位置は画面高さに対する比率。

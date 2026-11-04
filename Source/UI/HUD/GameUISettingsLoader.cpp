@@ -19,18 +19,18 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
 
         const nlohmann::json& lockOn = JsonData::Object(document, "lockOn", path);
         const std::string lockPath = path + ".lockOn";
-        JsonData::CheckKeys(lockOn, {"size", "thickness", "color"}, true, lockPath);
-        JsonData::ReadPositive(lockOn, "size", settings.LockOn.Size, lockPath);
-        JsonData::ReadPositive(lockOn, "thickness", settings.LockOn.Thickness, lockPath);
-        JsonData::ReadColor01(lockOn, "color", settings.LockOn.Color, lockPath);
-        if (settings.LockOn.Size > std::min(settings.ReferenceWidth, settings.ReferenceHeight))
+        JsonData::CheckKeys(lockOn, {"texture", "startSize", "lockedSize", "rotationDegrees", "animationSeconds", "startColor", "lockedColor"}, true, lockPath);
+        JsonData::Read(lockOn, "texture", settings.LockOn.Texture, lockPath);
+        if (settings.LockOn.Texture.empty())
         {
-            JsonData::Fail(lockPath + ".size", "must fit the reference resolution.");
+            JsonData::Fail(lockPath + ".texture", "must not be empty.");
         }
-        if (settings.LockOn.Thickness >= settings.LockOn.Size * 0.5f)
-        {
-            JsonData::Fail(lockPath + ".thickness", "must be less than half of size.");
-        }
+        JsonData::ReadPositive(lockOn, "startSize", settings.LockOn.StartSize, lockPath);
+        JsonData::ReadPositive(lockOn, "lockedSize", settings.LockOn.LockedSize, lockPath);
+        JsonData::Read(lockOn, "rotationDegrees", settings.LockOn.RotationDegrees, lockPath);
+        JsonData::ReadPositive(lockOn, "animationSeconds", settings.LockOn.AnimationSeconds, lockPath);
+        JsonData::ReadColor01(lockOn, "startColor", settings.LockOn.StartColor, lockPath);
+        JsonData::ReadColor01(lockOn, "lockedColor", settings.LockOn.LockedColor, lockPath);
 
         const nlohmann::json& health = JsonData::Object(document, "health", path);
         const std::string healthPath = path + ".health";

@@ -25,6 +25,8 @@ public:
     // 派生 Scene は自身の配置を読み込む。光源は関卡配置の profile が正式な設定元。
     virtual bool Initialize(Game& game, std::string& error);
     virtual void Update(Game& game, float deltaTime);
+    // UI の演出はゲーム時間倍率の影響を受けない。
+    virtual void UpdateUI(float realDeltaTime) { (void)realDeltaTime; }
     virtual bool IsGameplayActive() const { return true; }
     virtual void UpdatePresentation(Game& game, float realDeltaTime) { (void)game; (void)realDeltaTime; }
     // Game が後処理後の UI 描画段階で呼ぶ。文字は既存の文字パスへ提出する。

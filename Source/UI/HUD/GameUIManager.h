@@ -18,7 +18,10 @@ struct GameUIState
     bool IsVictoryConfirmVisible = false;
     int Health = 0;
     int MaxHealth = 0;
+    // ロック中の対象と、未ロック時に押せば選ばれる候補。同時には値を持たない。
     std::optional<DirectX::SimpleMath::Vector3> LockOnPosition;
+    std::uint64_t LockOnTargetId = 0;
+    std::optional<DirectX::SimpleMath::Vector3> LockOnCandidatePosition;
     std::span<const ActionHint> ActionHints;
 };
 
@@ -27,6 +30,7 @@ class GameUIManager final
 {
 public:
     bool Initialize(std::string& error);
+    void Update(float deltaTime, std::uint64_t lockOnTargetId);
     void Draw(Renderer& renderer, const Camera& camera, const InputActions& input, const GameUIState& state);
 
 private:

@@ -29,6 +29,17 @@ bool GameScene::PreloadResources(const std::atomic_bool& cancelled, std::string&
     return m_Stage.PreloadResources(cancelled, error);
 }
 
+void GameScene::UpdateUI(float realDeltaTime)
+{
+    // 前フレームの更新で確定したロック対象を UI の演出へ渡す。
+    std::uint64_t lockOnTargetId = 0;
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Stage.GetPlayer())
+    {
+        lockOnTargetId = player->GetLockOnTargetId();
+    }
+    m_UIManager.Update(realDeltaTime, lockOnTargetId);
+}
+
 void GameScene::Update(Game& game, float deltaTime)
 {
     (void)deltaTime;
@@ -67,6 +78,15 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
         if (IsGameplayActive())
         {
             state.LockOnPosition = player->GetLockOnTargetPosition();
+            if (state.LockOnPosition.has_value())
+            {
+                state.LockOnTargetId = player->GetLockOnTargetId();
+            }
+            else
+            {
+                // 未ロックの時だけ、押した時に選ばれる候補を探す。
+                state.LockOnCandidatePosition = player->GetLockOnCandidatePosition();
+            }
         }
         if (IsGameplayActive() && !game.IsPaused())
         {

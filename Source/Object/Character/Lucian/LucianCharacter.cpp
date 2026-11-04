@@ -46,19 +46,6 @@ namespace
     constexpr const char* kSkirtMeshName = "Cube.003";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
 
-    Vector3 GetLockOnPosition(const CharacterBase& targetCharacter)
-    {
-        for (const Collider& collider : targetCharacter.GetColliders())
-        {
-            if (collider.IsEnabled && collider.kind == ColliderKind::Hurt)
-            {
-                return collider.GetCenter();
-            }
-        }
-        const BoundingCapsule& capsule = targetCharacter.GetMovement().GetCapsule();
-        return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
-    }
-
     // エフェクトを所有するAction・Phaseが、現在の番号から外れたか。Phase番号 0 はAction全体が所有する。
     bool IsEventEffectExpired(std::uint64_t ownerActionSerial, std::uint64_t ownerPhaseSerial, std::uint64_t currentActionSerial, std::uint64_t currentPhaseSerial)
     {
@@ -80,7 +67,7 @@ namespace
 // ===== 初期化・設定・フレーム更新 =====
 // 最大体力は Initialize で設定ファイルから設定する。
 LucianCharacter::LucianCharacter(ObjectManager& objects, CollisionSystem& collision)
-    : PlayableCharacterBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this)
+    : PlayableCharacterBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_LockOn(*this, objects)
 {
 }
 
@@ -109,7 +96,7 @@ bool LucianCharacter::Initialize(std::string& error)
         return false;
     }
     m_SkirtSettings = data.Skirt;
-    m_LockOnSettings = data.LockOn;
+    m_LockOn.SetSettings(data.LockOn);
     m_JustEvadeSettings = data.JustEvade;
     ResetMaxHealth(data.MaxHealth);
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -594,9 +581,9 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
         TryInteract();
     }
     int switchDirection = 0;
-    if (GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D && GetLockOnTargetPosition())
+    if (GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D && GetLockOnTargetPosition().has_value())
     {
-        switchDirection = input->GetLockTargetSwitchDirection(m_LockOnSettings.SwitchStickDeadZone);
+        switchDirection = input->GetLockTargetSwitchDirection(m_LockOn.GetSettings().SwitchStickDeadZone);
     }
     if (input->IsPressed(InputAction::LockTargetPrevious) || switchDirection < 0)
     {
@@ -615,115 +602,22 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
 
 void LucianCharacter::UpdateLockOn()
 {
-    if (m_LockOnTargetId == 0) return;
-
-    if (!GetLockOnTargetPosition())
+    const bool hasTargetExpired = m_LockOn.Update();
+    if (hasTargetExpired)
     {
-        m_LockOnTargetId = 0;
         m_ActionController.ClearBufferedAction();
     }
 }
 
-bool LucianCharacter::IsLockOnCandidate(const CharacterBase& targetCharacter, float maxDistance) const
-{
-    const AreaMovementMode mode = GetMovement().GetAreaMovementSettings().Mode;
-    return IsAlive() && (mode == AreaMovementMode::Free3D || mode == AreaMovementMode::SideAxis ||
-        mode == AreaMovementMode::TopDown2D) && targetCharacter.IsAlive() && !targetCharacter.IsDestroyRequested() && IsEnemyOf(targetCharacter) &&
-        Vector3::Distance(GetTransform().GetPosition(), targetCharacter.GetTransform().GetPosition()) <= maxDistance;
-}
-
 std::optional<Vector3> LucianCharacter::GetLockOnTargetPosition() const
 {
-    const CharacterBase* targetCharacter = dynamic_cast<const CharacterBase*>(m_Objects.FindObject(m_LockOnTargetId));
-    if (!targetCharacter || !IsLockOnCandidate(*targetCharacter, m_LockOnSettings.ReleaseDistance)) return std::nullopt;
-
-    return GetLockOnPosition(*targetCharacter);
+    return m_LockOn.GetTargetPosition();
 }
 
-std::uint64_t LucianCharacter::SelectLockOnTarget(int switchDirection) const
+std::optional<Vector3> LucianCharacter::GetLockOnCandidatePosition() const
 {
-    const Camera* gameplayCamera = GetGameplayCamera();
-    if (!gameplayCamera) return 0;
-
-    const Camera& camera = *gameplayCamera;
-    Vector3 forward = camera.GetTarget() - camera.GetPosition();
-    if (forward.LengthSquared() < 1.0e-6f) return 0;
-
-    forward.Normalize();
-    Vector3 right = Vector3::Up.Cross(forward);
-    if (right.LengthSquared() < 1.0e-6f) return 0;
-
-    right.Normalize();
-    struct Candidate
-    {
-        std::uint64_t Id;
-        float CenterScore;
-        float HorizontalAngle;
-        float Distance;
-    };
-    std::vector<Candidate> candidates;
-    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
-    {
-        const CharacterBase* enemy = dynamic_cast<const CharacterBase*>(object.get());
-        if (!enemy)
-        {
-            continue;
-        }
-        const float maxDistance = (enemy->GetId() == m_LockOnTargetId) ?
-            m_LockOnSettings.ReleaseDistance : m_LockOnSettings.AcquireDistance;
-        if (!IsLockOnCandidate(*enemy, maxDistance))
-        {
-            continue;
-        }
-        Vector3 direction = GetLockOnPosition(*enemy) - camera.GetPosition();
-        const float distance = direction.Length();
-        if (distance < 1.0e-6f)
-        {
-            continue;
-        }
-        direction /= distance;
-        const float centerScore = direction.Dot(forward);
-        if (centerScore <= 0.0f)
-        {
-            continue;
-        }
-        candidates.push_back({enemy->GetId(), centerScore,
-            std::atan2(direction.Dot(right), centerScore), distance});
-    }
-    if (candidates.empty()) return 0;
-
-    if (switchDirection == 0)
-    {
-        // 画面中央に近い敵を優先し、同じ方向なら近い敵を選ぶ。
-        const std::vector<Candidate>::iterator best = std::max_element(candidates.begin(), candidates.end(),
-            [](const Candidate& left, const Candidate& rightCandidate)
-            {
-                if (left.CenterScore != rightCandidate.CenterScore)
-                {
-                    return left.CenterScore < rightCandidate.CenterScore;
-                }
-                return left.Distance > rightCandidate.Distance;
-            });
-        return best->Id;
-    }
-    std::sort(candidates.begin(), candidates.end(), [](const Candidate& left, const Candidate& rightCandidate)
-    {
-        if (left.HorizontalAngle != rightCandidate.HorizontalAngle)
-        {
-            return left.HorizontalAngle < rightCandidate.HorizontalAngle;
-        }
-        return left.Id < rightCandidate.Id;
-    });
-    const std::vector<Candidate>::iterator currentCandidate = std::find_if(candidates.begin(), candidates.end(),
-        [this](const Candidate& candidate) { return candidate.Id == m_LockOnTargetId; });
-    if (currentCandidate == candidates.end())
-    {
-        return SelectLockOnTarget(0);
-    }
-    const std::size_t currentIndex = static_cast<std::size_t>(currentCandidate - candidates.begin());
-    const std::size_t nextIndex = (switchDirection > 0) ?
-        (currentIndex + 1) % candidates.size() : (currentIndex + candidates.size() - 1) % candidates.size();
-    return candidates[nextIndex].Id;
+    if (!IsAlive() || !IsInputEnabled()) return std::nullopt;
+    return m_LockOn.GetCandidatePosition(GetGameplayCamera());
 }
 
 // ===== インタラクション・ロックオン・補助入力 =====
@@ -739,26 +633,16 @@ LucianCharacter::ActionResult LucianCharacter::TryToggleLockOn()
 {
     if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
 
-    if (m_LockOnTargetId != 0)
-    {
-        m_LockOnTargetId = 0;
-        return ActionResult::Started;
-    }
-    m_LockOnTargetId = SelectLockOnTarget(0);
-    return (m_LockOnTargetId != 0) ? ActionResult::Started : ActionResult::Rejected;
+    const bool hasChanged = m_LockOn.Toggle(GetGameplayCamera());
+    return hasChanged ? ActionResult::Started : ActionResult::Rejected;
 }
 
 LucianCharacter::ActionResult LucianCharacter::TryChangeLockOnTarget(bool isNext)
 {
     if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
 
-    if (!GetLockOnTargetPosition()) return ActionResult::Rejected;
-
-    const std::uint64_t targetId = SelectLockOnTarget(isNext ? 1 : -1);
-    if (targetId == 0 || targetId == m_LockOnTargetId) return ActionResult::Rejected;
-
-    m_LockOnTargetId = targetId;
-    return ActionResult::Started;
+    const bool hasChanged = m_LockOn.ChangeTarget(isNext, GetGameplayCamera());
+    return hasChanged ? ActionResult::Started : ActionResult::Rejected;
 }
 
 void LucianCharacter::UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime)
@@ -1209,7 +1093,7 @@ void LucianCharacter::OnDeath()
     UpdateCombatColliders();
     m_JustEvadeMessageRemainingSeconds = 0.0f;
     StopEventEffects();
-    m_LockOnTargetId = 0;
+    m_LockOn.Clear();
     m_Drone.StopFiring();
     if (Collider* attack = FindCollider(m_SwordColliderId))
     {
@@ -1293,7 +1177,7 @@ bool LucianCharacter::BeginVictory(const VictorySettings& settings)
     m_ActionController.CancelActionAndStopMovement();
     StopEventEffects();
     m_Drone.StopFiring();
-    m_LockOnTargetId = 0;
+    m_LockOn.Clear();
     m_JustEvadeMessageRemainingSeconds = 0.0f;
     m_MeleeHitObjectIds.clear();
     SetInputEnabled(false);

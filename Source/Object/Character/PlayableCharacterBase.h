@@ -24,6 +24,8 @@ public:
     }
     // カメラが必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
+    virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const { return std::nullopt; }
+    virtual std::uint64_t GetLockOnTargetId() const { return 0; }
     virtual const CameraLockFramingSettings& GetCameraLockFramingSettings() const
     {
         static const CameraLockFramingSettings settings{};

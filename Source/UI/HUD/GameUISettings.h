@@ -5,9 +5,13 @@
 
 struct LockOnUISettings
 {
-    float Size = 0.0f;
-    float Thickness = 0.0f;
-    DirectX::SimpleMath::Color Color{0.0f, 0.0f, 0.0f, 0.0f};
+    std::string Texture;
+    float StartSize = 0.0f;
+    float LockedSize = 0.0f;
+    float RotationDegrees = 0.0f;
+    float AnimationSeconds = 0.0f;
+    DirectX::SimpleMath::Color StartColor{0.0f, 0.0f, 0.0f, 0.0f};
+    DirectX::SimpleMath::Color LockedColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
 struct HealthUISettings

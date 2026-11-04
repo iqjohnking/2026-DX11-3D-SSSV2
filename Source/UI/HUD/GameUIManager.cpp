@@ -23,6 +23,11 @@ bool GameUIManager::Initialize(std::string& error)
     return true;
 }
 
+void GameUIManager::Update(float deltaTime, std::uint64_t lockOnTargetId)
+{
+    m_LockOnUI.Update(deltaTime, lockOnTargetId);
+}
+
 void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputActions& input, const GameUIState& state)
 {
     if (m_ReferenceSize.x <= 0.0f || m_ReferenceSize.y <= 0.0f) return;
@@ -54,10 +59,7 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputAc
         }
         return;
     }
-    if (state.LockOnPosition)
-    {
-        m_LockOnUI.Draw(renderer, camera, *state.LockOnPosition, scale);
-    }
+    m_LockOnUI.Draw(renderer, camera, state.LockOnPosition, state.LockOnTargetId, state.LockOnCandidatePosition, scale);
     if (!m_HealthUI.Draw(renderer, state.Health, state.MaxHealth, scale) && !m_IsHealthFailureReported)
     {
         OutputDebugStringA("Health UI could not be drawn.\n");

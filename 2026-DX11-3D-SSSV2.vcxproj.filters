@@ -895,6 +895,9 @@
     <ClInclude Include="Source\Object\Character\Lucian\LucianCharacter.h">
       <Filter>Source\Object\Character\Lucian</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\Lucian\LucianLockOn.h">
+      <Filter>Source\Object\Character\Lucian</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianDataLoader.h">
       <Filter>Source\Object\Character\Lucian\Data</Filter>
     </ClInclude>
@@ -923,6 +926,9 @@
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClInclude>
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter.cpp">
+      <Filter>Source\Object\Character\Lucian</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\LucianLockOn.cpp">
       <Filter>Source\Object\Character\Lucian</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Data\LucianDataLoader.cpp">
