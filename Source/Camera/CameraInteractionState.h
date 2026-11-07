@@ -1,0 +1,38 @@
+﻿#pragma once
+
+#include <cmath>
+#include "Camera/CameraInteractionSettings.h"
+
+// 3D 画面でカメラと関わる物体だけが持つ、カメラ設定と、遮蔽による実行時の不透明度。
+// ObjectBase は持たない。UI・スプライト・軌跡のようにカメラと関わらない物体には不要なため、
+// 必要な物体が自分のメンバーとして持ち、ObjectBase::GetCameraInteractionState をオーバーライドして公開する。
+class CameraInteractionState
+{
+public:
+    CameraInteractionState() = default;
+    explicit CameraInteractionState(const CameraInteractionSettings& settings) : m_Settings(settings) {}
+
+    const CameraInteractionSettings& GetSettings() const { return m_Settings; }
+    void SetSettings(const CameraInteractionSettings& settings) { m_Settings = settings; }
+    // 遮蔽による現在の不透明度（1 で不透明）。設定値とは別に、毎フレーム更新される。
+    float GetOpacity() const { return m_Opacity; }
+
+    // 遮っている間は targetOpacity へ、そうでなければ 1 へ、毎秒の率で近づける。
+    void UpdateFade(bool isOccluding, float targetOpacity, float fadeRate, float restoreRate, float deltaTime)
+    {
+        const float target = isOccluding ? targetOpacity : 1.0f;
+        if (m_Opacity == target) return;
+
+        const float rate = isOccluding ? fadeRate : restoreRate;
+        m_Opacity += (target - m_Opacity) * (1.0f - std::exp(-rate * deltaTime));
+        constexpr float kOpacityEpsilon = 0.0001f;
+        if (std::abs(target - m_Opacity) <= kOpacityEpsilon)
+        {
+            m_Opacity = target;
+        }
+    }
+
+private:
+    CameraInteractionSettings m_Settings;
+    float m_Opacity = 1.0f;
+};

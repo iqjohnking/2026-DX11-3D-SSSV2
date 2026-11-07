@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include "Collision/CollisionGeometry.h"
-#include "Collision/CameraObstacleMode.h"
 #include "Collision/AttackSettings.h"
 
 using ColliderId = std::uint64_t;
@@ -51,11 +50,12 @@ struct Collider
 
     ColliderType type = ColliderType::None;
     ColliderKind kind = ColliderKind::Body;
-    CameraObstacleMode CameraObstacle = CameraObstacleMode::Block;
     bool IsEnabled = true;
     AttackSettings Attack; // kind が Attack の場合に使う。
     // 接触だけ通知し、移動用検索から除外できる。Sensor も Trigger として扱う。
     bool IsTriggerFlag = false;
+    // 弾のように物体自体を表す攻撃判定だけをカメラの検索に使う。
+    bool IsCameraShape = false;
 
     Segment segment{};
     CollisionPlane plane{};

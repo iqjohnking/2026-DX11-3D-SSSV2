@@ -17,6 +17,8 @@ public:
     void Update(float deltaTime) override;
     void Draw() override { m_Visual.Draw(); }
     void DrawShadow() override { m_Visual.DrawShadow(); }
+    // 外観の箱が距離フェードを描画するので、その状態をそのまま公開する。Goal の触発領域は避障・遮蔽に参加しない。
+    CameraInteractionState* GetCameraInteractionState() override { return m_Visual.GetCameraInteractionState(); }
     ModelAppearance& GetModelAppearance() { return m_Visual.GetModelAppearance(); }
     void OnTriggerEnter(const CollisionEvent& event) override;
     void OnTriggerExit(const CollisionEvent& event) override;

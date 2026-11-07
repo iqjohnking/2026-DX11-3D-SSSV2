@@ -8,7 +8,7 @@
 #include "Scene/Stage/Area/AreaSettings.h"
 #include "Camera/AreaCameraSettings.h"
 #include "Collision/CollisionGeometry.h"
-#include "Collision/CameraObstacleMode.h"
+#include "Camera/CameraInteractionSettings.h"
 #include "Object/Transform.h"
 #include "Scene/Definition/SceneObjectType.h"
 
@@ -27,7 +27,7 @@ struct SceneObjectDefinition
     SceneObjectType Type = SceneObjectType::StageGround;
     Transform InitialTransform;
     bool IsActive = true;
-    CameraObstacleMode CameraObstacle = CameraObstacleMode::Block;
+    CameraInteractionSettings CameraInteraction{false, false, false, false};
     // 寸法と Transform の拡大率は別の配置データとして保持する。
     DirectX::SimpleMath::Vector3 Size{1.0f, 1.0f, 1.0f};
     float Radius = 1.0f;

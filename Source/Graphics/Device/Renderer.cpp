@@ -11,6 +11,7 @@
 
 #include "Camera/Camera.h"
 
+#include "Graphics/Material/AlphaDitherResolve.h"
 #include "Graphics/Material/InstanceOverride.h"
 #include "Graphics/Material/OutlineSettings.h"
 #include "Graphics/Material/Shader.h"
@@ -590,11 +591,16 @@ void Renderer::BindAlphaDither(const AlphaDitherParams& params, float cameraOpac
     m_DitherTexture->SetGpu(ShaderSlots::DitherTexture);
 }
 
+void Renderer::BindObjectAlphaDither(const CameraInteractionSettings& interaction, float cameraOpacity)
+{
+    // 共通値を基準に、物体ごとの有効状態と距離の上書きを反映する。
+    BindAlphaDither(ResolveCameraDitherParams(interaction, m_DefaultAlphaDither), cameraOpacity);
+}
+
 void Renderer::BindAlphaDitherWithoutFarFade(float cameraOpacity)
 {
     AlphaDitherParams params = m_DefaultAlphaDither;
-    params.FarFadeStart = (std::numeric_limits<float>::max)();
-    params.FarFadeEnd = params.FarFadeStart;
+    params.DisableFarFade();
     BindAlphaDither(params, cameraOpacity);
 }
 

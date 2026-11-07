@@ -10,9 +10,8 @@
 #include <string>
 #include <utility>
 
+#include "File/AssetPath.h"
 #include "File/JsonFile.h"
-
-#include "Resource/ResourceManager.h"
 
 using Json = nlohmann::json;
 
@@ -58,7 +57,7 @@ double JsonData::Number(float value)
 Json JsonData::LoadAsset(const std::string& assetPath)
 {
     std::string resolved, error;
-    if (!ResourceManager::ResolvePath(assetPath, resolved, error))
+    if (!AssetPath::Resolve(assetPath, resolved, error))
     {
         Fail(assetPath, error);
     }

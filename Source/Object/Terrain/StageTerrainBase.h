@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 
+#include "Camera/CameraInteractionState.h"
 #include "Object/ObjectBase.h"
 #include "Graphics/Model/StaticModel.h"
 
@@ -17,10 +18,6 @@ class Texture;
 class StageTerrainBase : public ObjectBase
 {
 public:
-    // カメラとの関係（Block か Fade か）。地形の Stage Collider に保存する。
-    void SetCameraObstacleMode(CameraObstacleMode mode);
-    // 遮っている間は targetOpacity へ、そうでなければ 1 へ、毎秒の率で近づける。
-    void UpdateCameraFade(bool isOccluding, float targetOpacity, float fadeRate, float restoreRate, float deltaTime);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     bool Initialize(std::string& error);
@@ -28,6 +25,8 @@ public:
     void Update(float deltaTime) final override;
     void Draw() final override;
     void DrawShadow() override;
+    // 地形は避障・遮蔽・距離フェードの対象なので、カメラ設定と遮蔽の不透明度を持つ。
+    CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 
 protected:
     explicit StageTerrainBase(const DirectX::SimpleMath::Color& color);
@@ -42,7 +41,7 @@ protected:
     static float PositiveDimension(float value);
 
 private:
-    float m_CameraOpacity = 1.0f;
+    CameraInteractionState m_CameraInteraction;
     ModelAppearance m_Appearance;
     ColliderId m_TerrainColliderId;
     DirectX::SimpleMath::Color m_Color;

@@ -47,7 +47,7 @@ void TestModelObj::Draw()
     if (!renderer) return;
 
     renderer->BindToonForDraw();
-    renderer->BindAlphaDitherWithoutFarFade();
+    renderer->BindObjectAlphaDither(m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
     m_Model->Draw(GetTransform().GetWorldMatrix(), m_Appearance);
 }
 

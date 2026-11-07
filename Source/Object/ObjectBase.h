@@ -8,6 +8,7 @@
 #include "Collision/CollisionEvent.h"
 #include "Object/Transform.h"
 
+class CameraInteractionState;
 class ObjectManager;
 
 // Game が投影と GPU 状態を切り替える描画順序。
@@ -58,6 +59,9 @@ public:
     virtual void OnTriggerStay(const CollisionEvent& event) { (void)event; }
     virtual void OnTriggerExit(const CollisionEvent& event) { (void)event; }
 
+    // 3D 画面でカメラと関わる物体（避障・遮蔽・距離フェード）だけがオーバーライドする。
+    // UI・スプライト・軌跡などは持たないので、既定の nullptr のままにして、カメラ側は何もしない。
+    virtual CameraInteractionState* GetCameraInteractionState() { return nullptr; }
     std::uint64_t GetId() const { return m_Id; }
     Transform& GetTransform() { return m_Transform; }
     const Transform& GetTransform() const { return m_Transform; }

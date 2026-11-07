@@ -177,7 +177,7 @@ bool LucianSword::TryGetAttackCollider(BoundingCapsule& outCapsule) const
     return true;
 }
 
-void LucianSword::Draw(const AlphaDitherParams& alphaDither)
+void LucianSword::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity)
 {
     if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
 
@@ -186,7 +186,7 @@ void LucianSword::Draw(const AlphaDitherParams& alphaDither)
     if (!renderer) return;
 
     renderer->BindToonForDraw();
-    renderer->BindAlphaDither(alphaDither);
+    renderer->BindAlphaDither(alphaDither, cameraOpacity);
     m_Model->Draw(m_World, m_Appearance);
 }
 

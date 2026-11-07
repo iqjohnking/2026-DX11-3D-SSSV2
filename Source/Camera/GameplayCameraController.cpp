@@ -301,7 +301,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     }
     // 設定を書き換えずに長さを渡し、通常と同じ追従・避障を使う。
     const float armLength = std::max(1.0e-4f, m_Arm.GetSettings().ArmLength + m_LockArmLengthOffset);
-    m_Arm.Update(targetPosition, m_Yaw, m_Pitch, m_Collision, deltaTime, isReset, armLength);
+    m_Arm.Update(targetPosition, m_Yaw, m_Pitch, m_Collision, player.get(), deltaTime, isReset, armLength);
     const Vector3 position = m_Arm.GetEndPosition();
     Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
     if (canLockCamera && m_Arm.GetSettings().FocusRadius <= 0.0f)

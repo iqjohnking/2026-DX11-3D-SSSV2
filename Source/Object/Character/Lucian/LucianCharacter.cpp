@@ -20,6 +20,7 @@
 #include "Collision/CollisionSystem.h"
 
 #include "Graphics/Device/Renderer.h"
+#include "Graphics/Material/AlphaDitherResolve.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/ShaderSlots.h"
 #include "Graphics/Model/SkinnedModel.h"
@@ -891,6 +892,7 @@ void LucianCharacter::ApplyRenderingSettings(const LucianRenderingSettings& sett
     m_IsFaceCastShadowEnabled = settings.IsFaceCastShadowEnabled;
     m_FaceShadowSampleOffset = settings.FaceShadowSampleOffset;
     GetAlphaDitherParams() = settings.AlphaDither;
+    m_Drone.SetProjectileCameraInteraction(settings.DroneProjectileCameraInteraction);
 }
 
 LucianRenderingSettings LucianCharacter::GetRenderingSettings() const
@@ -900,6 +902,7 @@ LucianRenderingSettings LucianCharacter::GetRenderingSettings() const
     settings.IsFaceCastShadowEnabled = m_IsFaceCastShadowEnabled;
     settings.FaceShadowSampleOffset = m_FaceShadowSampleOffset;
     settings.AlphaDither = m_AlphaDitherParams;
+    settings.DroneProjectileCameraInteraction = m_Drone.GetProjectileCameraInteraction();
     return settings;
 }
 
@@ -1059,7 +1062,11 @@ void LucianCharacter::Draw()
     renderer->SetCullMode(D3D11_CULL_NONE);
     m_Shader->SetGpu();
     renderer->BindToonForDraw();
-    renderer->BindAlphaDither(m_AlphaDitherParams);
+    // 近距離・遠距離フェードは Lucian 自身の設定（rendering.json の値に、場面のカメラ設定を反映したもの）。
+    // 剣と無人機は主役の付属物なので、同じ値をそのまま渡して距離による見え方を揃える。
+    const AlphaDitherParams params = ResolveCameraDitherParams(m_CameraInteraction.GetSettings(), m_AlphaDitherParams);
+    const float cameraOpacity = m_CameraInteraction.GetOpacity();
+    renderer->BindAlphaDither(params, cameraOpacity);
     if (m_IsFaceSDFEnabled)
     {
         BindFaceSDF();
@@ -1070,8 +1077,8 @@ void LucianCharacter::Draw()
     renderer->SetCullMode(D3D11_CULL_BACK);
     // 次の装備・オブジェクトへ、顔 SDF や頭の姿勢を残さない。
     renderer->BindToonForDraw();
-    m_Sword.Draw(m_AlphaDitherParams);
-    m_Drone.Draw();
+    m_Sword.Draw(params, cameraOpacity);
+    m_Drone.Draw(params, cameraOpacity);
     DrawJustEvadeMessage();
 }
 

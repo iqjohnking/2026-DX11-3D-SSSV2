@@ -6,19 +6,21 @@
 #include <string>
 #include <utility>
 
+#include "Camera/CameraInteractionSettingsLoader.h"
+
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
 
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/AssetPath.h"
 
 namespace
 {
     using Json = nlohmann::json;
     using OrderedJson = nlohmann::ordered_json;
-    constexpr int kFormatVersion = 1;
+    constexpr int kFormatVersion = 2;
 
     void CheckDocument(const Json& document)
     {
@@ -218,7 +220,7 @@ namespace
     {
         const std::string context = std::string(RenderingSettingsLoader::kPath) + ".lucian";
         const Json& lucian = JsonData::Object(document, "lucian", RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(lucian, {"faceSdfEnabled", "faceCastShadowEnabled", "faceShadowSampleOffset", "alphaDither"},
+        JsonData::CheckKeys(lucian, {"faceSdfEnabled", "faceCastShadowEnabled", "faceShadowSampleOffset", "alphaDither", "droneProjectileCamera"},
             true, context);
         LucianRenderingSettings settings;
         JsonData::Read(lucian, "faceSdfEnabled", settings.IsFaceSDFEnabled, context);
@@ -238,34 +240,40 @@ namespace
         JsonData::Read(alphaDither, "farFadeStart", dither.FarFadeStart, ditherContext);
         JsonData::Read(alphaDither, "farFadeEnd", dither.FarFadeEnd, ditherContext);
         JsonData::Read(alphaDither, "ditherPatternSize", dither.DitherPatternSize, ditherContext);
-        if (dither.NearFadeEnd > 100.0f || dither.NearFadeStart > 100.0f ||
-            dither.FarFadeStart > 1000.0f || dither.FarFadeEnd > 1000.0f)
+        if (!IsValidNearFade(dither.NearFadeEnd, dither.NearFadeStart))
         {
-            JsonData::Fail(ditherContext, "fade distances are out of range.");
+            JsonData::Fail(ditherContext, "near fade distances are invalid.");
+        }
+        if (!IsValidFarFade(dither.FarFadeStart, dither.FarFadeEnd))
+        {
+            JsonData::Fail(ditherContext, "far fade distances are invalid.");
         }
         if (dither.DitherPatternSize < 1.0f || dither.DitherPatternSize > 32.0f)
         {
             JsonData::Fail(ditherContext + ".ditherPatternSize", "must be 1 to 32.");
         }
-        if (dither.NearFadeEnd < 0.0f || dither.NearFadeStart < dither.NearFadeEnd ||
-            dither.FarFadeStart < 0.0f || dither.FarFadeEnd < dither.FarFadeStart)
-        {
-            JsonData::Fail(ditherContext, "fade distances are invalid.");
-        }
+        CameraInteractionSettingsLoader::Read(JsonData::Object(lucian, "droneProjectileCamera", context),
+            settings.DroneProjectileCameraInteraction, context + ".droneProjectileCamera");
         return settings;
     }
 
-    // Lucian 以外のモデルは近距離フェードだけを使う。
+    // 個別の距離設定がない物体に共通値を使う。
     AlphaDitherParams DecodeDefaultAlphaDither(const Json& document)
     {
         const std::string context = std::string(RenderingSettingsLoader::kPath) + ".defaultAlphaDither";
         const Json& dither = JsonData::Object(document, "defaultAlphaDither", RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(dither, {"nearFadeEnd", "nearFadeStart", "ditherPatternSize"}, true, context);
+        JsonData::CheckKeys(dither, {"nearFadeEnd", "nearFadeStart", "farFadeStart", "farFadeEnd", "ditherPatternSize"}, true, context);
         AlphaDitherParams params;
         JsonData::Read(dither, "nearFadeEnd", params.NearFadeEnd, context);
         JsonData::Read(dither, "nearFadeStart", params.NearFadeStart, context);
+        JsonData::Read(dither, "farFadeStart", params.FarFadeStart, context);
+        JsonData::Read(dither, "farFadeEnd", params.FarFadeEnd, context);
+        if (!IsValidFarFade(params.FarFadeStart, params.FarFadeEnd))
+        {
+            JsonData::Fail(context, "far fade distances are invalid.");
+        }
         JsonData::Read(dither, "ditherPatternSize", params.DitherPatternSize, context);
-        if (params.NearFadeEnd < 0.0f || params.NearFadeStart < params.NearFadeEnd || params.NearFadeStart > 100.0f)
+        if (!IsValidNearFade(params.NearFadeEnd, params.NearFadeStart))
         {
             JsonData::Fail(context, "near fade distances are invalid.");
         }
@@ -322,7 +330,7 @@ namespace
     std::filesystem::path ResolveDocumentPath()
     {
         std::string resolved, error;
-        if (!ResourceManager::ResolvePath(RenderingSettingsLoader::kPath, resolved, error))
+        if (!AssetPath::Resolve(RenderingSettingsLoader::kPath, resolved, error))
         {
             throw std::runtime_error(error);
         }
@@ -430,6 +438,9 @@ bool RenderingSettingsLoader::SaveLucianSettings(const LucianRenderingSettings& 
         alphaDither["farFadeStart"] = JsonData::Number(dither.FarFadeStart);
         alphaDither["farFadeEnd"] = JsonData::Number(dither.FarFadeEnd);
         alphaDither["ditherPatternSize"] = JsonData::Number(dither.DitherPatternSize);
+        OrderedJson projectile = OrderedJson::object();
+        CameraInteractionSettingsLoader::Write(projectile, settings.DroneProjectileCameraInteraction);
+        lucian["droneProjectileCamera"] = std::move(projectile);
         SaveDocument(document);
         message = std::string("Saved Lucian effects: ") + kPath;
         return true;

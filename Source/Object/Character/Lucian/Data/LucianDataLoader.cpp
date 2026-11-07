@@ -22,7 +22,7 @@
 #if defined(_DEBUG)
 #include "File/JsonFile.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/AssetPath.h"
 #endif
 
 namespace
@@ -921,7 +921,7 @@ namespace
     std::filesystem::path ResolveSettingsPath(const char* path)
     {
         std::string resolved, error;
-        if (!ResourceManager::ResolvePath(path, resolved, error))
+        if (!AssetPath::Resolve(path, resolved, error))
         {
             throw std::runtime_error(error);
         }

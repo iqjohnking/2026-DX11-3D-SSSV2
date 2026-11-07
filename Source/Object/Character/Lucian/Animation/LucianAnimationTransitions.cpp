@@ -16,7 +16,7 @@
 
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/AssetPath.h"
 
 namespace
 {
@@ -74,7 +74,7 @@ namespace
     std::filesystem::path Resolve(const std::string& path)
     {
         std::string resolved, error;
-        if (!ResourceManager::ResolvePath(path, resolved, error))
+        if (!AssetPath::Resolve(path, resolved, error))
         {
             throw std::runtime_error(error);
         }

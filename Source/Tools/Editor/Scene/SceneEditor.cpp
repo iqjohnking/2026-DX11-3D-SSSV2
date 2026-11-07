@@ -20,6 +20,31 @@
 
 #include "Tools/Editor/Scene/SceneDefinitionWriter.h"
 
+namespace
+{
+    CameraInteractionSettings GetNewObjectCameraInteraction(SceneObjectType type)
+    {
+#pragma warning(push)
+#pragma warning(error: 4062)
+        switch (type)
+        {
+        case SceneObjectType::StageGround:
+        case SceneObjectType::StagePlatform:
+        case SceneObjectType::StageRamp:
+        case SceneObjectType::StageCylinder:
+            return {.IsCollisionEnabled = true, .IsNearFadeEnabled = true};
+        case SceneObjectType::EnemyRobot:
+        case SceneObjectType::EnemyRobotRanged:
+        case SceneObjectType::Goal:
+            return {.IsNearFadeEnabled = true};
+        case SceneObjectType::Lucian:
+            return {.IsNearFadeEnabled = true, .IsFarFadeEnabled = true};
+        }
+#pragma warning(pop)
+        return {};
+    }
+}
+
 SceneEditor::SceneEditor() = default;
 
 void SceneEditor::Select(EditorSelection::Kind type, const std::string& id)
@@ -136,11 +161,13 @@ void SceneEditor::NewStage()
     }
     SceneObjectDefinition ground;
     ground.Id = "ground";
+    ground.CameraInteraction = GetNewObjectCameraInteraction(ground.Type);
     ground.Size = {32.0f, 1.0f, 28.0f};
     next.Objects.push_back(ground);
     SceneObjectDefinition player;
     player.Id = next.PlayerId;
     player.Type = SceneObjectType::Lucian;
+    player.CameraInteraction = GetNewObjectCameraInteraction(player.Type);
     player.InitialTransform.SetPosition({0.0f, 0.0f, -3.0f});
     next.Objects.push_back(player);
     m_Definition = std::move(next);
@@ -264,6 +291,7 @@ bool SceneEditor::AddObject(SceneObjectType type, std::string& error)
     SceneObjectDefinition object;
     object.Id = MakeObjectId();
     object.Type = type;
+    object.CameraInteraction = GetNewObjectCameraInteraction(type);
     const SceneObjectDefinition* selected =
         (m_Selection.Type == EditorSelection::Kind::Object) ? next.FindObject(m_Selection.Id) : nullptr;
     if (selected)

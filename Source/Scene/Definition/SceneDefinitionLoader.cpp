@@ -6,9 +6,12 @@
 #include <set>
 #include <stdexcept>
 
-#include "File/JsonFile.h"
+#include "Camera/CameraInteractionSettingsLoader.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/JsonFile.h"
+#include "File/JsonData.h"
+
+#include "File/AssetPath.h"
 
 #include "Scene/Definition/SceneDefinition.h"
 
@@ -281,12 +284,15 @@ namespace
             throw std::runtime_error("Unsupported V2 object type: " + type);
         }
         result.IsActive = value.value("active", true);
-        const std::string cameraContext = "Object " + result.Id + ".cameraObstacle";
-        Require(!value.contains("cameraObstacle") || value.at("cameraObstacle").is_string(), cameraContext + " must be a string.");
-        const std::string cameraObstacle = value.value("cameraObstacle", std::string("Block"));
-        Require(cameraObstacle == "Block" || cameraObstacle == "Fade", cameraContext + " must be Block or Fade.");
-        result.CameraObstacle = (cameraObstacle == "Fade") ? CameraObstacleMode::Fade : CameraObstacleMode::Block;
-        Require(!value.contains("cameraObstacle") || IsTerrainType(result.Type), cameraContext + " is only valid for terrain.");
+        Require(!value.contains("cameraObstacle"), "Object " + result.Id + ".cameraObstacle is not supported in format 2.");
+        const std::string cameraContext = "Object " + result.Id + ".cameraInteraction";
+        CameraInteractionSettings& interaction = result.CameraInteraction;
+        CameraInteractionSettingsLoader::Read(
+            JsonData::Object(value, "cameraInteraction", "Object " + result.Id), interaction, cameraContext);
+        if (!AllowsCameraQueries(result.Type) && (interaction.IsCollisionEnabled || interaction.IsOcclusionFadeEnabled))
+        {
+            JsonData::Fail(cameraContext, "this object type does not participate in camera collision or occlusion.");
+        }
         const nlohmann::json& transform = value.value("transform", Json::object());
         Require(transform.is_object(), "Transform must be an object.");
         result.InitialTransform.SetPosition(Vector(transform, "position", Vector3::Zero));
@@ -330,8 +336,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
     try
     {
         Require(document.is_object(), "Level must be an object.");
-        Require(document.at("formatVersion").is_number_integer() && document.at("formatVersion") == 1,
-            "Unsupported V2 level formatVersion.");
+        JsonData::RequireFormatVersion(document, 2, "Level");
         SceneDefinition result;
         result.Name = document.at("name").get<std::string>();
         result.PlayerId = document.at("playerId").get<std::string>();
@@ -424,7 +429,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
 bool SceneDefinitionLoader::Load(const std::string& filePath, SceneDefinition& outDefinition, std::string& error)
 {
     std::string resolved;
-    if (!ResourceManager::ResolvePath(filePath, resolved, error)) return false;
+    if (!AssetPath::Resolve(filePath, resolved, error)) return false;
 
     try
     {

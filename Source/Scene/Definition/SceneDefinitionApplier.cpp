@@ -6,6 +6,7 @@
 #include <string>
 #include <utility>
 #endif
+#include "Camera/CameraInteractionState.h"
 #include "Core/Game.h"
 
 #include "Graphics/Settings/RenderingSettingsLoader.h"
@@ -48,6 +49,15 @@ namespace
             return &enemy->GetModelAppearance();
         }
         return nullptr;
+    }
+
+    // カメラと関わる物体だけが状態を持つ。持たない物体には何もしない。
+    void ApplyCameraInteraction(ObjectBase& object, const CameraInteractionSettings& settings)
+    {
+        if (CameraInteractionState* state = object.GetCameraInteractionState())
+        {
+            state->SetSettings(settings);
+        }
     }
 
     void ApplyAppearance(ObjectBase& object, const SceneObjectAppearanceSettings& settings)
@@ -163,6 +173,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     case SceneObjectType::Goal:
     {
         std::shared_ptr<GoalObject> goal = std::make_shared<GoalObject>(definition.Size, GetPlayer());
+        ApplyCameraInteraction(*goal, definition.CameraInteraction);
         goal->SetTransform(definition.InitialTransform);
         if (!goal->Initialize(error)) return false;
 
@@ -172,6 +183,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     case SceneObjectType::Lucian:
     {
         std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>(objects, collision);
+        ApplyCameraInteraction(*player, definition.CameraInteraction);
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
 
@@ -200,6 +212,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         {
             enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager(), game.GetBulletManager());
         }
+        ApplyCameraInteraction(*enemy, definition.CameraInteraction);
         enemy->SetTransform(definition.InitialTransform);
         if (!enemy->Initialize(error)) return false;
 
@@ -209,7 +222,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     }
     if (terrain)
     {
-        terrain->SetCameraObstacleMode(definition.CameraObstacle);
+        ApplyCameraInteraction(*terrain, definition.CameraInteraction);
         terrain->SetTransform(definition.InitialTransform);
         if (!terrain->Initialize(error)) return false;
 
@@ -347,12 +360,9 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         {
             object->SetActive(next.IsActive);
         }
-        if (next.CameraObstacle != previous->CameraObstacle)
+        if (next.CameraInteraction != previous->CameraInteraction)
         {
-            if (StageTerrainBase* terrain = dynamic_cast<StageTerrainBase*>(object.get()))
-            {
-                terrain->SetCameraObstacleMode(next.CameraObstacle);
-            }
+            ApplyCameraInteraction(*object, next.CameraInteraction);
         }
         if (next.Appearance != previous->Appearance)
         {

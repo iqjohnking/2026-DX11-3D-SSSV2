@@ -137,7 +137,7 @@ void EnemyRobotBase::Draw()
     if (!renderer) return;
 
     renderer->BindToonForDraw();
-    renderer->BindAlphaDitherWithoutFarFade();
+    renderer->BindObjectAlphaDither(m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
     m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
     m_Model->Draw(GetModelWorld(), m_Appearance);
 }

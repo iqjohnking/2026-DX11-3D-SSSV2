@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <optional>
+#include "Camera/CameraInteractionSettings.h"
 #include "Collision/AttackSettings.h"
 #include <string>
 #include "Graphics/Material/ModelAppearance.h"
@@ -12,6 +13,8 @@
 class ObjectManager;
 class StaticModel;
 class Shader;
+// Draw が主役の距離フェードを参照で受け取る。
+struct AlphaDitherParams;
 
 // 通常射撃の調整値。位置と距離はワールド単位、発射口の前方は子機素材の +X。
 struct LucianDroneShootingSettings
@@ -78,13 +81,18 @@ public:
     void StopFiring() { m_IsContinuousFireEnabled = false; }
     // 掴む位置の解算に使う。キャラクターの空中状態は Lucian 本体が管理する。
     const Transform& GetTransform() const { return m_Transform; }
-    void Draw();
+    // 無人機は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、本体は独自の設定を持たない。
+    // 発射する子弾は別の物体なので、カメラ設定を別に持つ。
+    void Draw(const AlphaDitherParams& alphaDither, float cameraOpacity);
     void DrawShadow();
+    void SetProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_ProjectileCameraInteraction = settings; }
+    const CameraInteractionSettings& GetProjectileCameraInteraction() const { return m_ProjectileCameraInteraction; }
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
 
 private:
     void UpdatePose(const DirectX::SimpleMath::Vector3& targetPosition, float facingYaw, float deltaTime,
         const DirectX::SimpleMath::Vector3* aimPosition, bool isFollowPosition);
+    CameraInteractionSettings m_ProjectileCameraInteraction{};
     DirectX::SimpleMath::Vector3 m_OrbitDirection2D{};
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;

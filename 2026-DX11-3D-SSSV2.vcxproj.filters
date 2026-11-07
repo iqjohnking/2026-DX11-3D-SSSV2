@@ -128,6 +128,12 @@
     <ClCompile Include="Source\File\JsonData.cpp">
       <Filter>Source\File</Filter>
     </ClCompile>
+    <ClCompile Include="Source\File\AssetPath.cpp">
+      <Filter>Source\File</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Camera\CameraInteractionSettingsLoader.cpp">
+      <Filter>Source\Camera</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Collision\AttackSettingsLoader.cpp">
       <Filter>Source\Collision</Filter>
     </ClCompile>
@@ -200,6 +206,9 @@
       <Filter>Source\File</Filter>
     </ClInclude>
     <ClInclude Include="Source\File\JsonData.h">
+      <Filter>Source\File</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\File\AssetPath.h">
       <Filter>Source\File</Filter>
     </ClInclude>
     <ClInclude Include="Source\Math\MathUtil.h">
@@ -317,7 +326,10 @@
     <ClInclude Include="Source\Scene\SceneManager.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Collision\CameraObstacleMode.h"><Filter>Source\Collision</Filter></ClInclude>
+    <ClInclude Include="Source\Camera\CameraInteractionSettings.h"><Filter>Source\Camera</Filter></ClInclude>
+    <ClInclude Include="Source\Camera\CameraInteractionState.h"><Filter>Source\Camera</Filter></ClInclude>
+    <ClInclude Include="Source\Camera\CameraInteractionSettingsLoader.h"><Filter>Source\Camera</Filter></ClInclude>
+    <ClInclude Include="Source\Graphics\Material\AlphaDitherResolve.h"><Filter>Source\Graphics\Material</Filter></ClInclude>
     <ClInclude Include="Source\Collision\Collider.h">
       <Filter>Source\Collision</Filter>
     </ClInclude>

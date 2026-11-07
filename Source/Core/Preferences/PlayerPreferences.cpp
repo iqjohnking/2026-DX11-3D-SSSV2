@@ -8,7 +8,7 @@
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/AssetPath.h"
 
 namespace
 {
@@ -32,7 +32,7 @@ namespace
     std::filesystem::path Resolve()
     {
         std::string path, error;
-        if (!ResourceManager::ResolvePath(PlayerPreferences::kPath, path, error))
+        if (!AssetPath::Resolve(PlayerPreferences::kPath, path, error))
         {
             throw std::runtime_error(error);
         }

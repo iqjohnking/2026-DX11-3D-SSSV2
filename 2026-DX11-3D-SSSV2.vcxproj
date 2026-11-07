@@ -92,6 +92,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\File\JsonFile.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionSettings.cpp" />
     <ClCompile Include="Source\File\JsonData.cpp" />
+    <ClCompile Include="Source\File\AssetPath.cpp" />
+    <ClCompile Include="Source\Camera\CameraInteractionSettingsLoader.cpp" />
     <ClCompile Include="Source\Collision\AttackSettingsLoader.cpp" />
     <ClCompile Include="Source\File\IniFile.cpp" />
     <ClCompile Include="third_party\imgui\imgui.cpp">
@@ -126,6 +128,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Tools\Debug\DebugManager.h" />
     <ClInclude Include="Source\File\JsonFile.h" />
     <ClInclude Include="Source\File\JsonData.h" />
+    <ClInclude Include="Source\File\AssetPath.h" />
     <ClInclude Include="Source\Math\MathUtil.h" />
     <ClInclude Include="Source\File\IniFile.h" />
     <ClInclude Include="third_party\imgui\imconfig.h" />
@@ -175,7 +178,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Collision\CollisionSystem.h" />
     <ClInclude Include="Source\Scene\SceneManager.h" />
     <ClInclude Include="Source\Collision\Collider.h" />
-    <ClInclude Include="Source\Collision\CameraObstacleMode.h" />
+    <ClInclude Include="Source\Camera\CameraInteractionSettings.h" />
+    <ClInclude Include="Source\Camera\CameraInteractionState.h" />
+    <ClInclude Include="Source\Camera\CameraInteractionSettingsLoader.h" />
+    <ClInclude Include="Source\Graphics\Material\AlphaDitherResolve.h" />
     <ClInclude Include="Source\Collision\AttackSettings.h" />
     <ClInclude Include="Source\Graphics\Material\AlphaDitherParams.h" />
     <ClInclude Include="Source\Collision\AttackSettingsLoader.h" />

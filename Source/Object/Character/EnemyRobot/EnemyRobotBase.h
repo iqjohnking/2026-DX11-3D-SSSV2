@@ -2,6 +2,7 @@
 
 #include <atomic>
 
+#include "Camera/CameraInteractionState.h"
 #include "Object/Character/EnemyBase.h"
 #include "Graphics/Material/ModelAppearance.h"
 #include "Object/Character/EnemyRobot/Action/EnemyRobotActionController.h"
@@ -39,6 +40,8 @@ public:
     void Update(float deltaTime) override;
     void Draw() override;
     void DrawShadow() override;
+    // 敵は避障・遮蔽・距離フェードの対象なので、カメラ設定と遮蔽の不透明度を持つ。
+    CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 
 protected:
     // 最大体力は Initialize で設定ファイルから設定する。
@@ -59,6 +62,7 @@ private:
     void UpdateBodyAndHurtColliders();
     void FinishDeath();
     DirectX::SimpleMath::Matrix GetModelWorld() const;
+    CameraInteractionState m_CameraInteraction;
     ObjectManager& m_Objects;
     CollisionSystem& m_Collision;
     // Animator が借用する骨格を、再生状態より長く保持する。

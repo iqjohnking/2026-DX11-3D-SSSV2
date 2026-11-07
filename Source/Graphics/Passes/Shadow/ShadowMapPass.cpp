@@ -17,7 +17,7 @@
 
 #include "Object/ObjectManager.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/AssetPath.h"
 
 #include "Scene/SceneLightingSettings.h"
 
@@ -152,7 +152,7 @@ HRESULT ShadowMapPass::Initialize(Renderer& renderer)
     if (!device) return E_UNEXPECTED;
 
     std::string path, error;
-    if (!ResourceManager::ResolvePath("shader/ShadowDepthPS.cso", path, error)) return E_FAIL;
+    if (!AssetPath::Resolve("shader/ShadowDepthPS.cso", path, error)) return E_FAIL;
 
     const std::filesystem::path shaderPath(std::u8string(path.begin(), path.end()));
     ComPtr<ID3DBlob> code;

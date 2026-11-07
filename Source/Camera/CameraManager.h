@@ -47,7 +47,7 @@ public:
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     // 現在の制御に従ってカメラの視点を更新する。
     void Update(float deltaTime);
-    // プレイヤーを遮る Fade 地形を、カメラ位置からの視線で調べて淡化・復帰させる。
+    // プレイヤーを遮る物体を、各物体の設定に従って淡化・復帰させる。
     void UpdateOcclusion(float opacity, float fadeRatePerSecond, float restoreRatePerSecond, float deltaTime);
     void SetPlayerPreferences(const PlayerPreferencesData& preferences);
     bool BeginPhotoMode(const FreeCameraControllerSettings& settings);

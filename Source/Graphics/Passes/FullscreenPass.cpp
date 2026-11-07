@@ -8,7 +8,7 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ShaderSlots.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/AssetPath.h"
 
 namespace
 {
@@ -17,7 +17,7 @@ namespace
         if (!relativePath) return E_INVALIDARG;
 
         std::string path, error;
-        if (!ResourceManager::ResolvePath(relativePath, path, error)) return E_FAIL;
+        if (!AssetPath::Resolve(relativePath, path, error)) return E_FAIL;
 
         const std::filesystem::path shaderPath(std::u8string(path.begin(), path.end()));
         return D3DReadFileToBlob(shaderPath.c_str(), code.GetAddressOf());

@@ -6,6 +6,7 @@
 
 #include <Windows.h>
 
+#include "Camera/CameraInteractionState.h"
 #include "Camera/GameplayCameraController.h"
 #include "Camera/VictoryCameraController.h"
 
@@ -13,7 +14,6 @@
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/ObjectManager.h"
-#include "Object/Terrain/StageTerrainBase.h"
 
 using DirectX::SimpleMath::Vector3;
 
@@ -141,8 +141,8 @@ void CameraManager::Update(float deltaTime)
     }
 }
 
-// ゲームプレイ用カメラからプレイヤーの Capsule 軸（両端と中央）への視線を作り、Fade 地形の不透明度を更新する。
-// ゲームプレイ用カメラでない間や Photo Mode 中は視線を作らず、すべての Fade 地形を元へ戻す。
+// ゲームプレイ用カメラからプレイヤーの Capsule 軸（両端と中央）への視線を作り、有効な物体の不透明度を更新する。
+// ゲームプレイ用カメラでない間や Photo Mode 中は視線を作らず、物体を元へ戻す。
 void CameraManager::UpdateOcclusion(float opacity, float fadeRatePerSecond, float restoreRatePerSecond, float deltaTime)
 {
     if (!m_Objects) return;
@@ -170,24 +170,18 @@ void CameraManager::UpdateOcclusion(float opacity, float fadeRatePerSecond, floa
     }
     for (const std::shared_ptr<ObjectBase>& object : m_Objects->GetObjects())
     {
-        StageTerrainBase* terrain = dynamic_cast<StageTerrainBase*>(object.get());
-        if (!terrain)
+        // カメラと関わらない物体（UI・スプライトなど）は状態を持たないので飛ばす。
+        CameraInteractionState* camera = object->GetCameraInteractionState();
+        if (!camera)
         {
             continue;
         }
         bool isOccluding = false;
-        if (terrain->IsActive())
+        if (object->IsActive() && object.get() != player.get() && camera->GetSettings().IsOcclusionFadeEnabled)
         {
-            for (const Collider& collider : terrain->GetColliders())
-            {
-                if (CollisionSystem::IsCameraOccluding(collider, segments))
-                {
-                    isOccluding = true;
-                    break;
-                }
-            }
+            isOccluding = CollisionSystem::IsCameraOccluding(*object, segments);
         }
-        terrain->UpdateCameraFade(isOccluding, opacity, fadeRatePerSecond, restoreRatePerSecond, deltaTime);
+        camera->UpdateFade(isOccluding, opacity, fadeRatePerSecond, restoreRatePerSecond, deltaTime);
     }
 }
 

@@ -5,11 +5,13 @@
         "restoreRatePerSecond": 6.0
     },
     "defaultAlphaDither": {
+        "farFadeStart": 50.0,
+        "farFadeEnd": 55.0,
         "ditherPatternSize": 4.0,
         "nearFadeEnd": 0.0,
         "nearFadeStart": 1.05
     },
-    "formatVersion": 1,
+    "formatVersion": 2,
     "lucian": {
         "alphaDither": {
             "ditherPatternSize": 4.0,
@@ -17,6 +19,12 @@
             "farFadeStart": 50.0,
             "nearFadeEnd": 0.0,
             "nearFadeStart": 0.5
+        },
+        "droneProjectileCamera": {
+            "collisionEnabled": false,
+            "occlusionFadeEnabled": false,
+            "nearFadeEnabled": true,
+            "farFadeEnabled": false
         },
         "faceCastShadowEnabled": true,
         "faceSdfEnabled": true,

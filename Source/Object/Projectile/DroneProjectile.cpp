@@ -18,12 +18,14 @@
 using namespace DirectX::SimpleMath;
 
 DroneProjectile::DroneProjectile(std::shared_ptr<const StaticModel> model, std::shared_ptr<const Shader> shader,
-    float radius, const AttackSettings& attack)
-    : m_Model(std::move(model)), m_Shader(std::move(shader)), m_Radius(radius), m_Attack(attack)
+    float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction)
+    : m_Model(std::move(model)), m_Shader(std::move(shader)), m_Radius(radius), m_Attack(attack),
+      m_CameraInteraction(cameraInteraction)
 {
     Collider collider;
     collider.type = ColliderType::Sphere;
     collider.kind = ColliderKind::Attack;
+    collider.IsCameraShape = true;
     collider.sphere.Radius = radius;
     collider.Attack = attack;
     m_AttackColliderId = AddCollider(std::move(collider)).GetId();
@@ -146,7 +148,7 @@ void DroneProjectile::Draw()
 
     m_Shader->SetGpu();
     renderer->BindToonForDraw();
-    renderer->BindAlphaDitherWithoutFarFade();
+    renderer->BindObjectAlphaDither(m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
     const Matrix world = Matrix::CreateScale(m_Radius) * Matrix::CreateTranslation(GetTransform().GetPosition());
     m_Model->Draw(world, InstanceOverride{});
 }

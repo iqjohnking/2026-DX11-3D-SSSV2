@@ -47,7 +47,8 @@ public:
     void DisableAttackHitbox() { m_IsAttackHitboxEnabled = m_IsAttackWindowPassedThisFrame = false; }
     // 有効な攻撃フレームだけ true を返す。false の時は出力を変更しない。
     bool TryGetAttackCollider(BoundingCapsule& outCapsule) const;
-    void Draw(const AlphaDitherParams& alphaDither);
+    // 剣は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、独自の設定は持たない。
+    void Draw(const AlphaDitherParams& alphaDither, float cameraOpacity);
     void DrawShadow();
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
     // 軌跡の寿命は延長しない。軌跡は ObjectManager が所有する。

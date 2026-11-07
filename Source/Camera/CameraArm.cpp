@@ -72,6 +72,7 @@ void CameraArm::Update(
     float yaw,
     float pitch,
     const CollisionSystem& collision,
+    const ObjectBase* ignored,
     float deltaTime,
     bool isSnap,
     std::optional<float> armLength)
@@ -114,7 +115,7 @@ void CameraArm::Update(
     float safeLength = length;
     float hitT = 1.0f;
     m_IsColliding = m_Settings.IsCollisionEnabled && length > 1.0e-6f &&
-        collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT);
+        collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT, ignored);
     if (m_IsColliding)
     {
         safeLength = std::max(0.0f, length * hitT - m_Settings.CollisionMargin);
@@ -132,7 +133,7 @@ void CameraArm::Update(
         safeLength = length;
         hitT = 1.0f;
         m_IsColliding = m_Settings.IsCollisionEnabled && length > 1.0e-6f &&
-            collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT);
+            collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT, ignored);
         if (m_IsColliding)
         {
             safeLength = std::max(0.0f, length * hitT - m_Settings.CollisionMargin);

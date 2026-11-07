@@ -1,12 +1,13 @@
 ﻿#include "Resource/ResourceManager.h"
 
 #include <chrono>
-#include <filesystem>
 #include <vector>
 
 #include <Windows.h>
 
 #include "Audio/SoundData.h"
+
+#include "File/AssetPath.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Import/AnimationLoader.h"
@@ -14,67 +15,6 @@
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Model/SkinnedModel.h"
 #include "Graphics/Model/StaticModel.h"
-
-bool ResourceManager::ResolvePath(const std::string& path, std::string& normalized, std::string& error)
-{
-    error.clear();
-    normalized.clear();
-    if (path.empty())
-    {
-        error = "Resource path is empty.";
-        return false;
-    }
-    try
-    {
-        std::filesystem::path resolved = std::filesystem::path(std::u8string(path.begin(), path.end()));
-        if (resolved.is_relative())
-        {
-            std::wstring executable(32768, L'\0');
-            const DWORD length = GetModuleFileNameW(nullptr, executable.data(), static_cast<DWORD>(executable.size()));
-            if (length == 0 || length >= executable.size())
-            {
-                error = "Failed to resolve the executable directory.";
-                return false;
-            }
-            executable.resize(length);
-            std::filesystem::path baseDirectory = std::filesystem::path(executable).parent_path();
-            if (*resolved.begin() == L"assets")
-            {
-                // VS が指定した開発用素材を使う。未指定なら配布用の EXE/assets を使う。
-                std::wstring assetRoot(32768, L'\0');
-                const DWORD rootLength = GetEnvironmentVariableW(
-                    L"SSS_ASSET_ROOT",
-                    assetRoot.data(),
-                    static_cast<DWORD>(assetRoot.size()));
-                if (rootLength >= assetRoot.size())
-                {
-                    error = "SSS_ASSET_ROOT is too long.";
-                    return false;
-                }
-                if (rootLength > 0)
-                {
-                    assetRoot.resize(rootLength);
-                    baseDirectory = std::filesystem::path(assetRoot);
-                    if (!baseDirectory.is_absolute())
-                    {
-                        error = "SSS_ASSET_ROOT must be an absolute path.";
-                        return false;
-                    }
-                    resolved = resolved.lexically_relative(L"assets");
-                }
-            }
-            resolved = baseDirectory / resolved;
-        }
-        const std::u8string utf8 = std::filesystem::absolute(resolved).lexically_normal().generic_u8string();
-        normalized.assign(utf8.begin(), utf8.end());
-        return true;
-    }
-    catch (const std::filesystem::filesystem_error& exception)
-    {
-        error = "Invalid resource path: " + path + " — " + exception.what();
-        return false;
-    }
-}
 
 std::shared_ptr<ResourceManager> ResourceManager::GetInstance()
 {
@@ -90,7 +30,7 @@ std::shared_ptr<const Texture> ResourceManager::LoadTexture(
     std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string path;
-    if (!ResolvePath(filePath, path, error))
+    if (!AssetPath::Resolve(filePath, path, error))
     {
         return nullptr;
     }
@@ -150,12 +90,12 @@ std::shared_ptr<const Shader> ResourceManager::LoadShader(
     std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string vertexPath, pixelPath, geometryPath;
-    if (!ResolvePath(vertexShaderPath, vertexPath, error) ||
-        !ResolvePath(pixelShaderPath, pixelPath, error))
+    if (!AssetPath::Resolve(vertexShaderPath, vertexPath, error) ||
+        !AssetPath::Resolve(pixelShaderPath, pixelPath, error))
     {
         return nullptr;
     }
-    if (!geometryShaderPath.empty() && !ResolvePath(geometryShaderPath, geometryPath, error))
+    if (!geometryShaderPath.empty() && !AssetPath::Resolve(geometryShaderPath, geometryPath, error))
     {
         return nullptr;
     }
@@ -181,7 +121,7 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
     std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string path;
-    if (!ResolvePath(modelPath, path, error))
+    if (!AssetPath::Resolve(modelPath, path, error))
     {
         return nullptr;
     }
@@ -229,7 +169,7 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
     std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string path;
-    if (!ResolvePath(modelPath, path, error)) return nullptr;
+    if (!AssetPath::Resolve(modelPath, path, error)) return nullptr;
 
     if (const std::unordered_map<std::string, std::shared_ptr<const SkinnedModel>>::iterator found = m_SkinnedModels.find(path); found != m_SkinnedModels.end())
     {
@@ -271,7 +211,7 @@ std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(
     std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string modelFile, animationFile;
-    if (!ResolvePath(modelPath, modelFile, error) || !ResolvePath(animationPath, animationFile, error))
+    if (!AssetPath::Resolve(modelPath, modelFile, error) || !AssetPath::Resolve(animationPath, animationFile, error))
     {
         return nullptr;
     }
@@ -296,7 +236,7 @@ std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePat
     std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string path;
-    if (!ResolvePath(filePath, path, error))
+    if (!AssetPath::Resolve(filePath, path, error))
     {
         return nullptr;
     }

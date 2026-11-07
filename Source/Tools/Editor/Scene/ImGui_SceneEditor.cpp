@@ -18,7 +18,7 @@
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/AssetPath.h"
 
 #include "Tools/Editor/Character/ImGui_LucianAnimationEditor.h"
 #include "Tools/Editor/Rendering/ImGui_LucianRenderingSettings.h"
@@ -170,7 +170,7 @@ namespace
         if (action == FileAction::SaveAs && s_Files.PendingPath != editor.GetSourcePath())
         {
             std::string resolved, message;
-            if (!ResourceManager::ResolvePath(s_Files.PendingPath, resolved, message))
+            if (!AssetPath::Resolve(s_Files.PendingPath, resolved, message))
             {
                 editor.SetMessage(message);
                 s_Files.Pending = FileAction::None;
@@ -210,7 +210,7 @@ namespace
         if (ImGui::BeginCombo("Stage files", "assets/stage/*.json"))
         {
             std::string resolved, message;
-            if (ResourceManager::ResolvePath("assets/stage", resolved, message))
+            if (AssetPath::Resolve("assets/stage", resolved, message))
             {
                 std::error_code error;
                 std::filesystem::directory_iterator files(std::filesystem::path(std::u8string(resolved.begin(), resolved.end())), error);
@@ -450,15 +450,37 @@ namespace
         {
             ImGui::TextWrapped("Position is the saved spawn. Editing also moves the current character; gameplay continues.");
         }
-        if (IsTerrainType(object.Type))
+        ImGui::SeparatorText("Camera interaction");
+        ImGui::PushID("CameraInteraction");
+        CameraInteractionSettings& interaction = object.CameraInteraction;
+        const bool isGoal = object.Type == SceneObjectType::Goal;
+        ImGui::BeginDisabled(!AllowsCameraQueries(object.Type));
+        isChanged |= ImGui::Checkbox("Camera collision", &interaction.IsCollisionEnabled);
+        isChanged |= ImGui::Checkbox("Fade when occluding player", &interaction.IsOcclusionFadeEnabled);
+        ImGui::EndDisabled();
+        if (isPlayer)
         {
-            int cameraObstacle = (object.CameraObstacle == CameraObstacleMode::Fade) ? 1 : 0;
-            if (ImGui::Combo("Camera obstacle", &cameraObstacle, "Block\0Fade\0"))
+            ImGui::TextDisabled("The camera does not treat its own target as an obstacle.");
+        }
+        if (isGoal)
+        {
+            ImGui::TextDisabled("The goal sensor is ignored by the camera.");
+        }
+        AlphaDitherParams ditherDefaults;
+        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+        {
+            ditherDefaults = renderer->GetDefaultAlphaDither();
+        }
+        if (isPlayer)
+        {
+            const std::shared_ptr<ObjectBase> current = game.GetSceneDefinitionApplier().FindObject(id);
+            if (const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(current))
             {
-                object.CameraObstacle = (cameraObstacle == 1) ? CameraObstacleMode::Fade : CameraObstacleMode::Block;
-                isChanged = true;
+                ditherDefaults = player->GetAlphaDitherParams();
             }
         }
+        isChanged |= ImGui_ModelAppearance::DrawCameraDistanceFade("Distance fade", interaction, ditherDefaults);
+        ImGui::PopID();
         isChanged |= ImGui_Transform::Draw(object.InitialTransform, true, object.Type == SceneObjectType::StageCylinder);
         ImGui::SeparatorText("Original Size");
         switch (object.Type)

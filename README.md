@@ -42,7 +42,7 @@ Debug 版ではさらに次の処理を行う（Release にはない）。InputA
 | `Source/Collision/CollisionSystem.h`、`Source/Collision/CollisionSystem.cpp` | 收集目前世界 Collider，重疊判定、通知與查詢 |
 | `Source/Collision/Collider.h`、`Source/Collision/Collider.cpp` | 形狀、用途、啟用狀態與形狀組合分派 |
 | `Source/Collision/CollisionGeometry.h`、`Source/Collision/CollisionGeometry.cpp` | 從原專案移植的幾何資料、判定、接觸與 Sweep 計算 |
-| `Source/Resource/ResourceManager.h`、`Source/Resource/ResourceManager.cpp` | 素材路徑解析（`ResolvePath()`）與貼圖、Shader、模型、動畫、音效資料的共享快取 |
+| `Source/Resource/ResourceManager.h`、`Source/Resource/ResourceManager.cpp` | 貼圖、Shader、模型、動畫、音效資料的共享快取；路徑解析交給 `File/AssetPath` |
 | `Source/Scene/Definition/SceneDefinition.h`、`Source/Scene/Definition/SceneDefinitionLoader.*`、`Source/Scene/Definition/SceneDefinitionApplier.*` | 關卡 JSON 的資料、讀取驗證（遊戲與編輯器共用）與物件建立；`SceneDefinitionWriter` 只在 Debug 編譯 |
 | `Source/Scene/Stage/GameplayStage.*`、`Source/Scene/Stage/Flow/StageFlowController.*`、`Source/Scene/Stage/Area/StageAreaController.*` | GameplayStage 協調關卡；StageFlowController 判定 Goal 並推進勝利演出；StageAreaController 依玩家位置選出移動、相機與光源設定 |
 | `Source/UI/HUD/GameUIManager.*`、`Source/UI/Pause/PauseMenu.*`、`Source/UI/Pause/PauseMenuView.*` | 場景遊戲 UI；暫停選單的操作與畫面 |
@@ -51,6 +51,8 @@ Debug 版ではさらに次の処理を行う（Release にはない）。InputA
 | `Source/Camera/AreaCameraSettings.h` | Area 的相機 Profile，組合 Arm、控制器與視角設定 |
 | `Source/Camera/GameplayCameraSettings.h` | 遊戲相機的操作與鎖定構圖設定；`CameraArmSettings` 定義於 `CameraArm.h` |
 | `Source/File/JsonData.*` | 資料檔共用的 JSON 讀值：鍵名檢查、型別與有限值檢查、含鍵位置的錯誤訊息、float 的最短十進位輸出 |
+| `Source/File/AssetPath.*` | 素材路徑解析（`AssetPath::Resolve()`）：相對路徑換成實際的 UTF-8 絕對路徑，不依賴 GPU 或資源管理 |
+| `Source/Camera/CameraInteractionSettings.h`、`Source/Camera/CameraInteractionState.h`、`Source/Camera/CameraInteractionSettingsLoader.*` | 物件與相機的關係（避障、遮擋淡化、距離淡化）的設定值、只給 3D 互動物件持有的執行時狀態，以及關卡 JSON 與 `rendering.json` 共用的讀寫 |
 | `Source/Object/Character/Lucian/Data/LucianDataLoader.*`、`Source/Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.*`、`Source/Graphics/Particles/ParticleEffectPresets.*` | 角色與粒子資料檔的讀取，見「資料檔與調整值」 |
 | `Source/Tools/Editor/Scene/SceneEditor.*`、`Source/Tools/Editor/`、`Source/Tools/Debug/` 的 ImGui 面板 | （僅 Debug）關卡編輯器與 ImGui 面板，Release 不參與編譯 |
 | `Source/Object/Character/Lucian/`、`Source/Graphics/Animation/FootIK.*`、`Source/Graphics/Animation/SkirtCloth.*`、`Source/Object/Character/PlayerGroundIndicator.*` | Lucian 角色、動作與動畫控制、Foot IK、裙布模擬與著地點表示，見下方 Lucian 各章節 |
@@ -77,7 +79,7 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 
 未指定 `SSS_ASSET_ROOT` 時，程式讀取執行檔旁的 `assets`。建置後的 `CopyAssets` 自動複製完整素材目錄並保留子資料夾；發布時將輸出目錄的 exe、DLL、`shader` 與 `assets` 一起帶走即可。
 
-模型、貼圖、動畫、音效和字型都共用 `ResourceManager::ResolvePath()`。`SSS_ASSET_ROOT` 必須是絕對路徑；Shader 的 `.cso` 與 `config`（本機偏好與開發工具狀態）仍以執行檔位置為基準；遊戲調整值放在 `assets/settings` 與 `assets/animation_settings`，跟著素材根目錄，所有解析都不依賴目前工作目錄。
+模型、貼圖、動畫、音效、字型與 JSON 資料檔都共用 `AssetPath::Resolve()`（`Source/File/AssetPath.*`）。`SSS_ASSET_ROOT` 必須是絕對路徑；Shader 的 `.cso` 與 `config`（本機偏好與開發工具狀態）仍以執行檔位置為基準；遊戲調整值放在 `assets/settings` 與 `assets/animation_settings`，跟著素材根目錄，所有解析都不依賴目前工作目錄。
 
 ## 資料檔與調整值
 
@@ -123,7 +125,7 @@ GameScene 預設使用第三人稱 GameplayCameraController，Debug 版的 F1 �
 Debug 版 F3 的 **Runtime Camera** 視窗顯示目前相機的位置、注視點、FOV 與裁切面，並可調整自由相機的位置、角度、水平／垂直移動速度、感度與角度限制。Area 使用的相機 Profile（FOV、yaw／pitch、輸入模式與速度／反轉、注視點偏移，以及 Arm 的長度／支點與鏡頭偏移／跟隨速度／碰撞留白／回復速度）要在 Scene Contents 選取後於 Inspector 編輯。
 相機由 CameraManager 持有；Controller 讀取角色位置與輸入，CameraArm 計算端點，Controller 決定注視點並寫入 Camera。TargetOffset 是世界座標支點偏移；SocketOffset 是 yaw 基準的局部偏移（Y 維持世界上方），與 LookAtOffset 的世界座標注視點偏移分開。
 Arm 分開保存未受碰撞修正的跟隨位置與實際端點，碰撞時立即回縮，解除後按秒平滑回復；目前使用既有 Stage 線段查詢。跟隨／回復速度單位為秒^-1，0 表示停用平滑。這些相機設定屬於 Area 的相機 Profile，存在關卡 JSON 的 `camera.profiles`，由 Area 選用；Debug 版可在 Inspector 編輯並保存，自由相機的設定不存檔。
-地形物件的 `cameraObstacle` 可設為 `Block`（相機避障）或 `Fade`（遮住玩家時以 Dither 淡化）；舊關卡省略時使用 `Block`。Debug 的 Scene Editor 可在地形 Inspector 設定並保存。淡化只用於遊戲相機，以玩家碰撞 Capsule 的兩端與中央進行遮擋查詢，陰影維持原樣；淡化程度與速度位於 `assets/settings/rendering.json` 的 `cameraOcclusion`。
+關卡物件的 `cameraInteraction` 分別指定相機避障、遮住玩家時淡化、近距離淡化及遠距離淡化；近遠距離可沿用共通設定或個別覆寫。Debug 的 Scene Editor 可在物件 Inspector 編輯並保存。遮擋淡化只用於遊戲相機，以玩家碰撞 Capsule 的兩端與中央進行查詢，陰影維持原樣；淡化程度與速度位於 `assets/settings/rendering.json` 的 `cameraOcclusion`。關卡使用格式版本 2。共通遠距淡化區間位於 `rendering.json` 的 `defaultAlphaDither`。鏡頭查詢使用地形的 Stage Collider、角色的 Body Collider，以及無人機子彈明確指定的球體。觸發區和追蹤目標本身不參與查詢。劍與無人機是主角的附屬物，距離淡化直接使用主角目前的設定（`lucian.alphaDither` 與場景中主角的 `cameraInteraction`），不另有個別設定，也不參與相機避障或遮擋查詢；無人機射出的 `DroneProjectile` 由 `lucian.droneProjectileCamera` 設定；其他一般子彈與粒子使用各自的繪製方式，不參與這項場景物件設定。
 第一個標準手把的左搖桿移動、右搖桿旋轉、LT/RT 升降。預設移動速度為每秒 6 單位，可透過 SetMoveSpeed 調整，也可停用手把操作。
 滑鼠差值不乘 deltaTime；鍵盤及手把速度按秒計算。自由相機模式停用角色操作，但角色落下與接地仍更新。
 
@@ -149,7 +151,7 @@ GameScene 依關卡 JSON 建立地形、Lucian、敵人與 Goal。勝利演出�
 
 ## 關卡 JSON 與 Area
 
-GameScene 的世界由 `assets/stage/v2_test.json`（`formatVersion` 1）配置，Debug 與 Release 讀取同一份：
+GameScene 的世界由 `assets/stage/v2_test.json`（`formatVersion` 2）配置，Debug 與 Release 讀取同一份：
 
 - `objects`：物件的 `id`、`type`（StageGround／StagePlatform／StageRamp／StageCylinder／Lucian／EnemyRobot／EnemyRobotRanged／Goal）、`active`、`transform`（position／rotationDegrees／scale）、`properties`（尺寸與形狀參數），以及可省略的 `appearance`（只有 `tint`；外框改存 `rendering.json`，寫了 `appearance.outline` 的關卡會驗證失敗）。`playerId` 指定玩家。
 - `camera`：初始相機位置與注視點、近遠裁切面，以及 `defaultProfileId` 與 `profiles`（FOV、yaw／pitch、輸入模式、Arm 與跟隨參數）。
@@ -625,7 +627,7 @@ F3 → Scene Contents 選取玩家 → Inspector 的 **Edit animation transition
 
 **Play From State** 暫停該角色的操作與位移並播放來源；**Start Blend To Target** 依參數要求轉場；**Preview Time** 可重設目前播放位置；**Stop Preview** 回到目前模式的 Idle／CombatIdle。關閉視窗、隱藏 F3 或更換選取物件也會退出預覽。時間圖表示兩段素材的位置與混合區間，不表示實際遊戲動作許可窗口。
 
-**Reload animation transitions** 與 Scene Contents 工具列的 **Save** 使用 `assets/animation_settings/lucian_animation_transitions.json`，經既有 ResourceManager 解析素材路徑。新角色初始化時自動讀取；缺檔或內容錯誤會回報失敗並保留原檔。重新載入錯誤時保留既有設定與原檔，Save 使用 JsonFile 的暫存後取代方式。各角色在執行時各自持有轉場設定；Save 不自動覆寫其他已存在角色的設定。
+**Reload animation transitions** 與 Scene Contents 工具列的 **Save** 使用 `assets/animation_settings/lucian_animation_transitions.json`，經 `AssetPath::Resolve()` 解析素材路徑。新角色初始化時自動讀取；缺檔或內容錯誤會回報失敗並保留原檔。重新載入錯誤時保留既有設定與原檔，Save 使用 JsonFile 的暫存後取代方式。各角色在執行時各自持有轉場設定；Save 不自動覆寫其他已存在角色的設定。
 
 Immediate 與 After Exit Time 在動作規則允許並提出要求後生效。After Exit Time 延後的是已允許的動畫轉場，不另行取消攻擊鎖定或提早放開收招。攻擊、閃避與轉身在動畫真正開始的瞬間才設定正式動作、方向與計時；等待時保留來源，重複要求不重設捕捉方向，閃避仍優先於攻擊。失去接地、傷害、死亡或停用必要輸入時取消待執行要求。來源循環跨過 100% 時也可開始轉場。目標開始位置略過的攻擊位移不補走，後續只計算實際取樣區間的距離。
 

@@ -4,6 +4,7 @@
 #include <optional>
 
 class CollisionSystem;
+class ObjectBase;
 
 struct CameraArmSettings
 {
@@ -35,6 +36,7 @@ public:
         float yaw,
         float pitch,
         const CollisionSystem& collision,
+        const ObjectBase* ignored,
         float deltaTime,
         bool isSnap = false,
         // 実行中だけの長さ。Area の保存値は変更しない。

@@ -2,6 +2,7 @@
 
 #include <atomic>
 
+#include "Camera/CameraInteractionState.h"
 #include "Graphics/Material/ModelAppearance.h"
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 #include "Object/Character/Lucian/LucianLockOn.h"
@@ -95,6 +96,8 @@ public:
     void Draw() override;
     void DrawShadow() override;
     bool IsShadowCaster() const override { return IsAlive(); }
+    // 主役は距離フェードだけを使う。避障と遮蔽の対象にはならない（場面の読み込みで禁止している）。
+    CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
     void FireDrone();
     void AttackWithSword();
 #if defined(_DEBUG)
@@ -131,6 +134,7 @@ private:
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
     void UpdateDeathPresentation(float deltaTime);
     void BindFaceSDF();
+    CameraInteractionState m_CameraInteraction;
     ModelAppearance m_Appearance;
     // 集合の所有権は持たない。発射した弾の登録先としてだけ利用する。
     ObjectManager& m_Objects;

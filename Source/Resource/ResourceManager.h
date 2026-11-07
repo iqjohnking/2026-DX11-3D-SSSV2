@@ -17,7 +17,7 @@ class AnimationClip;
 class SoundData;
 
 // 同じリソースを一度だけ読み込み、場面やオブジェクトへ共有する。
-// 素材は SSS_ASSET_ROOT、未指定なら EXE/assets から読む。他の相対パスは EXE 基準。
+// 受け取ったパスは File/AssetPath で実際の場所へ解決してから読む。解決の規則はそちらにまとめてある。
 // Game が開始・回収する一つの事前読み込みと、共用資源のキャッシュを管理する。
 class ResourceManager final
 {
@@ -26,9 +26,6 @@ public:
     ~ResourceManager();
     ResourceManager(const ResourceManager&) = delete;
     ResourceManager& operator=(const ResourceManager&) = delete;
-
-    // UTF-8 の絶対パスへ統一する。フォントにも共用し、GPU は必要としない。
-    static bool ResolvePath(const std::string& path, std::string& normalized, std::string& error);
 
     // 完成したテクスチャ・Shader は読み取り専用。SetGpu は共有資源を変更しない。
     // キャッシュがあれば再利用する。失敗時は nullptr と error を返し、登録しない。

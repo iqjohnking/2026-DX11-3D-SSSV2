@@ -9,3 +9,6 @@
 /.ai/
 /.codex/
 /debugKiroku/
+/.codegraph/
+/.claude/
+/.mcp.json

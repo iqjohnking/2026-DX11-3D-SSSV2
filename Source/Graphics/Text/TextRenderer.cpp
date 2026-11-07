@@ -10,7 +10,7 @@
 
 #include "Math/MathUtil.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/AssetPath.h"
 
 using Microsoft::WRL::ComPtr;
 using DirectX::SimpleMath::Vector2;
@@ -83,7 +83,7 @@ HRESULT TextRenderer::LoadFonts()
 {
     // モデルと同じ素材ルートを使い、作業フォルダーには依存しない。
     std::string fontDirectory, error;
-    if (!ResourceManager::ResolvePath("assets/font", fontDirectory, error))
+    if (!AssetPath::Resolve("assets/font", fontDirectory, error))
     {
         OutputDebugStringA((error + "\n").c_str());
         return E_FAIL;

@@ -175,7 +175,7 @@
             0.0
         ]
     },
-    "formatVersion": 1,
+    "formatVersion": 2,
     "lighting": {
         "defaultProfileId": "default",
         "profiles": {
@@ -321,6 +321,12 @@
         {
             "active": true,
             "id": "ground",
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.0,
@@ -354,6 +360,12 @@
         {
             "active": true,
             "id": "platform_low",
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.0,
@@ -387,6 +399,12 @@
         {
             "active": true,
             "id": "platform_middle",
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.0,
@@ -420,6 +438,12 @@
         {
             "active": true,
             "id": "platform_high",
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.0,
@@ -453,6 +477,12 @@
         {
             "active": true,
             "id": "ramp_front",
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 6.0,
                 "radius": 1.0,
@@ -486,6 +516,12 @@
         {
             "active": true,
             "id": "ramp_rotated",
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 5.0,
                 "radius": 1.0,
@@ -519,6 +555,12 @@
         {
             "active": true,
             "id": "cylinder_low",
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.5,
@@ -552,6 +594,12 @@
         {
             "active": true,
             "id": "cylinder_high",
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 2.0,
@@ -585,6 +633,12 @@
         {
             "active": true,
             "id": "fade_cylinder_1",
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.5,
@@ -613,12 +667,17 @@
                     1.0
                 ]
             },
-            "type": "StageCylinder",
-            "cameraObstacle": "Fade"
+            "type": "StageCylinder"
         },
         {
             "active": true,
             "id": "fade_cylinder_2",
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.5,
@@ -647,12 +706,17 @@
                     1.0
                 ]
             },
-            "type": "StageCylinder",
-            "cameraObstacle": "Fade"
+            "type": "StageCylinder"
         },
         {
             "active": true,
             "id": "fade_cylinder_3",
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.5,
@@ -681,12 +745,17 @@
                     1.0
                 ]
             },
-            "type": "StageCylinder",
-            "cameraObstacle": "Fade"
+            "type": "StageCylinder"
         },
         {
             "active": true,
             "id": "player",
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": true
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.0,
@@ -720,6 +789,12 @@
         {
             "active": true,
             "id": "enemy_robot",
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.0,
@@ -753,6 +828,12 @@
         {
             "active": true,
             "id": "enemy_robot_ranged",
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "properties": {
                 "bottomLength": 1.0,
                 "radius": 1.0,
@@ -785,6 +866,12 @@
         },
         {
             "id": "goal",
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "type": "Goal",
             "active": true,
             "transform": {

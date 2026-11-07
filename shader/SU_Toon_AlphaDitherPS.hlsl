@@ -70,7 +70,8 @@ void ApplyAlphaDither(PixelInput input, float baseAlpha)
         AlphaDitherFarFadeStart,
         AlphaDitherFarFadeEnd,
         distanceToCamera);
-    float alpha = baseAlpha * nearFade * farFade * AlphaDitherCameraOpacity;
+    float fade = min(nearFade, AlphaDitherCameraOpacity);
+    float alpha = baseAlpha * fade * farFade;
     if (OutlineDrawingEnabled > 0.5f && alpha <= 0.0f)
     {
         discard;

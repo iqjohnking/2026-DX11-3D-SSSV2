@@ -237,7 +237,7 @@ void LucianDrone::Fire(ObjectManager& objects)
 
     direction.Normalize();
     std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
-        shooting.ProjectileRadius, shooting.Attack);
+        shooting.ProjectileRadius, shooting.Attack, m_ProjectileCameraInteraction);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
@@ -281,7 +281,7 @@ void LucianDrone::UpdateShooting(ObjectManager& objects, float deltaTime)
     m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot + m_Settings.Shooting.IntervalSeconds);
 }
 
-void LucianDrone::Draw()
+void LucianDrone::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity)
 {
     if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
 
@@ -290,7 +290,7 @@ void LucianDrone::Draw()
     if (!renderer) return;
 
     renderer->BindToonForDraw();
-    renderer->BindAlphaDitherWithoutFarFade();
+    renderer->BindAlphaDither(alphaDither, cameraOpacity);
     m_Model->Draw(m_Transform.GetWorldMatrix(), m_Appearance, true);
 }
 

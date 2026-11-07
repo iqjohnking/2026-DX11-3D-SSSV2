@@ -107,26 +107,6 @@ void StageTerrainBase::Update(float deltaTime)
     UpdateCollision();
 }
 
-void StageTerrainBase::SetCameraObstacleMode(CameraObstacleMode mode)
-{
-    if (Collider* collider = GetTerrainCollider())
-    {
-        collider->CameraObstacle = mode;
-    }
-}
-
-void StageTerrainBase::UpdateCameraFade(bool isOccluding, float targetOpacity, float fadeRate, float restoreRate, float deltaTime)
-{
-    const float target = isOccluding ? targetOpacity : 1.0f;
-    const float rate = isOccluding ? fadeRate : restoreRate;
-    m_CameraOpacity += (target - m_CameraOpacity) * (1.0f - std::exp(-rate * deltaTime));
-    constexpr float kOpacityEpsilon = 0.0001f;
-    if (std::abs(target - m_CameraOpacity) <= kOpacityEpsilon)
-    {
-        m_CameraOpacity = target;
-    }
-}
-
 void StageTerrainBase::Draw()
 {
     if (!m_Shader || !m_Model.IsValid())
@@ -138,8 +118,8 @@ void StageTerrainBase::Draw()
     if (!renderer) return;
 
     renderer->BindToonForDraw();
-    // V1 の地形と同じく、近距離フェードを使い、遠距離で地形を消さない。
-    renderer->BindAlphaDitherWithoutFarFade(m_CameraOpacity);
+    // 近距離・遠距離フェードは、場面で保存した物体ごとのカメラ設定に従う。
+    renderer->BindObjectAlphaDither(m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
     m_Model.Draw(GetTransform().GetWorldMatrix(), m_Appearance);
 }
 

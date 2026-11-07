@@ -4,10 +4,12 @@
 #include <stdexcept>
 #include <utility>
 
+#include "Camera/CameraInteractionSettingsLoader.h"
+
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
 
-#include "Resource/ResourceManager.h"
+#include "File/AssetPath.h"
 
 #include "Scene/Definition/SceneDefinition.h"
 #include "Scene/Definition/SceneDefinitionLoader.h"
@@ -147,10 +149,7 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"properties", {{"size", Vector(object.Size)}, {"radius", Number(object.Radius)},
                 {"bottomLength", Number(object.BottomLength)}, {"topLength", Number(object.TopLength)},
                 {"topPosition", Number(object.TopPosition)}}}});
-        if (IsTerrainType(object.Type))
-        {
-            objects.back()["cameraObstacle"] = (object.CameraObstacle == CameraObstacleMode::Fade) ? "Fade" : "Block";
-        }
+        CameraInteractionSettingsLoader::Write(objects.back()["cameraInteraction"], object.CameraInteraction);
         if (object.Appearance)
         {
             const SceneObjectAppearanceSettings& appearance = *object.Appearance;
@@ -167,7 +166,7 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"bounds", {{"min", Vector(area.Bounds.Min)}, {"max", Vector(area.Bounds.Max)}}},
             {"cameraProfileId", area.CameraProfileId}, {"lightingProfileId", area.LightingProfileId},
             {"movementSettings", WriteMovement(area.MovementSettings)}});
-    return {{"formatVersion", 1}, {"name", definition.Name}, {"playerId", definition.PlayerId},
+    return {{"formatVersion", 2}, {"name", definition.Name}, {"playerId", definition.PlayerId},
         {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
         {"camera", {{"position", Vector(definition.CameraPosition)}, {"target", Vector(definition.CameraTarget)},
             {"nearPlane", Number(definition.NearPlane)}, {"farPlane", Number(definition.FarPlane)},
@@ -187,7 +186,7 @@ bool SceneDefinitionWriter::Save(const std::string& filePath, const SceneDefinit
         if (!SceneDefinitionLoader::Decode(nlohmann::json(document), checked, error)) return false;
 
         std::string resolved;
-        if (!ResourceManager::ResolvePath(filePath, resolved, error)) return false;
+        if (!AssetPath::Resolve(filePath, resolved, error)) return false;
 
         const std::filesystem::path path = std::filesystem::path(std::u8string(resolved.begin(), resolved.end()));
         // 壊れた元ファイルは残し、別名で保存できるようにする。
