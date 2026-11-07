@@ -585,11 +585,15 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     {
         switchDirection = input->GetLockTargetSwitchDirection(m_LockOn.GetSettings().SwitchStickDeadZone);
     }
-    if (input->IsPressed(InputAction::LockTargetPrevious) || switchDirection < 0)
+    if (input->IsPressed(InputAction::CameraReset))
+    {
+        m_LockOn.Clear();
+    }
+    else if (switchDirection < 0)
     {
         TryChangeLockOnTarget(false);
     }
-    else if (input->IsPressed(InputAction::LockTargetNext) || switchDirection > 0)
+    else if (switchDirection > 0)
     {
         TryChangeLockOnTarget(true);
     }

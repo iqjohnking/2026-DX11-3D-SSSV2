@@ -170,6 +170,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     }
     if (isReset)
     {
+        m_IsLockLookTransition = false;
+        m_LockLookOffset = Vector2::Zero;
         // モデルの前方は -Z。背後から見た視線は役者と同じ向きになる。
         m_Yaw = std::remainder(player->GetTransform().GetRotation().y + DirectX::XM_PI, DirectX::XM_2PI);
         m_Pitch = DirectX::XMConvertToRadians(std::clamp(

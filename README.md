@@ -311,24 +311,25 @@ Game 每幀依序呼叫 InputManager::Update()、InputActions::Update(*inputMana
 | Walk | 左／右 Ctrl | IsDown；配合 Move 決定慢走 |
 | Dash | 左／右 Shift；第一支標準手把 RT，閾值 0.5 | IsPressed 觸發前／後閃避；持續 IsDown 則在閃避結束後跑步 |
 | Jump | Space | IsPressed 支援跳躍／二段跳；IsDown 預留給空中抓 Pod |
-| PodRelease | 滑鼠左鍵／右鍵 | IsPressed；空中抓 Pod 時放手 |
+| PodRelease | 滑鼠左鍵／右鍵 | 僅提供輸入訊號；目前沒有使用端 |
 | PodFireToggle | Tab | IsPressed；Pod 自己持有持續射擊開／關狀態 |
 | CameraLook | IJKL；第一支標準手把右搖桿 | GetValue，x/y 為右／上；各軸限制在 -1 到 1 |
 | MouseLookDelta | 滑鼠移動 | GetValue，單幀 x/y 距離為右／上 |
-| Interact | E | IsPressed；對話與一般互動 |
+| Interact | F | IsPressed；互動效果尚未實作 |
 | LightAttack | H／滑鼠左鍵 | IsPressed／IsDown；連段與長按判定由角色處理 |
 | HeavyAttack | U／滑鼠右鍵 | IsPressed 觸發地面／空中重攻擊；蓄力尚未實作 |
 | LockOn | Q | 提供 IsPressed／IsDown，由鎖定系統決定行為 |
-| LockTargetPrevious | Q＋左方向鍵 | IsPressed |
-| LockTargetNext | Q＋右方向鍵 | IsPressed |
-| PodProgram | 1 | IsPressed；射擊功能尚未實作 |
+| LockTargetLookPrevious／LockTargetLookNext | J／L | 3D 鎖定時按下切換目標 |
+| Special1 | E | IsPressed；必殺技尚未實作 |
+| PodProgram | R | IsPressed；子機必殺技尚未實作 |
 | CameraReset | C／滑鼠中鍵 | IsPressed |
 | SelfDestruct | B | IsDown／IsReleased；長按時間由角色管理 |
 | Pause | P／Esc | IsPressed；系統選單開／關由遊戲處理 |
-| UseItem | Alt＋下方向鍵／滾輪向下 | 低優先度，僅準備 IsPressed 訊號 |
-| ToggleLight | 2 | 低優先度，僅準備 IsPressed 訊號 |
+| UseItem | 1／手把十字鍵上 | 恢復道具，僅準備輸入訊號 |
+| ToggleLight | 2／手把十字鍵下 | 手電筒，僅準備輸入訊號 |
+| ItemSlotLeft／ItemSlotRight | 3／4，手把十字鍵左／右 | 功能未決定，僅準備輸入訊號 |
 
-自動向前跑、裝備切換、Pod 切換、Del 快捷選單、撫摸 Pod 不加入。新增角色按鈕先依鍵鼠設計；目前手把角色操作只有 Move 與已指定的 RT/Dash，其餘角色按鈕未指定，也未自行套用 V1 的不同鍵位。
+自動向前跑、裝備切換、Pod 切換、Del 快捷選單、撫摸 Pod 不加入。2D 子機方向使用 IJKL 或手把右搖桿；手把的 RB 組合鍵提供必殺與自爆的預留輸入。
 
 ### 保留的自由相機與開發操作（僅 Debug）
 
@@ -345,7 +346,7 @@ Game 每幀依序呼叫 InputManager::Update()、InputActions::Update(*inputMana
 
 按鈕的 Down／Pressed／Released 先合併同操作的別名鍵與裝置再判定，避免 H／左鍵、C／中鍵、Shift／RT 持續按住時換來源造成第二次 Pressed。InputManager 保存前一幀 Gamepad 完整狀態，RT 與按鈕使用相同的焦點復歸基準。多支手把仍只使用第一支標準 Gamepad，搖桿沿用 0.15 死區。
 
-Shift＋Space 只提供 Dash 與 Jump 訊號；Pod 推進跳躍已排除。空中抓住 Pod／放手仍保留規劃，左／右滑鼠也會同時提供攻擊與 PodRelease。角色依接地、抓 Pod 狀態及動作優先序選擇反應。輸入層不管理動畫、射擊切換狀態、長按計時、暫停或角色／自由相機的控制權。
+Shift＋Space 只提供 Dash 與 Jump 訊號；Pod 推進跳躍已排除。空中抓住 Pod 時，放開跳躍鍵會放手；PodRelease 目前沒有使用端。輸入層不管理動畫、射擊切換狀態、長按計時、暫停或角色／自由相機的控制權。
 
 ```cpp
 if (const std::shared_ptr<InputActions> input = InputActions::GetInstance())
@@ -422,7 +423,7 @@ Game 仍依序讀取硬體、轉換 InputActions、更新場景規則與物件�
 | 持有者 | 責任與現況 |
 | --- | --- |
 | LucianCharacter | ActionState 與 TryStartAction／UpdateActionState 的輸入分派。Run 專用 180 度轉身、前後閃避、A／B／C 連段與收招、重攻擊、二段跳已實作；重攻擊蓄力、Pod 抓取／保持／放手、自爆與死亡演出仍為預留 |
-| LucianCharacter | TryInteract、TryToggleLockOn、TryChangeLockOnTarget 仍為預留；鎖定只保存本場景物件 Id，更新時清除失效目標 |
+| LucianCharacter | TryInteract 尚未實作；鎖定及切換目標由 LucianLockOn 處理 |
 | LucianSword | Attack、TryGetAttackCollider 已實作；角色在掛接更新後同步 Attack Collider，命中由 LucianCharacter 以 TakeHit 處理並對同一次播放去重 |
 | LucianDrone | Fire、TryToggleContinuousFire、TryFireProgram 仍為預留；射擊開關、間隔與 Program 冷卻由 Pod 持有，發射物仍交給場景集合 |
 | LucianAnimationController | ConsumeRootMotionDelta（轉身使用）、GetTriggeredEvents（動畫事件）與 ApplyFootIK 皆已實作 |

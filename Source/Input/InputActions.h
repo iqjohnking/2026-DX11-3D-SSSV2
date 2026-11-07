@@ -2,6 +2,7 @@
 
 #include <SimpleMath.h>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
@@ -36,15 +37,13 @@ enum class InputAction
     Dash,
     Jump,
     PodFireToggle,
-    // 2D 子機の位置と照準。右スティックの右・上。
+    // 2D 子機の位置と照準。IJKL または右スティック。
     PodAim,
     PodRelease,
     Interact,
     LightAttack,
     HeavyAttack,
     LockOn,
-    LockTargetPrevious,
-    LockTargetNext,
     // 通常の視点キーを、3D ロック中だけ対象切替として使う。
     LockTargetLookPrevious,
     LockTargetLookNext,
@@ -69,6 +68,9 @@ enum class InputAction
     // 低優先度の機能用に入力だけを用意する。
     UseItem,
     ToggleLight,
+    Special1,
+    ItemSlotLeft,
+    ItemSlotRight,
     Count
 };
 
@@ -129,4 +131,7 @@ private:
     bool m_IsMouseAvailable = false;
     bool m_IsGamepadAvailable = false;
     float m_PreviousRightStickX = 0.0f;
+    // 組み合わせで使ったボタンは、離すまで通常操作に戻さない。
+    std::uint32_t m_ConsumedGamepadButtons = 0;
+    std::array<bool, static_cast<std::size_t>(InputAction::Count)> m_ActiveGamepadCombos{};
 };
