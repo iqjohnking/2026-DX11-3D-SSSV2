@@ -417,13 +417,16 @@ void CollisionSystem::Update()
         physicalBodies.insert(entry.Id);
     }
     m_BodyStartPositions.clear();
+    // 弾の Collider は移動区間で別に判定するため、通常の組み合わせから除く。
+    std::unordered_set<ColliderId> sweepIds;
+    for (const SweptAttack& sweep : sweeps) sweepIds.insert(sweep.Id);
     for (std::size_t first = 0; first < entries.size(); ++first)
     {
         for (std::size_t second = first + 1; second < entries.size(); ++second)
         {
             const CollisionSystem::Entry& a = entries[first];
             const CollisionSystem::Entry& b = entries[second];
-            if (a.Object == b.Object || !IsContactNeeded(a.Shape, b.Shape) || FindSweep(sweeps, a.Id) || FindSweep(sweeps, b.Id))
+            if (a.Object == b.Object || !IsContactNeeded(a.Shape, b.Shape) || sweepIds.contains(a.Id) || sweepIds.contains(b.Id))
             {
                 continue;
             }
@@ -440,6 +443,13 @@ void CollisionSystem::Update()
                                a.Shape.IsTrigger() || b.Shape.IsTrigger()});
         }
     }
+    // 弾が当たり得るのは Hurt と Sensor だけ。全ての弾で同じ候補を使う。
+    std::vector<const Entry*> sweepTargets;
+    for (const Entry& entry : entries)
+        if (entry.Shape.kind == ColliderKind::Hurt || entry.Shape.kind == ColliderKind::Sensor)
+        {
+            sweepTargets.push_back(&entry);
+        }
     // オブジェクトの最終位置が揃ってから、弾の移動区間を同じ接触一覧へ加える。
     for (const SweptAttack& sweep : sweeps)
     {
@@ -451,10 +461,10 @@ void CollisionSystem::Update()
                 continue;
             }
         }
-        for (const Entry& target : entries)
+        for (const Entry* candidate : sweepTargets)
         {
-            if (target.Object == sweep.OwnerObjectId ||
-                (target.Shape.kind != ColliderKind::Hurt && target.Shape.kind != ColliderKind::Sensor))
+            const Entry& target = *candidate;
+            if (target.Object == sweep.OwnerObjectId)
             {
                 continue;
             }
@@ -509,6 +519,9 @@ void CollisionSystem::Update()
     const std::span<const std::shared_ptr<ObjectBase>> currentObjects = m_Objects.GetObjects();
     const std::vector<std::shared_ptr<ObjectBase>> objects(currentObjects.begin(), currentObjects.end());
     std::vector<PendingPair> pending;
+    // 弾ごとの接触の添字。命中の選択で、その弾の分だけを見るために使う。
+    // pending は並べ替えるまで添字が変わらないため、並べ替えの前にだけ使う。
+    std::unordered_map<ColliderId, std::vector<std::size_t>> pendingBySweep;
     for (CollisionPair& pair : previousPairs)
         if (!pair.IsSwept && !FindPair(m_Pairs, pair))
         {
@@ -521,6 +534,10 @@ void CollisionSystem::Update()
             const bool isSameOrder = previous->ObjectA == pair.ObjectA && previous->ColliderA == pair.ColliderA;
             pair.IsANotified = isSameOrder ? previous->IsANotified : previous->IsBNotified;
             pair.IsBNotified = isSameOrder ? previous->IsBNotified : previous->IsANotified;
+        }
+        if (pair.IsSwept)
+        {
+            pendingBySweep[pair.ColliderA].push_back(pending.size());
         }
         pending.push_back(MakePendingPair(m_Objects, pair, CollisionEventType::Enter));
     }
@@ -565,14 +582,14 @@ void CollisionSystem::Update()
     }
 
     // 採用された Hurt のうち最も手前の一つにだけ当てる。その奥の Sensor には届かない。
-    for (const SweptAttack& sweep : sweeps)
+    for (const auto& [sweepId, indices] : pendingBySweep)
     {
         PendingPair* firstHit = nullptr;
-        for (PendingPair& entry : pending)
+        for (std::size_t index : indices)
         {
+            PendingPair& entry = pending[index];
             const CollisionPair& pair = *entry.Pair;
-            if (!pair.IsSwept || pair.ColliderA != sweep.Id || pair.IsTrigger ||
-                !entry.ResponseA.IsAccepted || !entry.ResponseB.IsAccepted)
+            if (pair.IsTrigger || !entry.ResponseA.IsAccepted || !entry.ResponseB.IsAccepted)
             {
                 continue;
             }
@@ -586,13 +603,10 @@ void CollisionSystem::Update()
         {
             continue;
         }
-        for (PendingPair& entry : pending)
+        for (std::size_t index : indices)
         {
+            PendingPair& entry = pending[index];
             const CollisionPair& pair = *entry.Pair;
-            if (!pair.IsSwept || pair.ColliderA != sweep.Id)
-            {
-                continue;
-            }
             if ((!pair.IsTrigger && &entry != firstHit) || (pair.IsTrigger && pair.HitT > firstHit->Pair->HitT))
             {
                 entry.ResponseA.IsAccepted = false;
