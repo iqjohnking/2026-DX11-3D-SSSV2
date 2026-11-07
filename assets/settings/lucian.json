@@ -258,6 +258,13 @@
             ]
         },
         "RunTurn180": {
+            "events": [
+                {
+                    "name": "Sound:FootstepRight",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                }
+            ],
             "phases": [
                 {
                     "name": "Main",
@@ -290,6 +297,13 @@
             ]
         },
         "DashForward": {
+            "events": [
+                {
+                    "name": "Sound:Jump",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                }
+            ],
             "maxSpeed": 12.0,
             "accelerationSeconds": 0.08,
             "decelerationSeconds": 0.18,
@@ -323,6 +337,13 @@
             ]
         },
         "DashBackward": {
+            "events": [
+                {
+                    "name": "Sound:Jump",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                }
+            ],
             "maxSpeed": 12.0,
             "accelerationSeconds": 0.08,
             "decelerationSeconds": 0.18,
@@ -679,6 +700,11 @@
             },
             "events": [
                 {
+                    "name": "Sound:AttackC",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
                     "name": "HitboxOn",
                     "phase": "Main",
                     "atPhaseRatio": 0.11111111
@@ -758,6 +784,11 @@
                 "strength": "Heavy"
             },
             "events": [
+                {
+                    "name": "Sound:AttackC",
+                    "phase": "Fall",
+                    "atPhaseSeconds": 0.0
+                },
                 {
                     "name": "HitboxOn",
                     "phase": "Rise",
@@ -850,6 +881,13 @@
             ]
         },
         "PodHold": {
+            "events": [
+                {
+                    "name": "Sound:DroneFire",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                }
+            ],
             "maxSpeed": 3.0,
             "turnDegreesPerSecond": 360.0,
             "phases": [

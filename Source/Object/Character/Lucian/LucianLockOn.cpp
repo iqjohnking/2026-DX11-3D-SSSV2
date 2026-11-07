@@ -34,11 +34,21 @@ LucianLockOn::LucianLockOn(const CharacterBase& character, const ObjectManager& 
 {
 }
 
-bool LucianLockOn::Update()
+bool LucianLockOn::Update(const Camera* camera)
 {
     if (m_TargetId == 0 || GetTargetPosition().has_value()) return false;
 
-    Clear();
+    const CharacterBase* target = dynamic_cast<const CharacterBase*>(m_Objects.FindObject(m_TargetId));
+    if (!target || !target->IsAlive() || target->IsDestroyRequested())
+    {
+        // 死亡・削除時は通常の取得条件で次の敵を探す。
+        m_TargetId = SelectTarget(0, camera);
+    }
+    else
+    {
+        // 距離超過などでは従来どおり解除する。
+        Clear();
+    }
     return true;
 }
 

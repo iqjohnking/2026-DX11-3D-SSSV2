@@ -37,8 +37,8 @@ public:
         const CollisionSystem& collision,
         std::weak_ptr<PlayableCharacterBase> player);
 #if defined(_DEBUG)
-    // F1 の視点切り替えを管理する。操作可否は Game が更新前に設定する。
-    void HandleInput();
+    // Game が決めた開発モードに合わせて制御を切り替える。
+    bool SetDebugFreeCameraEnabled(bool isEnabled);
 #endif
     bool IsGameplayCameraActive() const { return m_Objects && !m_IsFreeCameraMode && !IsVictoryCameraActive(); }
     bool BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings);

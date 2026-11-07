@@ -56,14 +56,14 @@ void PlayableCharacterBase::UpdateAreaMovementInput(float deltaTime)
 
 DirectX::SimpleMath::Vector3 PlayableCharacterBase::GetMoveDirection() const
 {
-    if (!m_IsInputEnabled || !IsAlive()) return Vector3::Zero;
+    if (!IsInputEnabled() || !IsAlive()) return Vector3::Zero;
 
     return GetMovement().ConstrainAreaDirection(BuildMoveDirection());
 }
 
 Vector3 PlayableCharacterBase::GetLocomotionMoveDirection(const Vector3& inputDirection) const
 {
-    if (!m_IsInputEnabled || !IsAlive()) return Vector3::Zero;
+    if (!IsInputEnabled() || !IsAlive()) return Vector3::Zero;
 
     // 方向保持は歩行だけに使い、攻撃・回避の新しい方向入力は置き換えない。
     const Vector3 direction = (m_DirectionHoldRemaining > 0.0f) ? m_HeldMoveDirection : inputDirection;
@@ -73,7 +73,7 @@ Vector3 PlayableCharacterBase::GetLocomotionMoveDirection(const Vector3& inputDi
 DirectX::SimpleMath::Vector3 PlayableCharacterBase::BuildMoveDirection() const
 {
     using namespace DirectX::SimpleMath;
-    if (!m_IsInputEnabled || !IsAlive()) return Vector3::Zero;
+    if (!IsInputEnabled() || !IsAlive()) return Vector3::Zero;
 
     Vector3 input = Vector3::Zero;
     if (const std::shared_ptr<InputActions> actions = InputActions::GetInstance())

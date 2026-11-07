@@ -28,10 +28,12 @@ enum class InputAction
     ToggleGizmos,
     NextScene,
 #endif
+    // カメラ操作。写真モードと開発用カメラでも使う。
     CameraMove,
     CameraLook,
     CameraLookDelta,
-    // 以下はプレイヤー操作。実際の行動・状態は利用側が決める。
+    MouseLookDelta,
+    // プレイヤー操作。Move から ItemSlotRight までを同じ入力先として扱う。
     Move,
     Walk,
     Dash,
@@ -49,9 +51,16 @@ enum class InputAction
     LockTargetLookNext,
     PodProgram,
     CameraReset,
-    MouseLookDelta,
     SelfDestruct,
+    // 実装前の機能も入力先だけを予約する。
+    UseItem,
+    ToggleLight,
+    Special1,
+    ItemSlotLeft,
+    ItemSlotRight,
+    // ポーズはプレイヤー操作とメニューの両方で使う。
     Pause,
+    // メニュー操作。StartGame から MenuToggleHud までを同じ入力先として扱う。
     StartGame,
     Quit,
     MenuUp,
@@ -65,12 +74,6 @@ enum class InputAction
     MenuResetItem,
     MenuResetPage,
     MenuToggleHud,
-    // 低優先度の機能用に入力だけを用意する。
-    UseItem,
-    ToggleLight,
-    Special1,
-    ItemSlotLeft,
-    ItemSlotRight,
     Count
 };
 
@@ -85,6 +88,7 @@ struct InputButtonSample
 class InputActions final
 {
 public:
+    enum class InputMode { Player, Menu, CameraOnly };
     static std::shared_ptr<InputActions> GetInstance();
     InputActions(const InputActions&) = delete;
     InputActions& operator=(const InputActions&) = delete;
@@ -93,6 +97,8 @@ public:
     // 開発版ではツールが使う入力を除外する。ゲームパッドは占有しない。
     void Update(const InputManager& input, bool isKeyboardCaptured = false, bool isMouseCaptured = false);
     void Shutdown();
+    // 生の入力履歴を保持したまま、利用できる操作先を切り替える。
+    void SetInputMode(InputMode mode) { m_InputMode = mode; }
     // ボタン操作の押下状態。別名キーを合算してから変化を判定する。
     // 長押し時間、切替状態、連段、二段ジャンプは利用側で管理する。
     bool IsDown(InputAction action) const;
@@ -111,6 +117,7 @@ public:
 
 private:
     InputActions() = default;
+    bool IsActionAvailable(InputAction action) const;
     struct ActionState
     {
         DirectX::SimpleMath::Vector3 Value{};
@@ -127,6 +134,7 @@ private:
     std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_PreviousStates{};
     // 装置の切断などで前回値が信頼できないフレーム。前フレームの Down を使わない。
     bool m_IsTransitionResetPending = false;
+    InputMode m_InputMode = InputMode::Player;
     bool m_IsKeyboardAvailable = false;
     bool m_IsMouseAvailable = false;
     bool m_IsGamepadAvailable = false;

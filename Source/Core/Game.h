@@ -69,6 +69,14 @@ public:
 private:
     friend class SceneManager;
     Game();
+    // このフレームの操作先。会話の制御は会話システムの実装時に追加する。
+    enum class ControlMode
+    {
+        Gameplay, PauseMenu, Photo, Presentation,
+#if defined(_DEBUG)
+        DebugFreeCamera,
+#endif
+    };
     void ClearWorld();
     bool ApplyPlayerPreferences(const PlayerPreferencesData& preferences);
     // メニューがこのフレームを使った(開く・操作する)場合に true を返し、世界を進めない。
@@ -102,6 +110,7 @@ private:
     // Debug ビルドだけ、ステージの編集状態を保持する。
 #if defined(_DEBUG)
     SceneEditor m_SceneEditor;
+    bool m_IsDebugFreeCameraMode = false;
 #endif
     ShadowMapPass m_ShadowMapPass;
     PostProcessPipeline m_PostProcess;

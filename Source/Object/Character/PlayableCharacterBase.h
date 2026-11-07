@@ -14,8 +14,10 @@ struct VictorySettings;
 class PlayableCharacterBase : public CharacterBase
 {
 public:
+    // キャラクター自身と Game の操作許可は別に保持する。
     void SetInputEnabled(bool isEnabled) { m_IsInputEnabled = isEnabled; }
-    bool IsInputEnabled() const { return m_IsInputEnabled; }
+    void SetGameInputEnabled(bool isEnabled) { m_IsGameInputEnabled = isEnabled; }
+    bool IsInputEnabled() const { return m_IsInputEnabled && m_IsGameInputEnabled; }
     // Game が更新前に渡す借用。自由カメラ中は nullptr にする。
     void SetGameplayCamera(const Camera* camera, std::optional<float> movementYaw = std::nullopt)
     {
@@ -50,6 +52,7 @@ protected:
     const Camera* GetGameplayCamera() const { return m_GameplayCamera; }
 private:
     bool m_IsInputEnabled = true;
+    bool m_IsGameInputEnabled = true;
     const Camera* m_GameplayCamera = nullptr;
     std::optional<float> m_GameplayMovementYaw;
     DirectX::SimpleMath::Vector3 BuildMoveDirection() const;

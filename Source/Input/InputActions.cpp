@@ -299,8 +299,24 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
     SetButton(InputAction::MenuToggleHud, ReadGameKey(input, isKeyboardCaptured, 'H'), ReadPadButton(menuPad, InputAPI::GameInputGamepadY));
 }
 
+bool InputActions::IsActionAvailable(InputAction action) const
+{
+    if (action >= InputAction::Move && action <= InputAction::ItemSlotRight)
+    {
+        return m_InputMode == InputMode::Player;
+    }
+    if (action >= InputAction::StartGame && action <= InputAction::MenuToggleHud)
+    {
+        return m_InputMode == InputMode::Menu;
+    }
+    // カメラ、ポーズ、開発用操作は利用側が制御する。
+    return true;
+}
+
 int InputActions::GetLockTargetSwitchDirection(float stickDeadZone) const
 {
+    if (!IsActionAvailable(InputAction::LockTargetLookPrevious)) return 0;
+
     if (IsPressed(InputAction::LockTargetLookPrevious)) return -1;
 
     if (IsPressed(InputAction::LockTargetLookNext)) return 1;
@@ -317,21 +333,23 @@ int InputActions::GetLockTargetSwitchDirection(float stickDeadZone) const
 
 bool InputActions::IsDown(InputAction action) const
 {
-    return m_States.at(static_cast<std::size_t>(action)).IsDown;
+    return IsActionAvailable(action) && m_States.at(static_cast<std::size_t>(action)).IsDown;
 }
 
 bool InputActions::IsPressed(InputAction action) const
 {
-    return m_States.at(static_cast<std::size_t>(action)).IsPressed;
+    return IsActionAvailable(action) && m_States.at(static_cast<std::size_t>(action)).IsPressed;
 }
 
 bool InputActions::IsReleased(InputAction action) const
 {
-    return m_States.at(static_cast<std::size_t>(action)).IsReleased;
+    return IsActionAvailable(action) && m_States.at(static_cast<std::size_t>(action)).IsReleased;
 }
 
 Vector3 InputActions::GetValue(InputAction action, bool isGamepadIncluded) const
 {
+    if (!IsActionAvailable(action)) return Vector3::Zero;
+
     const InputActions::ActionState& state = m_States.at(static_cast<std::size_t>(action));
     if (state.IsButton)
     {
@@ -356,6 +374,8 @@ Vector3 InputActions::GetValue(InputAction action, bool isGamepadIncluded) const
 void InputActions::GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const
 {
     outSources.clear();
+    if (!IsActionAvailable(action)) return;
+
     if (action == InputAction::Move)
     {
         if (m_IsKeyboardAvailable)
@@ -441,6 +461,7 @@ void InputActions::GetBindingSources(InputAction action, std::vector<InputBindin
 void InputActions::Shutdown()
 {
     m_States = {};
+    m_InputMode = InputMode::Player;
     m_IsKeyboardAvailable = m_IsMouseAvailable = m_IsGamepadAvailable = false;
     m_PreviousRightStickX = 0.0f;
     m_ConsumedGamepadButtons = 0;

@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "Audio/SoundManager.h"
+
 #include "Camera/Camera.h"
 
 #include "Collision/CollisionSystem.h"
@@ -319,7 +321,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         UpdateIndependentInput(realDeltaTime);
         // 始めたActionと続いているActionを進める（終了判定・移動・Animationの切替・先行混合）。
         m_ActionController.Update(input, collision, gameDeltaTime);
-        // ロックオン中の敵が消えたら解除する。
+        // 対象の失効を確認し、死亡・削除時は次の敵を探す。
         UpdateLockOn();
     }
 
@@ -606,7 +608,7 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
 
 void LucianCharacter::UpdateLockOn()
 {
-    const bool hasTargetExpired = m_LockOn.Update();
+    const bool hasTargetExpired = m_LockOn.Update(GetGameplayCamera());
     if (hasTargetExpired)
     {
         m_ActionController.ClearBufferedAction();
@@ -877,6 +879,10 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
     // 方向は命中時に確定し、以後の旋回や判定移動には追従しない。
     const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
     character->TakeHit(MakeHitInfo(ownCollider, otherCollider, forward));
+    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+    {
+        sounds->Play("robot_get_hit_01");
+    }
 }
 
 void LucianCharacter::ApplyRenderingSettings(const LucianRenderingSettings& settings)

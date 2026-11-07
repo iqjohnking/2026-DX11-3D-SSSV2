@@ -6,9 +6,6 @@
 
 #include "Camera/GameplayCameraController.h"
 #include "Camera/VictoryCameraController.h"
-#if defined(_DEBUG)
-#include "Input/InputActions.h"
-#endif
 
 // 共通のカメラ管理インスタンスを取得する。
 std::shared_ptr<CameraManager> CameraManager::GetInstance()
@@ -110,21 +107,18 @@ bool CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
     return true;
 }
 
-// F1 の視点切り替えを管理する。操作可否は Game が更新前に設定する。
+// 開発モードの切り替え要求を Game から受け取る。
 #if defined(_DEBUG)
-void CameraManager::HandleInput()
+bool CameraManager::SetDebugFreeCameraEnabled(bool isEnabled)
 {
-    if (!m_Objects || IsVictoryCameraActive()) return;
+    if (!m_Objects || IsVictoryCameraActive()) return false;
+    if (m_IsFreeCameraMode == isEnabled) return true;
 
-    if (const std::shared_ptr<InputActions> input = InputActions::GetInstance(); input && input->IsPressed(InputAction::ToggleCameraMode))
-    {
-        m_IsFreeCameraMode = !m_IsFreeCameraMode;
-        if (!SelectCameraController())
-        {
-            m_IsFreeCameraMode = !m_IsFreeCameraMode;
-            OutputDebugStringA("Failed to switch the camera controller.\n");
-        }
-    }
+    m_IsFreeCameraMode = isEnabled;
+    if (SelectCameraController()) return true;
+
+    m_IsFreeCameraMode = !isEnabled;
+    return false;
 }
 #endif
 

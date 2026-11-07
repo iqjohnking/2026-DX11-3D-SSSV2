@@ -258,6 +258,10 @@ void Game::Update(float realDeltaTime)
     }
     SceneBase* scene = m_SceneManager->GetCurrentScene();
     const bool isGameplayActive = !scene || scene->IsGameplayActive();
+    // ポーズメニューの更新前に、現在の画面が受け取る入力を選ぶ。
+    const bool isMenuInput = !isGameplayActive || (scene && scene->GetName() != SceneName::GAME) ||
+        (m_PauseMenu && m_PauseMenu->IsOpen());
+    m_InputActions->SetInputMode(isMenuInput ? InputActions::InputMode::Menu : InputActions::InputMode::Player);
 #if defined(_DEBUG)
     if (!isLoading && isGameplayActive && m_InputActions->IsPressed(InputAction::NextScene))
     {
@@ -274,6 +278,20 @@ void Game::Update(float realDeltaTime)
 
     // 開閉のフレームも世界を進めず、メニュー操作をゲームへ漏らさない。
     const bool isPauseFrame = isLoading || isSceneChanged || (isGameplayActive && UpdatePauseMenu());
+    ControlMode controlMode = ControlMode::Gameplay;
+    if (isPauseFrame)
+    {
+        controlMode = (m_PauseMenu && m_PauseMenu->IsPhotoMode()) ? ControlMode::Photo : ControlMode::PauseMenu;
+    }
+    else if (!isGameplayActive)
+    {
+        controlMode = ControlMode::Presentation;
+    }
+    // 開閉フレームもメニュー入力として扱い、同じ押下を世界に渡さない。
+    if (isPauseFrame)
+    {
+        m_InputActions->SetInputMode(InputActions::InputMode::Menu);
+    }
     if (!isPauseFrame)
     {
         // 同じフレーム内の全ゲーム更新に同じ倍率を使う。実時間は UI とカメラへ渡す。
@@ -282,22 +300,29 @@ void Game::Update(float realDeltaTime)
         m_ObjectManager->ApplyPendingObjects();
 
 #if defined(_DEBUG)
-        // F1 の切替を先に適用し、同じフレームの区画判定と操作可否を揃える。
-        if (isGameplayActive)
+        // F1 のモード変更を、プレイヤーとカメラの更新前に反映する。
+        if (controlMode == ControlMode::Gameplay && m_InputActions->IsPressed(InputAction::ToggleCameraMode))
         {
-            m_CameraManager->HandleInput();
+            const bool isFreeCameraEnabled = !m_IsDebugFreeCameraMode;
+            if (m_CameraManager->SetDebugFreeCameraEnabled(isFreeCameraEnabled))
+            {
+                m_IsDebugFreeCameraMode = isFreeCameraEnabled;
+            }
+            else
+            {
+                OutputDebugStringA("Failed to switch the camera controller.\n");
+            }
+        }
+        if (controlMode == ControlMode::Gameplay && m_IsDebugFreeCameraMode)
+        {
+            controlMode = ControlMode::DebugFreeCamera;
+            m_InputActions->SetInputMode(InputActions::InputMode::CameraOnly);
         }
 #endif
         if (const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer();
             player && player->IsActive() && m_ObjectManager->FindObject(player->GetId()) == player.get())
         {
-            if (!isGameplayActive)
-            {
-                player->SetInputEnabled(false);
-            }
-#if defined(_DEBUG)
-            else player->SetInputEnabled(m_CameraManager->IsGameplayCameraActive());
-#endif
+            player->SetGameInputEnabled(controlMode == ControlMode::Gameplay);
             player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
                 m_CameraManager->GetGameplayMovementYaw());
         }
@@ -330,7 +355,7 @@ void Game::Update(float realDeltaTime)
         // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
     }
-    else if (m_PauseMenu && m_PauseMenu->IsPhotoMode())
+    else if (controlMode == ControlMode::Photo)
     {
         m_CameraManager->UpdatePhotoMode(realDeltaTime);
     }
@@ -536,6 +561,9 @@ void Game::Shutdown()
 void Game::ClearWorld()
 {
     m_TimeScale = 1.0f;
+#if defined(_DEBUG)
+    m_IsDebugFreeCameraMode = false;
+#endif
     if (m_PauseMenu)
     {
         m_PauseMenu->Close();

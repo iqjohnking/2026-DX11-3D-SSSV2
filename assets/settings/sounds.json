@@ -73,7 +73,17 @@
         },
         "DroneHit": {
             "files": [
-                "assets/sound/drone_hit.wav"
+                "assets/sound/robot_get_hit_01.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.9,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "robot_get_hit_01": {
+            "files": [
+                "assets/sound/robot_get_hit_01.wav"
             ],
             "category": "SE",
             "loop": false,

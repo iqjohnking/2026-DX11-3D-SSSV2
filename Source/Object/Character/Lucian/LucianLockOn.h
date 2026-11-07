@@ -34,8 +34,8 @@ public:
     // 画面上で左右に隣り合う候補へ切り替える。対象が変わらなかった時は false。
     bool ChangeTarget(bool isNext, const Camera* camera);
     void Clear() { m_TargetId = 0; }
-    // 対象の失効で解除したフレームだけ true。呼び出し側が付随処理を行う。
-    bool Update();
+    // 対象が失効したフレームに true。死亡・削除時は次の候補も探す。
+    bool Update(const Camera* camera);
 
 private:
     bool IsCandidate(const CharacterBase& targetCharacter, float maxDistance) const;
