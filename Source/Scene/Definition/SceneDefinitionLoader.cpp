@@ -281,6 +281,12 @@ namespace
             throw std::runtime_error("Unsupported V2 object type: " + type);
         }
         result.IsActive = value.value("active", true);
+        const std::string cameraContext = "Object " + result.Id + ".cameraObstacle";
+        Require(!value.contains("cameraObstacle") || value.at("cameraObstacle").is_string(), cameraContext + " must be a string.");
+        const std::string cameraObstacle = value.value("cameraObstacle", std::string("Block"));
+        Require(cameraObstacle == "Block" || cameraObstacle == "Fade", cameraContext + " must be Block or Fade.");
+        result.CameraObstacle = (cameraObstacle == "Fade") ? CameraObstacleMode::Fade : CameraObstacleMode::Block;
+        Require(!value.contains("cameraObstacle") || IsTerrainType(result.Type), cameraContext + " is only valid for terrain.");
         const nlohmann::json& transform = value.value("transform", Json::object());
         Require(transform.is_object(), "Transform must be an object.");
         result.InitialTransform.SetPosition(Vector(transform, "position", Vector3::Zero));

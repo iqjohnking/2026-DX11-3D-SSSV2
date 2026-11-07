@@ -1,11 +1,21 @@
 ﻿#include "Camera/CameraManager.h"
 
+#include <array>
+#include <span>
 #include <utility>
 
 #include <Windows.h>
 
 #include "Camera/GameplayCameraController.h"
 #include "Camera/VictoryCameraController.h"
+
+#include "Collision/CollisionSystem.h"
+
+#include "Object/Character/PlayableCharacterBase.h"
+#include "Object/ObjectManager.h"
+#include "Object/Terrain/StageTerrainBase.h"
+
+using DirectX::SimpleMath::Vector3;
 
 // 共通のカメラ管理インスタンスを取得する。
 std::shared_ptr<CameraManager> CameraManager::GetInstance()
@@ -128,6 +138,56 @@ void CameraManager::Update(float deltaTime)
     if (m_CameraController)
     {
         m_CameraController->Update(m_Camera, deltaTime);
+    }
+}
+
+// ゲームプレイ用カメラからプレイヤーの Capsule 軸（両端と中央）への視線を作り、Fade 地形の不透明度を更新する。
+// ゲームプレイ用カメラでない間や Photo Mode 中は視線を作らず、すべての Fade 地形を元へ戻す。
+void CameraManager::UpdateOcclusion(float opacity, float fadeRatePerSecond, float restoreRatePerSecond, float deltaTime)
+{
+    if (!m_Objects) return;
+
+    std::array<Segment, 3> rays{};
+    std::span<const Segment> segments;
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    if (IsGameplayCameraActive() && !IsPhotoModeActive() && player && player->IsActive() &&
+        m_Objects->FindObject(player->GetId()) == player.get())
+    {
+        for (const Collider& collider : player->GetColliders())
+        {
+            if (!collider.IsEnabled || collider.kind != ColliderKind::Body || collider.type != ColliderType::Capsule)
+            {
+                continue;
+            }
+            const Vector3 start = collider.capsule.StartPoint;
+            const Vector3 end = collider.capsule.EndPoint;
+            const Vector3 center = (start + end) * 0.5f;
+            const Vector3 cameraPosition = m_Camera.GetPosition();
+            rays = {{{cameraPosition, start}, {cameraPosition, center}, {cameraPosition, end}}};
+            segments = rays;
+            break;
+        }
+    }
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects->GetObjects())
+    {
+        StageTerrainBase* terrain = dynamic_cast<StageTerrainBase*>(object.get());
+        if (!terrain)
+        {
+            continue;
+        }
+        bool isOccluding = false;
+        if (terrain->IsActive())
+        {
+            for (const Collider& collider : terrain->GetColliders())
+            {
+                if (CollisionSystem::IsCameraOccluding(collider, segments))
+                {
+                    isOccluding = true;
+                    break;
+                }
+            }
+        }
+        terrain->UpdateCameraFade(isOccluding, opacity, fadeRatePerSecond, restoreRatePerSecond, deltaTime);
     }
 }
 

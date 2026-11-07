@@ -14,4 +14,7 @@ struct RenderingSettingsData
     ColorGradingSettings ColorGrading;
     FxaaSettings Fxaa;
     AlphaDitherParams DefaultAlphaDither;
+    float CameraOcclusionOpacity = 1.0f;
+    float CameraOcclusionFadeRatePerSecond = 0.0f;
+    float CameraOcclusionRestoreRatePerSecond = 0.0f;
 };

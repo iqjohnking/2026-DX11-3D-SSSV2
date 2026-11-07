@@ -15,6 +15,19 @@
 
 namespace
 {
+    bool IntersectStageSegment(const Segment& segment, const Collider& collider, float& hitT)
+    {
+        switch (collider.type)
+        {
+        case ColliderType::Quad: return CollisionSegmentQuad(segment, collider.quad.Corners.data(), &hitT);
+        case ColliderType::OBB: return CollisionSegmentOBB(segment, collider.obb, &hitT);
+        case ColliderType::AABB: return CollisionSegmentAABB(segment, collider.aabb, &hitT);
+        case ColliderType::Cylinder: return CollisionSegmentCylinder(segment, collider.cylinder, &hitT);
+        case ColliderType::Ramp: return CollisionSegmentRamp(segment, collider.ramp, &hitT);
+        default: return false;
+        }
+    }
+
     bool IsContactNeeded(const Collider& a, const Collider& b)
     {
         if (a.IsTrigger() || b.IsTrigger()) return true;
@@ -688,18 +701,7 @@ bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
                 continue;
             }
             float hitT = 1.0f;
-            bool isHit = false;
-            switch (collider.type)
-            {
-            case ColliderType::Quad:
-                isHit = CollisionSegmentQuad(segment, collider.quad.Corners.data(), &hitT); break;
-            case ColliderType::OBB: isHit = CollisionSegmentOBB(segment, collider.obb, &hitT); break;
-            case ColliderType::AABB: isHit = CollisionSegmentAABB(segment, collider.aabb, &hitT); break;
-            case ColliderType::Cylinder: isHit = CollisionSegmentCylinder(segment, collider.cylinder, &hitT); break;
-            case ColliderType::Ramp: isHit = CollisionSegmentRamp(segment, collider.ramp, &hitT); break;
-            default: break;
-            }
-            if (isHit && hitT < outHitT)
+            if (IntersectStageSegment(segment, collider, hitT) && hitT < outHitT)
             {
                 outHitT = hitT;
                 isFound = true;
@@ -707,4 +709,47 @@ bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
         }
     }
     return isFound;
+}
+
+bool CollisionSystem::RaycastCameraBlock(const Segment& segment, float& outHitT) const
+{
+    bool isFound = false;
+    outHitT = 1.0f;
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+    {
+        if (!object->IsActive())
+        {
+            continue;
+        }
+        for (const Collider& collider : object->GetColliders())
+        {
+            if (!collider.IsEnabled || collider.IsTrigger() || collider.kind != ColliderKind::Stage ||
+                collider.CameraObstacle != CameraObstacleMode::Block)
+            {
+                continue;
+            }
+            float hitT = 1.0f;
+            if (IntersectStageSegment(segment, collider, hitT) && (!isFound || hitT < outHitT))
+            {
+                outHitT = hitT;
+                isFound = true;
+            }
+        }
+    }
+    return isFound;
+}
+
+bool CollisionSystem::IsCameraOccluding(const Collider& collider, std::span<const Segment> segments)
+{
+    if (!collider.IsEnabled || collider.IsTrigger() || collider.kind != ColliderKind::Stage ||
+        collider.CameraObstacle != CameraObstacleMode::Fade)
+    {
+        return false;
+    }
+    for (const Segment& segment : segments)
+    {
+        float hitT = 1.0f;
+        if (IntersectStageSegment(segment, collider, hitT)) return true;
+    }
+    return false;
 }

@@ -360,6 +360,9 @@ void Game::Update(float realDeltaTime)
         m_CameraManager->UpdatePhotoMode(realDeltaTime);
     }
 
+    m_CameraManager->UpdateOcclusion(m_CameraOcclusionOpacity, m_CameraOcclusionFadeRatePerSecond,
+        m_CameraOcclusionRestoreRatePerSecond, realDeltaTime);
+
 #if defined(_DEBUG)
     // 更新済みの状態で、このフレームの開発用 UI を準備する。
     m_DebugManager->BeginFrame();
@@ -620,6 +623,9 @@ bool Game::ReloadRenderingSettings(std::string& message)
     m_PostProcess.GetColorGradingPass().SetSettings(data.ColorGrading);
     m_PostProcess.GetFxaaPass().SetSettings(data.Fxaa);
     m_Renderer->SetDefaultAlphaDither(data.DefaultAlphaDither);
+    m_CameraOcclusionOpacity = data.CameraOcclusionOpacity;
+    m_CameraOcclusionFadeRatePerSecond = data.CameraOcclusionFadeRatePerSecond;
+    m_CameraOcclusionRestoreRatePerSecond = data.CameraOcclusionRestoreRatePerSecond;
     return true;
 }
 

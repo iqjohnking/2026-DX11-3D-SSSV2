@@ -200,6 +200,7 @@ HRESULT Renderer::Create3DResources()
     static_assert(sizeof(AlphaDitherBufferData) == 48);
     static_assert(offsetof(AlphaDitherBufferData, NearFadeEnd) == 16);
     static_assert(offsetof(AlphaDitherBufferData, ScreenWidth) == 32);
+    static_assert(offsetof(AlphaDitherBufferData, CameraOpacity) == 44);
     bufferDesc.ByteWidth = sizeof(DirectionalLightSettings);
     result = m_Device->CreateBuffer(&bufferDesc, nullptr, m_LightBuffer.GetAddressOf());
     if (FAILED(result)) return result;
@@ -575,26 +576,26 @@ void Renderer::SetFaceSDF(
     m_Context->PSSetSamplers(ShaderSlots::FaceSDFSampler, 1, &sampler);
 }
 
-void Renderer::BindAlphaDither(const AlphaDitherParams& params)
+void Renderer::BindAlphaDither(const AlphaDitherParams& params, float cameraOpacity)
 {
     if (!m_Context || !m_AlphaDitherBuffer || !m_DitherTexture) return;
 
     const AlphaDitherBufferData data{
         {m_CameraPosition.x, m_CameraPosition.y, m_CameraPosition.z, 1.0f},
         params.NearFadeEnd, params.NearFadeStart, params.FarFadeStart, params.FarFadeEnd,
-        static_cast<float>(m_Width), static_cast<float>(m_Height), params.DitherPatternSize, 0.0f};
+        static_cast<float>(m_Width), static_cast<float>(m_Height), params.DitherPatternSize, cameraOpacity};
     m_Context->UpdateSubresource(m_AlphaDitherBuffer.Get(), 0, nullptr, &data, 0, 0);
     ID3D11Buffer* buffer = m_AlphaDitherBuffer.Get();
     m_Context->PSSetConstantBuffers(ShaderSlots::AlphaDither, 1, &buffer);
     m_DitherTexture->SetGpu(ShaderSlots::DitherTexture);
 }
 
-void Renderer::BindAlphaDitherWithoutFarFade()
+void Renderer::BindAlphaDitherWithoutFarFade(float cameraOpacity)
 {
     AlphaDitherParams params = m_DefaultAlphaDither;
     params.FarFadeStart = (std::numeric_limits<float>::max)();
     params.FarFadeEnd = params.FarFadeStart;
-    BindAlphaDither(params);
+    BindAlphaDither(params, cameraOpacity);
 }
 
 HRESULT Renderer::Resize(UINT width, UINT height)

@@ -17,6 +17,10 @@ class Texture;
 class StageTerrainBase : public ObjectBase
 {
 public:
+    // カメラとの関係（Block か Fade か）。地形の Stage Collider に保存する。
+    void SetCameraObstacleMode(CameraObstacleMode mode);
+    // 遮っている間は targetOpacity へ、そうでなければ 1 へ、毎秒の率で近づける。
+    void UpdateCameraFade(bool isOccluding, float targetOpacity, float fadeRate, float restoreRate, float deltaTime);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     bool Initialize(std::string& error);
@@ -38,6 +42,7 @@ protected:
     static float PositiveDimension(float value);
 
 private:
+    float m_CameraOpacity = 1.0f;
     ModelAppearance m_Appearance;
     ColliderId m_TerrainColliderId;
     DirectX::SimpleMath::Color m_Color;

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <vector>
 #include <unordered_map>
 #include "Collision/CollisionEvent.h"
@@ -56,6 +57,10 @@ public:
     // 移動とカメラが、現在の有効な地形だけを問い合わせる。
     StageCollisionData CollectStageCollision() const;
     bool RaycastStage(const Segment& segment, float& outHitT) const;
+    // カメラ避障用。CameraObstacle が Block の Stage だけを調べ、最も近い交点の割合を返す。
+    bool RaycastCameraBlock(const Segment& segment, float& outHitT) const;
+    // CameraObstacle が Fade の Stage Collider が、いずれかの視線に遮られているか。
+    static bool IsCameraOccluding(const Collider& collider, std::span<const Segment> segments);
     // 通常の検索は Trigger も含む。移動用の検索では false を指定する。
     std::vector<ObjectBase*> Overlap(
         const Collider& collider,

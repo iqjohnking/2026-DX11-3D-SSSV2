@@ -147,6 +147,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"properties", {{"size", Vector(object.Size)}, {"radius", Number(object.Radius)},
                 {"bottomLength", Number(object.BottomLength)}, {"topLength", Number(object.TopLength)},
                 {"topPosition", Number(object.TopPosition)}}}});
+        if (IsTerrainType(object.Type))
+        {
+            objects.back()["cameraObstacle"] = (object.CameraObstacle == CameraObstacleMode::Fade) ? "Fade" : "Block";
+        }
         if (object.Appearance)
         {
             const SceneObjectAppearanceSettings& appearance = *object.Appearance;

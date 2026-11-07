@@ -35,7 +35,7 @@ cbuffer AlphaDitherBuffer : register(b7)
     float AlphaDitherScreenHeight;
 
     float AlphaDitherPatternSize;
-    float AlphaDitherPadding;
+    float AlphaDitherCameraOpacity;
 };
 
 struct ToonAreaParams
@@ -70,7 +70,7 @@ void ApplyAlphaDither(PixelInput input, float baseAlpha)
         AlphaDitherFarFadeStart,
         AlphaDitherFarFadeEnd,
         distanceToCamera);
-    float alpha = baseAlpha * nearFade * farFade;
+    float alpha = baseAlpha * nearFade * farFade * AlphaDitherCameraOpacity;
     if (OutlineDrawingEnabled > 0.5f && alpha <= 0.0f)
     {
         discard;

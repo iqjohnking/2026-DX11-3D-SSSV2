@@ -19,6 +19,7 @@ Collider& Collider::operator=(const Collider& other)
     // 形状の上書きでは、更新先の Collider Id を維持する。
     type = other.type;
     kind = other.kind;
+    CameraObstacle = other.CameraObstacle;
     IsEnabled = other.IsEnabled;
     IsTriggerFlag = other.IsTriggerFlag;
     Attack = other.Attack;

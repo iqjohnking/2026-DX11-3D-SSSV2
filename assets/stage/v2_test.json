@@ -325,9 +325,9 @@
                 "bottomLength": 1.0,
                 "radius": 1.0,
                 "size": [
-                    32.0,
+                    96.0,
                     1.0,
-                    28.0
+                    84.0
                 ],
                 "topLength": 1.0,
                 "topPosition": 1.0
@@ -584,6 +584,108 @@
         },
         {
             "active": true,
+            "id": "fade_cylinder_1",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.5,
+                "size": [
+                    1.0,
+                    4.0,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    -12.0,
+                    2.0,
+                    -6.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StageCylinder",
+            "cameraObstacle": "Fade"
+        },
+        {
+            "active": true,
+            "id": "fade_cylinder_2",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.5,
+                "size": [
+                    1.0,
+                    4.0,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    -17.0,
+                    2.0,
+                    -6.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StageCylinder",
+            "cameraObstacle": "Fade"
+        },
+        {
+            "active": true,
+            "id": "fade_cylinder_3",
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.5,
+                "size": [
+                    1.0,
+                    4.0,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    -14.5,
+                    2.0,
+                    -12.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StageCylinder",
+            "cameraObstacle": "Fade"
+        },
+        {
+            "active": true,
             "id": "player",
             "properties": {
                 "bottomLength": 1.0,
@@ -724,14 +826,14 @@
         {
             "bounds": {
                 "max": [
-                    -9.0,
+                    -27.0,
                     100.0,
-                    14.0
+                    42.0
                 ],
                 "min": [
-                    -16.0,
+                    -48.0,
                     -100.0,
-                    -14.0
+                    -42.0
                 ]
             },
             "cameraProfileId": "side",
@@ -764,14 +866,14 @@
         {
             "bounds": {
                 "max": [
-                    16.0,
+                    48.0,
                     100.0,
-                    14.0
+                    42.0
                 ],
                 "min": [
-                    10.0,
+                    30.0,
                     -100.0,
-                    -14.0
+                    -42.0
                 ]
             },
             "cameraProfileId": "top_down",

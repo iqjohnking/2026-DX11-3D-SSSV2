@@ -1,4 +1,9 @@
 {
+    "cameraOcclusion": {
+        "opacity": 0.25,
+        "fadeRatePerSecond": 12.0,
+        "restoreRatePerSecond": 6.0
+    },
     "defaultAlphaDither": {
         "ditherPatternSize": 4.0,
         "nearFadeEnd": 0.0,

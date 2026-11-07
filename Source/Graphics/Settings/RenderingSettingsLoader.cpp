@@ -23,7 +23,7 @@ namespace
     void CheckDocument(const Json& document)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "bloom", "colorGrading", "fxaa", "outline", "defaultAlphaDither", "lucian"}, true,
+        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "bloom", "colorGrading", "fxaa", "outline", "defaultAlphaDither", "cameraOcclusion", "lucian"}, true,
             RenderingSettingsLoader::kPath);
     }
 
@@ -276,6 +276,24 @@ namespace
         return params;
     }
 
+    void DecodeCameraOcclusion(const Json& document, RenderingSettingsData& data)
+    {
+        const std::string context = std::string(RenderingSettingsLoader::kPath) + ".cameraOcclusion";
+        const Json& value = JsonData::Object(document, "cameraOcclusion", RenderingSettingsLoader::kPath);
+        JsonData::CheckKeys(value, {"opacity", "fadeRatePerSecond", "restoreRatePerSecond"}, true, context);
+        JsonData::Read(value, "opacity", data.CameraOcclusionOpacity, context);
+        JsonData::Read(value, "fadeRatePerSecond", data.CameraOcclusionFadeRatePerSecond, context);
+        JsonData::Read(value, "restoreRatePerSecond", data.CameraOcclusionRestoreRatePerSecond, context);
+        if (data.CameraOcclusionOpacity < 0.0f || data.CameraOcclusionOpacity > 1.0f)
+        {
+            JsonData::Fail(context + ".opacity", "must be between 0 and 1.");
+        }
+        if (data.CameraOcclusionFadeRatePerSecond <= 0.0f || data.CameraOcclusionRestoreRatePerSecond <= 0.0f)
+        {
+            JsonData::Fail(context, "fade rates must be positive.");
+        }
+    }
+
     // 文書全体を検証する。一部だけを書き換えた保存前にも同じ検証を通す。
     void ValidateDocument(const Json& document)
     {
@@ -287,6 +305,8 @@ namespace
         DecodeFxaa(document);
         DecodeOutline(document);
         DecodeDefaultAlphaDither(document);
+        RenderingSettingsData cameraData;
+        DecodeCameraOcclusion(document, cameraData);
         DecodeLucian(document);
     }
 
@@ -338,6 +358,7 @@ bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& 
         data.ColorGrading = DecodeColorGrading(document);
         data.Fxaa = DecodeFxaa(document);
         data.DefaultAlphaDither = DecodeDefaultAlphaDither(document);
+        DecodeCameraOcclusion(document, data);
         outData = std::move(data);
         message = std::string("Loaded ") + kPath;
         return true;

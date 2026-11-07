@@ -63,10 +63,11 @@ public:
         const DirectX::SimpleMath::Vector3& shadowOrigin,
         bool isCastShadowEnabled,
         float shadowSampleOffset);
-    void BindAlphaDither(const AlphaDitherParams& params);
+    // cameraOpacity は物体ごとの実行時の不透明度。設定値とは別に、描画のたびに渡す。
+    void BindAlphaDither(const AlphaDitherParams& params, float cameraOpacity = 1.0f);
     // Lucian 以外のモデルの近距離フェード。遠距離フェードは使わない。
     void SetDefaultAlphaDither(const AlphaDitherParams& params) { m_DefaultAlphaDither = params; }
-    void BindAlphaDitherWithoutFarFade();
+    void BindAlphaDitherWithoutFarFade(float cameraOpacity = 1.0f);
     void SetDepthMode(DepthMode mode);
     void SetBlendMode(BlendMode mode);
     void SetCullMode(D3D11_CULL_MODE mode);
@@ -121,7 +122,7 @@ private:
         float ScreenWidth;
         float ScreenHeight;
         float PatternSize;
-        float Padding;
+        float CameraOpacity;
     };
 
 #if defined(_DEBUG)

@@ -175,6 +175,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Collision\CollisionSystem.h" />
     <ClInclude Include="Source\Scene\SceneManager.h" />
     <ClInclude Include="Source\Collision\Collider.h" />
+    <ClInclude Include="Source\Collision\CameraObstacleMode.h" />
     <ClInclude Include="Source\Collision\AttackSettings.h" />
     <ClInclude Include="Source\Graphics\Material\AlphaDitherParams.h" />
     <ClInclude Include="Source\Collision\AttackSettingsLoader.h" />

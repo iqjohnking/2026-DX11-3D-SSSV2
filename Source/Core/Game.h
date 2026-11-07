@@ -88,6 +88,9 @@ private:
     SceneFlowData m_SceneFlowData;
     bool m_IsExitRequested = false;
     float m_TimeScale = 1.0f;
+    float m_CameraOcclusionOpacity = 1.0f;
+    float m_CameraOcclusionFadeRatePerSecond = 0.0f;
+    float m_CameraOcclusionRestoreRatePerSecond = 0.0f;
     // プレイヤー設定の正本。メニューは変更を要求するだけで、採否は Game が決める。
     PlayerPreferencesData m_PlayerPreferences;
     bool m_IsPreferencesDirty = false;

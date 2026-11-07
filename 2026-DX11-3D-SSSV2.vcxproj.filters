@@ -317,6 +317,7 @@
     <ClInclude Include="Source\Scene\SceneManager.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Collision\CameraObstacleMode.h"><Filter>Source\Collision</Filter></ClInclude>
     <ClInclude Include="Source\Collision\Collider.h">
       <Filter>Source\Collision</Filter>
     </ClInclude>

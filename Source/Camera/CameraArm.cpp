@@ -114,7 +114,7 @@ void CameraArm::Update(
     float safeLength = length;
     float hitT = 1.0f;
     m_IsColliding = m_Settings.IsCollisionEnabled && length > 1.0e-6f &&
-        collision.RaycastStage({collisionOrigin, m_LaggedPosition}, hitT);
+        collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT);
     if (m_IsColliding)
     {
         safeLength = std::max(0.0f, length * hitT - m_Settings.CollisionMargin);
@@ -132,7 +132,7 @@ void CameraArm::Update(
         safeLength = length;
         hitT = 1.0f;
         m_IsColliding = m_Settings.IsCollisionEnabled && length > 1.0e-6f &&
-            collision.RaycastStage({collisionOrigin, m_LaggedPosition}, hitT);
+            collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT);
         if (m_IsColliding)
         {
             safeLength = std::max(0.0f, length * hitT - m_Settings.CollisionMargin);

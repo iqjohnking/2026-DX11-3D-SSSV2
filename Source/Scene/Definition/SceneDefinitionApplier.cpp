@@ -209,6 +209,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     }
     if (terrain)
     {
+        terrain->SetCameraObstacleMode(definition.CameraObstacle);
         terrain->SetTransform(definition.InitialTransform);
         if (!terrain->Initialize(error)) return false;
 
@@ -345,6 +346,13 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         if (next.IsActive != previous->IsActive)
         {
             object->SetActive(next.IsActive);
+        }
+        if (next.CameraObstacle != previous->CameraObstacle)
+        {
+            if (StageTerrainBase* terrain = dynamic_cast<StageTerrainBase*>(object.get()))
+            {
+                terrain->SetCameraObstacleMode(next.CameraObstacle);
+            }
         }
         if (next.Appearance != previous->Appearance)
         {

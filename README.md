@@ -123,6 +123,7 @@ GameScene 預設使用第三人稱 GameplayCameraController，Debug 版的 F1 �
 Debug 版 F3 的 **Runtime Camera** 視窗顯示目前相機的位置、注視點、FOV 與裁切面，並可調整自由相機的位置、角度、水平／垂直移動速度、感度與角度限制。Area 使用的相機 Profile（FOV、yaw／pitch、輸入模式與速度／反轉、注視點偏移，以及 Arm 的長度／支點與鏡頭偏移／跟隨速度／碰撞留白／回復速度）要在 Scene Contents 選取後於 Inspector 編輯。
 相機由 CameraManager 持有；Controller 讀取角色位置與輸入，CameraArm 計算端點，Controller 決定注視點並寫入 Camera。TargetOffset 是世界座標支點偏移；SocketOffset 是 yaw 基準的局部偏移（Y 維持世界上方），與 LookAtOffset 的世界座標注視點偏移分開。
 Arm 分開保存未受碰撞修正的跟隨位置與實際端點，碰撞時立即回縮，解除後按秒平滑回復；目前使用既有 Stage 線段查詢。跟隨／回復速度單位為秒^-1，0 表示停用平滑。這些相機設定屬於 Area 的相機 Profile，存在關卡 JSON 的 `camera.profiles`，由 Area 選用；Debug 版可在 Inspector 編輯並保存，自由相機的設定不存檔。
+地形物件的 `cameraObstacle` 可設為 `Block`（相機避障）或 `Fade`（遮住玩家時以 Dither 淡化）；舊關卡省略時使用 `Block`。Debug 的 Scene Editor 可在地形 Inspector 設定並保存。淡化只用於遊戲相機，以玩家碰撞 Capsule 的兩端與中央進行遮擋查詢，陰影維持原樣；淡化程度與速度位於 `assets/settings/rendering.json` 的 `cameraOcclusion`。
 第一個標準手把的左搖桿移動、右搖桿旋轉、LT/RT 升降。預設移動速度為每秒 6 單位，可透過 SetMoveSpeed 調整，也可停用手把操作。
 滑鼠差值不乘 deltaTime；鍵盤及手把速度按秒計算。自由相機模式停用角色操作，但角色落下與接地仍更新。
 

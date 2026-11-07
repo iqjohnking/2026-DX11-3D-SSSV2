@@ -450,6 +450,15 @@ namespace
         {
             ImGui::TextWrapped("Position is the saved spawn. Editing also moves the current character; gameplay continues.");
         }
+        if (IsTerrainType(object.Type))
+        {
+            int cameraObstacle = (object.CameraObstacle == CameraObstacleMode::Fade) ? 1 : 0;
+            if (ImGui::Combo("Camera obstacle", &cameraObstacle, "Block\0Fade\0"))
+            {
+                object.CameraObstacle = (cameraObstacle == 1) ? CameraObstacleMode::Fade : CameraObstacleMode::Block;
+                isChanged = true;
+            }
+        }
         isChanged |= ImGui_Transform::Draw(object.InitialTransform, true, object.Type == SceneObjectType::StageCylinder);
         ImGui::SeparatorText("Original Size");
         switch (object.Type)
