@@ -295,12 +295,15 @@ void CollisionSystem::Clear()
     m_Pairs.clear();
     m_SweptAttacks.clear();
     m_BodyStartPositions.clear();
+    m_IsStageCached = false;
 }
 
 void CollisionSystem::BeginFrame()
 {
     if (m_IsUpdating) return;
 
+    RebuildStageCache();
+    m_IsStageCached = true;
     m_BodyStartPositions.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
         if (const CharacterBase* character = dynamic_cast<const CharacterBase*>(object.get()); character && character->IsAlive())
@@ -371,7 +374,13 @@ void CollisionSystem::Update()
     if (m_IsUpdating) return;
 
     m_IsUpdating = true;
-    struct UpdateGuard { bool& IsUpdating; ~UpdateGuard() { IsUpdating = false; } } guard{m_IsUpdating};
+    // 終了時にフレームの地形キャッシュも閉じる。以降のフレーム外の問い合わせは集め直す。
+    struct UpdateGuard
+    {
+        bool& IsUpdating;
+        bool& IsStageCached;
+        ~UpdateGuard() { IsUpdating = false; IsStageCached = false; }
+    } guard{m_IsUpdating, m_IsStageCached};
     const std::vector<SweptAttack> sweeps = std::move(m_SweptAttacks);
     m_SweptAttacks.clear();
     std::vector<CollisionPair> previousPairs = std::move(m_Pairs);
@@ -442,8 +451,6 @@ void CollisionSystem::Update()
                 continue;
             }
         }
-        float stageT = 1.0f;
-        const bool isHitStage = RaycastStage(sweep.Path, stageT);
         for (const Entry& target : entries)
         {
             if (target.Object == sweep.OwnerObjectId ||
@@ -451,8 +458,8 @@ void CollisionSystem::Update()
             {
                 continue;
             }
-            const ObjectBase* object = m_Objects.FindObject(target.Object);
-            if (!object || !sweep.CanHit || !sweep.CanHit(*object, target.Shape))
+            // 収集から通知までの間は回呼が走らないため、収集時の所有者をそのまま使える。
+            if (!sweep.CanHit || !sweep.CanHit(*target.Owner, target.Shape))
             {
                 continue;
             }
@@ -484,7 +491,8 @@ void CollisionSystem::Update()
             }
             default: break;
             }
-            if (!isHit || (isHitStage && hitT >= stageT))
+            // hitT も StageT も Path 上の割合。対象が壁と同じか奥にあれば、弾は届かない。
+            if (!isHit || (sweep.IsHitStage && hitT >= sweep.StageT))
             {
                 continue;
             }
@@ -656,9 +664,13 @@ std::vector<ObjectBase*> CollisionSystem::Overlap(
     return result;
 }
 
-StageCollisionData CollisionSystem::CollectStageCollision() const
+void CollisionSystem::RebuildStageCache() const
 {
-    StageCollisionData data;
+    // 容量を残し、毎回の確保を避ける。
+    m_StageColliders.clear();
+    m_StageData.WalkableSurfaces.clear();
+    m_StageData.Platforms.clear();
+    m_StageData.Ramps.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
         if (!object->IsActive())
@@ -671,11 +683,12 @@ StageCollisionData CollisionSystem::CollectStageCollision() const
             {
                 continue;
             }
+            m_StageColliders.push_back(collider);
             switch (collider.type)
             {
-            case ColliderType::Quad: data.WalkableSurfaces.push_back(collider.quad); break;
+            case ColliderType::Quad: m_StageData.WalkableSurfaces.push_back(collider.quad); break;
             case ColliderType::OBB:
-            case ColliderType::Cylinder: data.Platforms.push_back(collider); break;
+            case ColliderType::Cylinder: m_StageData.Platforms.push_back(collider); break;
             case ColliderType::AABB:
             {
                 Collider platform;
@@ -687,39 +700,42 @@ StageCollisionData CollisionSystem::CollectStageCollision() const
                     size.x,
                     size.y,
                     size.z);
-                data.Platforms.push_back(std::move(platform));
+                m_StageData.Platforms.push_back(std::move(platform));
                 break;
             }
-            case ColliderType::Ramp: data.Ramps.push_back(collider.ramp); break;
+            case ColliderType::Ramp: m_StageData.Ramps.push_back(collider.ramp); break;
             default: break;
             }
         }
     }
-    return data;
+}
+
+void CollisionSystem::EnsureStageCache() const
+{
+    if (!m_IsStageCached)
+    {
+        RebuildStageCache();
+    }
+}
+
+const StageCollisionData& CollisionSystem::CollectStageCollision() const
+{
+    EnsureStageCache();
+    return m_StageData;
 }
 
 bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
 {
+    EnsureStageCache();
     bool isFound = false;
     outHitT = 1.0f;
-    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+    for (const Collider& collider : m_StageColliders)
     {
-        if (!object->IsActive())
+        float hitT = 1.0f;
+        if (IntersectStageSegment(segment, collider, hitT) && hitT < outHitT)
         {
-            continue;
-        }
-        for (const Collider& collider : object->GetColliders())
-        {
-            if (!collider.IsEnabled || collider.IsTrigger() || collider.kind != ColliderKind::Stage)
-            {
-                continue;
-            }
-            float hitT = 1.0f;
-            if (IntersectStageSegment(segment, collider, hitT) && hitT < outHitT)
-            {
-                outHitT = hitT;
-                isFound = true;
-            }
+            outHitT = hitT;
+            isFound = true;
         }
     }
     return isFound;

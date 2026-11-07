@@ -141,7 +141,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
 
     const Vector3 position = character->GetTransform().GetPosition();
     EnvironmentSurfaceQuery::SurfaceHit hit;
-    const StageCollisionData collision = m_Collision.CollectStageCollision();
+    const StageCollisionData& collision = m_Collision.CollectStageCollision();
     // 頭上の足場を除き、歩行可否に関係なく足元以下の最も高い面へ表示する。
     m_IsSurfacePresent = EnvironmentSurfaceQuery::FindSurface(
         collision,

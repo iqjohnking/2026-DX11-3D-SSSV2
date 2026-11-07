@@ -147,6 +147,8 @@ void BulletManager::Update(float deltaTime)
         sweep.Id = bullet.AttackId;
         sweep.Path = trace;
         sweep.Radius = bullet.Radius;
+        sweep.IsHitStage = isHitStage;
+        sweep.StageT = stageT;
         sweep.Attack = bullet.Attack;
         sweep.CanHit = [faction = bullet.Faction, ignored = bullet.JustEvadedTargets](const ObjectBase& object, const Collider& shape)
         {

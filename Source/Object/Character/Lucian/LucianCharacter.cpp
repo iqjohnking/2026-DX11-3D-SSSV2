@@ -173,7 +173,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_EditorFootIKSettings = data.FootIK;
 #endif
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
-    const StageCollisionData stageCollision = m_Collision.CollectStageCollision();
+    const StageCollisionData& stageCollision = m_Collision.CollectStageCollision();
     GetMovement().Update(GetTransform(), stageCollision, DirectX::SimpleMath::Vector3::Zero, false, 0.0f);
     Collider body;
     body.type = ColliderType::Capsule;
@@ -250,7 +250,7 @@ void LucianCharacter::SetTransform(const Transform& transform)
         return;
     }
     // 無効化中の編集でも Body と装備の座標を古いままにしない。
-    const StageCollisionData stageCollision = m_Collision.CollectStageCollision();
+    const StageCollisionData& stageCollision = m_Collision.CollectStageCollision();
     GetMovement().Update(
         GetTransform(),
         stageCollision,
@@ -304,7 +304,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     m_Sword.BeginFrame();
     m_ActionController.BeginFrame();
     // 移動と Foot IK が使う地形の当たり判定を集める。
-    const StageCollisionData collision = m_Collision.CollectStageCollision();
+    const StageCollisionData& collision = m_Collision.CollectStageCollision();
 
     // ===== 3. 入力とAction（Actionの処理はすべてここから LucianActionController へ入る） =====
     if (m_AnimationController.IsPreviewing())
@@ -1207,7 +1207,7 @@ void LucianCharacter::UpdateVictory(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f || !IsAlive()) return;
 
-    const StageCollisionData stage = m_Collision.CollectStageCollision();
+    const StageCollisionData& stage = m_Collision.CollectStageCollision();
     // 空中で触れても地形には着地させる。戦闘入力・攻撃イベント・射撃は更新しない。
     GetMovement().Update(GetTransform(), stage, Vector3::Zero, false, deltaTime);
     m_AnimationController.Update(deltaTime);

@@ -102,6 +102,8 @@ void DroneProjectile::Update(float deltaTime)
     sweep.OwnerObjectId = GetId();
     sweep.Path = trace;
     sweep.Radius = m_Radius;
+    sweep.IsHitStage = isHitStage;
+    sweep.StageT = stageT;
     sweep.Attack = m_Attack;
     sweep.CanHit = [](const ObjectBase& object, const Collider& shape)
     {

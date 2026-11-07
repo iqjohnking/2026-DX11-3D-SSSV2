@@ -45,6 +45,13 @@ public:
         std::uint64_t OwnerObjectId = 0; // 集合外の弾は 0。
         Segment Path{};
         float Radius = 0.0f;
+        // 提出側が移動を止めるために RaycastStage で求めた結果を渡す。
+        // 判定側はこれを使って、壁より奥の対象を命中から除く（地形を再度調べない）。
+        // Path が地形（壁・床）に当たったか。
+        bool IsHitStage = false;
+        // 当たった位置の Path 上の割合。0 = StartPoint、1 = EndPoint、0.4 なら全体の 4 割の地点。
+        // IsHitStage が false のときは 1。
+        float StageT = 1.0f;
         AttackSettings Attack{};
         std::function<bool(const ObjectBase&, const Collider&)> CanHit;
         std::function<void(const CollisionEvent&)> OnHit;
@@ -55,7 +62,8 @@ public:
     void BeginFrame();
     void Update();
     // 移動とカメラが、現在の有効な地形だけを問い合わせる。
-    StageCollisionData CollectStageCollision() const;
+    // 返す参照は、フレーム中なら Update の終わりまで、フレーム外なら次にこの関数を呼ぶまで有効。
+    const StageCollisionData& CollectStageCollision() const;
     bool RaycastStage(const Segment& segment, float& outHitT) const;
     // カメラ避障用。避障が有効な物体の Collider を調べ、最も近い交点の割合を返す。
     bool RaycastCameraBlock(const Segment& segment, float& outHitT, const ObjectBase* ignored) const;
@@ -81,10 +89,19 @@ private:
         ObjectBase* Owner;
     };
     std::vector<Entry> CollectColliders() const;
+    // 全オブジェクトから有効な地形 Collider を集め、移動用の形状も作り直す。
+    void RebuildStageCache() const;
+    // BeginFrame から Update の終わりまでは、BeginFrame で集めた地形を使い回す。
+    // フレーム中は地形が動かないため。フレーム外（初期化・編集）では呼ぶたびに集め直す。
+    void EnsureStageCache() const;
     void Notify(CollisionPair& pair, CollisionEventType type, ObjectBase& receiver, ObjectBase* other, bool isFirst);
     ObjectManager& m_Objects;
     std::vector<CollisionPair> m_Pairs;
     bool m_IsUpdating = false;
+    // 地形の写し。RaycastStage は m_StageColliders を、移動は m_StageData を読む。
+    mutable std::vector<Collider> m_StageColliders;
+    mutable StageCollisionData m_StageData;
+    bool m_IsStageCached = false;
     std::vector<SweptAttack> m_SweptAttacks;
     std::unordered_map<std::uint64_t, Vector3> m_BodyStartPositions;
 };
