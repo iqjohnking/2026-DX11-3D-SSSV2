@@ -77,7 +77,7 @@
             "footIKEnabled": false
         },
         "AirAttack": {
-            "animationFile": "DX11_Lucian_SF_Sword_Air_Anim.fbx",
+            "animationFile": "DX11_Lucian_SF_Sword_Air_v3_Anim.fbx",
             "loop": true,
             "footIKEnabled": false
         },
