@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include "Camera/GameplayCameraSettings.h"
 #include "Object/Character/CharacterMovementComponent.h"
 #include "Object/Character/Lucian/LucianLockOn.h"
 #include "Graphics/Animation/FootIK.h"
@@ -17,13 +18,11 @@ struct LucianSkirtSettings
     SkirtClothSettings Cloth{};
 };
 
-// Just の球半径は Body の半径に倍率を掛ける。表示位置は画面高さに対する比率。
+// Just の球半径は Body の半径に倍率を掛ける。
 struct LucianJustEvadeSettings
 {
     float RadiusScale = 1.0f;
     float MessageSeconds = 0.0f;
-    float MessageFontSize = 0.0f;
-    float MessageTopRatio = 0.0f;
 };
 
 // 無人機を掴んだときの体の傾き。速度の変化に合わせて傾ける。
@@ -46,6 +45,7 @@ struct LucianCharacterData
     LucianDroneSettings Drone{};
     LucianPodHoldSwaySettings PodHoldSway{};
     LucianLockOnSettings LockOn{};
+    CameraLockFramingSettings LockFraming{};
     LucianJustEvadeSettings JustEvade{};
     LucianActionSettingsSet ActionSettings{};
 };

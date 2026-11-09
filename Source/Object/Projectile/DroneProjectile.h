@@ -4,8 +4,6 @@
 #include "Camera/CameraInteractionState.h"
 #include "Object/Projectile/ProjectileBase.h"
 
-class CharacterBase;
-class ObjectManager;
 class StaticModel;
 class Shader;
 
@@ -21,9 +19,6 @@ public:
     void Draw() override;
     // 弾はカメラの避障・遮蔽・距離フェードの対象にできる。設定は発射元の無人機から受け取る。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
-    // 中央照準用に現在の敵の Hurt 円柱を検索する。実際の弾は CollisionSystem の移動判定を使う。
-    static CharacterBase* FindEnemyOnSegment(const ObjectManager& objects, const Segment& segment,
-        float radius, float& outHitT);
 
 private:
     std::shared_ptr<const StaticModel> m_Model;

@@ -17,6 +17,7 @@
 
 #include "Camera/Camera.h"
 
+#include "Collision/CollisionGeometry.h"
 #include "Collision/CollisionSystem.h"
 
 #include "Graphics/Device/Renderer.h"
@@ -26,7 +27,6 @@
 #include "Graphics/Model/SkinnedModel.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"
 #include "Graphics/Particles/ParticleManager.h"
-#include "Graphics/Text/TextRenderer.h"
 
 #include "Input/InputActions.h"
 
@@ -35,7 +35,6 @@
 #include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
-#include "Object/Projectile/DroneProjectile.h"
 
 #include "Resource/ResourceManager.h"
 
@@ -48,6 +47,34 @@ namespace
     // 現素材で Dress ウェイトを持つスカート。インポート後の並び順には依存しない。
     constexpr const char* kSkirtMeshName = "Cube.003";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
+
+    // 照準線に最初に当たる敵の Hurt 円柱までの割合を返す。
+    float FindDroneAimEnemyHitT(const ObjectManager& objects, const Segment& segment)
+    {
+        float nearestT = 1.0f;
+        for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
+        {
+            const CharacterBase* enemy = dynamic_cast<const CharacterBase*>(object.get());
+            if (!enemy || !enemy->IsAlive() || enemy->IsDestroyRequested() ||
+                enemy->GetFaction() != CharacterBase::Faction::Enemy)
+            {
+                continue;
+            }
+            for (const Collider& collider : enemy->GetColliders())
+            {
+                if (!collider.IsEnabled || collider.kind != ColliderKind::Hurt || collider.type != ColliderType::Cylinder)
+                {
+                    continue;
+                }
+                float hitT = 1.0f;
+                if (CollisionSegmentCylinder(segment, collider.cylinder, &hitT))
+                {
+                    nearestT = std::min(nearestT, hitT);
+                }
+            }
+        }
+        return nearestT;
+    }
 
     // エフェクトを所有するAction・Phaseが、現在の番号から外れたか。Phase番号 0 はAction全体が所有する。
     bool IsEventEffectExpired(std::uint64_t ownerActionSerial, std::uint64_t ownerPhaseSerial, std::uint64_t currentActionSerial, std::uint64_t currentPhaseSerial)
@@ -74,15 +101,6 @@ LucianCharacter::LucianCharacter(ObjectManager& objects, CollisionSystem& collis
 {
 }
 
-void LucianCharacter::SetSkirtPhysicsEnabled(bool isEnabled)
-{
-    if (m_IsSkirtPhysicsEnabled == isEnabled) return;
-
-    m_IsSkirtPhysicsEnabled = isEnabled;
-    // 再開時は現在の姿勢から始め、停止前の位置と速度を持ち越さない。
-    m_SkirtCloth.ResetMotion();
-}
-
 bool LucianCharacter::Initialize(std::string& error)
 {
     // 調整値は設定ファイルだけから読む。読めない場合は Lucian を作成しない。
@@ -101,6 +119,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_SkirtSettings = data.Skirt;
     m_PodHoldSwaySettings = data.PodHoldSway;
     m_LockOn.SetSettings(data.LockOn);
+    m_LockFraming = data.LockFraming;
     m_JustEvadeSettings = data.JustEvade;
     ResetMaxHealth(data.MaxHealth);
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -414,8 +433,6 @@ Matrix LucianCharacter::GetPodHoldGripShakeOffset(const Matrix& hitWorld) const
 
 void LucianCharacter::UpdateSkirtCloth(float deltaTime)
 {
-    if (!m_IsSkirtPhysicsEnabled) return;
-
     Matrix world = GetTransform().GetWorldMatrix();
     world *= GetPodHoldSwayOffset(world);
     const Vector3& scale = GetTransform().GetScale();
@@ -505,11 +522,6 @@ void LucianCharacter::GetActionHints(std::vector<ActionHint>& outHints) const
 LucianCharacter::ActionResult LucianCharacter::TryStartAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction)
 {
     return m_ActionController.TryStart(actionState, direction);
-}
-
-void LucianCharacter::AttackWithSword()
-{
-    m_ActionController.RequestLightAttack(GetMoveDirection());
 }
 
 #if defined(_DEBUG)
@@ -876,28 +888,6 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
     m_ActionController.NotifyJustEvade();
 }
 
-void LucianCharacter::DrawJustEvadeMessage()
-{
-    if (m_JustEvadeMessageRemainingSeconds <= 0.0f) return;
-
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    if (!renderer) return;
-
-    TextRenderer* text = renderer->GetTextRenderer();
-    if (!text) return;
-
-    TextStyle style;
-    style.Size = m_JustEvadeSettings.MessageFontSize;
-    style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
-    if (FAILED(text->SetFont(style))) return;
-
-    const float width = static_cast<float>(renderer->GetWidth());
-    const float top = static_cast<float>(renderer->GetHeight()) * m_JustEvadeSettings.MessageTopRatio;
-    text->DrawStringInBox(L"JUST EVADE", {0.0f, top}, {width, style.Size * 2.0f}, true);
-}
-
 void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)
 {
     if (!IsAlive() || ownCollider.kind != ColliderKind::Attack || otherCollider.kind != ColliderKind::Hurt)
@@ -947,9 +937,9 @@ void LucianCharacter::ApplyRenderingSettings(const LucianRenderingSettings& sett
     m_IsFaceCastShadowEnabled = settings.IsFaceCastShadowEnabled;
     m_FaceShadowSampleOffset = settings.FaceShadowSampleOffset;
     GetAlphaDitherParams() = settings.AlphaDither;
-    m_Drone.SetProjectileCameraInteraction(settings.DroneProjectileCameraInteraction);
 }
 
+#if defined(_DEBUG)
 LucianRenderingSettings LucianCharacter::GetRenderingSettings() const
 {
     LucianRenderingSettings settings;
@@ -957,9 +947,9 @@ LucianRenderingSettings LucianCharacter::GetRenderingSettings() const
     settings.IsFaceCastShadowEnabled = m_IsFaceCastShadowEnabled;
     settings.FaceShadowSampleOffset = m_FaceShadowSampleOffset;
     settings.AlphaDither = m_AlphaDitherParams;
-    settings.DroneProjectileCameraInteraction = m_Drone.GetProjectileCameraInteraction();
     return settings;
 }
+#endif
 
 void LucianCharacter::OnBodyPushed()
 {
@@ -1056,8 +1046,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
     {
         float stageT = 1.0f;
         m_Collision.RaycastStage(*aimRay, stageT);
-        float enemyT = 1.0f;
-        DroneProjectile::FindEnemyOnSegment(m_Objects, *aimRay, 0.0f, enemyT);
+        const float enemyT = FindDroneAimEnemyHitT(m_Objects, *aimRay);
         aimPosition = Vector3::Lerp(aimRay->StartPoint, aimRay->EndPoint, std::min(stageT, enemyT));
     }
     if (m_ActionController.GetActionState() == ActionState::PodHold && m_LeftHandNodeIndex >= 0)
@@ -1131,25 +1120,16 @@ void LucianCharacter::Draw()
         BindFaceSDF(modelWorld);
     }
     m_SkinningPalette.Bind(m_AnimationController.GetBoneMatrices());
-    const MeshRenderer* skirtMesh = (m_IsSkirtPhysicsEnabled) ? m_SkirtCloth.GetRenderMesh() : nullptr;
+    const MeshRenderer* skirtMesh = m_SkirtCloth.GetRenderMesh();
     m_Model->Draw(modelWorld, m_Appearance, {m_SkirtMeshIndex, skirtMesh});
     renderer->SetCullMode(D3D11_CULL_BACK);
     // 次の装備・オブジェクトへ、顔 SDF や頭の姿勢を残さない。
     renderer->BindToonForDraw();
     m_Sword.Draw(params, cameraOpacity, gripShakeOffset * swayOffset);
     m_Drone.Draw(params, cameraOpacity, gripShakeOffset);
-    DrawJustEvadeMessage();
 }
 
 // ===== ドローン攻撃・ダメージ・死亡処理 =====
-void LucianCharacter::FireDrone()
-{
-    if (IsAlive() && IsInputEnabled() && !m_AnimationController.IsPreviewing())
-    {
-        m_Drone.Fire(m_Objects);
-    }
-}
-
 // ノックバックは被弾Actionとして扱い、Actionと先行入力を強制的に中断する。
 // 揺れだけの軽攻撃では、Actionも先行入力も維持する。
 void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
@@ -1197,7 +1177,7 @@ void LucianCharacter::DrawShadow()
     }
     m_Shader->SetVertexGpu();
     m_SkinningPalette.Bind(m_AnimationController.GetBoneMatrices());
-    const MeshRenderer* skirtMesh = (m_IsSkirtPhysicsEnabled) ? m_SkirtCloth.GetRenderMesh() : nullptr;
+    const MeshRenderer* skirtMesh = m_SkirtCloth.GetRenderMesh();
     const Matrix hitWorld = GetHitModelWorld();
     const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
     const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);

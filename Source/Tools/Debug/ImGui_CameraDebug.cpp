@@ -4,6 +4,7 @@
 
 #include "Camera/CameraManager.h"
 #include "Camera/FreeCameraController.h"
+#include "Core/Game.h"
 
 #include "Tools/ImGui_ToolLayout.h"
 
@@ -79,7 +80,16 @@ void ImGui_CameraDebug::Draw(CameraManager* manager)
             ImGui::Text("Position: %.2f, %.2f, %.2f", position.x, position.y, position.z);
             ImGui::Text("Target: %.2f, %.2f, %.2f", target.x, target.y, target.z);
             ImGui::Text("FOV: %.2f | Clip: %.3f / %.1f", DirectX::XMConvertToDegrees(camera.GetFieldOfView()), camera.GetNearPlane(), camera.GetFarPlane());
-            ImGui::TextWrapped("Select a camera profile in Scene Contents to edit gameplay camera settings.");
+            ImGui::TextWrapped("Select a camera profile in Scene Contents to edit area camera settings.");
+            if (const std::shared_ptr<Game> game = Game::GetInstance())
+            {
+                if (ImGui::Button("Reload saved gameplay camera settings"))
+                {
+                    game->RequestGameplayCameraSettingsReload();
+                }
+                const std::string& message = game->GetGameplayCameraSettingsMessage();
+                ImGui::TextWrapped("%s", message.c_str());
+            }
             if (FreeCameraController* controller = dynamic_cast<FreeCameraController*>(manager->GetCameraController()))
             {
                 DrawFree(*controller, camera);

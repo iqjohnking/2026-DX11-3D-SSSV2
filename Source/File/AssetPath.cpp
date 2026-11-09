@@ -1,8 +1,19 @@
 ﻿#include "File/AssetPath.h"
 
 #include <filesystem>
+#include <stdexcept>
 
 #include <Windows.h>
+
+std::filesystem::path AssetPath::ResolveFilePath(const std::string& path)
+{
+    std::string resolved, error;
+    if (!Resolve(path, resolved, error))
+    {
+        throw std::runtime_error(error);
+    }
+    return std::filesystem::path(std::u8string(resolved.begin(), resolved.end()));
+}
 
 bool AssetPath::Resolve(const std::string& path, std::string& normalized, std::string& error)
 {

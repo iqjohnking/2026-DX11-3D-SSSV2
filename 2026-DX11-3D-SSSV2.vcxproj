@@ -366,25 +366,11 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Model\MeshRenderer.h" />
     <ClInclude Include="Source\Graphics\Material\ShaderSlots.h" />
     <ClInclude Include="Source\Object\Transform.h" />
-    <ClCompile Include="Source\Object\Model\TestModelObj.cpp" />
-    <ClInclude Include="Source\Object\Model\TestModelObj.h" />
     <ClCompile Include="Source\Scene\Scenes\GameScene.cpp" />
     <None Include="assets\model\cylinder\cylinder.obj" />
     <None Include="assets\model\cylinder\cylinder.mtl" />
     <None Include="assets\model\cylinder\grass.jpg" />
     <None Include="assets\model\cylinder\gravel.jpg" />
-    <FxCompile Include="shader\StaticModelVS.hlsl">
-      <ShaderType>Vertex</ShaderType>
-      <ShaderModel>5.0</ShaderModel>
-      <EntryPointName>main</EntryPointName>
-      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
-    </FxCompile>
-    <FxCompile Include="shader\StaticModelPS.hlsl">
-      <ShaderType>Pixel</ShaderType>
-      <ShaderModel>5.0</ShaderModel>
-      <EntryPointName>main</EntryPointName>
-      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
-    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Object\Sprite\Animation2D.cpp" />
@@ -445,10 +431,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemGroup>
     <ClCompile Include="Source\Object\Terrain\StageTerrainBase.cpp" />
     <ClCompile Include="Source\Object\Projectile\ProjectileBase.cpp" />
-    <ClCompile Include="Source\UI\Elements\TextUI.cpp" />
     <ClInclude Include="Source\Object\Terrain\StageTerrainBase.h" />
     <ClInclude Include="Source\Object\Projectile\ProjectileBase.h" />
-    <ClInclude Include="Source\UI\Elements\TextUI.h" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\Lucian\LucianCharacter.h" />
@@ -534,18 +518,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Animation\SkinningPalette.cpp" />
     <ClInclude Include="Source\Graphics\Model\SkinnedVertex3D.h" />
     <ClInclude Include="Source\Graphics\Model\SkinnedModelData.h" />
-    <FxCompile Include="shader\SkinnedModelVS.hlsl">
-      <ShaderType>Vertex</ShaderType>
-      <ShaderModel>5.0</ShaderModel>
-      <EntryPointName>main</EntryPointName>
-      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
-    </FxCompile>
-    <FxCompile Include="shader\SkinnedModelPS.hlsl">
-      <ShaderType>Pixel</ShaderType>
-      <ShaderModel>5.0</ShaderModel>
-      <EntryPointName>main</EntryPointName>
-      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
-    </FxCompile>
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_FaceSDF.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Idel_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Idle_Anim.fbx" />
@@ -751,6 +723,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Stage\Area\AreaSettings.h" />
     <ClInclude Include="Source\Camera\AreaCameraSettings.h" />
     <ClInclude Include="Source\Camera\GameplayCameraSettings.h" />
+    <ClInclude Include="Source\Camera\GameplayCameraSettingsLoader.h" />
+    <ClCompile Include="Source\Camera\GameplayCameraSettingsLoader.cpp" />
     <ClInclude Include="Source\Scene\Definition\SceneDefinition.h" />
     <ClInclude Include="Source\Scene\Definition\SceneObjectType.h" />
     <ClInclude Include="Source\Scene\Definition\SceneDefinitionLoader.h" />

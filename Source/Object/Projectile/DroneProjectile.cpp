@@ -41,39 +41,6 @@ void DroneProjectile::Fire(const Vector3& position, const Vector3& velocity, flo
     Launch(velocity, lifetimeSeconds);
 }
 
-CharacterBase* DroneProjectile::FindEnemyOnSegment(const ObjectManager& objects, const Segment& segment,
-    float radius, float& outHitT)
-{
-    CharacterBase* nearest = nullptr;
-    outHitT = 1.0f;
-    for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
-    {
-        CharacterBase* enemy = dynamic_cast<CharacterBase*>(object.get());
-        if (!enemy || !enemy->IsAlive() || enemy->IsDestroyRequested() ||
-            enemy->GetFaction() != CharacterBase::Faction::Enemy)
-        {
-            continue;
-        }
-        for (const Collider& collider : enemy->GetColliders())
-        {
-            if (!collider.IsEnabled || collider.kind != ColliderKind::Hurt || collider.type != ColliderType::Cylinder)
-            {
-                continue;
-            }
-            BoundingCylinder bounds = collider.cylinder;
-            bounds.Radius += radius;
-            bounds.Height += radius * 2.0f;
-            float hitT = 1.0f;
-            if (CollisionSegmentCylinder(segment, bounds, &hitT) && (!nearest || hitT < outHitT))
-            {
-                nearest = enemy;
-                outHitT = hitT;
-            }
-        }
-    }
-    return nearest;
-}
-
 void DroneProjectile::Update(float deltaTime)
 {
     if (IsDestroyRequested() || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;

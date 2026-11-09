@@ -43,7 +43,6 @@ public:
     bool SetAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions);
     // モードは行動・Animationから独立し、刀の位置と接地時の待機を決める。
     enum class Mode { Normal, Combat };
-    Mode GetMode() const { return m_Mode; }
     bool IsCombatModeActive() const { return m_Mode == Mode::Combat; }
     void SetMode(Mode mode);
 
@@ -52,6 +51,7 @@ public:
     using ActionResult = LucianActionController::StartResult;
     ActionState GetActionState() const { return m_ActionController.GetActionState(); }
     void GetActionHints(std::vector<ActionHint>& outHints) const override;
+    bool IsJustEvadeMessageVisible() const override { return m_JustEvadeMessageRemainingSeconds > 0.0f; }
     // 素材のある行動を開始し、条件を満たさない要求では状態を変更しない。
     ActionResult TryStartAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
     ActionResult TryInteract();
@@ -63,7 +63,7 @@ public:
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const override;
     const CameraLockFramingSettings& GetCameraLockFramingSettings() const override
-    { return m_LockOn.GetSettings().CameraFraming; }
+    { return m_LockFraming; }
     void ApplyRenderingSettings(const LucianRenderingSettings& settings);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
@@ -75,8 +75,12 @@ public:
     }
     bool IsFaceSDFEnabled() const { return m_IsFaceSDFEnabled; }
     void SetFaceSDFEnabled(bool isEnabled) { m_IsFaceSDFEnabled = isEnabled; }
-    // 現在適用中の描画効果。Debug の編集稿の初期値に使う。
+#if defined(_DEBUG)
+    // 現在の設定を編集稿の初期値に使う。
     LucianRenderingSettings GetRenderingSettings() const;
+    const CameraInteractionSettings& GetDroneProjectileCameraInteraction() const { return m_Drone.GetProjectileCameraInteraction(); }
+    void SetDroneProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_Drone.SetProjectileCameraInteraction(settings); }
+#endif
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
     LucianAnimationController& GetAnimationController() { return m_AnimationController; }
@@ -84,8 +88,6 @@ public:
     // objects は Game の世界管理。Lucian が破棄されるまで有効でなければならない。
     LucianCharacter(ObjectManager& objects, CollisionSystem& collision);
     bool Initialize(std::string& error);
-    bool IsSkirtPhysicsEnabled() const { return m_IsSkirtPhysicsEnabled; }
-    void SetSkirtPhysicsEnabled(bool isEnabled);
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
     void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
@@ -98,8 +100,6 @@ public:
     bool IsShadowCaster() const override { return IsAlive(); }
     // 主役は距離フェードだけを使う。避障と遮蔽の対象にはならない（場面の読み込みで禁止している）。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
-    void FireDrone();
-    void AttackWithSword();
 #if defined(_DEBUG)
     // 必要な資源を先に用意し、成功後だけAction・素材定義をまとめて切り替える。
     bool ApplyEditorSettings(const LucianActionSettingsSet& actionSettingsSet,
@@ -108,7 +108,6 @@ public:
     void StopAnimationPreview();
 #endif
     // 衝突処理の後に読む。次の Update でイベント一覧を更新する。
-    std::span<const LucianActionController::Event> GetActionEvents() const { return m_ActionController.GetTriggeredEvents(); }
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnTriggerEnter(const CollisionEvent& event) override;
     void OnTriggerStay(const CollisionEvent& event) override { OnTriggerEnter(event); }
@@ -132,7 +131,6 @@ private:
     void UpdateSkirtCloth(float deltaTime);
     void UpdateSwordCollider();
     void UpdateCombatColliders();
-    void DrawJustEvadeMessage();
     void UpdateEventEffects();
     void StopEventEffects();
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
@@ -162,6 +160,7 @@ private:
     Mode m_Mode = Mode::Normal;
     LucianActionController m_ActionController;
     LucianLockOn m_LockOn;
+    CameraLockFramingSettings m_LockFraming{};
     // 共有モデルより先に、モデルの骨格を参照する AnimationController を破棄する宣言順。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
@@ -181,7 +180,6 @@ private:
     SkinningPalette m_SkinningPalette;
     // 共有モデルは変更せず、各 Lucian がスカートの粒子と更新用 GPU メッシュを持つ。
     SkirtCloth m_SkirtCloth;
-    bool m_IsSkirtPhysicsEnabled = true;
     LucianSkirtSettings m_SkirtSettings{};
     std::size_t m_SkirtMeshIndex = 0;
     // 左右それぞれ、股・膝・足首のノード番号。

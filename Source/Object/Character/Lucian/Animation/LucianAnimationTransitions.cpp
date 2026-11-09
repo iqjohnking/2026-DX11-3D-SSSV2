@@ -71,16 +71,6 @@ namespace
     }
 
 #if defined(_DEBUG)
-    std::filesystem::path Resolve(const std::string& path)
-    {
-        std::string resolved, error;
-        if (!AssetPath::Resolve(path, resolved, error))
-        {
-            throw std::runtime_error(error);
-        }
-        return std::filesystem::path(std::u8string(resolved.begin(), resolved.end()));
-    }
-
     // 開始時機 → 混合方法の順に書く。組み合わせではこの前に from／to、後に目標の開始位置を置く。
     void WriteSettings(nlohmann::ordered_json& object, const AnimationTransitionSettings& settings)
     {
@@ -194,7 +184,7 @@ bool LucianAnimationTransitions::Save(const std::string& assetPath, std::string&
         document["formatVersion"] = kFormatVersion;
         document["defaults"] = std::move(defaults);
         document["transitions"] = std::move(transitions);
-        JsonFile::Save(Resolve(assetPath), document);
+        JsonFile::Save(AssetPath::ResolveFilePath(assetPath), document);
         return true;
     }
     catch (const std::exception& exception) { error = assetPath + ": " + exception.what(); return false; }

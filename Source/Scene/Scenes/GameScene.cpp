@@ -75,6 +75,7 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     state.MaxHealth = player->GetMaxHealth();
     if (player->IsAlive())
     {
+        state.IsJustEvadeMessageVisible = player->IsJustEvadeMessageVisible();
         if (IsGameplayActive())
         {
             state.LockOnPosition = player->GetLockOnTargetPosition();

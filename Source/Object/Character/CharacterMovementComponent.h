@@ -57,7 +57,6 @@ public:
     const Vector3& GetJumpStartPosition() const { return m_JumpStartPosition; }
     // 衝突で制限された動作・重力・斜面滑りの速度。接地補正の位置差は含めない。
     Vector3 GetVelocity() const { return m_Velocity + m_SlopeSlideVelocity; }
-    float GetVerticalVelocity() const { return m_Velocity.y; }
     const BoundingCapsule& GetCapsule() const { return m_Capsule; }
     // 地形だけで補正量を制限する。入力速度・外力時間・着地イベントは更新しない。
     Vector3 ConstrainBodyPush(const Transform& transform, const StageCollisionData& collision, const Vector3& displacement) const;

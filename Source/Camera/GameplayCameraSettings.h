@@ -31,6 +31,22 @@ struct CameraShakeSettings
     Profile Heavy{};
 };
 
+// 遮蔽物の不透明度と、淡化・復帰の速さ。
+struct CameraOcclusionSettings
+{
+    bool IsEnabled = false;
+    float Opacity = 1.0f;
+    float FadeRatePerSecond = 0.0f;
+    float RestoreRatePerSecond = 0.0f;
+};
+
+// 全ステージで共用するゲームプレイカメラの設定。
+struct GameplayCameraSettings
+{
+    CameraShakeSettings HitShake{};
+    CameraOcclusionSettings Occlusion{};
+};
+
 struct GameplayCameraControllerSettings
 {
     float YawSpeedDegrees = 120.0f;

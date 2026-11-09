@@ -60,7 +60,6 @@ public:
     void DrawOpaque();
     // 加算と半透明の弾を描く。深度は読むだけなので、不透明な物を全て描いた後に呼ぶ。
     void DrawTranslucent();
-    std::size_t GetBulletCount() const { return m_Bullets.size(); }
 
 private:
     BulletManager();

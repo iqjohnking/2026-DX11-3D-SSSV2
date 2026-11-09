@@ -1,14 +1,10 @@
 ﻿#include "Tools/Editor/Rendering/ImGui_LucianRenderingSettings.h"
 
 #include <algorithm>
-#include <memory>
-#include <string>
 
 #include <imgui.h>
 
-#include "Graphics/Device/Renderer.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
-#include "Tools/Editor/Rendering/ImGui_ModelAppearance.h"
 
 namespace
 {
@@ -69,17 +65,5 @@ bool ImGui_LucianRenderingSettings::Draw(LucianRenderingSettings& settings)
     ImGui::TextDisabled("Samples one point from Head toward the light; place it outside the hair.");
     isChanged |= DrawAlphaDither(settings.AlphaDither);
     ImGui::TextDisabled("The sword and drone use the same distance fade as Lucian.");
-    AlphaDitherParams projectileDefaults;
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        projectileDefaults = renderer->GetDefaultAlphaDither();
-    }
-    ImGui::SeparatorText("Drone projectile camera");
-    ImGui::PushID("DroneProjectileCamera");
-    CameraInteractionSettings& projectile = settings.DroneProjectileCameraInteraction;
-    isChanged |= ImGui::Checkbox("Camera collision", &projectile.IsCollisionEnabled);
-    isChanged |= ImGui::Checkbox("Fade when occluding player", &projectile.IsOcclusionFadeEnabled);
-    isChanged |= ImGui_ModelAppearance::DrawCameraDistanceFade("Projectile distance fade", projectile, projectileDefaults);
-    ImGui::PopID();
     return isChanged;
 }

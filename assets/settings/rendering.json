@@ -1,21 +1,4 @@
 {
-    "cameraOcclusion": {
-        "opacity": 0.25,
-        "fadeRatePerSecond": 12.0,
-        "restoreRatePerSecond": 6.0
-    },
-    "cameraShake": {
-        "medium": {
-            "amplitudeDegrees": 0.36,
-            "durationSeconds": 0.14,
-            "cycles": 2.0
-        },
-        "heavy": {
-            "amplitudeDegrees": 0.72,
-            "durationSeconds": 0.21,
-            "cycles": 2.0
-        }
-    },
     "defaultAlphaDither": {
         "farFadeStart": 50.0,
         "farFadeEnd": 55.0,
@@ -23,7 +6,7 @@
         "nearFadeEnd": 0.0,
         "nearFadeStart": 1.05
     },
-    "formatVersion": 2,
+    "formatVersion": 3,
     "lucian": {
         "alphaDither": {
             "ditherPatternSize": 4.0,
@@ -31,12 +14,6 @@
             "farFadeStart": 50.0,
             "nearFadeEnd": 0.0,
             "nearFadeStart": 0.5
-        },
-        "droneProjectileCamera": {
-            "collisionEnabled": false,
-            "occlusionFadeEnabled": false,
-            "nearFadeEnabled": true,
-            "farFadeEnabled": false
         },
         "faceCastShadowEnabled": true,
         "faceSdfEnabled": true,

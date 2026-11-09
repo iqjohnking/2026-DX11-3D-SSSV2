@@ -43,7 +43,6 @@ public:
         const std::vector<std::shared_ptr<const SoundData>>& variants,
         std::string& error,
         const SoundSettings& settings);
-    void UnregisterSound(const std::string& name);
     bool Play(const std::string& name);
     bool IsLooping(const std::string& name) const;
     // Stop は先頭へ戻す。Pause / Resume は再生位置を維持する。
@@ -51,7 +50,6 @@ public:
     bool Pause(const std::string& name);
     bool Resume(const std::string& name);
     bool IsFinished(const std::string& name) const;
-    bool SetSpeed(const std::string& name, float ratio);
     bool SetVolume(const std::string& name, float volume);
     void SetMasterVolume(float volume);
     void SetBgmVolume(float volume);

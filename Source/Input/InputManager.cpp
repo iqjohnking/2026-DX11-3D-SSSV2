@@ -5,33 +5,6 @@
 using namespace InputAPI;
 using Microsoft::WRL::ComPtr;
 
-bool ControllerInput::IsGamepadButtonDown(GameInputGamepadButtons button) const
-{
-    // & で指定フラグだけを取り出す。== button により「指定した全ボタン」を確認する。
-    return button != GameInputGamepadNone && (Gamepad.buttons & button) == button;
-}
-bool ControllerInput::IsGamepadButtonPressed(GameInputGamepadButtons button) const
-{
-    return IsGamepadButtonDown(button) && (PreviousGamepad.buttons & button) != button;
-}
-bool ControllerInput::IsGamepadButtonReleased(GameInputGamepadButtons button) const
-{
-    return button != GameInputGamepadNone && !IsGamepadButtonDown(button) && (PreviousGamepad.buttons & button) == button;
-}
-bool ControllerInput::IsButtonDown(std::size_t button) const
-{
-    return button < Buttons.size() && Buttons[button] != 0;
-}
-bool ControllerInput::IsButtonPressed(std::size_t button) const
-{
-    // 前回存在しなかった番号は未押下として扱い、範囲外アクセスも避ける。
-    return IsButtonDown(button) && (button >= PreviousButtons.size() || PreviousButtons[button] == 0);
-}
-bool ControllerInput::IsButtonReleased(std::size_t button) const
-{
-    return !IsButtonDown(button) && button < PreviousButtons.size() && PreviousButtons[button] != 0;
-}
-
 std::shared_ptr<InputManager> InputManager::GetInstance()
 {
     static std::shared_ptr<InputManager> instance(new InputManager());
@@ -122,7 +95,6 @@ void InputManager::ApplyDeviceChanges()
         {
             Controller controller;
             controller.m_Device = change.Device;
-            controller.m_Input.Id = m_NextDeviceId++;
             m_Controllers.push_back(std::move(controller));
         }
         else if (!change.IsConnected && found != m_Controllers.end())
@@ -151,10 +123,6 @@ void InputManager::SetActive(bool isActive)
         ControllerInput& input = controller.m_Input;
         input.Gamepad = {};
         input.PreviousGamepad = {};
-        std::fill(input.Buttons.begin(), input.Buttons.end(), std::uint8_t{0});
-        input.PreviousButtons = input.Buttons;
-        std::fill(input.Axes.begin(), input.Axes.end(), 0.0f);
-        std::fill(input.Switches.begin(), input.Switches.end(), GameInputSwitchCenter);
     }
 }
 void InputManager::Update()
@@ -186,7 +154,6 @@ void InputManager::Update()
         {
             ControllerInput& input = controller.m_Input;
             input.PreviousGamepad = input.Gamepad;
-            input.PreviousButtons = input.Buttons;
         }
         m_IsTransitionResetPending = false;
     }
@@ -234,12 +201,8 @@ void InputManager::ReadControllers()
     {
         ControllerInput& input = controller.m_Input;
         input.PreviousGamepad = input.Gamepad;
-        input.PreviousButtons = input.Buttons;
-        // 読み取りに失敗した種類は中立状態とし、前フレームの入力を残さない。
+        // 読み取りに失敗した場合は、前フレームの入力を残さない。
         input.Gamepad = {};
-        std::fill(input.Axes.begin(), input.Axes.end(), 0.0f);
-        std::fill(input.Buttons.begin(), input.Buttons.end(), std::uint8_t{0});
-        std::fill(input.Switches.begin(), input.Switches.end(), GameInputSwitchCenter);
         ComPtr<IGameInputReading> reading;
         const GameInputDeviceInfo* info = nullptr;
         if (FAILED(controller.m_Device->GetDeviceInfo(&info)) || !info)
@@ -252,24 +215,6 @@ void InputManager::ReadControllers()
         {
             reading->GetGamepadState(&input.Gamepad);
         }
-        // 同じ装置から、軸・番号付きボタン・方向スイッチの汎用形式も取得する。
-        reading.Reset();
-        if (FAILED(m_GameInput->GetCurrentReading(GameInputKindController, controller.m_Device.Get(), reading.GetAddressOf())))
-        {
-            continue;
-        }
-        input.Axes.resize(reading->GetControllerAxisCount());
-        reading->GetControllerAxisState(static_cast<std::uint32_t>(input.Axes.size()), input.Axes.data());
-        const std::uint32_t buttonCount = reading->GetControllerButtonCount();
-        // API は bool* を要求する。vector<bool> は bool 配列として渡せないため、
-        // 一時配列で受け取って、保存用の uint8_t の 0/1 に変換する。
-        std::unique_ptr<bool[]> buttons = std::make_unique<bool[]>(buttonCount);
-        reading->GetControllerButtonState(buttonCount, buttons.get());
-        input.Buttons.resize(buttonCount);
-        for (std::uint32_t button = 0; button < buttonCount; ++button)
-            input.Buttons[button] = buttons[button] ? 1 : 0;
-        input.Switches.resize(reading->GetControllerSwitchCount());
-        reading->GetControllerSwitchState(static_cast<std::uint32_t>(input.Switches.size()), input.Switches.data());
     }
 }
 bool InputManager::IsMouseButtonDown(GameInputMouseButtons button) const

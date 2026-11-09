@@ -38,14 +38,6 @@ void CharacterBase::ApplyBodyPush(const Vector3& displacement, const StageCollis
     OnBodyPushed();
 }
 
-void CharacterBase::TakeDamage(int damage)
-{
-    HitInfo hit;
-    hit.Attack.Damage = damage;
-    hit.Attack.Strength = HitStrength::None;
-    TakeHit(hit);
-}
-
 void CharacterBase::TakeHit(const HitInfo& hit)
 {
     // 死亡済みや無効な命中を再処理しない。

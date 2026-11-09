@@ -30,7 +30,6 @@ public:
     bool IsOpen() const { return m_Screen != Screen::Closed; }
     bool IsPhotoMode() const { return m_Screen == Screen::PhotoMode; }
     bool IsHudVisible() const { return !IsPhotoMode() || m_IsHudVisible; }
-    Screen GetScreen() const { return m_Screen; }
     const PauseMenuDefinition& GetDefinition() const { return m_Definition; }
     void SetMessage(std::string message) { m_Message = std::move(message); }
 

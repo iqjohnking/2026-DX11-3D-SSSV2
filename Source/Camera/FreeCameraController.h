@@ -21,9 +21,6 @@ class FreeCameraController final : public CameraControllerBase
 public:
     void ResetFromCamera(const Camera& camera) override;
     void Update(Camera& camera, float deltaTime) override;
-    float GetMoveSpeed() const { return m_Settings.MoveSpeed; }
-    bool SetMoveSpeed(float speed);
-    void SetGamepadEnabled(bool isEnabled) { m_Settings.IsGamepadEnabled = isEnabled; }
     const FreeCameraControllerSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(const FreeCameraControllerSettings& settings);
     float GetYaw() const { return m_Yaw; }

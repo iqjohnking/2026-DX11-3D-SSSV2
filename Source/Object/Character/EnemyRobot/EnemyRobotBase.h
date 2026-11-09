@@ -1,8 +1,6 @@
 ﻿#pragma once
 
-#include <array>
 #include <atomic>
-#include <cstddef>
 
 #include "Camera/CameraInteractionState.h"
 #include "Object/Character/EnemyBase.h"
@@ -13,6 +11,7 @@
 #include "Graphics/Particles/ParticleEmitter.h"
 #include "Object/Character/EnemyRobot/Data/EnemyRobotData.h"
 
+class Skeleton;
 class SkinnedModel;
 class Shader;
 class CollisionSystem;
@@ -38,9 +37,8 @@ public:
     const EnemyRobotActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
     const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttackSettings; }
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
-    bool Initialize(std::string& error);
+    virtual bool Initialize(std::string& error);
     void SetTransform(const Transform& transform) override;
-    void SetActive(bool isActive) override;
     void Update(float deltaTime) override;
     void Draw() override;
     void DrawShadow() override;
@@ -52,6 +50,8 @@ protected:
     EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles, bool isMelee);
     // 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
     virtual bool InitializeVariant(EnemyRobotData& outData, std::string& error) = 0;
+    // 骨格とアニメーションが揃った後に、派生型のモデル用エフェクトを初期化する。
+    virtual bool InitializeModelEffects(const Skeleton&, std::string&) { return true; }
     // 行動層の Update より先に毎フレーム呼ぶ。次の行動を選んで行動層へ要求する。
     virtual void UpdateAI(float deltaTime) = 0;
     // 射撃アニメーションの "Shoot" 通知。既定では何もしない。
@@ -59,20 +59,18 @@ protected:
     virtual void OnElectricChargeStarted() {}
     virtual void OnElectricDischarge() {}
     virtual void OnElectricAttackEnded() {}
-    void SetElectricChargeArcsEnabled(bool isEnabled);
     void ApplyHitReaction(const HitInfo& hit, bool isSurvived) override;
     void OnDeath() override;
     EnemyRobotActionController& GetActionController() { return m_ActionController; }
     ObjectManager& GetObjectManager() { return m_Objects; }
     // 足元から体の高さの半分だけ上の位置。
     DirectX::SimpleMath::Vector3 GetBodyCenter() const;
+    DirectX::SimpleMath::Matrix GetModelWorld() const;
 
 private:
     friend class EnemyRobotActionController;
     void UpdateBodyAndHurtColliders();
-    void UpdateElectricArcs();
     void FinishDeath();
-    DirectX::SimpleMath::Matrix GetModelWorld() const;
     CameraInteractionState m_CameraInteraction;
     const bool m_IsMelee;
     ObjectManager& m_Objects;
@@ -92,12 +90,4 @@ private:
     float m_HitFlashRemaining = 0.0f;
     EnemyRobotBodySettings m_Body{};
     ParticleEmitter m_DeathParticles;
-    static constexpr std::size_t kElectricArcSectionsPerRod = 4;
-    static constexpr std::size_t kElectricArcsPerRod = kElectricArcSectionsPerRod * 2;
-    std::array<ParticleEmitter, kElectricArcsPerRod> m_LeftElectricArcs;
-    std::array<ParticleEmitter, kElectricArcsPerRod> m_RightElectricArcs;
-    ParticleEmitter m_LeftChargeArc;
-    ParticleEmitter m_RightChargeArc;
-    std::size_t m_LeftArmBoneIndex = 0;
-    std::size_t m_RightArmBoneIndex = 0;
 };

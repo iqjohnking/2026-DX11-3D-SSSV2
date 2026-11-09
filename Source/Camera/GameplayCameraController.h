@@ -30,11 +30,6 @@ public:
     const GameplayCameraControllerSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(const GameplayCameraControllerSettings& settings);
     float GetYaw() const { return m_Yaw; }
-    float GetPitch() const { return m_Pitch; }
-    bool SetAngles(float yawDegrees, float pitchDegrees);
-    void ResetBehindTarget() { m_IsResetBehindTarget = true; }
-    CameraArm& GetArm() { return m_Arm; }
-    const CameraArm& GetArm() const { return m_Arm; }
 
 private:
     const ObjectManager& m_Objects;

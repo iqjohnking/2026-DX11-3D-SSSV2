@@ -164,8 +164,7 @@ void SpriteBase::DrawQuad(const Matrix& world)
         vertex.Position = {(corners[i].x - m_Pivot.x) * m_Size.x,
                            (corners[i].y - m_Pivot.y) * m_Size.y, 0.0f};
         vertex.Color = m_Color;
-        vertex.Uv = {uvPosition.x + (m_IsFlippedX ? 1.0f - corners[i].x : corners[i].x) * uvSize.x,
-                     uvPosition.y + (m_IsFlippedY ? 1.0f - corners[i].y : corners[i].y) * uvSize.y};
+        vertex.Uv = {uvPosition.x + corners[i].x * uvSize.x, uvPosition.y + corners[i].y * uvSize.y};
     }
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (FAILED(context->Map(m_VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))

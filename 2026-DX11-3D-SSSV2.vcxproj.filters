@@ -762,12 +762,6 @@
     <ClInclude Include="Source\Object\Transform.h">
       <Filter>Source\Object</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Object\Model\TestModelObj.cpp">
-      <Filter>Source\Object\Model</Filter>
-    </ClCompile>
-    <ClInclude Include="Source\Object\Model\TestModelObj.h">
-      <Filter>Source\Object\Model</Filter>
-    </ClInclude>
     <ClCompile Include="Source\Scene\Scenes\GameScene.cpp">
       <Filter>Source\Scene\Scenes</Filter>
     </ClCompile>
@@ -783,12 +777,6 @@
     <None Include="assets\model\cylinder\gravel.jpg">
       <Filter>assets\model\cylinder</Filter>
     </None>
-    <FxCompile Include="shader\StaticModelVS.hlsl">
-      <Filter>shader\Model</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\StaticModelPS.hlsl">
-      <Filter>shader\Model</Filter>
-    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Object\Sprite\Animation2D.cpp">
@@ -896,12 +884,6 @@
     </ClCompile>
     <ClInclude Include="Source\Object\Projectile\ProjectileBase.h">
       <Filter>Source\Object\Projectile</Filter>
-    </ClInclude>
-    <ClCompile Include="Source\UI\Elements\TextUI.cpp">
-      <Filter>Source\UI\Elements</Filter>
-    </ClCompile>
-    <ClInclude Include="Source\UI\Elements\TextUI.h">
-      <Filter>Source\UI\Elements</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1161,12 +1143,6 @@
     <ClInclude Include="Source\Graphics\Model\SkinnedModelData.h">
       <Filter>Source\Graphics\Model</Filter>
     </ClInclude>
-    <FxCompile Include="shader\SkinnedModelVS.hlsl">
-      <Filter>shader\Model</Filter>
-    </FxCompile>
-    <FxCompile Include="shader\SkinnedModelPS.hlsl">
-      <Filter>shader\Model</Filter>
-    </FxCompile>
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_FaceSDF.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
@@ -1317,6 +1293,8 @@
     </ClInclude>
     <ClInclude Include="Source\Camera\AreaCameraSettings.h"><Filter>Source\Camera</Filter></ClInclude>
     <ClInclude Include="Source\Camera\GameplayCameraSettings.h"><Filter>Source\Camera</Filter></ClInclude>
+    <ClInclude Include="Source\Camera\GameplayCameraSettingsLoader.h"><Filter>Source\Camera</Filter></ClInclude>
+    <ClCompile Include="Source\Camera\GameplayCameraSettingsLoader.cpp"><Filter>Source\Camera</Filter></ClCompile>
     <ClCompile Include="Source\Camera\GameplayCameraController.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>

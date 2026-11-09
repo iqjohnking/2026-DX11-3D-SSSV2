@@ -13,9 +13,6 @@ public:
     float GetHeight() const { return m_Height; }
     bool SetSize(float width, float height, float bottomLength, float topLength, float topPosition,
                  std::string& error);
-    float GetBottomLength() const { return m_BottomLength; }
-    float GetTopLength() const { return m_TopLength; }
-    float GetTopPosition() const { return m_TopPosition; }
 
 protected:
     const MeshBase& GetMesh() const override { return m_Mesh; }

@@ -74,7 +74,6 @@ public:
         const Collider& collider,
         const ObjectBase* ignored = nullptr,
         bool isTriggerIncluded = true) const;
-    const std::vector<CollisionPair>& GetCollisionPairs() const { return m_Pairs; }
 
 private:
     friend class Game;

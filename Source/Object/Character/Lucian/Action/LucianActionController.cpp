@@ -199,27 +199,6 @@ LucianActionController::StartResult LucianActionController::TryStart(ActionState
     return StartResult::Rejected;
 }
 
-// 軽攻撃の要求（ボタン以外から）。軽攻撃を押したのと同じく、軽攻撃の規則だけを試す。
-void LucianActionController::RequestLightAttack(const Vector3& direction)
-{
-    if (!CanHandleActionInput(direction)) return;
-
-    m_Character.SetMode(Mode::Combat);
-    Input input;
-    input.Direction = direction;
-    input.IsLightAttackPressed = true;
-    const std::vector<LucianTransitionRule>& rules = GetCurrentTransitionRules();
-    for (std::size_t ruleIndex = 0; ruleIndex < rules.size(); ++ruleIndex)
-    {
-        const LucianTransitionRule& rule = rules[ruleIndex];
-        if (rule.Input != LucianTransitionInput::LightAttackPressed)
-        {
-            continue;
-        }
-        if (TryTransition(rule, ruleIndex, input)) return;
-    }
-}
-
 // 編集の適用・Animationプレビュー・勝利演出の前に、Actionと移動の意図をすべて捨てる。
 // ノックバックと同じ中断に加えて、水平移動も止める。
 void LucianActionController::CancelActionAndStopMovement()

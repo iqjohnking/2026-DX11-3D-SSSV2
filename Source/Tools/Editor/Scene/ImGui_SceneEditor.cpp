@@ -409,6 +409,41 @@ namespace
         }
     }
 
+    void DrawDroneProjectileCamera(SceneEditor& editor)
+    {
+        ImGui::SeparatorText("Drone projectile camera");
+        ImGui::TextDisabled("Changes apply to newly fired projectiles.");
+        ImGui::PushID("DroneProjectileCamera");
+        CameraInteractionSettings settings = editor.GetDroneProjectileCameraSettings();
+        AlphaDitherParams defaults;
+        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+        {
+            defaults = renderer->GetDefaultAlphaDither();
+        }
+        bool isChanged = ImGui::Checkbox("Camera collision", &settings.IsCollisionEnabled);
+        isChanged |= ImGui::Checkbox("Fade when occluding player", &settings.IsOcclusionFadeEnabled);
+        isChanged |= ImGui_ModelAppearance::DrawCameraDistanceFade("Projectile distance fade", settings, defaults);
+        if (isChanged)
+        {
+            editor.SetDroneProjectileCameraSettings(settings);
+        }
+        if (ImGui::Button("Save projectile camera"))
+        {
+            std::string message;
+            editor.SaveDroneProjectileCameraSettings(message);
+            editor.SetMessage(message);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Reload projectile camera"))
+        {
+            std::string message;
+            editor.ReloadDroneProjectileCameraSettings(message);
+            editor.SetMessage(message);
+        }
+        ImGui::TextUnformatted(editor.IsDroneProjectileCameraModified() ? "Unsaved projectile camera changes" : "Projectile camera settings saved");
+        ImGui::PopID();
+    }
+
     // 選択したオブジェクトの配置・形状・外観と、キャラクター共通設定を編集する。
     void DrawObject(SceneEditor& editor, Game& game)
     {
@@ -589,6 +624,7 @@ namespace
                     editor.SetMessage(error);
                 }
                 ImGui::TextUnformatted((editor.IsLucianModified()) ? "Unsaved Lucian effect changes" : "Lucian effects saved");
+                DrawDroneProjectileCamera(editor);
                 if (ImGui::Button("Edit actions / animations"))
                 {
                     ImGui_LucianAnimationEditor::Open();

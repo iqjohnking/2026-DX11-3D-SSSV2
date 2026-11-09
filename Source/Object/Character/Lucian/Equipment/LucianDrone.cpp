@@ -237,7 +237,7 @@ void LucianDrone::Fire(ObjectManager& objects)
 
     direction.Normalize();
     std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
-        shooting.ProjectileRadius, shooting.Attack, m_ProjectileCameraInteraction);
+        shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())

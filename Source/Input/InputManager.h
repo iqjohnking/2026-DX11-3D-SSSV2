@@ -15,28 +15,11 @@ namespace InputAPI = GameInput::v3;
 // 接続中の一台分の入力状態。装置の操作用インターフェイスは保持しない。
 struct ControllerInput
 {
-    // 接続時に割り当てる識別子。配列の添字とは異なり、再接続時には新しい値になる。
-    std::uint64_t Id = 0;
     InputAPI::GameInputKind Kind = InputAPI::GameInputKindUnknown;
     // 標準ゲームパッドの A/B/X/Y、スティック、トリガーを名前付きで扱う。
     InputAPI::GameInputGamepadState Gamepad{};
     // ボタンとトリガーの変化を同じ前フレームの状態で比較する。
     InputAPI::GameInputGamepadState PreviousGamepad{};
-    // 汎用コントローラーの軸、番号付きボタン、方向スイッチ。
-    // Gamepad と同じ装置の入力を別の形式で表す場合もある。
-    std::vector<float> Axes;
-    std::vector<std::uint8_t> Buttons;
-    std::vector<std::uint8_t> PreviousButtons;
-    std::vector<InputAPI::GameInputSwitchPosition> Switches;
-
-    // button は A/B/X/Y などのビットフラグ。複数指定時は全ボタンの押下を判定する。
-    bool IsGamepadButtonDown(InputAPI::GameInputGamepadButtons button) const;
-    bool IsGamepadButtonPressed(InputAPI::GameInputGamepadButtons button) const;
-    bool IsGamepadButtonReleased(InputAPI::GameInputGamepadButtons button) const;
-    // button は汎用ボタンの番号（0 始まり）。番号 0 が A ボタンとは限らない。
-    bool IsButtonDown(std::size_t button) const;
-    bool IsButtonPressed(std::size_t button) const;
-    bool IsButtonReleased(std::size_t button) const;
 };
 
 struct MouseInput
@@ -91,7 +74,6 @@ public:
     bool IsMouseButtonPressed(InputAPI::GameInputMouseButtons button) const;
     bool IsMouseButtonReleased(InputAPI::GameInputMouseButtons button) const;
     const MouseInput& GetMouse() const { return m_Mouse; }
-    // Id は接続中に固定。切断後は一覧から除去される。
     // 要素への参照や添字は次の Update で無効になる場合があるため、毎フレーム取得する。
     const std::vector<Controller>& GetControllers() const { return m_Controllers; }
 
@@ -132,7 +114,6 @@ private:
     std::array<bool, 256> m_PreviousKeys{};
     MouseInput m_Mouse{};
     InputAPI::GameInputMouseButtons m_PreviousMouseButtons = InputAPI::GameInputMouseNone;
-    std::uint64_t m_NextDeviceId = 1;
     bool m_IsActive = false;
     // 復帰後の最初の読み取りを比較の基準にし、Pressed/Released を発生させない。
     bool m_IsTransitionResetPending = true;

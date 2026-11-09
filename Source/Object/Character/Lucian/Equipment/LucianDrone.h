@@ -28,6 +28,7 @@ struct LucianDroneShootingSettings
     DirectX::SimpleMath::Vector3 ProjectileDiffuse{};
     DirectX::SimpleMath::Vector3 ProjectileEmission{};
     AttackSettings Attack{};
+    CameraInteractionSettings CameraInteraction{};
 };
 
 // 通常時の追従値。Offset は Lucian のローカル座標（前方は -Z）。調整値は assets/settings/lucian.json に置く。
@@ -76,7 +77,6 @@ public:
     bool TryToggleContinuousFire();
     bool TryFireProgram(ObjectManager& objects);
     void UpdateShooting(ObjectManager& objects, float deltaTime);
-    bool IsContinuousFireEnabled() const { return m_IsContinuousFireEnabled; }
     float GetAimRayDistance() const { return m_Settings.Shooting.AimRayDistance; }
     void StopFiring() { m_IsContinuousFireEnabled = false; }
     // 掴む位置の解算に使う。キャラクターの空中状態は Lucian 本体が管理する。
@@ -85,14 +85,15 @@ public:
     // 発射する子弾は別の物体なので、カメラ設定を別に持つ。
     void Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const DirectX::SimpleMath::Matrix& visualOffset);
     void DrawShadow(const DirectX::SimpleMath::Matrix& visualOffset);
-    void SetProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_ProjectileCameraInteraction = settings; }
-    const CameraInteractionSettings& GetProjectileCameraInteraction() const { return m_ProjectileCameraInteraction; }
+#if defined(_DEBUG)
+    void SetProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_Settings.Shooting.CameraInteraction = settings; }
+    const CameraInteractionSettings& GetProjectileCameraInteraction() const { return m_Settings.Shooting.CameraInteraction; }
+#endif
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
 
 private:
     void UpdatePose(const DirectX::SimpleMath::Vector3& targetPosition, float facingYaw, float deltaTime,
         const DirectX::SimpleMath::Vector3* aimPosition, bool isFollowPosition);
-    CameraInteractionSettings m_ProjectileCameraInteraction{};
     DirectX::SimpleMath::Vector3 m_OrbitDirection2D{};
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;

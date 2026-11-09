@@ -4,19 +4,16 @@
 #include <optional>
 #include <SimpleMath.h>
 
-#include "Camera/GameplayCameraSettings.h"
-
 class Camera;
 class CharacterBase;
 class ObjectManager;
 
-// 対象の選択条件と、ロック中のカメラ構図。
+// ロック対象を選ぶ条件。
 struct LucianLockOnSettings
 {
     float AcquireDistance = 0.0f;
     float ReleaseDistance = 0.0f;
     float SwitchStickDeadZone = 0.0f;
-    CameraLockFramingSettings CameraFraming{};
 };
 
 // Lucian が直接所有する。対象は所有せず、Id から毎回検索する。

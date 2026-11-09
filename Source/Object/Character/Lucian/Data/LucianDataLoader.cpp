@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Audio/SoundDefinitionsLoader.h"
+#include "Camera/CameraInteractionSettingsLoader.h"
 
 #include "Collision/AttackSettingsLoader.h"
 
@@ -426,8 +427,8 @@ namespace
     LucianCharacterData DecodeCharacter(const Json& document)
     {
         const std::string context = LucianDataLoader::kCharacterPath;
-        // 5 で全イベントを actions.events へ統合し、時間基準を明示した。
-        JsonData::RequireFormatVersion(document, 6, context);
+        // 7 でロック中の構図と子弾のカメラ設定を整理した。
+        JsonData::RequireFormatVersion(document, 7, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
             "podHoldSway", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade"}, true, context);
         LucianCharacterData data;
@@ -541,9 +542,11 @@ namespace
         const std::string shootingContext = droneContext + ".shooting";
         const Json& shooting = JsonData::Object(drone, "shooting", droneContext);
         JsonData::CheckKeys(shooting, {"intervalSeconds", "projectileSpeed", "projectileLifetimeSeconds",
-            "projectileRadius", "aimRayDistance", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack"},
+            "projectileRadius", "aimRayDistance", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction"},
             true, shootingContext);
         LucianDroneShootingSettings& settings = data.Drone.Shooting;
+        const Json& cameraInteraction = JsonData::Object(shooting, "cameraInteraction", shootingContext);
+        CameraInteractionSettingsLoader::Read(cameraInteraction, settings.CameraInteraction, shootingContext + ".cameraInteraction");
         JsonData::Read(shooting, "intervalSeconds", settings.IntervalSeconds, shootingContext);
         JsonData::Read(shooting, "projectileSpeed", settings.ProjectileSpeed, shootingContext);
         JsonData::Read(shooting, "projectileLifetimeSeconds", settings.ProjectileLifetimeSeconds, shootingContext);
@@ -599,11 +602,9 @@ namespace
 
         const std::string justContext = context + ".justEvade";
         const Json& just = JsonData::Object(document, "justEvade", context);
-        JsonData::CheckKeys(just, {"radiusScale", "messageSeconds", "messageFontSize", "messageTopRatio"}, true, justContext);
+        JsonData::CheckKeys(just, {"radiusScale", "messageSeconds"}, true, justContext);
         JsonData::Read(just, "radiusScale", data.JustEvade.RadiusScale, justContext);
         JsonData::Read(just, "messageSeconds", data.JustEvade.MessageSeconds, justContext);
-        JsonData::Read(just, "messageFontSize", data.JustEvade.MessageFontSize, justContext);
-        JsonData::Read(just, "messageTopRatio", data.JustEvade.MessageTopRatio, justContext);
         if (data.JustEvade.RadiusScale <= 0.0f)
         {
             JsonData::Fail(justContext + ".radiusScale", "must be positive.");
@@ -612,21 +613,10 @@ namespace
         {
             JsonData::Fail(justContext + ".messageSeconds", "must not be negative.");
         }
-        if (data.JustEvade.MessageFontSize <= 0.0f)
-        {
-            JsonData::Fail(justContext + ".messageFontSize", "must be positive.");
-        }
-        if (data.JustEvade.MessageTopRatio < 0.0f || data.JustEvade.MessageTopRatio > 1.0f)
-        {
-            JsonData::Fail(justContext + ".messageTopRatio", "must be between 0 and 1.");
-        }
 
         const std::string lockContext = context + ".lockOn";
         const Json& lockOn = JsonData::Object(document, "lockOn", context);
-        JsonData::CheckKeys(lockOn, {"acquireDistance", "releaseDistance", "lockLookSpeed", "unlockLookSpeed",
-            "nearLookDistance", "farLookDistance", "armYawSpeed", "minArmLength", "maxArmLength",
-            "armDistanceScale", "armLengthSpeed", "switchStickDeadZone"},
-            true, lockContext);
+        JsonData::CheckKeys(lockOn, {"acquireDistance", "releaseDistance", "switchStickDeadZone", "framing"}, true, lockContext);
         JsonData::Read(lockOn, "acquireDistance", data.LockOn.AcquireDistance, lockContext);
         JsonData::Read(lockOn, "releaseDistance", data.LockOn.ReleaseDistance, lockContext);
         if (data.LockOn.AcquireDistance <= 0.0f)
@@ -643,52 +633,28 @@ namespace
             JsonData::Fail(lockContext + ".switchStickDeadZone", "must be greater than 0 and less than 1.");
         }
 
-        CameraLockFramingSettings& framing = data.LockOn.CameraFraming;
-        JsonData::Read(lockOn, "nearLookDistance", framing.NearLookDistance, lockContext);
-        JsonData::Read(lockOn, "farLookDistance", framing.FarLookDistance, lockContext);
-        JsonData::Read(lockOn, "armYawSpeed", framing.ArmYawSpeed, lockContext);
-        JsonData::Read(lockOn, "minArmLength", framing.MinArmLength, lockContext);
-        JsonData::Read(lockOn, "maxArmLength", framing.MaxArmLength, lockContext);
-        JsonData::Read(lockOn, "armDistanceScale", framing.ArmDistanceScale, lockContext);
-        JsonData::Read(lockOn, "armLengthSpeed", framing.ArmLengthSpeed, lockContext);
-        JsonData::Read(lockOn, "lockLookSpeed", framing.LockLookSpeed, lockContext);
-        JsonData::Read(lockOn, "unlockLookSpeed", framing.UnlockLookSpeed, lockContext);
-        if (framing.NearLookDistance < 0.0f)
-        {
-            JsonData::Fail(lockContext + ".nearLookDistance", "must not be negative.");
-        }
+        const std::string framingContext = lockContext + ".framing";
+        const Json& framingObject = JsonData::Object(lockOn, "framing", lockContext);
+        JsonData::CheckKeys(framingObject, {"lockLookSpeed", "unlockLookSpeed", "nearLookDistance", "farLookDistance",
+            "armYawSpeed", "minArmLength", "maxArmLength", "armDistanceScale", "armLengthSpeed"}, true, framingContext);
+        CameraLockFramingSettings& framing = data.LockFraming;
+        JsonData::ReadNonNegative(framingObject, "nearLookDistance", framing.NearLookDistance, framingContext);
+        JsonData::Read(framingObject, "farLookDistance", framing.FarLookDistance, framingContext);
         if (framing.FarLookDistance <= framing.NearLookDistance)
         {
-            JsonData::Fail(lockContext + ".farLookDistance", "must be greater than nearLookDistance.");
+            JsonData::Fail(framingContext + ".farLookDistance", "must be greater than nearLookDistance.");
         }
-        if (framing.ArmYawSpeed <= 0.0f)
-        {
-            JsonData::Fail(lockContext + ".armYawSpeed", "must be positive.");
-        }
-        if (framing.MinArmLength <= 0.0f)
-        {
-            JsonData::Fail(lockContext + ".minArmLength", "must be positive.");
-        }
+        JsonData::ReadPositive(framingObject, "armYawSpeed", framing.ArmYawSpeed, framingContext);
+        JsonData::ReadPositive(framingObject, "minArmLength", framing.MinArmLength, framingContext);
+        JsonData::Read(framingObject, "maxArmLength", framing.MaxArmLength, framingContext);
         if (framing.MaxArmLength < framing.MinArmLength)
         {
-            JsonData::Fail(lockContext + ".maxArmLength", "must be at least minArmLength.");
+            JsonData::Fail(framingContext + ".maxArmLength", "must be at least minArmLength.");
         }
-        if (framing.ArmDistanceScale < 0.0f)
-        {
-            JsonData::Fail(lockContext + ".armDistanceScale", "must not be negative.");
-        }
-        if (framing.ArmLengthSpeed <= 0.0f)
-        {
-            JsonData::Fail(lockContext + ".armLengthSpeed", "must be positive.");
-        }
-        if (framing.LockLookSpeed <= 0.0f)
-        {
-            JsonData::Fail(lockContext + ".lockLookSpeed", "must be positive.");
-        }
-        if (framing.UnlockLookSpeed <= 0.0f)
-        {
-            JsonData::Fail(lockContext + ".unlockLookSpeed", "must be positive.");
-        }
+        JsonData::ReadNonNegative(framingObject, "armDistanceScale", framing.ArmDistanceScale, framingContext);
+        JsonData::ReadPositive(framingObject, "armLengthSpeed", framing.ArmLengthSpeed, framingContext);
+        JsonData::ReadPositive(framingObject, "lockLookSpeed", framing.LockLookSpeed, framingContext);
+        JsonData::ReadPositive(framingObject, "unlockLookSpeed", framing.UnlockLookSpeed, framingContext);
 
         data.ActionSettings = ReadActionSettingsSet(document, context);
         return data;
@@ -931,15 +897,24 @@ namespace
         }
     }
 
-    std::filesystem::path ResolveSettingsPath(const char* path)
+}
+
+bool LucianDataLoader::SaveDroneProjectileCameraInteraction(const CameraInteractionSettings& settings, std::string& error)
+{
+    error.clear();
+    try
     {
-        std::string resolved, error;
-        if (!AssetPath::Resolve(path, resolved, error))
-        {
-            throw std::runtime_error(error);
-        }
-        return std::filesystem::path(std::u8string(resolved.begin(), resolved.end()));
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
+        OrderedJson document = JsonFile::LoadOrdered(path);
+        DecodeCharacter(document);
+        OrderedJson interaction = OrderedJson::object();
+        CameraInteractionSettingsLoader::Write(interaction, settings);
+        document["drone"]["shooting"]["cameraInteraction"] = std::move(interaction);
+        DecodeCharacter(document);
+        JsonFile::Save(path, document);
+        return true;
     }
+    catch (const std::exception& exception) { error = exception.what(); return false; }
 }
 
 bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionSettingsSet, std::string& error)
@@ -951,7 +926,7 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
         {
             JsonData::Fail("actions", "invalid action settings.");
         }
-        const std::filesystem::path path = ResolveSettingsPath(kCharacterPath);
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
         OrderedJson document = JsonFile::LoadOrdered(path);
         DecodeCharacter(document);
         for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
@@ -981,7 +956,7 @@ bool LucianDataLoader::SaveAnimationDefinitions(const LucianAnimationDefinitionS
     error.clear();
     try
     {
-        const std::filesystem::path path = ResolveSettingsPath(kAnimationDefinitionPath);
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kAnimationDefinitionPath);
         OrderedJson document = JsonFile::LoadOrdered(path);
         DecodeAnimationDefinitions(document);
         for (const LucianActionTable::AnimationEntry& row : kAnimations)

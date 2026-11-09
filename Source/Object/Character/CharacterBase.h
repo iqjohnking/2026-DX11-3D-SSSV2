@@ -13,7 +13,6 @@ class CharacterBase : public ObjectBase
 public:
     using Faction = CharacterFaction;
     Faction GetFaction() const { return m_Faction; }
-    void SetFaction(Faction faction) { m_Faction = faction; }
     // 中立は敵対しない。操作方法や派生型ではなく、所属で敵味方を判定する。
     bool IsEnemyOf(const CharacterBase& other) const
     {
@@ -23,7 +22,6 @@ public:
     int GetHealth() const { return m_Health; }
     int GetMaxHealth() const { return m_MaxHealth; }
     bool IsAlive() const { return IsActive() && m_Health > 0; }
-    void TakeDamage(int damage);
     void TakeHit(const HitInfo& hit);
     // 有効な被弾を体力へ反映した後に呼ばれる通知。受け取る側（カメラの揺れなど）は外から接続し、基底は相手を知らない。
     using HitListener = std::function<void(const CharacterBase&, const HitInfo&)>;

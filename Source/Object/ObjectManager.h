@@ -22,8 +22,6 @@ public:
     void Remove(ObjectBase& object);
     // 登録済みオブジェクトを Id で探す。削除後は nullptr。返すポインターは借用する。
     ObjectBase* FindObject(std::uint64_t id) const;
-    // 継続して観察する利用側は、この共有参照から weak_ptr を作る。
-    std::shared_ptr<ObjectBase> FindSharedObject(std::uint64_t id) const;
     std::span<const std::shared_ptr<ObjectBase>> GetObjects() const { return m_Objects; }
     void Update(float gameDeltaTime, float realDeltaTime);
     void Draw(RenderLayer layer, const Camera& camera);

@@ -11,6 +11,7 @@
 
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
+#include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 #include "Scene/Definition/SceneDefinitionApplier.h"
@@ -122,6 +123,16 @@ void SceneEditor::Update(Game& game)
         {
             player->ApplyRenderingSettings(m_LucianSettings);
             player->GetAnimationController().SetTransitions(m_AnimationSettings);
+            // 場面が変わっても、未保存の子弾設定は編集稿を使う。
+            if (m_IsDroneProjectileCameraPending || m_IsDroneProjectileCameraModified)
+            {
+                player->SetDroneProjectileCameraInteraction(m_DroneProjectileCameraSettings);
+            }
+            else
+            {
+                m_DroneProjectileCameraSettings = player->GetDroneProjectileCameraInteraction();
+            }
+            m_IsDroneProjectileCameraPending = false;
         }
         // 編集稿を読み込む前の中性値で、生成済みの外輪郭を消さない。
         if (m_IsSharedLoaded)
@@ -395,6 +406,34 @@ void SceneEditor::SetLucianSettings(const LucianRenderingSettings& settings)
 {
     m_LucianSettings = settings;
     m_IsLucianModified = m_IsSharedPending = true;
+}
+
+void SceneEditor::SetDroneProjectileCameraSettings(const CameraInteractionSettings& settings)
+{
+    m_DroneProjectileCameraSettings = settings;
+    m_IsDroneProjectileCameraModified = true;
+    m_IsDroneProjectileCameraPending = m_IsSharedPending = true;
+}
+
+bool SceneEditor::SaveDroneProjectileCameraSettings(std::string& message)
+{
+    if (!LucianDataLoader::SaveDroneProjectileCameraInteraction(m_DroneProjectileCameraSettings, message)) return false;
+
+    m_IsDroneProjectileCameraModified = false;
+    message = "Saved drone projectile camera settings.";
+    return true;
+}
+
+bool SceneEditor::ReloadDroneProjectileCameraSettings(std::string& message)
+{
+    LucianCharacterData data;
+    if (!LucianDataLoader::LoadCharacter(data, message)) return false;
+
+    m_DroneProjectileCameraSettings = data.Drone.Shooting.CameraInteraction;
+    m_IsDroneProjectileCameraModified = false;
+    m_IsDroneProjectileCameraPending = m_IsSharedPending = true;
+    message = "Reloaded drone projectile camera settings.";
+    return true;
 }
 
 void SceneEditor::SetAnimationSettings(const LucianAnimationTransitions& settings)

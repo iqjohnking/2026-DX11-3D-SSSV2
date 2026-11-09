@@ -89,7 +89,8 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 |---|---|---|
 | `assets/stage/*.json` | 關卡配置、每個 Area 的相機／光源／移動 profile | `SceneDefinitionLoader` |
 | `assets/settings/rendering.json` | 陰影（`shadow`）、Tone Mapping（`toneMapping`）、各物件類型的外框（`outline`）、Lucian 以外模型的近距離淡出（`defaultAlphaDither`）、Lucian 的 Face SDF、臉部外部投影與距離淡出（`lucian`） | `RenderingSettingsLoader`（Debug 可儲存） |
-| `assets/settings/lucian.json` | 最大體力、重力、Foot IK、裙布與腿部碰撞、劍的握持／背負位置、無人機追隨、所有動作設定（含各動作的 `playback`：播放速度、播放範圍、事件位置） | `LucianDataLoader::LoadCharacter` |
+| `assets/settings/gameplay_camera.json` | 跨關卡共用的命中晃動（`hitShake`）與遮擋淡化（`occlusion`） | `GameplayCameraSettingsLoader` |
+| `assets/settings/lucian.json` | 最大體力、重力、Foot IK、裙布與腿部碰撞、劍的握持／背負位置、無人機追隨與射擊、鎖定選敵與構圖、所有動作設定（含各動作的 `playback`：播放速度、播放範圍、事件位置） | `LucianDataLoader::LoadCharacter` |
 | `assets/animation_settings/lucian_animations.json` | 18 個動畫狀態的素材本身的性質：檔案、循環、預設混合時間、Foot IK、朝向修正 | `LucianDataLoader::LoadAnimationDefinitions` |
 | `assets/animation_settings/lucian_animation_transitions.json` | 各動畫組合的轉場覆寫（未登記的組合使用動畫定義的混合時間） | `LucianAnimationTransitions`（Debug 可儲存） |
 | `assets/settings/enemy_robot.json` | 最大體力、重力、判定圓柱、受擊閃爍、各動作的偵測距離與速度 | `EnemyRobotDataLoader::LoadCharacter` |
@@ -102,7 +103,7 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 | `config/debug.json`（執行檔旁） | Debug 的效能顯示與 ImGui 視窗配置 | `DebugManager`（僅 Debug） |
 
 格式：
-- 最上層放 `formatVersion`，版本依資料檔格式而定；例如目前 `lucian.json` 為 6、`lucian_animations.json` 為 2。鍵名使用 camelCase。
+- 最上層放 `formatVersion`，版本依資料檔格式而定；例如目前 `lucian.json` 為 7、`lucian_animations.json` 為 2。鍵名使用 camelCase。
 - 多個項目共用相同值時，`actionDefaults`／`defaults`／`layerDefaults` 必須列出全部鍵，各項目只寫差異。例如 Lucian 的 `actions.Walk` 只寫 `startSpeed` 等與 `actionDefaults` 不同的值；`attack` 也可以只寫要改的鍵。
 - 列舉以字串表示，例如 `"strength": "Heavy"`、`"velocityDistribution": "Sphere"`；向量與顏色以陣列表示。
 - Lucian 動作事件放在 `assets/settings/lucian.json` 的各動作 `events`，以事件名稱、階段與時點定義；可使用例如 `atClipRatio` 的播放進度位置。實際欄位與時點以資料檔及讀取驗證為準。
@@ -125,14 +126,15 @@ GameScene 預設使用第三人稱 GameplayCameraController，Debug 版的 F1 �
 Debug 版 F3 的 **Runtime Camera** 視窗顯示目前相機的位置、注視點、FOV 與裁切面，並可調整自由相機的位置、角度、水平／垂直移動速度、感度與角度限制。Area 使用的相機 Profile（FOV、yaw／pitch、輸入模式與速度／反轉、注視點偏移，以及 Arm 的長度／支點與鏡頭偏移／跟隨速度／碰撞留白／回復速度）要在 Scene Contents 選取後於 Inspector 編輯。
 相機由 CameraManager 持有；Controller 讀取角色位置與輸入，CameraArm 計算端點，Controller 決定注視點並寫入 Camera。TargetOffset 是世界座標支點偏移；SocketOffset 是 yaw 基準的局部偏移（Y 維持世界上方），與 LookAtOffset 的世界座標注視點偏移分開。
 Arm 分開保存未受碰撞修正的跟隨位置與實際端點，碰撞時立即回縮，解除後按秒平滑回復；目前使用既有 Stage 線段查詢。跟隨／回復速度單位為秒^-1，0 表示停用平滑。這些相機設定屬於 Area 的相機 Profile，存在關卡 JSON 的 `camera.profiles`，由 Area 選用；Debug 版可在 Inspector 編輯並保存，自由相機的設定不存檔。
-關卡物件的 `cameraInteraction` 分別指定相機避障、遮住玩家時淡化、近距離淡化及遠距離淡化；近遠距離可沿用共通設定或個別覆寫。Debug 的 Scene Editor 可在物件 Inspector 編輯並保存。遮擋淡化只用於遊戲相機，以玩家碰撞 Capsule 的兩端與中央進行查詢，陰影維持原樣；淡化程度與速度位於 `assets/settings/rendering.json` 的 `cameraOcclusion`。關卡使用格式版本 2。共通遠距淡化區間位於 `rendering.json` 的 `defaultAlphaDither`。鏡頭查詢使用地形的 Stage Collider、角色的 Body Collider，以及無人機子彈明確指定的球體。觸發區和追蹤目標本身不參與查詢。劍與無人機是主角的附屬物，距離淡化直接使用主角目前的設定（`lucian.alphaDither` 與場景中主角的 `cameraInteraction`），不另有個別設定，也不參與相機避障或遮擋查詢；無人機射出的 `DroneProjectile` 由 `lucian.droneProjectileCamera` 設定；其他一般子彈與粒子使用各自的繪製方式，不參與這項場景物件設定。
-第一個標準手把的左搖桿移動、右搖桿旋轉、LT/RT 升降。預設移動速度為每秒 6 單位，可透過 SetMoveSpeed 調整，也可停用手把操作。
+`gameplay_camera.json` 的命中晃動和遮擋淡化一起驗證、套用。啟動時讀取失敗會停用這兩項效果。Debug 的 Runtime Camera 可重新讀取，失敗時保留上次有效值。
+關卡物件的 `cameraInteraction` 分別指定相機避障、遮住玩家時淡化、近距離淡化及遠距離淡化；近遠距離可沿用共通設定或個別覆寫。Debug 的 Scene Editor 可在物件 Inspector 編輯並保存。遮擋淡化只用於遊戲相機，以玩家碰撞 Capsule 的兩端與中央進行查詢，陰影維持原樣；淡化程度與速度位於 `assets/settings/gameplay_camera.json` 的 `occlusion`。關卡使用格式版本 2。共通遠距淡化區間位於 `rendering.json` 的 `defaultAlphaDither`。鏡頭查詢使用地形的 Stage Collider、角色的 Body Collider，以及無人機子彈明確指定的球體。觸發區和追蹤目標本身不參與查詢。劍與無人機是主角的附屬物，距離淡化直接使用主角目前的設定（`lucian.alphaDither` 與場景中主角的 `cameraInteraction`），不另有個別設定，也不參與相機避障或遮擋查詢；無人機射出的 `DroneProjectile` 由 `lucian.json` 的 `drone.shooting.cameraInteraction` 設定；其他一般子彈與粒子使用各自的繪製方式，不參與這項場景物件設定。
+第一個標準手把的左搖桿移動、右搖桿旋轉、LT/RT 升降。預設移動速度為每秒 6 單位。
 滑鼠差值不乘 deltaTime；鍵盤及手把速度按秒計算。自由相機模式停用角色操作，但角色落下與接地仍更新。
 
 InputManager 使用官方 `Microsoft.GameInput` **3.5.283／v3 API**，每幀輪詢。
-鍵盤與滑鼠各建立一個 aggregate device，合併同種類裝置；控制器則各自保存連線期間固定的 Id。
+鍵盤與滑鼠各建立一個 aggregate device，合併同種類裝置；控制器則各自保存輸入狀態。
 `IsKeyDown/Pressed/Released`、`IsMouseButtonDown/Pressed/Released` 提供按住／本幀按下／本幀放開。
-`GetMouse()` 提供移動與滾輪差值；`GetControllers()` 提供各裝置的手把按鈕、類比搖桿、扳機，以及一般控制器的軸、按鈕和方向開關。
+`GetMouse()` 提供移動與滾輪差值；`GetControllers()` 提供標準手把的按鈕、類比搖桿與扳機。
 裝置插拔通知會先排入佇列，下一次 Update 才更動清單。回傳的狀態參照只供目前這一幀使用。
 失去前景或顯示關閉確認時清空輸入，回到前景時不把原本按住的鍵當成新按下。F3／F11 也讀取同一套輸入。
 每幀輪詢可能漏掉兩幀間完整完成的極短按下／放開；目前沒有另建輸入事件歷史或動作映射系統。
@@ -391,11 +393,11 @@ LucianCharacter 保存獨立的 `Mode::Normal`／`Mode::Combat`，透過 `GetMod
 
 ## V1 Toon Shader
 
-Lucian 本體使用 `SU_SkinningVS`，劍、無人機、StageGround／Platform／Ramp／Cylinder 與 TestModelObj 使用 `SU_VS`；以上物件都使用 `SU_Toon_AlphaDitherPS`。保留 V1 原檔名，包括 `common.hlsl`；V1 現行 shader 目錄沒有名稱包含 sss 的檔案。移植維持 Half-Lambert、Body／Face Toon、Face SDF 的 R／G 光向選擇及 AlphaDither 算法，依 V2 調整 GPU slot、row_major 矩陣和骨骼上限。Tint／Flash 仍在 linear 色彩空間套用；V2 直接在 PS 把結果編碼成 sRGB，供現有 UNORM 畫面輸出。
+Lucian 本體使用 `SU_SkinningVS`，劍、無人機、StageGround／Platform／Ramp／Cylinder 使用 `SU_VS`；以上物件都使用 `SU_Toon_AlphaDitherPS`。保留 V1 原檔名，包括 `common.hlsl`；V1 現行 shader 目錄沒有名稱包含 sss 的檔案。移植維持 Half-Lambert、Body／Face Toon、Face SDF 的 R／G 光向選擇及 AlphaDither 算法，依 V2 調整 GPU slot、row_major 矩陣和骨骼上限。Tint／Flash 仍在 linear 色彩空間套用；V2 直接在 PS 把結果編碼成 sRGB，供現有 UNORM 畫面輸出。
 
 每個 SceneBase 擁有 DirectionalLightSettings 與 ToonSettings，GameScene 的正式設定來自關卡 JSON `assets/stage/v2_test.json` 的 `lighting.profiles`，依 Area 切換。Game 在 3D 物件繪製前把設定傳給 Renderer；Renderer 管理共用的 Light／Toon／FaceSDF／AlphaDither GPU buffer。光源的既有 linear 值保持原值，Toon ShadowColor 由 sRGB 轉成 linear。
 
-只新增 V1 實際使用的資料貼圖：`FaceSDF_UV.png`、`bayer_matrix.png`，全部採 Raw 取樣。AnimationLoader 標記 MAT_FaceSDF 並沿用 V1 的同名臉部 Mesh UV1 投影補完。臉部判定只看 MAT_FaceSDF 材質旗標：該材質套用 Face Toon（啟用 Face SDF 時改用 SDF 明暗），其餘材質套用 Body Toon；V1 的區域遮罩 `TEX_Body--mask_1face0body.png` 已不使用。Renderer::BindToonForDraw 綁定場景 Toon 設定並清除前一物件的 SDF；不改寫場景 Toon 設定，也不再由各物件複製／還原。Lucian 在綁定後從當前 Head 姿勢更新 SDF 軸，並傳入 Head 的世界位置。臉部的自身明暗只由 SDF 決定，不逐像素讀陰影圖；但其他物體投下的影子仍會反映到臉上：從 Head 往光源方向偏移 `faceShadowSampleOffset` 的一點查詢陰影圖（PCF，不套用 NdotL cutoff 與法線偏移），可見度乘在 SDF 明暗上再判斷亮暗，與身體的「Half-Lambert × 陰影可見度」相同。偏移量要讓取樣點落在頭髮外，避免被自己遮住；設定在 `rendering.json` 的 `lucian.faceCastShadowEnabled`／`faceShadowSampleOffset`，F3 的 Lucian effects 可調整。整張臉共用同一個可見度，影子邊界切過臉時不會出現半張臉的陰影。角色與劍維持 50～55 的遠距離漸隱；無人機、地形及 TestModelObj 保留近距離漸隱並停用遠距離漸隱。
+只新增 V1 實際使用的資料貼圖：`FaceSDF_UV.png`、`bayer_matrix.png`，全部採 Raw 取樣。AnimationLoader 標記 MAT_FaceSDF 並沿用 V1 的同名臉部 Mesh UV1 投影補完。臉部判定只看 MAT_FaceSDF 材質旗標：該材質套用 Face Toon（啟用 Face SDF 時改用 SDF 明暗），其餘材質套用 Body Toon；V1 的區域遮罩 `TEX_Body--mask_1face0body.png` 已不使用。Renderer::BindToonForDraw 綁定場景 Toon 設定並清除前一物件的 SDF；不改寫場景 Toon 設定，也不再由各物件複製／還原。Lucian 在綁定後從當前 Head 姿勢更新 SDF 軸，並傳入 Head 的世界位置。臉部的自身明暗只由 SDF 決定，不逐像素讀陰影圖；但其他物體投下的影子仍會反映到臉上：從 Head 往光源方向偏移 `faceShadowSampleOffset` 的一點查詢陰影圖（PCF，不套用 NdotL cutoff 與法線偏移），可見度乘在 SDF 明暗上再判斷亮暗，與身體的「Half-Lambert × 陰影可見度」相同。偏移量要讓取樣點落在頭髮外，避免被自己遮住；設定在 `rendering.json` 的 `lucian.faceCastShadowEnabled`／`faceShadowSampleOffset`，F3 的 Lucian effects 可調整。整張臉共用同一個可見度，影子邊界切過臉時不會出現半張臉的陰影。角色與劍維持 50～55 的遠距離漸隱；無人機與地形保留近距離漸隱並停用遠距離漸隱。
 
 地形保留原有材質顏色、棋盤貼圖與碰撞，不再於初始化時把固定光向的明暗寫入頂點；面明暗改由場景光源與世界法線計算。UI 與 Billboard 保留原有 Sprite Shader。本段記錄 Toon 移植背景；目前已接入 Shadow Map、HDR、Tone Mapping、Bloom、Color Grading 與 FXAA，繪製順序見「程式流程」。法線控制的 Toon 明暗和臉部 SDF 已生效。
 
@@ -464,7 +466,7 @@ Pod 抓取、一般互動、自爆與死亡演出仍有未完成項目；鎖定�
 | `LucianActionController.h/.cpp` | 現在のアクション、入力バッファ、実行データを保持し、入力、時計、イベント、更新順を管理する。switch から各アクションの開始、更新、先行表示を呼び出す |
 | `LucianCharacter.h/.cpp` | リソース初期化、操作意図、モード、Body／IK／装備の同期、並行操作、ダメージ通知、描画 |
 
-Locomotion と排他アクションの区別は維持し、Walk／Jog／Run などの再生の違いはアニメーション状態で表す。`GetActionState()`、`TryStartAction()`、`AttackWithSword()` は従来どおり利用でき、現在のアクションと入力バッファは ActionController だけが変更する。通常／戦闘モードは引き続きキャラクターが保持する。
+Locomotion と排他アクションの区別は維持し、Walk／Jog／Run などの再生の違いはアニメーション状態で表す。`GetActionState()`、`TryStartAction()` は従来どおり利用でき、現在のアクションと入力バッファは ActionController だけが変更する。通常／戦闘モードは引き続きキャラクターが保持する。
 
 `CanStartAction()` は遷移先自身の開始条件を判定し、新しい入力、入力バッファ、操作ヒントで共用する。遷移元のアクション、入力、時間範囲は JSON の遷移規則で決める。`BeginAction()` は方向の水平化と全状態の switch 分岐だけを行い、各ファイルの `BeginAttackA()`、`BeginDashForward()` などを呼ぶ。通常のアクションは `BeginActionAnimation()`（表示の開始に成功した場合のみ続行）、`InitializeActionState()`（以前の判定を閉じて状態を設定）、`ResetForActionStart()`（時計・入力バッファ・走行方向の記憶・攻撃の旋回をリセットし、開始時の向きを記録）を順に呼ぶ。走行意図、抜刀、方向、跳ね上がりの要求は各アクションファイルに記述する。地上ジャンプは物理への要求だけを送り、二段ジャンプは先にジャンプアニメーションを再開する。CombatIdle は表示だけを切り替えて時計と入力バッファを維持する。いずれも `Locomotion.cpp` で個別に処理する。
 
@@ -661,7 +663,7 @@ F3 顯示期間滑鼠解除第三人稱的隱藏／限制；只有 ImGui 的 Wan
 
 （Debug）F2 切換 Gizmos 整體顯示／隱藏，保留各類別選擇；F3 的 Gizmos 視窗可分別選擇碰撞體、Trigger、Foot IK、Area、選取標示及模型法線。啟用模型法線選項後可調整 Normal length，預設 0.05 世界單位，範圍 0.005～0.2。
 
-法線以青色根部到黃色尖端的線段表示方向。顯示場景內靜態／骨骼模型的頂點法線，包括 Lucian、劍、無人機、地形與 TestModelObj；骨骼模型沿用本幀骨骼姿勢和 Toon VS 的世界法線計算。接縫處同位置但不同法線的頂點各畫自己的線，可用於檢查裙子上下接縫。UI／Billboard 沿用 Sprite 繪製。
+法線以青色根部到黃色尖端的線段表示方向。顯示場景內靜態／骨骼模型的頂點法線，包括 Lucian、劍、無人機與地形；骨骼模型沿用本幀骨骼姿勢和 Toon VS 的世界法線計算。接縫處同位置但不同法線的頂點各畫自己的線，可用於檢查裙子上下接縫。UI／Billboard 沿用 Sprite 繪製。
 
 線段讀取場景深度、使用世界單位長度，繪製後恢復原有 Shader、拓撲、混色、深度與 GS 常數綁定。顯示模式與線長僅保留於本次執行。
 
@@ -679,7 +681,7 @@ Global rendering settings 可即時調整，也有 Reload saved rendering settin
 
 ## HDR 與 Tone Mapping
 
-Game 以成員持有 ToneMappingPass。不透明的 3D 世界（World3D：Lucian、劍、無人機、敵人、地形、TestModelObj）先畫進 `R16G16B16A16_FLOAT` 的 HDR 描畫目標，`SU_Toon_AlphaDitherPS` 輸出 linear 值；接著 `ToneMappingPS` 以全螢幕三角形（`FullscreenVS`）讀取 HDR，套用 Exposure 與 V1 的 Khronos PBR Neutral，再轉成 sRGB 寫入 UNORM 畫面。V1 的 Tone Mapping 與 Output Transform 兩個 pass 在 V2 合為一個。
+Game 以成員持有 ToneMappingPass。不透明的 3D 世界（World3D：Lucian、劍、無人機、敵人、地形）先畫進 `R16G16B16A16_FLOAT` 的 HDR 描畫目標，`SU_Toon_AlphaDitherPS` 輸出 linear 值；接著 `ToneMappingPS` 以全螢幕三角形（`FullscreenVS`）讀取 HDR，套用 Exposure 與 V1 的 Khronos PBR Neutral，再轉成 sRGB 寫入 UNORM 畫面。V1 的 Tone Mapping 與 Output Transform 兩個 pass 在 V2 合為一個。
 
 半透明物件、粒子、遊戲 UI、文字、Pause 選單與 ImGui 在 Tone Mapping 之後直接畫到畫面，與先前的外觀相同；半透明物件仍使用同一個深度緩衝。HDR 描畫目標在畫面尺寸改變後的第一個描畫時重建。背景色在 HDR 以等價的 linear 值清除，因此也會經過 Tone Mapping。
 

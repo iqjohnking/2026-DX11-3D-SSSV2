@@ -28,7 +28,6 @@ bool Animation2D::Play(float framesPerSecond, bool isLooping)
     m_CurrentFrame = 0;
     m_FramePosition = 0.0;
     m_IsPlaying = true;
-    m_IsPaused = false;
     return true;
 }
 
@@ -37,23 +36,11 @@ void Animation2D::Stop()
     m_CurrentFrame = 0;
     m_FramePosition = 0.0;
     m_IsPlaying = false;
-    m_IsPaused = false;
-}
-
-bool Animation2D::SetFrame(int frame)
-{
-    if (frame < 0 || frame >= m_FrameCount)
-    {
-        return false;
-    }
-    m_CurrentFrame = frame;
-    m_FramePosition = frame;
-    return true;
 }
 
 void Animation2D::Update(double deltaSeconds)
 {
-    if (!IsPlaying() || !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
+    if (!m_IsPlaying || !std::isfinite(deltaSeconds) || deltaSeconds <= 0.0)
     {
         return;
     }

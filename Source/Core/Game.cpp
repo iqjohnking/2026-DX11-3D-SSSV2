@@ -13,6 +13,7 @@
 #include "Audio/SoundManager.h"
 
 #include "Camera/CameraManager.h"
+#include "Camera/GameplayCameraSettingsLoader.h"
 
 #include "Collision/CollisionSystem.h"
 
@@ -86,6 +87,17 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     {
         OutputDebugStringA((renderingMessage + "\n").c_str());
     }
+
+    m_CameraManager->SetGameplayCameraSettings({});
+    std::string cameraMessage;
+    if (!ReloadGameplayCameraSettings(cameraMessage))
+    {
+        OutputDebugStringA((cameraMessage + "\n").c_str());
+    }
+#if defined(_DEBUG)
+    m_GameplayCameraSettingsMessage = cameraMessage;
+    m_IsGameplayCameraReloadRequested = false;
+#endif
 
     // 弾の外見を読めない場合は、弾を使う敵が作成時に失敗を報告する。
     std::string bulletMessage;
@@ -189,14 +201,6 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     return S_OK;
 }
 
-bool Game::SetTimeScale(float scale)
-{
-    if (!std::isfinite(scale) || scale <= 0.0f || scale > 1.0f) return false;
-
-    m_TimeScale = scale;
-    return true;
-}
-
 void Game::Update(float realDeltaTime)
 {
     if (!std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
@@ -217,6 +221,11 @@ void Game::Update(float realDeltaTime)
 #endif
 
 #if defined(_DEBUG)
+    if (m_IsGameplayCameraReloadRequested)
+    {
+        m_IsGameplayCameraReloadRequested = false;
+        ReloadGameplayCameraSettings(m_GameplayCameraSettingsMessage);
+    }
     if (m_InputActions->IsPressed(InputAction::TogglePerformance))
     {
         m_DebugManager->ToggleVisible();
@@ -294,8 +303,6 @@ void Game::Update(float realDeltaTime)
     }
     if (!isPauseFrame)
     {
-        // 同じフレーム内の全ゲーム更新に同じ倍率を使う。実時間は UI とカメラへ渡す。
-        const float gameDeltaTime = realDeltaTime * m_TimeScale;
         // 更新を始める前に、追加待ちのオブジェクトを世界へ反映する。
         m_ObjectManager->ApplyPendingObjects();
 
@@ -329,28 +336,25 @@ void Game::Update(float realDeltaTime)
         if (scene)
         {
             scene->UpdateUI(realDeltaTime);
-            scene->Update(*this, isGameplayActive ? gameDeltaTime : realDeltaTime);
+            scene->Update(*this, realDeltaTime);
         }
 
         if (!scene || scene->IsGameplayActive())
         {
             // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
             m_CollisionSystem->BeginFrame();
-            m_ObjectManager->Update(gameDeltaTime, realDeltaTime);
+            m_ObjectManager->Update(realDeltaTime, realDeltaTime);
             // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
-            m_BulletManager->Update(gameDeltaTime);
+            m_BulletManager->Update(realDeltaTime);
             m_CollisionSystem->Update();
             m_ObjectManager->EndFrame();
             m_BulletManager->EndFrame();
-
-            m_ParticleManager->Update(gameDeltaTime);
-
         }
         else
         {
             scene->UpdatePresentation(*this, realDeltaTime);
-            m_ParticleManager->Update(realDeltaTime);
         }
+        m_ParticleManager->Update(realDeltaTime);
 
         // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
@@ -360,8 +364,7 @@ void Game::Update(float realDeltaTime)
         m_CameraManager->UpdatePhotoMode(realDeltaTime);
     }
 
-    m_CameraManager->UpdateOcclusion(m_CameraOcclusionOpacity, m_CameraOcclusionFadeRatePerSecond,
-        m_CameraOcclusionRestoreRatePerSecond, realDeltaTime);
+    m_CameraManager->UpdateOcclusion(realDeltaTime);
 
 #if defined(_DEBUG)
     // 更新済みの状態で、このフレームの開発用 UI を準備する。
@@ -563,7 +566,6 @@ void Game::Shutdown()
 
 void Game::ClearWorld()
 {
-    m_TimeScale = 1.0f;
 #if defined(_DEBUG)
     m_IsDebugFreeCameraMode = false;
 #endif
@@ -623,10 +625,15 @@ bool Game::ReloadRenderingSettings(std::string& message)
     m_PostProcess.GetColorGradingPass().SetSettings(data.ColorGrading);
     m_PostProcess.GetFxaaPass().SetSettings(data.Fxaa);
     m_Renderer->SetDefaultAlphaDither(data.DefaultAlphaDither);
-    m_CameraManager->SetHitShakeSettings(data.CameraShake);
-    m_CameraOcclusionOpacity = data.CameraOcclusionOpacity;
-    m_CameraOcclusionFadeRatePerSecond = data.CameraOcclusionFadeRatePerSecond;
-    m_CameraOcclusionRestoreRatePerSecond = data.CameraOcclusionRestoreRatePerSecond;
+    return true;
+}
+
+bool Game::ReloadGameplayCameraSettings(std::string& message)
+{
+    GameplayCameraSettings settings;
+    if (!GameplayCameraSettingsLoader::Load(settings, message)) return false;
+
+    m_CameraManager->SetGameplayCameraSettings(settings);
     return true;
 }
 

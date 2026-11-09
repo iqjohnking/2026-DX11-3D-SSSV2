@@ -33,12 +33,8 @@ public:
     bool SetPivot(const DirectX::SimpleMath::Vector2& pivot);
     // RGB はリニア値、Alpha は不透明度。
     bool SetColor(const DirectX::SimpleMath::Color& color);
-    void SetFlipX(bool isFlip) { m_IsFlippedX = isFlip; }
-    void SetFlipY(bool isFlip) { m_IsFlippedY = isFlip; }
     void SetVisible(bool isVisible) { m_IsVisible = isVisible; }
-    const DirectX::SimpleMath::Vector2& GetSize() const { return m_Size; }
     Animation2D& GetAnimation2D() { return m_Animation2D; }
-    const Animation2D& GetAnimation2D() const { return m_Animation2D; }
 
     void Update(float deltaTime) override;
     void Draw() override = 0;
@@ -63,7 +59,5 @@ private:
     DirectX::SimpleMath::Color m_Color{1.0f, 1.0f, 1.0f, 1.0f};
     Animation2D m_Animation2D;
     int m_FramePaddingPixels = 0;
-    bool m_IsFlippedX = false;
-    bool m_IsFlippedY = false;
     bool m_IsVisible = true;
 };

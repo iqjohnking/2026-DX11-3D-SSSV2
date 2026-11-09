@@ -15,6 +15,7 @@ namespace LucianDataLoader
     bool LoadAnimationDefinitions(LucianAnimationDefinitionSet& outAnimationDefinitions, std::string& error);
 #if defined(_DEBUG)
     // 元の文書を検証し、担当する項目だけを書き換える。失敗時は元ファイルを保持する。
+    bool SaveDroneProjectileCameraInteraction(const CameraInteractionSettings& settings, std::string& error);
     bool SaveActionSettings(const LucianActionSettingsSet& actionSettingsSet, std::string& error);
     bool SaveAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions, std::string& error);
 #endif

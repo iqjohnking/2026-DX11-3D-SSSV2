@@ -105,19 +105,6 @@ bool GameplayCameraController::SetSettings(const GameplayCameraControllerSetting
     return true;
 }
 
-bool GameplayCameraController::SetAngles(float yawDegrees, float pitchDegrees)
-{
-    if (!std::isfinite(yawDegrees) || !std::isfinite(pitchDegrees)) return false;
-
-    m_Yaw = std::remainder(DirectX::XMConvertToRadians(yawDegrees), DirectX::XM_2PI);
-    m_Pitch = DirectX::XMConvertToRadians(std::clamp(
-        pitchDegrees,
-        m_Settings.MinPitchDegrees,
-        m_Settings.MaxPitchDegrees));
-    m_IsResetBehindTarget = false;
-    return true;
-}
-
 void GameplayCameraController::ResetFromCamera(const Camera& camera)
 {
     Vector3 forward = camera.GetTarget() - camera.GetPosition();

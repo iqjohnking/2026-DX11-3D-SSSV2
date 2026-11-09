@@ -1,10 +1,8 @@
 {
-    "formatVersion": 6,
+    "formatVersion": 7,
     "justEvade": {
         "radiusScale": 1.0,
-        "messageSeconds": 1.0,
-        "messageFontSize": 32.0,
-        "messageTopRatio": 0.25
+        "messageSeconds": 1.0
     },
     "maxHealth": 100,
     "movement": {
@@ -57,16 +55,18 @@
     "lockOn": {
         "acquireDistance": 20.0,
         "releaseDistance": 25.0,
-        "lockLookSpeed": 6.0,
-        "unlockLookSpeed": 4.0,
-        "nearLookDistance": 4.0,
-        "farLookDistance": 12.0,
-        "armYawSpeed": 4.0,
-        "minArmLength": 5.0,
-        "maxArmLength": 12.0,
-        "armDistanceScale": 0.3,
-        "armLengthSpeed": 3.0,
-        "switchStickDeadZone": 0.5
+        "switchStickDeadZone": 0.5,
+        "framing": {
+            "lockLookSpeed": 6.0,
+            "unlockLookSpeed": 4.0,
+            "nearLookDistance": 4.0,
+            "farLookDistance": 12.0,
+            "armYawSpeed": 4.0,
+            "minArmLength": 5.0,
+            "maxArmLength": 12.0,
+            "armDistanceScale": 0.3,
+            "armLengthSpeed": 3.0
+        }
     },
     "drone": {
         "offset": [
@@ -107,6 +107,12 @@
                 5.0,
                 8.0
             ],
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            },
             "attack": {
                 "damage": 1,
                 "type": "Ranged",

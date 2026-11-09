@@ -37,8 +37,6 @@ public:
     void Draw();
     std::size_t GetAliveParticleCount() const { return m_Particles.size(); }
     std::size_t GetAliveParticleCount(EmitterId emitter) const;
-    std::size_t GetRegisteredEmitterCount() const;
-    const std::vector<Particle>& GetParticles() const { return m_Particles; }
 
 private:
     ParticleManager();

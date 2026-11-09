@@ -36,6 +36,7 @@ public:
     // UI へは操作の値だけを渡し、具体キャラクターの型を公開しない。
     // 呼び出し側の配列を再利用して毎フレームの確保を避ける。outHints は毎回作り直す。
     virtual void GetActionHints(std::vector<ActionHint>& outHints) const { outHints.clear(); }
+    virtual bool IsJustEvadeMessageVisible() const { return false; }
     // 場面の演出入口。通常の入力・戦闘更新とは分けて呼ぶ。
     virtual bool CanBeginVictory(const VictorySettings& settings) const { (void)settings; return false; }
     virtual bool BeginVictory(const VictorySettings& settings) { (void)settings; return false; }

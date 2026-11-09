@@ -27,8 +27,6 @@ public:
     Camera& GetCamera() { return m_Camera; }
     const Camera& GetCamera() const { return m_Camera; }
     Camera GetRenderCamera() const;
-    Camera* GetCurrentCamera() { return &m_Camera; }
-    const Camera* GetCurrentCamera() const { return &m_Camera; }
     CameraControllerBase* GetCameraController() const { return m_CameraController.get(); }
     bool IsMouseLookEnabled() const { return IsGameplayCameraActive(); }
     // 描画用 LookAt の補正を含まない、Arm の水平角度を移動へ渡す。
@@ -51,11 +49,11 @@ public:
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     // 現在の制御に従ってカメラの視点を更新する。
     void Update(float deltaTime);
-    void SetHitShakeSettings(const CameraShakeSettings& settings);
+    void SetGameplayCameraSettings(const GameplayCameraSettings& settings);
     void RequestHitShake(const CharacterBase& target, const HitInfo& hit);
     void ClearHitShake();
     // プレイヤーを遮る物体を、各物体の設定に従って淡化・復帰させる。
-    void UpdateOcclusion(float opacity, float fadeRatePerSecond, float restoreRatePerSecond, float deltaTime);
+    void UpdateOcclusion(float deltaTime);
     void SetPlayerPreferences(const PlayerPreferencesData& preferences);
     bool BeginPhotoMode(const FreeCameraControllerSettings& settings);
     void UpdatePhotoMode(float deltaTime);
@@ -69,7 +67,7 @@ private:
     const CameraShakeSettings::Profile& GetHitShakeProfile(HitStrength strength) const;
 
     Camera m_Camera;
-    CameraShakeSettings m_HitShakeSettings{};
+    GameplayCameraSettings m_GameplayCameraSettings{};
     HitStrength m_ActiveHitShake = HitStrength::None;
     HitStrength m_PendingHitShake = HitStrength::None;
     float m_HitShakeElapsedSeconds = 0.0f;

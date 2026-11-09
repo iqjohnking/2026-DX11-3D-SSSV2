@@ -8,7 +8,6 @@ class StageCylinder final : public StageTerrainBase
 {
 public:
     StageCylinder(float radius, float height);
-    float GetRadius() const { return m_Radius; }
     float GetHeight() const { return m_Height; }
     bool SetSize(float radius, float height, std::string& error);
 

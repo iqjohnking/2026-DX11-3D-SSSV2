@@ -19,6 +19,7 @@ bool GameUIManager::Initialize(std::string& error)
 
     m_HealthUI.Initialize(settings.Health);
     m_VictorySettings = settings.Victory;
+    m_JustEvadeSettings = settings.JustEvade;
     m_ReferenceSize = {settings.ReferenceWidth, settings.ReferenceHeight};
     return true;
 }
@@ -70,5 +71,20 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputAc
     {
         OutputDebugStringA("Action hints could not be drawn.\n");
         m_IsActionHintsFailureReported = true;
+    }
+    if (state.IsJustEvadeMessageVisible)
+    {
+        if (TextRenderer* text = renderer.GetTextRenderer())
+        {
+            TextStyle style;
+            style.Size = m_JustEvadeSettings.FontSize;
+            style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
+            if (SUCCEEDED(text->SetFont(style)))
+            {
+                const float width = static_cast<float>(renderer.GetWidth());
+                const float top = static_cast<float>(renderer.GetHeight()) * m_JustEvadeSettings.TopRatio;
+                text->DrawStringInBox(L"JUST EVADE", {0.0f, top}, {width, style.Size * 2.0f}, true);
+            }
+        }
     }
 }

@@ -51,8 +51,6 @@ public:
     const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_BoneMatrices; }
     // 装備の取り付けに使うモデル空間の姿勢。スキニング用 Offset は含めない。
     DirectX::SimpleMath::Matrix GetNodeModelMatrix(int nodeIndex) const;
-    // 混合中は切り替え先の再生時間を返す。
-    double GetTime() const { return m_Time; }
     float GetNormalizedTime() const;
     bool IsBlending() const { return m_BlendDuration > 0.0f; }
     float GetBlendProgress() const;

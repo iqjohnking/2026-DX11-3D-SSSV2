@@ -115,11 +115,6 @@ bool SoundManager::RegisterSound(
     return true;
 }
 
-void SoundManager::UnregisterSound(const std::string& name)
-{
-    m_Sounds.erase(name);
-}
-
 SoundManager::SoundEntry* SoundManager::FindSound(const std::string& name) const
 {
     const std::unordered_map<std::string, std::unique_ptr<SoundEntry>>::const_iterator found = m_Sounds.find(name);
@@ -212,16 +207,6 @@ bool SoundManager::IsFinished(const std::string& name) const
     XAUDIO2_VOICE_STATE state{};
     entry->Voice->GetState(&state, XAUDIO2_VOICE_NOSAMPLESPLAYED);
     return state.BuffersQueued == 0;
-}
-
-bool SoundManager::SetSpeed(const std::string& name, float ratio)
-{
-    SoundManager::SoundEntry* entry = FindSound(name);
-    if (!entry || !entry->Voice || !std::isfinite(ratio))
-    {
-        return false;
-    }
-    return SUCCEEDED(entry->Voice->SetFrequencyRatio(std::clamp(ratio, XAUDIO2_MIN_FREQ_RATIO, XAUDIO2_MAX_FREQ_RATIO)));
 }
 
 bool SoundManager::SetVolume(const std::string& name, float volume)

@@ -11,7 +11,7 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory"}, true, path);
+        JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "justEvade"}, true, path);
         JsonData::RequireFormatVersion(document, 1, path);
         GameUISettings settings;
         JsonData::ReadPositive(document, "referenceWidth", settings.ReferenceWidth, path);
@@ -62,6 +62,15 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
         if (settings.Victory.TopRatio > 1.0f || settings.Victory.ConfirmTopRatio > 1.0f)
         {
             JsonData::Fail(victoryPath, "topRatio and confirmTopRatio must be 0 to 1.");
+        }
+        const std::string justEvadePath = path + ".justEvade";
+        const nlohmann::json& justEvade = JsonData::Object(document, "justEvade", path);
+        JsonData::CheckKeys(justEvade, {"fontSize", "topRatio"}, true, justEvadePath);
+        JsonData::ReadPositive(justEvade, "fontSize", settings.JustEvade.FontSize, justEvadePath);
+        JsonData::ReadNonNegative(justEvade, "topRatio", settings.JustEvade.TopRatio, justEvadePath);
+        if (settings.JustEvade.TopRatio > 1.0f)
+        {
+            JsonData::Fail(justEvadePath + ".topRatio", "must be 0 to 1.");
         }
         outSettings = settings;
         error.clear();

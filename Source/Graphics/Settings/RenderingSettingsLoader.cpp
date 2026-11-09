@@ -6,8 +6,6 @@
 #include <string>
 #include <utility>
 
-#include "Camera/CameraInteractionSettingsLoader.h"
-
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
 
@@ -20,12 +18,12 @@ namespace
 {
     using Json = nlohmann::json;
     using OrderedJson = nlohmann::ordered_json;
-    constexpr int kFormatVersion = 2;
+    constexpr int kFormatVersion = 3;
 
     void CheckDocument(const Json& document)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "bloom", "colorGrading", "fxaa", "outline", "defaultAlphaDither", "cameraOcclusion", "cameraShake", "lucian"}, true,
+        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "bloom", "colorGrading", "fxaa", "outline", "defaultAlphaDither", "lucian"}, true,
             RenderingSettingsLoader::kPath);
     }
 
@@ -220,7 +218,7 @@ namespace
     {
         const std::string context = std::string(RenderingSettingsLoader::kPath) + ".lucian";
         const Json& lucian = JsonData::Object(document, "lucian", RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(lucian, {"faceSdfEnabled", "faceCastShadowEnabled", "faceShadowSampleOffset", "alphaDither", "droneProjectileCamera"},
+        JsonData::CheckKeys(lucian, {"faceSdfEnabled", "faceCastShadowEnabled", "faceShadowSampleOffset", "alphaDither"},
             true, context);
         LucianRenderingSettings settings;
         JsonData::Read(lucian, "faceSdfEnabled", settings.IsFaceSDFEnabled, context);
@@ -252,8 +250,6 @@ namespace
         {
             JsonData::Fail(ditherContext + ".ditherPatternSize", "must be 1 to 32.");
         }
-        CameraInteractionSettingsLoader::Read(JsonData::Object(lucian, "droneProjectileCamera", context),
-            settings.DroneProjectileCameraInteraction, context + ".droneProjectileCamera");
         return settings;
     }
 
@@ -284,49 +280,6 @@ namespace
         return params;
     }
 
-    void DecodeCameraOcclusion(const Json& document, RenderingSettingsData& data)
-    {
-        const std::string context = std::string(RenderingSettingsLoader::kPath) + ".cameraOcclusion";
-        const Json& value = JsonData::Object(document, "cameraOcclusion", RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(value, {"opacity", "fadeRatePerSecond", "restoreRatePerSecond"}, true, context);
-        JsonData::Read(value, "opacity", data.CameraOcclusionOpacity, context);
-        JsonData::Read(value, "fadeRatePerSecond", data.CameraOcclusionFadeRatePerSecond, context);
-        JsonData::Read(value, "restoreRatePerSecond", data.CameraOcclusionRestoreRatePerSecond, context);
-        if (data.CameraOcclusionOpacity < 0.0f || data.CameraOcclusionOpacity > 1.0f)
-        {
-            JsonData::Fail(context + ".opacity", "must be between 0 and 1.");
-        }
-        if (data.CameraOcclusionFadeRatePerSecond <= 0.0f || data.CameraOcclusionRestoreRatePerSecond <= 0.0f)
-        {
-            JsonData::Fail(context, "fade rates must be positive.");
-        }
-    }
-
-    CameraShakeSettings::Profile DecodeCameraShakeProfile(const Json& shake, const char* key, const std::string& context)
-    {
-        const Json& value = JsonData::Object(shake, key, context);
-        const std::string profileContext = context + "." + key;
-        JsonData::CheckKeys(value, {"amplitudeDegrees", "durationSeconds", "cycles"}, true, profileContext);
-        CameraShakeSettings::Profile profile;
-        JsonData::ReadNonNegative(value, "amplitudeDegrees", profile.AmplitudeDegrees, profileContext);
-        constexpr float kMaxAmplitudeDegrees = 45.0f;
-        if (profile.AmplitudeDegrees > kMaxAmplitudeDegrees)
-        {
-            JsonData::Fail(profileContext + ".amplitudeDegrees", "must be 45 degrees or less.");
-        }
-        JsonData::ReadNonNegative(value, "durationSeconds", profile.DurationSeconds, profileContext);
-        JsonData::ReadPositive(value, "cycles", profile.Cycles, profileContext);
-        return profile;
-    }
-
-    CameraShakeSettings DecodeCameraShake(const Json& document)
-    {
-        const Json& shake = JsonData::Object(document, "cameraShake", RenderingSettingsLoader::kPath);
-        const std::string context = std::string(RenderingSettingsLoader::kPath) + ".cameraShake";
-        JsonData::CheckKeys(shake, {"medium", "heavy"}, true, context);
-        return {DecodeCameraShakeProfile(shake, "medium", context), DecodeCameraShakeProfile(shake, "heavy", context)};
-    }
-
     // 文書全体を検証する。一部だけを書き換えた保存前にも同じ検証を通す。
     void ValidateDocument(const Json& document)
     {
@@ -338,9 +291,6 @@ namespace
         DecodeFxaa(document);
         DecodeOutline(document);
         DecodeDefaultAlphaDither(document);
-        RenderingSettingsData cameraData;
-        DecodeCameraOcclusion(document, cameraData);
-        DecodeCameraShake(document);
         DecodeLucian(document);
     }
 
@@ -353,20 +303,10 @@ namespace
     }
 
 #if defined(_DEBUG)
-    std::filesystem::path ResolveDocumentPath()
-    {
-        std::string resolved, error;
-        if (!AssetPath::Resolve(RenderingSettingsLoader::kPath, resolved, error))
-        {
-            throw std::runtime_error(error);
-        }
-        return std::filesystem::path(std::u8string(resolved.begin(), resolved.end()));
-    }
-
     // 一部の区画だけを書き換える保存用。手書きの項目順を保って読み込む。
     OrderedJson LoadEditableDocument()
     {
-        OrderedJson document = JsonFile::LoadOrdered(ResolveDocumentPath());
+        OrderedJson document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(RenderingSettingsLoader::kPath));
         ValidateDocument(Json(document));
         return document;
     }
@@ -375,7 +315,7 @@ namespace
     void SaveDocument(const OrderedJson& document)
     {
         ValidateDocument(Json(document));
-        JsonFile::Save(ResolveDocumentPath(), document);
+        JsonFile::Save(AssetPath::ResolveFilePath(RenderingSettingsLoader::kPath), document);
     }
 #endif
 }
@@ -392,8 +332,6 @@ bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& 
         data.ColorGrading = DecodeColorGrading(document);
         data.Fxaa = DecodeFxaa(document);
         data.DefaultAlphaDither = DecodeDefaultAlphaDither(document);
-        DecodeCameraOcclusion(document, data);
-        data.CameraShake = DecodeCameraShake(document);
         outData = std::move(data);
         message = std::string("Loaded ") + kPath;
         return true;
@@ -465,9 +403,6 @@ bool RenderingSettingsLoader::SaveLucianSettings(const LucianRenderingSettings& 
         alphaDither["farFadeStart"] = JsonData::Number(dither.FarFadeStart);
         alphaDither["farFadeEnd"] = JsonData::Number(dither.FarFadeEnd);
         alphaDither["ditherPatternSize"] = JsonData::Number(dither.DitherPatternSize);
-        OrderedJson projectile = OrderedJson::object();
-        CameraInteractionSettingsLoader::Write(projectile, settings.DroneProjectileCameraInteraction);
-        lucian["droneProjectileCamera"] = std::move(projectile);
         SaveDocument(document);
         message = std::string("Saved Lucian effects: ") + kPath;
         return true;

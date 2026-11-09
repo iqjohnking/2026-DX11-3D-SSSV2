@@ -42,9 +42,6 @@ public:
 
     HRESULT Initialize(HWND window, UINT width, UINT height);
     void Update(float realDeltaTime);
-    // 0 < scale <= 1。停止は既存の Pause を使う。世界更新中の変更は次フレームから反映する。
-    bool SetTimeScale(float scale);
-    float GetTimeScale() const { return m_TimeScale; }
     HRESULT Draw();
     HRESULT Resize(UINT width, UINT height);
     void Shutdown();
@@ -54,6 +51,10 @@ public:
     bool ConsumeExitRequest();
     const SceneFlowData& GetSceneFlowData() const { return m_SceneFlowData; }
     bool ReloadRenderingSettings(std::string& message);
+#if defined(_DEBUG)
+    void RequestGameplayCameraSettingsReload() { m_IsGameplayCameraReloadRequested = true; }
+    const std::string& GetGameplayCameraSettingsMessage() const { return m_GameplayCameraSettingsMessage; }
+#endif
     ObjectManager& GetObjectManager() { return *m_ObjectManager; }
     const ObjectManager& GetObjectManager() const { return *m_ObjectManager; }
     std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
@@ -78,6 +79,7 @@ private:
 #endif
     };
     void ClearWorld();
+    bool ReloadGameplayCameraSettings(std::string& message);
     bool ApplyPlayerPreferences(const PlayerPreferencesData& preferences);
     // メニューがこのフレームを使った(開く・操作する)場合に true を返し、世界を進めない。
     bool UpdatePauseMenu();
@@ -87,10 +89,6 @@ private:
     std::unique_ptr<LoadingScreen> m_LoadingScreen;
     SceneFlowData m_SceneFlowData;
     bool m_IsExitRequested = false;
-    float m_TimeScale = 1.0f;
-    float m_CameraOcclusionOpacity = 1.0f;
-    float m_CameraOcclusionFadeRatePerSecond = 0.0f;
-    float m_CameraOcclusionRestoreRatePerSecond = 0.0f;
     // プレイヤー設定の正本。メニューは変更を要求するだけで、採否は Game が決める。
     PlayerPreferencesData m_PlayerPreferences;
     bool m_IsPreferencesDirty = false;
@@ -113,6 +111,8 @@ private:
     // Debug ビルドだけ、ステージの編集状態を保持する。
 #if defined(_DEBUG)
     SceneEditor m_SceneEditor;
+    std::string m_GameplayCameraSettingsMessage;
+    bool m_IsGameplayCameraReloadRequested = false;
     bool m_IsDebugFreeCameraMode = false;
 #endif
     ShadowMapPass m_ShadowMapPass;

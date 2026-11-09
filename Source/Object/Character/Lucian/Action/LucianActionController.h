@@ -81,7 +81,6 @@ public:
 
     // 外部からのAction要求と取消。
     StartResult TryStart(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
-    void RequestLightAttack(const DirectX::SimpleMath::Vector3& direction);
     // 外部がActionを差し替える前（編集の適用・Animationプレビュー・勝利演出）に、Actionと移動の意図を捨てて水平移動を止める。
     void CancelActionAndStopMovement();
     // 保存中の先行入力を捨てる。

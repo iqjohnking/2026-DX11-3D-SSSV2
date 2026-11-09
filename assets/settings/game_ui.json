@@ -19,6 +19,10 @@
         "color": [1.0, 1.0, 1.0, 1.0],
         "shadowColor": [0.0, 0.0, 0.0, 0.9]
     },
+    "justEvade": {
+        "fontSize": 32.0,
+        "topRatio": 0.25
+    },
     "victory": {
         "text": "STAGE CLEAR",
         "confirmText": "Enter / A：前往結果畫面",

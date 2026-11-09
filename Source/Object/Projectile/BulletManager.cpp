@@ -184,7 +184,9 @@ void BulletManager::Update(float deltaTime)
         // 地形の命中は、手前のキャラクターへの命中が無かった場合だけ特效を出す。
         sweep.OnComplete = [this, id = bullet.AttackId, isHitStage]
         {
-            if (const Bullet* current = FindBullet(id); current && isHitStage && !current->IsCharacterHit)
+            if (!isHitStage) return;
+
+            if (const Bullet* current = FindBullet(id); current && !current->IsCharacterHit)
             {
                 EmitHitEffect(current->StyleIndex, current->Position);
             }

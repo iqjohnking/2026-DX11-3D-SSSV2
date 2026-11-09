@@ -7,6 +7,7 @@
 #include <utility>
 #endif
 #include "Camera/CameraInteractionState.h"
+#include "Camera/CameraManager.h"
 #include "Core/Game.h"
 
 #include "Graphics/Settings/RenderingSettingsLoader.h"
@@ -23,9 +24,6 @@
 #include "Object/Trigger/GoalObject.h"
 
 #include "Scene/SceneName.h"
-#if defined(_DEBUG)
-#include "Camera/CameraManager.h"
-#endif
 
 namespace
 {
@@ -436,7 +434,7 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
         }
         if (object.Type == SceneObjectType::EnemyRobot && !isMeleeRobotLoaded)
         {
-            if (!EnemyRobotBase::PreloadResources(true, cancelled, error)) return false;
+            if (!EnemyRobotMelee::PreloadResources(cancelled, error)) return false;
             isMeleeRobotLoaded = true;
         }
         if (object.Type == SceneObjectType::EnemyRobotRanged && !isRangedRobotLoaded)

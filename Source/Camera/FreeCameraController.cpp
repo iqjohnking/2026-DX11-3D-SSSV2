@@ -54,17 +54,6 @@ bool FreeCameraController::SetAngles(float yawDegrees, float pitchDegrees)
     return true;
 }
 
-bool FreeCameraController::SetMoveSpeed(float speed)
-{
-    if (!std::isfinite(speed) || speed < 0.0f)
-    {
-        return false;
-    }
-    m_Settings.MoveSpeed = speed;
-    m_Settings.VerticalSpeed = speed;
-    return true;
-}
-
 void FreeCameraController::Update(Camera& camera, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)

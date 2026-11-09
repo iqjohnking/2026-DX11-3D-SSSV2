@@ -51,7 +51,6 @@ public:
     // 場面の光源・Toon 設定と、オブジェクトごとの顔・透過設定を描画直前に渡す。
     void SetDirectionalLight(const DirectionalLightSettings& light);
     void SetToonParams(const ToonSettings& params);
-    const ToonSettings& GetToonParams() const { return m_ToonParams; }
     // 場面の Toon 設定を結び、顔 SDF は初期状態へ戻す。
     // Lucian はこの後に Head の姿勢と SDF 画像を別途設定する。
     void BindToonForDraw();

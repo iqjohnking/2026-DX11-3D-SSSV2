@@ -61,6 +61,11 @@ public:
     bool IsLucianModified() const { return m_IsLucianModified; }
     bool SaveLucianSettings(std::string& message);
     bool ReloadLucianSettings(std::string& error);
+    const CameraInteractionSettings& GetDroneProjectileCameraSettings() const { return m_DroneProjectileCameraSettings; }
+    void SetDroneProjectileCameraSettings(const CameraInteractionSettings& settings);
+    bool IsDroneProjectileCameraModified() const { return m_IsDroneProjectileCameraModified; }
+    bool SaveDroneProjectileCameraSettings(std::string& message);
+    bool ReloadDroneProjectileCameraSettings(std::string& message);
     // 種類ごとの外輪郭。rendering.json の outline に保存し、同じ種類のオブジェクトすべてへ反映する。
     const ObjectOutlineSettings& GetOutlineSettings() const { return m_OutlineSettings; }
     void SetOutlineSettings(const ObjectOutlineSettings& settings);
@@ -86,6 +91,7 @@ private:
     EditorSelection m_Selection;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。
     LucianRenderingSettings m_LucianSettings;
+    CameraInteractionSettings m_DroneProjectileCameraSettings;
     LucianAnimationTransitions m_AnimationSettings;
     ObjectOutlineSettings m_OutlineSettings;
     std::string m_SourcePath;
@@ -102,8 +108,10 @@ private:
     bool m_IsWaitingForReload = false;
     bool m_IsSharedLoaded = false;
     bool m_IsSharedPending = false;
+    bool m_IsDroneProjectileCameraPending = false;
     // 共通設定ごとの未保存状態。
     bool m_IsLucianModified = false;
+    bool m_IsDroneProjectileCameraModified = false;
     bool m_IsAnimationModified = false;
     bool m_IsRenderingModified = false;
     bool m_IsOutlineModified = false;

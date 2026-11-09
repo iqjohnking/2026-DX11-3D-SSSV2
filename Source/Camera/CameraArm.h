@@ -47,8 +47,6 @@ public:
     const DirectX::SimpleMath::Vector3& GetDesiredPosition() const { return m_DesiredPosition; }
     const DirectX::SimpleMath::Vector3& GetEndPosition() const { return m_EndPosition; }
     const DirectX::SimpleMath::Vector3& GetForwardDirection() const { return m_Forward; }
-    float GetActualLength() const { return m_ActualLength; }
-    bool IsColliding() const { return m_IsColliding; }
 
 private:
     CameraArmSettings m_Settings{};

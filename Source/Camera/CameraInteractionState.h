@@ -16,6 +16,7 @@ public:
     void SetSettings(const CameraInteractionSettings& settings) { m_Settings = settings; }
     // 遮蔽による現在の不透明度（1 で不透明）。設定値とは別に、毎フレーム更新される。
     float GetOpacity() const { return m_Opacity; }
+    void ResetFade() { m_Opacity = 1.0f; }
 
     // 遮っている間は targetOpacity へ、そうでなければ 1 へ、毎秒の率で近づける。
     void UpdateFade(bool isOccluding, float targetOpacity, float fadeRate, float restoreRate, float deltaTime)

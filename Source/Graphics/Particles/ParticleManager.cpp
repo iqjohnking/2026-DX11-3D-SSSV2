@@ -149,12 +149,6 @@ std::size_t ParticleManager::GetAliveParticleCount(EmitterId emitter) const
     return (it != m_Emitters.end()) ? it->second.AliveCount : 0;
 }
 
-std::size_t ParticleManager::GetRegisteredEmitterCount() const
-{
-    return std::count_if(m_Emitters.begin(), m_Emitters.end(),
-                         [](const std::pair<const EmitterId, Emitter>& entry) { return entry.second.IsRegistered; });
-}
-
 void ParticleManager::ClearEmitter(EmitterId emitter)
 {
     std::map<EmitterId, Emitter>::iterator it = m_Emitters.find(emitter);

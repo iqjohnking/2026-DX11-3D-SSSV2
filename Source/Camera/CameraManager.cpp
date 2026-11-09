@@ -199,9 +199,9 @@ void CameraManager::Update(float deltaTime)
     m_PendingHitShake = HitStrength::None;
 }
 
-void CameraManager::SetHitShakeSettings(const CameraShakeSettings& settings)
+void CameraManager::SetGameplayCameraSettings(const GameplayCameraSettings& settings)
 {
-    m_HitShakeSettings = settings;
+    m_GameplayCameraSettings = settings;
     ClearHitShake();
 }
 
@@ -235,19 +235,20 @@ void CameraManager::ClearHitShake()
 
 const CameraShakeSettings::Profile& CameraManager::GetHitShakeProfile(HitStrength strength) const
 {
-    return (strength == HitStrength::Heavy) ? m_HitShakeSettings.Heavy : m_HitShakeSettings.Medium;
+    return (strength == HitStrength::Heavy) ? m_GameplayCameraSettings.HitShake.Heavy : m_GameplayCameraSettings.HitShake.Medium;
 }
 
 // ゲームプレイ用カメラからプレイヤーの Capsule 軸（両端と中央）への視線を作り、有効な物体の不透明度を更新する。
 // ゲームプレイ用カメラでない間や Photo Mode 中は視線を作らず、物体を元へ戻す。
-void CameraManager::UpdateOcclusion(float opacity, float fadeRatePerSecond, float restoreRatePerSecond, float deltaTime)
+void CameraManager::UpdateOcclusion(float deltaTime)
 {
     if (!m_Objects) return;
 
+    const CameraOcclusionSettings& settings = m_GameplayCameraSettings.Occlusion;
     std::array<Segment, 3> rays{};
     std::span<const Segment> segments;
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    if (IsGameplayCameraActive() && !IsPhotoModeActive() && player && player->IsActive() &&
+    if (settings.IsEnabled && IsGameplayCameraActive() && !IsPhotoModeActive() && player && player->IsActive() &&
         m_Objects->FindObject(player->GetId()) == player.get())
     {
         for (const Collider& collider : player->GetColliders())
@@ -273,12 +274,17 @@ void CameraManager::UpdateOcclusion(float opacity, float fadeRatePerSecond, floa
         {
             continue;
         }
+        if (!settings.IsEnabled)
+        {
+            camera->ResetFade();
+            continue;
+        }
         bool isOccluding = false;
         if (object->IsActive() && object.get() != player.get() && camera->GetSettings().IsOcclusionFadeEnabled)
         {
             isOccluding = CollisionSystem::IsCameraOccluding(*object, segments);
         }
-        camera->UpdateFade(isOccluding, opacity, fadeRatePerSecond, restoreRatePerSecond, deltaTime);
+        camera->UpdateFade(isOccluding, settings.Opacity, settings.FadeRatePerSecond, settings.RestoreRatePerSecond, deltaTime);
     }
 }
 

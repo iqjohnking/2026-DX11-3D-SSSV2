@@ -1,0 +1,20 @@
+{
+    "formatVersion": 1,
+    "occlusion": {
+        "opacity": 0.25,
+        "fadeRatePerSecond": 12.0,
+        "restoreRatePerSecond": 6.0
+    },
+    "hitShake": {
+        "medium": {
+            "amplitudeDegrees": 0.36,
+            "durationSeconds": 0.14,
+            "cycles": 2.0
+        },
+        "heavy": {
+            "amplitudeDegrees": 0.72,
+            "durationSeconds": 0.21,
+            "cycles": 2.0
+        }
+    }
+}

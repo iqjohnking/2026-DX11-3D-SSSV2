@@ -1,9 +1,12 @@
 ﻿#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
+#include <vector>
 
 #include "Audio/SoundManager.h"
+#include "Graphics/Animation/Skeleton.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 #include "Object/Character/GroundAttackWarning.h"
@@ -11,16 +14,84 @@
 
 using namespace DirectX::SimpleMath;
 
+namespace
+{
+    constexpr const char* kElectricArcEffect = "RobotElectricArc";
+    constexpr const char* kElectricChargeEffect = "RobotElectricCharge";
+    // 電極の露出部。FBX のスキニング前の座標で指定する。
+    constexpr float kElectrodeRootX = 19.0f;
+    constexpr float kElectrodeTipX = 53.937f;
+    constexpr float kElectrodeCenterZ = -85.0394f;
+    constexpr float kElectrodeRadius = 2.95f;
+}
+
 // ===== 初期化 =====
 EnemyRobotMelee::EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)
     : EnemyRobotBase(objects, collision, particles, true), m_AIController(*this, GetActionController(), std::move(target)),
-      m_DischargeParticles(std::move(particles))
+      m_DischargeParticles(particles),
+      m_LeftElectricArcs{
+          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
+          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles)},
+      m_RightElectricArcs{
+          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
+          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles)},
+      m_LeftChargeArc(particles), m_RightChargeArc(std::move(particles))
 {
     Collider attack;
     attack.kind = ColliderKind::Attack;
     attack.type = ColliderType::Sphere;
     attack.IsEnabled = false;
     m_ElectricAttackColliderId = AddCollider(std::move(attack)).GetId();
+}
+
+EnemyRobotMelee::~EnemyRobotMelee()
+{
+    ReleaseChargeSound();
+}
+
+bool EnemyRobotMelee::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+{
+    if (!EnemyRobotBase::PreloadResources(true, cancelled, error)) return false;
+    if (!ParticleEffectPresets::Preload(kElectricArcEffect, cancelled, error)) return false;
+    if (!ParticleEffectPresets::Preload(kElectricChargeEffect, cancelled, error)) return false;
+    return ParticleEffectPresets::Preload("RobotElectricDischarge", cancelled, error);
+}
+
+bool EnemyRobotMelee::Initialize(std::string& error)
+{
+    if (!EnemyRobotBase::Initialize(error)) return false;
+
+    UpdateElectricArcs();
+    for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+    {
+        m_LeftElectricArcs[i].SetEmissionEnabled(true);
+        m_RightElectricArcs[i].SetEmissionEnabled(true);
+    }
+    return true;
+}
+
+bool EnemyRobotMelee::InitializeModelEffects(const Skeleton& skeleton, std::string& error)
+{
+    const int leftArmBoneIndex = skeleton.FindBoneIndex("left_arm");
+    const int rightArmBoneIndex = skeleton.FindBoneIndex("right_arm");
+    if (leftArmBoneIndex < 0 || rightArmBoneIndex < 0)
+    {
+        error = "Robot electric rods require left_arm and right_arm bones.";
+        return false;
+    }
+    m_LeftArmBoneIndex = static_cast<std::size_t>(leftArmBoneIndex);
+    m_RightArmBoneIndex = static_cast<std::size_t>(rightArmBoneIndex);
+
+    ParticleEffectData electricArc;
+    if (!ParticleEffectPresets::Load(kElectricArcEffect, electricArc, error)) return false;
+    for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+    {
+        if (!m_LeftElectricArcs[i].Initialize(electricArc, error) || !m_RightElectricArcs[i].Initialize(electricArc, error)) return false;
+    }
+    ParticleEffectData chargeArc;
+    if (!ParticleEffectPresets::Load(kElectricChargeEffect, chargeArc, error)) return false;
+    if (!m_LeftChargeArc.Initialize(chargeArc, error) || !m_RightChargeArc.Initialize(chargeArc, error)) return false;
+    return true;
 }
 
 bool EnemyRobotMelee::InitializeVariant(EnemyRobotData& outData, std::string& error)
@@ -43,9 +114,29 @@ bool EnemyRobotMelee::InitializeGroundWarning(std::weak_ptr<ObjectBase> owner, s
 void EnemyRobotMelee::SetActive(bool isActive)
 {
     EnemyRobotBase::SetActive(isActive);
+    const bool canEmit = isActive && IsAlive();
+    if (canEmit && m_LeftElectricArcs.front().IsInitialized())
+    {
+        UpdateElectricArcs();
+    }
+    for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+    {
+        m_LeftElectricArcs[i].SetEmissionEnabled(canEmit);
+        m_RightElectricArcs[i].SetEmissionEnabled(canEmit);
+        if (!isActive)
+        {
+            m_LeftElectricArcs[i].ClearParticles();
+            m_RightElectricArcs[i].ClearParticles();
+        }
+    }
     if (!isActive)
     {
         GetActionController().CancelElectricAttack();
+        m_ElectricAttackRemainingSeconds = 0.0f;
+        if (Collider* attack = FindCollider(m_ElectricAttackColliderId))
+        {
+            attack->IsEnabled = false;
+        }
         m_DischargeParticles.ClearParticles();
     }
 }
@@ -62,6 +153,10 @@ void EnemyRobotMelee::Update(float deltaTime)
         }
     }
     EnemyRobotBase::Update(deltaTime);
+    if (std::isfinite(deltaTime) && deltaTime >= 0.0f && !IsDestroyRequested() && IsAlive())
+    {
+        UpdateElectricArcs();
+    }
 
     const std::optional<float> chargeProgress = GetActionController().GetElectricChargeProgress();
     if (m_GroundWarning && chargeProgress.has_value())
@@ -71,19 +166,90 @@ void EnemyRobotMelee::Update(float deltaTime)
     }
 }
 
+void EnemyRobotMelee::UpdateElectricArcs()
+{
+    const std::vector<Matrix>& bones = GetAnimationController().GetBoneMatrices();
+    const Matrix world = GetModelWorld();
+    const Matrix leftArmWorld = bones[m_LeftArmBoneIndex] * world;
+    const Matrix rightArmWorld = bones[m_RightArmBoneIndex] * world;
+    // 画像の横軸を電極に沿わせる。粒子の大きさに FBX の単位変換は掛けない。
+    Matrix leftFrame = Matrix::CreateWorld(Vector3::Zero, leftArmWorld.Up(), -leftArmWorld.Backward());
+    Matrix rightFrame = Matrix::CreateWorld(Vector3::Zero, -rightArmWorld.Up(), -rightArmWorld.Backward());
+    // 区間ごとに上下と前後へ一つずつ置き、隣り合う区間では反対側に置く。
+    for (std::size_t i = 0; i < kElectricArcSectionsPerRod; ++i)
+    {
+        const float fraction = (static_cast<float>(i) + 0.5f) / static_cast<float>(kElectricArcSectionsPerRod);
+        const float x = std::lerp(kElectrodeRootX, kElectrodeTipX, fraction);
+        const float radiusOffset = (i % 2 == 0) ? -kElectrodeRadius : kElectrodeRadius;
+        const float z = kElectrodeCenterZ + radiusOffset;
+        leftFrame.Translation(Vector3::Transform(Vector3(-x, 0.0f, z), leftArmWorld));
+        rightFrame.Translation(Vector3::Transform(Vector3(x, 0.0f, z), rightArmWorld));
+        m_LeftElectricArcs[i].SetAttachmentTransform(leftFrame);
+        m_RightElectricArcs[i].SetAttachmentTransform(rightFrame);
+
+        const std::size_t sideArcIndex = i + kElectricArcSectionsPerRod;
+        leftFrame.Translation(Vector3::Transform(Vector3(-x, radiusOffset, kElectrodeCenterZ), leftArmWorld));
+        rightFrame.Translation(Vector3::Transform(Vector3(x, radiusOffset, kElectrodeCenterZ), rightArmWorld));
+        m_LeftElectricArcs[sideArcIndex].SetAttachmentTransform(leftFrame);
+        m_RightElectricArcs[sideArcIndex].SetAttachmentTransform(rightFrame);
+    }
+    // 充電時の大きな火花は電極の中央から発生させる。
+    const float centerX = (kElectrodeRootX + kElectrodeTipX) * 0.5f;
+    const float topZ = kElectrodeCenterZ - kElectrodeRadius;
+    leftFrame.Translation(Vector3::Transform(Vector3(-centerX, 0.0f, topZ), leftArmWorld));
+    rightFrame.Translation(Vector3::Transform(Vector3(centerX, 0.0f, topZ), rightArmWorld));
+    m_LeftChargeArc.SetAttachmentTransform(leftFrame);
+    m_RightChargeArc.SetAttachmentTransform(rightFrame);
+}
+
+void EnemyRobotMelee::SetElectricChargeArcsEnabled(bool isEnabled)
+{
+    m_LeftChargeArc.SetEmissionEnabled(isEnabled);
+    m_RightChargeArc.SetEmissionEnabled(isEnabled);
+    if (!isEnabled)
+    {
+        m_LeftChargeArc.ClearParticles();
+        m_RightChargeArc.ClearParticles();
+    }
+}
+
+void EnemyRobotMelee::OnDeath()
+{
+    for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+    {
+        m_LeftElectricArcs[i].Stop();
+        m_RightElectricArcs[i].Stop();
+    }
+    EnemyRobotBase::OnDeath();
+}
+
 void EnemyRobotMelee::OnElectricChargeStarted()
 {
     SetElectricChargeArcsEnabled(true);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        m_IsChargeSoundActive = sounds->Play("RobotElectricCharge");
+        if (sounds->Play("RobotElectricCharge"))
+        {
+            m_IsChargeSoundActive = true;
+            ++s_ActiveChargeSoundCount;
+        }
     }
+}
+
+// 充電音は全機で一つの Voice を共有する。true なら蓄力中の機体がいなくなった。
+bool EnemyRobotMelee::ReleaseChargeSound()
+{
+    if (!m_IsChargeSoundActive) return false;
+
+    m_IsChargeSoundActive = false;
+    --s_ActiveChargeSoundCount;
+    return s_ActiveChargeSoundCount == 0;
 }
 
 void EnemyRobotMelee::OnElectricDischarge()
 {
     // 蓄力を完走したので、充電音は最後まで鳴らす。
-    m_IsChargeSoundActive = false;
+    ReleaseChargeSound();
     SetElectricChargeArcsEnabled(false);
     if (m_GroundWarning)
     {
@@ -109,9 +275,8 @@ void EnemyRobotMelee::OnElectricDischarge()
 void EnemyRobotMelee::OnElectricAttackEnded()
 {
     // 蓄力の途中で被弾・死亡・無効化された場合だけ、充電音を止める。
-    if (m_IsChargeSoundActive)
+    if (ReleaseChargeSound())
     {
-        m_IsChargeSoundActive = false;
         if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
         {
             sounds->Stop("RobotElectricCharge");
@@ -122,11 +287,7 @@ void EnemyRobotMelee::OnElectricAttackEnded()
     {
         m_GroundWarning->Hide();
     }
-    m_ElectricAttackRemainingSeconds = 0.0f;
-    if (Collider* attack = FindCollider(m_ElectricAttackColliderId))
-    {
-        attack->IsEnabled = false;
-    }
+    // 放電の判定は被弾で打ち切らず、Update の残り時間で閉じる。
 }
 
 void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
