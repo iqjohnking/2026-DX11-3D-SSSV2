@@ -342,6 +342,8 @@ private:
     bool m_IsDoubleJumpRequested = false;
     // 空中攻撃の跳ね上がりは、開始後最初の移動更新で一度だけ与える。
     bool m_IsAirAttackHopRequested = false;
+    // 接地するまで空中攻撃の跳ね上がりを減らす。
+    float m_AirAttackHopScale = 1.0f;
     // 押し続けの規則（holdSeconds）ごとの押下秒数。添字は現在の規則の一覧と同じ。一覧が変わったら数え直す。
     std::vector<float> m_TransitionHoldSeconds;
     const std::vector<LucianTransitionRule>* m_TransitionHoldRules = nullptr;

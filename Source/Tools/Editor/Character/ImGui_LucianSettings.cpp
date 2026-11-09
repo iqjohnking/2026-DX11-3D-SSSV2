@@ -165,6 +165,7 @@ namespace
         bool IsDirectionDotUsed = false;
         bool IsTurnSecondsUsed = false;
         bool IsJumpVelocityUsed = false;
+        bool IsHopDecayUsed = false;
         bool IsAttack = false;
         // 地上攻撃の揮刀は、段階の前進距離と前進窓で進む。
         bool IsGroundSwing = false;
@@ -194,6 +195,7 @@ namespace
         usage.IsDirectionDotUsed = &actionSettings == &actionSettingsSet.RunTurn180;
         usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack});
         usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack});
+        usage.IsHopDecayUsed = &actionSettings == &actionSettingsSet.AirAttack;
         usage.IsAttack = IsAttackActionSettings(actionSettingsSet, actionSettings);
         usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack});
         usage.IsAirHeavy = &actionSettings == &actionSettingsSet.AirHeavyAttack;
@@ -656,6 +658,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= NumberIf(usage.IsDirectionDotUsed, "Direction Dot", actionSettings.DirectionDot);
         isChanged |= NumberIf(usage.IsTurnSecondsUsed, "Turn Seconds", actionSettings.TurnSeconds);
         isChanged |= NumberIf(usage.IsJumpVelocityUsed, "Jump Velocity", actionSettings.JumpVelocity);
+        isChanged |= NumberIf(usage.IsHopDecayUsed, "Hop Decay", actionSettings.HopDecay);
     }
     if (ImGui::CollapsingHeader("Attack and hitbox"))
     {

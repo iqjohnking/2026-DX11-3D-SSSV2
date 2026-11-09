@@ -295,7 +295,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         }
     }
     m_LockArmLengthOffset += (desiredLengthOffset - m_LockArmLengthOffset) * Blend(framing.ArmLengthSpeed, deltaTime);
-    if (!isLocked && std::abs(m_LockArmLengthOffset) < 1.0e-4f)
+    constexpr float kLockArmOffsetNearZero = 1.0e-4f;
+    if (!isLocked && std::abs(m_LockArmLengthOffset) < kLockArmOffsetNearZero)
     {
         m_LockArmLengthOffset = 0.0f;
     }
@@ -360,7 +361,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
             // 入力で動く注視方向を追いかけず、ロックオンによる差だけを減らす。
             // マウス操作中も解除が終わり、通常のカメラ操作へ戻れる。
             m_LockLookOffset *= 1.0f - Blend(framing.UnlockLookSpeed, deltaTime);
-            if (std::abs(m_LockLookOffset.x) < 1.0e-4f && std::abs(m_LockLookOffset.y) < 1.0e-4f)
+            constexpr float kLockLookOffsetNearZero = 1.0e-4f;
+            if (std::abs(m_LockLookOffset.x) < kLockLookOffsetNearZero && std::abs(m_LockLookOffset.y) < kLockLookOffsetNearZero)
             {
                 m_LockLookOffset = Vector2::Zero;
                 m_IsLockLookTransition = false;

@@ -81,6 +81,16 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "RobotExplosion": {
+            "files": [
+                "assets/sound/robot_get_hit_heavy_03.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "robot_get_hit_01": {
             "files": [
                 "assets/sound/robot_get_hit_01.wav"

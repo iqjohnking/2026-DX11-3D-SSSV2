@@ -144,6 +144,7 @@
         "directionDot": -0.5,
         "turnSeconds": 0.12,
         "jumpVelocity": 0.0,
+        "hopDecay": 1.0,
         "events": [],
         "chargeLevels": [],
         "transitions": []
@@ -621,7 +622,8 @@
                     "target": "SpinAttack",
                     "startActionRatio": 0.7000003,
                     "endActionRatio": 1.0,
-                    "grounded": true
+                    "grounded": true,
+                    "holdSeconds": 0.25
                 }
             ]
         },
@@ -850,6 +852,7 @@
         },
         "AirAttack": {
             "jumpVelocity": 5.0,
+            "hopDecay": 0.5,
             "attack": {
                 "strength": "Light"
             },
@@ -888,14 +891,14 @@
                     "atPhaseSeconds": 0.0
                 }
             ],
-            "maxSpeed": 3.0,
+            "maxSpeed": 5.0,
             "turnDegreesPerSecond": 360.0,
             "phases": [
                 {
                     "name": "Main",
                     "animation": "AirFloat",
                     "end": "Input",
-                    "fallSpeed": 2.0
+                    "fallSpeed": 1.8
                 }
             ],
             "transitions": [

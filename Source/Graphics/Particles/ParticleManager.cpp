@@ -220,7 +220,19 @@ void ParticleManager::Update(float deltaTime)
     for (std::size_t i = 0; i < m_Particles.size();)
     {
         Particle& particle = m_Particles[i];
-        particle.Age += safeDeltaTime;
+        float particleDeltaTime = safeDeltaTime;
+        if (particle.SpawnDelay > 0.0f)
+        {
+            const float elapsed = std::min(particle.SpawnDelay, particleDeltaTime);
+            particle.SpawnDelay -= elapsed;
+            particleDeltaTime -= elapsed;
+            if (particle.SpawnDelay > 0.0f)
+            {
+                ++i;
+                continue;
+            }
+        }
+        particle.Age += particleDeltaTime;
         if (particle.Age >= particle.LifeTime)
         {
             if (m_Emitters.at(particle.Emitter).AliveCount > 0)
@@ -233,9 +245,9 @@ void ParticleManager::Update(float deltaTime)
         }
 
         const ParticleEmitterSettings& settings = m_Emitters.at(particle.Emitter).Settings;
-        particle.Velocity.y -= settings.Gravity * safeDeltaTime;
-        particle.Position += particle.Velocity * safeDeltaTime;
-        particle.Rotation += particle.RotationSpeed * safeDeltaTime;
+        particle.Velocity.y -= settings.Gravity * particleDeltaTime;
+        particle.Position += particle.Velocity * particleDeltaTime;
+        particle.Rotation += particle.RotationSpeed * particleDeltaTime;
         ++i;
     }
     std::erase_if(m_Emitters,
@@ -268,6 +280,8 @@ void ParticleManager::Draw()
     renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
     for (const Particle& particle : m_Particles)
     {
+        if (particle.SpawnDelay > 0.0f) continue;
+
         const ParticleManager::Emitter& emitter = m_Emitters.at(particle.Emitter);
         const ParticleEmitterSettings& settings = emitter.Settings;
         renderer->SetBlendMode(settings.IsAdditive ? Renderer::BlendMode::IsAdditive : Renderer::BlendMode::Alpha);
@@ -299,7 +313,17 @@ void ParticleManager::Draw()
         transform.SetScale({scale, scale, scale});
         transform.SetRotation({0.0f, 0.0f, particle.Rotation});
         // 設定色の補間は従来どおり行い、描画時に RGB だけをリニアへ変換する。
-        const Color color = Color::Lerp(particle.StartColor, particle.EndColor, progress);
+        Color color = Color::Lerp(particle.StartColor, particle.EndColor, progress);
+        float alphaProgress = 0.0f;
+        if (settings.FadeOutStart < 1.0f && progress > settings.FadeOutStart)
+        {
+            alphaProgress = (progress - settings.FadeOutStart) / (1.0f - settings.FadeOutStart);
+        }
+        color.w = particle.StartColor.w + (particle.EndColor.w - particle.StartColor.w) * alphaProgress;
+        if (settings.FadeInEnd > 0.0f && progress < settings.FadeInEnd)
+        {
+            color.w *= progress / settings.FadeInEnd;
+        }
         m_Billboard->SetColor(ColorSpace::SrgbToLinear(color));
         m_Billboard->Draw();
     }
@@ -372,7 +396,11 @@ void ParticleManager::SpawnParticle(EmitterId emitterId)
 
     const ParticleEmitterSettings& settings = emitter.Settings;
     Particle particle;
-    particle.Position = emitter.Position;
+    const float angle = RandomFloat(0.0f, DirectX::XM_2PI);
+    const float radius = RandomFloat(settings.SpawnRadiusMin, settings.SpawnRadiusMax);
+    particle.Position = emitter.Position + Vector3(std::cos(angle) * radius,
+        RandomFloat(settings.SpawnHeightMin, settings.SpawnHeightMax), std::sin(angle) * radius);
+    particle.SpawnDelay = RandomFloat(settings.SpawnDelayMin, settings.SpawnDelayMax);
     particle.Velocity = GenerateVelocity(settings);
     particle.LifeTime = std::max(RandomFloat(settings.LifeTimeMin, settings.LifeTimeMax), kEpsilon);
     particle.StartScale = RandomFloat(settings.StartScaleMin, settings.StartScaleMax);

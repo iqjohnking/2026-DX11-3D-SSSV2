@@ -856,7 +856,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
     CharacterBase* character = dynamic_cast<CharacterBase*>(&other);
     if (!character || !character->IsAlive() || !IsEnemyOf(*character)) return;
 
-    // Phaseの切替で素材を再開しても、同じActionの中では同じ相手に一度だけ命中させる。
+    // Actionが変わったら命中記録を消す。地上の回転攻撃は一周ごとにも消す。
     const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
     if (m_MeleeActionInstanceId != actionId)
     {

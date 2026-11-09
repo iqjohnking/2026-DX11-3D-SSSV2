@@ -146,7 +146,7 @@ private:
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
     ColliderId m_SwordColliderId = 0;
-    // 正式なActionごとに、命中したオブジェクト Id を一度だけ記録する。
+    // 命中したオブジェクト Id を記録し、同じ攻撃での連続命中を防ぐ。
     std::uint64_t m_MeleeActionInstanceId = 0;
     std::vector<std::uint64_t> m_MeleeHitObjectIds;
     // Actionの調整値（再生方法・イベントを含む）と、素材・表示の定義を別々に所有する。

@@ -16,13 +16,13 @@ class Shader;
 class CollisionSystem;
 class ObjectManager;
 
-// 同じロボットモデルを使う敵の抽象基底。資源・行動・アニメーション・判定・描画を協調する。
+// ロボット型の敵の抽象基底。資源・行動・アニメーション・判定・描画を協調する。
 // 行動の選び方（AI）と射撃時の処理は派生クラスが決める。
 class EnemyRobotBase : public EnemyBase
 {
 public:
     // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
-    static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
+    static bool PreloadResources(bool isMelee, const std::atomic_bool& cancelled, std::string& error);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     using ActionState = EnemyRobotActionState;
@@ -45,7 +45,7 @@ public:
 
 protected:
     // 最大体力は Initialize で設定ファイルから設定する。
-    EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles);
+    EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles, bool isMelee);
     // 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
     virtual bool InitializeVariant(EnemyRobotData& outData, std::string& error) = 0;
     // 行動層の Update より先に毎フレーム呼ぶ。次の行動を選んで行動層へ要求する。
@@ -63,6 +63,7 @@ private:
     void FinishDeath();
     DirectX::SimpleMath::Matrix GetModelWorld() const;
     CameraInteractionState m_CameraInteraction;
+    const char* m_ModelPath;
     ObjectManager& m_Objects;
     CollisionSystem& m_Collision;
     // Animator が借用する骨格を、再生状態より長く保持する。

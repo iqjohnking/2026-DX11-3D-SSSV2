@@ -13,6 +13,7 @@ struct Particle
     DirectX::SimpleMath::Vector3 Position = DirectX::SimpleMath::Vector3::Zero;
     DirectX::SimpleMath::Vector3 Velocity = DirectX::SimpleMath::Vector3::Zero;
     float Age = 0.0f;
+    float SpawnDelay = 0.0f;
     float LifeTime = 1.0f;
     float StartScale = 1.0f;
     float EndScale = 1.0f;

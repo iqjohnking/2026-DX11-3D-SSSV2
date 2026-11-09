@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "Audio/SoundManager.h"
+
 #include "Collision/CollisionSystem.h"
 
 #include "Graphics/Device/Renderer.h"
@@ -28,12 +30,13 @@ namespace
 {
     // 転存 FBX は高さ約 239。
     constexpr float kModelScale = 0.0067f;
-    constexpr const char* kModelPath = "assets/model/samgrady_mech_low_poly/converted/idle_.fbx";
+    constexpr const char* kRangedModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx";
+    constexpr const char* kMeleeModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee.fbx";
 }
 
 // ===== 初期化と外部からの編集 =====
-EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles)
-    : EnemyBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_DeathParticles(std::move(particles))
+EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles, bool isMelee)
+    : EnemyBase(1), m_ModelPath(isMelee ? kMeleeModelPath : kRangedModelPath), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_DeathParticles(std::move(particles))
 {
     Collider body;
     body.type = ColliderType::Cylinder;
@@ -69,13 +72,13 @@ bool EnemyRobotBase::Initialize(std::string& error)
         error = "ResourceManager is unavailable.";
         return false;
     }
-    m_Model = resources->LoadSkinnedModel(kModelPath, error);
+    m_Model = resources->LoadSkinnedModel(m_ModelPath, error);
     if (!m_Model) return false;
 
     m_Shader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true);
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
 
-    if (!m_Animation.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, error)) return false;
+    if (!m_Animation.Initialize(m_ModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, error)) return false;
 
     ParticleEffectData explosion;
     if (!ParticleEffectPresets::Load("RobotExplosion", explosion, error) ||
@@ -214,6 +217,10 @@ void EnemyRobotBase::FinishDeath()
     // 本体を消した後も、発射済みの粒子は Manager 側で寿命まで残る。
     const float height = m_Body.Height * std::abs(GetTransform().GetScale().y);
     m_DeathParticles.EmitAt(GetTransform().GetPosition() + Vector3(0.0f, height * 0.5f, 0.0f));
+    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+    {
+        sounds->Play("RobotExplosion");
+    }
     m_Objects.Remove(*this);
 }
 
@@ -224,7 +231,7 @@ Matrix EnemyRobotBase::GetModelWorld() const
         GetHitModelWorld();
 }
 
-bool EnemyRobotBase::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& cancelled, std::string& error)
 {
     if (cancelled.load()) return false;
 
@@ -237,7 +244,8 @@ bool EnemyRobotBase::PreloadResources(const std::atomic_bool& cancelled, std::st
         error = "ResourceManager is unavailable.";
         return false;
     }
-    if (!resources->LoadSkinnedModel(kModelPath, error) || cancelled.load() ||
+    const char* modelPath = isMelee ? kMeleeModelPath : kRangedModelPath;
+    if (!resources->LoadSkinnedModel(modelPath, error) || cancelled.load() ||
         !resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
     for (EnemyRobotAnimationState state : {EnemyRobotAnimationState::Idle, EnemyRobotAnimationState::Walk,
         EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
@@ -251,7 +259,8 @@ bool EnemyRobotBase::PreloadResources(const std::atomic_bool& cancelled, std::st
             error = "Robot animation definition is missing.";
             return false;
         }
-        if (!resources->LoadAnimationClip(kModelPath, std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile, error)) return false;
+        const std::string animationPath = std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile;
+        if (!resources->LoadAnimationClip(modelPath, animationPath, error)) return false;
     }
     return ParticleEffectPresets::Preload("RobotExplosion", cancelled, error);
 }

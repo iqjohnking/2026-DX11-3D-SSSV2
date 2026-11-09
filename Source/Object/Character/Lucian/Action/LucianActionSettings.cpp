@@ -193,7 +193,8 @@ bool LucianActionSettingsSet::IsValid() const
             !MathUtil::IsNonNegative(actionSettings.AccelerationSeconds) || !MathUtil::IsNonNegative(actionSettings.DecelerationSeconds) ||
             !MathUtil::IsNonNegative(actionSettings.TimeoutSeconds) || !MathUtil::IsNonNegative(actionSettings.DirectionMemorySeconds) ||
             !std::isfinite(actionSettings.DirectionDot) || actionSettings.DirectionDot < -1.0f || actionSettings.DirectionDot > 1.0f ||
-            !MathUtil::IsNonNegative(actionSettings.TurnSeconds) || !MathUtil::IsNonNegative(actionSettings.JumpVelocity)) return false;
+            !MathUtil::IsNonNegative(actionSettings.TurnSeconds) || !MathUtil::IsNonNegative(actionSettings.JumpVelocity) ||
+            !MathUtil::IsNonNegative(actionSettings.HopDecay) || actionSettings.HopDecay > 1.0f) return false;
         // 今あるActionだけを表現する。未実装のPhase構成を読み込んで無視しない。
         if (&actionSettings == &AttackA || &actionSettings == &AttackB)
         {

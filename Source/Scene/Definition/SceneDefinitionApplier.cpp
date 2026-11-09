@@ -405,7 +405,8 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
 bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition, const std::atomic_bool& cancelled, std::string& error)
 {
     bool isPlayerLoaded = false;
-    bool isRobotLoaded = false;
+    bool isMeleeRobotLoaded = false;
+    bool isRangedRobotLoaded = false;
     for (const SceneObjectDefinition& object : definition.Objects)
     {
         if (cancelled.load()) return false;
@@ -416,11 +417,15 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
 
             isPlayerLoaded = true;
         }
-        if ((object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged) && !isRobotLoaded)
+        if (object.Type == SceneObjectType::EnemyRobot && !isMeleeRobotLoaded)
         {
-            if (!EnemyRobotBase::PreloadResources(cancelled, error)) return false;
-
-            isRobotLoaded = true;
+            if (!EnemyRobotBase::PreloadResources(true, cancelled, error)) return false;
+            isMeleeRobotLoaded = true;
+        }
+        if (object.Type == SceneObjectType::EnemyRobotRanged && !isRangedRobotLoaded)
+        {
+            if (!EnemyRobotBase::PreloadResources(false, cancelled, error)) return false;
+            isRangedRobotLoaded = true;
         }
     }
     error.clear();

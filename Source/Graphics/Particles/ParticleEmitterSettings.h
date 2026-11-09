@@ -27,6 +27,14 @@ struct ParticleEmitterSettings
     float EndScaleMax = 1.0f;
     DirectX::SimpleMath::Color StartColor = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 1.0f);
     DirectX::SimpleMath::Color EndColor = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 0.0f);
+    float SpawnRadiusMin = 0.0f;
+    float SpawnRadiusMax = 0.0f;
+    float SpawnHeightMin = 0.0f;
+    float SpawnHeightMax = 0.0f;
+    float SpawnDelayMin = 0.0f;
+    float SpawnDelayMax = 0.0f;
+    float FadeInEnd = 0.0f;
+    float FadeOutStart = 0.0f;
     float Gravity = 0.0f;
     float RotationMin = 0.0f;
     float RotationMax = 0.0f;

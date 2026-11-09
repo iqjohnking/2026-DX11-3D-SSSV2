@@ -1,5 +1,6 @@
 ﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
 
+#include <cmath>
 #include <optional>
 
 #include "Object/Character/Lucian/LucianCharacter.h"
@@ -31,10 +32,20 @@ void LucianActionController::ApplyAirAttackMovement(const StageCollisionData& st
     velocity.y = 0.0f;
     // 跳ね上がりは上下速度を一度だけ置き換える。ジャンプではないため、ジャンプ回数とジャンプ表示には影響しない。
     std::optional<float> verticalVelocity;
-    const float hopVelocity = m_Character.m_ActionSettings.AirAttack.JumpVelocity;
-    if (m_IsAirAttackHopRequested && hopVelocity > 0.0f)
+    if (m_IsAirAttackHopRequested)
     {
-        verticalVelocity = hopVelocity;
+        constexpr float kHopVelocityNearZero = 0.001f;
+        const LucianActionSettings& settings = m_Character.m_ActionSettings.AirAttack;
+        const float hopVelocity = settings.JumpVelocity * m_AirAttackHopScale;
+        if (std::abs(hopVelocity) <= kHopVelocityNearZero)
+        {
+            m_AirAttackHopScale = 0.0f;
+        }
+        else
+        {
+            verticalVelocity = hopVelocity;
+            m_AirAttackHopScale *= settings.HopDecay;
+        }
     }
     m_IsAirAttackHopRequested = false;
     movement.Update(m_Character.GetTransform(), stageCollision, velocity, false, deltaTime, std::nullopt, true, false, verticalVelocity);

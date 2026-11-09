@@ -12,7 +12,7 @@ using namespace DirectX::SimpleMath;
 
 // ===== 初期化 =====
 EnemyRobotRanged::EnemyRobotRanged(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles, BulletManager& bullets)
-    : EnemyRobotBase(objects, collision, std::move(particles)), m_Bullets(bullets),
+    : EnemyRobotBase(objects, collision, std::move(particles), false), m_Bullets(bullets),
     m_AIController(*this, GetActionController(), m_Shooting, m_Pattern, std::move(target))
 {
 }

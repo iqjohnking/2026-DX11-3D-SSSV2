@@ -294,7 +294,7 @@ namespace
             "accelerationSeconds", "decelerationSeconds",
             "timeoutSeconds", "directionMemorySeconds",
             "directionDot", "turnSeconds",
-            "jumpVelocity", "events", "transitions", "chargeLevels"}, isAllRequired, context);
+            "jumpVelocity", "hopDecay", "events", "transitions", "chargeLevels"}, isAllRequired, context);
         JsonData::Read(object, "attackHitboxRadius", actionSettings.AttackHitboxRadius, context);
         if (object.contains("attack"))
         {
@@ -313,6 +313,7 @@ namespace
         JsonData::Read(object, "directionDot", actionSettings.DirectionDot, context);
         JsonData::Read(object, "turnSeconds", actionSettings.TurnSeconds, context);
         JsonData::Read(object, "jumpVelocity", actionSettings.JumpVelocity, context);
+        JsonData::Read(object, "hopDecay", actionSettings.HopDecay, context);
         ReadActionEvents(object, actionSettings, context);
         ReadTransitions(object, "transitions", actionSettings.Transitions, context);
         ReadChargeLevels(object, actionSettings, context);
@@ -847,6 +848,7 @@ namespace
         result["directionDot"] = JsonData::Number(value.DirectionDot);
         result["turnSeconds"] = JsonData::Number(value.TurnSeconds);
         result["jumpVelocity"] = JsonData::Number(value.JumpVelocity);
+        result["hopDecay"] = JsonData::Number(value.HopDecay);
         result["attack"] = WriteAttack(value.Attack);
         result["events"] = OrderedJson::array();
         for (const LucianActionEventDefinition& event : value.Events)

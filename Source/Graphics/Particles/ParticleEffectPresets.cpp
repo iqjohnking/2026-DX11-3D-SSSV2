@@ -51,6 +51,22 @@ namespace
             JsonData::Fail(context + ".frameCount", "must be 1 to " + std::to_string(availableFrames) +
                 " (atlas frames after atlasFrameStart).");
         }
+        if (settings.SpawnRadiusMin < 0.0f || settings.SpawnRadiusMax < settings.SpawnRadiusMin)
+        {
+                JsonData::Fail(context + ".spawnRadius", "must satisfy 0 <= spawnRadiusMin <= spawnRadiusMax.");
+        }
+        if (settings.SpawnHeightMax < settings.SpawnHeightMin)
+        {
+                JsonData::Fail(context + ".spawnHeight", "spawnHeightMax must not be less than spawnHeightMin.");
+        }
+        if (settings.SpawnDelayMin < 0.0f || settings.SpawnDelayMax < settings.SpawnDelayMin)
+        {
+                JsonData::Fail(context + ".spawnDelay", "must satisfy 0 <= spawnDelayMin <= spawnDelayMax.");
+        }
+        if (settings.FadeInEnd < 0.0f || settings.FadeOutStart < settings.FadeInEnd || settings.FadeOutStart > 1.0f)
+        {
+                JsonData::Fail(context + ".fade", "must satisfy 0 <= fadeInEnd <= fadeOutStart <= 1.");
+        }
         if (settings.SpawnInterval < 0.0f)
         {
             JsonData::Fail(context + ".spawnInterval", "must not be negative.");
@@ -73,7 +89,8 @@ namespace
             "endScaleMax", "startColor", "endColor", "gravity", "rotationMin", "rotationMax", "rotationSpeedMin",
             "rotationSpeedMax", "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount",
             "randomAtlasFrame", "frameOffsetMin", "frameOffsetMax", "textureSequence", "additive", "spawnInterval",
-            "spawnCountMin", "spawnCountMax", "maxParticles"}, isAllRequired, context);
+            "spawnCountMin", "spawnCountMax", "maxParticles", "spawnRadiusMin", "spawnRadiusMax",
+            "spawnHeightMin", "spawnHeightMax", "spawnDelayMin", "spawnDelayMax", "fadeInEnd", "fadeOutStart"}, isAllRequired, context);
         if (object.contains("textures"))
         {
             const Json& textures = object.at("textures");
@@ -116,6 +133,14 @@ namespace
         JsonData::Read(object, "endScaleMax", settings.EndScaleMax, context);
         JsonData::Read(object, "startColor", settings.StartColor, context);
         JsonData::Read(object, "endColor", settings.EndColor, context);
+        JsonData::Read(object, "spawnRadiusMin", settings.SpawnRadiusMin, context);
+        JsonData::Read(object, "spawnRadiusMax", settings.SpawnRadiusMax, context);
+        JsonData::Read(object, "spawnHeightMin", settings.SpawnHeightMin, context);
+        JsonData::Read(object, "spawnHeightMax", settings.SpawnHeightMax, context);
+        JsonData::Read(object, "spawnDelayMin", settings.SpawnDelayMin, context);
+        JsonData::Read(object, "spawnDelayMax", settings.SpawnDelayMax, context);
+        JsonData::Read(object, "fadeInEnd", settings.FadeInEnd, context);
+        JsonData::Read(object, "fadeOutStart", settings.FadeOutStart, context);
         JsonData::Read(object, "gravity", settings.Gravity, context);
         JsonData::Read(object, "rotationMin", settings.RotationMin, context);
         JsonData::Read(object, "rotationMax", settings.RotationMax, context);

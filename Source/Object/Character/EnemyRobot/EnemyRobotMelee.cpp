@@ -6,7 +6,7 @@
 
 // ===== 初期化 =====
 EnemyRobotMelee::EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)
-    : EnemyRobotBase(objects, collision, std::move(particles)), m_AIController(*this, GetActionController(), std::move(target))
+    : EnemyRobotBase(objects, collision, std::move(particles), true), m_AIController(*this, GetActionController(), std::move(target))
 {
 }
 

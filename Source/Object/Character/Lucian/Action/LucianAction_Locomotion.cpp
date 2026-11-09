@@ -143,6 +143,7 @@ void LucianActionController::ApplyMovement(
         if (movement.IsGrounded())
         {
             m_HasUsedDoubleJump = false;
+            m_AirAttackHopScale = 1.0f;
         }
         m_LocomotionSpeed = GetHorizontalSpeed(movement.GetVelocity());
         return;
@@ -257,6 +258,7 @@ void LucianActionController::ApplyMovement(
     if (movement.IsGrounded())
     {
         m_HasUsedDoubleJump = false;
+        m_AirAttackHopScale = 1.0f;
     }
     // 着地前に押した跳躍の先行入力は、着地した更新の終了判定（TryConsumeBufferedAction）で始まる。
     if (movement.HasJumpedThisFrame())
