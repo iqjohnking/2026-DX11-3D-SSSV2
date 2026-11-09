@@ -1383,7 +1383,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Object\Character\GroundAttackWarning.h"><Filter>Source\Object\Character</Filter></ClInclude>
     <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h"><Filter>Source\Object\Character</Filter></ClInclude>
+    <ClCompile Include="Source\Object\Character\GroundAttackWarning.cpp"><Filter>Source\Object\Character</Filter></ClCompile>
     <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp"><Filter>Source\Object\Character</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>

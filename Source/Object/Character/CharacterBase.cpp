@@ -54,6 +54,11 @@ void CharacterBase::TakeHit(const HitInfo& hit)
     const bool isSurvived = (m_Health - hit.Attack.Damage) > 0;
     ApplyHitReaction(hit, isSurvived);
     m_Health = std::max(0, m_Health - hit.Attack.Damage);
+    // 撃破した一撃も含め、有効な命中ごとに外部の受け手へ通知する。
+    if (m_HitListener)
+    {
+        m_HitListener(*this, hit);
+    }
     if (!isSurvived)
     {
         OnDeath();

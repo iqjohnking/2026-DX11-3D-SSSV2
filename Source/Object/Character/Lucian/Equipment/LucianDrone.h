@@ -83,8 +83,8 @@ public:
     const Transform& GetTransform() const { return m_Transform; }
     // 無人機は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、本体は独自の設定を持たない。
     // 発射する子弾は別の物体なので、カメラ設定を別に持つ。
-    void Draw(const AlphaDitherParams& alphaDither, float cameraOpacity);
-    void DrawShadow();
+    void Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const DirectX::SimpleMath::Matrix& visualOffset);
+    void DrawShadow(const DirectX::SimpleMath::Matrix& visualOffset);
     void SetProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_ProjectileCameraInteraction = settings; }
     const CameraInteractionSettings& GetProjectileCameraInteraction() const { return m_ProjectileCameraInteraction; }
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }

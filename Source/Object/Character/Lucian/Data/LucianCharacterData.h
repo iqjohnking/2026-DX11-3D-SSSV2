@@ -26,6 +26,14 @@ struct LucianJustEvadeSettings
     float MessageTopRatio = 0.0f;
 };
 
+// 無人機を掴んだときの体の傾き。速度の変化に合わせて傾ける。
+struct LucianPodHoldSwaySettings
+{
+    float MaxDegrees = 0.0f;
+    float DegreesPerSpeed = 0.0f;
+    float RatePerSecond = 0.0f;
+};
+
 // assets/settings/lucian.json から読み込む Lucian の調整値一式。
 struct LucianCharacterData
 {
@@ -36,6 +44,7 @@ struct LucianCharacterData
     LucianSkirtSettings Skirt{};
     LucianSwordSettings Sword{};
     LucianDroneSettings Drone{};
+    LucianPodHoldSwaySettings PodHoldSway{};
     LucianLockOnSettings LockOn{};
     LucianJustEvadeSettings JustEvade{};
     LucianActionSettingsSet ActionSettings{};

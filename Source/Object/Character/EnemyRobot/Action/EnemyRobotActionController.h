@@ -9,7 +9,7 @@
 class EnemyRobotBase;
 struct StageCollisionData;
 
-// 移動・射撃・被弾と死亡の行動状態を実行する。どの行動を選ぶかは AI 層が決める。モデルや再生時間は所有しない。
+// 移動・攻撃・被弾と死亡の行動状態を実行する。どの行動を選ぶかは AI 層が決める。
 class EnemyRobotActionController final
 {
 public:
@@ -20,6 +20,9 @@ public:
     State GetState() const { return m_State; }
     // AI 層や明示要求からの開始要求。被弾・死亡は体力側の通知だけから始まる。
     bool TryStart(State state);
+    // 充電中だけ 0～1 の進捗を返す。
+    std::optional<float> GetElectricChargeProgress() const;
+    void CancelElectricAttack();
     // 移動系の動作が向かう位置。待機・射撃中は向きだけを合わせる。標的がいない場合は std::nullopt。
     void SetMoveTarget(const std::optional<DirectX::SimpleMath::Vector3>& position) { m_MoveTarget = position; }
     void Update(const StageCollisionData& collision, float deltaTime);
@@ -34,14 +37,18 @@ private:
     void EnterState(State state);
     DirectX::SimpleMath::Vector3 UpdateState(float deltaTime);
     void ExitState(State state);
+    void UpdateElectricAttack(float deltaTime);
     bool CanFinishDamage() const;
     DirectX::SimpleMath::Vector3 CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime);
-    void FaceMoveTarget(const EnemyRobotActionSettings& settings, float deltaTime);
-    // 水平の単位方向へ、旋回速度の上限内で向きを近づける。
-    void RotateToward(const DirectX::SimpleMath::Vector3& direction, float turnSpeed, float deltaTime);
+    void FaceMoveTarget(float maxAngle);
+    // 水平方向へ、指定された角度の上限内で向きを近づける。
+    void RotateToward(const DirectX::SimpleMath::Vector3& direction, float maxAngle);
     EnemyRobotBase& m_Character;
     std::optional<DirectX::SimpleMath::Vector3> m_MoveTarget;
     State m_State = State::Idle;
     AnimationPlaybackId m_ActionPlaybackId = 0;
     bool m_IsDamageAnimationFinished = false;
+    float m_ElectricChargeRemainingSeconds = 0.0f;
+    float m_ElectricRecoveryRemainingSeconds = 0.0f;
+    bool m_HasDischarged = false;
 };

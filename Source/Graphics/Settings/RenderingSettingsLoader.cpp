@@ -25,7 +25,7 @@ namespace
     void CheckDocument(const Json& document)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "bloom", "colorGrading", "fxaa", "outline", "defaultAlphaDither", "cameraOcclusion", "lucian"}, true,
+        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "bloom", "colorGrading", "fxaa", "outline", "defaultAlphaDither", "cameraOcclusion", "cameraShake", "lucian"}, true,
             RenderingSettingsLoader::kPath);
     }
 
@@ -302,6 +302,31 @@ namespace
         }
     }
 
+    CameraShakeSettings::Profile DecodeCameraShakeProfile(const Json& shake, const char* key, const std::string& context)
+    {
+        const Json& value = JsonData::Object(shake, key, context);
+        const std::string profileContext = context + "." + key;
+        JsonData::CheckKeys(value, {"amplitudeDegrees", "durationSeconds", "cycles"}, true, profileContext);
+        CameraShakeSettings::Profile profile;
+        JsonData::ReadNonNegative(value, "amplitudeDegrees", profile.AmplitudeDegrees, profileContext);
+        constexpr float kMaxAmplitudeDegrees = 45.0f;
+        if (profile.AmplitudeDegrees > kMaxAmplitudeDegrees)
+        {
+            JsonData::Fail(profileContext + ".amplitudeDegrees", "must be 45 degrees or less.");
+        }
+        JsonData::ReadNonNegative(value, "durationSeconds", profile.DurationSeconds, profileContext);
+        JsonData::ReadPositive(value, "cycles", profile.Cycles, profileContext);
+        return profile;
+    }
+
+    CameraShakeSettings DecodeCameraShake(const Json& document)
+    {
+        const Json& shake = JsonData::Object(document, "cameraShake", RenderingSettingsLoader::kPath);
+        const std::string context = std::string(RenderingSettingsLoader::kPath) + ".cameraShake";
+        JsonData::CheckKeys(shake, {"medium", "heavy"}, true, context);
+        return {DecodeCameraShakeProfile(shake, "medium", context), DecodeCameraShakeProfile(shake, "heavy", context)};
+    }
+
     // 文書全体を検証する。一部だけを書き換えた保存前にも同じ検証を通す。
     void ValidateDocument(const Json& document)
     {
@@ -315,6 +340,7 @@ namespace
         DecodeDefaultAlphaDither(document);
         RenderingSettingsData cameraData;
         DecodeCameraOcclusion(document, cameraData);
+        DecodeCameraShake(document);
         DecodeLucian(document);
     }
 
@@ -367,6 +393,7 @@ bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& 
         data.Fxaa = DecodeFxaa(document);
         data.DefaultAlphaDither = DecodeDefaultAlphaDither(document);
         DecodeCameraOcclusion(document, data);
+        data.CameraShake = DecodeCameraShake(document);
         outData = std::move(data);
         message = std::string("Loaded ") + kPath;
         return true;

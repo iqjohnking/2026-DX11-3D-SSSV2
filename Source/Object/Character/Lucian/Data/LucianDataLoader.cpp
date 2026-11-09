@@ -429,7 +429,7 @@ namespace
         // 5 で全イベントを actions.events へ統合し、時間基準を明示した。
         JsonData::RequireFormatVersion(document, 6, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade"}, true, context);
+            "podHoldSway", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade"}, true, context);
         LucianCharacterData data;
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
@@ -584,6 +584,17 @@ namespace
         if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Ranged)
         {
             JsonData::Fail(shootingContext + ".attack", "must be valid with type Ranged.");
+        }
+
+        const std::string swayContext = context + ".podHoldSway";
+        const Json& sway = JsonData::Object(document, "podHoldSway", context);
+        JsonData::CheckKeys(sway, {"maxDegrees", "degreesPerSpeed", "ratePerSecond"}, true, swayContext);
+        JsonData::ReadNonNegative(sway, "maxDegrees", data.PodHoldSway.MaxDegrees, swayContext);
+        JsonData::ReadNonNegative(sway, "degreesPerSpeed", data.PodHoldSway.DegreesPerSpeed, swayContext);
+        JsonData::ReadPositive(sway, "ratePerSecond", data.PodHoldSway.RatePerSecond, swayContext);
+        if (data.PodHoldSway.MaxDegrees >= 90.0f)
+        {
+            JsonData::Fail(swayContext + ".maxDegrees", "must be less than 90.");
         }
 
         const std::string justContext = context + ".justEvade";

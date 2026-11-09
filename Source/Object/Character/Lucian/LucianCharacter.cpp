@@ -99,6 +99,7 @@ bool LucianCharacter::Initialize(std::string& error)
         return false;
     }
     m_SkirtSettings = data.Skirt;
+    m_PodHoldSwaySettings = data.PodHoldSway;
     m_LockOn.SetSettings(data.LockOn);
     m_JustEvadeSettings = data.JustEvade;
     ResetMaxHealth(data.MaxHealth);
@@ -307,6 +308,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     const StageCollisionData& collision = m_Collision.CollectStageCollision();
 
     // ===== 3. 入力とAction（Actionの処理はすべてここから LucianActionController へ入る） =====
+    const Vector3 velocityBeforeMovement = GetMovement().GetVelocity();
     if (m_AnimationController.IsPreviewing())
     {
         // F3 のAnimationプレビュー中はAnimationだけを再生し、操作は受けない。
@@ -337,6 +339,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     }
     // 足を地面へ合わせる（斜面・段差）。確定した姿勢と位置を使う。
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision);
+    UpdatePodHoldSway(velocityBeforeMovement, gameDeltaTime);
     // スカートの布の揺れ。足の最終姿勢を使う。
     UpdateSkirtCloth(gameDeltaTime);
 
@@ -360,11 +363,61 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     }
 }
 
+bool LucianCharacter::IsPodHoldGripActive() const
+{
+    return m_ActionController.GetActionState() == ActionState::PodHold && m_Drone.IsInHand() && m_LeftHandNodeIndex >= 0;
+}
+
+void LucianCharacter::UpdatePodHoldSway(const Vector3& velocityBeforeMovement, float deltaTime)
+{
+    if (!IsPodHoldGripActive())
+    {
+        m_PodHoldSwayImpulse = Vector3::Zero;
+        m_PodHoldSway = Vector3::Zero;
+        return;
+    }
+    if (deltaTime <= 0.0f || m_PodHoldSwaySettings.RatePerSecond <= 0.0f) return;
+
+    // 水平速度が変わった分だけ、体が元の動きに引かれる。時間とともに傾きは元へ戻る。
+    Vector3 velocityLag = velocityBeforeMovement - GetMovement().GetVelocity();
+    velocityLag.y = 0.0f;
+    m_PodHoldSwayImpulse += velocityLag;
+    const float time = m_PodHoldSwaySettings.RatePerSecond * deltaTime;
+    const float decay = std::exp(-time);
+    const float impulseBlend = (decay > 0.0f) ? time * decay : 0.0f;
+    m_PodHoldSway = m_PodHoldSway * decay + m_PodHoldSwayImpulse * impulseBlend;
+    m_PodHoldSwayImpulse *= decay;
+}
+
+Matrix LucianCharacter::GetPodHoldSwayOffset(const Matrix& world) const
+{
+    if (!IsPodHoldGripActive()) return Matrix::Identity;
+
+    const Vector3 axis = m_PodHoldSway.Cross(Vector3::Up);
+    const float swaySpeed = axis.Length();
+    const float degrees = std::min(swaySpeed * m_PodHoldSwaySettings.DegreesPerSpeed, m_PodHoldSwaySettings.MaxDegrees);
+    if (swaySpeed <= 1.0e-6f || degrees <= 0.0f) return Matrix::Identity;
+
+    // 左手を支点に表示だけを回し、掴む位置を保つ。
+    const Vector3 handPosition = (m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex) * world).Translation();
+    const Matrix rotation = Matrix::CreateFromAxisAngle(axis / swaySpeed, DirectX::XMConvertToRadians(degrees));
+    return Matrix::CreateTranslation(-handPosition) * rotation * Matrix::CreateTranslation(handPosition);
+}
+
+Matrix LucianCharacter::GetPodHoldGripShakeOffset(const Matrix& hitWorld) const
+{
+    if (!IsPodHoldGripActive()) return Matrix::Identity;
+
+    // 軽い被弾で表示がずれても、子機と左手は一緒に動かす。
+    return Matrix::CreateTranslation(hitWorld.Translation() - GetTransform().GetPosition());
+}
+
 void LucianCharacter::UpdateSkirtCloth(float deltaTime)
 {
     if (!m_IsSkirtPhysicsEnabled) return;
 
-    const Matrix world = GetTransform().GetWorldMatrix();
+    Matrix world = GetTransform().GetWorldMatrix();
+    world *= GetPodHoldSwayOffset(world);
     const Vector3& scale = GetTransform().GetScale();
     // 非等方拡縮では、最大軸を使って脚の厚みを保守的に覆う。
     const float radiusScale = std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
@@ -879,7 +932,9 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
     m_MeleeHitObjectIds.push_back(other.GetId());
     // 方向は命中時に確定し、以後の旋回や判定移動には追従しない。
     const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
-    character->TakeHit(MakeHitInfo(ownCollider, otherCollider, forward));
+    HitInfo hit = MakeHitInfo(ownCollider, otherCollider, forward);
+    hit.IsFromPlayer = true;
+    character->TakeHit(hit);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
         sounds->Play("robot_get_hit_01");
@@ -1030,13 +1085,13 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
 }
 
 // ===== 顔 SDF の設定とキャラクター描画 =====
-void LucianCharacter::BindFaceSDF()
+void LucianCharacter::BindFaceSDF(const Matrix& modelWorld)
 {
     if (!m_FaceSDFTexture) return;
 
     using namespace DirectX::SimpleMath;
     // V1 と同じ Head の現在姿勢から、モデルの -Z 前方・+X 右・+Y 上を求める。
-    const Matrix headWorld = m_AnimationController.GetNodeModelMatrix(m_HeadNodeIndex) * GetHitModelWorld();
+    const Matrix headWorld = m_AnimationController.GetNodeModelMatrix(m_HeadNodeIndex) * modelWorld;
     Vector3 forward = Vector3::TransformNormal({0.0f, 0.0f, -1.0f}, headWorld);
     Vector3 right = Vector3::TransformNormal(Vector3::UnitX, headWorld);
     Vector3 up = Vector3::TransformNormal(Vector3::Up, headWorld);
@@ -1067,18 +1122,22 @@ void LucianCharacter::Draw()
     const AlphaDitherParams params = ResolveCameraDitherParams(m_CameraInteraction.GetSettings(), m_AlphaDitherParams);
     const float cameraOpacity = m_CameraInteraction.GetOpacity();
     renderer->BindAlphaDither(params, cameraOpacity);
+    const Matrix hitWorld = GetHitModelWorld();
+    const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
+    const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
+    const Matrix modelWorld = hitWorld * swayOffset;
     if (m_IsFaceSDFEnabled)
     {
-        BindFaceSDF();
+        BindFaceSDF(modelWorld);
     }
     m_SkinningPalette.Bind(m_AnimationController.GetBoneMatrices());
     const MeshRenderer* skirtMesh = (m_IsSkirtPhysicsEnabled) ? m_SkirtCloth.GetRenderMesh() : nullptr;
-    m_Model->Draw(GetHitModelWorld(), m_Appearance, {m_SkirtMeshIndex, skirtMesh});
+    m_Model->Draw(modelWorld, m_Appearance, {m_SkirtMeshIndex, skirtMesh});
     renderer->SetCullMode(D3D11_CULL_BACK);
     // 次の装備・オブジェクトへ、顔 SDF や頭の姿勢を残さない。
     renderer->BindToonForDraw();
-    m_Sword.Draw(params, cameraOpacity);
-    m_Drone.Draw(params, cameraOpacity);
+    m_Sword.Draw(params, cameraOpacity, gripShakeOffset * swayOffset);
+    m_Drone.Draw(params, cameraOpacity, gripShakeOffset);
     DrawJustEvadeMessage();
 }
 
@@ -1139,9 +1198,12 @@ void LucianCharacter::DrawShadow()
     m_Shader->SetVertexGpu();
     m_SkinningPalette.Bind(m_AnimationController.GetBoneMatrices());
     const MeshRenderer* skirtMesh = (m_IsSkirtPhysicsEnabled) ? m_SkirtCloth.GetRenderMesh() : nullptr;
-    m_Model->DrawGeometry(GetHitModelWorld(), {m_SkirtMeshIndex, skirtMesh});
-    m_Sword.DrawShadow();
-    m_Drone.DrawShadow();
+    const Matrix hitWorld = GetHitModelWorld();
+    const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
+    const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
+    m_Model->DrawGeometry(hitWorld * swayOffset, {m_SkirtMeshIndex, skirtMesh});
+    m_Sword.DrawShadow(gripShakeOffset * swayOffset);
+    m_Drone.DrawShadow(gripShakeOffset);
 }
 
 bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::string& error)

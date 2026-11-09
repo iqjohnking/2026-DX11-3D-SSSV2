@@ -34,6 +34,7 @@ struct HitInfo
 {
     AttackSettings Attack;
     Vector3 Direction = Vector3::Forward;
+    bool IsFromPlayer = false;
 };
 
 struct Collider

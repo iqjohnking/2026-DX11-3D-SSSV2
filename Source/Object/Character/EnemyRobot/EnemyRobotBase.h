@@ -36,6 +36,7 @@ public:
     EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() { return m_AnimationDefinitions; }
     const EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
     const EnemyRobotActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
+    const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttackSettings; }
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
     bool Initialize(std::string& error);
     void SetTransform(const Transform& transform) override;
@@ -55,10 +56,16 @@ protected:
     virtual void UpdateAI(float deltaTime) = 0;
     // 射撃アニメーションの "Shoot" 通知。既定では何もしない。
     virtual void OnShootEvent() {}
+    virtual void OnElectricChargeStarted() {}
+    virtual void OnElectricDischarge() {}
+    virtual void OnElectricAttackEnded() {}
+    void SetElectricChargeArcsEnabled(bool isEnabled);
     void ApplyHitReaction(const HitInfo& hit, bool isSurvived) override;
     void OnDeath() override;
     EnemyRobotActionController& GetActionController() { return m_ActionController; }
     ObjectManager& GetObjectManager() { return m_Objects; }
+    // 足元から体の高さの半分だけ上の位置。
+    DirectX::SimpleMath::Vector3 GetBodyCenter() const;
 
 private:
     friend class EnemyRobotActionController;
@@ -76,6 +83,7 @@ private:
     EnemyRobotAnimationDefinitionSet m_AnimationDefinitions;
     EnemyRobotAnimationController m_Animation;
     EnemyRobotActionSettingsSet m_ActionSettings;
+    EnemyRobotElectricAttackSettings m_ElectricAttackSettings;
     EnemyRobotActionController m_ActionController;
     SkinningPalette m_SkinningPalette;
     ModelAppearance m_Appearance;
@@ -88,6 +96,8 @@ private:
     static constexpr std::size_t kElectricArcsPerRod = kElectricArcSectionsPerRod * 2;
     std::array<ParticleEmitter, kElectricArcsPerRod> m_LeftElectricArcs;
     std::array<ParticleEmitter, kElectricArcsPerRod> m_RightElectricArcs;
+    ParticleEmitter m_LeftChargeArc;
+    ParticleEmitter m_RightChargeArc;
     std::size_t m_LeftArmBoneIndex = 0;
     std::size_t m_RightArmBoneIndex = 0;
 };

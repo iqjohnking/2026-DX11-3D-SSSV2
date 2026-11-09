@@ -33,5 +33,23 @@
         "Shoot": {},
         "Damaged": {},
         "Dead": {}
+    },
+    "electricAttack": {
+        "triggerRange": 1.5,
+        "radius": 2.0,
+        "chargeSeconds": 0.65,
+        "activeSeconds": 0.3,
+        "recoverySeconds": 1.0,
+        "warningColor": [0.68, 0.33, 1.0, 0.88],
+        "attack": {
+            "damage": 10,
+            "type": "Melee",
+            "strength": "Medium",
+            "knockbackSpeed": 4.0,
+            "launchSpeed": 0.0,
+            "knockbackSeconds": 0.22,
+            "shakeDistance": 0.0,
+            "shakeSeconds": 0.0
+        }
     }
 }

@@ -81,6 +81,26 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "RobotElectricCharge": {
+            "files": [
+                "assets/sound/charge.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.64,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "RobotElectricDischarge": {
+            "files": [
+                "assets/sound/Electric_Shock06-1(Short).wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.77,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "RobotExplosion": {
             "files": [
                 "assets/sound/robot_get_hit_heavy_03.wav"

@@ -60,6 +60,18 @@ namespace
         }
     }
 
+    // 被弾の通知をカメラの揺れへつなぐ。キャラクター側はカメラを参照しない。
+    void ApplyHitShakeListener(CharacterBase& character)
+    {
+        character.SetHitListener([](const CharacterBase& target, const HitInfo& hit)
+        {
+            if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+            {
+                cameras->RequestHitShake(target, hit);
+            }
+        });
+    }
+
     void ApplyAppearance(ObjectBase& object, const SceneObjectAppearanceSettings& settings)
     {
         if (ModelAppearance* appearance = Appearance(object))
@@ -184,6 +196,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     {
         std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>(objects, collision);
         ApplyCameraInteraction(*player, definition.CameraInteraction);
+        ApplyHitShakeListener(*player);
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
 
@@ -204,17 +217,21 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     case SceneObjectType::EnemyRobotRanged:
     {
         std::shared_ptr<EnemyRobotBase> enemy;
+        std::shared_ptr<EnemyRobotMelee> melee;
         if (definition.Type == SceneObjectType::EnemyRobot)
         {
-            enemy = std::make_shared<EnemyRobotMelee>(objects, collision, GetPlayer(), game.GetParticleManager());
+            melee = std::make_shared<EnemyRobotMelee>(objects, collision, GetPlayer(), game.GetParticleManager());
+            enemy = melee;
         }
         else
         {
             enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager(), game.GetBulletManager());
         }
         ApplyCameraInteraction(*enemy, definition.CameraInteraction);
+        ApplyHitShakeListener(*enemy);
         enemy->SetTransform(definition.InitialTransform);
         if (!enemy->Initialize(error)) return false;
+        if (melee && !melee->InitializeGroundWarning(melee, error)) return false;
 
         object = enemy;
         break;

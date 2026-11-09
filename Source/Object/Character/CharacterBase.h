@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <functional>
+#include <utility>
 #include "Object/ObjectBase.h"
 #include "Object/Character/CharacterFaction.h"
 #include "Object/Character/CharacterMovementComponent.h"
@@ -23,6 +25,9 @@ public:
     bool IsAlive() const { return IsActive() && m_Health > 0; }
     void TakeDamage(int damage);
     void TakeHit(const HitInfo& hit);
+    // 有効な被弾を体力へ反映した後に呼ばれる通知。受け取る側（カメラの揺れなど）は外から接続し、基底は相手を知らない。
+    using HitListener = std::function<void(const CharacterBase&, const HitInfo&)>;
+    void SetHitListener(HitListener listener) { m_HitListener = std::move(listener); }
     CharacterMovementComponent& GetMovement() { return m_Movement; }
     const CharacterMovementComponent& GetMovement() const { return m_Movement; }
     // 衝突通知後の一括補正。派生型や攻撃側を参照せず、各判定を同じ量だけ移動する。
@@ -50,6 +55,7 @@ private:
     float m_ShakeDistance = 0.0f;
     float m_ShakeSeconds = 0.0f;
     float m_ShakeRemaining = 0.0f;
+    HitListener m_HitListener;
     Faction m_Faction;
     int m_MaxHealth;
     int m_Health;

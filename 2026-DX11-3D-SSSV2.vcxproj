@@ -706,7 +706,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Object\Character\GroundAttackWarning.h" />
     <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h" />
+    <ClCompile Include="Source\Object\Character\GroundAttackWarning.cpp" />
     <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp" />
   </ItemGroup>
   <ItemGroup>

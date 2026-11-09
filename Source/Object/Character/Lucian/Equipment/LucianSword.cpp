@@ -177,7 +177,7 @@ bool LucianSword::TryGetAttackCollider(BoundingCapsule& outCapsule) const
     return true;
 }
 
-void LucianSword::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity)
+void LucianSword::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const Matrix& visualOffset)
 {
     if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
 
@@ -187,10 +187,10 @@ void LucianSword::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity
 
     renderer->BindToonForDraw();
     renderer->BindAlphaDither(alphaDither, cameraOpacity);
-    m_Model->Draw(m_World, m_Appearance);
+    m_Model->Draw(m_World * visualOffset, m_Appearance);
 }
 
-void LucianSword::DrawShadow()
+void LucianSword::DrawShadow(const Matrix& visualOffset)
 {
     if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
 
@@ -199,7 +199,7 @@ void LucianSword::DrawShadow()
         renderer->SetCullMode(D3D11_CULL_FRONT);
     }
     m_Shader->SetVertexGpu();
-    m_Model->DrawGeometry(m_World);
+    m_Model->DrawGeometry(m_World * visualOffset);
 }
 
 bool LucianSword::PreloadResources(const std::atomic_bool& cancelled, std::string& error)

@@ -9,7 +9,7 @@ class CharacterBase;
 class EnemyRobotBase;
 class EnemyRobotActionController;
 
-// 近戦ロボットの AI。標的へ近づき、停止距離で待機する。実行可否と動作の実行は行動層が判断する。
+// 近戦ロボットの AI。標的へ近づき、放電の開始を要求する。実行可否と動作の実行は行動層が判断する。
 class EnemyRobotMeleeAIController final
 {
 public:
@@ -21,6 +21,7 @@ public:
 private:
     std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;
     bool CanApproach(const DirectX::SimpleMath::Vector3& targetPosition, State moveState) const;
+    bool IsTargetInElectricRange(const DirectX::SimpleMath::Vector3& targetPosition) const;
     const EnemyRobotBase& m_Character;
     EnemyRobotActionController& m_Action;
     std::weak_ptr<CharacterBase> m_Target;

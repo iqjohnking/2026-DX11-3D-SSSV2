@@ -33,6 +33,7 @@ namespace
     constexpr const char* kRangedModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx";
     constexpr const char* kMeleeModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx";
     constexpr const char* kElectricArcEffect = "RobotElectricArc";
+    constexpr const char* kElectricChargeEffect = "RobotElectricCharge";
     // 電極の露出部。FBX のスキニング前の座標で指定する。
     constexpr float kElectrodeRootX = 19.0f;
     constexpr float kElectrodeTipX = 53.937f;
@@ -49,7 +50,8 @@ EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collisio
           ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles)},
       m_RightElectricArcs{
           ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
-          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(std::move(particles))}
+          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles)},
+      m_LeftChargeArc(particles), m_RightChargeArc(std::move(particles))
 {
     Collider body;
     body.type = ColliderType::Cylinder;
@@ -77,6 +79,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     }
     m_AnimationDefinitions = std::move(animations);
     m_Body = data.Body;
+    m_ElectricAttackSettings = data.ElectricAttack;
     ResetMaxHealth(data.MaxHealth);
     GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -113,6 +116,9 @@ bool EnemyRobotBase::Initialize(std::string& error)
         {
             if (!m_LeftElectricArcs[i].Initialize(electricArc, error) || !m_RightElectricArcs[i].Initialize(electricArc, error)) return false;
         }
+        ParticleEffectData chargeArc;
+        if (!ParticleEffectPresets::Load(kElectricChargeEffect, chargeArc, error)) return false;
+        if (!m_LeftChargeArc.Initialize(chargeArc, error) || !m_RightChargeArc.Initialize(chargeArc, error)) return false;
     }
 
     ParticleEffectData explosion;
@@ -228,6 +234,24 @@ void EnemyRobotBase::UpdateElectricArcs()
         m_LeftElectricArcs[sideArcIndex].SetAttachmentTransform(leftFrame);
         m_RightElectricArcs[sideArcIndex].SetAttachmentTransform(rightFrame);
     }
+    // 充電時の大きな火花は電極の中央から発生させる。
+    const float centerX = (kElectrodeRootX + kElectrodeTipX) * 0.5f;
+    const float topZ = kElectrodeCenterZ - kElectrodeRadius;
+    leftFrame.Translation(Vector3::Transform(Vector3(-centerX, 0.0f, topZ), leftArmWorld));
+    rightFrame.Translation(Vector3::Transform(Vector3(centerX, 0.0f, topZ), rightArmWorld));
+    m_LeftChargeArc.SetAttachmentTransform(leftFrame);
+    m_RightChargeArc.SetAttachmentTransform(rightFrame);
+}
+
+void EnemyRobotBase::SetElectricChargeArcsEnabled(bool isEnabled)
+{
+    m_LeftChargeArc.SetEmissionEnabled(isEnabled);
+    m_RightChargeArc.SetEmissionEnabled(isEnabled);
+    if (!isEnabled)
+    {
+        m_LeftChargeArc.ClearParticles();
+        m_RightChargeArc.ClearParticles();
+    }
 }
 
 void EnemyRobotBase::Draw()
@@ -322,13 +346,18 @@ void EnemyRobotBase::FinishDeath()
     if (IsDestroyRequested()) return;
 
     // 本体を消した後も、発射済みの粒子は Manager 側で寿命まで残る。
-    const float height = m_Body.Height * std::abs(GetTransform().GetScale().y);
-    m_DeathParticles.EmitAt(GetTransform().GetPosition() + Vector3(0.0f, height * 0.5f, 0.0f));
+    m_DeathParticles.EmitAt(GetBodyCenter());
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
         sounds->Play("RobotExplosion");
     }
     m_Objects.Remove(*this);
+}
+
+Vector3 EnemyRobotBase::GetBodyCenter() const
+{
+    const float height = m_Body.Height * std::abs(GetTransform().GetScale().y);
+    return GetTransform().GetPosition() + Vector3(0.0f, height * 0.5f, 0.0f);
 }
 
 Matrix EnemyRobotBase::GetModelWorld() const
@@ -352,8 +381,8 @@ bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& canc
         return false;
     }
     const char* modelPath = isMelee ? kMeleeModelPath : kRangedModelPath;
-    if (!resources->LoadSkinnedModel(modelPath, error) || cancelled.load() ||
-        !resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
+    if (!resources->LoadSkinnedModel(modelPath, error) || cancelled.load()) return false;
+    if (!resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
     for (EnemyRobotAnimationState state : {EnemyRobotAnimationState::Idle, EnemyRobotAnimationState::Walk,
         EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
         EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
@@ -369,6 +398,11 @@ bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& canc
         const std::string animationPath = std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile;
         if (!resources->LoadAnimationClip(modelPath, animationPath, error)) return false;
     }
-    if (isMelee && !ParticleEffectPresets::Preload(kElectricArcEffect, cancelled, error)) return false;
+    if (isMelee)
+    {
+        if (!ParticleEffectPresets::Preload(kElectricArcEffect, cancelled, error)) return false;
+        if (!ParticleEffectPresets::Preload(kElectricChargeEffect, cancelled, error)) return false;
+        if (!ParticleEffectPresets::Preload("RobotElectricDischarge", cancelled, error)) return false;
+    }
     return ParticleEffectPresets::Preload("RobotExplosion", cancelled, error);
 }

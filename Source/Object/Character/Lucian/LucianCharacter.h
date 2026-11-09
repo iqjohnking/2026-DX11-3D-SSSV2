@@ -125,6 +125,10 @@ private:
     void UpdateIndependentInput(float deltaTime);
     void UpdateLockOn();
     void UpdateWeapons(float deltaTime);
+    bool IsPodHoldGripActive() const;
+    void UpdatePodHoldSway(const Vector3& velocityBeforeMovement, float deltaTime);
+    DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
+    DirectX::SimpleMath::Matrix GetPodHoldGripShakeOffset(const DirectX::SimpleMath::Matrix& hitWorld) const;
     void UpdateSkirtCloth(float deltaTime);
     void UpdateSwordCollider();
     void UpdateCombatColliders();
@@ -133,7 +137,7 @@ private:
     void StopEventEffects();
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
     void UpdateDeathPresentation(float deltaTime);
-    void BindFaceSDF();
+    void BindFaceSDF(const DirectX::SimpleMath::Matrix& modelWorld);
     CameraInteractionState m_CameraInteraction;
     ModelAppearance m_Appearance;
     // 集合の所有権は持たない。発射した弾の登録先としてだけ利用する。
@@ -169,6 +173,9 @@ private:
     int m_HeadNodeIndex = -1;
     // 空中で子機を掴む手。
     int m_LeftHandNodeIndex = -1;
+    LucianPodHoldSwaySettings m_PodHoldSwaySettings{};
+    Vector3 m_PodHoldSwayImpulse{};
+    Vector3 m_PodHoldSway{};
     AlphaDitherParams m_AlphaDitherParams{};
     LucianAnimationController m_AnimationController;
     SkinningPalette m_SkinningPalette;

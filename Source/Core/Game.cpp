@@ -392,9 +392,9 @@ HRESULT Game::Draw()
         m_LoadingScreen->Draw(*m_Renderer, m_SceneManager->GetLoadError());
     }
     SceneBase* scene = m_SceneManager->GetCurrentScene();
+    const Camera camera = m_CameraManager->GetRenderCamera();
     if (scene && !isLoading)
     {
-        const Camera& camera = m_CameraManager->GetCamera();
         ObjectManager& objects = *m_ObjectManager;
 
         // 3D 世界と半透明エフェクトを HDR へ描き、まとめて後処理する。
@@ -495,7 +495,7 @@ HRESULT Game::Draw()
         if (scene && m_ObjectManager && m_CameraManager)
         {
             m_DebugManager->DrawGizmos(*m_ObjectManager, m_SceneEditor, m_SceneDefinitionApplier,
-                m_CameraManager->GetCamera(), m_Renderer->GetWidth(), m_Renderer->GetHeight());
+                camera, m_Renderer->GetWidth(), m_Renderer->GetHeight());
         }
     }
     m_DebugManager->EndFrame();
@@ -623,6 +623,7 @@ bool Game::ReloadRenderingSettings(std::string& message)
     m_PostProcess.GetColorGradingPass().SetSettings(data.ColorGrading);
     m_PostProcess.GetFxaaPass().SetSettings(data.Fxaa);
     m_Renderer->SetDefaultAlphaDither(data.DefaultAlphaDither);
+    m_CameraManager->SetHitShakeSettings(data.CameraShake);
     m_CameraOcclusionOpacity = data.CameraOcclusionOpacity;
     m_CameraOcclusionFadeRatePerSecond = data.CameraOcclusionFadeRatePerSecond;
     m_CameraOcclusionRestoreRatePerSecond = data.CameraOcclusionRestoreRatePerSecond;
@@ -650,6 +651,7 @@ bool Game::UpdatePauseMenu()
         if (!scene || scene->GetName() != SceneName::GAME || !m_InputActions->IsPressed(InputAction::Pause)) return false;
 
         m_PauseMenu->Open(ShadowMapPass::ToPlayerQuality(m_ShadowMapPass.GetSettings()));
+        m_CameraManager->ClearHitShake();
         m_SoundManager->SetBgmDucking(m_PauseMenu->GetDefinition().BgmDucking);
         return true;
     }

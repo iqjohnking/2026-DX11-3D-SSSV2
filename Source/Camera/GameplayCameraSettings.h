@@ -16,6 +16,21 @@ struct CameraLockFramingSettings
     float UnlockLookSpeed = 0.0f;
 };
 
+// 命中の強度ごとに、描画用カメラの揺れを調整する。
+struct CameraShakeSettings
+{
+    struct Profile
+    {
+        float AmplitudeDegrees = 0.0f;
+        float DurationSeconds = 0.0f;
+        // 揺れの間に、注視点が円を描く回数。
+        float Cycles = 0.0f;
+    };
+
+    Profile Medium{};
+    Profile Heavy{};
+};
+
 struct GameplayCameraControllerSettings
 {
     float YawSpeedDegrees = 120.0f;

@@ -5,12 +5,15 @@
 #include "Camera/Camera.h"
 #include "Camera/FreeCameraController.h"
 #include "Camera/AreaCameraSettings.h"
+#include "Collision/AttackSettings.h"
 #include "Core/Preferences/PlayerPreferences.h"
 
 class ObjectManager;
 class CollisionSystem;
+class CharacterBase;
 class PlayableCharacterBase;
 struct VictoryCameraSettings;
+struct HitInfo;
 
 // カメラと制御を所有し、Game が入力処理と更新の順序を決める。
 class CameraManager final
@@ -23,6 +26,7 @@ public:
 
     Camera& GetCamera() { return m_Camera; }
     const Camera& GetCamera() const { return m_Camera; }
+    Camera GetRenderCamera() const;
     Camera* GetCurrentCamera() { return &m_Camera; }
     const Camera* GetCurrentCamera() const { return &m_Camera; }
     CameraControllerBase* GetCameraController() const { return m_CameraController.get(); }
@@ -47,6 +51,9 @@ public:
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     // 現在の制御に従ってカメラの視点を更新する。
     void Update(float deltaTime);
+    void SetHitShakeSettings(const CameraShakeSettings& settings);
+    void RequestHitShake(const CharacterBase& target, const HitInfo& hit);
+    void ClearHitShake();
     // プレイヤーを遮る物体を、各物体の設定に従って淡化・復帰させる。
     void UpdateOcclusion(float opacity, float fadeRatePerSecond, float restoreRatePerSecond, float deltaTime);
     void SetPlayerPreferences(const PlayerPreferencesData& preferences);
@@ -59,8 +66,13 @@ private:
     CameraManager() = default;
     // 調整値を引き継ぎ、自由カメラまたは第三者視点の制御に切り替える。
     bool SelectCameraController();
+    const CameraShakeSettings::Profile& GetHitShakeProfile(HitStrength strength) const;
 
     Camera m_Camera;
+    CameraShakeSettings m_HitShakeSettings{};
+    HitStrength m_ActiveHitShake = HitStrength::None;
+    HitStrength m_PendingHitShake = HitStrength::None;
+    float m_HitShakeElapsedSeconds = 0.0f;
     // 通常制御の状態を残したまま、同じ Camera の表示だけ一時的に変更する。
     std::optional<Camera> m_SavedPhotoCamera;
     FreeCameraController m_PhotoController;

@@ -1,6 +1,7 @@
 ﻿#include "Camera/CameraManager.h"
 
 #include <array>
+#include <cmath>
 #include <span>
 #include <utility>
 
@@ -35,6 +36,38 @@ std::optional<float> CameraManager::GetGameplayMovementYaw() const
     return gameplay->GetYaw();
 }
 
+Camera CameraManager::GetRenderCamera() const
+{
+    Camera camera = m_Camera;
+    if (m_ActiveHitShake == HitStrength::None) return camera;
+
+    const CameraShakeSettings::Profile& profile = GetHitShakeProfile(m_ActiveHitShake);
+    const float progress = m_HitShakeElapsedSeconds / profile.DurationSeconds;
+    const float phase = progress * DirectX::XM_2PI * profile.Cycles;
+    const float angle = DirectX::XMConvertToRadians(profile.AmplitudeDegrees) * (1.0f - progress);
+
+    // 描画用の注視点だけをずらし、追従や照準には元のカメラを使う。
+    const Vector3& position = m_Camera.GetPosition();
+    const Vector3& target = m_Camera.GetTarget();
+    Vector3 forward = target - position;
+    const float distance = forward.Length();
+    // 位置と注視点が重なる場合は、向きを決められないので揺らさない。
+    constexpr float kMinShakeDistance = 1.0e-4f;
+    if (distance <= kMinShakeDistance) return camera;
+
+    forward /= distance;
+    Vector3 right = Vector3::Up.Cross(forward);
+    // 真上・真下を向く場合は右方向が定まらないので揺らさない。
+    constexpr float kMinRightLengthSquared = 1.0e-8f;
+    if (right.LengthSquared() <= kMinRightLengthSquared) return camera;
+
+    right.Normalize();
+    const Vector3 up = forward.Cross(right);
+    const Vector3 offset = (right * std::cos(phase) + up * std::sin(phase)) * (distance * std::tan(angle));
+    camera.SetView(position, target + offset);
+    return camera;
+}
+
 // カメラ・追従先・各モードの設定を初期状態に戻す。
 void CameraManager::Reset()
 {
@@ -44,6 +77,7 @@ void CameraManager::Reset()
     m_Objects = nullptr;
     m_Collision = nullptr;
     m_Camera = Camera{};
+    ClearHitShake();
     m_IsFreeCameraMode = false;
     m_AreaCameraSettings = AreaCameraSettings{};
     m_FreeCameraSettings = FreeCameraControllerSettings{};
@@ -139,6 +173,69 @@ void CameraManager::Update(float deltaTime)
     {
         m_CameraController->Update(m_Camera, deltaTime);
     }
+
+    if (!IsGameplayCameraActive() || IsPhotoModeActive())
+    {
+        ClearHitShake();
+        return;
+    }
+    if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
+
+    if (m_ActiveHitShake != HitStrength::None)
+    {
+        m_HitShakeElapsedSeconds += deltaTime;
+        if (m_HitShakeElapsedSeconds >= GetHitShakeProfile(m_ActiveHitShake).DurationSeconds)
+        {
+            m_ActiveHitShake = HitStrength::None;
+        }
+    }
+
+    // 同じフレームの命中は、最も強い揺れだけをそのフレームから表示する。
+    if (m_PendingHitShake != HitStrength::None && m_PendingHitShake >= m_ActiveHitShake)
+    {
+        m_ActiveHitShake = m_PendingHitShake;
+        m_HitShakeElapsedSeconds = 0.0f;
+    }
+    m_PendingHitShake = HitStrength::None;
+}
+
+void CameraManager::SetHitShakeSettings(const CameraShakeSettings& settings)
+{
+    m_HitShakeSettings = settings;
+    ClearHitShake();
+}
+
+void CameraManager::RequestHitShake(const CharacterBase& target, const HitInfo& hit)
+{
+    const HitStrength strength = hit.Attack.Strength;
+    if (strength != HitStrength::Medium && strength != HitStrength::Heavy) return;
+    if (!IsGameplayCameraActive() || IsPhotoModeActive()) return;
+
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    if (!player) return;
+    const bool isPlayerHit = player.get() == &target;
+    const bool isEnemyHitByPlayer = hit.IsFromPlayer && target.GetFaction() == CharacterBase::Faction::Enemy;
+    if (!isPlayerHit && !isEnemyHitByPlayer) return;
+
+    const CameraShakeSettings::Profile& profile = GetHitShakeProfile(strength);
+    if (profile.AmplitudeDegrees <= 0.0f || profile.DurationSeconds <= 0.0f) return;
+
+    if (strength > m_PendingHitShake)
+    {
+        m_PendingHitShake = strength;
+    }
+}
+
+void CameraManager::ClearHitShake()
+{
+    m_ActiveHitShake = HitStrength::None;
+    m_PendingHitShake = HitStrength::None;
+    m_HitShakeElapsedSeconds = 0.0f;
+}
+
+const CameraShakeSettings::Profile& CameraManager::GetHitShakeProfile(HitStrength strength) const
+{
+    return (strength == HitStrength::Heavy) ? m_HitShakeSettings.Heavy : m_HitShakeSettings.Medium;
 }
 
 // ゲームプレイ用カメラからプレイヤーの Capsule 軸（両端と中央）への視線を作り、有効な物体の不透明度を更新する。
@@ -200,6 +297,7 @@ bool CameraManager::BeginPhotoMode(const FreeCameraControllerSettings& settings)
 
     if (!m_PhotoController.SetSettings(settings)) return false;
 
+    ClearHitShake();
     m_SavedPhotoCamera = m_Camera;
     m_PhotoController.ResetFromCamera(m_Camera);
     return true;
@@ -227,6 +325,7 @@ bool CameraManager::BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld,
     EndPhotoMode();
     m_CameraController = std::move(controller);
     m_IsFreeCameraMode = false;
+    ClearHitShake();
     return true;
 }
 

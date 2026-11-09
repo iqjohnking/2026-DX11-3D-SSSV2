@@ -281,7 +281,7 @@ void LucianDrone::UpdateShooting(ObjectManager& objects, float deltaTime)
     m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot + m_Settings.Shooting.IntervalSeconds);
 }
 
-void LucianDrone::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity)
+void LucianDrone::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const Matrix& visualOffset)
 {
     if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
 
@@ -291,10 +291,10 @@ void LucianDrone::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity
 
     renderer->BindToonForDraw();
     renderer->BindAlphaDither(alphaDither, cameraOpacity);
-    m_Model->Draw(m_Transform.GetWorldMatrix(), m_Appearance, true);
+    m_Model->Draw(m_Transform.GetWorldMatrix() * visualOffset, m_Appearance, true);
 }
 
-void LucianDrone::DrawShadow()
+void LucianDrone::DrawShadow(const Matrix& visualOffset)
 {
     if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
 
@@ -303,7 +303,7 @@ void LucianDrone::DrawShadow()
         renderer->SetCullMode(D3D11_CULL_FRONT);
     }
     m_Shader->SetVertexGpu();
-    m_Model->DrawGeometry(m_Transform.GetWorldMatrix());
+    m_Model->DrawGeometry(m_Transform.GetWorldMatrix() * visualOffset);
 }
 
 bool LucianDrone::PreloadResources(const std::atomic_bool& cancelled, std::string& error)

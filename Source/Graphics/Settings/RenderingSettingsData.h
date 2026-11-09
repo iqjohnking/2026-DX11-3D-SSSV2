@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include "Camera/GameplayCameraSettings.h"
 #include "Graphics/Passes/Shadow/ShadowSettings.h"
 #include "Graphics/Passes/PostProcess/ToneMappingSettings.h"
 #include "Graphics/Passes/PostProcess/PostProcessSettings.h"
@@ -17,4 +18,5 @@ struct RenderingSettingsData
     float CameraOcclusionOpacity = 1.0f;
     float CameraOcclusionFadeRatePerSecond = 0.0f;
     float CameraOcclusionRestoreRatePerSecond = 0.0f;
+    CameraShakeSettings CameraShake{};
 };

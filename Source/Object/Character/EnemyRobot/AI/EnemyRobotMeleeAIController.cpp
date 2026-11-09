@@ -16,11 +16,14 @@ EnemyRobotMeleeAIController::EnemyRobotMeleeAIController(
 // ===== 行動の選択 =====
 void EnemyRobotMeleeAIController::Update()
 {
-    // 被弾・射撃・死亡中の要求は行動層が拒否するため、ここでは毎フレーム希望だけを伝える。
+    const State current = m_Action.GetState();
+    if (current == State::ElectricAttack) return;
+
     const std::optional<Vector3> targetPosition = FindTargetPosition();
     m_Action.SetMoveTarget(targetPosition);
+    if (targetPosition && IsTargetInElectricRange(*targetPosition) && m_Action.TryStart(State::ElectricAttack)) return;
+
     // 走りと後退は明示要求でだけ始まり、移動できる間は維持する。自動では Walk だけを選ぶ。
-    const State current = m_Action.GetState();
     const State moveState = (current == State::Run || current == State::WalkBack) ? current : State::Walk;
     const bool isApproach = targetPosition && CanApproach(*targetPosition, moveState);
     m_Action.TryStart(isApproach ? moveState : State::Idle);
@@ -33,6 +36,15 @@ std::optional<Vector3> EnemyRobotMeleeAIController::FindTargetPosition() const
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
 
     return target->GetTransform().GetPosition();
+}
+
+bool EnemyRobotMeleeAIController::IsTargetInElectricRange(const Vector3& targetPosition) const
+{
+    const EnemyRobotElectricAttackSettings& settings = m_Character.GetElectricAttackSettings();
+    const Vector3 toward = targetPosition - m_Character.GetTransform().GetPosition();
+    if (settings.TriggerRange <= 0.0f) return false;
+
+    return toward.LengthSquared() <= settings.TriggerRange * settings.TriggerRange;
 }
 
 bool EnemyRobotMeleeAIController::CanApproach(const Vector3& targetPosition, State moveState) const

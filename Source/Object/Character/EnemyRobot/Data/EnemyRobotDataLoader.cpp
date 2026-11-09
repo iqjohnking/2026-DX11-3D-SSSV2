@@ -160,6 +160,29 @@ namespace
         return data;
     }
 
+    EnemyRobotElectricAttackSettings ReadElectricAttack(const Json& object, const std::string& context)
+    {
+        JsonData::CheckKeys(object, {"triggerRange", "radius", "chargeSeconds", "activeSeconds", "recoverySeconds", "warningColor", "attack"},
+            true, context);
+        EnemyRobotElectricAttackSettings settings;
+        JsonData::ReadPositive(object, "triggerRange", settings.TriggerRange, context);
+        JsonData::ReadPositive(object, "radius", settings.Radius, context);
+        JsonData::ReadPositive(object, "chargeSeconds", settings.ChargeSeconds, context);
+        JsonData::ReadPositive(object, "recoverySeconds", settings.RecoverySeconds, context);
+        JsonData::ReadPositive(object, "activeSeconds", settings.ActiveSeconds, context);
+        if (settings.ActiveSeconds > settings.RecoverySeconds)
+        {
+            JsonData::Fail(context + ".activeSeconds", "must not exceed recoverySeconds.");
+        }
+        JsonData::ReadColor01(object, "warningColor", settings.WarningColor, context);
+        AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
+        if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Melee)
+        {
+            JsonData::Fail(context + ".attack", "must be valid with type Melee.");
+        }
+        return settings;
+    }
+
     EnemyRobotShootingSettings ReadShooting(const Json& object, const std::string& context)
     {
         JsonData::CheckKeys(object, {"attackRange", "retreatDistance", "cooldownSeconds", "aimTolerance",
@@ -201,9 +224,17 @@ bool EnemyRobotDataLoader::LoadCharacter(const char* path, EnemyRobotData& outDa
         const std::string context = path;
         const Json document = JsonData::LoadAsset(path);
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions"},
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "electricAttack"},
             true, context);
-        outData = ReadCharacter(document, context);
+        EnemyRobotData data = ReadCharacter(document, context);
+        const std::string attackContext = context + ".electricAttack";
+        data.ElectricAttack = ReadElectricAttack(JsonData::Object(document, "electricAttack", context), attackContext);
+        // 歩行の停止位置で放電を始められるようにする。
+        if (data.ElectricAttack.TriggerRange <= data.Actions.Walk.StopDistance)
+        {
+            JsonData::Fail(attackContext + ".triggerRange", "must be greater than actions.Walk.stopDistance.");
+        }
+        outData = std::move(data);
         return true;
     }
     catch (const std::exception& exception)

@@ -4,6 +4,18 @@
         "fadeRatePerSecond": 12.0,
         "restoreRatePerSecond": 6.0
     },
+    "cameraShake": {
+        "medium": {
+            "amplitudeDegrees": 0.36,
+            "durationSeconds": 0.14,
+            "cycles": 2.0
+        },
+        "heavy": {
+            "amplitudeDegrees": 0.72,
+            "durationSeconds": 0.21,
+            "cycles": 2.0
+        }
+    },
     "defaultAlphaDither": {
         "farFadeStart": 50.0,
         "farFadeEnd": 55.0,
@@ -70,7 +82,7 @@
         "ndotlCutoff": 0.01,
         "normalOffsetScale": 2.0,
         "pcfRadius": 1,
-        "quality": 2,
+        "quality": 1,
         "secondSplitFraction": 0.15625,
         "strength": 0.82
     },

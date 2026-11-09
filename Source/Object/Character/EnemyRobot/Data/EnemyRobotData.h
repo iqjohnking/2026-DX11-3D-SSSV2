@@ -34,11 +34,24 @@ struct EnemyRobotShootingSettings
     AttackSettings Attack{};
 };
 
-// ロボットの設定ファイル（assets/settings/enemy_robot*.json）から読み込む共通の調整値一式。
+// 近接放電の開始条件と判定。球の中心はロボットの体の中心に合わせる。
+struct EnemyRobotElectricAttackSettings
+{
+    float TriggerRange = 0.0f;
+    float Radius = 0.0f;
+    float ChargeSeconds = 0.0f;
+    float ActiveSeconds = 0.0f;
+    float RecoverySeconds = 0.0f;
+    DirectX::SimpleMath::Color WarningColor{1.0f, 1.0f, 1.0f, 1.0f};
+    AttackSettings Attack{};
+};
+
+// ロボットの設定ファイル（assets/settings/enemy_robot*.json）から読み込む調整値一式。
 struct EnemyRobotData
 {
     int MaxHealth = 1;
     CharacterMovementComponent::Settings Movement{};
     EnemyRobotBodySettings Body{};
     EnemyRobotActionSettingsSet Actions{};
+    EnemyRobotElectricAttackSettings ElectricAttack{};
 };

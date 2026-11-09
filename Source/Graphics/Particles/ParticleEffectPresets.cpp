@@ -53,19 +53,19 @@ namespace
         }
         if (settings.SpawnRadiusMin < 0.0f || settings.SpawnRadiusMax < settings.SpawnRadiusMin)
         {
-                JsonData::Fail(context + ".spawnRadius", "must satisfy 0 <= spawnRadiusMin <= spawnRadiusMax.");
+            JsonData::Fail(context + ".spawnRadius", "must satisfy 0 <= spawnRadiusMin <= spawnRadiusMax.");
         }
         if (settings.SpawnHeightMax < settings.SpawnHeightMin)
         {
-                JsonData::Fail(context + ".spawnHeight", "spawnHeightMax must not be less than spawnHeightMin.");
+            JsonData::Fail(context + ".spawnHeight", "spawnHeightMax must not be less than spawnHeightMin.");
         }
         if (settings.SpawnDelayMin < 0.0f || settings.SpawnDelayMax < settings.SpawnDelayMin)
         {
-                JsonData::Fail(context + ".spawnDelay", "must satisfy 0 <= spawnDelayMin <= spawnDelayMax.");
+            JsonData::Fail(context + ".spawnDelay", "must satisfy 0 <= spawnDelayMin <= spawnDelayMax.");
         }
         if (settings.FadeInEnd < 0.0f || settings.FadeOutStart < settings.FadeInEnd || settings.FadeOutStart > 1.0f)
         {
-                JsonData::Fail(context + ".fade", "must satisfy 0 <= fadeInEnd <= fadeOutStart <= 1.");
+            JsonData::Fail(context + ".fade", "must satisfy 0 <= fadeInEnd <= fadeOutStart <= 1.");
         }
         if (settings.SpawnInterval < 0.0f)
         {

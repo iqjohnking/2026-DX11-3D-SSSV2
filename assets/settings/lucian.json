@@ -119,6 +119,11 @@
             }
         }
     },
+    "podHoldSway": {
+        "maxDegrees": 10.0,
+        "degreesPerSpeed": 5.5,
+        "ratePerSecond": 9.0
+    },
     "actionDefaults": {
         "attackHitboxRadius": 0.3,
         "attack": {
