@@ -54,6 +54,7 @@ struct ParticleEmitterSettings
     // true は寿命に合わせて全画像・全コマを順番に再生する。
     bool IsTextureSequenceEnabled = false;
     bool IsAdditive = false;
+    bool IsFrameAspectRatioUsed = false;
 
     // 0 は手動発射だけ。連続発射は秒間隔で指定する。
     float SpawnInterval = 0.0f;

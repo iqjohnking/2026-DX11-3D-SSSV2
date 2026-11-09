@@ -44,9 +44,15 @@ void SpriteBillboard::Draw()
         position.y,
         position.z,
         1.0f);
+    DrawInFrame(facing);
+}
+
+void SpriteBillboard::DrawInFrame(const Matrix& frame)
+{
+    const Transform& transform = GetTransform();
     const Vector3& scale = transform.GetScale();
     // 共通頂点は下が +Y。ワールドの上方向へ合わせるため Y を反転する。
     const Matrix world = Matrix::CreateScale(scale.x, -scale.y, 1.0f) *
-        Matrix::CreateRotationZ(-transform.GetRotation().z) * facing;
+        Matrix::CreateRotationZ(-transform.GetRotation().z) * frame;
     DrawQuad(world);
 }

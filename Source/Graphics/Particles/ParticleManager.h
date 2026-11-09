@@ -2,6 +2,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <random>
 #include <string>
 #include <vector>
@@ -25,6 +26,7 @@ public:
     EmitterId CreateEmitter(const std::vector<std::string>& texturePaths, const ParticleEmitterSettings& settings, std::string& error);
     void UnregisterEmitter(EmitterId emitter);
     void SetEmitterPosition(EmitterId emitter, const DirectX::SimpleMath::Vector3& position);
+    void SetEmitterAttachmentTransform(EmitterId emitter, const DirectX::SimpleMath::Matrix& localToWorld);
     void SetEmissionEnabled(EmitterId emitter, bool isEnabled);
     void Emit(EmitterId emitter, std::size_t count);
     void ClearEmitter(EmitterId emitter);
@@ -45,6 +47,8 @@ private:
         ParticleEmitterSettings Settings;
         std::vector<std::shared_ptr<const Texture>> Textures;
         DirectX::SimpleMath::Vector3 Position{};
+        // 設定時は粒子をローカル座標で更新し、追従先の座標系で直交する二面に描く。
+        std::optional<DirectX::SimpleMath::Matrix> AttachmentTransform;
         float SpawnAccumulator = 0.0f;
         std::size_t AliveCount = 0;
         bool IsRegistered = true;

@@ -99,6 +99,13 @@ void ParticleEmitter::SetPosition(const DirectX::SimpleMath::Vector3& position)
     for (const ParticleEmitter::Layer& layer : m_Layers) m_Manager->SetEmitterPosition(layer.Id, position);
 }
 
+void ParticleEmitter::SetAttachmentTransform(const DirectX::SimpleMath::Matrix& localToWorld)
+{
+    if (!m_Manager) return;
+
+    for (const Layer& layer : m_Layers) m_Manager->SetEmitterAttachmentTransform(layer.Id, localToWorld);
+}
+
 void ParticleEmitter::SetEmissionEnabled(bool isEnabled)
 {
     m_IsEmissionEnabled = isEnabled;

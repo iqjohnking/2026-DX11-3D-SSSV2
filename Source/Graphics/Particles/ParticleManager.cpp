@@ -21,6 +21,7 @@
 #include "Resource/ResourceManager.h"
 
 using DirectX::SimpleMath::Color;
+using DirectX::SimpleMath::Matrix;
 using DirectX::SimpleMath::Vector3;
 
 ParticleManager::ParticleManager() = default;
@@ -117,6 +118,14 @@ void ParticleManager::SetEmitterPosition(EmitterId emitter, const Vector3& posit
     }
 
     m_Emitters.at(emitter).Position = position;
+}
+
+void ParticleManager::SetEmitterAttachmentTransform(EmitterId emitter, const Matrix& localToWorld)
+{
+    if (IsValidEmitter(emitter))
+    {
+        m_Emitters.at(emitter).AttachmentTransform = localToWorld;
+    }
 }
 
 void ParticleManager::UnregisterEmitter(EmitterId emitter)
@@ -309,8 +318,14 @@ void ParticleManager::Draw()
         m_Billboard->SetFramePaddingPixels(settings.AtlasPaddingPixels);
         const float scale = particle.StartScale + (particle.EndScale - particle.StartScale) * progress;
         Transform& transform = m_Billboard->GetTransform();
-        transform.SetPosition(particle.Position);
-        transform.SetScale({scale, scale, scale});
+        float height = scale;
+        if (settings.IsFrameAspectRatioUsed)
+        {
+            const float frameWidth = static_cast<float>(texture->GetWidth()) * cellWidth;
+            const float frameHeight = static_cast<float>(texture->GetHeight()) * cellHeight;
+            height *= frameHeight / frameWidth;
+        }
+        transform.SetScale({scale, height, scale});
         transform.SetRotation({0.0f, 0.0f, particle.Rotation});
         // 設定色の補間は従来どおり行い、描画時に RGB だけをリニアへ変換する。
         Color color = Color::Lerp(particle.StartColor, particle.EndColor, progress);
@@ -325,7 +340,19 @@ void ParticleManager::Draw()
             color.w *= progress / settings.FadeInEnd;
         }
         m_Billboard->SetColor(ColorSpace::SrgbToLinear(color));
-        m_Billboard->Draw();
+        if (emitter.AttachmentTransform.has_value())
+        {
+            // ローカル X 軸を共有する二面で描き、横から見ても片方が見えるようにする。
+            const Matrix particleFrame = Matrix::CreateTranslation(particle.Position) * *emitter.AttachmentTransform;
+            const Matrix crossedFrame = Matrix::CreateRotationX(DirectX::XM_PIDIV2) * particleFrame;
+            m_Billboard->DrawInFrame(particleFrame);
+            m_Billboard->DrawInFrame(crossedFrame);
+        }
+        else
+        {
+            transform.SetPosition(particle.Position);
+            m_Billboard->Draw();
+        }
     }
     context->OMSetBlendState(blend.Get(), factors, mask);
     context->OMSetDepthStencilState(depth.Get(), stencil);

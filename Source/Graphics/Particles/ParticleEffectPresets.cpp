@@ -88,7 +88,7 @@ namespace
             "speedMin", "speedMax", "lifeTimeMin", "lifeTimeMax", "startScaleMin", "startScaleMax", "endScaleMin",
             "endScaleMax", "startColor", "endColor", "gravity", "rotationMin", "rotationMax", "rotationSpeedMin",
             "rotationSpeedMax", "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount",
-            "randomAtlasFrame", "frameOffsetMin", "frameOffsetMax", "textureSequence", "additive", "spawnInterval",
+            "randomAtlasFrame", "frameOffsetMin", "frameOffsetMax", "textureSequence", "additive", "useFrameAspectRatio", "spawnInterval",
             "spawnCountMin", "spawnCountMax", "maxParticles", "spawnRadiusMin", "spawnRadiusMax",
             "spawnHeightMin", "spawnHeightMax", "spawnDelayMin", "spawnDelayMax", "fadeInEnd", "fadeOutStart"}, isAllRequired, context);
         if (object.contains("textures"))
@@ -156,6 +156,7 @@ namespace
         JsonData::Read(object, "frameOffsetMax", settings.FrameOffsetMax, context);
         JsonData::Read(object, "textureSequence", settings.IsTextureSequenceEnabled, context);
         JsonData::Read(object, "additive", settings.IsAdditive, context);
+        JsonData::Read(object, "useFrameAspectRatio", settings.IsFrameAspectRatioUsed, context);
         JsonData::Read(object, "spawnInterval", settings.SpawnInterval, context);
         JsonData::Read(object, "spawnCountMin", settings.SpawnCountMin, context);
         JsonData::Read(object, "spawnCountMax", settings.SpawnCountMax, context);

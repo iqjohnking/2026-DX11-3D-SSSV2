@@ -1,6 +1,8 @@
 ﻿#pragma once
 
+#include <array>
 #include <atomic>
+#include <cstddef>
 
 #include "Camera/CameraInteractionState.h"
 #include "Object/Character/EnemyBase.h"
@@ -37,6 +39,7 @@ public:
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
     bool Initialize(std::string& error);
     void SetTransform(const Transform& transform) override;
+    void SetActive(bool isActive) override;
     void Update(float deltaTime) override;
     void Draw() override;
     void DrawShadow() override;
@@ -60,10 +63,11 @@ protected:
 private:
     friend class EnemyRobotActionController;
     void UpdateBodyAndHurtColliders();
+    void UpdateElectricArcs();
     void FinishDeath();
     DirectX::SimpleMath::Matrix GetModelWorld() const;
     CameraInteractionState m_CameraInteraction;
-    const char* m_ModelPath;
+    const bool m_IsMelee;
     ObjectManager& m_Objects;
     CollisionSystem& m_Collision;
     // Animator が借用する骨格を、再生状態より長く保持する。
@@ -80,4 +84,10 @@ private:
     float m_HitFlashRemaining = 0.0f;
     EnemyRobotBodySettings m_Body{};
     ParticleEmitter m_DeathParticles;
+    static constexpr std::size_t kElectricArcSectionsPerRod = 4;
+    static constexpr std::size_t kElectricArcsPerRod = kElectricArcSectionsPerRod * 2;
+    std::array<ParticleEmitter, kElectricArcsPerRod> m_LeftElectricArcs;
+    std::array<ParticleEmitter, kElectricArcsPerRod> m_RightElectricArcs;
+    std::size_t m_LeftArmBoneIndex = 0;
+    std::size_t m_RightArmBoneIndex = 0;
 };

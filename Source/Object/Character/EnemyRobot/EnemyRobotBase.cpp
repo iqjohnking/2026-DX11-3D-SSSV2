@@ -31,12 +31,25 @@ namespace
     // 転存 FBX は高さ約 239。
     constexpr float kModelScale = 0.0067f;
     constexpr const char* kRangedModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx";
-    constexpr const char* kMeleeModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee.fbx";
+    constexpr const char* kMeleeModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx";
+    constexpr const char* kElectricArcEffect = "RobotElectricArc";
+    // 電極の露出部。FBX のスキニング前の座標で指定する。
+    constexpr float kElectrodeRootX = 19.0f;
+    constexpr float kElectrodeTipX = 53.937f;
+    constexpr float kElectrodeCenterZ = -85.0394f;
+    constexpr float kElectrodeRadius = 2.95f;
 }
 
 // ===== 初期化と外部からの編集 =====
 EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles, bool isMelee)
-    : EnemyBase(1), m_ModelPath(isMelee ? kMeleeModelPath : kRangedModelPath), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_DeathParticles(std::move(particles))
+    : EnemyBase(1), m_IsMelee(isMelee), m_Objects(objects), m_Collision(collision), m_ActionController(*this),
+      m_DeathParticles(particles),
+      m_LeftElectricArcs{
+          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
+          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles)},
+      m_RightElectricArcs{
+          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
+          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(std::move(particles))}
 {
     Collider body;
     body.type = ColliderType::Cylinder;
@@ -72,20 +85,51 @@ bool EnemyRobotBase::Initialize(std::string& error)
         error = "ResourceManager is unavailable.";
         return false;
     }
-    m_Model = resources->LoadSkinnedModel(m_ModelPath, error);
+    const char* modelPath = m_IsMelee ? kMeleeModelPath : kRangedModelPath;
+    m_Model = resources->LoadSkinnedModel(modelPath, error);
     if (!m_Model) return false;
 
     m_Shader = resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true);
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
 
-    if (!m_Animation.Initialize(m_ModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, error)) return false;
+    const Skeleton& skeleton = m_Model->GetSkeleton();
+    if (!m_Animation.Initialize(modelPath, skeleton, m_AnimationDefinitions, error)) return false;
+
+    if (m_IsMelee)
+    {
+        const int leftArmBoneIndex = skeleton.FindBoneIndex("left_arm");
+        const int rightArmBoneIndex = skeleton.FindBoneIndex("right_arm");
+        if (leftArmBoneIndex < 0 || rightArmBoneIndex < 0)
+        {
+            error = "Robot electric rods require left_arm and right_arm bones.";
+            return false;
+        }
+        m_LeftArmBoneIndex = static_cast<std::size_t>(leftArmBoneIndex);
+        m_RightArmBoneIndex = static_cast<std::size_t>(rightArmBoneIndex);
+
+        ParticleEffectData electricArc;
+        if (!ParticleEffectPresets::Load(kElectricArcEffect, electricArc, error)) return false;
+        for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+        {
+            if (!m_LeftElectricArcs[i].Initialize(electricArc, error) || !m_RightElectricArcs[i].Initialize(electricArc, error)) return false;
+        }
+    }
 
     ParticleEffectData explosion;
     if (!ParticleEffectPresets::Load("RobotExplosion", explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
-    // 初期接地と Collider だけを同期する。初期化で毎フレームの行動処理は呼ばない。
+    // 初期接地と Collider を同期する。初期化で毎フレームの行動処理は呼ばない。
     GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, 0.0f);
     UpdateBodyAndHurtColliders();
+    if (m_IsMelee)
+    {
+        UpdateElectricArcs();
+        for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+        {
+            m_LeftElectricArcs[i].SetEmissionEnabled(true);
+            m_RightElectricArcs[i].SetEmissionEnabled(true);
+        }
+    }
     return true;
 }
 
@@ -109,6 +153,28 @@ void EnemyRobotBase::SetTransform(const Transform& transform)
     UpdateBodyAndHurtColliders();
 }
 
+void EnemyRobotBase::SetActive(bool isActive)
+{
+    ObjectBase::SetActive(isActive);
+    if (!m_IsMelee) return;
+
+    const bool canEmit = isActive && IsAlive();
+    if (canEmit && m_Model)
+    {
+        UpdateElectricArcs();
+    }
+    for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+    {
+        m_LeftElectricArcs[i].SetEmissionEnabled(canEmit);
+        m_RightElectricArcs[i].SetEmissionEnabled(canEmit);
+        if (!isActive)
+        {
+            m_LeftElectricArcs[i].ClearParticles();
+            m_RightElectricArcs[i].ClearParticles();
+        }
+    }
+}
+
 // ===== 毎フレームの更新と描画 =====
 void EnemyRobotBase::Update(float deltaTime)
 {
@@ -129,6 +195,39 @@ void EnemyRobotBase::Update(float deltaTime)
     UpdateAI(deltaTime);
     m_ActionController.Update(m_Collision.CollectStageCollision(), deltaTime);
     UpdateBodyAndHurtColliders();
+    if (m_IsMelee && IsAlive())
+    {
+        UpdateElectricArcs();
+    }
+}
+
+void EnemyRobotBase::UpdateElectricArcs()
+{
+    const std::vector<Matrix>& bones = m_Animation.GetBoneMatrices();
+    const Matrix world = GetModelWorld();
+    const Matrix leftArmWorld = bones[m_LeftArmBoneIndex] * world;
+    const Matrix rightArmWorld = bones[m_RightArmBoneIndex] * world;
+    // 画像の横軸を電極に沿わせる。粒子の大きさに FBX の単位変換は掛けない。
+    Matrix leftFrame = Matrix::CreateWorld(Vector3::Zero, leftArmWorld.Up(), -leftArmWorld.Backward());
+    Matrix rightFrame = Matrix::CreateWorld(Vector3::Zero, -rightArmWorld.Up(), -rightArmWorld.Backward());
+    // 区間ごとに上下と前後へ一つずつ置き、隣り合う区間では反対側に置く。
+    for (std::size_t i = 0; i < kElectricArcSectionsPerRod; ++i)
+    {
+        const float fraction = (static_cast<float>(i) + 0.5f) / static_cast<float>(kElectricArcSectionsPerRod);
+        const float x = std::lerp(kElectrodeRootX, kElectrodeTipX, fraction);
+        const float radiusOffset = (i % 2 == 0) ? -kElectrodeRadius : kElectrodeRadius;
+        const float z = kElectrodeCenterZ + radiusOffset;
+        leftFrame.Translation(Vector3::Transform(Vector3(-x, 0.0f, z), leftArmWorld));
+        rightFrame.Translation(Vector3::Transform(Vector3(x, 0.0f, z), rightArmWorld));
+        m_LeftElectricArcs[i].SetAttachmentTransform(leftFrame);
+        m_RightElectricArcs[i].SetAttachmentTransform(rightFrame);
+
+        const std::size_t sideArcIndex = i + kElectricArcSectionsPerRod;
+        leftFrame.Translation(Vector3::Transform(Vector3(-x, radiusOffset, kElectrodeCenterZ), leftArmWorld));
+        rightFrame.Translation(Vector3::Transform(Vector3(x, radiusOffset, kElectrodeCenterZ), rightArmWorld));
+        m_LeftElectricArcs[sideArcIndex].SetAttachmentTransform(leftFrame);
+        m_RightElectricArcs[sideArcIndex].SetAttachmentTransform(rightFrame);
+    }
 }
 
 void EnemyRobotBase::Draw()
@@ -188,6 +287,14 @@ void EnemyRobotBase::OnDeath()
     // 致命傷の命中でも閃光を見せるため、ここでは混合率を 0 に戻さない。
     // ApplyHitReaction が先に閃光を設定し、残り時間 0 により次の Update で消える。
     //m_Appearance.Parameters.Flash.w = 0.0f;
+    if (m_IsMelee)
+    {
+        for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+        {
+            m_LeftElectricArcs[i].Stop();
+            m_RightElectricArcs[i].Stop();
+        }
+    }
     m_ActionController.OnDeath();
 }
 
@@ -262,5 +369,6 @@ bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& canc
         const std::string animationPath = std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile;
         if (!resources->LoadAnimationClip(modelPath, animationPath, error)) return false;
     }
+    if (isMelee && !ParticleEffectPresets::Preload(kElectricArcEffect, cancelled, error)) return false;
     return ParticleEffectPresets::Preload("RobotExplosion", cancelled, error);
 }

@@ -68,7 +68,7 @@ public:
     // 外部からの編集では、派生オブジェクトが座標と依存データを一緒に更新する。
     virtual void SetTransform(const Transform& transform) { m_Transform = transform; }
     bool IsActive() const { return m_IsActive && !m_IsDestroyRequested; }
-    void SetActive(bool isActive) { m_IsActive = isActive; }
+    virtual void SetActive(bool isActive) { m_IsActive = isActive; }
     bool IsDestroyRequested() const { return m_IsDestroyRequested; }
     std::vector<Collider>& GetColliders() { return m_Colliders; }
     const std::vector<Collider>& GetColliders() const { return m_Colliders; }
