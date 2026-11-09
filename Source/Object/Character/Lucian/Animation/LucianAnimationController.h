@@ -111,6 +111,9 @@ public:
     const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return GetPoseAnimator().GetBoneMatrices(); }
     DirectX::SimpleMath::Matrix GetNodeModelMatrix(int nodeIndex) const
     { return GetPoseAnimator().GetNodeModelMatrix(nodeIndex); }
+    // 表示中の姿勢へ後処理を重ねる。Foot IK と同じく、再生の更新の後に呼ぶ。
+    void ModifyLocalPose(const std::function<void(const Skeleton&, std::vector<DirectX::SimpleMath::Matrix>&)>& modifier)
+    { GetPoseAnimator().ModifyLocalPose(modifier); }
 private:
     bool RequestTransition(State state, const AnimationTransitionSettings& settings);
     bool BeginTransition(State state, const AnimationTransitionSettings& settings);

@@ -130,6 +130,12 @@
         "degreesPerSpeed": 5.5,
         "ratePerSecond": 9.0
     },
+    "earSpring": {
+        "stiffness": 180.0,
+        "dampingRatePerSecond": 8.0,
+        "inertia": 0.12,
+        "maxDegrees": 25.0
+    },
     "actionDefaults": {
         "attackHitboxRadius": 0.3,
         "attack": {

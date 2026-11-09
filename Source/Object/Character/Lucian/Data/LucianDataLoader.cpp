@@ -430,7 +430,7 @@ namespace
         // 7 でロック中の構図と子弾のカメラ設定を整理した。
         JsonData::RequireFormatVersion(document, 7, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "podHoldSway", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade"}, true, context);
+            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade"}, true, context);
         LucianCharacterData data;
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
@@ -598,6 +598,18 @@ namespace
         if (data.PodHoldSway.MaxDegrees >= 90.0f)
         {
             JsonData::Fail(swayContext + ".maxDegrees", "must be less than 90.");
+        }
+
+        const std::string earContext = context + ".earSpring";
+        const Json& ear = JsonData::Object(document, "earSpring", context);
+        JsonData::CheckKeys(ear, {"stiffness", "dampingRatePerSecond", "inertia", "maxDegrees"}, true, earContext);
+        JsonData::ReadPositive(ear, "stiffness", data.EarSpring.Stiffness, earContext);
+        JsonData::ReadNonNegative(ear, "dampingRatePerSecond", data.EarSpring.DampingRatePerSecond, earContext);
+        JsonData::ReadNonNegative(ear, "inertia", data.EarSpring.Inertia, earContext);
+        JsonData::ReadPositive(ear, "maxDegrees", data.EarSpring.MaxDegrees, earContext);
+        if (data.EarSpring.MaxDegrees >= 90.0f)
+        {
+            JsonData::Fail(earContext + ".maxDegrees", "must be less than 90.");
         }
 
         const std::string justContext = context + ".justEvade";

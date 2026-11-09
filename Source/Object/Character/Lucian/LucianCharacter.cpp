@@ -181,6 +181,15 @@ bool LucianCharacter::Initialize(std::string& error)
             return false;
         }
     }
+    constexpr std::array<std::array<const char*, 2>, 2> kEarBoneNames =
+    {{
+        {"Ear1.L", "Ear2.L"},
+        {"Ear1.R", "Ear2.R"},
+    }};
+    for (std::size_t i = 0; i < kEarBoneNames.size(); ++i)
+    {
+        if (!m_EarSprings[i].Initialize(m_Model->GetSkeleton(), kEarBoneNames[i], data.EarSpring, error)) return false;
+    }
     if (!m_AnimationController.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, m_Playbacks, data.FootIK, error)) return false;
 
     if (!m_AnimationController.ValidateActionEvents(m_ActionSettings, error)) return false;
@@ -211,6 +220,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_JustEvadeColliderId = AddCollider(std::move(just)).GetId();
     UpdateCombatColliders();
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
+    UpdateEarSprings(0.0f);
     UpdateSkirtCloth(0.0f);
     UpdateWeapons(0.0f);
 
@@ -285,6 +295,11 @@ void LucianCharacter::SetTransform(const Transform& transform)
     m_AnimationController.Update(0.0f);
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
     m_SkirtCloth.ResetMotion();
+    for (BoneSpringChain& ear : m_EarSprings)
+    {
+        ear.ResetMotion();
+    }
+    UpdateEarSprings(0.0f);
     UpdateSkirtCloth(0.0f);
     UpdateWeapons(0.0f);
     UpdateSwordCollider();
@@ -359,6 +374,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 足を地面へ合わせる（斜面・段差）。確定した姿勢と位置を使う。
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision);
     UpdatePodHoldSway(velocityBeforeMovement, gameDeltaTime);
+    // 耳の揺れ。頭の最終姿勢と子機を掴んだ傾きを使う。
+    UpdateEarSprings(gameDeltaTime);
     // スカートの布の揺れ。足の最終姿勢を使う。
     UpdateSkirtCloth(gameDeltaTime);
 
@@ -450,6 +467,19 @@ void LucianCharacter::UpdateSkirtCloth(float deltaTime)
         capsules[leg * 2 + 1] = {knee, ankle, (m_SkirtSettings.CalfRadius + m_SkirtSettings.LegMargin) * radiusScale};
     }
     m_SkirtCloth.Update(deltaTime, m_AnimationController.GetBoneMatrices(), world, capsules);
+}
+
+void LucianCharacter::UpdateEarSprings(float deltaTime)
+{
+    Matrix world = GetTransform().GetWorldMatrix();
+    world *= GetPodHoldSwayOffset(world);
+    m_AnimationController.ModifyLocalPose([&](const Skeleton& skeleton, std::vector<Matrix>& localPose)
+    {
+        for (BoneSpringChain& ear : m_EarSprings)
+        {
+            ear.Apply(skeleton, localPose, world, deltaTime);
+        }
+    });
 }
 
 bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actionSettingsSet)
@@ -576,6 +606,10 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionS
     UpdateSwordCollider();
     UpdateCombatColliders();
     m_SkirtCloth.ResetMotion();
+    for (BoneSpringChain& ear : m_EarSprings)
+    {
+        ear.ResetMotion();
+    }
     UpdateWeapons(0.0f);
     return true;
 }
@@ -1254,6 +1288,7 @@ void LucianCharacter::UpdateVictory(float deltaTime)
     GetMovement().Update(GetTransform(), stage, Vector3::Zero, false, deltaTime);
     m_AnimationController.Update(deltaTime);
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stage);
+    UpdateEarSprings(deltaTime);
     UpdateSkirtCloth(deltaTime);
     UpdateWeapons(deltaTime);
     if (Collider* body = FindCollider(m_BodyColliderId))

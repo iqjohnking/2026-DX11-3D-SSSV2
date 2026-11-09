@@ -3,6 +3,7 @@
 #include "Camera/GameplayCameraSettings.h"
 #include "Object/Character/CharacterMovementComponent.h"
 #include "Object/Character/Lucian/LucianLockOn.h"
+#include "Graphics/Animation/BoneSpringChain.h"
 #include "Graphics/Animation/FootIK.h"
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
@@ -44,6 +45,7 @@ struct LucianCharacterData
     LucianSwordSettings Sword{};
     LucianDroneSettings Drone{};
     LucianPodHoldSwaySettings PodHoldSway{};
+    BoneSpringSettings EarSpring{};
     LucianLockOnSettings LockOn{};
     CameraLockFramingSettings LockFraming{};
     LucianJustEvadeSettings JustEvade{};

@@ -12,6 +12,7 @@
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationController.h"
 #include "Graphics/Animation/SkinningPalette.h"
+#include "Graphics/Animation/BoneSpringChain.h"
 #include "Graphics/Animation/SkirtCloth.h"
 #include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
 #include "Object/Character/Lucian/Data/LucianCharacterData.h"
@@ -129,6 +130,7 @@ private:
     DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
     DirectX::SimpleMath::Matrix GetPodHoldGripShakeOffset(const DirectX::SimpleMath::Matrix& hitWorld) const;
     void UpdateSkirtCloth(float deltaTime);
+    void UpdateEarSprings(float deltaTime);
     void UpdateSwordCollider();
     void UpdateCombatColliders();
     void UpdateEventEffects();
@@ -184,6 +186,8 @@ private:
     std::size_t m_SkirtMeshIndex = 0;
     // 左右それぞれ、股・膝・足首のノード番号。
     std::array<int, 6> m_SkirtLegNodeIndices{{-1, -1, -1, -1, -1, -1}};
+    // 左右の耳の揺れ。各 Lucian が揺れの状態を持つ。
+    std::array<BoneSpringChain, 2> m_EarSprings;
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     LucianSword m_Sword;
