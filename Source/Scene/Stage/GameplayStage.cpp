@@ -127,7 +127,7 @@ const AreaLightingSettings* GameplayStage::ApplyPlayerAreaSettings(Game& game)
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!player || !player->IsActive() || !cameras ||
-        game.GetObjectManager().FindObject(player->GetId()) != player.get() || !cameras->IsGameplayCameraActive()) return nullptr;
+        game.GetObjectManager().FindObject(player->GetId()) != player.get()) return nullptr;
     if (const std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetTransform().GetPosition(), GetDefinition()))
     {
         if (!selection->CameraSettings || !selection->LightingSettings || !cameras->ApplyAreaCameraSettings(*selection->CameraSettings))

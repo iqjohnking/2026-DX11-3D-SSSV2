@@ -153,7 +153,7 @@ void EnemyRobotMelee::Update(float deltaTime)
         }
     }
     EnemyRobotBase::Update(deltaTime);
-    if (std::isfinite(deltaTime) && deltaTime >= 0.0f && !IsDestroyRequested() && IsAlive())
+    if (std::isfinite(deltaTime) && deltaTime >= 0.0f && IsAlive())
     {
         UpdateElectricArcs();
     }

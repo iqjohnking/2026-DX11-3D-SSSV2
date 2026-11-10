@@ -39,7 +39,7 @@ bool LucianLockOn::Update(const Camera* camera)
     if (m_TargetId == 0 || GetTargetPosition().has_value()) return false;
 
     const CharacterBase* target = dynamic_cast<const CharacterBase*>(m_Objects.FindObject(m_TargetId));
-    if (!target || !target->IsAlive() || target->IsDestroyRequested())
+    if (!target || !target->IsAlive())
     {
         // 死亡・削除時は通常の取得条件で次の敵を探す。
         m_TargetId = SelectTarget(0, camera);
@@ -81,7 +81,7 @@ bool LucianLockOn::IsCandidate(const CharacterBase& targetCharacter, float maxDi
 
     const AreaMovementMode mode = m_Character.GetMovement().GetAreaMovementSettings().Mode;
     if (mode != AreaMovementMode::Free3D && mode != AreaMovementMode::SideAxis && mode != AreaMovementMode::TopDown2D) return false;
-    if (!targetCharacter.IsAlive() || targetCharacter.IsDestroyRequested()) return false;
+    if (!targetCharacter.IsAlive()) return false;
     if (!m_Character.IsEnemyOf(targetCharacter)) return false;
 
     const float playerDistance = Vector3::Distance(m_Character.GetTransform().GetPosition(), targetCharacter.GetTransform().GetPosition());

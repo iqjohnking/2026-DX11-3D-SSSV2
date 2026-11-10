@@ -243,7 +243,7 @@ void LucianActionController::OnDeath()
 // 生存・入力有効・ノックバック中でない・プレビュー外で、方向が有限値のときだけ操作を受け付ける。
 bool LucianActionController::CanHandleActionInput(const Vector3& direction) const
 {
-    if (!m_Character.IsActive() || !m_Character.IsAlive() || !m_Character.IsInputEnabled()) return false;
+    if (!m_Character.IsAlive() || !m_Character.IsInputEnabled()) return false;
 
     if (m_Character.GetMovement().IsKnockbackActive()) return false;
 

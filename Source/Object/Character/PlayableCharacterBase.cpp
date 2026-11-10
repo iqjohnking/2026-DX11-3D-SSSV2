@@ -73,8 +73,6 @@ Vector3 PlayableCharacterBase::GetLocomotionMoveDirection(const Vector3& inputDi
 DirectX::SimpleMath::Vector3 PlayableCharacterBase::BuildMoveDirection() const
 {
     using namespace DirectX::SimpleMath;
-    if (!IsInputEnabled() || !IsAlive()) return Vector3::Zero;
-
     Vector3 input = Vector3::Zero;
     if (const std::shared_ptr<InputActions> actions = InputActions::GetInstance())
     {
