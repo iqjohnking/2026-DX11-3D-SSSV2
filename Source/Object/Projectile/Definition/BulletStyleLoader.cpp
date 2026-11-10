@@ -6,6 +6,10 @@
 #include <vector>
 
 #include "File/JsonData.h"
+#if defined(_DEBUG)
+#include "File/AssetPath.h"
+#include "File/JsonFile.h"
+#endif
 
 namespace
 {
@@ -125,3 +129,43 @@ bool BulletStyleLoader::Load(std::vector<BulletStyleSettings>& outStyles, std::s
         return false;
     }
 }
+
+#if defined(_DEBUG)
+bool BulletStyleLoader::Save(const std::vector<BulletStyleSettings>& styles, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
+        nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
+        const nlohmann::ordered_json defaults = document["defaults"];
+        constexpr const char* blendModes[] = {"opaque", "additive", "alpha"};
+        for (const BulletStyleSettings& style : styles)
+        {
+            Validate(style, std::string(kPath) + ".styles." + style.Name);
+            nlohmann::ordered_json& entry = document["styles"][style.Name];
+            JsonData::WriteDiff(entry, defaults, "blendMode", blendModes[static_cast<int>(style.BlendMode)]);
+            JsonData::WriteDiff(entry, defaults, "coreColor", JsonData::Numbers(style.CoreColor));
+            JsonData::WriteDiff(entry, defaults, "rimColor", JsonData::Numbers(style.RimColor));
+            JsonData::WriteDiff(entry, defaults, "rimPower", JsonData::Number(style.RimPower));
+            JsonData::WriteDiff(entry, defaults, "opacity", JsonData::Number(style.Opacity));
+            JsonData::WriteDiff(entry, defaults, "noiseColor", JsonData::Numbers(style.NoiseColor));
+            JsonData::WriteDiff(entry, defaults, "noiseScale", JsonData::Number(style.NoiseScale));
+            JsonData::WriteDiff(entry, defaults, "noiseSpeed", JsonData::Number(style.NoiseSpeed));
+            JsonData::WriteDiff(entry, defaults, "noiseContrast", JsonData::Number(style.NoiseContrast));
+            JsonData::WriteDiff(entry, defaults, "highlightColor", JsonData::Numbers(style.HighlightColor));
+            JsonData::WriteDiff(entry, defaults, "highlightPower", JsonData::Number(style.HighlightPower));
+            JsonData::WriteDiff(entry, defaults, "highlightDirection", JsonData::Numbers(style.HighlightDirection));
+            JsonData::WriteDiff(entry, defaults, "shading", JsonData::Number(style.Shading));
+            JsonData::WriteDiff(entry, defaults, "hitEffect", style.HitEffect);
+        }
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+#endif

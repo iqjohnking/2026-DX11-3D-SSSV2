@@ -150,7 +150,8 @@ void DebugManager::BeginFrame()
 void DebugManager::DrawContent(
     UINT width,
     UINT height,
-    const std::string& adapterName)
+    const std::string& adapterName,
+    SceneEditor& editor)
 {
     if (!m_IsInitialized) return;
 
@@ -174,8 +175,8 @@ void DebugManager::DrawContent(
         {
             cameras = CameraManager::GetInstance();
         }
-        ImGui_CameraDebug::Draw(cameras.get());
-        ImGui_LightingDebug::Draw(scene);
+        ImGui_CameraDebug::Draw(cameras.get(), scene, editor);
+        ImGui_LightingDebug::Draw(scene, editor);
     }
 }
 

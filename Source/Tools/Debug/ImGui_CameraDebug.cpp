@@ -6,6 +6,9 @@
 #include "Camera/FreeCameraController.h"
 #include "Core/Game.h"
 
+#include "Scene/Scenes/GameScene.h"
+
+#include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_ToolLayout.h"
 
 using namespace DirectX::SimpleMath;
@@ -61,7 +64,7 @@ namespace
     }
 }
 
-void ImGui_CameraDebug::Draw(CameraManager* manager)
+void ImGui_CameraDebug::Draw(CameraManager* manager, SceneBase* scene, SceneEditor& editor)
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Camera);
     if (!isOpen) return;
@@ -80,15 +83,19 @@ void ImGui_CameraDebug::Draw(CameraManager* manager)
             ImGui::Text("Position: %.2f, %.2f, %.2f", position.x, position.y, position.z);
             ImGui::Text("Target: %.2f, %.2f, %.2f", target.x, target.y, target.z);
             ImGui::Text("FOV: %.2f | Clip: %.3f / %.1f", DirectX::XMConvertToDegrees(camera.GetFieldOfView()), camera.GetNearPlane(), camera.GetFarPlane());
-            ImGui::TextWrapped("Select a camera profile in Scene Contents to edit area camera settings.");
-            if (const std::shared_ptr<Game> game = Game::GetInstance())
+            if (const GameScene* gameScene = dynamic_cast<const GameScene*>(scene))
             {
-                if (ImGui::Button("Reload saved gameplay camera settings"))
+                const StageAreaDefinition* area = gameScene->GetCurrentArea();
+                const std::string& cameraId = (area && !area->CameraProfileId.empty()) ? area->CameraProfileId : gameScene->GetDefinition().DefaultCameraProfileId;
+                ImGui::Text("Camera profile: %s", cameraId.c_str());
+                if (ImGui::Button("Edit this camera profile"))
                 {
-                    game->RequestGameplayCameraSettingsReload();
+                    editor.Select(EditorSelection::Kind::CameraProfile, cameraId);
                 }
-                const std::string& message = game->GetGameplayCameraSettingsMessage();
-                ImGui::TextWrapped("%s", message.c_str());
+            }
+            if (ImGui::Button("Edit hit shake / occlusion fade"))
+            {
+                editor.Select(EditorSelection::Kind::GameplayCamera);
             }
             if (FreeCameraController* controller = dynamic_cast<FreeCameraController*>(manager->GetCameraController()))
             {

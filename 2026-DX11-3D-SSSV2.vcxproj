@@ -755,6 +755,11 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Tools\ImGui_ToolLayout.h" />
+    <ClInclude Include="Source\Tools\ImGui_SettingsBar.h" />
+    <ClInclude Include="Source\Tools\Editor\Character\ImGui_CombatSettings.h" />
+    <ClCompile Include="Source\Tools\Editor\Character\ImGui_CombatSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="Source\Tools\ImGui_ToolLayout.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>

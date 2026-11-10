@@ -23,4 +23,17 @@ namespace AttackSettingsLoader
         JsonData::Read(object, "shakeDistance", attack.ShakeDistance, context);
         JsonData::Read(object, "shakeSeconds", attack.ShakeSeconds, context);
     }
+
+    void Write(nlohmann::ordered_json& object, const AttackSettings& attack)
+    {
+        constexpr const char* strengths[] = {"None", "Light", "Medium", "Heavy"};
+        object["damage"] = attack.Damage;
+        object["type"] = (attack.Type == AttackType::Melee) ? "Melee" : "Ranged";
+        object["strength"] = strengths[static_cast<int>(attack.Strength)];
+        object["knockbackSpeed"] = JsonData::Number(attack.KnockbackSpeed);
+        object["launchSpeed"] = JsonData::Number(attack.LaunchSpeed);
+        object["knockbackSeconds"] = JsonData::Number(attack.KnockbackSeconds);
+        object["shakeDistance"] = JsonData::Number(attack.ShakeDistance);
+        object["shakeSeconds"] = JsonData::Number(attack.ShakeSeconds);
+    }
 }

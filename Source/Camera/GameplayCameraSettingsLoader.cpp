@@ -4,6 +4,10 @@
 
 #include "Camera/GameplayCameraSettings.h"
 #include "File/JsonData.h"
+#if defined(_DEBUG)
+#include "File/AssetPath.h"
+#include "File/JsonFile.h"
+#endif
 
 namespace
 {
@@ -71,3 +75,37 @@ bool GameplayCameraSettingsLoader::Load(GameplayCameraSettings& outSettings, std
         return false;
     }
 }
+
+#if defined(_DEBUG)
+bool GameplayCameraSettingsLoader::Save(const GameplayCameraSettings& settings, std::string& message)
+{
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
+        nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
+        nlohmann::ordered_json& occlusion = document["occlusion"];
+        occlusion["opacity"] = JsonData::Number(settings.Occlusion.Opacity);
+        occlusion["fadeRatePerSecond"] = JsonData::Number(settings.Occlusion.FadeRatePerSecond);
+        occlusion["restoreRatePerSecond"] = JsonData::Number(settings.Occlusion.RestoreRatePerSecond);
+        const auto writeProfile = [](nlohmann::ordered_json& object, const CameraShakeSettings::Profile& profile)
+        {
+            object["amplitudeDegrees"] = JsonData::Number(profile.AmplitudeDegrees);
+            object["durationSeconds"] = JsonData::Number(profile.DurationSeconds);
+            object["cycles"] = JsonData::Number(profile.Cycles);
+        };
+        writeProfile(document["hitShake"]["medium"], settings.HitShake.Medium);
+        writeProfile(document["hitShake"]["heavy"], settings.HitShake.Heavy);
+        const Json checked = document;
+        DecodeHitShake(checked, kPath);
+        DecodeOcclusion(checked, kPath);
+        JsonFile::Save(path, document);
+        message = std::string("Saved ") + kPath;
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        message = error.what();
+        return false;
+    }
+}
+#endif

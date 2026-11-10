@@ -4,6 +4,10 @@
 #include <utility>
 
 #include "File/JsonData.h"
+#if defined(_DEBUG)
+#include "File/AssetPath.h"
+#include "File/JsonFile.h"
+#endif
 
 namespace
 {
@@ -82,3 +86,64 @@ bool BulletPatternLoader::Load(const std::string& name, BulletPatternSettings& o
         return false;
     }
 }
+
+#if defined(_DEBUG)
+bool BulletPatternLoader::LoadAll(std::vector<BulletPatternSettings>& outPatterns, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::string context = kPath;
+        // 手書きの並びのまま一覧に出すため、順序を保つ文書で名前を集める。
+        const nlohmann::ordered_json document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(kPath));
+        std::vector<BulletPatternSettings> result;
+        for (const auto& [name, value] : document.at("patterns").items())
+        {
+            (void)value;
+            BulletPatternSettings pattern;
+            if (!Load(name, pattern, error)) return false;
+
+            result.push_back(std::move(pattern));
+        }
+        outPatterns = std::move(result);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool BulletPatternLoader::SaveAll(const std::vector<BulletPatternSettings>& patterns, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
+        nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
+        const nlohmann::ordered_json defaults = document["defaults"];
+        for (const BulletPatternSettings& pattern : patterns)
+        {
+            Validate(pattern, std::string(kPath) + ".patterns." + pattern.Name);
+            nlohmann::ordered_json& entry = document["patterns"][pattern.Name];
+            JsonData::WriteDiff(entry, defaults, "count", pattern.Count);
+            JsonData::WriteDiff(entry, defaults, "spreadDegrees", JsonData::Number(pattern.SpreadDegrees));
+            JsonData::WriteDiff(entry, defaults, "waves", pattern.Waves);
+            JsonData::WriteDiff(entry, defaults, "aim", (pattern.Aim == BulletPatternAim::EachWave) ? "eachWave" : "lockAtStart");
+            JsonData::WriteDiff(entry, defaults, "projectileSpeed", JsonData::Number(pattern.ProjectileSpeed));
+            JsonData::WriteDiff(entry, defaults, "projectileLifetimeSeconds", JsonData::Number(pattern.ProjectileLifetimeSeconds));
+            JsonData::WriteDiff(entry, defaults, "projectileRadius", JsonData::Number(pattern.ProjectileRadius));
+            JsonData::WriteDiff(entry, defaults, "projectileStyle", pattern.ProjectileStyle);
+            JsonData::WriteDiff(entry, defaults, "projectileIntensity", JsonData::Number(pattern.ProjectileIntensity));
+        }
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+#endif

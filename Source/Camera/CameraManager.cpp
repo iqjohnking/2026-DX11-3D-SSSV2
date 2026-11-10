@@ -243,8 +243,7 @@ void CameraManager::UpdateOcclusion(float deltaTime)
     std::array<Segment, 3> rays{};
     std::span<const Segment> segments;
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    if (settings.IsEnabled && IsGameplayCameraActive() && !IsPhotoModeActive() && player && player->IsActive() &&
-        m_Objects->FindObject(player->GetId()) == player.get())
+    if (settings.IsEnabled && IsGameplayCameraActive() && !IsPhotoModeActive() && player && player->IsAlive())
     {
         for (const Collider& collider : player->GetColliders())
         {

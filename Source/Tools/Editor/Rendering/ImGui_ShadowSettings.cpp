@@ -17,7 +17,11 @@ bool ImGui_ShadowSettings::Draw(ShadowMapPass& shadowPass, Renderer& renderer, s
     }
     if (shadowPass.GetPlayerQuality() != ShadowMapPass::kPlayerQualityAuthored)
     {
-        ImGui::TextDisabled("Player preference overrides Enabled/Quality at runtime.");
+        // 上の二項目は保存する既定値。画面に出ているのは玩家の選択なので、変えても見た目は変わらない。
+        const int playerQuality = shadowPass.GetPlayerQuality();
+        ImGui::TextColored({1.0f, 0.75f, 0.25f, 1.0f}, "Enabled / Quality above are the saved defaults and are not shown now.");
+        ImGui::TextColored({1.0f, 0.75f, 0.25f, 1.0f}, "Showing the pause menu choice: %s",
+            (playerQuality == ShadowMapPass::kPlayerQualityOff) ? "Off" : qualities[playerQuality - 1]);
     }
     ImGui::Text(
         "CSM: %u cascades, %u x %u each",

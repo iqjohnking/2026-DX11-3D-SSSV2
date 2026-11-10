@@ -12,9 +12,11 @@
 #include "Graphics/Particles/ParticleEffectPresets.h"
 
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
+#include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 #include "Tools/Editor/Character/LucianSettingsEditor.h"
+#include "Tools/ImGui_SettingsBar.h"
 
 namespace
 {
@@ -772,5 +774,134 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     }
     ImGui::EndDisabled();
     ImGui::EndDisabled();
+    ImGui::PopID();
+}
+
+namespace
+{
+    bool s_IsBodyModified = false;
+    std::string s_BodyMessage;
+    LucianSkirtSettings s_SkirtDraft;
+    BoneSpringSettings s_EarDraft;
+    std::uint64_t s_BodyCharacterId = 0;
+
+    bool DrawSpring(BoneSpringSettings& spring)
+    {
+        bool isChanged = ImGui::DragFloat("Stiffness", &spring.Stiffness, 1.0f, 0.01f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("アニメーションの姿勢へ戻る強さ。大きいほど硬く、揺れが速い。");
+        isChanged |= ImGui::DragFloat("Damping rate (/sec)", &spring.DampingRatePerSecond, 0.1f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("揺れが収まる速さ。0 は揺れ続ける。");
+        isChanged |= ImGui::DragFloat("Inertia", &spring.Inertia, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("根元の速度変化を先端の揺れへ伝える割合。0 は揺れない。");
+        isChanged |= ImGui::DragFloat("Max degrees", &spring.MaxDegrees, 0.5f, 0.1f, 89.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("アニメーションの向きから曲がれる最大角度。");
+        return isChanged;
+    }
+}
+
+bool ImGui_LucianSettings::IsBodyModified() { return s_IsBodyModified; }
+
+void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
+{
+    ImGui::PushID("Body");
+    if (s_BodyCharacterId != character.GetId())
+    {
+        s_BodyCharacterId = character.GetId();
+        if (s_IsBodyModified)
+        {
+            character.SetSkirtSettings(s_SkirtDraft);
+            character.SetEarSpringSettings(s_EarDraft);
+        }
+    }
+    LucianSkirtSettings skirt = character.GetSkirtSettings();
+    BoneSpringSettings ear = character.GetEarSpringSettings();
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Body", "all Lucian", "assets/settings/lucian.json", s_IsBodyModified);
+    if (action == ImGui_SettingsBar::Action::Save && LucianDataLoader::SaveBodySettings(skirt, ear, s_BodyMessage))
+    {
+        s_IsBodyModified = false;
+        s_BodyMessage = "Saved skirt and ear settings.";
+    }
+    bool isChanged = false;
+    if (action == ImGui_SettingsBar::Action::Reload)
+    {
+        LucianCharacterData data;
+        if (LucianDataLoader::LoadCharacter(data, s_BodyMessage))
+        {
+            skirt = data.Skirt;
+            ear = data.EarSpring;
+            isChanged = true;
+            s_BodyMessage = "Reloaded skirt and ear settings.";
+        }
+    }
+    ImGui::TextDisabled("Changes apply immediately.");
+    if (!s_BodyMessage.empty())
+    {
+        ImGui::TextWrapped("%s", s_BodyMessage.c_str());
+    }
+    bool isEdited = false;
+    ImGui::SeparatorText("Ear spring");
+    ImGui::PushID("Ear");
+    isEdited |= DrawSpring(ear);
+    ImGui::PopID();
+
+    // 表示に使う方式は玩家の選択。もう一方も編集できるが、切り替えるまで見た目は変わらない。
+    const bool isBoneSpring = character.IsSkirtBoneSpringEnabled();
+    ImGui::SeparatorText("Skirt");
+    ImGui::TextWrapped("Active: %s. Switch in the pause menu (Skirt motion).", (isBoneSpring) ? "Bone spring" : "Mesh cloth");
+    if (ImGui::TreeNodeEx((isBoneSpring) ? "Bone skirt (active)###BoneSpring" : "Bone skirt (inactive)###BoneSpring", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::TextDisabled("These settings affect the bone skirt only.");
+        ImGui::SeparatorText("Leg collision");
+        isEdited |= ImGui::DragFloat("Upper leg size", &skirt.SpringThighRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("太ももの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
+        isEdited |= ImGui::DragFloat("Lower leg size", &skirt.SpringCalfRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("ふくらはぎの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
+        isEdited |= ImGui::DragFloat("Leg gap", &skirt.SpringLegMargin, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("大きくすると、太ももとふくらはぎの両方からスカートが離れます。");
+        ImGui::SeparatorText("Motion");
+        isEdited |= DrawSpring(skirt.Spring);
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNodeEx((isBoneSpring) ? "Mesh skirt (inactive)###Cloth" : "Mesh skirt (active)###Cloth", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::TextDisabled("These settings affect the mesh skirt only.");
+        ImGui::SeparatorText("Leg collision");
+        isEdited |= ImGui::DragFloat("Upper leg size", &skirt.ThighRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("太ももの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
+        isEdited |= ImGui::DragFloat("Lower leg size", &skirt.CalfRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("ふくらはぎの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
+        isEdited |= ImGui::DragFloat("Leg gap", &skirt.LegMargin, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("大きくすると、太ももとふくらはぎの両方からスカートが離れます。");
+        ImGui::SeparatorText("Motion");
+        SkirtClothSettings& cloth = skirt.Cloth;
+        isEdited |= ImGui::DragFloat("Follow strength", &cloth.FollowStrength, 0.5f, 0.0f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("アニメーションの位置へ引き戻す強さ。");
+        isEdited |= ImGui::DragFloat("Damping", &cloth.Damping, 0.1f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isEdited |= ImGui::DragFloat("Gravity", &cloth.Gravity, 0.05f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isEdited |= ImGui::SliderFloat("Edge stiffness", &cloth.EdgeStiffness, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("辺の長さを戻す割合。0 は戻さない、1 は一回で全量。");
+        isEdited |= ImGui::DragFloat("Max displacement", &cloth.MaxDisplacement, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("アニメーション位置からの最大変位。");
+        isEdited |= ImGui::DragFloat("Max speed", &cloth.MaxSpeed, 0.05f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isEdited |= ImGui::DragFloat("Reset distance", &cloth.ResetDistance, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("目標位置がこれ以上跳んだら慣性を捨てて目標へ戻す。");
+        ImGui::TreePop();
+    }
+    if (isEdited)
+    {
+        s_IsBodyModified = true;
+        s_SkirtDraft = skirt;
+        s_EarDraft = ear;
+        s_BodyMessage.clear();
+    }
+    if (isEdited || isChanged)
+    {
+        character.SetSkirtSettings(skirt);
+        character.SetEarSpringSettings(ear);
+    }
+    if (action == ImGui_SettingsBar::Action::Reload && isChanged)
+    {
+        s_IsBodyModified = false;
+    }
     ImGui::PopID();
 }

@@ -18,6 +18,8 @@ struct LucianSkirtSettings
     float SpringThighRadius = 0.0f;
     float CalfRadius = 0.0f;
     float LegMargin = 0.0f;
+    float SpringCalfRadius = 0.0f;
+    float SpringLegMargin = 0.0f;
     SkirtClothSettings Cloth{};
     BoneSpringSettings Spring{};
 };

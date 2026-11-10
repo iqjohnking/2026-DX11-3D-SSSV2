@@ -442,8 +442,8 @@ namespace
     LucianCharacterData DecodeCharacter(const Json& document)
     {
         const std::string context = LucianDataLoader::kCharacterPath;
-        // 7 でロック中の構図と子弾のカメラ設定を整理した。
-        JsonData::RequireFormatVersion(document, 7, context);
+        // 8 でスカートの脚との衝突を方式ごとに分けた。
+        JsonData::RequireFormatVersion(document, 8, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
             "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade"}, true, context);
         LucianCharacterData data;
@@ -496,13 +496,16 @@ namespace
 
         const std::string skirtContext = context + ".skirt";
         const Json& skirt = JsonData::Object(document, "skirt", context);
-        JsonData::CheckKeys(skirt, {"thighRadius", "springThighRadius", "calfRadius", "legMargin", "followStrength", "damping", "gravity",
+        JsonData::CheckKeys(skirt, {"thighRadius", "springThighRadius", "calfRadius", "legMargin", "springCalfRadius", "springLegMargin", "followStrength", "damping", "gravity",
             "edgeStiffness", "maxDisplacement", "maxSpeed", "resetDistance", "spring"}, true, skirtContext);
         JsonData::Read(skirt, "thighRadius", data.Skirt.ThighRadius, skirtContext);
         JsonData::Read(skirt, "springThighRadius", data.Skirt.SpringThighRadius, skirtContext);
         JsonData::Read(skirt, "calfRadius", data.Skirt.CalfRadius, skirtContext);
         JsonData::Read(skirt, "legMargin", data.Skirt.LegMargin, skirtContext);
-        if (data.Skirt.ThighRadius <= 0.0f || data.Skirt.SpringThighRadius <= 0.0f || data.Skirt.CalfRadius <= 0.0f || data.Skirt.LegMargin < 0.0f)
+        JsonData::Read(skirt, "springCalfRadius", data.Skirt.SpringCalfRadius, skirtContext);
+        JsonData::Read(skirt, "springLegMargin", data.Skirt.SpringLegMargin, skirtContext);
+        if (data.Skirt.ThighRadius <= 0.0f || data.Skirt.SpringThighRadius <= 0.0f || data.Skirt.CalfRadius <= 0.0f ||
+            data.Skirt.SpringCalfRadius <= 0.0f || data.Skirt.LegMargin < 0.0f || data.Skirt.SpringLegMargin < 0.0f)
         {
             JsonData::Fail(skirtContext, "radii must be positive and the margin must not be negative.");
         }
@@ -562,8 +565,13 @@ namespace
             "projectileRadius", "aimRayDistance", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction"},
             true, shootingContext);
         LucianDroneShootingSettings& settings = data.Drone.Shooting;
-        const Json& cameraInteraction = JsonData::Object(shooting, "cameraInteraction", shootingContext);
-        CameraInteractionSettingsLoader::Read(cameraInteraction, settings.CameraInteraction, shootingContext + ".cameraInteraction");
+        const std::string cameraContext = shootingContext + ".cameraInteraction";
+        Json cameraInteraction = JsonData::Object(shooting, "cameraInteraction", shootingContext);
+        JsonData::CheckKeys(cameraInteraction, {"nearFadeEnabled", "farFadeEnabled", "nearFadeEnd", "nearFadeStart", "farFadeStart", "farFadeEnd"}, false, cameraContext);
+        // 子弾はカメラを押さず、遮蔽判定にも使わない。
+        cameraInteraction["collisionEnabled"] = false;
+        cameraInteraction["occlusionFadeEnabled"] = false;
+        CameraInteractionSettingsLoader::Read(cameraInteraction, settings.CameraInteraction, cameraContext);
         JsonData::Read(shooting, "intervalSeconds", settings.IntervalSeconds, shootingContext);
         JsonData::Read(shooting, "projectileSpeed", settings.ProjectileSpeed, shootingContext);
         JsonData::Read(shooting, "projectileLifetimeSeconds", settings.ProjectileLifetimeSeconds, shootingContext);
@@ -929,7 +937,86 @@ bool LucianDataLoader::SaveDroneProjectileCameraInteraction(const CameraInteract
         DecodeCharacter(document);
         OrderedJson interaction = OrderedJson::object();
         CameraInteractionSettingsLoader::Write(interaction, settings);
+        interaction.erase("collisionEnabled");
+        interaction.erase("occlusionFadeEnabled");
         document["drone"]["shooting"]["cameraInteraction"] = std::move(interaction);
+        DecodeCharacter(document);
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception) { error = exception.what(); return false; }
+}
+
+bool LucianDataLoader::SaveBodySettings(const LucianSkirtSettings& skirt, const BoneSpringSettings& earSpring, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
+        OrderedJson document = JsonFile::LoadOrdered(path);
+        DecodeCharacter(document);
+        const auto writeSpring = [](OrderedJson& object, const BoneSpringSettings& spring)
+        {
+            object["stiffness"] = JsonData::Number(spring.Stiffness);
+            object["dampingRatePerSecond"] = JsonData::Number(spring.DampingRatePerSecond);
+            object["inertia"] = JsonData::Number(spring.Inertia);
+            object["maxDegrees"] = JsonData::Number(spring.MaxDegrees);
+        };
+        OrderedJson& object = document["skirt"];
+        object["thighRadius"] = JsonData::Number(skirt.ThighRadius);
+        object["springThighRadius"] = JsonData::Number(skirt.SpringThighRadius);
+        object["calfRadius"] = JsonData::Number(skirt.CalfRadius);
+        object["legMargin"] = JsonData::Number(skirt.LegMargin);
+        object["springCalfRadius"] = JsonData::Number(skirt.SpringCalfRadius);
+        object["springLegMargin"] = JsonData::Number(skirt.SpringLegMargin);
+        object["followStrength"] = JsonData::Number(skirt.Cloth.FollowStrength);
+        object["damping"] = JsonData::Number(skirt.Cloth.Damping);
+        object["gravity"] = JsonData::Number(skirt.Cloth.Gravity);
+        object["edgeStiffness"] = JsonData::Number(skirt.Cloth.EdgeStiffness);
+        object["maxDisplacement"] = JsonData::Number(skirt.Cloth.MaxDisplacement);
+        object["maxSpeed"] = JsonData::Number(skirt.Cloth.MaxSpeed);
+        object["resetDistance"] = JsonData::Number(skirt.Cloth.ResetDistance);
+        writeSpring(object["spring"], skirt.Spring);
+        writeSpring(document["earSpring"], earSpring);
+        DecodeCharacter(document);
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception) { error = exception.what(); return false; }
+}
+
+bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
+        OrderedJson document = JsonFile::LoadOrdered(path);
+        DecodeCharacter(document);
+        OrderedJson& foot = document["footIK"];
+        foot["searchUp"] = JsonData::Number(data.FootIK.SearchUp);
+        foot["searchDown"] = JsonData::Number(data.FootIK.SearchDown);
+        foot["contactRange"] = JsonData::Number(data.FootIK.ContactRange);
+        foot["soleOffset"] = JsonData::Number(data.FootIK.SoleOffset);
+        foot["positionWeight"] = JsonData::Number(data.FootIK.PositionWeight);
+        foot["rotationWeight"] = JsonData::Number(data.FootIK.RotationWeight);
+        OrderedJson& just = document["justEvade"];
+        just["radiusScale"] = JsonData::Number(data.JustEvade.RadiusScale);
+        just["messageSeconds"] = JsonData::Number(data.JustEvade.MessageSeconds);
+        OrderedJson& lock = document["lockOn"];
+        lock["acquireDistance"] = JsonData::Number(data.LockOn.AcquireDistance);
+        lock["releaseDistance"] = JsonData::Number(data.LockOn.ReleaseDistance);
+        lock["switchStickDeadZone"] = JsonData::Number(data.LockOn.SwitchStickDeadZone);
+        OrderedJson& framing = lock["framing"];
+        framing["nearLookDistance"] = JsonData::Number(data.LockFraming.NearLookDistance);
+        framing["farLookDistance"] = JsonData::Number(data.LockFraming.FarLookDistance);
+        framing["armYawSpeed"] = JsonData::Number(data.LockFraming.ArmYawSpeed);
+        framing["minArmLength"] = JsonData::Number(data.LockFraming.MinArmLength);
+        framing["maxArmLength"] = JsonData::Number(data.LockFraming.MaxArmLength);
+        framing["armDistanceScale"] = JsonData::Number(data.LockFraming.ArmDistanceScale);
+        framing["armLengthSpeed"] = JsonData::Number(data.LockFraming.ArmLengthSpeed);
+        framing["lockLookSpeed"] = JsonData::Number(data.LockFraming.LockLookSpeed);
+        framing["unlockLookSpeed"] = JsonData::Number(data.LockFraming.UnlockLookSpeed);
         DecodeCharacter(document);
         JsonFile::Save(path, document);
         return true;

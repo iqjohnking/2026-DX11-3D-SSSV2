@@ -39,7 +39,8 @@ public:
     void DrawContent(
         UINT width,
         UINT height,
-        const std::string& adapterName);
+        const std::string& adapterName,
+        SceneEditor& editor);
     void EndFrame();
     void SetPerformance(const FramePerformance& performance);
     void ToggleVisible();

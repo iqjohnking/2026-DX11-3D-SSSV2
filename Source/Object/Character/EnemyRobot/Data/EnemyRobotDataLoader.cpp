@@ -7,6 +7,10 @@
 #include "Collision/AttackSettingsLoader.h"
 
 #include "File/JsonData.h"
+#if defined(_DEBUG)
+#include "File/AssetPath.h"
+#include "File/JsonFile.h"
+#endif
 
 namespace
 {
@@ -216,13 +220,10 @@ namespace
     }
 }
 
-bool EnemyRobotDataLoader::LoadCharacter(const char* path, EnemyRobotData& outData, std::string& error)
+namespace
 {
-    error.clear();
-    try
+    EnemyRobotData DecodeMelee(const Json& document, const std::string& context)
     {
-        const std::string context = path;
-        const Json document = JsonData::LoadAsset(path);
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "electricAttack"},
             true, context);
@@ -234,7 +235,47 @@ bool EnemyRobotDataLoader::LoadCharacter(const char* path, EnemyRobotData& outDa
         {
             JsonData::Fail(attackContext + ".triggerRange", "must be greater than actions.Walk.stopDistance.");
         }
-        outData = std::move(data);
+        return data;
+    }
+
+    EnemyRobotData DecodeRanged(const Json& document, const std::string& context, EnemyRobotShootingSettings& outShooting)
+    {
+        JsonData::RequireFormatVersion(document, kFormatVersion, context);
+        JsonData::CheckKeys(document,
+            {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting"}, true, context);
+        EnemyRobotData data = ReadCharacter(document, context);
+        outShooting = ReadShooting(JsonData::Object(document, "shooting", context), context + ".shooting");
+        return data;
+    }
+
+    EnemyRobotAnimationDefinitionSet DecodeAnimations(const Json& document, const std::string& context)
+    {
+        JsonData::RequireFormatVersion(document, 2, context);
+        JsonData::CheckKeys(document, {"formatVersion", "defaults", "animations"}, true, context);
+        EnemyRobotAnimationDefinition defaults;
+        ReadAnimation(JsonData::Object(document, "defaults", context), defaults, true, context + ".defaults");
+        const Json& animations = JsonData::Object(document, "animations", context);
+        const std::string animationsContext = context + ".animations";
+        JsonData::CheckKeys(animations, {"Idle", "Walk", "WalkBack", "Run", "Shoot", "Damage", "Death"}, true,
+            animationsContext);
+        EnemyRobotAnimationDefinitionSet result;
+        for (const auto& [name, member] : kAnimations)
+        {
+            EnemyRobotAnimationDefinition& animation = result.*member;
+            animation = defaults;
+            ReadAnimation(JsonData::Object(animations, name, animationsContext), animation, false,
+                animationsContext + "." + name);
+        }
+        return result;
+    }
+}
+
+bool EnemyRobotDataLoader::LoadCharacter(const char* path, EnemyRobotData& outData, std::string& error)
+{
+    error.clear();
+    try
+    {
+        outData = DecodeMelee(JsonData::LoadAsset(path), path);
         return true;
     }
     catch (const std::exception& exception)
@@ -250,14 +291,8 @@ bool EnemyRobotDataLoader::LoadRangedCharacter(
     error.clear();
     try
     {
-        const std::string context = kRangedCharacterPath;
-        const Json document = JsonData::LoadAsset(kRangedCharacterPath);
-        JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document,
-            {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting"}, true, context);
-        EnemyRobotData data = ReadCharacter(document, context);
-        EnemyRobotShootingSettings shooting = ReadShooting(JsonData::Object(document, "shooting", context),
-            context + ".shooting");
+        EnemyRobotShootingSettings shooting;
+        EnemyRobotData data = DecodeRanged(JsonData::LoadAsset(kRangedCharacterPath), kRangedCharacterPath, shooting);
         // 両方の読み込みが成功してから出力を置き換える。
         outData = std::move(data);
         outShooting = std::move(shooting);
@@ -275,25 +310,7 @@ bool EnemyRobotDataLoader::LoadAnimations(EnemyRobotAnimationDefinitionSet& outA
     error.clear();
     try
     {
-        const std::string context = kAnimationPath;
-        const Json document = JsonData::LoadAsset(kAnimationPath);
-        JsonData::RequireFormatVersion(document, 2, context);
-        JsonData::CheckKeys(document, {"formatVersion", "defaults", "animations"}, true, context);
-        EnemyRobotAnimationDefinition defaults;
-        ReadAnimation(JsonData::Object(document, "defaults", context), defaults, true, context + ".defaults");
-        const Json& animations = JsonData::Object(document, "animations", context);
-        const std::string animationsContext = context + ".animations";
-        JsonData::CheckKeys(animations, {"Idle", "Walk", "WalkBack", "Run", "Shoot", "Damage", "Death"}, true,
-            animationsContext);
-        EnemyRobotAnimationDefinitionSet result;
-        for (const auto& [name, member] : kAnimations)
-        {
-            EnemyRobotAnimationDefinition& animation = result.*member;
-            animation = defaults;
-            ReadAnimation(JsonData::Object(animations, name, animationsContext), animation, false,
-                animationsContext + "." + name);
-        }
-        outAnimations = std::move(result);
+        outAnimations = DecodeAnimations(JsonData::LoadAsset(kAnimationPath), kAnimationPath);
         return true;
     }
     catch (const std::exception& exception)
@@ -302,3 +319,128 @@ bool EnemyRobotDataLoader::LoadAnimations(EnemyRobotAnimationDefinitionSet& outA
         return false;
     }
 }
+
+#if defined(_DEBUG)
+namespace
+{
+    using OrderedJson = nlohmann::ordered_json;
+
+    // 両方のロボットに共通する項目を書く。各動作は actionDefaults との差分だけを残す。
+    void WriteCharacter(OrderedJson& document, const EnemyRobotData& data)
+    {
+        document["maxHealth"] = data.MaxHealth;
+        document["movement"]["gravity"] = JsonData::Number(data.Movement.Gravity);
+        document["movement"]["bodyPushWeight"] = JsonData::Number(data.Movement.BodyPushWeight);
+        OrderedJson& body = document["body"];
+        body["radius"] = JsonData::Number(data.Body.Radius);
+        body["height"] = JsonData::Number(data.Body.Height);
+        body["hitFlashSeconds"] = JsonData::Number(data.Body.HitFlashSeconds);
+        body["hitFlashColor"] = JsonData::Numbers(data.Body.HitFlashColor);
+        const OrderedJson defaults = document["actionDefaults"];
+        for (const auto& [name, member] : kActions)
+        {
+            const EnemyRobotActionSettings& action = data.Actions.*member;
+            OrderedJson& entry = document["actions"][name];
+            JsonData::WriteDiff(entry, defaults, "detectionRange", JsonData::Number(action.DetectionRange));
+            JsonData::WriteDiff(entry, defaults, "stopDistance", JsonData::Number(action.StopDistance));
+            JsonData::WriteDiff(entry, defaults, "maxSpeed", JsonData::Number(action.MaxSpeed));
+            JsonData::WriteDiff(entry, defaults, "turnSpeed", JsonData::Number(action.TurnSpeed));
+        }
+    }
+}
+
+bool EnemyRobotDataLoader::SaveCharacter(const EnemyRobotData& data, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
+        OrderedJson document = JsonFile::LoadOrdered(path);
+        WriteCharacter(document, data);
+        OrderedJson& electric = document["electricAttack"];
+        electric["triggerRange"] = JsonData::Number(data.ElectricAttack.TriggerRange);
+        electric["radius"] = JsonData::Number(data.ElectricAttack.Radius);
+        electric["chargeSeconds"] = JsonData::Number(data.ElectricAttack.ChargeSeconds);
+        electric["activeSeconds"] = JsonData::Number(data.ElectricAttack.ActiveSeconds);
+        electric["recoverySeconds"] = JsonData::Number(data.ElectricAttack.RecoverySeconds);
+        electric["warningColor"] = JsonData::Numbers(data.ElectricAttack.WarningColor);
+        AttackSettingsLoader::Write(electric["attack"], data.ElectricAttack.Attack);
+        DecodeMelee(document, kCharacterPath);
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool EnemyRobotDataLoader::SaveRangedCharacter(const EnemyRobotData& data, const EnemyRobotShootingSettings& shooting, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kRangedCharacterPath);
+        OrderedJson document = JsonFile::LoadOrdered(path);
+        WriteCharacter(document, data);
+        OrderedJson& object = document["shooting"];
+        object["attackRange"] = JsonData::Number(shooting.AttackRange);
+        object["retreatDistance"] = JsonData::Number(shooting.RetreatDistance);
+        object["cooldownSeconds"] = JsonData::Number(shooting.CooldownSeconds);
+        object["aimTolerance"] = JsonData::Number(shooting.AimTolerance);
+        object["muzzleOffset"] = JsonData::Numbers(shooting.MuzzleOffset);
+        object["pattern"] = shooting.Pattern;
+        AttackSettingsLoader::Write(object["attack"], shooting.Attack);
+        EnemyRobotShootingSettings checked;
+        const EnemyRobotData decoded = DecodeRanged(document, kRangedCharacterPath, checked);
+        // EnemyRobotRanged の初期化と同じ条件。停止位置から射撃を始められること。
+        if (decoded.Actions.Walk.StopDistance >= checked.AttackRange)
+        {
+            JsonData::Fail(std::string(kRangedCharacterPath) + ".shooting.attackRange", "must be greater than actions.Walk.stopDistance.");
+        }
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool EnemyRobotDataLoader::SaveAnimations(const EnemyRobotAnimationDefinitionSet& animations, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kAnimationPath);
+        OrderedJson document = JsonFile::LoadOrdered(path);
+        const OrderedJson defaults = document["defaults"];
+        for (const auto& [name, member] : kAnimations)
+        {
+            const EnemyRobotAnimationDefinition& animation = animations.*member;
+            OrderedJson& entry = document["animations"][name];
+            JsonData::WriteDiff(entry, defaults, "animationFile", animation.AnimationFile);
+            JsonData::WriteDiff(entry, defaults, "loop", animation.IsLooping);
+            JsonData::WriteDiff(entry, defaults, "playbackSpeed", JsonData::Number(animation.PlaybackSpeed));
+            JsonData::WriteDiff(entry, defaults, "blendSeconds", JsonData::Number(animation.BlendSeconds));
+            OrderedJson events = OrderedJson::array();
+            for (const AnimationEventMarker& event : animation.Events)
+            {
+                events.push_back({{"atClipRatio", JsonData::Number(static_cast<float>(event.ClipRatio))}, {"name", event.Name},
+                    {"repeat", (event.Repeat == AnimationEventRepeat::Once) ? "once" : "eachLoop"}});
+            }
+            JsonData::WriteDiff(entry, defaults, "events", events);
+        }
+        DecodeAnimations(document, kAnimationPath);
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+#endif

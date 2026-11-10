@@ -5,9 +5,10 @@
 #include "Scene/SceneBase.h"
 #include "Scene/Scenes/GameScene.h"
 
+#include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_ToolLayout.h"
 
-void ImGui_LightingDebug::Draw(SceneBase* scene)
+void ImGui_LightingDebug::Draw(SceneBase* scene, SceneEditor& editor)
 {
     bool& isOpen = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Lighting);
     if (!isOpen) return;
@@ -22,9 +23,13 @@ void ImGui_LightingDebug::Draw(SceneBase* scene)
             const std::string& cameraId = (area && !area->CameraProfileId.empty()) ? area->CameraProfileId : definition.DefaultCameraProfileId;
             ImGui::Text("Active area: %s", (area) ? area->Id.c_str() : "Stage default");
             ImGui::Text("Lighting profile: %s / Camera profile: %s", lightingId.c_str(), cameraId.c_str());
+            if (ImGui::Button("Edit this lighting profile"))
+            {
+                editor.Select(EditorSelection::Kind::LightingProfile, lightingId);
+            }
         }
         const DirectionalLightSettings& light = scene->GetDirectionalLight();
-        ImGui::TextDisabled("Live values. Select lighting profiles in Scene Contents.");
+        ImGui::TextDisabled("Live values. Edit them in the Inspector.");
         ImGui::Text("Ambient: %.3f, %.3f, %.3f", light.Ambient.x, light.Ambient.y, light.Ambient.z);
         ImGui::Text("Diffuse: %.3f, %.3f, %.3f", light.Diffuse.x, light.Diffuse.y, light.Diffuse.z);
         ImGui::Text("Direction: %.3f, %.3f, %.3f", light.Direction.x, light.Direction.y, light.Direction.z);

@@ -463,6 +463,8 @@ void LucianCharacter::UpdateSkirt(float deltaTime)
     // 非等方拡縮では、最大軸を使って脚の厚みを保守的に覆う。
     const float radiusScale = std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
     const float thighRadius = m_IsSkirtBoneSpringEnabled ? m_SkirtSettings.SpringThighRadius : m_SkirtSettings.ThighRadius;
+    const float calfRadius = m_IsSkirtBoneSpringEnabled ? m_SkirtSettings.SpringCalfRadius : m_SkirtSettings.CalfRadius;
+    const float legMargin = m_IsSkirtBoneSpringEnabled ? m_SkirtSettings.SpringLegMargin : m_SkirtSettings.LegMargin;
     std::array<BoundingCapsule, 4> capsules;
     for (std::size_t leg = 0; leg < 2; ++leg)
     {
@@ -471,8 +473,8 @@ void LucianCharacter::UpdateSkirt(float deltaTime)
         const Vector3 hip = (m_AnimationController.GetNodeModelMatrix(m_SkirtLegNodeIndices[first]) * world).Translation();
         const Vector3 knee = (m_AnimationController.GetNodeModelMatrix(m_SkirtLegNodeIndices[first + 1]) * world).Translation();
         const Vector3 ankle = (m_AnimationController.GetNodeModelMatrix(m_SkirtLegNodeIndices[first + 2]) * world).Translation();
-        capsules[leg * 2] = {hip, knee, (thighRadius + m_SkirtSettings.LegMargin) * radiusScale};
-        capsules[leg * 2 + 1] = {knee, ankle, (m_SkirtSettings.CalfRadius + m_SkirtSettings.LegMargin) * radiusScale};
+        capsules[leg * 2] = {hip, knee, (thighRadius + legMargin) * radiusScale};
+        capsules[leg * 2 + 1] = {knee, ankle, (calfRadius + legMargin) * radiusScale};
     }
     if (!m_IsSkirtBoneSpringEnabled)
     {
@@ -1218,6 +1220,11 @@ void LucianCharacter::OnDeath()
     SetInputEnabled(false);
     m_ActionController.OnDeath();
     UpdateCombatColliders();
+    // 死亡後は物体を残すが、見えない体で他の物体を塞がない。
+    if (Collider* body = FindCollider(m_BodyColliderId))
+    {
+        body->IsEnabled = false;
+    }
     m_JustEvadeMessageRemainingSeconds = 0.0f;
     StopEventEffects();
     m_LockOn.Clear();
@@ -1233,7 +1240,7 @@ void LucianCharacter::OnDeath()
 void LucianCharacter::UpdateDeathPresentation(float deltaTime)
 {
     (void)deltaTime;
-    // 未実装。死亡素材・演出を再生し、終了後に集合へ削除を予約する。
+    // TODO: 死亡アニメーション素材を用意したら再生し、終了後に非表示にする。
 }
 
 // ===== シャドウマップ用のキャラクター描画 =====

@@ -32,6 +32,10 @@ public:
         std::string& error);
     // 外部から位置や拡縮を編集した時は、次の姿勢へ慣性を持ち越さない。
     void ResetMotion() { m_IsPoseAvailable = false; }
+#if defined(_DEBUG)
+    // 編集画面から調整値だけを差し替える。値の範囲は呼び出し側が守る。
+    void SetSettings(const SkirtClothSettings& settings) { m_Settings = settings; }
+#endif
     // V2 の転置していない骨行列を借用する。アニメーションと IK の更新後に呼ぶ。
     void Update(
         float deltaTime,

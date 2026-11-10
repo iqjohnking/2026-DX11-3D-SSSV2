@@ -81,6 +81,20 @@ public:
     LucianRenderingSettings GetRenderingSettings() const;
     const CameraInteractionSettings& GetDroneProjectileCameraInteraction() const { return m_Drone.GetProjectileCameraInteraction(); }
     void SetDroneProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_Drone.SetProjectileCameraInteraction(settings); }
+    // スカートと耳の揺れ。調整値だけを差し替え、布と骨の構成は作り直さない。
+    const LucianSkirtSettings& GetSkirtSettings() const { return m_SkirtSettings; }
+    void SetSkirtSettings(const LucianSkirtSettings& settings)
+    {
+        m_SkirtSettings = settings;
+        m_SkirtCloth.SetSettings(settings.Cloth);
+        for (BoneSpringChain& strip : m_SkirtSprings) strip.SetSettings(settings.Spring);
+    }
+    const BoneSpringSettings& GetEarSpringSettings() const { return m_EarSprings[0].GetSettings(); }
+    void SetEarSpringSettings(const BoneSpringSettings& settings)
+    {
+        for (BoneSpringChain& ear : m_EarSprings) ear.SetSettings(settings);
+    }
+    bool IsSkirtBoneSpringEnabled() const { return m_IsSkirtBoneSpringEnabled; }
 #endif
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }

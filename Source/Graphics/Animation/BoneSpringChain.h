@@ -28,6 +28,11 @@ public:
         std::string& error);
     // 瞬間移動の後など、前回の位置から続けてはいけないときに呼ぶ。
     void ResetMotion() { m_IsMotionValid = false; }
+#if defined(_DEBUG)
+    // 編集画面から揺れ方だけを差し替える。骨の構成と今の揺れは保つ。
+    const BoneSpringSettings& GetSettings() const { return m_Settings; }
+    void SetSettings(const BoneSpringSettings& settings) { m_Settings = settings; }
+#endif
     // Animator の再生更新の後に毎回呼ぶ。deltaTime が 0 なら揺れを進めず、今の揺れだけを姿勢へ重ねる。
     // colliders はワールド空間。骨の先端を外へ押し出し、MaxDegrees より優先する。
     void Apply(

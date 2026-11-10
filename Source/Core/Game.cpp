@@ -494,7 +494,8 @@ HRESULT Game::Draw()
         m_DebugManager->DrawContent(
             m_Renderer->GetWidth(),
             m_Renderer->GetHeight(),
-            m_Renderer->GetAdapterName());
+            m_Renderer->GetAdapterName(),
+            m_SceneEditor);
         ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_DebugManager->IsVisible());
         if (scene && m_ObjectManager && m_CameraManager)
         {

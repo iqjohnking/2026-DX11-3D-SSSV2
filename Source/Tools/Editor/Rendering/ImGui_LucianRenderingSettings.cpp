@@ -56,8 +56,6 @@ namespace
 
 bool ImGui_LucianRenderingSettings::Draw(LucianRenderingSettings& settings)
 {
-    ImGui::SeparatorText("Lucian shared effects");
-    ImGui::TextWrapped("Shared by Lucian instances in GAME. Saved to %s with Save Lucian effects.", RenderingSettingsLoader::kPath);
     bool isChanged = ImGui::Checkbox("Use Face SDF", &settings.IsFaceSDFEnabled);
     isChanged |= ImGui::Checkbox("Face receives cast shadows", &settings.IsFaceCastShadowEnabled);
     isChanged |= ImGui::SliderFloat("Face shadow sample offset", &settings.FaceShadowSampleOffset, 0.0f, 2.0f, "%.3f",

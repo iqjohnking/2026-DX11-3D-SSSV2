@@ -16,7 +16,9 @@ class PostProcessPipeline;
 // 一つの一覧と Inspector が共用する選択対象。
 struct EditorSelection
 {
-    enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering };
+    // Stage から LightingProfile までは配置ファイルの内容。Rendering 以降は関卡をまたぐ共通設定。
+    enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering, Lucian, GameplayCamera,
+        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets };
     Kind Type = Kind::Stage;
     std::string Id;
 };
@@ -39,6 +41,8 @@ public:
     // 次の更新で、配置ファイルだけを保存するよう予約する。
     void RequestSave(const std::string& path) { m_SavePath = path; m_IsSaveRequested = true; }
     void OnSceneLoadFailed(const std::string& error);
+    // 編集稿の配置で場面を作り直す。敵など、生成時にだけ設定ファイルを読むものへ保存内容を反映する。
+    void RequestStageRestart() { m_IsReloadPending = m_HasDefinition; }
     // Game のオブジェクト更新前に、予約された読み込み・反映・保存を処理する。
     void Update(Game& game);
     void NewStage();

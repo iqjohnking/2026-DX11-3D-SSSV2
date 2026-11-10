@@ -1563,6 +1563,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Tools\ImGui_ToolLayout.h"><Filter>Source\Tools</Filter></ClInclude>
+    <ClInclude Include="Source\Tools\ImGui_SettingsBar.h"><Filter>Source\Tools</Filter></ClInclude>
+    <ClInclude Include="Source\Tools\Editor\Character\ImGui_CombatSettings.h"><Filter>Source\Tools\Editor\Character</Filter></ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Character\ImGui_CombatSettings.cpp"><Filter>Source\Tools\Editor\Character</Filter></ClCompile>
     <ClCompile Include="Source\Tools\ImGui_ToolLayout.cpp"><Filter>Source\Tools</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>

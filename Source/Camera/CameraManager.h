@@ -48,6 +48,7 @@ public:
     // 現在の制御に従ってカメラの視点を更新する。
     void Update(float deltaTime);
     void SetGameplayCameraSettings(const GameplayCameraSettings& settings);
+    const GameplayCameraSettings& GetGameplayCameraSettings() const { return m_GameplayCameraSettings; }
     void RequestShake(HitStrength strength);
     void ClearHitShake();
     // プレイヤーを遮る物体を、各物体の設定に従って淡化・復帰させる。

@@ -16,4 +16,10 @@ namespace EnemyRobotDataLoader
     // 共通の鍵に加えて shooting を持つ遠距離ロボットの設定ファイルを読む。
     bool LoadRangedCharacter(EnemyRobotData& outData, EnemyRobotShootingSettings& outShooting, std::string& error);
     bool LoadAnimations(EnemyRobotAnimationDefinitionSet& outAnimations, std::string& error);
+#if defined(_DEBUG)
+    // 元の文書の該当項目だけを書き換える。読み込みと同じ検証を通らなければ保存せず、元ファイルを保持する。
+    bool SaveCharacter(const EnemyRobotData& data, std::string& error);
+    bool SaveRangedCharacter(const EnemyRobotData& data, const EnemyRobotShootingSettings& shooting, std::string& error);
+    bool SaveAnimations(const EnemyRobotAnimationDefinitionSet& animations, std::string& error);
+#endif
 }

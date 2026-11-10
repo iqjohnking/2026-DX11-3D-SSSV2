@@ -433,7 +433,7 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
     {
         if (!character)
         {
-            ImGui::TextWrapped("Select Lucian in Scene Contents to edit actions, animations and transitions.");
+            ImGui::TextWrapped("No Lucian in the running stage.");
             ImGui::End();
             return;
         }
@@ -461,6 +461,11 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
                 }
                 DrawPreview(*character);
                 DrawFileControls(editor);
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Body"))
+            {
+                ImGui_LucianSettings::DrawBody(*character);
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();

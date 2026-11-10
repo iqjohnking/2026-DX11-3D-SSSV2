@@ -61,6 +61,10 @@ namespace JsonData
 
     // float を、読み戻すと同じ値になる最短の十進表記で保存する。json と ordered_json のどちらにも代入できる。
     double Number(float value);
+    nlohmann::ordered_json Numbers(const DirectX::SimpleMath::Vector3& value);
+    nlohmann::ordered_json Numbers(const DirectX::SimpleMath::Color& value);
+    // defaults と各項目の差分で持つ設定の書き出し。defaults と同じ値は項目から消し、違う値だけを書く。
+    void WriteDiff(nlohmann::ordered_json& entry, const nlohmann::ordered_json& defaults, const char* key, const nlohmann::ordered_json& value);
 
     // 文字列と列挙値の対応表で読み取る。
     template <typename T>

@@ -54,6 +54,28 @@ double JsonData::Number(float value)
     return std::strtod(buffer, nullptr);
 }
 
+nlohmann::ordered_json JsonData::Numbers(const DirectX::SimpleMath::Vector3& value)
+{
+    return nlohmann::ordered_json::array({Number(value.x), Number(value.y), Number(value.z)});
+}
+
+nlohmann::ordered_json JsonData::Numbers(const DirectX::SimpleMath::Color& value)
+{
+    return nlohmann::ordered_json::array({Number(value.x), Number(value.y), Number(value.z), Number(value.w)});
+}
+
+void JsonData::WriteDiff(nlohmann::ordered_json& entry, const nlohmann::ordered_json& defaults, const char* key, const nlohmann::ordered_json& value)
+{
+    if (defaults.contains(key) && defaults.at(key) == value)
+    {
+        entry.erase(key);
+    }
+    else
+    {
+        entry[key] = value;
+    }
+}
+
 Json JsonData::LoadAsset(const std::string& assetPath)
 {
     std::string resolved, error;

@@ -11,4 +11,8 @@ namespace BulletStyleLoader
 
     // 種類は名前の順に並ぶ。並びの番号を描画時の StyleIndex に使う。
     bool Load(std::vector<BulletStyleSettings>& outStyles, std::string& error);
+#if defined(_DEBUG)
+    // 名前の一致する種類を、defaults との差分で書き戻す。検証を通らなければ保存しない。
+    bool Save(const std::vector<BulletStyleSettings>& styles, std::string& error);
+#endif
 }

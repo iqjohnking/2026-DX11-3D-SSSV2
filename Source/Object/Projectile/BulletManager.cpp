@@ -36,7 +36,6 @@ bool BulletManager::Initialize(std::string& error)
     std::vector<ParticleEffectData> hitEffects;
     if (!BulletStyleLoader::Load(styles, error))
     {
-        m_Styles.clear();
         return false;
     }
     hitEffects.resize(styles.size());
@@ -49,15 +48,13 @@ bool BulletManager::Initialize(std::string& error)
         if (!ParticleEffectPresets::Load(styles[i].HitEffect, hitEffects[i], error))
         {
             error = std::string(BulletStyleLoader::kPath) + ".styles." + styles[i].Name + ".hitEffect: " + error;
-            m_Styles.clear();
             return false;
         }
     }
-    if (!m_Renderer.Initialize(styles, error))
-    {
-        m_Styles.clear();
-        return false;
-    }
+    BulletRenderer renderer;
+    if (!renderer.Initialize(styles, error)) return false;
+
+    m_Renderer = std::move(renderer);
     m_Styles = std::move(styles);
     m_HitEffects = std::move(hitEffects);
     m_HitEmitters.clear();

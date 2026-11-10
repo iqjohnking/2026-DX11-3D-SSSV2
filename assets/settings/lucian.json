@@ -1,5 +1,5 @@
 {
-    "formatVersion": 7,
+    "formatVersion": 8,
     "justEvade": {
         "radiusScale": 1.0,
         "messageSeconds": 1.0
@@ -22,6 +22,8 @@
         "springThighRadius": 0.085,
         "calfRadius": 0.06,
         "legMargin": 0.008,
+        "springCalfRadius": 0.06,
+        "springLegMargin": 0.008,
         "followStrength": 50.0,
         "damping": 10.0,
         "gravity": 2.0,
@@ -115,8 +117,6 @@
                 8.0
             ],
             "cameraInteraction": {
-                "collisionEnabled": false,
-                "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
             },
