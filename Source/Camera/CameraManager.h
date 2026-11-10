@@ -10,10 +10,8 @@
 
 class ObjectManager;
 class CollisionSystem;
-class CharacterBase;
 class PlayableCharacterBase;
 struct VictoryCameraSettings;
-struct HitInfo;
 
 // カメラと制御を所有し、Game が入力処理と更新の順序を決める。
 class CameraManager final
@@ -50,7 +48,7 @@ public:
     // 現在の制御に従ってカメラの視点を更新する。
     void Update(float deltaTime);
     void SetGameplayCameraSettings(const GameplayCameraSettings& settings);
-    void RequestHitShake(const CharacterBase& target, const HitInfo& hit);
+    void RequestShake(HitStrength strength);
     void ClearHitShake();
     // プレイヤーを遮る物体を、各物体の設定に従って淡化・復帰させる。
     void UpdateOcclusion(float deltaTime);

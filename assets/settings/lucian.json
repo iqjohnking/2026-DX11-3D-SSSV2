@@ -19,6 +19,7 @@
     },
     "skirt": {
         "thighRadius": 0.115,
+        "springThighRadius": 0.085,
         "calfRadius": 0.06,
         "legMargin": 0.008,
         "followStrength": 50.0,
@@ -27,7 +28,13 @@
         "edgeStiffness": 0.7,
         "maxDisplacement": 0.1,
         "maxSpeed": 3.0,
-        "resetDistance": 0.65
+        "resetDistance": 0.65,
+        "spring": {
+            "stiffness": 120.0,
+            "dampingRatePerSecond": 7.0,
+            "inertia": 0.15,
+            "maxDegrees": 35.0
+        }
     },
     "sword": {
         "gripPosition": [

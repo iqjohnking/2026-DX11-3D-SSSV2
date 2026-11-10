@@ -164,7 +164,8 @@
             "maximum": 1.0,
             "step": 0.05
         },
-        "shadowQuality": {}
+        "shadowQuality": {},
+        "skirtMotion": {}
     },
     "photoCamera": {
         "moveSpeed": 6.0,

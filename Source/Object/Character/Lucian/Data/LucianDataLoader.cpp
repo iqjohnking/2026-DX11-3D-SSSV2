@@ -409,6 +409,21 @@ namespace
         return result;
     }
 
+    BoneSpringSettings DecodeBoneSpring(const Json& object, const std::string& context)
+    {
+        BoneSpringSettings settings;
+        JsonData::CheckKeys(object, {"stiffness", "dampingRatePerSecond", "inertia", "maxDegrees"}, true, context);
+        JsonData::ReadPositive(object, "stiffness", settings.Stiffness, context);
+        JsonData::ReadNonNegative(object, "dampingRatePerSecond", settings.DampingRatePerSecond, context);
+        JsonData::ReadNonNegative(object, "inertia", settings.Inertia, context);
+        JsonData::ReadPositive(object, "maxDegrees", settings.MaxDegrees, context);
+        if (settings.MaxDegrees >= 90.0f)
+        {
+            JsonData::Fail(context + ".maxDegrees", "must be less than 90.");
+        }
+        return settings;
+    }
+
     void ReadAnimationDefinition(const Json& object, LucianAnimationDefinition& animationDefinition, bool isAllRequired, const std::string& context)
     {
         JsonData::CheckKeys(object, {"animationFile", "loop", "footIKEnabled", "footIKSearchDown",
@@ -481,12 +496,13 @@ namespace
 
         const std::string skirtContext = context + ".skirt";
         const Json& skirt = JsonData::Object(document, "skirt", context);
-        JsonData::CheckKeys(skirt, {"thighRadius", "calfRadius", "legMargin", "followStrength", "damping", "gravity",
-            "edgeStiffness", "maxDisplacement", "maxSpeed", "resetDistance"}, true, skirtContext);
+        JsonData::CheckKeys(skirt, {"thighRadius", "springThighRadius", "calfRadius", "legMargin", "followStrength", "damping", "gravity",
+            "edgeStiffness", "maxDisplacement", "maxSpeed", "resetDistance", "spring"}, true, skirtContext);
         JsonData::Read(skirt, "thighRadius", data.Skirt.ThighRadius, skirtContext);
+        JsonData::Read(skirt, "springThighRadius", data.Skirt.SpringThighRadius, skirtContext);
         JsonData::Read(skirt, "calfRadius", data.Skirt.CalfRadius, skirtContext);
         JsonData::Read(skirt, "legMargin", data.Skirt.LegMargin, skirtContext);
-        if (data.Skirt.ThighRadius <= 0.0f || data.Skirt.CalfRadius <= 0.0f || data.Skirt.LegMargin < 0.0f)
+        if (data.Skirt.ThighRadius <= 0.0f || data.Skirt.SpringThighRadius <= 0.0f || data.Skirt.CalfRadius <= 0.0f || data.Skirt.LegMargin < 0.0f)
         {
             JsonData::Fail(skirtContext, "radii must be positive and the margin must not be negative.");
         }
@@ -498,6 +514,7 @@ namespace
         JsonData::Read(skirt, "maxDisplacement", cloth.MaxDisplacement, skirtContext);
         JsonData::Read(skirt, "maxSpeed", cloth.MaxSpeed, skirtContext);
         JsonData::Read(skirt, "resetDistance", cloth.ResetDistance, skirtContext);
+        data.Skirt.Spring = DecodeBoneSpring(JsonData::Object(skirt, "spring", skirtContext), skirtContext + ".spring");
 
         const std::string swordContext = context + ".sword";
         const Json& sword = JsonData::Object(document, "sword", context);
@@ -601,16 +618,7 @@ namespace
         }
 
         const std::string earContext = context + ".earSpring";
-        const Json& ear = JsonData::Object(document, "earSpring", context);
-        JsonData::CheckKeys(ear, {"stiffness", "dampingRatePerSecond", "inertia", "maxDegrees"}, true, earContext);
-        JsonData::ReadPositive(ear, "stiffness", data.EarSpring.Stiffness, earContext);
-        JsonData::ReadNonNegative(ear, "dampingRatePerSecond", data.EarSpring.DampingRatePerSecond, earContext);
-        JsonData::ReadNonNegative(ear, "inertia", data.EarSpring.Inertia, earContext);
-        JsonData::ReadPositive(ear, "maxDegrees", data.EarSpring.MaxDegrees, earContext);
-        if (data.EarSpring.MaxDegrees >= 90.0f)
-        {
-            JsonData::Fail(earContext + ".maxDegrees", "must be less than 90.");
-        }
+        data.EarSpring = DecodeBoneSpring(JsonData::Object(document, "earSpring", context), earContext);
 
         const std::string justContext = context + ".justEvade";
         const Json& just = JsonData::Object(document, "justEvade", context);

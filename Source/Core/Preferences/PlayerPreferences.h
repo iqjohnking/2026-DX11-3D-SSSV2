@@ -18,6 +18,9 @@ struct PlayerPreferencesData
     float BgmVolume = 1.0f;
     float SeVolume = 1.0f;
     int ShadowQuality = -1;
+    // スカートの揺れ方。0 は布、1 は骨のばね。
+    static constexpr int kSkirtMotionBoneSpring = 1;
+    int SkirtMotion = 0;
 };
 
 enum class PreferencePage { Camera, Audio, Display, Count };

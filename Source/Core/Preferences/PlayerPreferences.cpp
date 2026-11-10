@@ -13,6 +13,7 @@
 namespace
 {
     constexpr const wchar_t* kShadowChoices[] = {L"OFF", L"LOW", L"STANDARD", L"HIGH"};
+    constexpr const wchar_t* kSkirtMotionChoices[] = {L"CLOTH", L"BONE"};
     const PreferenceBinding kBindings[] =
     {
         {"cameraViewMovement", L"VIEW MOVE + AUTO ROTATE", PreferencePage::Camera, &PlayerPreferencesData::IsCameraViewMovementEnabled},
@@ -27,6 +28,8 @@ namespace
         {"seVolume", L"SE VOLUME", PreferencePage::Audio, nullptr, &PlayerPreferencesData::SeVolume},
         {"shadowQuality", L"SHADOW QUALITY", PreferencePage::Display, nullptr, nullptr,
             &PlayerPreferencesData::ShadowQuality, kShadowChoices},
+        {"skirtMotion", L"SKIRT MOTION", PreferencePage::Display, nullptr, nullptr,
+            &PlayerPreferencesData::SkirtMotion, kSkirtMotionChoices},
     };
 
     std::filesystem::path Resolve()

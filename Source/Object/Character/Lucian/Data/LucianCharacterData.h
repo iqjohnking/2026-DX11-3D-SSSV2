@@ -4,19 +4,22 @@
 #include "Object/Character/CharacterMovementComponent.h"
 #include "Object/Character/Lucian/LucianLockOn.h"
 #include "Graphics/Animation/BoneSpringChain.h"
+#include "Graphics/Animation/SkirtCloth.h"
 #include "Graphics/Animation/FootIK.h"
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
-#include "Graphics/Animation/SkirtCloth.h"
 
-// スカートの布と脚の衝突。半径はモデル空間、余白は布を肌から離す距離。
+// スカートの布、骨のばね、脚の衝突。半径はモデル空間、余白は肌から離す距離。
 struct LucianSkirtSettings
 {
     float ThighRadius = 0.0f;
+    // 骨は布の内側にあるので、ばねでは太ももを細く扱う。
+    float SpringThighRadius = 0.0f;
     float CalfRadius = 0.0f;
     float LegMargin = 0.0f;
     SkirtClothSettings Cloth{};
+    BoneSpringSettings Spring{};
 };
 
 // Just の球半径は Body の半径に倍率を掛ける。

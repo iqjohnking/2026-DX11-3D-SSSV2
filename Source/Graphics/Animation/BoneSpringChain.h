@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "Collision/CollisionGeometry.h"
 #include "Graphics/Animation/Skeleton.h"
 
 // 骨の鎖の揺れ方。Inertia は根元の速度変化を先端の揺れへ伝える割合。
@@ -28,11 +29,13 @@ public:
     // 瞬間移動の後など、前回の位置から続けてはいけないときに呼ぶ。
     void ResetMotion() { m_IsMotionValid = false; }
     // Animator の再生更新の後に毎回呼ぶ。deltaTime が 0 なら揺れを進めず、今の揺れだけを姿勢へ重ねる。
+    // colliders はワールド空間。骨の先端を外へ押し出し、MaxDegrees より優先する。
     void Apply(
         const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& localPose,
         const DirectX::SimpleMath::Matrix& actorWorld,
-        float deltaTime);
+        float deltaTime,
+        std::span<const BoundingCapsule> colliders = {});
 
 private:
     struct Joint
@@ -46,6 +49,10 @@ private:
         DirectX::SimpleMath::Vector3 TargetVelocity{};
     };
     void Advance(Joint& joint, const DirectX::SimpleMath::Vector3& target, float step, float damping) const;
+    void PushOutOfColliders(
+        Joint& joint,
+        const DirectX::SimpleMath::Vector3& target,
+        std::span<const BoundingCapsule> colliders) const;
 
     BoneSpringSettings m_Settings{};
     std::vector<Joint> m_Joints;

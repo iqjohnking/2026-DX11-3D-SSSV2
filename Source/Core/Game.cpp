@@ -330,6 +330,7 @@ void Game::Update(float realDeltaTime)
             player && player->IsActive() && m_ObjectManager->FindObject(player->GetId()) == player.get())
         {
             player->SetGameInputEnabled(controlMode == ControlMode::Gameplay);
+            player->ApplyPlayerPreferences(m_PlayerPreferences);
             player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
                 m_CameraManager->GetGameplayMovementYaw());
         }

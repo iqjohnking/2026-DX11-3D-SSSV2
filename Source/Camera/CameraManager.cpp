@@ -205,18 +205,13 @@ void CameraManager::SetGameplayCameraSettings(const GameplayCameraSettings& sett
     ClearHitShake();
 }
 
-void CameraManager::RequestHitShake(const CharacterBase& target, const HitInfo& hit)
+// 揺れを予約し、同じフレームでは最も強い要求を使う。
+void CameraManager::RequestShake(HitStrength strength)
 {
-    const HitStrength strength = hit.Attack.Strength;
     if (strength != HitStrength::Medium && strength != HitStrength::Heavy) return;
     if (!IsGameplayCameraActive() || IsPhotoModeActive()) return;
 
-    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    if (!player) return;
-    const bool isPlayerHit = player.get() == &target;
-    const bool isEnemyHitByPlayer = hit.IsFromPlayer && target.GetFaction() == CharacterBase::Faction::Enemy;
-    if (!isPlayerHit && !isEnemyHitByPlayer) return;
-
+    // 振幅または時間が 0 なら揺れを再生しない。
     const CameraShakeSettings::Profile& profile = GetHitShakeProfile(strength);
     if (profile.AmplitudeDegrees <= 0.0f || profile.DurationSeconds <= 0.0f) return;
 

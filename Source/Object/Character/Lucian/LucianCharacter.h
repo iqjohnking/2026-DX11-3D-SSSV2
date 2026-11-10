@@ -92,6 +92,7 @@ public:
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
     void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
+    void ApplyPlayerPreferences(const PlayerPreferencesData& preferences) override;
     bool CanBeginVictory(const VictorySettings& settings) const override;
     bool BeginVictory(const VictorySettings& settings) override;
     void UpdateVictory(float deltaTime) override;
@@ -129,7 +130,8 @@ private:
     void UpdatePodHoldSway(const Vector3& velocityBeforeMovement, float deltaTime);
     DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
     DirectX::SimpleMath::Matrix GetPodHoldGripShakeOffset(const DirectX::SimpleMath::Matrix& hitWorld) const;
-    void UpdateSkirtCloth(float deltaTime);
+    void UpdateSkirt(float deltaTime);
+    void ResetSkirtMotion();
     void UpdateEarSprings(float deltaTime);
     void UpdateSwordCollider();
     void UpdateCombatColliders();
@@ -182,7 +184,10 @@ private:
     SkinningPalette m_SkinningPalette;
     // 共有モデルは変更せず、各 Lucian がスカートの粒子と更新用 GPU メッシュを持つ。
     SkirtCloth m_SkirtCloth;
+    // スカートの左右 4 本ずつの骨の揺れ。布と同時には使わない。
+    std::array<BoneSpringChain, 8> m_SkirtSprings;
     LucianSkirtSettings m_SkirtSettings{};
+    bool m_IsSkirtBoneSpringEnabled = false;
     std::size_t m_SkirtMeshIndex = 0;
     // 左右それぞれ、股・膝・足首のノード番号。
     std::array<int, 6> m_SkirtLegNodeIndices{{-1, -1, -1, -1, -1, -1}};

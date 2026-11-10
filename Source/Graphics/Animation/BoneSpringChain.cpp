@@ -10,6 +10,13 @@ namespace
     // 長いフレームでばねが発散しないよう、一回の積分時間を抑える。
     constexpr float kMaxStepSeconds = 1.0f / 30.0f;
     constexpr float kEpsilon = 1.0e-6f;
+
+    Vector3 ToLocalDirection(const Vector3& worldPoint, const Matrix& worldInverse)
+    {
+        Vector3 direction = Vector3::Transform(worldPoint, worldInverse);
+        direction.Normalize();
+        return direction;
+    }
 }
 
 bool BoneSpringChain::Initialize(
@@ -80,11 +87,37 @@ void BoneSpringChain::Advance(Joint& joint, const Vector3& target, float step, f
     joint.TargetVelocity = targetVelocity;
 }
 
+void BoneSpringChain::PushOutOfColliders(
+    Joint& joint,
+    const Vector3& target,
+    std::span<const BoundingCapsule> colliders) const
+{
+    for (const BoundingCapsule& capsule : colliders)
+    {
+        const Vector3 tip = target + joint.Offset;
+        const Segment axis{capsule.StartPoint, capsule.EndPoint};
+        Vector3 closest;
+        float segmentT = 0.0f;
+        const float distance = CalcPointSegmentDist(tip, axis, closest, segmentT);
+        if (distance >= capsule.Radius || distance <= kEpsilon) continue;
+
+        const Vector3 normal = (tip - closest) / distance;
+        joint.Offset = closest + normal * capsule.Radius - target;
+        // 接線方向の揺れは残し、脚の中へ向かう分だけを消す。
+        const float inwardSpeed = joint.OffsetVelocity.Dot(normal);
+        if (inwardSpeed < 0.0f)
+        {
+            joint.OffsetVelocity -= normal * inwardSpeed;
+        }
+    }
+}
+
 void BoneSpringChain::Apply(
     const Skeleton& skeleton,
     std::vector<Matrix>& localPose,
     const Matrix& actorWorld,
-    float deltaTime)
+    float deltaTime,
+    std::span<const BoundingCapsule> colliders)
 {
     if (m_Joints.empty() || localPose.size() != skeleton.Nodes.size()) return;
 
@@ -99,30 +132,38 @@ void BoneSpringChain::Apply(
     const float step = std::min(deltaTime, kMaxStepSeconds);
     const float damping = std::exp(-m_Settings.DampingRatePerSecond * step);
     const float maxRadians = DirectX::XMConvertToRadians(m_Settings.MaxDegrees);
+    const float maxSine = std::sin(maxRadians);
+    const float maxCosine = std::cos(maxRadians);
     for (Joint& joint : m_Joints)
     {
         Matrix& local = localPose[joint.NodeIndex];
         const Matrix world = local * parentWorld;
+        const Matrix worldInverse = world.Invert();
         const Vector3 restTip = Vector3::UnitY * joint.Length;
         const Vector3 target = Vector3::Transform(restTip, world);
         Advance(joint, target, step, damping);
 
+        const Vector3 swungDirection = ToLocalDirection(target + joint.Offset, worldInverse);
+        if (swungDirection.y < maxCosine)
+        {
+            // 上限の位置へ戻し、次の揺れが上限の外から始まらないようにする。
+            Vector3 side(swungDirection.x, 0.0f, swungDirection.z);
+            side.Normalize();
+            const Vector3 limitedTip = (Vector3::UnitY * maxCosine + side * maxSine) * joint.Length;
+            joint.Offset = Vector3::Transform(limitedTip, world) - target;
+            joint.OffsetVelocity = Vector3::Zero;
+        }
+        PushOutOfColliders(joint, target, colliders);
+
         // 揺れた先端を骨の空間へ戻し、骨の向きからの回転にする。
-        Vector3 direction = Vector3::Transform(target + joint.Offset, world.Invert());
-        direction.Normalize();
+        const Vector3 direction = ToLocalDirection(target + joint.Offset, worldInverse);
         const Vector3 cross = Vector3::UnitY.Cross(direction);
         const float sine = cross.Length();
         if (sine > kEpsilon)
         {
-            const float angle = std::atan2(sine, Vector3::UnitY.Dot(direction));
-            const Quaternion rotation = Quaternion::CreateFromAxisAngle(cross / sine, std::min(angle, maxRadians));
+            const float angle = std::atan2(sine, direction.y);
+            const Quaternion rotation = Quaternion::CreateFromAxisAngle(cross / sine, angle);
             local = Matrix::CreateFromQuaternion(rotation) * local;
-            if (angle > maxRadians)
-            {
-                // 上限の位置へ戻し、次の揺れが上限の外から始まらないようにする。
-                joint.Offset = Vector3::Transform(Vector3::Transform(restTip, rotation), world) - target;
-                joint.OffsetVelocity = Vector3::Zero;
-            }
         }
         // 子の骨は揺れた後の親に付いていく。
         parentWorld = local * parentWorld;

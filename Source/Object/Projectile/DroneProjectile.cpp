@@ -83,7 +83,6 @@ void DroneProjectile::Update(float deltaTime)
         if (target)
         {
             HitInfo hit{event.OwnCollider.Attack, velocity};
-            hit.IsFromPlayer = true;
             target->TakeHit(hit);
             if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
             {

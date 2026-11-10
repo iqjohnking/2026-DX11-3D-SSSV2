@@ -61,11 +61,11 @@ namespace
     // 被弾の通知をカメラの揺れへつなぐ。キャラクター側はカメラを参照しない。
     void ApplyHitShakeListener(CharacterBase& character)
     {
-        character.SetHitListener([](const CharacterBase& target, const HitInfo& hit)
+        character.SetHitListener([](const CharacterBase&, const HitInfo& hit)
         {
             if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
             {
-                cameras->RequestHitShake(target, hit);
+                cameras->RequestShake(hit.Attack.Strength);
             }
         });
     }

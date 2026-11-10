@@ -28,6 +28,8 @@
 #include "Graphics/Particles/ParticleEffectPresets.h"
 #include "Graphics/Particles/ParticleManager.h"
 
+#include "Core/Preferences/PlayerPreferences.h"
+
 #include "Input/InputActions.h"
 
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
@@ -55,7 +57,7 @@ namespace
         for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
         {
             const CharacterBase* enemy = dynamic_cast<const CharacterBase*>(object.get());
-            if (!enemy || !enemy->IsAlive() || enemy->IsDestroyRequested() ||
+            if (!enemy || !enemy->IsAlive() ||
                 enemy->GetFaction() != CharacterBase::Faction::Enemy)
             {
                 continue;
@@ -167,6 +169,16 @@ bool LucianCharacter::Initialize(std::string& error)
     m_SkirtMeshIndex = static_cast<std::size_t>(skirt - meshes.begin());
     if (!m_SkirtCloth.Initialize(*skirt, m_Model->GetSkeleton(), m_SkirtSettings.Cloth, error)) return false;
 
+    constexpr std::array<std::array<const char*, 2>, 8> kSkirtBoneNames =
+    {{
+        {"DressA1.L", "DressA3.L"}, {"DressB1.L", "DressB3.L"}, {"DressC1.L", "DressC3.L"}, {"DressD1.L", "DressD3.L"},
+        {"DressA1.R", "DressA3.R"}, {"DressB1.R", "DressB3.R"}, {"DressC1.R", "DressC3.R"}, {"DressD1.R", "DressD3.R"},
+    }};
+    for (std::size_t i = 0; i < kSkirtBoneNames.size(); ++i)
+    {
+        if (!m_SkirtSprings[i].Initialize(m_Model->GetSkeleton(), kSkirtBoneNames[i], m_SkirtSettings.Spring, error)) return false;
+    }
+
     // スカートの衝突判定に使う脚のノード番号を探す。インポート後の並び順には依存しない。
     constexpr std::array<const char*, 6> legNodeNames =
     {
@@ -221,7 +233,7 @@ bool LucianCharacter::Initialize(std::string& error)
     UpdateCombatColliders();
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
     UpdateEarSprings(0.0f);
-    UpdateSkirtCloth(0.0f);
+    UpdateSkirt(0.0f);
     UpdateWeapons(0.0f);
 
     // 軌跡は独立したオブジェクトとして世界へ登録する。後続の失敗で孤立させないよう、最後に作る。
@@ -294,13 +306,13 @@ void LucianCharacter::SetTransform(const Transform& transform)
     // 編集前の IK 結果へ重ねて補正せず、同じ再生時刻の姿勢から作り直す。
     m_AnimationController.Update(0.0f);
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
-    m_SkirtCloth.ResetMotion();
+    ResetSkirtMotion();
     for (BoneSpringChain& ear : m_EarSprings)
     {
         ear.ResetMotion();
     }
     UpdateEarSprings(0.0f);
-    UpdateSkirtCloth(0.0f);
+    UpdateSkirt(0.0f);
     UpdateWeapons(0.0f);
     UpdateSwordCollider();
     UpdateCombatColliders();
@@ -376,8 +388,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     UpdatePodHoldSway(velocityBeforeMovement, gameDeltaTime);
     // 耳の揺れ。頭の最終姿勢と子機を掴んだ傾きを使う。
     UpdateEarSprings(gameDeltaTime);
-    // スカートの布の揺れ。足の最終姿勢を使う。
-    UpdateSkirtCloth(gameDeltaTime);
+    // スカートの揺れ。足の最終姿勢を使う。布か骨のばねかは本機の選択値で決まる。
+    UpdateSkirt(gameDeltaTime);
 
     // ===== 5. 装備と当たり判定（剣を先に動かしてから、その位置で判定を作る） =====
     // 剣を手か背中へ付け、子機を追従させる（PodHold 中は左手へ）。
@@ -391,11 +403,6 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     if (IsInputEnabled() && !m_AnimationController.IsPreviewing())
     {
         m_Drone.UpdateShooting(m_Objects, gameDeltaTime);
-    }
-    else
-    {
-        // 操作できない間とプレビュー中は連射を止める。
-        m_Drone.StopFiring();
     }
 }
 
@@ -448,13 +455,14 @@ Matrix LucianCharacter::GetPodHoldGripShakeOffset(const Matrix& hitWorld) const
     return Matrix::CreateTranslation(hitWorld.Translation() - GetTransform().GetPosition());
 }
 
-void LucianCharacter::UpdateSkirtCloth(float deltaTime)
+void LucianCharacter::UpdateSkirt(float deltaTime)
 {
     Matrix world = GetTransform().GetWorldMatrix();
     world *= GetPodHoldSwayOffset(world);
     const Vector3& scale = GetTransform().GetScale();
     // 非等方拡縮では、最大軸を使って脚の厚みを保守的に覆う。
     const float radiusScale = std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
+    const float thighRadius = m_IsSkirtBoneSpringEnabled ? m_SkirtSettings.SpringThighRadius : m_SkirtSettings.ThighRadius;
     std::array<BoundingCapsule, 4> capsules;
     for (std::size_t leg = 0; leg < 2; ++leg)
     {
@@ -463,10 +471,40 @@ void LucianCharacter::UpdateSkirtCloth(float deltaTime)
         const Vector3 hip = (m_AnimationController.GetNodeModelMatrix(m_SkirtLegNodeIndices[first]) * world).Translation();
         const Vector3 knee = (m_AnimationController.GetNodeModelMatrix(m_SkirtLegNodeIndices[first + 1]) * world).Translation();
         const Vector3 ankle = (m_AnimationController.GetNodeModelMatrix(m_SkirtLegNodeIndices[first + 2]) * world).Translation();
-        capsules[leg * 2] = {hip, knee, (m_SkirtSettings.ThighRadius + m_SkirtSettings.LegMargin) * radiusScale};
+        capsules[leg * 2] = {hip, knee, (thighRadius + m_SkirtSettings.LegMargin) * radiusScale};
         capsules[leg * 2 + 1] = {knee, ankle, (m_SkirtSettings.CalfRadius + m_SkirtSettings.LegMargin) * radiusScale};
     }
-    m_SkirtCloth.Update(deltaTime, m_AnimationController.GetBoneMatrices(), world, capsules);
+    if (!m_IsSkirtBoneSpringEnabled)
+    {
+        m_SkirtCloth.Update(deltaTime, m_AnimationController.GetBoneMatrices(), world, capsules);
+        return;
+    }
+    m_AnimationController.ModifyLocalPose([&](const Skeleton& skeleton, std::vector<Matrix>& localPose)
+    {
+        for (BoneSpringChain& strip : m_SkirtSprings)
+        {
+            strip.Apply(skeleton, localPose, world, deltaTime, capsules);
+        }
+    });
+}
+
+void LucianCharacter::ResetSkirtMotion()
+{
+    // 布の姿勢が無効になると、布を更新しない間は元のメッシュが描かれる。
+    m_SkirtCloth.ResetMotion();
+    for (BoneSpringChain& strip : m_SkirtSprings)
+    {
+        strip.ResetMotion();
+    }
+}
+
+void LucianCharacter::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
+{
+    const bool isBoneSpring = preferences.SkirtMotion == PlayerPreferencesData::kSkirtMotionBoneSpring;
+    if (isBoneSpring == m_IsSkirtBoneSpringEnabled) return;
+
+    m_IsSkirtBoneSpringEnabled = isBoneSpring;
+    ResetSkirtMotion();
 }
 
 void LucianCharacter::UpdateEarSprings(float deltaTime)
@@ -605,7 +643,7 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionS
     m_MeleeHitObjectIds.clear();
     UpdateSwordCollider();
     UpdateCombatColliders();
-    m_SkirtCloth.ResetMotion();
+    ResetSkirtMotion();
     for (BoneSpringChain& ear : m_EarSprings)
     {
         ear.ResetMotion();
@@ -957,7 +995,6 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
     // 方向は命中時に確定し、以後の旋回や判定移動には追従しない。
     const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, forward);
-    hit.IsFromPlayer = true;
     character->TakeHit(hit);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
@@ -1289,7 +1326,7 @@ void LucianCharacter::UpdateVictory(float deltaTime)
     m_AnimationController.Update(deltaTime);
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stage);
     UpdateEarSprings(deltaTime);
-    UpdateSkirtCloth(deltaTime);
+    UpdateSkirt(deltaTime);
     UpdateWeapons(deltaTime);
     if (Collider* body = FindCollider(m_BodyColliderId))
     {

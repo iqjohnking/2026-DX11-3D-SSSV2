@@ -8,6 +8,7 @@
 
 class Camera;
 struct VictorySettings;
+struct PlayerPreferencesData;
 
 // プレイヤーが操作するキャラクターの抽象基底。
 // 入力に対する行動と外見は、具体的なキャラクターが実装する。
@@ -24,6 +25,8 @@ public:
         m_GameplayCamera = camera;
         m_GameplayMovementYaw = camera ? movementYaw : std::nullopt;
     }
+    // Game が毎フレーム渡す本機の選択値。見た目の選択を持つキャラクターだけが読む。
+    virtual void ApplyPlayerPreferences(const PlayerPreferencesData& preferences) { (void)preferences; }
     // カメラが必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const { return std::nullopt; }

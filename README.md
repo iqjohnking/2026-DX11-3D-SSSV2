@@ -55,7 +55,7 @@ Debug 版ではさらに次の処理を行う（Release にはない）。InputA
 | `Source/Camera/CameraInteractionSettings.h`、`Source/Camera/CameraInteractionState.h`、`Source/Camera/CameraInteractionSettingsLoader.*` | 物件與相機的關係（避障、遮擋淡化、距離淡化）的設定值、只給 3D 互動物件持有的執行時狀態，以及關卡 JSON 與 `rendering.json` 共用的讀寫 |
 | `Source/Object/Character/Lucian/Data/LucianDataLoader.*`、`Source/Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.*`、`Source/Graphics/Particles/ParticleEffectPresets.*` | 角色與粒子資料檔的讀取，見「資料檔與調整值」 |
 | `Source/Tools/Editor/Scene/SceneEditor.*`、`Source/Tools/Editor/`、`Source/Tools/Debug/` 的 ImGui 面板 | （僅 Debug）關卡編輯器與 ImGui 面板，Release 不參與編譯 |
-| `Source/Object/Character/Lucian/`、`Source/Graphics/Animation/FootIK.*`、`Source/Graphics/Animation/SkirtCloth.*`、`Source/Object/Character/PlayerGroundIndicator.*` | Lucian 角色、動作與動畫控制、Foot IK、裙布模擬與著地點表示，見下方 Lucian 各章節 |
+| `Source/Object/Character/Lucian/`、`Source/Graphics/Animation/FootIK.*`、`Source/Graphics/Animation/SkirtCloth.*`、`Source/Graphics/Animation/BoneSpringChain.*`、`Source/Object/Character/PlayerGroundIndicator.*` | Lucian 角色、動作與動畫控制、Foot IK、裙布模擬、骨頭彈簧與著地點表示，見下方 Lucian 各章節 |
 | `Source/Object/Character/CharacterBase.*`、`Source/Object/Character/EnemyBase.h`、`Source/Object/Character/EnemyRobot/` | 角色共通的體力與受擊，以及基本敵人 EnemyRobot |
 | `Source/Graphics/Particles/ParticleManager.*`、`Source/Graphics/Particles/ParticleEmitter.*` | 粒子的共用所有權與發射要求 |
 | `Source/Audio/SoundManager.*`、`Source/Graphics/Text/TextRenderer.*` | XAudio2 音效播放；Direct2D／DirectWrite 的遊戲內文字 |
