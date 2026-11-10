@@ -521,21 +521,21 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Model\SkinnedVertex3D.h" />
     <ClInclude Include="Source\Graphics\Model\SkinnedModelData.h" />
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_FaceSDF.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Idel_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Idle_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_RunFast_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_RunTurnL180_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_DashFoward_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_DashBackward_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_A_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_A_Rec_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_B_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_B_Rec_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_Sword_Regular_C_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Start_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Idle_Loop_Anim.fbx" />
-    <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_NinjaJump_Land_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Idel_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Idle_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_RunFast_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_RunTurnL180_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_DashFoward_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_DashBackward_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Regular_A_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Regular_A_Rec_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Regular_B_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Regular_B_Rec_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_Sword_Regular_C_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_NinjaJump_Start_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_NinjaJump_Idle_Loop_Anim.fbx" />
+    <None Include="assets\model\DrHeart_Lucian_SF\Anim\DX11_Lucian_SF_NinjaJump_Land_Anim.fbx" />
     <None Include="assets\model\DrHeart_Lucian_SF\TEX_Body_ver4.png" />
   </ItemGroup>
   <ItemGroup>

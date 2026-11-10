@@ -45,7 +45,7 @@ struct LucianAnimationDefinition
 // 各Actionの素材・表示定義を値で保持する。再生中の状態や読込済み資源は含めない。
 struct LucianAnimationDefinitionSet
 {
-    static constexpr const char* kDirectory = "assets/model/DrHeart_Lucian_SF/";
+    static constexpr const char* kDirectory = "assets/model/DrHeart_Lucian_SF/Anim/";
 
     LucianAnimationDefinition Idle;
     LucianAnimationDefinition CombatIdle;

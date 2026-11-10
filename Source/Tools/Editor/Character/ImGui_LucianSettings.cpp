@@ -743,7 +743,7 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     SelectAnimation("Animation", s_SelectedAnimation);
     LucianAnimationDefinition& animationDefinition = editor.AnimationDefinitions.*kAnimations[static_cast<std::size_t>(s_SelectedAnimation)].Definition;
     bool isChanged = Text("Animation file", animationDefinition.AnimationFile);
-    ImGui::TextDisabled("Relative to assets/model/DrHeart_Lucian_SF/");
+    ImGui::TextDisabled("Relative to assets/model/DrHeart_Lucian_SF/Anim/");
     isChanged |= ImGui::Checkbox("Loop", &animationDefinition.IsLooping);
     isChanged |= ImGui::Checkbox("Foot IK enabled", &animationDefinition.IsFootIKEnabled);
     isChanged |= Number("Foot IK search down", animationDefinition.FootIKSearchDown);
