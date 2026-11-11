@@ -12,7 +12,35 @@
 namespace
 {
     using Json = nlohmann::json;
-    constexpr int kFormatVersion = 2;
+    constexpr int kFormatVersion = 3;
+
+    template <typename T>
+    void ReadRange(const Json& object, const char* key, T& minValue, T& maxValue, const std::string& context)
+    {
+        if (!object.contains(key)) return;
+
+        const Json& value = object.at(key);
+        Json range;
+        if (value.is_array())
+        {
+            if (value.size() != 2)
+            {
+                JsonData::Fail(context + "." + key, "expected a number or an array of two numbers.");
+            }
+            range = {{"min", value[0]}, {"max", value[1]}};
+        }
+        else
+        {
+            range = {{"min", value}, {"max", value}};
+        }
+        const std::string rangeContext = context + "." + key;
+        JsonData::Read(range, "min", minValue, rangeContext);
+        JsonData::Read(range, "max", maxValue, rangeContext);
+        if (minValue > maxValue)
+        {
+            JsonData::Fail(rangeContext, "minimum must not exceed maximum.");
+        }
+    }
 
     // ParticleManager::CreateEmitter が補正していた条件を、読み込み時の誤りとして扱う。
     // 0 の spawnInterval は手動発射だけを表す有効な値。
@@ -51,17 +79,21 @@ namespace
             JsonData::Fail(context + ".frameCount", "must be 1 to " + std::to_string(availableFrames) +
                 " (atlas frames after atlasFrameStart).");
         }
-        if (settings.SpawnRadiusMin < 0.0f || settings.SpawnRadiusMax < settings.SpawnRadiusMin)
+        if (settings.LifeTimeMin <= 0.0f)
         {
-            JsonData::Fail(context + ".spawnRadius", "must satisfy 0 <= spawnRadiusMin <= spawnRadiusMax.");
+            JsonData::Fail(context + ".lifeTime", "minimum must be positive.");
         }
-        if (settings.SpawnHeightMax < settings.SpawnHeightMin)
+        if (settings.MaxParticles < 1)
         {
-            JsonData::Fail(context + ".spawnHeight", "spawnHeightMax must not be less than spawnHeightMin.");
+            JsonData::Fail(context + ".maxParticles", "must be positive.");
         }
-        if (settings.SpawnDelayMin < 0.0f || settings.SpawnDelayMax < settings.SpawnDelayMin)
+        if (settings.SpawnRadiusMin < 0.0f)
         {
-            JsonData::Fail(context + ".spawnDelay", "must satisfy 0 <= spawnDelayMin <= spawnDelayMax.");
+            JsonData::Fail(context + ".spawnRadius", "minimum must not be negative.");
+        }
+        if (settings.SpawnDelayMin < 0.0f)
+        {
+            JsonData::Fail(context + ".spawnDelay", "minimum must not be negative.");
         }
         if (settings.FadeInEnd < 0.0f || settings.FadeOutStart < settings.FadeInEnd || settings.FadeOutStart > 1.0f)
         {
@@ -75,22 +107,16 @@ namespace
         {
             JsonData::Fail(context + ".spawnCountMin", "must not be negative.");
         }
-        if (settings.SpawnCountMax < settings.SpawnCountMin)
-        {
-            JsonData::Fail(context + ".spawnCountMax", "must not be less than spawnCountMin.");
-        }
     }
 
     // requireAll は layerDefaults 用。各層は差分だけを書く。
     void ReadLayer(const Json& object, ParticleEffectLayerData& layer, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"textures", "burstCount", "velocityDistribution", "velocityMin", "velocityMax",
-            "speedMin", "speedMax", "lifeTimeMin", "lifeTimeMax", "startScaleMin", "startScaleMax", "endScaleMin",
-            "endScaleMax", "startColor", "endColor", "gravity", "rotationMin", "rotationMax", "rotationSpeedMin",
-            "rotationSpeedMax", "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount",
-            "randomAtlasFrame", "frameOffsetMin", "frameOffsetMax", "textureSequence", "additive", "useFrameAspectRatio", "spawnInterval",
-            "spawnCountMin", "spawnCountMax", "maxParticles", "spawnRadiusMin", "spawnRadiusMax",
-            "spawnHeightMin", "spawnHeightMax", "spawnDelayMin", "spawnDelayMax", "fadeInEnd", "fadeOutStart"}, isAllRequired, context);
+        JsonData::CheckKeys(object, {"textures", "burstCount", "facing", "velocityDistribution", "velocityMin", "velocityMax",
+            "speed", "lifeTime", "startScale", "endScale", "startColor", "endColor", "gravity", "rotation", "rotationSpeed",
+            "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "frameOffset",
+            "textureSequence", "additive", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
+            "spawnHeight", "spawnDelay", "fadeInEnd", "fadeOutStart"}, isAllRequired, context);
         if (object.contains("textures"))
         {
             const Json& textures = object.at("textures");
@@ -118,48 +144,39 @@ namespace
         layer.BurstCount = static_cast<std::size_t>(burstCount);
 
         ParticleEmitterSettings& settings = layer.Settings;
+        JsonData::ReadEnum(object, "facing", settings.Facing,
+            {{"billboard", ParticleFacing::Billboard}, {"cross", ParticleFacing::Cross}}, context);
         JsonData::ReadEnum(object, "velocityDistribution", settings.VelocityDistribution,
             {{"AxisRange", ParticleVelocityMode::AxisRange}, {"Sphere", ParticleVelocityMode::Sphere},
             {"Hemisphere", ParticleVelocityMode::Hemisphere}}, context);
         JsonData::Read(object, "velocityMin", settings.VelocityMin, context);
         JsonData::Read(object, "velocityMax", settings.VelocityMax, context);
-        JsonData::Read(object, "speedMin", settings.SpeedMin, context);
-        JsonData::Read(object, "speedMax", settings.SpeedMax, context);
-        JsonData::Read(object, "lifeTimeMin", settings.LifeTimeMin, context);
-        JsonData::Read(object, "lifeTimeMax", settings.LifeTimeMax, context);
-        JsonData::Read(object, "startScaleMin", settings.StartScaleMin, context);
-        JsonData::Read(object, "startScaleMax", settings.StartScaleMax, context);
-        JsonData::Read(object, "endScaleMin", settings.EndScaleMin, context);
-        JsonData::Read(object, "endScaleMax", settings.EndScaleMax, context);
+        ReadRange(object, "speed", settings.SpeedMin, settings.SpeedMax, context);
+        ReadRange(object, "lifeTime", settings.LifeTimeMin, settings.LifeTimeMax, context);
+        ReadRange(object, "startScale", settings.StartScaleMin, settings.StartScaleMax, context);
+        ReadRange(object, "endScale", settings.EndScaleMin, settings.EndScaleMax, context);
         JsonData::Read(object, "startColor", settings.StartColor, context);
         JsonData::Read(object, "endColor", settings.EndColor, context);
-        JsonData::Read(object, "spawnRadiusMin", settings.SpawnRadiusMin, context);
-        JsonData::Read(object, "spawnRadiusMax", settings.SpawnRadiusMax, context);
-        JsonData::Read(object, "spawnHeightMin", settings.SpawnHeightMin, context);
-        JsonData::Read(object, "spawnHeightMax", settings.SpawnHeightMax, context);
-        JsonData::Read(object, "spawnDelayMin", settings.SpawnDelayMin, context);
-        JsonData::Read(object, "spawnDelayMax", settings.SpawnDelayMax, context);
+        ReadRange(object, "spawnRadius", settings.SpawnRadiusMin, settings.SpawnRadiusMax, context);
+        ReadRange(object, "spawnHeight", settings.SpawnHeightMin, settings.SpawnHeightMax, context);
+        ReadRange(object, "spawnDelay", settings.SpawnDelayMin, settings.SpawnDelayMax, context);
         JsonData::Read(object, "fadeInEnd", settings.FadeInEnd, context);
         JsonData::Read(object, "fadeOutStart", settings.FadeOutStart, context);
         JsonData::Read(object, "gravity", settings.Gravity, context);
-        JsonData::Read(object, "rotationMin", settings.RotationMin, context);
-        JsonData::Read(object, "rotationMax", settings.RotationMax, context);
-        JsonData::Read(object, "rotationSpeedMin", settings.RotationSpeedMin, context);
-        JsonData::Read(object, "rotationSpeedMax", settings.RotationSpeedMax, context);
+        ReadRange(object, "rotation", settings.RotationMin, settings.RotationMax, context);
+        ReadRange(object, "rotationSpeed", settings.RotationSpeedMin, settings.RotationSpeedMax, context);
         JsonData::Read(object, "atlasColumns", settings.AtlasColumns, context);
         JsonData::Read(object, "atlasRows", settings.AtlasRows, context);
         JsonData::Read(object, "atlasFrameStart", settings.AtlasFrameStart, context);
         JsonData::Read(object, "atlasPaddingPixels", settings.AtlasPaddingPixels, context);
         JsonData::Read(object, "frameCount", settings.FrameCount, context);
         JsonData::Read(object, "randomAtlasFrame", settings.IsAtlasFrameRandom, context);
-        JsonData::Read(object, "frameOffsetMin", settings.FrameOffsetMin, context);
-        JsonData::Read(object, "frameOffsetMax", settings.FrameOffsetMax, context);
+        ReadRange(object, "frameOffset", settings.FrameOffsetMin, settings.FrameOffsetMax, context);
         JsonData::Read(object, "textureSequence", settings.IsTextureSequenceEnabled, context);
         JsonData::Read(object, "additive", settings.IsAdditive, context);
         JsonData::Read(object, "useFrameAspectRatio", settings.IsFrameAspectRatioUsed, context);
         JsonData::Read(object, "spawnInterval", settings.SpawnInterval, context);
-        JsonData::Read(object, "spawnCountMin", settings.SpawnCountMin, context);
-        JsonData::Read(object, "spawnCountMax", settings.SpawnCountMax, context);
+        ReadRange(object, "spawnCount", settings.SpawnCountMin, settings.SpawnCountMax, context);
         int maxParticles = static_cast<int>(settings.MaxParticles);
         JsonData::Read(object, "maxParticles", maxParticles, context);
         if (maxParticles <= 0)
@@ -224,11 +241,6 @@ bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectDa
             }
             const ParticleEmitterSettings& settings = found->second.Settings;
             const bool isContinuous = settings.SpawnInterval > 0.0f && settings.SpawnCountMax > 0;
-            // 単発のエフェクトでは連続発射の設定が使われないため、書き忘れや取り違えとして扱う。
-            if (!data.IsLooping && isContinuous)
-            {
-                JsonData::Fail(effectContext + ".layers", "\"" + name + "\" uses spawnInterval, but loop is false.");
-            }
             isContinuousLayerPresent = isContinuousLayerPresent || isContinuous;
             data.Layers.push_back(found->second);
         }

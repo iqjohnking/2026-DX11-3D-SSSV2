@@ -334,17 +334,20 @@ void ParticleManager::Draw()
             color.w *= progress / settings.FadeInEnd;
         }
         m_Billboard->SetColor(ColorSpace::SrgbToLinear(color));
+        Matrix particleFrame = Matrix::CreateTranslation(particle.Position);
         if (emitter.AttachmentTransform.has_value())
         {
-            // ローカル X 軸を共有する二面で描き、横から見ても片方が見えるようにする。
-            const Matrix particleFrame = Matrix::CreateTranslation(particle.Position) * *emitter.AttachmentTransform;
+            particleFrame *= *emitter.AttachmentTransform;
+        }
+        if (settings.Facing == ParticleFacing::Cross)
+        {
             const Matrix crossedFrame = Matrix::CreateRotationX(DirectX::XM_PIDIV2) * particleFrame;
             m_Billboard->DrawInFrame(particleFrame);
             m_Billboard->DrawInFrame(crossedFrame);
         }
         else
         {
-            transform.SetPosition(particle.Position);
+            transform.SetPosition(particleFrame.Translation());
             m_Billboard->Draw();
         }
     }

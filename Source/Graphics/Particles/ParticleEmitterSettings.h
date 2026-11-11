@@ -11,9 +11,16 @@ enum class ParticleVelocityMode
     Hemisphere,
 };
 
+enum class ParticleFacing
+{
+    Billboard,
+    Cross,
+};
+
 // 素材や再生中の状態を含まない、粒子生成と表示の数値設定。
 struct ParticleEmitterSettings
 {
+    ParticleFacing Facing = ParticleFacing::Billboard;
     ParticleVelocityMode VelocityDistribution = ParticleVelocityMode::AxisRange;
     DirectX::SimpleMath::Vector3 VelocityMin = DirectX::SimpleMath::Vector3::Zero;
     DirectX::SimpleMath::Vector3 VelocityMax = DirectX::SimpleMath::Vector3::Zero;
