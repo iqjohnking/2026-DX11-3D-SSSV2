@@ -22,7 +22,8 @@
         "contactRange": 0.06,
         "soleOffset": 0.04,
         "positionWeight": 1.0,
-        "rotationWeight": 1.0
+        "rotationWeight": 1.0,
+        "maxPelvisDrop": 0.3
     },
     "skirt": {
         "thighRadius": 0.115,

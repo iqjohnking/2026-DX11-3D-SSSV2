@@ -57,6 +57,7 @@ public:
         float SoleOffset = 0.0f;        // 地面に加える判定点の目標高さ。実際の靴底との距離ではない。
         float PositionWeight = 0.0f;    // 位置補正の割合。0 は補正なし、1 は全量。脚の長さによる制限は残る。
         float RotationWeight = 0.0f;    // 足裏を地面の法線へ合わせる割合。0 は補正なし、1 は全量。
+        float MaxPelvisDrop = 0.0f;     // 伸ばしても届かない足のために腰を下げる最大量（ワールド）。0 は下げない。
 
         // 有効範囲。FootIK::Initialize と設定ファイルの読み込みで同じ条件を使う。
         static bool IsValidDistance(float value) { return std::isfinite(value) && value >= 0.0f; }
@@ -65,7 +66,8 @@ public:
         bool IsValid() const
         {
             return IsValidDistance(SearchUp) && IsValidDistance(SearchDown) && IsValidDistance(ContactRange) &&
-                IsValidOffset(SoleOffset) && IsValidWeight(PositionWeight) && IsValidWeight(RotationWeight);
+                IsValidOffset(SoleOffset) && IsValidWeight(PositionWeight) && IsValidWeight(RotationWeight) &&
+                IsValidDistance(MaxPelvisDrop);
         }
     };
 
@@ -99,6 +101,8 @@ private:
     DirectX::SimpleMath::Vector3 m_ToesUpAxisLocal = DirectX::SimpleMath::Vector3::Up;
     Leg m_LeftLeg{};
     Leg m_RightLeg{};
+    // 両脚の共通の親（腰）。左右で親が違うモデルでは -1 にして腰を下げない。
+    int m_PelvisIndex = -1;
     bool m_IsInitialized = false;
 
     // Foot の真下を判定点にし、足首から足底までの高さを差し引く。
@@ -127,6 +131,16 @@ private:
         float contactRange,
         EnvironmentSurfaceQuery::SurfaceHit& outSurface,
         DebugLeg* debugLeg) const;
+
+    // 低い面へ伸ばしても届かない足があれば、届く高さまで腰から上を下げる。下げた場合は true。
+    bool LowerPelvisToReach(
+        const Skeleton& skeleton,
+        std::vector<DirectX::SimpleMath::Matrix>& modelGlobals,
+        const DirectX::SimpleMath::Matrix& actorWorld,
+        const DirectX::SimpleMath::Matrix& actorInverse,
+        const StageCollisionData& collision,
+        float searchDown,
+        float contactRange) const;
 
     // フレームごとの接地判定と脚の補正。
     // 片脚の接地面を検索し、位置・向き・接触補正を順に適用する。

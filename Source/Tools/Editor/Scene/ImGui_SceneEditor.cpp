@@ -681,6 +681,8 @@ namespace
             isChanged |= ImGui::DragFloat("Sole offset", &foot.SoleOffset, 0.01f);
             isChanged |= ImGui::SliderFloat("Position weight", &foot.PositionWeight, 0.0f, 1.0f);
             isChanged |= ImGui::SliderFloat("Rotation weight", &foot.RotationWeight, 0.0f, 1.0f);
+            isChanged |= ImGui::DragFloat("Max pelvis drop", &foot.MaxPelvisDrop, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Lowers the hips so a foot can reach a lower floor (e.g. standing on a ledge). 0 disables it.");
             ImGui::TreePop();
         }
         if (ImGui::TreeNode("Just Evade"))
