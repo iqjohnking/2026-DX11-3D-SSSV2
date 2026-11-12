@@ -683,6 +683,8 @@ namespace
             isChanged |= ImGui::SliderFloat("Rotation weight", &foot.RotationWeight, 0.0f, 1.0f);
             isChanged |= ImGui::DragFloat("Max pelvis drop", &foot.MaxPelvisDrop, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             ImGui::SetItemTooltip("Lowers the hips so a foot can reach a lower floor (e.g. standing on a ledge). 0 disables it.");
+            isChanged |= ImGui::DragFloat("Pelvis drop rate /s", &foot.PelvisDropRatePerSecond, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("How fast the hips follow the needed height. Higher is snappier; 0 follows instantly.");
             ImGui::TreePop();
         }
         if (ImGui::TreeNode("Just Evade"))

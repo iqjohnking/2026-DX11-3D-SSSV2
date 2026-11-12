@@ -11,6 +11,8 @@ namespace
 {
     constexpr float kEpsilon = 1.0e-6f;
     constexpr float kMaxKneePoleAngle = DirectX::XMConvertToRadians(35.0f);
+    // 腰を下げるときは脚を伸びきる手前で止め、膝に少し曲がりを残す。伸びきると IK の上限で膝が跳ねる。
+    constexpr float kPelvisReachRatio = 0.98f;
 
     Vector3 NormalizeOr(const Vector3& value, const Vector3& fallback)
     {
@@ -72,6 +74,7 @@ bool FootIK::Initialize(const Skeleton& skeleton, const RigDefinition& rig, cons
     m_RightLeg = rightLeg;
     const int leftParent = skeleton.Nodes[leftLeg.UpperLeg].ParentIndex;
     m_PelvisIndex = (leftParent == skeleton.Nodes[rightLeg.UpperLeg].ParentIndex) ? leftParent : -1;
+    m_PelvisDrop = 0.0f;
     m_IsInitialized = true;
     return true;
 }
@@ -93,9 +96,10 @@ void FootIK::Apply(
     std::vector<Matrix>& localPose,
     const Matrix& actorWorld,
     const StageCollisionData& collision,
+    float deltaTime,
     float animationSearchDown,
     float animationContactRange,
-    DebugLegs* debugLegs) const
+    DebugLegs* debugLegs)
 {
     if (debugLegs)
     {
@@ -111,37 +115,36 @@ void FootIK::Apply(
     // アニメーション側は各範囲を個別に広げる。0 は共通設定のまま。
     const float searchDown = std::max(m_Settings.SearchDown, std::max(animationSearchDown, 0.0f));
     const float contactRange = std::max(m_Settings.ContactRange, std::max(animationContactRange, 0.0f));
-    const bool isPelvisLowered = LowerPelvisToReach(
-        skeleton, modelGlobals, actorWorld, actorInverse, collision, searchDown, contactRange);
-    const bool isChangedLeft = ApplyLeg(
-        skeleton,
-        modelGlobals,
-        actorWorld,
-        actorInverse,
-        collision,
-        m_LeftLeg,
-        searchDown,
-        contactRange,
-        debugLegs ? &(*debugLegs)[0] : nullptr);
-    const bool isChangedRight = ApplyLeg(
-        skeleton,
-        modelGlobals,
-        actorWorld,
-        actorInverse,
-        collision,
-        m_RightLeg,
-        searchDown,
-        contactRange,
-        debugLegs ? &(*debugLegs)[1] : nullptr);
+    // 接地面は腰を下げる前のアニメーション姿勢で一度だけ探し、腰と両脚の補正で共用する。
+    const std::array<const Leg*, 2> legs = {&m_LeftLeg, &m_RightLeg};
+    std::array<std::optional<EnvironmentSurfaceQuery::SurfaceHit>, 2> surfaces;
+    for (std::size_t i = 0; i < legs.size(); ++i)
+    {
+        const Vector3 sampleWorldPosition = Vector3::Transform(GetSamplePosition(modelGlobals, *legs[i]), actorWorld);
+        EnvironmentSurfaceQuery::SurfaceHit surface{};
+        if (FindContactSurface(collision, sampleWorldPosition, searchDown, contactRange, surface,
+            debugLegs ? &(*debugLegs)[i] : nullptr))
+        {
+            surfaces[i] = surface;
+        }
+    }
+    const bool isPelvisLowered = LowerPelvisToReach(skeleton, modelGlobals, actorWorld, actorInverse, surfaces, deltaTime);
+    std::array<bool, 2> isChanged{};
+    for (std::size_t i = 0; i < legs.size(); ++i)
+    {
+        isChanged[i] = surfaces[i].has_value() &&
+            ApplyLeg(skeleton, modelGlobals, actorWorld, actorInverse, *legs[i], *surfaces[i]);
+    }
     if (debugLegs)
     {
         // 両脚の補正が終わった最終姿勢を記録する。
-        (*debugLegs)[0].CorrectedPoint = Vector3::Transform(GetSamplePosition(modelGlobals, m_LeftLeg), actorWorld);
-        (*debugLegs)[1].CorrectedPoint = Vector3::Transform(GetSamplePosition(modelGlobals, m_RightLeg), actorWorld);
-        (*debugLegs)[0].IsApplied = isChangedLeft;
-        (*debugLegs)[1].IsApplied = isChangedRight;
+        for (std::size_t i = 0; i < legs.size(); ++i)
+        {
+            (*debugLegs)[i].CorrectedPoint = Vector3::Transform(GetSamplePosition(modelGlobals, *legs[i]), actorWorld);
+            (*debugLegs)[i].IsApplied = isChanged[i];
+        }
     }
-    if (!isPelvisLowered && !isChangedLeft && !isChangedRight)
+    if (!isPelvisLowered && !isChanged[0] && !isChanged[1])
     {
         return;
     }
@@ -202,47 +205,65 @@ bool FootIK::FindContactSurface(
     return true;
 }
 
+Vector3 FootIK::GetFootTarget(
+    const std::vector<Matrix>& modelGlobals,
+    const Matrix& actorWorld,
+    const Matrix& actorInverse,
+    const Leg& leg,
+    const EnvironmentSurfaceQuery::SurfaceHit& surface) const
+{
+    // 接地判定点を面の高さへ移す量を、足首の目標位置へ反映する。
+    const Vector3 samplePosition = GetSamplePosition(modelGlobals, leg);
+    const Vector3 sampleWorldPosition = Vector3::Transform(samplePosition, actorWorld);
+    const Vector3 targetSamplePosition = Vector3::Transform(
+        Vector3(sampleWorldPosition.x, surface.Height + m_Settings.SoleOffset, sampleWorldPosition.z),
+        actorInverse);
+    const float positionWeight = std::clamp(m_Settings.PositionWeight, 0.0f, 1.0f);
+    return modelGlobals[leg.Foot].Translation() + (targetSamplePosition - samplePosition) * positionWeight;
+}
+
 bool FootIK::LowerPelvisToReach(
     const Skeleton& skeleton,
     std::vector<Matrix>& modelGlobals,
     const Matrix& actorWorld,
     const Matrix& actorInverse,
-    const StageCollisionData& collision,
-    float searchDown,
-    float contactRange) const
+    const std::array<std::optional<EnvironmentSurfaceQuery::SurfaceHit>, 2>& surfaces,
+    float deltaTime)
 {
-    if (m_PelvisIndex < 0 || m_Settings.MaxPelvisDrop <= 0.0f) return false;
-
     // 上限はワールドの長さなので、モデル空間の上方向の拡縮で換算する。
     const float worldPerModel = Vector3::TransformNormal(Vector3::Up, actorWorld).Length();
-    if (worldPerModel <= kEpsilon) return false;
-
-    const float positionWeight = std::clamp(m_Settings.PositionWeight, 0.0f, 1.0f);
-    float drop = 0.0f;
-    for (const Leg* leg : {&m_LeftLeg, &m_RightLeg})
+    if (m_PelvisIndex < 0 || m_Settings.MaxPelvisDrop <= 0.0f || worldPerModel <= kEpsilon)
     {
-        const Vector3 samplePosition = GetSamplePosition(modelGlobals, *leg);
-        const Vector3 sampleWorldPosition = Vector3::Transform(samplePosition, actorWorld);
-        EnvironmentSurfaceQuery::SurfaceHit surface{};
-        if (!FindContactSurface(collision, sampleWorldPosition, searchDown, contactRange, surface, nullptr)) continue;
+        m_PelvisDrop = 0.0f;
+        return false;
+    }
 
-        // ApplyLeg と同じ目標を求め、脚を伸ばしきっても届かない高さの差だけを腰で補う。
-        const Vector3 targetSamplePosition = Vector3::Transform(
-            Vector3(sampleWorldPosition.x, surface.Height + m_Settings.SoleOffset, sampleWorldPosition.z),
-            actorInverse);
-        const Vector3 footPosition = modelGlobals[leg->Foot].Translation();
-        const Vector3 kneePosition = modelGlobals[leg->LowerLeg].Translation();
-        const Vector3 upperPosition = modelGlobals[leg->UpperLeg].Translation();
-        const Vector3 offset = footPosition + (targetSamplePosition - samplePosition) * positionWeight - upperPosition;
-        const float reach = (kneePosition - upperPosition).Length() + (footPosition - kneePosition).Length() - kEpsilon;
+    const std::array<const Leg*, 2> legs = {&m_LeftLeg, &m_RightLeg};
+    float targetDrop = 0.0f;
+    for (std::size_t i = 0; i < legs.size(); ++i)
+    {
+        if (!surfaces[i]) continue;
+
+        // ApplyLeg と同じ目標を使い、脚を伸ばしても届かない高さの差だけを腰で補う。
+        const Leg& leg = *legs[i];
+        const Vector3 footPosition = modelGlobals[leg.Foot].Translation();
+        const Vector3 kneePosition = modelGlobals[leg.LowerLeg].Translation();
+        const Vector3 upperPosition = modelGlobals[leg.UpperLeg].Translation();
+        const Vector3 offset = GetFootTarget(modelGlobals, actorWorld, actorInverse, leg, *surfaces[i]) - upperPosition;
+        const float reach = ((kneePosition - upperPosition).Length() + (footPosition - kneePosition).Length()) * kPelvisReachRatio;
         const float horizontalSquared = offset.x * offset.x + offset.z * offset.z;
         // 横に離れすぎた足は、腰を下げても届かないので脚の伸びきりに任せる。
-        if (reach <= 0.0f || horizontalSquared >= reach * reach) continue;
+        if (reach <= kEpsilon || horizontalSquared >= reach * reach) continue;
 
         const float lowestReachableY = -std::sqrt(reach * reach - horizontalSquared);
-        drop = std::max(drop, lowestReachableY - offset.y);
+        targetDrop = std::max(targetDrop, lowestReachableY - offset.y);
     }
-    drop = std::min(drop, m_Settings.MaxPelvisDrop / worldPerModel);
+    // 目標が急に変わっても体が跳ねないよう、腰の高さは時間をかけて追わせる。
+    const float targetWorldDrop = std::min(targetDrop * worldPerModel, m_Settings.MaxPelvisDrop);
+    const float rate = m_Settings.PelvisDropRatePerSecond;
+    const float blend = (rate > 0.0f) ? 1.0f - std::exp(-rate * std::max(deltaTime, 0.0f)) : 1.0f;
+    m_PelvisDrop += (targetWorldDrop - m_PelvisDrop) * blend;
+    const float drop = m_PelvisDrop / worldPerModel;
     if (drop <= kEpsilon) return false;
 
     // 腰の子（上半身と両脚）をまとめて下げる。脚はこの後の ApplyLeg で面へ合わせ直す。
@@ -261,36 +282,11 @@ bool FootIK::ApplyLeg(
     std::vector<Matrix>& modelGlobals,
     const Matrix& actorWorld,
     const Matrix& actorInverse,
-    const StageCollisionData& collision,
     const Leg& leg,
-    float searchDown,
-    float contactRange,
-    DebugLeg* debugLeg) const
+    const EnvironmentSurfaceQuery::SurfaceHit& surface) const
 {
-    const Vector3 footPosition = modelGlobals[leg.Foot].Translation();
-    const Vector3 samplePosition = GetSamplePosition(modelGlobals, leg);
-    const Vector3 sampleWorldPosition = Vector3::Transform(samplePosition, actorWorld);
-
-    // 接地面がない場合や、足が高すぎる場合はアニメーションの姿勢を保つ。
-    EnvironmentSurfaceQuery::SurfaceHit surface{};
-    if (!FindContactSurface(collision, sampleWorldPosition, searchDown, contactRange, surface, debugLeg))
-    {
-        return false;
-    }
-
-    // 接地判定点の移動量を足首の目標位置へ反映する。
-    const float contactHeight = surface.Height + m_Settings.SoleOffset;
     const float positionWeight = std::clamp(m_Settings.PositionWeight, 0.0f, 1.0f);
-    const Vector3 targetSampleWorldPosition(
-        sampleWorldPosition.x,
-        contactHeight,
-        sampleWorldPosition.z);
-    const Vector3 targetSamplePosition = Vector3::Transform(
-        targetSampleWorldPosition,
-        actorInverse);
-    const Vector3 targetPosition = footPosition +
-        (targetSamplePosition - samplePosition) * positionWeight;
-    if (!SolveLegToFootTarget(skeleton, modelGlobals, leg, targetPosition))
+    if (!SolveLegToFootTarget(skeleton, modelGlobals, leg, GetFootTarget(modelGlobals, actorWorld, actorInverse, leg, surface)))
     {
         return false;
     }

@@ -23,7 +23,8 @@
         "soleOffset": 0.04,
         "positionWeight": 1.0,
         "rotationWeight": 1.0,
-        "maxPelvisDrop": 0.3
+        "maxPelvisDrop": 0.3,
+        "pelvisDropRatePerSecond": 12.0
     },
     "skirt": {
         "thighRadius": 0.115,

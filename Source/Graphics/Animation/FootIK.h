@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,7 @@ public:
         float PositionWeight = 0.0f;    // 位置補正の割合。0 は補正なし、1 は全量。脚の長さによる制限は残る。
         float RotationWeight = 0.0f;    // 足裏を地面の法線へ合わせる割合。0 は補正なし、1 は全量。
         float MaxPelvisDrop = 0.0f;     // 伸ばしても届かない足のために腰を下げる最大量（ワールド）。0 は下げない。
+        float PelvisDropRatePerSecond = 0.0f; // 腰の高さが目標へ追いつく速さ。0 は毎フレーム目標へそのまま合わせる。
 
         // 有効範囲。FootIK::Initialize と設定ファイルの読み込みで同じ条件を使う。
         static bool IsValidDistance(float value) { return std::isfinite(value) && value >= 0.0f; }
@@ -67,7 +69,7 @@ public:
         {
             return IsValidDistance(SearchUp) && IsValidDistance(SearchDown) && IsValidDistance(ContactRange) &&
                 IsValidOffset(SoleOffset) && IsValidWeight(PositionWeight) && IsValidWeight(RotationWeight) &&
-                IsValidDistance(MaxPelvisDrop);
+                IsValidDistance(MaxPelvisDrop) && IsValidDistance(PelvisDropRatePerSecond);
         }
     };
 
@@ -75,14 +77,18 @@ public:
     bool Initialize(const Skeleton& skeleton, const RigDefinition& rig, const Settings& settings);
     bool IsInitialized() const { return m_IsInitialized; }
 
+    // deltaTime は腰の高さを滑らかに追わせるために使う。0 なら今の腰の高さを保つ。
     void Apply(
         const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& localPose,
         const DirectX::SimpleMath::Matrix& actorWorld,
         const StageCollisionData& collision,
+        float deltaTime,
         float animationSearchDown = 0.0f,
         float animationContactRange = 0.0f,
-        DebugLegs* debugLegs = nullptr) const;
+        DebugLegs* debugLegs = nullptr);
+    // IK を使わないフレーム（空中など）の後は、腰の高さを元から追い直す。
+    void ResetPelvisDrop() { m_PelvisDrop = 0.0f; }
 
 private:
     struct Leg
@@ -103,6 +109,8 @@ private:
     Leg m_RightLeg{};
     // 両脚の共通の親（腰）。左右で親が違うモデルでは -1 にして腰を下げない。
     int m_PelvisIndex = -1;
+    // 今の腰の下げ量（ワールド）。目標へ PelvisDropRatePerSecond で近づける。
+    float m_PelvisDrop = 0.0f;
     bool m_IsInitialized = false;
 
     // Foot の真下を判定点にし、足首から足底までの高さを差し引く。
@@ -132,28 +140,31 @@ private:
         EnvironmentSurfaceQuery::SurfaceHit& outSurface,
         DebugLeg* debugLeg) const;
 
+    // 接地面の高さへ足を合わせるときの、モデル空間の足首の目標位置。
+    DirectX::SimpleMath::Vector3 GetFootTarget(
+        const std::vector<DirectX::SimpleMath::Matrix>& modelGlobals,
+        const DirectX::SimpleMath::Matrix& actorWorld,
+        const DirectX::SimpleMath::Matrix& actorInverse,
+        const Leg& leg,
+        const EnvironmentSurfaceQuery::SurfaceHit& surface) const;
     // 低い面へ伸ばしても届かない足があれば、届く高さまで腰から上を下げる。下げた場合は true。
     bool LowerPelvisToReach(
         const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& modelGlobals,
         const DirectX::SimpleMath::Matrix& actorWorld,
         const DirectX::SimpleMath::Matrix& actorInverse,
-        const StageCollisionData& collision,
-        float searchDown,
-        float contactRange) const;
+        const std::array<std::optional<EnvironmentSurfaceQuery::SurfaceHit>, 2>& surfaces,
+        float deltaTime);
 
     // フレームごとの接地判定と脚の補正。
-    // 片脚の接地面を検索し、位置・向き・接触補正を順に適用する。
+    // 見つかった接地面へ、片脚の位置・向き・接触補正を順に適用する。
     bool ApplyLeg(
         const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& modelGlobals,
         const DirectX::SimpleMath::Matrix& actorWorld,
         const DirectX::SimpleMath::Matrix& actorInverse,
-        const StageCollisionData& collision,
         const Leg& leg,
-        float searchDown,
-        float contactRange,
-        DebugLeg* debugLeg) const;
+        const EnvironmentSurfaceQuery::SurfaceHit& surface) const;
 
     // Two-Bone IKで足首を指定位置へ移動する。
     bool SolveLegToFootTarget(

@@ -236,7 +236,7 @@ bool LucianCharacter::Initialize(std::string& error)
     just.IsEnabled = false;
     m_JustEvadeColliderId = AddCollider(std::move(just)).GetId();
     UpdateCombatColliders();
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
+    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision, 0.0f);
     UpdateEarSprings(0.0f);
     UpdateSkirt(0.0f);
     UpdateWeapons(0.0f);
@@ -310,7 +310,7 @@ void LucianCharacter::SetTransform(const Transform& transform)
     }
     // 編集前の IK 結果へ重ねて補正せず、同じ再生時刻の姿勢から作り直す。
     m_AnimationController.Update(0.0f);
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision);
+    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision, 0.0f);
     ResetSkirtMotion();
     for (BoneSpringChain& ear : m_EarSprings)
     {
@@ -389,7 +389,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         body->capsule = GetMovement().GetCapsule();
     }
     // 足を地面へ合わせる（斜面・段差）。確定した姿勢と位置を使う。
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision);
+    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision, gameDeltaTime);
     UpdatePodHoldSway(velocityBeforeMovement, gameDeltaTime);
     // 耳の揺れ。頭の最終姿勢と子機を掴んだ傾きを使う。
     UpdateEarSprings(gameDeltaTime);
@@ -1315,7 +1315,7 @@ void LucianCharacter::UpdateVictory(float deltaTime)
     // 空中で触れても地形には着地させる。戦闘入力・攻撃イベント・射撃は更新しない。
     GetMovement().Update(GetTransform(), stage, Vector3::Zero, false, deltaTime);
     m_AnimationController.Update(deltaTime);
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stage);
+    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stage, deltaTime);
     UpdateEarSprings(deltaTime);
     UpdateSkirt(deltaTime);
     UpdateWeapons(deltaTime);

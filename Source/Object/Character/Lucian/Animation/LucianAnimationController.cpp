@@ -272,15 +272,19 @@ void LucianAnimationController::ResetRootMotion()
 void LucianAnimationController::ApplyFootIK(
     bool isGrounded,
     const Transform& transform,
-    const StageCollisionData& stageCollision)
+    const StageCollisionData& stageCollision,
+    float deltaTime)
 {
-    // IK が無効なフレームでは前回の描画情報を残さない。
+    // IK が無効なフレームでは前回の描画情報と腰の下げ量を残さない。
     m_FootIKDebugLegs = {};
     const State displayState = GetDisplayAnimationState();
-    if (!isGrounded || !m_FootIK.IsInitialized() || !m_AnimationDefinitions) return;
-
-    const LucianAnimationDefinition* definition = m_AnimationDefinitions->Find(displayState);
-    if (!definition || !definition->IsFootIKEnabled) return;
+    const LucianAnimationDefinition* definition =
+        (m_AnimationDefinitions) ? m_AnimationDefinitions->Find(displayState) : nullptr;
+    if (!isGrounded || !m_FootIK.IsInitialized() || !definition || !definition->IsFootIKEnabled)
+    {
+        m_FootIK.ResetPelvisDrop();
+        return;
+    }
 
     const Matrix actorWorld = transform.GetWorldMatrix();
     const LucianAnimationDefinition& displayDefinition = *definition;
@@ -293,6 +297,7 @@ void LucianAnimationController::ApplyFootIK(
             localPose,
             actorWorld,
             stageCollision,
+            deltaTime,
             displayDefinition.FootIKSearchDown,
             displayDefinition.FootIKContactRange,
             &m_FootIKDebugLegs);

@@ -54,7 +54,8 @@ public:
     RootMotionDelta ConsumeRootMotionDelta();
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
-    void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision);
+    // deltaTime は腰の下げ量を滑らかにするために使う。瞬間移動や初期化では 0 を渡す。
+    void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision, float deltaTime);
     const FootIK::DebugLegs& GetFootIKDebugLegs() const { return m_FootIKDebugLegs; }
     const Animator::PlaybackStep& GetPlaybackStep() const { return m_Animator.GetPlaybackStep(); }
     AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }

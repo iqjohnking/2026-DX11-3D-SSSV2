@@ -48,5 +48,5 @@
 
 ## 和移動設定的關係
 
-- 主角能自動跨上的段差是 `kMaxStepHeight`（`CharacterMovementComponent.cpp`），目前是 0.3，剛好是 0.5 倍建築屋頂邊緣的高度。比這個高的細部就需要跳上去。
+- 主角能自動跨上的段差是 `CharacterMovementComponent::kMaxStepHeight`（`CharacterMovementComponent.h`），目前是 0.3，剛好是 0.5 倍建築屋頂邊緣的高度。比這個高的細部就需要跳上去。
 - 站在邊緣上時，另一隻腳要能踩回下面，所以 Foot IK 的腰部下沉上限也設成 0.3，詳見 `foot-ik-pelvis-drop.md`。

@@ -49,7 +49,6 @@ struct CharacterMovementComponent::MovementStep
 
     static constexpr float kGroundNormalThreshold = 0.707f; // cos(45°)
     static constexpr float kGroundProbeDistance = 0.08f; // 接地判定のための足元の高さ
-    static constexpr float kMaxStepHeight = 0.3f; // 足元の段差を登れる高さ。0.5 倍の建物の屋上の縁（0.3）まで登れる。
     static constexpr float kRampFollowDistance = 0.50f; // 斜面の上り下りで、接地判定のために足元を追従する距離
     static constexpr float kCollisionSkinWidth = 0.001f; // 壁や天井の接触時に、キャラクターが少し押し出される距離
     static constexpr int kMinimumSupportSamples = 3; // 平台と斜面で共用する通常の最小支持点数。円柱は下の値を使う。

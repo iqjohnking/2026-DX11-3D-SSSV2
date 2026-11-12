@@ -465,7 +465,7 @@ namespace
         const std::string footContext = context + ".footIK";
         const Json& foot = JsonData::Object(document, "footIK", context);
         JsonData::CheckKeys(foot, {"searchUp", "searchDown", "contactRange", "soleOffset", "positionWeight",
-            "rotationWeight", "maxPelvisDrop"}, true, footContext);
+            "rotationWeight", "maxPelvisDrop", "pelvisDropRatePerSecond"}, true, footContext);
         JsonData::Read(foot, "searchUp", data.FootIK.SearchUp, footContext);
         JsonData::Read(foot, "searchDown", data.FootIK.SearchDown, footContext);
         JsonData::Read(foot, "contactRange", data.FootIK.ContactRange, footContext);
@@ -473,6 +473,7 @@ namespace
         JsonData::Read(foot, "positionWeight", data.FootIK.PositionWeight, footContext);
         JsonData::Read(foot, "rotationWeight", data.FootIK.RotationWeight, footContext);
         JsonData::Read(foot, "maxPelvisDrop", data.FootIK.MaxPelvisDrop, footContext);
+        JsonData::Read(foot, "pelvisDropRatePerSecond", data.FootIK.PelvisDropRatePerSecond, footContext);
         // 範囲は FootIK::Settings の判定を共用する。
         const auto requireFoot = [&footContext](bool isValid, const char* key, const char* message)
         {
@@ -491,6 +492,11 @@ namespace
         requireFoot(FootIK::Settings::IsValidWeight(footIK.RotationWeight), "rotationWeight",
             "must be between 0 and 1.");
         requireFoot(FootIK::Settings::IsValidDistance(footIK.MaxPelvisDrop), "maxPelvisDrop", "must not be negative.");
+        // 踏み上がれる段差から反対の足を下ろせないと、足が宙に浮く。
+        requireFoot(footIK.MaxPelvisDrop == 0.0f || footIK.MaxPelvisDrop >= CharacterMovementComponent::kMaxStepHeight,
+            "maxPelvisDrop", "must be 0 or at least the movement step height.");
+        requireFoot(FootIK::Settings::IsValidDistance(footIK.PelvisDropRatePerSecond), "pelvisDropRatePerSecond",
+            "must not be negative.");
         if (!footIK.IsValid())
         {
             JsonData::Fail(footContext, "contains values outside the allowed ranges.");
@@ -1022,6 +1028,7 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         foot["positionWeight"] = JsonData::Number(data.FootIK.PositionWeight);
         foot["rotationWeight"] = JsonData::Number(data.FootIK.RotationWeight);
         foot["maxPelvisDrop"] = JsonData::Number(data.FootIK.MaxPelvisDrop);
+        foot["pelvisDropRatePerSecond"] = JsonData::Number(data.FootIK.PelvisDropRatePerSecond);
         OrderedJson& just = document["justEvade"];
         just["radiusScale"] = JsonData::Number(data.JustEvade.RadiusScale);
         just["messageSeconds"] = JsonData::Number(data.JustEvade.MessageSeconds);
