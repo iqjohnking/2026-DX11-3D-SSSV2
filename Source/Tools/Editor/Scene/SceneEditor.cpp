@@ -303,7 +303,12 @@ SceneObjectDefinition SceneEditor::CreateObjectDefinition(SceneObjectType type, 
 {
     SceneObjectDefinition object;
     object.Type = type;
-    if (type == SceneObjectType::StageBuilding) object.BuildingIndex = buildingIndex;
+    if (type == SceneObjectType::StageBuilding)
+    {
+        object.BuildingIndex = buildingIndex;
+        // 建物モデルは原寸だと主役に対して大きすぎるため、半分の大きさで置く。
+        object.InitialTransform.SetScale({0.5f, 0.5f, 0.5f});
+    }
     object.CameraInteraction = GetNewObjectCameraInteraction(type);
     return object;
 }
