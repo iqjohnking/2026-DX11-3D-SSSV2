@@ -26,8 +26,12 @@ public:
     const std::string& GetSourcePath() const { return m_Stage.GetSourcePath(); }
 
 private:
+    void UpdateGameOverMenu();
     GameplayStage m_Stage;
     GameUIManager m_UIManager;
     // 当フレームの表示値。配列の領域だけを再利用し、UI へ渡す前に作り直す。
     std::vector<ActionHint> m_ActionHints;
+    bool m_IsGameOverRetrySelected = true;
+    // 死亡演出中から押されたままの確認入力で、選択を決定しないための待機。
+    bool m_IsGameOverInputArmed = false;
 };

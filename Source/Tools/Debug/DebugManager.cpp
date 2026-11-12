@@ -18,6 +18,7 @@
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/ObjectManager.h"
+#include "Object/Terrain/StageBuilding.h"
 
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/SceneManager.h"
@@ -306,6 +307,16 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
         {
             for (const Collider& collider : object->GetColliders())
                 drawer.DrawCollider(collider, IM_COL32(255, 210, 40, 255));
+            // 建物の箱は building_colliders.json と同じ順に並ぶ。「建物番号-表の何個目」を出して手修正の対象を探せるようにする。
+            if (const StageBuilding* building = dynamic_cast<const StageBuilding*>(object.get()))
+            {
+                const std::vector<Collider>& colliders = building->GetColliders();
+                for (std::size_t i = 0; i < colliders.size(); ++i)
+                {
+                    const std::string label = std::to_string(building->GetModelIndex()) + "-" + std::to_string(i + 1);
+                    drawer.DrawLabel(colliders[i].GetCenter(), label.c_str(), IM_COL32(255, 210, 40, 255));
+                }
+            }
         }
     }
 }

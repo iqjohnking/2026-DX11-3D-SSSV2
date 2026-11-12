@@ -17,6 +17,8 @@ struct GameUIState
     bool IsVictoryVisible = false;
     bool IsVictoryConfirmVisible = false;
     bool IsJustEvadeMessageVisible = false;
+    bool IsGameOverVisible = false;
+    bool IsGameOverRetrySelected = true;
     int Health = 0;
     int MaxHealth = 0;
     // ロック中の対象と、未ロック時に押せば選ばれる候補。同時には値を持たない。
@@ -39,6 +41,7 @@ private:
     LockOnUI m_LockOnUI;
     HealthUI m_HealthUI;
     VictoryUISettings m_VictorySettings;
+    GameOverUISettings m_GameOverSettings;
     JustEvadeUISettings m_JustEvadeSettings;
     DirectX::SimpleMath::Vector2 m_ReferenceSize{0.0f, 0.0f};
     bool m_IsActionHintsFailureReported = false;

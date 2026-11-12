@@ -45,6 +45,8 @@ public:
     virtual bool BeginVictory(const VictorySettings& settings) { (void)settings; return false; }
     virtual void UpdateVictory(float deltaTime) { (void)deltaTime; }
     virtual bool IsVictoryFinished() const { return true; }
+    // 死亡した後、キャラクター固有の死亡演出が終わったら true。
+    virtual bool IsDeathPresentationFinished() const { return GetHealth() <= 0; }
     DirectX::SimpleMath::Vector3 GetMoveDirection() const;
     DirectX::SimpleMath::Vector3 GetLocomotionMoveDirection(
         const DirectX::SimpleMath::Vector3& inputDirection) const;

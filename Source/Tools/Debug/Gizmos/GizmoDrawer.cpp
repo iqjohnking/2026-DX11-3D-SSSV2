@@ -37,6 +37,25 @@ void GizmoDrawer::DrawCross(const Vector3& point, float halfSize, std::uint32_t 
         DrawLine(point - axis * halfSize, point + axis * halfSize, color);
 }
 
+void GizmoDrawer::DrawLabel(const Vector3& point, const char* text, std::uint32_t color) const
+{
+    if (!ImGui::GetCurrentContext()) return;
+
+    // 長さ 0 の線として投影し、視錐台の外なら描かない。
+    DirectX::SimpleMath::Vector2 screen, unused;
+    if (!CollisionDebugDrawer::ProjectLine({point, point}, m_ViewProjection, m_Width, m_Height, screen, unused)) return;
+
+    ImDrawList* drawList = ImGui::GetBackgroundDrawList();
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    if (!drawList || !viewport) return;
+
+    const ImVec2 size = ImGui::CalcTextSize(text);
+    const ImVec2 topLeft{viewport->Pos.x + screen.x - size.x * 0.5f, viewport->Pos.y + screen.y - size.y * 0.5f};
+    drawList->AddRectFilled({topLeft.x - 3.0f, topLeft.y - 1.0f}, {topLeft.x + size.x + 3.0f, topLeft.y + size.y + 1.0f},
+        IM_COL32(0, 0, 0, 180));
+    drawList->AddText(topLeft, color, text);
+}
+
 void GizmoDrawer::DrawCollider(const Collider& collider, std::uint32_t color, float thickness) const
 {
     for (const CollisionDebugLine& line : CollisionDebugDrawer::BuildLines(collider))

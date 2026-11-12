@@ -59,8 +59,8 @@ public:
     bool SetDefinition(const SceneDefinition& definition, bool isStageSettingsChanged, std::string& error);
     bool UpdateObject(const SceneObjectDefinition& object, std::string& error);
     bool UpdateArea(const StageAreaDefinition& area, std::string& error);
-    bool AddObject(SceneObjectType type, std::string& error);
-    static SceneObjectDefinition CreateObjectDefinition(SceneObjectType type);
+    bool AddObject(SceneObjectType type, std::string& error, int buildingIndex = 1);
+    static SceneObjectDefinition CreateObjectDefinition(SceneObjectType type, int buildingIndex = 1);
     bool PlaceObject(const SceneObjectDefinition& definition, std::string& error);
     bool DuplicateObject(const std::string& id, std::string& error);
     bool RemoveObject(const std::string& id, std::string& error);

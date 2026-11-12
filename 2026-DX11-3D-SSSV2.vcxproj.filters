@@ -1009,6 +1009,18 @@
     <ClCompile Include="Source\Object\Terrain\StageGround.cpp">
       <Filter>Source\Object\Terrain</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Object\Terrain\StageBuilding.h">
+      <Filter>Source\Object\Terrain</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Terrain\StageBuilding.cpp">
+      <Filter>Source\Object\Terrain</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Object\Terrain\StageBuildingCollisionLoader.h">
+      <Filter>Source\Object\Terrain</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Terrain\StageBuildingCollisionLoader.cpp">
+      <Filter>Source\Object\Terrain</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Object\Terrain\StagePlatform.h">
       <Filter>Source\Object\Terrain</Filter>
     </ClInclude>
@@ -1337,6 +1349,8 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="shader\BuildingToonPS.hlsl"><Filter>shader</Filter></FxCompile>
+    <FxCompile Include="shader\BuildingShadowPS.hlsl"><Filter>shader\Shadow</Filter></FxCompile>
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
       <Filter>shader\Shadow</Filter>
     </FxCompile>
@@ -1611,6 +1625,7 @@
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp"><Filter>Source\Object\Character\Lucian\Action</Filter></ClCompile>
     <None Include="assets\settings\action_hints.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\building_colliders.json"><Filter>assets\settings</Filter></None>
     <None Include="assets\settings\game_ui.json"><Filter>assets\settings</Filter></None>
   </ItemGroup>
   <ItemGroup>

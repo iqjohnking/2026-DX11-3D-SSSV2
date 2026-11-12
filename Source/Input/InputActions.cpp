@@ -160,6 +160,7 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
     SetButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
     SetButton(InputAction::ToggleGizmos, ReadKey(input, VK_F2));
     SetButton(InputAction::NextScene, ReadGameKey(input, isKeyboardCaptured, '0'));
+    SetButton(InputAction::DebugPlayerDeath, ReadGameKey(input, isKeyboardCaptured, VK_F8));
 #endif
 
     SetButton(InputAction::CameraLookDrag, rightMouse);

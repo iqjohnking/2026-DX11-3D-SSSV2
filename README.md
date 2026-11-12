@@ -71,6 +71,8 @@ Shutdown 先清理世界物件與相機，再釋放場景、ImGui、GameInput �
 
 關卡中的 Goal 由 `GoalObject` 表示。存活的玩家接觸 Goal 後開始勝利演出：停止一般遊戲流程，播放角色動畫、相機運鏡及音效，並顯示勝利 UI。演出完成後按 Enter／手把 A 前往 Result；目前演出使用的動畫及相機、音效參數位於 `assets/settings/victory.json`。
 
+玩家死亡後，世界照常更新並播放 Lucian 的死亡動畫、上升、粒子與淡出；演出結束後 StageFlowController 進入 GameOver、暫停戰鬥更新，顯示 GAME OVER 選單（上下選擇，Enter／手把 A 決定）。Retry 以目前的配置與讀取來源重新建立 GameScene，Title 返回標題；選單文字與版面位於 `assets/settings/game_ui.json` 的 `gameOver`。死亡優先於勝利，死亡演出期間不判定 Goal。
+
 遊戲中按 P／Esc／手把 Menu 開啟暫停選單，選擇 Photo Mode、Options、Return to Game 或 Return to Title。暫停期間世界不繼續更新；Photo Mode 可移動相機並以 H／手把 Y 切換 HUD。Options 包含相機、音量及陰影品質設定，本機偏好儲存在執行檔旁的 `config/player_preferences.json`。選單操作可使用方向鍵／WASD、Enter 與手把方向鍵／A；Q／E 或 LB／RB 切換設定頁，R／Y 重設項目，T／X 重設頁面。
 
 ## 素材位置

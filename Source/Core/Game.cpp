@@ -341,6 +341,15 @@ void Game::Update(float realDeltaTime)
             player->ApplyPlayerPreferences(m_PlayerPreferences);
             player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
                 m_CameraManager->GetGameplayMovementYaw());
+#if defined(_DEBUG)
+            if (isGameplayActive && controlMode == ControlMode::Gameplay && player->IsAlive() &&
+                m_InputActions->IsPressed(InputAction::DebugPlayerDeath))
+            {
+                HitInfo hit{};
+                hit.Attack.Damage = player->GetHealth();
+                player->TakeHit(hit);
+            }
+#endif
         }
         if (scene)
         {

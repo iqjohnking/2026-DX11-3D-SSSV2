@@ -30,6 +30,7 @@ struct SceneObjectDefinition
     CameraInteractionSettings CameraInteraction{false, false, false, false};
     // 寸法と Transform の拡大率は別の配置データとして保持する。
     DirectX::SimpleMath::Vector3 Size{1.0f, 1.0f, 1.0f};
+    int BuildingIndex = 1;
     float Radius = 1.0f;
     float BottomLength = 1.0f;
     float TopLength = 1.0f;

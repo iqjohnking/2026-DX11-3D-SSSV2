@@ -13,7 +13,7 @@ class ScenePlacementTool final
 {
 public:
     void Reset();
-    void BeginPlacement(SceneObjectType type);
+    void BeginPlacement(SceneObjectType type, int buildingIndex = 1);
     void DrawControls(SceneEditor& editor);
     void UpdateAndDraw(SceneEditor& editor, const SceneDefinitionApplier& objects,
         const Camera& camera, const InputActions& input, float width, float height, bool isUiVisible);

@@ -4,6 +4,8 @@
 
 #include "Core/Game.h"
 
+#include "Input/InputActions.h"
+
 #include "Object/Character/PlayableCharacterBase.h"
 
 #include "Scene/SceneManager.h"
@@ -52,11 +54,48 @@ void GameScene::Update(Game& game, float deltaTime)
 void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
 {
     (void)game;
+    if (m_Stage.GetFlowController().IsGameOverActive())
+    {
+        UpdateGameOverMenu();
+        return;
+    }
     if (!m_Stage.UpdatePresentation(realDeltaTime)) return;
 
     if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
     {
         scenes->ChangeScene(SceneName::RESULT);
+    }
+}
+
+void GameScene::UpdateGameOverMenu()
+{
+    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+    const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance();
+    if (!input || !scenes) return;
+
+    if (!m_IsGameOverInputArmed)
+    {
+        m_IsGameOverInputArmed = !input->IsDown(InputAction::MenuConfirm);
+        return;
+    }
+    if (input->IsPressed(InputAction::MenuUp))
+    {
+        m_IsGameOverRetrySelected = true;
+    }
+    if (input->IsPressed(InputAction::MenuDown))
+    {
+        m_IsGameOverRetrySelected = false;
+    }
+    if (!input->IsPressed(InputAction::MenuConfirm)) return;
+
+    if (m_IsGameOverRetrySelected)
+    {
+        // 現在の配置と読み込み元を引き継ぎ、通常の切り替えで世界を作り直す。
+        scenes->ChangeScene(std::make_unique<GameScene>(GetDefinition(), GetSourcePath()));
+    }
+    else
+    {
+        scenes->ChangeScene(SceneName::TITLE);
     }
 }
 
@@ -71,6 +110,8 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     GameUIState state;
     state.IsVictoryVisible = flow.IsVictoryActive();
     state.IsVictoryConfirmVisible = flow.IsWaitingForConfirm();
+    state.IsGameOverVisible = flow.IsGameOverActive();
+    state.IsGameOverRetrySelected = m_IsGameOverRetrySelected;
     state.Health = player->GetHealth();
     state.MaxHealth = player->GetMaxHealth();
     if (player->IsAlive())

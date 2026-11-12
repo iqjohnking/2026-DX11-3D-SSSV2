@@ -163,6 +163,10 @@ float4 main(in PixelInput input) : SV_Target
         ? g_Texture.Sample(g_SamplerState, input.Uv)
         : float4(1.0f, 1.0f, 1.0f, 1.0f);
 
+#if defined(BUILDING_ALPHA_CUTOUT)
+    clip(baseColor.a - 0.5f);
+#endif
+
     if (OutlineDrawingEnabled > 0.5f)
     {
         float4 outlineColor = OutlineColor;

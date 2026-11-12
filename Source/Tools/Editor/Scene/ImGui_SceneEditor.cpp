@@ -10,6 +10,7 @@
 #include <string>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include "Camera/CameraManager.h"
 #include "Camera/GameplayCameraSettingsLoader.h"
@@ -145,6 +146,7 @@ namespace
         case SceneObjectType::EnemyRobot: return "Enemy Robot (Melee)";
         case SceneObjectType::EnemyRobotRanged: return "Enemy Robot (Ranged)";
         case SceneObjectType::Goal: return "Goal";
+        case SceneObjectType::StageBuilding: return "Building";
         }
         return "Unknown";
     }
@@ -404,12 +406,6 @@ namespace
     // 検索付きの配置一覧を描き、Inspector の選択対象を切り替える。
     void DrawContents(SceneEditor& editor)
     {
-        ImGui::TextUnformatted(editor.IsEnabled() ? "Editor mode (F1): ON" : "Editor mode (F1): OFF");
-        if (editor.IsEnabled())
-        {
-            editor.GetPlacementTool().DrawControls(editor);
-            ImGui::Separator();
-        }
         s_Filter.Draw("Search", -1.0f);
         ImGui::SetItemTooltip("Filters by name and by the settings each page contains (e.g. shadow, outline, drone).");
         // 関卡ファイルに保存するもの。
@@ -420,13 +416,15 @@ namespace
             {
                 Item(editor, Kind::Stage, {}, "Stage settings", "name camera clip near far movement rail default");
                 static int s_ObjectType = 0;
-                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0");
+                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
+                static int s_BuildingIndex = 1;
+                if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, kStageBuildingModelCount);
                 std::string error;
                 if (ImGui::Button("Add object"))
                 {
                     // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
                     const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
-                    editor.AddObject(type, error);
+                    editor.AddObject(type, error, s_BuildingIndex);
                     editor.SetMessage(error);
                 }
                 ImGui::SameLine();
@@ -434,7 +432,7 @@ namespace
                 if (ImGui::Button("Place with mouse"))
                 {
                     const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
-                    editor.GetPlacementTool().BeginPlacement(type);
+                    editor.GetPlacementTool().BeginPlacement(type, s_BuildingIndex);
                 }
                 ImGui::EndDisabled();
                 if (ImGui::Button("Add area"))
@@ -811,6 +809,9 @@ namespace
         ImGui::SeparatorText("Original Size");
         switch (object.Type)
         {
+        case SceneObjectType::StageBuilding:
+            ImGui::Text("Building model %02d", object.BuildingIndex);
+            break;
         case SceneObjectType::StageGround:
         {
             float size[] = {object.Size.x, object.Size.z};
@@ -1095,6 +1096,31 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
                     ImGui::TextWrapped("%s", editor.GetMessage().c_str());
                 }
                 ImGui::PopItemWidth();
+            }
+            ImGui::End();
+        }
+        bool& isPlacement = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Placement);
+        if (isPlacement)
+        {
+            // 既存の保存済み配置にも新しいウィンドウを Inspector と同じ場所へ追加する。
+            if (ImGuiWindow* inspector = ImGui::FindWindowByName(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Inspector)))
+            {
+                if (inspector->DockId != 0)
+                {
+                    ImGui::SetNextWindowDockID(inspector->DockId, ImGuiCond_FirstUseEver);
+                }
+            }
+            if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Placement), &isPlacement))
+            {
+                ImGui::TextUnformatted(editor.IsEnabled() ? "Editor mode (F1): ON" : "Editor mode (F1): OFF");
+                if (editor.IsEnabled())
+                {
+                    editor.GetPlacementTool().DrawControls(editor);
+                }
+                else
+                {
+                    ImGui::TextDisabled("Press F1 to use placement tools.");
+                }
             }
             ImGui::End();
         }

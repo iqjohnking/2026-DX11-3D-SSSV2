@@ -467,6 +467,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemGroup>
     <ClInclude Include="Source\Object\Terrain\StageGround.h" />
     <ClCompile Include="Source\Object\Terrain\StageGround.cpp" />
+    <ClInclude Include="Source\Object\Terrain\StageBuilding.h" />
+    <ClCompile Include="Source\Object\Terrain\StageBuilding.cpp" />
+    <ClInclude Include="Source\Object\Terrain\StageBuildingCollisionLoader.h" />
+    <ClCompile Include="Source\Object\Terrain\StageBuildingCollisionLoader.cpp" />
     <ClInclude Include="Source\Object\Terrain\StagePlatform.h" />
     <ClCompile Include="Source\Object\Terrain\StagePlatform.cpp" />
     <ClInclude Include="Source\Object\Terrain\StageRamp.h" />
@@ -635,6 +639,18 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <None Include="shader\ShadowSampling.hlsli" />
+    <FxCompile Include="shader\BuildingToonPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\BuildingShadowPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -809,6 +825,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp" />
     <None Include="assets\settings\action_hints.json" />
+    <None Include="assets\settings\building_colliders.json" />
     <None Include="assets\settings\game_ui.json" />
   </ItemGroup>
   <ItemGroup>

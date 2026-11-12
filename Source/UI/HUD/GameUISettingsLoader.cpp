@@ -11,7 +11,7 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "justEvade"}, true, path);
+        JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade"}, true, path);
         JsonData::RequireFormatVersion(document, 1, path);
         GameUISettings settings;
         JsonData::ReadPositive(document, "referenceWidth", settings.ReferenceWidth, path);
@@ -62,6 +62,28 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
         if (settings.Victory.TopRatio > 1.0f || settings.Victory.ConfirmTopRatio > 1.0f)
         {
             JsonData::Fail(victoryPath, "topRatio and confirmTopRatio must be 0 to 1.");
+        }
+        const std::string gameOverPath = path + ".gameOver";
+        const nlohmann::json& gameOver = JsonData::Object(document, "gameOver", path);
+        JsonData::CheckKeys(gameOver, {"text", "retryText", "titleText", "fontSize", "topRatio", "itemFontSize", "itemTopRatio", "itemSpacingRatio", "color", "itemColor", "selectedItemColor"}, true, gameOverPath);
+        JsonData::Read(gameOver, "text", settings.GameOver.Text, gameOverPath);
+        JsonData::Read(gameOver, "retryText", settings.GameOver.RetryText, gameOverPath);
+        JsonData::Read(gameOver, "titleText", settings.GameOver.TitleText, gameOverPath);
+        if (settings.GameOver.Text.empty() || settings.GameOver.RetryText.empty() || settings.GameOver.TitleText.empty())
+        {
+            JsonData::Fail(gameOverPath, "text, retryText and titleText must not be empty.");
+        }
+        JsonData::ReadPositive(gameOver, "fontSize", settings.GameOver.FontSize, gameOverPath);
+        JsonData::ReadNonNegative(gameOver, "topRatio", settings.GameOver.TopRatio, gameOverPath);
+        JsonData::ReadPositive(gameOver, "itemFontSize", settings.GameOver.ItemFontSize, gameOverPath);
+        JsonData::ReadNonNegative(gameOver, "itemTopRatio", settings.GameOver.ItemTopRatio, gameOverPath);
+        JsonData::ReadPositive(gameOver, "itemSpacingRatio", settings.GameOver.ItemSpacingRatio, gameOverPath);
+        JsonData::ReadColor01(gameOver, "color", settings.GameOver.Color, gameOverPath);
+        JsonData::ReadColor01(gameOver, "itemColor", settings.GameOver.ItemColor, gameOverPath);
+        JsonData::ReadColor01(gameOver, "selectedItemColor", settings.GameOver.SelectedItemColor, gameOverPath);
+        if (settings.GameOver.TopRatio > 1.0f || settings.GameOver.ItemTopRatio + settings.GameOver.ItemSpacingRatio > 1.0f)
+        {
+            JsonData::Fail(gameOverPath, "topRatio and the item rows must be within 0 to 1.");
         }
         const std::string justEvadePath = path + ".justEvade";
         const nlohmann::json& justEvade = JsonData::Object(document, "justEvade", path);

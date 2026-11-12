@@ -263,6 +263,10 @@ namespace
         {
             result.Type = SceneObjectType::StageCylinder;
         }
+        else if (type == "StageBuilding")
+        {
+            result.Type = SceneObjectType::StageBuilding;
+        }
         else if (type == "Lucian")
         {
             result.Type = SceneObjectType::Lucian;
@@ -309,6 +313,14 @@ namespace
         }
         const nlohmann::json& properties = value.value("properties", Json::object());
         Require(properties.is_object(), "Object properties must be an object.");
+        if (result.Type == SceneObjectType::StageBuilding)
+        {
+            Require(properties.contains("buildingIndex") && properties.at("buildingIndex").is_number_integer(),
+                "StageBuilding requires an integer buildingIndex.");
+            result.BuildingIndex = properties.at("buildingIndex").get<int>();
+            Require(result.BuildingIndex >= 1 && result.BuildingIndex <= kStageBuildingModelCount,
+                "buildingIndex must be 1 to " + std::to_string(kStageBuildingModelCount) + ".");
+        }
         result.Size = Vector(properties, "size", result.Size);
         Require(result.Size.x >= 0.01f && result.Size.y >= 0.01f && result.Size.z >= 0.01f,
             "Object size must be at least 0.01, matching V2 terrain limits.");

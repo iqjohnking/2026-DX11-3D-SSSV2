@@ -33,6 +33,7 @@ namespace
         case SceneObjectType::StagePlatform:
         case SceneObjectType::StageRamp:
         case SceneObjectType::StageCylinder:
+        case SceneObjectType::StageBuilding:
             return {.IsCollisionEnabled = true, .IsNearFadeEnabled = true};
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
@@ -298,23 +299,24 @@ std::string SceneEditor::MakeAreaId() const
     }
 }
 
-SceneObjectDefinition SceneEditor::CreateObjectDefinition(SceneObjectType type)
+SceneObjectDefinition SceneEditor::CreateObjectDefinition(SceneObjectType type, int buildingIndex)
 {
     SceneObjectDefinition object;
     object.Type = type;
+    if (type == SceneObjectType::StageBuilding) object.BuildingIndex = buildingIndex;
     object.CameraInteraction = GetNewObjectCameraInteraction(type);
     return object;
 }
 
-bool SceneEditor::AddObject(SceneObjectType type, std::string& error)
+bool SceneEditor::AddObject(SceneObjectType type, std::string& error, int buildingIndex)
 {
-    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::Goal)
+    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::StageBuilding)
     {
         error = "Choose terrain, an enemy or a goal; the stage keeps one player.";
         return false;
     }
     SceneDefinition next = m_Definition;
-    SceneObjectDefinition object = CreateObjectDefinition(type);
+    SceneObjectDefinition object = CreateObjectDefinition(type, buildingIndex);
     object.Id = MakeObjectId();
     const SceneObjectDefinition* selected =
         (m_Selection.Type == EditorSelection::Kind::Object) ? next.FindObject(m_Selection.Id) : nullptr;

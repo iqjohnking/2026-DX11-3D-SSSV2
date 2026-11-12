@@ -35,6 +35,21 @@ struct VictoryUISettings
     DirectX::SimpleMath::Color Color{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
+struct GameOverUISettings
+{
+    std::string Text;
+    std::string RetryText;
+    std::string TitleText;
+    float FontSize = 0.0f;
+    float TopRatio = 0.0f;
+    float ItemFontSize = 0.0f;
+    float ItemTopRatio = 0.0f;
+    float ItemSpacingRatio = 0.0f;
+    DirectX::SimpleMath::Color Color{0.0f, 0.0f, 0.0f, 0.0f};
+    DirectX::SimpleMath::Color ItemColor{0.0f, 0.0f, 0.0f, 0.0f};
+    DirectX::SimpleMath::Color SelectedItemColor{0.0f, 0.0f, 0.0f, 0.0f};
+};
+
 struct JustEvadeUISettings
 {
     float FontSize = 0.0f;
@@ -49,5 +64,6 @@ struct GameUISettings
     LockOnUISettings LockOn;
     HealthUISettings Health;
     VictoryUISettings Victory;
+    GameOverUISettings GameOver;
     JustEvadeUISettings JustEvade;
 };

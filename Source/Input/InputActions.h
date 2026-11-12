@@ -28,6 +28,7 @@ enum class InputAction
     TogglePerformance,
     ToggleGizmos,
     NextScene,
+    DebugPlayerDeath,
 #endif
     // カメラ操作。写真モードと開発用カメラでも使う。
     CameraLookDrag,

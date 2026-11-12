@@ -111,6 +111,7 @@ public:
     bool BeginVictory(const VictorySettings& settings) override;
     void UpdateVictory(float deltaTime) override;
     bool IsVictoryFinished() const override { return m_AnimationController.IsFinished(); }
+    bool IsDeathPresentationFinished() const override { return GetHealth() <= 0 && m_DeathOpacity <= 0.0f; }
     void Draw() override;
     void DrawShadow() override;
     bool IsShadowCaster() const override { return IsAlive(); }

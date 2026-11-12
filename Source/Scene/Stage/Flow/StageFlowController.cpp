@@ -36,6 +36,13 @@ bool StageFlowController::ProcessConditions(const SceneDefinitionApplier& object
 {
     if (!IsGameplayActive()) return false;
 
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); player && player->GetHealth() <= 0)
+    {
+        if (!player->IsDeathPresentationFinished()) return false;
+
+        m_Progress = Progress::GameOver;
+        return true;
+    }
     for (const SceneObjectDefinition& definition : objects.GetAppliedDefinition().Objects)
     {
         if (definition.Type != SceneObjectType::Goal)
@@ -75,6 +82,9 @@ void StageFlowController::BeginVictory()
 
 bool StageFlowController::UpdatePresentation(float realDeltaTime)
 {
+    // ゲームオーバーの選択は Scene が扱い、死亡したキャラクターの勝利更新は呼ばない。
+    if (m_Progress == Progress::GameOver) return false;
+
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     if (!player || IsGameplayActive()) return false;
 

@@ -13,9 +13,9 @@ namespace
     using Panel = ImGui_ToolLayout::Panel;
     constexpr std::array<const char*, static_cast<size_t>(Panel::Count)> kNames = {
         "Scene Contents (F3)", "Inspector (F3)", "Runtime Camera (F3)", "Runtime Lighting (F3)",
-        "Performance (F3)", "Lucian Editor (F3)###Animation Transitions (F3)", "Rendering / Post Process (F3)", "Gizmos (F3)"
+        "Performance (F3)", "Lucian Editor (F3)###Animation Transitions (F3)", "Rendering / Post Process (F3)", "Gizmos (F3)", "Placement Tools (F3)"
     };
-    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, true};
+    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, true, true};
     std::array<bool, kNames.size()> s_Open = kDefaultOpen;
 
     // 配置一覧を左、Inspector を右、診断ウィンドウを下に並べる。
@@ -30,6 +30,7 @@ namespace
         const ImGuiID right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, 0.45f, nullptr, &center);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Stage), left);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Inspector), right);
+        ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Placement), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Animation), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Rendering), right);
         for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Gizmos})
@@ -99,7 +100,7 @@ void ImGui_ToolLayout::Draw(bool isVisible)
         if (ImGui::BeginMenu("Windows"))
         {
             ImGui::TextDisabled("Editors");
-            for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Animation, Panel::Rendering})
+            for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Placement, Panel::Animation, Panel::Rendering})
                 if (ImGui::MenuItem(GetName(panel), nullptr, &GetOpenState(panel)))
                 {
                     ImGui::MarkIniSettingsDirty();

@@ -19,6 +19,7 @@ bool GameUIManager::Initialize(std::string& error)
 
     m_HealthUI.Initialize(settings.Health);
     m_VictorySettings = settings.Victory;
+    m_GameOverSettings = settings.GameOver;
     m_JustEvadeSettings = settings.JustEvade;
     m_ReferenceSize = {settings.ReferenceWidth, settings.ReferenceHeight};
     return true;
@@ -58,6 +59,33 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputAc
                 text->DrawStringUtf8(m_VictorySettings.ConfirmText, {0.0f, renderer.GetHeight() * m_VictorySettings.ConfirmTopRatio}, true);
             }
         }
+        return;
+    }
+    if (state.IsGameOverVisible)
+    {
+        TextRenderer* text = renderer.GetTextRenderer();
+        if (!text) return;
+
+        const float height = static_cast<float>(renderer.GetHeight());
+        const auto drawLine = [&](const std::string& line, float size, const DirectX::SimpleMath::Color& color, float topRatio)
+        {
+            TextStyle style;
+            style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
+            style.Weight = DWRITE_FONT_WEIGHT_BOLD;
+            style.Size = size * scale;
+            style.Color = {color.x, color.y, color.z, color.w};
+            if (SUCCEEDED(text->SetFont(style)))
+            {
+                text->DrawStringUtf8(line, {0.0f, height * topRatio}, true);
+            }
+        };
+        const GameOverUISettings& gameOver = m_GameOverSettings;
+        drawLine(gameOver.Text, gameOver.FontSize, gameOver.Color, gameOver.TopRatio);
+        drawLine(gameOver.RetryText, gameOver.ItemFontSize,
+            state.IsGameOverRetrySelected ? gameOver.SelectedItemColor : gameOver.ItemColor, gameOver.ItemTopRatio);
+        drawLine(gameOver.TitleText, gameOver.ItemFontSize,
+            state.IsGameOverRetrySelected ? gameOver.ItemColor : gameOver.SelectedItemColor,
+            gameOver.ItemTopRatio + gameOver.ItemSpacingRatio);
         return;
     }
     m_LockOnUI.Draw(renderer, camera, state.LockOnPosition, state.LockOnTargetId, state.LockOnCandidatePosition, scale);

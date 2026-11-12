@@ -9,8 +9,10 @@
 
 #include "Camera/Camera.h"
 #include "Collision/Collider.h"
+#include "Graphics/Model/StaticModel.h"
 #include "Input/InputActions.h"
 #include "Object/ObjectBase.h"
+#include "Object/Terrain/StageBuilding.h"
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Tools/Debug/Gizmos/GizmoDrawer.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
@@ -19,8 +21,20 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
+    std::shared_ptr<const StaticModel> GetBuildingModel(const SceneObjectDefinition& object)
+    {
+        if (object.Type != SceneObjectType::StageBuilding) return nullptr;
+        std::string error;
+        return StageBuilding::LoadModel(object.BuildingIndex, error);
+    }
+
     float GetBaseOffset(const SceneObjectDefinition& object)
     {
+        if (const std::shared_ptr<const StaticModel> model = GetBuildingModel(object))
+        {
+            const float bottom = model->GetLocalCenter().y - model->GetLocalSize().y * 0.5f;
+            return -bottom * object.InitialTransform.GetScale().y;
+        }
         if (object.Type == SceneObjectType::StagePlatform || object.Type == SceneObjectType::StageCylinder ||
             object.Type == SceneObjectType::Goal)
         {
@@ -64,6 +78,18 @@ namespace
             collider.type = ColliderType::Cylinder;
             collider.cylinder = {position, object.Radius * scale.x, size.y};
             break;
+        case SceneObjectType::StageBuilding:
+        {
+            if (const std::shared_ptr<const StaticModel> model = GetBuildingModel(object))
+            {
+                const Vector3 halfSize = model->GetLocalSize() * 0.5f;
+                const Vector3 center = model->GetLocalCenter();
+                const BoundingBoxAABB bounds{center - halfSize, center + halfSize};
+                collider.type = ColliderType::OBB;
+                collider.obb = SetOBBFromAABB(bounds, position, transform.GetRotation(), scale);
+            }
+            break;
+        }
         case SceneObjectType::Lucian:
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
@@ -94,11 +120,11 @@ void ScenePlacementTool::Reset()
     m_MovingId.clear();
 }
 
-void ScenePlacementTool::BeginPlacement(SceneObjectType type)
+void ScenePlacementTool::BeginPlacement(SceneObjectType type, int buildingIndex)
 {
     if (type == SceneObjectType::Lucian) return;
 
-    m_Template = SceneEditor::CreateObjectDefinition(type);
+    m_Template = SceneEditor::CreateObjectDefinition(type, buildingIndex);
     m_Operation = Operation::Place;
 }
 

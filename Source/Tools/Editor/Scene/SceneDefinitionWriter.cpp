@@ -44,6 +44,7 @@ namespace
         case SceneObjectType::EnemyRobot: return "EnemyRobot";
         case SceneObjectType::EnemyRobotRanged: return "EnemyRobotRanged";
         case SceneObjectType::Goal: return "Goal";
+        case SceneObjectType::StageBuilding: return "StageBuilding";
         }
         throw std::runtime_error("Invalid V2 object type.");
     }
@@ -149,6 +150,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"properties", {{"size", Vector(object.Size)}, {"radius", Number(object.Radius)},
                 {"bottomLength", Number(object.BottomLength)}, {"topLength", Number(object.TopLength)},
                 {"topPosition", Number(object.TopPosition)}}}});
+        if (object.Type == SceneObjectType::StageBuilding)
+        {
+            objects.back()["properties"]["buildingIndex"] = object.BuildingIndex;
+        }
         CameraInteractionSettingsLoader::Write(objects.back()["cameraInteraction"], object.CameraInteraction);
         if (object.Appearance)
         {

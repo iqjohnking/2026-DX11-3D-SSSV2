@@ -17,6 +17,7 @@
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/ObjectManager.h"
+#include "Object/Terrain/StageBuilding.h"
 #include "Object/Terrain/StageCylinder.h"
 #include "Object/Terrain/StageGround.h"
 #include "Object/Terrain/StagePlatform.h"
@@ -33,6 +34,10 @@ namespace
         if (GoalObject* goal = dynamic_cast<GoalObject*>(&object))
         {
             return &goal->GetModelAppearance();
+        }
+        if (StageBuilding* building = dynamic_cast<StageBuilding*>(&object))
+        {
+            return &building->GetModelAppearance();
         }
         if (StageTerrainBase* terrain = dynamic_cast<StageTerrainBase*>(&object))
         {
@@ -180,6 +185,15 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
             definition.BottomLength, definition.TopLength, definition.TopPosition);
         break;
     case SceneObjectType::StageCylinder: terrain = std::make_shared<StageCylinder>(definition.Radius, definition.Size.y); break;
+    case SceneObjectType::StageBuilding:
+    {
+        std::shared_ptr<StageBuilding> building = std::make_shared<StageBuilding>(definition.BuildingIndex);
+        ApplyCameraInteraction(*building, definition.CameraInteraction);
+        building->SetTransform(definition.InitialTransform);
+        if (!building->Initialize(error)) return false;
+        object = building;
+        break;
+    }
     case SceneObjectType::Goal:
     {
         std::shared_ptr<GoalObject> goal = std::make_shared<GoalObject>(definition.Size, GetPlayer());
@@ -352,7 +366,7 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
             accepted.Objects.push_back(next);
             continue;
         }
-        if (next.Type != previous->Type)
+        if (next.Type != previous->Type || next.BuildingIndex != previous->BuildingIndex)
         {
             error = "An existing object cannot change type.";
             return RejectChanges(accepted, next.Id, error);
