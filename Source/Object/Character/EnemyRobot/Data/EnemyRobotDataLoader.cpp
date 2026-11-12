@@ -104,7 +104,8 @@ namespace
             {
                 JsonData::Fail(eventContext + ".repeat", "eachLoop requires a looping animation.");
             }
-            const bool isValidName = (context.ends_with(".Shoot") && (event.Name == "Shoot" || event.Name == "ShootEnd")) ||
+            const bool isValidName = ((context.ends_with(".Walk") || context.ends_with(".WalkBack")) && event.Name == "Footstep") ||
+                (context.ends_with(".Shoot") && (event.Name == "Shoot" || event.Name == "ShootEnd")) ||
                 (context.ends_with(".Damage") && event.Name == "DamageEnd") || (context.ends_with(".Death") && event.Name == "DeathRemove");
             if (!isValidName)
             {

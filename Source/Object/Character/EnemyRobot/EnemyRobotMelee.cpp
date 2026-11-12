@@ -249,7 +249,7 @@ void EnemyRobotMelee::OnElectricDischarge()
     m_DischargeParticles.EmitAt(groundCenter);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        sounds->Play("RobotElectricDischarge");
+        sounds->PlayOneShot("RobotElectricDischarge");
     }
 }
 

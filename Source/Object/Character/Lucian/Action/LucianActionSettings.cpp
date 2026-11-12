@@ -250,6 +250,9 @@ bool LucianActionSettingsSet::IsValid() const
     // 子機を掴むActionは跳躍を放すまで続く一段だけ。手に届いた後の下降速度が必要。
     if (PodHold.Phases.size() != 1 || PodHold.Phases[0].End != End::Input || PodHold.Phases[0].FallSpeed <= 0.0f) return false;
 
+    const LucianActionPhaseSettings& death = Dead.Phases.front();
+    if (death.Animation != LucianAnimationState::Dying || death.End != End::Time || death.DurationSeconds <= 0.0f) return false;
+
     // 重攻撃は同じ素材の溜め（放すまで停止位置で待つ）から振りへ続く。振りは停止位置から始める。
     const LucianActionPhaseSettings& charge = HeavyAttack.Phases[0];
     const LucianActionPhaseSettings& swing = HeavyAttack.Phases[1];

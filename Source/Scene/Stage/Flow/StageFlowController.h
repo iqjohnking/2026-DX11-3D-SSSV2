@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include "Audio/AudioSource.h"
 #include "Scene/Stage/Flow/VictorySettings.h"
 
 class PlayableCharacterBase;
@@ -24,6 +25,7 @@ private:
     enum class Progress { Playing, Victory, WaitingForConfirm };
     Progress m_Progress = Progress::Playing;
     VictorySettings m_VictorySettings;
+    AudioSource m_VictorySound;
     std::weak_ptr<PlayableCharacterBase> m_Player;
     void BeginVictory();
 };

@@ -30,7 +30,7 @@ namespace
 {
     using Json = nlohmann::json;
     // lucian_animations.json の形式。2 で混合時間を遷移設定へ移した。
-    constexpr int kFormatVersion = 2;
+    constexpr int kFormatVersion = 3;
 
     using LucianActionTable::kActionSettings;
     using LucianActionTable::kAnimations;
@@ -442,10 +442,10 @@ namespace
     LucianCharacterData DecodeCharacter(const Json& document)
     {
         const std::string context = LucianDataLoader::kCharacterPath;
-        // 8 でスカートの脚との衝突を方式ごとに分けた。
-        JsonData::RequireFormatVersion(document, 8, context);
+        // 9 で死亡演出を追加した。
+        JsonData::RequireFormatVersion(document, 9, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade"}, true, context);
+            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade", "death"}, true, context);
         LucianCharacterData data;
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
@@ -684,6 +684,25 @@ namespace
         JsonData::ReadPositive(framingObject, "lockLookSpeed", framing.LockLookSpeed, framingContext);
         JsonData::ReadPositive(framingObject, "unlockLookSpeed", framing.UnlockLookSpeed, framingContext);
 
+        const std::string deathContext = context + ".death";
+        const Json& death = JsonData::Object(document, "death", context);
+        JsonData::CheckKeys(death, {"fadeStartRatio", "effect", "effectOffset", "emissionSeconds", "emissionInterval"}, true, deathContext);
+        JsonData::ReadPositive(death, "emissionSeconds", data.Death.EmissionSeconds, deathContext);
+        JsonData::ReadPositive(death, "emissionInterval", data.Death.EmissionInterval, deathContext);
+        JsonData::ReadNonNegative(death, "fadeStartRatio", data.Death.FadeStartRatio, deathContext);
+        if (data.Death.FadeStartRatio >= 1.0f)
+        {
+            JsonData::Fail(deathContext + ".fadeStartRatio", "must be less than 1.");
+        }
+        JsonData::Read(death, "effect", data.Death.Effect, deathContext);
+        JsonData::Read(death, "effectOffset", data.Death.EffectOffset, deathContext);
+        ParticleEffectData deathEffect;
+        std::string deathError;
+        if (!ParticleEffectPresets::Load(data.Death.Effect, deathEffect, deathError))
+        {
+            JsonData::Fail(deathContext + ".effect", deathError);
+        }
+        if (deathEffect.IsLooping) JsonData::Fail(deathContext + ".effect", "must be a burst effect.");
         data.ActionSettings = ReadActionSettingsSet(document, context);
         return data;
     }

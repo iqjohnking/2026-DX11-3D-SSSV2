@@ -115,7 +115,7 @@ namespace
         JsonData::CheckKeys(object, {"textures", "burstCount", "facing", "velocityDistribution", "velocityMin", "velocityMax",
             "speed", "lifeTime", "startScale", "endScale", "startColor", "endColor", "gravity", "rotation", "rotationSpeed",
             "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "frameOffset",
-            "textureSequence", "additive", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
+            "textureSequence", "animationLoopSeconds", "additive", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
             "spawnHeight", "spawnDelay", "fadeInEnd", "fadeOutStart"}, isAllRequired, context);
         if (object.contains("textures"))
         {
@@ -173,6 +173,7 @@ namespace
         JsonData::Read(object, "randomAtlasFrame", settings.IsAtlasFrameRandom, context);
         ReadRange(object, "frameOffset", settings.FrameOffsetMin, settings.FrameOffsetMax, context);
         JsonData::Read(object, "textureSequence", settings.IsTextureSequenceEnabled, context);
+        JsonData::ReadNonNegative(object, "animationLoopSeconds", settings.AnimationLoopSeconds, context);
         JsonData::Read(object, "additive", settings.IsAdditive, context);
         JsonData::Read(object, "useFrameAspectRatio", settings.IsFrameAspectRatioUsed, context);
         JsonData::Read(object, "spawnInterval", settings.SpawnInterval, context);

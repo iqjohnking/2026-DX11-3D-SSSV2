@@ -123,6 +123,11 @@ bool LucianCharacter::Initialize(std::string& error)
     m_LockOn.SetSettings(data.LockOn);
     m_LockFraming = data.LockFraming;
     m_JustEvadeSettings = data.JustEvade;
+    m_DeathSettings = data.Death;
+    ParticleEffectData deathEffect;
+    m_DeathEmitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+    if (!ParticleEffectPresets::Load(m_DeathSettings.Effect, deathEffect, error) ||
+        !m_DeathEmitter->Initialize(deathEffect, error)) return false;
     ResetMaxHealth(data.MaxHealth);
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
@@ -333,7 +338,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 時間が不正なフレームは何もしない（位置を壊さないため）。
     if (!std::isfinite(gameDeltaTime) || gameDeltaTime < 0.0f ||
         !std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
-    // 死亡後は死亡演出だけを進める（演出は未実装）。
+    // 死亡中は通常移動や重力を通さず、演出だけを進める。
     if (!IsAlive())
     {
         UpdateDeathPresentation(gameDeltaTime);
@@ -1000,7 +1005,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
     character->TakeHit(hit);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        sounds->Play("robot_get_hit_01");
+        sounds->PlayOneShot("robot_get_hit_01");
     }
 }
 
@@ -1170,7 +1175,10 @@ void LucianCharacter::BindFaceSDF(const Matrix& modelWorld)
 
 void LucianCharacter::Draw()
 {
-    if (!IsAlive() || !m_Model || !m_Shader) return;
+    if (!m_Model || !m_Shader) return;
+
+    const float deathOpacity = IsAlive() ? 1.0f : m_DeathOpacity;
+    if (deathOpacity <= 0.0f) return;
 
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
@@ -1182,7 +1190,7 @@ void LucianCharacter::Draw()
     // 近距離・遠距離フェードは Lucian 自身の設定（rendering.json の値に、場面のカメラ設定を反映したもの）。
     // 剣と無人機は主役の付属物なので、同じ値をそのまま渡して距離による見え方を揃える。
     const AlphaDitherParams params = ResolveCameraDitherParams(m_CameraInteraction.GetSettings(), m_AlphaDitherParams);
-    const float cameraOpacity = m_CameraInteraction.GetOpacity();
+    const float cameraOpacity = m_CameraInteraction.GetOpacity() * deathOpacity;
     renderer->BindAlphaDither(params, cameraOpacity);
     const Matrix hitWorld = GetHitModelWorld();
     const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
@@ -1215,38 +1223,13 @@ void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
     }
 }
 
-void LucianCharacter::OnDeath()
-{
-    SetInputEnabled(false);
-    m_ActionController.OnDeath();
-    UpdateCombatColliders();
-    // 死亡後は物体を残すが、見えない体で他の物体を塞がない。
-    if (Collider* body = FindCollider(m_BodyColliderId))
-    {
-        body->IsEnabled = false;
-    }
-    m_JustEvadeMessageRemainingSeconds = 0.0f;
-    StopEventEffects();
-    m_LockOn.Clear();
-    m_Drone.StopFiring();
-    if (Collider* attack = FindCollider(m_SwordColliderId))
-    {
-        attack->IsEnabled = false;
-    }
-    UpdateDeathPresentation(0.0f);
-    // 発射済みの弾はシーンの集合が所有し、Lucian とは独立して更新する。
-}
-
-void LucianCharacter::UpdateDeathPresentation(float deltaTime)
-{
-    (void)deltaTime;
-    // TODO: 死亡アニメーション素材を用意したら再生し、終了後に非表示にする。
-}
-
 // ===== シャドウマップ用のキャラクター描画 =====
 void LucianCharacter::DrawShadow()
 {
-    if (!IsAlive() || !m_Model || !m_Shader) return;
+    if (!m_Model || !m_Shader) return;
+
+    const float deathOpacity = IsAlive() ? 1.0f : m_DeathOpacity;
+    if (deathOpacity <= 0.0f) return;
 
     // V1 と同じく髪・服は両面を投影し、更新済みの骨姿勢をそのまま使う。
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
@@ -1298,7 +1281,8 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
         for (const LucianActionEventDefinition& event : actionSettings.Events)
             if (event.Name.starts_with("Effect:") && !ParticleEffectPresets::Preload(event.Name.substr(7), cancelled, error)) return false;
     }
-    return LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
+    return ParticleEffectPresets::Preload(data.Death.Effect, cancelled, error) &&
+        LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
         LucianDrone::PreloadResources(cancelled, error);
 }
 

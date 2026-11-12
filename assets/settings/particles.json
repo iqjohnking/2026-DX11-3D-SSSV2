@@ -30,12 +30,30 @@
         "startColor": [1.0, 1.0, 1.0, 1.0],
         "startScale": 1.0,
         "textureSequence": false,
+        "animationLoopSeconds": 0.0,
         "useFrameAspectRatio": false,
         "velocityDistribution": "AxisRange",
         "velocityMax": [0.0, 0.0, 0.0],
         "velocityMin": [0.0, 0.0, 0.0]
     },
     "layers": {
+        "LucianDeathHalo": {
+            "textures": ["assets/texture/particle/lucian_death_halo_sheet.png"],
+            "burstCount": 8,
+            "atlasColumns": 4,
+            "frameCount": 4,
+            "textureSequence": true,
+            "animationLoopSeconds": 0.25,
+            "additive": true,
+            "lifeTime": 3.0,
+            "startScale": 1.2,
+            "endScale": 1.2,
+            "startColor": [0.65, 0.75, 1.0, 0.75],
+            "endColor": [0.65, 0.75, 1.0, 0.0],
+            "fadeOutStart": 0.85,
+            "speed": [0.5, 1.2],
+            "velocityDistribution": "Sphere"
+        },
         "Sparks": {
             "textures": ["assets/texture/particle/debris_spark_sheet.png"],
             "burstCount": 24,
@@ -273,6 +291,7 @@
         }
     },
     "effects": {
+        "LucianDeath": { "loop": false, "layers": ["LucianDeathHalo"] },
         "RobotElectricArc": { "loop": true, "layers": ["RobotElectricArc"] },
         "RobotElectricCharge": { "loop": true, "layers": ["RobotElectricCharge"] },
         "RobotElectricDischarge": { "loop": false, "layers": ["RobotElectricDischargeCore", "RobotElectricDischarge", "RobotElectricDischargeAfter"] },

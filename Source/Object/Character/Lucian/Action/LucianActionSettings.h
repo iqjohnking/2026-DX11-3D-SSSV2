@@ -173,6 +173,7 @@ struct LucianActionSettingsSet
     LucianActionSettings SpinAttack;
     // 空中で跳躍を押し続けたときに子機を左手で掴み、ゆっくり降りる。
     LucianActionSettings PodHold;
+    LucianActionSettings Dead;
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;

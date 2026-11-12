@@ -60,6 +60,7 @@ struct ParticleEmitterSettings
 
     // true は寿命に合わせて全画像・全コマを順番に再生する。
     bool IsTextureSequenceEnabled = false;
+    float AnimationLoopSeconds = 0.0f;
     bool IsAdditive = false;
     bool IsFrameAspectRatioUsed = false;
 

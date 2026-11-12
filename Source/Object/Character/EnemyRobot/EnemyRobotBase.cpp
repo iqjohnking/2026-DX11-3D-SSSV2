@@ -160,7 +160,11 @@ void EnemyRobotBase::Update(float deltaTime)
             soundName = "RobotMoveBackward";
         }
     }
-    if (soundName)
+    if (!soundName)
+    {
+        m_MoveSound.Stop();
+    }
+    else if (state == ActionState::Run)
     {
         if (!m_MoveSound.IsPlaying(soundName))
         {
@@ -169,7 +173,14 @@ void EnemyRobotBase::Update(float deltaTime)
     }
     else
     {
-        m_MoveSound.Stop();
+        for (const AnimationPlaybackEvent& event : events)
+        {
+            if (event.Kind == AnimationPlaybackEventKind::Marker && event.Name == "Footstep" &&
+                event.PlaybackId == m_Animation.GetPlaybackId())
+            {
+                m_MoveSound.Play(soundName);
+            }
+        }
     }
 }
 
@@ -261,7 +272,7 @@ void EnemyRobotBase::FinishDeath()
     m_DeathParticles.EmitAt(GetBodyCenter());
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        sounds->Play("RobotExplosion");
+        sounds->PlayOneShot("RobotExplosion");
     }
     m_Objects.Remove(*this);
 }

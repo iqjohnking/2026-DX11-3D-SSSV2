@@ -208,6 +208,7 @@ void Game::Update(float realDeltaTime)
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     m_FrameSeconds = realDeltaTime;
 #endif
+    m_SoundManager->Update();
 
     // 入力を読み取り、開発版だけツールの入力占有を反映する。
     m_InputManager->Update();
@@ -542,6 +543,7 @@ void Game::Shutdown()
     ClearWorld();
     m_SceneManager->Shutdown();
     // Voice を終了してから共有 WAV データのキャッシュを解放する。
+    m_BackgroundMusic.Stop();
     m_SoundManager->Shutdown();
 #if defined(_DEBUG)
     m_SceneEditor = SceneEditor{};

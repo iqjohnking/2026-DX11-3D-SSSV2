@@ -8,7 +8,7 @@ enum class LucianAnimationState : std::size_t
 {
     Idle, CombatIdle, Walk, Jog, Run, RunTurn180, DashForward, DashBackward,
     AttackA, AttackARecovery, AttackB, AttackBRecovery, AttackC, JumpStart, AirIdle, Land,
-    HeavyAttack, AirHeavyAttack, AirAttack, AirFloat,
+    HeavyAttack, AirHeavyAttack, AirAttack, AirFloat, Dying,
     Count,
 };
 
@@ -67,6 +67,7 @@ struct LucianAnimationDefinitionSet
     LucianAnimationDefinition AirHeavyAttack;
     LucianAnimationDefinition AirAttack;
     LucianAnimationDefinition AirFloat;
+    LucianAnimationDefinition Dying;
 
     // 定義のない状態は nullptr。呼び出し側で確認する。対応は LucianActionTable::kAnimations。
     const LucianAnimationDefinition* Find(LucianAnimationState animationState) const;

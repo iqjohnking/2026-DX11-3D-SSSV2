@@ -173,6 +173,7 @@ namespace
         bool IsGroundSwing = false;
         bool IsAirHeavy = false;
         bool IsSpin = false;
+        bool IsDeath = false;
         bool IsChargeUsed = false;
     };
 
@@ -201,6 +202,7 @@ namespace
         usage.IsAttack = IsAttackActionSettings(actionSettingsSet, actionSettings);
         usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack});
         usage.IsAirHeavy = &actionSettings == &actionSettingsSet.AirHeavyAttack;
+        usage.IsDeath = &actionSettings == &actionSettingsSet.Dead;
         usage.IsSpin = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.SpinAttack});
         usage.IsChargeUsed = std::any_of(actionSettings.Phases.begin(), actionSettings.Phases.end(),
             [](const LucianActionPhaseSettings& phase) { return phase.End == LucianPhaseEnd::Hold; });
@@ -231,7 +233,7 @@ namespace
                 isChanged |= NumberIf(isForwardUsed, "Forward distance", phase.ForwardDistance);
                 isChanged |= SliderIf(isForwardUsed, "Move start clip ratio", phase.MoveStartClipRatio);
                 isChanged |= SliderIf(isForwardUsed, "Move end clip ratio", phase.MoveEndClipRatio);
-                isChanged |= NumberIf(usage.IsAirHeavy && phase.Phase == LucianPhase::Rise, "Rise height", phase.RiseHeight);
+                isChanged |= NumberIf(usage.IsDeath || (usage.IsAirHeavy && phase.Phase == LucianPhase::Rise), "Rise height", phase.RiseHeight);
                 isChanged |= NumberIf(usage.IsPodHold || (usage.IsAirHeavy && (phase.Phase == LucianPhase::Fall || phase.Phase == LucianPhase::Landing)),
                     "Fall speed", phase.FallSpeed);
                 isChanged |= NumberIf(usage.IsSpin, "Spin turns", phase.SpinTurns);

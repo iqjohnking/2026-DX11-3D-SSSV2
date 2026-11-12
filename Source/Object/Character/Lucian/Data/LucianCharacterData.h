@@ -39,6 +39,16 @@ struct LucianPodHoldSwaySettings
     float RatePerSecond = 0.0f;
 };
 
+// 死亡演出の淡化開始位置と、粒子の発射位置。
+struct LucianDeathSettings
+{
+    float FadeStartRatio = 1.0f;
+    float EmissionSeconds = 0.0f;
+    float EmissionInterval = 0.0f;
+    std::string Effect;
+    DirectX::SimpleMath::Vector3 EffectOffset{};
+};
+
 // assets/settings/lucian.json から読み込む Lucian の調整値一式。
 struct LucianCharacterData
 {
@@ -54,5 +64,6 @@ struct LucianCharacterData
     LucianLockOnSettings LockOn{};
     CameraLockFramingSettings LockFraming{};
     LucianJustEvadeSettings JustEvade{};
+    LucianDeathSettings Death{};
     LucianActionSettingsSet ActionSettings{};
 };

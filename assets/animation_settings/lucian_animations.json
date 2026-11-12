@@ -1,5 +1,5 @@
 {
-    "formatVersion": 2,
+    "formatVersion": 3,
     "defaults": {
         "animationFile": "",
         "loop": false,
@@ -79,6 +79,10 @@
         "AirAttack": {
             "animationFile": "DX11_Lucian_SF_Sword_Air_v3_Anim.fbx",
             "loop": true,
+            "footIKEnabled": false
+        },
+        "Dying": {
+            "animationFile": "DX11_Lucian_SF_Dying_Anim.fbx",
             "footIKEnabled": false
         },
         "AirFloat": {

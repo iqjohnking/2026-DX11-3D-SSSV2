@@ -701,6 +701,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Locomotion.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackCommon.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_SpinAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Dead.cpp" />
     <ClInclude Include="Source\Graphics\Animation\AnimationPlaybackEvent.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianAnimationDefinition.h" />
   </ItemGroup>

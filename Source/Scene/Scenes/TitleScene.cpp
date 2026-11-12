@@ -1,7 +1,5 @@
 ﻿#include "Scene/Scenes/TitleScene.h"
 
-#include "Audio/SoundManager.h"
-
 #include "Core/Game.h"
 
 #include "Input/InputActions.h"
@@ -12,7 +10,7 @@ bool TitleScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !InitializeBackground(game.GetSceneFlowData().TitleTexture, error)) return false;
 
-    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance(); !sounds || !sounds->Play(game.GetSceneFlowData().BackgroundMusic))
+    if (!game.PlayBackgroundMusic(game.GetSceneFlowData().BackgroundMusic))
     {
         error = "Title background music could not be started.";
         return false;

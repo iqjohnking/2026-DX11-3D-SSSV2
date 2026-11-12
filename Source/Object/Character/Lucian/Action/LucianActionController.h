@@ -1,6 +1,8 @@
 ﻿#pragma once
 
 #include <cstdint>
+#include <memory>
+#include "Audio/AudioSource.h"
 #include <optional>
 #include <vector>
 #include <SimpleMath.h>
@@ -304,7 +306,7 @@ private:
     std::vector<std::pair<LucianPhase, float>> m_EventPhaseDurations;
     struct EventSound
     {
-        std::string Name;
+        std::unique_ptr<AudioSource> Source;
         // true は Phase に属し、Phase の切替時に停止する。
         // false は Action 全体に属し、Action の終了時に停止する。
         // 停止処理は LucianAction_AnimationEvents.cpp の StopEventSounds() で行う。

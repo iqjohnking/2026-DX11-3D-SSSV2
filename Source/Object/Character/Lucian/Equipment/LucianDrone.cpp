@@ -242,7 +242,7 @@ void LucianDrone::Fire(ObjectManager& objects)
     objects.Add(projectile);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
-        sounds->Play("DroneFire");
+        sounds->PlayOneShot("DroneFire");
     }
 }
 

@@ -86,14 +86,18 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
         const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
         if (!sounds) return;
 
-        // 音を再生する。失敗した場合は、停止対象として記録しない。
-        const bool isPlayed = sounds->Play(sound);
-        if (!isPlayed) return;
-
-        // 循環音だけを記録し、ActionまたはPhaseの終了時に止める。
+        // 循環音は Action / Phase が所有し、一回限りの音は再生終了まで管理側が保持する。
         if (sounds->IsLooping(sound))
         {
-            m_ActiveEventSounds.push_back({sound, event.Phase.has_value()});
+            std::unique_ptr<AudioSource> source = std::make_unique<AudioSource>();
+            if (source->Play(sound))
+            {
+                m_ActiveEventSounds.push_back({std::move(source), event.Phase.has_value()});
+            }
+        }
+        else
+        {
+            sounds->PlayOneShot(sound);
         }
     }
 }
@@ -101,13 +105,12 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 // Phase 切替時は BeginActionEvents(false)、Action 終了時は EndActionEvents() から呼ぶ。
 void LucianActionController::StopEventSounds(bool isStoppingAllSounds)
 {
-    const std::shared_ptr<SoundManager> soundManager = SoundManager::GetInstance();
     // Action終了時は全て、Phaseの切替時はPhaseに属する音だけを止める。
-    for (const EventSound& eventSound : m_ActiveEventSounds)
+    for (EventSound& eventSound : m_ActiveEventSounds)
     {
-        if (soundManager && (isStoppingAllSounds || eventSound.IsPhaseOwned))
+        if (eventSound.Source && (isStoppingAllSounds || eventSound.IsPhaseOwned))
         {
-            soundManager->Stop(eventSound.Name);
+            eventSound.Source->Stop();
         }
     }
     // 全停止なら全件、Phase切替ならPhaseに属する音の記録だけを一覧から消す。

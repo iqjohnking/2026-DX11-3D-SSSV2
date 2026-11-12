@@ -18,6 +18,7 @@
 
 bool StageFlowController::Initialize(std::weak_ptr<PlayableCharacterBase> player, std::string& error)
 {
+    m_VictorySound.Stop();
     m_Progress = Progress::Playing;
     m_Player = std::move(player);
     if (!VictorySettingsLoader::Load(m_VictorySettings, error)) return false;
@@ -68,7 +69,7 @@ void StageFlowController::BeginVictory()
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
         sounds->SetBgmDucking(m_VictorySettings.BgmDucking);
-        sounds->Play(m_VictorySettings.Sound);
+        m_VictorySound.Play(m_VictorySettings.Sound);
     }
 }
 
@@ -82,7 +83,7 @@ bool StageFlowController::UpdatePresentation(float realDeltaTime)
     {
         if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance(); player->IsVictoryFinished() && cameras && cameras->IsVictoryFinished())
         {
-            if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance(); !sounds || sounds->IsFinished(m_VictorySettings.Sound))
+            if (m_VictorySound.IsFinished())
             {
                 m_Progress = Progress::WaitingForConfirm;
             }

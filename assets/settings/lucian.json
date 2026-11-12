@@ -1,8 +1,15 @@
 {
-    "formatVersion": 8,
+    "formatVersion": 9,
     "justEvade": {
         "radiusScale": 1.0,
         "messageSeconds": 1.0
+    },
+    "death": {
+        "fadeStartRatio": 0.85,
+        "emissionSeconds": 1.5,
+        "emissionInterval": 0.1875,
+        "effect": "LucianDeath",
+        "effectOffset": [0.0, 1.2, 0.0]
     },
     "maxHealth": 100,
     "movement": {
@@ -904,6 +911,17 @@
                     "end": "Time",
                     "durationSeconds": 0.4,
                     "spinTurns": 2.0
+                }
+            ]
+        },
+        "Dead": {
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "Dying",
+                    "end": "Time",
+                    "durationSeconds": 2.4,
+                    "riseHeight": 1.2
                 }
             ]
         },

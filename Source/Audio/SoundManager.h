@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+class AudioSource;
 class SoundData;
 
 enum class SoundCategory { BGM, SE };
@@ -22,7 +23,7 @@ struct SoundSettings
 };
 
 // XAudio2 の初期化と再生制御。WAV の読み込みは ResourceManager / SoundData が担当する。
-// 名前指定の Play は一つの Voice を再生し直す。AudioSource は別の Voice を使う。
+// AudioSource ごとに独立した Voice を管理する。
 // Game と同じスレッドで初期化・操作・終了する。
 class SoundManager final
 {
@@ -44,7 +45,9 @@ public:
         const std::vector<std::shared_ptr<const SoundData>>& variants,
         std::string& error,
         const SoundSettings& settings);
-    bool Play(const std::string& name);
+    // 所有者がなくても最後まで再生する非循環音。
+    bool PlayOneShot(const std::string& name);
+    void Update();
     bool IsLooping(const std::string& name) const;
     // 各オブジェクトが独立して再生するための識別子。0 は無効。
     std::uint64_t CreateSource();
@@ -52,12 +55,10 @@ public:
     bool HasSource(std::uint64_t sourceId) const;
     bool PlaySource(std::uint64_t sourceId, const std::string& name);
     bool StopSource(std::uint64_t sourceId);
+    bool PauseSource(std::uint64_t sourceId);
+    bool ResumeSource(std::uint64_t sourceId);
     bool IsSourceFinished(std::uint64_t sourceId) const;
-    // Stop は先頭へ戻す。Pause / Resume は再生位置を維持する。
-    bool Stop(const std::string& name);
-    bool Pause(const std::string& name);
-    bool Resume(const std::string& name);
-    bool IsFinished(const std::string& name) const;
+    bool IsSourcePlaying(std::uint64_t sourceId) const;
     bool SetVolume(const std::string& name, float volume);
     void SetMasterVolume(float volume);
     void SetBgmVolume(float volume);
@@ -65,31 +66,33 @@ public:
     void SetBgmDucking(float multiplier);
 
 private:
+    // 登録された共有素材と設定。再生状態は持たない。
     struct SoundEntry
     {
-        ~SoundEntry();
-        std::shared_ptr<const SoundData> Data;
         std::vector<std::shared_ptr<const SoundData>> Variants;
         SoundSettings Settings;
+    };
+    // Voice が参照する音声データを再生中保持する。
+    struct SourceSlot
+    {
+        ~SourceSlot();
+        std::shared_ptr<const SoundData> Data;
+        std::string Name;
         IXAudio2SourceVoice* Voice = nullptr;
         bool IsPaused = false;
     };
-    struct SourceSlot
-    {
-        SoundEntry Playback;
-        std::string Name;
-    };
     SoundManager() = default;
     SoundEntry* FindSound(const std::string& name) const;
-    bool StartPlayback(SoundEntry& entry, const std::string& name);
-    bool RecreateVoice(SoundEntry& entry);
-    void ApplyVolume(SoundEntry& entry);
+    bool StartPlayback(SourceSlot& source, const SoundEntry& entry, const std::string& name);
+    bool RecreateVoice(SourceSlot& source, const SoundSettings& settings);
+    void ApplyVolume(SourceSlot& source, const SoundSettings& settings);
     void ApplyAllVolumes();
 
     Microsoft::WRL::ComPtr<IXAudio2> m_Engine;
     IXAudio2MasteringVoice* m_MasteringVoice = nullptr;
     std::unordered_map<std::string, std::unique_ptr<SoundEntry>> m_Sounds;
     std::unordered_map<std::uint64_t, std::unique_ptr<SourceSlot>> m_Sources;
+    std::vector<std::unique_ptr<AudioSource>> m_OneShots;
     // Shutdown 後も古い識別子を再利用しない。
     std::uint64_t m_NextSourceId = 1;
     bool m_IsComInitialized = false;

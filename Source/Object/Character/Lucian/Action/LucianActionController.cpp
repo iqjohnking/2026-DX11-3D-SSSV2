@@ -227,7 +227,7 @@ void LucianActionController::OnDeath()
     m_Character.GetMovement().StopHorizontalMovement();
     CloseAttackHitbox();
     ++m_PhaseSerial;
-    m_Character.m_AnimationController.CancelEarlyTransition();
+    // 死亡遷移は先行表示も含めて、画面に出ている姿勢を混合元にする。
     m_ActionState = ActionState::Dead;
     m_HasRunIntent = false;
     m_CanContinueDashAsRun = false;

@@ -14,11 +14,19 @@
         },
         "Walk": {
             "animationFile": "walk_forward.fbx",
-            "loop": true
+            "loop": true,
+            "events": [
+                {"atClipRatio": 0.1, "name": "Footstep", "repeat": "eachLoop"},
+                {"atClipRatio": 0.6, "name": "Footstep", "repeat": "eachLoop"}
+            ]
         },
         "WalkBack": {
             "animationFile": "walk_back.fbx",
-            "loop": true
+            "loop": true,
+            "events": [
+                {"atClipRatio": 0.0, "name": "Footstep", "repeat": "eachLoop"},
+                {"atClipRatio": 0.5, "name": "Footstep", "repeat": "eachLoop"}
+            ]
         },
         "Run": {
             "animationFile": "run_.fbx",

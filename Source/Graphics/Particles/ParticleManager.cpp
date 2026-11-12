@@ -302,8 +302,13 @@ void ParticleManager::Draw()
             continue;
         }
         m_Billboard->SetTexture(texture);
+        float frameProgress = progress;
+        if (settings.AnimationLoopSeconds > 0.0f)
+        {
+            frameProgress = std::fmod(particle.Age, settings.AnimationLoopSeconds) / settings.AnimationLoopSeconds;
+        }
         const int relativeFrame = settings.IsAtlasFrameRandom ? particle.AtlasFrame :
-            FrameAtProgress(progress, settings.FrameCount, settings.IsTextureSequenceEnabled, particle.FrameOffset);
+            FrameAtProgress(frameProgress, settings.FrameCount, settings.IsTextureSequenceEnabled, particle.FrameOffset);
         const int frame = settings.AtlasFrameStart + relativeFrame;
         const float cellWidth = 1.0f / settings.AtlasColumns;
         const float cellHeight = 1.0f / settings.AtlasRows;

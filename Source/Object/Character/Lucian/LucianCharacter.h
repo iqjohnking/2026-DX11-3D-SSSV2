@@ -171,6 +171,13 @@ private:
     std::vector<std::uint64_t> m_MeleeHitObjectIds;
     // Actionの調整値（再生方法・イベントを含む）と、素材・表示の定義を別々に所有する。
     LucianActionSettingsSet m_ActionSettings;
+    LucianDeathSettings m_DeathSettings{};
+    std::unique_ptr<ParticleEmitter> m_DeathEmitter;
+    DirectX::SimpleMath::Vector3 m_DeathStartPosition{};
+    float m_DeathElapsedSeconds = 0.0f;
+    float m_NextDeathEmissionSeconds = 0.0f;
+    float m_DeathDurationSeconds = 0.0f;
+    float m_DeathOpacity = 0.0f;
     // AnimationController の借用元。コントローラーより長く生存する。
     LucianAnimationDefinitionSet m_AnimationDefinitions;
     // Action設定から作る、Animation状態ごとの再生方法。AnimationController の借用元。

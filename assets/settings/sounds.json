@@ -117,6 +117,14 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "LucianDeath": {
+            "files": ["assets/sound/boost_junp_2_for_death.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "RobotExplosion": {
             "files": [
                 "assets/sound/robot_get_hit_heavy_03.wav"

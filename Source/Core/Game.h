@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "Audio/AudioSource.h"
 #include "Core/Preferences/PlayerPreferences.h"
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
@@ -50,6 +51,7 @@ public:
     void RequestExit() { m_IsExitRequested = true; }
     bool ConsumeExitRequest();
     const SceneFlowData& GetSceneFlowData() const { return m_SceneFlowData; }
+    bool PlayBackgroundMusic(const std::string& name) { return m_BackgroundMusic.Play(name); }
     bool ReloadRenderingSettings(std::string& message);
 #if defined(_DEBUG)
     void RequestGameplayCameraSettingsReload() { m_IsGameplayCameraReloadRequested = true; }
@@ -101,6 +103,7 @@ private:
     std::shared_ptr<SceneManager> m_SceneManager;
     std::shared_ptr<ResourceManager> m_ResourceManager;
     std::shared_ptr<SoundManager> m_SoundManager;
+    AudioSource m_BackgroundMusic;
     std::shared_ptr<CameraManager> m_CameraManager;
     // 現在の世界を保持する。場面の切り替えでは管理者を残し、内容だけを解放する。
     std::shared_ptr<ObjectManager> m_ObjectManager;

@@ -1418,6 +1418,9 @@
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_SpinAttack.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Dead.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Graphics\Animation\AnimationPlaybackEvent.h">
       <Filter>Source\Graphics\Animation</Filter>
     </ClInclude>
