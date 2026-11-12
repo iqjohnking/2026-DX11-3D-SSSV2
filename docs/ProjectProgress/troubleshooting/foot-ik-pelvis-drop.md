@@ -45,7 +45,7 @@
 | `assets/settings/lucian.json` | `footIK.pelvisDropRatePerSecond` | 12.0 | 下沉量追上目標的速度，越大越快。0 是每幀直接套用目標（不平滑）。 |
 | F3 → Lucian 設定 → Foot IK | Max pelvis drop、Pelvis drop rate /s | 同上 | 可即時調整。 |
 
-`maxPelvisDrop` 必須是 0，或不小於可跨高度 `CharacterMovementComponent::kMaxStepHeight`（`CharacterMovementComponent.h`，目前 0.3），否則讀取 `lucian.json` 時會報錯。原因是能直接踏上去的段差，腳也要能踩回下面；以後改了可跨高度卻忘了改這裡，會在讀檔時被擋下來。
+0.3 是配合可跨高度 `CharacterMovementComponent::kMaxStepHeight`（`CharacterMovementComponent.h`，目前 0.3）設定的：能直接踏上去的段差，腳也要能踩回下面。之後改可跨高度時，這裡也一起調。
 
 ## 怎麼確認
 

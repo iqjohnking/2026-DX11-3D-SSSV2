@@ -13,7 +13,6 @@ class CharacterMovementComponent final
 {
 public:
     // 足元の段差を登れる高さ。0.5 倍の建物の屋上の縁（0.3）まで登れる。
-    // Lucian の footIK.maxPelvisDrop はこれ以上にする（踏み上がった段差から足を下ろせるように）。
     static constexpr float kMaxStepHeight = 0.3f;
     struct Settings
     {

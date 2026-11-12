@@ -492,9 +492,6 @@ namespace
         requireFoot(FootIK::Settings::IsValidWeight(footIK.RotationWeight), "rotationWeight",
             "must be between 0 and 1.");
         requireFoot(FootIK::Settings::IsValidDistance(footIK.MaxPelvisDrop), "maxPelvisDrop", "must not be negative.");
-        // 踏み上がれる段差から反対の足を下ろせないと、足が宙に浮く。
-        requireFoot(footIK.MaxPelvisDrop == 0.0f || footIK.MaxPelvisDrop >= CharacterMovementComponent::kMaxStepHeight,
-            "maxPelvisDrop", "must be 0 or at least the movement step height.");
         requireFoot(FootIK::Settings::IsValidDistance(footIK.PelvisDropRatePerSecond), "pelvisDropRatePerSecond",
             "must not be negative.");
         if (!footIK.IsValid())
