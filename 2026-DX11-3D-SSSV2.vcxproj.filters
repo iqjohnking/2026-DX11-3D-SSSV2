@@ -834,10 +834,16 @@
     <ClCompile Include="Source\Audio\SoundData.cpp">
       <Filter>Source\Audio</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Audio\AudioSource.cpp">
+      <Filter>Source\Audio</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Audio\SoundManager.cpp">
       <Filter>Source\Audio</Filter>
     </ClCompile>
     <ClInclude Include="Source\Audio\SoundData.h">
+      <Filter>Source\Audio</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Audio\AudioSource.h">
       <Filter>Source\Audio</Filter>
     </ClInclude>
     <ClInclude Include="Source\Audio\SoundManager.h">
@@ -1452,13 +1458,13 @@
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotStates.h">
       <Filter>Source\Object\Character\EnemyRobot\Action</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionController.h">
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.h">
       <Filter>Source\Object\Character\EnemyRobot\Action</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionSettings.h">
       <Filter>Source\Object\Character\EnemyRobot\Action</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionController.cpp">
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.cpp">
       <Filter>Source\Object\Character\EnemyRobot\Action</Filter>
     </ClCompile>
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.h">
@@ -1727,5 +1733,25 @@
     <None Include="assets\settings\sounds.json"><Filter>assets\settings</Filter></None>
     <None Include="assets\settings\sword_trails.json"><Filter>assets\settings</Filter></None>
     <None Include="assets\settings\victory.json"><Filter>assets\settings</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotMeleeActionController.h">
+      <Filter>Source\Object\Character\EnemyRobot\Action</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotMeleeActionController.cpp">
+      <Filter>Source\Object\Character\EnemyRobot\Action</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotRangedActionController.h">
+      <Filter>Source\Object\Character\EnemyRobot\Action</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotRangedActionController.cpp">
+      <Filter>Source\Object\Character\EnemyRobot\Action</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

@@ -2,10 +2,11 @@
 
 #include <atomic>
 
+#include "Audio/AudioSource.h"
 #include "Camera/CameraInteractionState.h"
 #include "Object/Character/EnemyBase.h"
 #include "Graphics/Material/ModelAppearance.h"
-#include "Object/Character/EnemyRobot/Action/EnemyRobotActionController.h"
+#include "Object/Character/EnemyRobot/Action/EnemyRobotActionControllerBase.h"
 #include "Object/Character/EnemyRobot/Animation/EnemyRobotAnimationController.h"
 #include "Graphics/Animation/SkinningPalette.h"
 #include "Graphics/Particles/ParticleEmitter.h"
@@ -27,17 +28,19 @@ public:
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     using ActionState = EnemyRobotActionState;
-    ActionState GetActionState() const { return m_ActionController.GetState(); }
-    bool TryStartAction(ActionState state) { return m_ActionController.TryStart(state); }
+    ActionState GetActionState() const { return GetActionController().GetState(); }
+    bool TryStartAction(ActionState state) { return GetActionController().TryStart(state); }
     EnemyRobotAnimationController& GetAnimationController() { return m_Animation; }
     const EnemyRobotAnimationController& GetAnimationController() const { return m_Animation; }
     // Initialize が設定ファイルから読み込む。再初期化は復活や再読込には使わない。
     EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() { return m_AnimationDefinitions; }
     const EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
     const EnemyRobotActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
-    const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttackSettings; }
+    // 足元から体の高さの半分だけ上の位置。
+    DirectX::SimpleMath::Vector3 GetBodyCenter() const;
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
     virtual bool Initialize(std::string& error);
+    void SetActive(bool isActive) override;
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
     void Draw() override;
@@ -54,21 +57,16 @@ protected:
     virtual bool InitializeModelEffects(const Skeleton&, std::string&) { return true; }
     // 行動層の Update より先に毎フレーム呼ぶ。次の行動を選んで行動層へ要求する。
     virtual void UpdateAI(float deltaTime) = 0;
-    // 射撃アニメーションの "Shoot" 通知。既定では何もしない。
-    virtual void OnShootEvent() {}
-    virtual void OnElectricChargeStarted() {}
-    virtual void OnElectricDischarge() {}
-    virtual void OnElectricAttackEnded() {}
     void ApplyHitReaction(const HitInfo& hit, bool isSurvived) override;
     void OnDeath() override;
-    EnemyRobotActionController& GetActionController() { return m_ActionController; }
+    virtual EnemyRobotActionControllerBase& GetActionController() = 0;
+    virtual const EnemyRobotActionControllerBase& GetActionController() const = 0;
+    const StageCollisionData& GetStageCollision() const;
     ObjectManager& GetObjectManager() { return m_Objects; }
-    // 足元から体の高さの半分だけ上の位置。
-    DirectX::SimpleMath::Vector3 GetBodyCenter() const;
     DirectX::SimpleMath::Matrix GetModelWorld() const;
 
 private:
-    friend class EnemyRobotActionController;
+    friend class EnemyRobotActionControllerBase;
     void UpdateBodyAndHurtColliders();
     void FinishDeath();
     CameraInteractionState m_CameraInteraction;
@@ -81,8 +79,6 @@ private:
     EnemyRobotAnimationDefinitionSet m_AnimationDefinitions;
     EnemyRobotAnimationController m_Animation;
     EnemyRobotActionSettingsSet m_ActionSettings;
-    EnemyRobotElectricAttackSettings m_ElectricAttackSettings;
-    EnemyRobotActionController m_ActionController;
     SkinningPalette m_SkinningPalette;
     ModelAppearance m_Appearance;
     ColliderId m_BodyColliderId = 0;
@@ -90,4 +86,5 @@ private:
     float m_HitFlashRemaining = 0.0f;
     EnemyRobotBodySettings m_Body{};
     ParticleEmitter m_DeathParticles;
+    AudioSource m_MoveSound;
 };

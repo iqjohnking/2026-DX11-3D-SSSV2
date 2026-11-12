@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "Audio/AudioSource.h"
+#include "Object/Character/EnemyRobot/Action/EnemyRobotMeleeActionController.h"
 #include <array>
 #include <cstddef>
 
@@ -14,8 +16,8 @@ class EnemyRobotMelee final : public EnemyRobotBase
 public:
     EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles);
 
-    ~EnemyRobotMelee() override;
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
+    const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttackSettings; }
     bool Initialize(std::string& error) override;
     bool InitializeGroundWarning(std::weak_ptr<ObjectBase> owner, std::string& error);
     void SetActive(bool isActive) override;
@@ -24,22 +26,27 @@ public:
     void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) override;
 
 protected:
+    EnemyRobotMeleeActionController& GetActionController() override { return m_ActionController; }
+    const EnemyRobotMeleeActionController& GetActionController() const override { return m_ActionController; }
     bool InitializeVariant(EnemyRobotData& outData, std::string& error) override;
     bool InitializeModelEffects(const Skeleton& skeleton, std::string& error) override;
     void UpdateAI(float deltaTime) override;
-    void OnElectricChargeStarted() override;
-    void OnElectricDischarge() override;
-    void OnElectricAttackEnded() override;
+    void OnElectricChargeStarted();
+    void OnElectricDischarge();
+    void OnElectricAttackEnded();
     void OnDeath() override;
 
 private:
-    bool ReleaseChargeSound();
+    friend class EnemyRobotMeleeActionController;
+    EnemyRobotMeleeActionController m_ActionController;
     void UpdateElectricArcs();
     void SetElectricChargeArcsEnabled(bool isEnabled);
-    inline static int s_ActiveChargeSoundCount = 0;
+    EnemyRobotElectricAttackSettings m_ElectricAttackSettings;
+    EnemyRobotMeleeAISettings m_AISettings;
     EnemyRobotMeleeAIController m_AIController;
     std::shared_ptr<GroundAttackWarning> m_GroundWarning;
     ParticleEmitter m_DischargeParticles;
+    AudioSource m_ChargeSound;
     static constexpr std::size_t kElectricArcSectionsPerRod = 4;
     static constexpr std::size_t kElectricArcsPerRod = kElectricArcSectionsPerRod * 2;
     std::array<ParticleEmitter, kElectricArcsPerRod> m_LeftElectricArcs;
@@ -51,6 +58,6 @@ private:
     ColliderId m_ElectricAttackColliderId = 0;
     float m_ElectricAttackRemainingSeconds = 0.0f;
     bool m_HasElectricDischargeHit = false;
-    // 蓄力中に再生した充電音が、まだ止められる状態かどうか。
+    // 放電前の中断時だけ充電音を止める。
     bool m_IsChargeSoundActive = false;
 };

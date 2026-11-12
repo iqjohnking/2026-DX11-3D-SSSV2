@@ -155,7 +155,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotMelee.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotRanged.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Data\EnemyRobotDataLoader.cpp" />
-    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionController.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.cpp" />
     <ClCompile Include="Source\Object\Projectile\BulletManager.cpp" />
@@ -203,7 +203,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Data\EnemyRobotData.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotStates.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationDefinition.h" />
-    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionController.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionSettings.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
@@ -404,8 +404,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Audio\SoundData.cpp" />
+    <ClCompile Include="Source\Audio\AudioSource.cpp" />
     <ClCompile Include="Source\Audio\SoundManager.cpp" />
     <ClInclude Include="Source\Audio\SoundData.h" />
+    <ClInclude Include="Source\Audio\AudioSource.h" />
     <ClInclude Include="Source\Audio\SoundManager.h" />
     <ClInclude Include="Source\Audio\SoundDefinition.h" />
     <ClInclude Include="Source\Audio\SoundDefinitionsLoader.h" />
@@ -930,5 +932,17 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\settings\sounds.json" />
     <None Include="assets\settings\sword_trails.json" />
     <None Include="assets\settings\victory.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotMeleeActionController.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotMeleeActionController.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotRangedActionController.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotRangedActionController.cpp" />
   </ItemGroup>
 </Project>

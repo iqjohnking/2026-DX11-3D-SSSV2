@@ -81,6 +81,22 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "RobotMoveForward": {
+            "files": ["assets/sound/robot_move_01.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "RobotMoveBackward": {
+            "files": ["assets/sound/robot_move_04.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "RobotElectricCharge": {
             "files": [
                 "assets/sound/charge.wav"

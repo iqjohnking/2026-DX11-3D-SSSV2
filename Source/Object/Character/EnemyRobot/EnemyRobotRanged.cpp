@@ -12,7 +12,7 @@ using namespace DirectX::SimpleMath;
 
 // ===== 初期化 =====
 EnemyRobotRanged::EnemyRobotRanged(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles, BulletManager& bullets)
-    : EnemyRobotBase(objects, collision, std::move(particles), false), m_Bullets(bullets),
+    : EnemyRobotBase(objects, collision, std::move(particles), false), m_ActionController(*this), m_Bullets(bullets),
     m_AIController(*this, GetActionController(), m_Shooting, m_Pattern, std::move(target))
 {
 }
@@ -23,13 +23,6 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
     EnemyRobotShootingSettings shooting;
     if (!EnemyRobotDataLoader::LoadRangedCharacter(data, shooting, error)) return false;
 
-    // 停止距離が射程以上だと、射程の外で Walk のまま止まってしまう。
-    if (data.Actions.Walk.StopDistance >= shooting.AttackRange)
-    {
-        error = std::string(EnemyRobotDataLoader::kRangedCharacterPath) +
-            ": actions.Walk.stopDistance must be below shooting.attackRange.";
-        return false;
-    }
     BulletPatternSettings pattern;
     if (!BulletPatternLoader::Load(shooting.Pattern, pattern, error))
     {

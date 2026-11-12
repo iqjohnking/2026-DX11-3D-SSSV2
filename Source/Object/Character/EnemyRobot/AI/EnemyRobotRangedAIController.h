@@ -7,7 +7,7 @@
 
 class CharacterBase;
 class EnemyRobotBase;
-class EnemyRobotActionController;
+class EnemyRobotActionControllerBase;
 struct EnemyRobotShootingSettings;
 struct BulletPatternSettings;
 
@@ -19,7 +19,7 @@ class EnemyRobotRangedAIController final
 public:
     using State = EnemyRobotActionState;
     // shooting と pattern は持ち主が保持し、この AI より長く生存する設定を借用する。
-    EnemyRobotRangedAIController(const EnemyRobotBase& character, EnemyRobotActionController& action,
+    EnemyRobotRangedAIController(const EnemyRobotBase& character, EnemyRobotActionControllerBase& action,
         const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
         std::weak_ptr<CharacterBase> target);
     // 行動層の Update より先に毎フレーム呼ぶ。
@@ -35,7 +35,7 @@ private:
     // 撃ち終えたか中断したパターンを閉じ、冷却を始める。
     void EndPattern();
     const EnemyRobotBase& m_Character;
-    EnemyRobotActionController& m_Action;
+    EnemyRobotActionControllerBase& m_Action;
     const EnemyRobotShootingSettings& m_Shooting;
     const BulletPatternSettings& m_Pattern;
     std::weak_ptr<CharacterBase> m_Target;

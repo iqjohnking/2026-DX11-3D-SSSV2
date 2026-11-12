@@ -44,10 +44,10 @@ namespace
     void ReadAction(const Json& object, EnemyRobotActionSettings& action, bool isAllRequired, const std::string& context)
     {
         JsonData::CheckKeys(object, {"detectionRange", "stopDistance", "maxSpeed", "turnSpeed"}, isAllRequired, context);
-        JsonData::Read(object, "detectionRange", action.DetectionRange, context);
-        JsonData::Read(object, "stopDistance", action.StopDistance, context);
-        JsonData::Read(object, "maxSpeed", action.MaxSpeed, context);
-        JsonData::Read(object, "turnSpeed", action.TurnSpeed, context);
+        JsonData::ReadNonNegative(object, "detectionRange", action.DetectionRange, context);
+        JsonData::ReadNonNegative(object, "stopDistance", action.StopDistance, context);
+        JsonData::ReadNonNegative(object, "maxSpeed", action.MaxSpeed, context);
+        JsonData::ReadNonNegative(object, "turnSpeed", action.TurnSpeed, context);
     }
 
     void ReadEvents(
@@ -225,11 +225,29 @@ namespace
     EnemyRobotData DecodeMelee(const Json& document, const std::string& context)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "electricAttack"},
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "electricAttack", "meleeAI"},
             true, context);
         EnemyRobotData data = ReadCharacter(document, context);
         const std::string attackContext = context + ".electricAttack";
         data.ElectricAttack = ReadElectricAttack(JsonData::Object(document, "electricAttack", context), attackContext);
+        const Json& ai = JsonData::Object(document, "meleeAI", context);
+        const std::string aiContext = context + ".meleeAI";
+        JsonData::CheckKeys(ai, {"probeDistance", "candidateAngleDegrees", "directionHoldSeconds", "detourTimeoutSeconds", "wallApproachSeconds", "stuckSeconds", "progressDistance", "retrySeconds", "threatIntervalSeconds", "groundProbeHeight", "maxDropHeight"}, true, aiContext);
+        JsonData::ReadPositive(ai, "probeDistance", data.MeleeAI.ProbeDistance, aiContext);
+        JsonData::ReadPositive(ai, "candidateAngleDegrees", data.MeleeAI.CandidateAngleDegrees, aiContext);
+        JsonData::ReadPositive(ai, "directionHoldSeconds", data.MeleeAI.DirectionHoldSeconds, aiContext);
+        JsonData::ReadPositive(ai, "detourTimeoutSeconds", data.MeleeAI.DetourTimeoutSeconds, aiContext);
+        JsonData::ReadPositive(ai, "wallApproachSeconds", data.MeleeAI.WallApproachSeconds, aiContext);
+        JsonData::ReadPositive(ai, "stuckSeconds", data.MeleeAI.StuckSeconds, aiContext);
+        JsonData::ReadPositive(ai, "progressDistance", data.MeleeAI.ProgressDistance, aiContext);
+        JsonData::ReadPositive(ai, "retrySeconds", data.MeleeAI.RetrySeconds, aiContext);
+        JsonData::ReadPositive(ai, "threatIntervalSeconds", data.MeleeAI.ThreatIntervalSeconds, aiContext);
+        JsonData::ReadPositive(ai, "groundProbeHeight", data.MeleeAI.GroundProbeHeight, aiContext);
+        JsonData::ReadPositive(ai, "maxDropHeight", data.MeleeAI.MaxDropHeight, aiContext);
+        if (data.MeleeAI.CandidateAngleDegrees >= 90.0f)
+        {
+            JsonData::Fail(aiContext + ".candidateAngleDegrees", "must be less than 90.");
+        }
         // 歩行の停止位置で放電を始められるようにする。
         if (data.ElectricAttack.TriggerRange <= data.Actions.Walk.StopDistance)
         {
@@ -245,6 +263,11 @@ namespace
             {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting"}, true, context);
         EnemyRobotData data = ReadCharacter(document, context);
         outShooting = ReadShooting(JsonData::Object(document, "shooting", context), context + ".shooting");
+        // 停止位置から射撃を始められること。
+        if (data.Actions.Walk.StopDistance >= outShooting.AttackRange)
+        {
+            JsonData::Fail(context + ".shooting.attackRange", "must be greater than actions.Walk.stopDistance.");
+        }
         return data;
     }
 
@@ -393,12 +416,7 @@ bool EnemyRobotDataLoader::SaveRangedCharacter(const EnemyRobotData& data, const
         object["pattern"] = shooting.Pattern;
         AttackSettingsLoader::Write(object["attack"], shooting.Attack);
         EnemyRobotShootingSettings checked;
-        const EnemyRobotData decoded = DecodeRanged(document, kRangedCharacterPath, checked);
-        // EnemyRobotRanged の初期化と同じ条件。停止位置から射撃を始められること。
-        if (decoded.Actions.Walk.StopDistance >= checked.AttackRange)
-        {
-            JsonData::Fail(std::string(kRangedCharacterPath) + ".shooting.attackRange", "must be greater than actions.Walk.stopDistance.");
-        }
+        DecodeRanged(document, kRangedCharacterPath, checked);
         JsonFile::Save(path, document);
         return true;
     }

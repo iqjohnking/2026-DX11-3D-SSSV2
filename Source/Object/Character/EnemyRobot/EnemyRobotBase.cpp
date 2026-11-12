@@ -36,7 +36,7 @@ namespace
 
 // ===== 初期化と外部からの編集 =====
 EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles, bool isMelee)
-    : EnemyBase(1), m_IsMelee(isMelee), m_Objects(objects), m_Collision(collision), m_ActionController(*this),
+    : EnemyBase(1), m_IsMelee(isMelee), m_Objects(objects), m_Collision(collision),
       m_DeathParticles(std::move(particles))
 {
     Collider body;
@@ -65,7 +65,6 @@ bool EnemyRobotBase::Initialize(std::string& error)
     }
     m_AnimationDefinitions = std::move(animations);
     m_Body = data.Body;
-    m_ElectricAttackSettings = data.ElectricAttack;
     ResetMaxHealth(data.MaxHealth);
     GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -109,6 +108,15 @@ bool EnemyRobotBase::SetActionSettings(const EnemyRobotActionSettingsSet& action
     return true;
 }
 
+void EnemyRobotBase::SetActive(bool isActive)
+{
+    EnemyBase::SetActive(isActive);
+    if (!isActive)
+    {
+        m_MoveSound.Stop();
+    }
+}
+
 void EnemyRobotBase::SetTransform(const Transform& transform)
 {
     ObjectBase::SetTransform(transform);
@@ -128,13 +136,41 @@ void EnemyRobotBase::Update(float deltaTime)
     // 通知中に次の再生へ切り替わるため、今回のイベントだけをコピーして渡す。
     const std::span<const AnimationPlaybackEvent> triggered = m_Animation.GetTriggeredEvents();
     const std::vector<AnimationPlaybackEvent> events(triggered.begin(), triggered.end());
-    for (const AnimationPlaybackEvent& event : events) m_ActionController.OnAnimationEvent(event);
+    for (const AnimationPlaybackEvent& event : events) GetActionController().OnAnimationEvent(event);
     if (IsDestroyRequested()) return;
 
     // AI 層が次の行動を選んでから、行動層が実行する。
     UpdateAI(deltaTime);
-    m_ActionController.Update(m_Collision.CollectStageCollision(), deltaTime);
+    GetActionController().Update(m_Collision.CollectStageCollision(), deltaTime);
     UpdateBodyAndHurtColliders();
+
+    const ActionState state = GetActionState();
+    const CharacterMovementComponent& movement = GetMovement();
+    const Vector3 velocity = movement.GetVelocity();
+    const float horizontalSpeedSquared = velocity.x * velocity.x + velocity.z * velocity.z;
+    const char* soundName = nullptr;
+    if (IsAlive() && movement.IsGrounded() && horizontalSpeedSquared > 1.0e-6f)
+    {
+        if (state == ActionState::Walk || state == ActionState::Run)
+        {
+            soundName = "RobotMoveForward";
+        }
+        else if (state == ActionState::WalkBack)
+        {
+            soundName = "RobotMoveBackward";
+        }
+    }
+    if (soundName)
+    {
+        if (!m_MoveSound.IsPlaying(soundName))
+        {
+            m_MoveSound.Play(soundName);
+        }
+    }
+    else
+    {
+        m_MoveSound.Stop();
+    }
 }
 
 void EnemyRobotBase::Draw()
@@ -176,11 +212,13 @@ void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 
     if (!isSurvived) return;
 
-    m_ActionController.OnDamaged();
+    m_MoveSound.Stop();
+    GetActionController().OnDamaged();
 }
 
 void EnemyRobotBase::OnDeath()
 {
+    m_MoveSound.Stop();
     // 死亡直後に判定を止め、アニメーション終了後に遅延削除する。
     if (Collider* body = FindCollider(m_BodyColliderId))
     {
@@ -193,7 +231,7 @@ void EnemyRobotBase::OnDeath()
     m_HitFlashRemaining = 0.0f;
     // 致命傷の命中でも閃光を見せるため、ここでは混合率を 0 に戻さない。
     // ApplyHitReaction が先に閃光を設定し、残り時間 0 により次の Update で消える。
-    m_ActionController.OnDeath();
+    GetActionController().OnDeath();
 }
 
 // ===== 判定・削除・モデル座標の内部処理 =====
@@ -273,4 +311,9 @@ bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& canc
         if (!resources->LoadAnimationClip(modelPath, animationPath, error)) return false;
     }
     return ParticleEffectPresets::Preload("RobotExplosion", cancelled, error);
+}
+
+const StageCollisionData& EnemyRobotBase::GetStageCollision() const
+{
+    return m_Collision.CollectStageCollision();
 }

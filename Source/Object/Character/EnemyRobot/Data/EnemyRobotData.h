@@ -46,6 +46,24 @@ struct EnemyRobotElectricAttackSettings
     AttackSettings Attack{};
 };
 
+// 近戦の局所回避。距離と時間の調整値は JSON だけから読む。
+struct EnemyRobotMeleeAISettings
+{
+    float ProbeDistance = 0.0f;
+    float CandidateAngleDegrees = 0.0f;
+    float DirectionHoldSeconds = 0.0f;
+    float DetourTimeoutSeconds = 0.0f;
+    // 壁へ歩き続けてから、局所回避を始めるまでの秒数。
+    float WallApproachSeconds = 0.0f;
+    float StuckSeconds = 0.0f;
+    float ProgressDistance = 0.0f;
+    float RetrySeconds = 0.0f;
+    float ThreatIntervalSeconds = 0.0f;
+    float GroundProbeHeight = 0.0f;
+    // 前方の着地面まで許容する落差。上りの判定範囲とは分ける。
+    float MaxDropHeight = 0.0f;
+};
+
 // ロボットの設定ファイル（assets/settings/enemy_robot*.json）から読み込む調整値一式。
 struct EnemyRobotData
 {
@@ -54,4 +72,5 @@ struct EnemyRobotData
     EnemyRobotBodySettings Body{};
     EnemyRobotActionSettingsSet Actions{};
     EnemyRobotElectricAttackSettings ElectricAttack{};
+    EnemyRobotMeleeAISettings MeleeAI{};
 };

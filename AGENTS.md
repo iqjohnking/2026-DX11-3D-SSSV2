@@ -5,6 +5,24 @@
 - 有檔案系統沙箱時，MSBuild 需要沙箱外執行以列舉 LocalAppData 下的 Microsoft SDK；這不代表允許 UAC 或系統管理員執行。
 
 - 除非使用者明確指示，否則不要使用 Computer Use 自行檢驗結果。
+- 搜尋與程式碼分析工具依任務自行選擇；CodeGraph、文字搜尋和其他可用工具皆可使用，不因工具名稱禁止使用。請 Claude 檢查時也遵循此原則。
+
+## 呼叫 Claude Code CLI
+
+- 使用者要求請 Claude、Sonnet 或 Opus 提供意見時，直接用 Claude Code CLI 呼叫，並將回覆帶回目前對話。優先檢查 `$env:USERPROFILE\.local\bin\claude.exe`；即使 `Get-Command claude` 找不到，仍可用這個完整路徑執行。可先用 `--version` 確認，無須操作 Claude 桌面介面。
+- 依使用者指定使用 `--model sonnet` 或 `--model opus`；兩者皆可時預設 Sonnet。若只是請 Claude 評估已整理的內容，用以下唯讀方式，將必要的背景與問題放進提示。
+
+```powershell
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+$claudePath = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
+$claudePrompt = @'
+請以繁體中文分析以下問題，只提供意見，不修改檔案。
+在這裡填入必要的背景與問題。
+'@
+$claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --output-format text
+```
+
+- `-p` 讓 CLI 印出回覆後結束；`--no-session-persistence` 不保留這次 CLI 對話。依任務選擇可用的搜尋與分析工具；唯讀審查應要求 Claude 不修改檔案，不因工具名稱預先停用工具。回報時標明使用的模型，以及它是根據摘要作答，還是有另外讀過原始碼。
 
 ## V2 自製程式碼規範
 

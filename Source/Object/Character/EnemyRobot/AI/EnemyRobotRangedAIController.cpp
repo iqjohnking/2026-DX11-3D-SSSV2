@@ -11,7 +11,7 @@ using namespace DirectX::SimpleMath;
 
 // ===== 初期化 =====
 EnemyRobotRangedAIController::EnemyRobotRangedAIController(const EnemyRobotBase& character,
-    EnemyRobotActionController& action, const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
+    EnemyRobotActionControllerBase& action, const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
     std::weak_ptr<CharacterBase> target)
     : m_Character(character), m_Action(action), m_Shooting(shooting), m_Pattern(pattern), m_Target(std::move(target))
 {

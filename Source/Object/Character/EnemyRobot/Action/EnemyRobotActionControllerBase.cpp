@@ -1,4 +1,4 @@
-﻿#include "Object/Character/EnemyRobot/Action/EnemyRobotActionController.h"
+﻿#include "Object/Character/EnemyRobot/Action/EnemyRobotActionControllerBase.h"
 
 #include <algorithm>
 #include <cmath>
@@ -9,13 +9,13 @@ using namespace DirectX::SimpleMath;
 using Animation = EnemyRobotAnimationState;
 
 // ===== 初期化 =====
-EnemyRobotActionController::EnemyRobotActionController(EnemyRobotBase& character)
+EnemyRobotActionControllerBase::EnemyRobotActionControllerBase(EnemyRobotBase& character)
     : m_Character(character)
 {
 }
 
 // ===== 外部からの要求と毎フレームの処理 =====
-bool EnemyRobotActionController::TryStart(State state)
+bool EnemyRobotActionControllerBase::TryStart(State state)
 {
     if (!m_Character.IsAlive() || m_State == State::Dead || m_State == State::Shoot || m_State == State::ElectricAttack) return false;
 
@@ -25,11 +25,7 @@ bool EnemyRobotActionController::TryStart(State state)
     // 被弾と死亡は体力側の通知だけから開始する。
     if (state == State::Damaged || state == State::Dead) return false;
 
-    if (state == State::ElectricAttack)
-    {
-        const EnemyRobotElectricAttackSettings& settings = m_Character.GetElectricAttackSettings();
-        if (settings.TriggerRange <= 0.0f || m_ElectricRecoveryRemainingSeconds > 0.0f || !m_Character.GetMovement().IsGrounded()) return false;
-    }
+    if ((state == State::Shoot || state == State::ElectricAttack) && !CanStartAttack(state)) return false;
 
     if (state != m_State)
     {
@@ -38,47 +34,25 @@ bool EnemyRobotActionController::TryStart(State state)
     return true;
 }
 
-std::optional<float> EnemyRobotActionController::GetElectricChargeProgress() const
+void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision, float deltaTime)
 {
-    if (m_State != State::ElectricAttack || m_HasDischarged) return std::nullopt;
-
-    const float chargeSeconds = m_Character.GetElectricAttackSettings().ChargeSeconds;
-    return std::clamp(1.0f - m_ElectricChargeRemainingSeconds / chargeSeconds, 0.0f, 1.0f);
-}
-
-void EnemyRobotActionController::CancelElectricAttack()
-{
-    if (m_State == State::ElectricAttack)
-    {
-        ChangeState(State::Idle);
-    }
-}
-
-void EnemyRobotActionController::Update(const StageCollisionData& collision, float deltaTime)
-{
-    // 被弾で待機姿勢が中断されても、放電後の再使用待ちは続ける。
-    m_ElectricRecoveryRemainingSeconds = std::max(0.0f, m_ElectricRecoveryRemainingSeconds - deltaTime);
     const Vector3 velocity = UpdateState(deltaTime);
     // 被弾・死亡中も重力と地形衝突は継続する。
     m_Character.GetMovement().Update(m_Character.GetTransform(), collision, velocity, false, deltaTime);
-    if (m_State == State::ElectricAttack)
-    {
-        UpdateElectricAttack(deltaTime);
-    }
 }
 
 // ===== 被弾・死亡・アニメーション通知 =====
-void EnemyRobotActionController::OnDamaged()
+void EnemyRobotActionControllerBase::OnDamaged()
 {
     ChangeState(State::Damaged);
 }
 
-void EnemyRobotActionController::OnDeath()
+void EnemyRobotActionControllerBase::OnDeath()
 {
     ChangeState(State::Dead);
 }
 
-void EnemyRobotActionController::OnAnimationEvent(const AnimationPlaybackEvent& event)
+void EnemyRobotActionControllerBase::OnAnimationEvent(const AnimationPlaybackEvent& event)
 {
     // 中断前の通知や表示だけの終了通知で、現在の行動を変更しない。
     if (event.Kind != AnimationPlaybackEventKind::Marker || event.PlaybackId != m_ActionPlaybackId ||
@@ -87,14 +61,6 @@ void EnemyRobotActionController::OnAnimationEvent(const AnimationPlaybackEvent& 
     {
         m_IsDamageAnimationFinished = true;
     }
-    else if (m_State == State::Shoot && event.Name == "Shoot")
-    {
-        m_Character.OnShootEvent();
-    }
-    else if (m_State == State::Shoot && event.Name == "ShootEnd")
-    {
-        ChangeState(State::Idle);
-    }
     else if (m_State == State::Dead && event.Name == "DeathRemove")
     {
         m_Character.FinishDeath();
@@ -102,15 +68,16 @@ void EnemyRobotActionController::OnAnimationEvent(const AnimationPlaybackEvent& 
 }
 
 // ===== 状態の切替 =====
-void EnemyRobotActionController::ChangeState(State state)
+void EnemyRobotActionControllerBase::ChangeState(State state)
 {
     // 同じ状態への切替（連続被弾）でも終了と開始を通し、再生をやり直す。
     ExitState(m_State);
     m_State = state;
     EnterState(state);
+    m_ActionPlaybackId = m_Character.GetAnimationController().GetPlaybackId();
 }
 
-void EnemyRobotActionController::EnterState(State state)
+void EnemyRobotActionControllerBase::EnterState(State state)
 {
     EnemyRobotAnimationController& animation = m_Character.GetAnimationController();
     switch (state)
@@ -119,26 +86,17 @@ void EnemyRobotActionController::EnterState(State state)
     case State::Walk: animation.TransitionTo(Animation::Walk); break;
     case State::WalkBack: animation.TransitionTo(Animation::WalkBack); break;
     case State::Run: animation.TransitionTo(Animation::Run); break;
-    case State::Shoot: animation.TransitionTo(Animation::Shoot); break;
-    case State::ElectricAttack:
-        animation.TransitionTo(Animation::Idle);
-        m_Character.GetMovement().StopHorizontalMovement();
-        // 全周攻撃なので、充電を始めた後は標的を追って旋回しない。
-        FaceMoveTarget(DirectX::XM_PI);
-        m_ElectricChargeRemainingSeconds = m_Character.GetElectricAttackSettings().ChargeSeconds;
-        m_HasDischarged = false;
-        m_Character.OnElectricChargeStarted();
-        break;
+    case State::Shoot:
+    case State::ElectricAttack: break;
     case State::Damaged: animation.TransitionTo(Animation::Damage, true); break;
     case State::Dead:
         m_Character.GetMovement().StopHorizontalMovement();
         animation.TransitionTo(Animation::Death);
         break;
     }
-    m_ActionPlaybackId = animation.GetPlaybackId();
 }
 
-Vector3 EnemyRobotActionController::UpdateState(float deltaTime)
+Vector3 EnemyRobotActionControllerBase::UpdateState(float deltaTime)
 {
     switch (m_State)
     {
@@ -174,41 +132,16 @@ Vector3 EnemyRobotActionController::UpdateState(float deltaTime)
     }
 }
 
-void EnemyRobotActionController::ExitState(State state)
+void EnemyRobotActionControllerBase::ExitState(State state)
 {
     switch (state)
     {
-    case State::ElectricAttack: m_Character.OnElectricAttackEnded(); break;
     case State::Damaged: m_IsDamageAnimationFinished = false; break;
     default: break;
     }
 }
 
-void EnemyRobotActionController::UpdateElectricAttack(float deltaTime)
-{
-    if (m_HasDischarged)
-    {
-        if (m_ElectricRecoveryRemainingSeconds <= 0.0f)
-        {
-            ChangeState(State::Idle);
-        }
-        return;
-    }
-    if (!m_Character.GetMovement().IsGrounded())
-    {
-        CancelElectricAttack();
-        return;
-    }
-    m_ElectricChargeRemainingSeconds = std::max(0.0f, m_ElectricChargeRemainingSeconds - deltaTime);
-    if (m_ElectricChargeRemainingSeconds > 0.0f) return;
-
-    // このフレームの衝突処理が終わる前に放電を終了しない。
-    m_HasDischarged = true;
-    m_ElectricRecoveryRemainingSeconds = m_Character.GetElectricAttackSettings().RecoverySeconds;
-    m_Character.OnElectricDischarge();
-}
-
-bool EnemyRobotActionController::CanFinishDamage() const
+bool EnemyRobotActionControllerBase::CanFinishDamage() const
 {
     // アニメーションが先に終わっても、後退中・撃ち上げ中には次の行動へ移らない。
     const CharacterMovementComponent& movement = m_Character.GetMovement();
@@ -216,17 +149,17 @@ bool EnemyRobotActionController::CanFinishDamage() const
 }
 
 // ===== 移動速度 =====
-Vector3 EnemyRobotActionController::CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime)
+Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime)
 {
-    if (!m_MoveTarget || deltaTime <= 0.0f) return Vector3::Zero;
+    if ((!m_MoveTarget && !m_MoveDirection) || deltaTime <= 0.0f) return Vector3::Zero;
 
     Transform& transform = m_Character.GetTransform();
-    Vector3 toward = *m_MoveTarget - transform.GetPosition();
+    Vector3 toward = m_MoveDirection ? *m_MoveDirection : *m_MoveTarget - transform.GetPosition();
     toward.y = 0.0f;
     const float distance = toward.Length();
     if (distance <= 1.0e-6f) return Vector3::Zero;
 
-    if (m_State != State::WalkBack && distance <= settings.StopDistance + kStopDistanceTolerance) return Vector3::Zero;
+    if (!m_MoveDirection && m_State != State::WalkBack && distance <= settings.StopDistance + kStopDistanceTolerance) return Vector3::Zero;
 
     toward /= distance;
     RotateToward(toward, settings.TurnSpeed * deltaTime);
@@ -236,11 +169,11 @@ Vector3 EnemyRobotActionController::CalculateMoveVelocity(const EnemyRobotAction
     {
         return -toward * speed;
     }
-    return toward * std::min(speed, (distance - settings.StopDistance) / deltaTime);
+    return toward * (m_MoveDirection ? speed : std::min(speed, (distance - settings.StopDistance) / deltaTime));
 }
 
 // ===== 向き =====
-void EnemyRobotActionController::FaceMoveTarget(float maxAngle)
+void EnemyRobotActionControllerBase::FaceMoveTarget(float maxAngle)
 {
     if (!m_MoveTarget || maxAngle <= 0.0f) return;
 
@@ -252,7 +185,7 @@ void EnemyRobotActionController::FaceMoveTarget(float maxAngle)
     RotateToward(toward / distance, maxAngle);
 }
 
-void EnemyRobotActionController::RotateToward(const Vector3& direction, float maxAngle)
+void EnemyRobotActionControllerBase::RotateToward(const Vector3& direction, float maxAngle)
 {
     Transform& transform = m_Character.GetTransform();
     Vector3 rotation = transform.GetRotation();

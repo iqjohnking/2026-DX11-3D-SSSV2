@@ -27,7 +27,7 @@ namespace
 
 // ===== 初期化 =====
 EnemyRobotMelee::EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)
-    : EnemyRobotBase(objects, collision, particles, true), m_AIController(*this, GetActionController(), std::move(target)),
+    : EnemyRobotBase(objects, collision, particles, true), m_ActionController(*this), m_AIController(*this, GetActionController(), collision, std::move(target)),
       m_DischargeParticles(particles),
       m_LeftElectricArcs{
           ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
@@ -42,11 +42,6 @@ EnemyRobotMelee::EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collis
     attack.type = ColliderType::Sphere;
     attack.IsEnabled = false;
     m_ElectricAttackColliderId = AddCollider(std::move(attack)).GetId();
-}
-
-EnemyRobotMelee::~EnemyRobotMelee()
-{
-    ReleaseChargeSound();
 }
 
 bool EnemyRobotMelee::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
@@ -98,6 +93,8 @@ bool EnemyRobotMelee::InitializeVariant(EnemyRobotData& outData, std::string& er
 {
     if (!EnemyRobotDataLoader::LoadCharacter(EnemyRobotDataLoader::kCharacterPath, outData, error)) return false;
 
+    m_ElectricAttackSettings = outData.ElectricAttack;
+    m_AISettings = outData.MeleeAI;
     ParticleEffectData discharge;
     return ParticleEffectPresets::Load("RobotElectricDischarge", discharge, error) && m_DischargeParticles.Initialize(discharge, error);
 }
@@ -131,6 +128,7 @@ void EnemyRobotMelee::SetActive(bool isActive)
     }
     if (!isActive)
     {
+        m_AIController.Reset();
         GetActionController().CancelElectricAttack();
         m_ElectricAttackRemainingSeconds = 0.0f;
         if (Collider* attack = FindCollider(m_ElectricAttackColliderId))
@@ -226,30 +224,13 @@ void EnemyRobotMelee::OnDeath()
 void EnemyRobotMelee::OnElectricChargeStarted()
 {
     SetElectricChargeArcsEnabled(true);
-    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
-    {
-        if (sounds->Play("RobotElectricCharge"))
-        {
-            m_IsChargeSoundActive = true;
-            ++s_ActiveChargeSoundCount;
-        }
-    }
-}
-
-// 充電音は全機で一つの Voice を共有する。true なら蓄力中の機体がいなくなった。
-bool EnemyRobotMelee::ReleaseChargeSound()
-{
-    if (!m_IsChargeSoundActive) return false;
-
-    m_IsChargeSoundActive = false;
-    --s_ActiveChargeSoundCount;
-    return s_ActiveChargeSoundCount == 0;
+    m_IsChargeSoundActive = m_ChargeSound.Play("RobotElectricCharge");
 }
 
 void EnemyRobotMelee::OnElectricDischarge()
 {
     // 蓄力を完走したので、充電音は最後まで鳴らす。
-    ReleaseChargeSound();
+    m_IsChargeSoundActive = false;
     SetElectricChargeArcsEnabled(false);
     if (m_GroundWarning)
     {
@@ -275,12 +256,10 @@ void EnemyRobotMelee::OnElectricDischarge()
 void EnemyRobotMelee::OnElectricAttackEnded()
 {
     // 蓄力の途中で被弾・死亡・無効化された場合だけ、充電音を止める。
-    if (ReleaseChargeSound())
+    if (m_IsChargeSoundActive)
     {
-        if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
-        {
-            sounds->Stop("RobotElectricCharge");
-        }
+        m_ChargeSound.Stop();
+        m_IsChargeSoundActive = false;
     }
     SetElectricChargeArcsEnabled(false);
     if (m_GroundWarning)
@@ -323,6 +302,5 @@ void EnemyRobotMelee::OnCollision(ObjectBase& other, const Collider& ownCollider
 // ===== 行動の選択 =====
 void EnemyRobotMelee::UpdateAI(float deltaTime)
 {
-    (void)deltaTime;
-    m_AIController.Update();
+    m_AIController.Update(GetStageCollision(), m_AISettings, deltaTime);
 }
