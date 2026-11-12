@@ -48,6 +48,13 @@ namespace
 
 SceneEditor::SceneEditor() = default;
 
+void SceneEditor::SetEnabled(bool isEnabled)
+{
+    m_IsEnabled = isEnabled;
+    m_IsSimulationEnabled = false;
+    m_PlacementTool.Reset();
+}
+
 void SceneEditor::Select(EditorSelection::Kind type, const std::string& id)
 {
     m_Selection = {type, id};
@@ -291,6 +298,14 @@ std::string SceneEditor::MakeAreaId() const
     }
 }
 
+SceneObjectDefinition SceneEditor::CreateObjectDefinition(SceneObjectType type)
+{
+    SceneObjectDefinition object;
+    object.Type = type;
+    object.CameraInteraction = GetNewObjectCameraInteraction(type);
+    return object;
+}
+
 bool SceneEditor::AddObject(SceneObjectType type, std::string& error)
 {
     if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::Goal)
@@ -299,16 +314,32 @@ bool SceneEditor::AddObject(SceneObjectType type, std::string& error)
         return false;
     }
     SceneDefinition next = m_Definition;
-    SceneObjectDefinition object;
+    SceneObjectDefinition object = CreateObjectDefinition(type);
     object.Id = MakeObjectId();
-    object.Type = type;
-    object.CameraInteraction = GetNewObjectCameraInteraction(type);
     const SceneObjectDefinition* selected =
         (m_Selection.Type == EditorSelection::Kind::Object) ? next.FindObject(m_Selection.Id) : nullptr;
     if (selected)
     {
         object.InitialTransform.SetPosition(selected->InitialTransform.GetPosition() + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f));
     }
+    next.Objects.push_back(object);
+    if (!SetDefinition(next, false, error)) return false;
+
+    Select(EditorSelection::Kind::Object, object.Id);
+    return true;
+}
+
+// 新規配置も既存の検証と次フレームの反映を通す。
+bool SceneEditor::PlaceObject(const SceneObjectDefinition& definition, std::string& error)
+{
+    if (!m_HasDefinition || definition.Type == SceneObjectType::Lucian)
+    {
+        error = "Choose terrain, an enemy or a goal; the stage keeps one player.";
+        return false;
+    }
+    SceneDefinition next = m_Definition;
+    SceneObjectDefinition object = definition;
+    object.Id = MakeObjectId();
     next.Objects.push_back(object);
     if (!SetDefinition(next, false, error)) return false;
 

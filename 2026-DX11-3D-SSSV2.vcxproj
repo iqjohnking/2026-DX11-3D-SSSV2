@@ -744,6 +744,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Scene\SceneEditor.h" />
+    <ClInclude Include="Source\Tools\Editor\Scene\ScenePlacementTool.h" />
+    <ClCompile Include="Source\Tools\Editor\Scene\ScenePlacementTool.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.h" />
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_Transform.h" />
     <ClCompile Include="Source\Tools\Editor\Scene\SceneEditor.cpp">

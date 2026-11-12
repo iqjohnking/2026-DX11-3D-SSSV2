@@ -404,6 +404,12 @@ namespace
     // 検索付きの配置一覧を描き、Inspector の選択対象を切り替える。
     void DrawContents(SceneEditor& editor)
     {
+        ImGui::TextUnformatted(editor.IsEnabled() ? "Editor mode (F1): ON" : "Editor mode (F1): OFF");
+        if (editor.IsEnabled())
+        {
+            editor.GetPlacementTool().DrawControls(editor);
+            ImGui::Separator();
+        }
         s_Filter.Draw("Search", -1.0f);
         ImGui::SetItemTooltip("Filters by name and by the settings each page contains (e.g. shadow, outline, drone).");
         // 関卡ファイルに保存するもの。
@@ -424,6 +430,13 @@ namespace
                     editor.SetMessage(error);
                 }
                 ImGui::SameLine();
+                ImGui::BeginDisabled(!editor.IsEnabled());
+                if (ImGui::Button("Place with mouse"))
+                {
+                    const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
+                    editor.GetPlacementTool().BeginPlacement(type);
+                }
+                ImGui::EndDisabled();
                 if (ImGui::Button("Add area"))
                 {
                     editor.AddArea();
@@ -761,7 +774,7 @@ namespace
         }
         if (isPlayer || object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged)
         {
-            ImGui::TextWrapped("Position is the saved spawn. Editing also moves the current character; gameplay continues.");
+            ImGui::TextWrapped("Position is the saved spawn. Editing also moves the current character.");
         }
         ImGui::SeparatorText("Camera interaction");
         ImGui::PushID("CameraInteraction");

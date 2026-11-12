@@ -17,7 +17,7 @@ namespace
 {
     void DrawFree(FreeCameraController& controller, Camera& camera)
     {
-        if (!ImGui::CollapsingHeader("Free / Debug Controller", ImGuiTreeNodeFlags_DefaultOpen)) return;
+        if (!ImGui::CollapsingHeader("Editor camera (F1)", ImGuiTreeNodeFlags_DefaultOpen)) return;
 
         FreeCameraControllerSettings settings = controller.GetSettings();
         Vector3 position = camera.GetPosition();
@@ -42,22 +42,15 @@ namespace
             settings.MouseRadiansPerPixel = DirectX::XMConvertToRadians(mouseDegrees);
             isChanged = true;
         }
-        float gamepadDegrees = DirectX::XMConvertToDegrees(settings.GamepadRadiansPerSecond);
-        if (ImGui::DragFloat("Pad deg/sec", &gamepadDegrees, 0.5f, 0.0f, 720.0f))
-        {
-            settings.GamepadRadiansPerSecond = DirectX::XMConvertToRadians(gamepadDegrees);
-            isChanged = true;
-        }
         isChanged |= ImGui::DragFloat("Min pitch", &settings.MinPitchDegrees, 0.25f, -88.9f, 88.9f);
         isChanged |= ImGui::DragFloat("Max pitch", &settings.MaxPitchDegrees, 0.25f, -88.9f, 88.9f);
         isChanged |= ImGui::Checkbox("Invert X", &settings.IsXInverted);
         isChanged |= ImGui::Checkbox("Invert Y", &settings.IsYInverted);
-        isChanged |= ImGui::Checkbox("Gamepad enabled", &settings.IsGamepadEnabled);
         if (isChanged && !controller.SetSettings(settings))
         {
             ImGui::TextDisabled("Invalid controller values; previous values retained.");
         }
-        if (ImGui::Button("Reset free settings"))
+        if (ImGui::Button("Reset editor camera settings"))
         {
             controller.SetSettings(FreeCameraControllerSettings{});
         }

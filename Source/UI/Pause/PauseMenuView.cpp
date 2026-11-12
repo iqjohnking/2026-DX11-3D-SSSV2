@@ -76,7 +76,7 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
     {
         m_Quads.AddRect(0, h * s.FooterTop, w, h * (1.0f - s.FooterTop), s.Bars);
         Text(c, L"PHOTO MODE", w * s.PhotoTitleLeft, h * s.PhotoTitleTop, w * s.PhotoTitleWidth, h * s.TitleHeight, s.Text);
-        Text(c, L"WASD/STICK MOVE   Q/E/LT/RT HEIGHT   CTRL+LMB/STICK LOOK   H/Y HUD   ESC/B/P/MENU BACK",
+        Text(c, L"WASD/STICK MOVE   Q/E/LT/RT HEIGHT   RMB/IJKL/STICK LOOK   H/Y HUD   ESC/B/P/MENU BACK",
             0, h * s.FooterTextTop, w, h * s.FooterTextHeight, s.Text, true);
     }
     else

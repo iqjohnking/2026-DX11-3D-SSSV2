@@ -98,7 +98,13 @@ const AreaLightingSettings* GameplayStage::Update(Game& game)
 {
     if (!IsGameplayActive() || !m_DefinitionApplier) return nullptr;
 
-    if (m_FlowController.ProcessConditions(*m_DefinitionApplier)) return nullptr;
+    // 編集停止中も Area 設定を反映するが、クリア条件は進めない。
+#if defined(_DEBUG)
+    if (!game.IsPaused())
+#endif
+    {
+        if (m_FlowController.ProcessConditions(*m_DefinitionApplier)) return nullptr;
+    }
 
     const AreaLightingSettings* lighting = nullptr;
 #if defined(_DEBUG)

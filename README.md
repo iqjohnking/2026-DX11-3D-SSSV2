@@ -12,7 +12,7 @@ Debug は開発ツール版、Release はゲーム本体のみの版（規則は
 
 `InputManager` → `InputActions` → シーン切り替えと読み込みの適用 → ポーズ判定 → 追加待ちオブジェクトの追加 → Scene ロジック → オブジェクトと弾の更新 → CollisionSystem の判定／通知 → 削除待ちオブジェクトと弾の解放 → ParticleManager の更新 → CameraManager によるカメラの更新。読み込み、切り替え、ポーズ中は通常のワールド更新を行わない。勝利演出中はシーンが演出を更新し、パーティクルとカメラは実時間で更新する。
 
-Debug 版ではさらに次の処理を行う（Release にはない）。InputActions の後に F3／F2 の切り替えを処理する。シーン切り替えの適用後に 0 キーのシーン切り替え要求と SceneEditor の予約操作を処理する。追加待ちオブジェクトの追加後、SceneBase のロジックより前に CameraManager の F1 切り替えを処理する。最後に DebugManager が ImGui の各フレームを準備する。
+Debug 版ではさらに次の処理を行う（Release にはない）。InputActions の後に F3／F2 の切り替えを処理する。シーン切り替えの適用後に 0 キーのシーン切り替え要求と SceneEditor の予約操作を処理する。追加待ちオブジェクトの追加後、SceneBase のロジックより前に F1 の編集モード切り替え（SceneEditor と CameraManager の編集カメラ）を処理する。編集モードの停止中はオブジェクト・弾・衝突・パーティクルの更新を止め、カメラと編集の反映だけを続ける。最後に DebugManager が ImGui の各フレームを準備する。
 
 描画順は Renderer による画面の準備 → HDR ターゲットと ShadowMapPass → 不透明な 3D オブジェクトと弾 → 半透明のオブジェクト、弾、パーティクル → ポストプロセス → World Overlay → オブジェクトとシーンの UI → ゲーム内テキスト → ポーズメニューとそのテキスト → Present。読み込み中は読み込み画面を描画する。Debug 版ではテキストとポーズメニューの後に Gizmos と ImGui 編集パネルを描画する。
 
@@ -31,7 +31,7 @@ Debug 版ではさらに次の処理を行う（Release にはない）。InputA
 | `Source/Input/InputActions.h`、`Source/Input/InputActions.cpp` | 把硬體狀態轉成操作訊號，集中按鍵對應、組合鍵與手把死區 |
 | `Source/Scene/SceneManager.h`、`Source/Scene/SceneManager.cpp` | 擁有當前 SceneBase，下一幀開始時套用場景切換 |
 | `Source/Scene/SceneBase.h` | 抽象場景基底，負責初始化、切換條件及光源／Toon 資料 |
-| `Source/Camera/CameraManager.h`、`Source/Camera/CameraManager.cpp` | 持有相機與控制器、套用 Area 的相機設定；Debug 版處理 F1 切換，由 Game 統一安排更新 |
+| `Source/Camera/CameraManager.h`、`Source/Camera/CameraManager.cpp` | 持有相機與控制器、套用 Area 的相機設定；Debug 版提供 F1 編輯模式的編輯相機切換，由 Game 統一安排更新 |
 | `Source/Camera/CameraControllerBase.h` | 相機控制器抽象基底，定義接手目前相機與每幀更新 |
 | `Source/Camera/CameraArm.h`、`Source/Camera/CameraArm.cpp` | GameplayCameraController 的定位元件，計算支點、臂端偏移、跟隨與線段避障，不持有 Camera 或角色 |
 | `Source/Camera/FreeCameraController.h`、`Source/Camera/FreeCameraController.cpp` | 共用自由相機操作，可供開發工具與 Photo Mode 各自建立實例 |
@@ -122,14 +122,14 @@ Debug 的「Reload saved shadow settings」與「Reload saved effects」以重�
 CameraManager 持有相機與控制器，控制器使用 `unique_ptr<CameraControllerBase>` 交接所有權。
 CameraManager 以 weak_ptr 觀察玩家，切換場景時重設相機與控制器；物件移除後停止追蹤，不延長玩家壽命。
 Game 在物件、碰撞與粒子更新後呼叫一次 CameraManager::Update。沒有控制器的場景保持固定相機。
-GameScene 預設使用第三人稱 GameplayCameraController，Debug 版的 F1 在第三人稱與 FreeCameraController 間切換（Release 沒有 F1 開發自由相機，但遊戲暫停選單仍提供 Photo Mode）。自由相機使用 WASD 水平移動、Q/E 升降、Ctrl＋滑鼠左鍵旋轉；Alt 按住時不旋轉。
-Debug 版 F3 的 **Runtime Camera** 視窗顯示目前相機的位置、注視點、FOV 與裁切面，並可調整自由相機的位置、角度、水平／垂直移動速度、感度與角度限制。Area 使用的相機 Profile（FOV、yaw／pitch、輸入模式與速度／反轉、注視點偏移，以及 Arm 的長度／支點與鏡頭偏移／跟隨速度／碰撞留白／回復速度）要在 Scene Contents 選取後於 Inspector 編輯。
+GameScene 預設使用第三人稱 GameplayCameraController。Debug 版的 F1 切換關卡編輯模式（見「F3 關卡編輯（Debug）」的 F1 編輯模式），進入時暫存目前相機與控制器並改用 FreeCameraController 的編輯相機，離開時還原視點；勝利演出或 Photo Mode 中不能進入。編輯相機與 Photo Mode 共用操作：WASD 水平移動、Q/E 升降，按住滑鼠右鍵拖曳或使用 IJKL 旋轉；手把使用左搖桿移動、LT/RT 升降、右搖桿旋轉。按住右鍵期間隱藏並限制游標。Release 沒有 F1 編輯模式，但遊戲暫停選單仍提供 Photo Mode。
+Debug 版 F3 的 **Runtime Camera** 視窗顯示目前相機的位置、注視點、FOV 與裁切面，並可在 **Editor camera (F1)** 區塊調整編輯相機的位置、角度、水平／垂直移動速度、感度與角度限制。Area 使用的相機 Profile（FOV、yaw／pitch、輸入模式與速度／反轉、注視點偏移，以及 Arm 的長度／支點與鏡頭偏移／跟隨速度／碰撞留白／回復速度）要在 Scene Contents 選取後於 Inspector 編輯。
 相機由 CameraManager 持有；Controller 讀取角色位置與輸入，CameraArm 計算端點，Controller 決定注視點並寫入 Camera。TargetOffset 是世界座標支點偏移；SocketOffset 是 yaw 基準的局部偏移（Y 維持世界上方），與 LookAtOffset 的世界座標注視點偏移分開。
 Arm 分開保存未受碰撞修正的跟隨位置與實際端點，碰撞時立即回縮，解除後按秒平滑回復；目前使用既有 Stage 線段查詢。跟隨／回復速度單位為秒^-1，0 表示停用平滑。這些相機設定屬於 Area 的相機 Profile，存在關卡 JSON 的 `camera.profiles`，由 Area 選用；Debug 版可在 Inspector 編輯並保存，自由相機的設定不存檔。
 `gameplay_camera.json` 的命中晃動和遮擋淡化一起驗證、套用。啟動時讀取失敗會停用這兩項效果。Debug 的 Runtime Camera 可重新讀取，失敗時保留上次有效值。
 關卡物件的 `cameraInteraction` 分別指定相機避障、遮住玩家時淡化、近距離淡化及遠距離淡化；近遠距離可沿用共通設定或個別覆寫。Debug 的 Scene Editor 可在物件 Inspector 編輯並保存。遮擋淡化只用於遊戲相機，以玩家碰撞 Capsule 的兩端與中央進行查詢，陰影維持原樣；淡化程度與速度位於 `assets/settings/gameplay_camera.json` 的 `occlusion`。關卡使用格式版本 2。共通遠距淡化區間位於 `rendering.json` 的 `defaultAlphaDither`。鏡頭查詢使用地形的 Stage Collider、角色的 Body Collider，以及無人機子彈明確指定的球體。觸發區和追蹤目標本身不參與查詢。劍與無人機是主角的附屬物，距離淡化直接使用主角目前的設定（`lucian.alphaDither` 與場景中主角的 `cameraInteraction`），不另有個別設定，也不參與相機避障或遮擋查詢；無人機射出的 `DroneProjectile` 由 `lucian.json` 的 `drone.shooting.cameraInteraction` 設定；其他一般子彈與粒子使用各自的繪製方式，不參與這項場景物件設定。
-第一個標準手把的左搖桿移動、右搖桿旋轉、LT/RT 升降。預設移動速度為每秒 6 單位。
-滑鼠差值不乘 deltaTime；鍵盤及手把速度按秒計算。自由相機模式停用角色操作，但角色落下與接地仍更新。
+Photo Mode 的相機另可用第一個標準手把的左搖桿移動、右搖桿旋轉、LT/RT 升降（依其設定的手把開關）。預設移動速度為每秒 6 單位。
+滑鼠差值不乘 deltaTime；鍵盤及手把速度按秒計算。F1 編輯模式停用角色操作；預設暫停世界更新，開啟 Simulate world 後角色落下與接地等世界更新才會繼續。
 
 InputManager 使用官方 `Microsoft.GameInput` **3.5.283／v3 API**，每幀輪詢。
 鍵盤與滑鼠各建立一個 aggregate device，合併同種類裝置；控制器則各自保存輸入狀態。
@@ -336,18 +336,24 @@ Game 每幀依序呼叫 InputManager::Update()、InputActions::Update(*inputMana
 
 自動向前跑、裝備切換、Pod 切換、Del 快捷選單、撫摸 Pod 不加入。2D 子機方向使用 IJKL 或手把右搖桿；手把的 RB 組合鍵提供必殺與自爆的預留輸入。
 
-### 保留的自由相機與開發操作（僅 Debug）
+### 開發操作與 F1 編輯模式（僅 Debug）
 
 | InputAction | 操作對應 | 利用側 |
 | --- | --- | --- |
-| ToggleCameraMode | F1 | CameraManager |
+| ToggleEditorMode | F1：切換關卡編輯模式；ImGui 使用鍵盤時不接收 | Game（SceneEditor／CameraManager） |
+| EditorSelect | 滑鼠左鍵：Select 選取／Place 放置／Move 確定位置 | ScenePlacementTool |
 | TogglePerformance | F3 | Game |
 | ToggleGizmos | F2：切換 Gizmos 整體顯示／隱藏；各類別由 F3 的 Gizmos 面板選擇 | Game／DebugManager |
 | NextScene | 0 | Game |
-| CameraMove | WASD、Q/E；第一支標準手把左搖桿／扳機 | FreeCameraController |
-| CameraLookDelta | Ctrl＋滑鼠左鍵移動，Alt 按住時停用 | FreeCameraController |
 
-自由相機同樣讀取 CameraLook，因此 IJKL 已可旋轉目前相機。CameraMove 的 x／y／z 是右／上／前。CameraLookDelta 保留原本的拖曳操作，MouseLookDelta 供正常遊戲攝影機使用；兩種單幀距離都不乘 deltaTime。CameraLook 的方向量由相機乘感度與 deltaTime。GetValue(action, false) 可排除手把，保留 SetGamepadEnabled 的行為。
+以下相機操作 Release 也保留，供 Photo Mode 與 Debug 編輯相機使用：
+
+| InputAction | 操作對應 | 利用側 |
+| --- | --- | --- |
+| CameraMove | WASD、Q/E；第一支標準手把左搖桿／扳機 | FreeCameraController |
+| CameraLookDrag／CameraLookDelta | 按住滑鼠右鍵／按住時的滑鼠移動 | Game、ScenePlacementTool／FreeCameraController |
+
+Photo Mode 與 F1 編輯相機都讀取 CameraLook，因此 IJKL／手把右搖桿可旋轉；編輯模式中的左鍵（含 Ctrl＋左鍵）是 EditorSelect，不旋轉相機。CameraMove 的 x／y／z 是右／上／前。CameraLookDelta 使用右鍵拖曳，MouseLookDelta 供正常遊戲攝影機使用；兩種單幀距離都不乘 deltaTime。CameraLook 的方向量由相機乘感度與 deltaTime。GetValue(action, false) 可排除手把，保留 SetGamepadEnabled 的行為。
 
 按鈕的 Down／Pressed／Released 先合併同操作的別名鍵與裝置再判定，避免 H／左鍵、C／中鍵、Shift／RT 持續按住時換來源造成第二次 Pressed。InputManager 保存前一幀 Gamepad 完整狀態，RT 與按鈕使用相同的焦點復歸基準。多支手把仍只使用第一支標準 Gamepad，搖桿沿用 0.15 死區。
 
@@ -362,7 +368,7 @@ if (const std::shared_ptr<InputActions> input = InputActions::GetInstance())
 }
 ```
 
-操作訊號與預設綁定已集中於 InputActions；角色移動、跳躍／二段跳、閃避、A／B／C 連段、重攻擊、第三人稱相機與 C／中鍵回正已接入，F1 模式切換只在 Debug 提供。無人機持續射擊已接入；3D 移動模式可鎖定及切換目標。Program 射擊、Pod 抓取、一般互動與自爆仍未完成。綁定仍集中寫在 InputActions.cpp，尚未加入遊戲內改鍵或 INI 綁定載入／儲存。Windows 視窗、焦點與全螢幕操作仍由 Application 管理。
+操作訊號與預設綁定已集中於 InputActions；角色移動、跳躍／二段跳、閃避、A／B／C 連段、重攻擊、第三人稱相機與 C／中鍵回正已接入，F1 編輯模式切換只在 Debug 提供。無人機持續射擊已接入；3D 移動模式可鎖定及切換目標。Program 射擊、Pod 抓取、一般互動與自爆仍未完成。綁定仍集中寫在 InputActions.cpp，尚未加入遊戲內改鍵或 INI 綁定載入／儲存。Windows 視窗、焦點與全螢幕操作仍由 Application 管理。
 
 ## INI 讀取工具
 
@@ -403,7 +409,7 @@ Lucian 本體使用 `SU_SkinningVS`，劍、無人機、StageGround／Platform�
 
 ## 角色移動、接地與第三人稱相機
 
-GameScene 預設第三人稱，F1 切換自由相機／第三人稱；長按不重複切換。WASD／第一支標準手把左搖桿依相機水平視線移動，Ctrl 慢走，Shift／RT 按下觸發閃避，持續輸入則在閃避結束後跑步，Space 一般跳躍。最高速度沿用 V1 的慢走 3、Jog 6、Run 9；二段跳已實作，Pod 空中動作仍待實作。
+GameScene 預設第三人稱，Debug 的 F1 切換關卡編輯模式（編輯相機）／第三人稱；長按不重複切換。WASD／第一支標準手把左搖桿依相機水平視線移動，Ctrl 慢走，Shift／RT 按下觸發閃避，持續輸入則在閃避結束後跑步，Space 一般跳躍。最高速度沿用 V1 的慢走 3、Jog 6、Run 9；二段跳已實作，Pod 空中動作仍待實作。
 
 Lucian 的速度參數當初參考 `DWsss/DWPlayableCharacterNormal.h`（參考來源會隨時間更替，不必逐項照抄）；動作設定的資料結構在 `Source/Object/Character/Lucian/Action/LucianActionSettings.h` 的 `LucianActionSettingsSet`，各動作的值寫在 `assets/settings/lucian.json` 的 `actions`（共通值在 `actionDefaults`）。Walk／Jog／Run 各自填寫 `StartSpeed`、`MaxSpeed`、`Acceleration`、`Deceleration`；AirIdle 的 `MaxSpeed` 是空中速度上限，`Acceleration`／`Deceleration` 仍是預留參數。速度單位為世界單位／秒，加減速為世界單位／秒²，不沿用 DWsss 的像素數值。執行中以 `GetActionSettings()` 取得設定副本，修改指定動作後交給 `SetActionSettings()`；無效值保留原設定。
 
@@ -413,7 +419,7 @@ Lucian 的速度參數當初參考 `DWsss/DWPlayableCharacterNormal.h`（參考�
 
 初始化配置、外部傳送、特殊瞬間移動與編輯器重新定位可直接指定座標；一般動作的平移不得繞過 Movement。碰撞推出與接地貼合是移動解算內的位置修正，不會換算成角色的主動速度。
 
-第三人稱使用普通滑鼠移動、IJKL／第一支標準手把右搖桿旋轉；C／中鍵回到角色背後。沿用 V1 ThirdPerson3D 的距離 5、FOV 50、上下角度 ±75 度與視角速度；加入平滑跟隨與地形遮擋縮短。追蹤對象以 weak_ptr 觀察，每幀確認物件 Id 仍在 ObjectManager 內，刪除後不保留懸空指標。Windows 游標限制與隱藏由 Application 處理，F1 離開第三人稱、失焦、關閉確認及結束遊戲時解除。
+第三人稱使用普通滑鼠移動、IJKL／第一支標準手把右搖桿旋轉；C／中鍵回到角色背後。沿用 V1 ThirdPerson3D 的距離 5、FOV 50、上下角度 ±75 度與視角速度；加入平滑跟隨與地形遮擋縮短。追蹤對象以 weak_ptr 觀察，每幀確認物件 Id 仍在 ObjectManager 內，刪除後不保留懸空指標。Windows 游標限制與隱藏由 Application 處理，F1 進入編輯模式（之後只在按住右鍵時限制）、失焦、關閉確認及結束遊戲時解除。
 
 角色基底持有自己的 CharacterMovementComponent；PlayableCharacterBase 只負責輸入開關與相機相對移動方向，Lucian 選擇速度、轉向與動畫。移動元件不依賴輸入、相機、動畫或 GPU；保存個別移動設定、Vector3 速度、斜坡滑落速度、接地與當幀結果。`GetVelocity()` 提供碰撞限制後的動作、重力與滑坡速度合計，`GetVerticalVelocity()` 保留跳躍／重力速度查詢。它使用 Transform 作為唯一持續座標來源，更新中的暫存解算位置在結束時寫回 Transform，再同步穩定 Id 的 Body Capsule。Capsule 依共用 SkinnedModel 的唯讀本地邊界產生。
 
@@ -623,13 +629,13 @@ Update（LucianActionController.cpp）
 | `Animator.h/.cpp` | 取樣姿勢與 Linear／SmoothStep 混合 |
 | `ImGui_LucianAnimationEditor.h/.cpp` | （僅 Debug）F3 的參數、時間圖、預覽與存檔操作 |
 
-F3 → Scene Contents 選取玩家 → Inspector 的 **Edit animation transitions** 開啟 Animation Transitions 視窗，預設選擇 AttackARecovery → CombatIdle。可調整 Start Mode（Immediate／After Exit Time／Early Exit Time）、Exit Time Start（來源 0～1）、Blend Seconds、Target Start Time（目標 0～1 或秒）、Blend Curve 與 Preserve Current Pose。Immediate 時保留退出位置欄位但停用。秒數依目前狀態的播放速度換算，混合時間則使用實際秒數。
+F3 → Scene Contents 選取玩家 → Inspector 的 **Player (Lucian) settings** → **Open Lucian Editor (actions / animations / transitions / body)** 開啟 Lucian Editor (F3) 視窗的轉場編輯，預設選擇 AttackARecovery → CombatIdle。可調整 Start Mode（Immediate／After Exit Time／Early Exit Time）、Exit Time Start（來源 0～1）、Blend Seconds、Target Start Time（目標 0～1 或秒）、Blend Curve 與 Preserve Current Pose。Immediate 時保留退出位置欄位但停用。秒數依目前狀態的播放速度換算，混合時間則使用實際秒數。
 
 只保存已編輯的組合；未設定的組合沿用目標動作原有 `BlendSeconds`，保持原本動畫行為。Reset This Pair／Reset All Pairs 回到繼承值。播放速度由動作的 `playback`、Loop 由 `LucianAnimationDefinitionSet` 持有，不重複保存於轉場設定。動畫事件由動作端處理（見「Lucian 動作與動畫事件分工」），轉場編輯器沒有 Event Policy 控制項。
 
 **Play From State** 暫停該角色的操作與位移並播放來源；**Start Blend To Target** 依參數要求轉場；**Preview Time** 可重設目前播放位置；**Stop Preview** 回到目前模式的 Idle／CombatIdle。關閉視窗、隱藏 F3 或更換選取物件也會退出預覽。時間圖表示兩段素材的位置與混合區間，不表示實際遊戲動作許可窗口。
 
-**Reload animation transitions** 與 Scene Contents 工具列的 **Save** 使用 `assets/animation_settings/lucian_animation_transitions.json`，經 `AssetPath::Resolve()` 解析素材路徑。新角色初始化時自動讀取；缺檔或內容錯誤會回報失敗並保留原檔。重新載入錯誤時保留既有設定與原檔，Save 使用 JsonFile 的暫存後取代方式。各角色在執行時各自持有轉場設定；Save 不自動覆寫其他已存在角色的設定。
+轉場編輯器 Shared transition settings 區塊的 **Save animation transitions** 與 **Reload animation transitions** 使用 `assets/animation_settings/lucian_animation_transitions.json`，經 `AssetPath::Resolve()` 解析素材路徑。新角色初始化時自動讀取；缺檔或內容錯誤會回報失敗並保留原檔。重新載入錯誤時保留既有設定與原檔，Save 使用 JsonFile 的暫存後取代方式。各角色在執行時各自持有轉場設定；Save 不自動覆寫其他已存在角色的設定。
 
 Immediate 與 After Exit Time 在動作規則允許並提出要求後生效。After Exit Time 延後的是已允許的動畫轉場，不另行取消攻擊鎖定或提早放開收招。攻擊、閃避與轉身在動畫真正開始的瞬間才設定正式動作、方向與計時；等待時保留來源，重複要求不重設捕捉方向，閃避仍優先於攻擊。失去接地、傷害、死亡或停用必要輸入時取消待執行要求。來源循環跨過 100% 時也可開始轉場。目標開始位置略過的攻擊位移不補走，後續只計算實際取樣區間的距離。
 
@@ -649,15 +655,27 @@ Early Exit Time 讓已知的下一段動畫提前顯示，正式動作的計時�
 
 ## F3 關卡編輯（Debug）
 
-F3 開啟（Debug 限定）的工具視窗，預設停靠為左側 **Scene Contents (F3)**、右側 **Inspector (F3)**，下方為 **Runtime Camera**、**Runtime Lighting**、**Performance**，以及需要時開啟的 **Animation Transitions**。Windows 選單可重開各面板或 Reset layout。
+F3 開啟（Debug 限定）的工具視窗，預設停靠為左側 **Scene Contents (F3)**、右側 **Inspector (F3)**，下方為 **Runtime Camera**、**Runtime Lighting**、**Performance**，以及需要時開啟的 **Lucian Editor (F3)**（舊名 Animation Transitions）與 **Rendering / Post Process (F3)**。Windows 選單可重開各面板或 Reset layout。
 
-Scene Contents 列出關卡的 Objects、Areas、Camera profiles、Lighting profiles 與 Global rendering settings，可新增（Ground／Platform／Ramp／Cylinder／Enemy Robot）、複製與刪除物件及 Area，也提供 New stage／Open／Save／Save as。玩家只能編輯，不能複製、刪除或停用。選取只保存配置 ID，每次重新查找。
+Scene Contents 列出關卡的 Objects、Areas、Camera profiles、Lighting profiles，以及 Shared settings (all stages) 的共通設定頁（含 Rendering），可新增（Ground／Platform／Ramp／Cylinder／Enemy Robot）、複製與刪除物件及 Area，也提供 New stage／Open／Save／Save as。玩家只能編輯，不能複製、刪除或停用。選取只保存配置 ID，每次重新查找。
 
-Inspector 依選取項目編輯：物件的 Active、Transform、尺寸、Tint（隨關卡儲存）與 Outline（同類型共用，以 Save outline 存入 `rendering.json`）；玩家與敵人的 Transform 是出生位置，修改時同步移動現有角色；Lucian 另有共通的 Face SDF／AlphaDither 設定與動畫轉場編輯入口，並顯示執行中的位置、體力、接地、Velocity 與動畫狀態；Area 的範圍、優先順位與移動模式；Camera／Lighting profile；全域陰影設定。Runtime Camera／Runtime Lighting 顯示目前作用中的相機與光源值。
+Inspector 依選取項目編輯：物件的 Active、Transform、尺寸與 Tint（隨關卡儲存）；Outline 同類型共用，按物件頁 Shared settings 的 **Edit outline (all <類型>)** 跳到 Rendering 頁編輯，以頁首的 **Save** 存入 `rendering.json`；玩家與敵人的 Transform 是出生位置，修改時同步移動現有角色；玩家另有 **Player (Lucian) settings** 進入 Lucian 共通頁（Face SDF／AlphaDither 等 Lucian effects，以及開啟 Lucian Editor 的 **Open Lucian Editor (actions / animations / transitions / body)**），並顯示執行中的位置、體力、接地、Velocity 與動畫狀態；Area 的範圍、優先順位與移動模式；Camera／Lighting profile；Rendering 頁的全域陰影設定。Runtime Camera／Runtime Lighting 顯示目前作用中的相機與光源值。
 
-編輯結果先驗證，再在既有的安全更新位置反映到現有世界；Save 把關卡配置寫回關卡 JSON，並一併保存已修改的共通設定（Lucian 外觀效果與陰影／渲染設定存入 `assets/settings/rendering.json`，動畫轉場存入 `assets/animation_settings/lucian_animation_transitions.json`）。未儲存的變更會在 New stage／Open 之前確認。遊戲物件因遊玩而移動或死亡的結果不會回寫作者配置。
+編輯結果先驗證，再在既有的安全更新位置反映到現有世界；Scene Contents 的 Save 只把關卡配置寫回關卡 JSON；共通設定（Lucian 外觀效果、渲染設定、Outline、動畫轉場等）不隨關卡儲存，要用各自面板的 Save 存檔。未儲存的變更會在 New stage／Open 之前確認。遊戲物件因遊玩而移動或死亡的結果不會回寫作者配置。
 
-F3 顯示期間滑鼠解除第三人稱的隱藏／限制；只有 ImGui 的 WantCaptureMouse 為 true 時才攔截滑鼠，場景區仍可用 Ctrl＋左鍵旋轉自由相機。ImGui 使用鍵盤時，遊戲操作及 0 切場景不接收該鍵盤輸入，F2／F3 仍可使用。關閉 F3 後恢復原本的滑鼠視角操作。世界更新、動畫及手把操作繼續執行。
+F3 顯示期間滑鼠解除第三人稱的隱藏／限制；只有 ImGui 的 WantCaptureMouse 為 true 時才攔截滑鼠，其餘場景區的點擊交給遊戲（F1 編輯模式中為選取／放置，見下方）。ImGui 使用鍵盤時，遊戲操作、F1 及 0 切場景不接收該鍵盤輸入，F2／F3 仍可使用。關閉 F3 後恢復原本的滑鼠視角操作。未進入 F1 編輯模式時，只開 F3 不會暫停世界更新、動畫及手把操作。
+
+### F1 編輯模式
+
+GameScene 遊玩中按 F1 進入編輯模式（暫停選單、Photo Mode、讀取中與勝利演出時不能切換），再按 F1 離開；離開時還原進入前的相機視點，編輯模式也會在場景切換、清除世界或遊戲流程結束時自動關閉。編輯模式中停用角色操作，相機改為編輯相機；與 Photo Mode 一樣，使用 WASD／Q/E 或手把移動，按住右鍵拖曳、IJKL 或手把右搖桿旋轉。編輯模式中不能從暫停選單開始 Photo Mode；編輯模式中的左鍵（含 Ctrl＋左鍵）一律作為下述的選取／放置。
+
+- **暫停／模擬**：進入時預設暫停，物件、子彈、碰撞、粒子與關卡勝敗條件都不前進，相機、Area 設定與編輯的反映照常進行。Scene Contents 上方的 **Simulate world** 勾選後世界照常更新；每次進入或離開編輯模式都回到暫停。
+- **畫面上方狀態面板**：編輯模式中於畫面上方中央顯示半透明小面板，列出 EDITOR (F1)、PAUSED／SIMULATING、目前的 SELECT／PLACE／MOVE 與操作提示；F3 關閉時也顯示，離開 F1 即消失。面板不接收滑鼠、鍵盤與焦點，不擋住其下方的場景點擊、放置或右鍵旋轉。
+- **選取（SELECT）**：左鍵點擊場景，選取游標射線最先碰到的有效物件碰撞體（略過停用物件與攻擊／受擊判定），同步到 Inspector。沒碰到物件時保留原本的選取。
+- **放置（PLACE）**：F3 的 Scene Contents 選類型後按 **Place with mouse**，或選取物件後按 **Place copies of selected**。預覽以線框（角色為十字）畫在 **Placement base Y** 的水平面上，不是游標下的表面；**Snap XZ** 依 **Grid spacing** 對齊物件原點，**Show placement grid** 顯示格線。左鍵放置一個新物件並選取它，可連續放置；**Select objects / cancel placement** 回到選取。玩家不能放置。
+- **移動（MOVE）**：選取物件後按 **Move selected with mouse**，預覽跟隨游標，左鍵確定位置並回到 SELECT。**Use selected height** 把基準高度設為選取物件的高度，**Snap selected XZ** 把選取物件對齊格點。
+- 游標在 F3 的 ImGui 視窗上（WantCaptureMouse）、有彈出選單或按住右鍵時，不進行選取／放置。
+- **儲存**：放置與移動和 Inspector 的編輯一樣，先驗證，再在既有的安全更新位置反映到世界；寫入檔案仍需按 Scene Contents 的 Save／Save as。
 
 ## F2 模型法線顯示
 
@@ -675,9 +693,9 @@ ShadowMapPass 沿用 V1 的三層 CSM、PCF、穩定範圍與 texel 對齊、層
 
 物件透過 IsShadowCaster／DrawShadow 提交幾何。ObjectManager 每次走訪當前清單，所以新加入的地形實例自動參與投影。Lucian 同時提交本體、劍與 Drone；DrawShadow 不更新動畫、不繪製 F2 法線。
 
-F3 統一顯示／隱藏 Scene Contents、Inspector、Runtime Camera、Runtime Lighting、Performance、Animation Transitions 等可獨立移動與縮放的視窗，各由 `ImGui_SceneEditor`、`ImGui_CameraDebug`、`ImGui_LightingDebug`、`ImGui_Performance`、`ImGui_LucianAnimationEditor` 繪製；陰影設定在 Scene Contents 的 Global rendering settings，由 `ImGui_ShadowSettings` 繪製。
+F3 統一顯示／隱藏 Scene Contents、Inspector、Runtime Camera、Runtime Lighting、Performance、Lucian Editor、Rendering / Post Process 等可獨立移動與縮放的視窗，各由 `ImGui_SceneEditor`、`ImGui_CameraDebug`、`ImGui_LightingDebug`、`ImGui_Performance`、`ImGui_LucianAnimationEditor` 繪製；陰影設定在 Scene Contents 的 Shared settings (all stages) → **Rendering** 頁，由 `ImGui_ShadowSettings` 繪製。
 
-Global rendering settings 可即時調整，也有 Reload saved rendering settings（回到已儲存的值）；儲存由 Scene Contents 的 Save 一併處理。RenderingSettingsLoader 讀寫 `assets/settings/rendering.json`（Release 只讀取，儲存只在 Debug）；檔案缺少或格式錯誤時陰影保持關閉並回報錯誤、保留原檔，品質資源建立失敗保留原資源。
+Rendering 頁可即時調整，頁首的 **Save** 把陰影、後處理與 Outline 一起存入 `rendering.json`，**Reload** 回到已儲存的值（有未儲存變更時先確認）；Scene Contents 的 Save 不儲存這些設定。同一頁也可從 **Rendering / Post Process (F3)** 視窗開啟。RenderingSettingsLoader 讀寫 `assets/settings/rendering.json`（Release 只讀取，儲存只在 Debug）；檔案缺少或格式錯誤時陰影保持關閉並回報錯誤、保留原檔，品質資源建立失敗保留原資源。
 
 ## HDR 與 Tone Mapping
 
@@ -685,7 +703,7 @@ Game 以成員持有 ToneMappingPass。不透明的 3D 世界（World3D：Lucian
 
 半透明物件、粒子、遊戲 UI、文字、Pause 選單與 ImGui 在 Tone Mapping 之後直接畫到畫面，與先前的外觀相同；半透明物件仍使用同一個深度緩衝。HDR 描畫目標在畫面尺寸改變後的第一個描畫時重建。背景色在 HDR 以等價的 linear 值清除，因此也會經過 Tone Mapping。
 
-設定在 `assets/settings/rendering.json` 的 `toneMapping`（`enabled`、`exposure`，範圍 0.01～16），由 RenderingSettingsLoader 讀寫；Debug 在 Scene Contents 的 Global rendering settings 以 `ImGui_ToneMappingSettings` 即時調整，並與陰影一起儲存。關閉時 HDR 直接截到 0～1，等同先前沒有 Tone Mapping 的結果。
+設定在 `assets/settings/rendering.json` 的 `toneMapping`（`enabled`、`exposure`，範圍 0.01～16），由 RenderingSettingsLoader 讀寫；Debug 在 **Scene Contents → Shared settings (all stages) → Rendering** 以 `ImGui_ToneMappingSettings` 即時調整（同一頁也可從 **Rendering / Post Process (F3)** 視窗開啟），並與陰影一起儲存。關閉時 HDR 直接截到 0～1，等同先前沒有 Tone Mapping 的結果。
 
 ## 模型外框
 
@@ -695,7 +713,7 @@ Game 以成員持有 ToneMappingPass。不透明的 3D 世界（World3D：Lucian
 
 外框依物件 class（配置物件 stageGround／stagePlatform／stageRamp／stageCylinder／lucian／enemyRobot，以及 Lucian 持有的 lucianSword／lucianDrone）存在 `assets/settings/rendering.json` 的 `outline`：`defaults` 完整列出共通值，各類型只寫差異，沒寫的類型使用 `defaults`。目前 `defaults` 為關閉的黑色外框（距離 2／20、外推量 0.01／0.005），只有 `lucian` 開啟。`OutlineSettings` 的成員預設值是外框關閉的中性值；`outline` 讀取失敗時所有物件不畫外框並回報錯誤。
 
-F3 的 Inspector 選取物件後，Outline 區塊可調整開關、顏色、近遠距離及近遠外推量，變更立即反映到同 class 的所有物件；選取 Lucian 時另有劍（LucianSword）與無人機（LucianDrone）的 Outline 區塊；用同一區塊的 Save outline 存檔（只寫回與 `defaults` 不同的值），Reload saved outline 回到已儲存的值。Tint 仍是各物件的設定，隨關卡 JSON 儲存。劍與無人機的外框由 SceneDefinitionApplier 建立 Lucian 時一併交給 Lucian 設定。
+外框在 F3 的 Rendering 頁（Scene Contents 的 Shared settings (all stages) → **Rendering**，或 **Rendering / Post Process (F3)** 視窗）的 Outlines 區塊編輯：每個物件類型一個節點，另有 **Player sword**（LucianSword）與 **Player drone**（LucianDrone），可調整開關、顏色、近遠距離及近遠外推量，變更立即反映到同 class 的所有物件。Inspector 選取物件後按 **Edit outline (all <類型>)**，或在 Lucian 共通頁按 **Edit player / sword / drone outlines**，會跳到該頁並展開對應節點。頁首的 **Save** 與陰影、後處理一起存檔（外框只寫回與 `defaults` 不同的值），**Reload** 回到已儲存的值（有未儲存變更時先確認）。Tint 仍是各物件的設定，隨關卡 JSON 儲存。劍與無人機的外框由 SceneDefinitionApplier 建立 Lucian 時一併交給 Lucian 設定。
 
 外框沿用 Toon Shader 的貼圖透明度、物件 Tint／Flash 與距離淡出。共用 GPU 設定使用 VS／PS 的 b9，CPU／HLSL 布局以 static_assert 檢查。無視窗 WARP 檢查入口為 `build/OutlineChecks/RunChecks.cmd`。
 

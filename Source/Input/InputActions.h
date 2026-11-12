@@ -23,12 +23,14 @@ struct InputBindingSource
 enum class InputAction
 {
 #if defined(_DEBUG)
-    ToggleCameraMode,
+    ToggleEditorMode,
+    EditorSelect,
     TogglePerformance,
     ToggleGizmos,
     NextScene,
 #endif
     // カメラ操作。写真モードと開発用カメラでも使う。
+    CameraLookDrag,
     CameraMove,
     CameraLook,
     CameraLookDelta,

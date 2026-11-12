@@ -8,6 +8,7 @@
 #include "Graphics/Material/ObjectOutlineSettings.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationTransitions.h"
 #include "Tools/Editor/Character/LucianSettingsEditor.h"
+#include "Tools/Editor/Scene/ScenePlacementTool.h"
 
 class Game;
 class ShadowMapPass;
@@ -28,6 +29,11 @@ class SceneEditor final
 {
 public:
     SceneEditor();
+    bool IsEnabled() const { return m_IsEnabled; }
+    void SetEnabled(bool isEnabled);
+    bool IsSimulationEnabled() const { return m_IsSimulationEnabled; }
+    void SetSimulationEnabled(bool isEnabled) { m_IsSimulationEnabled = isEnabled; }
+    ScenePlacementTool& GetPlacementTool() { return m_PlacementTool; }
     LucianSettingsEditor& GetCharacterSettingsEditor() { return m_CharacterSettingsEditor; }
     const SceneDefinition& GetDefinition() const { return m_Definition; }
     const std::string& GetSourcePath() const { return m_SourcePath; }
@@ -54,6 +60,8 @@ public:
     bool UpdateObject(const SceneObjectDefinition& object, std::string& error);
     bool UpdateArea(const StageAreaDefinition& area, std::string& error);
     bool AddObject(SceneObjectType type, std::string& error);
+    static SceneObjectDefinition CreateObjectDefinition(SceneObjectType type);
+    bool PlaceObject(const SceneObjectDefinition& definition, std::string& error);
     bool DuplicateObject(const std::string& id, std::string& error);
     bool RemoveObject(const std::string& id, std::string& error);
     void AddArea();
@@ -91,6 +99,9 @@ private:
     std::string MakeObjectId() const;
     std::string MakeAreaId() const;
     LucianSettingsEditor m_CharacterSettingsEditor;
+    ScenePlacementTool m_PlacementTool;
+    bool m_IsEnabled = false;
+    bool m_IsSimulationEnabled = false;
     SceneDefinition m_Definition;
     EditorSelection m_Selection;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。

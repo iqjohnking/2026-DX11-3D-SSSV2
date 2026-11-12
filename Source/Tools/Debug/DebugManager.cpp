@@ -135,7 +135,7 @@ bool DebugManager::ProcessMessage(HWND window, UINT message, WPARAM wParam, LPAR
     return m_IsInitialized && ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam) != 0;
 }
 
-void DebugManager::BeginFrame()
+void DebugManager::BeginFrame(bool isToolUiEnabled)
 {
     if (!m_IsInitialized)
     {
@@ -144,7 +144,7 @@ void DebugManager::BeginFrame()
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
-    ImGui_ToolLayout::Draw(m_IsVisible);
+    ImGui_ToolLayout::Draw(m_IsVisible && isToolUiEnabled);
 }
 
 void DebugManager::DrawContent(

@@ -149,18 +149,20 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
     }
     const ButtonSample shift = isKeyboardCaptured ? ButtonSample{} : ReadModifier(input, VK_SHIFT, VK_LSHIFT, VK_RSHIFT);
     const ButtonSample control = isKeyboardCaptured ? ButtonSample{} : ReadModifier(input, VK_CONTROL, VK_LCONTROL, VK_RCONTROL);
-    const ButtonSample alt = isKeyboardCaptured ? ButtonSample{} : ReadModifier(input, VK_MENU, VK_LMENU, VK_RMENU);
     const ButtonSample leftMouse = isMouseCaptured ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseLeftButton);
     const ButtonSample rightMouse = isMouseCaptured ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseRightButton);
     const ButtonSample middleMouse = isMouseCaptured ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseMiddleButton);
 
 #if defined(_DEBUG)
     // 開発用の既存ショートカット。
-    SetButton(InputAction::ToggleCameraMode, ReadGameKey(input, isKeyboardCaptured, VK_F1));
+    SetButton(InputAction::ToggleEditorMode, ReadGameKey(input, isKeyboardCaptured, VK_F1));
+    SetButton(InputAction::EditorSelect, leftMouse);
     SetButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
     SetButton(InputAction::ToggleGizmos, ReadKey(input, VK_F2));
     SetButton(InputAction::NextScene, ReadGameKey(input, isKeyboardCaptured, '0'));
 #endif
+
+    SetButton(InputAction::CameraLookDrag, rightMouse);
 
     // キーボード・マウスのプレイヤー操作。切替状態はここに持たない。
     SetButton(InputAction::Walk, control);
@@ -188,7 +190,7 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
     const Vector3 mouseDelta = isMouseCaptured ? Vector3::Zero :
         Vector3(static_cast<float>(mouse.DeltaX), -static_cast<float>(mouse.DeltaY), 0.0f);
     m_States[static_cast<std::size_t>(InputAction::MouseLookDelta)].Value = mouseDelta;
-    if (control.IsDown && leftMouse.IsDown && !alt.IsDown)
+    if (rightMouse.IsDown)
     {
         m_States[static_cast<std::size_t>(InputAction::CameraLookDelta)].Value = mouseDelta;
     }

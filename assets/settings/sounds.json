@@ -121,7 +121,7 @@
             "files": ["assets/sound/boost_junp_2_for_death.wav"],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 3.0,
             "minSpeed": 1,
             "maxSpeed": 1
         },

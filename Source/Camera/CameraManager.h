@@ -38,9 +38,10 @@ public:
         std::weak_ptr<PlayableCharacterBase> player);
 #if defined(_DEBUG)
     // Game が決めた開発モードに合わせて制御を切り替える。
-    bool SetDebugFreeCameraEnabled(bool isEnabled);
+    bool SetEditorCameraEnabled(bool isEnabled);
+    bool IsEditorCameraActive() const { return m_SavedEditorCamera.has_value(); }
 #endif
-    bool IsGameplayCameraActive() const { return m_Objects && !m_IsFreeCameraMode && !IsVictoryCameraActive(); }
+    bool IsGameplayCameraActive() const;
     bool BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings);
     bool IsVictoryCameraActive() const;
     bool IsVictoryFinished() const;
@@ -61,7 +62,7 @@ public:
 
 private:
     CameraManager() = default;
-    // 調整値を引き継ぎ、自由カメラまたは第三者視点の制御に切り替える。
+    // 現在の設定を引き継ぎ、ゲーム用コントローラーを作る。
     bool SelectCameraController();
     const CameraShakeSettings::Profile& GetHitShakeProfile(HitStrength strength) const;
 
@@ -78,7 +79,10 @@ private:
     const ObjectManager* m_Objects = nullptr;
     const CollisionSystem* m_Collision = nullptr;
     std::weak_ptr<PlayableCharacterBase> m_Player;
-    bool m_IsFreeCameraMode = false;
     AreaCameraSettings m_AreaCameraSettings{};
+#if defined(_DEBUG)
+    std::optional<Camera> m_SavedEditorCamera;
+    std::unique_ptr<CameraControllerBase> m_SavedEditorController;
     FreeCameraControllerSettings m_FreeCameraSettings{};
+#endif
 };

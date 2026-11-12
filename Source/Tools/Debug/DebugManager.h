@@ -35,7 +35,7 @@ public:
 
     bool Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context);
     bool ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
-    void BeginFrame();
+    void BeginFrame(bool isToolUiEnabled);
     void DrawContent(
         UINT width,
         UINT height,

@@ -269,6 +269,13 @@ void Game::Update(float realDeltaTime)
     SceneBase* scene = m_SceneManager->GetCurrentScene();
     const bool isGameplayActive = !scene || scene->IsGameplayActive();
     // ポーズメニューの更新前に、現在の画面が受け取る入力を選ぶ。
+#if defined(_DEBUG)
+    if (m_SceneEditor.IsEnabled() && !isGameplayActive)
+    {
+        m_CameraManager->SetEditorCameraEnabled(false);
+        m_SceneEditor.SetEnabled(false);
+    }
+#endif
     const bool isMenuInput = !isGameplayActive || (scene && scene->GetName() != SceneName::GAME) ||
         (m_PauseMenu && m_PauseMenu->IsOpen());
     m_InputActions->SetInputMode(isMenuInput ? InputActions::InputMode::Menu : InputActions::InputMode::Player);
@@ -309,21 +316,21 @@ void Game::Update(float realDeltaTime)
 
 #if defined(_DEBUG)
         // F1 のモード変更を、プレイヤーとカメラの更新前に反映する。
-        if (controlMode == ControlMode::Gameplay && m_InputActions->IsPressed(InputAction::ToggleCameraMode))
+        if (controlMode == ControlMode::Gameplay && m_InputActions->IsPressed(InputAction::ToggleEditorMode))
         {
-            const bool isFreeCameraEnabled = !m_IsDebugFreeCameraMode;
-            if (m_CameraManager->SetDebugFreeCameraEnabled(isFreeCameraEnabled))
+            const bool isEditorEnabled = !m_SceneEditor.IsEnabled();
+            if (m_CameraManager->SetEditorCameraEnabled(isEditorEnabled))
             {
-                m_IsDebugFreeCameraMode = isFreeCameraEnabled;
+                m_SceneEditor.SetEnabled(isEditorEnabled);
             }
             else
             {
-                OutputDebugStringA("Failed to switch the camera controller.\n");
+                OutputDebugStringA("Failed to switch editor mode.\n");
             }
         }
-        if (controlMode == ControlMode::Gameplay && m_IsDebugFreeCameraMode)
+        if (controlMode == ControlMode::Gameplay && m_SceneEditor.IsEnabled())
         {
-            controlMode = ControlMode::DebugFreeCamera;
+            controlMode = ControlMode::Editor;
             m_InputActions->SetInputMode(InputActions::InputMode::CameraOnly);
         }
 #endif
@@ -341,22 +348,28 @@ void Game::Update(float realDeltaTime)
             scene->Update(*this, realDeltaTime);
         }
 
-        if (!scene || scene->IsGameplayActive())
+#if defined(_DEBUG)
+        // 編集中の停止はメニューと分け、カメラと編集の反映だけ続ける。
+        if (!m_SceneEditor.IsEnabled() || m_SceneEditor.IsSimulationEnabled())
+#endif
         {
-            // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
-            m_CollisionSystem->BeginFrame();
-            m_ObjectManager->Update(realDeltaTime, realDeltaTime);
-            // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
-            m_BulletManager->Update(realDeltaTime);
-            m_CollisionSystem->Update();
-            m_ObjectManager->EndFrame();
-            m_BulletManager->EndFrame();
+            if (!scene || scene->IsGameplayActive())
+            {
+                // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
+                m_CollisionSystem->BeginFrame();
+                m_ObjectManager->Update(realDeltaTime, realDeltaTime);
+                // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
+                m_BulletManager->Update(realDeltaTime);
+                m_CollisionSystem->Update();
+                m_ObjectManager->EndFrame();
+                m_BulletManager->EndFrame();
+            }
+            else
+            {
+                scene->UpdatePresentation(*this, realDeltaTime);
+            }
+            m_ParticleManager->Update(realDeltaTime);
         }
-        else
-        {
-            scene->UpdatePresentation(*this, realDeltaTime);
-        }
-        m_ParticleManager->Update(realDeltaTime);
 
         // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
@@ -370,7 +383,7 @@ void Game::Update(float realDeltaTime)
 
 #if defined(_DEBUG)
     // 更新済みの状態で、このフレームの開発用 UI を準備する。
-    m_DebugManager->BeginFrame();
+    m_DebugManager->BeginFrame(!m_PauseMenu || !m_PauseMenu->IsOpen());
 
     m_UpdateMilliseconds = std::chrono::duration<float, std::milli>(
         std::chrono::steady_clock::now() - start).count();
@@ -490,7 +503,7 @@ HRESULT Game::Draw()
     }
 
 #if defined(_DEBUG)
-    if (!isLoading && (!scene || scene->IsGameplayActive()))
+    if (!isLoading && (!m_PauseMenu || !m_PauseMenu->IsOpen()) && (!scene || scene->IsGameplayActive()))
     {
         m_DebugManager->DrawContent(
             m_Renderer->GetWidth(),
@@ -498,6 +511,12 @@ HRESULT Game::Draw()
             m_Renderer->GetAdapterName(),
             m_SceneEditor);
         ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_DebugManager->IsVisible());
+        if (m_SceneEditor.IsEnabled())
+        {
+            m_SceneEditor.GetPlacementTool().UpdateAndDraw(m_SceneEditor, m_SceneDefinitionApplier,
+                camera, *m_InputActions, static_cast<float>(m_Renderer->GetWidth()),
+                static_cast<float>(m_Renderer->GetHeight()), m_DebugManager->IsVisible());
+        }
         if (scene && m_ObjectManager && m_CameraManager)
         {
             m_DebugManager->DrawGizmos(*m_ObjectManager, m_SceneEditor, m_SceneDefinitionApplier,
@@ -571,7 +590,7 @@ void Game::Shutdown()
 void Game::ClearWorld()
 {
 #if defined(_DEBUG)
-    m_IsDebugFreeCameraMode = false;
+    m_SceneEditor.SetEnabled(false);
 #endif
     if (m_PauseMenu)
     {
@@ -595,7 +614,16 @@ void Game::ClearWorld()
 
 bool Game::IsMouseLookActive() const
 {
-    if (IsPaused()) return false;
+    if (m_PauseMenu && m_PauseMenu->IsOpen())
+    {
+        return m_PauseMenu->IsPhotoMode() && m_InputActions->IsDown(InputAction::CameraLookDrag);
+    }
+#if defined(_DEBUG)
+    if (m_SceneEditor.IsEnabled())
+    {
+        return m_InputActions->IsDown(InputAction::CameraLookDrag);
+    }
+#endif
 
     const SceneBase* scene = m_SceneManager->GetCurrentScene();
 #if defined(_DEBUG)
@@ -605,7 +633,13 @@ bool Game::IsMouseLookActive() const
 }
 
 
-bool Game::IsPaused() const { return m_PauseMenu && m_PauseMenu->IsOpen(); }
+bool Game::IsPaused() const
+{
+#if defined(_DEBUG)
+    if (m_SceneEditor.IsEnabled() && !m_SceneEditor.IsSimulationEnabled()) return true;
+#endif
+    return m_PauseMenu && m_PauseMenu->IsOpen();
+}
 bool Game::ConsumeExitRequest()
 {
     const bool isRequested = m_IsExitRequested;
@@ -671,6 +705,13 @@ bool Game::UpdatePauseMenu()
     switch (command)
     {
     case PauseMenu::Command::BeginPhoto:
+#if defined(_DEBUG)
+        if (m_SceneEditor.IsEnabled())
+        {
+            m_PauseMenu->SetMessage("Resume, then press F1 to exit editor mode before using photo mode.");
+            break;
+        }
+#endif
         if (m_CameraManager->BeginPhotoMode(m_PauseMenu->GetDefinition().PhotoCamera))
         {
             m_PauseMenu->EnterPhotoMode();

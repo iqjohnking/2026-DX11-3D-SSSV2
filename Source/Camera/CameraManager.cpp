@@ -78,9 +78,13 @@ void CameraManager::Reset()
     m_Collision = nullptr;
     m_Camera = Camera{};
     ClearHitShake();
-    m_IsFreeCameraMode = false;
+
     m_AreaCameraSettings = AreaCameraSettings{};
+#if defined(_DEBUG)
+    m_SavedEditorCamera.reset();
+    m_SavedEditorController.reset();
     m_FreeCameraSettings = FreeCameraControllerSettings{};
+#endif
 }
 
 // プレイヤーを追従するゲームプレイ用カメラを設定する。
@@ -92,14 +96,14 @@ void CameraManager::ConfigureGameplay(
     m_Objects = &objects;
     m_Collision = &collision;
     m_Player = std::move(player);
-    m_IsFreeCameraMode = false;
+
     if (!SelectCameraController())
     {
         OutputDebugStringA("Failed to configure the camera controller.\n");
     }
 }
 
-// 調整値を引き継ぎ、自由カメラまたは第三者視点の制御に切り替える。
+// 現在の設定を引き継ぎ、ゲーム用コントローラーを作る。
 bool CameraManager::SelectCameraController()
 {
     if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
@@ -110,29 +114,12 @@ bool CameraManager::SelectCameraController()
             m_AreaCameraSettings.FieldOfViewDegrees = DirectX::XMConvertToDegrees(m_Camera.GetFieldOfView());
         }
     }
-    else if (FreeCameraController* free = dynamic_cast<FreeCameraController*>(m_CameraController.get()))
-    {
-        m_FreeCameraSettings = free->GetSettings();
-    }
+    if (!m_Objects || !m_Collision) return false;
 
-    std::unique_ptr<CameraControllerBase> controller;
-    if (m_IsFreeCameraMode)
-    {
-        std::unique_ptr<FreeCameraController> free = std::make_unique<FreeCameraController>();
-        if (!free->SetSettings(m_FreeCameraSettings)) return false;
+    std::unique_ptr<GameplayCameraController> controller = std::make_unique<GameplayCameraController>(*m_Objects, *m_Collision, m_Player);
+    if (!controller->ApplyAreaCameraSettings(m_AreaCameraSettings)) return false;
 
-        controller = std::move(free);
-    }
-    else
-    {
-        if (!m_Objects || !m_Collision) return false;
-
-        std::unique_ptr<GameplayCameraController> gameplay = std::make_unique<GameplayCameraController>(*m_Objects, *m_Collision, m_Player);
-        if (!gameplay->ApplyAreaCameraSettings(m_AreaCameraSettings)) return false;
-
-        gameplay->SetPlayerPreferences(m_PlayerPreferences);
-        controller = std::move(gameplay);
-    }
+    controller->SetPlayerPreferences(m_PlayerPreferences);
     controller->ResetFromCamera(m_Camera);
     m_CameraController = std::move(controller);
     return true;
@@ -147,22 +134,47 @@ bool CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
     {
         return false;
     }
+#if defined(_DEBUG)
+    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_SavedEditorController.get()))
+    {
+        if (!gameplay->ApplyAreaCameraSettings(settings)) return false;
+    }
+#endif
     m_AreaCameraSettings = settings;
     return true;
 }
 
 // 開発モードの切り替え要求を Game から受け取る。
 #if defined(_DEBUG)
-bool CameraManager::SetDebugFreeCameraEnabled(bool isEnabled)
+bool CameraManager::SetEditorCameraEnabled(bool isEnabled)
 {
-    if (!m_Objects || IsVictoryCameraActive()) return false;
-    if (m_IsFreeCameraMode == isEnabled) return true;
+    if (IsEditorCameraActive() == isEnabled) return true;
+    if (!m_Objects || IsVictoryCameraActive() || IsPhotoModeActive()) return false;
 
-    m_IsFreeCameraMode = isEnabled;
-    if (SelectCameraController()) return true;
+    if (isEnabled)
+    {
+        std::unique_ptr<FreeCameraController> controller = std::make_unique<FreeCameraController>();
+        if (!controller->SetSettings(m_FreeCameraSettings)) return false;
 
-    m_IsFreeCameraMode = !isEnabled;
-    return false;
+        controller->ResetFromCamera(m_Camera);
+        m_SavedEditorCamera = m_Camera;
+        m_SavedEditorController = std::move(m_CameraController);
+        m_CameraController = std::move(controller);
+        ClearHitShake();
+    }
+    else
+    {
+        if (const FreeCameraController* controller = dynamic_cast<const FreeCameraController*>(m_CameraController.get()))
+        {
+            m_FreeCameraSettings = controller->GetSettings();
+        }
+        // 編集中に変更したクリップ距離は残し、視点だけ元へ戻す。
+        m_SavedEditorCamera->SetPerspective(m_SavedEditorCamera->GetFieldOfView(), m_Camera.GetNearPlane(), m_Camera.GetFarPlane());
+        m_Camera = *m_SavedEditorCamera;
+        m_SavedEditorCamera.reset();
+        m_CameraController = std::move(m_SavedEditorController);
+    }
+    return true;
 }
 #endif
 
@@ -290,9 +302,18 @@ void CameraManager::SetPlayerPreferences(const PlayerPreferencesData& preference
     {
         gameplay->SetPlayerPreferences(preferences);
     }
+#if defined(_DEBUG)
+    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_SavedEditorController.get()))
+    {
+        gameplay->SetPlayerPreferences(preferences);
+    }
+#endif
 }
 bool CameraManager::BeginPhotoMode(const FreeCameraControllerSettings& settings)
 {
+#if defined(_DEBUG)
+    if (IsEditorCameraActive()) return false;
+#endif
     if (m_SavedPhotoCamera) return true;
 
     if (!m_PhotoController.SetSettings(settings)) return false;
@@ -319,12 +340,15 @@ void CameraManager::EndPhotoMode()
 
 bool CameraManager::BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings)
 {
+#if defined(_DEBUG)
+    if (IsEditorCameraActive()) SetEditorCameraEnabled(false);
+#endif
     std::unique_ptr<VictoryCameraController> controller = std::make_unique<VictoryCameraController>();
     if (!controller->Initialize(m_Camera, playerWorld, settings)) return false;
 
     EndPhotoMode();
     m_CameraController = std::move(controller);
-    m_IsFreeCameraMode = false;
+
     ClearHitShake();
     return true;
 }
@@ -338,4 +362,12 @@ bool CameraManager::IsVictoryFinished() const
 {
     const VictoryCameraController* controller = dynamic_cast<const VictoryCameraController*>(m_CameraController.get());
     return controller && controller->IsFinished();
+}
+
+bool CameraManager::IsGameplayCameraActive() const
+{
+#if defined(_DEBUG)
+    if (IsEditorCameraActive()) return false;
+#endif
+    return m_Objects && !IsVictoryCameraActive() && !IsPhotoModeActive();
 }

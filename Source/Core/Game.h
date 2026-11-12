@@ -77,7 +77,7 @@ private:
     {
         Gameplay, PauseMenu, Photo, Presentation,
 #if defined(_DEBUG)
-        DebugFreeCamera,
+        Editor,
 #endif
     };
     void ClearWorld();
@@ -116,7 +116,6 @@ private:
     SceneEditor m_SceneEditor;
     std::string m_GameplayCameraSettingsMessage;
     bool m_IsGameplayCameraReloadRequested = false;
-    bool m_IsDebugFreeCameraMode = false;
 #endif
     ShadowMapPass m_ShadowMapPass;
     PostProcessPipeline m_PostProcess;

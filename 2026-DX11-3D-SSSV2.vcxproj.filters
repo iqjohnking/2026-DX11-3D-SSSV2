@@ -1556,6 +1556,7 @@
     <ClInclude Include="Source\Tools\Editor\Scene\SceneDefinitionWriter.h"><Filter>Source\Tools\Editor\Scene</Filter></ClInclude>
     <ClCompile Include="Source\Tools\Editor\Scene\SceneDefinitionWriter.cpp"><Filter>Source\Tools\Editor\Scene</Filter></ClCompile>
     <ClInclude Include="Source\Tools\Editor\Scene\SceneEditor.h"><Filter>Source\Tools\Editor\Scene</Filter></ClInclude>
+    <ClInclude Include="Source\Tools\Editor\Scene\ScenePlacementTool.h"><Filter>Source\Tools\Editor\Scene</Filter></ClInclude>
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.h">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>
@@ -1563,6 +1564,7 @@
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>
     <ClCompile Include="Source\Tools\Editor\Scene\SceneEditor.cpp"><Filter>Source\Tools\Editor\Scene</Filter></ClCompile>
+    <ClCompile Include="Source\Tools\Editor\Scene\ScenePlacementTool.cpp"><Filter>Source\Tools\Editor\Scene</Filter></ClCompile>
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.cpp">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClCompile>
