@@ -59,7 +59,14 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 {
     const std::string& name = event.Name;
     m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, name});
-    if (name == "HitboxOff")
+    if (name == "JustEvadeAreaHit")
+    {
+        if (m_ActionState == ActionState::JustEvadeAttack)
+        {
+            HitJustEvadeArea();
+        }
+    }
+    else if (name == "HitboxOff")
     {
         m_Character.m_Sword.EndAttackHitboxWindow();
     }

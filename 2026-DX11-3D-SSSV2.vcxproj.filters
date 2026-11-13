@@ -953,9 +953,15 @@
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.h">
+      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClInclude>
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.cpp">
+      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
@@ -1418,6 +1424,12 @@
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Dash.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvade.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvadeAttack.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_RunTurn.cpp">

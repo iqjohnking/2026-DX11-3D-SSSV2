@@ -457,7 +457,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Animation\SkirtCloth.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDrone.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp" />
@@ -713,6 +715,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_PodHold.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AnimationEvents.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Dash.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvade.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvadeAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_RunTurn.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Locomotion.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackCommon.cpp" />

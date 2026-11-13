@@ -1,6 +1,26 @@
 {
     "formatVersion": 1,
     "sounds": {
+        "JustEvade": {
+            "files": [
+                "assets/sound/just_evade.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "JustEvadeAttack": {
+            "files": [
+                "assets/sound/sword_just_evade_atk.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "Bgm": {
             "files": [
                 "assets/sound/y2mate-BGMPianoHouseLoop59_1.wav"

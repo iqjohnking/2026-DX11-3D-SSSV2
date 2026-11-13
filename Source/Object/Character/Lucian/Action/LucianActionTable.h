@@ -49,6 +49,8 @@ namespace LucianActionTable
         {"SpinAttack", &LucianActionSettingsSet::SpinAttack, true},
         {"PodHold", &LucianActionSettingsSet::PodHold, true},
         {"Dead", &LucianActionSettingsSet::Dead, true},
+        {"JustEvade", &LucianActionSettingsSet::JustEvade, true},
+        {"JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true},
     };
 
     // ===== Action状態（LucianActionState と同じ順で、全ての値を一行ずつ） =====
@@ -91,6 +93,9 @@ namespace LucianActionTable
         {LucianActionState::PodHold,        "PodHold",        &LucianActionSettingsSet::PodHold,        true,  true,  false, true},
         {LucianActionState::SelfDestruct,   "SelfDestruct",   nullptr,                                  false, false, false, false},
         {LucianActionState::Dead,           "Dead",           &LucianActionSettingsSet::Dead,                                  false, false, false, false},
+        {LucianActionState::JustEvade, "JustEvade", &LucianActionSettingsSet::JustEvade, true, false, false, true},
+        {LucianActionState::JustEvadeAttack, "JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true, true, true, true},
+        {LucianActionState::Run, "Run", &LucianActionSettingsSet::Run, false, false, false, true},
     };
 
     // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
@@ -125,6 +130,8 @@ namespace LucianActionTable
         {LucianAnimationState::AirAttack, "AirAttack", &LucianAnimationDefinitionSet::AirAttack},
         {LucianAnimationState::AirFloat, "AirFloat", &LucianAnimationDefinitionSet::AirFloat},
         {LucianAnimationState::Dying, "Dying", &LucianAnimationDefinitionSet::Dying},
+        {LucianAnimationState::JustEvade, "JustEvade", &LucianAnimationDefinitionSet::JustEvade},
+        {LucianAnimationState::JustEvadeAttack, "JustEvadeAttack", &LucianAnimationDefinitionSet::JustEvadeAttack},
     };
 
     // ===== 表の整合性（ビルド時に確認する） =====

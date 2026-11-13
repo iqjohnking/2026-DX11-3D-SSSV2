@@ -20,6 +20,7 @@
 #include "Graphics/Particles/ParticleEffectPresets.h"
 
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
+#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #if defined(_DEBUG)
 #include "File/JsonFile.h"
 
@@ -150,6 +151,7 @@ namespace
         {"jumpPressed", LucianTransitionInput::JumpPressed},
         {"jumpHeld", LucianTransitionInput::JumpHeld},
         {"dashPressed", LucianTransitionInput::DashPressed},
+        {"justEvadeSucceeded", LucianTransitionInput::JustEvadeSucceeded},
         {"move", LucianTransitionInput::Move},
     };
 
@@ -170,7 +172,7 @@ namespace
             const Json& entry = entries[i];
             const std::string entryContext = listContext + "[" + std::to_string(i) + "]";
             JsonData::CheckKeys(entry, {"input", "target", "phase", "startPhaseRatio", "endPhaseRatio", "startActionRatio",
-                "endActionRatio", "grounded", "hasDirection", "bufferSeconds", "holdSeconds"}, false, entryContext);
+                "endActionRatio", "isEndExclusive", "grounded", "hasDirection", "bufferSeconds", "holdSeconds"}, false, entryContext);
             for (const char* required : {"input", "target"})
                 if (!entry.contains(required))
                 {
@@ -220,6 +222,7 @@ namespace
             }
             JsonData::Read(entry, startKey, rule.Window.StartRatio, entryContext);
             JsonData::Read(entry, endKey, rule.Window.EndRatio, entryContext);
+            JsonData::Read(entry, "isEndExclusive", rule.Window.IsEndExclusive, entryContext);
             if (entry.contains("grounded"))
             {
                 bool isGrounded = false;
@@ -370,7 +373,7 @@ namespace
                 }
                 JsonData::ReadEnum(phaseJson, "end", phase.End, {{"Animation", LucianPhaseEnd::Animation}, {"Time", LucianPhaseEnd::Time},
                     {"Input", LucianPhaseEnd::Input}, {"Grounded", LucianPhaseEnd::Grounded}, {"TimeAndHold", LucianPhaseEnd::TimeAndStop},
-                    {"Hold", LucianPhaseEnd::Hold}}, phaseContext);
+                    {"Hold", LucianPhaseEnd::Hold}, {"SlowMotion", LucianPhaseEnd::SlowMotion}}, phaseContext);
                 phaseJson.erase("name"); phaseJson.erase("animation"); phaseJson.erase("end");
                 ReadPhaseValues(phaseJson, phase, false, phaseContext);
                 if (!phase.IsValid())
@@ -424,6 +427,47 @@ namespace
         return settings;
     }
 
+    LucianSwordSlashSettings DecodeSwordSlashes(const Json& slashes, const std::string& slashesContext)
+    {
+        JsonData::CheckKeys(slashes, {"count", "minRadius", "maxRadius", "minHeight", "maxHeight", "minSeconds", "maxSeconds", "arcDegrees", "patterns"}, true, slashesContext);
+        LucianSwordSlashSettings slashSettings;
+        JsonData::Read(slashes, "count", slashSettings.Count, slashesContext);
+        JsonData::ReadPositive(slashes, "minRadius", slashSettings.MinRadius, slashesContext);
+        JsonData::ReadPositive(slashes, "maxRadius", slashSettings.MaxRadius, slashesContext);
+        JsonData::Read(slashes, "minHeight", slashSettings.MinHeight, slashesContext);
+        JsonData::Read(slashes, "maxHeight", slashSettings.MaxHeight, slashesContext);
+        JsonData::ReadPositive(slashes, "minSeconds", slashSettings.MinSeconds, slashesContext);
+        JsonData::ReadPositive(slashes, "maxSeconds", slashSettings.MaxSeconds, slashesContext);
+        JsonData::Read(slashes, "arcDegrees", slashSettings.ArcDegrees, slashesContext);
+        // 軌跡の 0 番は本体の剣が使うので、分身は残りの本数まで。
+        const int maxSlashCount = static_cast<int>(LucianSwordTrail::kMaxSegments) - 1;
+        if (slashSettings.Count < 1 || slashSettings.Count > maxSlashCount)
+        {
+            JsonData::Fail(slashesContext + ".count", "must be 1 to " + std::to_string(maxSlashCount) + ".");
+        }
+        if (slashSettings.MaxRadius < slashSettings.MinRadius || slashSettings.MaxHeight < slashSettings.MinHeight ||
+            slashSettings.MaxSeconds < slashSettings.MinSeconds)
+        {
+            JsonData::Fail(slashesContext, "maxRadius, maxHeight and maxSeconds must be at least their minimums.");
+        }
+        const Json& patterns = slashes.at("patterns");
+        if (!patterns.is_array() || patterns.empty())
+        {
+            JsonData::Fail(slashesContext + ".patterns", "must be a nonempty array.");
+        }
+        for (std::size_t index = 0; index < patterns.size(); ++index)
+        {
+            const std::string patternContext = slashesContext + ".patterns[" + std::to_string(index) + "]";
+            const Json& pattern = patterns[index];
+            JsonData::CheckKeys(pattern, {"startRotationDegrees", "endRotationDegrees"}, true, patternContext);
+            LucianSwordSlashDefinition definition;
+            JsonData::Read(pattern, "startRotationDegrees", definition.StartRotationDegrees, patternContext);
+            JsonData::Read(pattern, "endRotationDegrees", definition.EndRotationDegrees, patternContext);
+            slashSettings.Patterns.push_back(definition);
+        }
+        return slashSettings;
+    }
+
     void ReadAnimationDefinition(const Json& object, LucianAnimationDefinition& animationDefinition, bool isAllRequired, const std::string& context)
     {
         JsonData::CheckKeys(object, {"animationFile", "loop", "footIKEnabled", "footIKSearchDown",
@@ -445,7 +489,7 @@ namespace
         // 9 で死亡演出を追加した。
         JsonData::RequireFormatVersion(document, 9, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade", "death"}, true, context);
+            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade", "justEvadeAttack", "swordSlashes", "death"}, true, context);
         LucianCharacterData data;
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
@@ -635,9 +679,11 @@ namespace
 
         const std::string justContext = context + ".justEvade";
         const Json& just = JsonData::Object(document, "justEvade", context);
-        JsonData::CheckKeys(just, {"radiusScale", "messageSeconds"}, true, justContext);
+        JsonData::CheckKeys(just, {"radiusScale", "messageSeconds", "slowTimeScale", "slowSeconds"}, true, justContext);
         JsonData::Read(just, "radiusScale", data.JustEvade.RadiusScale, justContext);
         JsonData::Read(just, "messageSeconds", data.JustEvade.MessageSeconds, justContext);
+        JsonData::Read(just, "slowTimeScale", data.JustEvade.SlowTimeScale, justContext);
+        JsonData::Read(just, "slowSeconds", data.JustEvade.SlowSeconds, justContext);
         if (data.JustEvade.RadiusScale <= 0.0f)
         {
             JsonData::Fail(justContext + ".radiusScale", "must be positive.");
@@ -646,6 +692,24 @@ namespace
         {
             JsonData::Fail(justContext + ".messageSeconds", "must not be negative.");
         }
+
+        if (data.JustEvade.SlowTimeScale <= 0.0f || data.JustEvade.SlowTimeScale > 1.0f)
+        {
+            JsonData::Fail(justContext + ".slowTimeScale", "must be greater than 0 and at most 1.");
+        }
+        if (data.JustEvade.SlowSeconds < 0.0f)
+        {
+            JsonData::Fail(justContext + ".slowSeconds", "must not be negative.");
+        }
+
+        const std::string counterContext = context + ".justEvadeAttack";
+        const Json& counter = JsonData::Object(document, "justEvadeAttack", context);
+        JsonData::CheckKeys(counter, {"radius", "verticalRange", "riseHeight"}, true, counterContext);
+        JsonData::ReadPositive(counter, "radius", data.JustEvadeAttack.Radius, counterContext);
+        JsonData::ReadPositive(counter, "verticalRange", data.JustEvadeAttack.VerticalRange, counterContext);
+        JsonData::ReadPositive(counter, "riseHeight", data.JustEvadeAttack.RiseHeight, counterContext);
+
+        data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
 
         const std::string lockContext = context + ".lockOn";
         const Json& lockOn = JsonData::Object(document, "lockOn", context);
@@ -709,6 +773,15 @@ namespace
         }
         if (deathEffect.IsLooping) JsonData::Fail(deathContext + ".effect", "must be a burst effect.");
         data.ActionSettings = ReadActionSettingsSet(document, context);
+        // 反撃は swordSlashes を自分の長さの中で使う。それより長い斬撃は途中で切れる。
+        if (data.SwordSlashes.MaxSeconds > data.ActionSettings.JustEvadeAttack.Phases.front().DurationSeconds)
+        {
+            JsonData::Fail(context + ".swordSlashes.maxSeconds", "must not exceed actions.JustEvadeAttack.phases[0].durationSeconds.");
+        }
+        if (data.ActionSettings.JustEvadeAttack.Attack.Strength != HitStrength::Light)
+        {
+            JsonData::Fail(context + ".actions.JustEvadeAttack.attack.strength", "must be Light for the lift attack.");
+        }
         return data;
     }
 }
@@ -778,7 +851,7 @@ namespace
 {
     using OrderedJson = nlohmann::ordered_json;
     constexpr const char* kPhaseNames[] = {"Main", "Recovery", "Rise", "Hover", "Fall", "Landing", "Charge"};
-    constexpr const char* kEndNames[] = {"Animation", "Time", "Grounded", "Input", "TimeAndHold", "Hold"};
+    constexpr const char* kEndNames[] = {"Animation", "Time", "Grounded", "Input", "TimeAndHold", "Hold", "SlowMotion"};
 
     OrderedJson WriteAttack(const AttackSettings& value)
     {
@@ -838,6 +911,10 @@ namespace
                 }
                 entry[rule.Window.Phase ? "startPhaseRatio" : "startActionRatio"] = JsonData::Number(rule.Window.StartRatio);
                 entry[rule.Window.Phase ? "endPhaseRatio" : "endActionRatio"] = JsonData::Number(rule.Window.EndRatio);
+            }
+            if (rule.Window.IsEndExclusive)
+            {
+                entry["isEndExclusive"] = true;
             }
             if (rule.IsGrounded)
             {
@@ -1029,6 +1106,8 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         OrderedJson& just = document["justEvade"];
         just["radiusScale"] = JsonData::Number(data.JustEvade.RadiusScale);
         just["messageSeconds"] = JsonData::Number(data.JustEvade.MessageSeconds);
+        just["slowTimeScale"] = JsonData::Number(data.JustEvade.SlowTimeScale);
+        just["slowSeconds"] = JsonData::Number(data.JustEvade.SlowSeconds);
         OrderedJson& lock = document["lockOn"];
         lock["acquireDistance"] = JsonData::Number(data.LockOn.AcquireDistance);
         lock["releaseDistance"] = JsonData::Number(data.LockOn.ReleaseDistance);

@@ -9,6 +9,36 @@
     },
     "transitions": [
         {
+            "from": "JustEvade",
+            "to": "JustEvadeAttack",
+            "startMode": "Immediate",
+            "exitClipRatio": 0.0,
+            "blendSeconds": 0.1,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "startMode": "Immediate",
+            "exitClipRatio": 0.0,
+            "blendSeconds": 0.0,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "from": "DashForward",
+            "to": "JustEvade",
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "startMode": "Immediate",
+            "exitClipRatio": 0.0,
+            "blendSeconds": 0.0,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "from": "DashBackward",
+            "to": "JustEvade",
+            "targetStartClipRatio": 0.0
+        },
+        {
             "from": "AttackARecovery",
             "to": "CombatIdle",
             "startMode": "EarlyExitTime",

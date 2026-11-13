@@ -105,7 +105,6 @@ bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::s
     m_ScratchVertices.clear();
     m_ScratchVertices.reserve(capacity);
     m_Segments.clear();
-    m_IsSegmentOpen = false;
     return true;
 }
 
@@ -115,7 +114,7 @@ float LucianSwordTrail::GetBladeStartRatio(HitStrength strength) const
     return (style) ? style->BladeStartRatio : 0.0f;
 }
 
-void LucianSwordTrail::StartSegment(std::size_t styleIndex)
+void LucianSwordTrail::StartSegment(std::size_t styleIndex, std::uint64_t streamId)
 {
     if (m_Segments.size() >= kMaxSegments)
     {
@@ -123,33 +122,53 @@ void LucianSwordTrail::StartSegment(std::size_t styleIndex)
     }
     Segment segment;
     segment.StyleIndex = styleIndex;
+    segment.StreamId = streamId;
     m_Segments.push_back(std::move(segment));
 }
 
-void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, const Vector3& tip)
+void LucianSwordTrail::EndSegment(std::uint64_t streamId)
+{
+    for (Segment& segment : m_Segments)
+    {
+        if (segment.StreamId == streamId)
+        {
+            segment.IsOpen = false;
+        }
+    }
+}
+
+void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, const Vector3& tip, std::uint64_t streamId)
 {
     const LucianSwordTrailSettings* style = m_Styles.Find(strength);
     if (!style) return;
 
     const std::size_t styleIndex = ToStyleIndex(strength);
-    bool isNewSegment = !m_IsSegmentOpen || m_Segments.empty() || m_Segments.back().StyleIndex != styleIndex;
-    if (!isNewSegment)
+    std::size_t selected = m_Segments.size();
+    for (std::size_t index = m_Segments.size(); index > 0; --index)
     {
-        const std::vector<Sample>& samples = m_Segments.back().Samples;
-        isNewSegment = samples.empty() || Vector3::Distance(samples.back().Tip, tip) > style->BreakDistance;
+        const Segment& segment = m_Segments[index - 1];
+        if (segment.StreamId == streamId)
+        {
+            if (segment.IsOpen && segment.StyleIndex == styleIndex && !segment.Samples.empty() &&
+                Vector3::Distance(segment.Samples.back().Tip, tip) <= style->BreakDistance)
+            {
+                selected = index - 1;
+            }
+            break;
+        }
     }
-    if (isNewSegment)
+    if (selected == m_Segments.size())
     {
-        StartSegment(styleIndex);
+        StartSegment(styleIndex, streamId);
+        selected = m_Segments.size() - 1;
     }
-    std::vector<Sample>& samples = m_Segments.back().Samples;
+    std::vector<Sample>& samples = m_Segments[selected].Samples;
     samples.push_back({root, tip, 0.0f});
     const std::size_t maxPoints = static_cast<std::size_t>(style->MaxPoints);
     if (samples.size() > maxPoints)
     {
         samples.erase(samples.begin(), samples.begin() + static_cast<std::ptrdiff_t>(samples.size() - maxPoints));
     }
-    m_IsSegmentOpen = true;
     // 描画順の判定に使う位置は、最新の切っ先。
     GetTransform().SetPosition(tip);
 }
@@ -164,11 +183,6 @@ void LucianSwordTrail::Update(float deltaTime)
         const float lifetime = m_Styles.Styles[segment.StyleIndex].LifetimeSeconds;
         for (Sample& sample : segment.Samples) sample.AgeSeconds += deltaTime;
         std::erase_if(segment.Samples, [lifetime](const Sample& sample) { return sample.AgeSeconds >= lifetime; });
-    }
-    // 開いている一本の点が尽きたら、次の AddSample は新しい一本から始める。
-    if (!m_Segments.empty() && m_Segments.back().Samples.empty())
-    {
-        m_IsSegmentOpen = false;
     }
     std::erase_if(m_Segments, [](const Segment& segment) { return segment.Samples.empty(); });
 }

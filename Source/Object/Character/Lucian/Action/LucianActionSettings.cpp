@@ -42,11 +42,12 @@ float LucianActionPhaseSettings::GetDurationSeconds(float fullClipSeconds) const
 bool LucianActionPhaseSettings::IsValid() const
 {
     const bool isValid = Phase >= LucianPhase::Main && Phase <= LucianPhase::Charge &&
-        End >= LucianPhaseEnd::Animation && End <= LucianPhaseEnd::Hold &&
+        End >= LucianPhaseEnd::Animation && End <= LucianPhaseEnd::SlowMotion &&
         Animation < LucianAnimationState::Count && MathUtil::IsNonNegative(DurationSeconds) &&
         MathUtil::IsNonNegative(MoveCancelTailSeconds) && (DurationSeconds == 0.0f || MoveCancelTailSeconds <= DurationSeconds) &&
         MathUtil::IsNonNegative(ForwardDistance) && MathUtil::IsNonNegative(RiseHeight) && MathUtil::IsNonNegative(FallSpeed) &&
-        MathUtil::IsNonNegative(SpinTurns) && (SpinTurns == 0.0f || DurationSeconds > 0.0f) &&
+        std::isfinite(SpinTurns) && (SpinTurns >= 0.0f || End == LucianPhaseEnd::SlowMotion) &&
+        (SpinTurns == 0.0f || DurationSeconds > 0.0f || End == LucianPhaseEnd::SlowMotion) &&
         (RiseHeight == 0.0f || DurationSeconds > 0.0f) &&
         MathUtil::IsNonNegative(MoveStartClipRatio) && std::isfinite(MoveEndClipRatio) &&
         MoveStartClipRatio < MoveEndClipRatio && MoveEndClipRatio <= 1.0f && Playback.IsValid();
@@ -66,7 +67,7 @@ bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSet
     if ((TimeBasis == LucianEventTime::ActionRatio) == Phase.has_value()) return false;
 
     const bool isEffect = Name.starts_with("Effect:") && Name.size() > 7;
-    if (Name != "HitboxOn" && Name != "HitboxOff" && !isEffect && !(Name.starts_with("Sound:") && Name.size() > 6)) return false;
+    if (Name != "HitboxOn" && Name != "HitboxOff" && Name != "JustEvadeAreaHit" && !isEffect && !(Name.starts_with("Sound:") && Name.size() > 6)) return false;
 
     if (!std::isfinite(Offset.x) || !std::isfinite(Offset.y) || !std::isfinite(Offset.z)) return false;
 
@@ -80,7 +81,8 @@ bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSet
             continue;
         }
         isFound = true;
-        const bool isTimed = phase.End == LucianPhaseEnd::Animation || (phase.End == LucianPhaseEnd::Time && phase.DurationSeconds > 0.0f);
+        // Time で長さ 0 のPhaseは、比率の基準になる長さがない。
+        const bool isTimed = phase.IsTimed() && !(phase.End == LucianPhaseEnd::Time && phase.DurationSeconds <= 0.0f);
         if ((TimeBasis == LucianEventTime::ActionRatio || TimeBasis == LucianEventTime::PhaseRatio) && !isTimed) return false;
 
         if (TimeBasis == LucianEventTime::ClipRatio && (Time < phase.Playback.StartClipRatio || Time > phase.Playback.StopClipRatio)) return false;
@@ -102,7 +104,7 @@ bool LucianActionWindowSettings::IsValid(const std::vector<LucianActionPhaseSett
             continue;
         }
         isFound = true;
-        if (phase.End != LucianPhaseEnd::Animation && phase.End != LucianPhaseEnd::Time)
+        if (!phase.IsTimed())
         {
             // 終了時刻が未定のPhaseは、Phase全体の許可だけを指定できる。
             if (!Phase || StartRatio != 0.0f || EndRatio != 1.0f) return false;
@@ -211,7 +213,7 @@ bool LucianActionSettingsSet::IsValid() const
         else if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Main})) return false;
 
         for (const LucianActionPhaseSettings& phase : actionSettings.Phases)
-            if (!phase.IsValid()) return false;
+            if (!phase.IsValid() || (phase.End == LucianPhaseEnd::SlowMotion && &actionSettings != &JustEvade)) return false;
         for (const LucianActionEventDefinition& event : actionSettings.Events)
             if (!event.IsValid(actionSettings.Phases)) return false;
         // 規則は排他Actionだけが持つ。通常状態のActionは FreeTransitions を使う。
@@ -264,6 +266,12 @@ bool LucianActionSettingsSet::IsValid() const
         if (phase.Animation != LucianAnimationState::AirHeavyAttack) return false;
     for (const LucianTransitionRule& rule : FreeTransitions)
         if (!rule.IsValid(nullptr)) return false;
+    // 待機は素材の長さでは終えず、反撃は別素材を先頭から再生する。
+    if (JustEvade.Phases[0].Animation != LucianAnimationState::JustEvade ||
+        JustEvade.Phases[0].End != End::SlowMotion || JustEvade.Phases[0].DurationSeconds != 0.0f ||
+        JustEvadeAttack.Phases[0].Animation != LucianAnimationState::JustEvadeAttack ||
+        JustEvadeAttack.Phases[0].End != End::Time || JustEvadeAttack.Phases[0].DurationSeconds <= 0.0f) return false;
+
     return DoubleJump.JumpVelocity > 0.0f && AirHeavyAttack.Phases[2].FallSpeed > 0.0f;
 }
 

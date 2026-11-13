@@ -9,6 +9,7 @@
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
+#include "Object/Character/Lucian/Equipment/LucianSwordSlashes.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationController.h"
 #include "Graphics/Animation/SkinningPalette.h"
@@ -53,6 +54,8 @@ public:
     ActionState GetActionState() const { return m_ActionController.GetActionState(); }
     void GetActionHints(std::vector<ActionHint>& outHints) const override;
     bool IsJustEvadeMessageVisible() const override { return m_JustEvadeMessageRemainingSeconds > 0.0f; }
+    float GetGameTimeScale() const override
+    { return m_ActionController.IsSlowMotionActive() ? m_JustEvadeSettings.SlowTimeScale : 1.0f; }
     // 素材のある行動を開始し、条件を満たさない要求では状態を変更しない。
     ActionResult TryStartAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
     ActionResult TryInteract();
@@ -157,13 +160,14 @@ private:
     void BindFaceSDF(const DirectX::SimpleMath::Matrix& modelWorld);
     CameraInteractionState m_CameraInteraction;
     ModelAppearance m_Appearance;
-    // 集合の所有権は持たない。発射した弾の登録先としてだけ利用する。
+    // 世界は所有しない。弾の登録と攻撃対象の再検索に使う。
     ObjectManager& m_Objects;
     CollisionSystem& m_Collision;
     ColliderId m_BodyColliderId = 0;
     ColliderId m_HurtColliderId = 0;
     ColliderId m_JustEvadeColliderId = 0;
     LucianJustEvadeSettings m_JustEvadeSettings{};
+    LucianJustEvadeAttackSettings m_JustEvadeAttackSettings{};
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
     ColliderId m_SwordColliderId = 0;
@@ -218,6 +222,8 @@ private:
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     LucianSword m_Sword;
+    // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。
+    LucianSwordSlashes m_SwordSlashes;
     // Actionイベントが使う粒子エフェクトの発射元。エフェクト名ごとに、一つのActionで同時に使う数だけ Initialize で作る。
     using EventEffectEmitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
     static bool BuildEventEffectEmitters(const LucianActionSettingsSet& actionSettingsSet, EventEffectEmitters& outEmitters, std::string& error);

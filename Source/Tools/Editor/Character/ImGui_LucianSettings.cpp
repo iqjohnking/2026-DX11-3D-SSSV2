@@ -21,7 +21,7 @@
 namespace
 {
     constexpr const char* kPhaseNames[] = {"Main", "Recovery", "Rise", "Hover", "Fall", "Landing", "Charge"};
-    constexpr const char* kEndNames[] = {"Animation", "Time", "Grounded", "Input", "TimeAndHold", "Hold"};
+    constexpr const char* kEndNames[] = {"Animation", "Time", "Grounded", "Input", "TimeAndHold", "Hold", "SlowMotion"};
     using LucianActionTable::kActionSettings;
     using LucianActionTable::kAnimations;
 
@@ -203,7 +203,7 @@ namespace
         usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack});
         usage.IsAirHeavy = &actionSettings == &actionSettingsSet.AirHeavyAttack;
         usage.IsDeath = &actionSettings == &actionSettingsSet.Dead;
-        usage.IsSpin = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.SpinAttack});
+        usage.IsSpin = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.SpinAttack, &actionSettingsSet.JustEvade});
         usage.IsChargeUsed = std::any_of(actionSettings.Phases.begin(), actionSettings.Phases.end(),
             [](const LucianActionPhaseSettings& phase) { return phase.End == LucianPhaseEnd::Hold; });
         return usage;
@@ -225,7 +225,14 @@ namespace
                 isChanged |= Number("Playback speed", phase.Playback.PlaybackSpeed);
                 isChanged |= ImGui::SliderFloat("Start clip ratio", &phase.Playback.StartClipRatio, 0.0f, 1.0f, "%.4f");
                 isChanged |= ImGui::SliderFloat("Hold clip ratio", &phase.Playback.StopClipRatio, 0.0f, 1.0f, "%.4f");
-                isChanged |= Number("Duration seconds (0 = full clip)", phase.DurationSeconds);
+                if (phase.End == LucianPhaseEnd::SlowMotion)
+                {
+                    ImGui::TextDisabled("Duration: Just Evade slow seconds (real time)");
+                }
+                else
+                {
+                    isChanged |= Number("Duration seconds (0 = full clip)", phase.DurationSeconds);
+                }
                 // 移動の解除は収刀段階だけが読む。
                 isChanged |= NumberIf(phase.Phase == LucianPhase::Recovery, "Move cancel tail seconds", phase.MoveCancelTailSeconds);
                 isChanged |= ImGui::Checkbox("Allow ledge fall", &phase.IsLedgeFallAllowed);
@@ -245,8 +252,8 @@ namespace
     }
 
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
-    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Invalid };
-    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect"};
+    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, JustEvadeAreaHit, Invalid };
+    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect", "Just evade area hit"};
     constexpr const char* kSoundPrefix = "Sound:";
     constexpr const char* kEffectPrefix = "Effect:";
     constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
@@ -296,6 +303,8 @@ namespace
 
     EventKind GetEventKind(const std::string& name)
     {
+        if (name == "JustEvadeAreaHit") return EventKind::JustEvadeAreaHit;
+
         if (name == "HitboxOn") return EventKind::HitboxOn;
 
         if (name == "HitboxOff") return EventKind::HitboxOff;
@@ -311,6 +320,7 @@ namespace
     {
         switch (kind)
         {
+        case EventKind::JustEvadeAreaHit: return "JustEvadeAreaHit";
         case EventKind::HitboxOn: return "HitboxOn";
         case EventKind::HitboxOff: return "HitboxOff";
         case EventKind::Sound: return kSoundPrefix + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
@@ -489,7 +499,7 @@ namespace
 
     // 接続規則の入力名。LucianTransitionInput と同じ順。
     constexpr const char* kTransitionInputNames[] =
-        {"Attack pressed", "Attack held", "Heavy attack pressed", "Jump pressed", "Jump held", "Dash pressed", "Move"};
+        {"Attack pressed", "Attack held", "Heavy attack pressed", "Jump pressed", "Jump held", "Dash pressed", "Just evade succeeded", "Move"};
     static_assert(std::size(kTransitionInputNames) == static_cast<std::size_t>(LucianTransitionInput::Move) + 1);
 
     // 未指定（問わない）・true・false の三択。
@@ -534,6 +544,7 @@ namespace
             if (actionSettings)
             {
                 isChanged |= SelectPhase("Timeline", rule.Window.Phase, *actionSettings);
+                isChanged |= ImGui::Checkbox("Exclude end ratio", &rule.Window.IsEndExclusive);
                 isChanged |= ImGui::SliderFloat(rule.Window.Phase ? "Start phase ratio" : "Start action ratio", &rule.Window.StartRatio, 0.0f, 1.0f, "%.4f");
                 isChanged |= ImGui::SliderFloat(rule.Window.Phase ? "End phase ratio" : "End action ratio", &rule.Window.EndRatio, 0.0f, 1.0f, "%.4f");
             }
@@ -572,7 +583,7 @@ namespace
             added.Target = LucianActionState::AttackA;
             // 不定長の段階を持つ動作では動作全体の範囲が使えないため、最初の段階の全体を範囲にする。
             const bool isAnyPhaseIndefinite = actionSettings && std::any_of(actionSettings->Phases.begin(), actionSettings->Phases.end(),
-                [](const LucianActionPhaseSettings& phase) { return phase.End != LucianPhaseEnd::Animation && phase.End != LucianPhaseEnd::Time; });
+                [](const LucianActionPhaseSettings& phase) { return !phase.IsTimed(); });
             if (isAnyPhaseIndefinite)
             {
                 added.Window.Phase = actionSettings->Phases.front().Phase;

@@ -8,6 +8,7 @@
 #include "Graphics/Animation/FootIK.h"
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
+#include "Object/Character/Lucian/Equipment/LucianSwordSlashes.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 
 // スカートの布、骨のばね、脚の衝突。半径はモデル空間、余白は肌から離す距離。
@@ -29,6 +30,15 @@ struct LucianJustEvadeSettings
 {
     float RadiusScale = 1.0f;
     float MessageSeconds = 0.0f;
+    float SlowTimeScale = 1.0f;
+    float SlowSeconds = 0.0f;
+};
+
+struct LucianJustEvadeAttackSettings
+{
+    float Radius = 0.0f;
+    float VerticalRange = 0.0f;
+    float RiseHeight = 0.0f;
 };
 
 // 無人機を掴んだときの体の傾き。速度の変化に合わせて傾ける。
@@ -64,6 +74,8 @@ struct LucianCharacterData
     LucianLockOnSettings LockOn{};
     CameraLockFramingSettings LockFraming{};
     LucianJustEvadeSettings JustEvade{};
+    LucianJustEvadeAttackSettings JustEvadeAttack{};
+    LucianSwordSlashSettings SwordSlashes{};
     LucianDeathSettings Death{};
     LucianActionSettingsSet ActionSettings{};
 };

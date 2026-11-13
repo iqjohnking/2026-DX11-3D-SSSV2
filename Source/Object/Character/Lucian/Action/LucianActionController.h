@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include "Audio/AudioSource.h"
@@ -57,7 +58,14 @@ public:
     void BeginFrame() { m_TriggeredEvents.clear(); m_StartedEffects.clear(); }
     std::span<const Event> GetTriggeredEvents() const { return m_TriggeredEvents; }
     // 衝突通知後の成功イベント。BeginFrame まで保持する。
-    void NotifyJustEvade() { m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, "JustEvade"}); }
+    void NotifyJustEvade();
+    // 精密回避のスロー。実時間で数え、待機 Phase の長さと世界の時間倍率に使う。
+    void UpdateSlowMotion(float realDeltaTime)
+    {
+        m_SlowMotionRemainingSeconds = std::max(0.0f, m_SlowMotionRemainingSeconds - realDeltaTime);
+    }
+    bool IsSlowMotionActive() const { return m_SlowMotionRemainingSeconds > 0.0f; }
+    void StopSlowMotion() { m_SlowMotionRemainingSeconds = 0.0f; }
     std::span<const EffectStart> GetStartedEffects() const { return m_StartedEffects; }
     // Actionのイベントを終えるたびに変わる番号。Action全体に属する循環エフェクトは、この番号が変わったら止める。
     std::uint64_t GetActionEventSerial() const { return m_ActionEventSerial; }
@@ -213,6 +221,15 @@ private:
     void UpdateDash(const Input& input);
 
     // 各Actionの開始・更新・接地・先行表示は、同名の LucianAction_*.cpp にまとめる。
+    bool BeginJustEvade();
+    void UpdateJustEvade();
+    bool BeginJustEvadeAttack();
+    void UpdateJustEvadeAttack();
+    void ApplyJustEvadeAttackMovement(const StageCollisionData& collision, float deltaTime);
+    void HitJustEvadeArea();
+    void EndJustEvadeAttack();
+    bool BeginRun();
+
     bool BeginAttackA();
     void UpdateAttackA(const Input& input);
     void SelectAttackARecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget);
@@ -272,11 +289,12 @@ private:
     bool CanStartAction(ActionState targetState, const DirectX::SimpleMath::Vector3& direction) const;
     bool CanHandleActionInput(const DirectX::SimpleMath::Vector3& direction) const;
     bool IsTransitionHoldSatisfied(const LucianTransitionRule& rule, std::size_t ruleIndex) const;
-    static bool IsTransitionInputActive(const LucianTransitionRule& rule, const Input& input);
+    bool IsTransitionInputActive(const LucianTransitionRule& rule, const Input& input) const;
     // 押し続けで成り立つ入力か。押した瞬間の入力と違い、毎フレーム試し直す。
     static bool IsHeldTransitionInput(LucianTransitionInput transitionInput)
     {
-        return transitionInput == LucianTransitionInput::LightAttackHeld || transitionInput == LucianTransitionInput::JumpHeld;
+        return transitionInput == LucianTransitionInput::LightAttackHeld || transitionInput == LucianTransitionInput::JumpHeld ||
+            transitionInput == LucianTransitionInput::Move;
     }
     bool IsTransitionConditionMet(const LucianTransitionRule& rule, const DirectX::SimpleMath::Vector3& direction) const;
     bool IsPhaseFinished() const;
@@ -318,6 +336,9 @@ private:
     float m_PhaseElapsedSeconds = 0.0f;
     float m_PreviousPhaseSeconds = 0.0f;
     bool m_IsGroundJumpRequested = false;
+    bool m_IsJustEvadeRequested = false;
+    float m_SlowMotionRemainingSeconds = 0.0f;
+    std::vector<std::uint64_t> m_JustEvadeTargetIds;
     DirectX::SimpleMath::Vector3 m_DashDirection{};
     // 走り続ける意図（入力が Run でなくても走る）。Actionとは独立し、停止・Walk・攻撃開始で解除する。
     bool m_HasRunIntent = false;

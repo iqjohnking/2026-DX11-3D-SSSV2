@@ -124,10 +124,24 @@ void EnemyRobotBase::SetTransform(const Transform& transform)
 }
 
 // ===== 毎フレームの更新と描画 =====
+void EnemyRobotBase::StartLift(float height, float seconds)
+{
+    EnemyBase::StartLift(height, seconds);
+    if (IsAlive() && GetActionState() != ActionState::Damaged)
+    {
+        GetActionController().OnDamaged();
+    }
+}
+
 void EnemyRobotBase::Update(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
 
+    const bool isLifted = IsAlive() && GetMovement().IsLiftActive();
+    if (!IsAlive())
+    {
+        GetMovement().StopLift();
+    }
     UpdateHitReaction(deltaTime);
     m_HitFlashRemaining = std::max(0.0f, m_HitFlashRemaining - deltaTime);
     // 色は被弾時に設定済み。ここでは混合率だけを切り替える。
@@ -140,8 +154,15 @@ void EnemyRobotBase::Update(float deltaTime)
     if (IsDestroyRequested()) return;
 
     // AI 層が次の行動を選んでから、行動層が実行する。
-    UpdateAI(deltaTime);
-    GetActionController().Update(m_Collision.CollectStageCollision(), deltaTime);
+    if (isLifted)
+    {
+        GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, deltaTime);
+    }
+    else
+    {
+        UpdateAI(deltaTime);
+        GetActionController().Update(m_Collision.CollectStageCollision(), deltaTime);
+    }
     UpdateBodyAndHurtColliders();
 
     const ActionState state = GetActionState();

@@ -56,9 +56,12 @@ Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float d
 void LucianActionController::ApplySpinRotation()
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
-    if (!phase || phase->DurationSeconds <= 0.0f) return;
+    if (!phase) return;
 
-    const float phaseRatio = std::clamp(m_PhaseElapsedSeconds / phase->DurationSeconds, 0.0f, 1.0f);
+    const float durationSeconds = GetPhaseDurationSeconds(*phase);
+    if (durationSeconds <= 0.0f) return;
+
+    const float phaseRatio = std::clamp(GetCurrentPhaseElapsedSeconds() / durationSeconds, 0.0f, 1.0f);
     Vector3 rotation = m_Character.GetTransform().GetRotation();
     rotation.y = m_ActionStartYaw + DirectX::XM_2PI * phase->SpinTurns * phaseRatio;
     m_Character.GetTransform().SetRotation(rotation);

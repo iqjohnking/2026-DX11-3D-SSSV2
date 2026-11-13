@@ -16,13 +16,15 @@ enum class LucianActionState
     AttackA, AttackB, AttackC,
     HeavyAttack, AirHeavyAttack, AirAttack, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     PodHold, SelfDestruct, Dead,
+    JustEvade, JustEvadeAttack, Run,
     Count,
 };
 
 // Phaseの終了条件。TimeAndStop は時間を過ぎ、素材が停止位置（StopClipRatio）に達したら終える（JSON は "TimeAndHold"）。
 // Input／Grounded／TimeAndStop／Hold は全体の長さが未確定なので、Action全体の進度を持たない。
 // Hold はActionを始めた入力を放し、素材が停止位置に達したら終える。
-enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndStop, Hold };
+// SlowMotion は精密回避のスロー残り時間を使い、独立した秒数を持たない。
+enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndStop, Hold, SlowMotion };
 enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing, Charge };
 
 struct LucianActionPhaseSettings
@@ -42,8 +44,14 @@ struct LucianActionPhaseSettings
     float RiseHeight = 0.0f;
     float FallSpeed = 0.0f;
     // Phaseの間に水平に回る回数。整数なら開始時の向きへ戻る。0 は回らない。
+    // SlowMotion の待機は負の値で逆方向へ回せる。
     float SpinTurns = 0.0f;
     LucianPlaybackSettings Playback;
+    // 開始時点で長さが決まる終了条件か（Action全体の進度や比率の窓を使える）。
+    bool IsTimed() const
+    {
+        return End == LucianPhaseEnd::Animation || End == LucianPhaseEnd::Time || End == LucianPhaseEnd::SlowMotion;
+    }
 };
 
 // 時間の基準と値は一組だけ持つ。保存位置から基準を推測しない。
@@ -66,14 +74,15 @@ struct LucianActionEventDefinition
 struct LucianActionWindowSettings
 {
     bool IsValid(const std::vector<LucianActionPhaseSettings>& phases) const;
-    bool IsWholeAction() const { return !Phase && StartRatio == 0.0f && EndRatio == 1.0f; }
+    bool IsWholeAction() const { return !Phase && StartRatio == 0.0f && EndRatio == 1.0f && !IsEndExclusive; }
     std::optional<LucianPhase> Phase;
     float StartRatio = 0.0f;
     float EndRatio = 1.0f;
+    bool IsEndExclusive = false;
 };
 
 // 接続規則の入力。Pressed は押した瞬間、Held は押し続けている間、Move は移動入力がある間（歩き指定を除く）。
-enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, JumpPressed, JumpHeld, DashPressed, Move };
+enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, JumpPressed, JumpHeld, DashPressed, JustEvadeSucceeded, Move };
 
 // 「この時間の範囲で、この入力があり、条件を満たせば Target へ移る」という一行。
 // 規則の一覧は上から順に試し、最初に始まった（または先行入力として保存した）規則で終える。上の行ほど優先。
@@ -174,6 +183,8 @@ struct LucianActionSettingsSet
     // 空中で跳躍を押し続けたときに子機を左手で掴み、ゆっくり降りる。
     LucianActionSettings PodHold;
     LucianActionSettings Dead;
+    LucianActionSettings JustEvade;
+    LucianActionSettings JustEvadeAttack;
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;

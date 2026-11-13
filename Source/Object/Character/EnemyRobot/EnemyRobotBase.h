@@ -43,6 +43,8 @@ public:
     void SetActive(bool isActive) override;
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
+    // 打ち上げ中は受撃のまま、行動と AI を止める。
+    void StartLift(float height, float seconds) override;
     void Draw() override;
     void DrawShadow() override;
     // 敵は避障・遮蔽・距離フェードの対象なので、カメラ設定と遮蔽の不透明度を持つ。

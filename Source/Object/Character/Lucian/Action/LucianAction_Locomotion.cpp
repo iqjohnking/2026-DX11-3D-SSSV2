@@ -64,6 +64,16 @@ bool LucianActionController::BeginDoubleJump()
     return true;
 }
 
+// 接続規則から走行へ戻す。通常状態の選択は既存の移動処理に任せる。
+bool LucianActionController::BeginRun()
+{
+    if (!BeginActionAnimation(ActionState::Run, false)) return false;
+
+    FinishAction();
+    m_HasRunIntent = true;
+    return true;
+}
+
 // 戦闘待機は表示だけを切り替え、Action時計と先行入力は引き継ぐ。
 bool LucianActionController::BeginCombatIdle()
 {
@@ -135,6 +145,10 @@ void LucianActionController::ApplyMovement(
         else if (m_ActionState == ActionState::AirAttack)
         {
             ApplyAirAttackMovement(stageCollision, deltaTime);
+        }
+        else if (m_ActionState == ActionState::JustEvadeAttack)
+        {
+            ApplyJustEvadeAttackMovement(stageCollision, deltaTime);
         }
         else
         {
@@ -286,6 +300,10 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         else if (m_ActionState == ActionState::PodHold)
         {
             if (!LandPodHold()) return false;
+        }
+        else if (m_ActionState == ActionState::JustEvadeAttack)
+        {
+            return false;
         }
         else
         {

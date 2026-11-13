@@ -334,9 +334,12 @@ void Game::Update(float realDeltaTime)
             m_InputActions->SetInputMode(InputActions::InputMode::CameraOnly);
         }
 #endif
+        // 主役の精密回避によるスロー。世界の更新にだけ掛け、カメラと UI は実時間のまま。
+        float gameTimeScale = 1.0f;
         if (const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer();
             player && player->IsActive() && m_ObjectManager->FindObject(player->GetId()) == player.get())
         {
+            gameTimeScale = player->GetGameTimeScale();
             player->SetGameInputEnabled(controlMode == ControlMode::Gameplay);
             player->ApplyPlayerPreferences(m_PlayerPreferences);
             player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
@@ -362,13 +365,15 @@ void Game::Update(float realDeltaTime)
         if (!m_SceneEditor.IsEnabled() || m_SceneEditor.IsSimulationEnabled())
 #endif
         {
+            float gameDeltaTime = realDeltaTime;
             if (!scene || scene->IsGameplayActive())
             {
+                gameDeltaTime *= gameTimeScale;
                 // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
                 m_CollisionSystem->BeginFrame();
-                m_ObjectManager->Update(realDeltaTime, realDeltaTime);
+                m_ObjectManager->Update(gameDeltaTime, realDeltaTime);
                 // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
-                m_BulletManager->Update(realDeltaTime);
+                m_BulletManager->Update(gameDeltaTime);
                 m_CollisionSystem->Update();
                 m_ObjectManager->EndFrame();
                 m_BulletManager->EndFrame();
@@ -377,7 +382,7 @@ void Game::Update(float realDeltaTime)
             {
                 scene->UpdatePresentation(*this, realDeltaTime);
             }
-            m_ParticleManager->Update(realDeltaTime);
+            m_ParticleManager->Update(gameDeltaTime);
         }
 
         // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。

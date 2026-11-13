@@ -66,6 +66,20 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
     {
         m_Character.SetMode(Mode::Combat);
     }
+    // 成功要求を先に消費し、同じ更新で押された反撃入力も新しい規則へ渡す。
+    if (m_IsJustEvadeRequested)
+    {
+        const std::vector<LucianTransitionRule>& successRules = GetCurrentTransitionRules();
+        for (std::size_t ruleIndex = 0; ruleIndex < successRules.size(); ++ruleIndex)
+        {
+            if (successRules[ruleIndex].Input == LucianTransitionInput::JustEvadeSucceeded &&
+                TryTransition(successRules[ruleIndex], ruleIndex, input))
+            {
+                break;
+            }
+        }
+        m_IsJustEvadeRequested = false;
+    }
     UpdateTransitionHoldSeconds(input, gameDeltaTime);
     const std::vector<LucianTransitionRule>& transitionRules = GetCurrentTransitionRules();
     for (std::size_t ruleIndex = 0; ruleIndex < transitionRules.size(); ++ruleIndex)
@@ -90,7 +104,15 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     m_PreviousPhaseSeconds = m_PhaseElapsedSeconds;
     if (phase)
     {
-        m_PhaseElapsedSeconds += deltaTime;
+        // スロー待機は実時間の残量から読み、ゲーム時間を重ねて加算しない。
+        if (phase->End == LucianPhaseEnd::SlowMotion)
+        {
+            m_PhaseElapsedSeconds = GetCurrentPhaseElapsedSeconds();
+        }
+        else
+        {
+            m_PhaseElapsedSeconds += deltaTime;
+        }
     }
     Transform& transform = m_Character.GetTransform();
     const bool isPreviouslyTurning = m_ActionState == ActionState::RunTurn180;
@@ -208,9 +230,18 @@ void LucianActionController::CancelActionAndStopMovement()
 }
 
 // 被弾Actionを伴う攻撃（ノックバック）による強制中断。Action・先行入力・先行表示をすべて捨てる。
+// 衝突通知後の成功イベント。スローもここから始める。
+void LucianActionController::NotifyJustEvade()
+{
+    m_IsJustEvadeRequested = true;
+    m_SlowMotionRemainingSeconds = m_Character.m_JustEvadeSettings.SlowSeconds;
+    m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, "JustEvade"});
+}
+
 // ノックバック中は CanHandleActionInput が入力を拒否するため、終わるまで新しいActionは始まらない。
 void LucianActionController::OnKnockback()
 {
+    m_IsJustEvadeRequested = false;
     m_Character.m_AnimationController.CancelEarlyTransition();
     FinishAction();
     m_IsDoubleJumpRequested = false;
@@ -223,6 +254,12 @@ void LucianActionController::OnKnockback()
 // 死亡後は Dead に固定し、以後の要求をすべて拒否する。
 void LucianActionController::OnDeath()
 {
+    if (m_ActionState == ActionState::JustEvadeAttack)
+    {
+        EndJustEvadeAttack();
+    }
+    m_IsJustEvadeRequested = false;
+    StopSlowMotion();
     EndActionEvents();
     m_Character.GetMovement().StopHorizontalMovement();
     CloseAttackHitbox();
@@ -265,6 +302,9 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     switch (targetState)
     {
     // 地上の跳躍は接地中だけ。空中で押した入力は、規則の bufferSeconds の間だけ着地まで覚えておける。
+    case ActionState::JustEvade: return m_IsJustEvadeRequested;
+    case ActionState::JustEvadeAttack: return m_ActionState == ActionState::JustEvade;
+    case ActionState::Run: return isGrounded && HasDirection(direction);
     case ActionState::JumpStart: return isGrounded;
     // ノックバック中は CanHandleActionInput が拒否するため、空中ジャンプの回数も消費しない。
     case ActionState::DoubleJump: return !isGrounded && !m_HasUsedDoubleJump;
@@ -305,7 +345,7 @@ const std::vector<LucianTransitionRule>& LucianActionController::GetCurrentTrans
     return settings ? settings->Transitions : kNoTransitions;
 }
 
-bool LucianActionController::IsTransitionInputActive(const LucianTransitionRule& rule, const Input& input)
+bool LucianActionController::IsTransitionInputActive(const LucianTransitionRule& rule, const Input& input) const
 {
     switch (rule.Input)
     {
@@ -315,6 +355,7 @@ bool LucianActionController::IsTransitionInputActive(const LucianTransitionRule&
     case LucianTransitionInput::JumpPressed: return input.IsJumpPressed;
     case LucianTransitionInput::JumpHeld: return input.IsJumpHeld;
     case LucianTransitionInput::DashPressed: return input.IsDashPressed;
+    case LucianTransitionInput::JustEvadeSucceeded: return m_IsJustEvadeRequested;
     case LucianTransitionInput::Move: return HasDirection(input.Direction) && !input.IsWalkRequested;
     }
     return false;
@@ -384,7 +425,7 @@ std::optional<float> LucianActionController::GetSecondsUntilWindowOpens(const Lu
             {
                 continue;
             }
-            const bool isTimed = phase.End == LucianPhaseEnd::Animation || phase.End == LucianPhaseEnd::Time;
+            const bool isTimed = phase.IsTimed();
             const float phaseElapsedSeconds = isCurrentPhase ? GetCurrentPhaseElapsedSeconds() : 0.0f;
             if (phase.Phase == windowPhase)
             {
@@ -405,6 +446,8 @@ std::optional<float> LucianActionController::GetSecondsUntilWindowOpens(const Lu
     }
     const float windowStartSeconds = window.StartRatio * windowDurationSeconds;
     const float windowEndSeconds = window.EndRatio * windowDurationSeconds;
+    if (window.IsEndExclusive && windowElapsedSeconds >= windowEndSeconds) return std::nullopt;
+
     if (windowElapsedSeconds > windowEndSeconds + 1.0e-6f) return std::nullopt;
 
     return std::max(0.0f, windowStartSeconds - windowElapsedSeconds);
@@ -457,8 +500,7 @@ bool LucianActionController::SelectHeldRuleEarlyTransition(const Input& input, E
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (!phase) return false;
 
-    const bool isTimedPhase = phase->End == LucianPhaseEnd::Animation || phase->End == LucianPhaseEnd::Time;
-    if (!isTimedPhase) return false;
+    if (!phase->IsTimed()) return false;
 
     const float phaseRemainingSeconds = std::max(0.0f, GetPhaseDurationSeconds(*phase) - GetCurrentPhaseElapsedSeconds());
     const std::vector<LucianTransitionRule>& rules = GetCurrentTransitionRules();
@@ -557,6 +599,9 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::RunTurn180: return BeginRunTurn();
     case ActionState::DashForward: return BeginDashForward(horizontal);
     case ActionState::DashBackward: return BeginDashBackward(horizontal);
+    case ActionState::JustEvade: return BeginJustEvade();
+    case ActionState::JustEvadeAttack: return BeginJustEvadeAttack();
+    case ActionState::Run: return BeginRun();
     case ActionState::AttackA: return BeginAttackA();
     case ActionState::AttackB: return BeginAttackB(horizontal);
     case ActionState::AttackC: return BeginAttackC(horizontal);
@@ -693,6 +738,9 @@ void LucianActionController::UpdateCurrentAction(const Input& input)
     }
     switch (m_ActionState)
     {
+    case ActionState::JustEvade: UpdateJustEvade(); break;
+    case ActionState::JustEvadeAttack: UpdateJustEvadeAttack(); break;
+    case ActionState::Run: break;
     case ActionState::AttackA: UpdateAttackA(input); break;
     case ActionState::AttackB: UpdateAttackB(input); break;
     case ActionState::AttackC: UpdateAttackC(); break;
@@ -721,6 +769,10 @@ void LucianActionController::UpdateCurrentAction(const Input& input)
 // Actionを終えて通常状態へ戻す。先行入力も捨てる。
 void LucianActionController::FinishAction()
 {
+    if (m_ActionState == ActionState::JustEvadeAttack)
+    {
+        EndJustEvadeAttack();
+    }
     EndActionEvents();
     CloseAttackHitbox();
     // ActionのPhaseが終わったことを、Phaseに属するエフェクトへ伝える。
@@ -761,6 +813,9 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
             earlyTransitionTarget.Animation = GetGroundAnimation(input);
             switch (m_ActionState)
             {
+            case ActionState::JustEvade:
+            case ActionState::JustEvadeAttack: earlyTransitionTarget.Animation.reset(); break;
+            case ActionState::Run: break;
             case ActionState::AttackA: SelectAttackARecoveryEarlyTransition(earlyTransitionTarget); break;
             case ActionState::AttackB: SelectAttackBRecoveryEarlyTransition(earlyTransitionTarget); break;
             case ActionState::AttackC: break;
@@ -782,7 +837,10 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
             case ActionState::Dead: break;
             case ActionState::Count: break;
             }
-            SelectHeldRuleEarlyTransition(input, earlyTransitionTarget);
+            if (m_ActionState != ActionState::JustEvade)
+            {
+                SelectHeldRuleEarlyTransition(input, earlyTransitionTarget);
+            }
         }
     }
     else
@@ -845,10 +903,14 @@ LucianAnimationState LucianActionController::GetCurrentPhaseAnimation() const
     return phase ? phase->Animation : Animation::Count;
 }
 
-// Phaseのゲーム時間の長さ。Time などは DurationSeconds そのもので、素材が停止しても進み続ける。
+// Phaseの長さ。SlowMotion は実時間のスロー秒数、Time はゲーム時間の DurationSeconds を使う。
 // Animation は再生範囲を再生速度で割った長さで、DurationSeconds があればそれを上限にする。
 float LucianActionController::GetPhaseDurationSeconds(const LucianActionPhaseSettings& phase) const
 {
+    if (phase.End == LucianPhaseEnd::SlowMotion)
+    {
+        return m_Character.m_JustEvadeSettings.SlowSeconds;
+    }
     if (phase.End != LucianPhaseEnd::Animation)
     {
         return phase.DurationSeconds;
@@ -867,7 +929,7 @@ std::optional<float> LucianActionController::GetTotalActionSeconds() const
     float totalSeconds = 0.0f;
     for (const LucianActionPhaseSettings& phase : settings->Phases)
     {
-        if (phase.End != LucianPhaseEnd::Animation && phase.End != LucianPhaseEnd::Time) return std::nullopt;
+        if (!phase.IsTimed()) return std::nullopt;
 
         totalSeconds += GetPhaseDurationSeconds(phase);
     }
@@ -888,7 +950,7 @@ std::optional<float> LucianActionController::GetActionRatio() const
         const float phaseDurationSeconds = GetPhaseDurationSeconds(phase);
         if (phase.Phase == m_ActionPhase)
         {
-            actionElapsedSeconds += std::min(m_PhaseElapsedSeconds, phaseDurationSeconds);
+            actionElapsedSeconds += std::min(GetCurrentPhaseElapsedSeconds(), phaseDurationSeconds);
             break;
         }
         actionElapsedSeconds += phaseDurationSeconds;
@@ -911,6 +973,10 @@ bool LucianActionController::IsMovementLocked() const
 float LucianActionController::GetCurrentPhaseElapsedSeconds() const
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
+    if (phase && phase->End == LucianPhaseEnd::SlowMotion)
+    {
+        return std::max(0.0f, m_Character.m_JustEvadeSettings.SlowSeconds - m_SlowMotionRemainingSeconds);
+    }
     return phase ? m_PhaseElapsedSeconds : 0.0f;
 }
 
@@ -954,6 +1020,7 @@ bool LucianActionController::IsPhaseFinished() const
 
     switch (phase->End)
     {
+    case LucianPhaseEnd::SlowMotion: return m_SlowMotionRemainingSeconds <= 0.0f;
     case LucianPhaseEnd::Input: return false;
     case LucianPhaseEnd::Grounded: return m_Character.GetMovement().IsGrounded();
     case LucianPhaseEnd::TimeAndStop:

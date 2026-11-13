@@ -34,6 +34,15 @@
         "RunTurn180": {
             "animationFile": "DX11_Lucian_SF_RunTurnL180_Anim.fbx"
         },
+        "JustEvadeAttack": {
+            "animationFile": "DX11_Lucian_SF_JustEvade_Attack_Anim.fbx",
+            "loop": true,
+            "footIKEnabled": false
+        },
+        "JustEvade": {
+            "animationFile": "DX11_Lucian_SF_JustEvade_Anim.fbx",
+            "footIKEnabled": false
+        },
         "DashForward": {
             "animationFile": "DX11_Lucian_SF_DashFoward_Anim.fbx",
             "footIKEnabled": false

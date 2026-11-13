@@ -1,6 +1,8 @@
 ﻿#pragma once
 
 #include <atomic>
+#include <cstdint>
+#include <span>
 
 #include <memory>
 #include <string>
@@ -50,6 +52,12 @@ public:
     // 剣は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、独自の設定は持たない。
     void Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const DirectX::SimpleMath::Matrix& visualOffset);
     void DrawShadow(const DirectX::SimpleMath::Matrix& visualOffset);
+    // 本体と別の姿勢（反撃の分身など）に同じ剣を描く。pose は拡縮を含まないワールドの姿勢。
+    void DrawCopies(std::span<const DirectX::SimpleMath::Matrix> poses, const AlphaDitherParams& alphaDither, float cameraOpacity);
+    void DrawCopiesShadow(std::span<const DirectX::SimpleMath::Matrix> poses);
+    // pose の剣身を軌跡へ加える。streamId ごとに別の一本として引く（0 は本体の剣）。
+    void AddTrailSample(const DirectX::SimpleMath::Matrix& pose, std::uint64_t streamId);
+    void EndTrail(std::uint64_t streamId);
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
     // 軌跡の寿命は延長しない。軌跡は ObjectManager が所有する。
     void SetTrail(const std::shared_ptr<LucianSwordTrail>& trail) { m_Trail = trail; }

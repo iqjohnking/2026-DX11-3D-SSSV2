@@ -123,6 +123,8 @@ bool LucianCharacter::Initialize(std::string& error)
     m_LockOn.SetSettings(data.LockOn);
     m_LockFraming = data.LockFraming;
     m_JustEvadeSettings = data.JustEvade;
+    m_JustEvadeAttackSettings = data.JustEvadeAttack;
+    m_SwordSlashes.SetSettings(data.SwordSlashes);
     m_DeathSettings = data.Death;
     ParticleEffectData deathEffect;
     m_DeathEmitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
@@ -348,6 +350,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 2. Actionと無関係な計時と、このフレームの準備 =====
     // 「ジャスト回避」の表示の残り時間（実時間）。
     m_JustEvadeMessageRemainingSeconds = std::max(0.0f, m_JustEvadeMessageRemainingSeconds - realDeltaTime);
+    // 精密回避のスロー（実時間）。
+    m_ActionController.UpdateSlowMotion(realDeltaTime);
     // Light の被弾による揺れの残り時間。
     UpdateHitReaction(gameDeltaTime);
     // Area の切替でカメラ基準の方向が変わっても、スティックを大きく変えるまで元の移動方向を保つ。
@@ -884,8 +888,9 @@ void LucianCharacter::StopEventEffects()
 
 void LucianCharacter::UpdateSwordCollider()
 {
+    // 分身は描画だけ。本体の剣を隠している間は、その判定も開かない。
     BoundingCapsule capsule;
-    if (!m_Sword.TryGetAttackCollider(capsule))
+    if (m_SwordSlashes.IsOriginalSwordHidden() || !m_Sword.TryGetAttackCollider(capsule))
     {
         if (Collider* attack = FindCollider(m_SwordColliderId))
         {
@@ -925,10 +930,11 @@ void LucianCharacter::UpdateCombatColliders()
     const ActionState actionState = m_ActionController.GetActionState();
     const bool isDashing = IsAlive() && !m_AnimationController.IsPreviewing() &&
         (actionState == ActionState::DashForward || actionState == ActionState::DashBackward);
+    const bool isJustEvading = actionState == ActionState::JustEvade || actionState == ActionState::JustEvadeAttack;
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
         hurt->capsule = capsule;
-        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashing;
+        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashing && !isJustEvading;
     }
     if (Collider* just = FindCollider(m_JustEvadeColliderId))
     {
@@ -1142,6 +1148,9 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         m_Drone.Update(transform.GetPosition(), followYaw, deltaTime,
             aimPosition ? &*aimPosition : nullptr);
     }
+    m_SwordSlashes.Update(transform.GetWorldMatrix(), deltaTime, m_Sword);
+    if (m_SwordSlashes.IsOriginalSwordHidden()) return;
+
     // Animator の現在姿勢を渡す。武器側はキャラクターや入力を読み取らない。
     m_Sword.Update(
         transform.GetWorldMatrix(),
@@ -1200,13 +1209,20 @@ void LucianCharacter::Draw()
     {
         BindFaceSDF(modelWorld);
     }
-    m_SkinningPalette.Bind(m_AnimationController.GetBoneMatrices());
-    const MeshRenderer* skirtMesh = m_SkirtCloth.GetRenderMesh();
-    m_Model->Draw(modelWorld, m_Appearance, {m_SkirtMeshIndex, skirtMesh});
+    if (m_ActionController.GetActionState() != ActionState::JustEvadeAttack)
+    {
+        m_SkinningPalette.Bind(m_AnimationController.GetBoneMatrices());
+        const MeshRenderer* skirtMesh = m_SkirtCloth.GetRenderMesh();
+        m_Model->Draw(modelWorld, m_Appearance, {m_SkirtMeshIndex, skirtMesh});
+    }
     renderer->SetCullMode(D3D11_CULL_BACK);
     // 次の装備・オブジェクトへ、顔 SDF や頭の姿勢を残さない。
     renderer->BindToonForDraw();
-    m_Sword.Draw(params, cameraOpacity, gripShakeOffset * swayOffset);
+    m_Sword.DrawCopies(m_SwordSlashes.GetActivePoses(), params, cameraOpacity);
+    if (!m_SwordSlashes.IsOriginalSwordHidden())
+    {
+        m_Sword.Draw(params, cameraOpacity, gripShakeOffset * swayOffset);
+    }
     m_Drone.Draw(params, cameraOpacity, gripShakeOffset);
 }
 
@@ -1242,8 +1258,15 @@ void LucianCharacter::DrawShadow()
     const Matrix hitWorld = GetHitModelWorld();
     const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
     const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
-    m_Model->DrawGeometry(hitWorld * swayOffset, {m_SkirtMeshIndex, skirtMesh});
-    m_Sword.DrawShadow(gripShakeOffset * swayOffset);
+    if (m_ActionController.GetActionState() != ActionState::JustEvadeAttack)
+    {
+        m_Model->DrawGeometry(hitWorld * swayOffset, {m_SkirtMeshIndex, skirtMesh});
+    }
+    m_Sword.DrawCopiesShadow(m_SwordSlashes.GetActivePoses());
+    if (!m_SwordSlashes.IsOriginalSwordHidden())
+    {
+        m_Sword.DrawShadow(gripShakeOffset * swayOffset);
+    }
     m_Drone.DrawShadow(gripShakeOffset);
 }
 
@@ -1300,6 +1323,7 @@ bool LucianCharacter::BeginVictory(const VictorySettings& settings)
     m_Drone.StopFiring();
     m_LockOn.Clear();
     m_JustEvadeMessageRemainingSeconds = 0.0f;
+    m_ActionController.StopSlowMotion();
     m_MeleeHitObjectIds.clear();
     SetInputEnabled(false);
     SetGameplayCamera(nullptr);

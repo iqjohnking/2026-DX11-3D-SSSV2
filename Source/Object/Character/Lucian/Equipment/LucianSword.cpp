@@ -202,6 +202,55 @@ void LucianSword::DrawShadow(const Matrix& visualOffset)
     m_Model->DrawGeometry(m_World * visualOffset);
 }
 
+void LucianSword::DrawCopies(std::span<const Matrix> poses, const AlphaDitherParams& alphaDither, float cameraOpacity)
+{
+    if (!m_Model || !m_Shader || poses.empty()) return;
+
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!renderer) return;
+
+    m_Shader->SetGpu();
+    renderer->BindToonForDraw();
+    renderer->BindAlphaDither(alphaDither, cameraOpacity);
+    for (const Matrix& pose : poses)
+    {
+        m_Model->Draw(Matrix::CreateScale(kModelScale) * pose, m_Appearance);
+    }
+}
+
+void LucianSword::DrawCopiesShadow(std::span<const Matrix> poses)
+{
+    if (!m_Model || !m_Shader || poses.empty()) return;
+
+    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+    {
+        renderer->SetCullMode(D3D11_CULL_FRONT);
+    }
+    m_Shader->SetVertexGpu();
+    for (const Matrix& pose : poses)
+    {
+        m_Model->DrawGeometry(Matrix::CreateScale(kModelScale) * pose);
+    }
+}
+
+void LucianSword::AddTrailSample(const Matrix& pose, std::uint64_t streamId)
+{
+    const std::shared_ptr<LucianSwordTrail> trail = m_Trail.lock();
+    if (!trail) return;
+
+    const Matrix world = Matrix::CreateScale(kModelScale) * pose;
+    const Vector3 rootLocal = Vector3::Lerp(m_BladeLocalStart, m_BladeLocalEnd, trail->GetBladeStartRatio(HitStrength::Light));
+    trail->AddSample(HitStrength::Light, Vector3::Transform(rootLocal, world), Vector3::Transform(m_BladeLocalEnd, world), streamId);
+}
+
+void LucianSword::EndTrail(std::uint64_t streamId)
+{
+    if (const std::shared_ptr<LucianSwordTrail> trail = m_Trail.lock())
+    {
+        trail->EndSegment(streamId);
+    }
+}
+
 bool LucianSword::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();

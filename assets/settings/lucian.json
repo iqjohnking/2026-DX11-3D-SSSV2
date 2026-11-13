@@ -2,7 +2,86 @@
     "formatVersion": 9,
     "justEvade": {
         "radiusScale": 1.0,
-        "messageSeconds": 1.0
+        "messageSeconds": 1.0,
+        "slowTimeScale": 0.2,
+        "slowSeconds": 0.8
+    },
+    "swordSlashes": {
+        "count": 15,
+        "minRadius": 0.9,
+        "maxRadius": 1.6,
+        "minHeight": 0.3,
+        "maxHeight": 1.6,
+        "minSeconds": 0.2,
+        "maxSeconds": 0.2,
+        "arcDegrees": 70.0,
+        "patterns": [
+            {
+                "startRotationDegrees": [
+                    20,
+                    0,
+                    -60
+                ],
+                "endRotationDegrees": [
+                    20,
+                    0,
+                    100
+                ]
+            },
+            {
+                "startRotationDegrees": [
+                    -20,
+                    0,
+                    60
+                ],
+                "endRotationDegrees": [
+                    -20,
+                    0,
+                    -100
+                ]
+            },
+            {
+                "startRotationDegrees": [
+                    90,
+                    -80,
+                    0
+                ],
+                "endRotationDegrees": [
+                    90,
+                    80,
+                    0
+                ]
+            },
+            {
+                "startRotationDegrees": [
+                    -55,
+                    0,
+                    130
+                ],
+                "endRotationDegrees": [
+                    60,
+                    0,
+                    -30
+                ]
+            },
+            {
+                "startRotationDegrees": [
+                    30,
+                    -60,
+                    -100
+                ],
+                "endRotationDegrees": [
+                    -30,
+                    60,
+                    100
+                ]
+            }
+        ]
+    },
+    "justEvadeAttack": {
+        "radius": 3.0,
+        "verticalRange": 2.0,
+        "riseHeight": 5.0
     },
     "death": {
         "fadeStartRatio": 0.85,
@@ -351,6 +430,10 @@
             ],
             "transitions": [
                 {
+                    "input": "justEvadeSucceeded",
+                    "target": "JustEvade"
+                },
+                {
                     "input": "dashPressed",
                     "target": "DashForward",
                     "startActionRatio": 1.0,
@@ -391,6 +474,10 @@
             ],
             "transitions": [
                 {
+                    "input": "justEvadeSucceeded",
+                    "target": "JustEvade"
+                },
+                {
                     "input": "dashPressed",
                     "target": "DashForward",
                     "startActionRatio": 1.0,
@@ -410,8 +497,89 @@
                 }
             ]
         },
+        "JustEvade": {
+            "events": [
+                {
+                    "name": "Sound:JustEvade",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "JustEvade",
+                    "end": "SlowMotion",
+                    "spinTurns": -1.0
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "JustEvadeAttack",
+                    "endActionRatio": 1.0,
+                    "isEndExclusive": true
+                },
+                {
+                    "input": "move",
+                    "target": "Run",
+                    "startActionRatio": 1.0,
+                    "grounded": true
+                }
+            ]
+        },
+        "JustEvadeAttack": {
+            "attack": {
+                "damage": 5,
+                "strength": "Light"
+            },
+            "events": [
+                {
+                    "name": "Sound:JustEvadeAttack",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "JustEvadeAreaHit",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.1
+                },
+                {
+                    "name": "JustEvadeAreaHit",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.5
+                },
+                {
+                    "name": "JustEvadeAreaHit",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.9
+                },
+                {
+                    "name": "JustEvadeAreaHit",
+                    "phase": "Main",
+                    "atPhaseSeconds": 1.3
+                },
+                {
+                    "name": "JustEvadeAreaHit",
+                    "phase": "Main",
+                    "atPhaseSeconds": 1.7
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "JustEvadeAttack",
+                    "end": "Time",
+                    "durationSeconds": 2.0,
+                    "playback": {
+                        "playbackSpeed": 1.0
+                    }
+                }
+            ]
+        },
         "AttackA": {
             "attack": {
+                "damage": 10,
                 "strength": "Light"
             },
             "events": [
@@ -499,6 +667,7 @@
         },
         "AttackB": {
             "attack": {
+                "damage": 10,
                 "knockbackSpeed": 12.0
             },
             "events": [
@@ -586,6 +755,7 @@
         },
         "AttackC": {
             "attack": {
+                "damage": 20,
                 "knockbackSpeed": 30.0,
                 "launchSpeed": 5.0,
                 "knockbackSeconds": 0.45,
@@ -728,6 +898,7 @@
         },
         "HeavyAttack": {
             "attack": {
+                "damage": 10,
                 "knockbackSpeed": 30.0,
                 "launchSpeed": 5.0,
                 "knockbackSeconds": 0.45,
@@ -774,7 +945,7 @@
                 {
                     "minSeconds": 1.5,
                     "attack": {
-                        "damage": 3,
+                        "damage": 20,
                         "knockbackSpeed": 40.0,
                         "launchSpeed": 5.0,
                         "knockbackSeconds": 0.45,
@@ -813,6 +984,7 @@
         },
         "AirHeavyAttack": {
             "attack": {
+                "damage": 25,
                 "knockbackSpeed": 30.0,
                 "launchSpeed": 5.0,
                 "knockbackSeconds": 0.45,
@@ -887,6 +1059,7 @@
             "jumpVelocity": 5.0,
             "hopDecay": 0.5,
             "attack": {
+                "damage": 5,
                 "strength": "Light"
             },
             "events": [
@@ -967,6 +1140,7 @@
         "SpinAttack": {
             "maxSpeed": 4.0,
             "attack": {
+                "damage": 5,
                 "strength": "Light"
             },
             "events": [
