@@ -29,27 +29,22 @@
 namespace
 {
     // 配置の外観設定を適用するため、対応するオブジェクトの外観を取得する。
-    ModelAppearance* Appearance(ObjectBase& object)
+    // object は CreateObject が type から作った物体。種類を増やしたら、ここに書くまで警告 C4062 が出る。
+    ModelAppearance* Appearance(ObjectBase& object, SceneObjectType type)
     {
-        if (GoalObject* goal = dynamic_cast<GoalObject*>(&object))
+        switch (type)
         {
-            return &goal->GetModelAppearance();
-        }
-        if (StageBuilding* building = dynamic_cast<StageBuilding*>(&object))
-        {
-            return &building->GetModelAppearance();
-        }
-        if (StageTerrainBase* terrain = dynamic_cast<StageTerrainBase*>(&object))
-        {
-            return &terrain->GetModelAppearance();
-        }
-        if (LucianCharacter* player = dynamic_cast<LucianCharacter*>(&object))
-        {
-            return &player->GetModelAppearance();
-        }
-        if (EnemyRobotBase* enemy = dynamic_cast<EnemyRobotBase*>(&object))
-        {
-            return &enemy->GetModelAppearance();
+        case SceneObjectType::StageGround:
+        case SceneObjectType::StagePlatform:
+        case SceneObjectType::StageRamp:
+        case SceneObjectType::StageCylinder:
+            return &static_cast<StageTerrainBase&>(object).GetModelAppearance();
+        case SceneObjectType::StageBuilding: return &static_cast<StageBuilding&>(object).GetModelAppearance();
+        case SceneObjectType::Lucian: return &static_cast<LucianCharacter&>(object).GetModelAppearance();
+        case SceneObjectType::EnemyRobot:
+        case SceneObjectType::EnemyRobotRanged:
+            return &static_cast<EnemyRobotBase&>(object).GetModelAppearance();
+        case SceneObjectType::Goal: return &static_cast<GoalObject&>(object).GetModelAppearance();
         }
         return nullptr;
     }
@@ -75,9 +70,9 @@ namespace
         });
     }
 
-    void ApplyAppearance(ObjectBase& object, const SceneObjectAppearanceSettings& settings)
+    void ApplyAppearance(ObjectBase& object, SceneObjectType type, const SceneObjectAppearanceSettings& settings)
     {
-        if (ModelAppearance* appearance = Appearance(object))
+        if (ModelAppearance* appearance = Appearance(object, type))
         {
             appearance->Parameters.Tint = settings.Tint;
         }
@@ -86,13 +81,13 @@ namespace
     // オブジェクト本体と、Lucian が持つ剣・ドローンへ class ごとの外輪郭を設定する。
     void ApplyOutline(ObjectBase& object, SceneObjectType type, const ObjectOutlineSettings& outlines)
     {
-        if (ModelAppearance* appearance = Appearance(object))
+        if (ModelAppearance* appearance = Appearance(object, type))
         {
             appearance->Outline = outlines.Get(type);
         }
-        if (LucianCharacter* player = dynamic_cast<LucianCharacter*>(&object))
+        if (type == SceneObjectType::Lucian)
         {
-            player->SetEquipmentOutlines(outlines.LucianSword, outlines.LucianDrone);
+            static_cast<LucianCharacter&>(object).SetEquipmentOutlines(outlines.LucianSword, outlines.LucianDrone);
         }
     }
 
@@ -109,28 +104,26 @@ namespace
             left.TopLength == right.TopLength && left.TopPosition == right.TopPosition;
     }
 
+    // 種類を増やしたら、寸法を変えられるかどうかをここに書くまで警告 C4062 が出る。
     bool ResizeObject(ObjectBase& object, const SceneObjectDefinition& definition, std::string& error)
     {
-        if (GoalObject* goal = dynamic_cast<GoalObject*>(&object))
+        switch (definition.Type)
         {
-            return goal->SetSize(definition.Size, error);
-        }
-        if (StageGround* ground = dynamic_cast<StageGround*>(&object))
-        {
-            return ground->SetSize(definition.Size.x, definition.Size.z, error);
-        }
-        if (StagePlatform* platform = dynamic_cast<StagePlatform*>(&object))
-        {
-            return platform->SetSize(definition.Size, error);
-        }
-        if (StageRamp* ramp = dynamic_cast<StageRamp*>(&object))
-        {
-            return ramp->SetSize(definition.Size.x, definition.Size.y,
-            definition.BottomLength, definition.TopLength, definition.TopPosition, error);
-        }
-        if (StageCylinder* cylinder = dynamic_cast<StageCylinder*>(&object))
-        {
-            return cylinder->SetSize(definition.Radius, definition.Size.y, error);
+        case SceneObjectType::Goal: return static_cast<GoalObject&>(object).SetSize(definition.Size, error);
+        case SceneObjectType::StageGround:
+            return static_cast<StageGround&>(object).SetSize(definition.Size.x, definition.Size.z, error);
+        case SceneObjectType::StagePlatform: return static_cast<StagePlatform&>(object).SetSize(definition.Size, error);
+        case SceneObjectType::StageRamp:
+            return static_cast<StageRamp&>(object).SetSize(definition.Size.x, definition.Size.y,
+                definition.BottomLength, definition.TopLength, definition.TopPosition, error);
+        case SceneObjectType::StageCylinder:
+            return static_cast<StageCylinder&>(object).SetSize(definition.Radius, definition.Size.y, error);
+        // 寸法を持たない種類。
+        case SceneObjectType::StageBuilding:
+        case SceneObjectType::Lucian:
+        case SceneObjectType::EnemyRobot:
+        case SceneObjectType::EnemyRobotRanged:
+            return true;
         }
         return true;
     }
@@ -265,7 +258,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     Binding binding;
     binding.Object = object;
 #if defined(_DEBUG)
-    if (const ModelAppearance* appearance = Appearance(*object))
+    if (const ModelAppearance* appearance = Appearance(*object, definition.Type))
     {
         binding.DefaultAppearance.Tint = appearance->Parameters.Tint;
     }
@@ -273,7 +266,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     ApplyOutline(*object, definition.Type, m_Outlines);
     if (definition.Appearance)
     {
-        ApplyAppearance(*object, *definition.Appearance);
+        ApplyAppearance(*object, definition.Type, *definition.Appearance);
     }
     object->SetActive(definition.IsActive);
     objects.Add(object);
@@ -396,7 +389,7 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         if (next.Appearance != previous->Appearance)
         {
             const SceneObjectAppearanceSettings& appearance = (next.Appearance) ? *next.Appearance : m_Objects.at(next.Id).DefaultAppearance;
-            ApplyAppearance(*object, appearance);
+            ApplyAppearance(*object, next.Type, appearance);
         }
         if (SceneObjectDefinition* saved = accepted.FindObject(next.Id))
         {
