@@ -11,6 +11,7 @@
 #include "Scene/Scenes/GameScene.h"
 #include "Scene/Scenes/ResultScene.h"
 #include "Scene/Scenes/TitleScene.h"
+#include "Scene/Scenes/TitleShowcaseScene.h"
 
 std::shared_ptr<SceneManager> SceneManager::GetInstance()
 {
@@ -33,6 +34,9 @@ void SceneManager::ChangeScene(SceneName name)
     case SceneName::TITLE:
         ChangeScene(std::make_unique<TitleScene>());
         return;
+    case SceneName::TitleShowcase:
+        ChangeScene(std::make_unique<TitleShowcaseScene>());
+        return;
     case SceneName::GAME:
         ChangeScene(std::make_unique<GameScene>());
         return;
@@ -53,7 +57,8 @@ void SceneManager::ChangeToNextScene()
     }
     switch (scene->GetName())
     {
-    case SceneName::TITLE: ChangeScene(SceneName::GAME); return;
+    case SceneName::TITLE: ChangeScene(SceneName::TitleShowcase); return;
+    case SceneName::TitleShowcase: ChangeScene(SceneName::GAME); return;
     case SceneName::GAME: ChangeScene(SceneName::RESULT); return;
     case SceneName::RESULT: ChangeScene(SceneName::TITLE); return;
     }

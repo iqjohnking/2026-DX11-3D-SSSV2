@@ -21,6 +21,16 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "TitleShowcaseBgm": {
+            "files": [
+                "assets/sound/maou_bgm_acoustic31.wav"
+            ],
+            "category": "BGM",
+            "loop": true,
+            "volume": 0.08,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "Bgm": {
             "files": [
                 "assets/sound/y2mate-BGMPianoHouseLoop59_1.wav"

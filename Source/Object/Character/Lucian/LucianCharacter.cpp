@@ -375,8 +375,15 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         const LucianActionController::Input input = ReadActionInput();
         // 先に「何を始めるか」を決める（回避・跳躍・攻撃・子機を掴むなど）。
         m_ActionController.HandleInput(input, gameDeltaTime, realDeltaTime);
+        if (m_IsActionPresentationActive && m_PresentationAction.has_value())
+        {
+            m_PresentationActionResult = m_ActionController.TryStart(m_PresentationAction.value(), m_PresentationDirection);
+        }
         // Actionを中断しない操作（子機の連射切替・Program・ロックオン・自爆の長押し）。
-        UpdateIndependentInput(realDeltaTime);
+        if (!m_IsActionPresentationActive)
+        {
+            UpdateIndependentInput(realDeltaTime);
+        }
         // 始めたActionと続いているActionを進める（終了判定・移動・Animationの切替・先行混合）。
         m_ActionController.Update(input, collision, gameDeltaTime);
         // 対象の失効を確認し、死亡・削除時は次の敵を探す。
@@ -386,7 +393,10 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 4. Actionの後の見た目（移動と姿勢が確定してから行う） =====
     // イベントが要求した粒子エフェクトを始め、終わったAction・Phaseの循環エフェクトを止める。
     // プレビュー開始でActionを取り消した場合も、循環エフェクトをここで止める。
-    UpdateEventEffects();
+    if (!m_IsActionPresentationActive)
+    {
+        UpdateEventEffects();
+    }
     // 体の当たり判定を移動後の位置へ合わせる。
     if (Collider* body = FindCollider(m_BodyColliderId))
     {
@@ -409,7 +419,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     UpdateCombatColliders();
 
     // ===== 6. 子機の射撃（このフレームの子機の位置と照準を使う） =====
-    if (IsInputEnabled() && !m_AnimationController.IsPreviewing())
+    if (!m_IsActionPresentationActive && IsInputEnabled() && !m_AnimationController.IsPreviewing())
     {
         m_Drone.UpdateShooting(m_Objects, gameDeltaTime);
     }
@@ -511,7 +521,8 @@ void LucianCharacter::ResetSkirtMotion()
 
 void LucianCharacter::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
 {
-    const bool isBoneSpring = preferences.SkirtMotion == PlayerPreferencesData::kSkirtMotionBoneSpring;
+    // タイトル演出は骨の揺れに固定し、通常ゲームの本機設定は書き換えない。
+    const bool isBoneSpring = m_IsActionPresentationActive || preferences.SkirtMotion == PlayerPreferencesData::kSkirtMotionBoneSpring;
     if (isBoneSpring == m_IsSkirtBoneSpringEnabled) return;
 
     m_IsSkirtBoneSpringEnabled = isBoneSpring;
@@ -689,6 +700,8 @@ void LucianCharacter::StopAnimationPreview()
 
 LucianActionController::Input LucianCharacter::ReadActionInput() const
 {
+    if (m_IsActionPresentationActive) return m_PresentationInput;
+
     LucianActionController::Input result;
     if (!IsInputEnabled()) return result;
 
@@ -1186,7 +1199,7 @@ void LucianCharacter::Draw()
 {
     if (!m_Model || !m_Shader) return;
 
-    const float deathOpacity = IsAlive() ? 1.0f : m_DeathOpacity;
+    const float deathOpacity = (IsAlive() ? 1.0f : m_DeathOpacity) * m_PresentationOpacity;
     if (deathOpacity <= 0.0f) return;
 
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
@@ -1244,7 +1257,7 @@ void LucianCharacter::DrawShadow()
 {
     if (!m_Model || !m_Shader) return;
 
-    const float deathOpacity = IsAlive() ? 1.0f : m_DeathOpacity;
+    const float deathOpacity = (IsAlive() ? 1.0f : m_DeathOpacity) * m_PresentationOpacity;
     if (deathOpacity <= 0.0f) return;
 
     // V1 と同じく髪・服は両面を投影し、更新済みの骨姿勢をそのまま使う。
@@ -1349,4 +1362,30 @@ void LucianCharacter::UpdateVictory(float deltaTime)
     }
     UpdateSwordCollider();
     UpdateCombatColliders();
+}
+
+LucianCharacter::ActionResult LucianCharacter::UpdateActionPresentation(const LucianActionController::Input& input,
+    std::optional<ActionState> action, const Vector3& direction, float deltaTime)
+{
+    m_IsActionPresentationActive = true;
+    m_PresentationInput = input;
+    m_PresentationAction = action;
+    m_PresentationDirection = direction;
+    m_PresentationActionResult = ActionResult::Rejected;
+    // Game が通常操作を無効にしていても、この更新内では演出の Action 要求を受ける。
+    SetGameInputEnabled(true);
+    UpdateFrame(deltaTime, deltaTime);
+    SetGameInputEnabled(false);
+    m_PresentationAction.reset();
+    return m_PresentationActionResult;
+}
+
+void LucianCharacter::ResetActionPresentation(const Transform& transform)
+{
+    m_IsActionPresentationActive = true;
+    m_PresentationInput = {};
+    m_ActionController.CancelActionAndStopMovement();
+    StopEventEffects();
+    SetTransform(transform);
+    SetMode(Mode::Combat);
 }

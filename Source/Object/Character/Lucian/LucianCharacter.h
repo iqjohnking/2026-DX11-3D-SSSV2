@@ -58,6 +58,12 @@ public:
     { return m_ActionController.IsSlowMotionActive() ? m_JustEvadeSettings.SlowTimeScale : 1.0f; }
     // 素材のある行動を開始し、条件を満たさない要求では状態を変更しない。
     ActionResult TryStartAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
+    // タイトル演出の入力だけを既存 Action へ渡す。物理・姿勢の更新も共用する。
+    ActionResult UpdateActionPresentation(const LucianActionController::Input& input,
+        std::optional<ActionState> action, const Vector3& direction, float deltaTime);
+    void ResetActionPresentation(const Transform& transform);
+    bool IsActionPresentationActive() const { return m_IsActionPresentationActive; }
+    void SetPresentationOpacity(float opacity) { m_PresentationOpacity = std::clamp(opacity, 0.0f, 1.0f); }
     ActionResult TryInteract();
     ActionResult TryToggleLockOn();
     ActionResult TryChangeLockOnTarget(bool isNext);
@@ -187,6 +193,12 @@ private:
     LucianAnimationDefinitionSet m_AnimationDefinitions;
     // Action設定から作る、Animation状態ごとの再生方法。AnimationController の借用元。
     LucianAnimationController::PlaybackTable m_Playbacks{};
+    bool m_IsActionPresentationActive = false;
+    float m_PresentationOpacity = 1.0f;
+    LucianActionController::Input m_PresentationInput;
+    std::optional<ActionState> m_PresentationAction;
+    Vector3 m_PresentationDirection{};
+    ActionResult m_PresentationActionResult = ActionResult::Rejected;
     Mode m_Mode = Mode::Normal;
     LucianActionController m_ActionController;
     LucianLockOn m_LockOn;

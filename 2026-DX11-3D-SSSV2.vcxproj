@@ -971,4 +971,14 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemGroup>
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotRangedActionController.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseScene.cpp" />
+    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseScene.h" />
+    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.cpp" />
+    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.h" />
+    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettings.h" />
+    <None Include="assets\settings\title_showcase.json" />
+    <None Include="assets\stage\title_showcase.json" />
+    <None Include="assets\texture\title_showcase_overlay.png" />
+  </ItemGroup>
 </Project>

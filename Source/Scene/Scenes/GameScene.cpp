@@ -22,6 +22,12 @@ bool GameScene::Initialize(Game& game, std::string& error)
     const AreaLightingSettings* lighting = m_Stage.Initialize(game, error);
     if (!lighting) return false;
 
+    // タイトル専用の曲から、ゲーム本体の共通 BGM へ切り替える。
+    if (!game.PlayBackgroundMusic(game.GetSceneFlowData().BackgroundMusic))
+    {
+        error = "Game background music could not be started.";
+        return false;
+    }
     ApplyAreaLightingSettings(*lighting);
     return true;
 }
@@ -95,7 +101,7 @@ void GameScene::UpdateGameOverMenu()
     }
     else
     {
-        scenes->ChangeScene(SceneName::TITLE);
+        scenes->ChangeScene(SceneName::TitleShowcase);
     }
 }
 

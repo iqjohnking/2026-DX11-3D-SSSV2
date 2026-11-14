@@ -139,6 +139,8 @@ void LucianSwordTrail::EndSegment(std::uint64_t streamId)
 
 void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, const Vector3& tip, std::uint64_t streamId)
 {
+    if (!IsActive()) return;
+
     const LucianSwordTrailSettings* style = m_Styles.Find(strength);
     if (!style) return;
 

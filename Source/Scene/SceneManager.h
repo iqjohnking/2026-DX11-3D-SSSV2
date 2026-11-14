@@ -15,7 +15,7 @@ public:
     SceneManager& operator=(const SceneManager&) = delete;
     void ChangeScene(std::unique_ptr<SceneBase> scene);
     void ChangeScene(SceneName name);
-    // TITLE → GAME → RESULT → TITLE の順で、次の場面への切り替えを予約する。
+    // 旧タイトル → 新タイトル → GAME → RESULT の順で切り替えを予約する。
     void ChangeToNextScene();
     SceneBase* GetCurrentScene() const { return m_CurrentScene.get(); }
     std::uint64_t GetSceneRevision() const { return m_SceneRevision; }

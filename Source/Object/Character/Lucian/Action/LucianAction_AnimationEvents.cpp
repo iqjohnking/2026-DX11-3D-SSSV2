@@ -88,6 +88,8 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     }
     else if (name.starts_with("Sound:"))
     {
+        if (m_Character.IsActionPresentationActive()) return;
+
         constexpr std::string_view prefix = "Sound:";
         const std::string sound = name.substr(prefix.size());
         const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();

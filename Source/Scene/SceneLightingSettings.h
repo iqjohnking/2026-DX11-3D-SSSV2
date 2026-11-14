@@ -17,7 +17,7 @@ struct ToonAreaSettings
     float ShadowThreshold = 0.45f;
     float ShadowSmoothness = 0.04f;
     float MinLight = 0.25f;
-    float Padding = 0.0f;
+    float IsTwoToneEnabled = 0.0f;
 };
 
 struct ToonSettings
@@ -29,6 +29,7 @@ struct ToonSettings
 static_assert(sizeof(DirectionalLightSettings) == 48);
 static_assert(offsetof(DirectionalLightSettings, Direction) == 32);
 static_assert(sizeof(ToonAreaSettings) == 32);
+static_assert(offsetof(ToonAreaSettings, IsTwoToneEnabled) == 28);
 static_assert(offsetof(ToonAreaSettings, ShadowThreshold) == 16);
 static_assert(sizeof(ToonSettings) == 64);
 static_assert(offsetof(ToonSettings, FaceToon) == 32);

@@ -187,7 +187,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
         OutputDebugStringA((flowError + "\n").c_str());
         return E_FAIL;
     }
-    m_SceneManager->ChangeScene(SceneName::TITLE);
+    m_SceneManager->ChangeScene(SceneName::TitleShowcase);
     std::string sceneError;
     if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
     {
@@ -280,7 +280,7 @@ void Game::Update(float realDeltaTime)
         (m_PauseMenu && m_PauseMenu->IsOpen());
     m_InputActions->SetInputMode(isMenuInput ? InputActions::InputMode::Menu : InputActions::InputMode::Player);
 #if defined(_DEBUG)
-    if (!isLoading && isGameplayActive && m_InputActions->IsPressed(InputAction::NextScene))
+    if (!isLoading && (isGameplayActive || (scene && scene->GetName() == SceneName::TitleShowcase)) && m_InputActions->IsPressed(InputAction::NextScene))
     {
         m_SceneManager->ChangeToNextScene();
     }
@@ -744,7 +744,7 @@ bool Game::UpdatePauseMenu()
         m_SoundManager->SetBgmDucking(1.0f);
         if (command == PauseMenu::Command::ReturnToTitle)
         {
-            m_SceneManager->ChangeScene(SceneName::TITLE);
+            m_SceneManager->ChangeScene(SceneName::TitleShowcase);
         }
         break;
     case PauseMenu::Command::PreferencesChanged:

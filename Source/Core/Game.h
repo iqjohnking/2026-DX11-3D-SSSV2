@@ -51,7 +51,12 @@ public:
     void RequestExit() { m_IsExitRequested = true; }
     bool ConsumeExitRequest();
     const SceneFlowData& GetSceneFlowData() const { return m_SceneFlowData; }
-    bool PlayBackgroundMusic(const std::string& name) { return m_BackgroundMusic.Play(name); }
+    bool PlayBackgroundMusic(const std::string& name)
+    {
+        // 同じ曲はリトライや再初期化で頭から再生し直さない。
+        if (m_BackgroundMusic.IsPlaying(name)) return true;
+        return m_BackgroundMusic.Play(name);
+    }
     bool ReloadRenderingSettings(std::string& message);
 #if defined(_DEBUG)
     void RequestGameplayCameraSettingsReload() { m_IsGameplayCameraReloadRequested = true; }

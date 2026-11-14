@@ -1,0 +1,230 @@
+{
+    "camera": {
+        "defaultProfileId": "third_person",
+        "farPlane": 1000.0,
+        "nearPlane": 0.10000000149011612,
+        "position": [
+            4.0,
+            2.299999952316284,
+            -7.0
+        ],
+        "profiles": {
+            "third_person": {
+                "angleSmoothSpeed": 8.0,
+                "arm": {
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "length": 5.0,
+                    "positionLagSpeed": 8.0,
+                    "focusRadius": 0.5,
+                    "focusCentering": 0.9,
+                    "recoverSpeed": 8.0,
+                    "socketOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ]
+                },
+                "fieldOfViewDegrees": 50.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "initialPitchDegrees": 12.0,
+                "inputMode": "Orbit",
+                "invertX": false,
+                "invertY": false,
+                "lookAheadMaxOffset": [
+                    2.0,
+                    1.0
+                ],
+                "lookAheadSmoothSpeed": 6.0,
+                "lookAheadSpace": "CameraLocal",
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "maxPitchDegrees": 75.0,
+                "minPitchDegrees": -75.0,
+                "mode": "Orbit",
+                "mouseRadiansPerPixel": 0.004999999888241291,
+                "pitchDegrees": 12.0,
+                "pitchSpeedDegrees": 90.0,
+                "yawDegrees": 0.0,
+                "yawSpeedDegrees": 120.0
+            }
+        },
+        "target": [
+            0.0,
+            0.8999999761581421,
+            -3.0
+        ]
+    },
+    "defaultMovementSettings": {
+        "directionHoldBreakAngleDegrees": 15.0,
+        "directionHoldSeconds": 3.0,
+        "enableRailAlign": false,
+        "mode": "Free3D",
+        "moveAxis": [
+            1.0,
+            0.0,
+            0.0
+        ],
+        "railAlignSpeed": 4.0,
+        "railAxis": [
+            1.0,
+            0.0,
+            0.0
+        ],
+        "railPoint": [
+            0.0,
+            0.0,
+            0.0
+        ]
+    },
+    "formatVersion": 2,
+    "lighting": {
+        "defaultProfileId": "default",
+        "profiles": {
+            "default": {
+                "directional": {
+                    "ambient": [
+                        0.15000000596046448,
+                        0.18000000715255737,
+                        0.25,
+                        1.0
+                    ],
+                    "diffuse": [
+                        1.0,
+                        0.9200000166893005,
+                        0.8600000143051147,
+                        1.0
+                    ],
+                    "direction": [
+                        0.46984630823135376,
+                        -0.5735763907432556,
+                        0.6710100769996643
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "minLight": 0.25,
+                        "shadowColor": [
+                            0.2632734179496765,
+                            0.295699805021286,
+                            0.5225216150283813,
+                            1.0
+                        ],
+                        "shadowSmoothness": 0.03999999910593033,
+                        "shadowThreshold": 0.44999998807907104
+                    },
+                    "face": {
+                        "minLight": 0.3499999940395355,
+                        "shadowColor": [
+                            0.2632734179496765,
+                            0.295699805021286,
+                            0.5225216150283813,
+                            1.0
+                        ],
+                        "shadowSmoothness": 0.0,
+                        "shadowThreshold": 0.4519999921321869
+                    }
+                }
+            }
+        }
+    },
+    "name": "Title showcase",
+    "objects": [
+        {
+            "active": true,
+            "id": "ground",
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.0,
+                "size": [
+                    200,
+                    1,
+                    200
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "StageGround",
+            "appearance": {
+                "tint": [
+                    1,
+                    1,
+                    1,
+                    0
+                ]
+            }
+        },
+        {
+            "active": true,
+            "id": "player",
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "properties": {
+                "bottomLength": 1.0,
+                "radius": 1.0,
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "transform": {
+                "position": [
+                    0,
+                    0,
+                    0
+                ],
+                "rotationDegrees": [
+                    0,
+                    180,
+                    0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "type": "Lucian"
+        }
+    ],
+    "playerId": "player",
+    "stageAreas": []
+}

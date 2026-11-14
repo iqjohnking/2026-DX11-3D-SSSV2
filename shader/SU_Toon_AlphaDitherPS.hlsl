@@ -44,7 +44,7 @@ struct ToonAreaParams
     float ShadowThreshold;
     float ShadowSmoothness;
     float MinLight;
-    float Padding;
+    float IsTwoToneEnabled;
 };
 
 cbuffer ToonBuffer : register(b8)
@@ -208,6 +208,12 @@ float4 main(in PixelInput input) : SV_Target
 
     float4 color;
     color.rgb = toonColor + Material.Emissive.rgb;
+    if (BodyToon.IsTwoToneEnabled > 0.5f)
+    {
+        // タイトルでは材質色を使わず、法線による二色だけで形を示す。
+        color.rgb = lerp(BodyToon.ShadowColor.rgb, Light.Diffuse.rgb,
+            step(BodyToon.ShadowThreshold, halfLambert));
+    }
     color.a = baseColor.a * Material.Diffuse.a * input.Color.a;
     color = ApplyInstanceOverride(color);
 
