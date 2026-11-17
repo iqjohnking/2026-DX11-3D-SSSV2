@@ -118,7 +118,7 @@ namespace
                 JsonData::Fail(entryContext + ".repeat", "is required only for atClipRatio (once or eachLoop).");
             }
             JsonData::ReadEnum(entry, "repeat", event.Repeat, {{"once", LucianEventRepeat::Once}, {"eachLoop", LucianEventRepeat::EachLoop}}, entryContext);
-            if (event.Name.starts_with("Effect:"))
+            if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect)
             {
                 if (!entry.contains("offset"))
                 {
@@ -981,7 +981,7 @@ namespace
             {
                 entry["repeat"] = (event.Repeat == LucianEventRepeat::EachLoop) ? "eachLoop" : "once";
             }
-            if (event.Name.starts_with("Effect:"))
+            if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect)
             {
                 entry["offset"] = {JsonData::Number(event.Offset.x), JsonData::Number(event.Offset.y), JsonData::Number(event.Offset.z)};
             }
@@ -1228,9 +1228,11 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
         {
             const LucianActionEventDefinition& event = actionSettings.Events[index];
             const std::string context = std::string(name) + ".events[" + std::to_string(index) + "].name: ";
-            if (event.Name.starts_with("Sound:"))
+            const LucianActionEventKind kind = GetLucianActionEventKind(event.Name);
+            if (kind == LucianActionEventKind::Sound)
             {
-                const std::vector<SoundDefinition>::iterator found = std::find_if(sounds.begin(), sounds.end(), [&event](const SoundDefinition& sound) { return sound.Name == event.Name.substr(6); });
+                const std::string soundName(GetLucianActionEventResourceName(event.Name));
+                const std::vector<SoundDefinition>::iterator found = std::find_if(sounds.begin(), sounds.end(), [&soundName](const SoundDefinition& sound) { return sound.Name == soundName; });
                 if (found == sounds.end())
                 {
                     error = context + "unknown " + event.Name;
@@ -1242,10 +1244,10 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
                     return false;
                 }
             }
-            else if (event.Name.starts_with("Effect:"))
+            else if (kind == LucianActionEventKind::Effect)
             {
                 ParticleEffectData effect;
-                if (!ParticleEffectPresets::Load(event.Name.substr(7), effect, error))
+                if (!ParticleEffectPresets::Load(std::string(GetLucianActionEventResourceName(event.Name)), effect, error))
                 {
                     error = context + error;
                     return false;

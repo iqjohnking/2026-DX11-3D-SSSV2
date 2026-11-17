@@ -59,18 +59,19 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 {
     const std::string& name = event.Name;
     m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, name});
-    if (name == "JustEvadeAreaHit")
+    const LucianActionEventKind kind = GetLucianActionEventKind(name);
+    if (kind == LucianActionEventKind::JustEvadeAreaHit)
     {
         if (m_ActionState == ActionState::JustEvadeAttack)
         {
             HitJustEvadeArea();
         }
     }
-    else if (name == "HitboxOff")
+    else if (kind == LucianActionEventKind::HitboxOff)
     {
         m_Character.m_Sword.EndAttackHitboxWindow();
     }
-    else if (name == "HitboxOn")
+    else if (kind == LucianActionEventKind::HitboxOn)
     {
         const LucianActionSettings* settings = GetAttackPhaseActionSettings();
         if (!settings || m_ActionPhase == LucianPhase::Landing) return;
@@ -79,19 +80,17 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 
         m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxRadius, settings->Attack.Strength);
     }
-    else if (name.starts_with("Effect:"))
+    else if (kind == LucianActionEventKind::Effect)
     {
-        constexpr std::string_view prefix = "Effect:";
-        const std::string effectName = name.substr(prefix.size());
+        const std::string effectName(GetLucianActionEventResourceName(name));
         const std::uint64_t phaseSerial = event.Phase.has_value() ? m_PhaseSerial : 0;
         m_StartedEffects.push_back({effectName, event.Offset, m_ActionEventSerial, phaseSerial});
     }
-    else if (name.starts_with("Sound:"))
+    else if (kind == LucianActionEventKind::Sound)
     {
         if (m_Character.IsActionPresentationActive()) return;
 
-        constexpr std::string_view prefix = "Sound:";
-        const std::string sound = name.substr(prefix.size());
+        const std::string sound(GetLucianActionEventResourceName(name));
         const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
         if (!sounds) return;
 

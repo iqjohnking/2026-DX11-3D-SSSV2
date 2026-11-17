@@ -268,11 +268,11 @@ bool LucianCharacter::BuildEventEffectEmitters(const LucianActionSettingsSet& ac
         std::map<std::string, std::size_t> countsInAction;
         for (const LucianActionEventDefinition& event : actionSettings.Events)
         {
-            if (!event.Name.starts_with("Effect:"))
+            if (GetLucianActionEventKind(event.Name) != LucianActionEventKind::Effect)
             {
                 continue;
             }
-            const std::string name = event.Name.substr(7);
+            const std::string name(GetLucianActionEventResourceName(event.Name));
             std::vector<std::unique_ptr<ParticleEmitter>>& emitters = eventEffectEmitters[name];
             if (++countsInAction[name] <= emitters.size())
             {
@@ -1333,7 +1333,8 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
     {
         for (const LucianActionEventDefinition& event : actionSettings.Events)
         {
-            if (event.Name.starts_with("Effect:") && !ParticleEffectPresets::Preload(event.Name.substr(7), cancelled, error)) return false;
+            if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
+                !ParticleEffectPresets::Preload(std::string(GetLucianActionEventResourceName(event.Name)), cancelled, error)) return false;
         }
     }
     return ParticleEffectPresets::Preload(data.Death.Effect, cancelled, error) &&

@@ -4,6 +4,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <SimpleMath.h>
 #include "Collision/AttackSettings.h"
@@ -57,6 +58,17 @@ struct LucianActionPhaseSettings
 // 時間の基準と値は一組だけ持つ。保存位置から基準を推測しない。
 enum class LucianEventTime { ActionRatio, PhaseRatio, PhaseSeconds, ClipRatio };
 using LucianEventRepeat = AnimationEventRepeat;
+
+// 動作イベントの名前の書式（設定ファイルの契約）。名前と種類の対応は LucianActionSettings.cpp の表だけが持つ。
+// 固定名：HitboxOn／HitboxOff／JustEvadeAreaHit。前置き付き：Sound:名前／Effect:名前（後ろの名前が空なら Invalid）。
+inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
+inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
+enum class LucianActionEventKind { Invalid, JustEvadeAreaHit, HitboxOn, HitboxOff, Sound, Effect };
+LucianActionEventKind GetLucianActionEventKind(std::string_view name);
+// 固定名の種類の名前。固定名を持たない種類（Sound／Effect／Invalid）は空。
+std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind);
+// Sound:／Effect: の後ろの名前。それ以外の種類は空。
+std::string_view GetLucianActionEventResourceName(std::string_view name);
 
 struct LucianActionEventDefinition
 {

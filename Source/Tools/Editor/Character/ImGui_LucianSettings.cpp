@@ -260,8 +260,6 @@ namespace
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
     enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, JustEvadeAreaHit, Invalid };
     constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect", "Just evade area hit"};
-    constexpr const char* kSoundPrefix = "Sound:";
-    constexpr const char* kEffectPrefix = "Effect:";
     constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
     // 選択肢に出す sounds.json の SE 名と particles.json のエフェクト名。毎フレーム読み直さず、初回と再読込ボタンでだけ読む。
@@ -309,30 +307,29 @@ namespace
         return s_Names;
     }
 
+    // 名前の判定は LucianActionSettings の共用関数。ここは選択肢の並びに合わせた種類へ読み替えるだけ。
     EventKind GetEventKind(const std::string& name)
     {
-        if (name == "JustEvadeAreaHit") return EventKind::JustEvadeAreaHit;
-
-        if (name == "HitboxOn") return EventKind::HitboxOn;
-
-        if (name == "HitboxOff") return EventKind::HitboxOff;
-
-        if (name.starts_with(kSoundPrefix)) return EventKind::Sound;
-
-        if (name.starts_with(kEffectPrefix)) return EventKind::Effect;
-
-        return EventKind::Invalid;
+        switch (GetLucianActionEventKind(name))
+        {
+        case LucianActionEventKind::JustEvadeAreaHit: return EventKind::JustEvadeAreaHit;
+        case LucianActionEventKind::HitboxOn: return EventKind::HitboxOn;
+        case LucianActionEventKind::HitboxOff: return EventKind::HitboxOff;
+        case LucianActionEventKind::Sound: return EventKind::Sound;
+        case LucianActionEventKind::Effect: return EventKind::Effect;
+        default: return EventKind::Invalid;
+        }
     }
 
     std::string MakeDefaultEventName(EventKind kind, const EventResourceNames& resources)
     {
         switch (kind)
         {
-        case EventKind::JustEvadeAreaHit: return "JustEvadeAreaHit";
-        case EventKind::HitboxOn: return "HitboxOn";
-        case EventKind::HitboxOff: return "HitboxOff";
-        case EventKind::Sound: return kSoundPrefix + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
-        default: return kEffectPrefix + (resources.Effects.empty() ? std::string() : resources.Effects.front());
+        case EventKind::JustEvadeAreaHit: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::JustEvadeAreaHit));
+        case EventKind::HitboxOn: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOn));
+        case EventKind::HitboxOff: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOff));
+        case EventKind::Sound: return std::string(kLucianSoundEventPrefix) + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
+        default: return std::string(kLucianEffectEventPrefix) + (resources.Effects.empty() ? std::string() : resources.Effects.front());
         }
     }
 
@@ -368,9 +365,9 @@ namespace
     }
 
     // Sound:／Effect: の後ろの名前を、設定ファイルにある名前から選ぶ。設定ファイルにない名前は missing と表示する。
-    bool SelectEventResource(const char* label, const char* prefix, std::string& eventName, const std::vector<std::string>& names)
+    bool SelectEventResource(const char* label, std::string_view prefix, std::string& eventName, const std::vector<std::string>& names)
     {
-        const std::string currentResourceName = eventName.substr(std::strlen(prefix));
+        const std::string currentResourceName(GetLucianActionEventResourceName(eventName));
         const bool isKnown = std::find(names.begin(), names.end(), currentResourceName) != names.end();
         std::string comboPreviewText = currentResourceName;
         if (!isKnown)
@@ -391,7 +388,7 @@ namespace
             {
                 if (ImGui::Selectable(name.c_str(), name == currentResourceName))
                 {
-                    eventName = prefix + name;
+                    eventName = std::string(prefix) + name;
                     isChanged = true;
                 }
             }
@@ -424,11 +421,11 @@ namespace
             const EventKind kind = GetEventKind(event.Name);
             if (kind == EventKind::Sound)
             {
-                isChanged |= SelectEventResource("Sound", kSoundPrefix, event.Name, resources.Sounds);
+                isChanged |= SelectEventResource("Sound", kLucianSoundEventPrefix, event.Name, resources.Sounds);
             }
             else if (kind == EventKind::Effect)
             {
-                isChanged |= SelectEventResource("Effect", kEffectPrefix, event.Name, resources.Effects);
+                isChanged |= SelectEventResource("Effect", kLucianEffectEventPrefix, event.Name, resources.Effects);
             }
             else if (kind == EventKind::Invalid)
             {
@@ -493,7 +490,7 @@ namespace
                 }
                 ImGui::TextDisabled("Full clip position; start / hold do not rescale it.");
             }
-            if (event.Name.starts_with("Effect:"))
+            if (kind == EventKind::Effect)
             {
                 isChanged |= ImGui::InputFloat3("Local offset", &event.Offset.x);
             }

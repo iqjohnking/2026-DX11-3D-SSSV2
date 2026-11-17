@@ -63,6 +63,79 @@ bool LucianActionPhaseSettings::IsValid() const
     return true;
 }
 
+namespace
+{
+    // 名前がそのまま種類になるイベント。新しい固定名はここへ一行足す。
+    struct FixedEventName
+    {
+        std::string_view Name;
+        LucianActionEventKind Kind;
+    };
+    constexpr FixedEventName kFixedEventNames[] =
+    {
+        {"JustEvadeAreaHit", LucianActionEventKind::JustEvadeAreaHit},
+        {"HitboxOn", LucianActionEventKind::HitboxOn},
+        {"HitboxOff", LucianActionEventKind::HitboxOff},
+    };
+
+    // 前置きの後ろに素材名が続くイベント。新しい前置きはここへ一行足す。
+    struct PrefixedEventName
+    {
+        std::string_view Prefix;
+        LucianActionEventKind Kind;
+    };
+    constexpr PrefixedEventName kPrefixedEventNames[] =
+    {
+        {kLucianSoundEventPrefix, LucianActionEventKind::Sound},
+        {kLucianEffectEventPrefix, LucianActionEventKind::Effect},
+    };
+}
+
+LucianActionEventKind GetLucianActionEventKind(std::string_view name)
+{
+    for (const FixedEventName& fixed : kFixedEventNames)
+    {
+        if (name == fixed.Name)
+        {
+            return fixed.Kind;
+        }
+    }
+    for (const PrefixedEventName& prefixed : kPrefixedEventNames)
+    {
+        // 前置きだけで素材名が空のものは無効。
+        if (name.starts_with(prefixed.Prefix) && name.size() > prefixed.Prefix.size())
+        {
+            return prefixed.Kind;
+        }
+    }
+    return LucianActionEventKind::Invalid;
+}
+
+std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind)
+{
+    for (const FixedEventName& fixed : kFixedEventNames)
+    {
+        if (fixed.Kind == kind)
+        {
+            return fixed.Name;
+        }
+    }
+    return {};
+}
+
+std::string_view GetLucianActionEventResourceName(std::string_view name)
+{
+    const LucianActionEventKind kind = GetLucianActionEventKind(name);
+    for (const PrefixedEventName& prefixed : kPrefixedEventNames)
+    {
+        if (prefixed.Kind == kind)
+        {
+            return name.substr(prefixed.Prefix.size());
+        }
+    }
+    return {};
+}
+
 bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSettings>& phases) const
 {
     if (!MathUtil::IsNonNegative(Time) || TimeBasis < LucianEventTime::ActionRatio || TimeBasis > LucianEventTime::ClipRatio ||
@@ -73,12 +146,12 @@ bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSet
 
     if ((TimeBasis == LucianEventTime::ActionRatio) == Phase.has_value()) return false;
 
-    const bool isEffect = Name.starts_with("Effect:") && Name.size() > 7;
-    if (Name != "HitboxOn" && Name != "HitboxOff" && Name != "JustEvadeAreaHit" && !isEffect && !(Name.starts_with("Sound:") && Name.size() > 6)) return false;
+    const LucianActionEventKind kind = GetLucianActionEventKind(Name);
+    if (kind == LucianActionEventKind::Invalid) return false;
 
     if (!std::isfinite(Offset.x) || !std::isfinite(Offset.y) || !std::isfinite(Offset.z)) return false;
 
-    if (!isEffect && Offset != DirectX::SimpleMath::Vector3::Zero) return false;
+    if (kind != LucianActionEventKind::Effect && Offset != DirectX::SimpleMath::Vector3::Zero) return false;
 
     bool isFound = false;
     for (const LucianActionPhaseSettings& phase : phases)
