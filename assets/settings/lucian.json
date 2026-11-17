@@ -81,7 +81,9 @@
     "justEvadeAttack": {
         "radius": 3.0,
         "verticalRange": 2.0,
-        "riseHeight": 5.0
+        "riseHeight": 5.0,
+        "riseSeconds": 0.2,
+        "invisibleSeconds": 1.8
     },
     "death": {
         "fadeStartRatio": 0.85,
@@ -539,29 +541,54 @@
                     "atPhaseSeconds": 0.0
                 },
                 {
-                    "name": "JustEvadeAreaHit",
+                    "name": "HitboxOn",
                     "phase": "Main",
                     "atPhaseSeconds": 0.1
                 },
                 {
-                    "name": "JustEvadeAreaHit",
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.2
+                },
+                {
+                    "name": "HitboxOn",
                     "phase": "Main",
                     "atPhaseSeconds": 0.5
                 },
                 {
-                    "name": "JustEvadeAreaHit",
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.6
+                },
+                {
+                    "name": "HitboxOn",
                     "phase": "Main",
                     "atPhaseSeconds": 0.9
                 },
                 {
-                    "name": "JustEvadeAreaHit",
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 1.0
+                },
+                {
+                    "name": "HitboxOn",
                     "phase": "Main",
                     "atPhaseSeconds": 1.3
                 },
                 {
-                    "name": "JustEvadeAreaHit",
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 1.4
+                },
+                {
+                    "name": "HitboxOn",
                     "phase": "Main",
                     "atPhaseSeconds": 1.7
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 1.8
                 }
             ],
             "phases": [
@@ -569,10 +596,28 @@
                     "name": "Main",
                     "animation": "JustEvadeAttack",
                     "end": "Time",
-                    "durationSeconds": 2.0,
+                    "durationSeconds": 2.4,
                     "playback": {
                         "playbackSpeed": 1.0
                     }
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttack",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.75,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false
+                },
+                {
+                    "input": "heavyAttackPressed",
+                    "target": "AirHeavyAttack",
+                    "phase": "Main",
+                    "startPhaseRatio": 0.75,
+                    "endPhaseRatio": 1.0,
+                    "grounded": false
                 }
             ]
         },

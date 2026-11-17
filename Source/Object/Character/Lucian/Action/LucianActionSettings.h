@@ -60,10 +60,10 @@ enum class LucianEventTime { ActionRatio, PhaseRatio, PhaseSeconds, ClipRatio };
 using LucianEventRepeat = AnimationEventRepeat;
 
 // 動作イベントの名前の書式（設定ファイルの契約）。名前と種類の対応は LucianActionSettings.cpp の表だけが持つ。
-// 固定名：HitboxOn／HitboxOff／JustEvadeAreaHit。前置き付き：Sound:名前／Effect:名前（後ろの名前が空なら Invalid）。
+// 固定名：HitboxOn／HitboxOff。前置き付き：Sound:名前／Effect:名前（後ろの名前が空なら Invalid）。
 inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
 inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
-enum class LucianActionEventKind { Invalid, JustEvadeAreaHit, HitboxOn, HitboxOff, Sound, Effect };
+enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect };
 LucianActionEventKind GetLucianActionEventKind(std::string_view name);
 // 固定名の種類の名前。固定名を持たない種類（Sound／Effect／Invalid）は空。
 std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind);

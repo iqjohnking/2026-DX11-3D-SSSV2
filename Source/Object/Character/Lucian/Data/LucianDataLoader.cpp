@@ -713,10 +713,12 @@ namespace
 
         const std::string counterContext = context + ".justEvadeAttack";
         const Json& counter = JsonData::Object(document, "justEvadeAttack", context);
-        JsonData::CheckKeys(counter, {"radius", "verticalRange", "riseHeight"}, true, counterContext);
+        JsonData::CheckKeys(counter, {"radius", "verticalRange", "riseHeight", "riseSeconds", "invisibleSeconds"}, true, counterContext);
         JsonData::ReadPositive(counter, "radius", data.JustEvadeAttack.Radius, counterContext);
         JsonData::ReadPositive(counter, "verticalRange", data.JustEvadeAttack.VerticalRange, counterContext);
         JsonData::ReadPositive(counter, "riseHeight", data.JustEvadeAttack.RiseHeight, counterContext);
+        JsonData::ReadPositive(counter, "riseSeconds", data.JustEvadeAttack.RiseSeconds, counterContext);
+        JsonData::ReadPositive(counter, "invisibleSeconds", data.JustEvadeAttack.InvisibleSeconds, counterContext);
 
         data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
 
@@ -782,10 +784,19 @@ namespace
         }
         if (deathEffect.IsLooping) JsonData::Fail(deathContext + ".effect", "must be a burst effect.");
         data.ActionSettings = ReadActionSettingsSet(document, context);
-        // 反撃は swordSlashes を自分の長さの中で使う。それより長い斬撃は途中で切れる。
-        if (data.SwordSlashes.MaxSeconds > data.ActionSettings.JustEvadeAttack.Phases.front().DurationSeconds)
+        // 反撃は、動作の前半（invisibleSeconds）で swordSlashes を使う。それより長い斬撃は途中で切れる。
+        const float counterSeconds = data.ActionSettings.JustEvadeAttack.Phases.front().DurationSeconds;
+        if (data.JustEvadeAttack.InvisibleSeconds > counterSeconds)
         {
-            JsonData::Fail(context + ".swordSlashes.maxSeconds", "must not exceed actions.JustEvadeAttack.phases[0].durationSeconds.");
+            JsonData::Fail(context + ".justEvadeAttack.invisibleSeconds", "must not exceed actions.JustEvadeAttack.phases[0].durationSeconds.");
+        }
+        if (data.JustEvadeAttack.RiseSeconds > counterSeconds)
+        {
+            JsonData::Fail(context + ".justEvadeAttack.riseSeconds", "must not exceed actions.JustEvadeAttack.phases[0].durationSeconds.");
+        }
+        if (data.SwordSlashes.MaxSeconds > data.JustEvadeAttack.InvisibleSeconds)
+        {
+            JsonData::Fail(context + ".swordSlashes.maxSeconds", "must not exceed justEvadeAttack.invisibleSeconds.");
         }
         if (data.ActionSettings.JustEvadeAttack.Attack.Strength != HitStrength::Light)
         {

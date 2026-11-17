@@ -646,12 +646,14 @@ void CharacterMovementComponent::StartKnockback(const Vector3& velocity, float s
     m_IsKnockbackLaunchPending = velocity.y > 0.0f;
 }
 
-void CharacterMovementComponent::StartLift(float height, float seconds)
+void CharacterMovementComponent::StartLift(float height, float riseSeconds, float holdSeconds)
 {
-    if (!std::isfinite(height) || height <= 0.0f || !std::isfinite(seconds) || seconds <= 0.0f) return;
+    if (!std::isfinite(height) || height <= 0.0f || !std::isfinite(riseSeconds) || riseSeconds <= 0.0f ||
+        !std::isfinite(holdSeconds) || holdSeconds < 0.0f) return;
 
     m_LiftHeight = height;
-    m_LiftSeconds = seconds;
+    m_LiftRiseSeconds = riseSeconds;
+    m_LiftSeconds = riseSeconds + holdSeconds;
     m_LiftElapsedSeconds = 0.0f;
     m_KnockbackRemaining = 0.0f;
     m_IsKnockbackLaunchPending = false;
@@ -695,9 +697,10 @@ void CharacterMovementComponent::Update(
     {
         // 軽い多段被弾ではリセットせず、同じ曲線で一度だけ持ち上げる。
         const float seconds = std::min(deltaTime, kMaximumFrameSeconds);
-        const float previousRatio = m_LiftElapsedSeconds / m_LiftSeconds;
+        // 上昇が終わった後の静止中は、割合が 1 のままなので速度は 0（その高さで浮く）。
+        const float previousRatio = std::min(m_LiftElapsedSeconds / m_LiftRiseSeconds, 1.0f);
         m_LiftElapsedSeconds = std::min(m_LiftElapsedSeconds + seconds, m_LiftSeconds);
-        const float ratio = m_LiftElapsedSeconds / m_LiftSeconds;
+        const float ratio = std::min(m_LiftElapsedSeconds / m_LiftRiseSeconds, 1.0f);
         const float previousHeight = m_LiftHeight * previousRatio * previousRatio * (3.0f - 2.0f * previousRatio);
         const float height = m_LiftHeight * ratio * ratio * (3.0f - 2.0f * ratio);
         verticalVelocity = (seconds > 0.0f) ? (height - previousHeight) / seconds : 0.0f;

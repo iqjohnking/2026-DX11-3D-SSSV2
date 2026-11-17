@@ -171,6 +171,24 @@ private:
     void UpdateEarSprings(float deltaTime);
     void UpdateSwordCollider();
     void UpdateCombatColliders();
+    // 精密回避の反撃の範囲判定（主役を中心とする円柱）。剣の判定と同じく窓を開閉し、命中は OnCollision で処理する。
+    // Launch は捕まえた敵を浮かせるだけ、Damage は攻撃を与える。
+    enum class JustEvadeAreaMode { Launch, Damage };
+    void OpenJustEvadeArea(JustEvadeAreaMode mode)
+    {
+        m_JustEvadeAreaMode = mode;
+        m_IsJustEvadeAreaEnabled = m_IsJustEvadeAreaPassedThisFrame = true;
+    }
+    void EndJustEvadeAreaWindow() { m_IsJustEvadeAreaEnabled = false; }
+    void DisableJustEvadeArea() { m_IsJustEvadeAreaEnabled = m_IsJustEvadeAreaPassedThisFrame = false; }
+    // 反撃の前半（分身が斬っている間）だけ姿を消す。分身の演出が終われば姿が戻る。
+    bool IsHiddenByJustEvadeAttack() const
+    {
+        return m_ActionController.GetActionState() == ActionState::JustEvadeAttack && m_SwordSlashes.IsActive();
+    }
+    void UpdateJustEvadeAreaCollider();
+    // 自身から相手の判定中心までの間に地形があるか。遮蔽物越しには命中させない。
+    bool IsBlockedByStage(const DirectX::SimpleMath::Vector3& targetCenter) const;
     void UpdateEventEffects();
     void StopEventEffects();
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
@@ -184,6 +202,16 @@ private:
     ColliderId m_BodyColliderId = 0;
     ColliderId m_HurtColliderId = 0;
     ColliderId m_JustEvadeColliderId = 0;
+    // 精密回避の反撃の範囲判定。剣の判定とは別に持つ。
+    ColliderId m_JustEvadeAttackColliderId = 0;
+    JustEvadeAreaMode m_JustEvadeAreaMode = JustEvadeAreaMode::Damage;
+    bool m_IsJustEvadeAreaEnabled = false;
+    // 一フレームで開閉した窓も、そのフレームの衝突判定へ渡す。
+    bool m_IsJustEvadeAreaPassedThisFrame = false;
+    // Launch で浮かせた敵と浮遊の長さ。反撃の終了時に浮遊を止める。
+    std::vector<std::uint64_t> m_JustEvadeLiftedIds;
+    // 敵を上昇させた後に、その高さで浮かせたままにする秒数。
+    float m_JustEvadeLiftHoldSeconds = 0.0f;
     LucianJustEvadeSettings m_JustEvadeSettings{};
     LucianJustEvadeAttackSettings m_JustEvadeAttackSettings{};
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;

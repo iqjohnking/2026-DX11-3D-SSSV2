@@ -258,8 +258,8 @@ namespace
     }
 
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
-    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, JustEvadeAreaHit, Invalid };
-    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect", "Just evade area hit"};
+    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Invalid };
+    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect"};
     constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
     // 選択肢に出す sounds.json の SE 名と particles.json のエフェクト名。毎フレーム読み直さず、初回と再読込ボタンでだけ読む。
@@ -312,7 +312,6 @@ namespace
     {
         switch (GetLucianActionEventKind(name))
         {
-        case LucianActionEventKind::JustEvadeAreaHit: return EventKind::JustEvadeAreaHit;
         case LucianActionEventKind::HitboxOn: return EventKind::HitboxOn;
         case LucianActionEventKind::HitboxOff: return EventKind::HitboxOff;
         case LucianActionEventKind::Sound: return EventKind::Sound;
@@ -325,7 +324,6 @@ namespace
     {
         switch (kind)
         {
-        case EventKind::JustEvadeAreaHit: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::JustEvadeAreaHit));
         case EventKind::HitboxOn: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOn));
         case EventKind::HitboxOff: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOff));
         case EventKind::Sound: return std::string(kLucianSoundEventPrefix) + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());

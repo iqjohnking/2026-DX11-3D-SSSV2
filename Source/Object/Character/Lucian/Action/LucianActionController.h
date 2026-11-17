@@ -226,8 +226,8 @@ private:
     bool BeginJustEvadeAttack();
     void UpdateJustEvadeAttack();
     void ApplyJustEvadeAttackMovement(const StageCollisionData& collision, float deltaTime);
-    void HitJustEvadeArea();
-    void EndJustEvadeAttack();
+    // isReleasingEnemies が false なら、浮かせた敵はそのまま浮かせ、自分の時間切れで降ろす（空中攻撃へつなぐとき）。
+    void EndJustEvadeAttack(bool isReleasingEnemies = true);
     bool BeginRun();
 
     bool BeginAttackA();
@@ -338,7 +338,6 @@ private:
     bool m_IsGroundJumpRequested = false;
     bool m_IsJustEvadeRequested = false;
     float m_SlowMotionRemainingSeconds = 0.0f;
-    std::vector<std::uint64_t> m_JustEvadeTargetIds;
     DirectX::SimpleMath::Vector3 m_DashDirection{};
     // 走り続ける意図（入力が Run でなくても走る）。Actionとは独立し、停止・Walk・攻撃開始で解除する。
     bool m_HasRunIntent = false;

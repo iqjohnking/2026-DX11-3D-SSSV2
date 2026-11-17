@@ -83,9 +83,9 @@
 
 ## 1.10 精準迴避、慢動作與反擊（原 F042–F044）
 
-閃避中另有一顆感測球，碰到敵方攻擊就算精準迴避成功，世界進入慢動作。慢動作期間按輕攻擊發動升空範圍反擊：起招時圈選範圍內的敵人，之後依事件時間逐次造成傷害。
+閃避中另有一顆感測球，碰到敵方攻擊就算精準迴避成功，世界進入慢動作。慢動作期間按輕攻擊發動升空範圍反擊：起招時以主角為中心開一次範圍判定，被抓到的敵人與主角在 `riseSeconds`（0.2 秒）內一口氣升到 `riseHeight`，之後一起停在空中直到動作結束；前半 `invisibleSeconds`（1.8 秒）主角隱形，依 `HitboxOn`／`HitboxOff` 事件開關同一個範圍判定五次，判定內的敵人都會受到攻擊。隱形解除後到動作結束的這段（0.6 秒）可按輕攻擊或重攻擊接空中輕攻擊／空中重攻擊，此時敵人仍浮在空中。
 
-- **使用技巧**：Sensor 碰撞體（只收接觸通知、不扣血）；時間縮放（世界用 gameDeltaTime，倒數、UI 與鏡頭用 realDeltaTime，慢動作不會拖長自己）；反擊在起招時用距離與射線遮擋篩選目標並保存 ID，之後按 ID 找回敵人。
-- **設定**：`justEvade.radiusScale`、`slowTimeScale`（0.2）、`slowSeconds`（0.8）、`actions.JustEvadeAttack` 的範圍與事件時間。
-- **限制**：成功條件是空間接觸，沒有「起手幾幀內」的時間窗。分身劍只是演出，傷害來自範圍事件（見 7.5）。
+- **使用技巧**：Sensor 碰撞體（只收接觸通知、不扣血）；時間縮放（世界用 gameDeltaTime，倒數、UI 與鏡頭用 realDeltaTime，慢動作不會拖長自己）；反擊的範圍判定是一般的 Attack 碰撞體（圓柱），命中走與劍相同的 `OnCollision`（敵我判斷、射線遮擋、命中記錄）；每次 `HitboxOn` 清除命中記錄，所以五段都能命中同一敵人。
+- **設定**：`justEvade.radiusScale`、`slowTimeScale`（0.2）、`slowSeconds`（0.8）、`justEvadeAttack` 的 `radius`、`verticalRange`、`riseHeight`、`riseSeconds`、`invisibleSeconds`，以及 `actions.JustEvadeAttack` 的事件時間與 transitions（接空中攻擊的時段）。
+- **限制**：成功條件是空間接觸，沒有「起手幾幀內」的時間窗。分身劍只是演出，傷害來自範圍判定（見 7.5）。
 - **實作**：[LucianAction_JustEvadeAttack.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_JustEvadeAttack.cpp)、[Game.cpp](../../../Source/Core/Game.cpp)

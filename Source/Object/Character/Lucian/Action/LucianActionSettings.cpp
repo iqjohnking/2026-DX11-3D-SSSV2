@@ -73,7 +73,6 @@ namespace
     };
     constexpr FixedEventName kFixedEventNames[] =
     {
-        {"JustEvadeAreaHit", LucianActionEventKind::JustEvadeAreaHit},
         {"HitboxOn", LucianActionEventKind::HitboxOn},
         {"HitboxOff", LucianActionEventKind::HitboxOff},
     };

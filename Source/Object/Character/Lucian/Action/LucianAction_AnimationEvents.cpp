@@ -60,16 +60,10 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     const std::string& name = event.Name;
     m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, name});
     const LucianActionEventKind kind = GetLucianActionEventKind(name);
-    if (kind == LucianActionEventKind::JustEvadeAreaHit)
-    {
-        if (m_ActionState == ActionState::JustEvadeAttack)
-        {
-            HitJustEvadeArea();
-        }
-    }
-    else if (kind == LucianActionEventKind::HitboxOff)
+    if (kind == LucianActionEventKind::HitboxOff)
     {
         m_Character.m_Sword.EndAttackHitboxWindow();
+        m_Character.EndJustEvadeAreaWindow();
     }
     else if (kind == LucianActionEventKind::HitboxOn)
     {
@@ -78,6 +72,13 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 
         if (!m_Character.GetMovement().IsGrounded() && !IsAirAction(m_ActionState)) return;
 
+        // 精密回避の反撃は剣ではなく、主役を中心とする範囲で判定する。一段ごとに同じ相手へ再び命中できるようにする。
+        if (m_ActionState == ActionState::JustEvadeAttack)
+        {
+            m_Character.m_MeleeHitObjectIds.clear();
+            m_Character.OpenJustEvadeArea(LucianCharacter::JustEvadeAreaMode::Damage);
+            return;
+        }
         m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxRadius, settings->Attack.Strength);
     }
     else if (kind == LucianActionEventKind::Effect)
@@ -189,6 +190,11 @@ void LucianActionController::CloseAttackHitbox()
     if (Collider* attack = m_Character.FindCollider(m_Character.m_SwordColliderId))
     {
         attack->IsEnabled = false;
+    }
+    m_Character.DisableJustEvadeArea();
+    if (Collider* area = m_Character.FindCollider(m_Character.m_JustEvadeAttackColliderId))
+    {
+        area->IsEnabled = false;
     }
 }
 

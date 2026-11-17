@@ -50,7 +50,8 @@ public:
         std::optional<float> verticalVelocity = std::nullopt);
     // 外力は入力速度より優先し、時間とともに減衰する。上向き速度は開始時に一度だけ適用する。
     void StartKnockback(const Vector3& velocity, float seconds);
-    void StartLift(float height, float seconds);
+    // riseSeconds で height まで持ち上げ、その後 holdSeconds だけ同じ高さで浮いたままにする。
+    void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f);
     void StopLift();
     bool IsLiftActive() const { return m_LiftElapsedSeconds < m_LiftSeconds; }
     bool IsKnockbackActive() const { return m_KnockbackRemaining > 0.0f; }
@@ -71,6 +72,8 @@ private:
     struct MovementStep;
     Settings m_Settings{};
     float m_LiftHeight = 0.0f;
+    // 上昇にかける秒数。m_LiftSeconds は上昇と静止を合わせた全体の秒数。
+    float m_LiftRiseSeconds = 0.0f;
     float m_LiftSeconds = 0.0f;
     float m_LiftElapsedSeconds = 0.0f;
     AreaMovementSettings m_AreaSettings{};

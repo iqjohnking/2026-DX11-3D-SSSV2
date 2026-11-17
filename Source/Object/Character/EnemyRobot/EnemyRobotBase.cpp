@@ -126,9 +126,9 @@ void EnemyRobotBase::SetTransform(const Transform& transform)
 }
 
 // ===== 毎フレームの更新と描画 =====
-void EnemyRobotBase::StartLift(float height, float seconds)
+void EnemyRobotBase::StartLift(float height, float riseSeconds, float holdSeconds)
 {
-    EnemyBase::StartLift(height, seconds);
+    EnemyBase::StartLift(height, riseSeconds, holdSeconds);
     if (IsAlive() && GetActionState() != ActionState::Damaged)
     {
         GetActionController().OnDamaged();

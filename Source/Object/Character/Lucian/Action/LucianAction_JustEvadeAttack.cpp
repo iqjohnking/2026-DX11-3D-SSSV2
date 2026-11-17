@@ -1,8 +1,7 @@
 ﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
 
-#include <cmath>
+#include <algorithm>
 
-#include "Collision/CollisionSystem.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/ObjectManager.h"
 
@@ -22,30 +21,17 @@ bool LucianActionController::BeginJustEvadeAttack()
     EnterSwordAttack(Vector3::Zero);
     const LucianJustEvadeAttackSettings& settings = m_Character.m_JustEvadeAttackSettings;
     const float seconds = GetCurrentPhaseDurationSeconds();
-    m_JustEvadeTargetIds.clear();
-    const Vector3 origin = m_Character.GetTransform().GetPosition();
-    for (const std::shared_ptr<ObjectBase>& object : m_Character.m_Objects.GetObjects())
-    {
-        CharacterBase* target = dynamic_cast<CharacterBase*>(object.get());
-        if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) continue;
-
-        Vector3 offset = target->GetTransform().GetPosition() - origin;
-        if (std::abs(offset.y) > settings.VerticalRange) continue;
-
-        offset.y = 0.0f;
-        if (offset.LengthSquared() > settings.Radius * settings.Radius) continue;
-
-        const Segment trace{origin + Vector3::Up * target->GetMovement().GetCapsule().Radius,
-            target->GetTransform().GetPosition() + Vector3::Up * target->GetMovement().GetCapsule().Radius};
-        float hitT = 1.0f;
-        if (m_Character.m_Collision.RaycastStage(trace, hitT) && hitT < 1.0f) continue;
-
-        target->StartLift(settings.RiseHeight, seconds);
-        m_JustEvadeTargetIds.push_back(target->GetId());
-    }
-    m_Character.GetMovement().StartLift(settings.RiseHeight, seconds);
-    // 反撃の間は、本体の剣を隠して分身だけを振る。
-    m_Character.m_SwordSlashes.Begin(seconds, true, m_Character.m_Sword);
+    // 「ハッ！」と一気に上がり、動作の終わりまでその高さで浮く。敵も同じ上がり方・同じ終わりにそろえる。
+    const float holdSeconds = std::max(seconds - settings.RiseSeconds, 0.0f);
+    // 範囲判定をこのフレームだけ開き、捕まえた敵を浮かせる（LucianCharacter::OnCollision の Launch）。
+    m_Character.m_JustEvadeLiftedIds.clear();
+    m_Character.m_JustEvadeLiftHoldSeconds = holdSeconds;
+    m_Character.OpenJustEvadeArea(LucianCharacter::JustEvadeAreaMode::Launch);
+    m_Character.EndJustEvadeAreaWindow();
+    // 主役も敵と同じ高さへ跳ぶ。攻撃は JSON の HitboxOn／HitboxOff で開く範囲判定が与える。
+    m_Character.GetMovement().StartLift(settings.RiseHeight, settings.RiseSeconds, holdSeconds);
+    // 前半の間は、姿を消し、本体の剣を隠して分身だけを振る。終われば姿が戻る。
+    m_Character.m_SwordSlashes.Begin(settings.InvisibleSeconds, true, m_Character.m_Sword);
     BeginActionEvents(true);
     return true;
 }
@@ -55,42 +41,25 @@ void LucianActionController::ApplyJustEvadeAttackMovement(const StageCollisionDa
     m_Character.GetMovement().Update(m_Character.GetTransform(), collision, Vector3::Zero, false, deltaTime);
 }
 
-void LucianActionController::HitJustEvadeArea()
-{
-    const AttackSettings* attack = GetActiveAttack();
-    if (!attack) return;
-
-    for (std::uint64_t id : m_JustEvadeTargetIds)
-    {
-        ObjectBase* object = m_Character.m_Objects.FindObject(id);
-        CharacterBase* target = dynamic_cast<CharacterBase*>(object);
-        if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) continue;
-
-        Vector3 direction = target->GetTransform().GetPosition() - m_Character.GetTransform().GetPosition();
-        direction.y = 0.0f;
-        if (direction.LengthSquared() <= 1.0e-6f)
-        {
-            direction = Vector3::Forward;
-        }
-        direction.Normalize();
-        target->TakeHit({*attack, direction});
-    }
-}
-
-void LucianActionController::EndJustEvadeAttack()
+void LucianActionController::EndJustEvadeAttack(bool isReleasingEnemies)
 {
     m_Character.GetMovement().StopLift();
     m_Character.m_SwordSlashes.End(m_Character.m_Sword);
-    for (std::uint64_t id : m_JustEvadeTargetIds)
+    m_Character.DisableJustEvadeArea();
+    // Launch で浮かせた敵の浮遊を止める。
+    if (isReleasingEnemies)
     {
-        ObjectBase* object = m_Character.m_Objects.FindObject(id);
-        CharacterBase* target = dynamic_cast<CharacterBase*>(object);
-        if (target)
+        for (std::uint64_t id : m_Character.m_JustEvadeLiftedIds)
         {
-            target->StopLift();
+            ObjectBase* object = m_Character.m_Objects.FindObject(id);
+            CharacterBase* target = dynamic_cast<CharacterBase*>(object);
+            if (target)
+            {
+                target->StopLift();
+            }
         }
     }
-    m_JustEvadeTargetIds.clear();
+    m_Character.m_JustEvadeLiftedIds.clear();
 }
 
 void LucianActionController::UpdateJustEvadeAttack()

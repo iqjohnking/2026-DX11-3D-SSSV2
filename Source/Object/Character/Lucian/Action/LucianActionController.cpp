@@ -656,6 +656,11 @@ bool LucianActionController::BeginActionAnimation(ActionState actionState, bool 
 // 表示の開始が成功してから、前の判定を閉じて正式なActionを切り替える。
 void LucianActionController::InitializeActionState(ActionState actionState)
 {
+    // 反撃から空中攻撃へつなぐ。自分の浮遊は止めるが、敵は浮かせたままにして連携できるようにする。
+    if (m_ActionState == ActionState::JustEvadeAttack && actionState != ActionState::JustEvadeAttack)
+    {
+        EndJustEvadeAttack(false);
+    }
     CloseAttackHitbox();
     ++m_ActionInstanceId;
     m_ChargeLevelIndex.reset();

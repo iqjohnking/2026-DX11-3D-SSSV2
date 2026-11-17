@@ -39,6 +39,10 @@ struct LucianJustEvadeAttackSettings
     float Radius = 0.0f;
     float VerticalRange = 0.0f;
     float RiseHeight = 0.0f;
+    // RiseHeight まで一気に上がる秒数。その後は動作の終わりまで同じ高さで浮く。
+    float RiseSeconds = 0.0f;
+    // 動作の頭から数えて、姿を消して斬る演出の長さ。これが過ぎると姿が戻り、空中攻撃へつなげられる。
+    float InvisibleSeconds = 0.0f;
 };
 
 // 無人機を掴んだときの体の傾き。速度の変化に合わせて傾ける。

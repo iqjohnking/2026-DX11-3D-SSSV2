@@ -29,7 +29,7 @@ public:
     CharacterMovementComponent& GetMovement() { return m_Movement; }
     const CharacterMovementComponent& GetMovement() const { return m_Movement; }
     // 打ち上げ。既定は移動だけを持ち上げる。打ち上げ中の行動を決める種類は上書きする。
-    virtual void StartLift(float height, float seconds) { m_Movement.StartLift(height, seconds); }
+    virtual void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f) { m_Movement.StartLift(height, riseSeconds, holdSeconds); }
     virtual void StopLift() { m_Movement.StopLift(); }
     // 衝突通知後の一括補正。派生型や攻撃側を参照せず、各判定を同じ量だけ移動する。
     void ApplyBodyPush(const Vector3& displacement, const StageCollisionData& collision);
