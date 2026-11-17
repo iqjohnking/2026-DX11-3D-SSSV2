@@ -171,7 +171,9 @@ void InputManager::ReadKeyboard()
     std::vector<GameInputKeyState> keys(reading->GetKeyCount());
     const std::uint32_t count = reading->GetKeyState(static_cast<std::uint32_t>(keys.size()), keys.data());
     for (std::uint32_t index = 0; index < count; ++index)
+    {
         m_Keys[keys[index].virtualKey] = true;
+    }
 }
 void InputManager::ReadMouse()
 {

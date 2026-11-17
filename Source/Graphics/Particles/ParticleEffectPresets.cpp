@@ -273,8 +273,12 @@ bool ParticleEffectPresets::Preload(const std::string& effectName, const std::at
         return false;
     }
     for (const ParticleEffectLayerData& layer : data.Layers)
+    {
         for (const std::string& path : layer.TexturePaths)
+        {
             if (cancelled.load() || !resources->LoadTexture(path, error)) return false;
+        }
+    }
     return !cancelled.load() && resources->LoadShader("shader/SpriteVS.cso", "shader/ParticlePS.cso", error);
 }
 

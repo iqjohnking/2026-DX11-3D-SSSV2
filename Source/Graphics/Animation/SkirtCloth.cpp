@@ -71,7 +71,11 @@ Vector3 SkinPosition(const SkinnedVertex3D& vertex, std::span<const Matrix> bone
         position += Vector3::Transform(vertex.Vertex.Position, boneMatrices[bone]) * weight;
         totalWeight += weight;
     }
-    return (totalWeight > 0.0f) ? position : vertex.Vertex.Position;
+    if (totalWeight > 0.0f)
+    {
+        return position;
+    }
+    return vertex.Vertex.Position;
 }
 
 Vector3 SkinDirection(const Vector3& direction, const SkinnedVertex3D& vertex, std::span<const Matrix> boneMatrices)
@@ -272,8 +276,12 @@ void SkirtCloth::Update(
     }
     // 初期化、再開、固定刻み未満のフレームでも、現在の脚から押し出す。
     for (int iteration = 0; iteration < kConstraintIterations; ++iteration)
+    {
         for (Particle& particle : m_Particles)
+        {
             ResolveLegCollisions(particle, legCapsules);
+        }
+    }
     UpdateRenderMesh(boneMatrices, actorInverse);
     m_IsPoseAvailable = m_RenderMesh.UpdateVertices(m_OutputVertices);
 }
@@ -370,7 +378,9 @@ void SkirtCloth::Step(float stepSeconds, std::span<const BoundingCapsule> legCap
             b.Position -= correction * (b.Mobility / mobility);
         }
         for (Particle& particle : m_Particles)
+        {
             ResolveLegCollisions(particle, legCapsules);
+        }
     }
 
     // 変位と速度の上限で、急な移動による発散を抑える。

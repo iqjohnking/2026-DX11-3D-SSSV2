@@ -59,10 +59,12 @@ namespace
             const nlohmann::json& values = JsonData::Object(document, pageKey, context);
             std::vector<const char*> keys;
             for (const PreferenceBinding& binding : kBindings)
+            {
                 if (binding.Page == page)
                 {
                     keys.push_back(binding.Key);
                 }
+            }
             JsonData::CheckKeys(values, std::span<const char* const>(keys), false, pageContext);
             for (const PreferenceBinding& binding : kBindings)
             {
@@ -108,7 +110,11 @@ float PlayerPreferences::GetValue(const PlayerPreferencesData& data, const Prefe
 {
     if (binding.Toggle)
     {
-        return data.*binding.Toggle ? 1.0f : 0.0f;
+        if (data.*binding.Toggle)
+        {
+            return 1.0f;
+        }
+        return 0.0f;
     }
     if (binding.Slider)
     {
@@ -123,7 +129,11 @@ float PlayerPreferences::GetValue(const PlayerPreferencesData& data, const Prefe
 float PlayerPreferences::GetDisplayValue(const PlayerPreferencesData& data, const PreferenceBinding& binding, int authoredChoice)
 {
     const float value = GetValue(data, binding);
-    return (binding.Choice && value < 0.0f) ? static_cast<float>(authoredChoice) : value;
+    if (binding.Choice && value < 0.0f)
+    {
+        return static_cast<float>(authoredChoice);
+    }
+    return value;
 }
 void PlayerPreferences::SetValue(PlayerPreferencesData& data, const PreferenceBinding& binding, float value)
 {

@@ -40,7 +40,11 @@ namespace
         }
         stream >> std::ws;
         // '12abc' のように数値の後ろに余計な文字がある場合は受け入れない。
-        return stream.eof() ? value : defaultValue;
+        if (stream.eof())
+        {
+            return value;
+        }
+        return defaultValue;
     }
 }
 
@@ -98,7 +102,11 @@ float IniFile::ReadFloat(
     float defaultValue)
 {
     const float value = ReadNumber<float>(path, section, key, defaultValue);
-    return std::isfinite(value) ? value : defaultValue;
+    if (std::isfinite(value))
+    {
+        return value;
+    }
+    return defaultValue;
 }
 
 bool IniFile::ReadBool(
@@ -116,7 +124,11 @@ bool IniFile::ReadBool(
         value.begin(),
         [](wchar_t character)
     {
-        return (character >= L'A' && character <= L'Z') ? static_cast<wchar_t>(character + (L'a' - L'A')) : character;
+        if (character >= L'A' && character <= L'Z')
+        {
+            return static_cast<wchar_t>(character + (L'a' - L'A'));
+        }
+        return character;
     });
     if (value == L"true" || value == L"1" || value == L"yes" || value == L"on")
     {

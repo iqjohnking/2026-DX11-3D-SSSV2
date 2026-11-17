@@ -55,7 +55,13 @@ public:
     void GetActionHints(std::vector<ActionHint>& outHints) const override;
     bool IsJustEvadeMessageVisible() const override { return m_JustEvadeMessageRemainingSeconds > 0.0f; }
     float GetGameTimeScale() const override
-    { return m_ActionController.IsSlowMotionActive() ? m_JustEvadeSettings.SlowTimeScale : 1.0f; }
+    {
+        if (m_ActionController.IsSlowMotionActive())
+        {
+            return m_JustEvadeSettings.SlowTimeScale;
+        }
+        return 1.0f;
+    }
     // 素材のある行動を開始し、条件を満たさない要求では状態を変更しない。
     ActionResult TryStartAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
     // タイトル演出の入力だけを既存 Action へ渡す。物理・姿勢の更新も共用する。
@@ -96,12 +102,18 @@ public:
     {
         m_SkirtSettings = settings;
         m_SkirtCloth.SetSettings(settings.Cloth);
-        for (BoneSpringChain& strip : m_SkirtSprings) strip.SetSettings(settings.Spring);
+        for (BoneSpringChain& strip : m_SkirtSprings)
+        {
+            strip.SetSettings(settings.Spring);
+        }
     }
     const BoneSpringSettings& GetEarSpringSettings() const { return m_EarSprings[0].GetSettings(); }
     void SetEarSpringSettings(const BoneSpringSettings& settings)
     {
-        for (BoneSpringChain& ear : m_EarSprings) ear.SetSettings(settings);
+        for (BoneSpringChain& ear : m_EarSprings)
+        {
+            ear.SetSettings(settings);
+        }
     }
     bool IsSkirtBoneSpringEnabled() const { return m_IsSkirtBoneSpringEnabled; }
 #endif

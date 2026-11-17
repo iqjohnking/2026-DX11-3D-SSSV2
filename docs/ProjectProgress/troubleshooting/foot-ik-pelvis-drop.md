@@ -10,7 +10,7 @@
 
 以為是 Foot IK 抓地的距離不夠長，想把它加長到台階的高度。實際上：
 
-- 站立用的 Idle、CombatIdle 在 `assets/animation_settings/lucian_animations.json` 已經把 `footIKContactRange` 設成 0.75，`lucian.json` 的 `footIK.searchDown` 也有 0.5，都比 0.3 大，已經找得到下面的地板。
+- 站立用的 Idle、CombatIdle 在 `assets/settings/lucian_animations.json` 已經把 `footIKMinContactRange` 設成 0.75，比 0.3 大，已經找得到下面的地板（當時還有一個獨立的 `footIK.searchDown` 0.5，後來合併進 contactRange，見 foot-ik-contact-range.md）。
 - 如果把所有動畫共用的 `footIK.contactRange`（0.06）加大到 0.3，走路和跑步時離地 0.3 以內的腳都會被拉回地面，跑步動畫會像腳黏在地上。不要這樣改。
 
 ## 真正的原因

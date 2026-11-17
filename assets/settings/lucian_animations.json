@@ -4,24 +4,24 @@
         "animationFile": "",
         "loop": false,
         "footIKEnabled": true,
-        "footIKSearchDown": 0.0,
-        "footIKContactRange": 0.0,
+        "footIKMinContactRange": 0.0,
         "modelYawOffsetDegrees": 0.0
     },
     "animations": {
         "Idle": {
             "animationFile": "DX11_Lucian_SF_Idel_Anim.fbx",
             "loop": true,
-            "footIKContactRange": 0.75
+            "footIKMinContactRange": 0.75
         },
         "CombatIdle": {
             "animationFile": "DX11_Lucian_SF_Sword_Idle_Anim.fbx",
             "loop": true,
-            "footIKContactRange": 0.75
+            "footIKMinContactRange": 0.75
         },
         "Walk": {
-            "animationFile": "DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx",
-            "loop": true
+            "animationFile": "Walking.fbx",
+            "loop": true,
+            "footIKMinContactRange": 0.00
         },
         "Jog": {
             "animationFile": "DX11_Lucian_SF_Jog_Fwd_Loop_Anim.fbx",

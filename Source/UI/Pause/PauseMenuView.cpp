@@ -148,11 +148,17 @@ void PauseMenuView::DrawChoiceRow(const DrawContext& c, const PreferenceBinding&
 
     const auto label = [&binding](int choice) -> const wchar_t*
     {
-        return binding.Toggle ? kToggleLabels[choice] : binding.Choices[static_cast<std::size_t>(choice)];
+        if (binding.Toggle)
+        {
+            return kToggleLabels[choice];
+        }
+        return binding.Choices[static_cast<std::size_t>(choice)];
     };
     float totalWeight = 0.0f;
     for (int choice = 0; choice < count; ++choice)
+    {
         totalWeight += static_cast<float>(std::wcslen(label(choice))) + s.ChoiceTextPadding;
+    }
     const float usableWidth = c.Width * controlWidth - s.ChoiceGap * static_cast<float>(count - 1);
     float x = controlLeft;
     for (int choice = 0; choice < count; ++choice)
@@ -199,8 +205,15 @@ void PauseMenuView::DrawOptions(const DrawContext& c)
         }
         const PreferenceOption& option = *optionPointer;
         const PreferenceBinding& binding = *option.Binding;
-        const float controlWidth = binding.Toggle ? s.ToggleWidth :
-            (binding.Choice ? s.ChoiceWidth : s.SliderWidth + s.SliderValueGap + s.SliderValueWidth);
+        float controlWidth = s.SliderWidth + s.SliderValueGap + s.SliderValueWidth;
+        if (binding.Toggle)
+        {
+            controlWidth = s.ToggleWidth;
+        }
+        else if (binding.Choice)
+        {
+            controlWidth = s.ChoiceWidth;
+        }
         if (static_cast<int>(index) == c.State.SelectedOption)
         {
             Band(c, left - w * s.OptionInset, top - h * s.FocusTopInset,
@@ -239,8 +252,15 @@ void PauseMenuView::DrawConfirmation(const DrawContext& c)
     const PauseMenuStyle& s = c.Style;
     const float w = c.Width, h = c.Height;
     m_Quads.AddRect(w * s.ConfirmLeft, h * s.ConfirmTop, w * s.ConfirmWidth, h * s.ConfirmHeight, s.Confirmation);
-    const wchar_t* question = (c.State.Screen == PauseMenuScreen::ConfirmTitle) ? L"RETURN TO TITLE?" :
-        ((c.State.Screen == PauseMenuScreen::ConfirmResetItem) ? L"RESET THIS ITEM?" : L"RESET THIS PAGE?");
+    const wchar_t* question = L"RESET THIS PAGE?";
+    if (c.State.Screen == PauseMenuScreen::ConfirmTitle)
+    {
+        question = L"RETURN TO TITLE?";
+    }
+    else if (c.State.Screen == PauseMenuScreen::ConfirmResetItem)
+    {
+        question = L"RESET THIS ITEM?";
+    }
     Text(c, question, w * s.ConfirmLeft, h * s.ConfirmTextTop, w * s.ConfirmWidth, h * s.ConfirmTextHeight, s.Text, true);
     for (int choice = 0; choice < 2; ++choice)
     {

@@ -28,7 +28,9 @@ bool SkinnedModel::Create(
     next.m_Warnings = source.Warnings;
     next.m_Materials.resize(source.Materials.size());
     for (std::size_t i = 0; i < source.Materials.size(); ++i)
+    {
         next.m_Materials[i].Create(source.Materials[i], textures[i]);
+    }
     const float boundLimit = std::numeric_limits<float>::max();
     next.m_LocalBounds = {{boundLimit, boundLimit, boundLimit}, {-boundLimit, -boundLimit, -boundLimit}};
     for (const SkinnedMeshData& sourceMesh : source.Meshes)
@@ -131,7 +133,9 @@ void SkinnedModel::DrawGeometry(
         renderer->SetWorldMatrix(world);
     }
     for (std::size_t i = 0; i < m_Meshes.size(); ++i)
+    {
         GetMeshRenderer(i, replacement).DrawGeometry();
+    }
 }
 
 const MeshRenderer& SkinnedModel::GetMeshRenderer(std::size_t index, const SkinnedMeshReplacement& replacement) const

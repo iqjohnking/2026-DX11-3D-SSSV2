@@ -158,7 +158,9 @@ void LucianActionController::BeginActionEvents(bool isActionStart)
         m_EventDefinitions = settings->Events;
         m_EventFired.assign(m_EventDefinitions.size(), false);
         for (const LucianActionPhaseSettings& phase : settings->Phases)
+        {
             m_EventPhaseDurations.emplace_back(phase.Phase, GetPhaseDurationSeconds(phase));
+        }
     }
     const float clipRatio = m_Character.m_AnimationController.GetClipRatio();
     for (std::size_t index = 0; index < m_EventDefinitions.size(); ++index)
@@ -205,10 +207,12 @@ void LucianActionController::DispatchActionEvents(float previousPhaseSeconds)
     if (phase->End == LucianPhaseEnd::Animation || phase->End == LucianPhaseEnd::Time)
     {
         for (const auto& [recordedPhase, phaseSeconds] : m_EventPhaseDurations)
+        {
             if (recordedPhase == m_ActionPhase && currentPhaseSeconds + 1.0e-6f >= phaseSeconds)
             {
                 currentPhaseSeconds = phaseSeconds;
             }
+        }
     }
     const Animator::PlaybackStep& playbackStep = m_Character.m_AnimationController.GetPlaybackStep();
     const double clipAdvance = std::min(playbackStep.AdvanceClipRatio,

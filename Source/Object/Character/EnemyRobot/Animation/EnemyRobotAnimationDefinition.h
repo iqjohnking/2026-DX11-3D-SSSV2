@@ -6,7 +6,7 @@
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
 
 // 素材と表示の定義。利用前に AnimationFile が必須。
-// 調整値は assets/animation_settings/enemy_robot_animations.json の defaults と各状態の差分に置く。
+// 調整値は assets/settings/enemy_robot_animations.json の defaults と各状態の差分に置く。
 struct EnemyRobotAnimationDefinition
 {
     std::string AnimationFile;

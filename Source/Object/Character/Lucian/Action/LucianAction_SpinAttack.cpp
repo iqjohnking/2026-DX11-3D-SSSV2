@@ -40,7 +40,11 @@ Vector3 LucianActionController::UpdateSpinAttackRotationAndVelocity()
     }
     ApplySpinRotation();
     const LucianActionSettings* settings = GetCurrentActionSettings();
-    return settings ? m_AttackMoveDirection * settings->MaxSpeed : Vector3::Zero;
+    if (settings)
+    {
+        return m_AttackMoveDirection * settings->MaxSpeed;
+    }
+    return Vector3::Zero;
 }
 
 // 回り終えたら、直進してきた方向を向いて戦闘待機へ戻る。

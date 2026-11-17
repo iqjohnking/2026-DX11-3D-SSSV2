@@ -128,7 +128,10 @@ void PlayerGroundIndicator::Update(float deltaTime)
     }
 
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-    for (PlayerGroundIndicator::JumpCircle& circle : m_JumpCircles) circle.AgeSeconds += safeDeltaTime;
+    for (PlayerGroundIndicator::JumpCircle& circle : m_JumpCircles)
+    {
+        circle.AgeSeconds += safeDeltaTime;
+    }
     const float lifetime = m_Settings.JumpLifetimeSeconds;
     std::erase_if(m_JumpCircles, [lifetime](const JumpCircle& circle) { return circle.AgeSeconds >= lifetime; });
     const CharacterMovementComponent& movement = character->GetMovement();

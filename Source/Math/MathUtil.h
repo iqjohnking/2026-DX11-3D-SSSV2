@@ -29,8 +29,12 @@ namespace MathUtil
     inline bool IsFinite(const DirectX::SimpleMath::Matrix& value)
     {
         for (int row = 0; row < 4; ++row)
+        {
             for (int column = 0; column < 4; ++column)
+            {
                 if (!std::isfinite(value.m[row][column])) return false;
+            }
+        }
         return true;
     }
 }

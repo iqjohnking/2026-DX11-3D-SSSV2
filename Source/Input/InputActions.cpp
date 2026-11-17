@@ -13,8 +13,13 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr float kStickDeadZone = 0.15f;
+    constexpr float kStickDeadZone = 0.08f;
     constexpr float kTriggerThreshold = 0.5f;
+    // 右スティックを離した時のバネの戻りで、逆向きに一瞬入る入力を捨てる。
+    // 大きく倒した（kSnapbackHighTilt 超）直後の kSnapbackSeconds の間、ほぼ逆向きの入力は 0 にする。
+    constexpr float kSnapbackHighTilt = 0.7f;
+    constexpr float kSnapbackSeconds = 0.035f;
+    constexpr float kSnapbackOppositeDot = -0.5f;
 
     // 操作の読取とヒントが同じ割り当てを見る。ゲームパッドは実装済みの操作だけ。
     struct GameplayBinding
@@ -93,7 +98,11 @@ namespace
     // ツールがキーボードを占有している間は、ゲーム操作のキーを押していない扱いにする。
     ButtonSample ReadGameKey(const InputManager& input, bool isKeyboardCaptured, std::uint8_t key)
     {
-        return isKeyboardCaptured ? ButtonSample{} : ReadKey(input, key);
+        if (isKeyboardCaptured)
+        {
+            return ButtonSample{};
+        }
+        return ReadKey(input, key);
     }
 
     // 標準ゲームパッドがない場合は押していない扱いにする。
@@ -106,7 +115,11 @@ namespace
 
     float ApplyDeadZone(float value)
     {
-        return (std::abs(value) < kStickDeadZone) ? 0.0f : value;
+        if (std::abs(value) < kStickDeadZone)
+        {
+            return 0.0f;
+        }
+        return value;
     }
 }
 
@@ -131,7 +144,27 @@ void InputActions::SetButton(InputAction action, ButtonSample keyboardMouse, But
     state.GamepadValue.x = gamepad.IsDown ? 1.0f : 0.0f;
 }
 
-void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured)
+Vector2 InputActions::FilterRightStickSnapback(const Vector2& stick, float realDeltaTime)
+{
+    const float tilt = stick.Length();
+    if (m_SnapbackSeconds > 0.0f)
+    {
+        m_SnapbackSeconds -= realDeltaTime;
+        // 逆向きの大きな入力は新しい「大きく倒した方向」として扱わず、先に捨てる。
+        if (tilt > 0.0f && stick.Dot(m_SnapbackDirection) < kSnapbackOppositeDot * tilt)
+        {
+            return Vector2::Zero;
+        }
+    }
+    if (tilt > kSnapbackHighTilt)
+    {
+        m_SnapbackDirection = stick / tilt;
+        m_SnapbackSeconds = kSnapbackSeconds;
+    }
+    return stick;
+}
+
+void InputActions::Update(const InputManager& input, float realDeltaTime, bool isKeyboardCaptured, bool isMouseCaptured)
 {
     m_PreviousStates = m_States;
     m_States = {};
@@ -143,6 +176,7 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
     // フォーカス喪失は通常の解放と区別し、全信号を消す。
     if (!input.IsActive())
     {
+        m_SnapbackSeconds = 0.0f;
         m_ConsumedGamepadButtons = 0;
         m_ActiveGamepadCombos = {};
         return;
@@ -218,10 +252,10 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
             move.GamepadValue.x,
             gamepad.rightTrigger - gamepad.leftTrigger,
             move.GamepadValue.z);
-        look.GamepadValue = Vector3(
-            ApplyDeadZone(gamepad.rightThumbstickX),
-            ApplyDeadZone(gamepad.rightThumbstickY),
-            0.0f);
+        const Vector2 rightStick = FilterRightStickSnapback(
+            Vector2(ApplyDeadZone(gamepad.rightThumbstickX), ApplyDeadZone(gamepad.rightThumbstickY)),
+            realDeltaTime);
+        look.GamepadValue = Vector3(rightStick.x, rightStick.y, 0.0f);
         m_States[static_cast<std::size_t>(InputAction::PodAim)].GamepadValue = look.GamepadValue;
         // 復帰・再接続時も InputManager と同じ比較基準を使う。
         m_PreviousRightStickX = ApplyDeadZone(state.PreviousGamepad.rightThumbstickX);
@@ -230,6 +264,10 @@ void InputActions::Update(const InputManager& input, bool isKeyboardCaptured, bo
         trigger = {gamepad.rightTrigger >= kTriggerThreshold,
             state.PreviousGamepad.rightTrigger >= kTriggerThreshold};
         break;
+    }
+    if (!m_IsGamepadAvailable)
+    {
+        m_SnapbackSeconds = 0.0f;
     }
     std::array<ButtonSample, static_cast<std::size_t>(InputAction::Count)> padActions{};
     const std::uint32_t buttons = menuPad ? static_cast<std::uint32_t>(menuPad->Gamepad.buttons) : 0;
@@ -467,6 +505,7 @@ void InputActions::Shutdown()
     m_InputMode = InputMode::Player;
     m_IsKeyboardAvailable = m_IsMouseAvailable = m_IsGamepadAvailable = false;
     m_PreviousRightStickX = 0.0f;
+    m_SnapbackSeconds = 0.0f;
     m_ConsumedGamepadButtons = 0;
     m_ActiveGamepadCombos = {};
 }

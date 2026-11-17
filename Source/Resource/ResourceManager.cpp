@@ -159,7 +159,9 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
         return nullptr;
     }
     for (const std::string& warning : model->GetWarnings())
+    {
         OutputDebugStringA((warning + "\n").c_str());
+    }
     m_Models.emplace(path, model);
     return model;
 }
@@ -197,7 +199,9 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
     if (!model->Create(*data, textures, error)) return nullptr;
 
     for (const std::string& warning : model->GetWarnings())
+    {
         OutputDebugStringA((warning + "\n").c_str());
+    }
     m_SkinnedModels.emplace(path, model);
     return model;
 }

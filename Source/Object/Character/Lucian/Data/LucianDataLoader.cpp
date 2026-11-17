@@ -174,20 +174,24 @@ namespace
             JsonData::CheckKeys(entry, {"input", "target", "phase", "startPhaseRatio", "endPhaseRatio", "startActionRatio",
                 "endActionRatio", "isEndExclusive", "grounded", "hasDirection", "bufferSeconds", "holdSeconds"}, false, entryContext);
             for (const char* required : {"input", "target"})
+            {
                 if (!entry.contains(required))
                 {
                     JsonData::Fail(entryContext + "." + required, "is required.");
                 }
+            }
             LucianTransitionRule rule;
             std::string inputName;
             JsonData::Read(entry, "input", inputName, entryContext);
             bool isInputFound = false;
             for (const auto& [name, input] : kTransitionInputs)
+            {
                 if (inputName == name)
                 {
                     rule.Input = input;
                     isInputFound = true;
                 }
+            }
             if (!isInputFound)
             {
                 JsonData::Fail(entryContext + ".input", "unknown input \"" + inputName + "\".");
@@ -246,6 +250,7 @@ namespace
         const std::string& listContext)
     {
         for (std::size_t i = 0; i < rules.size(); ++i)
+        {
             if (!rules[i].IsValid(phases))
             {
                 JsonData::Fail(listContext + "[" + std::to_string(i) + "]", phases ?
@@ -254,6 +259,7 @@ namespace
                     "invalid target or input; free transitions have no phase or ratio range, bufferSeconds is only for pressed "
                     "inputs and holdSeconds only for held inputs.");
             }
+        }
     }
 
     // 溜め段階を放したときの攻撃。各段階は動作の attack からの差分だけを書く。
@@ -351,10 +357,12 @@ namespace
                 const std::string phaseContext = actionContext + ".phases[" + std::to_string(index) + "]";
                 JsonData::RequireObject(phaseJson, phaseContext);
                 for (const char* key : {"name", "animation", "end"})
+                {
                     if (!phaseJson.contains(key))
                     {
                         JsonData::Fail(phaseContext + "." + key, "is required.");
                     }
+                }
                 LucianActionPhaseSettings phase = phaseDefaults;
                 JsonData::ReadEnum(phaseJson, "name", phase.Phase, {{"Main", LucianPhase::Main}, {"Recovery", LucianPhase::Recovery},
                     {"Rise", LucianPhase::Rise}, {"Hover", LucianPhase::Hover}, {"Fall", LucianPhase::Fall}, {"Landing", LucianPhase::Landing},
@@ -363,10 +371,12 @@ namespace
                 JsonData::Read(phaseJson, "animation", animationName, phaseContext);
                 phase.Animation = LucianAnimationState::Count;
                 for (std::size_t i = 0; i < std::size(kAnimations); ++i)
+                {
                     if (animationName == kAnimations[i].Name)
                     {
                         phase.Animation = static_cast<LucianAnimationState>(i);
                     }
+                }
                 if (phase.Animation == LucianAnimationState::Count)
                 {
                     JsonData::Fail(phaseContext + ".animation", "unknown animation.");
@@ -385,11 +395,13 @@ namespace
             entry.erase("phases");
             ReadActionSettings(entry, actionSettings, false, actionContext);
             for (std::size_t i = 0; i < actionSettings.Events.size(); ++i)
+            {
                 if (!actionSettings.Events[i].IsValid(actionSettings.Phases))
                 {
                     JsonData::Fail(actionContext + ".events[" + std::to_string(i) + "]",
                         "invalid name, phase or time basis; ratios require fixed durations, clip positions must be in the playback range, and phase seconds must be nonnegative.");
                 }
+            }
             ValidateTransitions(actionSettings.Transitions, &actionSettings.Phases, actionContext + ".transitions");
             const bool isHoldPhasePresent = std::any_of(actionSettings.Phases.begin(), actionSettings.Phases.end(),
                 [](const LucianActionPhaseSettings& phase) { return phase.End == LucianPhaseEnd::Hold; });
@@ -470,13 +482,12 @@ namespace
 
     void ReadAnimationDefinition(const Json& object, LucianAnimationDefinition& animationDefinition, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"animationFile", "loop", "footIKEnabled", "footIKSearchDown",
-            "footIKContactRange", "modelYawOffsetDegrees"}, isAllRequired, context);
+        JsonData::CheckKeys(object, {"animationFile", "loop", "footIKEnabled",
+            "footIKMinContactRange", "modelYawOffsetDegrees"}, isAllRequired, context);
         JsonData::Read(object, "animationFile", animationDefinition.AnimationFile, context);
         JsonData::Read(object, "loop", animationDefinition.IsLooping, context);
         JsonData::Read(object, "footIKEnabled", animationDefinition.IsFootIKEnabled, context);
-        JsonData::Read(object, "footIKSearchDown", animationDefinition.FootIKSearchDown, context);
-        JsonData::Read(object, "footIKContactRange", animationDefinition.FootIKContactRange, context);
+        JsonData::Read(object, "footIKMinContactRange", animationDefinition.FootIKMinContactRange, context);
         JsonData::Read(object, "modelYawOffsetDegrees", animationDefinition.ModelYawOffsetDegrees, context);
     }
 }
@@ -508,10 +519,9 @@ namespace
 
         const std::string footContext = context + ".footIK";
         const Json& foot = JsonData::Object(document, "footIK", context);
-        JsonData::CheckKeys(foot, {"searchUp", "searchDown", "contactRange", "soleOffset", "positionWeight",
+        JsonData::CheckKeys(foot, {"searchUp", "contactRange", "soleOffset", "positionWeight",
             "rotationWeight", "maxPelvisDrop", "pelvisDropRatePerSecond"}, true, footContext);
         JsonData::Read(foot, "searchUp", data.FootIK.SearchUp, footContext);
-        JsonData::Read(foot, "searchDown", data.FootIK.SearchDown, footContext);
         JsonData::Read(foot, "contactRange", data.FootIK.ContactRange, footContext);
         JsonData::Read(foot, "soleOffset", data.FootIK.SoleOffset, footContext);
         JsonData::Read(foot, "positionWeight", data.FootIK.PositionWeight, footContext);
@@ -528,7 +538,6 @@ namespace
         };
         const FootIK::Settings& footIK = data.FootIK;
         requireFoot(FootIK::Settings::IsValidDistance(footIK.SearchUp), "searchUp", "must not be negative.");
-        requireFoot(FootIK::Settings::IsValidDistance(footIK.SearchDown), "searchDown", "must not be negative.");
         requireFoot(FootIK::Settings::IsValidDistance(footIK.ContactRange), "contactRange", "must not be negative.");
         requireFoot(FootIK::Settings::IsValidOffset(footIK.SoleOffset), "soleOffset", "must be finite.");
         requireFoot(FootIK::Settings::IsValidWeight(footIK.PositionWeight), "positionWeight",
@@ -898,10 +907,12 @@ namespace
         {
             OrderedJson entry = OrderedJson::object();
             for (const auto& [name, input] : kTransitionInputs)
+            {
                 if (input == rule.Input)
                 {
                     entry["input"] = name;
                 }
+            }
             entry["target"] = LucianActionTable::GetActionStateEntry(rule.Target).Name;
             if (!rule.Window.IsWholeAction())
             {
@@ -979,9 +990,14 @@ namespace
         result["transitions"] = WriteTransitions(value.Transitions);
         result["chargeLevels"] = OrderedJson::array();
         for (const LucianChargeLevelSettings& level : value.ChargeLevels)
+        {
             result["chargeLevels"].push_back({{"minSeconds", JsonData::Number(level.MinSeconds)}, {"attack", WriteAttack(level.Attack)}});
+        }
         result["phases"] = OrderedJson::array();
-        for (const LucianActionPhaseSettings& phase : value.Phases) result["phases"].push_back(WritePhase(phase));
+        for (const LucianActionPhaseSettings& phase : value.Phases)
+        {
+            result["phases"].push_back(WritePhase(phase));
+        }
         return result;
     }
 
@@ -991,8 +1007,7 @@ namespace
         result["animationFile"] = value.AnimationFile;
         result["loop"] = value.IsLooping;
         result["footIKEnabled"] = value.IsFootIKEnabled;
-        result["footIKSearchDown"] = JsonData::Number(value.FootIKSearchDown);
-        result["footIKContactRange"] = JsonData::Number(value.FootIKContactRange);
+        result["footIKMinContactRange"] = JsonData::Number(value.FootIKMinContactRange);
         result["modelYawOffsetDegrees"] = JsonData::Number(value.ModelYawOffsetDegrees);
         return result;
     }
@@ -1096,7 +1111,6 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         DecodeCharacter(document);
         OrderedJson& foot = document["footIK"];
         foot["searchUp"] = JsonData::Number(data.FootIK.SearchUp);
-        foot["searchDown"] = JsonData::Number(data.FootIK.SearchDown);
         foot["contactRange"] = JsonData::Number(data.FootIK.ContactRange);
         foot["soleOffset"] = JsonData::Number(data.FootIK.SoleOffset);
         foot["positionWeight"] = JsonData::Number(data.FootIK.PositionWeight);
@@ -1146,7 +1160,10 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
             const char* name = row.Name;
             const LucianActionTable::SettingsMember member = row.Settings;
             OrderedJson entry = WriteActionSettings(actionSettingsSet.*member);
-            for (OrderedJson& phase : entry["phases"]) RemoveDefaults(phase, document["phaseDefaults"]);
+            for (OrderedJson& phase : entry["phases"])
+            {
+                RemoveDefaults(phase, document["phaseDefaults"]);
+            }
             RemoveDefaults(entry, document["actionDefaults"]);
             document["actions"][name] = std::move(entry);
         }

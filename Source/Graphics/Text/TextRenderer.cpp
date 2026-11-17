@@ -118,7 +118,11 @@ HRESULT TextRenderer::LoadFonts()
     // OS のフォントセット API を使い、独自 COM ローダーは持たない。
     ComPtr<IDWriteFontSet> fontSet;
     result = builder->CreateFontSet(fontSet.GetAddressOf());
-    return FAILED(result) ? result : m_WriteFactory->CreateFontCollectionFromFontSet(
+    if (FAILED(result))
+    {
+        return result;
+    }
+    return m_WriteFactory->CreateFontCollectionFromFontSet(
         fontSet.Get(),
         m_FontCollection.GetAddressOf());
 }
@@ -140,7 +144,11 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
     HRESULT result = m_FontCollection->FindFamilyName(family, &familyIndex, &exists);
     if (FAILED(result) || !exists)
     {
-        return FAILED(result) ? result : DWRITE_E_NOFONT;
+        if (FAILED(result))
+        {
+            return result;
+        }
+        return DWRITE_E_NOFONT;
     }
     // 書式が同じなら作成済みの TextFormat を使い、色と影だけを更新する。
     if (m_TextFormat && style.Font == m_Style.Font && style.Size == m_Style.Size &&
@@ -479,5 +487,9 @@ HRESULT TextRenderer::DrawPending(IDXGISwapChain* swapChain)
     {
         ReleaseRenderTarget();
     }
-    return FAILED(endResult) ? endResult : drawResult;
+    if (FAILED(endResult))
+    {
+        return endResult;
+    }
+    return drawResult;
 }

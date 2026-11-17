@@ -22,7 +22,12 @@ namespace
         case ActionState::AirAttack: return ActionHintId::AirAttack;
         case ActionState::HeavyAttack: return ActionHintId::HeavyAttack;
         case ActionState::AirHeavyAttack: return ActionHintId::AirHeavyAttack;
-        case ActionState::JumpStart: return isGrounded ? std::optional<ActionHintId>(ActionHintId::Jump) : std::nullopt;
+        case ActionState::JumpStart:
+            if (isGrounded)
+            {
+                return ActionHintId::Jump;
+            }
+            return std::nullopt;
         case ActionState::DoubleJump: return ActionHintId::DoubleJump;
         case ActionState::DashForward:
         case ActionState::DashBackward: return ActionHintId::Dodge;

@@ -76,7 +76,10 @@ void BulletManager::Clear()
     m_Bullets.clear();
     m_Instances.clear();
     // 発射済みの粒子は ParticleManager が扱う。発射元だけを捨てる。
-    for (std::unique_ptr<ParticleEmitter>& emitter : m_HitEmitters) emitter.reset();
+    for (std::unique_ptr<ParticleEmitter>& emitter : m_HitEmitters)
+    {
+        emitter.reset();
+    }
 }
 
 std::optional<std::uint32_t> BulletManager::FindStyle(const std::string& name) const
@@ -108,7 +111,11 @@ void BulletManager::Spawn(const Bullet& bullet)
 Bullet* BulletManager::FindBullet(ColliderId id)
 {
     const std::vector<Bullet>::iterator found = std::find_if(m_Bullets.begin(), m_Bullets.end(), [id](const Bullet& bullet) { return bullet.AttackId == id; });
-    return (found != m_Bullets.end()) ? &*found : nullptr;
+    if (found != m_Bullets.end())
+    {
+        return &*found;
+    }
+    return nullptr;
 }
 
 void BulletManager::Update(float deltaTime)

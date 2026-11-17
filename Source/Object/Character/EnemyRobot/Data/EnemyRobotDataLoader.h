@@ -9,7 +9,7 @@ namespace EnemyRobotDataLoader
 {
     constexpr const char* kCharacterPath = "assets/settings/enemy_robot.json";
     constexpr const char* kRangedCharacterPath = "assets/settings/enemy_robot_ranged.json";
-    constexpr const char* kAnimationPath = "assets/animation_settings/enemy_robot_animations.json";
+    constexpr const char* kAnimationPath = "assets/settings/enemy_robot_animations.json";
 
     // 共通の鍵に加えて electricAttack を持つ近距離ロボットの設定ファイルを読む。
     bool LoadCharacter(const char* path, EnemyRobotData& outData, std::string& error);

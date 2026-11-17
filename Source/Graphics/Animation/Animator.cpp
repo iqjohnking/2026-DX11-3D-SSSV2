@@ -38,15 +38,19 @@ bool Animator::Initialize(const Skeleton& skeleton)
         return false;
     }
     for (std::size_t i = 0; i < skeleton.Nodes.size(); ++i)
+    {
         if (skeleton.Nodes[i].ParentIndex < -1 || skeleton.Nodes[i].ParentIndex >= static_cast<int>(i))
         {
             return false;
         }
+    }
     for (const SkeletonBone& bone : skeleton.Bones)
+    {
         if (bone.NodeIndex < 0 || static_cast<std::size_t>(bone.NodeIndex) >= skeleton.Nodes.size())
         {
             return false;
         }
+    }
     m_Skeleton = &skeleton;
     m_Clip.reset();
     m_SourceClip.reset();
@@ -56,7 +60,10 @@ bool Animator::Initialize(const Skeleton& skeleton)
     m_Time = 0.0;
     m_HoldNormalizedTime = 1.0f;
     m_FallbackLocals.clear();
-    for (const SkeletonNode& node : skeleton.Nodes) m_FallbackLocals.push_back(node.Local);
+    for (const SkeletonNode& node : skeleton.Nodes)
+    {
+        m_FallbackLocals.push_back(node.Local);
+    }
     m_Globals.resize(skeleton.Nodes.size());
     m_BoneMatrices.assign(SkinningConstants::kMaxBones, Matrix::Identity);
     Update(0.0f);
@@ -118,7 +125,9 @@ void Animator::BlendTo(
     {
         m_SourceModelPose.reserve(m_Globals.size());
         for (const Matrix& global : m_Globals)
+        {
             m_SourceModelPose.push_back(global * m_Skeleton->RootInverse);
+        }
     }
     m_SourceTime = m_Time;
     m_SourceSpeed = m_Speed;
@@ -147,7 +156,9 @@ void Animator::BeginEventPlayback(std::span<const AnimationEventMarker> events)
     if (events.empty() && m_Clip && m_Clip->Duration > 0.0)
     {
         for (const AnimationEvent& event : m_Clip->Events)
+        {
             m_EventMarkers.push_back({event.Time / m_Clip->Duration, event.Name, AnimationEventRepeat::EachLoop});
+        }
     }
     std::erase_if(
         m_EventMarkers,
@@ -229,7 +240,9 @@ void Animator::SetHoldNormalizedTime(float normalizedTime)
 void Animator::RebaseBlendSource(const Matrix& modelTransform)
 {
     for (Matrix& model : m_SourceModelPose)
+    {
         model *= modelTransform;
+    }
 }
 
 Matrix Animator::GetNodeModelMatrix(int nodeIndex) const
@@ -243,19 +256,30 @@ Matrix Animator::GetNodeModelMatrix(int nodeIndex) const
 
 float Animator::GetNormalizedTime() const
 {
-    return (m_Clip && m_Clip->Duration > 0.0)
-        ? static_cast<float>(std::clamp(m_Time / m_Clip->Duration, 0.0, 1.0)) : 0.0f;
+    if (m_Clip && m_Clip->Duration > 0.0)
+    {
+        return static_cast<float>(std::clamp(m_Time / m_Clip->Duration, 0.0, 1.0));
+    }
+    return 0.0f;
 }
 
 float Animator::GetBlendProgress() const
 {
-    return IsBlending() ? std::clamp(m_BlendTime / m_BlendDuration, 0.0f, 1.0f) : 1.0f;
+    if (IsBlending())
+    {
+        return std::clamp(m_BlendTime / m_BlendDuration, 0.0f, 1.0f);
+    }
+    return 1.0f;
 }
 
 float Animator::GetBlendWeight() const
 {
     const float progress = GetBlendProgress();
-    return (m_BlendCurve == BlendCurve::SmoothStep) ? progress * progress * (3.0f - 2.0f * progress) : progress;
+    if (m_BlendCurve == BlendCurve::SmoothStep)
+    {
+        return progress * progress * (3.0f - 2.0f * progress);
+    }
+    return progress;
 }
 
 bool Animator::IsPlaybackFinished() const
@@ -313,7 +337,9 @@ void Animator::Update(float deltaTime)
             if (m_SourceModelPose.empty())
             {
                 for (std::size_t i = 0; i < m_Locals.size(); ++i)
+                {
                     m_Locals[i] = BlendLocalMatrix(m_SourceLocals[i], m_Locals[i], weight);
+                }
             }
             else
             {

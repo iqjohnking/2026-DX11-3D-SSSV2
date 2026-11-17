@@ -196,6 +196,10 @@ std::uint64_t LucianLockOn::SelectTarget(int switchDirection, const Camera* game
     const std::size_t candidateCount = candidates.size();
     const std::size_t nextIndex = (currentIndex + 1) % candidateCount;
     const std::size_t previousIndex = (currentIndex + candidateCount - 1) % candidateCount;
-    return (switchDirection > 0) ? candidates[nextIndex].Id : candidates[previousIndex].Id;
+    if (switchDirection > 0)
+    {
+        return candidates[nextIndex].Id;
+    }
+    return candidates[previousIndex].Id;
 }
 

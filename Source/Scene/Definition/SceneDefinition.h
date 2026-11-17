@@ -70,25 +70,37 @@ struct SceneDefinition
     // Id でオブジェクトと Area を検索する。見つからなければ nullptr。
     SceneObjectDefinition* FindObject(const std::string& id)
     {
-        for (SceneObjectDefinition& object : Objects) if (object.Id == id) return &object;
+        for (SceneObjectDefinition& object : Objects)
+        {
+            if (object.Id == id) return &object;
+        }
 
         return nullptr;
     }
     const SceneObjectDefinition* FindObject(const std::string& id) const
     {
-        for (const SceneObjectDefinition& object : Objects) if (object.Id == id) return &object;
+        for (const SceneObjectDefinition& object : Objects)
+        {
+            if (object.Id == id) return &object;
+        }
 
         return nullptr;
     }
     StageAreaDefinition* FindArea(const std::string& id)
     {
-        for (StageAreaDefinition& area : StageAreas) if (area.Id == id) return &area;
+        for (StageAreaDefinition& area : StageAreas)
+        {
+            if (area.Id == id) return &area;
+        }
 
         return nullptr;
     }
     const StageAreaDefinition* FindArea(const std::string& id) const
     {
-        for (const StageAreaDefinition& area : StageAreas) if (area.Id == id) return &area;
+        for (const StageAreaDefinition& area : StageAreas)
+        {
+            if (area.Id == id) return &area;
+        }
 
         return nullptr;
     }

@@ -81,12 +81,16 @@ bool ActionHintsDataLoader::Load(ActionHintsDefinition& outDefinition, std::stri
         const nlohmann::json& labels = JsonData::Object(document, "labels", path);
         JsonData::CheckKeys(labels, std::span<const char* const>(kLabelKeys), true, path + ".labels");
         for (std::size_t i = 0; i < std::size(kLabelKeys); ++i)
+        {
             definition.Labels[i] = ReadText(labels, kLabelKeys[i], path + ".labels");
+        }
         definition.HoldSuffix = ReadText(document, "holdSuffix", path);
         const nlohmann::json& inputNames = JsonData::Object(document, "inputNames", path);
         JsonData::CheckKeys(inputNames, std::span<const char* const>(kInputNameKeys), true, path + ".inputNames");
         for (std::size_t i = 0; i < std::size(kInputNameKeys); ++i)
+        {
             definition.InputNames[i] = ReadText(inputNames, kInputNameKeys[i], path + ".inputNames");
+        }
         definition.BindingPrefix = ReadText(document, "bindingPrefix", path);
         definition.BindingSeparator = ReadText(document, "bindingSeparator", path);
         definition.BindingSuffix = ReadText(document, "bindingSuffix", path);

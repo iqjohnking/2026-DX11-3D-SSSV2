@@ -168,7 +168,11 @@ HRESULT Renderer::CreateRenderTarget()
     depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthTexture;
     result = m_Device->CreateTexture2D(&depthDesc, nullptr, depthTexture.GetAddressOf());
-    return FAILED(result) ? result : m_Device->CreateDepthStencilView(
+    if (FAILED(result))
+    {
+        return result;
+    }
+    return m_Device->CreateDepthStencilView(
         depthTexture.Get(),
         nullptr,
         m_DepthTarget.GetAddressOf());
@@ -267,8 +271,15 @@ HRESULT Renderer::Create3DResources()
         target.RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
         target.BlendEnable = i != static_cast<size_t>(BlendMode::Opaque);
         target.SrcBlend = target.BlendEnable ? D3D11_BLEND_SRC_ALPHA : D3D11_BLEND_ONE;
-        target.DestBlend = (i == static_cast<size_t>(BlendMode::Alpha)) ? D3D11_BLEND_INV_SRC_ALPHA :
-                           (i == static_cast<size_t>(BlendMode::IsAdditive)) ? D3D11_BLEND_ONE : D3D11_BLEND_ZERO;
+        target.DestBlend = D3D11_BLEND_ZERO;
+        if (i == static_cast<size_t>(BlendMode::Alpha))
+        {
+            target.DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+        }
+        else if (i == static_cast<size_t>(BlendMode::IsAdditive))
+        {
+            target.DestBlend = D3D11_BLEND_ONE;
+        }
         target.BlendOp = D3D11_BLEND_OP_ADD;
         target.SrcBlendAlpha = D3D11_BLEND_ONE;
         target.DestBlendAlpha = target.DestBlend;
@@ -490,7 +501,11 @@ namespace
     // 有限なら 0 以上に収め、有限でなければ fallback を使う。
     float NonNegativeOr(float value, float fallback)
     {
-        return std::isfinite(value) ? std::max(value, 0.0f) : fallback;
+        if (std::isfinite(value))
+        {
+            return std::max(value, 0.0f);
+        }
+        return fallback;
     }
 }
 
@@ -691,7 +706,11 @@ HRESULT Renderer::DrawText()
 
 HRESULT Renderer::Present()
 {
-    return m_SwapChain ? m_SwapChain->Present(1, 0) : E_UNEXPECTED;
+    if (m_SwapChain)
+    {
+        return m_SwapChain->Present(1, 0);
+    }
+    return E_UNEXPECTED;
 }
 
 void Renderer::Shutdown()
@@ -720,9 +739,18 @@ void Renderer::Shutdown()
     m_IsNormalDebugEnabled = false;
 #endif
     m_ToonParams = {};
-    for (Microsoft::WRL::ComPtr<ID3D11DepthStencilState>& state : m_DepthStates) state.Reset();
-    for (Microsoft::WRL::ComPtr<ID3D11BlendState>& state : m_BlendStates) state.Reset();
-    for (Microsoft::WRL::ComPtr<ID3D11RasterizerState>& state : m_CullStates) state.Reset();
+    for (Microsoft::WRL::ComPtr<ID3D11DepthStencilState>& state : m_DepthStates)
+    {
+        state.Reset();
+    }
+    for (Microsoft::WRL::ComPtr<ID3D11BlendState>& state : m_BlendStates)
+    {
+        state.Reset();
+    }
+    for (Microsoft::WRL::ComPtr<ID3D11RasterizerState>& state : m_CullStates)
+    {
+        state.Reset();
+    }
     m_Sampler.Reset();
     m_ClampSampler.Reset();
     m_CameraPosition = {};

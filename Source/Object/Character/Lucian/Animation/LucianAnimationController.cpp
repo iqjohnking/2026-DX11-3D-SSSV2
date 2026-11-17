@@ -21,8 +21,7 @@ bool LucianAnimationDefinition::IsValid() const
 {
     const LucianAnimationDefinition& definition = *this;
     return !definition.AnimationFile.empty() &&
-        std::isfinite(definition.FootIKSearchDown) && definition.FootIKSearchDown >= 0.0f &&
-        std::isfinite(definition.FootIKContactRange) && definition.FootIKContactRange >= 0.0f &&
+        std::isfinite(definition.FootIKMinContactRange) && definition.FootIKMinContactRange >= 0.0f &&
         std::isfinite(definition.ModelYawOffsetDegrees);
 }
 
@@ -235,10 +234,12 @@ void LucianAnimationController::CorrectPose(Animator& animator, State state)
         {
             const Matrix localCorrection = skeleton.RootInverse * correction * skeleton.RootInverse.Invert();
             for (std::size_t i = 0; i < pose.size(); ++i)
+            {
                 if (skeleton.Nodes[i].ParentIndex < 0)
                 {
                     pose[i] *= localCorrection;
                 }
+            }
         });
     }
 }
@@ -298,8 +299,7 @@ void LucianAnimationController::ApplyFootIK(
             actorWorld,
             stageCollision,
             deltaTime,
-            displayDefinition.FootIKSearchDown,
-            displayDefinition.FootIKContactRange,
+            displayDefinition.FootIKMinContactRange,
             &m_FootIKDebugLegs);
     });
 }
@@ -586,7 +586,11 @@ bool LucianAnimationController::HasAnimationClip(State state) const
 
 std::shared_ptr<const AnimationClip> LucianAnimationController::GetClip(State state) const
 {
-    return IsValid(state) ? m_Clips[static_cast<std::size_t>(state)] : nullptr;
+    if (IsValid(state))
+    {
+        return m_Clips[static_cast<std::size_t>(state)];
+    }
+    return nullptr;
 }
 
 const char* LucianAnimationController::GetAnimationStateName(State state)
@@ -603,20 +607,31 @@ bool LucianAnimationController::IsLooping(State state) const
 float LucianAnimationController::GetPlaybackSpeed(State state) const
 {
     const LucianPlaybackSettings* playback = FindAppliedPlayback(state);
-    return (playback) ? playback->PlaybackSpeed : 1.0f;
+    if (playback)
+    {
+        return playback->PlaybackSpeed;
+    }
+    return 1.0f;
 }
 
 const LucianPlaybackSettings* LucianAnimationController::FindAppliedPlayback(State state) const
 {
-    return (m_Playbacks && IsValid(state)) ? &(*m_Playbacks)[static_cast<std::size_t>(state)] : nullptr;
+    if (m_Playbacks && IsValid(state))
+    {
+        return &(*m_Playbacks)[static_cast<std::size_t>(state)];
+    }
+    return nullptr;
 }
 
 float LucianAnimationController::GetFullClipSeconds(State state) const
 {
     const std::shared_ptr<const AnimationClip> clip = GetClip(state);
     const float speed = GetPlaybackSpeed(state);
-    return (clip && clip->TicksPerSecond > 0.0 && speed > 0.0f)
-        ? static_cast<float>(clip->Duration / (clip->TicksPerSecond * speed)) : 0.0f;
+    if (clip && clip->TicksPerSecond > 0.0 && speed > 0.0f)
+    {
+        return static_cast<float>(clip->Duration / (clip->TicksPerSecond * speed));
+    }
+    return 0.0f;
 }
 
 // クリップを読んだ後にしか分からない長さを検証する。Phase時計と同じ計算を使う。

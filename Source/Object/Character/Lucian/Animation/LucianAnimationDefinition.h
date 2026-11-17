@@ -25,8 +25,8 @@ struct LucianPlaybackSettings
 };
 
 // 素材そのものの性質。どのActionが再生しても変わらない値だけを持つ。開始条件・移動・連段はAction側、
-// 混合時間などの遷移は assets/animation_settings/lucian_animation_transitions.json に置く。
-// 調整値は assets/animation_settings/lucian_animations.json の defaults と各状態の差分に置く。
+// 混合時間などの遷移は assets/settings/lucian_animation_transitions.json に置く。
+// 調整値は assets/settings/lucian_animations.json の defaults と各状態の差分に置く。
 struct LucianAnimationDefinition
 {
     bool IsValid() const;
@@ -37,8 +37,7 @@ struct LucianAnimationDefinition
     bool IsLooping = false;
     bool IsFootIKEnabled = false;
     // 共通 IK 設定に対する下限。0 は範囲を広げない。
-    float FootIKSearchDown = 0.0f;
-    float FootIKContactRange = 0.0f;
+    float FootIKMinContactRange = 0.0f;
     float ModelYawOffsetDegrees = 0.0f;
 };
 

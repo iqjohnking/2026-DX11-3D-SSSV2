@@ -215,10 +215,11 @@ void Game::Update(float realDeltaTime)
 #if defined(_DEBUG)
     m_InputActions->Update(
         *m_InputManager,
+        realDeltaTime,
         m_DebugManager->IsKeyboardInputCaptured(),
         m_DebugManager->IsMouseInputCaptured());
 #else
-    m_InputActions->Update(*m_InputManager);
+    m_InputActions->Update(*m_InputManager, realDeltaTime);
 #endif
 
 #if defined(_DEBUG)

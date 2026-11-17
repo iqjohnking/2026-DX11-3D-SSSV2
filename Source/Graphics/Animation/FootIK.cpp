@@ -97,7 +97,6 @@ void FootIK::Apply(
     const Matrix& actorWorld,
     const StageCollisionData& collision,
     float deltaTime,
-    float animationSearchDown,
     float animationContactRange,
     DebugLegs* debugLegs)
 {
@@ -113,7 +112,6 @@ void FootIK::Apply(
     std::vector<Matrix> modelGlobals = BuildModelGlobals(skeleton, localPose);
     const Matrix actorInverse = actorWorld.Invert();
     // アニメーション側は各範囲を個別に広げる。0 は共通設定のまま。
-    const float searchDown = std::max(m_Settings.SearchDown, std::max(animationSearchDown, 0.0f));
     const float contactRange = std::max(m_Settings.ContactRange, std::max(animationContactRange, 0.0f));
     // 接地面は腰を下げる前のアニメーション姿勢で一度だけ探し、腰と両脚の補正で共用する。
     const std::array<const Leg*, 2> legs = {&m_LeftLeg, &m_RightLeg};
@@ -122,7 +120,7 @@ void FootIK::Apply(
     {
         const Vector3 sampleWorldPosition = Vector3::Transform(GetSamplePosition(modelGlobals, *legs[i]), actorWorld);
         EnvironmentSurfaceQuery::SurfaceHit surface{};
-        if (FindContactSurface(collision, sampleWorldPosition, searchDown, contactRange, surface,
+        if (FindContactSurface(collision, sampleWorldPosition, contactRange, surface,
             debugLegs ? &(*debugLegs)[i] : nullptr))
         {
             surfaces[i] = surface;
@@ -162,12 +160,12 @@ Vector3 FootIK::GetSamplePosition(const std::vector<Matrix>& modelGlobals, const
 bool FootIK::FindContactSurface(
     const StageCollisionData& collision,
     const Vector3& sampleWorldPosition,
-    float searchDown,
     float contactRange,
     EnvironmentSurfaceQuery::SurfaceHit& outSurface,
     DebugLeg* debugLeg) const
 {
-    const float minY = sampleWorldPosition.y - std::max(searchDown, 0.0f);
+    // 補正の対象になるのは「地面 + SoleOffset + ContactRange」以下の判定点だけなので、探す下限も同じ高さにする。
+    const float minY = sampleWorldPosition.y - std::max(contactRange + m_Settings.SoleOffset, 0.0f);
     const float maxY = sampleWorldPosition.y + std::max(m_Settings.SearchUp, 0.0f);
     const bool isSurfacePresent = EnvironmentSurfaceQuery::FindSurface(
         collision,

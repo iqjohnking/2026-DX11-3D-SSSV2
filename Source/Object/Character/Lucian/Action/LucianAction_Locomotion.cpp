@@ -19,9 +19,17 @@ namespace
         if (currentSpeed < targetSpeed)
         {
             currentSpeed = std::max(currentSpeed, std::min(gait.StartSpeed, targetSpeed));
-            return (gait.Acceleration > 0.0f) ? std::min(currentSpeed + gait.Acceleration * deltaTime, targetSpeed) : targetSpeed;
+            if (gait.Acceleration > 0.0f)
+            {
+                return std::min(currentSpeed + gait.Acceleration * deltaTime, targetSpeed);
+            }
+            return targetSpeed;
         }
-        return (gait.Deceleration > 0.0f) ? std::max(currentSpeed - gait.Deceleration * deltaTime, targetSpeed) : targetSpeed;
+        if (gait.Deceleration > 0.0f)
+        {
+            return std::max(currentSpeed - gait.Deceleration * deltaTime, targetSpeed);
+        }
+        return targetSpeed;
     }
 
     float GetHorizontalSpeed(const Vector3& velocity)
@@ -105,8 +113,23 @@ LucianAnimationState LucianActionController::GetGroundAnimation(const Input& inp
     const bool isRun = !input.IsWalkRequested && (input.IsRunRequested || m_HasRunIntent ||
         (m_ActionState == ActionState::DashForward && m_CanContinueDashAsRun));
     // 地上でActionが終わった後に表示する通常状態。
-    return (!hasMoveInput) ? (m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle) :
-        input.IsWalkRequested ? Animation::Walk : isRun ? Animation::Run : Animation::Jog;
+    if (!hasMoveInput)
+    {
+        if (m_Character.IsCombatModeActive())
+        {
+            return Animation::CombatIdle;
+        }
+        return Animation::Idle;
+    }
+    if (input.IsWalkRequested)
+    {
+        return Animation::Walk;
+    }
+    if (isRun)
+    {
+        return Animation::Run;
+    }
+    return Animation::Jog;
 }
 
 // 通常状態の先行表示。正式な跳躍・着地・収刀の時刻は変更しない。
@@ -162,8 +185,17 @@ void LucianActionController::ApplyMovement(
         m_LocomotionSpeed = GetHorizontalSpeed(movement.GetVelocity());
         return;
     }
-    const LucianActionSettings& groundSpeed = movementInput.IsWalkRequested ? m_Character.m_ActionSettings.Walk :
-        movementInput.IsRunRequested ? m_Character.m_ActionSettings.Run : m_Character.m_ActionSettings.Jog;
+    const LucianActionSettings* groundSpeedSettings = &m_Character.m_ActionSettings.Jog;
+    if (movementInput.IsWalkRequested)
+    {
+        // TODO:: 時間があらばWALKのIKを調整しよう
+        groundSpeedSettings = &m_Character.m_ActionSettings.Walk;
+    }
+    else if (movementInput.IsRunRequested)
+    {
+        groundSpeedSettings = &m_Character.m_ActionSettings.Run;
+    }
+    const LucianActionSettings& groundSpeed = *groundSpeedSettings;
     const AreaMovementMode areaMode = movement.GetAreaMovementSettings().Mode;
     const bool isAxisConstrained = areaMode == AreaMovementMode::SideAxis || areaMode == AreaMovementMode::Rail;
     bool isRailAlignRequested = false;
@@ -316,8 +348,19 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     const bool isGroundJumpStarted = movement.HasJumpedThisFrame() && !movement.HasDoubleJumpedThisFrame();
     const Animation currentAnimation = m_Character.m_AnimationController.GetAnimationState();
     const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
-    Animation nextAnimation = (!movementInput.HasMoveInput) ? idle : movementInput.IsWalkRequested ? Animation::Walk :
-        movementInput.IsRunRequested ? Animation::Run : Animation::Jog;
+    Animation nextAnimation = Animation::Jog;
+    if (!movementInput.HasMoveInput)
+    {
+        nextAnimation = idle;
+    }
+    else if (movementInput.IsWalkRequested)
+    {
+        nextAnimation = Animation::Walk;
+    }
+    else if (movementInput.IsRunRequested)
+    {
+        nextAnimation = Animation::Run;
+    }
     if (movement.HasJumpedThisFrame())
     {
         nextAnimation = Animation::JumpStart;
@@ -393,9 +436,23 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     const bool isPlayingDoubleJump = m_ActionState == ActionState::DoubleJump && nextAnimation == Animation::JumpStart && !isGroundJumpStarted;
     if (isAnimationStarted && !isPlayingDoubleJump)
     {
-        m_ActionState = (nextAnimation == Animation::JumpStart) ? ActionState::JumpStart : (nextAnimation == Animation::AirIdle) ?
-            ActionState::Airborne : (nextAnimation == Animation::Land) ? ActionState::Landing : (nextAnimation == Animation::CombatIdle) ?
-            ActionState::CombatIdle : ActionState::Locomotion;
+        m_ActionState = ActionState::Locomotion;
+        if (nextAnimation == Animation::JumpStart)
+        {
+            m_ActionState = ActionState::JumpStart;
+        }
+        else if (nextAnimation == Animation::AirIdle)
+        {
+            m_ActionState = ActionState::Airborne;
+        }
+        else if (nextAnimation == Animation::Land)
+        {
+            m_ActionState = ActionState::Landing;
+        }
+        else if (nextAnimation == Animation::CombatIdle)
+        {
+            m_ActionState = ActionState::CombatIdle;
+        }
     }
     const bool isStarted = isAnimationStarted && (currentAnimation != nextAnimation || isGroundJumpStarted);
     if (isStarted)

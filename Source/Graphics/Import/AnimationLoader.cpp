@@ -53,7 +53,9 @@ void AddNodes(const aiNode& node, int parent, Skeleton& skeleton)
     item.Global = (parent >= 0) ? item.Local * skeleton.Nodes[parent].Global : item.Local;
     skeleton.Nodes.push_back(std::move(item));
     for (unsigned int i = 0; i < node.mNumChildren; ++i)
+    {
         AddNodes(*node.mChildren[i], index, skeleton);
+    }
 }
 
 void InsertWeight(SkinnedVertex3D& vertex, std::uint32_t bone, float weight)
@@ -190,7 +192,9 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
         mesh.MaterialIndex = source.mMaterialIndex;
         mesh.Vertices.resize(source.mNumVertices);
         for (unsigned int vertex = 0; vertex < source.mNumVertices; ++vertex)
+        {
             mesh.Vertices[vertex].Vertex = AssimpConverter::ToVertex(source, vertex);
+        }
         for (unsigned int face = 0; face < source.mNumFaces; ++face)
         {
             const aiFace& triangle = source.mFaces[face];
@@ -239,10 +243,16 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
         for (SkinnedVertex3D& vertex : mesh.Vertices)
         {
             float total = 0.0f;
-            for (float weight : vertex.BoneWeights) total += weight;
+            for (float weight : vertex.BoneWeights)
+            {
+                total += weight;
+            }
             if (total > 0.0f)
             {
-                for (float& weight : vertex.BoneWeights) weight /= total;
+                for (float& weight : vertex.BoneWeights)
+                {
+                    weight /= total;
+                }
             }
         }
         if (!mesh.Indices.empty())

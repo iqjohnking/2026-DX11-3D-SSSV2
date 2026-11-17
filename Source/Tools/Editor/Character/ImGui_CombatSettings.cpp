@@ -85,11 +85,13 @@ namespace
             isChanged = true;
         }
         for (const std::string& name : names)
+        {
             if (ImGui::Selectable(name.c_str(), name == value))
             {
                 value = name;
                 isChanged = true;
             }
+        }
         ImGui::EndCombo();
         return isChanged;
     }
@@ -112,7 +114,11 @@ namespace
         ImGui::SetItemTooltip("敵は生成される時にだけこの設定ファイルを読む。\n保存してから場面を作り直し、今の関卡ですぐ確かめる。\n主役は開始位置へ戻り、倒した敵も元に戻る。");
         ImGui::PopID();
         ImGui::TextDisabled("Running enemies keep the old values until the stage restarts.");
-        return (isRestart) ? FileAction::SaveAndRestart : FileAction::None;
+        if (isRestart)
+        {
+            return FileAction::SaveAndRestart;
+        }
+        return FileAction::None;
     }
 
     void ShowResult(SceneEditor& editor, const std::string& error, const char* success)
@@ -255,7 +261,10 @@ namespace
     std::vector<std::string> GetNames(const auto& items)
     {
         std::vector<std::string> names;
-        for (const auto& item : items) names.push_back(item.Name);
+        for (const auto& item : items)
+        {
+            names.push_back(item.Name);
+        }
         return names;
     }
 }
@@ -426,7 +435,7 @@ void ImGui_CombatSettings::DrawEnemyRanged(SceneEditor& editor)
 void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
 {
     ImGui::PushID("EnemyAnimations");
-    FileAction action = DrawFileBar("File", "both robots", "assets/animation_settings/enemy_robot_animations.json", s_Animations.IsModified, true);
+    FileAction action = DrawFileBar("File", "both robots", "assets/settings/enemy_robot_animations.json", s_Animations.IsModified, true);
     if (!s_Animations.IsLoaded || action == FileAction::Reload)
     {
         Draft<EnemyRobotAnimationDefinitionSet> loaded;
@@ -587,10 +596,12 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
         if (ImGui::BeginCombo("Pattern", data.Patterns[static_cast<std::size_t>(s_Pattern)].Name.c_str()))
         {
             for (int index = 0; index < static_cast<int>(data.Patterns.size()); ++index)
+            {
                 if (ImGui::Selectable(data.Patterns[static_cast<std::size_t>(index)].Name.c_str(), index == s_Pattern))
                 {
                     s_Pattern = index;
                 }
+            }
             ImGui::EndCombo();
         }
         ImGui::SetItemTooltip("編集するパターン。どの敵が使うかは、遠距離ロボットの頁の Bullet pattern で選ぶ。");
@@ -622,10 +633,12 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
         if (ImGui::BeginCombo("Style", data.Styles[static_cast<std::size_t>(s_Style)].Name.c_str()))
         {
             for (int index = 0; index < static_cast<int>(data.Styles.size()); ++index)
+            {
                 if (ImGui::Selectable(data.Styles[static_cast<std::size_t>(index)].Name.c_str(), index == s_Style))
                 {
                     s_Style = index;
                 }
+            }
             ImGui::EndCombo();
         }
         ImGui::SetItemTooltip("編集する外見。弾は球で、中心の色・輪郭の光・内部の模様・高光を重ねて描く。");

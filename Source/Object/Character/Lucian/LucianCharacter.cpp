@@ -49,6 +49,8 @@ namespace
     // 現素材で Dress ウェイトを持つスカート。インポート後の並び順には依存しない。
     constexpr const char* kSkirtMeshName = "Cube.003";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
+    // 左スティックの倒し量がこの値より小さいと Walk、以上は Jog。速度は連続変化させない二段階。キーボードは常に 1。
+    constexpr float kStickWalkMaxTilt = 0.35f;
 
     // 照準線に最初に当たる敵の Hurt 円柱までの割合を返す。
     float FindDroneAimEnemyHitT(const ObjectManager& objects, const Segment& segment)
@@ -709,8 +711,11 @@ LucianActionController::Input LucianCharacter::ReadActionInput() const
     if (!input) return result;
 
     result.Direction = GetMoveDirection();
-    result.IsWalkRequested = input->IsDown(InputAction::Walk);
     result.IsRunRequested = input->IsDown(InputAction::Dash);
+    // 浅いスティックは Walk 扱い。ただし Dash を押している間は回避・走行を妨げない。
+    const float moveTilt = input->GetValue(InputAction::Move).Length();
+    const bool isStickWalk = moveTilt > 0.0f && moveTilt < kStickWalkMaxTilt && !result.IsRunRequested;
+    result.IsWalkRequested = input->IsDown(InputAction::Walk) || isStickWalk;
     result.IsDashPressed = input->IsPressed(InputAction::Dash);
     result.IsJumpPressed = input->IsPressed(InputAction::Jump);
     result.IsJumpHeld = input->IsDown(InputAction::Jump);
@@ -802,7 +807,11 @@ LucianCharacter::ActionResult LucianCharacter::TryToggleLockOn()
     if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
 
     const bool hasChanged = m_LockOn.Toggle(GetGameplayCamera());
-    return hasChanged ? ActionResult::Started : ActionResult::Rejected;
+    if (hasChanged)
+    {
+        return ActionResult::Started;
+    }
+    return ActionResult::Rejected;
 }
 
 LucianCharacter::ActionResult LucianCharacter::TryChangeLockOnTarget(bool isNext)
@@ -810,7 +819,11 @@ LucianCharacter::ActionResult LucianCharacter::TryChangeLockOnTarget(bool isNext
     if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
 
     const bool hasChanged = m_LockOn.ChangeTarget(isNext, GetGameplayCamera());
-    return hasChanged ? ActionResult::Started : ActionResult::Rejected;
+    if (hasChanged)
+    {
+        return ActionResult::Started;
+    }
+    return ActionResult::Rejected;
 }
 
 void LucianCharacter::UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime)
@@ -883,19 +896,23 @@ void LucianCharacter::UpdateEventEffects()
         }
     }
     for (const ActiveEventEffect& active : m_ActiveEventEffects)
+    {
         if (active.Emitter)
         {
             active.Emitter->SetPosition(Vector3::Transform(active.Offset, world));
         }
+    }
 }
 
 void LucianCharacter::StopEventEffects()
 {
     for (const ActiveEventEffect& active : m_ActiveEventEffects)
+    {
         if (active.Emitter)
         {
             active.Emitter->Stop();
         }
+    }
     m_ActiveEventEffects.clear();
 }
 
@@ -1315,7 +1332,9 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
     for (const LucianActionSettings& actionSettings : data.ActionSettings.GetAllActionSettings())
     {
         for (const LucianActionEventDefinition& event : actionSettings.Events)
+        {
             if (event.Name.starts_with("Effect:") && !ParticleEffectPresets::Preload(event.Name.substr(7), cancelled, error)) return false;
+        }
     }
     return ParticleEffectPresets::Preload(data.Death.Effect, cancelled, error) &&
         LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&

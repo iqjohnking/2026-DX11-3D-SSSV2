@@ -39,7 +39,9 @@ void MeshBase::AddQuad(const std::array<Vector3, 4>& points)
     const float v = (points[3] - points[0]).Length() * 0.5f;
     const Vector2 uv[] = {{0.0f, 0.0f}, {u, 0.0f}, {u, v}, {0.0f, v}};
     for (size_t i = 0; i < points.size(); ++i)
+    {
         m_Vertices.push_back(MakeVertex(points[i], normal, tangent, uv[i]));
+    }
     m_Indices.insert(m_Indices.end(), {base, base + 1, base + 2, base, base + 2, base + 3});
 }
 
@@ -51,6 +53,8 @@ void MeshBase::AddTriangle(
     const Vector3 normal = Normalized((points[1] - points[0]).Cross(points[2] - points[0]));
     const Vector3 tangent = Normalized(points[1] - points[0]);
     for (size_t i = 0; i < points.size(); ++i)
+    {
         m_Vertices.push_back(MakeVertex(points[i], normal, tangent, uv[i]));
+    }
     m_Indices.insert(m_Indices.end(), {base, base + 1, base + 2});
 }

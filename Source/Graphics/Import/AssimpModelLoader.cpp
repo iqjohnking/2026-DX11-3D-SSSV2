@@ -130,7 +130,9 @@ std::optional<ModelData> Load(const std::string& filename, std::string& error, c
         }
         data.Vertices.reserve(mesh.mNumVertices);
         for (unsigned int j = 0; j < mesh.mNumVertices; ++j)
+        {
             data.Vertices.push_back(AssimpConverter::ToVertex(mesh, j));
+        }
         result.Meshes.push_back(std::move(data));
     }
     if (result.Meshes.empty())

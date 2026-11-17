@@ -21,7 +21,10 @@ bool ParticleEmitter::Initialize(const ParticleEffectData& data, std::string& er
         const ParticleManager::EmitterId id = m_Manager->CreateEmitter(layer.TexturePaths, layer.Settings, error);
         if (id == ParticleManager::kInvalidEmitter)
         {
-            for (const Layer& created : nextLayers) m_Manager->UnregisterEmitter(created.Id);
+            for (const Layer& created : nextLayers)
+            {
+                m_Manager->UnregisterEmitter(created.Id);
+            }
             return false;
         }
         nextLayers.push_back({id, layer.BurstCount});
@@ -42,7 +45,9 @@ void ParticleEmitter::Shutdown()
     if (m_Manager)
     {
         for (const ParticleEmitter::Layer& layer : m_Layers)
+        {
             m_Manager->UnregisterEmitter(layer.Id);
+        }
     }
     m_Layers.clear();
 }
@@ -78,7 +83,9 @@ void ParticleEmitter::ClearParticles()
     if (!m_Manager) return;
 
     for (const ParticleEmitter::Layer& layer : m_Layers)
+    {
         m_Manager->ClearEmitter(layer.Id);
+    }
 }
 
 std::size_t ParticleEmitter::GetAliveParticleCount() const
@@ -87,7 +94,9 @@ std::size_t ParticleEmitter::GetAliveParticleCount() const
 
     std::size_t count = 0;
     for (const ParticleEmitter::Layer& layer : m_Layers)
+    {
         count += m_Manager->GetAliveParticleCount(layer.Id);
+    }
     return count;
 }
 
@@ -96,14 +105,20 @@ void ParticleEmitter::SetPosition(const DirectX::SimpleMath::Vector3& position)
     m_Position = position;
     if (!m_Manager) return;
 
-    for (const ParticleEmitter::Layer& layer : m_Layers) m_Manager->SetEmitterPosition(layer.Id, position);
+    for (const ParticleEmitter::Layer& layer : m_Layers)
+    {
+        m_Manager->SetEmitterPosition(layer.Id, position);
+    }
 }
 
 void ParticleEmitter::SetAttachmentTransform(const DirectX::SimpleMath::Matrix& localToWorld)
 {
     if (!m_Manager) return;
 
-    for (const Layer& layer : m_Layers) m_Manager->SetEmitterAttachmentTransform(layer.Id, localToWorld);
+    for (const Layer& layer : m_Layers)
+    {
+        m_Manager->SetEmitterAttachmentTransform(layer.Id, localToWorld);
+    }
 }
 
 void ParticleEmitter::SetEmissionEnabled(bool isEnabled)
@@ -111,5 +126,8 @@ void ParticleEmitter::SetEmissionEnabled(bool isEnabled)
     m_IsEmissionEnabled = isEnabled;
     if (!m_Manager) return;
 
-    for (const ParticleEmitter::Layer& layer : m_Layers) m_Manager->SetEmissionEnabled(layer.Id, isEnabled);
+    for (const ParticleEmitter::Layer& layer : m_Layers)
+    {
+        m_Manager->SetEmissionEnabled(layer.Id, isEnabled);
+    }
 }

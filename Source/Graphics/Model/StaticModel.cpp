@@ -137,10 +137,12 @@ void StaticModel::Draw(
 int StaticModel::FindMaterialIndex(const std::string& name) const
 {
     for (std::size_t i = 0; i < m_MaterialNames.size(); ++i)
+    {
         if (m_MaterialNames[i] == name)
         {
             return static_cast<int>(i);
         }
+    }
     return -1;
 }
 
@@ -151,5 +153,7 @@ void StaticModel::DrawGeometry(const DirectX::SimpleMath::Matrix& world) const
         renderer->SetWorldMatrix(world);
     }
     for (const StaticModel::Mesh& mesh : m_Meshes)
+    {
         mesh.Renderer.DrawGeometry();
+    }
 }

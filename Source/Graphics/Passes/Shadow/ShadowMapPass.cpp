@@ -262,7 +262,9 @@ void ShadowMapPass::BindForLighting(Renderer& renderer) const
 
     ShadowBufferData data;
     for (unsigned int i = 0; i < kCascadeCount; ++i)
+    {
         data.LightViewProjection[i] = m_Cascades.Views[i] * m_Cascades.Projections[i];
+    }
     // V2 の HLSL は row_major。V1 と異なり転置しない。
     data.SplitDepths = m_Cascades.SplitDepths;
     data.CameraDepthPlane = m_Cascades.CameraDepthPlane;
@@ -288,7 +290,10 @@ void ShadowMapPass::Shutdown()
     m_IsReady = false;
     m_Cascades = {};
     m_View.Reset();
-    for (Microsoft::WRL::ComPtr<ID3D11RenderTargetView>& target : m_Targets) target.Reset();
+    for (Microsoft::WRL::ComPtr<ID3D11RenderTargetView>& target : m_Targets)
+    {
+        target.Reset();
+    }
     m_Texture.Reset();
     m_Depth.Reset();
     m_Sampler.Reset();
@@ -384,12 +389,20 @@ ShadowSettings ShadowMapPass::GetEffectiveSettings() const
 
 int ShadowMapPass::ToPlayerQuality(const ShadowSettings& settings)
 {
-    return settings.IsEnabled ? static_cast<int>(settings.Quality) + 1 : kPlayerQualityOff;
+    if (settings.IsEnabled)
+    {
+        return static_cast<int>(settings.Quality) + 1;
+    }
+    return kPlayerQualityOff;
 }
 
 ShadowQuality ShadowMapPass::ResolveQuality(const ShadowSettings& authored, int playerQuality)
 {
-    return (playerQuality > kPlayerQualityOff) ? static_cast<ShadowQuality>(playerQuality - 1) : authored.Quality;
+    if (playerQuality > kPlayerQualityOff)
+    {
+        return static_cast<ShadowQuality>(playerQuality - 1);
+    }
+    return authored.Quality;
 }
 
 // 現在の影マップと解像度が違うときだけ作り直す。失敗時は既存の資源を残す。

@@ -242,7 +242,11 @@ void CameraManager::ClearHitShake()
 
 const CameraShakeSettings::Profile& CameraManager::GetHitShakeProfile(HitStrength strength) const
 {
-    return (strength == HitStrength::Heavy) ? m_GameplayCameraSettings.HitShake.Heavy : m_GameplayCameraSettings.HitShake.Medium;
+    if (strength == HitStrength::Heavy)
+    {
+        return m_GameplayCameraSettings.HitShake.Heavy;
+    }
+    return m_GameplayCameraSettings.HitShake.Medium;
 }
 
 // ゲームプレイ用カメラからプレイヤーの Capsule 軸（両端と中央）への視線を作り、有効な物体の不透明度を更新する。

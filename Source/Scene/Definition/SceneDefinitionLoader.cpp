@@ -39,7 +39,11 @@ namespace
 
     float Number(const Json& object, const char* key, float fallback)
     {
-        return (object.contains(key)) ? Number(object.at(key)) : fallback;
+        if (object.contains(key))
+        {
+            return Number(object.at(key));
+        }
+        return fallback;
     }
 
     float Range(const Json& object, const char* key, float fallback, float minimum, float maximum)
@@ -57,7 +61,11 @@ namespace
 
     Vector3 Vector(const Json& object, const char* key, const Vector3& fallback)
     {
-        return (object.contains(key)) ? Vector(object.at(key)) : fallback;
+        if (object.contains(key))
+        {
+            return Vector(object.at(key));
+        }
+        return fallback;
     }
 
     Color ReadColor(const Json& object, const char* key, const Color& fallback)

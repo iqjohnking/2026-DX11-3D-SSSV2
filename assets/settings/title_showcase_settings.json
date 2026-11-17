@@ -1,6 +1,6 @@
 {
     "formatVersion": 3,
-    "stagePath": "assets/stage/title_showcase.json",
+    "stagePath": "assets/stage/title_showcase_stage.json",
     "overlayTexture": "assets/texture/title_showcase_overlay.png",
     "timeScale": 0.3,
     "fadeInSeconds": 1.0,

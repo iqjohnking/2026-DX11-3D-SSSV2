@@ -152,7 +152,10 @@ void JsonData::CheckKeys(
     {
         (void)value;
         bool isKnown = false;
-        for (const char* key : keys) isKnown = isKnown || name == key;
+        for (const char* key : keys)
+        {
+            isKnown = isKnown || name == key;
+        }
         if (!isKnown)
         {
             Fail(context, "unknown key \"" + name + "\".");
@@ -161,10 +164,12 @@ void JsonData::CheckKeys(
     if (!isAllRequired) return;
 
     for (const char* key : keys)
+    {
         if (!object.contains(key))
         {
             Fail(context, std::string("\"") + key + "\" is missing.");
         }
+    }
 }
 
 void JsonData::Read(const Json& object, const char* key, float& value, const std::string& context)
@@ -197,10 +202,12 @@ void JsonData::ReadColor01(const Json& object, const char* key, DirectX::SimpleM
 {
     Read(object, key, value, context);
     for (float component : {value.x, value.y, value.z, value.w})
+    {
         if (component < 0.0f || component > 1.0f)
         {
             Fail(KeyPath(context, key), "expected RGBA in [0, 1].");
         }
+    }
 }
 
 bool JsonData::HasNegativeComponent(const DirectX::SimpleMath::Vector3& color)

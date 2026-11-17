@@ -41,10 +41,12 @@ std::vector<const PreferenceOption*> PauseMenu::GetPageOptions() const
 {
     std::vector<const PreferenceOption*> result;
     for (const PreferenceOption& option : m_Definition.Options)
+    {
         if (option.Binding && option.Binding->Page == m_Page)
         {
             result.push_back(&option);
         }
+    }
     return result;
 }
 
@@ -75,8 +77,9 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         Close();
         return Command::Resume;
     }
-    const int vertical = input.IsPressed(InputAction::MenuUp) ? -1 : (input.IsPressed(InputAction::MenuDown) ? 1 : 0);
-    const int horizontal = input.IsPressed(InputAction::MenuLeft) ? -1 : (input.IsPressed(InputAction::MenuRight) ? 1 : 0);
+    // 正の側から負の側を引く。両方押したときは打ち消し合って 0。
+    const int vertical = static_cast<int>(input.IsPressed(InputAction::MenuDown)) - static_cast<int>(input.IsPressed(InputAction::MenuUp));
+    const int horizontal = static_cast<int>(input.IsPressed(InputAction::MenuRight)) - static_cast<int>(input.IsPressed(InputAction::MenuLeft));
     if (m_Screen == Screen::MainMenu)
     {
         if (isBack)
@@ -115,8 +118,7 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
             m_Screen = Screen::MainMenu;
             return Command::None;
         }
-        const int pageDirection = input.IsPressed(InputAction::MenuPreviousPage) ? -1 :
-            (input.IsPressed(InputAction::MenuNextPage) ? 1 : 0);
+        const int pageDirection = static_cast<int>(input.IsPressed(InputAction::MenuNextPage)) - static_cast<int>(input.IsPressed(InputAction::MenuPreviousPage));
         if (pageDirection)
         {
             m_Page = static_cast<PreferencePage>(std::clamp(static_cast<int>(m_Page) + pageDirection,
@@ -135,8 +137,11 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         if (horizontal)
         {
             const float value = PlayerPreferences::GetDisplayValue(current, binding, m_AuthoredShadowQuality);
-            const float changed = binding.Toggle ? ((value == 0.0f) ? 1.0f : 0.0f) :
-                std::clamp(value + static_cast<float>(horizontal) * option->Step, option->Minimum, option->Maximum);
+            float changed = std::clamp(value + static_cast<float>(horizontal) * option->Step, option->Minimum, option->Maximum);
+            if (binding.Toggle)
+            {
+                changed = (value == 0.0f) ? 1.0f : 0.0f;
+            }
             outProposed = current;
             PlayerPreferences::SetValue(outProposed, binding, changed);
             return Command::PreferencesChanged;

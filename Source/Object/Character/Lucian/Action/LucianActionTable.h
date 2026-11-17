@@ -141,10 +141,12 @@ namespace LucianActionTable
     consteval bool IsOrderedByEnum(const Entry (&entries)[Count], Value Entry::* enumMember)
     {
         for (std::size_t index = 0; index < Count; ++index)
+        {
             if (static_cast<std::size_t>(entries[index].*enumMember) != index)
             {
                 return false;
             }
+        }
         return true;
     }
 
@@ -176,10 +178,12 @@ namespace LucianActionTable
     constexpr LucianActionState FindActionStateByName(std::string_view name)
     {
         for (const ActionStateEntry& row : kActionStates)
+        {
             if (name == row.Name)
             {
                 return row.ActionState;
             }
+        }
         return LucianActionState::Count;
     }
 

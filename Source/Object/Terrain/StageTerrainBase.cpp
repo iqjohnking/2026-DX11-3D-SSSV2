@@ -21,7 +21,11 @@ StageTerrainBase::StageTerrainBase(const Color& color) : m_Color(color)
 
 float StageTerrainBase::PositiveDimension(float value)
 {
-    return std::isfinite(value) ? std::max(value, 0.01f) : 0.01f;
+    if (std::isfinite(value))
+    {
+        return std::max(value, 0.01f);
+    }
+    return 0.01f;
 }
 
 void StageTerrainBase::NormalizeTransform()

@@ -73,6 +73,8 @@ bool GoalObject::IsPlayerTouching() const
 
     // Editor の移動や無効化が、前フレームの接触通知より先でも取り違えない。
     for (const Collider& body : player->GetColliders())
+    {
         if (body.IsEnabled && body.kind == ColliderKind::Body && IsColliding(*trigger, body)) return true;
+    }
     return false;
 }

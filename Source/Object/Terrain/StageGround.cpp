@@ -41,5 +41,7 @@ void StageGround::UpdateCollision()
     const Matrix world = GetTransform().GetWorldMatrix();
     // 描画した四隅から直接作り、有限の地面と衝突範囲を一致させる。
     for (size_t i = 0; i < collider->quad.Corners.size(); ++i)
+    {
         collider->quad.Corners[i] = Vector3::Transform(m_Mesh.GetVertices()[i].Position, world);
+    }
 }

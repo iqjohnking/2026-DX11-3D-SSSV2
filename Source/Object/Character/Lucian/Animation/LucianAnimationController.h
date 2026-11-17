@@ -82,9 +82,23 @@ public:
     AnimationTransitionSettings GetTransitionSettings(State fromAnimation, State toAnimation) const;
 #if defined(_DEBUG)
     // プレビューで Early の出口を待っている目標。実ゲームの遷移は待たない。
-    std::optional<State> GetPreviewPendingAnimation() const { return m_PreviewPending ? std::optional(m_PreviewPending->To) : std::nullopt; }
+    std::optional<State> GetPreviewPendingAnimation() const
+    {
+        if (m_PreviewPending)
+        {
+            return m_PreviewPending->To;
+        }
+        return std::nullopt;
+    }
 #endif
-    State GetTransitionSource() const { return IsTransitioning() ? m_TransitionSource : GetDisplayAnimationState(); }
+    State GetTransitionSource() const
+    {
+        if (IsTransitioning())
+        {
+            return m_TransitionSource;
+        }
+        return GetDisplayAnimationState();
+    }
 #if defined(_DEBUG)
     bool StartPreview(State fromAnimation);
     void StopPreview(State returnAnimation);
@@ -104,7 +118,14 @@ public:
     // Action規則用。先行表示しても、正式Actionの状態・時間を返す。
     State GetAnimationState() const { return m_AnimationState; }
     float GetClipRatio() const { return m_Animator.GetNormalizedTime(); }
-    State GetDisplayAnimationState() const { return m_DisplayAnimator ? m_DisplayAnimationState : m_AnimationState; }
+    State GetDisplayAnimationState() const
+    {
+        if (m_DisplayAnimator)
+        {
+            return m_DisplayAnimationState;
+        }
+        return m_AnimationState;
+    }
     float GetDisplayClipRatio() const { return GetPoseAnimator().GetNormalizedTime(); }
     bool IsTransitioning() const { return GetPoseAnimator().IsBlending(); }
     float GetTransitionProgress() const { return GetPoseAnimator().GetBlendProgress(); }
@@ -120,8 +141,22 @@ private:
     bool BeginTransition(State state, const AnimationTransitionSettings& settings);
     void CorrectPose(Animator& animator, State state);
 
-    Animator& GetPoseAnimator() { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
-    const Animator& GetPoseAnimator() const { return m_DisplayAnimator ? *m_DisplayAnimator : m_Animator; }
+    Animator& GetPoseAnimator()
+    {
+        if (m_DisplayAnimator)
+        {
+            return *m_DisplayAnimator;
+        }
+        return m_Animator;
+    }
+    const Animator& GetPoseAnimator() const
+    {
+        if (m_DisplayAnimator)
+        {
+            return *m_DisplayAnimator;
+        }
+        return m_Animator;
+    }
     void ResetRootMotion();
     // キャラクターが持つ適用中の Playback 表（m_Playbacks）から読む。
     const LucianPlaybackSettings* FindAppliedPlayback(State state) const;

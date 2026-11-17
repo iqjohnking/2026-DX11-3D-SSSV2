@@ -943,9 +943,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="assets\animation_settings\enemy_robot_animations.json" />
-    <None Include="assets\animation_settings\lucian_animation_transitions.json" />
-    <None Include="assets\animation_settings\lucian_animations.json" />
+    <None Include="assets\settings\enemy_robot_animations.json" />
+    <None Include="assets\settings\lucian_animation_transitions.json" />
+    <None Include="assets\settings\lucian_animations.json" />
     <None Include="assets\settings\bullet_patterns.json" />
     <None Include="assets\settings\bullet_styles.json" />
     <None Include="assets\settings\enemy_robot.json" />
@@ -977,8 +977,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.cpp" />
     <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.h" />
     <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettings.h" />
-    <None Include="assets\settings\title_showcase.json" />
-    <None Include="assets\stage\title_showcase.json" />
+    <None Include="assets\settings\title_showcase_settings.json" />
+    <None Include="assets\stage\title_showcase_stage.json" />
     <None Include="assets\texture\title_showcase_overlay.png" />
   </ItemGroup>
 </Project>

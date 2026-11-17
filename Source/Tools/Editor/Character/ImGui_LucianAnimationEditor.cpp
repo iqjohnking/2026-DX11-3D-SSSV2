@@ -147,7 +147,15 @@ namespace
                     char timeLabel[24]{};
                     std::snprintf(timeLabel, sizeof(timeLabel), "%.2f s", timelineDuration * ratio);
                     const ImVec2 labelSize = ImGui::CalcTextSize(timeLabel);
-                    const float labelX = (tick == 0) ? x : ((tick == 2) ? x - labelSize.x : x - labelSize.x * 0.5f);
+                    float labelX = x - labelSize.x * 0.5f;
+                    if (tick == 0)
+                    {
+                        labelX = x;
+                    }
+                    else if (tick == 2)
+                    {
+                        labelX = x - labelSize.x;
+                    }
                     drawList->AddText(ImVec2(labelX, canvasPosition.y), mutedColor, timeLabel);
                 }
 

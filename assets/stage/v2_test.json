@@ -1,343 +1,12 @@
 {
-    "camera": {
-        "defaultProfileId": "third_person",
-        "farPlane": 1000.0,
-        "nearPlane": 0.10000000149011612,
-        "position": [
-            4.0,
-            2.299999952316284,
-            -7.0
-        ],
-        "profiles": {
-            "side": {
-                "angleSmoothSpeed": 8.0,
-                "arm": {
-                    "collisionEnabled": true,
-                    "collisionMargin": 0.15000000596046448,
-                    "length": 9.0,
-                    "positionLagSpeed": 8.0,
-                    "recoverSpeed": 8.0,
-                    "socketOffset": [
-                        0.0,
-                        1.0,
-                        0.0
-                    ],
-                    "targetOffset": [
-                        0.0,
-                        1.0,
-                        0.0
-                    ]
-                },
-                "fieldOfViewDegrees": 40.0,
-                "fieldOfViewSmoothSpeed": 2.0,
-                "initialPitchDegrees": 12.0,
-                "inputMode": "LookAhead",
-                "invertX": false,
-                "invertY": false,
-                "lookAheadMaxOffset": [
-                    2.0,
-                    1.0
-                ],
-                "lookAheadSmoothSpeed": 6.0,
-                "lookAheadSpace": "CameraLocal",
-                "lookAtOffset": [
-                    0.0,
-                    1.0,
-                    0.0
-                ],
-                "maxPitchDegrees": 75.0,
-                "minPitchDegrees": -75.0,
-                "mode": "FixedAngle",
-                "mouseRadiansPerPixel": 0.004999999888241291,
-                "pitchDegrees": 12.0,
-                "pitchSpeedDegrees": 90.0,
-                "yawDegrees": 0.0,
-                "yawSpeedDegrees": 120.0
-            },
-            "third_person": {
-                "angleSmoothSpeed": 8.0,
-                "arm": {
-                    "collisionEnabled": true,
-                    "collisionMargin": 0.15,
-                    "length": 5.0,
-                    "positionLagSpeed": 8.0,
-                    "focusRadius": 0.5,
-                    "focusCentering": 0.9,
-                    "recoverSpeed": 8.0,
-                    "socketOffset": [
-                        0.0,
-                        1.0,
-                        0.0
-                    ],
-                    "targetOffset": [
-                        0.0,
-                        1.0,
-                        0.0
-                    ]
-                },
-                "fieldOfViewDegrees": 50.0,
-                "fieldOfViewSmoothSpeed": 2.0,
-                "initialPitchDegrees": 12.0,
-                "inputMode": "Orbit",
-                "invertX": false,
-                "invertY": false,
-                "lookAheadMaxOffset": [
-                    2.0,
-                    1.0
-                ],
-                "lookAheadSmoothSpeed": 6.0,
-                "lookAheadSpace": "CameraLocal",
-                "lookAtOffset": [
-                    0.0,
-                    1.0,
-                    0.0
-                ],
-                "maxPitchDegrees": 75.0,
-                "minPitchDegrees": -75.0,
-                "mode": "Orbit",
-                "mouseRadiansPerPixel": 0.004999999888241291,
-                "pitchDegrees": 12.0,
-                "pitchSpeedDegrees": 90.0,
-                "yawDegrees": 0.0,
-                "yawSpeedDegrees": 120.0
-            },
-            "top_down": {
-                "angleSmoothSpeed": 8.0,
-                "arm": {
-                    "collisionEnabled": true,
-                    "collisionMargin": 0.15000000596046448,
-                    "length": 12.0,
-                    "positionLagSpeed": 8.0,
-                    "recoverSpeed": 8.0,
-                    "socketOffset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "targetOffset": [
-                        0.0,
-                        1.0,
-                        0.0
-                    ]
-                },
-                "fieldOfViewDegrees": 50.0,
-                "fieldOfViewSmoothSpeed": 2.0,
-                "initialPitchDegrees": 12.0,
-                "inputMode": "LookAhead",
-                "invertX": false,
-                "invertY": false,
-                "lookAheadMaxOffset": [
-                    2.0,
-                    2.0
-                ],
-                "lookAheadSmoothSpeed": 6.0,
-                "lookAheadSpace": "WorldXZ",
-                "lookAtOffset": [
-                    0.0,
-                    1.0,
-                    0.0
-                ],
-                "maxPitchDegrees": 75.0,
-                "minPitchDegrees": -75.0,
-                "mode": "FixedAngle",
-                "mouseRadiansPerPixel": 0.004999999888241291,
-                "pitchDegrees": 75.0,
-                "pitchSpeedDegrees": 90.0,
-                "yawDegrees": 0.0,
-                "yawSpeedDegrees": 120.0
-            }
-        },
-        "target": [
-            0.0,
-            0.8999999761581421,
-            -3.0
-        ]
-    },
-    "defaultMovementSettings": {
-        "directionHoldBreakAngleDegrees": 15.0,
-        "directionHoldSeconds": 3.0,
-        "enableRailAlign": false,
-        "mode": "Free3D",
-        "moveAxis": [
-            1.0,
-            0.0,
-            0.0
-        ],
-        "railAlignSpeed": 4.0,
-        "railAxis": [
-            1.0,
-            0.0,
-            0.0
-        ],
-        "railPoint": [
-            0.0,
-            0.0,
-            0.0
-        ]
-    },
     "formatVersion": 2,
-    "lighting": {
-        "defaultProfileId": "default",
-        "profiles": {
-            "default": {
-                "directional": {
-                    "ambient": [
-                        0.15000000596046448,
-                        0.18000000715255737,
-                        0.25,
-                        1.0
-                    ],
-                    "diffuse": [
-                        1.0,
-                        0.9200000166893005,
-                        0.8600000143051147,
-                        1.0
-                    ],
-                    "direction": [
-                        0.46984630823135376,
-                        -0.5735763907432556,
-                        0.6710100769996643
-                    ]
-                },
-                "toon": {
-                    "body": {
-                        "minLight": 0.25,
-                        "shadowColor": [
-                            0.2632734179496765,
-                            0.295699805021286,
-                            0.5225216150283813,
-                            1.0
-                        ],
-                        "shadowSmoothness": 0.03999999910593033,
-                        "shadowThreshold": 0.44999998807907104
-                    },
-                    "face": {
-                        "minLight": 0.3499999940395355,
-                        "shadowColor": [
-                            0.2632734179496765,
-                            0.295699805021286,
-                            0.5225216150283813,
-                            1.0
-                        ],
-                        "shadowSmoothness": 0.0,
-                        "shadowThreshold": 0.4519999921321869
-                    }
-                }
-            },
-            "side": {
-                "directional": {
-                    "ambient": [
-                        0.11999999731779099,
-                        0.15000000596046448,
-                        0.20000000298023224,
-                        1.0
-                    ],
-                    "diffuse": [
-                        0.8999999761581421,
-                        0.9399999976158142,
-                        1.0,
-                        1.0
-                    ],
-                    "direction": [
-                        0.46984630823135376,
-                        -0.5735763907432556,
-                        0.6710100769996643
-                    ]
-                },
-                "toon": {
-                    "body": {
-                        "minLight": 0.25,
-                        "shadowColor": [
-                            0.2632734179496765,
-                            0.295699805021286,
-                            0.5225216150283813,
-                            1.0
-                        ],
-                        "shadowSmoothness": 0.03999999910593033,
-                        "shadowThreshold": 0.44999998807907104
-                    },
-                    "face": {
-                        "minLight": 0.3499999940395355,
-                        "shadowColor": [
-                            0.2632734179496765,
-                            0.295699805021286,
-                            0.5225216150283813,
-                            1.0
-                        ],
-                        "shadowSmoothness": 0.0,
-                        "shadowThreshold": 0.0
-                    }
-                }
-            },
-            "top_down": {
-                "directional": {
-                    "ambient": [
-                        0.20000000298023224,
-                        0.18000000715255737,
-                        0.15000000596046448,
-                        1.0
-                    ],
-                    "diffuse": [
-                        1.0,
-                        0.8799999952316284,
-                        0.7599999904632568,
-                        1.0
-                    ],
-                    "direction": [
-                        0.46984630823135376,
-                        -0.5735763907432556,
-                        0.6710100769996643
-                    ]
-                },
-                "toon": {
-                    "body": {
-                        "minLight": 0.25,
-                        "shadowColor": [
-                            0.2632734179496765,
-                            0.295699805021286,
-                            0.5225216150283813,
-                            1.0
-                        ],
-                        "shadowSmoothness": 0.03999999910593033,
-                        "shadowThreshold": 0.44999998807907104
-                    },
-                    "face": {
-                        "minLight": 0.3499999940395355,
-                        "shadowColor": [
-                            0.2632734179496765,
-                            0.295699805021286,
-                            0.5225216150283813,
-                            1.0
-                        ],
-                        "shadowSmoothness": 0.0,
-                        "shadowThreshold": 0.0
-                    }
-                }
-            }
-        }
-    },
     "name": "V2 Test Stage",
+    "playerId": "player",
     "objects": [
         {
-            "active": true,
             "id": "ground",
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            },
-            "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.0,
-                "size": [
-                    96.0,
-                    1.0,
-                    84.0
-                ],
-                "topLength": 1.0,
-                "topPosition": 1.0
-            },
+            "type": "StageGround",
+            "active": true,
             "transform": {
                 "position": [
                     0.0,
@@ -355,28 +24,28 @@
                     1.0
                 ]
             },
-            "type": "StageGround"
-        },
-        {
-            "active": true,
-            "id": "platform_low",
+            "properties": {
+                "size": [
+                    96.0,
+                    1.0,
+                    84.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
             "cameraInteraction": {
                 "collisionEnabled": true,
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
-            },
-            "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.0,
-                "size": [
-                    4.0,
-                    0.5,
-                    4.0
-                ],
-                "topLength": 1.0,
-                "topPosition": 1.0
-            },
+            }
+        },
+        {
+            "id": "platform_low",
+            "type": "StagePlatform",
+            "active": true,
             "transform": {
                 "position": [
                     -6.0,
@@ -394,28 +63,28 @@
                     1.0
                 ]
             },
-            "type": "StagePlatform"
-        },
-        {
-            "active": true,
-            "id": "platform_middle",
+            "properties": {
+                "size": [
+                    4.0,
+                    0.5,
+                    4.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
             "cameraInteraction": {
                 "collisionEnabled": true,
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
-            },
-            "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.0,
-                "size": [
-                    4.0,
-                    1.5,
-                    4.0
-                ],
-                "topLength": 1.0,
-                "topPosition": 1.0
-            },
+            }
+        },
+        {
+            "id": "platform_middle",
+            "type": "StagePlatform",
+            "active": true,
             "transform": {
                 "position": [
                     -6.0,
@@ -433,28 +102,28 @@
                     1.0
                 ]
             },
-            "type": "StagePlatform"
-        },
-        {
-            "active": true,
-            "id": "platform_high",
+            "properties": {
+                "size": [
+                    4.0,
+                    1.5,
+                    4.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
             "cameraInteraction": {
                 "collisionEnabled": true,
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
-            },
-            "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.0,
-                "size": [
-                    5.0,
-                    3.0,
-                    4.0
-                ],
-                "topLength": 1.0,
-                "topPosition": 1.0
-            },
+            }
+        },
+        {
+            "id": "platform_high",
+            "type": "StagePlatform",
+            "active": true,
             "transform": {
                 "position": [
                     -6.0,
@@ -472,28 +141,28 @@
                     1.0
                 ]
             },
-            "type": "StagePlatform"
-        },
-        {
-            "active": true,
-            "id": "ramp_front",
+            "properties": {
+                "size": [
+                    5.0,
+                    3.0,
+                    4.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
             "cameraInteraction": {
                 "collisionEnabled": true,
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
-            },
-            "properties": {
-                "bottomLength": 6.0,
-                "radius": 1.0,
-                "size": [
-                    3.0,
-                    2.0,
-                    1.0
-                ],
-                "topLength": 2.0,
-                "topPosition": 1.0
-            },
+            }
+        },
+        {
+            "id": "ramp_front",
+            "type": "StageRamp",
+            "active": true,
             "transform": {
                 "position": [
                     0.0,
@@ -511,28 +180,28 @@
                     1.0
                 ]
             },
-            "type": "StageRamp"
-        },
-        {
-            "active": true,
-            "id": "ramp_rotated",
+            "properties": {
+                "size": [
+                    3.0,
+                    2.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 6.0,
+                "topLength": 2.0,
+                "topPosition": 1.0
+            },
             "cameraInteraction": {
                 "collisionEnabled": true,
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
-            },
-            "properties": {
-                "bottomLength": 5.0,
-                "radius": 1.0,
-                "size": [
-                    3.0,
-                    1.5,
-                    1.0
-                ],
-                "topLength": 1.0,
-                "topPosition": 1.0
-            },
+            }
+        },
+        {
+            "id": "ramp_rotated",
+            "type": "StageRamp",
+            "active": true,
             "transform": {
                 "position": [
                     6.0,
@@ -550,28 +219,28 @@
                     1.0
                 ]
             },
-            "type": "StageRamp"
-        },
-        {
-            "active": true,
-            "id": "cylinder_low",
+            "properties": {
+                "size": [
+                    3.0,
+                    1.5,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 5.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
             "cameraInteraction": {
                 "collisionEnabled": true,
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
-            },
-            "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.5,
-                "size": [
-                    1.0,
-                    2.0,
-                    1.0
-                ],
-                "topLength": 1.0,
-                "topPosition": 1.0
-            },
+            }
+        },
+        {
+            "id": "cylinder_low",
+            "type": "StageCylinder",
+            "active": true,
             "transform": {
                 "position": [
                     3.0,
@@ -589,28 +258,28 @@
                     1.0
                 ]
             },
-            "type": "StageCylinder"
-        },
-        {
-            "active": true,
-            "id": "cylinder_high",
+            "properties": {
+                "size": [
+                    1.0,
+                    2.0,
+                    1.0
+                ],
+                "radius": 1.5,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
             "cameraInteraction": {
                 "collisionEnabled": true,
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
-            },
-            "properties": {
-                "bottomLength": 1.0,
-                "radius": 2.0,
-                "size": [
-                    1.0,
-                    4.0,
-                    1.0
-                ],
-                "topLength": 1.0,
-                "topPosition": 1.0
-            },
+            }
+        },
+        {
+            "id": "cylinder_high",
+            "type": "StageCylinder",
+            "active": true,
             "transform": {
                 "position": [
                     8.0,
@@ -628,28 +297,28 @@
                     1.0
                 ]
             },
-            "type": "StageCylinder"
-        },
-        {
-            "active": true,
-            "id": "fade_cylinder_1",
-            "cameraInteraction": {
-                "collisionEnabled": false,
-                "occlusionFadeEnabled": true,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            },
             "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.5,
                 "size": [
                     1.0,
                     4.0,
                     1.0
                 ],
+                "radius": 2.0,
+                "bottomLength": 1.0,
                 "topLength": 1.0,
                 "topPosition": 1.0
             },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "fade_cylinder_1",
+            "type": "StageCylinder",
+            "active": true,
             "transform": {
                 "position": [
                     -12.0,
@@ -667,28 +336,28 @@
                     1.0
                 ]
             },
-            "type": "StageCylinder"
-        },
-        {
-            "active": true,
-            "id": "fade_cylinder_2",
-            "cameraInteraction": {
-                "collisionEnabled": false,
-                "occlusionFadeEnabled": true,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            },
             "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.5,
                 "size": [
                     1.0,
                     4.0,
                     1.0
                 ],
+                "radius": 1.5,
+                "bottomLength": 1.0,
                 "topLength": 1.0,
                 "topPosition": 1.0
             },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "fade_cylinder_2",
+            "type": "StageCylinder",
+            "active": true,
             "transform": {
                 "position": [
                     -17.0,
@@ -706,28 +375,28 @@
                     1.0
                 ]
             },
-            "type": "StageCylinder"
-        },
-        {
-            "active": true,
-            "id": "fade_cylinder_3",
-            "cameraInteraction": {
-                "collisionEnabled": false,
-                "occlusionFadeEnabled": true,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            },
             "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.5,
                 "size": [
                     1.0,
                     4.0,
                     1.0
                 ],
+                "radius": 1.5,
+                "bottomLength": 1.0,
                 "topLength": 1.0,
                 "topPosition": 1.0
             },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "fade_cylinder_3",
+            "type": "StageCylinder",
+            "active": true,
             "transform": {
                 "position": [
                     -14.5,
@@ -745,28 +414,28 @@
                     1.0
                 ]
             },
-            "type": "StageCylinder"
-        },
-        {
-            "active": true,
-            "id": "player",
-            "cameraInteraction": {
-                "collisionEnabled": false,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": true
-            },
             "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.0,
                 "size": [
                     1.0,
-                    1.0,
+                    4.0,
                     1.0
                 ],
+                "radius": 1.5,
+                "bottomLength": 1.0,
                 "topLength": 1.0,
                 "topPosition": 1.0
             },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "player",
+            "type": "Lucian",
+            "active": true,
             "transform": {
                 "position": [
                     0.0,
@@ -775,7 +444,7 @@
                 ],
                 "rotationDegrees": [
                     0.0,
-                    629.9998779296875,
+                    629.99976,
                     0.0
                 ],
                 "scale": [
@@ -784,28 +453,28 @@
                     1.0
                 ]
             },
-            "type": "Lucian"
-        },
-        {
-            "active": true,
-            "id": "enemy_robot",
-            "cameraInteraction": {
-                "collisionEnabled": false,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            },
             "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.0,
                 "size": [
                     1.0,
                     1.0,
                     1.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
                 "topLength": 1.0,
                 "topPosition": 1.0
             },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": true
+            }
+        },
+        {
+            "id": "enemy_robot",
+            "type": "EnemyRobot",
+            "active": true,
             "transform": {
                 "position": [
                     4.0,
@@ -823,28 +492,28 @@
                     1.0
                 ]
             },
-            "type": "EnemyRobot"
-        },
-        {
-            "active": true,
-            "id": "enemy_robot_ranged",
-            "cameraInteraction": {
-                "collisionEnabled": false,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            },
             "properties": {
-                "bottomLength": 1.0,
-                "radius": 1.0,
                 "size": [
                     1.0,
                     1.0,
                     1.0
                 ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
                 "topLength": 1.0,
                 "topPosition": 1.0
             },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "enemy_robot_ranged",
+            "type": "EnemyRobotRanged",
+            "active": true,
             "transform": {
                 "position": [
                     6.0,
@@ -862,16 +531,26 @@
                     1.0
                 ]
             },
-            "type": "EnemyRobotRanged"
-        },
-        {
-            "id": "goal",
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
             "cameraInteraction": {
                 "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
-            },
+            }
+        },
+        {
+            "id": "goal",
             "type": "Goal",
             "active": true,
             "transform": {
@@ -896,7 +575,17 @@
                     1.2,
                     2.0,
                     1.2
-                ]
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
             },
             "appearance": {
                 "tint": [
@@ -906,38 +595,389 @@
                     1.0
                 ]
             }
+        },
+        {
+            "id": "object_1",
+            "type": "StageBuilding",
+            "active": true,
+            "transform": {
+                "position": [
+                    -28.0,
+                    0.42876625,
+                    11.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -180.0,
+                    0.0
+                ],
+                "scale": [
+                    0.5,
+                    0.5,
+                    0.5
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "buildingIndex": 1
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
         }
     ],
-    "playerId": "player",
+    "defaultMovementSettings": {
+        "mode": "Free3D",
+        "moveAxis": [
+            1.0,
+            0.0,
+            0.0
+        ],
+        "railPoint": [
+            0.0,
+            0.0,
+            0.0
+        ],
+        "railAxis": [
+            1.0,
+            0.0,
+            0.0
+        ],
+        "enableRailAlign": false,
+        "railAlignSpeed": 4.0,
+        "directionHoldSeconds": 3.0,
+        "directionHoldBreakAngleDegrees": 15.0
+    },
+    "camera": {
+        "position": [
+            4.0,
+            2.3,
+            -7.0
+        ],
+        "target": [
+            0.0,
+            0.9,
+            -3.0
+        ],
+        "nearPlane": 0.1,
+        "farPlane": 1000.0,
+        "defaultProfileId": "third_person",
+        "profiles": {
+            "side": {
+                "mode": "FixedAngle",
+                "inputMode": "LookAhead",
+                "fieldOfViewDegrees": 40.0,
+                "yawDegrees": 0.0,
+                "pitchDegrees": 12.0,
+                "angleSmoothSpeed": 8.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "yawSpeedDegrees": 120.0,
+                "pitchSpeedDegrees": 90.0,
+                "mouseRadiansPerPixel": 0.005,
+                "minPitchDegrees": -75.0,
+                "maxPitchDegrees": 75.0,
+                "initialPitchDegrees": 12.0,
+                "invertX": false,
+                "invertY": false,
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "arm": {
+                    "length": 9.0,
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "socketOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "positionLagSpeed": 8.0,
+                    "focusRadius": 0.0,
+                    "focusCentering": 0.0,
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "recoverSpeed": 8.0
+                },
+                "lookAheadSpace": "CameraLocal",
+                "lookAheadMaxOffset": [
+                    2.0,
+                    1.0
+                ],
+                "lookAheadSmoothSpeed": 6.0
+            },
+            "third_person": {
+                "mode": "Orbit",
+                "inputMode": "Orbit",
+                "fieldOfViewDegrees": 50.0,
+                "yawDegrees": 0.0,
+                "pitchDegrees": 12.0,
+                "angleSmoothSpeed": 8.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "yawSpeedDegrees": 120.0,
+                "pitchSpeedDegrees": 90.0,
+                "mouseRadiansPerPixel": 0.005,
+                "minPitchDegrees": -75.0,
+                "maxPitchDegrees": 75.0,
+                "initialPitchDegrees": 12.0,
+                "invertX": false,
+                "invertY": false,
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "arm": {
+                    "length": 5.0,
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "socketOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "positionLagSpeed": 8.0,
+                    "focusRadius": 0.5,
+                    "focusCentering": 0.9,
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "recoverSpeed": 8.0
+                },
+                "lookAheadSpace": "CameraLocal",
+                "lookAheadMaxOffset": [
+                    2.0,
+                    1.0
+                ],
+                "lookAheadSmoothSpeed": 6.0
+            },
+            "top_down": {
+                "mode": "FixedAngle",
+                "inputMode": "LookAhead",
+                "fieldOfViewDegrees": 50.0,
+                "yawDegrees": 0.0,
+                "pitchDegrees": 75.0,
+                "angleSmoothSpeed": 8.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "yawSpeedDegrees": 120.0,
+                "pitchSpeedDegrees": 90.0,
+                "mouseRadiansPerPixel": 0.005,
+                "minPitchDegrees": -75.0,
+                "maxPitchDegrees": 75.0,
+                "initialPitchDegrees": 12.0,
+                "invertX": false,
+                "invertY": false,
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "arm": {
+                    "length": 12.0,
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "socketOffset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "positionLagSpeed": 8.0,
+                    "focusRadius": 0.0,
+                    "focusCentering": 0.0,
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "recoverSpeed": 8.0
+                },
+                "lookAheadSpace": "WorldXZ",
+                "lookAheadMaxOffset": [
+                    2.0,
+                    2.0
+                ],
+                "lookAheadSmoothSpeed": 6.0
+            }
+        }
+    },
+    "lighting": {
+        "defaultProfileId": "default",
+        "profiles": {
+            "default": {
+                "directional": {
+                    "ambient": [
+                        0.15,
+                        0.18,
+                        0.25,
+                        1.0
+                    ],
+                    "diffuse": [
+                        1.0,
+                        0.92,
+                        0.86,
+                        1.0
+                    ],
+                    "direction": [
+                        0.4698463,
+                        -0.5735764,
+                        0.6710101
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.26327342,
+                            0.2956998,
+                            0.5225216,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.26327342,
+                            0.2956998,
+                            0.5225216,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.452,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            },
+            "side": {
+                "directional": {
+                    "ambient": [
+                        0.12,
+                        0.15,
+                        0.2,
+                        1.0
+                    ],
+                    "diffuse": [
+                        0.9,
+                        0.94,
+                        1.0,
+                        1.0
+                    ],
+                    "direction": [
+                        0.4698463,
+                        -0.5735764,
+                        0.6710101
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.26327342,
+                            0.2956998,
+                            0.5225216,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.26327342,
+                            0.2956998,
+                            0.5225216,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.0,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            },
+            "top_down": {
+                "directional": {
+                    "ambient": [
+                        0.2,
+                        0.18,
+                        0.15,
+                        1.0
+                    ],
+                    "diffuse": [
+                        1.0,
+                        0.88,
+                        0.76,
+                        1.0
+                    ],
+                    "direction": [
+                        0.4698463,
+                        -0.5735764,
+                        0.6710101
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.26327342,
+                            0.2956998,
+                            0.5225216,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.26327342,
+                            0.2956998,
+                            0.5225216,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.0,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            }
+        }
+    },
     "stageAreas": [
         {
+            "id": "side_area",
+            "priority": 10,
             "bounds": {
-                "max": [
-                    -27.0,
-                    100.0,
-                    42.0
-                ],
                 "min": [
                     -48.0,
                     -100.0,
                     -42.0
+                ],
+                "max": [
+                    -27.0,
+                    100.0,
+                    42.0
                 ]
             },
             "cameraProfileId": "side",
-            "id": "side_area",
             "lightingProfileId": "side",
             "movementSettings": {
-                "directionHoldBreakAngleDegrees": 15.0,
-                "directionHoldSeconds": 3.0,
-                "enableRailAlign": true,
                 "mode": "SideAxis",
                 "moveAxis": [
-                    1.0,
-                    0.0,
-                    0.0
-                ],
-                "railAlignSpeed": 4.0,
-                "railAxis": [
                     1.0,
                     0.0,
                     0.0
@@ -946,38 +986,38 @@
                     0.0,
                     0.0,
                     -3.0
-                ]
-            },
-            "priority": 10
-        },
-        {
-            "bounds": {
-                "max": [
-                    48.0,
-                    100.0,
-                    42.0
                 ],
-                "min": [
-                    30.0,
-                    -100.0,
-                    -42.0
-                ]
-            },
-            "cameraProfileId": "top_down",
-            "id": "top_down_area",
-            "lightingProfileId": "top_down",
-            "movementSettings": {
-                "directionHoldBreakAngleDegrees": 15.0,
-                "directionHoldSeconds": 3.0,
-                "enableRailAlign": false,
-                "mode": "TopDown2D",
-                "moveAxis": [
+                "railAxis": [
                     1.0,
                     0.0,
                     0.0
                 ],
+                "enableRailAlign": true,
                 "railAlignSpeed": 4.0,
-                "railAxis": [
+                "directionHoldSeconds": 3.0,
+                "directionHoldBreakAngleDegrees": 15.0
+            }
+        },
+        {
+            "id": "top_down_area",
+            "priority": 10,
+            "bounds": {
+                "min": [
+                    30.0,
+                    -100.0,
+                    -42.0
+                ],
+                "max": [
+                    48.0,
+                    100.0,
+                    42.0
+                ]
+            },
+            "cameraProfileId": "top_down",
+            "lightingProfileId": "top_down",
+            "movementSettings": {
+                "mode": "TopDown2D",
+                "moveAxis": [
                     1.0,
                     0.0,
                     0.0
@@ -986,9 +1026,17 @@
                     0.0,
                     0.0,
                     0.0
-                ]
-            },
-            "priority": 10
+                ],
+                "railAxis": [
+                    1.0,
+                    0.0,
+                    0.0
+                ],
+                "enableRailAlign": false,
+                "railAlignSpeed": 4.0,
+                "directionHoldSeconds": 3.0,
+                "directionHoldBreakAngleDegrees": 15.0
+            }
         }
     ]
 }

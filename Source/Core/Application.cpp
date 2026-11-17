@@ -163,7 +163,11 @@ int Application::MainLoop()
             }
         }
     }
-    return m_IsFailed ? EXIT_FAILURE : static_cast<int>(message.wParam);
+    if (m_IsFailed)
+    {
+        return EXIT_FAILURE;
+    }
+    return static_cast<int>(message.wParam);
 }
 
 bool Application::ToggleFullscreen()
@@ -358,7 +362,11 @@ LRESULT CALLBACK Application::WindowProcedure(HWND window, UINT message, WPARAM 
         app->m_Window = window;
         SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(app));
     }
-    return app ? app->HandleMessage(message, wParam, lParam) : DefWindowProcW(window, message, wParam, lParam);
+    if (app)
+    {
+        return app->HandleMessage(message, wParam, lParam);
+    }
+    return DefWindowProcW(window, message, wParam, lParam);
 }
 
 void Application::UpdateMouseCapture(bool isEnabled)

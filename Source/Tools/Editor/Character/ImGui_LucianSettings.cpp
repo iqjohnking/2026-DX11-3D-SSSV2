@@ -98,11 +98,13 @@ namespace
                 isChanged = true;
             }
             for (const LucianActionPhaseSettings& entry : actionSettings.Phases)
+            {
                 if (ImGui::Selectable(kPhaseNames[static_cast<int>(entry.Phase)], phase == entry.Phase))
                 {
                     phase = entry.Phase;
                     isChanged = true;
                 }
+            }
             ImGui::EndCombo();
         }
         return isChanged;
@@ -135,10 +137,12 @@ namespace
     bool IsExclusiveActionSettings(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
     {
         for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
+        {
             if (row.Settings && &(actionSettingsSet.*row.Settings) == &actionSettings && row.IsExclusive)
             {
                 return true;
             }
+        }
         return false;
     }
 
@@ -146,10 +150,12 @@ namespace
     bool IsAttackActionSettings(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
     {
         for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
+        {
             if (row.Settings && &(actionSettingsSet.*row.Settings) == &actionSettings && row.IsAttack)
             {
                 return true;
             }
+        }
         return false;
     }
 
@@ -276,10 +282,12 @@ namespace
         if (SoundDefinitionsLoader::Load(sounds, error))
         {
             for (const SoundDefinition& sound : sounds)
+            {
                 if (sound.Settings.Category != SoundCategory::BGM)
                 {
                     names.Sounds.push_back(sound.Name);
                 }
+            }
         }
         else
         {
@@ -364,16 +372,29 @@ namespace
     {
         const std::string currentResourceName = eventName.substr(std::strlen(prefix));
         const bool isKnown = std::find(names.begin(), names.end(), currentResourceName) != names.end();
-        const std::string comboPreviewText = isKnown ? currentResourceName : (currentResourceName.empty() ? std::string("Select") : currentResourceName + " (missing)");
+        std::string comboPreviewText = currentResourceName;
+        if (!isKnown)
+        {
+            if (currentResourceName.empty())
+            {
+                comboPreviewText = "Select";
+            }
+            else
+            {
+                comboPreviewText = currentResourceName + " (missing)";
+            }
+        }
         bool isChanged = false;
         if (ImGui::BeginCombo(label, comboPreviewText.c_str()))
         {
             for (const std::string& name : names)
+            {
                 if (ImGui::Selectable(name.c_str(), name == currentResourceName))
                 {
                     eventName = prefix + name;
                     isChanged = true;
                 }
+            }
             ImGui::EndCombo();
         }
         return isChanged;
@@ -443,11 +464,13 @@ namespace
                 if (ImGui::BeginCombo("Phase", selected))
                 {
                     for (const LucianActionPhaseSettings& phase : actionSettings.Phases)
+                    {
                         if (ImGui::Selectable(kPhaseNames[static_cast<int>(phase.Phase)], event.Phase == phase.Phase))
                         {
                             event.Phase = phase.Phase;
                             isChanged = true;
                         }
+                    }
                     ImGui::EndCombo();
                 }
             }
@@ -505,7 +528,11 @@ namespace
     // 未指定（問わない）・true・false の三択。
     bool SelectCondition(const char* label, std::optional<bool>& value, const char* trueName, const char* falseName)
     {
-        int selected = (!value) ? 0 : ((*value) ? 1 : 2);
+        int selected = 0;
+        if (value.has_value())
+        {
+            selected = (*value) ? 1 : 2;
+        }
         const char* names[] = {"Any", trueName, falseName};
         if (!ImGui::Combo(label, &selected, names, 3)) return false;
 
@@ -534,11 +561,13 @@ namespace
             if (ImGui::BeginCombo("Target", targetName))
             {
                 for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
+                {
                     if (row.IsTransitionTarget && ImGui::Selectable(row.Name, row.ActionState == rule.Target))
                     {
                         rule.Target = row.ActionState;
                         isChanged = true;
                     }
+                }
                 ImGui::EndCombo();
             }
             if (actionSettings)
@@ -632,7 +661,7 @@ namespace
         ImGui::EndDisabled();
         const bool isModified = isActionSettings ? editor.IsActionSettingsModified : editor.IsAnimationDefinitionsModified;
         ImGui::TextUnformatted(isModified ? "Unsaved draft changes" : "No unsaved draft edits");
-        ImGui::TextDisabled("%s", isActionSettings ? "assets/settings/lucian.json (actions only)" : "assets/animation_settings/lucian_animations.json");
+        ImGui::TextDisabled("%s", isActionSettings ? "assets/settings/lucian.json (actions only)" : "assets/settings/lucian_animations.json");
         ImGui::TextWrapped("%s", editor.Message.c_str());
         ImGui::Separator();
     }
@@ -647,10 +676,12 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     if (ImGui::BeginCombo("Action", kActionSettings[s_SelectedActionIndex].Name))
     {
         for (int index = 0; index < static_cast<int>(std::size(kActionSettings)); ++index)
+        {
             if (ImGui::Selectable(kActionSettings[index].Name, index == s_SelectedActionIndex))
             {
                 s_SelectedActionIndex = index;
             }
+        }
         ImGui::EndCombo();
     }
     LucianActionSettings& actionSettings = editor.ActionSettings.*kActionSettings[s_SelectedActionIndex].Settings;
@@ -759,8 +790,7 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     ImGui::TextDisabled("Relative to assets/model/DrHeart_Lucian_SF/Anim/");
     isChanged |= ImGui::Checkbox("Loop", &animationDefinition.IsLooping);
     isChanged |= ImGui::Checkbox("Foot IK enabled", &animationDefinition.IsFootIKEnabled);
-    isChanged |= Number("Foot IK search down", animationDefinition.FootIKSearchDown);
-    isChanged |= Number("Foot IK contact range", animationDefinition.FootIKContactRange);
+    isChanged |= Number("Foot IK min contact range", animationDefinition.FootIKMinContactRange);
     isChanged |= Number("Model yaw offset (degrees)", animationDefinition.ModelYawOffsetDegrees);
     if (isChanged)
     {

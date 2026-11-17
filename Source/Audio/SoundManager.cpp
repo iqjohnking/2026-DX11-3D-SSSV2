@@ -122,7 +122,11 @@ bool SoundManager::RegisterSound(
 SoundManager::SoundEntry* SoundManager::FindSound(const std::string& name) const
 {
     const std::unordered_map<std::string, std::unique_ptr<SoundEntry>>::const_iterator found = m_Sounds.find(name);
-    return (found == m_Sounds.end()) ? nullptr : found->second.get();
+    if (found == m_Sounds.end())
+    {
+        return nullptr;
+    }
+    return found->second.get();
 }
 
 bool SoundManager::PlayOneShot(const std::string& name)

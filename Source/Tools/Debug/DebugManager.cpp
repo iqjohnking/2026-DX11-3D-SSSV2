@@ -306,7 +306,9 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
         if (const std::shared_ptr<ObjectBase> object = definitionApplier.FindObject(selected.Id))
         {
             for (const Collider& collider : object->GetColliders())
+            {
                 drawer.DrawCollider(collider, IM_COL32(255, 210, 40, 255));
+            }
             // 建物の箱は building_colliders.json と同じ順に並ぶ。「建物番号-表の何個目」を出して手修正の対象を探せるようにする。
             if (const StageBuilding* building = dynamic_cast<const StageBuilding*>(object.get()))
             {

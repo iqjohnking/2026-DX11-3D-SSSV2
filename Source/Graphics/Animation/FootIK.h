@@ -53,8 +53,8 @@ public:
         // 接地面の検索範囲と姿勢補正の設定。
         // 調整値は各キャラクターの設定ファイルから設定する。既定値は補正なし。
         float SearchUp = 0.0f;          // 接地判定点から上へ地面を探す距離。
-        float SearchDown = 0.0f;        // 接地判定点から下へ地面を探す距離。
-        float ContactRange = 0.0f;      // 判定点が目標接地高さより高くても、補正を許す高さの差。
+        // 判定点が目標接地高さより高くても補正を許す高さの差。下へ地面を探す距離も兼ねる（これより遠い地面は使わない）。
+        float ContactRange = 0.0f;
         float SoleOffset = 0.0f;        // 地面に加える判定点の目標高さ。実際の靴底との距離ではない。
         float PositionWeight = 0.0f;    // 位置補正の割合。0 は補正なし、1 は全量。脚の長さによる制限は残る。
         float RotationWeight = 0.0f;    // 足裏を地面の法線へ合わせる割合。0 は補正なし、1 は全量。
@@ -67,7 +67,7 @@ public:
         static bool IsValidWeight(float value) { return std::isfinite(value) && value >= 0.0f && value <= 1.0f; }
         bool IsValid() const
         {
-            return IsValidDistance(SearchUp) && IsValidDistance(SearchDown) && IsValidDistance(ContactRange) &&
+            return IsValidDistance(SearchUp) && IsValidDistance(ContactRange) &&
                 IsValidOffset(SoleOffset) && IsValidWeight(PositionWeight) && IsValidWeight(RotationWeight) &&
                 IsValidDistance(MaxPelvisDrop) && IsValidDistance(PelvisDropRatePerSecond);
         }
@@ -84,7 +84,6 @@ public:
         const DirectX::SimpleMath::Matrix& actorWorld,
         const StageCollisionData& collision,
         float deltaTime,
-        float animationSearchDown = 0.0f,
         float animationContactRange = 0.0f,
         DebugLegs* debugLegs = nullptr);
     // IK を使わないフレーム（空中など）の後は、腰の高さを元から追い直す。
@@ -135,7 +134,6 @@ private:
     bool FindContactSurface(
         const StageCollisionData& collision,
         const DirectX::SimpleMath::Vector3& sampleWorldPosition,
-        float searchDown,
         float contactRange,
         EnvironmentSurfaceQuery::SurfaceHit& outSurface,
         DebugLeg* debugLeg) const;

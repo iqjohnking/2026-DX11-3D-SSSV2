@@ -77,7 +77,7 @@ void LucianSettingsEditor::Update()
             return;
         }
         IsAnimationDefinitionsModified = false;
-        Message = "Applied and saved animations to assets/animation_settings/lucian_animations.json.";
+        Message = "Applied and saved animations to assets/settings/lucian_animations.json.";
     }
     else if (command == Command::ReloadActionSettings)
     {

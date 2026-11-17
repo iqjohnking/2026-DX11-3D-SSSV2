@@ -162,15 +162,23 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         }
     }
     Json cameras = Json::object();
-    for (const auto& [id, settings] : definition.CameraProfiles) cameras[id] = WriteCamera(settings);
+    for (const auto& [id, settings] : definition.CameraProfiles)
+    {
+        cameras[id] = WriteCamera(settings);
+    }
     Json lighting = Json::object();
-    for (const auto& [id, settings] : definition.LightingProfiles) lighting[id] = WriteLighting(settings);
+    for (const auto& [id, settings] : definition.LightingProfiles)
+    {
+        lighting[id] = WriteLighting(settings);
+    }
     Json areas = Json::array();
     for (const StageAreaDefinition& area : definition.StageAreas)
+    {
         areas.push_back({{"id", area.Id}, {"priority", area.Priority},
             {"bounds", {{"min", Vector(area.Bounds.Min)}, {"max", Vector(area.Bounds.Max)}}},
             {"cameraProfileId", area.CameraProfileId}, {"lightingProfileId", area.LightingProfileId},
             {"movementSettings", WriteMovement(area.MovementSettings)}});
+    }
     return {{"formatVersion", 2}, {"name", definition.Name}, {"playerId", definition.PlayerId},
         {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
         {"camera", {{"position", Vector(definition.CameraPosition)}, {"target", Vector(definition.CameraTarget)},

@@ -68,15 +68,21 @@ namespace
         std::array<Vector3, 8> corners;
         // 頂点番号の各ビットを使い、半辺の正負と隣接頂点を決める。辺は重複追加しない。
         for (unsigned int i = 0; i < corners.size(); ++i)
+        {
             corners[i] = center + ((i & 1) ? halfX : -halfX) +
                                   ((i & 2) ? halfY : -halfY) + ((i & 4) ? halfZ : -halfZ);
+        }
         // 頂点番号の各ビットを使い、半辺の正負と隣接頂点を決める。辺は重複追加しない。
         for (unsigned int i = 0; i < corners.size(); ++i)
+        {
             for (unsigned int axis : {1u, 2u, 4u})
+            {
                 if (i < (i ^ axis))
                 {
                     AddLine(lines, corners[i], corners[i ^ axis]);
                 }
+            }
+        }
     }
 
     // 法線に垂直な二本の単位軸を作る。平行になりにくい基準軸を選ぶ。
@@ -167,7 +173,9 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
         const std::array<Vector3, 4> corners{plane.Point - x - y, plane.Point + x - y,
                                             plane.Point + x + y, plane.Point - x + y};
         for (std::size_t i = 0; i < corners.size(); ++i)
+        {
             AddLine(lines, corners[i], corners[(i + 1) % corners.size()]);
+        }
         break;
     }
     // 球は三方向の円で表示する。
@@ -192,7 +200,9 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
         AddRing(lines, top, Vector3::UnitX, Vector3::UnitZ, cylinder.Radius);
         AddRing(lines, bottom, Vector3::UnitX, Vector3::UnitZ, cylinder.Radius);
         for (const DirectX::SimpleMath::Vector3& direction : {Vector3::UnitX, -Vector3::UnitX, Vector3::UnitZ, -Vector3::UnitZ})
+        {
             AddLine(lines, top + direction * cylinder.Radius, bottom + direction * cylinder.Radius);
+        }
         break;
     }
     // 軸平行ボックスは最小・最大座標から中心と各半辺を求める。
@@ -233,13 +243,17 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
         constexpr std::size_t edges[12][2] = {
             {0,1}, {1,2}, {2,3}, {3,0}, {4,5}, {5,6}, {6,7}, {7,4}, {0,4}, {1,5}, {2,6}, {3,7}};
         for (const std::size_t (&edge)[2] : edges)
+        {
             AddLine(lines, collider.ramp.Vertices[edge[0]], collider.ramp.Vertices[edge[1]]);
+        }
         break;
     }
     // 四角形の四隅を順番に結び、最後の頂点から最初へ閉じる。
     case ColliderType::Quad:
         for (std::size_t i = 0; i < collider.quad.Corners.size(); ++i)
+        {
             AddLine(lines, collider.quad.Corners[i], collider.quad.Corners[(i + 1) % 4]);
+        }
         break;
     }
     return lines;

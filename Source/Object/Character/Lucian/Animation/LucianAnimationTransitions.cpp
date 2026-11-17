@@ -31,10 +31,12 @@ namespace
         std::string name;
         JsonData::Read(object, key, name, context);
         for (std::size_t index = 0; index < std::size(kAnimations); ++index)
+        {
             if (name == kAnimations[index].Name)
             {
                 return static_cast<State>(index);
             }
+        }
         JsonData::Fail(context + "." + key, "unknown animation state \"" + name + "\".");
     }
 
@@ -94,13 +96,21 @@ bool LucianAnimationTransitions::IsValid(const AnimationTransitionSettings& sett
 const char* LucianAnimationTransitions::GetAnimationStateName(State animationState)
 {
     const std::size_t index = static_cast<std::size_t>(animationState);
-    return (index < std::size(kAnimations)) ? kAnimations[index].Name : "Unknown";
+    if (index < std::size(kAnimations))
+    {
+        return kAnimations[index].Name;
+    }
+    return "Unknown";
 }
 
 std::optional<AnimationTransitionSettings> LucianAnimationTransitions::Find(State fromAnimation, State toAnimation) const
 {
     const std::map<std::pair<State, State>, AnimationTransitionSettings>::const_iterator found = m_Overrides.find({fromAnimation, toAnimation});
-    return (found == m_Overrides.end()) ? std::nullopt : std::optional(found->second);
+    if (found == m_Overrides.end())
+    {
+        return std::nullopt;
+    }
+    return found->second;
 }
 
 bool LucianAnimationTransitions::Set(State fromAnimation, State toAnimation, const AnimationTransitionSettings& settings)

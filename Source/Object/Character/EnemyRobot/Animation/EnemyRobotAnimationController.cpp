@@ -16,8 +16,10 @@ namespace
             return false;
         }
         for (const AnimationEventMarker& event : settings.Events)
+        {
             if (!std::isfinite(event.ClipRatio) || event.ClipRatio < 0.0 ||
                 event.ClipRatio > 1.0 || event.Name.empty()) return false;
+        }
         return !requiredEvent || std::any_of(settings.Events.begin(), settings.Events.end(),
             [requiredEvent](const AnimationEventMarker& event) { return event.Name == requiredEvent; });
     }

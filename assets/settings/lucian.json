@@ -97,8 +97,7 @@
     },
     "footIK": {
         "searchUp": 0.5,
-        "searchDown": 0.5,
-        "contactRange": 0.06,
+        "contactRange": 0.01,
         "soleOffset": 0.04,
         "positionWeight": 1.0,
         "rotationWeight": 1.0,
@@ -283,8 +282,8 @@
         },
         "Walk": {
             "startSpeed": 1.0,
-            "maxSpeed": 3.0,
-            "acceleration": 9.0,
+            "maxSpeed": 1.0,
+            "acceleration": 4.5,
             "turnDegreesPerSecond": 1080.0,
             "minimumTurnSpeedScale": 0.25,
             "events": [
@@ -307,7 +306,7 @@
                     "animation": "Walk",
                     "end": "Input",
                     "playback": {
-                        "playbackSpeed": 0.6
+                        "playbackSpeed": 1.1
                     }
                 }
             ]

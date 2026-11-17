@@ -70,7 +70,7 @@ class LucianAnimationTransitions final
 {
 public:
     using State = LucianAnimationState;
-    static constexpr const char* kDefaultPath = "assets/animation_settings/lucian_animation_transitions.json";
+    static constexpr const char* kDefaultPath = "assets/settings/lucian_animation_transitions.json";
     const AnimationTransitionSettings& GetDefaults() const { return m_Defaults; }
     bool SetDefaults(const AnimationTransitionSettings& settings);
     std::optional<AnimationTransitionSettings> Find(State fromAnimation, State toAnimation) const;

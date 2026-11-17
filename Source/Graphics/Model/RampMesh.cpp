@@ -30,7 +30,9 @@ bool RampMesh::Create(float width, float height, float bottomLength, float topLe
         {0, 1, 2, 3}, {0, 3, 7, 4}, {1, 5, 6, 2},
     };
     for (const std::size_t (&face)[4] : faces)
+    {
         AddQuad({{points[face[0]], points[face[1]],
                  points[face[2]], points[face[3]]}});
+    }
     return true;
 }

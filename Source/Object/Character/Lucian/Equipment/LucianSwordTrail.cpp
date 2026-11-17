@@ -111,7 +111,11 @@ bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::s
 float LucianSwordTrail::GetBladeStartRatio(HitStrength strength) const
 {
     const LucianSwordTrailSettings* style = m_Styles.Find(strength);
-    return (style) ? style->BladeStartRatio : 0.0f;
+    if (style)
+    {
+        return style->BladeStartRatio;
+    }
+    return 0.0f;
 }
 
 void LucianSwordTrail::StartSegment(std::size_t styleIndex, std::uint64_t streamId)
@@ -183,7 +187,10 @@ void LucianSwordTrail::Update(float deltaTime)
     for (Segment& segment : m_Segments)
     {
         const float lifetime = m_Styles.Styles[segment.StyleIndex].LifetimeSeconds;
-        for (Sample& sample : segment.Samples) sample.AgeSeconds += deltaTime;
+        for (Sample& sample : segment.Samples)
+        {
+            sample.AgeSeconds += deltaTime;
+        }
         std::erase_if(segment.Samples, [lifetime](const Sample& sample) { return sample.AgeSeconds >= lifetime; });
     }
     std::erase_if(m_Segments, [](const Segment& segment) { return segment.Samples.empty(); });

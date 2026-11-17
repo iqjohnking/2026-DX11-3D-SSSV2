@@ -145,7 +145,10 @@ struct LucianActionSettings
     std::vector<LucianChargeLevelSettings> ChargeLevels;
     const LucianActionPhaseSettings* FindPhase(LucianPhase targetPhase) const
     {
-        for (const LucianActionPhaseSettings& phase : Phases) if (phase.Phase == targetPhase) return &phase;
+        for (const LucianActionPhaseSettings& phase : Phases)
+        {
+            if (phase.Phase == targetPhase) return &phase;
+        }
 
         return nullptr;
     }
@@ -201,6 +204,10 @@ struct LucianActionSettingsSet
     const LucianPlaybackSettings* FindPhasePlayback(LucianAnimationState animationState) const
     {
         const LucianActionPhaseSettings* phase = FindAnimationPhase(animationState);
-        return phase ? &phase->Playback : nullptr;
+        if (phase)
+        {
+            return &phase->Playback;
+        }
+        return nullptr;
     }
 };

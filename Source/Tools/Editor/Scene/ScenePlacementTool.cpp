@@ -215,8 +215,18 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     if (!viewport) return;
 
-    const char* operation = (m_Operation == Operation::Select) ? "SELECT" : ((m_Operation == Operation::Place) ? "PLACE" : "MOVE");
-    const char* confirmHint = (m_Operation == Operation::Select) ? "LMB select" : ((m_Operation == Operation::Place) ? "LMB place" : "LMB drop");
+    const char* operation = "MOVE";
+    const char* confirmHint = "LMB drop";
+    if (m_Operation == Operation::Select)
+    {
+        operation = "SELECT";
+        confirmHint = "LMB select";
+    }
+    else if (m_Operation == Operation::Place)
+    {
+        operation = "PLACE";
+        confirmHint = "LMB place";
+    }
     const bool isSimulationEnabled = editor.IsSimulationEnabled();
     // 入力もフォーカスも受けない窓にし、場面のクリック・右ドラッグ・カーソル計算へ影響させない。
     constexpr ImGuiWindowFlags kStatusFlags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |

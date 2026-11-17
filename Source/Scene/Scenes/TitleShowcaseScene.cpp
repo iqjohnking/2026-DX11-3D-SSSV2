@@ -12,7 +12,6 @@
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
-#include "Object/Terrain/StageTerrainBase.h"
 #include "Scene/Definition/SceneDefinitionLoader.h"
 #include "Scene/SceneManager.h"
 #include "Scene/Scenes/TitleShowcaseSettingsLoader.h"
@@ -45,20 +44,6 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
     player->GetModelAppearance().Outline = m_Settings.Outline;
     player->SetEquipmentOutlines(m_Settings.Outline, m_Settings.Outline);
     player->SetFaceSDFEnabled(false);
-    CameraInteractionSettings interaction{false, false, false, false};
-    if (CameraInteractionState* state = player->GetCameraInteractionState())
-    {
-        state->SetSettings(interaction);
-    }
-    // 地面は接地計算だけに残す。足元表示は演出中に更新せず、初期の非表示を保つ。
-    for (const SceneObjectDefinition& definition : m_Definition.Objects)
-    {
-        const std::shared_ptr<StageTerrainBase> terrain = std::dynamic_pointer_cast<StageTerrainBase>(applier.FindObject(definition.Id));
-        if (terrain)
-        {
-            terrain->GetModelAppearance().Parameters.Tint.w = 0.0f;
-        }
-    }
     for (const std::shared_ptr<ObjectBase>& object : game.GetObjectManager().GetObjects())
     {
         if (dynamic_cast<LucianSwordTrail*>(object.get()) || dynamic_cast<PlayerGroundIndicator*>(object.get()))

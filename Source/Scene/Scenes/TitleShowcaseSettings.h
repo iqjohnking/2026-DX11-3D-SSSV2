@@ -6,7 +6,7 @@
 #include "Graphics/Material/OutlineSettings.h"
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 
-// 調整値は title_showcase.json に置く。
+// 調整値は title_showcase_settings.json に置く。
 struct TitleShowcaseSettings
 {
     std::string StagePath;

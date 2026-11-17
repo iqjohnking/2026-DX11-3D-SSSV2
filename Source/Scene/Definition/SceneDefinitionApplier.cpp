@@ -137,14 +137,22 @@ std::shared_ptr<ObjectBase> SceneDefinitionApplier::FindObject(const std::string
     if (found == m_Objects.end()) return nullptr;
 
     std::shared_ptr<ObjectBase> object = found->second.Object.lock();
-    return (object && !object->IsDestroyRequested()) ? object : nullptr;
+    if (object && !object->IsDestroyRequested())
+    {
+        return object;
+    }
+    return nullptr;
 }
 
 #if defined(_DEBUG)
 const SceneObjectAppearanceSettings* SceneDefinitionApplier::GetDefaultAppearance(const std::string& id) const
 {
     const std::map<std::string, Binding>::const_iterator found = m_Objects.find(id);
-    return (found != m_Objects.end()) ? &found->second.DefaultAppearance : nullptr;
+    if (found != m_Objects.end())
+    {
+        return &found->second.DefaultAppearance;
+    }
+    return nullptr;
 }
 #endif
 
@@ -292,8 +300,15 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
         for (const SceneObjectDefinition& object : definition.Objects)
         {
             const bool isAfterPlayer = object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged || object.Type == SceneObjectType::Goal;
-            const BuildPhase objectPhase = (object.Type == SceneObjectType::Lucian) ? BuildPhase::Player :
-                (isAfterPlayer ? BuildPhase::Actors : BuildPhase::Terrain);
+            BuildPhase objectPhase = BuildPhase::Terrain;
+            if (object.Type == SceneObjectType::Lucian)
+            {
+                objectPhase = BuildPhase::Player;
+            }
+            else if (isAfterPlayer)
+            {
+                objectPhase = BuildPhase::Actors;
+            }
             if (objectPhase != phase)
             {
                 continue;

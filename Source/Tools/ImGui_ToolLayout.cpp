@@ -34,7 +34,9 @@ namespace
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Animation), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Rendering), right);
         for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Gizmos})
+        {
             ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(panel), bottom);
+        }
         ImGui::DockBuilderFinish(dockspaceId);
     }
 
@@ -101,17 +103,21 @@ void ImGui_ToolLayout::Draw(bool isVisible)
         {
             ImGui::TextDisabled("Editors");
             for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Placement, Panel::Animation, Panel::Rendering})
+            {
                 if (ImGui::MenuItem(GetName(panel), nullptr, &GetOpenState(panel)))
                 {
                     ImGui::MarkIniSettingsDirty();
                 }
+            }
             ImGui::Separator();
             ImGui::TextDisabled("Runtime inspection");
             for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Gizmos})
+            {
                 if (ImGui::MenuItem(GetName(panel), nullptr, &GetOpenState(panel)))
                 {
                     ImGui::MarkIniSettingsDirty();
                 }
+            }
             ImGui::Separator();
             isResetLayout = ImGui::MenuItem("Reset layout");
             ImGui::EndMenu();
@@ -156,7 +162,10 @@ void ImGui_ToolLayout::Load(const nlohmann::json& settings)
         }
         // 表示名を変えても以前の Animation ウィンドウの開閉状態を引き継ぐ。
         open[static_cast<size_t>(Panel::Animation)] = windows.value("Animation Transitions (F3)", false);
-        for (size_t index = 0; index < kNames.size(); ++index) open[index] = windows.value(kNames[index], open[index]);
+        for (size_t index = 0; index < kNames.size(); ++index)
+        {
+            open[index] = windows.value(kNames[index], open[index]);
+        }
     }
     s_Open = open;
     if (!ini.empty())
@@ -170,5 +179,8 @@ void ImGui_ToolLayout::Save(nlohmann::ordered_json& settings)
     settings["toolLayoutVersion"] = 2;
     settings["toolLayout"] = ImGui::SaveIniSettingsToMemory();
     settings["toolWindows"] = nlohmann::ordered_json::object();
-    for (size_t index = 0; index < kNames.size(); ++index) settings["toolWindows"][kNames[index]] = s_Open[index];
+    for (size_t index = 0; index < kNames.size(); ++index)
+    {
+        settings["toolWindows"][kNames[index]] = s_Open[index];
+    }
 }

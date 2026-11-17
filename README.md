@@ -81,7 +81,7 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 
 未指定 `SSS_ASSET_ROOT` 時，程式讀取執行檔旁的 `assets`。建置後的 `CopyAssets` 自動複製完整素材目錄並保留子資料夾；發布時將輸出目錄的 exe、DLL、`shader` 與 `assets` 一起帶走即可。
 
-模型、貼圖、動畫、音效、字型與 JSON 資料檔都共用 `AssetPath::Resolve()`（`Source/File/AssetPath.*`）。`SSS_ASSET_ROOT` 必須是絕對路徑；Shader 的 `.cso` 與 `config`（本機偏好與開發工具狀態）仍以執行檔位置為基準；遊戲調整值放在 `assets/settings` 與 `assets/animation_settings`，跟著素材根目錄，所有解析都不依賴目前工作目錄。
+模型、貼圖、動畫、音效、字型與 JSON 資料檔都共用 `AssetPath::Resolve()`（`Source/File/AssetPath.*`）。`SSS_ASSET_ROOT` 必須是絕對路徑；Shader 的 `.cso` 與 `config`（本機偏好與開發工具狀態）仍以執行檔位置為基準；遊戲調整值放在 `assets/settings`，跟著素材根目錄，所有解析都不依賴目前工作目錄。
 
 ## 資料檔與調整值
 
@@ -93,10 +93,10 @@ Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` �
 | `assets/settings/rendering.json` | 陰影（`shadow`）、Tone Mapping（`toneMapping`）、各物件類型的外框（`outline`）、Lucian 以外模型的近距離淡出（`defaultAlphaDither`）、Lucian 的 Face SDF、臉部外部投影與距離淡出（`lucian`） | `RenderingSettingsLoader`（Debug 可儲存） |
 | `assets/settings/gameplay_camera.json` | 跨關卡共用的命中晃動（`hitShake`）與遮擋淡化（`occlusion`） | `GameplayCameraSettingsLoader` |
 | `assets/settings/lucian.json` | 最大體力、重力、Foot IK、裙布與腿部碰撞、劍的握持／背負位置、無人機追隨與射擊、鎖定選敵與構圖、所有動作設定（含各動作的 `playback`：播放速度、播放範圍、事件位置） | `LucianDataLoader::LoadCharacter` |
-| `assets/animation_settings/lucian_animations.json` | 18 個動畫狀態的素材本身的性質：檔案、循環、預設混合時間、Foot IK、朝向修正 | `LucianDataLoader::LoadAnimationDefinitions` |
-| `assets/animation_settings/lucian_animation_transitions.json` | 各動畫組合的轉場覆寫（未登記的組合使用動畫定義的混合時間） | `LucianAnimationTransitions`（Debug 可儲存） |
+| `assets/settings/lucian_animations.json` | 18 個動畫狀態的素材本身的性質：檔案、循環、預設混合時間、Foot IK、朝向修正 | `LucianDataLoader::LoadAnimationDefinitions` |
+| `assets/settings/lucian_animation_transitions.json` | 各動畫組合的轉場覆寫（未登記的組合使用動畫定義的混合時間） | `LucianAnimationTransitions`（Debug 可儲存） |
 | `assets/settings/enemy_robot.json` | 最大體力、重力、判定圓柱、受擊閃爍、各動作的偵測距離與速度 | `EnemyRobotDataLoader::LoadCharacter` |
-| `assets/animation_settings/enemy_robot_animations.json` | 7 個動畫狀態的素材、播放與事件位置 | `EnemyRobotDataLoader::LoadAnimations` |
+| `assets/settings/enemy_robot_animations.json` | 7 個動畫狀態的素材、播放與事件位置 | `EnemyRobotDataLoader::LoadAnimations` |
 | `assets/settings/particles.json` | 粒子層（貼圖、atlas、速度、壽命、顏色等）與由層組成的命名效果 | `ParticleEffectPresets::Load` |
 | `assets/settings/ground_indicator.json` | 著地點表示的貼圖、大小、顏色、淡入淡出與二段跳圓圈 | `PlayerGroundIndicator` |
 | `assets/settings/sword_trails.json` | 劍攻擊的軌跡（Ribbon）：依攻擊強度 Light／Medium／Heavy 的貼圖、混合、顏色、壽命、補點與斷開距離；在 `HitboxOn`～`HitboxOff` 期間記錄刀身兩點 | `LucianSwordTrailLoader` |
@@ -292,7 +292,7 @@ Texture::SetGpu、Shader::SetGpu 與 SkinningPalette::Bind 原本就可由 const
 
 LucianCharacter 持有自己的 LucianAnimationController；控制器持有 Animator 和唯讀 clip 引用，SkinningPalette 仍由角色在 Draw 上傳最終骨骼矩陣。共用 Animator 負責時間、取樣與混合，不依賴 Lucian 狀態或 GPU。
 
-角色各自持有的 `LucianAnimationDefinitionSet`（結構在 `Source/Object/Character/Lucian/Animation/LucianAnimationDefinition.h`，值在 `assets/animation_settings/lucian_animations.json`）集中登記 18 個狀態的素材與循環。播放速度由動作的 `playback` 決定：Walk 與 Jog 共用 Jog clip，各自以 0.6／1.2 倍速播放；其餘狀態的播放速度以 `assets/settings/lucian.json` 為準。控制器實際使用的新增 FBX 從 V1 複製，來源專案未修改，建置會複製到輸出資料夾。
+角色各自持有的 `LucianAnimationDefinitionSet`（結構在 `Source/Object/Character/Lucian/Animation/LucianAnimationDefinition.h`，值在 `assets/settings/lucian_animations.json`）集中登記 18 個狀態的素材與循環。播放速度由動作的 `playback` 決定：Walk 與 Jog 共用 Jog clip，各自以 0.6／1.2 倍速播放；其餘狀態的播放速度以 `assets/settings/lucian.json` 為準。控制器實際使用的新增 FBX 從 V1 複製，來源專案未修改，建置會複製到輸出資料夾。
 
 ```cpp
 using State = LucianAnimationController::State;
@@ -451,11 +451,11 @@ H／滑鼠左鍵開始 A；A 結束前 0.12 秒可預輸入 B，B 的 80% 接續
 
 Pod 抓取、一般互動、自爆與死亡演出仍有未完成項目；鎖定目標選取與暫停選單已接入。道具與手電筒目前僅預留輸入。
 
-動作的預設設定分成兩組：動作規則（位移、連段、取消、判定形狀）與播放方法（各動作段階的 `Playback`：播放速度、播放範圍；事件由各動作的 `Events` 持有，可用 `phase` 指定所屬段階）放在 `LucianActionSettingsSet`，素材本身的性質（檔案、循環、預設混合、Foot IK、朝向修正）放在 `LucianAnimationDefinitionSet`。兩組的值分別寫在 `assets/settings/lucian.json` 的 `actions` 與 `assets/animation_settings/lucian_animations.json` 的 `animations`，涵蓋 Idle、CombatIdle、Walk、Jog、Run、RunTurn180、DashForward／Backward、AttackA／B／C 與收招、HeavyAttack、AirHeavyAttack、JumpStart、AirIdle、Land、DoubleJump；未填項目沿用同檔 `actionDefaults`／`defaults` 的共通值。例如調整 `actions.AttackA.phases` 的階段位移或播放設定，或在動畫定義中調整 `footIKEnabled`，不需要重新編譯；鍵名與有效範圍以目前 JSON 與讀取器為準。目前動作與動畫同名、一對一對應；`DoubleJump` 播放 JumpStart 動畫並沿用 `actions.JumpStart.playback`，不能另寫 `playback`。循環動畫不能指定停止位置（`holdClipRatio` 小於 1），兩份資料互相矛盾時角色不建立。空中重攻擊的上升、滯空、落下及落地等階段放在 `actions.AirHeavyAttack.phases`。
+動作的預設設定分成兩組：動作規則（位移、連段、取消、判定形狀）與播放方法（各動作段階的 `Playback`：播放速度、播放範圍；事件由各動作的 `Events` 持有，可用 `phase` 指定所屬段階）放在 `LucianActionSettingsSet`，素材本身的性質（檔案、循環、預設混合、Foot IK、朝向修正）放在 `LucianAnimationDefinitionSet`。兩組的值分別寫在 `assets/settings/lucian.json` 的 `actions` 與 `assets/settings/lucian_animations.json` 的 `animations`，涵蓋 Idle、CombatIdle、Walk、Jog、Run、RunTurn180、DashForward／Backward、AttackA／B／C 與收招、HeavyAttack、AirHeavyAttack、JumpStart、AirIdle、Land、DoubleJump；未填項目沿用同檔 `actionDefaults`／`defaults` 的共通值。例如調整 `actions.AttackA.phases` 的階段位移或播放設定，或在動畫定義中調整 `footIKEnabled`，不需要重新編譯；鍵名與有效範圍以目前 JSON 與讀取器為準。目前動作與動畫同名、一對一對應；`DoubleJump` 播放 JumpStart 動畫並沿用 `actions.JumpStart.playback`，不能另寫 `playback`。循環動畫不能指定停止位置（`holdClipRatio` 小於 1），兩份資料互相矛盾時角色不建立。空中重攻擊的上升、滯空、落下及落地等階段放在 `actions.AirHeavyAttack.phases`。
 
-角色各自持有可修改的 `LucianActionSettingsSet` 與 `LucianAnimationDefinitionSet`，動畫控制器讀動畫定義，並讀角色依動作設定組成的「動畫狀態 → 播放方法」表，不另存副本。`GetActionSettings()`／`SetActionSettings()` 與 `GetAnimationDefinitions()`／`SetAnimationDefinitions()` 是編輯器的統一入口；可即時改變播放速度、循環與其他數值，保留當前再生時間。動畫檔案在初始化時載入，初始化後修改檔名的要求會被拒絕，需重新初始化。無效數值保留原設定。攻擊轉向時間 0 表示直接轉向；Debug 的角色設定編輯器可套用、重新載入並儲存動作與動畫設定；轉場設定存入 `assets/animation_settings/lucian_animation_transitions.json`。
+角色各自持有可修改的 `LucianActionSettingsSet` 與 `LucianAnimationDefinitionSet`，動畫控制器讀動畫定義，並讀角色依動作設定組成的「動畫狀態 → 播放方法」表，不另存副本。`GetActionSettings()`／`SetActionSettings()` 與 `GetAnimationDefinitions()`／`SetAnimationDefinitions()` 是編輯器的統一入口；可即時改變播放速度、循環與其他數值，保留當前再生時間。動畫檔案在初始化時載入，初始化後修改檔名的要求會被拒絕，需重新初始化。無效數值保留原設定。攻擊轉向時間 0 表示直接轉向；Debug 的角色設定編輯器可套用、重新載入並儲存動作與動畫設定；轉場設定存入 `assets/settings/lucian_animation_transitions.json`。
 
-參數依動作與階段分組：各動作的共通項目及差異放在 `actionDefaults` 和 `actions`，階段資料放在各動作的 `phases` 並參照 `phaseDefaults`；A／B 的揮刀與收招是同一動作的不同階段。播放設定、事件與取消時機依目前 JSON 和讀取器驗證。Foot IK 的搜尋與接觸範圍下限由動畫定義的 `footIKSearchDown`／`footIKContactRange` 設定。
+參數依動作與階段分組：各動作的共通項目及差異放在 `actionDefaults` 和 `actions`，階段資料放在各動作的 `phases` 並參照 `phaseDefaults`；A／B 的揮刀與收招是同一動作的不同階段。播放設定、事件與取消時機依目前 JSON 和讀取器驗證。Foot IK 的接觸範圍下限由動畫定義的 `footIKMinContactRange` 設定。
 
 2026-10-12：AttackA／B／C 的區塊各自包含 `ForwardDistance`、`MoveStartClipRatio`、`MoveEndClipRatio`。距離預設 0，播放區間預設 0.2～0.5（A／B／C 與重攻擊目前設為 0.1～0.3）；設定非零距離後，在區間內按播放進度線性推進。A 使用開始時的角色前方，B／C 使用接續指定方向，沒有方向輸入時使用原本前方。位移交給既有移動元件處理地形、滑牆與 Body Collider；被擋掉的距離直接消耗，不在後續幀補推。距離必須是非負有限值，區間必須滿足 0 ≤ 開始 < 結束 ≤ 1；連段或動作結束中斷尚未走完的區間時，不補走剩餘距離。
 
@@ -637,7 +637,7 @@ F3 → Scene Contents 選取玩家 → Inspector 的 **Player (Lucian) settings*
 
 **Play From State** 暫停該角色的操作與位移並播放來源；**Start Blend To Target** 依參數要求轉場；**Preview Time** 可重設目前播放位置；**Stop Preview** 回到目前模式的 Idle／CombatIdle。關閉視窗、隱藏 F3 或更換選取物件也會退出預覽。時間圖表示兩段素材的位置與混合區間，不表示實際遊戲動作許可窗口。
 
-轉場編輯器 Shared transition settings 區塊的 **Save animation transitions** 與 **Reload animation transitions** 使用 `assets/animation_settings/lucian_animation_transitions.json`，經 `AssetPath::Resolve()` 解析素材路徑。新角色初始化時自動讀取；缺檔或內容錯誤會回報失敗並保留原檔。重新載入錯誤時保留既有設定與原檔，Save 使用 JsonFile 的暫存後取代方式。各角色在執行時各自持有轉場設定；Save 不自動覆寫其他已存在角色的設定。
+轉場編輯器 Shared transition settings 區塊的 **Save animation transitions** 與 **Reload animation transitions** 使用 `assets/settings/lucian_animation_transitions.json`，經 `AssetPath::Resolve()` 解析素材路徑。新角色初始化時自動讀取；缺檔或內容錯誤會回報失敗並保留原檔。重新載入錯誤時保留既有設定與原檔，Save 使用 JsonFile 的暫存後取代方式。各角色在執行時各自持有轉場設定；Save 不自動覆寫其他已存在角色的設定。
 
 Immediate 與 After Exit Time 在動作規則允許並提出要求後生效。After Exit Time 延後的是已允許的動畫轉場，不另行取消攻擊鎖定或提早放開收招。攻擊、閃避與轉身在動畫真正開始的瞬間才設定正式動作、方向與計時；等待時保留來源，重複要求不重設捕捉方向，閃避仍優先於攻擊。失去接地、傷害、死亡或停用必要輸入時取消待執行要求。來源循環跨過 100% 時也可開始轉場。目標開始位置略過的攻擊位移不補走，後續只計算實際取樣區間的距離。
 
@@ -653,7 +653,7 @@ Early Exit Time 讓已知的下一段動畫提前顯示，正式動作的計時�
 
 `EnvironmentSurfaceQuery::FindSurface()` 是共用的表面查詢入口，依指定世界 X/Z 與高度範圍，從地面 Quad、OBB 平台、直立圓柱與 Ramp 選擇最高表面，回傳位置、高度與法線；不持有角色或 IK 狀態。
 
-沿用 V1 的 UpperLeg／LowerLeg／Foot／Toes 雙腿解算、足底方向 `(0, -0.1, -1)`、旋轉後 Toes 接觸補正與膝蓋基準方向 ±35° 限制。一般查詢上下各 0.5、接觸容許 0.06、判定點目標高度（`SoleOffset`）0.04、位置／旋轉權重各 1；各動畫可用 `FootIKSearchDown`／`FootIKContactRange` 擴大搜尋與接觸範圍，Idle 與 CombatIdle 的接觸範圍為 0.75。空中略過 IK，一般狀態不強拉抬起的腳。接觸仍採每腳單一 Toes 點，未加入骨盆修正或多點腳底模型。
+沿用 V1 的 UpperLeg／LowerLeg／Foot／Toes 雙腿解算、足底方向 `(0, -0.1, -1)`、旋轉後 Toes 接觸補正與膝蓋基準方向 ±35° 限制。往上查詢 0.5、接觸容許 0.06（也是往下查詢的距離）、判定點目標高度（`SoleOffset`）0.04、位置／旋轉權重各 1；各動畫可用 `FootIKMinContactRange` 擴大接觸範圍，Idle 與 CombatIdle 的接觸範圍為 0.75。空中略過 IK，一般狀態不強拉抬起的腳。接觸仍採每腳單一 Toes 點，未加入骨盆修正或多點腳底模型。
 
 ## F3 關卡編輯（Debug）
 

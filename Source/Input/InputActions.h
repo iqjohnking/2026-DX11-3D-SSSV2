@@ -98,7 +98,8 @@ public:
 
     // Game が InputManager::Update の直後に一度呼ぶ。
     // 開発版ではツールが使う入力を除外する。ゲームパッドは占有しない。
-    void Update(const InputManager& input, bool isKeyboardCaptured = false, bool isMouseCaptured = false);
+    // realDeltaTime は実時間。右スティックの戻り入力の除去に使い、スローの影響を受けない。
+    void Update(const InputManager& input, float realDeltaTime, bool isKeyboardCaptured = false, bool isMouseCaptured = false);
     void Shutdown();
     // 生の入力履歴を保持したまま、利用できる操作先を切り替える。
     void SetInputMode(InputMode mode) { m_InputMode = mode; }
@@ -121,6 +122,7 @@ public:
 private:
     InputActions() = default;
     bool IsActionAvailable(InputAction action) const;
+    DirectX::SimpleMath::Vector2 FilterRightStickSnapback(const DirectX::SimpleMath::Vector2& stick, float realDeltaTime);
     struct ActionState
     {
         DirectX::SimpleMath::Vector3 Value{};
@@ -142,6 +144,9 @@ private:
     bool m_IsMouseAvailable = false;
     bool m_IsGamepadAvailable = false;
     float m_PreviousRightStickX = 0.0f;
+    // 右スティックを大きく倒した方向と、逆向き入力を捨てる残り秒数。
+    DirectX::SimpleMath::Vector2 m_SnapbackDirection{};
+    float m_SnapbackSeconds = 0.0f;
     // 組み合わせで使ったボタンは、離すまで通常操作に戻さない。
     std::uint32_t m_ConsumedGamepadButtons = 0;
     std::array<bool, static_cast<std::size_t>(InputAction::Count)> m_ActiveGamepadCombos{};

@@ -35,7 +35,11 @@ namespace
 
     float Blend(float speed, float deltaTime)
     {
-        return (speed > 0.0f) ? 1.0f - std::exp(-speed * deltaTime) : 1.0f;
+        if (speed > 0.0f)
+        {
+            return 1.0f - std::exp(-speed * deltaTime);
+        }
+        return 1.0f;
     }
 }
 

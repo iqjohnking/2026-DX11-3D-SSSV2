@@ -194,7 +194,10 @@ namespace
         const Json& outline = JsonData::Object(document, "outline", RenderingSettingsLoader::kPath);
         std::array<const char*, kOutlineTypeKeys.size() + 1> keys{};
         keys[0] = "defaults";
-        for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i) keys[i + 1] = kOutlineTypeKeys[i];
+        for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i)
+        {
+            keys[i + 1] = kOutlineTypeKeys[i];
+        }
         JsonData::CheckKeys(outline, keys, false, context);
         outDefaults = DecodeOutlineValues(JsonData::Object(outline, "defaults", context), OutlineSettings{}, true,
             context + ".defaults");

@@ -129,7 +129,10 @@ bool BulletRenderer::EnsureCapacity(std::size_t count)
     if (count <= m_Capacity && m_InstanceBuffer) return true;
 
     std::size_t capacity = std::max(m_Capacity, kInitialCapacity);
-    while (capacity < count) capacity *= 2;
+    while (capacity < count)
+    {
+        capacity *= 2;
+    }
     ID3D11Device* device = nullptr;
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
     {

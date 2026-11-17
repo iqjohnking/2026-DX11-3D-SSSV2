@@ -40,6 +40,10 @@ struct LucianSwordTrailStyleSet
     const LucianSwordTrailSettings* Find(HitStrength strength) const
     {
         const std::size_t index = static_cast<std::size_t>(strength);
-        return (index >= 1 && index <= kStyleCount) ? &Styles[index - 1] : nullptr;
+        if (index >= 1 && index <= kStyleCount)
+        {
+            return &Styles[index - 1];
+        }
+        return nullptr;
     }
 };

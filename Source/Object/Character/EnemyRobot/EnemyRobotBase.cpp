@@ -102,8 +102,10 @@ bool EnemyRobotBase::SetActionSettings(const EnemyRobotActionSettingsSet& action
         &actions.Shoot, &actions.Damaged, &actions.Dead,
     };
     for (const EnemyRobotActionSettings* action : settings)
+    {
         if (!MathUtil::IsNonNegative(action->DetectionRange) || !MathUtil::IsNonNegative(action->StopDistance) ||
             !MathUtil::IsNonNegative(action->MaxSpeed) || !MathUtil::IsNonNegative(action->TurnSpeed)) return false;
+    }
     m_ActionSettings = actions;
     return true;
 }
@@ -150,7 +152,10 @@ void EnemyRobotBase::Update(float deltaTime)
     // 通知中に次の再生へ切り替わるため、今回のイベントだけをコピーして渡す。
     const std::span<const AnimationPlaybackEvent> triggered = m_Animation.GetTriggeredEvents();
     const std::vector<AnimationPlaybackEvent> events(triggered.begin(), triggered.end());
-    for (const AnimationPlaybackEvent& event : events) GetActionController().OnAnimationEvent(event);
+    for (const AnimationPlaybackEvent& event : events)
+    {
+        GetActionController().OnAnimationEvent(event);
+    }
     if (IsDestroyRequested()) return;
 
     // AI 層が次の行動を選んでから、行動層が実行する。

@@ -389,7 +389,9 @@ namespace
         ObjectOutlineSettings outlines = editor.GetOutlineSettings();
         bool isOutlineChanged = false;
         for (int index = 0; index < static_cast<int>(kSceneObjectTypeCount); ++index)
+        {
             isOutlineChanged |= DrawOutlineNode(ObjectTypeName(static_cast<SceneObjectType>(index)), outlines.Types[static_cast<std::size_t>(index)], index);
+        }
         isOutlineChanged |= DrawOutlineNode("Player sword", outlines.LucianSword, kOutlineSword);
         isOutlineChanged |= DrawOutlineNode("Player drone", outlines.LucianDrone, kOutlineDrone);
         ImGui::PopID();
@@ -443,12 +445,17 @@ namespace
                 if (ImGui::TreeNodeEx("Objects", ImGuiTreeNodeFlags_DefaultOpen))
                 {
                     for (const SceneObjectDefinition& object : definition.Objects)
+                    {
                         Item(editor, Kind::Object, object.Id, object.Id + " (" + ObjectTypeName(object.Type) + ")" + ((object.IsActive) ? "" : " [inactive]"));
+                    }
                     ImGui::TreePop();
                 }
                 if (ImGui::TreeNodeEx("Areas", ImGuiTreeNodeFlags_DefaultOpen))
                 {
-                    for (const StageAreaDefinition& area : definition.StageAreas) Item(editor, Kind::Area, area.Id, area.Id);
+                    for (const StageAreaDefinition& area : definition.StageAreas)
+                    {
+                        Item(editor, Kind::Area, area.Id, area.Id);
+                    }
                     ImGui::TreePop();
                 }
                 if (ImGui::TreeNodeEx("Camera profiles", ImGuiTreeNodeFlags_DefaultOpen))
@@ -676,7 +683,6 @@ namespace
         {
             FootIK::Settings& foot = s_LucianCombat.FootIK;
             isChanged |= ImGui::DragFloat("Search up", &foot.SearchUp, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Search down", &foot.SearchDown, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Contact range", &foot.ContactRange, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Sole offset", &foot.SoleOffset, 0.01f);
             isChanged |= ImGui::SliderFloat("Position weight", &foot.PositionWeight, 0.0f, 1.0f);

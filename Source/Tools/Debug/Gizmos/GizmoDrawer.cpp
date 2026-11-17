@@ -34,7 +34,9 @@ void GizmoDrawer::DrawLine(const Vector3& start, const Vector3& end, std::uint32
 void GizmoDrawer::DrawCross(const Vector3& point, float halfSize, std::uint32_t color) const
 {
     for (const Vector3& axis : {Vector3::UnitX, Vector3::UnitY, Vector3::UnitZ})
+    {
         DrawLine(point - axis * halfSize, point + axis * halfSize, color);
+    }
 }
 
 void GizmoDrawer::DrawLabel(const Vector3& point, const char* text, std::uint32_t color) const
@@ -59,5 +61,7 @@ void GizmoDrawer::DrawLabel(const Vector3& point, const char* text, std::uint32_
 void GizmoDrawer::DrawCollider(const Collider& collider, std::uint32_t color, float thickness) const
 {
     for (const CollisionDebugLine& line : CollisionDebugDrawer::BuildLines(collider))
+    {
         DrawLine(line.Start, line.End, color, thickness);
+    }
 }

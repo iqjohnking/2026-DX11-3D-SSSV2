@@ -43,7 +43,14 @@ public:
         const DirectX::SimpleMath::Matrix& actorWorld,
         std::span<const BoundingCapsule> legCapsules = {});
     // 有効な姿勢をアップロードできるまでは、元のメッシュを描画する。
-    const MeshRenderer* GetRenderMesh() const { return (m_IsPoseAvailable) ? &m_RenderMesh : nullptr; }
+    const MeshRenderer* GetRenderMesh() const
+    {
+        if (m_IsPoseAvailable)
+        {
+            return &m_RenderMesh;
+        }
+        return nullptr;
+    }
 
 private:
     using Vector3 = DirectX::SimpleMath::Vector3;

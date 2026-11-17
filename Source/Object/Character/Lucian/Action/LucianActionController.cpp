@@ -203,7 +203,11 @@ LucianActionController::StartResult LucianActionController::TryStart(ActionState
     // 予約済みで未実装のAction。入口だけを明示し、状態は変更しない。
     if (actionState == ActionState::SelfDestruct)
     {
-        return CanHandleActionInput(direction) ? StartResult::NotImplemented : StartResult::Rejected;
+        if (CanHandleActionInput(direction))
+        {
+            return StartResult::NotImplemented;
+        }
+        return StartResult::Rejected;
     }
     for (const LucianTransitionRule& rule : GetCurrentTransitionRules())
     {
@@ -215,7 +219,11 @@ LucianActionController::StartResult LucianActionController::TryStart(ActionState
         const bool isWindowOpen = secondsUntilOpen.has_value() && secondsUntilOpen.value() <= 1.0e-6f;
         if (isWindowOpen && CanStartAction(actionState, direction))
         {
-            return BeginAction(actionState, direction) ? StartResult::Started : StartResult::Rejected;
+            if (BeginAction(actionState, direction))
+            {
+                return StartResult::Started;
+            }
+            return StartResult::Rejected;
         }
     }
     return StartResult::Rejected;
@@ -342,7 +350,11 @@ const std::vector<LucianTransitionRule>& LucianActionController::GetCurrentTrans
     if (!IsExclusive(m_ActionState)) return m_Character.m_ActionSettings.FreeTransitions;
 
     const LucianActionSettings* settings = GetCurrentActionSettings();
-    return settings ? settings->Transitions : kNoTransitions;
+    if (settings)
+    {
+        return settings->Transitions;
+    }
+    return kNoTransitions;
 }
 
 bool LucianActionController::IsTransitionInputActive(const LucianTransitionRule& rule, const Input& input) const
@@ -888,19 +900,31 @@ const LucianActionSettings* LucianActionController::GetCurrentActionSettings() c
 const LucianActionPhaseSettings* LucianActionController::GetCurrentPhaseSettings() const
 {
     const LucianActionSettings* settings = GetCurrentActionSettings();
-    return settings ? settings->FindPhase(m_ActionPhase) : nullptr;
+    if (settings)
+    {
+        return settings->FindPhase(m_ActionPhase);
+    }
+    return nullptr;
 }
 
 LucianAnimationState LucianActionController::GetFirstPhaseAnimation(ActionState actionState) const
 {
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(actionState);
-    return (settings && !settings->Phases.empty()) ? settings->Phases.front().Animation : Animation::Count;
+    if (settings && !settings->Phases.empty())
+    {
+        return settings->Phases.front().Animation;
+    }
+    return Animation::Count;
 }
 
 LucianAnimationState LucianActionController::GetCurrentPhaseAnimation() const
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
-    return phase ? phase->Animation : Animation::Count;
+    if (phase)
+    {
+        return phase->Animation;
+    }
+    return Animation::Count;
 }
 
 // Phaseの長さ。SlowMotion は実時間のスロー秒数、Time はゲーム時間の DurationSeconds を使う。
@@ -977,13 +1001,21 @@ float LucianActionController::GetCurrentPhaseElapsedSeconds() const
     {
         return std::max(0.0f, m_Character.m_JustEvadeSettings.SlowSeconds - m_SlowMotionRemainingSeconds);
     }
-    return phase ? m_PhaseElapsedSeconds : 0.0f;
+    if (phase)
+    {
+        return m_PhaseElapsedSeconds;
+    }
+    return 0.0f;
 }
 
 float LucianActionController::GetCurrentPhaseDurationSeconds() const
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
-    return phase ? GetPhaseDurationSeconds(*phase) : 0.0f;
+    if (phase)
+    {
+        return GetPhaseDurationSeconds(*phase);
+    }
+    return 0.0f;
 }
 
 // Hold Phaseで初めてボタンを放した時刻を記録する。放した後は押し直しても溜めを再開しない。

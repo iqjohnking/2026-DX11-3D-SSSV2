@@ -80,18 +80,30 @@ const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& e
 
 const SceneDefinition& GameplayStage::GetDefinition() const
 {
-    return (m_DefinitionApplier) ? m_DefinitionApplier->GetAppliedDefinition() : m_Definition;
+    if (m_DefinitionApplier)
+    {
+        return m_DefinitionApplier->GetAppliedDefinition();
+    }
+    return m_Definition;
 }
 
 std::shared_ptr<PlayableCharacterBase> GameplayStage::GetPlayer() const
 {
-    return (m_DefinitionApplier) ? m_DefinitionApplier->GetPlayer() : nullptr;
+    if (m_DefinitionApplier)
+    {
+        return m_DefinitionApplier->GetPlayer();
+    }
+    return nullptr;
 }
 
 const StageAreaDefinition* GameplayStage::GetCurrentArea() const
 {
     const std::optional<std::size_t> index = m_AreaController.GetCurrentAreaIndex();
-    return (index && *index < GetDefinition().StageAreas.size()) ? &GetDefinition().StageAreas[*index] : nullptr;
+    if (index && *index < GetDefinition().StageAreas.size())
+    {
+        return &GetDefinition().StageAreas[*index];
+    }
+    return nullptr;
 }
 
 const AreaLightingSettings* GameplayStage::Update(Game& game)

@@ -131,7 +131,11 @@ namespace
             {
                 const float left = BodyMinX(bodies[a]);
                 const float right = BodyMinX(bodies[b]);
-                return (left != right) ? left < right : bodies[a].Character->GetId() < bodies[b].Character->GetId();
+                if (left != right)
+                {
+                    return left < right;
+                }
+                return bodies[a].Character->GetId() < bodies[b].Character->GetId();
             });
             for (std::size_t first = 0; first < order.size(); ++first)
             {
@@ -231,7 +235,10 @@ namespace
             }
         }
         // 解算中は実物を動かさず、装備や Collider の同期は一人一回だけ行う。
-        for (std::size_t index : order) bodies[index].Character->ApplyBodyPush(bodies[index].Offset, stage);
+        for (std::size_t index : order)
+        {
+            bodies[index].Character->ApplyBodyPush(bodies[index].Offset, stage);
+        }
     }
 
     const CollisionPair* FindPair(const std::vector<CollisionPair>& pairs, const CollisionPair& target)
@@ -254,10 +261,12 @@ namespace
     const CollisionSystem::SweptAttack* FindSweep(const std::vector<CollisionSystem::SweptAttack>& sweeps, ColliderId id)
     {
         for (const CollisionSystem::SweptAttack& sweep : sweeps)
+        {
             if (sweep.Id == id)
             {
                 return &sweep;
             }
+        }
         return nullptr;
     }
 
@@ -306,10 +315,12 @@ void CollisionSystem::BeginFrame()
     m_IsStageCached = true;
     m_BodyStartPositions.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+    {
         if (const CharacterBase* character = dynamic_cast<const CharacterBase*>(object.get()); character && character->IsAlive())
         {
             m_BodyStartPositions.emplace(character->GetId(), character->GetTransform().GetPosition());
         }
+    }
 }
 
 std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
@@ -322,10 +333,12 @@ std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
             continue;
         }
         for (const Collider& collider : object->GetColliders())
+        {
             if (collider.IsEnabled && collider.type != ColliderType::None)
             {
                 entries.push_back({object->GetId(), collider.GetId(), collider, object.get()});
             }
+        }
     }
     return entries;
 }
@@ -335,8 +348,15 @@ void CollisionSystem::Notify(CollisionPair& pair, CollisionEventType type, Objec
     bool& isNotified = isFirst ? pair.IsANotified : pair.IsBNotified;
     if (type == CollisionEventType::Exit && !isNotified) return;
 
-    const CollisionEventType sideType = (type == CollisionEventType::Exit) ? CollisionEventType::Exit :
-                                       (isNotified ? CollisionEventType::Stay : CollisionEventType::Enter);
+    CollisionEventType sideType = CollisionEventType::Enter;
+    if (type == CollisionEventType::Exit)
+    {
+        sideType = CollisionEventType::Exit;
+    }
+    else if (isNotified)
+    {
+        sideType = CollisionEventType::Stay;
+    }
     isNotified = type != CollisionEventType::Exit;
     const CollisionEvent data{other, isFirst ? pair.ObjectB : pair.ObjectA,
         isFirst ? pair.ColliderA : pair.ColliderB, isFirst ? pair.ColliderB : pair.ColliderA,
@@ -419,7 +439,10 @@ void CollisionSystem::Update()
     m_BodyStartPositions.clear();
     // 弾の Collider は移動区間で別に判定するため、通常の組み合わせから除く。
     std::unordered_set<ColliderId> sweepIds;
-    for (const SweptAttack& sweep : sweeps) sweepIds.insert(sweep.Id);
+    for (const SweptAttack& sweep : sweeps)
+    {
+        sweepIds.insert(sweep.Id);
+    }
     for (std::size_t first = 0; first < entries.size(); ++first)
     {
         for (std::size_t second = first + 1; second < entries.size(); ++second)
@@ -446,10 +469,12 @@ void CollisionSystem::Update()
     // 弾が当たり得るのは Hurt と Sensor だけ。全ての弾で同じ候補を使う。
     std::vector<const Entry*> sweepTargets;
     for (const Entry& entry : entries)
+    {
         if (entry.Shape.kind == ColliderKind::Hurt || entry.Shape.kind == ColliderKind::Sensor)
         {
             sweepTargets.push_back(&entry);
         }
+    }
     // オブジェクトの最終位置が揃ってから、弾の移動区間を同じ接触一覧へ加える。
     for (const SweptAttack& sweep : sweeps)
     {
@@ -523,10 +548,12 @@ void CollisionSystem::Update()
     // pending は並べ替えるまで添字が変わらないため、並べ替えの前にだけ使う。
     std::unordered_map<ColliderId, std::vector<std::size_t>> pendingBySweep;
     for (CollisionPair& pair : previousPairs)
+    {
         if (!pair.IsSwept && !FindPair(m_Pairs, pair))
         {
             pending.push_back(MakePendingPair(m_Objects, pair, CollisionEventType::Exit));
         }
+    }
     for (CollisionPair& pair : m_Pairs)
     {
         if (const CollisionPair* previous = pair.IsSwept ? nullptr : FindPair(previousPairs, pair))
@@ -647,10 +674,12 @@ void CollisionSystem::Update()
         }
     }
     for (const SweptAttack& sweep : sweeps)
+    {
         if (sweep.OnComplete)
         {
             sweep.OnComplete();
         }
+    }
     if (bodies.size() > 1)
     {
         ResolveBodyPushes(bodies, CollectStageCollision());

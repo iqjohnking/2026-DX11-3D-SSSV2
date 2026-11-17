@@ -15,7 +15,9 @@ namespace
     bool IsContained(const std::vector<std::shared_ptr<ObjectBase>>& objects, const ObjectBase* target)
     {
         for (const std::shared_ptr<ObjectBase>& entry : objects)
+        {
             if (entry.get() == target) return true;
+        }
         return false;
     }
 }
@@ -53,18 +55,24 @@ void ObjectManager::Remove(ObjectBase& object)
 ObjectBase* ObjectManager::FindObject(std::uint64_t id) const
 {
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
+    {
         if (object->GetId() == id)
         {
             return object.get();
         }
+    }
     return nullptr;
 }
 void ObjectManager::Clear()
 {
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
+    {
         object->m_IsDestroyRequested = true;
+    }
     for (const std::shared_ptr<ObjectBase>& object : m_PendingObjects)
+    {
         object->m_IsDestroyRequested = true;
+    }
     m_Objects.clear();
     m_PendingObjects.clear();
 }
@@ -73,16 +81,20 @@ void ObjectManager::ApplyPendingObjects()
     EndFrame();
     m_Objects.reserve(m_Objects.size() + m_PendingObjects.size());
     for (std::shared_ptr<ObjectBase>& object : m_PendingObjects)
+    {
         m_Objects.push_back(std::move(object));
+    }
     m_PendingObjects.clear();
 }
 void ObjectManager::Update(float gameDeltaTime, float realDeltaTime)
 {
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
+    {
         if (object->IsActive())
         {
             object->UpdateFrame(gameDeltaTime, realDeltaTime);
         }
+    }
 }
 void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
 {
@@ -91,10 +103,12 @@ void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
         // 半透明は深度を書かないため、カメラの視線方向で奥から手前へ描画する。
         std::vector<ObjectBase*> objects;
         for (const std::shared_ptr<ObjectBase>& object : m_Objects)
+        {
             if (object->IsActive() && object->GetRenderLayer() == layer)
             {
                 objects.push_back(object.get());
             }
+        }
         const DirectX::SimpleMath::Vector3 forward = camera.GetTarget() - camera.GetPosition();
         std::stable_sort(
             objects.begin(),
@@ -105,18 +119,22 @@ void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
                    (right->GetTransform().GetPosition() - camera.GetPosition()).Dot(forward);
         });
         for (ObjectBase* object : objects)
+        {
             if (object->IsActive())
             {
                 object->Draw();
             }
+        }
         return;
     }
     // 通常の 3D と UI は追加順を維持する。UI は後のオブジェクトが上に重なる。
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
+    {
         if (object->IsActive() && object->GetRenderLayer() == layer)
         {
             object->Draw();
         }
+    }
 }
 void ObjectManager::EndFrame()
 {
@@ -130,8 +148,10 @@ void ObjectManager::DrawShadow()
 {
     // 別の登録表を持たず、現在の世界に登録されたオブジェクトを毎回走査する。
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
+    {
         if (object->IsActive() && object->GetRenderLayer() == RenderLayer::World3D && object->IsShadowCaster())
         {
             object->DrawShadow();
         }
+    }
 }

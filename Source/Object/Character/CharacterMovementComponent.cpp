@@ -556,17 +556,20 @@ void CharacterMovementComponent::MovementStep::ApplySteepRampSlide(float deltaTi
     for (const RampCollider& ramp : m_Collision.Ramps)
     {
         EnvironmentSurfaceQuery::SurfaceHit surface{};
+        // 足元に支持点があり、歩ける角度を超えた斜面だけを対象にする。
         if (!EnvironmentSurfaceQuery::FindRampSupportBySamples(ramp, m_Position, sampleRadius, kMinimumSupportSamples, surface) ||
                                                             surface.Normal.y >= kSteepSlopeNormalY)
         {
             continue;
         }
 
+        // 坂の真上や真下に離れている場合は滑らせない。
         if (std::abs(m_Position.y - surface.Height) > 0.30f)
         {
             continue;
         }
 
+        // 下向きから斜面の法線方向を除き、斜面に沿った下り方向を求める。
         Vector3 slideDirection = Vector3::Down - surface.Normal * Vector3::Down.Dot(surface.Normal);
         if (slideDirection.LengthSquared() > 1.0e-6f)
         {

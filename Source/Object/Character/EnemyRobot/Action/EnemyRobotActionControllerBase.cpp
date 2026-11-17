@@ -105,7 +105,11 @@ Vector3 EnemyRobotActionControllerBase::UpdateState(float deltaTime)
     case State::Run:
     {
         const EnemyRobotActionSettings* settings = m_Character.GetActionSettings().Find(m_State);
-        return settings ? CalculateMoveVelocity(*settings, deltaTime) : Vector3::Zero;
+        if (settings)
+        {
+            return CalculateMoveVelocity(*settings, deltaTime);
+        }
+        return Vector3::Zero;
     }
     case State::Idle:
     case State::Shoot:

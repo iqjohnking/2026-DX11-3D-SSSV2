@@ -43,8 +43,7 @@
     <Filter Include="third_party\assimp" />
     <Filter Include="third_party\stb" />
     <Filter Include="third_party\DirectXTex" />
-    <Filter Include="assets\animation_settings" />
-    <Filter Include="assets\settings" />
+        <Filter Include="assets\settings" />
     <Filter Include="assets\stage" />
     <Filter Include="assets\texture\loading" />
     <Filter Include="shader\Debug" />
@@ -1750,9 +1749,9 @@
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp"><Filter>Source\Scene\Stage\Flow</Filter></ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="assets\animation_settings\enemy_robot_animations.json"><Filter>assets\animation_settings</Filter></None>
-    <None Include="assets\animation_settings\lucian_animation_transitions.json"><Filter>assets\animation_settings</Filter></None>
-    <None Include="assets\animation_settings\lucian_animations.json"><Filter>assets\animation_settings</Filter></None>
+    <None Include="assets\settings\enemy_robot_animations.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\lucian_animation_transitions.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\lucian_animations.json"><Filter>assets\settings</Filter></None>
     <None Include="assets\settings\bullet_patterns.json"><Filter>assets\settings</Filter></None>
     <None Include="assets\settings\bullet_styles.json"><Filter>assets\settings</Filter></None>
     <None Include="assets\settings\enemy_robot.json"><Filter>assets\settings</Filter></None>
@@ -1785,5 +1784,15 @@
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotRangedActionController.cpp">
       <Filter>Source\Object\Character\EnemyRobot\Action</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseScene.cpp"><Filter>Source\Scene\Scenes</Filter></ClCompile>
+    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseScene.h"><Filter>Source\Scene\Scenes</Filter></ClInclude>
+    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.cpp"><Filter>Source\Scene\Scenes</Filter></ClCompile>
+    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.h"><Filter>Source\Scene\Scenes</Filter></ClInclude>
+    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettings.h"><Filter>Source\Scene\Scenes</Filter></ClInclude>
+    <None Include="assets\settings\title_showcase_settings.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\stage\title_showcase_stage.json"><Filter>assets\stage</Filter></None>
+    <None Include="assets\texture\title_showcase_overlay.png"><Filter>assets\texture</Filter></None>
   </ItemGroup>
 </Project>
