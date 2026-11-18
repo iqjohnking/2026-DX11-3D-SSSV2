@@ -6,7 +6,7 @@
 
 bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
 {
-    const std::string path = "assets/settings/scene_flow.json";
+    const std::string path = kPath;
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);

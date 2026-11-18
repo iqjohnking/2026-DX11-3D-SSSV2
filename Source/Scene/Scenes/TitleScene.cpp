@@ -4,15 +4,18 @@
 
 #include "Input/InputActions.h"
 
+#include "Scene/Flow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
 
 bool TitleScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !InitializeBackground(game.GetSceneFlowData().TitleTexture, error)) return false;
 
-    if (!game.PlayBackgroundMusic(game.GetSceneFlowData().BackgroundMusic))
+    const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;
+    if (!game.PlayBackgroundMusic(backgroundMusic, error))
     {
-        error = "Title background music could not be started.";
+        error = std::string("BGM を再生できませんでした。\n") + SceneFlowLoader::kPath +
+            ".backgroundMusic: \"" + backgroundMusic + "\"\n" + error;
         return false;
     }
     return true;

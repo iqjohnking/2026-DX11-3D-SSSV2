@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 #include <memory>
+#include <string>
 
 class Game;
 #if defined(_DEBUG)
@@ -21,7 +22,7 @@ private:
     bool ToggleFullscreen();
     void UpdateMouseCapture(bool isEnabled);
     void UpdateWindowForDpi(const RECT& suggested);
-    void ReportFailure(const wchar_t* text, HRESULT error = E_FAIL);
+    void ReportFailure(const wchar_t* text, HRESULT error = E_FAIL, const std::string& detail = {});
     LRESULT HandleMessage(UINT message, WPARAM wParam, LPARAM lParam);
     static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -29,7 +30,7 @@ private:
     RECT m_WindowedRectangle{};
     bool m_IsFullscreen = false;
     bool m_IsMouseCaptured = false;
-    bool m_IsConfirmingClose = false;
+    bool m_IsModalDialogOpen = false;
     bool m_IsFrameClockResetRequested = false;
     bool m_IsFailed = false;
     std::shared_ptr<Game> m_Game;

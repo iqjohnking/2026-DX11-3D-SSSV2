@@ -77,6 +77,7 @@ public:
     std::uint64_t GetLockOnTargetId() const override { return m_LockOn.GetTargetId(); }
     // カメラと子機は同じ受撃判定の中心を使う。失効した対象は返さない。
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
+    DirectX::SimpleMath::Vector3 GetCameraPivotOffset() const override { return m_CameraPivotOffset; }
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const override;
     const CameraLockFramingSettings& GetCameraLockFramingSettings() const override
     { return m_LockFraming; }
@@ -273,6 +274,14 @@ private:
     std::array<BoneSpringChain, 2> m_EarSprings;
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
+    // 0 は主役の正面、1 は画面中央を狙う。3D の非ロック時だけ動く。
+    float m_DroneAimBlend = 0.0f;
+    // 子機が付く側。+1 は設定どおり、-1 は左右反転。切り替え直後は m_DroneSideCooldown の間そのまま。
+    float m_DroneSide = 1.0f;
+    float m_DroneSideCooldown = 0.0f;
+    // 上を向くときにカメラの支点を子機へ寄せる量（0 から 1、ゆっくり追う）と、その結果のずらし。
+    float m_DroneCameraBlend = 0.0f;
+    DirectX::SimpleMath::Vector3 m_CameraPivotOffset = DirectX::SimpleMath::Vector3::Zero;
     LucianSword m_Sword;
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。
     LucianSwordSlashes m_SwordSlashes;

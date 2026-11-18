@@ -62,23 +62,27 @@ Game::Game()
 
 Game::~Game() = default;
 
-HRESULT Game::Initialize(HWND window, UINT width, UINT height)
+HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outError)
 {
+    outError.clear();
     const HRESULT rendererResult = m_Renderer->Initialize(window, width, height);
     if (FAILED(rendererResult))
     {
+        outError = "描画システムを初期化できませんでした。";
         return rendererResult;
     }
 
     const HRESULT shadowResult = m_ShadowMapPass.Initialize(*m_Renderer);
     if (FAILED(shadowResult))
     {
+        outError = "シャドウマップを初期化できませんでした。";
         return shadowResult;
     }
 
     const HRESULT postProcessResult = m_PostProcess.Initialize(*m_Renderer);
     if (FAILED(postProcessResult))
     {
+        outError = "ポストプロセスを初期化できませんでした。";
         return postProcessResult;
     }
 
@@ -109,6 +113,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     const HRESULT inputResult = m_InputManager->Initialize();
     if (FAILED(inputResult))
     {
+        outError = "入力システムを初期化できませんでした。";
         return inputResult;
     }
     m_InputManager->SetActive(GetForegroundWindow() == window);
@@ -116,14 +121,13 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     const HRESULT soundResult = m_SoundManager->Initialize();
     if (FAILED(soundResult))
     {
+        outError = "音声システムを初期化できませんでした。";
         return soundResult;
     }
 
     std::vector<SoundDefinition> soundDefinitions;
-    std::string soundError;
-    if (!SoundDefinitionsLoader::Load(soundDefinitions, soundError))
+    if (!SoundDefinitionsLoader::Load(soundDefinitions, outError))
     {
-        OutputDebugStringA((soundError + "\n").c_str());
         return E_FAIL;
     }
     for (const SoundDefinition& definition : soundDefinitions)
@@ -131,26 +135,27 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
         std::vector<std::shared_ptr<const SoundData>> variants;
         for (const std::string& file : definition.Files)
         {
-            std::shared_ptr<const SoundData> sound = m_ResourceManager->LoadSound(file, soundError);
+            std::shared_ptr<const SoundData> sound = m_ResourceManager->LoadSound(file, outError);
             if (!sound)
             {
-                OutputDebugStringA((file + ": " + soundError + "\n").c_str());
                 return E_FAIL;
             }
             variants.push_back(std::move(sound));
         }
-        if (!m_SoundManager->RegisterSound(definition.Name, variants, soundError, definition.Settings))
+        if (!m_SoundManager->RegisterSound(definition.Name, variants, outError, definition.Settings))
         {
-            OutputDebugStringA((soundError + "\n").c_str());
+            outError = "音声を登録できませんでした。\n" + outError;
             return E_FAIL;
         }
     }
 
-    m_PauseMenu = std::make_unique<PauseMenu>();
-    std::string pauseError;
-    if (!m_PauseMenu->Initialize(pauseError))
+    if (!UiTextLoader::Load(m_UiTexts, outError))
     {
-        OutputDebugStringA((pauseError + "\n").c_str());
+        return E_FAIL;
+    }
+    m_PauseMenu = std::make_unique<PauseMenu>();
+    if (!m_PauseMenu->Initialize(outError))
+    {
         return E_FAIL;
     }
     // 保存済みの設定が壊れていれば元ファイルを残し、中性値で続ける。
@@ -158,42 +163,38 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     if (!PlayerPreferences::Load(m_PlayerPreferences, m_PauseMenu->GetDefinition().Options, preferenceError))
     {
         OutputDebugStringA((preferenceError + "\n").c_str());
-        m_PauseMenu->SetMessage(preferenceError);
+        m_PauseMenu->SetMessage("設定ファイルを読み込めませんでした。");
     }
     if (!ApplyPlayerPreferences(m_PlayerPreferences))
     {
         m_PlayerPreferences = PlayerPreferencesData{};
         ApplyPlayerPreferences(m_PlayerPreferences);
-        m_PauseMenu->SetMessage("Could not apply saved display settings; using authored settings.");
+        m_PauseMenu->SetMessage("保存した表示設定を適用できなかったため、初期設定を使用します。");
     }
 
     // Debug ビルドでは ImGui と開発用ウィンドウを初期化する。
 #if defined(_DEBUG)
     if (!m_DebugManager->Initialize(window, m_Renderer->GetDevice(), m_Renderer->GetContext()))
     {
+        outError = "開発ツールを初期化できませんでした。";
         return E_FAIL;
     }
 #endif
 
-    std::string flowError;
-    if (!SceneFlowLoader::Load(m_SceneFlowData, flowError))
+    if (!SceneFlowLoader::Load(m_SceneFlowData, outError))
     {
-        OutputDebugStringA((flowError + "\n").c_str());
         return E_FAIL;
     }
     m_LoadingScreen = std::make_unique<LoadingScreen>();
-    if (!m_LoadingScreen || !m_LoadingScreen->Initialize(m_SceneFlowData, flowError))
+    if (!m_LoadingScreen || !m_LoadingScreen->Initialize(m_SceneFlowData, outError))
     {
-        OutputDebugStringA((flowError + "\n").c_str());
         return E_FAIL;
     }
     m_SceneManager->ChangeScene(SceneName::TitleShowcase);
-    std::string sceneError;
-    if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
+    if (!m_SceneManager->ApplyPendingScene(*this, outError))
     {
-        OutputDebugStringA((sceneError + "\n").c_str());
 #if defined(_DEBUG)
-        m_SceneEditor.OnSceneLoadFailed(sceneError);
+        m_SceneEditor.OnSceneLoadFailed(outError);
 #endif
         return E_FAIL;
     }
@@ -201,8 +202,26 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height)
     return S_OK;
 }
 
-void Game::Update(float realDeltaTime)
+bool Game::PlayBackgroundMusic(const std::string& name, std::string& error)
 {
+    error.clear();
+    // 同じ曲はリトライや再初期化で頭から再生し直さない。
+    if (m_BackgroundMusic.IsPlaying(name) || m_BackgroundMusic.Play(name))
+    {
+        return true;
+    }
+    if (!m_SoundManager->HasSound(name))
+    {
+        error = "この音声名は登録されていません。";
+        return false;
+    }
+    error = "音声の再生を開始できませんでした。";
+    return false;
+}
+
+void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
+{
+    outSceneLoadError.clear();
     if (!std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
 #if defined(_DEBUG)
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
@@ -245,6 +264,7 @@ void Game::Update(float realDeltaTime)
     std::string sceneError;
     if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
     {
+        outSceneLoadError = sceneError;
         OutputDebugStringA((sceneError + "\n").c_str());
 #if defined(_DEBUG)
         m_SceneEditor.OnSceneLoadFailed(sceneError);
@@ -512,7 +532,7 @@ HRESULT Game::Draw()
     // 世界と HUD の文字を出した後に重ね、メニューの文字はこの直後の DrawText で最前面に出す。
     if (m_PauseMenu && m_PauseMenu->IsOpen())
     {
-        m_PauseMenu->Draw(*m_Renderer, m_PlayerPreferences);
+        m_PauseMenu->Draw(*m_Renderer, m_PlayerPreferences, m_UiTexts);
         const HRESULT menuText = m_Renderer->DrawText();
         if (FAILED(menuText)) return menuText;
     }
@@ -723,7 +743,7 @@ bool Game::UpdatePauseMenu()
 #if defined(_DEBUG)
         if (m_SceneEditor.IsEnabled())
         {
-            m_PauseMenu->SetMessage("Resume, then press F1 to exit editor mode before using photo mode.");
+            m_PauseMenu->SetMessage("ゲームに戻って F1 で編集モードを終了してから、フォトモードを開いてください。");
             break;
         }
 #endif
@@ -733,7 +753,7 @@ bool Game::UpdatePauseMenu()
         }
         else
         {
-            m_PauseMenu->SetMessage("Cannot enter photo mode.");
+            m_PauseMenu->SetMessage("フォトモードを開けませんでした。");
         }
         break;
     case PauseMenu::Command::EndPhoto:
@@ -752,7 +772,7 @@ bool Game::UpdatePauseMenu()
         // 適用できたときだけ採用する。失敗時は現在の設定のまま変わらない。
         if (!ApplyPlayerPreferences(proposed))
         {
-            m_PauseMenu->SetMessage("Could not apply display settings; previous settings kept.");
+            m_PauseMenu->SetMessage("表示設定を適用できなかったため、変更前の設定を維持しました。");
             break;
         }
         m_PlayerPreferences = proposed;

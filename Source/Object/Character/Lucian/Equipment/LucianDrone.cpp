@@ -33,6 +33,7 @@ namespace
 bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& error)
 {
     if (!std::isfinite(settings.FollowSpeed) || settings.FollowSpeed < 0.0f ||
+        !std::isfinite(settings.FireFollowSpeed) || settings.FireFollowSpeed < 0.0f ||
         !std::isfinite(settings.RotationSpeed) || settings.RotationSpeed < 0.0f ||
         !std::isfinite(settings.DisplayDiameter) || settings.DisplayDiameter <= 0.0f)
     {
@@ -117,14 +118,24 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     return true;
 }
 
+Vector3 LucianDrone::GetFollowPosition(const Vector3& characterPosition, float characterYaw, float side) const
+{
+    // 水平は主角の背後を中心にした円弧。side が +1 から -1 へ動くと、正後方を通って反対側へ回り込む。
+    const Vector3& offset = m_IsContinuousFireEnabled ? m_Settings.FireOffset : m_Settings.Offset;
+    const float radius = std::hypot(offset.x, offset.z);
+    const float angle = std::atan2(std::abs(offset.x), offset.z) * side;
+    const Vector3 local{radius * std::sin(angle), offset.y, radius * std::cos(angle)};
+    return characterPosition + Vector3::TransformNormal(local, Matrix::CreateRotationY(characterYaw));
+}
+
 void LucianDrone::Update(const Vector3& characterPosition, float characterYaw, float deltaTime,
-    const Vector3* aimPosition)
+    const Vector3* aimPosition, float side)
 {
     m_IsInHand = false;
     m_OrbitDirection2D = Vector3::Zero;
-    const Vector3 targetPosition = characterPosition +
-        Vector3::TransformNormal(m_Settings.Offset, Matrix::CreateRotationY(characterYaw));
-    UpdatePose(targetPosition, characterYaw, deltaTime, aimPosition, true);
+    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
+    m_SideBlend += (side - m_SideBlend) * (1.0f - std::exp(-GetCurrentFollowSpeed() * safeDeltaTime));
+    UpdatePose(GetFollowPosition(characterPosition, characterYaw, m_SideBlend), characterYaw, deltaTime, aimPosition, true);
 }
 
 Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
@@ -195,7 +206,7 @@ void LucianDrone::UpdatePose(const Vector3& targetPosition, float facingYaw, flo
         return;
     }
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-    const float positionBlend = 1.0f - std::exp(-m_Settings.FollowSpeed * safeDeltaTime);
+    const float positionBlend = 1.0f - std::exp(-GetCurrentFollowSpeed() * safeDeltaTime);
     const float rotationBlend = 1.0f - std::exp(-m_Settings.RotationSpeed * safeDeltaTime);
     m_Transform.SetPosition(isFollowPosition ? Vector3::Lerp(m_Transform.GetPosition(), targetPosition, positionBlend) : targetPosition);
     float targetRoll = 0.0f;

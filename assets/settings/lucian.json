@@ -173,7 +173,15 @@
             0.5
         ],
         "followSpeed": 5.0,
+        "fireOffset": [
+            0.8,
+            1.0,
+            0.0
+        ],
+        "fireFollowSpeed": 12.0,
         "rotationSpeed": 5.0,
+        "sideSwitchCooldownSeconds": 0.5,
+        "aimCameraFollowSpeed": 1.5,
         "displayDiameter": 0.4,
         "orbitDistance2D": 1.0,
         "orbitHeight2D": 1.0,
@@ -190,6 +198,8 @@
             "projectileLifetimeSeconds": 2.0,
             "projectileRadius": 0.06,
             "aimRayDistance": 100.0,
+            "aimPitchThresholdDegrees": 5.0,
+            "aimTransitionSeconds": 0.25,
             "muzzleOffset": [
                 0.25,
                 0.0,
@@ -588,7 +598,7 @@
                 {
                     "name": "HitboxOff",
                     "phase": "Main",
-                    "atPhaseSeconds": 1.8
+                    "atPhaseSeconds": 1.75
                 }
             ],
             "phases": [
@@ -596,26 +606,32 @@
                     "name": "Main",
                     "animation": "JustEvadeAttack",
                     "end": "Time",
-                    "durationSeconds": 2.4,
+                    "durationSeconds": 1.8,
                     "playback": {
                         "playbackSpeed": 1.0
                     }
+                },
+                {
+                    "name": "Recovery",
+                    "animation": "AirFloat",
+                    "end": "Time",
+                    "durationSeconds": 0.6
                 }
             ],
             "transitions": [
                 {
                     "input": "attackPressed",
                     "target": "AirAttack",
-                    "phase": "Main",
-                    "startPhaseRatio": 0.75,
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
                     "endPhaseRatio": 1.0,
                     "grounded": false
                 },
                 {
                     "input": "heavyAttackPressed",
                     "target": "AirHeavyAttack",
-                    "phase": "Main",
-                    "startPhaseRatio": 0.75,
+                    "phase": "Recovery",
+                    "startPhaseRatio": 0.0,
                     "endPhaseRatio": 1.0,
                     "grounded": false
                 }

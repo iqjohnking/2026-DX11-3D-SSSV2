@@ -48,6 +48,7 @@ public:
     // 所有者がなくても最後まで再生する非循環音。
     bool PlayOneShot(const std::string& name);
     void Update();
+    bool HasSound(const std::string& name) const { return m_Sounds.contains(name); }
     bool IsLooping(const std::string& name) const;
     // 各オブジェクトが独立して再生するための識別子。0 は無効。
     std::uint64_t CreateSource();

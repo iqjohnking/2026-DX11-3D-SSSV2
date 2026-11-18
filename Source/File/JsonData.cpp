@@ -17,6 +17,8 @@ using Json = nlohmann::json;
 
 namespace
 {
+    constexpr std::string_view kErrorHeading = "JSON 設定ファイルに問題があります。\n";
+
     std::string KeyPath(const std::string& context, const char* key)
     {
         return context + "." + key;
@@ -38,9 +40,18 @@ namespace
     }
 }
 
+std::string JsonData::DescribeError(const std::string& context, std::string_view detail)
+{
+    if (detail.starts_with(kErrorHeading))
+    {
+        detail.remove_prefix(kErrorHeading.size());
+    }
+    return std::string(kErrorHeading) + context + ": " + std::string(detail);
+}
+
 void JsonData::Fail(const std::string& context, const std::string& message)
 {
-    throw std::runtime_error(context + ": " + message);
+    throw std::runtime_error(DescribeError(context, message));
 }
 
 double JsonData::Number(float value)

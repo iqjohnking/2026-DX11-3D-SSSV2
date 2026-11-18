@@ -26,7 +26,7 @@ public:
     void EnterPhotoMode();
     // current は現在の設定。PreferencesChanged のとき、変更後の全体を outProposed へ返す。
     Command Update(const InputActions& input, const PlayerPreferencesData& current, PlayerPreferencesData& outProposed);
-    void Draw(Renderer& renderer, const PlayerPreferencesData& preferences);
+    void Draw(Renderer& renderer, const PlayerPreferencesData& preferences, const UiTextData& texts);
     bool IsOpen() const { return m_Screen != Screen::Closed; }
     bool IsPhotoMode() const { return m_Screen == Screen::PhotoMode; }
     bool IsHudVisible() const { return !IsPhotoMode() || m_IsHudVisible; }

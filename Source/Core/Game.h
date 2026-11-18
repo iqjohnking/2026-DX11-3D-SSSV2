@@ -7,6 +7,7 @@
 #include <vector>
 #include "Audio/AudioSource.h"
 #include "Core/Preferences/PlayerPreferences.h"
+#include "UI/UiTextData.h"
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
 #if defined(_DEBUG)
@@ -41,8 +42,8 @@ public:
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
 
-    HRESULT Initialize(HWND window, UINT width, UINT height);
-    void Update(float realDeltaTime);
+    HRESULT Initialize(HWND window, UINT width, UINT height, std::string& outError);
+    void Update(float realDeltaTime, std::string& outSceneLoadError);
     HRESULT Draw();
     HRESULT Resize(UINT width, UINT height);
     void Shutdown();
@@ -50,13 +51,9 @@ public:
     bool IsPaused() const;
     void RequestExit() { m_IsExitRequested = true; }
     bool ConsumeExitRequest();
+    const UiTextData& GetUiTexts() const { return m_UiTexts; }
     const SceneFlowData& GetSceneFlowData() const { return m_SceneFlowData; }
-    bool PlayBackgroundMusic(const std::string& name)
-    {
-        // 同じ曲はリトライや再初期化で頭から再生し直さない。
-        if (m_BackgroundMusic.IsPlaying(name)) return true;
-        return m_BackgroundMusic.Play(name);
-    }
+    bool PlayBackgroundMusic(const std::string& name, std::string& error);
     bool ReloadRenderingSettings(std::string& message);
 #if defined(_DEBUG)
     void RequestGameplayCameraSettingsReload() { m_IsGameplayCameraReloadRequested = true; }
@@ -95,6 +92,7 @@ private:
     std::unique_ptr<PauseMenu> m_PauseMenu;
     std::unique_ptr<LoadingScreen> m_LoadingScreen;
     SceneFlowData m_SceneFlowData;
+    UiTextData m_UiTexts;
     bool m_IsExitRequested = false;
     // プレイヤー設定の正本。メニューは変更を要求するだけで、採否は Game が決める。
     PlayerPreferencesData m_PlayerPreferences;

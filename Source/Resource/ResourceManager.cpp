@@ -16,6 +16,31 @@
 #include "Graphics/Model/SkinnedModel.h"
 #include "Graphics/Model/StaticModel.h"
 
+namespace
+{
+    std::string DescribeAssetLoadError(const char* title, const std::string& path, const std::string& reason)
+    {
+        std::string message = title;
+        if (path.empty())
+        {
+            message += "\nファイルパスが指定されていません。";
+        }
+        else if (reason.find(path) == std::string::npos)
+        {
+            message += "\n" + path;
+        }
+        if (!reason.empty())
+        {
+            message += "\n" + reason;
+        }
+        return message;
+    }
+
+    constexpr const char* kModelLoadError = "モデルを読み込めませんでした。";
+    constexpr const char* kAnimationLoadError = "アニメーションを読み込めませんでした。";
+    constexpr const char* kSoundLoadError = "音声ファイルを読み込めませんでした。";
+}
+
 std::shared_ptr<ResourceManager> ResourceManager::GetInstance()
 {
     static std::shared_ptr<ResourceManager> instance(new ResourceManager());
@@ -123,6 +148,7 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
     std::string path;
     if (!AssetPath::Resolve(modelPath, path, error))
     {
+        error = DescribeAssetLoadError(kModelLoadError, modelPath, error);
         return nullptr;
     }
     if (const std::unordered_map<std::string, std::shared_ptr<const StaticModel>>::iterator found = m_Models.find(path); found != m_Models.end())
@@ -135,6 +161,7 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
     std::optional<ModelData> data = AssimpModelLoader::Load(path, error, options);
     if (!data)
     {
+        error = DescribeAssetLoadError(kModelLoadError, path, error);
         return nullptr;
     }
     std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());
@@ -156,6 +183,7 @@ std::shared_ptr<const StaticModel> ResourceManager::LoadModel(
     std::shared_ptr<StaticModel> model = std::make_shared<StaticModel>();
     if (!model->Create(*data, textures, error))
     {
+        error = DescribeAssetLoadError(kModelLoadError, path, error);
         return nullptr;
     }
     for (const std::string& warning : model->GetWarnings())
@@ -171,14 +199,22 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
     std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string path;
-    if (!AssetPath::Resolve(modelPath, path, error)) return nullptr;
+    if (!AssetPath::Resolve(modelPath, path, error))
+    {
+        error = DescribeAssetLoadError(kModelLoadError, modelPath, error);
+        return nullptr;
+    }
 
     if (const std::unordered_map<std::string, std::shared_ptr<const SkinnedModel>>::iterator found = m_SkinnedModels.find(path); found != m_SkinnedModels.end())
     {
         return found->second;
     }
     std::optional<SkinnedModelData> data = AnimationLoader::LoadModel(path, error);
-    if (!data) return nullptr;
+    if (!data)
+    {
+        error = DescribeAssetLoadError(kModelLoadError, path, error);
+        return nullptr;
+    }
 
     std::vector<std::shared_ptr<const Texture>> textures(data->Materials.size());
     for (std::size_t i = 0; i < data->Materials.size(); ++i)
@@ -196,7 +232,11 @@ std::shared_ptr<const SkinnedModel> ResourceManager::LoadSkinnedModel(const std:
         }
     }
     std::shared_ptr<SkinnedModel> model = std::make_shared<SkinnedModel>();
-    if (!model->Create(*data, textures, error)) return nullptr;
+    if (!model->Create(*data, textures, error))
+    {
+        error = DescribeAssetLoadError(kModelLoadError, path, error);
+        return nullptr;
+    }
 
     for (const std::string& warning : model->GetWarnings())
     {
@@ -215,8 +255,14 @@ std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(
     std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
     error.clear();
     std::string modelFile, animationFile;
-    if (!AssetPath::Resolve(modelPath, modelFile, error) || !AssetPath::Resolve(animationPath, animationFile, error))
+    if (!AssetPath::Resolve(modelPath, modelFile, error))
     {
+        error = DescribeAssetLoadError(kModelLoadError, modelPath, error);
+        return nullptr;
+    }
+    if (!AssetPath::Resolve(animationPath, animationFile, error))
+    {
+        error = DescribeAssetLoadError(kAnimationLoadError, animationPath, error);
         return nullptr;
     }
     const std::string key = modelFile + "|" + animationFile + "|" + animationName;
@@ -228,7 +274,11 @@ std::shared_ptr<const AnimationClip> ResourceManager::LoadAnimationClip(
     if (!model) return nullptr;
 
     std::optional<AnimationClip> data = AnimationLoader::LoadClip(animationFile, model->GetSkeleton(), error, animationName);
-    if (!data) return nullptr;
+    if (!data)
+    {
+        error = DescribeAssetLoadError(kAnimationLoadError, animationFile, error);
+        return nullptr;
+    }
 
     std::shared_ptr<const AnimationClip> clip = std::make_shared<const AnimationClip>(std::move(*data));
     m_AnimationClips.emplace(key, clip);
@@ -242,6 +292,7 @@ std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePat
     std::string path;
     if (!AssetPath::Resolve(filePath, path, error))
     {
+        error = DescribeAssetLoadError(kSoundLoadError, filePath, error);
         return nullptr;
     }
     if (const std::unordered_map<std::string, std::shared_ptr<SoundData>>::iterator found = m_Sounds.find(path); found != m_Sounds.end())
@@ -251,6 +302,7 @@ std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePat
     std::shared_ptr<SoundData> sound = SoundData::Load(path, error);
     if (!sound)
     {
+        error = DescribeAssetLoadError(kSoundLoadError, path, error);
         return nullptr;
     }
     m_Sounds.emplace(path, sound);
@@ -306,10 +358,6 @@ bool ResourceManager::BeginPreload(std::function<bool(const std::atomic_bool&, s
             catch (...) { result.Error = "Unexpected resource loading failure."; }
             // 中断時も、キャッシュへ入った画像の転送を最後まで確定する。
             result.IsUploadComplete = SUCCEEDED(uploadContext->FinishCommandList(FALSE, result.Uploads.GetAddressOf()));
-            if (!result.IsUploadComplete)
-            {
-                result.Error = "Could not finish resource uploads.";
-            }
             return result;
         });
     }
@@ -336,6 +384,7 @@ bool ResourceManager::FinishPreload(std::string& error)
     }
     PreloadResult result = m_Preload.get();
     m_PreloadCancelled.reset();
+    error = std::move(result.Error);
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     ID3D11DeviceContext* context = renderer ? renderer->GetContext() : nullptr;
     if (!result.IsUploadComplete || !result.Uploads || !context)
@@ -347,11 +396,22 @@ bool ResourceManager::FinishPreload(std::string& error)
         m_Models.clear();
         m_Shaders.clear();
         m_Textures.clear();
-        error = "Resource uploads could not be applied.";
+        // 読み込み自体も失敗した場合は、元の原因を先に表示する。
+        if (!error.empty())
+        {
+            error += "\n\n";
+        }
+        if (!result.IsUploadComplete)
+        {
+            error += "リソース転送コマンドを確定できませんでした。";
+        }
+        else
+        {
+            error += "リソースの転送を適用できませんでした。";
+        }
         return false;
     }
     context->ExecuteCommandList(result.Uploads.Get(), TRUE);
-    error = std::move(result.Error);
     if (!result.IsSuccess && error.empty())
     {
         error = "Resource loading was cancelled or failed.";

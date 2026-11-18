@@ -78,9 +78,10 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
     if (!InitializeBackground(m_Settings.OverlayTexture, error)) return false;
     if (!m_OpeningOverlay.Initialize(error)) return false;
     m_OpeningElapsedSeconds = 0.0f;
-    if (!game.PlayBackgroundMusic(m_Settings.BackgroundMusic))
+    if (!game.PlayBackgroundMusic(m_Settings.BackgroundMusic, error))
     {
-        error = "Title background music could not be started.";
+        error = std::string("BGM を再生できませんでした。\n") + TitleShowcaseSettingsLoader::kPath +
+            ".backgroundMusic: \"" + m_Settings.BackgroundMusic + "\"\n" + error;
         return false;
     }
     std::random_device random;

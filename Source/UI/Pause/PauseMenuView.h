@@ -33,7 +33,7 @@ class PauseMenuView final
 public:
     bool Initialize(std::string& error);
     void Draw(Renderer& renderer, const PauseMenuDefinition& definition, const PauseMenuViewState& state,
-        const PlayerPreferencesData& preferences);
+        const PlayerPreferencesData& preferences, const UiTextData& texts);
 
 private:
     struct DrawContext;

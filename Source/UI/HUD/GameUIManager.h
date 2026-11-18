@@ -32,7 +32,7 @@ struct GameUIState
 class GameUIManager final
 {
 public:
-    bool Initialize(std::string& error);
+    bool Initialize(const struct UiTextData& texts, std::string& error);
     void Update(float deltaTime, std::uint64_t lockOnTargetId);
     void Draw(Renderer& renderer, const Camera& camera, const InputActions& input, const GameUIState& state);
 

@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <cwchar>
+#include <string>
 
 #include <imm.h>
 
@@ -24,6 +25,28 @@ namespace
 {
 constexpr wchar_t kWindowClass[] = L"DX11SSSV2Window";
 constexpr wchar_t kWindowTitle[] = L"2026-DX11-3D-SSSV2";
+// 診断に不正な UTF-8 が混ざっていても、残りの文字は表示する。
+std::wstring BuildErrorMessage(std::wstring message, const std::string& error)
+{
+    if (error.empty())
+    {
+        return message;
+    }
+
+    const int length = MultiByteToWideChar(CP_UTF8, 0, error.c_str(), -1, nullptr, 0);
+    if (length > 0)
+    {
+        std::wstring details(static_cast<std::size_t>(length), L'\0');
+        if (MultiByteToWideChar(CP_UTF8, 0, error.c_str(), -1, details.data(), length) > 0)
+        {
+            details.pop_back();
+            message += L"\n\n";
+            message += details;
+        }
+    }
+    return message;
+}
+
 constexpr int kWindowWidth = 1280;
 constexpr int kWindowHeight = 720;
 constexpr int kFullscreenWidth = 1920;
@@ -48,12 +71,32 @@ int Application::Run(HINSTANCE instance, int showCommand)
     // このゲームでは文字を入力しないため、ウィンドウの IME を無効にする。
     ImmAssociateContextEx(m_Window, nullptr, 0);
     RECT client{};
-    if (!GetClientRect(m_Window, &client) || FAILED(m_Game->Initialize(
-        m_Window,
-        static_cast<UINT>(client.right - client.left),
-        static_cast<UINT>(client.bottom - client.top))))
+    std::string startupError;
+    HRESULT initializeResult = E_FAIL;
+    if (GetClientRect(m_Window, &client))
     {
-        MessageBoxW(m_Window, L"ゲームの初期化に失敗しました。", kWindowTitle, MB_OK | MB_ICONERROR);
+        initializeResult = m_Game->Initialize(m_Window, static_cast<UINT>(client.right - client.left),
+            static_cast<UINT>(client.bottom - client.top), startupError);
+    }
+    else
+    {
+        const DWORD windowError = GetLastError();
+        if (windowError != ERROR_SUCCESS)
+        {
+            initializeResult = HRESULT_FROM_WIN32(windowError);
+        }
+        startupError = "ウィンドウの表示領域を取得できませんでした。";
+    }
+    if (FAILED(initializeResult))
+    {
+        std::wstring message = BuildErrorMessage(L"ゲームの初期化に失敗しました。", startupError);
+        wchar_t code[32]{};
+        swprintf_s(code, L"\nHRESULT: 0x%08lX", static_cast<unsigned long>(initializeResult));
+        message += code;
+        OutputDebugStringW(message.c_str());
+        m_IsModalDialogOpen = true;
+        MessageBoxW(m_Window, message.c_str(), kWindowTitle, MB_OK | MB_ICONERROR);
+        m_IsModalDialogOpen = false;
         m_Game->Shutdown();
         DestroyWindow(m_Window);
         UnregisterClassW(kWindowClass, instance);
@@ -144,12 +187,13 @@ int Application::MainLoop()
             }
             const float deltaTime = std::chrono::duration<float>(currentTime - previousTime).count();
             previousTime = currentTime;
-            m_Game->Update(deltaTime);
+            std::string sceneLoadError;
+            m_Game->Update(deltaTime, sceneLoadError);
             if (m_Game->ConsumeExitRequest())
             {
                 PostMessageW(m_Window, WM_CLOSE, 0, 0);
             }
-            UpdateMouseCapture(m_Game->IsMouseLookActive() && m_InputManager->IsActive() && !m_IsConfirmingClose);
+            UpdateMouseCapture(m_Game->IsMouseLookActive() && m_InputManager->IsActive() && !m_IsModalDialogOpen);
             if (m_IsFailed)
             {
                 return EXIT_FAILURE;
@@ -158,8 +202,19 @@ int Application::MainLoop()
             const HRESULT drawResult = m_Game->Draw();
             if (FAILED(drawResult))
             {
-                ReportFailure(L"DX11 の描画に失敗しました。", drawResult);
+                ReportFailure(L"DX11 の描画に失敗しました。", drawResult, sceneLoadError);
                 return EXIT_FAILURE;
+            }
+            if (!sceneLoadError.empty())
+            {
+                const std::wstring errorMessage = BuildErrorMessage(L"シーンの読み込みに失敗しました。", sceneLoadError);
+                UpdateMouseCapture(false);
+                m_IsModalDialogOpen = true;
+                m_InputManager->SetActive(false);
+                MessageBoxW(m_Window, errorMessage.c_str(), L"読み込みエラー", MB_OK | MB_ICONERROR);
+                m_IsModalDialogOpen = false;
+                m_InputManager->SetActive(GetForegroundWindow() == m_Window);
+                m_IsFrameClockResetRequested = true;
             }
         }
     }
@@ -224,7 +279,7 @@ void Application::UpdateWindowForDpi(const RECT& suggested)
     m_IsFrameClockResetRequested = true;
 }
 
-void Application::ReportFailure(const wchar_t* text, HRESULT error)
+void Application::ReportFailure(const wchar_t* text, HRESULT error, const std::string& detail)
 {
     // ダイアログ中の再通知で同じエラーを重ねず、失敗後は描画を停止する。
     if (m_IsFailed)
@@ -232,10 +287,12 @@ void Application::ReportFailure(const wchar_t* text, HRESULT error)
         return;
     }
     m_IsFailed = true;
-    wchar_t details[256]{};
-    swprintf_s(details, L"%s\nHRESULT: 0x%08lX", text, static_cast<unsigned long>(error));
-    OutputDebugStringW(details);
-    MessageBoxW(m_Window, details, kWindowTitle, MB_OK | MB_ICONERROR);
+    std::wstring message = BuildErrorMessage(text, detail);
+    wchar_t code[32]{};
+    swprintf_s(code, L"\nHRESULT: 0x%08lX", static_cast<unsigned long>(error));
+    message += code;
+    OutputDebugStringW(message.c_str());
+    MessageBoxW(m_Window, message.c_str(), kWindowTitle, MB_OK | MB_ICONERROR);
     PostQuitMessage(EXIT_FAILURE);
 }
 
@@ -263,7 +320,7 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
         break;
     case WM_ACTIVATE:
         // V1 と同じく、全画面でフォーカスを失った場合は最小化する。
-        if (LOWORD(wParam) == WA_INACTIVE && m_IsFullscreen && !m_IsConfirmingClose && !m_IsFailed)
+        if (LOWORD(wParam) == WA_INACTIVE && m_IsFullscreen && !m_IsModalDialogOpen && !m_IsFailed)
         {
             ShowWindow(m_Window, SW_MINIMIZE);
         }
@@ -273,7 +330,7 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
         {
             UpdateMouseCapture(false);
         }
-        m_InputManager->SetActive(wParam != FALSE && !m_IsConfirmingClose);
+        m_InputManager->SetActive(wParam != FALSE && !m_IsModalDialogOpen);
         m_IsFrameClockResetRequested = true;
         break;
     case WM_SYSCOMMAND:
@@ -315,17 +372,17 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
     case WM_IME_CHAR:
         return 0;
     case WM_CLOSE:
-        if (!m_IsConfirmingClose)
+        if (!m_IsModalDialogOpen)
         {
             UpdateMouseCapture(false);
-            m_IsConfirmingClose = true;
+            m_IsModalDialogOpen = true;
             m_InputManager->SetActive(false);
             const int result = MessageBoxW(
                 m_Window,
                 L"ゲームを終了しますか？",
                 kWindowTitle,
                 MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2);
-            m_IsConfirmingClose = false;
+            m_IsModalDialogOpen = false;
             m_InputManager->SetActive(GetForegroundWindow() == m_Window);
             m_IsFrameClockResetRequested = true;
             if (result == IDYES)

@@ -20,7 +20,8 @@ bool LucianActionController::BeginJustEvadeAttack()
     m_HasRunIntent = false;
     EnterSwordAttack(Vector3::Zero);
     const LucianJustEvadeAttackSettings& settings = m_Character.m_JustEvadeAttackSettings;
-    const float seconds = GetCurrentPhaseDurationSeconds();
+    // 浮いている長さは、後半（姿が戻って空中攻撃へつなぐ段）も含めた動作全体。
+    const float seconds = GetTotalActionSeconds().value_or(GetCurrentPhaseDurationSeconds());
     // 「ハッ！」と一気に上がり、動作の終わりまでその高さで浮く。敵も同じ上がり方・同じ終わりにそろえる。
     const float holdSeconds = std::max(seconds - settings.RiseSeconds, 0.0f);
     // 範囲判定をこのフレームだけ開き、捕まえた敵を浮かせる（LucianCharacter::OnCollision の Launch）。
@@ -64,8 +65,10 @@ void LucianActionController::EndJustEvadeAttack(bool isReleasingEnemies)
 
 void LucianActionController::UpdateJustEvadeAttack()
 {
-    if (IsPhaseFinished())
-    {
-        FinishAction();
-    }
+    if (!IsPhaseFinished()) return;
+
+    // 前半（姿を消して斬る）が終われば、後半の空中待機の姿勢へ移る。後半が終われば動作を終える。
+    if (m_ActionPhase == LucianPhase::Main && EnterPhase(1)) return;
+
+    FinishAction();
 }

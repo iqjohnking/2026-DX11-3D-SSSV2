@@ -29,6 +29,8 @@ public:
     virtual void ApplyPlayerPreferences(const PlayerPreferencesData& preferences) { (void)preferences; }
     // カメラが必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
+    // ゲームプレイカメラの支点を主役の位置からずらすワールド空間の量。ずらしは各キャラクターが滑らかに変化させる。
+    virtual DirectX::SimpleMath::Vector3 GetCameraPivotOffset() const { return DirectX::SimpleMath::Vector3::Zero; }
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const { return std::nullopt; }
     virtual std::uint64_t GetLockOnTargetId() const { return 0; }
     virtual const CameraLockFramingSettings& GetCameraLockFramingSettings() const

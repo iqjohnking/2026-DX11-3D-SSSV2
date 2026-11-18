@@ -1623,6 +1623,7 @@
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
     <ClInclude Include="Source\UI\HUD\ActionHintsUI.h"><Filter>Source\UI\HUD</Filter></ClInclude>
+    <ClInclude Include="Source\UI\UiTextData.h"><Filter>Source\UI</Filter></ClInclude>
     <ClInclude Include="Source\UI\HUD\GameUIManager.h"><Filter>Source\UI\HUD</Filter></ClInclude>
     <ClInclude Include="Source\UI\HUD\GameUISettings.h"><Filter>Source\UI\HUD</Filter></ClInclude>
     <ClInclude Include="Source\UI\HUD\GameUISettingsLoader.h"><Filter>Source\UI\HUD</Filter></ClInclude>
@@ -1630,6 +1631,7 @@
     <ClInclude Include="Source\UI\HUD\HealthUI.h"><Filter>Source\UI\HUD</Filter></ClInclude>
     <ClCompile Include="Source\UI\HUD\ActionHintsDataLoader.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
     <ClCompile Include="Source\UI\HUD\ActionHintsUI.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
+    <ClCompile Include="Source\UI\UiTextLoader.cpp"><Filter>Source\UI</Filter></ClCompile>
     <ClCompile Include="Source\UI\HUD\GameUIManager.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
     <ClCompile Include="Source\UI\HUD\GameUISettingsLoader.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
     <ClCompile Include="Source\UI\HUD\LockOnUI.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>

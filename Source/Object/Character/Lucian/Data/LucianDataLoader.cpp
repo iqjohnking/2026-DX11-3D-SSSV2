@@ -589,11 +589,27 @@ namespace
 
         const std::string droneContext = context + ".drone";
         const Json& drone = JsonData::Object(document, "drone", context);
-        JsonData::CheckKeys(drone, {"offset", "followSpeed", "rotationSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D",
+        JsonData::CheckKeys(drone, {"offset", "followSpeed", "fireOffset", "fireFollowSpeed", "rotationSpeed", "sideSwitchCooldownSeconds", "aimCameraFollowSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D",
             "grabSpeed", "grabDistance", "handOffset", "shooting"}, true, droneContext);
         JsonData::Read(drone, "offset", data.Drone.Offset, droneContext);
         JsonData::Read(drone, "followSpeed", data.Drone.FollowSpeed, droneContext);
+        JsonData::Read(drone, "fireOffset", data.Drone.FireOffset, droneContext);
+        JsonData::Read(drone, "fireFollowSpeed", data.Drone.FireFollowSpeed, droneContext);
+        if (data.Drone.FireFollowSpeed < 0.0f)
+        {
+            JsonData::Fail(droneContext + ".fireFollowSpeed", "must not be negative.");
+        }
         JsonData::Read(drone, "rotationSpeed", data.Drone.RotationSpeed, droneContext);
+        JsonData::Read(drone, "sideSwitchCooldownSeconds", data.Drone.SideSwitchCooldownSeconds, droneContext);
+        if (data.Drone.SideSwitchCooldownSeconds < 0.0f)
+        {
+            JsonData::Fail(droneContext + ".sideSwitchCooldownSeconds", "must not be negative.");
+        }
+        JsonData::Read(drone, "aimCameraFollowSpeed", data.Drone.AimCameraFollowSpeed, droneContext);
+        if (data.Drone.AimCameraFollowSpeed < 0.0f)
+        {
+            JsonData::Fail(droneContext + ".aimCameraFollowSpeed", "must not be negative.");
+        }
         JsonData::Read(drone, "displayDiameter", data.Drone.DisplayDiameter, droneContext);
         JsonData::Read(drone, "orbitDistance2D", data.Drone.OrbitDistance2D, droneContext);
         JsonData::Read(drone, "orbitHeight2D", data.Drone.OrbitHeight2D, droneContext);
@@ -620,7 +636,7 @@ namespace
         const std::string shootingContext = droneContext + ".shooting";
         const Json& shooting = JsonData::Object(drone, "shooting", droneContext);
         JsonData::CheckKeys(shooting, {"intervalSeconds", "projectileSpeed", "projectileLifetimeSeconds",
-            "projectileRadius", "aimRayDistance", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction"},
+            "projectileRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction"},
             true, shootingContext);
         LucianDroneShootingSettings& settings = data.Drone.Shooting;
         const std::string cameraContext = shootingContext + ".cameraInteraction";
@@ -635,6 +651,8 @@ namespace
         JsonData::Read(shooting, "projectileLifetimeSeconds", settings.ProjectileLifetimeSeconds, shootingContext);
         JsonData::Read(shooting, "projectileRadius", settings.ProjectileRadius, shootingContext);
         JsonData::Read(shooting, "aimRayDistance", settings.AimRayDistance, shootingContext);
+        JsonData::Read(shooting, "aimPitchThresholdDegrees", settings.AimPitchThresholdDegrees, shootingContext);
+        JsonData::Read(shooting, "aimTransitionSeconds", settings.AimTransitionSeconds, shootingContext);
         JsonData::Read(shooting, "muzzleOffset", settings.MuzzleOffset, shootingContext);
         JsonData::Read(shooting, "projectileDiffuse", settings.ProjectileDiffuse, shootingContext);
         JsonData::Read(shooting, "projectileEmission", settings.ProjectileEmission, shootingContext);
@@ -657,6 +675,14 @@ namespace
         if (settings.AimRayDistance <= 0.0f)
         {
             JsonData::Fail(shootingContext + ".aimRayDistance", "must be positive.");
+        }
+        if (!(settings.AimPitchThresholdDegrees > -90.0f && settings.AimPitchThresholdDegrees < 90.0f))
+        {
+            JsonData::Fail(shootingContext + ".aimPitchThresholdDegrees", "must be between -90 and 90.");
+        }
+        if (!(settings.AimTransitionSeconds > 0.0f))
+        {
+            JsonData::Fail(shootingContext + ".aimTransitionSeconds", "must be positive.");
         }
         if (JsonData::HasNegativeComponent(settings.ProjectileDiffuse))
         {

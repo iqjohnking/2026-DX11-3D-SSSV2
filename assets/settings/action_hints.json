@@ -14,24 +14,24 @@
         "shadowColor": [0.0, 0.0, 0.0, 0.9]
     },
     "labels": {
-        "attackA": "攻擊 A",
-        "attackB": "攻擊 B",
-        "attackC": "攻擊 C",
-        "heavyAttack": "重攻擊",
-        "airHeavyAttack": "空中重攻擊",
-        "airAttack": "空中攻擊",
-        "jump": "跳躍",
-        "doubleJump": "二段跳",
-        "dodge": "閃避",
-        "continueRun": "接續奔跑"
+        "attackA": "攻撃 A",
+        "attackB": "攻撃 B",
+        "attackC": "攻撃 C",
+        "heavyAttack": "強攻撃",
+        "airHeavyAttack": "空中強攻撃",
+        "airAttack": "空中攻撃",
+        "jump": "ジャンプ",
+        "doubleJump": "二段ジャンプ",
+        "dodge": "回避",
+        "continueRun": "ダッシュを続ける"
     },
-    "holdSuffix": "（按住）",
+    "holdSuffix": "（長押し）",
     "inputNames": {
         "space": "Space",
         "shift": "Shift",
-        "mouseLeft": "滑鼠左鍵",
-        "mouseRight": "滑鼠右鍵",
-        "leftStick": "左搖桿",
+        "mouseLeft": "左クリック",
+        "mouseRight": "右クリック",
+        "leftStick": "左スティック",
         "rightTrigger": "RT"
     },
     "bindingPrefix": "   [",

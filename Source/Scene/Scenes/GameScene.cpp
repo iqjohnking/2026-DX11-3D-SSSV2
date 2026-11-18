@@ -8,6 +8,7 @@
 
 #include "Object/Character/PlayableCharacterBase.h"
 
+#include "Scene/Flow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
 
 GameScene::GameScene(SceneDefinition definition, std::string sourcePath)
@@ -17,15 +18,17 @@ GameScene::GameScene(SceneDefinition definition, std::string sourcePath)
 
 bool GameScene::Initialize(Game& game, std::string& error)
 {
-    if (!SceneBase::Initialize(game, error) || !m_UIManager.Initialize(error)) return false;
+    if (!SceneBase::Initialize(game, error) || !m_UIManager.Initialize(game.GetUiTexts(), error)) return false;
 
     const AreaLightingSettings* lighting = m_Stage.Initialize(game, error);
     if (!lighting) return false;
 
     // タイトル専用の曲から、ゲーム本体の共通 BGM へ切り替える。
-    if (!game.PlayBackgroundMusic(game.GetSceneFlowData().BackgroundMusic))
+    const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;
+    if (!game.PlayBackgroundMusic(backgroundMusic, error))
     {
-        error = "Game background music could not be started.";
+        error = std::string("BGM を再生できませんでした。\n") + SceneFlowLoader::kPath +
+            ".backgroundMusic: \"" + backgroundMusic + "\"\n" + error;
         return false;
     }
     ApplyAreaLightingSettings(*lighting);

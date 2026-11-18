@@ -24,8 +24,8 @@
         "topRatio": 0.25
     },
     "victory": {
-        "text": "STAGE CLEAR",
-        "confirmText": "Enter / A：前往結果畫面",
+        "text": "ステージクリア",
+        "confirmText": "Enter / A でリザルト画面へ",
         "fontSize": 64.0,
         "topRatio": 0.16,
         "confirmFontSize": 28.0,
@@ -38,9 +38,9 @@
         ]
     },
     "gameOver": {
-        "text": "GAME OVER",
-        "retryText": "Retry",
-        "titleText": "Title",
+        "text": "ゲームオーバー",
+        "retryText": "リトライ",
+        "titleText": "タイトルに戻る",
         "fontSize": 72.0,
         "topRatio": 0.2,
         "itemFontSize": 40.0,

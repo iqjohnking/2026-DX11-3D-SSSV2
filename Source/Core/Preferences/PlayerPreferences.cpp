@@ -12,23 +12,23 @@
 
 namespace
 {
-    constexpr const wchar_t* kShadowChoices[] = {L"OFF", L"LOW", L"STANDARD", L"HIGH"};
-    constexpr const wchar_t* kSkirtMotionChoices[] = {L"CLOTH", L"BONE"};
+    constexpr UiTextId kShadowChoices[] = {UiTextId::PauseOff, UiTextId::PauseLow, UiTextId::PauseStandard, UiTextId::PauseHigh};
+    constexpr UiTextId kSkirtMotionChoices[] = {UiTextId::PauseCloth, UiTextId::PauseBone};
     const PreferenceBinding kBindings[] =
     {
-        {"cameraViewMovement", L"VIEW MOVE + AUTO ROTATE", PreferencePage::Camera, &PlayerPreferencesData::IsCameraViewMovementEnabled},
-        {"invertLookY", L"STICK INVERT Y", PreferencePage::Camera, &PlayerPreferencesData::IsLookYInverted},
-        {"invertLookX", L"STICK INVERT X", PreferencePage::Camera, &PlayerPreferencesData::IsLookXInverted},
-        {"invertMouseY", L"MOUSE INVERT Y", PreferencePage::Camera, &PlayerPreferencesData::IsMouseYInverted},
-        {"invertMouseX", L"MOUSE INVERT X", PreferencePage::Camera, &PlayerPreferencesData::IsMouseXInverted},
-        {"mouseSensitivity", L"MOUSE SENSITIVITY", PreferencePage::Camera, nullptr, &PlayerPreferencesData::MouseSensitivity},
-        {"lookSensitivity", L"STICK SENSITIVITY", PreferencePage::Camera, nullptr, &PlayerPreferencesData::LookSensitivity},
-        {"masterVolume", L"MASTER VOLUME", PreferencePage::Audio, nullptr, &PlayerPreferencesData::MasterVolume},
-        {"bgmVolume", L"BGM VOLUME", PreferencePage::Audio, nullptr, &PlayerPreferencesData::BgmVolume},
-        {"seVolume", L"SE VOLUME", PreferencePage::Audio, nullptr, &PlayerPreferencesData::SeVolume},
-        {"shadowQuality", L"SHADOW QUALITY", PreferencePage::Display, nullptr, nullptr,
+        {"cameraViewMovement", UiTextId::PauseCameraViewMovement, PreferencePage::Camera, &PlayerPreferencesData::IsCameraViewMovementEnabled},
+        {"invertLookY", UiTextId::PauseInvertLookY, PreferencePage::Camera, &PlayerPreferencesData::IsLookYInverted},
+        {"invertLookX", UiTextId::PauseInvertLookX, PreferencePage::Camera, &PlayerPreferencesData::IsLookXInverted},
+        {"invertMouseY", UiTextId::PauseInvertMouseY, PreferencePage::Camera, &PlayerPreferencesData::IsMouseYInverted},
+        {"invertMouseX", UiTextId::PauseInvertMouseX, PreferencePage::Camera, &PlayerPreferencesData::IsMouseXInverted},
+        {"mouseSensitivity", UiTextId::PauseMouseSensitivity, PreferencePage::Camera, nullptr, &PlayerPreferencesData::MouseSensitivity},
+        {"lookSensitivity", UiTextId::PauseLookSensitivity, PreferencePage::Camera, nullptr, &PlayerPreferencesData::LookSensitivity},
+        {"masterVolume", UiTextId::PauseMasterVolume, PreferencePage::Audio, nullptr, &PlayerPreferencesData::MasterVolume},
+        {"bgmVolume", UiTextId::PauseBgmVolume, PreferencePage::Audio, nullptr, &PlayerPreferencesData::BgmVolume},
+        {"seVolume", UiTextId::PauseSeVolume, PreferencePage::Audio, nullptr, &PlayerPreferencesData::SeVolume},
+        {"shadowQuality", UiTextId::PauseShadowQuality, PreferencePage::Display, nullptr, nullptr,
             &PlayerPreferencesData::ShadowQuality, kShadowChoices},
-        {"skirtMotion", L"SKIRT MOTION", PreferencePage::Display, nullptr, nullptr,
+        {"skirtMotion", UiTextId::PauseSkirtMotion, PreferencePage::Display, nullptr, nullptr,
             &PlayerPreferencesData::SkirtMotion, kSkirtMotionChoices},
     };
 

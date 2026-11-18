@@ -9,15 +9,16 @@
 #include "Graphics/Text/TextRenderer.h"
 
 #include "UI/HUD/GameUISettingsLoader.h"
+#include "UI/UiTextData.h"
 
-bool GameUIManager::Initialize(std::string& error)
+bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
 {
     m_IsActionHintsFailureReported = false;
     m_IsHealthFailureReported = false;
     GameUISettings settings;
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error)) return false;
 
-    m_HealthUI.Initialize(settings.Health);
+    m_HealthUI.Initialize(settings.Health, texts.GetText(UiTextId::HudHealthLabel));
     m_VictorySettings = settings.Victory;
     m_GameOverSettings = settings.GameOver;
     m_JustEvadeSettings = settings.JustEvade;
@@ -111,7 +112,7 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputAc
             {
                 const float width = static_cast<float>(renderer.GetWidth());
                 const float top = static_cast<float>(renderer.GetHeight()) * m_JustEvadeSettings.TopRatio;
-                text->DrawStringInBox(L"JUST EVADE", {0.0f, top}, {width, style.Size * 2.0f}, true);
+                text->DrawStringInBox(L"ジャスト回避", {0.0f, top}, {width, style.Size * 2.0f}, true);
             }
         }
     }

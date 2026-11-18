@@ -1,0 +1,102 @@
+﻿#include "UI/UiTextData.h"
+
+#include <exception>
+#include <iterator>
+#include <string_view>
+#include <utility>
+
+#include "File/JsonData.h"
+
+#include "Graphics/Text/TextRenderer.h"
+
+namespace
+{
+    constexpr const char* kPath = "assets/settings/ui_text.json";
+    constexpr const char* kLanguages[] = {"en", "ja", "zh-TW"};
+    constexpr const char* kActiveLanguage = "ja";
+
+    // UiTextId と同じ順に並べる。
+    constexpr const char* kTextIds[] =
+    {
+        "pause.photo",
+        "pause.options",
+        "pause.main.resume",
+        "pause.main.returnToTitle",
+        "pause.page.camera",
+        "pause.page.audio",
+        "pause.page.display",
+        "pause.choice.off",
+        "pause.choice.on",
+        "pause.choice.shadow.low",
+        "pause.choice.shadow.standard",
+        "pause.choice.shadow.high",
+        "pause.choice.skirt.cloth",
+        "pause.choice.skirt.bone",
+        "pause.hint.photo",
+        "pause.hint.options",
+        "pause.hint.main",
+        "pause.confirm.resetPage",
+        "pause.confirm.returnToTitle",
+        "pause.confirm.resetItem",
+        "pause.confirm.yes",
+        "pause.confirm.no",
+        "pause.setting.cameraViewMovement",
+        "pause.setting.invertLookY",
+        "pause.setting.invertLookX",
+        "pause.setting.invertMouseY",
+        "pause.setting.invertMouseX",
+        "pause.setting.mouseSensitivity",
+        "pause.setting.lookSensitivity",
+        "pause.setting.masterVolume",
+        "pause.setting.bgmVolume",
+        "pause.setting.seVolume",
+        "pause.setting.shadowQuality",
+        "pause.setting.skirtMotion",
+        "hud.health.label",
+    };
+    static_assert(std::size(kTextIds) == static_cast<std::size_t>(UiTextId::Count));
+}
+
+bool UiTextLoader::Load(UiTextData& outData, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const nlohmann::json document = JsonData::LoadAsset(kPath);
+        JsonData::RequireFormatVersion(document, 1, kPath);
+        JsonData::CheckKeys(document, {"formatVersion", "texts"}, true, kPath);
+        const std::string textsPath = std::string(kPath) + ".texts";
+        const nlohmann::json& texts = JsonData::Object(document, "texts", kPath);
+        JsonData::CheckKeys(texts, std::span<const char* const>(kTextIds), true, textsPath);
+
+        UiTextData data;
+        for (std::size_t index = 0; index < std::size(kTextIds); ++index)
+        {
+            const char* id = kTextIds[index];
+            const std::string entryPath = textsPath + "." + id;
+            const nlohmann::json& entry = JsonData::Object(texts, id, textsPath);
+            JsonData::CheckKeys(entry, std::span<const char* const>(kLanguages), true, entryPath);
+            for (const char* language : kLanguages)
+            {
+                std::string value;
+                JsonData::Read(entry, language, value, entryPath);
+                if (value.find_first_not_of(" \t\r\n") == std::string::npos)
+                {
+                    JsonData::Fail(entryPath + "." + language, "expected non-empty text.");
+                }
+                if (std::string_view(language) == kActiveLanguage &&
+                    FAILED(TextRenderer::ConvertUtf8(value, data.Texts[index])))
+                {
+                    JsonData::Fail(entryPath + "." + language, "invalid UTF-8 text.");
+                }
+            }
+        }
+        outData = std::move(data);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}

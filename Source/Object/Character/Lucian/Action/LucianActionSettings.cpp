@@ -298,7 +298,8 @@ bool LucianActionSettingsSet::IsValid() const
             !MathUtil::IsNonNegative(actionSettings.HopDecay) || actionSettings.HopDecay > 1.0f) return false;
 
         // Phase の構成：今あるActionだけを表現する。未実装のPhase構成を読み込んで無視しない。
-        if (&actionSettings == &AttackA || &actionSettings == &AttackB)
+        // 反撃も、姿を消す前半（Main）と、空中攻撃へつなぐ後半（Recovery）の二段。
+        if (&actionSettings == &AttackA || &actionSettings == &AttackB || &actionSettings == &JustEvadeAttack)
         {
             if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Main, LucianPhase::Recovery})) return false;
         }

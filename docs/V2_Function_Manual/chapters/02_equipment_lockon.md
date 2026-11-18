@@ -16,7 +16,7 @@ Combat 模式時劍跟著右手，Normal 模式時回到背上。從手上收回
 3D 場景中無人機停在角色旁的固定偏移位置並平滑跟隨。有鎖定目標時瞄準目標；沒有鎖定時，3D 沿鏡頭視線瞄準，2D（SideAxis／TopDown2D）則繞著角色轉到輸入方向。
 
 - **使用技巧**：指數補間的位置與旋轉跟隨；未鎖定時從鏡頭位置沿視線打一條射線，同時查地形與敵人的 Hurt 圓柱，取較近的交點當瞄準點，再從實際槍口朝該點射擊（解決鏡頭與槍口位置不同的偏差）；2D 繞行用「角度」補間而不是位置直線內插，軌道半徑才不會縮小。
-- **設定**：`drone.offset`、`followSpeed`、`rotationSpeed`、`orbitDistance2D`、`orbitHeight2D`、`shooting.aimRayDistance`。
+- **設定**：`drone.offset`、`followSpeed`、`rotationSpeed`、`orbitDistance2D`、`orbitHeight2D`、`fireOffset`／`fireFollowSpeed`（連続射撃中は身側へ素早く寄る）、`sideSwitchCooldownSeconds`、`aimCameraFollowSpeed`（上を向いたときカメラ支点を子機へ寄せる速さ）、`shooting.aimRayDistance`、`shooting.aimPitchThresholdDegrees`、`shooting.aimTransitionSeconds`。3D 非ロック時は平常主役の正面（水平）へ撃ち、カメラ仰角が `aimPitchThresholdDegrees` 以上のときだけ画面中央を狙う。切替は `aimTransitionSeconds` で2点を補間する。
 - **限制**：無人機本體不做環境避障；瞄準不預測敵人移動。
 - **實作**：[LucianDrone.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianDrone.cpp)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)
 

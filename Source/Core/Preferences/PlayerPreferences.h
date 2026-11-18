@@ -3,6 +3,8 @@
 #include <span>
 #include <string>
 
+#include "UI/UiTextData.h"
+
 // 本機の選択値。倍率 1、反転なし、影 -1 は作者設定を使う中性値。
 struct PlayerPreferencesData
 {
@@ -30,12 +32,12 @@ enum class PreferencePage { Camera, Audio, Display, Count };
 struct PreferenceBinding
 {
     const char* Key;
-    const wchar_t* Name;
+    UiTextId LabelId;
     PreferencePage Page;
     bool PlayerPreferencesData::* Toggle = nullptr;
     float PlayerPreferencesData::* Slider = nullptr;
     int PlayerPreferencesData::* Choice = nullptr;
-    std::span<const wchar_t* const> Choices;
+    std::span<const UiTextId> Choices;
 };
 struct PreferenceOption
 {

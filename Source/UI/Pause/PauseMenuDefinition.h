@@ -101,16 +101,16 @@ struct PauseMenuDefinition
 enum class PauseMenuMainAction { Photo, Options, Resume, Title };
 struct PauseMenuMainItem
 {
-    const wchar_t* Label;
+    UiTextId LabelId;
     PauseMenuMainAction Action;
 };
 // 表示順の定義。メニューの操作と描画が同じ表を参照する。
 inline constexpr PauseMenuMainItem kPauseMenuMainItems[] =
 {
-    {L"PHOTO MODE", PauseMenuMainAction::Photo},
-    {L"OPTIONS", PauseMenuMainAction::Options},
-    {L"RETURN TO GAME", PauseMenuMainAction::Resume},
-    {L"RETURN TO TITLE", PauseMenuMainAction::Title},
+    {UiTextId::PausePhoto, PauseMenuMainAction::Photo},
+    {UiTextId::PauseOptions, PauseMenuMainAction::Options},
+    {UiTextId::PauseResume, PauseMenuMainAction::Resume},
+    {UiTextId::PauseReturnToTitle, PauseMenuMainAction::Title},
 };
 namespace PauseMenuDataLoader
 {

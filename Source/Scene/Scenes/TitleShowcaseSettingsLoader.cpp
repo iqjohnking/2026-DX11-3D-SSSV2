@@ -5,7 +5,7 @@
 
 bool TitleShowcaseSettingsLoader::Load(TitleShowcaseSettings& outSettings, std::string& error)
 {
-    const std::string path = "assets/settings/title_showcase_settings.json";
+    const std::string path = kPath;
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);

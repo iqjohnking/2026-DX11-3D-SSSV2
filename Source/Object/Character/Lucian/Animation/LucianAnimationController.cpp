@@ -637,15 +637,17 @@ float LucianAnimationController::GetFullClipSeconds(State state) const
 // クリップを読んだ後にしか分からない長さを検証する。Phase時計と同じ計算を使う。
 bool LucianAnimationController::ValidateActionEvents(const LucianActionSettingsSet& actionSettingsSet, std::string& error) const
 {
-    for (const LucianActionSettings& actionSettings : actionSettingsSet.GetAllActionSettings())
+    for (const LucianActionTable::ActionSettingsEntry& entry : LucianActionTable::kActionSettings)
     {
+        const LucianActionSettings& actionSettings = actionSettingsSet.*entry.Settings;
         for (std::size_t phaseIndex = 0; phaseIndex < actionSettings.Phases.size(); ++phaseIndex)
         {
             const LucianActionPhaseSettings& phase = actionSettings.Phases[phaseIndex];
             const std::shared_ptr<const AnimationClip> clip = GetClip(phase.Animation);
             if (!clip || clip->Duration <= 0.0 || clip->TicksPerSecond <= 0.0)
             {
-                error = "events: animation clip must have a positive duration.";
+                error = std::string("actions.") + entry.Name + ".phases[" + std::to_string(phaseIndex) +
+                    "].animation: animation clip must have a positive duration.";
                 return false;
             }
             const float fullSeconds = static_cast<float>(clip->Duration / clip->TicksPerSecond);
@@ -668,7 +670,8 @@ bool LucianAnimationController::ValidateActionEvents(const LucianActionSettingsS
                 if (isUnreachable)
                 {
                     const char* key = (event.TimeBasis == LucianEventTime::PhaseSeconds) ? "atPhaseSeconds" : "atClipRatio";
-                    error = "events[" + std::to_string(index) + "]." + key + " exceeds the phase duration (animation " + GetAnimationStateName(phase.Animation) + ").";
+                    error = std::string("actions.") + entry.Name + ".events[" + std::to_string(index) + "]." + key +
+                        " exceeds the phase duration (animation " + GetAnimationStateName(phase.Animation) + ").";
                     return false;
                 }
             }

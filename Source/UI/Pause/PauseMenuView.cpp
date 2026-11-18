@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cwchar>
 
 #include "Core/Preferences/PlayerPreferences.h"
 
@@ -13,8 +12,9 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr const wchar_t* kPageNames[] = {L"CAMERA", L"AUDIO", L"DISPLAY"};
-    constexpr const wchar_t* kToggleLabels[] = {L"OFF", L"ON"};
+    constexpr UiTextId kPageLabels[] = {UiTextId::PauseCamera, UiTextId::PauseAudio, UiTextId::PauseDisplay};
+    static_assert(std::size(kPageLabels) == static_cast<std::size_t>(PreferencePage::Count));
+    constexpr UiTextId kToggleLabels[] = {UiTextId::PauseOff, UiTextId::PauseOn};
 }
 
 struct PauseMenuView::DrawContext
@@ -25,6 +25,7 @@ struct PauseMenuView::DrawContext
     const PauseMenuStyle& Style;
     const PauseMenuViewState& State;
     const PlayerPreferencesData& Preferences;
+    const UiTextData& Texts;
     float Width;
     float Height;
 };
@@ -58,7 +59,7 @@ void PauseMenuView::Text(const DrawContext& c, const wchar_t* label, float left,
 }
 
 void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definition, const PauseMenuViewState& state,
-    const PlayerPreferencesData& preferences)
+    const PlayerPreferencesData& preferences, const UiTextData& texts)
 {
     TextRenderer* text = renderer.GetTextRenderer();
     if (state.Screen == PauseMenuScreen::Closed || !text) return;
@@ -69,14 +70,14 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
     const PauseMenuStyle& s = definition.Style;
     const float w = static_cast<float>(renderer.GetWidth());
     const float h = static_cast<float>(renderer.GetHeight());
-    const DrawContext c{renderer, *text, definition, s, state, preferences, w, h};
+    const DrawContext c{renderer, *text, definition, s, state, preferences, texts, w, h};
     // 以降の AddRect / AddQuad / Band は、この 1 フレーム分の頂点バッファへ追加される。
     m_Quads.Begin();
     if (isPhoto)
     {
         m_Quads.AddRect(0, h * s.FooterTop, w, h * (1.0f - s.FooterTop), s.Bars);
-        Text(c, L"PHOTO MODE", w * s.PhotoTitleLeft, h * s.PhotoTitleTop, w * s.PhotoTitleWidth, h * s.TitleHeight, s.Text);
-        Text(c, L"WASD/STICK MOVE   Q/E/LT/RT HEIGHT   RMB/IJKL/STICK LOOK   H/Y HUD   ESC/B/P/MENU BACK",
+        Text(c, texts.GetText(UiTextId::PausePhoto).c_str(), w * s.PhotoTitleLeft, h * s.PhotoTitleTop, w * s.PhotoTitleWidth, h * s.TitleHeight, s.Text);
+        Text(c, texts.GetText(UiTextId::PausePhotoHint).c_str(),
             0, h * s.FooterTextTop, w, h * s.FooterTextHeight, s.Text, true);
     }
     else
@@ -86,7 +87,7 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
         m_Quads.AddRect(0, h * s.FooterTop, w, h * (1.0f - s.FooterTop), s.Bars);
         m_Quads.AddQuad({w * s.RibbonTopLeftX, h * s.RibbonTopLeftY}, {w * s.RibbonTopRightX, h * s.RibbonTopRightY},
             {w * s.RibbonBottomRightX, h * s.RibbonBottomRightY}, {w * s.RibbonBottomLeftX, h * s.RibbonBottomLeftY}, s.Ribbon);
-        Text(c, L"OPTIONS", w * s.TitleLeft, h * s.TitleTop, w * s.TitleWidth, h * s.TitleHeight, s.Text);
+        Text(c, texts.GetText(UiTextId::PauseOptions).c_str(), w * s.TitleLeft, h * s.TitleTop, w * s.TitleWidth, h * s.TitleHeight, s.Text);
         if (state.Screen == PauseMenuScreen::MainMenu)
         {
             DrawMain(c);
@@ -99,10 +100,8 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
         {
             DrawConfirmation(c);
         }
-        const wchar_t* hint = (state.Screen == PauseMenuScreen::Options) ?
-            L"UP/DOWN SELECT   LEFT/RIGHT ADJUST   Q/E/LB/RB PAGE   R/Y RESET ITEM   T/X RESET PAGE   ESC/B BACK" :
-            L"UP/DOWN SELECT   ENTER/A CONFIRM   ESC/B/P/MENU BACK";
-        Text(c, hint, 0, h * s.FooterTextTop, w, h * s.FooterTextHeight, s.Text, true);
+        const UiTextId hint = (state.Screen == PauseMenuScreen::Options) ? UiTextId::PauseOptionsHint : UiTextId::PauseMainHint;
+        Text(c, texts.GetText(hint).c_str(), 0, h * s.FooterTextTop, w, h * s.FooterTextHeight, s.Text, true);
         if (!state.Message.empty())
         {
             TextStyle style;
@@ -133,7 +132,7 @@ void PauseMenuView::DrawMain(const DrawContext& c)
             w * (s.MainWidth + s.MainFocusWidthExtra), h * (s.MainHeight + s.FocusHeightExtra), s.Focus);
         }
         Band(c, left - w * s.MainInset, top, w * s.MainWidth, h * s.MainHeight, isSelected ? s.Selected : s.Unselected);
-        Text(c, kPauseMenuMainItems[index].Label, left, top + h * s.TextTopInset, w * s.MainWidth,
+        Text(c, c.Texts.GetText(kPauseMenuMainItems[index].LabelId).c_str(), left, top + h * s.TextTopInset, w * s.MainWidth,
             h * (s.MainHeight - s.TextTopInset), isSelected ? s.SelectedText : s.Text);
     }
 }
@@ -146,28 +145,28 @@ void PauseMenuView::DrawChoiceRow(const DrawContext& c, const PreferenceBinding&
     const int count = binding.Toggle ? static_cast<int>(std::size(kToggleLabels)) : static_cast<int>(binding.Choices.size());
     if (count <= 0) return;
 
-    const auto label = [&binding](int choice) -> const wchar_t*
+    const auto label = [&c, &binding](int choice) -> const std::wstring&
     {
         if (binding.Toggle)
         {
-            return kToggleLabels[choice];
+            return c.Texts.GetText(kToggleLabels[choice]);
         }
-        return binding.Choices[static_cast<std::size_t>(choice)];
+        return c.Texts.GetText(binding.Choices[static_cast<std::size_t>(choice)]);
     };
     float totalWeight = 0.0f;
     for (int choice = 0; choice < count; ++choice)
     {
-        totalWeight += static_cast<float>(std::wcslen(label(choice))) + s.ChoiceTextPadding;
+        totalWeight += static_cast<float>(label(choice).size()) + s.ChoiceTextPadding;
     }
     const float usableWidth = c.Width * controlWidth - s.ChoiceGap * static_cast<float>(count - 1);
     float x = controlLeft;
     for (int choice = 0; choice < count; ++choice)
     {
         const bool isSelected = static_cast<int>(value) == choice;
-        const float weight = static_cast<float>(std::wcslen(label(choice))) + s.ChoiceTextPadding;
+        const float weight = static_cast<float>(label(choice).size()) + s.ChoiceTextPadding;
         const float width = usableWidth * weight / totalWeight;
         Band(c, x, controlTop, width, controlHeight, isSelected ? s.Selected : s.Unselected);
-        Text(c, label(choice), x, controlTop, width, controlHeight, isSelected ? s.SelectedText : s.Text, true);
+        Text(c, label(choice).c_str(), x, controlTop, width, controlHeight, isSelected ? s.SelectedText : s.Text, true);
         x += width + s.ChoiceGap;
     }
 }
@@ -184,7 +183,7 @@ void PauseMenuView::DrawOptions(const DrawContext& c)
         {
             Band(c, left, h * s.TabTop, w * s.TabWidth, h * s.TabHeight, s.Selected);
         }
-        Text(c, kPageNames[page], left, h * s.TabTop, w * s.TabWidth, h * s.TabHeight, isSelected ? s.SelectedText : s.Text, true);
+        Text(c, c.Texts.GetText(kPageLabels[page]).c_str(), left, h * s.TabTop, w * s.TabWidth, h * s.TabHeight, isSelected ? s.SelectedText : s.Text, true);
     }
     const std::vector<const PreferenceOption*>& options = c.State.PageOptions;
     const int scroll = std::max(0, c.State.SelectedOption - c.Definition.FocusRow);
@@ -220,7 +219,7 @@ void PauseMenuView::DrawOptions(const DrawContext& c)
                 w * (s.ControlOffset + controlWidth + s.RowPadding + s.OptionInset),
                 h * (s.OptionHeight + s.FocusHeightExtra), s.Focus);
         }
-        Text(c, binding.Name, left + w * s.LabelInset, top + h * s.TextTopInset,
+        Text(c, c.Texts.GetText(binding.LabelId).c_str(), left + w * s.LabelInset, top + h * s.TextTopInset,
             w * (s.ControlOffset - s.LabelInset), h * (s.OptionHeight - s.TextTopInset), s.Text);
         const float controlLeft = left + w * s.ControlOffset;
         const float controlTop = top + h * s.ControlTopInset;
@@ -252,16 +251,16 @@ void PauseMenuView::DrawConfirmation(const DrawContext& c)
     const PauseMenuStyle& s = c.Style;
     const float w = c.Width, h = c.Height;
     m_Quads.AddRect(w * s.ConfirmLeft, h * s.ConfirmTop, w * s.ConfirmWidth, h * s.ConfirmHeight, s.Confirmation);
-    const wchar_t* question = L"RESET THIS PAGE?";
+    UiTextId question = UiTextId::PauseResetPage;
     if (c.State.Screen == PauseMenuScreen::ConfirmTitle)
     {
-        question = L"RETURN TO TITLE?";
+        question = UiTextId::PauseConfirmTitle;
     }
     else if (c.State.Screen == PauseMenuScreen::ConfirmResetItem)
     {
-        question = L"RESET THIS ITEM?";
+        question = UiTextId::PauseResetItem;
     }
-    Text(c, question, w * s.ConfirmLeft, h * s.ConfirmTextTop, w * s.ConfirmWidth, h * s.ConfirmTextHeight, s.Text, true);
+    Text(c, c.Texts.GetText(question).c_str(), w * s.ConfirmLeft, h * s.ConfirmTextTop, w * s.ConfirmWidth, h * s.ConfirmTextHeight, s.Text, true);
     for (int choice = 0; choice < 2; ++choice)
     {
         const bool isSelected = c.State.IsConfirmYes == (choice == 0);
@@ -272,7 +271,8 @@ void PauseMenuView::DrawConfirmation(const DrawContext& c)
             w * (s.ConfirmButtonWidth + s.ConfirmFocusWidthExtra), h * (s.ConfirmButtonHeight + s.FocusHeightExtra), s.Focus);
         }
         Band(c, left, h * s.ConfirmButtonTop, w * s.ConfirmButtonWidth, h * s.ConfirmButtonHeight, isSelected ? s.Selected : s.Unselected);
-        Text(c, (choice == 0) ? L"YES" : L"NO", left, h * s.ConfirmButtonTop, w * s.ConfirmButtonWidth,
+        const UiTextId answer = (choice == 0) ? UiTextId::PauseYes : UiTextId::PauseNo;
+        Text(c, c.Texts.GetText(answer).c_str(), left, h * s.ConfirmButtonTop, w * s.ConfirmButtonWidth,
             h * s.ConfirmButtonHeight, isSelected ? s.SelectedText : s.Text, true);
     }
 }

@@ -15,6 +15,6 @@
         "displaySize": 350.0,
         "errorFontSize": 32.0,
         "errorTopRatio": 0.8,
-        "errorText": "讀取失敗，按 Esc / P / Menu 返回標題畫面。"
+        "errorText": "読み込みに失敗しました。Esc / P / Menu でタイトル画面に戻れます。"
     }
 }

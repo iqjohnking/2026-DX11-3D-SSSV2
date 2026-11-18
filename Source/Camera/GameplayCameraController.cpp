@@ -255,7 +255,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     }
     m_LookAheadOffset = Vector3::Lerp(m_LookAheadOffset, desiredLookAhead,
         Blend(m_AreaSettings.LookAheadSmoothSpeed, deltaTime));
-    const Vector3 targetPosition = player->GetTransform().GetPosition() + m_LookAheadOffset;
+    const Vector3 targetPosition = player->GetTransform().GetPosition() + m_LookAheadOffset + player->GetCameraPivotOffset();
     const CameraLockFramingSettings& framing = player->GetCameraLockFramingSettings();
     const Vector3 playerLookPosition = targetPosition + m_Settings.LookAtOffset;
     Vector3 lockLookPosition = playerLookPosition;

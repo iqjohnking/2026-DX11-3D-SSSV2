@@ -449,7 +449,11 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
 bool SceneDefinitionLoader::Load(const std::string& filePath, SceneDefinition& outDefinition, std::string& error)
 {
     std::string resolved;
-    if (!AssetPath::Resolve(filePath, resolved, error)) return false;
+    if (!AssetPath::Resolve(filePath, resolved, error))
+    {
+        error = JsonData::DescribeError(filePath, error);
+        return false;
+    }
 
     try
     {
@@ -462,6 +466,6 @@ bool SceneDefinitionLoader::Load(const std::string& filePath, SceneDefinition& o
     {
         error = exception.what();
     }
-    error = filePath + ": " + error;
+    error = JsonData::DescribeError(filePath, error);
     return false;
 }

@@ -3,6 +3,7 @@
 #include <initializer_list>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <nlohmann/json.hpp>
 #include <SimpleMath.h>
@@ -57,6 +58,8 @@ namespace JsonData
     // リニア RGB の色に負の成分があるか。
     bool HasNegativeComponent(const DirectX::SimpleMath::Vector3& color);
 
+    // 設定元のファイル名や鍵を追加しても、見出しは一度だけ付ける。
+    std::string DescribeError(const std::string& context, std::string_view detail);
     [[noreturn]] void Fail(const std::string& context, const std::string& message);
 
     // float を、読み戻すと同じ値になる最短の十進表記で保存する。json と ordered_json のどちらにも代入できる。
