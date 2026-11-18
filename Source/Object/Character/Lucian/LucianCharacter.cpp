@@ -1147,6 +1147,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
     std::optional<Segment> aimRay;
     Vector3 orbitDirection = Vector3::Zero;
     Vector3 planeNormal = Vector3::Up;
+    bool isOnOrbit2D = false;
     if (is2D)
     {
         Vector3 screenRight = Vector3::Up.Cross(view);
@@ -1193,23 +1194,19 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
                 orbitDirection = inPlane;
             }
         }
-        else
+        else if (input && IsInputEnabled() && !m_AnimationController.IsPreviewing())
         {
-            if (input && IsInputEnabled() && !m_AnimationController.IsPreviewing())
+            // 中心付近の揺れは無視する。押していなければ主役の正面のまま。
+            constexpr float kAimDeadZone2D = 0.3f;
+            const Vector3 aimInput = input->GetValue(InputAction::PodAim);
+            if (aimInput.LengthSquared() >= kAimDeadZone2D * kAimDeadZone2D)
             {
-                // 中心付近の揺れや、弾く途中で中心を通る瞬間は無視し、離したら最後の向きを保つ。
-                constexpr float kAimDeadZone2D = 0.3f;
-                const Vector3 aimInput = input->GetValue(InputAction::PodAim);
-                if (aimInput.LengthSquared() >= kAimDeadZone2D * kAimDeadZone2D)
-                {
-                    m_DroneAimInput2D = aimInput;
-                }
-            }
-            if (m_DroneAimInput2D.LengthSquared() > 1.0e-6f)
-            {
-                orbitDirection = planeRight * m_DroneAimInput2D.x + planeUp * m_DroneAimInput2D.y;
+                orbitDirection = planeRight * aimInput.x + planeUp * aimInput.y;
+                isOnOrbit2D = true;
             }
         }
+        // 環軌道へ出るのはスティック入力中か連続射撃中だけ。ロック中も撃つときだけ出る。
+        isOnOrbit2D = isOnOrbit2D || m_Drone.IsContinuousFireEnabled();
         orbitDirection.Normalize();
         // 非ロック時は射線を使わず、子機の現在位置からスティック方向の遠点を狙う。機首と弾がスティック方向と平行になる。
         if (!aimPosition)
@@ -1253,13 +1250,15 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         const Matrix handWorld = m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex) * transform.GetWorldMatrix();
         m_Drone.UpdateGrab(handWorld.Translation(), transform.GetRotation().y, deltaTime, aimPosition ? &*aimPosition : nullptr);
     }
-    else if (is2D && aimPosition)
+    else if (isOnOrbit2D && aimPosition)
     {
         m_Drone.Update2D(transform.GetPosition(), orbitDirection, planeNormal, deltaTime, *aimPosition);
     }
     else
     {
-        m_Drone.Update(transform.GetPosition(), GetMovement().GetVelocity(), droneYaw, deltaTime, aimPosition ? &*aimPosition : nullptr);
+        // 2D の待機中は 3D と同じ追従で、主役の向きを基準に後方へ付く。
+        m_Drone.Update(transform.GetPosition(), GetMovement().GetVelocity(), is2D ? followYaw : droneYaw, deltaTime,
+            aimPosition ? &*aimPosition : nullptr);
     }
     // 上を向く間は、主角の体に視界を塞がれないよう、カメラの支点を子機のほうへゆっくり寄せる。
     const bool isCameraAimingUp = !is2D && !isLockedOn && !m_Drone.IsInHand();

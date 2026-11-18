@@ -7,6 +7,7 @@ cbuffer InstanceOverrideBuffer : register(b3)
 float4 ApplyInstanceOverride(float4 color)
 {
     color *= InstanceTint;
-    color.rgb = lerp(color.rgb, InstanceFlash.rgb, saturate(InstanceFlash.a));
+    // 閃光は置き換えず加算し、元の模様と陰影を残す。
+    color.rgb += InstanceFlash.rgb * saturate(InstanceFlash.a);
     return color;
 }

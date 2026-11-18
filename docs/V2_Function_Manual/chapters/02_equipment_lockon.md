@@ -13,7 +13,7 @@ Combat 模式時劍跟著右手，Normal 模式時回到背上。從手上收回
 
 ## 2.2 無人機跟隨與瞄準（原 F048–F052）
 
-3D 場景中無人機停在角色旁的固定偏移位置並平滑跟隨。有鎖定目標時瞄準目標；沒有鎖定時，3D 沿鏡頭視線瞄準，2D（SideAxis／TopDown2D）則繞著角色轉到輸入方向。
+3D 場景中無人機停在角色旁的固定偏移位置並平滑跟隨。有鎖定目標時瞄準目標；沒有鎖定時，3D 沿鏡頭視線瞄準，2D（SideAxis／TopDown2D）平常和 3D 一樣以主角朝向為準跟在身後；只有推右類比（超過死區）或連續射擊時，才以 fireFollowSpeed 飛上環繞軌道，搖桿沒推時軌道點在主角正面，鎖定時只有射擊才上軌道。
 
 - **使用技巧**：指數補間的位置與旋轉跟隨；未鎖定時從鏡頭位置沿視線打一條射線，同時查地形與敵人的 Hurt 圓柱，取較近的交點當瞄準點，再從實際槍口朝該點射擊（解決鏡頭與槍口位置不同的偏差）；2D 未鎖定時不打射線，瞄準點取「無人機位置 + 輸入方向 × aimRayDistance」，機首與子彈都與輸入方向平行；2D 繞行用「角度」等速旋轉而不是位置直線內插，軌道半徑才不會縮小。
 - **設定**：`drone.offset`、`followSpeed`、`rotationSpeed`、`orbitDistance2D`、`orbitHeight2D`、`orbitAngularSpeed2D`（2D 以等角速度繞到瞄準方向，度／秒；2D 機首直接對準瞄準點，不補間）、`followLead`（3D の移動中の遅れを速度で先回りして打ち消す割合、0〜1）、`fireOffset`／`fireFollowSpeed`（連続射撃中は身側へ素早く寄る）、`sideSwitchCooldownSeconds`、`hoverAmplitude`／`hoverFrequency`（待機中の上下の漂い。連続射撃中と手の中では止まる）、`aimCameraFollowSpeed`（上を向いたときカメラ支点を子機へ寄せる速さ）、`shooting.aimRayDistance`、`shooting.aimPitchThresholdDegrees`、`shooting.aimTransitionSeconds`。3D 非ロック時は平常主役の正面（水平）へ撃ち、カメラ仰角が `aimPitchThresholdDegrees` 以上のときだけ画面中央を狙う。切替は `aimTransitionSeconds` で2点を補間する。

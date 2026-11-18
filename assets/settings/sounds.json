@@ -97,7 +97,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 0.85,
+            "volume": 0.25,
             "minSpeed": 1,
             "maxSpeed": 1
         },

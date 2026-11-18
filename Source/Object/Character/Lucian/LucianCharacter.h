@@ -280,8 +280,6 @@ private:
     float m_DroneAimBlend = 0.0f;
     // 上を向くときにカメラの支点を子機へ寄せる量（0 から 1、ゆっくり追う）と、その結果のずらし。
     float m_DroneCameraBlend = 0.0f;
-    // 2D で最後に死区を越えた右スティック入力。離しても照準方向を保つ。
-    DirectX::SimpleMath::Vector3 m_DroneAimInput2D = DirectX::SimpleMath::Vector3::Zero;
     DirectX::SimpleMath::Vector3 m_CameraPivotOffset = DirectX::SimpleMath::Vector3::Zero;
     LucianSword m_Sword;
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。

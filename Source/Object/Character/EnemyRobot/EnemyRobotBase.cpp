@@ -238,7 +238,7 @@ void EnemyRobotBase::DrawShadow()
 }
 
 // ===== 被弾と死亡の通知 =====
-// 致命傷では被弾動作を出さず、死亡の処理に任せる。閃光は致命傷でも出す。
+// 致命傷と衝撃なしの攻撃では被弾動作を出さない。閃光はどちらでも出す。
 void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
     CharacterBase::ApplyHitReaction(hit, isSurvived);
@@ -247,7 +247,8 @@ void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
     const Vector3& flashColor = m_Body.HitFlashColor;
     m_Appearance.Parameters.Flash = {flashColor.x, flashColor.y, flashColor.z, 1.0f};
 
-    if (!isSurvived) return;
+    // 衝撃なしの攻撃（子機の通常弾など）は閃光だけで、行動を中断しない。
+    if (!isSurvived || hit.Attack.Strength == HitStrength::None) return;
 
     m_MoveSound.Stop();
     GetActionController().OnDamaged();

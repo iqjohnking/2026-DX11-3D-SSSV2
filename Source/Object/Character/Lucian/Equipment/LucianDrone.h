@@ -108,6 +108,7 @@ public:
     float GetAimPitchThresholdDegrees() const { return m_Settings.Shooting.AimPitchThresholdDegrees; }
     float GetAimTransitionSeconds() const { return m_Settings.Shooting.AimTransitionSeconds; }
     void StopFiring() { m_IsContinuousFireEnabled = false; }
+    bool IsContinuousFireEnabled() const { return m_IsContinuousFireEnabled; }
     // 掴む位置の解算に使う。キャラクターの空中状態は Lucian 本体が管理する。
     const Transform& GetTransform() const { return m_Transform; }
     // 無人機は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、本体は独自の設定を持たない。

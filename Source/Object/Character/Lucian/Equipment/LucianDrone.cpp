@@ -262,7 +262,14 @@ void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& dire
     if (desiredOrbitDirection.LengthSquared() <= 1.0e-6f) return;
 
     desiredOrbitDirection.Normalize();
+    const Vector3 center = GetOrbitCenter2D(characterPosition);
     Vector3 currentOrbitDirection = m_OrbitDirection2D - planeNormal * m_OrbitDirection2D.Dot(planeNormal);
+    if (currentOrbitDirection.LengthSquared() <= 1.0e-6f && m_IsTransformInitialized)
+    {
+        // 待機の追従から環軌道へ出る時は、いまいる方向から回り始める。
+        const Vector3 fromCenter = m_Transform.GetPosition() - center;
+        currentOrbitDirection = fromCenter - planeNormal * fromCenter.Dot(planeNormal);
+    }
     if (currentOrbitDirection.LengthSquared() <= 1.0e-6f)
     {
         currentOrbitDirection = desiredOrbitDirection;
@@ -279,11 +286,13 @@ void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& dire
         Matrix::CreateFromAxisAngle(planeNormal, std::clamp(angle, -maxStep, maxStep)));
     m_OrbitDirection2D.Normalize();
     // 右スティックが壁へ向いても、環軌道の中心から見た壁の手前に止める。
-    const Vector3 center = GetOrbitCenter2D(characterPosition);
     const Vector3 targetPosition = ClampToWall(center,
         center + m_OrbitDirection2D * m_Settings.OrbitDistance2D + UpdateHover(safeDeltaTime));
+    // 待機位置から瞬間移動せず、射撃時の身側寄せと同じ速さで環軌道へ飛ぶ。
+    const Vector3 position = m_IsTransformInitialized ? Vector3::Lerp(m_Transform.GetPosition(), targetPosition,
+        1.0f - std::exp(-m_Settings.FireFollowSpeed * safeDeltaTime)) : targetPosition;
     const float yaw = std::atan2(-desiredOrbitDirection.x, -desiredOrbitDirection.z);
-    UpdatePose(targetPosition, yaw, deltaTime, &aimPosition, false);
+    UpdatePose(position, yaw, deltaTime, &aimPosition, false);
     // 2D の右スティックは直接の照準なので、機首は補間せず常に照準点へ向ける。
     float aimYaw = 0.0f;
     float aimRoll = 0.0f;
