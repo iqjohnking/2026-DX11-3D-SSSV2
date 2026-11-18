@@ -79,9 +79,12 @@ void CameraArm::Update(
     const ObjectBase* ignored,
     float deltaTime,
     bool isSnap,
-    std::optional<float> armLength)
+    std::optional<float> armLength,
+    bool isCollisionAllowed)
 {
     const float desiredLength = armLength.value_or(m_Settings.ArmLength);
+    // 無効な間は縮みと回復の状態も持ち越さず、毎フレーム設定どおりの長さにする。
+    const bool isCollisionEnabled = isCollisionAllowed && m_Settings.IsCollisionEnabled;
     if (!MathUtil::IsFinite(targetPosition) || !std::isfinite(yaw) || !std::isfinite(pitch) ||
         !std::isfinite(deltaTime) || deltaTime < 0.0f ||
         !std::isfinite(desiredLength) || desiredLength <= 0.0f)
@@ -118,7 +121,7 @@ void CameraArm::Update(
     float length = toEnd.Length();
     float safeLength = length;
     float hitT = 1.0f;
-    m_IsColliding = m_Settings.IsCollisionEnabled && length > 1.0e-6f &&
+    m_IsColliding = isCollisionEnabled && length > 1.0e-6f &&
         collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT, ignored);
     if (m_IsColliding)
     {
@@ -136,7 +139,7 @@ void CameraArm::Update(
         length = toEnd.Length();
         safeLength = length;
         hitT = 1.0f;
-        m_IsColliding = m_Settings.IsCollisionEnabled && length > 1.0e-6f &&
+        m_IsColliding = isCollisionEnabled && length > 1.0e-6f &&
             collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT, ignored);
         if (m_IsColliding)
         {
@@ -145,7 +148,7 @@ void CameraArm::Update(
     }
 
     // 障害物へ入るときは即座に安全距離まで縮め、離れたときだけ補間する。
-    if (!isReset && m_Settings.IsCollisionEnabled && m_IsRecovering && safeLength > m_ActualLength)
+    if (!isReset && isCollisionEnabled && m_IsRecovering && safeLength > m_ActualLength)
     {
         m_ActualLength += (safeLength - m_ActualLength) * GetBlend(m_Settings.RecoverSpeed, deltaTime);
         m_ActualLength = std::min(m_ActualLength, safeLength);

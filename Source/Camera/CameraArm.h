@@ -40,7 +40,9 @@ public:
         float deltaTime,
         bool isSnap = false,
         // 実行中だけの長さ。Area の保存値は変更しない。
-        std::optional<float> armLength = std::nullopt);
+        std::optional<float> armLength = std::nullopt,
+        // false の間は設定に関わらず避障しない（2D は臂長を区域の固定値に保つ）。
+        bool isCollisionAllowed = true);
 
     // 位置追従または FocusRadius を適用した支点。
     const DirectX::SimpleMath::Vector3& GetPivot() const { return m_Pivot; }

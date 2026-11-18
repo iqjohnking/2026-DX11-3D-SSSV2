@@ -589,10 +589,19 @@ namespace
 
         const std::string droneContext = context + ".drone";
         const Json& drone = JsonData::Object(document, "drone", context);
-        JsonData::CheckKeys(drone, {"offset", "followSpeed", "fireOffset", "fireFollowSpeed", "rotationSpeed", "sideSwitchCooldownSeconds", "aimCameraFollowSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D",
+        JsonData::CheckKeys(drone, {"offset", "followSpeed", "followLead", "fireOffset", "fireFollowSpeed", "rotationSpeed", "sideSwitchCooldownSeconds", "hoverAmplitude", "hoverFrequency", "aimCameraFollowSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D", "orbitAngularSpeed2D",
             "grabSpeed", "grabDistance", "handOffset", "shooting"}, true, droneContext);
         JsonData::Read(drone, "offset", data.Drone.Offset, droneContext);
         JsonData::Read(drone, "followSpeed", data.Drone.FollowSpeed, droneContext);
+        if (data.Drone.FollowSpeed < 0.0f)
+        {
+            JsonData::Fail(droneContext + ".followSpeed", "must not be negative.");
+        }
+        JsonData::Read(drone, "followLead", data.Drone.FollowLead, droneContext);
+        if (!(data.Drone.FollowLead >= 0.0f && data.Drone.FollowLead <= 1.0f))
+        {
+            JsonData::Fail(droneContext + ".followLead", "must be between 0 and 1.");
+        }
         JsonData::Read(drone, "fireOffset", data.Drone.FireOffset, droneContext);
         JsonData::Read(drone, "fireFollowSpeed", data.Drone.FireFollowSpeed, droneContext);
         if (data.Drone.FireFollowSpeed < 0.0f)
@@ -600,10 +609,24 @@ namespace
             JsonData::Fail(droneContext + ".fireFollowSpeed", "must not be negative.");
         }
         JsonData::Read(drone, "rotationSpeed", data.Drone.RotationSpeed, droneContext);
+        if (data.Drone.RotationSpeed < 0.0f)
+        {
+            JsonData::Fail(droneContext + ".rotationSpeed", "must not be negative.");
+        }
         JsonData::Read(drone, "sideSwitchCooldownSeconds", data.Drone.SideSwitchCooldownSeconds, droneContext);
         if (data.Drone.SideSwitchCooldownSeconds < 0.0f)
         {
             JsonData::Fail(droneContext + ".sideSwitchCooldownSeconds", "must not be negative.");
+        }
+        JsonData::Read(drone, "hoverAmplitude", data.Drone.HoverAmplitude, droneContext);
+        if (data.Drone.HoverAmplitude < 0.0f)
+        {
+            JsonData::Fail(droneContext + ".hoverAmplitude", "must not be negative.");
+        }
+        JsonData::Read(drone, "hoverFrequency", data.Drone.HoverFrequency, droneContext);
+        if (data.Drone.HoverFrequency < 0.0f)
+        {
+            JsonData::Fail(droneContext + ".hoverFrequency", "must not be negative.");
         }
         JsonData::Read(drone, "aimCameraFollowSpeed", data.Drone.AimCameraFollowSpeed, droneContext);
         if (data.Drone.AimCameraFollowSpeed < 0.0f)
@@ -611,8 +634,17 @@ namespace
             JsonData::Fail(droneContext + ".aimCameraFollowSpeed", "must not be negative.");
         }
         JsonData::Read(drone, "displayDiameter", data.Drone.DisplayDiameter, droneContext);
+        if (data.Drone.DisplayDiameter <= 0.0f)
+        {
+            JsonData::Fail(droneContext + ".displayDiameter", "must be positive.");
+        }
         JsonData::Read(drone, "orbitDistance2D", data.Drone.OrbitDistance2D, droneContext);
         JsonData::Read(drone, "orbitHeight2D", data.Drone.OrbitHeight2D, droneContext);
+        JsonData::Read(drone, "orbitAngularSpeed2D", data.Drone.OrbitAngularSpeed2D, droneContext);
+        if (data.Drone.OrbitAngularSpeed2D <= 0.0f)
+        {
+            JsonData::Fail(droneContext + ".orbitAngularSpeed2D", "must be positive.");
+        }
         JsonData::Read(drone, "grabSpeed", data.Drone.GrabSpeed, droneContext);
         JsonData::Read(drone, "grabDistance", data.Drone.GrabDistance, droneContext);
         JsonData::Read(drone, "handOffset", data.Drone.HandOffset, droneContext);

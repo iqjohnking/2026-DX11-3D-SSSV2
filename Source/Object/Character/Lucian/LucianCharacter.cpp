@@ -1136,14 +1136,11 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
     const bool is2D = movement.Mode == AreaMovementMode::SideAxis || movement.Mode == AreaMovementMode::TopDown2D;
     const Camera* camera = GetGameplayCamera();
     // 3D の子機の付く位置は、主角の向きではなくカメラの視線を基準にする（画面の左右・手前）。
+    const Vector3 view = camera ? camera->GetTarget() - camera->GetPosition() : Vector3::Zero;
     float droneYaw = followYaw;
-    if (camera)
+    if (view.x * view.x + view.z * view.z > 1.0e-6f)
     {
-        const Vector3 view = camera->GetTarget() - camera->GetPosition();
-        if (view.x * view.x + view.z * view.z > 1.0e-6f)
-        {
-            droneYaw = std::atan2(-view.x, -view.z);
-        }
+        droneYaw = std::atan2(-view.x, -view.z);
     }
     std::optional<Vector3> aimPosition = GetLockOnTargetPosition();
     const bool isLockedOn = aimPosition.has_value();
@@ -1152,16 +1149,14 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
     Vector3 planeNormal = Vector3::Up;
     if (is2D)
     {
-        Vector3 screenRight = Vector3::UnitX;
-        if (camera)
+        Vector3 screenRight = Vector3::Up.Cross(view);
+        if (screenRight.LengthSquared() > 1.0e-6f)
         {
-            const Vector3 view = camera->GetTarget() - camera->GetPosition();
-            const Vector3 right = Vector3::Up.Cross(view);
-            if (right.LengthSquared() > 1.0e-6f)
-            {
-                screenRight = right;
-                screenRight.Normalize();
-            }
+            screenRight.Normalize();
+        }
+        else
+        {
+            screenRight = Vector3::UnitX;
         }
         Vector3 planeRight = screenRight;
         Vector3 planeUp = screenRight.Cross(Vector3::Up);
@@ -1198,24 +1193,33 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
                 orbitDirection = inPlane;
             }
         }
-        else if (input && IsInputEnabled() && !m_AnimationController.IsPreviewing())
+        else
         {
-            const Vector3 aimInput = input->GetValue(InputAction::PodAim);
-            if (aimInput.LengthSquared() > 1.0e-6f)
+            if (input && IsInputEnabled() && !m_AnimationController.IsPreviewing())
             {
-                orbitDirection = planeRight * aimInput.x + planeUp * aimInput.y;
+                // 中心付近の揺れや、弾く途中で中心を通る瞬間は無視し、離したら最後の向きを保つ。
+                constexpr float kAimDeadZone2D = 0.3f;
+                const Vector3 aimInput = input->GetValue(InputAction::PodAim);
+                if (aimInput.LengthSquared() >= kAimDeadZone2D * kAimDeadZone2D)
+                {
+                    m_DroneAimInput2D = aimInput;
+                }
+            }
+            if (m_DroneAimInput2D.LengthSquared() > 1.0e-6f)
+            {
+                orbitDirection = planeRight * m_DroneAimInput2D.x + planeUp * m_DroneAimInput2D.y;
             }
         }
         orbitDirection.Normalize();
-        // 非ロック時は主役の前方、またはスティック方向へ主役側から照準線を伸ばす。
+        // 非ロック時は射線を使わず、子機の現在位置からスティック方向の遠点を狙う。機首と弾がスティック方向と平行になる。
         if (!aimPosition)
         {
-            aimRay = Segment{center, center + orbitDirection * m_Drone.GetAimRayDistance()};
+            aimPosition = m_Drone.GetTransform().GetPosition() + orbitDirection * m_Drone.GetAimRayDistance();
         }
     }
     else if (!aimPosition && camera)
     {
-        Vector3 direction = camera->GetTarget() - camera->GetPosition();
+        Vector3 direction = view;
         if (direction.LengthSquared() > 1.0e-6f)
         {
             direction.Normalize();
@@ -1236,19 +1240,12 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
             return Vector3::Lerp(ray.StartPoint, ray.EndPoint, std::min(stageT, enemyT));
         };
         const Vector3 hitPosition = findHit(*aimRay);
-        if (is2D)
-        {
-            aimPosition = hitPosition;
-        }
-        else
-        {
-            // 主役の正面（水平）へも射線を打ち、その命中点と画面中央の命中点を補間して切り替えの跳びを避ける。
-            Vector3 origin = transform.GetPosition();
-            origin.y = m_Drone.GetTransform().GetPosition().y;
-            const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(followYaw));
-            const Vector3 forwardHit = findHit(Segment{origin, origin + forward * m_Drone.GetAimRayDistance()});
-            aimPosition = Vector3::Lerp(forwardHit, hitPosition, m_DroneAimBlend);
-        }
+        // 主役の正面（水平）へも射線を打ち、その命中点と画面中央の命中点を補間して切り替えの跳びを避ける。
+        Vector3 origin = transform.GetPosition();
+        origin.y = m_Drone.GetTransform().GetPosition().y;
+        const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(followYaw));
+        const Vector3 forwardHit = findHit(Segment{origin, origin + forward * m_Drone.GetAimRayDistance()});
+        aimPosition = Vector3::Lerp(forwardHit, hitPosition, m_DroneAimBlend);
     }
     if (m_ActionController.GetActionState() == ActionState::PodHold && m_LeftHandNodeIndex >= 0)
     {
@@ -1262,49 +1259,10 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
     }
     else
     {
-        // 左右どちらの後方に付くかを、遮蔽（淘汰）と瞄準線からの離れ具合（加点）で決める。
-        constexpr float kSideSwitchMargin = 0.5f;
-        const Vector3 characterPosition = transform.GetPosition();
-        const auto distanceToLine = [](const Vector3& point, const Vector3& origin, Vector3 direction)
-        {
-            direction.Normalize();
-            const Vector3 offset = point - origin;
-            return (offset - direction * offset.Dot(direction)).Length();
-        };
-        struct SideScore
-        {
-            bool IsBlocked;
-            float Score;
-        };
-        const auto evaluate = [&](float side)
-        {
-            const Vector3 position = m_Drone.GetFollowPosition(characterPosition, droneYaw, side);
-            Vector3 origin = characterPosition;
-            origin.y = position.y;
-            float hitT = 1.0f;
-            SideScore result{m_Collision.RaycastStage(Segment{origin, position}, hitT), 0.0f};
-            if (aimPosition)
-            {
-                result.Score += distanceToLine(position, characterPosition, *aimPosition - characterPosition);
-            }
-            // 画面の空いている側への加点は、カメラが子機へ寄るため左右の往復を起こすので止めている。
-            return result;
-        };
-        m_DroneSideCooldown = std::max(m_DroneSideCooldown - deltaTime, 0.0f);
-        const SideScore current = evaluate(m_DroneSide);
-        const SideScore other = evaluate(-m_DroneSide);
-        const bool isForced = current.IsBlocked && !other.IsBlocked;
-        const bool isBetter = m_DroneSideCooldown <= 0.0f && !other.IsBlocked && other.Score > current.Score + kSideSwitchMargin;
-        if (isForced || isBetter)
-        {
-            m_DroneSide = -m_DroneSide;
-            m_DroneSideCooldown = m_Drone.GetSideSwitchCooldownSeconds();
-        }
-        m_Drone.Update(characterPosition, droneYaw, deltaTime,
-            aimPosition ? &*aimPosition : nullptr, m_DroneSide);
+        m_Drone.Update(transform.GetPosition(), GetMovement().GetVelocity(), droneYaw, deltaTime, aimPosition ? &*aimPosition : nullptr);
     }
     // 上を向く間は、主角の体に視界を塞がれないよう、カメラの支点を子機のほうへゆっくり寄せる。
-    const bool isCameraAimingUp = !is2D && !isLockedOn && !m_Drone.IsInHand() && m_DroneAimBlend > 0.0f;
+    const bool isCameraAimingUp = !is2D && !isLockedOn && !m_Drone.IsInHand();
     const float cameraBlendTarget = isCameraAimingUp ? m_DroneAimBlend : 0.0f;
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     m_DroneCameraBlend += (cameraBlendTarget - m_DroneCameraBlend) *

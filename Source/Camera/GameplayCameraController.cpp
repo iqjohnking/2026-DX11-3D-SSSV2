@@ -293,7 +293,10 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     }
     // 設定を書き換えずに長さを渡し、通常と同じ追従・避障を使う。
     const float armLength = std::max(1.0e-4f, m_Arm.GetSettings().ArmLength + m_LockArmLengthOffset);
-    m_Arm.Update(targetPosition, m_Yaw, m_Pitch, m_Collision, player.get(), deltaTime, isReset, armLength);
+    // 2D は区域の臂長で構図を固定する役目なので、遮蔽物があっても鏡頭を寄せない。
+    const AreaMovementMode movementMode = player->GetMovement().GetAreaMovementSettings().Mode;
+    const bool is2D = movementMode == AreaMovementMode::SideAxis || movementMode == AreaMovementMode::TopDown2D;
+    m_Arm.Update(targetPosition, m_Yaw, m_Pitch, m_Collision, player.get(), deltaTime, isReset, armLength, !is2D);
     const Vector3 position = m_Arm.GetEndPosition();
     Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
     if (canLockCamera && m_Arm.GetSettings().FocusRadius <= 0.0f)

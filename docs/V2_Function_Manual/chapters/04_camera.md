@@ -35,7 +35,7 @@ Orbit 模式讓鏡頭繞著角色轉；FixedAngle 模式固定視角，只跟著
 
 - **使用技巧**：**射線（線段）檢測 + Bounding Box**——以「支點 → 臂端」的線段，對場景物件的碰撞體逐一求交：建築與平台用 **AABB／OBB（包圍盒）**，另外支援 Quad、圓柱、斜坡、球、膠囊；取最小的交點比例 `hitT`，臂長 = 線段長 × hitT − 留白。遇障立即縮短（不補間，避免穿牆），離障才用指數補間恢復。
 - **設定**：Profile 的 `arm.collisionEnabled`、`collisionMargin`、`recoverSpeed`；各物件的 `cameraInteraction` 阻擋開關。
-- **限制**：只打一條沒有厚度的線，不是球體掃掠，鏡頭近裁切面的四個角仍可能碰到牆。敵人或子彈包住線段起點時會被略過，避免鏡頭縮到角色身上。
+- **限制**：2D 移動模式（SideAxis／TopDown2D）一律不避障，不管 `collisionEnabled`，臂長固定為區域設定值；牆或物件擋在中間時鏡頭不會拉近，可能直接擋住畫面。只打一條沒有厚度的線，不是球體掃掠，鏡頭近裁切面的四個角仍可能碰到牆。敵人或子彈包住線段起點時會被略過，避免鏡頭縮到角色身上。
 - **實作**：[CollisionSystem.cpp](../../../Source/Collision/CollisionSystem.cpp)（`RaycastCameraBlock`）、[CameraArm.cpp](../../../Source/Camera/CameraArm.cpp)
 
 ## 4.5 遮住玩家的物件半透明化（原 F103）

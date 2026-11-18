@@ -39,8 +39,10 @@ struct LucianDroneShootingSettings
 struct LucianDroneSettings
 {
     DirectX::SimpleMath::Vector3 Offset{};
-    // 位置と 2D 周回方向の追従の速さ（1/秒）。値が大きいほど速く近づく。
+    // 位置の追従の速さ（1/秒）。値が大きいほど速く近づく。
     float FollowSpeed = 0.0f;
+    // 3D で移動中の遅れ（速度 / 追従の速さ）を打ち消す割合。0 は従来どおり、1 は等速移動で遅れない。
+    float FollowLead = 0.0f;
     // 連続射撃中の追従先（Offset と同じ座標）と速さ。主役の身側へ素早く寄る。
     DirectX::SimpleMath::Vector3 FireOffset{};
     float FireFollowSpeed = 0.0f;
@@ -48,6 +50,9 @@ struct LucianDroneSettings
     float RotationSpeed = 0.0f;
     // 3D で左右どちらの後方に付くかを切り替えたあと、次に切り替えられるまでの最短時間（秒）。
     float SideSwitchCooldownSeconds = 0.0f;
+    // 待機中の上下の漂い。振幅（ワールド単位）と 1 秒あたりの往復回数。連続射撃中と手の中では漂わない。
+    float HoverAmplitude = 0.0f;
+    float HoverFrequency = 0.0f;
     // 3D で上を向いたとき、カメラの支点を子機へ寄せる速さ（1/秒）。0 なら寄せない。
     float AimCameraFollowSpeed = 0.0f;
     // モデルの最大辺をこの直径へ拡縮する。
@@ -55,6 +60,8 @@ struct LucianDroneSettings
     // 2D の環軌道。中心は主役の足元から OrbitHeight2D だけ上。
     float OrbitDistance2D = 0.0f;
     float OrbitHeight2D = 0.0f;
+    // 2D で狙う方向へ回り込む角速度（度／秒）。一定の速さで回り、目標で止まる。
+    float OrbitAngularSpeed2D = 0.0f;
     // 空中で掴まれるとき、左手へ直進する速さ（ワールド単位／秒）と、手に届いたとみなす距離。
     float GrabSpeed = 0.0f;
     float GrabDistance = 0.0f;
@@ -70,12 +77,9 @@ public:
     // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     bool Initialize(const LucianDroneSettings& settings, std::string& error);
-    // side は付きたい側（+1 が設定どおり、-1 が反対側）。実際の位置は正後方を通る円弧で followSpeed に従って移る。
-    // GetFollowPosition の side は -1 から +1 の連続値。
-    void Update(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw, float deltaTime,
-        const DirectX::SimpleMath::Vector3* aimPosition = nullptr, float side = 1.0f);
-    DirectX::SimpleMath::Vector3 GetFollowPosition(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw, float side) const;
-    float GetSideSwitchCooldownSeconds() const { return m_Settings.SideSwitchCooldownSeconds; }
+    // 左右どちらの後方に付くかは子機自身が遮蔽と照準線で決め、正後方を通る円弧で移る。
+    void Update(const DirectX::SimpleMath::Vector3& characterPosition, const DirectX::SimpleMath::Vector3& characterVelocity,
+        float characterYaw, float deltaTime, const DirectX::SimpleMath::Vector3* aimPosition = nullptr);
     // 連続射撃中は FireFollowSpeed で素早く身側へ寄る。
     float GetCurrentFollowSpeed() const { return m_IsContinuousFireEnabled ? m_Settings.FireFollowSpeed : m_Settings.FollowSpeed; }
     float GetAimCameraFollowSpeed() const { return m_Settings.AimCameraFollowSpeed; }
@@ -94,7 +98,7 @@ public:
     void UpdateGrab(const DirectX::SimpleMath::Vector3& handPosition, float characterYaw, float deltaTime,
         const DirectX::SimpleMath::Vector3* aimPosition);
     bool IsInHand() const { return m_IsInHand; }
-    // 発射した弾を集合へ渡す。照準方向はモデルの回転補間を待たずに使う。
+    // 発射した弾を集合へ渡す。撃つ瞬間に機体を照準へ向け、砲口から照準点へ撃つ。
     void Fire(ObjectManager& objects);
     // 通常射撃の切替と間隔を子機自身が管理する。Program は未実装。
     bool TryToggleContinuousFire();
@@ -112,6 +116,9 @@ public:
     void DrawShadow(const DirectX::SimpleMath::Matrix& visualOffset);
 #if defined(_DEBUG)
     void SetProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_Settings.Shooting.CameraInteraction = settings; }
+    // 試験用。漂いを一時的に止める。保存はしない。
+    bool IsHoverEnabled() const { return m_IsHoverEnabled; }
+    void SetHoverEnabled(bool isEnabled) { m_IsHoverEnabled = isEnabled; }
     const CameraInteractionSettings& GetProjectileCameraInteraction() const { return m_Settings.Shooting.CameraInteraction; }
 #endif
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
@@ -119,19 +126,42 @@ public:
 private:
     void UpdatePose(const DirectX::SimpleMath::Vector3& targetPosition, float facingYaw, float deltaTime,
         const DirectX::SimpleMath::Vector3* aimPosition, bool isFollowPosition);
+    // 機体中心から照準点を向く回転（yaw と素材のローカル Z 回転）。照準点が中心と重なるときは false。
+    bool GetAimRotation(const DirectX::SimpleMath::Vector3& aimPosition, float& yaw, float& roll) const;
+    // 3D の付く側（±1）を遮蔽と照準線で決め、円弧上の連続値を寄せる。
+    void UpdateSide(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw, float deltaTime,
+        const DirectX::SimpleMath::Vector3* aimPosition);
+    // 円弧上の追従位置に漂いと先回りを足し、主役側の壁の手前に止めた追従先。
+    DirectX::SimpleMath::Vector3 UpdateFollowTarget(const DirectX::SimpleMath::Vector3& characterPosition,
+        const DirectX::SimpleMath::Vector3& characterVelocity, float characterYaw, float deltaTime);
+    // origin から targetPosition の間に地形があれば、半径ぶん手前へ寄せた位置を返す。
+    DirectX::SimpleMath::Vector3 ClampToWall(const DirectX::SimpleMath::Vector3& origin,
+        const DirectX::SimpleMath::Vector3& targetPosition) const;
+    // 漂いの上方向のずらし。時間を進め、射撃の開始・停止では FollowSpeed で強さを寄せる。
+    DirectX::SimpleMath::Vector3 UpdateHover(float deltaTime);
+    // side は -1 から +1 の連続値。+1 が設定どおりの側。
+    DirectX::SimpleMath::Vector3 GetFollowPosition(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw, float side) const;
     DirectX::SimpleMath::Vector3 m_OrbitDirection2D{};
+    // 最後の UpdatePose で受け取った照準点。Fire が使う。
+    std::optional<DirectX::SimpleMath::Vector3> m_AimPosition;
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
     ModelAppearance m_Appearance;
     std::shared_ptr<const StaticModel> m_ProjectileModel;
     std::shared_ptr<const Shader> m_ProjectileShader;
-    std::optional<DirectX::SimpleMath::Vector3> m_AimPosition;
     float m_SecondsUntilNextShot = 0.0f;
-    // 付く側の連続値。+1 は設定どおり、-1 は反対側。
+    // 付きたい側（±1）、切り替え後の待ち時間、実際の位置に使う連続値。
+    float m_Side = 1.0f;
+    float m_SideSwitchCooldown = 0.0f;
     float m_SideBlend = 1.0f;
+    float m_HoverSeconds = 0.0f;
+    float m_HoverWeight = 1.0f;
+    bool m_IsHoverEnabled = true;
     LucianDroneSettings m_Settings{};
     Transform m_Transform;
     bool m_IsTransformInitialized = false;
     bool m_IsContinuousFireEnabled = false;
     bool m_IsInHand = false;
+    // 前のフレームで UpdateGrab を使ったか。手に届く前に離された場合も含む。
+    bool m_IsGrabbing = false;
 };

@@ -877,6 +877,13 @@ void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
         ImGui::TextWrapped("%s", s_BodyMessage.c_str());
     }
     bool isEdited = false;
+    ImGui::SeparatorText("Drone");
+    bool isDroneHover = character.IsDroneHoverEnabled();
+    if (ImGui::Checkbox("Hover", &isDroneHover))
+    {
+        character.SetDroneHoverEnabled(isDroneHover);
+    }
+    ImGui::SetItemTooltip("Test switch for the idle up-and-down float. Not saved; amount is drone.hoverAmplitude in lucian.json.");
     ImGui::SeparatorText("Ear spring");
     ImGui::PushID("Ear");
     isEdited |= DrawSpring(ear);

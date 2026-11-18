@@ -101,6 +101,16 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "DroneLatch": {
+            "files": [
+                "assets/sound/se/kacha.wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "DroneHit": {
             "files": [
                 "assets/sound/se/robot_get_hit_01.wav"

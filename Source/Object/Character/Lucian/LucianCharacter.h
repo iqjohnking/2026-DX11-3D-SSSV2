@@ -97,6 +97,8 @@ public:
     LucianRenderingSettings GetRenderingSettings() const;
     const CameraInteractionSettings& GetDroneProjectileCameraInteraction() const { return m_Drone.GetProjectileCameraInteraction(); }
     void SetDroneProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_Drone.SetProjectileCameraInteraction(settings); }
+    bool IsDroneHoverEnabled() const { return m_Drone.IsHoverEnabled(); }
+    void SetDroneHoverEnabled(bool isEnabled) { m_Drone.SetHoverEnabled(isEnabled); }
     // スカートと耳の揺れ。調整値だけを差し替え、布と骨の構成は作り直さない。
     const LucianSkirtSettings& GetSkirtSettings() const { return m_SkirtSettings; }
     void SetSkirtSettings(const LucianSkirtSettings& settings)
@@ -276,11 +278,10 @@ private:
     LucianDrone m_Drone;
     // 0 は主役の正面、1 は画面中央を狙う。3D の非ロック時だけ動く。
     float m_DroneAimBlend = 0.0f;
-    // 子機が付く側。+1 は設定どおり、-1 は左右反転。切り替え直後は m_DroneSideCooldown の間そのまま。
-    float m_DroneSide = 1.0f;
-    float m_DroneSideCooldown = 0.0f;
     // 上を向くときにカメラの支点を子機へ寄せる量（0 から 1、ゆっくり追う）と、その結果のずらし。
     float m_DroneCameraBlend = 0.0f;
+    // 2D で最後に死区を越えた右スティック入力。離しても照準方向を保つ。
+    DirectX::SimpleMath::Vector3 m_DroneAimInput2D = DirectX::SimpleMath::Vector3::Zero;
     DirectX::SimpleMath::Vector3 m_CameraPivotOffset = DirectX::SimpleMath::Vector3::Zero;
     LucianSword m_Sword;
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。
