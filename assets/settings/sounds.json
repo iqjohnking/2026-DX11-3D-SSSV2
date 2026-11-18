@@ -3,7 +3,7 @@
     "sounds": {
         "JustEvade": {
             "files": [
-                "assets/sound/just_evade.wav"
+                "assets/sound/se/just_evade.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -13,7 +13,7 @@
         },
         "JustEvadeAttack": {
             "files": [
-                "assets/sound/sword_just_evade_atk.wav"
+                "assets/sound/se/sword_just_evade_atk.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -23,7 +23,7 @@
         },
         "TitleShowcaseBgm": {
             "files": [
-                "assets/sound/maou_bgm_acoustic31.wav"
+                "assets/sound/bgm/maou_bgm_acoustic31.wav"
             ],
             "category": "BGM",
             "loop": true,
@@ -33,7 +33,7 @@
         },
         "Bgm": {
             "files": [
-                "assets/sound/y2mate-BGMPianoHouseLoop59_1.wav"
+                "assets/sound/bgm/y2mate-BGMPianoHouseLoop59_1.wav"
             ],
             "category": "BGM",
             "loop": true,
@@ -43,7 +43,7 @@
         },
         "AttackA": {
             "files": [
-                "assets/sound/sword_01.wav"
+                "assets/sound/se/sword_01.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -53,7 +53,7 @@
         },
         "AttackB": {
             "files": [
-                "assets/sound/sword_02.wav"
+                "assets/sound/se/sword_02.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -63,7 +63,7 @@
         },
         "AttackC": {
             "files": [
-                "assets/sound/sword_03.wav"
+                "assets/sound/se/sword_03.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -73,7 +73,7 @@
         },
         "Jump": {
             "files": [
-                "assets/sound/jump-kai.wav"
+                "assets/sound/se/jump-kai.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -83,7 +83,7 @@
         },
         "Land": {
             "files": [
-                "assets/sound/landing.wav"
+                "assets/sound/se/landing.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -93,7 +93,7 @@
         },
         "DroneFire": {
             "files": [
-                "assets/sound/drone_fire.wav"
+                "assets/sound/se/drone_fire.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -103,7 +103,7 @@
         },
         "DroneHit": {
             "files": [
-                "assets/sound/robot_get_hit_01.wav"
+                "assets/sound/se/robot_get_hit_01.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -112,7 +112,7 @@
             "maxSpeed": 1
         },
         "RobotMoveForward": {
-            "files": ["assets/sound/robot_move_01.wav"],
+            "files": ["assets/sound/se/robot_move_01.wav"],
             "category": "SE",
             "loop": false,
             "volume": 1,
@@ -120,7 +120,7 @@
             "maxSpeed": 1
         },
         "RobotMoveBackward": {
-            "files": ["assets/sound/robot_move_04.wav"],
+            "files": ["assets/sound/se/robot_move_04.wav"],
             "category": "SE",
             "loop": false,
             "volume": 1,
@@ -129,7 +129,7 @@
         },
         "RobotElectricCharge": {
             "files": [
-                "assets/sound/charge.wav"
+                "assets/sound/se/charge.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -139,7 +139,7 @@
         },
         "RobotElectricDischarge": {
             "files": [
-                "assets/sound/Electric_Shock06-1(Short).wav"
+                "assets/sound/se/Electric_Shock06-1(Short).wav"
             ],
             "category": "SE",
             "loop": false,
@@ -148,7 +148,7 @@
             "maxSpeed": 1
         },
         "LucianDeath": {
-            "files": ["assets/sound/boost_junp_2_for_death.wav"],
+            "files": ["assets/sound/se/boost_junp_2_for_death.wav"],
             "category": "SE",
             "loop": false,
             "volume": 3.0,
@@ -157,7 +157,7 @@
         },
         "RobotExplosion": {
             "files": [
-                "assets/sound/robot_get_hit_heavy_03.wav"
+                "assets/sound/se/robot_get_hit_heavy_03.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -167,7 +167,7 @@
         },
         "robot_get_hit_01": {
             "files": [
-                "assets/sound/robot_get_hit_01.wav"
+                "assets/sound/se/robot_get_hit_01.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -177,8 +177,8 @@
         },
         "FootstepRight": {
             "files": [
-                "assets/sound/run_R_01.wav",
-                "assets/sound/run_R_02.wav"
+                "assets/sound/se/run_R_01.wav",
+                "assets/sound/se/run_R_02.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -188,8 +188,8 @@
         },
         "FootstepLeft": {
             "files": [
-                "assets/sound/run_L_01.wav",
-                "assets/sound/run_L_02.wav"
+                "assets/sound/se/run_L_01.wav",
+                "assets/sound/se/run_L_02.wav"
             ],
             "category": "SE",
             "loop": false,
@@ -199,7 +199,7 @@
         },
         "Victory": {
             "files": [
-                "assets/sound/victory.wav"
+                "assets/sound/se/victory.wav"
             ],
             "category": "SE",
             "loop": false,
