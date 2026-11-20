@@ -4,6 +4,8 @@
 #include <cmath>
 #include <utility>
 
+#include "Graphics/Material/ColorSpace.h"
+
 #include "Object/ObjectManager.h"
 
 using namespace DirectX::SimpleMath;
@@ -44,7 +46,7 @@ void GroundAttackWarning::Show(const Vector3& center, float radius, float progre
     const float diameter = radius * 2.0f;
     // 半径は変えず、蓄電が進むほど輪を濃くする。
     const float opacity = tint.w * std::sqrt(std::clamp(progress, 0.0f, 1.0f));
-    if (!SetSize({diameter, diameter}) || !SetColor({tint.x, tint.y, tint.z, opacity}))
+    if (!SetSize({diameter, diameter}) || !SetColor(ColorSpace::SrgbToLinear({tint.x, tint.y, tint.z, opacity})))
     {
         Hide();
         return;

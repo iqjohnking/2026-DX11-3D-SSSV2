@@ -13,6 +13,7 @@
 
 #include "File/JsonData.h"
 
+#include "Graphics/Material/ColorSpace.h"
 #include "Graphics/Material/Texture.h"
 
 #include "Object/Character/CharacterBase.h"
@@ -103,7 +104,7 @@ bool PlayerGroundIndicator::Initialize(const std::shared_ptr<const Texture>& tex
         return false;
     }
     SetSize({m_Settings.Diameter, m_Settings.Diameter});
-    SetColor(m_Settings.Color);
+    SetColor(ColorSpace::SrgbToLinear(m_Settings.Color));
     SetVisible(false);
     m_IsShown = false;
     m_Opacity = 0.0f;
@@ -214,7 +215,7 @@ void PlayerGroundIndicator::Draw()
             position.z,
             1.0f);
         SetSize({m_Settings.Diameter, m_Settings.Diameter});
-        SetColor({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * m_Opacity});
+        SetColor(ColorSpace::SrgbToLinear({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * m_Opacity}));
         SetVisible(true);
         DrawQuad(Matrix::CreateRotationZ(m_Angle) * surface);
     }
@@ -226,12 +227,12 @@ void PlayerGroundIndicator::Draw()
         const float opacity = (circle.AgeSeconds < m_Settings.JumpAppearSeconds) ? circle.AgeSeconds / m_Settings.JumpAppearSeconds :
             (m_Settings.JumpLifetimeSeconds - circle.AgeSeconds) / (m_Settings.JumpLifetimeSeconds - m_Settings.JumpAppearSeconds);
         SetSize({diameter, diameter});
-        SetColor({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * opacity});
+        SetColor(ColorSpace::SrgbToLinear({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * opacity}));
         SetVisible(true);
         // 出現時のワールド座標と高さを保存し、地面にも人物にも追従させない。
         DrawQuad(Matrix::CreateRotationX(DirectX::XM_PIDIV2) * Matrix::CreateTranslation(circle.Position));
     }
     SetSize({m_Settings.Diameter, m_Settings.Diameter});
-    SetColor(m_Settings.Color);
+    SetColor(ColorSpace::SrgbToLinear(m_Settings.Color));
     SetVisible((m_IsSurfacePresent && m_Opacity > 0.0f) || !m_JumpCircles.empty());
 }
