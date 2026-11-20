@@ -37,20 +37,21 @@ public:
     virtual void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
     { (void)events; (void)responses; }
     // 既存オブジェクト用。採用された通常の Enter / Stay の既定処理から呼び出す。
-    virtual void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)
-    { (void)other; (void)ownCollider; (void)otherCollider; }
+    // ownCollider は写しのため、自身のどの Collider かは ownColliderId で見分ける。
+    virtual void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)
+    { (void)other; (void)ownColliderId; (void)ownCollider; (void)otherCollider; }
     virtual void OnCollisionEnter(const CollisionEvent& event)
     {
         if (event.Other)
         {
-            OnCollision(*event.Other, event.OwnCollider, event.OtherCollider);
+            OnCollision(*event.Other, event.OwnColliderId, event.OwnCollider, event.OtherCollider);
         }
     }
     virtual void OnCollisionStay(const CollisionEvent& event)
     {
         if (event.Other)
         {
-            OnCollision(*event.Other, event.OwnCollider, event.OtherCollider);
+            OnCollision(*event.Other, event.OwnColliderId, event.OwnCollider, event.OtherCollider);
         }
     }
     virtual void OnCollisionExit(const CollisionEvent& event) { (void)event; }

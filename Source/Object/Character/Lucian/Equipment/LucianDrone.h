@@ -7,6 +7,7 @@
 #include "Camera/CameraInteractionSettings.h"
 #include "Collision/AttackSettings.h"
 #include <string>
+#include "Object/Character/CharacterFaction.h"
 #include "Graphics/Material/ModelAppearance.h"
 #include "Object/Transform.h"
 
@@ -109,11 +110,12 @@ public:
     float GetAimPitchThresholdDegrees() const { return m_Settings.Shooting.AimPitchThresholdDegrees; }
     float GetAimTransitionSeconds() const { return m_Settings.Shooting.AimTransitionSeconds; }
     // 発射した弾を集合へ渡す。撃つ瞬間に機体を照準へ向け、砲口から照準点へ撃つ。
-    void Fire(ObjectManager& objects);
+    // faction は持ち主の所属。弾はその敵対相手にだけ当たる。
+    void Fire(ObjectManager& objects, CharacterFaction faction);
     // 通常射撃の切替と間隔を子機自身が管理する。Program は未実装。
     bool TryToggleContinuousFire();
     bool TryFireProgram(ObjectManager& objects);
-    void UpdateShooting(ObjectManager& objects, float deltaTime);
+    void UpdateShooting(ObjectManager& objects, CharacterFaction faction, float deltaTime);
     void StopFiring() { m_IsContinuousFireEnabled = false; }
     bool IsContinuousFireEnabled() const { return m_IsContinuousFireEnabled; }
 

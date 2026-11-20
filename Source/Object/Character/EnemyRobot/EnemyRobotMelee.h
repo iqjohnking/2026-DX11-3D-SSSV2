@@ -23,7 +23,7 @@ public:
     void SetActive(bool isActive) override;
     void Update(float deltaTime) override;
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
-    void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) override;
+    void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider) override;
 
 protected:
     EnemyRobotMeleeActionController& GetActionController() override { return m_ActionController; }

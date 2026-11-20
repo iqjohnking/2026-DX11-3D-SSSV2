@@ -157,7 +157,7 @@ void BulletManager::Update(float deltaTime)
         sweep.CanHit = [faction = bullet.Faction, ignored = bullet.JustEvadedTargets](const ObjectBase& object, const Collider& shape)
         {
             const CharacterBase* target = dynamic_cast<const CharacterBase*>(&object);
-            if (!target || !target->IsAlive() || target->GetFaction() == CharacterBase::Faction::Neutral || target->GetFaction() == faction) return false;
+            if (!target || !target->IsAlive() || !IsHostile(faction, target->GetFaction())) return false;
 
             return shape.kind == ColliderKind::Hurt || (shape.kind == ColliderKind::Sensor &&
                 std::find(ignored.begin(), ignored.end(), object.GetId()) == ignored.end());

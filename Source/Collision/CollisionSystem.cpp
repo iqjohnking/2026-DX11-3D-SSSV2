@@ -16,26 +16,6 @@
 
 namespace
 {
-    bool IntersectStageSegment(const Segment& segment, const Collider& collider, float& hitT)
-    {
-        switch (collider.type)
-        {
-        case ColliderType::Quad: return CollisionSegmentQuad(segment, collider.quad.Corners.data(), &hitT);
-        case ColliderType::OBB: return CollisionSegmentOBB(segment, collider.obb, &hitT);
-        case ColliderType::AABB: return CollisionSegmentAABB(segment, collider.aabb, &hitT);
-        case ColliderType::Cylinder: return CollisionSegmentCylinder(segment, collider.cylinder, &hitT);
-        case ColliderType::Ramp: return CollisionSegmentRamp(segment, collider.ramp, &hitT);
-        default: return false;
-        }
-    }
-
-    bool IntersectCameraSegment(const Segment& segment, const Collider& collider, float& hitT)
-    {
-        if (collider.type == ColliderType::Sphere) return CollisionSegmentSphere(segment, collider.sphere, &hitT);
-        if (collider.type == ColliderType::Capsule) return CollisionSegmentCapsule(segment, collider.capsule, &hitT);
-        return IntersectStageSegment(segment, collider, hitT);
-    }
-
     bool IsCameraCollider(const Collider& collider)
     {
         if (!collider.IsEnabled || collider.IsTrigger()) return false;
@@ -775,7 +755,7 @@ bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
     for (const Collider& collider : m_StageColliders)
     {
         float hitT = 1.0f;
-        if (IntersectStageSegment(segment, collider, hitT) && hitT < outHitT)
+        if (IntersectSegment(segment, collider, hitT) && hitT < outHitT)
         {
             outHitT = hitT;
             isFound = true;
@@ -807,7 +787,7 @@ bool CollisionSystem::RaycastCameraBlock(const Segment& segment, float& outHitT,
                 continue;
             }
             float hitT = 1.0f;
-            if (!IntersectCameraSegment(segment, collider, hitT))
+            if (!IntersectSegment(segment, collider, hitT))
             {
                 continue;
             }
@@ -838,7 +818,7 @@ bool CollisionSystem::IsCameraOccluding(const ObjectBase& object, std::span<cons
         for (const Segment& segment : segments)
         {
             float hitT = 1.0f;
-            if (IntersectCameraSegment(segment, collider, hitT)) return true;
+            if (IntersectSegment(segment, collider, hitT)) return true;
         }
     }
     return false;

@@ -13,12 +13,8 @@ class CharacterBase : public ObjectBase
 public:
     using Faction = CharacterFaction;
     Faction GetFaction() const { return m_Faction; }
-    // 中立は敵対しない。操作方法や派生型ではなく、所属で敵味方を判定する。
-    bool IsEnemyOf(const CharacterBase& other) const
-    {
-        return m_Faction != Faction::Neutral && other.m_Faction != Faction::Neutral &&
-            m_Faction != other.m_Faction;
-    }
+    // 操作方法や派生型ではなく、所属で敵味方を判定する。規則は IsHostile。
+    bool IsEnemyOf(const CharacterBase& other) const { return IsHostile(m_Faction, other.m_Faction); }
     int GetHealth() const { return m_Health; }
     int GetMaxHealth() const { return m_MaxHealth; }
     bool IsAlive() const { return IsActive() && m_Health > 0; }

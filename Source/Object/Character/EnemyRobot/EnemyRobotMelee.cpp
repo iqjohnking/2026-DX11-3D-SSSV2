@@ -284,8 +284,9 @@ void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, 
     }
 }
 
-void EnemyRobotMelee::OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)
+void EnemyRobotMelee::OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)
 {
+    (void)ownColliderId;
     if (!IsAlive() || m_HasElectricDischargeHit || ownCollider.kind != ColliderKind::Attack || otherCollider.kind != ColliderKind::Hurt) return;
 
     const Collider* attack = FindCollider(m_ElectricAttackColliderId);

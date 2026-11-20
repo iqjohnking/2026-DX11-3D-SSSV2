@@ -78,5 +78,8 @@ bool IsColliding(const Collider& a, const Collider& b);
 // 未対応の組み合わせと、実際の非衝突を区別する。
 bool IsCollisionSupported(ColliderType first, ColliderType second);
 
+// 線段が形状に最初に触れる位置を、線段上の割合 hitT で返す。形状の種類を呼び出し側に意識させない。
+bool IntersectSegment(const Segment& segment, const Collider& collider, float& hitT);
+
 // 近接は持ち主の前方、遠隔は攻撃中心から受け側中心への水平向き。
 HitInfo MakeHitInfo(const Collider& attack, const Collider& hurt, const Vector3& ownerForward);

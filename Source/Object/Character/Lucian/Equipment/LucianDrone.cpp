@@ -232,7 +232,7 @@ Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
     return characterPosition + Vector3::Up * m_Settings.OrbitHeight2D;
 }
 
-void LucianDrone::Fire(ObjectManager& objects)
+void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
 {
     if (!m_IsTransformInitialized || !m_ProjectileModel || !m_ProjectileShader) return;
 
@@ -260,7 +260,7 @@ void LucianDrone::Fire(ObjectManager& objects)
 
     direction.Normalize();
     std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
-        shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction);
+        shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction, faction);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
@@ -284,7 +284,7 @@ bool LucianDrone::TryFireProgram(ObjectManager& objects)
     return false;
 }
 
-void LucianDrone::UpdateShooting(ObjectManager& objects, float deltaTime)
+void LucianDrone::UpdateShooting(ObjectManager& objects, CharacterFaction faction, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
 
@@ -299,7 +299,7 @@ void LucianDrone::UpdateShooting(ObjectManager& objects, float deltaTime)
     }
     if (m_SecondsUntilNextShot > 0.0f) return;
 
-    Fire(objects);
+    Fire(objects, faction);
     // 通常の端数は保持し、長い停止後も一度に大量の弾を補充しない。
     m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot + m_Settings.Shooting.IntervalSeconds);
 }

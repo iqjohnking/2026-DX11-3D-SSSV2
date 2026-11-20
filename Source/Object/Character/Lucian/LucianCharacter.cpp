@@ -53,26 +53,25 @@ namespace
     // 左スティックの倒し量がこの値より小さいと Walk、以上は Jog。速度は連続変化させない二段階。キーボードは常に 1。
     constexpr float kStickWalkMaxTilt = 0.35f;
 
-    // 照準線に最初に当たる敵の Hurt 円柱までの割合を返す。
-    float FindDroneAimEnemyHitT(const ObjectManager& objects, const Segment& segment)
+    // 照準線に最初に当たる、self の敵の Hurt までの割合を返す。
+    float FindDroneAimEnemyHitT(const CharacterBase& self, const ObjectManager& objects, const Segment& segment)
     {
         float nearestT = 1.0f;
         for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
         {
             const CharacterBase* enemy = dynamic_cast<const CharacterBase*>(object.get());
-            if (!enemy || !enemy->IsAlive() ||
-                enemy->GetFaction() != CharacterBase::Faction::Enemy)
+            if (!enemy || !enemy->IsAlive() || !self.IsEnemyOf(*enemy))
             {
                 continue;
             }
             for (const Collider& collider : enemy->GetColliders())
             {
-                if (!collider.IsEnabled || collider.kind != ColliderKind::Hurt || collider.type != ColliderType::Cylinder)
+                if (!collider.IsEnabled || collider.kind != ColliderKind::Hurt)
                 {
                     continue;
                 }
                 float hitT = 1.0f;
-                if (CollisionSegmentCylinder(segment, collider.cylinder, &hitT))
+                if (IntersectSegment(segment, collider, hitT))
                 {
                     nearestT = std::min(nearestT, hitT);
                 }
@@ -434,7 +433,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 6. 子機の射撃（このフレームの子機の位置と照準を使う） =====
     if (!m_IsActionPresentationActive && IsInputEnabled() && !m_AnimationController.IsPreviewing())
     {
-        m_Drone.UpdateShooting(m_Objects, gameDeltaTime);
+        m_Drone.UpdateShooting(m_Objects, GetFaction(), gameDeltaTime);
     }
 }
 
@@ -1035,7 +1034,7 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
     m_ActionController.NotifyJustEvade();
 }
 
-void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider)
+void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)
 {
     if (!IsAlive() || ownCollider.kind != ColliderKind::Attack || otherCollider.kind != ColliderKind::Hurt)
     {
@@ -1047,8 +1046,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, const Collider& ownCollider
     if (!character || !character->IsAlive() || !IsEnemyOf(*character)) return;
 
     const Vector3 targetCenter = otherCollider.GetCenter();
-    // 通知の Collider は写しで Id が変わるため、形で見分ける（剣はカプセル、反撃の範囲は円柱）。
-    const bool isJustEvadeArea = ownCollider.type == ColliderType::Cylinder;
+    const bool isJustEvadeArea = ownColliderId == m_JustEvadeAttackColliderId;
     // 反撃の Launch：捕まえた敵を主役と同じ高さへ浮かせるだけで、攻撃は与えない。
     if (isJustEvadeArea && m_JustEvadeAreaMode == JustEvadeAreaMode::Launch)
     {
@@ -1233,7 +1231,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         {
             float stageT = 1.0f;
             m_Collision.RaycastStage(ray, stageT);
-            const float enemyT = FindDroneAimEnemyHitT(m_Objects, ray);
+            const float enemyT = FindDroneAimEnemyHitT(*this, m_Objects, ray);
             return Vector3::Lerp(ray.StartPoint, ray.EndPoint, std::min(stageT, enemyT));
         };
         const Vector3 hitPosition = findHit(*aimRay);

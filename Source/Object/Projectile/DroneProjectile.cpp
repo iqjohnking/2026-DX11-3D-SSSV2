@@ -18,9 +18,10 @@
 using namespace DirectX::SimpleMath;
 
 DroneProjectile::DroneProjectile(std::shared_ptr<const StaticModel> model, std::shared_ptr<const Shader> shader,
-    float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction)
+    float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction,
+    CharacterFaction faction)
     : m_Model(std::move(model)), m_Shader(std::move(shader)), m_Radius(radius), m_Attack(attack),
-      m_CameraInteraction(cameraInteraction)
+      m_Faction(faction), m_CameraInteraction(cameraInteraction)
 {
     Collider collider;
     collider.type = ColliderType::Sphere;
@@ -72,10 +73,10 @@ void DroneProjectile::Update(float deltaTime)
     sweep.IsHitStage = isHitStage;
     sweep.StageT = stageT;
     sweep.Attack = m_Attack;
-    sweep.CanHit = [](const ObjectBase& object, const Collider& shape)
+    sweep.CanHit = [faction = m_Faction](const ObjectBase& object, const Collider& shape)
     {
         const CharacterBase* target = dynamic_cast<const CharacterBase*>(&object);
-        return target && target->IsAlive() && target->GetFaction() == CharacterBase::Faction::Enemy && shape.kind == ColliderKind::Hurt;
+        return target && target->IsAlive() && IsHostile(faction, target->GetFaction()) && shape.kind == ColliderKind::Hurt;
     };
     sweep.OnHit = [this, velocity = GetVelocity()](const CollisionEvent& event)
     {

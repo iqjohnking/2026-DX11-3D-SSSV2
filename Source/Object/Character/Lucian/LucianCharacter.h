@@ -152,7 +152,7 @@ public:
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnTriggerEnter(const CollisionEvent& event) override;
     void OnTriggerStay(const CollisionEvent& event) override { OnTriggerEnter(event); }
-    void OnCollision(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) override;
+    void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider) override;
 
 protected:
     void OnBodyPushed() override;

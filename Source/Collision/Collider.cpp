@@ -152,6 +152,22 @@ bool IsCollisionSupported(ColliderType first, ColliderType second)
     }
 }
 
+bool IntersectSegment(const Segment& segment, const Collider& collider, float& hitT)
+{
+    switch (collider.type)
+    {
+    case ColliderType::Plane: return CollisionSegmentPlane(segment, collider.plane, nullptr, &hitT);
+    case ColliderType::Sphere: return CollisionSegmentSphere(segment, collider.sphere, &hitT);
+    case ColliderType::Capsule: return CollisionSegmentCapsule(segment, collider.capsule, &hitT);
+    case ColliderType::Cylinder: return CollisionSegmentCylinder(segment, collider.cylinder, &hitT);
+    case ColliderType::AABB: return CollisionSegmentAABB(segment, collider.aabb, &hitT);
+    case ColliderType::OBB: return CollisionSegmentOBB(segment, collider.obb, &hitT);
+    case ColliderType::Ramp: return CollisionSegmentRamp(segment, collider.ramp, &hitT);
+    case ColliderType::Quad: return CollisionSegmentQuad(segment, collider.quad.Corners.data(), &hitT);
+    default: return false;
+    }
+}
+
 Vector3 Collider::GetCenter() const
 {
     switch (type)
