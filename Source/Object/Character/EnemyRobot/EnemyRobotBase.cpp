@@ -1,5 +1,7 @@
 ﻿#include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 
+#include "Graphics/Model/ModelRenderer.h"
+
 #include <algorithm>
 #include <cmath>
 #include <memory>
@@ -214,27 +216,18 @@ void EnemyRobotBase::Draw()
 {
     if (!m_Model || !m_Shader) return;
 
-    m_Shader->SetGpu();
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    renderer->BindToonForDraw();
-    renderer->BindObjectAlphaDither(m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
-    m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
-    m_Model->Draw(GetModelWorld(), m_Appearance);
+    ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
+        m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
+    ModelRenderer::Draw(*m_Model, *m_Shader, GetModelWorld(), m_Appearance, settings,
+        m_SkinningPalette, m_Animation.GetBoneMatrices());
 }
 
 void EnemyRobotBase::DrawShadow()
 {
     if (!m_Model || !m_Shader) return;
 
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        renderer->SetCullMode(D3D11_CULL_FRONT);
-    }
-    m_Shader->SetVertexGpu();
-    m_SkinningPalette.Bind(m_Animation.GetBoneMatrices());
-    m_Model->DrawGeometry(GetModelWorld());
+    ModelRenderer::DrawShadow(*m_Model, *m_Shader, GetModelWorld(),
+        m_SkinningPalette, m_Animation.GetBoneMatrices());
 }
 
 // ===== 被弾と死亡の通知 =====

@@ -42,6 +42,7 @@
 關卡是一個 JSON 檔，列出所有物件（地形、建築、玩家、敵人、Goal）的位置與參數，以及 Area、鏡頭 Profile、光照 Profile。載入時先完整驗證，再依固定順序建立物件。
 
 - **使用技巧**：資料驅動關卡；Loader（驗證並轉成定義）與 Applier（依定義建立物件）分開；建立順序為地形 → 玩家 → 依賴玩家的敵人與 Goal。
+- **初始化分工**：Applier 先套用出生 Transform／相機互動，再呼叫物件初始化，最後套用外觀與啟用狀態並登錄世界。物件自身透過資源層取得模型、shader、貼圖並組裝元件；場景初始化失敗由 `SceneManager` 清除半成品。一般物件的 `Initialize()` 不是通用重設 API。
 - **設定**：`assets/stage/*.json`。
 - **實作**：[SceneDefinitionLoader.cpp](../../../Source/Scene/Definition/SceneDefinitionLoader.cpp)、[SceneDefinitionApplier.cpp](../../../Source/Scene/Definition/SceneDefinitionApplier.cpp)
 

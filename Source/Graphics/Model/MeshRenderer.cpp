@@ -135,11 +135,10 @@ void MeshRenderer::Draw() const
 
 void MeshRenderer::DrawGeometry() const
 {
-    ID3D11DeviceContext* context = nullptr;
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        context = renderer->GetContext();
-    }
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!renderer) return;
+
+    ID3D11DeviceContext* context = renderer->GetContext();
     if (!context || !IsValid())
     {
         return;
@@ -149,5 +148,5 @@ void MeshRenderer::DrawGeometry() const
     const UINT stride = m_VertexStride, offset = 0;
     context->IASetVertexBuffers(0, 1, &vertices, &stride, &offset);
     context->IASetIndexBuffer(m_IndexBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
-    context->DrawIndexed(m_IndexCount, 0, 0);
+    renderer->DrawIndexed(m_IndexCount);
 }

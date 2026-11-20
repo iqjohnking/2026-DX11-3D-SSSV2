@@ -6,16 +6,13 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include <d3d11.h>
-#include <wrl/client.h>
 #include <SimpleMath.h>
 
 #include "Collision/AttackSettings.h"
-#include "Graphics/Model/Vertex3D.h"
+#include "Graphics/Effects/TrailRenderer.h"
 #include "Object/Character/Lucian/Data/LucianSwordTrailSettings.h"
 #include "Object/ObjectBase.h"
 
-class Shader;
 class Texture;
 
 // 剣の攻撃判定の窓が開いている間の刀根と切っ先の軌跡を、三角帯として描く。
@@ -61,9 +58,7 @@ private:
 
     LucianSwordTrailStyleSet m_Styles{};
     std::array<std::shared_ptr<const Texture>, LucianSwordTrailStyleSet::kStyleCount> m_Textures;
-    std::shared_ptr<const Shader> m_Shader;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;
-    std::size_t m_VertexCapacity = 0;
+    TrailRenderer m_Renderer;
     std::vector<Segment> m_Segments;
     std::vector<Vertex3D> m_ScratchVertices;
 };

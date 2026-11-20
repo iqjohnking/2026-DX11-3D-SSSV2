@@ -15,6 +15,7 @@
 
 #include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 #include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
+#include "Object/Character/DoubleJumpCircles.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/ObjectManager.h"
@@ -326,7 +327,11 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
     std::shared_ptr<PlayerGroundIndicator> indicator = std::make_shared<PlayerGroundIndicator>(GetPlayer(), game.GetCollisionSystem());
     if (!indicator->Initialize(groundIndicatorTexture, error)) return false;
 
+    std::shared_ptr<DoubleJumpCircles> jumpCircles = std::make_shared<DoubleJumpCircles>(GetPlayer());
+    if (!jumpCircles->Initialize(groundIndicatorTexture, error)) return false;
+
     game.GetObjectManager().Add(indicator);
+    game.GetObjectManager().Add(jumpCircles);
     game.GetObjectManager().ApplyPendingObjects();
     error.clear();
     return true;

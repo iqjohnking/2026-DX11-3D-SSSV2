@@ -8,6 +8,7 @@
 #include "Graphics/Material/ColorSpace.h"
 #include "Graphics/Device/Renderer.h"
 #include "Input/InputActions.h"
+#include "Object/Character/DoubleJumpCircles.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
@@ -46,7 +47,8 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
     player->SetFaceSDFEnabled(false);
     for (const std::shared_ptr<ObjectBase>& object : game.GetObjectManager().GetObjects())
     {
-        if (dynamic_cast<LucianSwordTrail*>(object.get()) || dynamic_cast<PlayerGroundIndicator*>(object.get()))
+        if (dynamic_cast<LucianSwordTrail*>(object.get()) || dynamic_cast<PlayerGroundIndicator*>(object.get()) ||
+            dynamic_cast<DoubleJumpCircles*>(object.get()))
         {
             object->SetActive(false);
         }

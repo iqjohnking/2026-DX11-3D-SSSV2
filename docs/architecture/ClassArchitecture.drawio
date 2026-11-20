@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<mxfile host="app.diagrams.net" agent="Codex" pages="24">
+<mxfile host="app.diagrams.net" agent="Codex" pages="25">
   <diagram id="camera-architecture" name="Camera Architecture">
     <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1400" pageHeight="1100"><root><mxCell id="0"/><mxCell id="1"/>
       <mxCell id="e1" value="shared_ptr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=0;endArrow=none;strokeColor=#607287;fontFamily=Microsoft JhengHei;fontSize=12;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="game" target="manager"><mxGeometry relative="1" as="geometry"/></mxCell>
@@ -420,124 +420,125 @@
     </mxGraphModel>
   </diagram>
   <diagram name="05  角色與投射物：繼承階層" id="f5Umllivsv5MDCsYBrFS">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1540" pageHeight="1340" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=28;fontColor=#223247;whiteSpace=wrap;" value="05  角色與投射物：繼承階層" vertex="1">
-          <mxGeometry height="46" width="1420" x="60" y="28" as="geometry" />
-        </mxCell>
-        <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=18;fontColor=#223247;whiteSpace=wrap;" value="空心三角表示繼承；Movement 是組成。DroneProjectile 使用投射物的移動與壽命處理，並提交掃掠碰撞判定。" vertex="1">
-          <mxGeometry height="74" width="1420" x="60" y="82" as="geometry" />
-        </mxCell>
-        <mxCell id="ObjectBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;ObjectBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;+ Update() / Draw()&lt;br/&gt;+ OnCollision(...)&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/ObjectBase.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="560" y="190" as="geometry" />
-        </mxCell>
-        <mxCell id="CharacterBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;CharacterBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Health / Faction / Hit reaction&lt;br/&gt;+ TakeHit() / IsAlive()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/CharacterBase.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="470" as="geometry" />
-        </mxCell>
-        <mxCell id="ProjectileBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-weight:bold;font-size:16px&quot;&gt;ProjectileBase «abstract»&lt;/div&gt;&lt;div&gt;Update()：移動、地形命中與壽命&lt;br&gt;Draw() = 0&lt;br&gt;Source/Object/Projectile/ProjectileBase.h&lt;/div&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="1060" y="470" as="geometry" />
-        </mxCell>
-        <mxCell id="PlayableCharacterBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;PlayableCharacterBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Input enabled&lt;br/&gt;+ GetMoveDirection()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/PlayableCharacterBase.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="750" as="geometry" />
-        </mxCell>
-        <mxCell id="EnemyBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;EnemyBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Enemy 陣營的角色基底&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/EnemyBase.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="560" y="750" as="geometry" />
-        </mxCell>
-        <mxCell id="DroneProjectile" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-weight:bold;font-size:16px&quot;&gt;DroneProjectile&lt;/div&gt;&lt;div&gt;Fire() / Update() / Draw()&lt;br&gt;球形彈與掃掠命中判定&lt;br&gt;Source/Object/Projectile/DroneProjectile.h&lt;/div&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="1060" y="750" as="geometry" />
-        </mxCell>
-        <mxCell id="LucianCharacter" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;LucianCharacter&lt;/div&gt;&lt;hr/&gt;資源／動作／動畫／武器的協調者&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/Lucian/LucianCharacter.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="1030" as="geometry" />
-        </mxCell>
-        <mxCell id="EnemyRobot" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;EnemyRobot&lt;/div&gt;&lt;hr/&gt;追蹤／受擊／死亡呈現的協調者&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/EnemyRobot.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="560" y="1030" as="geometry" />
-        </mxCell>
-        <mxCell id="CharacterMovementComponent" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;CharacterMovementComponent&lt;/div&gt;&lt;hr/&gt;Velocity / Gravity / Grounded&lt;br/&gt;+ Update(Transform&amp;amp;, stage, ...)&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/CharacterMovementComponent.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="1060" y="1030" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-0" edge="1" parent="1" source="CharacterBase" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.3333333333;entryY=1;exitPerimeter=0;exitX=1;exitY=0.2;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="ObjectBase" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.1966292135" y="0">
-            <Array as="points">
-              <mxPoint x="700" y="506" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-1" edge="1" parent="1" source="ProjectileBase" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=1;entryY=0.6666666667;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="ObjectBase" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.74" y="0">
-            <Array as="points">
-              <mxPoint x="1000" y="530" />
-              <mxPoint x="1000" y="310" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-2" edge="1" parent="1" source="PlayableCharacterBase" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.4;entryY=1;exitPerimeter=0;exitX=0.3333333333;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="CharacterBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.403125" y="0">
-            <Array as="points">
-              <mxPoint x="200" y="670" />
-              <mxPoint x="228" y="670" />
-            </Array>
-            <mxPoint as="offset" x="0" y="15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-3" edge="1" parent="1" source="EnemyBase" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6;entryY=1;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="CharacterBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.3029411765" y="0">
-            <Array as="points">
-              <mxPoint x="500" y="810" />
-              <mxPoint x="500" y="670" />
-              <mxPoint x="312" y="670" />
-            </Array>
-            <mxPoint as="offset" x="0" y="15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-4" edge="1" parent="1" source="DroneProjectile" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6666666667;entryY=1;exitPerimeter=0;exitX=0.5;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="ProjectileBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.2294117647" y="0">
-            <Array as="points">
-              <mxPoint x="1270" y="670" />
-              <mxPoint x="1340" y="670" />
-            </Array>
-            <mxPoint as="offset" x="0" y="15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-5" edge="1" parent="1" source="LucianCharacter" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6666666667;entryY=1;exitPerimeter=0;exitX=0.5;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="PlayableCharacterBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.2294117647" y="0">
-            <Array as="points">
-              <mxPoint x="270" y="950" />
-              <mxPoint x="340" y="950" />
-            </Array>
-            <mxPoint as="offset" x="0" y="15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-6" edge="1" parent="1" source="EnemyRobot" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6666666667;entryY=1;exitPerimeter=0;exitX=0.5;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="EnemyBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.2294117647" y="0">
-            <Array as="points">
-              <mxPoint x="770" y="950" />
-              <mxPoint x="840" y="950" />
-            </Array>
-            <mxPoint as="offset" x="0" y="15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-7" edge="1" parent="1" source="CharacterBase" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.8;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="CharacterMovementComponent" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.3296500921" y="0">
-            <Array as="points">
-              <mxPoint x="1040" y="614" />
-              <mxPoint x="1040" y="1120" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;whiteSpace=wrap;" value="◆ 直接成員 / unique_ptr    ◇ shared_ptr 共持    ─▷ 繼承（空心三角）    → 借用 &amp; / *    ⇢ weak_ptr / 函式依賴（看標籤）" vertex="1">
-          <mxGeometry height="62" width="1420" x="60" y="1266" as="geometry" />
-        </mxCell>
-        <mxCell id="scope" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=14;fontColor=#223247;whiteSpace=wrap;" value="2026-10-19 工作區快照｜僅列主要成員與關係；型別部分省略 std::。+ public，# protected，− private。" vertex="1">
-          <mxGeometry height="30" width="1420" x="60" y="1302" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
+  <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1540" pageHeight="1340" math="0" shadow="0">
+    <root>
+      <mxCell id="0" />
+      <mxCell id="1" parent="0" />
+      <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=28;fontColor=#223247;whiteSpace=wrap;" value="05  角色與投射物：繼承階層" vertex="1">
+        <mxGeometry height="46" width="1420" x="60" y="28" as="geometry" />
+      </mxCell>
+      <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=18;fontColor=#223247;whiteSpace=wrap;" value="空心三角表示繼承；Movement 是組成。DroneProjectile 使用投射物的移動與壽命處理，並提交掃掠碰撞判定。" vertex="1">
+        <mxGeometry height="74" width="1420" x="60" y="82" as="geometry" />
+      </mxCell>
+      <mxCell id="ObjectBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;ObjectBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;+ Update() / Draw()&lt;br/&gt;+ OnCollision(...)&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/ObjectBase.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="560" y="190" as="geometry" />
+      </mxCell>
+      <mxCell id="CharacterBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;CharacterBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Health / Faction / Hit reaction&lt;br/&gt;+ TakeHit() / IsAlive()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/CharacterBase.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="470" as="geometry" />
+      </mxCell>
+      <mxCell id="ProjectileBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-weight:bold;font-size:16px&quot;&gt;ProjectileBase «abstract»&lt;/div&gt;&lt;div&gt;Update()：移動、地形命中與壽命&lt;br&gt;Draw() = 0&lt;br&gt;Source/Object/Projectile/ProjectileBase.h&lt;/div&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="1060" y="470" as="geometry" />
+      </mxCell>
+      <mxCell id="PlayableCharacterBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;PlayableCharacterBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Input enabled&lt;br/&gt;+ GetMoveDirection()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/PlayableCharacterBase.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="750" as="geometry" />
+      </mxCell>
+      <mxCell id="EnemyBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;EnemyBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Enemy 陣營的角色基底&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/EnemyBase.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="560" y="750" as="geometry" />
+      </mxCell>
+      <mxCell id="DroneProjectile" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-weight:bold;font-size:16px&quot;&gt;DroneProjectile&lt;/div&gt;&lt;div&gt;Fire() / Update() / Draw()&lt;br&gt;球形彈與掃掠命中判定&lt;br&gt;Source/Object/Projectile/DroneProjectile.h&lt;/div&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="1060" y="750" as="geometry" />
+      </mxCell>
+      <mxCell id="LucianCharacter" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;LucianCharacter&lt;/div&gt;&lt;hr/&gt;資源／動作／動畫／武器的協調者&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/Lucian/LucianCharacter.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="1030" as="geometry" />
+      </mxCell>
+      <mxCell id="EnemyRobot" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;b style=&quot;font-size:19px&quot;&gt;EnemyRobotBase «abstract»&lt;/b&gt;&lt;hr/&gt;近戰與遠距敵人的共同本體&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/EnemyRobotBase.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="560" y="1030" as="geometry" />
+      </mxCell>
+      <mxCell id="CharacterMovementComponent" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;CharacterMovementComponent&lt;/div&gt;&lt;hr/&gt;Velocity / Gravity / Grounded&lt;br/&gt;+ Update(Transform&amp;amp;, stage, ...)&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/CharacterMovementComponent.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="1060" y="1030" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-0" edge="1" parent="1" source="CharacterBase" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.3333333333;entryY=1;exitPerimeter=0;exitX=1;exitY=0.2;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="ObjectBase" value="">
+        <mxGeometry relative="1" as="geometry" x="-0.1966292135" y="0">
+          <Array as="points">
+            <mxPoint x="700" y="506" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-1" edge="1" parent="1" source="ProjectileBase" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=1;entryY=0.6666666667;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="ObjectBase" value="">
+        <mxGeometry relative="1" as="geometry" x="-0.74" y="0">
+          <Array as="points">
+            <mxPoint x="1000" y="530" />
+            <mxPoint x="1000" y="310" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-2" edge="1" parent="1" source="PlayableCharacterBase" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.4;entryY=1;exitPerimeter=0;exitX=0.3333333333;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="CharacterBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.403125" y="0">
+          <Array as="points">
+            <mxPoint x="200" y="670" />
+            <mxPoint x="228" y="670" />
+          </Array>
+          <mxPoint as="offset" x="0" y="15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-3" edge="1" parent="1" source="EnemyBase" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6;entryY=1;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="CharacterBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.3029411765" y="0">
+          <Array as="points">
+            <mxPoint x="500" y="810" />
+            <mxPoint x="500" y="670" />
+            <mxPoint x="312" y="670" />
+          </Array>
+          <mxPoint as="offset" x="0" y="15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-4" edge="1" parent="1" source="DroneProjectile" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6666666667;entryY=1;exitPerimeter=0;exitX=0.5;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="ProjectileBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.2294117647" y="0">
+          <Array as="points">
+            <mxPoint x="1270" y="670" />
+            <mxPoint x="1340" y="670" />
+          </Array>
+          <mxPoint as="offset" x="0" y="15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-5" edge="1" parent="1" source="LucianCharacter" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6666666667;entryY=1;exitPerimeter=0;exitX=0.5;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="PlayableCharacterBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.2294117647" y="0">
+          <Array as="points">
+            <mxPoint x="270" y="950" />
+            <mxPoint x="340" y="950" />
+          </Array>
+          <mxPoint as="offset" x="0" y="15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-6" edge="1" parent="1" source="EnemyRobot" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6666666667;entryY=1;exitPerimeter=0;exitX=0.5;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="EnemyBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.2294117647" y="0">
+          <Array as="points">
+            <mxPoint x="770" y="950" />
+            <mxPoint x="840" y="950" />
+          </Array>
+          <mxPoint as="offset" x="0" y="15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-7" edge="1" parent="1" source="CharacterBase" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.8;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="CharacterMovementComponent" value="">
+        <mxGeometry relative="1" as="geometry" x="-0.3296500921" y="0">
+          <Array as="points">
+            <mxPoint x="1040" y="614" />
+            <mxPoint x="1040" y="1120" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;whiteSpace=wrap;" value="◆ 直接成員 / unique_ptr    ◇ shared_ptr 共持    ─▷ 繼承（空心三角）    → 借用 &amp; / *    ⇢ weak_ptr / 函式依賴（看標籤）" vertex="1">
+        <mxGeometry height="62" width="1420" x="60" y="1266" as="geometry" />
+      </mxCell>
+      <mxCell id="scope" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=14;fontColor=#223247;whiteSpace=wrap;" value="2026-10-19 工作區快照｜僅列主要成員與關係；型別部分省略 std::。+ public，# protected，− private。" vertex="1">
+        <mxGeometry height="30" width="1420" x="60" y="1302" as="geometry" />
+      </mxCell>
+    </root>
+  </mxGraphModel>
+</diagram>
+
   <diagram name="06  Lucian：組成與控制器反向借用" id="Or1mgENGy4Xw0IuTWI7o">
     <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1300" pageHeight="1630" math="0" shadow="0">
       <root>
@@ -634,187 +635,162 @@
     </mxGraphModel>
   </diagram>
   <diagram name="07  動畫：播放狀態與共享骨架" id="OglPLnvaVgyOsVU62ogo">
-    <mxGraphModel dx="2313" dy="1406" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1300" pageHeight="1406" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=28;fontColor=#223247;whiteSpace=wrap;" value="07  動畫：播放狀態與共享骨架" vertex="1">
-          <mxGeometry height="46" width="1180" x="60" y="28" as="geometry" />
-        </mxCell>
-        <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=18;fontColor=#223247;whiteSpace=wrap;" value="Animator 借用 Skeleton；共享模型由角色持有。正式動作與先行顯示兩種播放保留於 Release；編輯用 Preview 狀態、入口與設定儲存只在 Debug 提供。" vertex="1">
-          <mxGeometry height="74" width="1180" x="60" y="82" as="geometry" />
-        </mxCell>
-        <mxCell id="LucianAnimationController" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;LucianAnimationController&lt;/div&gt;&lt;hr/&gt;- m_Animator : Animator&lt;br/&gt;- m_DisplayAnimator : optional&amp;lt;Animator&amp;gt;&lt;br/&gt;- m_Animations : const LucianAnimations*&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/Lucian/Animation/LucianAnimationController.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="648" as="geometry" />
-        </mxCell>
-        <mxCell id="Animator" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Animator&lt;/div&gt;&lt;hr/&gt;- m_Skeleton : const Skeleton*&lt;br/&gt;- m_Clip / m_SourceClip : shared_ptr&amp;lt;const ...&amp;gt;&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/Animator.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="FootIK" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;FootIK&lt;/div&gt;&lt;hr/&gt;- Settings / LeftLeg / RightLeg&lt;br/&gt;+ Initialize() / Apply()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/FootIK.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="424" as="geometry" />
-        </mxCell>
-        <mxCell id="LucianAnimationTransitions" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;LucianAnimationTransitions&lt;/div&gt;&lt;hr/&gt;m_Overrides：轉場參數值資料&lt;br/&gt;Load() / Find()：共用&lt;br/&gt;[Debug] Save()：工具儲存&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/Lucian/Animation/LucianAnimationTransitions.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="648" as="geometry" />
-        </mxCell>
-        <mxCell id="AnimationClip" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;AnimationClip&lt;/div&gt;&lt;hr/&gt;Name / Duration / TicksPerSecond&lt;br/&gt;Channels / Events：值資料&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/AnimationClip.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="872" as="geometry" />
-        </mxCell>
-        <mxCell id="LucianAnimations" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;LucianAnimations &lt;span style=&quot;font-size:14px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;各狀態的素材與事件設定&lt;br/&gt;由 LucianCharacter 直接持有&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/LucianAnimationSettings.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="1096" as="geometry" />
-        </mxCell>
-        <mxCell id="Skeleton" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Skeleton&lt;/div&gt;&lt;hr/&gt;Nodes / Bones / RootInverse&lt;br/&gt;由 SkinnedModel 直接持有&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/Skeleton.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="180" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-0" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.1666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="Animator" value="直接成員＋optional">
-          <mxGeometry relative="1" as="geometry" x="-0.4375358166" y="0">
-            <Array as="points">
-              <mxPoint x="782" y="678" />
-              <mxPoint x="782" y="320" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-1" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="FootIK" value="m_FootIK">
-          <mxGeometry relative="1" as="geometry" x="-0.2209737828" y="0">
-            <Array as="points">
-              <mxPoint x="800" y="708" />
-              <mxPoint x="800" y="514" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-2" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.5;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="LucianAnimationTransitions" value="m_Transitions">
-          <mxGeometry relative="1" as="geometry" x="0" y="0">
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-3" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=0;strokeColor=#607287;strokeWidth=1.5;" target="AnimationClip" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.2209737828" y="0">
-            <Array as="points">
-              <mxPoint x="800" y="768" />
-              <mxPoint x="800" y="962" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-4" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=open;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.8333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="LucianAnimations" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.4607142857" y="0">
-            <Array as="points">
-              <mxPoint x="782" y="798" />
-              <mxPoint x="782" y="1186" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-5" edge="1" parent="1" source="Animator" style="edgeStyle=none;endArrow=open;entryPerimeter=0;entryX=1;entryY=0.5;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="Skeleton" value="const Skeleton*">
-          <mxGeometry relative="1" as="geometry" x="-0.0857142857" y="0">
-            <Array as="points">
-              <mxPoint x="500" y="260" />
-              <mxPoint x="500" y="270" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;whiteSpace=wrap;" value="◆ 直接成員 / unique_ptr    ◇ shared_ptr 共持    ─▷ 繼承（空心三角）    → 借用 &amp; / *    ⇢ weak_ptr / 函式依賴（看標籤）" vertex="1">
-          <mxGeometry height="62" width="1180" x="60" y="1332" as="geometry" />
-        </mxCell>
-        <mxCell id="scope" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=14;fontColor=#223247;whiteSpace=wrap;" value="2026-10-19 既有快照｜此頁尚未逐項核對最新實作；型別部分省略 std::。" vertex="1">
-          <mxGeometry height="30" width="1180" x="60" y="1368" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
-  <diagram name="08  EnemyRobot：組成、目標與粒子" id="pcgFTvvPZ0_KztcQVr-g">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1300" pageHeight="1406" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=28;fontColor=#223247;whiteSpace=wrap;" value="08  EnemyRobot：組成、目標與粒子" vertex="1">
-          <mxGeometry height="46" width="1180" x="60" y="28" as="geometry" />
-        </mxCell>
-        <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=18;fontColor=#223247;whiteSpace=wrap;" value="EnemyRobotActionController 以 weak_ptr&lt;CharacterBase&gt; 觀察目標；m_Character 是反向借用。動畫設定在 Initialize 時複製。" vertex="1">
-          <mxGeometry height="74" width="1180" x="60" y="82" as="geometry" />
-        </mxCell>
-        <mxCell id="EnemyRobot" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;EnemyRobot&lt;/div&gt;&lt;hr/&gt;- m_Objects : ObjectManager&amp;amp;&lt;br/&gt;- m_Collision : CollisionSystem&amp;amp;&lt;br/&gt;- m_Model : shared_ptr&amp;lt;const SkinnedModel&amp;gt;&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/EnemyRobot.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="648" as="geometry" />
-        </mxCell>
-        <mxCell id="EnemyRobotActionController" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;EnemyRobotActionController&lt;/div&gt;&lt;hr/&gt;- m_Character : EnemyRobot&amp;amp;&lt;br/&gt;- m_Target : weak_ptr&amp;lt;CharacterBase&amp;gt;&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/Action/EnemyRobotActionController.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="EnemyRobotAnimationController" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;EnemyRobotAnimationController&lt;/div&gt;&lt;hr/&gt;- m_Animator : Animator&lt;br/&gt;- m_Settings : EnemyRobotAnimations（副本）&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/Animation/EnemyRobotAnimationController.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="424" as="geometry" />
-        </mxCell>
-        <mxCell id="ParticleEmitter" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;ParticleEmitter&lt;/div&gt;&lt;hr/&gt;- m_Manager : shared_ptr&amp;lt;ParticleManager&amp;gt;&lt;br/&gt;持有 EmitterId，不持有發射後的粒子&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Particles/ParticleEmitter.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="648" as="geometry" />
-        </mxCell>
-        <mxCell id="ModelAppearance" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;ModelAppearance&lt;/div&gt;&lt;hr/&gt;每個 EnemyRobot 的外觀狀態&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Material/ModelAppearance.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="872" as="geometry" />
-        </mxCell>
-        <mxCell id="SkinningPalette" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;SkinningPalette&lt;/div&gt;&lt;hr/&gt;每個 EnemyRobot 的骨矩陣 GPU buffer&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/SkinningPalette.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="1096" as="geometry" />
-        </mxCell>
-        <mxCell id="CharacterBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;CharacterBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;敵人的觀察目標&lt;br/&gt;+ IsAlive() / GetTransform()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/CharacterBase.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="180" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-0" edge="1" parent="1" source="EnemyRobot" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.1666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="EnemyRobotActionController" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.4375358166" y="0">
-            <Array as="points">
-              <mxPoint x="782" y="678" />
-              <mxPoint x="782" y="320" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-1" edge="1" parent="1" source="EnemyRobot" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="EnemyRobotAnimationController" value="m_Animation">
-          <mxGeometry relative="1" as="geometry" x="-0.2209737828" y="0">
-            <Array as="points">
-              <mxPoint x="800" y="708" />
-              <mxPoint x="800" y="514" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-2" edge="1" parent="1" source="EnemyRobot" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.5;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="ParticleEmitter" value="m_DeathParticles">
-          <mxGeometry relative="1" as="geometry" x="0" y="0">
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-3" edge="1" parent="1" source="EnemyRobot" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="ModelAppearance" value="m_Appearance">
-          <mxGeometry relative="1" as="geometry" x="-0.2209737828" y="0">
-            <Array as="points">
-              <mxPoint x="800" y="768" />
-              <mxPoint x="800" y="962" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-4" edge="1" parent="1" source="EnemyRobot" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.8333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="SkinningPalette" value="m_SkinningPalette">
-          <mxGeometry relative="1" as="geometry" x="-0.4607142857" y="0">
-            <Array as="points">
-              <mxPoint x="782" y="798" />
-              <mxPoint x="782" y="1186" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-5" edge="1" parent="1" source="EnemyRobotActionController" style="dashed=1;edgeStyle=none;endArrow=open;entryPerimeter=0;entryX=1;entryY=0.5;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="CharacterBase" value="weak_ptr">
-          <mxGeometry relative="1" as="geometry" x="-0.0857142857" y="0">
-            <Array as="points">
-              <mxPoint x="500" y="260" />
-              <mxPoint x="500" y="270" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;whiteSpace=wrap;" value="◆ 直接成員 / unique_ptr    ◇ shared_ptr 共持    ─▷ 繼承（空心三角）    → 借用 &amp; / *    ⇢ weak_ptr / 函式依賴（看標籤）" vertex="1">
-          <mxGeometry height="62" width="1180" x="60" y="1332" as="geometry" />
-        </mxCell>
-        <mxCell id="scope" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=14;fontColor=#223247;whiteSpace=wrap;" value="2026-10-19 既有快照｜此頁尚未逐項核對最新實作；型別部分省略 std::。" vertex="1">
-          <mxGeometry height="30" width="1180" x="60" y="1368" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
+  <mxGraphModel dx="2313" dy="1406" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1300" pageHeight="1406" math="0" shadow="0">
+    <root>
+      <mxCell id="0" />
+      <mxCell id="1" parent="0" />
+      <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=28;fontColor=#223247;whiteSpace=wrap;" value="07  動畫：播放狀態與共享骨架" vertex="1">
+        <mxGeometry height="46" width="1180" x="60" y="28" as="geometry" />
+      </mxCell>
+      <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=18;fontColor=#223247;whiteSpace=wrap;" value="Animator 借用 Skeleton；共享模型由角色持有。正式動作與先行顯示兩種播放保留於 Release；編輯用 Preview 狀態、入口與設定儲存只在 Debug 提供。" vertex="1">
+        <mxGeometry height="74" width="1180" x="60" y="82" as="geometry" />
+      </mxCell>
+      <mxCell id="LucianAnimationController" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;LucianAnimationController&lt;/div&gt;&lt;hr/&gt;- m_Animator : Animator&lt;br/&gt;- m_DisplayAnimator : optional&amp;lt;Animator&amp;gt;&lt;br/&gt;- m_AnimationDefinitions : const LucianAnimationDefinitionSet*&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/Lucian/Animation/LucianAnimationController.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="648" as="geometry" />
+      </mxCell>
+      <mxCell id="Animator" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Animator&lt;/div&gt;&lt;hr/&gt;- m_Skeleton : const Skeleton*&lt;br/&gt;- m_Clip / m_SourceClip : shared_ptr&amp;lt;const ...&amp;gt;&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/Animator.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="200" as="geometry" />
+      </mxCell>
+      <mxCell id="FootIK" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;FootIK&lt;/div&gt;&lt;hr/&gt;- Settings / LeftLeg / RightLeg&lt;br/&gt;+ Initialize() / Apply()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/FootIK.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="424" as="geometry" />
+      </mxCell>
+      <mxCell id="LucianAnimationTransitions" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;LucianAnimationTransitions&lt;/div&gt;&lt;hr/&gt;m_Overrides：轉場參數值資料&lt;br/&gt;Load() / Find()：共用&lt;br/&gt;[Debug] Save()：工具儲存&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/Lucian/Animation/LucianAnimationTransitions.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="648" as="geometry" />
+      </mxCell>
+      <mxCell id="AnimationClip" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;AnimationClip&lt;/div&gt;&lt;hr/&gt;Name / Duration / TicksPerSecond&lt;br/&gt;Channels / Events：值資料&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/AnimationClip.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="872" as="geometry" />
+      </mxCell>
+      <mxCell id="LucianAnimations" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;LucianAnimationDefinitionSet &lt;span style=&quot;font-size:14px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;動畫素材性質；動作事件另由動作設定持有&lt;br/&gt;由 LucianCharacter 直接持有&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/Lucian/Animation/LucianAnimationDefinition.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="1096" as="geometry" />
+      </mxCell>
+      <mxCell id="Skeleton" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Skeleton&lt;/div&gt;&lt;hr/&gt;Nodes / Bones / RootInverse&lt;br/&gt;由 SkinnedModel 直接持有&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/Skeleton.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="180" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-0" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.1666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="Animator" value="直接成員＋optional">
+        <mxGeometry relative="1" as="geometry" x="-0.4375358166" y="0">
+          <Array as="points">
+            <mxPoint x="782" y="678" />
+            <mxPoint x="782" y="320" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-1" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="FootIK" value="m_FootIK">
+        <mxGeometry relative="1" as="geometry" x="-0.2209737828" y="0">
+          <Array as="points">
+            <mxPoint x="800" y="708" />
+            <mxPoint x="800" y="514" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-2" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.5;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="LucianAnimationTransitions" value="m_Transitions">
+        <mxGeometry relative="1" as="geometry" x="0" y="0">
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-3" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=0;strokeColor=#607287;strokeWidth=1.5;" target="AnimationClip" value="">
+        <mxGeometry relative="1" as="geometry" x="-0.2209737828" y="0">
+          <Array as="points">
+            <mxPoint x="800" y="768" />
+            <mxPoint x="800" y="962" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-4" edge="1" parent="1" source="LucianAnimationController" style="edgeStyle=none;endArrow=open;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.8333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="LucianAnimations" value="">
+        <mxGeometry relative="1" as="geometry" x="-0.4607142857" y="0">
+          <Array as="points">
+            <mxPoint x="782" y="798" />
+            <mxPoint x="782" y="1186" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-5" edge="1" parent="1" source="Animator" style="edgeStyle=none;endArrow=open;entryPerimeter=0;entryX=1;entryY=0.5;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="Skeleton" value="const Skeleton*">
+        <mxGeometry relative="1" as="geometry" x="-0.0857142857" y="0">
+          <Array as="points">
+            <mxPoint x="500" y="260" />
+            <mxPoint x="500" y="270" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;whiteSpace=wrap;" value="◆ 直接成員 / unique_ptr    ◇ shared_ptr 共持    ─▷ 繼承（空心三角）    → 借用 &amp; / *    ⇢ weak_ptr / 函式依賴（看標籤）" vertex="1">
+        <mxGeometry height="62" width="1180" x="60" y="1332" as="geometry" />
+      </mxCell>
+      <mxCell id="scope" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=14;fontColor=#223247;whiteSpace=wrap;" value="2026-10-19 既有快照｜此頁尚未逐項核對最新實作；型別部分省略 std::。" vertex="1">
+        <mxGeometry height="30" width="1180" x="60" y="1368" as="geometry" />
+      </mxCell>
+    </root>
+  </mxGraphModel>
+</diagram>
+
+  <diagram id="pcgFTvvPZ0_KztcQVr-g" name="08  EnemyRobot：共通本體、動作與 AI">
+  <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1700" pageHeight="1780">
+    <root>
+      <mxCell id="0" />
+      <mxCell id="1" parent="0" />
+      <mxCell id="title" value="08  EnemyRobot：共通本體、動作與 AI" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="30" width="1570" height="50" as="geometry" />
+      </mxCell>
+      <mxCell id="note" value="EnemyRobotBase 是抽象基底。近戰／遠距型各自持有 ActionController 與 AIController；AI 用 weak_ptr 觀察目標，ActionController 借用角色執行狀態。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="95" width="1570" height="85" as="geometry" />
+      </mxCell>
+      <mxCell id="base" value="&lt;b style=&quot;font-size:19px&quot;&gt;EnemyRobotBase «abstract»&lt;/b&gt;&lt;hr/&gt;模型、外觀、動畫、SkinningPalette&lt;br/&gt;共同初始化、受擊、死亡與繪製&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/EnemyRobotBase.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="220" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="melee" value="&lt;b style=&quot;font-size:19px&quot;&gt;EnemyRobotMelee&lt;/b&gt;&lt;hr/&gt;近戰 AI／Action、電極粒子與警告圈&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/EnemyRobotMelee.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="ranged" value="&lt;b style=&quot;font-size:19px&quot;&gt;EnemyRobotRanged&lt;/b&gt;&lt;hr/&gt;遠距 AI／Action、彈幕設定&lt;br/&gt;借用 BulletManager&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/EnemyRobotRanged.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="ma" value="&lt;b style=&quot;font-size:19px&quot;&gt;EnemyRobotMeleeActionController&lt;/b&gt;&lt;hr/&gt;借用 EnemyRobotMelee&lt;br/&gt;執行近戰動作狀態&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/Action/EnemyRobotMeleeActionController.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="mai" value="&lt;b style=&quot;font-size:19px&quot;&gt;EnemyRobotMeleeAIController&lt;/b&gt;&lt;hr/&gt;選擇近戰行為&lt;br/&gt;weak_ptr 觀察玩家&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/AI/EnemyRobotMeleeAIController.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="ra" value="&lt;b style=&quot;font-size:19px&quot;&gt;EnemyRobotRangedActionController&lt;/b&gt;&lt;hr/&gt;借用 EnemyRobotRanged&lt;br/&gt;執行射擊動作狀態&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/Action/EnemyRobotRangedActionController.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="rai" value="&lt;b style=&quot;font-size:19px&quot;&gt;EnemyRobotRangedAIController&lt;/b&gt;&lt;hr/&gt;選擇遠距行為&lt;br/&gt;weak_ptr 觀察玩家&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/EnemyRobot/AI/EnemyRobotRangedAIController.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="1210" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="target" value="&lt;b style=&quot;font-size:19px&quot;&gt;CharacterBase&lt;/b&gt;&lt;hr/&gt;AI 的觀察目標，不延長玩家壽命&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/CharacterBase.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="1210" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-0" source="melee" target="base" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-1" source="ranged" target="base" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-2" source="melee" target="ma" value="值成員" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-3" source="melee" target="mai" value="值成員" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-4" source="ranged" target="ra" value="值成員" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-5" source="ranged" target="rai" value="值成員" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-6" source="mai" target="target" value="weak_ptr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-7" source="rai" target="target" value="weak_ptr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="scope" value="2026-11-20 靜態核對｜實線菱形：直接持有；虛線：呼叫／借用；空心三角：繼承。未驗證實際畫面。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="1730" width="1570" height="45" as="geometry" />
+      </mxCell>
+    </root>
+  </mxGraphModel>
+</diagram>
   <diagram name="09  粒子：發射元與粒子的不同壽命" id="TiLxZwldPho9ZHazMRTK">
     <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1300" pageHeight="1310" math="0" shadow="0">
       <root>
@@ -1100,343 +1076,290 @@
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram name="12  模型與 GPU：共享幾何與個別外觀" id="JY3nBUgqqCvPNTtq2uuW">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1300" pageHeight="1630" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=28;fontColor=#223247;whiteSpace=wrap;" value="12  模型與 GPU：共享幾何與個別外觀" vertex="1">
-          <mxGeometry height="46" width="1180" x="60" y="28" as="geometry" />
-        </mxCell>
-        <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=18;fontColor=#223247;whiteSpace=wrap;" value="StaticModel / SkinnedModel 的 Mesh 結構內直接含 MeshRenderer。GPU 資源以 ComPtr 管理；Draw 期間借用 Renderer。" vertex="1">
-          <mxGeometry height="74" width="1180" x="60" y="82" as="geometry" />
-        </mxCell>
-        <mxCell id="StaticModel" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StaticModel&lt;/div&gt;&lt;hr/&gt;- m_Meshes : vector&amp;lt;Mesh&amp;gt;&lt;br/&gt;- m_Materials : vector&amp;lt;ModelMaterial&amp;gt;&lt;br/&gt;+ Draw(..., const ModelAppearance&amp;amp;) const&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/StaticModel.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="SkinnedModel" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;SkinnedModel&lt;/div&gt;&lt;hr/&gt;- m_Skeleton : Skeleton&lt;br/&gt;- m_Meshes / m_Materials&lt;br/&gt;+ DrawGeometry() const&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/SkinnedModel.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="StaticModelMeshRenderer" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;MeshRenderer&lt;/div&gt;&lt;hr/&gt;Vertex / Index buffer：ComPtr&lt;br/&gt;+ Draw() / IsValid()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/MeshRenderer.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="470" as="geometry" />
-        </mxCell>
-        <mxCell id="StaticModelModelMaterial" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;ModelMaterial&lt;/div&gt;&lt;hr/&gt;- m_DiffuseTexture : shared_ptr&amp;lt;const Texture&amp;gt;&lt;br/&gt;材質參數：值資料&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Material/ModelMaterial.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="740" as="geometry" />
-        </mxCell>
-        <mxCell id="SkinnedModelMeshRenderer" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;MeshRenderer&lt;/div&gt;&lt;hr/&gt;Vertex / Index buffer：ComPtr&lt;br/&gt;+ Draw() / IsValid()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/MeshRenderer.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="470" as="geometry" />
-        </mxCell>
-        <mxCell id="SkinnedModelModelMaterial" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;ModelMaterial&lt;/div&gt;&lt;hr/&gt;- m_DiffuseTexture : shared_ptr&amp;lt;const Texture&amp;gt;&lt;br/&gt;材質參數：值資料&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Material/ModelMaterial.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="740" as="geometry" />
-        </mxCell>
-        <mxCell id="Skeleton" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Skeleton&lt;/div&gt;&lt;hr/&gt;Nodes / Bones / RootInverse&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Animation/Skeleton.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="1010" as="geometry" />
-        </mxCell>
-        <mxCell id="ModelAppearance" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;ModelAppearance&lt;/div&gt;&lt;hr/&gt;Parameters / Outline：個別外觀&lt;br/&gt;Texture overrides : shared_ptr&amp;lt;const Texture&amp;gt;[]&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Material/ModelAppearance.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="1010" as="geometry" />
-        </mxCell>
-        <mxCell id="Renderer" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Renderer&lt;/div&gt;&lt;hr/&gt;Device / Context / SwapChain：ComPtr&lt;br/&gt;- m_TextRenderer : unique_ptr&amp;lt;TextRenderer&amp;gt;&lt;br/&gt;+ SetCamera() / SetToonParams()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Device/Renderer.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="1320" as="geometry" />
-        </mxCell>
-        <mxCell id="TextRenderer" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;TextRenderer&lt;/div&gt;&lt;hr/&gt;DirectWrite / Direct2D：ComPtr&lt;br/&gt;- m_PendingText : vector&amp;lt;TextRequest&amp;gt;&lt;br/&gt;+ DrawPending()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Text/TextRenderer.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="1320" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-0" edge="1" parent="1" source="StaticModel" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.25;exitY=1;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="StaticModelMeshRenderer" value="Mesh.Renderer，0..*">
-          <mxGeometry relative="1" as="geometry" x="0.0948717949" y="0">
-            <Array as="points">
-              <mxPoint x="165" y="450" />
-              <mxPoint x="270" y="450" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-1" edge="1" parent="1" source="StaticModel" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=1;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.5;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="StaticModelModelMaterial" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.9551724138" y="0">
-            <Array as="points">
-              <mxPoint x="500" y="290" />
-              <mxPoint x="500" y="830" />
-            </Array>
-            <mxPoint as="offset" x="16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-2" edge="1" parent="1" source="SkinnedModel" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.25;exitY=1;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="SkinnedModelMeshRenderer" value="Mesh.Renderer，0..*">
-          <mxGeometry relative="1" as="geometry" x="0.0948717949" y="0">
-            <Array as="points">
-              <mxPoint x="925" y="450" />
-              <mxPoint x="1030" y="450" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-3" edge="1" parent="1" source="SkinnedModel" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=1;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.5;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="SkinnedModelModelMaterial" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.9551724138" y="0">
-            <Array as="points">
-              <mxPoint x="1260" y="290" />
-              <mxPoint x="1260" y="830" />
-            </Array>
-            <mxPoint as="offset" x="16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-4" edge="1" parent="1" source="SkinnedModel" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=0;exitY=0.75;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="Skeleton" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.9677018634" y="0">
-            <Array as="points">
-              <mxPoint x="800" y="335" />
-              <mxPoint x="800" y="1100" />
-            </Array>
-            <mxPoint as="offset" x="-16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-5" edge="1" parent="1" source="StaticModel" style="dashed=1;edgeStyle=none;endArrow=open;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=0;exitY=0.75;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="ModelAppearance" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.9677018634" y="0">
-            <Array as="points">
-              <mxPoint x="40" y="335" />
-              <mxPoint x="40" y="1100" />
-            </Array>
-            <mxPoint as="offset" x="-16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-6" edge="1" parent="1" source="Renderer" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.5;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="TextRenderer" value="unique_ptr">
-          <mxGeometry relative="1" as="geometry" x="0" y="0">
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;whiteSpace=wrap;" value="◆ 直接成員 / unique_ptr    ◇ shared_ptr 共持    ─▷ 繼承（空心三角）    → 借用 &amp; / *    ⇢ weak_ptr / 函式依賴（看標籤）" vertex="1">
-          <mxGeometry height="62" width="1180" x="60" y="1556" as="geometry" />
-        </mxCell>
-        <mxCell id="scope" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=14;fontColor=#223247;whiteSpace=wrap;" value="2026-10-19 既有快照｜此頁尚未逐項核對最新實作；型別部分省略 std::。" vertex="1">
-          <mxGeometry height="30" width="1180" x="60" y="1592" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
+  <diagram id="JY3nBUgqqCvPNTtq2uuW" name="12  模型與 GPU：資源持有與命令送出">
+  <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1700" pageHeight="1580">
+    <root>
+      <mxCell id="0" />
+      <mxCell id="1" parent="0" />
+      <mxCell id="title" value="12  模型與 GPU：資源持有與命令送出" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="30" width="1570" height="50" as="geometry" />
+      </mxCell>
+      <mxCell id="note" value="Game 安排繪製階段；ModelRenderer 是無自有資源的函式 namespace。模型與 MeshRenderer 保留幾何／材質職責，原生 Draw* 只由 Renderer 送出。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="95" width="1570" height="85" as="geometry" />
+      </mxCell>
+      <mxCell id="object" value="&lt;b style=&quot;font-size:19px&quot;&gt;遊戲物件&lt;/b&gt;&lt;hr/&gt;準備 World、外觀、骨骼與 Face SDF 資料&lt;br/&gt;初始化仍選擇自己的模型與 shader&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/Lucian/LucianCharacter.cpp&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="220" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="modelrenderer" value="&lt;b style=&quot;font-size:19px&quot;&gt;ModelRenderer&lt;/b&gt;&lt;hr/&gt;Draw / DrawShadow / DrawCopies&lt;br/&gt;設定 shader、Toon、dither、骨骼&lt;br/&gt;建築 Cutout 陰影後恢復 PS&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Model/ModelRenderer.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="220" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="renderer" value="&lt;b style=&quot;font-size:19px&quot;&gt;Renderer&lt;/b&gt;&lt;hr/&gt;Device / Immediate Context / SwapChain&lt;br/&gt;BeginOpaque / Transparent / Overlay / UI&lt;br/&gt;原生 Draw / DrawIndexed / DrawInstanced&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Device/Renderer.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="220" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="static" value="&lt;b style=&quot;font-size:19px&quot;&gt;StaticModel&lt;/b&gt;&lt;hr/&gt;共享網格與材質；逐網格繪製&lt;br/&gt;外框沿用幾何，不選擇陰影 shader&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Model/StaticModel.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="skinned" value="&lt;b style=&quot;font-size:19px&quot;&gt;SkinnedModel&lt;/b&gt;&lt;hr/&gt;共享 Skeleton、網格、材質&lt;br/&gt;不持有個別角色的動畫播放狀態&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Model/SkinnedModel.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="mesh" value="&lt;b style=&quot;font-size:19px&quot;&gt;MeshRenderer（各 Mesh 各自持有）&lt;/b&gt;&lt;hr/&gt;持有 Vertex / Index buffer（ComPtr）&lt;br/&gt;設定幾何後呼叫 Renderer::DrawIndexed&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Model/MeshRenderer.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="appearance" value="&lt;b style=&quot;font-size:19px&quot;&gt;ModelAppearance&lt;/b&gt;&lt;hr/&gt;個別物件的 Tint / Flash / Outline&lt;br/&gt;貼圖覆寫：shared_ptr&amp;lt;const Texture&amp;gt;&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Material/ModelAppearance.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="palette" value="&lt;b style=&quot;font-size:19px&quot;&gt;SkinningPalette&lt;/b&gt;&lt;hr/&gt;各角色自己的骨矩陣 buffer&lt;br/&gt;ModelRenderer 在繪製時呼叫 Bind&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Animation/SkinningPalette.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="resource" value="&lt;b style=&quot;font-size:19px&quot;&gt;ResourceManager&lt;/b&gt;&lt;hr/&gt;快取完成的唯讀共享資源&lt;br/&gt;LoadModel / LoadSkinnedModel / LoadShader&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Resource/ResourceManager.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-0" source="object" target="modelrenderer" value="繪製資料" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-1" source="object" target="appearance" value="值成員" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-2" source="object" target="palette" value="值成員（骨骼角色）" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-3" source="object" target="resource" value="選擇／取得資源" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-4" source="modelrenderer" target="static" value="借用模型" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-5" source="modelrenderer" target="skinned" value="借用模型" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-6" source="static" target="mesh" value="Mesh.Renderer：值成員" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-7" source="skinned" target="mesh" value="Mesh.Renderer：值成員" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-8" source="modelrenderer" target="palette" value="上傳姿勢" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-9" source="mesh" target="renderer" value="DrawIndexed" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-10" source="modelrenderer" target="renderer" value="共通 GPU 設定" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="scope" value="2026-11-20 靜態核對｜實線菱形：直接持有；虛線：呼叫／借用；空心三角：繼承。未驗證實際畫面。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="1510" width="1570" height="45" as="geometry" />
+      </mxCell>
+    </root>
+  </mxGraphModel>
+</diagram>
   <diagram name="13  地形與 CPU Mesh：四組明確對應" id="L2FSeitSU4paf4XLXpWs">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1300" pageHeight="1860" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=28;fontColor=#223247;whiteSpace=wrap;" value="13  地形與 CPU Mesh：四組明確對應" vertex="1">
-          <mxGeometry height="46" width="1180" x="60" y="28" as="geometry" />
-        </mxCell>
-        <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=18;fontColor=#223247;whiteSpace=wrap;" value="StageTerrainBase 繼承 ObjectBase；直接持有 StaticModel、ModelAppearance。各派生地形持有自己的 CPU Mesh。" vertex="1">
-          <mxGeometry height="74" width="1180" x="60" y="82" as="geometry" />
-        </mxCell>
-        <mxCell id="StageTerrainBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StageTerrainBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;- m_Model : StaticModel&lt;br/&gt;- m_Appearance : ModelAppearance&lt;br/&gt;# GetMesh() / UpdateCollision() = 0&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StageTerrainBase.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="MeshBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;MeshBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;# m_Vertices / m_Indices：CPU 資料&lt;br/&gt;+ GetVertices() / GetIndices()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/MeshBase.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="StageGround" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StageGround&lt;/div&gt;&lt;hr/&gt;- m_Mesh : PlaneMesh&lt;br/&gt;+ SetSize() / # UpdateCollision()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StageGround.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="500" as="geometry" />
-        </mxCell>
-        <mxCell id="PlaneMesh" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;PlaneMesh&lt;/div&gt;&lt;hr/&gt;CPU 頂點／索引的幾何產生&lt;br/&gt;繼承 MeshBase&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/PlaneMesh.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="500" as="geometry" />
-        </mxCell>
-        <mxCell id="StagePlatform" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StagePlatform&lt;/div&gt;&lt;hr/&gt;- m_Mesh : BoxMesh&lt;br/&gt;+ SetSize() / # UpdateCollision()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StagePlatform.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="750" as="geometry" />
-        </mxCell>
-        <mxCell id="BoxMesh" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;BoxMesh&lt;/div&gt;&lt;hr/&gt;CPU 頂點／索引的幾何產生&lt;br/&gt;繼承 MeshBase&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/BoxMesh.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="750" as="geometry" />
-        </mxCell>
-        <mxCell id="StageRamp" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StageRamp&lt;/div&gt;&lt;hr/&gt;- m_Mesh : RampMesh&lt;br/&gt;+ SetSize() / # UpdateCollision()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StageRamp.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="1000" as="geometry" />
-        </mxCell>
-        <mxCell id="RampMesh" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;RampMesh&lt;/div&gt;&lt;hr/&gt;CPU 頂點／索引的幾何產生&lt;br/&gt;繼承 MeshBase&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/RampMesh.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="1000" as="geometry" />
-        </mxCell>
-        <mxCell id="StageCylinder" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StageCylinder&lt;/div&gt;&lt;hr/&gt;- m_Mesh : CylinderMesh&lt;br/&gt;+ SetSize() / # UpdateCollision()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StageCylinder.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="1250" as="geometry" />
-        </mxCell>
-        <mxCell id="CylinderMesh" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;CylinderMesh&lt;/div&gt;&lt;hr/&gt;CPU 頂點／索引的幾何產生&lt;br/&gt;繼承 MeshBase&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/CylinderMesh.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="1250" as="geometry" />
-        </mxCell>
-        <mxCell id="TestModelObj" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;TestModelObj&lt;/div&gt;&lt;hr/&gt;繼承 ObjectBase&lt;br/&gt;- Model/Shader : shared_ptr&amp;lt;const T&amp;gt;&lt;br/&gt;- m_Appearance : ModelAppearance&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Model/TestModelObj.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="1550" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-0" edge="1" parent="1" source="StageGround" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.2;entryY=1;exitPerimeter=0;exitX=0.3333333333;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="StageTerrainBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.3590909091" y="0">
-            <Array as="points">
-              <mxPoint x="200" y="400" />
-              <mxPoint x="144" y="400" />
-            </Array>
-            <mxPoint as="offset" x="0" y="15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-1" edge="1" parent="1" source="PlaneMesh" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.2;entryY=1;exitPerimeter=0;exitX=0.6666666667;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="MeshBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.0670886076" y="0">
-            <Array as="points">
-              <mxPoint x="1100" y="400" />
-              <mxPoint x="904" y="400" />
-            </Array>
-            <mxPoint as="offset" x="0" y="15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-2" edge="1" parent="1" source="StageGround" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="PlaneMesh" value="m_Mesh：直接成員">
-          <mxGeometry relative="1" as="geometry" x="0" y="0">
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-3" edge="1" parent="1" source="StagePlatform" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0;entryY=0.4;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="StageTerrainBase" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.955017301" y="0">
-            <Array as="points">
-              <mxPoint x="40" y="810" />
-              <mxPoint x="40" y="272" />
-            </Array>
-            <mxPoint as="offset" x="-16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-4" edge="1" parent="1" source="BoxMesh" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=1;entryY=0.4;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="MeshBase" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.955017301" y="0">
-            <Array as="points">
-              <mxPoint x="1260" y="810" />
-              <mxPoint x="1260" y="272" />
-            </Array>
-            <mxPoint as="offset" x="16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-5" edge="1" parent="1" source="StagePlatform" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="BoxMesh" value="m_Mesh：直接成員">
-          <mxGeometry relative="1" as="geometry" x="0" y="0">
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-6" edge="1" parent="1" source="StageRamp" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6;entryY=0;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="StageTerrainBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.6604234528" y="0">
-            <Array as="points">
-              <mxPoint x="22" y="1060" />
-              <mxPoint x="22" y="180" />
-              <mxPoint x="312" y="180" />
-            </Array>
-            <mxPoint as="offset" x="16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-7" edge="1" parent="1" source="RampMesh" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6;entryY=0;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="MeshBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.7309440559" y="0">
-            <Array as="points">
-              <mxPoint x="1278" y="1060" />
-              <mxPoint x="1278" y="180" />
-              <mxPoint x="1072" y="180" />
-            </Array>
-            <mxPoint as="offset" x="16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-8" edge="1" parent="1" source="StageRamp" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="RampMesh" value="m_Mesh：直接成員">
-          <mxGeometry relative="1" as="geometry" x="0" y="0">
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-9" edge="1" parent="1" source="StageCylinder" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.8;entryY=0;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="StageTerrainBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.7249070632" y="0">
-            <Array as="points">
-              <mxPoint x="0" y="1310" />
-              <mxPoint x="0" y="176" />
-              <mxPoint x="396" y="176" />
-            </Array>
-            <mxPoint as="offset" x="16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-10" edge="1" parent="1" source="CylinderMesh" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0;entryY=0.8;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="MeshBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.4548352816" y="0">
-            <Array as="points">
-              <mxPoint x="1300" y="1310" />
-              <mxPoint x="1300" y="176" />
-              <mxPoint x="800" y="176" />
-              <mxPoint x="800" y="344" />
-            </Array>
-            <mxPoint as="offset" x="16" y="0" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-11" edge="1" parent="1" source="StageCylinder" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="CylinderMesh" value="m_Mesh：直接成員">
-          <mxGeometry relative="1" as="geometry" x="0" y="0">
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;whiteSpace=wrap;" value="◆ 直接成員 / unique_ptr    ◇ shared_ptr 共持    ─▷ 繼承（空心三角）    → 借用 &amp; / *    ⇢ weak_ptr / 函式依賴（看標籤）" vertex="1">
-          <mxGeometry height="62" width="1180" x="60" y="1786" as="geometry" />
-        </mxCell>
-        <mxCell id="scope" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=14;fontColor=#223247;whiteSpace=wrap;" value="2026-10-19 既有快照｜此頁尚未逐項核對最新實作；型別部分省略 std::。" vertex="1">
-          <mxGeometry height="30" width="1180" x="60" y="1822" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
-  <diagram name="14  Sprite 與 UI：繼承及持有" id="a-TTfaOsvi3fbx3uC_Fq">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1480" pageHeight="1410" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=28;fontColor=#223247;whiteSpace=wrap;" value="14  Sprite 與 UI：繼承及持有" vertex="1">
-          <mxGeometry height="46" width="1360" x="60" y="28" as="geometry" />
-        </mxCell>
-        <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=18;fontColor=#223247;whiteSpace=wrap;" value="SpriteBase 及 TextUI 都繼承 ObjectBase。PlayerGroundIndicator 直接繼承 SpriteBase；不是 SpriteBillboard 的子類別。" vertex="1">
-          <mxGeometry height="74" width="1360" x="60" y="82" as="geometry" />
-        </mxCell>
-        <mxCell id="SpriteBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;SpriteBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;- m_Texture / m_Shader : shared_ptr&amp;lt;const T&amp;gt;&lt;br/&gt;- m_Animation2D : Animation2D&lt;br/&gt;+ Draw() = 0&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Sprite/SpriteBase.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="480" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="SpriteUI" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;SpriteUI&lt;/div&gt;&lt;hr/&gt;畫面座標，RenderLayer::UI&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/UI/Elements/SpriteUI.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="500" as="geometry" />
-        </mxCell>
-        <mxCell id="SpriteBillboard" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;SpriteBillboard&lt;/div&gt;&lt;hr/&gt;面向相機，WorldTransparent&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Sprite/SpriteBillboard.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="530" y="500" as="geometry" />
-        </mxCell>
-        <mxCell id="PlayerGroundIndicator" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;PlayerGroundIndicator&lt;/div&gt;&lt;hr/&gt;- m_Character : weak_ptr&amp;lt;CharacterBase&amp;gt;&lt;br/&gt;- m_Collision : const CollisionSystem&amp;amp;&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Character/PlayerGroundIndicator.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="1000" y="500" as="geometry" />
-        </mxCell>
-        <mxCell id="Animation2D" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;Animation2D&lt;/div&gt;&lt;hr/&gt;Sprite sheet 播放狀態&lt;br/&gt;Frame / FPS / Loop / UV&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Sprite/Animation2D.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="480" y="800" as="geometry" />
-        </mxCell>
-        <mxCell id="TextUI" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;TextUI&lt;/div&gt;&lt;hr/&gt;繼承 ObjectBase&lt;br/&gt;Draw() 提交文字：目前尚未實作&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/UI/Elements/TextUI.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="60" y="1100" as="geometry" />
-        </mxCell>
-        <mxCell id="TextRenderer" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;TextRenderer&lt;/div&gt;&lt;hr/&gt;Renderer 擁有的文字繪製功能&lt;br/&gt;TextUI 尚未接入提交流程&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Text/TextRenderer.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="180" width="420" x="820" y="1100" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-0" edge="1" parent="1" source="SpriteUI" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.2;entryY=1;exitPerimeter=0;exitX=1;exitY=0.5;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="SpriteBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.625170068" y="0">
-            <Array as="points">
-              <mxPoint x="510" y="590" />
-              <mxPoint x="510" y="400" />
-              <mxPoint x="564" y="400" />
-            </Array>
-            <mxPoint as="offset" x="0" y="15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-1" edge="1" parent="1" source="SpriteBillboard" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6;entryY=1;exitPerimeter=0;exitX=0.5;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="SpriteBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.60625" y="0">
-            <Array as="points">
-              <mxPoint x="740" y="400" />
-              <mxPoint x="732" y="400" />
-            </Array>
-            <mxPoint as="offset" x="0" y="15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-2" edge="1" parent="1" source="PlayerGroundIndicator" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=1;entryY=0.6;exitPerimeter=0;exitX=0;exitY=0.5;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="SpriteBase" value="">
-          <mxGeometry relative="1" as="geometry" x="0.7277486911" y="0">
-            <Array as="points">
-              <mxPoint x="980" y="590" />
-              <mxPoint x="980" y="308" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-3" edge="1" parent="1" source="SpriteBase" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=1;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.8;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="Animation2D" value="">
-          <mxGeometry relative="1" as="geometry" x="-0.8673469388" y="0">
-            <Array as="points">
-              <mxPoint x="970" y="344" />
-              <mxPoint x="970" y="890" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;whiteSpace=wrap;" value="◆ 直接成員 / unique_ptr    ◇ shared_ptr 共持    ─▷ 繼承（空心三角）    → 借用 &amp; / *    ⇢ weak_ptr / 函式依賴（看標籤）" vertex="1">
-          <mxGeometry height="62" width="1360" x="60" y="1336" as="geometry" />
-        </mxCell>
-        <mxCell id="scope" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=14;fontColor=#223247;whiteSpace=wrap;" value="2026-10-19 既有快照｜此頁尚未逐項核對最新實作；型別部分省略 std::。" vertex="1">
-          <mxGeometry height="30" width="1360" x="60" y="1372" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
+  <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1300" pageHeight="1860" math="0" shadow="0">
+    <root>
+      <mxCell id="0" />
+      <mxCell id="1" parent="0" />
+      <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=28;fontColor=#223247;whiteSpace=wrap;" value="13  地形與 CPU Mesh：四組明確對應" vertex="1">
+        <mxGeometry height="46" width="1180" x="60" y="28" as="geometry" />
+      </mxCell>
+      <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=18;fontColor=#223247;whiteSpace=wrap;" value="StageTerrainBase 繼承 ObjectBase；直接持有 StaticModel、ModelAppearance。各派生地形持有自己的 CPU Mesh。" vertex="1">
+        <mxGeometry height="74" width="1180" x="60" y="82" as="geometry" />
+      </mxCell>
+      <mxCell id="StageTerrainBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StageTerrainBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;- m_Model : StaticModel&lt;br/&gt;- m_Appearance : ModelAppearance&lt;br/&gt;# GetMesh() / UpdateCollision() = 0&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StageTerrainBase.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="200" as="geometry" />
+      </mxCell>
+      <mxCell id="MeshBase" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#edf3fa;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;MeshBase &lt;span style=&quot;font-size:14px&quot;&gt;«abstract»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;# m_Vertices / m_Indices：CPU 資料&lt;br/&gt;+ GetVertices() / GetIndices()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/MeshBase.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="200" as="geometry" />
+      </mxCell>
+      <mxCell id="StageGround" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StageGround&lt;/div&gt;&lt;hr/&gt;- m_Mesh : PlaneMesh&lt;br/&gt;+ SetSize() / # UpdateCollision()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StageGround.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="500" as="geometry" />
+      </mxCell>
+      <mxCell id="PlaneMesh" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;PlaneMesh&lt;/div&gt;&lt;hr/&gt;CPU 頂點／索引的幾何產生&lt;br/&gt;繼承 MeshBase&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/PlaneMesh.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="500" as="geometry" />
+      </mxCell>
+      <mxCell id="StagePlatform" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StagePlatform&lt;/div&gt;&lt;hr/&gt;- m_Mesh : BoxMesh&lt;br/&gt;+ SetSize() / # UpdateCollision()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StagePlatform.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="750" as="geometry" />
+      </mxCell>
+      <mxCell id="BoxMesh" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;BoxMesh&lt;/div&gt;&lt;hr/&gt;CPU 頂點／索引的幾何產生&lt;br/&gt;繼承 MeshBase&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/BoxMesh.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="750" as="geometry" />
+      </mxCell>
+      <mxCell id="StageRamp" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StageRamp&lt;/div&gt;&lt;hr/&gt;- m_Mesh : RampMesh&lt;br/&gt;+ SetSize() / # UpdateCollision()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StageRamp.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="1000" as="geometry" />
+      </mxCell>
+      <mxCell id="RampMesh" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;RampMesh&lt;/div&gt;&lt;hr/&gt;CPU 頂點／索引的幾何產生&lt;br/&gt;繼承 MeshBase&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/RampMesh.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="1000" as="geometry" />
+      </mxCell>
+      <mxCell id="StageCylinder" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;StageCylinder&lt;/div&gt;&lt;hr/&gt;- m_Mesh : CylinderMesh&lt;br/&gt;+ SetSize() / # UpdateCollision()&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Object/Terrain/StageCylinder.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="60" y="1250" as="geometry" />
+      </mxCell>
+      <mxCell id="CylinderMesh" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fillColor=#ffffff;strokeColor=#9aabbc;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="&lt;div style=&quot;font-size:20px;font-weight:bold&quot;&gt;CylinderMesh&lt;/div&gt;&lt;hr/&gt;CPU 頂點／索引的幾何產生&lt;br/&gt;繼承 MeshBase&lt;br/&gt;&lt;span style=&quot;font-size:14px;color:#526277&quot;&gt;Source/Graphics/Model/CylinderMesh.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="180" width="420" x="820" y="1250" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-0" edge="1" parent="1" source="StageGround" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.2;entryY=1;exitPerimeter=0;exitX=0.3333333333;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="StageTerrainBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.3590909091" y="0">
+          <Array as="points">
+            <mxPoint x="200" y="400" />
+            <mxPoint x="144" y="400" />
+          </Array>
+          <mxPoint as="offset" x="0" y="15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-1" edge="1" parent="1" source="PlaneMesh" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.2;entryY=1;exitPerimeter=0;exitX=0.6666666667;exitY=0;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="MeshBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.0670886076" y="0">
+          <Array as="points">
+            <mxPoint x="1100" y="400" />
+            <mxPoint x="904" y="400" />
+          </Array>
+          <mxPoint as="offset" x="0" y="15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-2" edge="1" parent="1" source="StageGround" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="PlaneMesh" value="m_Mesh：直接成員">
+        <mxGeometry relative="1" as="geometry" x="0" y="0">
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-3" edge="1" parent="1" source="StagePlatform" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0;entryY=0.4;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="StageTerrainBase" value="">
+        <mxGeometry relative="1" as="geometry" x="-0.955017301" y="0">
+          <Array as="points">
+            <mxPoint x="40" y="810" />
+            <mxPoint x="40" y="272" />
+          </Array>
+          <mxPoint as="offset" x="-16" y="0" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-4" edge="1" parent="1" source="BoxMesh" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=1;entryY=0.4;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="MeshBase" value="">
+        <mxGeometry relative="1" as="geometry" x="-0.955017301" y="0">
+          <Array as="points">
+            <mxPoint x="1260" y="810" />
+            <mxPoint x="1260" y="272" />
+          </Array>
+          <mxPoint as="offset" x="16" y="0" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-5" edge="1" parent="1" source="StagePlatform" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="BoxMesh" value="m_Mesh：直接成員">
+        <mxGeometry relative="1" as="geometry" x="0" y="0">
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-6" edge="1" parent="1" source="StageRamp" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6;entryY=0;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="StageTerrainBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.6604234528" y="0">
+          <Array as="points">
+            <mxPoint x="22" y="1060" />
+            <mxPoint x="22" y="180" />
+            <mxPoint x="312" y="180" />
+          </Array>
+          <mxPoint as="offset" x="16" y="0" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-7" edge="1" parent="1" source="RampMesh" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.6;entryY=0;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="MeshBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.7309440559" y="0">
+          <Array as="points">
+            <mxPoint x="1278" y="1060" />
+            <mxPoint x="1278" y="180" />
+            <mxPoint x="1072" y="180" />
+          </Array>
+          <mxPoint as="offset" x="16" y="0" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-8" edge="1" parent="1" source="StageRamp" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="RampMesh" value="m_Mesh：直接成員">
+        <mxGeometry relative="1" as="geometry" x="0" y="0">
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-9" edge="1" parent="1" source="StageCylinder" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0.8;entryY=0;exitPerimeter=0;exitX=0;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="StageTerrainBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.7249070632" y="0">
+          <Array as="points">
+            <mxPoint x="0" y="1310" />
+            <mxPoint x="0" y="176" />
+            <mxPoint x="396" y="176" />
+          </Array>
+          <mxPoint as="offset" x="16" y="0" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-10" edge="1" parent="1" source="CylinderMesh" style="edgeStyle=none;endArrow=block;endFill=0;entryPerimeter=0;entryX=0;entryY=0.8;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;strokeColor=#607287;strokeWidth=1.5;" target="MeshBase" value="">
+        <mxGeometry relative="1" as="geometry" x="0.4548352816" y="0">
+          <Array as="points">
+            <mxPoint x="1300" y="1310" />
+            <mxPoint x="1300" y="176" />
+            <mxPoint x="800" y="176" />
+            <mxPoint x="800" y="344" />
+          </Array>
+          <mxPoint as="offset" x="16" y="0" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-11" edge="1" parent="1" source="StageCylinder" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.6666666667;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontSize=16;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;strokeWidth=1.5;" target="CylinderMesh" value="m_Mesh：直接成員">
+        <mxGeometry relative="1" as="geometry" x="0" y="0">
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;whiteSpace=wrap;" value="◆ 直接成員 / unique_ptr    ◇ shared_ptr 共持    ─▷ 繼承（空心三角）    → 借用 &amp; / *    ⇢ weak_ptr / 函式依賴（看標籤）" vertex="1">
+        <mxGeometry height="62" width="1180" x="60" y="1786" as="geometry" />
+      </mxCell>
+      <mxCell id="scope" parent="1" style="text;html=0;align=left;verticalAlign=top;fontFamily=Microsoft JhengHei, Arial;fontSize=14;fontColor=#223247;whiteSpace=wrap;" value="2026-10-19 既有快照｜此頁尚未逐項核對最新實作；型別部分省略 std::。" vertex="1">
+        <mxGeometry height="30" width="1180" x="60" y="1822" as="geometry" />
+      </mxCell>
+    </root>
+  </mxGraphModel>
+</diagram>
+
+  <diagram id="a-TTfaOsvi3fbx3uC_Fq" name="14  Sprite 與 UI：狀態與 GPU 資源分離">
+  <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1700" pageHeight="1580">
+    <root>
+      <mxCell id="0" />
+      <mxCell id="1" parent="0" />
+      <mxCell id="title" value="14  Sprite 與 UI：狀態與 GPU 資源分離" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="30" width="1570" height="50" as="geometry" />
+      </mxCell>
+      <mxCell id="note" value="SpriteBase 管理圖片、UV、大小與動畫；SpriteRenderer 持有 GPU buffer。已不存在的 TextUI 節點移除，文字由 UI 呼叫 TextRenderer 提交。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="95" width="1570" height="85" as="geometry" />
+      </mxCell>
+      <mxCell id="spritebase" value="&lt;b style=&quot;font-size:19px&quot;&gt;SpriteBase «abstract»&lt;/b&gt;&lt;hr/&gt;Texture：shared_ptr&amp;lt;const Texture&amp;gt;&lt;br/&gt;Animation2D、尺寸、UV、顏色&lt;br/&gt;m_Renderer：SpriteRenderer 值成員&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Sprite/SpriteBase.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="220" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="spriterenderer" value="&lt;b style=&quot;font-size:19px&quot;&gt;SpriteRenderer&lt;/b&gt;&lt;hr/&gt;Initialize(shader, error)&lt;br/&gt;持有動態頂點 buffer 與共享 shader&lt;br/&gt;上傳頂點並呼叫 Renderer::Draw&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Sprites/SpriteRenderer.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="220" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="ui" value="&lt;b style=&quot;font-size:19px&quot;&gt;SpriteUI&lt;/b&gt;&lt;hr/&gt;螢幕座標，RenderLayer::UI&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/UI/Elements/SpriteUI.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="billboard" value="&lt;b style=&quot;font-size:19px&quot;&gt;SpriteBillboard&lt;/b&gt;&lt;hr/&gt;面向鏡頭，WorldTransparent&lt;br/&gt;粒子共用一個 Billboard&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Sprite/SpriteBillboard.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="indicator" value="&lt;b style=&quot;font-size:19px&quot;&gt;PlayerGroundIndicator&lt;/b&gt;&lt;hr/&gt;腳下表面查詢與一般提示圈&lt;br/&gt;WorldOverlay&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/PlayerGroundIndicator.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="jump" value="&lt;b style=&quot;font-size:19px&quot;&gt;DoubleJumpCircles&lt;/b&gt;&lt;hr/&gt;記錄二段跳圈的位置、年齡與淡出&lt;br/&gt;WorldOverlay&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/DoubleJumpCircles.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="animation" value="&lt;b style=&quot;font-size:19px&quot;&gt;Animation2D&lt;/b&gt;&lt;hr/&gt;序列圖播放狀態&lt;br/&gt;計算目前 UV 範圍，不持有 GPU buffer&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Sprite/Animation2D.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="text" value="&lt;b style=&quot;font-size:19px&quot;&gt;TextRenderer&lt;/b&gt;&lt;hr/&gt;由 Renderer 持有&lt;br/&gt;DirectWrite / Direct2D 文字提交與繪製&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Text/TextRenderer.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-0" source="spritebase" target="spriterenderer" value="m_Renderer" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-1" source="spritebase" target="animation" value="m_Animation2D" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;startArrow=diamond;startFill=1;endArrow=none;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-2" source="ui" target="spritebase" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-3" source="billboard" target="spritebase" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-4" source="indicator" target="spritebase" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-5" source="jump" target="spritebase" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="scope" value="2026-11-20 靜態核對｜實線菱形：直接持有；虛線：呼叫／借用；空心三角：繼承。未驗證實際畫面。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="1510" width="1570" height="45" as="geometry" />
+      </mxCell>
+    </root>
+  </mxGraphModel>
+</diagram>
   <diagram name="15  輸入與音效：平台資源生命週期" id="EMi1ZRJ19fVsv62c2t2M">
     <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1300" pageHeight="1510" math="0" shadow="0">
       <root>
@@ -2071,96 +1994,165 @@
     </mxGraphModel>
   </diagram>
   <diagram name="22  配置資料：物件、Area 與設定值" id="tBSCViI4fGV7OX_qA2lV">
-    <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1540" pageHeight="1230" math="0" shadow="0">
-      <root>
-        <mxCell id="0" />
-        <mxCell id="1" parent="0" />
-        <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=27;fontColor=#223247;" value="22  配置資料：物件、Area 與設定值" vertex="1">
-          <mxGeometry height="50" width="1420" x="60" y="28" as="geometry" />
-        </mxCell>
-        <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="全部都是 Debug／Release 共用的資料結構，不是 Editor。Area 的 CameraProfileId／LightingProfileId 是字串查表鍵，不是指標；物件 Size 與 Transform.Scale 分別保存。每個結構內的成員初始值才是預設資料。" vertex="1">
-          <mxGeometry height="80" width="1420" x="60" y="90" as="geometry" />
-        </mxCell>
-        <mxCell id="SceneObjectDefinition" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;SceneObjectDefinition &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Id / Type / Active&lt;br/&gt;InitialTransform：出生與配置座標&lt;br/&gt;Size / Radius / Ramp 寸法&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Definition/SceneDefinition.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="200" width="420" x="60" y="190" as="geometry" />
-        </mxCell>
-        <mxCell id="SceneDefinition" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;SceneDefinition &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Name / PlayerId&lt;br/&gt;Objects / StageAreas&lt;br/&gt;CameraProfiles / LightingProfiles&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Definition/SceneDefinition.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="200" width="420" x="560" y="190" as="geometry" />
-        </mxCell>
-        <mxCell id="StageAreaDefinition" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;StageAreaDefinition &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Id / Bounds / Priority&lt;br/&gt;CameraProfileId / LightingProfileId&lt;br/&gt;MovementSettings：值成員&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Definition/SceneDefinition.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="200" width="420" x="1530" y="190" as="geometry" />
-        </mxCell>
-        <mxCell id="SceneObjectAppearanceSettings" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-weight:bold;font-size:16px&quot;&gt;SceneObjectAppearanceSettings «struct»&lt;/div&gt;&lt;div&gt;Tint：物件外觀&lt;br&gt;以 optional 表示是否覆寫&lt;br&gt;外輪廓位於 rendering.json&lt;br&gt;Source/Scene/Definition/SceneDefinition.h&lt;/div&gt;" vertex="1">
-          <mxGeometry height="200" width="420" x="60" y="500" as="geometry" />
-        </mxCell>
-        <mxCell id="AreaCameraSettings" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;AreaCameraSettings &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Mode / InputMode / Yaw / Pitch / FOV&lt;br/&gt;Controller / Arm：值成員&lt;br/&gt;LookAhead 與平滑設定&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Camera/AreaCameraSettings.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="200" width="420" x="1070" y="800" as="geometry" />
-        </mxCell>
-        <mxCell id="AreaMovementSettings" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;AreaMovementSettings &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Free3D / SideAxis / TopDown2D / Rail&lt;br/&gt;移動軸、軌道與輸入方向保留設定&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/AreaMovementSettings.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="200" width="420" x="1530" y="500" as="geometry" />
-        </mxCell>
-        <mxCell id="AreaLightingSettings" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;AreaLightingSettings &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Directional：光源設定&lt;br/&gt;Toon：明暗與遮罩設定&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/AreaLightingSettings.h&lt;/span&gt;" vertex="1">
-          <mxGeometry height="200" width="420" x="560" y="810" as="geometry" />
-        </mxCell>
-        <mxCell id="edge-0" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=1;entryY=0.3333333333;exitPerimeter=0;exitX=0;exitY=0.1666666667;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="SceneObjectDefinition" value="Objects：vector 值清單">
-          <mxGeometry relative="1" as="geometry" x="-0.3117647059" y="0">
-            <Array as="points">
-              <mxPoint x="500" y="223.333333" />
-              <mxPoint x="500" y="256.666667" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-240" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-1" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.3333333333;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="StageAreaDefinition" value="StageAreas：vector 值清單">
-          <mxGeometry relative="1" as="geometry" x="0" y="0">
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-2" edge="1" parent="1" source="SceneObjectDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.3333333333;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="SceneObjectAppearanceSettings" value="Appearance：optional 值">
-          <mxGeometry relative="1" as="geometry" x="0.2722222222" y="0">
-            <Array as="points">
-              <mxPoint x="200" y="480" />
-              <mxPoint x="270" y="480" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-3" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="AreaCameraSettings" value="CameraProfiles：map 值">
-          <mxGeometry relative="1" as="geometry" x="0.075" y="0">
-            <Array as="points">
-              <mxPoint x="1050" y="323.333333" />
-              <mxPoint x="1050" y="900" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-4" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.3333333333;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="AreaLightingSettings" value="LightingProfiles：map 值">
-          <mxGeometry relative="1" as="geometry" x="0.0612244898" y="0">
-            <Array as="points">
-              <mxPoint x="700" y="790" />
-              <mxPoint x="770" y="790" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-5" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.3333333333;exitPerimeter=0;exitX=1;exitY=0.5;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="AreaMovementSettings" value="DefaultMovementSettings">
-          <mxGeometry relative="1" as="geometry" x="-0.1665322581" y="0">
-            <Array as="points">
-              <mxPoint x="1510" y="290" />
-              <mxPoint x="1510" y="566.666667" />
-            </Array>
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="edge-6" edge="1" parent="1" source="StageAreaDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.6666666667;entryY=0;exitPerimeter=0;exitX=0.6666666667;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="AreaMovementSettings" value="MovementSettings">
-          <mxGeometry relative="1" as="geometry" x="0" y="0">
-            <mxPoint as="offset" x="0" y="-15" />
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=15;fontColor=#223247;" value="◆ 值成員／unique_ptr　◇ shared_ptr 共持　空心三角：繼承　虛線箭頭：函式依賴／weak_ptr（依標籤）&#xD;&#xA;藍色：Debug／Release 共用　橘色：僅 Debug　[Debug]：共用類別內的工具部分" vertex="1">
-          <mxGeometry height="75" width="1420" x="60" y="1130" as="geometry" />
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
+  <mxGraphModel grid="1" page="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" pageScale="1" pageWidth="1540" pageHeight="1230" math="0" shadow="0">
+    <root>
+      <mxCell id="0" />
+      <mxCell id="1" parent="0" />
+      <mxCell id="title" parent="1" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=27;fontColor=#223247;" value="22  配置資料：物件、Area 與設定值" vertex="1">
+        <mxGeometry height="50" width="1420" x="60" y="28" as="geometry" />
+      </mxCell>
+      <mxCell id="note" parent="1" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" value="全部都是 Debug／Release 共用的資料結構，不是 Editor。Area 的 CameraProfileId／LightingProfileId 是字串查表鍵，不是指標；物件 Size 與 Transform.Scale 分別保存。結構的成員初始值維持中性值；遊戲調整值由 JSON 提供。" vertex="1">
+        <mxGeometry height="80" width="1420" x="60" y="90" as="geometry" />
+      </mxCell>
+      <mxCell id="SceneObjectDefinition" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;SceneObjectDefinition &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Id / Type / Active&lt;br/&gt;InitialTransform：出生與配置座標&lt;br/&gt;Size / Radius / Ramp 寸法&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Definition/SceneDefinition.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="200" width="420" x="60" y="190" as="geometry" />
+      </mxCell>
+      <mxCell id="SceneDefinition" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;SceneDefinition &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Name / PlayerId&lt;br/&gt;Objects / StageAreas&lt;br/&gt;CameraProfiles / LightingProfiles&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Definition/SceneDefinition.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="200" width="420" x="560" y="190" as="geometry" />
+      </mxCell>
+      <mxCell id="StageAreaDefinition" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;StageAreaDefinition &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Id / Bounds / Priority&lt;br/&gt;CameraProfileId / LightingProfileId&lt;br/&gt;MovementSettings：值成員&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Definition/SceneDefinition.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="200" width="420" x="1530" y="190" as="geometry" />
+      </mxCell>
+      <mxCell id="SceneObjectAppearanceSettings" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-weight:bold;font-size:16px&quot;&gt;SceneObjectAppearanceSettings «struct»&lt;/div&gt;&lt;div&gt;Tint：物件外觀&lt;br&gt;以 optional 表示是否覆寫&lt;br&gt;外輪廓位於 rendering.json&lt;br&gt;Source/Scene/Definition/SceneDefinition.h&lt;/div&gt;" vertex="1">
+        <mxGeometry height="200" width="420" x="60" y="500" as="geometry" />
+      </mxCell>
+      <mxCell id="AreaCameraSettings" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;AreaCameraSettings &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Mode / InputMode / Yaw / Pitch / FOV&lt;br/&gt;Controller / Arm：值成員&lt;br/&gt;LookAhead 與平滑設定&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Camera/AreaCameraSettings.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="200" width="420" x="1070" y="800" as="geometry" />
+      </mxCell>
+      <mxCell id="AreaMovementSettings" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;AreaMovementSettings &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Free3D / SideAxis / TopDown2D / Rail&lt;br/&gt;移動軸、軌道與輸入方向保留設定&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Stage/Area/AreaSettings.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="200" width="420" x="1530" y="500" as="geometry" />
+      </mxCell>
+      <mxCell id="AreaLightingSettings" parent="1" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;AreaLightingSettings &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;Directional：光源設定&lt;br/&gt;Toon：明暗與遮罩設定&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Stage/Area/AreaSettings.h&lt;/span&gt;" vertex="1">
+        <mxGeometry height="200" width="420" x="560" y="810" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-0" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=1;entryY=0.3333333333;exitPerimeter=0;exitX=0;exitY=0.1666666667;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="SceneObjectDefinition" value="Objects：vector 值清單">
+        <mxGeometry relative="1" as="geometry" x="-0.3117647059" y="0">
+          <Array as="points">
+            <mxPoint x="500" y="223.333333" />
+            <mxPoint x="500" y="256.666667" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-240" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-1" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.3333333333;exitPerimeter=0;exitX=1;exitY=0.3333333333;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="StageAreaDefinition" value="StageAreas：vector 值清單">
+        <mxGeometry relative="1" as="geometry" x="0" y="0">
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-2" edge="1" parent="1" source="SceneObjectDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.3333333333;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="SceneObjectAppearanceSettings" value="Appearance：optional 值">
+        <mxGeometry relative="1" as="geometry" x="0.2722222222" y="0">
+          <Array as="points">
+            <mxPoint x="200" y="480" />
+            <mxPoint x="270" y="480" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-3" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.5;exitPerimeter=0;exitX=1;exitY=0.6666666667;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="AreaCameraSettings" value="CameraProfiles：map 值">
+        <mxGeometry relative="1" as="geometry" x="0.075" y="0">
+          <Array as="points">
+            <mxPoint x="1050" y="323.333333" />
+            <mxPoint x="1050" y="900" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-4" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.5;entryY=0;exitPerimeter=0;exitX=0.3333333333;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="AreaLightingSettings" value="LightingProfiles：map 值">
+        <mxGeometry relative="1" as="geometry" x="0.0612244898" y="0">
+          <Array as="points">
+            <mxPoint x="700" y="790" />
+            <mxPoint x="770" y="790" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-5" edge="1" parent="1" source="SceneDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0;entryY=0.3333333333;exitPerimeter=0;exitX=1;exitY=0.5;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="AreaMovementSettings" value="DefaultMovementSettings">
+        <mxGeometry relative="1" as="geometry" x="-0.1665322581" y="0">
+          <Array as="points">
+            <mxPoint x="1510" y="290" />
+            <mxPoint x="1510" y="566.666667" />
+          </Array>
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="edge-6" edge="1" parent="1" source="StageAreaDefinition" style="edgeStyle=none;endArrow=none;entryPerimeter=0;entryX=0.6666666667;entryY=0;exitPerimeter=0;exitX=0.6666666667;exitY=1;fontFamily=Microsoft JhengHei, Arial;fontSize=13;html=0;jettySize=0;jumpSize=6;jumpStyle=arc;labelBackgroundColor=#ffffff;noEdgeStyle=1;rounded=0;startArrow=diamond;startFill=1;strokeColor=#607287;" target="AreaMovementSettings" value="MovementSettings">
+        <mxGeometry relative="1" as="geometry" x="0" y="0">
+          <mxPoint as="offset" x="0" y="-15" />
+        </mxGeometry>
+      </mxCell>
+      <mxCell id="legend" parent="1" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=15;fontColor=#223247;" value="◆ 值成員／unique_ptr　◇ shared_ptr 共持　空心三角：繼承　虛線箭頭：函式依賴／weak_ptr（依標籤）&#13;&#10;藍色：Debug／Release 共用　橘色：僅 Debug　[Debug]：共用類別內的工具部分" vertex="1">
+        <mxGeometry height="75" width="1420" x="60" y="1130" as="geometry" />
+      </mxCell>
+    </root>
+  </mxGraphModel>
+</diagram>
+
+<diagram id="rendering-initialization-2026-11-20" name="23  繪製階段、初始化與保留依賴">
+  <mxGraphModel grid="1" gridSize="10" page="1" pageScale="1" pageWidth="1700" pageHeight="1580">
+    <root>
+      <mxCell id="0" />
+      <mxCell id="1" parent="0" />
+      <mxCell id="title" value="23  繪製階段、初始化與保留依賴" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="30" width="1570" height="50" as="geometry" />
+      </mxCell>
+      <mxCell id="note" value="這是責任分離，不是可替換圖形後端。物件仍使用具體繪圖元件，繪圖層仍經 Renderer::GetInstance() 取得裝置／context。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="95" width="1570" height="85" as="geometry" />
+      </mxCell>
+      <mxCell id="game" value="&lt;b style=&quot;font-size:19px&quot;&gt;Game&lt;/b&gt;&lt;hr/&gt;安排 Shadow → HDR 世界 → 後處理&lt;br/&gt;→ WorldOverlay → UI／文字／選單&lt;br/&gt;最後 Present&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Core/Game.cpp&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="220" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="applier" value="&lt;b style=&quot;font-size:19px&quot;&gt;SceneDefinitionApplier&lt;/b&gt;&lt;hr/&gt;新建物件：地形 → 玩家 → 敵人／Goal&lt;br/&gt;套出生設定 → Initialize → 外觀 → Add&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Definition/SceneDefinitionApplier.cpp&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="220" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="object" value="&lt;b style=&quot;font-size:19px&quot;&gt;物件 Initialize&lt;/b&gt;&lt;hr/&gt;選素材／shader，套用 JSON&lt;br/&gt;組裝動畫、碰撞、裝備、特效&lt;br/&gt;一般不是通用的重設 API&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Object/Character/Lucian/LucianCharacter.cpp&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="220" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="phase" value="&lt;b style=&quot;font-size:19px&quot;&gt;Renderer 階段設定&lt;/b&gt;&lt;hr/&gt;BeginOpaque / BeginTransparent&lt;br/&gt;BeginWorldOverlay / BeginUI&lt;br/&gt;不按物件種類做大型 switch&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Device/Renderer.cpp&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="trail" value="&lt;b style=&quot;font-size:19px&quot;&gt;LucianSwordTrail → TrailRenderer&lt;/b&gt;&lt;hr/&gt;物件：樣本、樣式、CPU 頂點&lt;br/&gt;renderer：動態 buffer、上傳、繪製&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Effects/TrailRenderer.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="resource" value="&lt;b style=&quot;font-size:19px&quot;&gt;ResourceManager&lt;/b&gt;&lt;hr/&gt;共享資源快取／背景預載&lt;br/&gt;物件與繪圖元件仍依賴此具體服務&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Resource/ResourceManager.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="550" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="special" value="&lt;b style=&quot;font-size:19px&quot;&gt;專用繪圖實作&lt;/b&gt;&lt;hr/&gt;Model / Sprite / Trail / Bullet / UI&lt;br/&gt;各自準備輸入格式與資源&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Model/ModelRenderer.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="60" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="submit" value="&lt;b style=&quot;font-size:19px&quot;&gt;Renderer 原生命令入口&lt;/b&gt;&lt;hr/&gt;Draw / DrawIndexed / DrawInstanced&lt;br/&gt;單例依賴仍在；沒有新增後端介面&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Graphics/Device/Renderer.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="600" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="failure" value="&lt;b style=&quot;font-size:19px&quot;&gt;SceneManager 失敗清理&lt;/b&gt;&lt;hr/&gt;場景初始化失敗清除半成品&lt;br/&gt;先回收預載工作再銷毀相關 Scene&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/SceneManager.cpp&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=14;fillColor=#eaf2fb;strokeColor=#6d87a6;fontFamily=Microsoft JhengHei;fontSize=16;" vertex="1" parent="1">
+        <mxGeometry x="1140" y="880" width="470" height="220" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-0" source="game" target="phase" value="安排階段" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-1" source="applier" target="object" value="初始化新物件" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-2" source="object" target="resource" value="Load*／查快取" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-3" source="object" target="trail" value="組裝元件" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-4" source="object" target="special" value="物件繪製時提交資料" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-5" source="special" target="submit" value="提出命令" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-6" source="trail" target="submit" value="Draw" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="edge-7" source="failure" target="applier" value="失敗時清理世界" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=open;dashed=1;labelBackgroundColor=#ffffff;fontSize=14;fontFamily=Microsoft JhengHei;" edge="1" parent="1">
+        <mxGeometry relative="1" as="geometry" />
+      </mxCell>
+      <mxCell id="scope" value="2026-11-20 靜態核對｜實線菱形：直接持有；虛線：呼叫／借用；空心三角：繼承。未驗證實際畫面。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei;fontSize=17;" vertex="1" parent="1">
+        <mxGeometry x="60" y="1510" width="1570" height="45" as="geometry" />
+      </mxCell>
+    </root>
+  </mxGraphModel>
+</diagram>
 </mxfile>

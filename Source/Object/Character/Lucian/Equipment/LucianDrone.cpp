@@ -1,5 +1,7 @@
 ﻿#include "Object/Character/Lucian/Equipment/LucianDrone.h"
 
+#include "Graphics/Model/ModelRenderer.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -308,25 +310,18 @@ void LucianDrone::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity
 {
     if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
 
-    m_Shader->SetGpu();
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    renderer->BindToonForDraw();
-    renderer->BindAlphaDither(alphaDither, cameraOpacity);
-    m_Model->Draw(m_Transform.GetWorldMatrix() * visualOffset, m_Appearance, true);
+    ModelDrawSettings settings;
+    settings.AlphaDither = alphaDither;
+    settings.CameraOpacity = cameraOpacity;
+    settings.IsTextureColorUsed = true;
+    ModelRenderer::Draw(*m_Model, *m_Shader, m_Transform.GetWorldMatrix() * visualOffset, m_Appearance, settings);
 }
 
 void LucianDrone::DrawShadow(const Matrix& visualOffset)
 {
     if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
 
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        renderer->SetCullMode(D3D11_CULL_FRONT);
-    }
-    m_Shader->SetVertexGpu();
-    m_Model->DrawGeometry(m_Transform.GetWorldMatrix() * visualOffset);
+    ModelRenderer::DrawShadow(*m_Model, *m_Shader, m_Transform.GetWorldMatrix() * visualOffset);
 }
 
 void LucianDrone::UpdatePose(const Vector3& targetPosition, float facingYaw, float deltaTime,

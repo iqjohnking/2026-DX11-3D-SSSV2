@@ -1,5 +1,7 @@
 ﻿#include "Object/Terrain/StageBuilding.h"
 
+#include "Graphics/Model/ModelRenderer.h"
+
 #include <array>
 #include <utility>
 
@@ -126,29 +128,14 @@ void StageBuilding::UpdateCollision()
 void StageBuilding::Draw()
 {
     if (!m_Model || !m_Shader) return;
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    m_Shader->SetGpu();
-    renderer->BindToonForDraw();
-    renderer->BindObjectAlphaDither(m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
-    m_Model->Draw(GetTransform().GetWorldMatrix(), m_Appearance, true);
+    ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
+        m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
+    settings.IsTextureColorUsed = true;
+    ModelRenderer::Draw(*m_Model, *m_Shader, GetTransform().GetWorldMatrix(), m_Appearance, settings);
 }
 
 void StageBuilding::DrawShadow()
 {
     if (!m_Model || !m_ShadowShader || !m_Texture) return;
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-    ID3D11DeviceContext* context = renderer->GetContext();
-    if (!context) return;
-
-    Microsoft::WRL::ComPtr<ID3D11PixelShader> previousShader;
-    context->PSGetShader(previousShader.GetAddressOf(), nullptr, nullptr);
-    renderer->SetCullMode(D3D11_CULL_FRONT);
-    renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Wrap);
-    m_ShadowShader->SetGpu();
-    m_Texture->SetGpu();
-    m_Model->DrawGeometry(GetTransform().GetWorldMatrix());
-    context->PSSetShader(previousShader.Get(), nullptr, 0);
+    ModelRenderer::DrawShadow(*m_Model, *m_ShadowShader, GetTransform().GetWorldMatrix(), *m_Texture);
 }

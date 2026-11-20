@@ -4,7 +4,7 @@
 #include <vector>
 #include <SimpleMath.h>
 #include "UI/Pause/PauseMenuDefinition.h"
-#include "UI/Pause/PauseMenuRenderer.h"
+#include "Graphics/UI/PauseMenuRenderer.h"
 
 class Renderer;
 class TextRenderer;

@@ -18,11 +18,12 @@
 - **使用技巧**：往下做表面查詢取得高度與法線（和 Foot IK 共用，見 8.7）；用法線建立切平面讓圖案貼在斜面上；稍微抬高一點避免 Z-fighting。
 - **設定**：[ground_indicator.json](../../../assets/settings/ground_indicator.json)。
 - **限制**：標示的是「正下方」，不是預測的落點。
-- **實作**：[PlayerGroundIndicator.cpp](../../../Source/Object/Character/PlayerGroundIndicator.cpp)
+- **分工**：一般腳下提示由 `PlayerGroundIndicator` 管理，二段跳殘留圈由 `DoubleJumpCircles` 管理；兩者共用 `SpriteBase`／`SpriteRenderer` 的圖形機制。
+- **實作**：[PlayerGroundIndicator.cpp](../../../Source/Object/Character/PlayerGroundIndicator.cpp)、[DoubleJumpCircles.cpp](../../../Source/Object/Character/DoubleJumpCircles.cpp)
 
 ## 10.3 暫停選單與 Photo Mode（原 F217–F220）
 
-暫停時世界停止更新，選單有繼續、選項、拍照模式、回標題。Photo Mode 可以自由移動鏡頭，並可隱藏 HUD。
+暫停時世界停止更新，選單有繼續、選項、拍照模式、回標題。Photo Mode 可以自由移動鏡頭，並可隱藏 HUD。選單操作仍由 `PauseMenu` 處理，View 準備色塊，GPU 資源與批次送出由 [PauseMenuRenderer](../../../Source/Graphics/UI/PauseMenuRenderer.cpp) 處理。
 
 - **使用技巧**：暫停是「跳過世界更新」而不是停止整個主迴圈；開關選單的那一幀也算暫停，避免同一次按鍵又觸發遊戲動作；Photo Mode 另建一個自由鏡頭控制器，離開時還原原本的鏡頭；選單用狀態機管理各頁面。
 - **設定**：[pause_menu.json](../../../assets/settings/pause_menu.json)。

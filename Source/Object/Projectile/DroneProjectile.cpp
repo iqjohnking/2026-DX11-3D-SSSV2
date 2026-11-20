@@ -1,5 +1,8 @@
 ﻿#include "Object/Projectile/DroneProjectile.h"
 
+#include "Graphics/Model/ModelRenderer.h"
+#include "Graphics/Material/ModelAppearance.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -114,12 +117,8 @@ void DroneProjectile::Draw()
 {
     if (!m_Model || !m_Shader || !m_Model->IsValid()) return;
 
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    m_Shader->SetGpu();
-    renderer->BindToonForDraw();
-    renderer->BindObjectAlphaDither(m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
+    ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
+        m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
     const Matrix world = Matrix::CreateScale(m_Radius) * Matrix::CreateTranslation(GetTransform().GetPosition());
-    m_Model->Draw(world, InstanceOverride{});
+    ModelRenderer::Draw(*m_Model, *m_Shader, world, ModelAppearance{}, settings);
 }

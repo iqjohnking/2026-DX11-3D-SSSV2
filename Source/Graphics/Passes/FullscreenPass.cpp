@@ -105,7 +105,7 @@ HRESULT FullscreenPass::Execute(Renderer& renderer, ID3D11ShaderResourceView* in
     context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
     ID3D11ShaderResourceView* inputs[] = {input, secondInput};
     context->PSSetShaderResources(ShaderSlots::kPostProcessInput, 2, inputs);
-    context->Draw(3, 0);
+    renderer.Draw(3);
     // 次のパスや次フレームで同じテクスチャを描画先にできるよう解除する。
     ID3D11ShaderResourceView* empty[] = {nullptr, nullptr};
     context->PSSetShaderResources(ShaderSlots::kPostProcessInput, 2, empty);

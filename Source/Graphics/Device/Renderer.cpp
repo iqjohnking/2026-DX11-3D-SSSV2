@@ -11,7 +11,6 @@
 
 #include "Camera/Camera.h"
 
-#include "Graphics/Material/AlphaDitherResolve.h"
 #include "Graphics/Material/InstanceOverride.h"
 #include "Graphics/Material/OutlineSettings.h"
 #include "Graphics/Material/Shader.h"
@@ -436,7 +435,7 @@ void Renderer::DrawVertexNormals(UINT vertexCount, bool isSkinned)
     SetDepthMode(DepthMode::ReadOnly);
     SetBlendMode(BlendMode::Opaque);
     m_Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);
-    m_Context->Draw(vertexCount, 0);
+    Draw(vertexCount);
 
     // 次のメッシュ・半透明オブジェクト・UI へ線用 Shader や深度設定を残さない。
     m_Context->VSSetShader(previousVertexShader.Get(), nullptr, 0);
@@ -606,12 +605,6 @@ void Renderer::BindAlphaDither(const AlphaDitherParams& params, float cameraOpac
     m_DitherTexture->SetGpu(ShaderSlots::DitherTexture);
 }
 
-void Renderer::BindObjectAlphaDither(const CameraInteractionSettings& interaction, float cameraOpacity)
-{
-    // 共通値を基準に、物体ごとの有効状態と距離の上書きを反映する。
-    BindAlphaDither(ResolveCameraDitherParams(interaction, m_DefaultAlphaDither), cameraOpacity);
-}
-
 void Renderer::BindAlphaDitherWithoutFarFade(float cameraOpacity)
 {
     AlphaDitherParams params = m_DefaultAlphaDither;
@@ -767,4 +760,71 @@ void Renderer::SetViewProjection(const DirectX::SimpleMath::Matrix& view, const 
 {
     m_Matrices.View = view;
     m_Matrices.Projection = projection;
+}
+
+void Renderer::Draw(UINT vertexCount, UINT startVertex)
+{
+    if (!m_Context || vertexCount == 0) return;
+
+    m_Context->Draw(vertexCount, startVertex);
+}
+
+void Renderer::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
+{
+    if (!m_Context || indexCount == 0) return;
+
+    m_Context->DrawIndexed(indexCount, startIndex, baseVertex);
+}
+
+void Renderer::DrawInstanced(UINT vertexCount, UINT instanceCount, UINT startVertex, UINT startInstance)
+{
+    if (!m_Context || vertexCount == 0 || instanceCount == 0) return;
+
+    m_Context->DrawInstanced(vertexCount, instanceCount, startVertex, startInstance);
+}
+
+void Renderer::BeginOpaque(const Camera& camera)
+{
+    SetCamera(camera);
+    SetDepthMode(DepthMode::ReadWrite);
+    SetBlendMode(BlendMode::Opaque);
+    SetCullMode(D3D11_CULL_BACK);
+    SetTextureAddressMode(TextureAddressMode::Wrap);
+}
+
+void Renderer::BeginTransparent(const Camera& camera)
+{
+    SetCamera(camera);
+    SetDepthMode(DepthMode::ReadOnly);
+    SetBlendMode(BlendMode::Alpha);
+    SetCullMode(D3D11_CULL_NONE);
+    SetTextureAddressMode(TextureAddressMode::Clamp);
+}
+
+void Renderer::BeginWorldOverlay(const Camera& camera)
+{
+    // 後処理の後は、画面に 3D の深度を再び結んで重ねる。
+    BindBackBuffer();
+    BeginTransparent(camera);
+}
+
+void Renderer::BeginUI()
+{
+    SetProjection2D();
+    SetDepthMode(DepthMode::Disabled);
+    SetBlendMode(BlendMode::Alpha);
+    SetCullMode(D3D11_CULL_NONE);
+    SetTextureAddressMode(TextureAddressMode::Clamp);
+}
+
+bool Renderer::BeginLoadingScreen()
+{
+    if (!m_Context || !m_RenderTarget) return false;
+
+    ID3D11RenderTargetView* target = m_RenderTarget.Get();
+    constexpr float kBlack[] = {0.0f, 0.0f, 0.0f, 1.0f};
+    m_Context->OMSetRenderTargets(1, &target, nullptr);
+    m_Context->ClearRenderTargetView(target, kBlack);
+    BeginUI();
+    return true;
 }

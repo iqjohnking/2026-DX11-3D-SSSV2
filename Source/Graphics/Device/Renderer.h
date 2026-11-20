@@ -9,7 +9,6 @@
 #include "Scene/SceneLightingSettings.h"
 #include "Graphics/Material/AlphaDitherParams.h"
 
-struct CameraInteractionSettings;
 struct InstanceOverride;
 struct OutlineSettings;
 class Camera;
@@ -38,6 +37,16 @@ public:
     HRESULT DrawText();
     HRESULT Present();
     void Shutdown();
+    // Game が段階の順序を決め、GPU の共通状態はここで設定する。
+    void BeginOpaque(const Camera& camera);
+    void BeginTransparent(const Camera& camera);
+    void BeginWorldOverlay(const Camera& camera);
+    void BeginUI();
+    bool BeginLoadingScreen();
+    // 自製描画の送出入口。入力の違いは各専用 renderer が設定する。
+    void Draw(UINT vertexCount, UINT startVertex = 0);
+    void DrawIndexed(UINT indexCount, UINT startIndex = 0, INT baseVertex = 0);
+    void DrawInstanced(UINT vertexCount, UINT instanceCount, UINT startVertex = 0, UINT startInstance = 0);
     void SetCamera(const Camera& camera);
     void SetProjection2D();
     void SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection);
@@ -65,12 +74,6 @@ public:
         float shadowSampleOffset);
     // cameraOpacity は物体ごとの実行時の不透明度。設定値とは別に、描画のたびに渡す。
     void BindAlphaDither(const AlphaDitherParams& params, float cameraOpacity = 1.0f);
-    // 物体ごとのカメラ設定（近距離・遠距離フェードの有効状態と個別の上書き）を、
-    // 共通値（SetDefaultAlphaDither）へ反映してから結ぶ。
-    // 地形・敵・子弾など、Lucian 以外の物体の描画はすべてこの関数を呼ぶ。
-    // 描画側が共通値の取得や距離の換算を繰り返さずに済み、結び方を変えるときはここだけを直せばよい。
-    // cameraOpacity は遮蔽による実行時の不透明度で、設定値とは別に毎回渡す。
-    void BindObjectAlphaDither(const CameraInteractionSettings& interaction, float cameraOpacity = 1.0f);
     // Lucian 以外のモデルの近距離フェード。遠距離フェードは使わない。
     void SetDefaultAlphaDither(const AlphaDitherParams& params) { m_DefaultAlphaDither = params; }
     const AlphaDitherParams& GetDefaultAlphaDither() const { return m_DefaultAlphaDither; }

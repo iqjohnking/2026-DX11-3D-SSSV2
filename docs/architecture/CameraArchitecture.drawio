@@ -124,7 +124,7 @@
         <mxCell id="title" value="02  相機：Area 設定資料與套用" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=27;fontColor=#223247;" vertex="1" parent="1">
           <mxGeometry x="60" y="28" width="1420" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="note" value="設定結構中的成員初始值是預設參數；載入 JSON 後的值由遊戲使用。Editor 修改相同資料，Writer 的 WriteCamera() 只轉成 JSON，最後由 Save() 寫檔。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" vertex="1" parent="1">
+        <mxCell id="note" value="設定結構的成員初始值維持中性值；遊戲調整參數由載入的 JSON 提供。Editor 修改相同資料，Writer 的 WriteCamera() 只轉成 JSON，最後由 Save() 寫檔。" style="text;html=0;align=left;verticalAlign=top;whiteSpace=wrap;fontFamily=Microsoft JhengHei, Arial;fontSize=17;fontColor=#223247;" vertex="1" parent="1">
           <mxGeometry x="60" y="90" width="1420" height="80" as="geometry" />
         </mxCell>
         <mxCell id="SceneDefinition" value="&lt;div style=&quot;font-size:19px;font-weight:bold&quot;&gt;SceneDefinition &lt;span style=&quot;font-size:13px&quot;&gt;«struct»&lt;/span&gt;&lt;/div&gt;&lt;hr/&gt;CameraProfiles：ID → 設定&lt;br/&gt;DefaultCameraProfileId&lt;br/&gt;StageAreas 的 CameraProfileId&lt;br/&gt;&lt;span style=&quot;font-size:13px;color:#526277&quot;&gt;Source/Scene/Definition/SceneDefinition.h&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;spacing=12;fontFamily=Microsoft JhengHei, Arial;fontSize=16;fontColor=#223247;fillColor=#edf4fb;strokeColor=#839bb5;" vertex="1" parent="1">

@@ -477,7 +477,7 @@ HRESULT Game::Draw()
     }
 
     const bool isLoading = m_SceneManager->IsLoading();
-    if (isLoading && m_LoadingScreen)
+    if (isLoading && m_LoadingScreen && m_Renderer->BeginLoadingScreen())
     {
         m_LoadingScreen->Draw(*m_Renderer, m_SceneManager->GetLoadError());
     }
@@ -499,7 +499,7 @@ HRESULT Game::Draw()
         m_ShadowMapPass.BindForLighting(*m_Renderer);
 
         // 場面のカメラと光源を設定し、不透明な 3D オブジェクトを描く。
-        m_Renderer->SetCamera(camera);
+        m_Renderer->BeginOpaque(camera);
         m_Renderer->SetDirectionalLight(scene->GetDirectionalLight());
         m_Renderer->SetToonParams(scene->GetToonSettings());
 #if defined(_DEBUG)
@@ -512,11 +512,7 @@ HRESULT Game::Draw()
         m_BulletManager->DrawOpaque();
 
         // 半透明は HDR 内で混色し、先に描いた 3D の深度には書き込まない。
-        m_Renderer->SetCamera(camera);
-        m_Renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
-        m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
-        m_Renderer->SetCullMode(D3D11_CULL_NONE);
-        m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
+        m_Renderer->BeginTransparent(camera);
         objects.Draw(RenderLayer::WorldTransparent, camera);
         m_BulletManager->DrawTranslucent();
 
@@ -531,19 +527,11 @@ HRESULT Game::Draw()
         if (FAILED(postProcessResult)) return postProcessResult;
 
         // 着地点などの表示は露出の影響を受けず、3D の深度による遮蔽だけを使う。
-        m_Renderer->SetCamera(camera);
-        m_Renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
-        m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
-        m_Renderer->SetCullMode(D3D11_CULL_NONE);
-        m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
+        m_Renderer->BeginWorldOverlay(camera);
         objects.Draw(RenderLayer::WorldOverlay, camera);
 
         // ゲーム UI は画面座標で描き、3D の深度を使わない。
-        m_Renderer->SetProjection2D();
-        m_Renderer->SetDepthMode(Renderer::DepthMode::Disabled);
-        m_Renderer->SetBlendMode(Renderer::BlendMode::Alpha);
-        m_Renderer->SetCullMode(D3D11_CULL_NONE);
-        m_Renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
+        m_Renderer->BeginUI();
         if (!m_PauseMenu || m_PauseMenu->IsHudVisible())
         {
             objects.Draw(RenderLayer::UI, camera);

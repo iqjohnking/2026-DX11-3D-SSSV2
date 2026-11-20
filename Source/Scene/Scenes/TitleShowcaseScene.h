@@ -4,7 +4,7 @@
 #include "Scene/SceneBase.h"
 #include "Scene/Definition/SceneDefinition.h"
 #include "Scene/Scenes/TitleShowcaseSettings.h"
-#include "UI/Pause/PauseMenuRenderer.h"
+#include "Graphics/UI/PauseMenuRenderer.h"
 
 class LucianCharacter;
 class Texture;

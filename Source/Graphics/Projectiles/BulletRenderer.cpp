@@ -1,4 +1,4 @@
-﻿#include "Object/Projectile/BulletRenderer.h"
+﻿#include "Graphics/Projectiles/BulletRenderer.h"
 
 #include <algorithm>
 #include <array>
@@ -207,7 +207,7 @@ void BulletRenderer::Draw(std::span<const BulletInstanceData> instances, BulletB
     context->VSSetShaderResources(ShaderSlots::kBulletInstances, 1, &view);
     ID3D11Buffer* styleBuffer = m_StyleBuffer.Get();
     context->PSSetConstantBuffers(ShaderSlots::kBulletStyles, 1, &styleBuffer);
-    context->DrawInstanced(kVerticesPerBullet, static_cast<UINT>(instances.size()), 0, 0);
+    renderer->DrawInstanced(kVerticesPerBullet, static_cast<UINT>(instances.size()));
     // 他の描画が同じスロットを読まないよう、借りた SRV を外す。
     ID3D11ShaderResourceView* empty = nullptr;
     context->VSSetShaderResources(ShaderSlots::kBulletInstances, 1, &empty);

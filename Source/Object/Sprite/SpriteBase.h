@@ -3,15 +3,12 @@
 #include <array>
 #include <memory>
 #include <string>
-#include <d3d11.h>
-#include <wrl/client.h>
 
 #include "Object/ObjectBase.h"
 #include "Object/Sprite/Animation2D.h"
-#include "Graphics/Model/Vertex3D.h"
+#include "Graphics/Sprites/SpriteRenderer.h"
 
 class Texture;
-class Shader;
 
 // 画像、見た目、スプライトシートアニメーションを共用する抽象基底。
 // 座標系、投影、カメラへの向きは派生クラスが決める。
@@ -48,9 +45,8 @@ protected:
 
 private:
     std::shared_ptr<const Texture> m_Texture;
-    std::shared_ptr<const Shader> m_Shader;
     std::array<Vertex3D, 4> m_Vertices{};
-    Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;
+    SpriteRenderer m_Renderer;
     // 初期サイズは 1×1。UI はピクセル、Billboard はワールド単位で指定する。
     DirectX::SimpleMath::Vector2 m_Size{1.0f, 1.0f};
     DirectX::SimpleMath::Vector2 m_UvPosition{0.0f, 0.0f};

@@ -34,15 +34,17 @@
 揮刀時刀身掃過的地方留下一條帶狀光軌，依輕、中、重攻擊使用不同樣式，隨時間淡出。
 
 - **使用技巧**：Ribbon Trail——每幀取刀身根部與刀尖兩個世界座標當樣本，連續樣本以 Triangle Strip 連成帶面；樣本之間用 **Catmull-Rom 樣條**補點讓弧線平滑；每個樣本記錄年齡，顏色與 UV 依年齡變化；刀尖瞬移超過 breakDistance 就斷開成新的一段，避免拉出長線。
+- **分工**：`LucianSwordTrail` 記錄樣本、計算 CPU 頂點與樣式範圍；`TrailRenderer` 持有動態 buffer，負責上傳、狀態設定與繪製送出。
 - **設定**：`sword_trails.json` 各強度的 lifetimeSeconds、subdivisions、maxPoints、breakDistance、bladeStartRatio、startColor、endColor、intensity。
 - **限制**：劍光只是畫面效果，不參與傷害判定。軌跡物件停用時不記錄樣本（標題展示場景會停用它）。
-- **實作**：[LucianSwordTrail.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordTrail.cpp)、[LucianSword.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSword.cpp)
+- **實作**：[LucianSwordTrail.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordTrail.cpp)、[TrailRenderer.cpp](../../../Source/Graphics/Effects/TrailRenderer.cpp)、[LucianSword.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSword.cpp)
 
 ## 7.5 精準迴避反擊的分身劍（原 F172）
 
 反擊時原本的劍隱藏，周圍出現多把分身劍依序揮砍，各自留下劍光。
 
 - **使用技巧**：程序化動畫——每把劍隨機決定方位、半徑、高度、開始時間與時長，姿勢用 SmoothStep 進度加四元數插值算出；每把劍用獨立的 stream 寫入同一個軌跡物件，軌跡彼此不會連在一起。
+- **繪製**：`ModelRenderer::DrawCopies()` 與 `DrawCopiesShadow()` 各準備一次共通狀態，再依姿勢逐把繪製；保留每把劍本體與外框的順序，不是 GPU Instancing。
 - **設定**：`lucian.json` 的 `swordSlashes`（count、時間、半徑、高度、弧度）。
 - **限制**：分身劍沒有碰撞體，傷害來自 1.10 的範圍事件。
 - **實作**：[LucianSwordSlashes.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordSlashes.cpp)

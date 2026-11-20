@@ -103,8 +103,8 @@
     <ClCompile Include="Source\UI\Pause\PauseMenuDataLoader.cpp">
       <Filter>Source\UI\Pause</Filter>
     </ClCompile>
-    <ClCompile Include="Source\UI\Pause\PauseMenuRenderer.cpp">
-      <Filter>Source\UI\Pause</Filter>
+    <ClCompile Include="Source\Graphics\UI\PauseMenuRenderer.cpp">
+      <Filter>Source\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\Pause\PauseMenuView.cpp">
       <Filter>Source\UI\Pause</Filter>
@@ -189,8 +189,8 @@
     <ClInclude Include="Source\UI\Pause\PauseMenuDefinition.h">
       <Filter>Source\UI\Pause</Filter>
     </ClInclude>
-    <ClInclude Include="Source\UI\Pause\PauseMenuRenderer.h">
-      <Filter>Source\UI\Pause</Filter>
+    <ClInclude Include="Source\Graphics\UI\PauseMenuRenderer.h">
+      <Filter>Source\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Source\UI\Pause\PauseMenuView.h">
       <Filter>Source\UI\Pause</Filter>
@@ -985,8 +985,8 @@
     <ClInclude Include="Source\Object\Projectile\BulletManager.h">
       <Filter>Source\Object\Projectile</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Projectile\BulletRenderer.h">
-      <Filter>Source\Object\Projectile</Filter>
+    <ClInclude Include="Source\Graphics\Projectiles\BulletRenderer.h">
+      <Filter>Source\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Projectile\Definition\BulletStyleLoader.h">
       <Filter>Source\Object\Projectile\Definition</Filter>
@@ -1003,8 +1003,8 @@
     <ClCompile Include="Source\Object\Projectile\BulletManager.cpp">
       <Filter>Source\Object\Projectile</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Object\Projectile\BulletRenderer.cpp">
-      <Filter>Source\Object\Projectile</Filter>
+    <ClCompile Include="Source\Graphics\Projectiles\BulletRenderer.cpp">
+      <Filter>Source\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Projectile\Definition\BulletStyleLoader.cpp">
       <Filter>Source\Object\Projectile\Definition</Filter>
@@ -1401,8 +1401,10 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Object\Character\DoubleJumpCircles.h"><Filter>Source\Object\Character</Filter></ClInclude>
     <ClInclude Include="Source\Object\Character\GroundAttackWarning.h"><Filter>Source\Object\Character</Filter></ClInclude>
     <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h"><Filter>Source\Object\Character</Filter></ClInclude>
+    <ClCompile Include="Source\Object\Character\DoubleJumpCircles.cpp"><Filter>Source\Object\Character</Filter></ClCompile>
     <ClCompile Include="Source\Object\Character\GroundAttackWarning.cpp"><Filter>Source\Object\Character</Filter></ClCompile>
     <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp"><Filter>Source\Object\Character</Filter></ClCompile>
   </ItemGroup>
@@ -1805,5 +1807,27 @@
     <None Include="assets\settings\title_showcase_settings.json"><Filter>assets\settings</Filter></None>
     <None Include="assets\stage\title_showcase_stage.json"><Filter>assets\stage</Filter></None>
     <None Include="assets\texture\title_showcase_overlay.png"><Filter>assets\texture</Filter></None>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\Graphics\Sprites\SpriteRenderer.h">
+      <Filter>Source\Graphics</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Graphics\Sprites\SpriteRenderer.cpp">
+      <Filter>Source\Graphics</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Graphics\Effects\TrailRenderer.h">
+      <Filter>Source\Graphics</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Graphics\Effects\TrailRenderer.cpp">
+      <Filter>Source\Graphics</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\Graphics\Model\ModelRenderer.h">
+      <Filter>Source\Graphics\Model</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Graphics\Model\ModelRenderer.cpp">
+      <Filter>Source\Graphics\Model</Filter>
+    </ClCompile>
   </ItemGroup>
 </Project>

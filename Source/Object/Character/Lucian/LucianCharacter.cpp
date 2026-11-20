@@ -1,5 +1,7 @@
 ﻿#include "Object/Character/Lucian/LucianCharacter.h"
 
+#include "Graphics/Model/ModelRenderer.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -23,7 +25,6 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/AlphaDitherResolve.h"
 #include "Graphics/Material/Shader.h"
-#include "Graphics/Material/ShaderSlots.h"
 #include "Graphics/Model/SkinnedModel.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"
 #include "Graphics/Particles/ParticleManager.h"
@@ -1285,9 +1286,10 @@ void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isL
 }
 
 // ===== 顔 SDF の設定とキャラクター描画 =====
-void LucianCharacter::BindFaceSDF(const Matrix& modelWorld)
+FaceSDFDrawData LucianCharacter::GetFaceSDFDrawData(const Matrix& modelWorld) const
 {
-    if (!m_FaceSDFTexture) return;
+    FaceSDFDrawData face;
+    if (!m_IsFaceSDFEnabled || !m_FaceSDFTexture) return face;
 
     using namespace DirectX::SimpleMath;
     // V1 と同じ Head の現在姿勢から、モデルの -Z 前方・+X 右・+Y 上を求める。
@@ -1298,12 +1300,14 @@ void LucianCharacter::BindFaceSDF(const Matrix& modelWorld)
     forward.Normalize();
     right.Normalize();
     up.Normalize();
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        renderer->SetFaceSDF(forward, right, up, true,
-            headWorld.Translation(), m_IsFaceCastShadowEnabled, m_FaceShadowSampleOffset);
-    }
-    m_FaceSDFTexture->SetGpu(ShaderSlots::FaceSDFTexture);
+    face.Forward = forward;
+    face.Right = right;
+    face.Up = up;
+    face.ShadowOrigin = headWorld.Translation();
+    face.Image = m_FaceSDFTexture.get();
+    face.IsCastShadowEnabled = m_IsFaceCastShadowEnabled;
+    face.ShadowSampleOffset = m_FaceShadowSampleOffset;
+    return face;
 }
 
 void LucianCharacter::Draw()
@@ -1313,35 +1317,24 @@ void LucianCharacter::Draw()
     const float deathOpacity = (IsAlive() ? 1.0f : m_DeathOpacity) * m_PresentationOpacity;
     if (deathOpacity <= 0.0f) return;
 
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    // V1 と同じく、髪や服の両面を描画する。後続オブジェクトには既定の Cull を戻す。
-    renderer->SetCullMode(D3D11_CULL_NONE);
-    m_Shader->SetGpu();
-    renderer->BindToonForDraw();
-    // 近距離・遠距離フェードは Lucian 自身の設定（rendering.json の値に、場面のカメラ設定を反映したもの）。
-    // 剣と無人機は主役の付属物なので、同じ値をそのまま渡して距離による見え方を揃える。
+    // 剣と無人機にも同じフェードを渡し、付属物の見え方を揃える。
     const AlphaDitherParams params = ResolveCameraDitherParams(m_CameraInteraction.GetSettings(), m_AlphaDitherParams);
     const float cameraOpacity = m_CameraInteraction.GetOpacity() * deathOpacity;
-    renderer->BindAlphaDither(params, cameraOpacity);
     const Matrix hitWorld = GetHitModelWorld();
     const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
     const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
     const Matrix modelWorld = hitWorld * swayOffset;
-    if (m_IsFaceSDFEnabled)
-    {
-        BindFaceSDF(modelWorld);
-    }
     if (!IsHiddenByJustEvadeAttack())
     {
-        m_SkinningPalette.Bind(m_AnimationController.GetBoneMatrices());
+        ModelDrawSettings settings;
+        settings.AlphaDither = params;
+        settings.CameraOpacity = cameraOpacity;
+        settings.IsDoubleSided = true;
+        const FaceSDFDrawData face = GetFaceSDFDrawData(modelWorld);
         const MeshRenderer* skirtMesh = m_SkirtCloth.GetRenderMesh();
-        m_Model->Draw(modelWorld, m_Appearance, {m_SkirtMeshIndex, skirtMesh});
+        ModelRenderer::Draw(*m_Model, *m_Shader, modelWorld, m_Appearance, settings,
+            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SkirtMeshIndex, skirtMesh}, face);
     }
-    renderer->SetCullMode(D3D11_CULL_BACK);
-    // 次の装備・オブジェクトへ、顔 SDF や頭の姿勢を残さない。
-    renderer->BindToonForDraw();
     m_Sword.DrawCopies(m_SwordSlashes.GetActivePoses(), params, cameraOpacity);
     if (!m_SwordSlashes.IsOriginalSwordHidden())
     {
@@ -1371,20 +1364,15 @@ void LucianCharacter::DrawShadow()
     const float deathOpacity = (IsAlive() ? 1.0f : m_DeathOpacity) * m_PresentationOpacity;
     if (deathOpacity <= 0.0f) return;
 
-    // V1 と同じく髪・服は両面を投影し、更新済みの骨姿勢をそのまま使う。
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        renderer->SetCullMode(D3D11_CULL_NONE);
-    }
-    m_Shader->SetVertexGpu();
-    m_SkinningPalette.Bind(m_AnimationController.GetBoneMatrices());
+    // 髪・服は両面を投影し、更新済みの骨姿勢をそのまま使う。
     const MeshRenderer* skirtMesh = m_SkirtCloth.GetRenderMesh();
     const Matrix hitWorld = GetHitModelWorld();
     const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
     const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
     if (!IsHiddenByJustEvadeAttack())
     {
-        m_Model->DrawGeometry(hitWorld * swayOffset, {m_SkirtMeshIndex, skirtMesh});
+        ModelRenderer::DrawShadow(*m_Model, *m_Shader, hitWorld * swayOffset,
+            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SkirtMeshIndex, skirtMesh}, true);
     }
     m_Sword.DrawCopiesShadow(m_SwordSlashes.GetActivePoses());
     if (!m_SwordSlashes.IsOriginalSwordHidden())

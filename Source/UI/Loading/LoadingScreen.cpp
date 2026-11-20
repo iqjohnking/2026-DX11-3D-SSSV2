@@ -72,18 +72,6 @@ void LoadingScreen::Update(float deltaTime)
 
 void LoadingScreen::Draw(Renderer& renderer, const std::string& loadError)
 {
-    ID3D11DeviceContext* context = renderer.GetContext();
-    ID3D11RenderTargetView* target = renderer.GetBackBufferTarget();
-    if (!context || !target) return;
-
-    constexpr float kBlack[] = {0.0f, 0.0f, 0.0f, 1.0f};
-    context->OMSetRenderTargets(1, &target, nullptr);
-    context->ClearRenderTargetView(target, kBlack);
-    renderer.SetProjection2D();
-    renderer.SetDepthMode(Renderer::DepthMode::Disabled);
-    renderer.SetBlendMode(Renderer::BlendMode::Alpha);
-    renderer.SetCullMode(D3D11_CULL_NONE);
-    renderer.SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
     const float width = static_cast<float>(renderer.GetWidth());
     const float height = static_cast<float>(renderer.GetHeight());
     if (m_Sprite)

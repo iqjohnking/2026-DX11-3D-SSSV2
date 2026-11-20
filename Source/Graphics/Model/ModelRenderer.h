@@ -1,0 +1,57 @@
+﻿#pragma once
+
+#include <span>
+#include <vector>
+#include "Graphics/Material/AlphaDitherParams.h"
+#include "Graphics/Model/SkinnedModel.h"
+
+class Shader;
+class StaticModel;
+class SkinningPalette;
+struct CameraInteractionSettings;
+
+// 一回の描画に使う値。ゲーム状態や GPU 資源は持たない。
+struct ModelDrawSettings
+{
+    AlphaDitherParams AlphaDither;
+    float CameraOpacity = 1.0f;
+    bool IsDoubleSided = false;
+    bool IsTextureColorUsed = false;
+};
+
+// 現在の頭部姿勢から作る顔 SDF の入力。画像は描画中だけ借用する。
+struct FaceSDFDrawData
+{
+    DirectX::SimpleMath::Vector3 Forward{};
+    DirectX::SimpleMath::Vector3 Right{};
+    DirectX::SimpleMath::Vector3 Up{};
+    DirectX::SimpleMath::Vector3 ShadowOrigin{};
+    const Texture* Image = nullptr;
+    bool IsCastShadowEnabled = false;
+    float ShadowSampleOffset = 0.0f;
+};
+
+// オブジェクトから受け取った値を GPU へ設定し、モデルを描く。
+namespace ModelRenderer
+{
+    ModelDrawSettings GetObjectDrawSettings(const CameraInteractionSettings& interaction, float cameraOpacity);
+    void Draw(const StaticModel& model, const Shader& shader,
+        const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance, const ModelDrawSettings& settings);
+    void Draw(const SkinnedModel& model, const Shader& shader,
+        const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance, const ModelDrawSettings& settings,
+        const SkinningPalette& palette, const std::vector<DirectX::SimpleMath::Matrix>& bones,
+        const SkinnedMeshReplacement& replacement = {}, const FaceSDFDrawData& face = {});
+    // 共通状態は一度だけ設定し、本体と外輪郭は姿勢ごとに描く。
+    void DrawCopies(const StaticModel& model, const Shader& shader,
+        const DirectX::SimpleMath::Matrix& localTransform, std::span<const DirectX::SimpleMath::Matrix> poses,
+        const ModelAppearance& appearance, const ModelDrawSettings& settings);
+    void DrawShadow(const StaticModel& model, const Shader& shader, const DirectX::SimpleMath::Matrix& world);
+    // 透明部分を除外する影。影パスから借りた PS は描画後に戻す。
+    void DrawShadow(const StaticModel& model, const Shader& shader,
+        const DirectX::SimpleMath::Matrix& world, const Texture& texture);
+    void DrawCopiesShadow(const StaticModel& model, const Shader& shader,
+        const DirectX::SimpleMath::Matrix& localTransform, std::span<const DirectX::SimpleMath::Matrix> poses);
+    void DrawShadow(const SkinnedModel& model, const Shader& shader, const DirectX::SimpleMath::Matrix& world,
+        const SkinningPalette& palette, const std::vector<DirectX::SimpleMath::Matrix>& bones,
+        const SkinnedMeshReplacement& replacement = {}, bool isDoubleSided = false);
+}

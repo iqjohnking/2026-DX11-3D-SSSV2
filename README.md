@@ -5,6 +5,10 @@
 Debug は開発ツール版、Release はゲーム本体のみの版（規則は [AGENTS.md](AGENTS.md) の Debug／Release に関する項目を参照）。F1／F2／F3、0 キーによるシーン切り替えなどの開発用ショートカット、ステージエディター、ImGui パネルは Debug のみ提供する。
 以下の各段階の章は当時の説明を残している。現在のコードまたは AGENTS.md と異なる場合は、コードと AGENTS.md を優先する。
 
+## 文件入口
+
+文件分類與查證範圍見 [docs/README.md](docs/README.md)。目前的繪製責任、初始化與解耦合界線見 [繪製與初始化架構](docs/architecture/rendering.md)。
+
 ## プログラムの流れ
 
 `main.cpp` → `Application::Run()` → `Game::Update()`／`Game::Draw()`。

@@ -1,5 +1,7 @@
 ﻿#include "Object/Character/Lucian/Equipment/LucianSword.h"
 
+#include "Graphics/Model/ModelRenderer.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -181,56 +183,34 @@ void LucianSword::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity
 {
     if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
 
-    m_Shader->SetGpu();
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    renderer->BindToonForDraw();
-    renderer->BindAlphaDither(alphaDither, cameraOpacity);
-    m_Model->Draw(m_World * visualOffset, m_Appearance);
+    ModelDrawSettings settings;
+    settings.AlphaDither = alphaDither;
+    settings.CameraOpacity = cameraOpacity;
+    ModelRenderer::Draw(*m_Model, *m_Shader, m_World * visualOffset, m_Appearance, settings);
 }
 
 void LucianSword::DrawShadow(const Matrix& visualOffset)
 {
     if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
 
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        renderer->SetCullMode(D3D11_CULL_FRONT);
-    }
-    m_Shader->SetVertexGpu();
-    m_Model->DrawGeometry(m_World * visualOffset);
+    ModelRenderer::DrawShadow(*m_Model, *m_Shader, m_World * visualOffset);
 }
 
 void LucianSword::DrawCopies(std::span<const Matrix> poses, const AlphaDitherParams& alphaDither, float cameraOpacity)
 {
     if (!m_Model || !m_Shader || poses.empty()) return;
 
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    m_Shader->SetGpu();
-    renderer->BindToonForDraw();
-    renderer->BindAlphaDither(alphaDither, cameraOpacity);
-    for (const Matrix& pose : poses)
-    {
-        m_Model->Draw(Matrix::CreateScale(kModelScale) * pose, m_Appearance);
-    }
+    ModelDrawSettings settings;
+    settings.AlphaDither = alphaDither;
+    settings.CameraOpacity = cameraOpacity;
+    ModelRenderer::DrawCopies(*m_Model, *m_Shader, Matrix::CreateScale(kModelScale), poses, m_Appearance, settings);
 }
 
 void LucianSword::DrawCopiesShadow(std::span<const Matrix> poses)
 {
     if (!m_Model || !m_Shader || poses.empty()) return;
 
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        renderer->SetCullMode(D3D11_CULL_FRONT);
-    }
-    m_Shader->SetVertexGpu();
-    for (const Matrix& pose : poses)
-    {
-        m_Model->DrawGeometry(Matrix::CreateScale(kModelScale) * pose);
-    }
+    ModelRenderer::DrawCopiesShadow(*m_Model, *m_Shader, Matrix::CreateScale(kModelScale), poses);
 }
 
 void LucianSword::AddTrailSample(const Matrix& pose, std::uint64_t streamId)

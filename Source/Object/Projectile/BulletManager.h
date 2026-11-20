@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 #include <SimpleMath.h>
-#include "Object/Projectile/BulletRenderer.h"
+#include "Graphics/Projectiles/BulletRenderer.h"
 #include "Object/Character/CharacterFaction.h"
 #include "Collision/Collider.h"
 #include "Object/Projectile/Definition/BulletStyleSettings.h"

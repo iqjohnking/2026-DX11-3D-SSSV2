@@ -4,10 +4,12 @@
 
 | 項目 | 內容 |
 | --- | --- |
-| 對應版本 | commit `beb1c1d`（Add animated title showcase with lighting controls and opening BGM） |
-| 更新日期 | 2026 年 11 月 16 日 |
+| 原始整理基準 | commit `beb1c1d`（Add animated title showcase with lighting controls and opening BGM） |
+| 更新日期 | 2026 年 11 月 20 日（繪製責任、初始化與相關連結的局部更新） |
 | 查證方式 | 閱讀原始碼、Shader 與設定檔；沒有實際執行遊戲驗證畫面與手感 |
-| 舊版 | [archive_a158467/](archive_a158467/)：以 commit `a158467` 為準的 307 條逐項說明，要查更細的條件與例外時可參考 |
+| 舊版 | [歷史快照](../archive/function_manual_a158467/README.md)：以 commit `a158467` 為準的 307 條逐項說明，要查更細的條件與例外時可參考 |
+
+2026-11-20 局部核對第 6、7、9、10、11 章的繪圖層、物件初始化與相關實作路徑；其餘內容仍以原整理基準與章內記錄為範圍，沒有宣稱全部功能已重新驗證。繪製與初始化的完整責任分工見 [架構說明](../architecture/rendering.md)，文件分類見 [文件首頁](../README.md)。
 
 各條目標題後的「原 F0xx」是舊版的條目編號，可以到舊版查詳細內容。程式連結指向目前的檔案，不含行號。
 

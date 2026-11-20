@@ -27,6 +27,7 @@
 #include <vector>
 
 class SkinnedModel;
+struct FaceSDFDrawData;
 class Shader;
 
 class ObjectManager;
@@ -197,7 +198,7 @@ private:
     void StopEventEffects();
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
     void UpdateDeathPresentation(float deltaTime);
-    void BindFaceSDF(const DirectX::SimpleMath::Matrix& modelWorld);
+    FaceSDFDrawData GetFaceSDFDrawData(const DirectX::SimpleMath::Matrix& modelWorld) const;
     CameraInteractionState m_CameraInteraction;
     ModelAppearance m_Appearance;
     // 世界は所有しない。弾の登録と攻撃対象の再検索に使う。

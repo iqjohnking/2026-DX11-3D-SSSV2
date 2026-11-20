@@ -2,6 +2,10 @@
 
 對應舊版 F131–F155。`Game::Draw()` 先畫三層陰影貼圖，再把不透明物件、子彈、半透明物件與粒子畫進 HDR 畫面；`PostProcessPipeline` 依序做 Bloom → Tone Mapping → Color Grading → 輸出色彩轉換 → FXAA；最後才疊上 HUD 與文字。共用設定在 [rendering.json](../../../assets/settings/rendering.json)，光照與 Toon 設定在關卡 JSON 的 `lighting.profiles`。
 
+本章 2026-11-20 核對繪製責任與入口；材質效果與各項調整值沒有在這次整理中逐項重測。
+
+`Game` 決定階段順序，`Renderer::BeginOpaque/BeginTransparent/BeginWorldOverlay/BeginUI` 設定共通狀態；`ModelRenderer` 準備模型 shader、Toon、dither、Face SDF、骨骼與陰影繪製。`MeshRenderer`、Sprite、劍軌、敵彈、選單及全畫面 Pass 都經 `Renderer` 的 `Draw/DrawIndexed/DrawInstanced` 送出自製 DX11 繪製命令。文字與第三方後端另行處理。分層與保留依賴見 [繪製與初始化架構](../../architecture/rendering.md)。
+
 ## 6.1 Toon 卡通渲染（原 F131–F134）
 
 把連續的光照切成明部與暗部兩階。臉與身體可以用不同的陰影色、分界位置、柔和度與最低亮度。光源是一盞方向光加環境光。
@@ -20,7 +24,7 @@
 - **使用技巧**：SDF（Signed Distance Field）臉部陰影貼圖——把光方向投影到頭部的水平面，依光從左或右來選貼圖的 R 或 G 通道，和門檻比較得到明暗；邊緣用 `fwidth` 做像素尺度的抗鋸齒；每幀從 **Head 骨骼**取得前、右、上方向傳給 Shader；外部投影只在頭部附近取一個代表點查陰影貼圖。
 - **設定**：`rendering.json` 的 `lucian.faceSdfEnabled`、`faceCastShadowEnabled`、`faceShadowSampleOffset`。
 - **限制**：貼圖、材質標記與 UV 是成套的，換模型要一起換。
-- **實作**：[SU_Toon_AlphaDitherPS.hlsl](../../../shader/SU_Toon_AlphaDitherPS.hlsl)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)（`BindFaceSDF`）
+- **實作**：[SU_Toon_AlphaDitherPS.hlsl](../../../shader/SU_Toon_AlphaDitherPS.hlsl)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)（`GetFaceSDFDrawData` 提供頭部資料）、[ModelRenderer.cpp](../../../Source/Graphics/Model/ModelRenderer.cpp)（綁定 Face SDF）
 
 ## 6.3 Alpha Dither 半透明與距離淡出（原 F138–F141）
 
@@ -47,7 +51,7 @@
 - **使用技巧**：Per-Instance 覆寫（繪製前更新常數緩衝，不複製材質）；Alpha Cutout（Alpha 低於 0.5 的像素 `discard`，陰影 pass 用同樣規則）。
 - **設定**：關卡物件的 Tint；Flash 的時間由受擊流程控制。
 - **限制**：貼圖覆寫只有基礎色一個通道。Cutout 門檻寫死在 Shader。
-- **實作**：[ModelAppearance.h](../../../Source/Graphics/Material/ModelAppearance.h)、[ModelMaterial.cpp](../../../Source/Graphics/Material/ModelMaterial.cpp)
+- **實作**：[ModelAppearance.h](../../../Source/Graphics/Material/ModelAppearance.h)、[ModelMaterial.cpp](../../../Source/Graphics/Material/ModelMaterial.cpp)、[ModelRenderer.cpp](../../../Source/Graphics/Model/ModelRenderer.cpp)（建築 Cutout 陰影與 PS 恢復）
 
 ## 6.6 陰影（原 F148–F151）
 

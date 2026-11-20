@@ -1,12 +1,13 @@
 ﻿#pragma once
 
-#include <vector>
+#include <string>
 #include "Object/Sprite/SpriteBase.h"
 
 class CharacterBase;
 class CollisionSystem;
 
-// 着地点表示の見た目と表示条件。距離はワールド単位。調整値は assets/settings/ground_indicator.json に置く。
+// 着地点表示と二段ジャンプの円の見た目と表示条件。距離はワールド単位。
+// 二つの表示で貼図と色を揃えるため、調整値は assets/settings/ground_indicator.json 一つに置く。
 struct PlayerGroundIndicatorSettings
 {
     // 魔法陣の貼図。素材ルートからの相対パス。
@@ -30,7 +31,10 @@ struct PlayerGroundIndicatorSettings
     float JumpEndDiameter = 0.0f;
 };
 
-// 地面の着地点表示と、二段ジャンプの位置に残る魔法陣を描く。
+// ground_indicator.json を読み、範囲外の値は項目名付きの錯誤にする。DoubleJumpCircles も使う。
+bool LoadGroundIndicatorSettings(PlayerGroundIndicatorSettings& outSettings, std::string& error);
+
+// 空中で足元の地面に出す着地点の魔法陣。二段ジャンプの円は DoubleJumpCircles が描く。
 class PlayerGroundIndicator final : public SpriteBase
 {
 public:
@@ -42,11 +46,6 @@ public:
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldOverlay; }
 
 private:
-    struct JumpCircle
-    {
-        DirectX::SimpleMath::Vector3 Position;
-        float AgeSeconds = 0.0f;
-    };
     // 追跡対象の寿命は延長しない。CollisionSystem は共用インスタンスを参照する。
     std::weak_ptr<CharacterBase> m_Character;
     const CollisionSystem& m_Collision;
@@ -57,6 +56,4 @@ private:
     // V1 と同じく高さの閾値は表示開始だけに使い、着地するまで表示を維持する。
     bool m_IsShown = false;
     float m_Opacity = 0.0f;
-    bool m_IsPreviousFrameDoubleJump = false;
-    std::vector<JumpCircle> m_JumpCircles;
 };

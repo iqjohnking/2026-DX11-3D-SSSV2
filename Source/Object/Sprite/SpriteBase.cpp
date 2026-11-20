@@ -2,11 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
-#include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
-#include "Graphics/Material/ShaderSlots.h"
 #include "Graphics/Material/Texture.h"
 
 #include "Resource/ResourceManager.h"
@@ -28,14 +25,9 @@ bool SpriteBase::Initialize(const std::string& texturePath, std::string& error)
 bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error, const std::string& pixelShaderPath)
 {
     error.clear();
-    ID3D11Device* device = nullptr;
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+    if (!texture || !texture->IsLoaded())
     {
-        device = renderer->GetDevice();
-    }
-    if (!device || !texture || !texture->IsLoaded())
-    {
-        error = "Renderer and sprite texture must be ready.";
+        error = "Sprite texture must be ready.";
         return false;
     }
     const std::string shaderPath = pixelShaderPath.empty() ? GetDefaultPixelShaderPath() : pixelShaderPath;
@@ -53,21 +45,9 @@ bool SpriteBase::Initialize(const std::shared_ptr<const Texture>& texture, std::
     {
         return false;
     }
-    D3D11_BUFFER_DESC desc{};
-    desc.ByteWidth = sizeof(Vertex3D) * 4;
-    desc.Usage = D3D11_USAGE_DYNAMIC;
-    desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> vertices;
-    if (FAILED(device->CreateBuffer(&desc, nullptr, vertices.GetAddressOf())))
-    {
-        error = "Failed to create sprite vertex buffer.";
-        return false;
-    }
-    // 全て作成できてから置き換え、再初期化失敗時は以前の資源を残す。
+    if (!m_Renderer.Initialize(shader, error)) return false;
+
     m_Texture = texture;
-    m_Shader = std::move(shader);
-    m_VertexBuffer = std::move(vertices);
     return true;
 }
 
@@ -134,16 +114,7 @@ void SpriteBase::Update(float deltaTime)
 
 void SpriteBase::DrawQuad(const Matrix& world)
 {
-    if (!IsActive() || !m_IsVisible || !m_Texture || !m_Texture->IsLoaded() ||
-        !m_Shader || !m_VertexBuffer)
-    {
-        return;
-    }
-    std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    ID3D11DeviceContext* context = renderer->GetContext();
-    if (!context)
+    if (!IsActive() || !m_IsVisible || !m_Texture || !m_Texture->IsLoaded())
     {
         return;
     }
@@ -166,20 +137,5 @@ void SpriteBase::DrawQuad(const Matrix& world)
         vertex.Color = m_Color;
         vertex.Uv = {uvPosition.x + corners[i].x * uvSize.x, uvPosition.y + corners[i].y * uvSize.y};
     }
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(context->Map(m_VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
-    {
-        return;
-    }
-    std::memcpy(mapped.pData, m_Vertices.data(), sizeof(m_Vertices));
-    context->Unmap(m_VertexBuffer.Get(), 0);
-    renderer->SetWorldMatrix(world);
-    m_Shader->SetGpu();
-    m_Texture->SetGpu(ShaderSlots::DiffuseTexture);
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-    ID3D11Buffer* buffer = m_VertexBuffer.Get();
-    constexpr UINT kStride = sizeof(Vertex3D), kOffset = 0;
-    context->IASetVertexBuffers(0, 1, &buffer, &kStride, &kOffset);
-    // 四頂点を直接描画するため、インデックスバッファは不要。
-    context->Draw(4, 0);
+    m_Renderer.Draw(*m_Texture, m_Vertices, world);
 }

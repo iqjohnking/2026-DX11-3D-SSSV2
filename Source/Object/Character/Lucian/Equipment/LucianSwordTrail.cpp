@@ -2,14 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
-#include <limits>
 #include <utility>
 
-#include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ColorSpace.h"
 #include "Graphics/Material/Shader.h"
-#include "Graphics/Material/ShaderSlots.h"
 #include "Graphics/Material/Texture.h"
 
 #include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
@@ -51,13 +47,6 @@ bool LucianSwordTrail::PreloadResources(const std::atomic_bool& cancelled, std::
 bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::string& error)
 {
     error.clear();
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    ID3D11Device* device = (renderer) ? renderer->GetDevice() : nullptr;
-    if (!device)
-    {
-        error = "Renderer must be ready to create the sword trail.";
-        return false;
-    }
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
     {
@@ -80,28 +69,11 @@ bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::s
     if (!shader) return false;
 
     const std::size_t capacity = maxVertices * kMaxSegments;
-    if (capacity > std::numeric_limits<UINT>::max() / sizeof(Vertex3D))
-    {
-        error = "Sword trail maxPoints and subdivisions are too large for one vertex buffer.";
-        return false;
-    }
-    D3D11_BUFFER_DESC desc{};
-    desc.ByteWidth = static_cast<UINT>(sizeof(Vertex3D) * capacity);
-    desc.Usage = D3D11_USAGE_DYNAMIC;
-    desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> buffer;
-    if (FAILED(device->CreateBuffer(&desc, nullptr, buffer.GetAddressOf())))
-    {
-        error = "Failed to create sword trail vertex buffer.";
-        return false;
-    }
+    if (!m_Renderer.Initialize(capacity, shader, error)) return false;
+
     // 全て作成できてから置き換える。
     m_Styles = styles;
     m_Textures = std::move(textures);
-    m_Shader = std::move(shader);
-    m_VertexBuffer = std::move(buffer);
-    m_VertexCapacity = capacity;
     m_ScratchVertices.clear();
     m_ScratchVertices.reserve(capacity);
     m_Segments.clear();
@@ -243,15 +215,9 @@ std::size_t LucianSwordTrail::BuildVertices(const Segment& segment, std::vector<
 
 void LucianSwordTrail::Draw()
 {
-    if (m_Segments.empty() || !m_Shader || !m_VertexBuffer) return;
+    if (m_Segments.empty()) return;
 
-    struct DrawRange
-    {
-        std::size_t StyleIndex = 0;
-        std::size_t Start = 0;
-        std::size_t Count = 0;
-    };
-    std::vector<DrawRange> ranges;
+    std::vector<TrailDrawRange> ranges;
     m_ScratchVertices.clear();
     for (const Segment& segment : m_Segments)
     {
@@ -260,56 +226,8 @@ void LucianSwordTrail::Draw()
 
         const std::size_t start = m_ScratchVertices.size();
         const std::size_t count = BuildVertices(segment, m_ScratchVertices);
-        ranges.push_back({segment.StyleIndex, start, count});
+        const LucianSwordTrailSettings& style = m_Styles.Styles[segment.StyleIndex];
+        ranges.push_back({start, count, m_Textures[segment.StyleIndex].get(), style.Blend == LucianSwordTrailBlend::Additive});
     }
-    if (ranges.empty() || m_ScratchVertices.size() > m_VertexCapacity) return;
-
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    ID3D11DeviceContext* context = renderer->GetContext();
-    if (!context) return;
-
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(context->Map(m_VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return;
-
-    std::memcpy(mapped.pData, m_ScratchVertices.data(), sizeof(Vertex3D) * m_ScratchVertices.size());
-    context->Unmap(m_VertexBuffer.Get(), 0);
-
-    // 深度は読み取り専用。呼び出し元の描画状態を保存して戻す。
-    Microsoft::WRL::ComPtr<ID3D11BlendState> blend;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depth;
-    Microsoft::WRL::ComPtr<ID3D11RasterizerState> raster;
-    Microsoft::WRL::ComPtr<ID3D11SamplerState> sampler;
-    FLOAT factors[4]{};
-    UINT mask = 0, stencil = 0;
-    context->OMGetBlendState(blend.GetAddressOf(), factors, &mask);
-    context->OMGetDepthStencilState(depth.GetAddressOf(), &stencil);
-    context->RSGetState(raster.GetAddressOf());
-    context->PSGetSamplers(ShaderSlots::DefaultSampler, 1, sampler.GetAddressOf());
-    renderer->SetCullMode(D3D11_CULL_NONE);
-    renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
-    renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
-    renderer->SetWorldMatrix(Matrix::Identity);
-    m_Shader->SetGpu();
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
-    ID3D11Buffer* buffer = m_VertexBuffer.Get();
-    constexpr UINT kStride = sizeof(Vertex3D), kOffset = 0;
-    context->IASetVertexBuffers(0, 1, &buffer, &kStride, &kOffset);
-    for (const DrawRange& range : ranges)
-    {
-        const LucianSwordTrailSettings& style = m_Styles.Styles[range.StyleIndex];
-        const std::shared_ptr<const Texture>& texture = m_Textures[range.StyleIndex];
-        if (!texture) continue;
-
-        renderer->SetBlendMode((style.Blend == LucianSwordTrailBlend::Additive) ?
-            Renderer::BlendMode::IsAdditive : Renderer::BlendMode::Alpha);
-        texture->SetGpu(ShaderSlots::DiffuseTexture);
-        context->Draw(static_cast<UINT>(range.Count), static_cast<UINT>(range.Start));
-    }
-    context->OMSetBlendState(blend.Get(), factors, mask);
-    context->OMSetDepthStencilState(depth.Get(), stencil);
-    context->RSSetState(raster.Get());
-    ID3D11SamplerState* restoredSampler = sampler.Get();
-    context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &restoredSampler);
+    m_Renderer.Draw(m_ScratchVertices, ranges);
 }

@@ -25,55 +25,59 @@ using namespace DirectX::SimpleMath;
 namespace
 {
     constexpr const char* kSettingsPath = "assets/settings/ground_indicator.json";
+}
 
-    bool LoadSettings(PlayerGroundIndicatorSettings& outSettings, std::string& error)
+// ===== 設定の読み込み =====
+// 全 14 項目を読み、欠けた項目・未知の項目・範囲外の値は、ファイル名と項目名付きの錯誤にする。
+// 項目ごとに一行ずつ読むため長いが、処理は読み込みと検査だけ。
+bool LoadGroundIndicatorSettings(PlayerGroundIndicatorSettings& outSettings, std::string& error)
+{
+    try
     {
-        try
+        const std::string context = kSettingsPath;
+        const nlohmann::json document = JsonData::LoadAsset(kSettingsPath);
+        JsonData::RequireFormatVersion(document, 2, context);
+        JsonData::CheckKeys(document, {"formatVersion", "texture", "diameter", "surfaceOffset", "rotationRadiansPerSecond",
+            "searchDepth", "surfaceTolerance", "minimumVisibleHeight", "fadeInSeconds", "fadeOutSeconds", "color",
+            "jumpAppearSeconds", "jumpLifetimeSeconds", "jumpStartDiameter", "jumpEndDiameter"}, true, context);
+        PlayerGroundIndicatorSettings settings;
+        JsonData::Read(document, "texture", settings.TexturePath, context);
+        JsonData::Read(document, "diameter", settings.Diameter, context);
+        JsonData::Read(document, "surfaceOffset", settings.SurfaceOffset, context);
+        JsonData::Read(document, "rotationRadiansPerSecond", settings.RotationRadiansPerSecond, context);
+        JsonData::Read(document, "searchDepth", settings.SearchDepth, context);
+        JsonData::Read(document, "surfaceTolerance", settings.SurfaceTolerance, context);
+        JsonData::Read(document, "minimumVisibleHeight", settings.MinimumVisibleHeight, context);
+        JsonData::Read(document, "fadeInSeconds", settings.FadeInSeconds, context);
+        JsonData::Read(document, "fadeOutSeconds", settings.FadeOutSeconds, context);
+        JsonData::Read(document, "color", settings.Color, context);
+        JsonData::Read(document, "jumpAppearSeconds", settings.JumpAppearSeconds, context);
+        JsonData::Read(document, "jumpLifetimeSeconds", settings.JumpLifetimeSeconds, context);
+        JsonData::Read(document, "jumpStartDiameter", settings.JumpStartDiameter, context);
+        JsonData::Read(document, "jumpEndDiameter", settings.JumpEndDiameter, context);
+        if (settings.TexturePath.empty())
         {
-            const std::string context = kSettingsPath;
-            const nlohmann::json document = JsonData::LoadAsset(kSettingsPath);
-            JsonData::RequireFormatVersion(document, 2, context);
-            JsonData::CheckKeys(document, {"formatVersion", "texture", "diameter", "surfaceOffset", "rotationRadiansPerSecond",
-                "searchDepth", "surfaceTolerance", "minimumVisibleHeight", "fadeInSeconds", "fadeOutSeconds", "color",
-                "jumpAppearSeconds", "jumpLifetimeSeconds", "jumpStartDiameter", "jumpEndDiameter"}, true, context);
-            PlayerGroundIndicatorSettings settings;
-            JsonData::Read(document, "texture", settings.TexturePath, context);
-            JsonData::Read(document, "diameter", settings.Diameter, context);
-            JsonData::Read(document, "surfaceOffset", settings.SurfaceOffset, context);
-            JsonData::Read(document, "rotationRadiansPerSecond", settings.RotationRadiansPerSecond, context);
-            JsonData::Read(document, "searchDepth", settings.SearchDepth, context);
-            JsonData::Read(document, "surfaceTolerance", settings.SurfaceTolerance, context);
-            JsonData::Read(document, "minimumVisibleHeight", settings.MinimumVisibleHeight, context);
-            JsonData::Read(document, "fadeInSeconds", settings.FadeInSeconds, context);
-            JsonData::Read(document, "fadeOutSeconds", settings.FadeOutSeconds, context);
-            JsonData::Read(document, "color", settings.Color, context);
-            JsonData::Read(document, "jumpAppearSeconds", settings.JumpAppearSeconds, context);
-            JsonData::Read(document, "jumpLifetimeSeconds", settings.JumpLifetimeSeconds, context);
-            JsonData::Read(document, "jumpStartDiameter", settings.JumpStartDiameter, context);
-            JsonData::Read(document, "jumpEndDiameter", settings.JumpEndDiameter, context);
-            if (settings.TexturePath.empty())
-            {
-                JsonData::Fail(context + ".texture", "must not be empty.");
-            }
-            // 時間は除数に使うため正の値に限る。
-            if (settings.Diameter <= 0.0f || settings.SearchDepth <= 0.0f || settings.SurfaceTolerance < 0.0f ||
-                settings.FadeInSeconds <= 0.0f || settings.FadeOutSeconds <= 0.0f || settings.JumpAppearSeconds <= 0.0f ||
-                settings.JumpLifetimeSeconds <= settings.JumpAppearSeconds || settings.JumpStartDiameter <= 0.0f ||
-                settings.JumpEndDiameter <= 0.0f)
-            {
-                JsonData::Fail(context, "sizes and times must be positive, and the jump lifetime must exceed its appear time.");
-            }
-            outSettings = settings;
-            return true;
+            JsonData::Fail(context + ".texture", "must not be empty.");
         }
-        catch (const std::exception& exception)
+        // 時間は除数に使うため正の値に限る。
+        if (settings.Diameter <= 0.0f || settings.SearchDepth <= 0.0f || settings.SurfaceTolerance < 0.0f ||
+            settings.FadeInSeconds <= 0.0f || settings.FadeOutSeconds <= 0.0f || settings.JumpAppearSeconds <= 0.0f ||
+            settings.JumpLifetimeSeconds <= settings.JumpAppearSeconds || settings.JumpStartDiameter <= 0.0f ||
+            settings.JumpEndDiameter <= 0.0f)
         {
-            error = exception.what();
-            return false;
+            JsonData::Fail(context, "sizes and times must be positive, and the jump lifetime must exceed its appear time.");
         }
+        outSettings = settings;
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
     }
 }
 
+// ===== 生成と初期化 =====
 PlayerGroundIndicator::PlayerGroundIndicator(
     const std::shared_ptr<CharacterBase>& character,
     const CollisionSystem& collision)
@@ -81,6 +85,7 @@ PlayerGroundIndicator::PlayerGroundIndicator(
 {
 }
 
+// 場面の読み込み中に貼図だけを先に読むための入口。オブジェクトを作る前に呼ぶので static。
 std::shared_ptr<const Texture> PlayerGroundIndicator::LoadCircleTexture(std::string& error)
 {
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -90,14 +95,14 @@ std::shared_ptr<const Texture> PlayerGroundIndicator::LoadCircleTexture(std::str
         return nullptr;
     }
     PlayerGroundIndicatorSettings settings;
-    if (!LoadSettings(settings, error)) return nullptr;
+    if (!LoadGroundIndicatorSettings(settings, error)) return nullptr;
 
     return resources->LoadTexture(settings.TexturePath, error, TextureSamplingMode::ColorSRGB);
 }
 
 bool PlayerGroundIndicator::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error)
 {
-    if (!LoadSettings(m_Settings, error)) return false;
+    if (!LoadGroundIndicatorSettings(m_Settings, error)) return false;
 
     if (!texture || !SpriteBase::Initialize(texture, error))
     {
@@ -108,41 +113,27 @@ bool PlayerGroundIndicator::Initialize(const std::shared_ptr<const Texture>& tex
     SetVisible(false);
     m_IsShown = false;
     m_Opacity = 0.0f;
-    m_IsPreviousFrameDoubleJump = false;
-    m_JumpCircles.clear();
     return true;
 }
 
+// ===== 毎フレームの状態更新 =====
 void PlayerGroundIndicator::Update(float deltaTime)
 {
     SpriteBase::Update(deltaTime);
     m_IsSurfacePresent = false;
+    // 主役がいない・死亡中は表示しない。
     const std::shared_ptr<CharacterBase> character = m_Character.lock();
     if (!character || !character->IsAlive())
     {
         SetVisible(false);
         m_IsShown = false;
         m_Opacity = 0.0f;
-        m_IsPreviousFrameDoubleJump = false;
-        m_JumpCircles.clear();
         return;
     }
 
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-    for (PlayerGroundIndicator::JumpCircle& circle : m_JumpCircles)
-    {
-        circle.AgeSeconds += safeDeltaTime;
-    }
-    const float lifetime = m_Settings.JumpLifetimeSeconds;
-    std::erase_if(m_JumpCircles, [lifetime](const JumpCircle& circle) { return circle.AgeSeconds >= lifetime; });
     const CharacterMovementComponent& movement = character->GetMovement();
-    const bool isDoubleJump = movement.HasDoubleJumpedThisFrame();
-    if (isDoubleJump && !m_IsPreviousFrameDoubleJump)
-    {
-        m_JumpCircles.push_back({movement.GetJumpStartPosition()});
-    }
-    m_IsPreviousFrameDoubleJump = isDoubleJump;
-
+    // 足元の地面を探す。
     const Vector3 position = character->GetTransform().GetPosition();
     EnvironmentSurfaceQuery::SurfaceHit hit;
     const StageCollisionData& collision = m_Collision.CollectStageCollision();
@@ -153,6 +144,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
         position.y - m_Settings.SearchDepth,
         position.y + m_Settings.SurfaceTolerance,
         hit);
+    // 一定の高さを超えたら表示を始め、着地するか地面が無くなるまで維持する。出入りはフェードで切り替える。
     if (movement.IsGrounded() || !m_IsSurfacePresent)
     {
         m_IsShown = false;
@@ -169,7 +161,8 @@ void PlayerGroundIndicator::Update(float deltaTime)
     {
         m_Opacity = std::max(0.0f, m_Opacity - safeDeltaTime / m_Settings.FadeOutSeconds);
     }
-    SetVisible((m_IsSurfacePresent && m_Opacity > 0.0f) || !m_JumpCircles.empty());
+    // 見つけた面の上に少し浮かせて置き、一定速度で回す。
+    SetVisible(m_IsSurfacePresent && m_Opacity > 0.0f);
     if (m_IsSurfacePresent)
     {
         m_SurfaceNormal = hit.Normal;
@@ -178,6 +171,8 @@ void PlayerGroundIndicator::Update(float deltaTime)
     m_Angle = std::remainder(m_Angle + m_Settings.RotationRadiansPerSecond * safeDeltaTime, DirectX::XM_2PI);
 }
 
+// ===== 描画 =====
+// 斜面でも面に沿うよう、法線から向きの行列を作って傾ける。
 void PlayerGroundIndicator::Draw()
 {
     const std::shared_ptr<CharacterBase> character = m_Character.lock();
@@ -214,25 +209,7 @@ void PlayerGroundIndicator::Draw()
             position.y,
             position.z,
             1.0f);
-        SetSize({m_Settings.Diameter, m_Settings.Diameter});
         SetColor(ColorSpace::SrgbToLinear({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * m_Opacity}));
-        SetVisible(true);
         DrawQuad(Matrix::CreateRotationZ(m_Angle) * surface);
     }
-    for (const PlayerGroundIndicator::JumpCircle& circle : m_JumpCircles)
-    {
-        const float progress = std::clamp(circle.AgeSeconds / m_Settings.JumpLifetimeSeconds, 0.0f, 1.0f);
-        const float expansion = 1.0f - (1.0f - progress) * (1.0f - progress);
-        const float diameter = m_Settings.JumpStartDiameter + (m_Settings.JumpEndDiameter - m_Settings.JumpStartDiameter) * expansion;
-        const float opacity = (circle.AgeSeconds < m_Settings.JumpAppearSeconds) ? circle.AgeSeconds / m_Settings.JumpAppearSeconds :
-            (m_Settings.JumpLifetimeSeconds - circle.AgeSeconds) / (m_Settings.JumpLifetimeSeconds - m_Settings.JumpAppearSeconds);
-        SetSize({diameter, diameter});
-        SetColor(ColorSpace::SrgbToLinear({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * opacity}));
-        SetVisible(true);
-        // 出現時のワールド座標と高さを保存し、地面にも人物にも追従させない。
-        DrawQuad(Matrix::CreateRotationX(DirectX::XM_PIDIV2) * Matrix::CreateTranslation(circle.Position));
-    }
-    SetSize({m_Settings.Diameter, m_Settings.Diameter});
-    SetColor(ColorSpace::SrgbToLinear(m_Settings.Color));
-    SetVisible((m_IsSurfacePresent && m_Opacity > 0.0f) || !m_JumpCircles.empty());
 }

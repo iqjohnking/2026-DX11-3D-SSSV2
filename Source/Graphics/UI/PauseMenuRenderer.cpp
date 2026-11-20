@@ -1,4 +1,4 @@
-﻿#include "UI/Pause/PauseMenuRenderer.h"
+﻿#include "Graphics/UI/PauseMenuRenderer.h"
 
 #include <cstring>
 
@@ -86,17 +86,13 @@ void PauseMenuRenderer::Draw(Renderer& renderer)
 
     std::memcpy(mapped.pData, m_Vertices.data(), m_Vertices.size() * sizeof(Vertex3D));
     context->Unmap(m_Buffer.Get(), 0);
-    renderer.SetProjection2D();
+    renderer.BeginUI();
     renderer.SetWorldMatrix(Matrix::Identity);
-    renderer.SetDepthMode(Renderer::DepthMode::Disabled);
-    renderer.SetBlendMode(Renderer::BlendMode::Alpha);
-    renderer.SetCullMode(D3D11_CULL_NONE);
-    renderer.SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
     m_Shader->SetGpu();
     m_Texture->SetGpu();
     const UINT stride = sizeof(Vertex3D), offset = 0;
     ID3D11Buffer* buffer = m_Buffer.Get();
     context->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->Draw(static_cast<UINT>(m_Vertices.size()), 0);
+    renderer.Draw(static_cast<UINT>(m_Vertices.size()));
 }

@@ -1,5 +1,7 @@
 ﻿#include "Object/Terrain/StageTerrainBase.h"
 
+#include "Graphics/Model/ModelRenderer.h"
+
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -117,24 +119,14 @@ void StageTerrainBase::Draw()
     {
         return;
     }
-    m_Shader->SetGpu();
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    renderer->BindToonForDraw();
-    // 近距離・遠距離フェードは、場面で保存した物体ごとのカメラ設定に従う。
-    renderer->BindObjectAlphaDither(m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
-    m_Model.Draw(GetTransform().GetWorldMatrix(), m_Appearance);
+    ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
+        m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
+    ModelRenderer::Draw(m_Model, *m_Shader, GetTransform().GetWorldMatrix(), m_Appearance, settings);
 }
 
 void StageTerrainBase::DrawShadow()
 {
     if (!m_Shader || !m_Model.IsValid()) return;
 
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        renderer->SetCullMode(D3D11_CULL_FRONT);
-    }
-    m_Shader->SetVertexGpu();
-    m_Model.DrawGeometry(GetTransform().GetWorldMatrix());
+    ModelRenderer::DrawShadow(m_Model, *m_Shader, GetTransform().GetWorldMatrix());
 }
