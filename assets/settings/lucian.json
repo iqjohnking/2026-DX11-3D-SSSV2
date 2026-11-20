@@ -182,6 +182,7 @@
         "fireFollowSpeed": 12.0,
         "rotationSpeed": 5.0,
         "sideSwitchCooldownSeconds": 0.5,
+        "sideSwitchMargin": 0.5,
         "hoverAmplitude": 0.02,
         "hoverFrequency": 0.5,
         "aimCameraFollowSpeed": 1.5,
@@ -189,6 +190,7 @@
         "orbitDistance2D": 0.75,
         "orbitHeight2D": 1.0,
         "orbitAngularSpeed2D": 720.0,
+        "aimDeadZone2D": 0.3,
         "grabSpeed": 20.0,
         "grabDistance": 0.15,
         "handOffset": [

@@ -97,6 +97,9 @@
     <ClCompile Include="Source\Core\Game.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\HitStopSettingsLoader.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
     <ClCompile Include="Source\UI\Pause\PauseMenuDataLoader.cpp">
       <Filter>Source\UI\Pause</Filter>
     </ClCompile>
@@ -175,6 +178,12 @@
       <Filter>Source\Resource</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\Game.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\HitStop.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\HitStopSettingsLoader.h">
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\UI\Pause\PauseMenuDefinition.h">

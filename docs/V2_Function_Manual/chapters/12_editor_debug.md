@@ -6,7 +6,7 @@
 
 ## 12.1 F1 編輯模式（原 F265–F267）
 
-進入後世界暫停、玩家操作停用，鏡頭變成可自由移動的編輯鏡頭；離開時還原原本的視角。可以勾選「Simulate world」讓世界在編輯模式中繼續跑。
+進入後世界暫停、玩家操作停用，鏡頭變成可自由移動的編輯鏡頭；離開時還原原本的視角。可以勾選「Simulate world」（或按 F5）讓世界在編輯模式中繼續跑；暫停時按 F6 或「Step frame」前進一幀。
 
 - **使用技巧**：切換時保存原本的鏡頭與控制器，建立自由鏡頭控制器（和 Photo Mode 共用元件）。
 - **限制**：讀取中、暫停選單、Photo Mode、勝利與 Game Over 期間不能進入。
@@ -86,8 +86,11 @@ F3 的面板可以拖曳停靠、合併分頁，版面會記住。F2 在場景�
 - 面板顯示目前鏡頭與光照的實際數值、作用中的 Area 與 Profile，可一鍵跳到對應的編輯頁。
 - 選取物件時顯示位置、體力；Lucian 另顯示是否接地、速度、動畫進度。
 - 效能面板顯示 FPS、幀時間、CPU 更新與繪製時間、Present 等待時間、解析度、顯示卡名稱。
-- **F8**：讓玩家立即死亡（測試死亡流程）。
-- **上排 0**：切到下一個場景（TITLE → 標題展示 → GAME → RESULT → TITLE）；在標題展示與遊戲中有效。
+- **F 鍵配置**：F1～F4 是顯示開關（F4 保留），F5～F7 是時間與流程，F9 是會改變結果的操作；F10（Windows 選單鍵）與 F12（偵錯器中斷鍵）不使用，F11 是全螢幕（Release 也有）。
+- **F5**：編輯模式中切換世界暫停／繼續（等同「Simulate world」）。
+- **F6**：編輯模式暫停時，讓世界前進一幀（固定 1/60 秒）；也可按「Step frame」。
+- **F7**：切到下一個場景（TITLE → 標題展示 → GAME → RESULT → TITLE）；在標題展示與遊戲中有效。
+- **F9**：讓玩家立即死亡（測試死亡流程）。
 
 - **限制**：效能數字是 CPU 端的分段計時，沒有 GPU 各 pass 的耗時。另有 Assimp 模型報告輸出功能，預設關閉、目前沒有使用。
 - **實作**：[ImGui_CameraDebug.cpp](../../../Source/Tools/Debug/ImGui_CameraDebug.cpp)、[ImGui_Performance.cpp](../../../Source/Tools/Debug/ImGui_Performance.cpp)、[Game.cpp](../../../Source/Core/Game.cpp)、[SceneManager.cpp](../../../Source/Scene/SceneManager.cpp)

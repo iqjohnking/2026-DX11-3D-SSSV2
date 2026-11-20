@@ -1197,9 +1197,9 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         else if (input && IsInputEnabled() && !m_AnimationController.IsPreviewing())
         {
             // 中心付近の揺れは無視する。押していなければ主役の正面のまま。
-            constexpr float kAimDeadZone2D = 0.3f;
+            const float aimDeadZone = m_Drone.GetAimDeadZone2D();
             const Vector3 aimInput = input->GetValue(InputAction::PodAim);
-            if (aimInput.LengthSquared() >= kAimDeadZone2D * kAimDeadZone2D)
+            if (aimInput.LengthSquared() >= aimDeadZone * aimDeadZone)
             {
                 orbitDirection = planeRight * aimInput.x + planeUp * aimInput.y;
                 isOnOrbit2D = true;
@@ -1260,14 +1260,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         m_Drone.Update(transform.GetPosition(), GetMovement().GetVelocity(), is2D ? followYaw : droneYaw, deltaTime,
             aimPosition ? &*aimPosition : nullptr);
     }
-    // 上を向く間は、主角の体に視界を塞がれないよう、カメラの支点を子機のほうへゆっくり寄せる。
-    const bool isCameraAimingUp = !is2D && !isLockedOn && !m_Drone.IsInHand();
-    const float cameraBlendTarget = isCameraAimingUp ? m_DroneAimBlend : 0.0f;
-    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-    m_DroneCameraBlend += (cameraBlendTarget - m_DroneCameraBlend) *
-        (1.0f - std::exp(-m_Drone.GetAimCameraFollowSpeed() * safeDeltaTime));
-    m_CameraPivotOffset = (m_Drone.GetCurrentFollowPosition(transform.GetPosition(), droneYaw) - transform.GetPosition()) *
-        m_DroneCameraBlend;
+    UpdateDroneCameraPivot(droneYaw, is2D, isLockedOn, deltaTime);
     m_SwordSlashes.Update(transform.GetWorldMatrix(), deltaTime, m_Sword);
     if (m_SwordSlashes.IsOriginalSwordHidden()) return;
 
@@ -1278,6 +1271,19 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         m_AnimationController.GetNodeModelMatrix(m_Sword.GetBackNodeIndex()),
         IsCombatModeActive(),
         deltaTime);
+}
+
+void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime)
+{
+    // 上を向く間は、主角の体に視界を塞がれないよう、カメラの支点を子機のほうへゆっくり寄せる。
+    const bool isCameraAimingUp = !is2D && !isLockedOn && !m_Drone.IsInHand();
+    const float cameraBlendTarget = isCameraAimingUp ? m_DroneAimBlend : 0.0f;
+    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
+    m_DroneCameraBlend += (cameraBlendTarget - m_DroneCameraBlend) *
+        (1.0f - std::exp(-m_Drone.GetAimCameraFollowSpeed() * safeDeltaTime));
+    const Vector3& position = GetTransform().GetPosition();
+    m_CameraPivotOffset = (m_Drone.GetCurrentFollowPosition(position, droneYaw) - position) *
+        m_DroneCameraBlend;
 }
 
 // ===== 顔 SDF の設定とキャラクター描画 =====

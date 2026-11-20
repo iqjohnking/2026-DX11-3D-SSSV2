@@ -142,6 +142,15 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     {
         editor.SetSimulationEnabled(isSimulationEnabled);
     }
+    ImGui::SetItemTooltip("F5: pause / resume the world");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(isSimulationEnabled);
+    if (ImGui::Button("Step frame"))
+    {
+        editor.RequestStep();
+    }
+    ImGui::EndDisabled();
+    ImGui::SetItemTooltip("F6: advance the paused world by one frame (1/60 s)");
     ImGui::TextDisabled("WASD / left stick move; Q/E / LT/RT height");
     ImGui::TextDisabled("Hold RMB / IJKL / right stick to look");
     ImGui::Checkbox("Show placement grid", &m_IsGridVisible);

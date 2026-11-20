@@ -19,7 +19,7 @@ struct EditorSelection
 {
     // Stage から LightingProfile までは配置ファイルの内容。Rendering 以降は関卡をまたぐ共通設定。
     enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering, Lucian, GameplayCamera,
-        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets };
+        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop };
     Kind Type = Kind::Stage;
     std::string Id;
 };
@@ -33,6 +33,9 @@ public:
     void SetEnabled(bool isEnabled);
     bool IsSimulationEnabled() const { return m_IsSimulationEnabled; }
     void SetSimulationEnabled(bool isEnabled) { m_IsSimulationEnabled = isEnabled; }
+    // 停止中に世界を 1 フレームだけ進める要求。Game が次の更新で一度だけ受け取る。
+    void RequestStep() { m_IsStepRequested = true; }
+    bool ConsumeStepRequest() { return std::exchange(m_IsStepRequested, false); }
     ScenePlacementTool& GetPlacementTool() { return m_PlacementTool; }
     LucianSettingsEditor& GetCharacterSettingsEditor() { return m_CharacterSettingsEditor; }
     const SceneDefinition& GetDefinition() const { return m_Definition; }
@@ -102,6 +105,7 @@ private:
     ScenePlacementTool m_PlacementTool;
     bool m_IsEnabled = false;
     bool m_IsSimulationEnabled = false;
+    bool m_IsStepRequested = false;
     SceneDefinition m_Definition;
     EditorSelection m_Selection;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。

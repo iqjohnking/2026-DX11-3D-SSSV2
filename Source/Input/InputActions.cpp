@@ -188,13 +188,16 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
     const ButtonSample middleMouse = isMouseCaptured ? ButtonSample{} : ReadMouseButton(input, InputAPI::GameInputMouseMiddleButton);
 
 #if defined(_DEBUG)
-    // 開発用の既存ショートカット。
+    // 開発用ショートカット。F1〜F4 は表示、F5〜F7 は時間と流れ、F9 は結果を変える操作。
+    // F10 は Windows のメニュー鍵、F12 はデバッガーの中断鍵なので使わない。
     SetButton(InputAction::ToggleEditorMode, ReadGameKey(input, isKeyboardCaptured, VK_F1));
     SetButton(InputAction::EditorSelect, leftMouse);
-    SetButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
     SetButton(InputAction::ToggleGizmos, ReadKey(input, VK_F2));
-    SetButton(InputAction::NextScene, ReadGameKey(input, isKeyboardCaptured, '0'));
-    SetButton(InputAction::DebugPlayerDeath, ReadGameKey(input, isKeyboardCaptured, VK_F8));
+    SetButton(InputAction::TogglePerformance, ReadKey(input, VK_F3));
+    SetButton(InputAction::EditorToggleSimulation, ReadGameKey(input, isKeyboardCaptured, VK_F5));
+    SetButton(InputAction::EditorStepFrame, ReadGameKey(input, isKeyboardCaptured, VK_F6));
+    SetButton(InputAction::NextScene, ReadGameKey(input, isKeyboardCaptured, VK_F7));
+    SetButton(InputAction::DebugPlayerDeath, ReadGameKey(input, isKeyboardCaptured, VK_F9));
 #endif
 
     SetButton(InputAction::CameraLookDrag, rightMouse);
@@ -325,7 +328,9 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
         SetButton(binding.Action, AnyOf(keyboard, mouseButton), binding.IsRightTriggerPressed ? trigger : padActions[static_cast<std::size_t>(binding.Action)]);
     }
     SetButton(InputAction::Pause, AnyOf(ReadGameKey(input, isKeyboardCaptured, 'P'), ReadGameKey(input, isKeyboardCaptured, VK_ESCAPE)), ReadPadButton(menuPad, InputAPI::GameInputGamepadMenu));
-    SetButton(InputAction::StartGame, ReadGameKey(input, isKeyboardCaptured, 'P'), ReadPadButton(menuPad, InputAPI::GameInputGamepadMenu));
+    // タイトルからゲーム、リザルトからタイトルへ進む共通の決定。Esc はタイトルの終了と重なるので含めない。
+    SetButton(InputAction::StartGame, AnyOf(ReadGameKey(input, isKeyboardCaptured, 'P'), ReadGameKey(input, isKeyboardCaptured, VK_RETURN)),
+        AnyOf(ReadPadButton(menuPad, InputAPI::GameInputGamepadMenu), ReadPadButton(menuPad, InputAPI::GameInputGamepadA)));
     SetButton(InputAction::Quit, ReadGameKey(input, isKeyboardCaptured, VK_ESCAPE));
     SetButton(InputAction::MenuUp, AnyOf(ReadGameKey(input, isKeyboardCaptured, VK_UP), ReadGameKey(input, isKeyboardCaptured, 'W')), ReadPadButton(menuPad, InputAPI::GameInputGamepadDPadUp));
     SetButton(InputAction::MenuDown, AnyOf(ReadGameKey(input, isKeyboardCaptured, VK_DOWN), ReadGameKey(input, isKeyboardCaptured, 'S')), ReadPadButton(menuPad, InputAPI::GameInputGamepadDPadDown));

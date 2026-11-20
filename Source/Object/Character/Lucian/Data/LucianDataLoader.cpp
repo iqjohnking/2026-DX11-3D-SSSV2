@@ -589,7 +589,7 @@ namespace
 
         const std::string droneContext = context + ".drone";
         const Json& drone = JsonData::Object(document, "drone", context);
-        JsonData::CheckKeys(drone, {"offset", "followSpeed", "followLead", "fireOffset", "fireFollowSpeed", "rotationSpeed", "sideSwitchCooldownSeconds", "hoverAmplitude", "hoverFrequency", "aimCameraFollowSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D", "orbitAngularSpeed2D",
+        JsonData::CheckKeys(drone, {"offset", "followSpeed", "followLead", "fireOffset", "fireFollowSpeed", "rotationSpeed", "sideSwitchCooldownSeconds", "sideSwitchMargin", "hoverAmplitude", "hoverFrequency", "aimCameraFollowSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D", "orbitAngularSpeed2D", "aimDeadZone2D",
             "grabSpeed", "grabDistance", "handOffset", "shooting"}, true, droneContext);
         JsonData::Read(drone, "offset", data.Drone.Offset, droneContext);
         JsonData::Read(drone, "followSpeed", data.Drone.FollowSpeed, droneContext);
@@ -618,6 +618,7 @@ namespace
         {
             JsonData::Fail(droneContext + ".sideSwitchCooldownSeconds", "must not be negative.");
         }
+        JsonData::ReadNonNegative(drone, "sideSwitchMargin", data.Drone.SideSwitchMargin, droneContext);
         JsonData::Read(drone, "hoverAmplitude", data.Drone.HoverAmplitude, droneContext);
         if (data.Drone.HoverAmplitude < 0.0f)
         {
@@ -644,6 +645,11 @@ namespace
         if (data.Drone.OrbitAngularSpeed2D <= 0.0f)
         {
             JsonData::Fail(droneContext + ".orbitAngularSpeed2D", "must be positive.");
+        }
+        JsonData::ReadPositive(drone, "aimDeadZone2D", data.Drone.AimDeadZone2D, droneContext);
+        if (data.Drone.AimDeadZone2D > 1.0f)
+        {
+            JsonData::Fail(droneContext + ".aimDeadZone2D", "must not exceed 1.");
         }
         JsonData::Read(drone, "grabSpeed", data.Drone.GrabSpeed, droneContext);
         JsonData::Read(drone, "grabDistance", data.Drone.GrabDistance, droneContext);

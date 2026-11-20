@@ -16,6 +16,8 @@
 #include "Camera/GameplayCameraSettingsLoader.h"
 
 #include "Collision/CollisionSystem.h"
+#include "Core/HitStop.h"
+#include "Core/HitStopSettingsLoader.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Particles/ParticleManager.h"
@@ -90,6 +92,13 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     if (!ReloadRenderingSettings(renderingMessage))
     {
         OutputDebugStringA((renderingMessage + "\n").c_str());
+    }
+
+    HitStop::Settings = {};
+    std::string hitStopMessage;
+    if (!HitStopSettingsLoader::Load(HitStop::Settings, hitStopMessage))
+    {
+        OutputDebugStringA((hitStopMessage + "\n").c_str());
     }
 
     m_CameraManager->SetGameplayCameraSettings({});
@@ -332,8 +341,13 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     }
     if (!isPauseFrame)
     {
-        // 更新を始める前に、追加待ちのオブジェクトを世界へ反映する。
-        m_ObjectManager->ApplyPendingObjects();
+        // 残り時間がこのフレームで尽きても、世界の再開は次のフレームから。
+        const bool isHitStopFrame = isGameplayActive && HitStop::IsActive();
+        if (!isHitStopFrame)
+        {
+            // 更新を始める前に、追加待ちのオブジェクトを世界へ反映する。
+            m_ObjectManager->ApplyPendingObjects();
+        }
 
 #if defined(_DEBUG)
         // F1 のモード変更を、プレイヤーとカメラの更新前に反映する。
@@ -353,6 +367,14 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
         {
             controlMode = ControlMode::Editor;
             m_InputActions->SetInputMode(InputActions::InputMode::CameraOnly);
+            if (m_InputActions->IsPressed(InputAction::EditorToggleSimulation))
+            {
+                m_SceneEditor.SetSimulationEnabled(!m_SceneEditor.IsSimulationEnabled());
+            }
+            if (m_InputActions->IsPressed(InputAction::EditorStepFrame))
+            {
+                m_SceneEditor.RequestStep();
+            }
         }
 #endif
         // 主役の精密回避によるスロー。世界の更新にだけ掛け、カメラと UI は実時間のまま。
@@ -366,7 +388,7 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
             player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
                 m_CameraManager->GetGameplayMovementYaw());
 #if defined(_DEBUG)
-            if (isGameplayActive && controlMode == ControlMode::Gameplay && player->IsAlive() &&
+            if (isGameplayActive && !isHitStopFrame && controlMode == ControlMode::Gameplay && player->IsAlive() &&
                 m_InputActions->IsPressed(InputAction::DebugPlayerDeath))
             {
                 HitInfo hit{};
@@ -378,32 +400,47 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
         if (scene)
         {
             scene->UpdateUI(realDeltaTime);
-            scene->Update(*this, realDeltaTime);
+            if (!isHitStopFrame)
+            {
+                scene->Update(*this, realDeltaTime);
+            }
         }
 
+        float worldRealDeltaTime = realDeltaTime;
 #if defined(_DEBUG)
         // 編集中の停止はメニューと分け、カメラと編集の反映だけ続ける。
-        if (!m_SceneEditor.IsEnabled() || m_SceneEditor.IsSimulationEnabled())
+        // 停止中の 1 フレーム送りは、実経過時間ではなく 1/60 秒で進め、毎回同じ結果にする。
+        const bool isEditorStep = m_SceneEditor.ConsumeStepRequest() && m_SceneEditor.IsEnabled() &&
+            !m_SceneEditor.IsSimulationEnabled();
+        if (isEditorStep)
+        {
+            worldRealDeltaTime = 1.0f / 60.0f;
+        }
+        if (!m_SceneEditor.IsEnabled() || m_SceneEditor.IsSimulationEnabled() || isEditorStep)
 #endif
         {
-            float gameDeltaTime = realDeltaTime;
-            if (!scene || scene->IsGameplayActive())
+            if (isHitStopFrame)
             {
-                gameDeltaTime *= gameTimeScale;
+                HitStop::Tick(worldRealDeltaTime);
+            }
+            else if (!scene || scene->IsGameplayActive())
+            {
+                const float gameDeltaTime = worldRealDeltaTime * gameTimeScale;
                 // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
                 m_CollisionSystem->BeginFrame();
-                m_ObjectManager->Update(gameDeltaTime, realDeltaTime);
+                m_ObjectManager->Update(gameDeltaTime, worldRealDeltaTime);
                 // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
                 m_BulletManager->Update(gameDeltaTime);
                 m_CollisionSystem->Update();
                 m_ObjectManager->EndFrame();
                 m_BulletManager->EndFrame();
+                m_ParticleManager->Update(gameDeltaTime);
             }
             else
             {
                 scene->UpdatePresentation(*this, realDeltaTime);
+                m_ParticleManager->Update(worldRealDeltaTime);
             }
-            m_ParticleManager->Update(gameDeltaTime);
         }
 
         // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。
@@ -624,6 +661,7 @@ void Game::Shutdown()
 
 void Game::ClearWorld()
 {
+    HitStop::Clear();
 #if defined(_DEBUG)
     m_SceneEditor.SetEnabled(false);
 #endif

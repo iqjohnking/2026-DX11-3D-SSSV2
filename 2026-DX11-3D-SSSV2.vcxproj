@@ -79,6 +79,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Core\main.cpp" />
     <ClCompile Include="Source\Core\Application.cpp" />
     <ClCompile Include="Source\Core\Game.cpp" />
+    <ClCompile Include="Source\Core\HitStopSettingsLoader.cpp" />
     <ClCompile Include="Source\Core\Preferences\PlayerPreferences.cpp" />
     <ClCompile Include="Source\UI\Pause\PauseMenu.cpp" />
     <ClCompile Include="Source\UI\Pause\PauseMenuRenderer.cpp" />
@@ -117,6 +118,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Core\Game.h" />
+    <ClInclude Include="Source\Core\HitStop.h" />
+    <ClInclude Include="Source\Core\HitStopSettingsLoader.h" />
     <ClInclude Include="Source\Core\Preferences\PlayerPreferences.h" />
     <ClInclude Include="Source\UI\Pause\PauseMenu.h" />
     <ClInclude Include="Source\UI\Pause\PauseMenuRenderer.h" />

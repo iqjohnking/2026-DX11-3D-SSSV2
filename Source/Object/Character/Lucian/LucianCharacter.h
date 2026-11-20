@@ -165,6 +165,7 @@ private:
     void UpdateIndependentInput(float deltaTime);
     void UpdateLockOn();
     void UpdateWeapons(float deltaTime);
+    void UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime);
     bool IsPodHoldGripActive() const;
     void UpdatePodHoldSway(const Vector3& velocityBeforeMovement, float deltaTime);
     DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;

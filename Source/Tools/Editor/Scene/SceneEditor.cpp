@@ -53,6 +53,7 @@ void SceneEditor::SetEnabled(bool isEnabled)
 {
     m_IsEnabled = isEnabled;
     m_IsSimulationEnabled = false;
+    m_IsStepRequested = false;
     m_PlacementTool.Reset();
 }
 

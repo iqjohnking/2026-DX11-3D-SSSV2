@@ -25,6 +25,8 @@ enum class InputAction
 #if defined(_DEBUG)
     ToggleEditorMode,
     EditorSelect,
+    EditorToggleSimulation,
+    EditorStepFrame,
     TogglePerformance,
     ToggleGizmos,
     NextScene,

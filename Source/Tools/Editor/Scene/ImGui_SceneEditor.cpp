@@ -16,6 +16,8 @@
 #include "Camera/GameplayCameraSettingsLoader.h"
 
 #include "Core/Game.h"
+#include "Core/HitStop.h"
+#include "Core/HitStopSettingsLoader.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
@@ -333,6 +335,7 @@ namespace
 
     // 遊戯カメラの共通設定は CameraManager が現在値を持つ。ここは未保存かどうかだけを覚える。
     bool s_IsGameplayCameraModified = false;
+    bool s_IsHitStopModified = false;
 
     bool DrawOutlineNode(const char* label, OutlineSettings& outline, int index)
     {
@@ -491,6 +494,7 @@ namespace
                 "bullet pattern style count spread waves aim speed lifetime radius color rim noise highlight blend additive hit effect",
                 ImGui_CombatSettings::IsBulletsModified());
             Item(editor, Kind::GameplayCamera, {}, "Gameplay camera", "camera hit shake amplitude occlusion fade opacity", s_IsGameplayCameraModified);
+            Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy", s_IsHitStopModified);
             Item(editor, Kind::Rendering, {}, "Rendering",
                 "rendering shadow csm bloom tone mapping exposure color grading contrast saturation fxaa outline",
                 editor.IsRenderingModified() || editor.IsOutlineModified());
@@ -616,6 +620,38 @@ namespace
         if (isMediumTest || isHeavyTest)
         {
             cameras->RequestShake((isHeavyTest) ? HitStrength::Heavy : HitStrength::Medium);
+        }
+    }
+
+    void DrawHitStop(SceneEditor& editor)
+    {
+        std::string message;
+        const BarAction action = ImGui_SettingsBar::Draw("HitStop", "all attacks", HitStopSettingsLoader::kPath, s_IsHitStopModified);
+        if (action == BarAction::Save && HitStopSettingsLoader::Save(HitStop::Settings, message))
+        {
+            s_IsHitStopModified = false;
+        }
+        if (action == BarAction::Reload && HitStopSettingsLoader::Load(HitStop::Settings, message))
+        {
+            s_IsHitStopModified = false;
+            message = "Reloaded hit stop settings.";
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+        HitStopSettings& settings = HitStop::Settings;
+        bool isChanged = false;
+        ImGui::SeparatorText("Freeze time by hit strength");
+        isChanged |= ImGui::DragFloat("Light hit stop time (sec)", &settings.LightHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Medium hit stop time (sec)", &settings.MediumHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Heavy hit stop time (sec)", &settings.HeavyHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SeparatorText("When to stop");
+        isChanged |= ImGui::Checkbox("When player hits enemy", &settings.IsEnemyHitEnabled);
+        isChanged |= ImGui::Checkbox("When player is hit", &settings.IsPlayerHitEnabled);
+        if (isChanged)
+        {
+            s_IsHitStopModified = true;
         }
     }
 
@@ -1068,6 +1104,10 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
                 else if (kind == Kind::GameplayCamera)
                 {
                     DrawGameplayCamera(editor, game);
+                }
+                else if (kind == Kind::HitStop)
+                {
+                    DrawHitStop(editor);
                 }
                 else if (kind == Kind::EnemyMelee)
                 {
