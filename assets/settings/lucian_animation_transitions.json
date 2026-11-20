@@ -9,33 +9,43 @@
     },
     "transitions": [
         {
-            "from": "JustEvade",
-            "to": "JustEvadeAttack",
-            "startMode": "Immediate",
+            "from": "DashForward",
+            "to": "Run",
+            "startMode": "EarlyExitTime",
             "exitClipRatio": 0.0,
-            "blendSeconds": 0.1,
+            "blendSeconds": 0.15,
             "curve": "Linear",
             "preserveCurrentPose": false,
             "targetStartClipRatio": 0.0
         },
         {
-            "startMode": "Immediate",
-            "exitClipRatio": 0.0,
-            "blendSeconds": 0.0,
-            "curve": "Linear",
-            "preserveCurrentPose": false,
             "from": "DashForward",
             "to": "JustEvade",
-            "targetStartClipRatio": 0.0
-        },
-        {
             "startMode": "Immediate",
             "exitClipRatio": 0.0,
             "blendSeconds": 0.0,
             "curve": "Linear",
             "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "DashBackward",
+            "to": "Run",
+            "startMode": "EarlyExitTime",
+            "exitClipRatio": 0.0,
+            "blendSeconds": 0.15,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
             "from": "DashBackward",
             "to": "JustEvade",
+            "startMode": "Immediate",
+            "exitClipRatio": 0.0,
+            "blendSeconds": 0.0,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
             "targetStartClipRatio": 0.0
         },
         {
@@ -96,6 +106,36 @@
             "blendSeconds": 0.2,
             "curve": "Linear",
             "preserveCurrentPose": true,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "JustEvade",
+            "to": "JustEvadeAttack",
+            "startMode": "Immediate",
+            "exitClipRatio": 0.0,
+            "blendSeconds": 0.1,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "RunToStop",
+            "to": "Idle",
+            "startMode": "Immediate",
+            "exitClipRatio": 0.956,
+            "blendSeconds": 0.28,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "RunToStop",
+            "to": "CombatIdle",
+            "startMode": "EarlyExitTime",
+            "exitClipRatio": 0.759,
+            "blendSeconds": 0.25000006,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
             "targetStartClipRatio": 0.0
         }
     ]

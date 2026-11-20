@@ -197,11 +197,11 @@ namespace
         usage.IsGroundTurnUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run});
         usage.IsGaitAccelerationUsed = usage.IsGroundTurnUsed;
         usage.IsPodHold = &actionSettings == &actionSettingsSet.PodHold;
-        usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsPodHold;
         usage.IsDashCurveUsed = IsOneOf(actionSettings, {&actionSettingsSet.DashForward, &actionSettingsSet.DashBackward});
+        usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsPodHold || usage.IsDashCurveUsed;
         usage.IsTimeoutUsed = &actionSettings == &actionSettingsSet.CombatIdle;
         usage.IsDirectionMemoryUsed = &actionSettings == &actionSettingsSet.Run;
-        usage.IsDirectionDotUsed = &actionSettings == &actionSettingsSet.RunTurn180;
+        usage.IsDirectionDotUsed = IsOneOf(actionSettings, {&actionSettingsSet.RunTurn180, &actionSettingsSet.DashForward});
         usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack});
         usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack});
         usage.IsHopDecayUsed = &actionSettings == &actionSettingsSet.AirAttack;
@@ -694,6 +694,8 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= NumberIf(usage.IsGroundTurnUsed, "Minimum Turn Speed Scale", actionSettings.MinimumTurnSpeedScale);
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Acceleration Seconds", actionSettings.AccelerationSeconds);
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Deceleration Seconds", actionSettings.DecelerationSeconds);
+        isChanged |= NumberIf(usage.IsDashCurveUsed, "Plant Seconds", actionSettings.PlantSeconds);
+        isChanged |= NumberIf(usage.IsDashCurveUsed, "Min Duration Seconds", actionSettings.MinDurationSeconds);
         isChanged |= NumberIf(usage.IsTimeoutUsed, "Timeout Seconds", actionSettings.TimeoutSeconds);
         isChanged |= NumberIf(usage.IsDirectionMemoryUsed, "Direction Memory Seconds", actionSettings.DirectionMemorySeconds);
         isChanged |= NumberIf(usage.IsDirectionDotUsed, "Direction Dot", actionSettings.DirectionDot);

@@ -10,6 +10,15 @@
 
 #include "Resource/ResourceManager.h"
 
+namespace
+{
+    // 素材の水平移動を Actor へ渡し、姿勢からは除く素材（旋回も渡すのは RunTurn180 だけ）。それ以外は素材の根の位置をそのまま表示する。
+    bool IsRootMotionAnimation(LucianAnimationState state)
+    {
+        return state == LucianAnimationState::RunTurn180 || state == LucianAnimationState::RunToStop;
+    }
+}
+
 const LucianAnimationDefinition* LucianAnimationDefinitionSet::Find(LucianAnimationState animationState) const
 {
     if (static_cast<std::size_t>(animationState) >= std::size(LucianActionTable::kAnimations)) return nullptr;
@@ -122,6 +131,22 @@ bool LucianAnimationController::Initialize(
         error = "Lucian skeleton is missing the Hips node required for RunTurn180.";
         return false;
     }
+    // 止まる演出の出だしの速さを素材から量る。回避からこの速さで受け渡し、素材の移動へつなぐ。
+    {
+        constexpr float kStartWindowSeconds = 0.1f;
+        Animator sampler;
+        if (sampler.Initialize(skeleton))
+        {
+            const int root = nextController.m_RootMotionNodeIndex;
+            sampler.Play(clips[static_cast<std::size_t>(State::RunToStop)], false, 1.0f, 0.0f);
+            sampler.Update(0.0f);
+            const DirectX::SimpleMath::Vector3 start = sampler.GetNodeModelMatrix(root).Translation();
+            sampler.Update(kStartWindowSeconds);
+            DirectX::SimpleMath::Vector3 moved = sampler.GetNodeModelMatrix(root).Translation() - start;
+            moved.y = 0.0f;
+            nextController.m_RunToStopStartSpeed = moved.Length() / kStartWindowSeconds;
+        }
+    }
     nextController.m_Clips = std::move(clips);
     nextController.m_AnimationDefinitions = &animationDefinitions;
     nextController.m_Playbacks = &playbacks;
@@ -165,7 +190,7 @@ void LucianAnimationController::Update(float deltaTime)
 #endif
     using namespace DirectX::SimpleMath;
     const bool isVictoryPlaying = m_PlayingVictorySpeed.has_value();
-    const bool isRootMotionUsed = !isVictoryPlaying && m_AnimationState == State::RunTurn180 && m_RootMotionNodeIndex >= 0;
+    const bool isRootMotionUsed = !isVictoryPlaying && IsRootMotionAnimation(m_AnimationState) && m_RootMotionNodeIndex >= 0;
     if (isRootMotionUsed && !m_IsRootMotionInitialized)
     {
         const Matrix root = m_Animator.GetNodeModelMatrix(m_RootMotionNodeIndex);
@@ -189,7 +214,11 @@ void LucianAnimationController::Update(float deltaTime)
         const float yaw = GetYaw(root);
         m_RootMotionDelta.Translation = position - m_PreviousRootPosition;
         m_RootMotionDelta.Translation.y = 0.0f;
-        m_RootMotionDelta.Yaw = std::remainder(yaw - m_PreviousRootYaw, DirectX::XM_2PI);
+        // 旋回を Actor へ渡すのは走行転向だけ。止まる演出の腰のひねりは姿勢に残し、終わった後の向きを変えない。
+        if (m_AnimationState == State::RunTurn180)
+        {
+            m_RootMotionDelta.Yaw = std::remainder(yaw - m_PreviousRootYaw, DirectX::XM_2PI);
+        }
         m_PreviousRootPosition = position;
         m_PreviousRootYaw = yaw;
         m_RootYaw += m_RootMotionDelta.Yaw;
@@ -212,7 +241,7 @@ void LucianAnimationController::CorrectPose(Animator& animator, State state)
     const LucianAnimationDefinition* definition = (m_AnimationDefinitions) ? m_AnimationDefinitions->Find(state) : nullptr;
     if (!definition) return;
 
-    if (state == State::RunTurn180 && m_IsRootMotionInitialized)
+    if (IsRootMotionAnimation(state) && m_IsRootMotionInitialized)
     {
         const Matrix root = animator.GetNodeModelMatrix(m_RootMotionNodeIndex);
         const Vector3 position = root.Translation();
@@ -354,7 +383,7 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
     {
         m_DisplayAnimator = m_Animator;
     }
-    const bool isSourcePoseFrozen = sourceAnimation == State::RunTurn180 || definition->ModelYawOffsetDegrees != 0.0f;
+    const bool isSourcePoseFrozen = IsRootMotionAnimation(sourceAnimation) || definition->ModelYawOffsetDegrees != 0.0f;
     const bool isSourcePosePreserved = isSourcePoseFrozen || settings.IsCurrentPosePreserved;
     m_DisplayAnimator->BlendTo(
         GetClip(*nextAnimation),
@@ -483,7 +512,7 @@ bool LucianAnimationController::BeginTransition(State state, const AnimationTran
     // 先行表示した目標へ正式に移る際は、表示を巻き戻さない。同じ状態の再開は表示も混合し直す。
     if (m_DisplayAnimator && (m_DisplayAnimationState != state || m_AnimationState == state))
     {
-        const bool isDisplaySourcePoseFrozen = source == State::RunTurn180 || sourceDefinition->ModelYawOffsetDegrees != 0.0f;
+        const bool isDisplaySourcePoseFrozen = IsRootMotionAnimation(source) || sourceDefinition->ModelYawOffsetDegrees != 0.0f;
         const bool isDisplaySourcePosePreserved = isDisplaySourcePoseFrozen || settings.IsCurrentPosePreserved;
         m_DisplayAnimator->BlendTo(
             GetClip(state),
@@ -502,7 +531,7 @@ bool LucianAnimationController::BeginTransition(State state, const AnimationTran
         m_TransitionSource = source;
     }
     // 補正済みの姿勢を混合元に固定し、元クリップの Root Motion を再サンプリングしない。
-    const bool isSourcePoseFrozen = m_AnimationState == State::RunTurn180 || currentDefinition->ModelYawOffsetDegrees != 0.0f;
+    const bool isSourcePoseFrozen = IsRootMotionAnimation(m_AnimationState) || currentDefinition->ModelYawOffsetDegrees != 0.0f;
     const bool isSourcePosePreserved = isSourcePoseFrozen || settings.IsCurrentPosePreserved;
     m_Animator.BlendTo(
         GetClip(state),

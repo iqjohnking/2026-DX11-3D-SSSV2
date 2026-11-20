@@ -298,8 +298,8 @@ bool LucianActionSettingsSet::IsValid() const
             !MathUtil::IsNonNegative(actionSettings.HopDecay) || actionSettings.HopDecay > 1.0f) return false;
 
         // Phase の構成：今あるActionだけを表現する。未実装のPhase構成を読み込んで無視しない。
-        // 反撃も、姿を消す前半（Main）と、空中攻撃へつなぐ後半（Recovery）の二段。
-        if (&actionSettings == &AttackA || &actionSettings == &AttackB || &actionSettings == &JustEvadeAttack)
+        // 反撃は姿を消して斬る Main だけ。終われば通常の空中へ戻る。
+        if (&actionSettings == &AttackA || &actionSettings == &AttackB)
         {
             if (!HasExactPhaseSequence(actionSettings, {LucianPhase::Main, LucianPhase::Recovery})) return false;
         }
@@ -361,7 +361,7 @@ bool LucianActionSettingsSet::IsValid() const
     }
 
     // 素材の再生が終わったら終える Action。
-    for (const LucianActionSettings* actionSettings : {&RunTurn180, &AttackA, &AttackB, &AttackC, &JumpStart, &DoubleJump, &Land})
+    for (const LucianActionSettings* actionSettings : {&RunTurn180, &AttackA, &AttackB, &AttackC, &JumpStart, &DoubleJump, &Land, &RunToStop})
     {
         for (const LucianActionPhaseSettings& phase : actionSettings->Phases)
         {

@@ -50,8 +50,10 @@ public:
     void Update(float deltaTime);
     bool IsVictoryAnimationAvailable(const std::string& name) const;
     bool PlayVictory(const std::string& name, float blendSeconds, float speed);
-    // RunTurn180 の水平移動・旋回を一度だけ消費する。
+    // RunTurn180・RunToStop の水平移動・旋回を一度だけ消費する。
     RootMotionDelta ConsumeRootMotionDelta();
+    // RunToStop の出だし（先頭 0.1 秒の平均）の水平の速さ。モデル空間の単位/秒で、適用中の再生速度を掛ける。
+    float GetRunToStopStartSpeed() const { return m_RunToStopStartSpeed * GetPlaybackSpeed(State::RunToStop); }
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     // deltaTime は腰の下げ量を滑らかにするために使う。瞬間移動や初期化では 0 を渡す。
@@ -191,4 +193,5 @@ private:
     float m_PreviousRootYaw = 0.0f;
     float m_RootYaw = 0.0f;
     RootMotionDelta m_RootMotionDelta{};
+    float m_RunToStopStartSpeed = 0.0f;
 };

@@ -124,7 +124,13 @@ public:
 private:
     InputActions() = default;
     bool IsActionAvailable(InputAction action) const;
-    DirectX::SimpleMath::Vector2 FilterRightStickSnapback(const DirectX::SimpleMath::Vector2& stick, float realDeltaTime);
+    // スティックを大きく倒した方向と、逆向き入力を捨てる残り秒数。スティックごとに持つ。
+    struct StickSnapback
+    {
+        DirectX::SimpleMath::Vector2 Direction{};
+        float Seconds = 0.0f;
+    };
+    static DirectX::SimpleMath::Vector2 FilterStickSnapback(StickSnapback& snapback, const DirectX::SimpleMath::Vector2& stick, float realDeltaTime);
     struct ActionState
     {
         DirectX::SimpleMath::Vector3 Value{};
@@ -146,9 +152,8 @@ private:
     bool m_IsMouseAvailable = false;
     bool m_IsGamepadAvailable = false;
     float m_PreviousRightStickX = 0.0f;
-    // 右スティックを大きく倒した方向と、逆向き入力を捨てる残り秒数。
-    DirectX::SimpleMath::Vector2 m_SnapbackDirection{};
-    float m_SnapbackSeconds = 0.0f;
+    StickSnapback m_LeftStickSnapback;
+    StickSnapback m_RightStickSnapback;
     // 組み合わせで使ったボタンは、離すまで通常操作に戻さない。
     std::uint32_t m_ConsumedGamepadButtons = 0;
     std::array<bool, static_cast<std::size_t>(InputAction::Count)> m_ActiveGamepadCombos{};

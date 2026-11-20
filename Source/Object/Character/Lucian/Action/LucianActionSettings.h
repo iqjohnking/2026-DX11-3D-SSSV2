@@ -139,6 +139,10 @@ struct LucianActionSettings
     float MinimumTurnSpeedScale = 0.0f;
     float AccelerationSeconds = 0.0f;
     float DecelerationSeconds = 0.0f;
+    // 回避：地面を踏み込む秒数。開始時の速度をこの間に 0 へ落としてから蹴り出す。静止からでも同じ長さ。0 は踏み込まない。
+    float PlantSeconds = 0.0f;
+    // 回避：すぐ放したときの最短の長さ。押し続けると Phase の長さまで伸びる。
+    float MinDurationSeconds = 0.0f;
 
     float TimeoutSeconds = 0.0f;
     float DirectionMemorySeconds = 0.0f;
@@ -187,6 +191,8 @@ struct LucianActionSettingsSet
     LucianActionSettings JumpStart;
     LucianActionSettings AirIdle;
     LucianActionSettings Land;
+    // 走行中にスティックを放したときの止まる演出。通常状態のまま再生し、移動・Actionの入力で即座に取り消せる。
+    LucianActionSettings RunToStop;
     // 二段ジャンプも独立したPhase設定を持ち、JumpStart の素材を再利用する。
     LucianActionSettings DoubleJump;
     LucianActionSettings AirHeavyAttack;

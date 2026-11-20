@@ -79,7 +79,7 @@ void LucianActionController::GetActionHints(const Input& input, std::vector<Acti
     }
 
     // 別のActionが予約済みなら、自然終了からの Run 接続は案内しない。
-    if (!m_BufferedAction && CanContinueDashAsRun(input))
+    if (!m_BufferedAction && CanContinueDashAsRun(input.Direction, input.IsWalkRequested))
     {
         outHints.push_back({ActionHintId::ContinueRun, InputAction::Move, true});
     }

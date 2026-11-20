@@ -27,8 +27,8 @@ bool LucianActionController::CanStartRunTurn(const Vector3& direction) const
     return m_PreviousRunDirection.Dot(horizontal) <= m_Character.m_ActionSettings.RunTurn180.DirectionDot;
 }
 
-// ===== 走行転向: 開始時の座標系で Root Motion を一度だけ適用する =====
-Vector3 LucianActionController::UpdateRunTurnRotationAndVelocity(const Vector3& translation, float yaw, float deltaTime)
+// ===== 走行転向・止まる演出: 開始時の座標系で Root Motion を一度だけ適用する =====
+Vector3 LucianActionController::UpdateRootMotionRotationAndVelocity(const Vector3& translation, float yaw, float deltaTime)
 {
     Transform& transform = m_Character.GetTransform();
     Vector3 rotation = transform.GetRotation();

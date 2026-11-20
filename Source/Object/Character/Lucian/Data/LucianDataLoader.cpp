@@ -301,7 +301,7 @@ namespace
     {
         JsonData::CheckKeys(object, {"attackHitboxRadius", "attack", "startSpeed", "maxSpeed",
             "acceleration", "deceleration", "turnDegreesPerSecond", "minimumTurnSpeedScale",
-            "accelerationSeconds", "decelerationSeconds",
+            "accelerationSeconds", "decelerationSeconds", "plantSeconds", "minDurationSeconds",
             "timeoutSeconds", "directionMemorySeconds",
             "directionDot", "turnSeconds",
             "jumpVelocity", "hopDecay", "events", "transitions", "chargeLevels"}, isAllRequired, context);
@@ -318,6 +318,8 @@ namespace
         JsonData::Read(object, "minimumTurnSpeedScale", actionSettings.MinimumTurnSpeedScale, context);
         JsonData::Read(object, "accelerationSeconds", actionSettings.AccelerationSeconds, context);
         JsonData::Read(object, "decelerationSeconds", actionSettings.DecelerationSeconds, context);
+        JsonData::ReadNonNegative(object, "plantSeconds", actionSettings.PlantSeconds, context);
+        JsonData::ReadNonNegative(object, "minDurationSeconds", actionSettings.MinDurationSeconds, context);
         JsonData::Read(object, "timeoutSeconds", actionSettings.TimeoutSeconds, context);
         JsonData::Read(object, "directionMemorySeconds", actionSettings.DirectionMemorySeconds, context);
         JsonData::Read(object, "directionDot", actionSettings.DirectionDot, context);
@@ -394,6 +396,17 @@ namespace
             }
             entry.erase("phases");
             ReadActionSettings(entry, actionSettings, false, actionContext);
+            if (member == &LucianActionSettingsSet::DashForward || member == &LucianActionSettingsSet::DashBackward)
+            {
+                if (actionSettings.MinDurationSeconds > actionSettings.Phases.front().DurationSeconds)
+                {
+                    JsonData::Fail(actionContext + ".minDurationSeconds", "must not exceed phases[0].durationSeconds.");
+                }
+                if (actionSettings.PlantSeconds + actionSettings.AccelerationSeconds > actionSettings.MinDurationSeconds)
+                {
+                    JsonData::Fail(actionContext + ".plantSeconds", "plantSeconds + accelerationSeconds must not exceed minDurationSeconds.");
+                }
+            }
             for (std::size_t i = 0; i < actionSettings.Events.size(); ++i)
             {
                 if (!actionSettings.Events[i].IsValid(actionSettings.Phases))
@@ -777,12 +790,13 @@ namespace
 
         const std::string counterContext = context + ".justEvadeAttack";
         const Json& counter = JsonData::Object(document, "justEvadeAttack", context);
-        JsonData::CheckKeys(counter, {"radius", "verticalRange", "riseHeight", "riseSeconds", "invisibleSeconds"}, true, counterContext);
+        JsonData::CheckKeys(counter, {"radius", "verticalRange", "riseHeight", "riseSeconds", "invisibleSeconds", "enemyHoldSeconds"}, true, counterContext);
         JsonData::ReadPositive(counter, "radius", data.JustEvadeAttack.Radius, counterContext);
         JsonData::ReadPositive(counter, "verticalRange", data.JustEvadeAttack.VerticalRange, counterContext);
         JsonData::ReadPositive(counter, "riseHeight", data.JustEvadeAttack.RiseHeight, counterContext);
         JsonData::ReadPositive(counter, "riseSeconds", data.JustEvadeAttack.RiseSeconds, counterContext);
         JsonData::ReadPositive(counter, "invisibleSeconds", data.JustEvadeAttack.InvisibleSeconds, counterContext);
+        JsonData::ReadNonNegative(counter, "enemyHoldSeconds", data.JustEvadeAttack.EnemyHoldSeconds, counterContext);
 
         data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
 
@@ -1035,6 +1049,8 @@ namespace
         result["minimumTurnSpeedScale"] = JsonData::Number(value.MinimumTurnSpeedScale);
         result["accelerationSeconds"] = JsonData::Number(value.AccelerationSeconds);
         result["decelerationSeconds"] = JsonData::Number(value.DecelerationSeconds);
+        result["plantSeconds"] = JsonData::Number(value.PlantSeconds);
+        result["minDurationSeconds"] = JsonData::Number(value.MinDurationSeconds);
         result["timeoutSeconds"] = JsonData::Number(value.TimeoutSeconds);
         result["directionMemorySeconds"] = JsonData::Number(value.DirectionMemorySeconds);
         result["directionDot"] = JsonData::Number(value.DirectionDot);

@@ -42,6 +42,7 @@ namespace LucianActionTable
         {"JumpStart", &LucianActionSettingsSet::JumpStart, true},
         {"AirIdle", &LucianActionSettingsSet::AirIdle, true},
         {"Land", &LucianActionSettingsSet::Land, true},
+        {"RunToStop", &LucianActionSettingsSet::RunToStop, true},
         {"DoubleJump", &LucianActionSettingsSet::DoubleJump, false},
         {"HeavyAttack", &LucianActionSettingsSet::HeavyAttack, true},
         {"AirHeavyAttack", &LucianActionSettingsSet::AirHeavyAttack, true},
@@ -132,6 +133,7 @@ namespace LucianActionTable
         {LucianAnimationState::Dying, "Dying", &LucianAnimationDefinitionSet::Dying},
         {LucianAnimationState::JustEvade, "JustEvade", &LucianAnimationDefinitionSet::JustEvade},
         {LucianAnimationState::JustEvadeAttack, "JustEvadeAttack", &LucianAnimationDefinitionSet::JustEvadeAttack},
+        {LucianAnimationState::RunToStop, "RunToStop", &LucianAnimationDefinitionSet::RunToStop},
     };
 
     // ===== 表の整合性（ビルド時に確認する） =====

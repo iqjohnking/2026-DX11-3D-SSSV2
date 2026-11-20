@@ -83,16 +83,17 @@ namespace
                 using AnimationController = LucianAnimationController;
                 const float sourceDuration = std::max(animationController.GetFullClipSeconds(fromAnimation), 0.001f);
                 const float targetDuration = std::max(animationController.GetFullClipSeconds(toAnimation), 0.001f);
-                const float transitionStart = (settings.StartMode == AnimationTransitionStartMode::Immediate)
+                const bool isImmediate = settings.StartMode == AnimationTransitionStartMode::Immediate;
+                const float transitionStart = isImmediate
                     ? 0.0f
                     : sourceDuration * settings.ExitClipRatio;
                 const float targetOffset = targetDuration * settings.TargetStartClipRatio;
                 const float blendEnd = transitionStart + settings.BlendSeconds;
-                const float sourceEnd = std::max(sourceDuration, blendEnd);
+                const float sourceEnd = isImmediate ? blendEnd : std::max(sourceDuration, blendEnd);
                 const float targetEnd = transitionStart + std::max(targetDuration - targetOffset, settings.BlendSeconds);
                 const float timelineDuration = std::max({sourceEnd, targetEnd, 0.1f});
 
-                const char* startDescription = "Immediate request";
+                const char* startDescription = "Immediate: 0 s = switch request (end or interrupt)";
                 char startBuffer[64]{};
                 if (settings.StartMode != AnimationTransitionStartMode::Immediate)
                 {
@@ -106,10 +107,12 @@ namespace
                     settings.TargetStartClipRatio * 100.0f);
 
                 // ponytail: 固定の時間倍率と標準スクロールを使う。長いアニメーションの拡縮が必要になったら Zoom を追加する。
+                // Immediate の要求前の長さは入力や動作終了で変わるため、時間目盛りのない区間で示す。
+                const float sourceLeadWidth = isImmediate ? 112.0f : 0.0f;
                 const float timelineWidth = timelineDuration * kTimelinePixelsPerSecond;
                 const float availableCanvasWidth = std::max(ImGui::GetContentRegionAvail().x, 1.0f);
                 const ImVec2 canvasPosition = ImGui::GetCursorScreenPos();
-                const ImVec2 canvasSize(std::max(availableCanvasWidth, kLabelWidth + timelineWidth + 8.0f), 116.0f);
+                const ImVec2 canvasSize(std::max(availableCanvasWidth, kLabelWidth + sourceLeadWidth + timelineWidth + 8.0f), 116.0f);
                 ImGui::InvisibleButton("Transition Timeline Canvas##AnimationTransitionPreview", canvasSize);
                 ImDrawList* drawList = ImGui::GetWindowDrawList();
                 const ImGuiStyle& style = ImGui::GetStyle();
@@ -120,7 +123,8 @@ namespace
                     return ImGui::ColorConvertFloat4ToU32(color);
                 };
 
-                const float plotLeft = canvasPosition.x + kLabelWidth;
+                const float sourceLeft = canvasPosition.x + kLabelWidth;
+                const float plotLeft = sourceLeft + sourceLeadWidth;
                 const float plotRight = plotLeft + timelineWidth;
                 const float plotWidth = std::max(timelineWidth, 1.0f);
                 const float axisY = canvasPosition.y + 17.0f;
@@ -178,10 +182,10 @@ namespace
                 const std::string targetLabel = std::string("B  ") + AnimationController::GetAnimationStateName(toAnimation);
                 drawList->AddText(ImVec2(canvasPosition.x, sourceTop + 2.0f), textColor, sourceLabel.c_str());
                 drawList->AddText(ImVec2(canvasPosition.x, targetTop + 2.0f), textColor, targetLabel.c_str());
-                if (transitionStartX > plotLeft)
+                if (transitionStartX > sourceLeft)
                 {
                     drawList->AddRectFilled(
-                        ImVec2(plotLeft, sourceTop),
+                        ImVec2(sourceLeft, sourceTop),
                         ImVec2(transitionStartX, sourceTop + laneHeight),
                         sourceColor);
                 }
@@ -215,9 +219,17 @@ namespace
 
                 char sourceTime[24]{};
                 char targetTime[32]{};
-                std::snprintf(sourceTime, sizeof(sourceTime), "%.2f s", sourceDuration);
+                if (isImmediate)
+                {
+                    std::snprintf(sourceTime, sizeof(sourceTime), "A playing...");
+                    drawList->AddText(ImVec2(sourceLeft + 4.0f, canvasPosition.y), mutedColor, "Variable time");
+                }
+                else
+                {
+                    std::snprintf(sourceTime, sizeof(sourceTime), "%.2f s", sourceDuration);
+                }
                 std::snprintf(targetTime, sizeof(targetTime), "offset %.0f%%", settings.TargetStartClipRatio * 100.0f);
-                drawList->AddText(ImVec2(plotLeft + 4.0f, sourceTop + 2.0f), textColor, sourceTime);
+                drawList->AddText(ImVec2(sourceLeft + 4.0f, sourceTop + 2.0f), textColor, sourceTime);
                 drawList->AddText(ImVec2(transitionStartX + 4.0f, targetTop + 2.0f), textColor, targetTime);
             }
         }
@@ -281,7 +293,14 @@ namespace
         {
             ImGui::TextWrapped("Early blend: starts at this source progress, once the next action is known. Input actions still need input. Save to keep this pair.");
         }
-        ImGui::TextDisabled("Source exit: %.3f seconds", animationController.GetFullClipSeconds(s_Editor.From) * settings.ExitClipRatio);
+        if (isUsesExit)
+        {
+            ImGui::TextDisabled("Source exit: %.3f seconds", animationController.GetFullClipSeconds(s_Editor.From) * settings.ExitClipRatio);
+        }
+        else
+        {
+            ImGui::TextWrapped("Immediate: blend starts when the action requests a switch, at its end or on interruption. Blend Seconds still applies; 0 switches the pose instantly.");
+        }
         float durationLimit = 0.0f;
         // 表示状態から動作や段階の上限時間を調べるのは、編集画面の説明だけに使う。収刀は A／B の収刀段階が持つ。
         const LucianActionSettingsSet& actionSettingsSet = character.GetActionSettings();

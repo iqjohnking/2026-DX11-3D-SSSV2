@@ -41,10 +41,10 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
     m_IsWalkRequested = input.IsWalkRequested;
     m_HasMoveInput = HasDirection(input.Direction);
     m_IsGroundJumpRequested = false;
+    // 回避の Run 接続は終了時の入力で決めるため、ここでは消さない（方向なしで始まる後方回避もつなぐ）。
     if (!m_Character.IsInputEnabled() || !m_HasMoveInput || m_IsWalkRequested)
     {
         m_HasRunIntent = false;
-        m_CanContinueDashAsRun = false;
     }
     m_RunDirectionMemorySeconds = std::max(m_RunDirectionMemorySeconds - realDeltaTime, 0.0f);
     if (!CanHandleActionInput(input.Direction))
@@ -840,8 +840,8 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
             case ActionState::Locomotion: break;
             case ActionState::CombatIdle: break;
             case ActionState::RunTurn180: break;
-            case ActionState::DashForward: break;
-            case ActionState::DashBackward: break;
+            case ActionState::DashForward:
+            case ActionState::DashBackward: SelectDashEarlyTransition(input, earlyTransitionTarget); break;
             case ActionState::HeavyAttack: break;
             case ActionState::AirAttack: break;
             case ActionState::SpinAttack: break;
@@ -898,6 +898,7 @@ const LucianActionSettings* LucianActionController::GetCurrentActionSettings() c
     case Animation::JumpStart: return &settings.JumpStart;
     case Animation::AirIdle: return &settings.AirIdle;
     case Animation::Land: return &settings.Land;
+    case Animation::RunToStop: return &settings.RunToStop;
     default: return &settings.Idle;
     }
 }
@@ -939,6 +940,11 @@ float LucianActionController::GetPhaseDurationSeconds(const LucianActionPhaseSet
     if (phase.End == LucianPhaseEnd::SlowMotion)
     {
         return m_Character.m_JustEvadeSettings.SlowSeconds;
+    }
+    // 回避は放すと短くなる。受付範囲・進度が実際の終了に合うよう、進行中の回避Phaseだけ実際の長さを返す。
+    if (IsDash(m_ActionState) && &phase == GetCurrentPhaseSettings())
+    {
+        return m_DashEndSeconds;
     }
     if (phase.End != LucianPhaseEnd::Animation)
     {

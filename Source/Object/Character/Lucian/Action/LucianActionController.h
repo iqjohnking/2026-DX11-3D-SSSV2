@@ -205,8 +205,8 @@ private:
 
     // 走行転向（LucianAction_RunTurn.cpp）。
     bool BeginRunTurn();
-    // Root Motion の旋回をキャラクターへ適用し、平行移動を水平速度として返す。
-    DirectX::SimpleMath::Vector3 UpdateRunTurnRotationAndVelocity(
+    // Root Motion の旋回をキャラクターへ適用し、平行移動を水平速度として返す。走行転向と止まる演出が使う。
+    DirectX::SimpleMath::Vector3 UpdateRootMotionRotationAndVelocity(
         const DirectX::SimpleMath::Vector3& translation,
         float yaw,
         float deltaTime);
@@ -217,7 +217,8 @@ private:
     bool BeginDashForward(const DirectX::SimpleMath::Vector3& direction);
     bool BeginDashBackward(const DirectX::SimpleMath::Vector3& direction);
     void EnterDash(const DirectX::SimpleMath::Vector3& direction);
-    DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime);
+    DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime, const MovementInput& movementInput);
+    void SelectDashEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
     void UpdateDash(const Input& input);
 
     // 各Actionの開始・更新・接地・先行表示は、同名の LucianAction_*.cpp にまとめる。
@@ -301,7 +302,9 @@ private:
     bool IsHoldInputHeld(const Input& input) const;
     bool IsMovementLocked() const;
     bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
-    bool CanContinueDashAsRun(const Input& input) const;
+    bool CanContinueDashAsRun(const DirectX::SimpleMath::Vector3& direction, bool isWalkRequested) const;
+    // 方向を放して終わる前方回避は、止まる演出へ受け渡す。反推で止めたときと後方回避は待機へ戻す。
+    bool CanStopDashWithRunToStop(const DirectX::SimpleMath::Vector3& direction) const;
 
     // キャラクターと同じ寿命のメンバー。資源・物理・装備の所有権は移さない。
     LucianCharacter& m_Character;
@@ -339,6 +342,11 @@ private:
     bool m_IsJustEvadeRequested = false;
     float m_SlowMotionRemainingSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 m_DashDirection{};
+    // 回避開始時の水平速度。踏み込みの間にこの速度から 0 へ落とす。
+    DirectX::SimpleMath::Vector3 m_DashEntryVelocity{};
+    float m_DashPlantSeconds = 0.0f;
+    // 回避の実際の終了秒数。ボタンを放すと Phase の長さより短くなる。
+    float m_DashEndSeconds = 0.0f;
     // 走り続ける意図（入力が Run でなくても走る）。Actionとは独立し、停止・Walk・攻撃開始で解除する。
     bool m_HasRunIntent = false;
     bool m_CanContinueDashAsRun = false;
@@ -349,6 +357,10 @@ private:
     DirectX::SimpleMath::Vector3 m_AttackMoveDirection{};
     DirectX::SimpleMath::Vector3 m_PreviousRunDirection{};
     float m_RunDirectionMemorySeconds = 0.0f;
+    // 走行・Jog を最後に表示してからの猶予。放す途中で浅い傾き（Walk）を通っても止まる演出にする。
+    float m_RunToStopGraceSeconds = 0.0f;
+    // 前方回避の終了で止まる演出を要求した。次の通常状態の選択で一度だけ使う。
+    bool m_IsRunToStopRequested = false;
     // 通常移動の現在の速さ（旋回による減速を掛ける前）。Actionから戻るときはその速さを引き継ぐ。
     float m_LocomotionSpeed = 0.0f;
     // 入力を放した後に滑って止まるための、最後の歩法の方向と Deceleration。

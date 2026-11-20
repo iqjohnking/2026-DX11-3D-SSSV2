@@ -20,13 +20,11 @@ bool LucianActionController::BeginJustEvadeAttack()
     m_HasRunIntent = false;
     EnterSwordAttack(Vector3::Zero);
     const LucianJustEvadeAttackSettings& settings = m_Character.m_JustEvadeAttackSettings;
-    // 浮いている長さは、後半（姿が戻って空中攻撃へつなぐ段）も含めた動作全体。
-    const float seconds = GetTotalActionSeconds().value_or(GetCurrentPhaseDurationSeconds());
-    // 「ハッ！」と一気に上がり、動作の終わりまでその高さで浮く。敵も同じ上がり方・同じ終わりにそろえる。
-    const float holdSeconds = std::max(seconds - settings.RiseSeconds, 0.0f);
+    // 「ハッ！」と一気に上がり、動作の終わりまでその高さで浮く。敵は同じ上がり方で、主役が戻った後も EnemyHoldSeconds だけ浮く。
+    const float holdSeconds = std::max(GetCurrentPhaseDurationSeconds() - settings.RiseSeconds, 0.0f);
     // 範囲判定をこのフレームだけ開き、捕まえた敵を浮かせる（LucianCharacter::OnCollision の Launch）。
     m_Character.m_JustEvadeLiftedIds.clear();
-    m_Character.m_JustEvadeLiftHoldSeconds = holdSeconds;
+    m_Character.m_JustEvadeLiftHoldSeconds = holdSeconds + settings.EnemyHoldSeconds;
     m_Character.OpenJustEvadeArea(LucianCharacter::JustEvadeAreaMode::Launch);
     m_Character.EndJustEvadeAreaWindow();
     // 主役も敵と同じ高さへ跳ぶ。攻撃は JSON の HitboxOn／HitboxOff で開く範囲判定が与える。
@@ -67,8 +65,8 @@ void LucianActionController::UpdateJustEvadeAttack()
 {
     if (!IsPhaseFinished()) return;
 
-    // 前半（姿を消して斬る）が終われば、後半の空中待機の姿勢へ移る。後半が終われば動作を終える。
-    if (m_ActionPhase == LucianPhase::Main && EnterPhase(1)) return;
-
+    // 斬り終えたら通常の空中（AirIdle・重力・操作あり）へ戻す。敵は浮かせたままにし、空中攻撃へつなげる。
+    // ここで浮かせた敵の一覧を消すため、FinishAction の終了処理は敵を降ろさない。
+    EndJustEvadeAttack(false);
     FinishAction();
 }

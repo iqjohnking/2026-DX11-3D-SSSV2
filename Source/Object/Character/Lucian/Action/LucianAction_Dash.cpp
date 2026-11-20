@@ -11,20 +11,36 @@ using Matrix = DirectX::SimpleMath::Matrix;
 
 namespace
 {
-    // V1 の加速・減速曲線。区間の中点で速度を評価する。
-    float GetDashSpeedAt(float elapsedSeconds, const LucianActionSettings& dashSettings, float durationSeconds)
+    // 2D の Area（横軸・レール）。移動は軸の正逆だけで、途中の向きを通ると軌道から外れる。
+    bool IsAxisConstrained(const CharacterMovementComponent& movement)
     {
-        const float clampedSeconds = std::clamp(elapsedSeconds, 0.0f, durationSeconds);
-        float rampRatio = 1.0f;
-        if (dashSettings.AccelerationSeconds > 0.0f && clampedSeconds < dashSettings.AccelerationSeconds)
+        const AreaMovementMode mode = movement.GetAreaMovementSettings().Mode;
+        return mode == AreaMovementMode::SideAxis || mode == AreaMovementMode::Rail;
+    }
+
+    float SmoothStep(float ratio)
+    {
+        ratio = std::clamp(ratio, 0.0f, 1.0f);
+        return ratio * ratio * (3.0f - 2.0f * ratio);
+    }
+
+    // V1 の加速・減速曲線。踏み込みが終わった startSeconds から加速し、endSeconds で endSpeed まで減速する。
+    // 短い回避で両方が重なるときは遅い方を使う。区間の中点で速度を評価する。
+    float GetDashSpeedAt(float seconds, const LucianActionSettings& dashSettings, float startSeconds, float endSeconds, float endSpeed)
+    {
+        if (seconds < startSeconds) return 0.0f;
+
+        float accelerationSpeed = dashSettings.MaxSpeed;
+        if (dashSettings.AccelerationSeconds > 0.0f)
         {
-            rampRatio = clampedSeconds / dashSettings.AccelerationSeconds;
+            accelerationSpeed *= SmoothStep((seconds - startSeconds) / dashSettings.AccelerationSeconds);
         }
-        else if (dashSettings.DecelerationSeconds > 0.0f && clampedSeconds > durationSeconds - dashSettings.DecelerationSeconds)
+        float decelerationSpeed = dashSettings.MaxSpeed;
+        if (dashSettings.DecelerationSeconds > 0.0f)
         {
-            rampRatio = (durationSeconds - clampedSeconds) / dashSettings.DecelerationSeconds;
+            decelerationSpeed = endSpeed + (dashSettings.MaxSpeed - endSpeed) * SmoothStep((endSeconds - seconds) / dashSettings.DecelerationSeconds);
         }
-        return dashSettings.MaxSpeed * rampRatio * rampRatio * (3.0f - 2.0f * rampRatio);
+        return std::min(accelerationSpeed, decelerationSpeed);
     }
 }
 
@@ -32,8 +48,8 @@ bool LucianActionController::BeginDashForward(const Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::DashForward)) return false;
 
-    // Run 接続資格は要求した時点の Walk 状態で決め、前の判定を閉じる前に保存する。
-    m_CanContinueDashAsRun = !m_IsWalkRequested;
+    // 終了時に方向を入れていれば Run へつなぐ。反推で止めたときだけ取り消す。
+    m_CanContinueDashAsRun = true;
     InitializeActionState(ActionState::DashForward);
     ResetForActionStart();
     EnterDash(direction);
@@ -46,7 +62,7 @@ bool LucianActionController::BeginDashBackward(const Vector3& direction)
     if (!BeginActionAnimation(ActionState::DashBackward)) return false;
 
     InitializeActionState(ActionState::DashBackward);
-    m_CanContinueDashAsRun = false;
+    m_CanContinueDashAsRun = true;
     ResetForActionStart();
     EnterDash(direction);
     BeginActionEvents(true);
@@ -67,9 +83,34 @@ void LucianActionController::EnterDash(const Vector3& direction)
     {
         m_DashDirection = Vector3::TransformNormal(Vector3::Backward, Matrix::CreateRotationY(m_ActionStartYaw));
     }
+    // 2D では開始方向を軸へそろえる。向きが軸から少しずれていても、軌道に沿って下がる。
+    const CharacterMovementComponent& movement = m_Character.GetMovement();
+    if (IsAxisConstrained(movement))
+    {
+        const Vector3 axisDirection = movement.ConstrainAreaDirection(m_DashDirection);
+        if (HasDirection(axisDirection))
+        {
+            m_DashDirection = axisDirection;
+            Vector3 rotation = m_Character.GetTransform().GetRotation();
+            const float yaw = std::atan2(-axisDirection.x, -axisDirection.z);
+            rotation.y = (m_ActionState == ActionState::DashBackward) ? yaw + DirectX::XM_PI : yaw;
+            m_Character.GetTransform().SetRotation(rotation);
+        }
+    }
+    // 地面を踏み込んで今の速度を止めてから蹴り出す。踏み込みは開始速度によらず同じ長さで、静止からでも溜める。
+    m_DashEntryVelocity = m_Character.GetMovement().GetVelocity();
+    m_DashEntryVelocity.y = 0.0f;
+    m_DashPlantSeconds = 0.0f;
+    m_DashEndSeconds = 0.0f;
+    m_IsRunToStopRequested = false;
+    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);
+    if (!settings || settings->Phases.empty()) return;
+
+    m_DashPlantSeconds = settings->PlantSeconds;
+    m_DashEndSeconds = settings->Phases.front().DurationSeconds;
 }
 
-Vector3 LucianActionController::UpdateDashVelocity(float deltaTime)
+Vector3 LucianActionController::UpdateDashVelocity(float deltaTime, const MovementInput& movementInput)
 {
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);
     if (!settings)
@@ -77,40 +118,112 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime)
         FinishAction();
         return Vector3::Zero;
     }
-    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
-    if (!phase) return Vector3::Zero;
-
-    const float duration = phase->DurationSeconds;
-    const float start = std::clamp(m_PreviousPhaseSeconds, 0.0f, duration);
-    const float end = std::clamp(m_PhaseElapsedSeconds, 0.0f, duration);
+    Vector3 targetDirection(movementInput.Direction.x, 0.0f, movementInput.Direction.z);
+    const bool hasTargetDirection = HasDirection(targetDirection);
+    if (hasTargetDirection)
+    {
+        targetDirection.Normalize();
+    }
+    // 前方回避の反推：今の進行方向から DirectionDot を超えて一気に倒したら、加速をやめて減速し、待機へ戻す。
+    // 少しずつ回した入力は下の旋回が追い付くため、ここには来ない。後方回避は反推を扱わない。
+    const bool isReversed = m_ActionState == ActionState::DashForward && m_CanContinueDashAsRun && hasTargetDirection &&
+        m_DashDirection.Dot(targetDirection) <= settings->DirectionDot;
+    if (isReversed)
+    {
+        m_CanContinueDashAsRun = false;
+        m_DashEndSeconds = std::min(m_DashEndSeconds, m_PreviousPhaseSeconds + settings->DecelerationSeconds);
+    }
+    // 入力の方向へ TurnDegreesPerSecond の角速度で曲がる。速さは落とさない。止めている前方回避は曲げない。
+    // 後方回避は進む向きの反対を向いたまま曲がり、背中から下がる見た目を保つ。
+    if (hasTargetDirection && m_CanContinueDashAsRun)
+    {
+        const float currentYaw = std::atan2(-m_DashDirection.x, -m_DashDirection.z);
+        const float turnDelta = std::remainder(std::atan2(-targetDirection.x, -targetDirection.z) - currentYaw, DirectX::XM_2PI);
+        // 2D の入力は軸の正逆だけなので、曲げずにその場で向きを替える（途中の向きで軌道を外れない）。
+        const float maxTurn = IsAxisConstrained(m_Character.GetMovement()) ? DirectX::XM_PI :
+            DirectX::XMConvertToRadians(settings->TurnDegreesPerSecond) * deltaTime;
+        const float yaw = currentYaw + std::clamp(turnDelta, -maxTurn, maxTurn);
+        m_DashDirection = Vector3(-std::sin(yaw), 0.0f, -std::cos(yaw));
+        Vector3 rotation = m_Character.GetTransform().GetRotation();
+        rotation.y = (m_ActionState == ActionState::DashBackward) ? yaw + DirectX::XM_PI : yaw;
+        m_Character.GetTransform().SetRotation(rotation);
+    }
+    const float start = std::clamp(m_PreviousPhaseSeconds, 0.0f, m_DashEndSeconds);
+    const float end = std::clamp(m_PhaseElapsedSeconds, 0.0f, m_DashEndSeconds);
     // 終了をまたぐフレームは、残りの有効時間を含めた平均速度にする。
     const float activeTimeRatio = (deltaTime > 0.0f) ? (end - start) / deltaTime : 0.0f;
-    return m_DashDirection * GetDashSpeedAt((start + end) * 0.5f, *settings, duration) * activeTimeRatio;
+    const float middle = (start + end) * 0.5f;
+    // Run へつなぐときは Run の速さ、止まる演出へつなぐときは素材の出だしの速さまでの減速で受け渡す。
+    float endSpeed = 0.0f;
+    if (CanContinueDashAsRun(movementInput.Direction, movementInput.IsWalkRequested))
+    {
+        endSpeed = std::min(m_Character.m_ActionSettings.Run.MaxSpeed, settings->MaxSpeed);
+    }
+    else if (CanStopDashWithRunToStop(movementInput.Direction))
+    {
+        // 素材の速さはモデル空間。Root Motion と同じく Actor の拡縮を掛けてワールドの速さにする。
+        const float stopSpeed = m_Character.m_AnimationController.GetRunToStopStartSpeed() * m_Character.GetTransform().GetScale().x;
+        endSpeed = std::min(stopSpeed, settings->MaxSpeed);
+    }
+    Vector3 velocity = m_DashDirection * GetDashSpeedAt(middle, *settings, m_DashPlantSeconds, m_DashEndSeconds, endSpeed);
+    // 踏み込みの間は、開始時の速度を前半で大きく落とし、後半はゆっくり 0 へ寄せる（足で踏みとどまる感じ）。
+    if (middle < m_DashPlantSeconds)
+    {
+        const float remainingRatio = 1.0f - middle / m_DashPlantSeconds;
+        velocity += m_DashEntryVelocity * (remainingRatio * remainingRatio);
+    }
+    return velocity * activeTimeRatio;
 }
 
-bool LucianActionController::CanContinueDashAsRun(const Input& input) const
+bool LucianActionController::CanContinueDashAsRun(const Vector3& direction, bool isWalkRequested) const
 {
-    // 空中で終わった前方ダッシュも従来どおり接続する。入力無効時は方向が 0 になる。
-    if (m_ActionState != ActionState::DashForward) return false;
+    // 長さを問わず、終了時に方向を入れていれば前方・後方とも Run へつなぐ。入力無効時は方向が 0 になる。
+    return IsDash(m_ActionState) && m_CanContinueDashAsRun && HasDirection(direction) && !isWalkRequested;
+}
 
-    if (!m_CanContinueDashAsRun) return false;
+bool LucianActionController::CanStopDashWithRunToStop(const Vector3& direction) const
+{
+    return m_ActionState == ActionState::DashForward && m_CanContinueDashAsRun && !HasDirection(direction);
+}
 
-    if (!HasDirection(input.Direction)) return false;
+// Run へつなぐときだけ、実際の終了の混合秒数前から Run を先に混ぜる。Actionは元の時間で終える。
+void LucianActionController::SelectDashEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const
+{
+    earlyTransitionTarget.Animation.reset();
+    if (!CanContinueDashAsRun(input.Direction, input.IsWalkRequested)) return;
 
-    if (input.IsWalkRequested) return false;
-
-    return true;
+    const LucianAnimationController& animationController = m_Character.m_AnimationController;
+    const float blendSeconds = animationController.GetTransitionSettings(animationController.GetAnimationState(), LucianAnimationState::Run).BlendSeconds;
+    if (GetCurrentPhaseDurationSeconds() - GetCurrentPhaseElapsedSeconds() <= blendSeconds)
+    {
+        earlyTransitionTarget.Animation = LucianAnimationState::Run;
+    }
 }
 
 void LucianActionController::UpdateDash(const Input& input)
 {
+    // 押している間だけ Phase の長さまで伸びる。放したら減速して終え、押し直しても伸ばさない。
+    // IsRunRequested は Dash ボタンを押している間 true。
+    if (!input.IsRunRequested)
+    {
+        const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);
+        if (settings)
+        {
+            const float releaseEndSeconds = std::max(GetCurrentPhaseElapsedSeconds() + settings->DecelerationSeconds, settings->MinDurationSeconds);
+            m_DashEndSeconds = std::min(m_DashEndSeconds, releaseEndSeconds);
+        }
+    }
     if (GetCurrentPhaseElapsedSeconds() < GetCurrentPhaseDurationSeconds()) return;
 
-    if (CanContinueDashAsRun(input))
+    if (CanContinueDashAsRun(input.Direction, input.IsWalkRequested))
     {
+        // 後方回避は背中側へ進むため、回避の向きではなく入力の向きを走行方向にする。
+        Vector3 runDirection(input.Direction.x, 0.0f, input.Direction.z);
+        runDirection.Normalize();
         m_HasRunIntent = true;
-        m_PreviousRunDirection = m_DashDirection;
+        m_PreviousRunDirection = runDirection;
         m_RunDirectionMemorySeconds = m_Character.m_ActionSettings.Run.DirectionMemorySeconds;
     }
+    m_IsRunToStopRequested = CanStopDashWithRunToStop(input.Direction);
     FinishAction();
 }
