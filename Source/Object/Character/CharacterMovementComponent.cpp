@@ -679,7 +679,8 @@ void CharacterMovementComponent::Update(
     std::optional<float> airJumpVelocity,
     bool canFallOffLedge,
     bool isRailAlignRequested,
-    std::optional<float> verticalVelocity)
+    std::optional<float> verticalVelocity,
+    bool canJumpAfterLedge)
 {
     m_HasLandedThisFrame = false;
     m_HasJumpedThisFrame = false;
@@ -742,7 +743,7 @@ void CharacterMovementComponent::Update(
         step.m_IsGrounded = false;
         m_IsKnockbackLaunchPending = false;
     }
-    if (isJumpRequested && isPreviouslyGrounded)
+    if (isJumpRequested && (isPreviouslyGrounded || canJumpAfterLedge))
     {
         step.m_Velocity.y = m_Settings.JumpVelocity;
         step.m_IsGrounded = false;

@@ -50,7 +50,8 @@ public:
     void Update(float deltaTime);
     bool IsVictoryAnimationAvailable(const std::string& name) const;
     bool PlayVictory(const std::string& name, float blendSeconds, float speed);
-    // RunTurn180・RunToStop の水平移動・旋回を一度だけ消費する。
+    // RunTurn180・RunToStop の今回の Hips の水平移動（モデル空間）と旋回（RunTurn180 だけ）を一度だけ受け取る。
+    // 移動はまだ Actor の向きと拡縮を掛けていない。ワールドへの変換は Action 側（UpdateRootMotionRotationAndVelocity）が行う。
     RootMotionDelta ConsumeRootMotionDelta();
     // RunToStop の出だし（先頭 0.1 秒の平均）の水平の速さ。モデル空間の単位/秒で、適用中の再生速度を掛ける。
     float GetRunToStopStartSpeed() const { return m_RunToStopStartSpeed * GetPlaybackSpeed(State::RunToStop); }
@@ -69,7 +70,9 @@ public:
     bool RestartTransition(State state, const AnimationTransitionSettings& settings);
     // 次Actionの候補だけを先に表示する。正式Actionの時間・終了判定は変えない。
     // targetStartClipRatio はActionのPhaseへ移るときの開始位置。nullopt は遷移設定に従う。
-    void PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio);
+    // secondsUntilActionEnd は正式Actionが終わるまでの秒数（BeforeActionEnd の判定用）。決まらないActionは nullopt。
+    void PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio,
+        std::optional<float> secondsUntilActionEnd);
     void CancelEarlyTransition();
     // 開始位置を指定して正式再生をやり直す。Actionイベントはここでは扱わない。
     bool PlayAnimationImmediately(State state);
@@ -160,6 +163,14 @@ private:
         return m_Animator;
     }
     void ResetRootMotion();
+    // 先行表示をやめる。表示用の腰の固定位置も一緒に捨てる（先行表示の間だけ意味を持つ）。
+    void ClearDisplayAnimator()
+    {
+        m_DisplayAnimator.reset();
+        m_EarlyStopRootAnchor.reset();
+    }
+    // この Animator の姿勢で Hips の水平位置を固定する位置。Root Motion を使わない姿勢では nullopt。
+    std::optional<DirectX::SimpleMath::Vector3> FindHipsAnchor(const Animator& animator, State state) const;
     // キャラクターが持つ適用中の Playback 表（m_Playbacks）から読む。
     const LucianPlaybackSettings* FindAppliedPlayback(State state) const;
     LucianAnimationTransitions m_Transitions;
@@ -183,15 +194,27 @@ private:
     std::optional<Animator> m_DisplayAnimator;
     State m_DisplayAnimationState = State::Idle;
     bool m_IsDisplayAlignedToAction = false;
+    // 前方回避の終わり際に RunToStop を先行表示するときの、Hips の水平の固定位置（モデル空間）。
+    // 先行表示の間 Actor は回避の速度で動いているため、素材の腰の前進を表示に出すと二重に進む。
+    // 先行表示を始めた瞬間の腰の位置に固定し、正式な RunToStop の間もこの表示を使い続けて位置を飛ばさない。
+    std::optional<DirectX::SimpleMath::Vector3> m_EarlyStopRootAnchor;
     FootIK m_FootIK;
     FootIK::DebugLegs m_FootIKDebugLegs{};
     State m_AnimationState = State::Idle;
+    // ===== Root Motion（RunTurn180・RunToStop）=====
+    // 素材の Hips の動きを毎フレーム差分にして Actor へ渡し、姿勢の Hips は固定位置へ戻す（二重に動かさない）。
     int m_RootMotionNodeIndex = -1;
+    // 素材の再生を始めた最初の Update で固定位置と前回値を取ったか。素材を切り替えると false に戻る。
     bool m_IsRootMotionInitialized = false;
+    // 素材の開始時の Hips の位置（モデル空間）。姿勢の Hips の水平位置をここへ固定する。
     DirectX::SimpleMath::Vector3 m_RootMotionAnchor = DirectX::SimpleMath::Vector3::Zero;
+    // 前回の Update での Hips の位置と向き。今回との差が m_RootMotionDelta になる。
     DirectX::SimpleMath::Vector3 m_PreviousRootPosition = DirectX::SimpleMath::Vector3::Zero;
     float m_PreviousRootYaw = 0.0f;
+    // 素材の開始から Actor へ渡した旋回の合計。姿勢からこの分を戻し、体が二重に回らないようにする。
     float m_RootYaw = 0.0f;
+    // 今回の Update で生じた差分。Action が ConsumeRootMotionDelta で一度だけ受け取る。
     RootMotionDelta m_RootMotionDelta{};
+    // RunToStop の出だしの速さ（モデル空間、再生速度 1）。回避をこの速さまで減速して受け渡す。
     float m_RunToStopStartSpeed = 0.0f;
 };

@@ -36,6 +36,8 @@ namespace LucianActionTable
         {"RunTurn180", &LucianActionSettingsSet::RunTurn180, true},
         {"DashForward", &LucianActionSettingsSet::DashForward, true},
         {"DashBackward", &LucianActionSettingsSet::DashBackward, true},
+        {"AirDashForward", &LucianActionSettingsSet::AirDashForward, false},
+        {"AirDashBackward", &LucianActionSettingsSet::AirDashBackward, false},
         {"AttackA", &LucianActionSettingsSet::AttackA, true},
         {"AttackB", &LucianActionSettingsSet::AttackB, true},
         {"AttackC", &LucianActionSettingsSet::AttackC, true},
@@ -97,6 +99,8 @@ namespace LucianActionTable
         {LucianActionState::JustEvade, "JustEvade", &LucianActionSettingsSet::JustEvade, true, false, false, true},
         {LucianActionState::JustEvadeAttack, "JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true, true, true, true},
         {LucianActionState::Run, "Run", &LucianActionSettingsSet::Run, false, false, false, true},
+        {LucianActionState::AirDashForward, "AirDashForward", &LucianActionSettingsSet::AirDashForward, true, true, false, true},
+        {LucianActionState::AirDashBackward, "AirDashBackward", &LucianActionSettingsSet::AirDashBackward, true, true, false, true},
     };
 
     // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====

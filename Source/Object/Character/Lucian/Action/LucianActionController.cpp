@@ -139,7 +139,21 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
         DispatchActionEvents(m_PreviousPhaseSeconds);
     }
     const MovementInput movementInput = MakeMovementInput(input);
+    const bool wasGrounded = m_Character.GetMovement().IsGrounded();
     ApplyMovement(deltaTime, stageCollision, movementInput, attackMoveSpeed);
+    const CharacterMovementComponent& movementAfterUpdate = m_Character.GetMovement();
+    if (movementAfterUpdate.HasJumpedThisFrame() || movementAfterUpdate.IsKnockbackActive())
+    {
+        m_JumpGraceRemainingSeconds = 0.0f;
+    }
+    else if (wasGrounded || movementAfterUpdate.IsGrounded())
+    {
+        m_JumpGraceRemainingSeconds = m_Character.m_ActionSettings.JumpStart.JumpGraceSeconds;
+    }
+    else
+    {
+        m_JumpGraceRemainingSeconds = std::max(m_JumpGraceRemainingSeconds - deltaTime, 0.0f);
+    }
     m_IsGroundJumpRequested = false;
     const bool isPhaseStartedAfterMovement = UpdateLocomotionState(deltaTime, movementInput);
     if (isPreviouslyTurning)
@@ -163,7 +177,11 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     if (m_IsGroundJumpRequested)
     {
         CharacterMovementComponent& movement = m_Character.GetMovement();
-        movement.Update(transform, stageCollision, movement.GetVelocity(), true, 0.0f);
+        movement.Update(transform, stageCollision, movement.GetVelocity(), true, 0.0f, std::nullopt, true, false, std::nullopt, m_JumpGraceRemainingSeconds > 0.0f);
+        if (movement.HasJumpedThisFrame())
+        {
+            m_JumpGraceRemainingSeconds = 0.0f;
+        }
         m_IsGroundJumpRequested = false;
         UpdateLocomotionState(0.0f, movementInput);
     }
@@ -184,14 +202,15 @@ LucianActionController::MovementInput LucianActionController::MakeMovementInput(
     const bool hasMoveInput = HasDirection(direction);
 
     bool isRunRequested = false;
-    if (m_Character.IsInputEnabled() && !input.IsWalkRequested)
+    const bool isWalkRequested = input.IsWalkRequested && !m_HasRunIntent;
+    if (m_Character.IsInputEnabled() && !isWalkRequested)
     {
-        isRunRequested = input.IsRunRequested || m_HasRunIntent;
+        isRunRequested = m_HasRunIntent;
     }
 
     const bool isMovementLocked = IsMovementLocked();
 
-    return MovementInput{direction, hasMoveInput, input.IsWalkRequested, isRunRequested, isMovementLocked, m_IsGroundJumpRequested};
+    return MovementInput{direction, hasMoveInput, isWalkRequested, isRunRequested, isMovementLocked, m_IsGroundJumpRequested};
 }
 
 // ===== 外部からの要求 =====
@@ -254,6 +273,7 @@ void LucianActionController::OnKnockback()
     FinishAction();
     m_IsDoubleJumpRequested = false;
     m_IsAirAttackHopRequested = false;
+    m_JumpGraceRemainingSeconds = 0.0f;
     m_HasRunIntent = false;
     m_RunDirectionMemorySeconds = 0.0f;
     m_LocomotionSpeed = 0.0f;
@@ -309,13 +329,15 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     const bool isGrounded = m_Character.GetMovement().IsGrounded();
     switch (targetState)
     {
-    // 地上の跳躍は接地中だけ。空中で押した入力は、規則の bufferSeconds の間だけ着地まで覚えておける。
+    // 離地直後は地上跳躍を優先し、跳躍後は二段ジャンプを使える。
     case ActionState::JustEvade: return m_IsJustEvadeRequested;
     case ActionState::JustEvadeAttack: return m_ActionState == ActionState::JustEvade;
     case ActionState::Run: return isGrounded && HasDirection(direction);
-    case ActionState::JumpStart: return isGrounded;
+    case ActionState::JumpStart: return isGrounded || m_JumpGraceRemainingSeconds > 0.0f;
     // ノックバック中は CanHandleActionInput が拒否するため、空中ジャンプの回数も消費しない。
-    case ActionState::DoubleJump: return !isGrounded && !m_HasUsedDoubleJump;
+    case ActionState::DoubleJump: return !isGrounded && m_JumpGraceRemainingSeconds <= 0.0f && !m_HasUsedDoubleJump;
+    case ActionState::AirDashForward:
+    case ActionState::AirDashBackward: return !isGrounded && !m_HasUsedAirDash;
     // 走行中に移動方向を大きく反転したときだけ。先行入力が残っている間は始めない。
     case ActionState::RunTurn180: return !m_BufferedAction.has_value() && CanStartRunTurn(direction);
     // 規則の条件だけで始められるAction。
@@ -611,6 +633,8 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::RunTurn180: return BeginRunTurn();
     case ActionState::DashForward: return BeginDashForward(horizontal);
     case ActionState::DashBackward: return BeginDashBackward(horizontal);
+    case ActionState::AirDashForward: return BeginAirDashForward(horizontal);
+    case ActionState::AirDashBackward: return BeginAirDashBackward(horizontal);
     case ActionState::JustEvade: return BeginJustEvade();
     case ActionState::JustEvadeAttack: return BeginJustEvadeAttack();
     case ActionState::Run: return BeginRun();
@@ -764,6 +788,8 @@ void LucianActionController::UpdateCurrentAction(const Input& input)
     case ActionState::HeavyAttack: UpdateHeavyAttack(); break;
     case ActionState::DashForward: UpdateDash(input); break;
     case ActionState::DashBackward: UpdateDash(input); break;
+    case ActionState::AirDashForward: UpdateAirDashForward(input); break;
+    case ActionState::AirDashBackward: UpdateAirDashBackward(input); break;
     case ActionState::RunTurn180: UpdateRunTurn(); break;
     case ActionState::AirAttack: UpdateAirAttack(input); break;
     case ActionState::SpinAttack: UpdateSpinAttack(); break;
@@ -842,6 +868,8 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
             case ActionState::RunTurn180: break;
             case ActionState::DashForward:
             case ActionState::DashBackward: SelectDashEarlyTransition(input, earlyTransitionTarget); break;
+            case ActionState::AirDashForward: break;
+            case ActionState::AirDashBackward: break;
             case ActionState::HeavyAttack: break;
             case ActionState::AirAttack: break;
             case ActionState::SpinAttack: break;
@@ -869,7 +897,7 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
     {
         targetStartClipRatio = earlyTransitionTarget.PhaseSettings->Playback.StartClipRatio;
     }
-    animationController.PrepareEarlyTransition(earlyTransitionTarget.Animation, targetStartClipRatio);
+    animationController.PrepareEarlyTransition(earlyTransitionTarget.Animation, targetStartClipRatio, GetSecondsUntilActionEnd());
 }
 
 // ===== 状態と時間の問い合わせ =====
@@ -991,6 +1019,15 @@ std::optional<float> LucianActionController::GetActionRatio() const
         actionElapsedSeconds += phaseDurationSeconds;
     }
     return std::clamp(actionElapsedSeconds / totalActionSeconds.value(), 0.0f, 1.0f);
+}
+
+std::optional<float> LucianActionController::GetSecondsUntilActionEnd() const
+{
+    const std::optional<float> totalActionSeconds = GetTotalActionSeconds();
+    const std::optional<float> actionRatio = GetActionRatio();
+    if (!totalActionSeconds || !actionRatio) return std::nullopt;
+
+    return *totalActionSeconds * (1.0f - *actionRatio);
 }
 
 bool LucianActionController::IsMovementLocked() const

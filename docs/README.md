@@ -12,6 +12,8 @@
 | 建築碰撞框 | [建築碰撞排查](troubleshooting/building-colliders.md) | 配置格式與手修流程 |
 | Foot IK 腳懸空 | [骨盆下降](troubleshooting/foot-ik-pelvis-drop.md) | 問題原因、修正方式與限制 |
 | Foot IK 拖地 | [接地範圍](troubleshooting/foot-ik-contact-range.md) | SearchDown 合併紀錄與仍待處理的取捨 |
+| 煞車動作被吸回、前傾、偏向 | [RunToStop 的 Root Motion](troubleshooting/root-motion-run-to-stop.md) | Root Motion 原理、進入條件、衝刺接煞車的腰固定、遇過的症狀 |
+| 折返跑轉向、位移不對 | [RunTurn180 的 Root Motion](troubleshooting/root-motion-run-turn.md) | 旋轉與位移怎麼搬到角色、混合姿勢的重新放置、可能的症狀 |
 | 專案進度 | [ProjectProgress.xlsx](ProjectProgress/ProjectProgress.xlsx) | 本次保留原檔，沒有重算或更新完成狀態 |
 | 舊版功能盤點 | [a158467 歷史快照](archive/function_manual_a158467/README.md) | 固定 commit 的 F001–F307，供現行說明書的「原 Fxxx」追溯使用 |
 

@@ -635,7 +635,7 @@ Update（LucianActionController.cpp）
 | `Animator.h/.cpp` | 取樣姿勢與 Linear／SmoothStep 混合 |
 | `ImGui_LucianAnimationEditor.h/.cpp` | （僅 Debug）F3 的參數、時間圖、預覽與存檔操作 |
 
-F3 → Scene Contents 選取玩家 → Inspector 的 **Player (Lucian) settings** → **Open Lucian Editor (actions / animations / transitions / body)** 開啟 Lucian Editor (F3) 視窗的轉場編輯，預設選擇 AttackARecovery → CombatIdle。可調整 Start Mode（Immediate／After Exit Time／Early Exit Time）、Exit Time Start（來源 0～1）、Blend Seconds、Target Start Time（目標 0～1 或秒）、Blend Curve 與 Preserve Current Pose。Immediate 時保留退出位置欄位但停用。秒數依目前狀態的播放速度換算，混合時間則使用實際秒數。
+F3 → Scene Contents 選取玩家 → Inspector 的 **Player (Lucian) settings** → **Open Lucian Editor (actions / animations / transitions / body)** 開啟 Lucian Editor (F3) 視窗的轉場編輯，預設選擇 AttackARecovery → CombatIdle。可調整 Start Mode（Immediate／Early Exit Time／Before Action End；Before Action End 在動作結束前 Blend Seconds 秒開始先行混合，給長度由按壓決定的閃避用，Exit Clip Ratio 停用）、Exit Time Start（來源 0～1）、Blend Seconds、Target Start Time（目標 0～1 或秒）、Blend Curve 與 Preserve Current Pose。Immediate 時保留退出位置欄位但停用。秒數依目前狀態的播放速度換算，混合時間則使用實際秒數。
 
 只保存已編輯的組合；未設定的組合沿用目標動作原有 `BlendSeconds`，保持原本動畫行為。Reset This Pair／Reset All Pairs 回到繼承值。播放速度由動作的 `playback`、Loop 由 `LucianAnimationDefinitionSet` 持有，不重複保存於轉場設定。動畫事件由動作端處理（見「Lucian 動作與動畫事件分工」），轉場編輯器沒有 Event Policy 控制項。
 

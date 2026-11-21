@@ -304,7 +304,7 @@ namespace
             "accelerationSeconds", "decelerationSeconds", "plantSeconds", "minDurationSeconds",
             "timeoutSeconds", "directionMemorySeconds",
             "directionDot", "turnSeconds",
-            "jumpVelocity", "hopDecay", "events", "transitions", "chargeLevels"}, isAllRequired, context);
+            "jumpVelocity", "jumpGraceSeconds", "hopDecay", "events", "transitions", "chargeLevels"}, isAllRequired, context);
         JsonData::Read(object, "attackHitboxRadius", actionSettings.AttackHitboxRadius, context);
         if (object.contains("attack"))
         {
@@ -325,6 +325,7 @@ namespace
         JsonData::Read(object, "directionDot", actionSettings.DirectionDot, context);
         JsonData::Read(object, "turnSeconds", actionSettings.TurnSeconds, context);
         JsonData::Read(object, "jumpVelocity", actionSettings.JumpVelocity, context);
+        JsonData::ReadNonNegative(object, "jumpGraceSeconds", actionSettings.JumpGraceSeconds, context);
         JsonData::Read(object, "hopDecay", actionSettings.HopDecay, context);
         ReadActionEvents(object, actionSettings, context);
         ReadTransitions(object, "transitions", actionSettings.Transitions, context);
@@ -396,7 +397,8 @@ namespace
             }
             entry.erase("phases");
             ReadActionSettings(entry, actionSettings, false, actionContext);
-            if (member == &LucianActionSettingsSet::DashForward || member == &LucianActionSettingsSet::DashBackward)
+            if (member == &LucianActionSettingsSet::DashForward || member == &LucianActionSettingsSet::DashBackward ||
+                member == &LucianActionSettingsSet::AirDashForward || member == &LucianActionSettingsSet::AirDashBackward)
             {
                 if (actionSettings.MinDurationSeconds > actionSettings.Phases.front().DurationSeconds)
                 {
@@ -1068,6 +1070,7 @@ namespace
         result["directionDot"] = JsonData::Number(value.DirectionDot);
         result["turnSeconds"] = JsonData::Number(value.TurnSeconds);
         result["jumpVelocity"] = JsonData::Number(value.JumpVelocity);
+        result["jumpGraceSeconds"] = JsonData::Number(value.JumpGraceSeconds);
         result["hopDecay"] = JsonData::Number(value.HopDecay);
         result["attack"] = WriteAttack(value.Attack);
         result["events"] = OrderedJson::array();

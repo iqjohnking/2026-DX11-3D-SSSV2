@@ -720,6 +720,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_PodHold.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AnimationEvents.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Dash.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirDashForward.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirDashBackward.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvade.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvadeAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_RunTurn.cpp" />

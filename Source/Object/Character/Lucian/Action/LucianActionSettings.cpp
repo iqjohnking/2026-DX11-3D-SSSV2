@@ -295,6 +295,7 @@ bool LucianActionSettingsSet::IsValid() const
             !std::isfinite(actionSettings.DirectionDot) || actionSettings.DirectionDot < -1.0f || actionSettings.DirectionDot > 1.0f ||
             // 旋回時間、ジャンプ、跳ねの減衰（0 から 1）。
             !MathUtil::IsNonNegative(actionSettings.TurnSeconds) || !MathUtil::IsNonNegative(actionSettings.JumpVelocity) ||
+            !MathUtil::IsNonNegative(actionSettings.JumpGraceSeconds) ||
             !MathUtil::IsNonNegative(actionSettings.HopDecay) || actionSettings.HopDecay > 1.0f) return false;
 
         // Phase の構成：今あるActionだけを表現する。未実装のPhase構成を読み込んで無視しない。
@@ -346,7 +347,7 @@ bool LucianActionSettingsSet::IsValid() const
         if (!actionSettings.ChargeLevels.empty() && !isHoldPhasePresent) return false;
 
         // ダッシュ：Phase の長さがあり、加速と減速の合計がその長さに収まる。
-        if ((&actionSettings == &DashForward || &actionSettings == &DashBackward) &&
+        if ((&actionSettings == &DashForward || &actionSettings == &DashBackward || &actionSettings == &AirDashForward || &actionSettings == &AirDashBackward) &&
             (actionSettings.Phases[0].DurationSeconds <= 0.0f || actionSettings.AccelerationSeconds + actionSettings.DecelerationSeconds > actionSettings.Phases[0].DurationSeconds)) return false;
     }
 
@@ -371,6 +372,7 @@ bool LucianActionSettingsSet::IsValid() const
 
     // ダッシュと空中重攻撃：Phase ごとに決まった終了条件（時間・停止・接地）を使う。
     if (DashForward.Phases[0].End != End::Time || DashBackward.Phases[0].End != End::Time ||
+        AirDashForward.Phases[0].End != End::Time || AirDashBackward.Phases[0].End != End::Time ||
         AirHeavyAttack.Phases[0].End != End::Time || AirHeavyAttack.Phases[1].End != End::TimeAndStop ||
         AirHeavyAttack.Phases[2].End != End::Grounded || AirHeavyAttack.Phases[3].End != End::Time) return false;
 

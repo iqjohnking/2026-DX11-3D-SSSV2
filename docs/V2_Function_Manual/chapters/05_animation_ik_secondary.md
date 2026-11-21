@@ -13,7 +13,7 @@
 
 ## 5.2 動畫混合與轉場（原 F115–F119）
 
-切換動畫時新舊姿勢會混合一段時間。每一組「來源 → 目標」可以單獨設定混合秒數、曲線與起始方式。混合途中再切換，會從畫面上當下的姿勢重新開始混合，不會跳動。Early Exit 模式可以在動作正式結束前先把畫面混向下一個動畫。
+切換動畫時新舊姿勢會混合一段時間。每一組「來源 → 目標」可以單獨設定混合秒數、曲線與起始方式。混合途中再切換，會從畫面上當下的姿勢重新開始混合，不會跳動。Early Exit 模式可以在動作正式結束前先把畫面混向下一個動畫。Before Action End 模式也是先行混合，但開始時機看「動作還剩幾秒」：剩下的秒數等於 blendSeconds 時開始，讓混合剛好在動作結束時完成，exitClipRatio 不使用。這是給長度由按壓決定的動作（目前是 DashForward／DashBackward 接 Run、DashForward 接 RunToStop）用的，因為這種動作沒辦法用「動畫播到幾 %」表示「快結束了」；長度不固定（等待輸入）的動作不會用它提前混合。
 
 - **使用技巧**：逐骨骼的姿勢混合（Cross Fade）；混合曲線有 Linear 與 SmoothStep；被打斷時保存「目前顯示的姿勢」當新起點；Early Exit 另用一個只負責顯示的 Animator 先行混合，正式動作的時計與事件不受影響。
 - **設定**：`lucian_animation_transitions.json` 的 blendSeconds、startMode、exitClipRatio、curve、preserveCurrentPose。

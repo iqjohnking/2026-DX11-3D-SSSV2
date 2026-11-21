@@ -17,7 +17,7 @@ enum class LucianActionState
     AttackA, AttackB, AttackC,
     HeavyAttack, AirHeavyAttack, AirAttack, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     PodHold, SelfDestruct, Dead,
-    JustEvade, JustEvadeAttack, Run,
+    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward,
     Count,
 };
 
@@ -150,6 +150,8 @@ struct LucianActionSettings
     float TurnSeconds = 0.0f;
     // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプ、AirAttack は開始時の小さな跳ね上がりの初速。他のActionでは使わない。
     float JumpVelocity = 0.0f;
+    // 足場を離れてから地上ジャンプを受け付ける時間。
+    float JumpGraceSeconds = 0.0f;
     float HopDecay = 1.0f;
     // 音・粒子・攻撃判定の予定。各イベントが時間基準を明示する。
     std::vector<LucianActionEventDefinition> Events;
@@ -185,6 +187,8 @@ struct LucianActionSettingsSet
     LucianActionSettings RunTurn180;
     LucianActionSettings DashForward;
     LucianActionSettings DashBackward;
+    LucianActionSettings AirDashForward;
+    LucianActionSettings AirDashBackward;
     LucianActionSettings AttackA;
     LucianActionSettings AttackB;
     LucianActionSettings AttackC;

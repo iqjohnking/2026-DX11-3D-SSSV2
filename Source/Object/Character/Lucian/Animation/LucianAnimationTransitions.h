@@ -34,6 +34,11 @@
         表示が収刀や次の攻撃になっても、正式な攻撃判定が残る場合がある。
         正式に B へ移る時、先行表示済みの姿勢は巻き戻さない。表示時刻と正式時刻は異なり得る。
         プレビュー操作では指定出口まで待つ。実ゲームの動作開始許可を示すものではない。
+    BeforeActionEnd（JSON も "BeforeActionEnd"）：A の動作が終わる BlendSeconds 秒前から、表示専用の B を先に混ぜる。
+        混合がちょうど動作の終わりで済む。ExitClipRatio は使わない。
+        長さが押し方で変わる動作（回避など）用。素材の再生位置では「動作の終わりの手前」を表せないため。
+        動作の残り秒数は動作側が渡す。残り秒数が決まらない動作（入力待ちなど）では先行表示しない。
+        表示の扱い（正式時計・巻き戻さない等）は EarlyExit と同じ。
 
 ■ 換算例（説明用に A = 2.0 秒、B = 1.0 秒と仮定。実際の素材の固定値ではない）
     ExitClipRatio = 0.6：A の 1.2 秒地点が出口。
@@ -51,7 +56,7 @@
 #include "Graphics/Animation/Animator.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationDefinition.h"
 
-enum class AnimationTransitionStartMode { Immediate, EarlyExit };
+enum class AnimationTransitionStartMode { Immediate, EarlyExit, BeforeActionEnd };
 
 // Actionの許可とは分離した、Animation A → B の表示設定。値は設定ファイルが持ち、ここは中性値だけを置く。
 struct AnimationTransitionSettings

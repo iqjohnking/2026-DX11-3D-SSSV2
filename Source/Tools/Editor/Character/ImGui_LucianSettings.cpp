@@ -173,6 +173,7 @@ namespace
         bool IsDirectionDotUsed = false;
         bool IsTurnSecondsUsed = false;
         bool IsJumpVelocityUsed = false;
+        bool IsJumpGraceUsed = false;
         bool IsHopDecayUsed = false;
         bool IsAttack = false;
         // 地上攻撃の揮刀は、段階の前進距離と前進窓で進む。
@@ -192,18 +193,19 @@ namespace
     {
         FieldUsage usage;
         // 地上移動の速度は Walk／Jog／Run、空中の上限は AirIdle、回避と回転派生は自身の値を読む。
-        usage.IsMaxSpeedUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run, &actionSettingsSet.AirIdle, &actionSettingsSet.DashForward, &actionSettingsSet.DashBackward,
+        usage.IsMaxSpeedUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run, &actionSettingsSet.AirIdle, &actionSettingsSet.DashForward, &actionSettingsSet.DashBackward, &actionSettingsSet.AirDashForward, &actionSettingsSet.AirDashBackward,
             &actionSettingsSet.SpinAttack, &actionSettingsSet.PodHold});
         usage.IsGroundTurnUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run});
         usage.IsGaitAccelerationUsed = usage.IsGroundTurnUsed;
         usage.IsPodHold = &actionSettings == &actionSettingsSet.PodHold;
-        usage.IsDashCurveUsed = IsOneOf(actionSettings, {&actionSettingsSet.DashForward, &actionSettingsSet.DashBackward});
+        usage.IsDashCurveUsed = IsOneOf(actionSettings, {&actionSettingsSet.DashForward, &actionSettingsSet.DashBackward, &actionSettingsSet.AirDashForward, &actionSettingsSet.AirDashBackward});
         usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsPodHold || usage.IsDashCurveUsed;
         usage.IsTimeoutUsed = &actionSettings == &actionSettingsSet.CombatIdle;
         usage.IsDirectionMemoryUsed = &actionSettings == &actionSettingsSet.Run;
         usage.IsDirectionDotUsed = IsOneOf(actionSettings, {&actionSettingsSet.RunTurn180, &actionSettingsSet.DashForward});
         usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack});
         usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack});
+        usage.IsJumpGraceUsed = &actionSettings == &actionSettingsSet.JumpStart;
         usage.IsHopDecayUsed = &actionSettings == &actionSettingsSet.AirAttack;
         usage.IsAttack = IsAttackActionSettings(actionSettingsSet, actionSettings);
         usage.IsGroundSwing = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack});
@@ -701,6 +703,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= NumberIf(usage.IsDirectionDotUsed, "Direction Dot", actionSettings.DirectionDot);
         isChanged |= NumberIf(usage.IsTurnSecondsUsed, "Turn Seconds", actionSettings.TurnSeconds);
         isChanged |= NumberIf(usage.IsJumpVelocityUsed, "Jump Velocity", actionSettings.JumpVelocity);
+        isChanged |= NumberIf(usage.IsJumpGraceUsed, "Jump Grace Seconds", actionSettings.JumpGraceSeconds);
         isChanged |= NumberIf(usage.IsHopDecayUsed, "Hop Decay", actionSettings.HopDecay);
     }
     if (ImGui::CollapsingHeader("Attack and hitbox"))

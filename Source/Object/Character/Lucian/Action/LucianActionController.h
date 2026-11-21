@@ -75,6 +75,7 @@ public:
     ~LucianActionController();
     explicit LucianActionController(LucianCharacter& character) : m_Character(character) {}
     ActionState GetActionState() const { return m_ActionState; }
+    bool HasRunIntent() const { return m_HasRunIntent; }
     // 現在のActionが与える攻撃。溜めたActionは、放した時点の溜め段階の攻撃を返す。設定がなければ nullptr。
     const AttackSettings* GetActiveAttack() const;
     // 正式開始ごとに変わる番号。Phaseの切替では変わらないため、命中の重複除外に使う。
@@ -82,6 +83,8 @@ public:
     // 不定長のActionは nullopt。Phaseが切り替わっても進度を巻き戻さない。
     std::optional<float> GetActionRatio() const;
     std::optional<float> GetTotalActionSeconds() const;
+    // Actionが終わるまでの残り秒数（放して短くなった回避も実際の終わりで数える）。不定長のActionは nullopt。
+    std::optional<float> GetSecondsUntilActionEnd() const;
     // 操作判定を読むだけで、入力・時間・回数を消費しない。outHints は毎回作り直す。
     void GetActionHints(const Input& input, std::vector<ActionHint>& outHints) const;
 
@@ -216,6 +219,10 @@ private:
     // 回避（LucianAction_Dash.cpp）。
     bool BeginDashForward(const DirectX::SimpleMath::Vector3& direction);
     bool BeginDashBackward(const DirectX::SimpleMath::Vector3& direction);
+    bool BeginAirDashForward(const DirectX::SimpleMath::Vector3& direction);
+    bool BeginAirDashBackward(const DirectX::SimpleMath::Vector3& direction);
+    void UpdateAirDashForward(const Input& input);
+    void UpdateAirDashBackward(const Input& input);
     void EnterDash(const DirectX::SimpleMath::Vector3& direction);
     DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime, const MovementInput& movementInput);
     void SelectDashEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
@@ -275,7 +282,7 @@ private:
 
     // ===== 状態・条件の判定 =====
     static bool HasDirection(const DirectX::SimpleMath::Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
-    static bool IsDash(ActionState actionState) { return actionState == ActionState::DashForward || actionState == ActionState::DashBackward; }
+    static bool IsDash(ActionState actionState) { return actionState == ActionState::DashForward || actionState == ActionState::DashBackward || actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward; }
     static bool IsHeavyAttack(ActionState actionState) { return actionState == ActionState::HeavyAttack || actionState == ActionState::AirHeavyAttack; }
     // 空中で始まり、接地でPhaseが進むAction。地上Actionの「空中へ出たら終える」規則を受けない。
     static bool IsAirAction(ActionState actionState) { return LucianActionTable::GetActionStateEntry(actionState).IsAirAction; }
@@ -302,7 +309,7 @@ private:
     bool IsHoldInputHeld(const Input& input) const;
     bool IsMovementLocked() const;
     bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
-    bool CanContinueDashAsRun(const DirectX::SimpleMath::Vector3& direction, bool isWalkRequested) const;
+    bool CanContinueDashAsRun(const DirectX::SimpleMath::Vector3& direction) const;
     // 方向を放して終わる前方回避は、止まる演出へ受け渡す。反推で止めたときと後方回避は待機へ戻す。
     bool CanStopDashWithRunToStop(const DirectX::SimpleMath::Vector3& direction) const;
 
@@ -339,6 +346,7 @@ private:
     float m_PhaseElapsedSeconds = 0.0f;
     float m_PreviousPhaseSeconds = 0.0f;
     bool m_IsGroundJumpRequested = false;
+    float m_JumpGraceRemainingSeconds = 0.0f;
     bool m_IsJustEvadeRequested = false;
     float m_SlowMotionRemainingSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 m_DashDirection{};
@@ -372,6 +380,7 @@ private:
     float m_AttackTurnProgress = 1.0f;
     // 接地するまで空中ジャンプは一回。要求と物理の適用を同じ更新内で処理する。
     bool m_HasUsedDoubleJump = false;
+    bool m_HasUsedAirDash = false;
     bool m_IsDoubleJumpRequested = false;
     // 空中攻撃の跳ね上がりは、開始後最初の移動更新で一度だけ与える。
     bool m_IsAirAttackHopRequested = false;

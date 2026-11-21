@@ -11,7 +11,17 @@
         {
             "from": "DashForward",
             "to": "Run",
-            "startMode": "EarlyExitTime",
+            "startMode": "BeforeActionEnd",
+            "exitClipRatio": 0.0,
+            "blendSeconds": 0.15,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "DashForward",
+            "to": "RunToStop",
+            "startMode": "BeforeActionEnd",
             "exitClipRatio": 0.0,
             "blendSeconds": 0.15,
             "curve": "Linear",
@@ -31,7 +41,7 @@
         {
             "from": "DashBackward",
             "to": "Run",
-            "startMode": "EarlyExitTime",
+            "startMode": "BeforeActionEnd",
             "exitClipRatio": 0.0,
             "blendSeconds": 0.15,
             "curve": "Linear",

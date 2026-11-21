@@ -1436,6 +1436,12 @@
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Dash.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirDashForward.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirDashBackward.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvade.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>

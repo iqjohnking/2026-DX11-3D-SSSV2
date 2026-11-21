@@ -30,7 +30,9 @@ namespace
             return std::nullopt;
         case ActionState::DoubleJump: return ActionHintId::DoubleJump;
         case ActionState::DashForward:
-        case ActionState::DashBackward: return ActionHintId::Dodge;
+        case ActionState::DashBackward:
+        case ActionState::AirDashForward:
+        case ActionState::AirDashBackward: return ActionHintId::Dodge;
         default: return std::nullopt;
         }
     }
@@ -79,7 +81,7 @@ void LucianActionController::GetActionHints(const Input& input, std::vector<Acti
     }
 
     // 別のActionが予約済みなら、自然終了からの Run 接続は案内しない。
-    if (!m_BufferedAction && CanContinueDashAsRun(input.Direction, input.IsWalkRequested))
+    if (!m_BufferedAction && CanContinueDashAsRun(input.Direction))
     {
         outHints.push_back({ActionHintId::ContinueRun, InputAction::Move, true});
     }

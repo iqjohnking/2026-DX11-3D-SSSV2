@@ -52,7 +52,7 @@ namespace
     constexpr const char* kSkirtMeshName = "Cube.003";
     constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
     // 左スティックの倒し量がこの値より小さいと Walk、以上は Jog。速度は連続変化させない二段階。キーボードは常に 1。
-    constexpr float kStickWalkMaxTilt = 0.35f;
+    constexpr float kStickWalkMaxTilt = 0.45f;
 
     // 照準線に最初に当たる、self の敵の Hurt までの割合を返す。
     float FindDroneAimEnemyHitT(const CharacterBase& self, const ObjectManager& objects, const Segment& segment)
@@ -738,9 +738,9 @@ LucianActionController::Input LucianCharacter::ReadActionInput() const
 
     result.Direction = GetMoveDirection();
     result.IsRunRequested = input->IsDown(InputAction::Dash);
-    // 浅いスティックは Walk 扱い。ただし Dash を押している間は回避・走行を妨げない。
+    // 浅いスティックは Walk 扱い。Dash 中と走行を引き継いでいる間は走行を維持する。
     const float moveTilt = input->GetValue(InputAction::Move).Length();
-    const bool isStickWalk = moveTilt > 0.0f && moveTilt < kStickWalkMaxTilt && !result.IsRunRequested;
+    const bool isStickWalk = moveTilt > 0.0f && moveTilt < kStickWalkMaxTilt && !result.IsRunRequested && !m_ActionController.HasRunIntent();
     result.IsWalkRequested = input->IsDown(InputAction::Walk) || isStickWalk;
     result.IsDashPressed = input->IsPressed(InputAction::Dash);
     result.IsJumpPressed = input->IsPressed(InputAction::Jump);
@@ -1009,11 +1009,12 @@ void LucianCharacter::UpdateCombatColliders()
     const ActionState actionState = m_ActionController.GetActionState();
     const bool isDashing = IsAlive() && !m_AnimationController.IsPreviewing() &&
         (actionState == ActionState::DashForward || actionState == ActionState::DashBackward);
+    const bool isAirDashing = actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward;
     const bool isJustEvading = actionState == ActionState::JustEvade || actionState == ActionState::JustEvadeAttack;
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
         hurt->capsule = capsule;
-        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashing && !isJustEvading;
+        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashing && !isAirDashing && !isJustEvading;
     }
     if (Collider* just = FindCollider(m_JustEvadeColliderId))
     {

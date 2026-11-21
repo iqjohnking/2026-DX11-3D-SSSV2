@@ -55,7 +55,7 @@ namespace
         }
         AnimationTransitionSettings settings;
         JsonData::ReadEnum(object, "startMode", settings.StartMode, {{"Immediate", AnimationTransitionStartMode::Immediate},
-            {"EarlyExitTime", AnimationTransitionStartMode::EarlyExit}}, context);
+            {"EarlyExitTime", AnimationTransitionStartMode::EarlyExit}, {"BeforeActionEnd", AnimationTransitionStartMode::BeforeActionEnd}}, context);
         JsonData::Read(object, "exitClipRatio", settings.ExitClipRatio, context);
         JsonData::Read(object, "blendSeconds", settings.BlendSeconds, context);
         JsonData::ReadEnum(object, "curve", settings.Curve, {{"Linear", Animator::BlendCurve::Linear},
@@ -64,6 +64,11 @@ namespace
         if (isPair)
         {
             JsonData::Read(object, "targetStartClipRatio", settings.TargetStartClipRatio, context);
+        }
+        // 既定値は全ての組み合わせに及ぶ。動作の終わりの前に先に混ぜるのは、組み合わせごとに選んだ場合だけにする。
+        else if (settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd)
+        {
+            JsonData::Fail(context + ".startMode", "BeforeActionEnd is only allowed on a from/to pair, not in defaults.");
         }
         if (!LucianAnimationTransitions::IsValid(settings))
         {
@@ -76,7 +81,8 @@ namespace
     // 開始時機 → 混合方法の順に書く。組み合わせではこの前に from／to、後に目標の開始位置を置く。
     void WriteSettings(nlohmann::ordered_json& object, const AnimationTransitionSettings& settings)
     {
-        object["startMode"] = (settings.StartMode == AnimationTransitionStartMode::EarlyExit) ? "EarlyExitTime" : "Immediate";
+        constexpr const char* kStartModes[] = {"Immediate", "EarlyExitTime", "BeforeActionEnd"};
+        object["startMode"] = kStartModes[static_cast<int>(settings.StartMode)];
         object["exitClipRatio"] = JsonData::Number(settings.ExitClipRatio);
         object["blendSeconds"] = JsonData::Number(settings.BlendSeconds);
         object["curve"] = (settings.Curve == Animator::BlendCurve::SmoothStep) ? "SmoothStep" : "Linear";
@@ -89,7 +95,8 @@ bool LucianAnimationTransitions::IsValid(const AnimationTransitionSettings& sett
 {
     return MathUtil::IsInUnitRange(settings.ExitClipRatio) && MathUtil::IsInUnitRange(settings.TargetStartClipRatio) &&
         std::isfinite(settings.BlendSeconds) && settings.BlendSeconds >= 0.0f &&
-        (settings.StartMode == AnimationTransitionStartMode::Immediate || settings.StartMode == AnimationTransitionStartMode::EarlyExit) &&
+        (settings.StartMode == AnimationTransitionStartMode::Immediate || settings.StartMode == AnimationTransitionStartMode::EarlyExit ||
+            settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd) &&
         (settings.Curve == Animator::BlendCurve::Linear || settings.Curve == Animator::BlendCurve::SmoothStep);
 }
 
@@ -123,7 +130,7 @@ bool LucianAnimationTransitions::Set(State fromAnimation, State toAnimation, con
 
 bool LucianAnimationTransitions::SetDefaults(const AnimationTransitionSettings& settings)
 {
-    if (!IsValid(settings)) return false;
+    if (!IsValid(settings) || settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd) return false;
 
     m_Defaults = settings;
     // 既定の目標開始位置はAction側の再生範囲に従うため保持しない。

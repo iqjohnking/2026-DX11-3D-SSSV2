@@ -110,8 +110,7 @@ bool LucianActionController::BeginLocomotionAction(ActionState actionState)
 LucianAnimationState LucianActionController::GetGroundAnimation(const Input& input) const
 {
     const bool hasMoveInput = HasDirection(input.Direction);
-    const bool isRun = !input.IsWalkRequested && (input.IsRunRequested || m_HasRunIntent ||
-        CanContinueDashAsRun(input.Direction, input.IsWalkRequested));
+    const bool isRun = m_HasRunIntent || CanContinueDashAsRun(input.Direction);
     // 地上でActionが終わった後に表示する通常状態。
     if (!hasMoveInput)
     {
@@ -121,7 +120,7 @@ LucianAnimationState LucianActionController::GetGroundAnimation(const Input& inp
         }
         return Animation::Idle;
     }
-    if (input.IsWalkRequested)
+    if (input.IsWalkRequested && !m_HasRunIntent)
     {
         return Animation::Walk;
     }
@@ -162,7 +161,14 @@ void LucianActionController::ApplyMovement(
     // 空中Actionは自身の移動だけを行う。通常移動の旋回・レール補正・ジャンプ先行入力は適用しない。
     if (IsAirAction(m_ActionState))
     {
-        if (m_ActionState == ActionState::AirHeavyAttack)
+        if (m_ActionState == ActionState::AirDashForward || m_ActionState == ActionState::AirDashBackward)
+        {
+            const Vector3 velocity = UpdateDashVelocity(deltaTime, movementInput);
+            const AreaMovementMode areaMode = movement.GetAreaMovementSettings().Mode;
+            const bool isAxisConstrained = areaMode == AreaMovementMode::SideAxis || areaMode == AreaMovementMode::Rail;
+            movement.Update(m_Character.GetTransform(), stageCollision, velocity, false, deltaTime, std::nullopt, true, isAxisConstrained);
+        }
+        else if (m_ActionState == ActionState::AirHeavyAttack)
         {
             ApplyAirHeavyAttackMovement(stageCollision, deltaTime);
         }
@@ -181,6 +187,7 @@ void LucianActionController::ApplyMovement(
         if (movement.IsGrounded())
         {
             m_HasUsedDoubleJump = false;
+            m_HasUsedAirDash = false;
             m_AirAttackHopScale = 1.0f;
         }
         m_LocomotionSpeed = GetHorizontalSpeed(movement.GetVelocity());
@@ -215,7 +222,8 @@ void LucianActionController::ApplyMovement(
     {
         velocity = UpdateRootMotionRotationAndVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
     }
-    // 止まる演出は素材の踏みとどまる移動で進む。移動入力が入った更新は下の通常移動へ戻す。
+    // 止まる演出は素材の踏みとどまる移動で進む（向きは変えない）。移動入力が入った更新は下の通常移動へ戻す。
+    // 止まる演出は Action ではなく通常状態なので、Action の種類ではなく再生中の素材で判定する。
     else if (!movementInput.HasMoveInput && m_Character.m_AnimationController.GetAnimationState() == Animation::RunToStop)
     {
         velocity = UpdateRootMotionRotationAndVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
@@ -307,11 +315,14 @@ void LucianActionController::ApplyMovement(
         deltaTime,
         m_IsDoubleJumpRequested ? std::optional<float>(m_Character.m_ActionSettings.DoubleJump.JumpVelocity) : std::nullopt,
         canFallOffLedge,
-        isRailAlignRequested);
+        isRailAlignRequested,
+        std::nullopt,
+        m_JumpGraceRemainingSeconds > 0.0f);
     m_IsDoubleJumpRequested = false;
     if (movement.IsGrounded())
     {
         m_HasUsedDoubleJump = false;
+        m_HasUsedAirDash = false;
         m_AirAttackHopScale = 1.0f;
     }
     // 着地前に押した跳躍の先行入力は、着地した更新の終了判定（TryConsumeBufferedAction）で始まる。
@@ -345,6 +356,15 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         {
             return false;
         }
+        else if (m_ActionState == ActionState::AirDashForward || m_ActionState == ActionState::AirDashBackward)
+        {
+            if (!movement.IsGrounded()) return false;
+            if (movementInput.HasMoveInput)
+            {
+                m_HasRunIntent = true;
+            }
+            FinishAction();
+        }
         else
         {
             if (movement.IsGrounded()) return false;
@@ -356,16 +376,24 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     const bool isGroundJumpStarted = movement.HasJumpedThisFrame() && !movement.HasDoubleJumpedThisFrame();
     const Animation currentAnimation = m_Character.m_AnimationController.GetAnimationState();
     const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
+    // 止まる演出（RunToStop）を挟む三つの場合。どれも移動入力がないときだけ使う（下の選択を参照）。
+    // ・走行・Jog から放した：放す途中で浅い傾き（Walk）を数フレーム通っても、猶予が残っていれば止まる演出にする。
+    // ・方向を放して終わった前方回避：UpdateDash が m_IsRunToStopRequested を立てて終わる。
+    // ・再生中の RunToStop：最後まで続ける。移動入力が入れば通常の選択に戻り、そこで取り消される。
+    const bool isReleasedFromRun = m_RunToStopGraceSeconds > 0.0f &&
+        (currentAnimation == Animation::Run || currentAnimation == Animation::Jog || currentAnimation == Animation::Walk);
+    const bool isDashStopping = m_IsRunToStopRequested && currentAnimation == Animation::DashForward;
+    const bool isStopPlaying = currentAnimation == Animation::RunToStop && !IsPhaseFinished();
     Animation nextAnimation = Animation::Jog;
     if (!movementInput.HasMoveInput)
     {
         nextAnimation = idle;
     }
-    else if (movementInput.IsWalkRequested)
+    else if (movementInput.IsWalkRequested && !m_HasRunIntent)
     {
         nextAnimation = Animation::Walk;
     }
-    else if (movementInput.IsRunRequested)
+    else if (movementInput.IsRunRequested || m_HasRunIntent)
     {
         nextAnimation = Animation::Run;
     }
@@ -385,14 +413,8 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         nextAnimation = Animation::Land;
     }
-    // 走行・Jog 中にスティックを放したら止まる演出を挟む。移動入力が入れば上の通常の選択に戻り、Actionの入力は通常状態の規則で始まる。
-    // 放す途中で浅い傾き（Walk）を数フレーム通っても、猶予が残っていれば止まる演出にする。
-    // 方向を放して終わった前方回避も、同じ止まる演出へ受け渡す。
-    else if (!movementInput.HasMoveInput &&
-        ((m_RunToStopGraceSeconds > 0.0f &&
-            (currentAnimation == Animation::Run || currentAnimation == Animation::Jog || currentAnimation == Animation::Walk)) ||
-        (m_IsRunToStopRequested && currentAnimation == Animation::DashForward) ||
-        (currentAnimation == Animation::RunToStop && !IsPhaseFinished())))
+    // 止まる演出の間の Actionの入力（攻撃・回避など）は、通常状態の規則でそのまま始まる。
+    else if (!movementInput.HasMoveInput && (isReleasedFromRun || isDashStopping || isStopPlaying))
     {
         nextAnimation = Animation::RunToStop;
     }
@@ -449,7 +471,8 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         m_ActionPhase = ActionPhase::Main;
         m_PhaseElapsedSeconds = 0.0f;
         m_PreviousPhaseSeconds = 0.0f;
-        // 止まる演出の素材の移動は、開始時の向きを基準に Actor へ渡す。
+        // 止まる演出の素材の移動は、開始時の向きを基準に Actor へ渡す（UpdateRootMotionRotationAndVelocity）。
+        // 走行転向は BeginRunTurn → ResetForActionStart で同じ値を取る。
         if (nextAnimation == Animation::RunToStop)
         {
             m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;

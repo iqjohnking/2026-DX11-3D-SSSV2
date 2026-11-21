@@ -25,6 +25,8 @@ namespace
         bool IsFocusRequested = false;
     };
     EditorState s_Editor;
+    // AnimationTransitionStartMode の並び順。
+    constexpr const char* kStartModeNames = "Immediate\0Early Exit Time\0Before Action End\0";
 
     LucianCharacter* FindCharacter(std::uint64_t id)
     {
@@ -83,7 +85,8 @@ namespace
                 using AnimationController = LucianAnimationController;
                 const float sourceDuration = std::max(animationController.GetFullClipSeconds(fromAnimation), 0.001f);
                 const float targetDuration = std::max(animationController.GetFullClipSeconds(toAnimation), 0.001f);
-                const bool isImmediate = settings.StartMode == AnimationTransitionStartMode::Immediate;
+                // Immediate と BeforeActionEnd は、A の再生位置ではなくActionの終わり・割り込みで始まるため、A の長さは決まらない。
+                const bool isImmediate = settings.StartMode != AnimationTransitionStartMode::EarlyExit;
                 const float transitionStart = isImmediate
                     ? 0.0f
                     : sourceDuration * settings.ExitClipRatio;
@@ -95,7 +98,11 @@ namespace
 
                 const char* startDescription = "Immediate: 0 s = switch request (end or interrupt)";
                 char startBuffer[64]{};
-                if (settings.StartMode != AnimationTransitionStartMode::Immediate)
+                if (settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd)
+                {
+                    startDescription = "Before action end: 0 s = action end - blend seconds";
+                }
+                else if (settings.StartMode == AnimationTransitionStartMode::EarlyExit)
                 {
                     std::snprintf(startBuffer, sizeof(startBuffer), "Early blend at %.0f%% of A", settings.ExitClipRatio * 100.0f);
                     startDescription = startBuffer;
@@ -215,7 +222,8 @@ namespace
                 drawList->AddText(
                     ImVec2(std::min(transitionStartX + 4.0f, plotRight - 64.0f), axisY + 1.0f),
                     markerColor,
-                    (settings.StartMode == AnimationTransitionStartMode::Immediate) ? "Request" : "Exit");
+                    (settings.StartMode == AnimationTransitionStartMode::EarlyExit) ? "Exit" :
+                    (settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd) ? "End - blend" : "Request");
 
                 char sourceTime[24]{};
                 char targetTime[32]{};
@@ -245,9 +253,11 @@ namespace
         AnimationTransitionSettings settings = draft.GetDefaults();
         ImGui::PushID("Defaults");
         int mode = static_cast<int>(settings.StartMode);
+        // Before Action End は全組み合わせへ及ぶと影響が大きいため、組み合わせごとにだけ選べる。
         bool isChanged = ImGui::Combo("Start Mode", &mode, "Immediate\0Early Exit Time\0");
+        ImGui::SetItemTooltip("Before Action End can only be chosen per pair (Pair settings below).");
         settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
-        ImGui::BeginDisabled(settings.StartMode == AnimationTransitionStartMode::Immediate);
+        ImGui::BeginDisabled(settings.StartMode != AnimationTransitionStartMode::EarlyExit);
         isChanged |= ImGui::SliderFloat("Exit Clip Ratio (0-1)", &settings.ExitClipRatio, 0.0f, 1.0f, "%.3f");
         ImGui::EndDisabled();
         isChanged |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
@@ -268,7 +278,7 @@ namespace
     {
         LucianAnimationController& animationController = character.GetAnimationController();
         ImGui::SeparatorText("Pair settings");
-        ImGui::TextWrapped("Pairs without their own settings use Defaults. Early Exit Time starts the visual blend when the next action is known. Action timing, movement and input gates keep their original rules.");
+        ImGui::TextWrapped("Pairs without their own settings use Defaults. Early Exit Time starts the visual blend at a source clip ratio; Before Action End starts it Blend Seconds before the action ends (dashes). Both need the next action to be known. Action timing, movement and input gates keep their original rules.");
         SelectState("From State", s_Editor.From);
         SelectState("To State", s_Editor.To);
         if (s_Editor.From != s_Editor.To)
@@ -278,9 +288,9 @@ namespace
         AnimationTransitionSettings settings = animationController.GetTransitionSettings(s_Editor.From, s_Editor.To);
         ImGui::BeginDisabled(s_Editor.From == s_Editor.To);
         int mode = static_cast<int>(settings.StartMode);
-        bool isChanged = ImGui::Combo("Start Mode", &mode, "Immediate\0Early Exit Time\0");
+        bool isChanged = ImGui::Combo("Start Mode", &mode, kStartModeNames);
         settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
-        const bool isUsesExit = settings.StartMode != AnimationTransitionStartMode::Immediate;
+        const bool isUsesExit = settings.StartMode == AnimationTransitionStartMode::EarlyExit;
         ImGui::BeginDisabled(!isUsesExit);
         isChanged |= ImGui::SliderFloat("Exit Clip Ratio (0-1)", &settings.ExitClipRatio, 0.0f, 1.0f, "%.3f");
         ImGui::EndDisabled();
@@ -297,6 +307,12 @@ namespace
         {
             ImGui::TextDisabled("Source exit: %.3f seconds", animationController.GetFullClipSeconds(s_Editor.From) * settings.ExitClipRatio);
         }
+        else if (settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd)
+        {
+            ImGui::TextWrapped("Before action end: the early blend starts Blend Seconds before the source action ends, so it finishes exactly at the end. "
+                "For actions whose length depends on input (dashes); a clip ratio cannot mark \"just before the end\". "
+                "Exit Clip Ratio is not used. Actions with no fixed end (waiting for input) never start it early.");
+        }
         else
         {
             ImGui::TextWrapped("Immediate: blend starts when the action requests a switch, at its end or on interruption. Blend Seconds still applies; 0 switches the pose instantly.");
@@ -309,7 +325,15 @@ namespace
         {
             durationLimit = phase->DurationSeconds;
         }
-        if (durationLimit > 0.0f)
+        // 終わりの時刻が決まらない来源（待機・走行など）では、この方式は一度も始まらない。
+        if (settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd && (!phase || !phase->IsTimed()))
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f),
+                "Warning: %s has no fixed end, so Before Action End never starts the early blend.",
+                LucianAnimationController::GetAnimationStateName(s_Editor.From));
+        }
+        // 上限時間と Exit Time の関係は、素材の再生位置で始める Early Exit Time のときだけ意味がある。
+        if (isUsesExit && durationLimit > 0.0f)
         {
             ImGui::TextWrapped(
                 "Action duration limit: %.3f s. Exit Time uses the full clip; choose a time before the action ends for an early blend.",

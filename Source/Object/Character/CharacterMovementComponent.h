@@ -29,6 +29,7 @@ public:
     Vector3 CalculateAreaRailCorrection(const Vector3& position, float deltaTime) const;
     void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
     // 動作を中断しても、ジャンプと落下の上下速度は保持する。
+    void ResetVerticalVelocity() { m_Velocity.y = 0.0f; }
     void StopHorizontalMovement()
     {
         m_Velocity.x = 0.0f;
@@ -38,6 +39,7 @@ public:
     // 水平速度はワールド単位/秒。上下速度はジャンプと重力で更新する。
     // allowLedgeFall は動作側が指定する。false でも空中移動やジャンプは止めない。
     // verticalVelocity 指定時は重力の代わりにその速度を使う。0 は空中で高度を保つ。
+    // canJumpAfterLedge は動作側が離地直後の地上ジャンプを許可した場合に指定する。
     void Update(
         Transform& transform,
         const StageCollisionData& collision,
@@ -47,7 +49,8 @@ public:
         std::optional<float> airJumpVelocity = std::nullopt,
         bool canFallOffLedge = true,
         bool isRailAlignRequested = false,
-        std::optional<float> verticalVelocity = std::nullopt);
+        std::optional<float> verticalVelocity = std::nullopt,
+        bool canJumpAfterLedge = false);
     // 外力は入力速度より優先し、時間とともに減衰する。上向き速度は開始時に一度だけ適用する。
     void StartKnockback(const Vector3& velocity, float seconds);
     // riseSeconds で height まで持ち上げ、その後 holdSeconds だけ同じ高さで浮いたままにする。
