@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -32,6 +33,7 @@
 #include "Tools/Editor/Character/ImGui_LucianSettings.h"
 #include "Tools/Editor/Rendering/ImGui_LucianRenderingSettings.h"
 #include "Tools/Editor/Rendering/ImGui_ModelAppearance.h"
+#include "Tools/Editor/Rendering/ImGui_ParticleEffects.h"
 #include "Tools/Editor/Rendering/ImGui_PostProcessSettings.h"
 #include "Tools/Editor/Rendering/ImGui_ShadowSettings.h"
 #include "Tools/Editor/Scene/ImGui_AreaSettings.h"
@@ -306,6 +308,17 @@ namespace
     }
 
     // keywords は検索だけに使う語。頁の中の項目名でも、その頁を探せるようにする。
+    // 一覧の項目を二度押したとき、Inspector を開いて前に出す要求。Inspector を描く前に受け取る。
+    bool s_IsInspectorFocusRequested = false;
+
+    void RequestInspectorOnDoubleClick()
+    {
+        if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+        {
+            s_IsInspectorFocusRequested = true;
+        }
+    }
+
     void Item(SceneEditor& editor, Kind kind, const std::string& id, const std::string& label, const char* keywords = "", bool isModified = false)
     {
         if (!s_Filter.PassFilter(label.c_str()) && !s_Filter.PassFilter(keywords)) return;
@@ -318,7 +331,30 @@ namespace
         {
             editor.Select(kind, id);
         }
+        RequestInspectorOnDoubleClick();
         ImGui::PopID();
+    }
+
+    // 開閉できる一覧項目。名前を押すと選択、三角で中身を開閉する。true のときは呼び出し側が TreePop する。
+    bool TreeItem(SceneEditor& editor, Kind kind, const char* label, const char* keywords)
+    {
+        if (!s_Filter.PassFilter(label) && !s_Filter.PassFilter(keywords)) return false;
+
+        const EditorSelection& selected = editor.GetSelection();
+        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
+        if (selected.Type == kind && selected.Id.empty())
+        {
+            flags |= ImGuiTreeNodeFlags_Selected;
+        }
+        ImGui::PushID(static_cast<int>(kind));
+        const bool isOpen = ImGui::TreeNodeEx(label, flags);
+        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
+        {
+            editor.Select(kind, {});
+        }
+        RequestInspectorOnDoubleClick();
+        ImGui::PopID();
+        return isOpen;
     }
 
     using BarAction = ImGui_SettingsBar::Action;
@@ -419,30 +455,34 @@ namespace
             DrawFiles(editor);
             if (editor.HasDefinition())
             {
-                Item(editor, Kind::Stage, {}, "Stage settings", "name camera clip near far movement rail default");
-                static int s_ObjectType = 0;
-                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
-                static int s_BuildingIndex = 1;
-                if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, kStageBuildingModelCount);
-                std::string error;
-                if (ImGui::Button("Add object"))
+                // 名前で関卡の設定頁を開き、三角で物件・区域を足す道具を開閉する。
+                if (TreeItem(editor, Kind::Stage, "Stage settings", "name camera clip near far movement rail default add object place area"))
                 {
-                    // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
-                    const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
-                    editor.AddObject(type, error, s_BuildingIndex);
-                    editor.SetMessage(error);
-                }
-                ImGui::SameLine();
-                ImGui::BeginDisabled(!editor.IsEnabled());
-                if (ImGui::Button("Place with mouse"))
-                {
-                    const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
-                    editor.GetPlacementTool().BeginPlacement(type, s_BuildingIndex);
-                }
-                ImGui::EndDisabled();
-                if (ImGui::Button("Add area"))
-                {
-                    editor.AddArea();
+                    static int s_ObjectType = 0;
+                    ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
+                    static int s_BuildingIndex = 1;
+                    if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, kStageBuildingModelCount);
+                    std::string error;
+                    if (ImGui::Button("Add object"))
+                    {
+                        // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
+                        const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
+                        editor.AddObject(type, error, s_BuildingIndex);
+                        editor.SetMessage(error);
+                    }
+                    ImGui::SameLine();
+                    ImGui::BeginDisabled(!editor.IsEnabled());
+                    if (ImGui::Button("Place with mouse"))
+                    {
+                        const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
+                        editor.GetPlacementTool().BeginPlacement(type, s_BuildingIndex);
+                    }
+                    ImGui::EndDisabled();
+                    if (ImGui::Button("Add area"))
+                    {
+                        editor.AddArea();
+                    }
+                    ImGui::TreePop();
                 }
                 const SceneDefinition& definition = editor.GetDefinition();
                 if (ImGui::TreeNodeEx("Objects", ImGuiTreeNodeFlags_DefaultOpen))
@@ -495,6 +535,9 @@ namespace
                 ImGui_CombatSettings::IsBulletsModified());
             Item(editor, Kind::GameplayCamera, {}, "Gameplay camera", "camera hit shake amplitude occlusion fade opacity", s_IsGameplayCameraModified);
             Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy", s_IsHitStopModified);
+            Item(editor, Kind::Particles, {}, "Particle effects",
+                "particle effect vfx layer lifetime scale color fade velocity drag texture atlas mesh reload preview play dash shock spark fire smoke electric explosion",
+                ImGui_ParticleEffects::IsModified());
             Item(editor, Kind::Rendering, {}, "Rendering",
                 "rendering shadow csm bloom tone mapping exposure color grading contrast saturation fxaa outline",
                 editor.IsRenderingModified() || editor.IsOutlineModified());
@@ -1086,6 +1129,12 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
             ImGui::End();
         }
         bool& isInspector = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Inspector);
+        // 一覧を二度押したら、Inspector を開いて前に出す。同じ場所の別の分頁に隠れていても切り替わる。
+        if (std::exchange(s_IsInspectorFocusRequested, false))
+        {
+            isInspector = true;
+            ImGui::SetNextWindowFocus();
+        }
         if (isInspector)
         {
             if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Inspector), &isInspector))
@@ -1108,6 +1157,11 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
                 else if (kind == Kind::HitStop)
                 {
                     DrawHitStop(editor);
+                }
+                else if (kind == Kind::Particles)
+                {
+                    const std::shared_ptr<PlayableCharacterBase> player = game.GetSceneDefinitionApplier().GetPlayer();
+                    ImGui_ParticleEffects::Draw(editor, player.get());
                 }
                 else if (kind == Kind::EnemyMelee)
                 {

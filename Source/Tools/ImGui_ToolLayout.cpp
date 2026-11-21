@@ -4,6 +4,7 @@
 #include <array>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -17,6 +18,78 @@ namespace
     };
     constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, true, true};
     std::array<bool, kNames.size()> s_Open = kDefaultOpen;
+    // F3 が閉じている間に選んだ配置の初期化。次に F3 を開いたときに行う。
+    bool s_IsLayoutResetPending = false;
+    constexpr ImVec4 kModeOnColor{0.45f, 0.9f, 0.55f, 1.0f};
+
+    // F3 が閉じている間に窓を選んだら、その窓を開いて F3 も開く。
+    void PanelMenuItem(Panel panel, bool isToolsVisible, ImGui_ToolLayout::BarRequests& requests)
+    {
+        bool& isOpen = ImGui_ToolLayout::GetOpenState(panel);
+        if (!ImGui::MenuItem(ImGui_ToolLayout::GetName(panel), nullptr, isOpen)) return;
+
+        isOpen = !isToolsVisible || !isOpen;
+        requests.IsToolsToggled |= !isToolsVisible;
+        ImGui::MarkIniSettingsDirty();
+    }
+
+    void DrawWindowsMenu(bool isToolsVisible, ImGui_ToolLayout::BarRequests& requests)
+    {
+        if (!ImGui::BeginMenu("Windows")) return;
+
+        ImGui::TextDisabled("Editors");
+        for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Placement, Panel::Animation, Panel::Rendering})
+        {
+            PanelMenuItem(panel, isToolsVisible, requests);
+        }
+        ImGui::Separator();
+        ImGui::TextDisabled("Runtime inspection");
+        for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Gizmos})
+        {
+            PanelMenuItem(panel, isToolsVisible, requests);
+        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Reset layout"))
+        {
+            s_IsLayoutResetPending = true;
+            requests.IsToolsToggled |= !isToolsVisible;
+        }
+        ImGui::EndMenu();
+    }
+
+    // ON は明るい色、OFF は灰色で示す切替項目。label の ### 以降は表示しない ID。
+    bool ModeToggle(const std::string& label, bool isEnabled, bool isAvailable)
+    {
+        ImGui::PushStyleColor(ImGuiCol_Text, isEnabled ? kModeOnColor : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        const bool isPressed = ImGui::MenuItem(label.c_str(), nullptr, false, isAvailable);
+        ImGui::PopStyleColor();
+        return isPressed;
+    }
+
+    // 左に F1 の状態、右端に F3 の状態。操作説明は F1 にマウスを載せたときだけ出す。
+    void DrawModeToggles(bool isToolsVisible, const ImGui_ToolLayout::EditorStatus& editor, ImGui_ToolLayout::BarRequests& requests)
+    {
+        const std::string editorLabel = std::string("EDITOR (F1) ") + (editor.IsEnabled ? "ON" : "OFF") + "###EditorMode";
+        requests.IsEditorToggled = ModeToggle(editorLabel, editor.IsEnabled, editor.IsAvailable);
+        if (editor.IsEnabled)
+        {
+            if (ImGui::IsItemHovered())
+            {
+                ImGui::SetTooltip("%s\nRMB drag / IJKL / right stick: look", editor.ClickHint);
+            }
+            ImGui::Text("%s | %s", editor.IsSimulating ? "SIMULATING" : "PAUSED", editor.Operation);
+            // 放置・移動を、F3 を開かずに選択へ戻せるようにする。
+            if (editor.CanCancelOperation && ImGui::MenuItem("Cancel###CancelOperation"))
+            {
+                requests.IsOperationCancelled = true;
+            }
+        }
+        const std::string toolsLabel = std::string("TOOLS (F3) ") + (isToolsVisible ? "ON" : "OFF") + "###ToolsMode";
+        const ImGuiStyle& style = ImGui::GetStyle();
+        const float width = ImGui::CalcTextSize(toolsLabel.c_str(), nullptr, true).x + style.ItemSpacing.x * 2.0f;
+        ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), ImGui::GetWindowWidth() - width - style.WindowPadding.x));
+        requests.IsToolsToggled |= ModeToggle(toolsLabel, isToolsVisible, true);
+    }
 
     // 配置一覧を左、Inspector を右、診断ウィンドウを下に並べる。
     void BuildDefaultLayout(ImGuiID dockspaceId, const ImGuiViewport& viewport)
@@ -85,55 +158,26 @@ namespace
 const char* ImGui_ToolLayout::GetName(Panel panel) { return kNames[static_cast<size_t>(panel)]; }
 bool& ImGui_ToolLayout::GetOpenState(Panel panel) { return s_Open[static_cast<size_t>(panel)]; }
 
-void ImGui_ToolLayout::Draw(bool isVisible)
+ImGui_ToolLayout::BarRequests ImGui_ToolLayout::Draw(bool isToolsVisible, const EditorStatus& editor)
 {
-    const ImGuiID dockspaceId = ImHashStr("F3ToolDockSpace");
-    if (!isVisible)
+    BarRequests requests;
+    if ((isToolsVisible || editor.IsEnabled) && ImGui::BeginMainMenuBar())
     {
-        if (ImGui::DockBuilderGetNode(dockspaceId))
-        {
-            ImGui::DockSpace(dockspaceId, {}, ImGuiDockNodeFlags_KeepAliveOnly);
-        }
-        return;
-    }
-    bool isResetLayout = false;
-    if (ImGui::BeginMainMenuBar())
-    {
-        if (ImGui::BeginMenu("Windows"))
-        {
-            ImGui::TextDisabled("Editors");
-            for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Placement, Panel::Animation, Panel::Rendering})
-            {
-                if (ImGui::MenuItem(GetName(panel), nullptr, &GetOpenState(panel)))
-                {
-                    ImGui::MarkIniSettingsDirty();
-                }
-            }
-            ImGui::Separator();
-            ImGui::TextDisabled("Runtime inspection");
-            for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Gizmos})
-            {
-                if (ImGui::MenuItem(GetName(panel), nullptr, &GetOpenState(panel)))
-                {
-                    ImGui::MarkIniSettingsDirty();
-                }
-            }
-            ImGui::Separator();
-            isResetLayout = ImGui::MenuItem("Reset layout");
-            ImGui::EndMenu();
-        }
-        ImGui::TextDisabled("F3: hide tools | Drag tabs to dock");
+        DrawWindowsMenu(isToolsVisible, requests);
+        DrawModeToggles(isToolsVisible, editor, requests);
         ImGui::EndMainMenuBar();
     }
+    const ImGuiID dockspaceId = ImHashStr("F3ToolDockSpace");
     const ImGuiViewport& viewport = *ImGui::GetMainViewport();
-    if (viewport.WorkSize.x <= 0.0f || viewport.WorkSize.y <= 0.0f)
+    if (!isToolsVisible || viewport.WorkSize.x <= 0.0f || viewport.WorkSize.y <= 0.0f)
     {
         if (ImGui::DockBuilderGetNode(dockspaceId))
         {
             ImGui::DockSpace(dockspaceId, {}, ImGuiDockNodeFlags_KeepAliveOnly);
         }
-        return;
+        return requests;
     }
+    const bool isResetLayout = std::exchange(s_IsLayoutResetPending, false);
     if (isResetLayout)
     {
         s_Open = kDefaultOpen;
@@ -146,6 +190,7 @@ void ImGui_ToolLayout::Draw(bool isVisible)
     FitFloatingWindows(viewport);
     ImGui::DockSpaceOverViewport(dockspaceId, &viewport,
         ImGuiDockNodeFlags_PassthruCentralNode | ImGuiDockNodeFlags_NoDockingOverCentralNode);
+    return requests;
 }
 
 void ImGui_ToolLayout::Load(const nlohmann::json& settings)

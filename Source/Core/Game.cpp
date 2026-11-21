@@ -350,8 +350,9 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
         }
 
 #if defined(_DEBUG)
-        // F1 のモード変更を、プレイヤーとカメラの更新前に反映する。
-        if (controlMode == ControlMode::Gameplay && m_InputActions->IsPressed(InputAction::ToggleEditorMode))
+        // F1 のモード変更を、プレイヤーとカメラの更新前に反映する。上端の列での切替も同じ処理を通す。
+        const bool isEditorToggleClicked = m_SceneEditor.ConsumeModeToggleRequest();
+        if (controlMode == ControlMode::Gameplay && (m_InputActions->IsPressed(InputAction::ToggleEditorMode) || isEditorToggleClicked))
         {
             const bool isEditorEnabled = !m_SceneEditor.IsEnabled();
             if (m_CameraManager->SetEditorCameraEnabled(isEditorEnabled))
@@ -455,7 +456,23 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
 
 #if defined(_DEBUG)
     // 更新済みの状態で、このフレームの開発用 UI を準備する。
-    m_DebugManager->BeginFrame(!m_PauseMenu || !m_PauseMenu->IsOpen());
+    ScenePlacementTool& placementTool = m_SceneEditor.GetPlacementTool();
+    ImGui_ToolLayout::EditorStatus editorStatus;
+    editorStatus.IsAvailable = controlMode == ControlMode::Gameplay || controlMode == ControlMode::Editor;
+    editorStatus.IsEnabled = m_SceneEditor.IsEnabled();
+    editorStatus.IsSimulating = m_SceneEditor.IsSimulationEnabled();
+    editorStatus.CanCancelOperation = placementTool.IsPlacingOrMoving();
+    editorStatus.Operation = placementTool.GetOperationName();
+    editorStatus.ClickHint = placementTool.GetClickHint();
+    const ImGui_ToolLayout::BarRequests barRequests = m_DebugManager->BeginFrame(!m_PauseMenu || !m_PauseMenu->IsOpen(), editorStatus);
+    if (barRequests.IsEditorToggled)
+    {
+        m_SceneEditor.RequestModeToggle();
+    }
+    if (barRequests.IsOperationCancelled)
+    {
+        placementTool.Reset();
+    }
 
     m_UpdateMilliseconds = std::chrono::duration<float, std::milli>(
         std::chrono::steady_clock::now() - start).count();
@@ -575,7 +592,7 @@ HRESULT Game::Draw()
         {
             m_SceneEditor.GetPlacementTool().UpdateAndDraw(m_SceneEditor, m_SceneDefinitionApplier,
                 camera, *m_InputActions, static_cast<float>(m_Renderer->GetWidth()),
-                static_cast<float>(m_Renderer->GetHeight()), m_DebugManager->IsVisible());
+                static_cast<float>(m_Renderer->GetHeight()));
         }
         if (scene && m_ObjectManager && m_CameraManager)
         {

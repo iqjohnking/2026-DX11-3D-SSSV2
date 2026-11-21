@@ -1,11 +1,14 @@
 ﻿#include "Graphics/Particles/ParticleEffectPresets.h"
 
 #include <climits>
+#include <cmath>
 #include <map>
 #include <stdexcept>
 #include <utility>
 
+#include "File/AssetPath.h"
 #include "File/JsonData.h"
+#include "File/JsonFile.h"
 
 #include "Resource/ResourceManager.h"
 
@@ -40,6 +43,27 @@ namespace
         {
             JsonData::Fail(rangeContext, "minimum must not exceed maximum.");
         }
+    }
+
+    void ReadVector2(const Json& object, const char* key, DirectX::SimpleMath::Vector2& value, const std::string& context)
+    {
+        if (!object.contains(key)) return;
+
+        const Json& array = object.at(key);
+        if (!array.is_array() || array.size() != 2 || !array[0].is_number() || !array[1].is_number())
+        {
+            JsonData::Fail(context + "." + key, "expected an array of two numbers.");
+        }
+        value = {array[0].get<float>(), array[1].get<float>()};
+        if (!std::isfinite(value.x) || !std::isfinite(value.y))
+        {
+            JsonData::Fail(context + "." + key, "expected finite numbers.");
+        }
+    }
+
+    bool IsNonNegativeAxes(const DirectX::SimpleMath::Vector3& axes)
+    {
+        return std::isfinite(axes.x) && std::isfinite(axes.y) && std::isfinite(axes.z) && axes.x >= 0.0f && axes.y >= 0.0f && axes.z >= 0.0f;
     }
 
     // ParticleManager::CreateEmitter が補正していた条件を、読み込み時の誤りとして扱う。
@@ -107,6 +131,30 @@ namespace
         {
             JsonData::Fail(context + ".spawnCountMin", "must not be negative.");
         }
+        if (!IsNonNegativeAxes(settings.StartScaleAxes))
+        {
+            JsonData::Fail(context + ".startScaleAxes", "must be three non-negative numbers.");
+        }
+        if (!IsNonNegativeAxes(settings.EndScaleAxes))
+        {
+            JsonData::Fail(context + ".endScaleAxes", "must be three non-negative numbers.");
+        }
+        const bool isMesh = settings.Facing == ParticleFacing::Mesh;
+        if (isMesh == layer.MeshPath.empty())
+        {
+            JsonData::Fail(context + ".mesh", isMesh ? "is required when facing is mesh." : "is only used when facing is mesh.");
+        }
+        const bool isSingleFrame = settings.AtlasColumns == 1 && settings.AtlasRows == 1 && settings.AtlasPaddingPixels == 0;
+        // 画像を繰り返して流すため、アトラスのコマを切り出す層とは組み合わせない。
+        if (settings.UvScroll != DirectX::SimpleMath::Vector2::Zero && !isSingleFrame)
+        {
+            JsonData::Fail(context + ".uvScroll", "requires atlasColumns 1, atlasRows 1 and atlasPaddingPixels 0.");
+        }
+        // モデルは自身の UV で画像を貼るため、アトラスのコマは使わない。
+        if (isMesh && !isSingleFrame)
+        {
+            JsonData::Fail(context + ".facing", "mesh requires atlasColumns 1, atlasRows 1 and atlasPaddingPixels 0.");
+        }
     }
 
     // requireAll は layerDefaults 用。各層は差分だけを書く。
@@ -116,7 +164,8 @@ namespace
             "speed", "lifeTime", "startScale", "endScale", "startColor", "endColor", "gravity", "rotation", "rotationSpeed",
             "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "frameOffset",
             "textureSequence", "animationLoopSeconds", "additive", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
-            "spawnHeight", "spawnDelay", "fadeInEnd", "fadeOutStart"}, isAllRequired, context);
+            "spawnHeight", "spawnDelay", "fadeInEnd", "fadeOutStart", "drag", "scaleCurve", "alphaCurve", "startScaleAxes", "endScaleAxes",
+            "velocityStretch", "uvScroll", "softDistance", "followSeconds", "mesh"}, isAllRequired, context);
         if (object.contains("textures"))
         {
             const Json& textures = object.at("textures");
@@ -145,7 +194,21 @@ namespace
 
         ParticleEmitterSettings& settings = layer.Settings;
         JsonData::ReadEnum(object, "facing", settings.Facing,
-            {{"billboard", ParticleFacing::Billboard}, {"cross", ParticleFacing::Cross}}, context);
+            {{"billboard", ParticleFacing::Billboard}, {"cross", ParticleFacing::Cross},
+            {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}}, context);
+        JsonData::Read(object, "mesh", layer.MeshPath, context);
+        JsonData::ReadNonNegative(object, "drag", settings.Drag, context);
+        const std::initializer_list<std::pair<const char*, ParticleCurve>> curves =
+            {{"linear", ParticleCurve::Linear}, {"easeIn", ParticleCurve::EaseIn}, {"easeOut", ParticleCurve::EaseOut},
+            {"smoothStep", ParticleCurve::SmoothStep}};
+        JsonData::ReadEnum(object, "scaleCurve", settings.ScaleCurve, curves, context);
+        JsonData::ReadEnum(object, "alphaCurve", settings.AlphaCurve, curves, context);
+        JsonData::Read(object, "startScaleAxes", settings.StartScaleAxes, context);
+        JsonData::Read(object, "endScaleAxes", settings.EndScaleAxes, context);
+        JsonData::ReadNonNegative(object, "velocityStretch", settings.VelocityStretch, context);
+        ReadVector2(object, "uvScroll", settings.UvScroll, context);
+        JsonData::ReadNonNegative(object, "softDistance", settings.SoftDistance, context);
+        JsonData::ReadNonNegative(object, "followSeconds", settings.FollowSeconds, context);
         JsonData::ReadEnum(object, "velocityDistribution", settings.VelocityDistribution,
             {{"AxisRange", ParticleVelocityMode::AxisRange}, {"Sphere", ParticleVelocityMode::Sphere},
             {"Hemisphere", ParticleVelocityMode::Hemisphere}}, context);
@@ -186,20 +249,14 @@ namespace
         }
         settings.MaxParticles = static_cast<std::size_t>(maxParticles);
     }
-}
 
-bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectData& outData, std::string& error)
-{
-    error.clear();
-    try
+    // 使うエフェクトに関係なく全ての層を確認し、壊れた層を含む設定ファイルは読み込まない。
+    std::map<std::string, ParticleEffectLayerData> ReadCheckedLayers(const Json& document, const std::string& context)
     {
-        const std::string context = kPath;
-        const Json document = JsonData::LoadAsset(kPath);
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "layerDefaults", "layers", "effects"}, true, context);
         ParticleEffectLayerData defaults;
         ReadLayer(JsonData::Object(document, "layerDefaults", context), defaults, true, context + ".layerDefaults");
-        // 使うエフェクトに関係なく全ての層を確認し、壊れた層を含む設定ファイルは読み込まない。
         const Json& layers = JsonData::Object(document, "layers", context);
         std::map<std::string, ParticleEffectLayerData> checkedLayers;
         for (const auto& [name, value] : layers.items())
@@ -207,49 +264,154 @@ bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectDa
             (void)value;
             const std::string layerContext = context + ".layers." + name;
             ParticleEffectLayerData layer = defaults;
+            layer.Name = name;
             ReadLayer(JsonData::Object(layers, name.c_str(), context + ".layers"), layer, false, layerContext);
             ValidateLayer(layer, layerContext);
             checkedLayers.emplace(name, std::move(layer));
         }
+        return checkedLayers;
+    }
+
+    // 全ての層と、各エフェクトの構成（循環するかと層の並び）を読む。
+    ParticleEffectPresets::Document ReadDocument(const Json& document, const std::string& context)
+    {
+        ParticleEffectPresets::Document result;
+        result.Layers = ReadCheckedLayers(document, context);
         const Json& effects = JsonData::Object(document, "effects", context);
+        for (const auto& [name, value] : effects.items())
+        {
+            (void)value;
+            const std::string effectContext = context + ".effects." + name;
+            // エフェクトは自身の再生方法（単発か循環か）と層だけを持つ。いつ始めて止めるかは呼び出し側が決める。
+            const Json& effect = JsonData::Object(effects, name.c_str(), context + ".effects");
+            JsonData::CheckKeys(effect, {"loop", "layers"}, true, effectContext);
+            ParticleEffectPresets::EffectDefinition definition;
+            JsonData::Read(effect, "loop", definition.IsLooping, effectContext);
+            const Json& layerNames = effect.at("layers");
+            if (!layerNames.is_array() || layerNames.empty())
+            {
+                JsonData::Fail(effectContext + ".layers", "expected a non-empty array of layer names.");
+            }
+            for (const Json& layerName : layerNames)
+            {
+                if (!layerName.is_string())
+                {
+                    JsonData::Fail(effectContext + ".layers", "expected layer name strings.");
+                }
+                definition.Layers.push_back(layerName.get<std::string>());
+            }
+            result.Effects.emplace(name, std::move(definition));
+        }
+        return result;
+    }
+
+    // 構成どおりに層を並べる。層の欠落と、循環に必要な連続発射の層を確認する。
+    ParticleEffectData BuildEffectData(const ParticleEffectPresets::Document& document, const std::string& effectName, const std::string& context)
+    {
         const std::string effectContext = context + ".effects." + effectName;
-        if (!effects.contains(effectName))
+        const auto effect = document.Effects.find(effectName);
+        if (effect == document.Effects.end())
         {
             JsonData::Fail(context + ".effects", "\"" + effectName + "\" is missing.");
         }
-        // エフェクトは自身の再生方法（単発か循環か）と層だけを持つ。いつ始めて止めるかは呼び出し側が決める。
-        const Json& effect = JsonData::Object(effects, effectName.c_str(), context + ".effects");
-        JsonData::CheckKeys(effect, {"loop", "layers"}, true, effectContext);
         ParticleEffectData data;
-        JsonData::Read(effect, "loop", data.IsLooping, effectContext);
-        const Json& layerNames = effect.at("layers");
-        if (!layerNames.is_array() || layerNames.empty())
-        {
-            JsonData::Fail(effectContext + ".layers", "expected a non-empty array of layer names.");
-        }
+        data.IsLooping = effect->second.IsLooping;
         bool isContinuousLayerPresent = false;
-        for (const Json& layerName : layerNames)
+        for (const std::string& name : effect->second.Layers)
         {
-            if (!layerName.is_string())
-            {
-                JsonData::Fail(effectContext + ".layers", "expected layer name strings.");
-            }
-            const std::string name = layerName.get<std::string>();
-            const std::map<std::string, ParticleEffectLayerData>::iterator found = checkedLayers.find(name);
-            if (found == checkedLayers.end())
+            const auto found = document.Layers.find(name);
+            if (found == document.Layers.end())
             {
                 JsonData::Fail(context + ".layers", "\"" + name + "\" is missing.");
             }
             const ParticleEmitterSettings& settings = found->second.Settings;
-            const bool isContinuous = settings.SpawnInterval > 0.0f && settings.SpawnCountMax > 0;
-            isContinuousLayerPresent = isContinuousLayerPresent || isContinuous;
+            isContinuousLayerPresent = isContinuousLayerPresent || (settings.SpawnInterval > 0.0f && settings.SpawnCountMax > 0);
             data.Layers.push_back(found->second);
         }
         if (data.IsLooping && !isContinuousLayerPresent)
         {
             JsonData::Fail(effectContext + ".loop", "requires at least one layer with spawnInterval and spawnCountMax.");
         }
-        outData = std::move(data);
+        return data;
+    }
+
+#if defined(_DEBUG)
+    nlohmann::ordered_json RangeJson(float minValue, float maxValue)
+    {
+        if (minValue == maxValue) return JsonData::Number(minValue);
+        return nlohmann::ordered_json::array({JsonData::Number(minValue), JsonData::Number(maxValue)});
+    }
+
+    nlohmann::ordered_json RangeJson(int minValue, int maxValue)
+    {
+        if (minValue == maxValue) return minValue;
+        return nlohmann::ordered_json::array({minValue, maxValue});
+    }
+
+    // ReadLayer の逆。layerDefaults と同じ値の鍵は消し、違う値だけを書く。
+    void WriteLayer(nlohmann::ordered_json& entry, const nlohmann::ordered_json& defaults, const ParticleEffectLayerData& layer)
+    {
+        using JsonData::Number;
+        using JsonData::Numbers;
+        using JsonData::WriteDiff;
+        const ParticleEmitterSettings& s = layer.Settings;
+        constexpr const char* kFacings[] = {"billboard", "cross", "velocity", "mesh"};
+        constexpr const char* kCurves[] = {"linear", "easeIn", "easeOut", "smoothStep"};
+        constexpr const char* kVelocityModes[] = {"AxisRange", "Sphere", "Hemisphere"};
+        WriteDiff(entry, defaults, "textures", layer.TexturePaths);
+        WriteDiff(entry, defaults, "burstCount", static_cast<int>(layer.BurstCount));
+        WriteDiff(entry, defaults, "facing", kFacings[static_cast<int>(s.Facing)]);
+        WriteDiff(entry, defaults, "mesh", layer.MeshPath);
+        WriteDiff(entry, defaults, "additive", s.IsAdditive);
+        WriteDiff(entry, defaults, "atlasColumns", s.AtlasColumns);
+        WriteDiff(entry, defaults, "atlasRows", s.AtlasRows);
+        WriteDiff(entry, defaults, "atlasFrameStart", s.AtlasFrameStart);
+        WriteDiff(entry, defaults, "atlasPaddingPixels", s.AtlasPaddingPixels);
+        WriteDiff(entry, defaults, "frameCount", s.FrameCount);
+        WriteDiff(entry, defaults, "randomAtlasFrame", s.IsAtlasFrameRandom);
+        WriteDiff(entry, defaults, "frameOffset", RangeJson(s.FrameOffsetMin, s.FrameOffsetMax));
+        WriteDiff(entry, defaults, "textureSequence", s.IsTextureSequenceEnabled);
+        WriteDiff(entry, defaults, "animationLoopSeconds", Number(s.AnimationLoopSeconds));
+        WriteDiff(entry, defaults, "useFrameAspectRatio", s.IsFrameAspectRatioUsed);
+        WriteDiff(entry, defaults, "lifeTime", RangeJson(s.LifeTimeMin, s.LifeTimeMax));
+        WriteDiff(entry, defaults, "followSeconds", Number(s.FollowSeconds));
+        WriteDiff(entry, defaults, "startScale", RangeJson(s.StartScaleMin, s.StartScaleMax));
+        WriteDiff(entry, defaults, "endScale", RangeJson(s.EndScaleMin, s.EndScaleMax));
+        WriteDiff(entry, defaults, "startScaleAxes", Numbers(s.StartScaleAxes));
+        WriteDiff(entry, defaults, "endScaleAxes", Numbers(s.EndScaleAxes));
+        WriteDiff(entry, defaults, "scaleCurve", kCurves[static_cast<int>(s.ScaleCurve)]);
+        WriteDiff(entry, defaults, "startColor", Numbers(s.StartColor));
+        WriteDiff(entry, defaults, "endColor", Numbers(s.EndColor));
+        WriteDiff(entry, defaults, "fadeInEnd", Number(s.FadeInEnd));
+        WriteDiff(entry, defaults, "fadeOutStart", Number(s.FadeOutStart));
+        WriteDiff(entry, defaults, "alphaCurve", kCurves[static_cast<int>(s.AlphaCurve)]);
+        WriteDiff(entry, defaults, "velocityDistribution", kVelocityModes[static_cast<int>(s.VelocityDistribution)]);
+        WriteDiff(entry, defaults, "velocityMin", Numbers(s.VelocityMin));
+        WriteDiff(entry, defaults, "velocityMax", Numbers(s.VelocityMax));
+        WriteDiff(entry, defaults, "speed", RangeJson(s.SpeedMin, s.SpeedMax));
+        WriteDiff(entry, defaults, "gravity", Number(s.Gravity));
+        WriteDiff(entry, defaults, "drag", Number(s.Drag));
+        WriteDiff(entry, defaults, "velocityStretch", Number(s.VelocityStretch));
+        WriteDiff(entry, defaults, "rotation", RangeJson(s.RotationMin, s.RotationMax));
+        WriteDiff(entry, defaults, "rotationSpeed", RangeJson(s.RotationSpeedMin, s.RotationSpeedMax));
+        WriteDiff(entry, defaults, "spawnInterval", Number(s.SpawnInterval));
+        WriteDiff(entry, defaults, "spawnCount", RangeJson(s.SpawnCountMin, s.SpawnCountMax));
+        WriteDiff(entry, defaults, "maxParticles", static_cast<int>(s.MaxParticles));
+        WriteDiff(entry, defaults, "spawnRadius", RangeJson(s.SpawnRadiusMin, s.SpawnRadiusMax));
+        WriteDiff(entry, defaults, "spawnHeight", RangeJson(s.SpawnHeightMin, s.SpawnHeightMax));
+        WriteDiff(entry, defaults, "spawnDelay", RangeJson(s.SpawnDelayMin, s.SpawnDelayMax));
+        WriteDiff(entry, defaults, "uvScroll", nlohmann::ordered_json::array({Number(s.UvScroll.x), Number(s.UvScroll.y)}));
+        WriteDiff(entry, defaults, "softDistance", Number(s.SoftDistance));
+    }
+#endif
+}
+
+bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectData& outData, std::string& error)
+{
+    error.clear();
+    try
+    {
+        outData = BuildEffectData(ReadDocument(JsonData::LoadAsset(kPath), kPath), effectName, kPath);
         return true;
     }
     catch (const std::exception& exception)
@@ -278,11 +440,93 @@ bool ParticleEffectPresets::Preload(const std::string& effectName, const std::at
         {
             if (cancelled.load() || !resources->LoadTexture(path, error)) return false;
         }
+        if (!layer.MeshPath.empty() && (cancelled.load() || !resources->LoadModel(layer.MeshPath, error))) return false;
     }
-    return !cancelled.load() && resources->LoadShader("shader/SpriteVS.cso", "shader/ParticlePS.cso", error);
+    return !cancelled.load() && resources->LoadShader("shader/ParticleEffectVS.cso", "shader/ParticleEffectPS.cso", error);
 }
 
 #if defined(_DEBUG)
+bool ParticleEffectPresets::LoadDocument(Document& outDocument, std::string& error)
+{
+    error.clear();
+    try
+    {
+        outDocument = ReadDocument(JsonData::LoadAsset(kPath), kPath);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool ParticleEffectPresets::BuildEffect(const Document& document, const std::string& effectName, ParticleEffectData& outData, std::string& error)
+{
+    error.clear();
+    try
+    {
+        outData = BuildEffectData(document, effectName, kPath);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool ParticleEffectPresets::CheckLayer(const ParticleEffectLayerData& layer, std::string& error)
+{
+    error.clear();
+    try
+    {
+        ValidateLayer(layer, std::string(kPath) + ".layers." + layer.Name);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool ParticleEffectPresets::SaveDocument(const Document& document, std::string& error)
+{
+    error.clear();
+    try
+    {
+        // 書く前に全ての層とエフェクトを確認し、読み込めないファイルを残さない。
+        for (const auto& [name, layer] : document.Layers)
+        {
+            ValidateLayer(layer, std::string(kPath) + ".layers." + name);
+        }
+        for (const auto& [name, effect] : document.Effects)
+        {
+            (void)effect;
+            BuildEffectData(document, name, kPath);
+        }
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
+        nlohmann::ordered_json file = JsonFile::LoadOrdered(path);
+        const nlohmann::ordered_json defaults = file["layerDefaults"];
+        for (const auto& [name, layer] : document.Layers)
+        {
+            WriteLayer(file["layers"][name], defaults, layer);
+        }
+        for (const auto& [name, effect] : document.Effects)
+        {
+            file["effects"][name]["loop"] = effect.IsLooping;
+        }
+        JsonFile::Save(path, file);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
 bool ParticleEffectPresets::GetEffectNames(std::vector<std::string>& outNames, std::string& error)
 {
     error.clear();

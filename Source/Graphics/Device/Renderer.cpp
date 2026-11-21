@@ -161,20 +161,36 @@ HRESULT Renderer::CreateRenderTarget()
     depthDesc.Height = m_Height;
     depthDesc.MipLevels = 1;
     depthDesc.ArraySize = 1;
-    depthDesc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    // 粒子が深度を読めるよう型なしで作り、書き込み用・読み取り専用の深度と画像の三つの見方を用意する。
+    depthDesc.Format = DXGI_FORMAT_R24G8_TYPELESS;
     depthDesc.SampleDesc.Count = 1;
     depthDesc.Usage = D3D11_USAGE_DEFAULT;
-    depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+    depthDesc.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
     Microsoft::WRL::ComPtr<ID3D11Texture2D> depthTexture;
     result = m_Device->CreateTexture2D(&depthDesc, nullptr, depthTexture.GetAddressOf());
     if (FAILED(result))
     {
         return result;
     }
-    return m_Device->CreateDepthStencilView(
-        depthTexture.Get(),
-        nullptr,
-        m_DepthTarget.GetAddressOf());
+    D3D11_DEPTH_STENCIL_VIEW_DESC depthView{};
+    depthView.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    depthView.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+    result = m_Device->CreateDepthStencilView(depthTexture.Get(), &depthView, m_DepthTarget.GetAddressOf());
+    if (FAILED(result))
+    {
+        return result;
+    }
+    depthView.Flags = D3D11_DSV_READ_ONLY_DEPTH | D3D11_DSV_READ_ONLY_STENCIL;
+    result = m_Device->CreateDepthStencilView(depthTexture.Get(), &depthView, m_ReadOnlyDepthTarget.GetAddressOf());
+    if (FAILED(result))
+    {
+        return result;
+    }
+    D3D11_SHADER_RESOURCE_VIEW_DESC depthResource{};
+    depthResource.Format = DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+    depthResource.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    depthResource.Texture2D.MipLevels = 1;
+    return m_Device->CreateShaderResourceView(depthTexture.Get(), &depthResource, m_DepthShaderResource.GetAddressOf());
 }
 
 HRESULT Renderer::Create3DResources()
@@ -633,6 +649,8 @@ HRESULT Renderer::Resize(UINT width, UINT height)
     m_Context->OMSetRenderTargets(0, nullptr, nullptr);
     m_RenderTarget.Reset();
     m_DepthTarget.Reset();
+    m_ReadOnlyDepthTarget.Reset();
+    m_DepthShaderResource.Reset();
     const HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
     if (FAILED(result))
     {
@@ -717,6 +735,8 @@ void Renderer::Shutdown()
     }
     m_RenderTarget.Reset();
     m_DepthTarget.Reset();
+    m_ReadOnlyDepthTarget.Reset();
+    m_DepthShaderResource.Reset();
     m_MatrixBuffer.Reset();
     m_InstanceOverrideBuffer.Reset();
     m_OutlineBuffer.Reset();

@@ -21,6 +21,8 @@ struct Particle
     DirectX::SimpleMath::Color EndColor = DirectX::SimpleMath::Color(1.0f, 1.0f, 1.0f, 0.0f);
     float Rotation = 0.0f;
     float RotationSpeed = 0.0f;
+    // 発射時の発射元の向き。Cross と Mesh の面・モデルの向きに使う。
+    DirectX::SimpleMath::Quaternion Orientation = DirectX::SimpleMath::Quaternion::Identity;
     float FrameOffset = 0.0f;
     int AtlasFrame = 0;
     std::size_t TextureIndex = 0;

@@ -34,7 +34,17 @@
         "useFrameAspectRatio": false,
         "velocityDistribution": "AxisRange",
         "velocityMax": [0.0, 0.0, 0.0],
-        "velocityMin": [0.0, 0.0, 0.0]
+        "velocityMin": [0.0, 0.0, 0.0],
+        "drag": 0.0,
+        "scaleCurve": "linear",
+        "alphaCurve": "linear",
+        "startScaleAxes": [1.0, 1.0, 1.0],
+        "endScaleAxes": [1.0, 1.0, 1.0],
+        "velocityStretch": 0.0,
+        "uvScroll": [0.0, 0.0],
+        "softDistance": 0.0,
+        "followSeconds": 0.0,
+        "mesh": ""
     },
     "layers": {
         "LucianDeathHalo": {
@@ -288,6 +298,47 @@
             "startColor": [ 1.0, 0.85, 0.6, 1.0 ],
             "startScale": 0.35,
             "textureSequence": true
+        },
+        "DashShockShell": {
+            "textures": [ "assets/texture/particle/dash_shock_ring.png" ],
+            "facing": "mesh",
+            "mesh": "assets/model/effect/dash_shock_dome.obj",
+            "burstCount": 1,
+            "additive": true,
+            "lifeTime": 0.35,
+            "followSeconds": 0.1,
+            "startColor": [0.8, 0.92, 1.0, 0.9],
+            "endColor": [0.8, 0.92, 1.0, 0.0],
+            "fadeInEnd": 0.05,
+            "fadeOutStart": 0.5,
+            "alphaCurve": "easeIn",
+            "velocityMin": [0.0, 0.0, 3.0],
+            "velocityMax": [0.0, 0.0, 3.0],
+            "drag": 7.0,
+            "uvScroll": [0.0, -2.857],
+            "softDistance": 0.0,
+            "maxParticles": 4
+        },
+        "DashShockShellInner": {
+            "textures": [ "assets/texture/particle/dash_shock_ring.png" ],
+            "facing": "mesh",
+            "mesh": "assets/model/effect/dash_shock_dome.obj",
+            "burstCount": 1,
+            "additive": true,
+            "lifeTime": 0.25,
+            "followSeconds": 0.1,
+            "startScaleAxes": [0.6, 0.6, 0.6],
+            "endScaleAxes": [0.6, 0.6, 0.6],
+            "startColor": [1.0, 1.0, 1.0, 1.0],
+            "endColor": [1.0, 1.0, 1.0, 0.0],
+            "fadeOutStart": 0.5,
+            "alphaCurve": "easeIn",
+            "velocityMin": [0.0, 0.0, 1.5],
+            "velocityMax": [0.0, 0.0, 1.5],
+            "drag": 8.0,
+            "uvScroll": [0.0, -4.0],
+            "softDistance": 0.25,
+            "maxParticles": 4
         }
     },
     "effects": {
@@ -297,6 +348,7 @@
         "RobotElectricDischarge": { "loop": false, "layers": ["RobotElectricDischargeCore", "RobotElectricDischarge", "RobotElectricDischargeAfter"] },
         "RobotExplosion": { "loop": false, "layers": ["Sparks", "RobotFire", "FireDelayed", "RobotSmoke", "RobotDebris"] },
         "ChargeFire": { "loop": true, "layers": ["ChargeFire"] },
-        "BulletHit": { "loop": false, "layers": ["Sparks", "BulletHitFlash"] }
+        "BulletHit": { "loop": false, "layers": ["Sparks", "BulletHitFlash"] },
+        "DashShock": { "loop": false, "layers": ["DashShockShell", "DashShockShellInner"] }
     }
 }

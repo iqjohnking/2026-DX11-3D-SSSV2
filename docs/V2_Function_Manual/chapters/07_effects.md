@@ -13,20 +13,24 @@
 
 ## 7.2 粒子的生成與運動（原 F160–F164）
 
-每顆粒子出生時隨機決定位置、延遲、初速度、壽命、大小與旋轉，之後受重力影響移動，顏色與大小從起始值漸變到結束值，並可淡入淡出。
+每顆粒子出生時隨機決定位置、延遲、初速度、壽命、大小與旋轉，之後受重力與阻力影響移動，顏色與大小從起始值漸變到結束值，並可淡入淡出。
 
-- **使用技巧**：初速度分布有各軸範圍、球形、半球形；重力為負值可讓煙往上飄；顏色與大小依「年齡 ÷ 壽命」線性插值；出生延遲可做出「先爆炸、後冒煙」的層次。
-- **設定**：各層的 velocityDistribution、speed、spawnRadius、spawnHeight、spawnDelay、lifeTime、gravity、startColor／endColor、startScale／endScale、fadeInEnd、fadeOutStart。
-- **限制**：粒子沒有碰撞、沒有風，也沒有曲線編輯（只有起點到終點的線性變化）。
+- **使用技巧**：初速度分布有各軸範圍、球形、半球形；重力為負值可讓煙往上飄；阻力讓噴出的粒子逐漸慢下來；出生延遲可做出「先爆炸、後冒煙」的層次。
+- **發射方向**：`ParticleEmitter::SetRotation` 會旋轉之後發射的出生範圍與初速度，粒子發射後留在世界上（和 7.3 的骨骼掛接不同，掛接是整群跟著走）。Lucian 的動作事件特效會自動帶入角色朝向。
+- **變化曲線**：大小用 scaleCurve、淡出用 alphaCurve，可選 linear、easeIn、easeOut、smoothStep；顏色仍依「年齡 ÷ 壽命」線性插值。startScaleAxes／endScaleAxes 是各軸倍率（板子 x 寬、y 高；模型 xyz）。
+- **設定**：各層的 velocityDistribution、speed、spawnRadius、spawnHeight、spawnDelay、lifeTime、gravity、drag、startColor／endColor、startScale／endScale、startScaleAxes／endScaleAxes、scaleCurve、alphaCurve、fadeInEnd、fadeOutStart。
+- **限制**：粒子沒有碰撞，也沒有風。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
 ## 7.3 粒子的繪製（原 F159、F165–F168）
 
 粒子是貼圖平面，可以面向鏡頭，也可以用兩片交叉平面。貼圖支援圖集動畫。火焰、電弧用加算混合，煙用一般透明。粒子可以掛在骨骼上跟著移動。
 
-- **使用技巧**：Billboard（永遠面向鏡頭）；Cross（兩片互相垂直的平面，用在電弧，從各角度都看得到）；Sprite Atlas 動畫（依欄列切格，可依壽命推進、循環播放或隨機固定一格）；Additive／Alpha Blending，深度只讀不寫；骨骼掛接（把 Emitter 的局部座標乘上骨骼算出的矩陣，例如近戰敵人的電極）。
-- **設定**：各層的 facing、atlasColumns、atlasRows、frameCount、randomAtlasFrame、animationLoopSeconds、additive。
-- **限制**：透明粒子沒有由遠到近排序，重疊時可能有順序錯誤。
+- **使用技巧**：Billboard（永遠面向鏡頭）；Cross（兩片互相垂直的平面，用在電弧，從各角度都看得到）；Velocity（沿移動方向拉長的板子，速度線、火花拖尾用，velocityStretch 是每單位速度加長多少）；Mesh（用 mesh 指定的低模，依發射時的方向擺放，rotation 是繞模型 Y 軸的旋轉）；Sprite Atlas 動畫（依欄列切格，可依壽命推進、循環播放或隨機固定一格）；uvScroll（貼圖隨時間流動並重複貼，只能用在沒有切格的層）；Additive／Alpha Blending，深度只讀不寫；softDistance（離牆面、地面越近越透明，避免切邊）；followSeconds（發射後這段秒數內跟著 Emitter 移動，之後留在原地，例如衝刺的氣壓殼先被角色往前推再被穿過；角色的 Effect 事件會在所屬 Action／Phase 結束前持續更新 Emitter 位置）；骨骼掛接（把 Emitter 的局部座標乘上骨骼算出的矩陣，例如近戰敵人的電極）。
+- **繪製方式**：板子在 CPU 算好世界座標的頂點，同樣的貼圖、混色、貼法、柔和距離的連續粒子合成一次繪製；模型粒子逐顆繪製。著色器是 `ParticleEffectVS`／`ParticleEffectPS`。
+- **設定**：各層的 facing、mesh、velocityStretch、uvScroll、softDistance、followSeconds、atlasColumns、atlasRows、frameCount、randomAtlasFrame、animationLoopSeconds、additive。
+- **調整流程（Debug）**：F3 → Shared settings → **Particle effects**。選一個效果後，它的每一層都可展開編輯全部欄位（發射、壽命與淡出、顏色、大小、運動、形狀與貼圖、繪製），每欄有說明。改動會立刻套到世界上用同一層的發射元（玩家事件、敵人、子彈、試播），已在畫面上的粒子保留；數值不合法時該層不套用並顯示原因。被多個效果共用的層會標出「also in」，改它會一起影響。**Play on player** 以目前的編輯內容（含未存檔、含 Loop）在玩家局部偏移處播一次，循環效果用 Stop 停止；F1 暫停中粒子不會動。頁首 **Save** 把各層以與 layerDefaults 的差分、效果的 loop 寫回 `particles.json`（存前會確認全部層與效果）；**Reload** 丟掉編輯內容重讀檔案，並套到世界上的發射元、清掉畫面上的粒子。效果的層清單與新增層仍用文字編輯；效果的層組成與 loop 對世界上既有的發射元要重開關卡才生效，同路徑的圖檔或模型檔內容變更要重開遊戲。
+- **限制**：透明粒子沒有由遠到近排序，重疊時可能有順序錯誤；不同貼圖的粒子交錯排列時，合批效果會變差。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
 ## 7.4 劍光軌跡（原 F169–F171）

@@ -748,6 +748,18 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
+    <FxCompile Include="shader\ParticleEffectVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\ParticleEffectPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Scene\Stage\Area\AreaSettings.h" />
@@ -805,6 +817,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_LucianRenderingSettings.h" />
     <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_LucianRenderingSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ParticleEffects.h" />
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ParticleEffects.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.h" />

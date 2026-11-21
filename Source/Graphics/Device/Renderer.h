@@ -52,6 +52,7 @@ public:
     void SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection);
     const DirectX::SimpleMath::Vector3& GetCameraPosition() const { return m_CameraPosition; }
     const DirectX::SimpleMath::Matrix& GetViewMatrix() const { return m_Matrices.View; }
+    const DirectX::SimpleMath::Matrix& GetProjectionMatrix() const { return m_Matrices.Projection; }
     void SetWorldMatrix(const DirectX::SimpleMath::Matrix& world);
     // 共用バッファへ描画直前に上書きする。オブジェクトごとの GPU バッファは作らない。
     void SetInstanceOverride(const InstanceOverride& instanceOverride);
@@ -96,6 +97,9 @@ public:
     // HDR パスが画面と深度を借用する。所有権は Renderer に残る。
     ID3D11RenderTargetView* GetBackBufferTarget() const { return m_RenderTarget.Get(); }
     ID3D11DepthStencilView* GetDepthTarget() const { return m_DepthTarget.Get(); }
+    // 深度を書かない描画で、同じ深度を読みながら判定にも使う（粒子の柔らかい縁）。
+    ID3D11DepthStencilView* GetReadOnlyDepthTarget() const { return m_ReadOnlyDepthTarget.Get(); }
+    ID3D11ShaderResourceView* GetDepthShaderResource() const { return m_DepthShaderResource.Get(); }
     // 画面と深度を描画先に戻す。Tone Mapping 後の半透明・UI 描画で使う。
     void BindBackBuffer();
     UINT GetWidth() const { return m_Width; }
@@ -160,6 +164,8 @@ private:
     Microsoft::WRL::ComPtr<IDXGISwapChain> m_SwapChain;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_RenderTarget;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_DepthTarget;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_ReadOnlyDepthTarget;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_DepthShaderResource;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_MatrixBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_InstanceOverrideBuffer;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_OutlineBuffer;

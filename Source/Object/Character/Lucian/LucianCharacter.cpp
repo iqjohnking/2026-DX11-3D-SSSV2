@@ -867,6 +867,9 @@ void LucianCharacter::UpdateEventEffects()
         it = m_ActiveEventEffects.erase(it);
     }
     const Matrix world = GetTransform().GetWorldMatrix();
+    // 発射の向きは主役の向き。出現範囲と初速度が主役の前後左右に沿う。
+    const Vector3& rotationAngles = GetTransform().GetRotation();
+    const Quaternion rotation = Quaternion::CreateFromYawPitchRoll(rotationAngles.y, rotationAngles.x, rotationAngles.z);
     for (const LucianActionController::EffectStart& start : m_ActionController.GetStartedEffects())
     {
         const EventEffectEmitters::iterator found = m_EventEffectEmitters.find(start.EffectName);
@@ -874,13 +877,13 @@ void LucianCharacter::UpdateEventEffects()
         {
             continue;
         }
-        // 循環中でない発射元を使う。同名のエフェクトを重ねても、位置と発射を取り合わない。
+        // 使用中でない発射元を使う。同名のエフェクトを重ねても、位置と発射を取り合わない。
         ParticleEmitter* idleEmitter = nullptr;
         for (const std::unique_ptr<ParticleEmitter>& candidate : found->second)
         {
-            const bool isLooping = std::any_of(m_ActiveEventEffects.begin(), m_ActiveEventEffects.end(),
+            const bool isInUse = std::any_of(m_ActiveEventEffects.begin(), m_ActiveEventEffects.end(),
                 [&candidate](const ActiveEventEffect& active) { return active.Emitter == candidate.get(); });
-            if (candidate && !isLooping)
+            if (candidate && !isInUse)
             {
                 idleEmitter = candidate.get();
                 break;
@@ -891,11 +894,9 @@ void LucianCharacter::UpdateEventEffects()
             continue;
         }
         ParticleEmitter& emitter = *idleEmitter;
+        emitter.SetRotation(rotation);
         emitter.Play(Vector3::Transform(start.Offset, world));
-        if (!emitter.IsLooping())
-        {
-            continue;
-        }
+        // 一回きりのエフェクトも所有者が終わるまで位置を更新し、followSeconds の層の粒子を主役へ追従させる。
         // 同じフレームで要求元のPhaseが終わっていれば、開始時の発射だけにする。
         if (IsEventEffectExpired(start.ActionSerial, start.PhaseSerial, actionSerial, phaseSerial))
         {
@@ -911,6 +912,7 @@ void LucianCharacter::UpdateEventEffects()
         if (active.Emitter)
         {
             active.Emitter->SetPosition(Vector3::Transform(active.Offset, world));
+            active.Emitter->SetRotation(rotation);
         }
     }
 }

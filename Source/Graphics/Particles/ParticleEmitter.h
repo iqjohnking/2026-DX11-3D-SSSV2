@@ -25,6 +25,8 @@ public:
     bool IsLooping() const { return m_IsLooping; }
     void ClearParticles();
     void SetPosition(const DirectX::SimpleMath::Vector3& position);
+    // 以後に発射する粒子の出現範囲・初速度・面とモデルの向き。発射済みの粒子は変えない。
+    void SetRotation(const DirectX::SimpleMath::Quaternion& rotation);
     // 初期化後、発射前に設定する。発射済みの粒子も、この行列の位置と向きに追従する。
     void SetAttachmentTransform(const DirectX::SimpleMath::Matrix& localToWorld);
     const DirectX::SimpleMath::Vector3& GetPosition() const { return m_Position; }
@@ -34,14 +36,15 @@ public:
     bool IsPlaying() const { return GetAliveParticleCount() > 0; }
     std::size_t GetAliveParticleCount() const;
 private:
+    // 一回の発射数（burstCount）は再読込に追従するよう Manager 側が持つ。
     struct Layer
     {
         ParticleManager::EmitterId Id;
-        std::size_t BurstCount;
     };
     std::shared_ptr<ParticleManager> m_Manager;
     std::vector<Layer> m_Layers;
     DirectX::SimpleMath::Vector3 m_Position{};
+    DirectX::SimpleMath::Quaternion m_Rotation = DirectX::SimpleMath::Quaternion::Identity;
     // 連続発射は Play で明示的に始める。作成しただけでは発射しない。
     bool m_IsEmissionEnabled = false;
     bool m_IsLooping = false;

@@ -4,6 +4,7 @@
 #include <climits>
 #include <cmath>
 #include <cstddef>
+#include <cstring>
 #include <memory>
 #include <string>
 #include <utility>
@@ -11,17 +12,19 @@
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ColorSpace.h"
+#include "Graphics/Material/Shader.h"
 #include "Graphics/Material/ShaderSlots.h"
 #include "Graphics/Material/Texture.h"
+#include "Graphics/Model/StaticModel.h"
 
 #include "Math/MathUtil.h"
-
-#include "Object/Sprite/SpriteBillboard.h"
 
 #include "Resource/ResourceManager.h"
 
 using DirectX::SimpleMath::Color;
 using DirectX::SimpleMath::Matrix;
+using DirectX::SimpleMath::Quaternion;
+using DirectX::SimpleMath::Vector2;
 using DirectX::SimpleMath::Vector3;
 
 ParticleManager::ParticleManager() = default;
@@ -37,6 +40,62 @@ namespace
         const int span = isEqualDuration ? count : count - 1;
         return static_cast<int>(std::clamp(progress * span + offset, 0.0f, static_cast<float>(count - 1)));
     }
+
+    // 一回に送る板の上限。超えたら途中で送り、続きを積む。
+    constexpr std::size_t kMaxBatchQuads = 2048;
+    constexpr std::size_t kVerticesPerQuad = 6;
+
+    float ApplyCurve(ParticleCurve curve, float progress)
+    {
+        switch (curve)
+        {
+        case ParticleCurve::EaseIn: return progress * progress;
+        case ParticleCurve::EaseOut: return 1.0f - (1.0f - progress) * (1.0f - progress);
+        case ParticleCurve::SmoothStep: return progress * progress * (3.0f - 2.0f * progress);
+        case ParticleCurve::Linear: break;
+        }
+        return progress;
+    }
+
+    // 面をカメラへ向けた座標系。上下は世界の上方向を基準にする（SpriteBillboard と同じ決め方）。
+    Matrix BuildFacingFrame(const Vector3& position, const Vector3& cameraPosition, const Matrix& view)
+    {
+        Vector3 forward = position - cameraPosition;
+        // カメラと同じ位置にある場合も、ゼロ長のベクトルを正規化しない。
+        if (forward.LengthSquared() < 1.0e-6f)
+        {
+            forward = {view._13, view._23, view._33};
+        }
+        forward.Normalize();
+        Vector3 right = Vector3::Up.Cross(forward);
+        // 真上・真下では、カメラの右方向を使って姿勢を安定させる。
+        if (right.LengthSquared() < 1.0e-6f)
+        {
+            right = {view._11, view._21, view._31};
+        }
+        right.Normalize();
+        const Vector3 up = forward.Cross(right);
+        return Matrix(right.x, right.y, right.z, 0.0f, up.x, up.y, up.z, 0.0f,
+            forward.x, forward.y, forward.z, 0.0f, position.x, position.y, position.z, 1.0f);
+    }
+
+    // 横軸を移動方向にそろえ、面をできるだけカメラへ向けた座標系。移動方向が視線と重なる場合は作れない。
+    std::optional<Matrix> BuildVelocityFrame(const Vector3& position, const Vector3& velocity, const Vector3& cameraPosition)
+    {
+        Vector3 direction = velocity;
+        Vector3 toCamera = cameraPosition - position;
+        if (direction.LengthSquared() < 1.0e-6f || toCamera.LengthSquared() < 1.0e-6f) return std::nullopt;
+
+        direction.Normalize();
+        toCamera.Normalize();
+        Vector3 up = toCamera.Cross(direction);
+        if (up.LengthSquared() < 1.0e-6f) return std::nullopt;
+
+        up.Normalize();
+        const Vector3 normal = direction.Cross(up);
+        return Matrix(direction.x, direction.y, direction.z, 0.0f, up.x, up.y, up.z, 0.0f,
+            normal.x, normal.y, normal.z, 0.0f, position.x, position.y, position.z, 1.0f);
+    }
 }
 
 std::shared_ptr<ParticleManager> ParticleManager::GetInstance()
@@ -48,18 +107,41 @@ std::shared_ptr<ParticleManager> ParticleManager::GetInstance()
 void ParticleManager::Shutdown()
 {
     Clear();
-    m_Billboard.reset();
+    m_Shader.reset();
+    m_VertexBuffer.Reset();
+    m_DrawBuffer.Reset();
+    m_BatchVertices.clear();
 }
 
-ParticleManager::EmitterId ParticleManager::CreateEmitter(const std::vector<std::string>& texturePaths, const ParticleEmitterSettings& settings, std::string& error)
+ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEffectLayerData& layer, std::string& error)
+{
+    Emitter emitter;
+    if (!PrepareEmitter(layer, emitter, error) || !CreateDrawResources(error)) return kInvalidEmitter;
+
+    const EmitterId id = m_NextEmitter++;
+    m_Emitters.emplace(id, std::move(emitter));
+    return id;
+}
+
+// 層の数値を補正し、素材を読み込んで outEmitter の設定・素材を埋める。位置や再生状態には触れない。
+bool ParticleManager::PrepareEmitter(const ParticleEffectLayerData& layer, Emitter& outEmitter, std::string& error)
 {
     error.clear();
+    const std::vector<std::string>& texturePaths = layer.TexturePaths;
+    const ParticleEmitterSettings& settings = layer.Settings;
     if (texturePaths.empty())
     {
         error = "Particle emitter requires a texture.";
-        return kInvalidEmitter;
+        return false;
+    }
+    if ((settings.Facing == ParticleFacing::Mesh) == layer.MeshPath.empty())
+    {
+        error = "Particle mesh is required only when facing is mesh.";
+        return false;
     }
     Emitter emitter;
+    emitter.LayerName = layer.Name;
+    emitter.BurstCount = layer.BurstCount;
     emitter.Settings = settings;
     ParticleEmitterSettings& normalized = emitter.Settings;
     normalized.AtlasColumns = std::max(settings.AtlasColumns, 1);
@@ -68,7 +150,7 @@ ParticleManager::EmitterId ParticleManager::CreateEmitter(const std::vector<std:
     if (atlasFrames > INT_MAX)
     {
         error = "Particle atlas has too many frames.";
-        return kInvalidEmitter;
+        return false;
     }
     normalized.AtlasFrameStart = std::clamp(settings.AtlasFrameStart, 0, static_cast<int>(atlasFrames) - 1);
     normalized.AtlasPaddingPixels = std::max(settings.AtlasPaddingPixels, 0);
@@ -81,26 +163,73 @@ ParticleManager::EmitterId ParticleManager::CreateEmitter(const std::vector<std:
     if (!resources)
     {
         error = "ResourceManager is unavailable.";
-        return kInvalidEmitter;
+        return false;
     }
     for (const std::string& path : texturePaths)
     {
         std::shared_ptr<const Texture> texture = resources->LoadTexture(path, error, TextureSamplingMode::ColorSRGB);
-        if (!texture) return kInvalidEmitter;
+        if (!texture) return false;
 
         emitter.Textures.push_back(std::move(texture));
     }
-    if (!m_Billboard)
+    if (!layer.MeshPath.empty())
     {
-        std::unique_ptr<SpriteBillboard> billboard = std::make_unique<SpriteBillboard>();
-        if (!billboard->Initialize(emitter.Textures.front(), error, "shader/ParticlePS.cso")) return kInvalidEmitter;
-
-        m_Billboard = std::move(billboard);
+        emitter.Mesh = resources->LoadModel(layer.MeshPath, error);
+        if (!emitter.Mesh) return false;
     }
-    const EmitterId id = m_NextEmitter++;
-    m_Emitters.emplace(id, std::move(emitter));
-    return id;
+    outEmitter = std::move(emitter);
+    return true;
 }
+
+#if defined(_DEBUG)
+bool ParticleManager::ReloadLayers(const std::map<std::string, ParticleEffectLayerData>& layers, bool isFileReload, std::string& message)
+{
+    // 全部の発射元の素材を読めてから差し替える。途中で失敗したら何も変えない。
+    std::vector<std::pair<EmitterId, Emitter>> prepared;
+    std::size_t missingCount = 0;
+    for (const auto& [id, emitter] : m_Emitters)
+    {
+        if (emitter.LayerName.empty()) continue;
+
+        const std::map<std::string, ParticleEffectLayerData>::const_iterator found = layers.find(emitter.LayerName);
+        if (found == layers.end())
+        {
+            missingCount += isFileReload ? 1 : 0;
+            continue;
+        }
+        Emitter next;
+        if (!PrepareEmitter(found->second, next, message))
+        {
+            message = "Layer " + emitter.LayerName + ": " + message;
+            return false;
+        }
+        prepared.emplace_back(id, std::move(next));
+    }
+    for (auto& [id, next] : prepared)
+    {
+        Emitter& emitter = m_Emitters.at(id);
+        emitter.Settings = next.Settings;
+        emitter.Textures = std::move(next.Textures);
+        emitter.Mesh = std::move(next.Mesh);
+        emitter.BurstCount = next.BurstCount;
+    }
+    // ファイルからの読み直しでは、古い設定で作った粒子（画像・コマの番号）を消す。
+    // 編集中の反映では消さず、出ている粒子のまま変化を見せる（描画は画像番号を範囲内に丸める）。
+    if (isFileReload)
+    {
+        for (const auto& [id, next] : prepared)
+        {
+            ClearEmitter(id);
+        }
+    }
+    message = "Reloaded " + std::to_string(prepared.size()) + " particle emitters.";
+    if (missingCount > 0)
+    {
+        message += " " + std::to_string(missingCount) + " use layers no longer in the file and were left unchanged.";
+    }
+    return true;
+}
+#endif
 
 void ParticleManager::SetEmissionEnabled(EmitterId id, bool isEnabled)
 {
@@ -117,7 +246,30 @@ void ParticleManager::SetEmitterPosition(EmitterId emitter, const Vector3& posit
         return;
     }
 
-    m_Emitters.at(emitter).Position = position;
+    Emitter& source = m_Emitters.at(emitter);
+    // 発射直後の粒子だけ、発射元の移動分を足して一緒に運ぶ。局所座標で動く追従先付きの発射元は対象外。
+    if (source.Settings.FollowSeconds > 0.0f && !source.AttachmentTransform)
+    {
+        const Vector3 delta = position - source.Position;
+        for (Particle& particle : m_Particles)
+        {
+            if (particle.Emitter == emitter && particle.Age < source.Settings.FollowSeconds)
+            {
+                particle.Position += delta;
+            }
+        }
+    }
+    source.Position = position;
+}
+
+void ParticleManager::SetEmitterRotation(EmitterId emitter, const Quaternion& rotation)
+{
+    if (IsValidEmitter(emitter))
+    {
+        Quaternion normalized = rotation;
+        normalized.Normalize();
+        m_Emitters.at(emitter).Rotation = normalized;
+    }
 }
 
 void ParticleManager::SetEmitterAttachmentTransform(EmitterId emitter, const Matrix& localToWorld)
@@ -166,6 +318,14 @@ void ParticleManager::ClearEmitter(EmitterId emitter)
     if (!it->second.IsRegistered)
     {
         m_Emitters.erase(it);
+    }
+}
+
+void ParticleManager::EmitBurst(EmitterId emitter)
+{
+    if (IsValidEmitter(emitter))
+    {
+        Emit(emitter, m_Emitters.at(emitter).BurstCount);
     }
 }
 
@@ -253,6 +413,10 @@ void ParticleManager::Update(float deltaTime)
 
         const ParticleEmitterSettings& settings = m_Emitters.at(particle.Emitter).Settings;
         particle.Velocity.y -= settings.Gravity * particleDeltaTime;
+        if (settings.Drag > 0.0f)
+        {
+            particle.Velocity *= std::exp(-settings.Drag * particleDeltaTime);
+        }
         particle.Position += particle.Velocity * particleDeltaTime;
         particle.Rotation += particle.RotationSpeed * particleDeltaTime;
         ++i;
@@ -263,7 +427,7 @@ void ParticleManager::Update(float deltaTime)
 
 void ParticleManager::Draw()
 {
-    if (!m_Billboard || m_Particles.empty()) return;
+    if (!m_Shader || !m_VertexBuffer || !m_DrawBuffer || m_Particles.empty()) return;
 
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
@@ -271,41 +435,95 @@ void ParticleManager::Draw()
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context) return;
 
-    // 深度は読み取り専用。呼び出し元の描画状態を保存して戻す。
+    // 深度は読み取り専用。呼び出し元の描画状態と描画先を保存して戻す。
     Microsoft::WRL::ComPtr<ID3D11BlendState> blend;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depth;
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> raster;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> sampler;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> target;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> depthTarget;
     FLOAT factors[4]{};
     UINT mask = 0, stencil = 0;
     context->OMGetBlendState(blend.GetAddressOf(), factors, &mask);
     context->OMGetDepthStencilState(depth.GetAddressOf(), &stencil);
     context->RSGetState(raster.GetAddressOf());
     context->PSGetSamplers(ShaderSlots::DefaultSampler, 1, sampler.GetAddressOf());
+    context->OMGetRenderTargets(1, target.GetAddressOf(), depthTarget.GetAddressOf());
     renderer->SetCullMode(D3D11_CULL_NONE);
     renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
-    renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
+    // 深度を読み取り専用で結び直し、同じ深度を柔らかい縁の画像としても読む。描画先が通常の深度のときだけ行う。
+    ID3D11ShaderResourceView* depthResource = renderer->GetDepthShaderResource();
+    m_IsDepthReadable = depthResource && renderer->GetReadOnlyDepthTarget() && depthTarget.Get() == renderer->GetDepthTarget();
+    if (m_IsDepthReadable)
+    {
+        ID3D11RenderTargetView* targetView = target.Get();
+        context->OMSetRenderTargets(1, &targetView, renderer->GetReadOnlyDepthTarget());
+        context->PSSetShaderResources(ShaderSlots::kParticleDepth, 1, &depthResource);
+    }
+    const Matrix& projection = renderer->GetProjectionMatrix();
+    m_FrameConstants = {};
+    m_FrameConstants.ProjectionZScale = projection._33;
+    m_FrameConstants.ProjectionZOffset = projection._43;
+    m_BatchState = {};
+    m_BatchVertices.clear();
+    const Vector3 cameraPosition = renderer->GetCameraPosition();
+    const Matrix& view = renderer->GetViewMatrix();
+    constexpr Vector2 kCorners[] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}};
+    // 二つの三角形（左上・右上・左下、左下・右上・右下）。
+    constexpr int kQuadOrder[kVerticesPerQuad] = {0, 1, 2, 2, 1, 3};
     for (const Particle& particle : m_Particles)
     {
         if (particle.SpawnDelay > 0.0f) continue;
 
         const ParticleManager::Emitter& emitter = m_Emitters.at(particle.Emitter);
         const ParticleEmitterSettings& settings = emitter.Settings;
-        renderer->SetBlendMode(settings.IsAdditive ? Renderer::BlendMode::IsAdditive : Renderer::BlendMode::Alpha);
+        if (emitter.Textures.empty()) continue;
+
         const float progress = MathUtil::Clamp01(particle.Age / particle.LifeTime);
         const std::size_t textureIndex = settings.IsTextureSequenceEnabled
             ? static_cast<std::size_t>(FrameAtProgress(progress, static_cast<int>(emitter.Textures.size()), true))
             : particle.TextureIndex;
-        if (emitter.Textures.empty())
-        {
-            continue;
-        }
         const std::shared_ptr<const Texture>& texture = emitter.Textures[std::min(textureIndex, emitter.Textures.size() - 1)];
-        if (!texture)
+        if (!texture || !texture->IsLoaded()) continue;
+
+        // 大きさは曲線で、色は寿命に比例して、透明度は淡出の区間を曲線で変える。
+        const float scaleProgress = ApplyCurve(settings.ScaleCurve, progress);
+        const float scale = particle.StartScale + (particle.EndScale - particle.StartScale) * scaleProgress;
+        const Vector3 axes = Vector3::Lerp(settings.StartScaleAxes, settings.EndScaleAxes, scaleProgress) * scale;
+        Color color = Color::Lerp(particle.StartColor, particle.EndColor, progress);
+        float alphaProgress = 0.0f;
+        if (settings.FadeOutStart < 1.0f && progress > settings.FadeOutStart)
         {
+            alphaProgress = (progress - settings.FadeOutStart) / (1.0f - settings.FadeOutStart);
+        }
+        alphaProgress = ApplyCurve(settings.AlphaCurve, alphaProgress);
+        color.w = particle.StartColor.w + (particle.EndColor.w - particle.StartColor.w) * alphaProgress;
+        if (settings.FadeInEnd > 0.0f && progress < settings.FadeInEnd)
+        {
+            color.w *= progress / settings.FadeInEnd;
+        }
+        // 設定色の補間は従来どおり行い、描画時に RGB だけをリニアへ変換する。
+        color = ColorSpace::SrgbToLinear(color);
+        color.w = MathUtil::Clamp01(color.w);
+        const Vector2 uvScroll = settings.UvScroll * particle.Age;
+        const bool isWrapped = settings.UvScroll != Vector2::Zero;
+        const BatchState state{texture.get(), settings.IsAdditive, isWrapped, settings.SoftDistance};
+        const Matrix attachment = emitter.AttachmentTransform.value_or(Matrix::Identity);
+
+        if (settings.Facing == ParticleFacing::Mesh)
+        {
+            if (!emitter.Mesh) continue;
+
+            // モデルは自身の大きさに軸ごとの倍率をかけ、回転は発射時の向きの Y 軸まわりに加える。
+            FlushBatch();
+            ApplyDrawState(state, color, uvScroll);
+            const Matrix world = Matrix::CreateScale(axes) * Matrix::CreateRotationY(particle.Rotation) *
+                Matrix::CreateFromQuaternion(particle.Orientation) * Matrix::CreateTranslation(particle.Position) * attachment;
+            emitter.Mesh->DrawGeometry(world);
             continue;
         }
-        m_Billboard->SetTexture(texture);
+
+        // 板：アトラスのコマの UV。留め白が大きくても、コマの UV をゼロや負の幅にしない。
         float frameProgress = progress;
         if (settings.AnimationLoopSeconds > 0.0f)
         {
@@ -314,57 +532,174 @@ void ParticleManager::Draw()
         const int relativeFrame = settings.IsAtlasFrameRandom ? particle.AtlasFrame :
             FrameAtProgress(frameProgress, settings.FrameCount, settings.IsTextureSequenceEnabled, particle.FrameOffset);
         const int frame = settings.AtlasFrameStart + relativeFrame;
-        const float cellWidth = 1.0f / settings.AtlasColumns;
-        const float cellHeight = 1.0f / settings.AtlasRows;
-        m_Billboard->SetUV({(frame % settings.AtlasColumns) * cellWidth,
-            (frame / settings.AtlasColumns) * cellHeight}, {cellWidth, cellHeight});
-        m_Billboard->SetFramePaddingPixels(settings.AtlasPaddingPixels);
-        const float scale = particle.StartScale + (particle.EndScale - particle.StartScale) * progress;
-        Transform& transform = m_Billboard->GetTransform();
-        float height = scale;
+        const Vector2 cellSize(1.0f / settings.AtlasColumns, 1.0f / settings.AtlasRows);
+        const Vector2 padding(std::min(static_cast<float>(settings.AtlasPaddingPixels) / texture->GetWidth(), cellSize.x * 0.499f),
+            std::min(static_cast<float>(settings.AtlasPaddingPixels) / texture->GetHeight(), cellSize.y * 0.499f));
+        const Vector2 uvPosition = Vector2((frame % settings.AtlasColumns) * cellSize.x, (frame / settings.AtlasColumns) * cellSize.y) +
+            padding + uvScroll;
+        const Vector2 uvSize = cellSize - padding * 2.0f;
+        float width = axes.x;
+        float height = axes.y;
         if (settings.IsFrameAspectRatioUsed)
         {
-            const float frameWidth = static_cast<float>(texture->GetWidth()) * cellWidth;
-            const float frameHeight = static_cast<float>(texture->GetHeight()) * cellHeight;
-            height *= frameHeight / frameWidth;
+            height *= (static_cast<float>(texture->GetHeight()) * cellSize.y) / (static_cast<float>(texture->GetWidth()) * cellSize.x);
         }
-        transform.SetScale({scale, height, scale});
-        transform.SetRotation({0.0f, 0.0f, particle.Rotation});
-        // 設定色の補間は従来どおり行い、描画時に RGB だけをリニアへ変換する。
-        Color color = Color::Lerp(particle.StartColor, particle.EndColor, progress);
-        float alphaProgress = 0.0f;
-        if (settings.FadeOutStart < 1.0f && progress > settings.FadeOutStart)
-        {
-            alphaProgress = (progress - settings.FadeOutStart) / (1.0f - settings.FadeOutStart);
-        }
-        color.w = particle.StartColor.w + (particle.EndColor.w - particle.StartColor.w) * alphaProgress;
-        if (settings.FadeInEnd > 0.0f && progress < settings.FadeInEnd)
-        {
-            color.w *= progress / settings.FadeInEnd;
-        }
-        m_Billboard->SetColor(ColorSpace::SrgbToLinear(color));
-        Matrix particleFrame = Matrix::CreateTranslation(particle.Position);
-        if (emitter.AttachmentTransform.has_value())
-        {
-            particleFrame *= *emitter.AttachmentTransform;
-        }
+
+        // 板を置く座標系。追従先がある場合は、局所座標の位置と速度を追従先の世界へ移してから向きを決める。
+        const Matrix particleFrame = Matrix::CreateFromQuaternion(particle.Orientation) * Matrix::CreateTranslation(particle.Position) * attachment;
+        const Vector3 worldPosition = particleFrame.Translation();
+        Matrix frames[2] = {};
+        std::size_t frameCount = 1;
         if (settings.Facing == ParticleFacing::Cross)
         {
-            const Matrix crossedFrame = Matrix::CreateRotationX(DirectX::XM_PIDIV2) * particleFrame;
-            m_Billboard->DrawInFrame(particleFrame);
-            m_Billboard->DrawInFrame(crossedFrame);
+            frames[0] = particleFrame;
+            frames[1] = Matrix::CreateRotationX(DirectX::XM_PIDIV2) * particleFrame;
+            frameCount = 2;
         }
         else
         {
-            transform.SetPosition(particleFrame.Translation());
-            m_Billboard->Draw();
+            std::optional<Matrix> velocityFrame;
+            if (settings.Facing == ParticleFacing::Velocity)
+            {
+                const Vector3 worldVelocity = Vector3::TransformNormal(particle.Velocity, attachment);
+                velocityFrame = BuildVelocityFrame(worldPosition, worldVelocity, cameraPosition);
+                width += worldVelocity.Length() * settings.VelocityStretch;
+            }
+            frames[0] = velocityFrame.value_or(BuildFacingFrame(worldPosition, cameraPosition, view));
+        }
+
+        if (!(state == m_BatchState) || m_BatchVertices.size() + kVerticesPerQuad * frameCount > kMaxBatchQuads * kVerticesPerQuad)
+        {
+            FlushBatch();
+            m_BatchState = state;
+        }
+        // 共通頂点は下が +Y。ワールドの上方向へ合わせるため Y を反転し、面の中で回す（SpriteBillboard と同じ）。
+        const Matrix local = Matrix::CreateScale(width, -height, 1.0f) * Matrix::CreateRotationZ(-particle.Rotation);
+        for (std::size_t frameIndex = 0; frameIndex < frameCount; ++frameIndex)
+        {
+            const Matrix world = local * frames[frameIndex];
+            for (const int corner : kQuadOrder)
+            {
+                Vertex3D vertex{};
+                vertex.Position = Vector3::Transform(Vector3(kCorners[corner].x - 0.5f, kCorners[corner].y - 0.5f, 0.0f), world);
+                vertex.Color = color;
+                vertex.Uv = uvPosition + kCorners[corner] * uvSize;
+                m_BatchVertices.push_back(vertex);
+            }
         }
     }
+    FlushBatch();
+    if (m_IsDepthReadable)
+    {
+        ID3D11ShaderResourceView* nullResource = nullptr;
+        context->PSSetShaderResources(ShaderSlots::kParticleDepth, 1, &nullResource);
+    }
+    ID3D11RenderTargetView* targetView = target.Get();
+    context->OMSetRenderTargets(1, &targetView, depthTarget.Get());
     context->OMSetBlendState(blend.Get(), factors, mask);
     context->OMSetDepthStencilState(depth.Get(), stencil);
     context->RSSetState(raster.Get());
     ID3D11SamplerState* restoredSampler = sampler.Get();
     context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &restoredSampler);
+}
+
+bool ParticleManager::CreateDrawResources(std::string& error)
+{
+    if (m_Shader && m_VertexBuffer && m_DrawBuffer) return true;
+
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    ID3D11Device* device = renderer ? renderer->GetDevice() : nullptr;
+    if (!device || !resources)
+    {
+        error = "Renderer and ResourceManager must be ready for particles.";
+        return false;
+    }
+    std::shared_ptr<const Shader> shader = resources->LoadShader("shader/ParticleEffectVS.cso", "shader/ParticleEffectPS.cso", error);
+    if (!shader) return false;
+
+    D3D11_BUFFER_DESC vertexDesc{};
+    vertexDesc.ByteWidth = static_cast<UINT>(sizeof(Vertex3D) * kMaxBatchQuads * kVerticesPerQuad);
+    vertexDesc.Usage = D3D11_USAGE_DYNAMIC;
+    vertexDesc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    vertexDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> vertices;
+    if (FAILED(device->CreateBuffer(&vertexDesc, nullptr, vertices.GetAddressOf())))
+    {
+        error = "Failed to create particle vertex buffer.";
+        return false;
+    }
+    static_assert(sizeof(DrawConstants) % 16 == 0);
+    D3D11_BUFFER_DESC constantDesc{};
+    constantDesc.ByteWidth = sizeof(DrawConstants);
+    constantDesc.Usage = D3D11_USAGE_DYNAMIC;
+    constantDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    constantDesc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> constants;
+    if (FAILED(device->CreateBuffer(&constantDesc, nullptr, constants.GetAddressOf())))
+    {
+        error = "Failed to create particle constant buffer.";
+        return false;
+    }
+    // 全て作成できてから置き換える。
+    m_Shader = std::move(shader);
+    m_VertexBuffer = std::move(vertices);
+    m_DrawBuffer = std::move(constants);
+    m_BatchVertices.reserve(kMaxBatchQuads * kVerticesPerQuad);
+    return true;
+}
+
+// 混色・画像の貼り方・定数・Shader・画像を結ぶ。板のまとめ描きとモデルの両方で使う。
+void ParticleManager::ApplyDrawState(const BatchState& state, const Color& tint, const Vector2& uvOffset)
+{
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    ID3D11DeviceContext* context = renderer ? renderer->GetContext() : nullptr;
+    if (!context || !m_DrawBuffer || !state.BatchTexture) return;
+
+    renderer->SetBlendMode(state.IsAdditive ? Renderer::BlendMode::IsAdditive : Renderer::BlendMode::Alpha);
+    renderer->SetTextureAddressMode(state.IsWrapped ? Renderer::TextureAddressMode::Wrap : Renderer::TextureAddressMode::Clamp);
+    DrawConstants constants = m_FrameConstants;
+    constants.Tint = tint;
+    constants.UvOffset = uvOffset;
+    // 深度を読めない描画先では柔らかい縁を使わない。
+    constants.SoftDistance = m_IsDepthReadable ? state.SoftDistance : 0.0f;
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (SUCCEEDED(context->Map(m_DrawBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+    {
+        std::memcpy(mapped.pData, &constants, sizeof(constants));
+        context->Unmap(m_DrawBuffer.Get(), 0);
+    }
+    ID3D11Buffer* buffer = m_DrawBuffer.Get();
+    context->VSSetConstantBuffers(ShaderSlots::kParticleDraw, 1, &buffer);
+    context->PSSetConstantBuffers(ShaderSlots::kParticleDraw, 1, &buffer);
+    m_Shader->SetGpu();
+    state.BatchTexture->SetGpu(ShaderSlots::DiffuseTexture);
+}
+
+// 積んだ板を、今の状態で一回の描画として送る。頂点はワールド座標で積んでいる。
+void ParticleManager::FlushBatch()
+{
+    if (m_BatchVertices.empty() || !m_BatchState.BatchTexture)
+    {
+        m_BatchVertices.clear();
+        return;
+    }
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    ID3D11DeviceContext* context = renderer ? renderer->GetContext() : nullptr;
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (context && SUCCEEDED(context->Map(m_VertexBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
+    {
+        std::memcpy(mapped.pData, m_BatchVertices.data(), sizeof(Vertex3D) * m_BatchVertices.size());
+        context->Unmap(m_VertexBuffer.Get(), 0);
+        ApplyDrawState(m_BatchState, Color(1.0f, 1.0f, 1.0f, 1.0f), Vector2::Zero);
+        renderer->SetWorldMatrix(Matrix::Identity);
+        context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        ID3D11Buffer* buffer = m_VertexBuffer.Get();
+        constexpr UINT kStride = sizeof(Vertex3D), kOffset = 0;
+        context->IASetVertexBuffers(0, 1, &buffer, &kStride, &kOffset);
+        renderer->Draw(static_cast<UINT>(m_BatchVertices.size()));
+    }
+    m_BatchVertices.clear();
 }
 
 float ParticleManager::RandomFloat(float minValue, float maxValue)
@@ -431,10 +766,12 @@ void ParticleManager::SpawnParticle(EmitterId emitterId)
     Particle particle;
     const float angle = RandomFloat(0.0f, DirectX::XM_2PI);
     const float radius = RandomFloat(settings.SpawnRadiusMin, settings.SpawnRadiusMax);
-    particle.Position = emitter.Position + Vector3(std::cos(angle) * radius,
-        RandomFloat(settings.SpawnHeightMin, settings.SpawnHeightMax), std::sin(angle) * radius);
+    // 出現範囲と初速度は発射元の向きで回す。発射後は世界（追従時は追従先）に残る。
+    const Vector3 offset(std::cos(angle) * radius, RandomFloat(settings.SpawnHeightMin, settings.SpawnHeightMax), std::sin(angle) * radius);
+    particle.Position = emitter.Position + Vector3::Transform(offset, emitter.Rotation);
     particle.SpawnDelay = RandomFloat(settings.SpawnDelayMin, settings.SpawnDelayMax);
-    particle.Velocity = GenerateVelocity(settings);
+    particle.Velocity = Vector3::Transform(GenerateVelocity(settings), emitter.Rotation);
+    particle.Orientation = emitter.Rotation;
     particle.LifeTime = std::max(RandomFloat(settings.LifeTimeMin, settings.LifeTimeMax), kEpsilon);
     particle.StartScale = RandomFloat(settings.StartScaleMin, settings.StartScaleMax);
     particle.EndScale = RandomFloat(settings.EndScaleMin, settings.EndScaleMax);

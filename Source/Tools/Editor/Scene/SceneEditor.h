@@ -19,7 +19,7 @@ struct EditorSelection
 {
     // Stage から LightingProfile までは配置ファイルの内容。Rendering 以降は関卡をまたぐ共通設定。
     enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering, Lucian, GameplayCamera,
-        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop };
+        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop, Particles };
     Kind Type = Kind::Stage;
     std::string Id;
 };
@@ -36,6 +36,9 @@ public:
     // 停止中に世界を 1 フレームだけ進める要求。Game が次の更新で一度だけ受け取る。
     void RequestStep() { m_IsStepRequested = true; }
     bool ConsumeStepRequest() { return std::exchange(m_IsStepRequested, false); }
+    // 上端の列で F1 を押したときの切替要求。Game が次の更新で F1 キーと同じ処理で受け取る。
+    void RequestModeToggle() { m_IsModeToggleRequested = true; }
+    bool ConsumeModeToggleRequest() { return std::exchange(m_IsModeToggleRequested, false); }
     ScenePlacementTool& GetPlacementTool() { return m_PlacementTool; }
     LucianSettingsEditor& GetCharacterSettingsEditor() { return m_CharacterSettingsEditor; }
     const SceneDefinition& GetDefinition() const { return m_Definition; }
@@ -106,6 +109,7 @@ private:
     bool m_IsEnabled = false;
     bool m_IsSimulationEnabled = false;
     bool m_IsStepRequested = false;
+    bool m_IsModeToggleRequested = false;
     SceneDefinition m_Definition;
     EditorSelection m_Selection;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。

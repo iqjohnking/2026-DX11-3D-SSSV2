@@ -663,24 +663,24 @@ Early Exit Time 讓已知的下一段動畫提前顯示，正式動作的計時�
 
 F3 開啟（Debug 限定）的工具視窗，預設停靠為左側 **Scene Contents (F3)**、右側 **Inspector (F3)**，下方為 **Runtime Camera**、**Runtime Lighting**、**Performance**，以及需要時開啟的 **Lucian Editor (F3)**（舊名 Animation Transitions）與 **Rendering / Post Process (F3)**。Windows 選單可重開各面板或 Reset layout。
 
-Scene Contents 列出關卡的 Objects、Areas、Camera profiles、Lighting profiles，以及 Shared settings (all stages) 的共通設定頁（含 Rendering），可新增（Ground／Platform／Ramp／Cylinder／Enemy Robot）、複製與刪除物件及 Area，也提供 New stage／Open／Save／Save as。玩家只能編輯，不能複製、刪除或停用。選取只保存配置 ID，每次重新查找。
+Scene Contents 列出關卡的 Objects、Areas、Camera profiles、Lighting profiles，以及 Shared settings (all stages) 的共通設定頁（含 Rendering），可新增（Ground／Platform／Ramp／Cylinder／Enemy Robot）、複製與刪除物件及 Area，也提供 New stage／Open／Save／Save as。**Stage settings** 可用三角收合，名稱點一下開啟關卡設定頁，展開後是 New type／Add object／Place with mouse／Add area 這組新增工具。在 Scene Contents 的任一項目上雙擊，會開啟 Inspector 並切到最前面（即使它被同一組的其他分頁蓋住）。玩家只能編輯，不能複製、刪除或停用。選取只保存配置 ID，每次重新查找。
 
 Inspector 依選取項目編輯：物件的 Active、Transform、尺寸與 Tint（隨關卡儲存）；Outline 同類型共用，按物件頁 Shared settings 的 **Edit outline (all <類型>)** 跳到 Rendering 頁編輯，以頁首的 **Save** 存入 `rendering.json`；玩家與敵人的 Transform 是出生位置，修改時同步移動現有角色；玩家另有 **Player (Lucian) settings** 進入 Lucian 共通頁（Face SDF／AlphaDither 等 Lucian effects，以及開啟 Lucian Editor 的 **Open Lucian Editor (actions / animations / transitions / body)**），並顯示執行中的位置、體力、接地、Velocity 與動畫狀態；Area 的範圍、優先順位與移動模式；Camera／Lighting profile；Rendering 頁的全域陰影設定。Runtime Camera／Runtime Lighting 顯示目前作用中的相機與光源值。
 
 編輯結果先驗證，再在既有的安全更新位置反映到現有世界；Scene Contents 的 Save 只把關卡配置寫回關卡 JSON；共通設定（Lucian 外觀效果、渲染設定、Outline、動畫轉場等）不隨關卡儲存，要用各自面板的 Save 存檔。未儲存的變更會在 New stage／Open 之前確認。遊戲物件因遊玩而移動或死亡的結果不會回寫作者配置。
 
-F3 顯示期間滑鼠解除第三人稱的隱藏／限制；只有 ImGui 的 WantCaptureMouse 為 true 時才攔截滑鼠，其餘場景區的點擊交給遊戲（F1 編輯模式中為選取／放置，見下方）。ImGui 使用鍵盤時，遊戲操作、F1 及 0 切場景不接收該鍵盤輸入，F2／F3 仍可使用。關閉 F3 後恢復原本的滑鼠視角操作。未進入 F1 編輯模式時，只開 F3 不會暫停世界更新、動畫及手把操作。
+F3 顯示期間滑鼠解除第三人稱的隱藏／限制；只有 ImGui 的 WantCaptureMouse 為 true 時才攔截滑鼠（F3 關閉而只顯示 F1 上端列時也一樣），其餘場景區的點擊交給遊戲（F1 編輯模式中為選取／放置，見下方）。ImGui 使用鍵盤時，遊戲操作、F1 及 0 切場景不接收該鍵盤輸入，F2／F3 仍可使用。關閉 F3 後恢復原本的滑鼠視角操作。未進入 F1 編輯模式時，只開 F3 不會暫停世界更新、動畫及手把操作。
 
 ### F1 編輯模式
 
 GameScene 遊玩中按 F1 進入編輯模式（暫停選單、Photo Mode、讀取中與勝利演出時不能切換），再按 F1 離開；離開時還原進入前的相機視點，編輯模式也會在場景切換、清除世界或遊戲流程結束時自動關閉。編輯模式中停用角色操作，相機改為編輯相機；與 Photo Mode 一樣，使用 WASD／Q/E 或手把移動，按住右鍵拖曳、IJKL 或手把右搖桿旋轉。編輯模式中不能從暫停選單開始 Photo Mode；編輯模式中的左鍵（含 Ctrl＋左鍵）一律作為下述的選取／放置。
 
 - **暫停／模擬**：進入時預設暫停，物件、子彈、碰撞、粒子與關卡勝敗條件都不前進，相機、Area 設定與編輯的反映照常進行。Scene Contents 上方的 **Simulate world** 勾選後世界照常更新；每次進入或離開編輯模式都回到暫停。
-- **畫面上方狀態面板**：編輯模式中於畫面上方中央顯示半透明小面板，列出 EDITOR (F1)、PAUSED／SIMULATING、目前的 SELECT／PLACE／MOVE 與操作提示；F3 關閉時也顯示，離開 F1 即消失。面板不接收滑鼠、鍵盤與焦點，不擋住其下方的場景點擊、放置或右鍵旋轉。
+- **上端列**：F1 或 F3 任一開啟時，畫面最上方顯示一列。左側為 Windows 選單與 **EDITOR (F1) ON／OFF**，編輯模式中其後接 PAUSED／SIMULATING 與目前的 SELECT／PLACE／MOVE，PLACE／MOVE 時再加可點擊的 **Cancel**（與 Placement Tools 的 Select objects / cancel placement 相同，回到 SELECT）；右端為 **TOOLS (F3) ON／OFF**。ON 以綠色、OFF 以灰色顯示，兩者都可點擊切換，效果與按 F1／F3 相同（F1 不能切換的情況下 EDITOR 項目變灰）。只開 F1 時選 Windows 選單的面板，會開啟該面板並同時開啟 F3。操作提示（左鍵的作用、右鍵拖曳／IJKL／右搖桿看向）在游標移到 EDITOR 項目上時顯示。
 - **選取（SELECT）**：左鍵點擊場景，選取游標射線最先碰到的有效物件碰撞體（略過停用物件與攻擊／受擊判定），同步到 Inspector。沒碰到物件時保留原本的選取。
 - **放置（PLACE）**：F3 的 Scene Contents 選類型後按 **Place with mouse**，或選取物件後按 **Place copies of selected**。預覽以線框（角色為十字）畫在 **Placement base Y** 的水平面上，不是游標下的表面；**Snap XZ** 依 **Grid spacing** 對齊物件原點，**Show placement grid** 顯示格線。左鍵放置一個新物件並選取它，可連續放置；**Select objects / cancel placement** 回到選取。玩家不能放置。
 - **移動（MOVE）**：選取物件後按 **Move selected with mouse**，預覽跟隨游標，左鍵確定位置並回到 SELECT。**Use selected height** 把基準高度設為選取物件的高度，**Snap selected XZ** 把選取物件對齊格點。
-- 游標在 F3 的 ImGui 視窗上（WantCaptureMouse）、有彈出選單或按住右鍵時，不進行選取／放置。
+- 游標在 ImGui 視窗或上端列上（WantCaptureMouse）、有彈出選單或按住右鍵時，不進行選取／放置。
 - **儲存**：放置與移動和 Inspector 的編輯一樣，先驗證，再在既有的安全更新位置反映到世界；寫入檔案仍需按 Scene Contents 的 Save／Save as。
 
 ## F2 模型法線顯示

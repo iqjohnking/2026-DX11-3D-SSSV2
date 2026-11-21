@@ -435,6 +435,16 @@
                     "name": "Sound:Jump",
                     "phase": "Main",
                     "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Effect:DashShock",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.12,
+                    "offset": [
+                        0.0,
+                        0.8,
+                        0.0
+                    ]
                 }
             ],
             "maxSpeed": 12.0,

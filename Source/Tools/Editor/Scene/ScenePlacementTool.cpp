@@ -200,8 +200,30 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
         "Snap aligns object origins; dimensions and origins determine seams. Preview is wireframe (characters: cross).");
 }
 
+const char* ScenePlacementTool::GetOperationName() const
+{
+    switch (m_Operation)
+    {
+    case Operation::Select: return "SELECT";
+    case Operation::Place: return "PLACE";
+    case Operation::Move: break;
+    }
+    return "MOVE";
+}
+
+const char* ScenePlacementTool::GetClickHint() const
+{
+    switch (m_Operation)
+    {
+    case Operation::Select: return "LMB: select";
+    case Operation::Place: return "LMB: place";
+    case Operation::Move: break;
+    }
+    return "LMB: drop";
+}
+
 void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitionApplier& objects,
-    const Camera& camera, const InputActions& input, float width, float height, bool isUiVisible)
+    const Camera& camera, const InputActions& input, float width, float height)
 {
     if (width <= 0.0f || height <= 0.0f || !editor.HasDefinition()) return;
 
@@ -224,38 +246,9 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     if (!viewport) return;
 
-    const char* operation = "MOVE";
-    const char* confirmHint = "LMB drop";
-    if (m_Operation == Operation::Select)
-    {
-        operation = "SELECT";
-        confirmHint = "LMB select";
-    }
-    else if (m_Operation == Operation::Place)
-    {
-        operation = "PLACE";
-        confirmHint = "LMB place";
-    }
-    const bool isSimulationEnabled = editor.IsSimulationEnabled();
-    // 入力もフォーカスも受けない窓にし、場面のクリック・右ドラッグ・カーソル計算へ影響させない。
-    constexpr ImGuiWindowFlags kStatusFlags = ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize |
-        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoDocking |
-        ImGuiWindowFlags_NoInputs;
-    ImGui::SetNextWindowPos({viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, viewport->WorkPos.y + 8.0f},
-        ImGuiCond_Always, {0.5f, 0.0f});
-    ImGui::SetNextWindowBgAlpha(0.55f);
-    if (ImGui::Begin("EDITOR (F1)###SceneEditorStatus", nullptr, kStatusFlags))
-    {
-        // 以前の前面描画と同じく、F3 のドック窓より手前に表示する。
-        ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());
-        ImGui::Text("%s | %s", isSimulationEnabled ? "SIMULATING" : "PAUSED", operation);
-        ImGui::Text("%s | RMB / IJKL / right stick look | F3 tools", confirmHint);
-    }
-    ImGui::End();
-
+    // 状態と操作説明は上端の列（ImGui_ToolLayout）が出す。窓の上のクリックは場面へ通さない。
     const ImGuiIO& io = ImGui::GetIO();
-    if ((isUiVisible && io.WantCaptureMouse) || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) ||
+    if (io.WantCaptureMouse || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) ||
         input.IsDown(InputAction::CameraLookDrag)) return;
 
     const ImVec2 mouse = ImGui::GetMousePos();

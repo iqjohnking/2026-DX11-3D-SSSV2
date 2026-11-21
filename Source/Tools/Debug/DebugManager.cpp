@@ -136,16 +136,23 @@ bool DebugManager::ProcessMessage(HWND window, UINT message, WPARAM wParam, LPAR
     return m_IsInitialized && ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam) != 0;
 }
 
-void DebugManager::BeginFrame(bool isToolUiEnabled)
+ImGui_ToolLayout::BarRequests DebugManager::BeginFrame(bool isToolUiEnabled, const ImGui_ToolLayout::EditorStatus& editor)
 {
     if (!m_IsInitialized)
     {
-        return;
+        return {};
     }
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
-    ImGui_ToolLayout::Draw(m_IsVisible && isToolUiEnabled);
+    ImGui_ToolLayout::EditorStatus shownEditor = editor;
+    shownEditor.IsEnabled = editor.IsEnabled && isToolUiEnabled;
+    const ImGui_ToolLayout::BarRequests requests = ImGui_ToolLayout::Draw(m_IsVisible && isToolUiEnabled, shownEditor);
+    if (requests.IsToolsToggled)
+    {
+        ToggleVisible();
+    }
+    return requests;
 }
 
 void DebugManager::DrawContent(
@@ -201,7 +208,8 @@ bool DebugManager::IsKeyboardInputCaptured() const
 
 bool DebugManager::IsMouseInputCaptured() const
 {
-    return IsVisible() && ImGui::GetIO().WantCaptureMouse;
+    // F3 を閉じていても F1 の上端の列は出るため、表示中の窓の上なら常にマウスを渡さない。
+    return m_IsInitialized && ImGui::GetIO().WantCaptureMouse;
 }
 
 void DebugManager::SetPerformance(const FramePerformance& performance)

@@ -8,6 +8,8 @@
 #include <memory>
 #include <string>
 
+#include "Tools/ImGui_ToolLayout.h"
+
 class Camera;
 class ObjectManager;
 class SceneEditor;
@@ -35,7 +37,9 @@ public:
 
     bool Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context);
     bool ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
-    void BeginFrame(bool isToolUiEnabled);
+    // isToolUiEnabled が false の間（ポーズメニューなど）は上端の列もパネルも出さない。
+    // 上端の列で F3 が押されたらここで切り替える。F1 と取消の要求は返し、呼び出し側が反映する。
+    ImGui_ToolLayout::BarRequests BeginFrame(bool isToolUiEnabled, const ImGui_ToolLayout::EditorStatus& editor);
     void DrawContent(
         UINT width,
         UINT height,

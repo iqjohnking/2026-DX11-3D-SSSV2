@@ -18,7 +18,7 @@ bool ParticleEmitter::Initialize(const ParticleEffectData& data, std::string& er
     nextLayers.reserve(data.Layers.size());
     for (const ParticleEffectLayerData& layer : data.Layers)
     {
-        const ParticleManager::EmitterId id = m_Manager->CreateEmitter(layer.TexturePaths, layer.Settings, error);
+        const ParticleManager::EmitterId id = m_Manager->CreateEmitter(layer, error);
         if (id == ParticleManager::kInvalidEmitter)
         {
             for (const Layer& created : nextLayers)
@@ -27,8 +27,9 @@ bool ParticleEmitter::Initialize(const ParticleEffectData& data, std::string& er
             }
             return false;
         }
-        nextLayers.push_back({id, layer.BurstCount});
+        nextLayers.push_back({id});
         m_Manager->SetEmitterPosition(id, m_Position);
+        m_Manager->SetEmitterRotation(id, m_Rotation);
         m_Manager->SetEmissionEnabled(id, m_IsEmissionEnabled);
     }
     // 全レイヤーの作成が成功してから、以前の発射元を置き換える。
@@ -59,7 +60,7 @@ void ParticleEmitter::Emit()
     for (const ParticleEmitter::Layer& layer : m_Layers)
     {
         m_Manager->SetEmitterPosition(layer.Id, m_Position);
-        m_Manager->Emit(layer.Id, layer.BurstCount);
+        m_Manager->EmitBurst(layer.Id);
     }
 }
 
@@ -108,6 +109,17 @@ void ParticleEmitter::SetPosition(const DirectX::SimpleMath::Vector3& position)
     for (const ParticleEmitter::Layer& layer : m_Layers)
     {
         m_Manager->SetEmitterPosition(layer.Id, position);
+    }
+}
+
+void ParticleEmitter::SetRotation(const DirectX::SimpleMath::Quaternion& rotation)
+{
+    m_Rotation = rotation;
+    if (!m_Manager) return;
+
+    for (const ParticleEmitter::Layer& layer : m_Layers)
+    {
+        m_Manager->SetEmitterRotation(layer.Id, rotation);
     }
 }
 

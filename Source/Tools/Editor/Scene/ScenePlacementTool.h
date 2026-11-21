@@ -16,7 +16,12 @@ public:
     void BeginPlacement(SceneObjectType type, int buildingIndex = 1);
     void DrawControls(SceneEditor& editor);
     void UpdateAndDraw(SceneEditor& editor, const SceneDefinitionApplier& objects,
-        const Camera& camera, const InputActions& input, float width, float height, bool isUiVisible);
+        const Camera& camera, const InputActions& input, float width, float height);
+    // 上端の列に出す現在の操作名と、左クリックで起きることの説明。
+    const char* GetOperationName() const;
+    const char* GetClickHint() const;
+    // 放置・移動の途中か。Reset で選択へ戻せる。
+    bool IsPlacingOrMoving() const { return m_Operation != Operation::Select; }
 
 private:
     enum class Operation { Select, Place, Move };

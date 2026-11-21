@@ -15,6 +15,19 @@ enum class ParticleFacing
 {
     Billboard,
     Cross,
+    // 移動方向へ伸ばした板。面はカメラへ向ける。速度がほぼ 0 の粒子は Billboard と同じ。
+    Velocity,
+    // 低モデルを発射時の向きで描く。モデルは層の mesh で指定する。
+    Mesh,
+};
+
+// 寿命の進度 0～1 を変化の進度へ変える曲線。
+enum class ParticleCurve
+{
+    Linear,
+    EaseIn,
+    EaseOut,
+    SmoothStep,
 };
 
 // 素材や再生中の状態を含まない、粒子生成と表示の数値設定。
@@ -43,6 +56,21 @@ struct ParticleEmitterSettings
     float FadeInEnd = 0.0f;
     float FadeOutStart = 0.0f;
     float Gravity = 0.0f;
+    // 速度の減衰（1/秒）。毎秒 exp(-Drag) 倍になる。0 は減衰しない。
+    float Drag = 0.0f;
+    ParticleCurve ScaleCurve = ParticleCurve::Linear;
+    ParticleCurve AlphaCurve = ParticleCurve::Linear;
+    // 大きさに掛ける軸ごとの倍率。板は x が横・y が縦、Mesh は xyz。
+    DirectX::SimpleMath::Vector3 StartScaleAxes = DirectX::SimpleMath::Vector3::One;
+    DirectX::SimpleMath::Vector3 EndScaleAxes = DirectX::SimpleMath::Vector3::One;
+    // Velocity の板で、速さ 1（単位/秒）あたりに足す長さ。
+    float VelocityStretch = 0.0f;
+    // 画像の流れる速さ（UV/秒）。0 以外は画像を繰り返して貼る。
+    DirectX::SimpleMath::Vector2 UvScroll = DirectX::SimpleMath::Vector2::Zero;
+    // 不透明な物との距離がこの値（ワールド単位）より近いほど薄くする。0 は使わない。
+    float SoftDistance = 0.0f;
+    // 発射後この秒数の間、発射元の移動に合わせて粒子も動かす。0 は発射位置に残す。追従先を持つ発射元では使わない。
+    float FollowSeconds = 0.0f;
     float RotationMin = 0.0f;
     float RotationMax = 0.0f;
     float RotationSpeedMin = 0.0f;

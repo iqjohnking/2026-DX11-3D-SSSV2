@@ -293,7 +293,7 @@ private:
 #if defined(_DEBUG)
     FootIK::Settings m_EditorFootIKSettings{};
 #endif
-    // 循環中の効果。所有するAction・Phaseが終わったら止める。発射元は上の集合が所有する。
+    // 使用中の効果（循環・一回きりとも）。毎フレーム位置を合わせ、所有するAction・Phaseが終わったら止めて外す。発射元は上の集合が所有する。
     struct ActiveEventEffect
     {
         ParticleEmitter* Emitter = nullptr;
