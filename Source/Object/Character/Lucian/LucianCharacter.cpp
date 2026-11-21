@@ -81,6 +81,16 @@ namespace
         return nearestT;
     }
 
+    // 名前の粒子効果から発射元を作る。失敗時は nullptr と error を返す。
+    std::unique_ptr<ParticleEmitter> CreateEffectEmitter(const std::string& effectName, std::string& error)
+    {
+        ParticleEffectData effect;
+        std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+        if (!ParticleEffectPresets::Load(effectName, effect, error) || !emitter->Initialize(effect, error)) return nullptr;
+
+        return emitter;
+    }
+
     // エフェクトを所有するAction・Phaseが、現在の番号から外れたか。Phase番号 0 はAction全体が所有する。
     bool IsEventEffectExpired(std::uint64_t ownerActionSerial, std::uint64_t ownerPhaseSerial, std::uint64_t currentActionSerial, std::uint64_t currentPhaseSerial)
     {
@@ -129,10 +139,15 @@ bool LucianCharacter::Initialize(std::string& error)
     m_JustEvadeAttackSettings = data.JustEvadeAttack;
     m_SwordSlashes.SetSettings(data.SwordSlashes);
     m_DeathSettings = data.Death;
-    ParticleEffectData deathEffect;
-    m_DeathEmitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-    if (!ParticleEffectPresets::Load(m_DeathSettings.Effect, deathEffect, error) ||
-        !m_DeathEmitter->Initialize(deathEffect, error)) return false;
+    m_DeathEmitter = CreateEffectEmitter(m_DeathSettings.Effect, error);
+    if (!m_DeathEmitter) return false;
+
+    m_SwordHitEmitter.reset();
+    if (!data.Sword.HitEffect.empty())
+    {
+        m_SwordHitEmitter = CreateEffectEmitter(data.Sword.HitEffect, error);
+        if (!m_SwordHitEmitter) return false;
+    }
     ResetMaxHealth(data.MaxHealth);
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
@@ -1084,10 +1099,45 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     }
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
     character->TakeHit(hit);
+    if (ownColliderId == m_SwordColliderId)
+    {
+        EmitSwordHitEffect(ownCollider, otherCollider);
+    }
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
         sounds->PlayOneShot("robot_get_hit_01");
     }
+}
+
+void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider)
+{
+    if (!m_SwordHitEmitter) return;
+
+    // 命中位置は、剣身と相手の判定の軸が最も近づく二点の中間。軸を持たない形は相手の中心を使う。
+    Vector3 position = hurtCollider.GetCenter();
+    if (swordCollider.type == ColliderType::Capsule && hurtCollider.type == ColliderType::Capsule)
+    {
+        const Segment blade{swordCollider.capsule.StartPoint, swordCollider.capsule.EndPoint};
+        const Segment axis{hurtCollider.capsule.StartPoint, hurtCollider.capsule.EndPoint};
+        float bladeT = 0.0f;
+        float axisT = 0.0f;
+        Vector3 bladePoint;
+        Vector3 axisPoint;
+        ClosestPtSegmentSegment(blade, axis, bladeT, axisT, bladePoint, axisPoint);
+        position = (bladePoint + axisPoint) * 0.5f;
+    }
+    // 効果の局所 +X（速度と板の長手）を斬撃の向きへ回す。
+    const Vector3 direction = m_Sword.GetSwingDirection();
+    const Vector3 up = (std::abs(direction.y) > 0.99f) ? Vector3::UnitZ : Vector3::Up;
+    Vector3 backward = direction.Cross(up);
+    backward.Normalize();
+    const Vector3 swingUp = backward.Cross(direction);
+    DirectX::SimpleMath::Matrix basis = DirectX::SimpleMath::Matrix::Identity;
+    basis.Right(direction);
+    basis.Up(swingUp);
+    basis.Backward(backward);
+    m_SwordHitEmitter->SetRotation(DirectX::SimpleMath::Quaternion::CreateFromRotationMatrix(basis));
+    m_SwordHitEmitter->EmitAt(position);
 }
 
 // 壁の向こうへ判定が届いても、遮蔽物越しには命中させない。自身の位置を相手の中心の高さへ合わせて調べる。
@@ -1421,6 +1471,8 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
                 !ParticleEffectPresets::Preload(std::string(GetLucianActionEventResourceName(event.Name)), cancelled, error)) return false;
         }
     }
+    if (!data.Sword.HitEffect.empty() && !ParticleEffectPresets::Preload(data.Sword.HitEffect, cancelled, error)) return false;
+
     return ParticleEffectPresets::Preload(data.Death.Effect, cancelled, error) &&
         LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
         LucianDrone::PreloadResources(cancelled, error);

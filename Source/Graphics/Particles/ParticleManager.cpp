@@ -248,7 +248,7 @@ void ParticleManager::SetEmitterPosition(EmitterId emitter, const Vector3& posit
 
     Emitter& source = m_Emitters.at(emitter);
     // 発射直後の粒子だけ、発射元の移動分を足して一緒に運ぶ。局所座標で動く追従先付きの発射元は対象外。
-    if (source.Settings.FollowSeconds > 0.0f && !source.AttachmentTransform)
+    if (source.Settings.FollowSeconds > 0.0f && !source.AttachmentTransform && position != source.Position)
     {
         const Vector3 delta = position - source.Position;
         for (Particle& particle : m_Particles)
@@ -546,26 +546,39 @@ void ParticleManager::Draw()
         }
 
         // 板を置く座標系。追従先がある場合は、局所座標の位置と速度を追従先の世界へ移してから向きを決める。
-        const Matrix particleFrame = Matrix::CreateFromQuaternion(particle.Orientation) * Matrix::CreateTranslation(particle.Position) * attachment;
-        const Vector3 worldPosition = particleFrame.Translation();
+        const Vector3 worldPosition = Vector3::Transform(particle.Position, attachment);
         Matrix frames[2] = {};
         std::size_t frameCount = 1;
         if (settings.Facing == ParticleFacing::Cross)
         {
+            const Matrix particleFrame = Matrix::CreateFromQuaternion(particle.Orientation) * Matrix::CreateTranslation(particle.Position) * attachment;
             frames[0] = particleFrame;
             frames[1] = Matrix::CreateRotationX(DirectX::XM_PIDIV2) * particleFrame;
             frameCount = 2;
         }
         else
         {
-            std::optional<Matrix> velocityFrame;
+            std::optional<Matrix> alignedFrame;
             if (settings.Facing == ParticleFacing::Velocity)
             {
                 const Vector3 worldVelocity = Vector3::TransformNormal(particle.Velocity, attachment);
-                velocityFrame = BuildVelocityFrame(worldPosition, worldVelocity, cameraPosition);
+                alignedFrame = BuildVelocityFrame(worldPosition, worldVelocity, cameraPosition);
                 width += worldVelocity.Length() * settings.VelocityStretch;
             }
-            frames[0] = velocityFrame.value_or(BuildFacingFrame(worldPosition, cameraPosition, view));
+            else if (settings.Facing == ParticleFacing::Axis)
+            {
+                // 長手は発射時の向きの局部 +X。速度が 0 でも向きが残る。
+                const Vector3 worldAxis = Vector3::TransformNormal(Vector3::Transform(Vector3::UnitX, particle.Orientation), attachment);
+                alignedFrame = BuildVelocityFrame(worldPosition, worldAxis, cameraPosition);
+            }
+            if (alignedFrame)
+            {
+                frames[0] = *alignedFrame;
+            }
+            else
+            {
+                frames[0] = BuildFacingFrame(worldPosition, cameraPosition, view);
+            }
         }
 
         if (!(state == m_BatchState) || m_BatchVertices.size() + kVerticesPerQuad * frameCount > kMaxBatchQuads * kVerticesPerQuad)
@@ -578,13 +591,16 @@ void ParticleManager::Draw()
         for (std::size_t frameIndex = 0; frameIndex < frameCount; ++frameIndex)
         {
             const Matrix world = local * frames[frameIndex];
+            Vertex3D vertices[4]{};
+            for (std::size_t corner = 0; corner < std::size(kCorners); ++corner)
+            {
+                vertices[corner].Position = Vector3::Transform(Vector3(kCorners[corner].x - 0.5f, kCorners[corner].y - 0.5f, 0.0f), world);
+                vertices[corner].Color = color;
+                vertices[corner].Uv = uvPosition + kCorners[corner] * uvSize;
+            }
             for (const int corner : kQuadOrder)
             {
-                Vertex3D vertex{};
-                vertex.Position = Vector3::Transform(Vector3(kCorners[corner].x - 0.5f, kCorners[corner].y - 0.5f, 0.0f), world);
-                vertex.Color = color;
-                vertex.Uv = uvPosition + kCorners[corner] * uvSize;
-                m_BatchVertices.push_back(vertex);
+                m_BatchVertices.push_back(vertices[corner]);
             }
         }
     }

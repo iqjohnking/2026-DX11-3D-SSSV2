@@ -194,6 +194,8 @@ private:
     void UpdateJustEvadeAreaCollider();
     // 自身から相手の判定中心までの間に地形があるか。遮蔽物越しには命中させない。
     bool IsBlockedByStage(const DirectX::SimpleMath::Vector3& targetCenter) const;
+    // 剣が当たった位置に、斬撃の向きへそろえた命中効果を出す。
+    void EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider);
     void UpdateEventEffects();
     void StopEventEffects();
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
@@ -229,6 +231,8 @@ private:
     LucianActionSettingsSet m_ActionSettings;
     LucianDeathSettings m_DeathSettings{};
     std::unique_ptr<ParticleEmitter> m_DeathEmitter;
+    // 剣の命中効果。設定の hitEffect が空なら作らない。
+    std::unique_ptr<ParticleEmitter> m_SwordHitEmitter;
     DirectX::SimpleMath::Vector3 m_DeathStartPosition{};
     float m_DeathElapsedSeconds = 0.0f;
     float m_NextDeathEmissionSeconds = 0.0f;

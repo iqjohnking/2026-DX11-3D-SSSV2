@@ -26,6 +26,8 @@ struct LucianSwordSettings
     DirectX::SimpleMath::Vector3 BackRotationDegrees{};
     // 背中への追従の速さ（1/秒）。値が大きいほど速く近づく。
     float BackFollowSpeed = 0.0f;
+    // 命中点に出す粒子効果の名前（assets/settings/particles.json）。空なら出さない。
+    std::string HitEffect;
 };
 
 // Lucian が所有する近接武器。本体から受け取った骨の姿勢へ取り付ける。
@@ -49,6 +51,8 @@ public:
     void DisableAttackHitbox() { m_IsAttackHitboxEnabled = m_IsAttackWindowPassedThisFrame = false; }
     // 有効な攻撃フレームだけ true を返す。false の時は出力を変更しない。
     bool TryGetAttackCollider(BoundingCapsule& outCapsule) const;
+    // 斬撃の向き（正規化済み）。切っ先の移動方向で、止まっている間と抜刀直後は剣身の向き（刀根から切っ先）。
+    DirectX::SimpleMath::Vector3 GetSwingDirection() const;
     // 剣は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、独自の設定は持たない。
     void Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const DirectX::SimpleMath::Matrix& visualOffset);
     void DrawShadow(const DirectX::SimpleMath::Matrix& visualOffset);
@@ -65,8 +69,12 @@ public:
     int GetBackNodeIndex() const { return m_BackNodeIndex; }
 
 private:
+    // m_World が決まった後の処理。剣身の両端を求め、切っ先の速度と軌跡を更新する。
+    void OnPoseUpdated(bool isInCombatMode, float deltaTime);
     // 判定の窓が開いている間、その姿勢の刀根と切っ先を軌跡へ渡す。
     void UpdateTrail(float deltaTime);
+    // 切っ先の移動速度を更新する。deltaTime が 0 の呼び出しは姿勢だけ記録し、速度は変えない。
+    void UpdateTipVelocity(bool isInCombatMode, float deltaTime);
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
     ModelAppearance m_Appearance;
@@ -83,6 +91,14 @@ private:
     DirectX::SimpleMath::Vector3 m_BladeLocalStart{};
     DirectX::SimpleMath::Vector3 m_BladeLocalEnd{};
     float m_AttackHitboxRadius = 0.0f;
+    // 剣身の両端のワールド座標。m_World が変わるたびに OnPoseUpdated で求める。
+    DirectX::SimpleMath::Vector3 m_BladeWorldStart{};
+    DirectX::SimpleMath::Vector3 m_BladeWorldEnd{};
+    // 切っ先の、本体の位置からの相対座標と速度（単位/秒）。握りと背中の切り替え直後は、姿勢の飛びを速度にしないよう測り直す。
+    DirectX::SimpleMath::Vector3 m_PreviousTip{};
+    DirectX::SimpleMath::Vector3 m_TipVelocity{};
+    bool m_HasPreviousTip = false;
+    bool m_WasInCombatMode = false;
     HitStrength m_AttackStrength = HitStrength::None;
     std::weak_ptr<LucianSwordTrail> m_Trail;
     DirectX::SimpleMath::Matrix m_CharacterWorld = DirectX::SimpleMath::Matrix::Identity;

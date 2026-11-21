@@ -59,7 +59,6 @@ void ParticleEmitter::Emit()
 
     for (const ParticleEmitter::Layer& layer : m_Layers)
     {
-        m_Manager->SetEmitterPosition(layer.Id, m_Position);
         m_Manager->EmitBurst(layer.Id);
     }
 }

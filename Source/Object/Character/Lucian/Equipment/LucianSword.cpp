@@ -25,6 +25,8 @@ namespace
     constexpr const char* kModelPath = "assets/model/katana_prototype2-1.0.0/katana_prototype2.fbx";
     // FBX の単位をワールド単位へ換算する。
     constexpr float kModelScale = 0.01f;
+    // 切っ先の速さ（単位/秒）の二乗がこれ以下なら、動いていないものとして向きを定めない。
+    constexpr float kMinSwingSpeedSquared = 1.0e-4f;
 
     Matrix MakeOffset(const Vector3& position, const Vector3& rotationDegrees)
     {
@@ -86,6 +88,9 @@ bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings
     m_GripNodeIndex = gripNode;
     m_BackNodeIndex = backNode;
     m_IsBackFollowInitialized = false;
+    m_HasPreviousTip = false;
+    m_WasInCombatMode = false;
+    m_TipVelocity = Vector3::Zero;
     DisableAttackHitbox();
     return true;
 }
@@ -107,7 +112,7 @@ void LucianSword::Update(
         m_BackSmoothedModel = gripModel;
         m_IsBackFollowInitialized = true;
         m_World = gripModel * characterWorld;
-        UpdateTrail(deltaTime);
+        OnPoseUpdated(isInCombatMode, deltaTime);
         return;
     }
     const Matrix targetBackModel = MakeOffset(m_Settings.BackPosition, m_Settings.BackRotationDegrees) * backNodeModel;
@@ -129,7 +134,58 @@ void LucianSword::Update(
             Matrix::CreateTranslation(Vector3::Lerp(currentPose.Position, targetPose.Position, blend));
     }
     m_World = m_BackSmoothedModel * characterWorld;
+    OnPoseUpdated(isInCombatMode, deltaTime);
+}
+
+void LucianSword::OnPoseUpdated(bool isInCombatMode, float deltaTime)
+{
+    // 剣身の両端はこの姿勢で一度だけ求め、判定・軌跡・斬撃の向きが同じ値を使う。
+    m_BladeWorldStart = Vector3::Transform(m_BladeLocalStart, m_World);
+    m_BladeWorldEnd = Vector3::Transform(m_BladeLocalEnd, m_World);
+    UpdateTipVelocity(isInCombatMode, deltaTime);
     UpdateTrail(deltaTime);
+}
+
+void LucianSword::UpdateTipVelocity(bool isInCombatMode, float deltaTime)
+{
+    if (isInCombatMode != m_WasInCombatMode)
+    {
+        m_WasInCombatMode = isInCombatMode;
+        m_HasPreviousTip = false;
+        m_TipVelocity = Vector3::Zero;
+    }
+    // 本体の移動（突進・落下）は含めず、本体の位置からの相対で見る。本体の回転による振りは含める。
+    const Vector3 tip = m_BladeWorldEnd - m_CharacterWorld.Translation();
+    if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
+    {
+        // 配置や押し戻しなど時間が進まない更新の姿勢変化は、動きとして数えない。
+        m_PreviousTip = tip;
+        m_HasPreviousTip = true;
+        return;
+    }
+    if (m_HasPreviousTip)
+    {
+        m_TipVelocity = (tip - m_PreviousTip) / deltaTime;
+    }
+    m_PreviousTip = tip;
+    m_HasPreviousTip = true;
+}
+
+Vector3 LucianSword::GetSwingDirection() const
+{
+    if (m_HasPreviousTip && m_TipVelocity.LengthSquared() > kMinSwingSpeedSquared)
+    {
+        Vector3 direction = m_TipVelocity;
+        direction.Normalize();
+        return direction;
+    }
+    Vector3 blade = m_BladeWorldEnd - m_BladeWorldStart;
+    if (blade.LengthSquared() <= kMinSwingSpeedSquared)
+    {
+        return Vector3::Forward;
+    }
+    blade.Normalize();
+    return blade;
 }
 
 void LucianSword::UpdateTrail(float deltaTime)
@@ -145,9 +201,8 @@ void LucianSword::UpdateTrail(float deltaTime)
         trail->EndSegment();
         return;
     }
-    const Vector3 tip = Vector3::Transform(m_BladeLocalEnd, m_World);
-    const Vector3 rootLocal = Vector3::Lerp(m_BladeLocalStart, m_BladeLocalEnd, trail->GetBladeStartRatio(m_AttackStrength));
-    trail->AddSample(m_AttackStrength, Vector3::Transform(rootLocal, m_World), tip);
+    const Vector3 root = Vector3::Lerp(m_BladeWorldStart, m_BladeWorldEnd, trail->GetBladeStartRatio(m_AttackStrength));
+    trail->AddSample(m_AttackStrength, root, m_BladeWorldEnd);
 }
 
 void LucianSword::Attack()
@@ -171,8 +226,8 @@ bool LucianSword::TryGetAttackCollider(BoundingCapsule& outCapsule) const
 
     if (!m_IsBackFollowInitialized) return false;
 
-    outCapsule.StartPoint = Vector3::Transform(m_BladeLocalStart, m_World);
-    outCapsule.EndPoint = Vector3::Transform(m_BladeLocalEnd, m_World);
+    outCapsule.StartPoint = m_BladeWorldStart;
+    outCapsule.EndPoint = m_BladeWorldEnd;
     const float scale = std::max({m_CharacterWorld.Right().Length(), m_CharacterWorld.Up().Length(),
         m_CharacterWorld.Backward().Length()});
     outCapsule.Radius = m_AttackHitboxRadius * scale;

@@ -593,12 +593,24 @@ namespace
         const std::string swordContext = context + ".sword";
         const Json& sword = JsonData::Object(document, "sword", context);
         JsonData::CheckKeys(sword, {"gripPosition", "gripRotationDegrees", "backPosition", "backRotationDegrees",
-            "backFollowSpeed"}, true, swordContext);
+            "backFollowSpeed", "hitEffect"}, true, swordContext);
         JsonData::Read(sword, "gripPosition", data.Sword.GripPosition, swordContext);
         JsonData::Read(sword, "gripRotationDegrees", data.Sword.GripRotationDegrees, swordContext);
         JsonData::Read(sword, "backPosition", data.Sword.BackPosition, swordContext);
         JsonData::Read(sword, "backRotationDegrees", data.Sword.BackRotationDegrees, swordContext);
         JsonData::Read(sword, "backFollowSpeed", data.Sword.BackFollowSpeed, swordContext);
+        JsonData::Read(sword, "hitEffect", data.Sword.HitEffect, swordContext);
+        // 空は「出さない」。名前があるときは、存在して一回だけ発射する効果であることを確認する。
+        if (!data.Sword.HitEffect.empty())
+        {
+            ParticleEffectData hitEffect;
+            std::string hitEffectError;
+            if (!ParticleEffectPresets::Load(data.Sword.HitEffect, hitEffect, hitEffectError))
+            {
+                JsonData::Fail(swordContext + ".hitEffect", hitEffectError);
+            }
+            if (hitEffect.IsLooping) JsonData::Fail(swordContext + ".hitEffect", "must be a burst effect.");
+        }
 
         const std::string droneContext = context + ".drone";
         const Json& drone = JsonData::Object(document, "drone", context);
