@@ -166,7 +166,10 @@ void LucianActionController::ApplyMovement(
             const Vector3 velocity = UpdateDashVelocity(deltaTime, movementInput);
             const AreaMovementMode areaMode = movement.GetAreaMovementSettings().Mode;
             const bool isAxisConstrained = areaMode == AreaMovementMode::SideAxis || areaMode == AreaMovementMode::Rail;
-            movement.Update(m_Character.GetTransform(), stageCollision, velocity, false, deltaTime, std::nullopt, true, isAxisConstrained);
+            // 回避の間は高度を保つ（上下速度 0）。終わった後は通常の重力が速さ 0 から始まり、跳躍の頂点のように落ち始める。
+            constexpr float kHoldAltitude = 0.0f;
+            movement.Update(m_Character.GetTransform(), stageCollision, velocity, false, deltaTime, std::nullopt, true, isAxisConstrained,
+                kHoldAltitude);
         }
         else if (m_ActionState == ActionState::AirHeavyAttack)
         {

@@ -367,9 +367,11 @@ namespace
             ImGui::EndCombo();
         }
         ImGui::SetItemTooltip("The effect to edit and preview. Effects are the names listed under \"effects\" in %s.", ParticleEffectPresets::kPath);
-        ImGui::DragFloat3("Offset from player", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
+        // 試し再生だけの位置。ゲーム中の発生位置は各 Effect イベントの Local offset（Lucian Editor → Actions → Events）が決める。
+        ImGui::DragFloat3("Preview offset (Play only)", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
         ImGui::SetItemTooltip("Where Play starts the effect, in the player's local space (forward is -Z, up is +Y). "
-            "The effect faces the player's direction.\nLucian's dash shock event uses 0, 0.8, 0.");
+            "The effect faces the player's direction.\nThis only moves the preview. In game, the position comes from each "
+            "Effect event's Local offset: Player (Lucian) > Lucian Editor > Actions > (action) > Events.");
         ImGui::BeginDisabled(!player || s_EffectName.empty());
         if (ImGui::Button("Play on player") && player)
         {

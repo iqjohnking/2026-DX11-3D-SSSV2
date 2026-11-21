@@ -91,7 +91,11 @@
         "emissionSeconds": 1.5,
         "emissionInterval": 0.1875,
         "effect": "LucianDeath",
-        "effectOffset": [0.0, 1.2, 0.0]
+        "effectOffset": [
+            0.0,
+            1.2,
+            0.0
+        ]
     },
     "maxHealth": 100,
     "movement": {
@@ -400,16 +404,6 @@
                     "atPhaseSeconds": 0.0
                 }
             ],
-            "phases": [
-                {
-                    "name": "Main",
-                    "animation": "RunTurn180",
-                    "end": "Animation",
-                    "playback": {
-                        "playbackSpeed": 1.5
-                    }
-                }
-            ],
             "transitions": [
                 {
                     "input": "dashPressed",
@@ -429,9 +423,25 @@
                     "hasDirection": false,
                     "bufferSeconds": 0.15
                 }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "RunTurn180",
+                    "end": "Animation",
+                    "playback": {
+                        "playbackSpeed": 1.5
+                    }
+                }
             ]
         },
         "DashForward": {
+            "maxSpeed": 12.0,
+            "turnDegreesPerSecond": 1080.0,
+            "accelerationSeconds": 0.08,
+            "decelerationSeconds": 0.18,
+            "plantSeconds": 0.12,
+            "minDurationSeconds": 0.45,
             "events": [
                 {
                     "name": "Sound:Jump",
@@ -445,17 +455,34 @@
                     "offset": [
                         0.0,
                         0.8,
-                        0.0
+                        -0.5
                     ]
                 }
             ],
-            "maxSpeed": 12.0,
-            "accelerationSeconds": 0.08,
-            "decelerationSeconds": 0.18,
-            "plantSeconds": 0.12,
-            "minDurationSeconds": 0.45,
-            "turnDegreesPerSecond": 1080.0,
-            "directionDot": -0.5,
+            "transitions": [
+                {
+                    "input": "justEvadeSucceeded",
+                    "target": "JustEvade"
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashForward",
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": true,
+                    "bufferSeconds": 0.15
+                },
+                {
+                    "input": "dashPressed",
+                    "target": "DashBackward",
+                    "startActionRatio": 1.0,
+                    "endActionRatio": 1.0,
+                    "grounded": true,
+                    "hasDirection": false,
+                    "bufferSeconds": 0.15
+                }
+            ],
             "phases": [
                 {
                     "name": "Main",
@@ -463,33 +490,14 @@
                     "end": "Time",
                     "durationSeconds": 0.7
                 }
-            ],
-            "transitions": [
-                {
-                    "input": "justEvadeSucceeded",
-                    "target": "JustEvade"
-                },
-                {
-                    "input": "dashPressed",
-                    "target": "DashForward",
-                    "startActionRatio": 1.0,
-                    "endActionRatio": 1.0,
-                    "grounded": true,
-                    "hasDirection": true,
-                    "bufferSeconds": 0.15
-                },
-                {
-                    "input": "dashPressed",
-                    "target": "DashBackward",
-                    "startActionRatio": 1.0,
-                    "endActionRatio": 1.0,
-                    "grounded": true,
-                    "hasDirection": false,
-                    "bufferSeconds": 0.15
-                }
             ]
         },
         "DashBackward": {
+            "maxSpeed": 12.0,
+            "turnDegreesPerSecond": 1080.0,
+            "accelerationSeconds": 0.08,
+            "decelerationSeconds": 0.18,
+            "minDurationSeconds": 0.35,
             "events": [
                 {
                     "name": "Sound:Jump",
@@ -497,19 +505,6 @@
                     "atPhaseSeconds": 0.0
                 }
             ],
-            "maxSpeed": 12.0,
-            "accelerationSeconds": 0.08,
-            "decelerationSeconds": 0.18,
-            "minDurationSeconds": 0.35,
-            "turnDegreesPerSecond": 1080.0,
-            "phases": [
-                {
-                    "name": "Main",
-                    "animation": "DashBackward",
-                    "end": "Time",
-                    "durationSeconds": 0.7
-                }
-            ],
             "transitions": [
                 {
                     "input": "justEvadeSucceeded",
@@ -532,6 +527,14 @@
                     "grounded": true,
                     "hasDirection": false,
                     "bufferSeconds": 0.15
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "DashBackward",
+                    "end": "Time",
+                    "durationSeconds": 0.7
                 }
             ]
         },
@@ -543,18 +546,11 @@
                     "atPhaseSeconds": 0.0
                 }
             ],
-            "phases": [
-                {
-                    "name": "Main",
-                    "animation": "JustEvade",
-                    "end": "SlowMotion",
-                    "spinTurns": -1.0
-                }
-            ],
             "transitions": [
                 {
                     "input": "attackPressed",
                     "target": "JustEvadeAttack",
+                    "startActionRatio": 0.0,
                     "endActionRatio": 1.0,
                     "isEndExclusive": true
                 },
@@ -562,7 +558,16 @@
                     "input": "move",
                     "target": "Run",
                     "startActionRatio": 1.0,
+                    "endActionRatio": 1.0,
                     "grounded": true
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "JustEvade",
+                    "end": "SlowMotion",
+                    "spinTurns": -1.0
                 }
             ]
         },
@@ -633,14 +638,16 @@
                     "name": "Main",
                     "animation": "JustEvadeAttack",
                     "end": "Time",
-                    "durationSeconds": 1.8,
-                    "playback": {
-                        "playbackSpeed": 1.0
-                    }
+                    "durationSeconds": 1.8
                 }
             ]
         },
         "AirDashForward": {
+            "maxSpeed": 12.0,
+            "turnDegreesPerSecond": 1080.0,
+            "accelerationSeconds": 0.08,
+            "decelerationSeconds": 0.18,
+            "minDurationSeconds": 0.45,
             "events": [
                 {
                     "name": "Sound:Jump",
@@ -658,13 +665,6 @@
                     ]
                 }
             ],
-            "maxSpeed": 12.0,
-            "accelerationSeconds": 0.08,
-            "decelerationSeconds": 0.18,
-            "plantSeconds": 0.12,
-            "minDurationSeconds": 0.45,
-            "turnDegreesPerSecond": 1080.0,
-            "directionDot": -0.5,
             "phases": [
                 {
                     "name": "Main",
@@ -672,10 +672,14 @@
                     "end": "Time",
                     "durationSeconds": 0.7
                 }
-            ],
-            "transitions": []
+            ]
         },
         "AirDashBackward": {
+            "maxSpeed": 12.0,
+            "turnDegreesPerSecond": 1080.0,
+            "accelerationSeconds": 0.08,
+            "decelerationSeconds": 0.18,
+            "minDurationSeconds": 0.35,
             "events": [
                 {
                     "name": "Sound:Jump",
@@ -693,11 +697,6 @@
                     ]
                 }
             ],
-            "maxSpeed": 12.0,
-            "accelerationSeconds": 0.08,
-            "decelerationSeconds": 0.18,
-            "minDurationSeconds": 0.35,
-            "turnDegreesPerSecond": 1080.0,
             "phases": [
                 {
                     "name": "Main",
@@ -705,8 +704,7 @@
                     "end": "Time",
                     "durationSeconds": 0.7
                 }
-            ],
-            "transitions": []
+            ]
         },
         "AttackA": {
             "attack": {
@@ -729,24 +727,6 @@
                     "phase": "Main",
                     "atClipRatio": 0.0,
                     "repeat": "once"
-                }
-            ],
-            "phases": [
-                {
-                    "name": "Main",
-                    "animation": "AttackA",
-                    "end": "Animation",
-                    "allowLedgeFall": false,
-                    "forwardDistance": 1.2,
-                    "moveStartClipRatio": 0.1,
-                    "moveEndClipRatio": 0.3
-                },
-                {
-                    "name": "Recovery",
-                    "animation": "AttackARecovery",
-                    "end": "Animation",
-                    "durationSeconds": 0.5,
-                    "moveCancelTailSeconds": 0.1
                 }
             ],
             "transitions": [
@@ -794,6 +774,24 @@
                     "endPhaseRatio": 1.0,
                     "grounded": true
                 }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "AttackA",
+                    "end": "Animation",
+                    "allowLedgeFall": false,
+                    "forwardDistance": 1.2,
+                    "moveStartClipRatio": 0.1,
+                    "moveEndClipRatio": 0.3
+                },
+                {
+                    "name": "Recovery",
+                    "animation": "AttackARecovery",
+                    "end": "Animation",
+                    "durationSeconds": 0.5,
+                    "moveCancelTailSeconds": 0.1
+                }
             ]
         },
         "AttackB": {
@@ -817,24 +815,6 @@
                     "phase": "Main",
                     "atClipRatio": 0.0,
                     "repeat": "once"
-                }
-            ],
-            "phases": [
-                {
-                    "name": "Main",
-                    "animation": "AttackB",
-                    "end": "Animation",
-                    "allowLedgeFall": false,
-                    "forwardDistance": 1.0,
-                    "moveStartClipRatio": 0.1,
-                    "moveEndClipRatio": 0.3
-                },
-                {
-                    "name": "Recovery",
-                    "animation": "AttackBRecovery",
-                    "end": "Animation",
-                    "durationSeconds": 0.8,
-                    "moveCancelTailSeconds": 0.1
                 }
             ],
             "transitions": [
@@ -882,6 +862,24 @@
                     "endPhaseRatio": 1.0,
                     "grounded": true
                 }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "AttackB",
+                    "end": "Animation",
+                    "allowLedgeFall": false,
+                    "forwardDistance": 1.0,
+                    "moveStartClipRatio": 0.1,
+                    "moveEndClipRatio": 0.3
+                },
+                {
+                    "name": "Recovery",
+                    "animation": "AttackBRecovery",
+                    "end": "Animation",
+                    "durationSeconds": 0.8,
+                    "moveCancelTailSeconds": 0.1
+                }
             ]
         },
         "AttackC": {
@@ -908,21 +906,6 @@
                     "phase": "Main",
                     "atClipRatio": 0.25,
                     "repeat": "once"
-                }
-            ],
-            "phases": [
-                {
-                    "name": "Main",
-                    "animation": "AttackC",
-                    "end": "Animation",
-                    "durationSeconds": 1.5,
-                    "allowLedgeFall": false,
-                    "forwardDistance": 2.0,
-                    "moveStartClipRatio": 0.1,
-                    "moveEndClipRatio": 0.3,
-                    "playback": {
-                        "playbackSpeed": 1.2
-                    }
                 }
             ],
             "transitions": [
@@ -958,6 +941,21 @@
                     "endActionRatio": 1.0,
                     "grounded": true,
                     "holdSeconds": 0.25
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "AttackC",
+                    "end": "Animation",
+                    "durationSeconds": 1.5,
+                    "allowLedgeFall": false,
+                    "forwardDistance": 2.0,
+                    "moveStartClipRatio": 0.1,
+                    "moveEndClipRatio": 0.3,
+                    "playback": {
+                        "playbackSpeed": 1.2
+                    }
                 }
             ]
         },
@@ -1245,17 +1243,8 @@
             ]
         },
         "PodHold": {
-            "events": [],
             "maxSpeed": 5.0,
             "turnDegreesPerSecond": 360.0,
-            "phases": [
-                {
-                    "name": "Main",
-                    "animation": "AirFloat",
-                    "end": "Input",
-                    "fallSpeed": 1.8
-                }
-            ],
             "transitions": [
                 {
                     "input": "attackPressed",
@@ -1272,6 +1261,14 @@
                     "startPhaseRatio": 0.0,
                     "endPhaseRatio": 1.0,
                     "grounded": false
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "AirFloat",
+                    "end": "Input",
+                    "fallSpeed": 1.8
                 }
             ]
         },

@@ -165,6 +165,13 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime, const Moveme
         const float stopSpeed = m_Character.m_AnimationController.GetRunToStopStartSpeed() * m_Character.GetTransform().GetScale().x;
         endSpeed = std::min(stopSpeed, settings->MaxSpeed);
     }
+    else if (IsAirAction(m_ActionState))
+    {
+        // 空中には地面の抵抗がないため、0 まで落とさず空中移動の速さで受け渡す。
+        // 0 まで落とすと、衝刺 → 失速 → 空中移動で再加速、と速さが上下して見える。
+        const LucianActionSettingsSet& actions = m_Character.m_ActionSettings;
+        endSpeed = std::min({actions.Run.MaxSpeed, actions.AirIdle.MaxSpeed, settings->MaxSpeed});
+    }
     Vector3 velocity = m_DashDirection * GetDashSpeedAt(middle, *settings, m_DashPlantSeconds, m_DashEndSeconds, endSpeed);
     // 踏み込みの間は、開始時の速度を前半で大きく落とし、後半はゆっくり 0 へ寄せる（足で踏みとどまる感じ）。
     if (middle < m_DashPlantSeconds)
