@@ -833,6 +833,15 @@ void LucianActionController::FinishAction()
 }
 
 // 先行入力を優先し、それがなければ各Actionに次のAnimationを尋ねる。正式なAction時計は進めない。
+//
+// 注意：先行表示の「どのAnimationへ混ぜるか」はここ（と各 Select…EarlyTransition）が毎フレーム推測する。
+// F3 の遷移エディターで設定できるのは「その組み合わせをどう混ぜるか」（startMode・blendSeconds など）だけで、
+// 組み合わせを予告するかどうかは設定では決まらない。予告しない組み合わせ（下の switch で break のままの Action、
+// 空中のAction、JustEvade など）は、startMode を EarlyExitTime／BeforeActionEnd にしても何も起きない。
+// つまり設定が効くかどうかは、実際にどの Action の終了先がこのコードで決め打ち・予告されているかによる。
+// 決め打ちの例：AirHeavyAttack → CombatIdle、JumpStart → AirIdle、CombatIdle → Idle、AttackA/B → 収刀 Phase。
+// 予告の目標は正式な終了処理の選択と一致させること（食い違うと、画面は A へ混ぜたのに実際は B へ移る）。
+// 新しい Action の先行表示を足すときは、下の switch に Select…EarlyTransition を追加する。
 void LucianActionController::UpdateEarlyTransition(const Input& input)
 {
     LucianAnimationController& animationController = m_Character.m_AnimationController;
