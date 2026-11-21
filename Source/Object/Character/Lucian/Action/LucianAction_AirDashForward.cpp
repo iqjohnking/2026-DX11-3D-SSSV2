@@ -20,15 +20,7 @@ bool LucianActionController::BeginAirDashForward(const DirectX::SimpleMath::Vect
 
 void LucianActionController::UpdateAirDashForward(const Input& input)
 {
-    if (!input.IsRunRequested)
-    {
-        const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);
-        if (settings)
-        {
-            const float releaseEndSeconds = std::max(GetCurrentPhaseElapsedSeconds() + settings->DecelerationSeconds, settings->MinDurationSeconds);
-            m_DashEndSeconds = std::min(m_DashEndSeconds, releaseEndSeconds);
-        }
-    }
+    UpdateDashLength(input);
     if (GetCurrentPhaseElapsedSeconds() >= GetCurrentPhaseDurationSeconds())
     {
         if (HasDirection(input.Direction))

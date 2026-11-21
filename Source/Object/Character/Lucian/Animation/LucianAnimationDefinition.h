@@ -34,6 +34,8 @@ struct LucianAnimationDefinition
     bool IsCompatible(const LucianPlaybackSettings& playback) const { return !IsLooping || playback.StopClipRatio >= 1.0f; }
 
     std::string AnimationFile;
+    // 左右を鏡像にした同じ素材（空なら無し）。振り出している足（次に着地する足）に合わせて再生する方を選ぶ（RunToStop）。
+    std::string MirrorAnimationFile;
     bool IsLooping = false;
     bool IsFootIKEnabled = false;
     // 共通 IK 設定に対する下限。0 は範囲を広げない。

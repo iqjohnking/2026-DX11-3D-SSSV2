@@ -141,7 +141,7 @@ struct LucianActionSettings
     float DecelerationSeconds = 0.0f;
     // 回避：地面を踏み込む秒数。開始時の速度をこの間に 0 へ落としてから蹴り出す。静止からでも同じ長さ。0 は踏み込まない。
     float PlantSeconds = 0.0f;
-    // 回避：すぐ放したときの最短の長さ。押し続けると Phase の長さまで伸びる。
+    // 回避：最短の長さで、この間だけ無敵。回避ボタンと方向を入れ続けると Phase の長さまで伸びる（伸びた分は無敵ではない）。
     float MinDurationSeconds = 0.0f;
 
     float TimeoutSeconds = 0.0f;

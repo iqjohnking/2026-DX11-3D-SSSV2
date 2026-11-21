@@ -75,6 +75,8 @@ public:
     ~LucianActionController();
     explicit LucianActionController(LucianCharacter& character) : m_Character(character) {}
     ActionState GetActionState() const { return m_ActionState; }
+    // 回避（地上・空中の前後）の最短の長さの間か。この間だけ受撃判定を閉じ、精密回避を判定する。
+    bool IsDashInvincible() const;
     bool HasRunIntent() const { return m_HasRunIntent; }
     // 現在のActionが与える攻撃。溜めたActionは、放した時点の溜め段階の攻撃を返す。設定がなければ nullptr。
     const AttackSettings* GetActiveAttack() const;
@@ -310,6 +312,7 @@ private:
     bool IsMovementLocked() const;
     bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
     bool CanContinueDashAsRun(const DirectX::SimpleMath::Vector3& direction) const;
+    void UpdateDashLength(const Input& input);
     // 方向を放して終わる前方回避は、止まる演出へ受け渡す。反推で止めたときと後方回避は待機へ戻す。
     bool CanStopDashWithRunToStop(const DirectX::SimpleMath::Vector3& direction) const;
 
@@ -369,6 +372,11 @@ private:
     float m_RunToStopGraceSeconds = 0.0f;
     // 前方回避の終了で止まる演出を要求した。次の通常状態の選択で一度だけ使う。
     bool m_IsRunToStopRequested = false;
+    // 走行・Jog から止まる演出へ移るときの受け渡し。前の素材との混合中は Root Motion を使わず、
+    // 放したときの速さから素材の出だしの速さへ滑らかに減速して運ぶ（前方回避の収束と同じ考え方）。
+    bool m_IsRunToStopCarrying = false;
+    float m_RunToStopCarrySpeed = 0.0f;
+    DirectX::SimpleMath::Vector3 m_RunToStopCarryDirection = DirectX::SimpleMath::Vector3::Zero;
     // 通常移動の現在の速さ（旋回による減速を掛ける前）。Actionから戻るときはその速さを引き継ぐ。
     float m_LocomotionSpeed = 0.0f;
     // 入力を放した後に滑って止まるための、最後の歩法の方向と Deceleration。

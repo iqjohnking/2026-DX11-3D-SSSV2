@@ -229,7 +229,23 @@ void LucianActionController::ApplyMovement(
     // 止まる演出は Action ではなく通常状態なので、Action の種類ではなく再生中の素材で判定する。
     else if (!movementInput.HasMoveInput && m_Character.m_AnimationController.GetAnimationState() == Animation::RunToStop)
     {
-        velocity = UpdateRootMotionRotationAndVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
+        const LucianAnimationController& animationController = m_Character.m_AnimationController;
+        if (m_IsRunToStopCarrying && animationController.IsTransitioning())
+        {
+            // 走行・Jog との混合中：混合中の姿勢の腰（原地で揺れる走行の腰が混ざる）を Root Motion にすると、
+            // 速さが一度 0 近くまで落ちてから滑り出す。放したときの速さから素材の出だしの速さへ滑らかに減速して運ぶ。
+            // 腰は混合の初めの位置に固定されたまま（LucianAnimationController::CorrectPose）。素材の移動は使わない。
+            const float stopSpeed = animationController.GetRunToStopStartSpeed() * m_Character.GetTransform().GetScale().x;
+            const float progress = animationController.GetTransitionProgress();
+            const float smooth = progress * progress * (3.0f - 2.0f * progress);
+            velocity = m_RunToStopCarryDirection * (m_RunToStopCarrySpeed + (stopSpeed - m_RunToStopCarrySpeed) * smooth);
+        }
+        else
+        {
+            // 混合が済んだら素材の移動（Root Motion）で進む。差分は毎フレーム取っているため、ここから続けて使える。
+            m_IsRunToStopCarrying = false;
+            velocity = UpdateRootMotionRotationAndVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
+        }
     }
     else if (IsDash(m_ActionState))
     {
@@ -459,6 +475,12 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         m_Character.m_Playbacks[static_cast<std::size_t>(nextAnimation)] = nextPhaseSettings->Playback;
     }
+    // 走行・Jog から止まる演出へ入るときは、今振り出している足に合う方（元か左右鏡像）を選んでから始める。
+    if (nextAnimation == Animation::RunToStop &&
+        (currentAnimation == Animation::Run || currentAnimation == Animation::Jog || currentAnimation == Animation::Walk))
+    {
+        m_Character.m_AnimationController.SelectClipBySwingFoot(Animation::RunToStop);
+    }
     bool isAnimationStarted = false;
     // 着地直後の再跳躍も別のAction。同じ素材でも、二段ジャンプの時間と設定を引き継がない。
     if (isGroundJumpStarted && currentAnimation == nextAnimation)
@@ -479,6 +501,18 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         if (nextAnimation == Animation::RunToStop)
         {
             m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
+            // 走行・Jog（放す途中の Walk も）から入るときは、混合の間を今の速さで運ぶ。
+            // 前方回避からは回避自身が出だしの速さまで減速済みで、先行表示も済んでいるため運ばない。
+            m_IsRunToStopCarrying = currentAnimation == Animation::Run || currentAnimation == Animation::Jog ||
+                currentAnimation == Animation::Walk;
+            m_RunToStopCarrySpeed = m_LocomotionSpeed;
+            m_RunToStopCarryDirection = m_LocomotionDirection;
+            m_RunToStopCarryDirection.y = 0.0f;
+            if (!HasDirection(m_RunToStopCarryDirection))
+            {
+                m_RunToStopCarryDirection = Vector3::TransformNormal(Vector3::Forward, DirectX::SimpleMath::Matrix::CreateRotationY(m_ActionStartYaw));
+            }
+            m_RunToStopCarryDirection.Normalize();
         }
     }
     // Action終了時の切替では今回の移動方向がまだない。回避から引き継いだ走行方向を保持する。

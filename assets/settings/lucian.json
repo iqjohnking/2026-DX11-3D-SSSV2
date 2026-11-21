@@ -497,7 +497,7 @@
             "turnDegreesPerSecond": 1080.0,
             "accelerationSeconds": 0.08,
             "decelerationSeconds": 0.18,
-            "minDurationSeconds": 0.35,
+            "minDurationSeconds": 0.45,
             "events": [
                 {
                     "name": "Sound:Jump",
@@ -679,7 +679,7 @@
             "turnDegreesPerSecond": 1080.0,
             "accelerationSeconds": 0.08,
             "decelerationSeconds": 0.18,
-            "minDurationSeconds": 0.35,
+            "minDurationSeconds": 0.45,
             "events": [
                 {
                     "name": "Sound:Jump",

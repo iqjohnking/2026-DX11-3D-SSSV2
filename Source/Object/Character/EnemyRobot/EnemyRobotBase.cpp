@@ -242,6 +242,8 @@ void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 
     // 衝撃なしの攻撃（子機の通常弾など）は閃光だけで、行動を中断しない。
     if (!isSurvived || hit.Attack.Strength == HitStrength::None) return;
+    // 電撃の溜め中は、中以上の衝撃でないと中断しない。
+    if (GetActionState() == ActionState::ElectricAttack && hit.Attack.Strength < HitStrength::Medium) return;
 
     m_MoveSound.Stop();
     GetActionController().OnDamaged();

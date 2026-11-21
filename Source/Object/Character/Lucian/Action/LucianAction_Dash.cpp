@@ -50,6 +50,8 @@ bool LucianActionController::BeginDashForward(const Vector3& direction)
 
     // 終了時に方向を入れていれば Run へつなぐ。反推で止めたときだけ取り消す。
     m_CanContinueDashAsRun = true;
+    // 回避の終わりは毎回同じ姿勢で、元の止まる演出と合わせてある。走行から止まったときの鏡像の選択を残さない。
+    m_Character.m_AnimationController.SelectOriginalClip(LucianAnimationState::RunToStop);
     InitializeActionState(ActionState::DashForward);
     ResetForActionStart();
     EnterDash(direction);
@@ -210,19 +212,38 @@ void LucianActionController::SelectDashEarlyTransition(const Input& input, Early
     }
 }
 
+// 回避の長さ（地上・空中の前後とも共通）。
+// 最短の長さ（MinDurationSeconds、無敵の区間）は必ず進む。その後は「回避ボタンを押したまま」かつ「方向を入れたまま」の間だけ
+// Phase の長さまで伸びる。どちらかを放したら減速して終え、入れ直しても伸ばさない（m_DashEndSeconds は縮むだけ）。
+// 最短の回避が減速に入る時点までは入力を見ない。方向なしで始めた後方回避も、その後に方向を入れれば伸ばせる。
+void LucianActionController::UpdateDashLength(const Input& input)
+{
+    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);
+    if (!settings) return;
+
+    const float elapsed = GetCurrentPhaseElapsedSeconds();
+    const bool isDecisionReached = elapsed + settings->DecelerationSeconds >= settings->MinDurationSeconds;
+    // IsRunRequested は回避ボタンを押している間 true。
+    const bool isExtending = input.IsRunRequested && HasDirection(input.Direction);
+    if (isDecisionReached && !isExtending)
+    {
+        const float releaseEndSeconds = std::max(elapsed + settings->DecelerationSeconds, settings->MinDurationSeconds);
+        m_DashEndSeconds = std::min(m_DashEndSeconds, releaseEndSeconds);
+    }
+}
+
+// 最短の長さの間だけ無敵（受撃判定を閉じる）。伸ばした分は無敵ではない。
+bool LucianActionController::IsDashInvincible() const
+{
+    if (!IsDash(m_ActionState)) return false;
+
+    const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);
+    return settings && GetCurrentPhaseElapsedSeconds() < settings->MinDurationSeconds;
+}
+
 void LucianActionController::UpdateDash(const Input& input)
 {
-    // 押している間だけ Phase の長さまで伸びる。放したら減速して終え、押し直しても伸ばさない。
-    // IsRunRequested は Dash ボタンを押している間 true。
-    if (!input.IsRunRequested)
-    {
-        const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);
-        if (settings)
-        {
-            const float releaseEndSeconds = std::max(GetCurrentPhaseElapsedSeconds() + settings->DecelerationSeconds, settings->MinDurationSeconds);
-            m_DashEndSeconds = std::min(m_DashEndSeconds, releaseEndSeconds);
-        }
-    }
+    UpdateDashLength(input);
     if (GetCurrentPhaseElapsedSeconds() < GetCurrentPhaseDurationSeconds()) return;
 
     if (HasDirection(input.Direction))

@@ -2,6 +2,7 @@
     "formatVersion": 3,
     "defaults": {
         "animationFile": "",
+        "mirrorAnimationFile": "",
         "loop": false,
         "footIKEnabled": true,
         "footIKMinContactRange": 0.0,
@@ -79,7 +80,8 @@
             "animationFile": "DX11_Lucian_SF_NinjaJump_Land_Anim.fbx"
         },
         "RunToStop": {
-            "animationFile": "DX11_Lucian_SF_Run_To_Stop.fbx"
+            "animationFile": "DX11_Lucian_SF_Run_To_Stop.fbx",
+            "mirrorAnimationFile": "DX11_Lucian_SF_Run_To_Stop_Mirror.fbx"
         },
         "HeavyAttack": {
             "animationFile": "DX11_Lucian_SF_Sword_Regular_B_Anim.fbx"

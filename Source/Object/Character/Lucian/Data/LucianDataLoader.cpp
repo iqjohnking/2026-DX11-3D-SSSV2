@@ -497,9 +497,10 @@ namespace
 
     void ReadAnimationDefinition(const Json& object, LucianAnimationDefinition& animationDefinition, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"animationFile", "loop", "footIKEnabled",
+        JsonData::CheckKeys(object, {"animationFile", "mirrorAnimationFile", "loop", "footIKEnabled",
             "footIKMinContactRange", "modelYawOffsetDegrees"}, isAllRequired, context);
         JsonData::Read(object, "animationFile", animationDefinition.AnimationFile, context);
+        JsonData::Read(object, "mirrorAnimationFile", animationDefinition.MirrorAnimationFile, context);
         JsonData::Read(object, "loop", animationDefinition.IsLooping, context);
         JsonData::Read(object, "footIKEnabled", animationDefinition.IsFootIKEnabled, context);
         JsonData::Read(object, "footIKMinContactRange", animationDefinition.FootIKMinContactRange, context);
@@ -1111,6 +1112,7 @@ namespace
     {
         OrderedJson result = OrderedJson::object();
         result["animationFile"] = value.AnimationFile;
+        result["mirrorAnimationFile"] = value.MirrorAnimationFile;
         result["loop"] = value.IsLooping;
         result["footIKEnabled"] = value.IsFootIKEnabled;
         result["footIKMinContactRange"] = JsonData::Number(value.FootIKMinContactRange);

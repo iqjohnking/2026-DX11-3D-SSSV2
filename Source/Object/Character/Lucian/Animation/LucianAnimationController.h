@@ -53,6 +53,12 @@ public:
     // RunTurn180・RunToStop の今回の Hips の水平移動（モデル空間）と旋回（RunTurn180 だけ）を一度だけ受け取る。
     // 移動はまだ Actor の向きと拡縮を掛けていない。ワールドへの変換は Action 側（UpdateRootMotionRotationAndVelocity）が行う。
     RootMotionDelta ConsumeRootMotionDelta();
+    // 鏡像版のある素材（RunToStop）で、次に再生する方を選ぶ。今の表示姿勢で前へ振り出している足（次に着地する足）と、
+    // 素材の開始時に前へ振り出している足が同じ方にする。位置だけで選ぶと、着地して後ろへ蹴っている足を
+    // 前へ蹴り戻すことがある。鏡像版が無ければ何もしない。
+    void SelectClipBySwingFoot(State state);
+    // 元の素材に戻す（前方回避の終わりは毎回同じ姿勢なので、元の素材で整えてある）。
+    void SelectOriginalClip(State state) { m_IsMirrorSelected[static_cast<std::size_t>(state)] = false; }
     // RunToStop の出だし（先頭 0.1 秒の平均）の水平の速さ。モデル空間の単位/秒で、適用中の再生速度を掛ける。
     float GetRunToStopStartSpeed() const { return m_RunToStopStartSpeed * GetPlaybackSpeed(State::RunToStop); }
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
@@ -185,6 +191,18 @@ private:
     void CancelPreviewTransition() {}
 #endif
     std::array<std::shared_ptr<const AnimationClip>, kAnimationStateCount> m_Clips;
+    // 左右を鏡像にした素材（無ければ nullptr）と、どちらを再生するか。
+    std::array<std::shared_ptr<const AnimationClip>, kAnimationStateCount> m_MirrorClips;
+    std::array<bool, kAnimationStateCount> m_IsMirrorSelected{};
+    // 元の素材の開始時に、左足のほうが前（モデル空間の -Z）へ速く動いているか（振り出している足）。鏡像版は逆になる。
+    std::array<bool, kAnimationStateCount> m_IsLeftFootSwingingAtStart{};
+    int m_LeftFootNodeIndex = -1;
+    int m_RightFootNodeIndex = -1;
+    // 表示姿勢の両足の Z（モデル空間）。直前の Update と、その一つ前。差が足の前後の動き。
+    float m_LeftFootZ = 0.0f;
+    float m_RightFootZ = 0.0f;
+    float m_PreviousLeftFootZ = 0.0f;
+    float m_PreviousRightFootZ = 0.0f;
     const LucianAnimationDefinitionSet* m_AnimationDefinitions = nullptr;
     const PlaybackTable* m_Playbacks = nullptr;
     Animator m_Animator;

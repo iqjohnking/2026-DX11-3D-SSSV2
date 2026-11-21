@@ -94,6 +94,7 @@ bool LucianAnimationController::Initialize(
     error.clear();
     LucianAnimationController nextController;
     std::array<std::shared_ptr<const AnimationClip>, kAnimationStateCount> clips;
+    std::array<std::shared_ptr<const AnimationClip>, kAnimationStateCount> mirrorClips;
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     for (std::size_t i = 0; i < kAnimationStateCount; ++i)
     {
@@ -114,6 +115,15 @@ bool LucianAnimationController::Initialize(
         {
             error = std::string("Lucian animation ") + GetAnimationStateName(static_cast<State>(i)) + ": " + error;
             return false;
+        }
+        if (!definition->MirrorAnimationFile.empty())
+        {
+            mirrorClips[i] = resources->LoadAnimationClip(modelPath, std::string(LucianAnimationDefinitionSet::kDirectory) + definition->MirrorAnimationFile, error);
+            if (!mirrorClips[i])
+            {
+                error = std::string("Lucian mirror animation ") + GetAnimationStateName(static_cast<State>(i)) + ": " + error;
+                return false;
+            }
         }
     }
     if (!nextController.m_Animator.Initialize(skeleton))
@@ -154,7 +164,32 @@ bool LucianAnimationController::Initialize(
             nextController.m_RunToStopStartSpeed = moved.Length() / kStartWindowSeconds;
         }
     }
+    // 鏡像版のある素材は、元の素材の開始時（Actionの再生開始位置）にどちらの足を前へ振り出しているかを量っておく。
+    nextController.m_LeftFootNodeIndex = skeleton.FindNodeIndex("Foot.L");
+    nextController.m_RightFootNodeIndex = skeleton.FindNodeIndex("Foot.R");
+    for (std::size_t i = 0; i < kAnimationStateCount; ++i)
+    {
+        if (!mirrorClips[i]) continue;
+
+        Animator sampler;
+        if (nextController.m_LeftFootNodeIndex < 0 || nextController.m_RightFootNodeIndex < 0 || !sampler.Initialize(skeleton))
+        {
+            error = std::string("Lucian mirror animation needs Foot.L and Foot.R: ") + GetAnimationStateName(static_cast<State>(i));
+            return false;
+        }
+        // 開始直後の短い間で、前（-Z）へ多く動いた足が振り出している足（腰の移動は両足に同じだけ乗るため差には影響しない）。
+        constexpr float kSwingSampleSeconds = 0.05f;
+        sampler.Play(clips[i], false, 1.0f, playbacks[i].StartClipRatio);
+        sampler.Update(0.0f);
+        const float leftStart = sampler.GetNodeModelMatrix(nextController.m_LeftFootNodeIndex).Translation().z;
+        const float rightStart = sampler.GetNodeModelMatrix(nextController.m_RightFootNodeIndex).Translation().z;
+        sampler.Update(kSwingSampleSeconds);
+        const float leftMove = sampler.GetNodeModelMatrix(nextController.m_LeftFootNodeIndex).Translation().z - leftStart;
+        const float rightMove = sampler.GetNodeModelMatrix(nextController.m_RightFootNodeIndex).Translation().z - rightStart;
+        nextController.m_IsLeftFootSwingingAtStart[i] = leftMove < rightMove;
+    }
     nextController.m_Clips = std::move(clips);
+    nextController.m_MirrorClips = std::move(mirrorClips);
     nextController.m_AnimationDefinitions = &animationDefinitions;
     nextController.m_Playbacks = &playbacks;
 #if defined(_DEBUG)
@@ -243,6 +278,15 @@ void LucianAnimationController::Update(float deltaTime)
         {
             ClearDisplayAnimator();
         }
+    }
+    // 表示姿勢の足の前後位置を残す。鏡像版を選ぶとき、どちらの足を振り出しているかをこの差で見る（SelectClipBySwingFoot）。
+    if (m_LeftFootNodeIndex >= 0 && m_RightFootNodeIndex >= 0)
+    {
+        const Animator& pose = GetPoseAnimator();
+        m_PreviousLeftFootZ = m_LeftFootZ;
+        m_PreviousRightFootZ = m_RightFootZ;
+        m_LeftFootZ = pose.GetNodeModelMatrix(m_LeftFootNodeIndex).Translation().z;
+        m_RightFootZ = pose.GetNodeModelMatrix(m_RightFootNodeIndex).Translation().z;
     }
 }
 
@@ -675,9 +719,20 @@ std::shared_ptr<const AnimationClip> LucianAnimationController::GetClip(State st
 {
     if (IsValid(state))
     {
-        return m_Clips[static_cast<std::size_t>(state)];
+        const std::size_t index = static_cast<std::size_t>(state);
+        return (m_IsMirrorSelected[index] && m_MirrorClips[index]) ? m_MirrorClips[index] : m_Clips[index];
     }
     return nullptr;
+}
+
+void LucianAnimationController::SelectClipBySwingFoot(State state)
+{
+    const std::size_t index = static_cast<std::size_t>(state);
+    if (!IsValid(state) || !m_MirrorClips[index] || m_LeftFootNodeIndex < 0 || m_RightFootNodeIndex < 0) return;
+
+    // 直前の Update で前（-Z）へ多く動いた足が、今振り出している足。着地している足は後ろへ動いている。
+    const bool isLeftFootSwinging = (m_LeftFootZ - m_PreviousLeftFootZ) < (m_RightFootZ - m_PreviousRightFootZ);
+    m_IsMirrorSelected[index] = isLeftFootSwinging != m_IsLeftFootSwingingAtStart[index];
 }
 
 const char* LucianAnimationController::GetAnimationStateName(State state)

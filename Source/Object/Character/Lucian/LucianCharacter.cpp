@@ -615,7 +615,8 @@ bool LucianCharacter::SetAnimationDefinitions(const LucianAnimationDefinitionSet
         if (!newDefinition.IsValid() || !newDefinition.IsCompatible(m_Playbacks[index])) return false;
 
         const LucianAnimationDefinition* currentDefinition = m_AnimationDefinitions.Find(animationState);
-        if (m_AnimationController.HasAnimationClip(animationState) && (!currentDefinition || newDefinition.AnimationFile != currentDefinition->AnimationFile))
+        if (m_AnimationController.HasAnimationClip(animationState) && (!currentDefinition || newDefinition.AnimationFile != currentDefinition->AnimationFile ||
+            newDefinition.MirrorAnimationFile != currentDefinition->MirrorAnimationFile))
         {
             return false;
         }
@@ -1007,19 +1008,20 @@ void LucianCharacter::UpdateCombatColliders()
 {
     const BoundingCapsule& capsule = GetMovement().GetCapsule();
     const ActionState actionState = m_ActionController.GetActionState();
-    const bool isDashing = IsAlive() && !m_AnimationController.IsPreviewing() &&
-        (actionState == ActionState::DashForward || actionState == ActionState::DashBackward);
-    const bool isAirDashing = actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward;
+    // 回避は最短の長さの間だけ無敵。伸ばした分は通常どおり被弾する。
+    const bool isDashInvincible = IsAlive() && !m_AnimationController.IsPreviewing() && m_ActionController.IsDashInvincible();
+    const bool isGroundDash = actionState == ActionState::DashForward || actionState == ActionState::DashBackward;
     const bool isJustEvading = actionState == ActionState::JustEvade || actionState == ActionState::JustEvadeAttack;
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
         hurt->capsule = capsule;
-        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashing && !isAirDashing && !isJustEvading;
+        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashInvincible && !isJustEvading;
     }
+    // 精密回避は地上の回避の無敵の間だけ判定する（空中回避は精密回避を持たない）。
     if (Collider* just = FindCollider(m_JustEvadeColliderId))
     {
         just->sphere = {(capsule.StartPoint + capsule.EndPoint) * 0.5f, capsule.Radius * m_JustEvadeSettings.RadiusScale};
-        just->IsEnabled = isDashing;
+        just->IsEnabled = isGroundDash && isDashInvincible;
     }
 }
 
@@ -1463,6 +1465,8 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
             return false;
         }
         if (!resources->LoadAnimationClip(kModelPath, std::string(LucianAnimationDefinitionSet::kDirectory) + animationDefinition->AnimationFile, error)) return false;
+        if (!animationDefinition->MirrorAnimationFile.empty() &&
+            !resources->LoadAnimationClip(kModelPath, std::string(LucianAnimationDefinitionSet::kDirectory) + animationDefinition->MirrorAnimationFile, error)) return false;
     }
     for (const LucianActionSettings& actionSettings : data.ActionSettings.GetAllActionSettings())
     {

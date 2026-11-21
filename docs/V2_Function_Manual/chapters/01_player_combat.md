@@ -22,11 +22,12 @@
 
 ## 1.3 閃避（原 F010–F013、F041）
 
-有方向時前閃、沒方向時後閃；方向在開始時鎖定，途中不再跟輸入或鏡頭改變。閃避期間 Hurt 判定關閉（無敵），Body 判定保留，所以仍會被牆擋住。前閃結束時若還有方向且沒要求慢走，直接接跑步。
+有方向時前閃、沒方向時後閃（空中也一樣，AirDashForward／AirDashBackward）。長度：一定先衝完最短長度 `minDurationSeconds`（四種都是 0.45 秒），之後只有「衝刺鍵按著」而且「推著方向」才會延長，最長到 Main 階段長度 0.7 秒；途中放開任一個就減速收尾，再按回去也不會再延長。所以點按衝刺、或長按但不推方向，都只有短衝刺。後閃是不推方向觸發的，衝完最短段前推方向並按著，也能延長。
 
-- **使用技巧**：速度曲線以 SmoothStep 做「加速 → 等速 → 減速」；每幀取區間中點取樣速度，跨過結束點時按比例縮小，避免最後一幀多走；無敵用「關閉 Hurt Collider」而不是在扣血處加判斷。
-- **設定**：`actions.DashForward/DashBackward` 的 maxSpeed、accelerationSeconds、decelerationSeconds、Main 階段長度（目前 12、0.08、0.18、0.7 秒）。
-- **限制**：無敵是整段動作，沒有另設前後幾幀的無敵窗。
+無敵只在最短那一段：Hurt 判定關閉、地面閃避的精準迴避判定開啟；延長的部分會正常受傷。Body 判定一直保留，所以仍會被牆擋住。收尾：有方向接跑步（空中接空中移動）；沒方向時前閃接煞車（RunToStop）、後閃接站立、空中直接落下。
+
+- **使用技巧**：速度曲線以 SmoothStep 做「加速 → 等速 → 減速」；每幀取區間中點取樣速度，跨過結束點時按比例縮小，避免最後一幀多走；無敵用「關閉 Hurt Collider」而不是在扣血處加判斷。長度規則四種閃避共用 `UpdateDashLength`，無敵判斷是 `IsDashInvincible`。
+- **設定**：`actions.DashForward/DashBackward/AirDashForward/AirDashBackward` 的 maxSpeed、accelerationSeconds、decelerationSeconds、minDurationSeconds（最短長度＝無敵長度）、Main 階段長度（目前 12、0.08、0.18、0.45、0.7 秒）。
 - **實作**：[LucianAction_Dash.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Dash.cpp)
 
 ## 1.4 跳躍、空中移動與落地（原 F014–F018）

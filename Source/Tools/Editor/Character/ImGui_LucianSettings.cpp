@@ -698,6 +698,11 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Deceleration Seconds", actionSettings.DecelerationSeconds);
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Plant Seconds", actionSettings.PlantSeconds);
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Min Duration Seconds", actionSettings.MinDurationSeconds);
+        if (usage.IsDashCurveUsed)
+        {
+            ImGui::SetItemTooltip("Shortest dash, and the only invincible part (also the Just Evade window on the ground). "
+                "Holding the dash button and a direction extends the dash up to the phase duration; the extension is not invincible.");
+        }
         isChanged |= NumberIf(usage.IsTimeoutUsed, "Timeout Seconds", actionSettings.TimeoutSeconds);
         isChanged |= NumberIf(usage.IsDirectionMemoryUsed, "Direction Memory Seconds", actionSettings.DirectionMemorySeconds);
         isChanged |= NumberIf(usage.IsDirectionDotUsed, "Direction Dot", actionSettings.DirectionDot);
@@ -788,6 +793,9 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     LucianAnimationDefinition& animationDefinition = editor.AnimationDefinitions.*kAnimations[static_cast<std::size_t>(s_SelectedAnimation)].Definition;
     bool isChanged = Text("Animation file", animationDefinition.AnimationFile);
     ImGui::TextDisabled("Relative to assets/model/DrHeart_Lucian_SF/Anim/");
+    isChanged |= Text("Mirror animation file", animationDefinition.MirrorAnimationFile);
+    ImGui::SetItemTooltip("Optional left/right mirrored copy of the clip. Used by RunToStop: the version whose front foot "
+        "matches the pose when stopping is played. Empty = no mirror.");
     isChanged |= ImGui::Checkbox("Loop", &animationDefinition.IsLooping);
     isChanged |= ImGui::Checkbox("Foot IK enabled", &animationDefinition.IsFootIKEnabled);
     isChanged |= Number("Foot IK min contact range", animationDefinition.FootIKMinContactRange);
