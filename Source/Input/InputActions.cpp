@@ -247,7 +247,7 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
         }
         menuPad = &state;
         m_IsGamepadAvailable = true;
-        const GameInput::v3::GameInputGamepadState& gamepad = state.Gamepad;
+        const GameInput::v4::GameInputGamepadState& gamepad = state.Gamepad;
         // 走行中に放したときの戻りで逆向きに入り、折返し走行になるのを防ぐ。
         const Vector2 leftStick = FilterStickSnapback(m_LeftStickSnapback,
             Vector2(ApplyDeadZone(gamepad.leftThumbstickX), ApplyDeadZone(gamepad.leftThumbstickY)),

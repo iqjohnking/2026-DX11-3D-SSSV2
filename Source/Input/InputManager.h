@@ -10,7 +10,7 @@
 #include <vector>
 
 // GameInput の型は入力 API の境界だけで使用する。
-namespace InputAPI = GameInput::v3;
+namespace InputAPI = GameInput::v4;
 
 // 接続中の一台分の入力状態。装置の操作用インターフェイスは保持しない。
 struct ControllerInput
@@ -88,10 +88,8 @@ private:
     static void CALLBACK DeviceChanged(
         InputAPI::GameInputCallbackToken token,
         void* context,
-        InputAPI::IGameInputDevice* device,
-        std::uint64_t timestamp,
-        InputAPI::GameInputDeviceStatus current,
-        InputAPI::GameInputDeviceStatus previous);
+        InputAPI::GameInputDeviceEvent deviceEvent,
+        InputAPI::IGameInputDevice* device);
     void ApplyDeviceChanges();
     void ReadKeyboard();
     void ReadMouse();

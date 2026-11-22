@@ -83,7 +83,7 @@ Shutdown 先清理世界物件與相機，再釋放場景、ImGui、GameInput �
 
 Visual Studio 啟動時，專案設定以 `SSS_ASSET_ROOT=$(ProjectDir)assets` 指定素材根目錄。Debug 與 Release 都直接讀專案的 `assets`，新增或修改素材後不需要先複製到輸出目錄。
 
-未指定 `SSS_ASSET_ROOT` 時，程式讀取執行檔旁的 `assets`。建置後的 `CopyAssets` 自動複製完整素材目錄並保留子資料夾；發布時將輸出目錄的 exe、DLL、`shader` 與 `assets` 一起帶走即可。
+未指定 `SSS_ASSET_ROOT` 時，程式讀取執行檔旁的 `assets`。建置後的 `CopyAssets` 自動複製完整素材目錄並保留子資料夾；發布時將輸出目錄的遊戲 exe、`GameInputRawInputProxy.exe`、DLL、`shader` 與 `assets` 一起帶走。
 
 模型、貼圖、動畫、音效、字型與 JSON 資料檔都共用 `AssetPath::Resolve()`（`Source/File/AssetPath.*`）。`SSS_ASSET_ROOT` 必須是絕對路徑；Shader 的 `.cso` 與 `config`（本機偏好與開發工具狀態）仍以執行檔位置為基準；遊戲調整值放在 `assets/settings`，跟著素材根目錄，所有解析都不依賴目前工作目錄。
 
@@ -137,7 +137,7 @@ Arm 分開保存未受碰撞修正的跟隨位置與實際端點，碰撞時立�
 Photo Mode 的相機另可用第一個標準手把的左搖桿移動、右搖桿旋轉、LT/RT 升降（依其設定的手把開關）。預設移動速度為每秒 6 單位。
 滑鼠差值不乘 deltaTime；鍵盤及手把速度按秒計算。F1 編輯模式停用角色操作；預設暫停世界更新，開啟 Simulate world 後角色落下與接地等世界更新才會繼續。
 
-InputManager 使用官方 `Microsoft.GameInput` **3.5.283／v3 API**，每幀輪詢。
+InputManager 使用官方 `Microsoft.GameInput` **4.0.306／v4 API**，每幀輪詢。
 鍵盤與滑鼠各建立一個 aggregate device，合併同種類裝置；控制器則各自保存輸入狀態。
 `IsKeyDown/Pressed/Released`、`IsMouseButtonDown/Pressed/Released` 提供按住／本幀按下／本幀放開。
 `GetMouse()` 提供移動與滾輪差值；`GetControllers()` 提供標準手把的按鈕、類比搖桿與扳機。
@@ -232,10 +232,10 @@ ImGui 使用官方 `v1.91.0-docking`，Win32／DX11 backend 與核心保持同�
 所有自製程式碼（含測試及遷移進來的程式碼）一律使用四個空白縮排，禁止使用 Tab 縮排；第三方庫維持原有格式。
 第三方原有註解及授權保持保留。碰撞幾何需要的 DirectXTK SimpleMath 檔案放在 `third_party/DirectXTK`；僅替換 SimpleMath.cpp 的 Toolkit PCH 引入，以便獨立編譯，不引入整套 Toolkit。
 
-GameInput 版本記錄在 `packages.config`，套件位於 `packages/Microsoft.GameInput.3.5.283`，由官方 NuGet targets 設定 include 與 library。
-來源：[Microsoft GameInput 套件](https://www.nuget.org/packages/Microsoft.GameInput/3.5.283)、[微軟輸入 API 概要](https://learn.microsoft.com/ja-jp/gaming/gdk/docs/features/common/input/overviews/input-overview?view=gdk-2604)、[DirectXTK SimpleMath](https://github.com/microsoft/DirectXTK)。
+GameInput 版本記錄在 `packages.config`，套件位於 `packages/Microsoft.GameInput.4.0.306`，由官方 NuGet targets 設定 include 與 library。
+來源：[Microsoft GameInput 套件](https://www.nuget.org/packages/Microsoft.GameInput/4.0.306)、[微軟輸入 API 概要](https://learn.microsoft.com/ja-jp/gaming/gdk/docs/features/common/input/overviews/input-overview?view=gdk-2604)、[DirectXTK SimpleMath](https://github.com/microsoft/DirectXTK)。
 在套件未還原的電腦，先使用 Visual Studio 的 NuGet 套件還原。
-執行需要支援 v3 API 的 GameInput Runtime；本機目前安裝 3.1。新電腦可使用官方套件內的 `redist/GameInputRedist.msi` 安裝；本次未變更系統 Runtime。
+建置時會將 x64 版 `GameInputRedist.dll` 與 `GameInputRawInputProxy.exe` 複製到執行檔旁，供未安裝 GameInput Runtime 的電腦使用。發佈時請一併帶走。也可使用官方套件內的 `redist/GameInputRedist.msi` 安裝 Runtime；實際輸入與焦點行為仍需在目標電腦確認。
 
 ## Assimp
 

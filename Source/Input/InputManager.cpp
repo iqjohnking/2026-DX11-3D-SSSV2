@@ -25,7 +25,6 @@ HRESULT InputManager::Initialize()
     {
         return result;
     }
-    m_GameInput->SetFocusPolicy(GameInputDefaultFocusPolicy);
     // 複数のキーボードとマウスは、種類ごとに一つの入力として集約する。
     result = m_GameInput->CreateAggregateDevice(GameInputKindKeyboard, &m_KeyboardId);
     if (SUCCEEDED(result))
@@ -48,8 +47,6 @@ HRESULT InputManager::Initialize()
             nullptr,
             GameInputKindController | GameInputKindGamepad | GameInputKindArcadeStick |
             GameInputKindFlightStick | GameInputKindRacingWheel,
-            GameInputDeviceConnected,
-            GameInputBlockingEnumeration,
             this,
             DeviceChanged,
             &m_DeviceCallback);
@@ -64,17 +61,19 @@ HRESULT InputManager::Initialize()
 void CALLBACK InputManager::DeviceChanged(
     GameInputCallbackToken,
     void* context,
-    IGameInputDevice* device,
-    std::uint64_t,
-    GameInputDeviceStatus current,
-    GameInputDeviceStatus)
+    GameInputDeviceEvent deviceEvent,
+    IGameInputDevice* device)
 {
+    if (deviceEvent != GameInputDeviceEventConnected && deviceEvent != GameInputDeviceEventDisconnected)
+    {
+        return;
+    }
     // static 関数には this がないため、登録時に渡した context から取得する。
     InputManager& manager = *static_cast<InputManager*>(context);
     std::lock_guard lock(manager.m_DeviceMutex);
     // 非同期通知ではゲーム側の配列を変更しない。
     manager.m_DeviceChanges.push_back({ ComPtr<IGameInputDevice>(device),
-        (current & GameInputDeviceConnected) != 0 });
+        deviceEvent == GameInputDeviceEventConnected });
 }
 void InputManager::ApplyDeviceChanges()
 {
@@ -177,7 +176,7 @@ void InputManager::ReadKeyboard()
 }
 void InputManager::ReadMouse()
 {
-    const GameInput::v3::GameInputMouseState previous = m_Mouse.State;
+    const GameInput::v4::GameInputMouseState previous = m_Mouse.State;
     m_PreviousMouseButtons = previous.buttons;
     m_Mouse = {};
     ComPtr<IGameInputReading> reading;
@@ -206,12 +205,7 @@ void InputManager::ReadControllers()
         // 読み取りに失敗した場合は、前フレームの入力を残さない。
         input.Gamepad = {};
         ComPtr<IGameInputReading> reading;
-        const GameInputDeviceInfo* info = nullptr;
-        if (FAILED(controller.m_Device->GetDeviceInfo(&info)) || !info)
-        {
-            continue;
-        }
-        input.Kind = info->supportedInput;
+        input.Kind = controller.m_Device->GetSupportedInput();
         // 標準ゲームパッド形式を取得する。対応しない装置では Gamepad は中立のまま。
         if (SUCCEEDED(m_GameInput->GetCurrentReading(GameInputKindGamepad, controller.m_Device.Get(), reading.GetAddressOf())))
         {
@@ -237,8 +231,7 @@ void InputManager::Shutdown()
     {
         if (m_DeviceCallback)
         {
-            // 装置リストやキューを破棄する前に、通知を停止して登録を解除する。
-            m_GameInput->StopCallback(m_DeviceCallback);
+            // 装置リストやキューを破棄する前に、通知の登録を解除する。
             m_GameInput->UnregisterCallback(m_DeviceCallback);
         }
         m_GameInput->DisableAggregateDevice(&m_KeyboardId);
