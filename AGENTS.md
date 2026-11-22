@@ -35,7 +35,7 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 
 ### 範圍與第三方庫
 
-1. **必須**：第三方庫的程式碼、命名、排版、註解、編碼、授權、目錄及專用建置設定維持原樣，包括 `third_party/`、`packages/` 及第三方附帶的整合檔案。已記錄的既有修改（`third_party/DirectXTK/SimpleMath.cpp` 以標準 include 取代 Toolkit PCH，見 README）保持現狀，不再擴大；若需求必須修改第三方，先停止並回報使用者。
+1. **必須**：第三方庫的程式碼、命名、排版、註解、編碼、授權、目錄及專用建置設定維持原樣，包括 `third_party/`、`nuget_packages/` 及第三方附帶的整合檔案。已記錄的既有修改（`third_party/DirectXTK/SimpleMath.cpp` 以標準 include 取代 Toolkit PCH，見 README）保持現狀，不再擴大；若需求必須修改第三方，先停止並回報使用者。
 2. **必須**：第三方型別、API、巨集、Windows 入口及匯出名稱沿用原名稱，不套用自製程式碼的命名規則。
 3. **必須**：不在第三方目錄新增格式化設定，也不以編輯器或格式化工具批次重寫第三方檔案。
 4. **慣例**：Microsoft DirectXTK 是整體風格的比較參考；V2 以本文件為準，不完整照搬外部專案規範。

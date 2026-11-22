@@ -232,7 +232,7 @@ ImGui 使用官方 `v1.91.0-docking`，Win32／DX11 backend 與核心保持同�
 所有自製程式碼（含測試及遷移進來的程式碼）一律使用四個空白縮排，禁止使用 Tab 縮排；第三方庫維持原有格式。
 第三方原有註解及授權保持保留。碰撞幾何需要的 DirectXTK SimpleMath 檔案放在 `third_party/DirectXTK`；僅替換 SimpleMath.cpp 的 Toolkit PCH 引入，以便獨立編譯，不引入整套 Toolkit。
 
-GameInput 版本記錄在 `packages.config`，套件位於 `packages/Microsoft.GameInput.4.0.306`，由官方 NuGet targets 設定 include 與 library。
+GameInput 版本記錄在 `packages.config`，套件位於 `nuget_packages/Microsoft.GameInput.4.0.306`，由官方 NuGet targets 設定 include 與 library。
 來源：[Microsoft GameInput 套件](https://www.nuget.org/packages/Microsoft.GameInput/4.0.306)、[微軟輸入 API 概要](https://learn.microsoft.com/ja-jp/gaming/gdk/docs/features/common/input/overviews/input-overview?view=gdk-2604)、[DirectXTK SimpleMath](https://github.com/microsoft/DirectXTK)。
 在套件未還原的電腦，先使用 Visual Studio 的 NuGet 套件還原。
 建置時會將 x64 版 `GameInputRedist.dll` 與 `GameInputRawInputProxy.exe` 複製到執行檔旁，供未安裝 GameInput Runtime 的電腦使用。發佈時請一併帶走。也可使用官方套件內的 `redist/GameInputRedist.msi` 安裝 Runtime；實際輸入與焦點行為仍需在目標電腦確認。

@@ -12,3 +12,6 @@
 /.codegraph/
 /.claude/
 /.mcp.json
+
+/packages/
+/nuget_packages/

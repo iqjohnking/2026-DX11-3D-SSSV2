@@ -417,12 +417,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Audio\SoundDefinitionsLoader.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
-  <Import Project="packages\Microsoft.GameInput.4.0.306\build\native\targets\Microsoft.GameInput.targets" Condition="Exists('packages\Microsoft.GameInput.4.0.306\build\native\targets\Microsoft.GameInput.targets')" />
+  <Import Project="nuget_packages\Microsoft.GameInput.4.0.306\build\native\targets\Microsoft.GameInput.targets" Condition="Exists('nuget_packages\Microsoft.GameInput.4.0.306\build\native\targets\Microsoft.GameInput.targets')" />
   <Target Name="EnsureGameInputPackage" BeforeTargets="PrepareForBuild">
-    <Error Condition="!Exists('packages\Microsoft.GameInput.4.0.306\build\native\targets\Microsoft.GameInput.targets')" Text="Restore Microsoft.GameInput 4.0.306 using Visual Studio NuGet package restore." />
+    <Error Condition="!Exists('nuget_packages\Microsoft.GameInput.4.0.306\build\native\targets\Microsoft.GameInput.targets')" Text="Restore Microsoft.GameInput 4.0.306 using Visual Studio NuGet package restore." />
   </Target>
   <Target Name="CopyGameInputRuntime" AfterTargets="Build">
-    <Copy SourceFiles="$(ProjectDir)packages\Microsoft.GameInput.4.0.306\native\bin\x64\GameInputRedist.dll;$(ProjectDir)packages\Microsoft.GameInput.4.0.306\native\bin\x64\GameInputRawInputProxy.exe" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(ProjectDir)nuget_packages\Microsoft.GameInput.4.0.306\native\bin\x64\GameInputRedist.dll;$(ProjectDir)nuget_packages\Microsoft.GameInput.4.0.306\native\bin\x64\GameInputRawInputProxy.exe" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="CopyAssimpRuntime" AfterTargets="Build">
     <Copy SourceFiles="$(ProjectDir)third_party\assimp\5.2.5\bin\$(AssimpLibraryName).dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
