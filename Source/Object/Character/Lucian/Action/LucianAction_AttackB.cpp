@@ -38,7 +38,7 @@ void LucianActionController::UpdateAttackB(const Input& input)
 }
 
 // 揮刀後の収刀Animationを予告する。
-void LucianActionController::SelectAttackBRecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget)
+void LucianActionController::SelectAttackBRecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const
 {
     if (IsInRecovery()) return;
 
@@ -49,11 +49,6 @@ void LucianActionController::SelectAttackBRecoveryEarlyTransition(EarlyTransitio
     const LucianActionPhaseSettings* recoveryPhase = settings->FindPhase(ActionPhase::Recovery);
     if (!recoveryPhase) return;
 
-    const LucianAnimationState recoveryAnimation = recoveryPhase->Animation;
-    earlyTransitionTarget.Animation = recoveryAnimation;
+    earlyTransitionTarget.Animation = recoveryPhase->Animation;
     earlyTransitionTarget.PhaseSettings = recoveryPhase;
-    if (recoveryAnimation != m_Character.m_AnimationController.GetAnimationState())
-    {
-        m_Character.m_Playbacks[static_cast<std::size_t>(recoveryAnimation)] = recoveryPhase->Playback;
-    }
 }

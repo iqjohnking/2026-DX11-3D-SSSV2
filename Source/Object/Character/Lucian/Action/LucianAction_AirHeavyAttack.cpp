@@ -68,9 +68,8 @@ void LucianActionController::UpdateAirHeavyAttack()
     }
     else if (m_ActionPhase == LucianPhase::Landing)
     {
-        // 着地後は移動入力に関係なく戦闘待機へ移る（先行表示も UpdateEarlyTransition で同じ終了先を使う）。
         // 混合方法は AirHeavyAttack → CombatIdle の遷移設定に従う。
-        if (m_Character.m_AnimationController.TransitionTo(LucianAnimationState::CombatIdle))
+        if (m_Character.m_AnimationController.TransitionTo(GetAirHeavyAttackExitAnimation()))
         {
             FinishAction();
             m_ActionState = ActionState::CombatIdle;
@@ -78,8 +77,13 @@ void LucianActionController::UpdateAirHeavyAttack()
     }
 }
 
-// 着地後の終了先は、移動入力に関係なく戦闘待機。正式な終了処理と同じAnimationを予告する。
+// 着地後の終了先は、移動入力に関係なく戦闘待機。正式な終了処理（UpdateAirHeavyAttack）と先行表示の両方がここを読む。
+LucianAnimationState LucianActionController::GetAirHeavyAttackExitAnimation() const
+{
+    return LucianAnimationState::CombatIdle;
+}
+
 void LucianActionController::SelectAirHeavyAttackExitEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const
 {
-    earlyTransitionTarget.Animation = LucianAnimationState::CombatIdle;
+    earlyTransitionTarget.Animation = GetAirHeavyAttackExitAnimation();
 }

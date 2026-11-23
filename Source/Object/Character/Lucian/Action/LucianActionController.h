@@ -242,11 +242,11 @@ private:
 
     bool BeginAttackA();
     void UpdateAttackA(const Input& input);
-    void SelectAttackARecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget);
+    void SelectAttackARecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const;
 
     bool BeginAttackB(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAttackB(const Input& input);
-    void SelectAttackBRecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget);
+    void SelectAttackBRecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const;
 
     bool BeginAttackC(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAttackC();
@@ -257,6 +257,7 @@ private:
     bool BeginAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAirHeavyAttack();
     void ApplyAirHeavyAttackMovement(const StageCollisionData& stageCollision, float deltaTime);
+    LucianAnimationState GetAirHeavyAttackExitAnimation() const;
     void SelectAirHeavyAttackExitEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const;
 
     bool BeginAirAttack();

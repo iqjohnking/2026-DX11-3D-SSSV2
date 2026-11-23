@@ -578,17 +578,12 @@ bool LucianActionController::SelectHeldRuleEarlyTransition(const Input& input, E
     // 地上跳躍が次なら、別の規則を代わりに予告せず、物理更新での開始を待つ。
     if (!selectedRule || selectedRule->Target == ActionState::JumpStart) return false;
 
-    const Animation targetAnimation = GetFirstPhaseAnimation(selectedRule->Target);
-    earlyTransitionTarget.Animation = targetAnimation;
+    earlyTransitionTarget.Animation = GetFirstPhaseAnimation(selectedRule->Target);
     earlyTransitionTarget.PhaseSettings = nullptr;
     const LucianActionSettings* targetActionSettings = m_Character.m_ActionSettings.Find(selectedRule->Target);
     if (targetActionSettings && !targetActionSettings->Phases.empty())
     {
         earlyTransitionTarget.PhaseSettings = &targetActionSettings->Phases.front();
-    }
-    if (earlyTransitionTarget.PhaseSettings && targetAnimation != m_Character.m_AnimationController.GetAnimationState())
-    {
-        m_Character.m_Playbacks[static_cast<std::size_t>(targetAnimation)] = earlyTransitionTarget.PhaseSettings->Playback;
     }
     return true;
 }
@@ -894,6 +889,12 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
             if (m_ActionState != ActionState::JustEvade)
             {
                 SelectHeldRuleEarlyTransition(input, earlyTransitionTarget);
+            }
+            // 選んだ Phase の再生設定を、先行表示の Animator が使えるよう先に置く（先行入力の目標は従来どおり置かない）。
+            const bool isOtherAnimation = earlyTransitionTarget.Animation && *earlyTransitionTarget.Animation != animationController.GetAnimationState();
+            if (earlyTransitionTarget.PhaseSettings && isOtherAnimation)
+            {
+                m_Character.m_Playbacks[static_cast<std::size_t>(*earlyTransitionTarget.Animation)] = earlyTransitionTarget.PhaseSettings->Playback;
             }
         }
     }
