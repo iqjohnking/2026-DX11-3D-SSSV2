@@ -49,8 +49,8 @@ Actor 轉了，畫在 Actor 上的整個身體也跟著轉。如果動畫裡腰�
 
 `LucianActionController::Update` 在折返跑期間會先記下移動前的世界矩陣，移動後呼叫 `RebaseRunTurnBlend`，用「移動前 × 移動後的反矩陣」把凍結姿勢放回原本的世界位置：
 
-- 折返跑在這一幀結束、已經開始混到下一個動畫（例如 Run）時：重新放好正式 Animator 和顯示 Animator 兩者的凍結姿勢。
-- 還在轉身時：只重新放好顯示 Animator（提前混合）的凍結姿勢。
+- 折返跑在這一幀結束、已經開始混到下一個動畫（例如 Run）時：重新放好 Animator 的凍結姿勢。
+- 還在轉身時：只有提前顯示中（Animator 已經在混下一段）才重新放好凍結姿勢。
 
 另外，從折返跑混出去時，混合的起點會用「已經扣過位移和旋轉的姿勢」（`IsRootMotionAnimation` → `isSourcePoseFrozen`），不會重新從動畫取樣出還沒扣過的腰。
 

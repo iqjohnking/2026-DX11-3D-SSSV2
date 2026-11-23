@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <utility>
+
+#include <Windows.h>
 
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
@@ -10,8 +13,14 @@
 
 #include "Resource/ResourceManager.h"
 
+// ===== 時間と姿勢の分担 =====
+// Action時計（m_ActionClock）：正式Actionの素材の再生位置。Actionの判定（停止位置・前進・イベント）はここだけを読む。
+// Animator（m_Animator）：表示する姿勢。先行表示では次の候補へ早めに混合するが、Action時計は変えない。
+// 先行表示をしていない間は、両者は同じ素材を同じ位置で再生している。
+//
 // ===== Root Motion の流れ（RunTurn180・RunToStop）=====
-// 1. Update：正式な Animator（m_Animator）を進め、Hips の前回からの水平移動と旋回を m_RootMotionDelta に入れる。
+// 1. Update：Animator を進め、Hips の前回からの水平移動と旋回を m_RootMotionDelta に入れる。
+//    先行表示中は Animator が別の位置を再生しているため、読み込み時に取った Hips の表（RootCurve）をAction時計の位置で引く。
 // 2. CorrectPose：姿勢の Hips を開始時の水平位置へ戻し、Actor へ渡した旋回も戻す。
 //    こうしないと Actor が素材の分だけ動いた上に、姿勢もさらに同じだけ動いて二重に進む・回る。
 // 3. Action（LucianAction_Locomotion / LucianAction_RunTurn）：差分を受け取り、開始時の向きでワールドの速度にして移動へ渡す。
@@ -81,6 +90,31 @@ namespace
         const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, matrix);
         return std::atan2(-forward.x, -forward.z);
     }
+}
+
+void LucianAnimationController::RootCurve::Sample(float normalizedTime, DirectX::SimpleMath::Vector3& position, float& yaw) const
+{
+    if (Positions.empty())
+    {
+        position = DirectX::SimpleMath::Vector3::Zero;
+        yaw = 0.0f;
+        return;
+    }
+    const float scaled = std::clamp(normalizedTime, 0.0f, 1.0f) * static_cast<float>(Positions.size() - 1);
+    const std::size_t index = std::min(static_cast<std::size_t>(scaled), Positions.size() - 1);
+    const std::size_t next = std::min(index + 1, Positions.size() - 1);
+    const float t = scaled - static_cast<float>(index);
+    position = DirectX::SimpleMath::Vector3::Lerp(Positions[index], Positions[next], t);
+    yaw = Yaws[index] + std::remainder(Yaws[next] - Yaws[index], DirectX::XM_2PI) * t;
+}
+
+const LucianAnimationController::RootCurve* LucianAnimationController::FindRootCurve(const AnimationClip* clip) const
+{
+    for (const RootCurve& curve : m_RootCurves)
+    {
+        if (curve.Clip == clip) return &curve;
+    }
+    return nullptr;
 }
 
 bool LucianAnimationController::Initialize(
@@ -164,6 +198,30 @@ bool LucianAnimationController::Initialize(
             nextController.m_RunToStopStartSpeed = moved.Length() / kStartWindowSeconds;
         }
     }
+    // Root Motion の素材（鏡像版を含む）の Hips を、素材の 1 秒あたり 120 点で取っておく。
+    for (std::size_t i = 0; i < kAnimationStateCount; ++i)
+    {
+        if (!IsRootMotionAnimation(static_cast<State>(i))) continue;
+
+        for (const std::shared_ptr<const AnimationClip>& clip : {clips[i], mirrorClips[i]})
+        {
+            Animator sampler;
+            if (!clip || clip->Duration <= 0.0 || clip->TicksPerSecond <= 0.0 || !sampler.Initialize(skeleton)) continue;
+
+            constexpr double kSamplesPerSecond = 120.0;
+            const std::size_t count = static_cast<std::size_t>(std::ceil(clip->Duration / clip->TicksPerSecond * kSamplesPerSecond)) + 1;
+            RootCurve curve;
+            curve.Clip = clip.get();
+            for (std::size_t sample = 0; sample < count; ++sample)
+            {
+                sampler.Play(clip, false, 1.0f, static_cast<float>(sample) / static_cast<float>(count - 1));
+                const DirectX::SimpleMath::Matrix root = sampler.GetNodeModelMatrix(nextController.m_RootMotionNodeIndex);
+                curve.Positions.push_back(root.Translation());
+                curve.Yaws.push_back(GetYaw(root));
+            }
+            nextController.m_RootCurves.push_back(std::move(curve));
+        }
+    }
     // 鏡像版のある素材は、元の素材の開始時（Actionの再生開始位置）にどちらの足を前へ振り出しているかを量っておく。
     nextController.m_LeftFootNodeIndex = skeleton.FindNodeIndex("Foot.L");
     nextController.m_RightFootNodeIndex = skeleton.FindNodeIndex("Foot.R");
@@ -233,30 +291,58 @@ void LucianAnimationController::Update(float deltaTime)
     using namespace DirectX::SimpleMath;
     const bool isVictoryPlaying = m_PlayingVictorySpeed.has_value();
     const bool isRootMotionUsed = !isVictoryPlaying && IsRootMotionAnimation(m_AnimationState) && m_RootMotionNodeIndex >= 0;
+    // 先行表示中は Animator が正式Actionと別の位置を再生しているので、Hips は表（RootCurve）をAction時計の位置で引く。
+    const RootCurve* rootCurve = (isRootMotionUsed && m_IsEarlyDisplay) ? FindRootCurve(m_ActionClock.Clip.get()) : nullptr;
+    const auto sampleRoot = [&](Vector3& position, float& yaw)
+    {
+        if (rootCurve)
+        {
+            rootCurve->Sample(m_ActionClock.GetNormalizedTime(), position, yaw);
+            return;
+        }
+        const Matrix root = m_Animator.GetNodeModelMatrix(m_RootMotionNodeIndex);
+        position = root.Translation();
+        yaw = GetYaw(root);
+    };
     // 素材の最初の Update では、進める前の（開始位置の）Hips を固定位置と前回値にする。
     // 進めた後で取ると、最初のフレームの移動が差分から抜け落ちる。
     if (isRootMotionUsed && !m_IsRootMotionInitialized)
     {
-        const Matrix root = m_Animator.GetNodeModelMatrix(m_RootMotionNodeIndex);
-        m_RootMotionAnchor = m_PreviousRootPosition = root.Translation();
-        m_PreviousRootYaw = GetYaw(root);
+        sampleRoot(m_PreviousRootPosition, m_PreviousRootYaw);
+        m_RootMotionAnchor = m_PreviousRootPosition;
         m_IsRootMotionInitialized = true;
     }
+    m_ActionClock.Advance(deltaTime);
     m_Animator.Update(deltaTime);
 #if defined(_DEBUG)
+    // 先行表示をしていない間は、Action時計と Animator は同じ位置のはず。計算は同じ型なので、ずれたら再生や設定の渡し漏れ。
+    if (!m_IsEarlyDisplay && m_ActionClock.Clip)
+    {
+        const double clockRatio = m_ActionClock.Step.StartClipRatio;
+        const double animatorRatio = m_Animator.GetPlaybackStep().StartClipRatio;
+        const bool isMismatched = std::abs(m_ActionClock.GetNormalizedTime() - m_Animator.GetNormalizedTime()) > 1.0e-4f ||
+            std::abs(clockRatio - animatorRatio) > 1.0e-4 ||
+            std::abs(m_ActionClock.Step.AdvanceClipRatio - m_Animator.GetPlaybackStep().AdvanceClipRatio) > 1.0e-6;
+        if (isMismatched && !m_IsClockMismatchReported)
+        {
+            m_IsClockMismatchReported = true;
+            OutputDebugStringA((std::string("[LucianAnimation] Action clock differs from Animator: ") + GetAnimationStateName(m_AnimationState) +
+                " clock=" + std::to_string(m_ActionClock.GetNormalizedTime()) + " animator=" + std::to_string(m_Animator.GetNormalizedTime()) + "\n").c_str());
+        }
+    }
     // 停止中のプレビューは、実際に進んだ位置だけで終了位置を判定する。
     if (m_PreviewPending && !definition->IsLooping)
     {
         m_PreviewPending->SourceClipRatio = std::max(m_PreviewPending->SourceClipRatio, GetClipRatio());
     }
 #endif
-    // 差分は正式な Animator だけから取る。先行表示の Animator は見た目だけで、Actor を動かさない。
+    // 差分は正式Actionの素材の Hips から取る。先行表示した次の候補の素材は見た目だけで、Actor を動かさない。
     m_RootMotionDelta = {};
     if (isRootMotionUsed)
     {
-        const Matrix root = m_Animator.GetNodeModelMatrix(m_RootMotionNodeIndex);
-        const Vector3 position = root.Translation();
-        const float yaw = GetYaw(root);
+        Vector3 position;
+        float yaw = 0.0f;
+        sampleRoot(position, yaw);
         m_RootMotionDelta.Translation = position - m_PreviousRootPosition;
         m_RootMotionDelta.Translation.y = 0.0f;
         // 旋回を Actor へ渡すのは走行転向だけ。止まる演出の腰のひねりは姿勢に残し、終わった後の向きを変えない。
@@ -268,35 +354,29 @@ void LucianAnimationController::Update(float deltaTime)
         m_PreviousRootYaw = yaw;
         m_RootYaw += m_RootMotionDelta.Yaw;
     }
-    CorrectPose(m_Animator, m_AnimationState);
-    if (m_DisplayAnimator)
+    CorrectPose(GetDisplayAnimationState());
+    // 先行表示を取り消して正式Actionの位置へ戻す混合が終わったら、Animator は再びAction時計と同じ位置を再生している。
+    if (m_IsEarlyDisplay && m_IsDisplayAlignedToAction && m_DisplayAnimationState == m_AnimationState && !m_Animator.IsBlending())
     {
-        m_DisplayAnimator->Update(deltaTime);
-        CorrectPose(*m_DisplayAnimator, m_DisplayAnimationState);
-        // 正式な Action に追い付いて混合も終わったら、先行表示をやめて正式な Animator を表示する。
-        if (m_IsDisplayAlignedToAction && m_DisplayAnimationState == m_AnimationState && !m_DisplayAnimator->IsBlending())
-        {
-            ClearDisplayAnimator();
-        }
+        ClearEarlyDisplay();
     }
     // 表示姿勢の足の前後位置を残す。鏡像版を選ぶとき、どちらの足を振り出しているかをこの差で見る（SelectClipBySwingFoot）。
     if (m_LeftFootNodeIndex >= 0 && m_RightFootNodeIndex >= 0)
     {
-        const Animator& pose = GetPoseAnimator();
         m_PreviousLeftFootZ = m_LeftFootZ;
         m_PreviousRightFootZ = m_RightFootZ;
-        m_LeftFootZ = pose.GetNodeModelMatrix(m_LeftFootNodeIndex).Translation().z;
-        m_RightFootZ = pose.GetNodeModelMatrix(m_RightFootNodeIndex).Translation().z;
+        m_LeftFootZ = m_Animator.GetNodeModelMatrix(m_LeftFootNodeIndex).Translation().z;
+        m_RightFootZ = m_Animator.GetNodeModelMatrix(m_RightFootNodeIndex).Translation().z;
     }
 }
 
-std::optional<DirectX::SimpleMath::Vector3> LucianAnimationController::FindHipsAnchor(const Animator& animator, State state) const
+std::optional<DirectX::SimpleMath::Vector3> LucianAnimationController::FindHipsAnchor(State state) const
 {
     if (!IsRootMotionAnimation(state)) return std::nullopt;
 
     // 前方回避から先行表示した RunToStop は、先行表示を始めたときの腰の位置に固定する。
     // 正式な RunToStop が始まってもこの表示を使い続けるため、こちらを優先する。
-    const bool isEarlyStopDisplay = m_DisplayAnimator && &animator == &*m_DisplayAnimator && state == State::RunToStop;
+    const bool isEarlyStopDisplay = m_IsEarlyDisplay && state == State::RunToStop;
     if (isEarlyStopDisplay && m_EarlyStopRootAnchor)
     {
         return m_EarlyStopRootAnchor;
@@ -309,13 +389,14 @@ std::optional<DirectX::SimpleMath::Vector3> LucianAnimationController::FindHipsA
     return std::nullopt;
 }
 
-void LucianAnimationController::CorrectPose(Animator& animator, State state)
+void LucianAnimationController::CorrectPose(State state)
 {
     using namespace DirectX::SimpleMath;
     const LucianAnimationDefinition* definition = (m_AnimationDefinitions) ? m_AnimationDefinitions->Find(state) : nullptr;
     if (!definition) return;
 
-    if (const std::optional<Vector3> anchor = FindHipsAnchor(animator, state))
+    Animator& animator = m_Animator;
+    if (const std::optional<Vector3> anchor = FindHipsAnchor(state))
     {
         const Matrix root = animator.GetNodeModelMatrix(m_RootMotionNodeIndex);
         const Vector3 position = root.Translation();
@@ -355,14 +436,13 @@ LucianAnimationController::RootMotionDelta LucianAnimationController::ConsumeRoo
 void LucianAnimationController::RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform)
 {
     m_Animator.RebaseBlendSource(modelTransform);
-    RebaseEarlyBlendSource(modelTransform);
 }
 
 void LucianAnimationController::RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform)
 {
-    if (m_DisplayAnimator)
+    if (m_IsEarlyDisplay)
     {
-        m_DisplayAnimator->RebaseBlendSource(modelTransform);
+        m_Animator.RebaseBlendSource(modelTransform);
     }
 }
 
@@ -371,6 +451,9 @@ void LucianAnimationController::ResetRootMotion()
     m_IsRootMotionInitialized = false;
     m_RootYaw = 0.0f;
     m_RootMotionDelta = {};
+#if defined(_DEBUG)
+    m_IsClockMismatchReported = false;
+#endif
 }
 
 void LucianAnimationController::ApplyFootIK(
@@ -392,7 +475,7 @@ void LucianAnimationController::ApplyFootIK(
 
     const Matrix actorWorld = transform.GetWorldMatrix();
     const LucianAnimationDefinition& displayDefinition = *definition;
-    GetPoseAnimator().ModifyLocalPose([&](
+    m_Animator.ModifyLocalPose([&](
         const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& localPose)
     {
@@ -415,16 +498,20 @@ void LucianAnimationController::ApplyPlaybackToAnimators()
     const bool isVictoryPlaying = m_PlayingVictorySpeed.has_value();
     const bool isLooping = isVictoryPlaying ? false : IsLooping(m_AnimationState);
     const float speed = isVictoryPlaying ? m_PlayingVictorySpeed.value() : GetPlaybackSpeed(m_AnimationState);
-    m_Animator.SetPlaybackSettings(isLooping, speed);
     const LucianPlaybackSettings* playback = FindAppliedPlayback(m_AnimationState);
-    const float playbackStopClipRatio = playback ? playback->StopClipRatio : 1.0f;
-    m_Animator.SetHoldNormalizedTime(isVictoryPlaying ? 1.0f : playbackStopClipRatio);
-    if (m_DisplayAnimator)
+    const float holdNormalizedTime = isVictoryPlaying ? 1.0f : (playback ? playback->StopClipRatio : 1.0f);
+    m_ActionClock.SetPlaybackSettings(isLooping, speed);
+    m_ActionClock.SetHoldNormalizedTime(holdNormalizedTime);
+    if (!m_IsEarlyDisplay)
     {
-        m_DisplayAnimator->SetPlaybackSettings(IsLooping(m_DisplayAnimationState), GetPlaybackSpeed(m_DisplayAnimationState));
-        const LucianPlaybackSettings* displayPlayback = FindAppliedPlayback(m_DisplayAnimationState);
-        m_DisplayAnimator->SetHoldNormalizedTime(displayPlayback ? displayPlayback->StopClipRatio : 1.0f);
+        m_Animator.SetPlaybackSettings(isLooping, speed);
+        m_Animator.SetHoldNormalizedTime(holdNormalizedTime);
+        return;
     }
+    // 先行表示中の Animator は、表示している素材の再生方法に従う。
+    m_Animator.SetPlaybackSettings(IsLooping(m_DisplayAnimationState), GetPlaybackSpeed(m_DisplayAnimationState));
+    const LucianPlaybackSettings* displayPlayback = FindAppliedPlayback(m_DisplayAnimationState);
+    m_Animator.SetHoldNormalizedTime(displayPlayback ? displayPlayback->StopClipRatio : 1.0f);
 }
 
 void LucianAnimationController::PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio,
@@ -459,7 +546,7 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
         CancelEarlyTransition();
         return;
     }
-    if (m_DisplayAnimator && m_DisplayAnimationState == *nextAnimation) return;
+    if (m_IsEarlyDisplay && m_DisplayAnimationState == *nextAnimation) return;
 
     const State sourceAnimation = GetDisplayAnimationState();
     const LucianAnimationDefinition* definition = (m_AnimationDefinitions) ? m_AnimationDefinitions->Find(sourceAnimation) : nullptr;
@@ -468,20 +555,18 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
         CancelEarlyTransition();
         return;
     }
-    if (!m_DisplayAnimator)
-    {
-        m_DisplayAnimator = m_Animator;
-    }
+    // ここから Animator は次の候補を表示する。正式Actionの時間はAction時計がそのまま数え続ける。
+    m_IsEarlyDisplay = true;
     // 前方回避 → RunToStop の先行表示：この間 Actor はまだ回避の速度（RunToStop の出だしの速さまで減速）で進む。
     // 表示の RunToStop の腰は今の位置に固定し、素材の前進は Actor の移動に任せる（腰が前へ出たり後ろへ戻ったりしない）。
     m_EarlyStopRootAnchor.reset();
     if (m_AnimationState == State::DashForward && *nextAnimation == State::RunToStop && m_RootMotionNodeIndex >= 0)
     {
-        m_EarlyStopRootAnchor = m_DisplayAnimator->GetNodeModelMatrix(m_RootMotionNodeIndex).Translation();
+        m_EarlyStopRootAnchor = m_Animator.GetNodeModelMatrix(m_RootMotionNodeIndex).Translation();
     }
     const bool isSourcePoseFrozen = IsRootMotionAnimation(sourceAnimation) || definition->ModelYawOffsetDegrees != 0.0f;
     const bool isSourcePosePreserved = isSourcePoseFrozen || settings.IsCurrentPosePreserved;
-    m_DisplayAnimator->BlendTo(
+    m_Animator.BlendTo(
         GetClip(*nextAnimation),
         settings.BlendSeconds,
         isSourcePosePreserved,
@@ -497,13 +582,13 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
 
 void LucianAnimationController::CancelEarlyTransition()
 {
-    if (!m_DisplayAnimator || m_DisplayAnimationState == m_AnimationState) return;
+    if (!m_IsEarlyDisplay || m_DisplayAnimationState == m_AnimationState) return;
 
     const AnimationTransitionSettings settings = GetTransitionSettings(m_AnimationState, m_DisplayAnimationState);
     m_TransitionSource = m_DisplayAnimationState;
-    // 現在の表示姿勢から、正式Actionの再生位置へ戻す。
+    // 現在の表示姿勢から、正式Actionの再生位置（Action時計）へ戻す。
     constexpr bool kIsSourcePoseFrozen = true;
-    m_DisplayAnimator->BlendTo(
+    m_Animator.BlendTo(
         GetClip(m_AnimationState),
         settings.BlendSeconds,
         kIsSourcePoseFrozen,
@@ -601,9 +686,8 @@ bool LucianAnimationController::BeginTransition(State state, const AnimationTran
     m_PlayingVictorySpeed.reset();
     const State source = GetDisplayAnimationState();
     const LucianAnimationDefinition* sourceDefinition = m_AnimationDefinitions->Find(source);
-    const LucianAnimationDefinition* currentDefinition = m_AnimationDefinitions->Find(m_AnimationState);
     const LucianPlaybackSettings* targetPlayback = FindAppliedPlayback(state);
-    if (!sourceDefinition || !currentDefinition || !targetPlayback) return false;
+    if (!sourceDefinition || !targetPlayback) return false;
 
     CancelPreviewTransition();
     // 先行表示と違う素材へ移るときだけ固定位置を捨てる。先行表示した RunToStop へ正式に移るときは残し、表示の腰を飛ばさない。
@@ -611,38 +695,28 @@ bool LucianAnimationController::BeginTransition(State state, const AnimationTran
     {
         m_EarlyStopRootAnchor.reset();
     }
-    // 先行表示した目標へ正式に移る際は、表示を巻き戻さない。同じ状態の再開は表示も混合し直す。
-    if (m_DisplayAnimator && (m_DisplayAnimationState != state || m_AnimationState == state))
+    // 先行表示した目標へ正式に移る際は、表示を巻き戻さない（先行表示のまま、Action時計だけ目標の先頭から数える）。
+    // それ以外（先行表示なし・別の素材・同じ状態の再開）は、表示中の姿勢から目標へ混合する。
+    const bool isEarlyTargetReached = m_IsEarlyDisplay && m_DisplayAnimationState == state && m_AnimationState != state;
+    if (!isEarlyTargetReached)
     {
-        const bool isDisplaySourcePoseFrozen = IsRootMotionAnimation(source) || sourceDefinition->ModelYawOffsetDegrees != 0.0f;
-        const bool isDisplaySourcePosePreserved = isDisplaySourcePoseFrozen || settings.IsCurrentPosePreserved;
-        m_DisplayAnimator->BlendTo(
+        // 補正済みの姿勢を混合元に固定し、元クリップの Root Motion を再サンプリングしない。
+        const bool isSourcePoseFrozen = IsRootMotionAnimation(source) || sourceDefinition->ModelYawOffsetDegrees != 0.0f;
+        const bool isSourcePosePreserved = isSourcePoseFrozen || settings.IsCurrentPosePreserved;
+        m_Animator.BlendTo(
             GetClip(state),
             settings.BlendSeconds,
-            isDisplaySourcePosePreserved,
+            isSourcePosePreserved,
             settings.Curve,
             IsLooping(state),
             GetPlaybackSpeed(state),
             settings.TargetStartClipRatio);
         m_TransitionSource = source;
         m_DisplayAnimationState = state;
+        // 先行表示中だった場合は、表示が目標の先頭から再生し直すので、混合が終われば先行表示をやめられる。
         m_IsDisplayAlignedToAction = true;
     }
-    if (!m_DisplayAnimator)
-    {
-        m_TransitionSource = source;
-    }
-    // 補正済みの姿勢を混合元に固定し、元クリップの Root Motion を再サンプリングしない。
-    const bool isSourcePoseFrozen = IsRootMotionAnimation(m_AnimationState) || currentDefinition->ModelYawOffsetDegrees != 0.0f;
-    const bool isSourcePosePreserved = isSourcePoseFrozen || settings.IsCurrentPosePreserved;
-    m_Animator.BlendTo(
-        GetClip(state),
-        settings.BlendSeconds,
-        isSourcePosePreserved,
-        settings.Curve,
-        IsLooping(state),
-        GetPlaybackSpeed(state),
-        settings.TargetStartClipRatio);
+    m_ActionClock.Play(GetClip(state), IsLooping(state), GetPlaybackSpeed(state), settings.TargetStartClipRatio);
     m_AnimationState = state;
     ApplyPlaybackToAnimators();
     ResetRootMotion();
@@ -671,9 +745,11 @@ bool LucianAnimationController::PlayAnimationImmediately(State state, float star
     if (!m_AnimationDefinitions || !playback || !HasAnimationClip(state)) return false;
 
     CancelPreviewTransition();
-    ClearDisplayAnimator();
+    ClearEarlyDisplay();
     m_Animator.Play(GetClip(state), IsLooping(state), GetPlaybackSpeed(state), startClipRatio);
+    m_ActionClock.Play(GetClip(state), IsLooping(state), GetPlaybackSpeed(state), startClipRatio);
     m_AnimationState = state;
+    m_DisplayAnimationState = state;
     ApplyPlaybackToAnimators();
     ResetRootMotion();
     return true;
@@ -702,8 +778,10 @@ void LucianAnimationController::SeekPreview(float clipRatio)
     if (!playback) return;
 
     CancelPreviewTransition();
-    ClearDisplayAnimator();
+    ClearEarlyDisplay();
     m_Animator.Play(GetClip(m_AnimationState), IsLooping(m_AnimationState), GetPlaybackSpeed(m_AnimationState), clipRatio);
+    m_ActionClock.Play(GetClip(m_AnimationState), IsLooping(m_AnimationState), GetPlaybackSpeed(m_AnimationState), clipRatio);
+    m_DisplayAnimationState = m_AnimationState;
     ResetRootMotion();
     Update(0.0f);
 }
@@ -833,10 +911,11 @@ bool LucianAnimationController::PlayVictory(const std::string& name, float blend
     const std::optional<State> state = FindAnimationStateByName(name);
     if (!state || !HasAnimationClip(*state) || !std::isfinite(blendSeconds) || blendSeconds < 0.0f || !std::isfinite(speed) || speed <= 0.0f) return false;
 
-    ClearDisplayAnimator();
+    ClearEarlyDisplay();
     CancelPreviewTransition();
     ResetRootMotion();
     m_AnimationState = *state;
+    m_DisplayAnimationState = *state;
 #if defined(_DEBUG)
     m_IsPreviewing = false;
 #endif
@@ -844,5 +923,6 @@ bool LucianAnimationController::PlayVictory(const std::string& name, float blend
     // 通常Actionのループ設定は変えず、演出中の一回だけ最後まで再生する。
     m_Animator.BlendTo(GetClip(*state), blendSeconds, true, Animator::BlendCurve::SmoothStep, false, speed, 0.0f);
     m_Animator.SetHoldNormalizedTime(1.0f);
+    m_ActionClock.Play(GetClip(*state), false, speed, 0.0f);
     return true;
 }

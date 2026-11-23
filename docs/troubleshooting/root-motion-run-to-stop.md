@@ -30,7 +30,7 @@ Root Motion 的做法是**把腰的位移從動畫「搬」到 Actor 身上**，
 
 幾個細節：
 
-- **只量正式的動畫**：位移只從正式的 Animator（`m_Animator`）量。提前混合用的顯示 Animator（`m_DisplayAnimator`）只負責畫面，不會推動角色。
+- **只量正式的動畫**：位移只量正式動作的素材。平常 Animator（`m_Animator`）播的就是正式動作，直接從它量。提前混合期間 Animator 在播下一段（只負責畫面），這時改用初始化時取好的腰位置表（`RootCurve`），依 Action 時計（`m_ActionClock`）的位置查。
 - **開始時先取基準**：動畫第一次 `Update` 時，在往前播之前先記下腰的位置當基準（`m_IsRootMotionInitialized`）。如果播完才記，第一幀的位移會被吃掉。
 - **換動畫就重來**：每次切換動畫都會 `ResetRootMotion`，基準重新取，不會拿上一個動畫的腰位置來比。
 - **用開始時的方向換算**：腰的位移是以「動畫開始那一刻角色面向的方向」為準記錄的，所以換算成世界座標時用 `m_ActionStartYaw`（煞車開始時的方向），不是當下的方向。煞車會在 `UpdateLocomotionState` 開始播的那一刻記下這個方向。
@@ -53,16 +53,16 @@ Root Motion 的做法是**把腰的位移從動畫「搬」到 Actor 身上**，
 衝刺快結束時，會提前開始把煞車動畫混進來（先行表示）。接哪個動畫由 `SelectDashEarlyTransition` 決定；什麼時候開始，由轉場設定的 `BeforeActionEnd` 模式決定：衝刺剩下的秒數等於 `blendSeconds` 時開始。這段時間有兩個東西同時在動：
 
 - **Actor**：還在衝刺，用衝刺的速度前進。衝刺的收尾速度會降到「煞車動畫一開始的速度」（`GetRunToStopStartSpeed`，初始化時量動畫前 0.1 秒的腰位移算出來），所以接上煞車時速度是連續的。
-- **畫面**：顯示 Animator 已經在播煞車動畫。
+- **畫面**：Animator 已經在播煞車動畫（提前顯示，`m_IsEarlyDisplay`）。
 
 問題在於：畫面上的煞車動畫，腰也會往前滑。這時正式的動畫還是衝刺，所以 Root Motion 沒有在運作，腰的位移不會被扣掉。結果是身體在 Actor 上往前滑出去，等正式切到煞車、Root Motion 開始扣位移時，又一口氣被拉回來，看起來會往前衝再彈回。
 
 解法是 `m_EarlyStopRootAnchor`：
 
 1. 開始提前混合時（`PrepareEarlyTransition`，條件是衝刺 → 煞車），記下當下畫面上腰的水平位置。
-2. `FindHipsAnchor` 發現「顯示 Animator 正在播煞車，而且有這個記錄」時，把腰固定在這個位置。這段期間前進交給衝刺速度，動畫只負責姿勢。
-3. 正式切到煞車後，畫面還是繼續用同一個顯示 Animator 和同一個固定位置。`BeginTransition` 在「目標就是正在提前顯示的煞車」時不會丟掉這個記錄。所以切換那一刻腰不會跳。
-4. 之後換成別的動畫（例如站立）、取消提前混合、或直接重播時，就丟掉這個記錄（`ClearDisplayAnimator`、`CancelEarlyTransition`、`BeginTransition`）。
+2. `FindHipsAnchor` 發現「提前顯示中、畫面在播煞車，而且有這個記錄」時，把腰固定在這個位置。這段期間前進交給衝刺速度，動畫只負責姿勢。
+3. 正式切到煞車後，畫面不重播，繼續用同一個固定位置。`BeginTransition` 在「目標就是正在提前顯示的煞車」時不會丟掉這個記錄。所以切換那一刻腰不會跳。這段期間畫面比正式動作超前，位移改由 `RootCurve` 依 Action 時計查。
+4. 之後換成別的動畫（例如站立）、取消提前混合、或直接重播時，就丟掉這個記錄（`ClearEarlyDisplay`、`CancelEarlyTransition`、`BeginTransition`）。
 
 ## 跑步／慢跑 → 煞車（比照衝刺的交接）
 

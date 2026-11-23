@@ -7,6 +7,35 @@
 #include "Graphics/Animation/AnimationPlaybackEvent.h"
 #include "Graphics/Animation/Skeleton.h"
 
+// 一つの素材の再生位置だけを数える時計。姿勢は持たない。
+// Animator の時間もこれで進めるので、姿勢を持たずに同じ時間を数えたい側（ゲームロジック）も同じ計算になる。
+struct AnimationPlaybackClock
+{
+    // 今回の通過範囲。循環をまたぐ場合も Advance は折り返さない。
+    struct PlaybackStep
+    {
+        double StartClipRatio = 0.0;
+        double AdvanceClipRatio = 0.0;
+        double RequestedClipAdvance = 0.0;
+    };
+    std::shared_ptr<const AnimationClip> Clip;
+    double Time = 0.0;
+    float Speed = 1.0f;
+    float HoldNormalizedTime = 1.0f;
+    bool IsLooping = true;
+    PlaybackStep Step;
+
+    // 開始位置へ置き、通過範囲も開始位置にする（Advance(0)）。
+    void Play(std::shared_ptr<const AnimationClip> clip, bool isLooping, float speed, float startNormalizedTime);
+    void SetPlaybackSettings(bool isLooping, float speed);
+    // 非ループの目標だけを止める。1 は制限なし。現在位置は巻き戻さない。
+    void SetHoldNormalizedTime(float normalizedTime);
+    // 進めた tick 数を返す（イベント収集用。循環では折り返す前の量）。
+    double Advance(float deltaTime);
+    float GetNormalizedTime() const;
+    bool IsHeld() const;
+};
+
 // 一体分の CPU 再生状態。共有モデルや GPU リソースには姿勢を書き込まない。
 class Animator final
 {
@@ -31,14 +60,9 @@ public:
         float targetStartNormalizedTime = 0.0f,     // 切り替え先の開始位置。0～1。
         std::span<const AnimationEventMarker> events = {}); // 空ならクリップのイベントを使う。
 
-    // 今回の正式再生の通過範囲。循環をまたぐ場合も Advance は折り返さない。
-    struct PlaybackStep
-    {
-        double StartClipRatio = 0.0;
-        double AdvanceClipRatio = 0.0;
-        double RequestedClipAdvance = 0.0;
-    };
-    const PlaybackStep& GetPlaybackStep() const { return m_PlaybackStep; }
+    // 今回の正式再生の通過範囲。
+    using PlaybackStep = AnimationPlaybackClock::PlaybackStep;
+    const PlaybackStep& GetPlaybackStep() const { return m_Clock.Step; }
     void Update(float deltaTime);
     void SetPlaybackSettings(bool isLooping, float speed);
     // 非ループの目標だけを止める。1 は制限なし。現在位置は巻き戻さない。
@@ -61,16 +85,11 @@ public:
 private:
     void RebuildPoseMatrices();
     void BeginEventPlayback(std::span<const AnimationEventMarker> events);
-    void CollectEvents(double advanceTicks);
+    void CollectEvents(double startTime, double advanceTicks);
     // 所有者はモデルの shared_ptr を Animator より長く保持する。
     const Skeleton* m_Skeleton = nullptr;
-    std::shared_ptr<const AnimationClip> m_Clip;
     std::vector<DirectX::SimpleMath::Matrix> m_FallbackLocals, m_Locals, m_Globals, m_BoneMatrices;
-    double m_Time = 0.0;
-    PlaybackStep m_PlaybackStep;
-    float m_Speed = 1.0f;
-    float m_HoldNormalizedTime = 1.0f;
-    bool m_IsLooping = true;
+    AnimationPlaybackClock m_Clock;
     AnimationPlaybackId m_PlaybackId = 0;
     std::vector<AnimationEventMarker> m_EventMarkers;
     std::vector<bool> m_EventFired;

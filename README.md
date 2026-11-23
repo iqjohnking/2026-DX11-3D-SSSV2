@@ -647,7 +647,7 @@ Immediate 與 After Exit Time 在動作規則允許並提出要求後生效。Af
 
 Early Exit Time 讓已知的下一段動畫提前顯示，正式動作的計時、連段門檻、位移與輸入解鎖仍沿用原本規則。每組來源 → 目標都能獨立設定；攻擊到收招、收招／AttackC／Dash／轉身到目前輸入決定的待機或走跑、JumpStart 到 AirIdle、落地到待機或走跑，以及 CombatIdle 到 Idle 都會提供自然後續候選。有效先行攻擊或閃避輸入優先於自然後續，沒有輸入不會自動連段。下一步改變或先行輸入失效時，顯示會重新混合到適當動畫；正式接手已提前顯示的目標時不重播該段顯示。尚未實作的動作不會因為新增轉場設定而開始執行。
 
-例如 AttackARecovery → CombatIdle 選 Early Exit Time，Exit Time Start = 0.3，Blend Seconds = 0.25，會在來源完整 clip 的 30% 處開始混合。介面同時顯示換算後的 Source exit 秒數與動作 DurationSeconds 上限；退出點要早於動作結束才有提前效果。Early 不會延後原本已允許的正式動作；只有角色預覽會等待指定退出點。F3 另外分別顯示 Action animation 與 Displayed animation；動畫控制器只在需要提前顯示時額外保存一份 CPU 播放姿勢，素材繼續共用。
+例如 AttackARecovery → CombatIdle 選 Early Exit Time，Exit Time Start = 0.3，Blend Seconds = 0.25，會在來源完整 clip 的 30% 處開始混合。介面同時顯示換算後的 Source exit 秒數與動作 DurationSeconds 上限；退出點要早於動作結束才有提前效果。Early 不會延後原本已允許的正式動作；只有角色預覽會等待指定退出點。F3 另外分別顯示 Action animation 與 Displayed animation。動畫控制器只有一個 Animator 負責畫面；正式動作的素材播到哪裡由 Action 時計（`m_ActionClock`）另外計算，不讀 Animator，所以提前顯示混合到下一段時，正式動作的時間不受影響。
 
 ## Lucian Foot IK
 

@@ -1,0 +1,273 @@
+<title>Lucian 動畫單一化計畫</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: 一欄文件；架構圖用兩條色帶區分「邏輯（青）」與「表現（琥珀）」，箭頭只從邏輯指向表現 */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --fg: #1d2530;
+  --muted: #5a6676;
+  --line: #d5dbe3;
+  --logic: #0f7c78;
+  --logic-soft: #e2f3f2;
+  --show: #b06a0a;
+  --show-soft: #fbf0df;
+  --gone: #b3372f;
+  --gone-soft: #f8e4e2;
+  --font-body: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12161c; --surface: #1a2029; --fg: #e3e8ee; --muted: #9aa6b5; --line: #2e3744;
+  --logic: #4cc3bd; --logic-soft: #15302f; --show: #e0a24a; --show-soft: #33270f;
+  --gone: #ec7a70; --gone-soft: #3a1c1a; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #12161c; --surface: #1a2029; --fg: #e3e8ee; --muted: #9aa6b5; --line: #2e3744;
+  --logic: #4cc3bd; --logic-soft: #15302f; --show: #e0a24a; --show-soft: #33270f;
+  --gone: #ec7a70; --gone-soft: #3a1c1a; color-scheme: dark; }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 980px; margin: 0 auto; padding-block: 40px 64px; display: grid; gap: 44px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.3; margin: 0; }
+h1 { font-size: 1.9rem; }
+h2 { font-size: 1.35rem; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1.05rem; }
+p { margin: 0; max-width: 68ch; }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+code { background: color-mix(in srgb, var(--line) 45%, transparent); padding: 1px 5px; border-radius: 4px; }
+section { display: grid; gap: 16px; }
+.lede { color: var(--muted); font-size: 1.05rem; }
+.goal { border-left: 4px solid var(--logic); background: var(--surface); padding: 14px 18px; display: grid; gap: 6px; }
+.goal strong { color: var(--logic); }
+
+/* 架構圖 */
+.diagram-wrap { overflow-x: auto; }
+.diagram { min-width: 720px; display: grid; gap: 10px; }
+.band { border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
+.band.logic { background: var(--logic-soft); border: 1px solid color-mix(in srgb, var(--logic) 40%, transparent); }
+.band.show { background: var(--show-soft); border: 1px solid color-mix(in srgb, var(--show) 40%, transparent); }
+.band.plain { background: var(--surface); border: 1px solid var(--line); }
+.band-title { font-size: 0.78rem; letter-spacing: 0.08em; font-weight: 700; text-transform: uppercase; }
+.logic .band-title { color: var(--logic); }
+.show .band-title { color: var(--show); }
+.plain .band-title { color: var(--muted); }
+.row { display: grid; gap: 10px; }
+.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.cols-4 { grid-template-columns: repeat(4, 1fr); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; min-width: 0; }
+.box b { font-size: 0.95rem; }
+.box .mono { color: var(--muted); font-size: 0.78rem; word-break: break-all; }
+.box small { color: var(--muted); font-size: 0.82rem; line-height: 1.5; }
+.box.new { border: 2px solid var(--logic); }
+.box.new::before { content: "新增"; font-size: 0.7rem; font-weight: 700; color: var(--logic); letter-spacing: 0.06em; }
+.box.gone { border: 2px dashed var(--gone); background: var(--gone-soft); }
+.box.gone::before { content: "刪除"; font-size: 0.7rem; font-weight: 700; color: var(--gone); letter-spacing: 0.06em; }
+.box.warn { border: 2px solid var(--gone); }
+.arrow { text-align: center; color: var(--muted); font-size: 0.85rem; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.arrow::before { content: "▼"; color: var(--logic); }
+.arrow.bad::before { content: "▲▼"; color: var(--gone); }
+.arrow.show-dir::before { color: var(--show); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.85rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+
+/* 每幀流程 */
+.flow { display: grid; gap: 0; counter-reset: step; }
+.flow li { list-style: none; display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.flow li::before { counter-increment: step; content: counter(step); width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--logic); color: var(--surface); font-weight: 700; font-size: 0.85rem; }
+.flow li.p::before { background: var(--show); }
+.flow li div { min-width: 0; }
+.flow ol, .flow { padding: 0; margin: 0; }
+
+/* 步驟表 */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; min-width: 640px; background: var(--surface); font-size: 0.9rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { font-size: 0.78rem; letter-spacing: 0.06em; color: var(--muted); }
+td:first-child { font-family: var(--font-mono); font-weight: 600; color: var(--logic); white-space: nowrap; }
+.pill { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 99px; font-weight: 600; white-space: nowrap; }
+.pill.same { background: var(--logic-soft); color: var(--logic); }
+.pill.change { background: var(--gone-soft); color: var(--gone); }
+
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.card ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 0.9rem; }
+.card h3.k { color: var(--logic); } .card h3.s { color: var(--show); } .card h3.g { color: var(--gone); }
+.risk { display: grid; gap: 10px; }
+.risk div { background: var(--surface); border-left: 4px solid var(--gone); padding: 10px 14px; }
+.note { color: var(--muted); font-size: 0.88rem; }
+@media (max-width: 720px) { .grid-3 { grid-template-columns: 1fr; } }
+</style>
+
+<main>
+<header style="display:grid;gap:10px">
+  <h1>Lucian 動畫單一化計畫</h1>
+  <p class="lede">把「提前顯示」從兩個 Animator 改成一個。邏輯用自己的時鐘決定一切，Animator 只負責把決定好的姿勢畫出來。</p>
+  <div class="goal">
+    <div><strong>目標：</strong>邏輯決定，動畫跟隨。</div>
+    <div>遊戲邏輯（Phase、事件、攻擊判定、前進距離、Root Motion）不再讀 Animator 的播放位置。Animator 被叫去混合時才混合，混合不會改變任何遊戲時間。</div>
+    <div><strong>前提：</strong>改完後手感與時機要和現在一樣。每一步都有 Debug 檢查來證明這一點。</div>
+  </div>
+  <div class="goal" style="border-left-color:var(--show)">
+    <div><strong style="color:var(--show)">進度（2026-11-23）：</strong>步驟 1、2、3、5 已完成，Debug 建置通過，還沒試玩。</div>
+    <div>Action 時計是 <code>LucianAnimationController</code> 裡的 <code>m_ActionClock</code>。第二個 Animator 已經拿掉，Root 曲線表是 <code>m_RootCurves</code>。F3 原本就分開顯示 Action／Displayed 兩個值，所以步驟 6 不用改。</div>
+    <div>步驟 4（<code>ResolveNextAction()</code>）沒有做。AGENTS.md 架構第 6 條規定，提前轉場預覽要寫在各動作自己的檔案，並由 switch 分派，合併會違反這條規則。下圖中標成「新增」的 ResolveNextAction 因此還不存在，預測仍由各動作的 <code>Select…EarlyTransition</code> 負責。</div>
+  </div>
+</header>
+
+<section>
+  <h2>現在的架構</h2>
+  <p>問題出在左邊那條雙向箭頭：邏輯拿 <code>m_Animator</code> 當時鐘，所以 Animator 不能為了提前顯示而轉場，只好另外複製一份 <code>m_DisplayAnimator</code>。又因為顯示比決定早開始，所以每幀都要先猜接下來會接什麼。</p>
+  <div class="diagram-wrap"><div class="diagram">
+    <div class="band logic">
+      <div class="band-title">LucianActionController（邏輯）</div>
+      <div class="row cols-3">
+        <div class="box"><b>Action 時鐘</b><span class="mono">m_PhaseElapsedSeconds</span><small>Phase 結束、接續規則窗口、輸入鎖</small></div>
+        <div class="box warn"><b>讀 Animator 的地方</b><span class="mono">GetClipRatio / GetPlaybackStep</span><small>停止位置、攻擊前進距離、atClipRatio 事件、Root Motion 差分</small></div>
+        <div class="box gone"><b>每幀預測</b><span class="mono">UpdateEarlyTransition + Select…EarlyTransition ×6</span><small>和結束處理各寫一份「接下來是什麼」，會錯位</small></div>
+      </div>
+    </div>
+    <div class="arrow bad">邏輯讀正式 Animator 的時間；預測結果送去顯示用 Animator</div>
+    <div class="band show">
+      <div class="band-title">LucianAnimationController（表現）</div>
+      <div class="row cols-3">
+        <div class="box"><b>正式 Animator</b><span class="mono">m_Animator / m_AnimationState</span><small>同時是時鐘和 Root Motion 來源</small></div>
+        <div class="box gone"><b>顯示用 Animator</b><span class="mono">m_DisplayAnimator / m_DisplayAnimationState / m_IsDisplayAlignedToAction</span><small>提前轉場時從正式那份複製出來</small></div>
+        <div class="box gone"><b>特例</b><span class="mono">m_EarlyStopRootAnchor / CancelEarlyTransition / m_PreviewPending</span><small>衝刺→煞車的腰固定、取消時回捲、預覽另走一條路</small></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section>
+  <h2>改好之後的架構</h2>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--logic)"></i>邏輯：決定時間與下一步</span>
+    <span><i class="sw" style="background:var(--show)"></i>表現：只畫姿勢</span>
+    <span><i class="sw" style="border:2px solid var(--logic)"></i>新增</span>
+  </div>
+  <div class="diagram-wrap"><div class="diagram">
+    <div class="band plain">
+      <div class="band-title">輸入</div>
+      <div class="row cols-2">
+        <div class="box"><b>Input</b><small>方向、按鍵、押し続け秒數</small></div>
+        <div class="box"><b>先行入力</b><span class="mono">m_BufferedAction</span><small>維持現狀</small></div>
+      </div>
+    </div>
+    <div class="arrow">輸入只進邏輯</div>
+    <div class="band logic">
+      <div class="band-title">LucianActionController（邏輯：唯一的決定者）</div>
+      <div class="row cols-3">
+        <div class="box"><b>Action 時鐘</b><span class="mono">m_PhaseElapsedSeconds</span><small>不變。所有時間的根源</small></div>
+        <div class="box new"><b>Action 游標</b><span class="mono">GetActionClipRatio()</span><small>由時鐘、起點、播放速度、hold 位置算出「這個 Action 的素材播到哪」。不讀 Animator</small></div>
+        <div class="box new"><b>ResolveNextAction()</b><span class="mono">一個函式，兩個時機呼叫</span><small>exit 點：決定要開始混向哪裡。Action 結束：正式接過去。同一個函式，不會錯位</small></div>
+      </div>
+      <div class="row cols-4">
+        <div class="box"><b>Phase 結束判定</b><span class="mono">IsPhaseFinished</span><small>停止位置改讀游標</small></div>
+        <div class="box"><b>事件</b><span class="mono">DispatchActionEvents</span><small>40 個時間型不變；12 個 atClipRatio 改讀游標</small></div>
+        <div class="box"><b>攻擊前進</b><span class="mono">GetAttackDistanceAt</span><small>前進窗改讀游標</small></div>
+        <div class="box new"><b>Root Motion</b><span class="mono">RootCurve(游標)</span><small>讀檔時預先取樣 Hips 曲線，執行時查表取差分</small></div>
+      </div>
+    </div>
+    <div class="arrow show-dir">只下指令：Play／BlendTo(目標, 秒數, 起點)／BlendTo(回原動作, 起點 = 游標)</div>
+    <div class="band show">
+      <div class="band-title">LucianAnimationController（表現：只照指令畫）</div>
+      <div class="row cols-4">
+        <div class="box"><b>唯一的 Animator</b><span class="mono">m_Animator</span><small>混合、曲線、凍結來源姿勢，都照現在的設定</small></div>
+        <div class="box"><b>m_AnimationState</b><small>意思不變：邏輯目前的動畫。另加一個「畫面上的動畫」給 F3 看</small></div>
+        <div class="box"><b>CorrectPose</b><small>腰固定改成一條通則：畫面上的 Root Motion 素材不是邏輯的動畫時，腰釘在開始混合的位置</small></div>
+        <div class="box new"><b>Root 曲線表</b><small>RunTurn180、RunToStop（含鏡像）在 Initialize 取樣。已有前例：<code>m_RunToStopStartSpeed</code></small></div>
+      </div>
+    </div>
+    <div class="arrow show-dir">姿勢</div>
+    <div class="band plain">
+      <div class="band-title">姿勢的使用者（不變）</div>
+      <div class="row cols-4">
+        <div class="box"><b>描畫</b><span class="mono">GetBoneMatrices</span></div>
+        <div class="box"><b>劍、裙、手、頭</b><span class="mono">GetNodeModelMatrix</span><small>判定的位置跟畫面走，開關跟邏輯走（和現在一樣）</small></div>
+        <div class="box"><b>Foot IK</b></div>
+        <div class="box"><b>F3 編輯器</b><small>顯示「邏輯游標」和「畫面比例」兩個數字</small></div>
+      </div>
+    </div>
+  </div></div>
+  <p class="note">規則只有一條：箭頭只往下。表現層不回頭影響任何時間。姿勢只提供「位置」，例如劍的判定位置，不提供「時機」。</p>
+</section>
+
+<section>
+  <h2>每幀的運作順序（改好之後）</h2>
+  <ol class="flow">
+    <li><div><b>處理輸入與先行入力</b>：和現在相同。</div></li>
+    <li><div><b>Action 時鐘前進</b>：<code>m_PhaseElapsedSeconds += dt</code>，和現在相同。</div></li>
+    <li><div><b>算出 Action 游標</b>：用時鐘推算這個 Action 的素材播到哪，並記下上一幀的值。</div></li>
+    <li><div><b>發事件</b>：時間型事件照舊；atClipRatio 事件改看「上一幀游標 → 這一幀游標」之間經過了哪些點。</div></li>
+    <li><div><b>移動</b>：攻擊前進距離用游標查；RunTurn180、RunToStop 的位移用 Root 曲線表查差分。</div></li>
+    <li><div><b>到了 exit 點</b>：呼叫 <code>ResolveNextAction()</code>，叫 Animator <code>BlendTo</code> 那個目標。之後每幀再呼叫一次，結果變了就重新混合；目標消失就混回原動作的游標位置。</div></li>
+    <li><div><b>Action 結束</b>：再呼叫同一個 <code>ResolveNextAction()</code>，正式開始下一個 Action。目標和畫面上正在混的一樣，就不重新混合。</div></li>
+    <li class="p"><div><b>Animator 更新</b>：前進、混合、CorrectPose、Foot IK。這裡算出的東西不回到邏輯。</div></li>
+  </ol>
+  <p class="note">中斷（擊退、勝利、立即播放）時，直接 <code>Play</code> 或 <code>BlendTo</code>。不必再先「取消提前顯示」再「清掉顯示用 Animator」。</p>
+</section>
+
+<section>
+  <h2>要做的改變（依順序，每步都可以單獨驗證）</h2>
+  <p>前三步完全不改行為，只換資料來源，並用 Debug 檢查證明新來源和舊來源一致。第四步開始才動結構。</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>步驟</th><th>改什麼</th><th>怎麼證明沒壞</th><th>行為</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>新增 Action 游標 <code>GetActionClipRatio()</code>，由時鐘、<code>startClipRatio</code>、播放速度、<code>holdClipRatio</code>、是否循環算出。</td><td>Debug 每幀比對游標和 <code>m_Animator.GetNormalizedTime()</code>，差距超過容許值就印出動作名稱與兩個數字。</td><td><span class="pill same">不變</span></td></tr>
+      <tr><td>2</td><td>邏輯改讀游標：<code>IsAtStopClipRatio</code>、攻擊前進距離（<code>Update</code> 第 122、132 行）、<code>BeginActionEvents</code> 與 <code>DispatchActionEvents</code> 的 atClipRatio 分支、EarlyExit 判定（<code>PrepareEarlyTransition</code> 第 448 行）。</td><td>第 1 步的檢查持續為零。打一輪動作，事件觸發紀錄與改前相同。</td><td><span class="pill same">不變</span></td></tr>
+      <tr><td>3</td><td>Root 曲線表：Initialize 時取樣 RunTurn180、RunToStop（含鏡像）的 Hips 水平位置與旋轉。位移改用曲線查差分。</td><td>Debug 比對曲線差分和現在從 Animator 取的差分。</td><td><span class="pill same">不變</span></td></tr>
+      <tr><td>4</td><td>合成 <code>ResolveNextAction()</code>：把先行入力、各 Action 的 <code>Select…EarlyTransition</code>、押し続け規則、通常移動的選擇收成一個函式，結束處理也呼叫它。順便拿掉 const 函式寫入 <code>m_Playbacks</code> 的問題。</td><td>先維持「哪些 Action 會提前轉場」的名單和現在一樣。Debug 記錄 exit 時的決定與結束時的決定，不同時印出。</td><td><span class="pill same">不變</span></td></tr>
+      <tr><td>5</td><td>拿掉 <code>m_DisplayAnimator</code> 這組：提前轉場直接對 <code>m_Animator</code> 呼叫 <code>BlendTo</code>；取消時 <code>BlendTo</code> 回原動作，起點用游標；<code>m_EarlyStopRootAnchor</code> 改成 CorrectPose 的通則；<code>GetPoseAnimator</code>、<code>RebaseEarlyBlendSource</code> 併回單一路徑。</td><td>實際試玩清單（見下方）。第 1～4 步的檢查仍要為零。</td><td><span class="pill same">應該不變</span></td></tr>
+      <tr><td>6</td><td>預覽改走同一條路，刪掉 <code>m_PreviewPending</code>。F3 的雙比例顯示改成「邏輯游標」與「畫面比例」。</td><td>F3 預覽每個轉場組合，和實遊戲看起來一樣。</td><td><span class="pill same">不變</span></td></tr>
+      <tr><td>7</td><td>（選做，要你點頭）放寬第 4 步的名單，讓所有 Action 的 exit 設定都生效。</td><td>逐個動作打開、逐個試玩。</td><td><span class="pill change">會改變</span></td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">第 5 步的試玩清單：AttackA／B 收刀接走路與待機、AttackC、HeavyAttack、衝刺接 Run、衝刺接煞車（RunToStop）、RunTurn180、跳躍與落地、移動中的腳步聲、提前轉場中途被擊退、勝利演出。</p>
+</section>
+
+<section>
+  <h2>結果會變成怎樣</h2>
+  <div class="grid-3">
+    <div class="card"><h3 class="g">會消失的</h3><ul>
+      <li>第二個 Animator，以及它的狀態、對齊旗標</li>
+      <li>每幀預測與 6 個 <code>Select…EarlyTransition</code> 的分散規則</li>
+      <li><code>CancelEarlyTransition</code> 的回捲邏輯</li>
+      <li>衝刺→煞車的腰固定特例（變成通則）</li>
+      <li>Debug 預覽專用的 <code>m_PreviewPending</code></li>
+      <li>「畫面混向 A、實際接 B」的錯位</li>
+    </ul></div>
+    <div class="card"><h3 class="k">維持不變的</h3><ul>
+      <li>Action 時鐘、Phase 長度、連段窗口、輸入解鎖</li>
+      <li>52 個事件的資料與編輯器</li>
+      <li>攻擊判定的開關時機</li>
+      <li>Root Motion 的位移量</li>
+      <li><code>lucian_animation_transitions.json</code> 的欄位與 F3 轉場編輯器</li>
+      <li>先行入力的優先順序</li>
+    </ul></div>
+    <div class="card"><h3 class="s">更好理解的</h3><ul>
+      <li>只剩一個時間軸要記：Action 時鐘</li>
+      <li>「接下來是什麼」只寫在一個地方</li>
+      <li>Animator 變成單純的播放器，任何地方叫它混合都不會影響遊戲</li>
+      <li>預覽與實遊戲走同一條路，F3 看到的就是遊戲裡的</li>
+      <li>多算一副骨架的成本消失（不大，但順便省下）</li>
+    </ul></div>
+  </div>
+</section>
+
+<section>
+  <h2>風險與還沒確認的事</h2>
+  <div class="risk">
+    <div><b>游標的算法要和 Animator 完全一致。</b>循環折返、hold 停止、播放速度中途改變（<code>ApplyPlaybackToAnimators</code>）、Phase 換素材時的起點，都要算對。第 1 步的 Debug 比對就是為了抓這個；比對沒歸零之前，不往下做。</div>
+    <div><b>移動動畫的播放速度若會隨移動速度變化</b>，腳步聲的游標也得跟著算。我還沒確認 Walk、Jog、Run 的播放速度是固定還是動態的。</div>
+    <div><b>第 4 步若不保留現在的名單，會改變行為。</b>現在不在預測範圍內的 Action（HeavyAttack、AttackC 等），JSON 裡就算寫了 EarlyExit 也沒有作用。一旦統一，這些設定會突然生效，所以放寬要另外做（第 7 步）。</div>
+    <div><b>RunToStop→CombatIdle 的設定仍然不會生效。</b>exit 是 0.759，hold 是 0.37，游標到不了 0.759。這是資料問題，不是架構問題。建議讀檔時遇到 exit 大於 hold 就報出欄位名稱。</div>
+    <div><b>混合進行中再次 <code>BlendTo</code>。</b>我還沒讀 <code>Animator::BlendTo</code> 的內部，不確定它會不會正確擷取當下的混合姿勢。第 5 步之前要先確認。</div>
+  </div>
+  <p class="note">本頁依靜態閱讀整理：<code>LucianActionController.cpp</code>、<code>LucianAnimationController.cpp/.h</code>、<code>LucianAction_AnimationEvents.cpp</code>、<code>lucian.json</code> 的事件。沒有建置，也沒有實際執行。</p>
+</section>
+</main>

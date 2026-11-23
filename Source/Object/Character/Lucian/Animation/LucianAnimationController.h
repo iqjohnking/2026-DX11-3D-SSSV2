@@ -66,7 +66,8 @@ public:
     // deltaTime は腰の下げ量を滑らかにするために使う。瞬間移動や初期化では 0 を渡す。
     void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision, float deltaTime);
     const FootIK::DebugLegs& GetFootIKDebugLegs() const { return m_FootIKDebugLegs; }
-    const Animator::PlaybackStep& GetPlaybackStep() const { return m_Animator.GetPlaybackStep(); }
+    // Action時計の今回の通過範囲。表示用の Animator が先行表示で別の素材を再生していても、正式Actionの素材の範囲を返す。
+    const Animator::PlaybackStep& GetPlaybackStep() const { return m_ActionClock.Step; }
     AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
     // 同じ状態への要求では再生を巻き戻さない。混合して再開するには RestartTransition を使う。
     // true は開始済み。false は無効な要求（Debug のプレビューでは Early の出口待ち）。
@@ -126,57 +127,53 @@ public:
     float GetPlaybackSpeed(State state) const;
     // 素材全体を、適用中の再生速度で再生したときの秒数。Phaseの長さ（再生範囲）ではない。
     float GetFullClipSeconds(State state) const;
-    // Action規則用。先行表示しても、正式Actionの状態・時間を返す。
+    // Action規則用。先行表示しても、正式Actionの状態・時間を返す。時間は Action時計（m_ActionClock）から読み、Animator は読まない。
     State GetAnimationState() const { return m_AnimationState; }
-    float GetClipRatio() const { return m_Animator.GetNormalizedTime(); }
+    float GetClipRatio() const { return m_ActionClock.GetNormalizedTime(); }
     State GetDisplayAnimationState() const
     {
-        if (m_DisplayAnimator)
+        if (m_IsEarlyDisplay)
         {
             return m_DisplayAnimationState;
         }
         return m_AnimationState;
     }
-    float GetDisplayClipRatio() const { return GetPoseAnimator().GetNormalizedTime(); }
-    bool IsTransitioning() const { return GetPoseAnimator().IsBlending(); }
-    float GetTransitionProgress() const { return GetPoseAnimator().GetBlendProgress(); }
+    // ここから下は表示（Animator）の値。Actionの判定には使わない。
+    float GetDisplayClipRatio() const { return m_Animator.GetNormalizedTime(); }
+    bool IsTransitioning() const { return m_Animator.IsBlending(); }
+    float GetTransitionProgress() const { return m_Animator.GetBlendProgress(); }
+    // 勝利演出の終了判定用。勝利演出は先行表示を持たないので、Animator とAction時計は同じ位置にある。
     bool IsFinished() const { return m_Animator.IsPlaybackFinished(); }
-    const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return GetPoseAnimator().GetBoneMatrices(); }
+    const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_Animator.GetBoneMatrices(); }
     DirectX::SimpleMath::Matrix GetNodeModelMatrix(int nodeIndex) const
-    { return GetPoseAnimator().GetNodeModelMatrix(nodeIndex); }
+    { return m_Animator.GetNodeModelMatrix(nodeIndex); }
     // 表示中の姿勢へ後処理を重ねる。Foot IK と同じく、再生の更新の後に呼ぶ。
     void ModifyLocalPose(const std::function<void(const Skeleton&, std::vector<DirectX::SimpleMath::Matrix>&)>& modifier)
-    { GetPoseAnimator().ModifyLocalPose(modifier); }
+    { m_Animator.ModifyLocalPose(modifier); }
 private:
+    // 素材の Hips の水平位置と旋回を、読み込み時に一定間隔で取った表。先行表示中（Animator が別の素材を再生中）の Root Motion に使う。
+    struct RootCurve
+    {
+        const AnimationClip* Clip = nullptr;
+        std::vector<DirectX::SimpleMath::Vector3> Positions;
+        std::vector<float> Yaws;
+        // normalizedTime（0～1）の Hips の位置と旋回。間は線形に補う。
+        void Sample(float normalizedTime, DirectX::SimpleMath::Vector3& position, float& yaw) const;
+    };
     bool RequestTransition(State state, const AnimationTransitionSettings& settings);
     bool BeginTransition(State state, const AnimationTransitionSettings& settings);
-    void CorrectPose(Animator& animator, State state);
+    void CorrectPose(State state);
 
-    Animator& GetPoseAnimator()
-    {
-        if (m_DisplayAnimator)
-        {
-            return *m_DisplayAnimator;
-        }
-        return m_Animator;
-    }
-    const Animator& GetPoseAnimator() const
-    {
-        if (m_DisplayAnimator)
-        {
-            return *m_DisplayAnimator;
-        }
-        return m_Animator;
-    }
     void ResetRootMotion();
     // 先行表示をやめる。表示用の腰の固定位置も一緒に捨てる（先行表示の間だけ意味を持つ）。
-    void ClearDisplayAnimator()
+    void ClearEarlyDisplay()
     {
-        m_DisplayAnimator.reset();
+        m_IsEarlyDisplay = false;
         m_EarlyStopRootAnchor.reset();
     }
-    // この Animator の姿勢で Hips の水平位置を固定する位置。Root Motion を使わない姿勢では nullopt。
-    std::optional<DirectX::SimpleMath::Vector3> FindHipsAnchor(const Animator& animator, State state) const;
+    // 表示中の素材の Hips の水平位置を固定する位置。Root Motion を使わない姿勢では nullopt。
+    std::optional<DirectX::SimpleMath::Vector3> FindHipsAnchor(State state) const;
+    const RootCurve* FindRootCurve(const AnimationClip* clip) const;
     // キャラクターが持つ適用中の Playback 表（m_Playbacks）から読む。
     const LucianPlaybackSettings* FindAppliedPlayback(State state) const;
     LucianAnimationTransitions m_Transitions;
@@ -205,13 +202,23 @@ private:
     float m_PreviousRightFootZ = 0.0f;
     const LucianAnimationDefinitionSet* m_AnimationDefinitions = nullptr;
     const PlaybackTable* m_Playbacks = nullptr;
+    // 表示する姿勢を作る唯一の Animator。Actionの時間は持たない（Action時計が持つ）。
     Animator m_Animator;
+    // 正式Action（m_AnimationState）の素材の再生位置。Actionの判定はすべてここを読む。Animator 内部と同じ時計の型。
+    AnimationPlaybackClock m_ActionClock;
     // 勝利演出を再生している間だけ値を持つ（演出の再生速度）。nullopt は通常の再生。
     std::optional<float> m_PlayingVictorySpeed;
-    // 先行表示が必要な間だけ CPU 姿勢を別再生する。資源は元 Animator と共有する。
-    std::optional<Animator> m_DisplayAnimator;
+    // true の間、Animator は正式Actionとは別の素材（次の候補）か、正式Actionより先の位置を表示している。
+    // false の間、Animator は正式Actionの素材をAction時計と同じ位置で再生している。
+    bool m_IsEarlyDisplay = false;
     State m_DisplayAnimationState = State::Idle;
+    // 先行表示を取り消して、表示を正式Actionの位置へ戻す混合をしているか。混合が終われば先行表示をやめる。
     bool m_IsDisplayAlignedToAction = false;
+    std::vector<RootCurve> m_RootCurves;
+#if defined(_DEBUG)
+    // Action時計と Animator のずれを、素材を切り替えるまでに一度だけ報告したか。
+    bool m_IsClockMismatchReported = false;
+#endif
     // 前方回避の終わり際に RunToStop を先行表示するときの、Hips の水平の固定位置（モデル空間）。
     // 先行表示の間 Actor は回避の速度で動いているため、素材の腰の前進を表示に出すと二重に進む。
     // 先行表示を始めた瞬間の腰の位置に固定し、正式な RunToStop の間もこの表示を使い続けて位置を飛ばさない。
