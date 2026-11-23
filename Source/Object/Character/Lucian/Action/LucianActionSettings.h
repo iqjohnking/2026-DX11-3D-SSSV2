@@ -2,11 +2,13 @@
 
 #include <array>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 #include <SimpleMath.h>
+#include "Camera/GameplayCameraSettings.h"
 #include "Collision/AttackSettings.h"
 #include "Graphics/Animation/AnimationPlaybackEvent.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationDefinition.h"
@@ -62,14 +64,15 @@ enum class LucianEventTime { ActionRatio, PhaseRatio, PhaseSeconds, ClipRatio };
 using LucianEventRepeat = AnimationEventRepeat;
 
 // 動作イベントの名前の書式（設定ファイルの契約）。名前と種類の対応は LucianActionSettings.cpp の表だけが持つ。
-// 固定名：HitboxOn／HitboxOff。前置き付き：Sound:名前／Effect:名前（後ろの名前が空なら Invalid）。
+// 固定名：HitboxOn／HitboxOff。前置き付き：Sound:名前／Effect:名前／Camera:運鏡名（後ろの名前が空なら Invalid）。
 inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
 inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
-enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect };
+inline constexpr std::string_view kLucianCameraEventPrefix = "Camera:";
+enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera };
 LucianActionEventKind GetLucianActionEventKind(std::string_view name);
-// 固定名の種類の名前。固定名を持たない種類（Sound／Effect／Invalid）は空。
+// 固定名の種類の名前。固定名を持たない種類（Sound／Effect／Camera／Invalid）は空。
 std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind);
-// Sound:／Effect: の後ろの名前。それ以外の種類は空。
+// Sound:／Effect:／Camera: の後ろの名前。それ以外の種類は空。
 std::string_view GetLucianActionEventResourceName(std::string_view name);
 
 struct LucianActionEventDefinition
@@ -82,6 +85,16 @@ struct LucianActionEventDefinition
     LucianEventRepeat Repeat = LucianEventRepeat::Once;
     // Effect: の発射位置。Lucian の局所座標で前方は -Z。
     DirectX::SimpleMath::Vector3 Offset{};
+};
+
+// Camera: イベントが始める運鏡。ゲーム時間で進み、混合はどちらも smoothstep。
+// Action が終わる（中断を含む）と、残りの維持時間を飛ばして今の重みから退出する。退出 0 秒は即座に戻る。
+struct LucianCameraShotSettings
+{
+    CameraShotOffset Offset;
+    float BlendInSeconds = 0.0f;
+    float HoldSeconds = 0.0f;
+    float BlendOutSeconds = 0.0f;
 };
 
 // 接続規則が有効な時間の範囲。Phase がなければAction全体の進度、指定時はそのPhaseの進度（0～1）を使う。
@@ -218,6 +231,9 @@ struct LucianActionSettingsSet
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;
+
+    // Camera:名前 が参照する運鏡。鍵は名前。
+    std::map<std::string, LucianCameraShotSettings, std::less<>> CameraShots;
 
     // 全Actionを順に調べる用途（資源の事前読み込み・検証など）に使う。順序と対象は LucianActionTable::kActionSettings。
     std::vector<std::reference_wrapper<const LucianActionSettings>> GetAllActionSettings() const;

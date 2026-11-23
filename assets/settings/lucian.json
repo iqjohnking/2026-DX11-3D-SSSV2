@@ -1,5 +1,5 @@
 {
-    "formatVersion": 9,
+    "formatVersion": 10,
     "justEvade": {
         "radiusScale": 1.0,
         "messageSeconds": 1.0,
@@ -1137,6 +1137,11 @@
             },
             "events": [
                 {
+                    "name": "Camera:AirHeavyAttackRise",
+                    "phase": "Rise",
+                    "atPhaseSeconds": 0.0
+                },
+                {
                     "name": "Sound:AttackC",
                     "phase": "Fall",
                     "atPhaseSeconds": 0.0
@@ -1377,6 +1382,19 @@
             "grounded": true
         }
     ],
+    "cameraShots": {
+        "AirHeavyAttackRise": {
+            "positionOffset": [0.0, 3.2, 0.0],
+            "lookAtOffset": [0.0, 0.0, 0.0],
+            "armLengthOffset": 0.0,
+            "fieldOfViewOffsetDegrees": 0.0,
+            "yawOffsetDegrees": 0.0,
+            "pitchOffsetDegrees": 0.0,
+            "blendInSeconds": 0.15,
+            "holdSeconds": 0.35,
+            "blendOutSeconds": 0.3
+        }
+    },
     "phaseDefaults": {
         "durationSeconds": 0.0,
         "moveCancelTailSeconds": 0.0,

@@ -33,7 +33,7 @@
 動畫播到指定時間點會發出事件。敵人用動畫事件觸發射擊與死亡移除；Lucian 的戰鬥事件（判定開關、音效、粒子、範圍傷害）改掛在「動作時計」上，並可選四種時間基準。
 
 - **使用技巧**：事件標記排序後，逐幀走訪「本幀跨過的區間」，循環動畫跨圈也不漏；每次播放有一個 PlaybackId，接收端用它拒絕舊動畫的通知；Lucian 事件掛在動作而非動畫上，所以 Early Exit 的先行顯示不會誤觸發戰鬥效果。
-- **設定**：`lucian.json` 各動作的 `events`（HitboxOn、HitboxOff、Sound:名稱、Effect:名稱；時間基準為整招比例、階段比例、階段秒數、素材比例）。
+- **設定**：`lucian.json` 各動作的 `events`（HitboxOn、HitboxOff、Sound:名稱、Effect:名稱、Camera:運鏡名；時間基準為整招比例、階段比例、階段秒數、素材比例）。各欄位與觸發、停止的規則見 [動作事件操作說明](../../guides/lucian-action-events.md)。
 - **實作**：[Animator.cpp](../../../Source/Graphics/Animation/Animator.cpp)、[LucianAction_AnimationEvents.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_AnimationEvents.cpp)
 
 ## 5.5 Foot IK 腳部貼地（原 F123–F127）

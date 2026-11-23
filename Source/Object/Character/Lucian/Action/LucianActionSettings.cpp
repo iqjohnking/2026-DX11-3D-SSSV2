@@ -97,6 +97,7 @@ namespace
     {
         {kLucianSoundEventPrefix, LucianActionEventKind::Sound},
         {kLucianEffectEventPrefix, LucianActionEventKind::Effect},
+        {kLucianCameraEventPrefix, LucianActionEventKind::Camera},
     };
 }
 

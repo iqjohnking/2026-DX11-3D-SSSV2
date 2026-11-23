@@ -367,6 +367,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 時間が不正なフレームは何もしない（位置を壊さないため）。
     if (!std::isfinite(gameDeltaTime) || gameDeltaTime < 0.0f ||
         !std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
+    // 運鏡はゲーム時間で進める。今回のイベントが始めた運鏡は次のフレームから重みを持つ。死亡中も退出を続ける。
+    UpdateCameraShot(gameDeltaTime);
     // 死亡中は通常移動や重力を通さず、演出だけを進める。
     if (!IsAlive())
     {
@@ -1338,6 +1340,58 @@ void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isL
     const Vector3& position = GetTransform().GetPosition();
     m_CameraPivotOffset = (m_Drone.GetCurrentFollowPosition(position, droneYaw) - position) *
         m_DroneCameraBlend;
+}
+
+// ===== 特殊運鏡（Camera: イベント） =====
+void LucianCharacter::StartCameraShot(const LucianCameraShotSettings& shot)
+{
+    m_CameraShot = shot;
+    m_IsCameraShotReleased = false;
+    m_CameraShotSeconds = 0.0f;
+    m_CameraShotStartWeight = m_CameraShotWeight;
+}
+
+void LucianCharacter::ReleaseCameraShot()
+{
+    if (!m_CameraShot || m_IsCameraShotReleased) return;
+
+    m_IsCameraShotReleased = true;
+    m_CameraShotSeconds = 0.0f;
+    m_CameraShotStartWeight = m_CameraShotWeight;
+}
+
+void LucianCharacter::UpdateCameraShot(float deltaTime)
+{
+    if (!m_CameraShot) return;
+
+    m_CameraShotSeconds += deltaTime;
+    if (!m_IsCameraShotReleased && m_CameraShotSeconds >= m_CameraShot->BlendInSeconds + m_CameraShot->HoldSeconds)
+    {
+        const float overflowSeconds = m_CameraShotSeconds - (m_CameraShot->BlendInSeconds + m_CameraShot->HoldSeconds);
+        m_CameraShotWeight = 1.0f;
+        ReleaseCameraShot();
+        m_CameraShotSeconds = overflowSeconds;
+    }
+    const float blendSeconds = m_IsCameraShotReleased ? m_CameraShot->BlendOutSeconds : m_CameraShot->BlendInSeconds;
+    const float targetWeight = m_IsCameraShotReleased ? 0.0f : 1.0f;
+    float ratio = (blendSeconds > 0.0f) ? std::min(m_CameraShotSeconds / blendSeconds, 1.0f) : 1.0f;
+    ratio = ratio * ratio * (3.0f - 2.0f * ratio);
+    m_CameraShotWeight = m_CameraShotStartWeight + (targetWeight - m_CameraShotStartWeight) * ratio;
+    if (m_IsCameraShotReleased && ratio >= 1.0f)
+    {
+        m_CameraShot.reset();
+        m_CameraShotWeight = 0.0f;
+    }
+}
+
+CameraShotOffset LucianCharacter::GetCameraShotOffset() const
+{
+    if (!m_CameraShot) return {};
+
+    const CameraShotOffset& offset = m_CameraShot->Offset;
+    const float weight = m_CameraShotWeight;
+    return {offset.Position * weight, offset.LookAt * weight, offset.ArmLength * weight,
+        offset.FieldOfViewDegrees * weight, offset.YawDegrees * weight, offset.PitchDegrees * weight};
 }
 
 // ===== 顔 SDF の設定とキャラクター描画 =====

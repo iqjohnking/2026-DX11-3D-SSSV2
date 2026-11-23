@@ -4,6 +4,7 @@
 #include <array>
 #include <cstring>
 #include <initializer_list>
+#include <map>
 
 #include <imgui.h>
 
@@ -262,8 +263,8 @@ namespace
     }
 
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
-    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Invalid };
-    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect"};
+    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Invalid };
+    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect", "Camera"};
     constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
     // 選択肢に出す sounds.json の SE 名と particles.json のエフェクト名。毎フレーム読み直さず、初回と再読込ボタンでだけ読む。
@@ -271,6 +272,8 @@ namespace
     {
         std::vector<std::string> Sounds;
         std::vector<std::string> Effects;
+        // lucian.json の cameraShots の名前。編集中の設定から毎回作り直す。
+        std::vector<std::string> CameraShots;
         std::string Error;
         bool IsLoaded = false;
     };
@@ -320,6 +323,7 @@ namespace
         case LucianActionEventKind::HitboxOff: return EventKind::HitboxOff;
         case LucianActionEventKind::Sound: return EventKind::Sound;
         case LucianActionEventKind::Effect: return EventKind::Effect;
+        case LucianActionEventKind::Camera: return EventKind::Camera;
         default: return EventKind::Invalid;
         }
     }
@@ -331,6 +335,7 @@ namespace
         case EventKind::HitboxOn: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOn));
         case EventKind::HitboxOff: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOff));
         case EventKind::Sound: return std::string(kLucianSoundEventPrefix) + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
+        case EventKind::Camera: return std::string(kLucianCameraEventPrefix) + (resources.CameraShots.empty() ? std::string() : resources.CameraShots.front());
         default: return std::string(kLucianEffectEventPrefix) + (resources.Effects.empty() ? std::string() : resources.Effects.front());
         }
     }
@@ -399,12 +404,17 @@ namespace
         return isChanged;
     }
 
-    bool DrawEvents(LucianActionSettings& actionSettings, bool isAttack)
+    bool DrawEvents(LucianActionSettings& actionSettings, bool isAttack, const LucianActionSettingsSet& actionSettingsSet)
     {
         if (!ImGui::CollapsingHeader("Events")) return false;
 
         ImGui::PushID("Events");
         EventResourceNames& resources = GetEventResourceNames();
+        resources.CameraShots.clear();
+        for (const auto& [name, shot] : actionSettingsSet.CameraShots)
+        {
+            resources.CameraShots.push_back(name);
+        }
         if (ImGui::Button("Reload sound / effect lists"))
         {
             LoadEventResourceNames(resources);
@@ -428,6 +438,10 @@ namespace
             else if (kind == EventKind::Effect)
             {
                 isChanged |= SelectEventResource("Effect", kLucianEffectEventPrefix, event.Name, resources.Effects);
+            }
+            else if (kind == EventKind::Camera)
+            {
+                isChanged |= SelectEventResource("Camera shot", kLucianCameraEventPrefix, event.Name, resources.CameraShots);
             }
             else if (kind == EventKind::Invalid)
             {
@@ -623,6 +637,126 @@ namespace
         return isChanged;
     }
 
+    // 全動作で共用する運鏡の表。名前を変えると、参照している Camera: イベントの名前も書き換える。
+    bool DrawCameraShots(LucianActionSettingsSet& actionSettingsSet, LucianCharacter& character)
+    {
+        if (!ImGui::CollapsingHeader("Camera shots")) return false;
+
+        ImGui::PushID("CameraShots");
+        std::map<std::string, LucianCameraShotSettings, std::less<>>& shots = actionSettingsSet.CameraShots;
+        static std::string s_SelectedName;
+        static std::string s_NewName;
+        bool isChanged = false;
+        if (ImGui::BeginListBox("##Shots", ImVec2(-FLT_MIN, 5.0f * ImGui::GetTextLineHeightWithSpacing())))
+        {
+            for (const auto& [name, shot] : shots)
+            {
+                if (ImGui::Selectable(name.c_str(), name == s_SelectedName))
+                {
+                    s_SelectedName = name;
+                }
+            }
+            ImGui::EndListBox();
+        }
+        Text("Name", s_NewName);
+        const bool isNewNameFree = !s_NewName.empty() && !shots.contains(s_NewName);
+        const std::map<std::string, LucianCameraShotSettings, std::less<>>::iterator selected = shots.find(s_SelectedName);
+        ImGui::BeginDisabled(!isNewNameFree);
+        if (ImGui::Button("Add"))
+        {
+            shots[s_NewName] = {{}, 0.15f, 0.5f, 0.3f};
+            s_SelectedName = s_NewName;
+            isChanged = true;
+        }
+        ImGui::SameLine();
+        ImGui::BeginDisabled(selected == shots.end());
+        if (ImGui::Button("Rename selected") && selected != shots.end())
+        {
+            const std::string oldEventName = std::string(kLucianCameraEventPrefix) + s_SelectedName;
+            for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
+            {
+                for (LucianActionEventDefinition& event : (actionSettingsSet.*row.Settings).Events)
+                {
+                    if (event.Name == oldEventName)
+                    {
+                        event.Name = std::string(kLucianCameraEventPrefix) + s_NewName;
+                    }
+                }
+            }
+            std::map<std::string, LucianCameraShotSettings, std::less<>>::node_type node = shots.extract(selected);
+            node.key() = s_NewName;
+            shots.insert(std::move(node));
+            s_SelectedName = s_NewName;
+            isChanged = true;
+        }
+        ImGui::EndDisabled();
+        ImGui::EndDisabled();
+
+        const std::map<std::string, LucianCameraShotSettings, std::less<>>::iterator current = shots.find(s_SelectedName);
+        if (current == shots.end())
+        {
+            ImGui::TextDisabled("Select a camera shot to edit, or type a name and Add.");
+            ImGui::PopID();
+            return isChanged;
+        }
+        // 参照中の運鏡を消すと保存できなくなるため、使っているイベントがある間は消せない。
+        const std::string eventName = std::string(kLucianCameraEventPrefix) + current->first;
+        int useCount = 0;
+        for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
+        {
+            const std::vector<LucianActionEventDefinition>& events = (actionSettingsSet.*row.Settings).Events;
+            useCount += static_cast<int>(std::count_if(events.begin(), events.end(),
+                [&eventName](const LucianActionEventDefinition& event) { return event.Name == eventName; }));
+        }
+        ImGui::BeginDisabled(useCount > 0);
+        const bool isRemoved = ImGui::Button("Remove selected");
+        ImGui::EndDisabled();
+        if (useCount > 0)
+        {
+            ImGui::SameLine();
+            ImGui::TextDisabled("Used by %d event(s)", useCount);
+        }
+        if (isRemoved)
+        {
+            shots.erase(current);
+            s_SelectedName.clear();
+            ImGui::PopID();
+            return true;
+        }
+
+        LucianCameraShotSettings& shot = current->second;
+        ImGui::SeparatorText("Timing (game seconds)");
+        isChanged |= Number("Blend in seconds", shot.BlendInSeconds);
+        isChanged |= Number("Hold seconds", shot.HoldSeconds);
+        isChanged |= Number("Blend out seconds", shot.BlendOutSeconds);
+        ImGui::SetItemTooltip("When the action ends or is interrupted, the rest of the hold is skipped and the blend out starts.");
+        ImGui::SeparatorText("Framing");
+        isChanged |= Number("Arm length offset", shot.Offset.ArmLength);
+        ImGui::SetItemTooltip("Negative moves the camera closer.");
+        isChanged |= Number("FOV offset (deg)", shot.Offset.FieldOfViewDegrees);
+        isChanged |= Number("Yaw offset (deg)", shot.Offset.YawDegrees);
+        isChanged |= Number("Pitch offset (deg)", shot.Offset.PitchDegrees);
+        ImGui::SetItemTooltip("Positive raises the camera to look down.");
+        ImGui::SeparatorText("Offsets (camera space: x right, y up, z forward)");
+        isChanged |= ImGui::InputFloat3("Position offset", &shot.Offset.Position.x, "%.3f");
+        ImGui::SetItemTooltip("Moves the camera; it keeps looking at the same point. Not pushed out of walls.");
+        isChanged |= ImGui::InputFloat3("Look-at offset", &shot.Offset.LookAt.x, "%.3f");
+        // 読み込み時の範囲に収め、下書きが保存できない値にならないようにする。
+        shot.BlendInSeconds = std::max(shot.BlendInSeconds, 0.0f);
+        shot.HoldSeconds = std::max(shot.HoldSeconds, 0.0f);
+        shot.BlendOutSeconds = std::max(shot.BlendOutSeconds, 0.0f);
+        shot.Offset.FieldOfViewDegrees = std::clamp(shot.Offset.FieldOfViewDegrees, -169.0f, 169.0f);
+        shot.Offset.PitchDegrees = std::clamp(shot.Offset.PitchDegrees, -88.0f, 88.0f);
+        if (ImGui::Button("Preview"))
+        {
+            character.PreviewCameraShot(shot);
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("Plays this draft now (3D free camera only). Ending the current action ends it early.");
+        ImGui::PopID();
+        return isChanged;
+    }
+
     void FileControls(LucianSettingsEditor& editor, LucianCharacter& character, bool isActionSettings)
     {
         using Command = LucianSettingsEditor::Command;
@@ -660,7 +794,7 @@ namespace
         ImGui::EndDisabled();
         const bool isModified = isActionSettings ? editor.IsActionSettingsModified : editor.IsAnimationDefinitionsModified;
         ImGui::TextUnformatted(isModified ? "Unsaved draft changes" : "No unsaved draft edits");
-        ImGui::TextDisabled("%s", isActionSettings ? "assets/settings/lucian.json (actions only)" : "assets/settings/lucian_animations.json");
+        ImGui::TextDisabled("%s", isActionSettings ? "assets/settings/lucian.json (actions and camera shots)" : "assets/settings/lucian_animations.json");
         ImGui::TextWrapped("%s", editor.Message.c_str());
         ImGui::Separator();
     }
@@ -730,7 +864,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
             ImGui::TextDisabled("Only attack actions use the hitbox and attack settings.");
         }
     }
-    isChanged |= DrawEvents(actionSettings, isAttack);
+    isChanged |= DrawEvents(actionSettings, isAttack, editor.ActionSettings);
     if (ImGui::CollapsingHeader("Transitions"))
     {
         ImGui::PushID("Transitions");
@@ -750,6 +884,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= DrawTransitions(editor.ActionSettings.FreeTransitions, nullptr);
         ImGui::PopID();
     }
+    isChanged |= DrawCameraShots(editor.ActionSettings, character);
     if (ImGui::CollapsingHeader("Charge levels"))
     {
         ImGui::BeginDisabled(!usage.IsChargeUsed);

@@ -16,6 +16,19 @@ struct CameraLockFramingSettings
     float UnlockLookSpeed = 0.0f;
 };
 
+// 動作の特殊運鏡が通常の構図へ足す量。キャラクターが混合の重みを掛けてから渡す。
+// Position／LookAt はカメラの局所座標（x 右・y 上・z 前）。Position だけを動かしても注視点は変わらない。
+// Pitch は正でカメラが上がって見下ろす。
+struct CameraShotOffset
+{
+    DirectX::SimpleMath::Vector3 Position{};
+    DirectX::SimpleMath::Vector3 LookAt{};
+    float ArmLength = 0.0f;
+    float FieldOfViewDegrees = 0.0f;
+    float YawDegrees = 0.0f;
+    float PitchDegrees = 0.0f;
+};
+
 // 命中の強度ごとに、描画用カメラの揺れを調整する。
 struct CameraShakeSettings
 {

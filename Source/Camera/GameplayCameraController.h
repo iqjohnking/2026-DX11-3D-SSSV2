@@ -24,7 +24,8 @@ public:
     static bool IsValidAreaCameraSettings(const AreaCameraSettings& settings);
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     AreaCameraSettings GetAreaCameraSettings() const;
-    bool IsFieldOfViewTransitionActive() const { return m_IsFovTransition; }
+    // 運鏡で一時的に変えた FOV も、区域の設定値として引き継がせないため遷移中に含める。
+    bool IsFieldOfViewTransitionActive() const { return m_IsFovTransition || m_ShotFieldOfViewRadians != 0.0f; }
 
     void SetPlayerPreferences(const PlayerPreferencesData& preferences) { m_PlayerPreferences = preferences; }
     const GameplayCameraControllerSettings& GetSettings() const { return m_Settings; }
@@ -50,4 +51,7 @@ private:
     AreaCameraSettings m_AreaSettings{};
     DirectX::SimpleMath::Vector3 m_LookAheadOffset{};
     bool m_IsFovTransition = false;
+    // 前フレームに足した運鏡の量。自動追従の目標角と FOV の基準から差し引く。
+    float m_ShotYawRadians = 0.0f;
+    float m_ShotFieldOfViewRadians = 0.0f;
 };

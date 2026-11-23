@@ -126,6 +126,7 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
     m_IsLockLookTransition = false;
     m_LockLookOffset = Vector2::Zero;
     m_LockArmLengthOffset = 0.0f;
+    m_ShotYawRadians = 0.0f;
     m_Arm.ResetState();
 }
 
@@ -148,6 +149,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         m_LockLookOffset = Vector2::Zero;
         m_LockArmLengthOffset = 0.0f;
     }
+    // 特殊運鏡は第一版では 3D の自由視角（ロック中を含む）だけに足す。2D・固定角度はカメラの方式ごとに別に設計する。
+    const CameraShotOffset shot = canLockCamera ? player->GetCameraShotOffset() : CameraShotOffset{};
     std::optional<Vector3> lockPosition;
     if (canLockCamera)
     {
@@ -208,7 +211,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
             const Vector3 toPlayer = followPosition + m_Settings.LookAtOffset - m_Arm.GetDesiredPosition();
             if (toPlayer.x * toPlayer.x + toPlayer.z * toPlayer.z > 1.0e-6f)
             {
-                const float desiredYaw = std::atan2(toPlayer.x, toPlayer.z);
+                // 前フレームの Arm は運鏡の角度を含むので、その分を引いて m_Yaw が運鏡へ流されないようにする。
+                const float desiredYaw = std::atan2(toPlayer.x, toPlayer.z) - m_ShotYawRadians;
                 m_Yaw += std::remainder(desiredYaw - m_Yaw, DirectX::XM_2PI) * Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
             }
         }
@@ -292,18 +296,36 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         m_LockArmLengthOffset = 0.0f;
     }
     // 設定を書き換えずに長さを渡し、通常と同じ追従・避障を使う。
-    const float armLength = std::max(1.0e-4f, m_Arm.GetSettings().ArmLength + m_LockArmLengthOffset);
+    const float armLength = std::max(1.0e-4f, m_Arm.GetSettings().ArmLength + m_LockArmLengthOffset + shot.ArmLength);
     // 2D は区域の臂長で構図を固定する役目なので、遮蔽物があっても鏡頭を寄せない。
     const AreaMovementMode movementMode = player->GetMovement().GetAreaMovementSettings().Mode;
     const bool is2D = movementMode == AreaMovementMode::SideAxis || movementMode == AreaMovementMode::TopDown2D;
-    m_Arm.Update(targetPosition, m_Yaw, m_Pitch, m_Collision, player.get(), deltaTime, isReset, armLength, !is2D);
-    const Vector3 position = m_Arm.GetEndPosition();
+    // 運鏡の角度は Arm へ渡す値だけに足し、m_Yaw／m_Pitch（プレイヤーの視角）は変えない。
+    m_ShotYawRadians = DirectX::XMConvertToRadians(shot.YawDegrees);
+    const float armPitchLimit = DirectX::XMConvertToRadians(88.0f);
+    const float armPitch = std::clamp(m_Pitch + DirectX::XMConvertToRadians(shot.PitchDegrees), -armPitchLimit, armPitchLimit);
+    m_Arm.Update(targetPosition, m_Yaw + m_ShotYawRadians, armPitch, m_Collision, player.get(), deltaTime, isReset, armLength, !is2D);
+    Vector3 position = m_Arm.GetEndPosition();
+    // 運鏡の局所座標は Arm の視線方向を基準にする。真上・真下を向く場合は位置と注視点をずらさない。
+    Vector3 shotLookAtOffset = Vector3::Zero;
+    const Vector3 shotForward = m_Arm.GetForwardDirection();
+    Vector3 shotRight = Vector3::Up.Cross(shotForward);
+    if (shotRight.LengthSquared() > 1.0e-6f)
+    {
+        shotRight.Normalize();
+        const Vector3 shotUp = shotForward.Cross(shotRight);
+        // shortcut: 位置のずらしは Arm の避障を通らないので、壁際では壁に入り得る。問題になったら Arm の避障へ渡す。
+        position += shotRight * shot.Position.x + shotUp * shot.Position.y + shotForward * shot.Position.z;
+        shotLookAtOffset = shotRight * shot.LookAt.x + shotUp * shot.LookAt.y + shotForward * shot.LookAt.z;
+    }
     Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
     if (canLockCamera && m_Arm.GetSettings().FocusRadius <= 0.0f)
     {
         // 半径が無効なら従来どおり主役を見る。有効時は支点を見て範囲内の動きを許す。
         lookAt = targetPosition + m_Settings.LookAtOffset;
     }
+    lookAt += shotLookAtOffset;
+    lockLookPosition += shotLookAtOffset;
     const Vector3 direction = lookAt - position;
     // 臂が支点まで縮んだ場合も、位置を動かさずに有効な視線を作る。
     if (direction.LengthSquared() < 1.0e-6f || direction.Cross(Vector3::Up).LengthSquared() < 1.0e-6f)
@@ -368,16 +390,24 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
             std::cos(yaw) * std::cos(pitch)};
     }
     camera.SetView(position, lookAt);
+    // 区域の遷移は運鏡の量を除いた基準の FOV で進め、最後に今回の運鏡の量を足す。
+    float fov = camera.GetFieldOfView() - m_ShotFieldOfViewRadians;
     if (m_IsFovTransition)
     {
         const float desiredFov = DirectX::XMConvertToRadians(m_AreaSettings.FieldOfViewDegrees);
-        float fov = camera.GetFieldOfView() + (desiredFov - camera.GetFieldOfView()) *
-            Blend(m_AreaSettings.FieldOfViewSmoothSpeed, deltaTime);
+        fov += (desiredFov - fov) * Blend(m_AreaSettings.FieldOfViewSmoothSpeed, deltaTime);
         if (isReset || std::abs(fov - desiredFov) < 1.0e-5f)
         {
             fov = desiredFov;
             m_IsFovTransition = false;
         }
-        camera.SetPerspective(fov, camera.GetNearPlane(), camera.GetFarPlane());
+    }
+    const float shotFov = std::clamp(fov + DirectX::XMConvertToRadians(shot.FieldOfViewDegrees),
+        DirectX::XMConvertToRadians(1.0f), DirectX::XMConvertToRadians(179.0f));
+    // 範囲で切った後の実際の差を覚え、次のフレームに正しく引けるようにする。
+    m_ShotFieldOfViewRadians = shotFov - fov;
+    if (shotFov != camera.GetFieldOfView())
+    {
+        camera.SetPerspective(shotFov, camera.GetNearPlane(), camera.GetFarPlane());
     }
 }

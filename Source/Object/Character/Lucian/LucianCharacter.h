@@ -79,6 +79,7 @@ public:
     // カメラと子機は同じ受撃判定の中心を使う。失効した対象は返さない。
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
     DirectX::SimpleMath::Vector3 GetCameraPivotOffset() const override { return m_CameraPivotOffset; }
+    CameraShotOffset GetCameraShotOffset() const override;
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const override;
     const CameraLockFramingSettings& GetCameraLockFramingSettings() const override
     { return m_LockFraming; }
@@ -120,6 +121,8 @@ public:
         }
     }
     bool IsSkirtBoneSpringEnabled() const { return m_IsSkirtBoneSpringEnabled; }
+    // 編集中の運鏡をすぐ試す。Action は始めないので、今の Action が終われば一緒に退出する。
+    void PreviewCameraShot(const LucianCameraShotSettings& shot) { StartCameraShot(shot); }
 #endif
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
@@ -167,6 +170,10 @@ private:
     void UpdateLockOn();
     void UpdateWeapons(float deltaTime);
     void UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime);
+    // Camera: イベントの運鏡。新しい運鏡は今の重みから入り直し、Action の終了で退出を始める。
+    void StartCameraShot(const LucianCameraShotSettings& shot);
+    void ReleaseCameraShot();
+    void UpdateCameraShot(float deltaTime);
     bool IsPodHoldGripActive() const;
     void UpdatePodHoldSway(const Vector3& velocityBeforeMovement, float deltaTime);
     DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
@@ -287,6 +294,12 @@ private:
     // 上を向くときにカメラの支点を子機へ寄せる量（0 から 1、ゆっくり追う）と、その結果のずらし。
     float m_DroneCameraBlend = 0.0f;
     DirectX::SimpleMath::Vector3 m_CameraPivotOffset = DirectX::SimpleMath::Vector3::Zero;
+    // 再生中の運鏡（設定の写し）。区間は入る（維持を含む）か退出のどちらかで、経過秒はその区間の始めから数える。
+    std::optional<LucianCameraShotSettings> m_CameraShot;
+    bool m_IsCameraShotReleased = false;
+    float m_CameraShotSeconds = 0.0f;
+    float m_CameraShotStartWeight = 0.0f;
+    float m_CameraShotWeight = 0.0f;
     LucianSword m_Sword;
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。
     LucianSwordSlashes m_SwordSlashes;

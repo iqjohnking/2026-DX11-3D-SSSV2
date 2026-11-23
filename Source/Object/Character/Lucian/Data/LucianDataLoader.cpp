@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <stdexcept>
@@ -333,6 +334,37 @@ namespace
         ReadChargeLevels(object, actionSettings, context);
     }
 
+    void ReadCameraShots(const Json& document, LucianActionSettingsSet& result, const std::string& context)
+    {
+        const Json& shots = JsonData::Object(document, "cameraShots", context);
+        const std::string shotsContext = context + ".cameraShots";
+        for (const auto& [name, entry] : shots.items())
+        {
+            const std::string shotContext = shotsContext + "." + name;
+            JsonData::CheckKeys(entry, {"positionOffset", "lookAtOffset", "armLengthOffset", "fieldOfViewOffsetDegrees",
+                "yawOffsetDegrees", "pitchOffsetDegrees", "blendInSeconds", "holdSeconds", "blendOutSeconds"}, true, shotContext);
+            LucianCameraShotSettings shot;
+            JsonData::Read(entry, "positionOffset", shot.Offset.Position, shotContext);
+            JsonData::Read(entry, "lookAtOffset", shot.Offset.LookAt, shotContext);
+            JsonData::Read(entry, "armLengthOffset", shot.Offset.ArmLength, shotContext);
+            JsonData::Read(entry, "fieldOfViewOffsetDegrees", shot.Offset.FieldOfViewDegrees, shotContext);
+            JsonData::Read(entry, "yawOffsetDegrees", shot.Offset.YawDegrees, shotContext);
+            JsonData::Read(entry, "pitchOffsetDegrees", shot.Offset.PitchDegrees, shotContext);
+            JsonData::ReadNonNegative(entry, "blendInSeconds", shot.BlendInSeconds, shotContext);
+            JsonData::ReadNonNegative(entry, "holdSeconds", shot.HoldSeconds, shotContext);
+            JsonData::ReadNonNegative(entry, "blendOutSeconds", shot.BlendOutSeconds, shotContext);
+            if (std::abs(shot.Offset.FieldOfViewDegrees) >= 170.0f)
+            {
+                JsonData::Fail(shotContext + ".fieldOfViewOffsetDegrees", "must be between -170 and 170.");
+            }
+            if (std::abs(shot.Offset.PitchDegrees) >= 89.0f)
+            {
+                JsonData::Fail(shotContext + ".pitchOffsetDegrees", "must be between -89 and 89.");
+            }
+            result.CameraShots[name] = shot;
+        }
+    }
+
     LucianActionSettingsSet ReadActionSettingsSet(const Json& document, const std::string& context)
     {
         LucianActionSettings defaults;
@@ -428,6 +460,7 @@ namespace
         }
         ReadTransitions(document, "freeTransitions", result.FreeTransitions, context);
         ValidateTransitions(result.FreeTransitions, nullptr, context + ".freeTransitions");
+        ReadCameraShots(document, result, context);
         if (!result.IsValid())
         {
             JsonData::Fail(actionsJsonContext, "contains values outside the allowed ranges; transitions are only allowed on actions that decide their own end.");
@@ -514,10 +547,10 @@ namespace
     LucianCharacterData DecodeCharacter(const Json& document)
     {
         const std::string context = LucianDataLoader::kCharacterPath;
-        // 9 で死亡演出を追加した。
-        JsonData::RequireFormatVersion(document, 9, context);
+        // 9 で死亡演出、10 で特殊運鏡（cameraShots）を追加した。
+        JsonData::RequireFormatVersion(document, 10, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "lockOn", "justEvade", "justEvadeAttack", "swordSlashes", "death"}, true, context);
+            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "justEvadeAttack", "swordSlashes", "death"}, true, context);
         LucianCharacterData data;
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
@@ -1278,6 +1311,22 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
             document["actions"][name] = std::move(entry);
         }
         document["freeTransitions"] = WriteTransitions(actionSettingsSet.FreeTransitions);
+        OrderedJson& shots = document["cameraShots"];
+        shots = OrderedJson::object();
+        for (const auto& [name, shot] : actionSettingsSet.CameraShots)
+        {
+            const CameraShotOffset& offset = shot.Offset;
+            shots[name] = {
+                {"positionOffset", {JsonData::Number(offset.Position.x), JsonData::Number(offset.Position.y), JsonData::Number(offset.Position.z)}},
+                {"lookAtOffset", {JsonData::Number(offset.LookAt.x), JsonData::Number(offset.LookAt.y), JsonData::Number(offset.LookAt.z)}},
+                {"armLengthOffset", JsonData::Number(offset.ArmLength)},
+                {"fieldOfViewOffsetDegrees", JsonData::Number(offset.FieldOfViewDegrees)},
+                {"yawOffsetDegrees", JsonData::Number(offset.YawDegrees)},
+                {"pitchOffsetDegrees", JsonData::Number(offset.PitchDegrees)},
+                {"blendInSeconds", JsonData::Number(shot.BlendInSeconds)},
+                {"holdSeconds", JsonData::Number(shot.HoldSeconds)},
+                {"blendOutSeconds", JsonData::Number(shot.BlendOutSeconds)}};
+        }
         const LucianCharacterData decoded = DecodeCharacter(document);
         const LucianAnimationDefinitionSet animationDefinitions = DecodeAnimationDefinitions(JsonData::LoadAsset(kAnimationDefinitionPath));
         if (!decoded.ActionSettings.IsCompatible(animationDefinitions))
@@ -1351,6 +1400,14 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
                 if (found->Settings.Category == SoundCategory::BGM || (found->Settings.IsLooping && event.Repeat == LucianEventRepeat::EachLoop))
                 {
                     error = context + "action sounds must be SE; a looping sound uses repeat once.";
+                    return false;
+                }
+            }
+            else if (kind == LucianActionEventKind::Camera)
+            {
+                if (!actionSettingsSet.CameraShots.contains(GetLucianActionEventResourceName(event.Name)))
+                {
+                    error = context + "unknown " + event.Name + " (not in cameraShots)";
                     return false;
                 }
             }

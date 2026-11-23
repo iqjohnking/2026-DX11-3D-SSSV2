@@ -87,6 +87,17 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
         const std::uint64_t phaseSerial = event.Phase.has_value() ? m_PhaseSerial : 0;
         m_StartedEffects.push_back({effectName, event.Offset, m_ActionEventSerial, phaseSerial});
     }
+    else if (kind == LucianActionEventKind::Camera)
+    {
+        if (m_Character.IsActionPresentationActive()) return;
+
+        const auto& shots = m_Character.GetActionSettings().CameraShots;
+        const auto shot = shots.find(GetLucianActionEventResourceName(name));
+        if (shot != shots.end())
+        {
+            m_Character.StartCameraShot(shot->second);
+        }
+    }
     else if (kind == LucianActionEventKind::Sound)
     {
         if (m_Character.IsActionPresentationActive()) return;
@@ -129,6 +140,8 @@ void LucianActionController::StopEventSounds(bool isStoppingAllSounds)
 void LucianActionController::EndActionEvents()
 {
     StopEventSounds(true);
+    // 運鏡は Action が持つ。中断でも残りの維持時間を飛ばして退出する。Phase の切替では止めない。
+    m_Character.ReleaseCameraShot();
     ++m_ActionEventSerial;
     m_IsActionEventActive = false;
     m_EventDefinitions.clear();
