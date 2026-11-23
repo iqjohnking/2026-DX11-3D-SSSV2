@@ -27,7 +27,7 @@
 
 每一幀：
 
-1. **量**（`Update`）：腰的水平位移，以及這一幀轉了多少（`m_RootMotionDelta.Yaw`）。只有 RunTurn180 會量旋轉。
+1. **量**（`Update`）：腰的水平位移，以及這一幀轉了多少（`m_RootMotionDelta.Yaw`）。只有 RunTurn180 會量旋轉。兩者都依 Action 時計查素材的腰位置表（`RootCurve`），不從混合中的畫面姿勢量，所以從跑步混進來的那段也照素材的位移和轉角走。
 2. **搬**（`UpdateRootMotionRotationAndVelocity`）：
    - 旋轉：直接加到 Actor 的方向上。
    - 位移：用**開始時的方向**（`m_ActionStartYaw`，在 `BeginRunTurn` → `ResetForActionStart` 時記下）換算成世界座標的速度。

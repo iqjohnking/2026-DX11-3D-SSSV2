@@ -46,6 +46,16 @@ float LucianActionPhaseSettings::GetDurationSeconds(float fullClipSeconds) const
     return seconds;
 }
 
+// TimeAndStop は始まった時点では全体の進度を持たないが、終わる時刻は決まる（時間と停止位置の遅い方）。
+std::optional<float> LucianActionPhaseSettings::GetFixedEndSeconds(float fullClipSeconds) const
+{
+    if (IsTimed()) return GetDurationSeconds(fullClipSeconds);
+
+    if (End != LucianPhaseEnd::TimeAndStop) return std::nullopt;
+
+    return std::max(DurationSeconds, fullClipSeconds * (Playback.StopClipRatio - Playback.StartClipRatio) / Playback.PlaybackSpeed);
+}
+
 bool LucianActionPhaseSettings::IsValid() const
 {
     const bool isValid = Phase >= LucianPhase::Main && Phase <= LucianPhase::Charge &&
@@ -292,6 +302,7 @@ bool LucianActionSettingsSet::IsValid() const
             !MathUtil::IsNonNegative(actionSettings.AccelerationSeconds) || !MathUtil::IsNonNegative(actionSettings.DecelerationSeconds) ||
             // 時間と向きの条件（内積は -1 から 1）。
             !MathUtil::IsNonNegative(actionSettings.TimeoutSeconds) || !MathUtil::IsNonNegative(actionSettings.DirectionMemorySeconds) ||
+            !MathUtil::IsNonNegative(actionSettings.RootMotionDelaySeconds) ||
             !std::isfinite(actionSettings.DirectionDot) || actionSettings.DirectionDot < -1.0f || actionSettings.DirectionDot > 1.0f ||
             // 旋回時間、ジャンプ、跳ねの減衰（0 から 1）。
             !MathUtil::IsNonNegative(actionSettings.TurnSeconds) || !MathUtil::IsNonNegative(actionSettings.JumpVelocity) ||
@@ -361,12 +372,13 @@ bool LucianActionSettingsSet::IsValid() const
         if (actionSettings->Phases[0].End != End::Input) return false;
     }
 
-    // 素材の再生が終わったら終える Action。
+    // 素材の再生が終わったら終える Action。止まる演出は、停止位置で止めたまま少し待ってから終えてもよい（TimeAndHold）。
     for (const LucianActionSettings* actionSettings : {&RunTurn180, &AttackA, &AttackB, &AttackC, &JumpStart, &DoubleJump, &Land, &RunToStop})
     {
         for (const LucianActionPhaseSettings& phase : actionSettings->Phases)
         {
-            if (phase.End != End::Animation) return false;
+            const bool isStopHold = actionSettings == &RunToStop && phase.End == End::TimeAndStop;
+            if (phase.End != End::Animation && !isStopHold) return false;
         }
     }
 

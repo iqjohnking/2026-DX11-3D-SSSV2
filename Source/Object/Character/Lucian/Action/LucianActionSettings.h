@@ -32,6 +32,8 @@ struct LucianActionPhaseSettings
 {
     bool IsValid() const;
     float GetDurationSeconds(float fullClipSeconds) const;
+    // 終わる時刻が決まるPhaseの長さ（先行表示の基準）。入力待ち・接地・溜めなどは nullopt。
+    std::optional<float> GetFixedEndSeconds(float fullClipSeconds) const;
     LucianPhase Phase = LucianPhase::Main;
     LucianAnimationState Animation = LucianAnimationState::Count;
     LucianPhaseEnd End = LucianPhaseEnd::Input;
@@ -146,6 +148,9 @@ struct LucianActionSettings
 
     float TimeoutSeconds = 0.0f;
     float DirectionMemorySeconds = 0.0f;
+    // RunToStop 専用の特例：Root Motion を姿勢より何秒遅らせるか。姿勢が先に止まり、体が少し滑ってから止まる。
+    // 素材の移動が姿勢より先に止まっているのを補う。詳しくは docs/troubleshooting/root-motion-run-to-stop.md。
+    float RootMotionDelaySeconds = 0.0f;
     float DirectionDot = 0.0f;
     float TurnSeconds = 0.0f;
     // JumpStart は接地ジャンプ、DoubleJump は空中ジャンプ、AirAttack は開始時の小さな跳ね上がりの初速。他のActionでは使わない。

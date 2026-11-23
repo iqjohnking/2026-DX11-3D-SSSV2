@@ -85,8 +85,8 @@ public:
     // 不定長のActionは nullopt。Phaseが切り替わっても進度を巻き戻さない。
     std::optional<float> GetActionRatio() const;
     std::optional<float> GetTotalActionSeconds() const;
-    // Actionが終わるまでの残り秒数（放して短くなった回避も実際の終わりで数える）。不定長のActionは nullopt。
-    std::optional<float> GetSecondsUntilActionEnd() const;
+    // 現在のPhaseが終わるまでの残り秒数（放して短くなった回避も実際の終わりで数える）。終わりが決まらないPhaseは nullopt。
+    std::optional<float> GetSecondsUntilPhaseEnd() const;
     // 操作判定を読むだけで、入力・時間・回数を消費しない。outHints は毎回作り直す。
     void GetActionHints(const Input& input, std::vector<ActionHint>& outHints) const;
 

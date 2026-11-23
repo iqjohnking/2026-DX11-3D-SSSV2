@@ -9,10 +9,10 @@
     開始位置の秒数 = 対象クリップの実再生秒数 × 正規化位置。
     PlaybackSpeed を変えると換算秒数は変わるが、指定した再生位置の割合は変わらない。
 
-■ ExitClipRatio：A のどこで遷移を開始するか（JSON: exitClipRatio、UI: Exit Clip Ratio）
-    A の全クリップに対する 0～1 の位置。B の開始位置やブレンド時間ではない。
-    UI の Source exit 秒数 = GetFullClipSeconds(A) × ExitClipRatio。
-    動作側の DurationSeconds 上限に対する割合ではない。Early の出口は動作終了より前に置く。
+■ EarlySeconds：A の Phase が終わる何秒前に先行表示を始めるか（JSON: earlySeconds、UI: Early Seconds）
+    BeforeEnd のときだけ使う。秒（ゲーム時間）。終わりを基準にするので、
+    A の停止位置（holdClipRatio）・再生速度・DurationSeconds を変えても、終わりの手前の同じ秒数で始まる。
+    素材の割合で始点を書くと、停止位置を変えたときに始点が取り残される（停止位置より後ろの始点は永遠に来ない）。
 
 ■ TargetStartClipRatio：B のどこから再生するか（JSON: targetStartClipRatio、UI: Target Start Clip Ratio）
     B の全クリップに対する 0～1 の開始位置。A の現在時刻は変更しない。
@@ -26,25 +26,22 @@
     0.15 は 0.15 秒。クリップの割合ではなく、PlaybackSpeed でも割らない。
     ブレンド終了と、攻撃・収刀の正式な動作終了は別の判定。
 
-■ StartMode：上記の出口を使う方法
+■ StartMode：先行表示をするか
     正式な遷移は常に動作側が要求した時点で始まる。遷移設定で開始を遅らせることはない。
-    Immediate：先行表示をしない。ExitClipRatio は使わない。
-    EarlyExit（JSON は "EarlyExitTime"）：次の候補が分かり、A が出口に達したら、表示専用の B を先に混ぜる。
+    Immediate：先行表示をしない。EarlySeconds は使わない。
+    BeforeEnd（JSON も "BeforeEnd"）：次の候補が分かり、A の Phase の残りが EarlySeconds 以下になったら、表示専用の B を先に混ぜる。
+        EarlySeconds = BlendSeconds なら、混合がちょうど Phase の終わりで済む。
+        Phase の残り秒数は動作側が渡す（放して短くなった回避も実際の終わりで数える）。
+        終わりが決まらない Phase（入力待ち・溜めなど）では先行表示しない。
         正式動作の時計・攻撃イベント・収刀終了・入力解放は元の規則で進む。
         表示が収刀や次の攻撃になっても、正式な攻撃判定が残る場合がある。
         正式に B へ移る時、先行表示済みの姿勢は巻き戻さない。表示時刻と正式時刻は異なり得る。
-        プレビュー操作では指定出口まで待つ。実ゲームの動作開始許可を示すものではない。
-    BeforeActionEnd（JSON も "BeforeActionEnd"）：A の動作が終わる BlendSeconds 秒前から、表示専用の B を先に混ぜる。
-        混合がちょうど動作の終わりで済む。ExitClipRatio は使わない。
-        長さが押し方で変わる動作（回避など）用。素材の再生位置では「動作の終わりの手前」を表せないため。
-        動作の残り秒数は動作側が渡す。残り秒数が決まらない動作（入力待ちなど）では先行表示しない。
-        表示の扱い（正式時計・巻き戻さない等）は EarlyExit と同じ。
 
-■ 換算例（説明用に A = 2.0 秒、B = 1.0 秒と仮定。実際の素材の固定値ではない）
-    ExitClipRatio = 0.6：A の 1.2 秒地点が出口。
+■ 例（説明用に A の Phase = 0.8 秒、B = 1.0 秒と仮定）
+    EarlySeconds = 0.2：A の 0.6 秒地点で先行表示を始める。
     TargetStartClipRatio = 0.3：B の 0.3 秒地点から再生。
     BlendSeconds = 0.15：混合に 0.15 秒使う。
-    実際の換算秒数は F3 の遷移エディターにある Source exit / Target Start Seconds で確認する。
+    実際の秒数は F3 の遷移エディターの時間軸で確認する。
 
 攻撃イベント、収刀時間と移動キャンセルは LucianActionSettings.h（assets/settings/lucian.json）を参照する。
 この設定だけで動作の許可条件と時間は変更しない。
@@ -56,13 +53,13 @@
 #include "Graphics/Animation/Animator.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationDefinition.h"
 
-enum class AnimationTransitionStartMode { Immediate, EarlyExit, BeforeActionEnd };
+enum class AnimationTransitionStartMode { Immediate, BeforeEnd };
 
 // Actionの許可とは分離した、Animation A → B の表示設定。値は設定ファイルが持ち、ここは中性値だけを置く。
 struct AnimationTransitionSettings
 {
     AnimationTransitionStartMode StartMode = AnimationTransitionStartMode::Immediate;
-    float ExitClipRatio = 0.0f;
+    float EarlySeconds = 0.0f;
     float BlendSeconds = 0.0f;
     float TargetStartClipRatio = 0.0f;
     Animator::BlendCurve Curve = Animator::BlendCurve::Linear;

@@ -19,8 +19,8 @@
 // 先行表示をしていない間は、両者は同じ素材を同じ位置で再生している。
 //
 // ===== Root Motion の流れ（RunTurn180・RunToStop）=====
-// 1. Update：Animator を進め、Hips の前回からの水平移動と旋回を m_RootMotionDelta に入れる。
-//    先行表示中は Animator が別の位置を再生しているため、読み込み時に取った Hips の表（RootCurve）をAction時計の位置で引く。
+// 1. Update：Action時計を進め、正式Actionの素材の Hips の前回からの水平移動と旋回を m_RootMotionDelta に入れる。
+//    Hips は表示中の姿勢から量らず、読み込み時に取った表（RootCurve）をAction時計の位置で引く（混合・先行表示の影響を受けない）。
 // 2. CorrectPose：姿勢の Hips を開始時の水平位置へ戻し、Actor へ渡した旋回も戻す。
 //    こうしないと Actor が素材の分だけ動いた上に、姿勢もさらに同じだけ動いて二重に進む・回る。
 // 3. Action（LucianAction_Locomotion / LucianAction_RunTurn）：差分を受け取り、開始時の向きでワールドの速度にして移動へ渡す。
@@ -279,30 +279,20 @@ void LucianAnimationController::Update(float deltaTime)
     if (!definition || !playback) return;
 
     ApplyPlaybackToAnimators();
-#if defined(_DEBUG)
-    if (m_PreviewPending && definition->IsLooping)
-    {
-        // ループが 0 に戻っても、今回の要求が通過した終了位置を失わない。
-        const float duration = GetFullClipSeconds(m_AnimationState);
-        const float advance = (duration > 0.0f && std::isfinite(deltaTime)) ? std::max(deltaTime, 0.0f) / duration : 0.0f;
-        m_PreviewPending->SourceClipRatio = std::max(m_PreviewPending->SourceClipRatio, GetClipRatio() + advance);
-    }
-#endif
     using namespace DirectX::SimpleMath;
     const bool isVictoryPlaying = m_PlayingVictorySpeed.has_value();
-    const bool isRootMotionUsed = !isVictoryPlaying && IsRootMotionAnimation(m_AnimationState) && m_RootMotionNodeIndex >= 0;
-    // 先行表示中は Animator が正式Actionと別の位置を再生しているので、Hips は表（RootCurve）をAction時計の位置で引く。
-    const RootCurve* rootCurve = (isRootMotionUsed && m_IsEarlyDisplay) ? FindRootCurve(m_ActionClock.Clip.get()) : nullptr;
+    // Hips は表示中の姿勢ではなく、正式Actionの素材の表（RootCurve）をAction時計の位置で引く。
+    // 表示の混合や先行表示が Actor の移動に混ざらない。表が無い素材は移動を渡さない（読み込み時に全素材分作るので通常は起きない）。
+    const RootCurve* rootCurve = FindRootCurve(m_ActionClock.Clip.get());
+    const bool isRootMotionUsed = !isVictoryPlaying && IsRootMotionAnimation(m_AnimationState) && m_RootMotionNodeIndex >= 0 && rootCurve;
+    // 特例（RunToStop だけ）：Root Motion を姿勢より m_RootMotionDelaySeconds 遅らせる。再生範囲の先頭より前は先頭で止める。
+    const LucianPlaybackSettings* rootPlayback = FindAppliedPlayback(m_AnimationState);
+    const float fullClipSeconds = GetFullClipSeconds(m_AnimationState);
+    const float rootDelayRatio = (fullClipSeconds > 0.0f) ? m_RootMotionDelaySeconds / fullClipSeconds : 0.0f;
     const auto sampleRoot = [&](Vector3& position, float& yaw)
     {
-        if (rootCurve)
-        {
-            rootCurve->Sample(m_ActionClock.GetNormalizedTime(), position, yaw);
-            return;
-        }
-        const Matrix root = m_Animator.GetNodeModelMatrix(m_RootMotionNodeIndex);
-        position = root.Translation();
-        yaw = GetYaw(root);
+        const float startRatio = rootPlayback ? rootPlayback->StartClipRatio : 0.0f;
+        rootCurve->Sample(std::max(m_ActionClock.GetNormalizedTime() - rootDelayRatio, startRatio), position, yaw);
     };
     // 素材の最初の Update では、進める前の（開始位置の）Hips を固定位置と前回値にする。
     // 進めた後で取ると、最初のフレームの移動が差分から抜け落ちる。
@@ -329,11 +319,6 @@ void LucianAnimationController::Update(float deltaTime)
             OutputDebugStringA((std::string("[LucianAnimation] Action clock differs from Animator: ") + GetAnimationStateName(m_AnimationState) +
                 " clock=" + std::to_string(m_ActionClock.GetNormalizedTime()) + " animator=" + std::to_string(m_Animator.GetNormalizedTime()) + "\n").c_str());
         }
-    }
-    // 停止中のプレビューは、実際に進んだ位置だけで終了位置を判定する。
-    if (m_PreviewPending && !definition->IsLooping)
-    {
-        m_PreviewPending->SourceClipRatio = std::max(m_PreviewPending->SourceClipRatio, GetClipRatio());
     }
 #endif
     // 差分は正式Actionの素材の Hips から取る。先行表示した次の候補の素材は見た目だけで、Actor を動かさない。
@@ -451,6 +436,8 @@ void LucianAnimationController::ResetRootMotion()
     m_IsRootMotionInitialized = false;
     m_RootYaw = 0.0f;
     m_RootMotionDelta = {};
+    // 遅らせるのは RunToStop だけ。素材を切り替えるたびに戻し、RunToStop の開始時に Action 側が入れ直す。
+    m_RootMotionDelaySeconds = 0.0f;
 #if defined(_DEBUG)
     m_IsClockMismatchReported = false;
 #endif
@@ -515,7 +502,7 @@ void LucianAnimationController::ApplyPlaybackToAnimators()
 }
 
 void LucianAnimationController::PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio,
-    std::optional<float> secondsUntilActionEnd)
+    std::optional<float> secondsUntilPhaseEnd)
 {
     if (!nextAnimation || *nextAnimation == m_AnimationState || !HasAnimationClip(*nextAnimation))
     {
@@ -527,20 +514,9 @@ void LucianAnimationController::PrepareEarlyTransition(std::optional<State> next
     {
         settings.TargetStartClipRatio = *targetStartClipRatio;
     }
-    // 先行表示を始めてよいか。EarlyExit は素材の再生位置、BeforeActionEnd はActionの残り秒数で決める。
-    bool isEarlyStartReached = false;
-    switch (settings.StartMode)
-    {
-    case AnimationTransitionStartMode::EarlyExit:
-        isEarlyStartReached = GetClipRatio() >= settings.ExitClipRatio;
-        break;
-    case AnimationTransitionStartMode::BeforeActionEnd:
-        // 混合がちょうどActionの終わりで済むよう、残りが混合秒数以下になったら始める。
-        isEarlyStartReached = secondsUntilActionEnd && *secondsUntilActionEnd <= settings.BlendSeconds;
-        break;
-    case AnimationTransitionStartMode::Immediate:
-        break;
-    }
+    // Phase の残りが EarlySeconds 以下になったら先行表示を始める。
+    const bool isEarlyStartReached = settings.StartMode == AnimationTransitionStartMode::BeforeEnd &&
+        secondsUntilPhaseEnd && *secondsUntilPhaseEnd <= settings.EarlySeconds;
     if (!isEarlyStartReached)
     {
         CancelEarlyTransition();
@@ -649,17 +625,14 @@ bool LucianAnimationController::RequestTransition(State state, const AnimationTr
         return true;
     }
 #if defined(_DEBUG)
-    // プレビューだけは Early の出口まで待ち、実ゲームで先行表示が始まる位置を確認できるようにする。
-    if (IsPreviewing() && settings.StartMode == AnimationTransitionStartMode::EarlyExit)
+    // プレビューだけは先行表示の始点まで待ち、実ゲームで先行表示が始まる位置を確認できるようにする。
+    // shortcut: 残りは再生範囲（停止位置まで）から数え、Phase の DurationSeconds 上限は見ない。上限で切る Phase をプレビューで正確に見たくなったら Phase を渡す。
+    const LucianPlaybackSettings* playback = FindAppliedPlayback(m_AnimationState);
+    if (IsPreviewing() && settings.StartMode == AnimationTransitionStartMode::BeforeEnd && playback && !IsLooping(m_AnimationState) &&
+        (playback->StopClipRatio - GetClipRatio()) * GetFullClipSeconds(m_AnimationState) > settings.EarlySeconds)
     {
-        const bool isSameRequest = m_PreviewPending && m_PreviewPending->From == m_AnimationState && m_PreviewPending->To == state;
-        const float sourceClipRatio = isSameRequest ?
-            std::max(GetClipRatio(), m_PreviewPending->SourceClipRatio) : GetClipRatio();
-        if (sourceClipRatio < settings.ExitClipRatio)
-        {
-            m_PreviewPending = PreviewTransition{m_AnimationState, state, sourceClipRatio};
-            return false;
-        }
+        m_PreviewPending = PreviewTransition{m_AnimationState, state};
+        return false;
     }
 #endif
     return BeginTransition(state, settings);
@@ -716,7 +689,10 @@ bool LucianAnimationController::BeginTransition(State state, const AnimationTran
         // 先行表示中だった場合は、表示が目標の先頭から再生し直すので、混合が終われば先行表示をやめられる。
         m_IsDisplayAlignedToAction = true;
     }
-    m_ActionClock.Play(GetClip(state), IsLooping(state), GetPlaybackSpeed(state), settings.TargetStartClipRatio);
+    // 先行表示した目標へ移るときは、Action時計を表示の位置から始めて表示とそろえる。
+    // 目標の先頭から数えると、表示だけが先に停止位置へ着いて止まり、Action の終わりまで余計に待つ。
+    const float clockStartClipRatio = isEarlyTargetReached ? m_Animator.GetNormalizedTime() : settings.TargetStartClipRatio;
+    m_ActionClock.Play(GetClip(state), IsLooping(state), GetPlaybackSpeed(state), clockStartClipRatio);
     m_AnimationState = state;
     ApplyPlaybackToAnimators();
     ResetRootMotion();

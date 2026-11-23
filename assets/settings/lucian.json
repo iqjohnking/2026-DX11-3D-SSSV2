@@ -278,6 +278,7 @@
         "minDurationSeconds": 0.0,
         "timeoutSeconds": 0.0,
         "directionMemorySeconds": 0.0,
+        "rootMotionDelaySeconds": 0.0,
         "directionDot": -0.5,
         "turnSeconds": 0.12,
         "jumpVelocity": 0.0,
@@ -1009,11 +1010,13 @@
             ]
         },
         "RunToStop": {
+            "rootMotionDelaySeconds": 0.15,
             "phases": [
                 {
                     "name": "Main",
                     "animation": "RunToStop",
-                    "end": "Animation",
+                    "end": "TimeAndHold",
+                    "durationSeconds": 0.483,
                     "playback": {
                         "holdClipRatio": 0.37
                     }

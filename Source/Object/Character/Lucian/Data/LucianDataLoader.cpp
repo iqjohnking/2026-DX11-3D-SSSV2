@@ -302,7 +302,7 @@ namespace
         JsonData::CheckKeys(object, {"attackHitboxRadius", "attack", "startSpeed", "maxSpeed",
             "acceleration", "deceleration", "turnDegreesPerSecond", "minimumTurnSpeedScale",
             "accelerationSeconds", "decelerationSeconds", "plantSeconds", "minDurationSeconds",
-            "timeoutSeconds", "directionMemorySeconds",
+            "timeoutSeconds", "directionMemorySeconds", "rootMotionDelaySeconds",
             "directionDot", "turnSeconds",
             "jumpVelocity", "jumpGraceSeconds", "hopDecay", "events", "transitions", "chargeLevels"}, isAllRequired, context);
         JsonData::Read(object, "attackHitboxRadius", actionSettings.AttackHitboxRadius, context);
@@ -322,6 +322,7 @@ namespace
         JsonData::ReadNonNegative(object, "minDurationSeconds", actionSettings.MinDurationSeconds, context);
         JsonData::Read(object, "timeoutSeconds", actionSettings.TimeoutSeconds, context);
         JsonData::Read(object, "directionMemorySeconds", actionSettings.DirectionMemorySeconds, context);
+        JsonData::Read(object, "rootMotionDelaySeconds", actionSettings.RootMotionDelaySeconds, context);
         JsonData::Read(object, "directionDot", actionSettings.DirectionDot, context);
         JsonData::Read(object, "turnSeconds", actionSettings.TurnSeconds, context);
         JsonData::Read(object, "jumpVelocity", actionSettings.JumpVelocity, context);
@@ -1068,6 +1069,7 @@ namespace
         result["minDurationSeconds"] = JsonData::Number(value.MinDurationSeconds);
         result["timeoutSeconds"] = JsonData::Number(value.TimeoutSeconds);
         result["directionMemorySeconds"] = JsonData::Number(value.DirectionMemorySeconds);
+        result["rootMotionDelaySeconds"] = JsonData::Number(value.RootMotionDelaySeconds);
         result["directionDot"] = JsonData::Number(value.DirectionDot);
         result["turnSeconds"] = JsonData::Number(value.TurnSeconds);
         result["jumpVelocity"] = JsonData::Number(value.JumpVelocity);

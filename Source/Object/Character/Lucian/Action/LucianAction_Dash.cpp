@@ -197,7 +197,7 @@ bool LucianActionController::CanStopDashWithRunToStop(const Vector3& direction) 
 }
 
 // 回避の後に接ぐAnimationを選ぶ。方向を入れていれば Run、方向を放した前方回避なら RunToStop。
-// いつ先に混ぜ始めるかは遷移設定（BeforeActionEnd：回避の終わりの混合秒数前）が決める。Actionは元の時間で終える。
+// いつ先に混ぜ始めるかは遷移設定（BeforeEnd：回避の終わりの earlySeconds 前）が決める。Actionは元の時間で終える。
 // RunToStop の先行表示では Actor は回避の速度のまま進み、表示の腰の位置は LucianAnimationController が固定する（m_EarlyStopRootAnchor）。
 void LucianActionController::SelectDashEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const
 {

@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <memory>
+#include <optional>
 
 #include <imgui.h>
 
+#include "Object/Character/Lucian/Action/LucianActionTable.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/ObjectManager.h"
 
@@ -26,7 +29,33 @@ namespace
     };
     EditorState s_Editor;
     // AnimationTransitionStartMode の並び順。
-    constexpr const char* kStartModeNames = "Immediate\0Early Exit Time\0Before Action End\0";
+    constexpr const char* kStartModeNames = "Immediate\0Before End\0";
+
+    // 先行表示の基準になる A の Phase。同じ素材を複数の Phase が使う場合（溜め → 本体）は、終わりが決まる方を使う。
+    const LucianActionPhaseSettings* FindTimedPhase(const LucianActionSettingsSet& actionSettingsSet, State animationState)
+    {
+        for (const LucianActionTable::ActionSettingsEntry& row : LucianActionTable::kActionSettings)
+        {
+            for (const LucianActionPhaseSettings& phase : (actionSettingsSet.*row.Settings).Phases)
+            {
+                if (phase.Animation == animationState && (phase.IsTimed() || phase.End == LucianPhaseEnd::TimeAndStop))
+                {
+                    return &phase;
+                }
+            }
+        }
+        return nullptr;
+    }
+
+    // A の Phase の長さ（ゲーム時間の秒）。終わりが決まらない Phase は nullopt。回避は最長の長さ。
+    std::optional<float> GetSourcePhaseSeconds(const LucianCharacter& character, State animationState)
+    {
+        const LucianActionPhaseSettings* phase = FindTimedPhase(character.GetActionSettings(), animationState);
+        const std::shared_ptr<const AnimationClip> clip = character.GetAnimationController().GetClip(animationState);
+        if (!phase || !clip || clip->TicksPerSecond <= 0.0) return std::nullopt;
+
+        return phase->GetFixedEndSeconds(static_cast<float>(clip->Duration / clip->TicksPerSecond));
+    }
 
     LucianCharacter* FindCharacter(std::uint64_t id)
     {
@@ -64,7 +93,8 @@ namespace
         const LucianAnimationController& animationController,
         State fromAnimation,
         State toAnimation,
-        const AnimationTransitionSettings& settings)
+        const AnimationTransitionSettings& settings,
+        std::optional<float> sourcePhaseSeconds)
     {
         constexpr float kPreviewHeight = 180.0f;
         constexpr float kLabelWidth = 128.0f;
@@ -83,28 +113,22 @@ namespace
             else
             {
                 using AnimationController = LucianAnimationController;
-                const float sourceDuration = std::max(animationController.GetFullClipSeconds(fromAnimation), 0.001f);
                 const float targetDuration = std::max(animationController.GetFullClipSeconds(toAnimation), 0.001f);
-                // Immediate と BeforeActionEnd は、A の再生位置ではなくActionの終わり・割り込みで始まるため、A の長さは決まらない。
-                const bool isImmediate = settings.StartMode != AnimationTransitionStartMode::EarlyExit;
-                const float transitionStart = isImmediate
-                    ? 0.0f
-                    : sourceDuration * settings.ExitClipRatio;
+                // Before End は A の Phase の長さから始点が決まる。Immediate（と終わりが決まらない A）は要求の時点で始まり、A の長さは決まらない。
+                const bool isImmediate = settings.StartMode != AnimationTransitionStartMode::BeforeEnd || !sourcePhaseSeconds;
+                const float phaseEnd = isImmediate ? 0.0f : *sourcePhaseSeconds;
+                const float transitionStart = isImmediate ? 0.0f : std::max(phaseEnd - settings.EarlySeconds, 0.0f);
                 const float targetOffset = targetDuration * settings.TargetStartClipRatio;
                 const float blendEnd = transitionStart + settings.BlendSeconds;
-                const float sourceEnd = isImmediate ? blendEnd : std::max(sourceDuration, blendEnd);
+                const float sourceEnd = isImmediate ? blendEnd : std::max(phaseEnd, blendEnd);
                 const float targetEnd = transitionStart + std::max(targetDuration - targetOffset, settings.BlendSeconds);
                 const float timelineDuration = std::max({sourceEnd, targetEnd, 0.1f});
 
                 const char* startDescription = "Immediate: 0 s = switch request (end or interrupt)";
                 char startBuffer[64]{};
-                if (settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd)
+                if (!isImmediate)
                 {
-                    startDescription = "Before action end: 0 s = action end - blend seconds";
-                }
-                else if (settings.StartMode == AnimationTransitionStartMode::EarlyExit)
-                {
-                    std::snprintf(startBuffer, sizeof(startBuffer), "Early blend at %.0f%% of A", settings.ExitClipRatio * 100.0f);
+                    std::snprintf(startBuffer, sizeof(startBuffer), "Before end: %.2f s before the phase ends", settings.EarlySeconds);
                     startDescription = startBuffer;
                 }
                 ImGui::Text(
@@ -172,9 +196,10 @@ namespace
 
                 const float transitionStartX = timeToX(transitionStart);
                 const float blendEndX = timeToX(blendEnd);
+                // A の枠は Phase の終わりまで。混合が終わりを越える分は、A の姿勢が消えていく表示だけで、Phase は延びない。
                 drawList->AddRectFilled(
                     ImVec2(plotLeft, sourceTop),
-                    ImVec2(timeToX(sourceEnd), sourceTop + laneHeight),
+                    ImVec2(timeToX(isImmediate ? sourceEnd : phaseEnd), sourceTop + laneHeight),
                     laneColor);
                 drawList->AddRectFilled(
                     ImVec2(transitionStartX, targetTop),
@@ -196,11 +221,31 @@ namespace
                         ImVec2(transitionStartX, sourceTop + laneHeight),
                         sourceColor);
                 }
-                drawList->AddTriangleFilled(
-                    ImVec2(transitionStartX, sourceTop),
-                    ImVec2(transitionStartX, sourceTop + laneHeight),
-                    ImVec2(blendEndX, sourceTop + laneHeight),
-                    sourceColor);
+                const auto drawSourceFade = [&](ImU32 color)
+                {
+                    drawList->AddTriangleFilled(
+                        ImVec2(transitionStartX, sourceTop),
+                        ImVec2(transitionStartX, sourceTop + laneHeight),
+                        ImVec2(blendEndX, sourceTop + laneHeight),
+                        color);
+                };
+                if (isImmediate)
+                {
+                    drawSourceFade(sourceColor);
+                }
+                else
+                {
+                    // Phase の終わりより後ろは薄く描く（表示だけ残る A の姿勢）。
+                    const float phaseEndX = timeToX(phaseEnd);
+                    drawSourceFade(colorWithAlpha(ImGuiCol_PlotHistogram, 0.30f));
+                    drawList->PushClipRect(ImVec2(plotLeft, sourceTop), ImVec2(phaseEndX, sourceTop + laneHeight), true);
+                    drawSourceFade(sourceColor);
+                    drawList->PopClipRect();
+                    if (blendEndX > phaseEndX + 4.0f)
+                    {
+                        drawList->AddText(ImVec2(phaseEndX + 4.0f, sourceTop + 2.0f), mutedColor, "fade-out (display only)");
+                    }
+                }
                 drawList->AddTriangleFilled(
                     ImVec2(transitionStartX, targetTop),
                     ImVec2(blendEndX, targetTop),
@@ -219,11 +264,18 @@ namespace
                     ImVec2(transitionStartX, targetTop + laneHeight),
                     markerColor,
                     2.0f);
-                drawList->AddText(
-                    ImVec2(std::min(transitionStartX + 4.0f, plotRight - 64.0f), axisY + 1.0f),
-                    markerColor,
-                    (settings.StartMode == AnimationTransitionStartMode::EarlyExit) ? "Exit" :
-                    (settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd) ? "End - blend" : "Request");
+                const char* startLabel = isImmediate ? "Request" : "Early start";
+                // 終わりの線と重なるときは、始点の名前を線の左へ出す。
+                const float startLabelX = (!isImmediate && timeToX(phaseEnd) - transitionStartX < 72.0f) ?
+                    transitionStartX - ImGui::CalcTextSize(startLabel).x - 4.0f : std::min(transitionStartX + 4.0f, plotRight - 64.0f);
+                drawList->AddText(ImVec2(startLabelX, axisY + 1.0f), markerColor, startLabel);
+                // A の Phase の終わり（正式に B へ移る時点）。停止位置や再生速度を変えるとここが動き、始点も一緒に動く。
+                if (!isImmediate)
+                {
+                    const float phaseEndX = timeToX(phaseEnd);
+                    drawList->AddLine(ImVec2(phaseEndX, axisY), ImVec2(phaseEndX, targetTop + laneHeight), textColor, 2.0f);
+                    drawList->AddText(ImVec2(std::min(phaseEndX + 4.0f, plotRight - 32.0f), axisY + 1.0f), textColor, "End");
+                }
 
                 char sourceTime[24]{};
                 char targetTime[32]{};
@@ -234,7 +286,7 @@ namespace
                 }
                 else
                 {
-                    std::snprintf(sourceTime, sizeof(sourceTime), "%.2f s", sourceDuration);
+                    std::snprintf(sourceTime, sizeof(sourceTime), "phase %.2f s", phaseEnd);
                 }
                 std::snprintf(targetTime, sizeof(targetTime), "offset %.0f%%", settings.TargetStartClipRatio * 100.0f);
                 drawList->AddText(ImVec2(sourceLeft + 4.0f, sourceTop + 2.0f), textColor, sourceTime);
@@ -252,15 +304,9 @@ namespace
         ImGui::TextWrapped("Used by every pair without its own settings. Target start follows each action's playback start.");
         AnimationTransitionSettings settings = draft.GetDefaults();
         ImGui::PushID("Defaults");
-        int mode = static_cast<int>(settings.StartMode);
-        // Before Action End は全組み合わせへ及ぶと影響が大きいため、組み合わせごとにだけ選べる。
-        bool isChanged = ImGui::Combo("Start Mode", &mode, "Immediate\0Early Exit Time\0");
-        ImGui::SetItemTooltip("Before Action End can only be chosen per pair (Pair settings below).");
-        settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
-        ImGui::BeginDisabled(settings.StartMode != AnimationTransitionStartMode::EarlyExit);
-        isChanged |= ImGui::SliderFloat("Exit Clip Ratio (0-1)", &settings.ExitClipRatio, 0.0f, 1.0f, "%.3f");
-        ImGui::EndDisabled();
-        isChanged |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
+        // Before End は全組み合わせへ及ぶと影響が大きいため、組み合わせごとにだけ選べる。
+        ImGui::TextDisabled("Start Mode: Immediate (Before End can only be chosen per pair)");
+        bool isChanged = ImGui::DragFloat("Blend Seconds", &settings.BlendSeconds, 0.005f, 0.0f, 2.0f, "%.3f s");
         int curve = static_cast<int>(settings.Curve);
         isChanged |= ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
         settings.Curve = static_cast<Animator::BlendCurve>(curve);
@@ -268,7 +314,7 @@ namespace
         ImGui::PopID();
         if (isChanged && !draft.SetDefaults(settings))
         {
-            s_Editor.Message = "Invalid default values. Exit time must be 0 to 1; blend seconds must not be negative.";
+            s_Editor.Message = "Invalid default values. Blend seconds must not be negative.";
             isChanged = false;
         }
         return isChanged;
@@ -278,7 +324,7 @@ namespace
     {
         LucianAnimationController& animationController = character.GetAnimationController();
         ImGui::SeparatorText("Pair settings");
-        ImGui::TextWrapped("Pairs without their own settings use Defaults. Early Exit Time starts the visual blend at a source clip ratio; Before Action End starts it Blend Seconds before the action ends (dashes). Both need the next action to be known. Action timing, movement and input gates keep their original rules.");
+        ImGui::TextWrapped("Pairs without their own settings use Defaults. Before End starts the visual blend Early Seconds before the source phase ends, so it follows the phase's hold point, speed and duration. It needs the next action to be known. Action timing, movement and input gates keep their original rules.");
         SelectState("From State", s_Editor.From);
         SelectState("To State", s_Editor.To);
         if (s_Editor.From != s_Editor.To)
@@ -290,67 +336,49 @@ namespace
         int mode = static_cast<int>(settings.StartMode);
         bool isChanged = ImGui::Combo("Start Mode", &mode, kStartModeNames);
         settings.StartMode = static_cast<AnimationTransitionStartMode>(mode);
-        const bool isUsesExit = settings.StartMode == AnimationTransitionStartMode::EarlyExit;
-        ImGui::BeginDisabled(!isUsesExit);
-        isChanged |= ImGui::SliderFloat("Exit Clip Ratio (0-1)", &settings.ExitClipRatio, 0.0f, 1.0f, "%.3f");
+        const bool isBeforeEnd = settings.StartMode == AnimationTransitionStartMode::BeforeEnd;
+        const std::optional<float> sourcePhaseSeconds = GetSourcePhaseSeconds(character, s_Editor.From);
+        // 拖曳の範囲は A の Phase の長さまで（それより長いと Phase の頭から混ざるだけ）。長さが決まらない A は 2 秒まで。手入力は制限しない。
+        const float dragMaxSeconds = sourcePhaseSeconds.value_or(2.0f);
+        ImGui::BeginDisabled(!isBeforeEnd);
+        isChanged |= ImGui::DragFloat("Early Seconds", &settings.EarlySeconds, 0.005f, 0.0f, dragMaxSeconds, "%.3f s");
         ImGui::EndDisabled();
-        if (!isUsesExit)
-        {
-            ImGui::SameLine();
-            ImGui::TextDisabled("Not used");
-        }
-        if (settings.StartMode == AnimationTransitionStartMode::EarlyExit)
-        {
-            ImGui::TextWrapped("Early blend: starts at this source progress, once the next action is known. Input actions still need input. Save to keep this pair.");
-        }
-        if (isUsesExit)
-        {
-            ImGui::TextDisabled("Source exit: %.3f seconds", animationController.GetFullClipSeconds(s_Editor.From) * settings.ExitClipRatio);
-        }
-        else if (settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd)
-        {
-            ImGui::TextWrapped("Before action end: the early blend starts Blend Seconds before the source action ends, so it finishes exactly at the end. "
-                "For actions whose length depends on input (dashes); a clip ratio cannot mark \"just before the end\". "
-                "Exit Clip Ratio is not used. Actions with no fixed end (waiting for input) never start it early.");
-        }
-        else
+        ImGui::SetItemTooltip("How many seconds before the source phase ends the early blend starts. Equal to Blend Seconds: the blend finishes exactly at the end.");
+        if (!isBeforeEnd)
         {
             ImGui::TextWrapped("Immediate: blend starts when the action requests a switch, at its end or on interruption. Blend Seconds still applies; 0 switches the pose instantly.");
         }
-        float durationLimit = 0.0f;
-        // 表示状態から動作や段階の上限時間を調べるのは、編集画面の説明だけに使う。収刀は A／B の収刀段階が持つ。
-        const LucianActionSettingsSet& actionSettingsSet = character.GetActionSettings();
-        const LucianActionPhaseSettings* phase = actionSettingsSet.FindAnimationPhase(s_Editor.From);
-        if (phase)
-        {
-            durationLimit = phase->DurationSeconds;
-        }
-        // 終わりの時刻が決まらない来源（待機・走行など）では、この方式は一度も始まらない。
-        if (settings.StartMode == AnimationTransitionStartMode::BeforeActionEnd && (!phase || !phase->IsTimed()))
+        // 終わりの時刻が決まらない来源（待機・走行・溜めなど）では、この方式は一度も始まらない。
+        else if (!sourcePhaseSeconds)
         {
             ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f),
-                "Warning: %s has no fixed end, so Before Action End never starts the early blend.",
+                "Warning: %s has no fixed end, so Before End never starts the early blend.",
                 LucianAnimationController::GetAnimationStateName(s_Editor.From));
         }
-        // 上限時間と Exit Time の関係は、素材の再生位置で始める Early Exit Time のときだけ意味がある。
-        if (isUsesExit && durationLimit > 0.0f)
+        else
         {
-            ImGui::TextWrapped(
-                "Action duration limit: %.3f s. Exit Time uses the full clip; choose a time before the action ends for an early blend.",
-                durationLimit);
+            ImGui::TextDisabled("Source phase: %.3f s. Early blend starts at %.3f s.",
+                *sourcePhaseSeconds, std::max(*sourcePhaseSeconds - settings.EarlySeconds, 0.0f));
+            if (settings.EarlySeconds > *sourcePhaseSeconds)
+            {
+                ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f),
+                    "Warning: Early Seconds is longer than the source phase, so the blend starts as soon as the next action is known.");
+            }
         }
-        isChanged |= ImGui::InputFloat("Blend Seconds", &settings.BlendSeconds, 0.01f, 0.05f, "%.3f");
+        isChanged |= ImGui::DragFloat("Blend Seconds", &settings.BlendSeconds, 0.005f, 0.0f, dragMaxSeconds, "%.3f s");
+        constexpr const char* kTargetStartNote = "Ignored when B is an action phase; actions start at their playback start.";
         isChanged |= ImGui::SliderFloat("Target Start Clip Ratio (0-1)", &settings.TargetStartClipRatio, 0.0f, 1.0f, "%.3f");
-        ImGui::TextDisabled("Ignored when B is an action phase; actions start at their playback start.");
+        ImGui::SetItemTooltip("%s", kTargetStartNote);
         const float duration = animationController.GetFullClipSeconds(s_Editor.To);
         float targetSeconds = duration * settings.TargetStartClipRatio;
         ImGui::BeginDisabled(duration <= 0.0f);
-        if (ImGui::InputFloat("Target Start Seconds", &targetSeconds, 0.01f, 0.05f, "%.3f") && duration > 0.0f)
+        if (ImGui::DragFloat("Target Start Seconds", &targetSeconds, 0.005f, 0.0f, duration, "%.3f s") && duration > 0.0f)
         {
             settings.TargetStartClipRatio = targetSeconds / duration;
             isChanged = true;
         }
         ImGui::EndDisabled();
+        ImGui::SetItemTooltip("%s", kTargetStartNote);
         int curve = static_cast<int>(settings.Curve);
         isChanged |= ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
         settings.Curve = static_cast<Animator::BlendCurve>(curve);
@@ -368,7 +396,7 @@ namespace
         ImGui::EndDisabled();
         settings = animationController.GetTransitionSettings(s_Editor.From, s_Editor.To);
         ImGui::SeparatorText("Transition Preview");
-        DrawTimeline(animationController, s_Editor.From, s_Editor.To, settings);
+        DrawTimeline(animationController, s_Editor.From, s_Editor.To, settings, sourcePhaseSeconds);
         return isChanged;
     }
 
@@ -413,7 +441,7 @@ namespace
         }
         if (const std::optional<LucianAnimationController::State> pending = animationController.GetPreviewPendingAnimation())
         {
-            ImGui::Text("Waiting for exit time: %s", LucianAnimationTransitions::GetAnimationStateName(*pending));
+            ImGui::Text("Waiting for early start: %s", LucianAnimationTransitions::GetAnimationStateName(*pending));
         }
         if (animationController.IsTransitioning())
         {

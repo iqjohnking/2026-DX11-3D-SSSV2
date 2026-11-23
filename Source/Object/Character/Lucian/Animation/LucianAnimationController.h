@@ -53,6 +53,8 @@ public:
     // RunTurn180・RunToStop の今回の Hips の水平移動（モデル空間）と旋回（RunTurn180 だけ）を一度だけ受け取る。
     // 移動はまだ Actor の向きと拡縮を掛けていない。ワールドへの変換は Action 側（UpdateRootMotionRotationAndVelocity）が行う。
     RootMotionDelta ConsumeRootMotionDelta();
+    // 特例（RunToStop だけ）：今の素材の Root Motion を姿勢より何秒遅らせるか。素材を切り替えると 0 に戻る。
+    void SetRootMotionDelaySeconds(float seconds) { m_RootMotionDelaySeconds = (seconds > 0.0f) ? seconds : 0.0f; }
     // 鏡像版のある素材（RunToStop）で、次に再生する方を選ぶ。今の表示姿勢で前へ振り出している足（次に着地する足）と、
     // 素材の開始時に前へ振り出している足が同じ方にする。位置だけで選ぶと、着地して後ろへ蹴っている足を
     // 前へ蹴り戻すことがある。鏡像版が無ければ何もしない。
@@ -77,9 +79,9 @@ public:
     bool RestartTransition(State state, const AnimationTransitionSettings& settings);
     // 次Actionの候補だけを先に表示する。正式Actionの時間・終了判定は変えない。
     // targetStartClipRatio はActionのPhaseへ移るときの開始位置。nullopt は遷移設定に従う。
-    // secondsUntilActionEnd は正式Actionが終わるまでの秒数（BeforeActionEnd の判定用）。決まらないActionは nullopt。
+    // secondsUntilPhaseEnd は正式ActionのPhaseが終わるまでの秒数（BeforeEnd の判定用）。決まらないPhaseは nullopt。
     void PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio,
-        std::optional<float> secondsUntilActionEnd);
+        std::optional<float> secondsUntilPhaseEnd);
     void CancelEarlyTransition();
     // 開始位置を指定して正式再生をやり直す。Actionイベントはここでは扱わない。
     bool PlayAnimationImmediately(State state);
@@ -151,7 +153,7 @@ public:
     void ModifyLocalPose(const std::function<void(const Skeleton&, std::vector<DirectX::SimpleMath::Matrix>&)>& modifier)
     { m_Animator.ModifyLocalPose(modifier); }
 private:
-    // 素材の Hips の水平位置と旋回を、読み込み時に一定間隔で取った表。先行表示中（Animator が別の素材を再生中）の Root Motion に使う。
+    // 素材の Hips の水平位置と旋回を、読み込み時に一定間隔で取った表。Root Motion の移動はすべてここから引く。
     struct RootCurve
     {
         const AnimationClip* Clip = nullptr;
@@ -180,7 +182,7 @@ private:
     State m_TransitionSource = State::Idle;
 #if defined(_DEBUG)
     bool m_IsPreviewing = false;
-    struct PreviewTransition { State From; State To; float SourceClipRatio; };
+    struct PreviewTransition { State From; State To; };
     std::optional<PreviewTransition> m_PreviewPending;
     bool TryStartPreviewTransition();
     void CancelPreviewTransition() { m_PreviewPending.reset(); }
@@ -231,6 +233,7 @@ private:
     int m_RootMotionNodeIndex = -1;
     // 素材の再生を始めた最初の Update で固定位置と前回値を取ったか。素材を切り替えると false に戻る。
     bool m_IsRootMotionInitialized = false;
+    float m_RootMotionDelaySeconds = 0.0f;
     // 素材の開始時の Hips の位置（モデル空間）。姿勢の Hips の水平位置をここへ固定する。
     DirectX::SimpleMath::Vector3 m_RootMotionAnchor = DirectX::SimpleMath::Vector3::Zero;
     // 前回の Update での Hips の位置と向き。今回との差が m_RootMotionDelta になる。

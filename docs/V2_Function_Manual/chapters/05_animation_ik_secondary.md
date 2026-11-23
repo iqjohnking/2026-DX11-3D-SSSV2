@@ -13,10 +13,10 @@
 
 ## 5.2 動畫混合與轉場（原 F115–F119）
 
-切換動畫時新舊姿勢會混合一段時間。每一組「來源 → 目標」可以單獨設定混合秒數、曲線與起始方式。混合途中再切換，會從畫面上當下的姿勢重新開始混合，不會跳動。Early Exit 模式可以在動作正式結束前先把畫面混向下一個動畫。Before Action End 模式也是先行混合，但開始時機看「動作還剩幾秒」：剩下的秒數等於 blendSeconds 時開始，讓混合剛好在動作結束時完成，exitClipRatio 不使用。這是給長度由按壓決定的動作（目前是 DashForward／DashBackward 接 Run、DashForward 接 RunToStop）用的，因為這種動作沒辦法用「動畫播到幾 %」表示「快結束了」；長度不固定（等待輸入）的動作不會用它提前混合。
+切換動畫時新舊姿勢會混合一段時間。每一組「來源 → 目標」可以單獨設定混合秒數、曲線與起始方式。混合途中再切換，會從畫面上當下的姿勢重新開始混合，不會跳動。Before End 模式可以在來源 Phase 正式結束前先把畫面混向下一個動畫：Phase 剩下的秒數等於 earlySeconds 時開始（earlySeconds 和 blendSeconds 相同時，混合剛好在 Phase 結束時完成）。始點以 Phase 的結束為基準，所以改了停止位置（holdClipRatio）、播放速度或 Duration，始點會自動跟著移動；長度由按壓決定的衝刺也用同一個方式。結束時間不固定（等待輸入、溜め）的 Phase 不會提前混合。F3 的 Transitions 時間軸會畫出來源 Phase 的長度、結束線與開始混的位置。
 
-- **使用技巧**：逐骨骼的姿勢混合（Cross Fade）；混合曲線有 Linear 與 SmoothStep；被打斷時保存「目前顯示的姿勢」當新起點；Early Exit 另用一個只負責顯示的 Animator 先行混合，正式動作的時計與事件不受影響。
-- **設定**：`lucian_animation_transitions.json` 的 blendSeconds、startMode、exitClipRatio、curve、preserveCurrentPose。
+- **使用技巧**：逐骨骼的姿勢混合（Cross Fade）；混合曲線有 Linear 與 SmoothStep；被打斷時保存「目前顯示的姿勢」當新起點；先行混合只改變畫面上的 Animator，正式動作的時計（Action 時計）與事件不受影響。
+- **設定**：`lucian_animation_transitions.json` 的 blendSeconds、startMode、earlySeconds、curve、preserveCurrentPose。
 - **限制**：轉場只影響畫面，不會提前開放連段或取消。沒有逐骨骼遮罩（例如上半身單獨播放）。
 - **實作**：[Animator.cpp](../../../Source/Graphics/Animation/Animator.cpp)、[LucianAnimationTransitions.cpp](../../../Source/Object/Character/Lucian/Animation/LucianAnimationTransitions.cpp)、[LucianAnimationController.cpp](../../../Source/Object/Character/Lucian/Animation/LucianAnimationController.cpp)
 

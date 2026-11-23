@@ -832,7 +832,7 @@ void LucianActionController::FinishAction()
 // 注意：先行表示の「どのAnimationへ混ぜるか」はここ（と各 Select…EarlyTransition）が毎フレーム推測する。
 // F3 の遷移エディターで設定できるのは「その組み合わせをどう混ぜるか」（startMode・blendSeconds など）だけで、
 // 組み合わせを予告するかどうかは設定では決まらない。予告しない組み合わせ（下の switch で break のままの Action、
-// 空中のAction、JustEvade など）は、startMode を EarlyExitTime／BeforeActionEnd にしても何も起きない。
+// 空中のAction、JustEvade など）は、startMode を BeforeEnd にしても何も起きない。
 // つまり設定が効くかどうかは、実際にどの Action の終了先がこのコードで決め打ち・予告されているかによる。
 // 決め打ちの例：AirHeavyAttack → CombatIdle、JumpStart → AirIdle、CombatIdle → Idle、AttackA/B → 収刀 Phase。
 // 予告の目標は正式な終了処理の選択と一致させること（食い違うと、画面は A へ混ぜたのに実際は B へ移る）。
@@ -907,7 +907,7 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
     {
         targetStartClipRatio = earlyTransitionTarget.PhaseSettings->Playback.StartClipRatio;
     }
-    animationController.PrepareEarlyTransition(earlyTransitionTarget.Animation, targetStartClipRatio, GetSecondsUntilActionEnd());
+    animationController.PrepareEarlyTransition(earlyTransitionTarget.Animation, targetStartClipRatio, GetSecondsUntilPhaseEnd());
 }
 
 // ===== 状態と時間の問い合わせ =====
@@ -1031,13 +1031,25 @@ std::optional<float> LucianActionController::GetActionRatio() const
     return std::clamp(actionElapsedSeconds / totalActionSeconds.value(), 0.0f, 1.0f);
 }
 
-std::optional<float> LucianActionController::GetSecondsUntilActionEnd() const
+std::optional<float> LucianActionController::GetSecondsUntilPhaseEnd() const
 {
-    const std::optional<float> totalActionSeconds = GetTotalActionSeconds();
-    const std::optional<float> actionRatio = GetActionRatio();
-    if (!totalActionSeconds || !actionRatio) return std::nullopt;
+    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
+    if (!phase) return std::nullopt;
 
-    return *totalActionSeconds * (1.0f - *actionRatio);
+    // 回避・スローの実際の長さは GetPhaseDurationSeconds が持つ。停止位置で待つPhaseは時間と停止位置の遅い方で終わる。
+    std::optional<float> durationSeconds;
+    if (phase->IsTimed())
+    {
+        durationSeconds = GetPhaseDurationSeconds(*phase);
+    }
+    else if (const std::shared_ptr<const AnimationClip> clip = m_Character.m_AnimationController.GetClip(phase->Animation);
+        clip && clip->TicksPerSecond > 0.0)
+    {
+        durationSeconds = phase->GetFixedEndSeconds(static_cast<float>(clip->Duration / clip->TicksPerSecond));
+    }
+    if (!durationSeconds) return std::nullopt;
+
+    return std::max(0.0f, *durationSeconds - GetCurrentPhaseElapsedSeconds());
 }
 
 bool LucianActionController::IsMovementLocked() const

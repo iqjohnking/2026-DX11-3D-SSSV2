@@ -170,6 +170,7 @@ namespace
         bool IsDashCurveUsed = false;
         bool IsTimeoutUsed = false;
         bool IsDirectionMemoryUsed = false;
+        bool IsRootMotionDelayUsed = false;
         bool IsDirectionDotUsed = false;
         bool IsTurnSecondsUsed = false;
         bool IsJumpVelocityUsed = false;
@@ -202,6 +203,7 @@ namespace
         usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsPodHold || usage.IsDashCurveUsed;
         usage.IsTimeoutUsed = &actionSettings == &actionSettingsSet.CombatIdle;
         usage.IsDirectionMemoryUsed = &actionSettings == &actionSettingsSet.Run;
+        usage.IsRootMotionDelayUsed = &actionSettings == &actionSettingsSet.RunToStop;
         usage.IsDirectionDotUsed = IsOneOf(actionSettings, {&actionSettingsSet.RunTurn180, &actionSettingsSet.DashForward});
         usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack});
         usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack});
@@ -705,6 +707,12 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         }
         isChanged |= NumberIf(usage.IsTimeoutUsed, "Timeout Seconds", actionSettings.TimeoutSeconds);
         isChanged |= NumberIf(usage.IsDirectionMemoryUsed, "Direction Memory Seconds", actionSettings.DirectionMemorySeconds);
+        isChanged |= NumberIf(usage.IsRootMotionDelayUsed, "Root Motion Delay Seconds", actionSettings.RootMotionDelaySeconds);
+        if (usage.IsRootMotionDelayUsed)
+        {
+            ImGui::SetItemTooltip("RunToStop only: the body's movement trails the pose by this many seconds, so the pose settles first and the body slides a little before stopping. "
+                "Keep Duration at least the time to reach Hold plus this delay, or the slide is cut off.");
+        }
         isChanged |= NumberIf(usage.IsDirectionDotUsed, "Direction Dot", actionSettings.DirectionDot);
         isChanged |= NumberIf(usage.IsTurnSecondsUsed, "Turn Seconds", actionSettings.TurnSeconds);
         isChanged |= NumberIf(usage.IsJumpVelocityUsed, "Jump Velocity", actionSettings.JumpVelocity);

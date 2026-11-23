@@ -1,8 +1,8 @@
 {
-    "formatVersion": 3,
+    "formatVersion": 4,
     "defaults": {
         "startMode": "Immediate",
-        "exitClipRatio": 0.0,
+        "earlySeconds": 0.0,
         "blendSeconds": 0.15,
         "curve": "Linear",
         "preserveCurrentPose": false
@@ -11,9 +11,19 @@
         {
             "from": "DashForward",
             "to": "Run",
-            "startMode": "BeforeActionEnd",
-            "exitClipRatio": 0.0,
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.15,
             "blendSeconds": 0.15,
+            "curve": "Linear",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "DashForward",
+            "to": "JustEvade",
+            "startMode": "Immediate",
+            "earlySeconds": 0.0,
+            "blendSeconds": 0.0,
             "curve": "Linear",
             "preserveCurrentPose": false,
             "targetStartClipRatio": 0.0
@@ -21,19 +31,9 @@
         {
             "from": "DashForward",
             "to": "RunToStop",
-            "startMode": "BeforeActionEnd",
-            "exitClipRatio": 0.0,
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.15,
             "blendSeconds": 0.15,
-            "curve": "Linear",
-            "preserveCurrentPose": false,
-            "targetStartClipRatio": 0.0
-        },
-        {
-            "from": "DashForward",
-            "to": "JustEvade",
-            "startMode": "Immediate",
-            "exitClipRatio": 0.0,
-            "blendSeconds": 0.0,
             "curve": "Linear",
             "preserveCurrentPose": false,
             "targetStartClipRatio": 0.0
@@ -41,8 +41,8 @@
         {
             "from": "DashBackward",
             "to": "Run",
-            "startMode": "BeforeActionEnd",
-            "exitClipRatio": 0.0,
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.15,
             "blendSeconds": 0.15,
             "curve": "Linear",
             "preserveCurrentPose": false,
@@ -52,7 +52,7 @@
             "from": "DashBackward",
             "to": "JustEvade",
             "startMode": "Immediate",
-            "exitClipRatio": 0.0,
+            "earlySeconds": 0.0,
             "blendSeconds": 0.0,
             "curve": "Linear",
             "preserveCurrentPose": false,
@@ -61,28 +61,38 @@
         {
             "from": "AttackARecovery",
             "to": "CombatIdle",
-            "startMode": "EarlyExitTime",
-            "exitClipRatio": 0.176,
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.18,
+            "blendSeconds": 0.2,
+            "curve": "SmoothStep",
+            "preserveCurrentPose": false,
+            "targetStartClipRatio": 0.0
+        },
+        {
+            "from": "AttackBRecovery",
+            "to": "CombatIdle",
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.35,
             "blendSeconds": 0.25,
             "curve": "Linear",
             "preserveCurrentPose": false,
-            "targetStartClipRatio": 0.628
+            "targetStartClipRatio": 0.0
         },
         {
             "from": "AttackC",
             "to": "CombatIdle",
-            "startMode": "EarlyExitTime",
-            "exitClipRatio": 0.799,
-            "blendSeconds": 0.25,
-            "curve": "SmoothStep",
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.5,
+            "blendSeconds": 0.4,
+            "curve": "Linear",
             "preserveCurrentPose": false,
             "targetStartClipRatio": 0.0
         },
         {
             "from": "Land",
             "to": "Idle",
-            "startMode": "EarlyExitTime",
-            "exitClipRatio": 0.859,
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.235,
             "blendSeconds": 0.27,
             "curve": "Linear",
             "preserveCurrentPose": false,
@@ -91,8 +101,8 @@
         {
             "from": "Land",
             "to": "CombatIdle",
-            "startMode": "EarlyExitTime",
-            "exitClipRatio": 0.23,
+            "startMode": "BeforeEnd",
+            "earlySeconds": 1.283,
             "blendSeconds": 0.27000004,
             "curve": "Linear",
             "preserveCurrentPose": false,
@@ -101,8 +111,8 @@
         {
             "from": "HeavyAttack",
             "to": "CombatIdle",
-            "startMode": "EarlyExitTime",
-            "exitClipRatio": 0.792,
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.092,
             "blendSeconds": 0.25,
             "curve": "Linear",
             "preserveCurrentPose": false,
@@ -112,7 +122,7 @@
             "from": "AirHeavyAttack",
             "to": "CombatIdle",
             "startMode": "Immediate",
-            "exitClipRatio": 0.0,
+            "earlySeconds": 0.0,
             "blendSeconds": 0.2,
             "curve": "Linear",
             "preserveCurrentPose": true,
@@ -122,7 +132,7 @@
             "from": "JustEvade",
             "to": "JustEvadeAttack",
             "startMode": "Immediate",
-            "exitClipRatio": 0.0,
+            "earlySeconds": 0.0,
             "blendSeconds": 0.1,
             "curve": "Linear",
             "preserveCurrentPose": false,
@@ -131,9 +141,9 @@
         {
             "from": "RunToStop",
             "to": "Idle",
-            "startMode": "Immediate",
-            "exitClipRatio": 0.956,
-            "blendSeconds": 0.28,
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.05,
+            "blendSeconds": 0.35,
             "curve": "Linear",
             "preserveCurrentPose": false,
             "targetStartClipRatio": 0.0
@@ -141,9 +151,9 @@
         {
             "from": "RunToStop",
             "to": "CombatIdle",
-            "startMode": "EarlyExitTime",
-            "exitClipRatio": 0.759,
-            "blendSeconds": 0.25000006,
+            "startMode": "BeforeEnd",
+            "earlySeconds": 0.05,
+            "blendSeconds": 0.3,
             "curve": "Linear",
             "preserveCurrentPose": false,
             "targetStartClipRatio": 0.0

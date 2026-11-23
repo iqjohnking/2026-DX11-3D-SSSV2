@@ -396,11 +396,12 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     const Animation currentAnimation = m_Character.m_AnimationController.GetAnimationState();
     const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
     // 止まる演出（RunToStop）を挟む三つの場合。どれも移動入力がないときだけ使う（下の選択を参照）。
-    // ・走行・Jog から放した：放す途中で浅い傾き（Walk）を数フレーム通っても、猶予が残っていれば止まる演出にする。
+    // ・走行から放した：放す途中で浅い傾き（Walk）を数フレーム通っても、猶予が残っていれば止まる演出にする。
+    //   Jog からは入らない。素材は全速の走行用で、出だしが Jog より速く、止まるときに逆に加速して見えるため。
     // ・方向を放して終わった前方回避：UpdateDash が m_IsRunToStopRequested を立てて終わる。
     // ・再生中の RunToStop：最後まで続ける。移動入力が入れば通常の選択に戻り、そこで取り消される。
     const bool isReleasedFromRun = m_RunToStopGraceSeconds > 0.0f &&
-        (currentAnimation == Animation::Run || currentAnimation == Animation::Jog || currentAnimation == Animation::Walk);
+        (currentAnimation == Animation::Run || currentAnimation == Animation::Walk);
     const bool isDashStopping = m_IsRunToStopRequested && currentAnimation == Animation::DashForward;
     const bool isStopPlaying = currentAnimation == Animation::RunToStop && !IsPhaseFinished();
     Animation nextAnimation = Animation::Jog;
@@ -440,7 +441,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     m_IsRunToStopRequested = false;
     // shortcut: 猶予は固定の 0.25 秒。放し方で入らないことが続くなら設定へ出す。
     constexpr float kRunToStopGraceSeconds = 0.25f;
-    if (movementInput.HasMoveInput && movement.IsGrounded() && (nextAnimation == Animation::Run || nextAnimation == Animation::Jog))
+    if (movementInput.HasMoveInput && movement.IsGrounded() && nextAnimation == Animation::Run)
     {
         m_RunToStopGraceSeconds = kRunToStopGraceSeconds;
     }
@@ -500,6 +501,21 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         // 走行転向は BeginRunTurn → ResetForActionStart で同じ値を取る。
         if (nextAnimation == Animation::RunToStop)
         {
+            // ===== 特例：止まる演出の「姿勢が先に止まり、体が少し滑ってから止まる」 =====
+            // 素材（DX11_Lucian_SF_Run_To_Stop）の腰は、姿勢が止まる前にほぼ止まっていて、そのままでは釘付けのように見える。
+            // 前方回避から入ると、以前は先行表示の分だけ姿勢が移動より先に進み、偶然この滑りが出ていた。
+            // それを設定（actions.RunToStop.rootMotionDelaySeconds）として明示し、走行から入ったときにも同じ滑りを出す。
+            // 素材の移動を姿勢の後ろに作り直せば、この特例は要らなくなる。
+            // 経緯と調整方法：docs/troubleshooting/root-motion-run-to-stop.md「姿勢が止まってから体が滑る」。
+            m_Character.m_AnimationController.SetRootMotionDelaySeconds(m_Character.m_ActionSettings.RunToStop.RootMotionDelaySeconds);
+            // 前方回避から先行表示していた分は、すでに再生済み。Phaseの時計も Action時計の位置から数え、
+            // 停止位置で待つ長さを走行から入ったときと同じにする（走行からは 0 秒から）。
+            if (nextPhaseSettings)
+            {
+                const LucianAnimationController& animationController = m_Character.m_AnimationController;
+                m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = std::max(0.0f,
+                    (animationController.GetClipRatio() - nextPhaseSettings->Playback.StartClipRatio) * animationController.GetFullClipSeconds(nextAnimation));
+            }
             m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
             // 走行・Jog（放す途中の Walk も）から入るときは、混合の間を今の速さで運ぶ。
             // 前方回避からは回避自身が出だしの速さまで減速済みで、先行表示も済んでいるため運ばない。
