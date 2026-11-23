@@ -285,24 +285,30 @@ void LucianAnimationController::Update(float deltaTime)
     // 表示の混合や先行表示が Actor の移動に混ざらない。表が無い素材は移動を渡さない（読み込み時に全素材分作るので通常は起きない）。
     const RootCurve* rootCurve = FindRootCurve(m_ActionClock.Clip.get());
     const bool isRootMotionUsed = !isVictoryPlaying && IsRootMotionAnimation(m_AnimationState) && m_RootMotionNodeIndex >= 0 && rootCurve;
-    // 特例（RunToStop だけ）：Root Motion を姿勢より m_RootMotionDelaySeconds 遅らせる。再生範囲の先頭より前は先頭で止める。
+    // 特例（RunToStop だけ）：Root Motion を姿勢より m_RootMotionDelaySeconds 遅らせる。
+    // 引く位置は停止位置で止まる Action時計ではなく、止まらずに数えた位置（m_RootMotionClipRatio）から遅らせる。
+    // こうすると姿勢が停止位置で止まった後も、遅れた分だけ移動が進み、停止位置に追い付いて止まる。
     const LucianPlaybackSettings* rootPlayback = FindAppliedPlayback(m_AnimationState);
     const float fullClipSeconds = GetFullClipSeconds(m_AnimationState);
     const float rootDelayRatio = (fullClipSeconds > 0.0f) ? m_RootMotionDelaySeconds / fullClipSeconds : 0.0f;
     const auto sampleRoot = [&](Vector3& position, float& yaw)
     {
         const float startRatio = rootPlayback ? rootPlayback->StartClipRatio : 0.0f;
-        rootCurve->Sample(std::max(m_ActionClock.GetNormalizedTime() - rootDelayRatio, startRatio), position, yaw);
+        const float stopRatio = rootPlayback ? rootPlayback->StopClipRatio : 1.0f;
+        rootCurve->Sample(std::clamp(m_RootMotionClipRatio - rootDelayRatio, startRatio, stopRatio), position, yaw);
     };
     // 素材の最初の Update では、進める前の（開始位置の）Hips を固定位置と前回値にする。
     // 進めた後で取ると、最初のフレームの移動が差分から抜け落ちる。
     if (isRootMotionUsed && !m_IsRootMotionInitialized)
     {
+        m_RootMotionClipRatio = m_ActionClock.GetNormalizedTime();
         sampleRoot(m_PreviousRootPosition, m_PreviousRootYaw);
         m_RootMotionAnchor = m_PreviousRootPosition;
         m_IsRootMotionInitialized = true;
     }
     m_ActionClock.Advance(deltaTime);
+    // 停止位置で止めない進み（RequestedClipAdvance）を足す。遅れが無ければ、停止位置までは Action時計と同じ位置。
+    m_RootMotionClipRatio += static_cast<float>(m_ActionClock.Step.RequestedClipAdvance);
     m_Animator.Update(deltaTime);
 #if defined(_DEBUG)
     // 先行表示をしていない間は、Action時計と Animator は同じ位置のはず。計算は同じ型なので、ずれたら再生や設定の渡し漏れ。

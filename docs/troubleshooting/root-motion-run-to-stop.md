@@ -88,7 +88,12 @@ Root Motion 的做法是**把腰的位移從動畫「搬」到 Actor 身上**，
 
 **原本衝刺為什麼會滑**：衝刺結束前會先提前播煞車（`BeforeEnd`，0.15 秒），所以畫面上的姿勢比 Action 時計早 0.15 秒。位移照 Action 時計查素材，等於「姿勢先停、身體晚 0.15 秒才停」，偶然出現了這個慣性滑行。從跑步放開沒有提前播，所以不會滑。後來讓衝刺接煞車時兩個時計對齊，這個偶然的滑行就沒了。
 
-**現在的做法**：把這個「位移比姿勢晚」變成設定 `actions.RunToStop.rootMotionDelaySeconds`。位移改用「Action 時計 − 延遲秒數」去查腰的位置表（`RootCurve`），延遲期間還沒開始的部分停在開頭。衝刺和跑步兩條路都會套用，所以看起來一樣。
+**現在的做法**：把這個「位移比姿勢晚」變成設定 `actions.RunToStop.rootMotionDelaySeconds`。衝刺和跑步兩條路都會套用，所以看起來一樣。
+
+- 位移另外數一個「不在停住位置停下」的素材位置（`m_RootMotionClipRatio`，每幀加上時計的 `RequestedClipAdvance`），再減掉延遲秒數去查腰的位置表（`RootCurve`）。還沒到開頭的部分停在開頭，最多查到停住位置。
+- 效果分兩段：煞車過程中，素材開頭最快的那段位移在姿勢已經開始踩煞車時才發生（腳在踩、身體還被帶著走）；姿勢停住後，位移再追延遲的秒數，把停住位置前的尾段走完才停。
+- 注意尾段本來就很慢（素材的腰在停住位置附近幾乎不動），所以「站定後還在滑」很輕微，主要的滑行感來自煞車過程中的落後。想要站定後明顯再滑一段，延遲做不到，要改素材。
+- 2026-11-23 修正：最初版本直接用「Action 時計 − 延遲」，但 Action 時計會停在停住位置，結果姿勢一停位移也一起停，尾段位移沒被用到（Codex 指出）。
 
 **調整時要一起看的值**：
 - `durationSeconds` 至少要等於「播到停住位置的秒數 + 延遲秒數」，否則滑到一半就結束（目前 0.333 + 0.15 = 0.483）。
@@ -116,8 +121,8 @@ Root Motion 的做法是**把腰的位移從動畫「搬」到 Actor 身上**，
 | 位置 | 鍵 | 目前值 | 說明 |
 | --- | --- | --- | --- |
 | `assets/settings/lucian.json` | `actions.RunToStop.phases[Main].playback.holdClipRatio` | 0.37 | 動畫播到這裡就停住，不播後面的第二步。 |
-| `assets/settings/lucian.json` | `actions.RunToStop.phases[Main].end`／`durationSeconds` | `TimeAndHold`／0.483 | 播到停住位置（約 0.333 秒）後，停在那一格等到 0.483 秒才結束，接待機前有約 0.15 秒的「頓一下」，身體在這段時間裡照延遲滑完。衝刺接過來時，先行表示已經播掉的部分會算進去（Action 時計和 Phase 時計都從畫面的位置開始），所以停頓長度和從跑步放開時一樣。 |
-| `assets/settings/lucian.json` | `actions.RunToStop.rootMotionDelaySeconds` | 0.15 | 特規。位移比姿勢晚多少秒，做出「姿勢先停、身體再滑一點」。F3 Actions → RunToStop → Movement and input 的 Root Motion Delay Seconds。 |
+| `assets/settings/lucian.json` | `actions.RunToStop.phases[Main].end`／`durationSeconds` | `TimeAndHold`／0.483 | 播到停住位置（約 0.333 秒）後，停在那一格等到 0.483 秒才結束，接待機前有約 0.15 秒的「頓一下」，位移在這段時間裡追完延遲（走完停住位置前的尾段）。衝刺接過來時，先行表示已經播掉的部分會算進去（Action 時計和 Phase 時計都從畫面的位置開始），所以停頓長度和從跑步放開時一樣。 |
+| `assets/settings/lucian.json` | `actions.RunToStop.rootMotionDelaySeconds` | 0.15 | 特規。位移比姿勢晚多少秒：煞車過程中身體落後姿勢，姿勢停住後位移再追完。F3 Actions → RunToStop → Movement and input 的 Root Motion Delay Seconds。 |
 | `assets/settings/lucian_animation_transitions.json` | `DashForward → RunToStop` 的 `startMode`／`earlySeconds`／`blendSeconds` | `BeforeEnd`／0.15／0.15 | 衝刺結束前 `earlySeconds` 秒開始提前混入煞車；和 `blendSeconds` 相同，所以剛好在衝刺結束時混完。 |
 | `assets/settings/lucian_animation_transitions.json` | `RunToStop → Idle`／`CombatIdle` | — | 煞車接回站立的時機與混合。 |
 | `LucianAction_Locomotion.cpp` | `kRunToStopGraceSeconds` | 0.25 | 放開搖桿的寬限時間，目前寫在程式裡。 |

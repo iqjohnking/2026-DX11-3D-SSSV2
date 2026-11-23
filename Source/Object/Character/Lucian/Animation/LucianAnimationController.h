@@ -234,6 +234,8 @@ private:
     // 素材の再生を始めた最初の Update で固定位置と前回値を取ったか。素材を切り替えると false に戻る。
     bool m_IsRootMotionInitialized = false;
     float m_RootMotionDelaySeconds = 0.0f;
+    // Root Motion を引く素材の位置（0～1、停止位置を越えて数える）。停止位置で止まる Action時計とは別に進める。
+    float m_RootMotionClipRatio = 0.0f;
     // 素材の開始時の Hips の位置（モデル空間）。姿勢の Hips の水平位置をここへ固定する。
     DirectX::SimpleMath::Vector3 m_RootMotionAnchor = DirectX::SimpleMath::Vector3::Zero;
     // 前回の Update での Hips の位置と向き。今回との差が m_RootMotionDelta になる。
