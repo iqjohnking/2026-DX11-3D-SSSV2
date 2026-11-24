@@ -206,7 +206,7 @@ namespace
         usage.IsDirectionMemoryUsed = &actionSettings == &actionSettingsSet.Run;
         usage.IsRootMotionDelayUsed = &actionSettings == &actionSettingsSet.RunToStop;
         usage.IsDirectionDotUsed = IsOneOf(actionSettings, {&actionSettingsSet.RunTurn180, &actionSettingsSet.DashForward});
-        usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack});
+        usage.IsTurnSecondsUsed = IsOneOf(actionSettings, {&actionSettingsSet.AttackA, &actionSettingsSet.AttackB, &actionSettingsSet.AttackC, &actionSettingsSet.HeavyAttack, &actionSettingsSet.AirHeavyAttack});
         usage.IsJumpVelocityUsed = IsOneOf(actionSettings, {&actionSettingsSet.JumpStart, &actionSettingsSet.DoubleJump, &actionSettingsSet.AirAttack});
         usage.IsJumpGraceUsed = &actionSettings == &actionSettingsSet.JumpStart;
         usage.IsHopDecayUsed = &actionSettings == &actionSettingsSet.AirAttack;

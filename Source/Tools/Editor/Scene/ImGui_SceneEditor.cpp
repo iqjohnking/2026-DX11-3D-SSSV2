@@ -774,6 +774,8 @@ namespace
             isChanged |= ImGui::DragFloat("Acquire distance", &lock.AcquireDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Release distance", &lock.ReleaseDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::SliderFloat("Switch stick dead zone", &lock.SwitchStickDeadZone, 0.01f, 0.99f);
+            isChanged |= ImGui::DragFloat("Attack assist distance", &lock.AttackAssistDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("While locked on, ground A/B/C/heavy and air heavy attacks face the target instead of the stick when it is within this horizontal distance.");
             ImGui::TextDisabled("Release distance must be at least the acquire distance.");
             ImGui::TreePop();
         }

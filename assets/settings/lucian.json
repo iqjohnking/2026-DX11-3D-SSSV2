@@ -191,6 +191,7 @@
         "acquireDistance": 20.0,
         "releaseDistance": 25.0,
         "switchStickDeadZone": 0.5,
+        "attackAssistDistance": 6.0,
         "framing": {
             "lockLookSpeed": 6.0,
             "unlockLookSpeed": 4.0,

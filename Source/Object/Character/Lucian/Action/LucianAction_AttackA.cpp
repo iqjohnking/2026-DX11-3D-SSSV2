@@ -3,7 +3,7 @@
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 // 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
-bool LucianActionController::BeginAttackA()
+bool LucianActionController::BeginAttackA(const DirectX::SimpleMath::Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::AttackA)) return false;
 
@@ -11,8 +11,7 @@ bool LucianActionController::BeginAttackA()
     m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     ResetForActionStart();
-    // 入力方向へは振り向かず、開始時の正面を使う。
-    EnterSwordAttack(DirectX::SimpleMath::Vector3::Zero);
+    EnterSwordAttack(direction);
     BeginActionEvents(true);
     return true;
 }

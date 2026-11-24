@@ -242,7 +242,7 @@ private:
     void EndJustEvadeAttack(bool isReleasingEnemies = true);
     bool BeginRun();
 
-    bool BeginAttackA();
+    bool BeginAttackA(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAttackA(const Input& input);
     void SelectAttackARecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const;
 

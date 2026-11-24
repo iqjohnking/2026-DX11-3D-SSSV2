@@ -616,6 +616,24 @@ void LucianActionController::UpdateTransitionHoldSeconds(const Input& input, flo
 bool LucianActionController::BeginAction(ActionState actionState, const Vector3& direction)
 {
     Vector3 horizontal = direction;
+    // ロック中、近くの敵への攻撃はスティックではなく敵の方向を使う。転向の仕組みは同じで、方向の出どころだけが変わる。
+    // 2D の区域は攻撃の向きを移動軸に保つため、3D の自由移動だけで行う。
+    const bool isAssistedAttack = (actionState == ActionState::AttackA || actionState == ActionState::AttackB ||
+        actionState == ActionState::AttackC || IsHeavyAttack(actionState)) &&
+        m_Character.GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D;
+    if (isAssistedAttack)
+    {
+        if (const std::optional<Vector3> target = m_Character.GetLockOnTargetPosition())
+        {
+            Vector3 toTarget = *target - m_Character.GetTransform().GetPosition();
+            toTarget.y = 0.0f;
+            const float assistDistance = m_Character.m_LockOn.GetSettings().AttackAssistDistance;
+            if (toTarget.LengthSquared() <= assistDistance * assistDistance)
+            {
+                horizontal = toTarget;
+            }
+        }
+    }
     horizontal.y = 0.0f;
     if (HasDirection(horizontal))
     {
@@ -633,7 +651,7 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::JustEvade: return BeginJustEvade();
     case ActionState::JustEvadeAttack: return BeginJustEvadeAttack();
     case ActionState::Run: return BeginRun();
-    case ActionState::AttackA: return BeginAttackA();
+    case ActionState::AttackA: return BeginAttackA(horizontal);
     case ActionState::AttackB: return BeginAttackB(horizontal);
     case ActionState::AttackC: return BeginAttackC(horizontal);
     case ActionState::HeavyAttack: return BeginHeavyAttack(horizontal);

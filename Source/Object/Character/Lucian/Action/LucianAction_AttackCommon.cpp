@@ -13,7 +13,7 @@ using Matrix = DirectX::SimpleMath::Matrix;
 // いつ始めていつ終えるか、次に何へ接続するかは各Actionの LucianAction_*.cpp が決める。
 
 // 全攻撃で共用する、刀の準備と入力方向への旋回。
-// 方向が 0（A と空中攻撃は常に 0 を渡す）なら振り向かず、開始時の Actor 正面へ前進する。
+// 方向が 0（空中攻撃は常に 0 を渡す）なら振り向かず、開始時の Actor 正面へ前進する。
 void LucianActionController::EnterSwordAttack(const Vector3& direction)
 {
     const bool hasDirection = HasDirection(direction);
@@ -35,7 +35,7 @@ void LucianActionController::EnterSwordAttack(const Vector3& direction)
 // ===== 攻撃の前進・接続時の転向 =====
 Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float deltaTime)
 {
-    if ((m_ActionState == ActionState::AttackB || m_ActionState == ActionState::AttackC || IsHeavyAttack(m_ActionState)) && m_AttackTurnProgress < 1.0f)
+    if ((m_ActionState == ActionState::AttackA || m_ActionState == ActionState::AttackB || m_ActionState == ActionState::AttackC || IsHeavyAttack(m_ActionState)) && m_AttackTurnProgress < 1.0f)
     {
         const LucianActionSettings* settings = GetAttackPhaseActionSettings();
         if (!settings) return Vector3::Zero;

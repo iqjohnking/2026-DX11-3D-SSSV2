@@ -14,6 +14,8 @@ struct LucianLockOnSettings
     float AcquireDistance = 0.0f;
     float ReleaseDistance = 0.0f;
     float SwitchStickDeadZone = 0.0f;
+    // ロック中、この水平距離内の敵へは攻撃の向きをスティックではなく敵へ向ける。
+    float AttackAssistDistance = 0.0f;
 };
 
 // Lucian が直接所有する。対象は所有せず、Id から毎回検索する。

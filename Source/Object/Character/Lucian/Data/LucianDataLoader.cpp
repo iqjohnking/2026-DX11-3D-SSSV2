@@ -942,7 +942,7 @@ namespace
     {
         const std::string lockContext = context + ".lockOn";
         const Json& lockOn = JsonData::Object(document, "lockOn", context);
-        JsonData::CheckKeys(lockOn, {"acquireDistance", "releaseDistance", "switchStickDeadZone", "framing"}, true, lockContext);
+        JsonData::CheckKeys(lockOn, {"acquireDistance", "releaseDistance", "switchStickDeadZone", "attackAssistDistance", "framing"}, true, lockContext);
         JsonData::Read(lockOn, "acquireDistance", data.LockOn.AcquireDistance, lockContext);
         JsonData::Read(lockOn, "releaseDistance", data.LockOn.ReleaseDistance, lockContext);
         if (data.LockOn.AcquireDistance <= 0.0f)
@@ -958,6 +958,7 @@ namespace
         {
             JsonData::Fail(lockContext + ".switchStickDeadZone", "must be greater than 0 and less than 1.");
         }
+        JsonData::ReadPositive(lockOn, "attackAssistDistance", data.LockOn.AttackAssistDistance, lockContext);
         ReadLockFraming(lockOn, data.LockFraming, lockContext);
     }
 
@@ -1381,6 +1382,7 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         lock["acquireDistance"] = JsonData::Number(data.LockOn.AcquireDistance);
         lock["releaseDistance"] = JsonData::Number(data.LockOn.ReleaseDistance);
         lock["switchStickDeadZone"] = JsonData::Number(data.LockOn.SwitchStickDeadZone);
+        lock["attackAssistDistance"] = JsonData::Number(data.LockOn.AttackAssistDistance);
         OrderedJson& framing = lock["framing"];
         framing["nearLookDistance"] = JsonData::Number(data.LockFraming.NearLookDistance);
         framing["farLookDistance"] = JsonData::Number(data.LockFraming.FarLookDistance);
