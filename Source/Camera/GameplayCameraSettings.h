@@ -8,6 +8,9 @@ struct CameraLockFramingSettings
     float NearLookDistance = 0.0f;
     float FarLookDistance = 0.0f;
     float ArmYawSpeed = 0.0f;
+    // ロック中に Arm の俯角を寄せる先（度、正で見下ろす）と、その速さ。
+    float ArmPitchDegrees = 0.0f;
+    float ArmPitchSpeed = 0.0f;
     float MinArmLength = 0.0f;
     float MaxArmLength = 0.0f;
     float ArmDistanceScale = 0.0f;
@@ -69,7 +72,7 @@ struct GameplayCameraControllerSettings
     float MaxPitchDegrees = 75.0f;
     float InitialPitchDegrees = 12.0f;
     // ボタンで視角を背後へ戻すのにかける秒数（実時間なので、スローの影響を受けない）。0 なら即座に戻す。
-    float ResetSeconds = 0.35f;
+    float ResetSeconds = 0.25f;
     bool IsXInverted = false;
     bool IsYInverted = false;
     // 注視点は Arm の支点と独立したワールド座標オフセット。

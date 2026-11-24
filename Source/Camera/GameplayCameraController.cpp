@@ -328,11 +328,15 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         lockLookPosition = Vector3::Lerp(playerLookPosition, *lockPosition, 0.5f + 0.5f * distanceBlend);
         if (toEnemy.x * toEnemy.x + toEnemy.z * toEnemy.z > 1.0e-6f)
         {
-            // 主役の向きではなく、主役から敵への方向で Arm を回す。俯角は維持する。
+            // 主役の向きではなく、主役から敵への方向で Arm を回す。
             const float desiredYaw = std::atan2(toEnemy.x, toEnemy.z);
             m_Yaw = std::remainder(m_Yaw + std::remainder(desiredYaw - m_Yaw, DirectX::XM_2PI) *
                 Blend(framing.ArmYawSpeed, deltaTime), DirectX::XM_2PI);
         }
+        // 俯角はロック用の角度へ寄せる。m_Pitch を動かすので、解除後もその角度から操作を続ける。
+        const float desiredPitch = DirectX::XMConvertToRadians(std::clamp(
+            framing.ArmPitchDegrees, m_Settings.MinPitchDegrees, m_Settings.MaxPitchDegrees));
+        m_Pitch += (desiredPitch - m_Pitch) * Blend(framing.ArmPitchSpeed, deltaTime);
         if (framing.MinArmLength > 0.0f && framing.MaxArmLength >= framing.MinArmLength)
         {
             const float desiredLength = std::clamp(framing.MinArmLength +

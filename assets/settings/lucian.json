@@ -197,6 +197,8 @@
             "nearLookDistance": 4.0,
             "farLookDistance": 12.0,
             "armYawSpeed": 4.0,
+            "armPitchDegrees": 15.0,
+            "armPitchSpeed": 3.0,
             "minArmLength": 5.0,
             "maxArmLength": 12.0,
             "armDistanceScale": 0.3,
