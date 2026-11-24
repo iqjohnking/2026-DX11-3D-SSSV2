@@ -263,8 +263,8 @@ namespace
     }
 
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
-    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Invalid };
-    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect", "Camera", "Shockwave", "Shake"};
+    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, Invalid };
+    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect", "Camera", "Shockwave", "Shake", "Afterimage"};
     constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
     // 選択肢に出す sounds.json の SE 名と particles.json のエフェクト名。毎フレーム読み直さず、初回と再読込ボタンでだけ読む。
@@ -326,6 +326,7 @@ namespace
         case LucianActionEventKind::Camera: return EventKind::Camera;
         case LucianActionEventKind::Shockwave: return EventKind::Shockwave;
         case LucianActionEventKind::Shake: return EventKind::Shake;
+        case LucianActionEventKind::Afterimage: return EventKind::Afterimage;
         default: return EventKind::Invalid;
         }
     }
@@ -338,6 +339,7 @@ namespace
         case EventKind::HitboxOff: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOff));
         case EventKind::Shockwave: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Shockwave));
         case EventKind::Shake: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Shake));
+        case EventKind::Afterimage: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Afterimage));
         case EventKind::Sound: return std::string(kLucianSoundEventPrefix) + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
         case EventKind::Camera: return std::string(kLucianCameraEventPrefix) + (resources.CameraShots.empty() ? std::string() : resources.CameraShots.front());
         default: return std::string(kLucianEffectEventPrefix) + (resources.Effects.empty() ? std::string() : resources.Effects.front());
@@ -668,7 +670,7 @@ namespace
         ImGui::BeginDisabled(!isNewNameFree);
         if (ImGui::Button("Add"))
         {
-            shots[s_NewName] = {{}, 0.15f, 0.5f, 0.3f};
+            shots[s_NewName] = {{}, 0.15f, 0.5f, false, 0.3f};
             s_SelectedName = s_NewName;
             isChanged = true;
         }
@@ -731,7 +733,12 @@ namespace
         LucianCameraShotSettings& shot = current->second;
         ImGui::SeparatorText("Timing (game seconds)");
         isChanged |= Number("Blend in seconds", shot.BlendInSeconds);
-        isChanged |= Number("Hold seconds", shot.HoldSeconds);
+        isChanged |= ImGui::Checkbox("Hold until action ends", &shot.IsHeldUntilActionEnd);
+        ImGui::SetItemTooltip("Ignores Hold seconds and keeps the shot until the action ends (e.g. the just-evade slow motion).");
+        if (!shot.IsHeldUntilActionEnd)
+        {
+            isChanged |= Number("Hold seconds", shot.HoldSeconds);
+        }
         isChanged |= Number("Blend out seconds", shot.BlendOutSeconds);
         ImGui::SetItemTooltip("When the action ends or is interrupted, the rest of the hold is skipped and the blend out starts.");
         ImGui::SeparatorText("Framing");

@@ -9,6 +9,7 @@
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
+#include "Object/Character/Lucian/Equipment/LucianAfterimages.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordSlashes.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationController.h"
@@ -199,6 +200,8 @@ private:
         return m_ActionController.GetActionState() == ActionState::JustEvadeAttack && m_SwordSlashes.IsActive();
     }
     void UpdateJustEvadeAreaCollider();
+    // 精密回避の残像を、今の位置と向きから始める。
+    void StartAfterimages();
     // 着地爆発は同じ相手へ一度だけ当てる。前の攻撃の命中記録は引き継がない。
     void FireShockwave()
     {
@@ -314,6 +317,8 @@ private:
     LucianSword m_Sword;
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。
     LucianSwordSlashes m_SwordSlashes;
+    // 精密回避の残像。独立した半透明オブジェクトとして世界へ登録し、寿命は動作と別に走る。
+    std::shared_ptr<LucianAfterimages> m_Afterimages;
     // Actionイベントが使う粒子エフェクトの発射元。エフェクト名ごとに、一つのActionで同時に使う数だけ Initialize で作る。
     using EventEffectEmitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
     static bool BuildEventEffectEmitters(const LucianActionSettingsSet& actionSettingsSet, EventEffectEmitters& outEmitters, std::string& error);

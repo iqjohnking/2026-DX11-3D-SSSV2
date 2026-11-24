@@ -6,6 +6,14 @@
         "slowTimeScale": 0.2,
         "slowSeconds": 0.8
     },
+    "afterimage": {
+        "distance": 2.5,
+        "seconds": 0.3,
+        "startAlpha": 0.4,
+        "bodyColor": [0.7, 0.3, 1.0],
+        "outlineColor": [0.0, 1.0, 0.0],
+        "outlineWidthScale": 10.0
+    },
     "swordSlashes": {
         "count": 15,
         "minRadius": 0.9,
@@ -563,6 +571,11 @@
                 },
                 {
                     "name": "Camera:JustEvadeDollyZoom",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Afterimage",
                     "phase": "Main",
                     "atPhaseSeconds": 0.0
                 }
@@ -1457,6 +1470,7 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.15,
             "holdSeconds": 0.35,
+            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.3
         },
         "JustEvadeDollyZoom": {
@@ -1468,6 +1482,8 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.06,
             "holdSeconds": 0.1,
+            "holdUntilActionEnd": false,
+            "holdUntilActionEnd": true,
             "blendOutSeconds": 0.25
         },
         "HeavyChargePush": {
@@ -1479,6 +1495,7 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 1.2,
             "holdSeconds": 10.0,
+            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.3
         },
         "HeavyReleasePull": {
@@ -1490,6 +1507,7 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.08,
             "holdSeconds": 0.2,
+            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.35
         },
         "JustEvadeAttackPull": {
@@ -1501,6 +1519,7 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.3,
             "holdSeconds": 1.2,
+            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.4
         },
         "AttackCPunch": {
@@ -1512,6 +1531,7 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.08,
             "holdSeconds": 0.12,
+            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.25
         }
     },

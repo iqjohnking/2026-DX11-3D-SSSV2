@@ -8,6 +8,7 @@
 #include "Graphics/Animation/FootIK.h"
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
+#include "Object/Character/Lucian/Equipment/LucianAfterimages.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordSlashes.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 
@@ -92,6 +93,7 @@ struct LucianCharacterData
     LucianJustEvadeAttackSettings JustEvadeAttack{};
     LucianAirHeavyShockwaveSettings AirHeavyShockwave{};
     LucianSwordSlashSettings SwordSlashes{};
+    LucianAfterimageSettings Afterimage{};
     LucianDeathSettings Death{};
     LucianActionSettingsSet ActionSettings{};
 };

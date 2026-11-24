@@ -37,6 +37,7 @@
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
 #include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
+#include "Object/Character/Lucian/Equipment/LucianAfterimages.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
 
@@ -285,6 +286,13 @@ bool LucianCharacter::Initialize(std::string& error)
 
     m_Objects.Add(swordTrail);
     m_Sword.SetTrail(swordTrail);
+
+    // 残像も独立した半透明オブジェクト。本体の寿命と別に走るので、世界へ登録して持たせる。
+    std::shared_ptr<LucianAfterimages> afterimages = std::make_shared<LucianAfterimages>();
+    if (!afterimages->Initialize(m_Model, data.Afterimage, error)) return false;
+
+    m_Objects.Add(afterimages);
+    m_Afterimages = std::move(afterimages);
     return true;
 }
 
@@ -378,6 +386,10 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 死亡中は通常移動や重力を通さず、演出だけを進める。
     if (!IsAlive())
     {
+        if (m_Afterimages)
+        {
+            m_Afterimages->Clear();
+        }
         UpdateDeathPresentation(gameDeltaTime);
         return;
     }
@@ -449,6 +461,11 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 5. 装備と当たり判定（剣を先に動かしてから、その位置で判定を作る） =====
     // 剣を手か背中へ付け、子機を追従させる（PodHold 中は左手へ）。
     UpdateWeapons(gameDeltaTime);
+    // 残像は主役の確定した姿勢を借りる。再生中でなければ何もしない。
+    if (m_Afterimages)
+    {
+        m_Afterimages->SetPose(GetHitModelWorld(), m_AnimationController.GetBoneMatrices(), m_Appearance.Outline);
+    }
     // 剣身に沿った攻撃判定。HitboxOn の間だけ有効。
     UpdateSwordCollider();
     // 被弾判定。回避中はジャスト回避の検出範囲に切り替える。
@@ -972,6 +989,19 @@ void LucianCharacter::UpdateJustEvadeAreaCollider()
     area->IsEnabled = true;
 }
 
+void LucianCharacter::StartAfterimages()
+{
+    if (!m_Afterimages) return;
+
+    // 前・後・左・右は、主役がいま向いている水平方向が基準。
+    Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
+    forward.y = 0.0f;
+    if (forward.LengthSquared() <= 1.0e-6f) return;
+
+    forward.Normalize();
+    m_Afterimages->Begin(GetHitModelWorld(), forward);
+}
+
 void LucianCharacter::UpdateShockwaveCollider()
 {
     Collider* shockwave = FindCollider(m_ShockwaveColliderId);
@@ -1401,7 +1431,8 @@ void LucianCharacter::UpdateCameraShot(float deltaTime)
     if (!m_CameraShot) return;
 
     m_CameraShotSeconds += deltaTime;
-    if (!m_IsCameraShotReleased && m_CameraShotSeconds >= m_CameraShot->BlendInSeconds + m_CameraShot->HoldSeconds)
+    if (!m_IsCameraShotReleased && !m_CameraShot->IsHeldUntilActionEnd &&
+        m_CameraShotSeconds >= m_CameraShot->BlendInSeconds + m_CameraShot->HoldSeconds)
     {
         const float overflowSeconds = m_CameraShotSeconds - (m_CameraShot->BlendInSeconds + m_CameraShot->HoldSeconds);
         m_CameraShotWeight = 1.0f;
@@ -1570,6 +1601,7 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
 
     return ParticleEffectPresets::Preload(data.Death.Effect, cancelled, error) &&
         LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
+        LucianAfterimages::PreloadResources(cancelled, error) &&
         LucianDrone::PreloadResources(cancelled, error);
 }
 

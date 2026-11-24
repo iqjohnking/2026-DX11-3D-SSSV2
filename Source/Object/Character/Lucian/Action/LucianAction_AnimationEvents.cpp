@@ -88,6 +88,12 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 
         m_Character.FireShockwave();
     }
+    else if (kind == LucianActionEventKind::Afterimage)
+    {
+        if (m_Character.IsActionPresentationActive()) return;
+
+        m_Character.StartAfterimages();
+    }
     else if (kind == LucianActionEventKind::Shake)
     {
         if (m_Character.IsActionPresentationActive()) return;

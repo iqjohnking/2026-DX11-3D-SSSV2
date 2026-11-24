@@ -463,8 +463,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Animation\SkirtCloth.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianDrone.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianAfterimages.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianAfterimages.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.h" />
@@ -585,6 +587,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </FxCompile>
     <FxCompile Include="shader\DebugNormalPS.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\AfterimagePS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>

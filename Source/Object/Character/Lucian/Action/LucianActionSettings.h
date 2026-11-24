@@ -68,7 +68,7 @@ using LucianEventRepeat = AnimationEventRepeat;
 inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
 inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
 inline constexpr std::string_view kLucianCameraEventPrefix = "Camera:";
-enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake };
+enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage };
 LucianActionEventKind GetLucianActionEventKind(std::string_view name);
 // 固定名の種類の名前。固定名を持たない種類（Sound／Effect／Camera／Invalid）は空。
 std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind);
@@ -94,6 +94,8 @@ struct LucianCameraShotSettings
     CameraShotOffset Offset;
     float BlendInSeconds = 0.0f;
     float HoldSeconds = 0.0f;
+    // true なら HoldSeconds を使わず、Action が終わるまで維持する（精密回避のスローなど、長さが別の設定で決まる動作向け）。
+    bool IsHeldUntilActionEnd = false;
     float BlendOutSeconds = 0.0f;
 };
 
@@ -162,7 +164,7 @@ struct LucianActionSettings
     float TimeoutSeconds = 0.0f;
     float DirectionMemorySeconds = 0.0f;
     // RunToStop 専用の特例：Root Motion を姿勢より何秒遅らせるか。姿勢が先に止まり、体が少し滑ってから止まる。
-    // 素材の移動が姿勢より先に止まっているのを補う。詳しくは docs/troubleshooting/root-motion-run-to-stop.md。
+    // 素材の移動が姿勢より先に止まっているのを補う。詳しくは docs/トラブルシューティング/root-motion-run-to-stop.md。
     float RootMotionDelaySeconds = 0.0f;
     float DirectionDot = 0.0f;
     float TurnSeconds = 0.0f;

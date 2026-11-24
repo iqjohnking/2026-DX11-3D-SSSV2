@@ -342,7 +342,7 @@ namespace
         {
             const std::string shotContext = shotsContext + "." + name;
             JsonData::CheckKeys(entry, {"positionOffset", "lookAtOffset", "armLengthOffset", "fieldOfViewOffsetDegrees",
-                "yawOffsetDegrees", "pitchOffsetDegrees", "blendInSeconds", "holdSeconds", "blendOutSeconds"}, true, shotContext);
+                "yawOffsetDegrees", "pitchOffsetDegrees", "blendInSeconds", "holdSeconds", "holdUntilActionEnd", "blendOutSeconds"}, true, shotContext);
             LucianCameraShotSettings shot;
             JsonData::Read(entry, "positionOffset", shot.Offset.Position, shotContext);
             JsonData::Read(entry, "lookAtOffset", shot.Offset.LookAt, shotContext);
@@ -352,6 +352,7 @@ namespace
             JsonData::Read(entry, "pitchOffsetDegrees", shot.Offset.PitchDegrees, shotContext);
             JsonData::ReadNonNegative(entry, "blendInSeconds", shot.BlendInSeconds, shotContext);
             JsonData::ReadNonNegative(entry, "holdSeconds", shot.HoldSeconds, shotContext);
+            JsonData::Read(entry, "holdUntilActionEnd", shot.IsHeldUntilActionEnd, shotContext);
             JsonData::ReadNonNegative(entry, "blendOutSeconds", shot.BlendOutSeconds, shotContext);
             if (std::abs(shot.Offset.FieldOfViewDegrees) >= 170.0f)
             {
@@ -550,7 +551,7 @@ namespace
         // 9 で死亡演出、10 で特殊運鏡（cameraShots）を追加した。
         JsonData::RequireFormatVersion(document, 10, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "justEvadeAttack", "airHeavyShockwave", "swordSlashes", "death"}, true, context);
+            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "justEvadeAttack", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
         LucianCharacterData data;
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
@@ -857,6 +858,28 @@ namespace
         if (!data.AirHeavyShockwave.Attack.IsValid())
         {
             JsonData::Fail(shockwaveContext + ".attack", "contains values outside the allowed ranges.");
+        }
+
+        const std::string afterimageContext = context + ".afterimage";
+        const Json& afterimage = JsonData::Object(document, "afterimage", context);
+        JsonData::CheckKeys(afterimage, {"distance", "seconds", "startAlpha", "bodyColor", "outlineColor", "outlineWidthScale"}, true, afterimageContext);
+        JsonData::ReadPositive(afterimage, "distance", data.Afterimage.Distance, afterimageContext);
+        JsonData::ReadPositive(afterimage, "seconds", data.Afterimage.Seconds, afterimageContext);
+        JsonData::ReadPositive(afterimage, "startAlpha", data.Afterimage.StartAlpha, afterimageContext);
+        JsonData::Read(afterimage, "bodyColor", data.Afterimage.BodyColor, afterimageContext);
+        JsonData::Read(afterimage, "outlineColor", data.Afterimage.OutlineColor, afterimageContext);
+        JsonData::ReadPositive(afterimage, "outlineWidthScale", data.Afterimage.OutlineWidthScale, afterimageContext);
+        if (data.Afterimage.BodyColor.x < 0.0f || data.Afterimage.BodyColor.y < 0.0f || data.Afterimage.BodyColor.z < 0.0f)
+        {
+            JsonData::Fail(afterimageContext + ".bodyColor", "must not be negative.");
+        }
+        if (data.Afterimage.StartAlpha > 1.0f)
+        {
+            JsonData::Fail(afterimageContext + ".startAlpha", "must be at most 1.");
+        }
+        if (data.Afterimage.OutlineColor.x < 0.0f || data.Afterimage.OutlineColor.y < 0.0f || data.Afterimage.OutlineColor.z < 0.0f)
+        {
+            JsonData::Fail(afterimageContext + ".outlineColor", "must not be negative.");
         }
 
         data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
@@ -1337,6 +1360,7 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
                 {"pitchOffsetDegrees", JsonData::Number(offset.PitchDegrees)},
                 {"blendInSeconds", JsonData::Number(shot.BlendInSeconds)},
                 {"holdSeconds", JsonData::Number(shot.HoldSeconds)},
+                {"holdUntilActionEnd", shot.IsHeldUntilActionEnd},
                 {"blendOutSeconds", JsonData::Number(shot.BlendOutSeconds)}};
         }
         const LucianCharacterData decoded = DecodeCharacter(document);

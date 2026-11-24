@@ -961,12 +961,18 @@
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianDrone.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianAfterimages.h">
+      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.h">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSword.h">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClInclude>
+    <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianAfterimages.cpp">
+      <Filter>Source\Object\Character\Lucian\Equipment</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordSlashes.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
@@ -1286,6 +1292,9 @@
       <Filter>shader\Model</Filter>
     </FxCompile>
     <FxCompile Include="shader\SU_SkinningVS.hlsl">
+      <Filter>shader\Model</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\AfterimagePS.hlsl">
       <Filter>shader\Model</Filter>
     </FxCompile>
     <FxCompile Include="shader\SU_Toon_AlphaDitherPS.hlsl">
