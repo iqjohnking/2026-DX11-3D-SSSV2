@@ -1,8 +1,8 @@
 # 第 1 章　玩家動作與戰鬥
 
-對應舊版 F001–F044。每幀由 `LucianCharacter::UpdateFrame()` 讀輸入，`LucianActionController` 依 JSON 規則選動作並推進，位移交給 `CharacterMovementComponent`，姿勢交給動畫控制器，最後同步劍與判定。數值都在 [lucian.json](../../../assets/settings/lucian.json)。
+每幀由 `LucianCharacter::UpdateFrame()` 讀輸入，`LucianActionController` 依 JSON 規則選動作並推進，位移交給 `CharacterMovementComponent`，姿勢交給動畫控制器，最後同步劍與判定。數值都在 [lucian.json](../../../assets/settings/lucian.json)。
 
-## 1.1 待機、慢走、慢跑、跑步（原 F001–F008）
+## 1.1 待機、慢走、慢跑、跑步
 
 沒有排他動作時，`UpdateLocomotionState()` 依「有無方向、是否接地、Walk／Run 請求」選 Idle、CombatIdle、Walk、Jog、Run。攻擊會把角色切成 Combat 模式，連續戰鬥待機 3 秒後自動收劍回 Normal。
 
@@ -12,7 +12,7 @@
 - **限制**：目前只有 Walk 有起步加速，Jog、Run 起步即最高速。
 - **實作**：[LucianAction_Locomotion.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Locomotion.cpp)
 
-## 1.2 跑步中 180 度轉身（原 F009）
+## 1.2 跑步中 180 度轉身
 
 跑步方向記憶（0.25 秒）仍有效時輸入反方向，會播放 RunTurn180。角色的位移與轉向直接取自動畫。
 
@@ -20,7 +20,7 @@
 - **設定**：`actions.Run.directionMemorySeconds`、`actions.RunTurn180.directionDot`。
 - **實作**：[LucianAction_RunTurn.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_RunTurn.cpp)
 
-## 1.3 閃避（原 F010–F013、F041）
+## 1.3 閃避
 
 有方向時前閃、沒方向時後閃（空中也一樣，AirDashForward／AirDashBackward）。長度：一定先衝完最短長度 `minDurationSeconds`（四種都是 0.45 秒），之後只有「衝刺鍵按著」而且「推著方向」才會延長，最長到 Main 階段長度 0.7 秒；途中放開任一個就減速收尾，再按回去也不會再延長。所以點按衝刺、或長按但不推方向，都只有短衝刺。後閃是不推方向觸發的，衝完最短段前推方向並按著，也能延長。
 
@@ -30,7 +30,7 @@
 - **設定**：`actions.DashForward/DashBackward/AirDashForward/AirDashBackward` 的 maxSpeed、accelerationSeconds、decelerationSeconds、minDurationSeconds（最短長度＝無敵長度）、Main 階段長度（目前 12、0.08、0.18、0.45、0.7 秒）。
 - **實作**：[LucianAction_Dash.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Dash.cpp)
 
-## 1.4 跳躍、空中移動與落地（原 F014–F018）
+## 1.4 跳躍、空中移動與落地
 
 地面跳與二段跳都只「提出一次垂直初速請求」，由移動元件在下一次更新套用，接地時恢復二段跳次數。空中水平移動沿用當前步態，但速度上限取 `AirIdle.maxSpeed`。離地進 AirIdle，接地當幀進 Land。
 
@@ -38,7 +38,7 @@
 - **設定**：`actions.JumpStart/DoubleJump.jumpVelocity`（8.5）、`actions.AirIdle.maxSpeed`、`actions.Land.phases`、`movement.gravity`。
 - **實作**：[LucianAction_Locomotion.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Locomotion.cpp)
 
-## 1.5 輕攻擊連段與旋轉攻擊（原 F019–F022、F026–F027）
+## 1.5 輕攻擊連段與旋轉攻擊
 
 地面輕攻擊 A → B → C 三段；A、B 有收招階段，收招尾段可用移動取消。空中輕攻擊帶小跳與自轉，每次小跳升力乘衰減係數。A、B 揮刀結尾或 C 後段長按輕攻擊（C 需 0.25 秒）會派生 SpinAttack：角色自轉三圈並沿起招方向直進，每轉一圈可重新命中。
 
@@ -47,7 +47,7 @@
 - **限制**：A 段固定朝起招時的角色前方，不向輸入方向轉身。
 - **實作**：[LucianAction_AttackA.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_AttackA.cpp)、[AttackB](../../../Source/Object/Character/Lucian/Action/LucianAction_AttackB.cpp)、[AttackC](../../../Source/Object/Character/Lucian/Action/LucianAction_AttackC.cpp)、[AirAttack](../../../Source/Object/Character/Lucian/Action/LucianAction_AirAttack.cpp)、[SpinAttack](../../../Source/Object/Character/Lucian/Action/LucianAction_SpinAttack.cpp)
 
-## 1.6 重攻擊、蓄力與空中重攻擊（原 F023–F025）
+## 1.6 重攻擊、蓄力與空中重攻擊
 
 地面重攻擊先 Charge 再 Main。按住期間累計蓄力秒數，放開時挑選達標的最高蓄力等級，整組覆寫傷害、擊退與反應強度。空中重攻擊分 Rise、Hover、Fall、Landing 四階段，接地優先於時間。
 
@@ -55,7 +55,7 @@
 - **設定**：`actions.HeavyAttack.chargeLevels`（目前 1.5 秒一級）、`actions.AirHeavyAttack` 的上升高度、時間、下降速度。
 - **實作**：[LucianAction_HeavyAttack.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_HeavyAttack.cpp)、[LucianAction_AirHeavyAttack.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_AirHeavyAttack.cpp)
 
-## 1.7 資料驅動的動作規則（原 F028–F032）
+## 1.7 資料驅動的動作規則
 
 一招由多個 Phase 組成，各自指定動畫、播放範圍、位移與結束條件。接續規則依 JSON 排列順序嘗試，第一條成立就採用。窗口未開但在緩衝秒數內的輸入會先存起來，窗口一開就執行。攻擊的前進距離依動畫進度分配，起招時保存輸入方向，並在 turnSeconds 內轉過去。
 
@@ -64,7 +64,7 @@
 - **限制**：JSON 只能組合已有的 C++ 動作，不能憑空新增技能。撞牆沒走完的前進距離不補。
 - **實作**：[LucianActionController.cpp](../../../Source/Object/Character/Lucian/Action/LucianActionController.cpp)、[LucianAction_AttackCommon.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_AttackCommon.cpp)
 
-## 1.8 劍的攻擊判定與命中（原 F033–F036）
+## 1.8 劍的攻擊判定與命中
 
 動作事件 HitboxOn／HitboxOff 開關判定。判定形狀是沿刀身兩端建立的膠囊，每幀跟著手部骨骼姿勢更新。命中後記錄敵人 ID，同一招不重複扣血。扣血前再從玩家往目標拉一條線段，中間有地形就不算命中。
 
@@ -73,7 +73,7 @@
 - **限制**：判定只看當幀刀身位置，沒有把前後兩幀之間做掃掠，極快的揮刀可能漏判。
 - **實作**：[LucianAction_AnimationEvents.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_AnimationEvents.cpp)、[LucianSword.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSword.cpp)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)
 
-## 1.9 體力、陣營與受擊反應（原 F037–F040）
+## 1.9 體力、陣營與受擊反應
 
 `CharacterBase` 管體力、扣血與死亡通知，陣營決定敵我。受擊依強度分三種：Light 只讓模型晃動、Medium 擊退、Heavy 擊退加擊飛。
 
@@ -82,7 +82,7 @@
 - **限制**：沒有回血、護甲、暴擊。敵我過濾在提交命中的呼叫端做，`TakeHit` 本身不檢查攻擊者。
 - **實作**：[CharacterBase.cpp](../../../Source/Object/Character/CharacterBase.cpp)
 
-## 1.10 精準迴避、慢動作與反擊（原 F042–F044）
+## 1.10 精準迴避、慢動作與反擊
 
 閃避中另有一顆感測球，碰到敵方攻擊就算精準迴避成功，世界進入慢動作。慢動作期間按輕攻擊發動升空範圍反擊：起招時以主角為中心開一次範圍判定，被抓到的敵人與主角在 `riseSeconds`（0.2 秒）內一口氣升到 `riseHeight`，之後一起停在空中直到動作結束；動作（1.8 秒）期間 `invisibleSeconds`（1.8 秒）主角隱形，依 `HitboxOn`／`HitboxOff` 事件開關同一個範圍判定五次，判定內的敵人都會受到攻擊。動作結束後主角直接回到一般的空中狀態（空中待機姿勢、受重力落下、可以操作），敵人則再浮 `enemyHoldSeconds`（0.6 秒），這段可用一般的空中輕攻擊／空中重攻擊接上。
 

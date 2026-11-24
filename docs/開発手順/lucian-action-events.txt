@@ -1,0 +1,120 @@
+Lucian アクションイベントの設定方法
+
+この文書では、Lucian のアクション中に攻撃判定、音、エフェクト、カメラ演出を発生させる方法を説明します。
+内容は 2026年11月24日のコードと設定ファイルをもとにしています。動作や画面の確認は行っていません。
+
+【1. 設定場所】
+
+設定ファイル：assets/settings/lucian.json
+イベント：actions の各アクション内にある events
+カメラ演出の設定：同ファイルの cameraShots
+
+Debug 版では F3 の Lucian Editor から編集できます。
+Lucian Editor が表示されていない場合は、Scene Contents の Lucian 共通設定から「Open Lucian Editor (actions / animations / transitions / body)」を開いてください。
+
+【2. F3 でイベントを設定する】
+
+1. Lucian Editor の Actions タブを開き、上部でアクションを選びます。
+2. Events を開き、「Add event」を押します。
+3. Event type で種類を選びます。Sound、Effect、Camera は続けて名前を選びます。
+4. Time basis で時間の基準を選び、タイミングを設定します。必要に応じて Phase、Repeat、Local offset も設定します。
+5. Apply で現在の Lucian に反映します。Save は反映したうえで lucian.json に保存します。
+
+編集内容は、Apply または Save まで下書きです。反映時は Lucian が生存して接地している必要があり、実行中のアクションは中断されます。Save の反映後に保存だけが失敗する場合は、その旨が表示されます。
+Reload saved は、確認後にこのタブの下書きを保存済みの設定に戻して Lucian に反映します。
+「Reload sound / effect lists」は音とエフェクトの候補一覧を読み直します。
+
+【3. 時間の決め方】
+
+時間基準は次の４種類です。JSON では１つだけ指定します。
+
+・atActionRatio：アクション全体の進度。0 が開始、1 が終了です。すべての Phase の長さが開始時に決まる場合に使います。phase は書きません。
+・atPhaseRatio：指定した Phase の進度。0 が Phase の開始、1 が終了です。その Phase の長さが開始時に決まる場合に使います。phase が必要です。
+・atPhaseSeconds：指定した Phase の開始からの秒数です。phase が必要です。終了条件が Time の場合、durationSeconds を超える値は使えません。指定時刻より先に Phase が終了した場合、イベントは発生しません。
+・atClipRatio：指定した Phase で使うアニメーション素材全体の再生位置を 0〜1 で指定します。phase と repeat が必要です。位置は startClipRatio と holdClipRatio の範囲内にしてください。
+
+比例を使える終了条件は Animation、Time、SlowMotion です。Time は durationSeconds が 0 より大きい必要があります。Input、Grounded、TimeAndHold、Hold のように長さが開始時に決まらない Phase では、秒数など別の基準を使ってください。
+
+repeat は atClipRatio のときだけ指定します。
+・once：１回だけ発生します。
+・eachLoop：ループする素材が指定位置を通るたびに発生します。歩行中の足音などに使います。
+
+現在の lucian.json では、Walk の右足音を Main の atClipRatio 0.15、repeat eachLoop に設定しています。AttackA の判定開始は Main の atPhaseRatio 0.2 です。実際の値を変える場合は JSON または F3 の現在値を確認してください。
+
+イベントは正式なアクションの時間で判定します。画面が次のアニメーションを先行表示しても、その表示だけで次のアクションのイベントは発生しません。通過済みの時点は後から補って発生しません。死亡中とアニメーションプレビュー中も発生しません。
+
+【4. イベントの種類】
+
+HitboxOn / HitboxOff
+  攻撃判定を開始／終了します。通常の攻撃は剣のカプセル判定を使用し、太さと攻撃内容はそのアクションの attackHitboxRadius と attack を使います。攻撃の揮刀中以外や Landing では HitboxOn を使っても判定は開きません。空中での地上アクションも判定を開きません。中断や着地時には判定が閉じます。
+  JustEvadeAttack は剣ではなく Lucian を中心とした範囲攻撃を使い、HitboxOn ごとに命中記録を消します。
+
+Shockwave
+  そのフレームに範囲攻撃を発生させます。現在は AirHeavyAttack の Landing 開始時に設定されています。範囲や攻撃内容は lucian.json の airHeavyShockwave で調整します。画面に表示する粒子は Effect イベントを別に設定します。
+
+Shake
+  命中の有無に関係なく、カメラの揺れを要求します。gameplay_camera.json の hitShake.medium と同じ設定を使います。
+
+Afterimage
+  Lucian の残像を 4 体、そのときの向きの前・後・左・右へ飛ばします。残像は Lucian の現在の姿勢をそのまま借り、同じ高さで動きます。見た目と飛び方は lucian.json の afterimage（distance、seconds、startAlpha、bodyColor、outlineColor、outlineWidthScale）と shader/AfterimagePS.hlsl で調整します。動作が変わっても残像の寿命は独立して最後まで進み、死亡時だけ消えます。現在は JustEvade の Main 開始時に設定されています。
+
+Sound:名前
+  assets/settings/sounds.json に登録した SE を再生します。BGM は指定できません。単発音は中断後も最後まで再生されます。ループ音は phase を指定した場合は Phase の終了時、それ以外はアクション終了時に停止します。ループ音に eachLoop は指定できません。
+
+Effect:名前
+  assets/settings/particles.json に登録したエフェクトを発生させます。offset は必須で、Lucian のローカル座標です。前方は -Z です。
+  attach を "Sword" にすると、エフェクトが剣に貼り付きます。この場合 offset は剣身の根元からの剣のローカル座標で、エフェクトのローカル Y が刀身方向（根元から切っ先）になります。そのため spawnHeight が刀身に沿った範囲になります。省略時は Lucian に貼り付きます。
+  lingerSeconds は、所有する Phase が終わった後も発射を続ける秒数です（省略時 0）。アクションが変わったとき（中断を含む）は続けず、すぐに止まります。
+  ループする発生は phase を指定した場合は Phase 終了時、それ以外はアクション終了時に停止します。発生済みの粒子は寿命まで残ります。ループするエフェクトに eachLoop は指定できません。
+
+Camera:名前
+  lucian.json の cameraShots にある同名の設定でカメラ演出を開始します。後述の「6. カメラ演出」を参照してください。
+
+タイトル展示のアクションでは Shockwave、Shake、Afterimage、Sound、Camera は発生しません。動作条件の詳細は各設定と実装を確認してください。
+
+【5. JSON での記述例】
+
+AirHeavyAttack の Fall 開始時に音を再生する例です。events 配列の１項目として記述します。
+
+    {
+        "name": "Sound:AttackC",
+        "phase": "Fall",
+        "atPhaseSeconds": 0.0
+    }
+
+name は必須です。phase に指定できる名前は Main、Recovery、Rise、Hover、Fall、Landing、Charge ですが、実際に存在する Phase を指定してください。
+時間キーは必ず１つです。atActionRatio の場合は phase を書かず、それ以外は phase を書きます。atClipRatio の場合は repeat も書きます。offset は Effect の場合だけ必須です。offset、attach、lingerSeconds は Effect 以外の種類には書けません。
+
+【6. カメラ演出】
+
+Camera:名前 の「名前」は cameraShots の設定名と一致させます。Events の Camera shot から選択することもできます。Camera shots 欄では設定の追加、名前変更、削除、Preview ができます。使用中の設定は削除できません。名前を変更すると、下書き内の参照イベントも更新されます。
+
+cameraShots の各設定には、次の９項目が必要です。
+
+positionOffset：カメラだけを移動します。壁による押し戻しは行われません。
+lookAtOffset：注視点を移動します。
+armLengthOffset：カメラの距離を変えます。負の値で近づきます。
+fieldOfViewOffsetDegrees：視野角を加減します。-170 より大きく 170 より小さい値です。
+yawOffsetDegrees：カメラを水平方向に回します。
+pitchOffsetDegrees：カメラを上下に回します。正の値で高い位置から見下ろします。-89 より大きく 89 より小さい値です。
+blendInSeconds：演出に入る時間。
+holdSeconds：演出を維持する時間。
+holdUntilActionEnd：true にすると holdSeconds を使わず、アクションが終わるまで維持します。精密回避のスローのように、長さが別の設定で決まる動作向けです。省略時は false。
+blendOutSeconds：演出から戻る時間。
+
+positionOffset と lookAtOffset は水平基準の座標で、X がカメラの右、Y が世界の上、Z がカメラの向きの水平な前方です。見下ろす角度が高くても、Y は常に真上へ動きます。位置のずらしでカメラの最高・最低の俯角を超える場合は、その角度で止めます。演出は 3D の自由視角に適用され、ロック中も対象です。Area の移動が Free3D、カメラの Mode と InputMode が Orbit の場合に使われます。2D や固定角度では適用されません。
+
+同じフレームに始まった複数の Camera イベントは同時に働き、効果を足し合わせます（AirHeavyAttack の上昇とカメラ距離など）。別のフレームで始まった演出は、前の演出を置き換えます。
+カメラ演出はゲーム時間で進みます。アクションの終了・中断時は残りの維持時間を飛ばして戻り始めます。Phase の切り替えだけでは終了しません。Preview は下書きを使って再生しますが、現在のアクションが終わると早めに終了します。
+
+【7. 設定できないとき】
+
+・時間キーのエラー：４種類の時間キーが１つだけか確認します。
+・phase のエラー：atActionRatio では省略し、それ以外では存在する Phase を指定します。
+・repeat のエラー：atClipRatio の場合だけ once または eachLoop を指定します。
+・offset／attach／lingerSeconds のエラー：Effect の場合だけ指定します。
+・unknown Sound / Effect / Camera：指定した名前がそれぞれの設定ファイルに存在するか確認します。Sound は SE を使用してください。
+・a looping sound / effect uses repeat once：ループする音やエフェクトに eachLoop は使えません。
+・cameraShots のエラー：９項目の不足、時間の負数、FOV／Pitch の範囲を確認します。
+
+保存・再読み込みを行う前に、エラー表示のファイル名と項目名を確認してください。

@@ -1,10 +1,10 @@
 # 第 11 章　模型、資源與共用繪製元件
 
-對應舊版 F252–F264。資源經 `AssetPath` 解析路徑、`ResourceManager` 查快取，沒有才載入。模型、貼圖、Shader、動畫以唯讀共享的方式交給物件；位置、外觀與動畫播放狀態由各物件自己保存。
+資源經 `AssetPath` 解析路徑、`ResourceManager` 查快取，沒有才載入。模型、貼圖、Shader、動畫以唯讀共享的方式交給物件；位置、外觀與動畫播放狀態由各物件自己保存。
 
-2026-11-20 核對資源與物件初始化的分工：物件仍選擇自己的模型、shader 與貼圖，並組裝動畫、碰撞、裝備；GPU 資源由圖形類別建立。這是責任分離，尚未移除具體型別與單例依賴，詳見 [繪製與初始化架構](../../architecture/rendering.md)。
+2026-11-20 核對資源與物件初始化的分工：物件仍選擇自己的模型、shader 與貼圖，並組裝動畫、碰撞、裝備；GPU 資源由圖形類別建立。這是責任分離，尚未移除具體型別與單例依賴，詳見 [繪製與初始化架構](../rendering.md)。
 
-## 11.1 模型、骨架與貼圖匯入（原 F252–F255）
+## 11.1 模型、骨架與貼圖匯入
 
 靜態模型（建築、劍、無人機）與骨骼模型（Lucian、敵人）都用 Assimp 匯入。貼圖可以是外部檔案或嵌在模型檔內。色彩貼圖與數值貼圖（例如 Face SDF）用不同格式載入。
 
@@ -12,7 +12,7 @@
 - **限制**：只讀基礎色貼圖，沒有法線貼圖等 PBR 通道。沒有骨架重定向。
 - **實作**：[AssimpModelLoader.cpp](../../../Source/Graphics/Import/AssimpModelLoader.cpp)、[AnimationLoader.cpp](../../../Source/Graphics/Import/AnimationLoader.cpp)、[AssimpConverter.cpp](../../../Source/Graphics/Import/AssimpConverter.cpp)、[Texture.cpp](../../../Source/Graphics/Material/Texture.cpp)
 
-## 11.2 資源快取與非同步預載（原 F256–F257）
+## 11.2 資源快取與非同步預載
 
 同一個檔案只載入一次，之後共用。進入關卡前在背景執行緒預先載入資源，期間顯示 Loading 畫面。
 
@@ -20,7 +20,7 @@
 - **限制**：同時只能有一個預載工作。世界物件仍由主執行緒建立，預載並未涵蓋所有資源；建築仍可能在正式初始化時首次載入。沒有通用的資源熱重載，也沒有依記憶體壓力自動釋放。
 - **實作**：[ResourceManager.cpp](../../../Source/Resource/ResourceManager.cpp)、[ResourceManager.h](../../../Source/Resource/ResourceManager.h)
 
-## 11.3 路徑解析與 JSON 讀寫（原 F258–F260）
+## 11.3 路徑解析與 JSON 讀寫
 
 素材路徑以執行檔位置為基準，也可以用環境變數 `SSS_ASSET_ROOT` 指到別的素材資料夾。所有設定檔讀取時都會檢查版本、必要欄位、未知欄位與數值範圍，錯誤訊息會指出檔案與欄位。存檔不會因為中途失敗而損壞原檔。
 
@@ -28,7 +28,7 @@
 - **限制**：另有一個 INI 讀取工具，但遊戲沒有使用。
 - **實作**：[AssetPath.cpp](../../../Source/File/AssetPath.cpp)、[JsonData.cpp](../../../Source/File/JsonData.cpp)、[JsonFile.cpp](../../../Source/File/JsonFile.cpp)
 
-## 11.4 程序幾何、Sprite 與文字（原 F261–F263）
+## 11.4 程序幾何、Sprite 與文字
 
 地面、平台、圓柱、斜坡的模型由程式產生，並套用格紋貼圖方便看出尺寸。2D 圖片支援序列圖動畫（Loading 畫面使用）與面向鏡頭的 Billboard（粒子使用）。文字支援中日文、粗細、對齊與陰影。
 
@@ -37,7 +37,7 @@
 - **限制**：逐字顯示（打字機效果）的 API 已寫好但沒有使用端，遊戲沒有對話系統。
 - **實作**：[StagePlatform.cpp](../../../Source/Object/Terrain/StagePlatform.cpp)、[Animation2D.cpp](../../../Source/Object/Sprite/Animation2D.cpp)、[SpriteBillboard.cpp](../../../Source/Object/Sprite/SpriteBillboard.cpp)、[SpriteRenderer.cpp](../../../Source/Graphics/Sprites/SpriteRenderer.cpp)、[TextRenderer.cpp](../../../Source/Graphics/Text/TextRenderer.cpp)
 
-## 11.5 敵方子彈的批次繪製（原 F264）
+## 11.5 敵方子彈的批次繪製
 
 畫面上大量的敵方子彈一次畫完，外觀是發光的球。
 

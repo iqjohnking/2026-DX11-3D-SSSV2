@@ -1,12 +1,12 @@
 # 第 6 章　材質、光影與後處理
 
-對應舊版 F131–F155。`Game::Draw()` 先畫三層陰影貼圖，再把不透明物件、子彈、半透明物件與粒子畫進 HDR 畫面；`PostProcessPipeline` 依序做 Bloom → Tone Mapping → Color Grading → 輸出色彩轉換 → FXAA；最後才疊上 HUD 與文字。共用設定在 [rendering.json](../../../assets/settings/rendering.json)，光照與 Toon 設定在關卡 JSON 的 `lighting.profiles`。
+`Game::Draw()` 先畫三層陰影貼圖，再把不透明物件、子彈、半透明物件與粒子畫進 HDR 畫面；`PostProcessPipeline` 依序做 Bloom → Tone Mapping → Color Grading → 輸出色彩轉換 → FXAA；最後才疊上 HUD 與文字。共用設定在 [rendering.json](../../../assets/settings/rendering.json)，光照與 Toon 設定在關卡 JSON 的 `lighting.profiles`。
 
 本章 2026-11-20 核對繪製責任與入口；材質效果與各項調整值沒有在這次整理中逐項重測。
 
-`Game` 決定階段順序，`Renderer::BeginOpaque/BeginTransparent/BeginWorldOverlay/BeginUI` 設定共通狀態；`ModelRenderer` 準備模型 shader、Toon、dither、Face SDF、骨骼與陰影繪製。`MeshRenderer`、Sprite、劍軌、敵彈、選單及全畫面 Pass 都經 `Renderer` 的 `Draw/DrawIndexed/DrawInstanced` 送出自製 DX11 繪製命令。文字與第三方後端另行處理。分層與保留依賴見 [繪製與初始化架構](../../architecture/rendering.md)。
+`Game` 決定階段順序，`Renderer::BeginOpaque/BeginTransparent/BeginWorldOverlay/BeginUI` 設定共通狀態；`ModelRenderer` 準備模型 shader、Toon、dither、Face SDF、骨骼與陰影繪製。`MeshRenderer`、Sprite、劍軌、敵彈、選單及全畫面 Pass 都經 `Renderer` 的 `Draw/DrawIndexed/DrawInstanced` 送出自製 DX11 繪製命令。文字與第三方後端另行處理。分層與保留依賴見 [繪製與初始化架構](../rendering.md)。
 
-## 6.1 Toon 卡通渲染（原 F131–F134）
+## 6.1 Toon 卡通渲染
 
 把連續的光照切成明部與暗部兩階。臉與身體可以用不同的陰影色、分界位置、柔和度與最低亮度。光源是一盞方向光加環境光。
 
@@ -17,7 +17,7 @@
 - **限制**：只有一盞方向光，沒有點光源，也不是 PBR。
 - **實作**：[SU_Toon_AlphaDitherPS.hlsl](../../../shader/SU_Toon_AlphaDitherPS.hlsl)、[Renderer.cpp](../../../Source/Graphics/Device/Renderer.cpp)、[SceneLightingSettings.h](../../../Source/Scene/SceneLightingSettings.h)
 
-## 6.2 Face SDF 臉部陰影（原 F135–F137）
+## 6.2 Face SDF 臉部陰影
 
 臉部不用模型法線算明暗，改用一張專用貼圖決定陰影形狀，避免臉上出現破碎的陰影。陰影會跟著頭的轉動改變；其他物件投在臉上的影子另外取樣。
 
@@ -26,7 +26,7 @@
 - **限制**：貼圖、材質標記與 UV 是成套的，換模型要一起換。
 - **實作**：[SU_Toon_AlphaDitherPS.hlsl](../../../shader/SU_Toon_AlphaDitherPS.hlsl)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)（`GetFaceSDFDrawData` 提供頭部資料）、[ModelRenderer.cpp](../../../Source/Graphics/Model/ModelRenderer.cpp)（綁定 Face SDF）
 
-## 6.3 Alpha Dither 半透明與距離淡出（原 F138–F141）
+## 6.3 Alpha Dither 半透明與距離淡出
 
 所有「模型變透明」的效果都走同一個入口：鏡頭太近時淡出、距離太遠時淡出、擋住玩家時變半透明（見 4.5）、玩家死亡淡出、標題場景的角色淡入淡出。每個物件可以單獨開關或覆寫距離。
 
@@ -35,7 +35,7 @@
 - **限制**：低透明度時看得到點狀圖樣（沒有時間性抖動累積）。遠距離淡出只是不畫，物件的更新與碰撞仍在進行，不是 LOD。
 - **實作**：[SU_Toon_AlphaDitherPS.hlsl](../../../shader/SU_Toon_AlphaDitherPS.hlsl)（`ApplyAlphaDither`）、[AlphaDitherResolve.h](../../../Source/Graphics/Material/AlphaDitherResolve.h)、[AlphaDitherParams.h](../../../Source/Graphics/Material/AlphaDitherParams.h)
 
-## 6.4 模型描邊（原 F142–F144）
+## 6.4 模型描邊
 
 模型外圍有一圈輪廓線，粗細隨距離變化，並依物件類型（地形、Lucian、敵人、Goal、建築、劍、無人機）分別設定。
 
@@ -44,7 +44,7 @@
 - **限制**：外推量是世界單位，不保證固定像素寬；硬邊模型的輪廓可能斷開。每個物件多一次繪製。
 - **實作**：[Outline.hlsli](../../../shader/Outline.hlsli)、[StaticModel.cpp](../../../Source/Graphics/Model/StaticModel.cpp)、[RenderingSettingsLoader.cpp](../../../Source/Graphics/Settings/RenderingSettingsLoader.cpp)
 
-## 6.5 每物件的色彩與貼圖覆寫、Alpha Cutout（原 F145–F147）
+## 6.5 每物件的色彩與貼圖覆寫、Alpha Cutout
 
 共用同一個模型的物件可以各自染色（Tint）、受擊閃色（Flash）或換基礎色貼圖。建築貼圖的透明區域（樹葉、欄杆）會被裁掉，投影也是鏤空的。
 
@@ -53,7 +53,7 @@
 - **限制**：貼圖覆寫只有基礎色一個通道。Cutout 門檻寫死在 Shader。
 - **實作**：[ModelAppearance.h](../../../Source/Graphics/Material/ModelAppearance.h)、[ModelMaterial.cpp](../../../Source/Graphics/Material/ModelMaterial.cpp)、[ModelRenderer.cpp](../../../Source/Graphics/Model/ModelRenderer.cpp)（建築 Cutout 陰影與 PS 恢復）
 
-## 6.6 陰影（原 F148–F151）
+## 6.6 陰影
 
 方向光的即時陰影，近處細、遠處粗，邊緣柔化，鏡頭移動時不閃爍。
 
@@ -61,7 +61,7 @@
 - **設定**：`rendering.json` 的 `shadow`（品質 1024／2048／4096、最大距離、分層比例、pcfRadius、cascadeBlendFraction、depthBias、normalOffsetScale、strength）；玩家可在選單覆寫品質。
 - **實作**：[ShadowMapPass.cpp](../../../Source/Graphics/Passes/Shadow/ShadowMapPass.cpp)、[ShadowSampling.hlsli](../../../shader/ShadowSampling.hlsli)
 
-## 6.7 HDR 與後處理（原 F152–F155）
+## 6.7 HDR 與後處理
 
 世界先畫到浮點格式的畫面，保留超過 1 的亮度，再依序做光暈、色調映射、調色與抗鋸齒。HUD 在後處理之後才畫，不受影響。
 

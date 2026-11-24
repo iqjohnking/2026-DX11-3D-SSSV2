@@ -1,10 +1,10 @@
 # 第 12 章　編輯與偵錯工具
 
-對應舊版 F265–F307。全部只存在於 Debug 版，Release 不包含。三個開關各自獨立：**F1** 進出關卡編輯模式、**F2** 開關 3D 輔助線（Gizmos）、**F3** 開關工具視窗。
+全部只存在於 Debug 版，Release 不包含。三個開關各自獨立：**F1** 進出關卡編輯模式、**F2** 開關 3D 輔助線（Gizmos）、**F3** 開關工具視窗。
 
 編輯的共同規則：改動先存在「編輯稿」→ 通過和正式載入相同的驗證 → 在安全的更新位置套用到世界 → 按 Save 才寫檔。遊玩中造成的變化（角色移動、敵人死亡）不會被存進關卡。
 
-## 12.1 F1 編輯模式（原 F265–F267）
+## 12.1 F1 編輯模式
 
 進入後世界暫停、玩家操作停用，鏡頭變成可自由移動的編輯鏡頭；離開時還原原本的視角。可以勾選「Simulate world」（或按 F5）讓世界在編輯模式中繼續跑；暫停時按 F6 或「Step frame」前進一幀。
 
@@ -12,7 +12,7 @@
 - **限制**：讀取中、暫停選單、Photo Mode、勝利與 Game Over 期間不能進入。
 - **實作**：[Game.cpp](../../../Source/Core/Game.cpp)、[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)
 
-## 12.2 選取、新增與擺放物件（原 F268–F274）
+## 12.2 選取、新增與擺放物件
 
 物件可以從列表搜尋選取，也可以直接在畫面上用滑鼠點選。可新增地形、敵人、Goal、建築，複製或刪除既有物件。用滑鼠在基準平面上連續擺放或移動物件，可吸附格點。
 
@@ -20,21 +20,21 @@
 - **限制**：以碰撞體點選，不是模型的三角形。移動只能在平面上，沒有三軸拖曳把手。不能新增第二個玩家，玩家也不能刪除。
 - **實作**：[ScenePlacementTool.cpp](../../../Source/Tools/Editor/Scene/ScenePlacementTool.cpp)、[SceneEditor.cpp](../../../Source/Tools/Editor/Scene/SceneEditor.cpp)、[ImGui_SceneEditor.cpp](../../../Source/Tools/Editor/Scene/ImGui_SceneEditor.cpp)
 
-## 12.3 Inspector：物件屬性（原 F275–F277）
+## 12.3 Inspector：物件屬性
 
 編輯選取物件的位置、Y 軸旋轉、縮放、尺寸（依形狀不同）、啟用狀態、染色，以及和鏡頭的互動（是否擋鏡頭、遮住玩家時是否淡化、近遠距離淡出）。
 
 - **限制**：旋轉只有 Yaw。描邊是「每種物件類型」共用的設定，不在這裡。
 - **實作**：[ImGui_Transform.cpp](../../../Source/Tools/Editor/Scene/ImGui_Transform.cpp)、[ImGui_SceneEditor.cpp](../../../Source/Tools/Editor/Scene/ImGui_SceneEditor.cpp)
 
-## 12.4 Area 與鏡頭、光照 Profile（原 F278–F281）
+## 12.4 Area 與鏡頭、光照 Profile
 
 新增、複製、刪除 Area，設定範圍、優先順位、移動模式，以及要引用哪個鏡頭 Profile 與光照 Profile。Profile 本身也在這裡編輯：鏡頭模式、FOV、Camera Arm、避障；環境光、方向光、身體與臉的 Toon。
 
 - **使用技巧**：光源方向可以用「方位角 + 仰角」或 XYZ 向量兩種方式編輯，兩者互相換算保持一致。
 - **實作**：[ImGui_AreaSettings.cpp](../../../Source/Tools/Editor/Scene/ImGui_AreaSettings.cpp)、[SceneEditor.cpp](../../../Source/Tools/Editor/Scene/SceneEditor.cpp)
 
-## 12.5 存檔、安全套用與各設定的生效時機（原 F282–F284、F296）
+## 12.5 存檔、安全套用與各設定的生效時機
 
 關卡可新建、開啟、儲存、另存；有未儲存的變更或要覆寫既有檔案時會先詢問。
 
@@ -54,7 +54,7 @@
 - **限制**：沒有 Undo／Redo。檔案路徑是手動輸入文字，沒有檔案選擇視窗。
 - **實作**：[SceneEditor.cpp](../../../Source/Tools/Editor/Scene/SceneEditor.cpp)、[LucianSettingsEditor.cpp](../../../Source/Tools/Editor/Character/LucianSettingsEditor.cpp)
 
-## 12.6 Lucian 的動作與動畫編輯（原 F285–F292）
+## 12.6 Lucian 的動作與動畫編輯
 
 - **Actions**：每個動作的速度、加減速、轉向、跳躍初速、閃避曲線；各階段的動畫、播放速度與區間、前進距離；蓄力等級；接續規則（輸入、目標、窗口、緩衝、長按，可調順序）；事件（判定開關、音效、粒子）。用不到的欄位會變灰。
 - **Animations**：素材檔名、是否循環、每個動畫的 Foot IK 開關。
@@ -65,7 +65,7 @@
 - **限制**：只能調整既有的動作與階段，不能新增動作或階段。
 - **實作**：[ImGui_LucianSettings.cpp](../../../Source/Tools/Editor/Character/ImGui_LucianSettings.cpp)、[ImGui_LucianAnimationEditor.cpp](../../../Source/Tools/Editor/Character/ImGui_LucianAnimationEditor.cpp)
 
-## 12.7 敵人、子彈與渲染設定（原 F293–F295）
+## 12.7 敵人、子彈與渲染設定
 
 - 兩種敵人的體力、移動、受擊反應，近戰的繞障與放電、遠距離的射擊參數。
 - 敵人動畫與事件；彈幕的波數、發數、扇形角度、瞄準方式；子彈外觀。
@@ -73,7 +73,7 @@
 
 - **實作**：[ImGui_CombatSettings.cpp](../../../Source/Tools/Editor/Character/ImGui_CombatSettings.cpp)、[ImGui_LucianRenderingSettings.cpp](../../../Source/Tools/Editor/Rendering/ImGui_LucianRenderingSettings.cpp)、[ImGui_SceneEditor.cpp](../../../Source/Tools/Editor/Scene/ImGui_SceneEditor.cpp)
 
-## 12.8 F3 工具視窗與 F2 Gizmos（原 F297–F303）
+## 12.8 F3 工具視窗與 F2 Gizmos
 
 F3 的面板可以拖曳停靠、合併分頁，版面會記住。F2 在場景中畫出輔助線，可分類開關：碰撞體線框、Trigger、Area 範圍、選取標示、Foot IK 的探測結果、模型頂點法線。
 
@@ -81,7 +81,7 @@ F3 的面板可以拖曳停靠、合併分頁，版面會記住。F2 在場景�
 - **設定**：版面與面板開關存在 `config/debug.json`；Gizmos 的分類不保存。
 - **實作**：[DebugManager.cpp](../../../Source/Tools/Debug/DebugManager.cpp)、[ImGui_ToolLayout.cpp](../../../Source/Tools/ImGui_ToolLayout.cpp)、[ImGui_Gizmos.cpp](../../../Source/Tools/Debug/Gizmos/ImGui_Gizmos.cpp)
 
-## 12.9 執行狀態、效能與測試快捷鍵（原 F304–F307）
+## 12.9 執行狀態、效能與測試快捷鍵
 
 - 面板顯示目前鏡頭與光照的實際數值、作用中的 Area 與 Profile，可一鍵跳到對應的編輯頁。
 - 選取物件時顯示位置、體力；Lucian 另顯示是否接地、速度、動畫進度。

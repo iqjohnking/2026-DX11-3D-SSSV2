@@ -1,8 +1,8 @@
 # 第 9 章　場景、關卡與遊戲流程
 
-對應舊版 F194–F207，並補上快照之後新增的標題展示場景。目前流程是：**標題展示（TitleShowcase）→ Loading → Game →（Goal）勝利演出 → Result → 標題展示**；玩家死亡則進 Game Over，可重試或回標題。場景共用設定在 [scene_flow.json](../../../assets/settings/scene_flow.json)。
+目前流程是：**標題展示（TitleShowcase）→ Loading → Game →（Goal）勝利演出 → Result → 標題展示**；玩家死亡則進 Game Over，可重試或回標題。場景共用設定在 [scene_flow.json](../../../assets/settings/scene_flow.json)。
 
-## 9.1 場景切換與 Loading（原 F197–F198）
+## 9.1 場景切換與 Loading
 
 要求切換場景時只是登記，等到下一次更新的安全位置才真正切換，所以物件或 UI 的回呼裡可以放心要求換場景。需要預載的場景會先顯示 Loading 畫面，在背景執行緒讀資源。
 
@@ -10,7 +10,7 @@
 - **限制**：世界物件的建立仍在主執行緒。初始化失敗不會回到舊場景。
 - **實作**：[SceneManager.cpp](../../../Source/Scene/SceneManager.cpp)
 
-## 9.2 標題展示場景（新增；取代原 F194 的入口）
+## 9.2 標題展示場景
 
 遊戲啟動後進入的畫面。Lucian 在場景中自動表演攻擊連段，鏡頭繞著她慢慢轉，畫面只用兩種顏色呈現。暫停選單、Result 與 Game Over 的「回標題」也都回到這裡。
 
@@ -29,7 +29,7 @@
 - **限制**：舊的 `TitleScene`（靜態背景圖 + 開始鍵）仍保留在程式中，目前只有兩條路會到：關卡讀取失敗後按 Pause 返回，以及 Debug 的場景循環鍵。
 - **實作**：[TitleShowcaseScene.cpp](../../../Source/Scene/Scenes/TitleShowcaseScene.cpp)、[TitleShowcaseSettingsLoader.cpp](../../../Source/Scene/Scenes/TitleShowcaseSettingsLoader.cpp)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)、[TitleScene.cpp](../../../Source/Scene/Scenes/TitleScene.cpp)
 
-## 9.3 Game 與 Result 場景（原 F195–F196）
+## 9.3 Game 與 Result 場景
 
 `GameScene` 建立關卡與 HUD，並在進入時把音樂從標題曲換成遊戲共用 BGM。它只協調關卡規則與光照，物件的移動與碰撞由 `Game` 統一排程。`ResultScene` 顯示結果背景，按鍵回標題。標題進遊戲與 Result 回標題用同一組決定鍵（`StartGame`）：鍵盤 P／Enter、手把 START／A；Esc 在標題是結束遊戲，所以不放進這組。
 
@@ -37,7 +37,7 @@
 - **限制**：Result 沒有分數、時間或擊破數統計。
 - **實作**：[GameScene.cpp](../../../Source/Scene/Scenes/GameScene.cpp)、[ResultScene.cpp](../../../Source/Scene/Scenes/ResultScene.cpp)、[Game.h](../../../Source/Core/Game.h)
 
-## 9.4 關卡 JSON 的載入與建立（原 F199）
+## 9.4 關卡 JSON 的載入與建立
 
 關卡是一個 JSON 檔，列出所有物件（地形、建築、玩家、敵人、Goal）的位置與參數，以及 Area、鏡頭 Profile、光照 Profile。載入時先完整驗證，再依固定順序建立物件。
 
@@ -46,7 +46,7 @@
 - **設定**：`assets/stage/*.json`。
 - **實作**：[SceneDefinitionLoader.cpp](../../../Source/Scene/Definition/SceneDefinitionLoader.cpp)、[SceneDefinitionApplier.cpp](../../../Source/Scene/Definition/SceneDefinitionApplier.cpp)
 
-## 9.5 Area：依位置切換鏡頭、光照與移動模式（原 F200–F201）
+## 9.5 Area：依位置切換鏡頭、光照與移動模式
 
 關卡可以劃分多個區域。玩家走進某個區域，就套用該區域指定的鏡頭 Profile、光照 Profile 與移動模式；離開所有區域則回到關卡預設值。
 
@@ -55,7 +55,7 @@
 - **限制**：以玩家原點判定，不是整個膠囊。光照直接切換，沒有漸變。
 - **實作**：[StageAreaController.cpp](../../../Source/Scene/Stage/Area/StageAreaController.cpp)、[GameplayStage.cpp](../../../Source/Scene/Stage/GameplayStage.cpp)
 
-## 9.6 四種移動模式（原 F202–F205）
+## 9.6 四種移動模式
 
 | 模式 | 行為 |
 | --- | --- |
@@ -69,7 +69,7 @@
 - **限制**：Rail 只有水平直線，沒有曲線軌道。TopDown2D 只改移動方式，鏡頭要另外配合設定。
 - **實作**：[PlayableCharacterBase.cpp](../../../Source/Object/Character/PlayableCharacterBase.cpp)、[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)
 
-## 9.7 勝利、Game Over 與重試（原 F206–F207）
+## 9.7 勝利、Game Over 與重試
 
 碰到 Goal 會開始勝利演出（角色動畫、專用鏡頭、音效、壓低 BGM），全部結束後按確認進 Result。玩家死亡則等死亡演出結束後出現 Game Over 選單，可選重試或回標題。
 

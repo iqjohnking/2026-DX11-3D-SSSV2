@@ -1,8 +1,8 @@
 # 第 2 章　劍、無人機與鎖定
 
-對應舊版 F045–F065。角色的動畫、IK 與晃動都算完之後，才把骨骼姿勢與瞄準點交給裝備，所以外觀、判定與槍口用的是同一幀資料。數值在 [lucian.json](../../../assets/settings/lucian.json) 的 `sword`、`drone`、`lockOn`。
+角色的動畫、IK 與晃動都算完之後，才把骨骼姿勢與瞄準點交給裝備，所以外觀、判定與槍口用的是同一幀資料。數值在 [lucian.json](../../../assets/settings/lucian.json) 的 `sword`、`drone`、`lockOn`。
 
-## 2.1 劍的掛接與收刀（原 F045–F047）
+## 2.1 劍的掛接與收刀
 
 Combat 模式時劍跟著右手，Normal 模式時回到背上。從手上收回背部時會平滑移動，不會瞬間跳位。
 
@@ -11,7 +11,7 @@ Combat 模式時劍跟著右手，Normal 模式時回到背上。從手上收回
 - **限制**：劍是靜態模型，只是跟著骨骼動；掛在手上不等於有傷害，判定由動作事件開關。
 - **實作**：[LucianSword.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSword.cpp)
 
-## 2.2 無人機跟隨與瞄準（原 F048–F052）
+## 2.2 無人機跟隨與瞄準
 
 3D 場景中無人機停在角色旁的固定偏移位置並平滑跟隨。有鎖定目標時瞄準目標；沒有鎖定時，3D 沿鏡頭視線瞄準，2D（SideAxis／TopDown2D）平常和 3D 一樣以主角朝向為準跟在身後；只有推右類比（超過死區）或連續射擊時，才以 fireFollowSpeed 飛上環繞軌道，搖桿沒推時軌道點在主角正面，鎖定時只有射擊才上軌道。
 
@@ -20,7 +20,7 @@ Combat 模式時劍跟著右手，Normal 模式時回到背上。從手上收回
 - **限制**：無人機本體不做環境避障；瞄準不預測敵人移動。
 - **實作**：[LucianDrone.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianDrone.cpp)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)
 
-## 2.3 連射與子彈（原 F053–F055）
+## 2.3 連射與子彈
 
 按鍵切換連射開關，每 0.1 秒一發。子彈是直線彈，命中地形或敵人、或壽命到期就移除。無人機貼牆時，如果槍口已經在牆的另一側，這一發不會生成。
 
@@ -29,7 +29,7 @@ Combat 模式時劍跟著右手，Normal 模式時回到背上。從手上收回
 - **限制**：子彈不追蹤目標。Program 射擊只有入口，尚未實作。
 - **實作**：[LucianDrone.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianDrone.cpp)、[DroneProjectile.cpp](../../../Source/Object/Projectile/DroneProjectile.cpp)
 
-## 2.4 空中抓無人機緩降（原 F056）
+## 2.4 空中抓無人機緩降
 
 空中長按跳躍，無人機飛到左手位置，抓到後下降速度被限制、可水平滑行；放開、接地或被中重擊打中就結束。抓握時身體會以左手為支點擺動。
 
@@ -37,7 +37,7 @@ Combat 模式時劍跟著右手，Normal 模式時回到背上。從手上收回
 - **設定**：`actions.PodHold`、`drone.grabSpeed`、`grabDistance`、`handOffset`、`podHoldSway`。
 - **實作**：[LucianAction_PodHold.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_PodHold.cpp)
 
-## 2.5 鎖定的取得、維持與解除（原 F057–F058、F063–F065）
+## 2.5 鎖定的取得、維持與解除
 
 按鎖定鍵選一個敵人，再按一次或按鏡頭復位解除。目標超出保持距離就解鎖；目標死亡或被移除則自動補選下一個。瞄準點取敵人的 Hurt 碰撞體中心，不是腳底。
 
@@ -46,7 +46,7 @@ Combat 模式時劍跟著右手，Normal 模式時回到背上。從手上收回
 - **限制**：候選不做遮蔽物檢查，也不要求在畫面內。Rail 模式不能鎖定。
 - **實作**：[LucianLockOn.cpp](../../../Source/Object/Character/Lucian/LucianLockOn.cpp)
 
-## 2.6 選敵與左右換敵（原 F059–F062）
+## 2.6 選敵與左右換敵
 
 初次鎖定選最接近畫面中央方向的敵人，方向相同時選離鏡頭較近的。鎖定中用 J／L 或右搖桿左右換敵，到列表盡頭會循環。
 

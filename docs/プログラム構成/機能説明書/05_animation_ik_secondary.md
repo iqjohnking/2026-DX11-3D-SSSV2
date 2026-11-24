@@ -1,8 +1,8 @@
 # 第 5 章　動畫、IK 與晃動
 
-對應舊版 F109–F130。每幀順序：動作控制器決定播什麼 → `Animator` 取樣與混合 → 角色移動完成後套 Foot IK → 更新耳朵與裙子 → 同步劍與無人機 → 繪製。動畫素材定義在 [lucian_animations.json](../../../assets/settings/lucian_animations.json)，轉場在 [lucian_animation_transitions.json](../../../assets/settings/lucian_animation_transitions.json)。
+每幀順序：動作控制器決定播什麼 → `Animator` 取樣與混合 → 角色移動完成後套 Foot IK → 更新耳朵與裙子 → 同步劍與無人機 → 繪製。動畫素材定義在 [lucian_animations.json](../../../assets/settings/lucian_animations.json)，轉場在 [lucian_animation_transitions.json](../../../assets/settings/lucian_animation_transitions.json)。
 
-## 5.1 骨骼動畫與 GPU 蒙皮（原 F109–F114）
+## 5.1 骨骼動畫與 GPU 蒙皮
 
 動畫取樣與混合在 CPU 做，算出每根骨骼的矩陣後上傳 GPU，由頂點 Shader 依骨骼索引與權重變形頂點。同一個動畫素材可以用不同速度、不同區段重複利用。
 
@@ -11,7 +11,7 @@
 - **限制**：沒有骨架重定向（Retarget），換模型要自己核對骨架。
 - **實作**：[AnimationClip.cpp](../../../Source/Graphics/Animation/AnimationClip.cpp)、[Animator.cpp](../../../Source/Graphics/Animation/Animator.cpp)、[SkinningPalette.cpp](../../../Source/Graphics/Animation/SkinningPalette.cpp)、[SU_SkinningVS.hlsl](../../../shader/SU_SkinningVS.hlsl)
 
-## 5.2 動畫混合與轉場（原 F115–F119）
+## 5.2 動畫混合與轉場
 
 切換動畫時新舊姿勢會混合一段時間。每一組「來源 → 目標」可以單獨設定混合秒數、曲線與起始方式。混合途中再切換，會從畫面上當下的姿勢重新開始混合，不會跳動。Before End 模式可以在來源 Phase 正式結束前先把畫面混向下一個動畫：Phase 剩下的秒數等於 earlySeconds 時開始（earlySeconds 和 blendSeconds 相同時，混合剛好在 Phase 結束時完成）。始點以 Phase 的結束為基準，所以改了停止位置（holdClipRatio）、播放速度或 Duration，始點會自動跟著移動；長度由按壓決定的衝刺也用同一個方式。結束時間不固定（等待輸入、溜め）的 Phase 不會提前混合。F3 的 Transitions 時間軸會畫出來源 Phase 的長度、結束線與開始混的位置。
 
@@ -20,23 +20,27 @@
 - **限制**：轉場只影響畫面，不會提前開放連段或取消。沒有逐骨骼遮罩（例如上半身單獨播放）。
 - **實作**：[Animator.cpp](../../../Source/Graphics/Animation/Animator.cpp)、[LucianAnimationTransitions.cpp](../../../Source/Object/Character/Lucian/Animation/LucianAnimationTransitions.cpp)、[LucianAnimationController.cpp](../../../Source/Object/Character/Lucian/Animation/LucianAnimationController.cpp)
 
-## 5.3 Root Motion（原 F120）
+2026-11-23 動畫單一化後的原試玩清單：AttackA／B 收刀接走路與待機、AttackC、HeavyAttack、衝刺接 Run／RunToStop、RunTurn180、跳躍與落地、移動腳步聲、提前轉場中受擊及勝利演出。當時建置通過，但未試玩；本次整理也未重新驗證。
 
-跑步轉身（RunTurn180）的位移與轉向取自動畫本身，而不是程式給的速度。
+原方案的 `ResolveNextAction()` 合併未採用，因各動作的專屬先行預覽須維持在各自檔案；擴大提前轉場涵蓋範圍也未作為當次修改的一部分。
 
-- **使用技巧**：Root Motion 提取——每幀讀 Hips 骨骼的水平位移與 Yaw 變化量交給角色移動（仍會經過地形碰撞），再從姿勢中扣掉已採用的部分，避免模型與 Transform 同時移動造成雙倍位移。
-- **限制**：目前只有 RunTurn180 使用；一般攻擊的前進是資料設定的距離（見 1.7）。
+## 5.3 Root Motion
+
+跑步轉身（RunTurn180）的位移與轉向，以及煞車（RunToStop）的水平位移取自動畫素材。
+
+- **使用技巧**：Root Motion 提取——依 Action 時計查初始化時取樣的 Hips 曲線，把水平位移交給角色移動；RunTurn180 也使用旋轉變化。位移仍經地形碰撞，並從姿勢扣除，避免與 Transform 重複。
+- **限制**：RunTurn180 與 RunToStop 使用；一般攻擊的前進是資料設定的距離（見 1.7）。細節見 [煞車](../../トラブルシューティング/root-motion-run-to-stop.md)與[折返跑](../../トラブルシューティング/root-motion-run-turn.md)。
 - **實作**：[LucianAnimationController.cpp](../../../Source/Object/Character/Lucian/Animation/LucianAnimationController.cpp)
 
-## 5.4 動畫事件與動作事件（原 F121–F122）
+## 5.4 動畫事件與動作事件
 
 動畫播到指定時間點會發出事件。敵人用動畫事件觸發射擊與死亡移除；Lucian 的戰鬥事件（判定開關、音效、粒子、範圍傷害）改掛在「動作時計」上，並可選四種時間基準。
 
 - **使用技巧**：事件標記排序後，逐幀走訪「本幀跨過的區間」，循環動畫跨圈也不漏；每次播放有一個 PlaybackId，接收端用它拒絕舊動畫的通知；Lucian 事件掛在動作而非動畫上，所以 Early Exit 的先行顯示不會誤觸發戰鬥效果。
-- **設定**：`lucian.json` 各動作的 `events`（HitboxOn、HitboxOff、Sound:名稱、Effect:名稱、Camera:運鏡名；時間基準為整招比例、階段比例、階段秒數、素材比例）。各欄位與觸發、停止的規則見 [動作事件操作說明](../../guides/lucian-action-events.md)。
+- **設定**：`lucian.json` 各動作的 `events`（HitboxOn、HitboxOff、Sound:名稱、Effect:名稱、Camera:運鏡名；時間基準為整招比例、階段比例、階段秒數、素材比例）。各欄位與觸發、停止的規則見 [動作事件操作說明](../../開発手順/lucian-action-events.txt)。
 - **實作**：[Animator.cpp](../../../Source/Graphics/Animation/Animator.cpp)、[LucianAction_AnimationEvents.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_AnimationEvents.cpp)
 
-## 5.5 Foot IK 腳部貼地（原 F123–F127）
+## 5.5 Foot IK 腳部貼地
 
 站在斜坡或階梯上時，腳會貼到實際地面、鞋底順著坡面傾斜；腳搆不到地面時骨盆會下降。每個動畫可以單獨開關 IK。
 
@@ -45,7 +49,7 @@
 - **限制**：只改骨架外觀，不動角色的 Transform 與碰撞體。每隻腳只查一個點，不是整片鞋底。
 - **實作**：[FootIK.cpp](../../../Source/Graphics/Animation/FootIK.cpp)
 
-## 5.6 耳朵晃動（原 F128）
+## 5.6 耳朵晃動
 
 角色移動或轉頭時，耳朵會延遲擺動再彈回。
 
@@ -54,7 +58,7 @@
 - **限制**：耳朵沒有碰撞，不會被頭或頭髮擋住。
 - **實作**：[BoneSpringChain.cpp](../../../Source/Graphics/Animation/BoneSpringChain.cpp)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)
 
-## 5.7 裙擺晃動（原 F129–F130）
+## 5.7 裙擺晃動
 
 裙子有兩套方案，玩家可在設定選單切換（BONE／CLOTH），兩者擇一執行。
 

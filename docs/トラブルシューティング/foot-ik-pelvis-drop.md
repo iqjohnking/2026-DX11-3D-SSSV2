@@ -1,4 +1,4 @@
-# 站在高低差上時腳懸空（Foot IK 腰部下沉）
+# Foot IK：腳懸空與走路拖地
 
 紀錄日期：2026-11-13。相關程式：`Source/Graphics/Animation/FootIK.cpp`（`FootIK::LowerPelvisToReach`）。
 
@@ -10,8 +10,8 @@
 
 以為是 Foot IK 抓地的距離不夠長，想把它加長到台階的高度。實際上：
 
-- 站立用的 Idle、CombatIdle 在 `assets/settings/lucian_animations.json` 已經把 `footIKMinContactRange` 設成 0.75，比 0.3 大，已經找得到下面的地板（當時還有一個獨立的 `footIK.searchDown` 0.5，後來合併進 contactRange，見 foot-ik-contact-range.md）。
-- 如果把所有動畫共用的 `footIK.contactRange`（0.06）加大到 0.3，走路和跑步時離地 0.3 以內的腳都會被拉回地面，跑步動畫會像腳黏在地上。不要這樣改。
+- 站立用的 Idle、CombatIdle 在 `assets/settings/lucian_animations.json` 已經把 `footIKMinContactRange` 設成 0.75，比 0.3 大，已經找得到下面的地板（舊的 `searchDown` 已合併進接地範圍，見下方「走路拖地」）。
+- 如果把所有動畫共用的 `footIK.contactRange`（目前 `lucian.json` 為 0.01）加大到 0.3，走路和跑步時離地 0.3 以內的腳都會被拉回地面，跑步動畫會像腳黏在地上。不要這樣改。
 
 ## 真正的原因
 
@@ -62,3 +62,15 @@
 - 平滑會讓腳在剛踏上段差的幾幀內還沒完全踩到地板（速度 12 時約 0.2 秒追上大半）。
 - 劍、子機、受擊範圍都跟著手或身體的骨頭位置，腰下沉時會一起往下，這是正常的。
 - 腳往橫向離太遠時，壓腰也碰不到，就不壓腰，維持腳伸直的樣子。
+
+## 走路拖地
+
+紀錄日期：2026-11-16。Walk 的腳抬得低時，即使是擺動腳，也可能落在接地範圍內而被拉回地面；關閉 IK 則上坡時可能陷入斜面。`FootIK::Apply`／`FindContactSurface` 依腳底判定點與地面的高度差判斷，不能單靠高度區分踩地腳和擺動腳。
+
+`contactRange` 決定腳往下可補正的距離，動畫的 `footIKMinContactRange` 可將全域範圍加大；`searchUp` 則負責向上找地面。範圍調大有助下坡貼地，但也更容易拖地。Walk 的動畫下限曾設為 0，實際調整以目前 JSON 為準。
+
+舊版的全域 `footIK.searchDown` 和動畫 `footIKMinSearchDownRange` 已合併至接地範圍；舊 JSON 若仍含這些鍵，會因未知鍵而讀取失敗。
+
+### 待評估的改善
+
+可評估以每隻腳的踩地權重（動畫曲線或高度／速度估計）搭配平滑變化，讓擺動腳保留動畫高度。這是當時的提案，不代表已實作或驗證。參考 [Vulkan Foot Placement](https://docs.vulkan.org/tutorial/latest/Advanced_glTF/Procedural_Animation_IK/04_foot_placement.html)、[Animancer Uneven Ground](https://kybernetik.com.au/animancer/docs/samples/ik/uneven-ground) 和 [Unity 討論](https://discussions.unity.com/t/foot-ik-system-without-weight-curves/664569)。

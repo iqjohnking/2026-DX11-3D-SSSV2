@@ -1,8 +1,8 @@
 # 第 7 章　粒子、劍光與演出
 
-對應舊版 F156–F174。角色、敵人與子彈只決定「何時、在哪裡」播放特效；粒子由 `ParticleManager` 統一持有、更新與繪製。粒子與劍光都畫在 HDR 畫面內，會參與 Bloom。特效資料在 [particles.json](../../../assets/settings/particles.json)，劍光在 [sword_trails.json](../../../assets/settings/sword_trails.json)。
+角色、敵人與子彈只決定「何時、在哪裡」播放特效；粒子由 `ParticleManager` 統一持有、更新與繪製。粒子與劍光都畫在 HDR 畫面內，會參與 Bloom。特效資料在 [particles.json](../../../assets/settings/particles.json)，劍光在 [sword_trails.json](../../../assets/settings/sword_trails.json)。
 
-## 7.1 命名特效與發射方式（原 F156–F158）
+## 7.1 命名特效與發射方式
 
 一個特效名稱對應多個粒子層（例如爆炸 = 火焰 + 煙 + 火花 + 碎片）。可以單次爆發，也可以持續發射。停止發射或發射者被刪除後，已經生成的粒子仍會播完。
 
@@ -11,7 +11,7 @@
 - **限制**：切換關卡時粒子會被清空。
 - **實作**：[ParticleEffectPresets.cpp](../../../Source/Graphics/Particles/ParticleEffectPresets.cpp)、[ParticleEmitter.cpp](../../../Source/Graphics/Particles/ParticleEmitter.cpp)、[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
-## 7.2 粒子的生成與運動（原 F160–F164）
+## 7.2 粒子的生成與運動
 
 每顆粒子出生時隨機決定位置、延遲、初速度、壽命、大小與旋轉，之後受重力與阻力影響移動，顏色與大小從起始值漸變到結束值，並可淡入淡出。
 
@@ -22,7 +22,7 @@
 - **限制**：粒子沒有碰撞，也沒有風。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
-## 7.3 粒子的繪製（原 F159、F165–F168）
+## 7.3 粒子的繪製
 
 粒子是貼圖平面，可以面向鏡頭，也可以用兩片交叉平面。貼圖支援圖集動畫。火焰、電弧用加算混合，煙用一般透明。粒子可以掛在骨骼上跟著移動。
 
@@ -33,7 +33,7 @@
 - **限制**：透明粒子沒有由遠到近排序，重疊時可能有順序錯誤；不同貼圖的粒子交錯排列時，合批效果會變差。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
-## 7.4 劍光軌跡（原 F169–F171）
+## 7.4 劍光軌跡
 
 揮刀時刀身掃過的地方留下一條帶狀光軌，依輕、中、重攻擊使用不同樣式，隨時間淡出。
 
@@ -43,7 +43,7 @@
 - **限制**：劍光只是畫面效果，不參與傷害判定。軌跡物件停用時不記錄樣本（標題展示場景會停用它）。
 - **實作**：[LucianSwordTrail.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordTrail.cpp)、[TrailRenderer.cpp](../../../Source/Graphics/Effects/TrailRenderer.cpp)、[LucianSword.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSword.cpp)
 
-## 7.5 精準迴避反擊的分身劍（原 F172）
+## 7.5 精準迴避反擊的分身劍
 
 反擊時原本的劍隱藏，周圍出現多把分身劍依序揮砍，各自留下劍光。
 
@@ -53,7 +53,7 @@
 - **限制**：分身劍沒有碰撞體，傷害來自 1.10 的範圍事件。
 - **實作**：[LucianSwordSlashes.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordSlashes.cpp)
 
-## 7.6 目前使用中的特效與玩家死亡演出（原 F173–F174）
+## 7.6 目前使用中的特效與玩家死亡演出
 
 已接上遊戲的特效：近戰敵人的電弧、蓄力與放電；重攻擊蓄力火焰；敵彈命中；機器人爆炸；玩家死亡光圈。
 

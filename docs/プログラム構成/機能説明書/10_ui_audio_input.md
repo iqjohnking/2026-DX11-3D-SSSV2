@@ -1,8 +1,8 @@
 # 第 10 章　HUD、設定、音效、輸入與視窗
 
-對應舊版 F208–F251。這些都是 Debug 與 Release 共用的遊戲功能。
+這些都是 Debug 與 Release 共用的遊戲功能。
 
-## 10.1 HUD（原 F208–F213）
+## 10.1 HUD
 
 畫面上顯示：玩家 HP 數字、目前可用的操作提示、鎖定框（未鎖定時顯示候選框；鎖定時有縮放、旋轉與變色動畫）、精準迴避成功的「JUST EVADE」文字。
 
@@ -11,7 +11,7 @@
 - **限制**：沒有血條。目標在畫面外時沒有邊緣指示。
 - **實作**：[GameUIManager.cpp](../../../Source/UI/HUD/GameUIManager.cpp)、[HealthUI.cpp](../../../Source/UI/HUD/HealthUI.cpp)、[ActionHintsUI.cpp](../../../Source/UI/HUD/ActionHintsUI.cpp)、[LockOnUI.cpp](../../../Source/UI/HUD/LockOnUI.cpp)、[LucianAction_Hints.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Hints.cpp)
 
-## 10.2 著地點提示（原 F214–F216）
+## 10.2 著地點提示
 
 角色在空中時，腳下的地面會出現一個圓圈標示正下方的位置，圓圈貼合斜面並淡入淡出。二段跳時會在起跳位置留下一個擴散後消失的圓圈。
 
@@ -21,7 +21,7 @@
 - **分工**：一般腳下提示由 `PlayerGroundIndicator` 管理，二段跳殘留圈由 `DoubleJumpCircles` 管理；兩者共用 `SpriteBase`／`SpriteRenderer` 的圖形機制。
 - **實作**：[PlayerGroundIndicator.cpp](../../../Source/Object/Character/PlayerGroundIndicator.cpp)、[DoubleJumpCircles.cpp](../../../Source/Object/Character/DoubleJumpCircles.cpp)
 
-## 10.3 暫停選單與 Photo Mode（原 F217–F220）
+## 10.3 暫停選單與 Photo Mode
 
 暫停時世界停止更新，選單有繼續、選項、拍照模式、回標題。Photo Mode 可以自由移動鏡頭，並可隱藏 HUD。選單操作仍由 `PauseMenu` 處理，View 準備色塊，GPU 資源與批次送出由 [PauseMenuRenderer](../../../Source/Graphics/UI/PauseMenuRenderer.cpp) 處理。
 
@@ -30,7 +30,7 @@
 - **限制**：沒有截圖存檔功能。著地點提示不屬於 HUD，隱藏 HUD 時仍會出現在畫面上。
 - **實作**：[PauseMenu.cpp](../../../Source/UI/Pause/PauseMenu.cpp)、[Game.cpp](../../../Source/Core/Game.cpp)、[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)
 
-## 10.4 玩家偏好設定（原 F221–F225）
+## 10.4 玩家偏好設定
 
 選項分三頁：Camera（感度、反轉、視線移動基準）、Audio（主音量、BGM、SE）、Display（陰影品質、裙子方案 CLOTH／BONE）。可重設單項或整頁。設定存在執行檔旁的 `config/player_preferences.json`。
 
@@ -38,7 +38,7 @@
 - **限制**：玩家偏好只是倍率與選擇，不會改寫關卡作者的設定。沒有按鍵重新綁定。
 - **實作**：[PlayerPreferences.cpp](../../../Source/Core/Preferences/PlayerPreferences.cpp)、[PauseMenu.cpp](../../../Source/UI/Pause/PauseMenu.cpp)
 
-## 10.5 音效播放（原 F226–F232、F235）
+## 10.5 音效播放
 
 音效用名稱播放，名稱對應的檔案、分類、音量、是否循環都寫在資料檔。短音效發出後自己播完；BGM、蓄力聲這類要控制的聲音由持有者保存，可以停止或查詢是否播完。腳步聲有多個素材隨機挑選並隨機變速。
 
@@ -47,7 +47,7 @@
 - **限制**：只支援 WAV。沒有 3D 空間音效與距離衰減。暫停遊戲不會暫停音效。
 - **實作**：[SoundManager.cpp](../../../Source/Audio/SoundManager.cpp)、[SoundData.cpp](../../../Source/Audio/SoundData.cpp)、[AudioSource.cpp](../../../Source/Audio/AudioSource.cpp)、[SoundDefinitionsLoader.cpp](../../../Source/Audio/SoundDefinitionsLoader.cpp)
 
-## 10.6 音量與 BGM 壓低（原 F233–F234）
+## 10.6 音量與 BGM 壓低
 
 最終音量 = 音效本身的音量 × 分類音量（BGM 或 SE）× 主音量。暫停與勝利演出期間 BGM 會被壓低（Ducking）。場景要求播放的 BGM 如果已經在播，就不會從頭重播。
 
@@ -56,7 +56,7 @@
 - **限制**：Ducking 是直接切換倍率，沒有漸變。
 - **實作**：[SoundManager.cpp](../../../Source/Audio/SoundManager.cpp)、[Game.h](../../../Source/Core/Game.h)
 
-## 10.7 輸入（原 F236–F242）
+## 10.7 輸入
 
 鍵盤、滑鼠、手把先被整理成「操作」（移動、跳躍、輕攻擊…），遊戲程式只讀操作，不直接讀按鍵。每個操作有按下、按住、放開三種狀態。手把支援 RB + 按鍵的組合鍵，熱插拔也能正常運作。
 
@@ -64,14 +64,14 @@
 - **限制**：按鍵對應寫在程式裡，玩家不能改鍵。必殺、道具、自爆等組合鍵只有輸入，沒有效果。滑鼠滾輪有讀取但沒有用途。
 - **實作**：[InputManager.cpp](../../../Source/Input/InputManager.cpp)、[InputActions.cpp](../../../Source/Input/InputActions.cpp)
 
-## 10.8 輸入的隔離與防誤觸（原 F243–F245）
+## 10.8 輸入的隔離與防誤觸
 
 視窗失去焦點再回來時，原本按著的鍵不會被當成重新按下。選單開啟時遊戲操作無效，反之亦然。Debug 版的 ImGui 視窗取得鍵盤或滑鼠時，遊戲不會收到那些輸入。
 
 - **使用技巧**：恢復焦點的第一幀把「前幀狀態」設成等於「本幀狀態」，就不會產生按下邊緣；輸入模式（Player／Menu）互斥；ImGui 的 WantCapture 旗標用來遮蔽遊戲輸入。
 - **實作**：[InputManager.cpp](../../../Source/Input/InputManager.cpp)、[Game.cpp](../../../Source/Core/Game.cpp)
 
-## 10.9 視窗與執行環境（原 F246–F251）
+## 10.9 視窗與執行環境
 
 轉視角時隱藏游標並限制在視窗內；F11 切換無邊框全螢幕（1920×1080）與視窗（1280×720）；固定 16:9；支援高 DPI；停用輸入法；關閉視窗前會詢問；優先使用獨立顯示卡。
 

@@ -1,10 +1,10 @@
 # 第 4 章　攝影機
 
-對應舊版 F087–F108。鏡頭在角色移動與碰撞都結束後才更新。每幀順序是：讀輸入 → 決定角度 → 鎖定構圖 → Camera Arm 跟隨與避障 → 視線混合 → 遮擋物淡化；命中震動只在繪製時套用。鏡頭用實時間更新，慢動作不會拖慢視角操作。
+鏡頭在角色移動與碰撞都結束後才更新。每幀順序是：讀輸入 → 決定角度 → 鎖定構圖 → Camera Arm 跟隨與避障 → 視線混合 → 遮擋物淡化；命中震動只在繪製時套用。鏡頭用實時間更新，慢動作不會拖慢視角操作。
 
 每個關卡的鏡頭設定寫在關卡 JSON 的 `camera.profiles`，由 Area 選用；跨關卡共用的震動與遮擋設定在 [gameplay_camera.json](../../../assets/settings/gameplay_camera.json)。
 
-## 4.1 第三人稱鏡頭的兩種模式（原 F087–F089）
+## 4.1 第三人稱鏡頭的兩種模式
 
 Orbit 模式讓鏡頭繞著角色轉；FixedAngle 模式固定視角，只跟著角色平移，用在側視或固定構圖的區域。切換 Profile 時 FOV 會平滑過渡。
 
@@ -12,7 +12,7 @@ Orbit 模式讓鏡頭繞著角色轉；FixedAngle 模式固定視角，只跟著
 - **設定**：`camera.profiles` 的 mode、fieldOfViewDegrees、yawDegrees、pitchDegrees、angleSmoothSpeed。
 - **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)、[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
 
-## 4.2 視角操作（原 F090–F094）
+## 4.2 視角操作
 
 滑鼠、IJKL、右搖桿都能轉視角。感度與 X／Y 反轉分成「關卡作者設定」與「玩家偏好」兩層。俯仰角有上下限。按復位鍵會解除鎖定並把鏡頭轉到角色背後。
 
@@ -21,7 +21,7 @@ Orbit 模式讓鏡頭繞著角色轉；FixedAngle 模式固定視角，只跟著
 - **限制**：作者層與玩家層的反轉會相乘，兩層都反轉等於沒反轉。FixedAngle 區域復位後仍是固定角度。
 - **實作**：[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
 
-## 4.3 Camera Arm 的跟隨（原 F095–F098）
+## 4.3 Camera Arm 的跟隨
 
 鏡頭位置 = 角色身上的支點 + 偏移 − 視線方向 × 臂長。鏡頭不是硬綁在角色上，而是延遲追上去。可以另外開啟 Focus Radius：角色在小範圍內移動時鏡頭不跟，停下後慢慢回中。
 
@@ -29,7 +29,7 @@ Orbit 模式讓鏡頭繞著角色轉；FixedAngle 模式固定視角，只跟著
 - **設定**：Profile 的 `arm`（length、targetOffset、socketOffset、positionLagSpeed、focusRadius、focusCentering）。
 - **實作**：[CameraArm.cpp](../../../Source/Camera/CameraArm.cpp)
 
-## 4.4 鏡頭避障（原 F099–F102）
+## 4.4 鏡頭避障
 
 從角色支點往鏡頭的理想位置拉一條線，中間碰到東西就把鏡頭拉近到障礙物前面；障礙離開後再慢慢拉回原本的距離。每個物件可以單獨設定要不要擋鏡頭。
 
@@ -38,7 +38,7 @@ Orbit 模式讓鏡頭繞著角色轉；FixedAngle 模式固定視角，只跟著
 - **限制**：2D 移動模式（SideAxis／TopDown2D）一律不避障，不管 `collisionEnabled`，臂長固定為區域設定值；牆或物件擋在中間時鏡頭不會拉近，可能直接擋住畫面。只打一條沒有厚度的線，不是球體掃掠，鏡頭近裁切面的四個角仍可能碰到牆。敵人或子彈包住線段起點時會被略過，避免鏡頭縮到角色身上。
 - **實作**：[CollisionSystem.cpp](../../../Source/Collision/CollisionSystem.cpp)（`RaycastCameraBlock`）、[CameraArm.cpp](../../../Source/Camera/CameraArm.cpp)
 
-## 4.5 遮住玩家的物件半透明化（原 F103）
+## 4.5 遮住玩家的物件半透明化
 
 擋在鏡頭與玩家之間的物件會變半透明，離開後恢復。這只改物件的顯示，不移動鏡頭，和 4.4 是互相配合的兩件事。
 
@@ -47,7 +47,7 @@ Orbit 模式讓鏡頭繞著角色轉；FixedAngle 模式固定視角，只跟著
 - **限制**：三條線只是近似，蓋不住玩家整個輪廓。Photo Mode、編輯鏡頭或玩家死亡時不做遮擋判定。
 - **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)（`UpdateOcclusion`）、[CameraInteractionState.h](../../../Source/Camera/CameraInteractionState.h)
 
-## 4.6 Look Ahead 與移動時自動轉向（原 F104–F105）
+## 4.6 Look Ahead 與移動時自動轉向
 
 LookAhead 輸入模式下，視角輸入不轉鏡頭，而是把注視點往輸入方向偏移，放開就回中。另外，玩家偏好開啟「視線移動基準」時，角色移動且沒有手動轉視角，鏡頭會自動慢慢轉向。
 
@@ -55,7 +55,7 @@ LookAhead 輸入模式下，視角輸入不轉鏡頭，而是把注視點往輸�
 - **設定**：Profile 的 lookAheadMaxOffset、lookAheadSmoothSpeed、lookAheadSpace（WorldXZ／CameraLocal）。
 - **實作**：[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
 
-## 4.7 鎖定時的構圖（原 F106–F107）
+## 4.7 鎖定時的構圖
 
 鎖定敵人後鏡頭自動轉向玩家到敵人的方向。距離近時注視點在兩者中間，距離遠時偏向敵人，臂長也隨距離拉長。解除鎖定時視線平滑回到玩家。
 
@@ -64,7 +64,7 @@ LookAhead 輸入模式下，視角輸入不轉鏡頭，而是把注視點往輸�
 - **限制**：只在 Free3D + Orbit 生效。沒有「保證雙方都在畫面內」的包圍求解。
 - **實作**：[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
 
-## 4.8 命中震動（原 F108）
+## 4.8 命中震動
 
 中擊與重擊命中時鏡頭震動，強度與時間依攻擊強度設定。
 

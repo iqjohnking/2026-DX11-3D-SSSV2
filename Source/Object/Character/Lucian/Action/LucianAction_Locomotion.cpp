@@ -506,7 +506,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
             // 前方回避から入ると、以前は先行表示の分だけ姿勢が移動より先に進み、偶然この滑りが出ていた。
             // それを設定（actions.RunToStop.rootMotionDelaySeconds）として明示し、走行から入ったときにも同じ滑りを出す。
             // 素材の移動を姿勢の後ろに作り直せば、この特例は要らなくなる。
-            // 経緯と調整方法：docs/troubleshooting/root-motion-run-to-stop.md「姿勢が止まってから体が滑る」。
+            // 経緯と調整方法：docs/トラブルシューティング/root-motion-run-to-stop.md「姿勢が止まってから体が滑る」。
             m_Character.m_AnimationController.SetRootMotionDelaySeconds(m_Character.m_ActionSettings.RunToStop.RootMotionDelaySeconds);
             // 前方回避から先行表示していた分は、すでに再生済み。Phaseの時計も Action時計の位置から数え、
             // 停止位置で待つ長さを走行から入ったときと同じにする（走行からは 0 秒から）。
