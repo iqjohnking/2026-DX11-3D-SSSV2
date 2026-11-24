@@ -36,7 +36,9 @@ namespace
 
     // 支点から見たカメラの仰角（上から見下ろす側が正）を [minPitch, maxPitch] に収める。
     // 運鏡の位置のずらしで真上を越えて反対側へ回り込んでも、距離と水平方向の向きは保ったまま上限・下限で止める。
-    Vector3 ClampCameraElevation(const Vector3& position, const Vector3& pivot, const Vector3& armForward, float minPitch, float maxPitch)
+    // 止めるのは運鏡で増えた分だけ。SocketOffset や支点の遅れで、ずらす前（basePosition）から範囲外なら、その仰角までは許す。
+    Vector3 ClampCameraElevation(const Vector3& position, const Vector3& basePosition, const Vector3& pivot,
+        const Vector3& armForward, float minPitch, float maxPitch)
     {
         const Vector3 offset = position - pivot;
         const float length = offset.Length();
@@ -46,7 +48,9 @@ namespace
 
         back.Normalize();
         const float elevation = std::atan2(offset.y, offset.Dot(back));
-        const float clamped = std::clamp(elevation, minPitch, maxPitch);
+        const Vector3 baseOffset = basePosition - pivot;
+        const float baseElevation = std::atan2(baseOffset.y, baseOffset.Dot(back));
+        const float clamped = std::clamp(elevation, std::min(minPitch, baseElevation), std::max(maxPitch, baseElevation));
         if (clamped == elevation) return position;
 
         return pivot + (back * std::cos(clamped) + Vector3::Up * std::sin(clamped)) * length;
@@ -380,7 +384,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         // 位置のずらしで最高・最低の俯角を超える（真上を越えて反対側へ回る）場合は、その角度で止める。
         if (isPitchLimited)
         {
-            position = ClampCameraElevation(position, m_Arm.GetPivot(), armForward, minPitch, maxPitch);
+            position = ClampCameraElevation(position, m_Arm.GetEndPosition(), m_Arm.GetPivot(), armForward, minPitch, maxPitch);
         }
     }
     Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
