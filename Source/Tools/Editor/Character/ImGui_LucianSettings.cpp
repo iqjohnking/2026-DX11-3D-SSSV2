@@ -263,8 +263,8 @@ namespace
     }
 
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
-    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Invalid };
-    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect", "Camera"};
+    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Invalid };
+    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect", "Camera", "Shockwave", "Shake"};
     constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
     // 選択肢に出す sounds.json の SE 名と particles.json のエフェクト名。毎フレーム読み直さず、初回と再読込ボタンでだけ読む。
@@ -324,6 +324,8 @@ namespace
         case LucianActionEventKind::Sound: return EventKind::Sound;
         case LucianActionEventKind::Effect: return EventKind::Effect;
         case LucianActionEventKind::Camera: return EventKind::Camera;
+        case LucianActionEventKind::Shockwave: return EventKind::Shockwave;
+        case LucianActionEventKind::Shake: return EventKind::Shake;
         default: return EventKind::Invalid;
         }
     }
@@ -334,6 +336,8 @@ namespace
         {
         case EventKind::HitboxOn: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOn));
         case EventKind::HitboxOff: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::HitboxOff));
+        case EventKind::Shockwave: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Shockwave));
+        case EventKind::Shake: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Shake));
         case EventKind::Sound: return std::string(kLucianSoundEventPrefix) + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
         case EventKind::Camera: return std::string(kLucianCameraEventPrefix) + (resources.CameraShots.empty() ? std::string() : resources.CameraShots.front());
         default: return std::string(kLucianEffectEventPrefix) + (resources.Effects.empty() ? std::string() : resources.Effects.front());
@@ -351,7 +355,7 @@ namespace
             for (int index = 0; index < static_cast<int>(std::size(kEventKindNames)); ++index)
             {
                 const EventKind option = static_cast<EventKind>(index);
-                const bool isHitbox = option == EventKind::HitboxOn || option == EventKind::HitboxOff;
+                const bool isHitbox = option == EventKind::HitboxOn || option == EventKind::HitboxOff || option == EventKind::Shockwave;
                 if (isHitbox && !isAttack && option != kind)
                 {
                     continue;

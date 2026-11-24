@@ -10,6 +10,7 @@
 #include "UI/UiTextData.h"
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
+#include "Graphics/Passes/FullscreenPass.h"
 #if defined(_DEBUG)
 #include "Tools/Editor/Scene/SceneEditor.h"
 #endif
@@ -51,6 +52,18 @@ public:
     bool IsPaused() const;
     void RequestExit() { m_IsExitRequested = true; }
     bool ConsumeExitRequest();
+    const PlayerPreferencesData& GetPlayerPreferences() const { return m_PlayerPreferences; }
+    const PlayerPreferencesData& GetPendingDisplaySettings() const { return m_PendingDisplaySettings; }
+    bool HasPendingDisplaySettings() const { return m_HasPendingDisplaySettings; }
+    void RequestDisplaySettings(const PlayerPreferencesData& preferences);
+    bool CompleteDisplaySettings(bool isApplied);
+    int GetMaxResolution() const;
+    HRESULT SetRenderSize(int resolution);
+    const std::string& GetDisplaySettingsMessage() const { return m_DisplaySettingsMessage; }
+    int GetFrameLimit() const { return m_PlayerPreferences.FrameLimit; }
+#if defined(_DEBUG)
+    void SetFrameLimit(int limit);
+#endif
     const UiTextData& GetUiTexts() const { return m_UiTexts; }
     const SceneFlowData& GetSceneFlowData() const { return m_SceneFlowData; }
     bool PlayBackgroundMusic(const std::string& name, std::string& error);
@@ -96,6 +109,10 @@ private:
     bool m_IsExitRequested = false;
     // プレイヤー設定の正本。メニューは変更を要求するだけで、採否は Game が決める。
     PlayerPreferencesData m_PlayerPreferences;
+    PlayerPreferencesData m_PendingDisplaySettings;
+    HWND m_Window = nullptr;
+    bool m_HasPendingDisplaySettings = false;
+    std::string m_DisplaySettingsMessage;
     bool m_IsPreferencesDirty = false;
     std::shared_ptr<Renderer> m_Renderer;
 #if defined(_DEBUG)
@@ -122,6 +139,7 @@ private:
 #endif
     ShadowMapPass m_ShadowMapPass;
     PostProcessPipeline m_PostProcess;
+    FullscreenPass m_DisplayPass;
 #if defined(_DEBUG)
     float m_FrameSeconds = 0.0f;
     float m_UpdateMilliseconds = 0.0f;

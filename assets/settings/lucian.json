@@ -86,6 +86,21 @@
         "invisibleSeconds": 1.8,
         "enemyHoldSeconds": 0.6
     },
+    "airHeavyShockwave": {
+        "forwardOffset": 1.0,
+        "radius": 2.5,
+        "height": 1.6,
+        "attack": {
+            "damage": 15,
+            "type": "Melee",
+            "strength": "Medium",
+            "knockbackSpeed": 20.0,
+            "launchSpeed": 0.0,
+            "knockbackSeconds": 0.3,
+            "shakeDistance": 0.035,
+            "shakeSeconds": 0.12
+        }
+    },
     "death": {
         "fadeStartRatio": 0.85,
         "emissionSeconds": 1.5,
@@ -545,6 +560,11 @@
                     "name": "Sound:JustEvade",
                     "phase": "Main",
                     "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Camera:JustEvadeDollyZoom",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
                 }
             ],
             "transitions": [
@@ -580,6 +600,11 @@
             "events": [
                 {
                     "name": "Sound:JustEvadeAttack",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Camera:JustEvadeAttackPull",
                     "phase": "Main",
                     "atPhaseSeconds": 0.0
                 },
@@ -893,6 +918,11 @@
             },
             "events": [
                 {
+                    "name": "Camera:AttackCPunch",
+                    "phase": "Main",
+                    "atPhaseRatio": 0.22222222
+                },
+                {
                     "name": "HitboxOn",
                     "phase": "Main",
                     "atPhaseRatio": 0.22222222
@@ -1051,6 +1081,16 @@
             },
             "events": [
                 {
+                    "name": "Camera:HeavyChargePush",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Camera:HeavyReleasePull",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
                     "name": "Sound:AttackC",
                     "phase": "Main",
                     "atPhaseSeconds": 0.0
@@ -1155,6 +1195,31 @@
                     "name": "HitboxOff",
                     "phase": "Landing",
                     "atPhaseRatio": 0.0
+                },
+                {
+                    "name": "Shockwave",
+                    "phase": "Landing",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Shake",
+                    "phase": "Landing",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Sound:AirHeavyLand",
+                    "phase": "Landing",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Effect:AirHeavyShockwave",
+                    "phase": "Landing",
+                    "atPhaseSeconds": 0.0,
+                    "offset": [
+                        0.0,
+                        0.05,
+                        -1.0
+                    ]
                 }
             ],
             "phases": [
@@ -1393,6 +1458,61 @@
             "blendInSeconds": 0.15,
             "holdSeconds": 0.35,
             "blendOutSeconds": 0.3
+        },
+        "JustEvadeDollyZoom": {
+            "positionOffset": [0.0, 0.0, 0.0],
+            "lookAtOffset": [0.0, 0.0, 0.0],
+            "armLengthOffset": -2.0,
+            "fieldOfViewOffsetDegrees": 25.0,
+            "yawOffsetDegrees": 0.0,
+            "pitchOffsetDegrees": 0.0,
+            "blendInSeconds": 0.06,
+            "holdSeconds": 0.1,
+            "blendOutSeconds": 0.25
+        },
+        "HeavyChargePush": {
+            "positionOffset": [0.0, 0.0, 0.0],
+            "lookAtOffset": [0.0, 0.0, 0.0],
+            "armLengthOffset": -1.0,
+            "fieldOfViewOffsetDegrees": -4.0,
+            "yawOffsetDegrees": 0.0,
+            "pitchOffsetDegrees": 0.0,
+            "blendInSeconds": 1.2,
+            "holdSeconds": 10.0,
+            "blendOutSeconds": 0.3
+        },
+        "HeavyReleasePull": {
+            "positionOffset": [0.0, 0.0, 0.0],
+            "lookAtOffset": [0.0, 0.0, 0.0],
+            "armLengthOffset": 0.8,
+            "fieldOfViewOffsetDegrees": 6.0,
+            "yawOffsetDegrees": 0.0,
+            "pitchOffsetDegrees": 0.0,
+            "blendInSeconds": 0.08,
+            "holdSeconds": 0.2,
+            "blendOutSeconds": 0.35
+        },
+        "JustEvadeAttackPull": {
+            "positionOffset": [0.0, 0.8, 0.0],
+            "lookAtOffset": [0.0, 0.0, 0.0],
+            "armLengthOffset": 1.5,
+            "fieldOfViewOffsetDegrees": 0.0,
+            "yawOffsetDegrees": 0.0,
+            "pitchOffsetDegrees": 0.0,
+            "blendInSeconds": 0.3,
+            "holdSeconds": 1.2,
+            "blendOutSeconds": 0.4
+        },
+        "AttackCPunch": {
+            "positionOffset": [0.0, 0.0, 0.0],
+            "lookAtOffset": [0.0, 0.0, 0.0],
+            "armLengthOffset": -0.3,
+            "fieldOfViewOffsetDegrees": 3.0,
+            "yawOffsetDegrees": 0.0,
+            "pitchOffsetDegrees": 0.0,
+            "blendInSeconds": 0.08,
+            "holdSeconds": 0.12,
+            "blendOutSeconds": 0.25
         }
     },
     "phaseDefaults": {

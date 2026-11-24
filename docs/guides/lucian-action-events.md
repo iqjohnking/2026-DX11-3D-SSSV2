@@ -69,6 +69,23 @@
 - 動作被中斷或落地時，判定會直接關閉，不用等 `HitboxOff`。
 - 同一個動作內，同一個敵人只會被打中一次；攻擊與敵人之間有地形時不算命中。
 
+### `Shockwave`：著地爆炸判定
+
+在這一幀開一次範圍判定，目前用在 `AirHeavyAttack` 的 `Landing` 階段開頭。只有攻擊類動作列在編輯器選項裡，標題展示的動作不觸發。
+
+- 範圍與攻擊內容寫在 `lucian.json` 最上層的 `airHeavyShockwave`，不是動作裡：
+  - `forwardOffset`：圓心在 Lucian 前方多遠。
+  - `radius`、`height`：圓柱的半徑和高度。圓柱的底面在腳的高度，往上算 `height`。
+  - `attack`：傷害與擊退（欄位同其他 `attack`；`strength` 決定被擊中的反應，Medium 為中等）。
+- 擊退方向是從圓心往外的水平方向。
+- 每次爆炸都會清掉命中紀錄，所以劍先打中的敵人也會吃到爆炸；一次爆炸每個敵人只中一次，被地形擋住的不算。
+- F2 會畫出這個圓柱，只在觸發的那一幀顯示。
+- 衝擊波的畫面要另外加 `Effect:` 事件（現有 `Effect:AirHeavyShockwave`，在 `Landing` 階段開頭，`offset` 為 `[0, 0.05, -1]` 讓圓環對齊圓心）。
+
+### `Shake`：畫面震動
+
+不論有沒有打中，到這個時間點就震一次畫面。強度與時間用 `gameplayCamera` 設定的 `hitShake.medium`（與命中時的震動共用同一組設定），標題展示的動作不觸發。目前用在 `AirHeavyAttack` 的 `Landing` 階段開頭。
+
 ### `Sound:名稱`：音效
 
 播放 `assets/settings/sounds.json` 裡的音效。

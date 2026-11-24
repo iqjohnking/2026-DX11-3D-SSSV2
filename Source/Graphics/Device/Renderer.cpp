@@ -6,6 +6,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include <dxgi1_6.h>
 
@@ -37,6 +38,8 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
     }
     m_Width = width;
     m_Height = height;
+    m_OutputWidth = width;
+    m_OutputHeight = height;
 
     Microsoft::WRL::ComPtr<IDXGIFactory1> factory;
     HRESULT result = CreateDXGIFactory1(IID_PPV_ARGS(factory.GetAddressOf()));
@@ -125,6 +128,10 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
     result = factory->MakeWindowAssociation(window, DXGI_MWA_NO_ALT_ENTER);
     if (SUCCEEDED(result))
     {
+        result = CreateOutputTarget();
+    }
+    if (SUCCEEDED(result))
+    {
         result = CreateRenderTarget();
     }
     if (SUCCEEDED(result))
@@ -134,7 +141,7 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
     if (SUCCEEDED(result))
     {
         m_TextRenderer = std::make_unique<TextRenderer>();
-        result = m_TextRenderer->Initialize(m_SwapChain.Get());
+        result = m_TextRenderer->Initialize(m_RenderSurface.Get());
     }
     if (FAILED(result))
     {
@@ -143,19 +150,34 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
     return result;
 }
 
-HRESULT Renderer::CreateRenderTarget()
+HRESULT Renderer::CreateOutputTarget()
 {
     Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
     HRESULT result = m_SwapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
-    if (FAILED(result))
-    {
-        return result;
-    }
-    result = m_Device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_RenderTarget.GetAddressOf());
-    if (FAILED(result))
-    {
-        return result;
-    }
+    if (FAILED(result)) return result;
+    return m_Device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_OutputTarget.GetAddressOf());
+}
+
+HRESULT Renderer::CreateRenderTarget()
+{
+    D3D11_TEXTURE2D_DESC colorDesc{};
+    colorDesc.Width = m_Width;
+    colorDesc.Height = m_Height;
+    colorDesc.MipLevels = 1;
+    colorDesc.ArraySize = 1;
+    colorDesc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    colorDesc.SampleDesc.Count = 1;
+    colorDesc.Usage = D3D11_USAGE_DEFAULT;
+    colorDesc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+    HRESULT result = m_Device->CreateTexture2D(&colorDesc, nullptr, texture.GetAddressOf());
+    if (FAILED(result)) return result;
+    result = m_Device->CreateRenderTargetView(texture.Get(), nullptr, m_RenderTarget.GetAddressOf());
+    if (FAILED(result)) return result;
+    result = m_Device->CreateShaderResourceView(texture.Get(), nullptr, m_RenderView.GetAddressOf());
+    if (FAILED(result)) return result;
+    result = texture.As(&m_RenderSurface);
+    if (FAILED(result)) return result;
     D3D11_TEXTURE2D_DESC depthDesc{};
     depthDesc.Width = m_Width;
     depthDesc.Height = m_Height;
@@ -630,40 +652,65 @@ void Renderer::BindAlphaDitherWithoutFarFade(float cameraOpacity)
 
 HRESULT Renderer::Resize(UINT width, UINT height)
 {
-    if (!m_SwapChain || width == 0 || height == 0)
-    {
-        return S_OK;
-    }
-    if (width == m_Width && height == m_Height)
-    {
-        return S_OK;
-    }
-    // Direct2D も旧バックバッファを参照するため、ResizeBuffers より先に解放する。
-    if (m_TextRenderer)
-    {
-        m_TextRenderer->ReleaseRenderTarget();
-    }
-    // V1 と同じく、貼り付け中のテクスチャと描画先を外してから旧バッファを解放する。
-    ID3D11ShaderResourceView* nullResources[2] = { nullptr, nullptr };
-    m_Context->PSSetShaderResources(0, 2, nullResources);
+    if (!m_SwapChain || width == 0 || height == 0) return S_OK;
+    if (width == m_OutputWidth && height == m_OutputHeight) return S_OK;
+    const UINT previousWidth = m_OutputWidth;
+    const UINT previousHeight = m_OutputHeight;
     m_Context->OMSetRenderTargets(0, nullptr, nullptr);
-    m_RenderTarget.Reset();
-    m_DepthTarget.Reset();
-    m_ReadOnlyDepthTarget.Reset();
-    m_DepthShaderResource.Reset();
-    const HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
+    m_OutputTarget.Reset();
+    HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
     if (FAILED(result))
     {
+        CreateOutputTarget();
         return result;
     }
+    result = CreateOutputTarget();
+    if (FAILED(result))
+    {
+        m_SwapChain->ResizeBuffers(0, previousWidth, previousHeight, DXGI_FORMAT_UNKNOWN, 0);
+        CreateOutputTarget();
+        return result;
+    }
+    m_OutputWidth = width;
+    m_OutputHeight = height;
+    return S_OK;
+}
+
+HRESULT Renderer::SetRenderSize(UINT width, UINT height)
+{
+    if (!m_Device || width == 0 || height == 0) return E_INVALIDARG;
+    if (width == m_Width && height == m_Height) return S_OK;
+    if (m_TextRenderer) m_TextRenderer->ReleaseRenderTarget();
+    ID3D11ShaderResourceView* empty[2] = {nullptr, nullptr};
+    m_Context->PSSetShaderResources(0, 2, empty);
+    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
+    const UINT oldWidth = m_Width, oldHeight = m_Height;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> oldTarget = std::move(m_RenderTarget);
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> oldView = std::move(m_RenderView);
+    Microsoft::WRL::ComPtr<IDXGISurface> oldSurface = std::move(m_RenderSurface);
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> oldDepth = std::move(m_DepthTarget);
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilView> oldReadOnlyDepth = std::move(m_ReadOnlyDepthTarget);
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> oldDepthResource = std::move(m_DepthShaderResource);
     m_Width = width;
     m_Height = height;
-    HRESULT targetResult = CreateRenderTarget();
-    if (SUCCEEDED(targetResult) && m_TextRenderer)
+    HRESULT result = CreateRenderTarget();
+    if (SUCCEEDED(result) && m_TextRenderer)
     {
-        targetResult = m_TextRenderer->RecreateRenderTarget(m_SwapChain.Get());
+        result = m_TextRenderer->RecreateRenderTarget(m_RenderSurface.Get());
     }
-    return targetResult;
+    if (FAILED(result))
+    {
+        m_Width = oldWidth;
+        m_Height = oldHeight;
+        m_RenderTarget = std::move(oldTarget);
+        m_RenderView = std::move(oldView);
+        m_RenderSurface = std::move(oldSurface);
+        m_DepthTarget = std::move(oldDepth);
+        m_ReadOnlyDepthTarget = std::move(oldReadOnlyDepth);
+        m_DepthShaderResource = std::move(oldDepthResource);
+        if (m_TextRenderer) m_TextRenderer->RecreateRenderTarget(m_RenderSurface.Get());
+    }
+    return result;
 }
 
 HRESULT Renderer::BeginFrame()
@@ -709,7 +756,7 @@ HRESULT Renderer::DrawText()
     }
     // DX11 と Direct2D は同じ画面を共有する。文字パスの前後だけ描画先を切り替える。
     m_Context->OMSetRenderTargets(0, nullptr, nullptr);
-    const HRESULT result = m_TextRenderer->DrawPending(m_SwapChain.Get());
+    const HRESULT result = m_TextRenderer->DrawPending(m_RenderSurface.Get());
     ID3D11RenderTargetView* target = m_RenderTarget.Get();
     m_Context->OMSetRenderTargets(1, &target, nullptr);
     return result;
@@ -719,7 +766,7 @@ HRESULT Renderer::Present()
 {
     if (m_SwapChain)
     {
-        return m_SwapChain->Present(1, 0);
+        return m_SwapChain->Present(0, 0);
     }
     return E_UNEXPECTED;
 }
@@ -734,6 +781,9 @@ void Renderer::Shutdown()
         m_Context->Flush();
     }
     m_RenderTarget.Reset();
+    m_OutputTarget.Reset();
+    m_RenderView.Reset();
+    m_RenderSurface.Reset();
     m_DepthTarget.Reset();
     m_ReadOnlyDepthTarget.Reset();
     m_DepthShaderResource.Reset();
@@ -774,6 +824,8 @@ void Renderer::Shutdown()
     m_AdapterName.clear();
     m_Width = 0;
     m_Height = 0;
+    m_OutputWidth = 0;
+    m_OutputHeight = 0;
 }
 
 void Renderer::SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection)

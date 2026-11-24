@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "Audio/SoundManager.h"
+#include "Camera/CameraManager.h"
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 
@@ -80,6 +81,22 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
             return;
         }
         m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxRadius, settings->Attack.Strength);
+    }
+    else if (kind == LucianActionEventKind::Shockwave)
+    {
+        if (m_Character.IsActionPresentationActive()) return;
+
+        m_Character.FireShockwave();
+    }
+    else if (kind == LucianActionEventKind::Shake)
+    {
+        if (m_Character.IsActionPresentationActive()) return;
+
+        // 命中の有無に関わらず、gameplayCamera の hitShake.medium と同じ揺れを起こす。
+        if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+        {
+            cameras->RequestShake(HitStrength::Medium);
+        }
     }
     else if (kind == LucianActionEventKind::Effect)
     {
@@ -205,6 +222,11 @@ void LucianActionController::CloseAttackHitbox()
         attack->IsEnabled = false;
     }
     m_Character.DisableJustEvadeArea();
+    m_Character.m_IsShockwavePending = false;
+    if (Collider* shockwave = m_Character.FindCollider(m_Character.m_ShockwaveColliderId))
+    {
+        shockwave->IsEnabled = false;
+    }
     if (Collider* area = m_Character.FindCollider(m_Character.m_JustEvadeAttackColliderId))
     {
         area->IsEnabled = false;

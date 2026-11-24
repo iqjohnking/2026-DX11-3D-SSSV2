@@ -3,7 +3,10 @@
 #include <chrono>
 #include <cstdlib>
 #include <cwchar>
+#include <memory>
+#include <ratio>
 #include <string>
+#include <thread>
 
 #include <imm.h>
 
@@ -47,10 +50,39 @@ std::wstring BuildErrorMessage(std::wstring message, const std::string& error)
     return message;
 }
 
+void WaitForFrameLimit(HANDLE timer, std::chrono::steady_clock::time_point frameStart, int frameLimit)
+{
+    if (frameLimit == 2)
+    {
+        return;
+    }
+
+    const int fps = (frameLimit == 0) ? 30 : 60;
+    const std::chrono::duration<double> frameDuration(1.0 / static_cast<double>(fps));
+    const std::chrono::steady_clock::time_point deadline =
+        frameStart + std::chrono::duration_cast<std::chrono::steady_clock::duration>(frameDuration);
+    const std::chrono::steady_clock::duration remaining = deadline - std::chrono::steady_clock::now();
+    if (remaining <= std::chrono::steady_clock::duration::zero())
+    {
+        return;
+    }
+
+    // Windows の相対時刻は負の 100 ナノ秒単位。描画で使った時間は待たない。
+    using TimerDuration = std::chrono::duration<LONGLONG, std::ratio<1, 10'000'000>>;
+    LARGE_INTEGER dueTime{};
+    dueTime.QuadPart = -std::chrono::ceil<TimerDuration>(remaining).count();
+    if (timer && SetWaitableTimer(timer, &dueTime, 0, nullptr, nullptr, FALSE) &&
+        WaitForSingleObject(timer, INFINITE) == WAIT_OBJECT_0)
+    {
+        return;
+    }
+
+    // 高精度タイマーが使えない場合も、従来の待機で上限を維持する。
+    std::this_thread::sleep_until(deadline);
+}
+
 constexpr int kWindowWidth = 1280;
 constexpr int kWindowHeight = 720;
-constexpr int kFullscreenWidth = 1920;
-constexpr int kFullscreenHeight = 1080;
 constexpr DWORD kWindowStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 }
 
@@ -103,6 +135,7 @@ int Application::Run(HINSTANCE instance, int showCommand)
         return EXIT_FAILURE;
     }
 
+    m_Game->RequestDisplaySettings(m_Game->GetPlayerPreferences());
     // 起動時に最大化を指定されても、固定サイズの通常ウィンドウで表示する。
     ShowWindow(m_Window, (showCommand == SW_SHOWMINIMIZED) ? SW_SHOWMINIMIZED : SW_SHOWNORMAL);
     const int exitCode = MainLoop();
@@ -163,6 +196,15 @@ HWND Application::CreateAppWindow(HINSTANCE instance)
 
 int Application::MainLoop()
 {
+    const std::unique_ptr<void, decltype(&CloseHandle)> frameTimer(
+        CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
+            TIMER_MODIFY_STATE | SYNCHRONIZE),
+        CloseHandle);
+    if (!frameTimer)
+    {
+        OutputDebugStringW(L"高精度のフレームタイマーを作成できませんでした。\n");
+    }
+
     MSG message{};
     std::chrono::steady_clock::time_point previousTime = std::chrono::steady_clock::now();
     while (message.message != WM_QUIT && !m_IsFailed)
@@ -179,6 +221,40 @@ int Application::MainLoop()
         }
         else
         {
+            if (!m_Game->HasPendingDisplaySettings() && m_Game->GetPlayerPreferences().Resolution > m_Game->GetMaxResolution())
+            {
+                m_Game->RequestDisplaySettings(m_Game->GetPlayerPreferences());
+            }
+            if (m_Game->HasPendingDisplaySettings())
+            {
+                PlayerPreferencesData requested = m_Game->GetPendingDisplaySettings();
+                m_Game->RequestDisplaySettings(requested);
+                requested = m_Game->GetPendingDisplaySettings();
+                PlayerPreferencesData previous = m_Game->GetPlayerPreferences();
+                previous.WindowMode = m_IsFullscreen ? 1 : 0;
+                previous.Resolution = m_AppliedResolution;
+                const bool isApplied = ApplyDisplaySettings(requested);
+                if (m_Game->CompleteDisplaySettings(isApplied))
+                {
+                    m_AppliedResolution = requested.Resolution;
+                    m_HasAppliedDisplaySettings = true;
+                }
+                else
+                {
+                    if (isApplied) ApplyDisplaySettings(previous);
+                    if (!m_HasAppliedDisplaySettings && !m_HasTriedDisplayFallback)
+                    {
+                        m_HasTriedDisplayFallback = true;
+                        m_Game->RequestDisplaySettings(previous);
+                    }
+                    else if (!m_HasAppliedDisplaySettings)
+                    {
+                        ReportFailure(L"画面設定の初期化に失敗しました。");
+                        return EXIT_FAILURE;
+                    }
+                }
+                m_IsFrameClockResetRequested = true;
+            }
             const std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
             if (m_IsFrameClockResetRequested)
             {
@@ -198,13 +274,14 @@ int Application::MainLoop()
             {
                 return EXIT_FAILURE;
             }
-            // Present の垂直同期を利用し、別の待機処理は追加しない。
+            // フレーム上限は描画後に待ち、無制限では待たない。
             const HRESULT drawResult = m_Game->Draw();
             if (FAILED(drawResult))
             {
                 ReportFailure(L"DX11 の描画に失敗しました。", drawResult, sceneLoadError);
                 return EXIT_FAILURE;
             }
+            WaitForFrameLimit(frameTimer.get(), currentTime, m_Game->GetFrameLimit());
             if (!sceneLoadError.empty())
             {
                 const std::wstring errorMessage = BuildErrorMessage(L"シーンの読み込みに失敗しました。", sceneLoadError);
@@ -227,52 +304,108 @@ int Application::MainLoop()
 
 bool Application::ToggleFullscreen()
 {
-    const bool isFullscreen = !m_IsFullscreen;
-    if (isFullscreen && !GetWindowRect(m_Window, &m_WindowedRectangle))
+    PlayerPreferencesData requested = m_Game->GetPlayerPreferences();
+    if (m_Game->HasPendingDisplaySettings())
     {
+        requested = m_Game->GetPendingDisplaySettings();
+    }
+    requested.WindowMode = (requested.WindowMode == 0) ? 1 : 0;
+    m_Game->RequestDisplaySettings(requested);
+    return true;
+}
+
+bool Application::ApplyDisplaySettings(const PlayerPreferencesData& preferences)
+{
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    const HMONITOR monitor = MonitorFromWindow(m_Window, MONITOR_DEFAULTTONEAREST);
+    if (!monitor || !GetMonitorInfoW(monitor, &info)) return false;
+    RECT previousBounds{};
+    if (!GetWindowRect(m_Window, &previousBounds)) return false;
+    const int previousResolution = m_AppliedResolution;
+    const bool wasFullscreen = m_IsFullscreen;
+    if (FAILED(m_Game->SetRenderSize(preferences.Resolution)))
+    {
+        m_Game->SetRenderSize(previousResolution);
         return false;
     }
-
-    // V1 と同じく、元のウィンドウ位置・寸法を保存してからスタイルを切り替える。
-    SetLastError(0);
+    const bool isFullscreen = preferences.WindowMode == 1;
     const DWORD style = isFullscreen ? WS_POPUP | WS_MINIMIZEBOX : kWindowStyle;
-    if (!SetWindowLongPtrW(m_Window, GWL_STYLE, style) && GetLastError())
+    RECT bounds = info.rcMonitor;
+    if (!isFullscreen)
     {
-        return false;
+        RECT rectangle{0, 0, PlayerPreferences::kResolutionWidths[preferences.Resolution],
+            PlayerPreferences::kResolutionHeights[preferences.Resolution]};
+        if (!AdjustWindowRectExForDpi(&rectangle, style, FALSE, 0, GetDpiForWindow(m_Window)))
+        {
+            m_Game->SetRenderSize(previousResolution);
+            return false;
+        }
+        const int width = rectangle.right - rectangle.left;
+        const int height = rectangle.bottom - rectangle.top;
+        const int monitorWidth = bounds.right - bounds.left;
+        const int monitorHeight = bounds.bottom - bounds.top;
+        if (width <= monitorWidth && height <= monitorHeight)
+        {
+            bounds.left += (monitorWidth - width) / 2;
+            bounds.top += (monitorHeight - height) / 2;
+        }
+        bounds.right = bounds.left + width;
+        bounds.bottom = bounds.top + height;
     }
-
-    const int x = isFullscreen ? 0 : m_WindowedRectangle.left;
-    const int y = isFullscreen ? 0 : m_WindowedRectangle.top;
-    const int width = isFullscreen ? kFullscreenWidth : m_WindowedRectangle.right - m_WindowedRectangle.left;
-    const int height = isFullscreen ? kFullscreenHeight : m_WindowedRectangle.bottom - m_WindowedRectangle.top;
-    // SetWindowPos に伴う WM_SIZE で描画先を更新し、完了後に次のフレームへ進む。
-    if (!SetWindowPos(m_Window, HWND_TOP, x, y, width, height, SWP_FRAMECHANGED | SWP_SHOWWINDOW))
+    SetLastError(0);
+    const LONG_PTR previousStyle = SetWindowLongPtrW(m_Window, GWL_STYLE, style);
+    if (!previousStyle && GetLastError())
     {
+        m_Game->SetRenderSize(previousResolution);
         return false;
     }
     m_IsFullscreen = isFullscreen;
-    m_IsFrameClockResetRequested = true;
-    return true;
+    m_IsResizeFailed = false;
+    const bool isPositioned = SetWindowPos(m_Window, HWND_TOP, bounds.left, bounds.top, bounds.right - bounds.left,
+        bounds.bottom - bounds.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW) != FALSE;
+    if (!isPositioned || m_IsResizeFailed)
+    {
+        m_IsFullscreen = wasFullscreen;
+        SetWindowLongPtrW(m_Window, GWL_STYLE, previousStyle);
+        SetWindowPos(m_Window, HWND_TOP, previousBounds.left, previousBounds.top,
+            previousBounds.right - previousBounds.left, previousBounds.bottom - previousBounds.top,
+            SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        m_Game->SetRenderSize(previousResolution);
+        return false;
+    }
+    return !m_IsFailed;
 }
 
 void Application::UpdateWindowForDpi(const RECT& suggested)
 {
-    RECT rectangle{ 0, 0, kWindowWidth, kWindowHeight };
-    if (!m_IsFullscreen && !AdjustWindowRectExForDpi(&rectangle, kWindowStyle, FALSE, 0, GetDpiForWindow(m_Window)))
+    RECT bounds = suggested;
+    if (m_IsFullscreen)
     {
-        ReportFailure(L"DPI の更新に失敗しました。");
-        return;
+        MONITORINFO monitorInfo{};
+        monitorInfo.cbSize = sizeof(monitorInfo);
+        const HMONITOR monitor = MonitorFromRect(&suggested, MONITOR_DEFAULTTONEAREST);
+        if (!monitor || !GetMonitorInfoW(monitor, &monitorInfo))
+        {
+            ReportFailure(L"画面の情報を取得できませんでした。");
+            return;
+        }
+        bounds = monitorInfo.rcMonitor;
     }
-    const int width = m_IsFullscreen ? kFullscreenWidth : rectangle.right - rectangle.left;
-    const int height = m_IsFullscreen ? kFullscreenHeight : rectangle.bottom - rectangle.top;
-    if (!SetWindowPos(
-        m_Window,
-        nullptr,
-        suggested.left,
-        suggested.top,
-        width,
-        height,
-        SWP_NOZORDER | SWP_NOACTIVATE))
+    else
+    {
+        const int resolution = m_Game->GetPlayerPreferences().Resolution;
+        RECT rectangle{0, 0, PlayerPreferences::kResolutionWidths[resolution], PlayerPreferences::kResolutionHeights[resolution]};
+        if (!AdjustWindowRectExForDpi(&rectangle, kWindowStyle, FALSE, 0, GetDpiForWindow(m_Window)))
+        {
+            ReportFailure(L"DPI の更新に失敗しました。");
+            return;
+        }
+        bounds.right = bounds.left + rectangle.right - rectangle.left;
+        bounds.bottom = bounds.top + rectangle.bottom - rectangle.top;
+    }
+    if (!SetWindowPos(m_Window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left,
+        bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE))
     {
         ReportFailure(L"ウィンドウサイズの更新に失敗しました。");
     }
@@ -351,7 +484,8 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
             const HRESULT result = m_Game->Resize(LOWORD(lParam), HIWORD(lParam));
             if (FAILED(result))
             {
-                ReportFailure(L"DX11 の画面サイズ更新に失敗しました。", result);
+                m_IsResizeFailed = true;
+                OutputDebugStringW(L"DX11 の画面サイズ更新に失敗しました。\n");
             }
             m_IsFrameClockResetRequested = true;
         }

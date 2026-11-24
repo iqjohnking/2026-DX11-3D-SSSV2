@@ -19,6 +19,9 @@ struct PlayerPreferencesData
     float MasterVolume = 1.0f;
     float BgmVolume = 1.0f;
     float SeVolume = 1.0f;
+    int WindowMode = 0;
+    int Resolution = 0;
+    int FrameLimit = 1;
     int ShadowQuality = -1;
     // スカートの揺れ方。0 は布、1 は骨のばね。
     static constexpr int kSkirtMotionBoneSpring = 1;
@@ -49,6 +52,8 @@ struct PreferenceOption
 
 namespace PlayerPreferences
 {
+    constexpr int kResolutionWidths[] = {1280, 1920, 2560, 3840};
+    constexpr int kResolutionHeights[] = {720, 1080, 1440, 2160};
     constexpr const char* kPath = "config/player_preferences.json";
     std::span<const PreferenceBinding> GetBindings();
     const char* GetPageKey(PreferencePage page);

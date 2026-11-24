@@ -26,7 +26,8 @@ void GizmoDrawer::DrawLine(const Vector3& start, const Vector3& end, std::uint32
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     if (!drawList || !viewport) return;
 
-    const ImVec2 origin = viewport->Pos;
+    const ImVec2 origin{viewport->Pos.x + (viewport->Size.x - m_Width) * 0.5f,
+        viewport->Pos.y + (viewport->Size.y - m_Height) * 0.5f};
     drawList->AddLine({origin.x + screenStart.x, origin.y + screenStart.y},
         {origin.x + screenEnd.x, origin.y + screenEnd.y}, color, thickness);
 }
@@ -52,7 +53,8 @@ void GizmoDrawer::DrawLabel(const Vector3& point, const char* text, std::uint32_
     if (!drawList || !viewport) return;
 
     const ImVec2 size = ImGui::CalcTextSize(text);
-    const ImVec2 topLeft{viewport->Pos.x + screen.x - size.x * 0.5f, viewport->Pos.y + screen.y - size.y * 0.5f};
+    const ImVec2 topLeft{viewport->Pos.x + (viewport->Size.x - m_Width) * 0.5f + screen.x - size.x * 0.5f,
+        viewport->Pos.y + (viewport->Size.y - m_Height) * 0.5f + screen.y - size.y * 0.5f};
     drawList->AddRectFilled({topLeft.x - 3.0f, topLeft.y - 1.0f}, {topLeft.x + size.x + 3.0f, topLeft.y + size.y + 1.0f},
         IM_COL32(0, 0, 0, 180));
     drawList->AddText(topLeft, color, text);

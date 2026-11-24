@@ -68,7 +68,7 @@ using LucianEventRepeat = AnimationEventRepeat;
 inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
 inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
 inline constexpr std::string_view kLucianCameraEventPrefix = "Camera:";
-enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera };
+enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake };
 LucianActionEventKind GetLucianActionEventKind(std::string_view name);
 // 固定名の種類の名前。固定名を持たない種類（Sound／Effect／Camera／Invalid）は空。
 std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind);

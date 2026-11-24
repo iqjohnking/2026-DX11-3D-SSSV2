@@ -21,7 +21,7 @@ void ImGui_Performance::Draw(
         ImGui::Text("Frame: %.3f ms", performance.FrameSeconds * 1000.0f);
         ImGui::Text("CPU update: %.3f ms", performance.UpdateMilliseconds);
         ImGui::Text("CPU render: %.3f ms", performance.RenderMilliseconds);
-        ImGui::Text("Present / VSync: %.3f ms", performance.PresentMilliseconds);
+        ImGui::Text("Present: %.3f ms", performance.PresentMilliseconds);
         ImGui::Separator();
         ImGui::Text("Window / back buffer: %u x %u", width, height);
         ImGui::TextWrapped("GPU: %s", adapterName.c_str());

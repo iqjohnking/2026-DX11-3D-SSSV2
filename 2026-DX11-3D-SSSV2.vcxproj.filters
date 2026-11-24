@@ -1727,6 +1727,9 @@
     <FxCompile Include="shader\FxaaPS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
+    <FxCompile Include="shader\DisplayScalePS.hlsl">
+      <Filter>shader\PostProcess</Filter>
+    </FxCompile>
     <FxCompile Include="shader\OutputTransformPS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>

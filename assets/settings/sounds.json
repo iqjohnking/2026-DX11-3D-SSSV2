@@ -71,6 +71,16 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "AirHeavyLand": {
+            "files": [
+                "assets/sound/se/Motion-Slam06-1(Mid).wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 1,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "Jump": {
             "files": [
                 "assets/sound/se/jump-kai.wav"

@@ -19,6 +19,7 @@ struct PauseMenuViewState
     int SelectedMain = 0;
     int SelectedOption = 0;
     int AuthoredShadowQuality = 0;
+    int MaxResolution = 0;
     bool IsConfirmYes = false;
     bool IsHudVisible = true;
     std::string Message;

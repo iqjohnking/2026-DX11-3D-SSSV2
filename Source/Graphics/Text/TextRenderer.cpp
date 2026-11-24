@@ -45,9 +45,9 @@ TextRenderer::~TextRenderer()
     Shutdown();
 }
 
-HRESULT TextRenderer::Initialize(IDXGISwapChain* swapChain)
+HRESULT TextRenderer::Initialize(IDXGISurface* surface)
 {
-    if (!swapChain)
+    if (!surface)
     {
         return E_POINTER;
     }
@@ -70,7 +70,7 @@ HRESULT TextRenderer::Initialize(IDXGISwapChain* swapChain)
     }
     if (SUCCEEDED(result))
     {
-        result = RecreateRenderTarget(swapChain);
+        result = RecreateRenderTarget(surface);
     }
     if (FAILED(result))
     {
@@ -180,19 +180,14 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
     return S_OK;
 }
 
-HRESULT TextRenderer::RecreateRenderTarget(IDXGISwapChain* swapChain)
+HRESULT TextRenderer::RecreateRenderTarget(IDXGISurface* surface)
 {
-    if (!m_DrawFactory || !swapChain)
+    if (!m_DrawFactory || !surface)
     {
         return E_UNEXPECTED;
     }
     ReleaseRenderTarget();
-    ComPtr<IDXGISurface> surface;
-    HRESULT result = swapChain->GetBuffer(0, IID_PPV_ARGS(surface.GetAddressOf()));
-    if (FAILED(result))
-    {
-        return result;
-    }
+    HRESULT result = S_OK;
     // 96 DPI に固定して SpriteUI のピクセル座標と揃える。画面全体は不透明。
     const D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
         D2D1_RENDER_TARGET_TYPE_DEFAULT,
@@ -200,7 +195,7 @@ HRESULT TextRenderer::RecreateRenderTarget(IDXGISwapChain* swapChain)
         96.0f,
         96.0f);
     result = m_DrawFactory->CreateDxgiSurfaceRenderTarget(
-        surface.Get(),
+        surface,
         properties,
         m_RenderTarget.GetAddressOf());
     if (SUCCEEDED(result))
@@ -452,7 +447,7 @@ HRESULT TextRenderer::DrawRequest(const TextRequest& request)
     return S_OK;
 }
 
-HRESULT TextRenderer::DrawPending(IDXGISwapChain* swapChain)
+HRESULT TextRenderer::DrawPending(IDXGISurface* surface)
 {
     if (m_PendingText.empty())
     {
@@ -463,7 +458,7 @@ HRESULT TextRenderer::DrawPending(IDXGISwapChain* swapChain)
         // 描画先を失った場合だけ再作成する。通常フレームでは資源を作り直さない。
         // 提出済み Layout は GPU 資源を持たないため、一時的に退避できる。
         std::vector<TextRenderer::TextRequest> pending = std::move(m_PendingText);
-        const HRESULT result = RecreateRenderTarget(swapChain);
+        const HRESULT result = RecreateRenderTarget(surface);
         m_PendingText = std::move(pending);
         if (FAILED(result))
         {

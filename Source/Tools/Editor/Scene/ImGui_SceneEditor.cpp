@@ -413,6 +413,39 @@ namespace
         {
             message = "Reloaded rendering settings.";
         }
+        ImGui::SeparatorText("Player display settings");
+        PlayerPreferencesData display = game.GetPlayerPreferences();
+        const char* modes[] = {"Windowed", "Borderless"};
+        if (ImGui::Combo("Window mode", &display.WindowMode, modes, IM_ARRAYSIZE(modes)))
+        {
+            game.RequestDisplaySettings(display);
+        }
+        const char* resolutions[] = {"720p", "1080p", "1440p", "2160p"};
+        if (ImGui::BeginCombo("Resolution", resolutions[display.Resolution]))
+        {
+            for (int index = 0; index < 4; ++index)
+            {
+                const bool isDisabled = index > game.GetMaxResolution();
+                ImGui::BeginDisabled(isDisabled);
+                if (ImGui::Selectable(resolutions[index], display.Resolution == index))
+                {
+                    display.Resolution = index;
+                    game.RequestDisplaySettings(display);
+                }
+                ImGui::EndDisabled();
+            }
+            ImGui::EndCombo();
+        }
+        if (!game.GetDisplaySettingsMessage().empty())
+        {
+            ImGui::TextWrapped("%s", game.GetDisplaySettingsMessage().c_str());
+        }
+        int frameLimit = game.GetFrameLimit();
+        const char* frameLimits[] = {"30 FPS", "60 FPS", "Unlimited"};
+        if (ImGui::Combo("Frame rate limit", &frameLimit, frameLimits, IM_ARRAYSIZE(frameLimits)))
+        {
+            game.SetFrameLimit(frameLimit);
+        }
         ImGui::SeparatorText("Shadow");
         if (ImGui_ShadowSettings::Draw(game.GetShadowMapPass(), *renderer, message))
         {

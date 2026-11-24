@@ -550,7 +550,7 @@ namespace
         // 9 で死亡演出、10 で特殊運鏡（cameraShots）を追加した。
         JsonData::RequireFormatVersion(document, 10, context);
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "justEvadeAttack", "swordSlashes", "death"}, true, context);
+            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "justEvadeAttack", "airHeavyShockwave", "swordSlashes", "death"}, true, context);
         LucianCharacterData data;
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
@@ -846,6 +846,18 @@ namespace
         JsonData::ReadPositive(counter, "riseSeconds", data.JustEvadeAttack.RiseSeconds, counterContext);
         JsonData::ReadPositive(counter, "invisibleSeconds", data.JustEvadeAttack.InvisibleSeconds, counterContext);
         JsonData::ReadNonNegative(counter, "enemyHoldSeconds", data.JustEvadeAttack.EnemyHoldSeconds, counterContext);
+
+        const std::string shockwaveContext = context + ".airHeavyShockwave";
+        const Json& shockwave = JsonData::Object(document, "airHeavyShockwave", context);
+        JsonData::CheckKeys(shockwave, {"forwardOffset", "radius", "height", "attack"}, true, shockwaveContext);
+        JsonData::ReadNonNegative(shockwave, "forwardOffset", data.AirHeavyShockwave.ForwardOffset, shockwaveContext);
+        JsonData::ReadPositive(shockwave, "radius", data.AirHeavyShockwave.Radius, shockwaveContext);
+        JsonData::ReadPositive(shockwave, "height", data.AirHeavyShockwave.Height, shockwaveContext);
+        AttackSettingsLoader::Read(JsonData::Object(shockwave, "attack", shockwaveContext), data.AirHeavyShockwave.Attack, true, shockwaveContext + ".attack");
+        if (!data.AirHeavyShockwave.Attack.IsValid())
+        {
+            JsonData::Fail(shockwaveContext + ".attack", "contains values outside the allowed ranges.");
+        }
 
         data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
 

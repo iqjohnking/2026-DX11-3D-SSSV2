@@ -137,6 +137,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_LockFraming = data.LockFraming;
     m_JustEvadeSettings = data.JustEvade;
     m_JustEvadeAttackSettings = data.JustEvadeAttack;
+    m_ShockwaveSettings = data.AirHeavyShockwave;
     m_SwordSlashes.SetSettings(data.SwordSlashes);
     m_DeathSettings = data.Death;
     m_DeathEmitter = CreateEffectEmitter(m_DeathSettings.Effect, error);
@@ -264,6 +265,11 @@ bool LucianCharacter::Initialize(std::string& error)
     area.kind = ColliderKind::Attack;
     area.IsEnabled = false;
     m_JustEvadeAttackColliderId = AddCollider(std::move(area)).GetId();
+    Collider shockwave;
+    shockwave.type = ColliderType::Cylinder;
+    shockwave.kind = ColliderKind::Attack;
+    shockwave.IsEnabled = false;
+    m_ShockwaveColliderId = AddCollider(std::move(shockwave)).GetId();
     UpdateCombatColliders();
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision, 0.0f);
     UpdateEarSprings(0.0f);
@@ -966,10 +972,34 @@ void LucianCharacter::UpdateJustEvadeAreaCollider()
     area->IsEnabled = true;
 }
 
+void LucianCharacter::UpdateShockwaveCollider()
+{
+    Collider* shockwave = FindCollider(m_ShockwaveColliderId);
+    if (!shockwave) return;
+
+    // 要求された次の更新で一フレームだけ開く。足元の高さが底で、円柱の中心は高さの半分上。
+    shockwave->IsEnabled = m_IsShockwavePending;
+    if (!m_IsShockwavePending) return;
+
+    m_IsShockwavePending = false;
+    Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
+    forward.y = 0.0f;
+    if (forward.LengthSquared() > 1.0e-6f)
+    {
+        forward.Normalize();
+    }
+    shockwave->cylinder.Center = GetTransform().GetPosition() + forward * m_ShockwaveSettings.ForwardOffset +
+        Vector3::UnitY * (m_ShockwaveSettings.Height * 0.5f);
+    shockwave->cylinder.Radius = m_ShockwaveSettings.Radius;
+    shockwave->cylinder.Height = m_ShockwaveSettings.Height;
+    shockwave->Attack = m_ShockwaveSettings.Attack;
+}
+
 void LucianCharacter::UpdateSwordCollider()
 {
     // 反撃の範囲判定も、剣の判定と同じ時機に作る。
     UpdateJustEvadeAreaCollider();
+    UpdateShockwaveCollider();
     // 分身は描画だけ。本体の剣を隠している間は、その判定も開かない。
     BoundingCapsule capsule;
     if (m_SwordSlashes.IsOriginalSwordHidden() || !m_Sword.TryGetAttackCollider(capsule))
@@ -1101,6 +1131,12 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     if (isJustEvadeArea)
     {
         direction = targetCenter - GetTransform().GetPosition();
+    }
+    else if (ownColliderId == m_ShockwaveColliderId)
+    {
+        // 爆発の中心から外向きに、水平へ飛ばす。
+        direction = targetCenter - ownCollider.cylinder.Center;
+        direction.y = 0.0f;
     }
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
     character->TakeHit(hit);

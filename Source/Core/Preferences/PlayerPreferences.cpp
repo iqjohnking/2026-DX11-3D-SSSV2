@@ -12,6 +12,9 @@
 
 namespace
 {
+    constexpr UiTextId kWindowModeChoices[] = {UiTextId::PauseWindowed, UiTextId::PauseBorderless};
+    constexpr UiTextId kResolutionChoices[] = {UiTextId::Pause720p, UiTextId::Pause1080p, UiTextId::Pause1440p, UiTextId::Pause2160p};
+    constexpr UiTextId kFrameLimitChoices[] = {UiTextId::PauseFps30, UiTextId::PauseFps60, UiTextId::PauseFpsUnlimited};
     constexpr UiTextId kShadowChoices[] = {UiTextId::PauseOff, UiTextId::PauseLow, UiTextId::PauseStandard, UiTextId::PauseHigh};
     constexpr UiTextId kSkirtMotionChoices[] = {UiTextId::PauseCloth, UiTextId::PauseBone};
     const PreferenceBinding kBindings[] =
@@ -26,6 +29,12 @@ namespace
         {"masterVolume", UiTextId::PauseMasterVolume, PreferencePage::Audio, nullptr, &PlayerPreferencesData::MasterVolume},
         {"bgmVolume", UiTextId::PauseBgmVolume, PreferencePage::Audio, nullptr, &PlayerPreferencesData::BgmVolume},
         {"seVolume", UiTextId::PauseSeVolume, PreferencePage::Audio, nullptr, &PlayerPreferencesData::SeVolume},
+        {"windowMode", UiTextId::PauseWindowMode, PreferencePage::Display, nullptr, nullptr,
+            &PlayerPreferencesData::WindowMode, kWindowModeChoices},
+        {"resolution", UiTextId::PauseResolution, PreferencePage::Display, nullptr, nullptr,
+            &PlayerPreferencesData::Resolution, kResolutionChoices},
+        {"frameLimit", UiTextId::PauseFrameLimit, PreferencePage::Display, nullptr, nullptr,
+            &PlayerPreferencesData::FrameLimit, kFrameLimitChoices},
         {"shadowQuality", UiTextId::PauseShadowQuality, PreferencePage::Display, nullptr, nullptr,
             &PlayerPreferencesData::ShadowQuality, kShadowChoices},
         {"skirtMotion", UiTextId::PauseSkirtMotion, PreferencePage::Display, nullptr, nullptr,
@@ -163,7 +172,8 @@ bool PlayerPreferences::Validate(const PlayerPreferencesData& data, std::span<co
         const PreferenceBinding& binding = *option.Binding;
         const float value = GetValue(data, binding);
         // -1 の選択項目は作者設定を継承する。表示時だけ現在値へ展開する。
-        if (binding.Choice && value == -1.0f)
+        if ((binding.Choice == &PlayerPreferencesData::ShadowQuality ||
+            binding.Choice == &PlayerPreferencesData::SkirtMotion) && value == -1.0f)
         {
             continue;
         }

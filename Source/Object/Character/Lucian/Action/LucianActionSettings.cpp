@@ -85,6 +85,8 @@ namespace
     {
         {"HitboxOn", LucianActionEventKind::HitboxOn},
         {"HitboxOff", LucianActionEventKind::HitboxOff},
+        {"Shockwave", LucianActionEventKind::Shockwave},
+        {"Shake", LucianActionEventKind::Shake},
     };
 
     // 前置きの後ろに素材名が続くイベント。新しい前置きはここへ一行足す。

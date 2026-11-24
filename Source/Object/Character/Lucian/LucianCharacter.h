@@ -199,6 +199,13 @@ private:
         return m_ActionController.GetActionState() == ActionState::JustEvadeAttack && m_SwordSlashes.IsActive();
     }
     void UpdateJustEvadeAreaCollider();
+    // 着地爆発は同じ相手へ一度だけ当てる。前の攻撃の命中記録は引き継がない。
+    void FireShockwave()
+    {
+        m_MeleeHitObjectIds.clear();
+        m_IsShockwavePending = true;
+    }
+    void UpdateShockwaveCollider();
     // 自身から相手の判定中心までの間に地形があるか。遮蔽物越しには命中させない。
     bool IsBlockedByStage(const DirectX::SimpleMath::Vector3& targetCenter) const;
     // 剣が当たった位置に、斬撃の向きへそろえた命中効果を出す。
@@ -218,6 +225,10 @@ private:
     ColliderId m_JustEvadeColliderId = 0;
     // 精密回避の反撃の範囲判定。剣の判定とは別に持つ。
     ColliderId m_JustEvadeAttackColliderId = 0;
+    // 空中重攻撃の着地爆発の範囲判定。Shockwave イベントの次の判定更新で、一フレームだけ開く。
+    ColliderId m_ShockwaveColliderId = 0;
+    bool m_IsShockwavePending = false;
+    LucianAirHeavyShockwaveSettings m_ShockwaveSettings{};
     JustEvadeAreaMode m_JustEvadeAreaMode = JustEvadeAreaMode::Damage;
     bool m_IsJustEvadeAreaEnabled = false;
     // 一フレームで開閉した窓も、そのフレームの衝突判定へ渡す。

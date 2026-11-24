@@ -166,7 +166,13 @@ void PauseMenuView::DrawChoiceRow(const DrawContext& c, const PreferenceBinding&
         const float weight = static_cast<float>(label(choice).size()) + s.ChoiceTextPadding;
         const float width = usableWidth * weight / totalWeight;
         Band(c, x, controlTop, width, controlHeight, isSelected ? s.Selected : s.Unselected);
-        Text(c, label(choice).c_str(), x, controlTop, width, controlHeight, isSelected ? s.SelectedText : s.Text, true);
+        const bool isDisabled = binding.Choice == &PlayerPreferencesData::Resolution && choice > c.State.MaxResolution;
+        Color textColor = isSelected ? s.SelectedText : s.Text;
+        if (isDisabled)
+        {
+            textColor = Color(0.45f, 0.45f, 0.45f, 1.0f);
+        }
+        Text(c, label(choice).c_str(), x, controlTop, width, controlHeight, textColor, true);
         x += width + s.ChoiceGap;
     }
 }

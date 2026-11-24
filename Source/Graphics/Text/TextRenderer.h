@@ -47,13 +47,13 @@ public:
     TextRenderer(const TextRenderer&) = delete;
     TextRenderer& operator=(const TextRenderer&) = delete;
 
-    HRESULT Initialize(IDXGISwapChain* swapChain);
+    HRESULT Initialize(IDXGISurface* surface);
     void Shutdown();
     // ResizeBuffers の前に解放し、サイズ変更後に作り直す。フォントは読み直さない。
     void ReleaseRenderTarget();
-    HRESULT RecreateRenderTarget(IDXGISwapChain* swapChain);
+    HRESULT RecreateRenderTarget(IDXGISurface* surface);
     void BeginFrame();
-    HRESULT DrawPending(IDXGISwapChain* swapChain);
+    HRESULT DrawPending(IDXGISurface* surface);
 
     // 以後の提出に適用する。すでに提出した文字の書式は変更しない。
     HRESULT SetFont(const TextStyle& style);

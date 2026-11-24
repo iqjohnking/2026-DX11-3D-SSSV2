@@ -713,6 +713,42 @@
             "softDistance": 0.25,
             "maxParticles": 4
         },
+        "AirHeavyShockRing": {
+            "textures": [
+                "assets/texture/particle/dash_shock_ring.png"
+            ],
+            "facing": "mesh",
+            "mesh": "assets/model/effect/ground_shock_ring.obj",
+            "burstCount": 1,
+            "additive": true,
+            "lifeTime": 0.4,
+            "startColor": [
+                1.0,
+                0.9,
+                0.7,
+                0.9
+            ],
+            "endColor": [
+                1.0,
+                0.75,
+                0.45,
+                0.0
+            ],
+            "startScaleAxes": [
+                0.6,
+                1.0,
+                0.6
+            ],
+            "endScaleAxes": [
+                2.6,
+                1.0,
+                2.6
+            ],
+            "scaleCurve": "easeOut",
+            "fadeOutStart": 0.3,
+            "alphaCurve": "easeIn",
+            "maxParticles": 4
+        },
         "SwordHitSlash": {
             "textures": [
                 "assets/texture/effect/sword_slash.png"
@@ -804,6 +840,12 @@
             "layers": [
                 "DashShockShell",
                 "DashShockShellInner"
+            ]
+        },
+        "AirHeavyShockwave": {
+            "loop": false,
+            "layers": [
+                "AirHeavyShockRing"
             ]
         },
         "SwordHit": {

@@ -47,6 +47,15 @@ struct LucianJustEvadeAttackSettings
     float EnemyHoldSeconds = 0.0f;
 };
 
+// 空中重攻撃の着地爆発。足元の高さから Height まで上がる円柱で、中心は主役の前方 ForwardOffset。
+struct LucianAirHeavyShockwaveSettings
+{
+    float ForwardOffset = 0.0f;
+    float Radius = 0.0f;
+    float Height = 0.0f;
+    AttackSettings Attack;
+};
+
 // 無人機を掴んだときの体の傾き。速度の変化に合わせて傾ける。
 struct LucianPodHoldSwaySettings
 {
@@ -81,6 +90,7 @@ struct LucianCharacterData
     CameraLockFramingSettings LockFraming{};
     LucianJustEvadeSettings JustEvade{};
     LucianJustEvadeAttackSettings JustEvadeAttack{};
+    LucianAirHeavyShockwaveSettings AirHeavyShockwave{};
     LucianSwordSlashSettings SwordSlashes{};
     LucianDeathSettings Death{};
     LucianActionSettingsSet ActionSettings{};

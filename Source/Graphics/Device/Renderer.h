@@ -32,6 +32,11 @@ public:
 
     HRESULT Initialize(HWND window, UINT width, UINT height);
     HRESULT Resize(UINT width, UINT height);
+    HRESULT SetRenderSize(UINT width, UINT height);
+    ID3D11RenderTargetView* GetOutputTarget() const { return m_OutputTarget.Get(); }
+    ID3D11ShaderResourceView* GetRenderView() const { return m_RenderView.Get(); }
+    UINT GetOutputWidth() const { return m_OutputWidth; }
+    UINT GetOutputHeight() const { return m_OutputHeight; }
     HRESULT BeginFrame();
     // 場面の UI 提出後、ImGui の前に文字を描画する。
     HRESULT DrawText();
@@ -109,6 +114,7 @@ public:
 private:
     Renderer();
     HRESULT CreateRenderTarget();
+    HRESULT CreateOutputTarget();
     HRESULT Create3DResources();
     struct MatrixBufferData
     {
@@ -163,6 +169,9 @@ private:
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> m_Context;
     Microsoft::WRL::ComPtr<IDXGISwapChain> m_SwapChain;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_RenderTarget;
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_OutputTarget;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_RenderView;
+    Microsoft::WRL::ComPtr<IDXGISurface> m_RenderSurface;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_DepthTarget;
     Microsoft::WRL::ComPtr<ID3D11DepthStencilView> m_ReadOnlyDepthTarget;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_DepthShaderResource;
@@ -190,6 +199,8 @@ private:
     DirectX::SimpleMath::Vector3 m_CameraPosition{};
     MatrixBufferData m_Matrices;
     std::string m_AdapterName;
+    UINT m_OutputWidth = 0;
+    UINT m_OutputHeight = 0;
     UINT m_Width = 0;
     UINT m_Height = 0;
 };

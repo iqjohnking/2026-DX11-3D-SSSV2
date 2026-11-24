@@ -51,7 +51,7 @@ std::vector<const PreferenceOption*> PauseMenu::GetPageOptions() const
 }
 
 PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPreferencesData& current,
-    PlayerPreferencesData& outProposed)
+    PlayerPreferencesData& outProposed, int maxResolution)
 {
     if (!IsOpen()) return Command::None;
 
@@ -138,6 +138,10 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         {
             const float value = PlayerPreferences::GetDisplayValue(current, binding, m_AuthoredShadowQuality);
             float changed = std::clamp(value + static_cast<float>(horizontal) * option->Step, option->Minimum, option->Maximum);
+            if (binding.Choice == &PlayerPreferencesData::Resolution && changed > static_cast<float>(maxResolution))
+            {
+                changed = static_cast<float>(maxResolution);
+            }
             if (binding.Toggle)
             {
                 changed = (value == 0.0f) ? 1.0f : 0.0f;
@@ -201,7 +205,7 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
     return Command::PreferencesChanged;
 }
 
-void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preferences, const UiTextData& texts)
+void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preferences, const UiTextData& texts, int maxResolution)
 {
     if (!IsOpen()) return;
 
@@ -211,6 +215,7 @@ void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preference
     state.SelectedMain = m_SelectedMain;
     state.SelectedOption = m_SelectedOption;
     state.AuthoredShadowQuality = m_AuthoredShadowQuality;
+    state.MaxResolution = maxResolution;
     state.IsConfirmYes = m_IsConfirmYes;
     state.IsHudVisible = m_IsHudVisible;
     state.Message = m_Message;

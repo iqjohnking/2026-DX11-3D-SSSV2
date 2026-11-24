@@ -4,6 +4,7 @@
 #include <chrono>
 #endif
 #include <cmath>
+#include <algorithm>
 
 #if defined(_DEBUG)
 #include "Tools/Debug/DebugManager.h"
@@ -66,6 +67,7 @@ Game::~Game() = default;
 
 HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outError)
 {
+    m_Window = window;
     outError.clear();
     const HRESULT rendererResult = m_Renderer->Initialize(window, width, height);
     if (FAILED(rendererResult))
@@ -87,6 +89,9 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
         outError = "ポストプロセスを初期化できませんでした。";
         return postProcessResult;
     }
+
+    const HRESULT displayResult = m_DisplayPass.Initialize(*m_Renderer, "shader/DisplayScalePS.cso", 16);
+    if (FAILED(displayResult)) return displayResult;
 
     std::string renderingMessage;
     if (!ReloadRenderingSettings(renderingMessage))
@@ -574,34 +579,46 @@ HRESULT Game::Draw()
     // 世界と HUD の文字を出した後に重ね、メニューの文字はこの直後の DrawText で最前面に出す。
     if (m_PauseMenu && m_PauseMenu->IsOpen())
     {
-        m_PauseMenu->Draw(*m_Renderer, m_PlayerPreferences, m_UiTexts);
+        m_PauseMenu->Draw(*m_Renderer, m_PlayerPreferences, m_UiTexts, GetMaxResolution());
         const HRESULT menuText = m_Renderer->DrawText();
         if (FAILED(menuText)) return menuText;
     }
 
 #if defined(_DEBUG)
+    const float outputWidth = static_cast<float>(m_Renderer->GetOutputWidth());
+    const float outputHeight = static_cast<float>(m_Renderer->GetOutputHeight());
+    const float displayScale = std::min(outputWidth / static_cast<float>(m_Renderer->GetWidth()),
+        outputHeight / static_cast<float>(m_Renderer->GetHeight()));
+    const float displayWidth = static_cast<float>(m_Renderer->GetWidth()) * displayScale;
+    const float displayHeight = static_cast<float>(m_Renderer->GetHeight()) * displayScale;
     if (!isLoading && (!m_PauseMenu || !m_PauseMenu->IsOpen()) && (!scene || scene->IsGameplayActive()))
     {
         m_DebugManager->DrawContent(
-            m_Renderer->GetWidth(),
-            m_Renderer->GetHeight(),
+            m_Renderer->GetOutputWidth(),
+            m_Renderer->GetOutputHeight(),
             m_Renderer->GetAdapterName(),
             m_SceneEditor);
         ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_DebugManager->IsVisible());
         if (m_SceneEditor.IsEnabled())
         {
             m_SceneEditor.GetPlacementTool().UpdateAndDraw(m_SceneEditor, m_SceneDefinitionApplier,
-                camera, *m_InputActions, static_cast<float>(m_Renderer->GetWidth()),
-                static_cast<float>(m_Renderer->GetHeight()));
+                camera, *m_InputActions, displayWidth, displayHeight);
         }
         if (scene && m_ObjectManager && m_CameraManager)
         {
             m_DebugManager->DrawGizmos(*m_ObjectManager, m_SceneEditor, m_SceneDefinitionApplier,
-                camera, m_Renderer->GetWidth(), m_Renderer->GetHeight());
+                camera, static_cast<UINT>(displayWidth), static_cast<UINT>(displayHeight));
         }
     }
+#endif
+    const float displayParams[4] = {static_cast<float>(m_Renderer->GetOutputWidth()),
+        static_cast<float>(m_Renderer->GetOutputHeight()), 0.0f, 0.0f};
+    static_assert(sizeof(displayParams) == 16);
+    const HRESULT displayResult = m_DisplayPass.Execute(*m_Renderer, m_Renderer->GetRenderView(),
+        m_Renderer->GetOutputTarget(), m_Renderer->GetOutputWidth(), m_Renderer->GetOutputHeight(), displayParams);
+    if (FAILED(displayResult)) return displayResult;
+#if defined(_DEBUG)
     m_DebugManager->EndFrame();
-
 #endif
 
     // 完成した画面を表示する。
@@ -659,6 +676,7 @@ void Game::Shutdown()
         m_PauseMenu->Shutdown();
     }
     m_PauseMenu.reset();
+    m_DisplayPass.Shutdown();
     m_PostProcess.Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
@@ -764,6 +782,86 @@ bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
     m_SoundManager->SetSeVolume(preferences.SeVolume);
     return true;
 }
+#if defined(_DEBUG)
+void Game::SetFrameLimit(int limit)
+{
+    if (limit < 0 || limit > 2 || limit == m_PlayerPreferences.FrameLimit) return;
+    m_PlayerPreferences.FrameLimit = limit;
+    m_IsPreferencesDirty = true;
+    SavePreferencesIfDirty();
+}
+#endif
+
+int Game::GetMaxResolution() const
+{
+    const HMONITOR monitor = MonitorFromWindow(m_Window, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    if (!monitor || !GetMonitorInfoW(monitor, &info)) return 0;
+    const int width = info.rcMonitor.right - info.rcMonitor.left;
+    const int height = info.rcMonitor.bottom - info.rcMonitor.top;
+    int maximum = 0;
+    for (int index = 1; index < 4; ++index)
+    {
+        if (PlayerPreferences::kResolutionWidths[index] <= width && PlayerPreferences::kResolutionHeights[index] <= height)
+        {
+            maximum = index;
+        }
+    }
+    return maximum;
+}
+
+HRESULT Game::SetRenderSize(int resolution)
+{
+    if (resolution < 0 || resolution > 3) return E_INVALIDARG;
+    const UINT oldWidth = m_Renderer->GetWidth();
+    const UINT oldHeight = m_Renderer->GetHeight();
+    HRESULT result = m_Renderer->SetRenderSize(PlayerPreferences::kResolutionWidths[resolution],
+        PlayerPreferences::kResolutionHeights[resolution]);
+    if (FAILED(result)) return result;
+    result = m_PostProcess.BeginScene(*m_Renderer);
+    if (SUCCEEDED(result))
+    {
+        result = m_PostProcess.Execute(*m_Renderer);
+    }
+    if (FAILED(result))
+    {
+        m_Renderer->SetRenderSize(oldWidth, oldHeight);
+        m_PostProcess.BeginScene(*m_Renderer);
+    }
+    return result;
+}
+
+void Game::RequestDisplaySettings(const PlayerPreferencesData& preferences)
+{
+    m_PendingDisplaySettings = preferences;
+    m_PendingDisplaySettings.Resolution = std::min(preferences.Resolution, GetMaxResolution());
+    m_HasPendingDisplaySettings = true;
+}
+
+bool Game::CompleteDisplaySettings(bool isApplied)
+{
+    m_HasPendingDisplaySettings = false;
+    if (!isApplied)
+    {
+        m_DisplaySettingsMessage = "表示設定を適用できませんでした。";
+        if (m_PauseMenu) m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
+        return false;
+    }
+    if (!ApplyPlayerPreferences(m_PendingDisplaySettings))
+    {
+        m_DisplaySettingsMessage = "表示設定を適用できませんでした。";
+        if (m_PauseMenu) m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
+        return false;
+    }
+    m_DisplaySettingsMessage.clear();
+    m_PlayerPreferences = m_PendingDisplaySettings;
+    m_IsPreferencesDirty = true;
+    if (m_PauseMenu) m_PauseMenu->SetMessage(std::string());
+    SavePreferencesIfDirty();
+    return true;
+}
+
 bool Game::UpdatePauseMenu()
 {
     if (!m_PauseMenu) return false;
@@ -779,7 +877,7 @@ bool Game::UpdatePauseMenu()
         return true;
     }
     PlayerPreferencesData proposed = m_PlayerPreferences;
-    const PauseMenu::Command command = m_PauseMenu->Update(*m_InputActions, m_PlayerPreferences, proposed);
+    const PauseMenu::Command command = m_PauseMenu->Update(*m_InputActions, m_PlayerPreferences, proposed, GetMaxResolution());
     switch (command)
     {
     case PauseMenu::Command::BeginPhoto:
@@ -812,6 +910,11 @@ bool Game::UpdatePauseMenu()
         }
         break;
     case PauseMenu::Command::PreferencesChanged:
+        if (proposed.WindowMode != m_PlayerPreferences.WindowMode || proposed.Resolution != m_PlayerPreferences.Resolution)
+        {
+            RequestDisplaySettings(proposed);
+            break;
+        }
         // 適用できたときだけ採用する。失敗時は現在の設定のまま変わらない。
         if (!ApplyPlayerPreferences(proposed))
         {

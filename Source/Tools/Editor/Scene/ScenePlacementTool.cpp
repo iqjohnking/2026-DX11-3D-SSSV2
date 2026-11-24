@@ -252,8 +252,8 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
         input.IsDown(InputAction::CameraLookDrag)) return;
 
     const ImVec2 mouse = ImGui::GetMousePos();
-    const float x = mouse.x - viewport->Pos.x;
-    const float y = mouse.y - viewport->Pos.y;
+    const float x = mouse.x - viewport->Pos.x - (viewport->Size.x - width) * 0.5f;
+    const float y = mouse.y - viewport->Pos.y - (viewport->Size.y - height) * 0.5f;
     if (x < 0.0f || x >= width || y < 0.0f || y >= height) return;
 
     const Matrix viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(width / height);
