@@ -68,6 +68,8 @@ struct GameplayCameraControllerSettings
     float MinPitchDegrees = -75.0f;
     float MaxPitchDegrees = 75.0f;
     float InitialPitchDegrees = 12.0f;
+    // ボタンで視角を背後へ戻すのにかける秒数（実時間なので、スローの影響を受けない）。0 なら即座に戻す。
+    float ResetSeconds = 0.35f;
     bool IsXInverted = false;
     bool IsYInverted = false;
     // 注視点は Arm の支点と独立したワールド座標オフセット。

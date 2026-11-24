@@ -309,11 +309,20 @@ private:
     float m_DroneCameraBlend = 0.0f;
     DirectX::SimpleMath::Vector3 m_CameraPivotOffset = DirectX::SimpleMath::Vector3::Zero;
     // 再生中の運鏡（設定の写し）。区間は入る（維持を含む）か退出のどちらかで、経過秒はその区間の始めから数える。
-    std::optional<LucianCameraShotSettings> m_CameraShot;
-    bool m_IsCameraShotReleased = false;
-    float m_CameraShotSeconds = 0.0f;
-    float m_CameraShotStartWeight = 0.0f;
-    float m_CameraShotWeight = 0.0f;
+    // 同じフレームに始まった運鏡は同時に働き、効果を足し合わせる。別のフレームで始まった運鏡は前のものを置き換える。
+    struct ActiveCameraShot
+    {
+        LucianCameraShotSettings Settings;
+        bool IsReleased = false;
+        float Seconds = 0.0f;
+        float StartWeight = 0.0f;
+        float Weight = 0.0f;
+    };
+    std::vector<ActiveCameraShot> m_CameraShots;
+    // 運鏡を始めた最後のフレーム番号と、そのとき置き換えた運鏡から引き継いだ重み。
+    std::uint64_t m_CameraShotFrame = 0;
+    std::uint64_t m_CameraFrame = 0;
+    float m_CameraShotCarryWeight = 0.0f;
     LucianSword m_Sword;
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。
     LucianSwordSlashes m_SwordSlashes;

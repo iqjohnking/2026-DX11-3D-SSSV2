@@ -1411,54 +1411,76 @@ void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isL
 // ===== 特殊運鏡（Camera: イベント） =====
 void LucianCharacter::StartCameraShot(const LucianCameraShotSettings& shot)
 {
-    m_CameraShot = shot;
-    m_IsCameraShotReleased = false;
-    m_CameraShotSeconds = 0.0f;
-    m_CameraShotStartWeight = m_CameraShotWeight;
+    // 別のフレームで始まった運鏡は置き換え、今の重みを新しい運鏡へ引き継ぐ。同じフレームの運鏡は並べて働かせる。
+    if (m_CameraShotFrame != m_CameraFrame || m_CameraShots.empty())
+    {
+        float carryWeight = 0.0f;
+        for (const ActiveCameraShot& active : m_CameraShots)
+        {
+            carryWeight = std::max(carryWeight, active.Weight);
+        }
+        m_CameraShots.clear();
+        m_CameraShotCarryWeight = carryWeight;
+        m_CameraShotFrame = m_CameraFrame;
+    }
+    ActiveCameraShot active;
+    active.Settings = shot;
+    active.StartWeight = m_CameraShotCarryWeight;
+    active.Weight = m_CameraShotCarryWeight;
+    m_CameraShots.push_back(active);
 }
 
 void LucianCharacter::ReleaseCameraShot()
 {
-    if (!m_CameraShot || m_IsCameraShotReleased) return;
+    for (ActiveCameraShot& active : m_CameraShots)
+    {
+        if (active.IsReleased) continue;
 
-    m_IsCameraShotReleased = true;
-    m_CameraShotSeconds = 0.0f;
-    m_CameraShotStartWeight = m_CameraShotWeight;
+        active.IsReleased = true;
+        active.Seconds = 0.0f;
+        active.StartWeight = active.Weight;
+    }
 }
 
 void LucianCharacter::UpdateCameraShot(float deltaTime)
 {
-    if (!m_CameraShot) return;
-
-    m_CameraShotSeconds += deltaTime;
-    if (!m_IsCameraShotReleased && !m_CameraShot->IsHeldUntilActionEnd &&
-        m_CameraShotSeconds >= m_CameraShot->BlendInSeconds + m_CameraShot->HoldSeconds)
+    ++m_CameraFrame;
+    for (ActiveCameraShot& active : m_CameraShots)
     {
-        const float overflowSeconds = m_CameraShotSeconds - (m_CameraShot->BlendInSeconds + m_CameraShot->HoldSeconds);
-        m_CameraShotWeight = 1.0f;
-        ReleaseCameraShot();
-        m_CameraShotSeconds = overflowSeconds;
+        const LucianCameraShotSettings& settings = active.Settings;
+        active.Seconds += deltaTime;
+        if (!active.IsReleased && !settings.IsHeldUntilActionEnd &&
+            active.Seconds >= settings.BlendInSeconds + settings.HoldSeconds)
+        {
+            const float overflowSeconds = active.Seconds - (settings.BlendInSeconds + settings.HoldSeconds);
+            active.IsReleased = true;
+            active.StartWeight = 1.0f;
+            active.Seconds = overflowSeconds;
+        }
+        const float blendSeconds = active.IsReleased ? settings.BlendOutSeconds : settings.BlendInSeconds;
+        const float targetWeight = active.IsReleased ? 0.0f : 1.0f;
+        float ratio = (blendSeconds > 0.0f) ? std::min(active.Seconds / blendSeconds, 1.0f) : 1.0f;
+        ratio = ratio * ratio * (3.0f - 2.0f * ratio);
+        active.Weight = active.StartWeight + (targetWeight - active.StartWeight) * ratio;
     }
-    const float blendSeconds = m_IsCameraShotReleased ? m_CameraShot->BlendOutSeconds : m_CameraShot->BlendInSeconds;
-    const float targetWeight = m_IsCameraShotReleased ? 0.0f : 1.0f;
-    float ratio = (blendSeconds > 0.0f) ? std::min(m_CameraShotSeconds / blendSeconds, 1.0f) : 1.0f;
-    ratio = ratio * ratio * (3.0f - 2.0f * ratio);
-    m_CameraShotWeight = m_CameraShotStartWeight + (targetWeight - m_CameraShotStartWeight) * ratio;
-    if (m_IsCameraShotReleased && ratio >= 1.0f)
-    {
-        m_CameraShot.reset();
-        m_CameraShotWeight = 0.0f;
-    }
+    std::erase_if(m_CameraShots, [](const ActiveCameraShot& active) { return active.IsReleased && active.Weight <= 0.0f; });
 }
 
 CameraShotOffset LucianCharacter::GetCameraShotOffset() const
 {
-    if (!m_CameraShot) return {};
-
-    const CameraShotOffset& offset = m_CameraShot->Offset;
-    const float weight = m_CameraShotWeight;
-    return {offset.Position * weight, offset.LookAt * weight, offset.ArmLength * weight,
-        offset.FieldOfViewDegrees * weight, offset.YawDegrees * weight, offset.PitchDegrees * weight};
+    CameraShotOffset total{};
+    for (const ActiveCameraShot& active : m_CameraShots)
+    {
+        const CameraShotOffset& offset = active.Settings.Offset;
+        const float weight = active.Weight;
+        total.Position += offset.Position * weight;
+        total.LookAt += offset.LookAt * weight;
+        total.ArmLength += offset.ArmLength * weight;
+        total.FieldOfViewDegrees += offset.FieldOfViewDegrees * weight;
+        total.YawDegrees += offset.YawDegrees * weight;
+        total.PitchDegrees += offset.PitchDegrees * weight;
+    }
+    return total;
 }
 
 // ===== 顔 SDF の設定とキャラクター描画 =====

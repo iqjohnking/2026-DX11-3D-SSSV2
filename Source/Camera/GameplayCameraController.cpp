@@ -25,12 +25,31 @@ namespace
             !std::isfinite(settings.MinPitchDegrees) || !std::isfinite(settings.MaxPitchDegrees) ||
             settings.MinPitchDegrees <= -89.0f || settings.MaxPitchDegrees >= 89.0f ||
             settings.MinPitchDegrees > settings.MaxPitchDegrees || !std::isfinite(settings.InitialPitchDegrees) ||
+            !std::isfinite(settings.ResetSeconds) || settings.ResetSeconds < 0.0f ||
             !std::isfinite(settings.LookAtOffset.x) || !std::isfinite(settings.LookAtOffset.y) ||
             !std::isfinite(settings.LookAtOffset.z))
         {
             return false;
         }
         return true;
+    }
+
+    // 支点から見たカメラの仰角（上から見下ろす側が正）を [minPitch, maxPitch] に収める。
+    // 運鏡の位置のずらしで真上を越えて反対側へ回り込んでも、距離と水平方向の向きは保ったまま上限・下限で止める。
+    Vector3 ClampCameraElevation(const Vector3& position, const Vector3& pivot, const Vector3& armForward, float minPitch, float maxPitch)
+    {
+        const Vector3 offset = position - pivot;
+        const float length = offset.Length();
+        // 支点からカメラへ向かう水平方向。真上・真下を向く Arm では向きが定まらないので触らない。
+        Vector3 back(-armForward.x, 0.0f, -armForward.z);
+        if (length < 1.0e-4f || back.LengthSquared() < 1.0e-6f) return position;
+
+        back.Normalize();
+        const float elevation = std::atan2(offset.y, offset.Dot(back));
+        const float clamped = std::clamp(elevation, minPitch, maxPitch);
+        if (clamped == elevation) return position;
+
+        return pivot + (back * std::cos(clamped) + Vector3::Up * std::sin(clamped)) * length;
     }
 
     float Blend(float speed, float deltaTime)
@@ -123,6 +142,7 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
     }
     // 初回・自由カメラから戻る時は、追従対象の背後へ一度だけ配置する。
     m_IsResetBehindTarget = true;
+    m_IsResetTransition = false;
     m_IsLockLookTransition = false;
     m_LockLookOffset = Vector2::Zero;
     m_LockArmLengthOffset = 0.0f;
@@ -157,10 +177,25 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         lockPosition = player->GetLockOnTargetPosition();
     }
     const bool isLocked = lockPosition.has_value();
-    const bool isReset = !isLocked && (m_IsResetBehindTarget || input->IsPressed(InputAction::CameraReset));
+    // 初回と秒数 0、角度固定の区域は即座に回正する。それ以外のボタンによる回正は、なめらかに回る。
+    const bool isResetPressed = !isLocked && !m_IsResetTransition && input->IsPressed(InputAction::CameraReset);
+    const bool isSmoothReset = isResetPressed && !m_IsResetBehindTarget && m_Settings.ResetSeconds > 0.0f &&
+        m_AreaSettings.Mode != AreaCameraMode::FixedAngle;
+    const bool isReset = !isLocked && (m_IsResetBehindTarget || (isResetPressed && !isSmoothReset));
     if (isLocked)
     {
         m_IsResetBehindTarget = false;
+        // ロックオンが視線を決めるので、回正の途中でも打ち切る。
+        m_IsResetTransition = false;
+    }
+    if (isSmoothReset)
+    {
+        m_IsResetTransition = true;
+        m_ResetElapsedSeconds = 0.0f;
+        m_ResetStartYaw = m_Yaw;
+        m_ResetStartPitch = m_Pitch;
+        m_IsLockLookTransition = false;
+        m_LockLookOffset = Vector2::Zero;
     }
     if (isReset)
     {
@@ -185,6 +220,23 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         const float targetYaw = DirectX::XMConvertToRadians(m_AreaSettings.YawDegrees);
         m_Yaw += std::remainder(targetYaw - m_Yaw, DirectX::XM_2PI) * blend;
         m_Pitch += (DirectX::XMConvertToRadians(m_AreaSettings.PitchDegrees) - m_Pitch) * blend;
+    }
+    else if (m_IsResetTransition)
+    {
+        // 回正の間は右スティックもマウスも読まない（視線を操作できない）。
+        m_ResetElapsedSeconds += deltaTime;
+        const float ratio = std::min(m_ResetElapsedSeconds / m_Settings.ResetSeconds, 1.0f);
+        // ease-in-out（smoothstep）。始めと終わりがゆっくりで、中間が速い。
+        const float eased = ratio * ratio * (3.0f - 2.0f * ratio);
+        // 回る先は毎フレーム主役の背後。水平角は最短側へ回る。
+        const float targetYaw = player->GetTransform().GetRotation().y + DirectX::XM_PI;
+        const float targetPitch = DirectX::XMConvertToRadians(std::clamp(
+            m_Settings.InitialPitchDegrees,
+            m_Settings.MinPitchDegrees,
+            m_Settings.MaxPitchDegrees));
+        m_Yaw = std::remainder(m_ResetStartYaw + std::remainder(targetYaw - m_ResetStartYaw, DirectX::XM_2PI) * eased, DirectX::XM_2PI);
+        m_Pitch = m_ResetStartPitch + (targetPitch - m_ResetStartPitch) * eased;
+        m_IsResetTransition = ratio < 1.0f;
     }
     else if (!isLocked && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
     {
@@ -229,7 +281,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
             DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
     }
     Vector3 desiredLookAhead = Vector3::Zero;
-    if (m_AreaSettings.InputMode == AreaCameraInputMode::LookAhead)
+    if (m_AreaSettings.InputMode == AreaCameraInputMode::LookAhead && !m_IsResetTransition)
     {
         Vector3 look = input->GetValue(InputAction::CameraLook);
         Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
@@ -302,21 +354,30 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     const bool is2D = movementMode == AreaMovementMode::SideAxis || movementMode == AreaMovementMode::TopDown2D;
     // 運鏡の角度は Arm へ渡す値だけに足し、m_Yaw／m_Pitch（プレイヤーの視角）は変えない。
     m_ShotYawRadians = DirectX::XMConvertToRadians(shot.YawDegrees);
-    const float armPitchLimit = DirectX::XMConvertToRadians(88.0f);
-    const float armPitch = std::clamp(m_Pitch + DirectX::XMConvertToRadians(shot.PitchDegrees), -armPitchLimit, armPitchLimit);
+    // 角度固定の区域は区域の設定が決めるので、それ以外は設定の最高・最低の俯角を超えさせない。
+    const bool isPitchLimited = m_AreaSettings.Mode != AreaCameraMode::FixedAngle;
+    const float minPitch = isPitchLimited ? DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees) : DirectX::XMConvertToRadians(-88.0f);
+    const float maxPitch = isPitchLimited ? DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees) : DirectX::XMConvertToRadians(88.0f);
+    const float armPitch = std::clamp(m_Pitch + DirectX::XMConvertToRadians(shot.PitchDegrees), minPitch, maxPitch);
     m_Arm.Update(targetPosition, m_Yaw + m_ShotYawRadians, armPitch, m_Collision, player.get(), deltaTime, isReset, armLength, !is2D);
     Vector3 position = m_Arm.GetEndPosition();
-    // 運鏡の局所座標は Arm の視線方向を基準にする。真上・真下を向く場合は位置と注視点をずらさない。
+    // 運鏡の位置・注視点のずらしは水平基準座標：x は右、z は視線の水平な前方、y は世界の上。
+    // 俯角に引きずられないので、高い俯角でも「上」は本当に上へ動く。真上・真下を向く場合は位置と注視点をずらさない。
     Vector3 shotLookAtOffset = Vector3::Zero;
-    const Vector3 shotForward = m_Arm.GetForwardDirection();
-    Vector3 shotRight = Vector3::Up.Cross(shotForward);
-    if (shotRight.LengthSquared() > 1.0e-6f)
+    const Vector3 armForward = m_Arm.GetForwardDirection();
+    Vector3 shotForward(armForward.x, 0.0f, armForward.z);
+    if (shotForward.LengthSquared() > 1.0e-6f)
     {
-        shotRight.Normalize();
-        const Vector3 shotUp = shotForward.Cross(shotRight);
+        shotForward.Normalize();
+        const Vector3 shotRight = Vector3::Up.Cross(shotForward);
         // shortcut: 位置のずらしは Arm の避障を通らないので、壁際では壁に入り得る。問題になったら Arm の避障へ渡す。
-        position += shotRight * shot.Position.x + shotUp * shot.Position.y + shotForward * shot.Position.z;
-        shotLookAtOffset = shotRight * shot.LookAt.x + shotUp * shot.LookAt.y + shotForward * shot.LookAt.z;
+        position += shotRight * shot.Position.x + Vector3::Up * shot.Position.y + shotForward * shot.Position.z;
+        shotLookAtOffset = shotRight * shot.LookAt.x + Vector3::Up * shot.LookAt.y + shotForward * shot.LookAt.z;
+        // 位置のずらしで最高・最低の俯角を超える（真上を越えて反対側へ回る）場合は、その角度で止める。
+        if (isPitchLimited)
+        {
+            position = ClampCameraElevation(position, m_Arm.GetPivot(), armForward, minPitch, maxPitch);
+        }
     }
     Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
     if (canLockCamera && m_Arm.GetSettings().FocusRadius <= 0.0f)

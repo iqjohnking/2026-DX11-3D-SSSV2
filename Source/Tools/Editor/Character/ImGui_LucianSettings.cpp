@@ -748,7 +748,7 @@ namespace
         isChanged |= Number("Yaw offset (deg)", shot.Offset.YawDegrees);
         isChanged |= Number("Pitch offset (deg)", shot.Offset.PitchDegrees);
         ImGui::SetItemTooltip("Positive raises the camera to look down.");
-        ImGui::SeparatorText("Offsets (camera space: x right, y up, z forward)");
+        ImGui::SeparatorText("Offsets (x: camera right, y: world up, z: horizontal forward)");
         isChanged |= ImGui::InputFloat3("Position offset", &shot.Offset.Position.x, "%.3f");
         ImGui::SetItemTooltip("Moves the camera; it keeps looking at the same point. Not pushed out of walls.");
         isChanged |= ImGui::InputFloat3("Look-at offset", &shot.Offset.LookAt.x, "%.3f");

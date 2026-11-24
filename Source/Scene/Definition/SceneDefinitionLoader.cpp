@@ -176,6 +176,7 @@ namespace
         Require(controller.MinPitchDegrees <= controller.MaxPitchDegrees, "Invalid camera pitch limits.");
         controller.InitialPitchDegrees = Range(value, "initialPitchDegrees", controller.InitialPitchDegrees,
             controller.MinPitchDegrees, controller.MaxPitchDegrees);
+        controller.ResetSeconds = Range(value, "resetSeconds", controller.ResetSeconds, 0.0f, 10.0f);
         controller.IsXInverted = value.value("invertX", false);
         controller.IsYInverted = value.value("invertY", false);
         controller.LookAtOffset = Vector(value, "lookAtOffset", controller.LookAtOffset);

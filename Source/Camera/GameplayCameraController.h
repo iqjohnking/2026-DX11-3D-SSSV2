@@ -42,6 +42,11 @@ private:
     float m_Yaw = 0.0f;
     float m_Pitch = 0.0f;
     bool m_IsResetBehindTarget = true;
+    // ボタンによる回正の途中。この間は視線の入力を受けず、開始時の角度から背後の角度へ補間する。
+    bool m_IsResetTransition = false;
+    float m_ResetElapsedSeconds = 0.0f;
+    float m_ResetStartYaw = 0.0f;
+    float m_ResetStartPitch = 0.0f;
     // 解除後も通常の注視方向へ戻り終えるまで補間する。
     bool m_IsLockLookTransition = false;
     // 通常の視線との差。解除中は入力に関係なく 0 へ戻す。

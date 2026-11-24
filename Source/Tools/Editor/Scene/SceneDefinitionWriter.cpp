@@ -105,6 +105,7 @@ namespace
             {"mouseRadiansPerPixel", Number(controller.MouseRadiansPerPixel)},
             {"minPitchDegrees", Number(controller.MinPitchDegrees)}, {"maxPitchDegrees", Number(controller.MaxPitchDegrees)},
             {"initialPitchDegrees", Number(controller.InitialPitchDegrees)},
+            {"resetSeconds", Number(controller.ResetSeconds)},
             {"invertX", controller.IsXInverted}, {"invertY", controller.IsYInverted},
             {"lookAtOffset", Vector(controller.LookAtOffset)},
             {"arm", {{"length", Number(arm.ArmLength)}, {"targetOffset", Vector(arm.TargetOffset)},

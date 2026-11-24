@@ -95,6 +95,8 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
         isChanged |= ImGui::DragFloat("Min pitch", &controller.MinPitchDegrees, 0.25f, -88.0f, 88.0f);
         isChanged |= ImGui::DragFloat("Max pitch", &controller.MaxPitchDegrees, 0.25f, -88.0f, 88.0f);
         isChanged |= ImGui::DragFloat("Initial pitch", &controller.InitialPitchDegrees, 0.25f, -88.0f, 88.0f);
+        isChanged |= ImGui::DragFloat("Reset seconds", &controller.ResetSeconds, 0.01f, 0.0f, 10.0f);
+        ImGui::SetItemTooltip("Time to ease the view back behind the player. 0 snaps instantly. Look input is locked meanwhile.");
         isChanged |= ImGui::Checkbox("Invert X", &controller.IsXInverted);
         isChanged |= ImGui::Checkbox("Invert Y", &controller.IsYInverted);
         isChanged |= ImGui::DragFloat3("Look-at offset", &controller.LookAtOffset.x, 0.01f);
