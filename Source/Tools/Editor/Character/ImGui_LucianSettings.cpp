@@ -514,7 +514,17 @@ namespace
             }
             if (kind == EventKind::Effect)
             {
+                int attach = static_cast<int>(event.Attach);
+                if (ImGui::Combo("Attach to", &attach, "Character\0Sword\0"))
+                {
+                    event.Attach = static_cast<LucianEffectAttach>(attach);
+                    isChanged = true;
+                }
+                ImGui::SetItemTooltip("Sword: the offset is in the sword's local space, measured from the blade base. The effect's local Y runs along the blade, so spawnHeight covers the blade.");
                 isChanged |= ImGui::InputFloat3("Local offset", &event.Offset.x);
+                isChanged |= ImGui::InputFloat("Linger seconds", &event.LingerSeconds, 0.05f, 0.1f, "%.2f");
+                ImGui::SetItemTooltip("Keep emitting this long after the owning phase ends. An interrupted action still stops it at once.");
+                event.LingerSeconds = std::max(event.LingerSeconds, 0.0f);
             }
             if (ImGui::Button("Remove event"))
             {

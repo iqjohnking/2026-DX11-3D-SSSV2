@@ -85,7 +85,7 @@ namespace
         {
             const Json& entry = events[i];
             const std::string entryContext = eventsContext + "[" + std::to_string(i) + "]";
-            JsonData::CheckKeys(entry, {"name", "phase", "atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio", "repeat", "offset"}, false, entryContext);
+            JsonData::CheckKeys(entry, {"name", "phase", "atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio", "repeat", "offset", "attach", "lingerSeconds"}, false, entryContext);
             if (!entry.contains("name"))
             {
                 JsonData::Fail(entryContext + ".name", "is required.");
@@ -126,10 +126,18 @@ namespace
                     JsonData::Fail(entryContext + ".offset", "is required for Effect events.");
                 }
                 JsonData::Read(entry, "offset", event.Offset, entryContext);
+                JsonData::ReadEnum(entry, "attach", event.Attach, {{"Character", LucianEffectAttach::Character}, {"Sword", LucianEffectAttach::Sword}}, entryContext);
+                JsonData::ReadNonNegative(entry, "lingerSeconds", event.LingerSeconds, entryContext);
             }
-            else if (entry.contains("offset"))
+            else
             {
-                JsonData::Fail(entryContext + ".offset", "is only valid for Effect events.");
+                for (const char* effectOnlyKey : {"offset", "attach", "lingerSeconds"})
+                {
+                    if (entry.contains(effectOnlyKey))
+                    {
+                        JsonData::Fail(entryContext + "." + effectOnlyKey, "is only valid for Effect events.");
+                    }
+                }
             }
             if (entry.contains("phase"))
             {
@@ -545,20 +553,8 @@ namespace
 
 namespace
 {
-    LucianCharacterData DecodeCharacter(const Json& document)
+    void ReadMovement(const Json& document, LucianCharacterData& data, const std::string& context)
     {
-        const std::string context = LucianDataLoader::kCharacterPath;
-        // 9 で死亡演出、10 で特殊運鏡（cameraShots）を追加した。
-        JsonData::RequireFormatVersion(document, 10, context);
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "justEvadeAttack", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
-        LucianCharacterData data;
-        JsonData::Read(document, "maxHealth", data.MaxHealth, context);
-        if (data.MaxHealth <= 0)
-        {
-            JsonData::Fail(context + ".maxHealth", "must be positive.");
-        }
-
         const Json& movement = JsonData::Object(document, "movement", context);
         JsonData::CheckKeys(movement, {"gravity", "bodyPushWeight"}, true, context + ".movement");
         JsonData::Read(movement, "gravity", data.Movement.Gravity, context + ".movement");
@@ -567,7 +563,10 @@ namespace
         {
             JsonData::Fail(context + ".movement.bodyPushWeight", "must not be negative.");
         }
+    }
 
+    void ReadFootIK(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string footContext = context + ".footIK";
         const Json& foot = JsonData::Object(document, "footIK", context);
         JsonData::CheckKeys(foot, {"searchUp", "contactRange", "soleOffset", "positionWeight",
@@ -602,7 +601,10 @@ namespace
         {
             JsonData::Fail(footContext, "contains values outside the allowed ranges.");
         }
+    }
 
+    void ReadSkirt(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string skirtContext = context + ".skirt";
         const Json& skirt = JsonData::Object(document, "skirt", context);
         JsonData::CheckKeys(skirt, {"thighRadius", "springThighRadius", "calfRadius", "legMargin", "springCalfRadius", "springLegMargin", "followStrength", "damping", "gravity",
@@ -627,7 +629,10 @@ namespace
         JsonData::Read(skirt, "maxSpeed", cloth.MaxSpeed, skirtContext);
         JsonData::Read(skirt, "resetDistance", cloth.ResetDistance, skirtContext);
         data.Skirt.Spring = DecodeBoneSpring(JsonData::Object(skirt, "spring", skirtContext), skirtContext + ".spring");
+    }
 
+    void ReadSword(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string swordContext = context + ".sword";
         const Json& sword = JsonData::Object(document, "sword", context);
         JsonData::CheckKeys(sword, {"gripPosition", "gripRotationDegrees", "backPosition", "backRotationDegrees",
@@ -649,7 +654,77 @@ namespace
             }
             if (hitEffect.IsLooping) JsonData::Fail(swordContext + ".hitEffect", "must be a burst effect.");
         }
+    }
 
+    void ReadDroneShooting(const Json& drone, LucianDroneShootingSettings& settings, const std::string& droneContext)
+    {
+        const std::string shootingContext = droneContext + ".shooting";
+        const Json& shooting = JsonData::Object(drone, "shooting", droneContext);
+        JsonData::CheckKeys(shooting, {"intervalSeconds", "projectileSpeed", "projectileLifetimeSeconds",
+            "projectileRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction"},
+            true, shootingContext);
+        const std::string cameraContext = shootingContext + ".cameraInteraction";
+        Json cameraInteraction = JsonData::Object(shooting, "cameraInteraction", shootingContext);
+        JsonData::CheckKeys(cameraInteraction, {"nearFadeEnabled", "farFadeEnabled", "nearFadeEnd", "nearFadeStart", "farFadeStart", "farFadeEnd"}, false, cameraContext);
+        // 子弾はカメラを押さず、遮蔽判定にも使わない。
+        cameraInteraction["collisionEnabled"] = false;
+        cameraInteraction["occlusionFadeEnabled"] = false;
+        CameraInteractionSettingsLoader::Read(cameraInteraction, settings.CameraInteraction, cameraContext);
+        JsonData::Read(shooting, "intervalSeconds", settings.IntervalSeconds, shootingContext);
+        JsonData::Read(shooting, "projectileSpeed", settings.ProjectileSpeed, shootingContext);
+        JsonData::Read(shooting, "projectileLifetimeSeconds", settings.ProjectileLifetimeSeconds, shootingContext);
+        JsonData::Read(shooting, "projectileRadius", settings.ProjectileRadius, shootingContext);
+        JsonData::Read(shooting, "aimRayDistance", settings.AimRayDistance, shootingContext);
+        JsonData::Read(shooting, "aimPitchThresholdDegrees", settings.AimPitchThresholdDegrees, shootingContext);
+        JsonData::Read(shooting, "aimTransitionSeconds", settings.AimTransitionSeconds, shootingContext);
+        JsonData::Read(shooting, "muzzleOffset", settings.MuzzleOffset, shootingContext);
+        JsonData::Read(shooting, "projectileDiffuse", settings.ProjectileDiffuse, shootingContext);
+        JsonData::Read(shooting, "projectileEmission", settings.ProjectileEmission, shootingContext);
+        if (settings.IntervalSeconds <= 0.0f)
+        {
+            JsonData::Fail(shootingContext + ".intervalSeconds", "must be positive.");
+        }
+        if (settings.ProjectileSpeed <= 0.0f)
+        {
+            JsonData::Fail(shootingContext + ".projectileSpeed", "must be positive.");
+        }
+        if (settings.ProjectileLifetimeSeconds <= 0.0f)
+        {
+            JsonData::Fail(shootingContext + ".projectileLifetimeSeconds", "must be positive.");
+        }
+        if (settings.ProjectileRadius <= 0.0f)
+        {
+            JsonData::Fail(shootingContext + ".projectileRadius", "must be positive.");
+        }
+        if (settings.AimRayDistance <= 0.0f)
+        {
+            JsonData::Fail(shootingContext + ".aimRayDistance", "must be positive.");
+        }
+        if (!(settings.AimPitchThresholdDegrees > -90.0f && settings.AimPitchThresholdDegrees < 90.0f))
+        {
+            JsonData::Fail(shootingContext + ".aimPitchThresholdDegrees", "must be between -90 and 90.");
+        }
+        if (!(settings.AimTransitionSeconds > 0.0f))
+        {
+            JsonData::Fail(shootingContext + ".aimTransitionSeconds", "must be positive.");
+        }
+        if (JsonData::HasNegativeComponent(settings.ProjectileDiffuse))
+        {
+            JsonData::Fail(shootingContext + ".projectileDiffuse", "must not be negative.");
+        }
+        if (JsonData::HasNegativeComponent(settings.ProjectileEmission))
+        {
+            JsonData::Fail(shootingContext + ".projectileEmission", "must not be negative.");
+        }
+        AttackSettingsLoader::Read(JsonData::Object(shooting, "attack", shootingContext), settings.Attack, true, shootingContext + ".attack");
+        if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Ranged)
+        {
+            JsonData::Fail(shootingContext + ".attack", "must be valid with type Ranged.");
+        }
+    }
+
+    void ReadDrone(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string droneContext = context + ".drone";
         const Json& drone = JsonData::Object(document, "drone", context);
         JsonData::CheckKeys(drone, {"offset", "followSpeed", "followLead", "fireOffset", "fireFollowSpeed", "rotationSpeed", "sideSwitchCooldownSeconds", "sideSwitchMargin", "hoverAmplitude", "hoverFrequency", "aimCameraFollowSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D", "orbitAngularSpeed2D", "aimDeadZone2D",
@@ -733,72 +808,11 @@ namespace
         {
             JsonData::Fail(droneContext + ".orbitHeight2D", "must not be negative.");
         }
+        ReadDroneShooting(drone, data.Drone.Shooting, droneContext);
+    }
 
-        const std::string shootingContext = droneContext + ".shooting";
-        const Json& shooting = JsonData::Object(drone, "shooting", droneContext);
-        JsonData::CheckKeys(shooting, {"intervalSeconds", "projectileSpeed", "projectileLifetimeSeconds",
-            "projectileRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction"},
-            true, shootingContext);
-        LucianDroneShootingSettings& settings = data.Drone.Shooting;
-        const std::string cameraContext = shootingContext + ".cameraInteraction";
-        Json cameraInteraction = JsonData::Object(shooting, "cameraInteraction", shootingContext);
-        JsonData::CheckKeys(cameraInteraction, {"nearFadeEnabled", "farFadeEnabled", "nearFadeEnd", "nearFadeStart", "farFadeStart", "farFadeEnd"}, false, cameraContext);
-        // 子弾はカメラを押さず、遮蔽判定にも使わない。
-        cameraInteraction["collisionEnabled"] = false;
-        cameraInteraction["occlusionFadeEnabled"] = false;
-        CameraInteractionSettingsLoader::Read(cameraInteraction, settings.CameraInteraction, cameraContext);
-        JsonData::Read(shooting, "intervalSeconds", settings.IntervalSeconds, shootingContext);
-        JsonData::Read(shooting, "projectileSpeed", settings.ProjectileSpeed, shootingContext);
-        JsonData::Read(shooting, "projectileLifetimeSeconds", settings.ProjectileLifetimeSeconds, shootingContext);
-        JsonData::Read(shooting, "projectileRadius", settings.ProjectileRadius, shootingContext);
-        JsonData::Read(shooting, "aimRayDistance", settings.AimRayDistance, shootingContext);
-        JsonData::Read(shooting, "aimPitchThresholdDegrees", settings.AimPitchThresholdDegrees, shootingContext);
-        JsonData::Read(shooting, "aimTransitionSeconds", settings.AimTransitionSeconds, shootingContext);
-        JsonData::Read(shooting, "muzzleOffset", settings.MuzzleOffset, shootingContext);
-        JsonData::Read(shooting, "projectileDiffuse", settings.ProjectileDiffuse, shootingContext);
-        JsonData::Read(shooting, "projectileEmission", settings.ProjectileEmission, shootingContext);
-        if (settings.IntervalSeconds <= 0.0f)
-        {
-            JsonData::Fail(shootingContext + ".intervalSeconds", "must be positive.");
-        }
-        if (settings.ProjectileSpeed <= 0.0f)
-        {
-            JsonData::Fail(shootingContext + ".projectileSpeed", "must be positive.");
-        }
-        if (settings.ProjectileLifetimeSeconds <= 0.0f)
-        {
-            JsonData::Fail(shootingContext + ".projectileLifetimeSeconds", "must be positive.");
-        }
-        if (settings.ProjectileRadius <= 0.0f)
-        {
-            JsonData::Fail(shootingContext + ".projectileRadius", "must be positive.");
-        }
-        if (settings.AimRayDistance <= 0.0f)
-        {
-            JsonData::Fail(shootingContext + ".aimRayDistance", "must be positive.");
-        }
-        if (!(settings.AimPitchThresholdDegrees > -90.0f && settings.AimPitchThresholdDegrees < 90.0f))
-        {
-            JsonData::Fail(shootingContext + ".aimPitchThresholdDegrees", "must be between -90 and 90.");
-        }
-        if (!(settings.AimTransitionSeconds > 0.0f))
-        {
-            JsonData::Fail(shootingContext + ".aimTransitionSeconds", "must be positive.");
-        }
-        if (JsonData::HasNegativeComponent(settings.ProjectileDiffuse))
-        {
-            JsonData::Fail(shootingContext + ".projectileDiffuse", "must not be negative.");
-        }
-        if (JsonData::HasNegativeComponent(settings.ProjectileEmission))
-        {
-            JsonData::Fail(shootingContext + ".projectileEmission", "must not be negative.");
-        }
-        AttackSettingsLoader::Read(JsonData::Object(shooting, "attack", shootingContext), settings.Attack, true, shootingContext + ".attack");
-        if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Ranged)
-        {
-            JsonData::Fail(shootingContext + ".attack", "must be valid with type Ranged.");
-        }
-
+    void ReadPodHoldSway(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string swayContext = context + ".podHoldSway";
         const Json& sway = JsonData::Object(document, "podHoldSway", context);
         JsonData::CheckKeys(sway, {"maxDegrees", "degreesPerSpeed", "ratePerSecond"}, true, swayContext);
@@ -809,10 +823,10 @@ namespace
         {
             JsonData::Fail(swayContext + ".maxDegrees", "must be less than 90.");
         }
+    }
 
-        const std::string earContext = context + ".earSpring";
-        data.EarSpring = DecodeBoneSpring(JsonData::Object(document, "earSpring", context), earContext);
-
+    void ReadJustEvade(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string justContext = context + ".justEvade";
         const Json& just = JsonData::Object(document, "justEvade", context);
         JsonData::CheckKeys(just, {"radiusScale", "messageSeconds", "slowTimeScale", "slowSeconds"}, true, justContext);
@@ -837,7 +851,10 @@ namespace
         {
             JsonData::Fail(justContext + ".slowSeconds", "must not be negative.");
         }
+    }
 
+    void ReadJustEvadeAttack(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string counterContext = context + ".justEvadeAttack";
         const Json& counter = JsonData::Object(document, "justEvadeAttack", context);
         JsonData::CheckKeys(counter, {"radius", "verticalRange", "riseHeight", "riseSeconds", "invisibleSeconds", "enemyHoldSeconds"}, true, counterContext);
@@ -847,7 +864,10 @@ namespace
         JsonData::ReadPositive(counter, "riseSeconds", data.JustEvadeAttack.RiseSeconds, counterContext);
         JsonData::ReadPositive(counter, "invisibleSeconds", data.JustEvadeAttack.InvisibleSeconds, counterContext);
         JsonData::ReadNonNegative(counter, "enemyHoldSeconds", data.JustEvadeAttack.EnemyHoldSeconds, counterContext);
+    }
 
+    void ReadAirHeavyShockwave(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string shockwaveContext = context + ".airHeavyShockwave";
         const Json& shockwave = JsonData::Object(document, "airHeavyShockwave", context);
         JsonData::CheckKeys(shockwave, {"forwardOffset", "radius", "height", "attack"}, true, shockwaveContext);
@@ -859,7 +879,10 @@ namespace
         {
             JsonData::Fail(shockwaveContext + ".attack", "contains values outside the allowed ranges.");
         }
+    }
 
+    void ReadAfterimage(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string afterimageContext = context + ".afterimage";
         const Json& afterimage = JsonData::Object(document, "afterimage", context);
         JsonData::CheckKeys(afterimage, {"distance", "seconds", "startAlpha", "bodyColor", "outlineColor", "outlineWidthScale"}, true, afterimageContext);
@@ -881,9 +904,35 @@ namespace
         {
             JsonData::Fail(afterimageContext + ".outlineColor", "must not be negative.");
         }
+    }
 
-        data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
+    void ReadLockFraming(const Json& lockOn, CameraLockFramingSettings& framing, const std::string& lockContext)
+    {
+        const std::string framingContext = lockContext + ".framing";
+        const Json& framingObject = JsonData::Object(lockOn, "framing", lockContext);
+        JsonData::CheckKeys(framingObject, {"lockLookSpeed", "unlockLookSpeed", "nearLookDistance", "farLookDistance",
+            "armYawSpeed", "minArmLength", "maxArmLength", "armDistanceScale", "armLengthSpeed"}, true, framingContext);
+        JsonData::ReadNonNegative(framingObject, "nearLookDistance", framing.NearLookDistance, framingContext);
+        JsonData::Read(framingObject, "farLookDistance", framing.FarLookDistance, framingContext);
+        if (framing.FarLookDistance <= framing.NearLookDistance)
+        {
+            JsonData::Fail(framingContext + ".farLookDistance", "must be greater than nearLookDistance.");
+        }
+        JsonData::ReadPositive(framingObject, "armYawSpeed", framing.ArmYawSpeed, framingContext);
+        JsonData::ReadPositive(framingObject, "minArmLength", framing.MinArmLength, framingContext);
+        JsonData::Read(framingObject, "maxArmLength", framing.MaxArmLength, framingContext);
+        if (framing.MaxArmLength < framing.MinArmLength)
+        {
+            JsonData::Fail(framingContext + ".maxArmLength", "must be at least minArmLength.");
+        }
+        JsonData::ReadNonNegative(framingObject, "armDistanceScale", framing.ArmDistanceScale, framingContext);
+        JsonData::ReadPositive(framingObject, "armLengthSpeed", framing.ArmLengthSpeed, framingContext);
+        JsonData::ReadPositive(framingObject, "lockLookSpeed", framing.LockLookSpeed, framingContext);
+        JsonData::ReadPositive(framingObject, "unlockLookSpeed", framing.UnlockLookSpeed, framingContext);
+    }
 
+    void ReadLockOn(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string lockContext = context + ".lockOn";
         const Json& lockOn = JsonData::Object(document, "lockOn", context);
         JsonData::CheckKeys(lockOn, {"acquireDistance", "releaseDistance", "switchStickDeadZone", "framing"}, true, lockContext);
@@ -902,30 +951,11 @@ namespace
         {
             JsonData::Fail(lockContext + ".switchStickDeadZone", "must be greater than 0 and less than 1.");
         }
+        ReadLockFraming(lockOn, data.LockFraming, lockContext);
+    }
 
-        const std::string framingContext = lockContext + ".framing";
-        const Json& framingObject = JsonData::Object(lockOn, "framing", lockContext);
-        JsonData::CheckKeys(framingObject, {"lockLookSpeed", "unlockLookSpeed", "nearLookDistance", "farLookDistance",
-            "armYawSpeed", "minArmLength", "maxArmLength", "armDistanceScale", "armLengthSpeed"}, true, framingContext);
-        CameraLockFramingSettings& framing = data.LockFraming;
-        JsonData::ReadNonNegative(framingObject, "nearLookDistance", framing.NearLookDistance, framingContext);
-        JsonData::Read(framingObject, "farLookDistance", framing.FarLookDistance, framingContext);
-        if (framing.FarLookDistance <= framing.NearLookDistance)
-        {
-            JsonData::Fail(framingContext + ".farLookDistance", "must be greater than nearLookDistance.");
-        }
-        JsonData::ReadPositive(framingObject, "armYawSpeed", framing.ArmYawSpeed, framingContext);
-        JsonData::ReadPositive(framingObject, "minArmLength", framing.MinArmLength, framingContext);
-        JsonData::Read(framingObject, "maxArmLength", framing.MaxArmLength, framingContext);
-        if (framing.MaxArmLength < framing.MinArmLength)
-        {
-            JsonData::Fail(framingContext + ".maxArmLength", "must be at least minArmLength.");
-        }
-        JsonData::ReadNonNegative(framingObject, "armDistanceScale", framing.ArmDistanceScale, framingContext);
-        JsonData::ReadPositive(framingObject, "armLengthSpeed", framing.ArmLengthSpeed, framingContext);
-        JsonData::ReadPositive(framingObject, "lockLookSpeed", framing.LockLookSpeed, framingContext);
-        JsonData::ReadPositive(framingObject, "unlockLookSpeed", framing.UnlockLookSpeed, framingContext);
-
+    void ReadDeath(const Json& document, LucianCharacterData& data, const std::string& context)
+    {
         const std::string deathContext = context + ".death";
         const Json& death = JsonData::Object(document, "death", context);
         JsonData::CheckKeys(death, {"fadeStartRatio", "effect", "effectOffset", "emissionSeconds", "emissionInterval"}, true, deathContext);
@@ -945,6 +975,37 @@ namespace
             JsonData::Fail(deathContext + ".effect", deathError);
         }
         if (deathEffect.IsLooping) JsonData::Fail(deathContext + ".effect", "must be a burst effect.");
+    }
+
+    LucianCharacterData DecodeCharacter(const Json& document)
+    {
+        const std::string context = LucianDataLoader::kCharacterPath;
+        // 9 で死亡演出、10 で特殊運鏡（cameraShots）を追加した。
+        JsonData::RequireFormatVersion(document, 10, context);
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
+            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "justEvadeAttack", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
+        LucianCharacterData data;
+        JsonData::Read(document, "maxHealth", data.MaxHealth, context);
+        if (data.MaxHealth <= 0)
+        {
+            JsonData::Fail(context + ".maxHealth", "must be positive.");
+        }
+
+        ReadMovement(document, data, context);
+        ReadFootIK(document, data, context);
+        ReadSkirt(document, data, context);
+        ReadSword(document, data, context);
+        ReadDrone(document, data, context);
+        ReadPodHoldSway(document, data, context);
+        const std::string earContext = context + ".earSpring";
+        data.EarSpring = DecodeBoneSpring(JsonData::Object(document, "earSpring", context), earContext);
+        ReadJustEvade(document, data, context);
+        ReadJustEvadeAttack(document, data, context);
+        ReadAirHeavyShockwave(document, data, context);
+        ReadAfterimage(document, data, context);
+        data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
+        ReadLockOn(document, data, context);
+        ReadDeath(document, data, context);
         data.ActionSettings = ReadActionSettingsSet(document, context);
         // 反撃は、動作の前半（invisibleSeconds）で swordSlashes を使う。それより長い斬撃は途中で切れる。
         const float counterSeconds = data.ActionSettings.JustEvadeAttack.Phases.front().DurationSeconds;
@@ -1161,6 +1222,15 @@ namespace
             if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect)
             {
                 entry["offset"] = {JsonData::Number(event.Offset.x), JsonData::Number(event.Offset.y), JsonData::Number(event.Offset.z)};
+                // 既定値のときは書かず、既存のファイルの形を保つ。
+                if (event.Attach != LucianEffectAttach::Character)
+                {
+                    entry["attach"] = "Sword";
+                }
+                if (event.LingerSeconds > 0.0f)
+                {
+                    entry["lingerSeconds"] = JsonData::Number(event.LingerSeconds);
+                }
             }
             result["events"].push_back(std::move(entry));
         }

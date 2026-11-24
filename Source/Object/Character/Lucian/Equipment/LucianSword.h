@@ -65,6 +65,9 @@ public:
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
     // 軌跡の寿命は延長しない。軌跡は ObjectManager が所有する。
     void SetTrail(const std::shared_ptr<LucianSwordTrail>& trail) { m_Trail = trail; }
+    // 剣に貼る特效の姿勢。localOffset は剣身の根元からの剣の局部座標。向きは局所 Y が刀身方向（根元から切っ先）。
+    void GetEffectPose(const DirectX::SimpleMath::Vector3& localOffset, DirectX::SimpleMath::Vector3& outPosition,
+        DirectX::SimpleMath::Quaternion& outRotation) const;
     int GetGripNodeIndex() const { return m_GripNodeIndex; }
     int GetBackNodeIndex() const { return m_BackNodeIndex; }
 

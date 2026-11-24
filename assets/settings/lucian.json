@@ -10,8 +10,16 @@
         "distance": 2.5,
         "seconds": 0.3,
         "startAlpha": 0.4,
-        "bodyColor": [0.7, 0.3, 1.0],
-        "outlineColor": [0.0, 1.0, 0.0],
+        "bodyColor": [
+            0.7,
+            0.3,
+            1.0
+        ],
+        "outlineColor": [
+            0.0,
+            1.0,
+            0.0
+        ],
         "outlineWidthScale": 10.0
     },
     "swordSlashes": {
@@ -1137,6 +1145,42 @@
                         2.0,
                         0.0
                     ]
+                },
+                {
+                    "name": "Effect:SwordLightning",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.3,
+                    "offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "attach": "Sword",
+                    "lingerSeconds": 0.3
+                },
+                {
+                    "name": "Effect:SwordLightning",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 0.8,
+                    "offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "attach": "Sword",
+                    "lingerSeconds": 0.3
+                },
+                {
+                    "name": "Effect:SwordLightning",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 1.5,
+                    "offset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "attach": "Sword",
+                    "lingerSeconds": 0.3
                 }
             ],
             "chargeLevels": [
@@ -1230,7 +1274,7 @@
                     "atPhaseSeconds": 0.0
                 },
                 {
-                    "name": "Effect:AirHeavyShockwave",
+                    "name": "Effect:RobotExplosion",
                     "phase": "Landing",
                     "atPhaseSeconds": 0.0,
                     "offset": [
@@ -1466,21 +1510,17 @@
         }
     ],
     "cameraShots": {
-        "AirHeavyAttackRise": {
-            "positionOffset": [0.0, 3.2, 0.0],
-            "lookAtOffset": [0.0, 0.0, 0.0],
-            "armLengthOffset": 0.0,
-            "fieldOfViewOffsetDegrees": 0.0,
-            "yawOffsetDegrees": 0.0,
-            "pitchOffsetDegrees": 0.0,
-            "blendInSeconds": 0.15,
-            "holdSeconds": 0.35,
-            "holdUntilActionEnd": false,
-            "blendOutSeconds": 0.3
-        },
         "AirHeavyAttackPull": {
-            "positionOffset": [0.0, 0.0, 0.0],
-            "lookAtOffset": [0.0, 0.0, 0.0],
+            "positionOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "lookAtOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
             "armLengthOffset": 2.0,
             "fieldOfViewOffsetDegrees": 0.0,
             "yawOffsetDegrees": 0.0,
@@ -1490,22 +1530,57 @@
             "holdUntilActionEnd": false,
             "blendOutSeconds": 0.3
         },
-        "JustEvadeDollyZoom": {
-            "positionOffset": [0.0, 0.0, 0.0],
-            "lookAtOffset": [0.0, 0.0, 0.0],
-            "armLengthOffset": -2.0,
-            "fieldOfViewOffsetDegrees": 25.0,
+        "AirHeavyAttackRise": {
+            "positionOffset": [
+                0.0,
+                3.2,
+                0.0
+            ],
+            "lookAtOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "armLengthOffset": 0.0,
+            "fieldOfViewOffsetDegrees": 0.0,
             "yawOffsetDegrees": 0.0,
             "pitchOffsetDegrees": 0.0,
-            "blendInSeconds": 0.06,
-            "holdSeconds": 0.1,
+            "blendInSeconds": 0.15,
+            "holdSeconds": 0.35,
             "holdUntilActionEnd": false,
-            "holdUntilActionEnd": true,
+            "blendOutSeconds": 0.3
+        },
+        "AttackCPunch": {
+            "positionOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "lookAtOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "armLengthOffset": -0.3,
+            "fieldOfViewOffsetDegrees": 3.0,
+            "yawOffsetDegrees": 0.0,
+            "pitchOffsetDegrees": 0.0,
+            "blendInSeconds": 0.08,
+            "holdSeconds": 0.12,
+            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.25
         },
         "HeavyChargePush": {
-            "positionOffset": [0.0, 0.0, 0.0],
-            "lookAtOffset": [0.0, 0.0, 0.0],
+            "positionOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "lookAtOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
             "armLengthOffset": -1.0,
             "fieldOfViewOffsetDegrees": -4.0,
             "yawOffsetDegrees": 0.0,
@@ -1516,8 +1591,16 @@
             "blendOutSeconds": 0.3
         },
         "HeavyReleasePull": {
-            "positionOffset": [0.0, 0.0, 0.0],
-            "lookAtOffset": [0.0, 0.0, 0.0],
+            "positionOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "lookAtOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
             "armLengthOffset": 0.8,
             "fieldOfViewOffsetDegrees": 6.0,
             "yawOffsetDegrees": 0.0,
@@ -1528,8 +1611,16 @@
             "blendOutSeconds": 0.35
         },
         "JustEvadeAttackPull": {
-            "positionOffset": [0.0, 0.8, 0.0],
-            "lookAtOffset": [0.0, 0.0, 0.0],
+            "positionOffset": [
+                0.0,
+                0.8,
+                0.0
+            ],
+            "lookAtOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
             "armLengthOffset": 1.5,
             "fieldOfViewOffsetDegrees": 0.0,
             "yawOffsetDegrees": 0.0,
@@ -1539,16 +1630,24 @@
             "holdUntilActionEnd": false,
             "blendOutSeconds": 0.4
         },
-        "AttackCPunch": {
-            "positionOffset": [0.0, 0.0, 0.0],
-            "lookAtOffset": [0.0, 0.0, 0.0],
-            "armLengthOffset": -0.3,
-            "fieldOfViewOffsetDegrees": 3.0,
+        "JustEvadeDollyZoom": {
+            "positionOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "lookAtOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "armLengthOffset": -2.0,
+            "fieldOfViewOffsetDegrees": 25.0,
             "yawOffsetDegrees": 0.0,
             "pitchOffsetDegrees": 0.0,
-            "blendInSeconds": 0.08,
-            "holdSeconds": 0.12,
-            "holdUntilActionEnd": false,
+            "blendInSeconds": 0.06,
+            "holdSeconds": 0.1,
+            "holdUntilActionEnd": true,
             "blendOutSeconds": 0.25
         }
     },

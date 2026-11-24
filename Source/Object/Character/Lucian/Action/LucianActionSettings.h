@@ -75,6 +75,8 @@ std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind);
 // Sound:／Effect:／Camera: の後ろの名前。それ以外の種類は空。
 std::string_view GetLucianActionEventResourceName(std::string_view name);
 
+enum class LucianEffectAttach { Character, Sword };
+
 struct LucianActionEventDefinition
 {
     bool IsValid(const std::vector<LucianActionPhaseSettings>& phases) const;
@@ -83,8 +85,12 @@ struct LucianActionEventDefinition
     std::string Name;
     std::optional<LucianPhase> Phase;
     LucianEventRepeat Repeat = LucianEventRepeat::Once;
-    // Effect: の発射位置。Lucian の局所座標で前方は -Z。
+    // Effect: の発射位置。Character は Lucian の局所座標（前方は -Z）、Sword は剣身の根元からの剣の局所座標。
     DirectX::SimpleMath::Vector3 Offset{};
+    // Effect: の貼り付け先。Sword は発射位置と向き（局所 Y が刀身方向）が剣の動きに追従する。
+    LucianEffectAttach Attach = LucianEffectAttach::Character;
+    // Effect: を所有する Phase が終わった後も、発射を続ける秒数（Action が変わったときは続けない）。
+    float LingerSeconds = 0.0f;
 };
 
 // Camera: イベントが始める運鏡。ゲーム時間で進み、混合はどちらも smoothstep。

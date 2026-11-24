@@ -439,12 +439,6 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     }
 
     // ===== 4. Actionの後の見た目（移動と姿勢が確定してから行う） =====
-    // イベントが要求した粒子エフェクトを始め、終わったAction・Phaseの循環エフェクトを止める。
-    // プレビュー開始でActionを取り消した場合も、循環エフェクトをここで止める。
-    if (!m_IsActionPresentationActive)
-    {
-        UpdateEventEffects();
-    }
     // 体の当たり判定を移動後の位置へ合わせる。
     if (Collider* body = FindCollider(m_BodyColliderId))
     {
@@ -461,6 +455,12 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 5. 装備と当たり判定（剣を先に動かしてから、その位置で判定を作る） =====
     // 剣を手か背中へ付け、子機を追従させる（PodHold 中は左手へ）。
     UpdateWeapons(gameDeltaTime);
+    // イベントの粒子エフェクト。剣に貼るものが最新の剣の姿勢に合うよう、剣の更新の後に行う。
+    // プレビュー開始でActionを取り消した場合も、循環エフェクトをここで止める。
+    if (!m_IsActionPresentationActive)
+    {
+        UpdateEventEffects(gameDeltaTime);
+    }
     // 残像は主役の確定した姿勢を借りる。再生中でなければ何もしない。
     if (m_Afterimages)
     {
@@ -888,18 +888,28 @@ void LucianCharacter::UpdateSelfDestructInput(bool isHeld, bool isReleased, floa
 
 // ===== 装備・当たり判定の同期 =====
 // イベントが要求した粒子エフェクトを始め、所有するAction・Phaseが終わった循環エフェクトを止める。
-void LucianCharacter::UpdateEventEffects()
+void LucianCharacter::UpdateEventEffects(float deltaTime)
 {
     using namespace DirectX::SimpleMath;
     const std::uint64_t phaseSerial = m_ActionController.GetPhaseSerial();
     const std::uint64_t actionSerial = m_ActionController.GetActionEventSerial();
     // 所有するAction・Phaseが終わったエフェクトを止めて一覧から外す。
+    // Phase だけが終わったものは lingerSeconds の間は発射を続ける。Action が変わったとき（中断を含む）は続けない。
     for (std::vector<ActiveEventEffect>::iterator it = m_ActiveEventEffects.begin(); it != m_ActiveEventEffects.end();)
     {
         if (it->Emitter && !IsEventEffectExpired(it->ActionSerial, it->PhaseSerial, actionSerial, phaseSerial))
         {
             ++it;
             continue;
+        }
+        if (it->Emitter && it->ActionSerial == actionSerial && it->LingerSeconds > 0.0f)
+        {
+            it->ExpiredSeconds += deltaTime;
+            if (it->ExpiredSeconds < it->LingerSeconds)
+            {
+                ++it;
+                continue;
+            }
         }
         if (it->Emitter)
         {
@@ -910,7 +920,18 @@ void LucianCharacter::UpdateEventEffects()
     const Matrix world = GetTransform().GetWorldMatrix();
     // 発射の向きは主役の向き。出現範囲と初速度が主役の前後左右に沿う。
     const Vector3& rotationAngles = GetTransform().GetRotation();
-    const Quaternion rotation = Quaternion::CreateFromYawPitchRoll(rotationAngles.y, rotationAngles.x, rotationAngles.z);
+    const Quaternion characterRotation = Quaternion::CreateFromYawPitchRoll(rotationAngles.y, rotationAngles.x, rotationAngles.z);
+    // 貼り付け先ごとの発射位置と向き。剣に貼るものは、剣の最新の姿勢に追従する。
+    const auto resolvePose = [&](LucianEffectAttach attach, const Vector3& offset, Vector3& outPosition, Quaternion& outRotation)
+    {
+        if (attach == LucianEffectAttach::Sword)
+        {
+            m_Sword.GetEffectPose(offset, outPosition, outRotation);
+            return;
+        }
+        outPosition = Vector3::Transform(offset, world);
+        outRotation = characterRotation;
+    };
     for (const LucianActionController::EffectStart& start : m_ActionController.GetStartedEffects())
     {
         const EventEffectEmitters::iterator found = m_EventEffectEmitters.find(start.EffectName);
@@ -935,24 +956,30 @@ void LucianCharacter::UpdateEventEffects()
             continue;
         }
         ParticleEmitter& emitter = *idleEmitter;
+        Vector3 position;
+        Quaternion rotation;
+        resolvePose(start.Attach, start.Offset, position, rotation);
         emitter.SetRotation(rotation);
-        emitter.Play(Vector3::Transform(start.Offset, world));
+        emitter.Play(position);
         // 一回きりのエフェクトも所有者が終わるまで位置を更新し、followSeconds の層の粒子を主役へ追従させる。
-        // 同じフレームで要求元のPhaseが終わっていれば、開始時の発射だけにする。
-        if (IsEventEffectExpired(start.ActionSerial, start.PhaseSerial, actionSerial, phaseSerial))
+        // 同じフレームで要求元のPhaseが終わっていれば、開始時の発射だけにする（lingerSeconds があれば続ける）。
+        if (IsEventEffectExpired(start.ActionSerial, start.PhaseSerial, actionSerial, phaseSerial) && start.LingerSeconds <= 0.0f)
         {
             emitter.Stop();
         }
         else
         {
-            m_ActiveEventEffects.push_back({&emitter, start.Offset, start.ActionSerial, start.PhaseSerial});
+            m_ActiveEventEffects.push_back({&emitter, start.Offset, start.ActionSerial, start.PhaseSerial, start.Attach, start.LingerSeconds, 0.0f});
         }
     }
     for (const ActiveEventEffect& active : m_ActiveEventEffects)
     {
         if (active.Emitter)
         {
-            active.Emitter->SetPosition(Vector3::Transform(active.Offset, world));
+            Vector3 position;
+            Quaternion rotation;
+            resolvePose(active.Attach, active.Offset, position, rotation);
+            active.Emitter->SetPosition(position);
             active.Emitter->SetRotation(rotation);
         }
     }

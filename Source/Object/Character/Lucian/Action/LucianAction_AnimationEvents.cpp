@@ -108,7 +108,7 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     {
         const std::string effectName(GetLucianActionEventResourceName(name));
         const std::uint64_t phaseSerial = event.Phase.has_value() ? m_PhaseSerial : 0;
-        m_StartedEffects.push_back({effectName, event.Offset, m_ActionEventSerial, phaseSerial});
+        m_StartedEffects.push_back({effectName, event.Offset, m_ActionEventSerial, phaseSerial, event.Attach, event.LingerSeconds});
     }
     else if (kind == LucianActionEventKind::Camera)
     {

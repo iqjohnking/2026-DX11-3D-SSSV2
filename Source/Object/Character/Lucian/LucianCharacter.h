@@ -213,7 +213,7 @@ private:
     bool IsBlockedByStage(const DirectX::SimpleMath::Vector3& targetCenter) const;
     // 剣が当たった位置に、斬撃の向きへそろえた命中効果を出す。
     void EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider);
-    void UpdateEventEffects();
+    void UpdateEventEffects(float deltaTime);
     void StopEventEffects();
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
     void UpdateDeathPresentation(float deltaTime);
@@ -342,6 +342,10 @@ private:
         DirectX::SimpleMath::Vector3 Offset{};
         std::uint64_t ActionSerial = 0;
         std::uint64_t PhaseSerial = 0;
+        LucianEffectAttach Attach = LucianEffectAttach::Character;
+        float LingerSeconds = 0.0f;
+        // 所有する Phase が終わってからの経過（ゲーム時間）。LingerSeconds に達したら止める。
+        float ExpiredSeconds = 0.0f;
     };
     std::vector<ActiveEventEffect> m_ActiveEventEffects;
 };

@@ -565,10 +565,11 @@ void ParticleManager::Draw()
                 alignedFrame = BuildVelocityFrame(worldPosition, worldVelocity, cameraPosition);
                 width += worldVelocity.Length() * settings.VelocityStretch;
             }
-            else if (settings.Facing == ParticleFacing::Axis)
+            else if (settings.Facing == ParticleFacing::Axis || settings.Facing == ParticleFacing::AxisY)
             {
-                // 長手は発射時の向きの局部 +X。速度が 0 でも向きが残る。
-                const Vector3 worldAxis = Vector3::TransformNormal(Vector3::Transform(Vector3::UnitX, particle.Orientation), attachment);
+                // 長手は発射時の向きの局部 +X（AxisY は +Y）。速度が 0 でも向きが残る。
+                const Vector3 localAxis = settings.Facing == ParticleFacing::AxisY ? Vector3::UnitY : Vector3::UnitX;
+                const Vector3 worldAxis = Vector3::TransformNormal(Vector3::Transform(localAxis, particle.Orientation), attachment);
                 alignedFrame = BuildVelocityFrame(worldPosition, worldAxis, cameraPosition);
             }
             if (alignedFrame)

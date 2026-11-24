@@ -53,6 +53,8 @@ public:
         DirectX::SimpleMath::Vector3 Offset{};
         std::uint64_t ActionSerial = 0;
         std::uint64_t PhaseSerial = 0;
+        LucianEffectAttach Attach = LucianEffectAttach::Character;
+        float LingerSeconds = 0.0f;
     };
     // ===== Actionの流れと外部への通知 =====
     void BeginFrame() { m_TriggeredEvents.clear(); m_StartedEffects.clear(); }

@@ -195,7 +195,7 @@ namespace
         ParticleEmitterSettings& settings = layer.Settings;
         JsonData::ReadEnum(object, "facing", settings.Facing,
             {{"billboard", ParticleFacing::Billboard}, {"cross", ParticleFacing::Cross},
-            {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}, {"axis", ParticleFacing::Axis}}, context);
+            {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}, {"axis", ParticleFacing::Axis}, {"axisY", ParticleFacing::AxisY}}, context);
         JsonData::Read(object, "mesh", layer.MeshPath, context);
         JsonData::ReadNonNegative(object, "drag", settings.Drag, context);
         const std::initializer_list<std::pair<const char*, ParticleCurve>> curves =
@@ -355,7 +355,7 @@ namespace
         using JsonData::Numbers;
         using JsonData::WriteDiff;
         const ParticleEmitterSettings& s = layer.Settings;
-        constexpr const char* kFacings[] = {"billboard", "cross", "velocity", "mesh", "axis"};
+        constexpr const char* kFacings[] = {"billboard", "cross", "velocity", "mesh", "axis", "axisY"};
         constexpr const char* kCurves[] = {"linear", "easeIn", "easeOut", "smoothStep"};
         constexpr const char* kVelocityModes[] = {"AxisRange", "Sphere", "Hemisphere"};
         WriteDiff(entry, defaults, "textures", layer.TexturePaths);

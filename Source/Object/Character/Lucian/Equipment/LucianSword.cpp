@@ -137,6 +137,28 @@ void LucianSword::Update(
     OnPoseUpdated(isInCombatMode, deltaTime);
 }
 
+void LucianSword::GetEffectPose(const Vector3& localOffset, Vector3& outPosition, Quaternion& outRotation) const
+{
+    outPosition = Vector3::Transform(m_BladeLocalStart + localOffset, m_World);
+    Vector3 blade = m_BladeWorldEnd - m_BladeWorldStart;
+    if (blade.LengthSquared() <= 1.0e-8f)
+    {
+        outRotation = Quaternion::Identity;
+        return;
+    }
+    blade.Normalize();
+    // 局所 Y を刀身方向へ回す最短の回転。真逆のときは任意の水平軸で半回転する。
+    const float cosine = std::clamp(Vector3::Up.Dot(blade), -1.0f, 1.0f);
+    Vector3 axis = Vector3::Up.Cross(blade);
+    if (axis.LengthSquared() <= 1.0e-8f)
+    {
+        outRotation = cosine > 0.0f ? Quaternion::Identity : Quaternion::CreateFromAxisAngle(Vector3::UnitX, DirectX::XM_PI);
+        return;
+    }
+    axis.Normalize();
+    outRotation = Quaternion::CreateFromAxisAngle(axis, std::acos(cosine));
+}
+
 void LucianSword::OnPoseUpdated(bool isInCombatMode, float deltaTime)
 {
     // 剣身の両端はこの姿勢で一度だけ求め、判定・軌跡・斬撃の向きが同じ値を使う。

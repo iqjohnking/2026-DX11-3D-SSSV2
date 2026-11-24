@@ -21,7 +21,7 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr std::array<const char*, 5> kFacings = {"billboard", "cross", "velocity", "mesh", "axis"};
+    constexpr std::array<const char*, 6> kFacings = {"billboard", "cross", "velocity", "mesh", "axis", "axisY"};
     constexpr std::array<const char*, 4> kCurves = {"linear", "easeIn", "easeOut", "smoothStep"};
     constexpr std::array<const char*, 3> kVelocityModes = {"AxisRange", "Sphere", "Hemisphere"};
     constexpr ImVec4 kErrorColor{1.0f, 0.45f, 0.35f, 1.0f};
@@ -246,7 +246,7 @@ namespace
         if (EnumCombo("Facing", s.Facing, kFacings,
             "billboard: always faces the camera. cross: two crossed boards, visible from any side. "
             "velocity: a board stretched along its motion. mesh: draws the model below. "
-            "axis: a board whose long side follows the emitter rotation (local +X), independent of speed."))
+            "axis: a board whose long side follows the emitter rotation (local +X), independent of speed. axisY: the same, along local +Y."))
         {
             // 低モデルは mesh の層だけが持つ。
             if (s.Facing != ParticleFacing::Mesh)
