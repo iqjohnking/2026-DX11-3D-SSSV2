@@ -6,23 +6,13 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <vector>
 
 class InputManager;
 
+// 右側の 4 ボタンは名前ではなく位置で表す。GameInput の A・B・X・Y はそれぞれ下・右・左・上。
 enum class GamepadControl
 {
-    A, B, X, Y, L, R, ZL, ZR, Plus, LeftStick, RightStick, DpadVertical, DpadHorizontal, DpadAllDirections, Count
-};
-
-// 表示用の入力元。表示文字は UI 側の設定ファイルで決め、ここでは割り当てだけを返す。
-enum class InputSource { Keys, Space, Shift, MouseLeft, MouseRight, LeftStick, IsRightTriggerPressed };
-
-struct InputBindingSource
-{
-    InputSource Source = InputSource::Keys;
-    // Source が Keys のときの文字キー。移動は前・左・後・右の順に並べる。
-    std::wstring Keys;
+    FaceDown, FaceRight, FaceLeft, FaceUp, L, R, ZL, ZR, Plus, LeftStick, RightStick, DpadVertical, DpadHorizontal, DpadAllDirections, Count
 };
 
 // キー名ではなく、ゲーム内の操作を表す。
@@ -120,8 +110,6 @@ public:
     bool IsReleased(InputAction action) const;
     // 3D ロック中の対象切替用。入力があったフレームだけ画面上の単位方向を返す。
     std::optional<DirectX::SimpleMath::Vector2> GetLockTargetSwitchDirection(float stickDeadZone) const;
-    // 実際の割り当てから入力元を返す。未接続・ツール占有中の入力は含めない。outSources は毎回作り直す。
-    void GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const;
     // 接続状態にかかわらず、操作提示に使うパッドの割り当てを返す。
     static std::optional<GamepadControl> GetGamepadHintControl(InputAction action);
     // CameraMove は右・上・前、CameraLook は右・上の方向量。
@@ -157,8 +145,6 @@ private:
     // 装置の切断などで前回値が信頼できないフレーム。前フレームの Down を使わない。
     bool m_IsTransitionResetPending = false;
     InputMode m_InputMode = InputMode::Player;
-    bool m_IsKeyboardAvailable = false;
-    bool m_IsMouseAvailable = false;
     bool m_IsGamepadAvailable = false;
     DirectX::SimpleMath::Vector2 m_RightStick{};
     DirectX::SimpleMath::Vector2 m_PreviousRightStick{};

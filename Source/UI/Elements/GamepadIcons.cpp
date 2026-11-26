@@ -17,7 +17,7 @@ namespace
 {
     constexpr const char* kIconKeys[] =
     {
-        "a", "b", "x", "y", "l", "r", "zl", "zr", "plus", "leftStick", "rightStick",
+        "faceDown", "faceRight", "faceLeft", "faceUp", "l", "r", "zl", "zr", "plus", "leftStick", "rightStick",
         "dpadVertical", "dpadHorizontal", "dpadAllDirections"
     };
     static_assert(std::size(kIconKeys) == static_cast<std::size_t>(GamepadControl::Count));
@@ -39,16 +39,10 @@ namespace
         try
         {
             const nlohmann::json document = JsonData::LoadAsset(path);
-            JsonData::CheckKeys(document, {"formatVersion", "textureDirectory", "textures", "iconTextGapRatio", "promptGapRatio",
+            JsonData::CheckKeys(document, {"formatVersion", "textures", "iconTextGapRatio", "promptGapRatio",
                 "screenPromptTopRatio", "screenPromptFontSize", "screenReferenceHeight"}, true, path);
             JsonData::RequireFormatVersion(document, 1, path);
             GamepadIconDefinition definition;
-            std::string directory;
-            JsonData::Read(document, "textureDirectory", directory, path);
-            if (directory.empty())
-            {
-                JsonData::Fail(path + ".textureDirectory", "must not be empty.");
-            }
             JsonData::ReadNonNegative(document, "iconTextGapRatio", definition.IconTextGapRatio, path);
             JsonData::ReadNonNegative(document, "promptGapRatio", definition.PromptGapRatio, path);
             JsonData::ReadNonNegative(document, "screenPromptTopRatio", definition.ScreenPromptTopRatio, path);
@@ -65,13 +59,11 @@ namespace
             for (std::size_t index = 0; index < definition.TexturePaths.size(); ++index)
             {
                 const char* key = kIconKeys[index];
-                std::string filename;
-                JsonData::Read(textures, key, filename, texturesPath);
-                if (filename.empty())
+                JsonData::Read(textures, key, definition.TexturePaths[index], texturesPath);
+                if (definition.TexturePaths[index].empty())
                 {
                     JsonData::Fail(texturesPath + "." + key, "must not be empty.");
                 }
-                definition.TexturePaths[index] = directory + "/" + filename;
             }
 
             outDefinition = std::move(definition);

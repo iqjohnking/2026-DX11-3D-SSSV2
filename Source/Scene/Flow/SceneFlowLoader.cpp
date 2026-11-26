@@ -10,21 +10,11 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "titleTexture", "resultTexture", "titleArtworkHeightRatio", "resultArtworkHeightRatio", "backgroundMusic", "loading"}, true, path);
+        JsonData::CheckKeys(document, {"formatVersion", "titleTexture", "resultTexture", "backgroundMusic", "loading"}, true, path);
         JsonData::RequireFormatVersion(document, 1, path);
         SceneFlowData data;
         JsonData::Read(document, "titleTexture", data.TitleTexture, path);
         JsonData::Read(document, "resultTexture", data.ResultTexture, path);
-        JsonData::ReadPositive(document, "titleArtworkHeightRatio", data.TitleArtworkHeightRatio, path);
-        JsonData::ReadPositive(document, "resultArtworkHeightRatio", data.ResultArtworkHeightRatio, path);
-        if (data.TitleArtworkHeightRatio > 1.0f)
-        {
-            JsonData::Fail(path + ".titleArtworkHeightRatio", "must not exceed 1.");
-        }
-        if (data.ResultArtworkHeightRatio > 1.0f)
-        {
-            JsonData::Fail(path + ".resultArtworkHeightRatio", "must not exceed 1.");
-        }
         JsonData::Read(document, "backgroundMusic", data.BackgroundMusic, path);
         for (const char* key : {"titleTexture", "resultTexture", "backgroundMusic"})
         {

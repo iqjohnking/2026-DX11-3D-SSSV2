@@ -10,14 +10,14 @@
 bool ResultScene::Initialize(Game& game, std::string& error)
 {
     const SceneFlowData& flow = game.GetSceneFlowData();
-    return SceneBase::Initialize(game, error) && InitializeBackground(flow.ResultTexture, flow.ResultArtworkHeightRatio, true, error);
+    return SceneBase::Initialize(game, error) && InitializeBackground(flow.ResultTexture, true, error);
 }
 
 void ResultScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
 {
     (void)camera;
     (void)input;
-    game.GetGamepadIcons().DrawScreenPrompt(renderer, {game.GetUiTexts().GetText(UiTextId::PauseReturnToTitle), GamepadControl::Plus});
+    game.GetGamepadIcons().DrawScreenPrompt(renderer, {game.GetUiTexts().GetText(UiTextId::PromptReturnToTitle), GamepadControl::Plus});
 }
 
 void ResultScene::Update(Game& game, float deltaTime)

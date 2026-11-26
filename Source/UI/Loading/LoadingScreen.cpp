@@ -72,7 +72,7 @@ void LoadingScreen::Update(float deltaTime)
     }
 }
 
-void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const std::string& loadError)
+void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const std::wstring& returnPrompt, const std::string& loadError)
 {
     const float width = static_cast<float>(renderer.GetWidth());
     const float height = static_cast<float>(renderer.GetHeight());
@@ -88,13 +88,15 @@ void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const std::str
             TextStyle style;
             style.Size = m_Data.ErrorFontSize;
             style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
-            std::wstring errorText;
-            if (SUCCEEDED(TextRenderer::ConvertUtf8(m_Data.ErrorText, errorText)))
+            const float top = height * m_Data.ErrorTopRatio;
+            if (SUCCEEDED(text->SetFont(style)))
             {
-                const GamepadPrompt prompt{errorText, GamepadControl::Plus};
-                icons.DrawPrompts(*text, style, std::span<const GamepadPrompt>(&prompt, 1),
-                    {0.0f, height * m_Data.ErrorTopRatio}, {width, style.Size}, true);
+                text->DrawStringUtf8(m_Data.ErrorText, {0.0f, top}, true);
             }
+            // 操作案内はエラー文の 1.5 行下に出す。
+            const GamepadPrompt prompt{returnPrompt, GamepadControl::Plus};
+            icons.DrawPrompts(*text, style, std::span<const GamepadPrompt>(&prompt, 1),
+                {0.0f, top + style.Size * 1.5f}, {width, style.Size}, true);
         }
     }
 }

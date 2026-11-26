@@ -78,7 +78,7 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
         error = m_Settings.StagePath + ".camera: invalid perspective.";
         return false;
     }
-    if (!InitializeBackground(m_Settings.OverlayTexture, m_Settings.OverlayArtworkHeightRatio, false, error)) return false;
+    if (!InitializeBackground(m_Settings.OverlayTexture, false, error)) return false;
     if (!m_OpeningOverlay.Initialize(error)) return false;
     m_OpeningElapsedSeconds = 0.0f;
     if (!game.PlayBackgroundMusic(m_Settings.BackgroundMusic, error))

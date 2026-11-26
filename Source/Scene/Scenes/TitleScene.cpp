@@ -11,7 +11,7 @@
 bool TitleScene::Initialize(Game& game, std::string& error)
 {
     const SceneFlowData& flow = game.GetSceneFlowData();
-    if (!SceneBase::Initialize(game, error) || !InitializeBackground(flow.TitleTexture, flow.TitleArtworkHeightRatio, true, error)) return false;
+    if (!SceneBase::Initialize(game, error) || !InitializeBackground(flow.TitleTexture, true, error)) return false;
 
     const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;
     if (!game.PlayBackgroundMusic(backgroundMusic, error))

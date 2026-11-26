@@ -2,8 +2,6 @@
     "formatVersion": 1,
     "titleTexture": "assets/texture/title_screen.png",
     "resultTexture": "assets/texture/result_screen_full.png",
-    "titleArtworkHeightRatio": 0.65,
-    "resultArtworkHeightRatio": 0.65,
     "backgroundMusic": "Bgm",
     "loading": {
         "texture": "assets/texture/loading/loading_atlas.dds",
@@ -17,6 +15,6 @@
         "displaySize": 350.0,
         "errorFontSize": 32.0,
         "errorTopRatio": 0.8,
-        "errorText": "読み込みに失敗しました。タイトル画面に戻る"
+        "errorText": "読み込みに失敗しました。"
     }
 }

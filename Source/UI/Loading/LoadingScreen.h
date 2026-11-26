@@ -16,7 +16,8 @@ public:
     bool Initialize(const SceneFlowData& data, std::string& error);
     void Restart();
     void Update(float deltaTime);
-    void Draw(Renderer& renderer, GamepadIcons& icons, const std::string& loadError);
+    // returnPrompt は読み込み失敗時に、エラー文の下へ出すタイトルへ戻る操作案内。
+    void Draw(Renderer& renderer, GamepadIcons& icons, const std::wstring& returnPrompt, const std::string& loadError);
 
 private:
     std::unique_ptr<SpriteUI> m_Sprite;

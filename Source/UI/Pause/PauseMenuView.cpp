@@ -134,8 +134,8 @@ void PauseMenuView::DrawPrompts(const DrawContext& c, GamepadIcons& icons)
             {texts.GetText(UiTextId::PromptMove), Control::LeftStick},
             {texts.GetText(UiTextId::PromptHeight), Control::ZL, Control::ZR},
             {texts.GetText(UiTextId::PromptLook), Control::RightStick},
-            {texts.GetText(UiTextId::PromptToggleHud), Control::Y},
-            {texts.GetText(UiTextId::PromptBack), Control::B, Control::Plus},
+            {texts.GetText(UiTextId::PromptToggleHud), Control::FaceUp},
+            {texts.GetText(UiTextId::PromptBack), Control::FaceRight, Control::Plus},
         };
         icons.DrawPrompts(c.TextTarget, style, prompts, position, size);
         return;
@@ -147,9 +147,9 @@ void PauseMenuView::DrawPrompts(const DrawContext& c, GamepadIcons& icons)
             {texts.GetText(UiTextId::PromptSelect), Control::DpadVertical},
             {texts.GetText(UiTextId::PromptAdjust), Control::DpadHorizontal},
             {texts.GetText(UiTextId::PromptChangeTab), Control::L, Control::R},
-            {texts.GetText(UiTextId::PromptResetItem), Control::Y},
-            {texts.GetText(UiTextId::PromptResetTab), Control::X},
-            {texts.GetText(UiTextId::PromptBack), Control::B},
+            {texts.GetText(UiTextId::PromptResetItem), Control::FaceUp},
+            {texts.GetText(UiTextId::PromptResetTab), Control::FaceLeft},
+            {texts.GetText(UiTextId::PromptBack), Control::FaceRight},
         };
         icons.DrawPrompts(c.TextTarget, style, prompts, position, size);
         return;
@@ -164,8 +164,8 @@ void PauseMenuView::DrawPrompts(const DrawContext& c, GamepadIcons& icons)
     const GamepadPrompt prompts[] =
     {
         {texts.GetText(UiTextId::PromptSelect), select},
-        {texts.GetText(UiTextId::PromptConfirm), Control::A},
-        {texts.GetText(UiTextId::PromptBack), Control::B, secondBack},
+        {texts.GetText(UiTextId::PromptConfirm), Control::FaceDown},
+        {texts.GetText(UiTextId::PromptBack), Control::FaceRight, secondBack},
     };
     icons.DrawPrompts(c.TextTarget, style, prompts, position, size);
 }

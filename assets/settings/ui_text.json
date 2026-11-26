@@ -27,6 +27,7 @@
         "prompt.resetItem": { "en": "Reset Item", "ja": "項目リセット", "zh-TW": "重設項目" },
         "prompt.resetTab": { "en": "Reset Tab", "ja": "ページリセット", "zh-TW": "重設分頁" },
         "prompt.confirm": { "en": "Confirm", "ja": "決定", "zh-TW": "確認" },
+        "prompt.returnToTitle": { "en": "Return to Title", "ja": "タイトル画面に戻る", "zh-TW": "返回標題畫面" },
         "pause.confirm.resetPage": { "en": "Reset this tab to defaults?", "ja": "このページの設定を初期値に戻しますか？", "zh-TW": "要將此分頁恢復預設值嗎？" },
         "pause.confirm.returnToTitle": { "en": "Return to the title screen?", "ja": "タイトル画面に戻りますか？", "zh-TW": "要返回標題畫面嗎？" },
         "pause.confirm.resetItem": { "en": "Reset this item to its default?", "ja": "この項目を初期値に戻しますか？", "zh-TW": "要將此項目恢復預設值嗎？" },

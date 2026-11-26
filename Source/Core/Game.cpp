@@ -505,7 +505,7 @@ HRESULT Game::Draw()
     const bool isLoading = m_SceneManager->IsLoading();
     if (isLoading && m_LoadingScreen && m_Renderer->BeginLoadingScreen())
     {
-        m_LoadingScreen->Draw(*m_Renderer, m_GamepadIcons, m_SceneManager->GetLoadError());
+        m_LoadingScreen->Draw(*m_Renderer, m_GamepadIcons, m_UiTexts.GetText(UiTextId::PromptReturnToTitle), m_SceneManager->GetLoadError());
     }
     SceneBase* scene = m_SceneManager->GetCurrentScene();
     const Camera camera = m_CameraManager->GetRenderCamera();

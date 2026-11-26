@@ -46,7 +46,7 @@ public:
 
 protected:
     SceneBase() = default;
-    bool InitializeBackground(const std::string& texturePath, float artworkHeightRatio, bool isOpaque, std::string& error);
+    bool InitializeBackground(const std::string& texturePath, bool isOpaque, std::string& error);
 
 private:
     bool SetBackgroundLayout(SpriteUI& sprite, float width, float height) const;
@@ -57,7 +57,6 @@ private:
     std::weak_ptr<SpriteUI> m_Background;
     std::weak_ptr<SpriteUI> m_BackgroundFill;
     float m_BackgroundAspectRatio = 1.0f;
-    float m_BackgroundArtworkHeightRatio = 1.0f;
 };
 
 inline SceneBase::~SceneBase() = default;

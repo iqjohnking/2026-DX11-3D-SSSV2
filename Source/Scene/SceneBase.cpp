@@ -26,7 +26,7 @@ bool SceneBase::PreloadResources(const std::atomic_bool& cancelled, std::string&
 }
 
 // タイトルと結果で同じ配置・サイズ更新を使う。
-bool SceneBase::InitializeBackground(const std::string& texturePath, float artworkHeightRatio, bool isOpaque, std::string& error)
+bool SceneBase::InitializeBackground(const std::string& texturePath, bool isOpaque, std::string& error)
 {
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
@@ -40,11 +40,7 @@ bool SceneBase::InitializeBackground(const std::string& texturePath, float artwo
     const std::shared_ptr<SpriteUI> sprite = std::make_shared<SpriteUI>();
     if (!sprite->Initialize(texture, error)) return false;
 
-    if (!sprite->SetPivot({0.0f, 0.0f}) || !sprite->SetUV({0.0f, 0.0f}, {1.0f, artworkHeightRatio}))
-    {
-        error = "Scene background artwork area is invalid.";
-        return false;
-    }
+    if (!sprite->SetPivot({0.0f, 0.0f})) return false;
 
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer)
@@ -55,7 +51,6 @@ bool SceneBase::InitializeBackground(const std::string& texturePath, float artwo
     const float width = static_cast<float>(renderer->GetWidth());
     const float height = static_cast<float>(renderer->GetHeight());
     m_BackgroundAspectRatio = static_cast<float>(texture->GetWidth()) / static_cast<float>(texture->GetHeight());
-    m_BackgroundArtworkHeightRatio = artworkHeightRatio;
     if (!SetBackgroundLayout(*sprite, width, height))
     {
         error = "Scene background size is invalid.";
@@ -67,7 +62,7 @@ bool SceneBase::InitializeBackground(const std::string& texturePath, float artwo
         error = "ObjectManager is unavailable.";
         return false;
     }
-    // 単色背景の場面は、画像の周囲と切り取った部分を黒で埋める。
+    // 単色背景の場面は、縦横比を保った画像の周囲を黒で埋める。
     if (isOpaque)
     {
         const std::shared_ptr<SpriteUI> fill = std::make_shared<SpriteUI>();
@@ -87,10 +82,10 @@ bool SceneBase::InitializeBackground(const std::string& texturePath, float artwo
 
 bool SceneBase::SetBackgroundLayout(SpriteUI& sprite, float width, float height) const
 {
-    // 画像全体の縦横比で中央に配置し、切り取った上側を元の位置に描く。
+    // 画像の縦横比を保って画面中央に配置する。
     const float fittedWidth = std::min(width, height * m_BackgroundAspectRatio);
     const float fittedHeight = fittedWidth / m_BackgroundAspectRatio;
-    if (!sprite.SetSize({fittedWidth, fittedHeight * m_BackgroundArtworkHeightRatio})) return false;
+    if (!sprite.SetSize({fittedWidth, fittedHeight})) return false;
     sprite.GetTransform().SetPosition({(width - fittedWidth) * 0.5f, (height - fittedHeight) * 0.5f, 0.0f});
     return true;
 }

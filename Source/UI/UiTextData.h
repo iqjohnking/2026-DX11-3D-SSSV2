@@ -31,6 +31,7 @@ enum class UiTextId
     PromptResetItem,
     PromptResetTab,
     PromptConfirm,
+    PromptReturnToTitle,
     PauseResetPage,
     PauseConfirmTitle,
     PauseResetItem,

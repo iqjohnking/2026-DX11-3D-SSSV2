@@ -59,7 +59,7 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
             std::wstring confirmText;
             if (SUCCEEDED(TextRenderer::ConvertUtf8(m_VictorySettings.ConfirmText, confirmText)))
             {
-                const GamepadPrompt prompt{confirmText, GamepadControl::A};
+                const GamepadPrompt prompt{confirmText, GamepadControl::FaceDown};
                 icons.DrawPrompts(*text, style, std::span<const GamepadPrompt>(&prompt, 1),
                     {0.0f, renderer.GetHeight() * m_VictorySettings.ConfirmTopRatio},
                     {static_cast<float>(renderer.GetWidth()), style.Size}, true);

@@ -169,8 +169,6 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
     m_PreviousStates = m_States;
     m_States = {};
     m_IsTransitionResetPending = input.IsTransitionResetThisFrame();
-    m_IsKeyboardAvailable = input.IsActive() && !isKeyboardCaptured;
-    m_IsMouseAvailable = input.IsActive() && !isMouseCaptured;
     m_IsGamepadAvailable = false;
     m_RightStick = Vector2::Zero;
     m_PreviousRightStick = Vector2::Zero;
@@ -448,106 +446,19 @@ std::optional<GamepadControl> InputActions::GetGamepadHintControl(InputAction ac
         {
             continue;
         }
-        if (binding.Button == InputAPI::GameInputGamepadA) return GamepadControl::A;
-        if (binding.Button == InputAPI::GameInputGamepadX) return GamepadControl::X;
-        if (binding.Button == InputAPI::GameInputGamepadY) return GamepadControl::Y;
+        if (binding.Button == InputAPI::GameInputGamepadA) return GamepadControl::FaceDown;
+        if (binding.Button == InputAPI::GameInputGamepadX) return GamepadControl::FaceLeft;
+        if (binding.Button == InputAPI::GameInputGamepadY) return GamepadControl::FaceUp;
         break;
     }
     return std::nullopt;
-}
-
-void InputActions::GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const
-{
-    outSources.clear();
-    if (!IsActionAvailable(action)) return;
-
-    if (action == InputAction::Move)
-    {
-        if (m_IsKeyboardAvailable)
-        {
-            outSources.push_back({InputSource::Keys, {static_cast<wchar_t>(kMoveForward), static_cast<wchar_t>(kMoveLeft),
-                static_cast<wchar_t>(kMoveBackward), static_cast<wchar_t>(kMoveRight)}});
-        }
-        if (m_IsGamepadAvailable)
-        {
-            outSources.push_back({InputSource::LeftStick, {}});
-        }
-        return;
-    }
-    for (const GameplayBinding& binding : kGameplayBindings)
-    {
-        if (binding.Action != action)
-        {
-            continue;
-        }
-        if (m_IsKeyboardAvailable)
-        {
-            if (binding.Key == VK_SPACE)
-            {
-                outSources.push_back({InputSource::Space, {}});
-            }
-            else if (binding.Key == VK_SHIFT)
-            {
-                outSources.push_back({InputSource::Shift, {}});
-            }
-            else
-            {
-                outSources.push_back({InputSource::Keys, std::wstring(1, static_cast<wchar_t>(binding.Key))});
-            }
-        }
-        if (m_IsMouseAvailable)
-        {
-            if (binding.Mouse == InputAPI::GameInputMouseLeftButton)
-            {
-                outSources.push_back({InputSource::MouseLeft, {}});
-            }
-            else if (binding.Mouse == InputAPI::GameInputMouseRightButton)
-            {
-                outSources.push_back({InputSource::MouseRight, {}});
-            }
-        }
-        if (m_IsGamepadAvailable && binding.IsRightTriggerPressed)
-        {
-            outSources.push_back({InputSource::IsRightTriggerPressed, {}});
-        }
-        break;
-    }
-    if (m_IsGamepadAvailable)
-    {
-        for (const GamepadBinding& binding : kGamepadBindings)
-        {
-            if (binding.Action != action || binding.Modifier != kNoGamepadButton)
-            {
-                continue;
-            }
-
-            const wchar_t* name = nullptr;
-            if (binding.Button == InputAPI::GameInputGamepadA)
-            {
-                name = L"A";
-            }
-            else if (binding.Button == InputAPI::GameInputGamepadX)
-            {
-                name = L"X";
-            }
-            else if (binding.Button == InputAPI::GameInputGamepadY)
-            {
-                name = L"Y";
-            }
-            if (name)
-            {
-                outSources.push_back({InputSource::Keys, name});
-            }
-            break;
-        }
-    }
 }
 
 void InputActions::Shutdown()
 {
     m_States = {};
     m_InputMode = InputMode::Player;
-    m_IsKeyboardAvailable = m_IsMouseAvailable = m_IsGamepadAvailable = false;
+    m_IsGamepadAvailable = false;
     m_RightStick = Vector2::Zero;
     m_PreviousRightStick = Vector2::Zero;
     m_LeftStickSnapback = {};

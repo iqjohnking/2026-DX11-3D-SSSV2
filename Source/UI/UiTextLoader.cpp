@@ -44,6 +44,7 @@ namespace
         "prompt.resetItem",
         "prompt.resetTab",
         "prompt.confirm",
+        "prompt.returnToTitle",
         "pause.confirm.resetPage",
         "pause.confirm.returnToTitle",
         "pause.confirm.resetItem",
