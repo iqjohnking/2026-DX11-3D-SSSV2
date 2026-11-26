@@ -391,6 +391,39 @@ namespace
         return isChanged;
     }
 
+    bool DrawDisplayChoice(const char* label, const char* current, int& value, int maximum)
+    {
+        ImGui::PushID(label);
+        ImGui::TextUnformatted(label);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(value <= 0);
+        const bool isPreviousPressed = ImGui::ArrowButton("previous", ImGuiDir_Left);
+        const bool isPreviousFocused = ImGui::IsItemFocused();
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::TextUnformatted(current);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(value >= maximum);
+        const bool isNextPressed = ImGui::ArrowButton("next", ImGuiDir_Right);
+        const bool isNextFocused = ImGui::IsItemFocused();
+        ImGui::EndDisabled();
+        const bool isFocused = isPreviousFocused || isNextFocused;
+        const bool isLeft = isPreviousPressed || (isFocused && ImGui::IsKeyPressed(ImGuiKey_LeftArrow));
+        const bool isRight = isNextPressed || (isFocused && ImGui::IsKeyPressed(ImGuiKey_RightArrow));
+        ImGui::PopID();
+        if (isLeft && value > 0)
+        {
+            --value;
+            return true;
+        }
+        if (isRight && value < maximum)
+        {
+            ++value;
+            return true;
+        }
+        return false;
+    }
+
     // Inspector と独立パネルで同じ設定・保存処理を使う。
     void DrawRendering(SceneEditor& editor, Game& game)
     {
@@ -416,25 +449,13 @@ namespace
         ImGui::SeparatorText("Player display settings");
         PlayerPreferencesData display = game.GetPlayerPreferences();
         const char* modes[] = {"Windowed", "Borderless"};
-        if (ImGui::Combo("Window mode", &display.WindowMode, modes, IM_ARRAYSIZE(modes)))
+        bool isDisplayChanged = DrawDisplayChoice("Window mode", modes[display.WindowMode], display.WindowMode, 1);
+        char resolutionLabel[16]{};
+        std::snprintf(resolutionLabel, sizeof(resolutionLabel), "%dp", PlayerPreferences::kResolutionHeights[display.Resolution]);
+        isDisplayChanged |= DrawDisplayChoice("Resolution", resolutionLabel, display.Resolution, game.GetMaxResolution());
+        if (isDisplayChanged)
         {
             game.RequestDisplaySettings(display);
-        }
-        const char* resolutions[] = {"720p", "1080p", "1440p", "2160p"};
-        if (ImGui::BeginCombo("Resolution", resolutions[display.Resolution]))
-        {
-            for (int index = 0; index < 4; ++index)
-            {
-                const bool isDisabled = index > game.GetMaxResolution();
-                ImGui::BeginDisabled(isDisabled);
-                if (ImGui::Selectable(resolutions[index], display.Resolution == index))
-                {
-                    display.Resolution = index;
-                    game.RequestDisplaySettings(display);
-                }
-                ImGui::EndDisabled();
-            }
-            ImGui::EndCombo();
         }
         if (!game.GetDisplaySettingsMessage().empty())
         {
@@ -442,7 +463,7 @@ namespace
         }
         int frameLimit = game.GetFrameLimit();
         const char* frameLimits[] = {"30 FPS", "60 FPS", "Unlimited"};
-        if (ImGui::Combo("Frame rate limit", &frameLimit, frameLimits, IM_ARRAYSIZE(frameLimits)))
+        if (DrawDisplayChoice("Frame rate limit", frameLimits[frameLimit], frameLimit, 2))
         {
             game.SetFrameLimit(frameLimit);
         }
@@ -789,6 +810,8 @@ namespace
             isChanged |= ImGui::DragFloat("Arm yaw rate", &framing.ArmYawSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::SliderFloat("Arm pitch (deg)", &framing.ArmPitchDegrees, -88.0f, 88.0f, "%.1f");
             ImGui::SetItemTooltip("Camera elevation the lock-on eases toward. Positive looks down. Also limited by the camera's min/max pitch.");
+            isChanged |= ImGui::DragFloat("Arm pitch height scale", &framing.ArmPitchHeightScale, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("How much of the angle up to the enemy is taken off the pitch. 0 ignores height, 1 looks up at the full angle.");
             isChanged |= ImGui::DragFloat("Arm pitch rate", &framing.ArmPitchSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Arm length rate", &framing.ArmLengthSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Lock look rate", &framing.LockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);

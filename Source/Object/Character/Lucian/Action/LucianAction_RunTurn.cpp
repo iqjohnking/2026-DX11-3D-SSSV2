@@ -24,7 +24,8 @@ bool LucianActionController::BeginRunTurn()
 // 内積が DirectionDot 以下（既定は大きく反対）なら折り返す。歩きでは折り返さない。
 bool LucianActionController::CanStartRunTurn(const Vector3& direction) const
 {
-    Vector3 horizontal = direction;
+    // 走行と同じく区域切り替え直後の方向保持を通す。保持中にカメラ・軸の変化で入力の向きが反転しても、折り返しと見なさない。
+    Vector3 horizontal = m_Character.GetLocomotionMoveDirection(direction);
     horizontal.y = 0.0f;
     if (m_IsWalkRequested || m_RunDirectionMemorySeconds <= 0.0f || !HasDirection(horizontal)) return false;
 

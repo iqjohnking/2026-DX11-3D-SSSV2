@@ -52,7 +52,6 @@ void ImGui_Gizmos::Draw(DebugManager& debug)
                 debug.SetNormalDebugLength(length);
             }
         }
-        ImGui::TextWrapped("Green: collision | Yellow: trigger / selection | Blue: area");
         ImGui::TextWrapped("Lines show through objects. Model normals use scene depth.");
     }
     ImGui::End();

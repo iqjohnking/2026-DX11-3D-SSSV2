@@ -13,7 +13,9 @@
 namespace
 {
     constexpr UiTextId kWindowModeChoices[] = {UiTextId::PauseWindowed, UiTextId::PauseBorderless};
-    constexpr UiTextId kResolutionChoices[] = {UiTextId::Pause720p, UiTextId::Pause1080p, UiTextId::Pause1440p, UiTextId::Pause2160p};
+    constexpr UiTextId kResolutionChoices[] = {UiTextId::Pause720p, UiTextId::Pause900p, UiTextId::Pause1080p, UiTextId::Pause1440p, UiTextId::Pause2160p};
+    static_assert(std::size(kResolutionChoices) == std::size(PlayerPreferences::kResolutionWidths));
+    static_assert(std::size(kResolutionChoices) == std::size(PlayerPreferences::kResolutionHeights));
     constexpr UiTextId kFrameLimitChoices[] = {UiTextId::PauseFps30, UiTextId::PauseFps60, UiTextId::PauseFpsUnlimited};
     constexpr UiTextId kShadowChoices[] = {UiTextId::PauseOff, UiTextId::PauseLow, UiTextId::PauseStandard, UiTextId::PauseHigh};
     constexpr UiTextId kSkirtMotionChoices[] = {UiTextId::PauseCloth, UiTextId::PauseBone};
@@ -53,7 +55,13 @@ namespace
     PlayerPreferencesData Decode(const nlohmann::json& document, std::span<const PreferenceOption> options)
     {
         const std::string context = PlayerPreferences::kPath;
-        JsonData::RequireFormatVersion(document, 1, context);
+        JsonData::RequireObject(document, context);
+        int formatVersion = 0;
+        JsonData::Read(document, "formatVersion", formatVersion, context);
+        if (formatVersion != 1 && formatVersion != 2)
+        {
+            JsonData::Fail(context + ".formatVersion", "unsupported or missing version.");
+        }
         JsonData::CheckKeys(document, {"formatVersion", "camera", "audio", "display"}, false, context);
         PlayerPreferencesData data;
         for (int index = 0; index < static_cast<int>(PreferencePage::Count); ++index)
@@ -93,6 +101,18 @@ namespace
                 {
                     JsonData::Read(values, binding.Key, data.*binding.Choice, pageContext);
                 }
+            }
+        }
+        // 旧形式の 1080p 以上は、900p の追加で添字が一つずれる。
+        if (formatVersion == 1)
+        {
+            if (data.Resolution < 0 || data.Resolution > 3)
+            {
+                JsonData::Fail(context + ".display.resolution", "value is out of range.");
+            }
+            if (data.Resolution > 0)
+            {
+                ++data.Resolution;
             }
         }
         std::string error;
@@ -214,7 +234,7 @@ bool PlayerPreferences::Save(const PlayerPreferencesData& data, std::span<const 
             Decode(JsonFile::Load(path), options);
         }
         // 頁と項目は kBindings の順、つまり選択画面と同じ順で書く。
-        nlohmann::ordered_json document = {{"formatVersion", 1}};
+        nlohmann::ordered_json document = {{"formatVersion", 2}};
         for (const PreferenceBinding& binding : kBindings)
         {
             nlohmann::ordered_json& value = document[GetPageKey(binding.Page)][binding.Key];

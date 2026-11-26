@@ -11,7 +11,7 @@
         {
             "from": "DashForward",
             "to": "Run",
-            "startMode": "BeforeEnd",
+            "startMode": "Immediate",
             "earlySeconds": 0.15,
             "blendSeconds": 0.15,
             "curve": "Linear",

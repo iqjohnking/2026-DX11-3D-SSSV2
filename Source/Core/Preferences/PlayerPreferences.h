@@ -52,8 +52,8 @@ struct PreferenceOption
 
 namespace PlayerPreferences
 {
-    constexpr int kResolutionWidths[] = {1280, 1920, 2560, 3840};
-    constexpr int kResolutionHeights[] = {720, 1080, 1440, 2160};
+    constexpr int kResolutionWidths[] = {1280, 1600, 1920, 2560, 3840};
+    constexpr int kResolutionHeights[] = {720, 900, 1080, 1440, 2160};
     constexpr const char* kPath = "config/player_preferences.json";
     std::span<const PreferenceBinding> GetBindings();
     const char* GetPageKey(PreferencePage page);

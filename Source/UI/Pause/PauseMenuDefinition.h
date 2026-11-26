@@ -7,6 +7,7 @@
 // 画面サイズに対する比率、文字サイズ、配色。調整値は設定ファイルだけに置く。
 struct PauseMenuStyle
 {
+    float ReferenceHeight = 0.0f;
     float FontSize = 0.0f;
     float TitleLeft = 0.0f;
     float TitleTop = 0.0f;

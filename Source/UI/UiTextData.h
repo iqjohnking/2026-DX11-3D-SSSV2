@@ -42,6 +42,7 @@ enum class UiTextId
     PauseWindowed,
     PauseBorderless,
     Pause720p,
+    Pause900p,
     Pause1080p,
     Pause1440p,
     Pause2160p,

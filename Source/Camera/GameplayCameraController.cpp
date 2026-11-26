@@ -338,8 +338,12 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
                 Blend(framing.ArmYawSpeed, deltaTime), DirectX::XM_2PI);
         }
         // 俯角はロック用の角度へ寄せる。m_Pitch を動かすので、解除後もその角度から操作を続ける。
+        // 高い敵ほど低い位置から見上げるよう、主役から敵への仰角を差し引く。
+        const float enemyElevation = DirectX::XMConvertToDegrees(
+            std::atan2(toEnemy.y, std::sqrt(toEnemy.x * toEnemy.x + toEnemy.z * toEnemy.z)));
         const float desiredPitch = DirectX::XMConvertToRadians(std::clamp(
-            framing.ArmPitchDegrees, m_Settings.MinPitchDegrees, m_Settings.MaxPitchDegrees));
+            framing.ArmPitchDegrees - enemyElevation * framing.ArmPitchHeightScale,
+            m_Settings.MinPitchDegrees, m_Settings.MaxPitchDegrees));
         m_Pitch += (desiredPitch - m_Pitch) * Blend(framing.ArmPitchSpeed, deltaTime);
         if (framing.MinArmLength > 0.0f && framing.MaxArmLength >= framing.MinArmLength)
         {

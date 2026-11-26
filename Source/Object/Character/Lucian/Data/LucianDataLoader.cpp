@@ -310,7 +310,7 @@ namespace
     {
         JsonData::CheckKeys(object, {"attackHitboxRadius", "attack", "startSpeed", "maxSpeed",
             "acceleration", "deceleration", "turnDegreesPerSecond", "minimumTurnSpeedScale",
-            "accelerationSeconds", "decelerationSeconds", "plantSeconds", "minDurationSeconds",
+            "accelerationSeconds", "decelerationSeconds", "plantSeconds", "minDurationSeconds", "cooldownSeconds",
             "timeoutSeconds", "directionMemorySeconds", "rootMotionDelaySeconds",
             "directionDot", "turnSeconds",
             "jumpVelocity", "jumpGraceSeconds", "hopDecay", "events", "transitions", "chargeLevels"}, isAllRequired, context);
@@ -329,6 +329,7 @@ namespace
         JsonData::Read(object, "decelerationSeconds", actionSettings.DecelerationSeconds, context);
         JsonData::ReadNonNegative(object, "plantSeconds", actionSettings.PlantSeconds, context);
         JsonData::ReadNonNegative(object, "minDurationSeconds", actionSettings.MinDurationSeconds, context);
+        JsonData::ReadNonNegative(object, "cooldownSeconds", actionSettings.CooldownSeconds, context);
         JsonData::Read(object, "timeoutSeconds", actionSettings.TimeoutSeconds, context);
         JsonData::Read(object, "directionMemorySeconds", actionSettings.DirectionMemorySeconds, context);
         JsonData::Read(object, "rootMotionDelaySeconds", actionSettings.RootMotionDelaySeconds, context);
@@ -919,7 +920,7 @@ namespace
         const std::string framingContext = lockContext + ".framing";
         const Json& framingObject = JsonData::Object(lockOn, "framing", lockContext);
         JsonData::CheckKeys(framingObject, {"lockLookSpeed", "unlockLookSpeed", "nearLookDistance", "farLookDistance",
-            "armYawSpeed", "armPitchDegrees", "armPitchSpeed", "minArmLength", "maxArmLength", "armDistanceScale",
+            "armYawSpeed", "armPitchDegrees", "armPitchSpeed", "armPitchHeightScale", "minArmLength", "maxArmLength", "armDistanceScale",
             "armLengthSpeed"}, true, framingContext);
         JsonData::ReadNonNegative(framingObject, "nearLookDistance", framing.NearLookDistance, framingContext);
         JsonData::Read(framingObject, "farLookDistance", framing.FarLookDistance, framingContext);
@@ -934,6 +935,7 @@ namespace
             JsonData::Fail(framingContext + ".armPitchDegrees", "must be greater than -89 and less than 89.");
         }
         JsonData::ReadPositive(framingObject, "armPitchSpeed", framing.ArmPitchSpeed, framingContext);
+        JsonData::ReadNonNegative(framingObject, "armPitchHeightScale", framing.ArmPitchHeightScale, framingContext);
         JsonData::ReadPositive(framingObject, "minArmLength", framing.MinArmLength, framingContext);
         JsonData::Read(framingObject, "maxArmLength", framing.MaxArmLength, framingContext);
         if (framing.MaxArmLength < framing.MinArmLength)
@@ -1212,6 +1214,7 @@ namespace
         result["decelerationSeconds"] = JsonData::Number(value.DecelerationSeconds);
         result["plantSeconds"] = JsonData::Number(value.PlantSeconds);
         result["minDurationSeconds"] = JsonData::Number(value.MinDurationSeconds);
+        result["cooldownSeconds"] = JsonData::Number(value.CooldownSeconds);
         result["timeoutSeconds"] = JsonData::Number(value.TimeoutSeconds);
         result["directionMemorySeconds"] = JsonData::Number(value.DirectionMemorySeconds);
         result["rootMotionDelaySeconds"] = JsonData::Number(value.RootMotionDelaySeconds);
@@ -1397,6 +1400,7 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         framing["armYawSpeed"] = JsonData::Number(data.LockFraming.ArmYawSpeed);
         framing["armPitchDegrees"] = JsonData::Number(data.LockFraming.ArmPitchDegrees);
         framing["armPitchSpeed"] = JsonData::Number(data.LockFraming.ArmPitchSpeed);
+        framing["armPitchHeightScale"] = JsonData::Number(data.LockFraming.ArmPitchHeightScale);
         framing["minArmLength"] = JsonData::Number(data.LockFraming.MinArmLength);
         framing["maxArmLength"] = JsonData::Number(data.LockFraming.MaxArmLength);
         framing["armDistanceScale"] = JsonData::Number(data.LockFraming.ArmDistanceScale);

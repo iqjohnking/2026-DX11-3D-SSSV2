@@ -166,6 +166,8 @@ struct LucianActionSettings
     float PlantSeconds = 0.0f;
     // 回避：最短の長さで、この間だけ無敵。回避ボタンと方向を入れ続けると Phase の長さまで伸びる（伸びた分は無敵ではない）。
     float MinDurationSeconds = 0.0f;
+    // 地上回避：終わってから次の地上回避を始められるまでの秒数。冷却中の入力は先行入力として残る。
+    float CooldownSeconds = 0.0f;
 
     float TimeoutSeconds = 0.0f;
     float DirectionMemorySeconds = 0.0f;

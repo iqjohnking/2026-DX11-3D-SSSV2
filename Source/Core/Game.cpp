@@ -801,7 +801,7 @@ int Game::GetMaxResolution() const
     const int width = info.rcMonitor.right - info.rcMonitor.left;
     const int height = info.rcMonitor.bottom - info.rcMonitor.top;
     int maximum = 0;
-    for (int index = 1; index < 4; ++index)
+    for (int index = 1; index < static_cast<int>(std::size(PlayerPreferences::kResolutionWidths)); ++index)
     {
         if (PlayerPreferences::kResolutionWidths[index] <= width && PlayerPreferences::kResolutionHeights[index] <= height)
         {
@@ -813,7 +813,7 @@ int Game::GetMaxResolution() const
 
 HRESULT Game::SetRenderSize(int resolution)
 {
-    if (resolution < 0 || resolution > 3) return E_INVALIDARG;
+    if (resolution < 0 || resolution >= static_cast<int>(std::size(PlayerPreferences::kResolutionWidths))) return E_INVALIDARG;
     const UINT oldWidth = m_Renderer->GetWidth();
     const UINT oldHeight = m_Renderer->GetHeight();
     HRESULT result = m_Renderer->SetRenderSize(PlayerPreferences::kResolutionWidths[resolution],

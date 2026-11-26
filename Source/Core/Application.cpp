@@ -310,6 +310,11 @@ bool Application::ToggleFullscreen()
         requested = m_Game->GetPendingDisplaySettings();
     }
     requested.WindowMode = (requested.WindowMode == 0) ? 1 : 0;
+    requested.Resolution = m_Game->GetMaxResolution();
+    if (requested.WindowMode == 0 && requested.Resolution > 0)
+    {
+        --requested.Resolution;
+    }
     m_Game->RequestDisplaySettings(requested);
     return true;
 }

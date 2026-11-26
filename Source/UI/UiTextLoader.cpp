@@ -55,6 +55,7 @@ namespace
         "pause.choice.windowed",
         "pause.choice.borderless",
         "pause.choice.720p",
+        "pause.choice.900p",
         "pause.choice.1080p",
         "pause.choice.1440p",
         "pause.choice.2160p",

@@ -200,6 +200,7 @@
             "armYawSpeed": 4.0,
             "armPitchDegrees": 15.0,
             "armPitchSpeed": 3.0,
+            "armPitchHeightScale": 0.5,
             "minArmLength": 5.0,
             "maxArmLength": 12.0,
             "armDistanceScale": 0.3,
@@ -311,6 +312,7 @@
         "decelerationSeconds": 0.0,
         "plantSeconds": 0.0,
         "minDurationSeconds": 0.0,
+        "cooldownSeconds": 0.0,
         "timeoutSeconds": 0.0,
         "directionMemorySeconds": 0.0,
         "rootMotionDelaySeconds": 0.0,
@@ -478,6 +480,7 @@
             "decelerationSeconds": 0.18,
             "plantSeconds": 0.12,
             "minDurationSeconds": 0.45,
+            "cooldownSeconds": 0.075,
             "events": [
                 {
                     "name": "Sound:Jump",
@@ -507,7 +510,7 @@
                     "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": true,
-                    "bufferSeconds": 0.15
+                    "bufferSeconds": 0.25
                 },
                 {
                     "input": "dashPressed",
@@ -516,7 +519,7 @@
                     "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": false,
-                    "bufferSeconds": 0.15
+                    "bufferSeconds": 0.25
                 }
             ],
             "phases": [
@@ -534,6 +537,7 @@
             "accelerationSeconds": 0.08,
             "decelerationSeconds": 0.18,
             "minDurationSeconds": 0.45,
+            "cooldownSeconds": 0.075,
             "events": [
                 {
                     "name": "Sound:Jump",
@@ -553,7 +557,7 @@
                     "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": true,
-                    "bufferSeconds": 0.15
+                    "bufferSeconds": 0.25
                 },
                 {
                     "input": "dashPressed",
@@ -562,7 +566,7 @@
                     "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": false,
-                    "bufferSeconds": 0.15
+                    "bufferSeconds": 0.25
                 }
             ],
             "phases": [
@@ -1457,13 +1461,15 @@
             "input": "dashPressed",
             "target": "DashForward",
             "grounded": true,
-            "hasDirection": true
+            "hasDirection": true,
+            "bufferSeconds": 0.15
         },
         {
             "input": "dashPressed",
             "target": "DashBackward",
             "grounded": true,
-            "hasDirection": false
+            "hasDirection": false,
+            "bufferSeconds": 0.15
         },
         {
             "input": "jumpPressed",

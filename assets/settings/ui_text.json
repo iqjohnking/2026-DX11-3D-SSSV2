@@ -38,6 +38,7 @@
         "pause.choice.windowed": { "en": "Windowed", "ja": "ウィンドウ", "zh-TW": "視窗" },
         "pause.choice.borderless": { "en": "Borderless", "ja": "ボーダーレス", "zh-TW": "無邊框" },
         "pause.choice.720p": { "en": "720p", "ja": "720p", "zh-TW": "720p" },
+        "pause.choice.900p": { "en": "900p", "ja": "900p", "zh-TW": "900p" },
         "pause.choice.1080p": { "en": "1080p", "ja": "1080p", "zh-TW": "1080p" },
         "pause.choice.1440p": { "en": "1440p", "ja": "1440p", "zh-TW": "1440p" },
         "pause.choice.2160p": { "en": "2160p", "ja": "2160p", "zh-TW": "2160p" },

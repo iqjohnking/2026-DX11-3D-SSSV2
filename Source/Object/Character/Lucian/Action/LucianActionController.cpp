@@ -93,6 +93,7 @@ void LucianActionController::HandleInput(const Input& input, float gameDeltaTime
 void LucianActionController::Update(const Input& input, const StageCollisionData& stageCollision, float deltaTime)
 {
     deltaTime = (std::isfinite(deltaTime) && deltaTime > 0.0f) ? deltaTime : 0.0f;
+    m_DashCooldownRemainingSeconds = std::max(m_DashCooldownRemainingSeconds - deltaTime, 0.0f);
     LucianAnimationController& animationController = m_Character.m_AnimationController;
     UpdateHoldRelease(input);
     UpdateCurrentAction(input);
@@ -419,9 +420,25 @@ bool LucianActionController::IsTransitionConditionMet(const LucianTransitionRule
 // 通常状態の規則はActionの時計を持たないため常に今すぐ。
 std::optional<float> LucianActionController::GetSecondsUntilTransitionOpens(const LucianTransitionRule& rule) const
 {
-    if (!IsExclusive(m_ActionState)) return 0.0f;
+    const std::optional<float> windowSeconds = IsExclusive(m_ActionState) ? GetSecondsUntilWindowOpens(rule.Window) : 0.0f;
+    if (!windowSeconds.has_value() || !IsGroundDash(rule.Target)) return windowSeconds;
 
-    return GetSecondsUntilWindowOpens(rule.Window);
+    // 地上回避の冷却は回避が終わってから数えるため、地上回避中は窓が開いた後にさらに冷却秒数を待つ。
+    const LucianActionSettings* settings = GetCurrentActionSettings();
+    if (IsGroundDash(m_ActionState) && settings)
+    {
+        return windowSeconds.value() + settings->CooldownSeconds;
+    }
+    return std::max(windowSeconds.value(), m_DashCooldownRemainingSeconds);
+}
+
+// 地上回避を離れるときに冷却を始める。
+void LucianActionController::StartDashCooldown()
+{
+    if (!IsGroundDash(m_ActionState)) return;
+
+    const LucianActionSettings* settings = GetCurrentActionSettings();
+    m_DashCooldownRemainingSeconds = settings ? settings->CooldownSeconds : 0.0f;
 }
 
 std::optional<float> LucianActionController::GetSecondsUntilWindowOpens(const LucianActionWindowSettings& window) const
@@ -699,6 +716,7 @@ void LucianActionController::InitializeActionState(ActionState actionState)
         EndJustEvadeAttack(false);
     }
     CloseAttackHitbox();
+    StartDashCooldown();
     ++m_ActionInstanceId;
     m_ChargeLevelIndex.reset();
     m_HoldReleaseSeconds.reset();
@@ -822,7 +840,7 @@ void LucianActionController::UpdateCurrentAction(const Input& input)
     }
 }
 
-// Actionを終えて通常状態へ戻す。先行入力も捨てる。
+// Actionを終えて通常状態へ戻す。先行入力も捨てる（冷却を待つ地上回避だけは残す）。
 void LucianActionController::FinishAction()
 {
     if (m_ActionState == ActionState::JustEvadeAttack)
@@ -831,6 +849,7 @@ void LucianActionController::FinishAction()
     }
     EndActionEvents();
     CloseAttackHitbox();
+    StartDashCooldown();
     // ActionのPhaseが終わったことを、Phaseに属するエフェクトへ伝える。
     ++m_PhaseSerial;
     m_ActionState = ActionState::Locomotion;
@@ -841,7 +860,11 @@ void LucianActionController::FinishAction()
     m_PreviousPhaseSeconds = 0.0f;
     m_ChargeLevelIndex.reset();
     m_HoldReleaseSeconds.reset();
-    ClearBufferedAction();
+    // 冷却中に押した地上回避は、冷却が明けるまで残す。
+    if (!m_BufferedAction.has_value() || !IsGroundDash(m_BufferedAction->Rule.Target))
+    {
+        ClearBufferedAction();
+    }
     m_AttackTurnProgress = 1.0f;
 }
 

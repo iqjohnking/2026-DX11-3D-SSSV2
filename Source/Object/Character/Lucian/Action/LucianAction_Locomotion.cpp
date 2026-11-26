@@ -296,7 +296,8 @@ void LucianActionController::ApplyMovement(
         {
             facingDelta = DirectX::XM_PI * m_LastTurnSign;
         }
-        rotation.y += std::clamp(facingDelta, -maxTurn * 2.0f, maxTurn * 2.0f);
+        // 2D の軸上では途中の向きでカメラ正面・背面を向かないよう、軸の方向へ即座にそろえる。
+        rotation.y = isAxisConstrained ? movementYaw : rotation.y + std::clamp(facingDelta, -maxTurn * 2.0f, maxTurn * 2.0f);
         m_Character.GetTransform().SetRotation(rotation);
         if (movement.IsGrounded() && isAxisConstrained)
         {

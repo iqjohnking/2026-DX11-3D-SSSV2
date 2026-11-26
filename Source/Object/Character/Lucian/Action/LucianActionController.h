@@ -183,6 +183,7 @@ private:
     // 現在のActionを一回分進める。先行入力の開始、離地などによる中断、押し続けの規則、各ActionのPhase進行と終了を順に行う。
     void UpdateCurrentAction(const Input& input);
     void FinishAction();
+    void StartDashCooldown();
     // 刀の攻撃判定と当たり判定を閉じる。実装は LucianAction_AnimationEvents.cpp に置く。
     void CloseAttackHitbox();
     void UpdateEarlyTransition(const Input& input);
@@ -287,6 +288,7 @@ private:
 
     // ===== 状態・条件の判定 =====
     static bool HasDirection(const DirectX::SimpleMath::Vector3& direction) { return direction.LengthSquared() > 1.0e-6f; }
+    static bool IsGroundDash(ActionState actionState) { return actionState == ActionState::DashForward || actionState == ActionState::DashBackward; }
     static bool IsDash(ActionState actionState) { return actionState == ActionState::DashForward || actionState == ActionState::DashBackward || actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward; }
     static bool IsHeavyAttack(ActionState actionState) { return actionState == ActionState::HeavyAttack || actionState == ActionState::AirHeavyAttack; }
     // 空中で始まり、接地でPhaseが進むAction。地上Actionの「空中へ出たら終える」規則を受けない。
@@ -392,6 +394,8 @@ private:
     // 接地するまで空中ジャンプは一回。要求と物理の適用を同じ更新内で処理する。
     bool m_HasUsedDoubleJump = false;
     bool m_HasUsedAirDash = false;
+    // 地上回避が終わってからの冷却の残り。0 になるまで次の地上回避は先行入力として待つ。
+    float m_DashCooldownRemainingSeconds = 0.0f;
     bool m_IsDoubleJumpRequested = false;
     // 空中攻撃の跳ね上がりは、開始後最初の移動更新で一度だけ与える。
     bool m_IsAirAttackHopRequested = false;

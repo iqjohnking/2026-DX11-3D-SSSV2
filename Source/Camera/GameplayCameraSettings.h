@@ -11,6 +11,8 @@ struct CameraLockFramingSettings
     // ロック中に Arm の俯角を寄せる先（度、正で見下ろす）と、その速さ。
     float ArmPitchDegrees = 0.0f;
     float ArmPitchSpeed = 0.0f;
+    // 敵を見上げる角度のうち、俯角から差し引く割合（0 で高さを無視、1 で仰角ぶん下から見上げる）。
+    float ArmPitchHeightScale = 0.0f;
     float MinArmLength = 0.0f;
     float MaxArmLength = 0.0f;
     float ArmDistanceScale = 0.0f;

@@ -264,7 +264,10 @@ namespace
 
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
     enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, Invalid };
-    constexpr const char* kEventKindNames[] = {"Hitbox on", "Hitbox off", "Sound", "Effect", "Camera", "Shockwave", "Shake", "Afterimage"};
+    constexpr const char* kEventKindNames[] = {
+        "Hitbox on", "Hitbox off", "Sound", "Effect: Particle", "Camera: Shot",
+        "Hitbox: Shockwave", "Camera: Shake", "Effect: Afterimage"
+    };
     constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
     // 選択肢に出す sounds.json の SE 名と particles.json のエフェクト名。毎フレーム読み直さず、初回と再読込ボタンでだけ読む。
@@ -410,7 +413,8 @@ namespace
         return isChanged;
     }
 
-    bool DrawEvents(LucianActionSettings& actionSettings, bool isAttack, const LucianActionSettingsSet& actionSettingsSet)
+    bool DrawEvents(LucianActionSettings& actionSettings, bool isAttack,
+        const LucianActionSettingsSet& actionSettingsSet, std::string& outCameraShotToEdit)
     {
         if (!ImGui::CollapsingHeader("Events")) return false;
 
@@ -443,11 +447,19 @@ namespace
             }
             else if (kind == EventKind::Effect)
             {
-                isChanged |= SelectEventResource("Effect", kLucianEffectEventPrefix, event.Name, resources.Effects);
+                isChanged |= SelectEventResource("Particle", kLucianEffectEventPrefix, event.Name, resources.Effects);
             }
             else if (kind == EventKind::Camera)
             {
                 isChanged |= SelectEventResource("Camera shot", kLucianCameraEventPrefix, event.Name, resources.CameraShots);
+                const std::string_view shotName = GetLucianActionEventResourceName(event.Name);
+                ImGui::BeginDisabled(!actionSettingsSet.CameraShots.contains(shotName));
+                if (ImGui::SmallButton("Edit shot"))
+                {
+                    outCameraShotToEdit = shotName;
+                }
+                ImGui::EndDisabled();
+                ImGui::SetItemTooltip("Jump to the shared preset used by this event.");
             }
             else if (kind == EventKind::Invalid)
             {
@@ -544,7 +556,9 @@ namespace
             added.Name = MakeDefaultEventName(isAttack ? EventKind::HitboxOn : EventKind::Sound, resources);
             isChanged = true;
         }
-        ImGui::TextWrapped("Hitbox events act only during an attack's swing. Sound lists SE from sounds.json; Effect lists particles.json. Ratios need fixed durations; use phase seconds for indefinite phases.");
+        ImGui::TextWrapped("Hitbox on/off control a hit window. Hitbox: Shockwave checks an area for one frame. "
+            "Sound uses sounds.json; Effect: Particle uses particles.json. "
+            "Ratios need fixed durations; use phase seconds for indefinite phases.");
         ImGui::PopID();
         return isChanged;
     }
@@ -654,14 +668,28 @@ namespace
     }
 
     // 全動作で共用する運鏡の表。名前を変えると、参照している Camera: イベントの名前も書き換える。
-    bool DrawCameraShots(LucianActionSettingsSet& actionSettingsSet, LucianCharacter& character)
+    bool DrawCameraShots(LucianActionSettingsSet& actionSettingsSet, LucianCharacter& character, const std::string& shotToEdit)
     {
+        const bool isJumpRequested = !shotToEdit.empty();
+        if (isJumpRequested)
+        {
+            ImGui::SetNextItemOpen(true);
+        }
         if (!ImGui::CollapsingHeader("Camera shots")) return false;
 
+        if (isJumpRequested)
+        {
+            ImGui::SetScrollHereY(0.0f);
+        }
         ImGui::PushID("CameraShots");
+        ImGui::TextWrapped("Create and preview shared camera shots here. Use a Camera: Shot event to choose when a shot plays.");
         std::map<std::string, LucianCameraShotSettings, std::less<>>& shots = actionSettingsSet.CameraShots;
         static std::string s_SelectedName;
         static std::string s_NewName;
+        if (isJumpRequested)
+        {
+            s_SelectedName = shotToEdit;
+        }
         bool isChanged = false;
         if (ImGui::BeginListBox("##Shots", ImVec2(-FLT_MIN, 5.0f * ImGui::GetTextLineHeightWithSpacing())))
         {
@@ -670,6 +698,10 @@ namespace
                 if (ImGui::Selectable(name.c_str(), name == s_SelectedName))
                 {
                     s_SelectedName = name;
+                }
+                if (isJumpRequested && name == shotToEdit)
+                {
+                    ImGui::SetScrollHereY(0.5f);
                 }
             }
             ImGui::EndListBox();
@@ -741,6 +773,7 @@ namespace
         }
 
         LucianCameraShotSettings& shot = current->second;
+        ImGui::Text("Editing: %s", current->first.c_str());
         ImGui::SeparatorText("Timing (game seconds)");
         isChanged |= Number("Blend in seconds", shot.BlendInSeconds);
         isChanged |= ImGui::Checkbox("Hold until action ends", &shot.IsHeldUntilActionEnd);
@@ -781,42 +814,31 @@ namespace
     void FileControls(LucianSettingsEditor& editor, LucianCharacter& character, bool isActionSettings)
     {
         using Command = LucianSettingsEditor::Command;
-        ImGui::TextWrapped("Edits are a draft. Apply stops the current action and rebuilds animation / effect resources. Lucian must be alive and grounded.");
-        ImGui::BeginDisabled(editor.IsPending());
-        if (ImGui::Button("Apply"))
-        {
-            editor.Request(isActionSettings ? Command::ApplyActionSettings : Command::ApplyAnimationDefinitions, character.GetId());
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Save"))
-        {
-            editor.Request(isActionSettings ? Command::SaveActionSettings : Command::SaveAnimationDefinitions, character.GetId());
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Reload saved"))
-        {
-            ImGui::OpenPopup("Reload saved settings?");
-        }
-        if (ImGui::BeginPopupModal("Reload saved settings?", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
-        {
-            ImGui::TextUnformatted("Replace this tab's draft with the saved settings and apply them?");
-            if (ImGui::Button("Reload"))
-            {
-                editor.Request(isActionSettings ? Command::ReloadActionSettings : Command::ReloadAnimationDefinitions, character.GetId());
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Cancel"))
-            {
-                ImGui::CloseCurrentPopup();
-            }
-            ImGui::EndPopup();
-        }
-        ImGui::EndDisabled();
         const bool isModified = isActionSettings ? editor.IsActionSettingsModified : editor.IsAnimationDefinitionsModified;
-        ImGui::TextUnformatted(isModified ? "Unsaved draft changes" : "No unsaved draft edits");
-        ImGui::TextDisabled("%s", isActionSettings ? "assets/settings/lucian.json (actions and camera shots)" : "assets/settings/lucian_animations.json");
-        ImGui::TextWrapped("%s", editor.Message.c_str());
+        const char* path = isActionSettings ? LucianDataLoader::kCharacterPath : LucianDataLoader::kAnimationDefinitionPath;
+        ImGui::BeginDisabled(editor.IsPending());
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("File", "selected Lucian", path, isModified, true);
+        ImGui::EndDisabled();
+        switch (action)
+        {
+        case ImGui_SettingsBar::Action::Apply:
+            editor.Request(isActionSettings ? Command::ApplyActionSettings : Command::ApplyAnimationDefinitions, character.GetId());
+            break;
+        case ImGui_SettingsBar::Action::Save:
+            editor.Request(isActionSettings ? Command::SaveActionSettings : Command::SaveAnimationDefinitions, character.GetId());
+            break;
+        case ImGui_SettingsBar::Action::Reload:
+            editor.Request(isActionSettings ? Command::ReloadActionSettings : Command::ReloadAnimationDefinitions, character.GetId());
+            break;
+        case ImGui_SettingsBar::Action::None:
+            break;
+        }
+        ImGui::TextWrapped("Edits stay in a draft. Apply and Save require Lucian to be alive and grounded.");
+        ImGui::SetItemTooltip("Apply stops the current action and rebuilds animation and effect resources. Save also writes the settings to disk.");
+        if (!editor.Message.empty())
+        {
+            ImGui::TextWrapped("%s", editor.Message.c_str());
+        }
         ImGui::Separator();
     }
 }
@@ -826,6 +848,8 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     editor.Initialize(character);
     ImGui::PushID("Actions");
     FileControls(editor, character, true);
+    ImGui::BeginChild("Action settings");
+    ImGui::SeparatorText("Selected action");
     static int s_SelectedActionIndex = 0;
     if (ImGui::BeginCombo("Action", kActionSettings[s_SelectedActionIndex].Name))
     {
@@ -885,8 +909,9 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
             ImGui::TextDisabled("Only attack actions use the hitbox and attack settings.");
         }
     }
-    isChanged |= DrawEvents(actionSettings, isAttack, editor.ActionSettings);
-    if (ImGui::CollapsingHeader("Transitions"))
+    std::string cameraShotToEdit;
+    isChanged |= DrawEvents(actionSettings, isAttack, editor.ActionSettings, cameraShotToEdit);
+    if (ImGui::CollapsingHeader("Action transitions"))
     {
         ImGui::PushID("Transitions");
         if (IsExclusiveActionSettings(editor.ActionSettings, actionSettings))
@@ -895,17 +920,10 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         }
         else
         {
-            ImGui::TextDisabled("This action does not decide its own end; it uses the free transitions below.");
+            ImGui::TextDisabled("This action does not decide its own end; see Free transitions in the shared settings below.");
         }
         ImGui::PopID();
     }
-    if (ImGui::CollapsingHeader("Free transitions (idle, move, air, landing)"))
-    {
-        ImGui::PushID("FreeTransitions");
-        isChanged |= DrawTransitions(editor.ActionSettings.FreeTransitions, nullptr);
-        ImGui::PopID();
-    }
-    isChanged |= DrawCameraShots(editor.ActionSettings, character);
     if (ImGui::CollapsingHeader("Charge levels"))
     {
         ImGui::BeginDisabled(!usage.IsChargeUsed);
@@ -935,6 +953,16 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         ImGui::EndDisabled();
         ImGui::TextWrapped("Only Hold phases use charge levels. Minimum times must be positive and increasing.");
     }
+
+    ImGui::SeparatorText("Shared across all actions");
+    ImGui::TextWrapped("These settings are shared across all actions, regardless of the action selected above.");
+    if (ImGui::CollapsingHeader("Free transitions (idle, move, air, landing)"))
+    {
+        ImGui::PushID("FreeTransitions");
+        isChanged |= DrawTransitions(editor.ActionSettings.FreeTransitions, nullptr);
+        ImGui::PopID();
+    }
+    isChanged |= DrawCameraShots(editor.ActionSettings, character, cameraShotToEdit);
     if (isChanged)
     {
         editor.IsActionSettingsModified = true;
@@ -944,6 +972,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     {
         ImGui::TextWrapped("Draft has invalid values or incompatible phase rules. Correct these before applying.");
     }
+    ImGui::EndChild();
     ImGui::PopID();
 }
 
@@ -952,26 +981,13 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     editor.Initialize(character);
     ImGui::PushID("Animations");
     FileControls(editor, character, false);
+    ImGui::BeginChild("Animation settings");
     static LucianAnimationState s_SelectedAnimation = LucianAnimationState::Idle;
     SelectAnimation("Animation", s_SelectedAnimation);
-    LucianAnimationDefinition& animationDefinition = editor.AnimationDefinitions.*kAnimations[static_cast<std::size_t>(s_SelectedAnimation)].Definition;
-    bool isChanged = Text("Animation file", animationDefinition.AnimationFile);
-    ImGui::TextDisabled("Relative to assets/model/DrHeart_Lucian_SF/Anim/");
-    isChanged |= Text("Mirror animation file", animationDefinition.MirrorAnimationFile);
-    ImGui::SetItemTooltip("Optional left/right mirrored copy of the clip. Used by RunToStop: the version whose front foot "
-        "matches the pose when stopping is played. Empty = no mirror.");
-    isChanged |= ImGui::Checkbox("Loop", &animationDefinition.IsLooping);
-    isChanged |= ImGui::Checkbox("Foot IK enabled", &animationDefinition.IsFootIKEnabled);
-    isChanged |= Number("Foot IK min contact range", animationDefinition.FootIKMinContactRange);
-    isChanged |= Number("Model yaw offset (degrees)", animationDefinition.ModelYawOffsetDegrees);
-    if (isChanged)
-    {
-        editor.IsAnimationDefinitionsModified = true;
-        editor.Message.clear();
-    }
+    ImGui::SeparatorText("Preview");
     ImGui::TextWrapped("Playback speed and clip range belong to Actions. Preview uses the last applied settings.");
     ImGui::BeginDisabled(!character.IsAlive() || editor.IsPending());
-    if (ImGui::Button("Play s_SelectedAnimation animation"))
+    if (ImGui::Button("Play preview"))
     {
         character.StartAnimationPreview(s_SelectedAnimation);
     }
@@ -989,6 +1005,23 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     }
     ImGui::EndDisabled();
     ImGui::EndDisabled();
+    ImGui::SeparatorText("Animation settings");
+    LucianAnimationDefinition& animationDefinition = editor.AnimationDefinitions.*kAnimations[static_cast<std::size_t>(s_SelectedAnimation)].Definition;
+    bool isChanged = Text("Animation file", animationDefinition.AnimationFile);
+    ImGui::TextDisabled("Relative to assets/model/DrHeart_Lucian_SF/Anim/");
+    isChanged |= Text("Mirror animation file", animationDefinition.MirrorAnimationFile);
+    ImGui::SetItemTooltip("Optional left/right mirrored copy of the clip. Used by RunToStop: the version whose front foot "
+        "matches the pose when stopping is played. Empty = no mirror.");
+    isChanged |= ImGui::Checkbox("Loop", &animationDefinition.IsLooping);
+    isChanged |= ImGui::Checkbox("Foot IK enabled", &animationDefinition.IsFootIKEnabled);
+    isChanged |= Number("Foot IK min contact range", animationDefinition.FootIKMinContactRange);
+    isChanged |= Number("Model yaw offset (degrees)", animationDefinition.ModelYawOffsetDegrees);
+    if (isChanged)
+    {
+        editor.IsAnimationDefinitionsModified = true;
+        editor.Message.clear();
+    }
+    ImGui::EndChild();
     ImGui::PopID();
 }
 
@@ -1053,6 +1086,8 @@ void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
     {
         ImGui::TextWrapped("%s", s_BodyMessage.c_str());
     }
+    ImGui::Separator();
+    ImGui::BeginChild("Body settings");
     bool isEdited = false;
     ImGui::SeparatorText("Drone");
     bool isDroneHover = character.IsDroneHoverEnabled();
@@ -1109,6 +1144,7 @@ void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
         ImGui::SetItemTooltip("目標位置がこれ以上跳んだら慣性を捨てて目標へ戻す。");
         ImGui::TreePop();
     }
+    ImGui::EndChild();
     if (isEdited)
     {
         s_IsBodyModified = true;

@@ -13,6 +13,7 @@
 
 #include "Tools/Editor/Character/ImGui_LucianSettings.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 
 namespace
@@ -325,8 +326,6 @@ namespace
         LucianAnimationController& animationController = character.GetAnimationController();
         ImGui::SeparatorText("Pair settings");
         ImGui::TextWrapped("Pairs without their own settings use Defaults. Before End starts the visual blend Early Seconds before the source phase ends, so it follows the phase's hold point, speed and duration. It needs the next action to be known. Action timing, movement and input gates keep their original rules.");
-        SelectState("From State", s_Editor.From);
-        SelectState("To State", s_Editor.To);
         if (s_Editor.From != s_Editor.To)
         {
             ImGui::TextDisabled((draft.Find(s_Editor.From, s_Editor.To)) ? "This pair has its own settings." : "This pair uses Defaults.");
@@ -394,22 +393,20 @@ namespace
             isChanged = true;
         }
         ImGui::EndDisabled();
-        settings = animationController.GetTransitionSettings(s_Editor.From, s_Editor.To);
-        ImGui::SeparatorText("Transition Preview");
-        DrawTimeline(animationController, s_Editor.From, s_Editor.To, settings, sourcePhaseSeconds);
         return isChanged;
     }
 
     void DrawPreview(LucianCharacter& character)
     {
         LucianAnimationController& animationController = character.GetAnimationController();
-        ImGui::SeparatorText("Character Preview");
-        ImGui::TextWrapped("Preview pauses this character's controls and movement. Stop Preview returns to idle.");
+        ImGui::SeparatorText("Preview");
+        ImGui::TextWrapped("Preview pauses this character's controls and movement. Stop preview returns to idle.");
         ImGui::BeginDisabled(!character.IsAlive());
-        if (ImGui::Button("Play From State"))
+        if (ImGui::Button("Play preview"))
         {
             character.StartAnimationPreview(s_Editor.From);
         }
+        ImGui::SetItemTooltip("Play the source animation.");
         ImGui::SameLine();
         ImGui::BeginDisabled(!animationController.IsPreviewing() || animationController.GetAnimationState() != s_Editor.From || s_Editor.From == s_Editor.To);
         if (ImGui::Button("Start Blend To Target"))
@@ -418,7 +415,7 @@ namespace
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
-        if (ImGui::Button("Stop Preview"))
+        if (ImGui::Button("Stop preview"))
         {
             StopPreview(&character);
         }
@@ -431,6 +428,8 @@ namespace
         }
         ImGui::EndDisabled();
         ImGui::Text("Playing: %s", LucianAnimationTransitions::GetAnimationStateName(animationController.GetAnimationState()));
+        // 再生状態が変わっても下の設定欄が動かないよう、非表示の行も高さを確保する。
+        const ImVec2 textRowSize(0.0f, ImGui::GetTextLineHeight());
         if (animationController.GetDisplayAnimationState() != animationController.GetAnimationState())
         {
             ImGui::Text(
@@ -439,41 +438,47 @@ namespace
                 animationController.GetDisplayClipRatio(),
                 animationController.GetClipRatio());
         }
+        else
+        {
+            ImGui::Dummy(textRowSize);
+        }
         if (const std::optional<LucianAnimationController::State> pending = animationController.GetPreviewPendingAnimation())
         {
             ImGui::Text("Waiting for early start: %s", LucianAnimationTransitions::GetAnimationStateName(*pending));
+        }
+        else
+        {
+            ImGui::Dummy(textRowSize);
         }
         if (animationController.IsTransitioning())
         {
             ImGui::Text("Blend from: %s", LucianAnimationTransitions::GetAnimationStateName(animationController.GetTransitionSource()));
             ImGui::ProgressBar(animationController.GetTransitionProgress());
         }
+        else
+        {
+            ImGui::Dummy(textRowSize);
+            ImGui::Dummy(ImVec2(0.0f, ImGui::GetFrameHeight()));
+        }
+        const AnimationTransitionSettings settings = animationController.GetTransitionSettings(s_Editor.From, s_Editor.To);
+        DrawTimeline(animationController, s_Editor.From, s_Editor.To, settings, GetSourcePhaseSeconds(character, s_Editor.From));
     }
 
     void DrawFileControls(SceneEditor& editor)
     {
-        ImGui::SeparatorText("Shared transition settings");
-        ImGui::TextWrapped("Shared by all Lucian instances. Saved to %s.", LucianAnimationTransitions::kDefaultPath);
-        if (ImGui::Button("Save animation transitions"))
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw(
+            "Transitions", "all Lucian", LucianAnimationTransitions::kDefaultPath, editor.IsAnimationModified());
+        if (action == ImGui_SettingsBar::Action::Save)
         {
             std::string error;
-            s_Editor.Message = (editor.SaveAnimationSettings(error)) ? "Saved animation transitions." : error;
+            s_Editor.Message = editor.SaveAnimationSettings(error) ? "Saved animation transitions." : error;
         }
-        ImGui::SameLine();
-        if (ImGui::Button("Reload animation transitions"))
+        else if (action == ImGui_SettingsBar::Action::Reload)
         {
             std::string error;
-            s_Editor.Message = (editor.ReloadAnimationSettings(error)) ? "Loaded transition settings." : error;
+            s_Editor.Message = editor.ReloadAnimationSettings(error) ? "Loaded transition settings." : error;
         }
-        ImGui::SameLine();
-        if (ImGui::Button("Reset All Pairs"))
-        {
-            LucianAnimationTransitions draft = editor.GetAnimationSettings();
-            draft.ResetAll();
-            editor.SetAnimationSettings(draft);
-            s_Editor.Message = "All pairs now use Defaults. Save to keep this change.";
-        }
-        ImGui::TextUnformatted((editor.IsAnimationModified()) ? "Unsaved transition changes" : "Transitions saved");
+        ImGui::TextDisabled("Changes apply immediately.");
         if (!s_Editor.Message.empty())
         {
             ImGui::TextWrapped("%s", s_Editor.Message.c_str());
@@ -508,7 +513,9 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
         ImGui::SetNextWindowFocus();
         s_Editor.IsFocusRequested = false;
     }
-    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Animation), &isOpen))
+    // タブとファイル操作を固定し、設定欄だけを子ウィンドウでスクロールする。
+    constexpr ImGuiWindowFlags kWindowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+    if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Animation), &isOpen, kWindowFlags))
     {
         if (!character)
         {
@@ -529,17 +536,30 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
                 ImGui_LucianSettings::DrawAnimations(editor.GetCharacterSettingsEditor(), *character);
                 ImGui::EndTabItem();
             }
-            if (ImGui::BeginTabItem("Transitions"))
+            if (ImGui::BeginTabItem("Animation blends"))
             {
+                DrawFileControls(editor);
+                ImGui::Separator();
+                ImGui::BeginChild("Transition settings");
+                ImGui::SeparatorText("Transition pair");
+                SelectState("From State", s_Editor.From);
+                SelectState("To State", s_Editor.To);
+                DrawPreview(*character);
+
                 LucianAnimationTransitions draft = editor.GetAnimationSettings();
                 bool isChanged = DrawDefaults(draft);
+                if (ImGui::Button("Reset All Pairs"))
+                {
+                    draft.ResetAll();
+                    isChanged = true;
+                    s_Editor.Message = "All pairs now use Defaults. Save to keep this change.";
+                }
                 isChanged |= DrawSettings(*character, draft);
                 if (isChanged)
                 {
                     editor.SetAnimationSettings(draft);
                 }
-                DrawPreview(*character);
-                DrawFileControls(editor);
+                ImGui::EndChild();
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Body"))

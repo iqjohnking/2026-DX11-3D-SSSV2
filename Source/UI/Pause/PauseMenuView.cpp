@@ -48,7 +48,7 @@ void PauseMenuView::Text(const DrawContext& c, const wchar_t* label, float left,
 {
     TextStyle style;
     style.Font = FontName::NotoSansJP;
-    style.Size = c.Style.FontSize;
+    style.Size = c.Style.FontSize * (c.Height / c.Style.ReferenceHeight);
     style.Weight = DWRITE_FONT_WEIGHT_BOLD;
     style.Color = D2D1::ColorF(color.x, color.y, color.z, color.w);
     style.Alignment = isCentered ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING;
@@ -105,7 +105,7 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
         if (!state.Message.empty())
         {
             TextStyle style;
-            style.Size = s.FontSize;
+            style.Size = s.FontSize * (h / s.ReferenceHeight);
             style.Color = D2D1::ColorF(s.Text.x, s.Text.y, s.Text.z, s.Text.w);
             if (SUCCEEDED(text->SetFont(style)))
             {
@@ -158,7 +158,8 @@ void PauseMenuView::DrawChoiceRow(const DrawContext& c, const PreferenceBinding&
     {
         totalWeight += static_cast<float>(label(choice).size()) + s.ChoiceTextPadding;
     }
-    const float usableWidth = c.Width * controlWidth - s.ChoiceGap * static_cast<float>(count - 1);
+    const float choiceGap = s.ChoiceGap * (c.Height / s.ReferenceHeight);
+    const float usableWidth = c.Width * controlWidth - choiceGap * static_cast<float>(count - 1);
     float x = controlLeft;
     for (int choice = 0; choice < count; ++choice)
     {
@@ -173,7 +174,7 @@ void PauseMenuView::DrawChoiceRow(const DrawContext& c, const PreferenceBinding&
             textColor = Color(0.45f, 0.45f, 0.45f, 1.0f);
         }
         Text(c, label(choice).c_str(), x, controlTop, width, controlHeight, textColor, true);
-        x += width + s.ChoiceGap;
+        x += width + choiceGap;
     }
 }
 

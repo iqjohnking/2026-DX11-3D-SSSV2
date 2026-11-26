@@ -16,6 +16,7 @@ namespace
     };
     const StyleField kStyleFields[] =
     {
+        {"referenceHeight", &PauseMenuStyle::ReferenceHeight, true},
         {"fontSize", &PauseMenuStyle::FontSize, true},
         {"titleLeft", &PauseMenuStyle::TitleLeft},
         {"titleTop", &PauseMenuStyle::TitleTop},
