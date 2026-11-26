@@ -802,7 +802,7 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     {
         TryInteract();
     }
-    int switchDirection = 0;
+    std::optional<DirectX::SimpleMath::Vector2> switchDirection;
     if (GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D && GetLockOnTargetPosition().has_value())
     {
         switchDirection = input->GetLockTargetSwitchDirection(m_LockOn.GetSettings().SwitchStickDeadZone);
@@ -811,13 +811,9 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     {
         m_LockOn.Clear();
     }
-    else if (switchDirection < 0)
+    else if (switchDirection.has_value())
     {
-        TryChangeLockOnTarget(false);
-    }
-    else if (switchDirection > 0)
-    {
-        TryChangeLockOnTarget(true);
+        TryChangeLockOnTarget(*switchDirection);
     }
     else if (input->IsPressed(InputAction::LockOn))
     {
@@ -867,11 +863,11 @@ LucianCharacter::ActionResult LucianCharacter::TryToggleLockOn()
     return ActionResult::Rejected;
 }
 
-LucianCharacter::ActionResult LucianCharacter::TryChangeLockOnTarget(bool isNext)
+LucianCharacter::ActionResult LucianCharacter::TryChangeLockOnTarget(const DirectX::SimpleMath::Vector2& switchDirection)
 {
     if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
 
-    const bool hasChanged = m_LockOn.ChangeTarget(isNext, GetGameplayCamera());
+    const bool hasChanged = m_LockOn.ChangeTarget(switchDirection, GetGameplayCamera());
     if (hasChanged)
     {
         return ActionResult::Started;

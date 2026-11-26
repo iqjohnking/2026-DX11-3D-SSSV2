@@ -188,8 +188,8 @@
         "hitEffect": "SwordHit"
     },
     "lockOn": {
-        "acquireDistance": 20.0,
-        "releaseDistance": 25.0,
+        "acquireDistance": 30.0,
+        "releaseDistance": 35.0,
         "switchStickDeadZone": 0.5,
         "attackAssistDistance": 6.0,
         "framing": {

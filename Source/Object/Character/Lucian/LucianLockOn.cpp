@@ -1,12 +1,11 @@
 ﻿#include "Object/Character/Lucian/LucianLockOn.h"
 
-#include <algorithm>
 #include <cmath>
-#include <cstddef>
+#include <limits>
 #include <memory>
-#include <vector>
 
 #include "Camera/Camera.h"
+#include "Graphics/Device/Renderer.h"
 #include "Object/Character/CharacterBase.h"
 #include "Object/ObjectManager.h"
 
@@ -14,6 +13,22 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
+    constexpr float kSwitchMinDirectionDot = 0.70710678f; // cos(45°)
+    // 45° 内に候補が無い時だけ使う範囲。反対側の敵へは切り替えない。
+    constexpr float kSwitchFallbackDirectionDot = -0.17364818f; // cos(100°)
+    constexpr float kSwitchAnglePenalty = 2.0f;
+
+    std::optional<Vector2> ProjectToNdc(const Vector3& position, const Matrix& viewProjection)
+    {
+        const Vector4 clip = Vector4::Transform(Vector4(position.x, position.y, position.z, 1.0f), viewProjection);
+        if (clip.w <= 0.0f || !std::isfinite(clip.w)) return std::nullopt;
+
+        const Vector2 ndc{clip.x / clip.w, clip.y / clip.w};
+        if (!std::isfinite(ndc.x) || !std::isfinite(ndc.y)) return std::nullopt;
+
+        return ndc;
+    }
+
     // 有効な Hurt 判定の中心を照準にし、無ければ移動用カプセルの中心を使う。
     Vector3 GetLockOnPosition(const CharacterBase& targetCharacter)
     {
@@ -42,7 +57,7 @@ bool LucianLockOn::Update(const Camera* camera)
     if (!target || !target->IsAlive())
     {
         // 死亡・削除時は通常の取得条件で次の敵を探す。
-        m_TargetId = SelectTarget(0, camera);
+        m_TargetId = SelectTarget(camera);
     }
     else
     {
@@ -59,15 +74,13 @@ bool LucianLockOn::Toggle(const Camera* camera)
         Clear();
         return true;
     }
-    m_TargetId = SelectTarget(0, camera);
+    m_TargetId = SelectTarget(camera);
     return m_TargetId != 0;
 }
 
-bool LucianLockOn::ChangeTarget(bool isNext, const Camera* camera)
+bool LucianLockOn::ChangeTarget(const Vector2& switchDirection, const Camera* camera)
 {
-    if (!GetTargetPosition().has_value()) return false;
-
-    const std::uint64_t targetId = SelectTarget(isNext ? 1 : -1, camera);
+    const std::uint64_t targetId = SelectTarget(camera, switchDirection);
     if (targetId == 0 || targetId == m_TargetId) return false;
 
     m_TargetId = targetId;
@@ -98,108 +111,123 @@ std::optional<Vector3> LucianLockOn::GetTargetPosition() const
 
 std::optional<Vector3> LucianLockOn::GetCandidatePosition(const Camera* camera) const
 {
-    const std::uint64_t candidateId = SelectTarget(0, camera);
+    const std::uint64_t candidateId = SelectTarget(camera);
     const CharacterBase* candidate = dynamic_cast<const CharacterBase*>(m_Objects.FindObject(candidateId));
     if (!candidate || !IsCandidate(*candidate, m_Settings.AcquireDistance)) return std::nullopt;
 
     return GetLockOnPosition(*candidate);
 }
 
-std::uint64_t LucianLockOn::SelectTarget(int switchDirection, const Camera* gameplayCamera) const
+std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std::optional<Vector2>& switchDirection) const
 {
     if (!gameplayCamera) return 0;
 
-    const Camera& camera = *gameplayCamera;
-    Vector3 forward = camera.GetTarget() - camera.GetPosition();
-    if (forward.LengthSquared() < 1.0e-6f) return 0;
-
-    forward.Normalize();
-    Vector3 right = Vector3::Up.Cross(forward);
-    if (right.LengthSquared() < 1.0e-6f) return 0;
-
-    right.Normalize();
-    struct Candidate
+    float aspectRatio = 1.0f;
+    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
     {
-        std::uint64_t Id;
-        float CenterScore;
-        float HorizontalAngle;
-        float CameraDistance;
-    };
+        const UINT width = renderer->GetWidth();
+        const UINT height = renderer->GetHeight();
+        if (width > 0 && height > 0)
+        {
+            aspectRatio = static_cast<float>(width) / static_cast<float>(height);
+        }
+    }
 
-    // ワールド内のオブジェクトからキャラクターを探し、敵と距離の条件で絞る。
-    std::vector<Candidate> candidates;
+    const Camera& camera = *gameplayCamera;
+    const Matrix viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(aspectRatio);
+    const bool isSwitching = switchDirection.has_value();
+    Vector2 origin = Vector2::Zero;
+    if (isSwitching)
+    {
+        const std::optional<Vector3> currentPosition = GetTargetPosition();
+        if (!currentPosition.has_value()) return 0;
+
+        // 現在の対象がカメラの後ろに回ったときは画面中央を基準にする。
+        origin = ProjectToNdc(*currentPosition, viewProjection).value_or(Vector2::Zero);
+    }
+
+    Vector3 forward = camera.GetTarget() - camera.GetPosition();
+    forward.Normalize();
+    std::uint64_t bestTargetId = 0;
+    std::uint64_t bestOnScreenId = 0;
+    float bestOnScreenDistanceSquared = std::numeric_limits<float>::infinity();
+    float bestCameraDistance = std::numeric_limits<float>::infinity();
+    float bestCenterScore = 0.0f;
+    float bestSwitchScore = std::numeric_limits<float>::infinity();
+    std::uint64_t bestFallbackId = 0;
+    float bestFallbackScore = std::numeric_limits<float>::infinity();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
         const CharacterBase* enemy = dynamic_cast<const CharacterBase*>(object.get());
-        if (!enemy)
+        if (!enemy || (isSwitching && enemy->GetId() == m_TargetId))
         {
             continue;
         }
-        // 現在の対象には解除距離、それ以外には新規取得距離を使う。
-        const float maxDistance = (enemy->GetId() == m_TargetId) ?
-            m_Settings.ReleaseDistance : m_Settings.AcquireDistance;
+        const float maxDistance = (enemy->GetId() == m_TargetId) ? m_Settings.ReleaseDistance : m_Settings.AcquireDistance;
         if (!IsCandidate(*enemy, maxDistance))
         {
             continue;
         }
-        Vector3 direction = GetLockOnPosition(*enemy) - camera.GetPosition();
-        const float cameraDistance = direction.Length();
-        if (cameraDistance < 1.0e-6f)
+        const Vector3 position = GetLockOnPosition(*enemy);
+        const std::optional<Vector2> ndc = ProjectToNdc(position, viewProjection);
+        if (isSwitching)
         {
-            continue;
-        }
-        direction /= cameraDistance;
-        // カメラ前方の候補を残す。画面内かどうかや障害物は判定しない。
-        // 内積が 1 に近いほどカメラ中央の方向に近い。
-        const float centerScore = direction.Dot(forward);
-        if (centerScore <= 0.0f)
-        {
-            continue;
-        }
-        const float horizontalAngle = std::atan2(direction.Dot(right), centerScore);
-        candidates.push_back({enemy->GetId(), centerScore, horizontalAngle, cameraDistance});
-    }
+            if (!ndc.has_value()) continue;
 
-    if (candidates.empty()) return 0;
+            Vector2 offset = *ndc - origin;
+            // 画面上の距離と角度を求めるため、横方向をビューポートの縦横比で補正する。
+            offset.x *= aspectRatio;
+            const float distance = offset.Length();
+            if (distance <= 0.0f) continue;
 
-    if (switchDirection == 0)
-    {
-        // 画面中央に近い敵を優先し、同じ方向なら近い敵を選ぶ。
-        const std::vector<Candidate>::iterator best = std::max_element(candidates.begin(), candidates.end(),
-            [](const Candidate& leftCandidate, const Candidate& rightCandidate)
+            const float directionDot = (offset / distance).Dot(*switchDirection);
+            if (directionDot < kSwitchFallbackDirectionDot) continue;
+
+            const float score = distance * (1.0f + (1.0f - directionDot) * kSwitchAnglePenalty);
+            if (directionDot >= kSwitchMinDirectionDot && score < bestSwitchScore)
             {
-                if (leftCandidate.CenterScore != rightCandidate.CenterScore)
-                {
-                    return leftCandidate.CenterScore < rightCandidate.CenterScore;
-                }
-                return leftCandidate.CameraDistance > rightCandidate.CameraDistance;
-            });
-        return best->Id;
-    }
-    // 左右の角度順に並べ、端では反対側へ循環する。
-    std::sort(candidates.begin(), candidates.end(), [](const Candidate& leftCandidate, const Candidate& rightCandidate)
-    {
-        if (leftCandidate.HorizontalAngle != rightCandidate.HorizontalAngle)
-        {
-            return leftCandidate.HorizontalAngle < rightCandidate.HorizontalAngle;
+                bestSwitchScore = score;
+                bestTargetId = enemy->GetId();
+            }
+            if (score < bestFallbackScore)
+            {
+                bestFallbackScore = score;
+                bestFallbackId = enemy->GetId();
+            }
+            continue;
         }
-        return leftCandidate.Id < rightCandidate.Id;
-    });
 
-    const std::vector<Candidate>::iterator currentCandidate = std::find_if(candidates.begin(), candidates.end(),
-        [this](const Candidate& candidate) { return candidate.Id == m_TargetId; });
-    if (currentCandidate == candidates.end())
-    {
-        return SelectTarget(0, gameplayCamera);
+        const Vector3 toEnemy = position - camera.GetPosition();
+        const float cameraDistance = toEnemy.Length();
+        if (ndc.has_value() && std::abs(ndc->x) <= 1.0f && std::abs(ndc->y) <= 1.0f)
+        {
+            // 切替と同じく横を縦横比で補正し、見た目の距離で画面中央に近い敵を選ぶ。
+            const float distanceSquared = Vector2(ndc->x * aspectRatio, ndc->y).LengthSquared();
+            if (distanceSquared < bestOnScreenDistanceSquared ||
+                (distanceSquared == bestOnScreenDistanceSquared && cameraDistance < bestCameraDistance))
+            {
+                bestOnScreenDistanceSquared = distanceSquared;
+                bestCameraDistance = cameraDistance;
+                bestOnScreenId = enemy->GetId();
+            }
+        }
+        else if (bestOnScreenId == 0 && cameraDistance >= 1.0e-6f)
+        {
+            const float centerScore = (toEnemy / cameraDistance).Dot(forward);
+            if (centerScore > 0.0f && (centerScore > bestCenterScore ||
+                (centerScore == bestCenterScore && cameraDistance < bestCameraDistance)))
+            {
+                bestCenterScore = centerScore;
+                bestCameraDistance = cameraDistance;
+                bestTargetId = enemy->GetId();
+            }
+        }
     }
-    const std::size_t currentIndex = static_cast<std::size_t>(currentCandidate - candidates.begin());
-    const std::size_t candidateCount = candidates.size();
-    const std::size_t nextIndex = (currentIndex + 1) % candidateCount;
-    const std::size_t previousIndex = (currentIndex + candidateCount - 1) % candidateCount;
-    if (switchDirection > 0)
-    {
-        return candidates[nextIndex].Id;
-    }
-    return candidates[previousIndex].Id;
+
+    if (bestOnScreenId != 0) return bestOnScreenId;
+
+    if (isSwitching && bestTargetId == 0) return bestFallbackId;
+
+    return bestTargetId;
 }
 

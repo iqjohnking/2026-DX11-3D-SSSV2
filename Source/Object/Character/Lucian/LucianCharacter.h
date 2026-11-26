@@ -74,7 +74,7 @@ public:
     void SetPresentationOpacity(float opacity) { m_PresentationOpacity = std::clamp(opacity, 0.0f, 1.0f); }
     ActionResult TryInteract();
     ActionResult TryToggleLockOn();
-    ActionResult TryChangeLockOnTarget(bool isNext);
+    ActionResult TryChangeLockOnTarget(const DirectX::SimpleMath::Vector2& switchDirection);
     // 対象の所有権は持たず、毎フレーム所属シーンから再検索する。
     std::uint64_t GetLockOnTargetId() const override { return m_LockOn.GetTargetId(); }
     // カメラと子機は同じ受撃判定の中心を使う。失効した対象は返さない。

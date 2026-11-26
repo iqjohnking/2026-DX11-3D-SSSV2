@@ -172,7 +172,8 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
     m_IsKeyboardAvailable = input.IsActive() && !isKeyboardCaptured;
     m_IsMouseAvailable = input.IsActive() && !isMouseCaptured;
     m_IsGamepadAvailable = false;
-    m_PreviousRightStickX = 0.0f;
+    m_RightStick = Vector2::Zero;
+    m_PreviousRightStick = Vector2::Zero;
     // フォーカス喪失は通常の解放と区別し、全信号を消す。
     if (!input.IsActive())
     {
@@ -206,8 +207,14 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
     // キーボード・マウスのプレイヤー操作。切替状態はここに持たない。
     SetButton(InputAction::Walk, control);
     SetButton(InputAction::PodRelease, AnyOf(leftMouse, rightMouse));
-    SetButton(InputAction::LockTargetLookPrevious, ReadGameKey(input, isKeyboardCaptured, 'J'));
-    SetButton(InputAction::LockTargetLookNext, ReadGameKey(input, isKeyboardCaptured, 'L'));
+    const ButtonSample lookLeft = ReadGameKey(input, isKeyboardCaptured, 'J');
+    const ButtonSample lookRight = ReadGameKey(input, isKeyboardCaptured, 'L');
+    const ButtonSample lookUp = ReadGameKey(input, isKeyboardCaptured, 'I');
+    const ButtonSample lookDown = ReadGameKey(input, isKeyboardCaptured, 'K');
+    SetButton(InputAction::LockTargetLookPrevious, lookLeft);
+    SetButton(InputAction::LockTargetLookNext, lookRight);
+    SetButton(InputAction::LockTargetLookUp, lookUp);
+    SetButton(InputAction::LockTargetLookDown, lookDown);
 
     const float horizontal = static_cast<float>(ReadGameKey(input, isKeyboardCaptured, kMoveRight).IsDown) - static_cast<float>(ReadGameKey(input, isKeyboardCaptured, kMoveLeft).IsDown);
     const float forward = static_cast<float>(ReadGameKey(input, isKeyboardCaptured, kMoveForward).IsDown) - static_cast<float>(ReadGameKey(input, isKeyboardCaptured, kMoveBackward).IsDown);
@@ -221,8 +228,8 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
         forward);
     InputActions::ActionState& look = m_States[static_cast<std::size_t>(InputAction::CameraLook)];
     look.Value = Vector3(
-        static_cast<float>(ReadGameKey(input, isKeyboardCaptured, 'L').IsDown) - static_cast<float>(ReadGameKey(input, isKeyboardCaptured, 'J').IsDown),
-        static_cast<float>(ReadGameKey(input, isKeyboardCaptured, 'I').IsDown) - static_cast<float>(ReadGameKey(input, isKeyboardCaptured, 'K').IsDown),
+        static_cast<float>(lookRight.IsDown) - static_cast<float>(lookLeft.IsDown),
+        static_cast<float>(lookUp.IsDown) - static_cast<float>(lookDown.IsDown),
         0.0f);
     m_States[static_cast<std::size_t>(InputAction::PodAim)].Value = look.Value;
     const MouseInput& mouse = input.GetMouse();
@@ -262,8 +269,10 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
             realDeltaTime);
         look.GamepadValue = Vector3(rightStick.x, rightStick.y, 0.0f);
         m_States[static_cast<std::size_t>(InputAction::PodAim)].GamepadValue = look.GamepadValue;
+        // 対象切替は軸ごとのデッドゾーンを通す前の長さで判定する。
+        m_RightStick = {gamepad.rightThumbstickX, gamepad.rightThumbstickY};
         // 復帰・再接続時も InputManager と同じ比較基準を使う。
-        m_PreviousRightStickX = ApplyDeadZone(state.PreviousGamepad.rightThumbstickX);
+        m_PreviousRightStick = {state.PreviousGamepad.rightThumbstickX, state.PreviousGamepad.rightThumbstickY};
         lockTrigger = {gamepad.leftTrigger >= kTriggerThreshold,
             state.PreviousGamepad.leftTrigger >= kTriggerThreshold};
         trigger = {gamepad.rightTrigger >= kTriggerThreshold,
@@ -362,22 +371,28 @@ bool InputActions::IsActionAvailable(InputAction action) const
     return true;
 }
 
-int InputActions::GetLockTargetSwitchDirection(float stickDeadZone) const
+std::optional<Vector2> InputActions::GetLockTargetSwitchDirection(float stickDeadZone) const
 {
-    if (!IsActionAvailable(InputAction::LockTargetLookPrevious)) return 0;
+    if (!IsActionAvailable(InputAction::LockTargetLookPrevious)) return std::nullopt;
 
-    if (IsPressed(InputAction::LockTargetLookPrevious)) return -1;
+    Vector2 keyboardDirection{
+        static_cast<float>(IsPressed(InputAction::LockTargetLookNext)) - static_cast<float>(IsPressed(InputAction::LockTargetLookPrevious)),
+        static_cast<float>(IsPressed(InputAction::LockTargetLookUp)) - static_cast<float>(IsPressed(InputAction::LockTargetLookDown))};
+    if (keyboardDirection.LengthSquared() > 0.0f)
+    {
+        keyboardDirection.Normalize();
+        return keyboardDirection;
+    }
 
-    if (IsPressed(InputAction::LockTargetLookNext)) return 1;
+    if (!std::isfinite(stickDeadZone) || stickDeadZone <= 0.0f || stickDeadZone >= 1.0f) return std::nullopt;
 
-    if (!std::isfinite(stickDeadZone) || stickDeadZone <= 0.0f || stickDeadZone >= 1.0f) return 0;
-
-    const float current = m_States[static_cast<std::size_t>(InputAction::PodAim)].GamepadValue.x;
-    if (current <= -stickDeadZone && m_PreviousRightStickX > -stickDeadZone) return -1;
-
-    if (current >= stickDeadZone && m_PreviousRightStickX < stickDeadZone) return 1;
-
-    return 0;
+    const float previousLength = m_PreviousRightStick.Length();
+    const float currentLength = m_RightStick.Length();
+    if (previousLength < stickDeadZone && currentLength >= stickDeadZone)
+    {
+        return m_RightStick / currentLength;
+    }
+    return std::nullopt;
 }
 
 bool InputActions::IsDown(InputAction action) const
@@ -512,7 +527,8 @@ void InputActions::Shutdown()
     m_States = {};
     m_InputMode = InputMode::Player;
     m_IsKeyboardAvailable = m_IsMouseAvailable = m_IsGamepadAvailable = false;
-    m_PreviousRightStickX = 0.0f;
+    m_RightStick = Vector2::Zero;
+    m_PreviousRightStick = Vector2::Zero;
     m_LeftStickSnapback = {};
     m_RightStickSnapback = {};
     m_ConsumedGamepadButtons = 0;

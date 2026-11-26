@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -54,6 +55,8 @@ enum class InputAction
     // 通常の視点キーを、3D ロック中だけ対象切替として使う。
     LockTargetLookPrevious,
     LockTargetLookNext,
+    LockTargetLookUp,
+    LockTargetLookDown,
     PodProgram,
     CameraReset,
     SelfDestruct,
@@ -110,9 +113,8 @@ public:
     bool IsDown(InputAction action) const;
     bool IsPressed(InputAction action) const;
     bool IsReleased(InputAction action) const;
-    // J/L の押下、または右スティックが閾値を越えたフレームだけ -1/1 を返す。
-    // マウスは含めない。3D ロック中に使うかどうかはキャラクターが決める。
-    int GetLockTargetSwitchDirection(float stickDeadZone) const;
+    // 3D ロック中の対象切替用。入力があったフレームだけ画面上の単位方向を返す。
+    std::optional<DirectX::SimpleMath::Vector2> GetLockTargetSwitchDirection(float stickDeadZone) const;
     // 実際の割り当てから入力元を返す。未接続・ツール占有中の入力は含めない。outSources は毎回作り直す。
     void GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const;
     // CameraMove は右・上・前、CameraLook は右・上の方向量。
@@ -151,7 +153,8 @@ private:
     bool m_IsKeyboardAvailable = false;
     bool m_IsMouseAvailable = false;
     bool m_IsGamepadAvailable = false;
-    float m_PreviousRightStickX = 0.0f;
+    DirectX::SimpleMath::Vector2 m_RightStick{};
+    DirectX::SimpleMath::Vector2 m_PreviousRightStick{};
     StickSnapback m_LeftStickSnapback;
     StickSnapback m_RightStickSnapback;
     // 組み合わせで使ったボタンは、離すまで通常操作に戻さない。
