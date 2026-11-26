@@ -205,7 +205,7 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
     return Command::PreferencesChanged;
 }
 
-void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preferences, const UiTextData& texts, int maxResolution)
+void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preferences, const UiTextData& texts, GamepadIcons& icons, int maxResolution)
 {
     if (!IsOpen()) return;
 
@@ -220,5 +220,5 @@ void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preference
     state.IsHudVisible = m_IsHudVisible;
     state.Message = m_Message;
     state.PageOptions = GetPageOptions();
-    m_View.Draw(renderer, m_Definition, state, preferences, texts);
+    m_View.Draw(renderer, m_Definition, state, preferences, texts, icons);
 }

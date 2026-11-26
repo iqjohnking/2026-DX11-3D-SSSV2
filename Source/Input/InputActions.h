@@ -10,6 +10,11 @@
 
 class InputManager;
 
+enum class GamepadControl
+{
+    A, B, X, Y, L, R, ZL, ZR, Plus, LeftStick, RightStick, DpadVertical, DpadHorizontal, DpadAllDirections, Count
+};
+
 // 表示用の入力元。表示文字は UI 側の設定ファイルで決め、ここでは割り当てだけを返す。
 enum class InputSource { Keys, Space, Shift, MouseLeft, MouseRight, LeftStick, IsRightTriggerPressed };
 
@@ -117,6 +122,8 @@ public:
     std::optional<DirectX::SimpleMath::Vector2> GetLockTargetSwitchDirection(float stickDeadZone) const;
     // 実際の割り当てから入力元を返す。未接続・ツール占有中の入力は含めない。outSources は毎回作り直す。
     void GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const;
+    // 接続状態にかかわらず、操作提示に使うパッドの割り当てを返す。
+    static std::optional<GamepadControl> GetGamepadHintControl(InputAction action);
     // CameraMove は右・上・前、CameraLook は右・上の方向量。
     // Move も右・上・前で、水平移動だけを返す。
     // CameraLookDelta は自由カメラのドラッグ差分、MouseLookDelta は通常の視点差分。

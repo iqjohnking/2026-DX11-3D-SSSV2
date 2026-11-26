@@ -4,6 +4,7 @@
 #include "Scene/Flow/SceneFlowData.h"
 
 class Renderer;
+class GamepadIcons;
 class SpriteUI;
 
 // 場面ではなく、切り替え中だけ Game が更新・描画する画面。
@@ -15,7 +16,7 @@ public:
     bool Initialize(const SceneFlowData& data, std::string& error);
     void Restart();
     void Update(float deltaTime);
-    void Draw(Renderer& renderer, const std::string& loadError);
+    void Draw(Renderer& renderer, GamepadIcons& icons, const std::string& loadError);
 
 private:
     std::unique_ptr<SpriteUI> m_Sprite;

@@ -110,6 +110,7 @@ void GameScene::UpdateGameOverMenu()
 
 void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
 {
+    (void)input;
     m_ActionHints.clear();
     // 衝突・死亡・削除まで反映した現在のプレイヤーから、表示用の値だけを取得する。
     const std::shared_ptr<PlayableCharacterBase> player = m_Stage.GetPlayer();
@@ -145,5 +146,5 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
         }
     }
     state.ActionHints = m_ActionHints;
-    m_UIManager.Draw(renderer, camera, input, state);
+    m_UIManager.Draw(renderer, camera, game.GetGamepadIcons(), state);
 }

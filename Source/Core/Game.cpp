@@ -167,6 +167,10 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     {
         return E_FAIL;
     }
+    if (!m_GamepadIcons.Initialize(outError))
+    {
+        return E_FAIL;
+    }
     m_PauseMenu = std::make_unique<PauseMenu>();
     if (!m_PauseMenu->Initialize(outError))
     {
@@ -501,7 +505,7 @@ HRESULT Game::Draw()
     const bool isLoading = m_SceneManager->IsLoading();
     if (isLoading && m_LoadingScreen && m_Renderer->BeginLoadingScreen())
     {
-        m_LoadingScreen->Draw(*m_Renderer, m_SceneManager->GetLoadError());
+        m_LoadingScreen->Draw(*m_Renderer, m_GamepadIcons, m_SceneManager->GetLoadError());
     }
     SceneBase* scene = m_SceneManager->GetCurrentScene();
     const Camera camera = m_CameraManager->GetRenderCamera();
@@ -579,7 +583,7 @@ HRESULT Game::Draw()
     // 世界と HUD の文字を出した後に重ね、メニューの文字はこの直後の DrawText で最前面に出す。
     if (m_PauseMenu && m_PauseMenu->IsOpen())
     {
-        m_PauseMenu->Draw(*m_Renderer, m_PlayerPreferences, m_UiTexts, GetMaxResolution());
+        m_PauseMenu->Draw(*m_Renderer, m_PlayerPreferences, m_UiTexts, m_GamepadIcons, GetMaxResolution());
         const HRESULT menuText = m_Renderer->DrawText();
         if (FAILED(menuText)) return menuText;
     }
@@ -669,6 +673,7 @@ void Game::Shutdown()
     m_BulletManager->Shutdown();
     m_ParticleManager->Shutdown();
     m_LoadingScreen.reset();
+    m_GamepadIcons.Shutdown();
     m_ResourceManager->Shutdown();
     SavePreferencesIfDirty();
     if (m_PauseMenu)

@@ -25,7 +25,7 @@
     },
     "victory": {
         "text": "ステージクリア",
-        "confirmText": "Enter / A でリザルト画面へ",
+        "confirmText": "リザルト画面へ",
         "fontSize": 64.0,
         "topRatio": 0.16,
         "confirmFontSize": 28.0,

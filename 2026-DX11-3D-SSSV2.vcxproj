@@ -382,6 +382,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Sprite\SpriteBase.h" />
     <ClCompile Include="Source\UI\Elements\SpriteUI.cpp" />
     <ClInclude Include="Source\UI\Elements\SpriteUI.h" />
+    <ClInclude Include="Source\UI\Elements\GamepadIcons.h" />
+    <ClCompile Include="Source\UI\Elements\GamepadIcons.cpp" />
     <ClCompile Include="Source\Object\Sprite\SpriteBillboard.cpp" />
     <ClInclude Include="Source\Object\Sprite\SpriteBillboard.h" />
     <FxCompile Include="shader\SpriteVS.hlsl">
@@ -950,7 +952,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Flow\SceneFlowLoader.h" />
     <None Include="assets\settings\scene_flow.json" />
     <None Include="assets\texture\title_screen.png" />
-    <None Include="assets\texture\result_screen.png" />
+    <None Include="assets\texture\result_screen_full.png" />
     <None Include="assets\texture\loading\loading_atlas.dds" />
     <FxCompile Include="shader\SpriteMaskPS.hlsl">
       <ShaderType>Pixel</ShaderType>

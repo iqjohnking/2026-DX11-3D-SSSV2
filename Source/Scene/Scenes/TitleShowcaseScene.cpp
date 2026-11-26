@@ -16,6 +16,7 @@
 #include "Scene/Definition/SceneDefinitionLoader.h"
 #include "Scene/SceneManager.h"
 #include "Scene/Scenes/TitleShowcaseSettingsLoader.h"
+#include "UI/Elements/GamepadIcons.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -77,7 +78,7 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
         error = m_Settings.StagePath + ".camera: invalid perspective.";
         return false;
     }
-    if (!InitializeBackground(m_Settings.OverlayTexture, error)) return false;
+    if (!InitializeBackground(m_Settings.OverlayTexture, m_Settings.OverlayArtworkHeightRatio, false, error)) return false;
     if (!m_OpeningOverlay.Initialize(error)) return false;
     m_OpeningElapsedSeconds = 0.0f;
     if (!game.PlayBackgroundMusic(m_Settings.BackgroundMusic, error))
@@ -252,17 +253,19 @@ void TitleShowcaseScene::UpdateCamera(const LucianCharacter& player, float realD
 
 void TitleShowcaseScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
 {
-    (void)game;
     (void)camera;
     (void)input;
-    if (m_OpeningElapsedSeconds >= m_Settings.OpeningFadeInSeconds) return;
-
-    // タイトル文字も描かれた後、黒い幕を退けて画面全体を一度だけ表示する。
-    const float progress = m_OpeningElapsedSeconds / m_Settings.OpeningFadeInSeconds;
-    const float visibility = progress * progress * (3.0f - 2.0f * progress);
-    const float width = static_cast<float>(renderer.GetWidth());
-    const float height = static_cast<float>(renderer.GetHeight());
-    m_OpeningOverlay.Begin();
-    m_OpeningOverlay.AddRect(0.0f, 0.0f, width, height, Color(0.0f, 0.0f, 0.0f, 1.0f - visibility));
-    m_OpeningOverlay.Draw(renderer);
+    float visibility = 1.0f;
+    if (m_OpeningElapsedSeconds < m_Settings.OpeningFadeInSeconds)
+    {
+        // 元の黒い幕と同じ割合で操作案内も表示する。
+        const float progress = m_OpeningElapsedSeconds / m_Settings.OpeningFadeInSeconds;
+        visibility = progress * progress * (3.0f - 2.0f * progress);
+        const float width = static_cast<float>(renderer.GetWidth());
+        const float height = static_cast<float>(renderer.GetHeight());
+        m_OpeningOverlay.Begin();
+        m_OpeningOverlay.AddRect(0.0f, 0.0f, width, height, Color(0.0f, 0.0f, 0.0f, 1.0f - visibility));
+        m_OpeningOverlay.Draw(renderer);
+    }
+    game.GetGamepadIcons().DrawScreenPrompt(renderer, {game.GetUiTexts().GetText(UiTextId::PromptStart), GamepadControl::Plus}, visibility);
 }

@@ -7,6 +7,8 @@ struct SceneFlowData
 {
     std::string TitleTexture;
     std::string ResultTexture;
+    float TitleArtworkHeightRatio = 1.0f;
+    float ResultArtworkHeightRatio = 1.0f;
     std::string BackgroundMusic;
     std::string LoadingTexture;
     int Columns = 0;

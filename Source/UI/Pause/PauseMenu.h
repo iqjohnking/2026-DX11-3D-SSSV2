@@ -8,6 +8,7 @@
 
 class InputActions;
 class Renderer;
+class GamepadIcons;
 
 // Game が所有するメニュー。操作の判断だけを行い、プレイヤー設定は持たない。
 // 設定の変更や拍照モードの開始は要求として返し、採否は Game が決める。
@@ -26,7 +27,7 @@ public:
     void EnterPhotoMode();
     // current は現在の設定。PreferencesChanged のとき、変更後の全体を outProposed へ返す。
     Command Update(const InputActions& input, const PlayerPreferencesData& current, PlayerPreferencesData& outProposed, int maxResolution);
-    void Draw(Renderer& renderer, const PlayerPreferencesData& preferences, const UiTextData& texts, int maxResolution);
+    void Draw(Renderer& renderer, const PlayerPreferencesData& preferences, const UiTextData& texts, GamepadIcons& icons, int maxResolution);
     bool IsOpen() const { return m_Screen != Screen::Closed; }
     bool IsPhotoMode() const { return m_Screen == Screen::PhotoMode; }
     bool IsHudVisible() const { return !IsPhotoMode() || m_IsHudVisible; }

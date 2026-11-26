@@ -11,6 +11,7 @@ struct TitleShowcaseSettings
 {
     std::string StagePath;
     std::string OverlayTexture;
+    float OverlayArtworkHeightRatio = 1.0f;
     std::string BackgroundMusic;
     float OpeningFadeInSeconds = 0.0f;
     float TimeScale = 1.0f;

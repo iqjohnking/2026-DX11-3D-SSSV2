@@ -8,7 +8,7 @@
 #include "UI/HUD/HealthUI.h"
 
 class Renderer;
-class InputActions;
+class GamepadIcons;
 class Camera;
 
 // Draw の間だけ有効な表示値。ActionHints は呼び出し側の配列を借用する。
@@ -34,7 +34,7 @@ class GameUIManager final
 public:
     bool Initialize(const struct UiTextData& texts, std::string& error);
     void Update(float deltaTime, std::uint64_t lockOnTargetId);
-    void Draw(Renderer& renderer, const Camera& camera, const InputActions& input, const GameUIState& state);
+    void Draw(Renderer& renderer, const Camera& camera, GamepadIcons& icons, const GameUIState& state);
 
 private:
     ActionHintsUI m_ActionHintsUI;

@@ -10,13 +10,18 @@ bool TitleShowcaseSettingsLoader::Load(TitleShowcaseSettings& outSettings, std::
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
         JsonData::RequireFormatVersion(document, 3, path);
-        JsonData::CheckKeys(document, {"formatVersion", "stagePath", "overlayTexture", "backgroundMusic", "openingFadeInSeconds", "timeScale",
+        JsonData::CheckKeys(document, {"formatVersion", "stagePath", "overlayTexture", "overlayArtworkHeightRatio", "backgroundMusic", "openingFadeInSeconds", "timeScale",
             "fadeInSeconds", "fadeOutSeconds", "minShowSeconds", "maxShowSeconds", "holdSeconds",
             "cameraDistance", "pitchDegrees", "fieldOfViewDegrees", "orbitDegreesPerSecond", "targetOffset",
             "lightDirection", "lightRotationDegreesPerSecond", "initialPaletteIndex", "palettes", "shadowThreshold", "outline", "performances"}, true, path);
         TitleShowcaseSettings settings;
         JsonData::Read(document, "stagePath", settings.StagePath, path);
         JsonData::Read(document, "overlayTexture", settings.OverlayTexture, path);
+        JsonData::ReadPositive(document, "overlayArtworkHeightRatio", settings.OverlayArtworkHeightRatio, path);
+        if (settings.OverlayArtworkHeightRatio > 1.0f)
+        {
+            JsonData::Fail(path + ".overlayArtworkHeightRatio", "must not exceed 1.");
+        }
         JsonData::Read(document, "backgroundMusic", settings.BackgroundMusic, path);
         if (settings.BackgroundMusic.empty()) JsonData::Fail(path + ".backgroundMusic", "must not be empty.");
         JsonData::ReadPositive(document, "openingFadeInSeconds", settings.OpeningFadeInSeconds, path);

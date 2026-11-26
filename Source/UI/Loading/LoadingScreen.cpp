@@ -1,5 +1,7 @@
 ﻿#include "UI/Loading/LoadingScreen.h"
 
+#include "UI/Elements/GamepadIcons.h"
+
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
 
@@ -70,7 +72,7 @@ void LoadingScreen::Update(float deltaTime)
     }
 }
 
-void LoadingScreen::Draw(Renderer& renderer, const std::string& loadError)
+void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const std::string& loadError)
 {
     const float width = static_cast<float>(renderer.GetWidth());
     const float height = static_cast<float>(renderer.GetHeight());
@@ -86,8 +88,13 @@ void LoadingScreen::Draw(Renderer& renderer, const std::string& loadError)
             TextStyle style;
             style.Size = m_Data.ErrorFontSize;
             style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
-            text->SetFont(style);
-            text->DrawStringUtf8(m_Data.ErrorText, {0.0f, height * m_Data.ErrorTopRatio}, true);
+            std::wstring errorText;
+            if (SUCCEEDED(TextRenderer::ConvertUtf8(m_Data.ErrorText, errorText)))
+            {
+                const GamepadPrompt prompt{errorText, GamepadControl::Plus};
+                icons.DrawPrompts(*text, style, std::span<const GamepadPrompt>(&prompt, 1),
+                    {0.0f, height * m_Data.ErrorTopRatio}, {width, style.Size}, true);
+            }
         }
     }
 }

@@ -7,6 +7,7 @@
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
+#include "UI/Elements/GamepadIcons.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -59,7 +60,7 @@ void PauseMenuView::Text(const DrawContext& c, const wchar_t* label, float left,
 }
 
 void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definition, const PauseMenuViewState& state,
-    const PlayerPreferencesData& preferences, const UiTextData& texts)
+    const PlayerPreferencesData& preferences, const UiTextData& texts, GamepadIcons& icons)
 {
     TextRenderer* text = renderer.GetTextRenderer();
     if (state.Screen == PauseMenuScreen::Closed || !text) return;
@@ -77,8 +78,6 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
     {
         m_Quads.AddRect(0, h * s.FooterTop, w, h * (1.0f - s.FooterTop), s.Bars);
         Text(c, texts.GetText(UiTextId::PausePhoto).c_str(), w * s.PhotoTitleLeft, h * s.PhotoTitleTop, w * s.PhotoTitleWidth, h * s.TitleHeight, s.Text);
-        Text(c, texts.GetText(UiTextId::PausePhotoHint).c_str(),
-            0, h * s.FooterTextTop, w, h * s.FooterTextHeight, s.Text, true);
     }
     else
     {
@@ -100,8 +99,6 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
         {
             DrawConfirmation(c);
         }
-        const UiTextId hint = (state.Screen == PauseMenuScreen::Options) ? UiTextId::PauseOptionsHint : UiTextId::PauseMainHint;
-        Text(c, texts.GetText(hint).c_str(), 0, h * s.FooterTextTop, w, h * s.FooterTextHeight, s.Text, true);
         if (!state.Message.empty())
         {
             TextStyle style;
@@ -113,8 +110,64 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
             }
         }
     }
-    // 積んだ色塊をここで一度に GPU へ描く。文字は別経路で、Game::Draw の DrawText が最前面に重ねる。
+    // 色塊の上にアイコンを描き、文字は Game::Draw の DrawText が最後に重ねる。
     m_Quads.Draw(renderer);
+    DrawPrompts(c, icons);
+}
+
+void PauseMenuView::DrawPrompts(const DrawContext& c, GamepadIcons& icons)
+{
+    const PauseMenuStyle& s = c.Style;
+    TextStyle style;
+    style.Size = s.FontSize * (c.Height / s.ReferenceHeight);
+    style.Weight = DWRITE_FONT_WEIGHT_BOLD;
+    style.Color = D2D1::ColorF(s.Text.x, s.Text.y, s.Text.z, s.Text.w);
+    const Vector2 position{0.0f, c.Height * s.FooterTextTop};
+    const Vector2 size{c.Width, c.Height * s.FooterTextHeight};
+    const UiTextData& texts = c.Texts;
+    using Control = GamepadControl;
+
+    if (c.State.Screen == PauseMenuScreen::PhotoMode)
+    {
+        const GamepadPrompt prompts[] =
+        {
+            {texts.GetText(UiTextId::PromptMove), Control::LeftStick},
+            {texts.GetText(UiTextId::PromptHeight), Control::ZL, Control::ZR},
+            {texts.GetText(UiTextId::PromptLook), Control::RightStick},
+            {texts.GetText(UiTextId::PromptToggleHud), Control::Y},
+            {texts.GetText(UiTextId::PromptBack), Control::B, Control::Plus},
+        };
+        icons.DrawPrompts(c.TextTarget, style, prompts, position, size);
+        return;
+    }
+    if (c.State.Screen == PauseMenuScreen::Options)
+    {
+        const GamepadPrompt prompts[] =
+        {
+            {texts.GetText(UiTextId::PromptSelect), Control::DpadVertical},
+            {texts.GetText(UiTextId::PromptAdjust), Control::DpadHorizontal},
+            {texts.GetText(UiTextId::PromptChangeTab), Control::L, Control::R},
+            {texts.GetText(UiTextId::PromptResetItem), Control::Y},
+            {texts.GetText(UiTextId::PromptResetTab), Control::X},
+            {texts.GetText(UiTextId::PromptBack), Control::B},
+        };
+        icons.DrawPrompts(c.TextTarget, style, prompts, position, size);
+        return;
+    }
+    const bool isMainMenu = c.State.Screen == PauseMenuScreen::MainMenu;
+    const Control select = isMainMenu ? Control::DpadVertical : Control::DpadAllDirections;
+    std::optional<Control> secondBack;
+    if (isMainMenu)
+    {
+        secondBack = Control::Plus;
+    }
+    const GamepadPrompt prompts[] =
+    {
+        {texts.GetText(UiTextId::PromptSelect), select},
+        {texts.GetText(UiTextId::PromptConfirm), Control::A},
+        {texts.GetText(UiTextId::PromptBack), Control::B, secondBack},
+    };
+    icons.DrawPrompts(c.TextTarget, style, prompts, position, size);
 }
 
 void PauseMenuView::DrawMain(const DrawContext& c)

@@ -259,6 +259,26 @@ HRESULT TextRenderer::CreateLayout(
         layout.GetAddressOf());
 }
 
+HRESULT TextRenderer::GetStringWidth(const std::wstring& text, float& outWidth)
+{
+    ComPtr<IDWriteTextLayout> layout;
+    HRESULT result = CreateLayout(text, m_PixelSize, layout);
+    if (SUCCEEDED(result))
+    {
+        result = layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+    }
+    DWRITE_TEXT_METRICS metrics{};
+    if (SUCCEEDED(result))
+    {
+        result = layout->GetMetrics(&metrics);
+    }
+    if (SUCCEEDED(result))
+    {
+        outWidth = metrics.widthIncludingTrailingWhitespace;
+    }
+    return result;
+}
+
 HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& position, bool isShadow)
 {
     if (!MathUtil::IsFinite(position))

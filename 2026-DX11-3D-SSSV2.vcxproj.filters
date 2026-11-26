@@ -799,9 +799,15 @@
     <ClInclude Include="Source\Object\Sprite\SpriteBase.h">
       <Filter>Source\Object\Sprite</Filter>
     </ClInclude>
+    <ClCompile Include="Source\UI\Elements\GamepadIcons.cpp">
+      <Filter>Source\UI\Elements</Filter>
+    </ClCompile>
     <ClCompile Include="Source\UI\Elements\SpriteUI.cpp">
       <Filter>Source\UI\Elements</Filter>
     </ClCompile>
+    <ClInclude Include="Source\UI\Elements\GamepadIcons.h">
+      <Filter>Source\UI\Elements</Filter>
+    </ClInclude>
     <ClInclude Include="Source\UI\Elements\SpriteUI.h">
       <Filter>Source\UI\Elements</Filter>
     </ClInclude>
@@ -1762,7 +1768,7 @@
     <ClInclude Include="Source\Scene\Flow\SceneFlowLoader.h"><Filter>Source\Scene\Flow</Filter></ClInclude>
     <None Include="assets\settings\scene_flow.json"><Filter>assets\settings</Filter></None>
     <None Include="assets\texture\title_screen.png"><Filter>assets\texture</Filter></None>
-    <None Include="assets\texture\result_screen.png"><Filter>assets\texture</Filter></None>
+    <None Include="assets\texture\result_screen_full.png"><Filter>assets\texture</Filter></None>
     <None Include="assets\texture\loading\loading_atlas.dds"><Filter>assets\texture\loading</Filter></None>
     <FxCompile Include="shader\SpriteMaskPS.hlsl"><Filter>shader\Sprite</Filter></FxCompile>
   </ItemGroup>

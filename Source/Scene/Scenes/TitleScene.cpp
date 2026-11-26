@@ -6,10 +6,12 @@
 
 #include "Scene/Flow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
+#include "UI/Elements/GamepadIcons.h"
 
 bool TitleScene::Initialize(Game& game, std::string& error)
 {
-    if (!SceneBase::Initialize(game, error) || !InitializeBackground(game.GetSceneFlowData().TitleTexture, error)) return false;
+    const SceneFlowData& flow = game.GetSceneFlowData();
+    if (!SceneBase::Initialize(game, error) || !InitializeBackground(flow.TitleTexture, flow.TitleArtworkHeightRatio, true, error)) return false;
 
     const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;
     if (!game.PlayBackgroundMusic(backgroundMusic, error))
@@ -19,6 +21,13 @@ bool TitleScene::Initialize(Game& game, std::string& error)
         return false;
     }
     return true;
+}
+
+void TitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
+{
+    (void)camera;
+    (void)input;
+    game.GetGamepadIcons().DrawScreenPrompt(renderer, {game.GetUiTexts().GetText(UiTextId::PromptStart), GamepadControl::Plus});
 }
 
 void TitleScene::Update(Game& game, float deltaTime)

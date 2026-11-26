@@ -435,6 +435,27 @@ Vector3 InputActions::GetValue(InputAction action, bool isGamepadIncluded) const
     return value;
 }
 
+std::optional<GamepadControl> InputActions::GetGamepadHintControl(InputAction action)
+{
+    if (action == InputAction::Move) return GamepadControl::LeftStick;
+    for (const GameplayBinding& binding : kGameplayBindings)
+    {
+        if (binding.Action == action && binding.IsRightTriggerPressed) return GamepadControl::ZR;
+    }
+    for (const GamepadBinding& binding : kGamepadBindings)
+    {
+        if (binding.Action != action || binding.Modifier != kNoGamepadButton)
+        {
+            continue;
+        }
+        if (binding.Button == InputAPI::GameInputGamepadA) return GamepadControl::A;
+        if (binding.Button == InputAPI::GameInputGamepadX) return GamepadControl::X;
+        if (binding.Button == InputAPI::GameInputGamepadY) return GamepadControl::Y;
+        break;
+    }
+    return std::nullopt;
+}
+
 void InputActions::GetBindingSources(InputAction action, std::vector<InputBindingSource>& outSources) const
 {
     outSources.clear();

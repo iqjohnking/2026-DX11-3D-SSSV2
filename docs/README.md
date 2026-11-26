@@ -30,3 +30,4 @@
 - [Foot IK 腳懸空與拖地](トラブルシューティング/foot-ik-pelvis-drop.md)：骨盆下降、接地範圍與限制。
 - [RunToStop 的 Root Motion](トラブルシューティング/root-motion-run-to-stop.md)：煞車動作的位移與姿勢。
 - [RunTurn180 的 Root Motion](トラブルシューティング/root-motion-run-turn.md)：折返跑轉向與位移。
+- [操作提示改用手把圖示](トラブルシューティング/gamepad-input-icons.md)（PNG 載入、文字與圖示排版、舊提示裁切）。

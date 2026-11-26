@@ -57,6 +57,7 @@ public:
 
     // 以後の提出に適用する。すでに提出した文字の書式は変更しない。
     HRESULT SetFont(const TextStyle& style);
+    HRESULT GetStringWidth(const std::wstring& text, float& outWidth);
     HRESULT DrawString(
         const std::wstring& text,
         const DirectX::SimpleMath::Vector2& position,

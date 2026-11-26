@@ -19,9 +19,6 @@ namespace
         "jump", "doubleJump", "dodge", "continueRun"
     };
     static_assert(std::size(kLabelKeys) == static_cast<std::size_t>(ActionHintId::Count));
-    // InputSource の Space 以降と同じ並び。
-    const char* const kInputNameKeys[] = {"space", "shift", "mouseLeft", "mouseRight", "leftStick", "rightTrigger"};
-    static_assert(std::size(kInputNameKeys) == std::tuple_size_v<decltype(ActionHintsDefinition::InputNames)>);
 
     std::wstring ReadText(const nlohmann::json& object, const char* key, const std::string& context)
     {
@@ -47,8 +44,7 @@ bool ActionHintsDataLoader::Load(ActionHintsDefinition& outDefinition, std::stri
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "style", "labels", "holdSuffix", "inputNames",
-            "bindingPrefix", "bindingSeparator", "bindingSuffix"}, true, path);
+        JsonData::CheckKeys(document, {"formatVersion", "style", "labels", "holdSuffix"}, true, path);
         JsonData::RequireFormatVersion(document, 1, path);
         ActionHintsDefinition definition;
         const nlohmann::json& style = JsonData::Object(document, "style", path);
@@ -85,15 +81,6 @@ bool ActionHintsDataLoader::Load(ActionHintsDefinition& outDefinition, std::stri
             definition.Labels[i] = ReadText(labels, kLabelKeys[i], path + ".labels");
         }
         definition.HoldSuffix = ReadText(document, "holdSuffix", path);
-        const nlohmann::json& inputNames = JsonData::Object(document, "inputNames", path);
-        JsonData::CheckKeys(inputNames, std::span<const char* const>(kInputNameKeys), true, path + ".inputNames");
-        for (std::size_t i = 0; i < std::size(kInputNameKeys); ++i)
-        {
-            definition.InputNames[i] = ReadText(inputNames, kInputNameKeys[i], path + ".inputNames");
-        }
-        definition.BindingPrefix = ReadText(document, "bindingPrefix", path);
-        definition.BindingSeparator = ReadText(document, "bindingSeparator", path);
-        definition.BindingSuffix = ReadText(document, "bindingSuffix", path);
         outDefinition = std::move(definition);
         error.clear();
         return true;

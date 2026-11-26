@@ -15,3 +15,26 @@
 
 /packages/
 /nuget_packages/
+
+# 操作アイコンの素材集は、ゲームが使う PNG と同梱のライセンスだけを登録する。
+/assets/texture/ui/keyboard-input-icons/
+/assets/texture/ui/mouse-input-icons/
+/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/**
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/README.txt
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/A_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/B_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/L_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/LeftStick_Default_CORE.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/PlusControlPad_AllDirections.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/PlusControlPad_HorizontalAxis.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/PlusControlPad_VerticalAxis.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/Plus_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/R_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/RightStick_Default_CORE.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/X_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/Y_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/ZL_Button.png
+!/assets/texture/ui/Switch Button Icons \[Essential pack\] 0.9/Solid Duo/Dark theme/ZR_Button.png
+/assets/texture/result_screen.png

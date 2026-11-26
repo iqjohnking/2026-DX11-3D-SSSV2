@@ -1,0 +1,25 @@
+{
+    "formatVersion": 1,
+    "textureDirectory": "assets/texture/ui/Switch Button Icons [Essential pack] 0.9/Solid Duo/Dark theme",
+    "textures": {
+        "a": "A_Button.png",
+        "b": "B_Button.png",
+        "x": "X_Button.png",
+        "y": "Y_Button.png",
+        "l": "L_Button.png",
+        "r": "R_Button.png",
+        "zl": "ZL_Button.png",
+        "zr": "ZR_Button.png",
+        "plus": "Plus_Button.png",
+        "leftStick": "LeftStick_Default_CORE.png",
+        "rightStick": "RightStick_Default_CORE.png",
+        "dpadVertical": "PlusControlPad_VerticalAxis.png",
+        "dpadHorizontal": "PlusControlPad_HorizontalAxis.png",
+        "dpadAllDirections": "PlusControlPad_AllDirections.png"
+    },
+    "iconTextGapRatio": 0.2,
+    "promptGapRatio": 0.65,
+    "screenPromptTopRatio": 0.78,
+    "screenPromptFontSize": 38.0,
+    "screenReferenceHeight": 1080.0
+}

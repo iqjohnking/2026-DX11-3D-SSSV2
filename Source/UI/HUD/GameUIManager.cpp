@@ -8,6 +8,7 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
 
+#include "UI/Elements/GamepadIcons.h"
 #include "UI/HUD/GameUISettingsLoader.h"
 #include "UI/UiTextData.h"
 
@@ -31,7 +32,7 @@ void GameUIManager::Update(float deltaTime, std::uint64_t lockOnTargetId)
     m_LockOnUI.Update(deltaTime, lockOnTargetId);
 }
 
-void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputActions& input, const GameUIState& state)
+void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons& icons, const GameUIState& state)
 {
     if (m_ReferenceSize.x <= 0.0f || m_ReferenceSize.y <= 0.0f) return;
 
@@ -55,9 +56,13 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputAc
         if (state.IsVictoryConfirmVisible)
         {
             style.Size = m_VictorySettings.ConfirmFontSize * scale;
-            if (SUCCEEDED(text->SetFont(style)))
+            std::wstring confirmText;
+            if (SUCCEEDED(TextRenderer::ConvertUtf8(m_VictorySettings.ConfirmText, confirmText)))
             {
-                text->DrawStringUtf8(m_VictorySettings.ConfirmText, {0.0f, renderer.GetHeight() * m_VictorySettings.ConfirmTopRatio}, true);
+                const GamepadPrompt prompt{confirmText, GamepadControl::A};
+                icons.DrawPrompts(*text, style, std::span<const GamepadPrompt>(&prompt, 1),
+                    {0.0f, renderer.GetHeight() * m_VictorySettings.ConfirmTopRatio},
+                    {static_cast<float>(renderer.GetWidth()), style.Size}, true);
             }
         }
         return;
@@ -96,7 +101,7 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, const InputAc
         m_IsHealthFailureReported = true;
     }
     // 補助表示の失敗でフレームを中断せず、同じ記録を毎フレーム出さない。
-    if (!m_ActionHintsUI.Draw(renderer, input, state.ActionHints) && !m_IsActionHintsFailureReported)
+    if (!m_ActionHintsUI.Draw(renderer, icons, state.ActionHints) && !m_IsActionHintsFailureReported)
     {
         OutputDebugStringA("Action hints could not be drawn.\n");
         m_IsActionHintsFailureReported = true;

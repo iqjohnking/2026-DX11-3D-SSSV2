@@ -8,6 +8,7 @@
 
 class Renderer;
 class TextRenderer;
+class GamepadIcons;
 
 enum class PauseMenuScreen { Closed, MainMenu, Options, PhotoMode, ConfirmTitle, ConfirmResetItem, ConfirmResetPage };
 
@@ -28,19 +29,20 @@ struct PauseMenuViewState
 
 // メニューの配置と描画。状態を変更せず、PauseMenu から読み取り専用で受け取る。
 // 色塊(帯・斜め帯・背景)の位置と色はここで決め、m_Quads へ頂点として積む。
-// 文字は TextRenderer へ提出するだけで、色塊の GPU 描画は Draw の最後に m_Quads が行う。
+// 色塊の上に操作アイコンを描く。文字は TextRenderer へ提出する。
 class PauseMenuView final
 {
 public:
     bool Initialize(std::string& error);
     void Draw(Renderer& renderer, const PauseMenuDefinition& definition, const PauseMenuViewState& state,
-        const PlayerPreferencesData& preferences, const UiTextData& texts);
+        const PlayerPreferencesData& preferences, const UiTextData& texts, GamepadIcons& icons);
 
 private:
     struct DrawContext;
     void Band(const DrawContext& c, float left, float top, float width, float height, const DirectX::SimpleMath::Color& color);
     void Text(const DrawContext& c, const wchar_t* label, float left, float top, float width, float height,
         const DirectX::SimpleMath::Color& color, bool isCentered = false);
+    void DrawPrompts(const DrawContext& c, GamepadIcons& icons);
     void DrawMain(const DrawContext& c);
     void DrawOptions(const DrawContext& c);
     void DrawChoiceRow(const DrawContext& c, const PreferenceBinding& binding, float controlLeft, float controlTop,

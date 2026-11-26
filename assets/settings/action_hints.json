@@ -25,16 +25,5 @@
         "dodge": "回避",
         "continueRun": "ダッシュを続ける"
     },
-    "holdSuffix": "（長押し）",
-    "inputNames": {
-        "space": "Space",
-        "shift": "Shift",
-        "mouseLeft": "左クリック",
-        "mouseRight": "右クリック",
-        "leftStick": "左スティック",
-        "rightTrigger": "RT"
-    },
-    "bindingPrefix": "   [",
-    "bindingSeparator": " / ",
-    "bindingSuffix": "]"
+    "holdSuffix": "（長押し）"
 }

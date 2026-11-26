@@ -46,13 +46,18 @@ public:
 
 protected:
     SceneBase() = default;
-    bool InitializeBackground(const std::string& texturePath, std::string& error);
+    bool InitializeBackground(const std::string& texturePath, float artworkHeightRatio, bool isOpaque, std::string& error);
 
 private:
+    bool SetBackgroundLayout(SpriteUI& sprite, float width, float height) const;
+
     // 場面の設定は場面が持ち、Renderer は描画時の GPU データだけを持つ。
     DirectionalLightSettings m_DirectionalLight;
     ToonSettings m_ToonSettings;
     std::weak_ptr<SpriteUI> m_Background;
+    std::weak_ptr<SpriteUI> m_BackgroundFill;
+    float m_BackgroundAspectRatio = 1.0f;
+    float m_BackgroundArtworkHeightRatio = 1.0f;
 };
 
 inline SceneBase::~SceneBase() = default;

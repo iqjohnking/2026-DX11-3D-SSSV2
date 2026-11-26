@@ -8,6 +8,7 @@
 #include "Audio/AudioSource.h"
 #include "Core/Preferences/PlayerPreferences.h"
 #include "UI/UiTextData.h"
+#include "UI/Elements/GamepadIcons.h"
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
 #include "Graphics/Passes/FullscreenPass.h"
@@ -65,6 +66,7 @@ public:
     void SetFrameLimit(int limit);
 #endif
     const UiTextData& GetUiTexts() const { return m_UiTexts; }
+    GamepadIcons& GetGamepadIcons() { return m_GamepadIcons; }
     const SceneFlowData& GetSceneFlowData() const { return m_SceneFlowData; }
     bool PlayBackgroundMusic(const std::string& name, std::string& error);
     bool ReloadRenderingSettings(std::string& message);
@@ -104,6 +106,7 @@ private:
     void SavePreferencesIfDirty();
     std::unique_ptr<PauseMenu> m_PauseMenu;
     std::unique_ptr<LoadingScreen> m_LoadingScreen;
+    GamepadIcons m_GamepadIcons;
     SceneFlowData m_SceneFlowData;
     UiTextData m_UiTexts;
     bool m_IsExitRequested = false;

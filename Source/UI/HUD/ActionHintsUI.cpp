@@ -5,6 +5,7 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
 
+#include "UI/Elements/GamepadIcons.h"
 #include "UI/HUD/ActionHintsDataLoader.h"
 
 bool ActionHintsUI::Initialize(std::string& error)
@@ -13,21 +14,7 @@ bool ActionHintsUI::Initialize(std::string& error)
     return m_IsInitialized;
 }
 
-void ActionHintsUI::AppendBinding(const InputBindingSource& source)
-{
-    if (source.Source == InputSource::Keys)
-    {
-        m_Line += source.Keys;
-        return;
-    }
-    const std::size_t index = static_cast<std::size_t>(source.Source) - static_cast<std::size_t>(InputSource::Space);
-    if (index < m_Definition.InputNames.size())
-    {
-        m_Line += m_Definition.InputNames[index];
-    }
-}
-
-bool ActionHintsUI::Draw(Renderer& renderer, const InputActions& input, std::span<const ActionHint> hints)
+bool ActionHintsUI::Draw(Renderer& renderer, GamepadIcons& icons, std::span<const ActionHint> hints)
 {
     if (!m_IsInitialized) return false;
 
@@ -52,33 +39,23 @@ bool ActionHintsUI::Draw(Renderer& renderer, const InputActions& input, std::spa
 
     const float left = width - (definition.Right + definition.Width) * scale;
     float top = definition.Top * scale;
+    const float rowHeight = definition.RowHeight * scale;
+    const float labelWidth = definition.Width * scale - rowHeight;
+    if (labelWidth <= 0.0f) return false;
     for (const ActionHint& hint : hints)
     {
         const std::size_t index = static_cast<std::size_t>(hint.Id);
         if (index >= definition.Labels.size()) return false;
 
-        input.GetBindingSources(hint.Input, m_Sources);
-        if (m_Sources.empty())
-        {
-            continue;
-        }
+        const std::optional<GamepadControl> control = InputActions::GetGamepadHintControl(hint.Input);
+        if (!control) continue;
         m_Line = definition.Labels[index];
-        m_Line += definition.BindingPrefix;
-        for (std::size_t i = 0; i < m_Sources.size(); ++i)
-        {
-            if (i > 0)
-            {
-                m_Line += definition.BindingSeparator;
-            }
-            AppendBinding(m_Sources[i]);
-        }
-        m_Line += definition.BindingSuffix;
         if (hint.IsHeld)
         {
             m_Line += definition.HoldSuffix;
         }
-        if (FAILED(text->DrawStringInBox(m_Line, {left, top},
-            {definition.Width * scale, definition.RowHeight * scale}, true))) return false;
+        if (FAILED(text->DrawStringInBox(m_Line, {left, top}, {labelWidth, rowHeight}, true))) return false;
+        icons.Draw(control.value(), {left + labelWidth + rowHeight * 0.5f, top + rowHeight * 0.5f}, rowHeight);
         top += (definition.RowHeight + definition.RowGap) * scale;
     }
     return true;
