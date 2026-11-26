@@ -211,8 +211,10 @@ private:
     void UpdateShockwaveCollider();
     // 自身から相手の判定中心までの間に地形があるか。遮蔽物越しには命中させない。
     bool IsBlockedByStage(const DirectX::SimpleMath::Vector3& targetCenter) const;
-    // 剣が当たった位置に、斬撃の向きへそろえた命中効果を出す。
-    void EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider);
+    // 剣または反撃の範囲が当たった位置に命中効果を出す。direction は効果の局所 +X を向ける斬撃の向きで、剣は振りの向き、反撃は呼び出し側が決める。
+    // knockbackVelocity は相手が今受けたノックバックの速度で、各層の inheritVelocity の割合で粒子の初速へ足す。
+    void EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider, const DirectX::SimpleMath::Vector3& direction,
+        const DirectX::SimpleMath::Vector3& knockbackVelocity);
     void UpdateEventEffects(float deltaTime);
     void StopEventEffects();
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);

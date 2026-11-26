@@ -75,6 +75,8 @@ struct ParticleEmitterSettings
     float SoftDistance = 0.0f;
     // 発射後この秒数の間、発射元の移動に合わせて粒子も動かす。0 は発射位置に残す。追従先を持つ発射元では使わない。
     float FollowSeconds = 0.0f;
+    // 発射時に、発射元へ与えられた速度（命中した相手のノックバックなど）を初速へ足す割合。0 は足さない。
+    float InheritVelocity = 0.0f;
     float RotationMin = 0.0f;
     float RotationMax = 0.0f;
     float RotationSpeedMin = 0.0f;

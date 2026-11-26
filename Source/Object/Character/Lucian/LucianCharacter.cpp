@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <random>
 #include <span>
 #include <string>
 #include <utility>
@@ -1197,9 +1198,30 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     }
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
     character->TakeHit(hit);
+    const Vector3 knockbackVelocity = character->GetMovement().GetKnockbackVelocity();
     if (ownColliderId == m_SwordColliderId)
     {
-        EmitSwordHitEffect(ownCollider, otherCollider);
+        EmitSwordHitEffect(ownCollider, otherCollider, m_Sword.GetSwingDirection(), knockbackVelocity);
+    }
+    else if (isJustEvadeArea)
+    {
+        // 反撃は本体の剣を振らないので、主役から敵への向きを横切る斬痕を、その向きを軸に毎回ランダムに回す。
+        Vector3 toTarget = direction;
+        if (toTarget.LengthSquared() <= 1.0e-6f)
+        {
+            toTarget = Vector3::Forward;
+        }
+        toTarget.Normalize();
+        Vector3 across = toTarget.Cross(Vector3::Up);
+        if (across.LengthSquared() <= 1.0e-6f)
+        {
+            across = Vector3::Right;
+        }
+        across.Normalize();
+        static std::mt19937 s_Random(std::random_device{}());
+        const float roll = std::uniform_real_distribution<float>(0.0f, DirectX::XM_2PI)(s_Random);
+        across = Vector3::Transform(across, DirectX::SimpleMath::Quaternion::CreateFromAxisAngle(toTarget, roll));
+        EmitSwordHitEffect(ownCollider, otherCollider, across, knockbackVelocity);
     }
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
@@ -1207,7 +1229,8 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     }
 }
 
-void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider)
+void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider, const Vector3& direction,
+    const Vector3& knockbackVelocity)
 {
     if (!m_SwordHitEmitter) return;
 
@@ -1225,7 +1248,6 @@ void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Co
         position = (bladePoint + axisPoint) * 0.5f;
     }
     // 効果の局所 +X（速度と板の長手）を斬撃の向きへ回す。
-    const Vector3 direction = m_Sword.GetSwingDirection();
     const Vector3 up = (std::abs(direction.y) > 0.99f) ? Vector3::UnitZ : Vector3::Up;
     Vector3 backward = direction.Cross(up);
     backward.Normalize();
@@ -1235,6 +1257,8 @@ void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Co
     basis.Up(swingUp);
     basis.Backward(backward);
     m_SwordHitEmitter->SetRotation(DirectX::SimpleMath::Quaternion::CreateFromRotationMatrix(basis));
+    // 吹き飛ぶ相手に火花を置き去りにしないよう、ノックバックの速度を渡す。足す割合は各層の inheritVelocity。
+    m_SwordHitEmitter->SetVelocity(knockbackVelocity);
     m_SwordHitEmitter->EmitAt(position);
 }
 

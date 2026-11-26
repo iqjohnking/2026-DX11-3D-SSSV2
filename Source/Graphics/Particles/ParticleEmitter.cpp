@@ -132,6 +132,16 @@ void ParticleEmitter::SetAttachmentTransform(const DirectX::SimpleMath::Matrix& 
     }
 }
 
+void ParticleEmitter::SetVelocity(const DirectX::SimpleMath::Vector3& velocity)
+{
+    if (!m_Manager) return;
+
+    for (const Layer& layer : m_Layers)
+    {
+        m_Manager->SetEmitterVelocity(layer.Id, velocity);
+    }
+}
+
 void ParticleEmitter::SetEmissionEnabled(bool isEnabled)
 {
     m_IsEmissionEnabled = isEnabled;

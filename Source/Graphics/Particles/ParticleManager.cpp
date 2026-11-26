@@ -280,6 +280,14 @@ void ParticleManager::SetEmitterAttachmentTransform(EmitterId emitter, const Mat
     }
 }
 
+void ParticleManager::SetEmitterVelocity(EmitterId emitter, const Vector3& velocity)
+{
+    if (IsValidEmitter(emitter))
+    {
+        m_Emitters.at(emitter).Velocity = velocity;
+    }
+}
+
 void ParticleManager::UnregisterEmitter(EmitterId emitter)
 {
     std::map<EmitterId, Emitter>::iterator it = m_Emitters.find(emitter);
@@ -787,7 +795,7 @@ void ParticleManager::SpawnParticle(EmitterId emitterId)
     const Vector3 offset(std::cos(angle) * radius, RandomFloat(settings.SpawnHeightMin, settings.SpawnHeightMax), std::sin(angle) * radius);
     particle.Position = emitter.Position + Vector3::Transform(offset, emitter.Rotation);
     particle.SpawnDelay = RandomFloat(settings.SpawnDelayMin, settings.SpawnDelayMax);
-    particle.Velocity = Vector3::Transform(GenerateVelocity(settings), emitter.Rotation);
+    particle.Velocity = Vector3::Transform(GenerateVelocity(settings), emitter.Rotation) + emitter.Velocity * settings.InheritVelocity;
     particle.Orientation = emitter.Rotation;
     particle.LifeTime = std::max(RandomFloat(settings.LifeTimeMin, settings.LifeTimeMax), kEpsilon);
     particle.StartScale = RandomFloat(settings.StartScaleMin, settings.StartScaleMax);

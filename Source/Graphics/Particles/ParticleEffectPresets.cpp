@@ -165,7 +165,7 @@ namespace
             "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "frameOffset",
             "textureSequence", "animationLoopSeconds", "additive", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
             "spawnHeight", "spawnDelay", "fadeInEnd", "fadeOutStart", "drag", "scaleCurve", "alphaCurve", "startScaleAxes", "endScaleAxes",
-            "velocityStretch", "uvScroll", "softDistance", "followSeconds", "mesh"}, isAllRequired, context);
+            "velocityStretch", "uvScroll", "softDistance", "followSeconds", "inheritVelocity", "mesh"}, isAllRequired, context);
         if (object.contains("textures"))
         {
             const Json& textures = object.at("textures");
@@ -209,6 +209,7 @@ namespace
         ReadVector2(object, "uvScroll", settings.UvScroll, context);
         JsonData::ReadNonNegative(object, "softDistance", settings.SoftDistance, context);
         JsonData::ReadNonNegative(object, "followSeconds", settings.FollowSeconds, context);
+        JsonData::ReadNonNegative(object, "inheritVelocity", settings.InheritVelocity, context);
         JsonData::ReadEnum(object, "velocityDistribution", settings.VelocityDistribution,
             {{"AxisRange", ParticleVelocityMode::AxisRange}, {"Sphere", ParticleVelocityMode::Sphere},
             {"Hemisphere", ParticleVelocityMode::Hemisphere}}, context);
@@ -375,6 +376,7 @@ namespace
         WriteDiff(entry, defaults, "useFrameAspectRatio", s.IsFrameAspectRatioUsed);
         WriteDiff(entry, defaults, "lifeTime", RangeJson(s.LifeTimeMin, s.LifeTimeMax));
         WriteDiff(entry, defaults, "followSeconds", Number(s.FollowSeconds));
+        WriteDiff(entry, defaults, "inheritVelocity", Number(s.InheritVelocity));
         WriteDiff(entry, defaults, "startScale", RangeJson(s.StartScaleMin, s.StartScaleMax));
         WriteDiff(entry, defaults, "endScale", RangeJson(s.EndScaleMin, s.EndScaleMax));
         WriteDiff(entry, defaults, "startScaleAxes", Numbers(s.StartScaleAxes));

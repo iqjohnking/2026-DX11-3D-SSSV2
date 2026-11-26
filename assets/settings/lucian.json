@@ -783,9 +783,8 @@
                 {
                     "input": "dashPressed",
                     "target": "DashForward",
-                    "phase": "Recovery",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": true,
                     "bufferSeconds": 0.15
@@ -793,9 +792,8 @@
                 {
                     "input": "dashPressed",
                     "target": "DashBackward",
-                    "phase": "Recovery",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": false,
                     "bufferSeconds": 0.15
@@ -803,9 +801,8 @@
                 {
                     "input": "jumpPressed",
                     "target": "JumpStart",
-                    "phase": "Recovery",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
                     "bufferSeconds": 0.15
                 },
                 {
@@ -871,9 +868,8 @@
                 {
                     "input": "dashPressed",
                     "target": "DashForward",
-                    "phase": "Recovery",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": true,
                     "bufferSeconds": 0.15
@@ -881,9 +877,8 @@
                 {
                     "input": "dashPressed",
                     "target": "DashBackward",
-                    "phase": "Recovery",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": false,
                     "bufferSeconds": 0.15
@@ -891,9 +886,8 @@
                 {
                     "input": "jumpPressed",
                     "target": "JumpStart",
-                    "phase": "Recovery",
-                    "startPhaseRatio": 0.0,
-                    "endPhaseRatio": 1.0,
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
                     "bufferSeconds": 0.15
                 },
                 {
@@ -967,7 +961,7 @@
                 {
                     "input": "dashPressed",
                     "target": "DashForward",
-                    "startActionRatio": 0.8,
+                    "startActionRatio": 0.0,
                     "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": true,
@@ -976,7 +970,7 @@
                 {
                     "input": "dashPressed",
                     "target": "DashBackward",
-                    "startActionRatio": 0.8,
+                    "startActionRatio": 0.0,
                     "endActionRatio": 1.0,
                     "grounded": true,
                     "hasDirection": false,
@@ -985,7 +979,7 @@
                 {
                     "input": "jumpPressed",
                     "target": "JumpStart",
-                    "startActionRatio": 0.8,
+                    "startActionRatio": 0.0,
                     "endActionRatio": 1.0,
                     "bufferSeconds": 0.15
                 },

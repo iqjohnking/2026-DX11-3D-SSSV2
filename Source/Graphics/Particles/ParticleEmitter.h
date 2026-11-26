@@ -29,6 +29,8 @@ public:
     void SetRotation(const DirectX::SimpleMath::Quaternion& rotation);
     // 初期化後、発射前に設定する。発射済みの粒子も、この行列の位置と向きに追従する。
     void SetAttachmentTransform(const DirectX::SimpleMath::Matrix& localToWorld);
+    // 以後に発射する粒子へ、各層の inheritVelocity の割合で足す世界速度。
+    void SetVelocity(const DirectX::SimpleMath::Vector3& velocity);
     const DirectX::SimpleMath::Vector3& GetPosition() const { return m_Position; }
     void SetEmissionEnabled(bool isEnabled);
     bool IsEmissionEnabled() const { return m_IsEmissionEnabled; }

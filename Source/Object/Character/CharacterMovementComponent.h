@@ -58,6 +58,13 @@ public:
     void StopLift();
     bool IsLiftActive() const { return m_LiftElapsedSeconds < m_LiftSeconds; }
     bool IsKnockbackActive() const { return m_KnockbackRemaining > 0.0f; }
+    // 今のノックバックの速度。残り時間に比例して弱まる移動側の計算と同じ。終了後はゼロ。
+    Vector3 GetKnockbackVelocity() const
+    {
+        if (!IsKnockbackActive()) return Vector3::Zero;
+
+        return m_KnockbackVelocity * (m_KnockbackRemaining / m_KnockbackSeconds);
+    }
     bool IsGrounded() const { return m_IsGrounded; }
     bool HasLandedThisFrame() const { return m_HasLandedThisFrame; }
     bool HasJumpedThisFrame() const { return m_HasJumpedThisFrame; }

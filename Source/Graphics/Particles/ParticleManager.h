@@ -33,6 +33,7 @@ public:
     // 以後に発射する粒子の、出現範囲・初速度・面とモデルの向き。発射済みの粒子は変えない。
     void SetEmitterRotation(EmitterId emitter, const DirectX::SimpleMath::Quaternion& rotation);
     void SetEmitterAttachmentTransform(EmitterId emitter, const DirectX::SimpleMath::Matrix& localToWorld);
+    void SetEmitterVelocity(EmitterId emitter, const DirectX::SimpleMath::Vector3& velocity);
     void SetEmissionEnabled(EmitterId emitter, bool isEnabled);
     void Emit(EmitterId emitter, std::size_t count);
     // 層の burstCount 個を発射する。再読込で burstCount が変わっても追従する。
@@ -64,6 +65,8 @@ private:
         std::shared_ptr<const StaticModel> Mesh;
         DirectX::SimpleMath::Vector3 Position{};
         DirectX::SimpleMath::Quaternion Rotation = DirectX::SimpleMath::Quaternion::Identity;
+        // 発射元の世界速度。InheritVelocity の割合で粒子の初速へ足す。
+        DirectX::SimpleMath::Vector3 Velocity{};
         // 設定時は粒子をローカル座標で更新し、追従先の座標系で直交する二面に描く。
         std::optional<DirectX::SimpleMath::Matrix> AttachmentTransform;
         float SpawnAccumulator = 0.0f;
