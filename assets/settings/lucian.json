@@ -239,6 +239,7 @@
             0.0
         ],
         "shooting": {
+            "hitEffect": "BulletHit",
             "intervalSeconds": 0.15,
             "projectileSpeed": 35.0,
             "projectileLifetimeSeconds": 2.0,

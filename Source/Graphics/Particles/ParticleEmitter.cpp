@@ -1,5 +1,6 @@
 ﻿#include "Graphics/Particles/ParticleEmitter.h"
 
+#include <cmath>
 #include <utility>
 
 ParticleEmitter::ParticleEmitter(std::shared_ptr<ParticleManager> manager) : m_Manager(std::move(manager))
@@ -120,6 +121,20 @@ void ParticleEmitter::SetRotation(const DirectX::SimpleMath::Quaternion& rotatio
     {
         m_Manager->SetEmitterRotation(layer.Id, rotation);
     }
+}
+
+void ParticleEmitter::SetDirection(const DirectX::SimpleMath::Vector3& direction)
+{
+    using DirectX::SimpleMath::Vector3;
+    const Vector3 up = (std::abs(direction.y) > 0.99f) ? Vector3::UnitZ : Vector3::Up;
+    Vector3 backward = direction.Cross(up);
+    backward.Normalize();
+    const Vector3 directionUp = backward.Cross(direction);
+    DirectX::SimpleMath::Matrix basis = DirectX::SimpleMath::Matrix::Identity;
+    basis.Right(direction);
+    basis.Up(directionUp);
+    basis.Backward(backward);
+    SetRotation(DirectX::SimpleMath::Quaternion::CreateFromRotationMatrix(basis));
 }
 
 void ParticleEmitter::SetAttachmentTransform(const DirectX::SimpleMath::Matrix& localToWorld)

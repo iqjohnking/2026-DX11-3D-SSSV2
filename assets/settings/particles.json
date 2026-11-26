@@ -653,33 +653,108 @@
             ],
             "maxParticles": 36
         },
-        "BulletHitFlash": {
+        "HitFlash": {
             "textures": [
-                "assets/texture/particle/explosion_sheet.png"
+                "assets/texture/particle/hit_cross_flash.png"
             ],
             "burstCount": 1,
             "additive": true,
-            "atlasColumns": 6,
-            "atlasPaddingPixels": 8,
-            "atlasRows": 5,
-            "endColor": [
-                1.0,
-                0.3,
-                0.05,
-                0.0
+            "lifeTime": 0.07,
+            "startScale": 0.4,
+            "endScale": 0.6,
+            "rotation": [
+                0.0,
+                0.785
             ],
-            "endScale": 0.7,
-            "frameCount": 30,
-            "lifeTime": 0.35,
-            "maxParticles": 16,
             "startColor": [
                 1.0,
-                0.85,
-                0.6,
+                1.0,
+                1.0,
                 1.0
             ],
-            "startScale": 0.35,
-            "textureSequence": true
+            "endColor": [
+                1.0,
+                0.9,
+                0.6,
+                0.0
+            ],
+            "maxParticles": 16
+        },
+        "BulletHitSparks": {
+            "textures": [
+                "assets/texture/particle/spark_streak.png"
+            ],
+            "facing": "velocity",
+            "velocityStretch": 0.08,
+            "inheritVelocity": 1.0,
+            "additive": true,
+            "burstCount": 10,
+            "velocityDistribution": "AxisRange",
+            "velocityMin": [
+                1.5,
+                -0.5,
+                -3.0
+            ],
+            "velocityMax": [
+                7.0,
+                4.0,
+                3.0
+            ],
+            "lifeTime": [
+                0.2,
+                0.4
+            ],
+            "gravity": 2.0,
+            "drag": 7.0,
+            "startScale": [
+                0.03,
+                0.05
+            ],
+            "endScale": [
+                0.02,
+                0.03
+            ],
+            "startColor": [
+                1.0,
+                0.9,
+                0.65,
+                1.0
+            ],
+            "endColor": [
+                0.75,
+                0.25,
+                0.3,
+                0.0
+            ],
+            "fadeOutStart": 0.6,
+            "maxParticles": 256
+        },
+        "BulletHitFlash": {
+            "textures": [
+                "assets/texture/particle/hit_cross_flash.png"
+            ],
+            "burstCount": 1,
+            "additive": true,
+            "lifeTime": 0.06,
+            "startScale": 0.2,
+            "endScale": 0.3,
+            "rotation": [
+                0.0,
+                0.785
+            ],
+            "startColor": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+            ],
+            "endColor": [
+                1.0,
+                0.9,
+                0.6,
+                0.0
+            ],
+            "maxParticles": 32
         },
         "DashShockShell": {
             "textures": [
@@ -834,7 +909,7 @@
             "alphaCurve": "easeIn",
             "maxParticles": 32
         },
-        "SwordHitSparks": {
+        "HitSparks": {
             "textures": [
                 "assets/texture/particle/spark_streak.png"
             ],
@@ -936,7 +1011,7 @@
         "BulletHit": {
             "loop": false,
             "layers": [
-                "Sparks",
+                "BulletHitSparks",
                 "BulletHitFlash"
             ]
         },
@@ -957,7 +1032,8 @@
             "loop": false,
             "layers": [
                 "SwordHitSlash",
-                "SwordHitSparks"
+                "HitSparks",
+                "HitFlash"
             ]
         }
     }

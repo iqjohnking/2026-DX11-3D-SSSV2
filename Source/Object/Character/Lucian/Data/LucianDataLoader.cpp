@@ -631,6 +631,24 @@ namespace
         data.Skirt.Spring = DecodeBoneSpring(JsonData::Object(skirt, "spring", skirtContext), skirtContext + ".spring");
     }
 
+    // 命中効果の名前（hitEffect）。空は「出さない」。名前があるときは、存在して一回だけ発射する効果であることを確認する。
+    void ReadHitEffectName(const Json& object, std::string& effectName, const std::string& context)
+    {
+        JsonData::Read(object, "hitEffect", effectName, context);
+        if (effectName.empty()) return;
+
+        ParticleEffectData hitEffect;
+        std::string hitEffectError;
+        if (!ParticleEffectPresets::Load(effectName, hitEffect, hitEffectError))
+        {
+            JsonData::Fail(context + ".hitEffect", hitEffectError);
+        }
+        if (hitEffect.IsLooping)
+        {
+            JsonData::Fail(context + ".hitEffect", "must be a burst effect.");
+        }
+    }
+
     void ReadSword(const Json& document, LucianCharacterData& data, const std::string& context)
     {
         const std::string swordContext = context + ".sword";
@@ -642,18 +660,7 @@ namespace
         JsonData::Read(sword, "backPosition", data.Sword.BackPosition, swordContext);
         JsonData::Read(sword, "backRotationDegrees", data.Sword.BackRotationDegrees, swordContext);
         JsonData::Read(sword, "backFollowSpeed", data.Sword.BackFollowSpeed, swordContext);
-        JsonData::Read(sword, "hitEffect", data.Sword.HitEffect, swordContext);
-        // 空は「出さない」。名前があるときは、存在して一回だけ発射する効果であることを確認する。
-        if (!data.Sword.HitEffect.empty())
-        {
-            ParticleEffectData hitEffect;
-            std::string hitEffectError;
-            if (!ParticleEffectPresets::Load(data.Sword.HitEffect, hitEffect, hitEffectError))
-            {
-                JsonData::Fail(swordContext + ".hitEffect", hitEffectError);
-            }
-            if (hitEffect.IsLooping) JsonData::Fail(swordContext + ".hitEffect", "must be a burst effect.");
-        }
+        ReadHitEffectName(sword, data.Sword.HitEffect, swordContext);
     }
 
     void ReadDroneShooting(const Json& drone, LucianDroneShootingSettings& settings, const std::string& droneContext)
@@ -661,8 +668,9 @@ namespace
         const std::string shootingContext = droneContext + ".shooting";
         const Json& shooting = JsonData::Object(drone, "shooting", droneContext);
         JsonData::CheckKeys(shooting, {"intervalSeconds", "projectileSpeed", "projectileLifetimeSeconds",
-            "projectileRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction"},
+            "projectileRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction", "hitEffect"},
             true, shootingContext);
+        ReadHitEffectName(shooting, settings.HitEffect, shootingContext);
         const std::string cameraContext = shootingContext + ".cameraInteraction";
         Json cameraInteraction = JsonData::Object(shooting, "cameraInteraction", shootingContext);
         JsonData::CheckKeys(cameraInteraction, {"nearFadeEnabled", "farFadeEnabled", "nearFadeEnd", "nearFadeStart", "farFadeStart", "farFadeEnd"}, false, cameraContext);

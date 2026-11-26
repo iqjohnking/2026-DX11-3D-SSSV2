@@ -42,11 +42,12 @@ EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collisio
       m_DeathParticles(std::move(particles))
 {
     Collider body;
-    body.type = ColliderType::Cylinder;
+    body.type = ColliderType::Capsule;
     body.kind = ColliderKind::Body;
     m_BodyColliderId = AddCollider(std::move(body)).GetId();
+    // 受傷判定は全キャラクター共通でカプセル。命中効果の位置計算が中心軸と半径を使う。
     Collider hurt;
-    hurt.type = ColliderType::Cylinder;
+    hurt.type = ColliderType::Capsule;
     hurt.kind = ColliderKind::Hurt;
     m_HurtColliderId = AddCollider(std::move(hurt)).GetId();
 }
@@ -124,6 +125,11 @@ void EnemyRobotBase::SetActive(bool isActive)
 void EnemyRobotBase::SetTransform(const Transform& transform)
 {
     ObjectBase::SetTransform(transform);
+    // 初期化前は寸法が無い。Initialize が接地と判定の同期を行う。
+    if (!m_Model) return;
+
+    // 判定は移動のカプセルを写すので、編集で動かしたときも先にカプセルを新しい位置へ合わせる。
+    GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, 0.0f);
     UpdateBodyAndHurtColliders();
 }
 
@@ -270,19 +276,16 @@ void EnemyRobotBase::OnDeath()
 // ===== 判定・削除・モデル座標の内部処理 =====
 void EnemyRobotBase::UpdateBodyAndHurtColliders()
 {
-    const Vector3& scale = GetTransform().GetScale();
-    BoundingCylinder bounds{};
-    bounds.Height = m_Body.Height * std::abs(scale.y);
-    bounds.Radius = m_Body.Radius * std::max(std::abs(scale.x), std::abs(scale.z));
-    bounds.Center = GetTransform().GetPosition() + Vector3(0.0f, bounds.Height * 0.5f, 0.0f);
-    // 寸法は共通でも判定は分け、受傷判定だけを無効にできるようにする。
+    // Lucian と同じく、押し合いと受傷の判定は移動のカプセルを写す。寸法は SetLocalBounds の一か所で決まる。
+    // 判定は分け、受傷判定だけを無効にできるようにする。
+    const BoundingCapsule& capsule = GetMovement().GetCapsule();
     if (Collider* body = FindCollider(m_BodyColliderId))
     {
-        body->cylinder = bounds;
+        body->capsule = capsule;
     }
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
-        hurt->cylinder = bounds;
+        hurt->capsule = capsule;
     }
 }
 

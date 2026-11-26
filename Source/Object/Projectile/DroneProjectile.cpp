@@ -14,6 +14,7 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Model/StaticModel.h"
+#include "Graphics/Particles/ParticleEmitter.h"
 
 #include "Object/Character/CharacterBase.h"
 #include "Object/ObjectManager.h"
@@ -22,8 +23,8 @@ using namespace DirectX::SimpleMath;
 
 DroneProjectile::DroneProjectile(std::shared_ptr<const StaticModel> model, std::shared_ptr<const Shader> shader,
     float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction,
-    CharacterFaction faction)
-    : m_Model(std::move(model)), m_Shader(std::move(shader)), m_Radius(radius), m_Attack(attack),
+    CharacterFaction faction, std::shared_ptr<ParticleEmitter> hitEmitter)
+    : m_Model(std::move(model)), m_Shader(std::move(shader)), m_HitEmitter(std::move(hitEmitter)), m_Radius(radius), m_Attack(attack),
       m_Faction(faction), m_CameraInteraction(cameraInteraction)
 {
     Collider collider;
@@ -84,16 +85,22 @@ void DroneProjectile::Update(float deltaTime)
     sweep.OnHit = [this, velocity = GetVelocity()](const CollisionEvent& event)
     {
         CharacterBase* target = dynamic_cast<CharacterBase*>(event.Other);
+        Vector3 knockbackVelocity = Vector3::Zero;
         if (target)
         {
             HitInfo hit{event.OwnCollider.Attack, velocity};
             target->TakeHit(hit);
+            knockbackVelocity = target->GetMovement().GetKnockbackVelocity();
             if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
             {
                 sounds->PlayOneShot("DroneHit");
             }
         }
         GetTransform().SetPosition(event.OwnCollider.sphere.Center);
+        m_IsCharacterHit = true;
+        // 効果は相手の体の中心軸から、当たった側へ外向きに出す。
+        const HitEffectPlacement placement = PlaceHitEffect(event.OtherCollider, event.OwnCollider.sphere.Center, MakeBounceDirection(velocity));
+        EmitHitEffect(placement.Position, placement.Direction, knockbackVelocity);
         if (const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance())
         {
             objects->Remove(*this);
@@ -102,6 +109,11 @@ void DroneProjectile::Update(float deltaTime)
     // 壁や寿命で終わるフレームも、その手前の命中判定が済むまで回収しない。
     sweep.OnComplete = [this, isHitStage]
     {
+        // 地形の命中は、手前のキャラクターへの命中が無かった場合だけ特效を出す。
+        if (isHitStage && !m_IsCharacterHit)
+        {
+            EmitHitEffect(GetTransform().GetPosition(), MakeBounceDirection(GetVelocity()), Vector3::Zero);
+        }
         if (isHitStage || GetRemainingSeconds() <= 0.0f)
         {
             if (const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance())
@@ -111,6 +123,15 @@ void DroneProjectile::Update(float deltaTime)
         }
     };
     collision->SubmitSweptAttack(std::move(sweep));
+}
+
+void DroneProjectile::EmitHitEffect(const Vector3& position, const Vector3& direction, const Vector3& inheritedVelocity)
+{
+    if (!m_HitEmitter) return;
+
+    m_HitEmitter->SetDirection(direction);
+    m_HitEmitter->SetVelocity(inheritedVelocity);
+    m_HitEmitter->EmitAt(position);
 }
 
 void DroneProjectile::Draw()

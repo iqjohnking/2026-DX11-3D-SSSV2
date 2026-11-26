@@ -83,3 +83,14 @@ bool IntersectSegment(const Segment& segment, const Collider& collider, float& h
 
 // 近接は持ち主の前方、遠隔は攻撃中心から受け側中心への水平向き。
 HitInfo MakeHitInfo(const Collider& attack, const Collider& hurt, const Vector3& ownerForward);
+
+// 弾の命中効果の置き方。向きは受け側の中心軸から接触点への外向き（表面の法線の代わり）、
+// 位置はその向きに沿ったカプセルの表面（カプセル以外は中心）。向きが決まらなければ fallbackDirection を使う。どちらの向きも正規化して返す。
+struct HitEffectPlacement
+{
+    Vector3 Position;
+    Vector3 Direction;
+};
+HitEffectPlacement PlaceHitEffect(const Collider& hurt, const Vector3& contact, const Vector3& fallbackDirection);
+// 地形に当たった弾の命中効果の向き。地形の法線は求めないので、飛んできた向きの逆（正規化済み）で代える。
+Vector3 MakeBounceDirection(const Vector3& velocity);

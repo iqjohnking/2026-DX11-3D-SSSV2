@@ -14,6 +14,9 @@
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/Texture.h"
 #include "Graphics/Model/SphereMesh.h"
+#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEmitter.h"
+#include "Graphics/Particles/ParticleManager.h"
 #include "Graphics/Model/StaticModel.h"
 
 #include "Object/ObjectManager.h"
@@ -112,8 +115,18 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     std::shared_ptr<StaticModel> projectileModel = std::make_shared<StaticModel>();
     if (!projectileModel->Create(source, {texture}, error)) return false;
 
+    std::shared_ptr<ParticleEmitter> projectileHitEmitter;
+    if (!settings.Shooting.HitEffect.empty())
+    {
+        ParticleEffectData hitEffect;
+        projectileHitEmitter = std::make_shared<ParticleEmitter>(ParticleManager::GetInstance());
+        if (!ParticleEffectPresets::Load(settings.Shooting.HitEffect, hitEffect, error) ||
+            !projectileHitEmitter->Initialize(hitEffect, error)) return false;
+    }
+
     m_ProjectileModel = std::move(projectileModel);
     m_ProjectileShader = shader;
+    m_ProjectileHitEmitter = std::move(projectileHitEmitter);
     m_SecondsUntilNextShot = 0.0f;
     m_IsContinuousFireEnabled = false;
     m_Settings = settings;
@@ -262,7 +275,7 @@ void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
 
     direction.Normalize();
     std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
-        shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction, faction);
+        shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction, faction, m_ProjectileHitEmitter);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())

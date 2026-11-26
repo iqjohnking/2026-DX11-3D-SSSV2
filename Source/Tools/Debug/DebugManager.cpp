@@ -35,6 +35,40 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT m
 
 namespace
 {
+    // F2 の判定表示の色。種類で色を分け、無効な判定は薄く描いて「今は効いていない」ことを示す。
+    ImU32 GetColliderGizmoColor(const Collider& collider)
+    {
+        int red = 0;
+        int green = 255;
+        int blue = 100;
+        if (collider.IsTrigger())
+        {
+            red = 255;
+            green = 220;
+            blue = 0;
+        }
+        else if (collider.kind == ColliderKind::Hurt)
+        {
+            red = 80;
+            green = 170;
+            blue = 255;
+        }
+        else if (collider.kind == ColliderKind::Attack)
+        {
+            red = 255;
+            green = 70;
+            blue = 70;
+        }
+        else if (collider.kind == ColliderKind::Stage)
+        {
+            red = 170;
+            green = 170;
+            blue = 170;
+        }
+        const int alpha = collider.IsEnabled ? 255 : 60;
+        return IM_COL32(red, green, blue, alpha);
+    }
+
     // マウス説明を日本語で表示するため、既定フォントへ Windows の日本語フォントの字形を重ねる。
     // フォントがない環境では既定フォントだけで続ける。
     void AddJapaneseFont(ImGuiIO& io)
@@ -286,8 +320,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
             {
                 continue;
             }
-            const ImU32 color = isTrigger ? IM_COL32(255, 220, 0, 255) : IM_COL32(0, 255, 100, 255);
-            drawer.DrawCollider(collider, color, 1.5f);
+            drawer.DrawCollider(collider, GetColliderGizmoColor(collider), 1.5f);
         }
     }
     if (!editor.HasDefinition()) return;

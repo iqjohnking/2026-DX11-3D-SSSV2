@@ -34,6 +34,16 @@ void ImGui_Gizmos::Draw(DebugManager& debug)
                 debug.SetGizmoSelected(category, isSelected);
             }
         }
+        // 色は DebugManager の GetColliderGizmoColor と同じ。無効な判定は薄く表示される。
+        ImGui::TextColored(ImVec4(0.0f, 1.0f, 0.4f, 1.0f), "Body: character push");
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.31f, 0.67f, 1.0f, 1.0f), "Hurt: takes hits");
+        ImGui::TextColored(ImVec4(1.0f, 0.27f, 0.27f, 1.0f), "Attack: deals hits");
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.67f, 0.67f, 0.67f, 1.0f), "Stage");
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(1.0f, 0.86f, 0.0f, 1.0f), "Trigger");
+        ImGui::TextDisabled("Faint lines = disabled right now");
         if (debug.IsGizmoSelected(GizmoCategory::Normals))
         {
             float length = debug.GetNormalDebugLength();

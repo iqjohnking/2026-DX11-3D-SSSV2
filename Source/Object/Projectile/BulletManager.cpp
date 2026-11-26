@@ -143,7 +143,7 @@ void BulletManager::Update(float deltaTime)
             // 命中判定を提出しない弾は、地形の命中特效をここで出す。
             if (isHitStage)
             {
-                EmitHitEffect(bullet.StyleIndex, bullet.Position);
+                EmitHitEffect(bullet.StyleIndex, bullet.Position, MakeBounceDirection(bullet.Velocity), Vector3::Zero);
             }
             continue;
         }
@@ -176,14 +176,18 @@ void BulletManager::Update(float deltaTime)
                 return;
             }
             CharacterBase* target = dynamic_cast<CharacterBase*>(event.Other);
+            Vector3 knockbackVelocity = Vector3::Zero;
             if (target)
             {
                 target->TakeHit({event.OwnCollider.Attack, velocity});
+                knockbackVelocity = target->GetMovement().GetKnockbackVelocity();
             }
             current->Position = event.OwnCollider.sphere.Center;
             current->RemainingSeconds = 0.0f;
             current->IsCharacterHit = true;
-            EmitHitEffect(current->StyleIndex, current->Position);
+            // 効果は相手の体の中心軸から、当たった側へ外向きに出す。
+            const HitEffectPlacement placement = PlaceHitEffect(event.OtherCollider, current->Position, MakeBounceDirection(velocity));
+            EmitHitEffect(current->StyleIndex, placement.Position, placement.Direction, knockbackVelocity);
         };
         // 地形の命中は、手前のキャラクターへの命中が無かった場合だけ特效を出す。
         sweep.OnComplete = [this, id = bullet.AttackId, isHitStage]
@@ -192,14 +196,15 @@ void BulletManager::Update(float deltaTime)
 
             if (const Bullet* current = FindBullet(id); current && !current->IsCharacterHit)
             {
-                EmitHitEffect(current->StyleIndex, current->Position);
+                EmitHitEffect(current->StyleIndex, current->Position, MakeBounceDirection(current->Velocity), Vector3::Zero);
             }
         };
         collision->SubmitSweptAttack(std::move(sweep));
     }
 }
 
-void BulletManager::EmitHitEffect(std::uint32_t styleIndex, const Vector3& position)
+void BulletManager::EmitHitEffect(std::uint32_t styleIndex, const Vector3& position, const Vector3& direction,
+    const Vector3& inheritedVelocity)
 {
     if (styleIndex >= m_HitEffects.size() || styleIndex >= m_HitEmitters.size() ||
         m_HitEffects[styleIndex].Layers.empty()) return;
@@ -214,6 +219,8 @@ void BulletManager::EmitHitEffect(std::uint32_t styleIndex, const Vector3& posit
             OutputDebugStringA(("Bullet hit effect: " + error + "\n").c_str());
         }
     }
+    emitter->SetDirection(direction);
+    emitter->SetVelocity(inheritedVelocity);
     emitter->EmitAt(position);
 }
 

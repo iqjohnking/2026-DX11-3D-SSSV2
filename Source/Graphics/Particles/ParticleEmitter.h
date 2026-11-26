@@ -27,6 +27,8 @@ public:
     void SetPosition(const DirectX::SimpleMath::Vector3& position);
     // 以後に発射する粒子の出現範囲・初速度・面とモデルの向き。発射済みの粒子は変えない。
     void SetRotation(const DirectX::SimpleMath::Quaternion& rotation);
+    // 局所 +X（速度と板の長手）を direction へ向ける回転を設定する。direction は正規化済みであること。
+    void SetDirection(const DirectX::SimpleMath::Vector3& direction);
     // 初期化後、発射前に設定する。発射済みの粒子も、この行列の位置と向きに追従する。
     void SetAttachmentTransform(const DirectX::SimpleMath::Matrix& localToWorld);
     // 以後に発射する粒子へ、各層の inheritVelocity の割合で足す世界速度。

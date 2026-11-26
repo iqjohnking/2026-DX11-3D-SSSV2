@@ -65,7 +65,9 @@ private:
     BulletManager();
     Bullet* FindBullet(ColliderId id);
     // 種類の命中特效を位置に出す。粒子の発射元は場面ごとに初回だけ作る。
-    void EmitHitEffect(std::uint32_t styleIndex, const DirectX::SimpleMath::Vector3& position);
+    // direction は効果の局所 +X を向ける正規化済みの向き。inheritedVelocity は各層の inheritVelocity の割合で粒子の初速へ足す。
+    void EmitHitEffect(std::uint32_t styleIndex, const DirectX::SimpleMath::Vector3& position,
+        const DirectX::SimpleMath::Vector3& direction, const DirectX::SimpleMath::Vector3& inheritedVelocity);
     // 指定した重ね方の弾だけを描画用の配列へ集める。
     void CollectInstances(BulletBlendMode blendMode);
     std::vector<BulletStyleSettings> m_Styles;

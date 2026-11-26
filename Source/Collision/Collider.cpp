@@ -218,3 +218,42 @@ HitInfo MakeHitInfo(const Collider& attack, const Collider& hurt, const Vector3&
     hit.Direction.Normalize();
     return hit;
 }
+
+HitEffectPlacement PlaceHitEffect(const Collider& hurt, const Vector3& contact, const Vector3& fallbackDirection)
+{
+    HitEffectPlacement placement{hurt.GetCenter(), fallbackDirection};
+    if (hurt.type == ColliderType::Capsule)
+    {
+        const Segment point{contact, contact};
+        const Segment axis{hurt.capsule.StartPoint, hurt.capsule.EndPoint};
+        float pointT = 0.0f;
+        float axisT = 0.0f;
+        Vector3 closestOnPoint;
+        ClosestPtSegmentSegment(point, axis, pointT, axisT, closestOnPoint, placement.Position);
+    }
+    const Vector3 outward = contact - placement.Position;
+    if (outward.LengthSquared() > 1.0e-6f)
+    {
+        placement.Direction = outward;
+    }
+    if (placement.Direction.LengthSquared() <= 1.0e-6f)
+    {
+        placement.Direction = Vector3::Up;
+    }
+    placement.Direction.Normalize();
+    // 軸から外向きに半径ぶん出し、弾が当たったカプセルの表面から噴き出させる。
+    if (hurt.type == ColliderType::Capsule)
+    {
+        placement.Position += placement.Direction * hurt.capsule.Radius;
+    }
+    return placement;
+}
+
+Vector3 MakeBounceDirection(const Vector3& velocity)
+{
+    if (velocity.LengthSquared() <= 1.0e-6f) return Vector3::Up;
+
+    Vector3 direction = -velocity;
+    direction.Normalize();
+    return direction;
+}
