@@ -31,3 +31,4 @@
 - [RunToStop 的 Root Motion](トラブルシューティング/root-motion-run-to-stop.md)：煞車動作的位移與姿勢。
 - [RunTurn180 的 Root Motion](トラブルシューティング/root-motion-run-turn.md)：折返跑轉向與位移。
 - [操作提示改用手把圖示](トラブルシューティング/gamepad-input-icons.md)（PNG 載入、文字與圖示排版、舊提示裁切）。
+- [Desert 沙丘的前後層次與天空盒](トラブルシューティング/desert-dune-depth.md)。記錄高度圖、沙地貼圖混合、距離霧與天空盒載入。

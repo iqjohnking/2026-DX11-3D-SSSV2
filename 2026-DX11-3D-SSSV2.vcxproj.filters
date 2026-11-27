@@ -310,6 +310,9 @@
     <ClCompile Include="Source\Collision\Collider.cpp">
       <Filter>Source\Collision</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Collision\HeightfieldCollider.cpp">
+      <Filter>Source\Collision</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Collision\AttackSettings.cpp"><Filter>Source\Collision</Filter></ClCompile>
     <ClCompile Include="Source\Collision\CollisionGeometry.cpp">
       <Filter>Source\Collision</Filter>
@@ -340,6 +343,12 @@
     <ClInclude Include="Source\Graphics\Material\AlphaDitherResolve.h"><Filter>Source\Graphics\Material</Filter></ClInclude>
     <ClInclude Include="Source\Collision\Collider.h">
       <Filter>Source\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Collision\HeightfieldCollider.h">
+      <Filter>Source\Collision</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\DistanceFogSettings.h">
+      <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClInclude>
     <ClInclude Include="Source\Collision\AttackSettings.h"><Filter>Source\Collision</Filter></ClInclude>
     <ClInclude Include="Source\Collision\AttackSettingsLoader.h">
@@ -1096,6 +1105,12 @@
     <ClCompile Include="Source\Graphics\Model\PlaneMesh.cpp">
       <Filter>Source\Graphics\Model</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Graphics\Model\HeightfieldMesh.h">
+      <Filter>Source\Graphics\Model</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Graphics\Model\HeightfieldMesh.cpp">
+      <Filter>Source\Graphics\Model</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Graphics\Model\CylinderMesh.h">
       <Filter>Source\Graphics\Model</Filter>
     </ClInclude>
@@ -1303,6 +1318,9 @@
     <FxCompile Include="shader\AfterimagePS.hlsl">
       <Filter>shader\Model</Filter>
     </FxCompile>
+    <FxCompile Include="shader\TerrainBlendPS.hlsl">
+      <Filter>shader\Model</Filter>
+    </FxCompile>
     <FxCompile Include="shader\SU_Toon_AlphaDitherPS.hlsl">
       <Filter>shader\Model</Filter>
     </FxCompile>
@@ -1382,6 +1400,15 @@
     <FxCompile Include="shader\BuildingShadowPS.hlsl"><Filter>shader\Shadow</Filter></FxCompile>
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
       <Filter>shader\Shadow</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\SkyboxPS.hlsl">
+      <Filter>shader\PostProcess</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\DepthViewPS.hlsl">
+      <Filter>shader\PostProcess</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\DistanceFogPS.hlsl">
+      <Filter>shader\PostProcess</Filter>
     </FxCompile>
     <FxCompile Include="shader\FullscreenVS.hlsl">
       <Filter>shader\PostProcess</Filter>
@@ -1556,6 +1583,12 @@
       <Filter>Source\Tools\Debug</Filter>
     </ClInclude>
     <ClCompile Include="Source\Tools\Debug\ImGui_LightingDebug.cpp">
+      <Filter>Source\Tools\Debug</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Debug\ImGui_DepthView.h">
+      <Filter>Source\Tools\Debug</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Debug\ImGui_DepthView.cpp">
       <Filter>Source\Tools\Debug</Filter>
     </ClCompile>
   </ItemGroup>

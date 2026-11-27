@@ -20,6 +20,8 @@
 #include "Object/ObjectManager.h"
 #include "Object/Terrain/StageBuilding.h"
 
+#include "Graphics/Device/Renderer.h"
+
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/SceneManager.h"
 
@@ -219,6 +221,10 @@ void DebugManager::DrawContent(
         }
         ImGui_CameraDebug::Draw(cameras.get(), scene, editor);
         ImGui_LightingDebug::Draw(scene, editor);
+        if (cameras)
+        {
+            m_DepthView.Draw(*Renderer::GetInstance(), cameras->GetRenderCamera());
+        }
     }
 }
 
@@ -430,6 +436,7 @@ void DebugManager::Shutdown()
         return;
     }
     SaveSettings();
+    m_DepthView.Shutdown();
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();

@@ -1,7 +1,38 @@
 ﻿#include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
 
+#include "Camera/Camera.h"
 #include "Graphics/Device/Renderer.h"
+#include "Graphics/Material/Texture.h"
 #include "Graphics/Material/ColorSpace.h"
+
+#include <cstddef>
+#include <utility>
+
+namespace
+{
+    struct SkyboxBuffer
+    {
+        DirectX::SimpleMath::Matrix InverseViewProjection;
+        DirectX::SimpleMath::Vector4 InverseRenderSize;
+    };
+    static_assert(sizeof(SkyboxBuffer) == 80);
+    static_assert(offsetof(SkyboxBuffer, InverseRenderSize) == 64);
+
+    struct DistanceFogBuffer
+    {
+        DirectX::SimpleMath::Matrix InverseViewProjection;
+        DirectX::SimpleMath::Vector3 CameraPosition;
+        float FogStart;
+        DirectX::SimpleMath::Vector3 FogColor;
+        float FogEnd;
+        float FogStrength;
+        float Padding[3];
+    };
+    static_assert(sizeof(DistanceFogBuffer) == 112);
+    static_assert(offsetof(DistanceFogBuffer, CameraPosition) == 64);
+    static_assert(offsetof(DistanceFogBuffer, FogColor) == 80);
+    static_assert(offsetof(DistanceFogBuffer, FogStrength) == 96);
+}
 
 HRESULT PostProcessPipeline::Initialize(Renderer& renderer)
 {
@@ -18,11 +49,19 @@ HRESULT PostProcessPipeline::Initialize(Renderer& renderer)
     result = m_Fxaa.Initialize(renderer);
     if (FAILED(result)) return result;
 
-    return m_OutputTransform.Initialize(renderer, "shader/OutputTransformPS.cso");
+    result = m_OutputTransform.Initialize(renderer, "shader/OutputTransformPS.cso");
+    if (FAILED(result)) return result;
+
+    result = m_Skybox.Initialize(renderer, "shader/SkyboxPS.cso", sizeof(SkyboxBuffer));
+    if (FAILED(result)) return result;
+
+    return m_DistanceFog.Initialize(renderer, "shader/DistanceFogPS.cso", sizeof(DistanceFogBuffer));
 }
 
 void PostProcessPipeline::Shutdown()
 {
+    m_DistanceFog.Shutdown();
+    m_Skybox.Shutdown();
     m_OutputTransform.Shutdown();
     m_Fxaa.Shutdown();
     m_ColorGrading.Shutdown();
@@ -33,7 +72,8 @@ void PostProcessPipeline::Shutdown()
     m_Scene.Reset();
 }
 
-HRESULT PostProcessPipeline::BeginScene(Renderer& renderer)
+HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
+    const std::optional<DirectX::SimpleMath::Color>& backgroundColor, const Camera* camera, const Texture* skybox)
 {
     ID3D11Device* device = renderer.GetDevice();
     ID3D11DeviceContext* context = renderer.GetContext();
@@ -51,12 +91,56 @@ HRESULT PostProcessPipeline::BeginScene(Renderer& renderer)
 
     ID3D11RenderTargetView* target = m_Scene.GetTarget();
     context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
-    const DirectX::SimpleMath::Color background = ColorSpace::SrgbToLinear(DirectX::SimpleMath::Color(
+    const DirectX::SimpleMath::Color background = backgroundColor.value_or(ColorSpace::SrgbToLinear(DirectX::SimpleMath::Color(
         Renderer::kBackgroundColor[0], Renderer::kBackgroundColor[1],
-        Renderer::kBackgroundColor[2], Renderer::kBackgroundColor[3]));
+        Renderer::kBackgroundColor[2], Renderer::kBackgroundColor[3])));
     const float clearColor[] = {background.x, background.y, background.z, background.w};
     context->ClearRenderTargetView(target, clearColor);
+    if (skybox && camera)
+    {
+        const float renderWidth = static_cast<float>(width);
+        const float renderHeight = static_cast<float>(height);
+        DirectX::SimpleMath::Matrix view = camera->GetViewMatrix();
+        // 回転だけを使い、カメラが移動しても空は動かさない。
+        view.Translation(DirectX::SimpleMath::Vector3::Zero);
+        const DirectX::SimpleMath::Matrix projection = camera->GetProjectionMatrix(renderWidth / renderHeight);
+        const SkyboxBuffer data{(view * projection).Invert(), {1.0f / renderWidth, 1.0f / renderHeight, 0.0f, 0.0f}};
+        Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
+        context->RSGetState(previousRasterizer.GetAddressOf());
+        result = m_Skybox.Execute(renderer, skybox->GetShaderResourceView(), target, width, height, &data);
+        context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
+        context->RSSetState(previousRasterizer.Get());
+        if (FAILED(result)) return result;
+    }
     return S_OK;
+}
+
+HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings& fog,
+    const DirectX::SimpleMath::Color& fogColor)
+{
+    if (fog.Strength <= 0.0f) return S_OK;
+
+    ID3D11DeviceContext* context = renderer.GetContext();
+    ID3D11ShaderResourceView* depth = renderer.GetDepthShaderResource();
+    if (!context || !depth) return E_UNEXPECTED;
+
+    const UINT width = m_Scene.GetWidth(), height = m_Scene.GetHeight();
+    const DirectX::SimpleMath::Matrix viewProjection =
+        camera.GetViewMatrix() * camera.GetProjectionMatrix(static_cast<float>(width) / static_cast<float>(height));
+    const DistanceFogBuffer data{viewProjection.Invert(), camera.GetPosition(), fog.Start,
+        {fogColor.x, fogColor.y, fogColor.z}, fog.End, fog.Strength, {}};
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
+    context->RSGetState(previousRasterizer.GetAddressOf());
+    // 全画面パスは深度を外して描くので、同じ深度を読める。結果を別の画像へ書き、描画先と入れ替える。
+    const HRESULT result = m_DistanceFog.Execute(renderer, m_Scene.GetView(), m_WorkA.GetTarget(), width, height, &data, depth);
+    if (SUCCEEDED(result))
+    {
+        std::swap(m_Scene, m_WorkA);
+    }
+    ID3D11RenderTargetView* target = m_Scene.GetTarget();
+    context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
+    context->RSSetState(previousRasterizer.Get());
+    return result;
 }
 
 HRESULT PostProcessPipeline::Execute(Renderer& renderer)

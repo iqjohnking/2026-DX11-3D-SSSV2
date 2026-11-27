@@ -157,7 +157,12 @@ bool Texture::ApplyDDSResource(ID3D11Resource* resource, ID3D11ShaderResourceVie
     }
     D3D11_TEXTURE2D_DESC desc{};
     texture->GetDesc(&desc);
-    if (desc.ArraySize != 1 || desc.SampleDesc.Count != 1)
+    D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc{};
+    view->GetDesc(&viewDesc);
+    // キューブマップ一枚は、六面を持つ 2D テクスチャ配列として作られる。
+    const bool isSingleCube = (desc.MiscFlags & D3D11_RESOURCE_MISC_TEXTURECUBE) != 0 &&
+        desc.ArraySize == 6 && viewDesc.ViewDimension == D3D11_SRV_DIMENSION_TEXTURECUBE;
+    if ((desc.ArraySize != 1 && !isSingleCube) || desc.SampleDesc.Count != 1)
     {
         return false;
     }

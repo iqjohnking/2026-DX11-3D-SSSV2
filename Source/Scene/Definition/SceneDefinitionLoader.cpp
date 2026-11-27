@@ -330,6 +330,66 @@ namespace
             Require(result.BuildingIndex >= 1 && result.BuildingIndex <= kStageBuildingModelCount,
                 "buildingIndex must be 1 to " + std::to_string(kStageBuildingModelCount) + ".");
         }
+        if (properties.contains("heightmap"))
+        {
+            Require(result.Type == SceneObjectType::StageGround, "Object " + result.Id + ".properties.heightmap is only for StageGround.");
+            Require(properties.at("heightmap").is_string() && !properties.at("heightmap").get<std::string>().empty(),
+                "Object " + result.Id + ".properties.heightmap must be a non-empty path.");
+            result.Heightmap = properties.at("heightmap").get<std::string>();
+        }
+        if (properties.contains("diffuseTexture"))
+        {
+            Require(result.Type == SceneObjectType::StageGround, "Object " + result.Id + ".properties.diffuseTexture is only for StageGround.");
+            const Json& diffuseTexture = properties.at("diffuseTexture");
+            Require(diffuseTexture.is_string() && !diffuseTexture.get_ref<const std::string&>().empty(),
+                "Object " + result.Id + ".properties.diffuseTexture must be a non-empty path.");
+            result.DiffuseTexture = diffuseTexture.get<std::string>();
+        }
+        if (properties.contains("terrainBlend"))
+        {
+            const std::string context = "Object " + result.Id + ".properties.terrainBlend";
+            Require(result.Type == SceneObjectType::StageGround && !result.DiffuseTexture.empty(),
+                context + " requires StageGround with diffuseTexture.");
+            const Json& blend = properties.at("terrainBlend");
+            Require(blend.is_object(), context + " must be an object.");
+            JsonData::CheckKeys(blend, {"texture", "maskScale", "maskLow", "maskHigh",
+                "distanceStart", "distanceEnd", "farUvScale", "opacity",
+                "slopeShadeLow", "slopeShadeHigh", "slopeShadeStrength"}, false, context);
+            for (const char* key : {"texture", "maskScale", "maskLow", "maskHigh",
+                "distanceStart", "distanceEnd", "farUvScale"})
+            {
+                Require(blend.contains(key), context + "." + key + " is missing.");
+            }
+            TerrainBlendSettings settings;
+            JsonData::Read(blend, "texture", settings.Texture, context);
+            JsonData::Read(blend, "maskScale", settings.MaskScale, context);
+            JsonData::Read(blend, "maskLow", settings.MaskLow, context);
+            JsonData::Read(blend, "maskHigh", settings.MaskHigh, context);
+            JsonData::Read(blend, "opacity", settings.Opacity, context);
+            JsonData::Read(blend, "distanceStart", settings.DistanceStart, context);
+            JsonData::Read(blend, "distanceEnd", settings.DistanceEnd, context);
+            JsonData::Read(blend, "farUvScale", settings.FarUvScale, context);
+            JsonData::Read(blend, "slopeShadeLow", settings.SlopeShadeLow, context);
+            JsonData::Read(blend, "slopeShadeHigh", settings.SlopeShadeHigh, context);
+            JsonData::Read(blend, "slopeShadeStrength", settings.SlopeShadeStrength, context);
+            Require(!settings.Texture.empty(), context + ".texture must be a non-empty path.");
+            Require(std::isfinite(settings.MaskScale) && settings.MaskScale > 0.0f, context + ".maskScale must be positive.");
+            Require(std::isfinite(settings.MaskLow) && std::isfinite(settings.MaskHigh) &&
+                settings.MaskLow >= 0.0f && settings.MaskHigh <= 1.0f && settings.MaskLow < settings.MaskHigh,
+                context + ".maskLow and maskHigh must be ordered within 0..1.");
+            Require(std::isfinite(settings.Opacity) && settings.Opacity >= 0.0f && settings.Opacity <= 1.0f,
+                context + ".opacity must be within 0..1.");
+            Require(std::isfinite(settings.DistanceStart) && std::isfinite(settings.DistanceEnd) &&
+                settings.DistanceStart >= 0.0f && settings.DistanceEnd > settings.DistanceStart,
+                context + ".distanceStart and distanceEnd must be ordered and non-negative.");
+            Require(std::isfinite(settings.FarUvScale) && settings.FarUvScale > 0.0f,
+                context + ".farUvScale must be positive.");
+            Require(settings.SlopeShadeLow >= 0.0f && settings.SlopeShadeHigh <= 1.0f &&
+                settings.SlopeShadeLow < settings.SlopeShadeHigh, context + ".slopeShadeLow and slopeShadeHigh must be ordered within 0..1.");
+            Require(settings.SlopeShadeStrength >= 0.0f && settings.SlopeShadeStrength <= 1.0f,
+                context + ".slopeShadeStrength must be within 0..1.");
+            result.TerrainBlend = settings;
+        }
         result.Size = Vector(properties, "size", result.Size);
         Require(result.Size.x >= 0.01f && result.Size.y >= 0.01f && result.Size.z >= 0.01f,
             "Object size must be at least 0.01, matching V2 terrain limits.");
@@ -361,6 +421,31 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
         SceneDefinition result;
         result.Name = document.at("name").get<std::string>();
         result.PlayerId = document.at("playerId").get<std::string>();
+        if (document.contains("backgroundColor"))
+        {
+            result.BackgroundColor = ReadColor(document, "backgroundColor", Color{});
+        }
+        if (document.contains("skyboxTexture"))
+        {
+            JsonData::Read(document, "skyboxTexture", result.SkyboxTexture, "Level");
+            Require(!result.SkyboxTexture.empty(), "Level.skyboxTexture must be a non-empty path.");
+        }
+        if (document.contains("distanceFog"))
+        {
+            const std::string context = "Level.distanceFog";
+            const Json& value = JsonData::Object(document, "distanceFog", "Level");
+            JsonData::CheckKeys(value, {"start", "end", "strength"}, true, context);
+            DistanceFogSettings fog;
+            JsonData::Read(value, "start", fog.Start, context);
+            JsonData::Read(value, "end", fog.End, context);
+            JsonData::Read(value, "strength", fog.Strength, context);
+            Require(std::isfinite(fog.Start) && std::isfinite(fog.End) && fog.Start >= 0.0f && fog.End > fog.Start,
+                context + ".start and end must be ordered and non-negative.");
+            Require(std::isfinite(fog.Strength) && fog.Strength >= 0.0f && fog.Strength <= 1.0f,
+                context + ".strength must be within 0..1.");
+            Require(result.BackgroundColor.has_value(), context + " requires a level backgroundColor (the fog color).");
+            result.DistanceFog = fog;
+        }
         const nlohmann::json& objects = document.at("objects");
         Require(objects.is_array(), "objects must be an array.");
         std::set<std::string> objectIds;

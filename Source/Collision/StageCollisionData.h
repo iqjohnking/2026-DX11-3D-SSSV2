@@ -10,4 +10,5 @@ struct StageCollisionData
     std::vector<QuadCollider> WalkableSurfaces;
     std::vector<Collider> Platforms;
     std::vector<RampCollider> Ramps;
+    std::vector<HeightfieldCollider> Heightfields;
 };

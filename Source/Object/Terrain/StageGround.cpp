@@ -1,29 +1,111 @@
 ﻿#include "Object/Terrain/StageGround.h"
 
+#include <cmath>
 #include <utility>
+#include <stb/stb_image.h>
+
+#include "File/AssetPath.h"
 
 using namespace DirectX::SimpleMath;
 
-StageGround::StageGround(float width, float depth)
-    : StageTerrainBase(Color(0.8f, 0.8f, 0.8f, 1.0f)),
-      m_Width(PositiveDimension(width)), m_Depth(PositiveDimension(depth))
+StageGround::StageGround(std::string heightmapPath)
+    : StageTerrainBase(Color(0.8f, 0.8f, 0.8f, 1.0f)), m_HeightmapPath(std::move(heightmapPath))
 {
-    m_Mesh.Create(m_Width, m_Depth);
 }
 
-bool StageGround::SetSize(float width, float depth, std::string& error)
+const MeshBase& StageGround::GetMesh() const
 {
-    PlaneMesh mesh;
-    if (!mesh.Create(width, depth))
+    if (m_Grid)
     {
-        error = "Ground size must be finite and positive.";
+        return m_HeightfieldMesh;
+    }
+    return m_Mesh;
+}
+
+bool StageGround::LoadHeightmap(std::string& error)
+{
+    std::string path;
+    if (!AssetPath::Resolve(m_HeightmapPath, path, error))
+    {
         return false;
     }
-    if (!RebuildModel(mesh, error))
+    int width = 0, height = 0, channels = 0;
+    // 8-bit の画像も 16-bit へ広げて読む。緩い起伏の段差を避けるため 16-bit を推奨する。
+    stbi_us* pixels = stbi_load_16(path.c_str(), &width, &height, &channels, 1);
+    if (!pixels)
     {
+        error = "Failed to load heightmap: " + m_HeightmapPath;
         return false;
     }
-    m_Mesh = std::move(mesh);
+    if (width < 2 || height < 2)
+    {
+        stbi_image_free(pixels);
+        error = "Heightmap must be at least 2x2 pixels: " + m_HeightmapPath;
+        return false;
+    }
+    HeightfieldGrid samples;
+    samples.CountX = width;
+    samples.CountZ = height;
+    samples.Heights.resize(static_cast<std::size_t>(width) * height);
+    for (int z = 0; z < height; ++z)
+    {
+        // 画像の上の行を +Z（奥）とし、上から見た地図と同じ向きにする。
+        const int row = height - 1 - z;
+        for (int x = 0; x < width; ++x)
+        {
+            samples.Heights[static_cast<std::size_t>(z) * width + x] =
+                static_cast<float>(pixels[static_cast<std::size_t>(row) * width + x]) / 65535.0f;
+        }
+    }
+    stbi_image_free(pixels);
+    m_HeightmapSamples = std::move(samples);
+    return true;
+}
+
+bool StageGround::SetSize(float width, float height, float depth, std::string& error)
+{
+    if (m_HeightmapPath.empty())
+    {
+        PlaneMesh mesh;
+        if (!mesh.Create(width, depth))
+        {
+            error = "Ground size must be finite and positive.";
+            return false;
+        }
+        if (!RebuildModel(mesh, error))
+        {
+            return false;
+        }
+        m_Mesh = std::move(mesh);
+    }
+    else
+    {
+        const auto isPositive = [](float value) { return std::isfinite(value) && value > 0.0f; };
+        if (!isPositive(width) || !isPositive(height) || !isPositive(depth))
+        {
+            error = "Ground size must be finite and positive.";
+            return false;
+        }
+        if (m_HeightmapSamples.Heights.empty() && !LoadHeightmap(error))
+        {
+            return false;
+        }
+        std::shared_ptr<HeightfieldGrid> grid = std::make_shared<HeightfieldGrid>(m_HeightmapSamples);
+        grid->Width = width;
+        grid->Depth = depth;
+        for (float& value : grid->Heights)
+        {
+            value *= height;
+        }
+        HeightfieldMesh mesh;
+        if (!mesh.Create(*grid) || !RebuildModel(mesh, error))
+        {
+            if (error.empty()) error = "Failed to build the heightfield mesh.";
+            return false;
+        }
+        m_HeightfieldMesh = std::move(mesh);
+        m_Grid = std::move(grid);
+    }
     m_Width = width;
     m_Depth = depth;
     UpdateCollision();
@@ -37,8 +119,16 @@ void StageGround::UpdateCollision()
     {
         return;
     }
-    collider->type = ColliderType::Quad;
     const Matrix world = GetTransform().GetWorldMatrix();
+    if (m_Grid)
+    {
+        collider->type = ColliderType::Heightfield;
+        collider->heightfield.Grid = m_Grid;
+        collider->heightfield.World = world;
+        collider->heightfield.InverseWorld = world.Invert();
+        return;
+    }
+    collider->type = ColliderType::Quad;
     // 描画した四隅から直接作り、有限の地面と衝突範囲を一致させる。
     for (size_t i = 0; i < collider->quad.Corners.size(); ++i)
     {

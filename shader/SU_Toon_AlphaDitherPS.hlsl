@@ -3,6 +3,37 @@
 #include "InstanceOverride.hlsli"
 
 Texture2D g_Texture : register(t0);
+#if defined(TERRAIN_BLEND)
+Texture2D TerrainBlendTexture : register(t5);
+cbuffer TerrainBlendBuffer : register(b10)
+{
+    float TerrainMaskScale;
+    float TerrainMaskLow;
+    float TerrainMaskHigh;
+    float TerrainDistanceStart;
+    float TerrainDistanceEnd;
+    float TerrainFarUvScale;
+    float TerrainOpacity;
+    float TerrainSlopeShadeStrength;
+    float TerrainSlopeShadeLow;
+    float TerrainSlopeShadeHigh;
+};
+
+float TerrainHash(float2 position)
+{
+    return frac(sin(dot(position, float2(127.1f, 311.7f))) * 43758.5453f);
+}
+
+float TerrainNoise(float2 position)
+{
+    float2 cell = floor(position);
+    float2 local = frac(position);
+    float2 weight = local * local * (3.0f - 2.0f * local);
+    float a = lerp(TerrainHash(cell), TerrainHash(cell + float2(1.0f, 0.0f)), weight.x);
+    float b = lerp(TerrainHash(cell + float2(0.0f, 1.0f)), TerrainHash(cell + 1.0f), weight.x);
+    return lerp(a, b, weight.y);
+}
+#endif
 Texture2D g_DitherTexture : register(t1);
 Texture2D g_FaceSDFTexture : register(t4);
 SamplerState g_SamplerState : register(s0);
@@ -167,6 +198,17 @@ float4 main(in PixelInput input) : SV_Target
     clip(baseColor.a - 0.5f);
 #endif
 
+#if defined(TERRAIN_BLEND)
+    float mask = smoothstep(TerrainMaskLow, TerrainMaskHigh, TerrainNoise(input.WorldPosition.xz * TerrainMaskScale)) * TerrainOpacity;
+    float3 nearSand = lerp(baseColor.rgb, TerrainBlendTexture.Sample(g_SamplerState, input.Uv).rgb, mask);
+    float2 farUv = input.Uv * TerrainFarUvScale;
+    float3 farSand = lerp(g_Texture.Sample(g_SamplerState, farUv).rgb,
+        TerrainBlendTexture.Sample(g_SamplerState, farUv).rgb, mask);
+    float cameraDistance = distance(input.WorldPosition, AlphaDitherCameraPosition.xyz);
+    float distanceBlend = smoothstep(TerrainDistanceStart, TerrainDistanceEnd, cameraDistance);
+    baseColor.rgb = lerp(nearSand, farSand, distanceBlend);
+#endif
+
     if (OutlineDrawingEnabled > 0.5f)
     {
         float4 outlineColor = OutlineColor;
@@ -208,6 +250,11 @@ float4 main(in PixelInput input) : SV_Target
 
     float4 color;
     color.rgb = toonColor + Material.Emissive.rgb;
+#if defined(TERRAIN_BLEND)
+    // 投影は Toon の計算に任せ、斜面の向きで明るさを緩やかに変える。
+    float slopeLight = smoothstep(TerrainSlopeShadeLow, TerrainSlopeShadeHigh, halfLambert);
+    color.rgb *= lerp(1.0f - TerrainSlopeShadeStrength, 1.0f, slopeLight);
+#endif
     if (BodyToon.IsTwoToneEnabled > 0.5f)
     {
         // タイトルでは材質色を使わず、法線による二色だけで形を示す。

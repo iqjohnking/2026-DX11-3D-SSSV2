@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "Tools/Debug/ImGui_DepthView.h"
 #include "Tools/ImGui_ToolLayout.h"
 
 class Camera;
@@ -80,4 +81,5 @@ private:
     float m_Fps = 0.0f;
     float m_SampleSeconds = 0.0f;
     unsigned int m_SampleFrames = 0;
+    ImGui_DepthView m_DepthView;
 };

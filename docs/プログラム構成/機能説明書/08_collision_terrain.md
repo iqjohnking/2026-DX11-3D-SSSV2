@@ -4,17 +4,17 @@
 
 ## 8.1 碰撞形狀與用途分類
 
-碰撞體有九種形狀：線段、平面、球、膠囊、直立圓柱、AABB、OBB、斜坡、四邊形。每個碰撞體另外標記用途：Body（身體）、Hurt（受傷）、Attack（攻擊）、Stage（地形）、Sensor（感測）。只有「Body 對 Body」、「Attack 對 Hurt」與感測類才會產生接觸。
+碰撞體有線段、平面、球、膠囊、直立圓柱、AABB、OBB、斜坡、四邊形、高度場十種形狀。每個碰撞體另外標記用途：Body（身體）、Hurt（受傷）、Attack（攻擊）、Stage（地形）、Sensor（感測）。只有「Body 對 Body」、「Attack 對 Hurt」與感測類才會產生接觸。
 
 - **使用技巧**：形狀與用途分開（同一個膠囊可以是身體也可以是攻擊）；**Bounding Box（AABB／OBB）**用於平台、建築與 Area 範圍；配對判定依形狀 enum 排序後分派，正反順序共用同一個函式。
 - **限制**：不是所有形狀都能互相判定，支援的配對如下（反向亦同）：
 
 | 形狀 | 可配對 |
 | --- | --- |
-| Segment | Plane、Sphere、Capsule、Cylinder、AABB、OBB、Ramp、Quad |
+| Segment | Plane、Sphere、Capsule、Cylinder、AABB、OBB、Ramp、Quad、Heightfield |
 | Plane | Sphere、Capsule、AABB、OBB |
-| Sphere | Sphere、Capsule、Cylinder、AABB、OBB、Ramp、Quad |
-| Capsule | Capsule、Cylinder、AABB、OBB、Ramp、Quad |
+| Sphere | Sphere、Capsule、Cylinder、AABB、OBB、Ramp、Quad、Heightfield |
+| Capsule | Capsule、Cylinder、AABB、OBB、Ramp、Quad、Heightfield |
 | Cylinder／AABB／OBB | 只和同類 |
 
 - **實作**：[Collider.h](../../../Source/Collision/Collider.h)、[Collider.cpp](../../../Source/Collision/Collider.cpp)、[CollisionSystem.cpp](../../../Source/Collision/CollisionSystem.cpp)
@@ -31,7 +31,7 @@
 
 問「這條線段最先撞到地形的哪裡」。用在子彈被牆擋住、近戰隔牆檢查、無人機發射口防隔牆、精準反擊的目標篩選。
 
-- **使用技巧**：**射線（線段）檢測** `RaycastStage`——對地形的 Quad、OBB、AABB、圓柱、斜坡逐一求交，回傳最小的交點比例 `hitT`；地形碰撞體在每幀開始時快取一次。
+- **使用技巧**：**射線（線段）檢測** `RaycastStage`——對地形的 Quad、OBB、AABB、圓柱、斜坡、高度場逐一求交，回傳最小的交點比例 `hitT`；地形碰撞體在每幀開始時快取一次。
 - **限制**：線段沒有厚度。鏡頭避障用的是另一個會讀物件開關的版本（見 4.4）。
 - **實作**：[CollisionSystem.cpp](../../../Source/Collision/CollisionSystem.cpp)
 
@@ -68,3 +68,11 @@
 - **使用技巧**：崖邊限制是走完一小步後往前再探一點，沒有地面就撤銷這一步；表面查詢 `FindSurface` 由角色接地、Foot IK、著地點提示、近戰 AI 探路共用，建築的盒與斜坡會先轉成同一組地形資料。
 - **設定**：動作 Phase 的 `allowLedgeFall`；建築碰撞在 [building_colliders.json](../../../assets/settings/building_colliders.json)。
 - **實作**：[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)、[EnvironmentSurfaceQuery.cpp](../../../Source/Collision/EnvironmentSurfaceQuery.cpp)
+
+## 8.8 Desert 高度圖地形
+
+Desert 的 StageGround 讀取 16 位元灰階 PNG。每個像素對應一個頂點，灰階正規化後乘上地形的高度倍率。129 × 129 個頂點組成 128 × 128 格，每格切成兩個三角形。地圖每邊 160 個世界單位，格距為 1.25。地形網格與碰撞使用同一份高度資料，碰撞會依與繪製相同的對角線選三角形，再用三角形平面算接地高度。 [高度圖](../../../assets/texture/terrain/desert_height_dune_layers.png) · [網格](../../../Source/Graphics/Model/HeightfieldMesh.cpp) · [高度場碰撞](../../../Source/Collision/HeightfieldCollider.cpp)
+
+生成高度圖時，中央保留一塊平坦的戰鬥區。兩道沙丘的中心、寬度和高度錯開，正面外圈也降低並延後開始上升，讓稜線之間以及後一道稜線與外圈之間有谷地。三條取樣剖面已量到前後峰與谷地，三角面最大坡度約 34.8°。 [生成程式](../../../tools/generate_desert_heightmap.py) · [問題排查與驗證紀錄](../../トラブルシューティング/desert-dune-depth.md)
+
+Debug 版可用 F2 切換碰撞格線。圖上的灰線是外周與每隔 8 格抽出的碰撞格線，顯示間距約 10 個世界單位。除錯線投影到畫面後疊在場景上，因此後坡的格線也可能出現在前坡上方。 [格線繪製](../../../Source/Tools/Debug/Gizmos/CollisionDebugDrawer.cpp) · [畫面疊線](../../../Source/Tools/Debug/Gizmos/GizmoDrawer.cpp)

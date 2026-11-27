@@ -973,6 +973,11 @@ namespace
                 object.Size.z = size[1];
                 isChanged = true;
             }
+            if (!object.Heightmap.empty())
+            {
+                ImGui::Text("Heightmap %s", object.Heightmap.c_str());
+                isChanged |= ImGui::DragFloat("Max height", &object.Size.y, 0.05f, 0.01f, 1000.0f);
+            }
             break;
         }
         case SceneObjectType::StagePlatform:

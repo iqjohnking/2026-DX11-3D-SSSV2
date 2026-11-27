@@ -255,6 +255,32 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
             AddLine(lines, collider.quad.Corners[i], collider.quad.Corners[(i + 1) % 4]);
         }
         break;
+    // 線の数を抑えるため、外周と 8 マスごとの格子線だけを面に沿って描く。
+    case ColliderType::Heightfield:
+    {
+        if (!collider.heightfield.Grid) break;
+
+        const HeightfieldGrid& grid = *collider.heightfield.Grid;
+        const Matrix& world = collider.heightfield.World;
+        constexpr int kLineInterval = 8;
+        for (int z = 0; z < grid.CountZ; ++z)
+        {
+            if (z % kLineInterval != 0 && z != grid.CountZ - 1) continue;
+            for (int x = 0; x + 1 < grid.CountX; ++x)
+            {
+                AddLine(lines, Vector3::Transform(grid.GetPoint(x, z), world), Vector3::Transform(grid.GetPoint(x + 1, z), world));
+            }
+        }
+        for (int x = 0; x < grid.CountX; ++x)
+        {
+            if (x % kLineInterval != 0 && x != grid.CountX - 1) continue;
+            for (int z = 0; z + 1 < grid.CountZ; ++z)
+            {
+                AddLine(lines, Vector3::Transform(grid.GetPoint(x, z), world), Vector3::Transform(grid.GetPoint(x, z + 1), world));
+            }
+        }
+        break;
+    }
     }
     return lines;
 }

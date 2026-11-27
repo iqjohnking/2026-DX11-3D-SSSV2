@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include "Collision/CollisionGeometry.h"
+#include "Collision/HeightfieldCollider.h"
 #include "Collision/AttackSettings.h"
 
 using ColliderId = std::uint64_t;
@@ -17,7 +18,8 @@ enum class ColliderType
     AABB,
     OBB,
     Ramp,
-    Quad
+    Quad,
+    Heightfield
 };
 
 enum class ColliderKind
@@ -67,6 +69,7 @@ struct Collider
     BoundingBoxOBB obb{};
     RampCollider ramp{};
     QuadCollider quad{};
+    HeightfieldCollider heightfield{};
 
 private:
     static ColliderId NextId();

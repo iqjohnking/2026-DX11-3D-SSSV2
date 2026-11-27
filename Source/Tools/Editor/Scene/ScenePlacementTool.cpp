@@ -97,21 +97,6 @@ namespace
         }
         return collider;
     }
-
-    bool IntersectCollider(const Segment& ray, const Collider& collider, float& hitT)
-    {
-        switch (collider.type)
-        {
-        case ColliderType::Quad: return CollisionSegmentQuad(ray, collider.quad.Corners.data(), &hitT);
-        case ColliderType::OBB: return CollisionSegmentOBB(ray, collider.obb, &hitT);
-        case ColliderType::AABB: return CollisionSegmentAABB(ray, collider.aabb, &hitT);
-        case ColliderType::Cylinder: return CollisionSegmentCylinder(ray, collider.cylinder, &hitT);
-        case ColliderType::Ramp: return CollisionSegmentRamp(ray, collider.ramp, &hitT);
-        case ColliderType::Sphere: return CollisionSegmentSphere(ray, collider.sphere, &hitT);
-        case ColliderType::Capsule: return CollisionSegmentCapsule(ray, collider.capsule, &hitT);
-        default: return false;
-        }
-    }
 }
 
 void ScenePlacementTool::Reset()
@@ -277,7 +262,7 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
                 if (!collider.IsEnabled || collider.kind == ColliderKind::Attack || collider.kind == ColliderKind::Hurt) continue;
 
                 float hitT = 1.0f;
-                if (IntersectCollider(ray, collider, hitT) && hitT < nearest)
+                if (IntersectSegment(ray, collider, hitT) && hitT < nearest)
                 {
                     nearest = hitT;
                     selectedId = definition.Id;

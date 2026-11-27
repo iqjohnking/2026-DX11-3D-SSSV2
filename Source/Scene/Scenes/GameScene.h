@@ -13,6 +13,9 @@ public:
     // Editor が検証した配置を受け取り、ファイルを変更せずに再構築する。
     GameScene(SceneDefinition definition, std::string sourcePath);
     SceneName GetName() const override { return SceneName::GAME; }
+    std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return GetDefinition().BackgroundColor; }
+    const Texture* GetSkyboxTexture() const override { return m_SkyboxTexture.get(); }
+    std::optional<DistanceFogSettings> GetDistanceFog() const override { return GetDefinition().DistanceFog; }
     bool Initialize(Game& game, std::string& error) override;
     bool IsPreloadRequired() const override { return true; }
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
@@ -28,6 +31,7 @@ public:
 private:
     void UpdateGameOverMenu();
     GameplayStage m_Stage;
+    std::shared_ptr<const Texture> m_SkyboxTexture;
     GameUIManager m_UIManager;
     // 当フレームの表示値。配列の領域だけを再利用し、UI へ渡す前に作り直す。
     std::vector<ActionHint> m_ActionHints;

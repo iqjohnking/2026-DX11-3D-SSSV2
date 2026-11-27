@@ -114,7 +114,7 @@ namespace
         {
         case SceneObjectType::Goal: return static_cast<GoalObject&>(object).SetSize(definition.Size, error);
         case SceneObjectType::StageGround:
-            return static_cast<StageGround&>(object).SetSize(definition.Size.x, definition.Size.z, error);
+            return static_cast<StageGround&>(object).SetSize(definition.Size.x, definition.Size.y, definition.Size.z, error);
         case SceneObjectType::StagePlatform: return static_cast<StagePlatform&>(object).SetSize(definition.Size, error);
         case SceneObjectType::StageRamp:
             return static_cast<StageRamp&>(object).SetSize(definition.Size.x, definition.Size.y,
@@ -182,7 +182,17 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     std::shared_ptr<StageTerrainBase> terrain;
     switch (definition.Type)
     {
-    case SceneObjectType::StageGround: terrain = std::make_shared<StageGround>(definition.Size.x, definition.Size.z); break;
+    case SceneObjectType::StageGround:
+    {
+        std::shared_ptr<StageGround> ground = std::make_shared<StageGround>(definition.Heightmap);
+        if (!ground->SetSize(definition.Size.x, definition.Size.y, definition.Size.z, error))
+        {
+            error = "Object " + definition.Id + ": " + error;
+            return false;
+        }
+        terrain = ground;
+        break;
+    }
     case SceneObjectType::StagePlatform: terrain = std::make_shared<StagePlatform>(definition.Size.x, definition.Size.y, definition.Size.z); break;
     case SceneObjectType::StageRamp:
         terrain = std::make_shared<StageRamp>(definition.Size.x, definition.Size.y,
@@ -257,7 +267,12 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     {
         ApplyCameraInteraction(*terrain, definition.CameraInteraction);
         terrain->SetTransform(definition.InitialTransform);
-        if (!terrain->Initialize(error)) return false;
+        const TerrainBlendSettings* blend = definition.TerrainBlend.has_value() ? &*definition.TerrainBlend : nullptr;
+        if (!terrain->Initialize(error, definition.DiffuseTexture, blend))
+        {
+            error = "Object " + definition.Id + ": " + error;
+            return false;
+        }
 
         object = terrain;
     }
@@ -366,6 +381,12 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         error = "Reload the stage to replace its player.";
         return false;
     }
+    if (definition.BackgroundColor != m_Definition.BackgroundColor || definition.SkyboxTexture != m_Definition.SkyboxTexture ||
+        definition.DistanceFog != m_Definition.DistanceFog)
+    {
+        error = "Reload the stage to change backgroundColor, skyboxTexture or distanceFog.";
+        return false;
+    }
     // 複数操作が重なっても、成功した変更だけを配置に残す。
     SceneDefinition accepted = m_Definition;
     // 幾何の再作成が失敗した場合、対象オブジェクトの以前のモデルは各 setter が保持する。
@@ -381,9 +402,19 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
             accepted.Objects.push_back(next);
             continue;
         }
-        if (next.Type != previous->Type || next.BuildingIndex != previous->BuildingIndex)
+        if (next.Type != previous->Type || next.BuildingIndex != previous->BuildingIndex || next.Heightmap != previous->Heightmap)
         {
             error = "An existing object cannot change type.";
+            return RejectChanges(accepted, next.Id, error);
+        }
+        if (next.DiffuseTexture != previous->DiffuseTexture)
+        {
+            error = "Reload the stage to change an existing ground's diffuseTexture.";
+            return RejectChanges(accepted, next.Id, error);
+        }
+        if (next.TerrainBlend != previous->TerrainBlend)
+        {
+            error = "Reload the stage to change terrainBlend.";
             return RejectChanges(accepted, next.Id, error);
         }
         std::shared_ptr<ObjectBase> object = FindObject(next.Id);

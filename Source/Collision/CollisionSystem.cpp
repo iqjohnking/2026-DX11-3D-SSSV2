@@ -694,6 +694,7 @@ void CollisionSystem::RebuildStageCache() const
     m_StageData.WalkableSurfaces.clear();
     m_StageData.Platforms.clear();
     m_StageData.Ramps.clear();
+    m_StageData.Heightfields.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
         if (!object->IsActive())
@@ -727,6 +728,7 @@ void CollisionSystem::RebuildStageCache() const
                 break;
             }
             case ColliderType::Ramp: m_StageData.Ramps.push_back(collider.ramp); break;
+            case ColliderType::Heightfield: m_StageData.Heightfields.push_back(collider.heightfield); break;
             default: break;
             }
         }

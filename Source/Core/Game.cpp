@@ -514,7 +514,8 @@ HRESULT Game::Draw()
         ObjectManager& objects = *m_ObjectManager;
 
         // 3D 世界と半透明エフェクトを HDR へ描き、まとめて後処理する。
-        const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer);
+        const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer, scene->GetBackgroundColor(),
+            &camera, scene->GetSkyboxTexture());
         if (FAILED(sceneResult))
         {
             return sceneResult;
@@ -536,6 +537,12 @@ HRESULT Game::Draw()
         objects.Draw(RenderLayer::World3D, camera);
         // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
         m_BulletManager->DrawOpaque();
+        // 距離霧は不透明物の深度だけで決める。深度を書かない半透明・粒子には掛けない。
+        if (const std::optional<DistanceFogSettings> fog = scene->GetDistanceFog(); fog && scene->GetBackgroundColor())
+        {
+            const HRESULT fogResult = m_PostProcess.ApplyDistanceFog(*m_Renderer, camera, *fog, *scene->GetBackgroundColor());
+            if (FAILED(fogResult)) return fogResult;
+        }
 
         // 半透明は HDR 内で混色し、先に描いた 3D の深度には書き込まない。
         m_Renderer->BeginTransparent(camera);

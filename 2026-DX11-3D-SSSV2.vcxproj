@@ -170,6 +170,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Scene\SceneManager.cpp" />
     <ClCompile Include="Source\Scene\SceneBase.cpp" />
     <ClCompile Include="Source\Collision\Collider.cpp" />
+    <ClCompile Include="Source\Collision\HeightfieldCollider.cpp" />
     <ClCompile Include="Source\Collision\AttackSettings.cpp" />
     <ClCompile Include="Source\Collision\CollisionGeometry.cpp" />
     <ClCompile Include="third_party\DirectXTK\SimpleMath.cpp" />
@@ -181,6 +182,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Collision\CollisionSystem.h" />
     <ClInclude Include="Source\Scene\SceneManager.h" />
     <ClInclude Include="Source\Collision\Collider.h" />
+    <ClInclude Include="Source\Collision\HeightfieldCollider.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\DistanceFogSettings.h" />
     <ClInclude Include="Source\Camera\CameraInteractionSettings.h" />
     <ClInclude Include="Source\Camera\CameraInteractionState.h" />
     <ClInclude Include="Source\Camera\CameraInteractionSettingsLoader.h" />
@@ -504,6 +507,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Model\BoxMesh.cpp" />
     <ClInclude Include="Source\Graphics\Model\PlaneMesh.h" />
     <ClCompile Include="Source\Graphics\Model\PlaneMesh.cpp" />
+    <ClInclude Include="Source\Graphics\Model\HeightfieldMesh.h" />
+    <ClCompile Include="Source\Graphics\Model\HeightfieldMesh.cpp" />
     <ClInclude Include="Source\Graphics\Model\CylinderMesh.h" />
     <ClCompile Include="Source\Graphics\Model\CylinderMesh.cpp" />
     <ClInclude Include="Source\Graphics\Model\SphereMesh.h" />
@@ -600,6 +605,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
+    <FxCompile Include="shader\TerrainBlendPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
     <FxCompile Include="shader\SU_Toon_AlphaDitherPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -656,6 +667,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Tools\Debug\ImGui_LightingDebug.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
+    <ClInclude Include="Source\Tools\Debug\ImGui_DepthView.h" />
+    <ClCompile Include="Source\Tools\Debug\ImGui_DepthView.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
     <None Include="shader\ShadowSampling.hlsli" />
     <FxCompile Include="shader\BuildingToonPS.hlsl">
       <ShaderType>Pixel</ShaderType>
@@ -670,6 +685,25 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\SkyboxPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\DepthViewPS.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\DistanceFogPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>

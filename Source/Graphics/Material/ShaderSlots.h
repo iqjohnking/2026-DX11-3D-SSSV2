@@ -27,5 +27,7 @@ inline constexpr unsigned int FaceSDFSampler = 2;      // PS: s2
     inline constexpr unsigned int kPostProcess = 10;     // PS: b10
     inline constexpr unsigned int kPostProcessInput = 0; // PS: t0
     inline constexpr unsigned int kParticleDraw = 11;    // VS・PS: b11
+    inline constexpr unsigned int kTerrainBlendTexture = 5; // PS: t5
+    inline constexpr unsigned int kTerrainBlend = 10;      // PS: b10
     inline constexpr unsigned int kParticleDepth = 5;    // PS: t5
 }

@@ -50,6 +50,8 @@ struct CharacterMovementComponent::MovementStep
     static constexpr float kGroundNormalThreshold = 0.707f; // cos(45°)
     static constexpr float kGroundProbeDistance = 0.08f; // 接地判定のための足元の高さ
     static constexpr float kRampFollowDistance = 0.50f; // 斜面の上り下りで、接地判定のために足元を追従する距離
+    // 高度場の起伏を下るときに足元を追従する距離。35 度の斜面をダッシュで下っても 120Hz の一歩で離れない。
+    static constexpr float kHeightfieldFollowDistance = 0.25f;
     static constexpr float kCollisionSkinWidth = 0.001f; // 壁や天井の接触時に、キャラクターが少し押し出される距離
     static constexpr int kMinimumSupportSamples = 3; // 平台と斜面で共用する通常の最小支持点数。円柱は下の値を使う。
     static constexpr int kMinimumCylinderSupportSamples = 1;
@@ -72,6 +74,8 @@ struct CharacterMovementComponent::MovementStep
     bool FindTerrainGround(float minY, float maxY, float& outHeight) const;
     bool FindPlatformGround(float minY, float maxY, float& outHeight) const;
     bool FindWalkableRampGround(float minY, float maxY, float& outHeight) const;
+    // 高度場の下に立てる場所はないため上限を設けず、面より下にいれば面へ押し上げる。
+    bool FindHeightfieldGround(float minY, float& outHeight) const;
     bool TryStepMovement(const Vector3& startPosition, bool isWallContactPreviouslyPresent);
     void ResolveHorizontalMovement(Vector3& velocity, float deltaTime);
     void ResolveVerticalMovement(Vector3& velocity, float deltaTime);
@@ -251,6 +255,24 @@ bool CharacterMovementComponent::MovementStep::FindTerrainGround(float minY, flo
         if (EnvironmentSurfaceQuery::FindTerrainSurface(surface, m_Position, minY, maxY, hit) && hit.Height > outHeight)
         {
             outHeight = hit.Height;
+            isFound = true;
+        }
+    }
+    return isFound;
+}
+
+bool CharacterMovementComponent::MovementStep::FindHeightfieldGround(float minY, float& outHeight) const
+{
+    bool isFound = false;
+    outHeight = -std::numeric_limits<float>::max();
+    for (const HeightfieldCollider& field : m_Collision.Heightfields)
+    {
+        // shortcut: 斜度を問わず歩ける面として扱う。急斜面を壁や滑りにするなら法線で分ける。
+        float height = 0.0f;
+        Vector3 normal;
+        if (FindHeightfieldSurface(field, m_Position, height, normal) && height >= minY && height > outHeight)
+        {
+            outHeight = height;
             isFound = true;
         }
     }
@@ -489,8 +511,11 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
         const float rampMinY = m_Position.y - (isPreviouslyGrounded ? kRampFollowDistance : 0.02f);
         const float rampMaxY = previousY + (isPreviouslyGrounded ? kRampFollowDistance : 0.05f);
         const bool hasRamp = FindWalkableRampGround(rampMinY, rampMaxY, rampHeight);
+        float fieldHeight = 0.0f;
+        const bool hasField = FindHeightfieldGround(
+            m_Position.y - (isPreviouslyGrounded ? kHeightfieldFollowDistance : 0.02f), fieldHeight);
 
-        if (hasTerrain || hasPlatform || hasRamp)
+        if (hasTerrain || hasPlatform || hasRamp || hasField)
         {
             //float groundHeight = (hasTerrain) ? terrainHeight : -std::numeric_limits<float>::max();
             float groundHeight = terrainHeight;
@@ -502,6 +527,10 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
             if (hasRamp && rampHeight > groundHeight)
             {
                 groundHeight = rampHeight;
+            }
+            if (hasField && fieldHeight > groundHeight)
+            {
+                groundHeight = fieldHeight;
             }
             m_Position.y = groundHeight;
             velocity.y = 0.0f;
@@ -531,7 +560,9 @@ void CharacterMovementComponent::MovementStep::UpdateGroundProbe()
         m_Position.y - kGroundProbeDistance,
         m_Position.y + kGroundProbeDistance,
         rampHeight);
-    if (hasTerrain || hasPlatform || hasRamp)
+    float fieldHeight = 0.0f;
+    const bool hasField = FindHeightfieldGround(m_Position.y - kHeightfieldFollowDistance, fieldHeight);
+    if (hasTerrain || hasPlatform || hasRamp || hasField)
     {
         float groundHeight = hasTerrain ? terrainHeight : -std::numeric_limits<float>::max();
 
@@ -542,6 +573,10 @@ void CharacterMovementComponent::MovementStep::UpdateGroundProbe()
         if (hasRamp && rampHeight > groundHeight)
         {
             groundHeight = rampHeight;
+        }
+        if (hasField && fieldHeight > groundHeight)
+        {
+            groundHeight = fieldHeight;
         }
         m_Position.y = groundHeight;
         m_IsGrounded = true;

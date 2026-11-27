@@ -33,6 +33,7 @@ Collider& Collider::operator=(const Collider& other)
     obb = other.obb;
     ramp = other.ramp;
     quad = other.quad;
+    heightfield = other.heightfield;
     return *this;
 }
 
@@ -72,6 +73,7 @@ bool IsColliding(const Collider& first, const Collider& second)
         case ColliderType::OBB: return CollisionSegmentOBB(a.segment, b.obb);
         case ColliderType::Ramp: return CollisionSegmentRamp(a.segment, b.ramp);
         case ColliderType::Quad: return CollisionSegmentQuad(a.segment, b.quad.Corners.data());
+        case ColliderType::Heightfield: return CollisionSegmentHeightfield(a.segment, b.heightfield);
         default: return false;
         }
     case ColliderType::Plane:
@@ -92,6 +94,7 @@ bool IsColliding(const Collider& first, const Collider& second)
         case ColliderType::AABB: return IsCollisionSphereAABB(a.sphere, b.aabb);
         case ColliderType::OBB: return IsCollisionSphereOBB(a.sphere, b.obb);
         case ColliderType::Quad: return IsCollisionSphereQuad(a.sphere, b.quad);
+        case ColliderType::Heightfield: return IsCollisionSphereHeightfield(a.sphere, b.heightfield);
         case ColliderType::Ramp:
         {
             CollisionContact contact;
@@ -107,6 +110,7 @@ bool IsColliding(const Collider& first, const Collider& second)
         case ColliderType::AABB: return IsCollisionCapsuleAABBApprox(a.capsule, b.aabb);
         case ColliderType::OBB: return IsCollisionCapsuleOBBApprox(a.capsule, b.obb);
         case ColliderType::Quad: return IsCollisionCapsuleQuad(a.capsule, b.quad);
+        case ColliderType::Heightfield: return IsCollisionCapsuleHeightfield(a.capsule, b.heightfield);
         case ColliderType::Ramp:
         {
             CollisionContact contact;
@@ -133,18 +137,19 @@ bool IsCollisionSupported(ColliderType first, ColliderType second)
         return second == ColliderType::Plane || second == ColliderType::Sphere ||
                second == ColliderType::Capsule || second == ColliderType::Cylinder ||
                second == ColliderType::AABB || second == ColliderType::OBB ||
-               second == ColliderType::Ramp || second == ColliderType::Quad;
+               second == ColliderType::Ramp || second == ColliderType::Quad || second == ColliderType::Heightfield;
     case ColliderType::Plane:
         return second == ColliderType::Sphere || second == ColliderType::Capsule ||
                second == ColliderType::AABB || second == ColliderType::OBB;
     case ColliderType::Sphere:
         return second == ColliderType::Sphere || second == ColliderType::Capsule ||
                second == ColliderType::Cylinder || second == ColliderType::AABB ||
-               second == ColliderType::OBB || second == ColliderType::Ramp || second == ColliderType::Quad;
+               second == ColliderType::OBB || second == ColliderType::Ramp || second == ColliderType::Quad ||
+               second == ColliderType::Heightfield;
     case ColliderType::Capsule:
         return second == ColliderType::Capsule || second == ColliderType::Cylinder ||
                second == ColliderType::AABB || second == ColliderType::OBB ||
-               second == ColliderType::Ramp || second == ColliderType::Quad;
+               second == ColliderType::Ramp || second == ColliderType::Quad || second == ColliderType::Heightfield;
     case ColliderType::Cylinder: return second == ColliderType::Cylinder;
     case ColliderType::AABB: return second == ColliderType::AABB;
     case ColliderType::OBB: return second == ColliderType::OBB;
@@ -164,6 +169,7 @@ bool IntersectSegment(const Segment& segment, const Collider& collider, float& h
     case ColliderType::OBB: return CollisionSegmentOBB(segment, collider.obb, &hitT);
     case ColliderType::Ramp: return CollisionSegmentRamp(segment, collider.ramp, &hitT);
     case ColliderType::Quad: return CollisionSegmentQuad(segment, collider.quad.Corners.data(), &hitT);
+    case ColliderType::Heightfield: return CollisionSegmentHeightfield(segment, collider.heightfield, &hitT);
     default: return false;
     }
 }
@@ -182,6 +188,7 @@ Vector3 Collider::GetCenter() const
     case ColliderType::Ramp: return ramp.BroadPhaseBounds.WorldCenter;
     case ColliderType::Quad:
         return (quad.Corners[0] + quad.Corners[1] + quad.Corners[2] + quad.Corners[3]) * 0.25f;
+    case ColliderType::Heightfield: return heightfield.World.Translation();
     default: return Vector3::Zero;
     }
 }

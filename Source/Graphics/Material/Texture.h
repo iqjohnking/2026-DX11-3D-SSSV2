@@ -56,6 +56,7 @@ public:
 
     void SetGpu(UINT slot = 0) const;
     bool IsLoaded() const { return m_ShaderResourceView != nullptr; }
+    ID3D11ShaderResourceView* GetShaderResourceView() const { return m_ShaderResourceView.Get(); }
     int GetWidth() const { return m_Width; }
     int GetHeight() const { return m_Height; }
     DXGI_FORMAT GetFormat() const { return m_Format; }

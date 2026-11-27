@@ -1,6 +1,6 @@
 # 第 6 章　材質、光影與後處理
 
-`Game::Draw()` 先畫三層陰影貼圖，再把不透明物件、子彈、半透明物件與粒子畫進 HDR 畫面；`PostProcessPipeline` 依序做 Bloom → Tone Mapping → Color Grading → 輸出色彩轉換 → FXAA；最後才疊上 HUD 與文字。共用設定在 [rendering.json](../../../assets/settings/rendering.json)，光照與 Toon 設定在關卡 JSON 的 `lighting.profiles`。
+`Game::Draw()` 先準備 HDR 畫面並繪製關卡設定的天空盒，再畫三層陰影貼圖，接著把不透明物件、子彈、半透明物件與粒子畫進 HDR 畫面；`PostProcessPipeline` 依序做 Bloom → Tone Mapping → Color Grading → 輸出色彩轉換 → FXAA；最後才疊上 HUD 與文字。共用設定在 [rendering.json](../../../assets/settings/rendering.json)，光照與 Toon 設定在關卡 JSON 的 `lighting.profiles`。
 
 本章 2026-11-20 核對繪製責任與入口；材質效果與各項調整值沒有在這次整理中逐項重測。
 
@@ -69,3 +69,12 @@
 - **設定**：`rendering.json` 的 `bloom`、`toneMapping`、`colorGrading`、`fxaa`。
 - **限制**：沒有自動曝光、LUT 調色、TAA，也沒有 HDR10 顯示輸出。
 - **實作**：[PostProcessPipeline.cpp](../../../Source/Graphics/Passes/PostProcess/PostProcessPipeline.cpp)、[BloomPass.cpp](../../../Source/Graphics/Passes/PostProcess/BloomPass.cpp)、[ToneMappingPS.hlsl](../../../shader/ToneMappingPS.hlsl)
+
+## 6.8 Desert 的沙地材質與天空盒
+
+- **兩張沙地貼圖**：以新版細砂為底，依世界座標的雜訊遮罩局部混入風積沙。Desert 的覆蓋比例上限為 30%。距鏡頭 15～45 個世界單位時，兩張貼圖逐漸切換到較大的取樣尺度，讓遠處的砂紋重複得較疏。 [沙地 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl)
+- **坡面明暗**：在既有 Toon 光照上依 Half-Lambert 的 0.58～0.87 區間平滑調整沙地亮度，最多壓低 23%。這讓坡面朝向提供額外的明暗差，角色與地形的投影仍由陰影貼圖處理。 [Desert 設定](../../../assets/stage/desert.json)
+- **距離霧**：畫完不透明物件、還沒畫半透明物件與粒子時，用全畫面處理讀取場景深度，換算每個像素到鏡頭的距離，再混入關卡的 backgroundColor。地形、角色、敵人、建築都套用同一套霧；深度為 1 的天空不變；不寫深度的半透明物件與粒子不加霧。關卡的 distanceFog 設定起點、終點與強度，Desert 從 34 個世界單位開始，到 105 個單位時混色比例達到 85%。Desert 的霧色取自天空盒 13 號原圖的地平線色帶，存為線性 RGB (0.606, 0.436, 0.326)。 [霧 Shader](../../../shader/DistanceFogPS.hlsl) · [Desert 設定](../../../assets/stage/desert.json)
+- **天空盒**：關卡的 skyboxTexture 指定 DDS。Screaming Brain Studios 的 13 號橫十字 PNG 以 texassemble cube-from-hc 轉成單一 cubemap，六面各 512 × 512。HDR 畫面開始時用全畫面三角形繪製天空，取樣方向隨鏡頭旋轉而變。繪製後重新綁定場景深度，後續地形與物件蓋在天空前面。 [素材授權](../../../assets/texture/sky/License.txt) · [天空盒 Shader](../../../shader/SkyboxPS.hlsl) · [HDR 繪製](../../../Source/Graphics/Passes/PostProcess/PostProcessPipeline.cpp)
+
+DDS 載入器接受單面 2D 貼圖和六面的單一 cubemap。Desert 使用的 DDS 已通過 Direct3D 11 WARP 的 sRGB cubemap 載入測試，Debug／Release x64 已建置。風吹沙仍在規劃，可沿用粒子系統既有的速度拉伸和地面交界淡出。 [DDS 載入器](../../../Source/Graphics/Material/Texture.cpp) · [粒子設定](../../../Source/Graphics/Particles/ParticleEmitterSettings.h) · [粒子深度淡出](../../../shader/ParticleEffectPS.hlsl)

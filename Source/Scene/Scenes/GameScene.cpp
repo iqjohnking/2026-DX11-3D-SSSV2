@@ -8,6 +8,8 @@
 
 #include "Object/Character/PlayableCharacterBase.h"
 
+#include "Graphics/Material/Texture.h"
+#include "Resource/ResourceManager.h"
 #include "Scene/Flow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
 
@@ -22,6 +24,34 @@ bool GameScene::Initialize(Game& game, std::string& error)
 
     const AreaLightingSettings* lighting = m_Stage.Initialize(game, error);
     if (!lighting) return false;
+
+    const std::string& skyboxPath = GetDefinition().SkyboxTexture;
+    if (!skyboxPath.empty())
+    {
+        const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+        if (!resources)
+        {
+            error = "ResourceManager is unavailable.";
+            return false;
+        }
+        const std::shared_ptr<const Texture> texture = resources->LoadTexture(skyboxPath, error);
+        if (!texture) return false;
+
+        ID3D11ShaderResourceView* view = texture->GetShaderResourceView();
+        if (!view)
+        {
+            error = "skyboxTexture has no shader resource view: " + skyboxPath;
+            return false;
+        }
+        D3D11_SHADER_RESOURCE_VIEW_DESC desc{};
+        view->GetDesc(&desc);
+        if (desc.ViewDimension != D3D11_SRV_DIMENSION_TEXTURECUBE)
+        {
+            error = "skyboxTexture must be a cubemap: " + skyboxPath;
+            return false;
+        }
+        m_SkyboxTexture = texture;
+    }
 
     // タイトル専用の曲から、ゲーム本体の共通 BGM へ切り替える。
     const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;

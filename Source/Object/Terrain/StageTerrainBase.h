@@ -12,6 +12,7 @@
 class MeshBase;
 class Shader;
 class Texture;
+struct TerrainBlendSettings;
 
 // 地形の共通描画資源と更新順序を持つ抽象基底。
 // 派生側が形状と衝突範囲を選び、接地・重力・移動の補正はキャラクター側が行う。
@@ -20,7 +21,7 @@ class StageTerrainBase : public ObjectBase
 public:
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
-    bool Initialize(std::string& error);
+    bool Initialize(std::string& error, const std::string& texturePath = {}, const TerrainBlendSettings* blend = nullptr);
     void SetTransform(const Transform& transform) final override;
     void Update(float deltaTime) final override;
     void Draw() final override;
@@ -47,5 +48,7 @@ private:
     DirectX::SimpleMath::Color m_Color;
     StaticModel m_Model;
     std::shared_ptr<const Texture> m_TerrainTexture;
+    std::shared_ptr<const Texture> m_BlendTexture;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_BlendBuffer;
     std::shared_ptr<const Shader> m_Shader;
 };

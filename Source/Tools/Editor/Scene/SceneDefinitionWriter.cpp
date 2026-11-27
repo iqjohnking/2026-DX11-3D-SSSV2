@@ -155,6 +155,26 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {
             objects.back()["properties"]["buildingIndex"] = object.BuildingIndex;
         }
+        if (!object.Heightmap.empty())
+        {
+            objects.back()["properties"]["heightmap"] = object.Heightmap;
+        }
+        if (!object.DiffuseTexture.empty())
+        {
+            objects.back()["properties"]["diffuseTexture"] = object.DiffuseTexture;
+        }
+        if (object.TerrainBlend)
+        {
+            const TerrainBlendSettings& blend = *object.TerrainBlend;
+            objects.back()["properties"]["terrainBlend"] = {
+                {"texture", blend.Texture}, {"maskScale", Number(blend.MaskScale)},
+                {"maskLow", Number(blend.MaskLow)}, {"maskHigh", Number(blend.MaskHigh)},
+                {"opacity", Number(blend.Opacity)},
+                {"distanceStart", Number(blend.DistanceStart)}, {"distanceEnd", Number(blend.DistanceEnd)},
+                {"farUvScale", Number(blend.FarUvScale)},
+                {"slopeShadeLow", Number(blend.SlopeShadeLow)}, {"slopeShadeHigh", Number(blend.SlopeShadeHigh)},
+                {"slopeShadeStrength", Number(blend.SlopeShadeStrength)}};
+        }
         CameraInteractionSettingsLoader::Write(objects.back()["cameraInteraction"], object.CameraInteraction);
         if (object.Appearance)
         {
@@ -180,13 +200,27 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"cameraProfileId", area.CameraProfileId}, {"lightingProfileId", area.LightingProfileId},
             {"movementSettings", WriteMovement(area.MovementSettings)}});
     }
-    return {{"formatVersion", 2}, {"name", definition.Name}, {"playerId", definition.PlayerId},
+    Json document = {{"formatVersion", 2}, {"name", definition.Name}, {"playerId", definition.PlayerId},
         {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
         {"camera", {{"position", Vector(definition.CameraPosition)}, {"target", Vector(definition.CameraTarget)},
             {"nearPlane", Number(definition.NearPlane)}, {"farPlane", Number(definition.FarPlane)},
             {"defaultProfileId", definition.DefaultCameraProfileId}, {"profiles", std::move(cameras)}}},
         {"lighting", {{"defaultProfileId", definition.DefaultLightingProfileId}, {"profiles", std::move(lighting)}}},
         {"stageAreas", std::move(areas)}};
+    if (definition.BackgroundColor)
+    {
+        document["backgroundColor"] = WriteColor(*definition.BackgroundColor);
+    }
+    if (!definition.SkyboxTexture.empty())
+    {
+        document["skyboxTexture"] = definition.SkyboxTexture;
+    }
+    if (definition.DistanceFog)
+    {
+        const DistanceFogSettings& fog = *definition.DistanceFog;
+        document["distanceFog"] = {{"start", Number(fog.Start)}, {"end", Number(fog.End)}, {"strength", Number(fog.Strength)}};
+    }
+    return document;
 }
 
 // 配置と既存ファイルを検証し、JsonFile でファイルへ書き込む。

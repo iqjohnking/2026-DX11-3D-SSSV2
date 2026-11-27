@@ -6,12 +6,15 @@
 #include <string>
 #include <atomic>
 #include <memory>
+#include <optional>
+#include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
 
 class Game;
 class Renderer;
 class Camera;
 class InputActions;
 class SpriteUI;
+class Texture;
 
 // 場面の初期配置と遷移条件を担当し、オブジェクトと各システムは Game が管理する。
 class SceneBase
@@ -22,6 +25,9 @@ public:
     SceneBase& operator=(const SceneBase&) = delete;
 
     virtual SceneName GetName() const = 0;
+    virtual std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const { return std::nullopt; }
+    virtual const Texture* GetSkyboxTexture() const { return nullptr; }
+    virtual std::optional<DistanceFogSettings> GetDistanceFog() const { return std::nullopt; }
     // 派生 Scene は自身の配置を読み込む。光源は関卡配置の profile が正式な設定元。
     virtual bool Initialize(Game& game, std::string& error);
     virtual void Update(Game& game, float deltaTime);

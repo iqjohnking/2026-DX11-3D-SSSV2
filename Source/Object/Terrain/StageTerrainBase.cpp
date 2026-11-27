@@ -8,6 +8,8 @@
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
+#include "Graphics/Material/ShaderSlots.h"
+#include "Scene/Definition/SceneDefinition.h"
 #include "Graphics/Model/MeshBase.h"
 
 #include "Resource/ResourceManager.h"
@@ -39,7 +41,7 @@ void StageTerrainBase::NormalizeTransform()
     transform.SetScale({PositiveDimension(scale.x), PositiveDimension(scale.y), PositiveDimension(scale.z)});
 }
 
-bool StageTerrainBase::Initialize(std::string& error)
+bool StageTerrainBase::Initialize(std::string& error, const std::string& texturePath, const TerrainBlendSettings* blend)
 {
     error.clear();
     Update(0.0f);
@@ -49,22 +51,93 @@ bool StageTerrainBase::Initialize(std::string& error)
         error = "ResourceManager is unavailable.";
         return false;
     }
-    std::shared_ptr<const Shader> shader = resources->LoadShader(
-        "shader/SU_VS.cso",
-        "shader/SU_Toon_AlphaDitherPS.cso",
-        error);
+    std::string pixelShaderPath = "shader/SU_Toon_AlphaDitherPS.cso";
+    if (blend)
+    {
+        pixelShaderPath = "shader/TerrainBlendPS.cso";
+    }
+    std::shared_ptr<const Shader> shader = resources->LoadShader("shader/SU_VS.cso", pixelShaderPath, error);
     if (!shader)
     {
         return false;
     }
-    // 小さな手続き画像を使うため、地形専用の画像ファイルは必要ない。
-    std::shared_ptr<Texture> texture = std::make_shared<Texture>();
-    if (!texture->CreateCheckerboard())
+    std::shared_ptr<const Texture> terrainTexture;
+    if (texturePath.empty())
     {
-        error = "Failed to create the terrain checkerboard.";
-        return false;
+        std::shared_ptr<Texture> checkerboard = std::make_shared<Texture>();
+        if (!checkerboard->CreateCheckerboard())
+        {
+            error = "Failed to create the terrain checkerboard.";
+            return false;
+        }
+        terrainTexture = std::move(checkerboard);
     }
-    m_TerrainTexture = std::move(texture);
+    else
+    {
+        terrainTexture = resources->LoadTexture(texturePath, error);
+        if (!terrainTexture)
+        {
+            return false;
+        }
+    }
+    if (blend)
+    {
+        m_BlendTexture = resources->LoadTexture(blend->Texture, error);
+        if (!m_BlendTexture) return false;
+
+        const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+        if (!renderer)
+        {
+            error = "Renderer is unavailable.";
+            return false;
+        }
+        ID3D11Device* device = renderer->GetDevice();
+        if (!device)
+        {
+            error = "Renderer device is unavailable.";
+            return false;
+        }
+        struct BlendBuffer
+        {
+            float MaskScale;
+            float MaskLow;
+            float MaskHigh;
+            float DistanceStart;
+            float DistanceEnd;
+            float FarUvScale;
+            float Opacity;
+            float SlopeShadeStrength;
+            float SlopeShadeLow;
+            float SlopeShadeHigh;
+            float Padding[2];
+        };
+        static_assert(sizeof(BlendBuffer) == 48);
+        static_assert(offsetof(BlendBuffer, MaskScale) == 0);
+        static_assert(offsetof(BlendBuffer, MaskLow) == 4);
+        static_assert(offsetof(BlendBuffer, MaskHigh) == 8);
+        static_assert(offsetof(BlendBuffer, DistanceStart) == 12);
+        static_assert(offsetof(BlendBuffer, DistanceEnd) == 16);
+        static_assert(offsetof(BlendBuffer, FarUvScale) == 20);
+        static_assert(offsetof(BlendBuffer, Opacity) == 24);
+        static_assert(offsetof(BlendBuffer, SlopeShadeStrength) == 28);
+        static_assert(offsetof(BlendBuffer, SlopeShadeLow) == 32);
+        static_assert(offsetof(BlendBuffer, SlopeShadeHigh) == 36);
+        const BlendBuffer values{blend->MaskScale, blend->MaskLow, blend->MaskHigh,
+            blend->DistanceStart, blend->DistanceEnd, blend->FarUvScale, blend->Opacity, blend->SlopeShadeStrength,
+            blend->SlopeShadeLow, blend->SlopeShadeHigh, {}};
+        D3D11_BUFFER_DESC desc{};
+        desc.ByteWidth = sizeof(values);
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+        D3D11_SUBRESOURCE_DATA initialData{};
+        initialData.pSysMem = &values;
+        if (FAILED(device->CreateBuffer(&desc, &initialData, m_BlendBuffer.GetAddressOf())))
+        {
+            error = "Failed to create terrain blend buffer.";
+            return false;
+        }
+    }
+    m_TerrainTexture = std::move(terrainTexture);
     if (!RebuildModel(GetMesh(), error))
     {
         return false;
@@ -121,6 +194,17 @@ void StageTerrainBase::Draw()
     }
     ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
         m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
+    if (m_BlendTexture && m_BlendBuffer)
+    {
+        const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+        if (!renderer) return;
+        ID3D11DeviceContext* context = renderer->GetContext();
+        if (!context) return;
+
+        m_BlendTexture->SetGpu(ShaderSlots::kTerrainBlendTexture);
+        ID3D11Buffer* buffer = m_BlendBuffer.Get();
+        context->PSSetConstantBuffers(ShaderSlots::kTerrainBlend, 1, &buffer);
+    }
     ModelRenderer::Draw(m_Model, *m_Shader, GetTransform().GetWorldMatrix(), m_Appearance, settings);
 }
 

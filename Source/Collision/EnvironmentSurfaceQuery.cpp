@@ -133,6 +133,15 @@ namespace EnvironmentSurfaceQuery
                 accept(hit);
             }
         }
+        for (const HeightfieldCollider& field : collision.Heightfields)
+        {
+            if (FindHeightfieldSurface(field, worldPosition, hit.Height, hit.Normal))
+            {
+                hit.Position = Vector3(worldPosition.x, hit.Height, worldPosition.z);
+                hit.Type = SurfaceType::Terrain;
+                accept(hit);
+            }
+        }
         return isFound;
     }
 

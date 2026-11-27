@@ -9,6 +9,7 @@
 #include "Camera/AreaCameraSettings.h"
 #include "Collision/CollisionGeometry.h"
 #include "Camera/CameraInteractionSettings.h"
+#include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
 #include "Object/Transform.h"
 #include "Scene/Definition/SceneObjectType.h"
 
@@ -21,6 +22,22 @@ struct SceneObjectAppearanceSettings
 };
 
 // ステージに作るオブジェクトの種類、初期配置、寸法、外観を保持する。
+struct TerrainBlendSettings
+{
+    std::string Texture;
+    float MaskScale = 0.0f;
+    float MaskLow = 0.0f;
+    float MaskHigh = 1.0f;
+    float Opacity = 1.0f;
+    float DistanceStart = 0.0f;
+    float DistanceEnd = 0.0f;
+    float FarUvScale = 1.0f;
+    float SlopeShadeLow = 0.0f;
+    float SlopeShadeHigh = 1.0f;
+    float SlopeShadeStrength = 0.0f;
+    bool operator==(const TerrainBlendSettings&) const = default;
+};
+
 struct SceneObjectDefinition
 {
     std::string Id;
@@ -31,6 +48,11 @@ struct SceneObjectDefinition
     // 寸法と Transform の拡大率は別の配置データとして保持する。
     DirectX::SimpleMath::Vector3 Size{1.0f, 1.0f, 1.0f};
     int BuildingIndex = 1;
+    // StageGround だけが使う高度図。空なら平らな地面。
+    std::string Heightmap;
+    // StageGround の色テクスチャ。未指定なら既定の格子模様を使う。
+    std::string DiffuseTexture;
+    std::optional<TerrainBlendSettings> TerrainBlend;
     float Radius = 1.0f;
     float BottomLength = 1.0f;
     float TopLength = 1.0f;
@@ -55,6 +77,11 @@ struct SceneDefinition
 {
     std::string Name;
     std::string PlayerId;
+    // リニア色。距離霧の色と HDR 背景で共用する。
+    std::optional<DirectX::SimpleMath::Color> BackgroundColor;
+    std::string SkyboxTexture;
+    // 色は BackgroundColor を使うため、指定時は BackgroundColor も必須。
+    std::optional<DistanceFogSettings> DistanceFog;
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
     AreaMovementSettings DefaultMovementSettings;
