@@ -690,6 +690,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
+    <FxCompile Include="shader\FootprintUpdatePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
     <FxCompile Include="shader\GroundDecalPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
@@ -913,6 +919,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemGroup>
     <ClCompile Include="Source\Graphics\Passes\FullscreenPass.cpp" />
     <ClCompile Include="Source\Graphics\Passes\GroundDecalPass.cpp" />
+    <ClCompile Include="Source\Graphics\Passes\FootprintMap.cpp" />
+    <ClCompile Include="Source\Graphics\Passes\FootprintSettingsLoader.cpp" />
+    <ClCompile Include="Source\Object\Character\FootprintTracker.cpp" />
     <ClCompile Include="Source\Graphics\Passes\PostProcess\PostProcessTarget.cpp" />
     <ClCompile Include="Source\Graphics\Passes\PostProcess\BloomPass.cpp" />
     <ClCompile Include="Source\Graphics\Passes\PostProcess\ColorGradingPass.cpp" />
@@ -923,6 +932,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
     <ClInclude Include="Source\Graphics\Passes\FullscreenPass.h" />
     <ClInclude Include="Source\Graphics\Passes\GroundDecalPass.h" />
+    <ClInclude Include="Source\Graphics\Passes\FootprintMap.h" />
+    <ClInclude Include="Source\Graphics\Passes\FootprintSettings.h" />
+    <ClInclude Include="Source\Object\Character\FootprintTracker.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\PostProcessTarget.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\BloomPass.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\ColorGradingPass.h" />

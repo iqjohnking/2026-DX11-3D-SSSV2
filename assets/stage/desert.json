@@ -47,7 +47,28 @@
                     "farUvScale": 0.35,
                     "slopeShadeLow": 0.58,
                     "slopeShadeHigh": 0.87,
-                    "slopeShadeStrength": 0.23
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
                 }
             },
             "cameraInteraction": {
@@ -554,9 +575,14 @@
     ],
     "skyboxTexture": "assets/texture/sky/desert_sky_13.dds",
     "distanceFog": {
-        "start": 34.0,
-        "end": 105.0,
-        "strength": 0.85
+        "start": 5.0,
+        "end": 60.0,
+        "strength": 0.14,
+        "dust": {
+            "strength": 1.0,
+            "scale": 0.08,
+            "speed": 7.0
+        }
     },
     "wind": {
         "directionDegrees": 25.0,

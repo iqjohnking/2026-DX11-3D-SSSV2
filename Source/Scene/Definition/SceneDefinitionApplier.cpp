@@ -381,10 +381,11 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         error = "Reload the stage to replace its player.";
         return false;
     }
+    // 距離霧は毎フレーム配置から読むので、その場で変えられる。背景と空、風の発射元は読み込み時に作るため作り直しが要る。
     if (definition.BackgroundColor != m_Definition.BackgroundColor || definition.SkyboxTexture != m_Definition.SkyboxTexture ||
-        definition.DistanceFog != m_Definition.DistanceFog || definition.Wind != m_Definition.Wind)
+        definition.Wind != m_Definition.Wind)
     {
-        error = "Reload the stage to change backgroundColor, skyboxTexture, distanceFog or wind.";
+        error = "Reload the stage to change backgroundColor, skyboxTexture or wind.";
         return false;
     }
     // 複数操作が重なっても、成功した変更だけを配置に残す。

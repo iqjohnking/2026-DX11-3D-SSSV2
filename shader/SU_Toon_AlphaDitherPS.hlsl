@@ -17,6 +17,14 @@ cbuffer TerrainBlendBuffer : register(b10)
     float TerrainSlopeShadeStrength;
     float TerrainSlopeShadeLow;
     float TerrainSlopeShadeHigh;
+    float TerrainVariationScale;
+    float TerrainVariationStrength;
+    float3 TerrainVariationLowTint;
+    float TerrainVariationHeightLow;
+    float3 TerrainVariationHighTint;
+    float TerrainVariationHeightHigh;
+    float3 TerrainSlopeShadeTint;
+    float TerrainPadding;
 };
 
 float TerrainHash(float2 position)
@@ -38,6 +46,27 @@ Texture2D g_DitherTexture : register(t1);
 Texture2D g_FaceSDFTexture : register(t4);
 SamplerState g_SamplerState : register(s0);
 SamplerState g_FaceSDFSampler : register(s2);
+#if defined(TERRAIN_BLEND)
+// 玩家の周りの足跡。R は凹み、G は縁の盛り上がり（FootprintMap）。未設定の場面では範囲 0 で使わない。
+Texture2D<float2> FootprintTexture : register(t6);
+cbuffer FootprintBuffer : register(b12)
+{
+    float2 FootprintOrigin;
+    float FootprintTexelSize;
+    float FootprintWindowSize;
+    float FootprintDepth;
+    float FootprintRimHeight;
+    float FootprintDarken;
+    float FootprintPadding;
+};
+
+// 足跡の高さ（m）。縁は凹みの中では消し、溝の内側に盛り上がりを残さない。
+float FootprintHeight(float2 uv)
+{
+    float2 value = FootprintTexture.SampleLevel(g_SamplerState, uv, 0);
+    return value.g * FootprintRimHeight * (1.0f - value.r) - value.r * FootprintDepth;
+}
+#endif
 
 cbuffer FaceSDFBuffer : register(b2)
 {
@@ -207,6 +236,69 @@ float4 main(in PixelInput input) : SV_Target
     float cameraDistance = distance(input.WorldPosition, AlphaDitherCameraPosition.xyz);
     float distanceBlend = smoothstep(TerrainDistanceStart, TerrainDistanceEnd, cameraDistance);
     baseColor.rgb = lerp(nearSand, farSand, distanceBlend);
+    // 足跡は形を変えず、高さの傾きで法線を曲げて陰影だけを付ける。範囲の端は薄めて切れ目を見せない。
+    float2 footprintSlope = float2(0.0f, 0.0f);
+    if (FootprintWindowSize > 0.0f)
+    {
+        float2 footprintUv = (input.WorldPosition.xz - FootprintOrigin) / FootprintWindowSize;
+        float2 footprintEdge = abs(footprintUv - 0.5f) * 2.0f;
+        float footprintFade = 1.0f - smoothstep(0.85f, 0.98f, max(footprintEdge.x, footprintEdge.y));
+        if (footprintFade > 0.0f)
+        {
+            // 視差遮蔽：視線に沿って高さを下りながら探し、最初に地面へ入った位置の足跡を使う。
+            // 斜めから見ると手前の縁が奥の底を隠し、凹みに奥行きが出る。地形の傾きは無視し、水平面として扱う。
+            float3 toCamera = normalize(AlphaDitherCameraPosition.xyz - input.WorldPosition);
+            // 遠くと、ほぼ真横からの視線では使わない（ずれが大きくなりすぎる）。
+            float parallax = (1.0f - smoothstep(12.0f, 20.0f, cameraDistance)) * smoothstep(0.15f, 0.35f, toCamera.y);
+            if (parallax > 0.0f)
+            {
+                // 高さ y の面と視線の交点は、元の点から shift * y だけ水平にずれる。
+                float2 shift = toCamera.xz / max(toCamera.y, 0.15f) * parallax;
+                float2 origin = input.WorldPosition.xz;
+                const int kSteps = 16;
+                float stepHeight = (FootprintRimHeight + FootprintDepth) / kSteps;
+                float previousY = FootprintRimHeight;
+                float previousH = FootprintHeight((origin + shift * previousY - FootprintOrigin) / FootprintWindowSize);
+                float hitY = previousY;
+                if (previousY > previousH)
+                {
+                    [loop]
+                    for (int i = 1; i <= kSteps; ++i)
+                    {
+                        float y = FootprintRimHeight - stepHeight * i;
+                        float h = FootprintHeight((origin + shift * y - FootprintOrigin) / FootprintWindowSize);
+                        if (y <= h)
+                        {
+                            // 前後二点の間で、視線と高さの線が交わる所へ寄せる。
+                            float above = previousY - previousH;
+                            float below = h - y;
+                            hitY = lerp(previousY, y, above / max(above + below, 1.0e-5f));
+                            break;
+                        }
+                        previousY = y;
+                        previousH = h;
+                        hitY = y;
+                    }
+                }
+                footprintUv = (origin + shift * hitY - FootprintOrigin) / FootprintWindowSize;
+            }
+            float texelUv = FootprintTexelSize / FootprintWindowSize;
+            float dx = FootprintHeight(footprintUv + float2(texelUv, 0.0f)) - FootprintHeight(footprintUv - float2(texelUv, 0.0f));
+            float dz = FootprintHeight(footprintUv + float2(0.0f, texelUv)) - FootprintHeight(footprintUv - float2(0.0f, texelUv));
+            footprintSlope = float2(dx, dz) / (2.0f * FootprintTexelSize) * footprintFade;
+            float footprintPit = FootprintTexture.SampleLevel(g_SamplerState, footprintUv, 0).r * footprintFade;
+            baseColor.rgb *= 1.0f - footprintPit * FootprintDarken;
+        }
+    }
+    if (TerrainVariationStrength > 0.0f)
+    {
+        // 低い所（谷）ほど LowTint、高い所（稜線）ほど HighTint。大きな雑音で同じ高さでも場所ごとに少し揺らす。
+        float2 patchPosition = input.WorldPosition.xz * TerrainVariationScale;
+        float patches = TerrainNoise(patchPosition) * 0.65f + TerrainNoise(patchPosition * 2.7f + 13.1f) * 0.35f;
+        float height = smoothstep(TerrainVariationHeightLow, TerrainVariationHeightHigh, input.WorldPosition.y);
+        float3 tint = lerp(TerrainVariationLowTint, TerrainVariationHighTint, saturate(height * 0.6f + patches * 0.4f));
+        baseColor.rgb *= lerp(float3(1.0f, 1.0f, 1.0f), tint, TerrainVariationStrength);
+    }
 #endif
 
     if (OutlineDrawingEnabled > 0.5f)
@@ -221,6 +313,9 @@ float4 main(in PixelInput input) : SV_Target
     }
 
     float3 normal = normalize(input.Normal);
+#if defined(TERRAIN_BLEND)
+    normal = normalize(normal - float3(footprintSlope.x, 0.0f, footprintSlope.y));
+#endif
     float3 lightDirection = normalize(-Light.Direction.xyz);
     float ndotl = dot(normal, lightDirection);
     float halfLambert = ndotl * 0.5f + 0.5f;
@@ -253,7 +348,8 @@ float4 main(in PixelInput input) : SV_Target
 #if defined(TERRAIN_BLEND)
     // 投影は Toon の計算に任せ、斜面の向きで明るさを緩やかに変える。
     float slopeLight = smoothstep(TerrainSlopeShadeLow, TerrainSlopeShadeHigh, halfLambert);
-    color.rgb *= lerp(1.0f - TerrainSlopeShadeStrength, 1.0f, slopeLight);
+    // 暗くなる分に色を掛け、背光坡を灰色ではなく指定の色味で沈める（1,1,1 なら従来どおり）。
+    color.rgb *= lerp((1.0f - TerrainSlopeShadeStrength) * TerrainSlopeShadeTint, float3(1.0f, 1.0f, 1.0f), slopeLight);
 #endif
     if (BodyToon.IsTwoToneEnabled > 0.5f)
     {

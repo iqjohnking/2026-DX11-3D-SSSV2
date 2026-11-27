@@ -74,7 +74,14 @@
 
 - **兩張沙地貼圖**：以新版細砂為底，依世界座標的雜訊遮罩局部混入風積沙。DesertStage 的覆蓋比例上限為 30%。距鏡頭 15～45 個世界單位時，兩張貼圖逐漸切換到較大的取樣尺度，讓遠處的砂紋重複得較疏。 [沙地 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl)
 - **坡面明暗**：在既有 Toon 光照上依 Half-Lambert 的 0.58～0.87 區間平滑調整沙地亮度，最多壓低 23%。這讓坡面朝向提供額外的明暗差，角色與地形的投影仍由陰影貼圖處理。 [DesertStage 設定](../../../assets/stage/desert.json)
-- **距離霧**：畫完不透明物件、還沒畫半透明物件與粒子時，用全畫面處理讀取場景深度，換算每個像素到鏡頭的距離，再混入關卡的 backgroundColor。地形、角色、敵人、建築都套用同一套霧；深度為 1 的天空不變；不寫深度的半透明物件與粒子不加霧。關卡的 distanceFog 設定起點、終點與強度，DesertStage 從 34 個世界單位開始，到 105 個單位時混色比例達到 85%。DesertStage 的霧色取自天空盒 13 號原圖的地平線色帶，存為線性 RGB (0.606, 0.436, 0.326)。 [霧 Shader](../../../shader/DistanceFogPS.hlsl) · [DesertStage 設定](../../../assets/stage/desert.json)
+- **高度與雜訊的色彩變化**：terrainBlend 的 colorVariation 依世界高度與約 40 單位的大塊雜訊，把谷底往紅褐、稜線往暖亮的倍率混合；slopeShadeTint 讓背光坡暗下的部分偏冷。兩者未設定時倍率為 1，其他關卡外觀不變。 [沙地 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) · [讀取](../../../Source/Scene/Definition/SceneDefinitionLoader.cpp)
+- **距離霧**：畫完不透明物件、還沒畫半透明物件與粒子時，用全畫面處理讀取場景深度，換算每個像素到鏡頭的距離，再混入關卡的 backgroundColor。地形、角色、敵人、建築都套用同一套霧；深度為 1 的天空不變；不寫深度的半透明物件與粒子不加霧。關卡的 distanceFog 設定起點、終點與強度，DesertStage 從 5 個世界單位開始，到 60 個單位時基礎混色比例達到 14%，流動砂塵雜訊再調整霧的強度。DesertStage 的霧色取自天空盒 13 號原圖的地平線色帶，存為線性 RGB (0.606, 0.436, 0.326)。砂塵雜訊每 64 格重複，流動量在一個週期後歸零，長時間遊玩不失精度。霧與砂塵的六個數值可在 F3 的 Stage settings 即時調整，存檔寫回關卡 JSON。 [霧 Shader](../../../shader/DistanceFogPS.hlsl) · [DesertStage 設定](../../../assets/stage/desert.json)
 - **天空盒**：關卡的 skyboxTexture 指定 DDS。Screaming Brain Studios 的 13 號橫十字 PNG 以 texassemble cube-from-hc 轉成單一 cubemap，六面各 512 × 512。HDR 畫面開始時用全畫面三角形繪製天空，取樣方向隨鏡頭旋轉而變。繪製後重新綁定場景深度，後續地形與物件蓋在天空前面。 [素材授權](../../../assets/texture/sky/License.txt) · [天空盒 Shader](../../../shader/SkyboxPS.hlsl) · [HDR 繪製](../../../Source/Graphics/Passes/PostProcess/PostProcessPipeline.cpp)
 
-DDS 載入器接受單面 2D 貼圖和六面的單一 cubemap。DesertStage 使用的 DDS 已通過 Direct3D 11 WARP 的 sRGB cubemap 載入測試，Debug／Release x64 已建置。風吹沙仍在規劃，可沿用粒子系統既有的速度拉伸和地面交界淡出。 [DDS 載入器](../../../Source/Graphics/Material/Texture.cpp) · [粒子設定](../../../Source/Graphics/Particles/ParticleEmitterSettings.h) · [粒子深度淡出](../../../shader/ParticleEffectPS.hlsl)
+DDS 載入器接受單面 2D 貼圖和六面的單一 cubemap。DesertStage 使用的 DDS 已通過 Direct3D 11 WARP 的 sRGB cubemap 載入測試，Debug／Release x64 已建置。貼地流沙參見 7.7。 [DDS 載入器](../../../Source/Graphics/Material/Texture.cpp) · [粒子設定](../../../Source/Graphics/Particles/ParticleEmitterSettings.h) · [粒子深度淡出](../../../shader/ParticleEffectPS.hlsl)
+
+## 6.9 沙地足跡與放電預警投影
+
+- **足跡**：FootprintTracker 根據角色足部位置與地面狀態記錄足跡，FootprintMap 在玩家附近的貼圖累積凹陷與邊緣，並隨時間更新。地形 Shader 以高度差調整法線與顏色，近距離再用視差遮蔽呈現深度。 [FootprintTracker](../../../Source/Object/Character/FootprintTracker.cpp) · [FootprintMap](../../../Source/Graphics/Passes/FootprintMap.cpp) · [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl)
+- **放電預警**：由深度還原可見表面的世界座標，將預警圈投影到地形。Stencil 限定地形與建築作為接收面，Scissor 限定畫面處理範圍。 [GroundDecalPass](../../../Source/Graphics/Passes/GroundDecalPass.cpp) · [投影 Shader](../../../shader/GroundDecalPS.hlsl)
+- **限制**：足跡改變材質光照與視覺深度，地形網格及碰撞高度保持原狀。實際畫面仍需遊戲內確認。

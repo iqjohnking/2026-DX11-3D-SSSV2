@@ -1,0 +1,30 @@
+{
+    "formatVersion": 1,
+    "windowSize": 32.0,
+    "fadeSeconds": 30.0,
+    "depth": 0.05,
+    "rimHeight": 0.025,
+    "darken": 0.12,
+    "player": {
+        "radius": 0.12,
+        "strength": 1.0,
+        "stepSpacing": 0.7,
+        "walkSpeed": 2.0,
+        "walkLead": 0.45,
+        "slideSpeed": 10.5,
+        "slideRadius": 0.3,
+        "slideSpacing": 0.12,
+        "landingScale": 1.6
+    },
+    "enemy": {
+        "radius": 0.2,
+        "strength": 1.0,
+        "stepSpacing": 1.0,
+        "walkSpeed": 0.0,
+        "walkLead": 0.0,
+        "slideSpeed": 3.5,
+        "slideRadius": 0.45,
+        "slideSpacing": 0.15,
+        "landingScale": 1.4
+    }
+}

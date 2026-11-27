@@ -473,7 +473,7 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
         }
         ShowResult(editor, error, "Saved enemy animations.");
     }
-    ImGui::TextWrapped("Which animation clip each robot state plays, and when in the clip its events fire. The melee and ranged robots share these.");
+    ImGui::TextWrapped("Which animation clip each robot state plays, and when in the clip its events fire. ElectricDischarge is for the melee robot.");
     struct Row
     {
         const char* Name;
@@ -482,11 +482,12 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
     };
     constexpr Row rows[] =
     {
-        {"Idle", &EnemyRobotAnimationDefinitionSet::Idle, "Standing. Also shown while the melee robot charges and discharges."},
+        {"Idle", &EnemyRobotAnimationDefinitionSet::Idle, "Standing. Also shown while the melee robot charges."},
         {"Walk", &EnemyRobotAnimationDefinitionSet::Walk, "Approaching the player."},
         {"WalkBack", &EnemyRobotAnimationDefinitionSet::WalkBack, "Backing away (ranged robot)."},
         {"Run", &EnemyRobotAnimationDefinitionSet::Run, "Not chosen by the current AI."},
         {"Shoot", &EnemyRobotAnimationDefinitionSet::Shoot, "One play fires one wave of the bullet pattern."},
+        {"ElectricDischarge", &EnemyRobotAnimationDefinitionSet::ElectricDischarge, "One upper-body turn when the melee robot discharges."},
         {"Damage", &EnemyRobotAnimationDefinitionSet::Damage, "Played when hit. The robot cannot act until it ends."},
         {"Death", &EnemyRobotAnimationDefinitionSet::Death, "Played at zero health. The robot is removed when it ends."},
     };
@@ -498,9 +499,11 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
         EnemyRobotAnimationDefinition& animation = s_Animations.Data.*row.Member;
         ImGui::TextDisabled("%s", row.Description);
         isChanged |= Text("Animation file", animation.AnimationFile, "再生するクリップのファイル名。\nassets/model/samgrady_mech_low_poly/converted/ からの相対。");
-        const bool isLoopChanged = ImGui::Checkbox("Loop", &animation.IsLooping);
-        ImGui::SetItemTooltip("終わりまで再生したら先頭へ戻って繰り返す。歩きや待機は ON、一回で終わる動作は OFF。");
-        isChanged |= isLoopChanged;
+        if (row.Member != &EnemyRobotAnimationDefinitionSet::ElectricDischarge)
+        {
+            isChanged |= ImGui::Checkbox("Loop", &animation.IsLooping);
+            ImGui::SetItemTooltip("終わりまで再生したら先頭へ戻って繰り返す。歩きや待機は ON、一回で終わる動作は OFF。");
+        }
         isChanged |= Float("Playback speed", animation.PlaybackSpeed, 0.01f, 0.01f, 10.0f, "%.2f", "再生の倍率。1 が元の速さ。\n一回で終わる動作では、小さいほど動作が長くなり、イベントも遅く起きる。");
         isChanged |= Float("Blend seconds", animation.BlendSeconds, 0.005f, 0.0f, 5.0f, "%.3f", "前の動作からこの動作へ姿勢を混ぜて切り替える秒数。0 は即時に切り替わる。");
         for (std::size_t index = 0; index < animation.Events.size(); ++index)

@@ -100,6 +100,9 @@ struct ParticleEmitterSettings
 
     // 破片などは生成時に選んだコマを固定する。
     bool IsAtlasFrameRandom = false;
+    // 粒子ごとにアトラスの行を一つ選び、その行の中でコマを再生する（行＝見た目の種類、列＝時間）。
+    // atlasFrameStart 0、frameCount は atlasColumns 以下で使う。
+    bool IsAtlasRowRandom = false;
     float FrameOffsetMin = 0.0f;
     float FrameOffsetMax = 0.0f;
 

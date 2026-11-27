@@ -15,7 +15,8 @@ public:
     SceneName GetName() const override { return SceneName::GAME; }
     std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return GetDefinition().BackgroundColor; }
     const Texture* GetSkyboxTexture() const override { return m_SkyboxTexture.get(); }
-    std::optional<DistanceFogSettings> GetDistanceFog() const override { return GetDefinition().DistanceFog; }
+    // 砂塵の流れた量は、場面の経過時間と関卡の風から決める。
+    std::optional<DistanceFogSettings> GetDistanceFog() const override;
     bool Initialize(Game& game, std::string& error) override;
     bool IsPreloadRequired() const override { return true; }
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
@@ -38,4 +39,6 @@ private:
     bool m_IsGameOverRetrySelected = true;
     // 死亡演出中から押されたままの確認入力で、選択を決定しないための待機。
     bool m_IsGameOverInputArmed = false;
+    // 遠景の砂塵が流れた量（ワールド単位の XZ）。ゲーム時間で進み、雑音の一周期ごとに巻き戻す。
+    DirectX::SimpleMath::Vector2 m_DustOffset{};
 };

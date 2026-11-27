@@ -568,7 +568,7 @@ void ParticleManager::Draw()
         }
         const int relativeFrame = settings.IsAtlasFrameRandom ? particle.AtlasFrame :
             FrameAtProgress(frameProgress, settings.FrameCount, settings.IsTextureSequenceEnabled, particle.FrameOffset);
-        const int frame = settings.AtlasFrameStart + relativeFrame;
+        const int frame = settings.AtlasFrameStart + particle.AtlasRow * settings.AtlasColumns + relativeFrame;
         const Vector2 cellSize(1.0f / settings.AtlasColumns, 1.0f / settings.AtlasRows);
         const Vector2 padding(std::min(static_cast<float>(settings.AtlasPaddingPixels) / texture->GetWidth(), cellSize.x * 0.499f),
             std::min(static_cast<float>(settings.AtlasPaddingPixels) / texture->GetHeight(), cellSize.y * 0.499f));
@@ -865,6 +865,10 @@ void ParticleManager::SpawnParticle(EmitterId emitterId)
     if (settings.IsAtlasFrameRandom)
     {
         particle.AtlasFrame = RandomInt(0, settings.FrameCount - 1);
+    }
+    if (settings.IsAtlasRowRandom)
+    {
+        particle.AtlasRow = RandomInt(0, settings.AtlasRows - 1);
     }
     particle.TextureIndex = static_cast<std::size_t>(RandomInt(0, static_cast<int>(emitter.Textures.size()) - 1));
     particle.Emitter = emitterId;

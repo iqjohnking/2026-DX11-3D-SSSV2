@@ -354,7 +354,7 @@ namespace
             Require(blend.is_object(), context + " must be an object.");
             JsonData::CheckKeys(blend, {"texture", "maskScale", "maskLow", "maskHigh",
                 "distanceStart", "distanceEnd", "farUvScale", "opacity",
-                "slopeShadeLow", "slopeShadeHigh", "slopeShadeStrength"}, false, context);
+                "slopeShadeLow", "slopeShadeHigh", "slopeShadeStrength", "slopeShadeTint", "colorVariation"}, false, context);
             for (const char* key : {"texture", "maskScale", "maskLow", "maskHigh",
                 "distanceStart", "distanceEnd", "farUvScale"})
             {
@@ -388,6 +388,36 @@ namespace
                 settings.SlopeShadeLow < settings.SlopeShadeHigh, context + ".slopeShadeLow and slopeShadeHigh must be ordered within 0..1.");
             Require(settings.SlopeShadeStrength >= 0.0f && settings.SlopeShadeStrength <= 1.0f,
                 context + ".slopeShadeStrength must be within 0..1.");
+            // 色の倍率は 0〜2。地面の色を大きく変えすぎないための範囲。
+            const auto isTint = [](const DirectX::SimpleMath::Vector3& tint)
+            {
+                return std::isfinite(tint.x) && std::isfinite(tint.y) && std::isfinite(tint.z) &&
+                    tint.x >= 0.0f && tint.y >= 0.0f && tint.z >= 0.0f && tint.x <= 2.0f && tint.y <= 2.0f && tint.z <= 2.0f;
+            };
+            JsonData::Read(blend, "slopeShadeTint", settings.SlopeShadeTint, context);
+            Require(isTint(settings.SlopeShadeTint), context + ".slopeShadeTint must be three numbers within 0..2.");
+            if (blend.contains("colorVariation"))
+            {
+                const std::string variationContext = context + ".colorVariation";
+                const Json& variation = JsonData::Object(blend, "colorVariation", context);
+                JsonData::CheckKeys(variation, {"scale", "strength", "heightLow", "heightHigh", "lowTint", "highTint"}, true,
+                    variationContext);
+                JsonData::Read(variation, "scale", settings.VariationScale, variationContext);
+                JsonData::Read(variation, "strength", settings.VariationStrength, variationContext);
+                JsonData::Read(variation, "heightLow", settings.VariationHeightLow, variationContext);
+                JsonData::Read(variation, "heightHigh", settings.VariationHeightHigh, variationContext);
+                JsonData::Read(variation, "lowTint", settings.VariationLowTint, variationContext);
+                JsonData::Read(variation, "highTint", settings.VariationHighTint, variationContext);
+                Require(std::isfinite(settings.VariationScale) && settings.VariationScale > 0.0f,
+                    variationContext + ".scale must be positive.");
+                Require(std::isfinite(settings.VariationStrength) && settings.VariationStrength >= 0.0f && settings.VariationStrength <= 1.0f,
+                    variationContext + ".strength must be within 0..1.");
+                Require(std::isfinite(settings.VariationHeightLow) && std::isfinite(settings.VariationHeightHigh) &&
+                    settings.VariationHeightLow < settings.VariationHeightHigh,
+                    variationContext + ".heightLow must be less than heightHigh.");
+                Require(isTint(settings.VariationLowTint), variationContext + ".lowTint must be three numbers within 0..2.");
+                Require(isTint(settings.VariationHighTint), variationContext + ".highTint must be three numbers within 0..2.");
+            }
             result.TerrainBlend = settings;
         }
         result.Size = Vector(properties, "size", result.Size);
@@ -434,7 +464,11 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
         {
             const std::string context = "Level.distanceFog";
             const Json& value = JsonData::Object(document, "distanceFog", "Level");
-            JsonData::CheckKeys(value, {"start", "end", "strength"}, true, context);
+            JsonData::CheckKeys(value, {"start", "end", "strength", "dust"}, false, context);
+            for (const char* key : {"start", "end", "strength"})
+            {
+                Require(value.contains(key), context + "." + key + " is missing.");
+            }
             DistanceFogSettings fog;
             JsonData::Read(value, "start", fog.Start, context);
             JsonData::Read(value, "end", fog.End, context);
@@ -444,6 +478,19 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             Require(std::isfinite(fog.Strength) && fog.Strength >= 0.0f && fog.Strength <= 1.0f,
                 context + ".strength must be within 0..1.");
             Require(result.BackgroundColor.has_value(), context + " requires a level backgroundColor (the fog color).");
+            if (value.contains("dust"))
+            {
+                const std::string dustContext = context + ".dust";
+                const Json& dust = JsonData::Object(value, "dust", context);
+                JsonData::CheckKeys(dust, {"strength", "scale", "speed"}, true, dustContext);
+                JsonData::Read(dust, "strength", fog.DustStrength, dustContext);
+                JsonData::Read(dust, "scale", fog.DustScale, dustContext);
+                JsonData::Read(dust, "speed", fog.DustSpeed, dustContext);
+                Require(std::isfinite(fog.DustStrength) && fog.DustStrength >= 0.0f && fog.DustStrength <= 1.0f,
+                    dustContext + ".strength must be within 0..1.");
+                Require(std::isfinite(fog.DustScale) && fog.DustScale > 0.0f, dustContext + ".scale must be positive.");
+                Require(std::isfinite(fog.DustSpeed) && fog.DustSpeed >= 0.0f, dustContext + ".speed must not be negative.");
+            }
             result.DistanceFog = fog;
         }
         if (document.contains("wind"))
@@ -458,6 +505,9 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             Require(!wind.Effect.empty(), context + ".effect must name a looping effect in assets/settings/particles.json.");
             result.Wind = wind;
         }
+        // 砂塵の流れる向きは風から取る。
+        Require(!result.DistanceFog || result.DistanceFog->DustStrength <= 0.0f || result.Wind.has_value(),
+            "Level.distanceFog.dust requires Level.wind (the flow direction).");
         const nlohmann::json& objects = document.at("objects");
         Require(objects.is_array(), "objects must be an array.");
         std::set<std::string> objectIds;

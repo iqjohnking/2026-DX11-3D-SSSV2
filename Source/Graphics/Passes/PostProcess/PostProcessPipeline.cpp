@@ -26,9 +26,14 @@ namespace
         DirectX::SimpleMath::Vector3 FogColor;
         float FogEnd;
         float FogStrength;
-        float Padding[3];
+        float DustStrength;
+        float DustScale;
+        float Padding0;
+        DirectX::SimpleMath::Vector2 DustOffset;
+        float Padding1[2];
     };
-    static_assert(sizeof(DistanceFogBuffer) == 112);
+    static_assert(sizeof(DistanceFogBuffer) == 128);
+    static_assert(offsetof(DistanceFogBuffer, DustOffset) == 112);
     static_assert(offsetof(DistanceFogBuffer, CameraPosition) == 64);
     static_assert(offsetof(DistanceFogBuffer, FogColor) == 80);
     static_assert(offsetof(DistanceFogBuffer, FogStrength) == 96);
@@ -128,7 +133,7 @@ HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& 
     const DirectX::SimpleMath::Matrix viewProjection =
         camera.GetViewMatrix() * camera.GetProjectionMatrix(static_cast<float>(width) / static_cast<float>(height));
     const DistanceFogBuffer data{viewProjection.Invert(), camera.GetPosition(), fog.Start,
-        {fogColor.x, fogColor.y, fogColor.z}, fog.End, fog.Strength, {}};
+        {fogColor.x, fogColor.y, fogColor.z}, fog.End, fog.Strength, fog.DustStrength, fog.DustScale, 0.0f, fog.DustOffset, {}};
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
     context->RSGetState(previousRasterizer.GetAddressOf());
     // 全画面パスは深度を外して描くので、同じ深度を読める。結果を別の画像へ書き、描画先と入れ替える。

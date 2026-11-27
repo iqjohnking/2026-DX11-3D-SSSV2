@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <cstdint>
 #include <functional>
 #include <utility>
 #include "Object/ObjectBase.h"
@@ -22,6 +23,10 @@ public:
     // 有効な被弾を体力へ反映した後に呼ばれる通知。受け取る側（カメラの揺れなど）は外から接続し、基底は相手を知らない。
     using HitListener = std::function<void(const CharacterBase&, const HitInfo&)>;
     void SetHitListener(HitListener listener) { m_HitListener = std::move(listener); }
+    // 足音を鳴らした回数。IsFootstepTimed が true の角色は、足跡をこの回数が増えた瞬間に押す（他は移動距離で押す）。
+    std::uint32_t GetFootstepCount() const { return m_FootstepCount; }
+    void CountFootstep() { ++m_FootstepCount; }
+    virtual bool IsFootstepTimed() const { return false; }
     CharacterMovementComponent& GetMovement() { return m_Movement; }
     const CharacterMovementComponent& GetMovement() const { return m_Movement; }
     // 打ち上げ。既定は移動だけを持ち上げる。打ち上げ中の行動を決める種類は上書きする。
@@ -53,6 +58,7 @@ private:
     float m_ShakeSeconds = 0.0f;
     float m_ShakeRemaining = 0.0f;
     HitListener m_HitListener;
+    std::uint32_t m_FootstepCount = 0;
     Faction m_Faction;
     int m_MaxHealth;
     int m_Health;

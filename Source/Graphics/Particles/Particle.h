@@ -27,6 +27,8 @@ struct Particle
     DirectX::SimpleMath::Quaternion Orientation = DirectX::SimpleMath::Quaternion::Identity;
     float FrameOffset = 0.0f;
     int AtlasFrame = 0;
+    // randomAtlasRow の層で選んだ行。他の層では 0。
+    int AtlasRow = 0;
     std::size_t TextureIndex = 0;
     ParticleEmitterId Emitter = kInvalidParticleEmitter;
 };

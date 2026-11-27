@@ -30,13 +30,14 @@ namespace
     }};
 
     using AnimationMember = EnemyRobotAnimationDefinition EnemyRobotAnimationDefinitionSet::*;
-    constexpr std::array<std::pair<const char*, AnimationMember>, 7> kAnimations =
+    constexpr std::array<std::pair<const char*, AnimationMember>, 8> kAnimations =
     {{
         {"Idle", &EnemyRobotAnimationDefinitionSet::Idle},
         {"Walk", &EnemyRobotAnimationDefinitionSet::Walk},
         {"WalkBack", &EnemyRobotAnimationDefinitionSet::WalkBack},
         {"Run", &EnemyRobotAnimationDefinitionSet::Run},
         {"Shoot", &EnemyRobotAnimationDefinitionSet::Shoot},
+        {"ElectricDischarge", &EnemyRobotAnimationDefinitionSet::ElectricDischarge},
         {"Damage", &EnemyRobotAnimationDefinitionSet::Damage},
         {"Death", &EnemyRobotAnimationDefinitionSet::Death},
     }};
@@ -106,6 +107,7 @@ namespace
             }
             const bool isValidName = ((context.ends_with(".Walk") || context.ends_with(".WalkBack")) && event.Name == "Footstep") ||
                 (context.ends_with(".Shoot") && (event.Name == "Shoot" || event.Name == "ShootEnd")) ||
+                (context.ends_with(".ElectricDischarge") && event.Name == "Discharge") ||
                 (context.ends_with(".Damage") && event.Name == "DamageEnd") || (context.ends_with(".Death") && event.Name == "DeathRemove");
             if (!isValidName)
             {
@@ -280,7 +282,7 @@ namespace
         ReadAnimation(JsonData::Object(document, "defaults", context), defaults, true, context + ".defaults");
         const Json& animations = JsonData::Object(document, "animations", context);
         const std::string animationsContext = context + ".animations";
-        JsonData::CheckKeys(animations, {"Idle", "Walk", "WalkBack", "Run", "Shoot", "Damage", "Death"}, true,
+        JsonData::CheckKeys(animations, {"Idle", "Walk", "WalkBack", "Run", "Shoot", "ElectricDischarge", "Damage", "Death"}, true,
             animationsContext);
         EnemyRobotAnimationDefinitionSet result;
         for (const auto& [name, member] : kAnimations)
@@ -289,6 +291,14 @@ namespace
             animation = defaults;
             ReadAnimation(JsonData::Object(animations, name, animationsContext), animation, false,
                 animationsContext + "." + name);
+        }
+        if (result.ElectricDischarge.AnimationFile.empty())
+        {
+            JsonData::Fail(animationsContext + ".ElectricDischarge.animationFile", "must not be empty.");
+        }
+        if (result.ElectricDischarge.IsLooping)
+        {
+            JsonData::Fail(animationsContext + ".ElectricDischarge.loop", "must be false.");
         }
         return result;
     }

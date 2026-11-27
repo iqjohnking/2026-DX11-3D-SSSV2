@@ -9,6 +9,7 @@ public:
     std::optional<float> GetElectricChargeProgress() const;
     void CancelElectricAttack();
     void Update(const StageCollisionData& collision, float deltaTime) override;
+    void OnAnimationEvent(const AnimationPlaybackEvent& event) override;
 protected:
     bool CanStartAttack(State state) const override;
     void EnterState(State state) override;
@@ -18,5 +19,6 @@ private:
     void UpdateElectricAttack(float deltaTime);
     float m_ElectricChargeRemainingSeconds = 0.0f;
     float m_ElectricRecoveryRemainingSeconds = 0.0f;
+    bool m_IsDischargeAnimationStarted = false;
     bool m_HasDischarged = false;
 };

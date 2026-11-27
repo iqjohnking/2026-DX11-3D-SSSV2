@@ -126,6 +126,11 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
         if (m_Character.IsActionPresentationActive()) return;
 
         const std::string sound(GetLucianActionEventResourceName(name));
+        // 足音（FootstepRight／FootstepLeft）は足跡を押す合図にもする。音が鳴らない環境でも数える。
+        if (sound.starts_with("Footstep"))
+        {
+            m_Character.CountFootstep();
+        }
         const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
         if (!sounds) return;
 

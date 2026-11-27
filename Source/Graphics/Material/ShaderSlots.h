@@ -30,4 +30,6 @@ inline constexpr unsigned int FaceSDFSampler = 2;      // PS: s2
     inline constexpr unsigned int kTerrainBlendTexture = 5; // PS: t5
     inline constexpr unsigned int kTerrainBlend = 10;      // PS: b10
     inline constexpr unsigned int kParticleDepth = 5;    // PS: t5
+    inline constexpr unsigned int kFootprintMap = 6;     // PS: t6
+    inline constexpr unsigned int kFootprint = 12;       // PS: b12
 }

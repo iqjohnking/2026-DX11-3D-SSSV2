@@ -41,6 +41,14 @@
                 {"atClipRatio": 1.0, "name": "ShootEnd", "repeat": "once"}
             ]
         },
+        "ElectricDischarge": {
+            "animationFile": "electric_discharge.fbx",
+            "playbackSpeed": 1.0,
+            "blendSeconds": 0.04,
+            "events": [
+                {"atClipRatio": 0.33333333, "name": "Discharge", "repeat": "once"}
+            ]
+        },
         "Damage": {
             "animationFile": "damage_.fbx",
             "events": [

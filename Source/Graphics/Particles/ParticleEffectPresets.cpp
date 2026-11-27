@@ -163,6 +163,22 @@ namespace
         {
             JsonData::Fail(context + ".erosionEnd", "must be within 0..1.");
         }
+        if (settings.IsAtlasRowRandom)
+        {
+            // 行の中だけでコマを進めるため、開始位置は左上、コマ数は一行に収める。
+            if (settings.AtlasFrameStart != 0)
+            {
+                JsonData::Fail(context + ".randomAtlasRow", "requires atlasFrameStart 0.");
+            }
+            if (settings.FrameCount > settings.AtlasColumns)
+            {
+                JsonData::Fail(context + ".randomAtlasRow", "requires frameCount not greater than atlasColumns.");
+            }
+            if (settings.IsAtlasFrameRandom)
+            {
+                JsonData::Fail(context + ".randomAtlasRow", "cannot be combined with randomAtlasFrame.");
+            }
+        }
         // 門檻は板の頂点で渡すため、モデルの層では使えない。
         if (settings.IsErosionEnabled && isMesh)
         {
@@ -175,7 +191,7 @@ namespace
     {
         JsonData::CheckKeys(object, {"textures", "burstCount", "facing", "velocityDistribution", "velocityMin", "velocityMax",
             "speed", "lifeTime", "startScale", "endScale", "startColor", "endColor", "gravity", "rotation", "rotationSpeed",
-            "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "frameOffset",
+            "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "randomAtlasRow", "frameOffset",
             "textureSequence", "animationLoopSeconds", "additive", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
             "spawnHeight", "spawnDelay", "fadeInEnd", "fadeOutStart", "drag", "scaleCurve", "alphaCurve", "startScaleAxes", "endScaleAxes",
             "velocityStretch", "uvScroll", "softDistance", "erosion", "erosionStart", "erosionEnd", "erosionCurve",
@@ -255,6 +271,7 @@ namespace
         JsonData::Read(object, "atlasPaddingPixels", settings.AtlasPaddingPixels, context);
         JsonData::Read(object, "frameCount", settings.FrameCount, context);
         JsonData::Read(object, "randomAtlasFrame", settings.IsAtlasFrameRandom, context);
+        JsonData::Read(object, "randomAtlasRow", settings.IsAtlasRowRandom, context);
         ReadRange(object, "frameOffset", settings.FrameOffsetMin, settings.FrameOffsetMax, context);
         JsonData::Read(object, "textureSequence", settings.IsTextureSequenceEnabled, context);
         JsonData::ReadNonNegative(object, "animationLoopSeconds", settings.AnimationLoopSeconds, context);
@@ -390,6 +407,7 @@ namespace
         WriteDiff(entry, defaults, "atlasPaddingPixels", s.AtlasPaddingPixels);
         WriteDiff(entry, defaults, "frameCount", s.FrameCount);
         WriteDiff(entry, defaults, "randomAtlasFrame", s.IsAtlasFrameRandom);
+        WriteDiff(entry, defaults, "randomAtlasRow", s.IsAtlasRowRandom);
         WriteDiff(entry, defaults, "frameOffset", RangeJson(s.FrameOffsetMin, s.FrameOffsetMax));
         WriteDiff(entry, defaults, "textureSequence", s.IsTextureSequenceEnabled);
         WriteDiff(entry, defaults, "animationLoopSeconds", Number(s.AnimationLoopSeconds));

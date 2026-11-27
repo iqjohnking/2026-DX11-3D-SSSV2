@@ -27,6 +27,7 @@
         "lifeTime": 1.0,
         "maxParticles": 1024,
         "randomAtlasFrame": false,
+        "randomAtlasRow": false,
         "rotation": 0.0,
         "rotationSpeed": 0.0,
         "spawnCount": 0,
@@ -965,7 +966,7 @@
         },
         "DesertSandDrift": {
             "textures": [
-                "assets/texture/particle/sand_drift_band.png"
+                "assets/texture/particle/sand_drift_atlas.png"
             ],
             "facing": "ground",
             "velocityMin": [
@@ -1031,7 +1032,12 @@
             "fadeInEnd": 0.25,
             "fadeOutStart": 0.55,
             "alphaCurve": "smoothStep",
-            "followGround": true
+            "followGround": true,
+            "atlasColumns": 8,
+            "atlasRows": 4,
+            "frameCount": 8,
+            "textureSequence": true,
+            "randomAtlasRow": true
         }
     },
     "effects": {

@@ -144,6 +144,8 @@ public:
     void Draw() override;
     void DrawShadow() override;
     bool IsShadowCaster() const override { return IsAlive(); }
+    // 歩き・小走り・走りの足跡は、足音の Action イベントと同じ瞬間に押す。
+    bool IsFootstepTimed() const override { return true; }
     // 主役は距離フェードだけを使う。避障と遮蔽の対象にはならない（場面の読み込みで禁止している）。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 #if defined(_DEBUG)

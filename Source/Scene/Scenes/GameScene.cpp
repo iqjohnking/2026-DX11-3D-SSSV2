@@ -1,5 +1,6 @@
 ﻿#include "Scene/Scenes/GameScene.h"
 
+#include <cmath>
 #include <utility>
 
 #include "Core/Game.h"
@@ -81,9 +82,29 @@ void GameScene::UpdateUI(float realDeltaTime)
     m_UIManager.Update(realDeltaTime, lockOnTargetId);
 }
 
+std::optional<DistanceFogSettings> GameScene::GetDistanceFog() const
+{
+    std::optional<DistanceFogSettings> fog = GetDefinition().DistanceFog;
+    if (fog)
+    {
+        fog->DustOffset = m_DustOffset;
+    }
+    return fog;
+}
+
 void GameScene::Update(Game& game, float deltaTime)
 {
-    (void)deltaTime;
+    // 風下へ流し、雑音の一周期分で巻き戻す。模様は周期ごとに同じなので、巻き戻しても見た目は飛ばない。
+    const std::optional<DistanceFogSettings>& fog = GetDefinition().DistanceFog;
+    const std::optional<StageWindSettings>& wind = GetDefinition().Wind;
+    if (fog && fog->DustStrength > 0.0f && wind)
+    {
+        const float radians = DirectX::XMConvertToRadians(wind->DirectionDegrees);
+        m_DustOffset += DirectX::SimpleMath::Vector2(std::cos(radians), std::sin(radians)) * (fog->DustSpeed * deltaTime);
+        const float period = DistanceFogSettings::kDustNoisePeriod / fog->DustScale;
+        m_DustOffset.x = std::fmod(m_DustOffset.x, period);
+        m_DustOffset.y = std::fmod(m_DustOffset.y, period);
+    }
     if (const AreaLightingSettings* lighting = m_Stage.Update(game))
     {
         ApplyAreaLightingSettings(*lighting);

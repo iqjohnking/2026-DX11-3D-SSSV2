@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 #include <utility>
+
+#include <Windows.h>
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ColorSpace.h"
@@ -94,5 +97,12 @@ void GroundAttackWarning::Draw()
     decal.UvPosition = {kCircleUvInset, kCircleUvInset};
     decal.UvSize = {kCircleUvSize, kCircleUvSize};
     decal.Color = m_Color;
-    GroundDecalPass::GetInstance().Draw(*renderer, *m_Texture, decal);
+    const HRESULT result = GroundDecalPass::GetInstance().Draw(*renderer, *m_Texture, decal);
+    // 予告が出ないまま気づかれないよう、失敗は一度だけ出力へ残す（毎フレームは出さない）。
+    if (FAILED(result) && !m_IsDrawFailureReported)
+    {
+        m_IsDrawFailureReported = true;
+        OutputDebugStringA(("Ground attack warning could not be drawn (HRESULT " +
+            std::to_string(static_cast<unsigned long>(result)) + "). Check shader/GroundDecalPS.cso.\n").c_str());
+    }
 }

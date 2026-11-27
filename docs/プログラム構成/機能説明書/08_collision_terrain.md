@@ -76,3 +76,5 @@ DesertStage 的 StageGround 讀取 16 位元灰階 PNG。每個像素對應一�
 生成高度圖時，中央保留一塊平坦的戰鬥區。兩道沙丘的中心、寬度和高度錯開，正面外圈也降低並延後開始上升，讓稜線之間以及後一道稜線與外圈之間有谷地。三條取樣剖面已量到前後峰與谷地，三角面最大坡度約 34.8°。 [生成程式](../../../tools/generate_desert_heightmap.py) · [問題排查與驗證紀錄](../../トラブルシューティング/desert-dune-depth.md)
 
 Debug 版可用 F2 切換碰撞格線。圖上的灰線是外周與每隔 8 格抽出的碰撞格線，顯示間距約 10 個世界單位。除錯線投影到畫面後疊在場景上，因此後坡的格線也可能出現在前坡上方。 [格線繪製](../../../Source/Tools/Debug/Gizmos/CollisionDebugDrawer.cpp) · [畫面疊線](../../../Source/Tools/Debug/Gizmos/GizmoDrawer.cpp)
+
+高度場的線段查詢沿格線及每格對角線依序檢查三角面，回傳最先進入地面的線段比例，供子彈與鏡頭避障使用。角色接地使用相同高度資料；目前高度場不區分陡坡牆面與可行走坡面。沙漠地圖邊緣的出界處理尚待完成。 [高度場碰撞](../../../Source/Collision/HeightfieldCollider.cpp) · [角色移動](../../../Source/Object/Character/CharacterMovementComponent.cpp)

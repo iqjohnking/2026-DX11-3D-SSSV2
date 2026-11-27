@@ -174,6 +174,18 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
                 {"farUvScale", Number(blend.FarUvScale)},
                 {"slopeShadeLow", Number(blend.SlopeShadeLow)}, {"slopeShadeHigh", Number(blend.SlopeShadeHigh)},
                 {"slopeShadeStrength", Number(blend.SlopeShadeStrength)}};
+            // 既定値の項目は書かず、使っていない関卡のファイルを変えない。
+            if (blend.SlopeShadeTint != DirectX::SimpleMath::Vector3::One)
+            {
+                objects.back()["properties"]["terrainBlend"]["slopeShadeTint"] = JsonData::Numbers(blend.SlopeShadeTint);
+            }
+            if (blend.VariationStrength > 0.0f)
+            {
+                objects.back()["properties"]["terrainBlend"]["colorVariation"] = {
+                    {"scale", Number(blend.VariationScale)}, {"strength", Number(blend.VariationStrength)},
+                    {"heightLow", Number(blend.VariationHeightLow)}, {"heightHigh", Number(blend.VariationHeightHigh)},
+                    {"lowTint", JsonData::Numbers(blend.VariationLowTint)}, {"highTint", JsonData::Numbers(blend.VariationHighTint)}};
+            }
         }
         CameraInteractionSettingsLoader::Write(objects.back()["cameraInteraction"], object.CameraInteraction);
         if (object.Appearance)
@@ -219,6 +231,11 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     {
         const DistanceFogSettings& fog = *definition.DistanceFog;
         document["distanceFog"] = {{"start", Number(fog.Start)}, {"end", Number(fog.End)}, {"strength", Number(fog.Strength)}};
+        if (fog.DustStrength > 0.0f)
+        {
+            document["distanceFog"]["dust"] = {{"strength", Number(fog.DustStrength)}, {"scale", Number(fog.DustScale)},
+                {"speed", Number(fog.DustSpeed)}};
+        }
     }
     if (definition.Wind)
     {

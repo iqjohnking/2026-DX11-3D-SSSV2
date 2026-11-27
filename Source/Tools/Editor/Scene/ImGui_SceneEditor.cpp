@@ -510,7 +510,7 @@ namespace
             if (editor.HasDefinition())
             {
                 // 名前で関卡の設定頁を開き、三角で物件・区域を足す道具を開閉する。
-                if (TreeItem(editor, Kind::Stage, "Stage settings", "name camera clip near far movement rail default add object place area"))
+                if (TreeItem(editor, Kind::Stage, "Stage settings", "name camera clip near far movement rail default add object place area fog dust"))
                 {
                     static int s_ObjectType = 0;
                     ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
@@ -1099,6 +1099,36 @@ namespace
         }
     }
 
+    // 距離霧と遠景の砂塵。値はすぐ画面に出る。霧の追加・削除はファイルで行う（色に backgroundColor が要るため）。
+    bool DrawDistanceFog(SceneDefinition& definition)
+    {
+        ImGui::SeparatorText("Distance fog");
+        if (!definition.DistanceFog)
+        {
+            ImGui::TextDisabled("No distanceFog in this stage file (it also needs backgroundColor).");
+            return false;
+        }
+        DistanceFogSettings& fog = *definition.DistanceFog;
+        bool isChanged = ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("カメラからこの距離（ワールド単位）で霧がかかり始める。");
+        isChanged |= ImGui::DragFloat("Fog end", &fog.End, 0.5f, fog.Start + 0.1f, 10000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("この距離で霧の濃さが Fog strength に達する。");
+        isChanged |= ImGui::SliderFloat("Fog strength", &fog.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("遠くで背景色へ混ぜる最大の割合。0 で霧なし。");
+        if (!definition.Wind)
+        {
+            ImGui::TextDisabled("Dust needs a level wind (its flow direction).");
+            return isChanged;
+        }
+        isChanged |= ImGui::SliderFloat("Dust strength", &fog.DustStrength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("霧の濃さを、風下へ流れる雑音で上下させる幅。0 で砂塵なし。霧のかかる所だけに見える。");
+        isChanged |= ImGui::DragFloat("Dust scale", &fog.DustScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("砂塵の塊の細かさ。大きいほど塊が小さい（0.03 で約 33 単位の塊）。");
+        isChanged |= ImGui::DragFloat("Dust speed", &fog.DustSpeed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("砂塵が風下へ流れる速さ（ワールド単位/秒）。");
+        return isChanged;
+    }
+
     void DrawStage(SceneEditor& editor)
     {
         SceneDefinition definition = editor.GetDefinition();
@@ -1116,6 +1146,7 @@ namespace
         ImGui::SetItemTooltip("カメラからこの距離より近いものは描画しない（ワールド単位）。\n小さすぎると深度の精度が落ち、ちらつきやすくなる。");
         isChanged |= ImGui::DragFloat("Far clip", &definition.FarPlane, 1.0f, definition.NearPlane, 1000000.0f);
         ImGui::SetItemTooltip("カメラからこの距離より遠いものは描画しない（ワールド単位）。");
+        isChanged |= DrawDistanceFog(definition);
         ImGui::SeparatorText("Default movement");
         ImGui::SetItemTooltip("Area の外で使う移動方式。Area 側で上書きできる。");
         isChanged |= DrawMovement(definition.DefaultMovementSettings);

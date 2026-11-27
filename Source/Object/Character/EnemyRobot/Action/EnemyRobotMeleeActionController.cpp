@@ -37,6 +37,7 @@ void EnemyRobotMeleeActionController::EnterState(State state)
         m_Robot.GetMovement().StopHorizontalMovement();
         // 全周攻撃なので、現在の向きのまま充電する。
         m_ElectricChargeRemainingSeconds = m_Robot.GetElectricAttackSettings().ChargeSeconds;
+        m_IsDischargeAnimationStarted = false;
         m_HasDischarged = false;
         m_Robot.OnElectricChargeStarted();
         return;
@@ -60,6 +61,26 @@ void EnemyRobotMeleeActionController::Update(const StageCollisionData& collision
         UpdateElectricAttack(deltaTime);
     }
 }
+void EnemyRobotMeleeActionController::OnAnimationEvent(const AnimationPlaybackEvent& event)
+{
+    EnemyRobotAnimationController& animation = m_Robot.GetAnimationController();
+    const bool isDischargeFinished = event.Kind == AnimationPlaybackEventKind::Finished &&
+        event.PlaybackId == animation.GetPlaybackId() && animation.GetState() == Animation::ElectricDischarge;
+    if (m_State == State::ElectricAttack && !m_HasDischarged &&
+        event.Kind == AnimationPlaybackEventKind::Marker && event.Name == "Discharge" &&
+        event.PlaybackId == animation.GetPlaybackId() && animation.GetState() == Animation::ElectricDischarge)
+    {
+        m_HasDischarged = true;
+        m_ElectricRecoveryRemainingSeconds = m_Robot.GetElectricAttackSettings().RecoverySeconds;
+        m_Robot.OnElectricDischarge();
+    }
+    if (m_State == State::ElectricAttack && isDischargeFinished)
+    {
+        animation.TransitionTo(Animation::Idle);
+    }
+    EnemyRobotActionControllerBase::OnAnimationEvent(event);
+}
+
 void EnemyRobotMeleeActionController::UpdateElectricAttack(float deltaTime)
 {
     if (m_HasDischarged)
@@ -75,11 +96,10 @@ void EnemyRobotMeleeActionController::UpdateElectricAttack(float deltaTime)
         CancelElectricAttack();
         return;
     }
+    if (m_IsDischargeAnimationStarted) return;
     m_ElectricChargeRemainingSeconds = std::max(0.0f, m_ElectricChargeRemainingSeconds - deltaTime);
     if (m_ElectricChargeRemainingSeconds > 0.0f) return;
 
-    // このフレームの衝突処理が終わる前に放電を終了しない。
-    m_HasDischarged = true;
-    m_ElectricRecoveryRemainingSeconds = m_Robot.GetElectricAttackSettings().RecoverySeconds;
-    m_Robot.OnElectricDischarge();
+    m_IsDischargeAnimationStarted = true;
+    m_Robot.GetAnimationController().TransitionTo(Animation::ElectricDischarge);
 }

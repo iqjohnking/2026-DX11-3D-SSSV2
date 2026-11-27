@@ -109,9 +109,20 @@ bool StageTerrainBase::Initialize(std::string& error, const std::string& texture
             float SlopeShadeStrength;
             float SlopeShadeLow;
             float SlopeShadeHigh;
-            float Padding[2];
+            float VariationScale;
+            float VariationStrength;
+            DirectX::XMFLOAT3 VariationLowTint;
+            float VariationHeightLow;
+            DirectX::XMFLOAT3 VariationHighTint;
+            float VariationHeightHigh;
+            DirectX::XMFLOAT3 SlopeShadeTint;
+            float Padding;
         };
-        static_assert(sizeof(BlendBuffer) == 48);
+        static_assert(sizeof(BlendBuffer) == 96);
+        static_assert(offsetof(BlendBuffer, VariationScale) == 40);
+        static_assert(offsetof(BlendBuffer, VariationLowTint) == 48);
+        static_assert(offsetof(BlendBuffer, VariationHighTint) == 64);
+        static_assert(offsetof(BlendBuffer, SlopeShadeTint) == 80);
         static_assert(offsetof(BlendBuffer, MaskScale) == 0);
         static_assert(offsetof(BlendBuffer, MaskLow) == 4);
         static_assert(offsetof(BlendBuffer, MaskHigh) == 8);
@@ -124,7 +135,10 @@ bool StageTerrainBase::Initialize(std::string& error, const std::string& texture
         static_assert(offsetof(BlendBuffer, SlopeShadeHigh) == 36);
         const BlendBuffer values{blend->MaskScale, blend->MaskLow, blend->MaskHigh,
             blend->DistanceStart, blend->DistanceEnd, blend->FarUvScale, blend->Opacity, blend->SlopeShadeStrength,
-            blend->SlopeShadeLow, blend->SlopeShadeHigh, {}};
+            blend->SlopeShadeLow, blend->SlopeShadeHigh, blend->VariationScale, blend->VariationStrength,
+            {blend->VariationLowTint.x, blend->VariationLowTint.y, blend->VariationLowTint.z}, blend->VariationHeightLow,
+            {blend->VariationHighTint.x, blend->VariationHighTint.y, blend->VariationHighTint.z}, blend->VariationHeightHigh,
+            {blend->SlopeShadeTint.x, blend->SlopeShadeTint.y, blend->SlopeShadeTint.z}, 0.0f};
         D3D11_BUFFER_DESC desc{};
         desc.ByteWidth = sizeof(values);
         desc.Usage = D3D11_USAGE_DEFAULT;

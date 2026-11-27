@@ -26,4 +26,5 @@ private:
     DirectX::SimpleMath::Color m_Color{1.0f, 1.0f, 1.0f, 1.0f};
     float m_Radius = 1.0f;
     bool m_IsShown = false;
+    bool m_IsDrawFailureReported = false;
 };

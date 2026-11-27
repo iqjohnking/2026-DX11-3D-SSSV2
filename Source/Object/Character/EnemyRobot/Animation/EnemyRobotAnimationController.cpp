@@ -26,7 +26,8 @@ namespace
 }
 
 bool EnemyRobotAnimationController::Initialize(
-    const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings, std::string& error)
+    const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings,
+    bool isMelee, std::string& error)
 {
     error.clear();
     EnemyRobotAnimationController next;
@@ -35,6 +36,11 @@ bool EnemyRobotAnimationController::Initialize(
         !IsValid(settings.Damage, "DamageEnd") || !IsValid(settings.Death, "DeathRemove"))
     {
         error = "Robot animation settings are invalid or required action events are missing.";
+        return false;
+    }
+    if (isMelee && !IsValid(settings.ElectricDischarge, "Discharge"))
+    {
+        error = "Robot animation animations.ElectricDischarge is invalid.";
         return false;
     }
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -58,6 +64,12 @@ bool EnemyRobotAnimationController::Initialize(
 
     next.m_ShootClip = resources->LoadAnimationClip(modelPath, directory + settings.Shoot.AnimationFile, error);
     if (!next.m_ShootClip) return false;
+
+    if (isMelee)
+    {
+        next.m_ElectricDischargeClip = resources->LoadAnimationClip(modelPath, directory + settings.ElectricDischarge.AnimationFile, error);
+        if (!next.m_ElectricDischargeClip) return false;
+    }
 
     next.m_DamageClip = resources->LoadAnimationClip(modelPath, directory + settings.Damage.AnimationFile, error);
     if (!next.m_DamageClip) return false;
@@ -92,6 +104,7 @@ void EnemyRobotAnimationController::TransitionTo(State state, bool isRestart)
     case State::WalkBack: clip = m_WalkBackClip; break;
     case State::Run: clip = m_RunClip; break;
     case State::Shoot: clip = m_ShootClip; break;
+    case State::ElectricDischarge: clip = m_ElectricDischargeClip; break;
     case State::Damage: clip = m_DamageClip; break;
     case State::Death: clip = m_DeathClip; break;
     }

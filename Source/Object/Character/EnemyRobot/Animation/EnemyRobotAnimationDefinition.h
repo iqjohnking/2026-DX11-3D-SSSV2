@@ -28,6 +28,7 @@ struct EnemyRobotAnimationDefinitionSet
     EnemyRobotAnimationDefinition WalkBack;
     EnemyRobotAnimationDefinition Run;
     EnemyRobotAnimationDefinition Shoot;
+    EnemyRobotAnimationDefinition ElectricDischarge;
     EnemyRobotAnimationDefinition Damage;
     EnemyRobotAnimationDefinition Death;
 
@@ -41,6 +42,7 @@ struct EnemyRobotAnimationDefinitionSet
         case EnemyRobotAnimationState::WalkBack: return &WalkBack;
         case EnemyRobotAnimationState::Run: return &Run;
         case EnemyRobotAnimationState::Shoot: return &Shoot;
+        case EnemyRobotAnimationState::ElectricDischarge: return &ElectricDischarge;
         case EnemyRobotAnimationState::Damage: return &Damage;
         case EnemyRobotAnimationState::Death: return &Death;
         default: return nullptr;

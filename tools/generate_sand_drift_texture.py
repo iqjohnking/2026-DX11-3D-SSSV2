@@ -1,26 +1,30 @@
-"""貼地流沙の板に使う、柔らかい砂塵の画像（RGBA PNG）を生成する。外部ライブラリは使わない。
+"""貼地流沙の板に使う、柔らかい砂塵のアニメーションアトラス（RGBA PNG）を生成する。外部ライブラリは使わない。
 
 使い方: python tools/generate_sand_drift_texture.py
-出力: assets/texture/particle/sand_drift_band.png
+出力: assets/texture/particle/sand_drift_atlas.png
 
-RGB は白一色で、色は粒子の startColor／endColor で付ける。alpha は長手方向へ引き伸ばした雑音でできた
-絹のような筋で、縁と両端は連続的に 0 へ消える（硬い縁や明暗の段は作らない）。
-板の長手は画像の横（ground・velocity の板で速度方向へ伸びる向き）。
+行＝見た目の種類（VARIANTS 行）、列＝時間（FRAMES 列）。particles.json の層は randomAtlasRow で粒子ごとに行を選び、
+textureSequence で寿命に合わせて列を進める。同じ形の線が並ばず、各線は流れながら形を変える。
+RGB は白一色で、色は粒子の startColor／endColor で付ける。alpha は長手方向へ伸ばした三次元の雑音でできた
+絹のような筋で、時間とともに前（右）へ流れて形を変える。縁と両端は連続的に 0 へ消える（硬い縁は作らない）。
+板の長手は画像の横（ground・velocity の板で速度方向へ伸びる向き）。筋は長手と平行。
 """
 import math
 import os
 import struct
 import zlib
 
-WIDTH = 256
-HEIGHT = 64
+FRAME_WIDTH = 256
+FRAME_HEIGHT = 64
+VARIANTS = 4
+FRAMES = 8
 SEED = 20261128
 
-OUTPUT = os.path.join(os.path.dirname(__file__), "..", "assets", "texture", "particle", "sand_drift_band.png")
+OUTPUT = os.path.join(os.path.dirname(__file__), "..", "assets", "texture", "particle", "sand_drift_atlas.png")
 
 
-def hash01(ix, iz, seed):
-    n = (ix * 374761393 + iz * 668265263 + seed * 982451653) & 0xFFFFFFFF
+def hash01(ix, iy, iz, seed):
+    n = (ix * 374761393 + iy * 668265263 + iz * 2147483647 + seed * 982451653) & 0xFFFFFFFF
     n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
     return ((n ^ (n >> 16)) & 0xFFFFFF) / float(0xFFFFFF)
 
@@ -34,40 +38,46 @@ def smoothstep(edge0, edge1, value):
     return smooth(t)
 
 
-def value_noise(x, z, seed):
-    ix, iz = math.floor(x), math.floor(z)
-    fx, fz = smooth(x - ix), smooth(z - iz)
-    a = hash01(ix, iz, seed)
-    b = hash01(ix + 1, iz, seed)
-    c = hash01(ix, iz + 1, seed)
-    d = hash01(ix + 1, iz + 1, seed)
-    return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fz
+def value_noise3(x, y, z, seed):
+    ix, iy, iz = math.floor(x), math.floor(y), math.floor(z)
+    fx, fy, fz = smooth(x - ix), smooth(y - iy), smooth(z - iz)
+
+    def plane(k):
+        a = hash01(ix, iy, k, seed)
+        b = hash01(ix + 1, iy, k, seed)
+        c = hash01(ix, iy + 1, k, seed)
+        d = hash01(ix + 1, iy + 1, k, seed)
+        top = a + (b - a) * fx
+        return top + ((c + (d - c) * fx) - top) * fy
+
+    near = plane(iz)
+    return near + (plane(iz + 1) - near) * fz
 
 
-def fbm(x, z, seed, octaves=4):
+def fbm3(x, y, z, seed, octaves=3):
     total, amplitude, frequency, norm = 0.0, 1.0, 1.0, 0.0
     for octave in range(octaves):
-        total += value_noise(x * frequency, z * frequency, seed + octave * 101) * amplitude
+        total += value_noise3(x * frequency, y * frequency, z * frequency, seed + octave * 101) * amplitude
         norm += amplitude
         amplitude *= 0.5
         frequency *= 2.0
     return total / norm
 
 
-def mask(u, v):
-    """u は長手 0〜1、v は幅 0〜1。戻り値は 0〜1。"""
+def mask(u, v, variant, time):
+    """u は長手 0〜1、v は幅 0〜1、time は寿命の進み 0〜1。戻り値は 0〜1（正規化前）。"""
     x = u * 2.0 - 1.0
     y = v * 2.0 - 1.0
-    # 全体の形：幅方向はガウス状、長手は前寄りが濃く後ろへ長く薄れる。両端と上下の縁は必ず 0。
-    across = math.exp(-(y / 0.55) ** 2) * (1.0 - abs(y) ** 8)
+    # 種類ごとに帯の中心と太さを少し変える。上下の縁と両端は必ず 0。
+    center = (hash01(variant, 0, 0, SEED) - 0.5) * 0.2
+    width = 0.45 + 0.15 * hash01(variant, 1, 0, SEED)
+    across = math.exp(-((y - center) / width) ** 2) * (1.0 - abs(y) ** 8)
     along = smoothstep(-1.0, -0.35, x) * (1.0 - smoothstep(0.55, 1.0, x)) * (0.75 + 0.25 * (x + 1.0) / 2.0)
-    # 長手へ引き伸ばした雑音で、風に流れる筋を作る。幅方向の位置を少しうねらせて揃いすぎを避ける。
-    bend = 0.08 * math.sin(u * 5.0 + 0.7)
-    streaks = fbm(u * 2.5, (v + bend) * 14.0, SEED)
-    # 大きな濃淡のむら。砂塵が塊で流れるように見せる。
-    patches = fbm(u * 3.0 + 5.0, v * 2.0, SEED + 31, 3)
+    # 長手へ伸ばした筋。時間で前へ流し、三次元目で形を少しずつ変える。
+    streaks = fbm3(u * 2.5 - time * 0.9, v * 14.0 + variant * 7.3, time * 1.2 + variant * 3.1, SEED)
+    patches = fbm3(u * 3.0 + 5.0 + variant * 11.0 - time * 0.6, v * 2.0, time * 0.8, SEED + 31, 2)
     density = smoothstep(0.32, 0.85, streaks) * (0.55 + 0.45 * smoothstep(0.3, 0.7, patches))
-    return min(max(density * across * along, 0.0), 1.0)
+    return density * across * along
 
 
 def write_png_rgba(path, width, rows):
@@ -82,22 +92,42 @@ def write_png_rgba(path, width, rows):
 
 
 def main():
-    values = [[mask((px + 0.5) / WIDTH, (py + 0.5) / HEIGHT) for px in range(WIDTH)] for py in range(HEIGHT)]
-    peak = max(max(row) for row in values)
-    # 一番濃い所を 1 にそろえ、濃さは粒子の色の alpha で調整する。
-    rows = [[channel for value in row for channel in (255, 255, 255, int(round(value / peak * 255)))] for row in values]
+    # frames[variant][frame] = FRAME_HEIGHT 行 × FRAME_WIDTH 列の濃さ。
+    frames = [[[[mask((px + 0.5) / FRAME_WIDTH, (py + 0.5) / FRAME_HEIGHT, variant, frame / FRAMES)
+                 for px in range(FRAME_WIDTH)] for py in range(FRAME_HEIGHT)]
+               for frame in range(FRAMES)] for variant in range(VARIANTS)]
+    peak = max(value for variant in frames for frame in variant for row in frame for value in row)
+    alpha = [[[[int(round(value / peak * 255)) for value in row] for row in frame] for frame in variant] for variant in frames]
 
-    alphas = [row[i * 4 + 3] for row in rows for i in range(WIDTH)]
-    border = [rows[0][i * 4 + 3] for i in range(WIDTH)] + [rows[-1][i * 4 + 3] for i in range(WIDTH)]
-    border += [row[3] for row in rows] + [row[-1] for row in rows]
-    # 板の四角が見えないよう縁は透明に近く、柔らかさのため中間の濃さが十分にあること。
-    assert max(border) <= 2, "texture border must be transparent"
-    midtones = sum(1 for alpha in alphas if 40 <= alpha <= 200) / len(alphas)
-    assert midtones > 0.15, "too few soft midtones (%.2f)" % midtones
+    for variant in alpha:
+        for frame in variant:
+            # 隣のコマへにじまないよう、各コマの縁は透明に近いこと。
+            border = frame[0] + frame[-1] + [row[0] for row in frame] + [row[-1] for row in frame]
+            assert max(border) <= 2, "frame border must be transparent"
 
+    def difference(a, b):
+        return sum(abs(p - q) for row_a, row_b in zip(a, b) for p, q in zip(row_a, row_b)) / (FRAME_WIDTH * FRAME_HEIGHT)
+
+    # 動きがなめらかであること（隣のコマは、離れたコマより似ている）。
+    near = sum(difference(variant[f], variant[f + 1]) for variant in alpha for f in range(FRAMES - 1)) / (VARIANTS * (FRAMES - 1))
+    far = sum(difference(variant[f], variant[f + 4]) for variant in alpha for f in range(FRAMES - 4)) / (VARIANTS * (FRAMES - 4))
+    assert 0.0 < near < far, "animation must change gradually (near %.2f, far %.2f)" % (near, far)
+    # 種類どうしは見た目が違うこと。
+    between = sum(difference(alpha[a][0], alpha[a + 1][0]) for a in range(VARIANTS - 1)) / (VARIANTS - 1)
+    assert between > near, "variants must differ more than neighbouring frames (%.2f vs %.2f)" % (between, near)
+
+    rows = []
+    for variant in alpha:
+        for py in range(FRAME_HEIGHT):
+            row = []
+            for frame in variant:
+                for value in frame[py]:
+                    row += [255, 255, 255, value]
+            rows.append(row)
     os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    write_png_rgba(OUTPUT, WIDTH, rows)
-    print("wrote %s (%dx%d, midtones %.2f)" % (os.path.normpath(OUTPUT), WIDTH, HEIGHT, midtones))
+    write_png_rgba(OUTPUT, FRAME_WIDTH * FRAMES, rows)
+    print("wrote %s (%dx%d, %d variants x %d frames, frame change %.2f / %.2f, variants %.2f)" % (
+        os.path.normpath(OUTPUT), FRAME_WIDTH * FRAMES, FRAME_HEIGHT * VARIANTS, VARIANTS, FRAMES, near, far, between))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # V2 專案功能說明書
 
-依系統分 12 章、86 個條目，說明每項功能「做什麼、怎麼做、用了什麼技巧、在哪裡調整、有什麼限制」。
+依系統分 12 章、88 個條目，說明每項功能「做什麼、怎麼做、用了什麼技巧、在哪裡調整、有什麼限制」。
 
 | 項目 | 內容 |
 | --- | --- |
@@ -21,8 +21,8 @@
 | [3 敵人](03_enemies.md) | 追蹤、繞障、放電、彈幕、受擊與死亡 | 5 |
 | [4 攝影機](04_camera.md) | 鏡頭模式、Camera Arm、避障、遮擋淡化、鎖定構圖、震動 | 8 |
 | [5 動畫、IK 與晃動](05_animation_ik_secondary.md) | 骨骼動畫、混合、Root Motion、Foot IK、耳朵、裙擺 | 7 |
-| [6 材質、光影與後處理](06_rendering.md) | Toon、Face SDF、Alpha Dither、描邊、陰影、HDR 後處理、DesertStage 材質與天空盒 | 8 |
-| [7 粒子、劍光與演出](07_effects.md) | 粒子系統、劍光軌跡、分身劍、死亡演出 | 6 |
+| [6 材質、光影與後處理](06_rendering.md) | Toon、Face SDF、Alpha Dither、描邊、陰影、HDR 後處理、DesertStage 材質、天空盒、足跡與地面投影 | 9 |
+| [7 粒子、劍光與演出](07_effects.md) | 粒子系統、劍光軌跡、分身劍、死亡演出、沙漠流沙 | 7 |
 | [8 碰撞、地形與移動解算](08_collision_terrain.md) | 碰撞形狀、射線、子彈 Sweep、推擠、角色移動、高度圖地形 | 8 |
 | [9 場景、關卡與遊戲流程](09_scene_flow.md) | 場景切換、標題展示、關卡 JSON、Area、移動模式、勝敗 | 7 |
 | [10 HUD、設定、音效、輸入與視窗](10_ui_audio_input.md) | HUD、暫停、偏好、音效、輸入、視窗 | 9 |
@@ -69,6 +69,26 @@
 | XAudio2 | 音效 | 10.5 |
 | GameInput、Input Action 抽象 | 輸入 | 10.7 |
 
+
+## DesertStage 使用的技術
+
+依沙漠地形與畫面中各自負責的功能整理為 **11 項**。同一項可能使用多個演算法，也包含專案原有的共用功能；數量依此表的分組計算。
+
+| 技術 | 沙漠中的用途 | 實作 |
+| --- | --- | --- |
+| 程序式高度圖生成 | 以雜訊、稜線與外圈地形產生 16 位元高度圖，中央保留平坦戰鬥區。 | [高度圖生成](../../../tools/generate_desert_heightmap.py) |
+| 高度場網格 | 把高度圖像素轉成頂點與三角形，並以相鄰高度計算法線。 | [HeightfieldMesh](../../../Source/Graphics/Model/HeightfieldMesh.cpp) |
+| 高度場接地與射線查詢 | 依三角面插值求高度與法線，供角色接地、Foot IK、敵人探路及線段碰撞使用。 | [HeightfieldCollider](../../../Source/Collision/HeightfieldCollider.cpp) · [地面查詢](../../../Source/Collision/EnvironmentSurfaceQuery.cpp) |
+| 雜訊遮罩貼圖混合 | 以世界座標雜訊混合兩張沙地貼圖，改變沙面分布。 | [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) |
+| 距離與高度材質變化 | 依距離切換貼圖尺度，並以高度與雜訊改變沙地顏色。 | [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) · [關卡設定](../../../assets/stage/desert.json) |
+| Toon 光照與坡面著色 | 使用方向光、Toon 明暗與坡面光照調整沙丘明暗。 | [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) |
+| Cubemap 天空盒 | 取樣 DDS 立方體貼圖，依鏡頭方向繪製天空。 | [天空盒 Shader](../../../shader/SkyboxPS.hlsl) |
+| 深度重建距離霧與流動砂塵 | 從深度還原世界位置，以距離混入霧色，並用風向移動雜訊調整霧的強度。 | [距離霧 Shader](../../../shader/DistanceFogPS.hlsl) |
+| 地面追蹤粒子與軟粒子 | 在玩家周圍循環產生風沙，粒子中心依高度場調整高度，並以場景深度淡化地面交界。 | [GameplayStage](../../../Source/Scene/Stage/GameplayStage.cpp) · [ParticleManager](../../../Source/Graphics/Particles/ParticleManager.cpp) · [粒子 Shader](../../../shader/ParticleEffectPS.hlsl) |
+| 足跡貼圖與視差遮蔽 | 累積角色足跡，以高度貼圖、法線與視差呈現沙地凹陷。 | [FootprintMap](../../../Source/Graphics/Passes/FootprintMap.cpp) · [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) |
+| 深度重建與 Stencil 地面投影 | 放電預警使用深度還原表面位置，透過 Stencil 限定地形與建築作為投影接收面。 | [GroundDecalPass](../../../Source/Graphics/Passes/GroundDecalPass.cpp) · [投影 Shader](../../../shader/GroundDecalPS.hlsl) |
+
+以上依目前程式、Shader 與設定整理；沙丘邊界、流沙在坡面的表現與 F3 地形修改後的即時同步仍待處理或確認。
 
 ## 設定檔位置
 

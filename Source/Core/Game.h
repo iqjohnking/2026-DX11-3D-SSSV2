@@ -11,7 +11,9 @@
 #include "UI/Elements/GamepadIcons.h"
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
+#include "Graphics/Passes/FootprintMap.h"
 #include "Graphics/Passes/FullscreenPass.h"
+#include "Object/Character/FootprintTracker.h"
 #if defined(_DEBUG)
 #include "Tools/Editor/Scene/SceneEditor.h"
 #endif
@@ -143,6 +145,9 @@ private:
     ShadowMapPass m_ShadowMapPass;
     PostProcessPipeline m_PostProcess;
     FullscreenPass m_DisplayPass;
+    // 地面にいる角色の足跡。Tracker が凹みを押し、Map が画像に覚えて地形の shader へ渡す。
+    FootprintMap m_FootprintMap;
+    FootprintTracker m_FootprintTracker;
 #if defined(_DEBUG)
     float m_FrameSeconds = 0.0f;
     float m_UpdateMilliseconds = 0.0f;

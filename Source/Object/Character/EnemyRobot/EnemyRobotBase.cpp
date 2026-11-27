@@ -84,7 +84,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
 
     const Skeleton& skeleton = m_Model->GetSkeleton();
-    if (!m_Animation.Initialize(modelPath, skeleton, m_AnimationDefinitions, error)) return false;
+    if (!m_Animation.Initialize(modelPath, skeleton, m_AnimationDefinitions, m_IsMelee, error)) return false;
 
     if (!InitializeModelEffects(skeleton, error)) return false;
 
@@ -333,8 +333,9 @@ bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& canc
     if (!resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
     for (EnemyRobotAnimationState state : {EnemyRobotAnimationState::Idle, EnemyRobotAnimationState::Walk,
         EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
-        EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
+        EnemyRobotAnimationState::ElectricDischarge, EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
     {
+        if (!isMelee && state == EnemyRobotAnimationState::ElectricDischarge) continue;
         if (cancelled.load()) return false;
 
         const EnemyRobotAnimationDefinition* animation = animations.Find(state);

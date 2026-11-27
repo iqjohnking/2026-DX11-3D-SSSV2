@@ -19,7 +19,7 @@
 - **發射方向**：`ParticleEmitter::SetRotation` 會旋轉之後發射的出生範圍與初速度，粒子發射後留在世界上（和 7.3 的骨骼掛接不同，掛接是整群跟著走）。Lucian 的動作事件特效會自動帶入角色朝向。
 - **變化曲線**：大小用 scaleCurve、淡出用 alphaCurve，可選 linear、easeIn、easeOut、smoothStep；顏色仍依「年齡 ÷ 壽命」線性插值。startScaleAxes／endScaleAxes 是各軸倍率（板子 x 寬、y 高；模型 xyz）。
 - **設定**：各層的 velocityDistribution、speed、spawnRadius、spawnHeight、spawnDelay、lifeTime、gravity、drag、startColor／endColor、startScale／endScale、startScaleAxes／endScaleAxes、scaleCurve、alphaCurve、fadeInEnd、fadeOutStart。
-- **限制**：粒子沒有碰撞，也沒有風。
+- **限制**：粒子沒有物理碰撞；沙漠循環風沙使用關卡風向與地面高度查詢。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
 ## 7.3 粒子的繪製
@@ -62,3 +62,11 @@
 - **使用技巧**：特效由動作事件（`Effect:名稱`）或程式在特定時點觸發；死亡淡出走 Alpha Dither（見 6.3）。
 - **設定**：`lucian.json` 的 `death`、`actions.Dead`；`particles.json` 的 LucianDeath、RobotExplosion、RobotElectricArc 等。
 - **實作**：[LucianAction_Dead.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Dead.cpp)、[EnemyRobotMelee.cpp](../../../Source/Object/Character/EnemyRobot/EnemyRobotMelee.cpp)、[BulletManager.cpp](../../../Source/Object/Projectile/BulletManager.cpp)
+
+## 7.7 DesertStage 貼地流沙
+
+風沙發射元跟隨玩家，已發射粒子留在世界中，依關卡風向移動。每顆粒子的中心依高度場更新高度，板面保持水平並沿速度方向伸長；Soft Particle 使用場景深度淡化地面交界。貼圖是 4 種外觀 × 8 格的柔邊砂塵圖集，每顆粒子以 randomAtlasRow 隨機選一列，壽命中依序播放該列，形狀一邊流動一邊變化。
+
+- **設定**：關卡 JSON 的 wind 指定風向與效果，particles.json 的 DesertSandDrift 調整貼圖、速度、大小、壽命與發射範圍。
+- **限制**：地面追蹤目前使用高度場；長板在沙丘坡面可能被地形遮住。F3 調整地形後的查詢同步仍待確認。
+- **實作**：[GameplayStage.cpp](../../../Source/Scene/Stage/GameplayStage.cpp)、[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)、[ParticleEffectPS.hlsl](../../../shader/ParticleEffectPS.hlsl)
