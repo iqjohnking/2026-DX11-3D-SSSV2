@@ -26,14 +26,20 @@ class FootprintMap final
 {
 public:
     void SetSettings(const FootprintSettings& settings) { m_Settings = settings; }
-    void AddStamp(const FootprintStamp& stamp) { m_Stamps.push_back(stamp); }
+    void AddStamp(const FootprintStamp& stamp)
+    {
+        if (m_Settings.IsEnabled)
+        {
+            m_Stamps.push_back(stamp);
+        }
+    }
     // ゲームの時間で薄れさせる。止まっている間は進めない。
     void AddElapsed(float seconds) { m_PendingSeconds += seconds; }
     // 場面切り替え。次の Update で画像を消す。
     void Clear();
-    // center は覚えておく範囲の中心（玩家の足元）。描画先・表示範囲などは呼ぶ前の状態へ戻す。
+    // center は覚えておく範囲の中心（玩家の足元）。描画先・表示範囲などは呼ぶ前の状態へ戻す。設定が無効なら何もしない。
     HRESULT Update(Renderer& renderer, const DirectX::SimpleMath::Vector3& center);
-    // 地形の shader へ画像と範囲を渡す。Update の後に呼ぶ。
+    // 地形の shader へ画像と範囲を渡す。Update の後に呼ぶ。設定が無効なら渡さず、地形は足跡なしで描く。
     void Bind(Renderer& renderer) const;
 
 private:

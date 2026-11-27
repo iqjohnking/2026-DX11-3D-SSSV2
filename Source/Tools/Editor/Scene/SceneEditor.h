@@ -84,12 +84,6 @@ public:
     bool IsDroneProjectileCameraModified() const { return m_IsDroneProjectileCameraModified; }
     bool SaveDroneProjectileCameraSettings(std::string& message);
     bool ReloadDroneProjectileCameraSettings(std::string& message);
-    // 種類ごとの外輪郭。rendering.json の outline に保存し、同じ種類のオブジェクトすべてへ反映する。
-    const ObjectOutlineSettings& GetOutlineSettings() const { return m_OutlineSettings; }
-    void SetOutlineSettings(const ObjectOutlineSettings& settings);
-    bool IsOutlineModified() const { return m_IsOutlineModified; }
-    bool SaveOutlineSettings(std::string& message);
-    bool ReloadOutlineSettings(std::string& message);
     const LucianAnimationTransitions& GetAnimationSettings() const { return m_AnimationSettings; }
     void SetAnimationSettings(const LucianAnimationTransitions& settings);
     bool IsAnimationModified() const { return m_IsAnimationModified; }
@@ -100,6 +94,12 @@ public:
     bool SaveRenderingSettings(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
         std::string& message);
     bool ReloadRenderingSettings(Game& game, std::string& message);
+    // 種類ごとの外輪郭。rendering.json の outline に保存し、同じ種類のオブジェクトすべてへ反映する。
+    const ObjectOutlineSettings& GetOutlineSettings() const { return m_OutlineSettings; }
+    void SetOutlineSettings(const ObjectOutlineSettings& settings);
+    bool IsOutlineModified() const { return m_IsOutlineModified; }
+    bool SaveOutlineSettings(std::string& message);
+    bool ReloadOutlineSettings(std::string& message);
 
 private:
     std::string MakeObjectId() const;

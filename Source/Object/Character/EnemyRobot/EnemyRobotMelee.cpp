@@ -211,15 +211,6 @@ void EnemyRobotMelee::SetElectricChargeArcsEnabled(bool isEnabled)
     }
 }
 
-void EnemyRobotMelee::OnDeath()
-{
-    for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
-    {
-        m_LeftElectricArcs[i].Stop();
-        m_RightElectricArcs[i].Stop();
-    }
-    EnemyRobotBase::OnDeath();
-}
 
 void EnemyRobotMelee::OnElectricChargeStarted()
 {
@@ -267,6 +258,16 @@ void EnemyRobotMelee::OnElectricAttackEnded()
         m_GroundWarning->Hide();
     }
     // 放電の判定は被弾で打ち切らず、Update の残り時間で閉じる。
+}
+
+void EnemyRobotMelee::OnDeath()
+{
+    for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+    {
+        m_LeftElectricArcs[i].Stop();
+        m_RightElectricArcs[i].Stop();
+    }
+    EnemyRobotBase::OnDeath();
 }
 
 void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const

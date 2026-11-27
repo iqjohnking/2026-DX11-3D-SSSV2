@@ -130,8 +130,11 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     const bool isGroundAttackSwing = IsInAttackPhase() && !IsAirAction(m_ActionState);
     if (isSampleBeforeMovement && phase && isGroundAttackSwing && deltaTime > 0.0f)
     {
-        const float currentDistance = GetAttackDistanceAt(animationController.GetClipRatio(), *phase);
-        const float previousDistance = GetAttackDistanceAt(previousClipRatio, *phase);
+        const bool isDashAttack = m_ActionState == ActionState::AttackA && m_DashAttackDistance > 0.0f;
+        const float currentDistance = isDashAttack ? GetDashAttackDistanceAt(animationController.GetClipRatio(), *phase) :
+            GetAttackDistanceAt(animationController.GetClipRatio(), *phase);
+        const float previousDistance = isDashAttack ? GetDashAttackDistanceAt(previousClipRatio, *phase) :
+            GetAttackDistanceAt(previousClipRatio, *phase);
         attackMoveSpeed = (currentDistance - previousDistance) / deltaTime;
     }
     // Action時計で通過したイベントを処理してから移動する。接地・中断ではこの後に判定を閉じる。
@@ -1174,6 +1177,21 @@ bool LucianActionController::IsPhaseFinished() const
     }
 }
 
+// Hold Phaseを押していた時間（放した時点、まだなら今まで）で届いた一番上の溜め段階。届かなければ nullopt。
+std::optional<std::size_t> LucianActionController::FindReleasedChargeLevel(const LucianActionSettings& settings) const
+{
+    const float heldSeconds = m_HoldReleaseSeconds.value_or(GetCurrentPhaseElapsedSeconds());
+    std::optional<std::size_t> result;
+    for (std::size_t levelIndex = 0; levelIndex < settings.ChargeLevels.size(); ++levelIndex)
+    {
+        if (heldSeconds + 1.0e-6f >= settings.ChargeLevels[levelIndex].MinSeconds)
+        {
+            result = levelIndex;
+        }
+    }
+    return result;
+}
+
 bool LucianActionController::EnterPhase(std::size_t phaseIndex)
 {
     const LucianActionSettings* settings = GetCurrentActionSettings();
@@ -1184,15 +1202,7 @@ bool LucianActionController::EnterPhase(std::size_t phaseIndex)
     const LucianActionPhaseSettings* currentPhase = GetCurrentPhaseSettings();
     if (currentPhase && currentPhase->End == LucianPhaseEnd::Hold)
     {
-        const float heldSeconds = m_HoldReleaseSeconds.value_or(GetCurrentPhaseElapsedSeconds());
-        m_ChargeLevelIndex.reset();
-        for (std::size_t levelIndex = 0; levelIndex < settings->ChargeLevels.size(); ++levelIndex)
-        {
-            if (heldSeconds + 1.0e-6f >= settings->ChargeLevels[levelIndex].MinSeconds)
-            {
-                m_ChargeLevelIndex = levelIndex;
-            }
-        }
+        m_ChargeLevelIndex = FindReleasedChargeLevel(*settings);
     }
     const LucianActionPhaseSettings& phase = settings->Phases[phaseIndex];
     LucianAnimationController& animationController = m_Character.m_AnimationController;

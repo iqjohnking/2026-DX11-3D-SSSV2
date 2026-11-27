@@ -80,8 +80,8 @@
 
 DDS 載入器接受單面 2D 貼圖和六面的單一 cubemap。DesertStage 使用的 DDS 已通過 Direct3D 11 WARP 的 sRGB cubemap 載入測試，Debug／Release x64 已建置。貼地流沙參見 7.7。 [DDS 載入器](../../../Source/Graphics/Material/Texture.cpp) · [粒子設定](../../../Source/Graphics/Particles/ParticleEmitterSettings.h) · [粒子深度淡出](../../../shader/ParticleEffectPS.hlsl)
 
-## 6.9 沙地足跡與放電預警投影
+## 6.9 沙地足跡
 
-- **足跡**：FootprintTracker 根據角色足部位置與地面狀態記錄足跡，FootprintMap 在玩家附近的貼圖累積凹陷與邊緣，並隨時間更新。地形 Shader 以高度差調整法線與顏色，近距離再用視差遮蔽呈現深度。 [FootprintTracker](../../../Source/Object/Character/FootprintTracker.cpp) · [FootprintMap](../../../Source/Graphics/Passes/FootprintMap.cpp) · [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl)
-- **放電預警**：由深度還原可見表面的世界座標，將預警圈投影到地形。Stencil 限定地形與建築作為接收面，Scissor 限定畫面處理範圍。 [GroundDecalPass](../../../Source/Graphics/Passes/GroundDecalPass.cpp) · [投影 Shader](../../../shader/GroundDecalPS.hlsl)
+- **足跡**：共用的 FootprintTracker 根據角色移動、腳步事件與地面狀態記錄足跡，FootprintMap 在玩家附近的貼圖累積凹陷與邊緣，並隨時間更新。地形 Shader 以高度差調整法線與顏色，近距離再用視差遮蔽呈現深度。 [FootprintTracker](../../../Source/Object/Character/FootprintTracker.cpp) · [FootprintMap](../../../Source/Graphics/Passes/FootprintMap.cpp) · [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl)
+- **執行條件**：只在關卡有啟用中、帶 terrainBlend 的地面時執行；footprints.json 讀取失敗時停用足跡並回報欄位。
 - **限制**：足跡改變材質光照與視覺深度，地形網格及碰撞高度保持原狀。實際畫面仍需遊戲內確認。

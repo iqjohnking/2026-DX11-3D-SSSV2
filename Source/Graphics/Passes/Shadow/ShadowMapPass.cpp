@@ -65,85 +65,6 @@ namespace
     }
 }
 
-ShadowSettings ShadowMapPass::SanitizeSettings(ShadowSettings settings)
-{
-    // 有限でない値は許容範囲の下限に置き換える。
-    if (settings.Quality != ShadowQuality::Performance && settings.Quality != ShadowQuality::Standard &&
-        settings.Quality != ShadowQuality::High)
-    {
-        settings.Quality = ShadowQuality::Performance;
-    }
-    settings.DepthBias = ClampFinite(settings.DepthBias, 0.0f, 0.01f);
-    settings.Strength = ClampFinite(settings.Strength, 0.0f, 1.0f);
-    settings.NormalOffsetScale = ClampFinite(settings.NormalOffsetScale, 0.0f, 10.0f);
-    settings.ForcedShadowNdotLThreshold = ClampFinite(settings.ForcedShadowNdotLThreshold, -1.0f, 1.0f);
-    settings.PcfRadius = std::clamp(settings.PcfRadius, 0, 3);
-    settings.MaxDistance = ClampFinite(settings.MaxDistance, 1.0f, 500.0f);
-    settings.FirstSplitFraction = ClampFinite(settings.FirstSplitFraction, 0.001f, 0.998f);
-    settings.SecondSplitFraction = ClampFinite(settings.SecondSplitFraction, settings.FirstSplitFraction + 0.001f, 0.999f);
-    settings.CascadeBlendFraction = ClampFinite(settings.CascadeBlendFraction, 0.0f, 0.5f);
-    settings.CasterMargin = ClampFinite(settings.CasterMargin, 1.0f, 200.0f);
-    return settings;
-}
-
-unsigned int ShadowMapPass::GetResolution() const
-{
-    return Resolution(GetEffectiveSettings().Quality);
-}
-
-HRESULT ShadowMapPass::CreateMaps(ID3D11Device* device, unsigned int resolution)
-{
-    if (!device) return E_UNEXPECTED;
-
-    // 全資源の作成が成功してから交換し、品質変更の失敗で以前の影を失わない。
-    ComPtr<ID3D11Texture2D> texture, depthTexture;
-    ComPtr<ID3D11ShaderResourceView> view;
-    ComPtr<ID3D11DepthStencilView> depth;
-    std::array<ComPtr<ID3D11RenderTargetView>, kCascadeCount> targets;
-    D3D11_TEXTURE2D_DESC desc{};
-    desc.Width = desc.Height = resolution;
-    desc.MipLevels = 1;
-    desc.ArraySize = kCascadeCount;
-    desc.Format = DXGI_FORMAT_R32_FLOAT;
-    desc.SampleDesc.Count = 1;
-    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-    HRESULT result = device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf());
-    if (FAILED(result)) return result;
-
-    for (unsigned int i = 0; i < kCascadeCount; ++i)
-    {
-        D3D11_RENDER_TARGET_VIEW_DESC targetDesc{};
-        targetDesc.Format = desc.Format;
-        targetDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
-        targetDesc.Texture2DArray.FirstArraySlice = i;
-        targetDesc.Texture2DArray.ArraySize = 1;
-        result = device->CreateRenderTargetView(texture.Get(), &targetDesc, targets[i].GetAddressOf());
-        if (FAILED(result)) return result;
-    }
-    D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc{};
-    viewDesc.Format = desc.Format;
-    viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
-    viewDesc.Texture2DArray.MipLevels = 1;
-    viewDesc.Texture2DArray.ArraySize = kCascadeCount;
-    result = device->CreateShaderResourceView(texture.Get(), &viewDesc, view.GetAddressOf());
-    if (FAILED(result)) return result;
-
-    desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-    desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
-    result = device->CreateTexture2D(&desc, nullptr, depthTexture.GetAddressOf());
-    if (FAILED(result)) return result;
-
-    result = device->CreateDepthStencilView(depthTexture.Get(), nullptr, depth.GetAddressOf());
-    if (FAILED(result)) return result;
-
-    m_Texture = std::move(texture);
-    m_Targets = std::move(targets);
-    m_View = std::move(view);
-    m_Depth = std::move(depth);
-    return S_OK;
-}
-
 HRESULT ShadowMapPass::Initialize(Renderer& renderer)
 {
     Shutdown();
@@ -195,6 +116,32 @@ bool ShadowMapPass::SetSettings(Renderer& renderer, const ShadowSettings& settin
 
     m_Settings = next;
     return true;
+}
+
+ShadowSettings ShadowMapPass::SanitizeSettings(ShadowSettings settings)
+{
+    // 有限でない値は許容範囲の下限に置き換える。
+    if (settings.Quality != ShadowQuality::Performance && settings.Quality != ShadowQuality::Standard &&
+        settings.Quality != ShadowQuality::High)
+    {
+        settings.Quality = ShadowQuality::Performance;
+    }
+    settings.DepthBias = ClampFinite(settings.DepthBias, 0.0f, 0.01f);
+    settings.Strength = ClampFinite(settings.Strength, 0.0f, 1.0f);
+    settings.NormalOffsetScale = ClampFinite(settings.NormalOffsetScale, 0.0f, 10.0f);
+    settings.ForcedShadowNdotLThreshold = ClampFinite(settings.ForcedShadowNdotLThreshold, -1.0f, 1.0f);
+    settings.PcfRadius = std::clamp(settings.PcfRadius, 0, 3);
+    settings.MaxDistance = ClampFinite(settings.MaxDistance, 1.0f, 500.0f);
+    settings.FirstSplitFraction = ClampFinite(settings.FirstSplitFraction, 0.001f, 0.998f);
+    settings.SecondSplitFraction = ClampFinite(settings.SecondSplitFraction, settings.FirstSplitFraction + 0.001f, 0.999f);
+    settings.CascadeBlendFraction = ClampFinite(settings.CascadeBlendFraction, 0.0f, 0.5f);
+    settings.CasterMargin = ClampFinite(settings.CasterMargin, 1.0f, 200.0f);
+    return settings;
+}
+
+unsigned int ShadowMapPass::GetResolution() const
+{
+    return Resolution(GetEffectiveSettings().Quality);
 }
 
 void ShadowMapPass::Render(
@@ -284,6 +231,36 @@ void ShadowMapPass::BindForLighting(Renderer& renderer) const
     context->PSSetSamplers(ShaderSlots::kShadowSampler, 1, &sampler);
 }
 
+ShadowSettings ShadowMapPass::GetEffectiveSettings() const
+{
+    ShadowSettings settings = m_Settings;
+    if (m_PlayerQuality != kPlayerQualityAuthored)
+    {
+        settings.IsEnabled = m_PlayerQuality != kPlayerQualityOff;
+        settings.Quality = ResolveQuality(m_Settings, m_PlayerQuality);
+    }
+    return settings;
+}
+
+int ShadowMapPass::ToPlayerQuality(const ShadowSettings& settings)
+{
+    if (settings.IsEnabled)
+    {
+        return static_cast<int>(settings.Quality) + 1;
+    }
+    return kPlayerQualityOff;
+}
+
+bool ShadowMapPass::SetPlayerQuality(Renderer& renderer, int quality)
+{
+    if (quality < kPlayerQualityAuthored || quality > static_cast<int>(ShadowQuality::High) + 1) return false;
+
+    if (!EnsureResolution(renderer, ResolveQuality(m_Settings, quality))) return false;
+
+    m_PlayerQuality = quality;
+    return true;
+}
+
 void ShadowMapPass::Shutdown()
 {
     m_PlayerQuality = kPlayerQualityAuthored;
@@ -300,6 +277,59 @@ void ShadowMapPass::Shutdown()
     m_DepthShader.Reset();
     m_ShadowBuffer.Reset();
     m_NormalBiasBuffer.Reset();
+}
+
+HRESULT ShadowMapPass::CreateMaps(ID3D11Device* device, unsigned int resolution)
+{
+    if (!device) return E_UNEXPECTED;
+
+    // 全資源の作成が成功してから交換し、品質変更の失敗で以前の影を失わない。
+    ComPtr<ID3D11Texture2D> texture, depthTexture;
+    ComPtr<ID3D11ShaderResourceView> view;
+    ComPtr<ID3D11DepthStencilView> depth;
+    std::array<ComPtr<ID3D11RenderTargetView>, kCascadeCount> targets;
+    D3D11_TEXTURE2D_DESC desc{};
+    desc.Width = desc.Height = resolution;
+    desc.MipLevels = 1;
+    desc.ArraySize = kCascadeCount;
+    desc.Format = DXGI_FORMAT_R32_FLOAT;
+    desc.SampleDesc.Count = 1;
+    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    HRESULT result = device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf());
+    if (FAILED(result)) return result;
+
+    for (unsigned int i = 0; i < kCascadeCount; ++i)
+    {
+        D3D11_RENDER_TARGET_VIEW_DESC targetDesc{};
+        targetDesc.Format = desc.Format;
+        targetDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2DARRAY;
+        targetDesc.Texture2DArray.FirstArraySlice = i;
+        targetDesc.Texture2DArray.ArraySize = 1;
+        result = device->CreateRenderTargetView(texture.Get(), &targetDesc, targets[i].GetAddressOf());
+        if (FAILED(result)) return result;
+    }
+    D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc{};
+    viewDesc.Format = desc.Format;
+    viewDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2DARRAY;
+    viewDesc.Texture2DArray.MipLevels = 1;
+    viewDesc.Texture2DArray.ArraySize = kCascadeCount;
+    result = device->CreateShaderResourceView(texture.Get(), &viewDesc, view.GetAddressOf());
+    if (FAILED(result)) return result;
+
+    desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
+    desc.BindFlags = D3D11_BIND_DEPTH_STENCIL;
+    result = device->CreateTexture2D(&desc, nullptr, depthTexture.GetAddressOf());
+    if (FAILED(result)) return result;
+
+    result = device->CreateDepthStencilView(depthTexture.Get(), nullptr, depth.GetAddressOf());
+    if (FAILED(result)) return result;
+
+    m_Texture = std::move(texture);
+    m_Targets = std::move(targets);
+    m_View = std::move(view);
+    m_Depth = std::move(depth);
+    return S_OK;
 }
 
 ShadowMapPass::CascadeData ShadowMapPass::BuildCascades(const Camera& camera, const Vector3& lightDirection, float aspectRatio) const
@@ -375,27 +405,6 @@ ShadowMapPass::CascadeData ShadowMapPass::BuildCascades(const Camera& camera, co
     return cascades;
 }
 
-
-ShadowSettings ShadowMapPass::GetEffectiveSettings() const
-{
-    ShadowSettings settings = m_Settings;
-    if (m_PlayerQuality != kPlayerQualityAuthored)
-    {
-        settings.IsEnabled = m_PlayerQuality != kPlayerQualityOff;
-        settings.Quality = ResolveQuality(m_Settings, m_PlayerQuality);
-    }
-    return settings;
-}
-
-int ShadowMapPass::ToPlayerQuality(const ShadowSettings& settings)
-{
-    if (settings.IsEnabled)
-    {
-        return static_cast<int>(settings.Quality) + 1;
-    }
-    return kPlayerQualityOff;
-}
-
 ShadowQuality ShadowMapPass::ResolveQuality(const ShadowSettings& authored, int playerQuality)
 {
     if (playerQuality > kPlayerQualityOff)
@@ -413,15 +422,5 @@ bool ShadowMapPass::EnsureResolution(Renderer& renderer, ShadowQuality quality)
     if (FAILED(CreateMaps(renderer.GetDevice(), Resolution(quality)))) return false;
 
     m_IsReady = false;
-    return true;
-}
-
-bool ShadowMapPass::SetPlayerQuality(Renderer& renderer, int quality)
-{
-    if (quality < kPlayerQualityAuthored || quality > static_cast<int>(ShadowQuality::High) + 1) return false;
-
-    if (!EnsureResolution(renderer, ResolveQuality(m_Settings, quality))) return false;
-
-    m_PlayerQuality = quality;
     return true;
 }

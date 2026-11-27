@@ -15,5 +15,6 @@ struct AttackSettings
     float KnockbackSeconds = 0.0f;
     float ShakeDistance = 0.0f;    // Light のモデルだけの揺れ幅。
     float ShakeSeconds = 0.0f;
+    float HitStopSeconds = 0.0f;   // 命中時の時間停止。0 なら強度ごとの共通値（hit_stop.json）。
     bool IsValid() const;
 };

@@ -100,3 +100,21 @@ float LucianActionController::GetAttackDistanceAt(float clipRatio, const LucianA
         1.0f);
     return phase.ForwardDistance * moveRatio;
 }
+
+// 衝刺攻撃の、指定した再生位置までの前進距離。揮刀の素材全体（0.4 秒ほど）で m_DashAttackDistance 進む。
+// 通常 A の前進窓（0.1～0.3、0.1 秒ほど）では距離 3～5 を全速で一気に走ってしまうため、窓は使わない。
+// 速さは三次エルミート曲線：開始は回避の速さ（攻撃方向の成分、符号付き）、終わりは 0。
+// 前方回避は回避の速さのまま踏み込んで減速する。後方回避は開始の速さが負（後ろへ動いている）なので、
+// 少し後ろへ流れて止まり、踏み直して前へ加速し、また止まる（いきなり全速で前へ飛ばない）。
+// 距離 = D × (h10(u)·a + h01(u))、u は 0～1、a = 開始の速さ × 素材秒 ÷ D（±3 に収め、行き過ぎて戻らない）。
+float LucianActionController::GetDashAttackDistanceAt(float clipRatio, const LucianActionPhaseSettings& phase) const
+{
+    const float swingSeconds = m_Character.m_AnimationController.GetFullClipSeconds(phase.Animation);
+    if (swingSeconds <= 0.0f) return m_DashAttackDistance;
+
+    const float u = std::clamp(clipRatio, 0.0f, 1.0f);
+    const float a = std::clamp(m_DashAttackStartSpeed * swingSeconds / m_DashAttackDistance, -3.0f, 3.0f);
+    const float h10 = u * u * u - 2.0f * u * u + u;
+    const float h01 = -2.0f * u * u * u + 3.0f * u * u;
+    return m_DashAttackDistance * (h10 * a + h01);
+}

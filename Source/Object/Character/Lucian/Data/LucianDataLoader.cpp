@@ -287,10 +287,14 @@ namespace
         {
             const Json& entry = levels[i];
             const std::string entryContext = levelsContext + "[" + std::to_string(i) + "]";
-            JsonData::CheckKeys(entry, {"minSeconds", "attack"}, true, entryContext);
+            JsonData::CheckKeys(entry, {"minSeconds", "attack", "rushSpeed", "rushMaxDistance", "rushStopDistance", "rushEffect"}, false, entryContext);
             LucianChargeLevelSettings level;
             level.Attack = actionSettings.Attack;
             JsonData::Read(entry, "minSeconds", level.MinSeconds, entryContext);
+            JsonData::ReadNonNegative(entry, "rushSpeed", level.RushSpeed, entryContext);
+            JsonData::ReadNonNegative(entry, "rushMaxDistance", level.RushMaxDistance, entryContext);
+            JsonData::ReadNonNegative(entry, "rushStopDistance", level.RushStopDistance, entryContext);
+            JsonData::Read(entry, "rushEffect", level.RushEffect, entryContext);
             const float previousMinSeconds = (actionSettings.ChargeLevels.empty()) ? 0.0f : actionSettings.ChargeLevels.back().MinSeconds;
             if (!(level.MinSeconds > previousMinSeconds))
             {
@@ -310,7 +314,7 @@ namespace
     {
         JsonData::CheckKeys(object, {"attackHitboxRadius", "attack", "startSpeed", "maxSpeed",
             "acceleration", "deceleration", "turnDegreesPerSecond", "minimumTurnSpeedScale",
-            "accelerationSeconds", "decelerationSeconds", "plantSeconds", "minDurationSeconds", "cooldownSeconds",
+            "accelerationSeconds", "decelerationSeconds", "plantSeconds", "minDurationSeconds", "dashAttackDistance", "cooldownSeconds",
             "timeoutSeconds", "directionMemorySeconds", "rootMotionDelaySeconds",
             "directionDot", "turnSeconds",
             "jumpVelocity", "jumpGraceSeconds", "hopDecay", "events", "transitions", "chargeLevels"}, isAllRequired, context);
@@ -329,6 +333,7 @@ namespace
         JsonData::Read(object, "decelerationSeconds", actionSettings.DecelerationSeconds, context);
         JsonData::ReadNonNegative(object, "plantSeconds", actionSettings.PlantSeconds, context);
         JsonData::ReadNonNegative(object, "minDurationSeconds", actionSettings.MinDurationSeconds, context);
+        JsonData::ReadNonNegative(object, "dashAttackDistance", actionSettings.DashAttackDistance, context);
         JsonData::ReadNonNegative(object, "cooldownSeconds", actionSettings.CooldownSeconds, context);
         JsonData::Read(object, "timeoutSeconds", actionSettings.TimeoutSeconds, context);
         JsonData::Read(object, "directionMemorySeconds", actionSettings.DirectionMemorySeconds, context);
@@ -1214,6 +1219,7 @@ namespace
         result["decelerationSeconds"] = JsonData::Number(value.DecelerationSeconds);
         result["plantSeconds"] = JsonData::Number(value.PlantSeconds);
         result["minDurationSeconds"] = JsonData::Number(value.MinDurationSeconds);
+        result["dashAttackDistance"] = JsonData::Number(value.DashAttackDistance);
         result["cooldownSeconds"] = JsonData::Number(value.CooldownSeconds);
         result["timeoutSeconds"] = JsonData::Number(value.TimeoutSeconds);
         result["directionMemorySeconds"] = JsonData::Number(value.DirectionMemorySeconds);
@@ -1257,7 +1263,9 @@ namespace
         result["chargeLevels"] = OrderedJson::array();
         for (const LucianChargeLevelSettings& level : value.ChargeLevels)
         {
-            result["chargeLevels"].push_back({{"minSeconds", JsonData::Number(level.MinSeconds)}, {"attack", WriteAttack(level.Attack)}});
+            result["chargeLevels"].push_back({{"minSeconds", JsonData::Number(level.MinSeconds)}, {"attack", WriteAttack(level.Attack)},
+                {"rushSpeed", JsonData::Number(level.RushSpeed)}, {"rushMaxDistance", JsonData::Number(level.RushMaxDistance)},
+                {"rushStopDistance", JsonData::Number(level.RushStopDistance)}, {"rushEffect", level.RushEffect}});
         }
         result["phases"] = OrderedJson::array();
         for (const LucianActionPhaseSettings& phase : value.Phases)
@@ -1553,6 +1561,25 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
                     error = context + "a looping effect uses repeat once.";
                     return false;
                 }
+            }
+        }
+        // 詰め寄りの間だけ出し続けるため、循環するエフェクトに限る。
+        for (std::size_t index = 0; index < actionSettings.ChargeLevels.size(); ++index)
+        {
+            const std::string& rushEffect = actionSettings.ChargeLevels[index].RushEffect;
+            if (rushEffect.empty()) continue;
+
+            const std::string context = std::string(name) + ".chargeLevels[" + std::to_string(index) + "].rushEffect: ";
+            ParticleEffectData effect;
+            if (!ParticleEffectPresets::Load(rushEffect, effect, error))
+            {
+                error = context + error;
+                return false;
+            }
+            if (!effect.IsLooping)
+            {
+                error = context + "must be a looping effect (loop: true).";
+                return false;
             }
         }
     }

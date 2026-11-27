@@ -8,7 +8,6 @@
     "player": {
         "radius": 0.12,
         "strength": 1.0,
-        "stepSpacing": 0.7,
         "walkSpeed": 2.0,
         "walkLead": 0.45,
         "slideSpeed": 10.5,

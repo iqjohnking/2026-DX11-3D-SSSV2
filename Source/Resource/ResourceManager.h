@@ -70,13 +70,14 @@ private:
         std::string Error;
         Microsoft::WRL::ComPtr<ID3D11CommandList> Uploads;
     };
-    std::future<PreloadResult> m_Preload;
-    std::shared_ptr<std::atomic_bool> m_PreloadCancelled;
-    std::recursive_mutex m_CacheMutex;
     std::shared_ptr<const Texture> LoadModelTexture(
         const TextureSource& source,
         const std::string& modelPath,
         std::string& error);
+
+    std::future<PreloadResult> m_Preload;
+    std::shared_ptr<std::atomic_bool> m_PreloadCancelled;
+    std::recursive_mutex m_CacheMutex;
 
     std::unordered_map<std::string, std::shared_ptr<const Texture>> m_Textures;
     std::unordered_map<std::string, std::shared_ptr<const Shader>> m_Shaders;

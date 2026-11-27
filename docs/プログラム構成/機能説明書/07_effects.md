@@ -53,13 +53,11 @@
 - **限制**：分身劍沒有碰撞體，傷害來自 1.10 的範圍事件。
 - **實作**：[LucianSwordSlashes.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordSlashes.cpp)
 
-## 7.6 目前使用中的特效與玩家死亡演出
+## 7.6 目前使用中的特效
 
 已接上遊戲的特效：近戰敵人的電弧、蓄力與放電；重攻擊蓄力火焰；敵彈命中；機器人爆炸；玩家死亡光圈。
 
-玩家死亡時關閉輸入與所有判定，播放死亡動畫，身體緩緩上升、定時發出光圈，最後淡出，結束後交給關卡流程進入 Game Over。
-
-- **使用技巧**：特效由動作事件（`Effect:名稱`）或程式在特定時點觸發；死亡淡出走 Alpha Dither（見 6.3）。
+- **使用技巧**：特效由動作事件（`Effect:名稱`）或程式在特定時點觸發。玩家死亡演出見 1.9。
 - **設定**：`lucian.json` 的 `death`、`actions.Dead`；`particles.json` 的 LucianDeath、RobotExplosion、RobotElectricArc 等。
 - **實作**：[LucianAction_Dead.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Dead.cpp)、[EnemyRobotMelee.cpp](../../../Source/Object/Character/EnemyRobot/EnemyRobotMelee.cpp)、[BulletManager.cpp](../../../Source/Object/Projectile/BulletManager.cpp)
 

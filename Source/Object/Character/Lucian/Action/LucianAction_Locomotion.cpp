@@ -257,6 +257,10 @@ void LucianActionController::ApplyMovement(
     {
         velocity = UpdateSpinAttackRotationAndVelocity();
     }
+    else if (IsHeavyRushing())
+    {
+        velocity = UpdateHeavyRushVelocity(deltaTime);
+    }
     else if (IsInAttackPhase())
     {
         velocity = UpdateAttackTurnAndVelocity(attackMoveSpeed, deltaTime);

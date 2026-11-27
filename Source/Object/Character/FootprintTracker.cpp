@@ -18,6 +18,8 @@ namespace
 
 void FootprintTracker::Update(const ObjectManager& objects, FootprintMap& map)
 {
+    if (!m_Settings.IsEnabled) return;
+
     std::unordered_map<std::uint64_t, State> nextStates;
     for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
     {
@@ -77,6 +79,13 @@ void FootprintTracker::Update(const ObjectManager& objects, FootprintMap& map)
             continue;
         }
         const float spacing = isSliding ? step.SlideSpacing : step.StepSpacing;
+        // 間隔 0（足音で押す種類が足音を持たない時など）は距離では押さない。
+        if (spacing <= 0.0f)
+        {
+            state.LastStamp = position;
+            nextStates.emplace(character->GetId(), state);
+            continue;
+        }
         const float radius = isSliding ? step.SlideRadius : step.Radius;
         const Vector3 direction = (distance > 1.0e-4f) ? delta / distance : Vector3::Zero;
         for (int count = 0; distance >= spacing && count < kMaxStampsPerFrame; ++count)

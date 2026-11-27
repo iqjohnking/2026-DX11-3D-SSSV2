@@ -65,7 +65,7 @@ namespace
     {
         character.SetHitListener([](const CharacterBase& victim, const HitInfo& hit)
         {
-            HitStop::Request(victim.GetFaction(), hit.Attack.Strength);
+            HitStop::Request(victim.GetFaction(), hit.Attack);
             if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
             {
                 cameras->RequestShake(hit.Attack.Strength);

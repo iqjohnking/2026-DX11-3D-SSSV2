@@ -148,35 +148,10 @@ void SoundManager::Update()
     std::erase_if(m_OneShots, [](const std::unique_ptr<AudioSource>& source) { return source->IsFinished(); });
 }
 
-bool SoundManager::StartPlayback(SourceSlot& source, const SoundEntry& entry, const std::string& name)
+bool SoundManager::IsLooping(const std::string& name) const
 {
-    static std::mt19937 random(std::random_device{}());
-    std::uniform_int_distribution<std::size_t> variant(0, entry.Variants.size() - 1);
-    const std::shared_ptr<const SoundData> previousData = source.Data;
-    source.Data = entry.Variants[variant(random)];
-    if (!RecreateVoice(source, entry.Settings))
-    {
-        source.Data = previousData;
-        OutputDebugStringA(("Sound playback failed (voice): " + name + "\n").c_str());
-        return false;
-    }
-    std::uniform_real_distribution<float> speed(entry.Settings.MinSpeed, entry.Settings.MaxSpeed);
-    if (FAILED(source.Voice->SetFrequencyRatio(speed(random))))
-    {
-        OutputDebugStringA(("Sound playback failed (speed): " + name + "\n").c_str());
-        return false;
-    }
-    XAUDIO2_BUFFER buffer{};
-    buffer.AudioBytes = source.Data->GetDataSize();
-    buffer.pAudioData = source.Data->GetData();
-    buffer.Flags = XAUDIO2_END_OF_STREAM;
-    buffer.LoopCount = entry.Settings.IsLooping ? XAUDIO2_LOOP_INFINITE : 0;
-    if (FAILED(source.Voice->SubmitSourceBuffer(&buffer)) || FAILED(source.Voice->Start()))
-    {
-        OutputDebugStringA(("Sound playback failed (start): " + name + "\n").c_str());
-        return false;
-    }
-    return true;
+    const SoundEntry* entry = FindSound(name);
+    return entry && entry->Settings.IsLooping;
 }
 
 std::uint64_t SoundManager::CreateSource()
@@ -331,6 +306,37 @@ void SoundManager::SetBgmDucking(float multiplier)
     ApplyAllVolumes();
 }
 
+bool SoundManager::StartPlayback(SourceSlot& source, const SoundEntry& entry, const std::string& name)
+{
+    static std::mt19937 random(std::random_device{}());
+    std::uniform_int_distribution<std::size_t> variant(0, entry.Variants.size() - 1);
+    const std::shared_ptr<const SoundData> previousData = source.Data;
+    source.Data = entry.Variants[variant(random)];
+    if (!RecreateVoice(source, entry.Settings))
+    {
+        source.Data = previousData;
+        OutputDebugStringA(("Sound playback failed (voice): " + name + "\n").c_str());
+        return false;
+    }
+    std::uniform_real_distribution<float> speed(entry.Settings.MinSpeed, entry.Settings.MaxSpeed);
+    if (FAILED(source.Voice->SetFrequencyRatio(speed(random))))
+    {
+        OutputDebugStringA(("Sound playback failed (speed): " + name + "\n").c_str());
+        return false;
+    }
+    XAUDIO2_BUFFER buffer{};
+    buffer.AudioBytes = source.Data->GetDataSize();
+    buffer.pAudioData = source.Data->GetData();
+    buffer.Flags = XAUDIO2_END_OF_STREAM;
+    buffer.LoopCount = entry.Settings.IsLooping ? XAUDIO2_LOOP_INFINITE : 0;
+    if (FAILED(source.Voice->SubmitSourceBuffer(&buffer)) || FAILED(source.Voice->Start()))
+    {
+        OutputDebugStringA(("Sound playback failed (start): " + name + "\n").c_str());
+        return false;
+    }
+    return true;
+}
+
 bool SoundManager::RecreateVoice(SourceSlot& source, const SoundSettings& settings)
 {
     IXAudio2SourceVoice* voice = nullptr;
@@ -366,10 +372,4 @@ void SoundManager::ApplyAllVolumes()
             ApplyVolume(*source, entry->Settings);
         }
     }
-}
-
-bool SoundManager::IsLooping(const std::string& name) const
-{
-    const SoundEntry* entry = FindSound(name);
-    return entry && entry->Settings.IsLooping;
 }

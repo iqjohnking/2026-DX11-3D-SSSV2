@@ -56,6 +56,9 @@ public:
         LucianEffectAttach Attach = LucianEffectAttach::Character;
         float LingerSeconds = 0.0f;
     };
+    explicit LucianActionController(LucianCharacter& character) : m_Character(character) {}
+    ~LucianActionController();
+
     // ===== Actionの流れと外部への通知 =====
     void BeginFrame() { m_TriggeredEvents.clear(); m_StartedEffects.clear(); }
     std::span<const Event> GetTriggeredEvents() const { return m_TriggeredEvents; }
@@ -74,11 +77,11 @@ public:
     // Phaseが始まる・終わるたびに変わる番号。Phaseに属する循環エフェクトは、この番号が変わったら止める。
     std::uint64_t GetPhaseSerial() const { return m_PhaseSerial; }
 
-    ~LucianActionController();
-    explicit LucianActionController(LucianCharacter& character) : m_Character(character) {}
     ActionState GetActionState() const { return m_ActionState; }
     // 回避（地上・空中の前後）の最短の長さの間か。この間だけ受撃判定を閉じ、精密回避を判定する。
     bool IsDashInvincible() const;
+    // 溜めきった重攻撃を放した後、構えのまま敵へ詰め寄っている間か。この間も無敵。
+    bool IsHeavyRushing() const { return m_IsHeavyRushing && m_ActionState == ActionState::HeavyAttack && m_ActionPhase == ActionPhase::Charge; }
     bool HasRunIntent() const { return m_HasRunIntent; }
     // 現在のActionが与える攻撃。溜めたActionは、放した時点の溜め段階の攻撃を返す。設定がなければ nullptr。
     const AttackSettings* GetActiveAttack() const;
@@ -162,6 +165,7 @@ private:
     void ResetForActionStart();
     AnimationTransitionSettings MakeAnimationTransition(LucianAnimationState targetAnimation, const LucianActionPhaseSettings* phase) const;
     bool EnterPhase(std::size_t phaseIndex);
+    std::optional<std::size_t> FindReleasedChargeLevel(const LucianActionSettings& settings) const;
     void UpdateHoldRelease(const Input& input);
     const LucianActionSettings* GetCurrentActionSettings() const;
     const LucianActionPhaseSettings* GetCurrentPhaseSettings() const;
@@ -256,6 +260,11 @@ private:
 
     bool BeginHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateHeavyAttack();
+    // 溜めきった重攻撃の詰め寄り（LucianAction_HeavyAttack.cpp）。
+    bool BeginHeavyRush();
+    bool IsHeavyRushArrived() const;
+    DirectX::SimpleMath::Vector3 UpdateHeavyRushVelocity(float deltaTime);
+    std::optional<DirectX::SimpleMath::Vector3> FindHeavyRushTarget() const;
 
     bool BeginAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAirHeavyAttack();
@@ -283,6 +292,7 @@ private:
     // 接続時の旋回を進め、前進の水平速度を返す。
     DirectX::SimpleMath::Vector3 UpdateAttackTurnAndVelocity(float speed, float deltaTime);
     static float GetAttackDistanceAt(float clipRatio, const LucianActionPhaseSettings& phase);
+    float GetDashAttackDistanceAt(float clipRatio, const LucianActionPhaseSettings& phase) const;
     void ApplySpinRotation();
     void FaceSpinExit(const DirectX::SimpleMath::Vector3& moveDirection);
 
@@ -363,6 +373,19 @@ private:
     float m_DashPlantSeconds = 0.0f;
     // 回避の実際の終了秒数。ボタンを放すと Phase の長さより短くなる。
     float m_DashEndSeconds = 0.0f;
+    // 衝刺攻撃（地上の回避中に出した AttackA）。距離 0 は通常の A。開始時の水平の速さから踏み込みを始める。
+    float m_DashAttackDistance = 0.0f;
+    float m_DashAttackStartSpeed = 0.0f;
+    // 溜めきった重攻撃の詰め寄り。段階は放した時点で決まる（m_HoldReleaseSeconds）。
+    bool m_IsHeavyRushing = false;
+    float m_HeavyRushSeconds = 0.0f;
+    // 放した段階の詰め寄りの値。設定の適用で ChargeLevels が置き換わっても残るよう、値で写しておく。速さ 0 は詰めていない。
+    float m_HeavyRushSpeed = 0.0f;
+    float m_HeavyRushMaxDistance = 0.0f;
+    float m_HeavyRushStopDistance = 0.0f;
+    DirectX::SimpleMath::Vector3 m_HeavyRushDirection = DirectX::SimpleMath::Vector3::Zero;
+    // ロックしていない時に狙った位置（開始時に一度だけ決める）。
+    std::optional<DirectX::SimpleMath::Vector3> m_HeavyRushFixedTarget;
     // 走り続ける意図（入力が Run でなくても走る）。Actionとは独立し、停止・Walk・攻撃開始で解除する。
     bool m_HasRunIntent = false;
     bool m_CanContinueDashAsRun = false;

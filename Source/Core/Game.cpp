@@ -22,6 +22,7 @@
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Particles/ParticleManager.h"
+#include "Graphics/Passes/FootprintSettingsLoader.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
 #include "Input/InputActions.h"
@@ -99,12 +100,12 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
         OutputDebugStringA((renderingMessage + "\n").c_str());
     }
 
-    // 読めない場合は既定値で続ける。
+    // 読めない場合は鍵名を含む誤りを出し、足跡を使わずに続ける（設定は無効のまま）。
     FootprintSettings footprintSettings;
     std::string footprintMessage;
     if (!FootprintSettingsLoader::Load(footprintSettings, footprintMessage))
     {
-        OutputDebugStringA((footprintMessage + "\n").c_str());
+        OutputDebugStringA(("Footprints are disabled: " + footprintMessage + "\n").c_str());
     }
     m_FootprintMap.SetSettings(footprintSettings);
     m_FootprintTracker.SetSettings(footprintSettings);
@@ -455,8 +456,11 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
                 m_ObjectManager->EndFrame();
                 m_BulletManager->EndFrame();
                 m_ParticleManager->Update(gameDeltaTime);
-                m_FootprintTracker.Update(*m_ObjectManager, m_FootprintMap);
-                m_FootprintMap.AddElapsed(gameDeltaTime);
+                if (HasFootprintTerrain())
+                {
+                    m_FootprintTracker.Update(*m_ObjectManager, m_FootprintMap);
+                    m_FootprintMap.AddElapsed(gameDeltaTime);
+                }
             }
             else
             {
@@ -526,11 +530,14 @@ HRESULT Game::Draw()
         ObjectManager& objects = *m_ObjectManager;
 
         // 足跡の画像を玩家の足元へ合わせて更新し、地形の shader へ渡す。描画先は呼ぶ前の状態へ戻る。
-        const std::shared_ptr<PlayableCharacterBase> footprintCenter = m_SceneDefinitionApplier.GetPlayer();
-        const HRESULT footprintResult = m_FootprintMap.Update(*m_Renderer,
-            footprintCenter ? footprintCenter->GetTransform().GetPosition() : camera.GetPosition());
-        if (FAILED(footprintResult)) return footprintResult;
-        m_FootprintMap.Bind(*m_Renderer);
+        if (HasFootprintTerrain())
+        {
+            const std::shared_ptr<PlayableCharacterBase> footprintCenter = m_SceneDefinitionApplier.GetPlayer();
+            const HRESULT footprintResult = m_FootprintMap.Update(*m_Renderer,
+                footprintCenter ? footprintCenter->GetTransform().GetPosition() : camera.GetPosition());
+            if (FAILED(footprintResult)) return footprintResult;
+            m_FootprintMap.Bind(*m_Renderer);
+        }
 
         // 3D 世界と半透明エフェクトを HDR へ描き、まとめて後処理する。
         const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer, scene->GetBackgroundColor(),
@@ -711,6 +718,13 @@ void Game::Shutdown()
     m_PostProcess.Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
+}
+
+bool Game::HasFootprintTerrain() const
+{
+    const std::vector<SceneObjectDefinition>& objects = m_SceneDefinitionApplier.GetAppliedDefinition().Objects;
+    return std::any_of(objects.begin(), objects.end(),
+        [](const SceneObjectDefinition& object) { return object.IsActive && object.TerrainBlend.has_value(); });
 }
 
 void Game::ClearWorld()

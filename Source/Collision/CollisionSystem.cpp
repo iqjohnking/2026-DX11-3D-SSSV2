@@ -303,65 +303,6 @@ void CollisionSystem::BeginFrame()
     }
 }
 
-std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
-{
-    std::vector<Entry> entries;
-    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
-    {
-        if (!object->IsActive())
-        {
-            continue;
-        }
-        for (const Collider& collider : object->GetColliders())
-        {
-            if (collider.IsEnabled && collider.type != ColliderType::None)
-            {
-                entries.push_back({object->GetId(), collider.GetId(), collider, object.get()});
-            }
-        }
-    }
-    return entries;
-}
-
-void CollisionSystem::Notify(CollisionPair& pair, CollisionEventType type, ObjectBase& receiver, ObjectBase* other, bool isFirst)
-{
-    bool& isNotified = isFirst ? pair.IsANotified : pair.IsBNotified;
-    if (type == CollisionEventType::Exit && !isNotified) return;
-
-    CollisionEventType sideType = CollisionEventType::Enter;
-    if (type == CollisionEventType::Exit)
-    {
-        sideType = CollisionEventType::Exit;
-    }
-    else if (isNotified)
-    {
-        sideType = CollisionEventType::Stay;
-    }
-    isNotified = type != CollisionEventType::Exit;
-    const CollisionEvent data{other, isFirst ? pair.ObjectB : pair.ObjectA,
-        isFirst ? pair.ColliderA : pair.ColliderB, isFirst ? pair.ColliderB : pair.ColliderA,
-        isFirst ? pair.ShapeA : pair.ShapeB, isFirst ? pair.ShapeB : pair.ShapeA, sideType, pair.HitT};
-    // 採用済みの通知は、先の回呼による無効化・削除要求で取り消さない。
-    if (pair.IsTrigger)
-    {
-        switch (sideType)
-        {
-        case CollisionEventType::Enter: receiver.OnTriggerEnter(data); break;
-        case CollisionEventType::Stay: receiver.OnTriggerStay(data); break;
-        case CollisionEventType::Exit: receiver.OnTriggerExit(data); break;
-        }
-    }
-    else
-    {
-        switch (sideType)
-        {
-        case CollisionEventType::Enter: receiver.OnCollisionEnter(data); break;
-        case CollisionEventType::Stay: receiver.OnCollisionStay(data); break;
-        case CollisionEventType::Exit: receiver.OnCollisionExit(data); break;
-        }
-    }
-}
-
 void CollisionSystem::SubmitSweptAttack(SweptAttack attack)
 {
     // Update 中の追加は次のフレームへ回す。射手は Update より前に提出する。
@@ -663,6 +604,65 @@ void CollisionSystem::Update()
     if (bodies.size() > 1)
     {
         ResolveBodyPushes(bodies, CollectStageCollision());
+    }
+}
+
+std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
+{
+    std::vector<Entry> entries;
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+    {
+        if (!object->IsActive())
+        {
+            continue;
+        }
+        for (const Collider& collider : object->GetColliders())
+        {
+            if (collider.IsEnabled && collider.type != ColliderType::None)
+            {
+                entries.push_back({object->GetId(), collider.GetId(), collider, object.get()});
+            }
+        }
+    }
+    return entries;
+}
+
+void CollisionSystem::Notify(CollisionPair& pair, CollisionEventType type, ObjectBase& receiver, ObjectBase* other, bool isFirst)
+{
+    bool& isNotified = isFirst ? pair.IsANotified : pair.IsBNotified;
+    if (type == CollisionEventType::Exit && !isNotified) return;
+
+    CollisionEventType sideType = CollisionEventType::Enter;
+    if (type == CollisionEventType::Exit)
+    {
+        sideType = CollisionEventType::Exit;
+    }
+    else if (isNotified)
+    {
+        sideType = CollisionEventType::Stay;
+    }
+    isNotified = type != CollisionEventType::Exit;
+    const CollisionEvent data{other, isFirst ? pair.ObjectB : pair.ObjectA,
+        isFirst ? pair.ColliderA : pair.ColliderB, isFirst ? pair.ColliderB : pair.ColliderA,
+        isFirst ? pair.ShapeA : pair.ShapeB, isFirst ? pair.ShapeB : pair.ShapeA, sideType, pair.HitT};
+    // 採用済みの通知は、先の回呼による無効化・削除要求で取り消さない。
+    if (pair.IsTrigger)
+    {
+        switch (sideType)
+        {
+        case CollisionEventType::Enter: receiver.OnTriggerEnter(data); break;
+        case CollisionEventType::Stay: receiver.OnTriggerStay(data); break;
+        case CollisionEventType::Exit: receiver.OnTriggerExit(data); break;
+        }
+    }
+    else
+    {
+        switch (sideType)
+        {
+        case CollisionEventType::Enter: receiver.OnCollisionEnter(data); break;
+        case CollisionEventType::Stay: receiver.OnCollisionStay(data); break;
+        case CollisionEventType::Exit: receiver.OnCollisionExit(data); break;
+        }
     }
 }
 

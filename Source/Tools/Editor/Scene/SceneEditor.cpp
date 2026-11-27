@@ -447,6 +447,25 @@ void SceneEditor::SetLucianSettings(const LucianRenderingSettings& settings)
     m_IsLucianModified = m_IsSharedPending = true;
 }
 
+bool SceneEditor::SaveLucianSettings(std::string& message)
+{
+    if (!RenderingSettingsLoader::SaveLucianSettings(m_LucianSettings, message)) return false;
+
+    m_IsLucianModified = false;
+    return true;
+}
+
+bool SceneEditor::ReloadLucianSettings(std::string& error)
+{
+    LucianRenderingSettings settings;
+    if (!RenderingSettingsLoader::LoadLucianSettings(settings, error)) return false;
+
+    m_LucianSettings = settings;
+    m_IsSharedPending = true;
+    m_IsLucianModified = false;
+    return true;
+}
+
 void SceneEditor::SetDroneProjectileCameraSettings(const CameraInteractionSettings& settings)
 {
     m_DroneProjectileCameraSettings = settings;
@@ -501,13 +520,6 @@ bool SceneEditor::ReloadAnimationSettings(std::string& error)
     return true;
 }
 
-bool SceneEditor::SaveLucianSettings(std::string& message)
-{
-    if (!RenderingSettingsLoader::SaveLucianSettings(m_LucianSettings, message)) return false;
-
-    m_IsLucianModified = false;
-    return true;
-}
 
 // 陰影と後処理は各パスが現在値を持つ。rendering.json の該当部分だけを書き換える。
 bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
@@ -550,16 +562,5 @@ bool SceneEditor::ReloadOutlineSettings(std::string& message)
     m_OutlineSettings = settings;
     m_IsOutlineModified = false;
     m_IsSharedPending = true;
-    return true;
-}
-
-bool SceneEditor::ReloadLucianSettings(std::string& error)
-{
-    LucianRenderingSettings settings;
-    if (!RenderingSettingsLoader::LoadLucianSettings(settings, error)) return false;
-
-    m_LucianSettings = settings;
-    m_IsSharedPending = true;
-    m_IsLucianModified = false;
     return true;
 }

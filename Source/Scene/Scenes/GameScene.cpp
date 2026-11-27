@@ -97,7 +97,7 @@ void GameScene::Update(Game& game, float deltaTime)
     // 風下へ流し、雑音の一周期分で巻き戻す。模様は周期ごとに同じなので、巻き戻しても見た目は飛ばない。
     const std::optional<DistanceFogSettings>& fog = GetDefinition().DistanceFog;
     const std::optional<StageWindSettings>& wind = GetDefinition().Wind;
-    if (fog && fog->DustStrength > 0.0f && wind)
+    if (fog && fog->DustStrength > 0.0f && fog->DustScale > 0.0f && wind)
     {
         const float radians = DirectX::XMConvertToRadians(wind->DirectionDegrees);
         m_DustOffset += DirectX::SimpleMath::Vector2(std::cos(radians), std::sin(radians)) * (fog->DustSpeed * deltaTime);

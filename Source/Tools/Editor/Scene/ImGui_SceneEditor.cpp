@@ -1123,7 +1123,11 @@ namespace
         isChanged |= ImGui::SliderFloat("Dust strength", &fog.DustStrength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("霧の濃さを、風下へ流れる雑音で上下させる幅。0 で砂塵なし。霧のかかる所だけに見える。");
         isChanged |= ImGui::DragFloat("Dust scale", &fog.DustScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("砂塵の塊の細かさ。大きいほど塊が小さい（0.03 で約 33 単位の塊）。");
+        ImGui::SetItemTooltip("砂塵の塊の細かさ。大きいほど塊が小さい（0.03 で約 33 単位の塊）。砂塵を使う時は 0 にできない。");
+        if (fog.DustStrength > 0.0f && fog.DustScale <= 0.0f)
+        {
+            ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Set Dust scale to use dust.");
+        }
         isChanged |= ImGui::DragFloat("Dust speed", &fog.DustSpeed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("砂塵が風下へ流れる速さ（ワールド単位/秒）。");
         return isChanged;

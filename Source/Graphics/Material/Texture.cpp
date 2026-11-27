@@ -289,21 +289,6 @@ bool Texture::CreateSolidColor(
     return CreateTextureResource(pixels, 1, 1, samplingMode);
 }
 
-void Texture::SetGpu(UINT slot) const
-{
-    ID3D11DeviceContext* context = nullptr;
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        context = renderer->GetContext();
-    }
-    if (context == nullptr)
-    {
-        return;
-    }
-    // 未読み込みの場合は nullptr を渡し、前のテクスチャのバインドを解除する。
-    ID3D11ShaderResourceView* view = m_ShaderResourceView.Get();
-    context->PSSetShaderResources(slot, 1, &view);
-}
 
 bool Texture::CreateCheckerboard(int textureSize, TextureSamplingMode samplingMode)
 {
@@ -326,4 +311,20 @@ bool Texture::CreateCheckerboard(int textureSize, TextureSamplingMode samplingMo
         }
     }
     return CreateTextureResource(pixels.data(), textureSize, textureSize, samplingMode);
+}
+
+void Texture::SetGpu(UINT slot) const
+{
+    ID3D11DeviceContext* context = nullptr;
+    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+    {
+        context = renderer->GetContext();
+    }
+    if (context == nullptr)
+    {
+        return;
+    }
+    // 未読み込みの場合は nullptr を渡し、前のテクスチャのバインドを解除する。
+    ID3D11ShaderResourceView* view = m_ShaderResourceView.Get();
+    context->PSSetShaderResources(slot, 1, &view);
 }

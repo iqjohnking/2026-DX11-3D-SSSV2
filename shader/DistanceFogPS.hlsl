@@ -51,7 +51,7 @@ float4 main(float4 position : SV_Position) : SV_Target
     float4 world = mul(float4(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f, depth, 1.0f), InverseViewProjection);
     float distanceToCamera = distance(world.xyz / world.w, CameraPosition);
     float fog = smoothstep(FogStart, FogEnd, distanceToCamera) * FogStrength;
-    if (DustStrength > 0.0f)
+    if (DustStrength > 0.0f && DustScale > 0.0f)
     {
         // 地表の位置で雑音を引き、風下へずらして流す。霧のある遠景だけに見える。
         float2 dustPosition = (world.xz / world.w - DustOffset) * DustScale;

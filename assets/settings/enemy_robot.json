@@ -62,7 +62,8 @@
             "launchSpeed": 0.0,
             "knockbackSeconds": 0.22,
             "shakeDistance": 0.0,
-            "shakeSeconds": 0.0
+            "shakeSeconds": 0.0,
+            "hitStopSeconds": 0.0
         }
     }
 }

@@ -306,18 +306,12 @@ bool LucianCharacter::BuildEventEffectEmitters(const LucianActionSettingsSet& ac
     for (const LucianActionSettings& actionSettings : actionSettingsSet.GetAllActionSettings())
     {
         std::map<std::string, std::size_t> countsInAction;
-        for (const LucianActionEventDefinition& event : actionSettings.Events)
+        // 一つのActionの中で同じ名前を使う数だけ発射元を用意する。
+        const auto addEmitter = [&](const std::string& name)
         {
-            if (GetLucianActionEventKind(event.Name) != LucianActionEventKind::Effect)
-            {
-                continue;
-            }
-            const std::string name(GetLucianActionEventResourceName(event.Name));
             std::vector<std::unique_ptr<ParticleEmitter>>& emitters = eventEffectEmitters[name];
-            if (++countsInAction[name] <= emitters.size())
-            {
-                continue;
-            }
+            if (++countsInAction[name] <= emitters.size()) return true;
+
             ParticleEffectData effect;
             std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
             if (!ParticleEffectPresets::Load(name, effect, error) || !emitter->Initialize(effect, error))
@@ -326,6 +320,17 @@ bool LucianCharacter::BuildEventEffectEmitters(const LucianActionSettingsSet& ac
                 return false;
             }
             emitters.push_back(std::move(emitter));
+            return true;
+        };
+        for (const LucianActionEventDefinition& event : actionSettings.Events)
+        {
+            if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
+                !addEmitter(std::string(GetLucianActionEventResourceName(event.Name)))) return false;
+        }
+        // 溜めを放した後の詰め寄りの間に出すエフェクトも、イベントと同じ発射元から出す。
+        for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
+        {
+            if (!level.RushEffect.empty() && !addEmitter(level.RushEffect)) return false;
         }
     }
     outEmitters = std::move(eventEffectEmitters);
@@ -1101,7 +1106,9 @@ void LucianCharacter::UpdateCombatColliders()
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
         hurt->capsule = capsule;
-        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashInvincible && !isJustEvading;
+        // 溜めきった重攻撃の詰め寄りの間も無敵（振りに入ったら戻る）。
+        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashInvincible && !isJustEvading &&
+            !m_ActionController.IsHeavyRushing();
     }
     // 精密回避は地上の回避の無敵の間だけ判定する（空中回避は精密回避を持たない）。
     if (Collider* just = FindCollider(m_JustEvadeColliderId))
@@ -1654,6 +1661,10 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
         {
             if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
                 !ParticleEffectPresets::Preload(std::string(GetLucianActionEventResourceName(event.Name)), cancelled, error)) return false;
+        }
+        for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
+        {
+            if (!level.RushEffect.empty() && !ParticleEffectPresets::Preload(level.RushEffect, cancelled, error)) return false;
         }
     }
     if (!data.Sword.HitEffect.empty() && !ParticleEffectPresets::Preload(data.Sword.HitEffect, cancelled, error)) return false;

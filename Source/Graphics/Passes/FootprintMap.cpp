@@ -88,6 +88,8 @@ HRESULT FootprintMap::EnsureResources(Renderer& renderer)
 
 HRESULT FootprintMap::Update(Renderer& renderer, const Vector3& center)
 {
+    if (!m_Settings.IsEnabled) return S_OK;
+
     ID3D11DeviceContext* context = renderer.GetContext();
     if (!context) return E_UNEXPECTED;
 
@@ -154,7 +156,7 @@ HRESULT FootprintMap::Update(Renderer& renderer, const Vector3& center)
 void FootprintMap::Bind(Renderer& renderer) const
 {
     ID3D11DeviceContext* context = renderer.GetContext();
-    if (!context || !m_IsReady) return;
+    if (!context || !m_IsReady || !m_Settings.IsEnabled) return;
 
     ID3D11ShaderResourceView* view = m_Views[m_Current].Get();
     context->PSSetShaderResources(ShaderSlots::kFootprintMap, 1, &view);

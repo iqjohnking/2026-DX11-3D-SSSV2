@@ -1,14 +1,14 @@
 ﻿#pragma once
 
 #include <atomic>
-
 #include <memory>
 #include <optional>
+#include <string>
+
 #include "Camera/CameraInteractionSettings.h"
 #include "Collision/AttackSettings.h"
-#include <string>
-#include "Object/Character/CharacterFaction.h"
 #include "Graphics/Material/ModelAppearance.h"
+#include "Object/Character/CharacterFaction.h"
 #include "Object/Transform.h"
 
 class ObjectManager;

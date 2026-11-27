@@ -1,9 +1,10 @@
-﻿#include "Graphics/Passes/FootprintSettings.h"
+﻿#include "Graphics/Passes/FootprintSettingsLoader.h"
 
 #include <cmath>
 #include <exception>
 
 #include "File/JsonData.h"
+#include "Graphics/Passes/FootprintSettings.h"
 
 namespace
 {
@@ -19,16 +20,28 @@ namespace
         }
     }
 
-    FootprintStepSettings ReadStep(const Json& document, const char* key)
+    // hasStepSpacing が false の種類（足音で押す主役）は stepSpacing を書かない。
+    FootprintStepSettings ReadStep(const Json& document, const char* key, bool hasStepSpacing)
     {
         const std::string context = std::string(kContext) + "." + key;
         const Json& object = JsonData::Object(document, key, kContext);
-        JsonData::CheckKeys(object, {"radius", "strength", "stepSpacing", "walkSpeed", "walkLead", "slideSpeed", "slideRadius", "slideSpacing", "landingScale"},
-            true, context);
+        if (hasStepSpacing)
+        {
+            JsonData::CheckKeys(object, {"radius", "strength", "stepSpacing", "walkSpeed", "walkLead", "slideSpeed", "slideRadius",
+                "slideSpacing", "landingScale"}, true, context);
+        }
+        else
+        {
+            JsonData::CheckKeys(object, {"radius", "strength", "walkSpeed", "walkLead", "slideSpeed", "slideRadius",
+                "slideSpacing", "landingScale"}, true, context);
+        }
         FootprintStepSettings settings;
         ReadRange(object, "radius", settings.Radius, 0.02f, 2.0f, context);
         ReadRange(object, "strength", settings.Strength, 0.0f, 1.0f, context);
-        ReadRange(object, "stepSpacing", settings.StepSpacing, 0.05f, 5.0f, context);
+        if (hasStepSpacing)
+        {
+            ReadRange(object, "stepSpacing", settings.StepSpacing, 0.05f, 5.0f, context);
+        }
         ReadRange(object, "walkSpeed", settings.WalkSpeed, 0.0f, 100.0f, context);
         ReadRange(object, "walkLead", settings.WalkLead, 0.0f, 2.0f, context);
         ReadRange(object, "slideSpeed", settings.SlideSpeed, 0.0f, 100.0f, context);
@@ -48,14 +61,15 @@ bool FootprintSettingsLoader::Load(FootprintSettings& outSettings, std::string& 
         JsonData::CheckKeys(document, {"formatVersion", "windowSize", "fadeSeconds", "depth", "rimHeight", "darken", "player", "enemy"},
             true, kContext);
         FootprintSettings settings;
+        settings.IsEnabled = true;
         ReadRange(document, "windowSize", settings.WindowSize, 4.0f, 200.0f, kContext);
         // 足跡は長く残さない（30 秒まで）。
         ReadRange(document, "fadeSeconds", settings.FadeSeconds, 0.5f, 30.0f, kContext);
         ReadRange(document, "depth", settings.Depth, 0.0f, 0.5f, kContext);
         ReadRange(document, "rimHeight", settings.RimHeight, 0.0f, 0.5f, kContext);
         ReadRange(document, "darken", settings.Darken, 0.0f, 1.0f, kContext);
-        settings.Player = ReadStep(document, "player");
-        settings.Enemy = ReadStep(document, "enemy");
+        settings.Player = ReadStep(document, "player", false);
+        settings.Enemy = ReadStep(document, "enemy", true);
         outSettings = settings;
         message = std::string("Loaded ") + kContext;
         return true;

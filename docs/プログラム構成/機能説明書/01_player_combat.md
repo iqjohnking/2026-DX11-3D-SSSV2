@@ -24,6 +24,8 @@
 
 有方向時前閃、沒方向時後閃（空中也一樣，AirDashForward／AirDashBackward）。長度：一定先衝完最短長度 `minDurationSeconds`（四種都是 0.45 秒），之後只有「衝刺鍵按著」而且「推著方向」才會延長，最長到 Main 階段長度 0.7 秒；途中放開任一個就減速收尾，再按回去也不會再延長。所以點按衝刺、或長按但不推方向，都只有短衝刺。後閃是不推方向觸發的，衝完最短段前推方向並按著，也能延長。
 
+衝刺攻擊：地面閃避（前後都算）途中按攻擊，直接取消閃避，播 AttackA 的動作但往角色面向衝出 `dashAttackDistance`（前閃 3、後閃 5），在整段揮刀動畫（約 0.43 秒）內走完，速度用三次曲線從「閃避速度在攻擊方向的分量」漸變到 0（`GetDashAttackDistanceAt`）：前閃是順著衝刺的勢頭踏出再減速；後閃因為原本往後移，會先往後滑一點停住、再往前蹬出加速，不會一下子全速往前飛。不使用 AttackA 的前進窗（`moveEndClipRatio` 那段只有約 0.1 秒，3～5 的距離會全速一閃而過）；之後的連段照 AttackA（接 AttackB）。閃避結束後（煞車、跑步中）按攻擊是普通 AttackA。空中閃避途中按攻擊接一般空中攻擊。
+
 無敵只在最短那一段：Hurt 判定關閉、地面閃避的精準迴避判定開啟；延長的部分會正常受傷。Body 判定一直保留，所以仍會被牆擋住。收尾：有方向接跑步（空中接空中移動）；沒方向時前閃接煞車（RunToStop）、後閃接站立、空中直接落下。
 
 - **使用技巧**：速度曲線以 SmoothStep 做「加速 → 等速 → 減速」；每幀取區間中點取樣速度，跨過結束點時按比例縮小，避免最後一幀多走；無敵用「關閉 Hurt Collider」而不是在扣血處加判斷。長度規則四種閃避共用 `UpdateDashLength`，無敵判斷是 `IsDashInvincible`。
@@ -49,7 +51,9 @@
 
 ## 1.6 重攻擊、蓄力與空中重攻擊
 
-地面重攻擊先 Charge 再 Main。按住期間累計蓄力秒數，放開時挑選達標的最高蓄力等級，整組覆寫傷害、擊退與反應強度。空中重攻擊分 Rise、Hover、Fall、Landing 四階段，接地優先於時間。
+地面重攻擊先 Charge 再 Main。按住期間累計蓄力秒數，放開時挑選達標的最高蓄力等級，整組覆寫傷害、擊退與反應強度。
+
+蓄滿（`chargeLevels` 的 1.5 秒）的那一刻播 JustEvade 音效（暫借）與柔光閃光（`HeavyChargeFull`）。蓄滿放開是「居合」：維持蓄力姿勢（動畫停在 20%）以 `rushSpeed`（22）滑向鎖定中的敵人，沒鎖定就滑向畫面上可鎖定的候選；距離剩 `rushStopDistance`（1.8）時轉入揮刀。沒有敵人就往正面滑 `rushMaxDistance`（9）；以時間計，撞牆也不會卡住。滑行中無敵、沿路留下氣流殘影（`rushEffect` = `HeavyRushTrail`，揮刀時停止），放開時敵人已在 1.8 以內就直接揮刀。蓄滿的命中停頓是 0.28 秒（攻擊設定的 `hitStopSeconds`，0 表示沿用 hit_stop.json 的強度共通值）。沒蓄滿放開維持原樣。實作：`LucianAction_HeavyAttack.cpp` 的 `BeginHeavyRush`／`UpdateHeavyRushVelocity`／`IsHeavyRushArrived`。空中重攻擊分 Rise、Hover、Fall、Landing 四階段，接地優先於時間。
 
 - **使用技巧**：動畫停格（holdClipRatio）表現蓄力姿勢；蓄力等級是資料表（minSeconds → 攻擊資料）而不是連續公式；Rise 用 SmoothStep 把指定高度分配成垂直速度。
 - **設定**：`actions.HeavyAttack.chargeLevels`（目前 1.5 秒一級）、`actions.AirHeavyAttack` 的上升高度、時間、下降速度。
@@ -80,6 +84,7 @@
 - **使用技巧**：輕擊晃動只改「繪製用的世界矩陣」（衰減正弦波），不動 Transform 與碰撞體；擊退是交給移動元件的外力，仍走地形解算，所以會被牆擋住。
 - **設定**：玩家 `maxHealth`；攻擊側的 strength、shakeDistance、shakeSeconds、knockbackSpeed、knockbackSeconds、launchSpeed。
 - **限制**：沒有回血、護甲、暴擊。敵我過濾在提交命中的呼叫端做，`TakeHit` 本身不檢查攻擊者。
+- **死亡演出**：玩家死亡時關閉輸入與所有判定，播放死亡動畫，身體緩緩上升、定時發出光圈，最後以 Alpha Dither 淡出，結束後交給關卡流程進入 Game Over。 [LucianAction_Dead.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Dead.cpp)
 - **實作**：[CharacterBase.cpp](../../../Source/Object/Character/CharacterBase.cpp)
 
 ## 1.10 精準迴避、慢動作與反擊

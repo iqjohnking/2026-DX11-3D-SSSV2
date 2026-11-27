@@ -143,6 +143,13 @@ struct LucianChargeLevelSettings
 {
     float MinSeconds = 0.0f;
     AttackSettings Attack;
+    // 放したら溜めの構えのまま、ロック中か画面で狙える敵へ高速で詰めてから振る（居合）。RushSpeed 0 は詰めない。
+    // 詰めている間は無敵。相手との距離が RushStopDistance 以下になるか、RushMaxDistance 分の時間で振りへ移る。
+    float RushSpeed = 0.0f;
+    float RushMaxDistance = 0.0f;
+    float RushStopDistance = 0.0f;
+    // 詰めている間だけ出す循環エフェクト（particles.json の effects）。空なら出さない。
+    std::string RushEffect;
 };
 
 // 一Actionの完全な設定。調整値は assets/settings/lucian.json の actionDefaults と各Actionの差分に置く。
@@ -166,6 +173,8 @@ struct LucianActionSettings
     float PlantSeconds = 0.0f;
     // 回避：最短の長さで、この間だけ無敵。回避ボタンと方向を入れ続けると Phase の長さまで伸びる（伸びた分は無敵ではない）。
     float MinDurationSeconds = 0.0f;
+    // 回避：この回避の途中で攻撃したときの衝刺攻撃（AttackA の動作）の前進距離。0 は使わない。
+    float DashAttackDistance = 0.0f;
     // 地上回避：終わってから次の地上回避を始められるまでの秒数。冷却中の入力は先行入力として残る。
     float CooldownSeconds = 0.0f;
 

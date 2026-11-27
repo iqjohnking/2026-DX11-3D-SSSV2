@@ -352,35 +352,6 @@
             ],
             "velocityDistribution": "Sphere"
         },
-        "ChargeFire": {
-            "textures": [
-                "assets/texture/particle/explosion_sheet.png"
-            ],
-            "burstCount": 1,
-            "atlasColumns": 6,
-            "atlasPaddingPixels": 8,
-            "atlasRows": 5,
-            "endColor": [
-                1.0,
-                0.3,
-                0.05,
-                0.0
-            ],
-            "endScale": 0.9,
-            "frameCount": 30,
-            "lifeTime": 0.6,
-            "maxParticles": 4,
-            "spawnCount": 1,
-            "spawnInterval": 0.6,
-            "startColor": [
-                1.0,
-                0.85,
-                0.6,
-                0.9
-            ],
-            "startScale": 0.6,
-            "textureSequence": true
-        },
         "RobotElectricArc": {
             "facing": "cross",
             "textures": [
@@ -1038,6 +1009,171 @@
             "frameCount": 8,
             "textureSequence": true,
             "randomAtlasRow": true
+        },
+        "DesertSandAir": {
+            "textures": [
+                "assets/texture/particle/sand_drift_atlas.png"
+            ],
+            "atlasColumns": 8,
+            "atlasRows": 4,
+            "frameCount": 8,
+            "textureSequence": true,
+            "randomAtlasRow": true,
+            "facing": "velocity",
+            "velocityStretch": 0.08,
+            "velocityMin": [
+                8.0,
+                0.0,
+                -0.8
+            ],
+            "velocityMax": [
+                13.0,
+                0.0,
+                0.8
+            ],
+            "lifeTime": [
+                0.6,
+                1.1
+            ],
+            "startScale": [
+                0.6,
+                1.0
+            ],
+            "endScale": [
+                0.7,
+                1.2
+            ],
+            "startScaleAxes": [
+                2.2,
+                0.35,
+                1.0
+            ],
+            "endScaleAxes": [
+                2.6,
+                0.45,
+                1.0
+            ],
+            "startColor": [
+                0.88,
+                0.76,
+                0.6,
+                0.22
+            ],
+            "endColor": [
+                0.88,
+                0.76,
+                0.6,
+                0.0
+            ],
+            "fadeInEnd": 0.2,
+            "fadeOutStart": 0.5,
+            "alphaCurve": "smoothStep",
+            "spawnInterval": 0.05,
+            "spawnCount": [
+                1,
+                2
+            ],
+            "maxParticles": 80,
+            "spawnRadius": [
+                2.0,
+                12.0
+            ],
+            "spawnHeight": [
+                0.3,
+                2.8
+            ],
+            "softDistance": 0.3,
+            "followGround": true
+        },
+        "HeavyChargeFullFlash": {
+            "textures": [
+                "assets/texture/particle/soft_glow.png"
+            ],
+            "burstCount": 1,
+            "additive": true,
+            "lifeTime": 0.3,
+            "startScale": 0.5,
+            "endScale": 1.8,
+            "scaleCurve": "easeOut",
+            "startColor": [
+                1.0,
+                0.92,
+                0.75,
+                0.95
+            ],
+            "endColor": [
+                1.0,
+                0.8,
+                0.55,
+                0.0
+            ],
+            "fadeOutStart": 0.2,
+            "alphaCurve": "easeIn",
+            "maxParticles": 4
+        },
+        "HeavyRushTrailWisp": {
+            "textures": [
+                "assets/texture/particle/air_wisp.png"
+            ],
+            "facing": "velocity",
+            "velocityStretch": 0.35,
+            "additive": true,
+            "burstCount": 2,
+            "spawnInterval": 0.016,
+            "spawnCount": [
+                1,
+                2
+            ],
+            "spawnRadius": [
+                0.0,
+                0.35
+            ],
+            "spawnHeight": [
+                -0.7,
+                0.6
+            ],
+            "velocityDistribution": "AxisRange",
+            "velocityMin": [
+                -0.3,
+                -0.1,
+                1.2
+            ],
+            "velocityMax": [
+                0.3,
+                0.2,
+                2.2
+            ],
+            "drag": 5.0,
+            "lifeTime": [
+                0.28,
+                0.4
+            ],
+            "startScale": [
+                0.45,
+                0.65
+            ],
+            "endScale": [
+                0.7,
+                0.95
+            ],
+            "scaleCurve": "easeOut",
+            "startColor": [
+                0.85,
+                0.93,
+                1.0,
+                0.45
+            ],
+            "endColor": [
+                0.75,
+                0.85,
+                1.0,
+                0.0
+            ],
+            "fadeInEnd": 0.05,
+            "fadeOutStart": 0.25,
+            "alphaCurve": "easeIn",
+            "softDistance": 0.2,
+            "maxParticles": 96
         }
     },
     "effects": {
@@ -1083,12 +1219,6 @@
                 "RobotDebris"
             ]
         },
-        "ChargeFire": {
-            "loop": true,
-            "layers": [
-                "ChargeFire"
-            ]
-        },
         "BulletHit": {
             "loop": false,
             "layers": [
@@ -1126,7 +1256,20 @@
         "DesertSandDrift": {
             "loop": true,
             "layers": [
-                "DesertSandDrift"
+                "DesertSandDrift",
+                "DesertSandAir"
+            ]
+        },
+        "HeavyChargeFull": {
+            "loop": false,
+            "layers": [
+                "HeavyChargeFullFlash"
+            ]
+        },
+        "HeavyRushTrail": {
+            "loop": true,
+            "layers": [
+                "HeavyRushTrailWisp"
             ]
         }
     }

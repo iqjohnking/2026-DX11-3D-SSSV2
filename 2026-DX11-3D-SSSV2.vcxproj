@@ -934,6 +934,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Passes\GroundDecalPass.h" />
     <ClInclude Include="Source\Graphics\Passes\FootprintMap.h" />
     <ClInclude Include="Source\Graphics\Passes\FootprintSettings.h" />
+    <ClInclude Include="Source\Graphics\Passes\FootprintSettingsLoader.h" />
     <ClInclude Include="Source\Object\Character\FootprintTracker.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\PostProcessTarget.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\BloomPass.h" />

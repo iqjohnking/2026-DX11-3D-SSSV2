@@ -131,6 +131,8 @@ namespace
         isChanged |= Number("Knockback seconds", attack.KnockbackSeconds);
         isChanged |= Number("Shake distance", attack.ShakeDistance);
         isChanged |= Number("Shake seconds", attack.ShakeSeconds);
+        isChanged |= Number("Hit stop seconds", attack.HitStopSeconds);
+        ImGui::SetItemTooltip("World freeze on hit for this attack. 0 = the shared value for its hit strength (Hit stop page).");
         return isChanged;
     }
 
@@ -884,6 +886,13 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
             ImGui::SetItemTooltip("Shortest dash, and the only invincible part (also the Just Evade window on the ground). "
                 "Holding the dash button and a direction extends the dash up to the phase duration; the extension is not invincible.");
         }
+        isChanged |= NumberIf(usage.IsDashCurveUsed, "Dash Attack Distance", actionSettings.DashAttackDistance);
+        if (usage.IsDashCurveUsed)
+        {
+            ImGui::SetItemTooltip("Ground dash only. Attacking during this dash plays AttackA but lunges this far over the whole swing, "
+                "starting from the dash's speed and easing to a stop (from a backward dash it settles, then pushes forward). "
+                "0 = a normal AttackA. Air dashes use the normal air attack.");
+        }
         isChanged |= NumberIf(usage.IsTimeoutUsed, "Timeout Seconds", actionSettings.TimeoutSeconds);
         isChanged |= NumberIf(usage.IsDirectionMemoryUsed, "Direction Memory Seconds", actionSettings.DirectionMemorySeconds);
         isChanged |= NumberIf(usage.IsRootMotionDelayUsed, "Root Motion Delay Seconds", actionSettings.RootMotionDelaySeconds);
@@ -933,6 +942,16 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
             ImGui::PushID(static_cast<int>(index));
             isChanged |= Number("Minimum held seconds", actionSettings.ChargeLevels[index].MinSeconds);
             isChanged |= DrawAttack(actionSettings.ChargeLevels[index].Attack);
+            LucianChargeLevelSettings& level = actionSettings.ChargeLevels[index];
+            ImGui::TextDisabled("Rush on release (iai): slide in the charge pose to the target, invincible, then swing");
+            isChanged |= Number("Rush speed", level.RushSpeed);
+            ImGui::SetItemTooltip("Units per second while sliding toward the locked-on or aimed enemy. 0 = no rush, swing in place.");
+            isChanged |= Number("Rush max distance", level.RushMaxDistance);
+            ImGui::SetItemTooltip("Furthest the rush goes. With no enemy it slides this far straight ahead.");
+            isChanged |= Number("Rush stop distance", level.RushStopDistance);
+            ImGui::SetItemTooltip("Start the swing once the enemy is this close. Already closer on release = swing right away.");
+            isChanged |= Text("Rush effect", level.RushEffect);
+            ImGui::SetItemTooltip("Looping effect from particles.json shown during the rush (airflow trail). Empty = none.");
             if (ImGui::Button("Remove level"))
             {
                 remove = static_cast<int>(index);

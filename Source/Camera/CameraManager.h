@@ -42,9 +42,6 @@ public:
     bool IsEditorCameraActive() const { return m_SavedEditorCamera.has_value(); }
 #endif
     bool IsGameplayCameraActive() const;
-    bool BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings);
-    bool IsVictoryCameraActive() const;
-    bool IsVictoryFinished() const;
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     // 現在の制御に従ってカメラの視点を更新する。
     void Update(float deltaTime);
@@ -59,6 +56,10 @@ public:
     void UpdatePhotoMode(float deltaTime);
     void EndPhotoMode();
     bool IsPhotoModeActive() const { return m_SavedPhotoCamera.has_value(); }
+
+    bool BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings);
+    bool IsVictoryCameraActive() const;
+    bool IsVictoryFinished() const;
 
 private:
     CameraManager() = default;

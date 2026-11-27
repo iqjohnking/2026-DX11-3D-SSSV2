@@ -221,9 +221,10 @@ void DebugManager::DrawContent(
         }
         ImGui_CameraDebug::Draw(cameras.get(), scene, editor);
         ImGui_LightingDebug::Draw(scene, editor);
-        if (cameras)
+        const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+        if (cameras && renderer)
         {
-            m_DepthView.Draw(*Renderer::GetInstance(), cameras->GetRenderCamera());
+            m_DepthView.Draw(*renderer, cameras->GetRenderCamera());
         }
     }
 }

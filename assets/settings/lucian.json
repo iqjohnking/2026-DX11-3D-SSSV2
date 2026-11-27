@@ -114,7 +114,8 @@
             "launchSpeed": 0.0,
             "knockbackSeconds": 0.3,
             "shakeDistance": 0.035,
-            "shakeSeconds": 0.12
+            "shakeSeconds": 0.12,
+            "hitStopSeconds": 0.0
         }
     },
     "death": {
@@ -275,7 +276,8 @@
                 "launchSpeed": 0.0,
                 "knockbackSeconds": 0.0,
                 "shakeDistance": 0.0,
-                "shakeSeconds": 0.0
+                "shakeSeconds": 0.0,
+                "hitStopSeconds": 0.0
             }
         }
     },
@@ -300,7 +302,8 @@
             "launchSpeed": 0.0,
             "knockbackSeconds": 0.2,
             "shakeDistance": 0.035,
-            "shakeSeconds": 0.12
+            "shakeSeconds": 0.12,
+            "hitStopSeconds": 0.0
         },
         "startSpeed": 0.0,
         "maxSpeed": 0.0,
@@ -312,6 +315,7 @@
         "decelerationSeconds": 0.0,
         "plantSeconds": 0.0,
         "minDurationSeconds": 0.0,
+        "dashAttackDistance": 0.0,
         "cooldownSeconds": 0.0,
         "timeoutSeconds": 0.0,
         "directionMemorySeconds": 0.0,
@@ -480,6 +484,7 @@
             "decelerationSeconds": 0.18,
             "plantSeconds": 0.12,
             "minDurationSeconds": 0.45,
+            "dashAttackDistance": 3.0,
             "cooldownSeconds": 0.075,
             "events": [
                 {
@@ -502,6 +507,11 @@
                 {
                     "input": "justEvadeSucceeded",
                     "target": "JustEvade"
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "AttackA",
+                    "grounded": true
                 },
                 {
                     "input": "dashPressed",
@@ -537,6 +547,7 @@
             "accelerationSeconds": 0.08,
             "decelerationSeconds": 0.18,
             "minDurationSeconds": 0.45,
+            "dashAttackDistance": 5.0,
             "cooldownSeconds": 0.075,
             "events": [
                 {
@@ -549,6 +560,11 @@
                 {
                     "input": "justEvadeSucceeded",
                     "target": "JustEvade"
+                },
+                {
+                    "input": "attackPressed",
+                    "target": "AttackA",
+                    "grounded": true
                 },
                 {
                     "input": "dashPressed",
@@ -727,6 +743,13 @@
                     "end": "Time",
                     "durationSeconds": 0.7
                 }
+            ],
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttack",
+                    "grounded": false
+                }
             ]
         },
         "AirDashBackward": {
@@ -758,6 +781,13 @@
                     "animation": "DashBackward",
                     "end": "Time",
                     "durationSeconds": 0.7
+                }
+            ],
+            "transitions": [
+                {
+                    "input": "attackPressed",
+                    "target": "AirAttack",
+                    "grounded": false
                 }
             ]
         },
@@ -1129,26 +1159,6 @@
                     "atPhaseRatio": 0.6111111
                 },
                 {
-                    "name": "Effect:ChargeFire",
-                    "phase": "Charge",
-                    "atPhaseSeconds": 0.8,
-                    "offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ]
-                },
-                {
-                    "name": "Effect:ChargeFire",
-                    "phase": "Charge",
-                    "atPhaseSeconds": 1.5,
-                    "offset": [
-                        0.0,
-                        2.0,
-                        0.0
-                    ]
-                },
-                {
                     "name": "Effect:SwordLightning",
                     "phase": "Charge",
                     "atPhaseSeconds": 0.3,
@@ -1183,6 +1193,21 @@
                     ],
                     "attach": "Sword",
                     "lingerSeconds": 0.3
+                },
+                {
+                    "name": "Sound:JustEvade",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 1.5
+                },
+                {
+                    "name": "Effect:HeavyChargeFull",
+                    "phase": "Charge",
+                    "atPhaseSeconds": 1.5,
+                    "offset": [
+                        0.0,
+                        1.1,
+                        -0.3
+                    ]
                 }
             ],
             "chargeLevels": [
@@ -1195,9 +1220,14 @@
                         "knockbackSeconds": 0.45,
                         "shakeDistance": 0.035,
                         "shakeSeconds": 0.12,
+                        "hitStopSeconds": 0.28,
                         "type": "Melee",
                         "strength": "Heavy"
-                    }
+                    },
+                    "rushSpeed": 22.0,
+                    "rushMaxDistance": 9.0,
+                    "rushStopDistance": 1.8,
+                    "rushEffect": "HeavyRushTrail"
                 }
             ],
             "phases": [

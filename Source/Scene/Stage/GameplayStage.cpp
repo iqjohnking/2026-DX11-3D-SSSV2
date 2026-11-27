@@ -91,6 +91,80 @@ const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& e
     return &definition.LightingProfiles.at(definition.DefaultLightingProfileId);
 }
 
+const AreaLightingSettings* GameplayStage::Update(Game& game)
+{
+    if (!IsGameplayActive() || !m_DefinitionApplier) return nullptr;
+
+    // 地形は Initialize の後で世界に入るため、最初の更新で高度場を渡す。
+    if (!m_IsParticleGroundQueryReady)
+    {
+        UpdateParticleGroundQuery(game);
+    }
+    // 発射元は玩家の足元。各粒子の高さは followGround の層なら地面に合わせる。
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); m_WindEmitter && player)
+    {
+        m_WindEmitter->SetPosition(player->GetTransform().GetPosition());
+    }
+
+    // 編集停止中も Area 設定を反映するが、クリア条件は進めない。
+#if defined(_DEBUG)
+    if (!game.IsPaused())
+#endif
+    {
+        if (m_FlowController.ProcessConditions(*m_DefinitionApplier)) return nullptr;
+    }
+
+    const AreaLightingSettings* lighting = nullptr;
+#if defined(_DEBUG)
+    if (m_AppliedSettingsRevision != m_DefinitionApplier->GetSettingsRevision())
+    {
+        m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
+        m_AreaController.Reset();
+        UpdateParticleGroundQuery(game);
+        const SceneDefinition& definition = GetDefinition();
+        lighting = &definition.LightingProfiles.at(definition.DefaultLightingProfileId);
+        if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+        {
+            Camera& camera = cameras->GetCamera();
+            camera.SetPerspective(camera.GetFieldOfView(), definition.NearPlane, definition.FarPlane);
+        }
+    }
+#endif
+    if (const AreaLightingSettings* areaLighting = ApplyPlayerAreaSettings(game))
+    {
+        lighting = areaLighting;
+    }
+    return lighting;
+}
+
+const SceneDefinition& GameplayStage::GetDefinition() const
+{
+    if (m_DefinitionApplier)
+    {
+        return m_DefinitionApplier->GetAppliedDefinition();
+    }
+    return m_Definition;
+}
+
+std::shared_ptr<PlayableCharacterBase> GameplayStage::GetPlayer() const
+{
+    if (m_DefinitionApplier)
+    {
+        return m_DefinitionApplier->GetPlayer();
+    }
+    return nullptr;
+}
+
+const StageAreaDefinition* GameplayStage::GetCurrentArea() const
+{
+    const std::optional<std::size_t> index = m_AreaController.GetCurrentAreaIndex();
+    if (index && *index < GetDefinition().StageAreas.size())
+    {
+        return &GetDefinition().StageAreas[*index];
+    }
+    return nullptr;
+}
+
 bool GameplayStage::StartWind(std::string& error)
 {
     m_WindEmitter.reset();
@@ -150,80 +224,6 @@ void GameplayStage::UpdateParticleGroundQuery(Game& game)
         }
         return highest;
     });
-}
-
-const SceneDefinition& GameplayStage::GetDefinition() const
-{
-    if (m_DefinitionApplier)
-    {
-        return m_DefinitionApplier->GetAppliedDefinition();
-    }
-    return m_Definition;
-}
-
-std::shared_ptr<PlayableCharacterBase> GameplayStage::GetPlayer() const
-{
-    if (m_DefinitionApplier)
-    {
-        return m_DefinitionApplier->GetPlayer();
-    }
-    return nullptr;
-}
-
-const StageAreaDefinition* GameplayStage::GetCurrentArea() const
-{
-    const std::optional<std::size_t> index = m_AreaController.GetCurrentAreaIndex();
-    if (index && *index < GetDefinition().StageAreas.size())
-    {
-        return &GetDefinition().StageAreas[*index];
-    }
-    return nullptr;
-}
-
-const AreaLightingSettings* GameplayStage::Update(Game& game)
-{
-    if (!IsGameplayActive() || !m_DefinitionApplier) return nullptr;
-
-    // 地形は Initialize の後で世界に入るため、最初の更新で高度場を渡す。
-    if (!m_IsParticleGroundQueryReady)
-    {
-        UpdateParticleGroundQuery(game);
-    }
-    // 発射元は玩家の足元。各粒子の高さは followGround の層なら地面に合わせる。
-    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); m_WindEmitter && player)
-    {
-        m_WindEmitter->SetPosition(player->GetTransform().GetPosition());
-    }
-
-    // 編集停止中も Area 設定を反映するが、クリア条件は進めない。
-#if defined(_DEBUG)
-    if (!game.IsPaused())
-#endif
-    {
-        if (m_FlowController.ProcessConditions(*m_DefinitionApplier)) return nullptr;
-    }
-
-    const AreaLightingSettings* lighting = nullptr;
-#if defined(_DEBUG)
-    if (m_AppliedSettingsRevision != m_DefinitionApplier->GetSettingsRevision())
-    {
-        m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
-        m_AreaController.Reset();
-        UpdateParticleGroundQuery(game);
-        const SceneDefinition& definition = GetDefinition();
-        lighting = &definition.LightingProfiles.at(definition.DefaultLightingProfileId);
-        if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
-        {
-            Camera& camera = cameras->GetCamera();
-            camera.SetPerspective(camera.GetFieldOfView(), definition.NearPlane, definition.FarPlane);
-        }
-    }
-#endif
-    if (const AreaLightingSettings* areaLighting = ApplyPlayerAreaSettings(game))
-    {
-        lighting = areaLighting;
-    }
-    return lighting;
 }
 
 const AreaLightingSettings* GameplayStage::ApplyPlayerAreaSettings(Game& game)

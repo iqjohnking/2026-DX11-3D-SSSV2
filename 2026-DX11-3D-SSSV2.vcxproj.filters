@@ -1766,6 +1766,9 @@
     <ClInclude Include="Source\Graphics\Passes\FootprintSettings.h">
       <Filter>Source\Graphics\Passes</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Graphics\Passes\FootprintSettingsLoader.h">
+      <Filter>Source\Graphics\Passes</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Character\FootprintTracker.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
