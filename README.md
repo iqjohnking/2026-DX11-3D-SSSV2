@@ -4,11 +4,11 @@ DirectX 11 と C++20 を使用した独立した 3D アクションゲームプ�
 
 ## ビルド
 
-1. Visual Studio 2022 17.13 以降または Visual Studio 2026 を使用し、「C++ によるデスクトップ開発」、v143 ツールセット、Windows SDK をインストールします。
+1. Visual Studio 2022 17.14 または Visual Studio 2026 を推奨します。「C++ によるデスクトップ開発」、v143 ツールセット、Windows SDK をインストールします。Visual Studio 2022 17.13 でも MSBuild による `.slnx` のビルドはサポートされています。
 2. `2026-DX11-3D-SSSV2.slnx` を開き、NuGet パッケージを復元してから、x64 を選択してビルドします。
 3. Debug は開発版で、F1／F2／F3 やシーン切り替えなどのツールを使用できます。Release はゲーム版で、エディターや ImGui のツールはコンパイルされません。
 
-出力先は `bin/x64/Debug/` または `bin/x64/Release/` です。Visual Studio のツールを実行する際は、[AGENTS.md](AGENTS.md) のプロジェクト作業ルールに従ってください。
+出力先は `bin/x64/Debug/` または `bin/x64/Release/` です。このプロジェクトの作業では、Visual Studio のツールを実行する前に Visual Studio 2026 のインストールを確認します。詳しくは [AGENTS.md](AGENTS.md) のプロジェクト作業ルールに従ってください。
 
 ## 素材と設定
 

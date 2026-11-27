@@ -127,7 +127,7 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
    - `ImGui_` 前綴：Debug 的編輯面板，例如 `ImGui_ShadowSettings`。
    - 函式 namespace 或有行為的類別不使用 `Settings`／`Definition`／`Data` 結尾。新型別不再使用 `Params`、`Preset`、`Desc` 後綴；既有的 `AlphaDitherParams`、`ParticleEffectPresets` 暫時保留。
 17. **慣例**：只有單一類別使用的設定 struct 巢狀在該類別內，例如 `FootIK::Settings`、`CharacterMovementComponent::Settings`；被關卡資料、編輯器、讀取器等多處使用的設定獨立成檔。
-18. **慣例**：同一組功能的設定放在同一個標頭，例如 Area 的移動／相機／光源設定都在 `AreaSettings.h`；不為每個小 struct 各開一個檔案。
+18. **慣例**：同一組功能的設定盡量放在同一個標頭；例如 Area 的移動與光源設定放在 `AreaSettings.h`，相機設定放在 `AreaCameraSettings.h`。不為每個小 struct 各開一個檔案。
 19. **必須**：`bool` 變數、函式參數及資料欄位依語意以 `is`／`can`／`has` 開頭，名稱需表達實際狀態、能力、擁有、存在或已發生；依原有大小寫及成員前綴慣例命名，例如 `isGrounded`、`canJump`、`hasMoveInput`、`m_IsGrounded`、`m_CanJump`、`m_HasUsedDoubleJump`、`IsEnabled`。
 20. **慣例**：`bool` 的語意詞彙固定：輸入用 `Pressed`（這一幀剛按下）、`Held`（持續按住）；尚未處理的請求用 `Requested`，放開輸入後仍保留的請求用 `Latched`（例如 `m_IsRunRequestLatched`）；設定開關用 `Enabled`；執行中用 `Active`；只在當幀成立用 `ThisFrame`。「有輸入方向」與「實際在移動」是不同的狀態，前者用 `HasMoveInput`，不叫 `IsMoving`。同一概念不並用 `Requested` 與 `Intent`。
 21. **慣例**：表示每秒衰減率或混合率（例如 `1 - exp(-rate * deltaTime)`）的欄位與 JSON 鍵以 `RatePerSecond` 結尾，不叫 `Speed`；`Speed` 只用於單位時間的位移或旋轉量。
@@ -170,11 +170,11 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 1. **必須**：設計上會調整的數值（手感、外觀、平衡、特效、動畫播放）只寫在 JSON 資料檔；C++ 只負責規則、驗證與套用。格式統一使用 JSON；INI／CSV 不用於遊戲調整值，CSV 等出現「多列、相同欄位」的表格資料時再決定。
 2. **必須**：資料檔的位置依資料的擁有者決定：
    - `assets/stage/*.json`：每個關卡的配置與 Area 覆蓋（相機／光源／移動 profile）。
-   - `assets/settings/*.json`：隨遊戲發行、跨關卡共用的調整值（描畫、角色動作與移動、特效），以及動畫素材本身的性質（檔案、循環、預設混合時間、Foot IK、朝向修正）與「動畫對動畫」的轉場（`*_animations.json`、`lucian_animation_transitions.json`）。播放速度、播放範圍與事件位置由動作持有，放在各動作的 `playback`。
+   - `assets/settings/*.json`：隨遊戲發行、跨關卡共用的調整值（描畫、角色動作與移動、特效），以及動畫素材本身的性質（檔案、循環、預設混合時間、Foot IK、朝向修正）與「動畫對動畫」的轉場（`*_animations.json`、`lucian_animation_transitions.json`）。Lucian 的播放速度與播放範圍由動作階段持有，放在各階段的 `playback`；動作事件放在各動作的 `events`。敵人的播放速度與動畫事件則放在 `enemy_robot_animations.json`。
    - 執行檔旁的 `config/*.json`：本機偏好與開發工具狀態（例如 `debug.json`），不放遊戲調整值。
 3. **必須**：類型分工固定為三層。`XxxSettings`／`XxxDefinition` 是純資料（欄位、中性預設值、驗證），不讀檔也不套用到物件；每個資料檔由一個讀取實作負責 JSON 與 struct 的轉換（例如 `SceneDefinitionLoader`、`LucianDataLoader`），共用的 JSON 讀值、數值輸出與錯誤訊息集中於 `JsonData`；套用由持有者負責。
 4. **必須**：struct 成員預設值只放中性值（0、1、false、空字串或「功能關閉」的安全值），不放調整值，也不在程式碼另存調整值的後備副本。Debug 的「重設」以重新讀取資料檔實作。
-5. **必須**：`assets/settings/` 的資料檔是必要素材。缺檔、未知鍵、缺少必要鍵或驗證失敗時回報含鍵名的錯誤，依賴它的物件不建立（與關卡相同），保留原檔；全域描畫設定失敗時以中性值（陰影關閉）繼續並回報。`config/` 的偏好失敗時沿用預設值並保留原檔。
+5. **必須**：`assets/settings/` 的資料檔是必要素材。缺檔、未知鍵、缺少必要鍵或驗證失敗時回報含鍵名的錯誤，依賴它的物件不建立（與關卡相同），保留原檔；全域描畫設定失敗時以中性值（陰影關閉）繼續並回報。足跡設定失敗時回報錯誤、停用足跡並繼續遊戲，保留原檔。`config/` 的偏好失敗時沿用預設值並保留原檔。
 6. **慣例**：多個項目共用相同值時使用「`defaults` 完整列出共通值＋各項目只寫差異」的形式；鍵名使用 camelCase，檔案最上層放 `formatVersion`。
 7. **保留**：以下數值留在程式碼，不視為調整值：CPU／Shader 共用布局與 `static_assert`、骨骼上限、數學常數、物理求解與演算法穩定用的 epsilon／步長、與模型素材綁定的值（節點與網格名稱、模型單位換算、模型與 Shader 路徑）。粒子貼圖的 atlas 配置與貼圖路徑一起放在資料檔。
 
@@ -183,7 +183,7 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 1. **慣例**：依既有 API 使用 HRESULT、bool、空指標、錯誤字串或例外，不為了統一形式改寫所有錯誤處理。
 2. **保留**：`JsonFile::Load()`／`Save()` 以例外通知失敗，由呼叫者處理；一般資源載入保留既有空指標／bool 加 error 的介面。
 3. **必須**：資料檔讀取失敗的處理依「資料檔與調整值」；關卡配置（`assets/stage/*.json`）驗證失敗時回報錯誤、不載入該場景。任何情況都保留原檔；儲存先完成暫存檔再取代目標，避免失敗時破壞既有資料。
-4. **必須**：資源相對路徑以執行檔位置為基準（`assets/…` 可由環境變數 `SSS_ASSET_ROOT` 指定的素材根目錄取代），集中於既有資源層 `ResourceManager::ResolvePath()` 解析，不依賴目前工作目錄。
+4. **必須**：資源相對路徑以執行檔位置為基準（`assets/…` 可由環境變數 `SSS_ASSET_ROOT` 指定的素材根目錄取代），集中由 `AssetPath::Resolve()` 解析，不依賴目前工作目錄。
 5. **慣例**：資源路徑字串使用 UTF-8；Windows API 邊界使用該 API 要求的寬字串，避免重複散落轉換邏輯。
 6. **必須**：CPU／HLSL 的資料布局、常數緩衝大小與對齊一致；矩陣沿用 `row_major`，register 必須對應 C++ slot。
 7. **必須**：骨骼上限沿用 `shader/SkinningConstants.hlsli` 的唯一定義與 C++ 對應值，不另外複製 magic number。
