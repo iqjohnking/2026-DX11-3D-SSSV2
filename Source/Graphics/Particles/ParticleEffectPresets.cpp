@@ -155,6 +155,19 @@ namespace
         {
             JsonData::Fail(context + ".facing", "mesh requires atlasColumns 1, atlasRows 1 and atlasPaddingPixels 0.");
         }
+        if (!(settings.ErosionStart >= 0.0f && settings.ErosionStart <= 1.0f))
+        {
+            JsonData::Fail(context + ".erosionStart", "must be within 0..1.");
+        }
+        if (!(settings.ErosionEnd >= 0.0f && settings.ErosionEnd <= 1.0f))
+        {
+            JsonData::Fail(context + ".erosionEnd", "must be within 0..1.");
+        }
+        // 門檻は板の頂点で渡すため、モデルの層では使えない。
+        if (settings.IsErosionEnabled && isMesh)
+        {
+            JsonData::Fail(context + ".erosion", "is not supported when facing is mesh.");
+        }
     }
 
     // requireAll は layerDefaults 用。各層は差分だけを書く。
@@ -165,7 +178,8 @@ namespace
             "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "frameOffset",
             "textureSequence", "animationLoopSeconds", "additive", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
             "spawnHeight", "spawnDelay", "fadeInEnd", "fadeOutStart", "drag", "scaleCurve", "alphaCurve", "startScaleAxes", "endScaleAxes",
-            "velocityStretch", "uvScroll", "softDistance", "followSeconds", "inheritVelocity", "mesh"}, isAllRequired, context);
+            "velocityStretch", "uvScroll", "softDistance", "erosion", "erosionStart", "erosionEnd", "erosionCurve",
+            "followGround", "followSeconds", "inheritVelocity", "mesh"}, isAllRequired, context);
         if (object.contains("textures"))
         {
             const Json& textures = object.at("textures");
@@ -195,7 +209,8 @@ namespace
         ParticleEmitterSettings& settings = layer.Settings;
         JsonData::ReadEnum(object, "facing", settings.Facing,
             {{"billboard", ParticleFacing::Billboard}, {"cross", ParticleFacing::Cross},
-            {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}, {"axis", ParticleFacing::Axis}, {"axisY", ParticleFacing::AxisY}}, context);
+            {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}, {"axis", ParticleFacing::Axis}, {"axisY", ParticleFacing::AxisY},
+            {"ground", ParticleFacing::Ground}}, context);
         JsonData::Read(object, "mesh", layer.MeshPath, context);
         JsonData::ReadNonNegative(object, "drag", settings.Drag, context);
         const std::initializer_list<std::pair<const char*, ParticleCurve>> curves =
@@ -208,6 +223,11 @@ namespace
         JsonData::ReadNonNegative(object, "velocityStretch", settings.VelocityStretch, context);
         ReadVector2(object, "uvScroll", settings.UvScroll, context);
         JsonData::ReadNonNegative(object, "softDistance", settings.SoftDistance, context);
+        JsonData::Read(object, "erosion", settings.IsErosionEnabled, context);
+        JsonData::Read(object, "erosionStart", settings.ErosionStart, context);
+        JsonData::Read(object, "erosionEnd", settings.ErosionEnd, context);
+        JsonData::ReadEnum(object, "erosionCurve", settings.ErosionCurve, curves, context);
+        JsonData::Read(object, "followGround", settings.IsGroundFollowEnabled, context);
         JsonData::ReadNonNegative(object, "followSeconds", settings.FollowSeconds, context);
         JsonData::ReadNonNegative(object, "inheritVelocity", settings.InheritVelocity, context);
         JsonData::ReadEnum(object, "velocityDistribution", settings.VelocityDistribution,
@@ -356,7 +376,7 @@ namespace
         using JsonData::Numbers;
         using JsonData::WriteDiff;
         const ParticleEmitterSettings& s = layer.Settings;
-        constexpr const char* kFacings[] = {"billboard", "cross", "velocity", "mesh", "axis", "axisY"};
+        constexpr const char* kFacings[] = {"billboard", "cross", "velocity", "mesh", "axis", "axisY", "ground"};
         constexpr const char* kCurves[] = {"linear", "easeIn", "easeOut", "smoothStep"};
         constexpr const char* kVelocityModes[] = {"AxisRange", "Sphere", "Hemisphere"};
         WriteDiff(entry, defaults, "textures", layer.TexturePaths);
@@ -375,6 +395,7 @@ namespace
         WriteDiff(entry, defaults, "animationLoopSeconds", Number(s.AnimationLoopSeconds));
         WriteDiff(entry, defaults, "useFrameAspectRatio", s.IsFrameAspectRatioUsed);
         WriteDiff(entry, defaults, "lifeTime", RangeJson(s.LifeTimeMin, s.LifeTimeMax));
+        WriteDiff(entry, defaults, "followGround", s.IsGroundFollowEnabled);
         WriteDiff(entry, defaults, "followSeconds", Number(s.FollowSeconds));
         WriteDiff(entry, defaults, "inheritVelocity", Number(s.InheritVelocity));
         WriteDiff(entry, defaults, "startScale", RangeJson(s.StartScaleMin, s.StartScaleMax));
@@ -404,6 +425,10 @@ namespace
         WriteDiff(entry, defaults, "spawnDelay", RangeJson(s.SpawnDelayMin, s.SpawnDelayMax));
         WriteDiff(entry, defaults, "uvScroll", nlohmann::ordered_json::array({Number(s.UvScroll.x), Number(s.UvScroll.y)}));
         WriteDiff(entry, defaults, "softDistance", Number(s.SoftDistance));
+        WriteDiff(entry, defaults, "erosion", s.IsErosionEnabled);
+        WriteDiff(entry, defaults, "erosionStart", Number(s.ErosionStart));
+        WriteDiff(entry, defaults, "erosionEnd", Number(s.ErosionEnd));
+        WriteDiff(entry, defaults, "erosionCurve", kCurves[static_cast<int>(s.ErosionCurve)]);
     }
 #endif
 }

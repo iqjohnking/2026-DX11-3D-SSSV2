@@ -1,6 +1,6 @@
 {
     "formatVersion": 2,
-    "name": "Desert",
+    "name": "DesertStage",
     "playerId": "player",
     "objects": [
         {
@@ -411,15 +411,15 @@
             "default": {
                 "directional": {
                     "ambient": [
-                        0.15,
-                        0.18,
-                        0.25,
+                        0.24,
+                        0.19,
+                        0.16,
                         1.0
                     ],
                     "diffuse": [
                         1.0,
-                        0.92,
-                        0.86,
+                        0.9,
+                        0.78,
                         1.0
                     ],
                     "direction": [
@@ -431,9 +431,9 @@
                 "toon": {
                     "body": {
                         "shadowColor": [
-                            0.26327342,
-                            0.2956998,
-                            0.5225216,
+                            0.45,
+                            0.34,
+                            0.36,
                             1.0
                         ],
                         "shadowThreshold": 0.45,
@@ -442,9 +442,9 @@
                     },
                     "face": {
                         "shadowColor": [
-                            0.26327342,
-                            0.2956998,
-                            0.5225216,
+                            0.45,
+                            0.34,
+                            0.36,
                             1.0
                         ],
                         "shadowThreshold": 0.406,
@@ -456,15 +456,15 @@
             "side": {
                 "directional": {
                     "ambient": [
-                        0.12,
-                        0.15,
-                        0.2,
+                        0.21,
+                        0.17,
+                        0.14,
                         1.0
                     ],
                     "diffuse": [
+                        0.98,
                         0.9,
-                        0.94,
-                        1.0,
+                        0.8,
                         1.0
                     ],
                     "direction": [
@@ -476,9 +476,9 @@
                 "toon": {
                     "body": {
                         "shadowColor": [
-                            0.26327342,
-                            0.2956998,
-                            0.5225216,
+                            0.45,
+                            0.34,
+                            0.36,
                             1.0
                         ],
                         "shadowThreshold": 0.45,
@@ -487,9 +487,9 @@
                     },
                     "face": {
                         "shadowColor": [
-                            0.26327342,
-                            0.2956998,
-                            0.5225216,
+                            0.45,
+                            0.34,
+                            0.36,
                             1.0
                         ],
                         "shadowThreshold": 0.411,
@@ -501,9 +501,9 @@
             "top_down": {
                 "directional": {
                     "ambient": [
+                        0.26,
                         0.2,
-                        0.18,
-                        0.15,
+                        0.16,
                         1.0
                     ],
                     "diffuse": [
@@ -521,9 +521,9 @@
                 "toon": {
                     "body": {
                         "shadowColor": [
-                            0.26327342,
-                            0.2956998,
-                            0.5225216,
+                            0.45,
+                            0.34,
+                            0.36,
                             1.0
                         ],
                         "shadowThreshold": 0.45,
@@ -532,9 +532,9 @@
                     },
                     "face": {
                         "shadowColor": [
-                            0.26327342,
-                            0.2956998,
-                            0.5225216,
+                            0.45,
+                            0.34,
+                            0.36,
                             1.0
                         ],
                         "shadowThreshold": 0.403,
@@ -557,5 +557,9 @@
         "start": 34.0,
         "end": 105.0,
         "strength": 0.85
+    },
+    "wind": {
+        "directionDegrees": 25.0,
+        "effect": "DesertSandDrift"
     }
 }

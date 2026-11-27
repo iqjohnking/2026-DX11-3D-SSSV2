@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -45,6 +46,10 @@ public:
     bool ReloadLayers(const std::map<std::string, ParticleEffectLayerData>& layers, bool isFileReload, std::string& message);
 #endif
     void ClearEmitter(EmitterId emitter);
+    // ワールド X/Z の地面の高さ。地面が無ければ nullopt。followGround の層だけが使う。
+    using GroundHeightQuery = std::function<std::optional<float>(float x, float z)>;
+    // 地形を知らない粒子側へ、場面が地面の問い合わせを渡す。Clear で外れる。
+    void SetGroundHeightQuery(GroundHeightQuery query) { m_GroundHeightQuery = std::move(query); }
     // 場面切り替え時は発射元も無効にする。Id は再利用しない。
     void Clear();
     void Shutdown();
@@ -89,6 +94,7 @@ private:
         bool IsAdditive = false;
         bool IsWrapped = false;
         float SoftDistance = 0.0f;
+        bool IsEroded = false;
         bool operator==(const BatchState&) const = default;
     };
     // 描画中だけ使う定数。HLSL の ParticleDraw（b11）と同じ並び。
@@ -97,7 +103,8 @@ private:
         DirectX::SimpleMath::Color Tint{1.0f, 1.0f, 1.0f, 1.0f};
         DirectX::SimpleMath::Vector2 UvOffset{};
         float SoftDistance = 0.0f;
-        float Padding0 = 0.0f;
+        // 1 は侵蝕あり。門檻は各頂点の Uv1.x。
+        float ErosionEnabled = 0.0f;
         // 投影行列の _33 と _43。深度バッファの値を視点からの距離へ戻す。
         float ProjectionZScale = 0.0f;
         float ProjectionZOffset = 0.0f;
@@ -109,6 +116,7 @@ private:
     // 発射元を破棄しても、粒子が消えるまで設定と画像を保持する。
     std::map<EmitterId, Emitter> m_Emitters;
     std::vector<Particle> m_Particles;
+    GroundHeightQuery m_GroundHeightQuery;
     EmitterId m_NextEmitter = 0;
     std::mt19937 m_Random{std::random_device{}()};
     std::shared_ptr<const Shader> m_Shader;

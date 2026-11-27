@@ -64,6 +64,7 @@ HRESULT FullscreenPass::Initialize(Renderer& renderer, const char* pixelShaderPa
 
 void FullscreenPass::Shutdown()
 {
+    m_ScissorRasterizer.Reset();
     m_Sampler.Reset();
     m_Parameters.Reset();
     m_PixelShader.Reset();
@@ -71,8 +72,9 @@ void FullscreenPass::Shutdown()
 }
 
 HRESULT FullscreenPass::Execute(Renderer& renderer, ID3D11ShaderResourceView* input, ID3D11RenderTargetView* output,
-    UINT width, UINT height, const void* parameters, ID3D11ShaderResourceView* secondInput)
+    UINT width, UINT height, const void* parameters, ID3D11ShaderResourceView* secondInput, const Options& options)
 {
+    const D3D11_RECT* scissor = options.Scissor;
     ID3D11DeviceContext* context = renderer.GetContext();
     if (!context || !input || !output || width == 0 || height == 0) return E_INVALIDARG;
 
@@ -80,20 +82,49 @@ HRESULT FullscreenPass::Execute(Renderer& renderer, ID3D11ShaderResourceView* in
 
     if (m_Parameters && !parameters) return E_UNEXPECTED;
 
+    if (scissor && !m_ScissorRasterizer)
+    {
+        D3D11_RASTERIZER_DESC desc{};
+        desc.FillMode = D3D11_FILL_SOLID;
+        desc.CullMode = D3D11_CULL_NONE;
+        desc.DepthClipEnable = TRUE;
+        desc.ScissorEnable = TRUE;
+        ID3D11Device* device = renderer.GetDevice();
+        if (!device) return E_UNEXPECTED;
+
+        const HRESULT result = device->CreateRasterizerState(&desc, m_ScissorRasterizer.GetAddressOf());
+        if (FAILED(result)) return result;
+    }
+
     if (m_Parameters)
     {
         context->UpdateSubresource(m_Parameters.Get(), 0, nullptr, parameters, 0, 0);
     }
     // 入力の以前の RTV 結合を外してから SRV として読む。
-    context->OMSetRenderTargets(1, &output, nullptr);
+    context->OMSetRenderTargets(1, &output, options.ReadOnlyDepth);
     D3D11_VIEWPORT viewport{};
     viewport.Width = static_cast<float>(width);
     viewport.Height = static_cast<float>(height);
     viewport.MaxDepth = 1.0f;
     context->RSSetViewports(1, &viewport);
-    renderer.SetDepthMode(Renderer::DepthMode::Disabled);
-    renderer.SetBlendMode(Renderer::BlendMode::Opaque);
+    if (options.DepthState)
+    {
+        context->OMSetDepthStencilState(options.DepthState, options.StencilReference);
+    }
+    else
+    {
+        renderer.SetDepthMode(Renderer::DepthMode::Disabled);
+    }
+    renderer.SetBlendMode(options.IsAlphaBlended ? Renderer::BlendMode::Alpha : Renderer::BlendMode::Opaque);
     renderer.SetCullMode(D3D11_CULL_NONE);
+    // Renderer が覚えている状態を壊さないよう、今の状態を取っておき描画後に戻す。
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState> cullNoneState;
+    if (scissor)
+    {
+        context->RSGetState(cullNoneState.GetAddressOf());
+        context->RSSetState(m_ScissorRasterizer.Get());
+        context->RSSetScissorRects(1, scissor);
+    }
     context->IASetInputLayout(nullptr);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     context->VSSetShader(m_VertexShader.Get(), nullptr, 0);
@@ -106,6 +137,10 @@ HRESULT FullscreenPass::Execute(Renderer& renderer, ID3D11ShaderResourceView* in
     ID3D11ShaderResourceView* inputs[] = {input, secondInput};
     context->PSSetShaderResources(ShaderSlots::kPostProcessInput, 2, inputs);
     renderer.Draw(3);
+    if (scissor)
+    {
+        context->RSSetState(cullNoneState.Get());
+    }
     // 次のパスや次フレームで同じテクスチャを描画先にできるよう解除する。
     ID3D11ShaderResourceView* empty[] = {nullptr, nullptr};
     context->PSSetShaderResources(ShaderSlots::kPostProcessInput, 2, empty);

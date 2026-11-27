@@ -192,12 +192,13 @@ void StageTerrainBase::Draw()
     {
         return;
     }
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!renderer) return;
+
     ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
         m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
     if (m_BlendTexture && m_BlendBuffer)
     {
-        const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-        if (!renderer) return;
         ID3D11DeviceContext* context = renderer->GetContext();
         if (!context) return;
 
@@ -205,7 +206,10 @@ void StageTerrainBase::Draw()
         ID3D11Buffer* buffer = m_BlendBuffer.Get();
         context->PSSetConstantBuffers(ShaderSlots::kTerrainBlend, 1, &buffer);
     }
+    // 地面の予告圈は、この値が残った画素（手前に角色などが無い地形）だけに映る。
+    renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
     ModelRenderer::Draw(m_Model, *m_Shader, GetTransform().GetWorldMatrix(), m_Appearance, settings);
+    renderer->SetStencilReference(0);
 }
 
 void StageTerrainBase::DrawShadow()

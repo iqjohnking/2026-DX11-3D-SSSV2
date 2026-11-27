@@ -21,7 +21,7 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr std::array<const char*, 6> kFacings = {"billboard", "cross", "velocity", "mesh", "axis", "axisY"};
+    constexpr std::array<const char*, 7> kFacings = {"billboard", "cross", "velocity", "mesh", "axis", "axisY", "ground"};
     constexpr std::array<const char*, 4> kCurves = {"linear", "easeIn", "easeOut", "smoothStep"};
     constexpr std::array<const char*, 3> kVelocityModes = {"AxisRange", "Sphere", "Hemisphere"};
     constexpr ImVec4 kErrorColor{1.0f, 0.45f, 0.35f, 1.0f};
@@ -182,6 +182,19 @@ namespace
         s.FadeOutStart = std::max(s.FadeOutStart, s.FadeInEnd);
         isChanged |= EnumCombo("Fade curve", s.AlphaCurve, kCurves,
             "Shape of the fade out. easeIn stays visible longer then drops; easeOut drops fast then lingers.");
+        // 侵蝕はモデルの層では使えない。
+        if (s.Facing != ParticleFacing::Mesh)
+        {
+            isChanged |= Tooltip(ImGui::Checkbox("Erosion", &s.IsErosionEnabled),
+                "Cartoon hard-edged disappearance. The texture alpha is read as a gray mask and cut where it is below the threshold.");
+            if (s.IsErosionEnabled)
+            {
+                isChanged |= Tooltip(ImGui::SliderFloat("Erosion start", &s.ErosionStart, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
+                    "Threshold when the particle appears. 0 = the whole mask is drawn.");
+                isChanged |= Tooltip(ImGui::SliderFloat("Erosion end", &s.ErosionEnd, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
+                    "Threshold at the end of the lifetime. 1 = fully eaten away.");
+            }
+        }
 
         ImGui::SeparatorText("Color");
         isChanged |= Tooltip(ImGui::ColorEdit4("Start color", &s.StartColor.x, ImGuiColorEditFlags_Float),
@@ -246,7 +259,8 @@ namespace
         if (EnumCombo("Facing", s.Facing, kFacings,
             "billboard: always faces the camera. cross: two crossed boards, visible from any side. "
             "velocity: a board stretched along its motion. mesh: draws the model below. "
-            "axis: a board whose long side follows the emitter rotation (local +X), independent of speed. axisY: the same, along local +Y."))
+            "axis: a board whose long side follows the emitter rotation (local +X), independent of speed. axisY: the same, along local +Y. "
+            "ground: a board lying flat on the horizontal plane, long side along the horizontal motion."))
         {
             // 低モデルは mesh の層だけが持つ。
             if (s.Facing != ParticleFacing::Mesh)
@@ -260,7 +274,7 @@ namespace
             isChanged |= EditPath("Mesh", layer.MeshPath,
                 "Model file (assets/...). Drawn with its own UVs, so the atlas must stay 1 x 1 with no padding.");
         }
-        else if (s.Facing == ParticleFacing::Velocity)
+        else if (s.Facing == ParticleFacing::Velocity || s.Facing == ParticleFacing::Ground)
         {
             isChanged |= Tooltip(ImGui::DragFloat("Velocity stretch", &s.VelocityStretch, 0.001f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
                 "Length added to the board per 1 unit/sec of speed.");

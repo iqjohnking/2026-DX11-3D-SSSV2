@@ -21,7 +21,7 @@
 | [3 敵人](03_enemies.md) | 追蹤、繞障、放電、彈幕、受擊與死亡 | 5 |
 | [4 攝影機](04_camera.md) | 鏡頭模式、Camera Arm、避障、遮擋淡化、鎖定構圖、震動 | 8 |
 | [5 動畫、IK 與晃動](05_animation_ik_secondary.md) | 骨骼動畫、混合、Root Motion、Foot IK、耳朵、裙擺 | 7 |
-| [6 材質、光影與後處理](06_rendering.md) | Toon、Face SDF、Alpha Dither、描邊、陰影、HDR 後處理、Desert 材質與天空盒 | 8 |
+| [6 材質、光影與後處理](06_rendering.md) | Toon、Face SDF、Alpha Dither、描邊、陰影、HDR 後處理、DesertStage 材質與天空盒 | 8 |
 | [7 粒子、劍光與演出](07_effects.md) | 粒子系統、劍光軌跡、分身劍、死亡演出 | 6 |
 | [8 碰撞、地形與移動解算](08_collision_terrain.md) | 碰撞形狀、射線、子彈 Sweep、推擠、角色移動、高度圖地形 | 8 |
 | [9 場景、關卡與遊戲流程](09_scene_flow.md) | 場景切換、標題展示、關卡 JSON、Area、移動模式、勝敗 | 7 |

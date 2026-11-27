@@ -4,9 +4,14 @@
 #include <cmath>
 #include <utility>
 
+#include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ColorSpace.h"
+#include "Graphics/Material/Texture.h"
+#include "Graphics/Passes/GroundDecalPass.h"
 
 #include "Object/ObjectManager.h"
+
+#include "Resource/ResourceManager.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -16,8 +21,8 @@ namespace
     // 512px の素材から透明な外周を除き、見える輪を攻撃半径に合わせる。
     constexpr float kCircleUvInset = 22.0f / 512.0f;
     constexpr float kCircleUvSize = 1.0f - 2.0f * kCircleUvInset;
-    // 地面との Z ファイティングを避ける。
-    constexpr float kSurfaceOffset = 0.012f;
+    // 中心の高さから上下この範囲の地面へ貼る。斜面の予告も切れず、敵や玩家の胴には届きにくい高さ。
+    constexpr float kVerticalReach = 1.5f;
 }
 
 GroundAttackWarning::GroundAttackWarning(ObjectManager& objects)
@@ -33,9 +38,16 @@ bool GroundAttackWarning::Initialize(std::weak_ptr<ObjectBase> owner, std::strin
         error = "Ground attack warning requires a live owner.";
         return false;
     }
-    if (!SpriteBase::Initialize(kCircleTexturePath, error)) return false;
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
+    {
+        error = "ResourceManager is unavailable.";
+        return false;
+    }
+    std::shared_ptr<const Texture> texture = resources->LoadTexture(kCircleTexturePath, error);
+    if (!texture || !SpriteBase::Initialize(texture, error)) return false;
 
-    SetUV({kCircleUvInset, kCircleUvInset}, {kCircleUvSize, kCircleUvSize});
+    m_Texture = std::move(texture);
     m_Owner = std::move(owner);
     Hide();
     return true;
@@ -43,16 +55,17 @@ bool GroundAttackWarning::Initialize(std::weak_ptr<ObjectBase> owner, std::strin
 
 void GroundAttackWarning::Show(const Vector3& center, float radius, float progress, const Color& tint)
 {
-    const float diameter = radius * 2.0f;
     // 半径は変えず、蓄電が進むほど輪を濃くする。
     const float opacity = tint.w * std::sqrt(std::clamp(progress, 0.0f, 1.0f));
-    if (!SetSize({diameter, diameter}) || !SetColor(ColorSpace::SrgbToLinear({tint.x, tint.y, tint.z, opacity})))
+    if (!std::isfinite(radius) || radius <= 0.0f || !std::isfinite(opacity))
     {
         Hide();
         return;
     }
-    GetTransform().SetPosition(center + Vector3::Up * kSurfaceOffset);
-    SetVisible(true);
+    m_Radius = radius;
+    m_Color = ColorSpace::SrgbToLinear({tint.x, tint.y, tint.z, opacity});
+    GetTransform().SetPosition(center);
+    m_IsShown = true;
 }
 
 void GroundAttackWarning::Update(float deltaTime)
@@ -69,9 +82,17 @@ void GroundAttackWarning::Update(float deltaTime)
 void GroundAttackWarning::Draw()
 {
     const std::shared_ptr<ObjectBase> owner = m_Owner.lock();
-    if (!owner || !owner->IsActive()) return;
+    if (!m_IsShown || !IsActive() || !owner || !owner->IsActive() || !m_Texture || !m_Texture->IsLoaded()) return;
 
-    const Matrix groundPlane = Matrix::CreateRotationX(DirectX::XM_PIDIV2);
-    const Matrix translation = Matrix::CreateTranslation(GetTransform().GetPosition());
-    DrawQuad(groundPlane * translation);
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!renderer) return;
+
+    GroundDecalPass::Decal decal;
+    decal.Center = GetTransform().GetPosition();
+    decal.Radius = m_Radius;
+    decal.HalfHeight = kVerticalReach;
+    decal.UvPosition = {kCircleUvInset, kCircleUvInset};
+    decal.UvSize = {kCircleUvSize, kCircleUvSize};
+    decal.Color = m_Color;
+    GroundDecalPass::GetInstance().Draw(*renderer, *m_Texture, decal);
 }

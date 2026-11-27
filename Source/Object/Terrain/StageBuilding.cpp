@@ -131,7 +131,13 @@ void StageBuilding::Draw()
     ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
         m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
     settings.IsTextureColorUsed = true;
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!renderer) return;
+
+    // 屋根や段の上にも地面の予告圈を映す。垂直な壁は予告圈の shader が向きで除く。
+    renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
     ModelRenderer::Draw(*m_Model, *m_Shader, GetTransform().GetWorldMatrix(), m_Appearance, settings);
+    renderer->SetStencilReference(0);
 }
 
 void StageBuilding::DrawShadow()

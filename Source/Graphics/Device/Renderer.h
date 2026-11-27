@@ -85,6 +85,10 @@ public:
     const AlphaDitherParams& GetDefaultAlphaDither() const { return m_DefaultAlphaDither; }
     void BindAlphaDitherWithoutFarFade(float cameraOpacity = 1.0f);
     void SetDepthMode(DepthMode mode);
+    // ReadWrite で深度を書いた画素へ、同時に書く stencil 値。既定は 0。
+    // 地形は kStencilGroundDecalReceiver を書き、地面へ投影する予告圈はその画素だけに映る。
+    void SetStencilReference(UINT reference);
+    static constexpr UINT kStencilGroundDecalReceiver = 1;
     void SetBlendMode(BlendMode mode);
     void SetCullMode(D3D11_CULL_MODE mode);
     void SetTextureAddressMode(TextureAddressMode mode);
@@ -192,6 +196,8 @@ private:
 #endif
     ToonSettings m_ToonParams;
     std::array<Microsoft::WRL::ComPtr<ID3D11DepthStencilState>, 3> m_DepthStates;
+    DepthMode m_DepthMode = DepthMode::ReadWrite;
+    UINT m_StencilReference = 0;
     std::array<Microsoft::WRL::ComPtr<ID3D11BlendState>, 3> m_BlendStates;
     std::array<Microsoft::WRL::ComPtr<ID3D11RasterizerState>, 3> m_CullStates;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> m_Sampler;

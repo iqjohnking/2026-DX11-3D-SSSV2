@@ -50,7 +50,7 @@ namespace
     enum class FileAction { None, New, Load, SaveAs };
     struct FileControls
     {
-        std::string Path = "assets/stage/v2_test.json";
+        std::string Path = "assets/stage/desert.json";
         std::string Source;
         std::string PendingPath;
         FileAction Pending = FileAction::None;

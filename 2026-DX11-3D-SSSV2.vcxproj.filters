@@ -1401,6 +1401,9 @@
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
       <Filter>shader\Shadow</Filter>
     </FxCompile>
+    <FxCompile Include="shader\GroundDecalPS.hlsl">
+      <Filter>shader\PostProcess</Filter>
+    </FxCompile>
     <FxCompile Include="shader\SkyboxPS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
@@ -1718,6 +1721,9 @@
     <ClCompile Include="Source\Graphics\Passes\FullscreenPass.cpp">
       <Filter>Source\Graphics\Passes</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Graphics\Passes\GroundDecalPass.cpp">
+      <Filter>Source\Graphics\Passes</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Graphics\Passes\PostProcess\PostProcessTarget.cpp">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClCompile>
@@ -1737,6 +1743,9 @@
       <Filter>Source\Tools\Editor\Rendering</Filter>
     </ClCompile>
     <ClInclude Include="Source\Graphics\Passes\FullscreenPass.h">
+      <Filter>Source\Graphics\Passes</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Graphics\Passes\GroundDecalPass.h">
       <Filter>Source\Graphics\Passes</Filter>
     </ClInclude>
     <ClInclude Include="Source\Graphics\Passes\PostProcess\PostProcessTarget.h">

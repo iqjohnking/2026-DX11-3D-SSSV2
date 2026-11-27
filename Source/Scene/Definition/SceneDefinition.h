@@ -73,6 +73,16 @@ struct StageAreaDefinition
 };
 
 // ゲームの読み込みとエディターが共用する、ステージ全体の配置データ。
+// 関卡全体の風。GameplayStage が玩家の周りで Effect を循環発射し、粒子の局部 +X をこの向きへ回す。
+struct StageWindSettings
+{
+    // XZ 平面で +X から +Z へ測った角度。
+    float DirectionDegrees = 0.0f;
+    // assets/settings/particles.json の循環エフェクト名。
+    std::string Effect;
+    bool operator==(const StageWindSettings&) const = default;
+};
+
 struct SceneDefinition
 {
     std::string Name;
@@ -82,6 +92,7 @@ struct SceneDefinition
     std::string SkyboxTexture;
     // 色は BackgroundColor を使うため、指定時は BackgroundColor も必須。
     std::optional<DistanceFogSettings> DistanceFog;
+    std::optional<StageWindSettings> Wind;
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
     AreaMovementSettings DefaultMovementSettings;

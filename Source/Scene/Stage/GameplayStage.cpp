@@ -1,5 +1,6 @@
 ﻿#include "Scene/Stage/GameplayStage.h"
 
+#include <cmath>
 #include <utility>
 
 #include <Windows.h>
@@ -7,6 +8,11 @@
 #include "Camera/CameraManager.h"
 
 #include "Core/Game.h"
+
+#include "Collision/CollisionSystem.h"
+#include "Collision/HeightfieldCollider.h"
+
+#include "Graphics/Particles/ParticleEffectPresets.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/PlayerGroundIndicator.h"
@@ -33,6 +39,11 @@ bool GameplayStage::PreloadResources(const std::atomic_bool& cancelled, std::str
     if (!SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error)) return false;
     if (cancelled.load()) return false;
 
+    if (m_Definition.Wind && !ParticleEffectPresets::Preload(m_Definition.Wind->Effect, cancelled, error))
+    {
+        error = "Level.wind.effect: " + error;
+        return false;
+    }
     m_GroundIndicatorTexture = PlayerGroundIndicator::LoadCircleTexture(error);
     return m_GroundIndicatorTexture && !cancelled.load();
 }
@@ -42,6 +53,7 @@ const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& e
     if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return nullptr;
 
     m_AreaController.Reset();
+    m_IsParticleGroundQueryReady = false;
     m_DefinitionApplier = &game.GetSceneDefinitionApplier();
     if (!m_DefinitionApplier->CreateObjects(game, m_Definition, m_GroundIndicatorTexture, error)) return nullptr;
     m_GroundIndicatorTexture.reset();
@@ -71,11 +83,73 @@ const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& e
 #if defined(_DEBUG)
     m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
 #endif
+    if (!StartWind(error)) return nullptr;
     if (const AreaLightingSettings* lighting = ApplyPlayerAreaSettings(game))
     {
         return lighting;
     }
     return &definition.LightingProfiles.at(definition.DefaultLightingProfileId);
+}
+
+bool GameplayStage::StartWind(std::string& error)
+{
+    m_WindEmitter.reset();
+    const std::optional<StageWindSettings>& wind = GetDefinition().Wind;
+    if (!wind) return true;
+
+    ParticleEffectData data;
+    if (!ParticleEffectPresets::Load(wind->Effect, data, error))
+    {
+        error = "Level.wind.effect: " + error;
+        return false;
+    }
+    if (!data.IsLooping)
+    {
+        error = "Level.wind.effect \"" + wind->Effect + "\" must be a looping effect.";
+        return false;
+    }
+    std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+    if (!emitter->Initialize(data, error))
+    {
+        error = "Level.wind.effect: " + error;
+        return false;
+    }
+    const float radians = DirectX::XMConvertToRadians(wind->DirectionDegrees);
+    emitter->SetDirection(DirectX::SimpleMath::Vector3(std::cos(radians), 0.0f, std::sin(radians)));
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    emitter->Play(player ? player->GetTransform().GetPosition() : DirectX::SimpleMath::Vector3::Zero);
+    m_WindEmitter = std::move(emitter);
+    return true;
+}
+
+void GameplayStage::UpdateParticleGroundQuery(Game& game)
+{
+    m_IsParticleGroundQueryReady = true;
+    const std::shared_ptr<ParticleManager> particles = ParticleManager::GetInstance();
+    if (!particles) return;
+
+    // shortcut: 高度場の地形だけを見る。平面・足場の上でも追従させたくなったら EnvironmentSurfaceQuery へ広げる。
+    // 高度場は格子を共有しているので写しても軽い。地形を編集したら設定の更新でここが呼び直される。
+    std::vector<HeightfieldCollider> fields = game.GetCollisionSystem().CollectStageCollision().Heightfields;
+    if (fields.empty())
+    {
+        particles->SetGroundHeightQuery(nullptr);
+        return;
+    }
+    particles->SetGroundHeightQuery([fields = std::move(fields)](float x, float z) -> std::optional<float>
+    {
+        std::optional<float> highest;
+        for (const HeightfieldCollider& field : fields)
+        {
+            float height = 0.0f;
+            DirectX::SimpleMath::Vector3 normal;
+            if (FindHeightfieldSurface(field, DirectX::SimpleMath::Vector3(x, 0.0f, z), height, normal) && (!highest || height > *highest))
+            {
+                highest = height;
+            }
+        }
+        return highest;
+    });
 }
 
 const SceneDefinition& GameplayStage::GetDefinition() const
@@ -110,6 +184,17 @@ const AreaLightingSettings* GameplayStage::Update(Game& game)
 {
     if (!IsGameplayActive() || !m_DefinitionApplier) return nullptr;
 
+    // 地形は Initialize の後で世界に入るため、最初の更新で高度場を渡す。
+    if (!m_IsParticleGroundQueryReady)
+    {
+        UpdateParticleGroundQuery(game);
+    }
+    // 発射元は玩家の足元。各粒子の高さは followGround の層なら地面に合わせる。
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); m_WindEmitter && player)
+    {
+        m_WindEmitter->SetPosition(player->GetTransform().GetPosition());
+    }
+
     // 編集停止中も Area 設定を反映するが、クリア条件は進めない。
 #if defined(_DEBUG)
     if (!game.IsPaused())
@@ -124,6 +209,7 @@ const AreaLightingSettings* GameplayStage::Update(Game& game)
     {
         m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
         m_AreaController.Reset();
+        UpdateParticleGroundQuery(game);
         const SceneDefinition& definition = GetDefinition();
         lighting = &definition.LightingProfiles.at(definition.DefaultLightingProfileId);
         if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())

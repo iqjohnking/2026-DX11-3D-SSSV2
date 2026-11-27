@@ -9,7 +9,7 @@ cbuffer ParticleDraw : register(b11)
     float4 Tint;
     float2 UvOffset;
     float SoftDistance;
-    float Padding0;
+    float ErosionEnabled;
     float ProjectionZScale;
     float ProjectionZOffset;
     float2 Padding1;
@@ -21,18 +21,32 @@ struct PixelInput
     float4 Color : COLOR;
     float2 Uv : TEXCOORD0;
     float ViewDepth : TEXCOORD1;
+    float Erosion : TEXCOORD2;
 };
 
 float4 main(PixelInput input) : SV_TARGET
 {
     // sRGB 画像のサンプルと頂点色はリニア値。HDR へ出し、sRGB 変換は Tone Mapping に任せる。
-    float4 color = ParticleTexture.Sample(ParticleSampler, input.Uv) * input.Color;
+    const float4 sampled = ParticleTexture.Sample(ParticleSampler, input.Uv);
+    float4 color = sampled * input.Color;
+    float soft = 1.0f;
     if (SoftDistance > 0.0f)
     {
         // 深度バッファの値 d = _33 + _43 / z から、視点からの奥行き z へ戻す。
         const float depth = SceneDepth.Load(int3(input.Position.xy, 0));
-        const float sceneViewDepth = ProjectionZOffset / max(depth - ProjectionZScale, 1.0e-6f);
-        color.a *= saturate((sceneViewDepth - input.ViewDepth) / SoftDistance);
+        // 左手系の投影では _43 < 0、d - _33 < 0（d = 1 で z = far）。分母は負のまま 0 だけを避ける。
+        const float sceneViewDepth = ProjectionZOffset / min(depth - ProjectionZScale, -1.0e-6f);
+        soft = saturate((sceneViewDepth - input.ViewDepth) / SoftDistance);
+    }
+    if (ErosionEnabled > 0.5f)
+    {
+        // 画像の alpha を遮罩とし、門檻より上だけを不透明に描く。縁は約 1 画素で切り、地面との境も硬い線にする。
+        const float mask = sampled.a * soft;
+        color.a = input.Color.a * saturate((mask - input.Erosion) / max(fwidth(mask), 1.0e-4f));
+    }
+    else
+    {
+        color.a *= soft;
     }
     return color;
 }

@@ -220,6 +220,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         const DistanceFogSettings& fog = *definition.DistanceFog;
         document["distanceFog"] = {{"start", Number(fog.Start)}, {"end", Number(fog.End)}, {"strength", Number(fog.Strength)}};
     }
+    if (definition.Wind)
+    {
+        document["wind"] = {{"directionDegrees", Number(definition.Wind->DirectionDegrees)}, {"effect", definition.Wind->Effect}};
+    }
     return document;
 }
 

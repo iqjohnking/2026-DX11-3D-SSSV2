@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include "Graphics/Particles/ParticleEmitter.h"
 #include "Scene/Stage/Area/StageAreaController.h"
 #include "Scene/Stage/Flow/StageFlowController.h"
 
@@ -33,8 +34,12 @@ public:
 
 private:
     const AreaLightingSettings* ApplyPlayerAreaSettings(Game& game);
+    // 関卡に wind があれば、玩家の足元へ追従する循環発射を始める。
+    bool StartWind(std::string& error);
+    // 粒子の地面追従へ、今の地形の高度場を渡す。地形オブジェクトが世界に入った後に呼ぶ。
+    void UpdateParticleGroundQuery(Game& game);
     SceneDefinition m_Definition;
-    std::string m_SourcePath = "assets/stage/v2_test.json";
+    std::string m_SourcePath = "assets/stage/desert.json";
     bool m_IsFileLoadPending = true;
     // Game が持つ配置の対応表を借りる。ステージ自身は世界オブジェクトを所有しない。
     SceneDefinitionApplier* m_DefinitionApplier = nullptr;
@@ -42,6 +47,9 @@ private:
     std::shared_ptr<const Texture> m_GroundIndicatorTexture;
     StageAreaController m_AreaController;
     StageFlowController m_FlowController;
+    // 発射元だけが玩家に付いて動き、発射済みの沙は世界に残る。
+    std::unique_ptr<ParticleEmitter> m_WindEmitter;
+    bool m_IsParticleGroundQueryReady = false;
 #if defined(_DEBUG)
     std::uint64_t m_AppliedSettingsRevision = 0;
 #endif

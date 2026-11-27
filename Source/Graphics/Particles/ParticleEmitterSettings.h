@@ -23,6 +23,8 @@ enum class ParticleFacing
     Axis,
     // Axis と同じだが、長手を発射時の向きの局部 +Y へそろえる。発射元の向き（例：剣身）に沿って細長い板を並べる用。
     AxisY,
+    // 世界の水平面に寝かせた板。長手は水平方向の速度（ほぼ 0 なら発射時の向きの局部 +X）。カメラへは向けない。
+    Ground,
 };
 
 // 寿命の進度 0～1 を変化の進度へ変える曲線。
@@ -67,12 +69,21 @@ struct ParticleEmitterSettings
     // 大きさに掛ける軸ごとの倍率。板は x が横・y が縦、Mesh は xyz。
     DirectX::SimpleMath::Vector3 StartScaleAxes = DirectX::SimpleMath::Vector3::One;
     DirectX::SimpleMath::Vector3 EndScaleAxes = DirectX::SimpleMath::Vector3::One;
-    // Velocity の板で、速さ 1（単位/秒）あたりに足す長さ。
+    // Velocity と Ground の板で、速さ 1（単位/秒）あたりに足す長さ。
     float VelocityStretch = 0.0f;
     // 画像の流れる速さ（UV/秒）。0 以外は画像を繰り返して貼る。
     DirectX::SimpleMath::Vector2 UvScroll = DirectX::SimpleMath::Vector2::Zero;
     // 不透明な物との距離がこの値（ワールド単位）より近いほど薄くする。0 は使わない。
     float SoftDistance = 0.0f;
+    // 侵蝕：画像の alpha を灰色の遮罩として読み、寿命に合わせて上がる門檻より低い所を切る。縁は硬く、半透明にしない。
+    // Mesh の層では使わない。
+    bool IsErosionEnabled = false;
+    float ErosionStart = 0.0f;
+    float ErosionEnd = 0.0f;
+    ParticleCurve ErosionCurve = ParticleCurve::Linear;
+    // true は毎フレーム、地面の高さ + 発射時の spawnHeight へ高さを合わせる（ParticleManager に地面の問い合わせがある時だけ）。
+    // 追従先を持つ発射元では使わない。
+    bool IsGroundFollowEnabled = false;
     // 発射後この秒数の間、発射元の移動に合わせて粒子も動かす。0 は発射位置に残す。追従先を持つ発射元では使わない。
     float FollowSeconds = 0.0f;
     // 発射時に、発射元へ与えられた速度（命中した相手のノックバックなど）を初速へ足す割合。0 は足さない。

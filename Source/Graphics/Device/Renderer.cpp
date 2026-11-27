@@ -290,10 +290,12 @@ HRESULT Renderer::Create3DResources()
         desc.DepthWriteMask = (i == static_cast<size_t>(DepthMode::ReadWrite))
                                  ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
         desc.DepthFunc = D3D11_COMPARISON_LESS_EQUAL;
+        // 深度を書く描画は、深度テストに通った画素へ参照値（地形なら 1、他は 0）を書く。描画順に依らず手前の物の値が残る。
+        desc.StencilEnable = i == static_cast<size_t>(DepthMode::ReadWrite);
         desc.StencilReadMask = D3D11_DEFAULT_STENCIL_READ_MASK;
         desc.StencilWriteMask = D3D11_DEFAULT_STENCIL_WRITE_MASK;
         desc.FrontFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP,
-                          D3D11_STENCIL_OP_KEEP, D3D11_COMPARISON_ALWAYS};
+                          D3D11_STENCIL_OP_REPLACE, D3D11_COMPARISON_ALWAYS};
         desc.BackFace = desc.FrontFace;
         result = m_Device->CreateDepthStencilState(&desc, m_DepthStates[i].GetAddressOf());
         if (FAILED(result))
@@ -396,8 +398,15 @@ void Renderer::SetDepthMode(DepthMode mode)
     const size_t index = static_cast<size_t>(mode);
     if (m_Context && index < m_DepthStates.size())
     {
-        m_Context->OMSetDepthStencilState(m_DepthStates[index].Get(), 0);
+        m_DepthMode = mode;
+        m_Context->OMSetDepthStencilState(m_DepthStates[index].Get(), m_StencilReference);
     }
+}
+
+void Renderer::SetStencilReference(UINT reference)
+{
+    m_StencilReference = reference;
+    SetDepthMode(m_DepthMode);
 }
 void Renderer::SetBlendMode(BlendMode mode)
 {

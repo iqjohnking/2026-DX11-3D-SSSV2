@@ -98,6 +98,21 @@ namespace
     }
 }
 
+namespace
+{
+    // 水平面に寝かせた座標系。横軸は direction の水平成分。水平成分がほぼ無ければ作れない。
+    std::optional<Matrix> BuildGroundFrame(const Vector3& position, const Vector3& direction)
+    {
+        Vector3 along(direction.x, 0.0f, direction.z);
+        if (along.LengthSquared() < 1.0e-6f) return std::nullopt;
+
+        along.Normalize();
+        const Vector3 side = along.Cross(Vector3::Up);
+        return Matrix(along.x, along.y, along.z, 0.0f, side.x, side.y, side.z, 0.0f,
+            0.0f, 1.0f, 0.0f, 0.0f, position.x, position.y, position.z, 1.0f);
+    }
+}
+
 std::shared_ptr<ParticleManager> ParticleManager::GetInstance()
 {
     static const std::shared_ptr<ParticleManager> instance = std::shared_ptr<ParticleManager>(new ParticleManager());
@@ -358,6 +373,7 @@ void ParticleManager::Clear()
 {
     m_Particles.clear();
     m_Emitters.clear();
+    m_GroundHeightQuery = nullptr;
 }
 
 void ParticleManager::Update(float deltaTime)
@@ -419,13 +435,22 @@ void ParticleManager::Update(float deltaTime)
             continue;
         }
 
-        const ParticleEmitterSettings& settings = m_Emitters.at(particle.Emitter).Settings;
+        const Emitter& emitter = m_Emitters.at(particle.Emitter);
+        const ParticleEmitterSettings& settings = emitter.Settings;
         particle.Velocity.y -= settings.Gravity * particleDeltaTime;
         if (settings.Drag > 0.0f)
         {
             particle.Velocity *= std::exp(-settings.Drag * particleDeltaTime);
         }
         particle.Position += particle.Velocity * particleDeltaTime;
+        // 地面の起伏に沿わせる。地面の外では高さを変えずに進む。
+        if (settings.IsGroundFollowEnabled && m_GroundHeightQuery && !emitter.AttachmentTransform)
+        {
+            if (const std::optional<float> ground = m_GroundHeightQuery(particle.Position.x, particle.Position.z))
+            {
+                particle.Position.y = *ground + particle.GroundOffset;
+            }
+        }
         particle.Rotation += particle.RotationSpeed * particleDeltaTime;
         ++i;
     }
@@ -515,7 +540,11 @@ void ParticleManager::Draw()
         color.w = MathUtil::Clamp01(color.w);
         const Vector2 uvScroll = settings.UvScroll * particle.Age;
         const bool isWrapped = settings.UvScroll != Vector2::Zero;
-        const BatchState state{texture.get(), settings.IsAdditive, isWrapped, settings.SoftDistance};
+        // 侵蝕の門檻は寿命で上がる。モデルは自身の UV1 を持つため使わない（読み込み時にも拒否する）。
+        const bool isEroded = settings.IsErosionEnabled && settings.Facing != ParticleFacing::Mesh;
+        const float erosion = isEroded ?
+            settings.ErosionStart + (settings.ErosionEnd - settings.ErosionStart) * ApplyCurve(settings.ErosionCurve, progress) : 0.0f;
+        const BatchState state{texture.get(), settings.IsAdditive, isWrapped, settings.SoftDistance, isEroded};
         const Matrix attachment = emitter.AttachmentTransform.value_or(Matrix::Identity);
 
         if (settings.Facing == ParticleFacing::Mesh)
@@ -573,6 +602,23 @@ void ParticleManager::Draw()
                 alignedFrame = BuildVelocityFrame(worldPosition, worldVelocity, cameraPosition);
                 width += worldVelocity.Length() * settings.VelocityStretch;
             }
+            else if (settings.Facing == ParticleFacing::Ground)
+            {
+                // 速度の水平成分で向きと伸びを決める。止まった粒子は発射時の向きの局部 +X に寝かせる。
+                Vector3 worldVelocity = Vector3::TransformNormal(particle.Velocity, attachment);
+                worldVelocity.y = 0.0f;
+                alignedFrame = BuildGroundFrame(worldPosition, worldVelocity);
+                if (!alignedFrame)
+                {
+                    alignedFrame = BuildGroundFrame(worldPosition,
+                        Vector3::TransformNormal(Vector3::Transform(Vector3::UnitX, particle.Orientation), attachment));
+                }
+                if (!alignedFrame)
+                {
+                    alignedFrame = BuildGroundFrame(worldPosition, Vector3::UnitX);
+                }
+                width += worldVelocity.Length() * settings.VelocityStretch;
+            }
             else if (settings.Facing == ParticleFacing::Axis || settings.Facing == ParticleFacing::AxisY)
             {
                 // 長手は発射時の向きの局部 +X（AxisY は +Y）。速度が 0 でも向きが残る。
@@ -606,6 +652,7 @@ void ParticleManager::Draw()
                 vertices[corner].Position = Vector3::Transform(Vector3(kCorners[corner].x - 0.5f, kCorners[corner].y - 0.5f, 0.0f), world);
                 vertices[corner].Color = color;
                 vertices[corner].Uv = uvPosition + kCorners[corner] * uvSize;
+                vertices[corner].Uv1 = Vector2(erosion, 0.0f);
             }
             for (const int corner : kQuadOrder)
             {
@@ -688,6 +735,7 @@ void ParticleManager::ApplyDrawState(const BatchState& state, const Color& tint,
     constants.UvOffset = uvOffset;
     // 深度を読めない描画先では柔らかい縁を使わない。
     constants.SoftDistance = m_IsDepthReadable ? state.SoftDistance : 0.0f;
+    constants.ErosionEnabled = state.IsEroded ? 1.0f : 0.0f;
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (SUCCEEDED(context->Map(m_DrawBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
     {
@@ -794,6 +842,15 @@ void ParticleManager::SpawnParticle(EmitterId emitterId)
     // 出現範囲と初速度は発射元の向きで回す。発射後は世界（追従時は追従先）に残る。
     const Vector3 offset(std::cos(angle) * radius, RandomFloat(settings.SpawnHeightMin, settings.SpawnHeightMax), std::sin(angle) * radius);
     particle.Position = emitter.Position + Vector3::Transform(offset, emitter.Rotation);
+    if (settings.IsGroundFollowEnabled && m_GroundHeightQuery && !emitter.AttachmentTransform)
+    {
+        // 発射元の高さではなく、出現位置の地面から spawnHeight だけ上に出す。
+        particle.GroundOffset = offset.y;
+        if (const std::optional<float> ground = m_GroundHeightQuery(particle.Position.x, particle.Position.z))
+        {
+            particle.Position.y = *ground + particle.GroundOffset;
+        }
+    }
     particle.SpawnDelay = RandomFloat(settings.SpawnDelayMin, settings.SpawnDelayMax);
     particle.Velocity = Vector3::Transform(GenerateVelocity(settings), emitter.Rotation) + emitter.Velocity * settings.InheritVelocity;
     particle.Orientation = emitter.Rotation;

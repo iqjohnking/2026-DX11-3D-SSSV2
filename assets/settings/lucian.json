@@ -742,7 +742,7 @@
                     "atPhaseSeconds": 0.0
                 },
                 {
-                    "name": "Effect:DashShock",
+                    "name": "Effect:DashShockBack",
                     "phase": "Main",
                     "atPhaseSeconds": 0.12,
                     "offset": [

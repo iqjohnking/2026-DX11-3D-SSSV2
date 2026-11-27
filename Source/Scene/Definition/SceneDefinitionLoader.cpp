@@ -446,6 +446,18 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             Require(result.BackgroundColor.has_value(), context + " requires a level backgroundColor (the fog color).");
             result.DistanceFog = fog;
         }
+        if (document.contains("wind"))
+        {
+            const std::string context = "Level.wind";
+            const Json& value = JsonData::Object(document, "wind", "Level");
+            JsonData::CheckKeys(value, {"directionDegrees", "effect"}, true, context);
+            StageWindSettings wind;
+            JsonData::Read(value, "directionDegrees", wind.DirectionDegrees, context);
+            JsonData::Read(value, "effect", wind.Effect, context);
+            Require(std::isfinite(wind.DirectionDegrees), context + ".directionDegrees must be finite.");
+            Require(!wind.Effect.empty(), context + ".effect must name a looping effect in assets/settings/particles.json.");
+            result.Wind = wind;
+        }
         const nlohmann::json& objects = document.at("objects");
         Require(objects.is_array(), "objects must be an array.");
         std::set<std::string> objectIds;

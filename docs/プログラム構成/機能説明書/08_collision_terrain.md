@@ -69,9 +69,9 @@
 - **設定**：動作 Phase 的 `allowLedgeFall`；建築碰撞在 [building_colliders.json](../../../assets/settings/building_colliders.json)。
 - **實作**：[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)、[EnvironmentSurfaceQuery.cpp](../../../Source/Collision/EnvironmentSurfaceQuery.cpp)
 
-## 8.8 Desert 高度圖地形
+## 8.8 DesertStage 高度圖地形
 
-Desert 的 StageGround 讀取 16 位元灰階 PNG。每個像素對應一個頂點，灰階正規化後乘上地形的高度倍率。129 × 129 個頂點組成 128 × 128 格，每格切成兩個三角形。地圖每邊 160 個世界單位，格距為 1.25。地形網格與碰撞使用同一份高度資料，碰撞會依與繪製相同的對角線選三角形，再用三角形平面算接地高度。 [高度圖](../../../assets/texture/terrain/desert_height_dune_layers.png) · [網格](../../../Source/Graphics/Model/HeightfieldMesh.cpp) · [高度場碰撞](../../../Source/Collision/HeightfieldCollider.cpp)
+DesertStage 的 StageGround 讀取 16 位元灰階 PNG。每個像素對應一個頂點，灰階正規化後乘上地形的高度倍率。129 × 129 個頂點組成 128 × 128 格，每格切成兩個三角形。地圖每邊 160 個世界單位，格距為 1.25。地形網格與碰撞使用同一份高度資料，碰撞會依與繪製相同的對角線選三角形，再用三角形平面算接地高度。 [高度圖](../../../assets/texture/terrain/desert_height_dune_layers.png) · [網格](../../../Source/Graphics/Model/HeightfieldMesh.cpp) · [高度場碰撞](../../../Source/Collision/HeightfieldCollider.cpp)
 
 生成高度圖時，中央保留一塊平坦的戰鬥區。兩道沙丘的中心、寬度和高度錯開，正面外圈也降低並延後開始上升，讓稜線之間以及後一道稜線與外圈之間有谷地。三條取樣剖面已量到前後峰與谷地，三角面最大坡度約 34.8°。 [生成程式](../../../tools/generate_desert_heightmap.py) · [問題排查與驗證紀錄](../../トラブルシューティング/desert-dune-depth.md)
 
