@@ -209,6 +209,19 @@ struct LucianActionSettings
     }
 };
 
+struct LucianJustEvadeAttackSettings
+{
+    float Radius = 0.0f;
+    float VerticalRange = 0.0f;
+    float RiseHeight = 0.0f;
+    // RiseHeight まで上がる時間。主役は動作終了まで同じ高さで浮く。
+    float RiseSeconds = 0.0f;
+    // 動作の頭から数えて、姿を消して斬る演出の長さ。
+    float InvisibleSeconds = 0.0f;
+    // 反撃の開始から、敵が落下を始めるまでの秒数。
+    float EnemyFallSeconds = 0.0f;
+};
+
 // 各Actionの完全な設定を保持する集合。値は LucianDataLoader がデータファイルから作る。
 struct LucianActionSettingsSet
 {
@@ -247,6 +260,7 @@ struct LucianActionSettingsSet
     LucianActionSettings Dead;
     LucianActionSettings JustEvade;
     LucianActionSettings JustEvadeAttack;
+    LucianJustEvadeAttackSettings JustEvadeAttackLift;
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;

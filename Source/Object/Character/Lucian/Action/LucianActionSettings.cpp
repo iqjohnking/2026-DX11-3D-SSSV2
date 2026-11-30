@@ -431,6 +431,19 @@ bool LucianActionSettingsSet::IsValid() const
         JustEvadeAttack.Phases[0].Animation != LucianAnimationState::JustEvadeAttack ||
         JustEvadeAttack.Phases[0].End != End::Time || JustEvadeAttack.Phases[0].DurationSeconds <= 0.0f) return false;
 
+    const LucianJustEvadeAttackSettings& lift = JustEvadeAttackLift;
+    const float counterSeconds = JustEvadeAttack.Phases[0].DurationSeconds;
+    if (!MathUtil::IsNonNegative(lift.Radius) || lift.Radius <= 0.0f ||
+        !MathUtil::IsNonNegative(lift.VerticalRange) || lift.VerticalRange <= 0.0f ||
+        !MathUtil::IsNonNegative(lift.RiseHeight) || lift.RiseHeight <= 0.0f ||
+        !MathUtil::IsNonNegative(lift.RiseSeconds) || lift.RiseSeconds <= 0.0f || lift.RiseSeconds > counterSeconds ||
+        !MathUtil::IsNonNegative(lift.InvisibleSeconds) || lift.InvisibleSeconds <= 0.0f || lift.InvisibleSeconds > counterSeconds ||
+        !MathUtil::IsNonNegative(lift.EnemyFallSeconds) || lift.EnemyFallSeconds < lift.RiseSeconds ||
+        JustEvadeAttack.Attack.Strength != HitStrength::Light)
+    {
+        return false;
+    }
+
     // 二段ジャンプの上昇速度と、空中重攻撃の落下速度が必要。
     return DoubleJump.JumpVelocity > 0.0f && AirHeavyAttack.Phases[2].FallSpeed > 0.0f;
 }

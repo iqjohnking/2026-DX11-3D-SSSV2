@@ -904,6 +904,55 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     const FieldUsage usage = GetFieldUsage(editor.ActionSettings, actionSettings);
     const bool isAttack = usage.IsAttack;
     bool isChanged = DrawPhases(actionSettings, usage);
+    if (&actionSettings == &editor.ActionSettings.JustEvadeAttack &&
+        ImGui::CollapsingHeader("Counterattack lift", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        LucianJustEvadeAttackSettings& lift = editor.ActionSettings.JustEvadeAttackLift;
+        const float durationSeconds = actionSettings.Phases.front().DurationSeconds;
+        isChanged |= Number("Radius", lift.Radius);
+        isChanged |= Number("Vertical range", lift.VerticalRange);
+        isChanged |= Number("Rise height", lift.RiseHeight);
+        isChanged |= Number("Rise seconds", lift.RiseSeconds);
+        ImGui::SetItemTooltip("主役と敵が、設定した高さまで上がる時間です。");
+        isChanged |= Number("Invisible seconds", lift.InvisibleSeconds);
+        ImGui::SetItemTooltip("反撃の開始から、主役が姿を消して斬る演出が終わるまでの時間です。");
+        isChanged |= Number("Enemy fall time (s)", lift.EnemyFallSeconds);
+        ImGui::SetItemTooltip("反撃の開始から、敵が落ち始めるまでの時間です。主役は反撃が終わると落ち始めます。");
+        ImGui::Text("上昇完了 %.2f 秒  /  主役の落下 %.2f 秒  /  敵の落下 %.2f 秒",
+            lift.RiseSeconds, durationSeconds, lift.EnemyFallSeconds);
+
+        std::optional<float> lastHitboxOffSeconds;
+        bool isHitboxAfterEnemyFall = false;
+        bool isHitboxAfterActionEnd = false;
+        for (const LucianActionEventDefinition& event : actionSettings.Events)
+        {
+            const LucianActionEventKind kind = GetLucianActionEventKind(event.Name);
+            if ((kind != LucianActionEventKind::HitboxOn && kind != LucianActionEventKind::HitboxOff) ||
+                event.TimeBasis == LucianEventTime::ClipRatio)
+            {
+                continue;
+            }
+            const float seconds = (event.TimeBasis == LucianEventTime::PhaseSeconds) ? event.Time : event.Time * durationSeconds;
+            if (kind == LucianActionEventKind::HitboxOff)
+            {
+                lastHitboxOffSeconds = std::max(lastHitboxOffSeconds.value_or(0.0f), seconds);
+            }
+            isHitboxAfterEnemyFall |= kind == LucianActionEventKind::HitboxOn && seconds > lift.EnemyFallSeconds;
+            isHitboxAfterActionEnd |= seconds > durationSeconds;
+        }
+        if (lastHitboxOffSeconds)
+        {
+            ImGui::Text("最後の攻撃判定終了 %.2f 秒", *lastHitboxOffSeconds);
+        }
+        if (isHitboxAfterActionEnd)
+        {
+            ImGui::TextColored(kWarningColor, "反撃の長さを超える攻撃判定イベントがあります。Events で時刻を確認してください。");
+        }
+        if (isHitboxAfterEnemyFall)
+        {
+            ImGui::TextColored(kWarningColor, "敵が落ち始めた後にも攻撃判定が開きます。後半の攻撃が外れる場合があります。");
+        }
+    }
     if (ImGui::CollapsingHeader("Movement and input"))
     {
         ImGui::TextDisabled("Grayed-out fields are not read by this action.");

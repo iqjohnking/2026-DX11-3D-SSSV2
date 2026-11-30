@@ -243,9 +243,7 @@ private:
     // Launch で浮かせた敵と浮遊の長さ。反撃の終了時に浮遊を止める。
     std::vector<std::uint64_t> m_JustEvadeLiftedIds;
     // 敵を上昇させた後に、その高さで浮かせたままにする秒数。
-    float m_JustEvadeLiftHoldSeconds = 0.0f;
     LucianJustEvadeSettings m_JustEvadeSettings{};
-    LucianJustEvadeAttackSettings m_JustEvadeAttackSettings{};
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
     ColliderId m_SwordColliderId = 0;

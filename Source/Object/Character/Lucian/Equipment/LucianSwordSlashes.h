@@ -36,6 +36,7 @@ class LucianSwordSlashes final
 {
 public:
     void SetSettings(const LucianSwordSlashSettings& settings) { m_Settings = settings; }
+    const LucianSwordSlashSettings& GetSettings() const { return m_Settings; }
     // seconds はこの演出全体の長さ。isOriginalSwordHidden は、演出の間、本体の剣を描かず判定も開かないか。
     void Begin(float seconds, bool isOriginalSwordHidden, LucianSword& sword);
     // deltaSeconds は使う動作と同じ時間（ゲーム時間）。0 なら進めず、今の姿勢を保つ。

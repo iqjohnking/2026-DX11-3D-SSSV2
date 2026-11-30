@@ -138,7 +138,6 @@ bool LucianCharacter::Initialize(std::string& error)
     m_LockOn.SetSettings(data.LockOn);
     m_LockFraming = data.LockFraming;
     m_JustEvadeSettings = data.JustEvade;
-    m_JustEvadeAttackSettings = data.JustEvadeAttack;
     m_ShockwaveSettings = data.AirHeavyShockwave;
     m_SwordSlashes.SetSettings(data.SwordSlashes);
     m_DeathSettings = data.Death;
@@ -689,6 +688,11 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionS
         error = "Invalid actions or incompatible animation playback. Check phases, events and cancel windows.";
         return false;
     }
+    if (actionSettingsSet.JustEvadeAttackLift.InvisibleSeconds < m_SwordSlashes.GetSettings().MaxSeconds)
+    {
+        error = "actions.JustEvadeAttack.lift.invisibleSeconds must be at least swordSlashes.maxSeconds.";
+        return false;
+    }
     LucianAnimationController::PlaybackTable playbacks{};
     for (std::size_t index = 0; index < playbacks.size(); ++index)
     {
@@ -1012,8 +1016,9 @@ void LucianCharacter::UpdateJustEvadeAreaCollider()
     }
     // 足元を中心に、水平は半径、上下は verticalRange ずつの円柱。
     area->cylinder.Center = GetTransform().GetPosition();
-    area->cylinder.Radius = m_JustEvadeAttackSettings.Radius;
-    area->cylinder.Height = m_JustEvadeAttackSettings.VerticalRange * 2.0f;
+    const LucianJustEvadeAttackSettings& lift = m_ActionSettings.JustEvadeAttackLift;
+    area->cylinder.Radius = lift.Radius;
+    area->cylinder.Height = lift.VerticalRange * 2.0f;
     area->Attack = *attackSettings;
     area->IsEnabled = true;
 }
@@ -1168,7 +1173,8 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
 
         if (IsBlockedByStage(targetCenter)) return;
 
-        character->StartLift(m_JustEvadeAttackSettings.RiseHeight, m_JustEvadeAttackSettings.RiseSeconds, m_JustEvadeLiftHoldSeconds);
+        const LucianJustEvadeAttackSettings& lift = m_ActionSettings.JustEvadeAttackLift;
+        character->StartLift(lift.RiseHeight, lift.RiseSeconds, lift.EnemyFallSeconds - lift.RiseSeconds);
         m_JustEvadeLiftedIds.push_back(other.GetId());
         return;
     }

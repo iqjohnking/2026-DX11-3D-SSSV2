@@ -35,19 +35,6 @@ struct LucianJustEvadeSettings
     float SlowSeconds = 0.0f;
 };
 
-struct LucianJustEvadeAttackSettings
-{
-    float Radius = 0.0f;
-    float VerticalRange = 0.0f;
-    float RiseHeight = 0.0f;
-    // RiseHeight まで一気に上がる秒数。その後は動作の終わりまで同じ高さで浮く。
-    float RiseSeconds = 0.0f;
-    // 動作の頭から数えて、姿を消して斬る演出の長さ。
-    float InvisibleSeconds = 0.0f;
-    // 反撃が終わって主役が通常の空中へ戻った後も、敵を浮かせておく秒数。この間に空中攻撃でつなげる。
-    float EnemyHoldSeconds = 0.0f;
-};
-
 // 空中重攻撃の着地爆発。足元の高さから Height まで上がる円柱で、中心は主役の前方 ForwardOffset。
 struct LucianAirHeavyShockwaveSettings
 {
@@ -90,7 +77,6 @@ struct LucianCharacterData
     LucianLockOnSettings LockOn{};
     CameraLockFramingSettings LockFraming{};
     LucianJustEvadeSettings JustEvade{};
-    LucianJustEvadeAttackSettings JustEvadeAttack{};
     LucianAirHeavyShockwaveSettings AirHeavyShockwave{};
     LucianSwordSlashSettings SwordSlashes{};
     LucianAfterimageSettings Afterimage{};

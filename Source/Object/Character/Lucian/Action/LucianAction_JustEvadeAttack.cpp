@@ -1,7 +1,5 @@
 ﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
 
-#include <algorithm>
-
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/ObjectManager.h"
 
@@ -19,12 +17,11 @@ bool LucianActionController::BeginJustEvadeAttack()
     m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     EnterSwordAttack(Vector3::Zero);
-    const LucianJustEvadeAttackSettings& settings = m_Character.m_JustEvadeAttackSettings;
-    // 「ハッ！」と一気に上がり、動作の終わりまでその高さで浮く。敵は同じ上がり方で、主役が戻った後も EnemyHoldSeconds だけ浮く。
-    const float holdSeconds = std::max(GetCurrentPhaseDurationSeconds() - settings.RiseSeconds, 0.0f);
+    const LucianJustEvadeAttackSettings& settings = m_Character.m_ActionSettings.JustEvadeAttackLift;
+    // 主役は動作終了まで浮く。敵が落ち始める時刻は別に設定する。
+    const float holdSeconds = GetCurrentPhaseDurationSeconds() - settings.RiseSeconds;
     // 範囲判定をこのフレームだけ開き、捕まえた敵を浮かせる（LucianCharacter::OnCollision の Launch）。
     m_Character.m_JustEvadeLiftedIds.clear();
-    m_Character.m_JustEvadeLiftHoldSeconds = holdSeconds + settings.EnemyHoldSeconds;
     m_Character.OpenJustEvadeArea(LucianCharacter::JustEvadeAreaMode::Launch);
     m_Character.EndJustEvadeAreaWindow();
     // 主役も敵と同じ高さへ跳ぶ。攻撃は JSON の HitboxOn／HitboxOff で開く範囲判定が与える。

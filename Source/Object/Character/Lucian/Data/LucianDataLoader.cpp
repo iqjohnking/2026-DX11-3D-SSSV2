@@ -33,6 +33,8 @@ namespace
     using Json = nlohmann::json;
     // lucian_animations.json の形式。2 で混合時間を遷移設定へ移した。
     constexpr int kFormatVersion = 3;
+    constexpr int kCharacterFormatVersion = 11;
+    constexpr int kLegacyCharacterFormatVersion = 10;
 
     using LucianActionTable::kActionSettings;
     using LucianActionTable::kAnimations;
@@ -380,7 +382,36 @@ namespace
         }
     }
 
-    LucianActionSettingsSet ReadActionSettingsSet(const Json& document, const std::string& context)
+    void ReadJustEvadeAttackLift(const Json& object, bool isLegacy, float durationSeconds,
+        LucianJustEvadeAttackSettings& lift, const std::string& context)
+    {
+        const char* fallKey = isLegacy ? "enemyHoldSeconds" : "enemyFallSeconds";
+        JsonData::CheckKeys(object, {"radius", "verticalRange", "riseHeight", "riseSeconds", "invisibleSeconds", fallKey}, true, context);
+        JsonData::ReadPositive(object, "radius", lift.Radius, context);
+        JsonData::ReadPositive(object, "verticalRange", lift.VerticalRange, context);
+        JsonData::ReadPositive(object, "riseHeight", lift.RiseHeight, context);
+        JsonData::ReadPositive(object, "riseSeconds", lift.RiseSeconds, context);
+        JsonData::ReadPositive(object, "invisibleSeconds", lift.InvisibleSeconds, context);
+        JsonData::ReadNonNegative(object, fallKey, lift.EnemyFallSeconds, context);
+        if (isLegacy)
+        {
+            lift.EnemyFallSeconds += durationSeconds;
+        }
+        if (lift.RiseSeconds > durationSeconds)
+        {
+            JsonData::Fail(context + ".riseSeconds", "must not exceed the counterattack duration.");
+        }
+        if (lift.InvisibleSeconds > durationSeconds)
+        {
+            JsonData::Fail(context + ".invisibleSeconds", "must not exceed the counterattack duration.");
+        }
+        if (!std::isfinite(lift.EnemyFallSeconds) || lift.EnemyFallSeconds < lift.RiseSeconds)
+        {
+            JsonData::Fail(context + "." + fallKey, "the enemy must finish rising before falling.");
+        }
+    }
+
+    LucianActionSettingsSet ReadActionSettingsSet(const Json& document, const Json& legacyCounter, const std::string& context)
     {
         LucianActionSettings defaults;
         ReadActionSettings(JsonData::Object(document, "actionDefaults", context), defaults, true, context + ".actionDefaults");
@@ -444,7 +475,25 @@ namespace
                 actionSettings.Phases.push_back(phase);
             }
             entry.erase("phases");
+            if (member == &LucianActionSettingsSet::JustEvadeAttack)
+            {
+                const float durationSeconds = actionSettings.Phases.front().DurationSeconds;
+                if (legacyCounter.is_null())
+                {
+                    const Json& lift = JsonData::Object(entry, "lift", actionContext);
+                    ReadJustEvadeAttackLift(lift, false, durationSeconds, result.JustEvadeAttackLift, actionContext + ".lift");
+                    entry.erase("lift");
+                }
+                else
+                {
+                    ReadJustEvadeAttackLift(legacyCounter, true, durationSeconds, result.JustEvadeAttackLift, context + ".justEvadeAttack");
+                }
+            }
             ReadActionSettings(entry, actionSettings, false, actionContext);
+            if (member == &LucianActionSettingsSet::JustEvadeAttack && actionSettings.Attack.Strength != HitStrength::Light)
+            {
+                JsonData::Fail(actionContext + ".attack.strength", "must be Light for the lift attack.");
+            }
             if (member == &LucianActionSettingsSet::DashForward || member == &LucianActionSettingsSet::DashBackward ||
                 member == &LucianActionSettingsSet::AirDashForward || member == &LucianActionSettingsSet::AirDashBackward)
             {
@@ -867,19 +916,6 @@ namespace
         }
     }
 
-    void ReadJustEvadeAttack(const Json& document, LucianCharacterData& data, const std::string& context)
-    {
-        const std::string counterContext = context + ".justEvadeAttack";
-        const Json& counter = JsonData::Object(document, "justEvadeAttack", context);
-        JsonData::CheckKeys(counter, {"radius", "verticalRange", "riseHeight", "riseSeconds", "invisibleSeconds", "enemyHoldSeconds"}, true, counterContext);
-        JsonData::ReadPositive(counter, "radius", data.JustEvadeAttack.Radius, counterContext);
-        JsonData::ReadPositive(counter, "verticalRange", data.JustEvadeAttack.VerticalRange, counterContext);
-        JsonData::ReadPositive(counter, "riseHeight", data.JustEvadeAttack.RiseHeight, counterContext);
-        JsonData::ReadPositive(counter, "riseSeconds", data.JustEvadeAttack.RiseSeconds, counterContext);
-        JsonData::ReadPositive(counter, "invisibleSeconds", data.JustEvadeAttack.InvisibleSeconds, counterContext);
-        JsonData::ReadNonNegative(counter, "enemyHoldSeconds", data.JustEvadeAttack.EnemyHoldSeconds, counterContext);
-    }
-
     void ReadAirHeavyShockwave(const Json& document, LucianCharacterData& data, const std::string& context)
     {
         const std::string shockwaveContext = context + ".airHeavyShockwave";
@@ -1000,13 +1036,24 @@ namespace
         if (deathEffect.IsLooping) JsonData::Fail(deathContext + ".effect", "must be a burst effect.");
     }
 
-    LucianCharacterData DecodeCharacter(const Json& document)
+    LucianCharacterData DecodeCharacter(Json document)
     {
         const std::string context = LucianDataLoader::kCharacterPath;
-        // 9 で死亡演出、10 で特殊運鏡（cameraShots）を追加した。
-        JsonData::RequireFormatVersion(document, 10, context);
+        int version = 0;
+        JsonData::Read(document, "formatVersion", version, context);
+        Json legacyCounter;
+        // 旧形式の追加滞空時間は、読み込み時に反撃開始からの時刻に直す。
+        if (version == kLegacyCharacterFormatVersion)
+        {
+            legacyCounter = JsonData::Object(document, "justEvadeAttack", context);
+            document.erase("justEvadeAttack");
+        }
+        else
+        {
+            JsonData::RequireFormatVersion(document, kCharacterFormatVersion, context);
+        }
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "justEvadeAttack", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
+            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
         LucianCharacterData data;
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
@@ -1023,30 +1070,15 @@ namespace
         const std::string earContext = context + ".earSpring";
         data.EarSpring = DecodeBoneSpring(JsonData::Object(document, "earSpring", context), earContext);
         ReadJustEvade(document, data, context);
-        ReadJustEvadeAttack(document, data, context);
         ReadAirHeavyShockwave(document, data, context);
         ReadAfterimage(document, data, context);
         data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
         ReadLockOn(document, data, context);
         ReadDeath(document, data, context);
-        data.ActionSettings = ReadActionSettingsSet(document, context);
-        // 反撃は、動作の前半（invisibleSeconds）で swordSlashes を使う。それより長い斬撃は途中で切れる。
-        const float counterSeconds = data.ActionSettings.JustEvadeAttack.Phases.front().DurationSeconds;
-        if (data.JustEvadeAttack.InvisibleSeconds > counterSeconds)
+        data.ActionSettings = ReadActionSettingsSet(document, legacyCounter, context);
+        if (data.SwordSlashes.MaxSeconds > data.ActionSettings.JustEvadeAttackLift.InvisibleSeconds)
         {
-            JsonData::Fail(context + ".justEvadeAttack.invisibleSeconds", "must not exceed actions.JustEvadeAttack.phases[0].durationSeconds.");
-        }
-        if (data.JustEvadeAttack.RiseSeconds > counterSeconds)
-        {
-            JsonData::Fail(context + ".justEvadeAttack.riseSeconds", "must not exceed actions.JustEvadeAttack.phases[0].durationSeconds.");
-        }
-        if (data.SwordSlashes.MaxSeconds > data.JustEvadeAttack.InvisibleSeconds)
-        {
-            JsonData::Fail(context + ".swordSlashes.maxSeconds", "must not exceed justEvadeAttack.invisibleSeconds.");
-        }
-        if (data.ActionSettings.JustEvadeAttack.Attack.Strength != HitStrength::Light)
-        {
-            JsonData::Fail(context + ".actions.JustEvadeAttack.attack.strength", "must be Light for the lift attack.");
+            JsonData::Fail(context + ".swordSlashes.maxSeconds", "must not exceed actions.JustEvadeAttack.lift.invisibleSeconds.");
         }
         return data;
     }
@@ -1446,6 +1478,16 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
             RemoveDefaults(entry, document["actionDefaults"]);
             document["actions"][name] = std::move(entry);
         }
+        const LucianJustEvadeAttackSettings& lift = actionSettingsSet.JustEvadeAttackLift;
+        document["actions"]["JustEvadeAttack"]["lift"] = {
+            {"radius", JsonData::Number(lift.Radius)},
+            {"verticalRange", JsonData::Number(lift.VerticalRange)},
+            {"riseHeight", JsonData::Number(lift.RiseHeight)},
+            {"riseSeconds", JsonData::Number(lift.RiseSeconds)},
+            {"invisibleSeconds", JsonData::Number(lift.InvisibleSeconds)},
+            {"enemyFallSeconds", JsonData::Number(lift.EnemyFallSeconds)}};
+        document["formatVersion"] = kCharacterFormatVersion;
+        document.erase("justEvadeAttack");
         document["freeTransitions"] = WriteTransitions(actionSettingsSet.FreeTransitions);
         OrderedJson& shots = document["cameraShots"];
         shots = OrderedJson::object();
