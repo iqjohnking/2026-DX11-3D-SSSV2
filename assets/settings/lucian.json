@@ -1183,39 +1183,27 @@
                     "lingerSeconds": 0.3
                 },
                 {
-                    "name": "Effect:SwordLightning",
-                    "phase": "Charge",
-                    "atPhaseSeconds": 1.5,
-                    "offset": [
-                        0.0,
-                        0.0,
-                        0.0
-                    ],
-                    "attach": "Sword",
-                    "lingerSeconds": 0.3
-                },
-                {
                     "name": "Sound:JustEvade",
                     "phase": "Charge",
-                    "atPhaseSeconds": 1.5
+                    "atPhaseSeconds": 0.8
                 },
                 {
                     "name": "Effect:HeavyChargeFull",
                     "phase": "Charge",
-                    "atPhaseSeconds": 1.5,
+                    "atPhaseSeconds": 0.8,
                     "offset": [
                         0.0,
-                        1.1,
-                        -0.3
+                        0.75,
+                        -0.1
                     ]
                 }
             ],
             "chargeLevels": [
                 {
-                    "minSeconds": 1.5,
+                    "minSeconds": 0.8,
                     "attack": {
                         "damage": 20,
-                        "knockbackSpeed": 40.0,
+                        "knockbackSpeed": 6.0,
                         "launchSpeed": 5.0,
                         "knockbackSeconds": 0.45,
                         "shakeDistance": 0.035,

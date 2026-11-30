@@ -59,13 +59,6 @@ void LucianActionController::UpdateHeavyAttack()
     }
 }
 
-// ロック中の相手、なければ画面で狙える一番の候補。どちらもなければ nullopt（正面へ決まった距離だけ詰める）。
-std::optional<Vector3> LucianActionController::FindHeavyRushTarget() const
-{
-    if (std::optional<Vector3> locked = m_Character.GetLockOnTargetPosition()) return locked;
-    return m_Character.GetLockOnCandidatePosition();
-}
-
 // 放した段階に詰め寄りがあり、相手がまだ振りの届く距離より遠ければ詰め寄りを始める。始めなければ false（すぐ振る）。
 bool LucianActionController::BeginHeavyRush()
 {
@@ -78,13 +71,12 @@ bool LucianActionController::BeginHeavyRush()
     const LucianChargeLevelSettings& level = settings->ChargeLevels[*levelIndex];
     if (level.RushSpeed <= 0.0f || level.RushMaxDistance <= 0.0f) return false;
 
-    const Vector3 position = m_Character.GetTransform().GetPosition();
-    m_HeavyRushFixedTarget = FindHeavyRushTarget();
+    // ロックしていなければ、詰め寄りを始める時点の正面に進む。
     Vector3 direction = Vector3::TransformNormal(Vector3::Forward,
         DirectX::SimpleMath::Matrix::CreateRotationY(m_Character.GetTransform().GetRotation().y));
-    if (m_HeavyRushFixedTarget)
+    if (const std::optional<Vector3> target = m_Character.GetLockOnTargetPosition())
     {
-        const Vector3 toTarget = Horizontal(*m_HeavyRushFixedTarget - position);
+        const Vector3 toTarget = Horizontal(*target - m_Character.GetTransform().GetPosition());
         if (toTarget.Length() <= level.RushStopDistance) return false;
         direction = toTarget;
     }
@@ -114,8 +106,7 @@ bool LucianActionController::IsHeavyRushArrived() const
     if (m_HeavyRushSpeed <= 0.0f) return true;
     if (m_HeavyRushSeconds * m_HeavyRushSpeed >= m_HeavyRushMaxDistance) return true;
 
-    const std::optional<Vector3> locked = m_Character.GetLockOnTargetPosition();
-    const std::optional<Vector3> target = locked ? locked : m_HeavyRushFixedTarget;
+    const std::optional<Vector3> target = m_Character.GetLockOnTargetPosition();
     return target && Horizontal(*target - m_Character.GetTransform().GetPosition()).Length() <= m_HeavyRushStopDistance;
 }
 

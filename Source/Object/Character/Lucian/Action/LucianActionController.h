@@ -264,7 +264,6 @@ private:
     bool BeginHeavyRush();
     bool IsHeavyRushArrived() const;
     DirectX::SimpleMath::Vector3 UpdateHeavyRushVelocity(float deltaTime);
-    std::optional<DirectX::SimpleMath::Vector3> FindHeavyRushTarget() const;
 
     bool BeginAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAirHeavyAttack();
@@ -384,8 +383,6 @@ private:
     float m_HeavyRushMaxDistance = 0.0f;
     float m_HeavyRushStopDistance = 0.0f;
     DirectX::SimpleMath::Vector3 m_HeavyRushDirection = DirectX::SimpleMath::Vector3::Zero;
-    // ロックしていない時に狙った位置（開始時に一度だけ決める）。
-    std::optional<DirectX::SimpleMath::Vector3> m_HeavyRushFixedTarget;
     // 走り続ける意図（入力が Run でなくても走る）。Actionとは独立し、停止・Walk・攻撃開始で解除する。
     bool m_HasRunIntent = false;
     bool m_CanContinueDashAsRun = false;

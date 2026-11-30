@@ -272,11 +272,12 @@ namespace
     };
     constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
-    // 選択肢に出す sounds.json の SE 名と particles.json のエフェクト名。毎フレーム読み直さず、初回と再読込ボタンでだけ読む。
+    // SE の名前とエフェクト名・ループ設定は、初回と再読込ボタンでだけ読む。
     struct EventResourceNames
     {
         std::vector<std::string> Sounds;
         std::vector<std::string> Effects;
+        std::map<std::string, bool, std::less<>> LoopingByEffect;
         // lucian.json の cameraShots の名前。編集中の設定から毎回作り直す。
         std::vector<std::string> CameraShots;
         std::string Error;
@@ -303,7 +304,16 @@ namespace
         {
             names.Error = "sounds.json: " + error;
         }
-        if (!ParticleEffectPresets::GetEffectNames(names.Effects, error))
+        ParticleEffectPresets::Document particles;
+        if (ParticleEffectPresets::LoadDocument(particles, error))
+        {
+            for (const auto& [name, effect] : particles.Effects)
+            {
+                names.Effects.push_back(name);
+                names.LoopingByEffect.emplace(name, effect.IsLooping);
+            }
+        }
+        else
         {
             names.Error += (names.Error.empty() ? "" : "\n") + std::string("particles.json: ") + error;
         }
@@ -450,6 +460,7 @@ namespace
             else if (kind == EventKind::Effect)
             {
                 isChanged |= SelectEventResource("Particle", kLucianEffectEventPrefix, event.Name, resources.Effects);
+                ImGui::SetItemTooltip("このイベントで再生するパーティクルを選びます。");
             }
             else if (kind == EventKind::Camera)
             {
@@ -534,11 +545,36 @@ namespace
                     event.Attach = static_cast<LucianEffectAttach>(attach);
                     isChanged = true;
                 }
-                ImGui::SetItemTooltip("Sword: the offset is in the sword's local space, measured from the blade base. The effect's local Y runs along the blade, so spawnHeight covers the blade.");
+                ImGui::SetItemTooltip("パーティクルを出す位置の基準を、キャラクターと剣から選びます。");
                 isChanged |= ImGui::InputFloat3("Local offset", &event.Offset.x);
-                isChanged |= ImGui::InputFloat("Linger seconds", &event.LingerSeconds, 0.05f, 0.1f, "%.2f");
-                ImGui::SetItemTooltip("Keep emitting this long after the owning phase ends. An interrupted action still stops it at once.");
-                event.LingerSeconds = std::max(event.LingerSeconds, 0.0f);
+                ImGui::SetItemTooltip("選んだ基準から、パーティクルを出す位置をずらします。剣を選んだ場合は、刀身の根元が基準です。");
+
+                const std::string_view effectName = GetLucianActionEventResourceName(event.Name);
+                const std::map<std::string, bool, std::less<>>::const_iterator effect = resources.LoopingByEffect.find(effectName);
+                const char* lingerHint = "蓄力など、指定した段階が終わってからも、パーティクルが発生し続ける時間です。"
+                    "動作そのものが終わるか、中断された時点で発生は止まります。";
+                const bool isLingerEnabled = effect != resources.LoopingByEffect.end() && effect->second && event.Phase.has_value();
+                if (effect == resources.LoopingByEffect.end())
+                {
+                    lingerHint = "パーティクルの設定が見つかりません。";
+                }
+                else if (!effect->second)
+                {
+                    lingerHint = "一度だけ発生するエフェクトなので、この項目は使いません。";
+                }
+                else if (!event.Phase.has_value())
+                {
+                    lingerHint = "発生が終わる基準となる段階を指定したときに使えます。段階を指定しない場合は、動作が終わると発生も止まります。";
+                }
+
+                ImGui::BeginDisabled(!isLingerEnabled);
+                if (ImGui::InputFloat("Linger seconds", &event.LingerSeconds, 0.05f, 0.1f, "%.2f"))
+                {
+                    event.LingerSeconds = std::max(event.LingerSeconds, 0.0f);
+                    isChanged = true;
+                }
+                ImGui::EndDisabled();
+                ImGui::SetItemTooltip("%s", lingerHint);
             }
             if (ImGui::Button("Remove event"))
             {
