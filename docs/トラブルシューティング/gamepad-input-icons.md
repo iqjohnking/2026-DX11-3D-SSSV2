@@ -32,13 +32,24 @@ V2 舊的 `result_screen.png` 圖檔本身就少了「リザルト画面」最�
 
 標題與結果的置中提示位置可用 `screenPromptTopRatio` 調整，目前從畫面高度的 78% 開始。 [提示位置](../../assets/settings/gamepad_icons.json)
 
+## 5. 標題與暫停選單用文本標記指定圖示
+
+2026-11-30 起，標題、標題展示和暫停選單的提示改由 `ui_text.json` 的文字決定圖示，例如 `"!input(startGame) 開始遊戲"`。標記在哪裡，圖示就畫在哪裡，同一句可放多個；圖示和文字之間的空白照原文。`GamepadIcons::DrawInputPrompts()` 把文字片段和圖示一起量寬，沿用置中與寬度不足時的縮放。只有這個函式解析標記，未知名稱保留原字串並在 Debug 輸出回報一次。 [提示排版](../../Source/UI/Elements/GamepadIcons.cpp) · [選單提示](../../Source/UI/Pause/PauseMenuView.cpp)
+
+名稱來自 `InputActions.cpp` 的 `kMenuBindings`，讀取輸入和提示共用這張表，各列第一個鍵就是提示用的代表鍵：`pause`、`startGame`、`quit`、`menuUp`／`Down`／`Left`／`Right`、`menuConfirm`、`menuBack`、`menuPreviousPage`、`menuNextPage`、`menuResetItem`、`menuResetPage`、`menuToggleHud`。組合名稱 `menuVertical`、`menuHorizontal`、`menuDirections` 由各方向操作的綁定合成（手把畫一張十字鍵圖，鍵盤畫方向鍵）；拍照用的 `cameraMove`（WASD／左搖桿）、`cameraHeight`（Q E／ZL ZR）、`cameraLook`（滑鼠右鍵拖曳／右搖桿）對應自由鏡頭的直寫輸入。某裝置沒有對應圖示時不畫圖。鍵鼠圖示路徑在 `gamepad_icons.json` 的 `keyboardMouseTextures`。 [綁定表](../../Source/Input/InputActions.cpp) · [圖示設定](../../assets/settings/gamepad_icons.json)
+
+顯示哪一套圖示由最近一次有效輸入決定，啟動時預設手把。同一次改動讓 Esc 也綁到 `menuBack`：在設定頁和確認框按 Esc 會回上一頁，不再直接關閉暫停選單；P 和手把 ＋ 仍會直接回到遊戲。 [暫停選單](../../Source/UI/Pause/PauseMenu.cpp)
+
+鍵鼠圖示取自 [Keyboard Mouse Input Icon Pack Free](https://amanz.itch.io/keyboard-mouse-icon-pack-free)（Amanz），使用原始 PNG。授權資訊見素材頁的 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 欄位。
+
 ## 疑難排解
 
 | 症狀 | 先看哪裡 |
 | --- | --- |
 | 啟動時回報某張圖示載入失敗 | 錯誤會列出 `gamepad_icons.json` 的 `textures` 鍵。比對該鍵的完整路徑和素材根目錄。使用 `SSS_ASSET_ROOT` 時也要確認它指到同一套素材。 |
 | HUD 的跳躍或攻擊圖示不符 | 先查 `InputActions` 的手把綁定與 `GetGamepadHintControl()` 回傳值，再核對 `gamepad_icons.json` 的 PNG。右側四顆鍵用 `FaceDown`／`FaceRight`／`FaceLeft`／`FaceUp` 表示位置。 |
-| 用鍵鼠時仍顯示手把按鍵 | 這是目前固定手把圖示的設計。鍵鼠實際操作可查 `InputActions.cpp`。 |
+| 標題或暫停選單的鍵鼠／手把圖示沒切換 | 查 `InputActions::IsGamepadLastUsed()`。手把要按鍵或搖桿越過死區，鍵鼠要按鍵、點擊、滾輪或移動滑鼠；剛連線不會切換。右上角的 HUD 派生提示也會切換（鍵鼠側由 `GetKeyboardMouseHintControl()` 取得，攻擊優先顯示滑鼠鍵）；結果和讀取失敗畫面仍固定手把圖示。 |
+| 提示裡出現 `!input(...)` 原字串 | 名稱未知。Debug 輸出會列出 `ui_text.json.texts.<鍵>.<語言>` 與名稱，可用的名稱見第 5 節。 |
 | 選單底欄蓋住圖示 | 查 `PauseMenuView::Draw()` 的順序。`DrawPrompts()` 應在 `m_Quads.Draw()` 之後。 |
 | 圖示太擠或想調位置 | HUD 查 `action_hints.json` 的 `style`，選單查 `pause_menu.json` 的 `style.footerTextTop`、`style.footerTextHeight`，共用間距查 `gamepad_icons.json` 的 `iconTextGapRatio`、`promptGapRatio`。 |
 | 換了主標圖後舊字又露出來 | 新圖也要先把舊提示從 PNG 抹掉，程式不會裁切。 |

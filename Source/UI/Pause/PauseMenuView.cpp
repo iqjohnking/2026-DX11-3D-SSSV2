@@ -124,50 +124,29 @@ void PauseMenuView::DrawPrompts(const DrawContext& c, GamepadIcons& icons)
     style.Color = D2D1::ColorF(s.Text.x, s.Text.y, s.Text.z, s.Text.w);
     const Vector2 position{0.0f, c.Height * s.FooterTextTop};
     const Vector2 size{c.Width, c.Height * s.FooterTextHeight};
-    const UiTextData& texts = c.Texts;
-    using Control = GamepadControl;
-
+    // 画像は各文の !input(名前) で決まる。
     if (c.State.Screen == PauseMenuScreen::PhotoMode)
     {
-        const GamepadPrompt prompts[] =
-        {
-            {texts.GetText(UiTextId::PromptMove), Control::LeftStick},
-            {texts.GetText(UiTextId::PromptHeight), Control::ZL, Control::ZR},
-            {texts.GetText(UiTextId::PromptLook), Control::RightStick},
-            {texts.GetText(UiTextId::PromptToggleHud), Control::FaceUp},
-            {texts.GetText(UiTextId::PromptBack), Control::FaceRight, Control::Plus},
-        };
-        icons.DrawPrompts(c.TextTarget, style, prompts, position, size);
+        constexpr UiTextId kPrompts[] = {UiTextId::PromptMove, UiTextId::PromptHeight, UiTextId::PromptLook,
+            UiTextId::PromptToggleHud, UiTextId::PromptBackOrPause};
+        icons.DrawInputPrompts(c.TextTarget, style, c.Texts, kPrompts, position, size);
         return;
     }
     if (c.State.Screen == PauseMenuScreen::Options)
     {
-        const GamepadPrompt prompts[] =
-        {
-            {texts.GetText(UiTextId::PromptSelect), Control::DpadVertical},
-            {texts.GetText(UiTextId::PromptAdjust), Control::DpadHorizontal},
-            {texts.GetText(UiTextId::PromptChangeTab), Control::L, Control::R},
-            {texts.GetText(UiTextId::PromptResetItem), Control::FaceUp},
-            {texts.GetText(UiTextId::PromptResetTab), Control::FaceLeft},
-            {texts.GetText(UiTextId::PromptBack), Control::FaceRight},
-        };
-        icons.DrawPrompts(c.TextTarget, style, prompts, position, size);
+        constexpr UiTextId kPrompts[] = {UiTextId::PromptSelect, UiTextId::PromptAdjust, UiTextId::PromptChangeTab,
+            UiTextId::PromptResetItem, UiTextId::PromptResetTab, UiTextId::PromptBack};
+        icons.DrawInputPrompts(c.TextTarget, style, c.Texts, kPrompts, position, size);
         return;
     }
-    const bool isMainMenu = c.State.Screen == PauseMenuScreen::MainMenu;
-    const Control select = isMainMenu ? Control::DpadVertical : Control::DpadAllDirections;
-    std::optional<Control> secondBack;
-    if (isMainMenu)
+    if (c.State.Screen == PauseMenuScreen::MainMenu)
     {
-        secondBack = Control::Plus;
+        constexpr UiTextId kPrompts[] = {UiTextId::PromptSelect, UiTextId::PromptConfirm, UiTextId::PromptBackOrPause};
+        icons.DrawInputPrompts(c.TextTarget, style, c.Texts, kPrompts, position, size);
+        return;
     }
-    const GamepadPrompt prompts[] =
-    {
-        {texts.GetText(UiTextId::PromptSelect), select},
-        {texts.GetText(UiTextId::PromptConfirm), Control::FaceDown},
-        {texts.GetText(UiTextId::PromptBack), Control::FaceRight, secondBack},
-    };
-    icons.DrawPrompts(c.TextTarget, style, prompts, position, size);
+    constexpr UiTextId kPrompts[] = {UiTextId::PromptSelectDirections, UiTextId::PromptConfirm, UiTextId::PromptBack};
+    icons.DrawInputPrompts(c.TextTarget, style, c.Texts, kPrompts, position, size);
 }
 
 void PauseMenuView::DrawMain(const DrawContext& c)

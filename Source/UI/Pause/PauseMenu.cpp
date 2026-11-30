@@ -71,8 +71,8 @@ PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPref
         }
         return Command::None;
     }
-    // V1 と同じく、Esc/P/Menu はサブページからもゲームへ戻る。
-    if (isPause)
+    // P/Menu はサブページからもゲームへ戻る。Esc は戻ると重なるので、各画面の戻るとして扱う。
+    if (isPause && !isBack)
     {
         Close();
         return Command::Resume;

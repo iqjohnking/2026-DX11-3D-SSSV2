@@ -1,12 +1,15 @@
 ﻿#include "UI/HUD/ActionHintsUI.h"
 
 #include <algorithm>
+#include <memory>
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
 
 #include "UI/Elements/GamepadIcons.h"
 #include "UI/HUD/ActionHintsDataLoader.h"
+
+using namespace DirectX::SimpleMath;
 
 bool ActionHintsUI::Initialize(std::string& error)
 {
@@ -42,20 +45,32 @@ bool ActionHintsUI::Draw(Renderer& renderer, GamepadIcons& icons, std::span<cons
     const float rowHeight = definition.RowHeight * scale;
     const float labelWidth = definition.Width * scale - rowHeight;
     if (labelWidth <= 0.0f) return false;
+    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+    const bool isGamepad = !input || input->IsGamepadLastUsed();
     for (const ActionHint& hint : hints)
     {
         const std::size_t index = static_cast<std::size_t>(hint.Id);
         if (index >= definition.Labels.size()) return false;
 
+        // 最後に使った装置の割り当てを出す。その装置に割り当てがない操作は行ごと出さない。
         const std::optional<GamepadControl> control = InputActions::GetGamepadHintControl(hint.Input);
-        if (!control) continue;
+        const std::optional<KeyboardMouseControl> key = InputActions::GetKeyboardMouseHintControl(hint.Input);
+        if (isGamepad ? !control : !key) continue;
         m_Line = definition.Labels[index];
         if (hint.IsHeld)
         {
             m_Line += definition.HoldSuffix;
         }
         if (FAILED(text->DrawStringInBox(m_Line, {left, top}, {labelWidth, rowHeight}, true))) return false;
-        icons.Draw(control.value(), {left + labelWidth + rowHeight * 0.5f, top + rowHeight * 0.5f}, rowHeight);
+        const Vector2 iconCenter{left + labelWidth + rowHeight * 0.5f, top + rowHeight * 0.5f};
+        if (isGamepad)
+        {
+            icons.Draw(control.value(), iconCenter, rowHeight);
+        }
+        else
+        {
+            icons.Draw(key.value(), iconCenter, rowHeight);
+        }
         top += (definition.RowHeight + definition.RowGap) * scale;
     }
     return true;

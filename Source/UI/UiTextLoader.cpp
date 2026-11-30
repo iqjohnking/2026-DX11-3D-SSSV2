@@ -38,7 +38,9 @@ namespace
         "prompt.look",
         "prompt.toggleHud",
         "prompt.back",
+        "prompt.backOrPause",
         "prompt.select",
+        "prompt.selectDirections",
         "prompt.adjust",
         "prompt.changeTab",
         "prompt.resetItem",
@@ -78,6 +80,11 @@ namespace
         "hud.health.label",
     };
     static_assert(std::size(kTextIds) == static_cast<std::size_t>(UiTextId::Count));
+}
+
+std::string UiTextLoader::GetEntryPath(UiTextId id)
+{
+    return std::string(kPath) + ".texts." + kTextIds[static_cast<std::size_t>(id)] + "." + kActiveLanguage;
 }
 
 bool UiTextLoader::Load(UiTextData& outData, std::string& error)

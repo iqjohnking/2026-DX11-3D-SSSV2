@@ -25,7 +25,9 @@ enum class UiTextId
     PromptLook,
     PromptToggleHud,
     PromptBack,
+    PromptBackOrPause,
     PromptSelect,
+    PromptSelectDirections,
     PromptAdjust,
     PromptChangeTab,
     PromptResetItem,
@@ -76,4 +78,6 @@ struct UiTextData
 namespace UiTextLoader
 {
     bool Load(UiTextData& outData, std::string& error);
+    // 表示中の言語の項目を「ファイル.texts.キー.言語」の形で返す。文中の誤りの報告に使う。
+    std::string GetEntryPath(UiTextId id);
 }

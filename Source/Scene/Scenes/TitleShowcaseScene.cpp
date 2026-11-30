@@ -267,5 +267,5 @@ void TitleShowcaseScene::DrawUI(Game& game, Renderer& renderer, const Camera& ca
         m_OpeningOverlay.AddRect(0.0f, 0.0f, width, height, Color(0.0f, 0.0f, 0.0f, 1.0f - visibility));
         m_OpeningOverlay.Draw(renderer);
     }
-    game.GetGamepadIcons().DrawScreenPrompt(renderer, {game.GetUiTexts().GetText(UiTextId::PromptStart), GamepadControl::Plus}, visibility);
+    game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptStart, visibility);
 }

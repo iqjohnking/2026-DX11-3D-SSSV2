@@ -27,7 +27,7 @@ void TitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, co
 {
     (void)camera;
     (void)input;
-    game.GetGamepadIcons().DrawScreenPrompt(renderer, {game.GetUiTexts().GetText(UiTextId::PromptStart), GamepadControl::Plus});
+    game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptStart);
 }
 
 void TitleScene::Update(Game& game, float deltaTime)

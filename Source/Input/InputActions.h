@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 class InputManager;
 
@@ -13,6 +14,21 @@ class InputManager;
 enum class GamepadControl
 {
     FaceDown, FaceRight, FaceLeft, FaceUp, L, R, ZL, ZR, Plus, LeftStick, RightStick, DpadVertical, DpadHorizontal, DpadAllDirections, Count
+};
+
+// 操作提示に使うキーボード・マウスの画像。
+enum class KeyboardMouseControl
+{
+    Enter, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ArrowKeys, Wasd, Q, E, R, T, H, Space, Shift, MouseLeft, MouseRight, Count
+};
+
+// 文中の !input(名前) に出す画像。装置ごとに最大 2 枚、0 枚は割り当てなし。
+struct InputHint
+{
+    std::array<KeyboardMouseControl, 2> KeyboardMouse{};
+    std::size_t KeyboardMouseCount = 0;
+    std::array<GamepadControl, 2> Gamepad{};
+    std::size_t GamepadCount = 0;
 };
 
 // キー名ではなく、ゲーム内の操作を表す。
@@ -112,6 +128,12 @@ public:
     std::optional<DirectX::SimpleMath::Vector2> GetLockTargetSwitchDirection(float stickDeadZone) const;
     // 接続状態にかかわらず、操作提示に使うパッドの割り当てを返す。
     static std::optional<GamepadControl> GetGamepadHintControl(InputAction action);
+    // 同じ操作のキーボード・マウス側。マウスボタンがある操作はマウスを優先する。
+    static std::optional<KeyboardMouseControl> GetKeyboardMouseHintControl(InputAction action);
+    // 提示名から画像を求める。未知の名前は nullopt。名前は startGame などの操作名と、方向・カメラの組み合わせ名。
+    static std::optional<InputHint> GetInputHint(std::string_view name);
+    // 最後に有効な入力があった装置。接続だけでは切り替わらない。
+    bool IsGamepadLastUsed() const { return m_IsGamepadLastUsed; }
     // CameraMove は右・上・前、CameraLook は右・上の方向量。
     // Move も右・上・前で、水平移動だけを返す。
     // CameraLookDelta は自由カメラのドラッグ差分、MouseLookDelta は通常の視点差分。
@@ -146,6 +168,7 @@ private:
     bool m_IsTransitionResetPending = false;
     InputMode m_InputMode = InputMode::Player;
     bool m_IsGamepadAvailable = false;
+    bool m_IsGamepadLastUsed = true;
     DirectX::SimpleMath::Vector2 m_RightStick{};
     DirectX::SimpleMath::Vector2 m_PreviousRightStick{};
     StickSnapback m_LeftStickSnapback;
