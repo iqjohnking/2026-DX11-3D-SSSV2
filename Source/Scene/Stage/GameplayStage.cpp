@@ -103,7 +103,18 @@ const AreaLightingSettings* GameplayStage::Update(Game& game)
     // 発射元は玩家の足元。各粒子の高さは followGround の層なら地面に合わせる。
     if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); m_WindEmitter && player)
     {
-        m_WindEmitter->SetPosition(player->GetTransform().GetPosition());
+        const DirectX::SimpleMath::Vector3& position = player->GetTransform().GetPosition();
+        m_WindEmitter->SetPosition(position);
+        const bool isEnabled = GetDefinition().VisualEffects.IsWindParticlesEnabled;
+        if (isEnabled && !m_WindEmitter->IsEmissionEnabled())
+        {
+            m_WindEmitter->Play(position);
+        }
+        else if (!isEnabled && m_WindEmitter->IsEmissionEnabled())
+        {
+            m_WindEmitter->Stop();
+            m_WindEmitter->ClearParticles();
+        }
     }
 
     // 編集停止中も Area 設定を反映するが、クリア条件は進めない。
@@ -190,8 +201,11 @@ bool GameplayStage::StartWind(std::string& error)
     }
     const float radians = DirectX::XMConvertToRadians(wind->DirectionDegrees);
     emitter->SetDirection(DirectX::SimpleMath::Vector3(std::cos(radians), 0.0f, std::sin(radians)));
-    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    emitter->Play(player ? player->GetTransform().GetPosition() : DirectX::SimpleMath::Vector3::Zero);
+    if (GetDefinition().VisualEffects.IsWindParticlesEnabled)
+    {
+        const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+        emitter->Play(player ? player->GetTransform().GetPosition() : DirectX::SimpleMath::Vector3::Zero);
+    }
     m_WindEmitter = std::move(emitter);
     return true;
 }

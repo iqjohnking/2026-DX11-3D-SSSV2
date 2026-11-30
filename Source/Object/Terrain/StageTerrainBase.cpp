@@ -16,6 +16,60 @@
 
 using namespace DirectX::SimpleMath;
 
+namespace
+{
+    struct BlendBuffer
+    {
+        float MaskScale;
+        float MaskLow;
+        float MaskHigh;
+        float DistanceStart;
+        float DistanceEnd;
+        float FarUvScale;
+        float Opacity;
+        float SlopeShadeStrength;
+        float SlopeShadeLow;
+        float SlopeShadeHigh;
+        float VariationScale;
+        float VariationStrength;
+        DirectX::XMFLOAT3 VariationLowTint;
+        float VariationHeightLow;
+        DirectX::XMFLOAT3 VariationHighTint;
+        float VariationHeightHigh;
+        DirectX::XMFLOAT3 SlopeShadeTint;
+        float Padding;
+    };
+    static_assert(sizeof(BlendBuffer) == 96);
+    static_assert(offsetof(BlendBuffer, VariationScale) == 40);
+    static_assert(offsetof(BlendBuffer, VariationLowTint) == 48);
+    static_assert(offsetof(BlendBuffer, VariationHighTint) == 64);
+    static_assert(offsetof(BlendBuffer, SlopeShadeTint) == 80);
+    static_assert(offsetof(BlendBuffer, MaskScale) == 0);
+    static_assert(offsetof(BlendBuffer, MaskLow) == 4);
+    static_assert(offsetof(BlendBuffer, MaskHigh) == 8);
+    static_assert(offsetof(BlendBuffer, DistanceStart) == 12);
+    static_assert(offsetof(BlendBuffer, DistanceEnd) == 16);
+    static_assert(offsetof(BlendBuffer, FarUvScale) == 20);
+    static_assert(offsetof(BlendBuffer, Opacity) == 24);
+    static_assert(offsetof(BlendBuffer, SlopeShadeStrength) == 28);
+    static_assert(offsetof(BlendBuffer, SlopeShadeLow) == 32);
+    static_assert(offsetof(BlendBuffer, SlopeShadeHigh) == 36);
+
+    BlendBuffer MakeBlendBuffer(const TerrainBlendSettings& blend, const StageVisualEffectsSettings& effects)
+    {
+        const Vector3 slopeTint = effects.IsTerrainSlopeShadeEnabled ? blend.SlopeShadeTint : Vector3::One;
+        return BlendBuffer{blend.MaskScale, blend.MaskLow, blend.MaskHigh, blend.DistanceStart, blend.DistanceEnd,
+            effects.IsTerrainDistanceDetailEnabled ? blend.FarUvScale : 1.0f,
+            effects.IsTerrainTextureBlendEnabled ? blend.Opacity : 0.0f,
+            effects.IsTerrainSlopeShadeEnabled ? blend.SlopeShadeStrength : 0.0f,
+            blend.SlopeShadeLow, blend.SlopeShadeHigh, blend.VariationScale,
+            effects.IsTerrainColorVariationEnabled ? blend.VariationStrength : 0.0f,
+            {blend.VariationLowTint.x, blend.VariationLowTint.y, blend.VariationLowTint.z}, blend.VariationHeightLow,
+            {blend.VariationHighTint.x, blend.VariationHighTint.y, blend.VariationHighTint.z}, blend.VariationHeightHigh,
+            {slopeTint.x, slopeTint.y, slopeTint.z}, 0.0f};
+    }
+}
+
 StageTerrainBase::StageTerrainBase(const Color& color) : m_Color(color)
 {
     Collider collider;
@@ -41,7 +95,8 @@ void StageTerrainBase::NormalizeTransform()
     transform.SetScale({PositiveDimension(scale.x), PositiveDimension(scale.y), PositiveDimension(scale.z)});
 }
 
-bool StageTerrainBase::Initialize(std::string& error, const std::string& texturePath, const TerrainBlendSettings* blend)
+bool StageTerrainBase::Initialize(std::string& error, const std::string& texturePath, const TerrainBlendSettings* blend,
+    const StageVisualEffectsSettings* effects)
 {
     error.clear();
     Update(0.0f);
@@ -97,48 +152,8 @@ bool StageTerrainBase::Initialize(std::string& error, const std::string& texture
             error = "Renderer device is unavailable.";
             return false;
         }
-        struct BlendBuffer
-        {
-            float MaskScale;
-            float MaskLow;
-            float MaskHigh;
-            float DistanceStart;
-            float DistanceEnd;
-            float FarUvScale;
-            float Opacity;
-            float SlopeShadeStrength;
-            float SlopeShadeLow;
-            float SlopeShadeHigh;
-            float VariationScale;
-            float VariationStrength;
-            DirectX::XMFLOAT3 VariationLowTint;
-            float VariationHeightLow;
-            DirectX::XMFLOAT3 VariationHighTint;
-            float VariationHeightHigh;
-            DirectX::XMFLOAT3 SlopeShadeTint;
-            float Padding;
-        };
-        static_assert(sizeof(BlendBuffer) == 96);
-        static_assert(offsetof(BlendBuffer, VariationScale) == 40);
-        static_assert(offsetof(BlendBuffer, VariationLowTint) == 48);
-        static_assert(offsetof(BlendBuffer, VariationHighTint) == 64);
-        static_assert(offsetof(BlendBuffer, SlopeShadeTint) == 80);
-        static_assert(offsetof(BlendBuffer, MaskScale) == 0);
-        static_assert(offsetof(BlendBuffer, MaskLow) == 4);
-        static_assert(offsetof(BlendBuffer, MaskHigh) == 8);
-        static_assert(offsetof(BlendBuffer, DistanceStart) == 12);
-        static_assert(offsetof(BlendBuffer, DistanceEnd) == 16);
-        static_assert(offsetof(BlendBuffer, FarUvScale) == 20);
-        static_assert(offsetof(BlendBuffer, Opacity) == 24);
-        static_assert(offsetof(BlendBuffer, SlopeShadeStrength) == 28);
-        static_assert(offsetof(BlendBuffer, SlopeShadeLow) == 32);
-        static_assert(offsetof(BlendBuffer, SlopeShadeHigh) == 36);
-        const BlendBuffer values{blend->MaskScale, blend->MaskLow, blend->MaskHigh,
-            blend->DistanceStart, blend->DistanceEnd, blend->FarUvScale, blend->Opacity, blend->SlopeShadeStrength,
-            blend->SlopeShadeLow, blend->SlopeShadeHigh, blend->VariationScale, blend->VariationStrength,
-            {blend->VariationLowTint.x, blend->VariationLowTint.y, blend->VariationLowTint.z}, blend->VariationHeightLow,
-            {blend->VariationHighTint.x, blend->VariationHighTint.y, blend->VariationHighTint.z}, blend->VariationHeightHigh,
-            {blend->SlopeShadeTint.x, blend->SlopeShadeTint.y, blend->SlopeShadeTint.z}, 0.0f};
+        const StageVisualEffectsSettings defaultEffects;
+        const BlendBuffer values = MakeBlendBuffer(*blend, effects ? *effects : defaultEffects);
         D3D11_BUFFER_DESC desc{};
         desc.ByteWidth = sizeof(values);
         desc.Usage = D3D11_USAGE_DEFAULT;
@@ -159,6 +174,21 @@ bool StageTerrainBase::Initialize(std::string& error, const std::string& texture
     m_Shader = std::move(shader);
     return true;
 }
+
+#if defined(_DEBUG)
+void StageTerrainBase::SetVisualEffects(const TerrainBlendSettings& blend, const StageVisualEffectsSettings& effects)
+{
+    if (!m_BlendBuffer) return;
+    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+    {
+        if (ID3D11DeviceContext* context = renderer->GetContext())
+        {
+            const BlendBuffer values = MakeBlendBuffer(blend, effects);
+            context->UpdateSubresource(m_BlendBuffer.Get(), 0, nullptr, &values, 0, 0);
+        }
+    }
+}
+#endif
 
 bool StageTerrainBase::RebuildModel(const MeshBase& sourceMesh, std::string& error)
 {

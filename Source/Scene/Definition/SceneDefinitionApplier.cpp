@@ -268,7 +268,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         ApplyCameraInteraction(*terrain, definition.CameraInteraction);
         terrain->SetTransform(definition.InitialTransform);
         const TerrainBlendSettings* blend = definition.TerrainBlend.has_value() ? &*definition.TerrainBlend : nullptr;
-        if (!terrain->Initialize(error, definition.DiffuseTexture, blend))
+        if (!terrain->Initialize(error, definition.DiffuseTexture, blend, &m_Definition.VisualEffects))
         {
             error = "Object " + definition.Id + ": " + error;
             return false;
@@ -466,6 +466,24 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
         {
             cameras->GetCamera().SetView(definition.CameraPosition, definition.CameraTarget);
+        }
+    }
+    const StageVisualEffectsSettings& effects = definition.VisualEffects;
+    const StageVisualEffectsSettings& previousEffects = m_Definition.VisualEffects;
+    if (effects.IsTerrainTextureBlendEnabled != previousEffects.IsTerrainTextureBlendEnabled ||
+        effects.IsTerrainDistanceDetailEnabled != previousEffects.IsTerrainDistanceDetailEnabled ||
+        effects.IsTerrainSlopeShadeEnabled != previousEffects.IsTerrainSlopeShadeEnabled ||
+        effects.IsTerrainColorVariationEnabled != previousEffects.IsTerrainColorVariationEnabled)
+    {
+        for (const SceneObjectDefinition& ground : definition.Objects)
+        {
+            if (ground.TerrainBlend)
+            {
+                if (const std::shared_ptr<ObjectBase> object = FindObject(ground.Id))
+                {
+                    static_cast<StageTerrainBase&>(*object).SetVisualEffects(*ground.TerrainBlend, effects);
+                }
+            }
         }
     }
     m_Definition = definition;

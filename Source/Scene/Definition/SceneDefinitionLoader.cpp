@@ -460,6 +460,23 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             JsonData::Read(document, "skyboxTexture", result.SkyboxTexture, "Level");
             Require(!result.SkyboxTexture.empty(), "Level.skyboxTexture must be a non-empty path.");
         }
+        if (document.contains("visualEffects"))
+        {
+            const std::string context = "Level.visualEffects";
+            const Json& value = JsonData::Object(document, "visualEffects", "Level");
+            JsonData::CheckKeys(value, {"skybox", "distanceFog", "fogDust", "dustVeil", "windParticles", "footprints",
+                "terrainTextureBlend", "terrainDistanceDetail", "terrainSlopeShade", "terrainColorVariation"}, false, context);
+            JsonData::Read(value, "skybox", result.VisualEffects.IsSkyboxEnabled, context);
+            JsonData::Read(value, "distanceFog", result.VisualEffects.IsDistanceFogEnabled, context);
+            JsonData::Read(value, "fogDust", result.VisualEffects.IsFogDustEnabled, context);
+            JsonData::Read(value, "dustVeil", result.VisualEffects.IsDustVeilEnabled, context);
+            JsonData::Read(value, "windParticles", result.VisualEffects.IsWindParticlesEnabled, context);
+            JsonData::Read(value, "footprints", result.VisualEffects.IsFootprintsEnabled, context);
+            JsonData::Read(value, "terrainTextureBlend", result.VisualEffects.IsTerrainTextureBlendEnabled, context);
+            JsonData::Read(value, "terrainDistanceDetail", result.VisualEffects.IsTerrainDistanceDetailEnabled, context);
+            JsonData::Read(value, "terrainSlopeShade", result.VisualEffects.IsTerrainSlopeShadeEnabled, context);
+            JsonData::Read(value, "terrainColorVariation", result.VisualEffects.IsTerrainColorVariationEnabled, context);
+        }
         if (document.contains("distanceFog"))
         {
             const std::string context = "Level.distanceFog";
@@ -504,6 +521,29 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             Require(std::isfinite(wind.DirectionDegrees), context + ".directionDegrees must be finite.");
             Require(!wind.Effect.empty(), context + ".effect must name a looping effect in assets/settings/particles.json.");
             result.Wind = wind;
+        }
+        if (document.contains("dustVeil"))
+        {
+            const std::string context = "Level.dustVeil";
+            const Json& value = JsonData::Object(document, "dustVeil", "Level");
+            JsonData::CheckKeys(value, {"color", "strength", "height", "start", "streakScale", "speed"}, true, context);
+            DustVeilSettings veil;
+            JsonData::Read(value, "color", veil.Color, context);
+            JsonData::Read(value, "strength", veil.Strength, context);
+            JsonData::Read(value, "height", veil.Height, context);
+            JsonData::Read(value, "start", veil.Start, context);
+            JsonData::Read(value, "streakScale", veil.StreakScale, context);
+            JsonData::Read(value, "speed", veil.Speed, context);
+            Require(std::isfinite(veil.Color.x) && std::isfinite(veil.Color.y) && std::isfinite(veil.Color.z) &&
+                veil.Color.x >= 0.0f && veil.Color.y >= 0.0f && veil.Color.z >= 0.0f &&
+                veil.Color.x <= 1.0f && veil.Color.y <= 1.0f && veil.Color.z <= 1.0f, context + ".color must be three numbers within 0..1.");
+            Require(std::isfinite(veil.Strength) && veil.Strength >= 0.0f && veil.Strength <= 1.0f, context + ".strength must be within 0..1.");
+            Require(std::isfinite(veil.Height) && veil.Height > 0.0f, context + ".height must be positive.");
+            Require(std::isfinite(veil.Start) && veil.Start >= 0.0f, context + ".start must not be negative.");
+            Require(std::isfinite(veil.StreakScale) && veil.StreakScale > 0.0f, context + ".streakScale must be positive.");
+            Require(std::isfinite(veil.Speed) && veil.Speed >= 0.0f, context + ".speed must not be negative.");
+            Require(result.Wind.has_value(), context + " requires Level.wind (the flow direction).");
+            result.DustVeil = veil;
         }
         // 砂塵の流れる向きは風から取る。
         Require(!result.DistanceFog || result.DistanceFog->DustStrength <= 0.0f || result.Wind.has_value(),

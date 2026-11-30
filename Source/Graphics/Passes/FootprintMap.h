@@ -39,8 +39,8 @@ public:
     void Clear();
     // center は覚えておく範囲の中心（玩家の足元）。描画先・表示範囲などは呼ぶ前の状態へ戻す。設定が無効なら何もしない。
     HRESULT Update(Renderer& renderer, const DirectX::SimpleMath::Vector3& center);
-    // 地形の shader へ画像と範囲を渡す。Update の後に呼ぶ。設定が無効なら渡さず、地形は足跡なしで描く。
-    void Bind(Renderer& renderer) const;
+    // 表示を切ったときは前フレームの画像と範囲を外す。足跡自体は保持する。
+    void Bind(Renderer& renderer, bool isDrawingEnabled) const;
 
 private:
     static constexpr int kResolution = 1024;

@@ -13,6 +13,7 @@ class MeshBase;
 class Shader;
 class Texture;
 struct TerrainBlendSettings;
+struct StageVisualEffectsSettings;
 
 // 地形の共通描画資源と更新順序を持つ抽象基底。
 // 派生側が形状と衝突範囲を選び、接地・重力・移動の補正はキャラクター側が行う。
@@ -21,7 +22,11 @@ class StageTerrainBase : public ObjectBase
 public:
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
-    bool Initialize(std::string& error, const std::string& texturePath = {}, const TerrainBlendSettings* blend = nullptr);
+    bool Initialize(std::string& error, const std::string& texturePath = {}, const TerrainBlendSettings* blend = nullptr,
+        const StageVisualEffectsSettings* effects = nullptr);
+#if defined(_DEBUG)
+    void SetVisualEffects(const TerrainBlendSettings& blend, const StageVisualEffectsSettings& effects);
+#endif
     void SetTransform(const Transform& transform) final override;
     void Update(float deltaTime) final override;
     void Draw() final override;

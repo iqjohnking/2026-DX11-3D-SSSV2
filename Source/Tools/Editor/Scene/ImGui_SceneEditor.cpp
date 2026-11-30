@@ -510,7 +510,7 @@ namespace
             if (editor.HasDefinition())
             {
                 // 名前で関卡の設定頁を開き、三角で物件・区域を足す道具を開閉する。
-                if (TreeItem(editor, Kind::Stage, "Stage settings", "name camera clip near far movement rail default add object place area fog dust"))
+                if (TreeItem(editor, Kind::Stage, "Stage settings", "name camera clip near far movement rail default add object place area fog dust veil"))
                 {
                     static int s_ObjectType = 0;
                     ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
@@ -1109,7 +1109,9 @@ namespace
             return false;
         }
         DistanceFogSettings& fog = *definition.DistanceFog;
-        bool isChanged = ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        bool isChanged = ImGui::Checkbox("Enable distance fog", &definition.VisualEffects.IsDistanceFogEnabled);
+        ImGui::SetItemTooltip("カメラから遠い物ほど背景色になじませ、奥行きを出します。");
+        isChanged |= ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("カメラからこの距離（ワールド単位）で霧がかかり始める。");
         isChanged |= ImGui::DragFloat("Fog end", &fog.End, 0.5f, fog.Start + 0.1f, 10000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("この距離で霧の濃さが Fog strength に達する。");
@@ -1120,6 +1122,8 @@ namespace
             ImGui::TextDisabled("Dust needs a level wind (its flow direction).");
             return isChanged;
         }
+        isChanged |= ImGui::Checkbox("Enable fog dust", &definition.VisualEffects.IsFogDustEnabled);
+        ImGui::SetItemTooltip("風に流れる砂ぼこりで、遠くの霧の濃さにむらをつけます。距離霧が有効なときに表示されます。");
         isChanged |= ImGui::SliderFloat("Dust strength", &fog.DustStrength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("霧の濃さを、風下へ流れる雑音で上下させる幅。0 で砂塵なし。霧のかかる所だけに見える。");
         isChanged |= ImGui::DragFloat("Dust scale", &fog.DustScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
@@ -1130,6 +1134,80 @@ namespace
         }
         isChanged |= ImGui::DragFloat("Dust speed", &fog.DustSpeed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("砂塵が風下へ流れる速さ（ワールド単位/秒）。");
+        return isChanged;
+    }
+
+    // 低空の沙塵の紗幕。風の向きを使うため、wind がある関卡だけで追加できる。
+    bool DrawDustVeil(SceneDefinition& definition)
+    {
+        ImGui::SeparatorText("Dust veil (low air)");
+        if (!definition.Wind)
+        {
+            ImGui::TextDisabled("Dust veil needs a level wind (its flow direction).");
+            return false;
+        }
+        if (!definition.DustVeil)
+        {
+            if (!ImGui::Button("Add dust veil")) return false;
+            definition.DustVeil = DustVeilSettings{};
+            definition.DustVeil->Strength = 0.4f;
+            return true;
+        }
+        DustVeilSettings& veil = *definition.DustVeil;
+        bool isChanged = ImGui::Checkbox("Enable dust veil", &definition.VisualEffects.IsDustVeilEnabled);
+        ImGui::SetItemTooltip("地面近くを風に沿って流れる、薄い砂ぼこりの層を表示します。");
+        isChanged |= ImGui::ColorEdit3("Veil color", &veil.Color.x, ImGuiColorEditFlags_Float);
+        ImGui::SetItemTooltip("紗幕の色（リニア値）。霧より少し明るい砂色にすると空気中の砂に見える。");
+        isChanged |= ImGui::SliderFloat("Veil strength", &veil.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("最も濃い所で色を混ぜる割合。0 で紗幕なし。");
+        isChanged |= ImGui::DragFloat("Veil height", &veil.Height, 0.1f, 0.5f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("層の厚さ（ワールド単位）。この高さごとに薄くなる。大きいほど高い所まで霞む。");
+        isChanged |= ImGui::DragFloat("Veil start", &veil.Start, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("カメラからこの距離より近い所には掛けない（2 倍の距離で全量）。");
+        isChanged |= ImGui::DragFloat("Veil streak scale", &veil.StreakScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("筋の細かさ。大きいほど筋が短く細い（横は風向きの 4 倍細かい）。");
+        isChanged |= ImGui::DragFloat("Veil speed", &veil.Speed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("筋が風下へ流れる速さ（ワールド単位/秒）。");
+        if (ImGui::Button("Remove dust veil"))
+        {
+            definition.DustVeil.reset();
+            isChanged = true;
+        }
+        return isChanged;
+    }
+
+    bool DrawStageVisualEffects(SceneDefinition& definition)
+    {
+        bool isChanged = false;
+        StageVisualEffectsSettings& effects = definition.VisualEffects;
+        if (!definition.SkyboxTexture.empty())
+        {
+            ImGui::SeparatorText("Skybox");
+            isChanged |= ImGui::Checkbox("Enable skybox", &effects.IsSkyboxEnabled);
+            ImGui::SetItemTooltip("背景に空のテクスチャを表示します。オフにするとステージの背景色が表示されます。");
+        }
+        if (definition.Wind)
+        {
+            ImGui::SeparatorText("Ground wind");
+            isChanged |= ImGui::Checkbox("Enable ground wind particles", &effects.IsWindParticlesEnabled);
+            ImGui::SetItemTooltip("プレイヤーの周りで、地面に沿って風に流れる砂の粒子を表示します。");
+        }
+        const bool hasTerrainBlend = std::any_of(definition.Objects.begin(), definition.Objects.end(),
+            [](const SceneObjectDefinition& object) { return object.TerrainBlend.has_value(); });
+        if (hasTerrainBlend)
+        {
+            ImGui::SeparatorText("Sand terrain");
+            isChanged |= ImGui::Checkbox("Enable sand texture blend", &effects.IsTerrainTextureBlendEnabled);
+            ImGui::SetItemTooltip("場所ごとに二種類の砂のテクスチャを混ぜ、同じ模様の繰り返しを目立ちにくくします。");
+            isChanged |= ImGui::Checkbox("Enable distance texture scaling", &effects.IsTerrainDistanceDetailEnabled);
+            ImGui::SetItemTooltip("遠くの砂の模様を大きくし、細かい模様の繰り返しを目立ちにくくします。");
+            isChanged |= ImGui::Checkbox("Enable slope shading", &effects.IsTerrainSlopeShadeEnabled);
+            ImGui::SetItemTooltip("光に背を向けた斜面を暗くし、砂丘の起伏を見やすくします。");
+            isChanged |= ImGui::Checkbox("Enable terrain color variation", &effects.IsTerrainColorVariationEnabled);
+            ImGui::SetItemTooltip("谷や尾根の高さと場所に応じて、砂の色に変化をつけます。");
+            isChanged |= ImGui::Checkbox("Show footprints", &effects.IsFootprintsEnabled);
+            ImGui::SetItemTooltip("キャラクターが歩いたり着地したりした跡を、砂の上に表示します。");
+        }
         return isChanged;
     }
 
@@ -1151,6 +1229,8 @@ namespace
         isChanged |= ImGui::DragFloat("Far clip", &definition.FarPlane, 1.0f, definition.NearPlane, 1000000.0f);
         ImGui::SetItemTooltip("カメラからこの距離より遠いものは描画しない（ワールド単位）。");
         isChanged |= DrawDistanceFog(definition);
+        isChanged |= DrawDustVeil(definition);
+        isChanged |= DrawStageVisualEffects(definition);
         ImGui::SeparatorText("Default movement");
         ImGui::SetItemTooltip("Area の外で使う移動方式。Area 側で上書きできる。");
         isChanged |= DrawMovement(definition.DefaultMovementSettings);

@@ -587,5 +587,17 @@
     "wind": {
         "directionDegrees": 25.0,
         "effect": "DesertSandDrift"
+    },
+    "dustVeil": {
+        "color": [
+            0.78,
+            0.62,
+            0.46
+        ],
+        "strength": 0.45,
+        "height": 5.0,
+        "start": 6.0,
+        "streakScale": 0.04,
+        "speed": 10.0
     }
 }

@@ -31,8 +31,19 @@ namespace
         float Padding0;
         DirectX::SimpleMath::Vector2 DustOffset;
         float Padding1[2];
+        DirectX::SimpleMath::Vector3 VeilColor;
+        float VeilStrength;
+        float VeilHeight;
+        float VeilStart;
+        float VeilStreakScale;
+        float VeilTravel;
+        DirectX::SimpleMath::Vector2 VeilWindDirection;
+        float Padding2[2];
     };
-    static_assert(sizeof(DistanceFogBuffer) == 128);
+    static_assert(sizeof(DistanceFogBuffer) == 176);
+    static_assert(offsetof(DistanceFogBuffer, VeilColor) == 128);
+    static_assert(offsetof(DistanceFogBuffer, VeilHeight) == 144);
+    static_assert(offsetof(DistanceFogBuffer, VeilWindDirection) == 160);
     static_assert(offsetof(DistanceFogBuffer, DustOffset) == 112);
     static_assert(offsetof(DistanceFogBuffer, CameraPosition) == 64);
     static_assert(offsetof(DistanceFogBuffer, FogColor) == 80);
@@ -120,10 +131,14 @@ HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
     return S_OK;
 }
 
-HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings& fog,
-    const DirectX::SimpleMath::Color& fogColor)
+HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings* fog,
+    const DustVeilSettings* veil, const DirectX::SimpleMath::Color& fogColor)
 {
-    if (fog.Strength <= 0.0f) return S_OK;
+    const DistanceFogSettings noFog{};
+    const DustVeilSettings noVeil{};
+    const DistanceFogSettings& fogSettings = (fog && fog->Strength > 0.0f) ? *fog : noFog;
+    const DustVeilSettings& veilSettings = (veil && veil->Strength > 0.0f) ? *veil : noVeil;
+    if (fogSettings.Strength <= 0.0f && veilSettings.Strength <= 0.0f) return S_OK;
 
     ID3D11DeviceContext* context = renderer.GetContext();
     ID3D11ShaderResourceView* depth = renderer.GetDepthShaderResource();
@@ -132,8 +147,10 @@ HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& 
     const UINT width = m_Scene.GetWidth(), height = m_Scene.GetHeight();
     const DirectX::SimpleMath::Matrix viewProjection =
         camera.GetViewMatrix() * camera.GetProjectionMatrix(static_cast<float>(width) / static_cast<float>(height));
-    const DistanceFogBuffer data{viewProjection.Invert(), camera.GetPosition(), fog.Start,
-        {fogColor.x, fogColor.y, fogColor.z}, fog.End, fog.Strength, fog.DustStrength, fog.DustScale, 0.0f, fog.DustOffset, {}};
+    const DistanceFogBuffer data{viewProjection.Invert(), camera.GetPosition(), fogSettings.Start,
+        {fogColor.x, fogColor.y, fogColor.z}, fogSettings.End, fogSettings.Strength, fogSettings.DustStrength, fogSettings.DustScale, 0.0f,
+        fogSettings.DustOffset, {}, veilSettings.Color, veilSettings.Strength, veilSettings.Height, veilSettings.Start,
+        veilSettings.StreakScale, veilSettings.Travel, veilSettings.WindDirection, {}};
     Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
     context->RSGetState(previousRasterizer.GetAddressOf());
     // 全画面パスは深度を外して描くので、同じ深度を読める。結果を別の画像へ書き、描画先と入れ替える。

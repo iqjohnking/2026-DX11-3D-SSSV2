@@ -91,8 +91,6 @@ public:
 private:
     friend class SceneManager;
     Game();
-    // 今の関卡に足跡を描く地形（terrainBlend を持つ地面）があるか。ない場面では足跡の更新と描画を省く。
-    bool HasFootprintTerrain() const;
     // このフレームの操作先。会話の制御は会話システムの実装時に追加する。
     enum class ControlMode
     {

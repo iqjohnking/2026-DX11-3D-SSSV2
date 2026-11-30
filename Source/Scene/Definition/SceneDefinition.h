@@ -92,6 +92,22 @@ struct StageWindSettings
     bool operator==(const StageWindSettings&) const = default;
 };
 
+// 未指定の表示は従来どおり。実際の描画には各効果の設定も必要。
+struct StageVisualEffectsSettings
+{
+    bool IsSkyboxEnabled = true;
+    bool IsDistanceFogEnabled = true;
+    bool IsFogDustEnabled = true;
+    bool IsDustVeilEnabled = true;
+    bool IsWindParticlesEnabled = true;
+    bool IsFootprintsEnabled = true;
+    bool IsTerrainTextureBlendEnabled = true;
+    bool IsTerrainDistanceDetailEnabled = true;
+    bool IsTerrainSlopeShadeEnabled = true;
+    bool IsTerrainColorVariationEnabled = true;
+    bool operator==(const StageVisualEffectsSettings&) const = default;
+};
+
 struct SceneDefinition
 {
     std::string Name;
@@ -99,9 +115,12 @@ struct SceneDefinition
     // リニア色。距離霧の色と HDR 背景で共用する。
     std::optional<DirectX::SimpleMath::Color> BackgroundColor;
     std::string SkyboxTexture;
+    StageVisualEffectsSettings VisualEffects;
     // 色は BackgroundColor を使うため、指定時は BackgroundColor も必須。
     std::optional<DistanceFogSettings> DistanceFog;
     std::optional<StageWindSettings> Wind;
+    // 流れる向きに wind を使うため、指定時は wind も必須。
+    std::optional<DustVeilSettings> DustVeil;
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
     AreaMovementSettings DefaultMovementSettings;

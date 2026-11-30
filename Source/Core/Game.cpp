@@ -456,7 +456,7 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
                 m_ObjectManager->EndFrame();
                 m_BulletManager->EndFrame();
                 m_ParticleManager->Update(gameDeltaTime);
-                if (HasFootprintTerrain())
+                if (scene && scene->HasFootprintTerrain())
                 {
                     m_FootprintTracker.Update(*m_ObjectManager, m_FootprintMap);
                     m_FootprintMap.AddElapsed(gameDeltaTime);
@@ -530,14 +530,15 @@ HRESULT Game::Draw()
         ObjectManager& objects = *m_ObjectManager;
 
         // 足跡の画像を玩家の足元へ合わせて更新し、地形の shader へ渡す。描画先は呼ぶ前の状態へ戻る。
-        if (HasFootprintTerrain())
+        const bool hasFootprintTerrain = scene->HasFootprintTerrain();
+        if (hasFootprintTerrain)
         {
             const std::shared_ptr<PlayableCharacterBase> footprintCenter = m_SceneDefinitionApplier.GetPlayer();
             const HRESULT footprintResult = m_FootprintMap.Update(*m_Renderer,
                 footprintCenter ? footprintCenter->GetTransform().GetPosition() : camera.GetPosition());
             if (FAILED(footprintResult)) return footprintResult;
-            m_FootprintMap.Bind(*m_Renderer);
         }
+        m_FootprintMap.Bind(*m_Renderer, hasFootprintTerrain && scene->IsFootprintDrawingEnabled());
 
         // 3D 世界と半透明エフェクトを HDR へ描き、まとめて後処理する。
         const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer, scene->GetBackgroundColor(),
@@ -564,9 +565,14 @@ HRESULT Game::Draw()
         // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
         m_BulletManager->DrawOpaque();
         // 距離霧は不透明物の深度だけで決める。深度を書かない半透明・粒子には掛けない。
-        if (const std::optional<DistanceFogSettings> fog = scene->GetDistanceFog(); fog && scene->GetBackgroundColor())
+        // 低空の紗幕も同じ全画面処理で重ねる。霧の色は背景色なので、背景色が無ければ霧だけ省く。
+        const std::optional<DistanceFogSettings> fog = scene->GetDistanceFog();
+        const std::optional<DustVeilSettings> veil = scene->GetDustVeil();
+        const std::optional<DirectX::SimpleMath::Color> fogColor = scene->GetBackgroundColor();
+        if ((fog && fogColor) || veil)
         {
-            const HRESULT fogResult = m_PostProcess.ApplyDistanceFog(*m_Renderer, camera, *fog, *scene->GetBackgroundColor());
+            const HRESULT fogResult = m_PostProcess.ApplyDistanceFog(*m_Renderer, camera, (fog && fogColor) ? &*fog : nullptr,
+                veil ? &*veil : nullptr, fogColor.value_or(DirectX::SimpleMath::Color{}));
             if (FAILED(fogResult)) return fogResult;
         }
 
@@ -718,13 +724,6 @@ void Game::Shutdown()
     m_PostProcess.Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
-}
-
-bool Game::HasFootprintTerrain() const
-{
-    const std::vector<SceneObjectDefinition>& objects = m_SceneDefinitionApplier.GetAppliedDefinition().Objects;
-    return std::any_of(objects.begin(), objects.end(),
-        [](const SceneObjectDefinition& object) { return object.IsActive && object.TerrainBlend.has_value(); });
 }
 
 void Game::ClearWorld()
@@ -892,19 +891,28 @@ bool Game::CompleteDisplaySettings(bool isApplied)
     if (!isApplied)
     {
         m_DisplaySettingsMessage = "表示設定を適用できませんでした。";
-        if (m_PauseMenu) m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
+        if (m_PauseMenu)
+        {
+            m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
+        }
         return false;
     }
     if (!ApplyPlayerPreferences(m_PendingDisplaySettings))
     {
         m_DisplaySettingsMessage = "表示設定を適用できませんでした。";
-        if (m_PauseMenu) m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
+        if (m_PauseMenu)
+        {
+            m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
+        }
         return false;
     }
     m_DisplaySettingsMessage.clear();
     m_PlayerPreferences = m_PendingDisplaySettings;
     m_IsPreferencesDirty = true;
-    if (m_PauseMenu) m_PauseMenu->SetMessage(std::string());
+    if (m_PauseMenu)
+    {
+        m_PauseMenu->SetMessage(std::string());
+    }
     SavePreferencesIfDirty();
     return true;
 }

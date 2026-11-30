@@ -14,9 +14,16 @@ public:
     GameScene(SceneDefinition definition, std::string sourcePath);
     SceneName GetName() const override { return SceneName::GAME; }
     std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return GetDefinition().BackgroundColor; }
-    const Texture* GetSkyboxTexture() const override { return m_SkyboxTexture.get(); }
+    const Texture* GetSkyboxTexture() const override
+    {
+        if (!GetDefinition().VisualEffects.IsSkyboxEnabled) return nullptr;
+        return m_SkyboxTexture.get();
+    }
     // 砂塵の流れた量は、場面の経過時間と関卡の風から決める。
     std::optional<DistanceFogSettings> GetDistanceFog() const override;
+    std::optional<DustVeilSettings> GetDustVeil() const override;
+    bool HasFootprintTerrain() const override;
+    bool IsFootprintDrawingEnabled() const override { return GetDefinition().VisualEffects.IsFootprintsEnabled; }
     bool Initialize(Game& game, std::string& error) override;
     bool IsPreloadRequired() const override { return true; }
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
@@ -41,4 +48,6 @@ private:
     bool m_IsGameOverInputArmed = false;
     // 遠景の砂塵が流れた量（ワールド単位の XZ）。ゲーム時間で進み、雑音の一周期ごとに巻き戻す。
     DirectX::SimpleMath::Vector2 m_DustOffset{};
+    // 低空の紗幕の筋が風下へ流れた距離。雑音の一周期ごとに巻き戻す。
+    float m_VeilTravel = 0.0f;
 };

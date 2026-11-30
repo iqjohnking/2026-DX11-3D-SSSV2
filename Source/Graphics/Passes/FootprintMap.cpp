@@ -153,13 +153,14 @@ HRESULT FootprintMap::Update(Renderer& renderer, const Vector3& center)
     return S_OK;
 }
 
-void FootprintMap::Bind(Renderer& renderer) const
+void FootprintMap::Bind(Renderer& renderer, bool isDrawingEnabled) const
 {
     ID3D11DeviceContext* context = renderer.GetContext();
-    if (!context || !m_IsReady || !m_Settings.IsEnabled) return;
+    if (!context) return;
 
-    ID3D11ShaderResourceView* view = m_Views[m_Current].Get();
+    const bool isBound = isDrawingEnabled && m_IsReady && m_Settings.IsEnabled;
+    ID3D11ShaderResourceView* view = isBound ? m_Views[m_Current].Get() : nullptr;
     context->PSSetShaderResources(ShaderSlots::kFootprintMap, 1, &view);
-    ID3D11Buffer* buffer = m_TerrainBuffer.Get();
+    ID3D11Buffer* buffer = isBound ? m_TerrainBuffer.Get() : nullptr;
     context->PSSetConstantBuffers(ShaderSlots::kFootprint, 1, &buffer);
 }

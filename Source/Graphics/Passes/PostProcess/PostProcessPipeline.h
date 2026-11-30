@@ -22,7 +22,8 @@ public:
         const std::optional<DirectX::SimpleMath::Color>& backgroundColor = std::nullopt,
         const Camera* camera = nullptr, const Texture* skybox = nullptr);
     // 不透明物を描いた後、半透明・粒子の前に呼ぶ。深度の距離で描画画像を fogColor へ混ぜる。
-    HRESULT ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings& fog,
+    // fog と veil はどちらかだけでもよい（nullptr は使わない）。両方とも無効なら何もしない。
+    HRESULT ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings* fog, const DustVeilSettings* veil,
         const DirectX::SimpleMath::Color& fogColor);
     HRESULT Execute(Renderer& renderer);
     BloomPass& GetBloomPass() { return m_Bloom; }

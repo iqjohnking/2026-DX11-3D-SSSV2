@@ -227,15 +227,37 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     {
         document["skyboxTexture"] = definition.SkyboxTexture;
     }
+    const StageVisualEffectsSettings& effects = definition.VisualEffects;
+    if (effects != StageVisualEffectsSettings{})
+    {
+        document["visualEffects"] = {
+            {"skybox", effects.IsSkyboxEnabled},
+            {"distanceFog", effects.IsDistanceFogEnabled},
+            {"fogDust", effects.IsFogDustEnabled},
+            {"dustVeil", effects.IsDustVeilEnabled},
+            {"windParticles", effects.IsWindParticlesEnabled},
+            {"footprints", effects.IsFootprintsEnabled},
+            {"terrainTextureBlend", effects.IsTerrainTextureBlendEnabled},
+            {"terrainDistanceDetail", effects.IsTerrainDistanceDetailEnabled},
+            {"terrainSlopeShade", effects.IsTerrainSlopeShadeEnabled},
+            {"terrainColorVariation", effects.IsTerrainColorVariationEnabled}};
+    }
     if (definition.DistanceFog)
     {
         const DistanceFogSettings& fog = *definition.DistanceFog;
         document["distanceFog"] = {{"start", Number(fog.Start)}, {"end", Number(fog.End)}, {"strength", Number(fog.Strength)}};
-        if (fog.DustStrength > 0.0f)
+        if (fog.DustScale > 0.0f || fog.DustStrength > 0.0f)
         {
             document["distanceFog"]["dust"] = {{"strength", Number(fog.DustStrength)}, {"scale", Number(fog.DustScale)},
                 {"speed", Number(fog.DustSpeed)}};
         }
+    }
+    if (definition.DustVeil)
+    {
+        const DustVeilSettings& veil = *definition.DustVeil;
+        document["dustVeil"] = {{"color", JsonData::Numbers(veil.Color)}, {"strength", Number(veil.Strength)},
+            {"height", Number(veil.Height)}, {"start", Number(veil.Start)}, {"streakScale", Number(veil.StreakScale)},
+            {"speed", Number(veil.Speed)}};
     }
     if (definition.Wind)
     {

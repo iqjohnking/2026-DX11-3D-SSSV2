@@ -1,5 +1,6 @@
 ﻿#include "Scene/Scenes/GameScene.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -84,16 +85,52 @@ void GameScene::UpdateUI(float realDeltaTime)
 
 std::optional<DistanceFogSettings> GameScene::GetDistanceFog() const
 {
-    std::optional<DistanceFogSettings> fog = GetDefinition().DistanceFog;
+    const SceneDefinition& definition = GetDefinition();
+    if (!definition.VisualEffects.IsDistanceFogEnabled) return std::nullopt;
+
+    std::optional<DistanceFogSettings> fog = definition.DistanceFog;
     if (fog)
     {
         fog->DustOffset = m_DustOffset;
+        if (!definition.VisualEffects.IsFogDustEnabled)
+        {
+            fog->DustStrength = 0.0f;
+        }
     }
     return fog;
 }
 
+// 足跡は terrainBlend を持つ地面の shader だけが描く。
+bool GameScene::HasFootprintTerrain() const
+{
+    const std::vector<SceneObjectDefinition>& objects = GetDefinition().Objects;
+    return std::any_of(objects.begin(), objects.end(),
+        [](const SceneObjectDefinition& object) { return object.IsActive && object.TerrainBlend.has_value(); });
+}
+
+std::optional<DustVeilSettings> GameScene::GetDustVeil() const
+{
+    const SceneDefinition& definition = GetDefinition();
+    if (!definition.VisualEffects.IsDustVeilEnabled) return std::nullopt;
+
+    std::optional<DustVeilSettings> veil = definition.DustVeil;
+    const std::optional<StageWindSettings>& wind = GetDefinition().Wind;
+    if (veil && wind)
+    {
+        const float radians = DirectX::XMConvertToRadians(wind->DirectionDegrees);
+        veil->WindDirection = DirectX::SimpleMath::Vector2(std::cos(radians), std::sin(radians));
+        veil->Travel = m_VeilTravel;
+    }
+    return veil;
+}
+
 void GameScene::Update(Game& game, float deltaTime)
 {
+    if (const std::optional<DustVeilSettings>& veil = GetDefinition().DustVeil; veil && veil->StreakScale > 0.0f)
+    {
+        // 筋の模様は風の向きに一周期ごとに同じなので、巻き戻しても見た目は飛ばない。
+        m_VeilTravel = std::fmod(m_VeilTravel + veil->Speed * deltaTime, DistanceFogSettings::kDustNoisePeriod / veil->StreakScale);
+    }
     // 風下へ流し、雑音の一周期分で巻き戻す。模様は周期ごとに同じなので、巻き戻しても見た目は飛ばない。
     const std::optional<DistanceFogSettings>& fog = GetDefinition().DistanceFog;
     const std::optional<StageWindSettings>& wind = GetDefinition().Wind;

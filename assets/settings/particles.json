@@ -941,12 +941,12 @@
             ],
             "facing": "ground",
             "velocityMin": [
-                5.0,
+                3.0,
                 0.0,
                 -0.4
             ],
             "velocityMax": [
-                8.0,
+                10.0,
                 0.0,
                 0.4
             ],

@@ -28,6 +28,10 @@ public:
     virtual std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const { return std::nullopt; }
     virtual const Texture* GetSkyboxTexture() const { return nullptr; }
     virtual std::optional<DistanceFogSettings> GetDistanceFog() const { return std::nullopt; }
+    virtual std::optional<DustVeilSettings> GetDustVeil() const { return std::nullopt; }
+    // 足跡を描く地形がある場面か。false の場面では Game が足跡の更新と描画を省く。
+    virtual bool HasFootprintTerrain() const { return false; }
+    virtual bool IsFootprintDrawingEnabled() const { return false; }
     // 派生 Scene は自身の配置を読み込む。光源は関卡配置の profile が正式な設定元。
     virtual bool Initialize(Game& game, std::string& error);
     virtual void Update(Game& game, float deltaTime);
