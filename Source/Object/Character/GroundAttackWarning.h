@@ -1,14 +1,15 @@
 ﻿#pragma once
 
 #include <memory>
+#include <string>
 
-#include "Object/Sprite/SpriteBase.h"
+#include "Object/ObjectBase.h"
 
 class ObjectManager;
 class Texture;
 
 // 予告範囲を地面へ投影する（地形の起伏に沿う）。半径と表示する時間は攻撃側が決める。
-class GroundAttackWarning final : public SpriteBase
+class GroundAttackWarning final : public ObjectBase
 {
 public:
     explicit GroundAttackWarning(ObjectManager& objects);

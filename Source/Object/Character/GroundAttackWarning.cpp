@@ -48,7 +48,10 @@ bool GroundAttackWarning::Initialize(std::weak_ptr<ObjectBase> owner, std::strin
         return false;
     }
     std::shared_ptr<const Texture> texture = resources->LoadTexture(kCircleTexturePath, error);
-    if (!texture || !SpriteBase::Initialize(texture, error)) return false;
+    if (!texture)
+    {
+        return false;
+    }
 
     m_Texture = std::move(texture);
     m_Owner = std::move(owner);
@@ -71,15 +74,13 @@ void GroundAttackWarning::Show(const Vector3& center, float radius, float progre
     m_IsShown = true;
 }
 
-void GroundAttackWarning::Update(float deltaTime)
+void GroundAttackWarning::Update(float)
 {
     const std::shared_ptr<ObjectBase> owner = m_Owner.lock();
     if (!owner || owner->IsDestroyRequested())
     {
         m_Objects.Remove(*this);
-        return;
     }
-    SpriteBase::Update(deltaTime);
 }
 
 void GroundAttackWarning::Draw()
