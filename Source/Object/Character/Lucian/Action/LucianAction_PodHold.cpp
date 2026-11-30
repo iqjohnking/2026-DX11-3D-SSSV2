@@ -14,7 +14,6 @@ bool LucianActionController::BeginPodHold()
     if (!BeginActionAnimation(ActionState::PodHold)) return false;
 
     InitializeActionState(ActionState::PodHold);
-    m_CanContinueDashAsRun = false;
     ResetForActionStart();
     BeginActionEvents(true);
     return true;

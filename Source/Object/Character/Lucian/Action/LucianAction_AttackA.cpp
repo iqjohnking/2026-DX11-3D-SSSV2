@@ -16,7 +16,6 @@ bool LucianActionController::BeginAttackA(const DirectX::SimpleMath::Vector3& di
         m_DashAttackDistance = dashSettings ? dashSettings->DashAttackDistance : 0.0f;
     }
     InitializeActionState(ActionState::AttackA);
-    m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     ResetForActionStart();
     EnterSwordAttack(direction);
@@ -28,8 +27,7 @@ bool LucianActionController::BeginAttackA(const DirectX::SimpleMath::Vector3& di
 
 // A の揮刀と収刀。開始条件・B への連段・取消・回転派生は lucian.json の AttackA.transitions が決める。
 // 揮刀: Phaseの終わりで収刀Phaseへ進む（押し続けの回転派生は、規則が先に試す）。
-// 収刀: 通常移動は収刀の末尾（moveCancelTailSeconds）から許可する。
-void LucianActionController::UpdateAttackA(const Input& input)
+void LucianActionController::UpdateAttackA()
 {
     if (!IsInRecovery())
     {
@@ -39,9 +37,7 @@ void LucianActionController::UpdateAttackA(const Input& input)
         }
         return;
     }
-    const bool isFinished = GetCurrentPhaseElapsedSeconds() >= GetCurrentPhaseDurationSeconds();
-    const bool isMoveCancel = !IsMovementLocked() && HasDirection(input.Direction);
-    if (isFinished || isMoveCancel)
+    if (GetCurrentPhaseElapsedSeconds() >= GetCurrentPhaseDurationSeconds())
     {
         FinishAction();
     }

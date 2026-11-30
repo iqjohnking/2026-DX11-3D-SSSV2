@@ -41,7 +41,6 @@ struct LucianActionPhaseSettings
     LucianPhaseEnd End = LucianPhaseEnd::Input;
     // ゲーム時間の秒数。Time などはPhaseの長さ、Animation では 0 が素材の再生範囲全体で、正の値はその上限。
     float DurationSeconds = 0.0f;
-    float MoveCancelTailSeconds = 0.0f;
     bool IsLedgeFallAllowed = false;
     float ForwardDistance = 0.0f;
     float MoveStartClipRatio = 0.0f;

@@ -61,7 +61,6 @@ bool LucianActionPhaseSettings::IsValid() const
     const bool isValid = Phase >= LucianPhase::Main && Phase <= LucianPhase::Charge &&
         End >= LucianPhaseEnd::Animation && End <= LucianPhaseEnd::SlowMotion &&
         Animation < LucianAnimationState::Count && MathUtil::IsNonNegative(DurationSeconds) &&
-        MathUtil::IsNonNegative(MoveCancelTailSeconds) && (DurationSeconds == 0.0f || MoveCancelTailSeconds <= DurationSeconds) &&
         MathUtil::IsNonNegative(ForwardDistance) && MathUtil::IsNonNegative(RiseHeight) && MathUtil::IsNonNegative(FallSpeed) &&
         std::isfinite(SpinTurns) && (SpinTurns >= 0.0f || End == LucianPhaseEnd::SlowMotion) &&
         (SpinTurns == 0.0f || DurationSeconds > 0.0f || End == LucianPhaseEnd::SlowMotion) &&

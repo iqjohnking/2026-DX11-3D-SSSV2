@@ -11,7 +11,6 @@ bool LucianActionController::BeginAirDashForward(const DirectX::SimpleMath::Vect
     InitializeActionState(ActionState::AirDashForward);
     ResetForActionStart();
     m_HasUsedAirDash = true;
-    m_CanContinueDashAsRun = false;
     m_Character.GetMovement().ResetVerticalVelocity();
     EnterDash(direction);
     BeginActionEvents(true);

@@ -125,10 +125,10 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     {
         animationController.Update(deltaTime);
     }
-    // 地上の揮刀中だけ、再生位置の進みに合わせた前進距離を今回の速さに直す。
+    // 地上攻撃の収刀以外では、再生位置の差から前進速度を求める。
     float attackMoveSpeed = 0.0f;
-    const bool isGroundAttackSwing = IsInAttackPhase() && !IsAirAction(m_ActionState);
-    if (isSampleBeforeMovement && phase && isGroundAttackSwing && deltaTime > 0.0f)
+    const bool isGroundAttackOutsideRecovery = IsInNonRecoveryAttackPhase() && !IsAirAction(m_ActionState);
+    if (isSampleBeforeMovement && phase && isGroundAttackOutsideRecovery && deltaTime > 0.0f)
     {
         const bool isDashAttack = m_ActionState == ActionState::AttackA && m_DashAttackDistance > 0.0f;
         const float currentDistance = isDashAttack ? GetDashAttackDistanceAt(animationController.GetClipRatio(), *phase) :
@@ -212,9 +212,7 @@ LucianActionController::MovementInput LucianActionController::MakeMovementInput(
         isRunRequested = m_HasRunIntent;
     }
 
-    const bool isMovementLocked = IsMovementLocked();
-
-    return MovementInput{direction, hasMoveInput, isWalkRequested, isRunRequested, isMovementLocked, m_IsGroundJumpRequested};
+    return MovementInput{direction, hasMoveInput, isWalkRequested, isRunRequested, m_IsGroundJumpRequested};
 }
 
 // ===== 外部からの要求 =====
@@ -299,7 +297,6 @@ void LucianActionController::OnDeath()
     // 死亡遷移は先行表示も含めて、画面に出ている姿勢を混合元にする。
     m_ActionState = ActionState::Dead;
     m_HasRunIntent = false;
-    m_CanContinueDashAsRun = false;
     m_IsDoubleJumpRequested = false;
     m_IsAirAttackHopRequested = false;
     m_LocomotionSpeed = 0.0f;
@@ -816,8 +813,8 @@ void LucianActionController::UpdateCurrentAction(const Input& input)
     case ActionState::JustEvade: UpdateJustEvade(); break;
     case ActionState::JustEvadeAttack: UpdateJustEvadeAttack(); break;
     case ActionState::Run: break;
-    case ActionState::AttackA: UpdateAttackA(input); break;
-    case ActionState::AttackB: UpdateAttackB(input); break;
+    case ActionState::AttackA: UpdateAttackA(); break;
+    case ActionState::AttackB: UpdateAttackB(); break;
     case ActionState::AttackC: UpdateAttackC(); break;
     case ActionState::HeavyAttack: UpdateHeavyAttack(); break;
     case ActionState::DashForward: UpdateDash(input); break;
@@ -857,7 +854,6 @@ void LucianActionController::FinishAction()
     ++m_PhaseSerial;
     m_ActionState = ActionState::Locomotion;
     m_ActionPhase = ActionPhase::Main;
-    m_CanContinueDashAsRun = false;
     m_PreviousMoveDirection = Vector3::Zero;
     m_PhaseElapsedSeconds = 0.0f;
     m_PreviousPhaseSeconds = 0.0f;
@@ -956,10 +952,9 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
 
 // ===== 状態と時間の問い合わせ =====
 
-// 揮刀中の攻撃設定。収刀Phaseは攻撃ではないため nullptr。
 const LucianActionSettings* LucianActionController::GetAttackPhaseActionSettings() const
 {
-    if (!IsInAttackPhase()) return nullptr;
+    if (!IsInNonRecoveryAttackPhase()) return nullptr;
 
     return m_Character.m_ActionSettings.Find(m_ActionState);
 }
@@ -1094,18 +1089,6 @@ std::optional<float> LucianActionController::GetSecondsUntilPhaseEnd() const
     if (!durationSeconds) return std::nullopt;
 
     return std::max(0.0f, *durationSeconds - GetCurrentPhaseElapsedSeconds());
-}
-
-bool LucianActionController::IsMovementLocked() const
-{
-    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
-    if (IsInRecovery() && phase)
-    {
-        // 収刀は末尾の MoveCancelTailSeconds に入るまで移動を止める。
-        const float lockEndSeconds = std::max(0.0f, GetCurrentPhaseDurationSeconds() - phase->MoveCancelTailSeconds);
-        return GetCurrentPhaseElapsedSeconds() < lockEndSeconds;
-    }
-    return IsExclusive(m_ActionState);
 }
 
 float LucianActionController::GetCurrentPhaseElapsedSeconds() const

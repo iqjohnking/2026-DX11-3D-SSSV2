@@ -26,7 +26,7 @@ public:
     {
         DirectX::SimpleMath::Vector3 Direction{};
         bool IsWalkRequested = false;
-        bool IsRunRequested = false;
+        bool IsDashHeld = false;
         bool IsDashPressed = false;
         bool IsJumpPressed = false;
         // 空中で押し続けると子機を掴む。
@@ -143,7 +143,6 @@ private:
         bool HasMoveInput;
         bool IsWalkRequested;
         bool IsRunRequested;
-        bool IsMovementLocked;
         bool IsJumpRequested;
     };
 
@@ -193,7 +192,7 @@ private:
     void UpdateEarlyTransition(const Input& input);
 
     // 状態と時間の問い合わせ。
-    // 攻撃のPhase（IsInAttackPhase）にいる間だけ、現在のAction設定を返す。それ以外は nullptr。
+    // 攻撃の収刀以外の段階でだけ、現在の動作設定を返す。
     const LucianActionSettings* GetAttackPhaseActionSettings() const;
 
     // 現在のPhaseのAnimation・経過秒数・長さ。Phaseの設定がなければ Count または 0。
@@ -248,11 +247,11 @@ private:
     bool BeginRun();
 
     bool BeginAttackA(const DirectX::SimpleMath::Vector3& direction);
-    void UpdateAttackA(const Input& input);
+    void UpdateAttackA();
     void SelectAttackARecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const;
 
     bool BeginAttackB(const DirectX::SimpleMath::Vector3& direction);
-    void UpdateAttackB(const Input& input);
+    void UpdateAttackB();
     void SelectAttackBRecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const;
 
     bool BeginAttackC(const DirectX::SimpleMath::Vector3& direction);
@@ -307,7 +306,7 @@ private:
     bool IsInRecovery() const { return m_ActionPhase == ActionPhase::Recovery; }
     // 攻撃Actionの、収刀以外のPhaseにいるか（溜め・空中重攻撃の上昇～着地も含む）。
     // 攻撃判定・前進・旋回の対象。連段受付は収刀中も全体進度で判定する。
-    bool IsInAttackPhase() const { return IsAttack(m_ActionState) && !IsInRecovery(); }
+    bool IsInNonRecoveryAttackPhase() const { return IsAttack(m_ActionState) && !IsInRecovery(); }
 
     // 移り先のActionが自身で持つ開始条件。時間の範囲・入力・接地などは規則が確かめる。
     bool CanStartAction(ActionState targetState, const DirectX::SimpleMath::Vector3& direction) const;
@@ -323,7 +322,6 @@ private:
     bool IsTransitionConditionMet(const LucianTransitionRule& rule, const DirectX::SimpleMath::Vector3& direction) const;
     bool IsPhaseFinished() const;
     bool IsHoldInputHeld(const Input& input) const;
-    bool IsMovementLocked() const;
     bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
     bool CanContinueDashAsRun(const DirectX::SimpleMath::Vector3& direction) const;
     void UpdateDashLength(const Input& input);
@@ -385,7 +383,8 @@ private:
     DirectX::SimpleMath::Vector3 m_HeavyRushDirection = DirectX::SimpleMath::Vector3::Zero;
     // 走り続ける意図（入力が Run でなくても走る）。Actionとは独立し、停止・Walk・攻撃開始で解除する。
     bool m_HasRunIntent = false;
-    bool m_CanContinueDashAsRun = false;
+    // 地上の前方回避で反推による減速を始めたか。
+    bool m_IsDashReversed = false;
     bool m_IsWalkRequested = false;
     bool m_HasMoveInput = false;
     DirectX::SimpleMath::Vector3 m_PreviousMoveDirection{};

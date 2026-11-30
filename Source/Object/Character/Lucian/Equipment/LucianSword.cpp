@@ -227,12 +227,6 @@ void LucianSword::UpdateTrail(float deltaTime)
     trail->AddSample(m_AttackStrength, root, m_BladeWorldEnd);
 }
 
-void LucianSword::Attack()
-{
-    // 動作開始だけでは判定を開かない。素材の HitboxOn を待つ。
-    DisableAttackHitbox();
-}
-
 void LucianSword::EnableAttackHitbox(float radius, HitStrength strength)
 {
     m_AttackHitboxRadius = radius;

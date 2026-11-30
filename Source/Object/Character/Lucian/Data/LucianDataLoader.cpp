@@ -53,12 +53,13 @@ namespace
         }
     }
 
-    void ReadPhaseValues(const Json& object, LucianActionPhaseSettings& phase, bool isAllRequired, const std::string& context)
+    void ReadPhaseValues(Json object, LucianActionPhaseSettings& phase, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"durationSeconds", "moveCancelTailSeconds", "allowLedgeFall", "forwardDistance",
+        // 旧設定に残っている収刀の移動キャンセル値は使わない。
+        object.erase("moveCancelTailSeconds");
+        JsonData::CheckKeys(object, {"durationSeconds", "allowLedgeFall", "forwardDistance",
             "moveStartClipRatio", "moveEndClipRatio", "riseHeight", "fallSpeed", "spinTurns", "playback"}, isAllRequired, context);
         JsonData::Read(object, "durationSeconds", phase.DurationSeconds, context);
-        JsonData::Read(object, "moveCancelTailSeconds", phase.MoveCancelTailSeconds, context);
         JsonData::Read(object, "allowLedgeFall", phase.IsLedgeFallAllowed, context);
         JsonData::Read(object, "forwardDistance", phase.ForwardDistance, context);
         JsonData::Read(object, "moveStartClipRatio", phase.MoveStartClipRatio, context);
@@ -467,7 +468,7 @@ namespace
                     {"Input", LucianPhaseEnd::Input}, {"Grounded", LucianPhaseEnd::Grounded}, {"TimeAndHold", LucianPhaseEnd::TimeAndStop},
                     {"Hold", LucianPhaseEnd::Hold}, {"SlowMotion", LucianPhaseEnd::SlowMotion}}, phaseContext);
                 phaseJson.erase("name"); phaseJson.erase("animation"); phaseJson.erase("end");
-                ReadPhaseValues(phaseJson, phase, false, phaseContext);
+                ReadPhaseValues(std::move(phaseJson), phase, false, phaseContext);
                 if (!phase.IsValid())
                 {
                     JsonData::Fail(phaseContext, "invalid duration, movement range or playback.");
@@ -1173,7 +1174,6 @@ namespace
         result["animation"] = LucianActionTable::GetAnimationEntry(value.Animation).Name;
         result["end"] = kEndNames[static_cast<int>(value.End)];
         result["durationSeconds"] = JsonData::Number(value.DurationSeconds);
-        result["moveCancelTailSeconds"] = JsonData::Number(value.MoveCancelTailSeconds);
         result["allowLedgeFall"] = value.IsLedgeFallAllowed;
         result["forwardDistance"] = JsonData::Number(value.ForwardDistance);
         result["moveStartClipRatio"] = JsonData::Number(value.MoveStartClipRatio);
@@ -1466,6 +1466,7 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
         const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
         OrderedJson document = JsonFile::LoadOrdered(path);
         DecodeCharacter(document);
+        document["phaseDefaults"].erase("moveCancelTailSeconds");
         for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
         {
             const char* name = row.Name;

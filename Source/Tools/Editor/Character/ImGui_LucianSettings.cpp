@@ -227,7 +227,7 @@ namespace
         bool isChanged = false;
         if (!ImGui::CollapsingHeader("Phases and playback", ImGuiTreeNodeFlags_DefaultOpen)) return false;
 
-        ImGui::TextWrapped("Phase names and end rules belong to the action. Playback ranges use clip ratios; duration uses real seconds.");
+        ImGui::TextWrapped("Phase names and end rules belong to the action. Playback ranges use clip ratios.");
         for (LucianActionPhaseSettings& phase : actionSettings.Phases)
         {
             ImGui::PushID(static_cast<int>(phase.Phase));
@@ -244,10 +244,36 @@ namespace
                 }
                 else
                 {
-                    isChanged |= Number("Duration seconds (0 = full clip)", phase.DurationSeconds);
+                    const char* durationLabel = "Duration setting (sec)";
+                    const char* durationTooltip = "The end rule above controls when this phase ends. Some actions also use this value.";
+                    if (usage.IsDeath)
+                    {
+                        durationLabel = "Minimum death duration (sec)";
+                        durationTooltip = "The death presentation lasts at least this long and can last longer to cover animation and blending.";
+                    }
+                    else if (usage.IsDashCurveUsed)
+                    {
+                        durationLabel = "Max dash duration (sec)";
+                        durationTooltip = "Dash can end sooner depending on input.";
+                    }
+                    else if (phase.End == LucianPhaseEnd::Time)
+                    {
+                        durationLabel = "Duration (sec)";
+                        durationTooltip = "Time from the start of the phase.";
+                    }
+                    else if (phase.End == LucianPhaseEnd::Animation)
+                    {
+                        durationLabel = "Max duration (sec)";
+                        durationTooltip = "Caps the playback time. 0 uses the configured clip range and playback speed.";
+                    }
+                    else if (phase.End == LucianPhaseEnd::TimeAndStop)
+                    {
+                        durationLabel = "Minimum phase duration (sec)";
+                        durationTooltip = "The phase ends once both this time from phase start and the hold clip position are reached.";
+                    }
+                    isChanged |= Number(durationLabel, phase.DurationSeconds);
+                    ImGui::SetItemTooltip("%s", durationTooltip);
                 }
-                // 移動の解除は収刀段階だけが読む。
-                isChanged |= NumberIf(phase.Phase == LucianPhase::Recovery, "Move cancel tail seconds", phase.MoveCancelTailSeconds);
                 isChanged |= ImGui::Checkbox("Allow ledge fall", &phase.IsLedgeFallAllowed);
                 const bool isForwardUsed = usage.IsGroundSwing && phase.Phase != LucianPhase::Recovery;
                 isChanged |= NumberIf(isForwardUsed, "Forward distance", phase.ForwardDistance);

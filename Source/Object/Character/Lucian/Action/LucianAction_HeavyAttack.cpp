@@ -21,7 +21,6 @@ bool LucianActionController::BeginHeavyAttack(const DirectX::SimpleMath::Vector3
     if (!BeginActionAnimation(ActionState::HeavyAttack)) return false;
 
     InitializeActionState(ActionState::HeavyAttack);
-    m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     m_IsHeavyRushing = false;
     ResetForActionStart();

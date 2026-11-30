@@ -42,7 +42,7 @@
 
 ## 1.5 輕攻擊連段與旋轉攻擊
 
-地面輕攻擊 A → B → C 三段；A、B 有收招階段，收招尾段可用移動取消。空中輕攻擊帶小跳與自轉，每次小跳升力乘衰減係數。A、B 揮刀結尾或 C 後段長按輕攻擊（C 需 0.25 秒）會派生 SpinAttack：角色自轉三圈並沿起招方向直進，每轉一圈可重新命中。
+地面輕攻擊 A → B → C 三段；A、B 有收招階段，只推方向會等收招結束才恢復一般移動。空中輕攻擊帶小跳與自轉，每次小跳升力乘衰減係數。A、B 揮刀結尾或 C 後段長按輕攻擊（C 需 0.25 秒）會派生 SpinAttack：角色自轉三圈並沿起招方向直進，每轉一圈可重新命中。
 
 - **使用技巧**：連段完全由 JSON 的 transitions 描述（輸入、窗口、目標動作）；長按派生用「規則持續符合的累計時間」判定；旋轉攻擊把「身體自轉」與「前進方向」分開保存。
 - **設定**：`actions.AttackA/B/C/AirAttack/SpinAttack` 的傷害、反應強度、前進距離、transitions、holdSeconds、spinTurns、hopDecay。
@@ -64,7 +64,7 @@
 一招由多個 Phase 組成，各自指定動畫、播放範圍、位移與結束條件。接續規則依 JSON 排列順序嘗試，第一條成立就採用。窗口未開但在緩衝秒數內的輸入會先存起來，窗口一開就執行。攻擊的前進距離依動畫進度分配，起招時保存輸入方向，並在 turnSeconds 內轉過去。
 
 - **使用技巧**：資料驅動（動作、階段、接續、取消窗口全在 JSON）；先行輸入緩衝（單一槽位，新請求取代舊請求）；「位移窗口」、「判定窗口」、「取消窗口」各自獨立，可分開調整；轉向取最短角差後插值。
-- **設定**：`actions.<動作>.phases`、`transitions`、`freeTransitions`、`bufferSeconds`、`moveCancelTailSeconds`、`turnSeconds`。
+- **設定**：`actions.<動作>.phases`、`transitions`、`freeTransitions`、`bufferSeconds`、`turnSeconds`。
 - **限制**：JSON 只能組合已有的 C++ 動作，不能憑空新增技能。撞牆沒走完的前進距離不補。
 - **實作**：[LucianActionController.cpp](../../../Source/Object/Character/Lucian/Action/LucianActionController.cpp)、[LucianAction_AttackCommon.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_AttackCommon.cpp)
 

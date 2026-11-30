@@ -773,10 +773,10 @@ LucianActionController::Input LucianCharacter::ReadActionInput() const
     if (!input) return result;
 
     result.Direction = GetMoveDirection();
-    result.IsRunRequested = input->IsDown(InputAction::Dash);
+    result.IsDashHeld = input->IsDown(InputAction::Dash);
     // 浅いスティックは Walk 扱い。Dash 中と走行を引き継いでいる間は走行を維持する。
     const float moveTilt = input->GetValue(InputAction::Move).Length();
-    const bool isStickWalk = moveTilt > 0.0f && moveTilt < kStickWalkMaxTilt && !result.IsRunRequested && !m_ActionController.HasRunIntent();
+    const bool isStickWalk = moveTilt > 0.0f && moveTilt < kStickWalkMaxTilt && !result.IsDashHeld && !m_ActionController.HasRunIntent();
     result.IsWalkRequested = input->IsDown(InputAction::Walk) || isStickWalk;
     result.IsDashPressed = input->IsPressed(InputAction::Dash);
     result.IsJumpPressed = input->IsPressed(InputAction::Jump);

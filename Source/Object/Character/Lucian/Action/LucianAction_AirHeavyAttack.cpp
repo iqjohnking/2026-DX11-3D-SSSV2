@@ -10,7 +10,6 @@ bool LucianActionController::BeginAirHeavyAttack(const DirectX::SimpleMath::Vect
     if (!BeginActionAnimation(ActionState::AirHeavyAttack)) return false;
 
     InitializeActionState(ActionState::AirHeavyAttack);
-    m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     ResetForActionStart();
     EnterSwordAttack(direction);

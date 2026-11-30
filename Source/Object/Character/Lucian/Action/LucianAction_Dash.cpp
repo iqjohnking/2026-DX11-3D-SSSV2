@@ -49,7 +49,7 @@ bool LucianActionController::BeginDashForward(const Vector3& direction)
     if (!BeginActionAnimation(ActionState::DashForward)) return false;
 
     // 終了時に方向を入れていれば Run へつなぐ。反推で止めたときだけ取り消す。
-    m_CanContinueDashAsRun = true;
+    m_IsDashReversed = false;
     // 回避の終わりは毎回同じ姿勢で、元の止まる演出と合わせてある。走行から止まったときの鏡像の選択を残さない。
     m_Character.m_AnimationController.SelectOriginalClip(LucianAnimationState::RunToStop);
     InitializeActionState(ActionState::DashForward);
@@ -64,7 +64,7 @@ bool LucianActionController::BeginDashBackward(const Vector3& direction)
     if (!BeginActionAnimation(ActionState::DashBackward)) return false;
 
     InitializeActionState(ActionState::DashBackward);
-    m_CanContinueDashAsRun = true;
+    m_IsDashReversed = false;
     ResetForActionStart();
     EnterDash(direction);
     BeginActionEvents(true);
@@ -128,16 +128,16 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime, const Moveme
     }
     // 前方回避の反推：DirectionDot を超えて一気に倒したら加速をやめて減速する。終了時に入力があれば走行へつなぐ。
     // 少しずつ回した入力は下の旋回が追い付くため、ここには来ない。後方回避は反推を扱わない。
-    const bool isReversed = m_ActionState == ActionState::DashForward && m_CanContinueDashAsRun && hasTargetDirection &&
+    const bool isReversed = m_ActionState == ActionState::DashForward && !m_IsDashReversed && hasTargetDirection &&
         m_DashDirection.Dot(targetDirection) <= settings->DirectionDot;
     if (isReversed)
     {
-        m_CanContinueDashAsRun = false;
+        m_IsDashReversed = true;
         m_DashEndSeconds = std::min(m_DashEndSeconds, m_PreviousPhaseSeconds + settings->DecelerationSeconds);
     }
     // 入力の方向へ TurnDegreesPerSecond の角速度で曲がる。速さは落とさない。止めている前方回避は曲げない。
     // 後方回避は進む向きの反対を向いたまま曲がり、背中から下がる見た目を保つ。
-    if (hasTargetDirection && (m_CanContinueDashAsRun || IsAirAction(m_ActionState)))
+    if (hasTargetDirection && (!m_IsDashReversed || IsAirAction(m_ActionState)))
     {
         const float currentYaw = std::atan2(-m_DashDirection.x, -m_DashDirection.z);
         const float turnDelta = std::remainder(std::atan2(-targetDirection.x, -targetDirection.z) - currentYaw, DirectX::XM_2PI);
@@ -187,13 +187,13 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime, const Moveme
 bool LucianActionController::CanContinueDashAsRun(const Vector3& direction) const
 {
     // 長さを問わず、終了時に方向を入れていれば前方・後方とも Run へつなぐ。入力無効時は方向が 0 になる。
-    return IsDash(m_ActionState) && !IsAirAction(m_ActionState) && m_CanContinueDashAsRun && HasDirection(direction);
+    return IsDash(m_ActionState) && !IsAirAction(m_ActionState) && !m_IsDashReversed && HasDirection(direction);
 }
 
-// 方向を放して終わる前方回避は、止まる演出（RunToStop）へ受け渡す。反推で止めた回避（m_CanContinueDashAsRun が false）は除く。
+// 方向を放して終わる前方回避は、止まる演出（RunToStop）へ受け渡す。反推で止めた回避は除く。
 bool LucianActionController::CanStopDashWithRunToStop(const Vector3& direction) const
 {
-    return m_ActionState == ActionState::DashForward && m_CanContinueDashAsRun && !HasDirection(direction);
+    return m_ActionState == ActionState::DashForward && !m_IsDashReversed && !HasDirection(direction);
 }
 
 // 回避の後に接ぐAnimationを選ぶ。方向を入れていれば Run、方向を放した前方回避なら RunToStop。
@@ -223,8 +223,7 @@ void LucianActionController::UpdateDashLength(const Input& input)
 
     const float elapsed = GetCurrentPhaseElapsedSeconds();
     const bool isDecisionReached = elapsed + settings->DecelerationSeconds >= settings->MinDurationSeconds;
-    // IsRunRequested は回避ボタンを押している間 true。
-    const bool isExtending = input.IsRunRequested && HasDirection(input.Direction);
+    const bool isExtending = input.IsDashHeld && HasDirection(input.Direction);
     if (isDecisionReached && !isExtending)
     {
         const float releaseEndSeconds = std::max(elapsed + settings->DecelerationSeconds, settings->MinDurationSeconds);

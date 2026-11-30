@@ -13,7 +13,6 @@ bool LucianActionController::BeginAirAttack()
     if (!BeginActionAnimation(ActionState::AirAttack)) return false;
 
     InitializeActionState(ActionState::AirAttack);
-    m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     ResetForActionStart();
     // 入力方向へは振り向かず、開始時の正面を使う。

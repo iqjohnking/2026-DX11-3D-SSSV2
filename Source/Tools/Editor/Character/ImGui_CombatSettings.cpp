@@ -613,8 +613,8 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
         isChanged |= Float("Spread (deg)", pattern.SpreadDegrees, 0.5f, 0.0f, 180.0f, "%.1f", "一波の弾を並べる水平の角度幅。射手の正面を中心に、等間隔で左右へ広げる。\n0 なら全弾が同じ方向へ飛ぶ。弾数が 1 の時は使わない。");
         isChanged |= Int("Waves", pattern.Waves, 1, 64, "一回の攻撃で繰り返す射撃動作の回数。\n一波ごとに射撃アニメーションを一回再生する。途中で被弾すると残りの波は撃たない。");
         int aim = static_cast<int>(pattern.Aim);
-        const bool isAimChanged = ImGui::Combo("Aim", &aim, "Each wave\0Lock at start\0");
-        ImGui::SetItemTooltip("二波目以降の向き。\nEach wave: 毎波、標的へ向き直してから撃つ（追いかける弾幕）。\nLock at start: 一波目の向きを最後まで使う（動けば避けられる弾幕）。");
+        const bool isAimChanged = ImGui::Combo("Aim", &aim, "Each wave\0Keep first wave direction\0");
+        ImGui::SetItemTooltip("二波目以降の向き。\nEach wave: 毎波、標的へ向き直してから撃つ（追いかける弾幕）。\nKeep first wave direction: 一波目の向きを最後まで使う（動けば避けられる弾幕）。");
         if (isAimChanged)
         {
             pattern.Aim = static_cast<BulletPatternAim>(aim);

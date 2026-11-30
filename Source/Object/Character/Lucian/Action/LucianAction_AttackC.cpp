@@ -8,7 +8,6 @@ bool LucianActionController::BeginAttackC(const DirectX::SimpleMath::Vector3& di
     if (!BeginActionAnimation(ActionState::AttackC)) return false;
 
     InitializeActionState(ActionState::AttackC);
-    m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     ResetForActionStart();
     EnterSwordAttack(direction);

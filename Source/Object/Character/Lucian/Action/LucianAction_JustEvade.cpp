@@ -8,7 +8,6 @@ bool LucianActionController::BeginJustEvade()
 
     InitializeActionState(ActionState::JustEvade);
     ResetForActionStart();
-    m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     BeginActionEvents(true);
     return true;

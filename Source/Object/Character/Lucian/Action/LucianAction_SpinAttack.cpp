@@ -14,7 +14,6 @@ bool LucianActionController::BeginSpinAttack(const DirectX::SimpleMath::Vector3&
     if (!BeginActionAnimation(ActionState::SpinAttack)) return false;
 
     InitializeActionState(ActionState::SpinAttack);
-    m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     ResetForActionStart();
     EnterSwordAttack(direction);

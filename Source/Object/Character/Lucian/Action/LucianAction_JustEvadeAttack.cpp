@@ -14,7 +14,6 @@ bool LucianActionController::BeginJustEvadeAttack()
 
     InitializeActionState(ActionState::JustEvadeAttack);
     ResetForActionStart();
-    m_CanContinueDashAsRun = false;
     m_HasRunIntent = false;
     EnterSwordAttack(Vector3::Zero);
     const LucianJustEvadeAttackSettings& settings = m_Character.m_ActionSettings.JustEvadeAttackLift;

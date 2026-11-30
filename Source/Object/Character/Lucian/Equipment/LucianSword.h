@@ -43,7 +43,6 @@ public:
         const DirectX::SimpleMath::Matrix& backNodeModel,
         bool isInCombatMode,
         float deltaTime);
-    void Attack();
     void BeginFrame() { m_IsAttackWindowPassedThisFrame = m_IsAttackHitboxEnabled; }
     // 判定は剣身に沿ったカプセル。radius は動作ごとの太さ（ワールド単位）。strength は軌跡の見た目の選択に使う。
     void EnableAttackHitbox(float radius, HitStrength strength);

@@ -88,7 +88,6 @@ bool LucianActionController::BeginCombatIdle()
     if (!BeginActionAnimation(ActionState::CombatIdle, false)) return false;
 
     InitializeActionState(ActionState::CombatIdle);
-    m_CanContinueDashAsRun = false;
     m_Character.SetMode(Mode::Combat);
     BeginActionEvents(true);
     return true;
@@ -100,7 +99,6 @@ bool LucianActionController::BeginLocomotionAction(ActionState actionState)
     if (!BeginActionAnimation(actionState)) return false;
 
     InitializeActionState(actionState);
-    m_CanContinueDashAsRun = false;
     ResetForActionStart();
     BeginActionEvents(true);
     return true;
@@ -261,11 +259,11 @@ void LucianActionController::ApplyMovement(
     {
         velocity = UpdateHeavyRushVelocity(deltaTime);
     }
-    else if (IsInAttackPhase())
+    else if (IsInNonRecoveryAttackPhase())
     {
         velocity = UpdateAttackTurnAndVelocity(attackMoveSpeed, deltaTime);
     }
-    else if (!movementInput.IsMovementLocked && movementInput.HasMoveInput)
+    else if (!IsExclusive(m_ActionState) && movementInput.HasMoveInput)
     {
         isRailAlignRequested = true;
         const LucianActionPhaseSettings* groundPhase = groundSpeed.FindPhase(LucianPhase::Main);

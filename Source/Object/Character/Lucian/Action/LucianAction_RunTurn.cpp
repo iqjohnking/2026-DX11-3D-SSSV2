@@ -13,7 +13,6 @@ bool LucianActionController::BeginRunTurn()
     if (!BeginActionAnimation(ActionState::RunTurn180)) return false;
 
     InitializeActionState(ActionState::RunTurn180);
-    m_CanContinueDashAsRun = false;
     m_HasRunIntent = m_HasMoveInput && !m_IsWalkRequested;
     ResetForActionStart();
     BeginActionEvents(true);
