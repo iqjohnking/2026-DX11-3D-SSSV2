@@ -155,7 +155,8 @@ namespace
     {
         for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
         {
-            if (row.Settings && &(actionSettingsSet.*row.Settings) == &actionSettings && row.IsAttack)
+            if (row.Settings && &(actionSettingsSet.*row.Settings) == &actionSettings &&
+                row.AttackShape != LucianActionTable::LucianAttackShape::None)
             {
                 return true;
             }

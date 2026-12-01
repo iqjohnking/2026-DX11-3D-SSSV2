@@ -56,6 +56,13 @@ namespace LucianActionTable
         {"JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true},
     };
 
+    // ===== 攻撃判定の形 =====
+    // Sword は剣身のカプセル。SpinArea は体の高さの円柱、CounterArea は足元から上下へ広げる円柱（大きさは反撃の浮遊設定）。
+    // 本体の剣を振る形（Sword・SpinArea）だけが剣の軌跡を引く。範囲の形は判定窓を開くたびに命中記録を消し、多段で当たる。
+    enum class LucianAttackShape { None, Sword, SpinArea, CounterArea };
+    constexpr bool IsAreaShape(LucianAttackShape shape) { return shape == LucianAttackShape::SpinArea || shape == LucianAttackShape::CounterArea; }
+    constexpr bool IsSwordSwung(LucianAttackShape shape) { return shape == LucianAttackShape::Sword || shape == LucianAttackShape::SpinArea; }
+
     // ===== Action状態（LucianActionState と同じ順で、全ての値を一行ずつ） =====
     struct ActionStateEntry
     {
@@ -68,39 +75,39 @@ namespace LucianActionTable
         bool IsExclusive;
         // 空中で進み、離地しても終わらない（Phaseや終了は接地で決める）。
         bool IsAirAction;
-        // 揮刀して攻撃判定を開く。
-        bool IsAttack;
+        // HitboxOn で開く攻撃判定の形。None は攻撃Actionではない。
+        LucianAttackShape AttackShape;
         // 接続規則の移り先（target）にできる。通常状態（待機・空中・着地）は自動で選ばれるため対象外。
         bool IsTransitionTarget;
     };
 
     inline constexpr ActionStateEntry kActionStates[] =
     {
-        // 状態                               名前                          Action設定                                    排他    空中    攻撃    目標
-        {LucianActionState::Locomotion,     "Locomotion",     &LucianActionSettingsSet::Idle,           false, false, false, false},
-        {LucianActionState::CombatIdle,     "CombatIdle",     &LucianActionSettingsSet::CombatIdle,     false, false, false, false},
-        {LucianActionState::RunTurn180,     "RunTurn180",     &LucianActionSettingsSet::RunTurn180,     true,  false, false, true},
-        {LucianActionState::DashForward,    "DashForward",    &LucianActionSettingsSet::DashForward,    true,  false, false, true},
-        {LucianActionState::DashBackward,   "DashBackward",   &LucianActionSettingsSet::DashBackward,   true,  false, false, true},
-        {LucianActionState::AttackA,        "AttackA",        &LucianActionSettingsSet::AttackA,        true,  false, true,  true},
-        {LucianActionState::AttackB,        "AttackB",        &LucianActionSettingsSet::AttackB,        true,  false, true,  true},
-        {LucianActionState::AttackC,        "AttackC",        &LucianActionSettingsSet::AttackC,        true,  false, true,  true},
-        {LucianActionState::HeavyAttack,    "HeavyAttack",    &LucianActionSettingsSet::HeavyAttack,    true,  false, true,  true},
-        {LucianActionState::AirHeavyAttack, "AirHeavyAttack", &LucianActionSettingsSet::AirHeavyAttack, true,  true,  true,  true},
-        {LucianActionState::AirAttack,      "AirAttack",      &LucianActionSettingsSet::AirAttack,      true,  true,  true,  true},
-        {LucianActionState::SpinAttack,     "SpinAttack",     &LucianActionSettingsSet::SpinAttack,     true,  false, true,  true},
-        {LucianActionState::JumpStart,      "JumpStart",      &LucianActionSettingsSet::JumpStart,      false, false, false, true},
-        {LucianActionState::Airborne,       "Airborne",       &LucianActionSettingsSet::AirIdle,        false, false, false, false},
-        {LucianActionState::Landing,        "Landing",        &LucianActionSettingsSet::Land,           false, false, false, false},
-        {LucianActionState::DoubleJump,     "DoubleJump",     &LucianActionSettingsSet::DoubleJump,     false, false, false, true},
-        {LucianActionState::PodHold,        "PodHold",        &LucianActionSettingsSet::PodHold,        true,  true,  false, true},
-        {LucianActionState::SelfDestruct,   "SelfDestruct",   nullptr,                                  false, false, false, false},
-        {LucianActionState::Dead,           "Dead",           &LucianActionSettingsSet::Dead,                                  false, false, false, false},
-        {LucianActionState::JustEvade, "JustEvade", &LucianActionSettingsSet::JustEvade, true, false, false, true},
-        {LucianActionState::JustEvadeAttack, "JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true, true, true, true},
-        {LucianActionState::Run, "Run", &LucianActionSettingsSet::Run, false, false, false, true},
-        {LucianActionState::AirDashForward, "AirDashForward", &LucianActionSettingsSet::AirDashForward, true, true, false, true},
-        {LucianActionState::AirDashBackward, "AirDashBackward", &LucianActionSettingsSet::AirDashBackward, true, true, false, true},
+        // 状態                               名前                          Action設定                                    排他    空中    攻撃の形    目標
+        {LucianActionState::Locomotion,     "Locomotion",     &LucianActionSettingsSet::Idle,           false, false, LucianAttackShape::None, false},
+        {LucianActionState::CombatIdle,     "CombatIdle",     &LucianActionSettingsSet::CombatIdle,     false, false, LucianAttackShape::None, false},
+        {LucianActionState::RunTurn180,     "RunTurn180",     &LucianActionSettingsSet::RunTurn180,     true,  false, LucianAttackShape::None, true},
+        {LucianActionState::DashForward,    "DashForward",    &LucianActionSettingsSet::DashForward,    true,  false, LucianAttackShape::None, true},
+        {LucianActionState::DashBackward,   "DashBackward",   &LucianActionSettingsSet::DashBackward,   true,  false, LucianAttackShape::None, true},
+        {LucianActionState::AttackA,        "AttackA",        &LucianActionSettingsSet::AttackA,        true,  false, LucianAttackShape::Sword,  true},
+        {LucianActionState::AttackB,        "AttackB",        &LucianActionSettingsSet::AttackB,        true,  false, LucianAttackShape::Sword,  true},
+        {LucianActionState::AttackC,        "AttackC",        &LucianActionSettingsSet::AttackC,        true,  false, LucianAttackShape::Sword,  true},
+        {LucianActionState::HeavyAttack,    "HeavyAttack",    &LucianActionSettingsSet::HeavyAttack,    true,  false, LucianAttackShape::Sword,  true},
+        {LucianActionState::AirHeavyAttack, "AirHeavyAttack", &LucianActionSettingsSet::AirHeavyAttack, true,  true,  LucianAttackShape::Sword,  true},
+        {LucianActionState::AirAttack,      "AirAttack",      &LucianActionSettingsSet::AirAttack,      true,  true,  LucianAttackShape::Sword,  true},
+        {LucianActionState::SpinAttack,     "SpinAttack",     &LucianActionSettingsSet::SpinAttack,     true,  false, LucianAttackShape::SpinArea,  true},
+        {LucianActionState::JumpStart,      "JumpStart",      &LucianActionSettingsSet::JumpStart,      false, false, LucianAttackShape::None, true},
+        {LucianActionState::Airborne,       "Airborne",       &LucianActionSettingsSet::AirIdle,        false, false, LucianAttackShape::None, false},
+        {LucianActionState::Landing,        "Landing",        &LucianActionSettingsSet::Land,           false, false, LucianAttackShape::None, false},
+        {LucianActionState::DoubleJump,     "DoubleJump",     &LucianActionSettingsSet::DoubleJump,     false, false, LucianAttackShape::None, true},
+        {LucianActionState::PodHold,        "PodHold",        &LucianActionSettingsSet::PodHold,        true,  true,  LucianAttackShape::None, true},
+        {LucianActionState::SelfDestruct,   "SelfDestruct",   nullptr,                                  false, false, LucianAttackShape::None, false},
+        {LucianActionState::Dead,           "Dead",           &LucianActionSettingsSet::Dead,                                  false, false, LucianAttackShape::None, false},
+        {LucianActionState::JustEvade, "JustEvade", &LucianActionSettingsSet::JustEvade, true, false, LucianAttackShape::None, true},
+        {LucianActionState::JustEvadeAttack, "JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true, true, LucianAttackShape::CounterArea, true},
+        {LucianActionState::Run, "Run", &LucianActionSettingsSet::Run, false, false, LucianAttackShape::None, true},
+        {LucianActionState::AirDashForward, "AirDashForward", &LucianActionSettingsSet::AirDashForward, true, true, LucianAttackShape::None, true},
+        {LucianActionState::AirDashBackward, "AirDashBackward", &LucianActionSettingsSet::AirDashBackward, true, true, LucianAttackShape::None, true},
     };
 
     // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====

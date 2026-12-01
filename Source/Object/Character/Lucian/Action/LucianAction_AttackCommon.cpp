@@ -20,8 +20,6 @@ void LucianActionController::EnterSwordAttack(const Vector3& direction)
     m_AttackMoveDirection = (hasDirection) ? direction :
         Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(m_ActionStartYaw));
     m_Character.SetMode(LucianCharacter::Mode::Combat);
-    // 攻撃判定は HitboxOn まで開かない。
-    m_Character.m_Sword.DisableAttackHitbox();
     // 接続入力の方向へ、TurnSeconds を使って旋回する。
     if (hasDirection)
     {

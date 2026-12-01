@@ -187,19 +187,18 @@ private:
     void UpdateSkirt(float deltaTime);
     void ResetSkirtMotion();
     void UpdateEarSprings(float deltaTime);
-    void UpdateSwordCollider();
+    // ===== 攻撃判定窓 =====
+    // 剣・範囲の攻撃判定はすべてこの窓で開閉する。Action制御は時機だけを決め、次の三つだけを呼ぶ。
+    // 判定の形は LucianActionTable の AttackShape、窓の時機は HitboxOn／HitboxOff のイベントが決める。
+    void OpenAttackWindow(const LucianActionSettings& settings);
+    // HitboxOff。このフレームの判定と軌跡は残す。
+    void EndAttackWindow() { m_AttackWindow.IsOpen = false; }
+    // 中断・着地・Actionの切替。窓と攻撃の Collider をすべて即座に閉じる。
+    void CloseAttackColliders();
+    // 剣・範囲・着地爆発の Collider を、このフレームの窓と姿勢から作る。
+    void UpdateAttackColliders();
     bool IsJustEvading() const;
     void UpdateCombatColliders();
-    // 回転攻撃と精密回避の反撃は、主役を中心とする円柱の判定窓を使う。
-    // Launch は捕まえた敵を浮かせるだけ、Damage は攻撃を与える。
-    enum class AttackAreaMode { Launch, Damage };
-    void OpenAttackArea(AttackAreaMode mode)
-    {
-        m_AttackAreaMode = mode;
-        m_IsAttackAreaEnabled = m_IsAttackAreaPassedThisFrame = true;
-    }
-    void EndAttackAreaWindow() { m_IsAttackAreaEnabled = false; }
-    void DisableAttackArea() { m_IsAttackAreaEnabled = m_IsAttackAreaPassedThisFrame = false; }
     // 反撃の前半（分身が斬っている間）だけ姿を消す。分身の演出が終われば姿が戻る。
     bool IsHiddenByJustEvadeAttack() const
     {
@@ -207,7 +206,7 @@ private:
     }
     void BeginJustEvadeAttackLaunch();
     void EndJustEvadeAttackLaunch(bool isReleasingEnemies);
-    void UpdateAttackAreaCollider();
+    void UpdateAttackAreaCollider(const AttackSettings& attack);
     // 精密回避の残像を、今の位置と向きから始める。
     void StartAfterimages();
     // 着地爆発は同じ相手へ一度だけ当てる。前の攻撃の命中記録は引き継がない。
@@ -242,10 +241,20 @@ private:
     ColliderId m_ShockwaveColliderId = 0;
     bool m_IsShockwavePending = false;
     LucianAirHeavyShockwaveSettings m_ShockwaveSettings{};
-    AttackAreaMode m_AttackAreaMode = AttackAreaMode::Damage;
-    bool m_IsAttackAreaEnabled = false;
-    // 一フレームで開閉した窓も、そのフレームの衝突判定へ渡す。
-    bool m_IsAttackAreaPassedThisFrame = false;
+    // 範囲判定の働き。Launch は捕まえた敵を浮かせるだけ、Damage は攻撃を与える。
+    enum class AttackAreaMode { Launch, Damage };
+    struct AttackWindow
+    {
+        LucianActionTable::LucianAttackShape Shape = LucianActionTable::LucianAttackShape::None;
+        AttackAreaMode AreaMode = AttackAreaMode::Damage;
+        float SwordRadius = 0.0f;
+        HitStrength Strength = HitStrength::None;
+        bool IsOpen = false;
+        // 一フレームで開閉した窓も、そのフレームの衝突判定と軌跡へ渡す。
+        bool IsPassedThisFrame = false;
+        bool IsActive() const { return IsOpen || IsPassedThisFrame; }
+    };
+    AttackWindow m_AttackWindow;
     // 反撃の Launch で浮かせた敵。中断時に浮遊を解除する。
     std::vector<std::uint64_t> m_JustEvadeLiftedIds;
     // 敵を上昇させた後に、その高さで浮かせたままにする秒数。

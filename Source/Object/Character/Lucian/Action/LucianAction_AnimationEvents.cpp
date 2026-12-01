@@ -63,8 +63,7 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     const LucianActionEventKind kind = GetLucianActionEventKind(name);
     if (kind == LucianActionEventKind::HitboxOff)
     {
-        m_Character.m_Sword.EndAttackHitboxWindow();
-        m_Character.EndAttackAreaWindow();
+        m_Character.EndAttackWindow();
     }
     else if (kind == LucianActionEventKind::HitboxOn)
     {
@@ -73,15 +72,8 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 
         if (!m_Character.GetMovement().IsGrounded() && !IsAirAction(m_ActionState)) return;
 
-        // 範囲攻撃は新しい判定窓で、同じ相手へ再び命中できるようにする。
-        if (m_ActionState == ActionState::SpinAttack || m_ActionState == ActionState::JustEvadeAttack)
-        {
-            m_Character.m_MeleeHitObjectIds.clear();
-            m_Character.OpenAttackArea(LucianCharacter::AttackAreaMode::Damage);
-            if (m_ActionState == ActionState::JustEvadeAttack) return;
-        }
-        // 回転攻撃では剣の窓を軌跡の描画に使う。
-        m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxRadius, settings->Attack.Strength);
+        // 判定の形・命中記録・軌跡は Lucian の攻撃判定窓が決める。
+        m_Character.OpenAttackWindow(*settings);
     }
     else if (kind == LucianActionEventKind::Shockwave)
     {
@@ -225,26 +217,6 @@ void LucianActionController::BeginActionEvents(bool isActionStart, bool isKeepin
         }
         m_EventFired[index] = true;
         EmitActionEvent(event);
-    }
-}
-
-// 中断でも着地でも、終了イベントを待たずに攻撃判定を閉じる。
-void LucianActionController::CloseAttackHitbox()
-{
-    m_Character.m_Sword.DisableAttackHitbox();
-    if (Collider* attack = m_Character.FindCollider(m_Character.m_SwordColliderId))
-    {
-        attack->IsEnabled = false;
-    }
-    m_Character.DisableAttackArea();
-    m_Character.m_IsShockwavePending = false;
-    if (Collider* shockwave = m_Character.FindCollider(m_Character.m_ShockwaveColliderId))
-    {
-        shockwave->IsEnabled = false;
-    }
-    if (Collider* area = m_Character.FindCollider(m_Character.m_AttackAreaColliderId))
-    {
-        area->IsEnabled = false;
     }
 }
 

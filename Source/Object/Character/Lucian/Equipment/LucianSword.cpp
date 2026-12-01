@@ -91,7 +91,7 @@ bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings
     m_HasPreviousTip = false;
     m_WasInCombatMode = false;
     m_TipVelocity = Vector3::Zero;
-    DisableAttackHitbox();
+    m_TrailStrength.reset();
     return true;
 }
 
@@ -216,37 +216,25 @@ void LucianSword::UpdateTrail(float deltaTime)
     // 停止中と非更新の呼び出し（deltaTime が 0）では、サンプリングも窓の終了判定もしない。
     if (!trail || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
 
-    // 判定と同じ条件。一フレームで開閉した窓もそのフレームの点を残す。
-    const bool isWindowActive = (m_IsAttackHitboxEnabled || m_IsAttackWindowPassedThisFrame) && m_IsBackFollowInitialized;
-    if (!isWindowActive)
+    if (!m_TrailStrength || !m_IsBackFollowInitialized)
     {
         trail->EndSegment();
         return;
     }
-    const Vector3 root = Vector3::Lerp(m_BladeWorldStart, m_BladeWorldEnd, trail->GetBladeStartRatio(m_AttackStrength));
-    trail->AddSample(m_AttackStrength, root, m_BladeWorldEnd);
-}
-
-void LucianSword::EnableAttackHitbox(float radius, HitStrength strength)
-{
-    m_AttackHitboxRadius = radius;
-    m_AttackStrength = strength;
-    m_IsAttackHitboxEnabled = std::isfinite(radius) && radius > 0.0f;
-    m_IsAttackWindowPassedThisFrame = m_IsAttackWindowPassedThisFrame || m_IsAttackHitboxEnabled;
+    const Vector3 root = Vector3::Lerp(m_BladeWorldStart, m_BladeWorldEnd, trail->GetBladeStartRatio(*m_TrailStrength));
+    trail->AddSample(*m_TrailStrength, root, m_BladeWorldEnd);
 }
 
 // 現在の剣の姿勢（m_World）で剣身の両端をワールドへ移す。太さはキャラクターの拡大率に合わせる。
-bool LucianSword::TryGetAttackCollider(BoundingCapsule& outCapsule) const
+bool LucianSword::TryGetBladeCapsule(float radius, BoundingCapsule& outCapsule) const
 {
-    if (!m_IsAttackHitboxEnabled && !m_IsAttackWindowPassedThisFrame) return false;
-
-    if (!m_IsBackFollowInitialized) return false;
+    if (!m_IsBackFollowInitialized || !std::isfinite(radius) || radius <= 0.0f) return false;
 
     outCapsule.StartPoint = m_BladeWorldStart;
     outCapsule.EndPoint = m_BladeWorldEnd;
     const float scale = std::max({m_CharacterWorld.Right().Length(), m_CharacterWorld.Up().Length(),
         m_CharacterWorld.Backward().Length()});
-    outCapsule.Radius = m_AttackHitboxRadius * scale;
+    outCapsule.Radius = radius * scale;
     return true;
 }
 

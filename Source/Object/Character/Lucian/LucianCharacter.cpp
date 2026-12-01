@@ -369,7 +369,7 @@ void LucianCharacter::SetTransform(const Transform& transform)
     UpdateEarSprings(0.0f);
     UpdateSkirt(0.0f);
     UpdateWeapons(0.0f);
-    UpdateSwordCollider();
+    UpdateAttackColliders();
     UpdateCombatColliders();
 }
 
@@ -411,8 +411,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // Area の切替でカメラ基準の方向が変わっても、スティックを大きく変えるまで元の移動方向を保つ。
     UpdateAreaMovementInput(realDeltaTime);
     // 前フレームの判定窓・発生した効果の記録を消す。
-    m_Sword.BeginFrame();
-    m_IsAttackAreaPassedThisFrame = m_IsAttackAreaEnabled;
+    m_AttackWindow.IsPassedThisFrame = m_AttackWindow.IsOpen;
     m_ActionController.BeginFrame();
     // 移動と Foot IK が使う地形の当たり判定を集める。
     const StageCollisionData& collision = m_Collision.CollectStageCollision();
@@ -480,8 +479,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     {
         m_Afterimages->SetPose(m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld()), m_AnimationController.GetBoneMatrices(), m_Appearance.Outline);
     }
-    // 剣身に沿った攻撃判定。HitboxOn の間だけ有効。
-    UpdateSwordCollider();
+    // 攻撃判定。HitboxOn の間だけ有効。
+    UpdateAttackColliders();
     // 被弾判定。回避中はジャスト回避の検出範囲に切り替える。
     UpdateCombatColliders();
 
@@ -736,7 +735,7 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionS
     movement.JumpVelocity = actionSettingsSet.JumpStart.JumpVelocity;
     GetMovement().SetSettings(movement);
     m_MeleeHitObjectIds.clear();
-    UpdateSwordCollider();
+    UpdateAttackColliders();
     UpdateCombatColliders();
     ResetSkirtMotion();
     for (BoneSpringChain& ear : m_EarSprings)
@@ -1016,13 +1015,15 @@ void LucianCharacter::BeginJustEvadeAttackLaunch()
 {
     m_JustEvadeLiftedIds.clear();
     // 捕まえた敵を浮かせるため、このフレームだけ判定を出す。
-    OpenAttackArea(AttackAreaMode::Launch);
-    EndAttackAreaWindow();
+    m_AttackWindow = {};
+    m_AttackWindow.Shape = LucianActionTable::LucianAttackShape::CounterArea;
+    m_AttackWindow.AreaMode = AttackAreaMode::Launch;
+    m_AttackWindow.IsPassedThisFrame = true;
 }
 
 void LucianCharacter::EndJustEvadeAttackLaunch(bool isReleasingEnemies)
 {
-    DisableAttackArea();
+    CloseAttackColliders();
     if (isReleasingEnemies)
     {
         for (std::uint64_t id : m_JustEvadeLiftedIds)
@@ -1036,18 +1037,46 @@ void LucianCharacter::EndJustEvadeAttackLaunch(bool isReleasingEnemies)
     m_JustEvadeLiftedIds.clear();
 }
 
-void LucianCharacter::UpdateAttackAreaCollider()
+void LucianCharacter::OpenAttackWindow(const LucianActionSettings& settings)
+{
+    using LucianActionTable::LucianAttackShape;
+    const LucianAttackShape shape = LucianActionTable::GetActionStateEntry(GetActionState()).AttackShape;
+    if (shape == LucianAttackShape::None) return;
+    // 剣を振る形は剣身の太さで判定と軌跡を作る。太さが不正なら窓を開かない。
+    const float radius = settings.AttackHitboxRadius;
+    if (LucianActionTable::IsSwordSwung(shape) && (!std::isfinite(radius) || radius <= 0.0f)) return;
+
+    // 範囲攻撃は新しい判定窓で、同じ相手へ再び命中できるようにする。
+    if (LucianActionTable::IsAreaShape(shape))
+    {
+        m_MeleeHitObjectIds.clear();
+    }
+    m_AttackWindow.Shape = shape;
+    m_AttackWindow.AreaMode = AttackAreaMode::Damage;
+    m_AttackWindow.SwordRadius = radius;
+    m_AttackWindow.Strength = settings.Attack.Strength;
+    m_AttackWindow.IsOpen = m_AttackWindow.IsPassedThisFrame = true;
+}
+
+void LucianCharacter::CloseAttackColliders()
+{
+    m_AttackWindow.IsOpen = m_AttackWindow.IsPassedThisFrame = false;
+    m_IsShockwavePending = false;
+    for (const ColliderId id : {m_SwordColliderId, m_AttackAreaColliderId, m_ShockwaveColliderId})
+    {
+        if (Collider* collider = FindCollider(id))
+        {
+            collider->IsEnabled = false;
+        }
+    }
+}
+
+void LucianCharacter::UpdateAttackAreaCollider(const AttackSettings& attack)
 {
     Collider* area = FindCollider(m_AttackAreaColliderId);
     if (!area) return;
 
-    const AttackSettings* attackSettings = m_ActionController.GetActiveAttack();
-    if ((!m_IsAttackAreaEnabled && !m_IsAttackAreaPassedThisFrame) || !attackSettings)
-    {
-        area->IsEnabled = false;
-        return;
-    }
-    if (m_ActionController.GetActionState() == ActionState::SpinAttack)
+    if (m_AttackWindow.Shape == LucianActionTable::LucianAttackShape::SpinArea)
     {
         // 回転や傾きに関係なく、体の高さに合わせた円柱で判定する。
         const BoundingCapsule& body = GetMovement().GetCapsule();
@@ -1063,7 +1092,7 @@ void LucianCharacter::UpdateAttackAreaCollider()
         area->cylinder.Radius = lift.Radius;
         area->cylinder.Height = lift.VerticalRange * 2.0f;
     }
-    area->Attack = *attackSettings;
+    area->Attack = attack;
     area->IsEnabled = true;
 }
 
@@ -1103,25 +1132,27 @@ void LucianCharacter::UpdateShockwaveCollider()
     shockwave->Attack = m_ShockwaveSettings.Attack;
 }
 
-void LucianCharacter::UpdateSwordCollider()
+void LucianCharacter::UpdateAttackColliders()
 {
-    // 範囲判定も、剣の判定と同じ時機に作る。
-    UpdateAttackAreaCollider();
     UpdateShockwaveCollider();
-    // 分身と回転攻撃の剣は描画だけ。本体の剣の判定は開かない。
-    const bool isSpinAttack = m_ActionController.GetActionState() == ActionState::SpinAttack;
-    BoundingCapsule capsule;
-    if (isSpinAttack || m_SwordSlashes.IsOriginalSwordHidden() || !m_Sword.TryGetAttackCollider(capsule))
-    {
-        if (Collider* attack = FindCollider(m_SwordColliderId))
-        {
-            attack->IsEnabled = false;
-        }
-        return;
-    }
     // 溜め段階で変わる攻撃も含め、現在のActionが与える攻撃を使う。
     const AttackSettings* attackSettings = m_ActionController.GetActiveAttack();
-    if (!attackSettings)
+    const bool isActive = attackSettings && m_AttackWindow.IsActive();
+    const LucianActionTable::LucianAttackShape shape = isActive ? m_AttackWindow.Shape : LucianActionTable::LucianAttackShape::None;
+
+    if (LucianActionTable::IsAreaShape(shape))
+    {
+        UpdateAttackAreaCollider(*attackSettings);
+    }
+    else if (Collider* area = FindCollider(m_AttackAreaColliderId))
+    {
+        area->IsEnabled = false;
+    }
+
+    // 回転攻撃の剣と分身の剣は描画だけ。本体の剣の判定は Sword の形で、剣が見えている間だけ開く。
+    BoundingCapsule capsule;
+    if (shape != LucianActionTable::LucianAttackShape::Sword || m_SwordSlashes.IsOriginalSwordHidden() ||
+        !m_Sword.TryGetBladeCapsule(m_AttackWindow.SwordRadius, capsule))
     {
         if (Collider* attack = FindCollider(m_SwordColliderId))
         {
@@ -1234,7 +1265,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     const Vector3 targetCenter = otherCollider.GetCenter();
     const bool isAttackArea = ownColliderId == m_AttackAreaColliderId;
     // 反撃の Launch：捕まえた敵を主役と同じ高さへ浮かせるだけで、攻撃は与えない。
-    if (isAttackArea && m_AttackAreaMode == AttackAreaMode::Launch)
+    if (isAttackArea && m_AttackWindow.AreaMode == AttackAreaMode::Launch)
     {
         if (std::find(m_JustEvadeLiftedIds.begin(), m_JustEvadeLiftedIds.end(), other.GetId()) != m_JustEvadeLiftedIds.end()) return;
 
@@ -1275,8 +1306,10 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
     character->TakeHit(hit);
     const Vector3 knockbackVelocity = character->GetMovement().GetKnockbackVelocity();
-    const bool isSpinAttack = isAttackArea && m_ActionController.GetActionState() == ActionState::SpinAttack;
-    if (ownColliderId == m_SwordColliderId || isSpinAttack)
+    // 本体の剣を振る形は、剣の振りの向きで命中効果を出す。
+    const bool isSwordSwung = ownColliderId == m_SwordColliderId ||
+        (isAttackArea && LucianActionTable::IsSwordSwung(m_AttackWindow.Shape));
+    if (isSwordSwung)
     {
         EmitSwordHitEffect(ownCollider, otherCollider, m_Sword.GetSwingDirection(), knockbackVelocity);
     }
@@ -1364,7 +1397,7 @@ void LucianCharacter::OnBodyPushed()
 {
     // 装備の描画座標だけを同期し、Actionや攻撃イベントを再実行しない。
     UpdateWeapons(0.0f);
-    UpdateSwordCollider();
+    UpdateAttackColliders();
 }
 
 void LucianCharacter::UpdateWeapons(float deltaTime)
@@ -1505,6 +1538,9 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
     m_SwordSlashes.Update(characterWorld, deltaTime, m_Sword);
     if (m_SwordSlashes.IsOriginalSwordHidden()) return;
 
+    // 剣を振る形の判定窓が開いている間だけ、剣の軌跡を引く。
+    const bool isTrailDrawn = m_AttackWindow.IsActive() && LucianActionTable::IsSwordSwung(m_AttackWindow.Shape);
+    m_Sword.SetTrailStrength(isTrailDrawn ? std::optional<HitStrength>(m_AttackWindow.Strength) : std::nullopt);
     // Animator の現在姿勢を渡す。武器側はキャラクターや入力を読み取らない。
     m_Sword.Update(
         characterWorld,
@@ -1774,7 +1810,7 @@ bool LucianCharacter::BeginVictory(const VictorySettings& settings)
     m_MeleeHitObjectIds.clear();
     SetInputEnabled(false);
     SetGameplayCamera(nullptr);
-    UpdateSwordCollider();
+    UpdateAttackColliders();
     return true;
 }
 
@@ -1794,7 +1830,7 @@ void LucianCharacter::UpdateVictory(float deltaTime)
     {
         body->capsule = GetMovement().GetCapsule();
     }
-    UpdateSwordCollider();
+    UpdateAttackColliders();
     UpdateCombatColliders();
 }
 

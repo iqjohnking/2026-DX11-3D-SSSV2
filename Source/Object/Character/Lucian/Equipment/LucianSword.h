@@ -5,6 +5,7 @@
 #include <span>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <SimpleMath.h>
 #include "Collision/AttackSettings.h"
@@ -43,13 +44,10 @@ public:
         const DirectX::SimpleMath::Matrix& backNodeModel,
         bool isInCombatMode,
         float deltaTime);
-    void BeginFrame() { m_IsAttackWindowPassedThisFrame = m_IsAttackHitboxEnabled; }
-    // 判定は剣身に沿ったカプセル。radius は動作ごとの太さ（ワールド単位）。strength は軌跡の見た目の選択に使う。
-    void EnableAttackHitbox(float radius, HitStrength strength);
-    void EndAttackHitboxWindow() { m_IsAttackHitboxEnabled = false; }
-    void DisableAttackHitbox() { m_IsAttackHitboxEnabled = m_IsAttackWindowPassedThisFrame = false; }
-    // 有効な攻撃フレームだけ true を返す。false の時は出力を変更しない。
-    bool TryGetAttackCollider(BoundingCapsule& outCapsule) const;
+    // 次の Update で軌跡を引く強度。nullopt なら今の一本を閉じる。攻撃判定窓を持つ Lucian が毎フレーム決める。
+    void SetTrailStrength(std::optional<HitStrength> strength) { m_TrailStrength = strength; }
+    // 剣身に沿ったカプセル。radius は動作ごとの太さ（ワールド単位）。姿勢が未確定か太さが不正なら false で、出力を変更しない。
+    bool TryGetBladeCapsule(float radius, BoundingCapsule& outCapsule) const;
     // 斬撃の向き（正規化済み）。切っ先の移動方向で、止まっている間と抜刀直後は剣身の向き（刀根から切っ先）。
     DirectX::SimpleMath::Vector3 GetSwingDirection() const;
     // 剣は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、独自の設定は持たない。
@@ -73,7 +71,7 @@ public:
 private:
     // m_World が決まった後の処理。剣身の両端を求め、切っ先の速度と軌跡を更新する。
     void OnPoseUpdated(bool isInCombatMode, float deltaTime);
-    // 判定の窓が開いている間、その姿勢の刀根と切っ先を軌跡へ渡す。
+    // 軌跡の強度が指定されている間、その姿勢の刀根と切っ先を軌跡へ渡す。
     void UpdateTrail(float deltaTime);
     // 切っ先の移動速度を更新する。deltaTime が 0 の呼び出しは姿勢だけ記録し、速度は変えない。
     void UpdateTipVelocity(bool isInCombatMode, float deltaTime);
@@ -86,13 +84,9 @@ private:
     int m_GripNodeIndex = -1;
     int m_BackNodeIndex = -1;
     bool m_IsBackFollowInitialized = false;
-    bool m_IsAttackHitboxEnabled = false;
-    // 一フレームで On と Off を通過した窓も、そのフレームの衝突判定へ渡す。
-    bool m_IsAttackWindowPassedThisFrame = false;
     // 剣身の両端（剣モデルの座標）。モデルを囲む箱の最も長い軸に沿って、柄頭から切っ先まで。
     DirectX::SimpleMath::Vector3 m_BladeLocalStart{};
     DirectX::SimpleMath::Vector3 m_BladeLocalEnd{};
-    float m_AttackHitboxRadius = 0.0f;
     // 剣身の両端のワールド座標。m_World が変わるたびに OnPoseUpdated で求める。
     DirectX::SimpleMath::Vector3 m_BladeWorldStart{};
     DirectX::SimpleMath::Vector3 m_BladeWorldEnd{};
@@ -101,7 +95,7 @@ private:
     DirectX::SimpleMath::Vector3 m_TipVelocity{};
     bool m_HasPreviousTip = false;
     bool m_WasInCombatMode = false;
-    HitStrength m_AttackStrength = HitStrength::None;
+    std::optional<HitStrength> m_TrailStrength;
     std::weak_ptr<LucianSwordTrail> m_Trail;
     DirectX::SimpleMath::Matrix m_CharacterWorld = DirectX::SimpleMath::Matrix::Identity;
 };

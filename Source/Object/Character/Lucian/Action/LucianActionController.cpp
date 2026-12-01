@@ -299,7 +299,7 @@ void LucianActionController::OnDeath()
     StopSlowMotion();
     EndActionEvents();
     m_Character.GetMovement().StopHorizontalMovement();
-    CloseAttackHitbox();
+    m_Character.CloseAttackColliders();
     ++m_PhaseSerial;
     // 死亡遷移は先行表示も含めて、画面に出ている姿勢を混合元にする。
     m_ActionState = ActionState::Dead;
@@ -722,7 +722,7 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     {
         EndJustEvadeAttack(LiftedEnemies::Keep);
     }
-    CloseAttackHitbox();
+    m_Character.CloseAttackColliders();
     StartDashCooldown();
     ++m_ActionInstanceId;
     m_ChargeLevelIndex.reset();
@@ -855,7 +855,7 @@ void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEne
         EndJustEvadeAttack(liftedEnemies);
     }
     EndActionEvents(isKeepingRunCameraShot);
-    CloseAttackHitbox();
+    m_Character.CloseAttackColliders();
     StartDashCooldown();
     // ActionのPhaseが終わったことを、Phaseに属するエフェクトへ伝える。
     ++m_PhaseSerial;
@@ -1210,7 +1210,7 @@ bool LucianActionController::EnterPhase(std::size_t phaseIndex)
     }
     if (phase.Phase == LucianPhase::Recovery || phase.Phase == LucianPhase::Landing)
     {
-        CloseAttackHitbox();
+        m_Character.CloseAttackColliders();
     }
     m_ActionPhase = phase.Phase;
     m_HoldReleaseSeconds.reset();

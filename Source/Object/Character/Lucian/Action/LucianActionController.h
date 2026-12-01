@@ -118,7 +118,10 @@ public:
     // ===== 状態の判定 =====
     // 状態の分類はすべて LucianActionTable::kActionStates の一行で決める。ここで状態を列挙しない。
     // 攻撃Actionか。攻撃判定（HitboxOn）はこのActionの揮刀中だけ開く。
-    static bool IsAttack(ActionState actionState) { return LucianActionTable::GetActionStateEntry(actionState).IsAttack; }
+    static bool IsAttack(ActionState actionState)
+    {
+        return LucianActionTable::GetActionStateEntry(actionState).AttackShape != LucianActionTable::LucianAttackShape::None;
+    }
 
 private:
     // Actionの中のPhase。A／B は揮刀と収刀、空中重攻撃は上昇・待機・落下・着地。
@@ -189,8 +192,6 @@ private:
     enum class LiftedEnemies { Release, Keep };
     void FinishAction(bool isKeepingRunCameraShot = false, LiftedEnemies liftedEnemies = LiftedEnemies::Release);
     void StartDashCooldown();
-    // 刀の攻撃判定と当たり判定を閉じる。実装は LucianAction_AnimationEvents.cpp に置く。
-    void CloseAttackHitbox();
     void UpdateEarlyTransition(const Input& input);
 
     // 状態と時間の問い合わせ。
