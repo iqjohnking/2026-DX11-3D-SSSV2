@@ -23,7 +23,7 @@ public:
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     bool Initialize(std::string& error, const std::string& texturePath = {}, const TerrainBlendSettings* blend = nullptr,
-        const StageVisualEffectsSettings* effects = nullptr);
+        const StageVisualEffectsSettings* effects = nullptr, bool isAlphaCutout = false);
 #if defined(_DEBUG)
     void SetVisualEffects(const TerrainBlendSettings& blend, const StageVisualEffectsSettings& effects);
 #endif
@@ -57,4 +57,5 @@ private:
     std::shared_ptr<const Texture> m_BlendTexture;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_BlendBuffer;
     std::shared_ptr<const Shader> m_Shader;
+    std::shared_ptr<const Shader> m_CutoutShadowShader;
 };

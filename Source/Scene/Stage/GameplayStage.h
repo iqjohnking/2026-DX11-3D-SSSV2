@@ -39,7 +39,7 @@ private:
     // 粒子の地面追従へ、今の地形の高度場を渡す。地形オブジェクトが世界に入った後に呼ぶ。
     void UpdateParticleGroundQuery(Game& game);
     SceneDefinition m_Definition;
-    std::string m_SourcePath = "assets/stage/desert.json";
+    std::string m_SourcePath = "assets/stage/sandglass_route.json";
     bool m_IsFileLoadPending = true;
     // Game が持つ配置の対応表を借りる。ステージ自身は世界オブジェクトを所有しない。
     SceneDefinitionApplier* m_DefinitionApplier = nullptr;
@@ -52,5 +52,6 @@ private:
     bool m_IsParticleGroundQueryReady = false;
 #if defined(_DEBUG)
     std::uint64_t m_AppliedSettingsRevision = 0;
+    std::uint64_t m_AppliedObjectRevision = 0;
 #endif
 };

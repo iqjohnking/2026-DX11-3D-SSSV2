@@ -504,6 +504,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Model\MeshBase.h" />
     <ClCompile Include="Source\Graphics\Model\MeshBase.cpp" />
     <ClInclude Include="Source\Graphics\Model\BoxMesh.h" />
+    <ClInclude Include="Source\Graphics\Model\PlatformAtlasSettings.h" />
     <ClCompile Include="Source\Graphics\Model\BoxMesh.cpp" />
     <ClInclude Include="Source\Graphics\Model\PlaneMesh.h" />
     <ClCompile Include="Source\Graphics\Model\PlaneMesh.cpp" />
@@ -676,6 +677,25 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <None Include="shader\ShadowSampling.hlsli" />
+    <None Include="shader\PlatformAtlasSampling.hlsli" />
+    <FxCompile Include="shader\PlatformAtlasVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\PlatformAtlasToonPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\PlatformAtlasShadowPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
     <FxCompile Include="shader\BuildingToonPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>

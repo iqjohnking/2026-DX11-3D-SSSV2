@@ -97,7 +97,7 @@ void StageTerrainBase::NormalizeTransform()
 }
 
 bool StageTerrainBase::Initialize(std::string& error, const std::string& texturePath, const TerrainBlendSettings* blend,
-    const StageVisualEffectsSettings* effects)
+    const StageVisualEffectsSettings* effects, bool isAlphaCutout)
 {
     error.clear();
     Update(0.0f);
@@ -107,12 +107,20 @@ bool StageTerrainBase::Initialize(std::string& error, const std::string& texture
         error = "ResourceManager is unavailable.";
         return false;
     }
+    std::string vertexShaderPath = "shader/SU_VS.cso";
     std::string pixelShaderPath = "shader/SU_Toon_AlphaDitherPS.cso";
     if (blend)
     {
         pixelShaderPath = "shader/TerrainBlendPS.cso";
     }
-    std::shared_ptr<const Shader> shader = resources->LoadShader("shader/SU_VS.cso", pixelShaderPath, error);
+    if (isAlphaCutout)
+    {
+        vertexShaderPath = "shader/PlatformAtlasVS.cso";
+        pixelShaderPath = "shader/PlatformAtlasToonPS.cso";
+        m_CutoutShadowShader = resources->LoadShader(vertexShaderPath, "shader/PlatformAtlasShadowPS.cso", error);
+        if (!m_CutoutShadowShader) return false;
+    }
+    std::shared_ptr<const Shader> shader = resources->LoadShader(vertexShaderPath, pixelShaderPath, error);
     if (!shader)
     {
         return false;
@@ -256,6 +264,7 @@ void StageTerrainBase::Draw()
 
     ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
         m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
+    settings.IsTextureColorUsed = m_CutoutShadowShader != nullptr;
     if (m_BlendTexture && m_BlendBuffer)
     {
         ID3D11DeviceContext* context = renderer->GetContext();
@@ -275,5 +284,10 @@ void StageTerrainBase::DrawShadow()
 {
     if (!m_Shader || !m_Model || !m_Model->IsValid()) return;
 
+    if (m_CutoutShadowShader && m_TerrainTexture)
+    {
+        ModelRenderer::DrawShadow(*m_Model, *m_CutoutShadowShader, GetTransform().GetWorldMatrix(), *m_TerrainTexture);
+        return;
+    }
     ModelRenderer::DrawShadow(*m_Model, *m_Shader, GetTransform().GetWorldMatrix());
 }

@@ -293,6 +293,9 @@
     <None Include="shader\ShadowSampling.hlsli">
       <Filter>shader\Shadow</Filter>
     </None>
+    <None Include="shader\PlatformAtlasSampling.hlsli">
+      <Filter>shader\Shadow</Filter>
+    </None>
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
@@ -1102,6 +1105,9 @@
     <ClInclude Include="Source\Graphics\Model\BoxMesh.h">
       <Filter>Source\Graphics\Model</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Graphics\Model\PlatformAtlasSettings.h">
+      <Filter>Source\Graphics\Model</Filter>
+    </ClInclude>
     <ClCompile Include="Source\Graphics\Model\BoxMesh.cpp">
       <Filter>Source\Graphics\Model</Filter>
     </ClCompile>
@@ -1402,6 +1408,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="shader\PlatformAtlasVS.hlsl"><Filter>shader</Filter></FxCompile>
+    <FxCompile Include="shader\PlatformAtlasToonPS.hlsl"><Filter>shader</Filter></FxCompile>
+    <FxCompile Include="shader\PlatformAtlasShadowPS.hlsl"><Filter>shader</Filter></FxCompile>
     <FxCompile Include="shader\BuildingToonPS.hlsl"><Filter>shader</Filter></FxCompile>
     <FxCompile Include="shader\BuildingShadowPS.hlsl"><Filter>shader\Shadow</Filter></FxCompile>
     <FxCompile Include="shader\ShadowDepthPS.hlsl">

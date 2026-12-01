@@ -74,6 +74,10 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
     if (isChanged)
     {
         settings.Mode = static_cast<AreaCameraMode>(mode);
+        if (settings.Mode != AreaCameraMode::FixedAngle)
+        {
+            settings.PositionYaw.reset();
+        }
     }
     int input = static_cast<int>(settings.InputMode);
     if (ImGui::Combo("Input mode", &input, "Orbit\0LookAhead\0None\0"))
@@ -83,6 +87,40 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
     }
     isChanged |= ImGui::DragFloat("FOV (deg)", &settings.FieldOfViewDegrees, 0.1f, 1.0f, 179.0f);
     isChanged |= ImGui::DragFloat("Yaw (deg)", &settings.YawDegrees, 0.25f);
+    if (settings.Mode == AreaCameraMode::FixedAngle)
+    {
+        bool isPositionYawEnabled = settings.PositionYaw.has_value();
+        if (ImGui::Checkbox("Yaw follows player position", &isPositionYawEnabled))
+        {
+            if (isPositionYawEnabled)
+            {
+                settings.PositionYaw = CameraPositionYawSettings{
+                    {}, {1.0f, 0.0f, 0.0f}, settings.YawDegrees};
+            }
+            else
+            {
+                settings.PositionYaw.reset();
+            }
+            isChanged = true;
+        }
+        if (settings.PositionYaw)
+        {
+            CameraPositionYawSettings& yaw = *settings.PositionYaw;
+            float start[] = {yaw.Start.x, yaw.Start.z};
+            float end[] = {yaw.End.x, yaw.End.z};
+            if (ImGui::DragFloat2("Yaw start (world XZ)", start, 0.05f))
+            {
+                yaw.Start = {start[0], 0.0f, start[1]};
+                isChanged = true;
+            }
+            if (ImGui::DragFloat2("Yaw end (world XZ)", end, 0.05f))
+            {
+                yaw.End = {end[0], 0.0f, end[1]};
+                isChanged = true;
+            }
+            isChanged |= ImGui::DragFloat("End yaw (deg)", &yaw.EndYawDegrees, 0.25f);
+        }
+    }
     isChanged |= ImGui::DragFloat("Pitch (deg)", &settings.PitchDegrees, 0.25f, -88.0f, 88.0f);
     isChanged |= ImGui::DragFloat("Angle smooth speed", &settings.AngleSmoothSpeed, 0.1f, 0.0f, 1000.0f);
     isChanged |= ImGui::DragFloat("FOV smooth speed", &settings.FieldOfViewSmoothSpeed, 0.1f, 0.0f, 1000.0f);

@@ -11,11 +11,17 @@ using namespace DirectX::SimpleMath;
 
 void PlayableCharacterBase::ApplyAreaMovementSettings(const AreaMovementSettings& settings)
 {
-    if (GetMovement().GetAreaMovementSettings() == settings) return;
+    CharacterMovementComponent& movement = GetMovement();
+    const AreaMovementSettings& previous = movement.GetAreaMovementSettings();
+    if (previous == settings) return;
 
-    GetMovement().ApplyAreaMovementSettings(settings);
+    // 左右入力を軸に割り当てる区画が続くときは、入力を離さずに次の軸へ移れる。
+    const bool isHorizontalInputContinued = previous.Mode == AreaMovementMode::SideAxis &&
+        previous.IsSideAxisHorizontalInputEnabled && settings.Mode == AreaMovementMode::SideAxis &&
+        settings.IsSideAxisHorizontalInputEnabled;
+    movement.ApplyAreaMovementSettings(settings);
     m_DirectionHoldRemaining = 0.0f;
-    if (m_LastMoveInput.LengthSquared() > 1.0e-6f && m_LastMoveDirection.LengthSquared() > 1.0e-6f)
+    if (!isHorizontalInputContinued && m_LastMoveInput.LengthSquared() > 1.0e-6f && m_LastMoveDirection.LengthSquared() > 1.0e-6f)
     {
         m_HeldMoveInput = m_LastMoveInput;
         m_HeldMoveDirection = m_LastMoveDirection;
@@ -78,7 +84,12 @@ DirectX::SimpleMath::Vector3 PlayableCharacterBase::BuildMoveDirection() const
     {
         input = actions->GetValue(InputAction::Move);
     }
-    if (GetMovement().GetAreaMovementSettings().Mode != AreaMovementMode::Free3D)
+    const AreaMovementSettings& area = GetMovement().GetAreaMovementSettings();
+    if (area.Mode == AreaMovementMode::SideAxis && area.IsSideAxisHorizontalInputEnabled)
+    {
+        return area.MoveAxis * input.x;
+    }
+    if (area.Mode != AreaMovementMode::Free3D)
     {
         return {input.x, 0.0f, input.z};
     }

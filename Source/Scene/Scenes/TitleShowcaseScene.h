@@ -7,7 +7,6 @@
 #include "Graphics/UI/PauseMenuRenderer.h"
 
 class LucianCharacter;
-class Texture;
 
 // 旧 TitleScene を残し、主役の Action と環回カメラを見せるタイトル。
 class TitleShowcaseScene final : public SceneBase
@@ -31,7 +30,6 @@ private:
     PauseMenuRenderer m_OpeningOverlay;
     float m_OpeningElapsedSeconds = 0.0f;
     SceneDefinition m_Definition;
-    std::shared_ptr<const Texture> m_GroundIndicatorTexture;
     std::weak_ptr<LucianCharacter> m_Player;
     Transform m_InitialTransform;
     std::mt19937 m_Random;

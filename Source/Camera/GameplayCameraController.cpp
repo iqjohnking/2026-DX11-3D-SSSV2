@@ -17,6 +17,21 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
+    float GetFixedYaw(const AreaCameraSettings& settings, const Vector3& playerPosition)
+    {
+        const float startYaw = DirectX::XMConvertToRadians(settings.YawDegrees);
+        if (!settings.PositionYaw) return startYaw;
+
+        const CameraPositionYawSettings& yaw = *settings.PositionYaw;
+        Vector3 axis = yaw.End - yaw.Start;
+        axis.y = 0.0f;
+        const float progress = std::clamp((playerPosition - yaw.Start).Dot(axis) / axis.LengthSquared(), 0.0f, 1.0f);
+        // 区間の両端で旋回の変化を緩やかにし、角度は最短側を通る。
+        const float eased = progress * progress * (3.0f - 2.0f * progress);
+        const float endYaw = DirectX::XMConvertToRadians(yaw.EndYawDegrees);
+        return startYaw + std::remainder(endYaw - startYaw, DirectX::XM_2PI) * eased;
+    }
+
     bool IsValidControllerSettings(const GameplayCameraControllerSettings& settings)
     {
         if (!std::isfinite(settings.YawSpeedDegrees) || settings.YawSpeedDegrees < 0.0f ||
@@ -56,6 +71,8 @@ namespace
         return pivot + (back * std::cos(clamped) + Vector3::Up * std::sin(clamped)) * length;
     }
 
+    // 4.3–4.7 指数平滑化。残りの差に掛ける割合は 1 - exp(-speed * deltaTime)。
+    // ここでは速さが 0 以下なら、補間せずそのフレームの目標値を使う。
     float Blend(float speed, float deltaTime)
     {
         if (speed > 0.0f)
@@ -85,6 +102,16 @@ bool GameplayCameraController::IsValidAreaCameraSettings(const AreaCameraSetting
     {
         return false;
     }
+    if (settings.PositionYaw)
+    {
+        const CameraPositionYawSettings& yaw = *settings.PositionYaw;
+        const float lengthSquared = Vector3(yaw.End.x - yaw.Start.x, 0.0f, yaw.End.z - yaw.Start.z).LengthSquared();
+        if (settings.Mode != AreaCameraMode::FixedAngle || !std::isfinite(lengthSquared) ||
+            lengthSquared <= 1.0e-6f || !std::isfinite(yaw.EndYawDegrees))
+        {
+            return false;
+        }
+    }
     CameraArm arm;
     return arm.SetSettings(settings.Arm);
 }
@@ -100,6 +127,7 @@ bool GameplayCameraController::ApplyAreaCameraSettings(const AreaCameraSettings&
     m_Arm = nextArm;
     m_AreaSettings = settings;
     m_LookAheadOffset = Vector3::Zero;
+    // 4.1 プロファイル切り替え後は、現在の視野角から新しい設定へ徐々に寄せる。
     m_IsFovTransition = true;
     return true;
 }
@@ -154,10 +182,15 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
     m_Arm.ResetState();
 }
 
+// 手法の用語は機能説明書 04_camera の 4.10 を参照。
+// 4.1 ゲームプレイ用・フリー・勝利用コントローラーの切り替えは CameraManager が行う。
+// Game がキャラクターの移動と衝突処理を終えた後、CameraManager から実時間で呼ばれる。
+// 入力とアームの角度を決め、ロックオンの構図、アーム先端の位置、最終的な視線の順に計算する。
 void GameplayCameraController::Update(Camera& camera, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
 
+    // 4.1 追従対象は弱参照で持ち、この更新中だけ共有参照を取得する。
     const std::shared_ptr<PlayableCharacterBase> player = m_Target.lock();
     // 生存していても、追加待ちや世界から外れた対象には追従しない。
     if (!player || !player->IsActive() || m_Objects.FindObject(player->GetId()) != player.get()) return;
@@ -165,6 +198,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     if (!input) return;
 
+    // 4.7 ロックオン時のフレーミングは、自由に 3D 移動できるオービットカメラに適用する。
     const bool canLockCamera = player->GetMovement().GetAreaMovementSettings().Mode == AreaMovementMode::Free3D &&
         m_AreaSettings.Mode == AreaCameraMode::Orbit && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit;
     if (!canLockCamera)
@@ -173,7 +207,9 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         m_LockLookOffset = Vector2::Zero;
         m_LockArmLengthOffset = 0.0f;
     }
-    // 特殊運鏡は第一版では 3D の自由視角（ロック中を含む）だけに足す。2D・固定角度はカメラの方式ごとに別に設計する。
+    // 4.9 回避などのカメラ演出は、ロックオン中を含む 3D のオービットカメラに適用する。
+    // 発動、ダッシュから走行への持ち越し、時間の経過による解除は Lucian 側で管理する。
+    // コントローラーは、SmoothStep でフェードイン・フェードアウトした分を受け取る。
     const CameraShotOffset shot = canLockCamera ? player->GetCameraShotOffset() : CameraShotOffset{};
     std::optional<Vector3> lockPosition;
     if (canLockCamera)
@@ -181,7 +217,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         lockPosition = player->GetLockOnTargetPosition();
     }
     const bool isLocked = lockPosition.has_value();
-    // 初回と秒数 0、角度固定の区域は即座に回正する。それ以外のボタンによる回正は、なめらかに回る。
+    // 4.2 カメラリセット。リセット入力によるロック解除は Lucian 側で行い、ここではカメラの向きを戻す。
+    // 初回、設定時間が 0 の場合、固定角度のエリアでは即座に切り替える。
     const bool isResetPressed = !isLocked && !m_IsResetTransition && input->IsPressed(InputAction::CameraReset);
     const bool isSmoothReset = isResetPressed && !m_IsResetBehindTarget && m_Settings.ResetSeconds > 0.0f &&
         m_AreaSettings.Mode != AreaCameraMode::FixedAngle;
@@ -214,14 +251,15 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         m_IsResetBehindTarget = false;
         if (m_AreaSettings.Mode == AreaCameraMode::FixedAngle)
         {
-            m_Yaw = DirectX::XMConvertToRadians(m_AreaSettings.YawDegrees);
+            m_Yaw = GetFixedYaw(m_AreaSettings, player->GetTransform().GetPosition());
             m_Pitch = DirectX::XMConvertToRadians(m_AreaSettings.PitchDegrees);
         }
     }
     else if (m_AreaSettings.Mode == AreaCameraMode::FixedAngle)
     {
+        // 4.1 固定角度ではエリア指定の向きに寄せ、位置の追従は CameraArm に任せる。
         const float blend = Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
-        const float targetYaw = DirectX::XMConvertToRadians(m_AreaSettings.YawDegrees);
+        const float targetYaw = GetFixedYaw(m_AreaSettings, player->GetTransform().GetPosition());
         m_Yaw += std::remainder(targetYaw - m_Yaw, DirectX::XM_2PI) * blend;
         m_Pitch += (DirectX::XMConvertToRadians(m_AreaSettings.PitchDegrees) - m_Pitch) * blend;
     }
@@ -230,7 +268,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         // 回正の間は右スティックもマウスも読まない（視線を操作できない）。
         m_ResetElapsedSeconds += deltaTime;
         const float ratio = std::min(m_ResetElapsedSeconds / m_Settings.ResetSeconds, 1.0f);
-        // ease-in-out（smoothstep）。始めと終わりがゆっくりで、中間が速い。
+        // 4.2 SmoothStep でリセットの始めと終わりを緩やかにする。
         const float eased = ratio * ratio * (3.0f - 2.0f * ratio);
         // 回る先は毎フレーム主役の背後。水平角は最短側へ回る。
         const float targetYaw = player->GetTransform().GetRotation().y + DirectX::XM_PI;
@@ -244,6 +282,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     }
     else if (!isLocked && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
     {
+        // 4.1 オービットカメラは、入力で支点を回る角度を変える。
+        // 4.2 CameraLook には InputActions が右スティックと IJKL の入力をまとめて渡す。
         Vector3 look = input->GetValue(InputAction::CameraLook);
         Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
         // Area の基準値は書き換えず、プレイヤーの入力倍率を各入力元へ加える。
@@ -251,7 +291,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         look.y *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.IsLookYInverted ? -1.0f : 1.0f);
         mouse.x *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.IsMouseXInverted ? -1.0f : 1.0f);
         mouse.y *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.IsMouseYInverted ? -1.0f : 1.0f);
-        // 視線基準だけ、移動中の主役へ Arm の水平角を寄せる。手動操作を優先する。
+        // 4.6 カメラ基準の移動中は、手動の視点入力がないときだけ主役へ向けて自動旋回する。
         const Vector3 velocity = player->GetMovement().GetVelocity();
         if (m_PlayerPreferences.IsCameraViewMovementEnabled && canLockCamera && player->IsAlive() && player->IsInputEnabled() &&
             look.LengthSquared() == 0.0f && mouse.LengthSquared() == 0.0f &&
@@ -272,13 +312,16 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
                 m_Yaw += std::remainder(desiredYaw - m_Yaw, DirectX::XM_2PI) * Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
             }
         }
+        // 4.2 スティックやキーによる角速度には経過時間を掛け、マウスはフレーム内の移動量を使う。
         const float yawDelta = look.x * DirectX::XMConvertToRadians(m_Settings.YawSpeedDegrees) * deltaTime +
             mouse.x * m_Settings.MouseRadiansPerPixel;
         const float pitchDelta = look.y * DirectX::XMConvertToRadians(m_Settings.PitchSpeedDegrees) * deltaTime +
             mouse.y * m_Settings.MouseRadiansPerPixel;
+        // 4.2 プレイヤー設定の反転は入力ごとに適用済み。エリア側も同じ軸を反転すると打ち消し合う。
         m_Yaw += (m_Settings.IsXInverted) ? -yawDelta : yawDelta;
         m_Pitch -= (m_Settings.IsYInverted) ? -pitchDelta : pitchDelta;
         m_Yaw = std::remainder(m_Yaw, DirectX::XM_2PI);
+        // 4.2 ピッチ角の上下限はプロファイルの設定に従う。
         m_Pitch = std::clamp(
             m_Pitch,
             DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
@@ -294,11 +337,12 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         look.y *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.IsLookYInverted ? -1.0f : 1.0f);
         mouse.x *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.IsMouseXInverted ? -1.0f : 1.0f);
         mouse.y *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.IsMouseYInverted ? -1.0f : 1.0f);
-        // 絶対位置の偏移なので秒数を掛けない。マウスは相対移動分を補助入力にする。
+        // 4.6 LookAhead は注視点の目標オフセットを指定する。角速度と違い、入力には経過時間を掛けない。
         const float horizontal = std::clamp(look.x + mouse.x * m_Settings.MouseRadiansPerPixel, -1.0f, 1.0f) *
             ((m_Settings.IsXInverted) ? -1.0f : 1.0f);
         const float vertical = std::clamp(look.y + mouse.y * m_Settings.MouseRadiansPerPixel, -1.0f, 1.0f) *
             ((m_Settings.IsYInverted) ? -1.0f : 1.0f);
+        // 4.6 WorldXZ はワールド座標の XZ 平面、CameraLocal はカメラの右・上方向へずらす。
         if (m_AreaSettings.LookAheadSpace == AreaLookAheadSpace::WorldXZ)
         {
             desiredLookAhead = {horizontal * m_AreaSettings.LookAheadMaxOffset.x, 0.0f,
@@ -313,6 +357,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
                 forward.Cross(right) * (vertical * m_AreaSettings.LookAheadMaxOffset.y);
         }
     }
+    // 注視点のオフセットを指数平滑化し、入力を離したときは徐々に中央へ戻す。
     m_LookAheadOffset = Vector3::Lerp(m_LookAheadOffset, desiredLookAhead,
         Blend(m_AreaSettings.LookAheadSmoothSpeed, deltaTime));
     const Vector3 targetPosition = player->GetTransform().GetPosition() + m_LookAheadOffset + player->GetCameraPivotOffset();
@@ -324,7 +369,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     {
         const Vector3 toEnemy = *lockPosition - playerLookPosition;
         const float distance = toEnemy.Length();
-        // 近距離は中点、遠距離は敵。境界で速度が急変しないようにする。
+        // 4.7 近距離では二人の中点を見て、距離が開くにつれて SmoothStep で敵へ注視点を寄せる。
         const float range = framing.FarLookDistance - framing.NearLookDistance;
         float distanceBlend = (range > 0.0f) ?
             std::clamp((distance - framing.NearLookDistance) / range, 0.0f, 1.0f) : 1.0f;
@@ -332,13 +377,14 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         lockLookPosition = Vector3::Lerp(playerLookPosition, *lockPosition, 0.5f + 0.5f * distanceBlend);
         if (toEnemy.x * toEnemy.x + toEnemy.z * toEnemy.z > 1.0e-6f)
         {
-            // 主役の向きではなく、主役から敵への方向で Arm を回す。
+            // 4.7 主役から敵への向きを目標に、角度の境界をまたぐときも最短方向に回る。
             const float desiredYaw = std::atan2(toEnemy.x, toEnemy.z);
             const float yawError = std::remainder(desiredYaw - m_Yaw, DirectX::XM_2PI);
             const float absYawError = std::abs(yawError);
             const float boostStart = DirectX::XMConvertToRadians(framing.ArmYawBoostStartDegrees);
             float yawRate = framing.ArmYawSpeed;
-            // 敵を追い越したときなど、角度差が大きい場合だけ旋回を速める。
+            // 敵を追い越したときなどは、しきい値から 180 度まで SmoothStep で旋回加速を強める。
+            // 上限は基礎レートに設定値を足した値。通常の小さな角度差では基礎レートを使う。
             if (framing.ArmYawBoostRatePerSecond > 0.0f && absYawError > boostStart)
             {
                 const float ratio = (absYawError - boostStart) / (DirectX::XM_PI - boostStart);
@@ -357,21 +403,23 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         m_Pitch += (desiredPitch - m_Pitch) * Blend(framing.ArmPitchSpeed, deltaTime);
         if (framing.MinArmLength > 0.0f && framing.MaxArmLength >= framing.MinArmLength)
         {
+            // 近距離は最短アーム長を使い、そこから離れた分だけ設定の上限まで伸ばす。
             const float desiredLength = std::clamp(framing.MinArmLength +
                 std::max(0.0f, distance - framing.NearLookDistance) * framing.ArmDistanceScale,
                 framing.MinArmLength, framing.MaxArmLength);
             desiredLengthOffset = desiredLength - m_Arm.GetSettings().ArmLength;
         }
     }
+    // 4.7 長さの差分を指数平滑化する。ロック解除後は差分を 0 に戻す。
     m_LockArmLengthOffset += (desiredLengthOffset - m_LockArmLengthOffset) * Blend(framing.ArmLengthSpeed, deltaTime);
     constexpr float kLockArmOffsetNearZero = 1.0e-4f;
     if (!isLocked && std::abs(m_LockArmLengthOffset) < kLockArmOffsetNearZero)
     {
         m_LockArmLengthOffset = 0.0f;
     }
-    // 設定を書き換えずに長さを渡し、通常と同じ追従・避障を使う。
+    // 4.7 距離に応じたアーム長は実行時だけ上書きし、通常の追従と障害物回避を使う。
     const float armLength = std::max(1.0e-4f, m_Arm.GetSettings().ArmLength + m_LockArmLengthOffset + shot.ArmLength);
-    // 2D は区域の臂長で構図を固定する役目なので、遮蔽物があっても鏡頭を寄せない。
+    // 4.4 2D の移動モードでは構図を保つため、障害物回避によるアームの短縮を行わない。
     const AreaMovementMode movementMode = player->GetMovement().GetAreaMovementSettings().Mode;
     const bool is2D = movementMode == AreaMovementMode::SideAxis || movementMode == AreaMovementMode::TopDown2D;
     // 運鏡の角度は Arm へ渡す値だけに足し、m_Yaw／m_Pitch（プレイヤーの視角）は変えない。
@@ -381,6 +429,13 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     const float minPitch = isPitchLimited ? DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees) : DirectX::XMConvertToRadians(-88.0f);
     const float maxPitch = isPitchLimited ? DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees) : DirectX::XMConvertToRadians(88.0f);
     const float armPitch = std::clamp(m_Pitch + DirectX::XMConvertToRadians(shot.PitchDegrees), minPitch, maxPitch);
+    // 4.1・4.3 CameraArm はヨー角とピッチ角で方向を作り、支点＋オフセットから後方へアームを伸ばす。
+    // 支点のずれはワールド空間の focusRadius まで許容する。focusCentering が 0 なら範囲内で支点を保つ。
+    // CameraArm では支点のずれを pow(1 - focusCentering, deltaTime) で減らし、先端は指数平滑化で追従させる。
+    // 4.4 CameraArm は RaycastCameraBlock で追従後のアーム先端まで調べる。
+    // 安全な長さは線分長 * hitT - 余白。判定は線分だけなので、ニアクリップ面の四隅までは調べない。
+    // デッドゾーンが有効なときは、遅れて壁に入り得る支点を避け、追従対象側を線分の始点にする。
+    // 縮めるときは即座に適用し、障害物から離れるときは指数平滑化で長さを戻す。
     m_Arm.Update(targetPosition, m_Yaw + m_ShotYawRadians, armPitch, m_Collision, player.get(), deltaTime, isReset, armLength, !is2D);
     Vector3 position = m_Arm.GetEndPosition();
     // 運鏡の位置・注視点のずらしは水平基準座標：x は右、z は視線の水平な前方、y は世界の上。
@@ -404,7 +459,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
     if (canLockCamera && m_Arm.GetSettings().FocusRadius <= 0.0f)
     {
-        // 半径が無効なら従来どおり主役を見る。有効時は支点を見て範囲内の動きを許す。
+        // 4.3 半径が無効なら主役を見る。有効時は支点を見て、範囲内での位置のずれを許容する。
         lookAt = targetPosition + m_Settings.LookAtOffset;
     }
     lookAt += shotLookAtOffset;
@@ -431,7 +486,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         float pitch = playerPitch;
         if (isLocked)
         {
-            // Arm の移動と別に、距離で決めた構図へ視線を補間する。
+            // 4.7 移動後のカメラ位置から目標方向を求め、前フレームの視線から指数平滑化で寄せる。
+            // アームの最短方向への旋回と、ここでの視線の角度補間は別々に行う。
             Vector3 currentDirection = camera.GetTarget() - camera.GetPosition();
             currentDirection.Normalize();
             Vector3 desiredDirection = lockLookPosition - position;
@@ -453,6 +509,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
             const float blend = Blend(framing.LockLookSpeed, deltaTime);
             yaw = currentYaw + std::remainder(desiredYaw - currentYaw, DirectX::XM_2PI) * blend;
             pitch = currentPitch + (desiredPitch - currentPitch) * blend;
+            // 4.7 補間後の視線を水平面に投影し、カメラから見た二人の水平角を使って片寄りを補正する。
             if (framing.LockLookRecenterRatePerSecond > 0.0f)
             {
                 const Vector3 forward{std::sin(yaw), 0.0f, std::cos(yaw)};
@@ -461,14 +518,17 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
                 const Vector3 toEnemy = *lockPosition - position;
                 const float playerDepth = toPlayer.Dot(forward);
                 const float enemyDepth = toEnemy.Dot(forward);
+                // 二人とも水平面でカメラの前方にいるときに補正する。
                 if (playerDepth > 0.0f && enemyDepth > 0.0f)
                 {
                     const float playerAngle = std::atan2(toPlayer.Dot(right), playerDepth);
                     const float enemyAngle = std::atan2(toEnemy.Dot(right), enemyDepth);
-                    // 二人が同じ側に寄ったときだけ、中心に近い側の角度まで補正する。
+                    // 水平角は右が正で左が負。0 を二人の角度の範囲に収めると、同じ側のときだけ 0 に近い方の角度が残る。
+                    // 二人の間を向いていれば補正は 0。二人が画面に収まるかはカメラ位置と視野角で決まる。
                     const float minAngle = std::min(playerAngle, enemyAngle);
                     const float maxAngle = std::max(playerAngle, enemyAngle);
                     const float recenterAngle = std::clamp(0.0f, minAngle, maxAngle);
+                    // 補正専用の速さで水平角だけを寄せる。
                     yaw += recenterAngle * Blend(framing.LockLookRecenterRatePerSecond, deltaTime);
                 }
             }
@@ -476,7 +536,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         }
         else
         {
-            // 入力で動く注視方向を追いかけず、ロックオンによる差だけを減らす。
+            // 4.7 ロック解除時は、通常の視線との差だけを解除専用の速さで減らす。
             // マウス操作中も解除が終わり、通常のカメラ操作へ戻れる。
             m_LockLookOffset *= 1.0f - Blend(framing.UnlockLookSpeed, deltaTime);
             constexpr float kLockLookOffsetNearZero = 1.0e-4f;
@@ -491,8 +551,12 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         lookAt = position + Vector3{std::sin(yaw) * std::cos(pitch), std::sin(pitch),
             std::cos(yaw) * std::cos(pitch)};
     }
+    // 4.5 このカメラ位置を使い、更新後に CameraManager::UpdateOcclusion が遮蔽物のフェードを処理する。
+    // プレイヤーのカプセルの両端と中央への 3 本の線分で判定し、不透明度はフェード時と復帰時で別々の速さを使う。
+    // 描画側は Alpha Dither で画素を間引き、遮蔽物の奥が見えるようにする。
+    // 4.8 CameraManager::GetRenderCamera は描画用の注視点だけを右・上方向に円を描くようにずらし、振幅を徐々に減らす。
     camera.SetView(position, lookAt);
-    // 区域の遷移は運鏡の量を除いた基準の FOV で進め、最後に今回の運鏡の量を足す。
+    // 4.1 エリア間で補間するのは透視カメラの基準となる垂直視野角。前フレームの演出分は差し引いておく。
     float fov = camera.GetFieldOfView() - m_ShotFieldOfViewRadians;
     if (m_IsFovTransition)
     {
@@ -504,6 +568,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
             m_IsFovTransition = false;
         }
     }
+    // 4.9 lucian.json の cameraShots で指定する回避などの視野角オフセットを、エリアの基準値に重ねる。
     const float shotFov = std::clamp(fov + DirectX::XMConvertToRadians(shot.FieldOfViewDegrees),
         DirectX::XMConvertToRadians(1.0f), DirectX::XMConvertToRadians(179.0f));
     // 範囲で切った後の実際の差を覚え、次のフレームに正しく引けるようにする。

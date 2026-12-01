@@ -17,6 +17,9 @@ PixelInput main(in VertexInput input)
     output.Tangent = normalize(mul(input.Tangent / axisLengthSq, world3x3));
     output.Color = input.Color;
     output.Uv = input.Uv;
+#if defined(PLATFORM_ATLAS)
+    output.AtlasBounds = float4(min(input.Uv, input.OppositeUv), max(input.Uv, input.OppositeUv));
+#endif
     output.FaceUv = input.Uv;
 
     float outlineExpansion = OutlineDrawingEnabled > 0.5f ? ComputeOutlineExpansion() : 0.0f;

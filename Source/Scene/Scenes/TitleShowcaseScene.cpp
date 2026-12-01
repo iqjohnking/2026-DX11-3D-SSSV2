@@ -8,9 +8,7 @@
 #include "Graphics/Material/ColorSpace.h"
 #include "Graphics/Device/Renderer.h"
 #include "Input/InputActions.h"
-#include "Object/Character/DoubleJumpCircles.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
-#include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
 #include "Scene/Definition/SceneDefinitionLoader.h"
@@ -24,17 +22,14 @@ bool TitleShowcaseScene::PreloadResources(const std::atomic_bool& cancelled, std
 {
     if (!TitleShowcaseSettingsLoader::Load(m_Settings, error)) return false;
     if (!SceneDefinitionLoader::Load(m_Settings.StagePath, m_Definition, error)) return false;
-    if (!SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error)) return false;
-    m_GroundIndicatorTexture = PlayerGroundIndicator::LoadCircleTexture(error);
-    return m_GroundIndicatorTexture && !cancelled.load();
+    return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error);
 }
 
 bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error)) return false;
     SceneDefinitionApplier& applier = game.GetSceneDefinitionApplier();
-    if (!applier.CreateObjects(game, m_Definition, m_GroundIndicatorTexture, error)) return false;
-    m_GroundIndicatorTexture.reset();
+    if (!applier.CreateObjects(game, m_Definition, nullptr, error)) return false;
     const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(applier.GetPlayer());
     if (!player)
     {
@@ -48,8 +43,7 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
     player->SetFaceSDFEnabled(false);
     for (const std::shared_ptr<ObjectBase>& object : game.GetObjectManager().GetObjects())
     {
-        if (dynamic_cast<LucianSwordTrail*>(object.get()) || dynamic_cast<PlayerGroundIndicator*>(object.get()) ||
-            dynamic_cast<DoubleJumpCircles*>(object.get()))
+        if (dynamic_cast<LucianSwordTrail*>(object.get()))
         {
             object->SetActive(false);
         }

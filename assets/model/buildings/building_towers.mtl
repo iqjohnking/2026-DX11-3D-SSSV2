@@ -1,0 +1,3 @@
+newmtl mat0
+Kd 1 1 1
+map_Kd diffuse_.png

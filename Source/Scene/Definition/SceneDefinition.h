@@ -10,6 +10,7 @@
 #include "Collision/CollisionGeometry.h"
 #include "Camera/CameraInteractionSettings.h"
 #include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
+#include "Graphics/Model/PlatformAtlasSettings.h"
 #include "Object/Transform.h"
 #include "Scene/Definition/SceneObjectType.h"
 
@@ -57,6 +58,8 @@ struct SceneObjectDefinition
     // 寸法と Transform の拡大率は別の配置データとして保持する。
     DirectX::SimpleMath::Vector3 Size{1.0f, 1.0f, 1.0f};
     int BuildingIndex = 1;
+    std::optional<PlatformAtlasSettings> PlatformAtlas;
+    bool IsCollisionOnly = false;
     // StageGround だけが使う高度図。空なら平らな地面。
     std::string Heightmap;
     // StageGround の色テクスチャ。未指定なら既定の格子模様を使う。

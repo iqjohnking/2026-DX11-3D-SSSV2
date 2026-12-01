@@ -8,6 +8,7 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/Texture.h"
+#include "Graphics/Model/PlatformAtlasSettings.h"
 #include "Graphics/Model/StaticModel.h"
 #include "Object/Terrain/StageBuildingCollisionLoader.h"
 #include "Resource/ResourceManager.h"
@@ -32,6 +33,9 @@ namespace
         "assets/model/buildings/building_09_smooth.obj",
         "assets/model/buildings/building_10_smooth.obj",
         "assets/model/buildings/building_11_smooth.obj",
+        "assets/model/buildings/building_12_tower.obj",
+        "assets/model/buildings/building_13_tower.obj",
+        "assets/model/buildings/building_14_tower.obj",
     };
 }
 
@@ -69,7 +73,7 @@ bool StageBuilding::Initialize(std::string& error)
     m_ShadowShader = resources->LoadShader("shader/SU_VS.cso", "shader/BuildingShadowPS.cso", error);
     if (!m_ShadowShader) return false;
 
-    m_Texture = resources->LoadTexture("assets/model/buildings/diffuse_.png", error);
+    m_Texture = resources->LoadTexture(PlatformAtlasSettings::kTexturePath, error);
     if (!m_Texture) return false;
 
     // 元の素材には MTL がないため、OBJ の材質に同梱の画像を割り当てる。

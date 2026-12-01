@@ -12,6 +12,7 @@ struct AreaMovementSettings
 {
     AreaMovementMode Mode = AreaMovementMode::Free3D;
     DirectX::SimpleMath::Vector3 MoveAxis{1.0f, 0.0f, 0.0f};
+    bool IsSideAxisHorizontalInputEnabled = false;
     DirectX::SimpleMath::Vector3 RailPoint{};
     DirectX::SimpleMath::Vector3 RailAxis{1.0f, 0.0f, 0.0f};
     bool IsRailAlignmentEnabled = false;

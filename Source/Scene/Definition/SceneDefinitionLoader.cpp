@@ -116,6 +116,7 @@ namespace
             throw std::runtime_error("Unknown movement mode: " + mode);
         }
         result.MoveAxis = Axis(value, "moveAxis", result.MoveAxis);
+        result.IsSideAxisHorizontalInputEnabled = value.value("enableSideAxisHorizontalInput", false);
         result.RailAxis = Axis(value, "railAxis", result.RailAxis);
         result.RailPoint = Vector(value, "railPoint", result.RailPoint);
         result.IsRailAlignmentEnabled = value.value("enableRailAlign", false);
@@ -164,6 +165,19 @@ namespace
             "FixedAngle camera requires LookAhead or None input.");
         result.FieldOfViewDegrees = Range(value, "fieldOfViewDegrees", result.FieldOfViewDegrees, 1.0f, 179.0f);
         result.YawDegrees = Number(value, "yawDegrees", result.YawDegrees);
+        if (value.contains("positionYaw"))
+        {
+            constexpr const char* kContext = "camera.positionYaw";
+            Require(result.Mode == AreaCameraMode::FixedAngle, "camera.positionYaw requires FixedAngle.");
+            const Json& yaw = JsonData::Object(value, "positionYaw", "camera");
+            JsonData::CheckKeys(yaw, {"start", "end", "endYawDegrees"}, true, kContext);
+            const Vector3 start = Vector(yaw.at("start"));
+            const Vector3 end = Vector(yaw.at("end"));
+            const float lengthSquared = Vector3(end.x - start.x, 0.0f, end.z - start.z).LengthSquared();
+            Require(std::isfinite(lengthSquared) && lengthSquared > 1.0e-6f,
+                "camera.positionYaw requires distinct start and end positions in XZ.");
+            result.PositionYaw = CameraPositionYawSettings{start, end, Number(yaw.at("endYawDegrees"))};
+        }
         result.PitchDegrees = Range(value, "pitchDegrees", result.PitchDegrees, -88.0f, 88.0f);
         result.AngleSmoothSpeed = Range(value, "angleSmoothSpeed", result.AngleSmoothSpeed, 0.0f, 1000.0f);
         result.FieldOfViewSmoothSpeed = Range(value, "fieldOfViewSmoothSpeed", result.FieldOfViewSmoothSpeed, 0.0f, 1000.0f);
@@ -250,6 +264,22 @@ namespace
         return result;
     }
 
+    AtlasCellRect ReadAtlasRect(const Json& atlas, const char* key, const std::string& context)
+    {
+        const std::string path = context + "." + key;
+        Require(atlas.contains(key) && atlas.at(key).is_array() && atlas.at(key).size() == 4,
+            path + " must contain [left, top, right, bottom].");
+        const Json& cells = atlas.at(key);
+        for (const Json& cell : cells)
+        {
+            Require(cell.is_number_integer() && cell >= 0 && cell < PlatformAtlasSettings::kGridSize,
+                path + " contains an invalid cell index.");
+        }
+        AtlasCellRect rect{cells[0].get<int>(), cells[1].get<int>(), cells[2].get<int>(), cells[3].get<int>()};
+        Require(rect.Left <= rect.Right && rect.Top <= rect.Bottom, path + " has reversed bounds.");
+        return rect;
+    }
+
     SceneObjectDefinition ReadObject(const Json& value)
     {
         Require(value.is_object(), "Object definition must be an object.");
@@ -331,6 +361,22 @@ namespace
             result.BuildingIndex = properties.at("buildingIndex").get<int>();
             Require(result.BuildingIndex >= 1 && result.BuildingIndex <= kStageBuildingModelCount,
                 "buildingIndex must be 1 to " + std::to_string(kStageBuildingModelCount) + ".");
+        }
+        if (properties.contains("collisionOnly"))
+        {
+            const std::string context = "Object " + result.Id + ".properties.collisionOnly";
+            Require(result.Type == SceneObjectType::StagePlatform, context + " requires StagePlatform.");
+            const Json& collisionOnly = properties.at("collisionOnly");
+            Require(collisionOnly.is_boolean(), context + " must be a boolean.");
+            result.IsCollisionOnly = collisionOnly.get<bool>();
+        }
+        if (properties.contains("platformAtlas"))
+        {
+            const std::string context = "Object " + result.Id + ".properties.platformAtlas";
+            Require(result.Type == SceneObjectType::StagePlatform, context + " requires StagePlatform.");
+            const Json& atlas = JsonData::Object(properties, "platformAtlas", "Object " + result.Id + ".properties");
+            JsonData::CheckKeys(atlas, {"top", "sides"}, false, context);
+            result.PlatformAtlas = PlatformAtlasSettings{ReadAtlasRect(atlas, "top", context), ReadAtlasRect(atlas, "sides", context)};
         }
         if (properties.contains("heightmap"))
         {

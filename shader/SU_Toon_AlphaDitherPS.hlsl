@@ -1,6 +1,9 @@
 // V1 の SU_Toon_AlphaDitherPS.hlsl を移植。ファイル名と Toon の計算・調整値を維持する。
 #include "common.hlsl"
 #include "InstanceOverride.hlsli"
+#if defined(PLATFORM_ATLAS)
+#include "PlatformAtlasSampling.hlsli"
+#endif
 
 Texture2D g_Texture : register(t0);
 #if defined(TERRAIN_BLEND)
@@ -219,9 +222,13 @@ float3 ApplyFaceSDF(float3 baseLit, float sdfLighting)
 
 float4 main(in PixelInput input) : SV_Target
 {
+#if defined(PLATFORM_ATLAS)
+    float4 baseColor = SamplePlatformAtlas(g_Texture, g_SamplerState, input.Uv, input.AtlasBounds);
+#else
     float4 baseColor = Material.TextureEnable
         ? g_Texture.Sample(g_SamplerState, input.Uv)
         : float4(1.0f, 1.0f, 1.0f, 1.0f);
+#endif
 
 #if defined(BUILDING_ALPHA_CUTOUT)
     clip(baseColor.a - 0.5f);

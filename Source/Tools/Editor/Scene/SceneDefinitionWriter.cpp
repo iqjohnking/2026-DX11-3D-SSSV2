@@ -64,11 +64,16 @@ namespace
         {
             throw std::runtime_error("Invalid area movement mode.");
         }
-        return {{"mode", mode}, {"moveAxis", Vector(settings.MoveAxis)},
+        Json movement = {{"mode", mode}, {"moveAxis", Vector(settings.MoveAxis)},
             {"railPoint", Vector(settings.RailPoint)}, {"railAxis", Vector(settings.RailAxis)},
             {"enableRailAlign", settings.IsRailAlignmentEnabled}, {"railAlignSpeed", Number(settings.RailAlignSpeed)},
             {"directionHoldSeconds", Number(settings.DirectionHoldSeconds)},
             {"directionHoldBreakAngleDegrees", Number(settings.DirectionHoldBreakAngleDegrees)}};
+        if (settings.IsSideAxisHorizontalInputEnabled)
+        {
+            movement["enableSideAxisHorizontalInput"] = true;
+        }
+        return movement;
     }
 
     // 受け取ったカメラ設定を JSON データに変換する。
@@ -96,7 +101,7 @@ namespace
         }
         const GameplayCameraControllerSettings& controller = settings.Controller;
         const CameraArmSettings& arm = settings.Arm;
-        return {{"mode", (settings.Mode == AreaCameraMode::Orbit) ? "Orbit" : "FixedAngle"},
+        Json camera = {{"mode", (settings.Mode == AreaCameraMode::Orbit) ? "Orbit" : "FixedAngle"},
             {"inputMode", input}, {"fieldOfViewDegrees", Number(settings.FieldOfViewDegrees)},
             {"yawDegrees", Number(settings.YawDegrees)}, {"pitchDegrees", Number(settings.PitchDegrees)},
             {"angleSmoothSpeed", Number(settings.AngleSmoothSpeed)},
@@ -116,6 +121,13 @@ namespace
             {"lookAheadSpace", (settings.LookAheadSpace == AreaLookAheadSpace::WorldXZ) ? "WorldXZ" : "CameraLocal"},
             {"lookAheadMaxOffset", Json::array({Number(settings.LookAheadMaxOffset.x), Number(settings.LookAheadMaxOffset.y)})},
             {"lookAheadSmoothSpeed", Number(settings.LookAheadSmoothSpeed)}};
+        if (settings.PositionYaw)
+        {
+            const CameraPositionYawSettings& yaw = *settings.PositionYaw;
+            camera["positionYaw"] = {
+                {"start", Vector(yaw.Start)}, {"end", Vector(yaw.End)}, {"endYawDegrees", Number(yaw.EndYawDegrees)}};
+        }
+        return camera;
     }
 
     // Toon の陰影設定を JSON データに変換する。
@@ -154,6 +166,18 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         if (object.Type == SceneObjectType::StageBuilding)
         {
             objects.back()["properties"]["buildingIndex"] = object.BuildingIndex;
+        }
+        if (object.IsCollisionOnly)
+        {
+            objects.back()["properties"]["collisionOnly"] = true;
+        }
+        if (object.PlatformAtlas)
+        {
+            const AtlasCellRect& top = object.PlatformAtlas->Top;
+            const AtlasCellRect& sides = object.PlatformAtlas->Sides;
+            objects.back()["properties"]["platformAtlas"] = {
+                {"top", {top.Left, top.Top, top.Right, top.Bottom}},
+                {"sides", {sides.Left, sides.Top, sides.Right, sides.Bottom}}};
         }
         if (!object.Heightmap.empty())
         {

@@ -27,6 +27,7 @@
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
 
 #include "File/AssetPath.h"
+#include "Resource/ResourceManager.h"
 
 #include "Tools/Editor/Character/ImGui_CombatSettings.h"
 #include "Tools/Editor/Character/ImGui_LucianAnimationEditor.h"
@@ -117,6 +118,8 @@ namespace
         {
             isChanged |= ImGui::DragFloat3("Move axis (XZ)", &settings.MoveAxis.x, 0.01f);
             ImGui::SetItemTooltip("SideAxis で左右に移動する水平方向。Y は使わない。");
+            isChanged |= ImGui::Checkbox("Use horizontal input along axis", &settings.IsSideAxisHorizontalInputEnabled);
+            ImGui::SetItemTooltip("左右入力を移動軸の正負に割り当てる。無効時は従来どおり入力方向を移動軸に投影する。");
         }
         isChanged |= ImGui::Checkbox("Align to rail while moving", &settings.IsRailAlignmentEnabled);
         ImGui::SetItemTooltip("移動中、キャラクターをレールの線へ少しずつ寄せる。");
@@ -891,6 +894,116 @@ namespace
         DrawDroneProjectileCamera(editor);
     }
 
+    bool DrawAtlasGrid(ID3D11ShaderResourceView& image, AtlasCellRect& rect)
+    {
+        constexpr int kCells = PlatformAtlasSettings::kGridSize;
+        const float width = std::clamp(ImGui::GetContentRegionAvail().x, 1.0f, 512.0f);
+        const float step = width / kCells;
+        ImGui::InvisibleButton("Atlas grid", {width, width});
+        const ImVec2 origin = ImGui::GetItemRectMin();
+        const ImVec2 end = ImGui::GetItemRectMax();
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        if (!draw) return false;
+        draw->AddImage(&image, origin, end);
+        for (int i = 1; i < kCells; ++i)
+        {
+            const float offset = step * i;
+            draw->AddLine({origin.x + offset, origin.y}, {origin.x + offset, end.y}, IM_COL32(255, 255, 255, 100));
+            draw->AddLine({origin.x, origin.y + offset}, {end.x, origin.y + offset}, IM_COL32(255, 255, 255, 100));
+        }
+
+        AtlasCellRect selection = rect;
+        const bool isReleased = ImGui::IsItemDeactivated() && ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+        if (ImGui::IsItemActive() || isReleased)
+        {
+            const auto cell = [step](float offset)
+            {
+                return static_cast<int>(std::clamp(offset / step, 0.0f, static_cast<float>(kCells - 1)));
+            };
+            const ImVec2 mouse = ImGui::GetMousePos();
+            const int x1 = cell(mouse.x - origin.x), y1 = cell(mouse.y - origin.y);
+            // ドラッグ中にパネルがスクロールしても開始マスを動かさない。
+            static int s_StartColumn = 0;
+            static int s_StartRow = 0;
+            if (ImGui::IsItemActivated())
+            {
+                const ImVec2 start = ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left];
+                s_StartColumn = cell(start.x - origin.x);
+                s_StartRow = cell(start.y - origin.y);
+            }
+            selection = {std::min(s_StartColumn, x1), std::min(s_StartRow, y1),
+                std::max(s_StartColumn, x1), std::max(s_StartRow, y1)};
+        }
+        const ImVec2 lo{origin.x + selection.Left * step, origin.y + selection.Top * step};
+        const ImVec2 hi{origin.x + (selection.Right + 1) * step, origin.y + (selection.Bottom + 1) * step};
+        draw->AddRect(lo, hi, IM_COL32(255, 218, 60, 255), 0.0f, 0, 3.0f);
+        ImGui::Text("%c%d - %c%d", 'A' + selection.Left, selection.Top + 1, 'A' + selection.Right, selection.Bottom + 1);
+        if (isReleased && selection != rect)
+        {
+            rect = selection;
+            return true;
+        }
+        return false;
+    }
+
+    bool DrawPlatformAtlas(SceneObjectDefinition& object)
+    {
+        ImGui::PushID(object.Id.c_str());
+        bool isEnabled = object.PlatformAtlas.has_value();
+        bool isChanged = ImGui::Checkbox("Building atlas", &isEnabled);
+        if (isChanged)
+        {
+            if (isEnabled)
+            {
+                object.PlatformAtlas.emplace();
+            }
+            else
+            {
+                object.PlatformAtlas.reset();
+            }
+        }
+        if (isEnabled)
+        {
+            static std::weak_ptr<const Texture> s_Atlas;
+            std::shared_ptr<const Texture> texture = s_Atlas.lock();
+            std::string error;
+            if (!texture)
+            {
+                if (const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance())
+                {
+                    texture = resources->LoadTexture(PlatformAtlasSettings::kTexturePath, error, TextureSamplingMode::Raw);
+                    s_Atlas = texture;
+                }
+            }
+            ID3D11ShaderResourceView* image = texture ? texture->GetShaderResourceView() : nullptr;
+            if (!image)
+            {
+                ImGui::TextWrapped("Atlas preview unavailable. %s", error.c_str());
+            }
+            else if (ImGui::BeginTabBar("Platform faces"))
+            {
+                if (ImGui::BeginTabItem("Top"))
+                {
+                    ImGui::PushID("Top");
+                    isChanged |= DrawAtlasGrid(*image, object.PlatformAtlas->Top);
+                    ImGui::PopID();
+                    ImGui::EndTabItem();
+                }
+                if (ImGui::BeginTabItem("Sides and bottom"))
+                {
+                    ImGui::PushID("Sides");
+                    isChanged |= DrawAtlasGrid(*image, object.PlatformAtlas->Sides);
+                    ImGui::PopID();
+                    ImGui::EndTabItem();
+                }
+                ImGui::EndTabBar();
+                ImGui::TextDisabled("Click a cell or drag a rectangle.");
+            }
+        }
+        ImGui::PopID();
+        return isChanged;
+    }
+
     // 選択したオブジェクトの配置・形状・外観と、キャラクター共通設定を編集する。
     void DrawObject(SceneEditor& editor, Game& game)
     {
@@ -987,6 +1100,13 @@ namespace
             break;
         }
         case SceneObjectType::StagePlatform:
+            isChanged |= ImGui::Checkbox("Collision only", &object.IsCollisionOnly);
+            ImGui::SetItemTooltip("当たり判定だけを残し、モデルや影を描かない。F2 で当たり判定を表示できる。");
+            if (!object.IsCollisionOnly)
+            {
+                isChanged |= DrawPlatformAtlas(object);
+            }
+            [[fallthrough]];
         case SceneObjectType::Goal:
             isChanged |= ImGui::DragFloat3("Width / height / depth", &object.Size.x, 0.05f, 0.01f, 10000.0f);
             break;

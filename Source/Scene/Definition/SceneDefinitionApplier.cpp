@@ -104,7 +104,7 @@ namespace
     bool IsSameGeometry(const SceneObjectDefinition& left, const SceneObjectDefinition& right)
     {
         return left.Size == right.Size && left.Radius == right.Radius && left.BottomLength == right.BottomLength &&
-            left.TopLength == right.TopLength && left.TopPosition == right.TopPosition;
+            left.TopLength == right.TopLength && left.TopPosition == right.TopPosition && left.PlatformAtlas == right.PlatformAtlas;
     }
 
     // 種類を増やしたら、寸法を変えられるかどうかをここに書くまで警告 C4062 が出る。
@@ -115,7 +115,7 @@ namespace
         case SceneObjectType::Goal: return static_cast<GoalObject&>(object).SetSize(definition.Size, error);
         case SceneObjectType::StageGround:
             return static_cast<StageGround&>(object).SetSize(definition.Size.x, definition.Size.y, definition.Size.z, error);
-        case SceneObjectType::StagePlatform: return static_cast<StagePlatform&>(object).SetSize(definition.Size, error);
+        case SceneObjectType::StagePlatform: return static_cast<StagePlatform&>(object).SetSize(definition.Size, error, definition.PlatformAtlas);
         case SceneObjectType::StageRamp:
             return static_cast<StageRamp&>(object).SetSize(definition.Size.x, definition.Size.y,
                 definition.BottomLength, definition.TopLength, definition.TopPosition, error);
@@ -212,7 +212,9 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         terrain = ground;
         break;
     }
-    case SceneObjectType::StagePlatform: terrain = std::make_shared<StagePlatform>(definition.Size.x, definition.Size.y, definition.Size.z); break;
+    case SceneObjectType::StagePlatform:
+        terrain = std::make_shared<StagePlatform>(definition.Size.x, definition.Size.y, definition.Size.z, definition.PlatformAtlas);
+        break;
     case SceneObjectType::StageRamp:
         terrain = std::make_shared<StageRamp>(definition.Size.x, definition.Size.y,
             definition.BottomLength, definition.TopLength, definition.TopPosition);
@@ -287,7 +289,10 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         ApplyCameraInteraction(*terrain, definition.CameraInteraction);
         terrain->SetTransform(definition.InitialTransform);
         const TerrainBlendSettings* blend = definition.TerrainBlend.has_value() ? &*definition.TerrainBlend : nullptr;
-        if (!terrain->Initialize(error, definition.DiffuseTexture, blend, &m_Definition.VisualEffects))
+        const bool hasAtlas = definition.PlatformAtlas.has_value();
+        const std::string texturePath = hasAtlas ? PlatformAtlasSettings::kTexturePath : definition.DiffuseTexture;
+        // 当たり判定だけの足場は SetTransform で OBB を更新し、描画資源は作らない。
+        if (!definition.IsCollisionOnly && !terrain->Initialize(error, texturePath, blend, &m_Definition.VisualEffects, hasAtlas))
         {
             error = "Object " + definition.Id + ": " + error;
             return false;
@@ -358,15 +363,20 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
         }
         game.GetObjectManager().ApplyPendingObjects();
     }
-    std::shared_ptr<PlayerGroundIndicator> indicator = std::make_shared<PlayerGroundIndicator>(GetPlayer(), game.GetCollisionSystem());
-    if (!indicator->Initialize(groundIndicatorTexture, error)) return false;
+    // タイトルでは足元の表示を作らない。
+    if (groundIndicatorTexture)
+    {
+        const std::shared_ptr<PlayableCharacterBase> player = GetPlayer();
+        std::shared_ptr<PlayerGroundIndicator> indicator = std::make_shared<PlayerGroundIndicator>(player, game.GetCollisionSystem());
+        if (!indicator->Initialize(groundIndicatorTexture, error)) return false;
 
-    std::shared_ptr<DoubleJumpCircles> jumpCircles = std::make_shared<DoubleJumpCircles>(GetPlayer());
-    if (!jumpCircles->Initialize(groundIndicatorTexture, error)) return false;
+        std::shared_ptr<DoubleJumpCircles> jumpCircles = std::make_shared<DoubleJumpCircles>(player);
+        if (!jumpCircles->Initialize(groundIndicatorTexture, error)) return false;
 
-    game.GetObjectManager().Add(indicator);
-    game.GetObjectManager().Add(jumpCircles);
-    game.GetObjectManager().ApplyPendingObjects();
+        game.GetObjectManager().Add(indicator);
+        game.GetObjectManager().Add(jumpCircles);
+        game.GetObjectManager().ApplyPendingObjects();
+    }
     error.clear();
     return true;
 }
@@ -388,6 +398,7 @@ void SceneDefinitionApplier::SetOutlineSettings(const ObjectOutlineSettings& set
 bool SceneDefinitionApplier::RejectChanges(SceneDefinition& accepted, const std::string& id, std::string& error)
 {
     m_Definition = std::move(accepted);
+    ++m_ObjectRevision;
     error = id + ": " + error;
     return false;
 }
@@ -441,6 +452,18 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         // 遊びで消えた敵を、関係のない設定変更で復活させない。
         if (!object)
         {
+            continue;
+        }
+        if (next.IsCollisionOnly != previous->IsCollisionOnly ||
+            next.PlatformAtlas.has_value() != previous->PlatformAtlas.has_value())
+        {
+            // 描画資源が切り替わる時だけ作り直す。失敗時は元の足場を残す。
+            if (!CreateObject(game, next, error)) return RejectChanges(accepted, next.Id, error);
+            game.GetObjectManager().Remove(*object);
+            if (SceneObjectDefinition* saved = accepted.FindObject(next.Id))
+            {
+                *saved = next;
+            }
             continue;
         }
         if (!IsSameGeometry(next, *previous) && !ResizeObject(*object, next, error))
@@ -506,6 +529,7 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         }
     }
     m_Definition = definition;
+    ++m_ObjectRevision;
     if (isSettingsChanged)
     {
         ++m_SettingsRevision;

@@ -7,11 +7,11 @@
 class StagePlatform final : public StageTerrainBase
 {
 public:
-    StagePlatform(float width, float height, float depth);
+    StagePlatform(float width, float height, float depth, const std::optional<PlatformAtlasSettings>& atlas = {});
     float GetWidth() const { return m_Width; }
     float GetHeight() const { return m_Height; }
     float GetDepth() const { return m_Depth; }
-    bool SetSize(const DirectX::SimpleMath::Vector3& size, std::string& error);
+    bool SetSize(const DirectX::SimpleMath::Vector3& size, std::string& error, const std::optional<PlatformAtlasSettings>& atlas = {});
 
 protected:
     const MeshBase& GetMesh() const override { return m_Mesh; }

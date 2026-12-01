@@ -52,6 +52,12 @@ const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& e
 {
     if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return nullptr;
 
+    if (!m_GroundIndicatorTexture)
+    {
+        error = "GameplayStage: ground indicator texture is not loaded.";
+        return nullptr;
+    }
+
     m_AreaController.Reset();
     m_IsParticleGroundQueryReady = false;
     m_DefinitionApplier = &game.GetSceneDefinitionApplier();
@@ -127,11 +133,16 @@ const AreaLightingSettings* GameplayStage::Update(Game& game)
 
     const AreaLightingSettings* lighting = nullptr;
 #if defined(_DEBUG)
+    // 編集で増えた地形は次フレームの ApplyPendingObjects で衝突に入るため、高度場は次の更新の頭で作り直す。
+    if (m_AppliedObjectRevision != m_DefinitionApplier->GetObjectRevision())
+    {
+        m_AppliedObjectRevision = m_DefinitionApplier->GetObjectRevision();
+        m_IsParticleGroundQueryReady = false;
+    }
     if (m_AppliedSettingsRevision != m_DefinitionApplier->GetSettingsRevision())
     {
         m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
         m_AreaController.Reset();
-        UpdateParticleGroundQuery(game);
         const SceneDefinition& definition = GetDefinition();
         lighting = &definition.LightingProfiles.at(definition.DefaultLightingProfileId);
         if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
@@ -217,7 +228,7 @@ void GameplayStage::UpdateParticleGroundQuery(Game& game)
     if (!particles) return;
 
     // shortcut: 高度場の地形だけを見る。平面・足場の上でも追従させたくなったら EnvironmentSurfaceQuery へ広げる。
-    // 高度場は格子を共有しているので写しても軽い。地形を編集したら設定の更新でここが呼び直される。
+    // 高度場は格子を共有しているので写しても軽い。地形を編集したら配置の番号が変わり、ここが呼び直される。
     std::vector<HeightfieldCollider> fields = game.GetCollisionSystem().CollectStageCollision().Heightfields;
     if (fields.empty())
     {

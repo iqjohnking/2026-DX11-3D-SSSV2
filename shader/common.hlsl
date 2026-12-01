@@ -11,6 +11,9 @@ struct VertexInput
     float3 Tangent : TANGENT0;
     float4 Color : COLOR0;
     float2 Uv : TEXCOORD0;
+#if defined(PLATFORM_ATLAS)
+    float2 OppositeUv : TEXCOORD1;
+#endif
 };
 
 struct SkinnedVertexInput
@@ -35,6 +38,9 @@ struct PixelInput
     float3 WorldPosition : TEXCOORD1;
     float4 ClipPosition : TEXCOORD2;
     float2 FaceUv : TEXCOORD3;
+#if defined(PLATFORM_ATLAS)
+    nointerpolation float4 AtlasBounds : TEXCOORD4;
+#endif
 };
 
 struct DirectionalLightData

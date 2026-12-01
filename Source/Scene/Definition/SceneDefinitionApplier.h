@@ -29,6 +29,8 @@ public:
     const SceneDefinition& GetAppliedDefinition() const { return m_Definition; }
 #if defined(_DEBUG)
     std::uint64_t GetSettingsRevision() const { return m_SettingsRevision; }
+    // ApplyChanges が一部でも反映するたびに変わる番号。地形の移動・追加・削除を拾う。
+    std::uint64_t GetObjectRevision() const { return m_ObjectRevision; }
 #endif
     std::shared_ptr<ObjectBase> FindObject(const std::string& id) const;
 #if defined(_DEBUG)
@@ -59,5 +61,6 @@ private:
     std::map<std::string, Binding> m_Objects;
 #if defined(_DEBUG)
     std::uint64_t m_SettingsRevision = 0;
+    std::uint64_t m_ObjectRevision = 0;
 #endif
 };
