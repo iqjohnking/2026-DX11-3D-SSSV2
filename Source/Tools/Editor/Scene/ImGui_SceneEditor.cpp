@@ -808,6 +808,10 @@ namespace
             isChanged |= ImGui::DragFloat("Maximum arm length", &framing.MaxArmLength, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Arm distance scale", &framing.ArmDistanceScale, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Arm yaw rate", &framing.ArmYawSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            isChanged |= ImGui::DragFloat("Arm yaw boost start (deg)", &framing.ArmYawBoostStartDegrees, 1.0f, 0.0f, 179.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Horizontal angle error above which the lock-on camera starts orbiting faster.");
+            isChanged |= ImGui::DragFloat("Arm yaw boost rate", &framing.ArmYawBoostRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Extra orbit rate at 180 degrees of error. Set to zero to disable the boost.");
             isChanged |= ImGui::SliderFloat("Arm pitch (deg)", &framing.ArmPitchDegrees, -88.0f, 88.0f, "%.1f");
             ImGui::SetItemTooltip("Camera elevation the lock-on eases toward. Positive looks down. Also limited by the camera's min/max pitch.");
             isChanged |= ImGui::DragFloat("Arm pitch height scale", &framing.ArmPitchHeightScale, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -815,6 +819,8 @@ namespace
             isChanged |= ImGui::DragFloat("Arm pitch rate", &framing.ArmPitchSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Arm length rate", &framing.ArmLengthSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Lock look rate", &framing.LockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            isChanged |= ImGui::DragFloat("Lock look recenter rate", &framing.LockLookRecenterRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Extra horizontal tracking when both characters are on the same side. Set to zero to disable it.");
             isChanged |= ImGui::DragFloat("Unlock look rate", &framing.UnlockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             ImGui::TextDisabled("Far look distance must exceed near; maximum arm length must be at least minimum.");
             ImGui::TreePop();

@@ -8,6 +8,8 @@ struct CameraLockFramingSettings
     float NearLookDistance = 0.0f;
     float FarLookDistance = 0.0f;
     float ArmYawSpeed = 0.0f;
+    float ArmYawBoostStartDegrees = 0.0f;
+    float ArmYawBoostRatePerSecond = 0.0f;
     // ロック中に Arm の俯角を寄せる先（度、正で見下ろす）と、その速さ。
     float ArmPitchDegrees = 0.0f;
     float ArmPitchSpeed = 0.0f;
@@ -18,6 +20,7 @@ struct CameraLockFramingSettings
     float ArmDistanceScale = 0.0f;
     float ArmLengthSpeed = 0.0f;
     float LockLookSpeed = 0.0f;
+    float LockLookRecenterRatePerSecond = 0.0f;
     float UnlockLookSpeed = 0.0f;
 };
 

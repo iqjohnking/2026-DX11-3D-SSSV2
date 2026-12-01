@@ -57,12 +57,13 @@ LookAhead 輸入模式下，視角輸入不轉鏡頭，而是把注視點往輸�
 
 ## 4.7 鎖定時的構圖
 
-鎖定敵人後鏡頭自動轉向玩家到敵人的方向。距離近時注視點在兩者中間，距離遠時偏向敵人，臂長也隨距離拉長。解除鎖定時視線平滑回到玩家。
+鎖定敵人後，鏡頭繞著主角轉向敵人的方向。近距離看向兩人的中點，距離拉遠時以 SmoothStep 把注視點移向敵人，鏡頭臂也隨距離拉長。臂長只在執行時覆蓋，仍套用 4.4 的避障。解除鎖定時，視線以獨立的解鎖速率平滑回到主角。
 
-- **使用技巧**：依距離用 SmoothStep 在兩個注視點之間插值；yaw 取最短角差追近；鎖定與解鎖用不同的混合速率；臂長是「執行時覆蓋值」，不改寫作者設定，而且仍會經過 4.4 的避障。
-- **設定**：`lucian.json` 的 `lockOn.framing`（nearLookDistance、farLookDistance、min／maxArmLength、armDistanceScale、lockLookSpeed、unlockLookSpeed）。
-- **限制**：只在 Free3D + Orbit 生效。沒有「保證雙方都在畫面內」的包圍求解。
-- **實作**：[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
+- **大角度繞行加速**。主角越過敵人時，鏡頭臂的水平目標角度可能大幅改變。鏡頭沿最短角差繞行。預設在 45° 以內維持基礎速率，超過後逐步加速，180° 時最高為基礎速率的兩倍。
+- **同側偏移的視線補正**。當主角和敵人都在鏡頭前方，且一起偏向畫面同一側時，水平視線會額外加快，朝更靠近畫面中心的那一方追蹤。畫面中心回到兩人之間時，額外補正停止。
+- **設定**。在 `lucian.json` 的 `lockOn.framing` 調整 `armYawSpeed`、`armYawBoostStartDegrees`、`armYawBoostRatePerSecond` 和 `lockLookRecenterRatePerSecond`。Debug 版可在 F3 的 **Camera framing** 調整，儲存後重啟關卡套用。距離、臂長及一般視線混合也在同一組設定。 [Lucian 設定](../../../assets/settings/lucian.json)
+- **適用範圍**。Free3D + Orbit。補正只調整水平視線，雙方能否同時入鏡仍取決於相機位置與視野。
+- **實作**。[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
 
 ## 4.8 命中震動
 

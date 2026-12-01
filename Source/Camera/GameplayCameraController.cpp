@@ -334,8 +334,18 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         {
             // 主役の向きではなく、主役から敵への方向で Arm を回す。
             const float desiredYaw = std::atan2(toEnemy.x, toEnemy.z);
-            m_Yaw = std::remainder(m_Yaw + std::remainder(desiredYaw - m_Yaw, DirectX::XM_2PI) *
-                Blend(framing.ArmYawSpeed, deltaTime), DirectX::XM_2PI);
+            const float yawError = std::remainder(desiredYaw - m_Yaw, DirectX::XM_2PI);
+            const float absYawError = std::abs(yawError);
+            const float boostStart = DirectX::XMConvertToRadians(framing.ArmYawBoostStartDegrees);
+            float yawRate = framing.ArmYawSpeed;
+            // 敵を追い越したときなど、角度差が大きい場合だけ旋回を速める。
+            if (framing.ArmYawBoostRatePerSecond > 0.0f && absYawError > boostStart)
+            {
+                const float ratio = (absYawError - boostStart) / (DirectX::XM_PI - boostStart);
+                const float boostBlend = ratio * ratio * (3.0f - 2.0f * ratio);
+                yawRate += framing.ArmYawBoostRatePerSecond * boostBlend;
+            }
+            m_Yaw = std::remainder(m_Yaw + yawError * Blend(yawRate, deltaTime), DirectX::XM_2PI);
         }
         // 俯角はロック用の角度へ寄せる。m_Pitch を動かすので、解除後もその角度から操作を続ける。
         // 高い敵ほど低い位置から見上げるよう、主役から敵への仰角を差し引く。
@@ -443,6 +453,25 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
             const float blend = Blend(framing.LockLookSpeed, deltaTime);
             yaw = currentYaw + std::remainder(desiredYaw - currentYaw, DirectX::XM_2PI) * blend;
             pitch = currentPitch + (desiredPitch - currentPitch) * blend;
+            if (framing.LockLookRecenterRatePerSecond > 0.0f)
+            {
+                const Vector3 forward{std::sin(yaw), 0.0f, std::cos(yaw)};
+                const Vector3 right{forward.z, 0.0f, -forward.x};
+                const Vector3 toPlayer = playerLookPosition - position;
+                const Vector3 toEnemy = *lockPosition - position;
+                const float playerDepth = toPlayer.Dot(forward);
+                const float enemyDepth = toEnemy.Dot(forward);
+                if (playerDepth > 0.0f && enemyDepth > 0.0f)
+                {
+                    const float playerAngle = std::atan2(toPlayer.Dot(right), playerDepth);
+                    const float enemyAngle = std::atan2(toEnemy.Dot(right), enemyDepth);
+                    // 二人が同じ側に寄ったときだけ、中心に近い側の角度まで補正する。
+                    const float minAngle = std::min(playerAngle, enemyAngle);
+                    const float maxAngle = std::max(playerAngle, enemyAngle);
+                    const float recenterAngle = std::clamp(0.0f, minAngle, maxAngle);
+                    yaw += recenterAngle * Blend(framing.LockLookRecenterRatePerSecond, deltaTime);
+                }
+            }
             m_LockLookOffset = {std::remainder(yaw - playerYaw, DirectX::XM_2PI), pitch - playerPitch};
         }
         else
