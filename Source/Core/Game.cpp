@@ -775,6 +775,13 @@ bool Game::IsMouseLookActive() const
 }
 
 
+#if defined(_DEBUG)
+bool Game::IsToolUIVisible() const
+{
+    return m_DebugManager && m_DebugManager->IsVisible() && (!m_PauseMenu || !m_PauseMenu->IsOpen());
+}
+#endif
+
 bool Game::IsPaused() const
 {
 #if defined(_DEBUG)

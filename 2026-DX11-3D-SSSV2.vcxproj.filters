@@ -172,6 +172,9 @@
     <ClCompile Include="Source\Tools\Debug\ImGui_Performance.cpp">
       <Filter>Source\Tools\Debug</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Tools\Editor\ImGui_CombatHUD.cpp">
+      <Filter>Source\Tools\Editor</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Resource\ResourceManager.h">
@@ -275,6 +278,9 @@
     </ClInclude>
     <ClInclude Include="Source\Tools\Debug\ImGui_Performance.h">
       <Filter>Source\Tools\Debug</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\ImGui_CombatHUD.h">
+      <Filter>Source\Tools\Editor</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

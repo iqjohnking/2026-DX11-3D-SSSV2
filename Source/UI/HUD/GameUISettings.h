@@ -14,6 +14,15 @@ struct LockOnUISettings
     DirectX::SimpleMath::Color LockedColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
+struct MeleeWarningUISettings
+{
+    float StartLength = 0.0f;
+    float ThinThickness = 0.0f;
+    float PeakThickness = 0.0f;
+    float OutwardOffset = 0.0f;
+    float Opacity = 1.0f;
+};
+
 struct HealthUISettings
 {
     float Left = 0.0f;
@@ -62,6 +71,7 @@ struct GameUISettings
     float ReferenceWidth = 0.0f;
     float ReferenceHeight = 0.0f;
     LockOnUISettings LockOn;
+    MeleeWarningUISettings MeleeWarning;
     HealthUISettings Health;
     VictoryUISettings Victory;
     GameOverUISettings GameOver;

@@ -13,10 +13,15 @@ class LockOnUI final
 {
 public:
     bool Initialize(const LockOnUISettings& settings, std::string& error);
+#if defined(_DEBUG)
+    bool ApplyEditorSettings(const LockOnUISettings& settings, std::string& error);
+#endif
     // ロック対象の変化を受け取り、ロック演出の経過時間を進める。0 は未ロック。
     void Update(float deltaTime, std::uint64_t targetId);
     void Draw(Renderer& renderer, const Camera& camera, const std::optional<DirectX::SimpleMath::Vector3>& targetPosition,
         std::uint64_t targetId, const std::optional<DirectX::SimpleMath::Vector3>& candidatePosition, float scale);
+
+    void DrawFrame(Renderer& renderer, const Camera& camera, const DirectX::SimpleMath::Vector3& position, float progress, float scale);
 
 private:
     LockOnUISettings m_Settings;

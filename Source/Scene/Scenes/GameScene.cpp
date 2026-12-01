@@ -249,5 +249,11 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
         }
     }
     state.ActionHints = m_ActionHints;
+#if defined(_DEBUG)
+    if (game.IsToolUIVisible())
+    {
+        m_HUDEditor.Draw(m_UIManager, game.GetUiTexts(), camera, state);
+    }
+#endif
     m_UIManager.Draw(renderer, camera, game.GetGamepadIcons(), state);
 }

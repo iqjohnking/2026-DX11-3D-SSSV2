@@ -65,6 +65,7 @@ public:
     const std::string& GetDisplaySettingsMessage() const { return m_DisplaySettingsMessage; }
     int GetFrameLimit() const { return m_PlayerPreferences.FrameLimit; }
 #if defined(_DEBUG)
+    bool IsToolUIVisible() const;
     void SetFrameLimit(int limit);
 #endif
     const UiTextData& GetUiTexts() const { return m_UiTexts; }

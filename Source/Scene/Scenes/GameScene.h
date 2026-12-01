@@ -4,6 +4,9 @@
 #include "Scene/Stage/GameplayStage.h"
 #include "UI/HUD/GameUIManager.h"
 #include <vector>
+#if defined(_DEBUG)
+#include "Tools/Editor/ImGui_CombatHUD.h"
+#endif
 
 // ステージと UI を持ち、ステージの終了要求を Scene の切り替えへつなぐ。
 class GameScene final : public SceneBase
@@ -41,6 +44,9 @@ private:
     GameplayStage m_Stage;
     std::shared_ptr<const Texture> m_SkyboxTexture;
     GameUIManager m_UIManager;
+#if defined(_DEBUG)
+    ImGui_CombatHUD m_HUDEditor;
+#endif
     // 当フレームの表示値。配列の領域だけを再利用し、UI へ渡す前に作り直す。
     std::vector<ActionHint> m_ActionHints;
     bool m_IsGameOverRetrySelected = true;

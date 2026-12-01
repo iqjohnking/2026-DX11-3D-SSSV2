@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#if defined(_DEBUG)
+#include "Resource/ResourceManager.h"
+#endif
 #include "Camera/Camera.h"
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ColorSpace.h"
@@ -22,6 +25,26 @@ bool LockOnUI::Initialize(const LockOnUISettings& settings, std::string& error)
     m_TargetId = 0;
     return true;
 }
+
+#if defined(_DEBUG)
+bool LockOnUI::ApplyEditorSettings(const LockOnUISettings& settings, std::string& error)
+{
+    if (settings.Texture != m_Settings.Texture)
+    {
+        const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+        if (!resources)
+        {
+            error = "ResourceManager is unavailable.";
+            return false;
+        }
+        const std::shared_ptr<const Texture> texture = resources->LoadTexture(settings.Texture, error);
+        if (!texture) return false;
+        m_Frame.SetTexture(texture);
+    }
+    m_Settings = settings;
+    return true;
+}
+#endif
 
 void LockOnUI::Update(float deltaTime, std::uint64_t targetId)
 {
@@ -51,7 +74,12 @@ void LockOnUI::Draw(Renderer& renderer, const Camera& camera, const std::optiona
     {
         progress = std::clamp(m_ElapsedSeconds / m_Settings.AnimationSeconds, 0.0f, 1.0f);
     }
-    const std::optional<Vector2> screen = camera.ProjectToScreen(*position, static_cast<float>(renderer.GetWidth()), static_cast<float>(renderer.GetHeight()));
+    DrawFrame(renderer, camera, *position, progress, scale);
+}
+
+void LockOnUI::DrawFrame(Renderer& renderer, const Camera& camera, const Vector3& position, float progress, float scale)
+{
+    const std::optional<Vector2> screen = camera.ProjectToScreen(position, static_cast<float>(renderer.GetWidth()), static_cast<float>(renderer.GetHeight()));
     // TODO: 画面外の候補を画面端に表示するか、表示方法を決める。
     if (!screen) return;
 

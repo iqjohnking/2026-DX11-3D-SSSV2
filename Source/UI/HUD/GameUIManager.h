@@ -28,6 +28,9 @@ struct GameUIState
     // 近接攻撃の命中直前の予告。Progress は 0 で開始、1 で命中。
     std::optional<DirectX::SimpleMath::Vector3> MeleeWarningPosition;
     float MeleeWarningProgress = 0.0f;
+#if defined(_DEBUG)
+    std::optional<float> LockOnPreviewProgress;
+#endif
     std::span<const ActionHint> ActionHints;
 };
 
@@ -36,14 +39,19 @@ class GameUIManager final
 {
 public:
     bool Initialize(const struct UiTextData& texts, std::string& error);
+#if defined(_DEBUG)
+    bool ApplyEditorSettings(const GameUISettings& settings, const UiTextData& texts, std::string& error);
+#endif
     void Update(float deltaTime, std::uint64_t lockOnTargetId);
     void Draw(Renderer& renderer, const Camera& camera, GamepadIcons& icons, const GameUIState& state);
 
 private:
+    void ApplySettings(const GameUISettings& settings, const UiTextData& texts);
     void DrawMeleeWarning(Renderer& renderer, const Camera& camera, const DirectX::SimpleMath::Vector3& position, float progress, float scale);
     ActionHintsUI m_ActionHintsUI;
-    // 横線の画像を縦横に二回描いて十字にする。
+    // 同じ画像を四方向に描き、中心から外へ伸ばす。
     SpriteUI m_MeleeWarningLine;
+    MeleeWarningUISettings m_MeleeWarningSettings;
     LockOnUI m_LockOnUI;
     HealthUI m_HealthUI;
     VictoryUISettings m_VictorySettings;

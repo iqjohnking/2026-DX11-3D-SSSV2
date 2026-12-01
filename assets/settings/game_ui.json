@@ -2,22 +2,49 @@
     "formatVersion": 1,
     "referenceWidth": 1920.0,
     "referenceHeight": 1080.0,
+    "meleeWarning": {
+        "startLength": 50.0,
+        "thinThickness": 8.0,
+        "peakThickness": 40.0,
+        "outwardOffset": 11.25,
+        "opacity": 1.0
+    },
     "lockOn": {
         "texture": "assets/texture/ui/lock_on.png",
         "startSize": 24.0,
         "lockedSize": 36.0,
         "rotationDegrees": 240.0,
         "animationSeconds": 0.25,
-        "startColor": [1.0, 1.0, 1.0, 0.8],
-        "lockedColor": [1.0, 0.03, 0.03, 0.95]
+        "startColor": [
+            1.0,
+            1.0,
+            1.0,
+            0.8
+        ],
+        "lockedColor": [
+            1.0,
+            0.03,
+            0.03,
+            0.95
+        ]
     },
     "health": {
         "left": 36.0,
         "top": 28.0,
         "fontSize": 28.0,
         "shadowOffset": 2.0,
-        "color": [1.0, 1.0, 1.0, 1.0],
-        "shadowColor": [0.0, 0.0, 0.0, 0.9]
+        "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+        ],
+        "shadowColor": [
+            0.0,
+            0.0,
+            0.0,
+            0.9
+        ]
     },
     "justEvade": {
         "fontSize": 32.0,
@@ -46,8 +73,23 @@
         "itemFontSize": 40.0,
         "itemTopRatio": 0.55,
         "itemSpacingRatio": 0.09,
-        "color": [1.0, 0.1, 0.1, 1.0],
-        "itemColor": [0.7, 0.7, 0.7, 1.0],
-        "selectedItemColor": [1.0, 0.85, 0.2, 1.0]
+        "color": [
+            1.0,
+            0.1,
+            0.1,
+            1.0
+        ],
+        "itemColor": [
+            0.7,
+            0.7,
+            0.7,
+            1.0
+        ],
+        "selectedItemColor": [
+            1.0,
+            0.85,
+            0.2,
+            1.0
+        ]
     }
 }

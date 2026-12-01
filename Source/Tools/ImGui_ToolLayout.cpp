@@ -14,9 +14,9 @@ namespace
     using Panel = ImGui_ToolLayout::Panel;
     constexpr std::array<const char*, static_cast<size_t>(Panel::Count)> kNames = {
         "Scene Contents (F3)", "Inspector (F3)", "Runtime Camera (F3)", "Runtime Lighting (F3)",
-        "Performance (F3)", "Lucian Editor (F3)###Animation Transitions (F3)", "Rendering / Post Process (F3)", "Gizmos (F3)", "Placement Tools (F3)", "Depth Buffer (F3)"
+        "Performance (F3)", "Lucian Editor (F3)###Animation Transitions (F3)", "Rendering / Post Process (F3)", "Gizmos (F3)", "Placement Tools (F3)", "Depth Buffer (F3)", "UI (F3)"
     };
-    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, true, true, false};
+    constexpr std::array<bool, kNames.size()> kDefaultOpen = {true, true, true, true, true, false, false, true, true, false, false};
     std::array<bool, kNames.size()> s_Open = kDefaultOpen;
     // F3 が閉じている間に選んだ配置の初期化。次に F3 を開いたときに行う。
     bool s_IsLayoutResetPending = false;
@@ -38,7 +38,7 @@ namespace
         if (!ImGui::BeginMenu("Windows")) return;
 
         ImGui::TextDisabled("Editors");
-        for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Placement, Panel::Animation, Panel::Rendering})
+        for (Panel panel : {Panel::Stage, Panel::Inspector, Panel::Placement, Panel::Animation, Panel::Rendering, Panel::UI})
         {
             PanelMenuItem(panel, isToolsVisible, requests);
         }
@@ -106,6 +106,7 @@ namespace
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Placement), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Animation), right);
         ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::Rendering), right);
+        ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(Panel::UI), right);
         for (Panel panel : {Panel::Camera, Panel::Lighting, Panel::Performance, Panel::Gizmos})
         {
             ImGui::DockBuilderDockWindow(ImGui_ToolLayout::GetName(panel), bottom);

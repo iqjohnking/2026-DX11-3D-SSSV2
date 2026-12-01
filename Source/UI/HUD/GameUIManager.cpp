@@ -21,19 +21,30 @@ void GameUIManager::DrawMeleeWarning(Renderer& renderer, const Camera& camera, c
     if (!screen) return;
 
     progress = std::clamp(progress, 0.0f, 1.0f);
-    // 基準解像度で約 400px の十字から、画面のどこに出ても端まで届く長さへ広げる。
-    const float eased = 1.0f - (1.0f - progress) * (1.0f - progress);
-    const float length = std::lerp(400.0f * scale, 2.0f * std::max(width, height), eased);
+    // 出始めは小さく見せ、画面の端まで伸ばす。線は予告の中間で最も太くなる。
+    const float eased = progress * progress * (3.0f - 2.0f * progress);
+    const float startLength = m_MeleeWarningSettings.StartLength * scale;
+    const float length = std::lerp(startLength, std::max(width, height), eased);
+    // 最初は四枚の中心を重ね、内側の端を指定距離まで外へずらす。
+    const float innerEdge = std::lerp(-0.5f * startLength, m_MeleeWarningSettings.OutwardOffset * scale, eased);
+    const float centerOffset = innerEdge + 0.5f * length;
+    const float pulse = 4.0f * progress * (1.0f - progress);
+    const float thickness = std::lerp(m_MeleeWarningSettings.ThinThickness, m_MeleeWarningSettings.PeakThickness, pulse) * scale;
     // 最後の 4 分の 1 で消える。
-    const float alpha = std::min(1.0f, (1.0f - progress) * 4.0f);
-    if (!m_MeleeWarningLine.SetSize({length, 48.0f * scale}) || !m_MeleeWarningLine.SetColor({1.0f, 1.0f, 1.0f, alpha})) return;
+    const float alpha = m_MeleeWarningSettings.Opacity * std::min(1.0f, (1.0f - progress) * 4.0f);
+    if (!m_MeleeWarningLine.SetSize({length, thickness}) || !m_MeleeWarningLine.SetColor({1.0f, 1.0f, 1.0f, alpha})) return;
 
     Transform& transform = m_MeleeWarningLine.GetTransform();
-    transform.SetPosition({screen->x, screen->y, 0.0f});
-    transform.SetRotation({0.0f, 0.0f, 0.0f});
-    m_MeleeWarningLine.Draw();
-    transform.SetRotation({0.0f, 0.0f, DirectX::XM_PIDIV2});
-    m_MeleeWarningLine.Draw();
+    const auto drawArm = [&](float offsetX, float offsetY, float angle)
+    {
+        transform.SetPosition({screen->x + offsetX, screen->y + offsetY, 0.0f});
+        transform.SetRotation({0.0f, 0.0f, angle});
+        m_MeleeWarningLine.Draw();
+    };
+    drawArm(centerOffset, 0.0f, 0.0f);
+    drawArm(-centerOffset, 0.0f, DirectX::XM_PI);
+    drawArm(0.0f, centerOffset, DirectX::XM_PIDIV2);
+    drawArm(0.0f, -centerOffset, -DirectX::XM_PIDIV2);
 }
 
 bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
@@ -44,12 +55,27 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error) ||
         !m_MeleeWarningLine.Initialize("assets/texture/ui/melee_warning_line.png", error)) return false;
 
+    ApplySettings(settings, texts);
+    return true;
+}
+
+#if defined(_DEBUG)
+bool GameUIManager::ApplyEditorSettings(const GameUISettings& settings, const UiTextData& texts, std::string& error)
+{
+    if (!m_LockOnUI.ApplyEditorSettings(settings.LockOn, error)) return false;
+    ApplySettings(settings, texts);
+    return true;
+}
+#endif
+
+void GameUIManager::ApplySettings(const GameUISettings& settings, const UiTextData& texts)
+{
     m_HealthUI.Initialize(settings.Health, texts.GetText(UiTextId::HudHealthLabel));
+    m_MeleeWarningSettings = settings.MeleeWarning;
     m_VictorySettings = settings.Victory;
     m_GameOverSettings = settings.GameOver;
     m_JustEvadeSettings = settings.JustEvade;
     m_ReferenceSize = {settings.ReferenceWidth, settings.ReferenceHeight};
-    return true;
 }
 
 void GameUIManager::Update(float deltaTime, std::uint64_t lockOnTargetId)
@@ -124,7 +150,16 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
     {
         DrawMeleeWarning(renderer, camera, *state.MeleeWarningPosition, state.MeleeWarningProgress, scale);
     }
-    m_LockOnUI.Draw(renderer, camera, state.LockOnPosition, state.LockOnTargetId, state.LockOnCandidatePosition, scale);
+#if defined(_DEBUG)
+    if (state.LockOnPreviewProgress.has_value())
+    {
+        m_LockOnUI.DrawFrame(renderer, camera, camera.GetTarget(), *state.LockOnPreviewProgress, scale);
+    }
+    else
+#endif
+    {
+        m_LockOnUI.Draw(renderer, camera, state.LockOnPosition, state.LockOnTargetId, state.LockOnCandidatePosition, scale);
+    }
     if (!m_HealthUI.Draw(renderer, state.Health, state.MaxHealth, scale) && !m_IsHealthFailureReported)
     {
         OutputDebugStringA("Health UI could not be drawn.\n");

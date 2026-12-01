@@ -660,7 +660,11 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianRenderingSettings.h" />
     <ClCompile Include="Source\Graphics\Settings\RenderingSettingsLoader.cpp" />
     <ClInclude Include="Source\Tools\Debug\ImGui_Performance.h" />
+    <ClInclude Include="Source\Tools\Editor\ImGui_CombatHUD.h" />
     <ClCompile Include="Source\Tools\Debug\ImGui_Performance.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="Source\Tools\Editor\ImGui_CombatHUD.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="Source\Tools\Debug\ImGui_LightingDebug.h" />
