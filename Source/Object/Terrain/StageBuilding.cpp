@@ -103,24 +103,27 @@ void StageBuilding::UpdateCollision()
 {
     // コライダーは Initialize で m_CollisionShapes と同じ順に追加してある。読み込み前は形状がないので何もしない。
     // 建物は自分では動かないため、位置が変わる SetTransform のときだけ作り直す。
-    // 形状ごとの回転は鉛直軸だけを足すため、建物自体は Y 軸回転だけで置く前提。
     const Transform& transform = GetTransform();
     const Matrix world = transform.GetWorldMatrix();
+    const Vector3& rotation = transform.GetRotation();
+    const Matrix buildingRotation = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
     const Vector3 scale = transform.GetScale();
     std::vector<Collider>& colliders = GetColliders();
     for (std::size_t i = 0; i < m_CollisionShapes.size(); ++i)
     {
         const StageBuildingCollisionShape& shape = m_CollisionShapes[i];
+        // 形状の Y 軸回転を先に適用し、その後で建物全体を回す。
+        const Matrix shapeRotation = Matrix::CreateRotationY(shape.Yaw) * buildingRotation;
         if (shape.Type == StageBuildingCollisionShape::Kind::Ramp)
         {
-            colliders[i].ramp = SetRamp(Vector3::Transform(shape.Position, world), transform.GetRotation().y + shape.Yaw,
+            colliders[i].ramp = SetRamp(Vector3::Transform(shape.Position, world), shapeRotation,
                 shape.Width * scale.x, shape.Height * scale.y, shape.BottomLength * scale.z, shape.TopLength * scale.z,
                 shape.TopPosition);
             continue;
         }
         const Vector3 center = (shape.Bounds.Min + shape.Bounds.Max) * 0.5f;
         const Vector3 size = (shape.Bounds.Max - shape.Bounds.Min) * scale;
-        colliders[i].obb = SetOBB(transform.GetRotation() + Vector3(0.0f, shape.Yaw, 0.0f),
+        colliders[i].obb = SetOBB(shapeRotation,
             Vector3::Transform(center, world), size.x, size.y, size.z);
     }
 }

@@ -32,8 +32,12 @@ namespace
     {
         if (const std::shared_ptr<const StaticModel> model = GetBuildingModel(object))
         {
-            const float bottom = model->GetLocalCenter().y - model->GetLocalSize().y * 0.5f;
-            return -bottom * object.InitialTransform.GetScale().y;
+            const Matrix world = object.InitialTransform.GetWorldMatrix();
+            const Vector3 halfSize = model->GetLocalSize() * 0.5f;
+            const float centerY = Vector3::TransformNormal(model->GetLocalCenter(), world).y;
+            const float halfHeight = std::abs(world._12) * halfSize.x + std::abs(world._22) * halfSize.y +
+                std::abs(world._32) * halfSize.z;
+            return halfHeight - centerY;
         }
         if (object.Type == SceneObjectType::StagePlatform || object.Type == SceneObjectType::StageCylinder ||
             object.Type == SceneObjectType::Goal)

@@ -134,7 +134,10 @@ bool CharacterMovementComponent::MovementStep::FindPlatformWallContact(
         float platformTopY = 0.0f;
         if (platform.type == ColliderType::OBB)
         {
-            platformTopY = platform.obb.WorldCenter.y + platform.obb.LengthY * 0.5f;
+            const BoundingBoxOBB& box = platform.obb;
+            const float height = std::abs(box.AxisX.y) * box.LengthX + std::abs(box.AxisY.y) * box.LengthY +
+                std::abs(box.AxisZ.y) * box.LengthZ;
+            platformTopY = box.WorldCenter.y + height * 0.5f;
         }
         else if (platform.type == ColliderType::Cylinder)
         {
@@ -291,18 +294,16 @@ bool CharacterMovementComponent::MovementStep::FindPlatformGround(float minY, fl
         if (platform.type == ColliderType::OBB)
         {
             const BoundingBoxOBB& box = platform.obb;
-            const bool isSupported = EnvironmentSurfaceQuery::IsPlatformSupported(
-                box,
-                m_Position,
-                sampleRadius,
-                kMinimumSupportSamples);
-            // 小さい時間刻みでも低い段差を登れるよう、足先が届く高さだけ一地点の支持を認める。
-            const float topHeight = box.WorldCenter.y + box.LengthY * 0.5f;
-            const bool isLowStepSupport = !isSupported &&
-                std::abs(topHeight - m_Position.y) <= kMaxStepHeight + kCollisionSkinWidth &&
-                EnvironmentSurfaceQuery::IsPlatformSupported(box, m_Position, sampleRadius, 1);
-            if ((!isSupported && !isLowStepSupport) ||
-                !EnvironmentSurfaceQuery::FindPlatformTopSurface(box, minY, maxY, surface))
+            if (!EnvironmentSurfaceQuery::FindPlatformSupportBySamples(box, m_Position, sampleRadius, kMinimumSupportSamples, surface))
+            {
+                // 小さい時間刻みでも低い段差を登れるよう、足先が届く高さだけ一地点の支持を認める。
+                if (!EnvironmentSurfaceQuery::FindPlatformSupportBySamples(box, m_Position, sampleRadius, 1, surface) ||
+                    std::abs(surface.Height - m_Position.y) > kMaxStepHeight + kCollisionSkinWidth)
+                {
+                    continue;
+                }
+            }
+            if (surface.Height < minY || surface.Height > maxY || surface.Normal.y < kGroundNormalThreshold)
             {
                 continue;
             }

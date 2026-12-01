@@ -314,8 +314,10 @@ namespace
         const Vector3 scale = Vector(transform, "scale", Vector3::One);
         Require(scale.x > 0.0f && scale.y > 0.0f && scale.z > 0.0f, "Object scale must be positive.");
         result.InitialTransform.SetScale(scale);
-        Require(std::abs(degrees.x) < 1.0e-6f && std::abs(degrees.z) < 1.0e-6f,
-            "Current V2 level objects support yaw rotation only.");
+        if (!AllowsFullRotation(result.Type))
+        {
+            Require(std::abs(degrees.x) < 1.0e-6f && std::abs(degrees.z) < 1.0e-6f, "This object type supports yaw rotation only.");
+        }
         if (result.Type == SceneObjectType::StageCylinder)
         {
             Require(std::abs(scale.x - scale.z) < 1.0e-6f, "Cylinder requires equal X/Z scale.");

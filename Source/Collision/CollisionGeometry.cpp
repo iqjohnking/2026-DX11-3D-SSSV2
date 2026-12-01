@@ -518,6 +518,12 @@ float DistPointOBB(const Vector3& point, const BoundingBoxOBB& obb)
 
 BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerPosition, float width, float height, float depth)
 {
+    const Matrix rotationMatrix = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
+    return SetOBB(rotationMatrix, centerPosition, width, height, depth);
+}
+
+BoundingBoxOBB SetOBB(const Matrix& rotation, const Vector3& centerPosition, float width, float height, float depth)
+{
     BoundingBoxOBB obb{};
 
     obb.Center = Vector3(0.0f, 0.0f, 0.0f);
@@ -527,11 +533,9 @@ BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerPosition, fl
     obb.LengthY = std::abs(height);
     obb.LengthZ = std::abs(depth);
 
-    Matrix rotationMatrix = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
-
-    obb.AxisX = SafeNormalize(Vector3(rotationMatrix._11, rotationMatrix._12, rotationMatrix._13));
-    obb.AxisY = SafeNormalize(Vector3(rotationMatrix._21, rotationMatrix._22, rotationMatrix._23));
-    obb.AxisZ = SafeNormalize(Vector3(rotationMatrix._31, rotationMatrix._32, rotationMatrix._33));
+    obb.AxisX = SafeNormalize(Vector3(rotation._11, rotation._12, rotation._13));
+    obb.AxisY = SafeNormalize(Vector3(rotation._21, rotation._22, rotation._23));
+    obb.AxisZ = SafeNormalize(Vector3(rotation._31, rotation._32, rotation._33));
 
     return obb;
 }
@@ -1531,6 +1535,18 @@ RampCollider SetRamp(
     float topLength,
     float topPosition)
 {
+    return SetRamp(basePosition, Matrix::CreateFromYawPitchRoll(yaw, 0.0f, 0.0f), width, height, bottomLength, topLength, topPosition);
+}
+
+RampCollider SetRamp(
+    const Vector3& basePosition,
+    const Matrix& rotation,
+    float width,
+    float height,
+    float bottomLength,
+    float topLength,
+    float topPosition)
+{
     RampCollider ramp;
     ramp.Width = std::max(width, kEpsilon);
     ramp.Height = std::max(height, kEpsilon);
@@ -1538,12 +1554,8 @@ RampCollider SetRamp(
     ramp.TopLength = std::clamp(topLength, kEpsilon, ramp.BottomLength);
     ramp.TopPosition = std::clamp(topPosition, 0.0f, 1.0f);
     ramp.BasePosition = basePosition;
-    ramp.BroadPhaseBounds = SetOBB(
-        Vector3(0.0f, yaw, 0.0f),
-        basePosition + Vector3(0.0f, ramp.Height * 0.5f, 0.0f),
-        ramp.Width,
-        ramp.Height,
-        ramp.BottomLength);
+    ramp.BroadPhaseBounds = SetOBB(rotation, basePosition, ramp.Width, ramp.Height, ramp.BottomLength);
+    ramp.BroadPhaseBounds.WorldCenter = basePosition + ramp.BroadPhaseBounds.AxisY * (ramp.Height * 0.5f);
     const float bottomStartZ = -ramp.BottomLength * 0.5f;
     const float bottomEndZ = ramp.BottomLength * 0.5f;
     const float topStartZ = bottomStartZ + (ramp.BottomLength - ramp.TopLength) * ramp.TopPosition;

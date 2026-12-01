@@ -957,7 +957,7 @@ namespace
         }
         isChanged |= ImGui_ModelAppearance::DrawCameraDistanceFade("Distance fade", interaction, ditherDefaults);
         ImGui::PopID();
-        isChanged |= ImGui_Transform::Draw(object.InitialTransform, true, object.Type == SceneObjectType::StageCylinder);
+        isChanged |= ImGui_Transform::Draw(object.InitialTransform, !AllowsFullRotation(object.Type), object.Type == SceneObjectType::StageCylinder);
         ImGui::SeparatorText("Original Size");
         switch (object.Type)
         {

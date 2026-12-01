@@ -105,6 +105,14 @@ RampCollider SetRamp(
     float bottomLength,
     float topLength,
     float topPosition);
+RampCollider SetRamp(
+    const Vector3& basePosition,
+    const Matrix& rotation,
+    float width,
+    float height,
+    float bottomLength,
+    float topLength,
+    float topPosition);
 bool IsCollisionCapsuleQuad(const BoundingCapsule& capsule, const QuadCollider& quad);
 bool IsCollisionSphereQuad(const CollisionBoundingSphere& sphere, const QuadCollider& quad);
 
@@ -139,6 +147,7 @@ void ClosestPtPointOBB(const Vector3& point, const BoundingBoxOBB& obb, Vector3&
 float DistPointOBB(const Vector3& point, const BoundingBoxOBB& obb);
 
 BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerPosition, float width, float height, float depth);
+BoundingBoxOBB SetOBB(const Matrix& rotation, const Vector3& centerPosition, float width, float height, float depth);
 BoundingBoxOBB SetOBBFromAABB(
     const BoundingBoxAABB& localAABB,
     const Vector3& position,

@@ -35,8 +35,8 @@ namespace EnvironmentSurfaceQuery
         float minY,
         float maxY,
         SurfaceHit& outHit);
-    bool IsPlatformSupported(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius, int minimumSamples);
-    bool FindPlatformTopSurface(const BoundingBoxOBB& box, float minY, float maxY, SurfaceHit& outHit);
+    bool FindPlatformSupportBySamples(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius,
+        int minimumSamples, SurfaceHit& outHit);
     bool IsCylinderSupported(
         const BoundingCylinder& cylinder,
         const Vector3& position,

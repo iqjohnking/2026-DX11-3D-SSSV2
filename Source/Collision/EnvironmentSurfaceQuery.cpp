@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 
 namespace
 {
@@ -22,6 +23,50 @@ namespace
         return (c0 >= -1.0e-4f && c1 >= -1.0e-4f && c2 >= -1.0e-4f) || (c0 <= 1.0e-4f && c1 <= 1.0e-4f && c2 <= 1.0e-4f);
     }
 
+    bool IsUpright(const BoundingBoxOBB& box)
+    {
+        return std::abs(box.AxisY.x) <= 1.0e-6f && std::abs(box.AxisY.z) <= 1.0e-6f && box.AxisY.y > 0.0f;
+    }
+
+    // X/Z を固定した鉛直線を各面で切り、最上面の高さと法線を得る。
+    bool FindUpperSurface(const std::array<CollisionPlane, 6>& planes, const Vector3& position,
+        EnvironmentSurfaceQuery::SurfaceType type, EnvironmentSurfaceQuery::SurfaceHit& outHit)
+    {
+        float minY = -std::numeric_limits<float>::infinity();
+        float maxY = std::numeric_limits<float>::infinity();
+        Vector3 normal = Vector3::Up;
+        for (const CollisionPlane& plane : planes)
+        {
+            const float horizontalDistance = plane.Normal.x * (position.x - plane.Point.x) +
+                plane.Normal.z * (position.z - plane.Point.z);
+            if (std::abs(plane.Normal.y) <= 1.0e-6f)
+            {
+                if (horizontalDistance > 1.0e-5f)
+                {
+                    return false;
+                }
+                continue;
+            }
+
+            const float y = plane.Point.y - horizontalDistance / plane.Normal.y;
+            if (plane.Normal.y < 0.0f)
+            {
+                minY = std::max(minY, y);
+            }
+            else if (y < maxY)
+            {
+                maxY = y;
+                normal = plane.Normal;
+            }
+        }
+        if (minY > maxY + 1.0e-5f || !std::isfinite(maxY))
+        {
+            return false;
+        }
+        outHit = {{position.x, maxY, position.z}, normal, maxY, type};
+        return true;
+    }
+
     bool GetRampLocalPosition(const RampCollider& ramp, const Vector3& worldPosition, float& outX, float& outZ)
     {
         const Vector3 offset = worldPosition - ramp.BasePosition;
@@ -35,6 +80,11 @@ namespace
         const Vector3& worldPosition,
         EnvironmentSurfaceQuery::SurfaceHit& outHit)
     {
+        if (!IsUpright(ramp.BroadPhaseBounds))
+        {
+            return FindUpperSurface(ramp.Planes, worldPosition, EnvironmentSurfaceQuery::SurfaceType::Ramp, outHit);
+        }
+
         float localX = 0.0f;
         float localZ = 0.0f;
         if (!GetRampLocalPosition(ramp, worldPosition, localX, localZ))
@@ -114,8 +164,7 @@ namespace EnvironmentSurfaceQuery
         for (const Collider& platform : collision.Platforms)
         {
             if (platform.type == ColliderType::OBB &&
-                IsPlatformSupported(platform.obb, worldPosition, 0.0f, 1) &&
-                FindPlatformTopSurface(platform.obb, minY, maxY, hit))
+                FindPlatformSupportBySamples(platform.obb, worldPosition, 0.0f, 1, hit))
             {
                 accept(hit);
             }
@@ -200,34 +249,56 @@ namespace EnvironmentSurfaceQuery
         return true;
     }
 
-    bool IsPlatformSupported(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius, int minimumSamples)
+    bool FindPlatformSupportBySamples(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius,
+        int minimumSamples, SurfaceHit& outHit)
     {
-        const SamplePoints points = BuildSamplePoints(position, box.AxisX, box.AxisZ, sampleRadius);
+        const bool isUpright = IsUpright(box);
+        const Vector3& axisX = isUpright ? box.AxisX : Vector3::Right;
+        const Vector3& axisZ = isUpright ? box.AxisZ : Vector3::Backward;
+        const SamplePoints points = BuildSamplePoints(position, axisX, axisZ, sampleRadius);
+        std::array<CollisionPlane, 6> planes{};
+        if (!isUpright)
+        {
+            const Vector3 halfX = box.AxisX * (box.LengthX * 0.5f);
+            const Vector3 halfY = box.AxisY * (box.LengthY * 0.5f);
+            const Vector3 halfZ = box.AxisZ * (box.LengthZ * 0.5f);
+            planes = {{
+                {box.WorldCenter + halfX, box.AxisX}, {box.WorldCenter - halfX, -box.AxisX},
+                {box.WorldCenter + halfY, box.AxisY}, {box.WorldCenter - halfY, -box.AxisY},
+                {box.WorldCenter + halfZ, box.AxisZ}, {box.WorldCenter - halfZ, -box.AxisZ}
+            }};
+        }
+
         int supportSamples = 0;
         for (const Vector3& point : points)
         {
-            const Vector3 offset = point - box.WorldCenter;
-            if (std::abs(offset.Dot(box.AxisX)) <= box.LengthX * 0.5f &&
-                std::abs(offset.Dot(box.AxisZ)) <= box.LengthZ * 0.5f && ++supportSamples >= minimumSamples)
+            SurfaceHit hit{};
+            if (isUpright)
+            {
+                const Vector3 offset = point - box.WorldCenter;
+                if (std::abs(offset.Dot(box.AxisX)) > box.LengthX * 0.5f ||
+                    std::abs(offset.Dot(box.AxisZ)) > box.LengthZ * 0.5f)
+                {
+                    continue;
+                }
+                const float topY = box.WorldCenter.y + box.LengthY * 0.5f;
+                hit = {{point.x, topY, point.z}, Vector3::Up, topY, SurfaceType::Platform};
+            }
+            else if (!FindUpperSurface(planes, point, SurfaceType::Platform, hit))
+            {
+                continue;
+            }
+
+            if (supportSamples == 0)
+            {
+                outHit = hit;
+            }
+            if (++supportSamples >= minimumSamples)
             {
                 return true;
             }
         }
         return false;
-    }
-
-    bool FindPlatformTopSurface(const BoundingBoxOBB& box, float minY, float maxY, SurfaceHit& outHit)
-    {
-        const float topY = box.WorldCenter.y + box.LengthY * 0.5f;
-        if (topY < minY || topY > maxY)
-        {
-            return false;
-        }
-        outHit.Position = Vector3(box.WorldCenter.x, topY, box.WorldCenter.z);
-        outHit.Height = topY;
-        outHit.Normal = Vector3::Up;
-        outHit.Type = SurfaceType::Platform;
-        return true;
     }
 
     bool IsCylinderSupported(
@@ -276,8 +347,10 @@ namespace EnvironmentSurfaceQuery
         int minimumSamples,
         SurfaceHit& outHit)
     {
-        const SamplePoints points =
-            BuildSamplePoints(position, ramp.BroadPhaseBounds.AxisX, ramp.BroadPhaseBounds.AxisZ, sampleRadius);
+        const bool isUpright = IsUpright(ramp.BroadPhaseBounds);
+        const Vector3& axisX = isUpright ? ramp.BroadPhaseBounds.AxisX : Vector3::Right;
+        const Vector3& axisZ = isUpright ? ramp.BroadPhaseBounds.AxisZ : Vector3::Backward;
+        const SamplePoints points = BuildSamplePoints(position, axisX, axisZ, sampleRadius);
 
         SurfaceHit centerHit{};
         SurfaceHit accumulatedHit{};
@@ -323,6 +396,11 @@ namespace EnvironmentSurfaceQuery
     
     bool FindRampSupportSurface(const RampCollider& ramp, const Vector3& worldPosition, SurfaceHit& outHit)
     {
+
+        if (!IsUpright(ramp.BroadPhaseBounds))
+        {
+            return FindRampSurfaceInternal(ramp, worldPosition, outHit);
+        }
 
         const Vector3 offset = worldPosition - ramp.BasePosition;
         const float localX = std::clamp(offset.Dot(ramp.BroadPhaseBounds.AxisX), -ramp.Width * 0.5f, ramp.Width * 0.5f);
