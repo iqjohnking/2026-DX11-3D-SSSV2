@@ -196,6 +196,13 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
         // 先行表示と同じ目標なら、表示中の混合は BeginTransition がそのまま引き継ぐ。
         UpdateLocomotionState(0.0f, MakeMovementInput(input));
     }
+    // 先行表示を始める前に、正式に選ばれた走行だけで運鏡を維持する。
+    const bool isDashingForward = (m_ActionState == ActionState::DashForward) && !m_IsDashReversed;
+    const bool isRunning = (m_ActionState == ActionState::Locomotion) && (animationController.GetAnimationState() == Animation::Run);
+    if (!m_Character.IsInputEnabled() || !movementAfterUpdate.IsGrounded() || (!isDashingForward && !isRunning))
+    {
+        m_Character.ReleaseCameraShot(LucianCharacter::CameraShotRelease::RunOnly);
+    }
     UpdateEarlyTransition(input);
 }
 
@@ -816,7 +823,7 @@ void LucianActionController::UpdateCurrentAction(const Input& input)
     case ActionState::AttackA: UpdateAttackA(); break;
     case ActionState::AttackB: UpdateAttackB(); break;
     case ActionState::AttackC: UpdateAttackC(); break;
-    case ActionState::HeavyAttack: UpdateHeavyAttack(); break;
+    case ActionState::HeavyAttack: UpdateHeavyAttack(input.Direction); break;
     case ActionState::DashForward: UpdateDash(input); break;
     case ActionState::DashBackward: UpdateDash(input); break;
     case ActionState::AirDashForward: UpdateAirDashForward(input); break;
@@ -841,13 +848,13 @@ void LucianActionController::UpdateCurrentAction(const Input& input)
 }
 
 // Actionを終えて通常状態へ戻す。先行入力も捨てる（冷却を待つ地上回避だけは残す）。
-void LucianActionController::FinishAction()
+void LucianActionController::FinishAction(bool isKeepingRunCameraShot)
 {
     if (m_ActionState == ActionState::JustEvadeAttack)
     {
         EndJustEvadeAttack();
     }
-    EndActionEvents();
+    EndActionEvents(isKeepingRunCameraShot);
     CloseAttackHitbox();
     StartDashCooldown();
     // ActionのPhaseが終わったことを、Phaseに属するエフェクトへ伝える。

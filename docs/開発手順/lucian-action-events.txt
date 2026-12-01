@@ -89,7 +89,7 @@ name は必須です。phase に指定できる名前は Main、Recovery、Rise�
 
 Camera:名前 の「名前」は cameraShots の設定名と一致させます。Events の Camera shot から選択することもできます。Camera shots 欄では設定の追加、名前変更、削除、Preview ができます。使用中の設定は削除できません。名前を変更すると、下書き内の参照イベントも更新されます。
 
-cameraShots の各設定には、次の９項目が必要です。
+cameraShots の各設定には、位置・角度のずらしと、入り・戻りの時間を指定します。維持の設定は演出の終了条件に合わせます。
 
 positionOffset：カメラだけを移動します。壁による押し戻しは行われません。
 lookAtOffset：注視点を移動します。
@@ -98,8 +98,9 @@ fieldOfViewOffsetDegrees：視野角を加減します。-170 より大きく 17
 yawOffsetDegrees：カメラを水平方向に回します。
 pitchOffsetDegrees：カメラを上下に回します。正の値で高い位置から見下ろします。-89 より大きく 89 より小さい値です。
 blendInSeconds：演出に入る時間。
-holdSeconds：演出を維持する時間。
-holdUntilActionEnd：true にすると holdSeconds を使わず、アクションが終わるまで維持します。精密回避のスローのように、長さが別の設定で決まる動作向けです。省略時は false。
+holdSeconds：時間で戻す演出に指定する維持時間。
+holdUntilActionEnd：true にするとアクションが終わるまで維持します。精密回避などに使い、holdSeconds は省略します。
+holdThroughRun：前方回避で true にすると、接続した走行が終わるまで維持します。holdSeconds は省略します。
 blendOutSeconds：演出から戻る時間。
 
 positionOffset と lookAtOffset は水平基準の座標で、X がカメラの右、Y が世界の上、Z がカメラの向きの水平な前方です。見下ろす角度が高くても、Y は常に真上へ動きます。位置のずらしでカメラの最高・最低の俯角を超える場合は、その角度で止めます。演出は 3D の自由視角に適用され、ロック中も対象です。Area の移動が Free3D、カメラの Mode と InputMode が Orbit の場合に使われます。2D や固定角度では適用されません。
@@ -115,6 +116,6 @@ positionOffset と lookAtOffset は水平基準の座標で、X がカメラの�
 ・offset／attach／lingerSeconds のエラー：Effect の場合だけ指定します。
 ・unknown Sound / Effect / Camera：指定した名前がそれぞれの設定ファイルに存在するか確認します。Sound は SE を使用してください。
 ・a looping sound / effect uses repeat once：ループする音やエフェクトに eachLoop は使えません。
-・cameraShots のエラー：９項目の不足、時間の負数、FOV／Pitch の範囲を確認します。
+・cameraShots のエラー：必要な項目の不足、時間の負数、FOV／Pitch の範囲を確認します。
 
 保存・再読み込みを行う前に、エラー表示のファイル名と項目名を確認してください。

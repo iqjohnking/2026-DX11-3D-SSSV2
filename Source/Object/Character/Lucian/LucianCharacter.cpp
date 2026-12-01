@@ -1459,7 +1459,7 @@ void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isL
 }
 
 // ===== 特殊運鏡（Camera: イベント） =====
-void LucianCharacter::StartCameraShot(const LucianCameraShotSettings& shot)
+void LucianCharacter::StartCameraShot(const LucianCameraShotSettings& shot, bool isHeldThroughRun)
 {
     // 別のフレームで始まった運鏡は置き換え、今の重みを新しい運鏡へ引き継ぐ。同じフレームの運鏡は並べて働かせる。
     if (m_CameraShotFrame != m_CameraFrame || m_CameraShots.empty())
@@ -1475,16 +1475,19 @@ void LucianCharacter::StartCameraShot(const LucianCameraShotSettings& shot)
     }
     ActiveCameraShot active;
     active.Settings = shot;
+    active.IsHeldThroughRun = isHeldThroughRun;
     active.StartWeight = m_CameraShotCarryWeight;
     active.Weight = m_CameraShotCarryWeight;
     m_CameraShots.push_back(active);
 }
 
-void LucianCharacter::ReleaseCameraShot()
+void LucianCharacter::ReleaseCameraShot(CameraShotRelease release)
 {
     for (ActiveCameraShot& active : m_CameraShots)
     {
         if (active.IsReleased) continue;
+        if (release == CameraShotRelease::ExceptRun && active.IsHeldThroughRun) continue;
+        if (release == CameraShotRelease::RunOnly && !active.IsHeldThroughRun) continue;
 
         active.IsReleased = true;
         active.Seconds = 0.0f;
@@ -1499,7 +1502,7 @@ void LucianCharacter::UpdateCameraShot(float deltaTime)
     {
         const LucianCameraShotSettings& settings = active.Settings;
         active.Seconds += deltaTime;
-        if (!active.IsReleased && !settings.IsHeldUntilActionEnd &&
+        if (!active.IsReleased && !active.IsHeldThroughRun && !settings.IsHeldUntilActionEnd &&
             active.Seconds >= settings.BlendInSeconds + settings.HoldSeconds)
         {
             const float overflowSeconds = active.Seconds - (settings.BlendInSeconds + settings.HoldSeconds);

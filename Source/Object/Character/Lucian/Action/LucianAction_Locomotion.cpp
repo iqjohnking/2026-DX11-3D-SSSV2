@@ -571,7 +571,8 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     const bool isStarted = isAnimationStarted && (currentAnimation != nextAnimation || isGroundJumpStarted);
     if (isStarted)
     {
-        BeginActionEvents(true);
+        const bool isKeepingRunCameraShot = (nextAnimation == Animation::Run);
+        BeginActionEvents(true, isKeepingRunCameraShot);
     }
     return isStarted;
 }

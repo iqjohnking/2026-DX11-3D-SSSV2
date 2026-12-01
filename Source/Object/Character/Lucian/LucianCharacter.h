@@ -174,8 +174,9 @@ private:
     void UpdateWeapons(float deltaTime);
     void UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime);
     // Camera: イベントの運鏡。新しい運鏡は今の重みから入り直し、Action の終了で退出を始める。
-    void StartCameraShot(const LucianCameraShotSettings& shot);
-    void ReleaseCameraShot();
+    enum class CameraShotRelease { All, ExceptRun, RunOnly };
+    void StartCameraShot(const LucianCameraShotSettings& shot, bool isHeldThroughRun = false);
+    void ReleaseCameraShot(CameraShotRelease release);
     void UpdateCameraShot(float deltaTime);
     bool IsPodHoldGripActive() const;
     void UpdatePodHoldSway(const Vector3& velocityBeforeMovement, float deltaTime);
@@ -315,6 +316,7 @@ private:
     struct ActiveCameraShot
     {
         LucianCameraShotSettings Settings;
+        bool IsHeldThroughRun = false;
         bool IsReleased = false;
         float Seconds = 0.0f;
         float StartWeight = 0.0f;

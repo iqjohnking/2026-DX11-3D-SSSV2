@@ -102,6 +102,8 @@ struct LucianCameraShotSettings
     // true なら HoldSeconds を使わず、Action が終わるまで維持する（精密回避のスローなど、長さが別の設定で決まる動作向け）。
     bool IsHeldUntilActionEnd = false;
     float BlendOutSeconds = 0.0f;
+    // 前方回避で開始した運鏡を、接続した走行が終わるまで維持する。
+    bool IsHeldThroughRun = false;
 };
 
 // 接続規則が有効な時間の範囲。Phase がなければAction全体の進度、指定時はそのPhaseの進度（0～1）を使う。

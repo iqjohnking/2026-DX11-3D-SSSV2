@@ -172,10 +172,10 @@ private:
     LucianAnimationState GetFirstPhaseAnimation(ActionState actionState) const;
     float GetPhaseDurationSeconds(const LucianActionPhaseSettings& phase) const;
     std::optional<float> GetEventPhaseSeconds(const LucianActionEventDefinition& event) const;
-    void BeginActionEvents(bool isActionStart);
+    void BeginActionEvents(bool isActionStart, bool isKeepingRunCameraShot = false);
     void DispatchActionEvents(float previousPhaseSeconds);
     void EmitActionEvent(const LucianActionEventDefinition& event);
-    void EndActionEvents();
+    void EndActionEvents(bool isKeepingRunCameraShot = false);
     void StopEventSounds(bool isStoppingAllSounds);
 
     // 先行入力。
@@ -185,7 +185,7 @@ private:
 
     // 現在のActionを一回分進める。先行入力の開始、離地などによる中断、押し続けの規則、各ActionのPhase進行と終了を順に行う。
     void UpdateCurrentAction(const Input& input);
-    void FinishAction();
+    void FinishAction(bool isKeepingRunCameraShot = false);
     void StartDashCooldown();
     // 刀の攻撃判定と当たり判定を閉じる。実装は LucianAction_AnimationEvents.cpp に置く。
     void CloseAttackHitbox();
@@ -258,9 +258,9 @@ private:
     void UpdateAttackC();
 
     bool BeginHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
-    void UpdateHeavyAttack();
+    void UpdateHeavyAttack(const DirectX::SimpleMath::Vector3& moveDirection);
     // 溜めきった重攻撃の詰め寄り（LucianAction_HeavyAttack.cpp）。
-    bool BeginHeavyRush();
+    bool BeginHeavyRush(const DirectX::SimpleMath::Vector3& moveDirection);
     bool IsHeavyRushArrived() const;
     DirectX::SimpleMath::Vector3 UpdateHeavyRushVelocity(float deltaTime);
 

@@ -840,11 +840,18 @@ namespace
         ImGui::Text("Editing: %s", current->first.c_str());
         ImGui::SeparatorText("Timing (game seconds)");
         isChanged |= Number("Blend in seconds", shot.BlendInSeconds);
-        isChanged |= ImGui::Checkbox("Hold until action ends", &shot.IsHeldUntilActionEnd);
-        ImGui::SetItemTooltip("Ignores Hold seconds and keeps the shot until the action ends (e.g. the just-evade slow motion).");
-        if (!shot.IsHeldUntilActionEnd)
+        if (shot.IsHeldThroughRun)
         {
-            isChanged |= Number("Hold seconds", shot.HoldSeconds);
+            ImGui::TextUnformatted("Hold through run");
+        }
+        else
+        {
+            isChanged |= ImGui::Checkbox("Hold until action ends", &shot.IsHeldUntilActionEnd);
+            ImGui::SetItemTooltip("Keeps the shot until the action ends (e.g. the just-evade slow motion).");
+            if (!shot.IsHeldUntilActionEnd)
+            {
+                isChanged |= Number("Hold seconds", shot.HoldSeconds);
+            }
         }
         isChanged |= Number("Blend out seconds", shot.BlendOutSeconds);
         ImGui::SetItemTooltip("When the action ends or is interrupted, the rest of the hold is skipped and the blend out starts.");

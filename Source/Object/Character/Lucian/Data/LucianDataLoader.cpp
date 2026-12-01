@@ -355,11 +355,21 @@ namespace
     {
         const Json& shots = JsonData::Object(document, "cameraShots", context);
         const std::string shotsContext = context + ".cameraShots";
+        constexpr std::array kShotKeys = {"positionOffset", "lookAtOffset", "armLengthOffset", "fieldOfViewOffsetDegrees",
+            "yawOffsetDegrees", "pitchOffsetDegrees", "blendInSeconds", "blendOutSeconds",
+            "holdSeconds", "holdUntilActionEnd", "holdThroughRun"};
+        const std::span<const char* const> requiredKeys = std::span(kShotKeys).first<8>();
         for (const auto& [name, entry] : shots.items())
         {
             const std::string shotContext = shotsContext + "." + name;
-            JsonData::CheckKeys(entry, {"positionOffset", "lookAtOffset", "armLengthOffset", "fieldOfViewOffsetDegrees",
-                "yawOffsetDegrees", "pitchOffsetDegrees", "blendInSeconds", "holdSeconds", "holdUntilActionEnd", "blendOutSeconds"}, true, shotContext);
+            JsonData::CheckKeys(entry, kShotKeys, false, shotContext);
+            for (const char* key : requiredKeys)
+            {
+                if (!entry.contains(key))
+                {
+                    JsonData::Fail(shotContext, std::string("\"") + key + "\" is missing.");
+                }
+            }
             LucianCameraShotSettings shot;
             JsonData::Read(entry, "positionOffset", shot.Offset.Position, shotContext);
             JsonData::Read(entry, "lookAtOffset", shot.Offset.LookAt, shotContext);
@@ -368,8 +378,19 @@ namespace
             JsonData::Read(entry, "yawOffsetDegrees", shot.Offset.YawDegrees, shotContext);
             JsonData::Read(entry, "pitchOffsetDegrees", shot.Offset.PitchDegrees, shotContext);
             JsonData::ReadNonNegative(entry, "blendInSeconds", shot.BlendInSeconds, shotContext);
-            JsonData::ReadNonNegative(entry, "holdSeconds", shot.HoldSeconds, shotContext);
             JsonData::Read(entry, "holdUntilActionEnd", shot.IsHeldUntilActionEnd, shotContext);
+            JsonData::Read(entry, "holdThroughRun", shot.IsHeldThroughRun, shotContext);
+            const bool isTimed = !shot.IsHeldUntilActionEnd && !shot.IsHeldThroughRun;
+            if (isTimed && !entry.contains("holdSeconds"))
+            {
+                JsonData::Fail(shotContext, "\"holdSeconds\" is missing.");
+            }
+            float holdSeconds = 0.0f;
+            JsonData::ReadNonNegative(entry, "holdSeconds", holdSeconds, shotContext);
+            if (isTimed)
+            {
+                shot.HoldSeconds = holdSeconds;
+            }
             JsonData::ReadNonNegative(entry, "blendOutSeconds", shot.BlendOutSeconds, shotContext);
             if (std::abs(shot.Offset.FieldOfViewDegrees) >= 170.0f)
             {
@@ -1503,9 +1524,19 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
                 {"yawOffsetDegrees", JsonData::Number(offset.YawDegrees)},
                 {"pitchOffsetDegrees", JsonData::Number(offset.PitchDegrees)},
                 {"blendInSeconds", JsonData::Number(shot.BlendInSeconds)},
-                {"holdSeconds", JsonData::Number(shot.HoldSeconds)},
-                {"holdUntilActionEnd", shot.IsHeldUntilActionEnd},
                 {"blendOutSeconds", JsonData::Number(shot.BlendOutSeconds)}};
+            if (shot.IsHeldUntilActionEnd)
+            {
+                shots[name]["holdUntilActionEnd"] = true;
+            }
+            if (shot.IsHeldThroughRun)
+            {
+                shots[name]["holdThroughRun"] = true;
+            }
+            if (!shot.IsHeldUntilActionEnd && !shot.IsHeldThroughRun)
+            {
+                shots[name]["holdSeconds"] = JsonData::Number(shot.HoldSeconds);
+            }
         }
         const LucianCharacterData decoded = DecodeCharacter(document);
         const LucianAnimationDefinitionSet animationDefinitions = DecodeAnimationDefinitions(JsonData::LoadAsset(kAnimationDefinitionPath));

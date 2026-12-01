@@ -118,7 +118,8 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
         const auto shot = shots.find(GetLucianActionEventResourceName(name));
         if (shot != shots.end())
         {
-            m_Character.StartCameraShot(shot->second);
+            const bool isHeldThroughRun = (m_ActionState == ActionState::DashForward) && shot->second.IsHeldThroughRun;
+            m_Character.StartCameraShot(shot->second, isHeldThroughRun);
         }
     }
     else if (kind == LucianActionEventKind::Sound)
@@ -165,11 +166,13 @@ void LucianActionController::StopEventSounds(bool isStoppingAllSounds)
     std::erase_if(m_ActiveEventSounds, [isStoppingAllSounds](const EventSound& eventSound) { return isStoppingAllSounds || eventSound.IsPhaseOwned; });
 }
 
-void LucianActionController::EndActionEvents()
+void LucianActionController::EndActionEvents(bool isKeepingRunCameraShot)
 {
     StopEventSounds(true);
-    // 運鏡は Action が持つ。中断でも残りの維持時間を飛ばして退出する。Phase の切替では止めない。
-    m_Character.ReleaseCameraShot();
+    // 前方回避から走行へ渡す運鏡だけ残す。中断時はすべて退出する。
+    using CameraShotRelease = LucianCharacter::CameraShotRelease;
+    const CameraShotRelease release = isKeepingRunCameraShot ? CameraShotRelease::ExceptRun : CameraShotRelease::All;
+    m_Character.ReleaseCameraShot(release);
     ++m_ActionEventSerial;
     m_IsActionEventActive = false;
     m_EventDefinitions.clear();
@@ -177,12 +180,12 @@ void LucianActionController::EndActionEvents()
     m_EventPhaseDurations.clear();
 }
 
-void LucianActionController::BeginActionEvents(bool isActionStart)
+void LucianActionController::BeginActionEvents(bool isActionStart, bool isKeepingRunCameraShot)
 {
     ++m_PhaseSerial;
     if (isActionStart)
     {
-        EndActionEvents();
+        EndActionEvents(isKeepingRunCameraShot);
     }
     else
     {

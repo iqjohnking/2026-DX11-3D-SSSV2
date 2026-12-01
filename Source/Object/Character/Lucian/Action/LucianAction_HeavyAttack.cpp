@@ -31,7 +31,7 @@ bool LucianActionController::BeginHeavyAttack(const DirectX::SimpleMath::Vector3
 
 // 溜めを放したら振りへ進み、振りが自身のPhase設定の長さに達したら終える。
 // 溜めきって放した段階に詰め寄り（rushSpeed）があれば、構えのまま敵の手前まで詰めてから振る（居合）。
-void LucianActionController::UpdateHeavyAttack()
+void LucianActionController::UpdateHeavyAttack(const Vector3& moveDirection)
 {
     if (m_ActionPhase == LucianPhase::Charge)
     {
@@ -46,7 +46,7 @@ void LucianActionController::UpdateHeavyAttack()
         }
         if (!IsPhaseFinished()) return;
 
-        if (!BeginHeavyRush())
+        if (!BeginHeavyRush(moveDirection))
         {
             EnterPhase(1);
         }
@@ -59,7 +59,7 @@ void LucianActionController::UpdateHeavyAttack()
 }
 
 // 放した段階に詰め寄りがあり、相手がまだ振りの届く距離より遠ければ詰め寄りを始める。始めなければ false（すぐ振る）。
-bool LucianActionController::BeginHeavyRush()
+bool LucianActionController::BeginHeavyRush(const Vector3& moveDirection)
 {
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(ActionState::HeavyAttack);
     if (!settings) return false;
@@ -70,17 +70,30 @@ bool LucianActionController::BeginHeavyRush()
     const LucianChargeLevelSettings& level = settings->ChargeLevels[*levelIndex];
     if (level.RushSpeed <= 0.0f || level.RushMaxDistance <= 0.0f) return false;
 
-    // ロックしていなければ、詰め寄りを始める時点の正面に進む。
+    // ロック先も方向入力もなければ、詰め寄りを始める時点の正面へ進む。
     Vector3 direction = Vector3::TransformNormal(Vector3::Forward,
         DirectX::SimpleMath::Matrix::CreateRotationY(m_Character.GetTransform().GetRotation().y));
-    if (const std::optional<Vector3> target = m_Character.GetLockOnTargetPosition())
+    const std::optional<Vector3> target = m_Character.GetLockOnTargetPosition();
+    const Vector3 horizontalMoveDirection = Horizontal(moveDirection);
+    const bool hasManualDirection = !target && HasDirection(horizontalMoveDirection);
+    if (target)
     {
         const Vector3 toTarget = Horizontal(*target - m_Character.GetTransform().GetPosition());
         if (toTarget.Length() <= level.RushStopDistance) return false;
         direction = toTarget;
     }
+    else if (hasManualDirection)
+    {
+        direction = horizontalMoveDirection;
+    }
     direction = Horizontal(direction);
     direction.Normalize();
+    if (hasManualDirection)
+    {
+        // 振りに移っても、詰め寄りで選んだ方向を使う。
+        m_AttackMoveDirection = direction;
+        m_AttackTurnProgress = 1.0f;
+    }
     m_HeavyRushDirection = direction;
     m_HeavyRushSpeed = level.RushSpeed;
     m_HeavyRushMaxDistance = level.RushMaxDistance;

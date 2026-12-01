@@ -255,5 +255,6 @@ void LucianActionController::UpdateDash(const Input& input)
         m_RunDirectionMemorySeconds = m_Character.m_ActionSettings.Run.DirectionMemorySeconds;
     }
     m_IsRunToStopRequested = CanStopDashWithRunToStop(input.Direction);
-    FinishAction();
+    const bool isKeepingRunCameraShot = (m_ActionState == ActionState::DashForward) && CanContinueDashAsRun(input.Direction);
+    FinishAction(isKeepingRunCameraShot);
 }

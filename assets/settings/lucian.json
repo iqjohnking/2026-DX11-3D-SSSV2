@@ -493,6 +493,11 @@
                         0.8,
                         -0.5
                     ]
+                },
+                {
+                    "name": "Camera:DashForwardFov",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.12
                 }
             ],
             "transitions": [
@@ -544,6 +549,11 @@
             "events": [
                 {
                     "name": "Sound:Jump",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Camera:DashBackwardFov",
                     "phase": "Main",
                     "atPhaseSeconds": 0.0
                 }
@@ -1528,7 +1538,6 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.15,
             "holdSeconds": 0.65,
-            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.3
         },
         "AirHeavyAttackRise": {
@@ -1548,7 +1557,6 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.15,
             "holdSeconds": 0.35,
-            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.3
         },
         "AttackCPunch": {
@@ -1568,8 +1576,45 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.08,
             "holdSeconds": 0.12,
-            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.25
+        },
+        "DashForwardFov": {
+            "positionOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "lookAtOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "armLengthOffset": 0.0,
+            "fieldOfViewOffsetDegrees": 8.0,
+            "yawOffsetDegrees": 0.0,
+            "pitchOffsetDegrees": 0.0,
+            "blendInSeconds": 0.08,
+            "holdThroughRun": true,
+            "blendOutSeconds": 0.2
+        },
+        "DashBackwardFov": {
+            "positionOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "lookAtOffset": [
+                0.0,
+                0.0,
+                0.0
+            ],
+            "armLengthOffset": 0.0,
+            "fieldOfViewOffsetDegrees": 6.0,
+            "yawOffsetDegrees": 0.0,
+            "pitchOffsetDegrees": 0.0,
+            "blendInSeconds": 0.08,
+            "holdSeconds": 0.35,
+            "blendOutSeconds": 0.18
         },
         "HeavyChargePush": {
             "positionOffset": [
@@ -1588,7 +1633,6 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 1.2,
             "holdSeconds": 10.0,
-            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.3
         },
         "HeavyReleasePull": {
@@ -1608,7 +1652,6 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.08,
             "holdSeconds": 0.2,
-            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.35
         },
         "JustEvadeAttackPull": {
@@ -1628,7 +1671,6 @@
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.3,
             "holdSeconds": 0.4,
-            "holdUntilActionEnd": false,
             "blendOutSeconds": 0.4
         },
         "JustEvadeDollyZoom": {
@@ -1647,7 +1689,6 @@
             "yawOffsetDegrees": 0.0,
             "pitchOffsetDegrees": 0.0,
             "blendInSeconds": 0.06,
-            "holdSeconds": 0.1,
             "holdUntilActionEnd": true,
             "blendOutSeconds": 0.25
         }
