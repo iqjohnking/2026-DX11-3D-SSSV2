@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <vector>
+#include <DirectXCollision.h>
 #include "Collision/Collider.h"
 
 struct CollisionDebugLine
@@ -13,7 +14,8 @@ struct CollisionDebugLine
 class CollisionDebugDrawer final
 {
 public:
-    static std::vector<CollisionDebugLine> BuildLines(const Collider& collider);
+    static std::vector<CollisionDebugLine> BuildLines(
+        const Collider& collider, const DirectX::BoundingFrustum& viewFrustum, const Matrix& view);
     static bool ProjectLine(
         const CollisionDebugLine& line,
         const Matrix& viewProjection,

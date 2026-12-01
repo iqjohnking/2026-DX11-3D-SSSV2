@@ -12,6 +12,9 @@ struct HeightfieldGrid
     int CountZ = 0;
     float Width = 0.0f;
     float Depth = 0.0f;
+#if defined(_DEBUG)
+    float HeightLimit = 0.0f; // 高度図の値を 0 からこの高さまでに収める。
+#endif
     // 添字は z * CountX + x。z = 0 が -Z 側、x = 0 が -X 側。
     std::vector<float> Heights;
 

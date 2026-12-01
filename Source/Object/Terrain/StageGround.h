@@ -18,6 +18,8 @@ public:
     float GetDepth() const { return m_Depth; }
     // height は高度図の最大の高さ（画素値 1.0 の高さ）。高度図がなければ使わない。
     bool SetSize(float width, float height, float depth, std::string& error);
+    // 同じ高度図・寸法・色テクスチャで初期化する場合に使う。
+    bool ShareHeightfieldFrom(const StageGround& source, const DirectX::SimpleMath::Vector3& size);
 
 protected:
     const MeshBase& GetMesh() const override;
@@ -27,11 +29,12 @@ private:
     bool LoadHeightmap(std::string& error);
     std::string m_HeightmapPath;
     // 読み込んだ画素値（0〜1）。Width/Depth は使わず、寸法の変更ではここから作り直す。
-    HeightfieldGrid m_HeightmapSamples;
+    std::shared_ptr<const HeightfieldGrid> m_HeightmapSamples;
     PlaneMesh m_Mesh;
-    HeightfieldMesh m_HeightfieldMesh;
+    std::shared_ptr<const HeightfieldMesh> m_HeightfieldMesh;
     std::shared_ptr<const HeightfieldGrid> m_Grid;
     // ローカル形状の寸法。描画と衝突の両方で同じ値を使う。
     float m_Width = 1.0f;
+    float m_Height = 0.0f;
     float m_Depth = 1.0f;
 };

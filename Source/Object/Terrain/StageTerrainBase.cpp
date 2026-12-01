@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <DirectXCollision.h>
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
@@ -167,7 +168,7 @@ bool StageTerrainBase::Initialize(std::string& error, const std::string& texture
         }
     }
     m_TerrainTexture = std::move(terrainTexture);
-    if (!RebuildModel(GetMesh(), error))
+    if (!m_Model && !RebuildModel(GetMesh(), error))
     {
         return false;
     }
@@ -207,8 +208,8 @@ bool StageTerrainBase::RebuildModel(const MeshBase& sourceMesh, std::string& err
     ModelMaterialData material;
     material.Parameters.Diffuse = m_Color;
     source.Materials.push_back(material);
-    StaticModel model;
-    if (!model.Create(source, {m_TerrainTexture}, error))
+    std::shared_ptr<StaticModel> model = std::make_shared<StaticModel>();
+    if (!model->Create(source, {m_TerrainTexture}, error))
     {
         return false;
     }
@@ -232,12 +233,26 @@ void StageTerrainBase::Update(float deltaTime)
 
 void StageTerrainBase::Draw()
 {
-    if (!m_Shader || !m_Model.IsValid())
+    if (!m_Shader || !m_Model || !m_Model->IsValid())
     {
         return;
     }
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
+
+    const Matrix& world = GetTransform().GetWorldMatrix();
+    if (const Collider* collider = GetTerrainCollider(); collider && collider->type == ColliderType::Heightfield)
+    {
+        // メイン描画だけを省く。画面外の地形も影は落とす。
+        DirectX::BoundingFrustum viewFrustum;
+        DirectX::BoundingFrustum::CreateFromMatrix(viewFrustum, renderer->GetProjectionMatrix());
+        DirectX::BoundingOrientedBox localBounds;
+        localBounds.Center = m_Model->GetLocalCenter();
+        localBounds.Extents = m_Model->GetLocalSize() * 0.5f;
+        DirectX::BoundingOrientedBox viewBounds;
+        localBounds.Transform(viewBounds, world * renderer->GetViewMatrix());
+        if (viewFrustum.Contains(viewBounds) == DirectX::DISJOINT) return;
+    }
 
     ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
         m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
@@ -252,13 +267,13 @@ void StageTerrainBase::Draw()
     }
     // 地面の予告圈は、この値が残った画素（手前に角色などが無い地形）だけに映る。
     renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
-    ModelRenderer::Draw(m_Model, *m_Shader, GetTransform().GetWorldMatrix(), m_Appearance, settings);
+    ModelRenderer::Draw(*m_Model, *m_Shader, world, m_Appearance, settings);
     renderer->SetStencilReference(0);
 }
 
 void StageTerrainBase::DrawShadow()
 {
-    if (!m_Shader || !m_Model.IsValid()) return;
+    if (!m_Shader || !m_Model || !m_Model->IsValid()) return;
 
-    ModelRenderer::DrawShadow(m_Model, *m_Shader, GetTransform().GetWorldMatrix());
+    ModelRenderer::DrawShadow(*m_Model, *m_Shader, GetTransform().GetWorldMatrix());
 }

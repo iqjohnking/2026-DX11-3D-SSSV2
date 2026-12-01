@@ -41,6 +41,7 @@ protected:
     virtual void UpdateCollision() = 0;
     // 原寸の変更時だけ描画モデルを再生成し、Transform の拡大率は維持する。
     bool RebuildModel(const MeshBase& sourceMesh, std::string& error);
+    void ShareModelFrom(const StageTerrainBase& source) { m_Model = source.m_Model; }
     // 地形は直立させ、正の拡大率と Yaw を描画・衝突で共用する。
     virtual void NormalizeTransform();
     Collider* GetTerrainCollider() { return FindCollider(m_TerrainColliderId); }
@@ -51,7 +52,7 @@ private:
     ModelAppearance m_Appearance;
     ColliderId m_TerrainColliderId;
     DirectX::SimpleMath::Color m_Color;
-    StaticModel m_Model;
+    std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Texture> m_TerrainTexture;
     std::shared_ptr<const Texture> m_BlendTexture;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_BlendBuffer;

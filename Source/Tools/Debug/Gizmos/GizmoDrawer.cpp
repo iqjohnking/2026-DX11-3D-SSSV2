@@ -11,7 +11,10 @@ GizmoDrawer::GizmoDrawer(const Camera& camera, float width, float height)
 {
     if (width > 0.0f && height > 0.0f)
     {
-        m_ViewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(width / height);
+        m_View = camera.GetViewMatrix();
+        const Matrix projection = camera.GetProjectionMatrix(width / height);
+        m_ViewProjection = m_View * projection;
+        DirectX::BoundingFrustum::CreateFromMatrix(m_ViewFrustum, projection);
     }
 }
 
@@ -62,7 +65,7 @@ void GizmoDrawer::DrawLabel(const Vector3& point, const char* text, std::uint32_
 
 void GizmoDrawer::DrawCollider(const Collider& collider, std::uint32_t color, float thickness) const
 {
-    for (const CollisionDebugLine& line : CollisionDebugDrawer::BuildLines(collider))
+    for (const CollisionDebugLine& line : CollisionDebugDrawer::BuildLines(collider, m_ViewFrustum, m_View))
     {
         DrawLine(line.Start, line.End, color, thickness);
     }

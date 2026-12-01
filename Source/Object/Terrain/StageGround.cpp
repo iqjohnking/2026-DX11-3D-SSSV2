@@ -15,9 +15,9 @@ StageGround::StageGround(std::string heightmapPath)
 
 const MeshBase& StageGround::GetMesh() const
 {
-    if (m_Grid)
+    if (m_HeightfieldMesh)
     {
-        return m_HeightfieldMesh;
+        return *m_HeightfieldMesh;
     }
     return m_Mesh;
 }
@@ -43,17 +43,17 @@ bool StageGround::LoadHeightmap(std::string& error)
         error = "Heightmap must be at least 2x2 pixels: " + m_HeightmapPath;
         return false;
     }
-    HeightfieldGrid samples;
-    samples.CountX = width;
-    samples.CountZ = height;
-    samples.Heights.resize(static_cast<std::size_t>(width) * height);
+    std::shared_ptr<HeightfieldGrid> samples = std::make_shared<HeightfieldGrid>();
+    samples->CountX = width;
+    samples->CountZ = height;
+    samples->Heights.resize(static_cast<std::size_t>(width) * height);
     for (int z = 0; z < height; ++z)
     {
         // 画像の上の行を +Z（奥）とし、上から見た地図と同じ向きにする。
         const int row = height - 1 - z;
         for (int x = 0; x < width; ++x)
         {
-            samples.Heights[static_cast<std::size_t>(z) * width + x] =
+            samples->Heights[static_cast<std::size_t>(z) * width + x] =
                 static_cast<float>(pixels[static_cast<std::size_t>(row) * width + x]) / 65535.0f;
         }
     }
@@ -86,19 +86,22 @@ bool StageGround::SetSize(float width, float height, float depth, std::string& e
             error = "Ground size must be finite and positive.";
             return false;
         }
-        if (m_HeightmapSamples.Heights.empty() && !LoadHeightmap(error))
+        if (!m_HeightmapSamples && !LoadHeightmap(error))
         {
             return false;
         }
-        std::shared_ptr<HeightfieldGrid> grid = std::make_shared<HeightfieldGrid>(m_HeightmapSamples);
+        std::shared_ptr<HeightfieldGrid> grid = std::make_shared<HeightfieldGrid>(*m_HeightmapSamples);
         grid->Width = width;
         grid->Depth = depth;
+#if defined(_DEBUG)
+        grid->HeightLimit = height;
+#endif
         for (float& value : grid->Heights)
         {
             value *= height;
         }
-        HeightfieldMesh mesh;
-        if (!mesh.Create(*grid) || !RebuildModel(mesh, error))
+        std::shared_ptr<HeightfieldMesh> mesh = std::make_shared<HeightfieldMesh>();
+        if (!mesh->Create(*grid) || !RebuildModel(*mesh, error))
         {
             if (error.empty()) error = "Failed to build the heightfield mesh.";
             return false;
@@ -107,7 +110,26 @@ bool StageGround::SetSize(float width, float height, float depth, std::string& e
         m_Grid = std::move(grid);
     }
     m_Width = width;
+    m_Height = height;
     m_Depth = depth;
+    UpdateCollision();
+    return true;
+}
+
+bool StageGround::ShareHeightfieldFrom(const StageGround& source, const Vector3& size)
+{
+    if (!source.m_Grid || m_HeightmapPath != source.m_HeightmapPath ||
+        size.x != source.m_Width || size.y != source.m_Height || size.z != source.m_Depth)
+    {
+        return false;
+    }
+    m_HeightmapSamples = source.m_HeightmapSamples;
+    m_HeightfieldMesh = source.m_HeightfieldMesh;
+    m_Grid = source.m_Grid;
+    m_Width = size.x;
+    m_Height = size.y;
+    m_Depth = size.z;
+    ShareModelFrom(source);
     UpdateCollision();
     return true;
 }

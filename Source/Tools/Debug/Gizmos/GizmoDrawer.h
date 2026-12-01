@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <cstdint>
+#include <DirectXCollision.h>
 #include "Collision/CollisionGeometry.h"
 
 class Camera;
@@ -18,6 +19,8 @@ public:
     void DrawLabel(const Vector3& point, const char* text, std::uint32_t color) const;
 
 private:
+    DirectX::BoundingFrustum m_ViewFrustum;
+    Matrix m_View = Matrix::Identity;
     Matrix m_ViewProjection = Matrix::Identity;
     float m_Width = 0.0f;
     float m_Height = 0.0f;

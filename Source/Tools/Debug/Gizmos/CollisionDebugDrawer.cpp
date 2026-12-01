@@ -144,7 +144,8 @@ namespace
 //////////////////////
 
 // 有効な Collider を形状別のワールド座標線分へ変換する。衝突データ自体は変更しない。
-std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider& collider)
+std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(
+    const Collider& collider, const DirectX::BoundingFrustum& viewFrustum, const Matrix& view)
 {
     std::vector<CollisionDebugLine> lines;
     if (!collider.IsEnabled) return lines;
@@ -262,21 +263,49 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const Collider&
 
         const HeightfieldGrid& grid = *collider.heightfield.Grid;
         const Matrix& world = collider.heightfield.World;
+        const Matrix worldView = world * view;
         constexpr int kLineInterval = 8;
-        for (int z = 0; z < grid.CountZ; ++z)
+        constexpr int kChunkCells = 32;
+        const int lastX = grid.CountX - 1;
+        const int lastZ = grid.CountZ - 1;
+        for (int firstZ = 0; firstZ < lastZ; firstZ += kChunkCells)
         {
-            if (z % kLineInterval != 0 && z != grid.CountZ - 1) continue;
-            for (int x = 0; x + 1 < grid.CountX; ++x)
+            const int endZ = firstZ + std::min(kChunkCells, lastZ - firstZ);
+            for (int firstX = 0; firstX < lastX; firstX += kChunkCells)
             {
-                AddLine(lines, Vector3::Transform(grid.GetPoint(x, z), world), Vector3::Transform(grid.GetPoint(x + 1, z), world));
-            }
-        }
-        for (int x = 0; x < grid.CountX; ++x)
-        {
-            if (x % kLineInterval != 0 && x != grid.CountX - 1) continue;
-            for (int z = 0; z + 1 < grid.CountZ; ++z)
-            {
-                AddLine(lines, Vector3::Transform(grid.GetPoint(x, z), world), Vector3::Transform(grid.GetPoint(x, z + 1), world));
+                const int endX = firstX + std::min(kChunkCells, lastX - firstX);
+                const Vector3 first = grid.GetPoint(firstX, firstZ);
+                const Vector3 end = grid.GetPoint(endX, endZ);
+                const Vector3 min(first.x, 0.0f, first.z);
+                const Vector3 max(end.x, grid.HeightLimit, end.z);
+                const DirectX::BoundingBox localBounds((min + max) * 0.5f, (max - min) * 0.5f);
+                DirectX::BoundingBox viewBounds;
+                localBounds.Transform(viewBounds, worldView);
+                // 視錐台の外にある区画は、線分を作る前に除く。
+                if (!viewFrustum.Intersects(viewBounds))
+                {
+                    continue;
+                }
+
+                // 区画の境界線は片側だけで作り、地形の外周も残す。
+                const int zLineEnd = endZ + (endZ == lastZ);
+                for (int z = firstZ; z < zLineEnd; ++z)
+                {
+                    if (z % kLineInterval != 0 && z != lastZ) continue;
+                    for (int x = firstX; x < endX; ++x)
+                    {
+                        AddLine(lines, Vector3::Transform(grid.GetPoint(x, z), world), Vector3::Transform(grid.GetPoint(x + 1, z), world));
+                    }
+                }
+                const int xLineEnd = endX + (endX == lastX);
+                for (int x = firstX; x < xLineEnd; ++x)
+                {
+                    if (x % kLineInterval != 0 && x != lastX) continue;
+                    for (int z = firstZ; z < endZ; ++z)
+                    {
+                        AddLine(lines, Vector3::Transform(grid.GetPoint(x, z), world), Vector3::Transform(grid.GetPoint(x, z + 1), world));
+                    }
+                }
             }
         }
         break;

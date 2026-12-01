@@ -185,7 +185,26 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     case SceneObjectType::StageGround:
     {
         std::shared_ptr<StageGround> ground = std::make_shared<StageGround>(definition.Heightmap);
-        if (!ground->SetSize(definition.Size.x, definition.Size.y, definition.Size.z, error))
+        bool hasSharedHeightfield = false;
+        if (!definition.Heightmap.empty())
+        {
+            // 先に作った同じ地形から形状を共有する。位置と外観は個別に持つ。
+            for (const SceneObjectDefinition& candidate : m_Definition.Objects)
+            {
+                if (candidate.Type != SceneObjectType::StageGround || candidate.Heightmap != definition.Heightmap ||
+                    candidate.DiffuseTexture != definition.DiffuseTexture)
+                {
+                    continue;
+                }
+                const std::shared_ptr<ObjectBase> existing = FindObject(candidate.Id);
+                if (existing && ground->ShareHeightfieldFrom(static_cast<const StageGround&>(*existing), definition.Size))
+                {
+                    hasSharedHeightfield = true;
+                    break;
+                }
+            }
+        }
+        if (!hasSharedHeightfield && !ground->SetSize(definition.Size.x, definition.Size.y, definition.Size.z, error))
         {
             error = "Object " + definition.Id + ": " + error;
             return false;
