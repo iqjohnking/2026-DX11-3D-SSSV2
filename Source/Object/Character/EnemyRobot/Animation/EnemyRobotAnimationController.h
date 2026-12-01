@@ -18,8 +18,11 @@ public:
     std::span<const AnimationPlaybackEvent> GetTriggeredEvents() const { return m_Animator.GetTriggeredEvents(); }
     float GetNormalizedTime() const { return m_Animator.GetNormalizedTime(); }
     const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_Animator.GetBoneMatrices(); }
+    // 状態の素材を先頭から再生したとき、指定イベントに届くまでの秒数。見つからなければ 0。
+    float GetEventSeconds(State state, std::string_view name) const;
 
 private:
+    std::shared_ptr<const AnimationClip> FindClip(State state) const;
     std::shared_ptr<const AnimationClip> m_IdleClip;
     std::shared_ptr<const AnimationClip> m_WalkClip;
     std::shared_ptr<const AnimationClip> m_WalkBackClip;

@@ -164,6 +164,13 @@ void EnemyRobotMelee::Update(float deltaTime)
     }
 }
 
+std::optional<EnemyBase::MeleeWarning> EnemyRobotMelee::GetMeleeWarning() const
+{
+    const std::optional<float> seconds = GetActionController().GetSecondsUntilDischarge();
+    if (!IsAlive() || !seconds || *seconds > kMeleeWarningSeconds) return std::nullopt;
+    return MeleeWarning{GetBodyCenter(), 1.0f - *seconds / kMeleeWarningSeconds};
+}
+
 void EnemyRobotMelee::UpdateElectricArcs()
 {
     const std::vector<Matrix>& bones = GetAnimationController().GetBoneMatrices();

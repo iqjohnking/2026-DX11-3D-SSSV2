@@ -15,6 +15,12 @@ std::optional<float> EnemyRobotMeleeActionController::GetElectricChargeProgress(
     return std::clamp(1.0f - m_ElectricChargeRemainingSeconds / chargeSeconds, 0.0f, 1.0f);
 }
 
+std::optional<float> EnemyRobotMeleeActionController::GetSecondsUntilDischarge() const
+{
+    if (m_State != State::ElectricAttack || m_HasDischarged) return std::nullopt;
+    return m_DischargeRemainingSeconds;
+}
+
 void EnemyRobotMeleeActionController::CancelElectricAttack()
 {
     if (m_State == State::ElectricAttack)
@@ -37,6 +43,8 @@ void EnemyRobotMeleeActionController::EnterState(State state)
         m_Robot.GetMovement().StopHorizontalMovement();
         // 全周攻撃なので、現在の向きのまま充電する。
         m_ElectricChargeRemainingSeconds = m_Robot.GetElectricAttackSettings().ChargeSeconds;
+        m_DischargeRemainingSeconds = m_ElectricChargeRemainingSeconds +
+            m_Robot.GetAnimationController().GetEventSeconds(Animation::ElectricDischarge, "Discharge");
         m_IsDischargeAnimationStarted = false;
         m_HasDischarged = false;
         m_Robot.OnElectricChargeStarted();
@@ -91,6 +99,7 @@ void EnemyRobotMeleeActionController::UpdateElectricAttack(float deltaTime)
         }
         return;
     }
+    m_DischargeRemainingSeconds = std::max(0.0f, m_DischargeRemainingSeconds - deltaTime);
     if (!m_Character.GetMovement().IsGrounded())
     {
         CancelElectricAttack();

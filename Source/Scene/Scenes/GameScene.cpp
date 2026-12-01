@@ -8,7 +8,9 @@
 
 #include "Input/InputActions.h"
 
+#include "Object/Character/EnemyBase.h"
 #include "Object/Character/PlayableCharacterBase.h"
+#include "Object/ObjectManager.h"
 
 #include "Graphics/Material/Texture.h"
 #include "Resource/ResourceManager.h"
@@ -226,6 +228,19 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
             {
                 // 未ロックの時だけ、押した時に選ばれる候補を探す。
                 state.LockOnCandidatePosition = player->GetLockOnCandidatePosition();
+            }
+            // 複数の敵が同時に予告しているときは、命中が最も近いものだけを出す。
+            for (const std::shared_ptr<ObjectBase>& object : game.GetObjectManager().GetObjects())
+            {
+                const EnemyBase* enemy = dynamic_cast<const EnemyBase*>(object.get());
+                if (!enemy || !enemy->IsActive()) continue;
+
+                const std::optional<EnemyBase::MeleeWarning> warning = enemy->GetMeleeWarning();
+                if (warning && (!state.MeleeWarningPosition || warning->Progress > state.MeleeWarningProgress))
+                {
+                    state.MeleeWarningPosition = warning->Position;
+                    state.MeleeWarningProgress = warning->Progress;
+                }
             }
         }
         if (IsGameplayActive() && !game.IsPaused())

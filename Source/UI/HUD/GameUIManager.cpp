@@ -5,6 +5,7 @@
 
 #include <Windows.h>
 
+#include "Camera/Camera.h"
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
 
@@ -12,12 +13,36 @@
 #include "UI/HUD/GameUISettingsLoader.h"
 #include "UI/UiTextData.h"
 
+void GameUIManager::DrawMeleeWarning(Renderer& renderer, const Camera& camera, const DirectX::SimpleMath::Vector3& position, float progress, float scale)
+{
+    const float width = static_cast<float>(renderer.GetWidth());
+    const float height = static_cast<float>(renderer.GetHeight());
+    const std::optional<DirectX::SimpleMath::Vector2> screen = camera.ProjectToScreen(position, width, height);
+    if (!screen) return;
+
+    progress = std::clamp(progress, 0.0f, 1.0f);
+    // 基準解像度で約 400px の十字から、画面のどこに出ても端まで届く長さへ広げる。
+    const float eased = 1.0f - (1.0f - progress) * (1.0f - progress);
+    const float length = std::lerp(400.0f * scale, 2.0f * std::max(width, height), eased);
+    // 最後の 4 分の 1 で消える。
+    const float alpha = std::min(1.0f, (1.0f - progress) * 4.0f);
+    if (!m_MeleeWarningLine.SetSize({length, 48.0f * scale}) || !m_MeleeWarningLine.SetColor({1.0f, 1.0f, 1.0f, alpha})) return;
+
+    Transform& transform = m_MeleeWarningLine.GetTransform();
+    transform.SetPosition({screen->x, screen->y, 0.0f});
+    transform.SetRotation({0.0f, 0.0f, 0.0f});
+    m_MeleeWarningLine.Draw();
+    transform.SetRotation({0.0f, 0.0f, DirectX::XM_PIDIV2});
+    m_MeleeWarningLine.Draw();
+}
+
 bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
 {
     m_IsActionHintsFailureReported = false;
     m_IsHealthFailureReported = false;
     GameUISettings settings;
-    if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error)) return false;
+    if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error) ||
+        !m_MeleeWarningLine.Initialize("assets/texture/ui/melee_warning_line.png", error)) return false;
 
     m_HealthUI.Initialize(settings.Health, texts.GetText(UiTextId::HudHealthLabel));
     m_VictorySettings = settings.Victory;
@@ -93,6 +118,11 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
             state.IsGameOverRetrySelected ? gameOver.ItemColor : gameOver.SelectedItemColor,
             gameOver.ItemTopRatio + gameOver.ItemSpacingRatio);
         return;
+    }
+    // HUD より奥に見せるため最初に描く。
+    if (state.MeleeWarningPosition)
+    {
+        DrawMeleeWarning(renderer, camera, *state.MeleeWarningPosition, state.MeleeWarningProgress, scale);
     }
     m_LockOnUI.Draw(renderer, camera, state.LockOnPosition, state.LockOnTargetId, state.LockOnCandidatePosition, scale);
     if (!m_HealthUI.Draw(renderer, state.Health, state.MaxHealth, scale) && !m_IsHealthFailureReported)

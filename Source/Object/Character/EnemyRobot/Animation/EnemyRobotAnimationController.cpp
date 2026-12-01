@@ -96,18 +96,7 @@ void EnemyRobotAnimationController::TransitionTo(State state, bool isRestart)
     const EnemyRobotAnimationDefinition* definition = m_Definitions.Find(state);
     if (!definition) return;
 
-    std::shared_ptr<const AnimationClip> clip;
-    switch (state)
-    {
-    case State::Idle: clip = m_IdleClip; break;
-    case State::Walk: clip = m_WalkClip; break;
-    case State::WalkBack: clip = m_WalkBackClip; break;
-    case State::Run: clip = m_RunClip; break;
-    case State::Shoot: clip = m_ShootClip; break;
-    case State::ElectricDischarge: clip = m_ElectricDischargeClip; break;
-    case State::Damage: clip = m_DamageClip; break;
-    case State::Death: clip = m_DeathClip; break;
-    }
+    std::shared_ptr<const AnimationClip> clip = FindClip(state);
     if (!clip) return;
 
     m_State = state;
@@ -115,4 +104,36 @@ void EnemyRobotAnimationController::TransitionTo(State state, bool isRestart)
     const bool isFreezeSource = state == State::Damage || state == State::Death;
     m_Animator.BlendTo(clip, settings.BlendSeconds, isFreezeSource, Animator::BlendCurve::Linear,
         settings.IsLooping, settings.PlaybackSpeed, 0.0f, settings.Events);
+}
+
+std::shared_ptr<const AnimationClip> EnemyRobotAnimationController::FindClip(State state) const
+{
+    switch (state)
+    {
+    case State::Idle: return m_IdleClip;
+    case State::Walk: return m_WalkClip;
+    case State::WalkBack: return m_WalkBackClip;
+    case State::Run: return m_RunClip;
+    case State::Shoot: return m_ShootClip;
+    case State::ElectricDischarge: return m_ElectricDischargeClip;
+    case State::Damage: return m_DamageClip;
+    case State::Death: return m_DeathClip;
+    }
+    return nullptr;
+}
+
+float EnemyRobotAnimationController::GetEventSeconds(State state, std::string_view name) const
+{
+    const EnemyRobotAnimationDefinition* definition = m_Definitions.Find(state);
+    const std::shared_ptr<const AnimationClip> clip = FindClip(state);
+    if (!definition || !clip || clip->TicksPerSecond <= 0.0) return 0.0f;
+
+    for (const AnimationEventMarker& event : definition->Events)
+    {
+        if (event.Name == name)
+        {
+            return static_cast<float>(event.ClipRatio * clip->Duration / clip->TicksPerSecond / definition->PlaybackSpeed);
+        }
+    }
+    return 0.0f;
 }
