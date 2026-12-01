@@ -562,6 +562,11 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }
+            if (ImGui::BeginTabItem("Afterimage"))
+            {
+                ImGui_LucianSettings::DrawAfterimage(*character);
+                ImGui::EndTabItem();
+            }
             if (ImGui::BeginTabItem("Body"))
             {
                 ImGui_LucianSettings::DrawBody(*character);

@@ -20,6 +20,9 @@ public:
     // 予告中だけ値を返す。近接攻撃を持たない敵は返さない。
     virtual std::optional<MeleeWarning> GetMeleeWarning() const { return std::nullopt; }
 
+    // 回避に成功した相手を、その攻撃が終わるまで命中対象から外す。
+    virtual void IgnoreEvadedAttack(ColliderId, std::uint64_t) {}
+
 protected:
     explicit EnemyBase(int maxHealth) : CharacterBase(maxHealth, Faction::Enemy) {}
 };

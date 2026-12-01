@@ -82,7 +82,7 @@ void FootprintTracker::UpdateCharacter(const CharacterBase& character, State& st
     Vector3 velocity = movement.GetVelocity();
     velocity.y = 0.0f;
     const float speed = velocity.Length();
-    const bool isSliding = speed >= step.SlideSpeed;
+    const bool isSliding = speed >= step.SlideSpeed || character.IsSlideFootprintAction();
     // 歩きは踏み出した足の位置へ寄せて、進む向きへ少し前に押す。
     const Vector3 lead = (speed > 0.05f && speed <= step.WalkSpeed) ? velocity / speed * step.WalkLead : Vector3::Zero;
     if (character.IsFootstepTimed() && !isSliding)

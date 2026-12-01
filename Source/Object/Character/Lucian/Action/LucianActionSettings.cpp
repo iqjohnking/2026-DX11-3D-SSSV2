@@ -56,12 +56,18 @@ std::optional<float> LucianActionPhaseSettings::GetFixedEndSeconds(float fullCli
     return std::max(DurationSeconds, fullClipSeconds * (Playback.StopClipRatio - Playback.StartClipRatio) / Playback.PlaybackSpeed);
 }
 
+bool LucianActionPhaseSettings::IsSpinLeanDegreesValid() const
+{
+    return MathUtil::IsNonNegative(SpinLeanDegrees) && SpinLeanDegrees <= 90.0f;
+}
+
 bool LucianActionPhaseSettings::IsValid() const
 {
     const bool isValid = Phase >= LucianPhase::Main && Phase <= LucianPhase::Charge &&
         End >= LucianPhaseEnd::Animation && End <= LucianPhaseEnd::SlowMotion &&
         Animation < LucianAnimationState::Count && MathUtil::IsNonNegative(DurationSeconds) &&
         MathUtil::IsNonNegative(ForwardDistance) && MathUtil::IsNonNegative(RiseHeight) && MathUtil::IsNonNegative(FallSpeed) &&
+        IsSpinLeanDegreesValid() &&
         std::isfinite(SpinTurns) && (SpinTurns >= 0.0f || End == LucianPhaseEnd::SlowMotion) &&
         (SpinTurns == 0.0f || DurationSeconds > 0.0f || End == LucianPhaseEnd::SlowMotion) &&
         (RiseHeight == 0.0f || DurationSeconds > 0.0f) &&

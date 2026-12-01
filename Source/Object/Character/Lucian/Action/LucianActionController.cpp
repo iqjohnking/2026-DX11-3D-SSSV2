@@ -293,7 +293,7 @@ void LucianActionController::OnDeath()
 {
     if (m_ActionState == ActionState::JustEvadeAttack)
     {
-        EndJustEvadeAttack();
+        EndJustEvadeAttack(LiftedEnemies::Release);
     }
     m_IsJustEvadeRequested = false;
     StopSlowMotion();
@@ -720,7 +720,7 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     // 反撃から空中攻撃へつなぐ。自分の浮遊は止めるが、敵は浮かせたままにして連携できるようにする。
     if (m_ActionState == ActionState::JustEvadeAttack && actionState != ActionState::JustEvadeAttack)
     {
-        EndJustEvadeAttack(false);
+        EndJustEvadeAttack(LiftedEnemies::Keep);
     }
     CloseAttackHitbox();
     StartDashCooldown();
@@ -848,11 +848,11 @@ void LucianActionController::UpdateCurrentAction(const Input& input)
 }
 
 // Actionを終えて通常状態へ戻す。先行入力も捨てる（冷却を待つ地上回避だけは残す）。
-void LucianActionController::FinishAction(bool isKeepingRunCameraShot)
+void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEnemies liftedEnemies)
 {
     if (m_ActionState == ActionState::JustEvadeAttack)
     {
-        EndJustEvadeAttack();
+        EndJustEvadeAttack(liftedEnemies);
     }
     EndActionEvents(isKeepingRunCameraShot);
     CloseAttackHitbox();

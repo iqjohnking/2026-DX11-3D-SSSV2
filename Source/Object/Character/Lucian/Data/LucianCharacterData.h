@@ -31,6 +31,8 @@ struct LucianJustEvadeSettings
 {
     float RadiusScale = 1.0f;
     float MessageSeconds = 0.0f;
+    bool IsEvadedAttackIgnored = false;
+    float PostInvincibilitySeconds = 0.0f;
     float SlowTimeScale = 1.0f;
     float SlowSeconds = 0.0f;
 };

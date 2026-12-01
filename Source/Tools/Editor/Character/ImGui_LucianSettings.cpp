@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <cstring>
 #include <initializer_list>
 #include <map>
@@ -184,6 +185,7 @@ namespace
         bool IsGroundSwing = false;
         bool IsAirHeavy = false;
         bool IsSpin = false;
+        bool IsGroundSpin = false;
         bool IsDeath = false;
         bool IsChargeUsed = false;
     };
@@ -217,6 +219,7 @@ namespace
         usage.IsAirHeavy = &actionSettings == &actionSettingsSet.AirHeavyAttack;
         usage.IsDeath = &actionSettings == &actionSettingsSet.Dead;
         usage.IsSpin = IsOneOf(actionSettings, {&actionSettingsSet.AirAttack, &actionSettingsSet.SpinAttack, &actionSettingsSet.JustEvade});
+        usage.IsGroundSpin = &actionSettings == &actionSettingsSet.SpinAttack;
         usage.IsChargeUsed = std::any_of(actionSettings.Phases.begin(), actionSettings.Phases.end(),
             [](const LucianActionPhaseSettings& phase) { return phase.End == LucianPhaseEnd::Hold; });
         return usage;
@@ -283,6 +286,7 @@ namespace
                 isChanged |= NumberIf(usage.IsPodHold || (usage.IsAirHeavy && (phase.Phase == LucianPhase::Fall || phase.Phase == LucianPhase::Landing)),
                     "Fall speed", phase.FallSpeed);
                 isChanged |= NumberIf(usage.IsSpin, "Spin turns", phase.SpinTurns);
+                isChanged |= NumberIf(usage.IsGroundSpin, "Spin lean (deg)", phase.SpinLeanDegrees);
                 ImGui::TreePop();
             }
             ImGui::PopID();
@@ -914,6 +918,188 @@ namespace
     }
 }
 
+namespace
+{
+    bool DrawAfterimageCurve(LucianAfterimageSettings& settings)
+    {
+        using DirectX::SimpleMath::Vector2;
+        ImGui::TextUnformatted("Y（縦軸） 移動距離");
+        char distanceLabel[64]{};
+        char timeLabel[64]{};
+        std::snprintf(distanceLabel, sizeof(distanceLabel), "%.2f", settings.Distance);
+        std::snprintf(timeLabel, sizeof(timeLabel), "%.3f 秒", settings.FlightSeconds);
+        const float leftMargin = ImGui::CalcTextSize(distanceLabel).x + 12.0f;
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const ImVec2 size(std::max(leftMargin + 60.0f, ImGui::GetContentRegionAvail().x), ImGui::GetFontSize() * 10.0f);
+        ImGui::InvisibleButton("##AfterimageCurve", size);
+        constexpr float kPadding = 10.0f;
+        const float width = size.x - leftMargin - kPadding;
+        const float height = size.y - 2.0f * kPadding - ImGui::GetTextLineHeight();
+        const ImVec2 start(origin.x + leftMargin, origin.y + size.y - kPadding - ImGui::GetTextLineHeight());
+        const ImVec2 end(start.x + width, start.y - height);
+        const auto toScreen = [&](const Vector2& point)
+        {
+            return ImVec2(start.x + point.x * width, start.y - point.y * height);
+        };
+        const ImVec2 mouse = ImGui::GetMousePos();
+        const auto distanceSquared = [&](const Vector2& point)
+        {
+            const ImVec2 screen = toScreen(point);
+            const float dx = screen.x - mouse.x;
+            const float dy = screen.y - mouse.y;
+            return dx * dx + dy * dy;
+        };
+        static int s_DraggedPoint = -1;
+        if (ImGui::IsItemActivated())
+        {
+            const float first = distanceSquared(settings.LaunchControl);
+            const float second = distanceSquared(settings.BrakeControl);
+            s_DraggedPoint = -1;
+            if (std::min(first, second) <= kPadding * kPadding)
+            {
+                s_DraggedPoint = (first <= second) ? 0 : 1;
+            }
+        }
+        bool isChanged = false;
+        if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f) && s_DraggedPoint >= 0)
+        {
+            const bool isLaunch = s_DraggedPoint == 0;
+            Vector2& point = isLaunch ? settings.LaunchControl : settings.BrakeControl;
+            const Vector2 low = isLaunch ? Vector2::Zero : settings.LaunchControl;
+            const Vector2 high = isLaunch ? settings.BrakeControl : Vector2::One;
+            const Vector2 next(std::clamp((mouse.x - start.x) / width, low.x, high.x),
+                std::clamp((start.y - mouse.y) / height, low.y, high.y));
+            isChanged = point != next;
+            point = next;
+        }
+        if (ImDrawList* draw = ImGui::GetWindowDrawList())
+        {
+            const ImVec2 first = toScreen(settings.LaunchControl);
+            const ImVec2 second = toScreen(settings.BrakeControl);
+            const ImU32 grid = ImGui::GetColorU32(ImGuiCol_Border);
+            const ImU32 launch = IM_COL32(245, 173, 73, 255);
+            const ImU32 brake = IM_COL32(87, 190, 244, 255);
+            draw->AddRectFilled(origin, ImVec2(origin.x + size.x, origin.y + size.y), ImGui::GetColorU32(ImGuiCol_FrameBg));
+            for (int tick = 0; tick <= 4; ++tick)
+            {
+                const float fraction = static_cast<float>(tick) / 4.0f;
+                const float x = start.x + width * fraction;
+                const float y = start.y - height * fraction;
+                draw->AddLine(ImVec2(x, start.y), ImVec2(x, end.y), grid);
+                draw->AddLine(ImVec2(start.x, y), ImVec2(end.x, y), grid);
+            }
+            const ImU32 textColor = ImGui::GetColorU32(ImGuiCol_Text);
+            const float halfLine = ImGui::GetTextLineHeight() * 0.5f;
+            draw->AddText(ImVec2(origin.x + 2.0f, end.y - halfLine), textColor, distanceLabel);
+            draw->AddText(ImVec2(start.x - ImGui::CalcTextSize("0").x - 8.0f, start.y - halfLine), textColor, "0");
+            draw->AddText(ImVec2(start.x, start.y + kPadding), textColor, "0 秒");
+            draw->AddText(ImVec2(end.x - ImGui::CalcTextSize(timeLabel).x, start.y + kPadding), textColor, timeLabel);
+            draw->AddLine(start, first, launch);
+            draw->AddLine(end, second, brake);
+            draw->AddBezierCubic(start, first, second, end, ImGui::GetColorU32(ImGuiCol_Text), 2.5f, 64);
+            draw->AddCircleFilled(first, 5.0f, launch);
+            draw->AddCircleFilled(second, 5.0f, brake);
+        }
+        ImGui::TextUnformatted("X（横軸） 飛び出してからの時間（秒）");
+        ImGui::TextWrapped("白い線が急なほど速く進みます。オレンジの点で出だしを、青い点で止まり方を調整します。");
+        if (ImGui::TreeNode("制御点の座標（0 ～ 1）"))
+        {
+            // 制御点が重なったときも個別に調整できる。
+            isChanged |= ImGui::SliderFloat("出だしの点 X", &settings.LaunchControl.x, 0.0f, settings.BrakeControl.x, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            isChanged |= ImGui::SliderFloat("出だしの点 Y", &settings.LaunchControl.y, 0.0f, settings.BrakeControl.y, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            isChanged |= ImGui::SliderFloat("終わりの点 X", &settings.BrakeControl.x, settings.LaunchControl.x, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            isChanged |= ImGui::SliderFloat("終わりの点 Y", &settings.BrakeControl.y, settings.LaunchControl.y, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::TreePop();
+        }
+        return isChanged;
+    }
+}
+
+void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
+{
+    LucianAfterimages* afterimages = character.GetAfterimages();
+    if (!afterimages) return;
+    static std::uint64_t s_CharacterId = 0;
+    static bool s_IsModified = false;
+    static LucianAfterimageSettings s_Draft{};
+    static std::string s_Message;
+    if (s_CharacterId != character.GetId())
+    {
+        s_CharacterId = character.GetId();
+        if (s_IsModified)
+        {
+            afterimages->SetPlaybackSettings(s_Draft);
+        }
+    }
+    LucianAfterimageSettings settings = afterimages->GetSettings();
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Afterimage", "all Lucian", LucianDataLoader::kCharacterPath, s_IsModified);
+    if (action == ImGui_SettingsBar::Action::Save && LucianDataLoader::SaveAfterimagePlayback(settings, s_Message))
+    {
+        s_IsModified = false;
+        s_Message = "Saved afterimage playback.";
+    }
+    if (action == ImGui_SettingsBar::Action::Reload)
+    {
+        LucianCharacterData data;
+        if (LucianDataLoader::LoadCharacter(data, s_Message))
+        {
+            afterimages->SetPlaybackSettings(data.Afterimage);
+            settings = afterimages->GetSettings();
+            s_IsModified = false;
+            s_Message = "Reloaded afterimage playback.";
+        }
+    }
+    if (!s_Message.empty())
+    {
+        ImGui::TextWrapped("%s", s_Message.c_str());
+    }
+    ImGui::BeginChild("Afterimage settings");
+    ImGui::TextWrapped("分身は飛び出したあと、その場で止まり、最後に消えます。");
+    bool isChanged = ImGui::DragFloat("飛び出す距離", &settings.Distance, 0.01f, 0.001f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetItemTooltip("主役から各分身の停止位置までの距離です。Ctrl + クリックで直接入力できます。");
+    if (ImGui::BeginTable("Afterimage timing", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+    {
+        ImGui::TableSetupColumn("動き");
+        ImGui::TableSetupColumn("長さ（秒）");
+        ImGui::TableSetupColumn("開始 ～ 終了");
+        ImGui::TableHeadersRow();
+        double elapsed = 0.0;
+        const auto drawPhase = [&](const char* label, float& seconds, float minimum)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(label);
+            ImGui::TableNextColumn();
+            ImGui::PushID(label);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            isChanged |= ImGui::DragFloat("##seconds", &seconds, 0.01f, minimum, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("左右にドラッグして変更。Ctrl + クリックで秒数を入力できます。");
+            ImGui::PopID();
+            ImGui::TableNextColumn();
+            ImGui::Text("%.3f ～ %.3f 秒", elapsed, elapsed + seconds);
+            elapsed += seconds;
+        };
+        drawPhase("飛び出す", settings.FlightSeconds, 0.001f);
+        drawPhase("その場で止まる", settings.HoldSeconds, 0.0f);
+        drawPhase("消えていく", settings.FadeSeconds, 0.0f);
+        ImGui::EndTable();
+    }
+    ImGui::TextDisabled("スロー中も同じ秒数です。");
+    if (ImGui::CollapsingHeader("詳細：飛び出す速さのカーブ"))
+    {
+        isChanged |= DrawAfterimageCurve(settings);
+    }
+    if (isChanged)
+    {
+        afterimages->SetPlaybackSettings(settings);
+        s_Draft = settings;
+        s_IsModified = true;
+        s_Message.clear();
+    }
+    ImGui::EndChild();
+}
+
 void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianCharacter& character)
 {
     editor.Initialize(character);
@@ -1028,7 +1214,8 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     if (ImGui::CollapsingHeader("Attack and hitbox"))
     {
         ImGui::BeginDisabled(!usage.IsAttack);
-        isChanged |= Number("Blade hitbox radius", actionSettings.AttackHitboxRadius);
+        const char* hitboxRadiusLabel = usage.IsGroundSpin ? "Area hitbox radius" : "Blade hitbox radius";
+        isChanged |= Number(hitboxRadiusLabel, actionSettings.AttackHitboxRadius);
         isChanged |= DrawAttack(actionSettings.Attack);
         ImGui::EndDisabled();
         if (!usage.IsAttack)

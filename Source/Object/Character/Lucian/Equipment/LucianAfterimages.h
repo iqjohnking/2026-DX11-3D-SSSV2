@@ -18,11 +18,16 @@ class SkinnedModel;
 // 精密回避の残像。調整値は assets/settings/lucian.json の afterimage に置く。
 struct LucianAfterimageSettings
 {
+    // 正規化した時間と距離を表すベジェ曲線の制御点。
+    DirectX::SimpleMath::Vector2 LaunchControl{};
+    DirectX::SimpleMath::Vector2 BrakeControl{};
     // 飛び出す距離（ワールド単位）。
     float Distance = 0.0f;
-    // 飛び出して消えるまでの秒数（ゲーム時間）。
-    float Seconds = 0.0f;
-    // 開始時の不透明度（本体色と外輪郭の両方）。消えるまで線形に 0 へ向かう。
+    // 飛行・静止・消失の秒数。精密回避のスロー倍率を掛けずに進める。
+    float FlightSeconds = 0.0f;
+    float HoldSeconds = 0.0f;
+    float FadeSeconds = 0.0f;
+    // 開始時の不透明度（本体色と外輪郭の両方）。静止が終わってから線形に 0 へ向かう。
     float StartAlpha = 0.0f;
     // 面（本体）のリニア RGB。貼圖の色は使わず、この単色を簡易の陰影で塗る。
     DirectX::SimpleMath::Vector3 BodyColor{1.0f, 1.0f, 1.0f};
@@ -42,12 +47,24 @@ public:
     bool Initialize(std::shared_ptr<const SkinnedModel> model, const LucianAfterimageSettings& settings, std::string& error);
     // forward は水平な単位ベクトル。前・後・左・右はこの向きを基準にする。
     void Begin(const DirectX::SimpleMath::Matrix& modelWorld, const DirectX::SimpleMath::Vector3& forward);
+#if defined(_DEBUG)
+    const LucianAfterimageSettings& GetSettings() const { return m_Settings; }
+    void SetPlaybackSettings(const LucianAfterimageSettings& settings)
+    {
+        m_Settings.Distance = settings.Distance;
+        m_Settings.FlightSeconds = settings.FlightSeconds;
+        m_Settings.HoldSeconds = settings.HoldSeconds;
+        m_Settings.FadeSeconds = settings.FadeSeconds;
+        m_Settings.LaunchControl = settings.LaunchControl;
+        m_Settings.BrakeControl = settings.BrakeControl;
+    }
+#endif
     void Clear() { m_IsPlaying = false; }
     bool IsPlaying() const { return m_IsPlaying; }
-    // 再生中だけ使う。呼ぶたびに骨行列を写す。
+    // 飛行中と消える間は主役の姿勢を写し、静止中は姿勢を保つ。
     // outline は主役の外輪郭設定。太さだけ借り、色は設定の outlineColor に置き換える。
     void SetPose(const DirectX::SimpleMath::Matrix& modelWorld, const std::vector<DirectX::SimpleMath::Matrix>& bones, const OutlineSettings& outline);
-    void Update(float deltaTime) override;
+    void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
     void Draw() override;
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldTransparent; }
     // 描画が使う共用素材を先に読む。

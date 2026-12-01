@@ -113,6 +113,7 @@ public:
 
     // 向きに追従するもの（子機など）が使う向き。回転攻撃の間は回転につられないよう、回転の外側の向きを返す。
     float GetFollowYaw() const;
+    DirectX::SimpleMath::Matrix GetSpinAttackLeanWorld(DirectX::SimpleMath::Matrix world) const;
 
     // ===== 状態の判定 =====
     // 状態の分類はすべて LucianActionTable::kActionStates の一行で決める。ここで状態を列挙しない。
@@ -185,7 +186,8 @@ private:
 
     // 現在のActionを一回分進める。先行入力の開始、離地などによる中断、押し続けの規則、各ActionのPhase進行と終了を順に行う。
     void UpdateCurrentAction(const Input& input);
-    void FinishAction(bool isKeepingRunCameraShot = false);
+    enum class LiftedEnemies { Release, Keep };
+    void FinishAction(bool isKeepingRunCameraShot = false, LiftedEnemies liftedEnemies = LiftedEnemies::Release);
     void StartDashCooldown();
     // 刀の攻撃判定と当たり判定を閉じる。実装は LucianAction_AnimationEvents.cpp に置く。
     void CloseAttackHitbox();
@@ -242,8 +244,7 @@ private:
     bool BeginJustEvadeAttack();
     void UpdateJustEvadeAttack();
     void ApplyJustEvadeAttackMovement(const StageCollisionData& collision, float deltaTime);
-    // isReleasingEnemies が false なら、浮かせた敵はそのまま浮かせ、自分の時間切れで降ろす（空中攻撃へつなぐとき）。
-    void EndJustEvadeAttack(bool isReleasingEnemies = true);
+    void EndJustEvadeAttack(LiftedEnemies liftedEnemies);
     bool BeginRun();
 
     bool BeginAttackA(const DirectX::SimpleMath::Vector3& direction);
@@ -291,7 +292,7 @@ private:
     DirectX::SimpleMath::Vector3 UpdateAttackTurnAndVelocity(float speed, float deltaTime);
     static float GetAttackDistanceAt(float clipRatio, const LucianActionPhaseSettings& phase);
     float GetDashAttackDistanceAt(float clipRatio, const LucianActionPhaseSettings& phase) const;
-    void ApplySpinRotation();
+    void ApplySpinRotation(bool isEased = false);
     void FaceSpinExit(const DirectX::SimpleMath::Vector3& moveDirection);
 
     // ===== 状態・条件の判定 =====

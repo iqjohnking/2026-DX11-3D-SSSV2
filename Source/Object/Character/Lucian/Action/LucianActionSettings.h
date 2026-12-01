@@ -33,6 +33,7 @@ enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing, Charge };
 struct LucianActionPhaseSettings
 {
     bool IsValid() const;
+    bool IsSpinLeanDegreesValid() const;
     float GetDurationSeconds(float fullClipSeconds) const;
     // 終わる時刻が決まるPhaseの長さ（先行表示の基準）。入力待ち・接地・溜めなどは nullopt。
     std::optional<float> GetFixedEndSeconds(float fullClipSeconds) const;
@@ -50,6 +51,7 @@ struct LucianActionPhaseSettings
     // Phaseの間に水平に回る回数。整数なら開始時の向きへ戻る。0 は回らない。
     // SlowMotion の待機は負の値で逆方向へ回せる。
     float SpinTurns = 0.0f;
+    float SpinLeanDegrees = 0.0f;
     LucianPlaybackSettings Playback;
     // 開始時点で長さが決まる終了条件か（Action全体の進度や比率の窓を使える）。
     bool IsTimed() const

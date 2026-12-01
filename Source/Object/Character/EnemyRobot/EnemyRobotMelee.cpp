@@ -156,6 +156,15 @@ void EnemyRobotMelee::Update(float deltaTime)
         UpdateElectricArcs();
     }
 
+    if (!m_HasPlayedMeleeWarning && GetMeleeWarning().has_value())
+    {
+        m_HasPlayedMeleeWarning = true;
+        if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+        {
+            sounds->PlayOneShot("MeleeWarning");
+        }
+    }
+
     const std::optional<float> chargeProgress = GetActionController().GetElectricChargeProgress();
     if (m_GroundWarning && chargeProgress.has_value())
     {
@@ -221,6 +230,7 @@ void EnemyRobotMelee::SetElectricChargeArcsEnabled(bool isEnabled)
 
 void EnemyRobotMelee::OnElectricChargeStarted()
 {
+    m_HasPlayedMeleeWarning = false;
     SetElectricChargeArcsEnabled(true);
     m_IsChargeSoundActive = m_ChargeSound.Play("RobotElectricCharge");
 }
@@ -242,6 +252,7 @@ void EnemyRobotMelee::OnElectricDischarge()
         attack->Attack = settings.Attack;
         attack->IsEnabled = true;
         m_ElectricAttackRemainingSeconds = settings.ActiveSeconds;
+        m_DischargeEvadedTargets.clear();
         m_HasElectricDischargeHit = false;
     }
     m_DischargeParticles.EmitAt(groundCenter);
@@ -277,6 +288,14 @@ void EnemyRobotMelee::OnDeath()
     EnemyRobotBase::OnDeath();
 }
 
+void EnemyRobotMelee::IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId)
+{
+    if (attackId == m_ElectricAttackColliderId && std::ranges::find(m_DischargeEvadedTargets, targetId) == m_DischargeEvadedTargets.end())
+    {
+        m_DischargeEvadedTargets.push_back(targetId);
+    }
+}
+
 void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
 {
     for (std::size_t i = 0; i < events.size(); ++i)
@@ -285,7 +304,8 @@ void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, 
         if (event.OwnColliderId != m_ElectricAttackColliderId) continue;
 
         const CharacterBase* target = dynamic_cast<const CharacterBase*>(event.Other);
-        if (!target || !target->IsAlive() || !IsEnemyOf(*target))
+        const bool isEvaded = std::ranges::find(m_DischargeEvadedTargets, event.OtherObjectId) != m_DischargeEvadedTargets.end();
+        if (isEvaded || m_HasElectricDischargeHit || !target || !target->IsAlive() || !IsEnemyOf(*target))
         {
             responses[i].IsAccepted = false;
         }
@@ -294,7 +314,8 @@ void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, 
 
 void EnemyRobotMelee::OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)
 {
-    (void)ownColliderId;
+    if (ownColliderId != m_ElectricAttackColliderId) return;
+    if (std::ranges::find(m_DischargeEvadedTargets, other.GetId()) != m_DischargeEvadedTargets.end()) return;
     if (!IsAlive() || m_HasElectricDischargeHit || ownCollider.kind != ColliderKind::Attack || otherCollider.kind != ColliderKind::Hurt) return;
 
     const Collider* attack = FindCollider(m_ElectricAttackColliderId);

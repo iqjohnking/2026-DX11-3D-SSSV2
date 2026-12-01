@@ -1,7 +1,6 @@
 ﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include "Object/Character/Lucian/LucianCharacter.h"
-#include "Object/ObjectManager.h"
 
 using Vector3 = DirectX::SimpleMath::Vector3;
 
@@ -19,10 +18,7 @@ bool LucianActionController::BeginJustEvadeAttack()
     const LucianJustEvadeAttackSettings& settings = m_Character.m_ActionSettings.JustEvadeAttackLift;
     // 主役は動作終了まで浮く。敵が落ち始める時刻は別に設定する。
     const float holdSeconds = GetCurrentPhaseDurationSeconds() - settings.RiseSeconds;
-    // 範囲判定をこのフレームだけ開き、捕まえた敵を浮かせる（LucianCharacter::OnCollision の Launch）。
-    m_Character.m_JustEvadeLiftedIds.clear();
-    m_Character.OpenJustEvadeArea(LucianCharacter::JustEvadeAreaMode::Launch);
-    m_Character.EndJustEvadeAreaWindow();
+    m_Character.BeginJustEvadeAttackLaunch();
     // 主役も敵と同じ高さへ跳ぶ。攻撃は JSON の HitboxOn／HitboxOff で開く範囲判定が与える。
     m_Character.GetMovement().StartLift(settings.RiseHeight, settings.RiseSeconds, holdSeconds);
     // 前半の間は、姿を消し、本体の剣を隠して分身だけを振る。終われば姿が戻る。
@@ -36,25 +32,11 @@ void LucianActionController::ApplyJustEvadeAttackMovement(const StageCollisionDa
     m_Character.GetMovement().Update(m_Character.GetTransform(), collision, Vector3::Zero, false, deltaTime);
 }
 
-void LucianActionController::EndJustEvadeAttack(bool isReleasingEnemies)
+void LucianActionController::EndJustEvadeAttack(LiftedEnemies liftedEnemies)
 {
     m_Character.GetMovement().StopLift();
     m_Character.m_SwordSlashes.End(m_Character.m_Sword);
-    m_Character.DisableJustEvadeArea();
-    // Launch で浮かせた敵の浮遊を止める。
-    if (isReleasingEnemies)
-    {
-        for (std::uint64_t id : m_Character.m_JustEvadeLiftedIds)
-        {
-            ObjectBase* object = m_Character.m_Objects.FindObject(id);
-            CharacterBase* target = dynamic_cast<CharacterBase*>(object);
-            if (target)
-            {
-                target->StopLift();
-            }
-        }
-    }
-    m_Character.m_JustEvadeLiftedIds.clear();
+    m_Character.EndJustEvadeAttackLaunch(liftedEnemies == LiftedEnemies::Release);
 }
 
 void LucianActionController::UpdateJustEvadeAttack()
@@ -62,7 +44,5 @@ void LucianActionController::UpdateJustEvadeAttack()
     if (!IsPhaseFinished()) return;
 
     // 斬り終えたら通常の空中（AirIdle・重力・操作あり）へ戻す。敵は浮かせたままにし、空中攻撃へつなげる。
-    // ここで浮かせた敵の一覧を消すため、FinishAction の終了処理は敵を降ろさない。
-    EndJustEvadeAttack(false);
-    FinishAction();
+    FinishAction(false, LiftedEnemies::Keep);
 }

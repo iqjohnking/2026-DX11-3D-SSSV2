@@ -13,6 +13,35 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
+    float BezierCoordinate(float t, float first, float second)
+    {
+        const float remaining = 1.0f - t;
+        return 3.0f * remaining * t * (remaining * first + t * second) + t * t * t;
+    }
+
+    float GetDistanceRatio(float time, const LucianAfterimageSettings& settings)
+    {
+        if (time <= 0.0f) return 0.0f;
+        if (time >= 1.0f) return 1.0f;
+
+        // 横軸が経過時間になる曲線上の位置を二分探索する。
+        float low = 0.0f;
+        float high = 1.0f;
+        for (int step = 0; step < 24; ++step)
+        {
+            const float middle = (low + high) * 0.5f;
+            if (BezierCoordinate(middle, settings.LaunchControl.x, settings.BrakeControl.x) < time)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+        return BezierCoordinate((low + high) * 0.5f, settings.LaunchControl.y, settings.BrakeControl.y);
+    }
+
     constexpr const char* kVertexShaderPath = "shader/SU_SkinningVS.cso";
     constexpr const char* kPixelShaderPath = "shader/AfterimagePS.cso";
 }
@@ -48,12 +77,13 @@ bool LucianAfterimages::Initialize(std::shared_ptr<const SkinnedModel> model, co
 
 void LucianAfterimages::Begin(const Matrix& modelWorld, const Vector3& forward)
 {
-    if (!m_Model || m_Settings.Seconds <= 0.0f) return;
+    if (!m_Model || m_Settings.FlightSeconds <= 0.0f) return;
 
     const Vector3 right = Vector3::Up.Cross(forward);
     m_Directions = {forward, -forward, right, -right};
     m_ModelWorld = modelWorld;
     m_Anchor = modelWorld.Translation();
+    m_Bones.clear();
     m_ElapsedSeconds = 0.0f;
     m_IsPlaying = true;
 }
@@ -62,7 +92,14 @@ void LucianAfterimages::SetPose(const Matrix& modelWorld, const std::vector<Matr
 {
     if (!m_IsPlaying) return;
 
+    const bool isFlightFinished = m_ElapsedSeconds >= m_Settings.FlightSeconds;
+    const float fadeStartSeconds = m_Settings.FlightSeconds + m_Settings.HoldSeconds;
+    if (isFlightFinished && m_ElapsedSeconds < fadeStartSeconds && !m_Bones.empty()) return;
+
+    // 消える間は姿勢だけを更新し、飛び終えたときの位置を保つ。
+    const Vector3 position = isFlightFinished ? m_ModelWorld.Translation() : modelWorld.Translation();
     m_ModelWorld = modelWorld;
+    m_ModelWorld.Translation(position);
     m_Bones = bones;
     m_Appearance.Outline = outline;
     m_Appearance.Outline.IsEnabled = true;
@@ -70,12 +107,12 @@ void LucianAfterimages::SetPose(const Matrix& modelWorld, const std::vector<Matr
     m_Appearance.Outline.FarExpansion *= m_Settings.OutlineWidthScale;
 }
 
-void LucianAfterimages::Update(float deltaTime)
+void LucianAfterimages::UpdateFrame(float, float realDeltaTime)
 {
     if (!m_IsPlaying) return;
 
-    m_ElapsedSeconds += deltaTime;
-    if (m_ElapsedSeconds >= m_Settings.Seconds)
+    m_ElapsedSeconds += realDeltaTime;
+    if (m_ElapsedSeconds >= m_Settings.FlightSeconds + m_Settings.HoldSeconds + m_Settings.FadeSeconds)
     {
         m_IsPlaying = false;
     }
@@ -88,12 +125,16 @@ void LucianAfterimages::Draw()
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
 
-    const float ratio = std::clamp(m_ElapsedSeconds / m_Settings.Seconds, 0.0f, 1.0f);
-    // 最初に勢いよく飛び出し、終わりへ向かって減速する。
-    const float eased = 1.0f - (1.0f - ratio) * (1.0f - ratio);
-    const float distance = m_Settings.Distance * eased;
+    const float ratio = std::clamp(m_ElapsedSeconds / m_Settings.FlightSeconds, 0.0f, 1.0f);
+    const float distance = m_Settings.Distance * GetDistanceRatio(ratio, m_Settings);
+    const float fadeElapsed = m_ElapsedSeconds - (m_Settings.FlightSeconds + m_Settings.HoldSeconds);
+    float alpha = m_Settings.StartAlpha;
+    if (fadeElapsed > 0.0f && m_Settings.FadeSeconds > 0.0f)
+    {
+        alpha *= 1.0f - std::clamp(fadeElapsed / m_Settings.FadeSeconds, 0.0f, 1.0f);
+    }
     // 面は設定の単色、外輪郭は設定色。どちらも同じ不透明度で淡くなる。主役本体の色には触れない。
-    m_Appearance.Parameters.Tint = Vector4(m_Settings.BodyColor.x, m_Settings.BodyColor.y, m_Settings.BodyColor.z, m_Settings.StartAlpha * (1.0f - ratio));
+    m_Appearance.Parameters.Tint = Vector4(m_Settings.BodyColor.x, m_Settings.BodyColor.y, m_Settings.BodyColor.z, alpha);
     m_Appearance.Outline.Color = Color(m_Settings.OutlineColor.x, m_Settings.OutlineColor.y, m_Settings.OutlineColor.z, 1.0f);
 
     ModelDrawSettings settings;

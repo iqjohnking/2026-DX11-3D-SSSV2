@@ -118,6 +118,14 @@ Bullet* BulletManager::FindBullet(ColliderId id)
     return nullptr;
 }
 
+void BulletManager::RecordJustEvade(ColliderId attackId, std::uint64_t targetId, bool isDamageIgnored)
+{
+    if (Bullet* bullet = FindBullet(attackId))
+    {
+        bullet->JustEvadedTargets.push_back({targetId, isDamageIgnored});
+    }
+}
+
 void BulletManager::Update(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f || m_Bullets.empty()) return;
@@ -159,8 +167,12 @@ void BulletManager::Update(float deltaTime)
             const CharacterBase* target = dynamic_cast<const CharacterBase*>(&object);
             if (!target || !target->IsAlive() || !IsHostile(faction, target->GetFaction())) return false;
 
-            return shape.kind == ColliderKind::Hurt || (shape.kind == ColliderKind::Sensor &&
-                std::find(ignored.begin(), ignored.end(), object.GetId()) == ignored.end());
+            const std::vector<Bullet::EvadedTarget>::const_iterator found = std::ranges::find(ignored, object.GetId(), &Bullet::EvadedTarget::ObjectId);
+            if (found != ignored.end())
+            {
+                return shape.kind == ColliderKind::Hurt && !found->IsDamageIgnored;
+            }
+            return shape.kind == ColliderKind::Hurt || shape.kind == ColliderKind::Sensor;
         };
         sweep.OnHit = [this, id = bullet.AttackId, velocity = bullet.Velocity](const CollisionEvent& event)
         {
@@ -169,12 +181,10 @@ void BulletManager::Update(float deltaTime)
 
             if (event.OtherCollider.kind == ColliderKind::Sensor)
             {
-                if (std::find(current->JustEvadedTargets.begin(), current->JustEvadedTargets.end(), event.OtherObjectId) == current->JustEvadedTargets.end())
-                {
-                    current->JustEvadedTargets.push_back(event.OtherObjectId);
-                }
                 return;
             }
+            const std::vector<Bullet::EvadedTarget>::const_iterator found = std::ranges::find(current->JustEvadedTargets, event.OtherObjectId, &Bullet::EvadedTarget::ObjectId);
+            if (found != current->JustEvadedTargets.end() && found->IsDamageIgnored) return;
             CharacterBase* target = dynamic_cast<CharacterBase*>(event.Other);
             Vector3 knockbackVelocity = Vector3::Zero;
             if (target)

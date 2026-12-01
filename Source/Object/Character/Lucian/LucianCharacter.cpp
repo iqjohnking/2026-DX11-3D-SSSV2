@@ -41,6 +41,8 @@
 #include "Object/Character/Lucian/Equipment/LucianAfterimages.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
+#include "Object/Character/EnemyBase.h"
+#include "Object/Projectile/BulletManager.h"
 
 #include "Resource/ResourceManager.h"
 
@@ -265,7 +267,7 @@ bool LucianCharacter::Initialize(std::string& error)
     area.type = ColliderType::Cylinder;
     area.kind = ColliderKind::Attack;
     area.IsEnabled = false;
-    m_JustEvadeAttackColliderId = AddCollider(std::move(area)).GetId();
+    m_AttackAreaColliderId = AddCollider(std::move(area)).GetId();
     Collider shockwave;
     shockwave.type = ColliderType::Cylinder;
     shockwave.kind = ColliderKind::Attack;
@@ -410,12 +412,13 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     UpdateAreaMovementInput(realDeltaTime);
     // 前フレームの判定窓・発生した効果の記録を消す。
     m_Sword.BeginFrame();
-    m_IsJustEvadeAreaPassedThisFrame = m_IsJustEvadeAreaEnabled;
+    m_IsAttackAreaPassedThisFrame = m_IsAttackAreaEnabled;
     m_ActionController.BeginFrame();
     // 移動と Foot IK が使う地形の当たり判定を集める。
     const StageCollisionData& collision = m_Collision.CollectStageCollision();
 
     // ===== 3. 入力とAction（Actionの処理はすべてここから LucianActionController へ入る） =====
+    const bool isJustEvadingAtFrameStart = IsJustEvading();
     const Vector3 velocityBeforeMovement = GetMovement().GetVelocity();
     if (m_AnimationController.IsPreviewing())
     {
@@ -441,6 +444,12 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         m_ActionController.Update(input, collision, gameDeltaTime);
         // 対象の失効を確認し、死亡・削除時は次の敵を探す。
         UpdateLockOn();
+    }
+
+    // 回避と反撃の無敵が終わった次のフレームから、追加分を実時間で数える。
+    if (!isJustEvadingAtFrameStart && !IsJustEvading())
+    {
+        m_PostEvadeInvincibilityRemainingSeconds = std::max(0.0f, m_PostEvadeInvincibilityRemainingSeconds - realDeltaTime);
     }
 
     // ===== 4. Actionの後の見た目（移動と姿勢が確定してから行う） =====
@@ -469,7 +478,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 残像は主役の確定した姿勢を借りる。再生中でなければ何もしない。
     if (m_Afterimages)
     {
-        m_Afterimages->SetPose(GetHitModelWorld(), m_AnimationController.GetBoneMatrices(), m_Appearance.Outline);
+        m_Afterimages->SetPose(m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld()), m_AnimationController.GetBoneMatrices(), m_Appearance.Outline);
     }
     // 剣身に沿った攻撃判定。HitboxOn の間だけ有効。
     UpdateSwordCollider();
@@ -534,7 +543,7 @@ Matrix LucianCharacter::GetPodHoldGripShakeOffset(const Matrix& hitWorld) const
 
 void LucianCharacter::UpdateSkirt(float deltaTime)
 {
-    Matrix world = GetTransform().GetWorldMatrix();
+    Matrix world = m_ActionController.GetSpinAttackLeanWorld(GetTransform().GetWorldMatrix());
     world *= GetPodHoldSwayOffset(world);
     const Vector3& scale = GetTransform().GetScale();
     // 非等方拡縮では、最大軸を使って脚の厚みを保守的に覆う。
@@ -589,7 +598,7 @@ void LucianCharacter::ApplyPlayerPreferences(const PlayerPreferencesData& prefer
 
 void LucianCharacter::UpdateEarSprings(float deltaTime)
 {
-    Matrix world = GetTransform().GetWorldMatrix();
+    Matrix world = m_ActionController.GetSpinAttackLeanWorld(GetTransform().GetWorldMatrix());
     world *= GetPodHoldSwayOffset(world);
     m_AnimationController.ModifyLocalPose([&](const Skeleton& skeleton, std::vector<Matrix>& localPose)
     {
@@ -1003,22 +1012,57 @@ void LucianCharacter::StopEventEffects()
     m_ActiveEventEffects.clear();
 }
 
-void LucianCharacter::UpdateJustEvadeAreaCollider()
+void LucianCharacter::BeginJustEvadeAttackLaunch()
 {
-    Collider* area = FindCollider(m_JustEvadeAttackColliderId);
+    m_JustEvadeLiftedIds.clear();
+    // 捕まえた敵を浮かせるため、このフレームだけ判定を出す。
+    OpenAttackArea(AttackAreaMode::Launch);
+    EndAttackAreaWindow();
+}
+
+void LucianCharacter::EndJustEvadeAttackLaunch(bool isReleasingEnemies)
+{
+    DisableAttackArea();
+    if (isReleasingEnemies)
+    {
+        for (std::uint64_t id : m_JustEvadeLiftedIds)
+        {
+            if (CharacterBase* target = dynamic_cast<CharacterBase*>(m_Objects.FindObject(id)))
+            {
+                target->StopLift();
+            }
+        }
+    }
+    m_JustEvadeLiftedIds.clear();
+}
+
+void LucianCharacter::UpdateAttackAreaCollider()
+{
+    Collider* area = FindCollider(m_AttackAreaColliderId);
     if (!area) return;
 
     const AttackSettings* attackSettings = m_ActionController.GetActiveAttack();
-    if ((!m_IsJustEvadeAreaEnabled && !m_IsJustEvadeAreaPassedThisFrame) || !attackSettings)
+    if ((!m_IsAttackAreaEnabled && !m_IsAttackAreaPassedThisFrame) || !attackSettings)
     {
         area->IsEnabled = false;
         return;
     }
-    // 足元を中心に、水平は半径、上下は verticalRange ずつの円柱。
-    area->cylinder.Center = GetTransform().GetPosition();
-    const LucianJustEvadeAttackSettings& lift = m_ActionSettings.JustEvadeAttackLift;
-    area->cylinder.Radius = lift.Radius;
-    area->cylinder.Height = lift.VerticalRange * 2.0f;
+    if (m_ActionController.GetActionState() == ActionState::SpinAttack)
+    {
+        // 回転や傾きに関係なく、体の高さに合わせた円柱で判定する。
+        const BoundingCapsule& body = GetMovement().GetCapsule();
+        area->cylinder.Center = (body.StartPoint + body.EndPoint) * 0.5f;
+        area->cylinder.Radius = m_ActionSettings.SpinAttack.AttackHitboxRadius;
+        area->cylinder.Height = std::abs(body.EndPoint.y - body.StartPoint.y) + 2.0f * body.Radius;
+    }
+    else
+    {
+        // 反撃の円柱は足元を中心に、上下へ同じ高さだけ広げる。
+        const LucianJustEvadeAttackSettings& lift = m_ActionSettings.JustEvadeAttackLift;
+        area->cylinder.Center = GetTransform().GetPosition();
+        area->cylinder.Radius = lift.Radius;
+        area->cylinder.Height = lift.VerticalRange * 2.0f;
+    }
     area->Attack = *attackSettings;
     area->IsEnabled = true;
 }
@@ -1033,7 +1077,7 @@ void LucianCharacter::StartAfterimages()
     if (forward.LengthSquared() <= 1.0e-6f) return;
 
     forward.Normalize();
-    m_Afterimages->Begin(GetHitModelWorld(), forward);
+    m_Afterimages->Begin(m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld()), forward);
 }
 
 void LucianCharacter::UpdateShockwaveCollider()
@@ -1061,12 +1105,13 @@ void LucianCharacter::UpdateShockwaveCollider()
 
 void LucianCharacter::UpdateSwordCollider()
 {
-    // 反撃の範囲判定も、剣の判定と同じ時機に作る。
-    UpdateJustEvadeAreaCollider();
+    // 範囲判定も、剣の判定と同じ時機に作る。
+    UpdateAttackAreaCollider();
     UpdateShockwaveCollider();
-    // 分身は描画だけ。本体の剣を隠している間は、その判定も開かない。
+    // 分身と回転攻撃の剣は描画だけ。本体の剣の判定は開かない。
+    const bool isSpinAttack = m_ActionController.GetActionState() == ActionState::SpinAttack;
     BoundingCapsule capsule;
-    if (m_SwordSlashes.IsOriginalSwordHidden() || !m_Sword.TryGetAttackCollider(capsule))
+    if (isSpinAttack || m_SwordSlashes.IsOriginalSwordHidden() || !m_Sword.TryGetAttackCollider(capsule))
     {
         if (Collider* attack = FindCollider(m_SwordColliderId))
         {
@@ -1100,6 +1145,12 @@ void LucianCharacter::UpdateSwordCollider()
     attack->IsEnabled = true;
 }
 
+bool LucianCharacter::IsJustEvading() const
+{
+    const ActionState state = m_ActionController.GetActionState();
+    return state == ActionState::JustEvade || state == ActionState::JustEvadeAttack;
+}
+
 void LucianCharacter::UpdateCombatColliders()
 {
     const BoundingCapsule& capsule = GetMovement().GetCapsule();
@@ -1107,12 +1158,12 @@ void LucianCharacter::UpdateCombatColliders()
     // 回避は最短の長さの間だけ無敵。伸ばした分は通常どおり被弾する。
     const bool isDashInvincible = IsAlive() && !m_AnimationController.IsPreviewing() && m_ActionController.IsDashInvincible();
     const bool isGroundDash = actionState == ActionState::DashForward || actionState == ActionState::DashBackward;
-    const bool isJustEvading = actionState == ActionState::JustEvade || actionState == ActionState::JustEvadeAttack;
+    const bool isEvadeProtected = IsJustEvading() || m_PostEvadeInvincibilityRemainingSeconds > 0.0f;
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
         hurt->capsule = capsule;
         // 溜めきった重攻撃の詰め寄りの間も無敵（振りに入ったら戻る）。
-        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashInvincible && !isJustEvading &&
+        hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashInvincible && !isEvadeProtected &&
             !m_ActionController.IsHeavyRushing();
     }
     // 精密回避は地上の回避の無敵の間だけ判定する（空中回避は精密回避を持たない）。
@@ -1148,8 +1199,24 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
     // 一回の回避で複数の弾に触れても、成功演出・イベントは一度だけ。
     if (m_LastJustEvadeActionInstanceId == actionId) return;
 
+    // 同じ回避で同時に触れた別の攻撃は記録しない。
+    if (!event.Other)
+    {
+        if (const std::shared_ptr<BulletManager> bullets = BulletManager::GetInstance())
+        {
+            bullets->RecordJustEvade(event.OtherColliderId, GetId(), m_JustEvadeSettings.IsEvadedAttackIgnored);
+        }
+    }
+    else if (m_JustEvadeSettings.IsEvadedAttackIgnored)
+    {
+        if (EnemyBase* enemy = dynamic_cast<EnemyBase*>(event.Other))
+        {
+            enemy->IgnoreEvadedAttack(event.OtherColliderId, GetId());
+        }
+    }
     m_LastJustEvadeActionInstanceId = actionId;
     m_JustEvadeMessageRemainingSeconds = m_JustEvadeSettings.MessageSeconds;
+    m_PostEvadeInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
     m_ActionController.NotifyJustEvade();
 }
 
@@ -1165,9 +1232,9 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     if (!character || !character->IsAlive() || !IsEnemyOf(*character)) return;
 
     const Vector3 targetCenter = otherCollider.GetCenter();
-    const bool isJustEvadeArea = ownColliderId == m_JustEvadeAttackColliderId;
+    const bool isAttackArea = ownColliderId == m_AttackAreaColliderId;
     // 反撃の Launch：捕まえた敵を主役と同じ高さへ浮かせるだけで、攻撃は与えない。
-    if (isJustEvadeArea && m_JustEvadeAreaMode == JustEvadeAreaMode::Launch)
+    if (isAttackArea && m_AttackAreaMode == AttackAreaMode::Launch)
     {
         if (std::find(m_JustEvadeLiftedIds.begin(), m_JustEvadeLiftedIds.end(), other.GetId()) != m_JustEvadeLiftedIds.end()) return;
 
@@ -1179,7 +1246,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
         return;
     }
 
-    // Actionが変わったら命中記録を消す。地上の回転攻撃は一周ごと、反撃は HitboxOn ごとにも消す。
+    // Actionが変わったら命中記録を消す。多段攻撃は HitboxOn ごとにも消す。
     const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
     if (m_MeleeActionInstanceId != actionId)
     {
@@ -1193,9 +1260,9 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     if (IsBlockedByStage(targetCenter)) return;
 
     m_MeleeHitObjectIds.push_back(other.GetId());
-    // 方向は命中時に確定し、以後の旋回や判定移動には追従しない。剣は自身の前方、反撃の範囲は自身から相手への向き。
+    // 方向は命中時に確定する。剣は自身の前方、範囲攻撃は自身から相手への向き。
     Vector3 direction = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
-    if (isJustEvadeArea)
+    if (isAttackArea)
     {
         direction = targetCenter - GetTransform().GetPosition();
     }
@@ -1208,11 +1275,12 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
     character->TakeHit(hit);
     const Vector3 knockbackVelocity = character->GetMovement().GetKnockbackVelocity();
-    if (ownColliderId == m_SwordColliderId)
+    const bool isSpinAttack = isAttackArea && m_ActionController.GetActionState() == ActionState::SpinAttack;
+    if (ownColliderId == m_SwordColliderId || isSpinAttack)
     {
         EmitSwordHitEffect(ownCollider, otherCollider, m_Sword.GetSwingDirection(), knockbackVelocity);
     }
-    else if (isJustEvadeArea)
+    else if (isAttackArea)
     {
         // 反撃は本体の剣を振らないので、主役から敵への向きを横切る斬痕を、その向きを軸に毎回ランダムに回す。
         Vector3 toTarget = direction;
@@ -1433,12 +1501,13 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
             aimPosition ? &*aimPosition : nullptr);
     }
     UpdateDroneCameraPivot(droneYaw, is2D, isLockedOn, deltaTime);
-    m_SwordSlashes.Update(transform.GetWorldMatrix(), deltaTime, m_Sword);
+    const Matrix characterWorld = m_ActionController.GetSpinAttackLeanWorld(transform.GetWorldMatrix());
+    m_SwordSlashes.Update(characterWorld, deltaTime, m_Sword);
     if (m_SwordSlashes.IsOriginalSwordHidden()) return;
 
     // Animator の現在姿勢を渡す。武器側はキャラクターや入力を読み取らない。
     m_Sword.Update(
-        transform.GetWorldMatrix(),
+        characterWorld,
         m_AnimationController.GetNodeModelMatrix(m_Sword.GetGripNodeIndex()),
         m_AnimationController.GetNodeModelMatrix(m_Sword.GetBackNodeIndex()),
         IsCombatModeActive(),
@@ -1571,7 +1640,7 @@ void LucianCharacter::Draw()
     // 剣と無人機にも同じフェードを渡し、付属物の見え方を揃える。
     const AlphaDitherParams params = ResolveCameraDitherParams(m_CameraInteraction.GetSettings(), m_AlphaDitherParams);
     const float cameraOpacity = m_CameraInteraction.GetOpacity() * deathOpacity;
-    const Matrix hitWorld = GetHitModelWorld();
+    const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
     const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
     const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
     const Matrix modelWorld = hitWorld * swayOffset;
@@ -1617,7 +1686,7 @@ void LucianCharacter::DrawShadow()
 
     // 髪・服は両面を投影し、更新済みの骨姿勢をそのまま使う。
     const MeshRenderer* skirtMesh = m_SkirtCloth.GetRenderMesh();
-    const Matrix hitWorld = GetHitModelWorld();
+    const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
     const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
     const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
     if (!IsHiddenByJustEvadeAttack())
@@ -1700,6 +1769,7 @@ bool LucianCharacter::BeginVictory(const VictorySettings& settings)
     m_Drone.StopFiring();
     m_LockOn.Clear();
     m_JustEvadeMessageRemainingSeconds = 0.0f;
+    m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
     m_ActionController.StopSlowMotion();
     m_MeleeHitObjectIds.clear();
     SetInputEnabled(false);

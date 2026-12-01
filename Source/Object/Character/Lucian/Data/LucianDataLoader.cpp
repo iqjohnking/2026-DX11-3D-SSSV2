@@ -57,6 +57,12 @@ namespace
     {
         // 旧設定に残っている収刀の移動キャンセル値は使わない。
         object.erase("moveCancelTailSeconds");
+        JsonData::Read(object, "spinLeanDegrees", phase.SpinLeanDegrees, context);
+        if (!phase.IsSpinLeanDegreesValid())
+        {
+            JsonData::Fail(context + ".spinLeanDegrees", "expected an angle between zero and a right angle.");
+        }
+        object.erase("spinLeanDegrees");
         JsonData::CheckKeys(object, {"durationSeconds", "allowLedgeFall", "forwardDistance",
             "moveStartClipRatio", "moveEndClipRatio", "riseHeight", "fallSpeed", "spinTurns", "playback"}, isAllRequired, context);
         JsonData::Read(object, "durationSeconds", phase.DurationSeconds, context);
@@ -914,7 +920,16 @@ namespace
     {
         const std::string justContext = context + ".justEvade";
         const Json& just = JsonData::Object(document, "justEvade", context);
-        JsonData::CheckKeys(just, {"radiusScale", "messageSeconds", "slowTimeScale", "slowSeconds"}, true, justContext);
+        JsonData::CheckKeys(just, {"radiusScale", "messageSeconds", "slowTimeScale", "slowSeconds", "postInvincibilitySeconds", "ignoreEvadedAttack"}, false, justContext);
+        for (const char* key : {"radiusScale", "messageSeconds", "slowTimeScale", "slowSeconds"})
+        {
+            if (!just.contains(key))
+            {
+                JsonData::Fail(justContext + "." + key, "is required.");
+            }
+        }
+        JsonData::ReadNonNegative(just, "postInvincibilitySeconds", data.JustEvade.PostInvincibilitySeconds, justContext);
+        JsonData::Read(just, "ignoreEvadedAttack", data.JustEvade.IsEvadedAttackIgnored, justContext);
         JsonData::Read(just, "radiusScale", data.JustEvade.RadiusScale, justContext);
         JsonData::Read(just, "messageSeconds", data.JustEvade.MessageSeconds, justContext);
         JsonData::Read(just, "slowTimeScale", data.JustEvade.SlowTimeScale, justContext);
@@ -957,9 +972,48 @@ namespace
     {
         const std::string afterimageContext = context + ".afterimage";
         const Json& afterimage = JsonData::Object(document, "afterimage", context);
-        JsonData::CheckKeys(afterimage, {"distance", "seconds", "startAlpha", "bodyColor", "outlineColor", "outlineWidthScale"}, true, afterimageContext);
+        Json fields = afterimage;
+        if (fields.contains("curve"))
+        {
+            const std::string curveContext = afterimageContext + ".curve";
+            const Json& curve = JsonData::Object(afterimage, "curve", afterimageContext);
+            JsonData::CheckKeys(curve, {"launchTime", "launchDistance", "brakeTime", "brakeDistance"}, true, curveContext);
+            DirectX::SimpleMath::Vector2& launch = data.Afterimage.LaunchControl;
+            DirectX::SimpleMath::Vector2& brake = data.Afterimage.BrakeControl;
+            JsonData::Read(curve, "launchTime", launch.x, curveContext);
+            JsonData::Read(curve, "launchDistance", launch.y, curveContext);
+            JsonData::Read(curve, "brakeTime", brake.x, curveContext);
+            JsonData::Read(curve, "brakeDistance", brake.y, curveContext);
+            if (!(0.0f <= launch.x && launch.x <= brake.x && brake.x <= 1.0f))
+            {
+                JsonData::Fail(curveContext, "launchTime and brakeTime must be ordered within [0, 1].");
+            }
+            if (!(0.0f <= launch.y && launch.y <= brake.y && brake.y <= 1.0f))
+            {
+                JsonData::Fail(curveContext, "launchDistance and brakeDistance must be ordered within [0, 1].");
+            }
+            fields.erase("curve");
+        }
+        else
+        {
+            // 曲線を持たない旧データは従来の三次減速を再現する。
+            data.Afterimage.LaunchControl = {1.0f / 3.0f, 1.0f};
+            data.Afterimage.BrakeControl = {2.0f / 3.0f, 1.0f};
+        }
+        if (fields.contains("seconds"))
+        {
+            // 旧形式では全時間を飛行に使っていた。
+            JsonData::CheckKeys(fields, {"distance", "seconds", "startAlpha", "bodyColor", "outlineColor", "outlineWidthScale"}, true, afterimageContext);
+            JsonData::ReadPositive(fields, "seconds", data.Afterimage.FlightSeconds, afterimageContext);
+        }
+        else
+        {
+            JsonData::CheckKeys(fields, {"distance", "flightSeconds", "holdSeconds", "fadeSeconds", "startAlpha", "bodyColor", "outlineColor", "outlineWidthScale"}, true, afterimageContext);
+            JsonData::ReadPositive(fields, "flightSeconds", data.Afterimage.FlightSeconds, afterimageContext);
+            JsonData::ReadNonNegative(fields, "holdSeconds", data.Afterimage.HoldSeconds, afterimageContext);
+            JsonData::ReadNonNegative(fields, "fadeSeconds", data.Afterimage.FadeSeconds, afterimageContext);
+        }
         JsonData::ReadPositive(afterimage, "distance", data.Afterimage.Distance, afterimageContext);
-        JsonData::ReadPositive(afterimage, "seconds", data.Afterimage.Seconds, afterimageContext);
         JsonData::ReadPositive(afterimage, "startAlpha", data.Afterimage.StartAlpha, afterimageContext);
         JsonData::Read(afterimage, "bodyColor", data.Afterimage.BodyColor, afterimageContext);
         JsonData::Read(afterimage, "outlineColor", data.Afterimage.OutlineColor, afterimageContext);
@@ -1223,6 +1277,7 @@ namespace
         result["riseHeight"] = JsonData::Number(value.RiseHeight);
         result["fallSpeed"] = JsonData::Number(value.FallSpeed);
         result["spinTurns"] = JsonData::Number(value.SpinTurns);
+        result["spinLeanDegrees"] = JsonData::Number(value.SpinLeanDegrees);
         OrderedJson playback = OrderedJson::object();
         playback["playbackSpeed"] = JsonData::Number(value.Playback.PlaybackSpeed);
         playback["startClipRatio"] = JsonData::Number(value.Playback.StartClipRatio);
@@ -1412,6 +1467,33 @@ bool LucianDataLoader::SaveDroneProjectileCameraInteraction(const CameraInteract
     catch (const std::exception& exception) { error = exception.what(); return false; }
 }
 
+bool LucianDataLoader::SaveAfterimagePlayback(const LucianAfterimageSettings& settings, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kCharacterPath);
+        OrderedJson document = JsonFile::LoadOrdered(path);
+        DecodeCharacter(document);
+        OrderedJson& afterimage = document["afterimage"];
+        afterimage.erase("seconds");
+        afterimage["distance"] = JsonData::Number(settings.Distance);
+        afterimage["flightSeconds"] = JsonData::Number(settings.FlightSeconds);
+        afterimage["holdSeconds"] = JsonData::Number(settings.HoldSeconds);
+        afterimage["fadeSeconds"] = JsonData::Number(settings.FadeSeconds);
+        afterimage["curve"] = {
+            {"launchTime", JsonData::Number(settings.LaunchControl.x)},
+            {"launchDistance", JsonData::Number(settings.LaunchControl.y)},
+            {"brakeTime", JsonData::Number(settings.BrakeControl.x)},
+            {"brakeDistance", JsonData::Number(settings.BrakeControl.y)}
+        };
+        DecodeCharacter(document);
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception) { error = exception.what(); return false; }
+}
+
 bool LucianDataLoader::SaveBodySettings(const LucianSkirtSettings& skirt, const BoneSpringSettings& earSpring, std::string& error)
 {
     error.clear();
@@ -1471,6 +1553,8 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         just["messageSeconds"] = JsonData::Number(data.JustEvade.MessageSeconds);
         just["slowTimeScale"] = JsonData::Number(data.JustEvade.SlowTimeScale);
         just["slowSeconds"] = JsonData::Number(data.JustEvade.SlowSeconds);
+        just["ignoreEvadedAttack"] = data.JustEvade.IsEvadedAttackIgnored;
+        just["postInvincibilitySeconds"] = JsonData::Number(data.JustEvade.PostInvincibilitySeconds);
         OrderedJson& lock = document["lockOn"];
         lock["acquireDistance"] = JsonData::Number(data.LockOn.AcquireDistance);
         lock["releaseDistance"] = JsonData::Number(data.LockOn.ReleaseDistance);
@@ -1512,6 +1596,10 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
         OrderedJson document = JsonFile::LoadOrdered(path);
         DecodeCharacter(document);
         document["phaseDefaults"].erase("moveCancelTailSeconds");
+        if (!document["phaseDefaults"].contains("spinLeanDegrees"))
+        {
+            document["phaseDefaults"]["spinLeanDegrees"] = JsonData::Number(LucianActionPhaseSettings{}.SpinLeanDegrees);
+        }
         for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
         {
             const char* name = row.Name;

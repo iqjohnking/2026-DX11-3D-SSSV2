@@ -4,6 +4,7 @@
 #include "Object/Character/EnemyRobot/Action/EnemyRobotMeleeActionController.h"
 #include <array>
 #include <cstddef>
+#include <vector>
 
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 #include "Object/Character/EnemyRobot/AI/EnemyRobotMeleeAIController.h"
@@ -20,6 +21,7 @@ public:
     const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttackSettings; }
     bool Initialize(std::string& error) override;
     bool InitializeGroundWarning(std::weak_ptr<ObjectBase> owner, std::string& error);
+    void IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId) override;
     void SetActive(bool isActive) override;
     void Update(float deltaTime) override;
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
@@ -58,6 +60,8 @@ private:
     std::size_t m_RightArmBoneIndex = 0;
     ColliderId m_ElectricAttackColliderId = 0;
     float m_ElectricAttackRemainingSeconds = 0.0f;
+    bool m_HasPlayedMeleeWarning = false;
+    std::vector<std::uint64_t> m_DischargeEvadedTargets;
     bool m_HasElectricDischargeHit = false;
     // 放電前の中断時だけ充電音を止める。
     bool m_IsChargeSoundActive = false;

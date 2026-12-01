@@ -96,6 +96,7 @@ public:
     bool IsFaceSDFEnabled() const { return m_IsFaceSDFEnabled; }
     void SetFaceSDFEnabled(bool isEnabled) { m_IsFaceSDFEnabled = isEnabled; }
 #if defined(_DEBUG)
+    LucianAfterimages* GetAfterimages() { return m_Afterimages.get(); }
     // 現在の設定を編集稿の初期値に使う。
     LucianRenderingSettings GetRenderingSettings() const;
     const CameraInteractionSettings& GetDroneProjectileCameraInteraction() const { return m_Drone.GetProjectileCameraInteraction(); }
@@ -146,6 +147,7 @@ public:
     bool IsShadowCaster() const override { return IsAlive(); }
     // 歩き・小走り・走りの足跡は、足音の Action イベントと同じ瞬間に押す。
     bool IsFootstepTimed() const override { return true; }
+    bool IsSlideFootprintAction() const override { return GetActionState() == ActionState::SpinAttack; }
     // 主役は距離フェードだけを使う。避障と遮蔽の対象にはならない（場面の読み込みで禁止している）。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 #if defined(_DEBUG)
@@ -186,23 +188,26 @@ private:
     void ResetSkirtMotion();
     void UpdateEarSprings(float deltaTime);
     void UpdateSwordCollider();
+    bool IsJustEvading() const;
     void UpdateCombatColliders();
-    // 精密回避の反撃の範囲判定（主役を中心とする円柱）。剣の判定と同じく窓を開閉し、命中は OnCollision で処理する。
+    // 回転攻撃と精密回避の反撃は、主役を中心とする円柱の判定窓を使う。
     // Launch は捕まえた敵を浮かせるだけ、Damage は攻撃を与える。
-    enum class JustEvadeAreaMode { Launch, Damage };
-    void OpenJustEvadeArea(JustEvadeAreaMode mode)
+    enum class AttackAreaMode { Launch, Damage };
+    void OpenAttackArea(AttackAreaMode mode)
     {
-        m_JustEvadeAreaMode = mode;
-        m_IsJustEvadeAreaEnabled = m_IsJustEvadeAreaPassedThisFrame = true;
+        m_AttackAreaMode = mode;
+        m_IsAttackAreaEnabled = m_IsAttackAreaPassedThisFrame = true;
     }
-    void EndJustEvadeAreaWindow() { m_IsJustEvadeAreaEnabled = false; }
-    void DisableJustEvadeArea() { m_IsJustEvadeAreaEnabled = m_IsJustEvadeAreaPassedThisFrame = false; }
+    void EndAttackAreaWindow() { m_IsAttackAreaEnabled = false; }
+    void DisableAttackArea() { m_IsAttackAreaEnabled = m_IsAttackAreaPassedThisFrame = false; }
     // 反撃の前半（分身が斬っている間）だけ姿を消す。分身の演出が終われば姿が戻る。
     bool IsHiddenByJustEvadeAttack() const
     {
         return m_ActionController.GetActionState() == ActionState::JustEvadeAttack && m_SwordSlashes.IsActive();
     }
-    void UpdateJustEvadeAreaCollider();
+    void BeginJustEvadeAttackLaunch();
+    void EndJustEvadeAttackLaunch(bool isReleasingEnemies);
+    void UpdateAttackAreaCollider();
     // 精密回避の残像を、今の位置と向きから始める。
     void StartAfterimages();
     // 着地爆発は同じ相手へ一度だけ当てる。前の攻撃の命中記録は引き継がない。
@@ -231,22 +236,23 @@ private:
     ColliderId m_BodyColliderId = 0;
     ColliderId m_HurtColliderId = 0;
     ColliderId m_JustEvadeColliderId = 0;
-    // 精密回避の反撃の範囲判定。剣の判定とは別に持つ。
-    ColliderId m_JustEvadeAttackColliderId = 0;
+    // 回転攻撃と反撃で共用する範囲判定。
+    ColliderId m_AttackAreaColliderId = 0;
     // 空中重攻撃の着地爆発の範囲判定。Shockwave イベントの次の判定更新で、一フレームだけ開く。
     ColliderId m_ShockwaveColliderId = 0;
     bool m_IsShockwavePending = false;
     LucianAirHeavyShockwaveSettings m_ShockwaveSettings{};
-    JustEvadeAreaMode m_JustEvadeAreaMode = JustEvadeAreaMode::Damage;
-    bool m_IsJustEvadeAreaEnabled = false;
+    AttackAreaMode m_AttackAreaMode = AttackAreaMode::Damage;
+    bool m_IsAttackAreaEnabled = false;
     // 一フレームで開閉した窓も、そのフレームの衝突判定へ渡す。
-    bool m_IsJustEvadeAreaPassedThisFrame = false;
-    // Launch で浮かせた敵と浮遊の長さ。反撃の終了時に浮遊を止める。
+    bool m_IsAttackAreaPassedThisFrame = false;
+    // 反撃の Launch で浮かせた敵。中断時に浮遊を解除する。
     std::vector<std::uint64_t> m_JustEvadeLiftedIds;
     // 敵を上昇させた後に、その高さで浮かせたままにする秒数。
     LucianJustEvadeSettings m_JustEvadeSettings{};
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
+    float m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
     ColliderId m_SwordColliderId = 0;
     // 命中したオブジェクト Id を記録し、同じ攻撃での連続命中を防ぐ。
     std::uint64_t m_MeleeActionInstanceId = 0;

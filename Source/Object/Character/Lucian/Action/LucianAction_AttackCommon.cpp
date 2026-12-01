@@ -51,10 +51,10 @@ Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float d
     return m_AttackMoveDirection * speed;
 }
 
-// ===== 回転（空中攻撃と回転派生で共用） =====
+// ===== 回転（空中攻撃・回転派生・精密回避で共用） =====
 
 // 開始時の向きから、Phaseの長さで SpinTurns 回だけ水平に回す。整数回なら回り終えたときに元の向きへ戻る。
-void LucianActionController::ApplySpinRotation()
+void LucianActionController::ApplySpinRotation(bool isEased)
 {
     const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
     if (!phase) return;
@@ -62,10 +62,16 @@ void LucianActionController::ApplySpinRotation()
     const float durationSeconds = GetPhaseDurationSeconds(*phase);
     if (durationSeconds <= 0.0f) return;
 
-    const float phaseRatio = std::clamp(GetCurrentPhaseElapsedSeconds() / durationSeconds, 0.0f, 1.0f);
-    Vector3 rotation = m_Character.GetTransform().GetRotation();
-    rotation.y = m_ActionStartYaw + DirectX::XM_2PI * phase->SpinTurns * phaseRatio;
-    m_Character.GetTransform().SetRotation(rotation);
+    float spinProgress = std::clamp(GetCurrentPhaseElapsedSeconds() / durationSeconds, 0.0f, 1.0f);
+    if (isEased)
+    {
+        // 回転の始めと終わりをゆっくりにし、中間で最も速くする。
+        spinProgress = spinProgress * spinProgress * (3.0f - 2.0f * spinProgress);
+    }
+    Transform& transform = m_Character.GetTransform();
+    Vector3 rotation = transform.GetRotation();
+    rotation.y = m_ActionStartYaw + DirectX::XM_2PI * phase->SpinTurns * spinProgress;
+    transform.SetRotation(rotation);
 }
 
 // 回転を終えたときの向き。moveDirection（ワールド座標）があればその方向、なければ開始時の向きへ揃え、

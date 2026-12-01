@@ -7,7 +7,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 0.45,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -47,7 +47,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 1.25,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -57,7 +57,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 1.2,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -67,7 +67,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 1.4,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -77,7 +77,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 0.55,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -97,7 +97,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 0.9,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -127,7 +127,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 0.9,
+            "volume": 0.55,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -135,7 +135,7 @@
             "files": ["assets/sound/se/robot_move_01.wav"],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 2,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -167,11 +167,19 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "MeleeWarning": {
+            "files": ["assets/sound/se/melee_attack_warning.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 1.25,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "LucianDeath": {
             "files": ["assets/sound/se/boost_junp_2_for_death.wav"],
             "category": "SE",
             "loop": false,
-            "volume": 3.0,
+            "volume": 1.5,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -181,7 +189,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 0.9,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -191,7 +199,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 0.9,
+            "volume": 0.75,
             "minSpeed": 1,
             "maxSpeed": 1
         },
@@ -202,7 +210,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 1.3,
             "minSpeed": 0.7,
             "maxSpeed": 1.2
         },
@@ -213,7 +221,7 @@
             ],
             "category": "SE",
             "loop": false,
-            "volume": 1,
+            "volume": 1.3,
             "minSpeed": 0.7,
             "maxSpeed": 1.2
         },

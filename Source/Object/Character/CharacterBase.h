@@ -27,6 +27,7 @@ public:
     std::uint32_t GetFootstepCount() const { return m_FootstepCount; }
     void CountFootstep() { ++m_FootstepCount; }
     virtual bool IsFootstepTimed() const { return false; }
+    virtual bool IsSlideFootprintAction() const { return false; }
     CharacterMovementComponent& GetMovement() { return m_Movement; }
     const CharacterMovementComponent& GetMovement() const { return m_Movement; }
     // 打ち上げ。既定は移動だけを持ち上げる。打ち上げ中の行動を決める種類は上書きする。

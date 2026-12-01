@@ -31,7 +31,12 @@ struct Bullet
     AttackSettings Attack{};
     CharacterFaction Faction = CharacterFaction::Neutral;
     ColliderId AttackId = 0;
-    std::vector<std::uint64_t> JustEvadedTargets; // 同じ弾で同じ相手の Just を繰り返さない。
+    struct EvadedTarget
+    {
+        std::uint64_t ObjectId = 0;
+        bool IsDamageIgnored = false;
+    };
+    std::vector<EvadedTarget> JustEvadedTargets;
     bool IsCharacterHit = false; // 地形より手前でキャラクターに当たった。地形の命中特效を重ねない。
 };
 
@@ -54,6 +59,7 @@ public:
     std::optional<std::uint32_t> FindStyle(const std::string& name) const;
     // 不正な値の弾は作らない。
     void Spawn(const Bullet& bullet);
+    void RecordJustEvade(ColliderId attackId, std::uint64_t targetId, bool isDamageIgnored);
     void Update(float deltaTime);
     void EndFrame(); // 全衝突通知が終わってから弾を回収する。
     // 不透明な弾を描き、深度を書く。不透明なオブジェクトの直後に呼ぶ。

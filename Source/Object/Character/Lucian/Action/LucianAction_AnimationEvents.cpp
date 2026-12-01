@@ -64,7 +64,7 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     if (kind == LucianActionEventKind::HitboxOff)
     {
         m_Character.m_Sword.EndAttackHitboxWindow();
-        m_Character.EndJustEvadeAreaWindow();
+        m_Character.EndAttackAreaWindow();
     }
     else if (kind == LucianActionEventKind::HitboxOn)
     {
@@ -73,13 +73,14 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 
         if (!m_Character.GetMovement().IsGrounded() && !IsAirAction(m_ActionState)) return;
 
-        // 精密回避の反撃は剣ではなく、主役を中心とする範囲で判定する。一段ごとに同じ相手へ再び命中できるようにする。
-        if (m_ActionState == ActionState::JustEvadeAttack)
+        // 範囲攻撃は新しい判定窓で、同じ相手へ再び命中できるようにする。
+        if (m_ActionState == ActionState::SpinAttack || m_ActionState == ActionState::JustEvadeAttack)
         {
             m_Character.m_MeleeHitObjectIds.clear();
-            m_Character.OpenJustEvadeArea(LucianCharacter::JustEvadeAreaMode::Damage);
-            return;
+            m_Character.OpenAttackArea(LucianCharacter::AttackAreaMode::Damage);
+            if (m_ActionState == ActionState::JustEvadeAttack) return;
         }
+        // 回転攻撃では剣の窓を軌跡の描画に使う。
         m_Character.m_Sword.EnableAttackHitbox(settings->AttackHitboxRadius, settings->Attack.Strength);
     }
     else if (kind == LucianActionEventKind::Shockwave)
@@ -235,13 +236,13 @@ void LucianActionController::CloseAttackHitbox()
     {
         attack->IsEnabled = false;
     }
-    m_Character.DisableJustEvadeArea();
+    m_Character.DisableAttackArea();
     m_Character.m_IsShockwavePending = false;
     if (Collider* shockwave = m_Character.FindCollider(m_Character.m_ShockwaveColliderId))
     {
         shockwave->IsEnabled = false;
     }
-    if (Collider* area = m_Character.FindCollider(m_Character.m_JustEvadeAttackColliderId))
+    if (Collider* area = m_Character.FindCollider(m_Character.m_AttackAreaColliderId))
     {
         area->IsEnabled = false;
     }

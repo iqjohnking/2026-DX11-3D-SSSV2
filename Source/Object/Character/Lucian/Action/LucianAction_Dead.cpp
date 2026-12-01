@@ -18,6 +18,7 @@ void LucianCharacter::OnDeath()
         body->IsEnabled = false;
     }
     m_JustEvadeMessageRemainingSeconds = 0.0f;
+    m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
     StopEventEffects();
     m_LockOn.Clear();
     m_Drone.StopFiring();

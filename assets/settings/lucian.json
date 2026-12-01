@@ -3,12 +3,22 @@
     "justEvade": {
         "radiusScale": 1.0,
         "messageSeconds": 1.0,
+        "ignoreEvadedAttack": true,
+        "postInvincibilitySeconds": 0.35,
         "slowTimeScale": 0.2,
         "slowSeconds": 0.8
     },
     "afterimage": {
-        "distance": 2.5,
-        "seconds": 0.3,
+        "curve": {
+            "launchTime": 0.25128207,
+            "launchDistance": 0.0,
+            "brakeTime": 0.25128207,
+            "brakeDistance": 1.0
+        },
+        "distance": 1.8,
+        "flightSeconds": 0.28,
+        "holdSeconds": 0.02,
+        "fadeSeconds": 0.3,
         "startAlpha": 0.4,
         "bodyColor": [
             0.7,
@@ -1420,7 +1430,8 @@
             ]
         },
         "SpinAttack": {
-            "maxSpeed": 4.0,
+            "maxSpeed": 5.0,
+            "attackHitboxRadius": 1.5,
             "attack": {
                 "damage": 5,
                 "strength": "Light"
@@ -1429,17 +1440,37 @@
                 {
                     "name": "HitboxOn",
                     "phase": "Main",
-                    "atPhaseRatio": 0.0
-                },
-                {
-                    "name": "HitboxOff",
-                    "phase": "Main",
-                    "atPhaseRatio": 0.95
+                    "atPhaseSeconds": 0.0
                 },
                 {
                     "name": "Sound:AttackA",
                     "phase": "Main",
                     "atPhaseRatio": 0.0
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.25
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.27
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.41
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.43
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.665
                 }
             ],
             "phases": [
@@ -1447,9 +1478,10 @@
                     "name": "Main",
                     "animation": "AirAttack",
                     "end": "Time",
-                    "durationSeconds": 0.8,
+                    "durationSeconds": 0.7,
                     "allowLedgeFall": false,
-                    "spinTurns": 3.0
+                    "spinTurns": 3.0,
+                    "spinLeanDegrees": 15.0
                 }
             ]
         }
@@ -1709,6 +1741,7 @@
         },
         "riseHeight": 0.0,
         "fallSpeed": 0.0,
-        "spinTurns": 0.0
+        "spinTurns": 0.0,
+        "spinLeanDegrees": 0.0
     }
 }
