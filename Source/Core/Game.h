@@ -60,6 +60,8 @@ public:
     bool HasPendingDisplaySettings() const { return m_HasPendingDisplaySettings; }
     void RequestDisplaySettings(const PlayerPreferencesData& preferences);
     bool CompleteDisplaySettings(bool isApplied);
+    // 拒否した表示設定を元に戻せなかった時、実際の画面状態を偏好へ記録して知らせる。
+    void RecordDisplayRestoreFailure(int windowMode, int resolution);
     int GetMaxResolution() const;
     HRESULT SetRenderSize(int resolution);
     const std::string& GetDisplaySettingsMessage() const { return m_DisplaySettingsMessage; }

@@ -924,6 +924,20 @@ bool Game::CompleteDisplaySettings(bool isApplied)
     return true;
 }
 
+void Game::RecordDisplayRestoreFailure(int windowMode, int resolution)
+{
+    // 他の選択値は ApplyPlayerPreferences が変えていないので、画面の二項目だけ実際に合わせる。
+    m_PlayerPreferences.WindowMode = windowMode;
+    m_PlayerPreferences.Resolution = resolution;
+    m_IsPreferencesDirty = true;
+    SavePreferencesIfDirty();
+    m_DisplaySettingsMessage = "表示設定を元に戻せませんでした。";
+    if (m_PauseMenu)
+    {
+        m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
+    }
+}
+
 bool Game::UpdatePauseMenu()
 {
     if (!m_PauseMenu) return false;

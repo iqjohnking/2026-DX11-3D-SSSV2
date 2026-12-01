@@ -241,7 +241,19 @@ int Application::MainLoop()
                 }
                 else
                 {
-                    if (isApplied) ApplyDisplaySettings(previous);
+                    if (isApplied)
+                    {
+                        // 画面はすでに requested。戻しが途中で失敗した時の内部復元先もこちらにする。
+                        m_AppliedResolution = requested.Resolution;
+                        if (ApplyDisplaySettings(previous))
+                        {
+                            m_AppliedResolution = previous.Resolution;
+                        }
+                        else
+                        {
+                            m_Game->RecordDisplayRestoreFailure(m_IsFullscreen ? 1 : 0, m_AppliedResolution);
+                        }
+                    }
                     if (!m_HasAppliedDisplaySettings && !m_HasTriedDisplayFallback)
                     {
                         m_HasTriedDisplayFallback = true;

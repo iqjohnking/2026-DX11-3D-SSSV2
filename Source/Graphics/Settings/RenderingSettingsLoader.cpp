@@ -23,7 +23,7 @@ namespace
     void CheckDocument(const Json& document)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "bloom", "colorGrading", "fxaa", "outline", "defaultAlphaDither", "lucian"}, true,
+        JsonData::CheckKeys(document, {"formatVersion", "shadow", "toneMapping", "bloom", "colorGrading", "fxaa", "outline", "defaultAlphaDither", "lucian"}, false,
             RenderingSettingsLoader::kPath);
     }
 
@@ -284,7 +284,16 @@ namespace
         return params;
     }
 
-    // 文書全体を検証する。一部だけを書き換えた保存前にも同じ検証を通す。
+    // 実行時に必要な区画だけを読めるよう、ここでは文書の共通部分だけを確認する。
+    Json LoadDocument()
+    {
+        Json document = JsonData::LoadAsset(RenderingSettingsLoader::kPath);
+        CheckDocument(document);
+        return document;
+    }
+
+#if defined(_DEBUG)
+    // 一部だけを書き換える場合も、保存前後で全区画を確認する。
     void ValidateDocument(const Json& document)
     {
         CheckDocument(document);
@@ -298,15 +307,6 @@ namespace
         DecodeLucian(document);
     }
 
-    // 読み取れる文書だけを返す。壊れた元ファイルは上書きしない。
-    Json LoadDocument()
-    {
-        Json document = JsonData::LoadAsset(RenderingSettingsLoader::kPath);
-        ValidateDocument(document);
-        return document;
-    }
-
-#if defined(_DEBUG)
     // 一部の区画だけを書き換える保存用。手書きの項目順を保って読み込む。
     OrderedJson LoadEditableDocument()
     {

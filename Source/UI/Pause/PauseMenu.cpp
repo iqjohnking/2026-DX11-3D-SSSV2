@@ -27,7 +27,12 @@ void PauseMenu::Open(int authoredShadowQuality)
     m_IsHudVisible = true;
 }
 
-void PauseMenu::Close() { m_Screen = Screen::Closed; m_IsHudVisible = true; }
+void PauseMenu::Close()
+{
+    m_Screen = Screen::Closed;
+    m_IsHudVisible = true;
+    m_Message.clear();
+}
 
 void PauseMenu::EnterPhotoMode()
 {
