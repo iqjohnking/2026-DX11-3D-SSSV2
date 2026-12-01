@@ -22,9 +22,9 @@
 
 ## 12.3 Inspector：物件屬性
 
-編輯選取物件的位置、Y 軸旋轉、縮放、尺寸（依形狀不同）、啟用狀態、染色，以及和鏡頭的互動（是否擋鏡頭、遮住玩家時是否淡化、近遠距離淡出）。
+編輯選取物件的位置、旋轉、縮放、尺寸（依形狀不同）、啟用狀態、染色，以及和鏡頭的互動（是否擋鏡頭、遮住玩家時是否淡化、近遠距離淡出）。建築可調整 X、Y、Z 軸旋轉，模型、碰撞盒與斜坡會一起旋轉。用擺放工具移動建築時，底部貼地偏移會依旋轉後的模型範圍計算。 [擺放工具](../../../Source/Tools/Editor/Scene/ScenePlacementTool.cpp)
 
-- **限制**：旋轉只有 Yaw。描邊是「每種物件類型」共用的設定，不在這裡。
+- **限制**：其他物件仍沿用各自的旋轉限制。描邊是「每種物件類型」共用的設定。
 - **實作**：[ImGui_Transform.cpp](../../../Source/Tools/Editor/Scene/ImGui_Transform.cpp)、[ImGui_SceneEditor.cpp](../../../Source/Tools/Editor/Scene/ImGui_SceneEditor.cpp)
 
 ## 12.4 Area 與鏡頭、光照 Profile

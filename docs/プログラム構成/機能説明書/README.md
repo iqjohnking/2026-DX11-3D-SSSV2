@@ -1,11 +1,11 @@
 # V2 專案功能說明書
 
-依系統分 12 章、88 個條目，說明每項功能「做什麼、怎麼做、用了什麼技巧、在哪裡調整、有什麼限制」。
+依系統分 12 章、91 個條目，說明每項功能「做什麼、怎麼做、用了什麼技巧、在哪裡調整、有什麼限制」。
 
 | 項目 | 內容 |
 | --- | --- |
 | 原始整理基準 | commit `beb1c1d`（Add animated title showcase with lighting controls and opening BGM） |
-| 更新日期 | 2026 年 11 月 20 日（繪製責任、初始化與相關連結的局部更新） |
+| 更新日期 | 2026 年 12 月 1 日（補記當日推送的實作，截至 `77d8001`） |
 | 查證方式 | 閱讀原始碼、Shader 與設定檔；沒有實際執行遊戲驗證畫面與手感 |
 
 2026-11-20 局部核對第 6、7、9、10、11 章的繪圖層、物件初始化與相關實作路徑；其餘內容仍以原整理基準與章內記錄為範圍，沒有宣稱全部功能已重新驗證。繪製與初始化的完整責任分工見 [架構說明](../rendering.md)，文件分類見 [文件首頁](../../README.md)。
@@ -18,8 +18,8 @@
 | --- | --- | --- |
 | [1 玩家動作與戰鬥](01_player_combat.md) | 移動、閃避、跳躍、連段、蓄力、判定、受擊、精準迴避 | 10 |
 | [2 劍、無人機與鎖定](02_equipment_lockon.md) | 劍掛接、無人機瞄準與射擊、抓機緩降、鎖定與換敵 | 6 |
-| [3 敵人](03_enemies.md) | 追蹤、繞障、放電、彈幕、受擊與死亡 | 5 |
-| [4 攝影機](04_camera.md) | 鏡頭模式、Camera Arm、避障、遮擋淡化、鎖定構圖、震動 | 8 |
+| [3 敵人](03_enemies.md) | 追蹤、繞障、放電與預警、彈幕、受擊與死亡 | 5 |
+| [4 攝影機](04_camera.md) | 鏡頭模式、Camera Arm、避障、遮擋淡化、鎖定構圖、震動、閃避視野 | 9 |
 | [5 動畫、IK 與晃動](05_animation_ik_secondary.md) | 骨骼動畫、混合、Root Motion、Foot IK、耳朵、裙擺 | 7 |
 | [6 材質、光影與後處理](06_rendering.md) | Toon、Face SDF、Alpha Dither、描邊、陰影、HDR 後處理、DesertStage 材質、天空盒與足跡 | 9 |
 | [7 粒子、劍光與演出](07_effects.md) | 粒子系統、劍光軌跡、分身劍、死亡演出、沙漠流沙 | 7 |
@@ -78,7 +78,7 @@
 | 技術 | 沙漠中的用途 | 實作 |
 | --- | --- | --- |
 | 程序式高度圖生成 | 以雜訊、稜線與外圈地形產生 16 位元高度圖，中央保留平坦戰鬥區。 | [高度圖生成](../../../tools/generate_desert_heightmap.py) |
-| 高度場網格 | 把高度圖像素轉成頂點與三角形，並以相鄰高度計算法線。 | [HeightfieldMesh](../../../Source/Graphics/Model/HeightfieldMesh.cpp) |
+| 高度場網格 | 把高度圖像素轉成頂點與三角形，並以相鄰高度計算法線。3 × 3 塊地形拼接，外圈八塊共用相同的網格與碰撞格點。 | [高度場地形](08_collision_terrain.md#88-desertstage-高度圖地形) |
 | 高度場接地與射線查詢 | 依三角面插值求高度與法線，供角色接地、Foot IK、敵人探路及線段碰撞使用。 | [HeightfieldCollider](../../../Source/Collision/HeightfieldCollider.cpp) · [地面查詢](../../../Source/Collision/EnvironmentSurfaceQuery.cpp) |
 | 雜訊遮罩貼圖混合 | 以世界座標雜訊混合兩張沙地貼圖，改變沙面分布。 | [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) |
 | 距離與高度材質變化 | 依距離切換貼圖尺度，並以高度與雜訊改變沙地顏色。 | [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) · [關卡設定](../../../assets/stage/desert.json) |

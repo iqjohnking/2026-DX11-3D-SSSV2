@@ -26,6 +26,7 @@
 
 - **使用技巧**：球形（Sphere）攻擊碰撞體限時啟用；地面預警圈依蓄力進度改變濃度；每輪放電用一個旗標保證只命中一次；電弧粒子掛在電極骨骼上（見 7.3）。
 - **地面預警的繪製**：預警圈由畫面深度還原可見表面的世界座標，投影到地形或建築。Stencil 限定接收面，Scissor 限定畫面處理範圍，使角色與道具不接收投影。 [GroundAttackWarning.cpp](../../../Source/Object/Character/GroundAttackWarning.cpp) · [GroundDecalPass.cpp](../../../Source/Graphics/Passes/GroundDecalPass.cpp) · [GroundDecalPS.hlsl](../../../shader/GroundDecalPS.hlsl)
+- **放電前的 HUD 警示**：蓄力時間加上放電動畫播到 `Discharge` 事件所需的時間，得到放電倒數。最後 0.3 秒會以敵人身體中心顯示十字警示。多個敵人同時預警時，HUD 顯示最先放電的一個。 [放電倒數](../../../Source/Object/Character/EnemyRobot/Action/EnemyRobotMeleeActionController.cpp) · [HUD 警示](10_ui_audio_input.md#101-hud)
 - **設定**：`electricAttack` 的 chargeSeconds、radius、activeSeconds、recoverySeconds、warningColor 與攻擊資料；`meleeAI.threatIntervalSeconds`。
 - **限制**：放電球心在放電當下決定，不跟著敵人移動。威嚇放電不檢查玩家是否在範圍內。
 - **實作**：[EnemyRobotMelee.cpp](../../../Source/Object/Character/EnemyRobot/EnemyRobotMelee.cpp)、[EnemyRobotMeleeActionController.cpp](../../../Source/Object/Character/EnemyRobot/Action/EnemyRobotMeleeActionController.cpp)

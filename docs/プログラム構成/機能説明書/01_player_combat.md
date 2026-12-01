@@ -53,7 +53,9 @@
 
 地面重攻擊先 Charge 再 Main。按住期間累計蓄力秒數，放開時挑選達標的最高蓄力等級，整組覆寫傷害、擊退與反應強度。
 
-蓄滿（`chargeLevels` 的 1.5 秒）的那一刻播 JustEvade 音效（暫借）與柔光閃光（`HeavyChargeFull`）。蓄滿放開是「居合」：維持蓄力姿勢（動畫停在 20%）以 `rushSpeed`（22）滑向鎖定中的敵人，沒鎖定就滑向畫面上可鎖定的候選；距離剩 `rushStopDistance`（1.8）時轉入揮刀。沒有敵人就往正面滑 `rushMaxDistance`（9）；以時間計，撞牆也不會卡住。滑行中無敵、沿路留下氣流殘影（`rushEffect` = `HeavyRushTrail`，揮刀時停止），放開時敵人已在 1.8 以內就直接揮刀。蓄滿的命中停頓是 0.28 秒（攻擊設定的 `hitStopSeconds`，0 表示沿用 hit_stop.json 的強度共通值）。沒蓄滿放開維持原樣。實作：`LucianAction_HeavyAttack.cpp` 的 `BeginHeavyRush`／`UpdateHeavyRushVelocity`／`IsHeavyRushArrived`。空中重攻擊分 Rise、Hover、Fall、Landing 四階段，接地優先於時間。
+蓄滿（`chargeLevels` 的 1.5 秒）的那一刻播 JustEvade 音效（暫借）與柔光閃光（`HeavyChargeFull`）。蓄滿放開是「居合」：維持蓄力姿勢（動畫停在 20%），以 `rushSpeed`（22）突進。有鎖定目標時朝目標突進，距離剩 `rushStopDistance`（1.8）時揮刀，起步時已在此距離內就直接揮刀。未鎖定時用突進開始當下的方向輸入決定突進與揮刀方向。沒有方向輸入時朝角色正面突進。`rushMaxDistance`（9）按速度換算成時間上限，撞牆時也能按時進入揮刀。
+
+滑行中無敵，沿路留下氣流殘影（`rushEffect` = `HeavyRushTrail`，揮刀時停止）。蓄滿的命中停頓是 0.28 秒（`hitStopSeconds`，0 表示沿用 hit_stop.json 的強度共通值）。空中重攻擊分 Rise、Hover、Fall、Landing 四階段，接地優先於時間。
 
 - **使用技巧**：動畫停格（holdClipRatio）表現蓄力姿勢；蓄力等級是資料表（minSeconds → 攻擊資料）而不是連續公式；Rise 用 SmoothStep 把指定高度分配成垂直速度。
 - **設定**：`actions.HeavyAttack.chargeLevels`（目前 1.5 秒一級）、`actions.AirHeavyAttack` 的上升高度、時間、下降速度。

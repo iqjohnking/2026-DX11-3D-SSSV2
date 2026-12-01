@@ -49,6 +49,7 @@
 共用同一個模型的物件可以各自染色（Tint）、受擊閃色（Flash）或換基礎色貼圖。建築貼圖的透明區域（樹葉、欄杆）會被裁掉，投影也是鏤空的。
 
 - **使用技巧**：Per-Instance 覆寫（繪製前更新常數緩衝，不複製材質）；Alpha Cutout（Alpha 低於 0.5 的像素 `discard`，陰影 pass 用同樣規則）。
+- **建築貼圖**：建築模型取樣共用的 `diffuse_.png`。01、02、03、05 號模型修整了部分 UV，將取樣範圍向圖塊內縮，減少靠近邊界時取到相鄰圖塊。 [共用貼圖](../../../assets/model/buildings/diffuse_.png) · [建築載入](../../../Source/Object/Terrain/StageBuilding.cpp)
 - **設定**：關卡物件的 Tint；Flash 的時間由受擊流程控制。
 - **限制**：貼圖覆寫只有基礎色一個通道。Cutout 門檻寫死在 Shader。
 - **實作**：[ModelAppearance.h](../../../Source/Graphics/Material/ModelAppearance.h)、[ModelMaterial.cpp](../../../Source/Graphics/Material/ModelMaterial.cpp)、[ModelRenderer.cpp](../../../Source/Graphics/Model/ModelRenderer.cpp)（建築 Cutout 陰影與 PS 恢復）

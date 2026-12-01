@@ -7,6 +7,7 @@
 畫面上顯示：玩家 HP 數字、目前可用的操作提示、鎖定框（未鎖定時顯示候選框；鎖定時有縮放、旋轉與變色動畫）、精準迴避成功的「JUST EVADE」文字。
 
 - **使用技巧**：操作提示直接查詢動作控制器的接續規則，所以提示內容和實際能做的動作永遠一致；提示上的按鍵名稱取自輸入對應表，和實際按鍵是同一份資料；鎖定框把敵人的世界座標投影到螢幕座標（World → Screen）。
+- **近戰放電警示**：把敵人身體中心投影到畫面，沿水平與垂直方向繪製十字警示。警示隨放電倒數向外延伸，最後一段逐漸淡出，繪製順序在其他 HUD 元件之前。 [放電判定與倒數](03_enemies.md#33-近戰放電攻擊) · [HUD 繪製](../../../Source/UI/HUD/GameUIManager.cpp)
 - **設定**：[game_ui.json](../../../assets/settings/game_ui.json)（health、lockOn、justEvade）、[action_hints.json](../../../assets/settings/action_hints.json)。
 - **限制**：沒有血條。目標在畫面外時沒有邊緣指示。
 - **實作**：[GameUIManager.cpp](../../../Source/UI/HUD/GameUIManager.cpp)、[HealthUI.cpp](../../../Source/UI/HUD/HealthUI.cpp)、[ActionHintsUI.cpp](../../../Source/UI/HUD/ActionHintsUI.cpp)、[LockOnUI.cpp](../../../Source/UI/HUD/LockOnUI.cpp)、[LucianAction_Hints.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Hints.cpp)

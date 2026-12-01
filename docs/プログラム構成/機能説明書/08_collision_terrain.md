@@ -66,15 +66,16 @@
 指定的動作（例如旋轉攻擊）不會把角色推下懸崖。另外有一個共用的「某個位置下方的地面高度與法線」查詢。
 
 - **使用技巧**：崖邊限制是走完一小步後往前再探一點，沒有地面就撤銷這一步；表面查詢 `FindSurface` 由角色接地、Foot IK、著地點提示、近戰 AI 探路共用，建築的盒與斜坡會先轉成同一組地形資料。
+- **傾斜建築的接地**：碰撞盒與斜坡先套用各自的局部 Y 軸旋轉，再隨建築做 XYZ 旋轉。角色接地時從旋轉後的碰撞面取樣，使用該處的高度與法線判斷支撐和坡度。 [建築碰撞](../../../Source/Object/Terrain/StageBuilding.cpp) · [表面查詢](../../../Source/Collision/EnvironmentSurfaceQuery.cpp)
 - **設定**：動作 Phase 的 `allowLedgeFall`；建築碰撞在 [building_colliders.json](../../../assets/settings/building_colliders.json)。
 - **實作**：[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)、[EnvironmentSurfaceQuery.cpp](../../../Source/Collision/EnvironmentSurfaceQuery.cpp)
 
 ## 8.8 DesertStage 高度圖地形
 
-DesertStage 的 StageGround 讀取 16 位元灰階 PNG。每個像素對應一個頂點，灰階正規化後乘上地形的高度倍率。129 × 129 個頂點組成 128 × 128 格，每格切成兩個三角形。地圖每邊 160 個世界單位，格距為 1.25。地形網格與碰撞使用同一份高度資料，碰撞會依與繪製相同的對角線選三角形，再用三角形平面算接地高度。 [高度圖](../../../assets/texture/terrain/desert_height_dune_layers.png) · [網格](../../../Source/Graphics/Model/HeightfieldMesh.cpp) · [高度場碰撞](../../../Source/Collision/HeightfieldCollider.cpp)
+DesertStage 以 3 × 3 塊 StageGround 拼成 480 × 480 個世界單位的地形。中央保留戰鬥區，外圈八塊使用同一張外圈高度圖。每塊地形讀取 129 × 129 像素的 16 位元灰階 PNG，生成 128 × 128 格的網格，每邊 160 個世界單位，格距為 1.25。地形網格與碰撞使用相同的高度資料和三角形切法。 [關卡配置](../../../assets/stage/desert.json) · [中央高度圖](../../../assets/texture/terrain/desert_height_seamless_center.png) · [外圈高度圖](../../../assets/texture/terrain/desert_height_seamless_outer.png)
 
-生成高度圖時，中央保留一塊平坦的戰鬥區。兩道沙丘的中心、寬度和高度錯開，正面外圈也降低並延後開始上升，讓稜線之間以及後一道稜線與外圈之間有谷地。三條取樣剖面已量到前後峰與谷地，三角面最大坡度約 34.8°。 [生成程式](../../../tools/generate_desert_heightmap.py) · [問題排查與驗證紀錄](../../トラブルシューティング/desert-dune-depth.md)
+場景建立地形時，高度圖、基礎貼圖和尺寸相同的區塊可共用高度資料、地形網格、描畫模型與碰撞格點。各區塊各自保存位置與外觀設定。 [場景物件建立](../../../Source/Scene/Definition/SceneDefinitionApplier.cpp) · [StageGround](../../../Source/Object/Terrain/StageGround.cpp)
 
-Debug 版可用 F2 切換碰撞格線。圖上的灰線是外周與每隔 8 格抽出的碰撞格線，顯示間距約 10 個世界單位。除錯線投影到畫面後疊在場景上，因此後坡的格線也可能出現在前坡上方。 [格線繪製](../../../Source/Tools/Debug/Gizmos/CollisionDebugDrawer.cpp) · [畫面疊線](../../../Source/Tools/Debug/Gizmos/GizmoDrawer.cpp)
+Debug 版可用 F2 切換碰撞格線。灰線包含外周與每隔 8 格抽出的格線，間距約 10 個世界單位。程式先將高度場切成每邊最多 32 格的區塊，略過鏡頭視錐外的區塊，再產生疊到畫面上的線段。 [格線繪製](../../../Source/Tools/Debug/Gizmos/CollisionDebugDrawer.cpp) · [畫面疊線](../../../Source/Tools/Debug/Gizmos/GizmoDrawer.cpp)
 
 高度場的線段查詢沿格線及每格對角線依序檢查三角面，回傳最先進入地面的線段比例，供子彈與鏡頭避障使用。角色接地使用相同高度資料；目前高度場不區分陡坡牆面與可行走坡面。沙漠地圖邊緣的出界處理尚待完成。 [高度場碰撞](../../../Source/Collision/HeightfieldCollider.cpp) · [角色移動](../../../Source/Object/Character/CharacterMovementComponent.cpp)
