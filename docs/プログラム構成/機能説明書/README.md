@@ -5,7 +5,7 @@
 | 項目 | 內容 |
 | --- | --- |
 | 原始整理基準 | commit `beb1c1d`（Add animated title showcase with lighting controls and opening BGM） |
-| 更新基準 | 2026 年 12 月 2 日的工作樹，HEAD 為 `5f94337`（統一 Lucian 的攻擊判定窗）。包含尚未提交的無人機、平台圖集、場景編輯器與設定變更。 |
+| 更新基準 | 2026 年 12 月 2 日的工作樹，HEAD 為 `ce93c78`（Lucian 輸入處理）。包含當日的折線軌道、無人機槍口特效與 F3 改版，以及工作樹中的粒子、HUD、場景流程與顯示處理變更。 |
 | 查證方式 | 閱讀原始碼、Shader 與設定檔；沒有實際執行遊戲驗證畫面與手感 |
 
 功能內容依原始碼、Shader 與設定檔核對。各章保留先前的驗證記錄。繪製與初始化分工見[架構說明](../rendering.md)，設定檔見[第 13 章](13_settings_data.md)，共用程式碼見 [11.6](11_resources.md#116-共用程式碼實作索引)。
@@ -24,10 +24,10 @@
 | [6 材質、光影與後處理](06_rendering.md) | Toon、Face SDF、Alpha Dither、描邊、平台貼圖圖集、陰影、HDR 後處理、沙地、天空盒與足跡 | 9 |
 | [7 粒子、劍光與演出](07_effects.md) | 粒子系統、劍光軌跡、分身劍、死亡演出、沙漠流沙、精準迴避殘像 | 8 |
 | [8 碰撞、地形與移動解算](08_collision_terrain.md) | 碰撞形狀、射線、子彈 Sweep、推擠、角色移動、高度圖地形、純碰撞平台 | 9 |
-| [9 場景、關卡與遊戲流程](09_scene_flow.md) | 場景切換、標題展示、關卡 JSON、Area、移動模式、勝敗 | 7 |
+| [9 場景、關卡與遊戲流程](09_scene_flow.md) | 場景切換、標題展示、關卡 JSON、Area、折線軌道、勝敗 | 7 |
 | [10 HUD、設定、音效、輸入與視窗](10_ui_audio_input.md) | HUD、暫停、偏好、音效、輸入、視窗、UI 文字與輸入提示 | 10 |
 | [11 模型、資源與共用繪製元件](11_resources.md) | 匯入、快取、素材路徑、文字、敵彈 Instancing、共用程式碼索引 | 6 |
-| [12 編輯與偵錯工具](12_editor_debug.md) | F1 編輯器、Inspector、存檔、F2 Gizmos、F3 工具、Combat HUD | 10 |
+| [12 編輯與偵錯工具](12_editor_debug.md) | F1 編輯模式、Scene Contents 與 Inspector、Lucian Editor、草稿、F2 Gizmos、Combat HUD | 10 |
 | [13 設定資料與讀取](13_settings_data.md) | JSON 驗證與儲存、設定檔、資料結構、F3 可調整的項目與生效時機 | 6 |
 
 ## 使用技巧總覽

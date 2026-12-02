@@ -4,10 +4,10 @@
 
 ## 10.1 HUD
 
-畫面上顯示：玩家 HP 數字、目前可用的操作提示、[鎖定框](01_player_combat.md#111-鎖定的取得維持與解除)（未鎖定時顯示候選框；鎖定時有縮放、旋轉與變色動畫）、精準迴避成功的「JUST EVADE」文字。
+畫面上顯示：玩家 HP 數字、目前可用的操作提示、[鎖定框](01_player_combat.md#111-鎖定的取得維持與解除)（未鎖定時顯示候選框；鎖定時有縮放、旋轉與變色動畫）、精準迴避成功的提示文字，會隨語言設定切換。勝利與 Game Over 的操作見 [9.7](09_scene_flow.md#97-勝利game-over-與重試)。
 
 - **使用技巧**：操作提示直接查詢動作控制器的接續規則，所以提示內容和實際能做的動作永遠一致；提示上的按鍵名稱取自輸入對應表，和實際按鍵是同一份資料；鎖定框把敵人的世界座標投影到螢幕座標（World → Screen）。
-- **近戰放電警示**：把敵人身體中心投影到畫面，沿水平與垂直方向繪製十字警示。警示隨放電倒數向外延伸，最後一段逐漸淡出，繪製順序在其他 HUD 元件之前。 [放電判定與倒數](03_enemies.md#33-近戰放電攻擊) · [HUD 繪製](../../../Source/UI/HUD/GameUIManager.cpp)
+- **近戰放電警示**：把敵人身體中心投影到畫面，沿水平與垂直方向繪製十字警示。警示隨放電倒數向外延伸，最後一段逐漸淡出，繪製順序在其他 HUD 元件之前。 [放電判定與倒數](03_enemies.md#33-近戰放電攻擊) · [警示繪製](../../../Source/UI/HUD/MeleeWarningUI.cpp)
 - **設定**：`referenceWidth`、`referenceHeight`、`health`、`lockOn`、`meleeWarning`、`justEvade`、`victory`、`gameOver`（`game_ui.json`）。`style`、`labels`、`holdSuffix`（`action_hints.json`）。[第 13 章](13_settings_data.md)
 - **限制**：沒有血條。目標在畫面外時沒有邊緣指示。
 - **實作**：[GameUIManager.cpp](../../../Source/UI/HUD/GameUIManager.cpp)、[HealthUI.cpp](../../../Source/UI/HUD/HealthUI.cpp)、[ActionHintsUI.cpp](../../../Source/UI/HUD/ActionHintsUI.cpp)、[LockOnUI.cpp](../../../Source/UI/HUD/LockOnUI.cpp)、[LucianAction_Hints.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Hints.cpp)
@@ -81,7 +81,7 @@ Options 分為 Camera、Audio、Display 三頁。Display 可選視窗模式、�
 
 F11 在視窗與無邊框全螢幕之間切換。內部解析度有 720p、900p、1080p、1440p、2160p，可選上限依螢幕而定。F11 會依目前螢幕選用解析度。全螢幕外框使用整個螢幕範圍，內部渲染畫面保持比例再縮放到輸出尺寸。
 
-套用失敗時會嘗試還原視窗與渲染尺寸。若還原也失敗，會將當前顯示狀態記入設定並顯示錯誤。
+套用失敗時會嘗試還原視窗與渲染尺寸。若無法還原視窗狀態或渲染尺寸，或調整輸出尺寸後無法取得可用的繪製目標，程式會回報 DX11 錯誤並結束。
 
 - **使用技巧**：用 `ClipCursor` 限制視角操作時的游標範圍。支援 Per-Monitor DPI Aware V2，DXGI 優先使用高效能 GPU。視窗會停用輸入法，關閉前會顯示確認。
 - **設定**：`windowMode`、`resolution`、`frameLimit`（`config/player_preferences.json`）。[第 13 章](13_settings_data.md)
@@ -89,7 +89,7 @@ F11 在視窗與無邊框全螢幕之間切換。內部解析度有 720p、900p�
 
 ## 10.10 UI 文字與輸入提示
 
-包含 `!input(動作名稱)` 的提示文字會展開成對應的按鍵或按鈕圖示。圖示依最近使用的裝置切換為鍵鼠或手把。標題、暫停選單與動作派生提示使用同一套輸入對應。
+包含 `!input(動作名稱)` 的提示文字會展開成對應的按鍵或按鈕圖示。圖示依最近使用的裝置切換為鍵鼠或手把。標題、暫停選單、動作派生、關卡讀取失敗、勝利、Game Over 與 Result 使用這套提示。
 
-- **設定**：`textures`、`keyboardMouseTextures`、`iconTextGapRatio`、`promptGapRatio`（`gamepad_icons.json`）。提示文字各鍵（`ui_text.json`）。`labels`、`holdSuffix`（`action_hints.json`）。[第 13 章](13_settings_data.md)
+- **設定**：`textures`、`keyboardMouseTextures`、`iconTextGapRatio`、`promptGapRatio`（`gamepad_icons.json`）。`prompt.returnToTitle`、`prompt.loadErrorReturnToTitle`、`prompt.holdForResult`、`prompt.retry`、`hud.justEvade` 等（`ui_text.json`）。`labels`、`holdSuffix`（`action_hints.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[輸入裝置判定](../../../Source/Input/InputActions.cpp) · [提示文字與圖示](../../../Source/UI/Elements/GamepadIcons.cpp) · [動作派生提示](../../../Source/UI/HUD/ActionHintsUI.cpp)

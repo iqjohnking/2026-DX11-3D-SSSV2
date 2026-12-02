@@ -24,12 +24,12 @@
 
 ## 7.3 粒子的繪製
 
-粒子是貼圖平面，可以面向鏡頭，也可以用兩片交叉平面。貼圖支援圖集動畫。火焰、電弧用加算混合，煙用一般透明。粒子可以掛在骨骼上跟著移動。
+貼圖粒子可面向鏡頭、沿速度拉長，或使用兩片、三片交叉平面。也可用低模繪製粒子。貼圖支援圖集動畫。火焰、電弧用加算混合，煙用一般透明。粒子可以掛在骨骼上跟著移動。
 
-- **使用技巧**：Billboard（永遠面向鏡頭）；Cross（兩片互相垂直的平面，用在電弧，從各角度都看得到）；Velocity（沿移動方向拉長的板子，速度線、火花拖尾用，velocityStretch 是每單位速度加長多少）；Mesh（用 mesh 指定的低模，依發射時的方向擺放，rotation 是繞模型 Y 軸的旋轉）；Sprite Atlas 動畫（依欄列切格，可依壽命推進、循環播放或隨機固定一格）；uvScroll（貼圖隨時間流動並重複貼，只能用在沒有切格的層）；Additive／Alpha Blending，深度只讀不寫；softDistance（離牆面、地面越近越透明，避免切邊）；followSeconds（發射後這段秒數內跟著 Emitter 移動，之後留在原地，例如衝刺的氣壓殼先被角色往前推再被穿過；角色的 Effect 事件會在所屬 Action／Phase 結束前持續更新 Emitter 位置）；骨骼掛接（把 Emitter 的局部座標乘上骨骼算出的矩陣，例如近戰敵人的電極）。
+- **使用技巧**：Billboard（永遠面向鏡頭）；Cross（兩片互相垂直的平面，可繞兩片的交線旋轉）；TriPlane（三片共用中心的 XY、XZ、YZ 平面，可一起旋轉）；Velocity（沿移動方向拉長的板子，速度線、火花拖尾用，velocityStretch 是每單位速度加長多少）；Mesh（用 mesh 指定的低模，依發射時的方向擺放，rotation 是繞模型 Y 軸的旋轉）；Sprite Atlas 動畫（依欄列切格，可依壽命推進、循環播放或隨機固定一格）；uvScroll（貼圖隨時間流動並重複貼，只能用在沒有切格的層）；Additive／Alpha Blending，深度只讀不寫；softDistance（離牆面、地面越近越透明，避免切邊）；followSeconds（發射後這段秒數內跟著 Emitter 移動，之後留在原地，例如衝刺的氣壓殼先被角色往前推再被穿過；角色的 Effect 事件會在所屬 Action／Phase 結束前持續更新 Emitter 位置）；骨骼掛接（把 Emitter 的局部座標乘上骨骼算出的矩陣，例如近戰敵人的電極）。
 - **繪製方式**：板子在 CPU 算好世界座標的頂點，同樣的貼圖、混色、貼法、柔和距離的連續粒子合成一次繪製；模型粒子逐顆繪製。著色器是 `ParticleEffectVS`／`ParticleEffectPS`。
-- **設定**：`layers`、`facing`、`mesh`、`velocityStretch`、`uvScroll`、`softDistance`、`followSeconds`、`atlasColumns`、`atlasRows`、`frameCount`、`randomAtlasFrame`、`animationLoopSeconds`、`additive`（`particles.json`）。[第 13 章](13_settings_data.md)
-- **調整流程（Debug）**：在 F3 的 Shared settings → Particle effects 選擇效果與層。`Play on player` 可試播編輯中的設定，循環特效按 Stop 停止。被其他效果共用的層會顯示 `also in`。[儲存與生效時機](13_settings_data.md#136-儲存與重讀)
+- **設定**：`layers`、`facing`、`crossRollDegrees`、`triPlaneRotationDegrees`、`mesh`、`velocityStretch`、`uvScroll`、`softDistance`、`followSeconds`、`atlasColumns`、`atlasRows`、`frameCount`、`randomAtlasFrame`、`animationLoopSeconds`、`additive`（`particles.json`）。[第 13 章](13_settings_data.md)
+- **調整流程（Debug）**：在 F3 的 Scene Contents → Particle effects 選擇效果與層。每層可依發射與壽命、形狀與貼圖、運動與旋轉等分組調整。`Play on player` 可試播編輯中的設定，`Preview offset` 可調整試播位置，循環試播可按 `Stop`。共用層會標示 `[Shared]`。[儲存與生效時機](13_settings_data.md#136-儲存與重讀)
 - **限制**：透明粒子沒有由遠到近排序，重疊時可能有順序錯誤；不同貼圖的粒子交錯排列時，合批效果會變差。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
@@ -55,10 +55,10 @@
 
 ## 7.6 目前使用中的特效
 
-已接上遊戲的特效：近戰敵人的電弧、蓄力與放電；重攻擊蓄力火焰；敵彈命中；機器人爆炸；玩家死亡光圈。
+遊戲中會播放近戰敵人的電弧、蓄力與放電、重攻擊蓄力火焰、敵彈命中、機器人爆炸與玩家死亡光圈。[無人機開火](02_equipment_lockon.md#23-連射與子彈)會播放由 TriPlane 閃光和飛散火花組成的槍口特效。
 
 - **使用技巧**：特效由動作事件（`Effect:名稱`）或程式在特定時點觸發。玩家死亡演出見 1.9。
-- **設定**：`death`、`actions.Dead`（`lucian.json`）。`effects.LucianDeath`、`effects.RobotExplosion`、`effects.RobotElectricArc`（`particles.json`）。[第 13 章](13_settings_data.md)
+- **設定**：`death`、`actions.Dead`（`lucian.json`）。`effects.LucianDeath`、`effects.RobotExplosion`、`effects.RobotElectricArc`、`effects.DroneMuzzle`（`particles.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[LucianAction_Dead.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Dead.cpp)、[EnemyRobotMelee.cpp](../../../Source/Object/Character/EnemyRobot/EnemyRobotMelee.cpp)、[BulletManager.cpp](../../../Source/Object/Projectile/BulletManager.cpp)
 
 ## 7.7 DesertStage 貼地流沙

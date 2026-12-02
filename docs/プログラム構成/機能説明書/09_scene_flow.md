@@ -1,6 +1,6 @@
 # 第 9 章　場景、關卡與遊戲流程
 
-目前流程是：**標題展示（TitleShowcase）→ Loading → Game →（Goal）勝利演出 → Result → 標題展示**；玩家死亡則進 Game Over，可重試或回標題。
+目前流程是 **標題展示（TitleShowcase）→ Loading → Game →（Goal）勝利演出 → Result → 標題展示**。玩家死亡則進 Game Over，可重試或前往 Result。
 
 ## 9.1 場景切換與 Loading
 
@@ -12,11 +12,11 @@
 
 Loading 依序播放圖集的各幀。`SpriteMaskPS` 取貼圖紅色通道作為遮罩，再乘上頂點顏色的不透明度來繪製 Sprite。[Loading 實作](../../../Source/UI/Loading/LoadingScreen.cpp) · [遮罩 Shader](../../../shader/SpriteMaskPS.hlsl)
 
-- **設定**：`loading.texture`、`columns`、`rows`、`frameCount`、`frameWidth`、`frameHeight`、`paddingPixels`、`framesPerSecond`、`displaySize`（`scene_flow.json`）。[第 13 章](13_settings_data.md)
+- **設定**：`loading.texture`、`columns`、`rows`、`frameCount`、`frameWidth`、`frameHeight`、`paddingPixels`、`framesPerSecond`、`displaySize`（`scene_flow.json`）。`prompt.loadErrorReturnToTitle`（`ui_text.json`）。[第 13 章](13_settings_data.md)
 
 ## 9.2 標題展示場景
 
-遊戲啟動後進入的畫面。Lucian 在場景中自動表演攻擊連段，鏡頭繞著她慢慢轉，畫面只用兩種顏色呈現。暫停選單、Result 與 Game Over 的「回標題」也都回到這裡。
+遊戲啟動後進入的畫面。Lucian 在場景中自動表演攻擊連段，鏡頭繞著她慢慢轉，畫面只用兩種顏色呈現。暫停選單與 Result 的「回標題」也都回到這裡。
 
 - 表演：從設定的幾組連段中隨機挑一組（不連續重複），以 0.3 倍速播放；播完或超過時間上限就淡出，換下一組再淡入。
 - 操作：開始鍵（P 或手把 Menu）進入遊戲；IJKL 或右搖桿旋轉光源方向；Q／E 或 LB／RB 切換配色；Quit 離開遊戲。
@@ -41,7 +41,7 @@ Loading 依序播放圖集的各幀。`SpriteMaskPS` 取貼圖紅色通道作為
 - **限制**：Result 沒有分數、時間或擊破數統計。
 - **實作**：[GameScene.cpp](../../../Source/Scene/Scenes/GameScene.cpp)、[ResultScene.cpp](../../../Source/Scene/Scenes/ResultScene.cpp)、[Game.h](../../../Source/Core/Game.h)
 
-- **設定**：`titleTexture`、`resultTexture`、`backgroundMusic`（`scene_flow.json`）。[第 13 章](13_settings_data.md)
+- **設定**：`titleTexture`、`resultTexture`、`backgroundMusic`（`scene_flow.json`）。`prompt.returnToTitle`（`ui_text.json`）。[第 13 章](13_settings_data.md)
 
 ## 9.4 關卡 JSON 的載入與建立
 
@@ -68,20 +68,20 @@ Loading 依序播放圖集的各幀。`SpriteMaskPS` 取貼圖紅色通道作為
 | Free3D | 以鏡頭方向為基準的自由移動 |
 | SideAxis | 只能沿指定的水平軸左右移動（橫向捲軸） |
 | TopDown2D | 輸入直接對應世界的 X、Z（俯視） |
-| Rail | 沿一條直線軌道移動，偏離時會被拉回軌道 |
+| Rail | 沿水平直線軌道移動，或用左右輸入沿指定的折線軌道前進、後退 |
 
-- **使用技巧**：Free3D 把輸入乘上鏡頭的 yaw 轉成世界方向；SideAxis 把輸入**投影**到指定軸（向量內積）；Rail 把角色位置投影回直線求偏差，以指數追蹤率換成速度，再走一般的地形解算（不直接改座標，所以不會穿牆）。
-- **設定**：`defaultMovementSettings`、`stageAreas[].movementSettings`、`mode`、`moveAxis`、`enableSideAxisHorizontalInput`、`directionHoldSeconds`、`directionHoldBreakAngleDegrees`、`railPoint`、`railAxis`、`enableRailAlign`、`railAlignSpeed`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
-- **限制**：Rail 只有水平直線，沒有曲線軌道。TopDown2D 只改移動方式，鏡頭要另外配合設定。
+- **使用技巧**：Free3D 把輸入乘上鏡頭的 yaw 轉成世界方向；SideAxis 把輸入**投影**到指定軸（向量內積）；直線 Rail 可把偏離軌道的距離換成修正速度。指定折線時，從角色附近的線段決定前進或後退方向，走到轉角後接上下一段，並在端點停住。兩種軌道都經過地形碰撞解算。
+- **設定**：`defaultMovementSettings`、`stageAreas[].movementSettings`、`mode`、`moveAxis`、`enableSideAxisHorizontalInput`、`directionHoldSeconds`、`directionHoldBreakAngleDegrees`、`railPoint`、`railAxis`、`enableRailAlign`、`railAlignSpeed`、`railPaths`、`stageAreas[].railPathId`（`assets/stage/*.json`）。`sandglass_route.json` 的 `station_walkway` 由多個 Area 共用。[第 13 章](13_settings_data.md)
+- **限制**：折線由點與點之間的線段組成。TopDown2D 只改移動方式，鏡頭要另外配合設定。
 - **實作**：[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)（移動輸入的換算與方向保持）、[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)
 
-SideAxis 啟用水平輸入後，左右輸入會直接對應指定的移動軸。連續經過兩個使用同一方式的 SideAxis 區域時，不會因方向保持回到上一條軸，玩家可以不放開搖桿就沿下一條軸移動。[移動輸入](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)
+`LucianCharacter` 處理玩家的移動與動作輸入。切換 Area 移動設定，或在 Free3D 中切換鏡頭方向基準時，持續按住原方向可短暫維持原本的世界移動方向。放開輸入、轉動超過設定角度或時間到就解除。相鄰的 SideAxis 區域若都啟用水平輸入，持續按住也會直接轉到下一條軸。[移動輸入](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)
 
 ## 9.7 勝利、Game Over 與重試
 
-碰到 Goal 會開始勝利演出（角色動畫、專用鏡頭、音效、壓低 BGM），全部結束後按確認進 Result。玩家死亡則等死亡演出結束後出現 Game Over 選單，可選重試或回標題。
+碰到 Goal 會開始勝利演出（角色動畫、專用鏡頭、音效、壓低 BGM），全部結束後長按確認進 Result。未按滿時間就放開時，會重新計時。玩家死亡則等死亡演出結束後出現 Game Over 選單，用上下切換選項。選重試時按一下確認重建關卡，選結算時長按確認進 Result。
 
 - **使用技巧**：Goal 是 Trigger 碰撞體；勝利演出用實時間更新，等「角色動畫、鏡頭、音效」三者都結束才接受確認；選單要等確認鍵先放開才啟用，防止上一段按鍵誤觸；重試是用同一份關卡定義重新建立整個 `GameScene`。
-- **設定**：`animation`、`camera`、`sound`、`bgmDucking`（`victory.json`）。`victory`、`gameOver`（`game_ui.json`）。[第 13 章](13_settings_data.md)
+- **設定**：`animation`、`camera`、`sound`、`bgmDucking`（`victory.json`）。`victory`、`gameOver`（`game_ui.json`）。`resultHoldSeconds`（`scene_flow.json`）。`prompt.holdForResult`、`prompt.retry`（`ui_text.json`）。[第 13 章](13_settings_data.md)
 - **限制**：沒有檢查點與存檔。
-- **實作**：[StageFlowController.cpp](../../../Source/Scene/Stage/Flow/StageFlowController.cpp)、[GameScene.cpp](../../../Source/Scene/Scenes/GameScene.cpp)
+- **實作**：[StageFlowController.cpp](../../../Source/Scene/Stage/Flow/StageFlowController.cpp)、[GameScene.cpp](../../../Source/Scene/Scenes/GameScene.cpp)、[VictoryUI.cpp](../../../Source/UI/HUD/VictoryUI.cpp)、[GameOverUI.cpp](../../../Source/UI/HUD/GameOverUI.cpp)

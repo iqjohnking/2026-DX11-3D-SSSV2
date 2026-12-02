@@ -6,10 +6,10 @@
 
 ## 4.1 第三人稱鏡頭的兩種模式
 
-Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定角度鏡頭) 固定視角、跟著角色平移，用在側視或固定構圖的區域。切換 Profile (鏡頭設定組) 時，FOV (視野角) 會平滑過渡。
+Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定角度鏡頭) 以設定角度跟著角色平移，用在側視或固定構圖的區域。也可指定一段水平區間，以角色在起點與終點之間的位置，平滑調整 yaw。切換 Profile (鏡頭設定組) 時，FOV (視野角) 會平滑過渡。
 
 - **使用技巧**。以球面座標 (用 yaw 水平角、pitch 俯仰角與臂長表示相對於支點的位置) 決定鏡頭位置。Gameplay／Free／Victory 各有一個控制器，由 `CameraManager` 切換。玩家以 `weak_ptr` 觀察。
-- **設定**：`camera.profiles`、`mode`、`inputMode`、`fieldOfViewDegrees`、`yawDegrees`、`pitchDegrees`、`angleSmoothSpeed`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
+- **設定**：`camera.profiles`、`mode`、`inputMode`、`fieldOfViewDegrees`、`yawDegrees`、`pitchDegrees`、`angleSmoothSpeed`、`positionYaw.start`、`positionYaw.end`、`positionYaw.endYawDegrees`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)、[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
 
 ## 4.2 視角操作
@@ -46,6 +46,8 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 - **設定**：淡化的外觀分三組 `occlusion.ground`（地面）、`occlusion.terrain`（足場／斜坡／圓柱／建築）、`occlusion.enemy`（敵人），各有 `opacity`、`fadeRatePerSecond`、`restoreRatePerSecond`（`gameplay_camera.json`）。哪些物件會淡化由 `objects[].cameraInteraction` 決定（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **限制**：三條線只是近似，蓋不住玩家整個輪廓。Photo Mode、編輯鏡頭或玩家死亡時不做遮擋判定。
 - **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)（`UpdateOcclusion`）、[CameraInteractionState.h](../../../Source/Camera/CameraInteractionState.h)
+
+鏡頭進入正在淡化的圓柱或 OBB 地形碰撞體時，地形會改為雙面繪製，從內側也看得到淡化中的表面。[StageTerrainBase.cpp](../../../Source/Object/Terrain/StageTerrainBase.cpp)
 
 ## 4.6 Look Ahead 與移動時自動轉向
 
