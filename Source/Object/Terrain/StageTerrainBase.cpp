@@ -249,7 +249,8 @@ void StageTerrainBase::Draw()
     if (!renderer) return;
 
     const Matrix& world = GetTransform().GetWorldMatrix();
-    if (const Collider* collider = GetTerrainCollider(); collider && collider->type == ColliderType::Heightfield)
+    const Collider* collider = GetTerrainCollider();
+    if (collider && collider->type == ColliderType::Heightfield)
     {
         // メイン描画だけを省く。画面外の地形も影は落とす。
         DirectX::BoundingFrustum viewFrustum;
@@ -262,8 +263,19 @@ void StageTerrainBase::Draw()
         if (viewFrustum.Contains(viewBounds) == DirectX::DISJOINT) return;
     }
 
-    ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
-        m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
+    const CameraInteractionSettings& cameraInteraction = m_CameraInteraction.GetSettings();
+    ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(cameraInteraction, m_CameraInteraction.GetOpacity());
+    if (cameraInteraction.IsOcclusionFadeEnabled && settings.CameraOpacity < 1.0f && collider && collider->IsEnabled)
+    {
+        if (collider->type == ColliderType::Cylinder || collider->type == ColliderType::OBB)
+        {
+            // 内側から見える面にも遮蔽フェードをかけるため、内側にいる間だけ両面を描く。
+            const Vector3& cameraPosition = renderer->GetCameraPosition();
+            const Segment cameraPoint{cameraPosition, cameraPosition};
+            float hitT = 0.0f;
+            settings.IsDoubleSided = IntersectSegment(cameraPoint, *collider, hitT);
+        }
+    }
     settings.IsTextureColorUsed = m_CutoutShadowShader != nullptr;
     if (m_BlendTexture && m_BlendBuffer)
     {

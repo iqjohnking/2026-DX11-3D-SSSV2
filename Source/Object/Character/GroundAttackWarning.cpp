@@ -20,10 +20,7 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr const char* kCircleTexturePath = "assets/texture/ground_indicator.png";
-    // 512px の素材から透明な外周を除き、見える輪を攻撃半径に合わせる。
-    constexpr float kCircleUvInset = 22.0f / 512.0f;
-    constexpr float kCircleUvSize = 1.0f - 2.0f * kCircleUvInset;
+    constexpr const char* kCircleTexturePath = "assets/texture/melee_attack_area.png";
     // 中心の高さから上下この範囲の地面へ貼る。斜面の予告も切れず、敵や玩家の胴には届きにくい高さ。
     constexpr float kVerticalReach = 1.5f;
 }
@@ -95,8 +92,6 @@ void GroundAttackWarning::Draw()
     decal.Center = GetTransform().GetPosition();
     decal.Radius = m_Radius;
     decal.HalfHeight = kVerticalReach;
-    decal.UvPosition = {kCircleUvInset, kCircleUvInset};
-    decal.UvSize = {kCircleUvSize, kCircleUvSize};
     decal.Color = m_Color;
     const HRESULT result = GroundDecalPass::GetInstance().Draw(*renderer, *m_Texture, decal);
     // 予告が出ないまま気づかれないよう、失敗は一度だけ出力へ残す（毎フレームは出さない）。
