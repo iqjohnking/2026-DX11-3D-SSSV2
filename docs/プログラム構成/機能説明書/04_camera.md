@@ -43,7 +43,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 擋在鏡頭與玩家之間的物件會變半透明，離開後恢復。這只改物件的顯示，不移動鏡頭，和 4.4 是互相配合的兩件事。
 
 - **使用技巧**。遮擋淡化 (Occlusion Fade) 以三條檢測線分別從鏡頭指向玩家 Body 膠囊的上端、中心和下端。任一條命中物件碰撞體就算遮擋。不透明度用指數平滑追向目標值，淡出與恢復各有速率。半透明外觀用 Alpha Dither (透明度抖色，按圖樣保留部分像素) 呈現，省去半透明排序。見 6.3。
-- **設定**：`occlusion.opacity`、`fadeRatePerSecond`、`restoreRatePerSecond`（`gameplay_camera.json`）。`objects[].cameraInteraction`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
+- **設定**：淡化的外觀分三組 `occlusion.ground`（地面）、`occlusion.terrain`（足場／斜坡／圓柱／建築）、`occlusion.enemy`（敵人），各有 `opacity`、`fadeRatePerSecond`、`restoreRatePerSecond`（`gameplay_camera.json`）。哪些物件會淡化由 `objects[].cameraInteraction` 決定（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **限制**：三條線只是近似，蓋不住玩家整個輪廓。Photo Mode、編輯鏡頭或玩家死亡時不做遮擋判定。
 - **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)（`UpdateOcclusion`）、[CameraInteractionState.h](../../../Source/Camera/CameraInteractionState.h)
 

@@ -145,8 +145,14 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     ImGui::Checkbox("Show placement grid", &m_IsGridVisible);
     ImGui::SameLine();
     ImGui::Checkbox("Snap XZ", &m_IsSnapEnabled);
-    ImGui::DragFloat("Grid spacing", &m_GridSpacing, 0.1f, 0.1f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-    ImGui::DragFloat("Placement base Y", &m_BaseHeight, 0.1f, -10000.0f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    if (ImGui::TreeNode("Placement options"))
+    {
+        ImGui::DragFloat("Grid spacing", &m_GridSpacing, 0.1f, 0.1f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::DragFloat("Placement base Y", &m_BaseHeight, 0.1f, -10000.0f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::TextWrapped("Placement uses this horizontal plane, not the surface under the cursor. "
+            "Snap aligns object origins; dimensions and origins determine seams. Preview is wireframe (characters: cross).");
+        ImGui::TreePop();
+    }
     const EditorSelection& selection = editor.GetSelection();
     const SceneObjectDefinition* found = (selection.Type == EditorSelection::Kind::Object) ?
         editor.GetDefinition().FindObject(selection.Id) : nullptr;
@@ -185,8 +191,6 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     {
         Reset();
     }
-    ImGui::TextWrapped("Placement uses this horizontal plane, not the surface under the cursor. "
-        "Snap aligns object origins; dimensions and origins determine seams. Preview is wireframe (characters: cross).");
 }
 
 const char* ScenePlacementTool::GetOperationName() const

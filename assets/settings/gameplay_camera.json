@@ -1,9 +1,21 @@
 {
     "formatVersion": 1,
     "occlusion": {
-        "opacity": 0.25,
-        "fadeRatePerSecond": 12.0,
-        "restoreRatePerSecond": 6.0
+        "ground": {
+            "opacity": 0.25,
+            "fadeRatePerSecond": 12.0,
+            "restoreRatePerSecond": 6.0
+        },
+        "terrain": {
+            "opacity": 0.25,
+            "fadeRatePerSecond": 12.0,
+            "restoreRatePerSecond": 6.0
+        },
+        "enemy": {
+            "opacity": 0.25,
+            "fadeRatePerSecond": 12.0,
+            "restoreRatePerSecond": 6.0
+        }
     },
     "hitShake": {
         "medium": {

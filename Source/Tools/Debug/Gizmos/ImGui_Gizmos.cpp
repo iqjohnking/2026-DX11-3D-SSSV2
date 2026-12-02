@@ -23,7 +23,7 @@ void ImGui_Gizmos::Draw(DebugManager& debug)
         ImGui::TextWrapped("F2 preserves category choices. F3 only hides tool windows.");
         ImGui::Separator();
         constexpr std::array<const char*, static_cast<std::size_t>(GizmoCategory::Count)> labels = {
-            "Colliders", "Triggers", "Foot IK", "Area bounds", "Selection highlight", "Model normals"
+            "Colliders", "Triggers", "Foot IK Visualization", "Area bounds", "Selection highlight", "Model normals"
         };
         for (std::size_t index = 0; index < labels.size(); ++index)
         {

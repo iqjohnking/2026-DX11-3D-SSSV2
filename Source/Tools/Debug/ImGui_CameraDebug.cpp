@@ -86,9 +86,14 @@ void ImGui_CameraDebug::Draw(CameraManager* manager, SceneBase* scene, SceneEdit
                     editor.Select(EditorSelection::Kind::CameraProfile, cameraId);
                 }
             }
-            if (ImGui::Button("Edit hit shake / occlusion fade"))
+            if (ImGui::Button("Edit hit shake"))
             {
-                editor.Select(EditorSelection::Kind::GameplayCamera);
+                editor.Select(EditorSelection::Kind::HitCameraShake);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Edit occlusion fade"))
+            {
+                editor.Select(EditorSelection::Kind::CameraOcclusion);
             }
             if (FreeCameraController* controller = dynamic_cast<FreeCameraController*>(manager->GetCameraController()))
             {

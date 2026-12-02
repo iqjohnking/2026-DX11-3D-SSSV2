@@ -294,7 +294,8 @@ void CameraManager::UpdateOcclusion(float deltaTime)
         {
             isOccluding = CollisionSystem::IsCameraOccluding(*object, segments);
         }
-        camera->UpdateFade(isOccluding, settings.Opacity, settings.FadeRatePerSecond, settings.RestoreRatePerSecond, deltaTime);
+        const CameraOcclusionSettings::Profile& profile = settings.Get(camera->GetOcclusionGroup());
+        camera->UpdateFade(isOccluding, profile.Opacity, profile.FadeRatePerSecond, profile.RestoreRatePerSecond, deltaTime);
     }
 }
 

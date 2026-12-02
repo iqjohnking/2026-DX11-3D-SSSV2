@@ -375,6 +375,8 @@ namespace
     // 遊戯カメラの共通設定は CameraManager が現在値を持つ。ここは未保存かどうかだけを覚える。
     bool s_IsGameplayCameraModified = false;
     bool s_IsHitStopModified = false;
+    // Combat feel から跳んだフレームだけ、Lucian 頁の Just Evade を開いて見せる。
+    bool s_IsJustEvadeFocusRequested = false;
 
     bool DrawOutlineNode(const char* label, OutlineSettings& outline, int index)
     {
@@ -427,7 +429,33 @@ namespace
         return false;
     }
 
-    // Inspector と独立パネルで同じ設定・保存処理を使う。
+    // この PC の表示設定。遊戯の一時停止メニューと同じ値で、変えるとすぐ反映・保存される。
+    void DrawLocalDisplay(Game& game)
+    {
+        Scope("this PC only (config/player_preferences.json, applied and saved immediately)");
+        ImGui::TextDisabled("Same settings as the pause menu. Not part of the game data.");
+        PlayerPreferencesData display = game.GetPlayerPreferences();
+        const char* modes[] = {"Windowed", "Borderless"};
+        bool isDisplayChanged = DrawDisplayChoice("Window mode", modes[display.WindowMode], display.WindowMode, 1);
+        char resolutionLabel[16]{};
+        std::snprintf(resolutionLabel, sizeof(resolutionLabel), "%dp", PlayerPreferences::kResolutionHeights[display.Resolution]);
+        isDisplayChanged |= DrawDisplayChoice("Resolution", resolutionLabel, display.Resolution, game.GetMaxResolution());
+        if (isDisplayChanged)
+        {
+            game.RequestDisplaySettings(display);
+        }
+        if (!game.GetDisplaySettingsMessage().empty())
+        {
+            ImGui::TextWrapped("%s", game.GetDisplaySettingsMessage().c_str());
+        }
+        int frameLimit = game.GetFrameLimit();
+        const char* frameLimits[] = {"30 FPS", "60 FPS", "Unlimited"};
+        if (DrawDisplayChoice("Frame rate limit", frameLimits[frameLimit], frameLimit, 2))
+        {
+            game.SetFrameLimit(frameLimit);
+        }
+    }
+
     void DrawRendering(SceneEditor& editor, Game& game)
     {
         const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
@@ -448,27 +476,6 @@ namespace
         if (action == BarAction::Reload && editor.ReloadRenderingSettings(game, message) && editor.ReloadOutlineSettings(message))
         {
             message = "Reloaded rendering settings.";
-        }
-        ImGui::SeparatorText("Player display settings");
-        PlayerPreferencesData display = game.GetPlayerPreferences();
-        const char* modes[] = {"Windowed", "Borderless"};
-        bool isDisplayChanged = DrawDisplayChoice("Window mode", modes[display.WindowMode], display.WindowMode, 1);
-        char resolutionLabel[16]{};
-        std::snprintf(resolutionLabel, sizeof(resolutionLabel), "%dp", PlayerPreferences::kResolutionHeights[display.Resolution]);
-        isDisplayChanged |= DrawDisplayChoice("Resolution", resolutionLabel, display.Resolution, game.GetMaxResolution());
-        if (isDisplayChanged)
-        {
-            game.RequestDisplaySettings(display);
-        }
-        if (!game.GetDisplaySettingsMessage().empty())
-        {
-            ImGui::TextWrapped("%s", game.GetDisplaySettingsMessage().c_str());
-        }
-        int frameLimit = game.GetFrameLimit();
-        const char* frameLimits[] = {"30 FPS", "60 FPS", "Unlimited"};
-        if (DrawDisplayChoice("Frame rate limit", frameLimits[frameLimit], frameLimit, 2))
-        {
-            game.SetFrameLimit(frameLimit);
         }
         ImGui::SeparatorText("Shadow");
         if (ImGui_ShadowSettings::Draw(game.GetShadowMapPass(), *renderer, message))
@@ -512,38 +519,32 @@ namespace
             DrawFiles(editor);
             if (editor.HasDefinition())
             {
-                // 名前で関卡の設定頁を開き、三角で物件・区域を足す道具を開閉する。
-                if (TreeItem(editor, Kind::Stage, "Stage settings", "name camera clip near far movement rail default add object place area fog dust veil"))
+                Item(editor, Kind::Stage, {}, "Stage settings",
+                    "name default camera lighting clip near far movement rail fog dust veil sky ground environment");
+                const SceneDefinition& definition = editor.GetDefinition();
+                // 新しい物件・区域を足す道具は、それぞれの一覧の先頭に置く。
+                if (ImGui::TreeNodeEx("Objects", ImGuiTreeNodeFlags_DefaultOpen))
                 {
                     static int s_ObjectType = 0;
                     ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
                     static int s_BuildingIndex = 1;
                     if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, kStageBuildingModelCount);
-                    std::string error;
+                    // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
+                    const SceneObjectType newType = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
                     if (ImGui::Button("Add object"))
                     {
-                        // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
-                        const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
-                        editor.AddObject(type, error, s_BuildingIndex);
+                        std::string error;
+                        editor.AddObject(newType, error, s_BuildingIndex);
                         editor.SetMessage(error);
                     }
                     ImGui::SameLine();
                     ImGui::BeginDisabled(!editor.IsEnabled());
                     if (ImGui::Button("Place with mouse"))
                     {
-                        const SceneObjectType type = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
-                        editor.GetPlacementTool().BeginPlacement(type, s_BuildingIndex);
+                        editor.GetPlacementTool().BeginPlacement(newType, s_BuildingIndex);
                     }
                     ImGui::EndDisabled();
-                    if (ImGui::Button("Add area"))
-                    {
-                        editor.AddArea();
-                    }
-                    ImGui::TreePop();
-                }
-                const SceneDefinition& definition = editor.GetDefinition();
-                if (ImGui::TreeNodeEx("Objects", ImGuiTreeNodeFlags_DefaultOpen))
-                {
+                    ImGui::SetItemTooltip("F1 must be on. Grid and snap are in the Placement section of the Inspector.");
                     for (const SceneObjectDefinition& object : definition.Objects)
                     {
                         Item(editor, Kind::Object, object.Id, object.Id + " (" + ObjectTypeName(object.Type) + ")" + ((object.IsActive) ? "" : " [inactive]"));
@@ -552,18 +553,22 @@ namespace
                 }
                 if (ImGui::TreeNodeEx("Areas", ImGuiTreeNodeFlags_DefaultOpen))
                 {
+                    if (ImGui::Button("Add area"))
+                    {
+                        editor.AddArea();
+                    }
                     for (const StageAreaDefinition& area : definition.StageAreas)
                     {
                         Item(editor, Kind::Area, area.Id, area.Id);
                     }
                     ImGui::TreePop();
                 }
-                if (ImGui::TreeNodeEx("Camera profiles", ImGuiTreeNodeFlags_DefaultOpen))
+                if (ImGui::TreeNodeEx("Stage camera profiles###CameraProfiles", ImGuiTreeNodeFlags_DefaultOpen))
                 {
                     for (const auto& [id, settings] : definition.CameraProfiles) { (void)settings; Item(editor, Kind::CameraProfile, id, id, "camera fov yaw pitch arm orbit look ahead"); }
                     ImGui::TreePop();
                 }
-                if (ImGui::TreeNodeEx("Lighting profiles", ImGuiTreeNodeFlags_DefaultOpen))
+                if (ImGui::TreeNodeEx("Stage lighting profiles###LightingProfiles", ImGuiTreeNodeFlags_DefaultOpen))
                 {
                     for (const auto& [id, settings] : definition.LightingProfiles) { (void)settings; Item(editor, Kind::LightingProfile, id, id, "light ambient diffuse direction toon shadow color"); }
                     ImGui::TreePop();
@@ -578,26 +583,53 @@ namespace
                 editor.IsLucianModified() || editor.IsDroneProjectileCameraModified() || editor.IsAnimationModified() ||
                 editor.GetCharacterSettingsEditor().IsActionSettingsModified || editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified ||
                 ImGui_LucianSettings::IsBodyModified() || s_IsLucianCombatModified);
-            Item(editor, Kind::EnemyMelee, {}, "Enemy: melee robot",
-                "enemy robot melee health body walk speed detection range stop distance electric attack discharge charge damage knockback",
-                ImGui_CombatSettings::IsEnemyMeleeModified());
-            Item(editor, Kind::EnemyRanged, {}, "Enemy: ranged robot",
-                "enemy robot ranged health body walk retreat speed detection range shooting attack range cooldown aim muzzle pattern damage",
-                ImGui_CombatSettings::IsEnemyRangedModified());
-            Item(editor, Kind::EnemyAnimations, {}, "Enemy: animations",
-                "enemy robot animation clip file loop playback speed blend event shoot damage death",
-                ImGui_CombatSettings::IsEnemyAnimationsModified());
-            Item(editor, Kind::Bullets, {}, "Bullets (patterns / styles)",
-                "bullet pattern style count spread waves aim speed lifetime radius color rim noise highlight blend additive hit effect",
-                ImGui_CombatSettings::IsBulletsModified());
-            Item(editor, Kind::GameplayCamera, {}, "Gameplay camera", "camera hit shake amplitude occlusion fade opacity", s_IsGameplayCameraModified);
-            Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy", s_IsHitStopModified);
-            Item(editor, Kind::Particles, {}, "Particle effects",
-                "particle effect vfx layer lifetime scale color fade velocity drag texture atlas mesh reload preview play dash shock spark fire smoke electric explosion",
-                ImGui_ParticleEffects::IsModified());
-            Item(editor, Kind::Rendering, {}, "Rendering",
-                "rendering shadow csm bloom tone mapping exposure color grading contrast saturation fxaa outline",
-                editor.IsRenderingModified() || editor.IsOutlineModified());
+            if (ImGui::TreeNodeEx("Enemies & bullets", ImGuiTreeNodeFlags_DefaultOpen))
+            {
+                Item(editor, Kind::EnemyMelee, {}, "Melee robot",
+                    "enemy robot melee health body walk speed detection range stop distance electric attack discharge charge damage knockback",
+                    ImGui_CombatSettings::IsEnemyMeleeModified());
+                Item(editor, Kind::EnemyRanged, {}, "Ranged robot",
+                    "enemy robot ranged health body walk retreat speed detection range shooting attack range cooldown aim muzzle pattern damage",
+                    ImGui_CombatSettings::IsEnemyRangedModified());
+                Item(editor, Kind::EnemyAnimations, {}, "Enemy animations",
+                    "enemy robot animation clip file loop playback speed blend event shoot damage death",
+                    ImGui_CombatSettings::IsEnemyAnimationsModified());
+                Item(editor, Kind::Bullets, {}, "Bullets (patterns / styles)",
+                    "bullet pattern style count spread waves aim speed lifetime radius color rim noise highlight blend additive hit effect",
+                    ImGui_CombatSettings::IsBulletsModified());
+                ImGui::TreePop();
+            }
+            if (ImGui::TreeNodeEx("Combat feel", ImGuiTreeNodeFlags_DefaultOpen))
+            {
+                Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy", s_IsHitStopModified);
+                Item(editor, Kind::HitCameraShake, {}, "Hit camera shake", "camera hit shake amplitude duration cycles medium heavy",
+                    s_IsGameplayCameraModified);
+                // 値は Lucian の頁にあるので、ここは選択状態を持たない跳び先だけ。
+                if (s_Filter.PassFilter("Just evade slow motion -> Player (Lucian) time scale"))
+                {
+                    if (ImGui::Selectable("Just evade slow motion -> Player (Lucian)"))
+                    {
+                        editor.Select(Kind::Lucian);
+                        s_IsJustEvadeFocusRequested = true;
+                    }
+                    ImGui::SetItemTooltip("Slow motion after a successful just evade. Saved in lucian.json; opens the Just Evade section of the Player (Lucian) page.");
+                    RequestInspectorOnDoubleClick();
+                }
+                ImGui::TreePop();
+            }
+            Item(editor, Kind::CameraOcclusion, {}, "Camera occlusion fade",
+                "camera occlusion fade opacity transparent wall block see through", s_IsGameplayCameraModified);
+            if (ImGui::TreeNodeEx("Rendering & effects", ImGuiTreeNodeFlags_DefaultOpen))
+            {
+                Item(editor, Kind::Rendering, {}, "Rendering",
+                    "rendering shadow csm bloom tone mapping exposure color grading contrast saturation fxaa outline",
+                    editor.IsRenderingModified() || editor.IsOutlineModified());
+                Item(editor, Kind::Particles, {}, "Particle effects",
+                    "particle effect vfx layer lifetime scale color fade velocity drag texture atlas mesh reload preview play dash shock spark fire smoke electric explosion",
+                    ImGui_ParticleEffects::IsModified());
+                ImGui::TreePop();
+            }
+            Item(editor, Kind::LocalDisplay, {}, "Local display", "window mode borderless resolution frame rate fps limit display");
         }
     }
 
@@ -659,8 +691,9 @@ namespace
         ImGui::PopID();
     }
 
-    // 受撃の揺れと遮蔽の淡化。値は即時に反映し、Save で gameplay_camera.json へ書く。
-    void DrawGameplayCamera(SceneEditor& editor, Game& game)
+    // 受撃の揺れ（isShake）か遮蔽の淡化の頁。どちらも gameplay_camera.json に入るので、Save は両方をまとめて書く。
+    // 値は即時に反映する。
+    void DrawGameplayCamera(SceneEditor& editor, Game& game, bool isShake)
     {
         const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
         if (!cameras)
@@ -690,28 +723,48 @@ namespace
             editor.SetMessage(message);
         }
         ImGui::TextDisabled("%s", game.GetGameplayCameraSettingsMessage().c_str());
-        ImGui::TextDisabled("Area framing (FOV, arm, orbit) belongs to each camera profile in This stage.");
+        ImGui::TextDisabled("Saves hit shake and occlusion fade together (same file).");
         bool isChanged = false;
-        ImGui::SeparatorText("Hit shake");
-        const auto drawShake = [&isChanged, &cameras](const char* label, CameraShakeSettings::Profile& profile)
+        bool isMediumTest = false;
+        bool isHeavyTest = false;
+        if (isShake)
         {
-            if (!ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_DefaultOpen)) return false;
+            ImGui::TextWrapped("Shakes the camera when an attack lands, by hit strength.");
+            const auto drawShake = [&isChanged](const char* label, CameraShakeSettings::Profile& profile)
+            {
+                if (!ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_DefaultOpen)) return false;
 
-            isChanged |= ImGui::DragFloat("Amplitude (deg)", &profile.AmplitudeDegrees, 0.01f, 0.0f, 45.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Duration (sec)", &profile.DurationSeconds, 0.005f, 0.0f, 5.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Cycles", &profile.Cycles, 0.05f, 0.1f, 20.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            const bool isTest = ImGui::Button("Test");
-            ImGui::SetItemTooltip("Plays this shake once on the gameplay camera.");
-            ImGui::TreePop();
-            return isTest;
-        };
-        const bool isMediumTest = drawShake("Medium hit", settings.HitShake.Medium);
-        const bool isHeavyTest = drawShake("Heavy hit", settings.HitShake.Heavy);
-        ImGui::SeparatorText("Occlusion fade");
-        isChanged |= ImGui::SliderFloat("Opacity when occluding", &settings.Occlusion.Opacity, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Fade rate (/sec)", &settings.Occlusion.FadeRatePerSecond, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Restore rate (/sec)", &settings.Occlusion.RestoreRatePerSecond, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::TextDisabled("Which objects fade is set per object: Camera interaction in the object page.");
+                isChanged |= ImGui::DragFloat("Amplitude (deg)", &profile.AmplitudeDegrees, 0.01f, 0.0f, 45.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                isChanged |= ImGui::DragFloat("Duration (sec)", &profile.DurationSeconds, 0.005f, 0.0f, 5.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+                isChanged |= ImGui::DragFloat("Cycles", &profile.Cycles, 0.05f, 0.1f, 20.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                const bool isTest = ImGui::Button("Test");
+                ImGui::SetItemTooltip("Plays this shake once on the gameplay camera.");
+                ImGui::TreePop();
+                return isTest;
+            };
+            isMediumTest = drawShake("Medium hit", settings.HitShake.Medium);
+            isHeavyTest = drawShake("Heavy hit", settings.HitShake.Heavy);
+        }
+        else
+        {
+            ImGui::TextWrapped("When an object blocks the view of the player, it turns see-through. "
+                "Which objects do this is set per object (Camera interaction on the object page); this page sets how it looks.");
+            // CameraOcclusionGroup の順。
+            constexpr const char* kGroupLabels[] = {"Ground (heightmap terrain)", "Terrain objects (platform / ramp / cylinder / building)", "Enemies"};
+            for (std::size_t index = 0; index < std::size(kGroupLabels); ++index)
+            {
+                CameraOcclusionSettings::Profile& profile = settings.Occlusion.Groups[index];
+                if (!ImGui::TreeNodeEx(kGroupLabels[index], ImGuiTreeNodeFlags_DefaultOpen)) continue;
+
+                isChanged |= ImGui::SliderFloat("Opacity when occluding", &profile.Opacity, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("How see-through a blocking object becomes. 0 is invisible, 1 does not fade.");
+                isChanged |= ImGui::DragFloat("Fade rate (/sec)", &profile.FadeRatePerSecond, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("How fast it fades out once it blocks the view. Higher is quicker.");
+                isChanged |= ImGui::DragFloat("Restore rate (/sec)", &profile.RestoreRatePerSecond, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("How fast it becomes solid again once it no longer blocks the view.");
+                ImGui::TreePop();
+            }
+        }
         if (isChanged)
         {
             cameras->SetGameplayCameraSettings(settings);
@@ -828,7 +881,7 @@ namespace
             ImGui::TextDisabled("Far look distance must exceed near; maximum arm length must be at least minimum.");
             ImGui::TreePop();
         }
-        if (ImGui::TreeNode("Foot IK"))
+        if (ImGui::TreeNode("Foot IK Tuning"))
         {
             FootIK::Settings& foot = s_LucianCombat.FootIK;
             isChanged |= ImGui::DragFloat("Search up", &foot.SearchUp, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -842,8 +895,16 @@ namespace
             ImGui::SetItemTooltip("How fast the hips follow the needed height. Higher is snappier; 0 follows instantly.");
             ImGui::TreePop();
         }
+        if (s_IsJustEvadeFocusRequested)
+        {
+            ImGui::SetNextItemOpen(true);
+        }
         if (ImGui::TreeNode("Just Evade"))
         {
+            if (s_IsJustEvadeFocusRequested)
+            {
+                ImGui::SetScrollHereY(0.0f);
+            }
             isChanged |= ImGui::DragFloat("Detection radius scale", &s_LucianCombat.JustEvade.RadiusScale, 0.01f, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Message duration (sec)", &s_LucianCombat.JustEvade.MessageSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             isChanged |= ImGui::DragFloat("Slow time scale", &s_LucianCombat.JustEvade.SlowTimeScale, 0.01f, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -1039,6 +1100,18 @@ namespace
         return isChanged;
     }
 
+    // F1 の配置操作。新規配置を始める Stage 頁と、選択物を動かす物件頁で出す。
+    void DrawPlacement(SceneEditor& editor)
+    {
+        if (!ImGui::CollapsingHeader("Placement (F1)", ImGuiTreeNodeFlags_DefaultOpen)) return;
+        if (!editor.IsEnabled())
+        {
+            ImGui::TextDisabled("Press F1 to use placement tools.");
+            return;
+        }
+        editor.GetPlacementTool().DrawControls(editor);
+    }
+
     // 選択したオブジェクトの配置・形状・外観と、キャラクター共通設定を編集する。
     void DrawObject(SceneEditor& editor, Game& game)
     {
@@ -1055,21 +1128,6 @@ namespace
         ImGui::Text("%s (%s)", object.Id.c_str(), ObjectTypeName(object.Type));
         ImGui::BeginDisabled(isPlayer);
         std::string error;
-        if (ImGui::Button("Duplicate"))
-        {
-            editor.DuplicateObject(id, error);
-            editor.SetMessage(error);
-            ImGui::EndDisabled();
-            return;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Delete"))
-        {
-            editor.RemoveObject(id, error);
-            editor.SetMessage(error);
-            ImGui::EndDisabled();
-            return;
-        }
         bool isChanged = ImGui::Checkbox("Active", &object.IsActive);
         ImGui::EndDisabled();
         if (isPlayer)
@@ -1080,38 +1138,8 @@ namespace
         {
             ImGui::TextWrapped("Position is the saved spawn. Editing also moves the current character.");
         }
-        ImGui::SeparatorText("Camera interaction");
-        ImGui::PushID("CameraInteraction");
-        CameraInteractionSettings& interaction = object.CameraInteraction;
-        const bool isGoal = object.Type == SceneObjectType::Goal;
-        ImGui::BeginDisabled(!AllowsCameraQueries(object.Type));
-        isChanged |= ImGui::Checkbox("Camera collision", &interaction.IsCollisionEnabled);
-        isChanged |= ImGui::Checkbox("Fade when occluding player", &interaction.IsOcclusionFadeEnabled);
-        ImGui::EndDisabled();
-        if (isPlayer)
-        {
-            ImGui::TextDisabled("The camera does not treat its own target as an obstacle.");
-        }
-        if (isGoal)
-        {
-            ImGui::TextDisabled("The goal sensor is ignored by the camera.");
-        }
-        AlphaDitherParams ditherDefaults;
-        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-        {
-            ditherDefaults = renderer->GetDefaultAlphaDither();
-        }
-        if (isPlayer)
-        {
-            const std::shared_ptr<ObjectBase> current = game.GetSceneDefinitionApplier().FindObject(id);
-            if (const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(current))
-            {
-                ditherDefaults = player->GetAlphaDitherParams();
-            }
-        }
-        isChanged |= ImGui_ModelAppearance::DrawCameraDistanceFade("Distance fade", interaction, ditherDefaults);
-        ImGui::PopID();
         isChanged |= ImGui_Transform::Draw(object.InitialTransform, !AllowsFullRotation(object.Type), object.Type == SceneObjectType::StageCylinder);
+        DrawPlacement(editor);
         ImGui::SeparatorText("Original Size");
         switch (object.Type)
         {
@@ -1173,10 +1201,49 @@ namespace
             isChanged = true;
         }
         ImGui::TextDisabled("Tint is saved with the stage. Reset appearance keeps placement and geometry.");
+        ImGui::SeparatorText("Camera interaction");
+        ImGui::PushID("CameraInteraction");
+        CameraInteractionSettings& interaction = object.CameraInteraction;
+        const bool isGoal = object.Type == SceneObjectType::Goal;
+        ImGui::BeginDisabled(!AllowsCameraQueries(object.Type));
+        isChanged |= ImGui::Checkbox("Camera collision", &interaction.IsCollisionEnabled);
+        isChanged |= ImGui::Checkbox("Fade when occluding player", &interaction.IsOcclusionFadeEnabled);
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        const bool isOcclusionJump = ImGui::SmallButton("Fade look (all stages)");
+        ImGui::SetItemTooltip("Opacity and fade speed are shared by every object. Opens Camera occlusion fade.");
+        if (isPlayer)
+        {
+            ImGui::TextDisabled("The camera does not treat its own target as an obstacle.");
+        }
+        if (isGoal)
+        {
+            ImGui::TextDisabled("The goal sensor is ignored by the camera.");
+        }
+        AlphaDitherParams ditherDefaults;
+        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+        {
+            ditherDefaults = renderer->GetDefaultAlphaDither();
+        }
+        if (isPlayer)
+        {
+            const std::shared_ptr<ObjectBase> current = game.GetSceneDefinitionApplier().FindObject(id);
+            if (const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(current))
+            {
+                ditherDefaults = player->GetAlphaDitherParams();
+            }
+        }
+        isChanged |= ImGui_ModelAppearance::DrawCameraDistanceFade("Distance fade", interaction, ditherDefaults);
+        ImGui::PopID();
         if (isChanged)
         {
             editor.UpdateObject(object, error);
             editor.SetMessage(error);
+        }
+        if (isOcclusionJump)
+        {
+            editor.Select(Kind::CameraOcclusion);
+            return;
         }
         // 共通設定はこの頁に置かず、それぞれの頁へ移る。
         ImGui::SeparatorText("Shared settings");
@@ -1213,6 +1280,21 @@ namespace
         {
             ImGui::TextWrapped("This object is not present in the running world. Its authored configuration is preserved.");
         }
+        // 数値を調整中に誤って押さないよう、頁の最後に置く。
+        ImGui::SeparatorText("Manage");
+        ImGui::BeginDisabled(isPlayer);
+        if (ImGui::Button("Duplicate"))
+        {
+            editor.DuplicateObject(id, error);
+            editor.SetMessage(error);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Delete"))
+        {
+            editor.RemoveObject(id, error);
+            editor.SetMessage(error);
+        }
+        ImGui::EndDisabled();
     }
 
     void DrawArea(SceneEditor& editor)
@@ -1224,19 +1306,6 @@ namespace
 
         StageAreaDefinition area = *found;
         std::string error;
-        if (ImGui::Button("Duplicate"))
-        {
-            editor.DuplicateArea(id, error);
-            editor.SetMessage(error);
-            return;
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Delete"))
-        {
-            editor.RemoveArea(id, error);
-            editor.SetMessage(error);
-            return;
-        }
         bool isChanged = ImGui::DragFloat3("Bounds min", &area.Bounds.Min.x, 0.05f);
         isChanged |= ImGui::DragFloat3("Bounds max", &area.Bounds.Max.x, 0.05f);
         isChanged |= ImGui::InputInt("Priority", &area.Priority);
@@ -1259,6 +1328,19 @@ namespace
         {
             editor.Select(Kind::LightingProfile,
             (area.LightingProfileId.empty()) ? definition.DefaultLightingProfileId : area.LightingProfileId);
+        }
+        // 数値を調整中に誤って押さないよう、頁の最後に置く。
+        ImGui::SeparatorText("Manage");
+        if (ImGui::Button("Duplicate"))
+        {
+            editor.DuplicateArea(id, error);
+            editor.SetMessage(error);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Delete"))
+        {
+            editor.RemoveArea(id, error);
+            editor.SetMessage(error);
         }
     }
 
@@ -1376,6 +1458,7 @@ namespace
 
     void DrawStage(SceneEditor& editor)
     {
+        DrawPlacement(editor);
         SceneDefinition definition = editor.GetDefinition();
         bool isChanged = EditText("Stage name", definition.Name);
         ImGui::SetItemTooltip("ステージの名前。保存ファイル名とは別の表示用の名前。");
@@ -1460,18 +1543,6 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
             }
             ImGui::End();
         }
-        bool& isRendering = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Rendering);
-        if (isRendering)
-        {
-            if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Rendering), &isRendering))
-            {
-                ImGui::PushItemWidth(-150.0f);
-                DrawRendering(editor, game);
-                ImGui::TextWrapped("%s", editor.GetMessage().c_str());
-                ImGui::PopItemWidth();
-            }
-            ImGui::End();
-        }
         bool& isInspector = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Inspector);
         // 一覧を二度押したら、Inspector を開いて前に出す。同じ場所の別の分頁に隠れていても切り替わる。
         if (std::exchange(s_IsInspectorFocusRequested, false))
@@ -1494,9 +1565,13 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
                 {
                     DrawLucianShared(editor);
                 }
-                else if (kind == Kind::GameplayCamera)
+                else if (kind == Kind::HitCameraShake || kind == Kind::CameraOcclusion)
                 {
-                    DrawGameplayCamera(editor, game);
+                    DrawGameplayCamera(editor, game, kind == Kind::HitCameraShake);
+                }
+                else if (kind == Kind::LocalDisplay)
+                {
+                    DrawLocalDisplay(game);
                 }
                 else if (kind == Kind::HitStop)
                 {
@@ -1549,31 +1624,6 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
             }
             ImGui::End();
         }
-        bool& isPlacement = ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Placement);
-        if (isPlacement)
-        {
-            // 既存の保存済み配置にも新しいウィンドウを Inspector と同じ場所へ追加する。
-            if (ImGuiWindow* inspector = ImGui::FindWindowByName(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Inspector)))
-            {
-                if (inspector->DockId != 0)
-                {
-                    ImGui::SetNextWindowDockID(inspector->DockId, ImGuiCond_FirstUseEver);
-                }
-            }
-            if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Placement), &isPlacement))
-            {
-                ImGui::TextUnformatted(editor.IsEnabled() ? "Editor mode (F1): ON" : "Editor mode (F1): OFF");
-                if (editor.IsEnabled())
-                {
-                    editor.GetPlacementTool().DrawControls(editor);
-                }
-                else
-                {
-                    ImGui::TextDisabled("Press F1 to use placement tools.");
-                }
-            }
-            ImGui::End();
-        }
         // 共通設定なので、Lucian を選んでいなくても主役を編集対象にする。
         if (const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(game.GetSceneDefinitionApplier().GetPlayer()))
         {
@@ -1587,7 +1637,8 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
             }
         }
     }
-    // 外輪郭を開いて見せるのは、頁へ移ったフレームだけ。
+    // 外輪郭・Just Evade を開いて見せるのは、頁へ移ったフレームだけ。
     s_OutlineFocus = -1;
+    s_IsJustEvadeFocusRequested = false;
     ImGui_LucianAnimationEditor::Draw(characterId, editor, isVisible);
 }

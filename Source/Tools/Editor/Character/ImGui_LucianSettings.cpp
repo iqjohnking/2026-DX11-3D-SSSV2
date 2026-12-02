@@ -1338,8 +1338,8 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     ImGui::SetItemTooltip("Optional left/right mirrored copy of the clip. Used by RunToStop: the version whose front foot "
         "matches the pose when stopping is played. Empty = no mirror.");
     isChanged |= ImGui::Checkbox("Loop", &animationDefinition.IsLooping);
-    isChanged |= ImGui::Checkbox("Foot IK enabled", &animationDefinition.IsFootIKEnabled);
-    isChanged |= Number("Foot IK min contact range", animationDefinition.FootIKMinContactRange);
+    isChanged |= ImGui::Checkbox("Clip Foot IK enabled", &animationDefinition.IsFootIKEnabled);
+    isChanged |= Number("Clip Foot IK min contact range", animationDefinition.FootIKMinContactRange);
     isChanged |= Number("Model yaw offset (degrees)", animationDefinition.ModelYawOffsetDegrees);
     if (isChanged)
     {

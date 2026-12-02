@@ -1,6 +1,8 @@
 ﻿#include "Camera/GameplayCameraSettingsLoader.h"
 
+#include <cstddef>
 #include <exception>
+#include <iterator>
 
 #include "Camera/GameplayCameraSettings.h"
 #include "File/JsonData.h"
@@ -39,19 +41,31 @@ namespace
         return {DecodeCameraShakeProfile(shake, "medium", context), DecodeCameraShakeProfile(shake, "heavy", context)};
     }
 
+    // CameraOcclusionGroup の順に並べた JSON の鍵。
+    constexpr const char* kOcclusionGroupKeys[] = {"ground", "terrain", "enemy"};
+    static_assert(std::size(kOcclusionGroupKeys) == static_cast<std::size_t>(CameraOcclusionGroup::Count));
+
     CameraOcclusionSettings DecodeOcclusion(const Json& document, const std::string& path)
     {
-        const Json& value = JsonData::Object(document, "occlusion", path);
-        const std::string context = path + ".occlusion";
-        JsonData::CheckKeys(value, {"opacity", "fadeRatePerSecond", "restoreRatePerSecond"}, true, context);
+        const Json& occlusion = JsonData::Object(document, "occlusion", path);
+        const std::string occlusionContext = path + ".occlusion";
+        JsonData::CheckKeys(occlusion, {"ground", "terrain", "enemy"}, true, occlusionContext);
         CameraOcclusionSettings settings;
-        JsonData::Read(value, "opacity", settings.Opacity, context);
-        if (settings.Opacity < 0.0f || settings.Opacity > 1.0f)
+        for (std::size_t index = 0; index < std::size(kOcclusionGroupKeys); ++index)
         {
-            JsonData::Fail(context + ".opacity", "must be between 0 and 1.");
+            const char* key = kOcclusionGroupKeys[index];
+            const Json& value = JsonData::Object(occlusion, key, occlusionContext);
+            const std::string context = occlusionContext + "." + key;
+            JsonData::CheckKeys(value, {"opacity", "fadeRatePerSecond", "restoreRatePerSecond"}, true, context);
+            CameraOcclusionSettings::Profile& profile = settings.Groups[index];
+            JsonData::Read(value, "opacity", profile.Opacity, context);
+            if (profile.Opacity < 0.0f || profile.Opacity > 1.0f)
+            {
+                JsonData::Fail(context + ".opacity", "must be between 0 and 1.");
+            }
+            JsonData::ReadPositive(value, "fadeRatePerSecond", profile.FadeRatePerSecond, context);
+            JsonData::ReadPositive(value, "restoreRatePerSecond", profile.RestoreRatePerSecond, context);
         }
-        JsonData::ReadPositive(value, "fadeRatePerSecond", settings.FadeRatePerSecond, context);
-        JsonData::ReadPositive(value, "restoreRatePerSecond", settings.RestoreRatePerSecond, context);
         settings.IsEnabled = true;
         return settings;
     }
@@ -83,10 +97,17 @@ bool GameplayCameraSettingsLoader::Save(const GameplayCameraSettings& settings, 
     {
         const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
         nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
+        // 中身は全て書き直す。旧形式の鍵が残って検査に落ちないようにする。
         nlohmann::ordered_json& occlusion = document["occlusion"];
-        occlusion["opacity"] = JsonData::Number(settings.Occlusion.Opacity);
-        occlusion["fadeRatePerSecond"] = JsonData::Number(settings.Occlusion.FadeRatePerSecond);
-        occlusion["restoreRatePerSecond"] = JsonData::Number(settings.Occlusion.RestoreRatePerSecond);
+        occlusion = nlohmann::ordered_json::object();
+        for (std::size_t index = 0; index < std::size(kOcclusionGroupKeys); ++index)
+        {
+            const CameraOcclusionSettings::Profile& profile = settings.Occlusion.Groups[index];
+            nlohmann::ordered_json& group = occlusion[kOcclusionGroupKeys[index]];
+            group["opacity"] = JsonData::Number(profile.Opacity);
+            group["fadeRatePerSecond"] = JsonData::Number(profile.FadeRatePerSecond);
+            group["restoreRatePerSecond"] = JsonData::Number(profile.RestoreRatePerSecond);
+        }
         const auto writeProfile = [](nlohmann::ordered_json& object, const CameraShakeSettings::Profile& profile)
         {
             object["amplitudeDegrees"] = JsonData::Number(profile.AmplitudeDegrees);

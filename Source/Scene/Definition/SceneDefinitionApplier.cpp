@@ -51,12 +51,25 @@ namespace
         return nullptr;
     }
 
+    // 遮蔽淡化の見た目の分類。主役と Goal は遮蔽に参加しない（AllowsCameraQueries）ので地形扱いのままでよい。
+    CameraOcclusionGroup GetOcclusionGroup(SceneObjectType type)
+    {
+        switch (type)
+        {
+        case SceneObjectType::StageGround: return CameraOcclusionGroup::Ground;
+        case SceneObjectType::EnemyRobot:
+        case SceneObjectType::EnemyRobotRanged: return CameraOcclusionGroup::Enemy;
+        default: return CameraOcclusionGroup::Terrain;
+        }
+    }
+
     // カメラと関わる物体だけが状態を持つ。持たない物体には何もしない。
-    void ApplyCameraInteraction(ObjectBase& object, const CameraInteractionSettings& settings)
+    void ApplyCameraInteraction(ObjectBase& object, const SceneObjectDefinition& definition)
     {
         if (CameraInteractionState* state = object.GetCameraInteractionState())
         {
-            state->SetSettings(settings);
+            state->SetSettings(definition.CameraInteraction);
+            state->SetOcclusionGroup(GetOcclusionGroup(definition.Type));
         }
     }
 
@@ -223,7 +236,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     case SceneObjectType::StageBuilding:
     {
         std::shared_ptr<StageBuilding> building = std::make_shared<StageBuilding>(definition.BuildingIndex);
-        ApplyCameraInteraction(*building, definition.CameraInteraction);
+        ApplyCameraInteraction(*building, definition);
         building->SetTransform(definition.InitialTransform);
         if (!building->Initialize(error)) return false;
         object = building;
@@ -232,7 +245,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     case SceneObjectType::Goal:
     {
         std::shared_ptr<GoalObject> goal = std::make_shared<GoalObject>(definition.Size, GetPlayer());
-        ApplyCameraInteraction(*goal, definition.CameraInteraction);
+        ApplyCameraInteraction(*goal, definition);
         goal->SetTransform(definition.InitialTransform);
         if (!goal->Initialize(error)) return false;
 
@@ -242,7 +255,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     case SceneObjectType::Lucian:
     {
         std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>(objects, collision);
-        ApplyCameraInteraction(*player, definition.CameraInteraction);
+        ApplyCameraInteraction(*player, definition);
         BindHitFeedback(*player);
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
@@ -274,7 +287,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         {
             enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager(), game.GetBulletManager());
         }
-        ApplyCameraInteraction(*enemy, definition.CameraInteraction);
+        ApplyCameraInteraction(*enemy, definition);
         BindHitFeedback(*enemy);
         enemy->SetTransform(definition.InitialTransform);
         if (!enemy->Initialize(error)) return false;
@@ -286,7 +299,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     }
     if (terrain)
     {
-        ApplyCameraInteraction(*terrain, definition.CameraInteraction);
+        ApplyCameraInteraction(*terrain, definition);
         terrain->SetTransform(definition.InitialTransform);
         const TerrainBlendSettings* blend = definition.TerrainBlend.has_value() ? &*definition.TerrainBlend : nullptr;
         const bool hasAtlas = definition.PlatformAtlas.has_value();
@@ -480,7 +493,7 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         }
         if (next.CameraInteraction != previous->CameraInteraction)
         {
-            ApplyCameraInteraction(*object, next.CameraInteraction);
+            ApplyCameraInteraction(*object, next);
         }
         if (next.Appearance != previous->Appearance)
         {

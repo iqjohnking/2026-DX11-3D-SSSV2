@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include "Camera/CameraInteractionSettings.h"
+#include "Camera/GameplayCameraSettings.h"
 
 // 3D 画面でカメラと関わる物体だけが持つ、カメラ設定と、遮蔽による実行時の不透明度。
 // ObjectBase は持たない。UI・スプライト・軌跡のようにカメラと関わらない物体には不要なため、
@@ -14,6 +15,9 @@ public:
 
     const CameraInteractionSettings& GetSettings() const { return m_Settings; }
     void SetSettings(const CameraInteractionSettings& settings) { m_Settings = settings; }
+    // 遮蔽で淡化するときに使う見た目の分類。物体の種類から配置側が決める。
+    CameraOcclusionGroup GetOcclusionGroup() const { return m_OcclusionGroup; }
+    void SetOcclusionGroup(CameraOcclusionGroup group) { m_OcclusionGroup = group; }
     // 遮蔽による現在の不透明度（1 で不透明）。設定値とは別に、毎フレーム更新される。
     float GetOpacity() const { return m_Opacity; }
     void ResetFade() { m_Opacity = 1.0f; }
@@ -35,5 +39,6 @@ public:
 
 private:
     CameraInteractionSettings m_Settings;
+    CameraOcclusionGroup m_OcclusionGroup = CameraOcclusionGroup::Terrain;
     float m_Opacity = 1.0f;
 };

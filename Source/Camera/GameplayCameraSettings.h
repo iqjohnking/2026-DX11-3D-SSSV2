@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include <array>
+#include <cstddef>
 #include <SimpleMath.h>
 
 // ロック中のカメラ移動と構図。調整値は所有キャラクターの JSON から受け取る。
@@ -52,13 +54,23 @@ struct CameraShakeSettings
     Profile Heavy{};
 };
 
+// 遮蔽で淡化する物体の分類。分類ごとに淡化の見た目を持つ。淡化するかどうかは物体ごとの設定で決める。
+enum class CameraOcclusionGroup { Ground, Terrain, Enemy, Count };
+
 // 遮蔽物の不透明度と、淡化・復帰の速さ。
 struct CameraOcclusionSettings
 {
+    struct Profile
+    {
+        float Opacity = 1.0f;
+        float FadeRatePerSecond = 0.0f;
+        float RestoreRatePerSecond = 0.0f;
+    };
+
     bool IsEnabled = false;
-    float Opacity = 1.0f;
-    float FadeRatePerSecond = 0.0f;
-    float RestoreRatePerSecond = 0.0f;
+    std::array<Profile, static_cast<std::size_t>(CameraOcclusionGroup::Count)> Groups{};
+
+    const Profile& Get(CameraOcclusionGroup group) const { return Groups[static_cast<std::size_t>(group)]; }
 };
 
 // 全ステージで共用するゲームプレイカメラの設定。
