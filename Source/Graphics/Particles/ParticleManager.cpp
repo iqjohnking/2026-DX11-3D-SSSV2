@@ -576,21 +576,37 @@ void ParticleManager::Draw()
             padding + uvScroll;
         const Vector2 uvSize = cellSize - padding * 2.0f;
         float width = axes.x;
-        float height = axes.y;
+        float frameAspectRatio = 1.0f;
         if (settings.IsFrameAspectRatioUsed)
         {
-            height *= (static_cast<float>(texture->GetHeight()) * cellSize.y) / (static_cast<float>(texture->GetWidth()) * cellSize.x);
+            frameAspectRatio = (static_cast<float>(texture->GetHeight()) * cellSize.y) / (static_cast<float>(texture->GetWidth()) * cellSize.x);
         }
+        const float height = axes.y * frameAspectRatio;
 
         // 板を置く座標系。追従先がある場合は、局所座標の位置と速度を追従先の世界へ移してから向きを決める。
         const Vector3 worldPosition = Vector3::Transform(particle.Position, attachment);
-        Matrix frames[2] = {};
+        Matrix frames[3] = {};
         std::size_t frameCount = 1;
-        if (settings.Facing == ParticleFacing::Cross)
+        const bool isTriPlane = settings.Facing == ParticleFacing::TriPlane;
+        if (isTriPlane)
+        {
+            const Vector3 rotation = settings.TriPlaneRotationDegrees * (DirectX::XM_PI / 180.0f);
+            const Matrix localOrientation = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
+            const Matrix particleFrame = Matrix::CreateFromQuaternion(particle.Orientation) * Matrix::CreateTranslation(particle.Position) * attachment;
+            const Matrix triPlaneFrame = localOrientation * particleFrame;
+            // XY・XZ・YZ の板は中心を共有し、3 枚まとめて回す。
+            frames[0] = triPlaneFrame;
+            frames[1] = Matrix::CreateRotationX(DirectX::XM_PIDIV2) * triPlaneFrame;
+            frames[2] = Matrix::CreateRotationY(DirectX::XM_PIDIV2) * triPlaneFrame;
+            frameCount = 3;
+        }
+        else if (settings.Facing == ParticleFacing::Cross)
         {
             const Matrix particleFrame = Matrix::CreateFromQuaternion(particle.Orientation) * Matrix::CreateTranslation(particle.Position) * attachment;
-            frames[0] = particleFrame;
-            frames[1] = Matrix::CreateRotationX(DirectX::XM_PIDIV2) * particleFrame;
+            // 板ごとの面内回転とは別に、2 枚の交線を軸に両方を回す。
+            const float crossRoll = DirectX::XMConvertToRadians(settings.CrossRollDegrees);
+            frames[0] = Matrix::CreateRotationX(crossRoll) * particleFrame;
+            frames[1] = Matrix::CreateRotationX(crossRoll + DirectX::XM_PIDIV2) * particleFrame;
             frameCount = 2;
         }
         else
@@ -642,10 +658,17 @@ void ParticleManager::Draw()
             m_BatchState = state;
         }
         // 共通頂点は下が +Y。ワールドの上方向へ合わせるため Y を反転し、面の中で回す（SpriteBillboard と同じ）。
-        const Matrix local = Matrix::CreateScale(width, -height, 1.0f) * Matrix::CreateRotationZ(-particle.Rotation);
+        const Matrix spin = Matrix::CreateRotationZ(-particle.Rotation);
+        Vector2 sizes[3] = {{width, height}, {width, height}, {}};
+        if (isTriPlane)
+        {
+            sizes[1] = Vector2(width, axes.z * frameAspectRatio);
+            sizes[2] = Vector2(axes.z, height);
+        }
         for (std::size_t frameIndex = 0; frameIndex < frameCount; ++frameIndex)
         {
-            const Matrix world = local * frames[frameIndex];
+            const Vector2& size = sizes[frameIndex];
+            const Matrix world = Matrix::CreateScale(size.x, -size.y, 1.0f) * spin * frames[frameIndex];
             Vertex3D vertices[4]{};
             for (std::size_t corner = 0; corner < std::size(kCorners); ++corner)
             {

@@ -25,6 +25,8 @@ enum class ParticleFacing
     AxisY,
     // 世界の水平面に寝かせた板。長手は水平方向の速度（ほぼ 0 なら発射時の向きの局部 +X）。カメラへは向けない。
     Ground,
+    // ローカル XY・XZ・YZ 平面に板を1枚ずつ置く。
+    TriPlane,
 };
 
 // 寿命の進度 0～1 を変化の進度へ変える曲線。
@@ -40,6 +42,10 @@ enum class ParticleCurve
 struct ParticleEmitterSettings
 {
     ParticleFacing Facing = ParticleFacing::Billboard;
+    // 交差する2枚だけを交線（ローカル X 軸）まわりに回す角度。
+    float CrossRollDegrees = 0.0f;
+    // 直交する3枚の板をまとめて回す角度。
+    DirectX::SimpleMath::Vector3 TriPlaneRotationDegrees = DirectX::SimpleMath::Vector3::Zero;
     ParticleVelocityMode VelocityDistribution = ParticleVelocityMode::AxisRange;
     DirectX::SimpleMath::Vector3 VelocityMin = DirectX::SimpleMath::Vector3::Zero;
     DirectX::SimpleMath::Vector3 VelocityMax = DirectX::SimpleMath::Vector3::Zero;

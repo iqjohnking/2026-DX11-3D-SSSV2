@@ -16,12 +16,13 @@
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
+#include "Tools/ImGui_Tooltip.h"
 
 using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr std::array<const char*, 7> kFacings = {"billboard", "cross", "velocity", "mesh", "axis", "axisY", "ground"};
+    constexpr std::array<const char*, 8> kFacings = {"billboard", "cross", "velocity", "mesh", "axis", "axisY", "ground", "triPlane"};
     constexpr std::array<const char*, 4> kCurves = {"linear", "easeIn", "easeOut", "smoothStep"};
     constexpr std::array<const char*, 3> kVelocityModes = {"AxisRange", "Sphere", "Hemisphere"};
     constexpr ImVec4 kErrorColor{1.0f, 0.45f, 0.35f, 1.0f};
@@ -68,38 +69,49 @@ namespace
         s_LayerErrors.erase(layer.Name);
     }
 
-    bool Tooltip(bool isChanged, const char* text)
+    bool Tooltip(bool isChanged, const char* description)
     {
-        ImGui::SetItemTooltip("%s", text);
+        ImGui_Tooltip::Show(description);
         return isChanged;
     }
 
-    // 粒子ごとに最小と最大の間から乱数で選ぶ値。最大は最小より小さくしない。
-    bool FloatRange(const char* label, float& minValue, float& maxValue, float speed, float lower, float upper, const char* tooltip)
+    bool OpenSection(const char* label, const char* description, ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_None)
     {
-        float values[2] = {minValue, maxValue};
-        const bool isChanged = ImGui::DragFloat2(label, values, speed, lower, upper, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("%s\nLeft is the minimum, right the maximum; each particle picks a random value between them. "
-            "Set both the same for a fixed value.", tooltip);
+        const bool isOpen = ImGui::TreeNodeEx(label, flags);
+        ImGui_Tooltip::Show(description);
+        return isOpen;
+    }
+
+    // 最小値と最大値を同じ行に表示する。
+    template <typename T>
+    bool DrawRange(const char* label, T& minValue, T& maxValue, float speed, T lower, T upper,
+        ImGuiDataType type, const char* minFormat, const char* maxFormat, const char* description)
+    {
+        const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+        const float width = (ImGui::CalcItemWidth() - gap) * 0.5f;
+        T minimum = minValue;
+        T maximum = maxValue;
+        ImGui::PushID(label);
+        ImGui::SetNextItemWidth(width);
+        bool isChanged = Tooltip(ImGui::DragScalar("##Min", type, &minimum, speed, &lower, &upper, minFormat, ImGuiSliderFlags_AlwaysClamp), description);
+        ImGui::SameLine(0.0f, gap);
+        ImGui::SetNextItemWidth(width);
+        isChanged |= Tooltip(ImGui::DragScalar("##Max", type, &maximum, speed, &lower, &upper, maxFormat, ImGuiSliderFlags_AlwaysClamp), description);
+        ImGui::SameLine(0.0f, gap);
+        ImGui::TextUnformatted(label);
+        ImGui_Tooltip::Show(description);
+        ImGui::PopID();
         if (isChanged)
         {
-            minValue = values[0];
-            maxValue = std::max(values[0], values[1]);
+            minValue = minimum;
+            maxValue = std::max(minimum, maximum);
         }
         return isChanged;
     }
 
-    bool IntRange(const char* label, int& minValue, int& maxValue, int lower, int upper, const char* tooltip)
+    bool FloatRange(const char* label, float& minValue, float& maxValue, float speed, float lower, float upper, const char* description)
     {
-        int values[2] = {minValue, maxValue};
-        const bool isChanged = ImGui::DragInt2(label, values, 0.2f, lower, upper, "%d", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("%s\nLeft is the minimum, right the maximum; a random count between them is used each time.", tooltip);
-        if (isChanged)
-        {
-            minValue = values[0];
-            maxValue = std::max(values[0], values[1]);
-        }
-        return isChanged;
+        return DrawRange(label, minValue, maxValue, speed, lower, upper, ImGuiDataType_Float, "Min %.3f", "Max %.3f", description);
     }
 
     template <typename T, std::size_t N>
@@ -119,7 +131,7 @@ namespace
             }
             ImGui::EndCombo();
         }
-        ImGui::SetItemTooltip("%s", tooltip);
+        ImGui_Tooltip::Show(tooltip);
         return isChanged;
     }
 
@@ -133,136 +145,242 @@ namespace
             value = buffer.data();
         }
         const bool isCommitted = ImGui::IsItemDeactivatedAfterEdit();
-        ImGui::SetItemTooltip("%s", tooltip);
+        ImGui_Tooltip::Show(tooltip);
         return isCommitted;
     }
 
-    bool DrawSpawn(ParticleEffectLayerData& layer)
+    bool DrawEmission(ParticleEffectLayerData& layer, const std::string& repeatingEffects)
     {
+        if (!OpenSection("Emission & lifetime", "粒子を出す個数、発生する位置、表示される時間を調整します。", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            return false;
+        }
+
         ParticleEmitterSettings& s = layer.Settings;
         bool isChanged = false;
-        ImGui::SeparatorText("Spawn");
+        ImGui::SeparatorText("On trigger");
         int burstCount = static_cast<int>(layer.BurstCount);
-        if (Tooltip(ImGui::DragInt("Burst count", &burstCount, 0.2f, 0, 10000, "%d", ImGuiSliderFlags_AlwaysClamp),
-            "Particles emitted at once each time the effect plays."))
+        if (Tooltip(ImGui::DragInt("Particles per trigger", &burstCount, 0.2f, 0, 10000, "%d", ImGuiSliderFlags_AlwaysClamp),
+            "呼び出しを受けたときや、試し再生を始めたときに一度に出す粒子の数です。繰り返す効果でも最初にこの個数を使います。"))
         {
             layer.BurstCount = static_cast<std::size_t>(burstCount);
             isChanged = true;
         }
-        isChanged |= Tooltip(ImGui::DragFloat("Spawn interval (sec)", &s.SpawnInterval, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-            "While a looping effect plays, emit again every this many seconds. 0 = only the start burst.");
-        isChanged |= IntRange("Spawn count", s.SpawnCountMin, s.SpawnCountMax, 0, 10000, "Particles per continuous emission (see Spawn interval).");
+        ImGui::SeparatorText("While running");
+        const bool hasRepeatingEffect = !repeatingEffects.empty();
+        if (hasRepeatingEffect)
+        {
+            ImGui::TextWrapped("Used by: %s", repeatingEffects.c_str());
+        }
+        else
+        {
+            ImGui::TextDisabled("No effect using this layer repeats.");
+        }
+        ImGui::BeginDisabled(!hasRepeatingEffect);
+        isChanged |= Tooltip(ImGui::DragFloat("Repeat every (s)", &s.SpawnInterval, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+            "繰り返し再生中に粒子を追加する間隔です。この層を使う効果で Repeat emission が有効なときに使います。0 なら追加しません。");
+        isChanged |= DrawRange("Particles per repeat", s.SpawnCountMin, s.SpawnCountMax, 0.2f, 0, 10000,
+            ImGuiDataType_S32, "Min %d", "Max %d", "繰り返し再生中は、追加の発生ごとにこの範囲から粒子の数を選びます。");
+        ImGui::EndDisabled();
+
+        ImGui::SeparatorText("Lifetime, spawn position & limit");
+        isChanged |= FloatRange("Lifetime (s)", s.LifeTimeMin, s.LifeTimeMax, 0.005f, 0.001f, 60.0f,
+            "粒子が現れてから消えるまでの秒数です。この間に色や大きさが変化します。");
+        isChanged |= FloatRange("Start delay (s)", s.SpawnDelayMin, s.SpawnDelayMax, 0.005f, 0.0f, 10.0f,
+            "発生の指示を受けてから粒子が現れるまでの待ち時間です。寿命には含みません。");
+        isChanged |= FloatRange("Spawn radius", s.SpawnRadiusMin, s.SpawnRadiusMax, 0.01f, 0.0f, 100.0f,
+            "発生元を中心に、ローカル XZ 平面で粒子を散らす半径です。");
+        isChanged |= FloatRange("Spawn height", s.SpawnHeightMin, s.SpawnHeightMax, 0.01f, -100.0f, 100.0f,
+            "発生元のローカル Y 方向にずらす距離です。");
         int maxParticles = static_cast<int>(s.MaxParticles);
-        if (Tooltip(ImGui::DragInt("Max particles", &maxParticles, 0.5f, 1, 100000, "%d", ImGuiSliderFlags_AlwaysClamp),
-            "Most particles of this layer alive at once; emissions beyond it are skipped."))
+        if (Tooltip(ImGui::DragInt("Particle limit", &maxParticles, 0.5f, 1, 100000, "%d", ImGuiSliderFlags_AlwaysClamp),
+            "同じ発生元から同時に出せる粒子の上限です。表示を待っている粒子も含みます。空きがなければ新しい粒子は出ません。"))
         {
             s.MaxParticles = static_cast<std::size_t>(maxParticles);
             isChanged = true;
         }
-        isChanged |= FloatRange("Spawn delay (sec)", s.SpawnDelayMin, s.SpawnDelayMax, 0.005f, 0.0f, 10.0f,
-            "Seconds a particle waits after emission before it appears.");
-        isChanged |= FloatRange("Spawn radius", s.SpawnRadiusMin, s.SpawnRadiusMax, 0.01f, 0.0f, 100.0f,
-            "Distance from the emitter on its horizontal plane (local XZ) where particles appear.");
-        isChanged |= FloatRange("Spawn height", s.SpawnHeightMin, s.SpawnHeightMax, 0.01f, -100.0f, 100.0f,
-            "Height offset from the emitter (local Y) where particles appear.");
+        if (layer.BurstCount > s.MaxParticles ||
+            (hasRepeatingEffect && s.SpawnInterval > 0.0f && s.SpawnCountMax > maxParticles))
+        {
+            ImGui::TextWrapped("One emission can exceed the particle limit.");
+            ImGui_Tooltip::Show("一度に出す数が上限を超える設定です。実際の発生数は、上限までの空きに収まる数になります。");
+        }
+        ImGui::TreePop();
         return isChanged;
     }
 
-    bool DrawLifetimeAndColor(ParticleEmitterSettings& s)
+    bool DrawColorAndFade(ParticleEmitterSettings& s)
     {
-        bool isChanged = false;
-        ImGui::SeparatorText("Lifetime and fade");
-        isChanged |= FloatRange("Lifetime (sec)", s.LifeTimeMin, s.LifeTimeMax, 0.005f, 0.001f, 60.0f,
-            "How long each particle lives. Size, color and fade changes are spread over this time.");
-        isChanged |= Tooltip(ImGui::SliderFloat("Fade in end", &s.FadeInEnd, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-            "Part of the lifetime (0-1) over which a particle fades in from transparent. 0 = appears at full opacity.");
-        isChanged |= Tooltip(ImGui::SliderFloat("Fade out start", &s.FadeOutStart, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-            "Part of the lifetime (0-1) after which opacity moves from the start color's alpha to the end color's alpha. "
-            "Cannot be earlier than Fade in end.");
-        s.FadeOutStart = std::max(s.FadeOutStart, s.FadeInEnd);
-        isChanged |= EnumCombo("Fade curve", s.AlphaCurve, kCurves,
-            "Shape of the fade out. easeIn stays visible longer then drops; easeOut drops fast then lingers.");
-        // 侵蝕はモデルの層では使えない。
-        if (s.Facing != ParticleFacing::Mesh)
+        if (!OpenSection("Color & fading", "色の変化と、透明度が変わるタイミングを調整します。"))
         {
-            isChanged |= Tooltip(ImGui::Checkbox("Erosion", &s.IsErosionEnabled),
-                "Cartoon hard-edged disappearance. The texture alpha is read as a gray mask and cut where it is below the threshold.");
-            if (s.IsErosionEnabled)
-            {
-                isChanged |= Tooltip(ImGui::SliderFloat("Erosion start", &s.ErosionStart, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-                    "Threshold when the particle appears. 0 = the whole mask is drawn.");
-                isChanged |= Tooltip(ImGui::SliderFloat("Erosion end", &s.ErosionEnd, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-                    "Threshold at the end of the lifetime. 1 = fully eaten away.");
-            }
+            return false;
         }
 
-        ImGui::SeparatorText("Color");
-        isChanged |= Tooltip(ImGui::ColorEdit4("Start color", &s.StartColor.x, ImGuiColorEditFlags_Float),
-            "Color and opacity when the particle appears.");
-        isChanged |= Tooltip(ImGui::ColorEdit4("End color", &s.EndColor.x, ImGuiColorEditFlags_Float),
-            "Color at the end of the lifetime; the color blends evenly over the lifetime. Opacity follows the fade settings.");
+        ImGui::SeparatorText("Color (RGB)");
+        ImGui_Tooltip::Show("色は粒子の寿命全体で変わります。色と透明度の開始値・終了値は、次に出る粒子から反映されます。試すときは再生し直します。");
+        constexpr ImGuiColorEditFlags kColorFlags = ImGuiColorEditFlags_Float | ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_HDR;
+        bool isChanged = Tooltip(ImGui::ColorEdit3("Start color", &s.StartColor.x, kColorFlags),
+            "現れたときの色です。RGB は 1 を超える値も入力できます。");
+        isChanged |= Tooltip(ImGui::ColorEdit3("End color", &s.EndColor.x, kColorFlags),
+            "寿命の終わりの色です。開始時の色から寿命全体を通して変わります。");
+
+        ImGui::SeparatorText("Opacity (Alpha)");
+        ImGui_Tooltip::Show("0 は透明、1 は不透明です。開始値と終了値は次に出る粒子から反映されます。");
+        isChanged |= Tooltip(ImGui::SliderFloat("Start alpha", &s.StartColor.w, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+            "フェードインが終わったときの不透明度です。Fade-in end が 0% なら、現れたときからこの値になります。");
+        isChanged |= Tooltip(ImGui::SliderFloat("End alpha", &s.EndColor.w, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+            "フェードアウトで向かう不透明度です。Fade-out start が 100% のときは、この値へは変化しません。");
+
+        float fadeInPercent = s.FadeInEnd * 100.0f;
+        float fadeOutPercent = s.FadeOutStart * 100.0f;
+        if (Tooltip(ImGui::SliderFloat("Fade-in end", &fadeInPercent, 0.0f, fadeOutPercent, "%.1f%%", ImGuiSliderFlags_AlwaysClamp),
+            "寿命の何パーセントで開始時の不透明度に達するかを指定します。調整できる上限は Fade-out start です。"))
+        {
+            s.FadeInEnd = std::min(fadeInPercent / 100.0f, s.FadeOutStart);
+            isChanged = true;
+        }
+        if (Tooltip(ImGui::SliderFloat("Fade-out start", &fadeOutPercent, fadeInPercent, 100.0f, "%.1f%%", ImGuiSliderFlags_AlwaysClamp),
+            "寿命の何パーセントから終了時の不透明度へ変わり始めるかを指定します。調整できる下限は Fade-in end です。"))
+        {
+            s.FadeOutStart = std::max(fadeOutPercent / 100.0f, s.FadeInEnd);
+            isChanged = true;
+        }
+
+        const bool canFadeOut = s.FadeOutStart < 1.0f && s.StartColor.w != s.EndColor.w;
+        ImGui::BeginDisabled(!canFadeOut);
+        isChanged |= EnumCombo("Fade-out curve", s.AlphaCurve, kCurves,
+            "フェードアウトの進み方です。開始と終了の Alpha が同じ場合や、Fade-out start が 100% の場合は効果がありません。\n"
+            "linear：一定の速さ\neaseIn：変化がゆっくり始まる\neaseOut：初めに大きく変わる\n"
+            "smoothStep：始めと終わりがゆるやか");
+        ImGui::EndDisabled();
+        ImGui::TreePop();
+        return isChanged;
+    }
+
+    bool DrawSizeEndpoint(const char* title, Vector3& baseScale, float& minScale, float& maxScale, ParticleFacing facing)
+    {
+        ImGui::PushID(title);
+        ImGui::SeparatorText(title);
+        const float rowWidth = ImGui::CalcItemWidth();
+        const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
+        const bool hasThreeAxes = facing == ParticleFacing::Mesh || facing == ParticleFacing::TriPlane;
+        const int axisCount = hasThreeAxes ? 3 : 2;
+        const float axisWidth = (rowWidth - gap * (axisCount - 1)) / axisCount;
+        const std::array<const char*, 3> labels = {"##X", "##Y", "##Z"};
+        const std::array<const char*, 3> formats = hasThreeAxes
+            ? std::array<const char*, 3>{"X %.2f", "Y %.2f", "Z %.2f"}
+            : std::array<const char*, 3>{"Width %.2f", "Height %.2f", ""};
+        const std::array<float*, 3> axes = {&baseScale.x, &baseScale.y, &baseScale.z};
+        const char* baseHelp = "板ポリゴンの基準の幅と高さです。抽選した倍率を、幅と高さの両方に掛けます。";
+        if (facing == ParticleFacing::Mesh)
+        {
+            baseHelp = "モデルのローカル X・Y・Z ごとの基準倍率です。抽選した倍率を、すべての軸に同じように掛けます。";
+        }
+        else if (facing == ParticleFacing::TriPlane)
+        {
+            baseHelp = "3 枚の板に共通するローカル X・Y・Z ごとの基準の長さです。抽選した倍率を、すべての軸に掛けます。";
+        }
+        bool isChanged = false;
+        for (int axis = 0; axis < axisCount; ++axis)
+        {
+            ImGui::SetNextItemWidth(axisWidth);
+            isChanged |= Tooltip(ImGui::DragFloat(labels[axis], axes[axis], 0.01f, 0.0f, 100.0f, formats[axis], ImGuiSliderFlags_AlwaysClamp), baseHelp);
+            ImGui::SameLine(0.0f, gap);
+        }
+        ImGui::TextUnformatted("Base scale");
+        ImGui_Tooltip::Show(baseHelp);
+
+        isChanged |= FloatRange("Random multiplier", minScale, maxScale, 0.01f, 0.0f, 100.0f,
+            "最小値と最大値の間から、粒子ごとに倍率を 1 つ選び、基準の大きさに掛けます。"
+            "両方を 1.0 にすると、基準の大きさをそのまま使います。");
+        ImGui::PopID();
         return isChanged;
     }
 
     bool DrawSize(ParticleEmitterSettings& s)
     {
-        bool isChanged = false;
-        ImGui::SeparatorText("Size");
-        isChanged |= FloatRange("Start scale", s.StartScaleMin, s.StartScaleMax, 0.01f, 0.0f, 100.0f,
-            "Size when the particle appears: world units for boards, a multiplier on the model for meshes.");
-        isChanged |= FloatRange("End scale", s.EndScaleMin, s.EndScaleMax, 0.01f, 0.0f, 100.0f, "Size at the end of the lifetime.");
-        isChanged |= Tooltip(ImGui::DragFloat3("Start scale axes", &s.StartScaleAxes.x, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-            "Per-axis multiplier on the start size. Boards: x width, y height. Meshes: x, y, z of the model.");
-        isChanged |= Tooltip(ImGui::DragFloat3("End scale axes", &s.EndScaleAxes.x, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-            "Per-axis multiplier at the end; blends from the start axes with the scale curve.");
-        isChanged |= EnumCombo("Scale curve", s.ScaleCurve, kCurves,
-            "How size moves from start to end. easeOut grows fast then settles; easeIn starts slow.");
+        if (!OpenSection("Size", "粒子が現れたときと消えるときの大きさを調整します。各時点の大きさは、基準の大きさに抽選した倍率を掛けて決まります。"))
+        {
+            return false;
+        }
+
+        const bool isMesh = s.Facing == ParticleFacing::Mesh;
+        bool isChanged = DrawSizeEndpoint("At spawn", s.StartScaleAxes, s.StartScaleMin, s.StartScaleMax, s.Facing);
+        isChanged |= DrawSizeEndpoint("At end of life", s.EndScaleAxes, s.EndScaleMin, s.EndScaleMax, s.Facing);
+        ImGui::Spacing();
+        isChanged |= EnumCombo("Size change curve", s.ScaleCurve, kCurves,
+            "発生してから消えるまで、大きさが変化する速さを調整します。\nlinear：一定の速さ\n"
+            "easeIn：変化がゆっくり始まる\neaseOut：初めに大きく変わる\nsmoothStep：始めと終わりがゆるやか");
+        if (!isMesh)
+        {
+            ImGui::SeparatorText("Size modifiers");
+            isChanged |= Tooltip(ImGui::Checkbox("Height x image ratio", &s.IsFrameAspectRatioUsed),
+                "各板の画像の縦方向に、表示中のコマの高さ ÷ 幅を掛けます。横方向の長さはそのままです。");
+            if (s.Facing == ParticleFacing::Velocity || s.Facing == ParticleFacing::Ground)
+            {
+                isChanged |= Tooltip(ImGui::DragFloat("Extra length from speed", &s.VelocityStretch, 0.001f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+                    "速さ 1 ワールド単位／秒あたり、板の長さに加える量です。ground では水平の速さを使います。");
+            }
+        }
+        ImGui::TreePop();
         return isChanged;
     }
 
     bool DrawMotion(ParticleEmitterSettings& s)
     {
+        if (!OpenSection("Movement & rotation", "飛ぶ方向や速度、重力、発生元への追従、回転を調整します。"))
+        {
+            return false;
+        }
+
         bool isChanged = false;
-        ImGui::SeparatorText("Motion");
         isChanged |= EnumCombo("Velocity mode", s.VelocityDistribution, kVelocityModes,
-            "AxisRange: random velocity per axis between Velocity min and max. "
-            "Sphere / Hemisphere: random direction (hemisphere = upward half) at Speed.");
+            "初速の決め方です。\nAxisRange：X・Y・Z ごとに範囲から選ぶ\n"
+            "Sphere：全方向から選ぶ\nHemisphere：ローカル +Y 側の半球から選ぶ");
         if (s.VelocityDistribution == ParticleVelocityMode::AxisRange)
         {
-            isChanged |= Tooltip(ImGui::DragFloat3("Velocity min", &s.VelocityMin.x, 0.05f, -1000.0f, 1000.0f, "%.2f"),
-                "Lowest starting velocity per axis (units/sec) in the emitter's local space; forward is -Z.");
-            isChanged |= Tooltip(ImGui::DragFloat3("Velocity max", &s.VelocityMax.x, 0.05f, -1000.0f, 1000.0f, "%.2f"),
-                "Highest starting velocity per axis (units/sec) in the emitter's local space; forward is -Z.");
+            ImGui::SeparatorText("Initial velocity (units/s)");
+            ImGui_Tooltip::Show("発生元のローカル X・Y・Z について、それぞれの範囲から独立して初速を選びます。");
+            isChanged |= FloatRange("Local X", s.VelocityMin.x, s.VelocityMax.x, 0.05f, -1000.0f, 1000.0f,
+                "発生元のローカル X 方向の初速の範囲です。");
+            isChanged |= FloatRange("Local Y", s.VelocityMin.y, s.VelocityMax.y, 0.05f, -1000.0f, 1000.0f,
+                "発生元のローカル Y 方向の初速の範囲です。");
+            isChanged |= FloatRange("Local Z", s.VelocityMin.z, s.VelocityMax.z, 0.05f, -1000.0f, 1000.0f,
+                "発生元のローカル Z 方向の初速の範囲です。");
         }
         else
         {
-            isChanged |= FloatRange("Speed", s.SpeedMin, s.SpeedMax, 0.05f, 0.0f, 1000.0f, "Starting speed (units/sec) in the random direction.");
+            isChanged |= FloatRange("Initial speed", s.SpeedMin, s.SpeedMax, 0.05f, 0.0f, 1000.0f,
+                "選ばれた方向に飛ぶときの初速です。単位はワールド単位／秒です。");
         }
         isChanged |= Tooltip(ImGui::DragFloat("Gravity", &s.Gravity, 0.05f, -100.0f, 100.0f, "%.2f"),
-            "Downward acceleration (units/sec^2). Negative values float upward.");
+            "下向きの加速度です。負の値にすると上向きに加速します。単位はワールド単位／秒²です。");
         isChanged |= Tooltip(ImGui::DragFloat("Drag", &s.Drag, 0.05f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-            "How fast velocity dies out (per second). 0 keeps the speed; 7 loses about 99.9% within one second.");
-        isChanged |= Tooltip(ImGui::DragFloat("Follow emitter (sec)", &s.FollowSeconds, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-            "For this many seconds after emission, particles move along with the emitter (for example with the player), "
-            "then stay where they are. 0 = stay where emitted.");
-        isChanged |= FloatRange("Rotation (rad)", s.RotationMin, s.RotationMax, 0.01f, -6.3f, 6.3f,
-            "Starting spin. Boards turn in their own plane; meshes turn around their Y axis.");
-        isChanged |= FloatRange("Rotation speed (rad/sec)", s.RotationSpeedMin, s.RotationSpeedMax, 0.05f, -100.0f, 100.0f, "Spin speed.");
+            "速度の減り方です。0 ならこの設定による減速がなく、値が大きいほど早く減速します。");
+        isChanged |= Tooltip(ImGui::DragFloat("Follow source (s)", &s.FollowSeconds, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+            "粒子が発生元の位置の変化についていく秒数です。0 なら発生元が移動しても、出た粒子にはその移動を足しません。");
+        isChanged |= FloatRange("Start angle (rad)", s.RotationMin, s.RotationMax, 0.01f, -6.3f, 6.3f,
+            "現れたときの角度です。板ポリゴンは面の中で、モデルは Y 軸回りに回転します。");
+        isChanged |= FloatRange("Spin rate (rad/s)", s.RotationSpeedMin, s.RotationSpeedMax, 0.05f, -100.0f, 100.0f,
+            "1 秒あたりに回転する角度です。負の値にすると逆向きに回転します。");
+        ImGui::TreePop();
         return isChanged;
     }
 
     bool DrawShapeAndTexture(ParticleEffectLayerData& layer)
     {
+        if (!OpenSection("Shape & textures", "板ポリゴンやモデルの向きと、使う画像を選びます。"))
+        {
+            return false;
+        }
+
         ParticleEmitterSettings& s = layer.Settings;
         bool isChanged = false;
-        ImGui::SeparatorText("Shape and texture");
-        if (EnumCombo("Facing", s.Facing, kFacings,
-            "billboard: always faces the camera. cross: two crossed boards, visible from any side. "
-            "velocity: a board stretched along its motion. mesh: draws the model below. "
-            "axis: a board whose long side follows the emitter rotation (local +X), independent of speed. axisY: the same, along local +Y. "
-            "ground: a board lying flat on the horizontal plane, long side along the horizontal motion."))
+        if (EnumCombo("Particle shape", s.Facing, kFacings,
+            "billboard：カメラを向く板\ncross：直角に交差する 2 枚の板\nvelocity：移動方向に長い、カメラを向く板\n"
+            "mesh：指定した 3D モデル\naxis／axisY：発生時のローカル +X／+Y に長さをそろえた板\n"
+            "ground：水平に寝かせ、移動方向に長さをそろえた板\ntriPlane：XY・XZ・YZ 平面に置いた、直角に交差する 3 枚の板"))
         {
-            // 低モデルは mesh の層だけが持つ。
             if (s.Facing != ParticleFacing::Mesh)
             {
                 layer.MeshPath.clear();
@@ -271,79 +389,158 @@ namespace
         }
         if (s.Facing == ParticleFacing::Mesh)
         {
-            isChanged |= EditPath("Mesh", layer.MeshPath,
-                "Model file (assets/...). Drawn with its own UVs, so the atlas must stay 1 x 1 with no padding.");
+            isChanged |= EditPath("Model file", layer.MeshPath,
+                "使う 3D モデルのパスです。モデルの UV を使うため、アトラスは 1×1、余白は 0 にします。");
         }
-        else if (s.Facing == ParticleFacing::Velocity || s.Facing == ParticleFacing::Ground)
+        if (s.Facing == ParticleFacing::Cross)
         {
-            isChanged |= Tooltip(ImGui::DragFloat("Velocity stretch", &s.VelocityStretch, 0.001f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-                "Length added to the board per 1 unit/sec of speed.");
+            isChanged |= Tooltip(ImGui::DragFloat("Cross roll (deg)", &s.CrossRollDegrees, 0.5f, -180.0f, 180.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp),
+                "2 枚の板が交わる線を軸に、板をまとめて回します。板は互いに直角のままです。");
         }
+        else if (s.Facing == ParticleFacing::TriPlane)
+        {
+            isChanged |= Tooltip(ImGui::DragFloat3("XYZ rotation (deg)", &s.TriPlaneRotationDegrees.x, 0.5f, -180.0f, 180.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp),
+                "発生時の向きを基準に、ローカル X・Y・Z 軸まわりの角度を左から指定します。3 枚の板は直角のまま一緒に回ります。");
+        }
+        ImGui::SeparatorText("Image list");
+        ImGui_Tooltip::Show("粒子に使う画像を並べます。Sequential playback を有効にすると、寿命に合わせて順番に切り替わります。");
         for (std::size_t index = 0; index < layer.TexturePaths.size(); ++index)
         {
             ImGui::PushID(static_cast<int>(index));
-            isChanged |= EditPath("Texture", layer.TexturePaths[index],
-                "Image file (assets/...). With several textures each particle picks one, or Texture sequence plays them in order.");
+            isChanged |= EditPath("Image file", layer.TexturePaths[index],
+                "使う画像のパスです。複数ある場合、通常は粒子ごとに 1 枚を選びます。Sequential playback を有効にすると順番に切り替わります。");
             ImGui::PopID();
         }
-        if (ImGui::Button("Add texture"))
+        if (ImGui::Button("Add image"))
         {
             layer.TexturePaths.push_back(layer.TexturePaths.empty() ? std::string() : layer.TexturePaths.back());
             isChanged = true;
         }
+        ImGui_Tooltip::Show("画像欄を 1 行増やします。追加した行は最後の画像と同じパスから編集できます。");
         ImGui::SameLine();
         ImGui::BeginDisabled(layer.TexturePaths.size() <= 1);
-        if (ImGui::Button("Remove last texture"))
+        if (ImGui::Button("Remove last image"))
         {
             layer.TexturePaths.pop_back();
             isChanged = true;
         }
+        ImGui_Tooltip::Show("最後の画像をリストから外します。画像は最低 1 枚必要です。");
         ImGui::EndDisabled();
-        isChanged |= Tooltip(ImGui::DragInt("Atlas columns", &s.AtlasColumns, 0.1f, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp),
-            "The texture is split into a grid of frames: this many columns.");
-        isChanged |= Tooltip(ImGui::DragInt("Atlas rows", &s.AtlasRows, 0.1f, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp),
-            "Rows of the frame grid.");
-        isChanged |= Tooltip(ImGui::DragInt("Atlas first frame", &s.AtlasFrameStart, 0.1f, 0, 4095, "%d", ImGuiSliderFlags_AlwaysClamp),
-            "First frame used (counted left to right, top to bottom, from 0).");
-        isChanged |= Tooltip(ImGui::DragInt("Frame count", &s.FrameCount, 0.1f, 1, 4096, "%d", ImGuiSliderFlags_AlwaysClamp),
-            "How many frames from the first frame are used.");
-        isChanged |= Tooltip(ImGui::DragInt("Atlas padding (px)", &s.AtlasPaddingPixels, 0.1f, 0, 256, "%d", ImGuiSliderFlags_AlwaysClamp),
-            "Pixels trimmed from each frame's edge so neighbouring frames do not bleed in.");
-        isChanged |= Tooltip(ImGui::Checkbox("Random frame", &s.IsAtlasFrameRandom),
-            "Each particle keeps one random frame instead of animating.");
-        isChanged |= FloatRange("Frame offset", s.FrameOffsetMin, s.FrameOffsetMax, 0.05f, 0.0f, 4096.0f,
-            "Frames each particle skips ahead so particles do not animate in sync.");
-        isChanged |= Tooltip(ImGui::Checkbox("Texture sequence", &s.IsTextureSequenceEnabled),
-            "Play every frame (and every texture) for the same length over the lifetime.");
-        isChanged |= Tooltip(ImGui::DragFloat("Animation loop (sec)", &s.AnimationLoopSeconds, 0.005f, 0.0f, 60.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-            "Loop the frames every this many seconds instead of once per lifetime. 0 = once per lifetime.");
-        isChanged |= Tooltip(ImGui::Checkbox("Keep frame aspect", &s.IsFrameAspectRatioUsed),
-            "Board height follows the frame's width-to-height ratio.");
-        isChanged |= Tooltip(ImGui::DragFloat2("UV scroll", &s.UvScroll.x, 0.01f, -100.0f, 100.0f, "%.3f"),
-            "Texture scroll speed (UV per second); the texture repeats. Needs a 1 x 1 atlas with no padding. "
-            "On the dash dome, -1 / lifetime moves the ring from the tip to the middle exactly once.");
+        const bool canSwitchImages = layer.TexturePaths.size() > 1;
+        const bool canSequenceCells = s.Facing != ParticleFacing::Mesh && s.FrameCount > 1 && !s.IsAtlasFrameRandom;
+        ImGui::BeginDisabled(!canSwitchImages && !canSequenceCells);
+        isChanged |= Tooltip(ImGui::Checkbox("Sequential playback", &s.IsTextureSequenceEnabled),
+            "複数の画像を粒子の寿命に合わせて順番に切り替えます。複数のコマを再生する場合は、各コマの表示時間も均等にします。"
+            "設定できるのは、複数の画像を使うか、アトラスのコマを再生するときです。");
+        ImGui::EndDisabled();
+        ImGui::TreePop();
+        return isChanged;
+    }
+
+    bool DrawTextureAnimation(ParticleEmitterSettings& s)
+    {
+        if (!OpenSection("Texture animation", "画像を分けたコマの再生と、画像のスクロールを調整します。"))
+        {
+            return false;
+        }
+
+        bool isChanged = false;
+        const bool isMesh = s.Facing == ParticleFacing::Mesh;
+        const bool hasAtlasGrid = s.AtlasColumns != 1 || s.AtlasRows != 1 || s.AtlasPaddingPixels != 0;
+        ImGui::SeparatorText("Atlas cells");
+        ImGui_Tooltip::Show("1 枚の画像を格子状に分けて使います。画像リストの切り替えとは別に、各画像の中でコマが変わります。");
+        if (isMesh)
+        {
+            ImGui::TextWrapped("Mesh uses its own UV. Atlas requires 1 x 1 with no inset.");
+            ImGui_Tooltip::Show("モデルは自身の UV を使います。アトラスを使っていた層は 1×1、余白なしに戻してください。");
+        }
+        // モデルに切り替えた直後も、残ったアトラスの値を画面で直せるようにする。
+        if (!isMesh || hasAtlasGrid || s.AtlasFrameStart != 0 || s.FrameCount != 1)
+        {
+            isChanged |= Tooltip(ImGui::DragInt("Atlas columns", &s.AtlasColumns, 0.1f, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp),
+                "画像をコマに分けるとき、横に並んでいるコマの数です。");
+            isChanged |= Tooltip(ImGui::DragInt("Atlas rows", &s.AtlasRows, 0.1f, 1, 64, "%d", ImGuiSliderFlags_AlwaysClamp),
+                "画像をコマに分けるとき、縦に並んでいるコマの数です。");
+            isChanged |= Tooltip(ImGui::DragInt("First frame", &s.AtlasFrameStart, 0.1f, 0, 4095, "%d", ImGuiSliderFlags_AlwaysClamp),
+                "使い始めるコマの番号です。左上を 0 とし、左から右、上の行から下の行へ数えます。");
+            isChanged |= Tooltip(ImGui::DragInt("Frames to use", &s.FrameCount, 0.1f, 1, 4096, "%d", ImGuiSliderFlags_AlwaysClamp),
+                "最初のコマから連続して使うコマ数です。");
+            isChanged |= Tooltip(ImGui::DragInt("Frame inset (px)", &s.AtlasPaddingPixels, 0.1f, 0, 256, "%d", ImGuiSliderFlags_AlwaysClamp),
+                "隣のコマの色がにじまないように、各コマの端から内側へ避けるピクセル数です。");
+        }
+        if (!isMesh)
+        {
+            ImGui::BeginDisabled(s.FrameCount <= 1);
+            isChanged |= Tooltip(ImGui::Checkbox("Pick one random frame", &s.IsAtlasFrameRandom),
+                "使うコマが複数あるとき、各粒子が 1 コマを選びます。選んだコマは寿命の間は変わりません。");
+            ImGui::BeginDisabled(s.IsAtlasFrameRandom);
+            isChanged |= FloatRange("Frame offset", s.FrameOffsetMin, s.FrameOffsetMax, 0.05f, 0.0f, 4096.0f,
+                "再生を何コマ先から始めるかを指定します。コマが 1 枚だけの場合や、ランダムに選んだ 1 枚を表示する場合は使いません。");
+            isChanged |= Tooltip(ImGui::DragFloat("Atlas loop (s)", &s.AnimationLoopSeconds, 0.005f, 0.0f, 60.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
+                "格子のコマが一周する秒数です。0 なら寿命全体で一度再生します。画像リストの切り替え間隔には影響しません。");
+            ImGui::EndDisabled();
+            ImGui::EndDisabled();
+        }
+
+        ImGui::SeparatorText("UV scroll");
+        const bool canScroll = s.AtlasColumns == 1 && s.AtlasRows == 1 && s.AtlasPaddingPixels == 0;
+        const bool hasScroll = s.UvScroll != Vector2::Zero;
+        if (!canScroll)
+        {
+            ImGui::TextWrapped("UV scroll requires a 1 x 1 atlas with no inset.");
+        }
+        // アトラスの設定を変えたときも、残っているスクロール値は 0 に戻せるようにする。
+        ImGui::BeginDisabled(!canScroll && !hasScroll);
+        isChanged |= Tooltip(ImGui::DragFloat2("UV per second", &s.UvScroll.x, 0.01f, -100.0f, 100.0f, "%.3f"),
+            "1 秒あたりに画像をずらす UV の量です。端まで進むと画像は繰り返します。"
+            "アトラスを分割する場合は、U と V の両方を 0 にしてください。");
+        ImGui::EndDisabled();
+        ImGui::TreePop();
         return isChanged;
     }
 
     bool DrawRendering(ParticleEmitterSettings& s)
     {
+        if (!OpenSection("Blending & edges", "背景との重ね方や、壁や床と重なる部分、粒子が消えるときの輪郭を調整します。"))
+        {
+            return false;
+        }
+
         bool isChanged = false;
-        ImGui::SeparatorText("Rendering");
-        isChanged |= Tooltip(ImGui::Checkbox("Additive", &s.IsAdditive),
-            "Adds light (fire, sparks, glows). Off = normal transparency (smoke, debris).");
-        isChanged |= Tooltip(ImGui::DragFloat("Soft distance", &s.SoftDistance, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
-            "Fades the particle where it is closer than this (world units) to walls and floors, hiding hard cut lines. 0 = off.");
+        isChanged |= Tooltip(ImGui::Checkbox("Additive blend", &s.IsAdditive),
+            "背景に明るさを足します。炎や火花などの発光に向いています。オフにすると通常の半透明合成になります。");
+        isChanged |= Tooltip(ImGui::DragFloat("Soft edge distance", &s.SoftDistance, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
+            "壁や床との距離がこの値より近い部分を薄くして、交差線を目立ちにくくします。ワールド単位で、0 で無効です。");
+        // モデルの層では輪郭の切り抜きを使えない。
+        if (s.Facing != ParticleFacing::Mesh)
+        {
+            isChanged |= Tooltip(ImGui::Checkbox("Cut away texture", &s.IsErosionEnabled),
+                "画像の透明度を基準に、薄い部分から切り抜きます。消えるときに輪郭をはっきり残したい場合に使います。");
+            if (s.IsErosionEnabled)
+            {
+                isChanged |= Tooltip(ImGui::SliderFloat("Start cutoff", &s.ErosionStart, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
+                    "現れたときの切り抜きのしきい値です。0 なら元の輪郭を使います。");
+                isChanged |= Tooltip(ImGui::SliderFloat("End cutoff", &s.ErosionEnd, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
+                    "寿命の終わりの切り抜きのしきい値です。1 に近づくほど残る部分が減ります。");
+            }
+        }
+        ImGui::TreePop();
         return isChanged;
     }
 
-    bool DrawLayer(ParticleEffectLayerData& layer)
+    bool DrawLayer(ParticleEffectLayerData& layer, const std::string& repeatingEffects)
     {
-        bool isChanged = DrawSpawn(layer);
-        isChanged |= DrawLifetimeAndColor(layer.Settings);
+        ImGui::Indent();
+        ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
+        bool isChanged = DrawEmission(layer, repeatingEffects);
+        isChanged |= DrawColorAndFade(layer.Settings);
         isChanged |= DrawSize(layer.Settings);
         isChanged |= DrawMotion(layer.Settings);
         isChanged |= DrawShapeAndTexture(layer);
+        isChanged |= DrawTextureAnimation(layer.Settings);
         isChanged |= DrawRendering(layer.Settings);
+        ImGui::PopItemWidth();
+        ImGui::Unindent();
         return isChanged;
     }
 
@@ -380,19 +577,18 @@ namespace
             }
             ImGui::EndCombo();
         }
-        ImGui::SetItemTooltip("The effect to edit and preview. Effects are the names listed under \"effects\" in %s.", ParticleEffectPresets::kPath);
-        // 試し再生だけの位置。ゲーム中の発生位置は各 Effect イベントの Local offset（Lucian Editor → Actions → Events）が決める。
-        ImGui::DragFloat3("Preview offset (Play only)", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
-        ImGui::SetItemTooltip("Where Play starts the effect, in the player's local space (forward is -Z, up is +Y). "
-            "The effect faces the player's direction.\nThis only moves the preview. In game, the position comes from each "
-            "Effect event's Local offset: Player (Lucian) > Lucian Editor > Actions > (action) > Events.");
+        ImGui_Tooltip::Show("編集・試し再生するエフェクトを選びます。下に、そのエフェクトを構成するレイヤーが並びます。");
+        // オフセットは試し再生にだけ使う。
+        ImGui::DragFloat3("Preview offset", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
+        ImGui_Tooltip::Show("試し再生の位置を Lucian を基準に指定します。前が -Z、上が +Y です。",
+            "実際の発生位置は呼び出し元が決めます。たとえば無人機の発射光は砲口から出ます。");
         ImGui::BeginDisabled(!player || s_EffectName.empty());
         if (ImGui::Button("Play on player") && player)
         {
             Play(editor, *player);
         }
+        ImGui_Tooltip::Show("編集中の値で、選んだエフェクトを Lucian の位置で試し再生します。保存前でも確認できます。");
         ImGui::EndDisabled();
-        ImGui::SetItemTooltip("Plays the chosen effect once with the current edits (saved or not), including Loop.");
         if (s_PreviewEmitter && s_PreviewEmitter->IsEmissionEnabled())
         {
             ImGui::SameLine();
@@ -400,11 +596,11 @@ namespace
             {
                 s_PreviewEmitter.reset();
             }
-            ImGui::SetItemTooltip("Stops the looping preview. Particles already out fade out normally.");
+            ImGui_Tooltip::Show("試し再生で粒子を追加するのを止めます。すでに出た粒子は寿命まで残ります。");
         }
         if (editor.IsEnabled() && !editor.IsSimulationEnabled())
         {
-            ImGui::TextDisabled("The world is paused in editor mode (F1), so particles will not move. Turn on Simulate world or leave F1.");
+            ImGui::TextWrapped("Paused in Edit mode. Press F5 to preview.");
         }
     }
 }
@@ -436,8 +632,9 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
     {
         editor.SetMessage(message);
     }
-    ImGui::TextWrapped("Changes apply right away to effects already in the world that use the same layer. "
-        "Save writes the file; Reload discards edits and re-reads it. The layer list of an effect, and new layers, are edited as text.");
+    ImGui::TextDisabled("Layer edits apply immediately.");
+    ImGui_Tooltip::Show("変更は同じレイヤーを使う発生元にすぐ反映されます。Save でファイルに保存し、Reload で保存済みの値に戻します。",
+        "レイヤーの追加やエフェクトに含めるレイヤーの変更は、particles.json を編集します。");
     if (!s_IsLoaded)
     {
         ImGui::TextDisabled("The file could not be read. Fix it and press Reload.");
@@ -449,13 +646,18 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
     const auto effect = s_Draft.Effects.find(s_EffectName);
     if (effect == s_Draft.Effects.end()) return;
 
-    if (Tooltip(ImGui::Checkbox("Loop", &effect->second.IsLooping),
-        "Keep emitting until the owner stops it (needs a layer with Spawn interval and Spawn count). "
-        "Play uses it right away; effects already in the world keep their mode until the stage restarts."))
+    if (Tooltip(ImGui::Checkbox("Repeat emission", &effect->second.IsLooping),
+        "停止するまで粒子の発生を繰り返します。レイヤーに繰り返し間隔と個数の設定が必要です。\n"
+        "試し再生にはすぐ反映され、ステージ内ですでに動いている発生元にはステージを入り直すと反映されます。"))
     {
         s_IsModified = true;
     }
-    ImGui::TextDisabled("A layer shared by several effects changes all of them.");
+    if (s_EffectName == "DroneMuzzle")
+    {
+        ImGui::TextDisabled("Weapon-triggered: count per shot");
+        ImGui_Tooltip::Show("無人機が弾を発射するたびに呼び出す効果です。粒子数はこの画面で、射撃間隔は lucian.json の intervalSeconds で調整します。");
+    }
+    ImGui::SeparatorText("Layers");
     for (const std::string& layerName : effect->second.Layers)
     {
         const auto layer = s_Draft.Layers.find(layerName);
@@ -465,18 +667,32 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
             continue;
         }
         std::string sharedWith;
-        for (const auto& [otherName, other] : s_Draft.Effects)
+        std::string repeatingEffects;
+        for (const auto& [ownerName, owner] : s_Draft.Effects)
         {
-            if (otherName != s_EffectName && std::find(other.Layers.begin(), other.Layers.end(), layerName) != other.Layers.end())
+            if (std::find(owner.Layers.begin(), owner.Layers.end(), layerName) == owner.Layers.end())
             {
-                sharedWith += (sharedWith.empty() ? "" : ", ") + otherName;
+                continue;
+            }
+            if (ownerName != s_EffectName)
+            {
+                sharedWith += (sharedWith.empty() ? "" : ", ") + ownerName;
+            }
+            if (owner.IsLooping)
+            {
+                repeatingEffects += (repeatingEffects.empty() ? "" : ", ") + ownerName;
             }
         }
-        const std::string header = "Layer: " + layerName + (sharedWith.empty() ? "" : "  (also in " + sharedWith + ")") + "###" + layerName;
+        const std::string header = layerName + (sharedWith.empty() ? "" : "  [Shared]") + "###" + layerName;
+        const std::string layerHelp = sharedWith.empty()
+            ? "このレイヤーでは、同じ画像と動きの設定を使う粒子をまとめて調整します。"
+            : "このレイヤーの変更は次のエフェクトにも反映されます。\n" + sharedWith;
         ImGui::PushID(layerName.c_str());
-        if (ImGui::CollapsingHeader(header.c_str()))
+        const bool isLayerOpen = ImGui::CollapsingHeader(header.c_str());
+        ImGui_Tooltip::Show(layerHelp.c_str());
+        if (isLayerOpen)
         {
-            if (DrawLayer(layer->second))
+            if (DrawLayer(layer->second, repeatingEffects))
             {
                 ApplyLayer(layer->second);
             }

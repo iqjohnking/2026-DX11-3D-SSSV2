@@ -4,6 +4,8 @@
         "textures": [],
         "burstCount": 0,
         "facing": "billboard",
+        "crossRollDegrees": 0.0,
+        "triPlaneRotationDegrees": [ 0.0, 0.0, 0.0 ],
         "additive": false,
         "atlasColumns": 1,
         "atlasFrameStart": 0,
@@ -643,12 +645,6 @@
                 0.0,
                 0.785
             ],
-            "startColor": [
-                1.0,
-                1.0,
-                1.0,
-                1.0
-            ],
             "endColor": [
                 1.0,
                 0.9,
@@ -661,17 +657,27 @@
             "textures": [
                 "assets/texture/particle/hit_cross_flash.png"
             ],
-            "facing": "cross",
+            "facing": "triPlane",
+            "triPlaneRotationDegrees": [ 45.0, 0.0, 0.0 ],
             "additive": true,
             "burstCount": 1,
             "lifeTime": 0.055,
-            "startScaleAxes": [ 0.62, 0.26, 1.0 ],
-            "endScaleAxes": [ 0.82, 0.28, 1.0 ],
-            "startColor": [ 3.0, 2.3, 1.45, 1.0 ],
-            "endColor": [ 2.0, 0.65, 0.14, 0.0 ],
-            "scaleCurve": "easeOut",
+            "startColor": [
+                3.0,
+                2.3,
+                1.45,
+                1.0
+            ],
+            "endColor": [
+                2.0,
+                0.65,
+                0.14,
+                0.0
+            ],
+            "scaleCurve": "easeIn",
             "fadeOutStart": 0.25,
-            "maxParticles": 8
+            "maxParticles": 1,
+            "startScale": 1.4
         },
         "DroneMuzzleSparks": {
             "textures": [
@@ -680,15 +686,33 @@
             "facing": "velocity",
             "additive": true,
             "burstCount": 4,
-            "velocityMin": [ 2.5, -1.4, -1.4 ],
-            "velocityMax": [ 5.5, 1.4, 1.4 ],
+            "velocityMin": [
+                2.5,
+                -1.4,
+                -1.4
+            ],
+            "velocityMax": [
+                5.5,
+                1.4,
+                1.4
+            ],
             "velocityStretch": 0.023,
-            "lifeTime": [ 0.065, 0.10 ],
+            "lifeTime": 0.125,
             "drag": 4.0,
-            "startScale": [ 0.035, 0.05 ],
+            "startScale": 0.035,
             "endScale": 0.015,
-            "startColor": [ 2.0, 1.25, 0.55, 1.0 ],
-            "endColor": [ 1.0, 0.28, 0.06, 0.0 ],
+            "startColor": [
+                0.99019605,
+                0.08737026,
+                0.08737026,
+                1.0
+            ],
+            "endColor": [
+                1.0,
+                0.28,
+                0.06,
+                0.0
+            ],
             "fadeOutStart": 0.25,
             "maxParticles": 32
         },
@@ -701,7 +725,6 @@
             "inheritVelocity": 1.0,
             "additive": true,
             "burstCount": 10,
-            "velocityDistribution": "AxisRange",
             "velocityMin": [
                 1.5,
                 -0.5,
@@ -753,12 +776,6 @@
             "rotation": [
                 0.0,
                 0.785
-            ],
-            "startColor": [
-                1.0,
-                1.0,
-                1.0,
-                1.0
             ],
             "endColor": [
                 1.0,
@@ -930,7 +947,6 @@
             "inheritVelocity": 1.0,
             "additive": true,
             "burstCount": 20,
-            "velocityDistribution": "AxisRange",
             "velocityMin": [
                 2.0,
                 -1.0,
@@ -1167,7 +1183,6 @@
                 -0.7,
                 0.6
             ],
-            "velocityDistribution": "AxisRange",
             "velocityMin": [
                 -0.3,
                 -0.1,

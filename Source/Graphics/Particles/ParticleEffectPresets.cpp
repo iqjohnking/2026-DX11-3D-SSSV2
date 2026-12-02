@@ -189,7 +189,7 @@ namespace
     // requireAll は layerDefaults 用。各層は差分だけを書く。
     void ReadLayer(const Json& object, ParticleEffectLayerData& layer, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"textures", "burstCount", "facing", "velocityDistribution", "velocityMin", "velocityMax",
+        JsonData::CheckKeys(object, {"textures", "burstCount", "facing", "crossRollDegrees", "triPlaneRotationDegrees", "velocityDistribution", "velocityMin", "velocityMax",
             "speed", "lifeTime", "startScale", "endScale", "startColor", "endColor", "gravity", "rotation", "rotationSpeed",
             "atlasColumns", "atlasRows", "atlasFrameStart", "atlasPaddingPixels", "frameCount", "randomAtlasFrame", "randomAtlasRow", "frameOffset",
             "textureSequence", "animationLoopSeconds", "additive", "useFrameAspectRatio", "spawnInterval", "spawnCount", "maxParticles", "spawnRadius",
@@ -226,7 +226,7 @@ namespace
         JsonData::ReadEnum(object, "facing", settings.Facing,
             {{"billboard", ParticleFacing::Billboard}, {"cross", ParticleFacing::Cross},
             {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}, {"axis", ParticleFacing::Axis}, {"axisY", ParticleFacing::AxisY},
-            {"ground", ParticleFacing::Ground}}, context);
+            {"ground", ParticleFacing::Ground}, {"triPlane", ParticleFacing::TriPlane}}, context);
         JsonData::Read(object, "mesh", layer.MeshPath, context);
         JsonData::ReadNonNegative(object, "drag", settings.Drag, context);
         const std::initializer_list<std::pair<const char*, ParticleCurve>> curves =
@@ -236,6 +236,8 @@ namespace
         JsonData::ReadEnum(object, "alphaCurve", settings.AlphaCurve, curves, context);
         JsonData::Read(object, "startScaleAxes", settings.StartScaleAxes, context);
         JsonData::Read(object, "endScaleAxes", settings.EndScaleAxes, context);
+        JsonData::Read(object, "crossRollDegrees", settings.CrossRollDegrees, context);
+        JsonData::Read(object, "triPlaneRotationDegrees", settings.TriPlaneRotationDegrees, context);
         JsonData::ReadNonNegative(object, "velocityStretch", settings.VelocityStretch, context);
         ReadVector2(object, "uvScroll", settings.UvScroll, context);
         JsonData::ReadNonNegative(object, "softDistance", settings.SoftDistance, context);
@@ -294,7 +296,17 @@ namespace
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "layerDefaults", "layers", "effects"}, true, context);
         ParticleEffectLayerData defaults;
-        ReadLayer(JsonData::Object(document, "layerDefaults", context), defaults, true, context + ".layerDefaults");
+        Json baseLayer = JsonData::Object(document, "layerDefaults", context);
+        // 旧ファイルに交差角がなければ、従来の角度で描く。
+        if (!baseLayer.contains("crossRollDegrees"))
+        {
+            baseLayer["crossRollDegrees"] = defaults.Settings.CrossRollDegrees;
+        }
+        if (!baseLayer.contains("triPlaneRotationDegrees"))
+        {
+            baseLayer["triPlaneRotationDegrees"] = JsonData::Numbers(defaults.Settings.TriPlaneRotationDegrees);
+        }
+        ReadLayer(baseLayer, defaults, true, context + ".layerDefaults");
         const Json& layers = JsonData::Object(document, "layers", context);
         std::map<std::string, ParticleEffectLayerData> checkedLayers;
         for (const auto& [name, value] : layers.items())
@@ -393,12 +405,14 @@ namespace
         using JsonData::Numbers;
         using JsonData::WriteDiff;
         const ParticleEmitterSettings& s = layer.Settings;
-        constexpr const char* kFacings[] = {"billboard", "cross", "velocity", "mesh", "axis", "axisY", "ground"};
+        constexpr const char* kFacings[] = {"billboard", "cross", "velocity", "mesh", "axis", "axisY", "ground", "triPlane"};
         constexpr const char* kCurves[] = {"linear", "easeIn", "easeOut", "smoothStep"};
         constexpr const char* kVelocityModes[] = {"AxisRange", "Sphere", "Hemisphere"};
         WriteDiff(entry, defaults, "textures", layer.TexturePaths);
         WriteDiff(entry, defaults, "burstCount", static_cast<int>(layer.BurstCount));
         WriteDiff(entry, defaults, "facing", kFacings[static_cast<int>(s.Facing)]);
+        WriteDiff(entry, defaults, "crossRollDegrees", Number(s.CrossRollDegrees));
+        WriteDiff(entry, defaults, "triPlaneRotationDegrees", Numbers(s.TriPlaneRotationDegrees));
         WriteDiff(entry, defaults, "mesh", layer.MeshPath);
         WriteDiff(entry, defaults, "additive", s.IsAdditive);
         WriteDiff(entry, defaults, "atlasColumns", s.AtlasColumns);
@@ -553,7 +567,15 @@ bool ParticleEffectPresets::SaveDocument(const Document& document, std::string& 
         }
         const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
         nlohmann::ordered_json file = JsonFile::LoadOrdered(path);
-        const nlohmann::ordered_json defaults = file["layerDefaults"];
+        nlohmann::ordered_json& defaults = file["layerDefaults"];
+        if (!defaults.contains("crossRollDegrees"))
+        {
+            defaults["crossRollDegrees"] = JsonData::Number(ParticleEmitterSettings{}.CrossRollDegrees);
+        }
+        if (!defaults.contains("triPlaneRotationDegrees"))
+        {
+            defaults["triPlaneRotationDegrees"] = JsonData::Numbers(ParticleEmitterSettings{}.TriPlaneRotationDegrees);
+        }
         for (const auto& [name, layer] : document.Layers)
         {
             WriteLayer(file["layers"][name], defaults, layer);
