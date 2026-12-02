@@ -16,5 +16,6 @@ struct PlatformAtlasSettings
     static constexpr const char* kTexturePath = "assets/model/buildings/diffuse_.png";
     AtlasCellRect Top;
     AtlasCellRect Sides;
+    float UnitsPerCell = 1.0f;
     bool operator==(const PlatformAtlasSettings&) const = default;
 };

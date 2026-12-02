@@ -721,7 +721,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -774,7 +775,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -827,7 +829,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -880,7 +883,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -933,7 +937,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -986,7 +991,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1039,7 +1045,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1092,7 +1099,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1145,7 +1153,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1198,7 +1207,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1251,7 +1261,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1284,9 +1295,9 @@
             },
             "properties": {
                 "size": [
-                    24,
+                    24.0,
                     8.8,
-                    1.1999999999999993
+                    1.2
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1304,7 +1315,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1437,7 +1449,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1490,7 +1503,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1543,7 +1557,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1596,7 +1611,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1649,7 +1665,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1702,7 +1719,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1755,7 +1773,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1808,7 +1827,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1861,7 +1881,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1914,7 +1935,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -1967,7 +1989,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2020,7 +2043,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2120,7 +2144,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2220,7 +2245,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2320,7 +2346,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2373,7 +2400,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2426,7 +2454,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2479,7 +2508,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2532,7 +2562,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2585,7 +2616,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2638,7 +2670,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2691,7 +2724,8 @@
                         1,
                         1,
                         1
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2744,7 +2778,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2797,7 +2832,8 @@
                         0,
                         5,
                         0
-                    ]
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -2814,13 +2850,13 @@
             "transform": {
                 "position": [
                     -15.438798,
-                    7,
-                    -17.065406
+                    7.0,
+                    -17.065407
                 ],
                 "rotationDegrees": [
-                    0,
-                    72.181111,
-                    0
+                    0.0,
+                    72.18108,
+                    0.0
                 ],
                 "scale": [
                     1.0,
@@ -2831,7 +2867,7 @@
             "properties": {
                 "size": [
                     0.4,
-                    6,
+                    6.0,
                     7.752721
                 ],
                 "radius": 1.0,
@@ -2854,13 +2890,13 @@
             "transform": {
                 "position": [
                     -15.438798,
-                    7,
+                    7.0,
                     -10.934594
                 ],
                 "rotationDegrees": [
-                    0,
-                    107.818889,
-                    0
+                    0.0,
+                    107.81881,
+                    0.0
                 ],
                 "scale": [
                     1.0,
@@ -2871,7 +2907,7 @@
             "properties": {
                 "size": [
                     0.4,
-                    6,
+                    6.0,
                     7.752721
                 ],
                 "radius": 1.0,
@@ -2894,13 +2930,13 @@
             "transform": {
                 "position": [
                     14.950685,
-                    7,
+                    7.0,
                     5.901948
                 ],
                 "rotationDegrees": [
-                    0,
+                    0.0,
                     -29.357754,
-                    0
+                    0.0
                 ],
                 "scale": [
                     1.0,
@@ -2911,7 +2947,7 @@
             "properties": {
                 "size": [
                     0.4,
-                    6,
+                    6.0,
                     4.98939
                 ],
                 "radius": 1.0,
@@ -2933,14 +2969,14 @@
             "active": true,
             "transform": {
                 "position": [
-                    21.049315,
-                    7,
+                    21.049314,
+                    7.0,
                     5.901948
                 ],
                 "rotationDegrees": [
-                    0,
+                    0.0,
                     29.357754,
-                    0
+                    0.0
                 ],
                 "scale": [
                     1.0,
@@ -2951,7 +2987,7 @@
             "properties": {
                 "size": [
                     0.4,
-                    6,
+                    6.0,
                     4.98939
                 ],
                 "radius": 1.0,
@@ -3051,6 +3087,60 @@
                     0.1,
                     1.0
                 ]
+            }
+        },
+        {
+            "id": "object_1",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -29.0,
+                    7.0,
+                    -55.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    4.55,
+                    4.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        2,
+                        0,
+                        3,
+                        1
+                    ],
+                    "unitsPerCell": 2.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
             }
         }
     ],
@@ -3237,12 +3327,12 @@
                 "positionYaw": {
                     "start": [
                         17.3,
-                        0,
+                        0.0,
                         -14.0
                     ],
                     "end": [
                         18.0,
-                        0,
+                        0.0,
                         -13.3
                     ],
                     "endYawDegrees": -90.0
@@ -3578,6 +3668,18 @@
         {
             "id": "west_platform_funnel",
             "priority": 10,
+            "bounds": {
+                "min": [
+                    -19.0,
+                    -100.0,
+                    -18.0
+                ],
+                "max": [
+                    -12.0,
+                    100.0,
+                    -10.0
+                ]
+            },
             "cameraProfileId": "side",
             "lightingProfileId": "side",
             "movementSettings": {
@@ -3601,18 +3703,6 @@
                 "railAlignSpeed": 4.0,
                 "directionHoldSeconds": 3.0,
                 "directionHoldBreakAngleDegrees": 15.0
-            },
-            "bounds": {
-                "min": [
-                    -19,
-                    -100,
-                    -18
-                ],
-                "max": [
-                    -12,
-                    100,
-                    -10
-                ]
             }
         },
         {
@@ -3620,13 +3710,13 @@
             "priority": 10,
             "bounds": {
                 "min": [
-                    -12,
-                    -100,
+                    -12.0,
+                    -100.0,
                     -15.75
                 ],
                 "max": [
                     17.3,
-                    100,
+                    100.0,
                     -12.25
                 ]
             },
@@ -3662,12 +3752,12 @@
             "bounds": {
                 "min": [
                     17.3,
-                    -100,
+                    -100.0,
                     -14.7
                 ],
                 "max": [
                     18.7,
-                    100,
+                    100.0,
                     -13.3
                 ]
             },
@@ -3702,13 +3792,13 @@
             "bounds": {
                 "min": [
                     16.25,
-                    -100,
+                    -100.0,
                     -13.3
                 ],
                 "max": [
                     19.75,
-                    100,
-                    4
+                    100.0,
+                    4.0
                 ]
             },
             "cameraProfileId": "side_north",
@@ -3740,6 +3830,18 @@
         {
             "id": "north_platform_funnel",
             "priority": 10,
+            "bounds": {
+                "min": [
+                    14.0,
+                    -100.0,
+                    4.0
+                ],
+                "max": [
+                    22.0,
+                    100.0,
+                    8.0
+                ]
+            },
             "cameraProfileId": "side_north",
             "lightingProfileId": "side",
             "movementSettings": {
@@ -3763,18 +3865,6 @@
                 "railAlignSpeed": 4.0,
                 "directionHoldSeconds": 3.0,
                 "directionHoldBreakAngleDegrees": 15.0
-            },
-            "bounds": {
-                "min": [
-                    14,
-                    -100,
-                    4
-                ],
-                "max": [
-                    22,
-                    100,
-                    8
-                ]
             }
         },
         {
@@ -3784,7 +3874,7 @@
                 "min": [
                     10.0,
                     -100.0,
-                    8
+                    8.0
                 ],
                 "max": [
                     34.0,

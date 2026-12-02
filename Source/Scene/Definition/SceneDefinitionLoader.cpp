@@ -375,8 +375,18 @@ namespace
             const std::string context = "Object " + result.Id + ".properties.platformAtlas";
             Require(result.Type == SceneObjectType::StagePlatform, context + " requires StagePlatform.");
             const Json& atlas = JsonData::Object(properties, "platformAtlas", "Object " + result.Id + ".properties");
-            JsonData::CheckKeys(atlas, {"top", "sides"}, false, context);
-            result.PlatformAtlas = PlatformAtlasSettings{ReadAtlasRect(atlas, "top", context), ReadAtlasRect(atlas, "sides", context)};
+            JsonData::CheckKeys(atlas, {"top", "sides", "unitsPerCell"}, false, context);
+            PlatformAtlasSettings settings{ReadAtlasRect(atlas, "top", context), ReadAtlasRect(atlas, "sides", context)};
+            if (atlas.contains("unitsPerCell"))
+            {
+                const Json& units = atlas.at("unitsPerCell");
+                Require(units.is_number(), context + ".unitsPerCell must be a number.");
+                const float unitsPerCell = units.get<float>();
+                Require(std::isfinite(unitsPerCell) && unitsPerCell >= 0.01f && unitsPerCell <= 10000.0f,
+                    context + ".unitsPerCell must be between 0.01 and 10000.");
+                settings.UnitsPerCell = unitsPerCell;
+            }
+            result.PlatformAtlas = settings;
         }
         if (properties.contains("heightmap"))
         {

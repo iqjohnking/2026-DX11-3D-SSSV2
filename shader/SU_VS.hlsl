@@ -19,6 +19,11 @@ PixelInput main(in VertexInput input)
     output.Uv = input.Uv;
 #if defined(PLATFORM_ATLAS)
     output.AtlasBounds = float4(min(input.Uv, input.OppositeUv), max(input.Uv, input.OppositeUv));
+    // 面の 2 軸を変換し、Transform の拡大率を繰り返し数に反映する。
+    float3 bitangent = cross(input.Normal, input.Tangent);
+    float2 faceScale = float2(length(mul(input.Tangent, world3x3)), length(mul(bitangent, world3x3)));
+    output.Uv = input.Color.rg * faceScale;
+    output.Color = 1.0f;
 #endif
     output.FaceUv = input.Uv;
 

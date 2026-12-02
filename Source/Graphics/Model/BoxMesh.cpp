@@ -31,6 +31,14 @@ bool BoxMesh::Create(float width, float height, float depth, const std::optional
             m_Vertices[i + 2].Uv = {right, top};
             m_Vertices[i + 3].Uv = {right, bottom};
             Vector3 tangent = m_Vertices[i + 3].Position - m_Vertices[i].Position;
+            const Vector3 vertical = m_Vertices[i].Position - m_Vertices[i + 1].Position;
+            const float repeatU = tangent.Length() / (atlas->UnitsPerCell * (rect.Right - rect.Left + 1));
+            const float repeatV = vertical.Length() / (atlas->UnitsPerCell * (rect.Bottom - rect.Top + 1));
+            // この頂点シェーダーでは頂点色の RG に、面のローカル繰り返し座標を渡す。
+            m_Vertices[i].Color = {0.0f, repeatV, 1.0f, 1.0f};
+            m_Vertices[i + 1].Color = {0.0f, 0.0f, 1.0f, 1.0f};
+            m_Vertices[i + 2].Color = {repeatU, 0.0f, 1.0f, 1.0f};
+            m_Vertices[i + 3].Color = {repeatU, repeatV, 1.0f, 1.0f};
             tangent.Normalize();
             for (std::size_t corner = i; corner < i + 4; ++corner)
             {

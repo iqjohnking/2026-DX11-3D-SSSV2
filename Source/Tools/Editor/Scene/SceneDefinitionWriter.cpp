@@ -177,7 +177,8 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             const AtlasCellRect& sides = object.PlatformAtlas->Sides;
             objects.back()["properties"]["platformAtlas"] = {
                 {"top", {top.Left, top.Top, top.Right, top.Bottom}},
-                {"sides", {sides.Left, sides.Top, sides.Right, sides.Bottom}}};
+                {"sides", {sides.Left, sides.Top, sides.Right, sides.Bottom}},
+                {"unitsPerCell", Number(object.PlatformAtlas->UnitsPerCell)}};
         }
         if (!object.Heightmap.empty())
         {

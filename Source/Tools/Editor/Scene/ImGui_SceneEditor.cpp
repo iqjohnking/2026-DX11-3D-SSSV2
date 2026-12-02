@@ -894,10 +894,13 @@ namespace
         DrawDroneProjectileCamera(editor);
     }
 
-    bool DrawAtlasGrid(ID3D11ShaderResourceView& image, AtlasCellRect& rect)
+    bool DrawAtlasGrid(ID3D11ShaderResourceView& image, AtlasCellRect& rect, const char* faceName)
     {
         constexpr int kCells = PlatformAtlasSettings::kGridSize;
-        const float width = std::clamp(ImGui::GetContentRegionAvail().x, 1.0f, 512.0f);
+        const float availableWidth = ImGui::GetContentRegionAvail().x;
+        const bool hasSidePreview = availableWidth >= 480.0f;
+        const float reservedWidth = hasSidePreview ? 160.0f : 0.0f;
+        const float width = std::clamp(availableWidth - reservedWidth, 1.0f, 384.0f);
         const float step = width / kCells;
         ImGui::InvisibleButton("Atlas grid", {width, width});
         const ImVec2 origin = ImGui::GetItemRectMin();
@@ -937,7 +940,29 @@ namespace
         const ImVec2 lo{origin.x + selection.Left * step, origin.y + selection.Top * step};
         const ImVec2 hi{origin.x + (selection.Right + 1) * step, origin.y + (selection.Bottom + 1) * step};
         draw->AddRect(lo, hi, IM_COL32(255, 218, 60, 255), 0.0f, 0, 3.0f);
-        ImGui::Text("%c%d - %c%d", 'A' + selection.Left, selection.Top + 1, 'A' + selection.Right, selection.Bottom + 1);
+        if (hasSidePreview)
+        {
+            ImGui::SameLine();
+        }
+        ImGui::BeginGroup();
+        ImGui::TextUnformatted(faceName);
+        if (selection.Left == selection.Right && selection.Top == selection.Bottom)
+        {
+            ImGui::Text("Cell %c%d", 'A' + selection.Left, selection.Top + 1);
+        }
+        else
+        {
+            ImGui::Text("Cells %c%d to %c%d", 'A' + selection.Left, selection.Top + 1,
+                'A' + selection.Right, selection.Bottom + 1);
+        }
+        const float columns = static_cast<float>(selection.Right - selection.Left + 1);
+        const float rows = static_cast<float>(selection.Bottom - selection.Top + 1);
+        const float previewSize = std::clamp(ImGui::GetContentRegionAvail().x, 1.0f, 128.0f);
+        const float previewScale = previewSize / std::max(columns, rows);
+        const ImVec2 uvMin{static_cast<float>(selection.Left) / kCells, static_cast<float>(selection.Top) / kCells};
+        const ImVec2 uvMax{static_cast<float>(selection.Right + 1) / kCells, static_cast<float>(selection.Bottom + 1) / kCells};
+        ImGui::Image(&image, {columns * previewScale, rows * previewScale}, uvMin, uvMax);
+        ImGui::EndGroup();
         if (isReleased && selection != rect)
         {
             rect = selection;
@@ -949,8 +974,13 @@ namespace
     bool DrawPlatformAtlas(SceneObjectDefinition& object)
     {
         ImGui::PushID(object.Id.c_str());
+        if (!ImGui::TreeNode("Building atlas"))
+        {
+            ImGui::PopID();
+            return false;
+        }
         bool isEnabled = object.PlatformAtlas.has_value();
-        bool isChanged = ImGui::Checkbox("Building atlas", &isEnabled);
+        bool isChanged = ImGui::Checkbox("Use building atlas", &isEnabled);
         if (isChanged)
         {
             if (isEnabled)
@@ -964,6 +994,10 @@ namespace
         }
         if (isEnabled)
         {
+            ImGui::SetNextItemWidth(100.0f);
+            isChanged |= ImGui::DragFloat("Units per cell", &object.PlatformAtlas->UnitsPerCell,
+                0.05f, 0.01f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("1 マスのワールド寸法。選択範囲全体をこの寸法に合わせて繰り返す。");
             static std::weak_ptr<const Texture> s_Atlas;
             std::shared_ptr<const Texture> texture = s_Atlas.lock();
             std::string error;
@@ -985,14 +1019,14 @@ namespace
                 if (ImGui::BeginTabItem("Top"))
                 {
                     ImGui::PushID("Top");
-                    isChanged |= DrawAtlasGrid(*image, object.PlatformAtlas->Top);
+                    isChanged |= DrawAtlasGrid(*image, object.PlatformAtlas->Top, "Top");
                     ImGui::PopID();
                     ImGui::EndTabItem();
                 }
                 if (ImGui::BeginTabItem("Sides and bottom"))
                 {
                     ImGui::PushID("Sides");
-                    isChanged |= DrawAtlasGrid(*image, object.PlatformAtlas->Sides);
+                    isChanged |= DrawAtlasGrid(*image, object.PlatformAtlas->Sides, "Sides and bottom");
                     ImGui::PopID();
                     ImGui::EndTabItem();
                 }
@@ -1000,6 +1034,7 @@ namespace
                 ImGui::TextDisabled("Click a cell or drag a rectangle.");
             }
         }
+        ImGui::TreePop();
         ImGui::PopID();
         return isChanged;
     }
@@ -1100,13 +1135,6 @@ namespace
             break;
         }
         case SceneObjectType::StagePlatform:
-            isChanged |= ImGui::Checkbox("Collision only", &object.IsCollisionOnly);
-            ImGui::SetItemTooltip("当たり判定だけを残し、モデルや影を描かない。F2 で当たり判定を表示できる。");
-            if (!object.IsCollisionOnly)
-            {
-                isChanged |= DrawPlatformAtlas(object);
-            }
-            [[fallthrough]];
         case SceneObjectType::Goal:
             isChanged |= ImGui::DragFloat3("Width / height / depth", &object.Size.x, 0.05f, 0.01f, 10000.0f);
             break;
@@ -1122,6 +1150,15 @@ namespace
             isChanged |= ImGui::SliderFloat("Top position", &object.TopPosition, 0.0f, 1.0f);
             break;
         default: ImGui::TextDisabled("Geometry comes from the character model."); break;
+        }
+        if (object.Type == SceneObjectType::StagePlatform)
+        {
+            isChanged |= ImGui::Checkbox("Collision only", &object.IsCollisionOnly);
+            ImGui::SetItemTooltip("当たり判定だけを残し、モデルや影を描かない。F2 で当たり判定を表示できる。");
+            if (!object.IsCollisionOnly)
+            {
+                isChanged |= DrawPlatformAtlas(object);
+            }
         }
         const SceneObjectAppearanceSettings* defaults = game.GetSceneDefinitionApplier().GetDefaultAppearance(id);
         SceneObjectAppearanceSettings appearance = object.Appearance.value_or((defaults) ? *defaults : SceneObjectAppearanceSettings{});
