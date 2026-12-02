@@ -35,18 +35,18 @@
         },
         "lucian": {
             "enabled": true,
-            "farExpansion": 0.001,
-            "nearExpansion": 0.004
+            "nearExpansion": 0.004,
+            "farExpansion": 0.001
         },
         "lucianDrone": {
             "enabled": true,
-            "farExpansion": 0.001,
-            "nearExpansion": 0.004
+            "nearExpansion": 0.004,
+            "farExpansion": 0.001
         },
         "lucianSword": {
             "enabled": true,
-            "farExpansion": 0.001,
-            "nearExpansion": 0.004
+            "nearExpansion": 0.004,
+            "farExpansion": 0.001
         }
     },
     "shadow": {

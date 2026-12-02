@@ -11,7 +11,7 @@
                 "position": [
                     0.0,
                     0.0,
-                    0.0
+                    -2.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3138,6 +3138,84 @@
             },
             "cameraInteraction": {
                 "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_2",
+            "type": "EnemyRobot",
+            "active": true,
+            "transform": {
+                "position": [
+                    -24.8,
+                    6.122,
+                    -43.7
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_3",
+            "type": "EnemyRobot",
+            "active": true,
+            "transform": {
+                "position": [
+                    -22.0,
+                    9.979319,
+                    -52.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false

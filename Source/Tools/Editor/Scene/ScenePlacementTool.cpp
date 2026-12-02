@@ -1,5 +1,6 @@
 ﻿#include "Tools/Editor/Scene/ScenePlacementTool.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -14,13 +15,119 @@
 #include "Object/ObjectBase.h"
 #include "Object/Terrain/StageBuilding.h"
 #include "Scene/Definition/SceneDefinitionApplier.h"
+#include "Tools/Debug/Gizmos/CollisionDebugDrawer.h"
 #include "Tools/Debug/Gizmos/GizmoDrawer.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/Editor/Scene/SceneViewportPointer.h"
 
 using namespace DirectX::SimpleMath;
 
 namespace
 {
+    constexpr float kHeightHandleLength = 1.25f;
+    constexpr float kHandlePickRadius = 10.0f;
+    constexpr std::uint32_t kPreviewColor = IM_COL32(80, 240, 190, 255);
+    constexpr std::uint32_t kHeightHandleColor = IM_COL32(110, 240, 110, 255);
+
+    const StageAreaDefinition* FindAreaAtCursor(const SceneDefinition& definition, const Camera& camera,
+        const Segment& ray, const Vector2& cursor, float width, float height)
+    {
+        constexpr float kEdgePickRadius = 6.0f;
+        const Matrix view = camera.GetViewMatrix();
+        const Matrix projection = camera.GetProjectionMatrix(width / height);
+        const Matrix viewProjection = view * projection;
+        DirectX::BoundingFrustum viewFrustum;
+        DirectX::BoundingFrustum::CreateFromMatrix(viewFrustum, projection);
+
+        const StageAreaDefinition* nearestEdgeArea = nullptr;
+        const StageAreaDefinition* nearestVolumeArea = nullptr;
+        float nearestEdgeDistanceSquared = kEdgePickRadius * kEdgePickRadius;
+        float nearestHitT = std::numeric_limits<float>::max();
+        const Segment reverseRay{ray.EndPoint, ray.StartPoint};
+        for (const StageAreaDefinition& area : definition.StageAreas)
+        {
+            // ワイヤーの近くでは、描画と同じ辺を優先する。
+            Collider collider;
+            collider.type = ColliderType::AABB;
+            collider.aabb = area.Bounds;
+            for (const CollisionDebugLine& line : CollisionDebugDrawer::BuildLines(collider, viewFrustum, view))
+            {
+                Vector2 start;
+                Vector2 end;
+                if (!CollisionDebugDrawer::ProjectLine(line, viewProjection, width, height, start, end))
+                {
+                    continue;
+                }
+
+                const Vector2 edge = end - start;
+                const float lengthSquared = edge.LengthSquared();
+                Vector2 closest = start;
+                if (lengthSquared > 0.0f)
+                {
+                    const float t = std::clamp((cursor - start).Dot(edge) / lengthSquared, 0.0f, 1.0f);
+                    closest += edge * t;
+                }
+                const float distanceSquared = (cursor - closest).LengthSquared();
+                if (distanceSquared < nearestEdgeDistanceSquared)
+                {
+                    nearestEdgeDistanceSquared = distanceSquared;
+                    nearestEdgeArea = &area;
+                }
+            }
+
+            float hitT = 1.0f;
+            if (!CollisionSegmentAABB(ray, area.Bounds, &hitT))
+            {
+                continue;
+            }
+            // 始点が範囲内の場合は出口を使う。終点も範囲内なら候補に残す。
+            if (hitT == 0.0f)
+            {
+                float reverseHitT = 0.0f;
+                if (CollisionSegmentAABB(reverseRay, area.Bounds, &reverseHitT))
+                {
+                    hitT = 1.0f - reverseHitT;
+                }
+            }
+            if (hitT < nearestHitT)
+            {
+                nearestHitT = hitT;
+                nearestVolumeArea = &area;
+            }
+        }
+
+        if (nearestEdgeArea)
+        {
+            return nearestEdgeArea;
+        }
+        return nearestVolumeArea;
+    }
+
+    std::string FindObjectAtCursor(const SceneDefinition& definition, const SceneDefinitionApplier& objects,
+        const Segment& ray)
+    {
+        float nearest = std::numeric_limits<float>::max();
+        std::string selectedId;
+        for (const SceneObjectDefinition& entry : definition.Objects)
+        {
+            const std::shared_ptr<ObjectBase> object = objects.FindObject(entry.Id);
+            if (!object || !object->IsActive()) continue;
+
+            for (const Collider& collider : object->GetColliders())
+            {
+                if (!collider.IsEnabled || collider.kind == ColliderKind::Attack || collider.kind == ColliderKind::Hurt) continue;
+
+                float hitT = 1.0f;
+                if (IntersectSegment(ray, collider, hitT) && hitT < nearest)
+                {
+                    nearest = hitT;
+                    selectedId = entry.Id;
+                }
+            }
+        }
+        return selectedId;
+    }
+
     std::shared_ptr<const StaticModel> GetBuildingModel(const SceneObjectDefinition& object)
     {
         if (object.Type != SceneObjectType::StageBuilding) return nullptr;
@@ -107,12 +214,15 @@ void ScenePlacementTool::Reset()
 {
     m_Operation = Operation::Select;
     m_MovingId.clear();
+    m_ObjectDrag.reset();
+    m_RailCornerTool.Reset();
 }
 
 void ScenePlacementTool::BeginPlacement(SceneObjectType type, int buildingIndex)
 {
     if (type == SceneObjectType::Lucian) return;
 
+    Reset();
     m_Template = SceneEditor::CreateObjectDefinition(type, buildingIndex);
     m_Operation = Operation::Place;
 }
@@ -161,6 +271,7 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     ImGui::BeginDisabled(!selected);
     if (ImGui::Button("Move selected with mouse") && selected)
     {
+        Reset();
         m_MovingId = selected->Id;
         m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
         m_Operation = Operation::Move;
@@ -182,12 +293,13 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     ImGui::BeginDisabled(!selected || selected->Type == SceneObjectType::Lucian);
     if (ImGui::Button("Place copies of selected") && selected && selected->Type != SceneObjectType::Lucian)
     {
+        Reset();
         m_Template = *selected;
         m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
         m_Operation = Operation::Place;
     }
     ImGui::EndDisabled();
-    if (ImGui::Button("Select objects / cancel placement"))
+    if (ImGui::Button("Return to selection"))
     {
         Reset();
     }
@@ -195,6 +307,8 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
 
 const char* ScenePlacementTool::GetOperationName() const
 {
+    if (m_ObjectDrag) return "DRAG OBJECT";
+    if (m_RailCornerTool.IsActive()) return "ROUND RAIL";
     switch (m_Operation)
     {
     case Operation::Select: return "SELECT";
@@ -206,9 +320,15 @@ const char* ScenePlacementTool::GetOperationName() const
 
 const char* ScenePlacementTool::GetClickHint() const
 {
+    if (m_ObjectDrag) return "Release LMB: apply / Esc: cancel";
+    if (m_RailCornerTool.IsActive()) return "Drag In / Out; Apply in Inspector";
     switch (m_Operation)
     {
-    case Operation::Select: return "LMB: select";
+    case Operation::Select:
+    {
+        const char* hint = m_IsAreaSelectionEnabled ? "LMB: select area" : "LMB: select or drag object / Y handle: height";
+        return hint;
+    }
     case Operation::Place: return "LMB: place";
     case Operation::Move: break;
     }
@@ -239,50 +359,41 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     if (!viewport) return;
 
-    // 状態と操作説明は上端の列（ImGui_ToolLayout）が出す。窓の上のクリックは場面へ通さない。
     const ImGuiIO& io = ImGui::GetIO();
-    if (io.WantCaptureMouse || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) ||
-        input.IsDown(InputAction::CameraLookDrag)) return;
+    const bool isViewportBlocked = io.AppFocusLost || io.WantCaptureMouse ||
+        ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) || input.IsDown(InputAction::CameraLookDrag);
+    if (!io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && IsPlacingOrMoving())
+    {
+        Reset();
+        return;
+    }
 
     const ImVec2 mouse = ImGui::GetMousePos();
     const float x = mouse.x - viewport->Pos.x - (viewport->Size.x - width) * 0.5f;
     const float y = mouse.y - viewport->Pos.y - (viewport->Size.y - height) * 0.5f;
-    if (x < 0.0f || x >= width || y < 0.0f || y >= height) return;
-
-    const Matrix viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(width / height);
-    const Matrix inverse = viewProjection.Invert();
-    const Vector3 nearPoint = Vector3::Transform({2.0f * x / width - 1.0f, 1.0f - 2.0f * y / height, 0.0f}, inverse);
-    const Vector3 farPoint = Vector3::Transform({2.0f * x / width - 1.0f, 1.0f - 2.0f * y / height, 1.0f}, inverse);
-    const Segment ray{nearPoint, farPoint};
-    if (m_Operation == Operation::Select)
+    const bool isPointerAvailable = !isViewportBlocked && x >= 0.0f && x < width && y >= 0.0f && y < height;
+    std::optional<SceneViewportPointer> pointer;
+    if (isPointerAvailable)
     {
-        if (!input.IsPressed(InputAction::EditorSelect)) return;
+        const Matrix viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(width / height);
+        const Matrix inverse = viewProjection.Invert();
+        const Vector3 nearPoint = Vector3::Transform({2.0f * x / width - 1.0f, 1.0f - 2.0f * y / height, 0.0f}, inverse);
+        const Vector3 farPoint = Vector3::Transform({2.0f * x / width - 1.0f, 1.0f - 2.0f * y / height, 1.0f}, inverse);
+        pointer = SceneViewportPointer{{nearPoint, farPoint}, {x, y}, viewProjection, width, height};
+    }
 
-        float nearest = std::numeric_limits<float>::max();
-        std::string selectedId;
-        for (const SceneObjectDefinition& definition : editor.GetDefinition().Objects)
-        {
-            const std::shared_ptr<ObjectBase> object = objects.FindObject(definition.Id);
-            if (!object || !object->IsActive()) continue;
-
-            for (const Collider& collider : object->GetColliders())
-            {
-                if (!collider.IsEnabled || collider.kind == ColliderKind::Attack || collider.kind == ColliderKind::Hurt) continue;
-
-                float hitT = 1.0f;
-                if (IntersectSegment(ray, collider, hitT) && hitT < nearest)
-                {
-                    nearest = hitT;
-                    selectedId = definition.Id;
-                }
-            }
-        }
-        if (!selectedId.empty())
-        {
-            editor.Select(EditorSelection::Kind::Object, selectedId);
-        }
+    if (m_RailCornerTool.IsActive())
+    {
+        m_RailCornerTool.UpdateAndDraw(editor, drawer, pointer ? &*pointer : nullptr,
+            input.IsPressed(InputAction::EditorSelect), ImGui::IsMouseReleased(ImGuiMouseButton_Left));
         return;
     }
+    if (m_Operation == Operation::Select)
+    {
+        UpdateSelection(editor, objects, camera, drawer, pointer ? &*pointer : nullptr, input);
+        return;
+    }
+    if (!pointer) return;
 
     SceneObjectDefinition preview = m_Template;
     if (m_Operation == Operation::Move)
@@ -295,16 +406,15 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
         }
         preview = *moving;
     }
-    Vector3 intersection;
-    const CollisionPlane plane{{0.0f, m_BaseHeight, 0.0f}, Vector3::Up};
-    if (!CollisionSegmentPlane(ray, plane, &intersection)) return;
+    const std::optional<Vector3> intersection = pointer->GetPlanePoint(m_BaseHeight);
+    if (!intersection) return;
 
-    Vector3 position = m_IsSnapEnabled ? SnapPosition(intersection) : intersection;
+    Vector3 position = m_IsSnapEnabled ? SnapPosition(*intersection) : *intersection;
     position.y = m_BaseHeight + GetBaseOffset(preview);
     preview.InitialTransform.SetPosition(position);
     const Collider collider = MakePreviewCollider(preview);
-    drawer.DrawCollider(collider, IM_COL32(80, 240, 190, 255));
-    drawer.DrawCross(position, m_GridSpacing * 0.15f, IM_COL32(80, 240, 190, 255));
+    drawer.DrawCollider(collider, kPreviewColor);
+    drawer.DrawCross(position, m_GridSpacing * 0.15f, kPreviewColor);
     if (!input.IsPressed(InputAction::EditorSelect)) return;
 
     std::string error;
@@ -317,4 +427,132 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
         Reset();
     }
     editor.SetMessage(error);
+}
+
+void ScenePlacementTool::UpdateSelection(SceneEditor& editor, const SceneDefinitionApplier& objects, const Camera& camera,
+    const GizmoDrawer& drawer, const SceneViewportPointer* pointer, const InputActions& input)
+{
+    if (m_ObjectDrag)
+    {
+        const bool isReleased = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+        const bool isDown = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+        if (pointer && (isDown || isReleased) && ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left))
+        {
+            UpdateObjectDrag(editor, drawer, *pointer, isReleased);
+        }
+        else if (!pointer || !isDown)
+        {
+            m_ObjectDrag.reset();
+        }
+        return;
+    }
+
+    const bool isPressed = pointer && input.IsPressed(InputAction::EditorSelect);
+    if (m_IsAreaSelectionEnabled)
+    {
+        if (isPressed)
+        {
+            if (const StageAreaDefinition* area = FindAreaAtCursor(editor.GetDefinition(), camera, pointer->Ray,
+                pointer->Cursor, pointer->Width, pointer->Height))
+            {
+                editor.Select(EditorSelection::Kind::Area, area->Id);
+            }
+        }
+        return;
+    }
+
+    const EditorSelection& selection = editor.GetSelection();
+    const SceneDefinition& definition = editor.GetDefinition();
+    const SceneObjectDefinition* selected = selection.Type == EditorSelection::Kind::Object ?
+        definition.FindObject(selection.Id) : nullptr;
+    if (selected)
+    {
+        const Vector3& origin = selected->InitialTransform.GetPosition();
+        const Vector3 handle = origin + Vector3::Up * kHeightHandleLength;
+        drawer.DrawLine(origin, handle, kHeightHandleColor);
+        drawer.DrawLabel(handle, "Y", kHeightHandleColor);
+        if (isPressed && pointer->IsNear(handle, kHandlePickRadius))
+        {
+            BeginObjectDrag(*selected, *pointer, DragConstraint::Height);
+            return;
+        }
+    }
+    if (!isPressed) return;
+
+    const std::string id = FindObjectAtCursor(definition, objects, pointer->Ray);
+    if (id.empty()) return;
+    if (const SceneObjectDefinition* object = definition.FindObject(id))
+    {
+        editor.Select(EditorSelection::Kind::Object, id);
+        BeginObjectDrag(*object, *pointer, DragConstraint::Ground);
+    }
+}
+
+void ScenePlacementTool::BeginObjectDrag(const SceneObjectDefinition& object, const SceneViewportPointer& pointer,
+    DragConstraint constraint)
+{
+    const Vector3 origin = object.InitialTransform.GetPosition();
+    if (constraint == DragConstraint::Height)
+    {
+        if (const std::optional<float> distance = pointer.GetAxisDistance(origin, Vector3::Up))
+        {
+            m_ObjectDrag = ObjectDrag{object.Id, origin, {0.0f, *distance, 0.0f}, constraint};
+        }
+    }
+    else if (const std::optional<Vector3> point = pointer.GetPlanePoint(origin.y))
+    {
+        m_ObjectDrag = ObjectDrag{object.Id, origin, *point, constraint};
+    }
+}
+
+void ScenePlacementTool::UpdateObjectDrag(SceneEditor& editor, const GizmoDrawer& drawer,
+    const SceneViewportPointer& pointer, bool isReleased)
+{
+    const ObjectDrag& drag = *m_ObjectDrag;
+    const EditorSelection& selection = editor.GetSelection();
+    const SceneObjectDefinition* object = editor.GetDefinition().FindObject(drag.ObjectId);
+    if (!object || selection.Type != EditorSelection::Kind::Object || selection.Id != drag.ObjectId ||
+        object->InitialTransform.GetPosition() != drag.Origin)
+    {
+        m_ObjectDrag.reset();
+        return;
+    }
+
+    Vector3 position = drag.Origin;
+    if (drag.Constraint == DragConstraint::Height)
+    {
+        if (const std::optional<float> distance = pointer.GetAxisDistance(drag.Origin, Vector3::Up))
+        {
+            position.y += *distance - drag.GrabPoint.y;
+        }
+    }
+    else if (const std::optional<Vector3> point = pointer.GetPlanePoint(drag.Origin.y))
+    {
+        position.x += point->x - drag.GrabPoint.x;
+        position.z += point->z - drag.GrabPoint.z;
+        if (m_IsSnapEnabled)
+        {
+            position = drag.Origin + SnapPosition(position - drag.Origin);
+        }
+    }
+
+    SceneObjectDefinition preview = *object;
+    preview.InitialTransform.SetPosition(position);
+    drawer.DrawCollider(MakePreviewCollider(preview), kPreviewColor);
+    drawer.DrawCross(position, m_GridSpacing * 0.15f, kPreviewColor);
+    if (drag.Constraint == DragConstraint::Height)
+    {
+        const Vector3 handle = position + Vector3::Up * kHeightHandleLength;
+        drawer.DrawLine(position, handle, kHeightHandleColor);
+        drawer.DrawLabel(handle, "Y", kHeightHandleColor);
+    }
+    if (!isReleased) return;
+
+    m_ObjectDrag.reset();
+    if (position != object->InitialTransform.GetPosition())
+    {
+        std::string error;
+        editor.UpdateObject(preview, error);
+        editor.SetMessage(error);
+    }
 }

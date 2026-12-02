@@ -24,7 +24,6 @@
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
 #include "Object/Character/Lucian/LucianCharacter.h"
-#include "Object/Character/Lucian/Data/LucianDataLoader.h"
 
 #include "File/AssetPath.h"
 #include "Resource/ResourceManager.h"
@@ -32,7 +31,6 @@
 #include "Tools/Editor/Character/ImGui_CombatSettings.h"
 #include "Tools/Editor/Character/ImGui_LucianAnimationEditor.h"
 #include "Tools/Editor/Character/ImGui_LucianSettings.h"
-#include "Tools/Editor/Rendering/ImGui_LucianRenderingSettings.h"
 #include "Tools/Editor/Rendering/ImGui_ModelAppearance.h"
 #include "Tools/Editor/Rendering/ImGui_ParticleEffects.h"
 #include "Tools/Editor/Rendering/ImGui_PostProcessSettings.h"
@@ -42,13 +40,14 @@
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
+#include "Tools/ImGui_Tooltip.h"
 
 using namespace DirectX::SimpleMath;
 
 namespace
 {
     using Kind = EditorSelection::Kind;
-    enum class FileAction { None, New, Load, SaveAs };
+    enum class FileAction { None, New, Load, SaveAs, RestoreUntitled };
     struct FileControls
     {
         std::string Path = "assets/stage/desert.json";
@@ -58,10 +57,6 @@ namespace
     };
     FileControls s_Files;
     ImGuiTextFilter s_Filter;
-    LucianCharacterData s_LucianCombat;
-    bool s_IsLucianCombatLoaded = false;
-    bool s_IsLucianCombatModified = false;
-    std::string s_LucianCombatMessage;
 
     bool EditText(const char* label, std::string& value)
     {
@@ -170,15 +165,22 @@ namespace
         if (action == FileAction::New)
         {
             editor.NewStage();
+            editor.SetStageFileMessage("Created a new stage draft; rebuilding the world.");
             s_Files.Path = "assets/stage/new_stage.json";
         }
         if (action == FileAction::Load)
         {
             if (editor.Load(s_Files.PendingPath, message))
             {
-                message = "Loaded stage; rebuilding the world.";
+                message = editor.IsModified() ? "Restored the unsaved stage draft." : "Loaded stage; rebuilding the world.";
             }
-            editor.SetMessage(message);
+            editor.SetStageFileMessage(message);
+        }
+        if (action == FileAction::RestoreUntitled)
+        {
+            editor.RestoreUntitledDraft();
+            s_Files.Path = "assets/stage/new_stage.json";
+            editor.SetStageFileMessage("Restored the unsaved new stage.");
         }
         if (action == FileAction::SaveAs)
         {
@@ -190,13 +192,13 @@ namespace
     {
         s_Files.Pending = action;
         s_Files.PendingPath = s_Files.Path;
-        bool isConfirm = editor.IsModified() && (action == FileAction::New || action == FileAction::Load);
+        bool isConfirm = editor.IsModified() && (action == FileAction::New || action == FileAction::Load || action == FileAction::RestoreUntitled);
         if (action == FileAction::SaveAs && s_Files.PendingPath != editor.GetSourcePath())
         {
             std::string resolved, message;
             if (!AssetPath::Resolve(s_Files.PendingPath, resolved, message))
             {
-                editor.SetMessage(message);
+                editor.SetStageFileMessage(message);
                 s_Files.Pending = FileAction::None;
                 return;
             }
@@ -204,7 +206,7 @@ namespace
             isConfirm = std::filesystem::exists(std::filesystem::path(std::u8string(resolved.begin(), resolved.end())), error);
             if (error)
             {
-                editor.SetMessage(error.message());
+                editor.SetStageFileMessage(error.message());
                 s_Files.Pending = FileAction::None;
                 return;
             }
@@ -230,7 +232,29 @@ namespace
                 s_Files.Path = s_Files.Source;
             }
         }
+        const std::string& sourcePath = editor.GetSourcePath();
+        std::string currentFile = "No stage open";
+        if (!sourcePath.empty())
+        {
+            const std::size_t separator = sourcePath.find_last_of("/\\");
+            currentFile = (separator == std::string::npos) ? sourcePath : sourcePath.substr(separator + 1);
+        }
+        else if (editor.HasDefinition())
+        {
+            currentFile = "Untitled stage";
+        }
+        if (editor.IsModified())
+        {
+            currentFile += " *";
+        }
+        ImGui::TextUnformatted(currentFile.c_str());
+        if (!sourcePath.empty())
+        {
+            ImGui_Tooltip::Show(sourcePath.c_str());
+        }
+
         EditText("JSON path", s_Files.Path);
+        ImGui_Tooltip::Show("開くファイル、または別名で保存するファイルのパスを指定します。上には編集中のステージの名前を表示します。");
         if (ImGui::BeginCombo("Stage files", "assets/stage/*.json"))
         {
             std::string resolved, message;
@@ -272,6 +296,10 @@ namespace
         {
             RequestFileAction(editor, FileAction::Load);
         }
+        if (editor.HasUntitledDraft() && ImGui::Button("Restore unsaved new stage"))
+        {
+            RequestFileAction(editor, FileAction::RestoreUntitled);
+        }
         ImGui::BeginDisabled(!editor.HasDefinition());
         if (ImGui::Button("Save"))
         {
@@ -284,6 +312,7 @@ namespace
                 editor.RequestSave(editor.GetSourcePath());
             }
         }
+        ImGui_Tooltip::Show("このステージの物件配置、エリア、カメラと照明の設定を保存します。共通設定は各ページで保存します。");
         ImGui::SameLine();
         if (ImGui::Button("Save as"))
         {
@@ -306,11 +335,9 @@ namespace
             }
             ImGui::EndPopup();
         }
-        ImGui::TextUnformatted((editor.IsModified()) ? "Unsaved stage changes" : "Stage saved");
-        ImGui::TextWrapped("Changes appear immediately. Save keeps only this stage file; each shared settings page has its own Save.");
-        if (!editor.GetMessage().empty())
+        if (!editor.GetStageFileMessage().empty())
         {
-            ImGui::TextWrapped("%s", editor.GetMessage().c_str());
+            ImGui::TextWrapped("%s", editor.GetStageFileMessage().c_str());
         }
     }
 
@@ -379,8 +406,6 @@ namespace
     // 遊戯カメラの共通設定は CameraManager が現在値を持つ。ここは未保存かどうかだけを覚える。
     bool s_IsGameplayCameraModified = false;
     bool s_IsHitStopModified = false;
-    // Combat feel から跳んだフレームだけ、Lucian 頁の Just Evade を開いて見せる。
-    bool s_IsJustEvadeFocusRequested = false;
 
     bool DrawOutlineNode(const char* label, OutlineSettings& outline, int index)
     {
@@ -472,14 +497,24 @@ namespace
         // 陰影、後処理、外輪郭は同じファイル。保存と再読込を一つにまとめる。
         const BarAction action = ImGui_SettingsBar::Draw("Rendering", "all stages", "assets/settings/rendering.json",
             editor.IsRenderingModified() || editor.IsOutlineModified());
-        if (action == BarAction::Save && editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(), message) &&
-            editor.SaveOutlineSettings(message))
+        static std::string s_FileMessage;
+        if (action == BarAction::Save)
         {
-            message = "Saved rendering settings.";
+            if (editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(), s_FileMessage))
+            {
+                s_FileMessage = "Saved rendering settings.";
+            }
         }
-        if (action == BarAction::Reload && editor.ReloadRenderingSettings(game, message) && editor.ReloadOutlineSettings(message))
+        else if (action == BarAction::Reload)
         {
-            message = "Reloaded rendering settings.";
+            if (editor.ReloadRenderingSettings(game, s_FileMessage))
+            {
+                s_FileMessage = "Reloaded rendering settings.";
+            }
+        }
+        if (!s_FileMessage.empty())
+        {
+            ImGui::TextWrapped("%s", s_FileMessage.c_str());
         }
         ImGui::SeparatorText("Shadow");
         if (ImGui_ShadowSettings::Draw(game.GetShadowMapPass(), *renderer, message))
@@ -492,6 +527,11 @@ namespace
         }
         ImGui::SeparatorText("Outlines");
         ImGui::TextDisabled("One outline per object type; every object of that type shares it.");
+        if (!editor.EnsureOutlineSettingsLoaded(message))
+        {
+            editor.SetMessage(message);
+            return;
+        }
         ImGui::PushID("Outlines");
         ObjectOutlineSettings outlines = editor.GetOutlineSettings();
         bool isOutlineChanged = false;
@@ -514,75 +554,134 @@ namespace
         }
     }
 
+    void RevealDuringSearch(const char* label)
+    {
+        if (!s_Filter.IsActive()) return;
+
+        // 検索中の展開で、ふだんの開閉状態を書き換えない。
+        ImGui::PushID("Search expansion");
+        ImGui::SetNextItemStorageID(ImGui::GetID(label));
+        ImGui::PopID();
+        ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+    }
+
+    void DrawSceneLayout(SceneEditor& editor, const SceneDefinition& definition)
+    {
+        RevealDuringSearch("Scene layout");
+        // 見た目だけを一段下げ、移動前からある一覧の ID を保つ。
+        if (!ImGui::TreeNodeEx("Scene layout", ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_NoTreePushOnOpen)) return;
+
+        ImGui::Indent();
+        RevealDuringSearch("Objects");
+        if (ImGui::TreeNodeEx("Objects", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            if (!s_Filter.IsActive())
+            {
+                static int s_ObjectType = 0;
+                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
+                static int s_BuildingIndex = 1;
+                if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, kStageBuildingModelCount);
+                // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
+                const SceneObjectType newType = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
+                if (ImGui::Button("Add object"))
+                {
+                    std::string error;
+                    editor.AddObject(newType, error, s_BuildingIndex);
+                    editor.SetMessage(error);
+                }
+                ImGui::SameLine();
+                ImGui::BeginDisabled(!editor.IsEnabled());
+                if (ImGui::Button("Place with mouse"))
+                {
+                    editor.GetPlacementTool().BeginPlacement(newType, s_BuildingIndex);
+                }
+                ImGui::EndDisabled();
+                ImGui::SetItemTooltip("F1 must be on. Grid and snap are in the Placement section of the Inspector.");
+            }
+            for (const SceneObjectDefinition& object : definition.Objects)
+            {
+                Item(editor, Kind::Object, object.Id, object.Id + " (" + ObjectTypeName(object.Type) + ")" + ((object.IsActive) ? "" : " [inactive]"));
+            }
+            ImGui::TreePop();
+        }
+        RevealDuringSearch("Areas");
+        if (ImGui::TreeNodeEx("Areas", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            if (!s_Filter.IsActive() && ImGui::Button("Add area"))
+            {
+                editor.AddArea();
+            }
+            for (const StageAreaDefinition& area : definition.StageAreas)
+            {
+                Item(editor, Kind::Area, area.Id, area.Id);
+            }
+            ImGui::TreePop();
+        }
+        ImGui::Unindent();
+    }
+
+    void DrawStageProfiles(SceneEditor& editor, const SceneDefinition& definition)
+    {
+        RevealDuringSearch("Profiles");
+        if (!ImGui::TreeNodeEx("Profiles", ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_NoTreePushOnOpen)) return;
+
+        ImGui::Indent();
+        constexpr const char* kCameraProfilesLabel = "Camera profiles###CameraProfiles";
+        RevealDuringSearch(kCameraProfilesLabel);
+        if (ImGui::TreeNodeEx(kCameraProfilesLabel, ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            for (const auto& [id, settings] : definition.CameraProfiles)
+            {
+                (void)settings;
+                Item(editor, Kind::CameraProfile, id, id, "camera fov yaw pitch arm orbit look ahead");
+            }
+            ImGui::TreePop();
+        }
+        constexpr const char* kLightingProfilesLabel = "Lighting profiles###LightingProfiles";
+        RevealDuringSearch(kLightingProfilesLabel);
+        if (ImGui::TreeNodeEx(kLightingProfilesLabel, ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            for (const auto& [id, settings] : definition.LightingProfiles)
+            {
+                (void)settings;
+                Item(editor, Kind::LightingProfile, id, id, "light ambient diffuse direction toon shadow color");
+            }
+            ImGui::TreePop();
+        }
+        ImGui::Unindent();
+    }
+
     // 検索付きの配置一覧を描き、Inspector の選択対象を切り替える。
     void DrawContents(SceneEditor& editor)
     {
         s_Filter.Draw("Search", -1.0f);
         ImGui::SetItemTooltip("Filters by name and by the settings each page contains (e.g. shadow, outline, drone).");
-        // 関卡ファイルに保存するもの。
-        if (ImGui::CollapsingHeader((editor.IsModified()) ? "This stage *###ThisStage" : "This stage###ThisStage", ImGuiTreeNodeFlags_DefaultOpen))
+        if (!ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Inspector) && !editor.GetMessage().empty())
+        {
+            ImGui::TextWrapped("%s", editor.GetMessage().c_str());
+        }
+        constexpr const char* kThisStageLabel = "This stage###ThisStage";
+        RevealDuringSearch(kThisStageLabel);
+        if (ImGui::CollapsingHeader(kThisStageLabel, ImGuiTreeNodeFlags_DefaultOpen))
         {
             DrawFiles(editor);
             if (editor.HasDefinition())
             {
+                ImGui::Spacing();
+                ImGui::Separator();
+                ImGui::Spacing();
                 Item(editor, Kind::Stage, {}, "Stage settings",
                     "name default camera lighting clip near far movement rail fog dust veil sky ground environment");
                 const SceneDefinition& definition = editor.GetDefinition();
-                // 新しい物件・区域を足す道具は、それぞれの一覧の先頭に置く。
-                if (ImGui::TreeNodeEx("Objects", ImGuiTreeNodeFlags_DefaultOpen))
-                {
-                    static int s_ObjectType = 0;
-                    ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
-                    static int s_BuildingIndex = 1;
-                    if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, kStageBuildingModelCount);
-                    // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
-                    const SceneObjectType newType = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
-                    if (ImGui::Button("Add object"))
-                    {
-                        std::string error;
-                        editor.AddObject(newType, error, s_BuildingIndex);
-                        editor.SetMessage(error);
-                    }
-                    ImGui::SameLine();
-                    ImGui::BeginDisabled(!editor.IsEnabled());
-                    if (ImGui::Button("Place with mouse"))
-                    {
-                        editor.GetPlacementTool().BeginPlacement(newType, s_BuildingIndex);
-                    }
-                    ImGui::EndDisabled();
-                    ImGui::SetItemTooltip("F1 must be on. Grid and snap are in the Placement section of the Inspector.");
-                    for (const SceneObjectDefinition& object : definition.Objects)
-                    {
-                        Item(editor, Kind::Object, object.Id, object.Id + " (" + ObjectTypeName(object.Type) + ")" + ((object.IsActive) ? "" : " [inactive]"));
-                    }
-                    ImGui::TreePop();
-                }
-                if (ImGui::TreeNodeEx("Areas", ImGuiTreeNodeFlags_DefaultOpen))
-                {
-                    if (ImGui::Button("Add area"))
-                    {
-                        editor.AddArea();
-                    }
-                    for (const StageAreaDefinition& area : definition.StageAreas)
-                    {
-                        Item(editor, Kind::Area, area.Id, area.Id);
-                    }
-                    ImGui::TreePop();
-                }
-                if (ImGui::TreeNodeEx("Stage camera profiles###CameraProfiles", ImGuiTreeNodeFlags_DefaultOpen))
-                {
-                    for (const auto& [id, settings] : definition.CameraProfiles) { (void)settings; Item(editor, Kind::CameraProfile, id, id, "camera fov yaw pitch arm orbit look ahead"); }
-                    ImGui::TreePop();
-                }
-                if (ImGui::TreeNodeEx("Stage lighting profiles###LightingProfiles", ImGuiTreeNodeFlags_DefaultOpen))
-                {
-                    for (const auto& [id, settings] : definition.LightingProfiles) { (void)settings; Item(editor, Kind::LightingProfile, id, id, "light ambient diffuse direction toon shadow color"); }
-                    ImGui::TreePop();
-                }
+                DrawSceneLayout(editor, definition);
+                DrawStageProfiles(editor, definition);
             }
         }
         // 関卡をまたいで共用する設定。それぞれの頁の Save で、その設定ファイルへ保存する。
-        if (ImGui::CollapsingHeader("Shared settings (all stages)", ImGuiTreeNodeFlags_DefaultOpen))
+        constexpr const char* kSharedSettingsLabel = "Shared game settings";
+        ImGui::SetNextItemStorageID(ImGui::GetID("Shared settings (all stages)"));
+        RevealDuringSearch(kSharedSettingsLabel);
+        if (ImGui::CollapsingHeader(kSharedSettingsLabel, ImGuiTreeNodeFlags_DefaultOpen))
         {
             // Lucian の設定はすべて Lucian Editor にある。ここは選択状態を持たず、その窓を開くだけ。
             if (s_Filter.PassFilter("Player (Lucian)") || s_Filter.PassFilter(
@@ -590,13 +689,14 @@ namespace
             {
                 const bool isLucianModified = editor.IsLucianModified() || editor.IsDroneProjectileCameraModified() || editor.IsAnimationModified() ||
                     editor.GetCharacterSettingsEditor().IsActionSettingsModified || editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified ||
-                    ImGui_LucianSettings::IsBodyModified() || ImGui_LucianSettings::IsAfterimageModified() || s_IsLucianCombatModified;
+                    ImGui_LucianSettings::IsBodyModified() || ImGui_LucianSettings::IsAfterimageModified() || ImGui_LucianSettings::IsCombatModified();
                 if (ImGui::Selectable(isLucianModified ? "Player (Lucian) *###PlayerLucian" : "Player (Lucian)###PlayerLucian"))
                 {
                     ImGui_LucianAnimationEditor::Open();
                 }
                 ImGui::SetItemTooltip("Opens the Lucian Editor window (combat, appearance, actions, animations, body).");
             }
+            RevealDuringSearch("Enemies & bullets");
             if (ImGui::TreeNodeEx("Enemies & bullets", ImGuiTreeNodeFlags_DefaultOpen))
             {
                 Item(editor, Kind::EnemyMelee, {}, "Melee robot",
@@ -613,6 +713,7 @@ namespace
                     ImGui_CombatSettings::IsBulletsModified());
                 ImGui::TreePop();
             }
+            RevealDuringSearch("Combat feel");
             if (ImGui::TreeNodeEx("Combat feel", ImGuiTreeNodeFlags_DefaultOpen))
             {
                 Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy", s_IsHitStopModified);
@@ -624,7 +725,7 @@ namespace
                     if (ImGui::Selectable("Just evade slow motion -> Lucian Editor"))
                     {
                         ImGui_LucianAnimationEditor::Open(ImGui_LucianAnimationEditor::Tab::Combat);
-                        s_IsJustEvadeFocusRequested = true;
+                        ImGui_LucianSettings::RequestJustEvadeFocus();
                     }
                     ImGui::SetItemTooltip("Slow motion after a successful just evade. Saved in lucian.json; opens Just Evade on the Combat tab of the Lucian Editor.");
                 }
@@ -632,6 +733,7 @@ namespace
             }
             Item(editor, Kind::CameraOcclusion, {}, "Camera occlusion fade",
                 "camera occlusion fade opacity transparent wall block see through", s_IsGameplayCameraModified);
+            RevealDuringSearch("Rendering & effects");
             if (ImGui::TreeNodeEx("Rendering & effects", ImGuiTreeNodeFlags_DefaultOpen))
             {
                 Item(editor, Kind::Rendering, {}, "Rendering",
@@ -642,8 +744,9 @@ namespace
                     ImGui_ParticleEffects::IsModified());
                 ImGui::TreePop();
             }
-            Item(editor, Kind::LocalDisplay, {}, "Local display", "window mode borderless resolution frame rate fps limit display");
         }
+        ImGui::Spacing();
+        Item(editor, Kind::LocalDisplay, {}, "Local display", "window mode borderless resolution frame rate fps limit display");
     }
 
     // 選択オブジェクトの現在座標、体力、移動・アニメーション状態を表示する。
@@ -668,45 +771,6 @@ namespace
             ImGui::Text("Action: %s (%.3f)", LucianAnimationController::GetAnimationStateName(animationController.GetAnimationState()), animationController.GetClipRatio());
             ImGui::Text("Displayed: %s (%.3f)", LucianAnimationController::GetAnimationStateName(animationController.GetDisplayAnimationState()), animationController.GetDisplayClipRatio());
         }
-    }
-
-    void DrawDroneProjectileCamera(SceneEditor& editor)
-    {
-        ImGui::SeparatorText("Drone projectile distance fade");
-        static std::string s_Message;
-        static bool s_IsLoadTried = false;
-        const BarAction action = ImGui_SettingsBar::Draw("DroneProjectileCamera", "all drone projectiles", "assets/settings/lucian.json",
-            editor.IsDroneProjectileCameraModified());
-        // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
-        if (action == BarAction::Reload || (!editor.IsDroneProjectileCameraLoaded() && !s_IsLoadTried))
-        {
-            s_IsLoadTried = true;
-            editor.ReloadDroneProjectileCameraSettings(s_Message);
-        }
-        if (action == BarAction::Save && editor.IsDroneProjectileCameraLoaded())
-        {
-            editor.SaveDroneProjectileCameraSettings(s_Message);
-        }
-        if (!s_Message.empty())
-        {
-            ImGui::TextWrapped("%s", s_Message.c_str());
-        }
-        if (!editor.IsDroneProjectileCameraLoaded()) return;
-
-        ImGui::TextDisabled("Changes apply to newly fired projectiles.");
-        ImGui::PushID("DroneProjectileCamera");
-        CameraInteractionSettings settings = editor.GetDroneProjectileCameraSettings();
-        AlphaDitherParams defaults;
-        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-        {
-            defaults = renderer->GetDefaultAlphaDither();
-        }
-        bool isChanged = ImGui_ModelAppearance::DrawCameraDistanceFade("Projectile distance fade", settings, defaults);
-        if (isChanged)
-        {
-            editor.SetDroneProjectileCameraSettings(settings);
-        }
-        ImGui::PopID();
     }
 
     // 受撃の揺れ（isShake）か遮蔽の淡化の頁。どちらも gameplay_camera.json に入るので、Save は両方をまとめて書く。
@@ -824,166 +888,6 @@ namespace
         {
             s_IsHitStopModified = true;
         }
-    }
-
-    void DrawLucianCombat(SceneEditor& editor)
-    {
-        ImGui::SeparatorText("Lock-on, Just Evade and Foot IK");
-        const BarAction action = ImGui_SettingsBar::Draw("LucianCombat", "all Lucian", LucianDataLoader::kCharacterPath, s_IsLucianCombatModified);
-        if (!s_IsLucianCombatLoaded || action == BarAction::Reload)
-        {
-            LucianCharacterData loaded;
-            if (LucianDataLoader::LoadCharacter(loaded, s_LucianCombatMessage))
-            {
-                s_LucianCombat = std::move(loaded);
-                s_IsLucianCombatLoaded = true;
-                s_IsLucianCombatModified = false;
-                s_LucianCombatMessage.clear();
-            }
-        }
-        if (!s_IsLucianCombatLoaded)
-        {
-            ImGui::TextWrapped("%s", s_LucianCombatMessage.c_str());
-            return;
-        }
-        if (action == BarAction::Save && LucianDataLoader::SaveCombatSettings(s_LucianCombat, s_LucianCombatMessage))
-        {
-            s_IsLucianCombatModified = false;
-            s_LucianCombatMessage = "Saved. Restart the stage to apply.";
-        }
-        ImGui::TextDisabled("Saved settings apply after restarting the stage.");
-        if (ImGui::Button("Restart stage##LucianCombat"))
-        {
-            editor.RequestStageRestart();
-        }
-        if (!s_LucianCombatMessage.empty())
-        {
-            ImGui::TextWrapped("%s", s_LucianCombatMessage.c_str());
-        }
-        bool isChanged = false;
-        LucianLockOnSettings& lock = s_LucianCombat.LockOn;
-        CameraLockFramingSettings& framing = s_LucianCombat.LockFraming;
-        ImGui::PushID("LucianCombat");
-        if (ImGui::TreeNode("Lock-on"))
-        {
-            isChanged |= ImGui::DragFloat("Acquire distance", &lock.AcquireDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Release distance", &lock.ReleaseDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::SliderFloat("Switch stick dead zone", &lock.SwitchStickDeadZone, 0.01f, 0.99f);
-            isChanged |= ImGui::DragFloat("Attack assist distance", &lock.AttackAssistDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("While locked on, ground A/B/C/heavy and air heavy attacks face the target instead of the stick when it is within this horizontal distance.");
-            ImGui::TextDisabled("Release distance must be at least the acquire distance.");
-            ImGui::TreePop();
-        }
-        if (ImGui::TreeNode("Camera framing"))
-        {
-            isChanged |= ImGui::DragFloat("Near look distance", &framing.NearLookDistance, 0.1f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Far look distance", &framing.FarLookDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Minimum arm length", &framing.MinArmLength, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Maximum arm length", &framing.MaxArmLength, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Arm distance scale", &framing.ArmDistanceScale, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Arm yaw rate", &framing.ArmYawSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Arm yaw boost start (deg)", &framing.ArmYawBoostStartDegrees, 1.0f, 0.0f, 179.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("Horizontal angle error above which the lock-on camera starts orbiting faster.");
-            isChanged |= ImGui::DragFloat("Arm yaw boost rate", &framing.ArmYawBoostRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("Extra orbit rate at 180 degrees of error. Set to zero to disable the boost.");
-            isChanged |= ImGui::SliderFloat("Arm pitch (deg)", &framing.ArmPitchDegrees, -88.0f, 88.0f, "%.1f");
-            ImGui::SetItemTooltip("Camera elevation the lock-on eases toward. Positive looks down. Also limited by the camera's min/max pitch.");
-            isChanged |= ImGui::DragFloat("Arm pitch height scale", &framing.ArmPitchHeightScale, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("How much of the angle up to the enemy is taken off the pitch. 0 ignores height, 1 looks up at the full angle.");
-            isChanged |= ImGui::DragFloat("Arm pitch rate", &framing.ArmPitchSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Arm length rate", &framing.ArmLengthSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Lock look rate", &framing.LockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Lock look recenter rate", &framing.LockLookRecenterRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("Extra horizontal tracking when both characters are on the same side. Set to zero to disable it.");
-            isChanged |= ImGui::DragFloat("Unlock look rate", &framing.UnlockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::TextDisabled("Far look distance must exceed near; maximum arm length must be at least minimum.");
-            ImGui::TreePop();
-        }
-        if (ImGui::TreeNode("Foot IK Tuning"))
-        {
-            FootIK::Settings& foot = s_LucianCombat.FootIK;
-            isChanged |= ImGui::DragFloat("Search up", &foot.SearchUp, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Contact range", &foot.ContactRange, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Sole offset", &foot.SoleOffset, 0.01f);
-            isChanged |= ImGui::SliderFloat("Position weight", &foot.PositionWeight, 0.0f, 1.0f);
-            isChanged |= ImGui::SliderFloat("Rotation weight", &foot.RotationWeight, 0.0f, 1.0f);
-            isChanged |= ImGui::DragFloat("Max pelvis drop", &foot.MaxPelvisDrop, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("Lowers the hips so a foot can reach a lower floor (e.g. standing on a ledge). 0 disables it.");
-            isChanged |= ImGui::DragFloat("Pelvis drop rate /s", &foot.PelvisDropRatePerSecond, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("How fast the hips follow the needed height. Higher is snappier; 0 follows instantly.");
-            ImGui::TreePop();
-        }
-        if (s_IsJustEvadeFocusRequested)
-        {
-            ImGui::SetNextItemOpen(true);
-        }
-        if (ImGui::TreeNode("Just Evade"))
-        {
-            if (s_IsJustEvadeFocusRequested)
-            {
-                ImGui::SetScrollHereY(0.0f);
-            }
-            isChanged |= ImGui::DragFloat("Detection radius scale", &s_LucianCombat.JustEvade.RadiusScale, 0.01f, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Message duration (sec)", &s_LucianCombat.JustEvade.MessageSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Slow time scale", &s_LucianCombat.JustEvade.SlowTimeScale, 0.01f, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            isChanged |= ImGui::DragFloat("Slow duration (sec)", &s_LucianCombat.JustEvade.SlowSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::TreePop();
-        }
-        // 頁が実際に描かれたときにだけ消費する（分頁の切り替えが次のフレームになることがある）。
-        s_IsJustEvadeFocusRequested = false;
-        ImGui::PopID();
-        if (isChanged)
-        {
-            s_IsLucianCombatModified = true;
-            s_LucianCombatMessage.clear();
-        }
-    }
-
-    // Lucian Editor の Appearance 分頁。主役がいなくても設定ファイルから読んで編集できる。
-    void DrawLucianAppearance(SceneEditor& editor)
-    {
-        if (ImGui::Button("Edit player / sword / drone outlines"))
-        {
-            s_OutlineFocus = static_cast<int>(SceneObjectType::Lucian);
-            editor.Select(Kind::Rendering);
-            s_IsInspectorFocusRequested = true;
-        }
-        ImGui::SetItemTooltip("Outlines are shared per object type; opens them in the Inspector (Rendering).");
-        ImGui::SeparatorText("Character look");
-        static std::string s_Message;
-        static bool s_IsLoadTried = false;
-        const BarAction action = ImGui_SettingsBar::Draw("LucianEffects", "all Lucian", "assets/settings/rendering.json", editor.IsLucianModified());
-        // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
-        if (action == BarAction::Reload || (!editor.IsLucianLoaded() && !s_IsLoadTried))
-        {
-            s_IsLoadTried = true;
-            std::string error;
-            if (editor.ReloadLucianSettings(error))
-            {
-                s_Message = (action == BarAction::Reload) ? "Reloaded Lucian look." : "";
-            }
-            else
-            {
-                s_Message = error;
-            }
-        }
-        if (action == BarAction::Save && editor.IsLucianLoaded() && editor.SaveLucianSettings(s_Message))
-        {
-            s_Message = "Saved Lucian look.";
-        }
-        if (!s_Message.empty())
-        {
-            ImGui::TextWrapped("%s", s_Message.c_str());
-        }
-        if (editor.IsLucianLoaded())
-        {
-            LucianRenderingSettings settings = editor.GetLucianSettings();
-            if (ImGui_LucianRenderingSettings::Draw(settings))
-            {
-                editor.SetLucianSettings(settings);
-            }
-        }
-        DrawDroneProjectileCamera(editor);
     }
 
     bool DrawAtlasGrid(ID3D11ShaderResourceView& image, AtlasCellRect& rect, const char* faceName)
@@ -1327,7 +1231,7 @@ namespace
         ImGui::EndDisabled();
     }
 
-    bool DrawRailPath(SceneDefinition& definition, StageAreaDefinition& area)
+    bool DrawRailPath(SceneEditor& editor, SceneDefinition& definition, StageAreaDefinition& area)
     {
         bool isChanged = false;
         const char* preview = area.RailPathId.empty() ? "Straight rail" : area.RailPathId.c_str();
@@ -1370,6 +1274,19 @@ namespace
             ImGui::PushID(static_cast<int>(i));
             const std::string label = "Point " + std::to_string(i + 1);
             isChanged |= ImGui::DragFloat3(label.c_str(), &points[i].x, 0.05f);
+            if (editor.IsEnabled() && i > 0 && i + 1 < points.size())
+            {
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Round corner"))
+                {
+                    ScenePlacementTool& placement = editor.GetPlacementTool();
+                    placement.Reset();
+                    if (!placement.GetRailCornerTool().Begin(area.Id, area.RailPathId, points, i))
+                    {
+                        editor.SetMessage("This point needs two non-collinear rail segments to round the corner.");
+                    }
+                }
+            }
             ImGui::BeginDisabled(i == 0);
             if (ImGui::SmallButton("Up"))
             {
@@ -1425,7 +1342,7 @@ namespace
         if (area.MovementSettings.Mode == AreaMovementMode::Rail)
         {
             SceneDefinition next = definition;
-            const bool isRailChanged = DrawRailPath(next, area);
+            const bool isRailChanged = DrawRailPath(editor, next, area);
             if (isRailChanged || isChanged)
             {
                 if (StageAreaDefinition* edited = next.FindArea(id))
@@ -1441,6 +1358,7 @@ namespace
             editor.UpdateArea(area, error);
             editor.SetMessage(error);
         }
+        editor.GetPlacementTool().GetRailCornerTool().DrawControls(editor);
         if (ImGui::Button("Edit camera profile"))
         {
             editor.Select(Kind::CameraProfile,
@@ -1478,30 +1396,30 @@ namespace
         }
         DistanceFogSettings& fog = *definition.DistanceFog;
         bool isChanged = ImGui::Checkbox("Enable distance fog", &definition.VisualEffects.IsDistanceFogEnabled);
-        ImGui::SetItemTooltip("カメラから遠い物ほど背景色になじませ、奥行きを出します。");
+        ImGui_Tooltip::Show("カメラから遠い物ほど背景色になじませ、奥行きを出します。");
         isChanged |= ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("カメラからこの距離（ワールド単位）で霧がかかり始める。");
+        ImGui_Tooltip::Show("カメラからこの距離（ワールド単位）で霧がかかり始める。");
         isChanged |= ImGui::DragFloat("Fog end", &fog.End, 0.5f, fog.Start + 0.1f, 10000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("この距離で霧の濃さが Fog strength に達する。");
+        ImGui_Tooltip::Show("この距離で霧の濃さが Fog strength に達する。");
         isChanged |= ImGui::SliderFloat("Fog strength", &fog.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("遠くで背景色へ混ぜる最大の割合。0 で霧なし。");
+        ImGui_Tooltip::Show("遠くで背景色へ混ぜる最大の割合。0 で霧なし。");
         if (!definition.Wind)
         {
             ImGui::TextDisabled("Dust needs a level wind (its flow direction).");
             return isChanged;
         }
         isChanged |= ImGui::Checkbox("Enable fog dust", &definition.VisualEffects.IsFogDustEnabled);
-        ImGui::SetItemTooltip("風に流れる砂ぼこりで、遠くの霧の濃さにむらをつけます。距離霧が有効なときに表示されます。");
+        ImGui_Tooltip::Show("風に流れる砂ぼこりで、遠くの霧の濃さにむらをつけます。距離霧が有効なときに表示されます。");
         isChanged |= ImGui::SliderFloat("Dust strength", &fog.DustStrength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("霧の濃さを、風下へ流れる雑音で上下させる幅。0 で砂塵なし。霧のかかる所だけに見える。");
+        ImGui_Tooltip::Show("霧の濃さを、風下へ流れる雑音で上下させる幅。0 で砂塵なし。霧のかかる所だけに見える。");
         isChanged |= ImGui::DragFloat("Dust scale", &fog.DustScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("砂塵の塊の細かさ。大きいほど塊が小さい（0.03 で約 33 単位の塊）。砂塵を使う時は 0 にできない。");
+        ImGui_Tooltip::Show("砂塵の塊の細かさ。大きいほど塊が小さい（0.03 で約 33 単位の塊）。砂塵を使う時は 0 にできない。");
         if (fog.DustStrength > 0.0f && fog.DustScale <= 0.0f)
         {
             ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Set Dust scale to use dust.");
         }
         isChanged |= ImGui::DragFloat("Dust speed", &fog.DustSpeed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("砂塵が風下へ流れる速さ（ワールド単位/秒）。");
+        ImGui_Tooltip::Show("砂塵が風下へ流れる速さ（ワールド単位/秒）。");
         return isChanged;
     }
 
@@ -1759,7 +1677,9 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
     ImGui_LucianAnimationEditor::Draw(characterId, editor, isVisible);
 }
 
-// 無名名前空間の同名関数を呼ぶ。修飾しないと自分自身を呼んでしまう。
-void ImGui_SceneEditor::DrawLucianCombat(SceneEditor& editor) { ::DrawLucianCombat(editor); }
-void ImGui_SceneEditor::DrawLucianAppearance(SceneEditor& editor) { ::DrawLucianAppearance(editor); }
-bool ImGui_SceneEditor::IsLucianCombatModified() { return s_IsLucianCombatModified; }
+void ImGui_SceneEditor::FocusOutline(SceneEditor& editor, SceneObjectType type)
+{
+    s_OutlineFocus = static_cast<int>(type);
+    editor.Select(Kind::Rendering);
+    s_IsInspectorFocusRequested = true;
+}

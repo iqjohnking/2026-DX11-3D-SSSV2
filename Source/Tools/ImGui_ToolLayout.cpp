@@ -79,9 +79,21 @@ namespace
             }
             ImGui::Text("%s | %s", editor.IsSimulating ? "SIMULATING" : "PAUSED", editor.Operation);
             // 放置・移動を、F3 を開かずに選択へ戻せるようにする。
-            if (editor.CanCancelOperation && ImGui::MenuItem("Cancel###CancelOperation"))
+            if (editor.CanCancelOperation)
             {
-                requests.IsOperationCancelled = true;
+                requests.IsOperationCancelled = ImGui::MenuItem("Cancel###CancelOperation");
+            }
+            else
+            {
+                const char* targetLabel = editor.IsAreaSelectionEnabled ? "Pick: Area###SelectionTarget" : "Pick: Object###SelectionTarget";
+                if (ImGui::BeginMenu(targetLabel))
+                {
+                    const bool isObjectSelected = ImGui::MenuItem("Object", nullptr, !editor.IsAreaSelectionEnabled);
+                    const bool isAreaSelected = ImGui::MenuItem("Area", nullptr, editor.IsAreaSelectionEnabled);
+                    requests.IsSelectionTargetToggled = (isObjectSelected && editor.IsAreaSelectionEnabled) ||
+                        (isAreaSelected && !editor.IsAreaSelectionEnabled);
+                    ImGui::EndMenu();
+                }
             }
         }
         const std::string toolsLabel = std::string("TOOLS (F3) ") + (isToolsVisible ? "ON" : "OFF") + "###ToolsMode";

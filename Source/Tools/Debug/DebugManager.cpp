@@ -32,6 +32,7 @@
 #include "Tools/Debug/ImGui_Performance.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_ToolLayout.h"
+#include "Tools/ImGui_Tooltip.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 
@@ -76,6 +77,7 @@ namespace
     void AddJapaneseFont(ImGuiIO& io)
     {
         io.Fonts->AddFontDefault();
+        ImGui_Tooltip::s_Font = nullptr;
         std::array<wchar_t, MAX_PATH> windowsDirectory{};
         const UINT length = GetWindowsDirectoryW(windowsDirectory.data(), static_cast<UINT>(windowsDirectory.size()));
         if (length == 0 || length >= windowsDirectory.size())
@@ -93,7 +95,9 @@ namespace
         config.PixelSnapH = true;
         const std::u8string utf8Path = fontPath.u8string();
         const std::string path(utf8Path.begin(), utf8Path.end());
-        io.Fonts->AddFontFromFileTTF(path.c_str(), 13.0f, &config, io.Fonts->GetGlyphRangesJapanese());
+        const ImWchar* japaneseRanges = io.Fonts->GetGlyphRangesJapanese();
+        io.Fonts->AddFontFromFileTTF(path.c_str(), 13.0f, &config, japaneseRanges);
+        ImGui_Tooltip::s_Font = io.Fonts->AddFontFromFileTTF(path.c_str(), 19.0f, nullptr, japaneseRanges);
     }
 
     // IK の探査線と接地点を共通の Gizmo 描画へ渡す。
@@ -333,21 +337,52 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
     if (!editor.HasDefinition()) return;
 
     const EditorSelection& selected = editor.GetSelection();
-    const bool isSelectionVisible = IsGizmoEnabled(GizmoCategory::Selection);
+    const bool isSelectionVisible = editor.IsEnabled() || IsGizmoSelected(GizmoCategory::Selection);
+    const StageAreaDefinition* selectedArea = nullptr;
+    if (isSelectionVisible && selected.Type == EditorSelection::Kind::Area)
+    {
+        selectedArea = editor.GetDefinition().FindArea(selected.Id);
+    }
+    constexpr ImU32 kSelectionColor = IM_COL32(255, 210, 40, 255);
+    constexpr float kSelectionThickness = 2.5f;
     const bool isAreaVisible = IsGizmoEnabled(GizmoCategory::AreaBounds);
     for (const StageAreaDefinition& area : editor.GetDefinition().StageAreas)
     {
-        const bool isHighlighted = isSelectionVisible && selected.Type == EditorSelection::Kind::Area && selected.Id == area.Id;
-        // 全 Area を隠していても、選択中の範囲は独立して表示できる。
-        if (!isAreaVisible && !isHighlighted)
+        if (!isAreaVisible || &area == selectedArea)
         {
             continue;
         }
         Collider collider;
         collider.type = ColliderType::AABB;
         collider.aabb = area.Bounds;
-        const ImU32 color = isHighlighted ? IM_COL32(255, 210, 40, 255) : IM_COL32(60, 190, 255, 160);
-        drawer.DrawCollider(collider, color);
+        drawer.DrawCollider(collider, IM_COL32(60, 190, 255, 160));
+    }
+    for (const auto& [id, points] : editor.GetDefinition().RailPaths)
+    {
+        const bool isHighlighted = selectedArea && selectedArea->RailPathId == id;
+        if (!isAreaVisible && !isHighlighted)
+        {
+            continue;
+        }
+        const ImU32 color = isHighlighted ? kSelectionColor : IM_COL32(80, 220, 180, 255);
+        for (std::size_t i = 1; i < points.size(); ++i)
+        {
+            drawer.DrawLine(points[i - 1], points[i], color);
+        }
+        Collider endpoint;
+        endpoint.type = ColliderType::Sphere;
+        endpoint.sphere = {points.front(), 0.25f};
+        drawer.DrawCollider(endpoint, IM_COL32(80, 230, 120, 255));
+        endpoint.sphere.Center = points.back();
+        drawer.DrawCollider(endpoint, IM_COL32(255, 155, 70, 255));
+    }
+    // 選択中の枠は他の Gizmo より後に描き、線が重なっても見えるようにする。
+    if (selectedArea)
+    {
+        Collider collider;
+        collider.type = ColliderType::AABB;
+        collider.aabb = selectedArea->Bounds;
+        drawer.DrawCollider(collider, kSelectionColor, kSelectionThickness);
     }
     if (isSelectionVisible && selected.Type == EditorSelection::Kind::Object)
     {
@@ -355,7 +390,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
         {
             for (const Collider& collider : object->GetColliders())
             {
-                drawer.DrawCollider(collider, IM_COL32(255, 210, 40, 255));
+                drawer.DrawCollider(collider, kSelectionColor, kSelectionThickness);
             }
             // 建物の箱は building_colliders.json と同じ順に並ぶ。「建物番号-表の何個目」を出して手修正の対象を探せるようにする。
             if (const StageBuilding* building = dynamic_cast<const StageBuilding*>(object.get()))
@@ -364,7 +399,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
                 for (std::size_t i = 0; i < colliders.size(); ++i)
                 {
                     const std::string label = std::to_string(building->GetModelIndex()) + "-" + std::to_string(i + 1);
-                    drawer.DrawLabel(colliders[i].GetCenter(), label.c_str(), IM_COL32(255, 210, 40, 255));
+                    drawer.DrawLabel(colliders[i].GetCenter(), label.c_str(), kSelectionColor);
                 }
             }
         }

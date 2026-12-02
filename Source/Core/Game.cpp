@@ -487,6 +487,7 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     editorStatus.IsEnabled = m_SceneEditor.IsEnabled();
     editorStatus.IsSimulating = m_SceneEditor.IsSimulationEnabled();
     editorStatus.CanCancelOperation = placementTool.IsPlacingOrMoving();
+    editorStatus.IsAreaSelectionEnabled = placementTool.IsAreaSelectionEnabled();
     editorStatus.Operation = placementTool.GetOperationName();
     editorStatus.ClickHint = placementTool.GetClickHint();
     const ImGui_ToolLayout::BarRequests barRequests = m_DebugManager->BeginFrame(!m_PauseMenu || !m_PauseMenu->IsOpen(), editorStatus);
@@ -497,6 +498,10 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     if (barRequests.IsOperationCancelled)
     {
         placementTool.Reset();
+    }
+    if (barRequests.IsSelectionTargetToggled)
+    {
+        placementTool.SetAreaSelectionEnabled(!editorStatus.IsAreaSelectionEnabled);
     }
 
     m_UpdateMilliseconds = std::chrono::duration<float, std::milli>(
@@ -801,10 +806,12 @@ bool Game::ConsumeExitRequest()
     return isRequested;
 }
 
-bool Game::ReloadRenderingSettings(std::string& message)
+bool Game::ReloadRenderingSettings(std::string& message, ObjectOutlineSettings* outOutlines)
 {
     RenderingSettingsData data;
-    if (!RenderingSettingsLoader::Load(data, message)) return false;
+    ObjectOutlineSettings outlines;
+    ObjectOutlineSettings* requestedOutlines = outOutlines ? &outlines : nullptr;
+    if (!RenderingSettingsLoader::Load(data, message, requestedOutlines)) return false;
 
     // GPU 資源を作れた場合だけ、残りの設定も反映する。
     if (!m_ShadowMapPass.SetSettings(*m_Renderer, data.Shadow))
@@ -817,6 +824,10 @@ bool Game::ReloadRenderingSettings(std::string& message)
     m_PostProcess.GetColorGradingPass().SetSettings(data.ColorGrading);
     m_PostProcess.GetFxaaPass().SetSettings(data.Fxaa);
     m_Renderer->SetDefaultAlphaDither(data.DefaultAlphaDither);
+    if (outOutlines)
+    {
+        *outOutlines = outlines;
+    }
     return true;
 }
 

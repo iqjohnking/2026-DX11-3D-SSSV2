@@ -869,6 +869,11 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Scene\SceneEditor.h" />
     <ClInclude Include="Source\Tools\Editor\Scene\ScenePlacementTool.h" />
+    <ClInclude Include="Source\Tools\Editor\Scene\SceneViewportPointer.h" />
+    <ClInclude Include="Source\Tools\Editor\Scene\SceneRailCornerTool.h" />
+    <ClCompile Include="Source\Tools\Editor\Scene\SceneRailCornerTool.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="Source\Tools\Editor\Scene\ScenePlacementTool.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>

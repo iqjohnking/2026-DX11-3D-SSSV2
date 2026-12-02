@@ -13,7 +13,6 @@
 #include "Object/ObjectManager.h"
 
 #include "Tools/Editor/Character/ImGui_LucianSettings.h"
-#include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
@@ -573,17 +572,17 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
         if (ImGui::BeginTabBar("Character settings"))
         {
             // 設定ファイルだけを扱う分頁。主役がいなくても使える。
-            if (BeginTab("Combat", ImGui_SceneEditor::IsLucianCombatModified(), requested == Tab::Combat))
+            if (BeginTab("Combat", ImGui_LucianSettings::IsCombatModified(), requested == Tab::Combat))
             {
                 ImGui::BeginChild("Combat settings");
-                ImGui_SceneEditor::DrawLucianCombat(editor);
+                ImGui_LucianSettings::DrawCombat(editor);
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }
             if (BeginTab("Appearance", editor.IsLucianModified() || editor.IsDroneProjectileCameraModified(), requested == Tab::Appearance))
             {
                 ImGui::BeginChild("Appearance settings");
-                ImGui_SceneEditor::DrawLucianAppearance(editor);
+                ImGui_LucianSettings::DrawAppearance(editor);
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }

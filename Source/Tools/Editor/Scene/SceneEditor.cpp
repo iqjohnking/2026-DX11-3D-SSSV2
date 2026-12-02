@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "Core/Game.h"
+#include "File/AssetPath.h"
 
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
@@ -23,6 +24,14 @@
 
 namespace
 {
+    std::string GetStageDraftKey(const std::string& path)
+    {
+        if (path.empty()) return {};
+        std::string key, error;
+        if (AssetPath::Resolve(path, key, error)) return key;
+        return path;
+    }
+
     CameraInteractionSettings GetNewObjectCameraInteraction(SceneObjectType type)
     {
 #pragma warning(push)
@@ -59,13 +68,17 @@ void SceneEditor::SetEnabled(bool isEnabled)
 
 void SceneEditor::Select(EditorSelection::Kind type, const std::string& id)
 {
+    if (type == EditorSelection::Kind::Stage)
+    {
+        m_PlacementTool.Reset();
+    }
     m_Selection = {type, id};
 }
 
 void SceneEditor::OnSceneLoadFailed(const std::string& error)
 {
     m_IsWaitingForReload = false;
-    m_Message = "Stage initialization failed; the editable configuration is preserved. " + error;
+    m_StageFileMessage = "Stage initialization failed; the editable configuration is preserved. " + error;
 }
 
 void SceneEditor::Update(Game& game)
@@ -77,16 +90,52 @@ void SceneEditor::Update(Game& game)
     if (scene && scenes.GetSceneRevision() != m_SceneRevision)
     {
         m_SceneRevision = scenes.GetSceneRevision();
-        if (!m_HasDefinition || (!m_IsModified && !m_IsWaitingForReload))
+        const std::string& scenePath = scene->GetSourcePath();
+        const std::string sceneKey = GetStageDraftKey(scenePath);
+        const std::string draftKey = GetStageDraftKey(m_SourcePath);
+        const bool isSameStage = sceneKey == draftKey;
+        if (!m_IsReloadPending && (!m_IsWaitingForReload || !isSameStage))
         {
-            m_Definition = scene->GetDefinition();
-            m_SourcePath = scene->GetSourcePath();
-            m_HasDefinition = true;
-            Select(EditorSelection::Kind::Stage);
-        }
-        else if (!m_IsWaitingForReload)
-        {
-            m_IsApplyPending = m_IsStageSettingsPending = true;
+            if (m_HasDefinition && m_IsModified && isSameStage)
+            {
+                m_IsApplyPending = m_IsStageSettingsPending = true;
+            }
+            else
+            {
+                if (m_HasDefinition && !isSameStage)
+                {
+                    m_StageFileMessage.clear();
+                    m_IsSaveRequested = false;
+                    if (m_IsModified)
+                    {
+                        if (m_SourcePath.empty())
+                        {
+                            m_UntitledStageDrafts.push_back(std::move(m_Definition));
+                            m_StageFileMessage = "Unsaved new stage kept. Use Restore unsaved new stage to resume editing.";
+                        }
+                        else
+                        {
+                            m_StageDrafts.insert_or_assign(draftKey, std::move(m_Definition));
+                            m_StageFileMessage = "Unsaved stage draft kept. Open its file again to resume editing.";
+                        }
+                    }
+                }
+                auto parked = m_StageDrafts.extract(sceneKey);
+                m_IsModified = !parked.empty();
+                if (m_IsModified)
+                {
+                    m_Definition = std::move(parked.mapped());
+                    m_StageFileMessage = "Restored the unsaved stage draft.";
+                }
+                else
+                {
+                    m_Definition = scene->GetDefinition();
+                }
+                m_SourcePath = scenePath;
+                m_HasDefinition = true;
+                m_IsApplyPending = m_IsStageSettingsPending = m_IsModified;
+                Select(EditorSelection::Kind::Stage);
+            }
         }
         m_IsWaitingForReload = false;
         const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(game.GetSceneDefinitionApplier().GetPlayer());
@@ -99,7 +148,11 @@ void SceneEditor::Update(Game& game)
                 m_IsLucianLoaded = true;
             }
             m_AnimationSettings = player->GetAnimationController().GetTransitions();
-            m_OutlineSettings = game.GetSceneDefinitionApplier().GetOutlineSettings();
+            if (!m_IsOutlineLoaded)
+            {
+                m_OutlineSettings = game.GetSceneDefinitionApplier().GetOutlineSettings();
+                m_IsOutlineLoaded = true;
+            }
             m_IsSharedLoaded = true;
         }
         m_IsSharedPending = true;
@@ -117,7 +170,7 @@ void SceneEditor::Update(Game& game)
         if (m_IsSaveRequested && !m_IsWaitingForReload)
         {
             m_IsSaveRequested = false;
-            SaveStage(m_SavePath, m_Message);
+            SaveStage(m_SavePath, m_StageFileMessage);
         }
         return;
     }
@@ -150,7 +203,7 @@ void SceneEditor::Update(Game& game)
             m_IsDroneProjectileCameraPending = false;
         }
         // 編集稿を読み込む前の中性値で、生成済みの外輪郭を消さない。
-        if (m_IsSharedLoaded)
+        if (m_IsOutlineLoaded)
         {
             game.GetSceneDefinitionApplier().SetOutlineSettings(m_OutlineSettings);
         }
@@ -162,7 +215,11 @@ void SceneEditor::Update(Game& game)
         m_IsSaveRequested = false;
         if (isApplied)
         {
-            SaveStage(m_SavePath, m_Message);
+            SaveStage(m_SavePath, m_StageFileMessage);
+        }
+        else
+        {
+            m_StageFileMessage = "Stage was not saved because the changes could not be applied. " + m_Message;
         }
     }
 }
@@ -199,19 +256,42 @@ void SceneEditor::NewStage()
     m_Definition = std::move(next);
     m_HasDefinition = m_IsModified = m_IsReloadPending = true;
     m_SourcePath.clear();
+    m_IsSaveRequested = false;
     Select(EditorSelection::Kind::Stage);
 }
 
-// JSON ファイルを編集稿へ読み込み、指定配置で場面を再構築するよう予約する。
+void SceneEditor::RestoreUntitledDraft()
+{
+    if (!HasUntitledDraft()) return;
+
+    m_Definition = std::move(m_UntitledStageDrafts.back());
+    m_UntitledStageDrafts.pop_back();
+    m_SourcePath.clear();
+    m_IsSaveRequested = false;
+    m_HasDefinition = m_IsModified = m_IsReloadPending = true;
+    Select(EditorSelection::Kind::Stage);
+}
+
+// 退避した稿かファイルを読み込み、その配置で場面を再構築する。
 bool SceneEditor::Load(const std::string& path, std::string& error)
 {
+    auto parked = m_StageDrafts.extract(GetStageDraftKey(path));
+    const bool hasParkedDraft = !parked.empty();
     SceneDefinition next;
-    if (!SceneDefinitionLoader::Load(path, next, error)) return false;
+    if (!hasParkedDraft)
+    {
+        if (!SceneDefinitionLoader::Load(path, next, error)) return false;
+    }
+    else
+    {
+        next = std::move(parked.mapped());
+    }
 
     m_Definition = std::move(next);
     m_SourcePath = path;
+    m_IsSaveRequested = false;
     m_HasDefinition = m_IsReloadPending = true;
-    m_IsModified = false;
+    m_IsModified = hasParkedDraft;
     Select(EditorSelection::Kind::Stage);
     return true;
 }
@@ -227,6 +307,7 @@ bool SceneEditor::Save(const std::string& path, std::string& error)
     if (!SceneDefinitionWriter::Save(path, m_Definition, error)) return false;
 
     m_SourcePath = path;
+    m_StageDrafts.erase(GetStageDraftKey(path));
     m_IsModified = false;
     return true;
 }
@@ -529,46 +610,35 @@ bool SceneEditor::ReloadAnimationSettings(std::string& error)
 }
 
 
-// 陰影と後処理は各パスが現在値を持つ。rendering.json の該当部分だけを書き換える。
+// 陰影・後処理と外輪郭を一度に保存する。
 bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
     std::string& message)
 {
-    if (!RenderingSettingsLoader::Save(shadowPass, postProcess, message)) return false;
+    if (!EnsureOutlineSettingsLoaded(message) ||
+        !RenderingSettingsLoader::Save(shadowPass, postProcess, m_OutlineSettings, message)) return false;
 
-    m_IsRenderingModified = false;
+    m_IsRenderingModified = m_IsOutlineModified = false;
     return true;
 }
 
 bool SceneEditor::ReloadRenderingSettings(Game& game, std::string& message)
 {
-    if (!game.ReloadRenderingSettings(message)) return false;
+    if (!game.ReloadRenderingSettings(message, &m_OutlineSettings)) return false;
 
-    m_IsRenderingModified = false;
+    m_IsOutlineLoaded = m_IsSharedPending = true;
+    m_IsRenderingModified = m_IsOutlineModified = false;
     return true;
+}
+
+bool SceneEditor::EnsureOutlineSettingsLoaded(std::string& message)
+{
+    if (m_IsOutlineLoaded) return true;
+    m_IsOutlineLoaded = RenderingSettingsLoader::LoadOutlineSettings(m_OutlineSettings, message);
+    return m_IsOutlineLoaded;
 }
 
 void SceneEditor::SetOutlineSettings(const ObjectOutlineSettings& settings)
 {
     m_OutlineSettings = settings;
     m_IsOutlineModified = m_IsSharedPending = true;
-}
-
-bool SceneEditor::SaveOutlineSettings(std::string& message)
-{
-    if (!RenderingSettingsLoader::SaveOutlineSettings(m_OutlineSettings, message)) return false;
-
-    m_IsOutlineModified = false;
-    return true;
-}
-
-// 保存済みの内容へ戻す。読み込みに失敗した場合は編集稿を保持する。
-bool SceneEditor::ReloadOutlineSettings(std::string& message)
-{
-    ObjectOutlineSettings settings;
-    if (!RenderingSettingsLoader::LoadOutlineSettings(settings, message)) return false;
-
-    m_OutlineSettings = settings;
-    m_IsOutlineModified = false;
-    m_IsSharedPending = true;
-    return true;
 }

@@ -6,22 +6,37 @@
 #include <cstring>
 #include <initializer_list>
 #include <map>
+#include <memory>
+#include <utility>
 
 #include <imgui.h>
 
 #include "Audio/SoundDefinitionsLoader.h"
 
+#include "Graphics/Device/Renderer.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Settings/RenderingSettingsLoader.h"
 
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 #include "Tools/Editor/Character/LucianSettingsEditor.h"
+#include "Tools/Editor/Rendering/ImGui_LucianRenderingSettings.h"
+#include "Tools/Editor/Rendering/ImGui_ModelAppearance.h"
+#include "Tools/Editor/Scene/ImGui_SceneEditor.h"
+#include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
+#include "Tools/ImGui_Tooltip.h"
 
 namespace
 {
+    LucianCharacterData s_LucianCombat;
+    bool s_IsLucianCombatLoaded = false;
+    bool s_IsLucianCombatModified = false;
+    bool s_IsJustEvadeFocusRequested = false;
+    std::string s_LucianCombatMessage;
+
     constexpr const char* kPhaseNames[] = {"Main", "Recovery", "Rise", "Hover", "Fall", "Landing", "Charge"};
     constexpr const char* kEndNames[] = {"Animation", "Time", "Grounded", "Input", "TimeAndHold", "Hold", "SlowMotion"};
     using LucianActionTable::kActionSettings;
@@ -1424,11 +1439,12 @@ void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
     bool isEdited = false;
     ImGui::SeparatorText("Drone");
     bool isDroneHover = character.IsDroneHoverEnabled();
-    if (ImGui::Checkbox("Hover", &isDroneHover))
+    if (ImGui::Checkbox("Drone bobs up and down when idle", &isDroneHover))
     {
         character.SetDroneHoverEnabled(isDroneHover);
     }
-    ImGui::SetItemTooltip("Test switch for the idle up-and-down float. Not saved; amount is drone.hoverAmplitude in lucian.json.");
+    ImGui_Tooltip::Show("待機中の無人機をゆっくり上下に揺らします。連射中は自動で揺れが止まります。\n"
+        "このチェックは試験用で、保存されません。揺れ幅と周期は lucian.json の hoverAmplitude と hoverFrequency で調整します。");
     ImGui::SeparatorText("Ear spring");
     ImGui::PushID("Ear");
     isEdited |= DrawSpring(ear);
@@ -1495,4 +1511,214 @@ void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
         s_IsBodyModified = false;
     }
     ImGui::PopID();
+}
+
+namespace
+{
+    void DrawDroneProjectileCamera(SceneEditor& editor)
+    {
+        ImGui::SeparatorText("Drone projectile distance fade");
+        static std::string s_Message;
+        static bool s_IsLoadTried = false;
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("DroneProjectileCamera", "all drone projectiles", "assets/settings/lucian.json",
+            editor.IsDroneProjectileCameraModified());
+        // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
+        if (action == ImGui_SettingsBar::Action::Reload || (!editor.IsDroneProjectileCameraLoaded() && !s_IsLoadTried))
+        {
+            s_IsLoadTried = true;
+            editor.ReloadDroneProjectileCameraSettings(s_Message);
+        }
+        if (action == ImGui_SettingsBar::Action::Save && editor.IsDroneProjectileCameraLoaded())
+        {
+            editor.SaveDroneProjectileCameraSettings(s_Message);
+        }
+        if (!s_Message.empty())
+        {
+            ImGui::TextWrapped("%s", s_Message.c_str());
+        }
+        if (!editor.IsDroneProjectileCameraLoaded()) return;
+
+        ImGui::TextDisabled("Changes apply to newly fired projectiles.");
+        ImGui::PushID("DroneProjectileCamera");
+        CameraInteractionSettings settings = editor.GetDroneProjectileCameraSettings();
+        AlphaDitherParams defaults;
+        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+        {
+            defaults = renderer->GetDefaultAlphaDither();
+        }
+        bool isChanged = ImGui_ModelAppearance::DrawCameraDistanceFade("Projectile distance fade", settings, defaults);
+        if (isChanged)
+        {
+            editor.SetDroneProjectileCameraSettings(settings);
+        }
+        ImGui::PopID();
+    }
+}
+
+void ImGui_LucianSettings::DrawCombat(SceneEditor& editor)
+{
+    ImGui::SeparatorText("Lock-on, Just Evade and Foot IK");
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("LucianCombat", "all Lucian", LucianDataLoader::kCharacterPath, s_IsLucianCombatModified);
+    if (!s_IsLucianCombatLoaded || action == ImGui_SettingsBar::Action::Reload)
+    {
+        LucianCharacterData loaded;
+        if (LucianDataLoader::LoadCharacter(loaded, s_LucianCombatMessage))
+        {
+            s_LucianCombat = std::move(loaded);
+            s_IsLucianCombatLoaded = true;
+            s_IsLucianCombatModified = false;
+            s_LucianCombatMessage.clear();
+        }
+    }
+    if (!s_IsLucianCombatLoaded)
+    {
+        ImGui::TextWrapped("%s", s_LucianCombatMessage.c_str());
+        return;
+    }
+    if (action == ImGui_SettingsBar::Action::Save && LucianDataLoader::SaveCombatSettings(s_LucianCombat, s_LucianCombatMessage))
+    {
+        s_IsLucianCombatModified = false;
+        s_LucianCombatMessage = "Saved. Restart the stage to apply.";
+    }
+    ImGui::TextDisabled("Saved settings apply after restarting the stage.");
+    if (ImGui::Button("Restart stage##LucianCombat"))
+    {
+        editor.RequestStageRestart();
+    }
+    if (!s_LucianCombatMessage.empty())
+    {
+        ImGui::TextWrapped("%s", s_LucianCombatMessage.c_str());
+    }
+    bool isChanged = false;
+    LucianLockOnSettings& lock = s_LucianCombat.LockOn;
+    CameraLockFramingSettings& framing = s_LucianCombat.LockFraming;
+    ImGui::PushID("LucianCombat");
+    if (ImGui::TreeNode("Lock-on"))
+    {
+        isChanged |= ImGui::DragFloat("Acquire distance", &lock.AcquireDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Release distance", &lock.ReleaseDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::SliderFloat("Switch stick dead zone", &lock.SwitchStickDeadZone, 0.01f, 0.99f);
+        isChanged |= ImGui::DragFloat("Attack assist distance", &lock.AttackAssistDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("While locked on, ground A/B/C/heavy and air heavy attacks face the target instead of the stick when it is within this horizontal distance.");
+        ImGui::TextDisabled("Release distance must be at least the acquire distance.");
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Camera framing"))
+    {
+        isChanged |= ImGui::DragFloat("Near look distance", &framing.NearLookDistance, 0.1f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Far look distance", &framing.FarLookDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Minimum arm length", &framing.MinArmLength, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Maximum arm length", &framing.MaxArmLength, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Arm distance scale", &framing.ArmDistanceScale, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Arm yaw rate", &framing.ArmYawSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Arm yaw boost start (deg)", &framing.ArmYawBoostStartDegrees, 1.0f, 0.0f, 179.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Horizontal angle error above which the lock-on camera starts orbiting faster.");
+        isChanged |= ImGui::DragFloat("Arm yaw boost rate", &framing.ArmYawBoostRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Extra orbit rate at 180 degrees of error. Set to zero to disable the boost.");
+        isChanged |= ImGui::SliderFloat("Arm pitch (deg)", &framing.ArmPitchDegrees, -88.0f, 88.0f, "%.1f");
+        ImGui::SetItemTooltip("Camera elevation the lock-on eases toward. Positive looks down. Also limited by the camera's min/max pitch.");
+        isChanged |= ImGui::DragFloat("Arm pitch height scale", &framing.ArmPitchHeightScale, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("How much of the angle up to the enemy is taken off the pitch. 0 ignores height, 1 looks up at the full angle.");
+        isChanged |= ImGui::DragFloat("Arm pitch rate", &framing.ArmPitchSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Arm length rate", &framing.ArmLengthSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Lock look rate", &framing.LockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Lock look recenter rate", &framing.LockLookRecenterRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Extra horizontal tracking when both characters are on the same side. Set to zero to disable it.");
+        isChanged |= ImGui::DragFloat("Unlock look rate", &framing.UnlockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::TextDisabled("Far look distance must exceed near; maximum arm length must be at least minimum.");
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Foot IK Tuning"))
+    {
+        FootIK::Settings& foot = s_LucianCombat.FootIK;
+        isChanged |= ImGui::DragFloat("Search up", &foot.SearchUp, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Contact range", &foot.ContactRange, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Sole offset", &foot.SoleOffset, 0.01f);
+        isChanged |= ImGui::SliderFloat("Position weight", &foot.PositionWeight, 0.0f, 1.0f);
+        isChanged |= ImGui::SliderFloat("Rotation weight", &foot.RotationWeight, 0.0f, 1.0f);
+        isChanged |= ImGui::DragFloat("Max pelvis drop", &foot.MaxPelvisDrop, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Lowers the hips so a foot can reach a lower floor (e.g. standing on a ledge). 0 disables it.");
+        isChanged |= ImGui::DragFloat("Pelvis drop rate /s", &foot.PelvisDropRatePerSecond, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("How fast the hips follow the needed height. Higher is snappier; 0 follows instantly.");
+        ImGui::TreePop();
+    }
+    if (s_IsJustEvadeFocusRequested)
+    {
+        ImGui::SetNextItemOpen(true);
+    }
+    if (ImGui::TreeNode("Just Evade"))
+    {
+        if (s_IsJustEvadeFocusRequested)
+        {
+            ImGui::SetScrollHereY(0.0f);
+        }
+        isChanged |= ImGui::DragFloat("Detection radius scale", &s_LucianCombat.JustEvade.RadiusScale, 0.01f, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Message duration (sec)", &s_LucianCombat.JustEvade.MessageSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Slow time scale", &s_LucianCombat.JustEvade.SlowTimeScale, 0.01f, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Slow duration (sec)", &s_LucianCombat.JustEvade.SlowSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::TreePop();
+    }
+    // 頁が実際に描かれたときにだけ消費する（分頁の切り替えが次のフレームになることがある）。
+    s_IsJustEvadeFocusRequested = false;
+    ImGui::PopID();
+    if (isChanged)
+    {
+        s_IsLucianCombatModified = true;
+        s_LucianCombatMessage.clear();
+    }
+}
+
+// Lucian Editor の Appearance 分頁。主役がいなくても設定ファイルから読んで編集できる。
+void ImGui_LucianSettings::DrawAppearance(SceneEditor& editor)
+{
+    if (ImGui::Button("Edit player / sword / drone outlines"))
+    {
+        ImGui_SceneEditor::FocusOutline(editor, SceneObjectType::Lucian);
+    }
+    ImGui::SetItemTooltip("Outlines are shared per object type; opens them in the Inspector (Rendering).");
+    ImGui::SeparatorText("Character look");
+    static std::string s_Message;
+    static bool s_IsLoadTried = false;
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("LucianEffects", "all Lucian", RenderingSettingsLoader::kPath, editor.IsLucianModified());
+    // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
+    if (action == ImGui_SettingsBar::Action::Reload || (!editor.IsLucianLoaded() && !s_IsLoadTried))
+    {
+        s_IsLoadTried = true;
+        std::string error;
+        if (editor.ReloadLucianSettings(error))
+        {
+            s_Message = (action == ImGui_SettingsBar::Action::Reload) ? "Reloaded Lucian look." : "";
+        }
+        else
+        {
+            s_Message = error;
+        }
+    }
+    if (action == ImGui_SettingsBar::Action::Save && editor.IsLucianLoaded() && editor.SaveLucianSettings(s_Message))
+    {
+        s_Message = "Saved Lucian look.";
+    }
+    if (!s_Message.empty())
+    {
+        ImGui::TextWrapped("%s", s_Message.c_str());
+    }
+    if (editor.IsLucianLoaded())
+    {
+        LucianRenderingSettings settings = editor.GetLucianSettings();
+        if (ImGui_LucianRenderingSettings::Draw(settings))
+        {
+            editor.SetLucianSettings(settings);
+        }
+    }
+    DrawDroneProjectileCamera(editor);
+}
+
+bool ImGui_LucianSettings::IsCombatModified()
+{
+    return s_IsLucianCombatModified;
+}
+
+void ImGui_LucianSettings::RequestJustEvadeFocus()
+{
+    s_IsJustEvadeFocusRequested = true;
 }

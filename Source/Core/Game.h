@@ -36,6 +36,7 @@ class CollisionSystem;
 class ParticleManager;
 class BulletManager;
 class LoadingScreen;
+struct ObjectOutlineSettings;
 
 // ゲームと開発用表示の更新順序、描画順序を管理する。
 class Game final
@@ -75,7 +76,7 @@ public:
     GamepadIcons& GetGamepadIcons() { return m_GamepadIcons; }
     const SceneFlowData& GetSceneFlowData() const { return m_SceneFlowData; }
     bool PlayBackgroundMusic(const std::string& name, std::string& error);
-    bool ReloadRenderingSettings(std::string& message);
+    bool ReloadRenderingSettings(std::string& message, ObjectOutlineSettings* outOutlines = nullptr);
 #if defined(_DEBUG)
     void RequestGameplayCameraSettingsReload() { m_IsGameplayCameraReloadRequested = true; }
     const std::string& GetGameplayCameraSettingsMessage() const { return m_GameplayCameraSettingsMessage; }

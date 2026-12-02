@@ -1,8 +1,10 @@
 ﻿#pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
+#include <vector>
 #include "Scene/Definition/SceneDefinition.h"
 #include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
 #include "Graphics/Material/ObjectOutlineSettings.h"
@@ -50,6 +52,8 @@ public:
     void Select(EditorSelection::Kind type, const std::string& id = {});
     const std::string& GetMessage() const { return m_Message; }
     void SetMessage(std::string message) { m_Message = std::move(message); }
+    const std::string& GetStageFileMessage() const { return m_StageFileMessage; }
+    void SetStageFileMessage(std::string message) { m_StageFileMessage = std::move(message); }
     // 次の更新で、配置ファイルだけを保存するよう予約する。
     void RequestSave(const std::string& path) { m_SavePath = path; m_IsSaveRequested = true; }
     void OnSceneLoadFailed(const std::string& error);
@@ -58,6 +62,8 @@ public:
     // Game のオブジェクト更新前に、予約された読み込み・反映・保存を処理する。
     void Update(Game& game);
     void NewStage();
+    bool HasUntitledDraft() const { return !m_UntitledStageDrafts.empty(); }
+    void RestoreUntitledDraft();
     bool Load(const std::string& path, std::string& error);
     bool Save(const std::string& path, std::string& error);
     bool SaveStage(const std::string& path, std::string& message);
@@ -99,10 +105,9 @@ public:
     bool ReloadRenderingSettings(Game& game, std::string& message);
     // 種類ごとの外輪郭。rendering.json の outline に保存し、同じ種類のオブジェクトすべてへ反映する。
     const ObjectOutlineSettings& GetOutlineSettings() const { return m_OutlineSettings; }
+    bool EnsureOutlineSettingsLoaded(std::string& message);
     void SetOutlineSettings(const ObjectOutlineSettings& settings);
     bool IsOutlineModified() const { return m_IsOutlineModified; }
-    bool SaveOutlineSettings(std::string& message);
-    bool ReloadOutlineSettings(std::string& message);
 
 private:
     std::string MakeObjectId() const;
@@ -114,6 +119,9 @@ private:
     bool m_IsStepRequested = false;
     bool m_IsModeToggleRequested = false;
     SceneDefinition m_Definition;
+    // 別の関卡を開始しても未保存の稿を元のファイルと組にして残す。
+    std::map<std::string, SceneDefinition> m_StageDrafts;
+    std::vector<SceneDefinition> m_UntitledStageDrafts;
     EditorSelection m_Selection;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。
     LucianRenderingSettings m_LucianSettings;
@@ -124,6 +132,7 @@ private:
     std::string m_SavePath;
     bool m_IsSaveRequested = false;
     std::string m_Message;
+    std::string m_StageFileMessage;
     std::uint64_t m_SceneRevision = 0;
     bool m_HasDefinition = false;
     bool m_IsModified = false;
@@ -142,5 +151,6 @@ private:
     bool m_IsDroneProjectileCameraModified = false;
     bool m_IsAnimationModified = false;
     bool m_IsRenderingModified = false;
+    bool m_IsOutlineLoaded = false;
     bool m_IsOutlineModified = false;
 };

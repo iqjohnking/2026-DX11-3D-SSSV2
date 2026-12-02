@@ -1751,6 +1751,15 @@
     <ClInclude Include="Source\Tools\Editor\Scene\SceneEditor.h">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\Scene\SceneViewportPointer.h">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\Scene\SceneRailCornerTool.h">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Scene\SceneRailCornerTool.cpp">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Scene\ScenePlacementTool.h">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>

@@ -2,6 +2,7 @@
 
 class LucianSettingsEditor;
 class LucianCharacter;
+class SceneEditor;
 
 // 編集稿だけを操作し、適用・保存は次の安全な更新位置へ予約する。
 namespace ImGui_LucianSettings
@@ -13,4 +14,8 @@ namespace ImGui_LucianSettings
     void DrawBody(LucianCharacter& character);
     bool IsBodyModified();
     bool IsAfterimageModified();
+    void DrawCombat(SceneEditor& editor);
+    void DrawAppearance(SceneEditor& editor);
+    bool IsCombatModified();
+    void RequestJustEvadeFocus();
 }

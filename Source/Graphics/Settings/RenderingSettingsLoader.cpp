@@ -315,6 +315,54 @@ namespace
         return document;
     }
 
+    // defaults との差分だけを書き戻す。
+    void WriteOutline(OrderedJson& document, const ObjectOutlineSettings& settings)
+    {
+        OutlineSettings defaults;
+        DecodeOutline(Json(document), defaults);
+        OrderedJson& outline = document["outline"];
+        ObjectOutlineSettings values = settings;
+        const std::array<OutlineSettings*, kOutlineTypeKeys.size()> entries = OutlineEntries(values);
+        for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i)
+        {
+            const OutlineSettings& value = *entries[i];
+            OrderedJson difference = OrderedJson::object();
+            if (value.IsEnabled != defaults.IsEnabled)
+            {
+                difference["enabled"] = value.IsEnabled;
+            }
+            if (value.Color != defaults.Color)
+            {
+                difference["color"] = OrderedJson::array({JsonData::Number(value.Color.x), JsonData::Number(value.Color.y),
+                    JsonData::Number(value.Color.z), JsonData::Number(value.Color.w)});
+            }
+            if (value.NearDistance != defaults.NearDistance)
+            {
+                difference["nearDistance"] = JsonData::Number(value.NearDistance);
+            }
+            if (value.FarDistance != defaults.FarDistance)
+            {
+                difference["farDistance"] = JsonData::Number(value.FarDistance);
+            }
+            if (value.NearExpansion != defaults.NearExpansion)
+            {
+                difference["nearExpansion"] = JsonData::Number(value.NearExpansion);
+            }
+            if (value.FarExpansion != defaults.FarExpansion)
+            {
+                difference["farExpansion"] = JsonData::Number(value.FarExpansion);
+            }
+            if (difference.empty())
+            {
+                outline.erase(kOutlineTypeKeys[i]);
+            }
+            else
+            {
+                outline[kOutlineTypeKeys[i]] = std::move(difference);
+            }
+        }
+    }
+
     // 書き換えた文書全体を検証してから保存する。
     void SaveDocument(const OrderedJson& document)
     {
@@ -324,7 +372,7 @@ namespace
 #endif
 }
 
-bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& message)
+bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& message, ObjectOutlineSettings* outOutlines)
 {
     try
     {
@@ -336,6 +384,10 @@ bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& 
         data.ColorGrading = DecodeColorGrading(document);
         data.Fxaa = DecodeFxaa(document);
         data.DefaultAlphaDither = DecodeDefaultAlphaDither(document);
+        if (outOutlines)
+        {
+            *outOutlines = DecodeOutline(document);
+        }
         outData = std::move(data);
         message = std::string("Loaded ") + kPath;
         return true;
@@ -349,7 +401,7 @@ bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& 
 
 #if defined(_DEBUG)
 bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
-    std::string& message)
+    const ObjectOutlineSettings& outlines, std::string& message)
 {
     try
     {
@@ -380,6 +432,7 @@ bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const PostPr
         document["colorGrading"] = {{"enabled", grading.IsEnabled}, {"contrast", JsonData::Number(grading.Contrast)},
             {"saturation", JsonData::Number(grading.Saturation)}, {"temperature", JsonData::Number(grading.Temperature)}};
         document["fxaa"] = {{"enabled", postProcess.GetFxaaPass().GetSettings().IsEnabled}};
+        WriteOutline(document, outlines);
         SaveDocument(document);
         message = std::string("Saved ") + kPath;
         return true;
@@ -433,67 +486,6 @@ bool RenderingSettingsLoader::LoadOutlineSettings(ObjectOutlineSettings& setting
         return false;
     }
 }
-
-#if defined(_DEBUG)
-bool RenderingSettingsLoader::SaveOutlineSettings(const ObjectOutlineSettings& settings, std::string& message)
-{
-    try
-    {
-        OrderedJson document = LoadEditableDocument();
-        OutlineSettings defaults;
-        DecodeOutline(Json(document), defaults);
-        OrderedJson& outline = document["outline"];
-        ObjectOutlineSettings values = settings;
-        const std::array<OutlineSettings*, kOutlineTypeKeys.size()> entries = OutlineEntries(values);
-        for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i)
-        {
-            const OutlineSettings& value = *entries[i];
-            OrderedJson difference = OrderedJson::object();
-            if (value.IsEnabled != defaults.IsEnabled)
-            {
-                difference["enabled"] = value.IsEnabled;
-            }
-            if (value.Color != defaults.Color)
-            {
-                difference["color"] = OrderedJson::array({JsonData::Number(value.Color.x), JsonData::Number(value.Color.y),
-                    JsonData::Number(value.Color.z), JsonData::Number(value.Color.w)});
-            }
-            if (value.NearDistance != defaults.NearDistance)
-            {
-                difference["nearDistance"] = JsonData::Number(value.NearDistance);
-            }
-            if (value.FarDistance != defaults.FarDistance)
-            {
-                difference["farDistance"] = JsonData::Number(value.FarDistance);
-            }
-            if (value.NearExpansion != defaults.NearExpansion)
-            {
-                difference["nearExpansion"] = JsonData::Number(value.NearExpansion);
-            }
-            if (value.FarExpansion != defaults.FarExpansion)
-            {
-                difference["farExpansion"] = JsonData::Number(value.FarExpansion);
-            }
-            if (difference.empty())
-            {
-                outline.erase(kOutlineTypeKeys[i]);
-            }
-            else
-            {
-                outline[kOutlineTypeKeys[i]] = std::move(difference);
-            }
-        }
-        SaveDocument(document);
-        message = std::string("Saved outlines: ") + kPath;
-        return true;
-    }
-    catch (const std::exception& error)
-    {
-        message = error.what();
-        return false;
-    }
-}
-#endif
 
 bool RenderingSettingsLoader::LoadLucianSettings(LucianRenderingSettings& settings, std::string& message)
 {

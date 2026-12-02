@@ -16,6 +16,7 @@ namespace ImGui_ToolLayout
         bool IsSimulating = false;
         // PLACE・MOVE の間は取消を出す。
         bool CanCancelOperation = false;
+        bool IsAreaSelectionEnabled = false;
         const char* Operation = "";
         const char* ClickHint = "";
     };
@@ -25,6 +26,7 @@ namespace ImGui_ToolLayout
         bool IsEditorToggled = false;
         bool IsToolsToggled = false;
         bool IsOperationCancelled = false;
+        bool IsSelectionTargetToggled = false;
     };
 
     const char* GetName(Panel panel);
