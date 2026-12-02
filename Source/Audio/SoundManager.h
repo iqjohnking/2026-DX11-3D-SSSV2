@@ -60,6 +60,8 @@ public:
     bool ResumeSource(std::uint64_t sourceId);
     bool IsSourceFinished(std::uint64_t sourceId) const;
     bool IsSourcePlaying(std::uint64_t sourceId) const;
+    // 音源ごとの音量の倍率（0〜1）。次の再生で 1 に戻る。
+    bool SetSourceFade(std::uint64_t sourceId, float fade);
     bool SetVolume(const std::string& name, float volume);
     void SetMasterVolume(float volume);
     void SetBgmVolume(float volume);
@@ -81,6 +83,7 @@ private:
         std::string Name;
         IXAudio2SourceVoice* Voice = nullptr;
         bool IsPaused = false;
+        float Fade = 1.0f;
     };
     SoundManager() = default;
     SoundEntry* FindSound(const std::string& name) const;

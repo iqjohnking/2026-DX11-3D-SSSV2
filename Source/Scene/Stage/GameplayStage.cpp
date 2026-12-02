@@ -21,6 +21,8 @@
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/Definition/SceneDefinitionLoader.h"
 
+using DirectX::SimpleMath::Vector3;
+
 GameplayStage::GameplayStage(SceneDefinition definition, std::string sourcePath)
     : m_Definition(std::move(definition)), m_SourcePath(std::move(sourcePath)), m_IsFileLoadPending(false)
 {
@@ -44,29 +46,32 @@ bool GameplayStage::PreloadResources(const std::atomic_bool& cancelled, std::str
         error = "Level.wind.effect: " + error;
         return false;
     }
+    if (!DoorCutscene::PreloadResources(m_Definition.DoorCutscene, cancelled, error)) return false;
     m_GroundIndicatorTexture = PlayerGroundIndicator::LoadCircleTexture(error);
     return m_GroundIndicatorTexture && !cancelled.load();
 }
 
-const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& error)
+bool GameplayStage::Initialize(Game& game, std::string& error)
 {
-    if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return nullptr;
+    if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
 
     if (!m_GroundIndicatorTexture)
     {
         error = "GameplayStage: ground indicator texture is not loaded.";
-        return nullptr;
+        return false;
     }
 
     m_AreaController.Reset();
     m_IsParticleGroundQueryReady = false;
+    m_Cutscenes.Stop();
+    m_HasPlayedDoorCutscene = false;
     m_DefinitionApplier = &game.GetSceneDefinitionApplier();
-    if (!m_DefinitionApplier->CreateObjects(game, m_Definition, m_GroundIndicatorTexture, error)) return nullptr;
+    if (!m_DefinitionApplier->CreateObjects(game, m_Definition, m_GroundIndicatorTexture, error)) return false;
     m_GroundIndicatorTexture.reset();
 
     const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier->GetPlayer();
     m_Player = player;
-    if (!m_FlowController.Initialize(player, error)) return nullptr;
+    if (!m_FlowController.Initialize(player, error)) return false;
 
     m_Definition = {};
 
@@ -74,7 +79,7 @@ const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& e
     if (!cameras)
     {
         error = "CameraManager is unavailable.";
-        return nullptr;
+        return false;
     }
     const SceneDefinition& definition = GetDefinition();
     const AreaCameraSettings& cameraSettings = definition.CameraProfiles.at(definition.DefaultCameraProfileId);
@@ -84,23 +89,28 @@ const AreaLightingSettings* GameplayStage::Initialize(Game& game, std::string& e
     if (!cameras->ApplyAreaCameraSettings(cameraSettings))
     {
         error = "Invalid initial area camera settings.";
-        return nullptr;
+        return false;
     }
 #if defined(_DEBUG)
     m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
 #endif
-    if (!StartWind(error)) return nullptr;
-    if (const AreaLightingSettings* lighting = ApplyPlayerAreaSettings(game))
-    {
-        return lighting;
-    }
-    return &definition.LightingProfiles.at(definition.DefaultLightingProfileId);
+    if (!StartWind(error) || !m_DoorCutscene.Initialize(definition.DoorCutscene, error)) return false;
+    const std::optional<StageAreaSelection> selection = ApplyPlayerAreaSettings(game);
+    m_LightingRequest = LightingRequest{
+        selection ? selection->LightingSettings : definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f };
+    return true;
 }
 
-const AreaLightingSettings* GameplayStage::Update(Game& game)
+void GameplayStage::Update(Game& game)
 {
-    if (!IsGameplayActive() || !m_DefinitionApplier) return nullptr;
+    if (IsGameplayActive() && m_DefinitionApplier)
+    {
+        UpdateGameplay(game);
+    }
+}
 
+void GameplayStage::UpdateGameplay(Game& game)
+{
     // 地形は Initialize の後で世界に入るため、最初の更新で高度場を渡す。
     if (!m_IsParticleGroundQueryReady)
     {
@@ -128,10 +138,10 @@ const AreaLightingSettings* GameplayStage::Update(Game& game)
     if (!game.IsPaused())
 #endif
     {
-        if (m_FlowController.ProcessConditions(*m_DefinitionApplier)) return nullptr;
+        if (m_FlowController.ProcessConditions(*m_DefinitionApplier, m_Cutscenes)) return;
     }
 
-    const AreaLightingSettings* lighting = nullptr;
+    bool isLightingSnapRequested = false;
 #if defined(_DEBUG)
     // 編集で増えた地形は次フレームの ApplyPendingObjects で衝突に入るため、高度場は次の更新の頭で作り直す。
     if (m_AppliedObjectRevision != m_DefinitionApplier->GetObjectRevision())
@@ -144,7 +154,7 @@ const AreaLightingSettings* GameplayStage::Update(Game& game)
         m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
         m_AreaController.Reset();
         const SceneDefinition& definition = GetDefinition();
-        lighting = &definition.LightingProfiles.at(definition.DefaultLightingProfileId);
+        isLightingSnapRequested = true;
         if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
         {
             Camera& camera = cameras->GetCamera();
@@ -152,11 +162,54 @@ const AreaLightingSettings* GameplayStage::Update(Game& game)
         }
     }
 #endif
-    if (const AreaLightingSettings* areaLighting = ApplyPlayerAreaSettings(game))
+    // 編集で設定が変わった時は、漸変せずにすぐ反映する。
+    if (const std::optional<StageAreaSelection> selection = ApplyPlayerAreaSettings(game))
     {
-        lighting = areaLighting;
+        m_LightingRequest = LightingRequest{ selection->LightingSettings, isLightingSnapRequested ? 0.0f : selection->LightingBlendSeconds };
     }
-    return lighting;
+    else if (isLightingSnapRequested)
+    {
+        const SceneDefinition& definition = GetDefinition();
+        m_LightingRequest = LightingRequest{ definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f };
+    }
+    if (!game.IsPaused())
+    {
+        TryBeginDoorCutscene();
+    }
+}
+
+void GameplayStage::UpdatePresentation(float realDeltaTime)
+{
+    // 扉の演出は完了すれば遊びに戻るだけなので、完了を受け取るのは勝利の流れだけ。
+    const CutsceneBase* finishedCutscene = m_Cutscenes.Update(realDeltaTime);
+    m_FlowController.UpdatePresentation(realDeltaTime, finishedCutscene);
+}
+
+void GameplayStage::TryBeginDoorCutscene()
+{
+    const std::optional<DoorCutsceneSettings>& cutscene = GetDefinition().DoorCutscene;
+    if (m_HasPlayedDoorCutscene || !cutscene || !m_DefinitionApplier) return;
+
+    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+    if (!player || !player->IsActive() || !player->IsAlive()) return;
+
+    const Vector3& position = player->GetTransform().GetPosition();
+    const BoundingBoxAABB& bounds = cutscene->TriggerBounds;
+    if (position.x < bounds.Min.x || position.x > bounds.Max.x || position.y < bounds.Min.y ||
+        position.y > bounds.Max.y || position.z < bounds.Min.z || position.z > bounds.Max.z) return;
+
+    const std::shared_ptr<ObjectBase> door = m_DefinitionApplier->FindObject(cutscene->DoorId);
+    m_DoorCutscene.SetDoor(door);
+    // 開始に失敗したら、次のフレームで再試行する。
+    m_HasPlayedDoorCutscene = m_Cutscenes.Play(m_DoorCutscene);
+}
+
+void GameplayStage::SkipCutscene()
+{
+    if (!m_Cutscenes.CanSkip()) return;
+
+    const CutsceneBase* skippedCutscene = m_Cutscenes.Skip();
+    m_FlowController.UpdatePresentation(0.0f, skippedCutscene);
 }
 
 const SceneDefinition& GameplayStage::GetDefinition() const
@@ -251,25 +304,25 @@ void GameplayStage::UpdateParticleGroundQuery(Game& game)
     });
 }
 
-const AreaLightingSettings* GameplayStage::ApplyPlayerAreaSettings(Game& game)
+std::optional<StageAreaSelection> GameplayStage::ApplyPlayerAreaSettings(Game& game)
 {
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!player || !player->IsActive() || !cameras ||
-        game.GetObjectManager().FindObject(player->GetId()) != player.get()) return nullptr;
-    if (const std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetTransform().GetPosition(), GetDefinition()))
+        game.GetObjectManager().FindObject(player->GetId()) != player.get()) return std::nullopt;
+    if (std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetTransform().GetPosition(), GetDefinition()))
     {
-        if (selection->CameraSettings && selection->LightingSettings)
+        if (selection->CameraSettings)
         {
             const bool isCameraMovementBasisChanged = cameras->IsAreaCameraMovementBasisChanged(*selection->CameraSettings);
             if (cameras->ApplyAreaCameraSettings(*selection->CameraSettings))
             {
                 player->ApplyAreaMovementSettings(selection->MovementSettings, isCameraMovementBasisChanged);
-                return selection->LightingSettings;
+                return selection;
             }
         }
         m_AreaController.Reset();
         OutputDebugStringA("Invalid area camera settings; keeping the previous settings.\n");
     }
-    return nullptr;
+    return std::nullopt;
 }

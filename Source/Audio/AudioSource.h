@@ -18,6 +18,8 @@ public:
     void Stop();
     bool Pause();
     bool Resume();
+    // 再生中の音量の倍率（0〜1）。次の Play で 1 に戻る。
+    void SetFade(float fade);
     bool IsFinished() const;
     bool IsPlaying(const std::string& name) const;
 

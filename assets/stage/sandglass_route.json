@@ -733,6 +733,107 @@
             }
         },
         {
+            "id": "training_court_east_ramp",
+            "type": "StageRamp",
+            "active": true,
+            "transform": {
+                "position": [
+                    -9.0,
+                    0.55,
+                    -52.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    -90.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.0,
+                    4.45,
+                    10.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 10.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "training_court_gate",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    -24.0,
+                    7.8,
+                    -43.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    10.08,
+                    5.6,
+                    1.35
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.66,
+                    0.58,
+                    0.5,
+                    1.0
+                ]
+            }
+        },
+        {
             "id": "forward_run",
             "type": "StagePlatform",
             "active": true,
@@ -3009,13 +3110,13 @@
             "active": true,
             "transform": {
                 "position": [
-                    -24.0,
-                    5.05,
-                    -52.0
+                    60.0,
+                    5.75,
+                    -60.0
                 ],
                 "rotationDegrees": [
                     0.0,
-                    180.0,
+                    -90.0,
                     0.0
                 ],
                 "scale": [
@@ -3246,14 +3347,14 @@
     },
     "camera": {
         "position": [
-            -24.0,
-            8.0,
-            -56.0
+            66.0,
+            8.4,
+            -60.0
         ],
         "target": [
-            -24.0,
-            6.0,
-            -51.0
+            60.0,
+            6.4,
+            -60.0
         ],
         "nearPlane": 0.1,
         "farPlane": 1000.0,
@@ -3564,7 +3665,53 @@
     },
     "lighting": {
         "defaultProfileId": "default",
+        "blendSeconds": 1.0,
         "profiles": {
+            "boss_dusk": {
+                "directional": {
+                    "ambient": [
+                        0.13,
+                        0.1,
+                        0.12,
+                        1.0
+                    ],
+                    "diffuse": [
+                        0.3,
+                        0.22,
+                        0.19,
+                        1.0
+                    ],
+                    "direction": [
+                        -6.2886684e-08,
+                        -0.6946584,
+                        -0.7193398
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.0,
+                            0.0,
+                            0.0,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.409,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            },
             "default": {
                 "directional": {
                     "ambient": [
@@ -4042,7 +4189,7 @@
                 ]
             },
             "cameraProfileId": "third_person",
-            "lightingProfileId": "default",
+            "lightingProfileId": "boss_dusk",
             "movementSettings": {
                 "mode": "Free3D",
                 "moveAxis": [
@@ -4064,9 +4211,58 @@
                 "railAlignSpeed": 4.0,
                 "directionHoldSeconds": 3.0,
                 "directionHoldBreakAngleDegrees": 15.0
-            }
+            },
+            "lightingBlendSeconds": 1.0
         }
     ],
+    "doorCutscene": {
+        "doorId": "training_court_gate",
+        "triggerMin": [
+            -25.6,
+            4.75,
+            -53.6
+        ],
+        "triggerMax": [
+            -22.4,
+            6.1,
+            -50.4
+        ],
+        "cameraPosition": [
+            -21.0,
+            9.0,
+            -53.5
+        ],
+        "cameraTarget": [
+            -24.0,
+            6.6,
+            -43.0
+        ],
+        "cameraBlendSeconds": 0.75,
+        "openSeconds": 2.6,
+        "holdSeconds": 0.45,
+        "dropDistance": 5.9,
+        "shakeDistance": 0.085,
+        "shakeFrequency": 9.0,
+        "smokeEffect": "TrainingGateSmoke",
+        "skippable": true,
+        "smokePositions": [
+            [
+                -27.3,
+                5.12,
+                -43.86
+            ],
+            [
+                -24.0,
+                5.12,
+                -43.86
+            ],
+            [
+                -20.7,
+                5.12,
+                -43.86
+            ]
+        ]
+    },
     "railPaths": {
         "station_walkway": [
             [

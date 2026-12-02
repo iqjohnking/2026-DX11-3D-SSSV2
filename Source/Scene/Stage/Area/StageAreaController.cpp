@@ -35,10 +35,12 @@ std::optional<StageAreaSelection> StageAreaController::Update(
     const std::string& lightingId = (area && !area->LightingProfileId.empty()) ?
         area->LightingProfileId : definition.DefaultLightingProfileId;
     // ID の存在は Loader で確認済み。更新中に定義を書き換えない。
+    const float blendSeconds = (area && area->LightingBlendSeconds) ? *area->LightingBlendSeconds : definition.LightingBlendSeconds;
     StageAreaSelection selection{
         (area) ? area->MovementSettings : definition.DefaultMovementSettings,
         &definition.CameraProfiles.at(cameraId),
-        &definition.LightingProfiles.at(lightingId)};
+        definition.GetResolvedLighting(lightingId),
+        blendSeconds};
     if (area && selection.MovementSettings.Mode == AreaMovementMode::Rail && !area->RailPathId.empty())
     {
         selection.MovementSettings.RailPathPoints = definition.RailPaths.at(area->RailPathId);

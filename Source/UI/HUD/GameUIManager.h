@@ -4,6 +4,7 @@
 #include <string>
 #include <optional>
 #include "UI/HUD/ActionHintsUI.h"
+#include "UI/HUD/CutsceneSkipUI.h"
 #include "UI/HUD/LockOnUI.h"
 #include "UI/HUD/HealthUI.h"
 #include "UI/HUD/MeleeWarningUI.h"
@@ -32,6 +33,12 @@ struct GameUIState
     // 近接攻撃の命中直前の予告。Progress は 0 で開始、1 で命中。
     std::optional<DirectX::SimpleMath::Vector3> MeleeWarningPosition;
     float MeleeWarningProgress = 0.0f;
+    // 演出を飛ばす提示。暗転が 0 より大きい間は HUD と文字を隠して黒だけ描く。
+    std::optional<float> SkipPromptElapsed;
+    bool IsSkipAllowed = false;
+    float SkipHoldProgress = 0.0f;
+    std::optional<float> SkipDeniedElapsed;
+    float SkipFadeAlpha = 0.0f;
 #if defined(_DEBUG)
     std::optional<float> LockOnPreviewProgress;
 #endif
@@ -57,6 +64,7 @@ private:
     HealthUI m_HealthUI;
     VictoryUI m_VictoryUI;
     GameOverUI m_GameOverUI;
+    CutsceneSkipUI m_CutsceneSkipUI;
     JustEvadeUISettings m_JustEvadeSettings;
     DirectX::SimpleMath::Vector2 m_ReferenceSize{0.0f, 0.0f};
     bool m_IsActionHintsFailureReported = false;

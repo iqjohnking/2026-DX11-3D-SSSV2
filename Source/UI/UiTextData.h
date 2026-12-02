@@ -37,6 +37,7 @@ enum class UiTextId
     PromptLoadErrorReturnToTitle,
     PromptHoldForResult,
     PromptRetry,
+    PromptHoldToSkip,
     PauseResetPage,
     PauseConfirmTitle,
     PauseResetItem,

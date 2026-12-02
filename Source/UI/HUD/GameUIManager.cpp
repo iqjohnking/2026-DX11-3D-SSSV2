@@ -19,7 +19,7 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
     m_IsHealthFailureReported = false;
     GameUISettings settings;
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error) ||
-        !m_MeleeWarningUI.Initialize(error)) return false;
+        !m_MeleeWarningUI.Initialize(error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error)) return false;
 
     ApplySettings(settings, texts);
     return true;
@@ -28,7 +28,7 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
 #if defined(_DEBUG)
 bool GameUIManager::ApplyEditorSettings(const GameUISettings& settings, const UiTextData& texts, std::string& error)
 {
-    if (!m_LockOnUI.ApplyEditorSettings(settings.LockOn, error)) return false;
+    if (!m_LockOnUI.ApplyEditorSettings(settings.LockOn, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error)) return false;
     ApplySettings(settings, texts);
     return true;
 }
@@ -56,6 +56,14 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
     const float scale = std::min(static_cast<float>(renderer.GetWidth()) / m_ReferenceSize.x, static_cast<float>(renderer.GetHeight()) / m_ReferenceSize.y);
     if (!std::isfinite(scale) || scale <= 0.0f) return;
 
+    // 文字は画像より手前に出るため、暗転中は HUD を描かない。
+    if (state.SkipFadeAlpha > 0.0f)
+    {
+        m_CutsceneSkipUI.DrawFade(renderer, state.SkipFadeAlpha);
+        return;
+    }
+    m_CutsceneSkipUI.DrawPrompt(renderer, icons, texts, scale, state.SkipPromptElapsed, state.IsSkipAllowed,
+        state.SkipHoldProgress, state.SkipDeniedElapsed);
     if (state.IsVictoryVisible)
     {
         m_VictoryUI.Draw(renderer, icons, texts, scale, state.IsVictoryConfirmVisible);

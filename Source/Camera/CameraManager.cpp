@@ -72,6 +72,7 @@ Camera CameraManager::GetRenderCamera() const
 void CameraManager::Reset()
 {
     EndPhotoMode();
+    m_SavedCutsceneCamera.reset();
     m_CameraController.reset();
     m_Player.reset();
     m_Objects = nullptr;
@@ -189,6 +190,8 @@ bool CameraManager::SetEditorCameraEnabled(bool isEnabled)
 // 現在の制御に従ってカメラの視点を更新する。
 void CameraManager::Update(float deltaTime)
 {
+    if (m_SavedCutsceneCamera) return;
+
     if (m_CameraController)
     {
         m_CameraController->Update(m_Camera, deltaTime);
@@ -351,6 +354,24 @@ void CameraManager::EndPhotoMode()
     m_SavedPhotoCamera.reset();
 }
 
+bool CameraManager::BeginCutscene()
+{
+    if (!IsGameplayCameraActive() || !m_CameraController) return false;
+
+    // 通常の追従状態を止め、表示用カメラだけ演出に渡す。
+    m_SavedCutsceneCamera = m_Camera;
+    ClearHitShake();
+    return true;
+}
+
+void CameraManager::EndCutscene()
+{
+    if (!m_SavedCutsceneCamera) return;
+
+    m_Camera = *m_SavedCutsceneCamera;
+    m_SavedCutsceneCamera.reset();
+}
+
 bool CameraManager::BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings)
 {
 #if defined(_DEBUG)
@@ -364,6 +385,22 @@ bool CameraManager::BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld,
 
     ClearHitShake();
     return true;
+}
+
+void CameraManager::CancelVictory()
+{
+    if (IsVictoryCameraActive() && !SelectCameraController())
+    {
+        OutputDebugStringA("Failed to restore the gameplay camera.\n");
+    }
+}
+
+void CameraManager::FinishVictory()
+{
+    if (VictoryCameraController* controller = dynamic_cast<VictoryCameraController*>(m_CameraController.get()))
+    {
+        controller->Finish();
+    }
 }
 
 bool CameraManager::IsVictoryCameraActive() const
@@ -382,5 +419,5 @@ bool CameraManager::IsGameplayCameraActive() const
 #if defined(_DEBUG)
     if (IsEditorCameraActive()) return false;
 #endif
-    return m_Objects && !IsVictoryCameraActive() && !IsPhotoModeActive();
+    return m_Objects && !m_SavedCutsceneCamera && !IsVictoryCameraActive() && !IsPhotoModeActive();
 }

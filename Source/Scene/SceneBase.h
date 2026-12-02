@@ -2,7 +2,7 @@
 
 #include "Scene/SceneName.h"
 #include "Scene/SceneLightingSettings.h"
-#include "Scene/Stage/Area/AreaSettings.h"
+#include "Scene/LightingBlender.h"
 #include <string>
 #include <atomic>
 #include <memory>
@@ -38,32 +38,33 @@ public:
     // UI の演出はゲーム時間倍率の影響を受けない。
     virtual void UpdateUI(float realDeltaTime) { (void)realDeltaTime; }
     virtual bool IsGameplayActive() const { return true; }
+    // false の間はポーズメニューを開かない。
+    virtual bool CanPause() const { return true; }
     virtual void UpdatePresentation(Game& game, float realDeltaTime) { (void)game; (void)realDeltaTime; }
     // Game が後処理後の UI 描画段階で呼ぶ。文字は既存の文字パスへ提出する。
     virtual void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) { (void)game; (void)renderer; (void)camera; (void)input; }
     // 重い素材だけを先に読む。世界のオブジェクトやカメラは Initialize で作る。
     virtual bool IsPreloadRequired() const { return false; }
     virtual bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
-    DirectionalLightSettings& GetDirectionalLight() { return m_DirectionalLight; }
-    const DirectionalLightSettings& GetDirectionalLight() const { return m_DirectionalLight; }
-    ToonSettings& GetToonSettings() { return m_ToonSettings; }
-    const ToonSettings& GetToonSettings() const { return m_ToonSettings; }
-    void ApplyAreaLightingSettings(const AreaLightingSettings& settings)
-    {
-        m_DirectionalLight = settings.Directional;
-        m_ToonSettings = settings.Toon;
-    }
+    // 描画に使う現在の光源と霧（漸変の途中を含む）。直接書き換えた値は、漸変中なら上書きされる。
+    DirectionalLightSettings& GetDirectionalLight() { return m_Lighting.GetCurrent().Directional; }
+    const DirectionalLightSettings& GetDirectionalLight() const { return m_Lighting.GetCurrent().Directional; }
+    ToonSettings& GetToonSettings() { return m_Lighting.GetCurrent().Toon; }
+    const ToonSettings& GetToonSettings() const { return m_Lighting.GetCurrent().Toon; }
+    const AreaLightingSettings& GetLighting() const { return m_Lighting.GetCurrent(); }
 
 protected:
     SceneBase() = default;
     bool InitializeBackground(const std::string& texturePath, bool isOpaque, std::string& error);
+    // 現在の値から target へ seconds 秒で移る。0 以下は即時。
+    void BlendLighting(const AreaLightingSettings& target, float seconds) { m_Lighting.BlendTo(target, seconds); }
+    void UpdateLightingBlend(float deltaTime) { m_Lighting.Update(deltaTime); }
 
 private:
     bool SetBackgroundLayout(SpriteUI& sprite, float width, float height) const;
 
     // 場面の設定は場面が持ち、Renderer は描画時の GPU データだけを持つ。
-    DirectionalLightSettings m_DirectionalLight;
-    ToonSettings m_ToonSettings;
+    LightingBlender m_Lighting;
     std::weak_ptr<SpriteUI> m_Background;
     std::weak_ptr<SpriteUI> m_BackgroundFill;
     float m_BackgroundAspectRatio = 1.0f;

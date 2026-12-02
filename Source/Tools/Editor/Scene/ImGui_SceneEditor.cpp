@@ -1280,8 +1280,7 @@ namespace
                 if (ImGui::SmallButton("Round corner"))
                 {
                     ScenePlacementTool& placement = editor.GetPlacementTool();
-                    placement.Reset();
-                    if (!placement.GetRailCornerTool().Begin(area.Id, area.RailPathId, points, i))
+                    if (!placement.BeginRailCorner(area.Id, area.RailPathId, points, i))
                     {
                         editor.SetMessage("This point needs two non-collinear rail segments to round the corner.");
                     }
@@ -1338,6 +1337,19 @@ namespace
         ImGui::TextDisabled("Highest priority wins; later areas win ties.");
         isChanged |= SelectProfile("Camera profile", definition.CameraProfiles, area.CameraProfileId, true);
         isChanged |= SelectProfile("Lighting profile", definition.LightingProfiles, area.LightingProfileId, true);
+        bool hasOwnBlend = area.LightingBlendSeconds.has_value();
+        if (ImGui::Checkbox("Own lighting blend time", &hasOwnBlend))
+        {
+            area.LightingBlendSeconds = hasOwnBlend ? std::optional<float>(definition.LightingBlendSeconds) : std::nullopt;
+            isChanged = true;
+        }
+        ImGui::SetItemTooltip("この Area に入る時だけ、光源と霧の漸変秒数を変えます。外すとステージの秒数を使います。");
+        if (area.LightingBlendSeconds)
+        {
+            isChanged |= ImGui::DragFloat("Lighting blend seconds", &*area.LightingBlendSeconds, 0.05f, 0.0f, 30.0f, "%.2f",
+                ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("この Area に入った時、光源と霧をこの秒数かけて移す。0 で即時。");
+        }
         isChanged |= DrawMovement(area.MovementSettings, !area.RailPathId.empty());
         if (area.MovementSettings.Mode == AreaMovementMode::Rail)
         {
@@ -1358,7 +1370,7 @@ namespace
             editor.UpdateArea(area, error);
             editor.SetMessage(error);
         }
-        editor.GetPlacementTool().GetRailCornerTool().DrawControls(editor);
+        editor.GetPlacementTool().DrawRailCornerControls(editor);
         if (ImGui::Button("Edit camera profile"))
         {
             editor.Select(Kind::CameraProfile,
@@ -1385,6 +1397,10 @@ namespace
         }
     }
 
+    bool DrawDistanceFogFields(DistanceFogSettings& fog);
+    bool DrawFogDustFields(DistanceFogSettings& fog);
+    bool DrawDustVeilFields(DustVeilSettings& veil);
+
     // 距離霧と遠景の砂塵。値はすぐ画面に出る。霧の追加・削除はファイルで行う（色に backgroundColor が要るため）。
     bool DrawDistanceFog(SceneDefinition& definition)
     {
@@ -1397,12 +1413,7 @@ namespace
         DistanceFogSettings& fog = *definition.DistanceFog;
         bool isChanged = ImGui::Checkbox("Enable distance fog", &definition.VisualEffects.IsDistanceFogEnabled);
         ImGui_Tooltip::Show("カメラから遠い物ほど背景色になじませ、奥行きを出します。");
-        isChanged |= ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("カメラからこの距離（ワールド単位）で霧がかかり始める。");
-        isChanged |= ImGui::DragFloat("Fog end", &fog.End, 0.5f, fog.Start + 0.1f, 10000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("この距離で霧の濃さが Fog strength に達する。");
-        isChanged |= ImGui::SliderFloat("Fog strength", &fog.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("遠くで背景色へ混ぜる最大の割合。0 で霧なし。");
+        isChanged |= DrawDistanceFogFields(fog);
         if (!definition.Wind)
         {
             ImGui::TextDisabled("Dust needs a level wind (its flow direction).");
@@ -1410,7 +1421,26 @@ namespace
         }
         isChanged |= ImGui::Checkbox("Enable fog dust", &definition.VisualEffects.IsFogDustEnabled);
         ImGui_Tooltip::Show("風に流れる砂ぼこりで、遠くの霧の濃さにむらをつけます。距離霧が有効なときに表示されます。");
-        isChanged |= ImGui::SliderFloat("Dust strength", &fog.DustStrength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= DrawFogDustFields(fog);
+        return isChanged;
+    }
+
+    // 距離霧の数値。関卡と光源 profile の上書きで共用する。
+    bool DrawDistanceFogFields(DistanceFogSettings& fog)
+    {
+        bool isChanged = ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui_Tooltip::Show("カメラからこの距離（ワールド単位）で霧がかかり始める。");
+        isChanged |= ImGui::DragFloat("Fog end", &fog.End, 0.5f, fog.Start + 0.1f, 10000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui_Tooltip::Show("この距離で霧の濃さが Fog strength に達する。");
+        isChanged |= ImGui::SliderFloat("Fog strength", &fog.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui_Tooltip::Show("遠くで背景色へ混ぜる最大の割合。0 で霧なし。");
+        return isChanged;
+    }
+
+    // 遠景の砂塵の数値。風の向きを使うため、wind がある関卡だけで表示する。
+    bool DrawFogDustFields(DistanceFogSettings& fog)
+    {
+        bool isChanged = ImGui::SliderFloat("Dust strength", &fog.DustStrength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui_Tooltip::Show("霧の濃さを、風下へ流れる雑音で上下させる幅。0 で砂塵なし。霧のかかる所だけに見える。");
         isChanged |= ImGui::DragFloat("Dust scale", &fog.DustScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
         ImGui_Tooltip::Show("砂塵の塊の細かさ。大きいほど塊が小さい（0.03 で約 33 単位の塊）。砂塵を使う時は 0 にできない。");
@@ -1439,10 +1469,21 @@ namespace
             definition.DustVeil->Strength = 0.4f;
             return true;
         }
-        DustVeilSettings& veil = *definition.DustVeil;
         bool isChanged = ImGui::Checkbox("Enable dust veil", &definition.VisualEffects.IsDustVeilEnabled);
         ImGui::SetItemTooltip("地面近くを風に沿って流れる、薄い砂ぼこりの層を表示します。");
-        isChanged |= ImGui::ColorEdit3("Veil color", &veil.Color.x, ImGuiColorEditFlags_Float);
+        isChanged |= DrawDustVeilFields(*definition.DustVeil);
+        if (ImGui::Button("Remove dust veil"))
+        {
+            definition.DustVeil.reset();
+            isChanged = true;
+        }
+        return isChanged;
+    }
+
+    // 紗幕の数値。関卡と光源 profile の上書きで共用する。
+    bool DrawDustVeilFields(DustVeilSettings& veil)
+    {
+        bool isChanged = ImGui::ColorEdit3("Veil color", &veil.Color.x, ImGuiColorEditFlags_Float);
         ImGui::SetItemTooltip("紗幕の色（リニア値）。霧より少し明るい砂色にすると空気中の砂に見える。");
         isChanged |= ImGui::SliderFloat("Veil strength", &veil.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("最も濃い所で色を混ぜる割合。0 で紗幕なし。");
@@ -1454,10 +1495,52 @@ namespace
         ImGui::SetItemTooltip("筋の細かさ。大きいほど筋が短く細い（横は風向きの 4 倍細かい）。");
         isChanged |= ImGui::DragFloat("Veil speed", &veil.Speed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("筋が風下へ流れる速さ（ワールド単位/秒）。");
-        if (ImGui::Button("Remove dust veil"))
+        return isChanged;
+    }
+
+    // 光源 profile の霧の上書き。外すと関卡の霧を使う。
+    bool DrawFogOverrides(const SceneDefinition& definition, AreaLightingSettings& profile)
+    {
+        bool isChanged = false;
+        ImGui::SeparatorText("Distance fog override");
+        if (!definition.DistanceFog)
         {
-            definition.DustVeil.reset();
+            ImGui::TextDisabled("Needs a level distanceFog to start from.");
+        }
+        else
+        {
+            bool isOverridden = profile.DistanceFog.has_value();
+            if (ImGui::Checkbox("Override distance fog", &isOverridden))
+            {
+                profile.DistanceFog = isOverridden ? definition.DistanceFog : std::nullopt;
+                isChanged = true;
+            }
+            ImGui::SetItemTooltip("この profile を使う Area だけ距離霧を変えます。外すとステージの距離霧を使います。");
+            if (profile.DistanceFog)
+            {
+                isChanged |= DrawDistanceFogFields(*profile.DistanceFog);
+                if (definition.Wind)
+                {
+                    isChanged |= DrawFogDustFields(*profile.DistanceFog);
+                }
+            }
+        }
+        ImGui::SeparatorText("Dust veil override");
+        if (!definition.Wind)
+        {
+            ImGui::TextDisabled("Dust veil needs a level wind (its flow direction).");
+            return isChanged;
+        }
+        bool isOverridden = profile.DustVeil.has_value();
+        if (ImGui::Checkbox("Override dust veil", &isOverridden))
+        {
+            profile.DustVeil = isOverridden ? std::optional<DustVeilSettings>(definition.DustVeil.value_or(DustVeilSettings{})) : std::nullopt;
             isChanged = true;
+        }
+        ImGui::SetItemTooltip("この profile を使う Area だけ紗幕を変えます。室内などで消す時は Veil strength を 0 にします。");
+        if (profile.DustVeil)
+        {
+            isChanged |= DrawDustVeilFields(*profile.DustVeil);
         }
         return isChanged;
     }
@@ -1507,6 +1590,9 @@ namespace
         ImGui::SetItemTooltip("Area の外、またはカメラ profile を指定していない Area で使うカメラ設定。");
         isChanged |= SelectProfile("Default lighting", definition.LightingProfiles, definition.DefaultLightingProfileId, false);
         ImGui::SetItemTooltip("Area の外、または光源 profile を指定していない Area で使う光源と Toon の設定。");
+        isChanged |= ImGui::DragFloat("Lighting blend seconds", &definition.LightingBlendSeconds, 0.05f, 0.0f, 30.0f, "%.2f",
+            ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Area が切り替わる時、光源と霧をこの秒数かけて移す。Area ごとに変えられる。0 で即時。");
         isChanged |= ImGui::DragFloat3("Initial camera position", &definition.CameraPosition.x, 0.05f);
         ImGui::SetItemTooltip("ステージ開始時のカメラ位置（ワールド座標）。開始後はゲームのカメラ制御が引き継ぐ。");
         isChanged |= ImGui::DragFloat3("Initial camera target", &definition.CameraTarget.x, 0.05f);
@@ -1554,6 +1640,7 @@ namespace
             if (found == definition.LightingProfiles.end()) return;
 
             isChanged = ImGui_AreaSettings::DrawLighting(found->second);
+            isChanged |= DrawFogOverrides(definition, found->second);
             if (ImGui::Button("Reset lighting settings"))
             {
                 found->second = AreaLightingSettings{};

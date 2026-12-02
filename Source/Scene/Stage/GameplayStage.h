@@ -3,12 +3,16 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include "Graphics/Particles/ParticleEmitter.h"
 #include "Scene/Stage/Area/StageAreaController.h"
+#include "Scene/Stage/Flow/DoorCutscene.h"
 #include "Scene/Stage/Flow/StageFlowController.h"
 
 class Game;
+class ObjectBase;
 class PlayableCharacterBase;
 class SceneDefinitionApplier;
 class Texture;
@@ -19,13 +23,28 @@ class GameplayStage final
 public:
     GameplayStage() = default;
     GameplayStage(SceneDefinition definition, std::string sourcePath);
+    // 再生中の演出を借用するため、ステージの複製と移動を禁止する。
+    GameplayStage(const GameplayStage&) = delete;
+    GameplayStage& operator=(const GameplayStage&) = delete;
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
-    // 成功時は光源を借用として返し、失敗時は nullptr。Scene は直後に描画用データへコピーする。
-    const AreaLightingSettings* Initialize(Game& game, std::string& error);
-    // 光源が変わった場合だけ、Initialize と同じ寿命の借用を返す。
-    const AreaLightingSettings* Update(Game& game);
-    void UpdatePresentation(float realDeltaTime) { m_FlowController.UpdatePresentation(realDeltaTime); }
-    bool IsGameplayActive() const { return m_FlowController.IsGameplayActive(); }
+    // 光源・霧の目標と漸変秒数。現在値と漸変は Scene が持つ。光源と霧を変えるのは Area だけで、演出は触らない。
+    struct LightingRequest
+    {
+        AreaLightingSettings Target;
+        float BlendSeconds = 0.0f;
+    };
+    bool Initialize(Game& game, std::string& error);
+    void Update(Game& game);
+    // 前回の受け取り以降に目標が変わっていれば返し、空にする。
+    std::optional<LightingRequest> TakeLightingRequest() { return std::exchange(m_LightingRequest, std::nullopt); }
+    void UpdatePresentation(float realDeltaTime);
+    bool IsCutscenePlaying() const { return m_Cutscenes.IsPlaying(); }
+    bool CanSkipCutscene() const { return m_Cutscenes.CanSkip(); }
+    // 暗転の進み具合を演出へ渡す。remaining は 1 から 0。
+    void SetCutsceneSkipFade(float remaining) { m_Cutscenes.SetSkipFade(remaining); }
+    // 再生中の演出を最後まで進めた結果にし、完了として関卡の流れへ渡す。
+    void SkipCutscene();
+    bool IsGameplayActive() const { return m_FlowController.IsGameplayActive() && !m_Cutscenes.IsPlaying(); }
     const StageFlowController& GetFlowController() const { return m_FlowController; }
     std::shared_ptr<PlayableCharacterBase> GetPlayer() const;
     const StageAreaDefinition* GetCurrentArea() const;
@@ -33,7 +52,10 @@ public:
     const std::string& GetSourcePath() const { return m_SourcePath; }
 
 private:
-    const AreaLightingSettings* ApplyPlayerAreaSettings(Game& game);
+    void UpdateGameplay(Game& game);
+    // 適用できた Area の選択を返す。変化がなければ空。
+    std::optional<StageAreaSelection> ApplyPlayerAreaSettings(Game& game);
+    void TryBeginDoorCutscene();
     // 関卡に wind があれば、玩家の足元へ追従する循環発射を始める。
     bool StartWind(std::string& error);
     // 粒子の地面追従へ、今の地形の高度場を渡す。地形オブジェクトが世界に入った後に呼ぶ。
@@ -46,7 +68,10 @@ private:
     std::weak_ptr<PlayableCharacterBase> m_Player;
     std::shared_ptr<const Texture> m_GroundIndicatorTexture;
     StageAreaController m_AreaController;
+    std::optional<LightingRequest> m_LightingRequest;
     StageFlowController m_FlowController;
+    DoorCutscene m_DoorCutscene;
+    bool m_HasPlayedDoorCutscene = false;
     // 発射元だけが玩家に付いて動き、発射済みの沙は世界に残る。
     std::unique_ptr<ParticleEmitter> m_WindEmitter;
     bool m_IsParticleGroundQueryReady = false;
@@ -54,4 +79,6 @@ private:
     std::uint64_t m_AppliedSettingsRevision = 0;
     std::uint64_t m_AppliedObjectRevision = 0;
 #endif
+    // 再生中の演出を破棄時に終わらせるため、演出の持ち主より後に宣言する。
+    CutsceneSystem m_Cutscenes;
 };

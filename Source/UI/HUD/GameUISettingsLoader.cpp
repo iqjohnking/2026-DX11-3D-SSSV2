@@ -23,7 +23,7 @@ bool GameUISettingsLoader::Load(GameUISettings& outSettings, std::string& error)
 GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
 {
     const std::string path = kPath;
-    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "meleeWarning"}, true, path);
+    JsonData::CheckKeys(document, {"formatVersion", "referenceWidth", "referenceHeight", "lockOn", "health", "victory", "gameOver", "justEvade", "meleeWarning", "cutsceneSkip"}, true, path);
     JsonData::RequireFormatVersion(document, 1, path);
     GameUISettings settings;
     JsonData::ReadPositive(document, "referenceWidth", settings.ReferenceWidth, path);
@@ -119,6 +119,45 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     if (settings.JustEvade.TopRatio > 1.0f)
     {
         JsonData::Fail(justEvadePath + ".topRatio", "must be 0 to 1.");
+    }
+    const std::string skipPath = path + ".cutsceneSkip";
+    const nlohmann::json& skip = JsonData::Object(document, "cutsceneSkip", path);
+    JsonData::CheckKeys(skip, {"promptSeconds", "promptFadeSeconds",
+        "right", "bottom", "iconSize", "fontSize", "textGap", "textColor", "dotTexture", "ringDotCount", "ringRadius", "ringDotSize",
+        "ringColor", "ringEmptyOpacity", "crossTexture", "crossSize", "crossColor", "shakeSeconds", "shakeDistance", "shakeFrequency"},
+        true, skipPath);
+    CutsceneSkipUISettings& skipSettings = settings.CutsceneSkip;
+    JsonData::ReadPositive(skip, "promptSeconds", skipSettings.PromptSeconds, skipPath);
+    JsonData::ReadPositive(skip, "promptFadeSeconds", skipSettings.PromptFadeSeconds, skipPath);
+    JsonData::ReadNonNegative(skip, "right", skipSettings.Right, skipPath);
+    JsonData::ReadNonNegative(skip, "bottom", skipSettings.Bottom, skipPath);
+    JsonData::ReadPositive(skip, "iconSize", skipSettings.IconSize, skipPath);
+    JsonData::ReadPositive(skip, "fontSize", skipSettings.FontSize, skipPath);
+    JsonData::ReadNonNegative(skip, "textGap", skipSettings.TextGap, skipPath);
+    JsonData::ReadColor01(skip, "textColor", skipSettings.TextColor, skipPath);
+    JsonData::Read(skip, "dotTexture", skipSettings.DotTexture, skipPath);
+    JsonData::Read(skip, "ringDotCount", skipSettings.RingDotCount, skipPath);
+    JsonData::ReadPositive(skip, "ringRadius", skipSettings.RingRadius, skipPath);
+    JsonData::ReadPositive(skip, "ringDotSize", skipSettings.RingDotSize, skipPath);
+    JsonData::ReadColor01(skip, "ringColor", skipSettings.RingColor, skipPath);
+    JsonData::ReadNonNegative(skip, "ringEmptyOpacity", skipSettings.RingEmptyOpacity, skipPath);
+    JsonData::Read(skip, "crossTexture", skipSettings.CrossTexture, skipPath);
+    JsonData::ReadPositive(skip, "crossSize", skipSettings.CrossSize, skipPath);
+    JsonData::ReadColor01(skip, "crossColor", skipSettings.CrossColor, skipPath);
+    JsonData::ReadPositive(skip, "shakeSeconds", skipSettings.ShakeSeconds, skipPath);
+    JsonData::ReadNonNegative(skip, "shakeDistance", skipSettings.ShakeDistance, skipPath);
+    JsonData::ReadNonNegative(skip, "shakeFrequency", skipSettings.ShakeFrequency, skipPath);
+    if (skipSettings.DotTexture.empty() || skipSettings.CrossTexture.empty())
+    {
+        JsonData::Fail(skipPath, "dotTexture and crossTexture must not be empty.");
+    }
+    if (skipSettings.RingDotCount < 1 || skipSettings.RingDotCount > 128)
+    {
+        JsonData::Fail(skipPath + ".ringDotCount", "must be 1 to 128.");
+    }
+    if (skipSettings.RingEmptyOpacity > 1.0f)
+    {
+        JsonData::Fail(skipPath + ".ringEmptyOpacity", "must be 0 to 1.");
     }
     return settings;
 }

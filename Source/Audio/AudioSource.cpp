@@ -47,6 +47,15 @@ bool AudioSource::IsPlaying(const std::string& name) const
     return sounds && sounds->IsSourcePlaying(m_SourceId);
 }
 
+void AudioSource::SetFade(float fade)
+{
+    if (m_SourceId == 0) return;
+    if (const std::shared_ptr<SoundManager> sounds = m_Manager.lock())
+    {
+        sounds->SetSourceFade(m_SourceId, fade);
+    }
+}
+
 bool AudioSource::Pause()
 {
     const std::shared_ptr<SoundManager> sounds = m_Manager.lock();

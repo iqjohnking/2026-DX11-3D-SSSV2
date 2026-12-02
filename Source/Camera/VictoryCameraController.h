@@ -11,6 +11,8 @@ public:
     void ResetFromCamera(const Camera& camera) override;
     void Update(Camera& camera, float deltaTime) override;
     bool IsFinished() const { return m_ElapsedSeconds >= m_DurationSeconds; }
+    // 次の Update で最後の構図にする。
+    void Finish() { m_ElapsedSeconds = m_DurationSeconds; }
 
 private:
     DirectX::SimpleMath::Vector3 m_StartPosition{};

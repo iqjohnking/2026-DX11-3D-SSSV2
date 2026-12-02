@@ -13,7 +13,7 @@ bool VictorySettingsLoader::Load(VictorySettings& outSettings, std::string& erro
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "sound", "bgmDucking", "animation", "animationBlendSeconds", "animationSpeed", "camera"}, true, path);
+        JsonData::CheckKeys(document, {"formatVersion", "sound", "bgmDucking", "animation", "animationBlendSeconds", "animationSpeed", "skippable", "camera"}, true, path);
         JsonData::RequireFormatVersion(document, 1, path);
         VictorySettings settings;
         JsonData::Read(document, "sound", settings.Sound, path);
@@ -21,6 +21,7 @@ bool VictorySettingsLoader::Load(VictorySettings& outSettings, std::string& erro
         JsonData::Read(document, "animation", settings.Animation, path);
         JsonData::Read(document, "animationBlendSeconds", settings.AnimationBlendSeconds, path);
         JsonData::Read(document, "animationSpeed", settings.AnimationSpeed, path);
+        JsonData::Read(document, "skippable", settings.IsSkippable, path);
         if (settings.Animation.empty())
         {
             JsonData::Fail(path + ".animation", "must not be empty.");

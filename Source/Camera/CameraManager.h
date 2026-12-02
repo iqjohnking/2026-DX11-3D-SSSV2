@@ -58,7 +58,13 @@ public:
     void EndPhotoMode();
     bool IsPhotoModeActive() const { return m_SavedPhotoCamera.has_value(); }
 
+    bool BeginCutscene();
+    void EndCutscene();
     bool BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings);
+    // 勝利演出の開始が途中で失敗したとき、遊び用の追従へ戻す。
+    void CancelVictory();
+    // 勝利カメラを最後の構図まで進める。演出を飛ばした時に使う。
+    void FinishVictory();
     bool IsVictoryCameraActive() const;
     bool IsVictoryFinished() const;
 
@@ -75,6 +81,7 @@ private:
     float m_HitShakeElapsedSeconds = 0.0f;
     // 通常制御の状態を残したまま、同じ Camera の表示だけ一時的に変更する。
     std::optional<Camera> m_SavedPhotoCamera;
+    std::optional<Camera> m_SavedCutsceneCamera;
     FreeCameraController m_PhotoController;
     PlayerPreferencesData m_PlayerPreferences;
     std::unique_ptr<CameraControllerBase> m_CameraController;

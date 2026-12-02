@@ -88,6 +88,7 @@
     "formatVersion": 2,
     "lighting": {
         "defaultProfileId": "default",
+        "blendSeconds": 1.0,
         "profiles": {
             "default": {
                 "directional": {

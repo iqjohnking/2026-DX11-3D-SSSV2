@@ -10,7 +10,7 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "titleTexture", "resultTexture", "backgroundMusic", "resultHoldSeconds", "loading"}, true, path);
+        JsonData::CheckKeys(document, {"formatVersion", "titleTexture", "resultTexture", "backgroundMusic", "resultHoldSeconds", "cutsceneSkip", "loading"}, true, path);
         JsonData::RequireFormatVersion(document, 1, path);
         SceneFlowData data;
         JsonData::Read(document, "titleTexture", data.TitleTexture, path);
@@ -24,6 +24,14 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
                 JsonData::Fail(path + "." + key, "must not be empty.");
             }
         }
+        const std::string skipPath = path + ".cutsceneSkip";
+        const nlohmann::json& skip = JsonData::Object(document, "cutsceneSkip", path);
+        JsonData::CheckKeys(skip, {"holdSeconds", "fadeOutSeconds", "blackSeconds", "fadeInSeconds"}, true, skipPath);
+        JsonData::ReadPositive(skip, "holdSeconds", data.CutsceneSkip.HoldSeconds, skipPath);
+        JsonData::ReadPositive(skip, "fadeOutSeconds", data.CutsceneSkip.FadeOutSeconds, skipPath);
+        JsonData::ReadNonNegative(skip, "blackSeconds", data.CutsceneSkip.BlackSeconds, skipPath);
+        JsonData::ReadPositive(skip, "fadeInSeconds", data.CutsceneSkip.FadeInSeconds, skipPath);
+
         const std::string context = path + ".loading";
         const nlohmann::json& loading = JsonData::Object(document, "loading", path);
         JsonData::CheckKeys(loading, {"texture", "columns", "rows", "frameCount", "frameWidth", "frameHeight", "paddingPixels", "framesPerSecond", "displaySize", "errorFontSize", "errorTopRatio", "errorText"}, true, context);

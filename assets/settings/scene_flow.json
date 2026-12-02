@@ -4,6 +4,12 @@
     "resultTexture": "assets/texture/result_screen_full.png",
     "backgroundMusic": "Bgm",
     "resultHoldSeconds": 0.5,
+    "cutsceneSkip": {
+        "holdSeconds": 1.0,
+        "fadeOutSeconds": 0.35,
+        "blackSeconds": 0.15,
+        "fadeInSeconds": 0.45
+    },
     "loading": {
         "texture": "assets/texture/loading/loading_atlas.dds",
         "columns": 6,

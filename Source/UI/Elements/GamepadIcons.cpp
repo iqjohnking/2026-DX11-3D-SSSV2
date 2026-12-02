@@ -160,6 +160,19 @@ void GamepadIcons::Draw(KeyboardMouseControl control, const Vector2& center, flo
     DrawTexture(m_KeyboardMouseTextures[index], center, size, opacity);
 }
 
+void GamepadIcons::DrawInput(std::string_view inputName, const Vector2& center, float size, float opacity)
+{
+    const std::optional<InputHint> hint = InputActions::GetInputHint(inputName);
+    if (!hint) return;
+    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+    if (!input || input->IsGamepadLastUsed())
+    {
+        if (hint->GamepadCount > 0) Draw(hint->Gamepad[0], center, size, opacity);
+        return;
+    }
+    if (hint->KeyboardMouseCount > 0) Draw(hint->KeyboardMouse[0], center, size, opacity);
+}
+
 void GamepadIcons::DrawTexture(const std::shared_ptr<const Texture>& texture, const Vector2& center, float size, float opacity)
 {
     if (!m_Sprite || !texture) return;

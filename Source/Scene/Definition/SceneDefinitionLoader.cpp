@@ -264,6 +264,61 @@ namespace
         return result;
     }
 
+    // 霧の色は関卡の backgroundColor を使う。砂塵の流れる向きは wind から取る。
+    DistanceFogSettings ReadDistanceFog(const Json& value, const std::string& context, const SceneDefinition& level)
+    {
+        JsonData::CheckKeys(value, {"start", "end", "strength", "dust"}, false, context);
+        for (const char* key : {"start", "end", "strength"})
+        {
+            Require(value.contains(key), context + "." + key + " is missing.");
+        }
+        DistanceFogSettings fog;
+        JsonData::Read(value, "start", fog.Start, context);
+        JsonData::Read(value, "end", fog.End, context);
+        JsonData::Read(value, "strength", fog.Strength, context);
+        Require(std::isfinite(fog.Start) && std::isfinite(fog.End) && fog.Start >= 0.0f && fog.End > fog.Start,
+            context + ".start and end must be ordered and non-negative.");
+        Require(std::isfinite(fog.Strength) && fog.Strength >= 0.0f && fog.Strength <= 1.0f,
+            context + ".strength must be within 0..1.");
+        Require(level.BackgroundColor.has_value(), context + " requires a level backgroundColor (the fog color).");
+        if (value.contains("dust"))
+        {
+            const std::string dustContext = context + ".dust";
+            const Json& dust = JsonData::Object(value, "dust", context);
+            JsonData::CheckKeys(dust, {"strength", "scale", "speed"}, true, dustContext);
+            JsonData::Read(dust, "strength", fog.DustStrength, dustContext);
+            JsonData::Read(dust, "scale", fog.DustScale, dustContext);
+            JsonData::Read(dust, "speed", fog.DustSpeed, dustContext);
+            Require(std::isfinite(fog.DustStrength) && fog.DustStrength >= 0.0f && fog.DustStrength <= 1.0f,
+                dustContext + ".strength must be within 0..1.");
+            Require(std::isfinite(fog.DustScale) && fog.DustScale > 0.0f, dustContext + ".scale must be positive.");
+            Require(std::isfinite(fog.DustSpeed) && fog.DustSpeed >= 0.0f, dustContext + ".speed must not be negative.");
+        }
+        return fog;
+    }
+
+    DustVeilSettings ReadDustVeil(const Json& value, const std::string& context, const SceneDefinition& level)
+    {
+        JsonData::CheckKeys(value, {"color", "strength", "height", "start", "streakScale", "speed"}, true, context);
+        DustVeilSettings veil;
+        JsonData::Read(value, "color", veil.Color, context);
+        JsonData::Read(value, "strength", veil.Strength, context);
+        JsonData::Read(value, "height", veil.Height, context);
+        JsonData::Read(value, "start", veil.Start, context);
+        JsonData::Read(value, "streakScale", veil.StreakScale, context);
+        JsonData::Read(value, "speed", veil.Speed, context);
+        Require(std::isfinite(veil.Color.x) && std::isfinite(veil.Color.y) && std::isfinite(veil.Color.z) &&
+            veil.Color.x >= 0.0f && veil.Color.y >= 0.0f && veil.Color.z >= 0.0f &&
+            veil.Color.x <= 1.0f && veil.Color.y <= 1.0f && veil.Color.z <= 1.0f, context + ".color must be three numbers within 0..1.");
+        Require(std::isfinite(veil.Strength) && veil.Strength >= 0.0f && veil.Strength <= 1.0f, context + ".strength must be within 0..1.");
+        Require(std::isfinite(veil.Height) && veil.Height > 0.0f, context + ".height must be positive.");
+        Require(std::isfinite(veil.Start) && veil.Start >= 0.0f, context + ".start must not be negative.");
+        Require(std::isfinite(veil.StreakScale) && veil.StreakScale > 0.0f, context + ".streakScale must be positive.");
+        Require(std::isfinite(veil.Speed) && veil.Speed >= 0.0f, context + ".speed must not be negative.");
+        Require(level.Wind.has_value(), context + " requires Level.wind (the flow direction).");
+        return veil;
+    }
+
     AtlasCellRect ReadAtlasRect(const Json& atlas, const char* key, const std::string& context)
     {
         const std::string path = context + "." + key;
@@ -537,36 +592,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
         }
         if (document.contains("distanceFog"))
         {
-            const std::string context = "Level.distanceFog";
-            const Json& value = JsonData::Object(document, "distanceFog", "Level");
-            JsonData::CheckKeys(value, {"start", "end", "strength", "dust"}, false, context);
-            for (const char* key : {"start", "end", "strength"})
-            {
-                Require(value.contains(key), context + "." + key + " is missing.");
-            }
-            DistanceFogSettings fog;
-            JsonData::Read(value, "start", fog.Start, context);
-            JsonData::Read(value, "end", fog.End, context);
-            JsonData::Read(value, "strength", fog.Strength, context);
-            Require(std::isfinite(fog.Start) && std::isfinite(fog.End) && fog.Start >= 0.0f && fog.End > fog.Start,
-                context + ".start and end must be ordered and non-negative.");
-            Require(std::isfinite(fog.Strength) && fog.Strength >= 0.0f && fog.Strength <= 1.0f,
-                context + ".strength must be within 0..1.");
-            Require(result.BackgroundColor.has_value(), context + " requires a level backgroundColor (the fog color).");
-            if (value.contains("dust"))
-            {
-                const std::string dustContext = context + ".dust";
-                const Json& dust = JsonData::Object(value, "dust", context);
-                JsonData::CheckKeys(dust, {"strength", "scale", "speed"}, true, dustContext);
-                JsonData::Read(dust, "strength", fog.DustStrength, dustContext);
-                JsonData::Read(dust, "scale", fog.DustScale, dustContext);
-                JsonData::Read(dust, "speed", fog.DustSpeed, dustContext);
-                Require(std::isfinite(fog.DustStrength) && fog.DustStrength >= 0.0f && fog.DustStrength <= 1.0f,
-                    dustContext + ".strength must be within 0..1.");
-                Require(std::isfinite(fog.DustScale) && fog.DustScale > 0.0f, dustContext + ".scale must be positive.");
-                Require(std::isfinite(fog.DustSpeed) && fog.DustSpeed >= 0.0f, dustContext + ".speed must not be negative.");
-            }
-            result.DistanceFog = fog;
+            result.DistanceFog = ReadDistanceFog(JsonData::Object(document, "distanceFog", "Level"), "Level.distanceFog", result);
         }
         if (document.contains("wind"))
         {
@@ -582,26 +608,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
         }
         if (document.contains("dustVeil"))
         {
-            const std::string context = "Level.dustVeil";
-            const Json& value = JsonData::Object(document, "dustVeil", "Level");
-            JsonData::CheckKeys(value, {"color", "strength", "height", "start", "streakScale", "speed"}, true, context);
-            DustVeilSettings veil;
-            JsonData::Read(value, "color", veil.Color, context);
-            JsonData::Read(value, "strength", veil.Strength, context);
-            JsonData::Read(value, "height", veil.Height, context);
-            JsonData::Read(value, "start", veil.Start, context);
-            JsonData::Read(value, "streakScale", veil.StreakScale, context);
-            JsonData::Read(value, "speed", veil.Speed, context);
-            Require(std::isfinite(veil.Color.x) && std::isfinite(veil.Color.y) && std::isfinite(veil.Color.z) &&
-                veil.Color.x >= 0.0f && veil.Color.y >= 0.0f && veil.Color.z >= 0.0f &&
-                veil.Color.x <= 1.0f && veil.Color.y <= 1.0f && veil.Color.z <= 1.0f, context + ".color must be three numbers within 0..1.");
-            Require(std::isfinite(veil.Strength) && veil.Strength >= 0.0f && veil.Strength <= 1.0f, context + ".strength must be within 0..1.");
-            Require(std::isfinite(veil.Height) && veil.Height > 0.0f, context + ".height must be positive.");
-            Require(std::isfinite(veil.Start) && veil.Start >= 0.0f, context + ".start must not be negative.");
-            Require(std::isfinite(veil.StreakScale) && veil.StreakScale > 0.0f, context + ".streakScale must be positive.");
-            Require(std::isfinite(veil.Speed) && veil.Speed >= 0.0f, context + ".speed must not be negative.");
-            Require(result.Wind.has_value(), context + " requires Level.wind (the flow direction).");
-            result.DustVeil = veil;
+            result.DustVeil = ReadDustVeil(JsonData::Object(document, "dustVeil", "Level"), "Level.dustVeil", result);
         }
         // 砂塵の流れる向きは風から取る。
         Require(!result.DistanceFog || result.DistanceFog->DustStrength <= 0.0f || result.Wind.has_value(),
@@ -623,6 +630,44 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             result.Objects.push_back(std::move(definition));
         }
         Require(players == 1, "Level requires exactly one Lucian player.");
+        if (document.contains("doorCutscene"))
+        {
+            const std::string context = "Level.doorCutscene";
+            const Json& value = JsonData::Object(document, "doorCutscene", "Level");
+            JsonData::CheckKeys(value, {"doorId", "triggerMin", "triggerMax", "cameraPosition", "cameraTarget",
+                "cameraBlendSeconds", "openSeconds", "holdSeconds", "dropDistance", "shakeDistance", "shakeFrequency",
+                "smokeEffect", "smokePositions", "skippable"}, true, context);
+            DoorCutsceneSettings settings;
+            JsonData::Read(value, "doorId", settings.DoorId, context);
+            const SceneObjectDefinition* door = result.FindObject(settings.DoorId);
+            Require(door && door->IsActive && door->Type == SceneObjectType::StagePlatform && !door->IsCollisionOnly,
+                context + ".doorId must name a visible active StagePlatform.");
+            JsonData::Read(value, "triggerMin", settings.TriggerBounds.Min, context);
+            JsonData::Read(value, "triggerMax", settings.TriggerBounds.Max, context);
+            const Vector3 triggerSize = settings.TriggerBounds.Max - settings.TriggerBounds.Min;
+            Require(triggerSize.x > 0.0f && triggerSize.y > 0.0f && triggerSize.z > 0.0f,
+                context + ".triggerMax must exceed triggerMin.");
+            JsonData::Read(value, "cameraPosition", settings.CameraPosition, context);
+            JsonData::Read(value, "cameraTarget", settings.CameraTarget, context);
+            const Vector3 shotView = settings.CameraTarget - settings.CameraPosition;
+            Require(shotView.Cross(Vector3::Up).LengthSquared() > 1.0e-6f, context + ".cameraTarget gives an invalid view.");
+            JsonData::ReadPositive(value, "cameraBlendSeconds", settings.CameraBlendSeconds, context);
+            JsonData::ReadPositive(value, "openSeconds", settings.OpenSeconds, context);
+            JsonData::ReadNonNegative(value, "holdSeconds", settings.HoldSeconds, context);
+            JsonData::ReadPositive(value, "dropDistance", settings.DropDistance, context);
+            JsonData::ReadNonNegative(value, "shakeDistance", settings.ShakeDistance, context);
+            JsonData::ReadNonNegative(value, "shakeFrequency", settings.ShakeFrequency, context);
+            JsonData::Read(value, "smokeEffect", settings.SmokeEffect, context);
+            JsonData::Read(value, "skippable", settings.IsSkippable, context);
+            Require(!settings.SmokeEffect.empty(), context + ".smokeEffect must name a looping effect.");
+            const Json& smokePositions = value.at("smokePositions");
+            Require(smokePositions.is_array() && !smokePositions.empty(), context + ".smokePositions requires at least one position.");
+            for (const Json& position : smokePositions)
+            {
+                settings.SmokePositions.push_back(Vector(position));
+            }
+            result.DoorCutscene = std::move(settings);
+        }
         const nlohmann::json& camera = document.at("camera");
         Require(camera.is_object(), "camera must be an object.");
         result.DefaultCameraProfileId = camera.at("defaultProfileId").get<std::string>();
@@ -643,11 +688,25 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
         const nlohmann::json& lighting = document.at("lighting");
         Require(lighting.is_object(), "lighting must be an object.");
         result.DefaultLightingProfileId = lighting.at("defaultProfileId").get<std::string>();
+        Require(lighting.contains("blendSeconds"), "lighting.blendSeconds is missing.");
+        JsonData::ReadNonNegative(lighting, "blendSeconds", result.LightingBlendSeconds, "lighting");
         Require(lighting.at("profiles").is_object(), "lighting.profiles must be an object.");
         for (const auto& [id, value] : lighting.at("profiles").items())
         {
             Require(!id.empty(), "Lighting profile ID must not be empty.");
-            result.LightingProfiles.emplace(id, ReadLighting(value));
+            AreaLightingSettings profile = ReadLighting(value);
+            const std::string context = "lighting.profiles." + id;
+            if (value.contains("distanceFog"))
+            {
+                profile.DistanceFog = ReadDistanceFog(JsonData::Object(value, "distanceFog", context), context + ".distanceFog", result);
+                Require(profile.DistanceFog->DustStrength <= 0.0f || result.Wind.has_value(),
+                    context + ".distanceFog.dust requires Level.wind (the flow direction).");
+            }
+            if (value.contains("dustVeil"))
+            {
+                profile.DustVeil = ReadDustVeil(JsonData::Object(value, "dustVeil", context), context + ".dustVeil", result);
+            }
+            result.LightingProfiles.emplace(id, std::move(profile));
         }
         Require(result.CameraProfiles.contains(result.DefaultCameraProfileId), "Default camera profile was not found.");
         Require(result.LightingProfiles.contains(result.DefaultLightingProfileId), "Default lighting profile was not found.");
@@ -701,6 +760,12 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
                 "Unknown camera profile in area: " + area.Id);
             Require(area.LightingProfileId.empty() || result.LightingProfiles.contains(area.LightingProfileId),
                 "Unknown lighting profile in area: " + area.Id);
+            if (value.contains("lightingBlendSeconds"))
+            {
+                float seconds = 0.0f;
+                JsonData::ReadNonNegative(value, "lightingBlendSeconds", seconds, "stageAreas." + area.Id);
+                area.LightingBlendSeconds = seconds;
+            }
             area.MovementSettings = ReadMovement(value.value("movementSettings", Json::object()));
             area.RailPathId = value.value("railPathId", "");
             Require(area.RailPathId.empty() || result.RailPaths.contains(area.RailPathId),

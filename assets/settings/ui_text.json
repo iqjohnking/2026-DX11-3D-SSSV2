@@ -33,6 +33,7 @@
         "prompt.loadErrorReturnToTitle": { "en": "!input(pause) Return to Title", "ja": "!input(pause) タイトル画面に戻る", "zh-TW": "!input(pause) 返回標題畫面" },
         "prompt.holdForResult": { "en": "Hold !input(menuConfirm) to view results", "ja": "!input(menuConfirm) 長押しでリザルトへ", "zh-TW": "長按 !input(menuConfirm) 前往結算畫面" },
         "prompt.retry": { "en": "!input(menuConfirm) Retry", "ja": "!input(menuConfirm) リトライ", "zh-TW": "!input(menuConfirm) 重試" },
+        "prompt.holdToSkip": { "en": "Hold to skip", "ja": "長押しでスキップ", "zh-TW": "長按跳過" },
         "pause.confirm.resetPage": { "en": "Reset this tab to defaults?", "ja": "このページの設定を初期値に戻しますか？", "zh-TW": "要將此分頁恢復預設值嗎？" },
         "pause.confirm.returnToTitle": { "en": "Return to the title screen?", "ja": "タイトル画面に戻りますか？", "zh-TW": "要返回標題畫面嗎？" },
         "pause.confirm.resetItem": { "en": "Reset this item to its default?", "ja": "この項目を初期値に戻しますか？", "zh-TW": "要將此項目恢復預設值嗎？" },

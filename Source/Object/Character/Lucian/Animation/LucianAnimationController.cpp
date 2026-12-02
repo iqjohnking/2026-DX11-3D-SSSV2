@@ -908,3 +908,14 @@ bool LucianAnimationController::PlayVictory(const std::string& name, float blend
     m_ActionClock.Play(GetClip(*state), false, speed, 0.0f);
     return true;
 }
+
+void LucianAnimationController::FinishVictory()
+{
+    if (!m_PlayingVictorySpeed.has_value()) return;
+
+    // 合成の途中でも、最後の姿勢だけを表示する。
+    const float speed = m_PlayingVictorySpeed.value();
+    m_Animator.Play(GetClip(m_AnimationState), false, speed, 1.0f);
+    m_Animator.SetHoldNormalizedTime(1.0f);
+    m_ActionClock.Play(GetClip(m_AnimationState), false, speed, 1.0f);
+}

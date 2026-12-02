@@ -18,5 +18,6 @@ struct VictorySettings
     std::string Animation;
     float AnimationBlendSeconds = 0.0f;
     float AnimationSpeed = 1.0f;
+    bool IsSkippable = false;
     VictoryCameraSettings Camera;
 };

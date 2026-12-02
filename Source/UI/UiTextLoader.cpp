@@ -50,6 +50,7 @@ namespace
         "prompt.loadErrorReturnToTitle",
         "prompt.holdForResult",
         "prompt.retry",
+        "prompt.holdToSkip",
         "pause.confirm.resetPage",
         "pause.confirm.returnToTitle",
         "pause.confirm.resetItem",

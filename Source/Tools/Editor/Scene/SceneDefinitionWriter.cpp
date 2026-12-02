@@ -139,14 +139,42 @@ namespace
     }
 
     // 光源と Toon の設定を一つの JSON データにまとめる。
+    Json WriteDistanceFog(const DistanceFogSettings& fog)
+    {
+        Json result = {{"start", Number(fog.Start)}, {"end", Number(fog.End)}, {"strength", Number(fog.Strength)}};
+        if (fog.DustScale > 0.0f || fog.DustStrength > 0.0f)
+        {
+            result["dust"] = {{"strength", Number(fog.DustStrength)}, {"scale", Number(fog.DustScale)},
+                {"speed", Number(fog.DustSpeed)}};
+        }
+        return result;
+    }
+
+    Json WriteDustVeil(const DustVeilSettings& veil)
+    {
+        return {{"color", JsonData::Numbers(veil.Color)}, {"strength", Number(veil.Strength)},
+            {"height", Number(veil.Height)}, {"start", Number(veil.Start)}, {"streakScale", Number(veil.StreakScale)},
+            {"speed", Number(veil.Speed)}};
+    }
+
     Json WriteLighting(const AreaLightingSettings& settings)
     {
         const Vector4& direction = settings.Directional.Direction;
-        return {{"directional", {{"ambient", WriteColor(settings.Directional.Ambient)},
+        Json result = {{"directional", {{"ambient", WriteColor(settings.Directional.Ambient)},
             {"diffuse", WriteColor(settings.Directional.Diffuse)},
             {"direction", Json::array({Number(direction.x), Number(direction.y), Number(direction.z)})}}},
             {"toon", {{"body", WriteToonArea(settings.Toon.BodyToon)},
                 {"face", WriteToonArea(settings.Toon.FaceToon)}}}};
+        // 上書きしない霧は書かず、関卡の霧を使わせる。
+        if (settings.DistanceFog)
+        {
+            result["distanceFog"] = WriteDistanceFog(*settings.DistanceFog);
+        }
+        if (settings.DustVeil)
+        {
+            result["dustVeil"] = WriteDustVeil(*settings.DustVeil);
+        }
+        return result;
     }
 }
 
@@ -240,14 +268,35 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {
             areas.back()["railPathId"] = area.RailPathId;
         }
+        if (area.LightingBlendSeconds)
+        {
+            areas.back()["lightingBlendSeconds"] = Number(*area.LightingBlendSeconds);
+        }
     }
     Json document = {{"formatVersion", 2}, {"name", definition.Name}, {"playerId", definition.PlayerId},
         {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
         {"camera", {{"position", Vector(definition.CameraPosition)}, {"target", Vector(definition.CameraTarget)},
             {"nearPlane", Number(definition.NearPlane)}, {"farPlane", Number(definition.FarPlane)},
             {"defaultProfileId", definition.DefaultCameraProfileId}, {"profiles", std::move(cameras)}}},
-        {"lighting", {{"defaultProfileId", definition.DefaultLightingProfileId}, {"profiles", std::move(lighting)}}},
+        {"lighting", {{"defaultProfileId", definition.DefaultLightingProfileId},
+            {"blendSeconds", Number(definition.LightingBlendSeconds)}, {"profiles", std::move(lighting)}}},
         {"stageAreas", std::move(areas)}};
+    if (const std::optional<DoorCutsceneSettings>& cutscene = definition.DoorCutscene)
+    {
+        Json smokePositions = Json::array();
+        for (const Vector3& position : cutscene->SmokePositions)
+        {
+            smokePositions.push_back(Vector(position));
+        }
+        document["doorCutscene"] = {{"doorId", cutscene->DoorId},
+            {"triggerMin", Vector(cutscene->TriggerBounds.Min)}, {"triggerMax", Vector(cutscene->TriggerBounds.Max)},
+            {"cameraPosition", Vector(cutscene->CameraPosition)}, {"cameraTarget", Vector(cutscene->CameraTarget)},
+            {"cameraBlendSeconds", Number(cutscene->CameraBlendSeconds)}, {"openSeconds", Number(cutscene->OpenSeconds)},
+            {"holdSeconds", Number(cutscene->HoldSeconds)}, {"dropDistance", Number(cutscene->DropDistance)},
+            {"shakeDistance", Number(cutscene->ShakeDistance)}, {"shakeFrequency", Number(cutscene->ShakeFrequency)},
+            {"smokeEffect", cutscene->SmokeEffect}, {"skippable", cutscene->IsSkippable},
+            {"smokePositions", std::move(smokePositions)}};
+    }
     if (!definition.RailPaths.empty())
     {
         Json paths = Json::object();
@@ -287,20 +336,11 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     }
     if (definition.DistanceFog)
     {
-        const DistanceFogSettings& fog = *definition.DistanceFog;
-        document["distanceFog"] = {{"start", Number(fog.Start)}, {"end", Number(fog.End)}, {"strength", Number(fog.Strength)}};
-        if (fog.DustScale > 0.0f || fog.DustStrength > 0.0f)
-        {
-            document["distanceFog"]["dust"] = {{"strength", Number(fog.DustStrength)}, {"scale", Number(fog.DustScale)},
-                {"speed", Number(fog.DustSpeed)}};
-        }
+        document["distanceFog"] = WriteDistanceFog(*definition.DistanceFog);
     }
     if (definition.DustVeil)
     {
-        const DustVeilSettings& veil = *definition.DustVeil;
-        document["dustVeil"] = {{"color", JsonData::Numbers(veil.Color)}, {"strength", Number(veil.Strength)},
-            {"height", Number(veil.Height)}, {"start", Number(veil.Start)}, {"streakScale", Number(veil.StreakScale)},
-            {"speed", Number(veil.Speed)}};
+        document["dustVeil"] = WriteDustVeil(*definition.DustVeil);
     }
     if (definition.Wind)
     {

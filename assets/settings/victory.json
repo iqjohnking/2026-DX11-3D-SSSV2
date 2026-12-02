@@ -5,6 +5,7 @@
     "animation": "CombatIdle",
     "animationBlendSeconds": 0.3,
     "animationSpeed": 1.0,
+    "skippable": true,
     "camera": {
         "positionOffset": [
             0.0,

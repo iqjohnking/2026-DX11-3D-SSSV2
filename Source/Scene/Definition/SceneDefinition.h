@@ -82,7 +82,26 @@ struct StageAreaDefinition
     std::string RailPathId;
     std::string CameraProfileId;
     std::string LightingProfileId;
+    // この Area に入る時の光源の漸変秒数。空なら関卡の LightingBlendSeconds。
+    std::optional<float> LightingBlendSeconds;
     AreaMovementSettings MovementSettings;
+};
+
+struct DoorCutsceneSettings
+{
+    std::string DoorId;
+    BoundingBoxAABB TriggerBounds{};
+    DirectX::SimpleMath::Vector3 CameraPosition{};
+    DirectX::SimpleMath::Vector3 CameraTarget{};
+    float CameraBlendSeconds = 0.0f;
+    float OpenSeconds = 0.0f;
+    float HoldSeconds = 0.0f;
+    float DropDistance = 0.0f;
+    float ShakeDistance = 0.0f;
+    float ShakeFrequency = 0.0f;
+    std::string SmokeEffect;
+    std::vector<DirectX::SimpleMath::Vector3> SmokePositions;
+    bool IsSkippable = false;
 };
 
 // ゲームの読み込みとエディターが共用する、ステージ全体の配置データ。
@@ -127,12 +146,15 @@ struct SceneDefinition
     std::optional<DustVeilSettings> DustVeil;
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
+    std::optional<DoorCutsceneSettings> DoorCutscene;
     std::map<std::string, std::vector<DirectX::SimpleMath::Vector3>> RailPaths;
     AreaMovementSettings DefaultMovementSettings;
     std::string DefaultCameraProfileId = "default";
     std::string DefaultLightingProfileId = "default";
     std::map<std::string, AreaCameraSettings> CameraProfiles;
     std::map<std::string, AreaLightingSettings> LightingProfiles;
+    // Area を切り替える時の光源・霧の漸変秒数。0 は即時。
+    float LightingBlendSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 CameraPosition{4.0f, 2.3f, -7.0f};
     DirectX::SimpleMath::Vector3 CameraTarget{0.0f, 0.9f, -3.0f};
     float NearPlane = 0.1f;
@@ -174,6 +196,20 @@ struct SceneDefinition
         }
 
         return nullptr;
+    }
+    // profile の霧が空なら関卡の霧で埋め、描画にそのまま使える光源を返す。Id の存在は Loader で確認済み。
+    AreaLightingSettings GetResolvedLighting(const std::string& profileId) const
+    {
+        AreaLightingSettings lighting = LightingProfiles.at(profileId);
+        if (!lighting.DistanceFog)
+        {
+            lighting.DistanceFog = DistanceFog;
+        }
+        if (!lighting.DustVeil)
+        {
+            lighting.DustVeil = DustVeil;
+        }
+        return lighting;
     }
     // Id の項目を削除する。Id は一意なので最初の一件だけを消す。削除した場合は true。
     bool RemoveObject(const std::string& id)

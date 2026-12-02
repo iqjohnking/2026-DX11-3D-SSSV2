@@ -961,7 +961,7 @@ bool Game::UpdatePauseMenu()
     const SceneBase* scene = m_SceneManager->GetCurrentScene();
     if (!m_PauseMenu->IsOpen())
     {
-        if (!scene || scene->GetName() != SceneName::GAME || !m_InputActions->IsPressed(InputAction::Pause)) return false;
+        if (!scene || scene->GetName() != SceneName::GAME || !scene->CanPause() || !m_InputActions->IsPressed(InputAction::Pause)) return false;
 
         m_PauseMenu->Open(ShadowMapPass::ToPlayerQuality(m_ShadowMapPass.GetSettings()));
         m_CameraManager->ClearHitShake();

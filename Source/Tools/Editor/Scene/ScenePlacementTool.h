@@ -18,7 +18,9 @@ public:
     void Reset();
     void BeginPlacement(SceneObjectType type, int buildingIndex = 1);
     void DrawControls(SceneEditor& editor);
-    SceneRailCornerTool& GetRailCornerTool() { return m_RailCornerTool; }
+    bool BeginRailCorner(const std::string& areaId, const std::string& pathId,
+        const std::vector<DirectX::SimpleMath::Vector3>& points, std::size_t cornerIndex);
+    void DrawRailCornerControls(SceneEditor& editor);
     void UpdateAndDraw(SceneEditor& editor, const SceneDefinitionApplier& objects,
         const Camera& camera, const InputActions& input, float width, float height);
     // 上端の列に出す現在の操作名と、左クリックで起きることの説明。

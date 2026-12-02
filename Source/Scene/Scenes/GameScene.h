@@ -8,6 +8,8 @@
 #include "Tools/Editor/ImGui_CombatHUD.h"
 #endif
 
+struct CutsceneSkipSettings;
+
 // ステージと UI を持ち、ステージの終了要求を Scene の切り替えへつなぐ。
 class GameScene final : public SceneBase
 {
@@ -32,7 +34,9 @@ public:
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
     void Update(Game& game, float deltaTime) override;
     void UpdateUI(float realDeltaTime) override;
-    bool IsGameplayActive() const override { return m_Stage.IsGameplayActive(); }
+    bool IsGameplayActive() const override { return m_SkipFade == SkipFade::None && m_Stage.IsGameplayActive(); }
+    // 暗転から明けるまではポーズさせない。ポーズ中は更新が止まり、黒が残るため。
+    bool CanPause() const override { return m_SkipFade == SkipFade::None; }
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
     const StageAreaDefinition* GetCurrentArea() const { return m_Stage.GetCurrentArea(); }
@@ -40,6 +44,13 @@ public:
     const std::string& GetSourcePath() const { return m_Stage.GetSourcePath(); }
 
 private:
+    // 長押しで暗転し、画面が戻るまで遊びもリザルト操作も進めない。
+    void UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float deltaTime);
+    void ResetCutsceneSkipInput();
+    // ステージが決めた光源の目標を、この場面の漸変へ渡す。
+    void ApplyStageLighting();
+
+    enum class SkipFade { None, Out, Black, In };
     GameplayStage m_Stage;
     std::shared_ptr<const Texture> m_SkyboxTexture;
     GameUIManager m_UIManager;
@@ -52,6 +63,17 @@ private:
     // 演出中に押し続けていた確認入力は、いったん放すまで受け付けない。
     bool m_IsEndPromptInputArmed = false;
     float m_ResultHeldSeconds = 0.0f;
+    bool m_IsPresentationStartingThisFrame = false;
+    SkipFade m_SkipFade = SkipFade::None;
+    float m_SkipFadeAlpha = 0.0f;
+    float m_SkipBlackSeconds = 0.0f;
+    // 演出の前から押していた確認入力は、いったん放すまで長押しに数えない。
+    bool m_IsSkipInputArmed = false;
+    float m_SkipHoldSeconds = 0.0f;
+    // 最後の入力からの秒数。提示はこの間だけ出し、その後で消える。
+    float m_SkipPromptElapsed = 0.0f;
+    bool m_IsSkipPromptShown = false;
+    std::optional<float> m_SkipDeniedElapsed;
     // 遠景の砂塵が流れた量（ワールド単位の XZ）。ゲーム時間で進み、雑音の一周期ごとに巻き戻す。
     DirectX::SimpleMath::Vector2 m_DustOffset{};
     // 低空の紗幕の筋が風下へ流れた距離。雑音の一周期ごとに巻き戻す。

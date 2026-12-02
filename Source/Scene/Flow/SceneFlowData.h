@@ -2,13 +2,22 @@
 
 #include <string>
 
-// タイトル・結果・読み込み画面で共用する設定ファイルの内容。
+struct CutsceneSkipSettings
+{
+    float HoldSeconds = 0.0f;
+    float FadeOutSeconds = 0.0f;
+    float BlackSeconds = 0.0f;
+    float FadeInSeconds = 0.0f;
+};
+
+// 場面の進行と読み込み画面で使う設定。
 struct SceneFlowData
 {
     std::string TitleTexture;
     std::string ResultTexture;
     std::string BackgroundMusic;
     float ResultHoldSeconds = 0.0f;
+    CutsceneSkipSettings CutsceneSkip;
     std::string LoadingTexture;
     int Columns = 0;
     int Rows = 0;

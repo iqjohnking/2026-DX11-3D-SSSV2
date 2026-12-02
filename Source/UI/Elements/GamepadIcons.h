@@ -24,6 +24,8 @@ public:
     void Shutdown();
     void Draw(GamepadControl control, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
     void Draw(KeyboardMouseControl control, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
+    // 操作名に割り当てた最初の画像を、最後に使った装置で描く。
+    void DrawInput(std::string_view inputName, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
     // 文中の !input(名前) を、最後に使った装置の画像に置き換えて横に並べる。未知の名前は原文のまま描いて報告する。
     bool DrawInputPrompts(TextRenderer& text, const TextStyle& style, const UiTextData& texts, std::span<const UiTextId> prompts,
         const DirectX::SimpleMath::Vector2& position, const DirectX::SimpleMath::Vector2& size, bool isShadow = false);

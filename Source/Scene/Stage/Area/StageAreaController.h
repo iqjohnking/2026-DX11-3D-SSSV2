@@ -8,7 +8,9 @@ struct StageAreaSelection
     AreaMovementSettings MovementSettings;
     // 戻り値の参照先はステージデータ。受け手は設定値をコピーし、ポインタを保持しない。
     const AreaCameraSettings* CameraSettings = nullptr;
-    const AreaLightingSettings* LightingSettings = nullptr;
+    // 関卡の霧で埋めた光源と、そこへ移る漸変秒数。
+    AreaLightingSettings LightingSettings;
+    float LightingBlendSeconds = 0.0f;
 };
 
 // 位置と定義だけから設定を選ぶ。オブジェクト、Manager、Scene は参照しない。

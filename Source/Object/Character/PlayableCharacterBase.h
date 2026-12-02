@@ -50,6 +50,8 @@ public:
     virtual bool BeginVictory(const VictorySettings& settings) { (void)settings; return false; }
     virtual void UpdateVictory(float deltaTime) { (void)deltaTime; }
     virtual bool IsVictoryFinished() const { return true; }
+    // 勝利の決めポーズを最後の姿勢まで進める。演出を飛ばした時に使う。
+    virtual void FinishVictory() {}
     // 死亡した後、キャラクター固有の死亡演出が終わったら true。
     virtual bool IsDeathPresentationFinished() const { return GetHealth() <= 0; }
     // 区画が切り替わったときに場面が呼ぶ。移動の制約と入力の扱いはキャラクターが決める。

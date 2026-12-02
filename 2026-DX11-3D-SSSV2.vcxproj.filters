@@ -1726,11 +1726,17 @@
     <ClInclude Include="Source\Scene\Stage\Area\StageAreaController.h">
       <Filter>Source\Scene\Stage\Area</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Scene\LightingBlender.h">
+      <Filter>Source\Scene</Filter>
+    </ClInclude>
     <ClCompile Include="Source\Scene\Definition\SceneDefinitionLoader.cpp">
       <Filter>Source\Scene\Definition</Filter>
     </ClCompile>
     <ClCompile Include="Source\Scene\Stage\Area\StageAreaController.cpp">
       <Filter>Source\Scene\Stage\Area</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\LightingBlender.cpp">
+      <Filter>Source\Scene</Filter>
     </ClCompile>
     <None Include="assets\stage\v2_test.json">
       <Filter>assets\stage</Filter>
@@ -1868,6 +1874,9 @@
     <ClInclude Include="Source\UI\HUD\HealthUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
+    <ClInclude Include="Source\UI\HUD\CutsceneSkipUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
     <ClInclude Include="Source\UI\HUD\MeleeWarningUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
@@ -1896,6 +1905,9 @@
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\CutsceneSkipUI.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\MeleeWarningUI.cpp">
@@ -2108,6 +2120,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Scene\Stage\CutsceneSystem.h">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Scene\Stage\GameplayStage.h">
       <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
@@ -2117,6 +2132,12 @@
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Scene\Stage\Flow\DoorCutscene.h">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Stage\Flow\DoorCutscene.cpp">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClCompile>

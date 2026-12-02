@@ -50,6 +50,28 @@
         "fontSize": 32.0,
         "topRatio": 0.25
     },
+    "cutsceneSkip": {
+        "promptSeconds": 2.5,
+        "promptFadeSeconds": 0.4,
+        "right": 72.0,
+        "bottom": 64.0,
+        "iconSize": 40.0,
+        "fontSize": 26.0,
+        "textGap": 34.0,
+        "textColor": [1.0, 1.0, 1.0, 0.9],
+        "dotTexture": "assets/texture/ui/cutscene_skip_dot.png",
+        "ringDotCount": 24,
+        "ringRadius": 30.0,
+        "ringDotSize": 6.0,
+        "ringColor": [1.0, 1.0, 1.0, 1.0],
+        "ringEmptyOpacity": 0.25,
+        "crossTexture": "assets/texture/ui/cutscene_skip_cross.png",
+        "crossSize": 40.0,
+        "crossColor": [0.95, 0.25, 0.2, 1.0],
+        "shakeSeconds": 0.4,
+        "shakeDistance": 6.0,
+        "shakeFrequency": 18.0
+    },
     "victory": {
         "text": "ステージクリア",
         "fontSize": 64.0,

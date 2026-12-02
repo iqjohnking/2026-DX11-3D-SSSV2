@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <utility>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -401,6 +402,22 @@ void ScenePlacementTool::BeginPlacement(SceneObjectType type, int buildingIndex)
     Reset();
     m_Template = SceneEditor::CreateObjectDefinition(type, buildingIndex);
     m_Operation = Operation::Place;
+}
+
+bool ScenePlacementTool::BeginRailCorner(const std::string& areaId, const std::string& pathId,
+    const std::vector<Vector3>& points, std::size_t cornerIndex)
+{
+    SceneRailCornerTool corner;
+    if (!corner.Begin(areaId, pathId, points, cornerIndex)) return false;
+
+    Reset();
+    m_RailCornerTool = std::move(corner);
+    return true;
+}
+
+void ScenePlacementTool::DrawRailCornerControls(SceneEditor& editor)
+{
+    m_RailCornerTool.DrawControls(editor);
 }
 
 Vector3 ScenePlacementTool::SnapPosition(Vector3 position) const

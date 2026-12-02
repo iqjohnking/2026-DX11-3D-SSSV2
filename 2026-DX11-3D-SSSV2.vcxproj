@@ -858,8 +858,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Definition\SceneObjectType.h" />
     <ClInclude Include="Source\Scene\Definition\SceneDefinitionLoader.h" />
     <ClInclude Include="Source\Scene\Stage\Area\StageAreaController.h" />
+    <ClInclude Include="Source\Scene\LightingBlender.h" />
     <ClCompile Include="Source\Scene\Definition\SceneDefinitionLoader.cpp" />
     <ClCompile Include="Source\Scene\Stage\Area\StageAreaController.cpp" />
+    <ClCompile Include="Source\Scene\LightingBlender.cpp" />
     <None Include="assets\stage\v2_test.json" />
   </ItemGroup>
   <ItemGroup>
@@ -935,6 +937,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\UI\HUD\GameUISettingsLoader.h" />
     <ClInclude Include="Source\UI\HUD\LockOnUI.h" />
     <ClInclude Include="Source\UI\HUD\HealthUI.h" />
+    <ClInclude Include="Source\UI\HUD\CutsceneSkipUI.h" />
     <ClInclude Include="Source\UI\HUD\MeleeWarningUI.h" />
     <ClInclude Include="Source\UI\HUD\VictoryUI.h" />
     <ClInclude Include="Source\UI\HUD\GameOverUI.h" />
@@ -945,6 +948,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\GameUISettingsLoader.cpp" />
     <ClCompile Include="Source\UI\HUD\LockOnUI.cpp" />
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\CutsceneSkipUI.cpp" />
     <ClCompile Include="Source\UI\HUD\MeleeWarningUI.cpp" />
     <ClCompile Include="Source\UI\HUD\VictoryUI.cpp" />
     <ClCompile Include="Source\UI\HUD\GameOverUI.cpp" />
@@ -1073,6 +1077,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\Scene\Stage\CutsceneSystem.h" />
+    <ClInclude Include="Source\Scene\Stage\Flow\DoorCutscene.h" />
+    <ClCompile Include="Source\Scene\Stage\Flow\DoorCutscene.cpp" />
     <ClInclude Include="Source\Scene\Stage\GameplayStage.h" />
     <ClCompile Include="Source\Scene\Stage\GameplayStage.cpp" />
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h" />

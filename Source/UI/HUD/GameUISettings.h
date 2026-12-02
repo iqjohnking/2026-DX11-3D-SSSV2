@@ -62,6 +62,33 @@ struct JustEvadeUISettings
     float TopRatio = 0.0f;
 };
 
+// 演出を飛ばす長押し・暗転の時間と、右下の提示の外観。位置と大きさは基準解像度の値。
+struct CutsceneSkipUISettings
+{
+    // 最後の入力から提示を出しておく秒数と、消える時の秒数。
+    float PromptSeconds = 0.0f;
+    float PromptFadeSeconds = 0.0f;
+    // 画面の右端・下端からアイコン中心までの距離。
+    float Right = 0.0f;
+    float Bottom = 0.0f;
+    float IconSize = 0.0f;
+    float FontSize = 0.0f;
+    float TextGap = 0.0f;
+    DirectX::SimpleMath::Color TextColor{0.0f, 0.0f, 0.0f, 0.0f};
+    std::string DotTexture;
+    int RingDotCount = 0;
+    float RingRadius = 0.0f;
+    float RingDotSize = 0.0f;
+    DirectX::SimpleMath::Color RingColor{0.0f, 0.0f, 0.0f, 0.0f};
+    float RingEmptyOpacity = 0.0f;
+    std::string CrossTexture;
+    float CrossSize = 0.0f;
+    DirectX::SimpleMath::Color CrossColor{0.0f, 0.0f, 0.0f, 0.0f};
+    float ShakeSeconds = 0.0f;
+    float ShakeDistance = 0.0f;
+    float ShakeFrequency = 0.0f;
+};
+
 // 共通の基準解像度と、各 HUD の外観。調整値の正本は JSON とする。
 struct GameUISettings
 {
@@ -73,4 +100,5 @@ struct GameUISettings
     VictoryUISettings Victory;
     GameOverUISettings GameOver;
     JustEvadeUISettings JustEvade;
+    CutsceneSkipUISettings CutsceneSkip;
 };

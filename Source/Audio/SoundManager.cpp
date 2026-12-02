@@ -205,7 +205,21 @@ bool SoundManager::StopSource(std::uint64_t sourceId)
     }
     playback.Data.reset();
     playback.IsPaused = false;
+    playback.Fade = 1.0f;
     found->second->Name.clear();
+    return true;
+}
+
+bool SoundManager::SetSourceFade(std::uint64_t sourceId, float fade)
+{
+    const std::unordered_map<std::uint64_t, std::unique_ptr<SourceSlot>>::iterator found = m_Sources.find(sourceId);
+    if (found == m_Sources.end() || !std::isfinite(fade)) return false;
+    SourceSlot& source = *found->second;
+    source.Fade = std::clamp(fade, 0.0f, 1.0f);
+    if (const SoundEntry* entry = FindSound(source.Name))
+    {
+        ApplyVolume(source, entry->Settings);
+    }
     return true;
 }
 
@@ -359,7 +373,7 @@ void SoundManager::ApplyVolume(SourceSlot& source, const SoundSettings& settings
     const float group = (settings.Category == SoundCategory::BGM) ? m_BgmVolume * m_BgmDucking : m_SeVolume;
     if (source.Voice)
     {
-        source.Voice->SetVolume(settings.Volume * group);
+        source.Voice->SetVolume(settings.Volume * group * source.Fade);
     }
 }
 
