@@ -2,6 +2,8 @@
 
 #include <imgui.h>
 
+#include "Input/InputManager.h"
+
 #include "Tools/ImGui_ToolLayout.h"
 
 void ImGui_Performance::Draw(
@@ -25,6 +27,22 @@ void ImGui_Performance::Draw(
         ImGui::Separator();
         ImGui::Text("Window / back buffer: %u x %u", width, height);
         ImGui::TextWrapped("GPU: %s", adapterName.c_str());
+        ImGui::SeparatorText("Connected controllers");
+        const std::shared_ptr<InputManager> input = InputManager::GetInstance();
+        if (!input || input->GetControllers().empty())
+        {
+            ImGui::TextDisabled("No controller connected");
+        }
+        else
+        {
+            for (const InputManager::Controller& controller : input->GetControllers())
+            {
+                const std::string& displayName = controller.GetDisplayName();
+                const char* name = displayName.empty() ? "Unnamed controller" : displayName.c_str();
+                ImGui::TextWrapped("%s (VID: %04X, PID: %04X)", name,
+                    static_cast<unsigned int>(controller.GetVendorId()), static_cast<unsigned int>(controller.GetProductId()));
+            }
+        }
         ImGui::TextWrapped("F1: camera    F2: gizmos    F3: debug windows    F11: borderless");
         if (!canSaveSettings)
         {

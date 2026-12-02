@@ -7,6 +7,9 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#if defined(_DEBUG)
+#include <string>
+#endif
 #include <vector>
 
 // GameInput の型は入力 API の境界だけで使用する。
@@ -42,11 +45,21 @@ public:
     {
     public:
         const ControllerInput& GetInput() const { return m_Input; }
+#if defined(_DEBUG)
+        const std::string& GetDisplayName() const { return m_DisplayName; }
+        std::uint16_t GetVendorId() const { return m_VendorId; }
+        std::uint16_t GetProductId() const { return m_ProductId; }
+#endif
 
     private:
         friend class InputManager;
         Microsoft::WRL::ComPtr<InputAPI::IGameInputDevice> m_Device;
         ControllerInput m_Input;
+#if defined(_DEBUG)
+        std::string m_DisplayName;
+        std::uint16_t m_VendorId = 0;
+        std::uint16_t m_ProductId = 0;
+#endif
     };
 
     static std::shared_ptr<InputManager> GetInstance();

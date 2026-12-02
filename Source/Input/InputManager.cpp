@@ -92,8 +92,23 @@ void InputManager::ApplyDeviceChanges()
             { return controller.m_Device.Get() == change.Device.Get(); });
         if (change.IsConnected && found == m_Controllers.end())
         {
+            const ComPtr<IGameInputDevice>& device = change.Device;
+            if (!device) continue;
+
             Controller controller;
-            controller.m_Device = change.Device;
+            controller.m_Device = device;
+#if defined(_DEBUG)
+            // 装置名は接続時に取得し、診断画面では保存した値を表示する。
+            controller.m_VendorId = device->GetVendorId();
+            controller.m_ProductId = device->GetProductId();
+            const std::uint32_t nameBytes = device->GetDisplayName(0, nullptr);
+            if (nameBytes > 0)
+            {
+                std::vector<char> name(static_cast<std::size_t>(nameBytes) + 2, '\0');
+                device->GetDisplayName(nameBytes + 1, name.data());
+                controller.m_DisplayName = name.data();
+            }
+#endif
             m_Controllers.push_back(std::move(controller));
         }
         else if (!change.IsConnected && found != m_Controllers.end())
