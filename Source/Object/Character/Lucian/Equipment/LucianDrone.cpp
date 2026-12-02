@@ -135,8 +135,15 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     m_Model = std::move(model);
     m_Shader = std::move(shader);
     m_IsTransformInitialized = false;
+    m_IsCatchUpActive = false;
     m_IsInHand = false;
     return true;
+}
+
+void LucianDrone::SetSpawnPositionAboveHead(const Vector3& headPosition)
+{
+    const Vector3 spawnPosition = headPosition + Vector3::Up * m_Settings.DisplayDiameter;
+    m_Transform.SetPosition(ClampToWall(headPosition, spawnPosition));
 }
 
 void LucianDrone::Update(const Vector3& characterPosition, const Vector3& characterVelocity,
@@ -154,8 +161,42 @@ void LucianDrone::Update(const Vector3& characterPosition, const Vector3& charac
     m_OrbitDirection2D = Vector3::Zero;
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     UpdateSide(characterPosition, characterYaw, safeDeltaTime, aimPosition);
-    const Vector3 targetPosition = UpdateFollowTarget(characterPosition, characterVelocity, characterYaw, safeDeltaTime);
-    UpdatePose(targetPosition, characterYaw, deltaTime, aimPosition, true);
+    const Vector3& currentPosition = m_Transform.GetPosition();
+    Vector3 position = currentPosition;
+    if (m_IsTransformInitialized)
+    {
+        const Vector3 targetPosition = UpdateFollowTarget(characterPosition, characterVelocity, characterYaw, safeDeltaTime);
+        const float catchUpDistance = m_Settings.CatchUpDistance;
+        if (catchUpDistance > 0.0f && Vector3::Distance(currentPosition, characterPosition) > catchUpDistance)
+        {
+            m_IsCatchUpActive = true;
+        }
+
+        const float followSpeed = GetCurrentFollowSpeed();
+        if (m_IsCatchUpActive)
+        {
+            // 追従先には壁よけを残し、そこに届くまでは移動経路だけを調べない。
+            const Vector3 toTarget = targetPosition - currentPosition;
+            const float distance = toTarget.Length();
+            const float step = std::max(distance, catchUpDistance) * followSpeed * safeDeltaTime;
+            if (distance <= step)
+            {
+                position = targetPosition;
+                m_IsCatchUpActive = false;
+            }
+            else
+            {
+                position = currentPosition + toTarget * (step / distance);
+            }
+        }
+        else
+        {
+            const float positionBlend = 1.0f - std::exp(-followSpeed * safeDeltaTime);
+            const Vector3 nextPosition = Vector3::Lerp(currentPosition, targetPosition, positionBlend);
+            position = ClampToWall(currentPosition, nextPosition);
+        }
+    }
+    UpdatePose(position, characterYaw, deltaTime, aimPosition);
 }
 
 void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& direction,
@@ -163,6 +204,7 @@ void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& dire
 {
     m_IsGrabbing = false;
     m_IsInHand = false;
+    m_IsCatchUpActive = false;
     Vector3 desiredOrbitDirection = direction - planeNormal * direction.Dot(planeNormal);
     if (desiredOrbitDirection.LengthSquared() <= 1.0e-6f) return;
 
@@ -203,7 +245,7 @@ void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& dire
         position = ClampToWall(currentPosition, nextPosition);
     }
     const float yaw = std::atan2(-desiredOrbitDirection.x, -desiredOrbitDirection.z);
-    UpdatePose(position, yaw, deltaTime, &aimPosition, false);
+    UpdatePose(position, yaw, deltaTime, &aimPosition);
     // 2D の右スティックは直接の照準なので、機首は補間せず常に照準点へ向ける。
     float aimYaw = 0.0f;
     float aimRoll = 0.0f;
@@ -216,6 +258,7 @@ void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& dire
 void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, float deltaTime, const Vector3* aimPosition)
 {
     m_IsGrabbing = true;
+    m_IsCatchUpActive = false;
     m_OrbitDirection2D = Vector3::Zero;
     const Vector3 targetPosition = handPosition + Vector3::TransformNormal(m_Settings.HandOffset, Matrix::CreateRotationY(characterYaw));
     Vector3 position = m_IsTransformInitialized ? m_Transform.GetPosition() : targetPosition;
@@ -239,7 +282,7 @@ void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, fl
     {
         position = targetPosition;
     }
-    UpdatePose(position, characterYaw, deltaTime, aimPosition, false);
+    UpdatePose(position, characterYaw, deltaTime, aimPosition);
 }
 
 Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
@@ -338,7 +381,7 @@ void LucianDrone::DrawShadow(const Matrix& visualOffset)
 }
 
 void LucianDrone::UpdatePose(const Vector3& targetPosition, float facingYaw, float deltaTime,
-    const Vector3* aimPosition, bool isFollowPosition)
+    const Vector3* aimPosition)
 {
     float targetYaw = facingYaw + kModelYawOffset;
     if (!m_IsTransformInitialized)
@@ -350,16 +393,7 @@ void LucianDrone::UpdatePose(const Vector3& targetPosition, float facingYaw, flo
     }
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     const float rotationBlend = 1.0f - std::exp(-m_Settings.RotationSpeed * safeDeltaTime);
-    Vector3 position = targetPosition;
-    if (isFollowPosition)
-    {
-        // 追従先が壁の手前でも、補間中の経路が角を横切ることがある。
-        const Vector3& currentPosition = m_Transform.GetPosition();
-        const float positionBlend = 1.0f - std::exp(-GetCurrentFollowSpeed() * safeDeltaTime);
-        const Vector3 nextPosition = Vector3::Lerp(currentPosition, targetPosition, positionBlend);
-        position = ClampToWall(currentPosition, nextPosition);
-    }
-    m_Transform.SetPosition(position);
+    m_Transform.SetPosition(targetPosition);
     m_AimPosition = aimPosition ? std::optional<Vector3>(*aimPosition) : std::nullopt;
     float targetRoll = 0.0f;
     if (aimPosition) GetAimRotation(*aimPosition, targetYaw, targetRoll);
@@ -411,6 +445,11 @@ void LucianDrone::UpdateSide(const Vector3& characterPosition, float characterYa
     {
         m_Side = -m_Side;
         m_SideSwitchCooldown = m_Settings.SideSwitchCooldownSeconds;
+    }
+    if (!m_IsTransformInitialized)
+    {
+        m_SideBlend = m_Side;
+        return;
     }
     m_SideBlend += (m_Side - m_SideBlend) * (1.0f - std::exp(-GetCurrentFollowSpeed() * deltaTime));
 }

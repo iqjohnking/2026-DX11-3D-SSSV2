@@ -221,6 +221,7 @@
         ],
         "followSpeed": 5.0,
         "followLead": 0.7,
+        "catchUpDistance": 3.0,
         "fireOffset": [
             0.8,
             1.0,

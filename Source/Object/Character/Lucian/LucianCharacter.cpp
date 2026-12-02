@@ -277,6 +277,8 @@ bool LucianCharacter::Initialize(std::string& error)
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision, 0.0f);
     UpdateEarSprings(0.0f);
     UpdateSkirt(0.0f);
+    const Matrix headWorld = m_AnimationController.GetNodeModelMatrix(m_HeadNodeIndex) * GetTransform().GetWorldMatrix();
+    m_Drone.SetSpawnPositionAboveHead(headWorld.Translation());
     UpdateWeapons(0.0f);
 
     // 軌跡は独立したオブジェクトとして世界へ登録する。後続の失敗で孤立させないよう、最後に作る。

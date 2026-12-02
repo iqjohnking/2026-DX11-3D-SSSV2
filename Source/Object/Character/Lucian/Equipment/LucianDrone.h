@@ -47,6 +47,7 @@ struct LucianDroneSettings
     float FollowSpeed = 0.0f;
     // 3D で移動中の遅れ（速度 / 追従の速さ）を打ち消す割合。0 は従来どおり、1 は等速移動で遅れない。
     float FollowLead = 0.0f;
+    float CatchUpDistance = 0.0f;
     // 連続射撃中の追従先（Offset と同じ座標）と速さ。主役の身側へ素早く寄る。
     DirectX::SimpleMath::Vector3 FireOffset{};
     float FireFollowSpeed = 0.0f;
@@ -86,6 +87,7 @@ public:
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     bool Initialize(const LucianDroneSettings& settings, std::string& error);
 
+    void SetSpawnPositionAboveHead(const DirectX::SimpleMath::Vector3& headPosition);
     // 左右どちらの後方に付くかは子機自身が遮蔽と照準線で決め、正後方を通る円弧で移る。
     void Update(const DirectX::SimpleMath::Vector3& characterPosition, const DirectX::SimpleMath::Vector3& characterVelocity,
         float characterYaw, float deltaTime, const DirectX::SimpleMath::Vector3* aimPosition = nullptr);
@@ -138,7 +140,7 @@ public:
 
 private:
     void UpdatePose(const DirectX::SimpleMath::Vector3& targetPosition, float facingYaw, float deltaTime,
-        const DirectX::SimpleMath::Vector3* aimPosition, bool isFollowPosition);
+        const DirectX::SimpleMath::Vector3* aimPosition);
     // 機体中心から照準点を向く回転（yaw と素材のローカル Z 回転）。照準点が中心と重なるときは false。
     bool GetAimRotation(const DirectX::SimpleMath::Vector3& aimPosition, float& yaw, float& roll) const;
     // 3D の付く側（±1）を遮蔽と照準線で決め、円弧上の連続値を寄せる。
@@ -178,6 +180,7 @@ private:
     LucianDroneSettings m_Settings{};
     Transform m_Transform;
     bool m_IsTransformInitialized = false;
+    bool m_IsCatchUpActive = false;
     bool m_IsContinuousFireEnabled = false;
     bool m_IsInHand = false;
     // 前のフレームで UpdateGrab を使ったか。手に届く前に離された場合も含む。

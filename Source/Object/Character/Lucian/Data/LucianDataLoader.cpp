@@ -817,7 +817,10 @@ namespace
     void ReadDrone(const Json& document, LucianCharacterData& data, const std::string& context)
     {
         const std::string droneContext = context + ".drone";
-        const Json& drone = JsonData::Object(document, "drone", context);
+        Json drone = JsonData::Object(document, "drone", context);
+        // 旧データに追いつき距離がなければ、機能を無効のままにする。
+        JsonData::ReadNonNegative(drone, "catchUpDistance", data.Drone.CatchUpDistance, droneContext);
+        drone.erase("catchUpDistance");
         JsonData::CheckKeys(drone, {"offset", "followSpeed", "followLead", "fireOffset", "fireFollowSpeed", "rotationSpeed", "sideSwitchCooldownSeconds", "sideSwitchMargin", "hoverAmplitude", "hoverFrequency", "aimCameraFollowSpeed", "displayDiameter", "orbitDistance2D", "orbitHeight2D", "orbitAngularSpeed2D", "aimDeadZone2D",
             "grabSpeed", "grabDistance", "handOffset", "shooting"}, true, droneContext);
         JsonData::Read(drone, "offset", data.Drone.Offset, droneContext);
