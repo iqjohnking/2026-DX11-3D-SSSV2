@@ -31,19 +31,19 @@ public:
 
 private:
     enum class Operation { Select, Place, Move };
-    enum class DragConstraint { Ground, Height };
     struct ObjectDrag
     {
         std::string ObjectId;
         DirectX::SimpleMath::Vector3 Origin;
         DirectX::SimpleMath::Vector3 GrabPoint;
-        DragConstraint Constraint;
+        DirectX::SimpleMath::Vector3 PreviewPosition;
+        DirectX::SimpleMath::Vector3 Direction;
+        bool IsAxis;
     };
 
     void UpdateSelection(SceneEditor& editor, const SceneDefinitionApplier& objects, const Camera& camera,
-        const GizmoDrawer& drawer, const SceneViewportPointer* pointer, const InputActions& input);
-    void BeginObjectDrag(const SceneObjectDefinition& object, const SceneViewportPointer& pointer, DragConstraint constraint);
-    void UpdateObjectDrag(SceneEditor& editor, const GizmoDrawer& drawer, const SceneViewportPointer& pointer, bool isReleased);
+        const GizmoDrawer& drawer, const SceneViewportPointer* pointer, const InputActions& input, float width, float height);
+    void UpdateObjectDrag(SceneEditor& editor, const Camera& camera, const GizmoDrawer& drawer, const SceneViewportPointer& pointer, bool isReleased);
     DirectX::SimpleMath::Vector3 SnapPosition(DirectX::SimpleMath::Vector3 position) const;
     Operation m_Operation = Operation::Select;
     SceneObjectDefinition m_Template;

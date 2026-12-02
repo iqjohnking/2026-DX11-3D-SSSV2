@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <cmath>
 #include <optional>
 #include "Tools/Debug/Gizmos/CollisionDebugDrawer.h"
 
@@ -11,12 +12,6 @@ struct SceneViewportPointer
     Matrix ViewProjection;
     float Width;
     float Height;
-
-    bool IsNear(const Vector3& point, float radius) const
-    {
-        const std::optional<float> distance = GetScreenDistanceSquared(point);
-        return distance && *distance <= radius * radius;
-    }
 
     std::optional<float> GetScreenDistanceSquared(const Vector3& point) const
     {
@@ -31,9 +26,30 @@ struct SceneViewportPointer
 
     std::optional<Vector3> GetPlanePoint(float height) const
     {
+        return GetPlanePoint({{0.0f, height, 0.0f}, Vector3::Up});
+    }
+
+    std::optional<Vector3> GetPlanePoint(const CollisionPlane& plane) const
+    {
         Vector3 point;
-        const CollisionPlane plane{{0.0f, height, 0.0f}, Vector3::Up};
         if (!CollisionSegmentPlane(Ray, plane, &point)) return std::nullopt;
+        return point;
+    }
+
+    // 消失点を越えると最近接点は視線の延長上に出るため、表示できる点だけ使う。
+    std::optional<Vector3> GetAxisPointInView(const Vector3& origin, const Vector3& axis) const
+    {
+        const std::optional<float> distance = GetAxisDistance(origin, axis);
+        if (!distance || !std::isfinite(*distance)) return std::nullopt;
+
+        const Vector3 point = origin + axis * *distance;
+        const Vector3 ray = Ray.EndPoint - Ray.StartPoint;
+        const float rayDistance = (point - Ray.StartPoint).Dot(ray);
+        if (rayDistance < 0.0f || rayDistance > ray.LengthSquared()) return std::nullopt;
+
+        using DirectX::SimpleMath::Vector4;
+        const Vector4 clip = Vector4::Transform(Vector4(point.x, point.y, point.z, 1.0f), ViewProjection);
+        if (clip.w <= 0.0f || clip.z < 0.0f || clip.z > clip.w) return std::nullopt;
         return point;
     }
 

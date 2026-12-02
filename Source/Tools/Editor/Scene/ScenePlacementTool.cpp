@@ -1,6 +1,7 @@
 ﻿#include "Tools/Editor/Scene/ScenePlacementTool.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -24,10 +25,185 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr float kHeightHandleLength = 1.25f;
-    constexpr float kHandlePickRadius = 10.0f;
     constexpr std::uint32_t kPreviewColor = IM_COL32(80, 240, 190, 255);
-    constexpr std::uint32_t kHeightHandleColor = IM_COL32(110, 240, 110, 255);
+    constexpr float kGizmoPixels = 96.0f;
+    constexpr float kAxisInner = 0.12f;
+    constexpr float kAxisPickRadius = 8.0f;
+    constexpr float kPlaneInner = 0.24f;
+    constexpr float kPlaneOuter = 0.48f;
+
+    struct GizmoAxis
+    {
+        Vector3 Direction;
+        const char* Label;
+        std::uint32_t Color;
+    };
+
+    struct GizmoPlane
+    {
+        Vector3 First;
+        Vector3 Second;
+        Vector3 Normal;
+        const char* Label;
+        std::uint32_t Color;
+    };
+
+    struct GizmoGrab
+    {
+        Vector3 Point;
+        Vector3 Direction;
+        bool IsAxis;
+    };
+
+    const std::array<GizmoAxis, 3> kAxes{{
+        {Vector3::UnitX, "X", IM_COL32(255, 95, 95, 255)},
+        {Vector3::UnitY, "Y", IM_COL32(105, 235, 110, 255)},
+        {Vector3::UnitZ, "Z", IM_COL32(95, 160, 255, 255)},
+    }};
+
+    const std::array<GizmoPlane, 3> kPlanes{{
+        {Vector3::UnitX, Vector3::UnitY, Vector3::UnitZ, "XY", IM_COL32(255, 220, 95, 255)},
+        {Vector3::UnitX, Vector3::UnitZ, Vector3::UnitY, "XZ", IM_COL32(245, 135, 245, 255)},
+        {Vector3::UnitY, Vector3::UnitZ, Vector3::UnitX, "YZ", IM_COL32(95, 230, 235, 255)},
+    }};
+
+    float GetGizmoLength(const Vector3& origin, const Camera& camera, float width, float height)
+    {
+        const Vector3 viewPosition = Vector3::Transform(origin, camera.GetViewMatrix());
+        if (viewPosition.z <= 0.0f) return 0.0f;
+
+        const Matrix projection = camera.GetProjectionMatrix(width / height);
+        return 2.0f * kGizmoPixels * viewPosition.z / (projection._22 * height);
+    }
+
+    bool IsPlaneVisible(const GizmoPlane& plane, const Vector3& viewDirection)
+    {
+        return std::abs(viewDirection.Dot(plane.Normal)) >= 0.18f;
+    }
+
+    void DrawTranslationGizmo(const GizmoDrawer& drawer, const Vector3& origin, const Camera& camera, float length)
+    {
+        if (length <= 0.0f) return;
+
+        Vector3 viewDirection = camera.GetPosition() - origin;
+        viewDirection.Normalize();
+        for (const GizmoPlane& plane : kPlanes)
+        {
+            if (!IsPlaneVisible(plane, viewDirection))
+            {
+                continue;
+            }
+
+            const Vector3 inner = origin + (plane.First + plane.Second) * (length * kPlaneInner);
+            const Vector3 firstEdge = plane.First * (length * (kPlaneOuter - kPlaneInner));
+            const Vector3 secondEdge = plane.Second * (length * (kPlaneOuter - kPlaneInner));
+            drawer.DrawLine(inner, inner + firstEdge, plane.Color);
+            drawer.DrawLine(inner, inner + secondEdge, plane.Color);
+            drawer.DrawLine(inner + firstEdge, inner + firstEdge + secondEdge, plane.Color);
+            drawer.DrawLine(inner + secondEdge, inner + firstEdge + secondEdge, plane.Color);
+            drawer.DrawLabel(inner + (firstEdge + secondEdge) * 0.5f, plane.Label, plane.Color);
+        }
+        for (const GizmoAxis& axis : kAxes)
+        {
+            Vector3 side = axis.Direction.Cross(viewDirection);
+            if (side.LengthSquared() < 0.01f)
+            {
+                continue;
+            }
+
+            side.Normalize();
+            const Vector3 tip = origin + axis.Direction * length;
+            const Vector3 head = tip - axis.Direction * (length * 0.16f);
+            const Vector3 wing = side * (length * 0.065f);
+            drawer.DrawLine(origin, tip, axis.Color, 3.0f);
+            drawer.DrawLine(tip, head + wing, axis.Color, 3.0f);
+            drawer.DrawLine(tip, head - wing, axis.Color, 3.0f);
+            drawer.DrawLabel(tip + axis.Direction * (length * 0.14f), axis.Label, axis.Color);
+        }
+    }
+
+    std::optional<GizmoGrab> FindGizmoGrab(const SceneViewportPointer& pointer, const Vector3& origin,
+        const Camera& camera, float length)
+    {
+        if (length <= 0.0f) return std::nullopt;
+
+        Vector3 viewDirection = camera.GetPosition() - origin;
+        viewDirection.Normalize();
+
+        std::optional<GizmoGrab> axisGrab;
+        float closestAxis = kAxisPickRadius * kAxisPickRadius;
+        for (const GizmoAxis& axis : kAxes)
+        {
+            if (axis.Direction.Cross(viewDirection).LengthSquared() < 0.01f)
+            {
+                continue;
+            }
+
+            Vector2 start;
+            Vector2 end;
+            const Vector3 inner = origin + axis.Direction * (length * kAxisInner);
+            const Vector3 outer = origin + axis.Direction * (length * 1.14f);
+            if (!CollisionDebugDrawer::ProjectLine({inner, outer}, pointer.ViewProjection, pointer.Width,
+                pointer.Height, start, end))
+            {
+                continue;
+            }
+
+            const Vector2 line = end - start;
+            const float lineLengthSquared = line.LengthSquared();
+            if (lineLengthSquared < 1.0f)
+            {
+                continue;
+            }
+
+            const float t = std::clamp((pointer.Cursor - start).Dot(line) / lineLengthSquared, 0.0f, 1.0f);
+            const float distanceSquared = (pointer.Cursor - (start + line * t)).LengthSquared();
+            if (distanceSquared > closestAxis)
+            {
+                continue;
+            }
+
+            if (const std::optional<Vector3> point = pointer.GetAxisPointInView(origin, axis.Direction))
+            {
+                closestAxis = distanceSquared;
+                axisGrab = GizmoGrab{*point, axis.Direction, true};
+            }
+        }
+        if (axisGrab) return axisGrab;
+
+        // 平面が重なって見えるときは、カメラ側のハンドルを選ぶ。
+        std::optional<GizmoGrab> planeGrab;
+        float closestPlane = std::numeric_limits<float>::max();
+        for (const GizmoPlane& plane : kPlanes)
+        {
+            if (!IsPlaneVisible(plane, viewDirection))
+            {
+                continue;
+            }
+
+            const std::optional<Vector3> point = pointer.GetPlanePoint({origin, plane.Normal});
+            if (!point)
+            {
+                continue;
+            }
+
+            const Vector3 offset = *point - origin;
+            const float first = offset.Dot(plane.First) / length;
+            const float second = offset.Dot(plane.Second) / length;
+            if (first < kPlaneInner || first > kPlaneOuter || second < kPlaneInner || second > kPlaneOuter)
+            {
+                continue;
+            }
+
+            const float depth = (*point - pointer.Ray.StartPoint).LengthSquared();
+            if (depth < closestPlane)
+            {
+                closestPlane = depth;
+                planeGrab = GizmoGrab{*point, plane.Normal, false};
+            }
+        }
+        return planeGrab;
+    }
 
     const StageAreaDefinition* FindAreaAtCursor(const SceneDefinition& definition, const Camera& camera,
         const Segment& ray, const Vector2& cursor, float width, float height)
@@ -326,7 +502,7 @@ const char* ScenePlacementTool::GetClickHint() const
     {
     case Operation::Select:
     {
-        const char* hint = m_IsAreaSelectionEnabled ? "LMB: select area" : "LMB: select or drag object / Y handle: height";
+        const char* hint = m_IsAreaSelectionEnabled ? "LMB: select area" : "LMB: select object / drag an axis or plane handle";
         return hint;
     }
     case Operation::Place: return "LMB: place";
@@ -390,7 +566,7 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
     }
     if (m_Operation == Operation::Select)
     {
-        UpdateSelection(editor, objects, camera, drawer, pointer ? &*pointer : nullptr, input);
+        UpdateSelection(editor, objects, camera, drawer, pointer ? &*pointer : nullptr, input, width, height);
         return;
     }
     if (!pointer) return;
@@ -430,7 +606,7 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
 }
 
 void ScenePlacementTool::UpdateSelection(SceneEditor& editor, const SceneDefinitionApplier& objects, const Camera& camera,
-    const GizmoDrawer& drawer, const SceneViewportPointer* pointer, const InputActions& input)
+    const GizmoDrawer& drawer, const SceneViewportPointer* pointer, const InputActions& input, float width, float height)
 {
     if (m_ObjectDrag)
     {
@@ -438,11 +614,16 @@ void ScenePlacementTool::UpdateSelection(SceneEditor& editor, const SceneDefinit
         const bool isDown = ImGui::IsMouseDown(ImGuiMouseButton_Left);
         if (pointer && (isDown || isReleased) && ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left))
         {
-            UpdateObjectDrag(editor, drawer, *pointer, isReleased);
+            UpdateObjectDrag(editor, camera, drawer, *pointer, isReleased);
         }
-        else if (!pointer || !isDown)
+        else
         {
-            m_ObjectDrag.reset();
+            const Vector3 origin = m_ObjectDrag->Origin;
+            DrawTranslationGizmo(drawer, origin, camera, GetGizmoLength(origin, camera, width, height));
+            if (!pointer || !isDown)
+            {
+                m_ObjectDrag.reset();
+            }
         }
         return;
     }
@@ -467,48 +648,29 @@ void ScenePlacementTool::UpdateSelection(SceneEditor& editor, const SceneDefinit
         definition.FindObject(selection.Id) : nullptr;
     if (selected)
     {
-        const Vector3& origin = selected->InitialTransform.GetPosition();
-        const Vector3 handle = origin + Vector3::Up * kHeightHandleLength;
-        drawer.DrawLine(origin, handle, kHeightHandleColor);
-        drawer.DrawLabel(handle, "Y", kHeightHandleColor);
-        if (isPressed && pointer->IsNear(handle, kHandlePickRadius))
+        const Vector3 origin = selected->InitialTransform.GetPosition();
+        const float length = GetGizmoLength(origin, camera, width, height);
+        DrawTranslationGizmo(drawer, origin, camera, length);
+        if (isPressed)
         {
-            BeginObjectDrag(*selected, *pointer, DragConstraint::Height);
-            return;
+            if (const std::optional<GizmoGrab> grab = FindGizmoGrab(*pointer, origin, camera, length))
+            {
+                m_ObjectDrag = ObjectDrag{selected->Id, origin, grab->Point, origin, grab->Direction, grab->IsAxis};
+                return;
+            }
         }
     }
     if (!isPressed) return;
 
     const std::string id = FindObjectAtCursor(definition, objects, pointer->Ray);
     if (id.empty()) return;
-    if (const SceneObjectDefinition* object = definition.FindObject(id))
-    {
-        editor.Select(EditorSelection::Kind::Object, id);
-        BeginObjectDrag(*object, *pointer, DragConstraint::Ground);
-    }
+    editor.Select(EditorSelection::Kind::Object, id);
 }
 
-void ScenePlacementTool::BeginObjectDrag(const SceneObjectDefinition& object, const SceneViewportPointer& pointer,
-    DragConstraint constraint)
-{
-    const Vector3 origin = object.InitialTransform.GetPosition();
-    if (constraint == DragConstraint::Height)
-    {
-        if (const std::optional<float> distance = pointer.GetAxisDistance(origin, Vector3::Up))
-        {
-            m_ObjectDrag = ObjectDrag{object.Id, origin, {0.0f, *distance, 0.0f}, constraint};
-        }
-    }
-    else if (const std::optional<Vector3> point = pointer.GetPlanePoint(origin.y))
-    {
-        m_ObjectDrag = ObjectDrag{object.Id, origin, *point, constraint};
-    }
-}
-
-void ScenePlacementTool::UpdateObjectDrag(SceneEditor& editor, const GizmoDrawer& drawer,
+void ScenePlacementTool::UpdateObjectDrag(SceneEditor& editor, const Camera& camera, const GizmoDrawer& drawer,
     const SceneViewportPointer& pointer, bool isReleased)
 {
-    const ObjectDrag& drag = *m_ObjectDrag;
+    ObjectDrag& drag = *m_ObjectDrag;
     const EditorSelection& selection = editor.GetSelection();
     const SceneObjectDefinition* object = editor.GetDefinition().FindObject(drag.ObjectId);
     if (!object || selection.Type != EditorSelection::Kind::Object || selection.Id != drag.ObjectId ||
@@ -518,34 +680,34 @@ void ScenePlacementTool::UpdateObjectDrag(SceneEditor& editor, const GizmoDrawer
         return;
     }
 
-    Vector3 position = drag.Origin;
-    if (drag.Constraint == DragConstraint::Height)
+    const std::optional<Vector3> point = drag.IsAxis ? pointer.GetAxisPointInView(drag.Origin, drag.Direction) :
+        pointer.GetPlanePoint({drag.Origin, drag.Direction});
+    if (point)
     {
-        if (const std::optional<float> distance = pointer.GetAxisDistance(drag.Origin, Vector3::Up))
+        Vector3 offset = *point - drag.GrabPoint;
+        // 丸め誤差で、選択していない軸が動かないようにする。
+        if (drag.IsAxis)
         {
-            position.y += *distance - drag.GrabPoint.y;
+            offset = drag.Direction * offset.Dot(drag.Direction);
         }
-    }
-    else if (const std::optional<Vector3> point = pointer.GetPlanePoint(drag.Origin.y))
-    {
-        position.x += point->x - drag.GrabPoint.x;
-        position.z += point->z - drag.GrabPoint.z;
+        else
+        {
+            offset -= drag.Direction * offset.Dot(drag.Direction);
+        }
         if (m_IsSnapEnabled)
         {
-            position = drag.Origin + SnapPosition(position - drag.Origin);
+            offset = SnapPosition(offset);
         }
+        drag.PreviewPosition = drag.Origin + offset;
     }
 
+    // 有効な位置が求まらない間は、最後に表示した位置を残す。
+    const Vector3 position = drag.PreviewPosition;
     SceneObjectDefinition preview = *object;
     preview.InitialTransform.SetPosition(position);
     drawer.DrawCollider(MakePreviewCollider(preview), kPreviewColor);
     drawer.DrawCross(position, m_GridSpacing * 0.15f, kPreviewColor);
-    if (drag.Constraint == DragConstraint::Height)
-    {
-        const Vector3 handle = position + Vector3::Up * kHeightHandleLength;
-        drawer.DrawLine(position, handle, kHeightHandleColor);
-        drawer.DrawLabel(handle, "Y", kHeightHandleColor);
-    }
+    DrawTranslationGizmo(drawer, position, camera, GetGizmoLength(position, camera, pointer.Width, pointer.Height));
     if (!isReleased) return;
 
     m_ObjectDrag.reset();

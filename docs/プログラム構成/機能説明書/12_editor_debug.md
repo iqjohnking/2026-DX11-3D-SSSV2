@@ -14,10 +14,10 @@ F3 的編輯稿依各項設定的時機生效。要寫入檔案時按 Save。儲
 
 ## 12.2 選取、新增與擺放物件
 
-在 Scene Contents 中可搜尋並選取物件或 Area，Inspector 顯示選取項目的設定。F1 編輯模式下，可從頂欄用 Pick: Object／Pick: Area 切換滑鼠點選的對象。可新增地形、敵人、Goal、建築，複製或刪除既有物件。在 Pick: Object 模式下，按住物件本體可沿 XZ 平面拖曳，選取後拖動 `Y` 把手可升降。拖曳中以線框預覽，放開左鍵才套用，按 Esc 可取消。原有的基準平面擺放工具也可使用，兩種水平移動皆支援格點吸附。
+在 Scene Contents 中可搜尋並選取物件或 Area，Inspector 顯示選取項目的設定。F1 編輯模式下，可從頂欄用 Pick: Object／Pick: Area 切換滑鼠點選的對象。可新增地形、敵人、Goal、建築，複製或刪除既有物件。在 Pick: Object 模式下，點擊物件本體會選取物件，物件原點會顯示移動 Gizmo。拖紅色 X、綠色 Y 或藍色 Z 箭頭可沿單軸移動。拖 XY、XZ 或 YZ 方框可沿該平面移動。拖曳中以線框預覽，放開左鍵才套用，按 Esc 可取消。X、Z 方向支援格點吸附。
 
 - **使用技巧**：**螢幕射線點選（Ray Picking）**——把滑鼠座標用 ViewProjection 的反矩陣還原成近、遠平面上的兩點得到射線，和物件碰撞體（**AABB／OBB 等**）或 Area 的範圍求交，取最近的；擺放位置是射線與水平基準面的交點；格點吸附是把 X、Z 四捨五入到格距。
-- **限制**：以碰撞體點選，不是模型的三角形。本體拖曳固定高度，垂直移動使用 `Y` 把手。不能新增第二個玩家，玩家也不能刪除。
+- **限制**：以碰撞體點選，不是模型的三角形。當視角幾乎沿軸方向或貼近平面時，該把手會隱藏，可轉動編輯鏡頭再操作。不能新增第二個玩家，玩家也不能刪除。
 - **實作**：[ScenePlacementTool.cpp](../../../Source/Tools/Editor/Scene/ScenePlacementTool.cpp)、[SceneEditor.cpp](../../../Source/Tools/Editor/Scene/SceneEditor.cpp)、[ImGui_SceneEditor.cpp](../../../Source/Tools/Editor/Scene/ImGui_SceneEditor.cpp)
 
 ## 12.3 Inspector：物件屬性
