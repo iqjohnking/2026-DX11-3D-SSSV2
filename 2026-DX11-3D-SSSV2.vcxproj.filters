@@ -1412,9 +1412,6 @@
     <ClCompile Include="Source\Camera\GameplayCameraController.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Object\Character\PlayableCharacterBase.cpp">
-      <Filter>Source\Object\Character</Filter>
-    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ModelAppearance.cpp">

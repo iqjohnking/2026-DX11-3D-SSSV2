@@ -73,9 +73,9 @@ Loading 依序播放圖集的各幀。`SpriteMaskPS` 取貼圖紅色通道作為
 - **使用技巧**：Free3D 把輸入乘上鏡頭的 yaw 轉成世界方向；SideAxis 把輸入**投影**到指定軸（向量內積）；Rail 把角色位置投影回直線求偏差，以指數追蹤率換成速度，再走一般的地形解算（不直接改座標，所以不會穿牆）。
 - **設定**：`defaultMovementSettings`、`stageAreas[].movementSettings`、`mode`、`moveAxis`、`enableSideAxisHorizontalInput`、`directionHoldSeconds`、`directionHoldBreakAngleDegrees`、`railPoint`、`railAxis`、`enableRailAlign`、`railAlignSpeed`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **限制**：Rail 只有水平直線，沒有曲線軌道。TopDown2D 只改移動方式，鏡頭要另外配合設定。
-- **實作**：[PlayableCharacterBase.cpp](../../../Source/Object/Character/PlayableCharacterBase.cpp)、[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)
+- **實作**：[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)（移動輸入的換算與方向保持）、[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)
 
-SideAxis 啟用水平輸入後，左右輸入會直接對應指定的移動軸。連續經過兩個使用同一方式的 SideAxis 區域時，不會因方向保持回到上一條軸，玩家可以不放開搖桿就沿下一條軸移動。[移動輸入](../../../Source/Object/Character/PlayableCharacterBase.cpp)
+SideAxis 啟用水平輸入後，左右輸入會直接對應指定的移動軸。連續經過兩個使用同一方式的 SideAxis 區域時，不會因方向保持回到上一條軸，玩家可以不放開搖桿就沿下一條軸移動。[移動輸入](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)
 
 ## 9.7 勝利、Game Over 與重試
 

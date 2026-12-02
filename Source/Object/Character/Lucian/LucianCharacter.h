@@ -33,6 +33,7 @@ class Shader;
 
 class ObjectManager;
 class CollisionSystem;
+class InputActions;
 
 // Lucian 本体。資源・入力・Action制御・姿勢・装備・描画を協調する。
 class LucianCharacter final : public PlayableCharacterBase
@@ -136,6 +137,7 @@ public:
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
     void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
+    void ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged) override;
     void ApplyPlayerPreferences(const PlayerPreferencesData& preferences) override;
     bool CanBeginVictory(const VictorySettings& settings) const override;
     bool BeginVictory(const VictorySettings& settings) override;
@@ -170,10 +172,19 @@ protected:
 
 private:
     friend class LucianActionController;
-    LucianActionController::Input ReadActionInput() const;
+    LucianActionController::Input ReadActionInput(const InputActions* input, const DirectX::SimpleMath::Vector3& moveInput) const;
+    // ===== 移動入力 =====
+    // 移動スティックの値を、区画の移動方式とカメラに合わせたワールド方向へ変える。
+    Vector3 GetMoveDirection(const Vector3& moveInput) const;
+    Vector3 BuildMoveDirection(const Vector3& moveInput) const;
+    // 区画の切替でカメラ基準の方向が変わっても、スティックを大きく変えるまで元の移動方向を保つ。
+    void UpdateAreaMovementInput(const Vector3& moveInput, float deltaTime);
+    // 方向保持は歩行だけに使い、攻撃・回避の新しい方向入力は置き換えない。
+    Vector3 GetLocomotionMoveDirection(const Vector3& inputDirection) const;
     void UpdateIndependentInput(float deltaTime);
     void UpdateLockOn();
-    void UpdateWeapons(float deltaTime);
+    // podAimInput は 2D 区画で子機の向きを決めるスティックの値。入力を受けない更新では 0。
+    void UpdateWeapons(float deltaTime, const DirectX::SimpleMath::Vector3& podAimInput = DirectX::SimpleMath::Vector3::Zero);
     void UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime);
     // Camera: イベントの運鏡。新しい運鏡は今の重みから入り直し、Action の終了で退出を始める。
     enum class CameraShotRelease { All, ExceptRun, RunOnly };
@@ -262,6 +273,12 @@ private:
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
     float m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    // 区画切替時の移動方向の保持。
+    Vector3 m_LastMoveInput{};
+    Vector3 m_LastMoveDirection{};
+    Vector3 m_HeldMoveInput{};
+    Vector3 m_HeldMoveDirection{};
+    float m_DirectionHoldRemaining = 0.0f;
     ColliderId m_SwordColliderId = 0;
     // 命中したオブジェクト Id を記録し、同じ攻撃での連続命中を防ぐ。
     std::uint64_t m_MeleeActionInstanceId = 0;

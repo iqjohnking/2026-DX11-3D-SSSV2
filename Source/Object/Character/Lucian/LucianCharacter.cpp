@@ -410,8 +410,11 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     m_ActionController.UpdateSlowMotion(realDeltaTime);
     // Light の被弾による揺れの残り時間。
     UpdateHitReaction(gameDeltaTime);
+    // このフレームの操作はここで一度だけ読み、以降はこの値を使う。
+    const std::shared_ptr<InputActions> actions = InputActions::GetInstance();
+    const Vector3 moveInput = actions ? actions->GetValue(InputAction::Move) : Vector3::Zero;
     // Area の切替でカメラ基準の方向が変わっても、スティックを大きく変えるまで元の移動方向を保つ。
-    UpdateAreaMovementInput(realDeltaTime);
+    UpdateAreaMovementInput(moveInput, realDeltaTime);
     // 前フレームの判定窓・発生した効果の記録を消す。
     m_AttackWindow.IsPassedThisFrame = m_AttackWindow.IsOpen;
     m_ActionController.BeginFrame();
@@ -429,7 +432,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     else
     {
         // ボタンの状態を、このフレームのAction入力（方向・押下・押し続け）にまとめる。
-        const LucianActionController::Input input = ReadActionInput();
+        const LucianActionController::Input input = ReadActionInput(actions.get(), moveInput);
         // 先に「何を始めるか」を決める（回避・跳躍・攻撃・子機を掴むなど）。
         m_ActionController.HandleInput(input, gameDeltaTime, realDeltaTime);
         if (m_IsActionPresentationActive && m_PresentationAction.has_value())
@@ -469,7 +472,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
 
     // ===== 5. 装備と当たり判定（剣を先に動かしてから、その位置で判定を作る） =====
     // 剣を手か背中へ付け、子機を追従させる（PodHold 中は左手へ）。
-    UpdateWeapons(gameDeltaTime);
+    const bool isPodAimAccepted = actions && IsInputEnabled() && !m_AnimationController.IsPreviewing();
+    UpdateWeapons(gameDeltaTime, isPodAimAccepted ? actions->GetValue(InputAction::PodAim) : Vector3::Zero);
     // イベントの粒子エフェクト。剣に貼るものが最新の剣の姿勢に合うよう、剣の更新の後に行う。
     // プレビュー開始でActionを取り消した場合も、循環エフェクトをここで止める。
     if (!m_IsActionPresentationActive)
@@ -675,7 +679,9 @@ void LucianCharacter::SetMode(Mode mode)
 
 void LucianCharacter::GetActionHints(std::vector<ActionHint>& outHints) const
 {
-    m_ActionController.GetActionHints(ReadActionInput(), outHints);
+    const std::shared_ptr<InputActions> actions = InputActions::GetInstance();
+    const Vector3 moveInput = actions ? actions->GetValue(InputAction::Move) : Vector3::Zero;
+    m_ActionController.GetActionHints(ReadActionInput(actions.get(), moveInput), outHints);
 }
 
 LucianCharacter::ActionResult LucianCharacter::TryStartAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction)
@@ -772,20 +778,17 @@ void LucianCharacter::StopAnimationPreview()
 }
 #endif
 
-LucianActionController::Input LucianCharacter::ReadActionInput() const
+LucianActionController::Input LucianCharacter::ReadActionInput(const InputActions* input, const Vector3& moveInput) const
 {
     if (m_IsActionPresentationActive) return m_PresentationInput;
 
     LucianActionController::Input result;
-    if (!IsInputEnabled()) return result;
+    if (!IsInputEnabled() || !input) return result;
 
-    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
-    if (!input) return result;
-
-    result.Direction = GetMoveDirection();
+    result.Direction = GetMoveDirection(moveInput);
     result.IsDashHeld = input->IsDown(InputAction::Dash);
     // 浅いスティックは Walk 扱い。Dash 中と走行を引き継いでいる間は走行を維持する。
-    const float moveTilt = input->GetValue(InputAction::Move).Length();
+    const float moveTilt = moveInput.Length();
     const bool isStickWalk = moveTilt > 0.0f && moveTilt < kStickWalkMaxTilt && !result.IsDashHeld && !m_ActionController.HasRunIntent();
     result.IsWalkRequested = input->IsDown(InputAction::Walk) || isStickWalk;
     result.IsDashPressed = input->IsPressed(InputAction::Dash);
@@ -796,6 +799,122 @@ LucianActionController::Input LucianCharacter::ReadActionInput() const
     result.IsLightAttackHeld = input->IsDown(InputAction::LightAttack);
     result.IsHeavyAttackHeld = input->IsDown(InputAction::HeavyAttack);
     return result;
+}
+
+// ===== 移動入力 =====
+void LucianCharacter::ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged)
+{
+    CharacterMovementComponent& movement = GetMovement();
+    const AreaMovementSettings& previous = movement.GetAreaMovementSettings();
+    // Free3D では移動設定が同じでも、カメラが変わると入力に対応するワールド方向が変わる。
+    const bool isFreeMoveBasisChanged = settings.Mode == AreaMovementMode::Free3D && isCameraMovementBasisChanged;
+    if (previous == settings && !isFreeMoveBasisChanged) return;
+
+    // 左右入力を軸に割り当てる区画が続くときは、入力を離さずに次の軸へ移れる。
+    const bool isHorizontalInputContinued = previous.Mode == AreaMovementMode::SideAxis &&
+        previous.IsSideAxisHorizontalInputEnabled && settings.Mode == AreaMovementMode::SideAxis &&
+        settings.IsSideAxisHorizontalInputEnabled;
+    movement.ApplyAreaMovementSettings(settings);
+    m_DirectionHoldRemaining = 0.0f;
+    if (!isHorizontalInputContinued && m_LastMoveInput.LengthSquared() > 1.0e-6f && m_LastMoveDirection.LengthSquared() > 1.0e-6f)
+    {
+        m_HeldMoveInput = m_LastMoveInput;
+        m_HeldMoveDirection = m_LastMoveDirection;
+        m_DirectionHoldRemaining = settings.DirectionHoldSeconds;
+    }
+}
+
+void LucianCharacter::UpdateAreaMovementInput(const Vector3& input, float deltaTime)
+{
+    if (!IsInputEnabled() || !IsAlive() || input.LengthSquared() <= 1.0e-6f)
+    {
+        m_DirectionHoldRemaining = 0.0f;
+        m_LastMoveInput = Vector3::Zero;
+        m_LastMoveDirection = Vector3::Zero;
+        return;
+    }
+    m_DirectionHoldRemaining = std::max(0.0f, m_DirectionHoldRemaining - deltaTime);
+    if (m_DirectionHoldRemaining > 0.0f)
+    {
+        Vector3 direction = input;
+        direction.Normalize();
+        Vector3 held = m_HeldMoveInput;
+        held.Normalize();
+        const float dot = std::clamp(direction.Dot(held), -1.0f, 1.0f);
+        if (std::acos(dot) > DirectX::XMConvertToRadians(GetMovement().GetAreaMovementSettings().DirectionHoldBreakAngleDegrees))
+        {
+            m_DirectionHoldRemaining = 0.0f;
+        }
+    }
+    m_LastMoveInput = input;
+    m_LastMoveDirection = GetLocomotionMoveDirection(GetMoveDirection(input));
+}
+
+Vector3 LucianCharacter::GetMoveDirection(const Vector3& input) const
+{
+    if (!IsInputEnabled() || !IsAlive()) return Vector3::Zero;
+
+    return GetMovement().ConstrainAreaDirection(BuildMoveDirection(input));
+}
+
+Vector3 LucianCharacter::GetLocomotionMoveDirection(const Vector3& inputDirection) const
+{
+    if (!IsInputEnabled() || !IsAlive()) return Vector3::Zero;
+
+    const CharacterMovementComponent& movement = GetMovement();
+    if (m_DirectionHoldRemaining > 0.0f && !movement.GetAreaMovementSettings().RailPathPoints.empty())
+    {
+        const Vector3 position = GetTransform().GetPosition();
+        const Vector3 forward = movement.GetRailPathDirection(position, 1.0f);
+        const Vector3 backward = movement.GetRailPathDirection(position, -1.0f);
+        const float forwardAmount = m_HeldMoveDirection.Dot(forward);
+        const float backwardAmount = m_HeldMoveDirection.Dot(backward);
+        if (std::max(forwardAmount, backwardAmount) <= 1.0e-6f)
+        {
+            return inputDirection;
+        }
+        return (forwardAmount >= backwardAmount) ? forward : backward;
+    }
+    const Vector3 direction = (m_DirectionHoldRemaining > 0.0f) ? m_HeldMoveDirection : inputDirection;
+    return movement.ConstrainAreaDirection(direction);
+}
+
+Vector3 LucianCharacter::BuildMoveDirection(const Vector3& input) const
+{
+    const AreaMovementSettings& area = GetMovement().GetAreaMovementSettings();
+    if (!area.RailPathPoints.empty())
+    {
+        return GetMovement().GetRailPathDirection(GetTransform().GetPosition(), input.x);
+    }
+    if (area.Mode == AreaMovementMode::SideAxis && area.IsSideAxisHorizontalInputEnabled)
+    {
+        return area.MoveAxis * input.x;
+    }
+    if (area.Mode != AreaMovementMode::Free3D)
+    {
+        return {input.x, 0.0f, input.z};
+    }
+    Vector3 forward(0.0f, 0.0f, 1.0f);
+    if (const std::optional<float> movementYaw = GetGameplayMovementYaw())
+    {
+        // カメラの追従遅れで LookAt が傾いても、移動の左右を曲げない。
+        // 俯角を使わず、真下に近い視点でも水平の基準を保つ。
+        forward = {std::sin(*movementYaw), 0.0f, std::cos(*movementYaw)};
+    }
+    else if (const Camera* camera = GetGameplayCamera())
+    {
+        forward = camera->GetTarget() - camera->GetPosition();
+        forward.y = 0.0f;
+        if (forward.LengthSquared() > 1.0e-6f)
+        {
+            forward.Normalize();
+        }
+        else
+        {
+            forward = Vector3(0.0f, 0.0f, 1.0f);
+        }
+    }
+    return forward * input.z + Vector3(forward.z, 0.0f, -forward.x) * input.x;
 }
 
 // 排他Actionと独立した装備操作・対話・ロックオン。
@@ -1402,7 +1521,7 @@ void LucianCharacter::OnBodyPushed()
     UpdateAttackColliders();
 }
 
-void LucianCharacter::UpdateWeapons(float deltaTime)
+void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
 {
     const Transform& transform = GetTransform();
     // 回転攻撃の間も子機は回転につられず、回転の外側の向きを基準に付いてくる。
@@ -1459,7 +1578,6 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
         {
             orbitDirection = planeRight;
         }
-        const std::shared_ptr<InputActions> input = InputActions::GetInstance();
         if (aimPosition)
         {
             const Vector3 toEnemy = *aimPosition - center;
@@ -1469,14 +1587,14 @@ void LucianCharacter::UpdateWeapons(float deltaTime)
                 orbitDirection = inPlane;
             }
         }
-        else if (input && IsInputEnabled() && !m_AnimationController.IsPreviewing())
+        else
         {
             // 中心付近の揺れは無視する。押していなければ主役の正面のまま。
             const float aimDeadZone = m_Drone.GetAimDeadZone2D();
-            const Vector3 aimInput = input->GetValue(InputAction::PodAim);
-            if (aimInput.LengthSquared() >= aimDeadZone * aimDeadZone)
+            const float aimLengthSquared = podAimInput.LengthSquared();
+            if (aimLengthSquared > 1.0e-6f && aimLengthSquared >= aimDeadZone * aimDeadZone)
             {
-                orbitDirection = planeRight * aimInput.x + planeUp * aimInput.y;
+                orbitDirection = planeRight * podAimInput.x + planeUp * podAimInput.y;
                 isOnOrbit2D = true;
             }
         }

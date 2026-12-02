@@ -644,7 +644,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Collision\StageCollisionData.h" />
     <ClInclude Include="Source\Camera\GameplayCameraController.h" />
     <ClCompile Include="Source\Camera\GameplayCameraController.cpp" />
-    <ClCompile Include="Source\Object\Character\PlayableCharacterBase.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ModelAppearance.cpp">

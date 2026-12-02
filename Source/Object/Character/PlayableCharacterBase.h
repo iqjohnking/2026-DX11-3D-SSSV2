@@ -52,24 +52,17 @@ public:
     virtual bool IsVictoryFinished() const { return true; }
     // 死亡した後、キャラクター固有の死亡演出が終わったら true。
     virtual bool IsDeathPresentationFinished() const { return GetHealth() <= 0; }
-    DirectX::SimpleMath::Vector3 GetMoveDirection() const;
-    DirectX::SimpleMath::Vector3 GetLocomotionMoveDirection(
-        const DirectX::SimpleMath::Vector3& inputDirection) const;
-    void ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged);
+    // 区画が切り替わったときに場面が呼ぶ。移動の制約と入力の扱いはキャラクターが決める。
+    virtual void ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged) = 0;
 
 protected:
     explicit PlayableCharacterBase(int maxHealth) : CharacterBase(maxHealth, Faction::Ally) {}
-    void UpdateAreaMovementInput(float deltaTime);
     const Camera* GetGameplayCamera() const { return m_GameplayCamera; }
+    // Game が渡す移動の水平基準。nullopt ならカメラの視線から求める。
+    std::optional<float> GetGameplayMovementYaw() const { return m_GameplayMovementYaw; }
 private:
     bool m_IsInputEnabled = true;
     bool m_IsGameInputEnabled = true;
     const Camera* m_GameplayCamera = nullptr;
     std::optional<float> m_GameplayMovementYaw;
-    DirectX::SimpleMath::Vector3 BuildMoveDirection() const;
-    DirectX::SimpleMath::Vector3 m_LastMoveInput{};
-    DirectX::SimpleMath::Vector3 m_LastMoveDirection{};
-    DirectX::SimpleMath::Vector3 m_HeldMoveInput{};
-    DirectX::SimpleMath::Vector3 m_HeldMoveDirection{};
-    float m_DirectionHoldRemaining = 0.0f;
 };
