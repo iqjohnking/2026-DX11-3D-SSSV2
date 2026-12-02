@@ -35,6 +35,8 @@ private:
     bool m_IsFrameClockResetRequested = false;
     bool m_IsFailed = false;
     bool m_IsResizeFailed = false;
+    HRESULT m_DisplayRestoreError = S_OK;
+    HRESULT m_OutputResizeError = S_OK;
     bool m_HasAppliedDisplaySettings = false;
     bool m_HasTriedDisplayFallback = false;
     int m_AppliedResolution = 0;

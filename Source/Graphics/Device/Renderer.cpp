@@ -155,7 +155,15 @@ HRESULT Renderer::CreateOutputTarget()
     Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
     HRESULT result = m_SwapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
     if (FAILED(result)) return result;
-    return m_Device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_OutputTarget.GetAddressOf());
+    result = m_Device->CreateRenderTargetView(backBuffer.Get(), nullptr, m_OutputTarget.GetAddressOf());
+    if (SUCCEEDED(result))
+    {
+        D3D11_TEXTURE2D_DESC desc{};
+        backBuffer->GetDesc(&desc);
+        m_OutputWidth = desc.Width;
+        m_OutputHeight = desc.Height;
+    }
+    return result;
 }
 
 HRESULT Renderer::CreateRenderTarget()
@@ -479,7 +487,8 @@ void Renderer::DrawVertexNormals(UINT vertexCount, bool isSkinned)
     ID3D11Buffer* normalParams = m_NormalDebugBuffer.Get();
     m_Context->GSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &matrices);
     m_Context->GSSetConstantBuffers(ShaderSlots::kNormalDebug, 1, &normalParams);
-    SetDepthMode(DepthMode::ReadOnly);
+    // 法線描画だけ深度を書かない。ステンシル参照値の更新に使う深度モードは変えない。
+    m_Context->OMSetDepthStencilState(m_DepthStates[static_cast<size_t>(DepthMode::ReadOnly)].Get(), stencilReference);
     SetBlendMode(BlendMode::Opaque);
     m_Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);
     Draw(vertexCount);
@@ -662,7 +671,7 @@ void Renderer::BindAlphaDitherWithoutFarFade(float cameraOpacity)
 HRESULT Renderer::Resize(UINT width, UINT height)
 {
     if (!m_SwapChain || width == 0 || height == 0) return S_OK;
-    if (width == m_OutputWidth && height == m_OutputHeight) return S_OK;
+    if (m_OutputTarget && width == m_OutputWidth && height == m_OutputHeight) return S_OK;
     const UINT previousWidth = m_OutputWidth;
     const UINT previousHeight = m_OutputHeight;
     m_Context->OMSetRenderTargets(0, nullptr, nullptr);
@@ -670,18 +679,20 @@ HRESULT Renderer::Resize(UINT width, UINT height)
     HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
     if (FAILED(result))
     {
-        CreateOutputTarget();
+        const HRESULT restoreResult = CreateOutputTarget();
+        if (FAILED(restoreResult)) return restoreResult;
         return result;
     }
     result = CreateOutputTarget();
     if (FAILED(result))
     {
-        m_SwapChain->ResizeBuffers(0, previousWidth, previousHeight, DXGI_FORMAT_UNKNOWN, 0);
-        CreateOutputTarget();
+        const HRESULT resizeResult = m_SwapChain->ResizeBuffers(0, previousWidth, previousHeight, DXGI_FORMAT_UNKNOWN, 0);
+        if (FAILED(resizeResult)) return resizeResult;
+
+        const HRESULT restoreResult = CreateOutputTarget();
+        if (FAILED(restoreResult)) return restoreResult;
         return result;
     }
-    m_OutputWidth = width;
-    m_OutputHeight = height;
     return S_OK;
 }
 
@@ -717,7 +728,11 @@ HRESULT Renderer::SetRenderSize(UINT width, UINT height)
         m_DepthTarget = std::move(oldDepth);
         m_ReadOnlyDepthTarget = std::move(oldReadOnlyDepth);
         m_DepthShaderResource = std::move(oldDepthResource);
-        if (m_TextRenderer) m_TextRenderer->RecreateRenderTarget(m_RenderSurface.Get());
+        if (m_TextRenderer)
+        {
+            const HRESULT restoreResult = m_TextRenderer->RecreateRenderTarget(m_RenderSurface.Get());
+            if (FAILED(restoreResult)) return restoreResult;
+        }
     }
     return result;
 }

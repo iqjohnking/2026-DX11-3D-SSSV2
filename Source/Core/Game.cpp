@@ -694,6 +694,11 @@ HRESULT Game::Resize(UINT width, UINT height)
     return m_Renderer->Resize(width, height);
 }
 
+bool Game::HasOutputTarget() const
+{
+    return m_Renderer && m_Renderer->GetOutputTarget();
+}
+
 void Game::Shutdown()
 {
     ClearWorld();

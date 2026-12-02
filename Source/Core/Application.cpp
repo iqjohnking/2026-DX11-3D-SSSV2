@@ -254,18 +254,24 @@ int Application::MainLoop()
                             m_Game->RecordDisplayRestoreFailure(m_IsFullscreen ? 1 : 0, m_AppliedResolution);
                         }
                     }
-                    if (!m_HasAppliedDisplaySettings && !m_HasTriedDisplayFallback)
+                    if (!m_HasAppliedDisplaySettings && SUCCEEDED(m_DisplayRestoreError) && SUCCEEDED(m_OutputResizeError))
                     {
+                        if (m_HasTriedDisplayFallback)
+                        {
+                            ReportFailure(L"画面設定の初期化に失敗しました。");
+                            return EXIT_FAILURE;
+                        }
                         m_HasTriedDisplayFallback = true;
                         m_Game->RequestDisplaySettings(previous);
                     }
-                    else if (!m_HasAppliedDisplaySettings)
-                    {
-                        ReportFailure(L"画面設定の初期化に失敗しました。");
-                        return EXIT_FAILURE;
-                    }
                 }
                 m_IsFrameClockResetRequested = true;
+            }
+            if (FAILED(m_DisplayRestoreError) || FAILED(m_OutputResizeError))
+            {
+                const HRESULT restoreError = FAILED(m_DisplayRestoreError) ? m_DisplayRestoreError : m_OutputResizeError;
+                ReportFailure(L"DX11 の画面設定を復元できませんでした。", restoreError);
+                return EXIT_FAILURE;
             }
             const std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
             if (m_IsFrameClockResetRequested)
@@ -341,11 +347,16 @@ bool Application::ApplyDisplaySettings(const PlayerPreferencesData& preferences)
     if (!GetWindowRect(m_Window, &previousBounds)) return false;
     const int previousResolution = m_AppliedResolution;
     const bool wasFullscreen = m_IsFullscreen;
-    if (FAILED(m_Game->SetRenderSize(preferences.Resolution)))
+    if (FAILED(m_Game->SetRenderSize(preferences.Resolution))) return false;
+
+    const auto restoreRenderSize = [this, previousResolution]()
     {
-        m_Game->SetRenderSize(previousResolution);
-        return false;
-    }
+        const HRESULT result = m_Game->SetRenderSize(previousResolution);
+        if (FAILED(result))
+        {
+            m_DisplayRestoreError = result;
+        }
+    };
     const bool isFullscreen = preferences.WindowMode == 1;
     const DWORD style = isFullscreen ? WS_POPUP | WS_MINIMIZEBOX : kWindowStyle;
     RECT bounds = info.rcMonitor;
@@ -355,7 +366,7 @@ bool Application::ApplyDisplaySettings(const PlayerPreferencesData& preferences)
             PlayerPreferences::kResolutionHeights[preferences.Resolution]};
         if (!AdjustWindowRectExForDpi(&rectangle, style, FALSE, 0, GetDpiForWindow(m_Window)))
         {
-            m_Game->SetRenderSize(previousResolution);
+            restoreRenderSize();
             return false;
         }
         const int width = rectangle.right - rectangle.left;
@@ -374,7 +385,7 @@ bool Application::ApplyDisplaySettings(const PlayerPreferencesData& preferences)
     const LONG_PTR previousStyle = SetWindowLongPtrW(m_Window, GWL_STYLE, style);
     if (!previousStyle && GetLastError())
     {
-        m_Game->SetRenderSize(previousResolution);
+        restoreRenderSize();
         return false;
     }
     m_IsFullscreen = isFullscreen;
@@ -384,11 +395,19 @@ bool Application::ApplyDisplaySettings(const PlayerPreferencesData& preferences)
     if (!isPositioned || m_IsResizeFailed)
     {
         m_IsFullscreen = wasFullscreen;
-        SetWindowLongPtrW(m_Window, GWL_STYLE, previousStyle);
-        SetWindowPos(m_Window, HWND_TOP, previousBounds.left, previousBounds.top,
+        SetLastError(0);
+        const LONG_PTR restoredStyle = SetWindowLongPtrW(m_Window, GWL_STYLE, previousStyle);
+        const DWORD styleError = restoredStyle ? ERROR_SUCCESS : GetLastError();
+        const BOOL isWindowRestored = SetWindowPos(m_Window, HWND_TOP, previousBounds.left, previousBounds.top,
             previousBounds.right - previousBounds.left, previousBounds.bottom - previousBounds.top,
             SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        m_Game->SetRenderSize(previousResolution);
+        const DWORD windowError = isWindowRestored ? ERROR_SUCCESS : GetLastError();
+        restoreRenderSize();
+        if (styleError != ERROR_SUCCESS || !isWindowRestored)
+        {
+            const DWORD error = (styleError != ERROR_SUCCESS) ? styleError : windowError;
+            m_DisplayRestoreError = (error != ERROR_SUCCESS) ? HRESULT_FROM_WIN32(error) : E_FAIL;
+        }
         return false;
     }
     return !m_IsFailed;
@@ -499,6 +518,14 @@ LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
         {
             // V1 と同じく、Windows のサイズ通知に合わせて描画先も更新する。
             const HRESULT result = m_Game->Resize(LOWORD(lParam), HIWORD(lParam));
+            if (m_Game->HasOutputTarget())
+            {
+                m_OutputResizeError = S_OK;
+            }
+            else if (FAILED(result))
+            {
+                m_OutputResizeError = result;
+            }
             if (FAILED(result))
             {
                 m_IsResizeFailed = true;

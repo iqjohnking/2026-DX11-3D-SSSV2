@@ -50,6 +50,7 @@ public:
     void Update(float realDeltaTime, std::string& outSceneLoadError);
     HRESULT Draw();
     HRESULT Resize(UINT width, UINT height);
+    bool HasOutputTarget() const;
     void Shutdown();
     bool IsMouseLookActive() const;
     bool IsPaused() const;
