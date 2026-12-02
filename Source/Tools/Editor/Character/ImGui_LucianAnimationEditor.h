@@ -8,6 +8,8 @@ class SceneEditor;
 
 namespace ImGui_LucianAnimationEditor
 {
-    void Open();
+    // Keep は前回の分頁のまま開く。
+    enum class Tab { Keep, Combat, Appearance };
+    void Open(Tab tab = Tab::Keep);
     void Draw(std::uint64_t selectedObjectId, SceneEditor& editor, bool isVisible);
 }

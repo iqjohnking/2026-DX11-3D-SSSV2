@@ -6,4 +6,8 @@ class Game;
 namespace ImGui_SceneEditor
 {
     void Draw(SceneEditor& editor, Game& game, bool isVisible);
+    // Lucian Editor の Combat／Appearance 分頁。どちらも設定ファイルだけを読み書きし、主役がいなくても使える。
+    void DrawLucianCombat(SceneEditor& editor);
+    void DrawLucianAppearance(SceneEditor& editor);
+    bool IsLucianCombatModified();
 }

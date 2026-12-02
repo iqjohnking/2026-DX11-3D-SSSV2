@@ -1016,12 +1016,20 @@ namespace
     }
 }
 
+namespace
+{
+    // 一覧の未保存印でも使うので、関数の外に置く。
+    bool s_IsAfterimageModified = false;
+}
+
+bool ImGui_LucianSettings::IsAfterimageModified() { return s_IsAfterimageModified; }
+
 void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
 {
     LucianAfterimages* afterimages = character.GetAfterimages();
     if (!afterimages) return;
     static std::uint64_t s_CharacterId = 0;
-    static bool s_IsModified = false;
+    bool& s_IsModified = s_IsAfterimageModified;
     static LucianAfterimageSettings s_Draft{};
     static std::string s_Message;
     if (s_CharacterId != character.GetId())

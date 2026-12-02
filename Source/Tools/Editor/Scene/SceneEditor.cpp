@@ -92,7 +92,12 @@ void SceneEditor::Update(Game& game)
         const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(game.GetSceneDefinitionApplier().GetPlayer());
         if (!m_IsSharedLoaded && player)
         {
-            m_LucianSettings = player->GetRenderingSettings();
+            // 主役がいない間に設定ファイルから読んだ編集稿は、主役の値で上書きしない。
+            if (!m_IsLucianLoaded)
+            {
+                m_LucianSettings = player->GetRenderingSettings();
+                m_IsLucianLoaded = true;
+            }
             m_AnimationSettings = player->GetAnimationController().GetTransitions();
             m_OutlineSettings = game.GetSceneDefinitionApplier().GetOutlineSettings();
             m_IsSharedLoaded = true;
@@ -140,6 +145,7 @@ void SceneEditor::Update(Game& game)
             else
             {
                 m_DroneProjectileCameraSettings = player->GetDroneProjectileCameraInteraction();
+                m_IsDroneProjectileCameraLoaded = true;
             }
             m_IsDroneProjectileCameraPending = false;
         }
@@ -463,6 +469,7 @@ bool SceneEditor::ReloadLucianSettings(std::string& error)
     m_LucianSettings = settings;
     m_IsSharedPending = true;
     m_IsLucianModified = false;
+    m_IsLucianLoaded = true;
     return true;
 }
 
@@ -489,6 +496,7 @@ bool SceneEditor::ReloadDroneProjectileCameraSettings(std::string& message)
 
     m_DroneProjectileCameraSettings = data.Drone.Shooting.CameraInteraction;
     m_IsDroneProjectileCameraModified = false;
+    m_IsDroneProjectileCameraLoaded = true;
     m_IsDroneProjectileCameraPending = m_IsSharedPending = true;
     message = "Reloaded drone projectile camera settings.";
     return true;

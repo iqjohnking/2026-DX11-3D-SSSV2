@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include <imgui.h>
 
@@ -12,6 +13,7 @@
 #include "Object/ObjectManager.h"
 
 #include "Tools/Editor/Character/ImGui_LucianSettings.h"
+#include "Tools/Editor/Scene/ImGui_SceneEditor.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
@@ -27,7 +29,17 @@ namespace
         std::string Message;
         // Inspector と同じドックのタブなので、開く要求時は前面へ切り替える。
         bool IsFocusRequested = false;
+        // 次に描く分頁の切り替え要求。Keep なら利用者が最後に選んだ分頁のまま。
+        ImGui_LucianAnimationEditor::Tab RequestedTab = ImGui_LucianAnimationEditor::Tab::Keep;
     };
+
+    // 分頁の見出し。未保存なら * を付け、ID は ### 以降で固定して印の有無で分頁が切り替わらないようにする。
+    bool BeginTab(const char* name, bool isModified, bool isRequested)
+    {
+        char label[96]{};
+        std::snprintf(label, sizeof(label), "%s%s###%s", name, isModified ? " *" : "", name);
+        return ImGui::BeginTabItem(label, nullptr, isRequested ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None);
+    }
     EditorState s_Editor;
     // AnimationTransitionStartMode の並び順。
     constexpr const char* kStartModeNames = "Immediate\0Before End\0";
@@ -485,12 +497,42 @@ namespace
         }
     }
 
+    // Animation blends 分頁。二つの状態の間の混合を選び、再生中の主役で確かめる。
+    void DrawBlends(SceneEditor& editor, LucianCharacter& character)
+    {
+        DrawFileControls(editor);
+        ImGui::Separator();
+        ImGui::BeginChild("Transition settings");
+        ImGui::SeparatorText("Transition pair");
+        SelectState("From State", s_Editor.From);
+        SelectState("To State", s_Editor.To);
+        DrawPreview(character);
+
+        LucianAnimationTransitions draft = editor.GetAnimationSettings();
+        bool isChanged = DrawDefaults(draft);
+        if (ImGui::Button("Reset All Pairs"))
+        {
+            draft.ResetAll();
+            isChanged = true;
+            s_Editor.Message = "All pairs now use Defaults. Save to keep this change.";
+        }
+        isChanged |= DrawSettings(character, draft);
+        if (isChanged)
+        {
+            editor.SetAnimationSettings(draft);
+        }
+        ImGui::EndChild();
+    }
 }
 
-void ImGui_LucianAnimationEditor::Open()
+void ImGui_LucianAnimationEditor::Open(Tab tab)
 {
     ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Animation) = true;
     s_Editor.IsFocusRequested = true;
+    if (tab != Tab::Keep)
+    {
+        s_Editor.RequestedTab = tab;
+    }
 }
 
 void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEditor& editor, bool isVisible)
@@ -517,59 +559,67 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
     constexpr ImGuiWindowFlags kWindowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
     if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Animation), &isOpen, kWindowFlags))
     {
-        if (!character)
+        if (character)
         {
-            ImGui::TextWrapped("No Lucian in the running stage.");
-            ImGui::End();
-            return;
+            ImGui::Text("Lucian #%llu", static_cast<unsigned long long>(character->GetId()));
         }
-        ImGui::Text("Lucian #%llu", static_cast<unsigned long long>(character->GetId()));
+        else
+        {
+            ImGui::TextDisabled("No Lucian in the running stage: only Combat and Appearance can be edited.");
+        }
+        // 要求された分頁は SetSelected で一度だけ選ぶ。
+        const Tab requested = std::exchange(s_Editor.RequestedTab, Tab::Keep);
+        const LucianSettingsEditor& settings = editor.GetCharacterSettingsEditor();
         if (ImGui::BeginTabBar("Character settings"))
         {
-            if (ImGui::BeginTabItem("Actions"))
+            // 設定ファイルだけを扱う分頁。主役がいなくても使える。
+            if (BeginTab("Combat", ImGui_SceneEditor::IsLucianCombatModified(), requested == Tab::Combat))
             {
-                ImGui_LucianSettings::DrawActions(editor.GetCharacterSettingsEditor(), *character);
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Animations"))
-            {
-                ImGui_LucianSettings::DrawAnimations(editor.GetCharacterSettingsEditor(), *character);
-                ImGui::EndTabItem();
-            }
-            if (ImGui::BeginTabItem("Animation blends"))
-            {
-                DrawFileControls(editor);
-                ImGui::Separator();
-                ImGui::BeginChild("Transition settings");
-                ImGui::SeparatorText("Transition pair");
-                SelectState("From State", s_Editor.From);
-                SelectState("To State", s_Editor.To);
-                DrawPreview(*character);
-
-                LucianAnimationTransitions draft = editor.GetAnimationSettings();
-                bool isChanged = DrawDefaults(draft);
-                if (ImGui::Button("Reset All Pairs"))
-                {
-                    draft.ResetAll();
-                    isChanged = true;
-                    s_Editor.Message = "All pairs now use Defaults. Save to keep this change.";
-                }
-                isChanged |= DrawSettings(*character, draft);
-                if (isChanged)
-                {
-                    editor.SetAnimationSettings(draft);
-                }
+                ImGui::BeginChild("Combat settings");
+                ImGui_SceneEditor::DrawLucianCombat(editor);
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }
-            if (ImGui::BeginTabItem("Afterimage"))
+            if (BeginTab("Appearance", editor.IsLucianModified() || editor.IsDroneProjectileCameraModified(), requested == Tab::Appearance))
             {
-                ImGui_LucianSettings::DrawAfterimage(*character);
+                ImGui::BeginChild("Appearance settings");
+                ImGui_SceneEditor::DrawLucianAppearance(editor);
+                ImGui::EndChild();
                 ImGui::EndTabItem();
             }
-            if (ImGui::BeginTabItem("Body"))
+            // 以降は再生中の主役を使う分頁。
+            const auto needsCharacter = []()
             {
-                ImGui_LucianSettings::DrawBody(*character);
+                ImGui::TextWrapped("Needs a Lucian in the running stage (preview and live apply use it).");
+            };
+            if (BeginTab("Actions", settings.IsActionSettingsModified, false))
+            {
+                if (character) ImGui_LucianSettings::DrawActions(editor.GetCharacterSettingsEditor(), *character);
+                else needsCharacter();
+                ImGui::EndTabItem();
+            }
+            if (BeginTab("Animations", settings.IsAnimationDefinitionsModified, false))
+            {
+                if (character) ImGui_LucianSettings::DrawAnimations(editor.GetCharacterSettingsEditor(), *character);
+                else needsCharacter();
+                ImGui::EndTabItem();
+            }
+            if (BeginTab("Animation blends", editor.IsAnimationModified(), false))
+            {
+                if (character) DrawBlends(editor, *character);
+                else needsCharacter();
+                ImGui::EndTabItem();
+            }
+            if (BeginTab("Afterimage", ImGui_LucianSettings::IsAfterimageModified(), false))
+            {
+                if (character) ImGui_LucianSettings::DrawAfterimage(*character);
+                else needsCharacter();
+                ImGui::EndTabItem();
+            }
+            if (BeginTab("Body", ImGui_LucianSettings::IsBodyModified(), false))
+            {
+                if (character) ImGui_LucianSettings::DrawBody(*character);
+                else needsCharacter();
                 ImGui::EndTabItem();
             }
             ImGui::EndTabBar();

@@ -18,7 +18,7 @@ class PostProcessPipeline;
 struct EditorSelection
 {
     // Stage から LightingProfile までは配置ファイルの内容。Rendering 以降は関卡をまたぐ共通設定。
-    enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering, Lucian, HitCameraShake, CameraOcclusion,
+    enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering, HitCameraShake, CameraOcclusion,
         EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop, Particles, LocalDisplay };
     Kind Type = Kind::Stage;
     std::string Id;
@@ -77,6 +77,9 @@ public:
     void SetLucianSettings(const LucianRenderingSettings& settings);
     // 共通設定は種類ごとに保存・再読込し、他の設定や配置には触れない。
     bool IsLucianModified() const { return m_IsLucianModified; }
+    // 編集稿が設定ファイルか主役から読み込まれたか。未読込の中性値を編集・保存させないために使う。
+    bool IsLucianLoaded() const { return m_IsLucianLoaded; }
+    bool IsDroneProjectileCameraLoaded() const { return m_IsDroneProjectileCameraLoaded; }
     bool SaveLucianSettings(std::string& message);
     bool ReloadLucianSettings(std::string& error);
     const CameraInteractionSettings& GetDroneProjectileCameraSettings() const { return m_DroneProjectileCameraSettings; }
@@ -130,6 +133,8 @@ private:
     bool m_IsReloadPending = false;
     bool m_IsWaitingForReload = false;
     bool m_IsSharedLoaded = false;
+    bool m_IsLucianLoaded = false;
+    bool m_IsDroneProjectileCameraLoaded = false;
     bool m_IsSharedPending = false;
     bool m_IsDroneProjectileCameraPending = false;
     // 共通設定ごとの未保存状態。

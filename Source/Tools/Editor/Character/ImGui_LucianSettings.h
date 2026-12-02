@@ -12,4 +12,5 @@ namespace ImGui_LucianSettings
     // スカートと耳の揺れ。値は即時に反映し、Save で lucian.json の該当項目だけを書く。
     void DrawBody(LucianCharacter& character);
     bool IsBodyModified();
+    bool IsAfterimageModified();
 }

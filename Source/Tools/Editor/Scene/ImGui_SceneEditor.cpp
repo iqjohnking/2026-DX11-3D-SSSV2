@@ -498,6 +498,8 @@ namespace
         isOutlineChanged |= DrawOutlineNode("Player sword", outlines.LucianSword, kOutlineSword);
         isOutlineChanged |= DrawOutlineNode("Player drone", outlines.LucianDrone, kOutlineDrone);
         ImGui::PopID();
+        // 外輪郭を開いて見せるのは、この頁が実際に描かれたときだけ。
+        s_OutlineFocus = -1;
         if (isOutlineChanged)
         {
             editor.SetOutlineSettings(outlines);
@@ -578,11 +580,19 @@ namespace
         // 関卡をまたいで共用する設定。それぞれの頁の Save で、その設定ファイルへ保存する。
         if (ImGui::CollapsingHeader("Shared settings (all stages)", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            Item(editor, Kind::Lucian, {}, "Player (Lucian)",
-                "lucian player face sdf shadow dither fade drone projectile camera actions animations transitions body skirt cloth ear spring lock target framing evade foot ik",
-                editor.IsLucianModified() || editor.IsDroneProjectileCameraModified() || editor.IsAnimationModified() ||
-                editor.GetCharacterSettingsEditor().IsActionSettingsModified || editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified ||
-                ImGui_LucianSettings::IsBodyModified() || s_IsLucianCombatModified);
+            // Lucian の設定はすべて Lucian Editor にある。ここは選択状態を持たず、その窓を開くだけ。
+            if (s_Filter.PassFilter("Player (Lucian)") || s_Filter.PassFilter(
+                "lucian player face sdf shadow dither fade drone projectile camera actions animations transitions blends afterimage body skirt cloth ear spring lock target framing evade foot ik"))
+            {
+                const bool isLucianModified = editor.IsLucianModified() || editor.IsDroneProjectileCameraModified() || editor.IsAnimationModified() ||
+                    editor.GetCharacterSettingsEditor().IsActionSettingsModified || editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified ||
+                    ImGui_LucianSettings::IsBodyModified() || ImGui_LucianSettings::IsAfterimageModified() || s_IsLucianCombatModified;
+                if (ImGui::Selectable(isLucianModified ? "Player (Lucian) *###PlayerLucian" : "Player (Lucian)###PlayerLucian"))
+                {
+                    ImGui_LucianAnimationEditor::Open();
+                }
+                ImGui::SetItemTooltip("Opens the Lucian Editor window (combat, appearance, actions, animations, body).");
+            }
             if (ImGui::TreeNodeEx("Enemies & bullets", ImGuiTreeNodeFlags_DefaultOpen))
             {
                 Item(editor, Kind::EnemyMelee, {}, "Melee robot",
@@ -605,15 +615,14 @@ namespace
                 Item(editor, Kind::HitCameraShake, {}, "Hit camera shake", "camera hit shake amplitude duration cycles medium heavy",
                     s_IsGameplayCameraModified);
                 // 値は Lucian の頁にあるので、ここは選択状態を持たない跳び先だけ。
-                if (s_Filter.PassFilter("Just evade slow motion -> Player (Lucian) time scale"))
+                if (s_Filter.PassFilter("Just evade slow motion -> Lucian Editor time scale"))
                 {
-                    if (ImGui::Selectable("Just evade slow motion -> Player (Lucian)"))
+                    if (ImGui::Selectable("Just evade slow motion -> Lucian Editor"))
                     {
-                        editor.Select(Kind::Lucian);
+                        ImGui_LucianAnimationEditor::Open(ImGui_LucianAnimationEditor::Tab::Combat);
                         s_IsJustEvadeFocusRequested = true;
                     }
-                    ImGui::SetItemTooltip("Slow motion after a successful just evade. Saved in lucian.json; opens the Just Evade section of the Player (Lucian) page.");
-                    RequestInspectorOnDoubleClick();
+                    ImGui::SetItemTooltip("Slow motion after a successful just evade. Saved in lucian.json; opens Just Evade on the Combat tab of the Lucian Editor.");
                 }
                 ImGui::TreePop();
             }
@@ -659,22 +668,27 @@ namespace
 
     void DrawDroneProjectileCamera(SceneEditor& editor)
     {
-        ImGui::SeparatorText("Drone projectile camera");
-        std::string message;
+        ImGui::SeparatorText("Drone projectile distance fade");
+        static std::string s_Message;
+        static bool s_IsLoadTried = false;
         const BarAction action = ImGui_SettingsBar::Draw("DroneProjectileCamera", "all drone projectiles", "assets/settings/lucian.json",
             editor.IsDroneProjectileCameraModified());
-        if (action == BarAction::Save)
+        // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
+        if (action == BarAction::Reload || (!editor.IsDroneProjectileCameraLoaded() && !s_IsLoadTried))
         {
-            editor.SaveDroneProjectileCameraSettings(message);
+            s_IsLoadTried = true;
+            editor.ReloadDroneProjectileCameraSettings(s_Message);
         }
-        if (action == BarAction::Reload)
+        if (action == BarAction::Save && editor.IsDroneProjectileCameraLoaded())
         {
-            editor.ReloadDroneProjectileCameraSettings(message);
+            editor.SaveDroneProjectileCameraSettings(s_Message);
         }
-        if (!message.empty())
+        if (!s_Message.empty())
         {
-            editor.SetMessage(message);
+            ImGui::TextWrapped("%s", s_Message.c_str());
         }
+        if (!editor.IsDroneProjectileCameraLoaded()) return;
+
         ImGui::TextDisabled("Changes apply to newly fired projectiles.");
         ImGui::PushID("DroneProjectileCamera");
         CameraInteractionSettings settings = editor.GetDroneProjectileCameraSettings();
@@ -911,6 +925,8 @@ namespace
             isChanged |= ImGui::DragFloat("Slow duration (sec)", &s_LucianCombat.JustEvade.SlowSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
             ImGui::TreePop();
         }
+        // 頁が実際に描かれたときにだけ消費する（分頁の切り替えが次のフレームになることがある）。
+        s_IsJustEvadeFocusRequested = false;
         ImGui::PopID();
         if (isChanged)
         {
@@ -919,38 +935,49 @@ namespace
         }
     }
 
-    // 全 Lucian で共用する設定の頁。動作とアニメーションは専用の Lucian Editor で編集する。
-    void DrawLucianShared(SceneEditor& editor)
+    // Lucian Editor の Appearance 分頁。主役がいなくても設定ファイルから読んで編集できる。
+    void DrawLucianAppearance(SceneEditor& editor)
     {
-        if (ImGui::Button("Open Lucian Editor (actions / animations / transitions / body)"))
-        {
-            ImGui_LucianAnimationEditor::Open();
-        }
         if (ImGui::Button("Edit player / sword / drone outlines"))
         {
             s_OutlineFocus = static_cast<int>(SceneObjectType::Lucian);
             editor.Select(Kind::Rendering);
+            s_IsInspectorFocusRequested = true;
         }
-        DrawLucianCombat(editor);
-        ImGui::SeparatorText("Lucian effects");
-        std::string message;
+        ImGui::SetItemTooltip("Outlines are shared per object type; opens them in the Inspector (Rendering).");
+        ImGui::SeparatorText("Character look");
+        static std::string s_Message;
+        static bool s_IsLoadTried = false;
         const BarAction action = ImGui_SettingsBar::Draw("LucianEffects", "all Lucian", "assets/settings/rendering.json", editor.IsLucianModified());
-        if (action == BarAction::Save && editor.SaveLucianSettings(message))
+        // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
+        if (action == BarAction::Reload || (!editor.IsLucianLoaded() && !s_IsLoadTried))
         {
-            message = "Saved Lucian effects.";
+            s_IsLoadTried = true;
+            std::string error;
+            if (editor.ReloadLucianSettings(error))
+            {
+                s_Message = (action == BarAction::Reload) ? "Reloaded Lucian look." : "";
+            }
+            else
+            {
+                s_Message = error;
+            }
         }
-        if (action == BarAction::Reload && editor.ReloadLucianSettings(message))
+        if (action == BarAction::Save && editor.IsLucianLoaded() && editor.SaveLucianSettings(s_Message))
         {
-            message = "Reloaded Lucian effects.";
+            s_Message = "Saved Lucian look.";
         }
-        if (!message.empty())
+        if (!s_Message.empty())
         {
-            editor.SetMessage(message);
+            ImGui::TextWrapped("%s", s_Message.c_str());
         }
-        LucianRenderingSettings settings = editor.GetLucianSettings();
-        if (ImGui_LucianRenderingSettings::Draw(settings))
+        if (editor.IsLucianLoaded())
         {
-            editor.SetLucianSettings(settings);
+            LucianRenderingSettings settings = editor.GetLucianSettings();
+            if (ImGui_LucianRenderingSettings::Draw(settings))
+            {
+                editor.SetLucianSettings(settings);
+            }
         }
         DrawDroneProjectileCamera(editor);
     }
@@ -1257,10 +1284,9 @@ namespace
         if (object.Type == SceneObjectType::Lucian)
         {
             ImGui::SameLine();
-            if (ImGui::Button("Player (Lucian) settings"))
+            if (ImGui::Button("Open Lucian Editor"))
             {
-                editor.Select(Kind::Lucian);
-                return;
+                ImGui_LucianAnimationEditor::Open();
             }
         }
         if (object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged)
@@ -1561,10 +1587,6 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
                 {
                     DrawRendering(editor, game);
                 }
-                else if (kind == Kind::Lucian)
-                {
-                    DrawLucianShared(editor);
-                }
                 else if (kind == Kind::HitCameraShake || kind == Kind::CameraOcclusion)
                 {
                     DrawGameplayCamera(editor, game, kind == Kind::HitCameraShake);
@@ -1637,8 +1659,10 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
             }
         }
     }
-    // 外輪郭・Just Evade を開いて見せるのは、頁へ移ったフレームだけ。
-    s_OutlineFocus = -1;
-    s_IsJustEvadeFocusRequested = false;
     ImGui_LucianAnimationEditor::Draw(characterId, editor, isVisible);
 }
+
+// 無名名前空間の同名関数を呼ぶ。修飾しないと自分自身を呼んでしまう。
+void ImGui_SceneEditor::DrawLucianCombat(SceneEditor& editor) { ::DrawLucianCombat(editor); }
+void ImGui_SceneEditor::DrawLucianAppearance(SceneEditor& editor) { ::DrawLucianAppearance(editor); }
+bool ImGui_SceneEditor::IsLucianCombatModified() { return s_IsLucianCombatModified; }
