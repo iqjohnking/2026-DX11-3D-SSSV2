@@ -43,7 +43,7 @@
     <Filter Include="third_party\assimp" />
     <Filter Include="third_party\stb" />
     <Filter Include="third_party\DirectXTex" />
-        <Filter Include="assets\settings" />
+    <Filter Include="assets\settings" />
     <Filter Include="assets\stage" />
     <Filter Include="assets\texture\loading" />
     <Filter Include="shader\Debug" />
@@ -331,7 +331,9 @@
     <ClCompile Include="Source\Collision\HeightfieldCollider.cpp">
       <Filter>Source\Collision</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Collision\AttackSettings.cpp"><Filter>Source\Collision</Filter></ClCompile>
+    <ClCompile Include="Source\Collision\AttackSettings.cpp">
+      <Filter>Source\Collision</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Collision\CollisionGeometry.cpp">
       <Filter>Source\Collision</Filter>
     </ClCompile>
@@ -355,10 +357,18 @@
     <ClInclude Include="Source\Scene\SceneManager.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Camera\CameraInteractionSettings.h"><Filter>Source\Camera</Filter></ClInclude>
-    <ClInclude Include="Source\Camera\CameraInteractionState.h"><Filter>Source\Camera</Filter></ClInclude>
-    <ClInclude Include="Source\Camera\CameraInteractionSettingsLoader.h"><Filter>Source\Camera</Filter></ClInclude>
-    <ClInclude Include="Source\Graphics\Material\AlphaDitherResolve.h"><Filter>Source\Graphics\Material</Filter></ClInclude>
+    <ClInclude Include="Source\Camera\CameraInteractionSettings.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Camera\CameraInteractionState.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Camera\CameraInteractionSettingsLoader.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Graphics\Material\AlphaDitherResolve.h">
+      <Filter>Source\Graphics\Material</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Collision\Collider.h">
       <Filter>Source\Collision</Filter>
     </ClInclude>
@@ -368,7 +378,9 @@
     <ClInclude Include="Source\Graphics\Passes\PostProcess\DistanceFogSettings.h">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Collision\AttackSettings.h"><Filter>Source\Collision</Filter></ClInclude>
+    <ClInclude Include="Source\Collision\AttackSettings.h">
+      <Filter>Source\Collision</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Collision\AttackSettingsLoader.h">
       <Filter>Source\Collision</Filter>
     </ClInclude>
@@ -1326,7 +1338,9 @@
     <ClInclude Include="Source\Scene\SceneLightingSettings.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Graphics\Material\AlphaDitherParams.h"><Filter>Source\Graphics\Material</Filter></ClInclude>
+    <ClInclude Include="Source\Graphics\Material\AlphaDitherParams.h">
+      <Filter>Source\Graphics\Material</Filter>
+    </ClInclude>
     <None Include="shader\common.hlsl">
       <Filter>shader\Model</Filter>
     </None>
@@ -1383,10 +1397,18 @@
     <ClInclude Include="Source\Camera\GameplayCameraController.h">
       <Filter>Source\Camera</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Camera\AreaCameraSettings.h"><Filter>Source\Camera</Filter></ClInclude>
-    <ClInclude Include="Source\Camera\GameplayCameraSettings.h"><Filter>Source\Camera</Filter></ClInclude>
-    <ClInclude Include="Source\Camera\GameplayCameraSettingsLoader.h"><Filter>Source\Camera</Filter></ClInclude>
-    <ClCompile Include="Source\Camera\GameplayCameraSettingsLoader.cpp"><Filter>Source\Camera</Filter></ClCompile>
+    <ClInclude Include="Source\Camera\AreaCameraSettings.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Camera\GameplayCameraSettings.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Camera\GameplayCameraSettingsLoader.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Camera\GameplayCameraSettingsLoader.cpp">
+      <Filter>Source\Camera</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Camera\GameplayCameraController.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
@@ -1417,11 +1439,21 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <FxCompile Include="shader\PlatformAtlasVS.hlsl"><Filter>shader</Filter></FxCompile>
-    <FxCompile Include="shader\PlatformAtlasToonPS.hlsl"><Filter>shader</Filter></FxCompile>
-    <FxCompile Include="shader\PlatformAtlasShadowPS.hlsl"><Filter>shader</Filter></FxCompile>
-    <FxCompile Include="shader\BuildingToonPS.hlsl"><Filter>shader</Filter></FxCompile>
-    <FxCompile Include="shader\BuildingShadowPS.hlsl"><Filter>shader\Shadow</Filter></FxCompile>
+    <FxCompile Include="shader\PlatformAtlasVS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\PlatformAtlasToonPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\PlatformAtlasShadowPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\BuildingToonPS.hlsl">
+      <Filter>shader</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\BuildingShadowPS.hlsl">
+      <Filter>shader\Shadow</Filter>
+    </FxCompile>
     <FxCompile Include="shader\ShadowDepthPS.hlsl">
       <Filter>shader\Shadow</Filter>
     </FxCompile>
@@ -1448,9 +1480,15 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Graphics\Material\OutlineSettings.h"><Filter>Source\Graphics\Material</Filter></ClInclude>
-    <ClInclude Include="Source\Graphics\Material\ObjectOutlineSettings.h"><Filter>Source\Graphics\Material</Filter></ClInclude>
-    <None Include="shader\Outline.hlsli"><Filter>shader\Model</Filter></None>
+    <ClInclude Include="Source\Graphics\Material\OutlineSettings.h">
+      <Filter>Source\Graphics\Material</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Graphics\Material\ObjectOutlineSettings.h">
+      <Filter>Source\Graphics\Material</Filter>
+    </ClInclude>
+    <None Include="shader\Outline.hlsli">
+      <Filter>shader\Model</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianAnimationTransitions.h">
@@ -1473,12 +1511,24 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Object\Character\DoubleJumpCircles.h"><Filter>Source\Object\Character</Filter></ClInclude>
-    <ClInclude Include="Source\Object\Character\GroundAttackWarning.h"><Filter>Source\Object\Character</Filter></ClInclude>
-    <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h"><Filter>Source\Object\Character</Filter></ClInclude>
-    <ClCompile Include="Source\Object\Character\DoubleJumpCircles.cpp"><Filter>Source\Object\Character</Filter></ClCompile>
-    <ClCompile Include="Source\Object\Character\GroundAttackWarning.cpp"><Filter>Source\Object\Character</Filter></ClCompile>
-    <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp"><Filter>Source\Object\Character</Filter></ClCompile>
+    <ClInclude Include="Source\Object\Character\DoubleJumpCircles.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Character\GroundAttackWarning.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Character\DoubleJumpCircles.cpp">
+      <Filter>Source\Object\Character</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\GroundAttackWarning.cpp">
+      <Filter>Source\Object\Character</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp">
+      <Filter>Source\Object\Character</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackA.cpp">
@@ -1664,33 +1714,61 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Scene\Stage\Area\AreaSettings.h"><Filter>Source\Scene\Stage\Area</Filter></ClInclude>
-    <ClInclude Include="Source\Scene\Definition\SceneDefinition.h"><Filter>Source\Scene\Definition</Filter></ClInclude>
+    <ClInclude Include="Source\Scene\Stage\Area\AreaSettings.h">
+      <Filter>Source\Scene\Stage\Area</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Definition\SceneDefinition.h">
+      <Filter>Source\Scene\Definition</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Scene\Definition\SceneObjectType.h">
       <Filter>Source\Scene\Definition</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Definition\SceneDefinitionLoader.h"><Filter>Source\Scene\Definition</Filter></ClInclude>
-    <ClInclude Include="Source\Scene\Stage\Area\StageAreaController.h"><Filter>Source\Scene\Stage\Area</Filter></ClInclude>
-    <ClCompile Include="Source\Scene\Definition\SceneDefinitionLoader.cpp"><Filter>Source\Scene\Definition</Filter></ClCompile>
-    <ClCompile Include="Source\Scene\Stage\Area\StageAreaController.cpp"><Filter>Source\Scene\Stage\Area</Filter></ClCompile>
-    <None Include="assets\stage\v2_test.json"><Filter>assets\stage</Filter></None>
+    <ClInclude Include="Source\Scene\Definition\SceneDefinitionLoader.h">
+      <Filter>Source\Scene\Definition</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Stage\Area\StageAreaController.h">
+      <Filter>Source\Scene\Stage\Area</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Definition\SceneDefinitionLoader.cpp">
+      <Filter>Source\Scene\Definition</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\Stage\Area\StageAreaController.cpp">
+      <Filter>Source\Scene\Stage\Area</Filter>
+    </ClCompile>
+    <None Include="assets\stage\v2_test.json">
+      <Filter>assets\stage</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\SceneBase.cpp"><Filter>Source\Scene</Filter></ClCompile>
+    <ClCompile Include="Source\Scene\SceneBase.cpp">
+      <Filter>Source\Scene</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Tools\Editor\Scene\SceneDefinitionWriter.h"><Filter>Source\Tools\Editor\Scene</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Scene\SceneDefinitionWriter.cpp"><Filter>Source\Tools\Editor\Scene</Filter></ClCompile>
-    <ClInclude Include="Source\Tools\Editor\Scene\SceneEditor.h"><Filter>Source\Tools\Editor\Scene</Filter></ClInclude>
-    <ClInclude Include="Source\Tools\Editor\Scene\ScenePlacementTool.h"><Filter>Source\Tools\Editor\Scene</Filter></ClInclude>
+    <ClInclude Include="Source\Tools\Editor\Scene\SceneDefinitionWriter.h">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Scene\SceneDefinitionWriter.cpp">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Scene\SceneEditor.h">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\Scene\ScenePlacementTool.h">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.h">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_Transform.h">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Scene\SceneEditor.cpp"><Filter>Source\Tools\Editor\Scene</Filter></ClCompile>
-    <ClCompile Include="Source\Tools\Editor\Scene\ScenePlacementTool.cpp"><Filter>Source\Tools\Editor\Scene</Filter></ClCompile>
+    <ClCompile Include="Source\Tools\Editor\Scene\SceneEditor.cpp">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tools\Editor\Scene\ScenePlacementTool.cpp">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.cpp">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClCompile>
@@ -1699,50 +1777,124 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Tools\ImGui_ToolLayout.h"><Filter>Source\Tools</Filter></ClInclude>
-    <ClInclude Include="Source\Tools\ImGui_SettingsBar.h"><Filter>Source\Tools</Filter></ClInclude>
-    <ClInclude Include="Source\Tools\Editor\Character\ImGui_CombatSettings.h"><Filter>Source\Tools\Editor\Character</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Character\ImGui_CombatSettings.cpp"><Filter>Source\Tools\Editor\Character</Filter></ClCompile>
-    <ClCompile Include="Source\Tools\ImGui_ToolLayout.cpp"><Filter>Source\Tools</Filter></ClCompile>
+    <ClInclude Include="Source\Tools\ImGui_ToolLayout.h">
+      <Filter>Source\Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tools\ImGui_SettingsBar.h">
+      <Filter>Source\Tools</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\Character\ImGui_CombatSettings.h">
+      <Filter>Source\Tools\Editor\Character</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Character\ImGui_CombatSettings.cpp">
+      <Filter>Source\Tools\Editor\Character</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tools\ImGui_ToolLayout.cpp">
+      <Filter>Source\Tools</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Scene\Definition\SceneDefinitionApplier.h"><Filter>Source\Scene\Definition</Filter></ClInclude>
-    <ClCompile Include="Source\Scene\Definition\SceneDefinitionApplier.cpp"><Filter>Source\Scene\Definition</Filter></ClCompile>
-    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_SceneEditor.h"><Filter>Source\Tools\Editor\Scene</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_SceneEditor.cpp"><Filter>Source\Tools\Editor\Scene</Filter></ClCompile>
-    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_LucianRenderingSettings.h"><Filter>Source\Tools\Editor\Rendering</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_LucianRenderingSettings.cpp"><Filter>Source\Tools\Editor\Rendering</Filter></ClCompile>
-    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ParticleEffects.h"><Filter>Source\Tools\Editor\Rendering</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ParticleEffects.cpp"><Filter>Source\Tools\Editor\Rendering</Filter></ClCompile>
-    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.h"><Filter>Source\Tools\Editor\Rendering</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.cpp"><Filter>Source\Tools\Editor\Rendering</Filter></ClCompile>
-    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ToneMappingSettings.h"><Filter>Source\Tools\Editor\Rendering</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ToneMappingSettings.cpp"><Filter>Source\Tools\Editor\Rendering</Filter></ClCompile>
+    <ClInclude Include="Source\Scene\Definition\SceneDefinitionApplier.h">
+      <Filter>Source\Scene\Definition</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Definition\SceneDefinitionApplier.cpp">
+      <Filter>Source\Scene\Definition</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_SceneEditor.h">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_SceneEditor.cpp">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_LucianRenderingSettings.h">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_LucianRenderingSettings.cpp">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ParticleEffects.h">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ParticleEffects.cpp">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.h">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ShadowSettings.cpp">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_ToneMappingSettings.h">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_ToneMappingSettings.cpp">
+      <Filter>Source\Tools\Editor\Rendering</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Object\Character\ActionHint.h"><Filter>Source\Object\Character</Filter></ClInclude>
-    <ClInclude Include="Source\UI\HUD\ActionHintsDefinition.h"><Filter>Source\UI\HUD</Filter></ClInclude>
+    <ClInclude Include="Source\Object\Character\ActionHint.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\HUD\ActionHintsDefinition.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
     <ClInclude Include="Source\UI\HUD\ActionHintsDataLoader.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
-    <ClInclude Include="Source\UI\HUD\ActionHintsUI.h"><Filter>Source\UI\HUD</Filter></ClInclude>
-    <ClInclude Include="Source\UI\UiTextData.h"><Filter>Source\UI</Filter></ClInclude>
-    <ClInclude Include="Source\UI\HUD\GameUIManager.h"><Filter>Source\UI\HUD</Filter></ClInclude>
-    <ClInclude Include="Source\UI\HUD\GameUISettings.h"><Filter>Source\UI\HUD</Filter></ClInclude>
-    <ClInclude Include="Source\UI\HUD\GameUISettingsLoader.h"><Filter>Source\UI\HUD</Filter></ClInclude>
-    <ClInclude Include="Source\UI\HUD\LockOnUI.h"><Filter>Source\UI\HUD</Filter></ClInclude>
-    <ClInclude Include="Source\UI\HUD\HealthUI.h"><Filter>Source\UI\HUD</Filter></ClInclude>
-    <ClCompile Include="Source\UI\HUD\ActionHintsDataLoader.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
-    <ClCompile Include="Source\UI\HUD\ActionHintsUI.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
-    <ClCompile Include="Source\UI\UiTextLoader.cpp"><Filter>Source\UI</Filter></ClCompile>
-    <ClCompile Include="Source\UI\HUD\GameUIManager.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
-    <ClCompile Include="Source\UI\HUD\GameUISettingsLoader.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
-    <ClCompile Include="Source\UI\HUD\LockOnUI.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
-    <ClCompile Include="Source\UI\HUD\HealthUI.cpp"><Filter>Source\UI\HUD</Filter></ClCompile>
-    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp"><Filter>Source\Object\Character\Lucian\Action</Filter></ClCompile>
-    <None Include="assets\settings\action_hints.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\building_colliders.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\game_ui.json"><Filter>assets\settings</Filter></None>
+    <ClInclude Include="Source\UI\HUD\ActionHintsUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\UiTextData.h">
+      <Filter>Source\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\HUD\GameUIManager.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\HUD\GameUISettings.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\HUD\GameUISettingsLoader.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\HUD\LockOnUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\HUD\HealthUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\UI\HUD\ActionHintsDataLoader.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\ActionHintsUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\UiTextLoader.cpp">
+      <Filter>Source\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\GameUIManager.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\GameUISettingsLoader.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\LockOnUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\HealthUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
+    <None Include="assets\settings\action_hints.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\building_colliders.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\game_ui.json">
+      <Filter>assets\settings</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Graphics\Passes\FullscreenPass.cpp">
@@ -1843,62 +1995,154 @@
     </None>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Tools\Editor\Character\LucianSettingsEditor.h"><Filter>Source\Tools\Editor\Character</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Character\LucianSettingsEditor.cpp"><Filter>Source\Tools\Editor\Character</Filter></ClCompile>
-    <ClInclude Include="Source\Tools\Editor\Character\ImGui_LucianSettings.h"><Filter>Source\Tools\Editor\Character</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Editor\Character\ImGui_LucianSettings.cpp"><Filter>Source\Tools\Editor\Character</Filter></ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Character\LucianSettingsEditor.h">
+      <Filter>Source\Tools\Editor\Character</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Character\LucianSettingsEditor.cpp">
+      <Filter>Source\Tools\Editor\Character</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Editor\Character\ImGui_LucianSettings.h">
+      <Filter>Source\Tools\Editor\Character</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Editor\Character\ImGui_LucianSettings.cpp">
+      <Filter>Source\Tools\Editor\Character</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp"><Filter>Source\Scene\Scenes</Filter></ClCompile>
-    <ClCompile Include="Source\Scene\Scenes\ResultScene.cpp"><Filter>Source\Scene\Scenes</Filter></ClCompile>
-    <ClCompile Include="Source\UI\Loading\LoadingScreen.cpp"><Filter>Source\UI\Loading</Filter></ClCompile>
-    <ClCompile Include="Source\Scene\Flow\SceneFlowLoader.cpp"><Filter>Source\Scene\Flow</Filter></ClCompile>
-    <ClInclude Include="Source\UI\Loading\LoadingScreen.h"><Filter>Source\UI\Loading</Filter></ClInclude>
-    <ClInclude Include="Source\Scene\Flow\SceneFlowData.h"><Filter>Source\Scene\Flow</Filter></ClInclude>
-    <ClInclude Include="Source\Scene\Flow\SceneFlowLoader.h"><Filter>Source\Scene\Flow</Filter></ClInclude>
-    <None Include="assets\settings\scene_flow.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\texture\title_screen.png"><Filter>assets\texture</Filter></None>
-    <None Include="assets\texture\result_screen_full.png"><Filter>assets\texture</Filter></None>
-    <None Include="assets\texture\loading\loading_atlas.dds"><Filter>assets\texture\loading</Filter></None>
-    <FxCompile Include="shader\SpriteMaskPS.hlsl"><Filter>shader\Sprite</Filter></FxCompile>
+    <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp">
+      <Filter>Source\Scene\Scenes</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\Scenes\ResultScene.cpp">
+      <Filter>Source\Scene\Scenes</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\Loading\LoadingScreen.cpp">
+      <Filter>Source\UI\Loading</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\Flow\SceneFlowLoader.cpp">
+      <Filter>Source\Scene\Flow</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\UI\Loading\LoadingScreen.h">
+      <Filter>Source\UI\Loading</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Flow\SceneFlowData.h">
+      <Filter>Source\Scene\Flow</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Flow\SceneFlowLoader.h">
+      <Filter>Source\Scene\Flow</Filter>
+    </ClInclude>
+    <None Include="assets\settings\scene_flow.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\texture\title_screen.png">
+      <Filter>assets\texture</Filter>
+    </None>
+    <None Include="assets\texture\result_screen_full.png">
+      <Filter>assets\texture</Filter>
+    </None>
+    <None Include="assets\texture\loading\loading_atlas.dds">
+      <Filter>assets\texture\loading</Filter>
+    </None>
+    <FxCompile Include="shader\SpriteMaskPS.hlsl">
+      <Filter>shader\Sprite</Filter>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettings.h"><Filter>Source\Scene\Stage\Flow</Filter></ClInclude>
-    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettingsLoader.h"><Filter>Source\Scene\Stage\Flow</Filter></ClInclude>
-    <ClCompile Include="Source\Scene\Stage\Flow\VictorySettingsLoader.cpp"><Filter>Source\Scene\Stage\Flow</Filter></ClCompile>
-    <ClInclude Include="Source\Object\Trigger\GoalObject.h"><Filter>Source\Object\Trigger</Filter></ClInclude>
-    <ClCompile Include="Source\Object\Trigger\GoalObject.cpp"><Filter>Source\Object\Trigger</Filter></ClCompile>
-    <ClInclude Include="Source\Camera\VictoryCameraController.h"><Filter>Source\Camera</Filter></ClInclude>
-    <ClCompile Include="Source\Camera\VictoryCameraController.cpp"><Filter>Source\Camera</Filter></ClCompile>
+    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettings.h">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettingsLoader.h">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Stage\Flow\VictorySettingsLoader.cpp">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Object\Trigger\GoalObject.h">
+      <Filter>Source\Object\Trigger</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Trigger\GoalObject.cpp">
+      <Filter>Source\Object\Trigger</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Camera\VictoryCameraController.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Camera\VictoryCameraController.cpp">
+      <Filter>Source\Camera</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Tools\Debug\Gizmos\GizmoDrawer.h"><Filter>Source\Tools\Debug\Gizmos</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Debug\Gizmos\GizmoDrawer.cpp"><Filter>Source\Tools\Debug\Gizmos</Filter></ClCompile>
-    <ClInclude Include="Source\Tools\Debug\Gizmos\ImGui_Gizmos.h"><Filter>Source\Tools\Debug\Gizmos</Filter></ClInclude>
-    <ClCompile Include="Source\Tools\Debug\Gizmos\ImGui_Gizmos.cpp"><Filter>Source\Tools\Debug\Gizmos</Filter></ClCompile>
+    <ClInclude Include="Source\Tools\Debug\Gizmos\GizmoDrawer.h">
+      <Filter>Source\Tools\Debug\Gizmos</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Debug\Gizmos\GizmoDrawer.cpp">
+      <Filter>Source\Tools\Debug\Gizmos</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Tools\Debug\Gizmos\ImGui_Gizmos.h">
+      <Filter>Source\Tools\Debug\Gizmos</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Debug\Gizmos\ImGui_Gizmos.cpp">
+      <Filter>Source\Tools\Debug\Gizmos</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Scene\Stage\GameplayStage.h"><Filter>Source\Scene\Stage</Filter></ClInclude>
-    <ClCompile Include="Source\Scene\Stage\GameplayStage.cpp"><Filter>Source\Scene\Stage</Filter></ClCompile>
-    <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h"><Filter>Source\Scene\Stage\Flow</Filter></ClInclude>
-    <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp"><Filter>Source\Scene\Stage\Flow</Filter></ClCompile>
+    <ClInclude Include="Source\Scene\Stage\GameplayStage.h">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Stage\GameplayStage.cpp">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <None Include="assets\settings\enemy_robot_animations.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\lucian_animation_transitions.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\lucian_animations.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\bullet_patterns.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\bullet_styles.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\enemy_robot.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\enemy_robot_ranged.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\ground_indicator.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\lucian.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\particles.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\pause_menu.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\rendering.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\sounds.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\sword_trails.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\settings\victory.json"><Filter>assets\settings</Filter></None>
+    <None Include="assets\settings\enemy_robot_animations.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\lucian_animation_transitions.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\lucian_animations.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\bullet_patterns.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\bullet_styles.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\enemy_robot.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\enemy_robot_ranged.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\ground_indicator.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\lucian.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\particles.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\pause_menu.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\rendering.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\sounds.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\sword_trails.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\victory.json">
+      <Filter>assets\settings</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotMeleeActionController.h">
@@ -1921,14 +2165,30 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseScene.cpp"><Filter>Source\Scene\Scenes</Filter></ClCompile>
-    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseScene.h"><Filter>Source\Scene\Scenes</Filter></ClInclude>
-    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.cpp"><Filter>Source\Scene\Scenes</Filter></ClCompile>
-    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.h"><Filter>Source\Scene\Scenes</Filter></ClInclude>
-    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettings.h"><Filter>Source\Scene\Scenes</Filter></ClInclude>
-    <None Include="assets\settings\title_showcase_settings.json"><Filter>assets\settings</Filter></None>
-    <None Include="assets\stage\title_showcase_stage.json"><Filter>assets\stage</Filter></None>
-    <None Include="assets\texture\title_showcase_overlay.png"><Filter>assets\texture</Filter></None>
+    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseScene.cpp">
+      <Filter>Source\Scene\Scenes</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseScene.h">
+      <Filter>Source\Scene\Scenes</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.cpp">
+      <Filter>Source\Scene\Scenes</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.h">
+      <Filter>Source\Scene\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettings.h">
+      <Filter>Source\Scene\Scenes</Filter>
+    </ClInclude>
+    <None Include="assets\settings\title_showcase_settings.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\stage\title_showcase_stage.json">
+      <Filter>assets\stage</Filter>
+    </None>
+    <None Include="assets\texture\title_showcase_overlay.png">
+      <Filter>assets\texture</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Graphics\Sprites\SpriteRenderer.h">
