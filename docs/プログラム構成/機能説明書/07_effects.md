@@ -7,7 +7,7 @@
 一個特效名稱對應多個粒子層（例如爆炸 = 火焰 + 煙 + 火花 + 碎片）。可以單次爆發，也可以持續發射。停止發射或發射者被刪除後，已經生成的粒子仍會播完。
 
 - **使用技巧**：資料驅動的多層特效（layers 組成 effects）；Emitter 與粒子的生命週期分開，所以敵人刪除後爆炸還在；單幀補發次數有上限（64 次），避免卡頓後一次噴出過量粒子。
-- **設定**：`particles.json` 的 layerDefaults、layers、effects（loop、burstCount、spawnInterval、spawnCount、maxParticles）。
+- **設定**：`layerDefaults`、`layers`、`effects`、`loop`、`burstCount`、`spawnInterval`、`spawnCount`、`maxParticles`（`particles.json`）。[第 13 章](13_settings_data.md)
 - **限制**：切換關卡時粒子會被清空。
 - **實作**：[ParticleEffectPresets.cpp](../../../Source/Graphics/Particles/ParticleEffectPresets.cpp)、[ParticleEmitter.cpp](../../../Source/Graphics/Particles/ParticleEmitter.cpp)、[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
@@ -18,7 +18,7 @@
 - **使用技巧**：初速度分布有各軸範圍、球形、半球形；重力為負值可讓煙往上飄；阻力讓噴出的粒子逐漸慢下來；出生延遲可做出「先爆炸、後冒煙」的層次。
 - **發射方向**：`ParticleEmitter::SetRotation` 會旋轉之後發射的出生範圍與初速度，粒子發射後留在世界上（和 7.3 的骨骼掛接不同，掛接是整群跟著走）。Lucian 的動作事件特效會自動帶入角色朝向。
 - **變化曲線**：大小用 scaleCurve、淡出用 alphaCurve，可選 linear、easeIn、easeOut、smoothStep；顏色仍依「年齡 ÷ 壽命」線性插值。startScaleAxes／endScaleAxes 是各軸倍率（板子 x 寬、y 高；模型 xyz）。
-- **設定**：各層的 velocityDistribution、speed、spawnRadius、spawnHeight、spawnDelay、lifeTime、gravity、drag、startColor／endColor、startScale／endScale、startScaleAxes／endScaleAxes、scaleCurve、alphaCurve、fadeInEnd、fadeOutStart。
+- **設定**：`layers`、`velocityDistribution`、`speed`、`spawnRadius`、`spawnHeight`、`spawnDelay`、`lifeTime`、`gravity`、`drag`、`startColor`、`endColor`、`startScale`、`endScale`、`startScaleAxes`、`endScaleAxes`、`scaleCurve`、`alphaCurve`、`fadeInEnd`、`fadeOutStart`（`particles.json`）。[第 13 章](13_settings_data.md)
 - **限制**：粒子沒有物理碰撞；沙漠循環風沙使用關卡風向與地面高度查詢。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
@@ -28,8 +28,8 @@
 
 - **使用技巧**：Billboard（永遠面向鏡頭）；Cross（兩片互相垂直的平面，用在電弧，從各角度都看得到）；Velocity（沿移動方向拉長的板子，速度線、火花拖尾用，velocityStretch 是每單位速度加長多少）；Mesh（用 mesh 指定的低模，依發射時的方向擺放，rotation 是繞模型 Y 軸的旋轉）；Sprite Atlas 動畫（依欄列切格，可依壽命推進、循環播放或隨機固定一格）；uvScroll（貼圖隨時間流動並重複貼，只能用在沒有切格的層）；Additive／Alpha Blending，深度只讀不寫；softDistance（離牆面、地面越近越透明，避免切邊）；followSeconds（發射後這段秒數內跟著 Emitter 移動，之後留在原地，例如衝刺的氣壓殼先被角色往前推再被穿過；角色的 Effect 事件會在所屬 Action／Phase 結束前持續更新 Emitter 位置）；骨骼掛接（把 Emitter 的局部座標乘上骨骼算出的矩陣，例如近戰敵人的電極）。
 - **繪製方式**：板子在 CPU 算好世界座標的頂點，同樣的貼圖、混色、貼法、柔和距離的連續粒子合成一次繪製；模型粒子逐顆繪製。著色器是 `ParticleEffectVS`／`ParticleEffectPS`。
-- **設定**：各層的 facing、mesh、velocityStretch、uvScroll、softDistance、followSeconds、atlasColumns、atlasRows、frameCount、randomAtlasFrame、animationLoopSeconds、additive。
-- **調整流程（Debug）**：F3 → Shared settings → **Particle effects**。選一個效果後，它的每一層都可展開編輯全部欄位（發射、壽命與淡出、顏色、大小、運動、形狀與貼圖、繪製），每欄有說明。改動會立刻套到世界上用同一層的發射元（玩家事件、敵人、子彈、試播），已在畫面上的粒子保留；數值不合法時該層不套用並顯示原因。被多個效果共用的層會標出「also in」，改它會一起影響。**Play on player** 以目前的編輯內容（含未存檔、含 Loop）在玩家局部偏移處播一次，循環效果用 Stop 停止；F1 暫停中粒子不會動。頁首 **Save** 把各層以與 layerDefaults 的差分、效果的 loop 寫回 `particles.json`（存前會確認全部層與效果）；**Reload** 丟掉編輯內容重讀檔案，並套到世界上的發射元、清掉畫面上的粒子。效果的層清單與新增層仍用文字編輯；效果的層組成與 loop 對世界上既有的發射元要重開關卡才生效，同路徑的圖檔或模型檔內容變更要重開遊戲。
+- **設定**：`layers`、`facing`、`mesh`、`velocityStretch`、`uvScroll`、`softDistance`、`followSeconds`、`atlasColumns`、`atlasRows`、`frameCount`、`randomAtlasFrame`、`animationLoopSeconds`、`additive`（`particles.json`）。[第 13 章](13_settings_data.md)
+- **調整流程（Debug）**：在 F3 的 Shared settings → Particle effects 選擇效果與層。`Play on player` 可試播編輯中的設定，循環特效按 Stop 停止。被其他效果共用的層會顯示 `also in`。[儲存與生效時機](13_settings_data.md#136-儲存與重讀)
 - **限制**：透明粒子沒有由遠到近排序，重疊時可能有順序錯誤；不同貼圖的粒子交錯排列時，合批效果會變差。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
@@ -39,7 +39,7 @@
 
 - **使用技巧**：Ribbon Trail——每幀取刀身根部與刀尖兩個世界座標當樣本，連續樣本以 Triangle Strip 連成帶面；樣本之間用 **Catmull-Rom 樣條**補點讓弧線平滑；每個樣本記錄年齡，顏色與 UV 依年齡變化；刀尖瞬移超過 breakDistance 就斷開成新的一段，避免拉出長線。
 - **分工**：`LucianSwordTrail` 記錄樣本、計算 CPU 頂點與樣式範圍；`TrailRenderer` 持有動態 buffer，負責上傳、狀態設定與繪製送出。
-- **設定**：`sword_trails.json` 各強度的 lifetimeSeconds、subdivisions、maxPoints、breakDistance、bladeStartRatio、startColor、endColor、intensity。
+- **設定**：`lifetimeSeconds`、`subdivisions`、`maxPoints`、`breakDistance`、`bladeStartRatio`、`startColor`、`endColor`、`intensity`（`sword_trails.json`）。[第 13 章](13_settings_data.md)
 - **限制**：劍光只是畫面效果，不參與傷害判定。軌跡物件停用時不記錄樣本（標題展示場景會停用它）。
 - **實作**：[LucianSwordTrail.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordTrail.cpp)、[TrailRenderer.cpp](../../../Source/Graphics/Effects/TrailRenderer.cpp)、[LucianSword.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSword.cpp)
 
@@ -49,7 +49,7 @@
 
 - **使用技巧**：程序化動畫——每把劍隨機決定方位、半徑、高度、開始時間與時長，姿勢用 SmoothStep 進度加四元數插值算出；每把劍用獨立的 stream 寫入同一個軌跡物件，軌跡彼此不會連在一起。
 - **繪製**：`ModelRenderer::DrawCopies()` 與 `DrawCopiesShadow()` 各準備一次共通狀態，再依姿勢逐把繪製；保留每把劍本體與外框的順序，不是 GPU Instancing。
-- **設定**：`lucian.json` 的 `swordSlashes`（count、時間、半徑、高度、弧度）。
+- **設定**：`swordSlashes`（`lucian.json`）。[第 13 章](13_settings_data.md)
 - **限制**：分身劍沒有碰撞體，傷害來自 1.10 的範圍事件。
 - **實作**：[LucianSwordSlashes.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordSlashes.cpp)
 
@@ -58,13 +58,20 @@
 已接上遊戲的特效：近戰敵人的電弧、蓄力與放電；重攻擊蓄力火焰；敵彈命中；機器人爆炸；玩家死亡光圈。
 
 - **使用技巧**：特效由動作事件（`Effect:名稱`）或程式在特定時點觸發。玩家死亡演出見 1.9。
-- **設定**：`lucian.json` 的 `death`、`actions.Dead`；`particles.json` 的 LucianDeath、RobotExplosion、RobotElectricArc 等。
+- **設定**：`death`、`actions.Dead`（`lucian.json`）。`effects.LucianDeath`、`effects.RobotExplosion`、`effects.RobotElectricArc`（`particles.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[LucianAction_Dead.cpp](../../../Source/Object/Character/Lucian/Action/LucianAction_Dead.cpp)、[EnemyRobotMelee.cpp](../../../Source/Object/Character/EnemyRobot/EnemyRobotMelee.cpp)、[BulletManager.cpp](../../../Source/Object/Projectile/BulletManager.cpp)
 
 ## 7.7 DesertStage 貼地流沙
 
 風沙發射元跟隨玩家，已發射粒子留在世界中，依關卡風向移動。每顆粒子的中心依高度場更新高度，板面保持水平並沿速度方向伸長；Soft Particle 使用場景深度淡化地面交界。貼圖是 4 種外觀 × 8 格的柔邊砂塵圖集，每顆粒子以 randomAtlasRow 隨機選一列，壽命中依序播放該列，形狀一邊流動一邊變化。
 
-- **設定**：關卡 JSON 的 wind 指定風向與效果，particles.json 的 DesertSandDrift 調整貼圖、速度、大小、壽命與發射範圍。
+- **設定**：`wind.directionDegrees`、`wind.effect`（`assets/stage/*.json`）。`effects.DesertSandDrift`、`layers.DesertSandDrift`、`layers.DesertSandAir`（`particles.json`）。[第 13 章](13_settings_data.md)
 - **限制**：地面追蹤目前使用高度場；長板在沙丘坡面可能被地形遮住。F3 調整地形後的查詢同步仍待確認。
 - **實作**：[GameplayStage.cpp](../../../Source/Scene/Stage/GameplayStage.cpp)、[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)、[ParticleEffectPS.hlsl](../../../shader/ParticleEffectPS.hlsl)
+
+## 7.8 精準迴避殘像
+
+精準迴避的 `Afterimage` 事件會讓主角的模型殘像向前、後、左、右散開。移動期間跟隨主角的姿勢，飛出後在終點停留。淡出時位置保持不變，姿勢會更新，本體顏色和描邊一起淡出。反擊時揮劍的分身見 [7.5](#75-精準迴避反擊的分身劍)。
+
+- **設定**：`actions.JustEvade.events`、`afterimage.curve`、`distance`、`flightSeconds`、`holdSeconds`、`fadeSeconds`、`startAlpha`、`bodyColor`、`outlineColor`、`outlineWidthScale`（`lucian.json`）。[第 13 章](13_settings_data.md)
+- **實作**：[殘像姿勢與繪製](../../../Source/Object/Character/Lucian/Equipment/LucianAfterimages.cpp) · [殘像 Shader](../../../shader/AfterimagePS.hlsl)

@@ -6,7 +6,7 @@
 
 碰撞體有線段、平面、球、膠囊、直立圓柱、AABB、OBB、斜坡、四邊形、高度場十種形狀。每個碰撞體另外標記用途：Body（身體）、Hurt（受傷）、Attack（攻擊）、Stage（地形）、Sensor（感測）。只有「Body 對 Body」、「Attack 對 Hurt」與感測類才會產生接觸。
 
-- **使用技巧**：形狀與用途分開（同一個膠囊可以是身體也可以是攻擊）；**Bounding Box（AABB／OBB）**用於平台、建築與 Area 範圍；配對判定依形狀 enum 排序後分派，正反順序共用同一個函式。
+- **使用技巧**：形狀與用途分開（同一個膠囊可以是身體也可以是攻擊）；**Bounding Box（AABB／OBB）** 用於平台、建築與 Area 範圍；配對判定依形狀 enum 排序後分派，正反順序共用同一個函式。
 - **限制**：不是所有形狀都能互相判定，支援的配對如下（反向亦同）：
 
 | 形狀 | 可配對 |
@@ -48,7 +48,7 @@
 玩家與敵人不會互相穿過，重疊時會被推開，推開的位移仍受地形限制。
 
 - **使用技巧**：沿 X 軸排序先篩掉不可能重疊的組合（Sweep and Prune 的簡化版）；高度重疊加水平圓的距離判定；最多迭代 8 次；修正量依 `bodyPushWeight` 比例分配。
-- **設定**：各角色 `movement.bodyPushWeight`。
+- **設定**：`movement.bodyPushWeight`（`lucian.json`、`enemy_robot.json`、`enemy_robot_ranged.json`）。[第 13 章](13_settings_data.md)
 - **限制**：公式是權重越大分到的位移越多，但編輯器提示寫的是「越大越不容易被推」，兩者不一致，尚未在遊戲內確認。
 - **實作**：[CollisionSystem.cpp](../../../Source/Collision/CollisionSystem.cpp)、[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)
 
@@ -57,7 +57,7 @@
 角色是一個膠囊。水平方向撞牆會沿牆滑行，矮台階（0.3 以內）自動跨上去；垂直方向有重力、落地與撞天花板；可走的斜坡會貼著走，太陡的斜坡會滑下來。
 
 - **使用技巧**：Kinematic Character Controller（不是剛體物理）；滑牆是把速度減去朝牆法線的分量；Step Up 是先試著抬高再檢查側壁與頭頂空間；斜坡依法線角度分成可走（約 45° 內）與陡坡（約 50° 以上滑落）；**子步（Substep）**——每幀以 1/120 秒為上限拆成多步計算，單幀時間上限 0.25 秒，降低穿牆機率。
-- **設定**：各角色 `movement.gravity`；台階高度、斜坡角度、子步長度是程式常數。
+- **設定**：`movement.gravity`（`lucian.json`、`enemy_robot.json`、`enemy_robot_ranged.json`）。[第 13 章](13_settings_data.md)
 - **限制**：地形只支援 8.1 的幾何形狀，沒有任意三角網格碰撞。
 - **實作**：[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)
 
@@ -67,7 +67,7 @@
 
 - **使用技巧**：崖邊限制是走完一小步後往前再探一點，沒有地面就撤銷這一步；表面查詢 `FindSurface` 由角色接地、Foot IK、著地點提示、近戰 AI 探路共用，建築的盒與斜坡會先轉成同一組地形資料。
 - **傾斜建築的接地**：碰撞盒與斜坡先套用各自的局部 Y 軸旋轉，再隨建築做 XYZ 旋轉。角色接地時從旋轉後的碰撞面取樣，使用該處的高度與法線判斷支撐和坡度。 [建築碰撞](../../../Source/Object/Terrain/StageBuilding.cpp) · [表面查詢](../../../Source/Collision/EnvironmentSurfaceQuery.cpp)
-- **設定**：動作 Phase 的 `allowLedgeFall`；建築碰撞在 [building_colliders.json](../../../assets/settings/building_colliders.json)。
+- **設定**：`actions.*.phases[].allowLedgeFall`（`lucian.json`）。`buildings`（`building_colliders.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)、[EnvironmentSurfaceQuery.cpp](../../../Source/Collision/EnvironmentSurfaceQuery.cpp)
 
 ## 8.8 DesertStage 高度圖地形
@@ -79,3 +79,9 @@ DesertStage 以 3 × 3 塊 StageGround 拼成 480 × 480 個世界單位的地�
 Debug 版可用 F2 切換碰撞格線。灰線包含外周與每隔 8 格抽出的格線，間距約 10 個世界單位。程式先將高度場切成每邊最多 32 格的區塊，略過鏡頭視錐外的區塊，再產生疊到畫面上的線段。 [格線繪製](../../../Source/Tools/Debug/Gizmos/CollisionDebugDrawer.cpp) · [畫面疊線](../../../Source/Tools/Debug/Gizmos/GizmoDrawer.cpp)
 
 高度場的線段查詢沿格線及每格對角線依序檢查三角面，回傳最先進入地面的線段比例，供子彈與鏡頭避障使用。角色接地使用相同高度資料；目前高度場不區分陡坡牆面與可行走坡面。沙漠地圖邊緣的出界處理尚待完成。 [高度場碰撞](../../../Source/Collision/HeightfieldCollider.cpp) · [角色移動](../../../Source/Object/Character/CharacterMovementComponent.cpp)
+
+## 8.9 純碰撞平台
+
+平台啟用 `collisionOnly` 後，會保留移動與接地使用的 OBB，省略模型與陰影。F2 可以查看實際的碰撞體。F3 切換是否繪製時，會依新設定重建該平台。[關卡物件建立](../../../Source/Scene/Definition/SceneDefinitionApplier.cpp) · [F3 操作](12_editor_debug.md#123-inspector物件屬性)
+
+- **設定**：`objects[].properties.collisionOnly`、`objects[].transform.position`、`rotationDegrees`、`scale`、`objects[].properties.size`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)

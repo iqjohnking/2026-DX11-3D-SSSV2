@@ -9,7 +9,7 @@
 Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定角度鏡頭) 固定視角、跟著角色平移，用在側視或固定構圖的區域。切換 Profile (鏡頭設定組) 時，FOV (視野角) 會平滑過渡。
 
 - **使用技巧**。以球面座標 (用 yaw 水平角、pitch 俯仰角與臂長表示相對於支點的位置) 決定鏡頭位置。Gameplay／Free／Victory 各有一個控制器，由 `CameraManager` 切換。玩家以 `weak_ptr` 觀察。
-- **設定**：`camera.profiles` 的 mode、fieldOfViewDegrees、yawDegrees、pitchDegrees、angleSmoothSpeed。
+- **設定**：`camera.profiles`、`mode`、`inputMode`、`fieldOfViewDegrees`、`yawDegrees`、`pitchDegrees`、`angleSmoothSpeed`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)、[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
 
 ## 4.2 視角操作
@@ -17,7 +17,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 滑鼠、IJKL、右搖桿都能轉視角。感度與 X／Y 反轉分成「關卡作者設定」與「玩家偏好」兩層。俯仰角有上下限 (Pitch Clamp，限制上下看可轉的角度)。按復位鍵會解除鎖定並把鏡頭轉到角色背後 (Camera Reset，視角復位)。
 
 - **使用技巧**。滑鼠使用相對位移輸入 (每幀累積的移動量)，搖桿使用角速度輸入 (按住時持續轉動)。搖桿的角速度乘上 deltaTime (本幀經過時間) 後才累加角度。多幀的視角復位採 SmoothStep (起步和收尾較慢的過渡曲線)。
-- **設定**：Profile 的 yawSpeedDegrees、pitchSpeedDegrees、mouseRadiansPerPixel、minPitchDegrees、maxPitchDegrees、invertX、invertY；玩家偏好在 `config/player_preferences.json`。
+- **設定**：`camera.profiles` 下的 `yawSpeedDegrees`、`pitchSpeedDegrees`、`mouseRadiansPerPixel`、`minPitchDegrees`、`maxPitchDegrees`、`invertX`、`invertY`（`assets/stage/*.json`）。`lookSensitivity`、`mouseSensitivity`、`invertLookX`、`invertLookY`、`invertMouseX`、`invertMouseY`（`config/player_preferences.json`）。[第 13 章](13_settings_data.md)
 - **限制**：作者層與玩家層的反轉會相乘，兩層都反轉等於沒反轉。FixedAngle 區域復位後仍是固定角度。
 - **實作**：[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
 
@@ -26,7 +26,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 鏡頭臂 (Camera Arm 或 Spring Arm) 從角色身上的支點向後伸出，把鏡頭放在臂端。鏡頭位置 = 角色身上的支點 + 偏移 − 視線方向 × 臂長。位置延遲跟隨 (Camera Lag) 讓臂端逐步追上目標位置。開啟 Focus Radius (空間死區，Camera Dead Zone) 後，支點與角色之間可以保留小範圍的距離。啟用平滑回中 (Smooth Recentering) 時，這段距離會逐步縮小，角色停下後最容易看出回中效果。
 
 - **使用技巧**。位置跟隨以指數平滑 (Exponential Smoothing) 計算每幀追近的比例 `1 - exp(-speed × dt)`。開啟空間死區時，以 `pow(1 - centering, dt)` 衰減支點偏差，並將最大偏差限制在 `focusRadius`。 `focusCentering` 為 0 時，範圍內的移動可留在原支點。
-- **設定**：Profile 的 `arm`（length、targetOffset、socketOffset、positionLagSpeed、focusRadius、focusCentering）。
+- **設定**：`camera.profiles.*.arm`、`length`、`targetOffset`、`socketOffset`、`positionLagSpeed`、`focusRadius`、`focusCentering`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[CameraArm.cpp](../../../Source/Camera/CameraArm.cpp)
 
 ## 4.4 鏡頭避障
@@ -34,7 +34,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 從角色支點往鏡頭的理想位置拉一條線，中間碰到東西就把鏡頭拉近到障礙物前面；障礙離開後再慢慢拉回原本的距離。每個物件可以單獨設定要不要擋鏡頭。
 
 - **使用技巧**。用射線檢測 (Raycast，此處只檢查支點到臂端的線段) 對場景碰撞體求交。建築與平台使用包圍盒 (Bounding Box，AABB 與世界軸對齊，OBB 可隨物件旋轉)，另外支援 Quad (四邊形)、圓柱、斜坡、球與膠囊。取最近交點的比例 `hitT`，臂長 = 線段長 × hitT − 留白。遇障立即縮短以避免穿牆，離障後用指數平滑恢復臂長。
-- **設定**：Profile 的 `arm.collisionEnabled`、`collisionMargin`、`recoverSpeed`；各物件的 `cameraInteraction` 阻擋開關。
+- **設定**：`camera.profiles.*.arm.collisionEnabled`、`collisionMargin`、`recoverSpeed`、`objects[].cameraInteraction`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **限制**：2D 移動模式（SideAxis／TopDown2D）一律不避障，不管 `collisionEnabled`，臂長固定為區域設定值；牆或物件擋在中間時鏡頭不會拉近，可能直接擋住畫面。避障只檢測一條線段。球體掃掠 (Sphere Sweep，讓球體沿路徑移動來檢查碰撞) 則能涵蓋有厚度的區域。V2 的鏡頭近裁切面 (Near Clipping Plane，鏡頭前方最靠近的可繪製平面) 的四角仍可能碰到牆。敵人或子彈包住線段起點時會被略過，避免鏡頭縮到角色身上。
 - **實作**：[CollisionSystem.cpp](../../../Source/Collision/CollisionSystem.cpp)（`RaycastCameraBlock`）、[CameraArm.cpp](../../../Source/Camera/CameraArm.cpp)
 
@@ -43,7 +43,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 擋在鏡頭與玩家之間的物件會變半透明，離開後恢復。這只改物件的顯示，不移動鏡頭，和 4.4 是互相配合的兩件事。
 
 - **使用技巧**。遮擋淡化 (Occlusion Fade) 以三條檢測線分別從鏡頭指向玩家 Body 膠囊的上端、中心和下端。任一條命中物件碰撞體就算遮擋。不透明度用指數平滑追向目標值，淡出與恢復各有速率。半透明外觀用 Alpha Dither (透明度抖色，按圖樣保留部分像素) 呈現，省去半透明排序。見 6.3。
-- **設定**：`gameplay_camera.json` 的 `occlusion`（opacity、fadeRatePerSecond、restoreRatePerSecond）；各物件的遮擋淡化開關。
+- **設定**：`occlusion.opacity`、`fadeRatePerSecond`、`restoreRatePerSecond`（`gameplay_camera.json`）。`objects[].cameraInteraction`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **限制**：三條線只是近似，蓋不住玩家整個輪廓。Photo Mode、編輯鏡頭或玩家死亡時不做遮擋判定。
 - **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)（`UpdateOcclusion`）、[CameraInteractionState.h](../../../Source/Camera/CameraInteractionState.h)
 
@@ -52,7 +52,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 LookAhead 輸入模式 (前視偏移) 把注視點往輸入方向移動，放開就回中。另外，玩家偏好開啟「視線移動基準」 (Camera-relative Movement，移動方向以鏡頭視角為基準) 時，角色移動且沒有手動轉視角，鏡頭會慢慢自動轉向 (Auto Reorientation)。
 
 - **使用技巧**。輸入指定注視點相對於基準位置的目標偏移量，偏移以指數平滑追上。手動輸入優先於自動轉向。
-- **設定**：Profile 的 lookAheadMaxOffset、lookAheadSmoothSpeed、lookAheadSpace（WorldXZ／CameraLocal）。
+- **設定**：`camera.profiles`、`lookAheadMaxOffset`、`lookAheadSmoothSpeed`、`lookAheadSpace`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
 
 ## 4.7 鎖定時的構圖
@@ -61,24 +61,26 @@ LookAhead 輸入模式 (前視偏移) 把注視點往輸入方向移動，放開
 
 - **大角度繞行加速** (依水平角差提高繞行速率)。主角越過敵人時，鏡頭臂的水平目標角度可能大幅改變。鏡頭沿最短角差 (Shortest-angle Interpolation，從較短的一側旋轉) 繞行。預設在 45° 以內維持基礎速率，超過後逐步加速，180° 時最高為基礎速率的兩倍。
 - **同側偏移的視線補正** (主角和敵人偏向同側時加快水平回中)。當主角和敵人都在鏡頭前方，且一起偏向畫面同一側時，水平視線會額外加快，朝更靠近畫面中心的那一方追蹤。畫面中心回到兩人之間時，額外補正停止。
-- **設定**。在 `lucian.json` 的 `lockOn.framing` 調整 `armYawSpeed`、`armYawBoostStartDegrees`、`armYawBoostRatePerSecond` 和 `lockLookRecenterRatePerSecond`。Debug 版可在 F3 的 **Camera framing** 調整，儲存後重啟關卡套用。距離、臂長及一般視線混合也在同一組設定。 [Lucian 設定](../../../assets/settings/lucian.json)
+- **設定**：`lockOn.framing`、`armYawSpeed`、`armYawBoostStartDegrees`、`armYawBoostRatePerSecond`、`lockLookRecenterRatePerSecond`（`lucian.json`）。[第 13 章](13_settings_data.md)
 - **適用範圍**。Free3D + Orbit。補正只調整水平視線，雙方能否同時入鏡仍取決於相機位置與視野。
 - **實作**。[GameplayCameraController.cpp](../../../Source/Camera/GameplayCameraController.cpp)
+
+鎖定的選取、維持及解除見 [1.11](01_player_combat.md#111-鎖定的取得維持與解除)，換敵規則見 [1.12](01_player_combat.md#112-選敵與左右換敵)。
 
 ## 4.8 命中震動
 
 中擊與重擊命中時觸發鏡頭震動 (Camera Shake)，強度與時間依攻擊強度設定。
 
 - **使用技巧**：只偏移「繪製用鏡頭」的注視點（沿右、上方向畫出半徑逐漸縮小的圓），原始鏡頭不動，所以移動基準、跟隨與無人機瞄準都不受震動影響。
-- **設定**：`gameplay_camera.json` 的 `hitShake`（amplitudeDegrees、durationSeconds、cycles）。
+- **設定**：`hitShake`、`amplitudeDegrees`、`durationSeconds`、`cycles`（`gameplay_camera.json`）。[第 13 章](13_settings_data.md)
 - **限制**：輕擊不震動。Photo Mode、編輯與勝利鏡頭會清除震動。
 - **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)（`GetRenderCamera`）
 
 ## 4.9 地面閃避的視野變化
 
-地面前閃與後閃透過動作事件 (Animation Event，在動作的指定時點觸發設定) 啟動視野角演出 (FOV Kick，暫時拉寬視野)。前閃在主階段開始 0.12 秒後增加 8°。直接接跑步時維持效果，離開跑步、反向煞車、離地或失去操作時收回。後閃在主階段開始時增加 6°，漸入後維持 0.35 秒再收回 (Blend In／Out，逐步進入與退出效果)。
+地面前閃與後閃透過動作事件暫時改變視野角。前閃直接接跑步時會延續效果，結束跑步、反向煞車、離地或失去操作時恢復。後閃的效果會漸入，維持設定時間後漸出。
 
-- **設定**：在 `lucian.json` 的 `cameraShots` 調整 `DashForwardFov`、`DashBackwardFov` 的視角偏移、漸入與漸出時間。前閃以 `holdThroughRun` 延續至跑步結束，後閃以 `holdSeconds` 設定維持時間。 [Lucian 設定](../../../assets/settings/lucian.json) · [動作事件格式](../../開発手順/lucian-action-events.txt)
+- **設定**：`actions.DashForward.events`、`actions.DashBackward.events`、`cameraShots.DashForwardFov`、`cameraShots.DashBackwardFov`、`fieldOfViewOffsetDegrees`、`blendInSeconds`、`blendOutSeconds`、`holdThroughRun`、`holdSeconds`（`lucian.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[鏡頭演出事件](../../../Source/Object/Character/Lucian/Action/LucianAction_AnimationEvents.cpp) · [跑步延續判定](../../../Source/Object/Character/Lucian/Action/LucianActionController.cpp)
 
 ## 4.10 鏡頭手法小辭典

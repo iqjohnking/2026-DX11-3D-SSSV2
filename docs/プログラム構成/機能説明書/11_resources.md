@@ -22,15 +22,13 @@
 
 ## 11.3 路徑解析與 JSON 讀寫
 
-素材路徑以執行檔位置為基準，也可以用環境變數 `SSS_ASSET_ROOT` 指到別的素材資料夾。所有設定檔讀取時都會檢查版本、必要欄位、未知欄位與數值範圍，錯誤訊息會指出檔案與欄位。存檔不會因為中途失敗而損壞原檔。
+素材路徑以執行檔的位置為基準，開發時也可以用 `SSS_ASSET_ROOT` 指定 `assets/` 的位置。設定檔的驗證、錯誤訊息、儲存與重讀見[第 13 章](13_settings_data.md)。
 
-- **使用技巧**：共用的 JSON 驗證工具（`JsonData`），各 Loader 再加上自己的規則；安全寫入（先寫暫存檔，成功後用 Windows 的 Replace 取代原檔）。
-- **限制**：另有一個 INI 讀取工具，但遊戲沒有使用。
-- **實作**：[AssetPath.cpp](../../../Source/File/AssetPath.cpp)、[JsonData.cpp](../../../Source/File/JsonData.cpp)、[JsonFile.cpp](../../../Source/File/JsonFile.cpp)
+- **實作**：[AssetPath.cpp](../../../Source/File/AssetPath.cpp)
 
 ## 11.4 程序幾何、Sprite 與文字
 
-地面、平台、圓柱、斜坡的模型由程式產生，並套用格紋貼圖方便看出尺寸。2D 圖片支援序列圖動畫（Loading 畫面使用）與面向鏡頭的 Billboard（粒子使用）。文字支援中日文、粗細、對齊與陰影。
+地面、平台、圓柱與斜坡的網格在執行時生成。除了用格紋顯示尺寸，也支援[貼圖圖集平台](06_rendering.md#platform-atlas)與[純碰撞平台](08_collision_terrain.md#89-純碰撞平台)。2D 圖片支援序列圖動畫與 Billboard。Loading 使用[專用遮罩 Shader](09_scene_flow.md#91-場景切換與-loading)。文字支援中日文，也可指定粗細、對齊與陰影。
 
 - **使用技巧**：程序生成網格（Procedural Mesh），尺寸改變時模型與碰撞體一起更新；Sprite Sheet 動畫；DirectWrite 排版 + Direct2D 繪製，字型隨遊戲附帶（Noto Sans JP、MelodyLine）。
 - **分工**：`SpriteBase` 管理圖片、UV、大小與動畫，`SpriteRenderer` 持有並更新頂點 buffer。`ModelRenderer` 不持有 GPU 資源，因此沒有初始化函式；模型 buffer 由模型與 `MeshRenderer` 持有。
@@ -42,6 +40,17 @@
 畫面上大量的敵方子彈一次畫完，外觀是發光的球。
 
 - **使用技巧**：**GPU Instancing**——每顆子彈的位置、半徑、樣式編號寫進 Structured Buffer，一次 Draw Call 畫出所有相同混合模式的子彈；**Impostor**——每顆子彈其實是一片面向鏡頭的四邊形，Pixel Shader 裁成圓形並重建半球法線，再加上 Fresnel 邊緣光、流動的分形雜訊、假光源明暗與高光，看起來像立體的球；半透明樣式由遠到近排序後才提交。
-- **設定**：[bullet_styles.json](../../../assets/settings/bullet_styles.json)（顏色、透明度、雜訊、高光、混合模式、命中特效）。
+- **設定**：`defaults`、`styles`（`bullet_styles.json`）。[第 13 章](13_settings_data.md)
 - **限制**：假光照不讀場景的方向光。無人機的子彈走一般模型繪製，不是這一套。
 - **實作**：[BulletRenderer.cpp](../../../Source/Graphics/Projectiles/BulletRenderer.cpp)、[BulletOrbPS.hlsl](../../../shader/BulletOrbPS.hlsl)
+
+## 11.6 共用程式碼實作索引
+
+| 項目 | 實作 |
+| --- | --- |
+| 頂點格式 | [Vertex3D.h](../../../Source/Graphics/Model/Vertex3D.h) · [SkinnedVertex3D.h](../../../Source/Graphics/Model/SkinnedVertex3D.h) |
+| CPU 與 Shader 的綁定槽位及共用宣告 | [ShaderSlots.h](../../../Source/Graphics/Material/ShaderSlots.h) · [common.hlsl](../../../shader/common.hlsl) |
+| 骨骼數量上限與蒙皮矩陣表 | [SkinningConstants.h](../../../Source/Graphics/Animation/SkinningConstants.h) · [SkinningConstants.hlsli](../../../shader/SkinningConstants.hlsli) · [SkinningPalette.cpp](../../../Source/Graphics/Animation/SkinningPalette.cpp) |
+| 有限值與數值範圍的共用檢查 | [MathUtil.h](../../../Source/Math/MathUtil.h) |
+| INI 讀取工具 | [IniFile.cpp](../../../Source/File/IniFile.cpp)。目前遊戲設定使用 JSON。 |
+| 設定檔的讀取與資料結構 | [第 13 章](13_settings_data.md) |
