@@ -1786,6 +1786,8 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
     if (!data.Sword.HitEffect.empty() && !ParticleEffectPresets::Preload(data.Sword.HitEffect, cancelled, error)) return false;
     const std::string& droneHitEffect = data.Drone.Shooting.HitEffect;
     if (!droneHitEffect.empty() && !ParticleEffectPresets::Preload(droneHitEffect, cancelled, error)) return false;
+    const std::string& droneMuzzleEffect = data.Drone.Shooting.MuzzleEffect;
+    if (!droneMuzzleEffect.empty() && !ParticleEffectPresets::Preload(droneMuzzleEffect, cancelled, error)) return false;
 
     return ParticleEffectPresets::Preload(data.Death.Effect, cancelled, error) &&
         LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&

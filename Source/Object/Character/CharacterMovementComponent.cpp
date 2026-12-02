@@ -18,6 +18,55 @@ namespace
     constexpr float kPhysicsStepSeconds = 1.0f / 120.0f;
     constexpr float kLedgeLookAheadDistance = 0.15f;
 
+    constexpr float kRailNodeTolerance = 0.0011f;
+
+    Vector3 Horizontal(Vector3 value)
+    {
+        value.y = 0.0f;
+        return value;
+    }
+
+    struct RailPathLocation
+    {
+        std::size_t Segment = 0;
+        Vector3 Position{};
+    };
+
+    RailPathLocation FindRailPathLocation(const std::vector<Vector3>& points, const Vector3& position)
+    {
+        RailPathLocation closest;
+        float bestDistance = std::numeric_limits<float>::max();
+        for (std::size_t i = 0; i + 1 < points.size(); ++i)
+        {
+            const Vector3 start = Horizontal(points[i]);
+            const Vector3 edge = Horizontal(points[i + 1]) - start;
+            const float progress = std::clamp((position - start).Dot(edge) / edge.LengthSquared(), 0.0f, 1.0f);
+            const Vector3 candidate = start + edge * progress;
+            const float distance = Horizontal(position - candidate).LengthSquared();
+            if (distance < bestDistance)
+            {
+                closest = {i, candidate};
+                bestDistance = distance;
+            }
+        }
+        return closest;
+    }
+
+    std::size_t GetRailSegment(const std::vector<Vector3>& points, const RailPathLocation& location, bool isForward)
+    {
+        if (isForward && location.Segment + 2 < points.size() &&
+            Horizontal(points[location.Segment + 1] - location.Position).Length() <= kRailNodeTolerance)
+        {
+            return location.Segment + 1;
+        }
+        if (!isForward && location.Segment > 0 &&
+            Horizontal(points[location.Segment] - location.Position).Length() <= kRailNodeTolerance)
+        {
+            return location.Segment - 1;
+        }
+        return location.Segment;
+    }
+
     // 候補の中で陥入が最も深い接触だけを保持する。
     struct DeepestContact
     {
@@ -78,6 +127,7 @@ struct CharacterMovementComponent::MovementStep
     bool FindHeightfieldGround(float minY, float& outHeight) const;
     bool TryStepMovement(const Vector3& startPosition, bool isWallContactPreviouslyPresent);
     void ResolveHorizontalMovement(Vector3& velocity, float deltaTime);
+    void ResolveRailPath(const std::vector<Vector3>& points, bool isForward, float speed, float deltaTime);
     void ResolveVerticalMovement(Vector3& velocity, float deltaTime);
     void UpdateGroundProbe();
     void ApplySteepRampSlide(float deltaTime);
@@ -412,6 +462,55 @@ bool CharacterMovementComponent::MovementStep::TryStepMovement(const Vector3& st
     m_IsGrounded = true;
 
     return true;
+}
+
+void CharacterMovementComponent::MovementStep::ResolveRailPath(
+    const std::vector<Vector3>& points, bool isForward, float speed, float deltaTime)
+{
+    RailPathLocation location = FindRailPathLocation(points, m_Position);
+    const std::size_t segment = GetRailSegment(points, location, isForward);
+    std::size_t node = isForward ? segment + 1 : segment;
+    float remaining = speed * deltaTime;
+    Vector3 target = location.Position;
+    while (remaining > kRailNodeTolerance)
+    {
+        // 軌道の外から入った時も、その場で座標を飛ばさず、移動量の範囲内で線へ寄せる。
+        const Vector3 offset = Horizontal(target - m_Position);
+        const float distance = offset.Length();
+        if (distance > kRailNodeTolerance)
+        {
+            const float travel = std::min(distance, remaining);
+            const Vector3 direction = offset / distance;
+            const Vector3 destination = m_Position + direction * travel;
+            m_Velocity.x = direction.x * speed;
+            m_Velocity.z = direction.z * speed;
+            ResolveHorizontalMovement(m_Velocity, travel / speed);
+            if (Horizontal(destination - m_Position).Length() > kRailNodeTolerance)
+            {
+                return;
+            }
+            remaining -= travel;
+            if (travel < distance) return;
+        }
+        else if (target == Horizontal(points[node]))
+        {
+            if ((isForward && node + 1 == points.size()) || (!isForward && node == 0))
+            {
+                m_Velocity.x = 0.0f;
+                m_Velocity.z = 0.0f;
+                return;
+            }
+            if (isForward)
+            {
+                ++node;
+            }
+            else
+            {
+                --node;
+            }
+        }
+        target = Horizontal(points[node]);
+    }
 }
 
 // 水平方向の移動を解決する。壁にぶつかった場合は、壁に沿って滑るように移動する。
@@ -796,6 +895,17 @@ void CharacterMovementComponent::Update(
     {
         m_JumpStartPosition = step.m_Position;
     }
+    const std::vector<Vector3>& railPath = m_AreaSettings.RailPathPoints;
+    const float railSpeed = Horizontal(appliedHorizontalVelocity).Length();
+    bool isForwardAlongRail = false;
+    bool hasRailPathMovement = false;
+    if (railPath.size() >= 2 && railSpeed > 0.0f)
+    {
+        const float forward = GetRailPathDirection(step.m_Position, 1.0f).Dot(appliedHorizontalVelocity);
+        const float backward = GetRailPathDirection(step.m_Position, -1.0f).Dot(appliedHorizontalVelocity);
+        isForwardAlongRail = forward >= backward;
+        hasRailPathMovement = std::max(forward, backward) > 0.0f;
+    }
     if (deltaTime > 0.0f)
     {
         // 大きなフレーム時間でも壁・天井を抜けないよう、物理だけを小分けにする。
@@ -807,6 +917,7 @@ void CharacterMovementComponent::Update(
             const bool isLedgeFallPrevented = !canFallOffLedge && step.m_IsGrounded && step.m_Velocity.y <= 0.0f;
             // 動作の要求速度を各ステップで適用し、壁に向かう成分は衝突解算で除く。
             Vector3 requestedVelocity = appliedHorizontalVelocity;
+            bool isRailPathResolved = false;
             if (m_KnockbackRemaining > 0.0f)
             {
                 const float activeSeconds = std::min(stepSeconds, m_KnockbackRemaining);
@@ -815,14 +926,27 @@ void CharacterMovementComponent::Update(
                 requestedVelocity = m_KnockbackVelocity * (averageWeight * activeSeconds / stepSeconds);
                 m_KnockbackRemaining = nextRemaining;
             }
+            else if (!railPath.empty())
+            {
+                requestedVelocity = Vector3::Zero;
+                if (hasRailPathMovement)
+                {
+                    // 節点までの移動と、その先の移動を別々に衝突解算する。
+                    step.ResolveRailPath(railPath, isForwardAlongRail, railSpeed, stepSeconds);
+                    isRailPathResolved = true;
+                }
+            }
             else if (isRailAlignRequested)
             {
                 // 回軌補正も速度として同じ衝突解算へ渡す。Transform を直接動かさない。
                 requestedVelocity += CalculateAreaRailCorrection(step.m_Position, stepSeconds) / stepSeconds;
             }
-            step.m_Velocity.x = requestedVelocity.x;
-            step.m_Velocity.z = requestedVelocity.z;
-            step.ResolveHorizontalMovement(step.m_Velocity, stepSeconds);
+            if (!isRailPathResolved)
+            {
+                step.m_Velocity.x = requestedVelocity.x;
+                step.m_Velocity.z = requestedVelocity.z;
+                step.ResolveHorizontalMovement(step.m_Velocity, stepSeconds);
+            }
             if (verticalVelocity)
             {
                 step.m_Velocity.y = (step.m_IsGrounded) ? 0.0f : *verticalVelocity;
@@ -872,10 +996,24 @@ void CharacterMovementComponent::Update(
     m_IsGrounded = step.m_IsGrounded;
 }
 
+Vector3 CharacterMovementComponent::GetRailPathDirection(const Vector3& position, float axisInput) const
+{
+    const std::vector<Vector3>& points = m_AreaSettings.RailPathPoints;
+    if (points.size() < 2 || axisInput == 0.0f) return Vector3::Zero;
+
+    const bool isForward = axisInput > 0.0f;
+    const RailPathLocation location = FindRailPathLocation(points, position);
+    const std::size_t segment = GetRailSegment(points, location, isForward);
+    Vector3 direction = Horizontal(points[segment + 1] - points[segment]);
+    direction.Normalize();
+    return direction * axisInput;
+}
+
 Vector3 CharacterMovementComponent::ConstrainAreaDirection(const Vector3& direction) const
 {
     Vector3 horizontal{direction.x, 0.0f, direction.z};
-    if (m_AreaSettings.Mode != AreaMovementMode::SideAxis && m_AreaSettings.Mode != AreaMovementMode::Rail)
+    if (!m_AreaSettings.RailPathPoints.empty() ||
+        (m_AreaSettings.Mode != AreaMovementMode::SideAxis && m_AreaSettings.Mode != AreaMovementMode::Rail))
     {
         return horizontal;
     }

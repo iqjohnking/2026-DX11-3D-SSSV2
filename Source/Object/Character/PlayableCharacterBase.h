@@ -55,7 +55,7 @@ public:
     DirectX::SimpleMath::Vector3 GetMoveDirection() const;
     DirectX::SimpleMath::Vector3 GetLocomotionMoveDirection(
         const DirectX::SimpleMath::Vector3& inputDirection) const;
-    void ApplyAreaMovementSettings(const AreaMovementSettings& settings);
+    void ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged);
 
 protected:
     explicit PlayableCharacterBase(int maxHealth) : CharacterBase(maxHealth, Faction::Ally) {}

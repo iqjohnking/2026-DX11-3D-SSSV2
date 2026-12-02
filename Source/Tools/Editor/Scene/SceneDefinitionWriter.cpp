@@ -236,6 +236,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"bounds", {{"min", Vector(area.Bounds.Min)}, {"max", Vector(area.Bounds.Max)}}},
             {"cameraProfileId", area.CameraProfileId}, {"lightingProfileId", area.LightingProfileId},
             {"movementSettings", WriteMovement(area.MovementSettings)}});
+        if (!area.RailPathId.empty())
+        {
+            areas.back()["railPathId"] = area.RailPathId;
+        }
     }
     Json document = {{"formatVersion", 2}, {"name", definition.Name}, {"playerId", definition.PlayerId},
         {"objects", std::move(objects)}, {"defaultMovementSettings", WriteMovement(definition.DefaultMovementSettings)},
@@ -244,6 +248,20 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"defaultProfileId", definition.DefaultCameraProfileId}, {"profiles", std::move(cameras)}}},
         {"lighting", {{"defaultProfileId", definition.DefaultLightingProfileId}, {"profiles", std::move(lighting)}}},
         {"stageAreas", std::move(areas)}};
+    if (!definition.RailPaths.empty())
+    {
+        Json paths = Json::object();
+        for (const auto& [id, points] : definition.RailPaths)
+        {
+            Json nodes = Json::array();
+            for (const Vector3& point : points)
+            {
+                nodes.push_back(Vector(point));
+            }
+            paths[id] = std::move(nodes);
+        }
+        document["railPaths"] = std::move(paths);
+    }
     if (definition.BackgroundColor)
     {
         document["backgroundColor"] = WriteColor(*definition.BackgroundColor);

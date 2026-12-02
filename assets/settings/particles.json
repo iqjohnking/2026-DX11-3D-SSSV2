@@ -657,6 +657,41 @@
             ],
             "maxParticles": 16
         },
+        "DroneMuzzleFlash": {
+            "textures": [
+                "assets/texture/particle/hit_cross_flash.png"
+            ],
+            "facing": "cross",
+            "additive": true,
+            "burstCount": 1,
+            "lifeTime": 0.055,
+            "startScaleAxes": [ 0.62, 0.26, 1.0 ],
+            "endScaleAxes": [ 0.82, 0.28, 1.0 ],
+            "startColor": [ 3.0, 2.3, 1.45, 1.0 ],
+            "endColor": [ 2.0, 0.65, 0.14, 0.0 ],
+            "scaleCurve": "easeOut",
+            "fadeOutStart": 0.25,
+            "maxParticles": 8
+        },
+        "DroneMuzzleSparks": {
+            "textures": [
+                "assets/texture/particle/spark_streak.png"
+            ],
+            "facing": "velocity",
+            "additive": true,
+            "burstCount": 4,
+            "velocityMin": [ 2.5, -1.4, -1.4 ],
+            "velocityMax": [ 5.5, 1.4, 1.4 ],
+            "velocityStretch": 0.023,
+            "lifeTime": [ 0.065, 0.10 ],
+            "drag": 4.0,
+            "startScale": [ 0.035, 0.05 ],
+            "endScale": 0.015,
+            "startColor": [ 2.0, 1.25, 0.55, 1.0 ],
+            "endColor": [ 1.0, 0.28, 0.06, 0.0 ],
+            "fadeOutStart": 0.25,
+            "maxParticles": 32
+        },
         "BulletHitSparks": {
             "textures": [
                 "assets/texture/particle/spark_streak.png"
@@ -1217,6 +1252,13 @@
                 "FireDelayed",
                 "RobotSmoke",
                 "RobotDebris"
+            ]
+        },
+        "DroneMuzzle": {
+            "loop": false,
+            "layers": [
+                "DroneMuzzleFlash",
+                "DroneMuzzleSparks"
             ]
         },
         "BulletHit": {

@@ -902,7 +902,7 @@
                 "position": [
                     -21.5,
                     4.5,
-                    -7.0
+                    -9.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -1280,7 +1280,7 @@
                 "position": [
                     0.0,
                     3.4,
-                    -11.65
+                    -11.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2048,8 +2048,8 @@
                 }
             },
             "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": true,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
             }
@@ -2889,9 +2889,9 @@
             "active": true,
             "transform": {
                 "position": [
-                    -15.438798,
+                    -15.0,
                     7.0,
-                    -10.934594
+                    -11.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -3723,7 +3723,7 @@
             "cameraProfileId": "side",
             "lightingProfileId": "side",
             "movementSettings": {
-                "mode": "SideAxis",
+                "mode": "Rail",
                 "moveAxis": [
                     1.0,
                     0.0,
@@ -3742,9 +3742,9 @@
                 "enableRailAlign": true,
                 "railAlignSpeed": 4.0,
                 "directionHoldSeconds": 3.0,
-                "directionHoldBreakAngleDegrees": 15.0,
-                "enableSideAxisHorizontalInput": true
-            }
+                "directionHoldBreakAngleDegrees": 15.0
+            },
+            "railPathId": "station_walkway"
         },
         {
             "id": "platform_corner",
@@ -3764,7 +3764,7 @@
             "cameraProfileId": "side_corner",
             "lightingProfileId": "side",
             "movementSettings": {
-                "mode": "Free3D",
+                "mode": "Rail",
                 "moveAxis": [
                     1.0,
                     0.0,
@@ -3773,18 +3773,19 @@
                 "railPoint": [
                     0.0,
                     0.0,
-                    0.0
+                    -14.0
                 ],
                 "railAxis": [
                     1.0,
                     0.0,
                     0.0
                 ],
-                "enableRailAlign": false,
+                "enableRailAlign": true,
                 "railAlignSpeed": 4.0,
                 "directionHoldSeconds": 3.0,
                 "directionHoldBreakAngleDegrees": 15.0
-            }
+            },
+            "railPathId": "station_walkway"
         },
         {
             "id": "northbound_platforms",
@@ -3804,28 +3805,28 @@
             "cameraProfileId": "side_north",
             "lightingProfileId": "side",
             "movementSettings": {
-                "mode": "SideAxis",
+                "mode": "Rail",
                 "moveAxis": [
-                    0.0,
-                    0.0,
-                    1.0
-                ],
-                "railPoint": [
-                    18.0,
+                    1.0,
                     0.0,
                     0.0
                 ],
+                "railPoint": [
+                    0.0,
+                    0.0,
+                    -14.0
+                ],
                 "railAxis": [
+                    1.0,
                     0.0,
-                    0.0,
-                    1.0
+                    0.0
                 ],
                 "enableRailAlign": true,
                 "railAlignSpeed": 4.0,
                 "directionHoldSeconds": 3.0,
-                "directionHoldBreakAngleDegrees": 15.0,
-                "enableSideAxisHorizontalInput": true
-            }
+                "directionHoldBreakAngleDegrees": 15.0
+            },
+            "railPathId": "station_walkway"
         },
         {
             "id": "north_platform_funnel",
@@ -3988,6 +3989,25 @@
             }
         }
     ],
+    "railPaths": {
+        "station_walkway": [
+            [
+                -12.6,
+                5.0,
+                -14.0
+            ],
+            [
+                18.0,
+                5.2,
+                -14.0
+            ],
+            [
+                18.0,
+                5.4,
+                4.6
+            ]
+        ]
+    },
     "backgroundColor": [
         0.606,
         0.436,

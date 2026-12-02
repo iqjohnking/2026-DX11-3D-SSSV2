@@ -43,6 +43,7 @@ public:
 #endif
     bool IsGameplayCameraActive() const;
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
+    bool IsAreaCameraMovementBasisChanged(const AreaCameraSettings& settings) const;
     // 現在の制御に従ってカメラの視点を更新する。
     void Update(float deltaTime);
     void SetGameplayCameraSettings(const GameplayCameraSettings& settings);

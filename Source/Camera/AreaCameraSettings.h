@@ -16,6 +16,7 @@ struct CameraPositionYawSettings
     DirectX::SimpleMath::Vector3 Start{};
     DirectX::SimpleMath::Vector3 End{};
     float EndYawDegrees = 0.0f;
+    bool operator==(const CameraPositionYawSettings&) const = default;
 };
 
 struct AreaCameraSettings

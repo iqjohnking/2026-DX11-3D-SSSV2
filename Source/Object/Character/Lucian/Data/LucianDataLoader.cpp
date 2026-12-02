@@ -714,21 +714,21 @@ namespace
         data.Skirt.Spring = DecodeBoneSpring(JsonData::Object(skirt, "spring", skirtContext), skirtContext + ".spring");
     }
 
-    // 命中効果の名前（hitEffect）。空は「出さない」。名前があるときは、存在して一回だけ発射する効果であることを確認する。
-    void ReadHitEffectName(const Json& object, std::string& effectName, const std::string& context)
+    // 空なら表示しない。名前があるときは一回だけ発射する効果に限る。
+    void ReadBurstEffectName(const Json& object, const char* key, std::string& effectName, const std::string& context)
     {
-        JsonData::Read(object, "hitEffect", effectName, context);
+        JsonData::Read(object, key, effectName, context);
         if (effectName.empty()) return;
 
-        ParticleEffectData hitEffect;
-        std::string hitEffectError;
-        if (!ParticleEffectPresets::Load(effectName, hitEffect, hitEffectError))
+        ParticleEffectData effect;
+        std::string effectError;
+        if (!ParticleEffectPresets::Load(effectName, effect, effectError))
         {
-            JsonData::Fail(context + ".hitEffect", hitEffectError);
+            JsonData::Fail(context + "." + key, effectError);
         }
-        if (hitEffect.IsLooping)
+        if (effect.IsLooping)
         {
-            JsonData::Fail(context + ".hitEffect", "must be a burst effect.");
+            JsonData::Fail(context + "." + key, "must be a burst effect.");
         }
     }
 
@@ -743,7 +743,7 @@ namespace
         JsonData::Read(sword, "backPosition", data.Sword.BackPosition, swordContext);
         JsonData::Read(sword, "backRotationDegrees", data.Sword.BackRotationDegrees, swordContext);
         JsonData::Read(sword, "backFollowSpeed", data.Sword.BackFollowSpeed, swordContext);
-        ReadHitEffectName(sword, data.Sword.HitEffect, swordContext);
+        ReadBurstEffectName(sword, "hitEffect", data.Sword.HitEffect, swordContext);
     }
 
     void ReadDroneShooting(const Json& drone, LucianDroneShootingSettings& settings, const std::string& droneContext)
@@ -751,9 +751,10 @@ namespace
         const std::string shootingContext = droneContext + ".shooting";
         const Json& shooting = JsonData::Object(drone, "shooting", droneContext);
         JsonData::CheckKeys(shooting, {"intervalSeconds", "projectileSpeed", "projectileLifetimeSeconds",
-            "projectileRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction", "hitEffect"},
+            "projectileRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction", "hitEffect", "muzzleEffect"},
             true, shootingContext);
-        ReadHitEffectName(shooting, settings.HitEffect, shootingContext);
+        ReadBurstEffectName(shooting, "hitEffect", settings.HitEffect, shootingContext);
+        ReadBurstEffectName(shooting, "muzzleEffect", settings.MuzzleEffect, shootingContext);
         const std::string cameraContext = shootingContext + ".cameraInteraction";
         Json cameraInteraction = JsonData::Object(shooting, "cameraInteraction", shootingContext);
         JsonData::CheckKeys(cameraInteraction, {"nearFadeEnabled", "farFadeEnabled", "nearFadeEnd", "nearFadeStart", "farFadeStart", "farFadeEnd"}, false, cameraContext);

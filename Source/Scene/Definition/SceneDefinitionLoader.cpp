@@ -652,6 +652,29 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
         Require(result.CameraProfiles.contains(result.DefaultCameraProfileId), "Default camera profile was not found.");
         Require(result.LightingProfiles.contains(result.DefaultLightingProfileId), "Default lighting profile was not found.");
         result.DefaultMovementSettings = ReadMovement(document.value("defaultMovementSettings", Json::object()));
+        if (document.contains("railPaths"))
+        {
+            const Json& railPaths = JsonData::Object(document, "railPaths", "stage");
+            for (const auto& [id, value] : railPaths.items())
+            {
+                const std::string path = "railPaths." + id;
+                Require(!id.empty() && value.is_array() && value.size() >= 2, path + " requires at least two points.");
+                std::vector<Vector3> points;
+                for (const Json& node : value)
+                {
+                    const Vector3 point = Vector(node);
+                    if (!points.empty())
+                    {
+                        const Vector3 difference = point - points.back();
+                        const float lengthSquared = difference.x * difference.x + difference.z * difference.z;
+                        Require(std::isfinite(lengthSquared) && lengthSquared > 1.0e-6f,
+                            path + " requires distinct consecutive points in XZ.");
+                    }
+                    points.push_back(point);
+                }
+                result.RailPaths.emplace(id, std::move(points));
+            }
+        }
         const nlohmann::json& areas = document.at("stageAreas");
         Require(areas.is_array(), "stageAreas must be an array.");
         std::set<std::string> areaIds;
@@ -679,6 +702,9 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             Require(area.LightingProfileId.empty() || result.LightingProfiles.contains(area.LightingProfileId),
                 "Unknown lighting profile in area: " + area.Id);
             area.MovementSettings = ReadMovement(value.value("movementSettings", Json::object()));
+            area.RailPathId = value.value("railPathId", "");
+            Require(area.RailPathId.empty() || result.RailPaths.contains(area.RailPathId),
+                "Unknown railPathId in area: " + area.Id);
             result.StageAreas.push_back(std::move(area));
         }
         outDefinition = std::move(result);

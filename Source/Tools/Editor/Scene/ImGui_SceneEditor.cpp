@@ -100,7 +100,7 @@ namespace
         return isChanged;
     }
 
-    bool DrawMovement(AreaMovementSettings& settings)
+    bool DrawMovement(AreaMovementSettings& settings, bool hasRailPath = false)
     {
         int mode = static_cast<int>(settings.Mode);
         bool isChanged = ImGui::Combo("Movement mode", &mode, "Free3D\0SideAxis\0TopDown2D\0Rail\0");
@@ -121,9 +121,13 @@ namespace
             isChanged |= ImGui::Checkbox("Use horizontal input along axis", &settings.IsSideAxisHorizontalInputEnabled);
             ImGui::SetItemTooltip("左右入力を移動軸の正負に割り当てる。無効時は従来どおり入力方向を移動軸に投影する。");
         }
-        isChanged |= ImGui::Checkbox("Align to rail while moving", &settings.IsRailAlignmentEnabled);
-        ImGui::SetItemTooltip("移動中、キャラクターをレールの線へ少しずつ寄せる。");
-        if (settings.Mode == AreaMovementMode::Rail || settings.IsRailAlignmentEnabled)
+        const bool isPathRail = settings.Mode == AreaMovementMode::Rail && hasRailPath;
+        if (!isPathRail)
+        {
+            isChanged |= ImGui::Checkbox("Align to rail while moving", &settings.IsRailAlignmentEnabled);
+            ImGui::SetItemTooltip("移動中、キャラクターをレールの線へ少しずつ寄せる。");
+        }
+        if (!isPathRail && (settings.Mode == AreaMovementMode::Rail || settings.IsRailAlignmentEnabled))
         {
             isChanged |= ImGui::DragFloat3("Rail point", &settings.RailPoint.x, 0.05f);
             ImGui::SetItemTooltip("レールが通る一点（ワールド座標）。");
@@ -1323,6 +1327,85 @@ namespace
         ImGui::EndDisabled();
     }
 
+    bool DrawRailPath(SceneDefinition& definition, StageAreaDefinition& area)
+    {
+        bool isChanged = false;
+        const char* preview = area.RailPathId.empty() ? "Straight rail" : area.RailPathId.c_str();
+        if (ImGui::BeginCombo("Rail path", preview))
+        {
+            if (ImGui::Selectable("Straight rail", area.RailPathId.empty()))
+            {
+                area.RailPathId.clear();
+                isChanged = true;
+            }
+            for (const auto& [id, points] : definition.RailPaths)
+            {
+                if (ImGui::Selectable(id.c_str(), id == area.RailPathId))
+                {
+                    area.RailPathId = id;
+                    isChanged = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        if (ImGui::Button("New rail path"))
+        {
+            const std::string baseId = area.Id + "_rail";
+            std::string id = baseId;
+            for (int suffix = 2; definition.RailPaths.contains(id); ++suffix)
+            {
+                id = baseId + "_" + std::to_string(suffix);
+            }
+            const Vector3 center = (area.Bounds.Min + area.Bounds.Max) * 0.5f;
+            const Vector3 axis = area.MovementSettings.RailAxis;
+            definition.RailPaths.emplace(id, std::vector<Vector3>{center - axis, center + axis});
+            area.RailPathId = id;
+            isChanged = true;
+        }
+        if (area.RailPathId.empty()) return isChanged;
+
+        std::vector<Vector3>& points = definition.RailPaths.at(area.RailPathId);
+        for (std::size_t i = 0; i < points.size(); ++i)
+        {
+            ImGui::PushID(static_cast<int>(i));
+            const std::string label = "Point " + std::to_string(i + 1);
+            isChanged |= ImGui::DragFloat3(label.c_str(), &points[i].x, 0.05f);
+            ImGui::BeginDisabled(i == 0);
+            if (ImGui::SmallButton("Up"))
+            {
+                std::swap(points[i], points[i - 1]);
+                isChanged = true;
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::BeginDisabled(i + 1 == points.size());
+            if (ImGui::SmallButton("Down"))
+            {
+                std::swap(points[i], points[i + 1]);
+                isChanged = true;
+            }
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            ImGui::BeginDisabled(points.size() <= 2);
+            const bool isRemoved = ImGui::SmallButton("Remove point");
+            ImGui::EndDisabled();
+            ImGui::PopID();
+            if (isRemoved)
+            {
+                points.erase(points.begin() + static_cast<std::ptrdiff_t>(i));
+                isChanged = true;
+                break;
+            }
+        }
+        if (ImGui::Button("Add point"))
+        {
+            const Vector3 direction = points.back() - points[points.size() - 2];
+            points.push_back(points.back() + direction);
+            isChanged = true;
+        }
+        return isChanged;
+    }
+
     void DrawArea(SceneEditor& editor)
     {
         const SceneDefinition& definition = editor.GetDefinition();
@@ -1338,8 +1421,22 @@ namespace
         ImGui::TextDisabled("Highest priority wins; later areas win ties.");
         isChanged |= SelectProfile("Camera profile", definition.CameraProfiles, area.CameraProfileId, true);
         isChanged |= SelectProfile("Lighting profile", definition.LightingProfiles, area.LightingProfileId, true);
-        isChanged |= DrawMovement(area.MovementSettings);
-        if (isChanged)
+        isChanged |= DrawMovement(area.MovementSettings, !area.RailPathId.empty());
+        if (area.MovementSettings.Mode == AreaMovementMode::Rail)
+        {
+            SceneDefinition next = definition;
+            const bool isRailChanged = DrawRailPath(next, area);
+            if (isRailChanged || isChanged)
+            {
+                if (StageAreaDefinition* edited = next.FindArea(id))
+                {
+                    *edited = area;
+                    editor.SetDefinition(next, true, error);
+                    editor.SetMessage(error);
+                }
+            }
+        }
+        else if (isChanged)
         {
             editor.UpdateArea(area, error);
             editor.SetMessage(error);

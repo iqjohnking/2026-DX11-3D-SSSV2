@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <vector>
 #include <SimpleMath.h>
 #include "Scene/SceneLightingSettings.h"
 
@@ -15,6 +16,7 @@ struct AreaMovementSettings
     bool IsSideAxisHorizontalInputEnabled = false;
     DirectX::SimpleMath::Vector3 RailPoint{};
     DirectX::SimpleMath::Vector3 RailAxis{1.0f, 0.0f, 0.0f};
+    std::vector<DirectX::SimpleMath::Vector3> RailPathPoints;
     bool IsRailAlignmentEnabled = false;
     float RailAlignSpeed = 4.0f;
     float DirectionHoldSeconds = 3.0f;

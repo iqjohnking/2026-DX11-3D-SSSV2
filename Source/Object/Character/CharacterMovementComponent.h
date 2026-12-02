@@ -26,6 +26,7 @@ public:
     void ApplyAreaMovementSettings(const AreaMovementSettings& settings) { m_AreaSettings = settings; }
     const AreaMovementSettings& GetAreaMovementSettings() const { return m_AreaSettings; }
     Vector3 ConstrainAreaDirection(const Vector3& direction) const;
+    Vector3 GetRailPathDirection(const Vector3& position, float axisInput) const;
     Vector3 CalculateAreaRailCorrection(const Vector3& position, float deltaTime) const;
     void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
     // 動作を中断しても、ジャンプと落下の上下速度は保持する。

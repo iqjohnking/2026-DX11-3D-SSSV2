@@ -259,14 +259,17 @@ const AreaLightingSettings* GameplayStage::ApplyPlayerAreaSettings(Game& game)
         game.GetObjectManager().FindObject(player->GetId()) != player.get()) return nullptr;
     if (const std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetTransform().GetPosition(), GetDefinition()))
     {
-        if (!selection->CameraSettings || !selection->LightingSettings || !cameras->ApplyAreaCameraSettings(*selection->CameraSettings))
+        if (selection->CameraSettings && selection->LightingSettings)
         {
-            m_AreaController.Reset();
-            OutputDebugStringA("Invalid area camera settings; keeping the previous settings.\n");
-            return nullptr;
+            const bool isCameraMovementBasisChanged = cameras->IsAreaCameraMovementBasisChanged(*selection->CameraSettings);
+            if (cameras->ApplyAreaCameraSettings(*selection->CameraSettings))
+            {
+                player->ApplyAreaMovementSettings(selection->MovementSettings, isCameraMovementBasisChanged);
+                return selection->LightingSettings;
+            }
         }
-        player->ApplyAreaMovementSettings(selection->MovementSettings);
-        return selection->LightingSettings;
+        m_AreaController.Reset();
+        OutputDebugStringA("Invalid area camera settings; keeping the previous settings.\n");
     }
     return nullptr;
 }

@@ -35,6 +35,9 @@ namespace
     constexpr float kModelYawOffset = DirectX::XM_PIDIV2;
 }
 
+LucianDrone::LucianDrone() = default;
+LucianDrone::~LucianDrone() = default;
+
 bool LucianDrone::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -124,9 +127,22 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
             !projectileHitEmitter->Initialize(hitEffect, error)) return false;
     }
 
+    std::unique_ptr<ParticleEmitter> muzzleEmitter;
+    if (!settings.Shooting.MuzzleEffect.empty())
+    {
+        ParticleEffectData muzzleEffect;
+        muzzleEmitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+        if (!ParticleEffectPresets::Load(settings.Shooting.MuzzleEffect, muzzleEffect, error) ||
+            !muzzleEmitter->Initialize(muzzleEffect, error))
+        {
+            return false;
+        }
+    }
+
     m_ProjectileModel = std::move(projectileModel);
     m_ProjectileShader = shader;
     m_ProjectileHitEmitter = std::move(projectileHitEmitter);
+    m_MuzzleEmitter = std::move(muzzleEmitter);
     m_SecondsUntilNextShot = 0.0f;
     m_IsContinuousFireEnabled = false;
     m_Settings = settings;
@@ -321,6 +337,11 @@ void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
         shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction, faction, m_ProjectileHitEmitter);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
+    if (m_MuzzleEmitter)
+    {
+        m_MuzzleEmitter->SetDirection(direction);
+        m_MuzzleEmitter->EmitAt(muzzle);
+    }
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
         sounds->PlayOneShot("DroneFire");

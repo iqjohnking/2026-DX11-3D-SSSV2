@@ -9,11 +9,13 @@
 
 using namespace DirectX::SimpleMath;
 
-void PlayableCharacterBase::ApplyAreaMovementSettings(const AreaMovementSettings& settings)
+void PlayableCharacterBase::ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged)
 {
     CharacterMovementComponent& movement = GetMovement();
     const AreaMovementSettings& previous = movement.GetAreaMovementSettings();
-    if (previous == settings) return;
+    // Free3D では移動設定が同じでも、カメラが変わると入力に対応するワールド方向が変わる。
+    const bool isFreeMoveBasisChanged = settings.Mode == AreaMovementMode::Free3D && isCameraMovementBasisChanged;
+    if (previous == settings && !isFreeMoveBasisChanged) return;
 
     // 左右入力を軸に割り当てる区画が続くときは、入力を離さずに次の軸へ移れる。
     const bool isHorizontalInputContinued = previous.Mode == AreaMovementMode::SideAxis &&
@@ -72,6 +74,21 @@ Vector3 PlayableCharacterBase::GetLocomotionMoveDirection(const Vector3& inputDi
     if (!IsInputEnabled() || !IsAlive()) return Vector3::Zero;
 
     // 方向保持は歩行だけに使い、攻撃・回避の新しい方向入力は置き換えない。
+    const CharacterMovementComponent& movement = GetMovement();
+    if (m_DirectionHoldRemaining > 0.0f && !movement.GetAreaMovementSettings().RailPathPoints.empty())
+    {
+        const Vector3 position = GetTransform().GetPosition();
+        const Vector3 forward = movement.GetRailPathDirection(position, 1.0f);
+        const Vector3 backward = movement.GetRailPathDirection(position, -1.0f);
+        const float forwardAmount = m_HeldMoveDirection.Dot(forward);
+        const float backwardAmount = m_HeldMoveDirection.Dot(backward);
+        if (std::max(forwardAmount, backwardAmount) <= 1.0e-6f)
+        {
+            return inputDirection;
+        }
+        const Vector3 heldDirection = (forwardAmount >= backwardAmount) ? forward : backward;
+        return heldDirection;
+    }
     const Vector3 direction = (m_DirectionHoldRemaining > 0.0f) ? m_HeldMoveDirection : inputDirection;
     return GetMovement().ConstrainAreaDirection(direction);
 }
@@ -85,6 +102,10 @@ DirectX::SimpleMath::Vector3 PlayableCharacterBase::BuildMoveDirection() const
         input = actions->GetValue(InputAction::Move);
     }
     const AreaMovementSettings& area = GetMovement().GetAreaMovementSettings();
+    if (!area.RailPathPoints.empty())
+    {
+        return GetMovement().GetRailPathDirection(GetTransform().GetPosition(), input.x);
+    }
     if (area.Mode == AreaMovementMode::SideAxis && area.IsSideAxisHorizontalInputEnabled)
     {
         return area.MoveAxis * input.x;

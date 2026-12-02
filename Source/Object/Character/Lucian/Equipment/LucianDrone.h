@@ -37,6 +37,8 @@ struct LucianDroneShootingSettings
     CameraInteractionSettings CameraInteraction{};
     // 弾が当たったときの粒子効果（particles.json の名前）。空は出さない。
     std::string HitEffect;
+    // 弾を発射したときの粒子効果。空は出さない。
+    std::string MuzzleEffect;
 };
 
 // 通常時の追従値。Offset は 3D ではカメラの水平視線を前方（-Z）とした座標、2D などでは Lucian のローカル座標。調整値は assets/settings/lucian.json に置く。
@@ -83,6 +85,9 @@ struct LucianDroneSettings
 class LucianDrone final
 {
 public:
+    LucianDrone();
+    ~LucianDrone();
+
     // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     bool Initialize(const LucianDroneSettings& settings, std::string& error);
@@ -169,6 +174,7 @@ private:
     std::shared_ptr<const Shader> m_ProjectileShader;
     // 全弾で共有する命中効果の発射元。弾が子機より長く残ることがあるので共有で持たせる。
     std::shared_ptr<ParticleEmitter> m_ProjectileHitEmitter;
+    std::unique_ptr<ParticleEmitter> m_MuzzleEmitter;
     float m_SecondsUntilNextShot = 0.0f;
     // 付きたい側（±1）、切り替え後の待ち時間、実際の位置に使う連続値。
     float m_Side = 1.0f;

@@ -248,6 +248,7 @@
         ],
         "shooting": {
             "hitEffect": "BulletHit",
+            "muzzleEffect": "DroneMuzzle",
             "intervalSeconds": 0.15,
             "projectileSpeed": 35.0,
             "projectileLifetimeSeconds": 2.0,

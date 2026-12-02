@@ -79,6 +79,7 @@ struct StageAreaDefinition
     std::string Id;
     BoundingBoxAABB Bounds{};
     int Priority = 0;
+    std::string RailPathId;
     std::string CameraProfileId;
     std::string LightingProfileId;
     AreaMovementSettings MovementSettings;
@@ -126,6 +127,7 @@ struct SceneDefinition
     std::optional<DustVeilSettings> DustVeil;
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
+    std::map<std::string, std::vector<DirectX::SimpleMath::Vector3>> RailPaths;
     AreaMovementSettings DefaultMovementSettings;
     std::string DefaultCameraProfileId = "default";
     std::string DefaultLightingProfileId = "default";

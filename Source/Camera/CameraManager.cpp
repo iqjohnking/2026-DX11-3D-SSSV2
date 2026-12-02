@@ -125,6 +125,14 @@ bool CameraManager::SelectCameraController()
     return true;
 }
 
+bool CameraManager::IsAreaCameraMovementBasisChanged(const AreaCameraSettings& settings) const
+{
+    if (settings.Mode != m_AreaCameraSettings.Mode) return true;
+    if (settings.Mode != AreaCameraMode::FixedAngle) return false;
+    return settings.YawDegrees != m_AreaCameraSettings.YawDegrees ||
+        settings.PositionYaw != m_AreaCameraSettings.PositionYaw;
+}
+
 bool CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
 {
     if (!GameplayCameraController::IsValidAreaCameraSettings(settings)) return false;
