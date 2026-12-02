@@ -167,6 +167,9 @@ bool LucianCharacter::Initialize(std::string& error)
 
     std::shared_ptr<const Texture> faceSDF = resources->LoadTexture(kFaceSDFPath, error, TextureSamplingMode::Raw);
     if (!faceSDF) return false;
+    std::shared_ptr<const Texture> faceMask = resources->LoadTexture(
+        "assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png", error, TextureSamplingMode::Raw);
+    if (!faceMask) return false;
 
     const int headNode = model->GetSkeleton().FindNodeIndex("Head");
     if (headNode < 0)
@@ -183,6 +186,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_Model = std::move(model);
     m_Shader = std::move(shader);
     m_FaceSDFTexture = std::move(faceSDF);
+    m_FaceMaskTexture = std::move(faceMask);
     m_HeadNodeIndex = headNode;
     m_LeftHandNodeIndex = leftHandNode;
 
@@ -1781,6 +1785,7 @@ FaceSDFDrawData LucianCharacter::GetFaceSDFDrawData(const Matrix& modelWorld) co
     face.Up = up;
     face.ShadowOrigin = headWorld.Translation();
     face.Image = m_FaceSDFTexture.get();
+    face.Mask = m_FaceMaskTexture.get();
     face.IsCastShadowEnabled = m_IsFaceCastShadowEnabled;
     face.ShadowSampleOffset = m_FaceShadowSampleOffset;
     return face;
@@ -1874,6 +1879,7 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
     }
     if (!resources->LoadSkinnedModel(kModelPath, error) || cancelled.load() ||
         !resources->LoadTexture(kFaceSDFPath, error, TextureSamplingMode::Raw) ||
+        !resources->LoadTexture("assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png", error, TextureSamplingMode::Raw) ||
         !resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
     for (std::size_t index = 0; index < static_cast<std::size_t>(LucianAnimationState::Count); ++index)
     {

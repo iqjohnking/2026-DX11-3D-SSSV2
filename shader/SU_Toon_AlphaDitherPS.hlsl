@@ -47,6 +47,8 @@ float TerrainNoise(float2 position)
 #endif
 Texture2D g_DitherTexture : register(t1);
 Texture2D g_FaceSDFTexture : register(t4);
+// 基本色と同じ UV の顔の範囲（白＝顔）。未設定の描画では黒として読まれ、影響しない。
+Texture2D g_FaceMaskTexture : register(t7);
 SamplerState g_SamplerState : register(s0);
 SamplerState g_FaceSDFSampler : register(s2);
 #if defined(TERRAIN_BLEND)
@@ -329,7 +331,7 @@ float4 main(in PixelInput input) : SV_Target
 
     float3 baseLit = baseColor.rgb * Material.Diffuse.rgb;
     float shadowVisibility = ComputeShadowVisibility(input.WorldPosition, normal);
-    // 顔は MAT_FaceSDF 材質だけで判定する。条件は描画単位で一定なので分岐で fwidth を使える。
+    // 顔の肌は MAT_FaceSDF 材質で判定する。条件は描画単位で一定なので分岐で fwidth を使える。
     float3 toonColor;
     if (Material.FaceSDFEnable)
     {
@@ -348,6 +350,15 @@ float4 main(in PixelInput input) : SV_Target
     else
     {
         toonColor = ApplyToon(baseLit, halfLambert, shadowVisibility, BodyToon);
+        // 目など MAT_Body のうち遮罩で顔とされた所も、顔と同じ SDF と頭部一点の投影で陰影を付ける。
+        // 遮罩は画素ごとに変わるため分岐せず両方を求めて混ぜ、ApplyFaceSDF の fwidth を有効に保つ。
+        if (FaceSDFEnabled > 0.5f)
+        {
+            float faceMask = g_FaceMaskTexture.Sample(g_SamplerState, input.Uv).r;
+            float sdfLighting = ComputeFaceSDFLighting(input.FaceUv, lightDirection)
+                * ComputeFaceCastShadowVisibility(lightDirection);
+            toonColor = lerp(toonColor, ApplyFaceSDF(baseLit, sdfLighting), faceMask);
+        }
     }
 
     float4 color;

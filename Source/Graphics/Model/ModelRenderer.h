@@ -27,6 +27,8 @@ struct FaceSDFDrawData
     DirectX::SimpleMath::Vector3 Up{};
     DirectX::SimpleMath::Vector3 ShadowOrigin{};
     const Texture* Image = nullptr;
+    // 基本色と同じ UV で、白い所は MAT_FaceSDF 以外の材質でも顔として SDF で陰影を付ける（目など）。
+    const Texture* Mask = nullptr;
     bool IsCastShadowEnabled = false;
     float ShadowSampleOffset = 0.0f;
 };

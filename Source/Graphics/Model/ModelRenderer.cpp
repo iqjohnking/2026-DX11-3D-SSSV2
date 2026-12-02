@@ -62,6 +62,10 @@ void ModelRenderer::Draw(const SkinnedModel& model, const Shader& shader,
         renderer->SetFaceSDF(face.Forward, face.Right, face.Up, true,
             face.ShadowOrigin, face.IsCastShadowEnabled, face.ShadowSampleOffset);
         image->SetGpu(ShaderSlots::FaceSDFTexture);
+        if (face.Mask)
+        {
+            face.Mask->SetGpu(ShaderSlots::FaceMaskTexture);
+        }
     }
     palette.Bind(bones);
     model.Draw(world, appearance, replacement);

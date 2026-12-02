@@ -621,6 +621,7 @@ void Renderer::BindToonForDraw()
     ID3D11ShaderResourceView* emptyTexture = nullptr;
     SetFaceSDF({}, {}, {}, false, {}, false, 0.0f);
     m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
+    m_Context->PSSetShaderResources(ShaderSlots::FaceMaskTexture, 1, &emptyTexture);
 }
 
 void Renderer::SetFaceSDF(

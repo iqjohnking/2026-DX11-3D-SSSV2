@@ -312,6 +312,7 @@ private:
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
     std::shared_ptr<const Texture> m_FaceSDFTexture;
+    std::shared_ptr<const Texture> m_FaceMaskTexture;
     // 描画効果は assets/settings/rendering.json から適用する。
     bool m_IsFaceSDFEnabled = false;
     bool m_IsFaceCastShadowEnabled = false;
