@@ -24,7 +24,7 @@ public:
     const AreaLightingSettings* Initialize(Game& game, std::string& error);
     // 光源が変わった場合だけ、Initialize と同じ寿命の借用を返す。
     const AreaLightingSettings* Update(Game& game);
-    bool UpdatePresentation(float realDeltaTime) { return m_FlowController.UpdatePresentation(realDeltaTime); }
+    void UpdatePresentation(float realDeltaTime) { m_FlowController.UpdatePresentation(realDeltaTime); }
     bool IsGameplayActive() const { return m_FlowController.IsGameplayActive(); }
     const StageFlowController& GetFlowController() const { return m_FlowController; }
     std::shared_ptr<PlayableCharacterBase> GetPlayer() const;

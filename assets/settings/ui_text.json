@@ -29,7 +29,10 @@
         "prompt.resetItem": { "en": "!input(menuResetItem) Reset Item", "ja": "!input(menuResetItem) 項目リセット", "zh-TW": "!input(menuResetItem) 重設項目" },
         "prompt.resetTab": { "en": "!input(menuResetPage) Reset Tab", "ja": "!input(menuResetPage) ページリセット", "zh-TW": "!input(menuResetPage) 重設分頁" },
         "prompt.confirm": { "en": "!input(menuConfirm) Confirm", "ja": "!input(menuConfirm) 決定", "zh-TW": "!input(menuConfirm) 確認" },
-        "prompt.returnToTitle": { "en": "Return to Title", "ja": "タイトル画面に戻る", "zh-TW": "返回標題畫面" },
+        "prompt.returnToTitle": { "en": "!input(startGame) Return to Title", "ja": "!input(startGame) タイトル画面に戻る", "zh-TW": "!input(startGame) 返回標題畫面" },
+        "prompt.loadErrorReturnToTitle": { "en": "!input(pause) Return to Title", "ja": "!input(pause) タイトル画面に戻る", "zh-TW": "!input(pause) 返回標題畫面" },
+        "prompt.holdForResult": { "en": "Hold !input(menuConfirm) to view results", "ja": "!input(menuConfirm) 長押しでリザルトへ", "zh-TW": "長按 !input(menuConfirm) 前往結算畫面" },
+        "prompt.retry": { "en": "!input(menuConfirm) Retry", "ja": "!input(menuConfirm) リトライ", "zh-TW": "!input(menuConfirm) 重試" },
         "pause.confirm.resetPage": { "en": "Reset this tab to defaults?", "ja": "このページの設定を初期値に戻しますか？", "zh-TW": "要將此分頁恢復預設值嗎？" },
         "pause.confirm.returnToTitle": { "en": "Return to the title screen?", "ja": "タイトル画面に戻りますか？", "zh-TW": "要返回標題畫面嗎？" },
         "pause.confirm.resetItem": { "en": "Reset this item to its default?", "ja": "この項目を初期値に戻しますか？", "zh-TW": "要將此項目恢復預設值嗎？" },
@@ -60,6 +63,7 @@
         "pause.choice.fpsUnlimited": { "en": "Unlimited", "ja": "無制限", "zh-TW": "無限制" },
         "pause.setting.shadowQuality": { "en": "Shadow Quality", "ja": "影の品質", "zh-TW": "陰影品質" },
         "pause.setting.skirtMotion": { "en": "Skirt Motion", "ja": "スカートの揺れ", "zh-TW": "裙擺擺動" },
-        "hud.health.label": { "en": "HP: ", "ja": "体力：", "zh-TW": "體力：" }
+        "hud.health.label": { "en": "HP: ", "ja": "体力：", "zh-TW": "體力：" },
+        "hud.justEvade": { "en": "Just Evade", "ja": "ジャスト回避", "zh-TW": "精準閃避" }
     }
 }

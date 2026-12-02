@@ -8,7 +8,6 @@
 
 #include "Camera/CameraManager.h"
 
-#include "Input/InputActions.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Trigger/GoalObject.h"
@@ -80,13 +79,12 @@ void StageFlowController::BeginVictory()
     }
 }
 
-bool StageFlowController::UpdatePresentation(float realDeltaTime)
+void StageFlowController::UpdatePresentation(float realDeltaTime)
 {
-    // ゲームオーバーの選択は Scene が扱い、死亡したキャラクターの勝利更新は呼ばない。
-    if (m_Progress == Progress::GameOver) return false;
+    if (!IsVictoryActive()) return;
 
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    if (!player || IsGameplayActive()) return false;
+    if (!player) return;
 
     player->UpdateVictory(realDeltaTime);
     if (m_Progress == Progress::Victory)
@@ -98,9 +96,5 @@ bool StageFlowController::UpdatePresentation(float realDeltaTime)
                 m_Progress = Progress::WaitingForConfirm;
             }
         }
-        // 切り替わったフレームの確認入力では演出を閉じない。
-        return false;
     }
-    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
-    return input && input->IsPressed(InputAction::MenuConfirm);
 }

@@ -6,10 +6,14 @@
 #include "UI/HUD/ActionHintsUI.h"
 #include "UI/HUD/LockOnUI.h"
 #include "UI/HUD/HealthUI.h"
+#include "UI/HUD/MeleeWarningUI.h"
+#include "UI/HUD/VictoryUI.h"
+#include "UI/HUD/GameOverUI.h"
 
 class Renderer;
 class GamepadIcons;
 class Camera;
+struct UiTextData;
 
 // Draw の間だけ有効な表示値。ActionHints は呼び出し側の配列を借用する。
 struct GameUIState
@@ -38,24 +42,21 @@ struct GameUIState
 class GameUIManager final
 {
 public:
-    bool Initialize(const struct UiTextData& texts, std::string& error);
+    bool Initialize(const UiTextData& texts, std::string& error);
 #if defined(_DEBUG)
     bool ApplyEditorSettings(const GameUISettings& settings, const UiTextData& texts, std::string& error);
 #endif
     void Update(float deltaTime, std::uint64_t lockOnTargetId);
-    void Draw(Renderer& renderer, const Camera& camera, GamepadIcons& icons, const GameUIState& state);
+    void Draw(Renderer& renderer, const Camera& camera, GamepadIcons& icons, const UiTextData& texts, const GameUIState& state);
 
 private:
     void ApplySettings(const GameUISettings& settings, const UiTextData& texts);
-    void DrawMeleeWarning(Renderer& renderer, const Camera& camera, const DirectX::SimpleMath::Vector3& position, float progress, float scale);
     ActionHintsUI m_ActionHintsUI;
-    // 同じ画像を四方向に描き、中心から外へ伸ばす。
-    SpriteUI m_MeleeWarningLine;
-    MeleeWarningUISettings m_MeleeWarningSettings;
+    MeleeWarningUI m_MeleeWarningUI;
     LockOnUI m_LockOnUI;
     HealthUI m_HealthUI;
-    VictoryUISettings m_VictorySettings;
-    GameOverUISettings m_GameOverSettings;
+    VictoryUI m_VictoryUI;
+    GameOverUI m_GameOverUI;
     JustEvadeUISettings m_JustEvadeSettings;
     DirectX::SimpleMath::Vector2 m_ReferenceSize{0.0f, 0.0f};
     bool m_IsActionHintsFailureReported = false;

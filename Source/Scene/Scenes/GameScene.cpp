@@ -152,49 +152,57 @@ void GameScene::Update(Game& game, float deltaTime)
 
 void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
 {
-    (void)game;
-    if (m_Stage.GetFlowController().IsGameOverActive())
-    {
-        UpdateGameOverMenu();
-        return;
-    }
-    if (!m_Stage.UpdatePresentation(realDeltaTime)) return;
+    const StageFlowController& flow = m_Stage.GetFlowController();
+    const bool isGameOver = flow.IsGameOverActive();
+    const bool isWaitingForConfirm = flow.IsWaitingForConfirm();
+    m_Stage.UpdatePresentation(realDeltaTime);
+    if (!isGameOver && !isWaitingForConfirm) return;
 
-    if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
-    {
-        scenes->ChangeScene(SceneName::RESULT);
-    }
-}
-
-void GameScene::UpdateGameOverMenu()
-{
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance();
     if (!input || !scenes) return;
 
-    if (!m_IsGameOverInputArmed)
+    const bool isConfirmHeld = input->IsDown(InputAction::MenuConfirm);
+    if (!m_IsEndPromptInputArmed)
     {
-        m_IsGameOverInputArmed = !input->IsDown(InputAction::MenuConfirm);
+        m_IsEndPromptInputArmed = !isConfirmHeld;
         return;
     }
-    if (input->IsPressed(InputAction::MenuUp))
-    {
-        m_IsGameOverRetrySelected = true;
-    }
-    if (input->IsPressed(InputAction::MenuDown))
-    {
-        m_IsGameOverRetrySelected = false;
-    }
-    if (!input->IsPressed(InputAction::MenuConfirm)) return;
 
-    if (m_IsGameOverRetrySelected)
+    if (isGameOver)
     {
-        // 現在の配置と読み込み元を引き継ぎ、通常の切り替えで世界を作り直す。
-        scenes->ChangeScene(std::make_unique<GameScene>(GetDefinition(), GetSourcePath()));
+        if (input->IsPressed(InputAction::MenuUp))
+        {
+            m_IsGameOverRetrySelected = true;
+        }
+        if (input->IsPressed(InputAction::MenuDown))
+        {
+            m_IsGameOverRetrySelected = false;
+        }
+        if (m_IsGameOverRetrySelected)
+        {
+            m_ResultHeldSeconds = 0.0f;
+            if (input->IsPressed(InputAction::MenuConfirm))
+            {
+                // 現在の配置と読み込み元を引き継ぎ、通常の切り替えで世界を作り直す。
+                scenes->ChangeScene(std::make_unique<GameScene>(GetDefinition(), GetSourcePath()));
+            }
+            return;
+        }
     }
-    else
+
+    if (!isConfirmHeld)
     {
-        scenes->ChangeScene(SceneName::TitleShowcase);
+        m_ResultHeldSeconds = 0.0f;
+        return;
+    }
+    // リトライ側で押し始めた入力は、リザルトの長押しに引き継がない。
+    if (m_ResultHeldSeconds <= 0.0f && !input->IsPressed(InputAction::MenuConfirm)) return;
+
+    m_ResultHeldSeconds += realDeltaTime;
+    if (m_ResultHeldSeconds >= game.GetSceneFlowData().ResultHoldSeconds)
+    {
+        scenes->ChangeScene(SceneName::RESULT);
     }
 }
 
@@ -255,5 +263,5 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
         m_HUDEditor.Draw(m_UIManager, game.GetUiTexts(), camera, state);
     }
 #endif
-    m_UIManager.Draw(renderer, camera, game.GetGamepadIcons(), state);
+    m_UIManager.Draw(renderer, camera, game.GetGamepadIcons(), game.GetUiTexts(), state);
 }

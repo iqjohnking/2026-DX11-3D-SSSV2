@@ -1859,6 +1859,15 @@
     <ClInclude Include="Source\UI\HUD\HealthUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
+    <ClInclude Include="Source\UI\HUD\MeleeWarningUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\HUD\VictoryUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\UI\HUD\GameOverUI.h">
+      <Filter>Source\UI\HUD</Filter>
+    </ClInclude>
     <ClCompile Include="Source\UI\HUD\ActionHintsDataLoader.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
@@ -1878,6 +1887,15 @@
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\MeleeWarningUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\VictoryUI.cpp">
+      <Filter>Source\UI\HUD</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\HUD\GameOverUI.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp">

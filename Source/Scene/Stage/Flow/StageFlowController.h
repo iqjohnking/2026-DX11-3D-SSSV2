@@ -16,8 +16,7 @@ public:
     // 死亡は勝利より優先し、死亡演出が終わるまでは Goal を判定しない。
     // 条件成立を検出したフレームは true。開始に失敗した場合は次フレームに再試行する。
     bool ProcessConditions(const SceneDefinitionApplier& objects);
-    // 結果画面への遷移要求を返す。切り替えは呼び出し側が予約する。
-    bool UpdatePresentation(float realDeltaTime);
+    void UpdatePresentation(float realDeltaTime);
     bool IsGameplayActive() const { return m_Progress == Progress::Playing; }
     bool IsVictoryActive() const { return m_Progress == Progress::Victory || m_Progress == Progress::WaitingForConfirm; }
     bool IsGameOverActive() const { return m_Progress == Progress::GameOver; }

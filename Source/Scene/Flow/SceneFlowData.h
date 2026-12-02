@@ -8,6 +8,7 @@ struct SceneFlowData
     std::string TitleTexture;
     std::string ResultTexture;
     std::string BackgroundMusic;
+    float ResultHoldSeconds = 0.0f;
     std::string LoadingTexture;
     int Columns = 0;
     int Rows = 0;

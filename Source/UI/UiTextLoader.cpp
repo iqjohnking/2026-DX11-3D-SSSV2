@@ -47,6 +47,9 @@ namespace
         "prompt.resetTab",
         "prompt.confirm",
         "prompt.returnToTitle",
+        "prompt.loadErrorReturnToTitle",
+        "prompt.holdForResult",
+        "prompt.retry",
         "pause.confirm.resetPage",
         "pause.confirm.returnToTitle",
         "pause.confirm.resetItem",
@@ -78,6 +81,7 @@ namespace
         "pause.setting.shadowQuality",
         "pause.setting.skirtMotion",
         "hud.health.label",
+        "hud.justEvade",
     };
     static_assert(std::size(kTextIds) == static_cast<std::size_t>(UiTextId::Count));
 }

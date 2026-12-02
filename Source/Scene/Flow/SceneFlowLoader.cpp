@@ -10,12 +10,13 @@ bool SceneFlowLoader::Load(SceneFlowData& outData, std::string& error)
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
-        JsonData::CheckKeys(document, {"formatVersion", "titleTexture", "resultTexture", "backgroundMusic", "loading"}, true, path);
+        JsonData::CheckKeys(document, {"formatVersion", "titleTexture", "resultTexture", "backgroundMusic", "resultHoldSeconds", "loading"}, true, path);
         JsonData::RequireFormatVersion(document, 1, path);
         SceneFlowData data;
         JsonData::Read(document, "titleTexture", data.TitleTexture, path);
         JsonData::Read(document, "resultTexture", data.ResultTexture, path);
         JsonData::Read(document, "backgroundMusic", data.BackgroundMusic, path);
+        JsonData::ReadPositive(document, "resultHoldSeconds", data.ResultHoldSeconds, path);
         for (const char* key : {"titleTexture", "resultTexture", "backgroundMusic"})
         {
             if (document.at(key).get_ref<const std::string&>().empty())

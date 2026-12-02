@@ -76,12 +76,11 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     }
     const std::string victoryPath = path + ".victory";
     const nlohmann::json& victory = JsonData::Object(document, "victory", path);
-    JsonData::CheckKeys(victory, {"text", "confirmText", "fontSize", "topRatio", "confirmFontSize", "confirmTopRatio", "color"}, true, victoryPath);
+    JsonData::CheckKeys(victory, {"text", "fontSize", "topRatio", "confirmFontSize", "confirmTopRatio", "color"}, true, victoryPath);
     JsonData::Read(victory, "text", settings.Victory.Text, victoryPath);
-    JsonData::Read(victory, "confirmText", settings.Victory.ConfirmText, victoryPath);
-    if (settings.Victory.Text.empty() || settings.Victory.ConfirmText.empty())
+    if (settings.Victory.Text.empty())
     {
-        JsonData::Fail(victoryPath, "text and confirmText must not be empty.");
+        JsonData::Fail(victoryPath + ".text", "must not be empty.");
     }
     JsonData::ReadPositive(victory, "fontSize", settings.Victory.FontSize, victoryPath);
     JsonData::ReadNonNegative(victory, "topRatio", settings.Victory.TopRatio, victoryPath);
@@ -94,13 +93,11 @@ GameUISettings GameUISettingsLoader::Decode(const nlohmann::json& document)
     }
     const std::string gameOverPath = path + ".gameOver";
     const nlohmann::json& gameOver = JsonData::Object(document, "gameOver", path);
-    JsonData::CheckKeys(gameOver, {"text", "retryText", "titleText", "fontSize", "topRatio", "itemFontSize", "itemTopRatio", "itemSpacingRatio", "color", "itemColor", "selectedItemColor"}, true, gameOverPath);
+    JsonData::CheckKeys(gameOver, {"text", "fontSize", "topRatio", "itemFontSize", "itemTopRatio", "itemSpacingRatio", "color", "itemColor", "selectedItemColor"}, true, gameOverPath);
     JsonData::Read(gameOver, "text", settings.GameOver.Text, gameOverPath);
-    JsonData::Read(gameOver, "retryText", settings.GameOver.RetryText, gameOverPath);
-    JsonData::Read(gameOver, "titleText", settings.GameOver.TitleText, gameOverPath);
-    if (settings.GameOver.Text.empty() || settings.GameOver.RetryText.empty() || settings.GameOver.TitleText.empty())
+    if (settings.GameOver.Text.empty())
     {
-        JsonData::Fail(gameOverPath, "text, retryText and titleText must not be empty.");
+        JsonData::Fail(gameOverPath + ".text", "must not be empty.");
     }
     JsonData::ReadPositive(gameOver, "fontSize", settings.GameOver.FontSize, gameOverPath);
     JsonData::ReadNonNegative(gameOver, "topRatio", settings.GameOver.TopRatio, gameOverPath);

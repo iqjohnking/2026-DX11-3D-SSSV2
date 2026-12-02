@@ -40,7 +40,6 @@ public:
     const std::string& GetSourcePath() const { return m_Stage.GetSourcePath(); }
 
 private:
-    void UpdateGameOverMenu();
     GameplayStage m_Stage;
     std::shared_ptr<const Texture> m_SkyboxTexture;
     GameUIManager m_UIManager;
@@ -50,8 +49,9 @@ private:
     // 当フレームの表示値。配列の領域だけを再利用し、UI へ渡す前に作り直す。
     std::vector<ActionHint> m_ActionHints;
     bool m_IsGameOverRetrySelected = true;
-    // 死亡演出中から押されたままの確認入力で、選択を決定しないための待機。
-    bool m_IsGameOverInputArmed = false;
+    // 演出中に押し続けていた確認入力は、いったん放すまで受け付けない。
+    bool m_IsEndPromptInputArmed = false;
+    float m_ResultHeldSeconds = 0.0f;
     // 遠景の砂塵が流れた量（ワールド単位の XZ）。ゲーム時間で進み、雑音の一周期ごとに巻き戻す。
     DirectX::SimpleMath::Vector2 m_DustOffset{};
     // 低空の紗幕の筋が風下へ流れた距離。雑音の一周期ごとに巻き戻す。

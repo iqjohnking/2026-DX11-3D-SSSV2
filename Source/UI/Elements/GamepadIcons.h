@@ -16,13 +16,6 @@ class Renderer;
 class TextRenderer;
 struct TextStyle;
 
-struct GamepadPrompt
-{
-    const std::wstring& Label;
-    GamepadControl Control;
-    std::optional<GamepadControl> SecondControl{};
-};
-
 // HUD と各画面で同じ手元の操作アイコンを使う。操作提示ではキーボード・マウスの画像も描く。
 class GamepadIcons final
 {
@@ -31,9 +24,6 @@ public:
     void Shutdown();
     void Draw(GamepadControl control, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
     void Draw(KeyboardMouseControl control, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
-    bool DrawPrompts(TextRenderer& text, const TextStyle& style, std::span<const GamepadPrompt> prompts,
-        const DirectX::SimpleMath::Vector2& position, const DirectX::SimpleMath::Vector2& size, bool isShadow = false);
-    void DrawScreenPrompt(Renderer& renderer, const GamepadPrompt& prompt, float opacity = 1.0f);
     // 文中の !input(名前) を、最後に使った装置の画像に置き換えて横に並べる。未知の名前は原文のまま描いて報告する。
     bool DrawInputPrompts(TextRenderer& text, const TextStyle& style, const UiTextData& texts, std::span<const UiTextId> prompts,
         const DirectX::SimpleMath::Vector2& position, const DirectX::SimpleMath::Vector2& size, bool isShadow = false);
@@ -55,7 +45,6 @@ private:
     std::array<std::shared_ptr<const Texture>, static_cast<std::size_t>(GamepadControl::Count)> m_Textures{};
     std::array<std::shared_ptr<const Texture>, static_cast<std::size_t>(KeyboardMouseControl::Count)> m_KeyboardMouseTextures{};
     std::unique_ptr<SpriteUI> m_Sprite;
-    std::vector<float> m_LabelWidths;
     std::vector<PromptPiece> m_Pieces;
     std::vector<std::size_t> m_PromptEnds;
     // 同じ誤りを毎フレーム出さないよう、報告済みの文を覚える。

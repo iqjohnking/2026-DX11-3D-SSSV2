@@ -36,7 +36,6 @@ struct HealthUISettings
 struct VictoryUISettings
 {
     std::string Text;
-    std::string ConfirmText;
     float FontSize = 0.0f;
     float TopRatio = 0.0f;
     float ConfirmFontSize = 0.0f;
@@ -47,8 +46,6 @@ struct VictoryUISettings
 struct GameOverUISettings
 {
     std::string Text;
-    std::string RetryText;
-    std::string TitleText;
     float FontSize = 0.0f;
     float TopRatio = 0.0f;
     float ItemFontSize = 0.0f;

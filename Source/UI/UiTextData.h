@@ -34,6 +34,9 @@ enum class UiTextId
     PromptResetTab,
     PromptConfirm,
     PromptReturnToTitle,
+    PromptLoadErrorReturnToTitle,
+    PromptHoldForResult,
+    PromptRetry,
     PauseResetPage,
     PauseConfirmTitle,
     PauseResetItem,
@@ -65,6 +68,7 @@ enum class UiTextId
     PauseShadowQuality,
     PauseSkirtMotion,
     HudHealthLabel,
+    HudJustEvade,
     Count
 };
 

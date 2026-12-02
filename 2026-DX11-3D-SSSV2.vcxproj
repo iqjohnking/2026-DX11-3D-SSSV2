@@ -930,6 +930,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\UI\HUD\GameUISettingsLoader.h" />
     <ClInclude Include="Source\UI\HUD\LockOnUI.h" />
     <ClInclude Include="Source\UI\HUD\HealthUI.h" />
+    <ClInclude Include="Source\UI\HUD\MeleeWarningUI.h" />
+    <ClInclude Include="Source\UI\HUD\VictoryUI.h" />
+    <ClInclude Include="Source\UI\HUD\GameOverUI.h" />
     <ClCompile Include="Source\UI\HUD\ActionHintsDataLoader.cpp" />
     <ClCompile Include="Source\UI\HUD\ActionHintsUI.cpp" />
     <ClCompile Include="Source\UI\UiTextLoader.cpp" />
@@ -937,6 +940,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\GameUISettingsLoader.cpp" />
     <ClCompile Include="Source\UI\HUD\LockOnUI.cpp" />
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\MeleeWarningUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\VictoryUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\GameOverUI.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp" />
     <None Include="assets\settings\action_hints.json" />
     <None Include="assets\settings\building_colliders.json" />

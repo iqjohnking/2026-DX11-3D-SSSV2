@@ -1,6 +1,7 @@
 ﻿#include "UI/Loading/LoadingScreen.h"
 
 #include "UI/Elements/GamepadIcons.h"
+#include "UI/UiTextData.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
@@ -72,7 +73,7 @@ void LoadingScreen::Update(float deltaTime)
     }
 }
 
-void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const std::wstring& returnPrompt, const std::string& loadError)
+void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextData& texts, const std::string& loadError)
 {
     const float width = static_cast<float>(renderer.GetWidth());
     const float height = static_cast<float>(renderer.GetHeight());
@@ -94,8 +95,8 @@ void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const std::wst
                 text->DrawStringUtf8(m_Data.ErrorText, {0.0f, top}, true);
             }
             // 操作案内はエラー文の 1.5 行下に出す。
-            const GamepadPrompt prompt{returnPrompt, GamepadControl::Plus};
-            icons.DrawPrompts(*text, style, std::span<const GamepadPrompt>(&prompt, 1),
+            constexpr UiTextId kPrompt = UiTextId::PromptLoadErrorReturnToTitle;
+            icons.DrawInputPrompts(*text, style, texts, std::span<const UiTextId>(&kPrompt, 1),
                 {0.0f, top + style.Size * 1.5f}, {width, style.Size}, true);
         }
     }

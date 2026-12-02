@@ -3,6 +3,7 @@
     "titleTexture": "assets/texture/title_screen.png",
     "resultTexture": "assets/texture/result_screen_full.png",
     "backgroundMusic": "Bgm",
+    "resultHoldSeconds": 0.5,
     "loading": {
         "texture": "assets/texture/loading/loading_atlas.dds",
         "columns": 6,
