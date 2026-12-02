@@ -299,6 +299,15 @@
     <None Include="assets\model\DrHeart_Lucian_SF\DX11_Lucian_SF_1011.fbx">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
+    <None Include="assets\stage\desert.json">
+      <Filter>assets\stage</Filter>
+    </None>
+    <None Include="assets\stage\sandglass_route.json">
+      <Filter>assets\stage</Filter>
+    </None>
+    <None Include="assets\stage\sandglass_station.json">
+      <Filter>assets\stage</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Input\InputManager.cpp">
