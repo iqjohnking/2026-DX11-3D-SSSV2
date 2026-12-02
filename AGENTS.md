@@ -43,7 +43,7 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 ### 建置設定與檢查
 
 1. **必須**：沿用 C++20、v143、Unicode、`/utf-8`、Level 4 警告、標準相容模式及不使用 PCH 的自製程式碼設定；第三方專用設定保持原樣。
-2. **必須**：執行 Visual Studio 工具前確認 VS 2026 已安裝。程式碼變更以實際 `.vcxproj` 做必要的建置檢查，通常使用 Debug／x64。只有使用者明確要求建置 Release 時，才可執行 Release 建置。
+2. **必須**：建置前確認已安裝專案指定的 MSVC `v143` 工具組與 Windows SDK。若缺少必要元件，回報缺少的項目。程式碼變更以實際 `.vcxproj` 做必要的建置檢查，通常使用 Debug／x64。只有使用者明確要求時才建置 Release。
 3. **必須**：文件變更採必要的文件檢查即可；未經要求不啟動遊戲。建置成功與遊戲畫面／操作確認分別說明。
 4. **必須**：維持私人單人專案的最小必要檢查，不增加商業式流程、指標或繁瑣 gate；不自行 commit、push 或刪除使用者檔案。
 5. **必須**：經授權提交時使用使用者既有的 Git 身分，提交訊息不得加入 AI 共同作者或署名。
@@ -55,8 +55,10 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 3. **必須**：Game 持有共用 ObjectManager 與 CollisionSystem，CameraManager 持有相機／控制器；Scene（經 `SceneDefinitionApplier`）將初始化完成的世界物件登錄至 ObjectManager，物件使用 shared_ptr 共持，長期觀察使用 weak_ptr。
 4. **必須**：只為已實作的功能增加必要類別或抽象，不預先建立通用框架、包裝層或新管理系統。
 5. **必須**：移植及整理時保留已調整數值、素材／資料行為與既有更新、輸入、動畫及繪製時序，除非使用者要求變更。
-6. **必須**：角色動作的「流程」與「機制」分開放置。流程指該動作的開始處理、更新、結束、專屬移動、落地處理與專屬的提前轉場預覽，每個動作放在自己的 `LucianAction_<動作名>.cpp`；目標自身的開始條件由 `CanStartAction()` 判斷，動作之間的接續規則依第 8 條放在 JSON；即使不同動作的流程暫時相同（例如 A／B 的揮刀與收刀），也各自保留，不合併成共用函式。機制指多個動作共用的計算（拔刀與方向、前進與轉向、旋轉、結束朝向等），放在 `LucianAction_AttackCommon.cpp`，檔名須表明共用。控制器只安排共用排程；`BeginAction`、`UpdateCurrentAction` 及 `UpdateEarlyTransition` 的 switch 對每個狀態只寫一行，有專屬流程時呼叫該動作檔案的函式，沒有時明確略過。落地處理仍在移動後的既有位置呼叫，不為集中檔案而改變更新順序。
-7. **必須**：Lucian 的動作設定、動作狀態與動畫的清單只寫在 `LucianActionTable.h`（`kActionSettings`／`kActionStates`／`kAnimations`）；讀取器、驗證、F3、分類函式都從表取得，不在其他地方另寫清單。狀態的分類（排他、空中動作、攻擊判定的形、可否作為接續目標）只在 `kActionStates` 的一行設定，`IsExclusive()`／`IsAirAction()`／`IsAttack()` 只查表。依狀態分派的 switch（`CanStartAction`、`BeginAction`、`UpdateCurrentAction`、`UpdateEarlyTransition`）不寫 `default`，列出所有狀態，由 `#pragma warning(error: 4062)` 讓漏寫成為建置錯誤。F3 的 `GetFieldUsage()` 仍需手動標出新動作讀取的設定欄位。
+6. **必須**：角色動作的「流程」與「機制」分開放置。流程指該動作的開始處理、更新、結束、專屬移動、落地處理與專屬的提前轉場預覽，每個動作放在自己的 `LucianAction_<動作名>.cpp`。目標自身的開始條件由 `CanStartAction()` 判斷，動作之間的接續規則依第 8 條放在 JSON。A／B 的揮刀與收刀等流程即使暫時相同，也各自保留，方便獨立調整時序與手感。機制指多個動作共用的計算（拔刀與方向、前進與轉向、旋轉、結束朝向等），放在 `LucianAction_AttackCommon.cpp`，檔名須表明共用。控制器只安排共用排程，`BeginAction`、`UpdateCurrentAction` 及 `UpdateEarlyTransition` 有專屬流程時呼叫該動作檔案的函式，沒有時明確略過。落地處理仍在移動後的既有位置呼叫。
+7. **必須**：Lucian 的動作設定、動作狀態與動畫的主清單集中在 `LucianActionTable.h`（`kActionSettings`／`kActionStates`／`kAnimations`），由讀取器、驗證、F3 和分類函式共用。狀態的分類（排他、空中動作、攻擊判定的形、可否作為接續目標）只在 `kActionStates` 設定，`IsExclusive()`／`IsAirAction()`／`IsAttack()` 只查表。依狀態分派的 switch（`CanStartAction`、`BeginAction`、`UpdateCurrentAction`、`UpdateEarlyTransition`）列出所有狀態，省略 `default`，由 `#pragma warning(error: 4062)` 讓漏寫成為建置錯誤。
+   - **慣例**：`BeginAction`、`UpdateCurrentAction` 和 `UpdateEarlyTransition` 的簡短分派可把每個 `case` 寫成一行。需要註解或換行時，讓註解緊鄰對應分支。
+   - **必須**：新增動作或改變動作讀取的設定欄位時，檢查 `ImGui_LucianSettings.cpp` 的 `GetFieldUsage()`，讓 F3 顯示該動作實際使用的欄位。這裡維護的是欄位顯示規則。
 8. **必須**：動作之間的接續（連段、取消、長按派生、從一般狀態出招）與其時機，只寫在 `lucian.json` 的接續規則（各動作的 `transitions` 與最上層的 `freeTransitions`），程式只負責讀規則與執行。不在動作檔案或控制器裡寫死「某動作在某時間按某鍵接某動作」；目標動作自身的條件（例如二段跳次數）才寫在 `CanStartAction()`。需要新種類的輸入或條件時，擴充 `LucianTransitionInput` 或規則欄位，而不是寫特例。
 
 ### 所有權、智慧指標與生命週期
@@ -80,12 +82,12 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 ### 初始化與空指標檢查
 
 1. **必須**：Header 只宣告 `std::unique_ptr` 成員，不在 Header 內呼叫 `std::make_unique` 建立成員；在對應 `.cpp` 的 `Initialize()` 中建立並初始化，沿用專案既有模式。
-2. **必須**：取得指標後保存為變數，存取成員或解參考前先檢查空值，再透過同一變數使用；不重複呼叫同一個取得函式，也不直接透過取得函式的回傳指標存取成員。適用於 raw／smart pointer、`std::weak_ptr::lock()` 的結果及 API 回傳指標；參考不需檢查空值。只在單一 `if` 區塊內使用時，在 `if` 條件中宣告指標並使用大括號；需要在後續多處使用，或失敗時需回報錯誤／提前返回時，可先宣告變數再檢查。空值時依功能需要略過操作、回報錯誤或提前返回，避免跳過與該指標無關的處理。
+2. **必須**：取得可能為空的指標時，先保存結果，確認有效後再透過同一個變數使用。適用於可能為空的 raw／smart pointer、`std::weak_ptr::lock()` 和可能回傳空值的 API。已有有效值保證的介面可直接依契約使用。空值時依功能需要略過操作、回報錯誤或提前返回，避免跳過與該指標無關的處理。指標只在單一區塊使用時可在 `if` 條件中宣告，需要在後面使用時可先宣告再檢查。
 
    ```cpp
-   if (const std::shared_ptr<CameraManager> cameraManager = CameraManager::GetInstance())
+   if (const std::shared_ptr<LucianSwordTrail> trail = m_Trail.lock())
    {
-       cameraManager->Reset();
+       trail->EndSegment(streamId);
    }
    ```
 
@@ -134,19 +136,18 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 
 ### 語言用法
 
-1. **必須**：一般變數、指標、智慧指標、轉型結果及迭代器原則上寫出具體型別；改寫型別時保留必要的型別轉換、`const`、參考、指標及所有權語意。標準庫容器及演算法依可讀性和實際用途選擇。
+1. **慣例**：具體型別能交代所有權、借用或重要轉型時，優先寫出型別。初始化式已清楚交代型別或用途時可用 `auto`，例如 `const auto found = entries.find(key);`。改寫型別時保留必要的型別轉換、`const`、參考及所有權語意。
 2. **允許**：結構化繫結及 Lambda 物件使用 `auto`，不必為了移除 `auto` 而拆開結構化繫結或改用 `std::function`。Lambda 參數若能明確寫出具體型別，則使用具體型別。
 3. **慣例**：一般顯式轉型使用 `static_cast`；必要的平台／API 邊界使用 `reinterpret_cast`，不新增不必要的 C 風格轉型。
 4. **必須**：CPU／GPU 共用布局的必要大小、offset、對齊及容量條件以 `static_assert` 檢查。
 5. **慣例**：Header 使用完整名稱、型別別名或前置宣告，避免在全域引入 `using namespace`；`.cpp` 可在適當範圍使用。
 6. **慣例**：`[[nodiscard]]` 等屬性依實際誤用風險採用，不要求所有 bool／HRESULT 函式一律補齊。
 7. **慣例**：自製識別字使用英文，保留第三方與外部契約的原名稱。
-8. **必須**：三元運算子 `?:` 的條件若含任何運算子（比較、邏輯 `&&`／`||`、否定 `!` 等），必須以括弧完整包住，例如 `(a == b) ? x : y`、`(c <= d) ? x : y`、`(a && b) ? x : y`、`(!IsGrounded()) ? x : y`。條件本身只是函式呼叫、布林查詢或單一布林變數、不含運算子時不需要括弧，例如 `IsGrounded() ? x : y`；既有的多餘括弧可保留，不為此批次修改。不因補括弧改變原有判斷邏輯。
+8. **慣例**：三元運算子適用於能一眼看懂的二選一，也可直接用於 `return`。括弧可用來標示條件的範圍，例如 `(isReady && hasInput) ? activeValue : idleValue`。條件或任一分支變複雜時，改用具名變數或清楚的 `if`。
 
 9. **必須**：禁止使用指標的參考（例如 `T*&`、`const T*&`），也不得以型別別名隱藏相同寫法。需要輸出或更換指標時，使用回傳值或具名的結果 struct 表達；單純借用資料仍可使用原始指標。
 10. **必須**：`return` 可直接串接少量、容易閱讀的布林條件；條件過多或過長而影響閱讀時，使用清楚的 `if` 判斷與提前返回，不以換行延續複雜的條件式。
-    - **必須**：禁止巢狀三元運算子（三元的任一分支再含三元）。三種以上的分支一律用 `if / else if`，先放預設值再逐一覆寫。
-    - **必須**：`return` 不得直接接三元運算子 `?:`（例如 `return a ? x : y;`）。改用 `if` 提前返回，或先以具名區域變數保存三元結果再 `return` 該變數。
+    - **必須**：禁止巢狀三元運算子。三種以上的結果可用 `if / else if`、提前返回，或用 `switch` 分派列舉值。
 11. **必須**：初始化、賦值、函式呼叫或 `return` 中的條件、轉型或巢狀呼叫過於複雜而難以閱讀時，先以具體型別及表達用途的區域變數保存結果，再使用該變數。簡單且清楚的運算可直接寫；保留原有判斷順序、短路、生命週期與行為，不為形式增加無意義的變數。
 12. **慣例**：使用 `std::optional` 的條件和值不易分辨時，以 `has_value()` 明確判斷是否有值，確認後再取值；比較規則與實際狀態時，變數名稱應能區分兩者。
 13. **必須**：圓周率與角度弧度轉換統一使用 DirectXMath（`DirectX::XM_PI`、`XM_2PI`、`XM_PIDIV2`、`XM_PIDIV4`、`XMConvertToRadians`、`XMConvertToDegrees`），不另外定義 π 常數，也不使用 `std::numbers::pi_v`。向量一次換算（例如 `degrees * (DirectX::XM_PI / 180.0f)`）因 `XMConvertToRadians` 只接受單一 `float`，可保留此寫法。

@@ -4,11 +4,11 @@ DirectX 11 と C++20 を使用した独立した 3D アクションゲームプ�
 
 ## ビルド
 
-1. Visual Studio 2022 17.14 または Visual Studio 2026 を推奨します。「C++ によるデスクトップ開発」、v143 ツールセット、Windows SDK をインストールします。Visual Studio 2022 17.13 でも MSBuild による `.slnx` のビルドはサポートされています。
+1. ビルドには MSVC v143（x64）、Windows SDK、および「C++ によるデスクトップ開発」のコンポーネントが必要です。`.slnx` を IDE で開く場合は Visual Studio 2022 17.14 以降を使用してください。MSBuild で `.slnx` をビルドする場合は Visual Studio または Build Tools 17.13 以降を使用できます。
 2. `2026-DX11-3D-SSSV2.slnx` を開き、NuGet パッケージを復元してから、x64 を選択してビルドします。
 3. Debug は開発版で、F1／F2／F3 やシーン切り替えなどのツールを使用できます。Release はゲーム版で、エディターや ImGui のツールはコンパイルされません。
 
-出力先は `bin/x64/Debug/` または `bin/x64/Release/` です。このプロジェクトの作業では、Visual Studio のツールを実行する前に Visual Studio 2026 のインストールを確認します。詳しくは [AGENTS.md](AGENTS.md) のプロジェクト作業ルールに従ってください。
+出力先は `bin/x64/Debug/` または `bin/x64/Release/` です。
 
 ## 素材と設定
 
@@ -22,6 +22,6 @@ Visual Studio でデバッグする際は、`SSS_ASSET_ROOT=$(ProjectDir)assets`
 
 ## ドキュメントとコード規則
 
-[ドキュメント一覧](docs/README.md)から機能、設計、問題の調査記録を参照できます。[描画と初期化の設計](docs/プログラム構成/rendering.md)には、描画順序と責務分担を記載しています。ドキュメントの内容が古くなっている場合は、現在のコード、設定、[AGENTS.md](AGENTS.md) を優先してください。
+[ドキュメント一覧](docs/README.md)から機能、設計、問題の調査記録を参照できます。[描画と初期化の設計](docs/プログラム構成/rendering.md)には、描画順序と責務分担を記載しています。自作コードの規則は [V2 自製程式碼規範](AGENTS.md#v2-自製程式碼規範)を参照してください。ドキュメントの内容が古くなっている場合は、現在のコード、設定、AGENTS.md を優先してください。
 
 サードパーティのコードとライセンスは `third_party/` に置き、GameInput は NuGet で管理しています。DirectXTK の `SimpleMath.cpp` には、プロジェクト既存の PCH include の変更を維持しています。ゲームの実行、画面、操作はビルド結果とは別に確認してください。
