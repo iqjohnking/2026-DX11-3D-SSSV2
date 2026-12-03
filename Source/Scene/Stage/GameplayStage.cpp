@@ -193,10 +193,11 @@ void GameplayStage::TryBeginDoorCutscene()
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     if (!player || !player->IsActive() || !player->IsAlive()) return;
 
-    const Vector3& position = player->GetTransform().GetPosition();
-    const BoundingBoxAABB& bounds = cutscene->TriggerBounds;
-    if (position.x < bounds.Min.x || position.x > bounds.Max.x || position.y < bounds.Min.y ||
-        position.y > bounds.Max.y || position.z < bounds.Min.z || position.z > bounds.Max.z) return;
+    // 敵は撃破演出の後で世界から外れる。見つからなくなった時点を倒したとみなす。
+    for (const std::string& enemyId : cutscene->TriggerEnemyIds)
+    {
+        if (m_DefinitionApplier->FindObject(enemyId)) return;
+    }
 
     const std::shared_ptr<ObjectBase> door = m_DefinitionApplier->FindObject(cutscene->DoorId);
     m_DoorCutscene.SetDoor(door);

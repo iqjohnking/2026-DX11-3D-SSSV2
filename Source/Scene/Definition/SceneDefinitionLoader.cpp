@@ -634,7 +634,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
         {
             const std::string context = "Level.doorCutscene";
             const Json& value = JsonData::Object(document, "doorCutscene", "Level");
-            JsonData::CheckKeys(value, {"doorId", "triggerMin", "triggerMax", "cameraPosition", "cameraTarget",
+            JsonData::CheckKeys(value, {"doorId", "triggerEnemyIds", "cameraPosition", "cameraTarget",
                 "cameraBlendSeconds", "openSeconds", "holdSeconds", "dropDistance", "shakeDistance", "shakeFrequency",
                 "smokeEffect", "smokePositions", "skippable"}, true, context);
             DoorCutsceneSettings settings;
@@ -642,11 +642,17 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             const SceneObjectDefinition* door = result.FindObject(settings.DoorId);
             Require(door && door->IsActive && door->Type == SceneObjectType::StagePlatform && !door->IsCollisionOnly,
                 context + ".doorId must name a visible active StagePlatform.");
-            JsonData::Read(value, "triggerMin", settings.TriggerBounds.Min, context);
-            JsonData::Read(value, "triggerMax", settings.TriggerBounds.Max, context);
-            const Vector3 triggerSize = settings.TriggerBounds.Max - settings.TriggerBounds.Min;
-            Require(triggerSize.x > 0.0f && triggerSize.y > 0.0f && triggerSize.z > 0.0f,
-                context + ".triggerMax must exceed triggerMin.");
+            const Json& triggerEnemyIds = value.at("triggerEnemyIds");
+            Require(triggerEnemyIds.is_array() && !triggerEnemyIds.empty(), context + ".triggerEnemyIds requires at least one enemy id.");
+            for (const Json& id : triggerEnemyIds)
+            {
+                Require(id.is_string(), context + ".triggerEnemyIds must contain strings.");
+                const SceneObjectDefinition* enemy = result.FindObject(id.get<std::string>());
+                Require(enemy && enemy->IsActive &&
+                    (enemy->Type == SceneObjectType::EnemyRobot || enemy->Type == SceneObjectType::EnemyRobotRanged),
+                    context + ".triggerEnemyIds \"" + id.get<std::string>() + "\" must name an active enemy.");
+                settings.TriggerEnemyIds.push_back(id.get<std::string>());
+            }
             JsonData::Read(value, "cameraPosition", settings.CameraPosition, context);
             JsonData::Read(value, "cameraTarget", settings.CameraTarget, context);
             const Vector3 shotView = settings.CameraTarget - settings.CameraPosition;

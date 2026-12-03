@@ -289,7 +289,7 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             smokePositions.push_back(Vector(position));
         }
         document["doorCutscene"] = {{"doorId", cutscene->DoorId},
-            {"triggerMin", Vector(cutscene->TriggerBounds.Min)}, {"triggerMax", Vector(cutscene->TriggerBounds.Max)},
+            {"triggerEnemyIds", cutscene->TriggerEnemyIds},
             {"cameraPosition", Vector(cutscene->CameraPosition)}, {"cameraTarget", Vector(cutscene->CameraTarget)},
             {"cameraBlendSeconds", Number(cutscene->CameraBlendSeconds)}, {"openSeconds", Number(cutscene->OpenSeconds)},
             {"holdSeconds", Number(cutscene->HoldSeconds)}, {"dropDistance", Number(cutscene->DropDistance)},

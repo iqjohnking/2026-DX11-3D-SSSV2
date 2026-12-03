@@ -90,7 +90,8 @@ struct StageAreaDefinition
 struct DoorCutsceneSettings
 {
     std::string DoorId;
-    BoundingBoxAABB TriggerBounds{};
+    // ここに挙げた敵がすべて倒され、世界から消えたら演出を始める。
+    std::vector<std::string> TriggerEnemyIds;
     DirectX::SimpleMath::Vector3 CameraPosition{};
     DirectX::SimpleMath::Vector3 CameraTarget{};
     float CameraBlendSeconds = 0.0f;

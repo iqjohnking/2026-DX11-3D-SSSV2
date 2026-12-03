@@ -1,6 +1,6 @@
 {
     "formatVersion": 1,
-    "sound": "Victory",
+    "sound": "JustEvade",
     "bgmDucking": 0.35,
     "animation": "CombatIdle",
     "animationBlendSeconds": 0.3,
