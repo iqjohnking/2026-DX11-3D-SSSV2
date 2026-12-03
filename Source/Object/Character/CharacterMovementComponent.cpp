@@ -95,16 +95,19 @@ struct CharacterMovementComponent::MovementStep
     Vector3 m_Velocity;
     bool m_IsGrounded;
     Vector3 m_SlopeSlideVelocity{};
+    bool m_IsOnSteepSlope = false;
+    Vector3 m_SteepSlopeNormal{};
+    // 前回の上下解算からの水平移動距離。斜面の追従距離をこの距離から決める。
+    float m_HorizontalTravel = 0.0f;
 
-    static constexpr float kGroundNormalThreshold = 0.707f; // cos(45°)
+    static constexpr float kCeilingNormalThreshold = 0.707f; // cos(45°)。これより下を向く面は天井。
     static constexpr float kGroundProbeDistance = 0.08f; // 接地判定のための足元の高さ
-    static constexpr float kRampFollowDistance = 0.50f; // 斜面の上り下りで、接地判定のために足元を追従する距離
-    // 高度場の起伏を下るときに足元を追従する距離。35 度の斜面をダッシュで下っても 120Hz の一歩で離れない。
-    static constexpr float kHeightfieldFollowDistance = 0.25f;
     static constexpr float kCollisionSkinWidth = 0.001f; // 壁や天井の接触時に、キャラクターが少し押し出される距離
     static constexpr int kMinimumSupportSamples = 3; // 平台と斜面で共用する通常の最小支持点数。円柱は下の値を使う。
     static constexpr int kMinimumCylinderSupportSamples = 1;
-    static constexpr float kSteepSlopeNormalY = 0.64278761f; // cos(50度)。これより急な面は壁として扱う。
+    // cos(50度)。全種類の地面で共通の、歩ける最も急な面。これより急な面は壁、乗れば滑り落ちる。
+    static constexpr float kWalkableNormalY = 0.64278761f;
+    static constexpr float kWalkableSlopeTangent = 1.19175359f; // tan(50度)
     static constexpr float kSteepSlopeSlideSpeed = 4.0f;
     BoundingCapsule BuildCapsuleAt(const Vector3& position) const;
     bool FindWallContact(
@@ -119,18 +122,32 @@ struct CharacterMovementComponent::MovementStep
         const BoundingCapsule& capsule,
         const Vector3& horizontalDisplacement,
         CollisionContact& outContact) const;
+    // 地表（Quad・高度場）の急斜面を、足元の点が面より下に入った分だけ水平の壁として返す。
+    bool FindTerrainWallContact(
+        const BoundingCapsule& capsule,
+        const Vector3& horizontalDisplacement,
+        CollisionContact& outContact) const;
     bool FindCeilingContact(const BoundingCapsule& capsule, CollisionContact& outContact) const;
     bool FindTerrainGround(float minY, float maxY, float& outHeight) const;
     bool FindPlatformGround(float minY, float maxY, float& outHeight) const;
     bool FindWalkableRampGround(float minY, float maxY, float& outHeight) const;
     // 高度場の下に立てる場所はないため上限を設けず、面より下にいれば面へ押し上げる。
     bool FindHeightfieldGround(float minY, float& outHeight) const;
+    // 全種類の歩ける面の中で最も高い足場。高度場は上限なし。
+    bool FindWalkableGround(float minY, float maxY, float& outHeight) const;
+    // 歩けない急斜面の中で最も高い足場。高度場は上限なし。
+    bool FindSteepGround(float minY, float maxY, float& outHeight, Vector3& outNormal) const;
     bool TryStepMovement(const Vector3& startPosition, bool isWallContactPreviouslyPresent);
     void ResolveHorizontalMovement(Vector3& velocity, float deltaTime);
+    void ResolveHorizontalCollision(Vector3& velocity, float deltaTime);
+    // 下向きの斜面（傾いた天井）へ横から入った時の処理。空中なら面の下へ押し下げ、床との間に挟まる時は壁として止める。
+    void ResolveSlopedCeiling(const Vector3& startPosition, Vector3& velocity);
     void ResolveRailPath(const std::vector<Vector3>& points, bool isForward, float speed, float deltaTime);
     void ResolveVerticalMovement(Vector3& velocity, float deltaTime);
     void UpdateGroundProbe();
-    void ApplySteepRampSlide(float deltaTime);
+    // 高度を保つ間（空中回避など）も、歩ける面に足が埋まったら面の上へ持ち上げて接地にする。下へは追従しない。
+    void LiftOntoWalkableGround();
+    void ApplySteepSlide(float deltaTime);
 };
 
 BoundingCapsule CharacterMovementComponent::MovementStep::BuildCapsuleAt(const Vector3& position) const
@@ -155,19 +172,51 @@ bool CharacterMovementComponent::MovementStep::FindWallContact(
     const Vector3& horizontalDisplacement,
     CollisionContact& outContact) const
 {
-    CollisionContact platformContact{};
-    CollisionContact rampContact{};
-    const bool hasPlatform = FindPlatformWallContact(capsule, horizontalDisplacement, platformContact);
-    const bool hasRamp = FindRampWallContact(capsule, horizontalDisplacement, rampContact);
-    if (!hasPlatform && !hasRamp)
+    DeepestContact deepest;
+    CollisionContact contact{};
+    if (FindPlatformWallContact(capsule, horizontalDisplacement, contact)) deepest.Consider(contact);
+    if (FindRampWallContact(capsule, horizontalDisplacement, contact)) deepest.Consider(contact);
+    if (FindTerrainWallContact(capsule, horizontalDisplacement, contact)) deepest.Consider(contact);
+    outContact = deepest.Contact;
+    return deepest.IsFound;
+}
+
+bool CharacterMovementComponent::MovementStep::FindTerrainWallContact(
+    const BoundingCapsule& capsule,
+    const Vector3& horizontalDisplacement,
+    CollisionContact& outContact) const
+{
+    const float footY = std::min(capsule.StartPoint.y, capsule.EndPoint.y) - capsule.Radius;
+    const float topY = std::max(capsule.StartPoint.y, capsule.EndPoint.y) + capsule.Radius;
+    const Vector3 foot(capsule.StartPoint.x + horizontalDisplacement.x, footY, capsule.StartPoint.z + horizontalDisplacement.z);
+    DeepestContact deepest;
+    const auto consider = [&](float height, const Vector3& normal)
     {
-        outContact = {};
-        return false;
+        const float horizontalLength = std::sqrt(normal.x * normal.x + normal.z * normal.z);
+        if (normal.y >= kWalkableNormalY || height <= footY + kCollisionSkinWidth || horizontalLength <= 1.0e-6f) return;
+
+        // 面の傾きに沿って、足元が面の上へ出るまでの水平距離。
+        deepest.Consider({Vector3(normal.x, 0.0f, normal.z) / horizontalLength, (height - footY) * normal.y / horizontalLength});
+    };
+    for (const QuadCollider& surface : m_Collision.WalkableSurfaces)
+    {
+        EnvironmentSurfaceQuery::SurfaceHit hit{};
+        if (EnvironmentSurfaceQuery::FindTerrainSurface(surface, foot, footY, topY, hit))
+        {
+            consider(hit.Height, hit.Normal);
+        }
     }
-    outContact = (hasRamp && (!hasPlatform || rampContact.PenetrationDepth > platformContact.PenetrationDepth))
-                     ? rampContact
-                     : platformContact;
-    return true;
+    for (const HeightfieldCollider& field : m_Collision.Heightfields)
+    {
+        float height = 0.0f;
+        Vector3 normal;
+        if (FindHeightfieldSurface(field, foot, height, normal))
+        {
+            consider(height, normal);
+        }
+    }
+    outContact = deepest.Contact;
+    return deepest.IsFound;
 }
 
 bool CharacterMovementComponent::MovementStep::FindPlatformWallContact(
@@ -216,7 +265,7 @@ bool CharacterMovementComponent::MovementStep::FindPlatformWallContact(
                 ? GetSweptCapsuleCylinderEntryContact(capsule, horizontalDisplacement, platform.cylinder, contact)
                 : GetCapsuleCylinderContact(capsule, platform.cylinder, contact);
         }
-        if (hasContact && std::abs(contact.Normal.y) < kGroundNormalThreshold)
+        if (hasContact && contact.Normal.y < kWalkableNormalY && contact.Normal.y > -kCeilingNormalThreshold)
         {
             deepest.Consider(contact);
         }
@@ -243,10 +292,10 @@ bool CharacterMovementComponent::MovementStep::FindRampWallContact(
                     horizontalDisplacement,
                     ramp,
                     contact,
-                    -kGroundNormalThreshold,
-                    kSteepSlopeNormalY)
-                : GetCapsuleRampContact(capsule, ramp, contact, -kGroundNormalThreshold, kSteepSlopeNormalY);
-        if (!hasContact || contact.Normal.y < -kGroundNormalThreshold || contact.Normal.y >= kSteepSlopeNormalY)
+                    -kCeilingNormalThreshold,
+                    kWalkableNormalY)
+                : GetCapsuleRampContact(capsule, ramp, contact, -kCeilingNormalThreshold, kWalkableNormalY);
+        if (!hasContact || contact.Normal.y < -kCeilingNormalThreshold || contact.Normal.y >= kWalkableNormalY)
         {
             continue;
         }
@@ -277,7 +326,7 @@ bool CharacterMovementComponent::MovementStep::FindCeilingContact(const Bounding
         {
             hasContact = GetCapsuleCylinderContact(capsule, platform.cylinder, contact);
         }
-        if (hasContact && contact.Normal.y <= -kGroundNormalThreshold)
+        if (hasContact && contact.Normal.y <= -kCeilingNormalThreshold)
         {
             deepest.Consider(contact);
         }
@@ -286,8 +335,8 @@ bool CharacterMovementComponent::MovementStep::FindCeilingContact(const Bounding
     for (const RampCollider& ramp : m_Collision.Ramps)
     {
         CollisionContact contact{};
-        if (GetCapsuleRampContact(capsule, ramp, contact, -1.0f, -kGroundNormalThreshold) &&
-            contact.Normal.y <= -kGroundNormalThreshold)
+        if (GetCapsuleRampContact(capsule, ramp, contact, -1.0f, -kCeilingNormalThreshold) &&
+            contact.Normal.y <= -kCeilingNormalThreshold)
         {
             deepest.Consider(contact);
         }
@@ -305,7 +354,8 @@ bool CharacterMovementComponent::MovementStep::FindTerrainGround(float minY, flo
     for (const QuadCollider& surface : m_Collision.WalkableSurfaces)
     {
         EnvironmentSurfaceQuery::SurfaceHit hit{};
-        if (EnvironmentSurfaceQuery::FindTerrainSurface(surface, m_Position, minY, maxY, hit) && hit.Height > outHeight)
+        if (EnvironmentSurfaceQuery::FindTerrainSurface(surface, m_Position, minY, maxY, hit) &&
+            hit.Normal.y >= kWalkableNormalY && hit.Height > outHeight)
         {
             outHeight = hit.Height;
             isFound = true;
@@ -320,13 +370,89 @@ bool CharacterMovementComponent::MovementStep::FindHeightfieldGround(float minY,
     outHeight = -std::numeric_limits<float>::max();
     for (const HeightfieldCollider& field : m_Collision.Heightfields)
     {
-        // shortcut: 斜度を問わず歩ける面として扱う。急斜面を壁や滑りにするなら法線で分ける。
         float height = 0.0f;
         Vector3 normal;
-        if (FindHeightfieldSurface(field, m_Position, height, normal) && height >= minY && height > outHeight)
+        if (FindHeightfieldSurface(field, m_Position, height, normal) && normal.y >= kWalkableNormalY &&
+            height >= minY && height > outHeight)
         {
             outHeight = height;
             isFound = true;
+        }
+    }
+    return isFound;
+}
+
+bool CharacterMovementComponent::MovementStep::FindWalkableGround(float minY, float maxY, float& outHeight) const
+{
+    outHeight = -std::numeric_limits<float>::max();
+    float height = 0.0f;
+    if (FindTerrainGround(minY, maxY, height)) outHeight = std::max(outHeight, height);
+    if (FindPlatformGround(minY, maxY, height)) outHeight = std::max(outHeight, height);
+    if (FindWalkableRampGround(minY, maxY, height)) outHeight = std::max(outHeight, height);
+    if (FindHeightfieldGround(minY, height)) outHeight = std::max(outHeight, height);
+    return outHeight >= minY;
+}
+
+void CharacterMovementComponent::MovementStep::LiftOntoWalkableGround()
+{
+    // この間の水平移動で、歩ける最も急な坂を上った分までだけ持ち上げる。
+    const float maxY = m_Position.y + m_HorizontalTravel * kWalkableSlopeTangent + 0.05f;
+    m_HorizontalTravel = 0.0f;
+    float groundHeight = 0.0f;
+    if (!FindWalkableGround(m_Position.y, maxY, groundHeight))
+    {
+        return;
+    }
+    m_Position.y = groundHeight;
+    m_Velocity.y = 0.0f;
+    m_IsGrounded = true;
+    m_IsOnSteepSlope = false;
+}
+
+bool CharacterMovementComponent::MovementStep::FindSteepGround(float minY, float maxY, float& outHeight, Vector3& outNormal) const
+{
+    bool isFound = false;
+    outHeight = -std::numeric_limits<float>::max();
+    const auto consider = [&](float height, const Vector3& normal)
+    {
+        if (normal.y > 1.0e-6f && normal.y < kWalkableNormalY && height > outHeight)
+        {
+            outHeight = height;
+            outNormal = normal;
+            isFound = true;
+        }
+    };
+    const float radius = BuildCapsuleAt(m_Position).Radius;
+    for (const RampCollider& ramp : m_Collision.Ramps)
+    {
+        EnvironmentSurfaceQuery::SurfaceHit surface{};
+        if (!EnvironmentSurfaceQuery::FindRampSupportBySamples(ramp, m_Position, radius, kMinimumSupportSamples, surface) ||
+            surface.Normal.y <= 1.0e-6f)
+        {
+            continue;
+        }
+        // 斜面は膠囊で壁判定するため、下端の球が面に触れるだけの高さに置き、毎ステップ押し出されないようにする。
+        const float height = surface.Height + (radius + kCollisionSkinWidth) / surface.Normal.y - radius;
+        if (height >= minY && height <= maxY)
+        {
+            consider(height, surface.Normal);
+        }
+    }
+    for (const QuadCollider& surface : m_Collision.WalkableSurfaces)
+    {
+        EnvironmentSurfaceQuery::SurfaceHit hit{};
+        if (EnvironmentSurfaceQuery::FindTerrainSurface(surface, m_Position, minY, maxY, hit))
+        {
+            consider(hit.Height, hit.Normal);
+        }
+    }
+    for (const HeightfieldCollider& field : m_Collision.Heightfields)
+    {
+        float height = 0.0f;
+        Vector3 normal;
+        if (FindHeightfieldSurface(field, m_Position, height, normal) && height >= minY)
+        {
+            consider(height, normal);
         }
     }
     return isFound;
@@ -344,16 +470,18 @@ bool CharacterMovementComponent::MovementStep::FindPlatformGround(float minY, fl
         if (platform.type == ColliderType::OBB)
         {
             const BoundingBoxOBB& box = platform.obb;
-            if (!EnvironmentSurfaceQuery::FindPlatformSupportBySamples(box, m_Position, sampleRadius, kMinimumSupportSamples, surface))
+            // 屋根などの斜面に覆われた上面は、そこに立てないので支持に数えない。
+            if (!EnvironmentSurfaceQuery::FindPlatformSupportBySamples(
+                box, m_Position, sampleRadius, kMinimumSupportSamples, surface, m_Collision.Ramps))
             {
                 // 小さい時間刻みでも低い段差を登れるよう、足先が届く高さだけ一地点の支持を認める。
-                if (!EnvironmentSurfaceQuery::FindPlatformSupportBySamples(box, m_Position, sampleRadius, 1, surface) ||
+                if (!EnvironmentSurfaceQuery::FindPlatformSupportBySamples(box, m_Position, sampleRadius, 1, surface, m_Collision.Ramps) ||
                     std::abs(surface.Height - m_Position.y) > kMaxStepHeight + kCollisionSkinWidth)
                 {
                     continue;
                 }
             }
-            if (surface.Height < minY || surface.Height > maxY || surface.Normal.y < kGroundNormalThreshold)
+            if (surface.Height < minY || surface.Height > maxY || surface.Normal.y < kWalkableNormalY)
             {
                 continue;
             }
@@ -406,7 +534,7 @@ bool CharacterMovementComponent::MovementStep::FindWalkableRampGround(float minY
 
         EnvironmentSurfaceQuery::SurfaceHit surface{};
         if (!EnvironmentSurfaceQuery::FindRampSupportSurface(ramp, m_Position, surface) ||
-            surface.Normal.y < kSteepSlopeNormalY)
+            surface.Normal.y < kWalkableNormalY)
         {
             continue;
         }
@@ -426,20 +554,11 @@ bool CharacterMovementComponent::MovementStep::TryStepMovement(const Vector3& st
     const Vector3 horizontalDestination = m_Position;
     const float minY = startPosition.y - kMaxStepHeight - kCollisionSkinWidth;
     const float maxY = startPosition.y + kMaxStepHeight + kCollisionSkinWidth;
-    float terrainHeight = 0.0f;
-    float platformHeight = 0.0f;
-    const bool hasTerrain = FindTerrainGround(minY, maxY, terrainHeight);
-    const bool hasPlatform = FindPlatformGround(minY, maxY, platformHeight);
-    if (!hasTerrain && !hasPlatform)
+    // 斜面と高度場も含め、足元の候補を全種類から選ぶ。斜面上で低い足場へ引き下ろされないようにする。
+    float groundHeight = 0.0f;
+    if (!FindWalkableGround(minY, maxY, groundHeight))
     {
         return false;
-    }
-
-    float groundHeight = hasTerrain ? terrainHeight : platformHeight;
-
-    if (hasPlatform && platformHeight > groundHeight)
-    {
-        groundHeight = platformHeight;
     }
 
     const float stepDelta = groundHeight - startPosition.y;
@@ -513,8 +632,62 @@ void CharacterMovementComponent::MovementStep::ResolveRailPath(
     }
 }
 
-// 水平方向の移動を解決する。壁にぶつかった場合は、壁に沿って滑るように移動する。
 void CharacterMovementComponent::MovementStep::ResolveHorizontalMovement(Vector3& velocity, float deltaTime)
+{
+    const Vector3 startPosition = m_Position;
+    ResolveHorizontalCollision(velocity, deltaTime);
+    ResolveSlopedCeiling(startPosition, velocity);
+    m_HorizontalTravel += Horizontal(m_Position - startPosition).Length();
+}
+
+void CharacterMovementComponent::MovementStep::ResolveSlopedCeiling(const Vector3& startPosition, Vector3& velocity)
+{
+    CollisionContact contact{};
+    // 天井に触れているだけ（低い通路など）は押し出さない。
+    if (Horizontal(m_Position - startPosition).LengthSquared() <= 1.0e-12f ||
+        !FindCeilingContact(BuildCapsuleAt(m_Position), contact) ||
+        contact.PenetrationDepth <= kCollisionSkinWidth)
+    {
+        return;
+    }
+    // 移動前から同じ深さ以上に埋まっていたなら、この移動で入ったのではないので動きを止めない。
+    CollisionContact startContact{};
+    if (FindCeilingContact(BuildCapsuleAt(startPosition), startContact) &&
+        startContact.PenetrationDepth >= contact.PenetrationDepth)
+    {
+        return;
+    }
+
+    if (!m_IsGrounded)
+    {
+        const float movedY = m_Position.y;
+        // 法線方向の陥入を、真下へ下げる量に換算する。
+        m_Position.y -= (contact.PenetrationDepth + kCollisionSkinWidth) / -contact.Normal.y;
+        float groundHeight = 0.0f;
+        if (!FindWalkableGround(m_Position.y + kCollisionSkinWidth, movedY, groundHeight))
+        {
+            return;
+        }
+    }
+
+    // 接地中、または押し下げると床に埋まる時は、横移動を取り消して天井へ向かう速度を除く。
+    m_Position = startPosition;
+    Vector3 normal(contact.Normal.x, 0.0f, contact.Normal.z);
+    if (normal.LengthSquared() <= 1.0e-6f)
+    {
+        return;
+    }
+    normal.Normalize();
+    const float intoCeiling = velocity.x * normal.x + velocity.z * normal.z;
+    if (intoCeiling < 0.0f)
+    {
+        velocity.x -= normal.x * intoCeiling;
+        velocity.z -= normal.z * intoCeiling;
+    }
+}
+
+// 水平方向の移動を解決する。壁にぶつかった場合は、壁に沿って滑るように移動する。
+void CharacterMovementComponent::MovementStep::ResolveHorizontalCollision(Vector3& velocity, float deltaTime)
 {
     const Vector3 horizontalDisplacement = Vector3(velocity.x, 0.0f, velocity.z) * deltaTime;
     if (horizontalDisplacement.LengthSquared() <= 1.0e-6f)
@@ -573,8 +746,12 @@ void CharacterMovementComponent::MovementStep::ResolveHorizontalMovement(Vector3
 void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& velocity, float deltaTime)
 {
     const float previousY = m_Position.y;
-    const bool isPreviouslyGrounded = m_IsGrounded;
+    const bool isPreviouslySupported = m_IsGrounded || m_IsOnSteepSlope;
+    // 足場にいた時は、この間の水平移動で歩ける最も急な坂を上り下りした分まで追従する。全種類の地面で共通。
+    const float followDistance = isPreviouslySupported ? m_HorizontalTravel * kWalkableSlopeTangent : 0.0f;
+    m_HorizontalTravel = 0.0f;
     m_IsGrounded = false;
+    m_IsOnSteepSlope = false;
     m_Position.y += velocity.y * deltaTime;
 
     CollisionContact contact{};
@@ -602,36 +779,26 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
 
     if (velocity.y <= 0.0f)
     {
-        float terrainHeight = 0.0f;
-        float platformHeight = 0.0f;
-        float rampHeight = 0.0f;
-        const bool hasTerrain = FindTerrainGround(m_Position.y - 0.02f, previousY + 0.05f, terrainHeight);
-        const bool hasPlatform = FindPlatformGround(m_Position.y - 0.02f, previousY + 0.05f, platformHeight);
-
-        const float rampMinY = m_Position.y - (isPreviouslyGrounded ? kRampFollowDistance : 0.02f);
-        const float rampMaxY = previousY + (isPreviouslyGrounded ? kRampFollowDistance : 0.05f);
-        const bool hasRamp = FindWalkableRampGround(rampMinY, rampMaxY, rampHeight);
-        float fieldHeight = 0.0f;
-        const bool hasField = FindHeightfieldGround(
-            m_Position.y - (isPreviouslyGrounded ? kHeightfieldFollowDistance : 0.02f), fieldHeight);
-
-        if (hasTerrain || hasPlatform || hasRamp || hasField)
+        const float minY = m_Position.y - followDistance - 0.02f;
+        const float maxY = previousY + followDistance + 0.05f;
+        float groundHeight = 0.0f;
+        if (!FindWalkableGround(minY, maxY, groundHeight))
         {
-            //float groundHeight = (hasTerrain) ? terrainHeight : -std::numeric_limits<float>::max();
-            float groundHeight = terrainHeight;
+            groundHeight = -std::numeric_limits<float>::max();
+        }
 
-            if (hasPlatform && platformHeight > groundHeight)
-            {
-                groundHeight = platformHeight;
-            }
-            if (hasRamp && rampHeight > groundHeight)
-            {
-                groundHeight = rampHeight;
-            }
-            if (hasField && fieldHeight > groundHeight)
-            {
-                groundHeight = fieldHeight;
-            }
+        // 歩ける面より高い急斜面に乗った時は、接地ではなく滑落として扱う。
+        float height = 0.0f;
+        Vector3 steepNormal;
+        if (FindSteepGround(minY, maxY, height, steepNormal) && height > groundHeight)
+        {
+            m_Position.y = height;
+            velocity.y = 0.0f;
+            m_IsOnSteepSlope = true;
+            m_SteepSlopeNormal = steepNormal;
+        }
+        else if (groundHeight >= minY)
+        {
             m_Position.y = groundHeight;
             velocity.y = 0.0f;
             m_IsGrounded = true;
@@ -661,7 +828,7 @@ void CharacterMovementComponent::MovementStep::UpdateGroundProbe()
         m_Position.y + kGroundProbeDistance,
         rampHeight);
     float fieldHeight = 0.0f;
-    const bool hasField = FindHeightfieldGround(m_Position.y - kHeightfieldFollowDistance, fieldHeight);
+    const bool hasField = FindHeightfieldGround(m_Position.y - kGroundProbeDistance, fieldHeight);
     if (hasTerrain || hasPlatform || hasRamp || hasField)
     {
         float groundHeight = hasTerrain ? terrainHeight : -std::numeric_limits<float>::max();
@@ -680,44 +847,34 @@ void CharacterMovementComponent::MovementStep::UpdateGroundProbe()
         }
         m_Position.y = groundHeight;
         m_IsGrounded = true;
+        m_IsOnSteepSlope = false;
         m_Velocity.y = 0.0f;
     }
 }
 
-void CharacterMovementComponent::MovementStep::ApplySteepRampSlide(float deltaTime)
+// 急斜面に乗っている間は重力で落とさず、斜面に沿った一定速度で下らせる。
+void CharacterMovementComponent::MovementStep::ApplySteepSlide(float deltaTime)
 {
     m_SlopeSlideVelocity = Vector3::Zero;
-    const float sampleRadius = BuildCapsuleAt(m_Position).Radius;
-    for (const RampCollider& ramp : m_Collision.Ramps)
+    if (!m_IsOnSteepSlope || deltaTime <= 0.0f)
     {
-        EnvironmentSurfaceQuery::SurfaceHit surface{};
-        // 足元に支持点があり、歩ける角度を超えた斜面だけを対象にする。
-        if (!EnvironmentSurfaceQuery::FindRampSupportBySamples(ramp, m_Position, sampleRadius, kMinimumSupportSamples, surface) ||
-                                                            surface.Normal.y >= kSteepSlopeNormalY)
-        {
-            continue;
-        }
-
-        // 坂の真上や真下に離れている場合は滑らせない。
-        if (std::abs(m_Position.y - surface.Height) > 0.30f)
-        {
-            continue;
-        }
-
-        // 下向きから斜面の法線方向を除き、斜面に沿った下り方向を求める。
-        Vector3 slideDirection = Vector3::Down - surface.Normal * Vector3::Down.Dot(surface.Normal);
-        if (slideDirection.LengthSquared() > 1.0e-6f)
-        {
-            slideDirection.Normalize();
-            m_SlopeSlideVelocity = slideDirection * kSteepSlopeSlideSpeed;
-            // 斜面滑りも速度から解算し、壁・床を直接通り抜けないようにする。
-            m_IsGrounded = false;
-            ResolveHorizontalMovement(m_SlopeSlideVelocity, deltaTime);
-            ResolveVerticalMovement(m_SlopeSlideVelocity, deltaTime);
-        }
-        m_IsGrounded = false;
         return;
     }
+
+    // 下向きから斜面の法線方向を除き、斜面に沿った下り方向を求める。
+    Vector3 slideDirection = Vector3::Down - m_SteepSlopeNormal * Vector3::Down.Dot(m_SteepSlopeNormal);
+    if (slideDirection.LengthSquared() <= 1.0e-6f)
+    {
+        return;
+    }
+    slideDirection.Normalize();
+    const Vector3 slideVelocity = slideDirection * kSteepSlopeSlideSpeed;
+    // 水平は壁に沿わせ、上下は通常の解算で次の足場（急斜面・歩ける面）へ載せ直す。
+    Vector3 horizontalVelocity(slideVelocity.x, 0.0f, slideVelocity.z);
+    ResolveHorizontalMovement(horizontalVelocity, deltaTime);
+    Vector3 verticalVelocity(0.0f, slideVelocity.y, 0.0f);
+    ResolveVerticalMovement(verticalVelocity, deltaTime);
+    m_SlopeSlideVelocity = Vector3(horizontalVelocity.x, m_IsOnSteepSlope ? slideVelocity.y : 0.0f, horizontalVelocity.z);
 }
 
 bool CharacterMovementComponent::SetSettings(const Settings& settings)
@@ -765,6 +922,7 @@ void CharacterMovementComponent::SyncBodyPosition(Transform& transform, const St
         step.ResolveVerticalMovement(step.m_Velocity, 0.0f);
         step.UpdateGroundProbe();
         m_IsGrounded = step.m_IsGrounded;
+        m_IsOnSteepSlope = step.m_IsOnSteepSlope;
     }
     transform.SetPosition(step.m_Position);
     m_Capsule = step.BuildCapsuleAt(step.m_Position);
@@ -851,12 +1009,17 @@ void CharacterMovementComponent::Update(
 
     // 出生直後・崖から離れた直後にも、現在の位置で接地を確認してからジャンプを判定する。
     step.m_IsGrounded = false;
+    step.m_IsOnSteepSlope = m_IsOnSteepSlope;
     // 滞空中は近くの床へ吸着させない。被弾による外力は通常どおり優先する。
     if (IsKnockbackActive())
     {
         verticalVelocity.reset();
     }
     const bool isHovering = verticalVelocity && *verticalVelocity == 0.0f;
+    if (isHovering)
+    {
+        step.m_IsOnSteepSlope = false;
+    }
     if (verticalVelocity)
     {
         step.m_Velocity.y = *verticalVelocity;
@@ -958,8 +1121,12 @@ void CharacterMovementComponent::Update(
             if (!isHovering)
             {
                 step.ResolveVerticalMovement(step.m_Velocity, stepSeconds);
-                step.ApplySteepRampSlide(stepSeconds);
+                step.ApplySteepSlide(stepSeconds);
                 step.UpdateGroundProbe();
+            }
+            else
+            {
+                step.LiftOntoWalkableGround();
             }
             if (isLedgeFallPrevented && step.m_IsGrounded)
             {
@@ -983,6 +1150,7 @@ void CharacterMovementComponent::Update(
                 step.m_Velocity = Vector3::Zero;
                 step.m_SlopeSlideVelocity = Vector3::Zero;
                 step.m_IsGrounded = true;
+                step.m_IsOnSteepSlope = false;
             }
         }
     }
@@ -990,6 +1158,7 @@ void CharacterMovementComponent::Update(
     m_Capsule = step.BuildCapsuleAt(step.m_Position);
     m_Velocity = step.m_Velocity;
     m_SlopeSlideVelocity = step.m_SlopeSlideVelocity;
+    m_IsOnSteepSlope = step.m_IsOnSteepSlope;
     // 出生時の初回接地は着地動作として扱わない。
     m_HasLandedThisFrame = m_IsPhysicsFrameAvailable && !m_IsGrounded && step.m_IsGrounded;
     m_IsPhysicsFrameAvailable = m_IsPhysicsFrameAvailable || deltaTime > 0.0f;

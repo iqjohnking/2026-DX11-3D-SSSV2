@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <array>
+#include <span>
 #include "Collision/StageCollisionData.h"
 
 // ワールド座標の地形形状から、足元の高さと支持を計算する。オブジェクト・入力は参照しない。
@@ -35,8 +36,9 @@ namespace EnvironmentSurfaceQuery
         float minY,
         float maxY,
         SurfaceHit& outHit);
+    // coveringRamps の面より下に埋まった点は支持に数えない（屋根の下に隠れた箱の上面など）。
     bool FindPlatformSupportBySamples(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius,
-        int minimumSamples, SurfaceHit& outHit);
+        int minimumSamples, SurfaceHit& outHit, std::span<const RampCollider> coveringRamps = {});
     bool IsCylinderSupported(
         const BoundingCylinder& cylinder,
         const Vector3& position,

@@ -67,6 +67,8 @@ public:
         return m_KnockbackVelocity * (m_KnockbackRemaining / m_KnockbackSeconds);
     }
     bool IsGrounded() const { return m_IsGrounded; }
+    // 歩けない急斜面に乗って滑り落ちている。接地ではないのでジャンプはできない。
+    bool IsOnSteepSlope() const { return m_IsOnSteepSlope; }
     bool HasLandedThisFrame() const { return m_HasLandedThisFrame; }
     bool HasJumpedThisFrame() const { return m_HasJumpedThisFrame; }
     bool HasDoubleJumpedThisFrame() const { return m_HasDoubleJumpedThisFrame; }
@@ -98,6 +100,7 @@ private:
     // 斜面による速度は毎ステップ再計算し、落下速度へ累積しない。
     Vector3 m_SlopeSlideVelocity{};
     bool m_IsGrounded = false;
+    bool m_IsOnSteepSlope = false;
     bool m_HasLandedThisFrame = false;
     bool m_HasJumpedThisFrame = false;
     bool m_HasDoubleJumpedThisFrame = false;

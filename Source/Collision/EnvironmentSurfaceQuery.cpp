@@ -250,7 +250,7 @@ namespace EnvironmentSurfaceQuery
     }
 
     bool FindPlatformSupportBySamples(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius,
-        int minimumSamples, SurfaceHit& outHit)
+        int minimumSamples, SurfaceHit& outHit, std::span<const RampCollider> coveringRamps)
     {
         const bool isUpright = IsUpright(box);
         const Vector3& axisX = isUpright ? box.AxisX : Vector3::Right;
@@ -285,6 +285,15 @@ namespace EnvironmentSurfaceQuery
                 hit = {{point.x, topY, point.z}, Vector3::Up, topY, SurfaceType::Platform};
             }
             else if (!FindUpperSurface(planes, point, SurfaceType::Platform, hit))
+            {
+                continue;
+            }
+            const bool isCovered = std::any_of(coveringRamps.begin(), coveringRamps.end(), [&](const RampCollider& ramp)
+            {
+                SurfaceHit rampHit{};
+                return FindRampSurfaceInternal(ramp, point, rampHit) && rampHit.Height > hit.Height + 1.0e-3f;
+            });
+            if (isCovered)
             {
                 continue;
             }
