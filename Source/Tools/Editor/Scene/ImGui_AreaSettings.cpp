@@ -64,6 +64,7 @@ bool ImGui_AreaSettings::DrawLighting(AreaLightingSettings& settings)
     ImGui::TextDisabled("Direction must be non-zero. Invalid changes keep the previous values.");
     isChanged |= DrawToon("Body Toon", settings.Toon.BodyToon, 0.5f);
     isChanged |= DrawToon("Face Toon", settings.Toon.FaceToon, 0.001f);
+    ImGui::TextDisabled("With Face SDF on, the face uses Body Toon threshold and minimum light.");
     return isChanged;
 }
 
