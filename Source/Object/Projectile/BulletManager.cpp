@@ -16,7 +16,7 @@
 #include "Graphics/Particles/ParticleManager.h"
 
 #include "Object/Character/CharacterBase.h"
-#include "Object/Projectile/Definition/BulletStyleLoader.h"
+#include "Graphics/Projectiles/BulletStyleLoader.h"
 
 using namespace DirectX::SimpleMath;
 

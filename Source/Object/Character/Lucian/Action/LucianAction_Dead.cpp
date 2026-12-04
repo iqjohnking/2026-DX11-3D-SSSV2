@@ -22,10 +22,7 @@ void LucianCharacter::OnDeath()
     StopEventEffects();
     m_LockOn.Clear();
     m_Drone.StopFiring();
-    if (Collider* attack = FindCollider(m_SwordColliderId))
-    {
-        attack->IsEnabled = false;
-    }
+    m_AttackColliders.Close();
 
     const LucianActionPhaseSettings& phase = m_ActionSettings.Dead.Phases.front();
     AnimationTransitionSettings transition = m_AnimationController.GetTransitionSettings(

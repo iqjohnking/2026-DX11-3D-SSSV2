@@ -11,7 +11,7 @@
 #include "Graphics/Projectiles/BulletRenderer.h"
 #include "Object/Character/CharacterFaction.h"
 #include "Collision/Collider.h"
-#include "Object/Projectile/Definition/BulletStyleSettings.h"
+#include "Graphics/Projectiles/BulletStyleSettings.h"
 #include "Graphics/Particles/ParticleEffectData.h"
 
 class ParticleEmitter;

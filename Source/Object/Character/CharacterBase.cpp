@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Collision/Collider.h"
 #include "Collision/HitInfo.h"
 
 // ===== 準備 =====
@@ -116,4 +117,12 @@ DirectX::SimpleMath::Matrix CharacterBase::GetHitModelWorld() const
     }
     // 見た目だけをずらし、Transform と当たり判定は移動しない。
     return GetTransform().GetWorldMatrix() * Matrix::CreateTranslation(offset);
+}
+
+CharacterBase* CharacterBase::FindHitTarget(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) const
+{
+    if (!IsAlive() || ownCollider.kind != ColliderKind::Attack || otherCollider.kind != ColliderKind::Hurt) return nullptr;
+
+    CharacterBase* target = dynamic_cast<CharacterBase*>(&other);
+    return target && target->IsAlive() && IsEnemyOf(*target) ? target : nullptr;
 }

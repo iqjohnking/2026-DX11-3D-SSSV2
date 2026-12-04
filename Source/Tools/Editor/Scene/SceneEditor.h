@@ -6,7 +6,7 @@
 #include <utility>
 #include <vector>
 #include "Scene/Definition/SceneDefinition.h"
-#include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
+#include "Graphics/Settings/LucianRenderingSettings.h"
 #include "Graphics/Material/ObjectOutlineSettings.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationTransitions.h"
 #include "Tools/Editor/Character/LucianSettingsEditor.h"

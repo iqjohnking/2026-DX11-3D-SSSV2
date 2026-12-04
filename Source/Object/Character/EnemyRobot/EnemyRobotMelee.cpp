@@ -261,7 +261,7 @@ void EnemyRobotMelee::OnElectricDischarge()
         attack->Attack = settings.Attack;
         attack->IsEnabled = true;
         m_ElectricAttackRemainingSeconds = settings.ActiveSeconds;
-        m_DischargeEvadedTargets.clear();
+        m_DischargeEvadedTargets.Clear();
         m_HasElectricDischargeHit = false;
     }
     m_DischargeParticles.EmitAt(groundCenter);
@@ -299,9 +299,9 @@ void EnemyRobotMelee::OnDeath()
 
 void EnemyRobotMelee::IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId)
 {
-    if (attackId == m_ElectricAttackColliderId && std::ranges::find(m_DischargeEvadedTargets, targetId) == m_DischargeEvadedTargets.end())
+    if (attackId == m_ElectricAttackColliderId)
     {
-        m_DischargeEvadedTargets.push_back(targetId);
+        m_DischargeEvadedTargets.Add(targetId);
     }
 }
 
@@ -313,7 +313,7 @@ void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, 
         if (event.OwnColliderId != m_ElectricAttackColliderId) continue;
 
         const CharacterBase* target = dynamic_cast<const CharacterBase*>(event.Other);
-        const bool isEvaded = std::ranges::find(m_DischargeEvadedTargets, event.OtherObjectId) != m_DischargeEvadedTargets.end();
+        const bool isEvaded = m_DischargeEvadedTargets.Contains(event.OtherObjectId);
         if (isEvaded || m_HasElectricDischargeHit || !target || !target->IsAlive() || !IsEnemyOf(*target))
         {
             responses[i].IsAccepted = false;
@@ -323,14 +323,12 @@ void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, 
 
 void EnemyRobotMelee::OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)
 {
-    if (ownColliderId != m_ElectricAttackColliderId) return;
-    if (std::ranges::find(m_DischargeEvadedTargets, other.GetId()) != m_DischargeEvadedTargets.end()) return;
-    if (!IsAlive() || m_HasElectricDischargeHit || ownCollider.kind != ColliderKind::Attack || otherCollider.kind != ColliderKind::Hurt) return;
+    if (ownColliderId != m_ElectricAttackColliderId || m_HasElectricDischargeHit || m_DischargeEvadedTargets.Contains(other.GetId())) return;
 
     const Collider* attack = FindCollider(m_ElectricAttackColliderId);
     if (!attack || !attack->IsEnabled) return;
-    CharacterBase* target = dynamic_cast<CharacterBase*>(&other);
-    if (!target || !target->IsAlive() || !IsEnemyOf(*target)) return;
+    CharacterBase* target = FindHitTarget(other, ownCollider, otherCollider);
+    if (!target) return;
 
     // Hurt が複数あっても、一回の放電でプレイヤーに一度だけ当てる。
     m_HasElectricDischargeHit = true;

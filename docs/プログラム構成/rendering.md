@@ -66,7 +66,7 @@
 
 - 物件直接呼叫 `ModelRenderer`，`SpriteBase`、`LucianSwordTrail` 直接持有具體 renderer。物件仍需要圖形元件的型別與標頭。
 - 圖形元件仍透過 `Renderer::GetInstance()` 取得裝置或 context；資源載入端也使用 `ResourceManager::GetInstance()`。這些全域依賴沒有消除。
-- `BulletRenderer` 仍引用 `Object/Projectile/Definition/BulletStyleSettings.h` 的純樣式資料，`SkinnedModel` 仍引用碰撞幾何中的邊界型別。模組之間尚未做到完全單向依賴。
+- 子彈外觀 `BulletStyleSettings` 與其讀取已移到 `Graphics/Projectiles/`（2026-12-05），`BulletRenderer` 不再引用 Object。`SkinnedModel` 仍引用碰撞幾何中的邊界型別。模組之間尚未做到完全單向依賴。
 - 物件仍決定素材與 shader 路徑、讀取自身設定並組裝元件，這符合既有物件／資源層的分工。
 
 因此目前不能描述成「遊戲層與 DX11 完全無關」或「已可直接換圖形後端」。沒有新增可替換後端介面、命令佇列、Render Graph 或全面依賴注入；單人專案先維持足夠清楚的責任界線。

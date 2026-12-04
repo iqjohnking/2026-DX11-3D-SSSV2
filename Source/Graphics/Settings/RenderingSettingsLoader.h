@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include <string>
-#include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
+#include "Graphics/Settings/LucianRenderingSettings.h"
 #include "Graphics/Settings/RenderingSettingsData.h"
 #include "Graphics/Material/ObjectOutlineSettings.h"
 

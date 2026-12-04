@@ -14,7 +14,7 @@
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 #include "Object/Projectile/BulletManager.h"
 #include "Object/Projectile/Definition/BulletPatternLoader.h"
-#include "Object/Projectile/Definition/BulletStyleLoader.h"
+#include "Graphics/Projectiles/BulletStyleLoader.h"
 
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"

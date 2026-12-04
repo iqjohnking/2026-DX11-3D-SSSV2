@@ -65,6 +65,7 @@
     <Filter Include="Source\Object\Character\EnemyRobot\Data" />
     <Filter Include="Source\Object\Character\Lucian\Action" />
     <Filter Include="Source\Object\Character\Lucian\Animation" />
+    <Filter Include="Source\Object\Character\Lucian\Combat" />
     <Filter Include="Source\Object\Character\Lucian\Data" />
     <Filter Include="Source\Object\Character\Lucian\Equipment" />
     <Filter Include="Source\Object\Model" />
@@ -280,8 +281,8 @@
     <ClInclude Include="Source\Graphics\Settings\RenderingSettingsData.h">
       <Filter>Source\Graphics\Settings</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianRenderingSettings.h">
-      <Filter>Source\Object\Character\Lucian\Data</Filter>
+    <ClInclude Include="Source\Graphics\Settings\LucianRenderingSettings.h">
+      <Filter>Source\Graphics\Settings</Filter>
     </ClInclude>
     <ClInclude Include="Source\Tools\Debug\ImGui_Performance.h">
       <Filter>Source\Tools\Debug</Filter>
@@ -1055,8 +1056,8 @@
     <ClInclude Include="Source\Graphics\Projectiles\BulletRenderer.h">
       <Filter>Source\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Projectile\Definition\BulletStyleLoader.h">
-      <Filter>Source\Object\Projectile\Definition</Filter>
+    <ClInclude Include="Source\Graphics\Projectiles\BulletStyleLoader.h">
+      <Filter>Source\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternLoader.h">
       <Filter>Source\Object\Projectile\Definition</Filter>
@@ -1064,8 +1065,8 @@
     <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternSettings.h">
       <Filter>Source\Object\Projectile\Definition</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Projectile\Definition\BulletStyleSettings.h">
-      <Filter>Source\Object\Projectile\Definition</Filter>
+    <ClInclude Include="Source\Graphics\Projectiles\BulletStyleSettings.h">
+      <Filter>Source\Graphics</Filter>
     </ClInclude>
     <ClCompile Include="Source\Object\Projectile\BulletManager.cpp">
       <Filter>Source\Object\Projectile</Filter>
@@ -1073,8 +1074,8 @@
     <ClCompile Include="Source\Graphics\Projectiles\BulletRenderer.cpp">
       <Filter>Source\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Object\Projectile\Definition\BulletStyleLoader.cpp">
-      <Filter>Source\Object\Projectile\Definition</Filter>
+    <ClCompile Include="Source\Graphics\Projectiles\BulletStyleLoader.cpp">
+      <Filter>Source\Graphics</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Projectile\Definition\BulletPatternLoader.cpp">
       <Filter>Source\Object\Projectile\Definition</Filter>
@@ -1248,6 +1249,15 @@
     <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianSecondaryMotion.cpp">
       <Filter>Source\Object\Character\Lucian\Animation</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.h">
+      <Filter>Source\Object\Character\Lucian\Combat</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.cpp">
+      <Filter>Source\Object\Character\Lucian\Combat</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Object\Character\HitTargetRecord.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Graphics\Import\AnimationLoader.h">
       <Filter>Source\Graphics\Import</Filter>
     </ClInclude>

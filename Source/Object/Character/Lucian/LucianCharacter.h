@@ -6,6 +6,7 @@
 #include "Graphics/Material/ModelAppearance.h"
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 #include "Object/Character/Lucian/LucianLockOn.h"
+#include "Object/Character/Lucian/Combat/LucianAttackColliders.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
@@ -15,7 +16,7 @@
 #include "Object/Character/Lucian/Animation/LucianAnimationController.h"
 #include "Object/Character/Lucian/Animation/LucianSecondaryMotion.h"
 #include "Graphics/Animation/SkinningPalette.h"
-#include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
+#include "Graphics/Settings/LucianRenderingSettings.h"
 #include "Object/Character/Lucian/Data/LucianCharacterData.h"
 #include "Graphics/Particles/ParticleEmitter.h"
 
@@ -182,15 +183,7 @@ private:
     DirectX::SimpleMath::Matrix GetPodHoldGripShakeOffset(const DirectX::SimpleMath::Matrix& hitWorld) const;
     // 耳とスカートを、回転攻撃の傾きを含む現在の姿勢で揺らす。
     void UpdateSecondaryMotion(float deltaTime);
-    // ===== 攻撃判定窓 =====
-    // 剣・範囲の攻撃判定はすべてこの窓で開閉する。Action制御は時機だけを決め、次の三つだけを呼ぶ。
-    // 判定の形は LucianActionTable の AttackShape、窓の時機は HitboxOn／HitboxOff のイベントが決める。
-    void OpenAttackWindow(const LucianActionSettings& settings);
-    // HitboxOff。このフレームの判定と軌跡は残す。
-    void EndAttackWindow() { m_AttackWindow.IsOpen = false; }
-    // 中断・着地・Actionの切替。窓と攻撃の Collider をすべて即座に閉じる。
-    void CloseAttackColliders();
-    // 剣・範囲・着地爆発の Collider を、このフレームの窓と姿勢から作る。
+    // 剣・範囲・着地爆発の Collider を、このフレームの窓と姿勢から作る（LucianAttackColliders へ今の姿勢を渡す）。
     void UpdateAttackColliders();
     bool IsJustEvading() const;
     void UpdateCombatColliders();
@@ -199,18 +192,10 @@ private:
     {
         return m_ActionController.GetActionState() == ActionState::JustEvadeAttack && m_SwordSlashes.IsActive();
     }
-    void BeginJustEvadeAttackLaunch();
+    // 反撃の判定を閉じる。isReleasingEnemies なら浮かせた敵の浮遊も解除する。
     void EndJustEvadeAttackLaunch(bool isReleasingEnemies);
-    void UpdateAttackAreaCollider(const AttackSettings& attack);
     // 精密回避の残像を、今の位置と向きから始める。
     void StartAfterimages();
-    // 着地爆発は同じ相手へ一度だけ当てる。前の攻撃の命中記録は引き継がない。
-    void FireShockwave()
-    {
-        m_MeleeHitObjectIds.clear();
-        m_IsShockwavePending = true;
-    }
-    void UpdateShockwaveCollider();
     // 自身から相手の判定中心までの間に地形があるか。遮蔽物越しには命中させない。
     bool IsBlockedByStage(const DirectX::SimpleMath::Vector3& targetCenter) const;
     // 剣または反撃の範囲が当たった位置に命中効果を出す。direction は効果の局所 +X を向ける斬撃の向きで、剣は振りの向き、反撃は呼び出し側が決める。
@@ -230,28 +215,8 @@ private:
     ColliderId m_BodyColliderId = 0;
     ColliderId m_HurtColliderId = 0;
     ColliderId m_JustEvadeColliderId = 0;
-    // 回転攻撃と反撃で共用する範囲判定。
-    ColliderId m_AttackAreaColliderId = 0;
-    // 空中重攻撃の着地爆発の範囲判定。Shockwave イベントの次の判定更新で、一フレームだけ開く。
-    ColliderId m_ShockwaveColliderId = 0;
-    bool m_IsShockwavePending = false;
-    LucianAirHeavyShockwaveSettings m_ShockwaveSettings{};
-    // 範囲判定の働き。Launch は捕まえた敵を浮かせるだけ、Damage は攻撃を与える。
-    enum class AttackAreaMode { Launch, Damage };
-    struct AttackWindow
-    {
-        LucianActionTable::LucianAttackShape Shape = LucianActionTable::LucianAttackShape::None;
-        AttackAreaMode AreaMode = AttackAreaMode::Damage;
-        float SwordRadius = 0.0f;
-        HitStrength Strength = HitStrength::None;
-        bool IsOpen = false;
-        // 一フレームで開閉した窓も、そのフレームの衝突判定と軌跡へ渡す。
-        bool IsPassedThisFrame = false;
-        bool IsActive() const { return IsOpen || IsPassedThisFrame; }
-    };
-    AttackWindow m_AttackWindow;
-    // 反撃の Launch で浮かせた敵。中断時に浮遊を解除する。
-    std::vector<std::uint64_t> m_JustEvadeLiftedIds;
+    // 剣・範囲・着地爆発の攻撃判定と命中記録。Action制御は時機（HitboxOn／HitboxOff など）だけを決めて開閉する。
+    LucianAttackColliders m_AttackColliders;
     // 敵を上昇させた後に、その高さで浮かせたままにする秒数。
     LucianJustEvadeSettings m_JustEvadeSettings{};
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
@@ -263,10 +228,6 @@ private:
     Vector3 m_HeldMoveInput{};
     Vector3 m_HeldMoveDirection{};
     float m_DirectionHoldRemaining = 0.0f;
-    ColliderId m_SwordColliderId = 0;
-    // 命中したオブジェクト Id を記録し、同じ攻撃での連続命中を防ぐ。
-    std::uint64_t m_MeleeActionInstanceId = 0;
-    std::vector<std::uint64_t> m_MeleeHitObjectIds;
     // Actionの調整値（再生方法・イベントを含む）と、素材・表示の定義を別々に所有する。
     LucianActionSettingsSet m_ActionSettings;
     LucianDeathSettings m_DeathSettings{};

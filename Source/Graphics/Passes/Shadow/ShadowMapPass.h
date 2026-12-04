@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <array>
+#include <functional>
 #include <d3d11.h>
 #include <wrl/client.h>
 #include <SimpleMath.h>
@@ -8,10 +9,9 @@
 
 class Renderer;
 class Camera;
-class ObjectManager;
 struct DirectionalLightSettings;
 
-// Game が所有し、場面のカメラ・光源・オブジェクトを呼出し中だけ借用する。
+// Game が所有し、場面のカメラ・光源を呼出し中だけ借用する。影を落とす物の描画は呼び出し側から関数で受け取る。
 // 陰影の GPU 資源と設定を所有する。ImGui とファイル操作は含まない。
 class ShadowMapPass final
 {
@@ -26,7 +26,8 @@ public:
         Renderer& renderer,
         const Camera& camera,
         const DirectionalLightSettings& light,
-        ObjectManager& objects);
+        // 各段の視点を設定した後に呼ぶ。影を落とす物の DrawShadow を描く。
+        const std::function<void()>& drawShadowCasters);
     void BindForLighting(Renderer& renderer) const;
     const ShadowSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(Renderer& renderer, const ShadowSettings& settings);

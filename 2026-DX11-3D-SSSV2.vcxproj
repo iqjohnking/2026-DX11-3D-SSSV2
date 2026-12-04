@@ -168,7 +168,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.cpp" />
     <ClCompile Include="Source\Object\Projectile\BulletManager.cpp" />
     <ClCompile Include="Source\Graphics\Projectiles\BulletRenderer.cpp" />
-    <ClCompile Include="Source\Object\Projectile\Definition\BulletStyleLoader.cpp" />
+    <ClCompile Include="Source\Graphics\Projectiles\BulletStyleLoader.cpp" />
     <ClCompile Include="Source\Object\Projectile\Definition\BulletPatternLoader.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationController.cpp" />
     <ClCompile Include="Source\Collision\CollisionSystem.cpp" />
@@ -222,10 +222,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
     <ClInclude Include="Source\Object\Projectile\BulletManager.h" />
     <ClInclude Include="Source\Graphics\Projectiles\BulletRenderer.h" />
-    <ClInclude Include="Source\Object\Projectile\Definition\BulletStyleLoader.h" />
+    <ClInclude Include="Source\Graphics\Projectiles\BulletStyleLoader.h" />
     <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternLoader.h" />
     <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternSettings.h" />
-    <ClInclude Include="Source\Object\Projectile\Definition\BulletStyleSettings.h" />
+    <ClInclude Include="Source\Graphics\Projectiles\BulletStyleSettings.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationController.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />
@@ -549,6 +549,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianAnimationController.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianSecondaryMotion.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianSecondaryMotion.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.cpp" />
+    <ClInclude Include="Source\Object\Character\HitTargetRecord.h" />
     <ClInclude Include="Source\Graphics\Import\AnimationLoader.h" />
     <ClCompile Include="Source\Graphics\Import\AnimationLoader.cpp" />
     <ClInclude Include="Source\Graphics\Model\SkinnedModel.h" />
@@ -672,7 +675,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Passes\PostProcess\ToneMappingPass.cpp" />
     <ClInclude Include="Source\Graphics\Settings\RenderingSettingsLoader.h" />
     <ClInclude Include="Source\Graphics\Settings\RenderingSettingsData.h" />
-    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianRenderingSettings.h" />
+    <ClInclude Include="Source\Graphics\Settings\LucianRenderingSettings.h" />
     <ClCompile Include="Source\Graphics\Settings\RenderingSettingsLoader.cpp" />
     <ClInclude Include="Source\Tools\Debug\ImGui_Performance.h" />
     <ClInclude Include="Source\Tools\Editor\ImGui_CombatHUD.h" />

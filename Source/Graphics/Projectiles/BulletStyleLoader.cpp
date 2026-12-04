@@ -1,4 +1,4 @@
-﻿#include "Object/Projectile/Definition/BulletStyleLoader.h"
+﻿#include "Graphics/Projectiles/BulletStyleLoader.h"
 
 #include <stdexcept>
 #include <string>

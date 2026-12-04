@@ -9,7 +9,7 @@
 #include <d3d11.h>
 #include <wrl/client.h>
 #include <SimpleMath.h>
-#include "Object/Projectile/Definition/BulletStyleSettings.h"
+#include "Graphics/Projectiles/BulletStyleSettings.h"
 
 class Shader;
 

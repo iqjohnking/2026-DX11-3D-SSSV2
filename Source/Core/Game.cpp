@@ -616,7 +616,7 @@ HRESULT Game::Draw()
         }
 
         // 本描画で使う陰影を先に生成する。陰影パスは描画先を HDR へ戻す。
-        m_ShadowMapPass.Render(*m_Renderer, camera, scene->GetDirectionalLight(), objects);
+        m_ShadowMapPass.Render(*m_Renderer, camera, scene->GetDirectionalLight(), [&objects] { objects.DrawShadow(); });
         m_ShadowMapPass.BindForLighting(*m_Renderer);
 
         // 場面のカメラと光源を設定し、不透明な 3D オブジェクトを描く。

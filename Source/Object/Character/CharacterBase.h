@@ -53,6 +53,9 @@ protected:
     virtual void ApplyHitReaction(const HitInfo& hit, bool isSurvived);
     void UpdateHitReaction(float deltaTime);
     DirectX::SimpleMath::Matrix GetHitModelWorld() const;
+    // 自分の攻撃判定が相手の受擊判定に触れた時、相手が生きている敵キャラクターならその相手を返す。
+    // 自分が死んでいる、判定の種類が違う、味方や物体に触れた場合は nullptr。攻撃ごとの条件は呼び出し側が足す。
+    CharacterBase* FindHitTarget(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) const;
 
 private:
     CharacterMovementComponent m_Movement;

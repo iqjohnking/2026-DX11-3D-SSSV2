@@ -167,7 +167,7 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
     const LucianActionEventKind kind = GetLucianActionEventKind(name);
     if (kind == LucianActionEventKind::HitboxOff)
     {
-        m_Character.EndAttackWindow();
+        m_Character.m_AttackColliders.EndWindow();
     }
     else if (kind == LucianActionEventKind::HitboxOn)
     {
@@ -176,14 +176,14 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 
         if (!m_Character.GetMovement().IsGrounded() && !IsAirAction(m_ActionState)) return;
 
-        // 判定の形・命中記録・軌跡は Lucian の攻撃判定窓が決める。
-        m_Character.OpenAttackWindow(*settings);
+        // 判定の形・命中記録・軌跡は LucianAttackColliders が決める。
+        m_Character.m_AttackColliders.OpenWindow(LucianActionTable::GetActionStateEntry(m_ActionState).AttackShape, *settings);
     }
     else if (kind == LucianActionEventKind::Shockwave)
     {
         if (m_Character.IsActionPresentationActive()) return;
 
-        m_Character.FireShockwave();
+        m_Character.m_AttackColliders.FireShockwave();
     }
     else if (kind == LucianActionEventKind::Afterimage)
     {

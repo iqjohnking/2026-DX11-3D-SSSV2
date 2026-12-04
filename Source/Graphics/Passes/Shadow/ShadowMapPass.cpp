@@ -15,7 +15,6 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ShaderSlots.h"
 
-#include "Object/ObjectManager.h"
 
 #include "File/AssetPath.h"
 
@@ -136,7 +135,7 @@ void ShadowMapPass::Render(
     Renderer& renderer,
     const Camera& camera,
     const DirectionalLightSettings& light,
-    ObjectManager& objects)
+    const std::function<void()>& drawShadowCasters)
 {
     m_IsReady = false;
     ID3D11DeviceContext* context = renderer.GetContext();
@@ -175,7 +174,7 @@ void ShadowMapPass::Render(
         context->ClearDepthStencilView(m_Depth.Get(), D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
         context->OMSetRenderTargets(1, &target, m_Depth.Get());
         renderer.SetViewProjection(m_Cascades.Views[i], m_Cascades.Projections[i]);
-        objects.DrawShadow();
+        drawShadowCasters();
     }
     ID3D11RenderTargetView* target = previousTarget.Get();
     context->OMSetRenderTargets(1, &target, previousDepth.Get());

@@ -20,7 +20,7 @@ bool LucianActionController::BeginJustEvadeAttack()
     const LucianJustEvadeAttackSettings& settings = m_Character.m_ActionSettings.JustEvadeAttackLift;
     // 主役は動作終了まで浮く。敵が落ち始める時刻は別に設定する。
     const float holdSeconds = GetCurrentPhaseDurationSeconds() - settings.RiseSeconds;
-    m_Character.BeginJustEvadeAttackLaunch();
+    m_Character.m_AttackColliders.BeginLaunch();
     // 主役も敵と同じ高さへ跳ぶ。攻撃は JSON の HitboxOn／HitboxOff で開く範囲判定が与える。
     m_Character.GetMovement().StartLift(settings.RiseHeight, settings.RiseSeconds, holdSeconds);
     // 前半の間は、姿を消し、本体の剣を隠して分身だけを振る。終われば姿が戻る。

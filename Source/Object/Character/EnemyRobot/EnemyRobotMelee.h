@@ -8,6 +8,7 @@
 
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 #include "Object/Character/EnemyRobot/AI/EnemyRobotMeleeAIController.h"
+#include "Object/Character/HitTargetRecord.h"
 
 class GroundAttackWarning;
 
@@ -62,7 +63,8 @@ private:
     ColliderId m_ElectricAttackColliderId = 0;
     float m_ElectricAttackRemainingSeconds = 0.0f;
     bool m_HasPlayedMeleeWarning = false;
-    std::vector<std::uint64_t> m_DischargeEvadedTargets;
+    // 精密回避でこの放電を躱した相手。放電ごとに消す。
+    HitTargetRecord m_DischargeEvadedTargets;
     bool m_HasElectricDischargeHit = false;
     // 放電前の中断時だけ充電音を止める。
     bool m_IsChargeSoundActive = false;
