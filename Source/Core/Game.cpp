@@ -96,7 +96,6 @@ Game::~Game() = default;
 
 HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outError)
 {
-    m_Window = window;
     outError.clear();
     const HRESULT rendererResult = m_Renderer->Initialize(window, width, height);
     if (FAILED(rendererResult))
@@ -216,18 +215,16 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
         return E_FAIL;
     }
     // 保存済みの設定が壊れていれば元ファイルを残し、中性値で続ける。
-    std::string preferenceError;
-    if (!PlayerPreferences::Load(m_PlayerPreferences, m_PauseMenu->GetDefinition().Options, preferenceError))
+    PlayerPreferencesController::Callbacks preferenceCallbacks;
+    preferenceCallbacks.Apply = [this](const PlayerPreferencesData& preferences) { return ApplyPlayerPreferences(preferences); };
+    preferenceCallbacks.ShowMessage = [this](const std::string& message)
     {
-        OutputDebugStringA((preferenceError + "\n").c_str());
-        m_PauseMenu->SetMessage("設定ファイルを読み込めませんでした。");
-    }
-    if (!ApplyPlayerPreferences(m_PlayerPreferences))
-    {
-        m_PlayerPreferences = PlayerPreferencesData{};
-        ApplyPlayerPreferences(m_PlayerPreferences);
-        m_PauseMenu->SetMessage("保存した表示設定を適用できなかったため、初期設定を使用します。");
-    }
+        if (m_PauseMenu)
+        {
+            m_PauseMenu->SetMessage(message);
+        }
+    };
+    m_Preferences.Initialize(window, m_PauseMenu->GetDefinition().Options, std::move(preferenceCallbacks));
 
     // Debug ビルドでは ImGui と開発用ウィンドウを初期化する。
 #if defined(_DEBUG)
@@ -433,7 +430,7 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
         {
             gameTimeScale = player->GetGameTimeScale();
             player->SetGameInputEnabled(controlMode == ControlMode::Gameplay);
-            player->ApplyPlayerPreferences(m_PlayerPreferences);
+            player->ApplyPlayerPreferences(m_Preferences.GetCurrent());
             player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
                 m_CameraManager->GetGameplayMovementYaw());
 #if defined(_DEBUG)
@@ -655,7 +652,7 @@ HRESULT Game::Draw()
     // 世界と HUD の文字を出した後に重ね、メニューの文字はこの直後の DrawText で最前面に出す。
     if (m_PauseMenu && m_PauseMenu->IsOpen())
     {
-        m_PauseMenu->Draw(*m_Renderer, m_PlayerPreferences, m_UiTexts, m_GamepadIcons, GetMaxResolution());
+        m_PauseMenu->Draw(*m_Renderer, m_Preferences.GetCurrent(), m_UiTexts, m_GamepadIcons, m_Preferences.GetMaxResolution());
         const HRESULT menuText = m_Renderer->DrawText();
         if (FAILED(menuText)) return menuText;
     }
@@ -752,7 +749,7 @@ void Game::Shutdown()
     m_LoadingScreen.reset();
     m_GamepadIcons.Shutdown();
     m_ResourceManager->Shutdown();
-    SavePreferencesIfDirty();
+    m_Preferences.SaveIfDirty();
     if (m_PauseMenu)
     {
         m_PauseMenu->Shutdown();
@@ -774,7 +771,7 @@ void Game::ClearWorld()
     {
         m_PauseMenu->Close();
     }
-    SavePreferencesIfDirty();
+    m_Preferences.SaveIfDirty();
     m_CameraManager->EndPhotoMode();
     m_SoundManager->SetBgmDucking(1.0f);
     // 借用対象と接触履歴を先に解除し、正式オブジェクトと追加待ちオブジェクトの保持を解放する。
@@ -879,34 +876,6 @@ bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
     m_SoundManager->SetSeVolume(preferences.SeVolume);
     return true;
 }
-#if defined(_DEBUG)
-void Game::SetFrameLimit(int limit)
-{
-    if (limit < 0 || limit > 2 || limit == m_PlayerPreferences.FrameLimit) return;
-    m_PlayerPreferences.FrameLimit = limit;
-    m_IsPreferencesDirty = true;
-    SavePreferencesIfDirty();
-}
-#endif
-
-int Game::GetMaxResolution() const
-{
-    const HMONITOR monitor = MonitorFromWindow(m_Window, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO info{};
-    info.cbSize = sizeof(info);
-    if (!monitor || !GetMonitorInfoW(monitor, &info)) return 0;
-    const int width = info.rcMonitor.right - info.rcMonitor.left;
-    const int height = info.rcMonitor.bottom - info.rcMonitor.top;
-    int maximum = 0;
-    for (int index = 1; index < static_cast<int>(std::size(PlayerPreferences::kResolutionWidths)); ++index)
-    {
-        if (PlayerPreferences::kResolutionWidths[index] <= width && PlayerPreferences::kResolutionHeights[index] <= height)
-        {
-            maximum = index;
-        }
-    }
-    return maximum;
-}
 
 HRESULT Game::SetRenderSize(int resolution)
 {
@@ -929,59 +898,6 @@ HRESULT Game::SetRenderSize(int resolution)
     return result;
 }
 
-void Game::RequestDisplaySettings(const PlayerPreferencesData& preferences)
-{
-    m_PendingDisplaySettings = preferences;
-    m_PendingDisplaySettings.Resolution = std::min(preferences.Resolution, GetMaxResolution());
-    m_HasPendingDisplaySettings = true;
-}
-
-bool Game::CompleteDisplaySettings(bool isApplied)
-{
-    m_HasPendingDisplaySettings = false;
-    if (!isApplied)
-    {
-        m_DisplaySettingsMessage = "表示設定を適用できませんでした。";
-        if (m_PauseMenu)
-        {
-            m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
-        }
-        return false;
-    }
-    if (!ApplyPlayerPreferences(m_PendingDisplaySettings))
-    {
-        m_DisplaySettingsMessage = "表示設定を適用できませんでした。";
-        if (m_PauseMenu)
-        {
-            m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
-        }
-        return false;
-    }
-    m_DisplaySettingsMessage.clear();
-    m_PlayerPreferences = m_PendingDisplaySettings;
-    m_IsPreferencesDirty = true;
-    if (m_PauseMenu)
-    {
-        m_PauseMenu->SetMessage(std::string());
-    }
-    SavePreferencesIfDirty();
-    return true;
-}
-
-void Game::RecordDisplayRestoreFailure(int windowMode, int resolution)
-{
-    // 他の選択値は ApplyPlayerPreferences が変えていないので、画面の二項目だけ実際に合わせる。
-    m_PlayerPreferences.WindowMode = windowMode;
-    m_PlayerPreferences.Resolution = resolution;
-    m_IsPreferencesDirty = true;
-    SavePreferencesIfDirty();
-    m_DisplaySettingsMessage = "表示設定を元に戻せませんでした。";
-    if (m_PauseMenu)
-    {
-        m_PauseMenu->SetMessage(m_DisplaySettingsMessage);
-    }
-}
-
 bool Game::UpdatePauseMenu()
 {
     if (!m_PauseMenu) return false;
@@ -996,8 +912,9 @@ bool Game::UpdatePauseMenu()
         m_SoundManager->SetBgmDucking(m_PauseMenu->GetDefinition().BgmDucking);
         return true;
     }
-    PlayerPreferencesData proposed = m_PlayerPreferences;
-    const PauseMenu::Command command = m_PauseMenu->Update(*m_InputActions, m_PlayerPreferences, proposed, GetMaxResolution());
+    const PlayerPreferencesData& current = m_Preferences.GetCurrent();
+    PlayerPreferencesData proposed = current;
+    const PauseMenu::Command command = m_PauseMenu->Update(*m_InputActions, current, proposed, m_Preferences.GetMaxResolution());
     switch (command)
     {
     case PauseMenu::Command::BeginPhoto:
@@ -1030,19 +947,17 @@ bool Game::UpdatePauseMenu()
         }
         break;
     case PauseMenu::Command::PreferencesChanged:
-        if (proposed.WindowMode != m_PlayerPreferences.WindowMode || proposed.Resolution != m_PlayerPreferences.Resolution)
+        if (proposed.WindowMode != current.WindowMode || proposed.Resolution != current.Resolution)
         {
-            RequestDisplaySettings(proposed);
+            m_Preferences.RequestDisplaySettings(proposed);
             break;
         }
         // 適用できたときだけ採用する。失敗時は現在の設定のまま変わらない。
-        if (!ApplyPlayerPreferences(proposed))
+        if (!m_Preferences.Change(proposed))
         {
             m_PauseMenu->SetMessage("表示設定を適用できなかったため、変更前の設定を維持しました。");
             break;
         }
-        m_PlayerPreferences = proposed;
-        m_IsPreferencesDirty = true;
         m_PauseMenu->SetMessage(std::string());
         break;
     default:
@@ -1051,21 +966,7 @@ bool Game::UpdatePauseMenu()
     // 操作のたびではなく、メニューを閉じた時点でまとめて保存する。
     if (!m_PauseMenu->IsOpen())
     {
-        SavePreferencesIfDirty();
+        m_Preferences.SaveIfDirty();
     }
     return true;
-}
-
-void Game::SavePreferencesIfDirty()
-{
-    if (!m_IsPreferencesDirty || !m_PauseMenu) return;
-
-    std::string error;
-    if (!PlayerPreferences::Save(m_PlayerPreferences, m_PauseMenu->GetDefinition().Options, error))
-    {
-        // 待ち状態を残し、次の ClearWorld / Shutdown で再度保存を試みる。
-        OutputDebugStringA(("Player preferences were not saved: " + error + "\n").c_str());
-        return;
-    }
-    m_IsPreferencesDirty = false;
 }

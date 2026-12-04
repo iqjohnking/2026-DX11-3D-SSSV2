@@ -135,7 +135,8 @@ int Application::Run(HINSTANCE instance, int showCommand)
         return EXIT_FAILURE;
     }
 
-    m_Game->RequestDisplaySettings(m_Game->GetPlayerPreferences());
+    PlayerPreferencesController& preferences = m_Game->GetPreferences();
+    preferences.RequestDisplaySettings(preferences.GetCurrent());
     // 起動時に最大化を指定されても、固定サイズの通常ウィンドウで表示する。
     ShowWindow(m_Window, (showCommand == SW_SHOWMINIMIZED) ? SW_SHOWMINIMIZED : SW_SHOWNORMAL);
     const int exitCode = MainLoop();
@@ -205,6 +206,7 @@ int Application::MainLoop()
         OutputDebugStringW(L"高精度のフレームタイマーを作成できませんでした。\n");
     }
 
+    PlayerPreferencesController& preferences = m_Game->GetPreferences();
     MSG message{};
     std::chrono::steady_clock::time_point previousTime = std::chrono::steady_clock::now();
     while (message.message != WM_QUIT && !m_IsFailed)
@@ -221,20 +223,20 @@ int Application::MainLoop()
         }
         else
         {
-            if (!m_Game->HasPendingDisplaySettings() && m_Game->GetPlayerPreferences().Resolution > m_Game->GetMaxResolution())
+            if (!preferences.HasPendingDisplaySettings() && preferences.GetCurrent().Resolution > preferences.GetMaxResolution())
             {
-                m_Game->RequestDisplaySettings(m_Game->GetPlayerPreferences());
+                preferences.RequestDisplaySettings(preferences.GetCurrent());
             }
-            if (m_Game->HasPendingDisplaySettings())
+            if (preferences.HasPendingDisplaySettings())
             {
-                PlayerPreferencesData requested = m_Game->GetPendingDisplaySettings();
-                m_Game->RequestDisplaySettings(requested);
-                requested = m_Game->GetPendingDisplaySettings();
-                PlayerPreferencesData previous = m_Game->GetPlayerPreferences();
+                PlayerPreferencesData requested = preferences.GetPendingDisplaySettings();
+                preferences.RequestDisplaySettings(requested);
+                requested = preferences.GetPendingDisplaySettings();
+                PlayerPreferencesData previous = preferences.GetCurrent();
                 previous.WindowMode = m_IsFullscreen ? 1 : 0;
                 previous.Resolution = m_AppliedResolution;
                 const bool isApplied = ApplyDisplaySettings(requested);
-                if (m_Game->CompleteDisplaySettings(isApplied))
+                if (preferences.CompleteDisplaySettings(isApplied))
                 {
                     m_AppliedResolution = requested.Resolution;
                     m_HasAppliedDisplaySettings = true;
@@ -251,7 +253,7 @@ int Application::MainLoop()
                         }
                         else
                         {
-                            m_Game->RecordDisplayRestoreFailure(m_IsFullscreen ? 1 : 0, m_AppliedResolution);
+                            preferences.RecordDisplayRestoreFailure(m_IsFullscreen ? 1 : 0, m_AppliedResolution);
                         }
                     }
                     if (!m_HasAppliedDisplaySettings && SUCCEEDED(m_DisplayRestoreError) && SUCCEEDED(m_OutputResizeError))
@@ -262,7 +264,7 @@ int Application::MainLoop()
                             return EXIT_FAILURE;
                         }
                         m_HasTriedDisplayFallback = true;
-                        m_Game->RequestDisplaySettings(previous);
+                        preferences.RequestDisplaySettings(previous);
                     }
                 }
                 m_IsFrameClockResetRequested = true;
@@ -299,7 +301,7 @@ int Application::MainLoop()
                 ReportFailure(L"DX11 の描画に失敗しました。", drawResult, sceneLoadError);
                 return EXIT_FAILURE;
             }
-            WaitForFrameLimit(frameTimer.get(), currentTime, m_Game->GetFrameLimit());
+            WaitForFrameLimit(frameTimer.get(), currentTime, preferences.GetCurrent().FrameLimit);
             if (!sceneLoadError.empty())
             {
                 const std::wstring errorMessage = BuildErrorMessage(L"シーンの読み込みに失敗しました。", sceneLoadError);
@@ -322,18 +324,19 @@ int Application::MainLoop()
 
 bool Application::ToggleFullscreen()
 {
-    PlayerPreferencesData requested = m_Game->GetPlayerPreferences();
-    if (m_Game->HasPendingDisplaySettings())
+    PlayerPreferencesController& preferences = m_Game->GetPreferences();
+    PlayerPreferencesData requested = preferences.GetCurrent();
+    if (preferences.HasPendingDisplaySettings())
     {
-        requested = m_Game->GetPendingDisplaySettings();
+        requested = preferences.GetPendingDisplaySettings();
     }
     requested.WindowMode = (requested.WindowMode == 0) ? 1 : 0;
-    requested.Resolution = m_Game->GetMaxResolution();
+    requested.Resolution = preferences.GetMaxResolution();
     if (requested.WindowMode == 0 && requested.Resolution > 0)
     {
         --requested.Resolution;
     }
-    m_Game->RequestDisplaySettings(requested);
+    preferences.RequestDisplaySettings(requested);
     return true;
 }
 
@@ -430,7 +433,7 @@ void Application::UpdateWindowForDpi(const RECT& suggested)
     }
     else
     {
-        const int resolution = m_Game->GetPlayerPreferences().Resolution;
+        const int resolution = m_Game->GetPreferences().GetCurrent().Resolution;
         RECT rectangle{0, 0, PlayerPreferences::kResolutionWidths[resolution], PlayerPreferences::kResolutionHeights[resolution]};
         if (!AdjustWindowRectExForDpi(&rectangle, kWindowStyle, FALSE, 0, GetDpiForWindow(m_Window)))
         {

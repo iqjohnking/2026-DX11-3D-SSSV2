@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 #include "Audio/AudioSource.h"
-#include "Core/Preferences/PlayerPreferences.h"
+#include "Core/Preferences/PlayerPreferencesController.h"
 #include "UI/UiTextData.h"
 #include "UI/Elements/GamepadIcons.h"
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
@@ -55,20 +55,12 @@ public:
     bool IsPaused() const;
     void RequestExit() { m_IsExitRequested = true; }
     bool ConsumeExitRequest();
-    const PlayerPreferencesData& GetPlayerPreferences() const { return m_PlayerPreferences; }
-    const PlayerPreferencesData& GetPendingDisplaySettings() const { return m_PendingDisplaySettings; }
-    bool HasPendingDisplaySettings() const { return m_HasPendingDisplaySettings; }
-    void RequestDisplaySettings(const PlayerPreferencesData& preferences);
-    bool CompleteDisplaySettings(bool isApplied);
-    // 拒否した表示設定を元に戻せなかった時、実際の画面状態を偏好へ記録して知らせる。
-    void RecordDisplayRestoreFailure(int windowMode, int resolution);
-    int GetMaxResolution() const;
+    // プレイヤー設定の正本。Application はウィンドウの切替、開発用画面は表示設定の変更にも使う。
+    PlayerPreferencesController& GetPreferences() { return m_Preferences; }
+    const PlayerPreferencesController& GetPreferences() const { return m_Preferences; }
     HRESULT SetRenderSize(int resolution);
-    const std::string& GetDisplaySettingsMessage() const { return m_DisplaySettingsMessage; }
-    int GetFrameLimit() const { return m_PlayerPreferences.FrameLimit; }
 #if defined(_DEBUG)
     bool IsToolUIVisible() const;
-    void SetFrameLimit(int limit);
 #endif
     const UiTextData& GetUiTexts() const { return m_UiTexts; }
     GamepadIcons& GetGamepadIcons() { return m_GamepadIcons; }
@@ -113,21 +105,14 @@ private:
     bool ApplyPlayerPreferences(const PlayerPreferencesData& preferences);
     // メニューがこのフレームを使った(開く・操作する)場合に true を返し、世界を進めない。
     bool UpdatePauseMenu();
-    // メニューを閉じたときなど、変更済みのプレイヤー設定をまとめて保存する。
-    void SavePreferencesIfDirty();
     std::unique_ptr<PauseMenu> m_PauseMenu;
     std::unique_ptr<LoadingScreen> m_LoadingScreen;
     GamepadIcons m_GamepadIcons;
     SceneFlowData m_SceneFlowData;
     UiTextData m_UiTexts;
     bool m_IsExitRequested = false;
-    // プレイヤー設定の正本。メニューは変更を要求するだけで、採否は Game が決める。
-    PlayerPreferencesData m_PlayerPreferences;
-    PlayerPreferencesData m_PendingDisplaySettings;
-    HWND m_Window = nullptr;
-    bool m_HasPendingDisplaySettings = false;
-    std::string m_DisplaySettingsMessage;
-    bool m_IsPreferencesDirty = false;
+    // 適用関数が this を捕捉するため、Game のメンバーとして同じ寿命で持つ。
+    PlayerPreferencesController m_Preferences;
     std::shared_ptr<Renderer> m_Renderer;
 #if defined(_DEBUG)
     std::shared_ptr<DebugManager> m_DebugManager;

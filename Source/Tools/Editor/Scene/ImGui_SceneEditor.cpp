@@ -466,25 +466,26 @@ namespace
     {
         Scope("this PC only (config/player_preferences.json, applied and saved immediately)");
         ImGui::TextDisabled("Same settings as the pause menu. Not part of the game data.");
-        PlayerPreferencesData display = game.GetPlayerPreferences();
+        PlayerPreferencesController& preferences = game.GetPreferences();
+        PlayerPreferencesData display = preferences.GetCurrent();
         const char* modes[] = {"Windowed", "Borderless"};
         bool isDisplayChanged = DrawDisplayChoice("Window mode", modes[display.WindowMode], display.WindowMode, 1);
         char resolutionLabel[16]{};
         std::snprintf(resolutionLabel, sizeof(resolutionLabel), "%dp", PlayerPreferences::kResolutionHeights[display.Resolution]);
-        isDisplayChanged |= DrawDisplayChoice("Resolution", resolutionLabel, display.Resolution, game.GetMaxResolution());
+        isDisplayChanged |= DrawDisplayChoice("Resolution", resolutionLabel, display.Resolution, preferences.GetMaxResolution());
         if (isDisplayChanged)
         {
-            game.RequestDisplaySettings(display);
+            preferences.RequestDisplaySettings(display);
         }
-        if (!game.GetDisplaySettingsMessage().empty())
+        if (!preferences.GetDisplaySettingsMessage().empty())
         {
-            ImGui::TextWrapped("%s", game.GetDisplaySettingsMessage().c_str());
+            ImGui::TextWrapped("%s", preferences.GetDisplaySettingsMessage().c_str());
         }
-        int frameLimit = game.GetFrameLimit();
+        int frameLimit = display.FrameLimit;
         const char* frameLimits[] = {"30 FPS", "60 FPS", "Unlimited"};
         if (DrawDisplayChoice("Frame rate limit", frameLimits[frameLimit], frameLimit, 2))
         {
-            game.SetFrameLimit(frameLimit);
+            preferences.SetFrameLimit(frameLimit);
         }
     }
 

@@ -39,7 +39,7 @@ Options 分為 Camera、Audio、Display 三頁。Display 可選視窗模式、�
 
 - **使用技巧**：選項與可選值由共用表產生。一般變更會在關閉選單時一併儲存，視窗模式或解析度套用成功時則立即儲存。
 - **限制**：玩家偏好只是倍率與選擇，不會改寫關卡作者的設定。沒有按鍵重新綁定。
-- **實作**：[PlayerPreferences.cpp](../../../Source/Core/Preferences/PlayerPreferences.cpp)、[PauseMenu.cpp](../../../Source/UI/Pause/PauseMenu.cpp)
+- **實作**：[PlayerPreferences.cpp](../../../Source/Core/Preferences/PlayerPreferences.cpp)、[PlayerPreferencesController.cpp](../../../Source/Core/Preferences/PlayerPreferencesController.cpp)（設定的正本、套用、儲存與等待視窗切換的畫面設定）、[PauseMenu.cpp](../../../Source/UI/Pause/PauseMenu.cpp)
 - **設定**：`windowMode`、`resolution`、`frameLimit`、`shadowQuality`、`skirtMotion`（`config/player_preferences.json`）。[第 13 章](13_settings_data.md)
 
 ## 10.5 音效播放
