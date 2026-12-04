@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Collision/HitInfo.h"
+
 CharacterBase::CharacterBase(int maxHealth, Faction faction)
     : m_Faction(faction), m_MaxHealth(std::max(1, maxHealth)), m_Health(m_MaxHealth)
 {

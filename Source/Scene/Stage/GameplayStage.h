@@ -2,13 +2,16 @@
 
 #include <atomic>
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 #include "Graphics/Particles/ParticleEmitter.h"
 #include "Scene/Stage/Area/StageAreaController.h"
-#include "Scene/Stage/Flow/DoorCutscene.h"
+#include "Scene/Stage/Flow/StageCutscene.h"
+#include "Scene/Stage/Flow/StageDoor.h"
 #include "Scene/Stage/Flow/StageFlowController.h"
 
 class Game;
@@ -34,7 +37,8 @@ public:
         float BlendSeconds = 0.0f;
     };
     bool Initialize(Game& game, std::string& error);
-    void Update(Game& game);
+    // deltaTime は実時間。扉の動きに使う。
+    void Update(Game& game, float deltaTime);
     // 前回の受け取り以降に目標が変わっていれば返し、空にする。
     std::optional<LightingRequest> TakeLightingRequest() { return std::exchange(m_LightingRequest, std::nullopt); }
     void UpdatePresentation(float realDeltaTime);
@@ -55,7 +59,12 @@ private:
     void UpdateGameplay(Game& game);
     // 適用できた Area の選択を返す。変化がなければ空。
     std::optional<StageAreaSelection> ApplyPlayerAreaSettings(Game& game);
-    void TryBeginDoorCutscene();
+    // 条件がそろったロックを開く。開いたロックを聞く扉は動き始め、演出は再生待ちに入る。
+    void UpdateLocks();
+    void Unlock(const std::string& lockId);
+    // 演出が再生されていなければ、待っている演出を先頭から始める。
+    void PlayPendingCutscene();
+    void UpdateDoors(float deltaTime);
     // 関卡に wind があれば、玩家の足元へ追従する循環発射を始める。
     bool StartWind(std::string& error);
     // 粒子の地面追従へ、今の地形の高度場を渡す。地形オブジェクトが世界に入った後に呼ぶ。
@@ -70,8 +79,16 @@ private:
     StageAreaController m_AreaController;
     std::optional<LightingRequest> m_LightingRequest;
     StageFlowController m_FlowController;
-    DoorCutscene m_DoorCutscene;
-    bool m_HasPlayedDoorCutscene = false;
+    // 定義は Initialize 時の写し。Debug の即時編集は次の読み込みから反映される。
+    struct LockState
+    {
+        StageLockDefinition Definition;
+        bool IsUnlocked = false;
+    };
+    std::vector<LockState> m_Locks;
+    std::vector<StageDoor> m_Doors;
+    std::vector<std::unique_ptr<StageCutscene>> m_StageCutscenes;
+    std::deque<StageCutscene*> m_PendingCutscenes;
     // 発射元だけが玩家に付いて動き、発射済みの沙は世界に残る。
     std::unique_ptr<ParticleEmitter> m_WindEmitter;
     bool m_IsParticleGroundQueryReady = false;

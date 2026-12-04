@@ -1,6 +1,7 @@
 ﻿#include "Scene/SceneManager.h"
 
 #include <stdexcept>
+#include <utility>
 
 #include "Core/Game.h"
 
@@ -8,10 +9,14 @@
 
 #include "Resource/ResourceManager.h"
 
+#include "Scene/SceneBase.h"
 #include "Scene/Scenes/GameScene.h"
 #include "Scene/Scenes/ResultScene.h"
 #include "Scene/Scenes/TitleScene.h"
 #include "Scene/Scenes/TitleShowcaseScene.h"
+
+SceneManager::SceneManager() = default;
+SceneManager::~SceneManager() = default;
 
 std::shared_ptr<SceneManager> SceneManager::GetInstance()
 {

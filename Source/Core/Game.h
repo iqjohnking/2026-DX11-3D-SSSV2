@@ -1,10 +1,8 @@
 ﻿#pragma once
 
 #include <Windows.h>
-#include <cstdint>
 #include <memory>
 #include <string>
-#include <vector>
 #include "Audio/AudioSource.h"
 #include "Core/Preferences/PlayerPreferences.h"
 #include "UI/UiTextData.h"

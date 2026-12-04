@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "Audio/SoundManager.h"
+#include "Collision/Collider.h"
+#include "Collision/HitInfo.h"
 #include "Graphics/Animation/Skeleton.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"

@@ -147,7 +147,7 @@ void GameScene::Update(Game& game, float deltaTime)
     const bool wasStageGameplayActive = m_Stage.IsGameplayActive();
     if (m_SkipFade == SkipFade::None)
     {
-        m_Stage.Update(game);
+        m_Stage.Update(game, deltaTime);
     }
     m_IsPresentationStartingThisFrame = wasStageGameplayActive && !m_Stage.IsGameplayActive();
     ApplyStageLighting();

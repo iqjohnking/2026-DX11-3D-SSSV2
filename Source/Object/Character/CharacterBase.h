@@ -9,6 +9,8 @@
 
 // 操作キャラクターと NPC が共用する体力と生死判定を扱う。
 // 座標と Collider は ObjectBase が持ち、外見と行動は具体的なキャラクターが決める。
+struct HitInfo;
+
 class CharacterBase : public ObjectBase
 {
 public:

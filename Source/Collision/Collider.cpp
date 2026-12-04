@@ -4,6 +4,8 @@
 #include <cmath>
 #include <utility>
 
+#include "Collision/HitInfo.h"
+
 ColliderId Collider::NextId()
 {
     static std::atomic<ColliderId> s_NextId{1};

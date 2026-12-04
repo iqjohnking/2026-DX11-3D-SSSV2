@@ -185,6 +185,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Collision\CollisionSystem.h" />
     <ClInclude Include="Source\Scene\SceneManager.h" />
     <ClInclude Include="Source\Collision\Collider.h" />
+    <ClInclude Include="Source\Collision\HitInfo.h" />
     <ClInclude Include="Source\Collision\HeightfieldCollider.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\DistanceFogSettings.h" />
     <ClInclude Include="Source\Camera\CameraInteractionSettings.h" />
@@ -1078,8 +1079,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Scene\Stage\CutsceneSystem.h" />
-    <ClInclude Include="Source\Scene\Stage\Flow\DoorCutscene.h" />
-    <ClCompile Include="Source\Scene\Stage\Flow\DoorCutscene.cpp" />
+    <ClInclude Include="Source\Scene\Stage\Flow\StageCutscene.h" />
+    <ClInclude Include="Source\Scene\Stage\Flow\StageDoor.h" />
+    <ClCompile Include="Source\Scene\Stage\Flow\StageCutscene.cpp" />
+    <ClCompile Include="Source\Scene\Stage\Flow\StageDoor.cpp" />
     <ClInclude Include="Source\Scene\Stage\GameplayStage.h" />
     <ClCompile Include="Source\Scene\Stage\GameplayStage.cpp" />
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h" />

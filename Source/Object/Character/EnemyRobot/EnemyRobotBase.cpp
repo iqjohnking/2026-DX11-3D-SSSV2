@@ -13,6 +13,7 @@
 #include "Audio/SoundManager.h"
 
 #include "Collision/CollisionSystem.h"
+#include "Collision/HitInfo.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"

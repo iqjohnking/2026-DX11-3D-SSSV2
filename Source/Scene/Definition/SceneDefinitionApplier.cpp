@@ -8,6 +8,7 @@
 #endif
 #include "Camera/CameraInteractionState.h"
 #include "Camera/CameraManager.h"
+#include "Collision/HitInfo.h"
 #include "Core/Game.h"
 #include "Core/HitStop.h"
 

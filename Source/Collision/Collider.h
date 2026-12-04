@@ -5,6 +5,8 @@
 #include "Collision/HeightfieldCollider.h"
 #include "Collision/AttackSettings.h"
 
+struct HitInfo;
+
 using ColliderId = std::uint64_t;
 
 enum class ColliderType
@@ -29,13 +31,6 @@ enum class ColliderKind
     Attack, // 攻撃判定用
     Stage,  // ステージの当たり判定用
     Sensor  // センサー判定用
-};
-
-// 命中時点の値だけを保持する。攻撃者や Collider の寿命には依存しない。
-struct HitInfo
-{
-    AttackSettings Attack;
-    Vector3 Direction = Vector3::Forward;
 };
 
 struct Collider

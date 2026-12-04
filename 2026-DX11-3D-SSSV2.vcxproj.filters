@@ -372,6 +372,9 @@
     <ClInclude Include="Source\Collision\Collider.h">
       <Filter>Source\Collision</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Collision\HitInfo.h">
+      <Filter>Source\Collision</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Collision\HeightfieldCollider.h">
       <Filter>Source\Collision</Filter>
     </ClInclude>
@@ -2132,10 +2135,16 @@
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Stage\Flow\DoorCutscene.h">
+    <ClInclude Include="Source\Scene\Stage\Flow\StageCutscene.h">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Scene\Stage\Flow\DoorCutscene.cpp">
+    <ClInclude Include="Source\Scene\Stage\Flow\StageDoor.h">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Stage\Flow\StageCutscene.cpp">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\Stage\Flow\StageDoor.cpp">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClCompile>
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp">

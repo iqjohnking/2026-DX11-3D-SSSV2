@@ -2,15 +2,18 @@
 
 #include <cstdint>
 #include <memory>
-#include "Scene/SceneBase.h"
+#include <string>
+#include "Scene/SceneName.h"
 
 class Game;
+class SceneBase;
 
 // 現在の SceneBase を所有し、ゲーム更新の境界で切り替える。
 class SceneManager final
 {
 public:
     static std::shared_ptr<SceneManager> GetInstance();
+    ~SceneManager();
     SceneManager(const SceneManager&) = delete;
     SceneManager& operator=(const SceneManager&) = delete;
     void ChangeScene(std::unique_ptr<SceneBase> scene);
@@ -25,7 +28,7 @@ public:
 
 private:
     friend class Game;
-    SceneManager() = default;
+    SceneManager();
     bool ApplyPendingScene(Game& game, std::string& error);
     void Shutdown();
     bool InitializePreparedScene(Game& game, std::string& error);

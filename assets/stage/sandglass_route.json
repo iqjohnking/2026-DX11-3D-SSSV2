@@ -4567,48 +4567,88 @@
             "lightingBlendSeconds": 1.0
         }
     ],
-    "doorCutscene": {
-        "doorId": "training_court_gate",
-        "triggerEnemyIds": [
-            "object_2",
-            "object_3"
-        ],
-        "cameraPosition": [
-            -21.0,
-            9.0,
-            -53.5
-        ],
-        "cameraTarget": [
-            -24.0,
-            6.6,
-            -43.0
-        ],
-        "cameraBlendSeconds": 0.75,
-        "openSeconds": 2.6,
-        "holdSeconds": 0.45,
-        "dropDistance": 5.9,
-        "shakeDistance": 0.085,
-        "shakeFrequency": 9.0,
-        "smokeEffect": "TrainingGateSmoke",
-        "skippable": true,
-        "smokePositions": [
-            [
-                -27.3,
-                5.12,
-                -43.86
-            ],
-            [
-                -24.0,
-                5.12,
-                -43.86
-            ],
-            [
-                -20.7,
-                5.12,
-                -43.86
+    "locks": [
+        {
+            "id": "training_enemies",
+            "condition": {
+                "type": "defeatEnemies",
+                "enemyIds": [
+                    "object_2",
+                    "object_3"
+                ]
+            }
+        },
+        {
+            "id": "training_gate",
+            "condition": {
+                "type": "manual"
+            }
+        }
+    ],
+    "cutscenes": [
+        {
+            "id": "show_training_gate",
+            "lockId": "training_enemies",
+            "skippable": true,
+            "steps": [
+                {
+                    "type": "camera",
+                    "position": [
+                        -21.0,
+                        9.0,
+                        -53.5
+                    ],
+                    "target": [
+                        -24.0,
+                        6.6,
+                        -43.0
+                    ],
+                    "blendSeconds": 0.75
+                },
+                {
+                    "type": "unlock",
+                    "lockId": "training_gate"
+                },
+                {
+                    "type": "wait",
+                    "seconds": 3.05
+                },
+                {
+                    "type": "cameraBack",
+                    "blendSeconds": 0.75
+                }
             ]
-        ]
-    },
+        }
+    ],
+    "doors": [
+        {
+            "id": "training_court_gate_door",
+            "objectId": "training_court_gate",
+            "lockId": "training_gate",
+            "openSeconds": 2.6,
+            "dropDistance": 5.9,
+            "shakeDistance": 0.085,
+            "shakeFrequency": 9.0,
+            "smokeEffect": "TrainingGateSmoke",
+            "smokePositions": [
+                [
+                    -27.3,
+                    5.12,
+                    -43.86
+                ],
+                [
+                    -24.0,
+                    5.12,
+                    -43.86
+                ],
+                [
+                    -20.7,
+                    5.12,
+                    -43.86
+                ]
+            ]
+        }
+    ],
     "railPaths": {
         "station_walkway": [
             [

@@ -281,21 +281,66 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {"lighting", {{"defaultProfileId", definition.DefaultLightingProfileId},
             {"blendSeconds", Number(definition.LightingBlendSeconds)}, {"profiles", std::move(lighting)}}},
         {"stageAreas", std::move(areas)}};
-    if (const std::optional<DoorCutsceneSettings>& cutscene = definition.DoorCutscene)
+    if (!definition.Locks.empty())
     {
-        Json smokePositions = Json::array();
-        for (const Vector3& position : cutscene->SmokePositions)
+        Json locks = Json::array();
+        for (const StageLockDefinition& lock : definition.Locks)
         {
-            smokePositions.push_back(Vector(position));
+            Json condition = {{"type", lock.Type == StageLockDefinition::Condition::Manual ? "manual" : "defeatEnemies"}};
+            if (lock.Type == StageLockDefinition::Condition::DefeatEnemies)
+            {
+                condition["enemyIds"] = lock.EnemyIds;
+            }
+            locks.push_back({{"id", lock.Id}, {"condition", std::move(condition)}});
         }
-        document["doorCutscene"] = {{"doorId", cutscene->DoorId},
-            {"triggerEnemyIds", cutscene->TriggerEnemyIds},
-            {"cameraPosition", Vector(cutscene->CameraPosition)}, {"cameraTarget", Vector(cutscene->CameraTarget)},
-            {"cameraBlendSeconds", Number(cutscene->CameraBlendSeconds)}, {"openSeconds", Number(cutscene->OpenSeconds)},
-            {"holdSeconds", Number(cutscene->HoldSeconds)}, {"dropDistance", Number(cutscene->DropDistance)},
-            {"shakeDistance", Number(cutscene->ShakeDistance)}, {"shakeFrequency", Number(cutscene->ShakeFrequency)},
-            {"smokeEffect", cutscene->SmokeEffect}, {"skippable", cutscene->IsSkippable},
-            {"smokePositions", std::move(smokePositions)}};
+        document["locks"] = std::move(locks);
+    }
+    if (!definition.Cutscenes.empty())
+    {
+        Json cutscenes = Json::array();
+        for (const StageCutsceneDefinition& cutscene : definition.Cutscenes)
+        {
+            Json steps = Json::array();
+            for (const StageCutsceneStep& step : cutscene.Steps)
+            {
+                switch (step.Type)
+                {
+                case StageCutsceneStep::Kind::Camera:
+                    steps.push_back({{"type", "camera"}, {"position", Vector(step.CameraPosition)},
+                        {"target", Vector(step.CameraTarget)}, {"blendSeconds", Number(step.Seconds)}});
+                    break;
+                case StageCutsceneStep::Kind::Unlock:
+                    steps.push_back({{"type", "unlock"}, {"lockId", step.LockId}});
+                    break;
+                case StageCutsceneStep::Kind::Wait:
+                    steps.push_back({{"type", "wait"}, {"seconds", Number(step.Seconds)}});
+                    break;
+                case StageCutsceneStep::Kind::CameraBack:
+                    steps.push_back({{"type", "cameraBack"}, {"blendSeconds", Number(step.Seconds)}});
+                    break;
+                }
+            }
+            cutscenes.push_back({{"id", cutscene.Id}, {"lockId", cutscene.LockId}, {"skippable", cutscene.IsSkippable},
+                {"steps", std::move(steps)}});
+        }
+        document["cutscenes"] = std::move(cutscenes);
+    }
+    if (!definition.Doors.empty())
+    {
+        Json doors = Json::array();
+        for (const StageDoorDefinition& door : definition.Doors)
+        {
+            Json smokePositions = Json::array();
+            for (const Vector3& position : door.SmokePositions)
+            {
+                smokePositions.push_back(Vector(position));
+            }
+            doors.push_back({{"id", door.Id}, {"objectId", door.ObjectId}, {"lockId", door.LockId},
+                {"openSeconds", Number(door.OpenSeconds)}, {"dropDistance", Number(door.DropDistance)},
+                {"shakeDistance", Number(door.ShakeDistance)}, {"shakeFrequency", Number(door.ShakeFrequency)},
+                {"smokeEffect", door.SmokeEffect}, {"smokePositions", std::move(smokePositions)}});
+        }
+        document["doors"] = std::move(doors);
     }
     if (!definition.RailPaths.empty())
     {

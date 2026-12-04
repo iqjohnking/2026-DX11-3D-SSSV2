@@ -1,44 +1,72 @@
 ﻿#include "Core/Game.h"
 
+#include <Windows.h>
+#include <SimpleMath.h>
+
+#include <algorithm>
 #if defined(_DEBUG)
-#include <chrono>
+#include <chrono>y94
+#include <ratio>
 #endif
 #include <cmath>
-#include <algorithm>
+#include <cstdint>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #if defined(_DEBUG)
+#include "Collision/HitInfo.h"
 #include "Tools/Debug/DebugManager.h"
 #include "Tools/Editor/Scene/ImGui_SceneEditor.h"
+#include "Tools/Editor/Scene/SceneEditor.h"
+#include "Tools/Editor/Scene/ScenePlacementTool.h"
+#include "Tools/ImGui_ToolLayout.h"
 #endif
+#include "Audio/SoundDefinition.h"
 #include "Audio/SoundDefinitionsLoader.h"
 #include "Audio/SoundManager.h"
 
+#include "Camera/Camera.h"
 #include "Camera/CameraManager.h"
+#include "Camera/GameplayCameraSettings.h"
 #include "Camera/GameplayCameraSettingsLoader.h"
 
 #include "Collision/CollisionSystem.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
+#include "Core/Preferences/PlayerPreferences.h"
 
 #include "Graphics/Device/Renderer.h"
+#include "Graphics/Material/ObjectOutlineSettings.h"
 #include "Graphics/Particles/ParticleManager.h"
+#include "Graphics/Passes/FootprintSettings.h"
 #include "Graphics/Passes/FootprintSettingsLoader.h"
+#include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
+#include "Graphics/Passes/Shadow/ShadowMapPass.h"
+#include "Graphics/Settings/RenderingSettingsData.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
 #include "Input/InputActions.h"
 #include "Input/InputManager.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
+#include "Object/ObjectBase.h"
 #include "Object/ObjectManager.h"
 #include "Object/Projectile/BulletManager.h"
 
 #include "Resource/ResourceManager.h"
 
 #include "Scene/Flow/SceneFlowLoader.h"
+#include "Scene/SceneBase.h"
 #include "Scene/SceneManager.h"
+#include "Scene/SceneName.h"
 
 #include "UI/Loading/LoadingScreen.h"
 #include "UI/Pause/PauseMenu.h"
+#include "UI/UiTextData.h"
 
 std::shared_ptr<Game> Game::GetInstance()
 {

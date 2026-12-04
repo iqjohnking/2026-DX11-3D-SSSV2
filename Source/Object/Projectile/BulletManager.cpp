@@ -8,6 +8,7 @@
 
 #include "Collision/CollisionGeometry.h"
 #include "Collision/CollisionSystem.h"
+#include "Collision/HitInfo.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"

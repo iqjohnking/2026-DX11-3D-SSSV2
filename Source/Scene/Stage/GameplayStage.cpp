@@ -1,5 +1,6 @@
 ﻿#include "Scene/Stage/GameplayStage.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -46,7 +47,10 @@ bool GameplayStage::PreloadResources(const std::atomic_bool& cancelled, std::str
         error = "Level.wind.effect: " + error;
         return false;
     }
-    if (!DoorCutscene::PreloadResources(m_Definition.DoorCutscene, cancelled, error)) return false;
+    for (const StageDoorDefinition& door : m_Definition.Doors)
+    {
+        if (!StageDoor::PreloadResources(door, cancelled, error)) return false;
+    }
     m_GroundIndicatorTexture = PlayerGroundIndicator::LoadCircleTexture(error);
     return m_GroundIndicatorTexture && !cancelled.load();
 }
@@ -64,7 +68,7 @@ bool GameplayStage::Initialize(Game& game, std::string& error)
     m_AreaController.Reset();
     m_IsParticleGroundQueryReady = false;
     m_Cutscenes.Stop();
-    m_HasPlayedDoorCutscene = false;
+    m_PendingCutscenes.clear();
     m_DefinitionApplier = &game.GetSceneDefinitionApplier();
     if (!m_DefinitionApplier->CreateObjects(game, m_Definition, m_GroundIndicatorTexture, error)) return false;
     m_GroundIndicatorTexture.reset();
@@ -94,18 +98,39 @@ bool GameplayStage::Initialize(Game& game, std::string& error)
 #if defined(_DEBUG)
     m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
 #endif
-    if (!StartWind(error) || !m_DoorCutscene.Initialize(definition.DoorCutscene, error)) return false;
+    if (!StartWind(error)) return false;
+
+    m_Locks.clear();
+    for (const StageLockDefinition& lock : definition.Locks)
+    {
+        m_Locks.push_back({lock, false});
+    }
+    m_Doors.clear();
+    m_Doors.resize(definition.Doors.size());
+    for (std::size_t index = 0; index < definition.Doors.size(); ++index)
+    {
+        if (!m_Doors[index].Initialize(definition.Doors[index], error)) return false;
+    }
+    m_StageCutscenes.clear();
+    for (const StageCutsceneDefinition& cutscene : definition.Cutscenes)
+    {
+        m_StageCutscenes.push_back(std::make_unique<StageCutscene>(cutscene, [this](const std::string& lockId) { Unlock(lockId); }));
+    }
     const std::optional<StageAreaSelection> selection = ApplyPlayerAreaSettings(game);
     m_LightingRequest = LightingRequest{
         selection ? selection->LightingSettings : definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f };
     return true;
 }
 
-void GameplayStage::Update(Game& game)
+void GameplayStage::Update(Game& game, float deltaTime)
 {
-    if (IsGameplayActive() && m_DefinitionApplier)
+    if (!IsGameplayActive() || !m_DefinitionApplier) return;
+
+    UpdateGameplay(game);
+    // このフレームで演出が始まったら、扉は UpdatePresentation で進める。
+    if (IsGameplayActive() && !game.IsPaused())
     {
-        UpdateGameplay(game);
+        UpdateDoors(deltaTime);
     }
 }
 
@@ -174,7 +199,8 @@ void GameplayStage::UpdateGameplay(Game& game)
     }
     if (!game.IsPaused())
     {
-        TryBeginDoorCutscene();
+        UpdateLocks();
+        PlayPendingCutscene();
     }
 }
 
@@ -183,26 +209,75 @@ void GameplayStage::UpdatePresentation(float realDeltaTime)
     // 扉の演出は完了すれば遊びに戻るだけなので、完了を受け取るのは勝利の流れだけ。
     const CutsceneBase* finishedCutscene = m_Cutscenes.Update(realDeltaTime);
     m_FlowController.UpdatePresentation(realDeltaTime, finishedCutscene);
+    UpdateDoors(realDeltaTime);
+    // 演出が開いたロックで次の演出が待っていれば、遊びへ戻さずに続けて再生する。
+    if (m_FlowController.IsGameplayActive())
+    {
+        PlayPendingCutscene();
+    }
 }
 
-void GameplayStage::TryBeginDoorCutscene()
+void GameplayStage::UpdateLocks()
 {
-    const std::optional<DoorCutsceneSettings>& cutscene = GetDefinition().DoorCutscene;
-    if (m_HasPlayedDoorCutscene || !cutscene || !m_DefinitionApplier) return;
-
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    if (!player || !player->IsActive() || !player->IsAlive()) return;
+    if (!player || !player->IsActive() || !player->IsAlive() || !m_DefinitionApplier) return;
 
-    // 敵は撃破演出の後で世界から外れる。見つからなくなった時点を倒したとみなす。
-    for (const std::string& enemyId : cutscene->TriggerEnemyIds)
+    for (const LockState& lock : m_Locks)
     {
-        if (m_DefinitionApplier->FindObject(enemyId)) return;
-    }
+        if (lock.IsUnlocked || lock.Definition.Type != StageLockDefinition::Condition::DefeatEnemies) continue;
 
-    const std::shared_ptr<ObjectBase> door = m_DefinitionApplier->FindObject(cutscene->DoorId);
-    m_DoorCutscene.SetDoor(door);
+        // 敵は撃破演出の後で世界から外れる。見つからなくなった時点を倒したとみなす。
+        const std::vector<std::string>& enemyIds = lock.Definition.EnemyIds;
+        const bool isDefeated = std::none_of(enemyIds.begin(), enemyIds.end(),
+            [this](const std::string& id) { return m_DefinitionApplier->FindObject(id) != nullptr; });
+        if (isDefeated)
+        {
+            // Unlock は m_Locks の要素を書き換えるだけで、配列は変えない。
+            Unlock(lock.Definition.Id);
+        }
+    }
+}
+
+void GameplayStage::Unlock(const std::string& lockId)
+{
+    const auto found = std::find_if(m_Locks.begin(), m_Locks.end(),
+        [&lockId](const LockState& lock) { return lock.Definition.Id == lockId; });
+    if (found == m_Locks.end() || found->IsUnlocked) return;
+
+    found->IsUnlocked = true;
+    for (StageDoor& door : m_Doors)
+    {
+        if (door.GetDefinition().LockId == lockId && m_DefinitionApplier)
+        {
+            door.Open(m_DefinitionApplier->FindObject(door.GetDefinition().ObjectId));
+        }
+    }
+    for (const std::unique_ptr<StageCutscene>& cutscene : m_StageCutscenes)
+    {
+        if (cutscene->GetDefinition().LockId == lockId)
+        {
+            m_PendingCutscenes.push_back(cutscene.get());
+        }
+    }
+}
+
+void GameplayStage::PlayPendingCutscene()
+{
+    if (m_PendingCutscenes.empty() || m_Cutscenes.IsPlaying()) return;
+
     // 開始に失敗したら、次のフレームで再試行する。
-    m_HasPlayedDoorCutscene = m_Cutscenes.Play(m_DoorCutscene);
+    if (m_Cutscenes.Play(*m_PendingCutscenes.front()))
+    {
+        m_PendingCutscenes.pop_front();
+    }
+}
+
+void GameplayStage::UpdateDoors(float deltaTime)
+{
+    for (StageDoor& door : m_Doors)
+    {
+        door.Update(deltaTime);
+    }
 }
 
 void GameplayStage::SkipCutscene()
@@ -210,6 +285,11 @@ void GameplayStage::SkipCutscene()
     if (!m_Cutscenes.CanSkip()) return;
 
     const CutsceneBase* skippedCutscene = m_Cutscenes.Skip();
+    // 飛ばした演出が開いた扉も、開き切った状態にする。
+    for (StageDoor& door : m_Doors)
+    {
+        door.Finish();
+    }
     m_FlowController.UpdatePresentation(0.0f, skippedCutscene);
 }
 

@@ -87,22 +87,50 @@ struct StageAreaDefinition
     AreaMovementSettings MovementSettings;
 };
 
-struct DoorCutsceneSettings
+// 条件がそろうと一度だけ開く。開いた時に何が起きるかは、このロックを聞く演出と扉が決める。
+struct StageLockDefinition
 {
-    std::string DoorId;
-    // ここに挙げた敵がすべて倒され、世界から消えたら演出を始める。
-    std::vector<std::string> TriggerEnemyIds;
+    enum class Condition { DefeatEnemies, Manual };
+    std::string Id;
+    // Manual は演出の Unlock 手順でだけ開く。
+    Condition Type = Condition::Manual;
+    // DefeatEnemies の対象。すべて倒され、世界から消えたら開く。
+    std::vector<std::string> EnemyIds;
+};
+
+struct StageCutsceneStep
+{
+    enum class Kind { Camera, Unlock, Wait, CameraBack };
+    Kind Type = Kind::Wait;
     DirectX::SimpleMath::Vector3 CameraPosition{};
     DirectX::SimpleMath::Vector3 CameraTarget{};
-    float CameraBlendSeconds = 0.0f;
+    // Camera・CameraBack は移る秒数、Wait は待つ秒数。
+    float Seconds = 0.0f;
+    // Unlock で開くロック。
+    std::string LockId;
+};
+
+// 聞いているロックが開くと再生する。どこを映し、どのロックを開くかは手順で決める。
+struct StageCutsceneDefinition
+{
+    std::string Id;
+    std::string LockId;
+    bool IsSkippable = false;
+    std::vector<StageCutsceneStep> Steps;
+};
+
+// 聞いているロックが開くと、自分で揺れながら沈んで煙を出す。カメラには触れない。
+struct StageDoorDefinition
+{
+    std::string Id;
+    std::string ObjectId;
+    std::string LockId;
     float OpenSeconds = 0.0f;
-    float HoldSeconds = 0.0f;
     float DropDistance = 0.0f;
     float ShakeDistance = 0.0f;
     float ShakeFrequency = 0.0f;
     std::string SmokeEffect;
     std::vector<DirectX::SimpleMath::Vector3> SmokePositions;
-    bool IsSkippable = false;
 };
 
 // ゲームの読み込みとエディターが共用する、ステージ全体の配置データ。
@@ -147,7 +175,9 @@ struct SceneDefinition
     std::optional<DustVeilSettings> DustVeil;
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
-    std::optional<DoorCutsceneSettings> DoorCutscene;
+    std::vector<StageLockDefinition> Locks;
+    std::vector<StageCutsceneDefinition> Cutscenes;
+    std::vector<StageDoorDefinition> Doors;
     std::map<std::string, std::vector<DirectX::SimpleMath::Vector3>> RailPaths;
     AreaMovementSettings DefaultMovementSettings;
     std::string DefaultCameraProfileId = "default";
