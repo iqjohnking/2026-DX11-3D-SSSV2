@@ -16,7 +16,12 @@ class ObjectManager;
 class SceneEditor;
 class SceneDefinitionApplier;
 
-enum class GizmoCategory { Colliders, Triggers, FootIK, AreaBounds, Selection, Normals, Count };
+// Player 以降は Collider / Trigger を持ち主の物件の種類で絞り込む。
+enum class GizmoCategory
+{
+    Colliders, Triggers, FootIK, AreaBounds, Selection, Normals,
+    Player, Enemies, Ground, Stage, Projectiles, OtherObjects, Count
+};
 
 // すべて CPU 側の計測値。GPU の実行時間は含まない。
 struct FramePerformance
@@ -73,7 +78,12 @@ private:
     bool m_IsInitialized = false;
     bool m_IsVisible = true;
     bool m_IsGizmosVisible = false;
-    std::array<bool, static_cast<std::size_t>(GizmoCategory::Count)> m_GizmoSelected{true, true, true, true, true, false};
+    using GizmoSelection = std::array<bool, static_cast<std::size_t>(GizmoCategory::Count)>;
+    // 地面は範囲が広く線が多いので、既定では表示しない。
+    static constexpr GizmoSelection kDefaultGizmoSelected{
+        true, true, true, true, true, false,
+        true, true, false, true, true, true};
+    GizmoSelection m_GizmoSelected = kDefaultGizmoSelected;
     float m_NormalDebugLength = 0.05f;
     bool m_CanSaveSettings = true;
     std::filesystem::path m_SettingsPath;

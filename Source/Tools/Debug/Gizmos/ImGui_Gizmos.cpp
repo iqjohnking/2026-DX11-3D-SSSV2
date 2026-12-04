@@ -23,11 +23,16 @@ void ImGui_Gizmos::Draw(DebugManager& debug)
         ImGui::TextWrapped("F2 preserves category choices. F3 only hides tool windows.");
         ImGui::Separator();
         constexpr std::array<const char*, static_cast<std::size_t>(GizmoCategory::Count)> labels = {
-            "Colliders", "Triggers", "Foot IK Visualization", "Area bounds", "Selection highlight outside F1", "Model normals"
+            "Colliders", "Triggers", "Foot IK Visualization", "Area bounds", "Selection highlight outside F1", "Model normals",
+            "Player", "Enemies", "Ground (heavy)", "Stage (platforms, buildings)", "Projectiles", "Other objects"
         };
         for (std::size_t index = 0; index < labels.size(); ++index)
         {
             const GizmoCategory category = static_cast<GizmoCategory>(index);
+            if (category == GizmoCategory::Player)
+            {
+                ImGui::SeparatorText("Collider / Trigger owners");
+            }
             bool isSelected = debug.IsGizmoSelected(category);
             if (ImGui::Checkbox(labels[index], &isSelected))
             {

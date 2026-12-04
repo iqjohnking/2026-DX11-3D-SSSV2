@@ -16,9 +16,14 @@
 
 #include "File/JsonFile.h"
 
+#include "Object/Character/EnemyBase.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
+#include "Object/Character/PlayableCharacterBase.h"
 #include "Object/ObjectManager.h"
+#include "Object/Projectile/ProjectileBase.h"
 #include "Object/Terrain/StageBuilding.h"
+#include "Object/Terrain/StageGround.h"
+#include "Object/Terrain/StageTerrainBase.h"
 
 #include "Graphics/Device/Renderer.h"
 
@@ -38,6 +43,20 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND window, UINT m
 
 namespace
 {
+    // F2 で Collider を絞り込むための、持ち主の物件の種類。
+    GizmoCategory GetObjectGizmoCategory(const ObjectBase& object)
+    {
+        if (dynamic_cast<const PlayableCharacterBase*>(&object)) return GizmoCategory::Player;
+        if (dynamic_cast<const EnemyBase*>(&object)) return GizmoCategory::Enemies;
+        if (dynamic_cast<const StageGround*>(&object)) return GizmoCategory::Ground;
+        if (dynamic_cast<const StageTerrainBase*>(&object) || dynamic_cast<const StageBuilding*>(&object))
+        {
+            return GizmoCategory::Stage;
+        }
+        if (dynamic_cast<const ProjectileBase*>(&object)) return GizmoCategory::Projectiles;
+        return GizmoCategory::OtherObjects;
+    }
+
     // F2 の判定表示の色。種類で色を分け、無効な判定は薄く描いて「今は効いていない」ことを示す。
     ImU32 GetColliderGizmoColor(const Collider& collider)
     {
@@ -323,6 +342,11 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
                 DrawFootIK(lucian->GetAnimationController().GetFootIKDebugLegs(), drawer);
             }
         }
+        // 持ち主の種類が非表示なら、線の生成ごと省く。
+        if (!IsGizmoSelected(GetObjectGizmoCategory(*object)))
+        {
+            continue;
+        }
         for (const Collider& collider : object->GetColliders())
         {
             const bool isTrigger = collider.IsTrigger();
@@ -478,7 +502,7 @@ void DebugManager::Shutdown()
     ImGui::DestroyContext();
     m_IsInitialized = false;
     m_IsGizmosVisible = false;
-    m_GizmoSelected = {true, true, true, true, true, false};
+    m_GizmoSelected = kDefaultGizmoSelected;
     m_NormalDebugLength = 0.05f;
     m_Performance = {};
     m_Fps = 0.0f;
