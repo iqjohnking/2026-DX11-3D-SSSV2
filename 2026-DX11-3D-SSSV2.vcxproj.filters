@@ -65,6 +65,7 @@
     <Filter Include="Source\Object\Character\EnemyRobot\Data" />
     <Filter Include="Source\Object\Character\Lucian\Action" />
     <Filter Include="Source\Object\Character\Lucian\Animation" />
+    <Filter Include="Source\Object\Character\Lucian\Camera" />
     <Filter Include="Source\Object\Character\Lucian\Combat" />
     <Filter Include="Source\Object\Character\Lucian\Data" />
     <Filter Include="Source\Object\Character\Lucian\Equipment" />
@@ -1254,6 +1255,12 @@
     </ClInclude>
     <ClCompile Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.cpp">
       <Filter>Source\Object\Character\Lucian\Combat</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Object\Character\Lucian\Camera\LucianCameraOffsets.h">
+      <Filter>Source\Object\Character\Lucian\Camera</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Character\Lucian\Camera\LucianCameraOffsets.cpp">
+      <Filter>Source\Object\Character\Lucian\Camera</Filter>
     </ClCompile>
     <ClInclude Include="Source\Object\Character\HitTargetRecord.h">
       <Filter>Source\Object\Character</Filter>

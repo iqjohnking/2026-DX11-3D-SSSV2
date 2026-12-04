@@ -204,7 +204,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     const bool isRunning = (m_ActionState == ActionState::Locomotion) && (animationController.GetAnimationState() == Animation::Run);
     if (!m_Character.IsInputEnabled() || !movementAfterUpdate.IsGrounded() || (!isDashingForward && !isRunning))
     {
-        m_Character.ReleaseCameraShot(LucianCharacter::CameraShotRelease::RunOnly);
+        m_Character.m_CameraOffsets.ReleaseShots(LucianCameraOffsets::ShotRelease::RunOnly);
     }
     UpdateEarlyTransition(input);
 }

@@ -6,6 +6,7 @@
 #include "Graphics/Material/ModelAppearance.h"
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 #include "Object/Character/Lucian/LucianLockOn.h"
+#include "Object/Character/Lucian/Camera/LucianCameraOffsets.h"
 #include "Object/Character/Lucian/Combat/LucianAttackColliders.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
@@ -80,8 +81,8 @@ public:
     std::uint64_t GetLockOnTargetId() const override { return m_LockOn.GetTargetId(); }
     // カメラと子機は同じ受撃判定の中心を使う。失効した対象は返さない。
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
-    DirectX::SimpleMath::Vector3 GetCameraPivotOffset() const override { return m_CameraPivotOffset; }
-    CameraShotOffset GetCameraShotOffset() const override;
+    DirectX::SimpleMath::Vector3 GetCameraPivotOffset() const override { return m_CameraOffsets.GetPivotOffset(); }
+    CameraShotOffset GetCameraShotOffset() const override { return m_CameraOffsets.GetShotOffset(); }
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const override;
     const CameraLockFramingSettings& GetCameraLockFramingSettings() const override
     { return m_LockFraming; }
@@ -111,7 +112,7 @@ public:
     void SetEarSpringSettings(const BoneSpringSettings& settings) { m_SecondaryMotion.SetEarSpringSettings(settings); }
     bool IsSkirtBoneSpringEnabled() const { return m_SecondaryMotion.IsSkirtBoneSpringEnabled(); }
     // 編集中の運鏡をすぐ試す。Action は始めないので、今の Action が終われば一緒に退出する。
-    void PreviewCameraShot(const LucianCameraShotSettings& shot) { StartCameraShot(shot); }
+    void PreviewCameraShot(const LucianCameraShotSettings& shot) { m_CameraOffsets.StartShot(shot); }
 #endif
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
@@ -173,11 +174,6 @@ private:
     // podAimInput は 2D 区画で子機の向きを決めるスティックの値。入力を受けない更新では 0。
     void UpdateWeapons(float deltaTime, const DirectX::SimpleMath::Vector3& podAimInput = DirectX::SimpleMath::Vector3::Zero);
     void UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime);
-    // Camera: イベントの運鏡。新しい運鏡は今の重みから入り直し、Action の終了で退出を始める。
-    enum class CameraShotRelease { All, ExceptRun, RunOnly };
-    void StartCameraShot(const LucianCameraShotSettings& shot, bool isHeldThroughRun = false);
-    void ReleaseCameraShot(CameraShotRelease release);
-    void UpdateCameraShot(float deltaTime);
     bool IsPodHoldGripActive() const;
     DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
     DirectX::SimpleMath::Matrix GetPodHoldGripShakeOffset(const DirectX::SimpleMath::Matrix& hitWorld) const;
@@ -274,25 +270,8 @@ private:
     LucianDrone m_Drone;
     // 0 は主役の正面、1 は画面中央を狙う。3D の非ロック時だけ動く。
     float m_DroneAimBlend = 0.0f;
-    // 上を向くときにカメラの支点を子機へ寄せる量（0 から 1、ゆっくり追う）と、その結果のずらし。
-    float m_DroneCameraBlend = 0.0f;
-    DirectX::SimpleMath::Vector3 m_CameraPivotOffset = DirectX::SimpleMath::Vector3::Zero;
-    // 再生中の運鏡（設定の写し）。区間は入る（維持を含む）か退出のどちらかで、経過秒はその区間の始めから数える。
-    // 同じフレームに始まった運鏡は同時に働き、効果を足し合わせる。別のフレームで始まった運鏡は前のものを置き換える。
-    struct ActiveCameraShot
-    {
-        LucianCameraShotSettings Settings;
-        bool IsHeldThroughRun = false;
-        bool IsReleased = false;
-        float Seconds = 0.0f;
-        float StartWeight = 0.0f;
-        float Weight = 0.0f;
-    };
-    std::vector<ActiveCameraShot> m_CameraShots;
-    // 運鏡を始めた最後のフレーム番号と、そのとき置き換えた運鏡から引き継いだ重み。
-    std::uint64_t m_CameraShotFrame = 0;
-    std::uint64_t m_CameraFrame = 0;
-    float m_CameraShotCarryWeight = 0.0f;
+    // カメラへ渡すずらし（Camera: イベントの運鏡と、子機で上を向く時の支点の寄せ）。Action制御が運鏡を始め、退出させる。
+    LucianCameraOffsets m_CameraOffsets;
     LucianSword m_Sword;
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。
     LucianSwordSlashes m_SwordSlashes;

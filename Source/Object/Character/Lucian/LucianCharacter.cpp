@@ -508,28 +508,6 @@ bool LucianCharacter::StartAnimationPreview(LucianAnimationState fromAnimation)
 }
 #endif
 
-void LucianCharacter::StartCameraShot(const LucianCameraShotSettings& shot, bool isHeldThroughRun)
-{
-    // 別のフレームで始まった運鏡は置き換え、今の重みを新しい運鏡へ引き継ぐ。同じフレームの運鏡は並べて働かせる。
-    if (m_CameraShotFrame != m_CameraFrame || m_CameraShots.empty())
-    {
-        float carryWeight = 0.0f;
-        for (const ActiveCameraShot& active : m_CameraShots)
-        {
-            carryWeight = std::max(carryWeight, active.Weight);
-        }
-        m_CameraShots.clear();
-        m_CameraShotCarryWeight = carryWeight;
-        m_CameraShotFrame = m_CameraFrame;
-    }
-    ActiveCameraShot active;
-    active.Settings = shot;
-    active.IsHeldThroughRun = isHeldThroughRun;
-    active.StartWeight = m_CameraShotCarryWeight;
-    active.Weight = m_CameraShotCarryWeight;
-    m_CameraShots.push_back(active);
-}
-
 bool LucianCharacter::BeginVictory(const VictoryAnimationSettings& settings)
 {
     if (!IsAlive() || !m_AnimationController.PlayVictory(settings.Name, settings.BlendSeconds, settings.Speed)) return false;
@@ -566,7 +544,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     if (!std::isfinite(gameDeltaTime) || gameDeltaTime < 0.0f ||
         !std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
     // 運鏡はゲーム時間で進める。今回のイベントが始めた運鏡は次のフレームから重みを持つ。死亡中も退出を続ける。
-    UpdateCameraShot(gameDeltaTime);
+    m_CameraOffsets.UpdateShots(gameDeltaTime);
     // 死亡中は通常移動や重力を通さず、演出だけを進める。
     if (!IsAlive())
     {
@@ -1574,70 +1552,11 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
 
 void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime)
 {
-    // 上を向く間は、主角の体に視界を塞がれないよう、カメラの支点を子機のほうへゆっくり寄せる。
+    // 3D で子機を手放して上を向いている間だけ、支点を子機の追従位置へ寄せる。寄せ方は LucianCameraOffsets が持つ。
     const bool isCameraAimingUp = !is2D && !isLockedOn && !m_Drone.IsInHand();
-    const float cameraBlendTarget = isCameraAimingUp ? m_DroneAimBlend : 0.0f;
-    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-    m_DroneCameraBlend += (cameraBlendTarget - m_DroneCameraBlend) *
-        (1.0f - std::exp(-m_Drone.GetAimCameraFollowSpeed() * safeDeltaTime));
     const Vector3& position = GetTransform().GetPosition();
-    m_CameraPivotOffset = (m_Drone.GetCurrentFollowPosition(position, droneYaw) - position) *
-        m_DroneCameraBlend;
-}
-
-void LucianCharacter::ReleaseCameraShot(CameraShotRelease release)
-{
-    for (ActiveCameraShot& active : m_CameraShots)
-    {
-        if (active.IsReleased) continue;
-        if (release == CameraShotRelease::ExceptRun && active.IsHeldThroughRun) continue;
-        if (release == CameraShotRelease::RunOnly && !active.IsHeldThroughRun) continue;
-
-        active.IsReleased = true;
-        active.Seconds = 0.0f;
-        active.StartWeight = active.Weight;
-    }
-}
-
-void LucianCharacter::UpdateCameraShot(float deltaTime)
-{
-    ++m_CameraFrame;
-    for (ActiveCameraShot& active : m_CameraShots)
-    {
-        const LucianCameraShotSettings& settings = active.Settings;
-        active.Seconds += deltaTime;
-        if (!active.IsReleased && !active.IsHeldThroughRun && !settings.IsHeldUntilActionEnd &&
-            active.Seconds >= settings.BlendInSeconds + settings.HoldSeconds)
-        {
-            const float overflowSeconds = active.Seconds - (settings.BlendInSeconds + settings.HoldSeconds);
-            active.IsReleased = true;
-            active.StartWeight = 1.0f;
-            active.Seconds = overflowSeconds;
-        }
-        const float blendSeconds = active.IsReleased ? settings.BlendOutSeconds : settings.BlendInSeconds;
-        const float targetWeight = active.IsReleased ? 0.0f : 1.0f;
-        float ratio = (blendSeconds > 0.0f) ? std::min(active.Seconds / blendSeconds, 1.0f) : 1.0f;
-        ratio = ratio * ratio * (3.0f - 2.0f * ratio);
-        active.Weight = active.StartWeight + (targetWeight - active.StartWeight) * ratio;
-    }
-    std::erase_if(m_CameraShots, [](const ActiveCameraShot& active) { return active.IsReleased && active.Weight <= 0.0f; });
-}
-
-CameraShotOffset LucianCharacter::GetCameraShotOffset() const
-{
-    CameraShotOffset total{};
-    for (const ActiveCameraShot& active : m_CameraShots)
-    {
-        const CameraShotOffset& offset = active.Settings.Offset;
-        const float weight = active.Weight;
-        total.Position += offset.Position * weight;
-        total.LookAt += offset.LookAt * weight;
-        total.ArmLength += offset.ArmLength * weight;
-        total.FieldOfViewDegrees += offset.FieldOfViewDegrees * weight;
-        total.YawDegrees += offset.YawDegrees * weight;
-        total.PitchDegrees += offset.PitchDegrees * weight;
-    }
-    return total;
+    m_CameraOffsets.UpdateDronePivot(m_Drone.GetCurrentFollowPosition(position, droneYaw) - position,
+        isCameraAimingUp ? m_DroneAimBlend : 0.0f, m_Drone.GetAimCameraFollowSpeed(), deltaTime);
 }
 
 FaceSDFDrawData LucianCharacter::GetFaceSDFDrawData(const Matrix& modelWorld) const

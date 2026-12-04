@@ -551,6 +551,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianSecondaryMotion.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Combat\LucianAttackColliders.cpp" />
+    <ClInclude Include="Source\Object\Character\Lucian\Camera\LucianCameraOffsets.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Camera\LucianCameraOffsets.cpp" />
     <ClInclude Include="Source\Object\Character\HitTargetRecord.h" />
     <ClInclude Include="Source\Graphics\Import\AnimationLoader.h" />
     <ClCompile Include="Source\Graphics\Import\AnimationLoader.cpp" />
