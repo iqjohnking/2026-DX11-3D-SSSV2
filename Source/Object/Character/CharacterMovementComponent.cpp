@@ -68,6 +68,28 @@ namespace
         return location.Segment;
     }
 
+    // 膠囊と地形の接触。Ramp は法線 Y が [minFaceNormalY, maxFaceNormalY] の面だけを見る。箱と円柱は面の法線を返す。
+    bool GetTerrainCapsuleContact(const BoundingCapsule& capsule, const Vector3& displacement, const Collider& collider,
+        float minFaceNormalY, float maxFaceNormalY, CollisionContact& outContact)
+    {
+        const bool isSweeping = displacement.LengthSquared() > 1.0e-6f;
+        switch (collider.type)
+        {
+        case ColliderType::OBB:
+            return isSweeping ? GetSweptCapsuleOBBEntryContact(capsule, displacement, collider.obb, outContact)
+                              : GetCapsuleOBBContact(capsule, collider.obb, outContact);
+        case ColliderType::Cylinder:
+            return isSweeping ? GetSweptCapsuleCylinderEntryContact(capsule, displacement, collider.cylinder, outContact)
+                              : GetCapsuleCylinderContact(capsule, collider.cylinder, outContact);
+        case ColliderType::Ramp:
+            return isSweeping
+                ? GetSweptCapsuleRampEntryContact(capsule, displacement, collider.ramp, outContact, minFaceNormalY, maxFaceNormalY)
+                : GetCapsuleRampContact(capsule, collider.ramp, outContact, minFaceNormalY, maxFaceNormalY);
+        default:
+            return false;
+        }
+    }
+
     // 候補の中で陥入が最も深い接触だけを保持する。
     struct DeepestContact
     {
@@ -105,8 +127,6 @@ struct CharacterMovementComponent::MovementStep
     static constexpr float kGroundProbeDistance = 0.08f; // 接地判定のための足元の高さ
     static constexpr float kCollisionSkinWidth = 0.001f; // 壁や天井の接触時に、キャラクターが少し押し出される距離
     static constexpr int kMinimumSupportSamples = 3; // 全種類の地面で共通の最小支持点数。段差の高さ以内なら 1 点でよい。
-    // cos(50度)。全種類の地面で共通の、歩ける最も急な面。これより急な面は壁、乗れば滑り落ちる。
-    static constexpr float kWalkableNormalY = 0.64278761f;
     static constexpr float kWalkableSlopeTangent = 1.19175359f; // tan(50度)
     static constexpr float kSteepSlopeSlideSpeed = 4.0f;
     // これ以下の法線 Y は垂直・下向きの面。上向きの面（床・急斜面）は足元の射線で、それ以外は膠囊の接触で扱う。
@@ -185,39 +205,17 @@ bool CharacterMovementComponent::MovementStep::FindCapsuleWallContact(
     const Vector3& horizontalDisplacement,
     CollisionContact& outContact) const
 {
-    const bool isSweeping = horizontalDisplacement.LengthSquared() > 1.0e-6f;
     // 接触の向きで分ける。上向きの接触（上面や縁の上に乗っている）は足元の射線が床・急斜面として扱う。
-    const auto isWall = [](const CollisionContact& contact)
-    {
-        return contact.Normal.y <= kVerticalFaceNormalY && contact.Normal.y > -kCeilingNormalThreshold;
-    };
     DeepestContact deepest;
-    for (const Collider& platform : m_Collision.Platforms)
+    for (const Collider& collider : m_Collision.Terrain)
     {
         CollisionContact contact{};
-        bool hasContact = false;
-        if (platform.type == ColliderType::OBB)
+        if (GetTerrainCapsuleContact(capsule, horizontalDisplacement, collider,
+                -kCeilingNormalThreshold, kVerticalFaceNormalY, contact) &&
+            contact.Normal.y <= kVerticalFaceNormalY && contact.Normal.y > -kCeilingNormalThreshold)
         {
-            hasContact = isSweeping
-                ? GetSweptCapsuleOBBEntryContact(capsule, horizontalDisplacement, platform.obb, contact)
-                : GetCapsuleOBBContact(capsule, platform.obb, contact);
+            deepest.Consider(contact);
         }
-        else if (platform.type == ColliderType::Cylinder)
-        {
-            hasContact = isSweeping
-                ? GetSweptCapsuleCylinderEntryContact(capsule, horizontalDisplacement, platform.cylinder, contact)
-                : GetCapsuleCylinderContact(capsule, platform.cylinder, contact);
-        }
-        if (hasContact && isWall(contact)) deepest.Consider(contact);
-    }
-    for (const RampCollider& ramp : m_Collision.Ramps)
-    {
-        CollisionContact contact{};
-        const bool hasContact = isSweeping
-            ? GetSweptCapsuleRampEntryContact(
-                capsule, horizontalDisplacement, ramp, contact, -kCeilingNormalThreshold, kVerticalFaceNormalY)
-            : GetCapsuleRampContact(capsule, ramp, contact, -kCeilingNormalThreshold, kVerticalFaceNormalY);
-        if (hasContact && isWall(contact)) deepest.Consider(contact);
     }
     outContact = deepest.Contact;
     return deepest.IsFound;
@@ -279,28 +277,10 @@ bool CharacterMovementComponent::MovementStep::FindSteepWallContact(
 bool CharacterMovementComponent::MovementStep::FindCeilingContact(const BoundingCapsule& capsule, CollisionContact& outContact) const
 {
     DeepestContact deepest;
-    for (const Collider& platform : m_Collision.Platforms)
+    for (const Collider& collider : m_Collision.Terrain)
     {
         CollisionContact contact{};
-        bool hasContact = false;
-        if (platform.type == ColliderType::OBB)
-        {
-            hasContact = GetCapsuleOBBContact(capsule, platform.obb, contact);
-        }
-        else if (platform.type == ColliderType::Cylinder)
-        {
-            hasContact = GetCapsuleCylinderContact(capsule, platform.cylinder, contact);
-        }
-        if (hasContact && contact.Normal.y <= -kCeilingNormalThreshold)
-        {
-            deepest.Consider(contact);
-        }
-    }
-
-    for (const RampCollider& ramp : m_Collision.Ramps)
-    {
-        CollisionContact contact{};
-        if (GetCapsuleRampContact(capsule, ramp, contact, -1.0f, -kCeilingNormalThreshold) &&
+        if (GetTerrainCapsuleContact(capsule, Vector3::Zero, collider, -1.0f, -kCeilingNormalThreshold, contact) &&
             contact.Normal.y <= -kCeilingNormalThreshold)
         {
             deepest.Consider(contact);

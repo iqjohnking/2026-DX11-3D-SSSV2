@@ -14,6 +14,8 @@ class CharacterMovementComponent final
 public:
     // 足元の段差を登れる高さ。0.5 倍の建物の屋上の縁（0.3）まで登れる。
     static constexpr float kMaxStepHeight = 0.3f;
+    // cos(50度)。全種類の地面で共通の、歩ける最も急な面。これより急な面は乗れば滑り落ちる。
+    static constexpr float kWalkableNormalY = 0.64278761f;
     struct Settings
     {
         // 調整値は各キャラクターの設定ファイルから設定する。

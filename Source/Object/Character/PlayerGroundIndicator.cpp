@@ -137,12 +137,12 @@ void PlayerGroundIndicator::Update(float deltaTime)
     const Vector3 position = character->GetTransform().GetPosition();
     EnvironmentSurfaceQuery::SurfaceHit hit;
     const StageCollisionData& collision = m_Collision.CollectStageCollision();
-    // 頭上の足場を除き、歩行可否に関係なく足元以下の最も高い面へ表示する。
-    m_IsSurfacePresent = EnvironmentSurfaceQuery::FindSurface(
+    // 頭上の足場を除き、歩行可否に関係なく足元から下へ最初に当たる面へ表示する。
+    m_IsSurfacePresent = EnvironmentSurfaceQuery::CastDown(
         collision,
         position,
-        position.y - m_Settings.SearchDepth,
         position.y + m_Settings.SurfaceTolerance,
+        position.y - m_Settings.SearchDepth,
         hit);
     // 一定の高さを超えたら表示を始め、着地するか地面が無くなるまで維持する。出入りはフェードで切り替える。
     if (movement.IsGrounded() || !m_IsSurfacePresent)

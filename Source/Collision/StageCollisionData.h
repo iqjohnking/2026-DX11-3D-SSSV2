@@ -7,8 +7,6 @@
 // 実行中の状態・所有権・オブジェクトポインターは保持しない。
 struct StageCollisionData
 {
-    std::vector<QuadCollider> WalkableSurfaces;
-    std::vector<Collider> Platforms;
-    std::vector<RampCollider> Ramps;
-    std::vector<HeightfieldCollider> Heightfields;
+    // Quad・OBB・円柱・Ramp・高度場。AABB は OBB に変換済み。面の役割は種類ではなく法線で決める。
+    std::vector<Collider> Terrain;
 };

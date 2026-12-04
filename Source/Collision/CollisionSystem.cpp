@@ -692,10 +692,7 @@ void CollisionSystem::RebuildStageCache() const
 {
     // 容量を残し、毎回の確保を避ける。
     m_StageColliders.clear();
-    m_StageData.WalkableSurfaces.clear();
-    m_StageData.Platforms.clear();
-    m_StageData.Ramps.clear();
-    m_StageData.Heightfields.clear();
+    m_StageData.Terrain.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
         if (!object->IsActive())
@@ -711,9 +708,11 @@ void CollisionSystem::RebuildStageCache() const
             m_StageColliders.push_back(collider);
             switch (collider.type)
             {
-            case ColliderType::Quad: m_StageData.WalkableSurfaces.push_back(collider.quad); break;
+            case ColliderType::Quad:
             case ColliderType::OBB:
-            case ColliderType::Cylinder: m_StageData.Platforms.push_back(collider); break;
+            case ColliderType::Cylinder:
+            case ColliderType::Ramp:
+            case ColliderType::Heightfield: m_StageData.Terrain.push_back(collider); break;
             case ColliderType::AABB:
             {
                 Collider platform;
@@ -725,11 +724,9 @@ void CollisionSystem::RebuildStageCache() const
                     size.x,
                     size.y,
                     size.z);
-                m_StageData.Platforms.push_back(std::move(platform));
+                m_StageData.Terrain.push_back(std::move(platform));
                 break;
             }
-            case ColliderType::Ramp: m_StageData.Ramps.push_back(collider.ramp); break;
-            case ColliderType::Heightfield: m_StageData.Heightfields.push_back(collider.heightfield); break;
             default: break;
             }
         }

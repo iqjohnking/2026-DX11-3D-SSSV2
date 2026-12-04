@@ -167,12 +167,7 @@ bool FootIK::FindContactSurface(
     // 補正の対象になるのは「地面 + SoleOffset + ContactRange」以下の判定点だけなので、探す下限も同じ高さにする。
     const float minY = sampleWorldPosition.y - std::max(contactRange + m_Settings.SoleOffset, 0.0f);
     const float maxY = sampleWorldPosition.y + std::max(m_Settings.SearchUp, 0.0f);
-    const bool isSurfacePresent = EnvironmentSurfaceQuery::FindSurface(
-        collision,
-        sampleWorldPosition,
-        minY,
-        maxY,
-        outSurface);
+    const bool isSurfacePresent = EnvironmentSurfaceQuery::CastDown(collision, sampleWorldPosition, maxY, minY, outSurface);
 
     // 判定に使った範囲と結果を記録する。面があっても高さの条件で補正しない場合がある。
     if (debugLeg)

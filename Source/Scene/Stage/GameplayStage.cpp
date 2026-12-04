@@ -363,7 +363,11 @@ void GameplayStage::UpdateParticleGroundQuery(Game& game)
 
     // shortcut: 高度場の地形だけを見る。平面・足場の上でも追従させたくなったら EnvironmentSurfaceQuery へ広げる。
     // 高度場は格子を共有しているので写しても軽い。地形を編集したら配置の番号が変わり、ここが呼び直される。
-    std::vector<HeightfieldCollider> fields = game.GetCollisionSystem().CollectStageCollision().Heightfields;
+    std::vector<HeightfieldCollider> fields;
+    for (const Collider& collider : game.GetCollisionSystem().CollectStageCollision().Terrain)
+    {
+        if (collider.type == ColliderType::Heightfield) fields.push_back(collider.heightfield);
+    }
     if (fields.empty())
     {
         particles->SetGroundHeightQuery(nullptr);

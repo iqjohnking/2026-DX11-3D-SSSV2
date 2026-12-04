@@ -47,9 +47,10 @@ bool EnemyRobotMeleeAIController::CanMove(const StageCollisionData& collision, c
     const Vector3 position = m_Character.GetTransform().GetPosition();
     const Vector3 destination = position + allowed;
     EnvironmentSurfaceQuery::SurfaceHit surface;
-    // 壁の判定は維持し、下りだけは許容落差まで着地面を探す。
-    return EnvironmentSurfaceQuery::FindSurface(collision, destination,
-        position.y - settings.MaxDropHeight, destination.y + settings.GroundProbeHeight, surface);
+    // 壁の判定は維持し、下りだけは許容落差まで着地面を探す。滑り落ちる急斜面は着地面にしない。
+    return EnvironmentSurfaceQuery::CastDown(collision, destination,
+        destination.y + settings.GroundProbeHeight, position.y - settings.MaxDropHeight, surface) &&
+        surface.Normal.y >= CharacterMovementComponent::kWalkableNormalY;
 }
 
 void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, float deltaTime)
