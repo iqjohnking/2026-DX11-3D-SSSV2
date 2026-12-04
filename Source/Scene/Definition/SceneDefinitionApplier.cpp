@@ -363,7 +363,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
     }
     if (definition.Boundary)
     {
-        game.GetObjectManager().Add(std::make_shared<StageBoundaryWall>(*definition.Boundary));
+        game.GetObjectManager().Add(std::make_shared<StageBoundaryWall>(definition.Boundary->Min, definition.Boundary->Max));
         game.GetObjectManager().ApplyPendingObjects();
     }
     // タイトルでは足元の表示を作らない。

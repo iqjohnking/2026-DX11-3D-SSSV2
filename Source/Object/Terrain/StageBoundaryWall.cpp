@@ -1,7 +1,5 @@
 ﻿#include "Object/Terrain/StageBoundaryWall.h"
 
-#include "Scene/Definition/SceneDefinition.h"
-
 using namespace DirectX::SimpleMath;
 
 namespace
@@ -13,12 +11,12 @@ namespace
     constexpr float kTopY = 300.0f;
 }
 
-StageBoundaryWall::StageBoundaryWall(const StageBoundarySettings& boundary)
+StageBoundaryWall::StageBoundaryWall(const Vector2& min, const Vector2& max)
 {
     const float height = kTopY - kBottomY;
     const float centerY = (kTopY + kBottomY) * 0.5f;
-    const Vector2 center = (boundary.Min + boundary.Max) * 0.5f;
-    const Vector2 size = boundary.Max - boundary.Min;
+    const Vector2 center = (min + max) * 0.5f;
+    const Vector2 size = max - min;
     const float half = kThickness * 0.5f;
     // X 方向の壁は角まで延ばし、四隅に隙間を作らない。
     const auto addWall = [&](const Vector3& wallCenter, float width, float depth)
@@ -29,8 +27,8 @@ StageBoundaryWall::StageBoundaryWall(const StageBoundarySettings& boundary)
         wall.obb = SetOBB(Vector3::Zero, wallCenter, width, height, depth);
         AddCollider(std::move(wall));
     };
-    addWall({boundary.Min.x - half, centerY, center.y}, kThickness, size.y + kThickness * 2.0f);
-    addWall({boundary.Max.x + half, centerY, center.y}, kThickness, size.y + kThickness * 2.0f);
-    addWall({center.x, centerY, boundary.Min.y - half}, size.x, kThickness);
-    addWall({center.x, centerY, boundary.Max.y + half}, size.x, kThickness);
+    addWall({min.x - half, centerY, center.y}, kThickness, size.y + kThickness * 2.0f);
+    addWall({max.x + half, centerY, center.y}, kThickness, size.y + kThickness * 2.0f);
+    addWall({center.x, centerY, min.y - half}, size.x, kThickness);
+    addWall({center.x, centerY, max.y + half}, size.x, kThickness);
 }

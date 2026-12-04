@@ -64,5 +64,6 @@ private:
     std::uint32_t m_FootstepCount = 0;
     Faction m_Faction;
     int m_MaxHealth;
+    // 構築時に m_MaxHealth の値で初期化するため、その後に宣言する。
     int m_Health;
 };
