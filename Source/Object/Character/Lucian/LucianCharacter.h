@@ -119,8 +119,7 @@ public:
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
     LucianAnimationController& GetAnimationController() { return m_AnimationController; }
     const LucianAnimationController& GetAnimationController() const { return m_AnimationController; }
-    // objects は Game の世界管理。Lucian が破棄されるまで有効でなければならない。
-    LucianCharacter(ObjectManager& objects, CollisionSystem& collision);
+    LucianCharacter();
     bool Initialize(std::string& error);
     void SetTransform(const Transform& transform) override;
     void Update(float deltaTime) override;
@@ -204,9 +203,6 @@ private:
     FaceSDFDrawData GetFaceSDFDrawData(const DirectX::SimpleMath::Matrix& modelWorld) const;
     CameraInteractionState m_CameraInteraction;
     ModelAppearance m_Appearance;
-    // 世界は所有しない。弾の登録と攻撃対象の再検索に使う。
-    ObjectManager& m_Objects;
-    CollisionSystem& m_Collision;
     ColliderId m_BodyColliderId = 0;
     ColliderId m_HurtColliderId = 0;
     ColliderId m_JustEvadeColliderId = 0;

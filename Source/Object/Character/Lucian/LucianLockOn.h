@@ -22,7 +22,7 @@ struct LucianLockOnSettings
 class LucianLockOn final
 {
 public:
-    LucianLockOn(const CharacterBase& character, const ObjectManager& objects);
+    explicit LucianLockOn(const CharacterBase& character);
     void SetSettings(const LucianLockOnSettings& settings) { m_Settings = settings; }
     const LucianLockOnSettings& GetSettings() const { return m_Settings; }
     std::uint64_t GetTargetId() const { return m_TargetId; }
@@ -39,9 +39,8 @@ public:
 private:
     bool IsCandidate(const CharacterBase& targetCharacter, float maxDistance) const;
     std::uint64_t SelectTarget(const Camera* gameplayCamera, const std::optional<DirectX::SimpleMath::Vector2>& switchDirection = std::nullopt) const;
-    // Lucian と世界の借用。Lucian の生存中は両方とも有効。
+    // Lucian の借用。Lucian の生存中は有効。
     const CharacterBase& m_Character;
-    const ObjectManager& m_Objects;
     LucianLockOnSettings m_Settings{};
     std::uint64_t m_TargetId = 0;
 };

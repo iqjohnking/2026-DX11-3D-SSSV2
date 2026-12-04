@@ -83,9 +83,8 @@ bool LoadGroundIndicatorSettings(PlayerGroundIndicatorSettings& outSettings, std
 // ===== 準備 =====
 
 PlayerGroundIndicator::PlayerGroundIndicator(
-    const std::shared_ptr<CharacterBase>& character,
-    const CollisionSystem& collision)
-    : m_Character(character), m_Collision(collision)
+    const std::shared_ptr<CharacterBase>& character)
+    : m_Character(character)
 {
 }
 
@@ -141,7 +140,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
     // 足元の地面を探す。
     const Vector3 position = character->GetTransform().GetPosition();
     EnvironmentSurfaceQuery::SurfaceHit hit;
-    const StageCollisionData& collision = m_Collision.CollectStageCollision();
+    const StageCollisionData& collision = CollisionSystem::GetInstance()->CollectStageCollision();
     // 頭上の足場を除き、歩行可否に関係なく足元から下へ最初に当たる面へ表示する。
     m_IsSurfacePresent = EnvironmentSurfaceQuery::CastDown(
         collision,

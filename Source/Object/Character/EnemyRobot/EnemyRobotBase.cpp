@@ -41,9 +41,8 @@ namespace
 
 // ===== 準備 =====
 
-EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles, bool isMelee)
-    : EnemyBase(1), m_IsMelee(isMelee), m_Objects(objects), m_Collision(collision),
-      m_DeathParticles(std::move(particles))
+EnemyRobotBase::EnemyRobotBase(bool isMelee)
+    : EnemyBase(1), m_IsMelee(isMelee), m_DeathParticles(ParticleManager::GetInstance())
 {
     Collider body;
     body.type = ColliderType::Capsule;
@@ -96,7 +95,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     if (!ParticleEffectPresets::Load("RobotExplosion", explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
     // 初期接地と Collider を同期する。初期化で毎フレームの行動処理は呼ばない。
-    GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, 0.0f);
+    GetMovement().Update(GetTransform(), CollisionSystem::GetInstance()->CollectStageCollision(), Vector3::Zero, false, 0.0f);
     UpdateBodyAndHurtColliders();
     return true;
 }
@@ -168,7 +167,7 @@ void EnemyRobotBase::SetTransform(const Transform& transform)
     if (!m_Model) return;
 
     // 判定は移動のカプセルを写すので、編集で動かしたときも先にカプセルを新しい位置へ合わせる。
-    GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, 0.0f);
+    GetMovement().Update(GetTransform(), CollisionSystem::GetInstance()->CollectStageCollision(), Vector3::Zero, false, 0.0f);
     UpdateBodyAndHurtColliders();
 }
 
@@ -211,12 +210,12 @@ void EnemyRobotBase::Update(float deltaTime)
     // AI 層が次の行動を選んでから、行動層が実行する。
     if (isLifted)
     {
-        GetMovement().Update(GetTransform(), m_Collision.CollectStageCollision(), Vector3::Zero, false, deltaTime);
+        GetMovement().Update(GetTransform(), CollisionSystem::GetInstance()->CollectStageCollision(), Vector3::Zero, false, deltaTime);
     }
     else
     {
         UpdateAI(deltaTime);
-        GetActionController().Update(m_Collision.CollectStageCollision(), deltaTime);
+        GetActionController().Update(CollisionSystem::GetInstance()->CollectStageCollision(), deltaTime);
     }
     UpdateBodyAndHurtColliders();
 
@@ -341,7 +340,7 @@ void EnemyRobotBase::FinishDeath()
     {
         sounds->PlayOneShot("RobotExplosion");
     }
-    m_Objects.Remove(*this);
+    ObjectManager::GetInstance()->Remove(*this);
 }
 
 Vector3 EnemyRobotBase::GetBodyCenter() const
@@ -359,5 +358,5 @@ Matrix EnemyRobotBase::GetModelWorld() const
 
 const StageCollisionData& EnemyRobotBase::GetStageCollision() const
 {
-    return m_Collision.CollectStageCollision();
+    return CollisionSystem::GetInstance()->CollectStageCollision();
 }

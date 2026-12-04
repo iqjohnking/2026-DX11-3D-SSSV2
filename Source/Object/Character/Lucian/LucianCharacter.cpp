@@ -102,8 +102,8 @@ namespace
 // ===== 準備 =====
 
 // 最大体力は Initialize で設定ファイルから設定する。
-LucianCharacter::LucianCharacter(ObjectManager& objects, CollisionSystem& collision)
-    : PlayableCharacterBase(1), m_Objects(objects), m_Collision(collision), m_AttackColliders(*this), m_ActionController(*this), m_LockOn(*this, objects), m_Drone(collision)
+LucianCharacter::LucianCharacter()
+    : PlayableCharacterBase(1), m_AttackColliders(*this), m_ActionController(*this), m_LockOn(*this)
 {
 }
 
@@ -191,7 +191,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_EditorFootIKSettings = data.FootIK;
 #endif
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
-    const StageCollisionData& stageCollision = m_Collision.CollectStageCollision();
+    const StageCollisionData& stageCollision = CollisionSystem::GetInstance()->CollectStageCollision();
     GetMovement().Update(GetTransform(), stageCollision, DirectX::SimpleMath::Vector3::Zero, false, 0.0f);
     Collider body;
     body.type = ColliderType::Capsule;
@@ -222,14 +222,14 @@ bool LucianCharacter::Initialize(std::string& error)
     std::shared_ptr<LucianSwordTrail> swordTrail = std::make_shared<LucianSwordTrail>();
     if (!swordTrail->Initialize(trailStyles, error)) return false;
 
-    m_Objects.Add(swordTrail);
+    ObjectManager::GetInstance()->Add(swordTrail);
     m_Sword.SetTrail(swordTrail);
 
     // 残像も独立した半透明オブジェクト。本体の寿命と別に走るので、世界へ登録して持たせる。
     std::shared_ptr<LucianAfterimages> afterimages = std::make_shared<LucianAfterimages>();
     if (!afterimages->Initialize(m_Model, data.Afterimage, error)) return false;
 
-    m_Objects.Add(afterimages);
+    ObjectManager::GetInstance()->Add(afterimages);
     m_Afterimages = std::move(afterimages);
 
     // 描画効果の読み込み失敗では Lucian を止めず、中性値のまま続けて報告する。
@@ -311,7 +311,7 @@ void LucianCharacter::SetTransform(const Transform& transform)
         return;
     }
     // 無効化中の編集でも Body と装備の座標を古いままにしない。
-    const StageCollisionData& stageCollision = m_Collision.CollectStageCollision();
+    const StageCollisionData& stageCollision = CollisionSystem::GetInstance()->CollectStageCollision();
     GetMovement().Update(
         GetTransform(),
         stageCollision,
@@ -569,7 +569,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     m_AttackColliders.BeginFrame();
     m_ActionController.BeginFrame();
     // 移動と Foot IK が使う地形の当たり判定を集める。
-    const StageCollisionData& collision = m_Collision.CollectStageCollision();
+    const StageCollisionData& collision = CollisionSystem::GetInstance()->CollectStageCollision();
 
     // ===== 3. 入力とAction（Actionの処理はすべてここから LucianActionController へ入る） =====
     const bool isJustEvadingAtFrameStart = IsJustEvading();
@@ -642,7 +642,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 6. 子機の射撃（このフレームの子機の位置と照準を使う） =====
     if (!m_IsActionPresentationActive && IsInputEnabled() && !m_AnimationController.IsPreviewing())
     {
-        m_Drone.UpdateShooting(m_Objects, GetFaction(), gameDeltaTime);
+        m_Drone.UpdateShooting(*ObjectManager::GetInstance(), GetFaction(), gameDeltaTime);
     }
 }
 
@@ -650,7 +650,7 @@ void LucianCharacter::UpdateVictory(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f || !IsAlive()) return;
 
-    const StageCollisionData& stage = m_Collision.CollectStageCollision();
+    const StageCollisionData& stage = CollisionSystem::GetInstance()->CollectStageCollision();
     // 空中で触れても地形には着地させる。戦闘入力・攻撃イベント・射撃は更新しない。
     GetMovement().Update(GetTransform(), stage, Vector3::Zero, false, deltaTime);
     m_AnimationController.Update(deltaTime);
@@ -925,7 +925,7 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     }
     if (input->IsPressed(InputAction::PodProgram))
     {
-        m_Drone.TryFireProgram(m_Objects);
+        m_Drone.TryFireProgram(*ObjectManager::GetInstance());
     }
     if (input->IsPressed(InputAction::Interact))
     {
@@ -1020,7 +1020,7 @@ void LucianCharacter::EndJustEvadeAttackLaunch(bool isReleasingEnemies)
     {
         for (std::uint64_t id : lifted.GetIds())
         {
-            if (CharacterBase* target = dynamic_cast<CharacterBase*>(m_Objects.FindObject(id)))
+            if (CharacterBase* target = dynamic_cast<CharacterBase*>(ObjectManager::GetInstance()->FindObject(id)))
             {
                 target->StopLift();
             }
@@ -1230,7 +1230,7 @@ bool LucianCharacter::IsBlockedByStage(const Vector3& targetCenter) const
     trace.StartPoint.y = targetCenter.y;
     trace.EndPoint = targetCenter;
     float hitT = 1.0f;
-    return m_Collision.RaycastStage(trace, hitT) && hitT < 1.0f;
+    return CollisionSystem::GetInstance()->RaycastStage(trace, hitT) && hitT < 1.0f;
 }
 
 #if defined(_DEBUG)
@@ -1356,8 +1356,8 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         const auto findHit = [this](const Segment& ray)
         {
             float stageT = 1.0f;
-            m_Collision.RaycastStage(ray, stageT);
-            const float enemyT = FindDroneAimEnemyHitT(*this, m_Objects, ray);
+            CollisionSystem::GetInstance()->RaycastStage(ray, stageT);
+            const float enemyT = FindDroneAimEnemyHitT(*this, *ObjectManager::GetInstance(), ray);
             return Vector3::Lerp(ray.StartPoint, ray.EndPoint, std::min(stageT, enemyT));
         };
         const Vector3 hitPosition = findHit(*aimRay);

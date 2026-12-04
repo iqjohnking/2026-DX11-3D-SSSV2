@@ -13,7 +13,7 @@ class BulletManager;
 class EnemyRobotRanged final : public EnemyRobotBase
 {
 public:
-    EnemyRobotRanged(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles, BulletManager& bullets);
+    explicit EnemyRobotRanged(std::weak_ptr<CharacterBase> target);
 
 protected:
     EnemyRobotRangedActionController& GetActionController() override { return m_ActionController; }
@@ -26,7 +26,6 @@ protected:
 private:
     friend class EnemyRobotRangedActionController;
     EnemyRobotRangedActionController m_ActionController;
-    BulletManager& m_Bullets;
     EnemyRobotShootingSettings m_Shooting;
     BulletPatternSettings m_Pattern;
     std::uint32_t m_ProjectileStyleIndex = 0;

@@ -24,10 +24,10 @@ using namespace DirectX::SimpleMath;
 
 // ===== 準備 =====
 
-DroneProjectile::DroneProjectile(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<const StaticModel> model,
+DroneProjectile::DroneProjectile(std::shared_ptr<const StaticModel> model,
     std::shared_ptr<const Shader> shader, float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction,
     CharacterFaction faction, std::shared_ptr<ParticleEmitter> hitEmitter)
-    : ProjectileBase(objects, collision), m_Model(std::move(model)), m_Shader(std::move(shader)), m_HitEmitter(std::move(hitEmitter)), m_Radius(radius), m_Attack(attack),
+    : m_Model(std::move(model)), m_Shader(std::move(shader)), m_HitEmitter(std::move(hitEmitter)), m_Radius(radius), m_Attack(attack),
       m_Faction(faction), m_CameraInteraction(cameraInteraction)
 {
     Collider collider;
@@ -45,8 +45,8 @@ void DroneProjectile::Update(float deltaTime)
 {
     if (IsDestroyRequested() || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
 
-    ObjectManager& objects = GetObjects();
-    CollisionSystem& collision = GetCollision();
+    ObjectManager& objects = *ObjectManager::GetInstance();
+    CollisionSystem& collision = *CollisionSystem::GetInstance();
     const float seconds = std::min(deltaTime, std::max(0.0f, GetRemainingSeconds()));
     if (seconds <= 0.0f)
     {
@@ -94,7 +94,7 @@ void DroneProjectile::Update(float deltaTime)
         // 効果は相手の体の中心軸から、当たった側へ外向きに出す。
         const HitEffectPlacement placement = PlaceHitEffect(event.OtherCollider, event.OwnCollider.sphere.Center, MakeBounceDirection(velocity));
         EmitHitEffect(placement.Position, placement.Direction, knockbackVelocity);
-        GetObjects().Remove(*this);
+        ObjectManager::GetInstance()->Remove(*this);
     };
     // 壁や寿命で終わるフレームも、その手前の命中判定が済むまで回収しない。
     sweep.OnComplete = [this, isHitStage]
@@ -106,7 +106,7 @@ void DroneProjectile::Update(float deltaTime)
         }
         if (isHitStage || GetRemainingSeconds() <= 0.0f)
         {
-            GetObjects().Remove(*this);
+            ObjectManager::GetInstance()->Remove(*this);
         }
     };
     collision.SubmitSweptAttack(std::move(sweep));

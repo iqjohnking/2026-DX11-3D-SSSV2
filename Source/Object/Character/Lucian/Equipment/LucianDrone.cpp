@@ -35,7 +35,7 @@ namespace
     constexpr float kModelYawOffset = DirectX::XM_PIDIV2;
 }
 
-LucianDrone::LucianDrone(CollisionSystem& collision) : m_Collision(collision) {}
+LucianDrone::LucianDrone() = default;
 
 LucianDrone::~LucianDrone() = default;
 
@@ -368,14 +368,14 @@ void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
     const Vector3 muzzle = m_Transform.GetPosition() + Vector3::TransformNormal(shooting.MuzzleOffset, orientation);
     float hitT = 1.0f;
     // 発射口だけが壁の反対側に出ても、壁越しに生成しない。
-    if (m_Collision.RaycastStage({m_Transform.GetPosition(), muzzle}, hitT)) return;
+    if (CollisionSystem::GetInstance()->RaycastStage({m_Transform.GetPosition(), muzzle}, hitT)) return;
 
     // 照準があれば実際の砲口から照準点へ、なければ砲口の向き（素材の +X）へ撃つ。
     Vector3 direction = m_AimPosition ? *m_AimPosition - muzzle : Vector3::TransformNormal(Vector3::UnitX, orientation);
     if (direction.LengthSquared() <= 1.0e-6f) return;
 
     direction.Normalize();
-    std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(objects, m_Collision, m_ProjectileModel, m_ProjectileShader,
+    std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
         shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction, faction, m_ProjectileHitEmitter);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
@@ -448,7 +448,7 @@ void LucianDrone::UpdateSide(const Vector3& characterPosition, float characterYa
         Vector3 origin = characterPosition;
         origin.y = position.y;
         float hitT = 1.0f;
-        return m_Collision.RaycastStage({origin, position}, hitT);
+        return CollisionSystem::GetInstance()->RaycastStage({origin, position}, hitT);
     };
     const auto distanceFromAimLine = [&](const Vector3& position)
     {
@@ -504,7 +504,7 @@ Vector3 LucianDrone::ClampToWall(const Vector3& origin, const Vector3& targetPos
     const float radius = m_Settings.DisplayDiameter * 0.5f;
     const float rayDistance = targetDistance + radius;
     float hitT = 1.0f;
-    if (!m_Collision.RaycastStage({origin, origin + toTarget * (rayDistance / targetDistance)}, hitT)) return targetPosition;
+    if (!CollisionSystem::GetInstance()->RaycastStage({origin, origin + toTarget * (rayDistance / targetDistance)}, hitT)) return targetPosition;
 
     const float safeDistance = std::clamp(rayDistance * hitT - radius, 0.0f, targetDistance);
     return origin + toTarget * (safeDistance / targetDistance);

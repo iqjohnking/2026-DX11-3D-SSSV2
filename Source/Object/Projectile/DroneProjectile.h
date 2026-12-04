@@ -13,7 +13,7 @@ class Shader;
 class DroneProjectile final : public ProjectileBase
 {
 public:
-    DroneProjectile(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<const StaticModel> model, std::shared_ptr<const Shader> shader,
+    DroneProjectile(std::shared_ptr<const StaticModel> model, std::shared_ptr<const Shader> shader,
         float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction,
         CharacterFaction faction, std::shared_ptr<ParticleEmitter> hitEmitter);
     void Fire(const DirectX::SimpleMath::Vector3& position, const DirectX::SimpleMath::Vector3& velocity,

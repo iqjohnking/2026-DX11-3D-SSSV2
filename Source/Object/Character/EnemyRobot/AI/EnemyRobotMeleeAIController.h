@@ -17,7 +17,7 @@ class EnemyRobotMeleeAIController final
 {
 public:
     using State = EnemyRobotActionState;
-    EnemyRobotMeleeAIController(const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action, CollisionSystem& collision, std::weak_ptr<CharacterBase> target);
+    EnemyRobotMeleeAIController(const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action, std::weak_ptr<CharacterBase> target);
     // 行動層の Update より先に毎フレーム呼ぶ。
     void Update(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, float deltaTime);
     void Reset();
@@ -47,6 +47,5 @@ private:
     bool IsTargetInElectricRange(const DirectX::SimpleMath::Vector3& targetPosition) const;
     const EnemyRobotMelee& m_Character;
     EnemyRobotActionControllerBase& m_Action;
-    CollisionSystem& m_Collision;
     std::weak_ptr<CharacterBase> m_Target;
 };

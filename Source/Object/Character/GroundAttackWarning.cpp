@@ -27,8 +27,7 @@ namespace
 
 // ===== 準備 =====
 
-GroundAttackWarning::GroundAttackWarning(ObjectManager& objects)
-    : m_Objects(objects)
+GroundAttackWarning::GroundAttackWarning()
 {
     Hide();
 }
@@ -65,7 +64,7 @@ void GroundAttackWarning::Update(float)
     const std::shared_ptr<ObjectBase> owner = m_Owner.lock();
     if (!owner || owner->IsDestroyRequested())
     {
-        m_Objects.Remove(*this);
+        ObjectManager::GetInstance()->Remove(*this);
     }
 }
 

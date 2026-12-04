@@ -52,7 +52,7 @@ public:
 
 protected:
     // 最大体力は Initialize で設定ファイルから設定する。
-    EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles, bool isMelee);
+    explicit EnemyRobotBase(bool isMelee);
     // 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
     virtual bool InitializeVariant(EnemyRobotData& outData, std::string& error) = 0;
     // 骨格とアニメーションが揃った後に、派生型のモデル用エフェクトを初期化する。
@@ -64,7 +64,6 @@ protected:
     virtual EnemyRobotActionControllerBase& GetActionController() = 0;
     virtual const EnemyRobotActionControllerBase& GetActionController() const = 0;
     const StageCollisionData& GetStageCollision() const;
-    ObjectManager& GetObjectManager() { return m_Objects; }
     DirectX::SimpleMath::Matrix GetModelWorld() const;
 
 private:
@@ -73,8 +72,6 @@ private:
     void FinishDeath();
     CameraInteractionState m_CameraInteraction;
     const bool m_IsMelee;
-    ObjectManager& m_Objects;
-    CollisionSystem& m_Collision;
     // Animator が借用する骨格を、再生状態より長く保持する。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;

@@ -69,9 +69,7 @@ public:
     void DrawTranslucent();
 
 private:
-    // 地形との照合と命中判定の提出先。共用 Manager 同士なので、弾の集合より長く生きる。
-    explicit BulletManager(CollisionSystem& collision);
-    CollisionSystem& m_Collision;
+    BulletManager();
     Bullet* FindBullet(ColliderId id);
     // 種類の命中特效を位置に出す。粒子の発射元は場面ごとに初回だけ作る。
     // direction は効果の局所 +X を向ける正規化済みの向き。inheritedVelocity は各層の inheritVelocity の割合で粒子の初速へ足す。

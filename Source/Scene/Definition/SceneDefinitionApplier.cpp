@@ -190,7 +190,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
     if (groundIndicatorTexture)
     {
         const std::shared_ptr<PlayableCharacterBase> player = GetPlayer();
-        std::shared_ptr<PlayerGroundIndicator> indicator = std::make_shared<PlayerGroundIndicator>(player, game.GetCollisionSystem());
+        std::shared_ptr<PlayerGroundIndicator> indicator = std::make_shared<PlayerGroundIndicator>(player);
         if (!indicator->Initialize(groundIndicatorTexture, error)) return false;
 
         std::shared_ptr<DoubleJumpCircles> jumpCircles = std::make_shared<DoubleJumpCircles>(player);
@@ -435,7 +435,6 @@ std::shared_ptr<PlayableCharacterBase> SceneDefinitionApplier::GetPlayer() const
 bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinition& definition, std::string& error)
 {
     ObjectManager& objects = game.GetObjectManager();
-    CollisionSystem& collision = game.GetCollisionSystem();
     std::shared_ptr<ObjectBase> object;
     std::shared_ptr<StageTerrainBase> terrain;
     switch (definition.Type)
@@ -499,7 +498,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     }
     case SceneObjectType::Lucian:
     {
-        std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>(objects, collision);
+        std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>();
         ApplyCameraInteraction(*player, definition);
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
@@ -514,12 +513,12 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         std::shared_ptr<EnemyRobotMelee> melee;
         if (definition.Type == SceneObjectType::EnemyRobot)
         {
-            melee = std::make_shared<EnemyRobotMelee>(objects, collision, GetPlayer(), game.GetParticleManager());
+            melee = std::make_shared<EnemyRobotMelee>(GetPlayer());
             enemy = melee;
         }
         else
         {
-            enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager(), game.GetBulletManager());
+            enemy = std::make_shared<EnemyRobotRanged>(GetPlayer());
         }
         ApplyCameraInteraction(*enemy, definition);
         enemy->SetTransform(definition.InitialTransform);

@@ -29,17 +29,17 @@ namespace
 
 // ===== 初期化 =====
 
-EnemyRobotMelee::EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)
-    : EnemyRobotBase(objects, collision, particles, true), m_ActionController(*this), m_AIController(*this, GetActionController(), collision, std::move(target)),
-      m_DischargeParticles(particles),
+EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
+    : EnemyRobotBase(true), m_ActionController(*this), m_AIController(*this, GetActionController(), std::move(target)),
+      m_DischargeParticles(ParticleManager::GetInstance()),
       m_LeftElectricArcs{
-          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
-          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles)},
+          ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()),
+          ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance())},
 
       m_RightElectricArcs{
-          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
-          ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles)},
-      m_LeftChargeArc(particles), m_RightChargeArc(std::move(particles))
+          ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()),
+          ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance())},
+      m_LeftChargeArc(ParticleManager::GetInstance()), m_RightChargeArc(ParticleManager::GetInstance())
 {
     Collider attack;
     attack.kind = ColliderKind::Attack;
@@ -73,9 +73,9 @@ bool EnemyRobotMelee::Initialize(std::string& error)
 
 bool EnemyRobotMelee::InitializeGroundWarning(std::weak_ptr<ObjectBase> owner, std::string& error)
 {
-    std::shared_ptr<GroundAttackWarning> warning = std::make_shared<GroundAttackWarning>(GetObjectManager());
+    std::shared_ptr<GroundAttackWarning> warning = std::make_shared<GroundAttackWarning>();
     if (!warning->Initialize(std::move(owner), error)) return false;
-    GetObjectManager().Add(warning);
+    ObjectManager::GetInstance()->Add(warning);
     m_GroundWarning = std::move(warning);
     return true;
 }

@@ -15,8 +15,8 @@ using namespace DirectX::SimpleMath;
 // ===== 準備 =====
 
 EnemyRobotMeleeAIController::EnemyRobotMeleeAIController(
-    const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action, CollisionSystem& collision, std::weak_ptr<CharacterBase> target)
-    : m_Character(character), m_Action(action), m_Collision(collision), m_Target(std::move(target))
+    const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action, std::weak_ptr<CharacterBase> target)
+    : m_Character(character), m_Action(action), m_Target(std::move(target))
 {
 }
 
@@ -64,7 +64,7 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
         trace.EndPoint = *targetPosition;
         trace.EndPoint.y = trace.StartPoint.y;
         float hitT = 1.0f;
-        if (!m_Collision.RaycastStage(trace, hitT) && m_Action.TryStart(State::ElectricAttack))
+        if (!CollisionSystem::GetInstance()->RaycastStage(trace, hitT) && m_Action.TryStart(State::ElectricAttack))
         {
             Reset();
             return;

@@ -4,7 +4,6 @@
 #include "Object/Sprite/SpriteBase.h"
 
 class CharacterBase;
-class CollisionSystem;
 
 // 着地点表示と二段ジャンプの円の見た目と表示条件。距離はワールド単位。
 // 二つの表示で貼図と色を揃えるため、調整値は assets/settings/ground_indicator.json 一つに置く。
@@ -38,7 +37,7 @@ bool LoadGroundIndicatorSettings(PlayerGroundIndicatorSettings& outSettings, std
 class PlayerGroundIndicator final : public SpriteBase
 {
 public:
-    PlayerGroundIndicator(const std::shared_ptr<CharacterBase>& character, const CollisionSystem& collision);
+    explicit PlayerGroundIndicator(const std::shared_ptr<CharacterBase>& character);
     static std::shared_ptr<const Texture> LoadCircleTexture(std::string& error);
     bool Initialize(const std::shared_ptr<const Texture>& texture, std::string& error);
     void Update(float deltaTime) override;
@@ -46,9 +45,8 @@ public:
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldOverlay; }
 
 private:
-    // 追跡対象の寿命は延長しない。CollisionSystem は共用インスタンスを参照する。
+    // 追跡対象の寿命は延長しない。
     std::weak_ptr<CharacterBase> m_Character;
-    const CollisionSystem& m_Collision;
     PlayerGroundIndicatorSettings m_Settings{};
     DirectX::SimpleMath::Vector3 m_SurfaceNormal = DirectX::SimpleMath::Vector3::Up;
     float m_Angle = 0.0f;

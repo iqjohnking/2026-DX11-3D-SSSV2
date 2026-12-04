@@ -22,13 +22,12 @@ using namespace DirectX::SimpleMath;
 
 std::shared_ptr<BulletManager> BulletManager::GetInstance()
 {
-    static const std::shared_ptr<BulletManager> instance = std::shared_ptr<BulletManager>(
-        new BulletManager(*CollisionSystem::GetInstance()));
+    static const std::shared_ptr<BulletManager> instance = std::shared_ptr<BulletManager>(new BulletManager());
     return instance;
 }
 
 // ParticleEmitter の完全な型が必要なため、生成と破棄はこのファイルで行う。
-BulletManager::BulletManager(CollisionSystem& collision) : m_Collision(collision) {}
+BulletManager::BulletManager() = default;
 
 BulletManager::~BulletManager() = default;
 
@@ -81,7 +80,7 @@ void BulletManager::Update(float deltaTime)
         }
         const Segment trace{bullet.Position, bullet.Position + bullet.Velocity * seconds};
         float stageT = 1.0f;
-        const bool isHitStage = m_Collision.RaycastStage(trace, stageT);
+        const bool isHitStage = CollisionSystem::GetInstance()->RaycastStage(trace, stageT);
         bullet.Position = Vector3::Lerp(trace.StartPoint, trace.EndPoint, isHitStage ? stageT : 1.0f);
         bullet.RemainingSeconds = isHitStage ? 0.0f : bullet.RemainingSeconds - seconds;
         bullet.AnimationTime += seconds;
@@ -148,7 +147,7 @@ void BulletManager::Update(float deltaTime)
                 EmitHitEffect(current->StyleIndex, current->Position, MakeBounceDirection(current->Velocity), Vector3::Zero);
             }
         };
-        m_Collision.SubmitSweptAttack(std::move(sweep));
+        CollisionSystem::GetInstance()->SubmitSweptAttack(std::move(sweep));
     }
 }
 

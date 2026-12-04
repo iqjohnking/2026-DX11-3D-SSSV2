@@ -16,7 +16,7 @@ class GroundAttackWarning;
 class EnemyRobotMelee final : public EnemyRobotBase
 {
 public:
-    EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles);
+    explicit EnemyRobotMelee(std::weak_ptr<CharacterBase> target);
 
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttackSettings; }

@@ -44,8 +44,8 @@ namespace
     }
 }
 
-LucianLockOn::LucianLockOn(const CharacterBase& character, const ObjectManager& objects)
-    : m_Character(character), m_Objects(objects)
+LucianLockOn::LucianLockOn(const CharacterBase& character)
+    : m_Character(character)
 {
 }
 
@@ -53,7 +53,7 @@ bool LucianLockOn::Update(const Camera* camera)
 {
     if (m_TargetId == 0 || GetTargetPosition().has_value()) return false;
 
-    const CharacterBase* target = dynamic_cast<const CharacterBase*>(m_Objects.FindObject(m_TargetId));
+    const CharacterBase* target = dynamic_cast<const CharacterBase*>(ObjectManager::GetInstance()->FindObject(m_TargetId));
     if (!target || !target->IsAlive())
     {
         // 死亡・削除時は通常の取得条件で次の敵を探す。
@@ -103,7 +103,7 @@ bool LucianLockOn::IsCandidate(const CharacterBase& targetCharacter, float maxDi
 
 std::optional<Vector3> LucianLockOn::GetTargetPosition() const
 {
-    const CharacterBase* targetCharacter = dynamic_cast<const CharacterBase*>(m_Objects.FindObject(m_TargetId));
+    const CharacterBase* targetCharacter = dynamic_cast<const CharacterBase*>(ObjectManager::GetInstance()->FindObject(m_TargetId));
     if (!targetCharacter || !IsCandidate(*targetCharacter, m_Settings.ReleaseDistance)) return std::nullopt;
 
     return GetLockOnPosition(*targetCharacter);
@@ -112,7 +112,7 @@ std::optional<Vector3> LucianLockOn::GetTargetPosition() const
 std::optional<Vector3> LucianLockOn::GetCandidatePosition(const Camera* camera) const
 {
     const std::uint64_t candidateId = SelectTarget(camera);
-    const CharacterBase* candidate = dynamic_cast<const CharacterBase*>(m_Objects.FindObject(candidateId));
+    const CharacterBase* candidate = dynamic_cast<const CharacterBase*>(ObjectManager::GetInstance()->FindObject(candidateId));
     if (!candidate || !IsCandidate(*candidate, m_Settings.AcquireDistance)) return std::nullopt;
 
     return GetLockOnPosition(*candidate);
@@ -156,7 +156,7 @@ std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std
     float bestSwitchScore = std::numeric_limits<float>::infinity();
     std::uint64_t bestFallbackId = 0;
     float bestFallbackScore = std::numeric_limits<float>::infinity();
-    for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+    for (const std::shared_ptr<ObjectBase>& object : ObjectManager::GetInstance()->GetObjects())
     {
         const CharacterBase* enemy = dynamic_cast<const CharacterBase*>(object.get());
         if (!enemy || (isSwitching && enemy->GetId() == m_TargetId))

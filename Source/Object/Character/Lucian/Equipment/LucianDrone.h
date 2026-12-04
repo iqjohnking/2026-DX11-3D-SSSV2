@@ -86,8 +86,7 @@ struct LucianDroneSettings
 class LucianDrone final
 {
 public:
-    // 地形との照合（発射口・付く側・壁際）に使う。所有者の Lucian と同じく Game の共用 Manager を借りる。
-    explicit LucianDrone(CollisionSystem& collision);
+    LucianDrone();
     ~LucianDrone();
 
     // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
@@ -166,7 +165,6 @@ private:
     // 連続射撃中は FireFollowSpeed で素早く身側へ寄る。
     float GetCurrentFollowSpeed() const { return m_IsContinuousFireEnabled ? m_Settings.FireFollowSpeed : m_Settings.FollowSpeed; }
 
-    CollisionSystem& m_Collision;
     DirectX::SimpleMath::Vector3 m_OrbitDirection2D{};
     // 最後の UpdatePose で受け取った照準点。Fire が使う。
     std::optional<DirectX::SimpleMath::Vector3> m_AimPosition;

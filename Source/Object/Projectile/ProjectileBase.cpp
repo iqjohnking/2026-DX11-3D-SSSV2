@@ -21,12 +21,12 @@ void ProjectileBase::Update(float deltaTime)
     trace.EndPoint = trace.StartPoint + m_Velocity * deltaTime;
     // 一フレームで壁を抜けないよう、移動区間を地形へ照合して命中点で止める。
     float hitT = 1.0f;
-    const bool isHitStage = m_Collision.RaycastStage(trace, hitT) && hitT < 1.0f;
+    const bool isHitStage = CollisionSystem::GetInstance()->RaycastStage(trace, hitT) && hitT < 1.0f;
     transform.SetPosition(Vector3::Lerp(trace.StartPoint, trace.EndPoint, isHitStage ? hitT : 1.0f));
     m_RemainingSeconds -= deltaTime;
     if (!isHitStage && m_RemainingSeconds > 0.0f) return;
 
-    m_Objects.Remove(*this);
+    ObjectManager::GetInstance()->Remove(*this);
 }
 
 // ===== 細部 =====

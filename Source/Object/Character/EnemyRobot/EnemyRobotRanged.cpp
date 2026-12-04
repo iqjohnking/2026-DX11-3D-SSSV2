@@ -14,8 +14,8 @@ using namespace DirectX::SimpleMath;
 
 // ===== 準備 =====
 
-EnemyRobotRanged::EnemyRobotRanged(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles, BulletManager& bullets)
-    : EnemyRobotBase(objects, collision, std::move(particles), false), m_ActionController(*this), m_Bullets(bullets),
+EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target)
+    : EnemyRobotBase(false), m_ActionController(*this),
     m_AIController(*this, GetActionController(), m_Shooting, m_Pattern, std::move(target))
 {
 }
@@ -34,7 +34,7 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
         error = std::string(EnemyRobotDataLoader::kRangedCharacterPath) + ": shooting.pattern: " + error;
         return false;
     }
-    const std::optional<std::uint32_t> style = m_Bullets.FindStyle(pattern.ProjectileStyle);
+    const std::optional<std::uint32_t> style = BulletManager::GetInstance()->FindStyle(pattern.ProjectileStyle);
     if (!style)
     {
         error = std::string(BulletPatternLoader::kPath) + ".patterns." + pattern.Name + ".projectileStyle \"" +
@@ -81,7 +81,7 @@ void EnemyRobotRanged::OnShootEvent()
         bullet.Radius = m_Pattern.ProjectileRadius;
         bullet.StyleIndex = m_ProjectileStyleIndex;
         bullet.Intensity = m_Pattern.ProjectileIntensity;
-        m_Bullets.Spawn(bullet);
+        BulletManager::GetInstance()->Spawn(bullet);
     }
     m_AIController.OnWaveFired();
 }
