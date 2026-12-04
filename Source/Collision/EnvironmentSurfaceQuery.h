@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include <array>
-#include <span>
+#include <optional>
 #include "Collision/StageCollisionData.h"
 
 // ワールド座標の地形形状から、足元の高さと支持を計算する。オブジェクト・入力は参照しない。
@@ -36,9 +36,8 @@ namespace EnvironmentSurfaceQuery
         float minY,
         float maxY,
         SurfaceHit& outHit);
-    // coveringRamps の面より下に埋まった点は支持に数えない（屋根の下に隠れた箱の上面など）。
     bool FindPlatformSupportBySamples(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius,
-        int minimumSamples, SurfaceHit& outHit, std::span<const RampCollider> coveringRamps = {});
+        int minimumSamples, SurfaceHit& outHit);
     bool IsCylinderSupported(
         const BoundingCylinder& cylinder,
         const Vector3& position,
@@ -51,7 +50,6 @@ namespace EnvironmentSurfaceQuery
         float sampleRadius,
         int minimumSamples,
         SurfaceHit& outHit);
-    bool FindRampSupportSurface(const RampCollider& ramp, const Vector3& worldPosition, SurfaceHit& outHit);
 
     // 鉛直線を topY から bottomY まで下ろし、最初に当たる上向きの面を返す。
     // 形状の上端が topY より上（topY が中に埋まっている）なら当たりなし。
@@ -61,8 +59,14 @@ namespace EnvironmentSurfaceQuery
     bool CastDown(const RampCollider& ramp, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
     bool CastDown(const QuadCollider& surface, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
     bool CastDown(const HeightfieldCollider& field, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
-    // 全地形の中で最初に当たる面（最も高い面）。
-    bool CastDown(const StageCollisionData& collision, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
+    struct SampleHit
+    {
+        SurfaceHit Hit{};
+        const void* Source = nullptr; // 当たった形状。同じ形状の点をまとめるために使う。
+    };
+    using SampleHits = std::array<std::optional<SampleHit>, kSampleCount>;
+    // 各点で全地形の中から最初に当たる面（最も高い面）と、その形状を返す。
+    SampleHits CastDownSamples(const StageCollisionData& collision, const SamplePoints& points, float topY, float bottomY);
     // Debug 用。箱・円柱・Ramp の CastDown が線分判定と一致するかを assert で確かめる。
     void DebugVerifyCastDown(const StageCollisionData& collision);
 }

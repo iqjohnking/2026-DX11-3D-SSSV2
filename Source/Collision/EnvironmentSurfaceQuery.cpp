@@ -264,7 +264,7 @@ namespace EnvironmentSurfaceQuery
     }
 
     bool FindPlatformSupportBySamples(const BoundingBoxOBB& box, const Vector3& position, float sampleRadius,
-        int minimumSamples, SurfaceHit& outHit, std::span<const RampCollider> coveringRamps)
+        int minimumSamples, SurfaceHit& outHit)
     {
         const bool isUpright = IsUpright(box);
         const Vector3& axisX = isUpright ? box.AxisX : Vector3::Right;
@@ -295,16 +295,6 @@ namespace EnvironmentSurfaceQuery
             {
                 continue;
             }
-            const bool isCovered = std::any_of(coveringRamps.begin(), coveringRamps.end(), [&](const RampCollider& ramp)
-            {
-                SurfaceHit rampHit{};
-                return FindRampSurfaceInternal(ramp, point, rampHit) && rampHit.Height > hit.Height + 1.0e-3f;
-            });
-            if (isCovered)
-            {
-                continue;
-            }
-
             if (supportSamples == 0)
             {
                 outHit = hit;
@@ -409,24 +399,6 @@ namespace EnvironmentSurfaceQuery
         return true;
     }
 
-    
-    bool FindRampSupportSurface(const RampCollider& ramp, const Vector3& worldPosition, SurfaceHit& outHit)
-    {
-
-        if (!IsUpright(ramp.BroadPhaseBounds))
-        {
-            return FindRampSurfaceInternal(ramp, worldPosition, outHit);
-        }
-
-        const Vector3 offset = worldPosition - ramp.BasePosition;
-        const float localX = std::clamp(offset.Dot(ramp.BroadPhaseBounds.AxisX), -ramp.Width * 0.5f, ramp.Width * 0.5f);
-        const float localZ =
-            std::clamp(offset.Dot(ramp.BroadPhaseBounds.AxisZ), -ramp.BottomLength * 0.5f, ramp.BottomLength * 0.5f);
-        const Vector3 supportPoint =
-            ramp.BasePosition + ramp.BroadPhaseBounds.AxisX * localX + ramp.BroadPhaseBounds.AxisZ * localZ;
-        return FindRampSurfaceInternal(ramp, supportPoint, outHit);
-    }
-
     bool CastDown(const BoundingBoxOBB& box, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit)
     {
         SurfaceHit hit{};
@@ -480,36 +452,39 @@ namespace EnvironmentSurfaceQuery
         return true;
     }
 
-    bool CastDown(const StageCollisionData& collision, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit)
+    namespace
     {
-        bool isFound = false;
-        SurfaceHit hit{};
-        const auto accept = [&](bool isHit)
+        template <typename Visit>
+        void ForEachTerrainShape(const StageCollisionData& collision, Visit&& visit)
         {
-            if (isHit && (!isFound || hit.Height > outHit.Height))
+            for (const QuadCollider& surface : collision.WalkableSurfaces) visit(surface, &surface);
+            for (const Collider& platform : collision.Platforms)
             {
-                outHit = hit;
-                isFound = true;
+                if (platform.type == ColliderType::OBB) visit(platform.obb, &platform);
+                else if (platform.type == ColliderType::Cylinder) visit(platform.cylinder, &platform);
             }
-        };
-        for (const QuadCollider& surface : collision.WalkableSurfaces)
-        {
-            accept(CastDown(surface, position, topY, bottomY, hit));
+            for (const RampCollider& ramp : collision.Ramps) visit(ramp, &ramp);
+            for (const HeightfieldCollider& field : collision.Heightfields) visit(field, &field);
         }
-        for (const Collider& platform : collision.Platforms)
+    }
+
+    SampleHits CastDownSamples(const StageCollisionData& collision, const SamplePoints& points, float topY, float bottomY)
+    {
+        // shortcut: 全形状を毎回調べる。形状が数百を超えて重くなったら X/Z の範囲で先に絞る。
+        SampleHits hits{};
+        ForEachTerrainShape(collision, [&](const auto& shape, const void* source)
         {
-            accept(platform.type == ColliderType::OBB ? CastDown(platform.obb, position, topY, bottomY, hit) :
-                platform.type == ColliderType::Cylinder && CastDown(platform.cylinder, position, topY, bottomY, hit));
-        }
-        for (const RampCollider& ramp : collision.Ramps)
-        {
-            accept(CastDown(ramp, position, topY, bottomY, hit));
-        }
-        for (const HeightfieldCollider& field : collision.Heightfields)
-        {
-            accept(CastDown(field, position, topY, bottomY, hit));
-        }
-        return isFound;
+            for (std::size_t index = 0; index < kSampleCount; ++index)
+            {
+                SurfaceHit hit{};
+                if (CastDown(shape, points[index], topY, bottomY, hit) &&
+                    (!hits[index] || hit.Height > hits[index]->Hit.Height))
+                {
+                    hits[index] = SampleHit{hit, source};
+                }
+            }
+        });
+        return hits;
     }
 
     void DebugVerifyCastDown(const StageCollisionData& collision)
