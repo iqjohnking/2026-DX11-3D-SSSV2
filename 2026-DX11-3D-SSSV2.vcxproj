@@ -658,6 +658,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\AreaMovementSettings.h" />
     <ClInclude Include="Source\Object\Character\CharacterMovementComponent.h" />
     <ClCompile Include="Source\Object\Character\CharacterMovementComponent.cpp" />
+    <ClInclude Include="Source\Collision\CharacterBodyPush.h" />
+    <ClCompile Include="Source\Collision\CharacterBodyPush.cpp" />
     <ClInclude Include="Source\Collision\EnvironmentSurfaceQuery.h" />
     <ClCompile Include="Source\Collision\EnvironmentSurfaceQuery.cpp" />
     <ClInclude Include="Source\Collision\StageCollisionData.h" />

@@ -61,7 +61,7 @@ public:
     void BeginFrame();
     void Update();
     // 移動や AI が、現在の有効な地形だけを問い合わせる。
-    // 返す参照は、フレーム中なら Update の終わりまで、フレーム外なら次にこの関数を呼ぶまで有効。
+    // 返す参照は、フレーム中なら Update の終わりまで、フレーム外なら次にこの関数か RaycastStage を呼ぶまで有効（どちらも地形を集め直す）。
     const StageCollisionData& CollectStageCollision() const;
     bool RaycastStage(const Segment& segment, float& outHitT) const;
     // 通常の検索は Trigger も含む。移動用の検索では false を指定する。
