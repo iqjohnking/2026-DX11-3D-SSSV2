@@ -93,6 +93,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
     <ClCompile Include="Source\File\JsonFile.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionSettings.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionSettingsLoader.cpp" />
     <ClCompile Include="Source\File\JsonData.cpp" />
     <ClCompile Include="Source\File\AssetPath.cpp" />
     <ClCompile Include="Source\Camera\CameraInteractionSettingsLoader.cpp" />
@@ -467,6 +468,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionController.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionController.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionSettings.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionSettingsLoader.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionTable.h" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianCharacter.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\LucianLockOn.cpp" />

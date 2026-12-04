@@ -68,6 +68,8 @@ namespace JsonData
     nlohmann::ordered_json Numbers(const DirectX::SimpleMath::Color& value);
     // defaults と各項目の差分で持つ設定の書き出し。defaults と同じ値は項目から消し、違う値だけを書く。
     void WriteDiff(nlohmann::ordered_json& entry, const nlohmann::ordered_json& defaults, const char* key, const nlohmann::ordered_json& value);
+    // defaults はそのまま残し、entry からは defaults と同じ値を消す。入れ子のオブジェクトは再帰で比べ、空になれば消す。配列は順序と要素数を保つ。
+    void RemoveDefaults(nlohmann::ordered_json& entry, const nlohmann::ordered_json& defaults);
 
     // 文字列と列挙値の対応表で読み取る。
     template <typename T>

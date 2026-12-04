@@ -134,6 +134,9 @@
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionSettings.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianActionSettingsLoader.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
     <ClCompile Include="Source\File\JsonData.cpp">
       <Filter>Source\File</Filter>
     </ClCompile>
@@ -996,6 +999,9 @@
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionSettings.h">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionSettingsLoader.h">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionTable.h">

@@ -87,6 +87,34 @@ void JsonData::WriteDiff(nlohmann::ordered_json& entry, const nlohmann::ordered_
     }
 }
 
+void JsonData::RemoveDefaults(nlohmann::ordered_json& entry, const nlohmann::ordered_json& defaults)
+{
+    for (nlohmann::ordered_json::iterator it = entry.begin(); it != entry.end();)
+    {
+        if (!defaults.contains(it.key()))
+        {
+            ++it;
+            continue;
+        }
+        const nlohmann::ordered_json& defaultValue = defaults.at(it.key());
+        if (it.value().is_object() && defaultValue.is_object())
+        {
+            RemoveDefaults(it.value(), defaultValue);
+            if (it.value().empty())
+            {
+                it = entry.erase(it);
+                continue;
+            }
+        }
+        else if (it.value() == defaultValue)
+        {
+            it = entry.erase(it);
+            continue;
+        }
+        ++it;
+    }
+}
+
 Json JsonData::LoadAsset(const std::string& assetPath)
 {
     std::string resolved, error;
