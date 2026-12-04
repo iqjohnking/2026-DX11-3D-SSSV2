@@ -36,7 +36,7 @@
 
 #include "File/JsonData.h"
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
-#include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
+#include "Object/Character/Lucian/Data/LucianRenderingSettingsLoader.h"
 #include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
 #include "Object/Character/Lucian/Equipment/LucianAfterimages.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
@@ -231,6 +231,18 @@ bool LucianCharacter::Initialize(std::string& error)
 
     m_Objects.Add(afterimages);
     m_Afterimages = std::move(afterimages);
+
+    // 描画効果の読み込み失敗では Lucian を止めず、中性値のまま続けて報告する。
+    LucianRenderingSettings renderingSettings;
+    std::string renderingMessage;
+    if (LucianRenderingSettingsLoader::Load(renderingSettings, renderingMessage))
+    {
+        ApplyRenderingSettings(renderingSettings);
+    }
+    else
+    {
+        OutputDebugStringA((renderingMessage + "\n").c_str());
+    }
     return true;
 }
 

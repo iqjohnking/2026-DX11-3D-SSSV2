@@ -13,7 +13,6 @@
 #include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 #include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
 #include "Object/Character/DoubleJumpCircles.h"
-#include "Object/Character/Lucian/Data/LucianRenderingSettingsLoader.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/ObjectManager.h"
@@ -505,16 +504,6 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
 
-        std::string message;
-        LucianRenderingSettings renderingSettings;
-        if (LucianRenderingSettingsLoader::Load(renderingSettings, message))
-        {
-            player->ApplyRenderingSettings(renderingSettings);
-        }
-        else
-        {
-            OutputDebugStringA((message + "\n").c_str());
-        }
         object = player;
         break;
     }
