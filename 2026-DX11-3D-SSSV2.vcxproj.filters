@@ -1095,6 +1095,12 @@
     <ClCompile Include="Source\Object\Terrain\StageBuildingCollisionLoader.cpp">
       <Filter>Source\Object\Terrain</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Object\Terrain\StageBoundaryWall.h">
+      <Filter>Source\Object\Terrain</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Terrain\StageBoundaryWall.cpp">
+      <Filter>Source\Object\Terrain</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Object\Terrain\StagePlatform.h">
       <Filter>Source\Object\Terrain</Filter>
     </ClInclude>

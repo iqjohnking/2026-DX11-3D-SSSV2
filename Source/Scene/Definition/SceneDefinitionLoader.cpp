@@ -784,6 +784,21 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
         {
             result.DustVeil = ReadDustVeil(JsonData::Object(document, "dustVeil", "Level"), "Level.dustVeil", result);
         }
+        if (document.contains("boundary"))
+        {
+            const std::string context = "Level.boundary";
+            const Json& value = JsonData::Object(document, "boundary", "Level");
+            JsonData::CheckKeys(value, {"min", "max"}, true, context);
+            const auto readXZ = [&context](const Json& point, const char* key)
+            {
+                Require(point.is_array() && point.size() == 2, context + "." + key + " must be [x, z].");
+                return DirectX::SimpleMath::Vector2(Number(point[0]), Number(point[1]));
+            };
+            StageBoundarySettings boundary{readXZ(value.at("min"), "min"), readXZ(value.at("max"), "max")};
+            Require(boundary.Min.x < boundary.Max.x && boundary.Min.y < boundary.Max.y,
+                context + ".min must be smaller than max on both axes.");
+            result.Boundary = boundary;
+        }
         // 砂塵の流れる向きは風から取る。
         Require(!result.DistanceFog || result.DistanceFog->DustStrength <= 0.0f || result.Wind.has_value(),
             "Level.distanceFog.dust requires Level.wind (the flow direction).");

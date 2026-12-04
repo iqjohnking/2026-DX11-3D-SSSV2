@@ -18,6 +18,7 @@
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/ObjectManager.h"
+#include "Object/Terrain/StageBoundaryWall.h"
 #include "Object/Terrain/StageBuilding.h"
 #include "Object/Terrain/StageCylinder.h"
 #include "Object/Terrain/StageGround.h"
@@ -360,6 +361,11 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
         }
         game.GetObjectManager().ApplyPendingObjects();
     }
+    if (definition.Boundary)
+    {
+        game.GetObjectManager().Add(std::make_shared<StageBoundaryWall>(*definition.Boundary));
+        game.GetObjectManager().ApplyPendingObjects();
+    }
     // タイトルでは足元の表示を作らない。
     if (groundIndicatorTexture)
     {
@@ -410,9 +416,9 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
     }
     // 距離霧は毎フレーム配置から読むので、その場で変えられる。背景と空、風の発射元は読み込み時に作るため作り直しが要る。
     if (definition.BackgroundColor != m_Definition.BackgroundColor || definition.SkyboxTexture != m_Definition.SkyboxTexture ||
-        definition.Wind != m_Definition.Wind)
+        definition.Wind != m_Definition.Wind || definition.Boundary != m_Definition.Boundary)
     {
-        error = "Reload the stage to change backgroundColor, skyboxTexture or wind.";
+        error = "Reload the stage to change backgroundColor, skyboxTexture, wind or boundary.";
         return false;
     }
     // 複数操作が重なっても、成功した変更だけを配置に残す。

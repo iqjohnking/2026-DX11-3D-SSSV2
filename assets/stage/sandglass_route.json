@@ -86,7 +86,7 @@
                 "position": [
                     -160.0,
                     0.0,
-                    160.0
+                    158.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -161,7 +161,7 @@
                 "position": [
                     0.0,
                     0.0,
-                    160.0
+                    158.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -236,7 +236,7 @@
                 "position": [
                     160.0,
                     0.0,
-                    160.0
+                    158.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -311,7 +311,7 @@
                 "position": [
                     -160.0,
                     0.0,
-                    0.0
+                    -2.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -386,7 +386,7 @@
                 "position": [
                     160.0,
                     0.0,
-                    0.0
+                    -2.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -461,7 +461,7 @@
                 "position": [
                     -160.0,
                     0.0,
-                    -160.0
+                    -162.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -536,7 +536,7 @@
                 "position": [
                     0.0,
                     0.0,
-                    -160.0
+                    -162.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -611,7 +611,7 @@
                 "position": [
                     160.0,
                     0.0,
-                    -160.0
+                    -162.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -4700,5 +4700,9 @@
     "wind": {
         "directionDegrees": 25.0,
         "effect": "DesertSandDrift"
+    },
+    "boundary": {
+        "min": [-160.0, -160.0],
+        "max": [160.0, 160.0]
     }
 }

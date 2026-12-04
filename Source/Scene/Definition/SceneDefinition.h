@@ -144,6 +144,14 @@ struct StageWindSettings
     bool operator==(const StageWindSettings&) const = default;
 };
 
+// 空気壁で囲む XZ の範囲。Vector2 の y はワールドの Z。範囲外の地形は背景として残る。
+struct StageBoundarySettings
+{
+    DirectX::SimpleMath::Vector2 Min;
+    DirectX::SimpleMath::Vector2 Max;
+    bool operator==(const StageBoundarySettings&) const = default;
+};
+
 // 未指定の表示は従来どおり。実際の描画には各効果の設定も必要。
 struct StageVisualEffectsSettings
 {
@@ -173,6 +181,7 @@ struct SceneDefinition
     std::optional<StageWindSettings> Wind;
     // 流れる向きに wind を使うため、指定時は wind も必須。
     std::optional<DustVeilSettings> DustVeil;
+    std::optional<StageBoundarySettings> Boundary;
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
     std::vector<StageLockDefinition> Locks;

@@ -391,6 +391,12 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     {
         document["wind"] = {{"directionDegrees", Number(definition.Wind->DirectionDegrees)}, {"effect", definition.Wind->Effect}};
     }
+    if (definition.Boundary)
+    {
+        const StageBoundarySettings& boundary = *definition.Boundary;
+        document["boundary"] = {{"min", Json::array({Number(boundary.Min.x), Number(boundary.Min.y)})},
+            {"max", Json::array({Number(boundary.Max.x), Number(boundary.Max.y)})}};
+    }
     return document;
 }
 

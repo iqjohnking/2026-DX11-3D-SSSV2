@@ -492,6 +492,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Terrain\StageBuilding.cpp" />
     <ClInclude Include="Source\Object\Terrain\StageBuildingCollisionLoader.h" />
     <ClCompile Include="Source\Object\Terrain\StageBuildingCollisionLoader.cpp" />
+    <ClInclude Include="Source\Object\Terrain\StageBoundaryWall.h" />
+    <ClCompile Include="Source\Object\Terrain\StageBoundaryWall.cpp" />
     <ClInclude Include="Source\Object\Terrain\StagePlatform.h" />
     <ClCompile Include="Source\Object\Terrain\StagePlatform.cpp" />
     <ClInclude Include="Source\Object\Terrain\StageRamp.h" />
