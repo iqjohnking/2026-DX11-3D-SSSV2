@@ -15,6 +15,7 @@
 #include "Graphics/Particles/ParticleEffectData.h"
 
 class ParticleEmitter;
+class CollisionSystem;
 
 // 世界を飛ぶ弾一発の状態。距離はワールド単位、時間は秒。外見は StyleIndex で選ぶ。
 struct Bullet
@@ -68,7 +69,9 @@ public:
     void DrawTranslucent();
 
 private:
-    BulletManager();
+    // 地形との照合と命中判定の提出先。共用 Manager 同士なので、弾の集合より長く生きる。
+    explicit BulletManager(CollisionSystem& collision);
+    CollisionSystem& m_Collision;
     Bullet* FindBullet(ColliderId id);
     // 種類の命中特效を位置に出す。粒子の発射元は場面ごとに初回だけ作る。
     // direction は効果の局所 +X を向ける正規化済みの向き。inheritedVelocity は各層の inheritVelocity の割合で粒子の初速へ足す。

@@ -35,7 +35,7 @@ namespace
     constexpr float kModelYawOffset = DirectX::XM_PIDIV2;
 }
 
-LucianDrone::LucianDrone() = default;
+LucianDrone::LucianDrone(CollisionSystem& collision) : m_Collision(collision) {}
 LucianDrone::~LucianDrone() = default;
 
 bool LucianDrone::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
@@ -321,19 +321,16 @@ void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
     const Vector3 rotation = m_Transform.GetRotation();
     const Matrix orientation = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
     const Vector3 muzzle = m_Transform.GetPosition() + Vector3::TransformNormal(shooting.MuzzleOffset, orientation);
-    const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
-    if (!collision) return;
-
     float hitT = 1.0f;
     // 発射口だけが壁の反対側に出ても、壁越しに生成しない。
-    if (collision->RaycastStage({m_Transform.GetPosition(), muzzle}, hitT)) return;
+    if (m_Collision.RaycastStage({m_Transform.GetPosition(), muzzle}, hitT)) return;
 
     // 照準があれば実際の砲口から照準点へ、なければ砲口の向き（素材の +X）へ撃つ。
     Vector3 direction = m_AimPosition ? *m_AimPosition - muzzle : Vector3::TransformNormal(Vector3::UnitX, orientation);
     if (direction.LengthSquared() <= 1.0e-6f) return;
 
     direction.Normalize();
-    std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
+    std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(objects, m_Collision, m_ProjectileModel, m_ProjectileShader,
         shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction, faction, m_ProjectileHitEmitter);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
@@ -439,13 +436,12 @@ bool LucianDrone::GetAimRotation(const Vector3& aimPosition, float& yaw, float& 
 void LucianDrone::UpdateSide(const Vector3& characterPosition, float characterYaw, float deltaTime, const Vector3* aimPosition)
 {
     // 遮蔽された側は選ばない。両側とも空いていれば、主役から照準点への線から遠い側を選ぶ。
-    const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
     const auto isBlocked = [&](const Vector3& position)
     {
         Vector3 origin = characterPosition;
         origin.y = position.y;
         float hitT = 1.0f;
-        return collision && collision->RaycastStage({origin, position}, hitT);
+        return m_Collision.RaycastStage({origin, position}, hitT);
     };
     const auto distanceFromAimLine = [&](const Vector3& position)
     {
@@ -495,14 +491,13 @@ Vector3 LucianDrone::ClampToWall(const Vector3& origin, const Vector3& targetPos
 {
     const Vector3 toTarget = targetPosition - origin;
     const float targetDistance = toTarget.Length();
-    const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
-    if (!collision || targetDistance <= 1.0e-6f) return targetPosition;
+    if (targetDistance <= 1.0e-6f) return targetPosition;
 
     // 中心だけでなく機体の半径ぶん先まで調べ、目標点が壁や床の手前ぎりぎりでも機体がめり込まないようにする。
     const float radius = m_Settings.DisplayDiameter * 0.5f;
     const float rayDistance = targetDistance + radius;
     float hitT = 1.0f;
-    if (!collision->RaycastStage({origin, origin + toTarget * (rayDistance / targetDistance)}, hitT)) return targetPosition;
+    if (!m_Collision.RaycastStage({origin, origin + toTarget * (rayDistance / targetDistance)}, hitT)) return targetPosition;
 
     const float safeDistance = std::clamp(rayDistance * hitT - radius, 0.0f, targetDistance);
     return origin + toTarget * (safeDistance / targetDistance);

@@ -30,6 +30,6 @@ private:
     EnemyRobotShootingSettings m_Shooting;
     BulletPatternSettings m_Pattern;
     std::uint32_t m_ProjectileStyleIndex = 0;
-    // m_Shooting と m_Pattern を借用するため、その後に宣言する。
+    // m_ActionController・m_Shooting・m_Pattern を借用するため、その後に宣言する。
     EnemyRobotRangedAIController m_AIController;
 };

@@ -86,14 +86,15 @@ void GroundAttackWarning::Draw()
     if (!m_IsShown || !IsActive() || !owner || !owner->IsActive() || !m_Texture || !m_Texture->IsLoaded()) return;
 
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
+    const std::shared_ptr<GroundDecalPass> decals = GroundDecalPass::GetInstance();
+    if (!renderer || !decals) return;
 
     GroundDecalPass::Decal decal;
     decal.Center = GetTransform().GetPosition();
     decal.Radius = m_Radius;
     decal.HalfHeight = kVerticalReach;
     decal.Color = m_Color;
-    const HRESULT result = GroundDecalPass::GetInstance().Draw(*renderer, *m_Texture, decal);
+    const HRESULT result = decals->Draw(*renderer, *m_Texture, decal);
     // 予告が出ないまま気づかれないよう、失敗は一度だけ出力へ残す（毎フレームは出さない）。
     if (FAILED(result) && !m_IsDrawFailureReported)
     {

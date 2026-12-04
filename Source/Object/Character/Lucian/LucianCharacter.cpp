@@ -117,7 +117,7 @@ namespace
 // ===== 初期化・設定・フレーム更新 =====
 // 最大体力は Initialize で設定ファイルから設定する。
 LucianCharacter::LucianCharacter(ObjectManager& objects, CollisionSystem& collision)
-    : PlayableCharacterBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_LockOn(*this, objects)
+    : PlayableCharacterBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_LockOn(*this, objects), m_Drone(collision)
 {
 }
 

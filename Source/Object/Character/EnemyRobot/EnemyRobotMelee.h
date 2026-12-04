@@ -46,6 +46,7 @@ private:
     void SetElectricChargeArcsEnabled(bool isEnabled);
     EnemyRobotElectricAttackSettings m_ElectricAttackSettings;
     EnemyRobotMeleeAISettings m_AISettings;
+    // 構築時に m_ActionController を借用するため、その後に宣言する。
     EnemyRobotMeleeAIController m_AIController;
     std::shared_ptr<GroundAttackWarning> m_GroundWarning;
     ParticleEmitter m_DischargeParticles;

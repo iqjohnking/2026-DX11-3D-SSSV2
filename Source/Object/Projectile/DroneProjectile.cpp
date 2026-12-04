@@ -22,10 +22,10 @@
 
 using namespace DirectX::SimpleMath;
 
-DroneProjectile::DroneProjectile(std::shared_ptr<const StaticModel> model, std::shared_ptr<const Shader> shader,
-    float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction,
+DroneProjectile::DroneProjectile(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<const StaticModel> model,
+    std::shared_ptr<const Shader> shader, float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction,
     CharacterFaction faction, std::shared_ptr<ParticleEmitter> hitEmitter)
-    : m_Model(std::move(model)), m_Shader(std::move(shader)), m_HitEmitter(std::move(hitEmitter)), m_Radius(radius), m_Attack(attack),
+    : ProjectileBase(objects, collision), m_Model(std::move(model)), m_Shader(std::move(shader)), m_HitEmitter(std::move(hitEmitter)), m_Radius(radius), m_Attack(attack),
       m_Faction(faction), m_CameraInteraction(cameraInteraction)
 {
     Collider collider;
@@ -51,19 +51,17 @@ void DroneProjectile::Update(float deltaTime)
 {
     if (IsDestroyRequested() || !std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
 
-    const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
-    const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
-    if (!objects || !collision) return;
-
+    ObjectManager& objects = GetObjects();
+    CollisionSystem& collision = GetCollision();
     const float seconds = std::min(deltaTime, std::max(0.0f, GetRemainingSeconds()));
     if (seconds <= 0.0f)
     {
-        objects->Remove(*this);
+        objects.Remove(*this);
         return;
     }
     const Segment trace{GetTransform().GetPosition(), GetTransform().GetPosition() + GetVelocity() * seconds};
     float stageT = 1.0f;
-    const bool isHitStage = collision->RaycastStage(trace, stageT);
+    const bool isHitStage = collision.RaycastStage(trace, stageT);
     GetTransform().SetPosition(Vector3::Lerp(trace.StartPoint, trace.EndPoint, isHitStage ? stageT : 1.0f));
     AdvanceLifetime(seconds);
     if (Collider* collider = FindCollider(m_AttackColliderId))
@@ -102,10 +100,7 @@ void DroneProjectile::Update(float deltaTime)
         // 効果は相手の体の中心軸から、当たった側へ外向きに出す。
         const HitEffectPlacement placement = PlaceHitEffect(event.OtherCollider, event.OwnCollider.sphere.Center, MakeBounceDirection(velocity));
         EmitHitEffect(placement.Position, placement.Direction, knockbackVelocity);
-        if (const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance())
-        {
-            objects->Remove(*this);
-        }
+        GetObjects().Remove(*this);
     };
     // 壁や寿命で終わるフレームも、その手前の命中判定が済むまで回収しない。
     sweep.OnComplete = [this, isHitStage]
@@ -117,13 +112,10 @@ void DroneProjectile::Update(float deltaTime)
         }
         if (isHitStage || GetRemainingSeconds() <= 0.0f)
         {
-            if (const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance())
-            {
-                objects->Remove(*this);
-            }
+            GetObjects().Remove(*this);
         }
     };
-    collision->SubmitSweptAttack(std::move(sweep));
+    collision.SubmitSweptAttack(std::move(sweep));
 }
 
 void DroneProjectile::EmitHitEffect(const Vector3& position, const Vector3& direction, const Vector3& inheritedVelocity)

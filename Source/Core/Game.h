@@ -33,6 +33,7 @@ class ObjectManager;
 class CollisionSystem;
 class ParticleManager;
 class BulletManager;
+class GroundDecalPass;
 class LoadingScreen;
 struct ObjectOutlineSettings;
 
@@ -129,6 +130,7 @@ private:
     std::shared_ptr<CollisionSystem> m_CollisionSystem;
     std::shared_ptr<ParticleManager> m_ParticleManager;
     std::shared_ptr<BulletManager> m_BulletManager;
+    std::shared_ptr<GroundDecalPass> m_GroundDecalPass;
     SceneDefinitionApplier m_SceneDefinitionApplier;
     // Debug ビルドだけ、ステージの編集状態を保持する。
 #if defined(_DEBUG)

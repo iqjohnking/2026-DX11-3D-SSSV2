@@ -52,15 +52,46 @@ namespace
     }
 }
 
-GroundDecalPass& GroundDecalPass::GetInstance()
+std::shared_ptr<GroundDecalPass> GroundDecalPass::GetInstance()
 {
-    // Renderer より後に作られるため、終了時は Renderer より先に解放される。
-    static GroundDecalPass instance;
+    static std::shared_ptr<GroundDecalPass> instance(new GroundDecalPass());
     return instance;
+}
+
+HRESULT GroundDecalPass::Initialize(Renderer& renderer)
+{
+    Shutdown();
+    HRESULT result = m_Pass.Initialize(renderer, "shader/GroundDecalPS.cso", sizeof(DecalBuffer));
+    if (FAILED(result)) return result;
+
+    D3D11_DEPTH_STENCIL_DESC desc{};
+    desc.DepthEnable = FALSE;
+    desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
+    desc.DepthFunc = D3D11_COMPARISON_ALWAYS;
+    desc.StencilEnable = TRUE;
+    desc.StencilReadMask = D3D11_DEFAULT_STENCIL_READ_MASK;
+    desc.StencilWriteMask = 0;
+    desc.FrontFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_COMPARISON_EQUAL};
+    desc.BackFace = desc.FrontFace;
+    ID3D11Device* device = renderer.GetDevice();
+    result = device ? device->CreateDepthStencilState(&desc, m_ReceiverTest.GetAddressOf()) : E_UNEXPECTED;
+    if (FAILED(result))
+    {
+        Shutdown();
+    }
+    return result;
+}
+
+void GroundDecalPass::Shutdown()
+{
+    m_ReceiverTest.Reset();
+    m_Pass.Shutdown();
 }
 
 HRESULT GroundDecalPass::Draw(Renderer& renderer, const Texture& texture, const Decal& decal)
 {
+    if (!m_ReceiverTest) return E_NOT_VALID_STATE;
+
     ID3D11ShaderResourceView* image = texture.GetShaderResourceView();
     ID3D11ShaderResourceView* depth = renderer.GetDepthShaderResource();
     ID3D11RenderTargetView* target = renderer.GetBackBufferTarget();
@@ -74,26 +105,6 @@ HRESULT GroundDecalPass::Draw(Renderer& renderer, const Texture& texture, const 
     // 画面に映らない円は描かない。
     if (scissor.right <= scissor.left || scissor.bottom <= scissor.top) return S_OK;
 
-    if (!m_IsReady)
-    {
-        HRESULT result = m_Pass.Initialize(renderer, "shader/GroundDecalPS.cso", sizeof(DecalBuffer));
-        if (FAILED(result)) return result;
-
-        D3D11_DEPTH_STENCIL_DESC desc{};
-        desc.DepthEnable = FALSE;
-        desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
-        desc.DepthFunc = D3D11_COMPARISON_ALWAYS;
-        desc.StencilEnable = TRUE;
-        desc.StencilReadMask = D3D11_DEFAULT_STENCIL_READ_MASK;
-        desc.StencilWriteMask = 0;
-        desc.FrontFace = {D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_STENCIL_OP_KEEP, D3D11_COMPARISON_EQUAL};
-        desc.BackFace = desc.FrontFace;
-        ID3D11Device* device = renderer.GetDevice();
-        if (!device) return E_UNEXPECTED;
-        result = device->CreateDepthStencilState(&desc, m_ReceiverTest.GetAddressOf());
-        if (FAILED(result)) return result;
-        m_IsReady = true;
-    }
     const DecalBuffer data{viewProjection.Invert(), decal.Color,
         decal.Center, decal.Radius, decal.UvPosition, decal.UvSize, decal.HalfHeight, {}};
     // 円を囲む箱の画面範囲だけで PS を動かす。範囲の外の画素と、地形でない画素（角色・道具・空）は PS に入らない。

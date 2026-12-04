@@ -42,6 +42,7 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ObjectOutlineSettings.h"
 #include "Graphics/Particles/ParticleManager.h"
+#include "Graphics/Passes/GroundDecalPass.h"
 #include "Graphics/Passes/FootprintSettings.h"
 #include "Graphics/Passes/FootprintSettingsLoader.h"
 #include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
@@ -90,6 +91,7 @@ Game::Game()
     m_CollisionSystem = CollisionSystem::GetInstance();
     m_ParticleManager = ParticleManager::GetInstance();
     m_BulletManager = BulletManager::GetInstance();
+    m_GroundDecalPass = GroundDecalPass::GetInstance();
 }
 
 Game::~Game() = default;
@@ -120,6 +122,13 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
 
     const HRESULT displayResult = m_DisplayPass.Initialize(*m_Renderer, "shader/DisplayScalePS.cso", 16);
     if (FAILED(displayResult)) return displayResult;
+
+    const HRESULT groundDecalResult = m_GroundDecalPass->Initialize(*m_Renderer);
+    if (FAILED(groundDecalResult))
+    {
+        outError = "地面の予告表示を初期化できませんでした。";
+        return groundDecalResult;
+    }
 
     std::string renderingMessage;
     if (!ReloadRenderingSettings(renderingMessage))
@@ -755,6 +764,7 @@ void Game::Shutdown()
         m_PauseMenu->Shutdown();
     }
     m_PauseMenu.reset();
+    m_GroundDecalPass->Shutdown();
     m_DisplayPass.Shutdown();
     m_PostProcess.Shutdown();
     m_ShadowMapPass.Shutdown();

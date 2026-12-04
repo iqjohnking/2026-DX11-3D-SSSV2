@@ -22,13 +22,14 @@ using namespace DirectX::SimpleMath;
 
 std::shared_ptr<BulletManager> BulletManager::GetInstance()
 {
-    static const std::shared_ptr<BulletManager> instance = std::shared_ptr<BulletManager>(new BulletManager());
+    static const std::shared_ptr<BulletManager> instance = std::shared_ptr<BulletManager>(
+        new BulletManager(*CollisionSystem::GetInstance()));
     return instance;
 }
 
 // ===== 初期化と終了 =====
 // ParticleEmitter の完全な型が必要なため、生成と破棄はこのファイルで行う。
-BulletManager::BulletManager() = default;
+BulletManager::BulletManager(CollisionSystem& collision) : m_Collision(collision) {}
 BulletManager::~BulletManager() = default;
 
 bool BulletManager::Initialize(std::string& error)
@@ -131,9 +132,6 @@ void BulletManager::Update(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f || m_Bullets.empty()) return;
 
-    const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
-    if (!collision) return;
-
     for (Bullet& bullet : m_Bullets)
     {
         const float seconds = std::min(deltaTime, std::max(bullet.RemainingSeconds, 0.0f));
@@ -143,7 +141,7 @@ void BulletManager::Update(float deltaTime)
         }
         const Segment trace{bullet.Position, bullet.Position + bullet.Velocity * seconds};
         float stageT = 1.0f;
-        const bool isHitStage = collision->RaycastStage(trace, stageT);
+        const bool isHitStage = m_Collision.RaycastStage(trace, stageT);
         bullet.Position = Vector3::Lerp(trace.StartPoint, trace.EndPoint, isHitStage ? stageT : 1.0f);
         bullet.RemainingSeconds = isHitStage ? 0.0f : bullet.RemainingSeconds - seconds;
         bullet.AnimationTime += seconds;
@@ -210,7 +208,7 @@ void BulletManager::Update(float deltaTime)
                 EmitHitEffect(current->StyleIndex, current->Position, MakeBounceDirection(current->Velocity), Vector3::Zero);
             }
         };
-        collision->SubmitSweptAttack(std::move(sweep));
+        m_Collision.SubmitSweptAttack(std::move(sweep));
     }
 }
 
