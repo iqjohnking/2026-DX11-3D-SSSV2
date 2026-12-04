@@ -40,7 +40,6 @@
 #include "UI/Preferences/PlayerPreferences.h"
 
 #include "Graphics/Device/Renderer.h"
-#include "Graphics/Material/ObjectOutlineSettings.h"
 #include "Graphics/Particles/ParticleManager.h"
 #include "Graphics/Passes/GroundDecalPass.h"
 #include "Graphics/Passes/FootprintSettings.h"
@@ -49,6 +48,7 @@
 #include "Graphics/Passes/Shadow/ShadowMapPass.h"
 #include "Graphics/Settings/RenderingSettingsData.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
+#include "Scene/Definition/ObjectOutlineSettingsLoader.h"
 
 #include "Input/InputActions.h"
 #include "Input/InputManager.h"
@@ -877,8 +877,12 @@ bool Game::ReloadRenderingSettings(std::string& message, ObjectOutlineSettings* 
 {
     RenderingSettingsData data;
     ObjectOutlineSettings outlines;
-    ObjectOutlineSettings* requestedOutlines = outOutlines ? &outlines : nullptr;
-    if (!RenderingSettingsLoader::Load(data, message, requestedOutlines)) return false;
+    RenderingSettingsLoader::SectionReader readOutlines;
+    if (outOutlines)
+    {
+        readOutlines = [&outlines](const nlohmann::json& document) { outlines = ObjectOutlineSettingsLoader::Read(document); };
+    }
+    if (!RenderingSettingsLoader::Load(data, message, readOutlines)) return false;
 
     // GPU 資源を作れた場合だけ、残りの設定も反映する。
     if (!m_ShadowMapPass.SetSettings(*m_Renderer, data.Shadow))

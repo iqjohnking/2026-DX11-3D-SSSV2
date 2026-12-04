@@ -1,6 +1,5 @@
 ﻿#include "Graphics/Settings/RenderingSettingsLoader.h"
 
-#include <array>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -143,120 +142,6 @@ namespace
         return settings;
     }
 
-    // rendering.json の outline 内の鍵名。OutlineEntries と同じ順。
-    constexpr std::array<const char*, kSceneObjectTypeCount + 2> kOutlineTypeKeys{
-        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot", "enemyRobotRanged", "goal", "stageBuilding",
-        "lucianSword", "lucianDrone"};
-
-    std::array<OutlineSettings*, kOutlineTypeKeys.size()> OutlineEntries(ObjectOutlineSettings& settings)
-    {
-        return {&settings.Get(SceneObjectType::StageGround), &settings.Get(SceneObjectType::StagePlatform),
-            &settings.Get(SceneObjectType::StageRamp), &settings.Get(SceneObjectType::StageCylinder),
-            &settings.Get(SceneObjectType::Lucian), &settings.Get(SceneObjectType::EnemyRobot),
-            &settings.Get(SceneObjectType::EnemyRobotRanged), &settings.Get(SceneObjectType::Goal),
-            &settings.Get(SceneObjectType::StageBuilding), &settings.LucianSword, &settings.LucianDrone};
-    }
-    constexpr std::array<const char*, 6> kOutlineValueKeys{
-        "enabled", "color", "nearDistance", "farDistance", "nearExpansion", "farExpansion"};
-
-    OutlineSettings DecodeOutlineValues(const Json& value, OutlineSettings settings, bool isAllRequired,
-        const std::string& context)
-    {
-        JsonData::RequireObject(value, context);
-        JsonData::CheckKeys(value, kOutlineValueKeys, isAllRequired, context);
-        JsonData::Read(value, "enabled", settings.IsEnabled, context);
-        JsonData::Read(value, "color", settings.Color, context);
-        JsonData::Read(value, "nearDistance", settings.NearDistance, context);
-        JsonData::Read(value, "farDistance", settings.FarDistance, context);
-        JsonData::Read(value, "nearExpansion", settings.NearExpansion, context);
-        JsonData::Read(value, "farExpansion", settings.FarExpansion, context);
-        const DirectX::SimpleMath::Color& color = settings.Color;
-        if (color.x < 0.0f || color.y < 0.0f || color.z < 0.0f || color.w < 0.0f || color.w > 1.0f)
-        {
-            JsonData::Fail(context + ".color", "must be a linear color with alpha 0 to 1.");
-        }
-        if (settings.NearDistance < 0.0f || settings.FarDistance < settings.NearDistance || settings.FarDistance > 10000.0f)
-        {
-            JsonData::Fail(context, "distances must satisfy 0 <= nearDistance <= farDistance <= 10000.");
-        }
-        if (settings.NearExpansion < 0.0f || settings.NearExpansion > 1.0f ||
-            settings.FarExpansion < 0.0f || settings.FarExpansion > 1.0f)
-        {
-            JsonData::Fail(context, "expansions must be 0 to 1.");
-        }
-        return settings;
-    }
-
-    // defaults は全鍵必須。各種類は差分だけを書き、書かない種類は defaults を使う。
-    ObjectOutlineSettings DecodeOutline(const Json& document, OutlineSettings& outDefaults)
-    {
-        const std::string context = std::string(RenderingSettingsLoader::kPath) + ".outline";
-        const Json& outline = JsonData::Object(document, "outline", RenderingSettingsLoader::kPath);
-        std::array<const char*, kOutlineTypeKeys.size() + 1> keys{};
-        keys[0] = "defaults";
-        for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i)
-        {
-            keys[i + 1] = kOutlineTypeKeys[i];
-        }
-        JsonData::CheckKeys(outline, keys, false, context);
-        outDefaults = DecodeOutlineValues(JsonData::Object(outline, "defaults", context), OutlineSettings{}, true,
-            context + ".defaults");
-        ObjectOutlineSettings settings;
-        const std::array<OutlineSettings*, kOutlineTypeKeys.size()> entries = OutlineEntries(settings);
-        for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i)
-        {
-            const char* key = kOutlineTypeKeys[i];
-            *entries[i] = (outline.contains(key))
-                ? DecodeOutlineValues(outline.at(key), outDefaults, false, context + "." + key) : outDefaults;
-        }
-        return settings;
-    }
-
-    ObjectOutlineSettings DecodeOutline(const Json& document)
-    {
-        OutlineSettings defaults;
-        return DecodeOutline(document, defaults);
-    }
-
-    LucianRenderingSettings DecodeLucian(const Json& document)
-    {
-        const std::string context = std::string(RenderingSettingsLoader::kPath) + ".lucian";
-        const Json& lucian = JsonData::Object(document, "lucian", RenderingSettingsLoader::kPath);
-        JsonData::CheckKeys(lucian, {"faceSdfEnabled", "faceCastShadowEnabled", "faceShadowSampleOffset", "alphaDither"},
-            true, context);
-        LucianRenderingSettings settings;
-        JsonData::Read(lucian, "faceSdfEnabled", settings.IsFaceSDFEnabled, context);
-        JsonData::Read(lucian, "faceCastShadowEnabled", settings.IsFaceCastShadowEnabled, context);
-        JsonData::Read(lucian, "faceShadowSampleOffset", settings.FaceShadowSampleOffset, context);
-        if (settings.FaceShadowSampleOffset < 0.0f || settings.FaceShadowSampleOffset > 10.0f)
-        {
-            JsonData::Fail(context + ".faceShadowSampleOffset", "must be 0 to 10.");
-        }
-        const std::string ditherContext = context + ".alphaDither";
-        const Json& alphaDither = JsonData::Object(lucian, "alphaDither", context);
-        JsonData::CheckKeys(alphaDither, {"nearFadeEnd", "nearFadeStart", "farFadeStart", "farFadeEnd",
-            "ditherPatternSize"}, true, ditherContext);
-        AlphaDitherParams& dither = settings.AlphaDither;
-        JsonData::Read(alphaDither, "nearFadeEnd", dither.NearFadeEnd, ditherContext);
-        JsonData::Read(alphaDither, "nearFadeStart", dither.NearFadeStart, ditherContext);
-        JsonData::Read(alphaDither, "farFadeStart", dither.FarFadeStart, ditherContext);
-        JsonData::Read(alphaDither, "farFadeEnd", dither.FarFadeEnd, ditherContext);
-        JsonData::Read(alphaDither, "ditherPatternSize", dither.DitherPatternSize, ditherContext);
-        if (!IsValidNearFade(dither.NearFadeEnd, dither.NearFadeStart))
-        {
-            JsonData::Fail(ditherContext, "near fade distances are invalid.");
-        }
-        if (!IsValidFarFade(dither.FarFadeStart, dither.FarFadeEnd))
-        {
-            JsonData::Fail(ditherContext, "far fade distances are invalid.");
-        }
-        if (dither.DitherPatternSize < 1.0f || dither.DitherPatternSize > 32.0f)
-        {
-            JsonData::Fail(ditherContext + ".ditherPatternSize", "must be 1 to 32.");
-        }
-        return settings;
-    }
-
     // 個別の距離設定がない物体に共通値を使う。
     AlphaDitherParams DecodeDefaultAlphaDither(const Json& document)
     {
@@ -294,7 +179,7 @@ namespace
 
 #if defined(_DEBUG)
     // 一部だけを書き換える場合も、保存前後で全区画を確認する。
-    void ValidateDocument(const Json& document)
+    void ValidateDocument(const Json& document, const RenderingSettingsLoader::SectionReader& validateOtherSections)
     {
         CheckDocument(document);
         DecodeShadow(document);
@@ -302,77 +187,31 @@ namespace
         DecodeBloom(document);
         DecodeColorGrading(document);
         DecodeFxaa(document);
-        DecodeOutline(document);
         DecodeDefaultAlphaDither(document);
-        DecodeLucian(document);
-    }
-
-    // 一部の区画だけを書き換える保存用。手書きの項目順を保って読み込む。
-    OrderedJson LoadEditableDocument()
-    {
-        OrderedJson document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(RenderingSettingsLoader::kPath));
-        ValidateDocument(Json(document));
-        return document;
-    }
-
-    // defaults との差分だけを書き戻す。
-    void WriteOutline(OrderedJson& document, const ObjectOutlineSettings& settings)
-    {
-        OutlineSettings defaults;
-        DecodeOutline(Json(document), defaults);
-        OrderedJson& outline = document["outline"];
-        ObjectOutlineSettings values = settings;
-        const std::array<OutlineSettings*, kOutlineTypeKeys.size()> entries = OutlineEntries(values);
-        for (std::size_t i = 0; i < kOutlineTypeKeys.size(); ++i)
+        if (validateOtherSections)
         {
-            const OutlineSettings& value = *entries[i];
-            OrderedJson difference = OrderedJson::object();
-            if (value.IsEnabled != defaults.IsEnabled)
-            {
-                difference["enabled"] = value.IsEnabled;
-            }
-            if (value.Color != defaults.Color)
-            {
-                difference["color"] = OrderedJson::array({JsonData::Number(value.Color.x), JsonData::Number(value.Color.y),
-                    JsonData::Number(value.Color.z), JsonData::Number(value.Color.w)});
-            }
-            if (value.NearDistance != defaults.NearDistance)
-            {
-                difference["nearDistance"] = JsonData::Number(value.NearDistance);
-            }
-            if (value.FarDistance != defaults.FarDistance)
-            {
-                difference["farDistance"] = JsonData::Number(value.FarDistance);
-            }
-            if (value.NearExpansion != defaults.NearExpansion)
-            {
-                difference["nearExpansion"] = JsonData::Number(value.NearExpansion);
-            }
-            if (value.FarExpansion != defaults.FarExpansion)
-            {
-                difference["farExpansion"] = JsonData::Number(value.FarExpansion);
-            }
-            if (difference.empty())
-            {
-                outline.erase(kOutlineTypeKeys[i]);
-            }
-            else
-            {
-                outline[kOutlineTypeKeys[i]] = std::move(difference);
-            }
+            validateOtherSections(document);
         }
     }
 
-    // 書き換えた文書全体を検証してから保存する。
-    void SaveDocument(const OrderedJson& document)
+    // 一部の区画だけを書き換える保存用。手書きの項目順を保って読み込む。
+    OrderedJson LoadEditableDocument(const RenderingSettingsLoader::SectionReader& validateOtherSections)
     {
-        ValidateDocument(Json(document));
+        OrderedJson document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(RenderingSettingsLoader::kPath));
+        ValidateDocument(Json(document), validateOtherSections);
+        return document;
+    }
+
+    // 書き換えた文書全体を検証してから保存する。
+    void SaveDocument(const OrderedJson& document, const RenderingSettingsLoader::SectionReader& validateOtherSections)
+    {
+        ValidateDocument(Json(document), validateOtherSections);
         JsonFile::Save(AssetPath::ResolveFilePath(RenderingSettingsLoader::kPath), document);
     }
 #endif
 }
 
-bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& message, ObjectOutlineSettings* outOutlines)
+bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& message, const SectionReader& readOtherSections)
 {
     try
     {
@@ -384,9 +223,9 @@ bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& 
         data.ColorGrading = DecodeColorGrading(document);
         data.Fxaa = DecodeFxaa(document);
         data.DefaultAlphaDither = DecodeDefaultAlphaDither(document);
-        if (outOutlines)
+        if (readOtherSections)
         {
-            *outOutlines = DecodeOutline(document);
+            readOtherSections(document);
         }
         outData = std::move(data);
         message = std::string("Loaded ") + kPath;
@@ -401,11 +240,11 @@ bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& 
 
 #if defined(_DEBUG)
 bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
-    const ObjectOutlineSettings& outlines, std::string& message)
+    const SectionReader& validateOtherSections, const SectionWriter& writeOtherSections, std::string& message)
 {
     try
     {
-        OrderedJson document = LoadEditableDocument();
+        OrderedJson document = LoadEditableDocument(validateOtherSections);
         OrderedJson& shadow = document["shadow"];
         const ShadowSettings& settings = shadowPass.GetSettings();
         shadow["enabled"] = settings.IsEnabled;
@@ -432,8 +271,11 @@ bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const PostPr
         document["colorGrading"] = {{"enabled", grading.IsEnabled}, {"contrast", JsonData::Number(grading.Contrast)},
             {"saturation", JsonData::Number(grading.Saturation)}, {"temperature", JsonData::Number(grading.Temperature)}};
         document["fxaa"] = {{"enabled", postProcess.GetFxaaPass().GetSettings().IsEnabled}};
-        WriteOutline(document, outlines);
-        SaveDocument(document);
+        if (writeOtherSections)
+        {
+            writeOtherSections(document);
+        }
+        SaveDocument(document, validateOtherSections);
         message = std::string("Saved ") + kPath;
         return true;
     }
@@ -444,24 +286,14 @@ bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const PostPr
     }
 }
 
-bool RenderingSettingsLoader::SaveLucianSettings(const LucianRenderingSettings& settings, std::string& message)
+bool RenderingSettingsLoader::SaveSections(const SectionReader& validateOtherSections, const SectionWriter& write, std::string& message)
 {
     try
     {
-        OrderedJson document = LoadEditableDocument();
-        OrderedJson& lucian = document["lucian"];
-        lucian["faceSdfEnabled"] = settings.IsFaceSDFEnabled;
-        lucian["faceCastShadowEnabled"] = settings.IsFaceCastShadowEnabled;
-        lucian["faceShadowSampleOffset"] = JsonData::Number(settings.FaceShadowSampleOffset);
-        const AlphaDitherParams& dither = settings.AlphaDither;
-        OrderedJson& alphaDither = lucian["alphaDither"];
-        alphaDither["nearFadeEnd"] = JsonData::Number(dither.NearFadeEnd);
-        alphaDither["nearFadeStart"] = JsonData::Number(dither.NearFadeStart);
-        alphaDither["farFadeStart"] = JsonData::Number(dither.FarFadeStart);
-        alphaDither["farFadeEnd"] = JsonData::Number(dither.FarFadeEnd);
-        alphaDither["ditherPatternSize"] = JsonData::Number(dither.DitherPatternSize);
-        SaveDocument(document);
-        message = std::string("Saved Lucian effects: ") + kPath;
+        OrderedJson document = LoadEditableDocument(validateOtherSections);
+        write(document);
+        SaveDocument(document, validateOtherSections);
+        message = std::string("Saved ") + kPath;
         return true;
     }
     catch (const std::exception& error)
@@ -472,27 +304,11 @@ bool RenderingSettingsLoader::SaveLucianSettings(const LucianRenderingSettings& 
 }
 #endif
 
-bool RenderingSettingsLoader::LoadOutlineSettings(ObjectOutlineSettings& settings, std::string& message)
+bool RenderingSettingsLoader::LoadSections(const SectionReader& read, std::string& message)
 {
     try
     {
-        settings = DecodeOutline(LoadDocument());
-        message = std::string("Loaded outlines: ") + kPath;
-        return true;
-    }
-    catch (const std::exception& error)
-    {
-        message = error.what();
-        return false;
-    }
-}
-
-bool RenderingSettingsLoader::LoadLucianSettings(LucianRenderingSettings& settings, std::string& message)
-{
-    try
-    {
-        settings = DecodeLucian(LoadDocument());
-        message = std::string("Loaded Lucian effects: ") + kPath;
+        read(LoadDocument());
         return true;
     }
     catch (const std::exception& error)

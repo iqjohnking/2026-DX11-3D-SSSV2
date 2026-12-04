@@ -4,7 +4,7 @@
 #include <atomic>
 #include <memory>
 #include <string>
-#include "Graphics/Material/ObjectOutlineSettings.h"
+#include "Scene/Definition/ObjectOutlineSettings.h"
 #include "Scene/Definition/SceneDefinition.h"
 
 class Game;

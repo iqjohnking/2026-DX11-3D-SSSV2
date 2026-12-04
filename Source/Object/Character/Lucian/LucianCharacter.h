@@ -18,7 +18,7 @@
 #include "Object/Character/Lucian/Animation/LucianAnimationController.h"
 #include "Object/Character/Lucian/Animation/LucianSecondaryMotion.h"
 #include "Graphics/Animation/SkinningPalette.h"
-#include "Graphics/Settings/LucianRenderingSettings.h"
+#include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
 #include "Object/Character/Lucian/Data/LucianCharacterData.h"
 #include "Graphics/Particles/ParticleEmitter.h"
 

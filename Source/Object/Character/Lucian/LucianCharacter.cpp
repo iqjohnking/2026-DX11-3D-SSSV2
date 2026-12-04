@@ -36,7 +36,7 @@
 
 #include "File/JsonData.h"
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
-#include "Graphics/Settings/LucianRenderingSettings.h"
+#include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
 #include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
 #include "Object/Character/Lucian/Equipment/LucianAfterimages.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"

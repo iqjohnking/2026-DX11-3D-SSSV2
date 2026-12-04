@@ -286,9 +286,6 @@
     <ClInclude Include="Source\Graphics\Settings\RenderingSettingsData.h">
       <Filter>Source\Graphics\Settings</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Graphics\Settings\LucianRenderingSettings.h">
-      <Filter>Source\Graphics\Settings</Filter>
-    </ClInclude>
     <ClInclude Include="Source\Tools\Debug\ImGui_Performance.h">
       <Filter>Source\Tools\Debug</Filter>
     </ClInclude>
@@ -986,6 +983,15 @@
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianSwordTrailLoader.h">
       <Filter>Source\Object\Character\Lucian\Data</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianRenderingSettings.h">
+      <Filter>Source\Object\Character\Lucian\Data</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianRenderingSettingsLoader.h">
+      <Filter>Source\Object\Character\Lucian\Data</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Character\Lucian\Data\LucianRenderingSettingsLoader.cpp">
+      <Filter>Source\Object\Character\Lucian\Data</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Graphics\Animation\BoneSpringChain.h">
       <Filter>Source\Graphics\Animation</Filter>
     </ClInclude>
@@ -1559,9 +1565,6 @@
     <ClInclude Include="Source\Graphics\Material\OutlineSettings.h">
       <Filter>Source\Graphics\Material</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Graphics\Material\ObjectOutlineSettings.h">
-      <Filter>Source\Graphics\Material</Filter>
-    </ClInclude>
     <None Include="shader\Outline.hlsli">
       <Filter>shader\Model</Filter>
     </None>
@@ -1802,6 +1805,15 @@
     <ClInclude Include="Source\Scene\Definition\SceneDefinitionLoader.h">
       <Filter>Source\Scene\Definition</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Scene\Definition\ObjectOutlineSettings.h">
+      <Filter>Source\Scene\Definition</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Definition\ObjectOutlineSettingsLoader.h">
+      <Filter>Source\Scene\Definition</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Definition\ObjectOutlineSettingsLoader.cpp">
+      <Filter>Source\Scene\Definition</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Scene\Stage\Area\StageAreaController.h">
       <Filter>Source\Scene\Stage\Area</Filter>
     </ClInclude>

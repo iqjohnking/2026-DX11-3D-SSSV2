@@ -13,10 +13,12 @@
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
+#include "Object/Character/Lucian/Data/LucianRenderingSettingsLoader.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/Definition/SceneDefinitionLoader.h"
+#include "Scene/Definition/ObjectOutlineSettingsLoader.h"
 #include "Scene/SceneManager.h"
 #include "Scene/Scenes/GameScene.h"
 
@@ -24,6 +26,13 @@
 
 namespace
 {
+    // rendering.json の保存前後に、他の層が持つ outline・lucian 区画も確かめる。
+    void ValidateOtherRenderingSections(const nlohmann::json& document)
+    {
+        ObjectOutlineSettingsLoader::Read(document);
+        LucianRenderingSettingsLoader::Read(document);
+    }
+
     std::string GetStageDraftKey(const std::string& path)
     {
         if (path.empty()) return {};
@@ -561,7 +570,10 @@ bool SceneEditor::RemoveArea(const std::string& id, std::string& error)
 
 bool SceneEditor::SaveLucianSettings(std::string& message)
 {
-    if (!RenderingSettingsLoader::SaveLucianSettings(m_LucianSettings, message)) return false;
+    const auto writeLucian = [this](nlohmann::ordered_json& document) { LucianRenderingSettingsLoader::Write(document, m_LucianSettings); };
+    if (!RenderingSettingsLoader::SaveSections(ValidateOtherRenderingSections, writeLucian, message)) return false;
+
+    message = std::string("Saved Lucian effects: ") + RenderingSettingsLoader::kPath;
 
     m_IsLucianModified = false;
     return true;
@@ -570,7 +582,7 @@ bool SceneEditor::SaveLucianSettings(std::string& message)
 bool SceneEditor::ReloadLucianSettings(std::string& error)
 {
     LucianRenderingSettings settings;
-    if (!RenderingSettingsLoader::LoadLucianSettings(settings, error)) return false;
+    if (!LucianRenderingSettingsLoader::Load(settings, error)) return false;
 
     m_LucianSettings = settings;
     m_IsSharedPending = true;
@@ -626,7 +638,8 @@ bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const P
     std::string& message)
 {
     if (!EnsureOutlineSettingsLoaded(message) ||
-        !RenderingSettingsLoader::Save(shadowPass, postProcess, m_OutlineSettings, message)) return false;
+        !RenderingSettingsLoader::Save(shadowPass, postProcess, ValidateOtherRenderingSections,
+            [this](nlohmann::ordered_json& document) { ObjectOutlineSettingsLoader::Write(document, m_OutlineSettings); }, message)) return false;
 
     m_IsRenderingModified = m_IsOutlineModified = false;
     return true;
@@ -644,6 +657,6 @@ bool SceneEditor::ReloadRenderingSettings(Game& game, std::string& message)
 bool SceneEditor::EnsureOutlineSettingsLoaded(std::string& message)
 {
     if (m_IsOutlineLoaded) return true;
-    m_IsOutlineLoaded = RenderingSettingsLoader::LoadOutlineSettings(m_OutlineSettings, message);
+    m_IsOutlineLoaded = ObjectOutlineSettingsLoader::Load(m_OutlineSettings, message);
     return m_IsOutlineLoaded;
 }

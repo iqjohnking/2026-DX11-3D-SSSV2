@@ -10,11 +10,10 @@
 #include "Camera/CameraManager.h"
 #include "Core/Game.h"
 
-#include "Graphics/Settings/RenderingSettingsLoader.h"
-
 #include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 #include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
 #include "Object/Character/DoubleJumpCircles.h"
+#include "Object/Character/Lucian/Data/LucianRenderingSettingsLoader.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/ObjectManager.h"
@@ -26,6 +25,7 @@
 #include "Object/Terrain/StageRamp.h"
 #include "Object/Trigger/GoalObject.h"
 
+#include "Scene/Definition/ObjectOutlineSettingsLoader.h"
 #include "Scene/SceneName.h"
 
 namespace
@@ -149,7 +149,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
     m_Definition = definition;
     // 外輪郭の読み込み失敗では場面を止めず、外輪郭なしで続けて報告する。
     std::string outlineMessage;
-    if (!RenderingSettingsLoader::LoadOutlineSettings(m_Outlines, outlineMessage))
+    if (!ObjectOutlineSettingsLoader::Load(m_Outlines, outlineMessage))
     {
         m_Outlines = ObjectOutlineSettings{};
         OutputDebugStringA((outlineMessage + "\n").c_str());
@@ -507,7 +507,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
 
         std::string message;
         LucianRenderingSettings renderingSettings;
-        if (RenderingSettingsLoader::LoadLucianSettings(renderingSettings, message))
+        if (LucianRenderingSettingsLoader::Load(renderingSettings, message))
         {
             player->ApplyRenderingSettings(renderingSettings);
         }

@@ -463,6 +463,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianCharacterData.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianSwordTrailSettings.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Data\LucianSwordTrailLoader.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianRenderingSettings.h" />
+    <ClInclude Include="Source\Object\Character\Lucian\Data\LucianRenderingSettingsLoader.h" />
+    <ClCompile Include="Source\Object\Character\Lucian\Data\LucianRenderingSettingsLoader.cpp" />
     <ClInclude Include="Source\Graphics\Animation\BoneSpringChain.h" />
     <ClInclude Include="Source\Graphics\Animation\SkirtCloth.h" />
     <ClInclude Include="Source\Object\Character\Lucian\Action\LucianActionController.h" />
@@ -683,7 +686,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Passes\PostProcess\ToneMappingPass.cpp" />
     <ClInclude Include="Source\Graphics\Settings\RenderingSettingsLoader.h" />
     <ClInclude Include="Source\Graphics\Settings\RenderingSettingsData.h" />
-    <ClInclude Include="Source\Graphics\Settings\LucianRenderingSettings.h" />
     <ClCompile Include="Source\Graphics\Settings\RenderingSettingsLoader.cpp" />
     <ClInclude Include="Source\Tools\Debug\ImGui_Performance.h" />
     <ClInclude Include="Source\Tools\Editor\ImGui_CombatHUD.h" />
@@ -795,7 +797,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Graphics\Material\OutlineSettings.h" />
-    <ClInclude Include="Source\Graphics\Material\ObjectOutlineSettings.h" />
     <None Include="shader\Outline.hlsli" />
   </ItemGroup>
   <ItemGroup>
@@ -882,6 +883,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Definition\SceneDefinition.h" />
     <ClInclude Include="Source\Scene\Definition\SceneObjectType.h" />
     <ClInclude Include="Source\Scene\Definition\SceneDefinitionLoader.h" />
+    <ClInclude Include="Source\Scene\Definition\ObjectOutlineSettings.h" />
+    <ClInclude Include="Source\Scene\Definition\ObjectOutlineSettingsLoader.h" />
+    <ClCompile Include="Source\Scene\Definition\ObjectOutlineSettingsLoader.cpp" />
     <ClInclude Include="Source\Scene\Stage\Area\StageAreaController.h" />
     <ClInclude Include="Source\Scene\LightingBlender.h" />
     <ClCompile Include="Source\Scene\Definition\SceneDefinitionLoader.cpp" />

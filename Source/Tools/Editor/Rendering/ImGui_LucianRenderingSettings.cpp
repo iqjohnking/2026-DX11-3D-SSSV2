@@ -4,7 +4,7 @@
 
 #include <imgui.h>
 
-#include "Graphics/Settings/RenderingSettingsLoader.h"
+#include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
 
 namespace
 {
