@@ -13,9 +13,8 @@
 #include "Object/Character/Lucian/Equipment/LucianSwordSlashes.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationController.h"
+#include "Object/Character/Lucian/Animation/LucianSecondaryMotion.h"
 #include "Graphics/Animation/SkinningPalette.h"
-#include "Graphics/Animation/BoneSpringChain.h"
-#include "Graphics/Animation/SkirtCloth.h"
 #include "Object/Character/Lucian/Data/LucianRenderingSettings.h"
 #include "Object/Character/Lucian/Data/LucianCharacterData.h"
 #include "Graphics/Particles/ParticleEmitter.h"
@@ -105,25 +104,11 @@ public:
     bool IsDroneHoverEnabled() const { return m_Drone.IsHoverEnabled(); }
     void SetDroneHoverEnabled(bool isEnabled) { m_Drone.SetHoverEnabled(isEnabled); }
     // スカートと耳の揺れ。調整値だけを差し替え、布と骨の構成は作り直さない。
-    const LucianSkirtSettings& GetSkirtSettings() const { return m_SkirtSettings; }
-    void SetSkirtSettings(const LucianSkirtSettings& settings)
-    {
-        m_SkirtSettings = settings;
-        m_SkirtCloth.SetSettings(settings.Cloth);
-        for (BoneSpringChain& strip : m_SkirtSprings)
-        {
-            strip.SetSettings(settings.Spring);
-        }
-    }
-    const BoneSpringSettings& GetEarSpringSettings() const { return m_EarSprings[0].GetSettings(); }
-    void SetEarSpringSettings(const BoneSpringSettings& settings)
-    {
-        for (BoneSpringChain& ear : m_EarSprings)
-        {
-            ear.SetSettings(settings);
-        }
-    }
-    bool IsSkirtBoneSpringEnabled() const { return m_IsSkirtBoneSpringEnabled; }
+    const LucianSkirtSettings& GetSkirtSettings() const { return m_SecondaryMotion.GetSkirtSettings(); }
+    void SetSkirtSettings(const LucianSkirtSettings& settings) { m_SecondaryMotion.SetSkirtSettings(settings); }
+    const BoneSpringSettings& GetEarSpringSettings() const { return m_SecondaryMotion.GetEarSpringSettings(); }
+    void SetEarSpringSettings(const BoneSpringSettings& settings) { m_SecondaryMotion.SetEarSpringSettings(settings); }
+    bool IsSkirtBoneSpringEnabled() const { return m_SecondaryMotion.IsSkirtBoneSpringEnabled(); }
     // 編集中の運鏡をすぐ試す。Action は始めないので、今の Action が終われば一緒に退出する。
     void PreviewCameraShot(const LucianCameraShotSettings& shot) { StartCameraShot(shot); }
 #endif
@@ -193,12 +178,10 @@ private:
     void ReleaseCameraShot(CameraShotRelease release);
     void UpdateCameraShot(float deltaTime);
     bool IsPodHoldGripActive() const;
-    void UpdatePodHoldSway(const Vector3& velocityBeforeMovement, float deltaTime);
     DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
     DirectX::SimpleMath::Matrix GetPodHoldGripShakeOffset(const DirectX::SimpleMath::Matrix& hitWorld) const;
-    void UpdateSkirt(float deltaTime);
-    void ResetSkirtMotion();
-    void UpdateEarSprings(float deltaTime);
+    // 耳とスカートを、回転攻撃の傾きを含む現在の姿勢で揺らす。
+    void UpdateSecondaryMotion(float deltaTime);
     // ===== 攻撃判定窓 =====
     // 剣・範囲の攻撃判定はすべてこの窓で開閉する。Action制御は時機だけを決め、次の三つだけを呼ぶ。
     // 判定の形は LucianActionTable の AttackShape、窓の時機は HitboxOn／HitboxOff のイベントが決める。
@@ -321,23 +304,11 @@ private:
     int m_HeadNodeIndex = -1;
     // 空中で子機を掴む手。
     int m_LeftHandNodeIndex = -1;
-    LucianPodHoldSwaySettings m_PodHoldSwaySettings{};
-    Vector3 m_PodHoldSwayImpulse{};
-    Vector3 m_PodHoldSway{};
     AlphaDitherParams m_AlphaDitherParams{};
     LucianAnimationController m_AnimationController;
     SkinningPalette m_SkinningPalette;
-    // 共有モデルは変更せず、各 Lucian がスカートの粒子と更新用 GPU メッシュを持つ。
-    SkirtCloth m_SkirtCloth;
-    // スカートの左右 4 本ずつの骨の揺れ。布と同時には使わない。
-    std::array<BoneSpringChain, 8> m_SkirtSprings;
-    LucianSkirtSettings m_SkirtSettings{};
-    bool m_IsSkirtBoneSpringEnabled = false;
-    std::size_t m_SkirtMeshIndex = 0;
-    // 左右それぞれ、股・膝・足首のノード番号。
-    std::array<int, 6> m_SkirtLegNodeIndices{{-1, -1, -1, -1, -1, -1}};
-    // 左右の耳の揺れ。各 Lucian が揺れの状態を持つ。
-    std::array<BoneSpringChain, 2> m_EarSprings;
+    // スカート・耳・子機を掴んだ時の傾き。骨姿勢が確定した後に揺らす。
+    LucianSecondaryMotion m_SecondaryMotion;
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     // 0 は主役の正面、1 は画面中央を狙う。3D の非ロック時だけ動く。

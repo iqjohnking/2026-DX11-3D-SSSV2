@@ -64,8 +64,7 @@ void LucianCharacter::UpdateDeathPresentation(float deltaTime)
 
     m_AnimationController.Update(deltaTime);
     UpdateHitReaction(deltaTime);
-    UpdateEarSprings(deltaTime);
-    UpdateSkirt(deltaTime);
+    UpdateSecondaryMotion(deltaTime);
     UpdateWeapons(deltaTime);
 
     const float fadeStart = m_DeathSettings.FadeStartRatio;

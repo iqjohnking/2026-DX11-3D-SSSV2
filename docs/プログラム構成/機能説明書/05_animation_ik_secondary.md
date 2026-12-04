@@ -57,7 +57,7 @@
 - **使用技巧**：**骨骼彈簧（Bone Spring）**——對左右 `Ear1 → Ear2` 骨鏈做彈簧模擬：以動畫原本的骨骼末端位置為目標，依目標的速度變化產生慣性，再加恢復力與指數阻尼，最後把末端偏移換回骨骼的局部旋轉；有最大擺動角度限制。
 - **設定**：`earSpring.stiffness`、`dampingRatePerSecond`、`inertia`、`maxDegrees`（`lucian.json`）。[第 13 章](13_settings_data.md)
 - **限制**：耳朵沒有碰撞，不會被頭或頭髮擋住。
-- **實作**：[BoneSpringChain.cpp](../../../Source/Graphics/Animation/BoneSpringChain.cpp)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)
+- **實作**：[BoneSpringChain.cpp](../../../Source/Graphics/Animation/BoneSpringChain.cpp)、[LucianSecondaryMotion.cpp](../../../Source/Object/Character/Lucian/Animation/LucianSecondaryMotion.cpp)
 
 ## 5.7 裙擺晃動
 
@@ -72,4 +72,4 @@
   - 布料方案：質點彈簧／位置約束（固定小步長積分恢復力、阻尼與重力，反覆修正三角形邊長與腿部膠囊碰撞）；依 `Dress` 骨骼權重決定每個頂點的可動程度；UV 接縫上位置相同的頂點共用同一顆粒子；Dynamic Vertex Buffer 每幀上傳並重算法線。
 - **設定**：`skirt.spring`、`skirt.followStrength`、`damping`、`gravity`、`edgeStiffness`（`lucian.json`）。`skirtMotion`（`config/player_preferences.json`）。[第 13 章](13_settings_data.md)
 - **限制**：兩方案都只和腿碰撞，沒有自碰撞、場景碰撞或風。標題展示場景固定使用骨骼方案（見 9.2）。
-- **實作**：[BoneSpringChain.cpp](../../../Source/Graphics/Animation/BoneSpringChain.cpp)、[SkirtCloth.cpp](../../../Source/Graphics/Animation/SkirtCloth.cpp)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)
+- **實作**：[BoneSpringChain.cpp](../../../Source/Graphics/Animation/BoneSpringChain.cpp)、[SkirtCloth.cpp](../../../Source/Graphics/Animation/SkirtCloth.cpp)、[LucianSecondaryMotion.cpp](../../../Source/Object/Character/Lucian/Animation/LucianSecondaryMotion.cpp)

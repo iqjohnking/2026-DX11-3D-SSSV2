@@ -1226,6 +1226,12 @@
     <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianAnimationController.cpp">
       <Filter>Source\Object\Character\Lucian\Animation</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Object\Character\Lucian\Animation\LucianSecondaryMotion.h">
+      <Filter>Source\Object\Character\Lucian\Animation</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Character\Lucian\Animation\LucianSecondaryMotion.cpp">
+      <Filter>Source\Object\Character\Lucian\Animation</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Graphics\Import\AnimationLoader.h">
       <Filter>Source\Graphics\Import</Filter>
     </ClInclude>
