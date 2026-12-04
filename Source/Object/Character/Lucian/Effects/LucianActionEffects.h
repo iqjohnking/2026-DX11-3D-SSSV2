@@ -1,0 +1,54 @@
+﻿#pragma once
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+#include <SimpleMath.h>
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
+
+class ParticleEmitter;
+class Transform;
+class LucianSword;
+
+// Action の Effect: イベント（と重攻撃の詰め寄り）が出す粒子エフェクト。発射元を前もって作り、使用中のものの位置と寿命を管理する。
+// どのエフェクトをいつ始めるかは LucianActionController が決め、ここは始まったものを主役か剣に貼って動かし、所有する Action・Phase が終われば止める。
+class LucianActionEffects final
+{
+public:
+    LucianActionEffects();
+    ~LucianActionEffects();
+    LucianActionEffects(LucianActionEffects&&) noexcept;
+    LucianActionEffects& operator=(LucianActionEffects&&) noexcept;
+
+    // 全 Action のイベントを調べ、エフェクト名ごとに一つの Action で同時に使う数だけ発射元を作る。失敗時は何も変えない。
+    bool Initialize(const LucianActionSettingsSet& actionSettingsSet, std::string& error);
+
+    // starts は今フレームに始まったエフェクト、actionSerial・phaseSerial は今の Action・Phase の番号。
+    // 剣に貼るものは剣の最新の姿勢を使うので、剣の更新の後に呼ぶ。
+    void Update(std::span<const LucianActionController::EffectStart> starts, std::uint64_t actionSerial, std::uint64_t phaseSerial,
+        const Transform& transform, const LucianSword& sword, float deltaTime);
+    // 使用中のエフェクトをすべて止める。
+    void Stop();
+
+private:
+    using Emitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
+    // 使用中の効果（循環・一回きりとも）。毎フレーム位置を合わせ、所有するAction・Phaseが終わったら止めて外す。発射元は m_Emitters が所有する。
+    struct ActiveEffect
+    {
+        ParticleEmitter* Emitter = nullptr;
+        DirectX::SimpleMath::Vector3 Offset{};
+        std::uint64_t ActionSerial = 0;
+        std::uint64_t PhaseSerial = 0;
+        LucianEffectAttach Attach = LucianEffectAttach::Character;
+        float LingerSeconds = 0.0f;
+        // 所有する Phase が終わってからの経過（ゲーム時間）。LingerSeconds に達したら止める。
+        float ExpiredSeconds = 0.0f;
+    };
+
+    Emitters m_Emitters;
+    std::vector<ActiveEffect> m_ActiveEffects;
+};

@@ -8,6 +8,7 @@
 #include "Object/Character/Lucian/LucianLockOn.h"
 #include "Object/Character/Lucian/Camera/LucianCameraOffsets.h"
 #include "Object/Character/Lucian/Combat/LucianAttackColliders.h"
+#include "Object/Character/Lucian/Effects/LucianActionEffects.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/Lucian/Equipment/LucianDrone.h"
@@ -198,8 +199,6 @@ private:
     // knockbackVelocity は相手が今受けたノックバックの速度で、各層の inheritVelocity の割合で粒子の初速へ足す。
     void EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider, const DirectX::SimpleMath::Vector3& direction,
         const DirectX::SimpleMath::Vector3& knockbackVelocity);
-    void UpdateEventEffects(float deltaTime);
-    void StopEventEffects();
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
     void UpdateDeathPresentation(float deltaTime);
     FaceSDFDrawData GetFaceSDFDrawData(const DirectX::SimpleMath::Matrix& modelWorld) const;
@@ -277,24 +276,9 @@ private:
     LucianSwordSlashes m_SwordSlashes;
     // 精密回避の残像。独立した半透明オブジェクトとして世界へ登録し、寿命は動作と別に走る。
     std::shared_ptr<LucianAfterimages> m_Afterimages;
-    // Actionイベントが使う粒子エフェクトの発射元。エフェクト名ごとに、一つのActionで同時に使う数だけ Initialize で作る。
-    using EventEffectEmitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
-    static bool BuildEventEffectEmitters(const LucianActionSettingsSet& actionSettingsSet, EventEffectEmitters& outEmitters, std::string& error);
-    EventEffectEmitters m_EventEffectEmitters;
+    // Actionイベントの粒子エフェクト。発射元と使用中のものを持ち、剣の更新の後に動かす。
+    LucianActionEffects m_ActionEffects;
 #if defined(_DEBUG)
     FootIK::Settings m_EditorFootIKSettings{};
 #endif
-    // 使用中の効果（循環・一回きりとも）。毎フレーム位置を合わせ、所有するAction・Phaseが終わったら止めて外す。発射元は上の集合が所有する。
-    struct ActiveEventEffect
-    {
-        ParticleEmitter* Emitter = nullptr;
-        DirectX::SimpleMath::Vector3 Offset{};
-        std::uint64_t ActionSerial = 0;
-        std::uint64_t PhaseSerial = 0;
-        LucianEffectAttach Attach = LucianEffectAttach::Character;
-        float LingerSeconds = 0.0f;
-        // 所有する Phase が終わってからの経過（ゲーム時間）。LingerSeconds に達したら止める。
-        float ExpiredSeconds = 0.0f;
-    };
-    std::vector<ActiveEventEffect> m_ActiveEventEffects;
 };

@@ -94,22 +94,7 @@ namespace
         return emitter;
     }
 
-    // エフェクトを所有するAction・Phaseが、現在の番号から外れたか。Phase番号 0 はAction全体が所有する。
-    bool IsEventEffectExpired(std::uint64_t ownerActionSerial, std::uint64_t ownerPhaseSerial, std::uint64_t currentActionSerial, std::uint64_t currentPhaseSerial)
-    {
-        //return ownerActionSerial != currentActionSerial || (ownerPhaseSerial != 0 && ownerPhaseSerial != currentPhaseSerial);
-        // Actionが変わった場合は期限切れ。
-        if (ownerActionSerial != currentActionSerial)
-        {
-            return true;
-        }
-        // Phaseが指定されている場合、Phaseが変わったら期限切れ。
-        if (ownerPhaseSerial != 0 && (ownerPhaseSerial != currentPhaseSerial))
-        {
-            return true;
-        }
-        return false;
-    }
+
 }
 
 // ===== 初期化・設定・フレーム更新 =====
@@ -201,7 +186,7 @@ bool LucianCharacter::Initialize(std::string& error)
     if (!m_Sword.Initialize(m_Model->GetSkeleton(), data.Sword, error) || !m_Drone.Initialize(data.Drone, error)) return false;
 
     // Actionが使う発射元を準備する。編集時の再構築も同じ処理を使う。
-    if (!BuildEventEffectEmitters(m_ActionSettings, m_EventEffectEmitters, error)) return false;
+    if (!m_ActionEffects.Initialize(m_ActionSettings, error)) return false;
 #if defined(_DEBUG)
     m_EditorFootIKSettings = data.FootIK;
 #endif
@@ -435,8 +420,8 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionS
         }
         playbacks[index] = *playback;
     }
-    EventEffectEmitters emitters;
-    if (!BuildEventEffectEmitters(actionSettingsSet, emitters, error)) return false;
+    LucianActionEffects actionEffects;
+    if (!actionEffects.Initialize(actionSettingsSet, error)) return false;
 
     LucianAnimationController animationController;
     if (!animationController.Initialize(kModelPath, m_Model->GetSkeleton(), animationDefinitions, playbacks, m_EditorFootIKSettings, error)) return false;
@@ -447,13 +432,13 @@ bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionS
 
     // 資源の準備が終わるまで現在のActionには触れない。借用先はローカル変数からメンバーへ戻す。
     m_ActionController.CancelActionAndStopMovement();
-    StopEventEffects();
+    m_ActionEffects.Stop();
     m_ActionSettings = actionSettingsSet;
     m_AnimationDefinitions = animationDefinitions;
     m_Playbacks = playbacks;
     animationController.RebindDefinitionsAndPlaybacks(m_AnimationDefinitions, m_Playbacks);
     m_AnimationController = std::move(animationController);
-    m_EventEffectEmitters = std::move(emitters);
+    m_ActionEffects = std::move(actionEffects);
     CharacterMovementComponent::Settings movement = GetMovement().GetSettings();
     movement.JumpVelocity = actionSettingsSet.JumpStart.JumpVelocity;
     GetMovement().SetSettings(movement);
@@ -513,7 +498,7 @@ bool LucianCharacter::BeginVictory(const VictoryAnimationSettings& settings)
     if (!IsAlive() || !m_AnimationController.PlayVictory(settings.Name, settings.BlendSeconds, settings.Speed)) return false;
 
     m_ActionController.CancelActionAndStopMovement();
-    StopEventEffects();
+    m_ActionEffects.Stop();
     m_Drone.StopFiring();
     m_LockOn.Clear();
     m_JustEvadeMessageRemainingSeconds = 0.0f;
@@ -629,7 +614,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // プレビュー開始でActionを取り消した場合も、循環エフェクトをここで止める。
     if (!m_IsActionPresentationActive)
     {
-        UpdateEventEffects(gameDeltaTime);
+        m_ActionEffects.Update(m_ActionController.GetStartedEffects(), m_ActionController.GetActionEventSerial(),
+            m_ActionController.GetPhaseSerial(), GetTransform(), m_Sword, gameDeltaTime);
     }
     // 残像は主役の確定した姿勢を借りる。再生中でなければ何もしない。
     if (m_Afterimages)
@@ -757,46 +743,6 @@ void LucianCharacter::StopAnimationPreview()
 #endif
 
 // ===== 細部 =====
-
-bool LucianCharacter::BuildEventEffectEmitters(const LucianActionSettingsSet& actionSettingsSet,
-    EventEffectEmitters& outEmitters, std::string& error)
-{
-    if (!LucianDataLoader::ValidateEventResources(actionSettingsSet, error)) return false;
-
-    EventEffectEmitters eventEffectEmitters;
-    for (const LucianActionSettings& actionSettings : actionSettingsSet.GetAllActionSettings())
-    {
-        std::map<std::string, std::size_t> countsInAction;
-        // 一つのActionの中で同じ名前を使う数だけ発射元を用意する。
-        const auto addEmitter = [&](const std::string& name)
-        {
-            std::vector<std::unique_ptr<ParticleEmitter>>& emitters = eventEffectEmitters[name];
-            if (++countsInAction[name] <= emitters.size()) return true;
-
-            ParticleEffectData effect;
-            std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-            if (!ParticleEffectPresets::Load(name, effect, error) || !emitter->Initialize(effect, error))
-            {
-                error = "Lucian event Effect:" + name + ": " + error;
-                return false;
-            }
-            emitters.push_back(std::move(emitter));
-            return true;
-        };
-        for (const LucianActionEventDefinition& event : actionSettings.Events)
-        {
-            if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
-                !addEmitter(std::string(GetLucianActionEventResourceName(event.Name)))) return false;
-        }
-        // 溜めを放した後の詰め寄りの間に出すエフェクトも、イベントと同じ発射元から出す。
-        for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
-        {
-            if (!level.RushEffect.empty() && !addEmitter(level.RushEffect)) return false;
-        }
-    }
-    outEmitters = std::move(eventEffectEmitters);
-    return true;
-}
 
 bool LucianCharacter::IsPodHoldGripActive() const
 {
@@ -1054,115 +1000,6 @@ void LucianCharacter::UpdateSelfDestructInput(bool isHeld, bool isReleased, floa
 }
 
 // イベントが要求した粒子エフェクトを始め、所有するAction・Phaseが終わった循環エフェクトを止める。
-void LucianCharacter::UpdateEventEffects(float deltaTime)
-{
-    using namespace DirectX::SimpleMath;
-    const std::uint64_t phaseSerial = m_ActionController.GetPhaseSerial();
-    const std::uint64_t actionSerial = m_ActionController.GetActionEventSerial();
-    // 所有するAction・Phaseが終わったエフェクトを止めて一覧から外す。
-    // Phase だけが終わったものは lingerSeconds の間は発射を続ける。Action が変わったとき（中断を含む）は続けない。
-    for (std::vector<ActiveEventEffect>::iterator it = m_ActiveEventEffects.begin(); it != m_ActiveEventEffects.end();)
-    {
-        if (it->Emitter && !IsEventEffectExpired(it->ActionSerial, it->PhaseSerial, actionSerial, phaseSerial))
-        {
-            ++it;
-            continue;
-        }
-        if (it->Emitter && it->ActionSerial == actionSerial && it->LingerSeconds > 0.0f)
-        {
-            it->ExpiredSeconds += deltaTime;
-            if (it->ExpiredSeconds < it->LingerSeconds)
-            {
-                ++it;
-                continue;
-            }
-        }
-        if (it->Emitter)
-        {
-            it->Emitter->Stop();
-        }
-        it = m_ActiveEventEffects.erase(it);
-    }
-    const Matrix world = GetTransform().GetWorldMatrix();
-    // 発射の向きは主役の向き。出現範囲と初速度が主役の前後左右に沿う。
-    const Vector3& rotationAngles = GetTransform().GetRotation();
-    const Quaternion characterRotation = Quaternion::CreateFromYawPitchRoll(rotationAngles.y, rotationAngles.x, rotationAngles.z);
-    // 貼り付け先ごとの発射位置と向き。剣に貼るものは、剣の最新の姿勢に追従する。
-    const auto resolvePose = [&](LucianEffectAttach attach, const Vector3& offset, Vector3& outPosition, Quaternion& outRotation)
-    {
-        if (attach == LucianEffectAttach::Sword)
-        {
-            m_Sword.GetEffectPose(offset, outPosition, outRotation);
-            return;
-        }
-        outPosition = Vector3::Transform(offset, world);
-        outRotation = characterRotation;
-    };
-    for (const LucianActionController::EffectStart& start : m_ActionController.GetStartedEffects())
-    {
-        const EventEffectEmitters::iterator found = m_EventEffectEmitters.find(start.EffectName);
-        if (found == m_EventEffectEmitters.end())
-        {
-            continue;
-        }
-        // 使用中でない発射元を使う。同名のエフェクトを重ねても、位置と発射を取り合わない。
-        ParticleEmitter* idleEmitter = nullptr;
-        for (const std::unique_ptr<ParticleEmitter>& candidate : found->second)
-        {
-            const bool isInUse = std::any_of(m_ActiveEventEffects.begin(), m_ActiveEventEffects.end(),
-                [&candidate](const ActiveEventEffect& active) { return active.Emitter == candidate.get(); });
-            if (candidate && !isInUse)
-            {
-                idleEmitter = candidate.get();
-                break;
-            }
-        }
-        if (!idleEmitter)
-        {
-            continue;
-        }
-        ParticleEmitter& emitter = *idleEmitter;
-        Vector3 position;
-        Quaternion rotation;
-        resolvePose(start.Attach, start.Offset, position, rotation);
-        emitter.SetRotation(rotation);
-        emitter.Play(position);
-        // 一回きりのエフェクトも所有者が終わるまで位置を更新し、followSeconds の層の粒子を主役へ追従させる。
-        // 同じフレームで要求元のPhaseが終わっていれば、開始時の発射だけにする（lingerSeconds があれば続ける）。
-        if (IsEventEffectExpired(start.ActionSerial, start.PhaseSerial, actionSerial, phaseSerial) && start.LingerSeconds <= 0.0f)
-        {
-            emitter.Stop();
-        }
-        else
-        {
-            m_ActiveEventEffects.push_back({&emitter, start.Offset, start.ActionSerial, start.PhaseSerial, start.Attach, start.LingerSeconds, 0.0f});
-        }
-    }
-    for (const ActiveEventEffect& active : m_ActiveEventEffects)
-    {
-        if (active.Emitter)
-        {
-            Vector3 position;
-            Quaternion rotation;
-            resolvePose(active.Attach, active.Offset, position, rotation);
-            active.Emitter->SetPosition(position);
-            active.Emitter->SetRotation(rotation);
-        }
-    }
-}
-
-void LucianCharacter::StopEventEffects()
-{
-    for (const ActiveEventEffect& active : m_ActiveEventEffects)
-    {
-        if (active.Emitter)
-        {
-            active.Emitter->Stop();
-        }
-    }
-    m_ActiveEventEffects.clear();
-}
-
 void LucianCharacter::EndJustEvadeAttackLaunch(bool isReleasingEnemies)
 {
     m_AttackColliders.Close();
@@ -1606,7 +1443,7 @@ void LucianCharacter::ResetActionPresentation(const Transform& transform)
     m_IsActionPresentationActive = true;
     m_PresentationInput = {};
     m_ActionController.CancelActionAndStopMovement();
-    StopEventEffects();
+    m_ActionEffects.Stop();
     SetTransform(transform);
     SetMode(Mode::Combat);
 }
