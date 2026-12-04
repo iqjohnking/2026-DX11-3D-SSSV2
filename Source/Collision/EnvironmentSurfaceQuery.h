@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include <array>
+#include <limits>
 #include <optional>
 #include <span>
 #include "Collision/StageCollisionData.h"
@@ -34,7 +35,9 @@ namespace EnvironmentSurfaceQuery
     };
     using SampleHits = std::array<std::optional<SampleHit>, kSampleCount>;
     // 各点（最大 kSampleCount 点）で全地形の中から最初に当たる面（最も高い面）と、その形状を返す。
-    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY);
+    // 厚みのない Quad だけは sheetTopY より上なら当たりにしない（体が面を突き抜けている時に下の床を隠さない）。
+    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY,
+        float sheetTopY = std::numeric_limits<float>::infinity());
     // 一点だけの CastDownSamples。
     bool CastDown(const StageCollisionData& collision, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
     // Debug 用。箱・円柱・Ramp の CastDown が線分判定と一致するかを assert で確かめる。

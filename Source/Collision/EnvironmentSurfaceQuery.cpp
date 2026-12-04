@@ -220,7 +220,8 @@ namespace EnvironmentSurfaceQuery
         return isHit;
     }
 
-    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY)
+    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY,
+        float sheetTopY)
     {
         assert(!points.empty() && points.size() <= kSampleCount);
         BoundsXZ pointBounds{points[0].x, points[0].x, points[0].z, points[0].z};
@@ -237,10 +238,13 @@ namespace EnvironmentSurfaceQuery
             {
                 if (!GetBoundsXZ(shape).Overlaps(pointBounds)) return;
 
+                const float shapeTopY =
+                    std::is_same_v<std::decay_t<decltype(shape)>, QuadCollider> ? std::min(topY, sheetTopY) : topY;
+
                 for (std::size_t index = 0; index < points.size(); ++index)
                 {
                     SurfaceHit hit{};
-                    if (CastDownShape(shape, points[index], hit) && hit.Height <= topY && hit.Height >= bottomY &&
+                    if (CastDownShape(shape, points[index], hit) && hit.Height <= shapeTopY && hit.Height >= bottomY &&
                         (!hits[index] || hit.Height > hits[index]->Hit.Height))
                     {
                         hits[index] = SampleHit{hit, &collider};
@@ -263,10 +267,11 @@ namespace EnvironmentSurfaceQuery
     void DebugVerifyCastDown(const StageCollisionData& collision)
     {
         // 既存の線分判定と、各形状の数点で入口の高さが一致するかを見る。
-        const auto check = [](const Collider& collider, const Vector3& point)
+        // 線は形状の上下の範囲より 1 外から引く（中から始めると線分判定は即座に当たりを返す）。
+        const auto check = [](const Collider& collider, const Vector3& point, float halfHeight)
         {
-            const float topY = point.y + 100.0f;
-            const float bottomY = point.y - 100.0f;
+            const float topY = point.y + halfHeight + 1.0f;
+            const float bottomY = point.y - halfHeight - 1.0f;
             SurfaceHit hit{};
             const bool isCastHit = CastDown(collider, point, topY, bottomY, hit);
             float hitT = 0.0f;
@@ -279,11 +284,13 @@ namespace EnvironmentSurfaceQuery
         };
         const auto checkBox = [&](const Collider& collider, const BoundingBoxOBB& bounds)
         {
-            check(collider, bounds.WorldCenter);
+            const float halfHeight = (std::abs(bounds.AxisX.y) * bounds.LengthX + std::abs(bounds.AxisY.y) * bounds.LengthY +
+                std::abs(bounds.AxisZ.y) * bounds.LengthZ) * 0.5f;
+            check(collider, bounds.WorldCenter, halfHeight);
             for (const float sign : {-0.25f, 0.25f})
             {
-                check(collider, bounds.WorldCenter + bounds.AxisX * (bounds.LengthX * sign));
-                check(collider, bounds.WorldCenter + bounds.AxisZ * (bounds.LengthZ * sign));
+                check(collider, bounds.WorldCenter + bounds.AxisX * (bounds.LengthX * sign), halfHeight);
+                check(collider, bounds.WorldCenter + bounds.AxisZ * (bounds.LengthZ * sign), halfHeight);
             }
         };
         for (const Collider& collider : collision.Terrain)
@@ -293,8 +300,9 @@ namespace EnvironmentSurfaceQuery
             case ColliderType::OBB: checkBox(collider, collider.obb); break;
             case ColliderType::Ramp: checkBox(collider, collider.ramp.BroadPhaseBounds); break;
             case ColliderType::Cylinder:
-                check(collider, collider.cylinder.Center);
-                check(collider, collider.cylinder.Center + Vector3(collider.cylinder.Radius * 0.5f, 0.0f, 0.0f));
+                check(collider, collider.cylinder.Center, collider.cylinder.Height * 0.5f);
+                check(collider, collider.cylinder.Center + Vector3(collider.cylinder.Radius * 0.5f, 0.0f, 0.0f),
+                    collider.cylinder.Height * 0.5f);
                 break;
             default: break;
             }

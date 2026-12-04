@@ -1,6 +1,7 @@
 ﻿#include "Object/Character/CharacterMovementComponent.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <optional>
@@ -68,6 +69,22 @@ namespace
         return location.Segment;
     }
 
+    // 箱と円柱の上面の高さ。上面を持たない形状は無限大。
+    float GetFlatTopY(const Collider& collider)
+    {
+        if (collider.type == ColliderType::OBB)
+        {
+            const BoundingBoxOBB& box = collider.obb;
+            return box.WorldCenter.y + (std::abs(box.AxisX.y) * box.LengthX + std::abs(box.AxisY.y) * box.LengthY +
+                std::abs(box.AxisZ.y) * box.LengthZ) * 0.5f;
+        }
+        if (collider.type == ColliderType::Cylinder)
+        {
+            return collider.cylinder.Center.y + collider.cylinder.Height * 0.5f;
+        }
+        return std::numeric_limits<float>::infinity();
+    }
+
     // 膠囊と地形の接触。Ramp は法線 Y が [minFaceNormalY, maxFaceNormalY] の面だけを見る。箱と円柱は面の法線を返す。
     bool GetTerrainCapsuleContact(const BoundingCapsule& capsule, const Vector3& displacement, const Collider& collider,
         float minFaceNormalY, float maxFaceNormalY, CollisionContact& outContact)
@@ -130,7 +147,8 @@ struct CharacterMovementComponent::MovementStep
     static constexpr float kWalkableSlopeTangent = 1.19175359f; // tan(50度)
     static constexpr float kSteepSlopeSlideSpeed = 4.0f;
     // これ以下の法線 Y は垂直・下向きの面。上向きの面（床・急斜面）は足元の射線で、それ以外は膠囊の接触で扱う。
-    static constexpr float kVerticalFaceNormalY = 1.0e-3f;
+    // 射線側（鉛直線と面の交差）が垂直とみなす値と同じにして、どの面もどちらか一方だけで扱う。
+    static constexpr float kVerticalFaceNormalY = 1.0e-6f;
     BoundingCapsule BuildCapsuleAt(const Vector3& position) const;
     bool FindWallContact(
         const BoundingCapsule& capsule,
@@ -206,9 +224,14 @@ bool CharacterMovementComponent::MovementStep::FindCapsuleWallContact(
     CollisionContact& outContact) const
 {
     // 接触の向きで分ける。上向きの接触（上面や縁の上に乗っている）は足元の射線が床・急斜面として扱う。
+    const float footY = std::min(capsule.StartPoint.y, capsule.EndPoint.y) - capsule.Radius;
     DeepestContact deepest;
     for (const Collider& collider : m_Collision.Terrain)
     {
+        // 箱と円柱は面の法線しか返さないため、上面と同じ高さで横から入ると側面を壁として返す。
+        // 足元が上面以上なら横の面には届かないので除く（同じ高さで並んだ箱の継ぎ目で止まらない）。
+        if (footY >= GetFlatTopY(collider) - kCollisionSkinWidth) continue;
+
         CollisionContact contact{};
         if (GetTerrainCapsuleContact(capsule, horizontalDisplacement, collider,
                 -kCeilingNormalThreshold, kVerticalFaceNormalY, contact) &&
@@ -236,6 +259,7 @@ bool CharacterMovementComponent::MovementStep::FindSteepWallContact(
     // 空中で円盤にすると、坂の上側の点に押され続けて着地できないため。
     const bool isSupported = m_IsGrounded || m_IsOnSteepSlope;
     Vector3 supportNormal = Vector3::Up;
+    float supportStartY = footY;
     if (isSupported)
     {
         const EnvironmentSurfaceQuery::SampleHits startHits =
@@ -244,6 +268,8 @@ bool CharacterMovementComponent::MovementStep::FindSteepWallContact(
             startHits[0]->Hit.Normal.y > kVerticalFaceNormalY)
         {
             supportNormal = startHits[0]->Hit.Normal;
+            // 足が面より少し沈んでいても（滑落中の誤差）、面そのものを基準にして全点が押し返さないようにする。
+            supportStartY = std::max(footY, startHits[0]->Hit.Height);
         }
     }
     const EnvironmentSurfaceQuery::SamplePoints points = EnvironmentSurfaceQuery::BuildSamplePoints(
@@ -261,7 +287,7 @@ bool CharacterMovementComponent::MovementStep::FindSteepWallContact(
         if (hit.Normal.y >= kWalkableNormalY || hit.Normal.y <= kVerticalFaceNormalY || horizontalLength <= 1.0e-6f) continue;
 
         // 立っている面をこの点まで延ばした高さ。滑っている急斜面そのものは同じ面なので押されない。
-        const float supportY = footY -
+        const float supportY = supportStartY -
             (supportNormal.x * (feet[index].x - start.x) + supportNormal.z * (feet[index].z - start.z)) / supportNormal.y;
         if (hit.Height <= supportY + kCollisionSkinWidth) continue;
 
@@ -299,60 +325,80 @@ CharacterMovementComponent::MovementStep::GroundSurface CharacterMovementCompone
     const float topY = std::max(capsule.StartPoint.y, capsule.EndPoint.y) + capsule.Radius;
     const EnvironmentSurfaceQuery::SamplePoints points = EnvironmentSurfaceQuery::BuildSamplePoints(
         position, Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), capsule.Radius);
-    const EnvironmentSurfaceQuery::SampleHits hits = EnvironmentSurfaceQuery::CastDownSamples(m_Collision, points, topY, minY);
+    // 厚みのない Quad は足元の範囲より上なら体が突き抜けているので、その下の床を隠さない。
+    const EnvironmentSurfaceQuery::SampleHits hits =
+        EnvironmentSurfaceQuery::CastDownSamples(m_Collision, points, topY, minY, maxY);
 
+    // 形状と面の種類（歩ける・急）ごとにまとめ、支持と高さを形状ごとに決める。
     struct Candidate
     {
+        const Collider* Source = nullptr;
+        bool IsWalkable = false;
         int Count = 0;
         bool IsWithinStep = false;
         std::optional<float> Height;
         Vector3 Normal{};
     };
-    Candidate walkable;
-    Candidate steep;
-    const auto isUsable = [&](const std::optional<EnvironmentSurfaceQuery::SampleHit>& sample)
+    std::array<Candidate, EnvironmentSurfaceQuery::kSampleCount> candidates{};
+    std::size_t candidateCount = 0;
+    for (const std::optional<EnvironmentSurfaceQuery::SampleHit>& sample : hits)
     {
-        return sample && sample->Hit.Height <= maxY && sample->Hit.Normal.y > 1.0e-6f;
-    };
-    for (std::size_t index = 0; index < hits.size(); ++index)
-    {
-        if (!isUsable(hits[index])) continue;
+        if (!sample || sample->Hit.Height > maxY || sample->Hit.Normal.y <= kVerticalFaceNormalY) continue;
 
-        const EnvironmentSurfaceQuery::SurfaceHit& hit = hits[index]->Hit;
+        const EnvironmentSurfaceQuery::SurfaceHit& hit = sample->Hit;
         const bool isWalkable = hit.Normal.y >= kWalkableNormalY;
-        Candidate& candidate = isWalkable ? walkable : steep;
-        ++candidate.Count;
-        candidate.IsWithinStep |= std::abs(hit.Height - position.y) <= kMaxStepHeight + kCollisionSkinWidth;
-
-        // 高さは形状ごとに中心に最も近い点（先に並ぶ点）の面だけで決める。同じ形状の稜線の向こうの面で浮かないため。
-        const bool isSourceSeen = std::any_of(hits.begin(), hits.begin() + index, [&](const auto& other)
+        const auto end = candidates.begin() + candidateCount;
+        auto candidate = std::find_if(candidates.begin(), end, [&](const Candidate& other)
         {
-            return isUsable(other) && other->Source == hits[index]->Source &&
-                (other->Hit.Normal.y >= kWalkableNormalY) == isWalkable;
+            return other.Source == sample->Source && other.IsWalkable == isWalkable;
         });
-        if (isSourceSeen) continue;
-
-        // 面を中心の X/Z まで延ばした高さ。坂の上では中心の高さ、箱の縁では上面の高さになる。
-        const float height = hit.Height -
-            (hit.Normal.x * (position.x - hit.Position.x) + hit.Normal.z * (position.z - hit.Position.z)) / hit.Normal.y;
-        if (height >= minY && height <= maxY && (!candidate.Height || height > *candidate.Height))
+        if (candidate == end)
         {
-            candidate.Height = height;
-            candidate.Normal = hit.Normal;
+            // 高さは形状ごとに中心に最も近い点（先に並ぶ点）の面で決める。面を中心の X/Z まで延ばし、坂の上では中心の高さ、
+            // 箱の縁では上面の高さにする。ただしその点で触れた高さより上にはしない（稜線の向こうの面や坂の横の縁で浮かない）。
+            const float extended = hit.Height -
+                (hit.Normal.x * (position.x - hit.Position.x) + hit.Normal.z * (position.z - hit.Position.z)) / hit.Normal.y;
+            const float height = std::min(extended, hit.Height);
+            *candidate = {sample->Source, isWalkable};
+            if (height >= minY)
+            {
+                candidate->Height = height;
+                candidate->Normal = hit.Normal;
+            }
+            ++candidateCount;
         }
+        ++candidate->Count;
+        candidate->IsWithinStep |= std::abs(hit.Height - position.y) <= kMaxStepHeight + kCollisionSkinWidth;
     }
 
-    // 9 点中 3 点以上、または 1 点でも段差の高さ以内に当たれば支持。全種類の地面で共通。
-    const auto isSupported = [](const Candidate& candidate)
-    {
-        return candidate.Height && (candidate.Count >= kMinimumSupportSamples || candidate.IsWithinStep);
-    };
     GroundSurface ground;
-    if (isSupported(walkable)) ground.WalkableHeight = walkable.Height;
-    if (isSupported(steep))
+    const auto consider = [&](bool isWalkable, float height, const Vector3& normal)
     {
-        ground.SteepHeight = steep.Height;
-        ground.SteepNormal = steep.Normal;
+        std::optional<float>& target = isWalkable ? ground.WalkableHeight : ground.SteepHeight;
+        if (target && height <= *target) return;
+
+        target = height;
+        if (!isWalkable) ground.SteepNormal = normal;
+    };
+    for (std::size_t index = 0; index < candidateCount; ++index)
+    {
+        // 9 点中 3 点以上、または 1 点でも段差の高さ以内に当たれば支持。形状ごとに数える。全種類の地面で共通。
+        const Candidate& candidate = candidates[index];
+        if (candidate.Height && (candidate.Count >= kMinimumSupportSamples || candidate.IsWithinStep))
+        {
+            consider(candidate.IsWalkable, *candidate.Height, candidate.Normal);
+        }
+    }
+    // 高度場の下に立てる場所はないので、足が面より下に入っていたら範囲に関係なく面へ戻す（埋まった出現位置など）。
+    for (const Collider& collider : m_Collision.Terrain)
+    {
+        float height = 0.0f;
+        Vector3 normal = Vector3::Up;
+        if (collider.type == ColliderType::Heightfield &&
+            FindHeightfieldSurface(collider.heightfield, position, height, normal) && height > position.y)
+        {
+            consider(normal.y >= kWalkableNormalY, height, normal);
+        }
     }
     return ground;
 }
