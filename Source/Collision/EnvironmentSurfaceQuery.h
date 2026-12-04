@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <span>
 #include "Collision/StageCollisionData.h"
 
 // ワールド座標の地形形状から、足元の高さと支持を計算する。オブジェクト・入力は参照しない。
@@ -44,12 +45,6 @@ namespace EnvironmentSurfaceQuery
         float sampleRadius,
         int minimumSamples);
     bool FindCylinderTopSurface(const BoundingCylinder& cylinder, float minY, float maxY, SurfaceHit& outHit);
-    bool FindRampSupportBySamples(
-        const RampCollider& ramp,
-        const Vector3& position,
-        float sampleRadius,
-        int minimumSamples,
-        SurfaceHit& outHit);
 
     // 鉛直線を topY から bottomY まで下ろし、最初に当たる上向きの面を返す。
     // 形状の上端が topY より上（topY が中に埋まっている）なら当たりなし。
@@ -65,8 +60,8 @@ namespace EnvironmentSurfaceQuery
         const void* Source = nullptr; // 当たった形状。同じ形状の点をまとめるために使う。
     };
     using SampleHits = std::array<std::optional<SampleHit>, kSampleCount>;
-    // 各点で全地形の中から最初に当たる面（最も高い面）と、その形状を返す。
-    SampleHits CastDownSamples(const StageCollisionData& collision, const SamplePoints& points, float topY, float bottomY);
+    // 各点（最大 kSampleCount 点）で全地形の中から最初に当たる面（最も高い面）と、その形状を返す。
+    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY);
     // Debug 用。箱・円柱・Ramp の CastDown が線分判定と一致するかを assert で確かめる。
     void DebugVerifyCastDown(const StageCollisionData& collision);
 }

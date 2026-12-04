@@ -346,59 +346,6 @@ namespace EnvironmentSurfaceQuery
         return true;
     }
 
-    bool FindRampSupportBySamples(
-        const RampCollider& ramp,
-        const Vector3& position,
-        float sampleRadius,
-        int minimumSamples,
-        SurfaceHit& outHit)
-    {
-        const bool isUpright = IsUpright(ramp.BroadPhaseBounds);
-        const Vector3& axisX = isUpright ? ramp.BroadPhaseBounds.AxisX : Vector3::Right;
-        const Vector3& axisZ = isUpright ? ramp.BroadPhaseBounds.AxisZ : Vector3::Backward;
-        const SamplePoints points = BuildSamplePoints(position, axisX, axisZ, sampleRadius);
-
-        SurfaceHit centerHit{};
-        SurfaceHit accumulatedHit{};
-        int supportSamples = 0;
-        bool isCenterHitPresent = false;
-        for (std::size_t index = 0; index < kSampleCount; ++index)
-        {
-            SurfaceHit hit{};
-            if (!FindRampSurfaceInternal(ramp, points[index], hit))
-            {
-                continue;
-            }
-
-            if (index == 0)
-            {
-                centerHit = hit;
-                isCenterHitPresent = true;
-            }
-            accumulatedHit.Position += hit.Position;
-            accumulatedHit.Height += hit.Height;
-            accumulatedHit.Normal += hit.Normal;
-            ++supportSamples;
-        }
-
-        if (supportSamples < minimumSamples)
-        {
-            return false;
-        }
-        if (isCenterHitPresent)
-        {
-            outHit = centerHit;
-            return true;
-        }
-
-        outHit.Position = accumulatedHit.Position / static_cast<float>(supportSamples);
-        outHit.Height = accumulatedHit.Height / static_cast<float>(supportSamples);
-        outHit.Normal = accumulatedHit.Normal;
-        outHit.Normal.Normalize();
-        outHit.Type = SurfaceType::Ramp;
-        return true;
-    }
-
     bool CastDown(const BoundingBoxOBB& box, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit)
     {
         SurfaceHit hit{};
@@ -454,6 +401,43 @@ namespace EnvironmentSurfaceQuery
 
     namespace
     {
+        struct BoundsXZ
+        {
+            float MinX = -std::numeric_limits<float>::infinity();
+            float MaxX = std::numeric_limits<float>::infinity();
+            float MinZ = -std::numeric_limits<float>::infinity();
+            float MaxZ = std::numeric_limits<float>::infinity();
+            bool Overlaps(const BoundsXZ& other) const
+            {
+                return MinX <= other.MaxX && other.MinX <= MaxX && MinZ <= other.MaxZ && other.MinZ <= MaxZ;
+            }
+        };
+        BoundsXZ GetBoundsXZ(const BoundingBoxOBB& box)
+        {
+            const float extentX = (std::abs(box.AxisX.x) * box.LengthX + std::abs(box.AxisY.x) * box.LengthY +
+                std::abs(box.AxisZ.x) * box.LengthZ) * 0.5f;
+            const float extentZ = (std::abs(box.AxisX.z) * box.LengthX + std::abs(box.AxisY.z) * box.LengthY +
+                std::abs(box.AxisZ.z) * box.LengthZ) * 0.5f;
+            return {box.WorldCenter.x - extentX, box.WorldCenter.x + extentX, box.WorldCenter.z - extentZ, box.WorldCenter.z + extentZ};
+        }
+        BoundsXZ GetBoundsXZ(const BoundingCylinder& cylinder)
+        {
+            return {cylinder.Center.x - cylinder.Radius, cylinder.Center.x + cylinder.Radius,
+                cylinder.Center.z - cylinder.Radius, cylinder.Center.z + cylinder.Radius};
+        }
+        BoundsXZ GetBoundsXZ(const RampCollider& ramp) { return GetBoundsXZ(ramp.BroadPhaseBounds); }
+        BoundsXZ GetBoundsXZ(const QuadCollider& surface)
+        {
+            BoundsXZ bounds{surface.Corners[0].x, surface.Corners[0].x, surface.Corners[0].z, surface.Corners[0].z};
+            for (const Vector3& corner : surface.Corners)
+            {
+                bounds = {std::min(bounds.MinX, corner.x), std::max(bounds.MaxX, corner.x),
+                    std::min(bounds.MinZ, corner.z), std::max(bounds.MaxZ, corner.z)};
+            }
+            return bounds;
+        }
+        BoundsXZ GetBoundsXZ(const HeightfieldCollider&) { return {}; }
+
         template <typename Visit>
         void ForEachTerrainShape(const StageCollisionData& collision, Visit&& visit)
         {
@@ -468,13 +452,22 @@ namespace EnvironmentSurfaceQuery
         }
     }
 
-    SampleHits CastDownSamples(const StageCollisionData& collision, const SamplePoints& points, float topY, float bottomY)
+    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY)
     {
-        // shortcut: 全形状を毎回調べる。形状が数百を超えて重くなったら X/Z の範囲で先に絞る。
+        assert(points.size() <= kSampleCount);
+        BoundsXZ pointBounds{points[0].x, points[0].x, points[0].z, points[0].z};
+        for (const Vector3& point : points)
+        {
+            pointBounds = {std::min(pointBounds.MinX, point.x), std::max(pointBounds.MaxX, point.x),
+                std::min(pointBounds.MinZ, point.z), std::max(pointBounds.MaxZ, point.z)};
+        }
+        // shortcut: 全形状の X/Z 範囲を毎回調べる。形状が数千になって重くなったら空間分割を入れる。
         SampleHits hits{};
         ForEachTerrainShape(collision, [&](const auto& shape, const void* source)
         {
-            for (std::size_t index = 0; index < kSampleCount; ++index)
+            if (!GetBoundsXZ(shape).Overlaps(pointBounds)) return;
+
+            for (std::size_t index = 0; index < points.size(); ++index)
             {
                 SurfaceHit hit{};
                 if (CastDown(shape, points[index], topY, bottomY, hit) &&

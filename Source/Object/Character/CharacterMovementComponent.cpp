@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <optional>
+#include <span>
 
 #include "Collision/EnvironmentSurfaceQuery.h"
 #include "Collision/StageCollisionData.h"
@@ -108,21 +109,20 @@ struct CharacterMovementComponent::MovementStep
     static constexpr float kWalkableNormalY = 0.64278761f;
     static constexpr float kWalkableSlopeTangent = 1.19175359f; // tan(50度)
     static constexpr float kSteepSlopeSlideSpeed = 4.0f;
+    // これ以下の法線 Y は垂直・下向きの面。上向きの面（床・急斜面）は足元の射線で、それ以外は膠囊の接触で扱う。
+    static constexpr float kVerticalFaceNormalY = 1.0e-3f;
     BoundingCapsule BuildCapsuleAt(const Vector3& position) const;
     bool FindWallContact(
         const BoundingCapsule& capsule,
         const Vector3& horizontalDisplacement,
         CollisionContact& outContact) const;
-    bool FindPlatformWallContact(
+    // 垂直から天井手前までの面（-cos45° < n.y <= 0）を、全形状で同じ膠囊の接触で壁として返す。
+    bool FindCapsuleWallContact(
         const BoundingCapsule& capsule,
         const Vector3& horizontalDisplacement,
         CollisionContact& outContact) const;
-    bool FindRampWallContact(
-        const BoundingCapsule& capsule,
-        const Vector3& horizontalDisplacement,
-        CollisionContact& outContact) const;
-    // 地表（Quad・高度場）の急斜面を、足元の点が面より下に入った分だけ水平の壁として返す。
-    bool FindTerrainWallContact(
+    // 歩けない急斜面を足元の射線で壁として返す。立っている面より上に出た分だけ水平に押し戻す。
+    bool FindSteepWallContact(
         const BoundingCapsule& capsule,
         const Vector3& horizontalDisplacement,
         CollisionContact& outContact) const;
@@ -174,83 +174,26 @@ bool CharacterMovementComponent::MovementStep::FindWallContact(
 {
     DeepestContact deepest;
     CollisionContact contact{};
-    if (FindPlatformWallContact(capsule, horizontalDisplacement, contact)) deepest.Consider(contact);
-    if (FindRampWallContact(capsule, horizontalDisplacement, contact)) deepest.Consider(contact);
-    if (FindTerrainWallContact(capsule, horizontalDisplacement, contact)) deepest.Consider(contact);
+    if (FindCapsuleWallContact(capsule, horizontalDisplacement, contact)) deepest.Consider(contact);
+    if (FindSteepWallContact(capsule, horizontalDisplacement, contact)) deepest.Consider(contact);
     outContact = deepest.Contact;
     return deepest.IsFound;
 }
 
-bool CharacterMovementComponent::MovementStep::FindTerrainWallContact(
+bool CharacterMovementComponent::MovementStep::FindCapsuleWallContact(
     const BoundingCapsule& capsule,
     const Vector3& horizontalDisplacement,
     CollisionContact& outContact) const
 {
-    const float footY = std::min(capsule.StartPoint.y, capsule.EndPoint.y) - capsule.Radius;
-    const float topY = std::max(capsule.StartPoint.y, capsule.EndPoint.y) + capsule.Radius;
-    const Vector3 foot(capsule.StartPoint.x + horizontalDisplacement.x, footY, capsule.StartPoint.z + horizontalDisplacement.z);
-    DeepestContact deepest;
-    const auto consider = [&](float height, const Vector3& normal)
-    {
-        const float horizontalLength = std::sqrt(normal.x * normal.x + normal.z * normal.z);
-        if (normal.y >= kWalkableNormalY || height <= footY + kCollisionSkinWidth || horizontalLength <= 1.0e-6f) return;
-
-        // 面の傾きに沿って、足元が面の上へ出るまでの水平距離。
-        deepest.Consider({Vector3(normal.x, 0.0f, normal.z) / horizontalLength, (height - footY) * normal.y / horizontalLength});
-    };
-    for (const QuadCollider& surface : m_Collision.WalkableSurfaces)
-    {
-        EnvironmentSurfaceQuery::SurfaceHit hit{};
-        if (EnvironmentSurfaceQuery::FindTerrainSurface(surface, foot, footY, topY, hit))
-        {
-            consider(hit.Height, hit.Normal);
-        }
-    }
-    for (const HeightfieldCollider& field : m_Collision.Heightfields)
-    {
-        float height = 0.0f;
-        Vector3 normal;
-        if (FindHeightfieldSurface(field, foot, height, normal))
-        {
-            consider(height, normal);
-        }
-    }
-    outContact = deepest.Contact;
-    return deepest.IsFound;
-}
-
-bool CharacterMovementComponent::MovementStep::FindPlatformWallContact(
-    const BoundingCapsule& capsule,
-    const Vector3& horizontalDisplacement,
-    CollisionContact& outContact) const
-{
-    const float capsuleBottomY = std::min(capsule.StartPoint.y, capsule.EndPoint.y) - capsule.Radius;
     const bool isSweeping = horizontalDisplacement.LengthSquared() > 1.0e-6f;
+    // 接触の向きで分ける。上向きの接触（上面や縁の上に乗っている）は足元の射線が床・急斜面として扱う。
+    const auto isWall = [](const CollisionContact& contact)
+    {
+        return contact.Normal.y <= kVerticalFaceNormalY && contact.Normal.y > -kCeilingNormalThreshold;
+    };
     DeepestContact deepest;
     for (const Collider& platform : m_Collision.Platforms)
     {
-        // 足元が上面より上にある足場は、壁ではなく床として扱う。
-        float platformTopY = 0.0f;
-        if (platform.type == ColliderType::OBB)
-        {
-            const BoundingBoxOBB& box = platform.obb;
-            const float height = std::abs(box.AxisX.y) * box.LengthX + std::abs(box.AxisY.y) * box.LengthY +
-                std::abs(box.AxisZ.y) * box.LengthZ;
-            platformTopY = box.WorldCenter.y + height * 0.5f;
-        }
-        else if (platform.type == ColliderType::Cylinder)
-        {
-            platformTopY = platform.cylinder.Center.y + platform.cylinder.Height * 0.5f;
-        }
-        else
-        {
-            continue;
-        }
-        if (capsuleBottomY >= platformTopY - kCollisionSkinWidth)
-        {
-            continue;
-        }
-
         CollisionContact contact{};
         bool hasContact = false;
         if (platform.type == ColliderType::OBB)
@@ -259,62 +202,74 @@ bool CharacterMovementComponent::MovementStep::FindPlatformWallContact(
                 ? GetSweptCapsuleOBBEntryContact(capsule, horizontalDisplacement, platform.obb, contact)
                 : GetCapsuleOBBContact(capsule, platform.obb, contact);
         }
-        else
+        else if (platform.type == ColliderType::Cylinder)
         {
             hasContact = isSweeping
                 ? GetSweptCapsuleCylinderEntryContact(capsule, horizontalDisplacement, platform.cylinder, contact)
                 : GetCapsuleCylinderContact(capsule, platform.cylinder, contact);
         }
-        if (hasContact && contact.Normal.y < kWalkableNormalY && contact.Normal.y > -kCeilingNormalThreshold)
-        {
-            deepest.Consider(contact);
-        }
+        if (hasContact && isWall(contact)) deepest.Consider(contact);
+    }
+    for (const RampCollider& ramp : m_Collision.Ramps)
+    {
+        CollisionContact contact{};
+        const bool hasContact = isSweeping
+            ? GetSweptCapsuleRampEntryContact(
+                capsule, horizontalDisplacement, ramp, contact, -kCeilingNormalThreshold, kVerticalFaceNormalY)
+            : GetCapsuleRampContact(capsule, ramp, contact, -kCeilingNormalThreshold, kVerticalFaceNormalY);
+        if (hasContact && isWall(contact)) deepest.Consider(contact);
     }
     outContact = deepest.Contact;
     return deepest.IsFound;
 }
 
-bool CharacterMovementComponent::MovementStep::FindRampWallContact(
+bool CharacterMovementComponent::MovementStep::FindSteepWallContact(
     const BoundingCapsule& capsule,
     const Vector3& horizontalDisplacement,
     CollisionContact& outContact) const
 {
     const float footY = std::min(capsule.StartPoint.y, capsule.EndPoint.y) - capsule.Radius;
-    const Vector3 foot(capsule.StartPoint.x + horizontalDisplacement.x, footY, capsule.StartPoint.z + horizontalDisplacement.z);
-    DeepestContact deepest;
-    for (const RampCollider& ramp : m_Collision.Ramps)
-    {
-        float maxFaceNormalY = kWalkableNormalY;
-        EnvironmentSurfaceQuery::SurfaceHit support{};
-        if (m_IsOnSteepSlope &&
-            EnvironmentSurfaceQuery::FindRampSupportBySamples(ramp, foot, capsule.Radius, kMinimumSupportSamples, support) &&
-            support.Normal.y > 1.0e-6f && support.Normal.y < kWalkableNormalY)
-        {
-            // 滑っている急斜面の面は膠囊ではなく足元の点で判定する。足を面に付けても下端の球の陥入で押し出されない。
-            maxFaceNormalY = support.Normal.y - 1.0e-3f;
-            const float horizontalLength = std::sqrt(support.Normal.x * support.Normal.x + support.Normal.z * support.Normal.z);
-            if (support.Height > footY + kCollisionSkinWidth && horizontalLength > 1.0e-6f)
-            {
-                deepest.Consider({Vector3(support.Normal.x, 0.0f, support.Normal.z) / horizontalLength,
-                    (support.Height - footY) * support.Normal.y / horizontalLength});
-            }
-        }
+    const float topY = std::max(capsule.StartPoint.y, capsule.EndPoint.y) + capsule.Radius;
+    const Vector3 start(capsule.StartPoint.x, footY, capsule.StartPoint.z);
+    const Vector3 destination(start.x + horizontalDisplacement.x, footY, start.z + horizontalDisplacement.z);
+    const float lowestY = -std::numeric_limits<float>::max();
 
-        CollisionContact contact{};
-        const bool hasContact =
-            (horizontalDisplacement.LengthSquared() > 1.0e-6f)
-                ? GetSweptCapsuleRampEntryContact(
-                    capsule,
-                    horizontalDisplacement,
-                    ramp,
-                    contact,
-                    -kCeilingNormalThreshold,
-                    maxFaceNormalY)
-                : GetCapsuleRampContact(capsule, ramp, contact, -kCeilingNormalThreshold, maxFaceNormalY);
-        if (hasContact && contact.Normal.y >= -kCeilingNormalThreshold && contact.Normal.y < maxFaceNormalY)
+    // 足場がある時は足を立っている面の上の円盤（足元 9 点）、ない時は足元の一点として扱う。
+    // 空中で円盤にすると、坂の上側の点に押され続けて着地できないため。
+    const bool isSupported = m_IsGrounded || m_IsOnSteepSlope;
+    Vector3 supportNormal = Vector3::Up;
+    if (isSupported)
+    {
+        const EnvironmentSurfaceQuery::SampleHits startHits =
+            EnvironmentSurfaceQuery::CastDownSamples(m_Collision, {&start, 1}, topY, lowestY);
+        if (startHits[0] && std::abs(startHits[0]->Hit.Height - footY) <= kGroundProbeDistance &&
+            startHits[0]->Hit.Normal.y > kVerticalFaceNormalY)
         {
-            deepest.Consider(contact);
+            supportNormal = startHits[0]->Hit.Normal;
         }
+    }
+    const EnvironmentSurfaceQuery::SamplePoints points = EnvironmentSurfaceQuery::BuildSamplePoints(
+        destination, Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), capsule.Radius);
+    const std::span<const Vector3> feet(points.data(), isSupported ? points.size() : 1);
+    const EnvironmentSurfaceQuery::SampleHits hits = EnvironmentSurfaceQuery::CastDownSamples(m_Collision, feet, topY, lowestY);
+
+    DeepestContact deepest;
+    for (std::size_t index = 0; index < feet.size(); ++index)
+    {
+        if (!hits[index]) continue;
+
+        const EnvironmentSurfaceQuery::SurfaceHit& hit = hits[index]->Hit;
+        const float horizontalLength = std::sqrt(hit.Normal.x * hit.Normal.x + hit.Normal.z * hit.Normal.z);
+        if (hit.Normal.y >= kWalkableNormalY || hit.Normal.y <= kVerticalFaceNormalY || horizontalLength <= 1.0e-6f) continue;
+
+        // 立っている面をこの点まで延ばした高さ。滑っている急斜面そのものは同じ面なので押されない。
+        const float supportY = footY -
+            (supportNormal.x * (feet[index].x - start.x) + supportNormal.z * (feet[index].z - start.z)) / supportNormal.y;
+        if (hit.Height <= supportY + kCollisionSkinWidth) continue;
+
+        // 面の傾きに沿って、この点の面の高さが立っている面まで下がる水平距離。
+        deepest.Consider({Vector3(hit.Normal.x, 0.0f, hit.Normal.z) / horizontalLength,
+            (hit.Height - supportY) * hit.Normal.y / horizontalLength});
     }
     outContact = deepest.Contact;
     return deepest.IsFound;
@@ -650,7 +605,6 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
     // 足場にいた時は、この間の水平移動で歩ける最も急な坂を上り下りした分まで追従する。全種類の地面で共通。
     const float followDistance = isPreviouslySupported ? m_HorizontalTravel * kWalkableSlopeTangent : 0.0f;
     m_HorizontalTravel = 0.0f;
-    m_IsGrounded = false;
     m_Position.y += velocity.y * deltaTime;
 
     CollisionContact contact{};
@@ -676,7 +630,8 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
         }
     }
 
-    // 壁の判定までは前の滑落状態を使う（滑っている面を足元の点で判定するため）。
+    // 壁の判定までは前の接地・滑落状態を使う（急斜面の壁を立っている面から判定するため）。
+    m_IsGrounded = false;
     m_IsOnSteepSlope = false;
     if (velocity.y <= 0.0f)
     {
