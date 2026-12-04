@@ -52,4 +52,17 @@ namespace EnvironmentSurfaceQuery
         int minimumSamples,
         SurfaceHit& outHit);
     bool FindRampSupportSurface(const RampCollider& ramp, const Vector3& worldPosition, SurfaceHit& outHit);
+
+    // 鉛直線を topY から bottomY まで下ろし、最初に当たる上向きの面を返す。
+    // 形状の上端が topY より上（topY が中に埋まっている）なら当たりなし。
+    // 高さ場は下が全部埋まっているので、topY より上でも bottomY 以上なら返す。球・カプセルは地形にしない。
+    bool CastDown(const BoundingBoxOBB& box, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
+    bool CastDown(const BoundingCylinder& cylinder, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
+    bool CastDown(const RampCollider& ramp, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
+    bool CastDown(const QuadCollider& surface, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
+    bool CastDown(const HeightfieldCollider& field, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
+    // 全地形の中で最初に当たる面（最も高い面）。
+    bool CastDown(const StageCollisionData& collision, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
+    // Debug 用。箱・円柱・Ramp の CastDown が線分判定と一致するかを assert で確かめる。
+    void DebugVerifyCastDown(const StageCollisionData& collision);
 }

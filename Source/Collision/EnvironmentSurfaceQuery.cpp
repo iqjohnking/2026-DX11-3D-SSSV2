@@ -1,9 +1,11 @@
 ﻿#include "Collision/EnvironmentSurfaceQuery.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <type_traits>
 
 namespace
 {
@@ -28,7 +30,19 @@ namespace
         return std::abs(box.AxisY.x) <= 1.0e-6f && std::abs(box.AxisY.z) <= 1.0e-6f && box.AxisY.y > 0.0f;
     }
 
-    // X/Z を固定した鉛直線を各面で切り、最上面の高さと法線を得る。
+    std::array<CollisionPlane, 6> BuildBoxPlanes(const BoundingBoxOBB& box)
+    {
+        const Vector3 halfX = box.AxisX * (box.LengthX * 0.5f);
+        const Vector3 halfY = box.AxisY * (box.LengthY * 0.5f);
+        const Vector3 halfZ = box.AxisZ * (box.LengthZ * 0.5f);
+        return {{
+            {box.WorldCenter + halfX, box.AxisX}, {box.WorldCenter - halfX, -box.AxisX},
+            {box.WorldCenter + halfY, box.AxisY}, {box.WorldCenter - halfY, -box.AxisY},
+            {box.WorldCenter + halfZ, box.AxisZ}, {box.WorldCenter - halfZ, -box.AxisZ}
+        }};
+    }
+
+    // X/Z を固定した鉛直線を各面で切り、凸形状の中にある区間の上端の高さとその面の法線を得る。
     bool FindUpperSurface(const std::array<CollisionPlane, 6>& planes, const Vector3& position,
         EnvironmentSurfaceQuery::SurfaceType type, EnvironmentSurfaceQuery::SurfaceHit& outHit)
     {
@@ -259,14 +273,7 @@ namespace EnvironmentSurfaceQuery
         std::array<CollisionPlane, 6> planes{};
         if (!isUpright)
         {
-            const Vector3 halfX = box.AxisX * (box.LengthX * 0.5f);
-            const Vector3 halfY = box.AxisY * (box.LengthY * 0.5f);
-            const Vector3 halfZ = box.AxisZ * (box.LengthZ * 0.5f);
-            planes = {{
-                {box.WorldCenter + halfX, box.AxisX}, {box.WorldCenter - halfX, -box.AxisX},
-                {box.WorldCenter + halfY, box.AxisY}, {box.WorldCenter - halfY, -box.AxisY},
-                {box.WorldCenter + halfZ, box.AxisZ}, {box.WorldCenter - halfZ, -box.AxisZ}
-            }};
+            planes = BuildBoxPlanes(box);
         }
 
         int supportSamples = 0;
@@ -418,5 +425,146 @@ namespace EnvironmentSurfaceQuery
         const Vector3 supportPoint =
             ramp.BasePosition + ramp.BroadPhaseBounds.AxisX * localX + ramp.BroadPhaseBounds.AxisZ * localZ;
         return FindRampSurfaceInternal(ramp, supportPoint, outHit);
+    }
+
+    bool CastDown(const BoundingBoxOBB& box, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit)
+    {
+        SurfaceHit hit{};
+        if (!FindUpperSurface(BuildBoxPlanes(box), position, SurfaceType::Platform, hit) ||
+            hit.Height > topY || hit.Height < bottomY)
+        {
+            return false;
+        }
+        outHit = hit;
+        return true;
+    }
+
+    bool CastDown(const BoundingCylinder& cylinder, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit)
+    {
+        const float deltaX = position.x - cylinder.Center.x;
+        const float deltaZ = position.z - cylinder.Center.z;
+        const float capY = cylinder.Center.y + cylinder.Height * 0.5f;
+        if (deltaX * deltaX + deltaZ * deltaZ > cylinder.Radius * cylinder.Radius || capY > topY || capY < bottomY)
+        {
+            return false;
+        }
+        outHit = {{position.x, capY, position.z}, Vector3::Up, capY, SurfaceType::Platform};
+        return true;
+    }
+
+    bool CastDown(const RampCollider& ramp, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit)
+    {
+        SurfaceHit hit{};
+        if (!FindUpperSurface(ramp.Planes, position, SurfaceType::Ramp, hit) || hit.Height > topY || hit.Height < bottomY)
+        {
+            return false;
+        }
+        outHit = hit;
+        return true;
+    }
+
+    bool CastDown(const QuadCollider& surface, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit)
+    {
+        return FindTerrainSurface(surface, position, bottomY, topY, outHit);
+    }
+
+    bool CastDown(const HeightfieldCollider& field, const Vector3& position, float, float bottomY, SurfaceHit& outHit)
+    {
+        float height = 0.0f;
+        Vector3 normal = Vector3::Up;
+        if (!FindHeightfieldSurface(field, position, height, normal) || height < bottomY)
+        {
+            return false;
+        }
+        outHit = {{position.x, height, position.z}, normal, height, SurfaceType::Terrain};
+        return true;
+    }
+
+    bool CastDown(const StageCollisionData& collision, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit)
+    {
+        bool isFound = false;
+        SurfaceHit hit{};
+        const auto accept = [&](bool isHit)
+        {
+            if (isHit && (!isFound || hit.Height > outHit.Height))
+            {
+                outHit = hit;
+                isFound = true;
+            }
+        };
+        for (const QuadCollider& surface : collision.WalkableSurfaces)
+        {
+            accept(CastDown(surface, position, topY, bottomY, hit));
+        }
+        for (const Collider& platform : collision.Platforms)
+        {
+            accept(platform.type == ColliderType::OBB ? CastDown(platform.obb, position, topY, bottomY, hit) :
+                platform.type == ColliderType::Cylinder && CastDown(platform.cylinder, position, topY, bottomY, hit));
+        }
+        for (const RampCollider& ramp : collision.Ramps)
+        {
+            accept(CastDown(ramp, position, topY, bottomY, hit));
+        }
+        for (const HeightfieldCollider& field : collision.Heightfields)
+        {
+            accept(CastDown(field, position, topY, bottomY, hit));
+        }
+        return isFound;
+    }
+
+    void DebugVerifyCastDown(const StageCollisionData& collision)
+    {
+        // 既存の線分判定と、各形状の数点で入口の高さが一致するかを見る。
+        const auto check = [](const auto& shape, const Vector3& point)
+        {
+            const float topY = point.y + 100.0f;
+            const float bottomY = point.y - 100.0f;
+            SurfaceHit hit{};
+            const bool isCastHit = CastDown(shape, point, topY, bottomY, hit);
+            float hitT = 0.0f;
+            bool isSegmentHit = false;
+            const Segment segment{{point.x, topY, point.z}, {point.x, bottomY, point.z}};
+            if constexpr (std::is_same_v<std::decay_t<decltype(shape)>, BoundingBoxOBB>)
+            {
+                isSegmentHit = CollisionSegmentOBB(segment, shape, &hitT);
+            }
+            else if constexpr (std::is_same_v<std::decay_t<decltype(shape)>, BoundingCylinder>)
+            {
+                isSegmentHit = CollisionSegmentCylinder(segment, shape, &hitT);
+            }
+            else
+            {
+                isSegmentHit = CollisionSegmentRamp(segment, shape, &hitT);
+            }
+            assert(isCastHit == isSegmentHit);
+            assert(!isCastHit || std::abs(hit.Height - (topY - (topY - bottomY) * hitT)) <= 1.0e-3f);
+            (void)isCastHit;
+            (void)isSegmentHit;
+        };
+        const auto checkBox = [&](const auto& shape, const BoundingBoxOBB& bounds)
+        {
+            check(shape, bounds.WorldCenter);
+            for (const float sign : {-0.25f, 0.25f})
+            {
+                check(shape, bounds.WorldCenter + bounds.AxisX * (bounds.LengthX * sign));
+                check(shape, bounds.WorldCenter + bounds.AxisZ * (bounds.LengthZ * sign));
+            }
+        };
+        for (const Collider& platform : collision.Platforms)
+        {
+            if (platform.type == ColliderType::OBB)
+            {
+                checkBox(platform.obb, platform.obb);
+            }
+            else if (platform.type == ColliderType::Cylinder)
+            {
+                check(platform.cylinder, platform.cylinder.Center);
+                check(platform.cylinder, platform.cylinder.Center + Vector3(platform.cylinder.Radius * 0.5f, 0.0f, 0.0f));
+            }
+        }
+        for (const RampCollider& ramp : collision.Ramps)
+        {
+            checkBox(ramp, ramp.BroadPhaseBounds);
+        }
     }
 }

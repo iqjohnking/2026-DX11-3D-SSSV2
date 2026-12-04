@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Camera/CameraInteractionState.h"
+#include "Collision/EnvironmentSurfaceQuery.h"
 #include "Object/Character/CharacterBase.h"
 #include "Object/ObjectManager.h"
 
@@ -733,6 +734,9 @@ void CollisionSystem::RebuildStageCache() const
             }
         }
     }
+#ifdef _DEBUG
+    EnvironmentSurfaceQuery::DebugVerifyCastDown(m_StageData);
+#endif
 }
 
 void CollisionSystem::EnsureStageCache() const
