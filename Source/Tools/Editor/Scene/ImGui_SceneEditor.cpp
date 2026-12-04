@@ -19,6 +19,7 @@
 #include "Core/Game.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
+#include "Graphics/Passes/FootprintSettingsLoader.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
@@ -36,6 +37,7 @@
 #include "Tools/Editor/Rendering/ImGui_PostProcessSettings.h"
 #include "Tools/Editor/Rendering/ImGui_ShadowSettings.h"
 #include "Tools/Editor/Scene/ImGui_AreaSettings.h"
+#include "Tools/Editor/Scene/ImGui_StageLocks.h"
 #include "Tools/Editor/Scene/ImGui_Transform.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
@@ -406,6 +408,7 @@ namespace
     // 遊戯カメラの共通設定は CameraManager が現在値を持つ。ここは未保存かどうかだけを覚える。
     bool s_IsGameplayCameraModified = false;
     bool s_IsHitStopModified = false;
+    bool s_IsFootprintsModified = false;
 
     bool DrawOutlineNode(const char* label, OutlineSettings& outline, int index)
     {
@@ -617,6 +620,48 @@ namespace
             }
             ImGui::TreePop();
         }
+        // ロックが開くと、聞いている演出と扉が動く。演出の手順はさらに別のロックを開ける。
+        RevealDuringSearch("Locks");
+        if (ImGui::TreeNodeEx("Locks", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            if (!s_Filter.IsActive() && ImGui::Button("Add lock"))
+            {
+                ImGui_StageLocks::AddLock(editor);
+            }
+            for (const StageLockDefinition& lock : definition.Locks)
+            {
+                const std::string condition = (lock.Type == StageLockDefinition::Condition::Manual)
+                    ? " (by cutscene)" : " (defeat " + std::to_string(lock.EnemyIds.size()) + ")";
+                Item(editor, Kind::Lock, lock.Id, lock.Id + condition, "lock condition enemies defeat unlock");
+            }
+            ImGui::TreePop();
+        }
+        RevealDuringSearch("Cutscenes");
+        if (ImGui::TreeNodeEx("Cutscenes", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            if (!s_Filter.IsActive() && ImGui::Button("Add cutscene"))
+            {
+                ImGui_StageLocks::AddCutscene(editor);
+            }
+            for (const StageCutsceneDefinition& cutscene : definition.Cutscenes)
+            {
+                Item(editor, Kind::Cutscene, cutscene.Id, cutscene.Id + " <- " + cutscene.LockId, "cutscene camera step wait skip");
+            }
+            ImGui::TreePop();
+        }
+        RevealDuringSearch("Doors");
+        if (ImGui::TreeNodeEx("Doors", ImGuiTreeNodeFlags_DefaultOpen))
+        {
+            if (!s_Filter.IsActive())
+            {
+                ImGui::TextDisabled("Select a platform and press Make this a door.");
+            }
+            for (const StageDoorDefinition& door : definition.Doors)
+            {
+                Item(editor, Kind::Door, door.Id, door.Id + " <- " + door.LockId, "door gate sink smoke shake");
+            }
+            ImGui::TreePop();
+        }
         ImGui::Unindent();
     }
 
@@ -742,6 +787,7 @@ namespace
                 Item(editor, Kind::Particles, {}, "Particle effects",
                     "particle effect vfx layer lifetime scale color fade velocity drag texture atlas mesh reload preview play dash shock spark fire smoke electric explosion",
                     ImGui_ParticleEffects::IsModified());
+                Item(editor, Kind::Footprints, {}, "Sand footprints", "footprint sand trail track dent depth rim darken", s_IsFootprintsModified);
                 ImGui::TreePop();
             }
         }
@@ -855,6 +901,52 @@ namespace
         if (isMediumTest || isHeavyTest)
         {
             cameras->RequestShake((isHeavyTest) ? HitStrength::Heavy : HitStrength::Medium);
+        }
+    }
+
+    // 足跡の凹みの見た目。全ステージ共通で assets/settings/footprints.json に保存する。
+    void DrawFootprints(SceneEditor& editor, Game& game)
+    {
+        std::string message;
+        const BarAction action = ImGui_SettingsBar::Draw("Footprints", "all stages", "assets/settings/footprints.json", s_IsFootprintsModified);
+        if (action == BarAction::Save && FootprintSettingsLoader::SaveLook(game.GetFootprintSettings(), message))
+        {
+            s_IsFootprintsModified = false;
+        }
+        if (action == BarAction::Reload)
+        {
+            FootprintSettings reloaded;
+            if (FootprintSettingsLoader::Load(reloaded, message))
+            {
+                game.SetFootprintSettings(reloaded);
+                s_IsFootprintsModified = false;
+                message = "Reloaded footprint settings.";
+            }
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+        FootprintSettings settings = game.GetFootprintSettings();
+        if (!settings.IsEnabled)
+        {
+            ImGui::TextWrapped("footprints.json failed to load, so footprints are off. Fix the file and press Reload.");
+            return;
+        }
+        ImGui::TextWrapped("Whether a stage shows footprints is set per stage (Stage settings > Sand terrain).");
+        ImGui::SeparatorText("Strength");
+        bool isChanged = false;
+        // 範囲は FootprintSettingsLoader の検証と同じ。
+        isChanged |= ImGui::SliderFloat("Dent depth", &settings.Depth, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("凹みの深さ。大きいほど陰影が濃くなります。上げすぎると斜めから見た時に段の模様が出ます。");
+        isChanged |= ImGui::SliderFloat("Rim height", &settings.RimHeight, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("凹みの周りの盛り上がりの高さ。");
+        isChanged |= ImGui::SliderFloat("Dent darken", &settings.Darken, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("凹みの底を暗くする割合。0 は暗くしない。");
+        if (isChanged)
+        {
+            game.SetFootprintSettings(settings);
+            s_IsFootprintsModified = true;
         }
     }
 
@@ -1122,6 +1214,7 @@ namespace
             {
                 isChanged |= DrawPlatformAtlas(object);
             }
+            ImGui_StageLocks::DrawPlatformDoor(editor, object.Id);
         }
         const SceneObjectAppearanceSettings* defaults = game.GetSceneDefinitionApplier().GetDefaultAppearance(id);
         SceneObjectAppearanceSettings appearance = object.Appearance.value_or((defaults) ? *defaults : SceneObjectAppearanceSettings{});
@@ -1575,7 +1668,7 @@ namespace
             isChanged |= ImGui::Checkbox("Enable terrain color variation", &effects.IsTerrainColorVariationEnabled);
             ImGui::SetItemTooltip("谷や尾根の高さと場所に応じて、砂の色に変化をつけます。");
             isChanged |= ImGui::Checkbox("Show footprints", &effects.IsFootprintsEnabled);
-            ImGui::SetItemTooltip("キャラクターが歩いたり着地したりした跡を、砂の上に表示します。");
+            ImGui::SetItemTooltip("キャラクターが歩いたり着地したりした跡を、砂の上に表示します。強さは Rendering & effects > Sand footprints（全ステージ共通）で変えます。");
         }
         return isChanged;
     }
@@ -1583,6 +1676,7 @@ namespace
     void DrawStage(SceneEditor& editor)
     {
         DrawPlacement(editor);
+        ImGui::SeparatorText("Stage");
         SceneDefinition definition = editor.GetDefinition();
         bool isChanged = EditText("Stage name", definition.Name);
         ImGui::SetItemTooltip("ステージの名前。保存ファイル名とは別の表示用の名前。");
@@ -1701,6 +1795,10 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
                 {
                     DrawHitStop(editor);
                 }
+                else if (kind == Kind::Footprints)
+                {
+                    DrawFootprints(editor, game);
+                }
                 else if (kind == Kind::Particles)
                 {
                     const std::shared_ptr<PlayableCharacterBase> player = game.GetSceneDefinitionApplier().GetPlayer();
@@ -1732,6 +1830,9 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
                     case Kind::Area: DrawArea(editor); break;
                     case Kind::CameraProfile: DrawProfile(editor, true); break;
                     case Kind::LightingProfile: DrawProfile(editor, false); break;
+                    case Kind::Lock: ImGui_StageLocks::DrawLock(editor); break;
+                    case Kind::Cutscene: ImGui_StageLocks::DrawCutscene(editor); break;
+                    case Kind::Door: ImGui_StageLocks::DrawDoor(editor); break;
                     default: break;
                     }
                 }

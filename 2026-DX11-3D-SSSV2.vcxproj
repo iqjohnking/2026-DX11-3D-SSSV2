@@ -765,6 +765,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemGroup>
     <ClInclude Include="Source\Camera\CameraArm.h" />
     <ClCompile Include="Source\Camera\CameraArm.cpp" />
+    <ClInclude Include="Source\Camera\CameraCollisionQuery.h" />
+    <ClCompile Include="Source\Camera\CameraCollisionQuery.cpp" />
     <ClInclude Include="Source\Tools\Debug\ImGui_CameraDebug.h" />
     <ClCompile Include="Source\Tools\Debug\ImGui_CameraDebug.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
@@ -882,11 +884,15 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.h" />
+    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_StageLocks.h" />
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_Transform.h" />
     <ClCompile Include="Source\Tools\Editor\Scene\SceneEditor.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
+    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_StageLocks.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_Transform.cpp">
@@ -1087,7 +1093,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Stage\GameplayStage.h" />
     <ClCompile Include="Source\Scene\Stage\GameplayStage.cpp" />
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h" />
+    <ClInclude Include="Source\Scene\Stage\Flow\StageMechanismController.h" />
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp" />
+    <ClCompile Include="Source\Scene\Stage\Flow\StageMechanismController.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="assets\settings\enemy_robot_animations.json" />

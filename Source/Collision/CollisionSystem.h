@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <span>
 #include <vector>
 #include <unordered_map>
 #include "Collision/CollisionEvent.h"
@@ -61,14 +60,10 @@ public:
     // 全オブジェクトの移動前に呼ぶ。完全重合時の方向と、押せない者同士の移動制限に使う。
     void BeginFrame();
     void Update();
-    // 移動とカメラが、現在の有効な地形だけを問い合わせる。
+    // 移動や AI が、現在の有効な地形だけを問い合わせる。
     // 返す参照は、フレーム中なら Update の終わりまで、フレーム外なら次にこの関数を呼ぶまで有効。
     const StageCollisionData& CollectStageCollision() const;
     bool RaycastStage(const Segment& segment, float& outHitT) const;
-    // カメラ避障用。避障が有効な物体の Collider を調べ、最も近い交点の割合を返す。
-    bool RaycastCameraBlock(const Segment& segment, float& outHitT, const ObjectBase* ignored) const;
-    // 物体の Collider がいずれかの視線と交差するか。遮蔽を使う物体だけから呼ぶ。
-    static bool IsCameraOccluding(const ObjectBase& object, std::span<const Segment> segments);
     // 通常の検索は Trigger も含む。移動用の検索では false を指定する。
     std::vector<ObjectBase*> Overlap(
         const Collider& collider,

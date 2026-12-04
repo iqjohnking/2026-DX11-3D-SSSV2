@@ -3,8 +3,8 @@
 #include <SimpleMath.h>
 #include <optional>
 
-class CollisionSystem;
 class ObjectBase;
+class ObjectManager;
 
 struct CameraArmSettings
 {
@@ -35,14 +35,16 @@ public:
         const DirectX::SimpleMath::Vector3& targetPosition,
         float yaw,
         float pitch,
-        const CollisionSystem& collision,
+        const ObjectManager& objects,
         const ObjectBase* ignored,
         float deltaTime,
         bool isSnap = false,
         // 実行中だけの長さ。Area の保存値は変更しない。
         std::optional<float> armLength = std::nullopt,
         // false の間は設定に関わらず避障しない（2D は臂長を区域の固定値に保つ）。
-        bool isCollisionAllowed = true);
+        bool isCollisionAllowed = true,
+        // true の間は旋回分を遅延させず円弧上で反映し、支点の移動と長さの変化だけを補間する。
+        bool isRotationDirect = false);
 
     // 位置追従または FocusRadius を適用した支点。
     const DirectX::SimpleMath::Vector3& GetPivot() const { return m_Pivot; }

@@ -2,9 +2,9 @@
     "formatVersion": 1,
     "windowSize": 32.0,
     "fadeSeconds": 30.0,
-    "depth": 0.05,
-    "rimHeight": 0.025,
-    "darken": 0.12,
+    "depth": 0.1,
+    "rimHeight": 0.076,
+    "darken": 0.66,
     "player": {
         "radius": 0.12,
         "strength": 1.0,

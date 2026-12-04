@@ -65,7 +65,7 @@
 
 指定的動作（例如旋轉攻擊）不會把角色推下懸崖。另外有一個共用的「某個位置下方的地面高度與法線」查詢。
 
-- **使用技巧**：崖邊限制是走完一小步後往前再探一點，沒有地面就撤銷這一步；表面查詢 `FindSurface` 由角色接地、Foot IK、著地點提示、近戰 AI 探路共用，建築的盒與斜坡會先轉成同一組地形資料。
+- **使用技巧**：崖邊限制是走完一小步後往前再探一點，沒有地面就撤銷這一步。執行期將平台、建築碰撞盒、斜坡與高度場等收進同一份地形清單。垂直查詢 CastDown／CastDownSamples 從指定高度往下取第一個朝上的表面，回傳位置、高度與法線。角色移動以腳底多點取樣，依表面法線判定可走面與陡坡。Foot IK、著地點提示與近戰 AI 探路也共用這套查詢。
 - **傾斜建築的接地**：碰撞盒與斜坡先套用各自的局部 Y 軸旋轉，再隨建築做 XYZ 旋轉。角色接地時從旋轉後的碰撞面取樣，使用該處的高度與法線判斷支撐和坡度。 [建築碰撞](../../../Source/Object/Terrain/StageBuilding.cpp) · [表面查詢](../../../Source/Collision/EnvironmentSurfaceQuery.cpp)
 - **設定**：`actions.*.phases[].allowLedgeFall`（`lucian.json`）。`buildings`（`building_colliders.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[CharacterMovementComponent.cpp](../../../Source/Object/Character/CharacterMovementComponent.cpp)、[EnvironmentSurfaceQuery.cpp](../../../Source/Collision/EnvironmentSurfaceQuery.cpp)
@@ -78,7 +78,7 @@ DesertStage 以 3 × 3 塊 StageGround 拼成 480 × 480 個世界單位的地�
 
 Debug 版可用 F2 切換碰撞格線。灰線包含外周與每隔 8 格抽出的格線，間距約 10 個世界單位。程式先將高度場切成每邊最多 32 格的區塊，略過鏡頭視錐外的區塊，再產生疊到畫面上的線段。 [格線繪製](../../../Source/Tools/Debug/Gizmos/CollisionDebugDrawer.cpp) · [畫面疊線](../../../Source/Tools/Debug/Gizmos/GizmoDrawer.cpp)
 
-高度場的線段查詢沿格線及每格對角線依序檢查三角面，回傳最先進入地面的線段比例，供子彈與鏡頭避障使用。角色接地使用相同高度資料；目前高度場不區分陡坡牆面與可行走坡面。沙漠地圖邊緣的出界處理尚待完成。 [高度場碰撞](../../../Source/Collision/HeightfieldCollider.cpp) · [角色移動](../../../Source/Object/Character/CharacterMovementComponent.cpp)
+高度場的線段查詢沿格線及每格對角線依序檢查三角面，回傳最先進入地面的線段比例，供子彈與鏡頭避障使用。角色接地使用相同高度資料，並依高度場表面法線判斷可走面與陡坡。沙漠地圖邊緣的出界處理尚待完成。 [高度場碰撞](../../../Source/Collision/HeightfieldCollider.cpp) · [角色移動](../../../Source/Object/Character/CharacterMovementComponent.cpp)
 
 ## 8.9 純碰撞平台
 

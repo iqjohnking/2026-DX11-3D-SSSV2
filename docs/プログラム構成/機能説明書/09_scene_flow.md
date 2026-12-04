@@ -58,7 +58,7 @@ Loading 依序播放圖集的各幀。`SpriteMaskPS` 取貼圖紅色通道作為
 
 - **使用技巧**：**AABB（Bounding Box）包含判定**——檢查玩家座標是否在區域的軸對齊包圍盒內；重疊時比優先順位，同順位取定義順序較後者；只有選到的區域改變時才重新套用設定。
 - **設定**：`stageAreas`、`priority`、`cameraProfileId`、`lightingProfileId`、`movementSettings`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
-- **限制**：以玩家原點判定，不是整個膠囊。光照直接切換，沒有漸變。
+- **限制**：以玩家原點判定，不是整個膠囊。光照漸變時間使用關卡的 `lightingBlendSeconds`，Area 可覆寫。時間為 0 時立即切換。
 - **實作**：[StageAreaController.cpp](../../../Source/Scene/Stage/Area/StageAreaController.cpp)、[GameplayStage.cpp](../../../Source/Scene/Stage/GameplayStage.cpp)
 
 ## 9.6 四種移動模式
@@ -79,9 +79,27 @@ Loading 依序播放圖集的各幀。`SpriteMaskPS` 取貼圖紅色通道作為
 
 ## 9.7 勝利、Game Over 與重試
 
-碰到 Goal 會開始勝利演出（角色動畫、專用鏡頭、音效、壓低 BGM），全部結束後長按確認進 Result。未按滿時間就放開時，會重新計時。玩家死亡則等死亡演出結束後出現 Game Over 選單，用上下切換選項。選重試時按一下確認重建關卡，選結算時長按確認進 Result。
+碰到 Goal 會開始勝利演出（角色動畫、專用鏡頭、音效、壓低 BGM），角色動畫和鏡頭完成後可長按確認進 Result。未按滿時間就放開時，會重新計時。玩家死亡則等死亡演出結束後出現 Game Over 選單，用上下切換選項。選重試時按一下確認重建關卡，選結算時長按確認進 Result。
 
-- **使用技巧**：Goal 是 Trigger 碰撞體；勝利演出用實時間更新，等「角色動畫、鏡頭、音效」三者都結束才接受確認；選單要等確認鍵先放開才啟用，防止上一段按鍵誤觸；重試是用同一份關卡定義重新建立整個 `GameScene`。
+- **使用技巧**：Goal 是 Trigger 碰撞體；勝利演出用實時間更新，等角色動畫與鏡頭完成後接受確認，勝利音效可在等待確認時繼續播放；選單要等確認鍵先放開才啟用，防止上一段按鍵誤觸；重試是用同一份關卡定義重新建立整個 `GameScene`。
 - **設定**：`animation`、`camera`、`sound`、`bgmDucking`（`victory.json`）。`victory`、`gameOver`（`game_ui.json`）。`resultHoldSeconds`（`scene_flow.json`）。`prompt.holdForResult`、`prompt.retry`（`ui_text.json`）。[第 13 章](13_settings_data.md)
 - **限制**：沒有檢查點與存檔。
 - **實作**：[StageFlowController.cpp](../../../Source/Scene/Stage/Flow/StageFlowController.cpp)、[GameScene.cpp](../../../Source/Scene/Scenes/GameScene.cpp)、[VictoryUI.cpp](../../../Source/UI/HUD/VictoryUI.cpp)、[GameOverUI.cpp](../../../Source/UI/HUD/GameOverUI.cpp)
+
+## 9.8 關卡機關與演出
+
+每關可以用鎖、演出和門配置自己的機關。訓練場的順序如下。
+
+| 關卡資料 | 訓練場例子 |
+| --- | --- |
+| locks 的 defeatEnemies | training_enemies 等指定的三隻敵人都完成死亡演出並離場後解開。 |
+| cutscenes | show_training_gate 等 training_enemies 解開後排入播放。鏡頭轉向門，播到 unlock 時解開 manual 鎖 training_gate。 |
+| doors | training_court_gate_door 等 training_gate 解開，接著讓 training_court_gate 平台下沉、震動和冒煙。 |
+
+演出可用 camera、unlock、wait 和 cameraBack 步驟。一般世界更新在演出期間暫停，門仍可移動。允許跳過的演出可長按確認略過，暗轉時會執行剩餘的解鎖步驟，讓正在開啟的門到達終點。訓練場演出結束後回到遊玩，勝利演出結束後進入等待確認。
+
+StageMechanismController 負責鎖的判定、解鎖狀態、門和等待播放的關卡演出。GameplayStage 安排一般遊玩與演出期間的更新順序。關卡演出與勝利演出共用 CutsceneSystem，一次播放一段。
+
+- **關卡設定**：locks、cutscenes、doors。演出與門透過 lockId 引用鎖，門透過 objectId 指向平台。[訓練場設定](../../../assets/stage/sandglass_route.json)
+- **跳過設定**：scene_flow.json 的 cutsceneSkip 控制長按及暗轉時間，game_ui.json 的 cutsceneSkip 控制提示外觀。[設定資料](13_settings_data.md#134-ui音效與場景流程)
+- **實作**：[機關控制器](../../../Source/Scene/Stage/Flow/StageMechanismController.cpp) · [共用演出播放器](../../../Source/Scene/Stage/CutsceneSystem.h) · [F3 編輯](12_editor_debug.md#1211-機關與足跡編輯)

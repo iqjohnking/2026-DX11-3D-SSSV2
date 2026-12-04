@@ -33,7 +33,7 @@ F3 欄列出現行編輯畫面可變更的範圍。已建立的物件何時套�
 | [rendering.json](../../../assets/settings/rendering.json) | [RenderingSettingsLoader](../../../Source/Graphics/Settings/RenderingSettingsLoader.h) → `RenderingSettingsData`、`ObjectOutlineSettings`、`LucianRenderingSettings` | Rendering 可調整陰影、Tone Mapping、Bloom、調色、FXAA 及各物件類型的描邊。Lucian Editor → Appearance 可調整 Face SDF 與 Alpha Dither | [6 繪圖](06_rendering.md) · [12.7 編輯](12_editor_debug.md) |
 | [gameplay_camera.json](../../../assets/settings/gameplay_camera.json) | [GameplayCameraSettingsLoader::Load](../../../Source/Camera/GameplayCameraSettingsLoader.h) → `GameplayCameraSettings` | Scene Contents 的 Hit camera shake 與 Camera occlusion fade 分別調整命中震動和地面、地形、敵人三組淡化。Area Profile 在關卡設定調整 | [4.5、4.8 攝影機](04_camera.md) · [12.4 編輯](12_editor_debug.md) |
 | [building_colliders.json](../../../assets/settings/building_colliders.json) | [StageBuildingCollisionLoader::Load](../../../Source/Object/Terrain/StageBuildingCollisionLoader.h) → 每個模型編號對應的 `std::vector<StageBuildingCollisionShape>` | 碰撞盒及斜坡定義直接編輯檔案。F3 調整的建築 Transform 寫在關卡設定 | [8.7 建築碰撞](08_collision_terrain.md) · [12.3 Inspector](12_editor_debug.md) |
-| [footprints.json](../../../assets/settings/footprints.json) | [FootprintSettingsLoader::Load](../../../Source/Graphics/Passes/FootprintSettingsLoader.h) → `FootprintSettings` | 共用值直接編輯檔案。F3 可在關卡設定切換足跡顯示 | [6.9 沙地足跡](06_rendering.md) |
+| [footprints.json](../../../assets/settings/footprints.json) | [FootprintSettingsLoader::Load](../../../Source/Graphics/Passes/FootprintSettingsLoader.h) → `FootprintSettings` | F3 的 Footprints 可即時調整並儲存 depth、rimHeight、darken，也可重讀共用設定。關卡設定的 Sand terrain 控制單一關卡是否顯示足跡 | [6.9 沙地足跡](06_rendering.md) |
 | [particles.json](../../../assets/settings/particles.json) | [ParticleEffectPresets::Load](../../../Source/Graphics/Particles/ParticleEffectPresets.h) → `ParticleEffectData`。F3 編輯稿使用 `ParticleEffectPresets::Document` | Scene Contents → Particle effects 可調發射、壽命、形狀、顏色、運動、繪製和循環，包括 Cross 與 TriPlane 的旋轉。層的增刪和排列直接編輯檔案 | [7.1～7.3、7.7 粒子](07_effects.md) |
 
 ## 13.4 UI、音效與場景流程
@@ -46,9 +46,9 @@ F3 欄列出現行編輯畫面可變更的範圍。已建立的物件何時套�
 | [ui_text.json](../../../assets/settings/ui_text.json) | [UiTextLoader::Load](../../../Source/UI/UiTextLoader.cpp) → `UiTextData` | —。語系文字與勝利、重試、回標題等操作提示在本檔設定，HUD 的版面仍在 `game_ui.json` 調整 | [9.1～9.3、9.7 場景 UI](09_scene_flow.md) · [10.10 輸入提示](10_ui_audio_input.md#1010-ui-文字與輸入提示) |
 | [pause_menu.json](../../../assets/settings/pause_menu.json) | [PauseMenuDataLoader::Load](../../../Source/UI/Pause/PauseMenuDataLoader.cpp) → `PauseMenuDefinition` | — | [10.3、10.4 暫停選單與玩家偏好](10_ui_audio_input.md) |
 | [sounds.json](../../../assets/settings/sounds.json) | [SoundDefinitionsLoader::Load](../../../Source/Audio/SoundDefinitionsLoader.cpp) → `std::vector<SoundDefinition>` | 音效定義直接編輯檔案。編輯動作事件等項目時可選擇已登錄的名稱 | [3.3 放電](03_enemies.md) · [10.5、10.6 音效](10_ui_audio_input.md) |
-| [scene_flow.json](../../../assets/settings/scene_flow.json) | [SceneFlowLoader::Load](../../../Source/Scene/Flow/SceneFlowLoader.h) → `SceneFlowData` | —。含 Loading 圖集與 `resultHoldSeconds` | [9.1～9.3、9.7 場景流程](09_scene_flow.md) |
+| [scene_flow.json](../../../assets/settings/scene_flow.json) | [SceneFlowLoader::Load](../../../Source/Scene/Flow/SceneFlowLoader.h) → `SceneFlowData` | —。含 Loading 圖集、`resultHoldSeconds` 與演出跳過的 `cutsceneSkip` 時間設定 | [9.1～9.3、9.7 場景流程](09_scene_flow.md) |
 | [title_showcase_settings.json](../../../assets/settings/title_showcase_settings.json) | [TitleShowcaseSettingsLoader::Load](../../../Source/Scene/Scenes/TitleShowcaseSettingsLoader.h) → `TitleShowcaseSettings` | 沒有專用編輯畫面。展示中操作光源和配色只影響當下顯示 | [9.2 標題展示](09_scene_flow.md) |
-| [victory.json](../../../assets/settings/victory.json) | [VictorySettingsLoader::Load](../../../Source/Scene/Stage/Flow/VictorySettingsLoader.cpp) → `VictorySettings` | 演出的鏡頭、動畫及音效直接編輯檔案。HUD 標題和版面在 `game_ui.json` 調整，操作提示在 `ui_text.json` | [9.7 勝利演出](09_scene_flow.md) |
+| [victory.json](../../../assets/settings/victory.json) | [VictorySettingsLoader::Load](../../../Source/Scene/Stage/Flow/VictorySettingsLoader.cpp) → `VictorySettings` | 演出的鏡頭、動畫、音效及 skippable 直接編輯檔案。HUD 標題和版面在 `game_ui.json` 調整，操作提示在 `ui_text.json` | [9.7 勝利演出](09_scene_flow.md) |
 
 ## 13.5 關卡與本機設定
 
@@ -57,7 +57,7 @@ F3 欄列出現行編輯畫面可變更的範圍。已建立的物件何時套�
 | 設定檔 | 讀取入口 → 資料結構 | F3 可調整項目 | 使用章節 |
 | --- | --- | --- | --- |
 | [desert.json](../../../assets/stage/desert.json) | `SceneDefinitionLoader` → `SceneDefinition` | 物件、Area、Profile、霧與顯示效果等 | [6.8 繪圖](06_rendering.md) · [7.7 流沙](07_effects.md) · [8.8 高度圖地形](08_collision_terrain.md) |
-| [sandglass_route.json](../../../assets/stage/sandglass_route.json) | `SceneDefinitionLoader` → `SceneDefinition` | 物件、平台圖集、純碰撞設定、Area、折線軌道、Profile 與顯示效果等 | [9.4～9.6 關卡與 Area](09_scene_flow.md) · [12.3～12.4 編輯](12_editor_debug.md) |
+| [sandglass_route.json](../../../assets/stage/sandglass_route.json) | `SceneDefinitionLoader` → `SceneDefinition` | 物件、平台圖集、純碰撞設定、Area、折線軌道、Profile、lightingBlendSeconds、顯示效果，以及 locks、cutscenes、doors。機關可由 F3 編輯。[機關流程](09_scene_flow.md#98-關卡機關與演出) | [9.4～9.6 關卡與 Area](09_scene_flow.md) · [12.3～12.4 編輯](12_editor_debug.md) |
 | [sandglass_station.json](../../../assets/stage/sandglass_station.json) | `SceneDefinitionLoader` → `SceneDefinition` | 開啟關卡後可編輯物件、Area、Profile 與顯示效果等 | [9.4～9.6 關卡與 Area](09_scene_flow.md) · [12.3～12.4 編輯](12_editor_debug.md) |
 | [title_showcase_stage.json](../../../assets/stage/title_showcase_stage.json) | `SceneDefinitionLoader` → `SceneDefinition` | 可作為關卡檔開啟並編輯配置。標題展示專屬演出直接編輯 `title_showcase_settings.json` | [9.2 標題展示](09_scene_flow.md) · [12.5 關卡編輯](12_editor_debug.md) |
 | [v2_test.json](../../../assets/stage/v2_test.json) | `SceneDefinitionLoader` → `SceneDefinition` | 開啟關卡後可編輯物件、Area 與 Profile 等 | [9.4～9.6 關卡與 Area](09_scene_flow.md) · [12.5 關卡編輯](12_editor_debug.md) |

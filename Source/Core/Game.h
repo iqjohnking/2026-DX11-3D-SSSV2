@@ -84,6 +84,12 @@ public:
     std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
     BulletManager& GetBulletManager() { return *m_BulletManager; }
     ShadowMapPass& GetShadowMapPass() { return m_ShadowMapPass; }
+    const FootprintSettings& GetFootprintSettings() const { return m_FootprintMap.GetSettings(); }
+    void SetFootprintSettings(const FootprintSettings& settings)
+    {
+        m_FootprintMap.SetSettings(settings);
+        m_FootprintTracker.SetSettings(settings);
+    }
     ToneMappingPass& GetToneMappingPass() { return m_PostProcess.GetToneMappingPass(); }
     PostProcessPipeline& GetPostProcessPipeline() { return m_PostProcess; }
     SceneDefinitionApplier& GetSceneDefinitionApplier() { return m_SceneDefinitionApplier; }

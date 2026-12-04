@@ -3,7 +3,9 @@
 #include <cmath>
 #include <exception>
 
+#include "File/AssetPath.h"
 #include "File/JsonData.h"
+#include "File/JsonFile.h"
 #include "Graphics/Passes/FootprintSettings.h"
 
 namespace
@@ -80,3 +82,25 @@ bool FootprintSettingsLoader::Load(FootprintSettings& outSettings, std::string& 
         return false;
     }
 }
+
+#if defined(_DEBUG)
+bool FootprintSettingsLoader::SaveLook(const FootprintSettings& settings, std::string& message)
+{
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath("assets/settings/footprints.json");
+        nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
+        document["depth"] = JsonData::Number(settings.Depth);
+        document["rimHeight"] = JsonData::Number(settings.RimHeight);
+        document["darken"] = JsonData::Number(settings.Darken);
+        JsonFile::Save(path, document);
+        message = std::string("Saved ") + kContext;
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        message = error.what();
+        return false;
+    }
+}
+#endif

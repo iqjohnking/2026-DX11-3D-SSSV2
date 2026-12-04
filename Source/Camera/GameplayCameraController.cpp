@@ -6,7 +6,6 @@
 #include <optional>
 #include <utility>
 
-#include "Collision/CollisionSystem.h"
 
 #include "Input/InputActions.h"
 
@@ -142,9 +141,8 @@ AreaCameraSettings GameplayCameraController::GetAreaCameraSettings() const
 
 GameplayCameraController::GameplayCameraController(
     const ObjectManager& objects,
-    const CollisionSystem& collision,
     std::weak_ptr<PlayableCharacterBase> target)
-    : m_Objects(objects), m_Collision(collision), m_Target(std::move(target))
+    : m_Objects(objects), m_Target(std::move(target))
 {
 }
 
@@ -238,6 +236,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         m_IsLockLookTransition = false;
         m_LockLookOffset = Vector2::Zero;
     }
+    // 回正の角度は曲線で決め済みなので、Arm の位置遅延を旋回に重ねない。
+    const bool isResetRotating = m_IsResetTransition && m_AreaSettings.Mode != AreaCameraMode::FixedAngle;
     if (isReset)
     {
         m_IsLockLookTransition = false;
@@ -268,8 +268,8 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         // 回正の間は右スティックもマウスも読まない（視線を操作できない）。
         m_ResetElapsedSeconds += deltaTime;
         const float ratio = std::min(m_ResetElapsedSeconds / m_Settings.ResetSeconds, 1.0f);
-        // 4.2 SmoothStep でリセットの始めと終わりを緩やかにする。
-        const float eased = ratio * ratio * (3.0f - 2.0f * ratio);
+        // 4.2 押した瞬間から回り始め、終わりだけを緩やかにする（2 次の ease-out）。
+        const float eased = 1.0f - (1.0f - ratio) * (1.0f - ratio);
         // 回る先は毎フレーム主役の背後。水平角は最短側へ回る。
         const float targetYaw = player->GetTransform().GetRotation().y + DirectX::XM_PI;
         const float targetPitch = DirectX::XMConvertToRadians(std::clamp(
@@ -436,7 +436,7 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     // 安全な長さは線分長 * hitT - 余白。判定は線分だけなので、ニアクリップ面の四隅までは調べない。
     // デッドゾーンが有効なときは、遅れて壁に入り得る支点を避け、追従対象側を線分の始点にする。
     // 縮めるときは即座に適用し、障害物から離れるときは指数平滑化で長さを戻す。
-    m_Arm.Update(targetPosition, m_Yaw + m_ShotYawRadians, armPitch, m_Collision, player.get(), deltaTime, isReset, armLength, !is2D);
+    m_Arm.Update(targetPosition, m_Yaw + m_ShotYawRadians, armPitch, m_Objects, player.get(), deltaTime, isReset, armLength, !is2D, isResetRotating);
     Vector3 position = m_Arm.GetEndPosition();
     // 運鏡の位置・注視点のずらしは水平基準座標：x は右、z は視線の水平な前方、y は世界の上。
     // 俯角に引きずられないので、高い俯角でも「上」は本当に上へ動く。真上・真下を向く場合は位置と注視点をずらさない。

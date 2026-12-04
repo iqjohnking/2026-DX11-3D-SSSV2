@@ -7,11 +7,11 @@
 
 #include <Windows.h>
 
+#include "Camera/CameraCollisionQuery.h"
 #include "Camera/CameraInteractionState.h"
 #include "Camera/GameplayCameraController.h"
 #include "Camera/VictoryCameraController.h"
 
-#include "Collision/CollisionSystem.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/ObjectManager.h"
@@ -76,7 +76,6 @@ void CameraManager::Reset()
     m_CameraController.reset();
     m_Player.reset();
     m_Objects = nullptr;
-    m_Collision = nullptr;
     m_Camera = Camera{};
     ClearHitShake();
 
@@ -91,11 +90,9 @@ void CameraManager::Reset()
 // プレイヤーを追従するゲームプレイ用カメラを設定する。
 void CameraManager::ConfigureGameplay(
     const ObjectManager& objects,
-    const CollisionSystem& collision,
     std::weak_ptr<PlayableCharacterBase> player)
 {
     m_Objects = &objects;
-    m_Collision = &collision;
     m_Player = std::move(player);
 
     if (!SelectCameraController())
@@ -115,9 +112,9 @@ bool CameraManager::SelectCameraController()
             m_AreaCameraSettings.FieldOfViewDegrees = DirectX::XMConvertToDegrees(m_Camera.GetFieldOfView());
         }
     }
-    if (!m_Objects || !m_Collision) return false;
+    if (!m_Objects) return false;
 
-    std::unique_ptr<GameplayCameraController> controller = std::make_unique<GameplayCameraController>(*m_Objects, *m_Collision, m_Player);
+    std::unique_ptr<GameplayCameraController> controller = std::make_unique<GameplayCameraController>(*m_Objects, m_Player);
     if (!controller->ApplyAreaCameraSettings(m_AreaCameraSettings)) return false;
 
     controller->SetPlayerPreferences(m_PlayerPreferences);
@@ -303,7 +300,7 @@ void CameraManager::UpdateOcclusion(float deltaTime)
         bool isOccluding = false;
         if (object->IsActive() && object.get() != player.get() && camera->GetSettings().IsOcclusionFadeEnabled)
         {
-            isOccluding = CollisionSystem::IsCameraOccluding(*object, segments);
+            isOccluding = CameraCollisionQuery::IsCameraOccluding(*object, segments);
         }
         const CameraOcclusionSettings::Profile& profile = settings.Get(camera->GetOcclusionGroup());
         camera->UpdateFade(isOccluding, profile.Opacity, profile.FadeRatePerSecond, profile.RestoreRatePerSecond, deltaTime);

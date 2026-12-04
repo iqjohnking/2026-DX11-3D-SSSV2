@@ -9,7 +9,6 @@
 #include "Core/Preferences/PlayerPreferences.h"
 
 class ObjectManager;
-class CollisionSystem;
 class PlayableCharacterBase;
 struct VictoryCameraSettings;
 
@@ -34,7 +33,6 @@ public:
     // プレイヤーを追従するゲームプレイ用カメラを設定する。
     void ConfigureGameplay(
         const ObjectManager& objects,
-        const CollisionSystem& collision,
         std::weak_ptr<PlayableCharacterBase> player);
 #if defined(_DEBUG)
     // Game が決めた開発モードに合わせて制御を切り替える。
@@ -86,7 +84,6 @@ private:
     PlayerPreferencesData m_PlayerPreferences;
     std::unique_ptr<CameraControllerBase> m_CameraController;
     const ObjectManager* m_Objects = nullptr;
-    const CollisionSystem* m_Collision = nullptr;
     std::weak_ptr<PlayableCharacterBase> m_Player;
     AreaCameraSettings m_AreaCameraSettings{};
 #if defined(_DEBUG)

@@ -21,7 +21,7 @@ struct EditorSelection
 {
     // Stage から LightingProfile までは配置ファイルの内容。Rendering 以降は関卡をまたぐ共通設定。
     enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering, HitCameraShake, CameraOcclusion,
-        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop, Particles, LocalDisplay };
+        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop, Particles, Footprints, LocalDisplay, Lock, Cutscene, Door };
     Kind Type = Kind::Stage;
     std::string Id;
 };

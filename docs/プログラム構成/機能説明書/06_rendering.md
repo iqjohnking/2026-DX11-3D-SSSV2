@@ -19,9 +19,9 @@
 
 ## 6.2 Face SDF 臉部陰影
 
-臉部不用模型法線算明暗，改用一張專用貼圖決定陰影形狀，避免臉上出現破碎的陰影。陰影會跟著頭的轉動改變；其他物件投在臉上的影子另外取樣。
+啟用 Face SDF 時，臉部皮膚用專用角度貼圖決定自體陰影。眼睛等位於身體材質的臉部特徵，依遮罩混合相同的臉部陰影。陰影會隨頭部轉動，其他物件投在臉上的影子另外取樣。
 
-- **使用技巧**：SDF（Signed Distance Field）臉部陰影貼圖——把光方向投影到頭部的水平面，依光從左或右來選貼圖的 R 或 G 通道，和門檻比較得到明暗；邊緣用 `fwidth` 做像素尺度的抗鋸齒；每幀從 **Head 骨骼**取得前、右、上方向傳給 Shader；外部投影只在頭部附近取一個代表點查陰影貼圖。
+- **使用技巧**：FaceSDF_Angle.png 由頭部輪廓生成，像素值表示臉部的水平角度。Shader 從 Head 骨骼取得頭部座標，依光從右或左選 R 或 G 通道，再比較光源的水平角和像素的陰影邊界。明暗門檻和最低光量沿用身體 Toon，陰影顏色和邊緣柔和度沿用臉部 Toon，並以 fwidth 做抗鋸齒。外部投影在頭部附近取一個代表點，先乘入投影可視度，再做明暗判定。
 - **設定**：`lucian.faceSdfEnabled`、`lucian.faceCastShadowEnabled`、`lucian.faceShadowSampleOffset`（`rendering.json`）。[第 13 章](13_settings_data.md)
 - **限制**：貼圖、材質標記與 UV 是成套的，換模型要一起換。
 - **實作**：[SU_Toon_AlphaDitherPS.hlsl](../../../shader/SU_Toon_AlphaDitherPS.hlsl)、[LucianCharacter.cpp](../../../Source/Object/Character/Lucian/LucianCharacter.cpp)（`GetFaceSDFDrawData` 提供頭部資料）、[ModelRenderer.cpp](../../../Source/Graphics/Model/ModelRenderer.cpp)（綁定 Face SDF）
@@ -95,5 +95,6 @@ DDS 載入器接受單面 2D 貼圖和六面的單一 cubemap。DesertStage 使�
 
 - **足跡**：共用的 FootprintTracker 根據角色移動、腳步事件與地面狀態記錄足跡，FootprintMap 在玩家附近的貼圖累積凹陷與邊緣，並隨時間更新。地形 Shader 以高度差調整法線與顏色，近距離再用視差遮蔽呈現深度。 [FootprintTracker](../../../Source/Object/Character/FootprintTracker.cpp) · [FootprintMap](../../../Source/Graphics/Passes/FootprintMap.cpp) · [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl)
 - **執行條件**：關卡有啟用中且設定 `terrainBlend` 的地面時才使用足跡。
+- **F3**：Scene Contents 的 Footprints 可即時調整凹陷深度、邊緣高度與凹陷暗度，也可儲存及重新讀取共用設定。每關是否顯示足跡由該關的 Sand terrain 設定決定。[編輯方式](12_editor_debug.md#1211-機關與足跡編輯)
 - **限制**：足跡改變材質光照與視覺深度，地形網格及碰撞高度保持原狀。實際畫面仍需遊戲內確認。
 - **設定**：`windowSize`、`fadeSeconds`、`depth`、`rimHeight`、`darken`、`player`、`enemy`（`footprints.json`）。[第 13 章](13_settings_data.md)

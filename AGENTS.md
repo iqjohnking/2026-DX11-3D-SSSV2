@@ -1,37 +1,12 @@
 # Project working rules
 
+## 專案作業規則
+
 - 先閱讀 README.md，並以目前程式碼與本文件為準；只有使用者要求實作或修正時才修改，保留既有變更。
 - V1（`D:\work\2026-DX11-3D-SSS`）是可選的移植參考，不得修改或刪除；一次移植使用者要求的功能，除非另有要求，保留已調整的數值與素材行為。
 - 有檔案系統沙箱時，MSBuild 需要沙箱外執行以列舉 LocalAppData 下的 Microsoft SDK；這不代表允許 UAC 或系統管理員執行。
-
 - 除非使用者明確指示，否則不要使用 Computer Use 自行檢驗結果。
 - 搜尋與程式碼分析工具依任務自行選擇；CodeGraph、文字搜尋和其他可用工具皆可使用，不因工具名稱禁止使用。請 Claude 檢查時也遵循此原則。
-
-## 呼叫 Claude Code CLI
-
-- 使用者要求請 Claude、Sonnet 或 Opus 提供意見時，直接用 Claude Code CLI 呼叫，並將回覆帶回目前對話。優先檢查 `$env:USERPROFILE\.local\bin\claude.exe`；即使 `Get-Command claude` 找不到，仍可用這個完整路徑執行。可先用 `--version` 確認，無須操作 Claude 桌面介面。
-- 依使用者指定使用 `--model sonnet` 或 `--model opus`；兩者皆可時預設 Sonnet。若只是請 Claude 評估已整理的內容，用以下唯讀方式，將必要的背景與問題放進提示。
-
-```powershell
-$OutputEncoding = [Text.UTF8Encoding]::new($false)
-$claudePath = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
-$claudePrompt = @'
-請以繁體中文分析以下問題，只提供意見，不修改檔案。
-在這裡填入必要的背景與問題。
-'@
-$claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --output-format text
-```
-
-- `-p` 讓 CLI 印出回覆後結束；`--no-session-persistence` 不保留這次 CLI 對話。依任務選擇可用的搜尋與分析工具；唯讀審查應要求 Claude 不修改檔案，不因工具名稱預先停用工具。回報時標明使用的模型，以及它是根據摘要作答，還是有另外讀過原始碼。
-
-## V2 自製程式碼規範
-
-本節集中記錄 V2 的現有慣例與使用者已確認的要求。適用於後續新增、修改、測試及由 V1 遷移進來的自製程式碼。
-
-- **必須**：已確認的要求；在使用者授權的修改範圍內遵守。
-- **慣例**：新增或修改時預設採用；保留合理的現有例外，不據此自行做全專案重構。
-- **允許**：可依實際用途選擇。
-- **保留**：已確認保留或暫不處理的寫法，不因其他一般規則而強制修改。
 
 ### 範圍與第三方庫
 
@@ -48,20 +23,26 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 4. **必須**：維持私人單人專案的最小必要檢查，不增加商業式流程、指標或繁瑣 gate；不自行 commit、push 或刪除使用者檔案。
 5. **必須**：經授權提交時使用使用者既有的 Git 身分，提交訊息不得加入 AI 共同作者或署名。
 
-### 架構與責任
+## V2 自製程式碼規範
+
+本節集中記錄 V2 的現有慣例與使用者已確認的要求。適用於後續新增、修改、測試及由 V1 遷移進來的自製程式碼。
+
+- **必須**：已確認的要求；在使用者授權的修改範圍內遵守。
+- **慣例**：新增或修改時預設採用；保留合理的現有例外，不據此自行做全專案重構。
+- **允許**：可依實際用途選擇。
+- **保留**：已確認保留或暫不處理的寫法，不因其他一般規則而強制修改。
+
+### 共用架構
+
+#### 架構與責任
 
 1. **必須**：程式流程保持 `main -> Application -> Game`；main 只負責入口，Application 管理 Windows 與主迴圈，Game 明確安排遊戲更新及繪製。
 2. **必須**：Scene 負責場景初始化、切換與光源／Toon 資料的安排；GameScene 持有 GameplayStage 與 GameUIManager。GameplayStage 協調 StageFlowController 的關卡流程與 StageAreaController 的 Area 設定，並將結果交回場景；GameUIManager 負責遊戲 UI。相機由 CameraManager 持有，模型載入、資源路徑及 Shader 預設由物件／資源層處理。
 3. **必須**：Game 持有共用 ObjectManager 與 CollisionSystem，CameraManager 持有相機／控制器；Scene（經 `SceneDefinitionApplier`）將初始化完成的世界物件登錄至 ObjectManager，物件使用 shared_ptr 共持，長期觀察使用 weak_ptr。
 4. **必須**：只為已實作的功能增加必要類別或抽象，不預先建立通用框架、包裝層或新管理系統。
 5. **必須**：移植及整理時保留已調整數值、素材／資料行為與既有更新、輸入、動畫及繪製時序，除非使用者要求變更。
-6. **必須**：角色動作的「流程」與「機制」分開放置。流程指該動作的開始處理、更新、結束、專屬移動、落地處理與專屬的提前轉場預覽，每個動作放在自己的 `LucianAction_<動作名>.cpp`。目標自身的開始條件由 `CanStartAction()` 判斷，動作之間的接續規則依第 8 條放在 JSON。A／B 的揮刀與收刀等流程即使暫時相同，也各自保留，方便獨立調整時序與手感。機制指多個動作共用的計算（拔刀與方向、前進與轉向、旋轉、結束朝向等），放在 `LucianAction_AttackCommon.cpp`，檔名須表明共用。控制器只安排共用排程，`BeginAction`、`UpdateCurrentAction` 及 `UpdateEarlyTransition` 有專屬流程時呼叫該動作檔案的函式，沒有時明確略過。落地處理仍在移動後的既有位置呼叫。
-7. **必須**：Lucian 的動作設定、動作狀態與動畫的主清單集中在 `LucianActionTable.h`（`kActionSettings`／`kActionStates`／`kAnimations`），由讀取器、驗證、F3 和分類函式共用。狀態的分類（排他、空中動作、攻擊判定的形、可否作為接續目標）只在 `kActionStates` 設定，`IsExclusive()`／`IsAirAction()`／`IsAttack()` 只查表。依狀態分派的 switch（`CanStartAction`、`BeginAction`、`UpdateCurrentAction`、`UpdateEarlyTransition`）列出所有狀態，省略 `default`，由 `#pragma warning(error: 4062)` 讓漏寫成為建置錯誤。
-   - **慣例**：`BeginAction`、`UpdateCurrentAction` 和 `UpdateEarlyTransition` 的簡短分派可把每個 `case` 寫成一行。需要註解或換行時，讓註解緊鄰對應分支。
-   - **必須**：新增動作或改變動作讀取的設定欄位時，檢查 `ImGui_LucianSettings.cpp` 的 `GetFieldUsage()`，讓 F3 顯示該動作實際使用的欄位。這裡維護的是欄位顯示規則。
-8. **必須**：動作之間的接續（連段、取消、長按派生、從一般狀態出招）與其時機，只寫在 `lucian.json` 的接續規則（各動作的 `transitions` 與最上層的 `freeTransitions`），程式只負責讀規則與執行。不在動作檔案或控制器裡寫死「某動作在某時間按某鍵接某動作」；目標動作自身的條件（例如二段跳次數）才寫在 `CanStartAction()`。需要新種類的輸入或條件時，擴充 `LucianTransitionInput` 或規則欄位，而不是寫特例。
 
-### 所有權、智慧指標與生命週期
+#### 所有權、智慧指標與生命週期
 
 1. **慣例**：物件壽命與持有者一致、且不需要動態多型或共享時，直接作為成員持有。
 2. **慣例**：唯一所有權使用 `std::unique_ptr<T>`；交接所有權時使用 `std::move()`。
@@ -74,12 +55,69 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 9. **允許**：需要觀察 shared_ptr 管理的對象而不延長其壽命時，可使用 `std::weak_ptr<T>`；不強制把 unique_ptr 所有權系統改為 shared_ptr／weak_ptr。
 10. **慣例**：一般動態配置使用 `std::make_unique`／`std::make_shared`，避免以裸 new／delete 管理物件。
 11. **允許**：private 建構子的 Manager 可使用 `std::shared_ptr<T>(new T())`，並立即交給智慧指標持有。
-12. **必須**：共用 Manager 提供 `std::shared_ptr<T> GetInstance()`，每次回傳同一個實例。
+12. **必須**：共用 Manager 提供 `std::shared_ptr<T> GetInstance()`，每次回傳同一個實例。新增共用 Manager 前先確認：存在兩個實例時是否真的會出錯、將來是否一直只需要一個、用持有者成員或參數傳遞是否確實不可行。隨場景或關卡替換的狀態不做成共用 Manager。
 13. **必須**：系統初始化與關閉保持明確，沿用 `Initialize()`／`Shutdown()` 及既有呼叫順序；資源由持有者在解構或明確關閉時釋放，不要求所有資源一律在建構子載入。
 14. **必須**：共用資源資料與每個物件的 Transform、外觀、動畫播放狀態分開；每個物件持有自己的可變狀態。
 15. **必須**：物件增刪與場景切換保持延後套用，不在走訪或回呼中清空世界；切換時先清舊世界再初始化新 Scene，失敗則清理半成品並回報。
+16. **必須**：持有實體與只做查找的索引分開。刪除時依序解除訂閱、從索引與碰撞等登錄處移除，最後才釋放實體，不讓索引留下已失效的借用。
 
-### 初始化與空指標檢查
+#### 事件與回呼
+
+1. **慣例**：接收者已知、需要回傳值或有固定先後順序時，優先直接呼叫。同一件事確實需要通知多個彼此獨立的接收者時，可採 Observer 式訂閱。關卡內的協調由所屬關卡持有，沿用已有的控制器。需要新增事件管理機制時，先確認現有回呼、控制器或佇列能否滿足需求。訂閱和待處理通知的生命週期跟隨擁有者，關卡專用的狀態不得放進全域 Singleton。需要回傳值的查詢，以及每幀大量發生的處理（物理、描畫、大量彈幕等），不經由通知。
+2. **必須**：跨物件的關卡配置用資料 ID。延後執行時，依既有介面重新查找執行期 ID，或用 `std::weak_ptr` 取得當下仍有效的物件，並檢查是否已要求移除。依操作契約處理查找失敗。延後通知的 payload 應保存處理所需的值或 ID，避免持有可能先失效的借用。事件種類與 payload 須有明確型別契約。
+3. **必須**：新增即時回呼或延後通知時，明確決定處理時點、同一幀的順序，以及回呼中新加的通知何時生效。涉及物件增刪或場景切換時，依「所有權、智慧指標與生命週期」的延後套用規則處理。回呼若能改變正在走訪的訂閱或佇列，採延後套用或走訪快照。回呼間若會互相通知，將後續通知排到明確的處理時點，避免即時重入形成遞迴連鎖。跨執行緒收到的遊戲通知只進入有同步保護的接收佇列，由主執行緒派發及修改世界。
+4. **必須**：負責派送或仲介的類別只處理派送、查找與生命週期檢查，不放傷害計算等遊戲規則；規則由接收端或所屬控制器負責。
+
+#### 資料檔與調整值
+
+1. **必須**：設計上會調整的數值（手感、外觀、平衡、特效、動畫播放）只寫在 JSON 資料檔；C++ 只負責規則、驗證與套用。格式統一使用 JSON；INI／CSV 不用於遊戲調整值，CSV 等出現「多列、相同欄位」的表格資料時再決定。
+2. **必須**：資料檔的位置依資料的擁有者決定：
+   - `assets/stage/*.json`：每個關卡的配置與 Area 覆蓋（相機／光源／移動 profile）。
+   - `assets/settings/*.json`：隨遊戲發行、跨關卡共用的調整值（描畫、角色動作與移動、特效），以及動畫素材本身的性質（檔案、循環、預設混合時間、Foot IK、朝向修正）與「動畫對動畫」的轉場（`*_animations.json`、`lucian_animation_transitions.json`）。Lucian 的播放速度與播放範圍由動作階段持有，放在各階段的 `playback`；動作事件放在各動作的 `events`。敵人的播放速度與動畫事件則放在 `enemy_robot_animations.json`。
+   - 執行檔旁的 `config/*.json`：本機偏好與開發工具狀態（例如 `debug.json`），不放遊戲調整值。
+3. **必須**：類型分工固定為三層。`XxxSettings`／`XxxDefinition` 是純資料（欄位、中性預設值、驗證），不讀檔也不套用到物件；每個資料檔由一個讀取實作負責 JSON 與 struct 的轉換（例如 `SceneDefinitionLoader`、`LucianDataLoader`），共用的 JSON 讀值、數值輸出與錯誤訊息集中於 `JsonData`；套用由持有者負責。
+4. **必須**：struct 成員預設值只放中性值（0、1、false、空字串或「功能關閉」的安全值），不放調整值，也不在程式碼另存調整值的後備副本。Debug 的「重設」以重新讀取資料檔實作。
+5. **必須**：`assets/settings/` 的資料檔是必要素材。缺檔、未知鍵、缺少必要鍵或驗證失敗時回報含鍵名的錯誤，依賴它的物件不建立（與關卡相同），保留原檔；全域描畫設定失敗時以中性值（陰影關閉）繼續並回報。足跡設定失敗時回報錯誤、停用足跡並繼續遊戲，保留原檔。`config/` 的偏好失敗時沿用預設值並保留原檔。
+6. **慣例**：多個項目共用相同值時使用「`defaults` 完整列出共通值＋各項目只寫差異」的形式；鍵名使用 camelCase，檔案最上層放 `formatVersion`。
+7. **保留**：以下數值留在程式碼，不視為調整值：CPU／Shader 共用布局與 `static_assert`、骨骼上限、數學常數、物理求解與演算法穩定用的 epsilon／步長、與模型素材綁定的值（節點與網格名稱、模型單位換算、模型與 Shader 路徑）。粒子貼圖的 atlas 配置與貼圖路徑一起放在資料檔。
+
+#### 錯誤處理與資源路徑
+
+1. **慣例**：依既有 API 使用 HRESULT、bool、空指標、錯誤字串或例外，不為了統一形式改寫所有錯誤處理。
+2. **保留**：`JsonFile::Load()`／`Save()` 以例外通知失敗，由呼叫者處理；一般資源載入保留既有空指標／bool 加 error 的介面。
+3. **必須**：資料檔讀取失敗的處理依「資料檔與調整值」；關卡配置（`assets/stage/*.json`）驗證失敗時回報錯誤、不載入該場景。任何情況都保留原檔；儲存先完成暫存檔再取代目標，避免失敗時破壞既有資料。
+4. **必須**：資源相對路徑以執行檔位置為基準（`assets/…` 可由環境變數 `SSS_ASSET_ROOT` 指定的素材根目錄取代），集中由 `AssetPath::Resolve()` 解析，不依賴目前工作目錄。
+5. **慣例**：資源路徑字串使用 UTF-8；Windows API 邊界使用該 API 要求的寬字串，避免重複散落轉換邏輯。
+6. **必須**：`assert` 在 Release 不執行，不得在其中放必須執行的處理或有副作用的呼叫。Release 也需要察覺的失敗（丟棄事件、略過物件等），在 `assert` 之前另外回報或記錄。
+
+#### Debug 開發工具與 Release 遊戲本體
+
+1. **必須**：Debug 是開發工具版；Release 是純遊戲版。使用既有 `_DEBUG` 分隔接入點，不另外建立編輯／試玩階段或通用工具框架。
+2. **必須**：F1 開發自由鏡頭切換、F2 碰撞體／法線顯示、F3 編輯器／除錯視窗，以及開發用場景切換快捷鍵只在 Debug 提供；F11 視窗切換等正常遊戲功能保持共用。
+3. **必須**：Editor、配置 Writer、ImGui 面板、DebugManager、碰撞可視化、模型診斷報告及 ImGui 第三方實作在 Release 設為不參與編譯。遊戲端對工具的 include、成員、生命週期、更新、繪製、輸入攔截及專用 GPU 資源也必須以 `_DEBUG` 排除，不能只隱藏 F3。
+4. **必須**：關卡配置資料、JSON 讀取／驗證、物件建立、Area、遊戲鏡頭、碰撞、繪製與音效不依賴 Editor／ImGui。Release 仍須讀取並使用已儲存的關卡、外觀、陰影及動畫設定。
+5. **必須**：共用類別內的即時編輯同步、預設外觀快照、動畫預覽及素材設定寫入只在 Debug 編譯；正常建立關卡與套用已載入外觀使用同一份共用實作，不複製另一套遊戲流程。通用檔案工具與可供遊戲使用的鏡頭計算可保留共用。
+6. **必須**：工具操作在既有安全更新位置套用，保留 Debug 的即時編輯與儲存行為；遊戲物件移動或死亡不回寫作者配置。新增功能時先決定屬於遊戲、工具或共用資料，不能讓 Release 必須建立工具物件才能運作。
+7. **必須**：涉及上述邊界的修改，使用 Debug／x64 建置，並檢查 `.vcxproj` 與 `_DEBUG` 條件，確認 Release 排除工具來源與依賴。Release 建置仍須由使用者明確要求。建置、依賴檢查與實際遊玩驗證分別回報，未經要求不啟動遊戲。
+
+### 子系統規則
+
+#### 關卡機關
+
+1. **必須**：關卡特有的條件、目標物件與反應關係由關卡 JSON 定義，沿用 Loader 驗證與 Debug F3 編輯流程。`GameplayStage` 安排正常遊玩、演出與跳過的更新時點。`StageMechanismController` 持有當前關卡的機關狀態並依配置派發，`StageDoor` 等執行端負責具體行為。`CutsceneSystem` 統一播放，勝敗仍由 `StageFlowController` 判定。`ObjectBase` 與 `JsonData` 的共用介面只處理各自的通用責任。
+2. **必須**：區分「已達成的條件」、「某刻發生的通知」與「要求執行的操作」。需要留存或重建的結果放在狀態中，通知的接收端依自己的責任處理。一次性條件須明確定義重複達成與關卡重建時的行為，沿用既有機關規則。
+
+#### Lucian 動作
+
+1. **必須**：角色動作的「流程」與「機制」分開放置。流程指該動作的開始處理、更新、結束、專屬移動、落地處理與專屬的提前轉場預覽，每個動作放在自己的 `LucianAction_<動作名>.cpp`。目標自身的開始條件由 `CanStartAction()` 判斷，動作之間的接續規則依本節第 3 條放在 JSON。A／B 的揮刀與收刀等流程即使暫時相同，也各自保留，方便獨立調整時序與手感。機制指多個動作共用的計算（拔刀與方向、前進與轉向、旋轉、結束朝向等），放在 `LucianAction_AttackCommon.cpp`，檔名須表明共用。控制器只安排共用排程，`BeginAction`、`UpdateCurrentAction` 及 `UpdateEarlyTransition` 有專屬流程時呼叫該動作檔案的函式，沒有時明確略過。落地處理仍在移動後的既有位置呼叫。
+2. **必須**：Lucian 的動作設定、動作狀態與動畫的主清單集中在 `LucianActionTable.h`（`kActionSettings`／`kActionStates`／`kAnimations`），由讀取器、驗證、F3 和分類函式共用。狀態的分類（排他、空中動作、攻擊判定的形、可否作為接續目標）只在 `kActionStates` 設定，`IsExclusive()`／`IsAirAction()`／`IsAttack()` 只查表。依狀態分派的 switch（`CanStartAction`、`BeginAction`、`UpdateCurrentAction`、`UpdateEarlyTransition`）列出所有狀態，省略 `default`，由 `#pragma warning(error: 4062)` 讓漏寫成為建置錯誤。
+   - **慣例**：`BeginAction`、`UpdateCurrentAction` 和 `UpdateEarlyTransition` 的簡短分派可把每個 `case` 寫成一行。需要註解或換行時，讓註解緊鄰對應分支。
+   - **必須**：新增動作或改變動作讀取的設定欄位時，檢查 `ImGui_LucianSettings.cpp` 的 `GetFieldUsage()`，讓 F3 顯示該動作實際使用的欄位。這裡維護的是欄位顯示規則。
+3. **必須**：動作之間的接續（連段、取消、長按派生、從一般狀態出招）與其時機，只寫在 `lucian.json` 的接續規則（各動作的 `transitions` 與最上層的 `freeTransitions`），程式只負責讀規則與執行。不在動作檔案或控制器裡寫死「某動作在某時間按某鍵接某動作」；目標動作自身的條件（例如二段跳次數）才寫在 `CanStartAction()`。需要新種類的輸入或條件時，擴充 `LucianTransitionInput` 或規則欄位，而不是寫特例。
+
+### C++ 與 Shader 規則
+
+#### 初始化與空指標檢查
 
 1. **必須**：Header 只宣告 `std::unique_ptr` 成員，不在 Header 內呼叫 `std::make_unique` 建立成員；在對應 `.cpp` 的 `Initialize()` 中建立並初始化，沿用專案既有模式。
 2. **必須**：取得可能為空的指標時，先保存結果，確認有效後再透過同一個變數使用。適用於可能為空的 raw／smart pointer、`std::weak_ptr::lock()` 和可能回傳空值的 API。已有有效值保證的介面可直接依契約使用。空值時依功能需要略過操作、回報錯誤或提前返回，避免跳過與該指標無關的處理。指標只在單一區塊使用時可在 `if` 條件中宣告，需要在後面使用時可先宣告再檢查。
@@ -91,7 +129,7 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
    }
    ```
 
-### 類別與介面
+#### 類別與介面
 
 1. **必須**：只建立具體派生類別，不直接建立抽象基底；多型基底提供 virtual 解構函式，覆寫方法使用 `override`。
 2. **慣例**：需要維護不變條件的 class 狀態放在 private，透過方法操作；struct 通常用於公開資料。明確作為資料容器的 class 可以保留公開欄位。
@@ -103,8 +141,9 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 8. **必須**：DirectXMath 的 SIMD 型別依其 API 呼叫慣例傳遞，不套用任意固定的 byte 門檻。
 9. **慣例**：必定存在的借用或輸出使用參考，可為空的對象使用指標；能清楚以回傳值表達結果時優先回傳值。
 10. **允許**：在已實作的排程或所有權管理確實需要時使用 `friend`，不另外建立只為繞過存取限制的包裝層。
+11. **必須**：成員依宣告順序初始化、依反序解構。成員之間有初始化或解構的依賴（例如以另一成員的參考初始化、解構時仍會存取 Manager）時，依依賴排列宣告順序，並以註解說明，避免調換順序造成錯誤。
 
-### 命名
+#### 命名
 
 1. **慣例**：類別、結構、enum 型別、型別別名與 namespace 使用 `PascalCase`，例如 `ResourceManager`、`MaterialData`、`RenderLayer`、`ColliderId`、`JsonFile`。
 2. **必須**：共用基底類別以 `Base` 結尾，且設為抽象類別，例如 `ObjectBase`、`SceneBase`、`CameraControllerBase`。
@@ -134,7 +173,7 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 20. **慣例**：`bool` 的語意詞彙固定：輸入用 `Pressed`（這一幀剛按下）、`Held`（持續按住）；尚未處理的請求用 `Requested`，放開輸入後仍保留的請求用 `Latched`（例如 `m_IsRunRequestLatched`）；設定開關用 `Enabled`；執行中用 `Active`；只在當幀成立用 `ThisFrame`。「有輸入方向」與「實際在移動」是不同的狀態，前者用 `HasMoveInput`，不叫 `IsMoving`。同一概念不並用 `Requested` 與 `Intent`。
 21. **慣例**：表示每秒衰減率或混合率（例如 `1 - exp(-rate * deltaTime)`）的欄位與 JSON 鍵以 `RatePerSecond` 結尾，不叫 `Speed`；`Speed` 只用於單位時間的位移或旋轉量。
 
-### 語言用法
+#### 語言與容器用法
 
 1. **慣例**：具體型別能交代所有權、借用或重要轉型時，優先寫出型別。初始化式已清楚交代型別或用途時可用 `auto`，例如 `const auto found = entries.find(key);`。改寫型別時保留必要的型別轉換、`const`、參考及所有權語意。
 2. **允許**：結構化繫結及 Lambda 物件使用 `auto`，不必為了移除 `auto` 而拆開結構化繫結或改用 `std::function`。Lambda 參數若能明確寫出具體型別，則使用具體型別。
@@ -152,7 +191,10 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 12. **慣例**：使用 `std::optional` 的條件和值不易分辨時，以 `has_value()` 明確判斷是否有值，確認後再取值；比較規則與實際狀態時，變數名稱應能區分兩者。
 13. **必須**：圓周率與角度弧度轉換統一使用 DirectXMath（`DirectX::XM_PI`、`XM_2PI`、`XM_PIDIV2`、`XM_PIDIV4`、`XMConvertToRadians`、`XMConvertToDegrees`），不另外定義 π 常數，也不使用 `std::numbers::pi_v`。向量一次換算（例如 `degrees * (DirectX::XM_PI / 180.0f)`）因 `XMConvertToRadians` 只接受單一 `float`，可保留此寫法。
 
-### 檔案、排版與註解
+14. **慣例**：依操作選容器。依序走訪且長度可變用 `std::vector`，元素數量固定且在編譯時已知可用 `std::array`，需要依鍵查找時沿用既有對應表。查詢 `map／unordered_map` 用 `find()` 或 `contains()`，需要缺鍵時插入預設值才用 `operator[]`。需要穩定的關卡更新或派發順序時，從配置順序或明確的排程取得。
+15. **必須**：容器增刪前，確認迭代器、參考與指標的有效範圍。世界物件的增刪依「所有權、智慧指標與生命週期」的延後套用規則處理。多型物件用符合所有權的指標保存，避免以基底型別按值存入造成切割。
+
+#### 檔案、排版與註解
 
 1. **必須**：自製 `.h`／`.cpp` 使用 UTF-8 BOM、CRLF；自製 Shader（`.hlsl`／`.hlsli`）使用 UTF-8、不含 BOM、CRLF。
 2. **必須**：所有自製程式碼使用每層四個空白縮排，禁止 Tab 縮排；包含測試及遷移進來的程式碼。
@@ -166,41 +208,13 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 9. **慣例**：include 保持清楚分組，沿用檔案現有順序；不新增全專案強制排序或未決定的行寬限制。
 10. **必須**：自製 C++ 註解使用日文；第三方原有註解與授權保持原樣。
 
-### 資料檔與調整值
+#### Shader 介面與命名
 
-1. **必須**：設計上會調整的數值（手感、外觀、平衡、特效、動畫播放）只寫在 JSON 資料檔；C++ 只負責規則、驗證與套用。格式統一使用 JSON；INI／CSV 不用於遊戲調整值，CSV 等出現「多列、相同欄位」的表格資料時再決定。
-2. **必須**：資料檔的位置依資料的擁有者決定：
-   - `assets/stage/*.json`：每個關卡的配置與 Area 覆蓋（相機／光源／移動 profile）。
-   - `assets/settings/*.json`：隨遊戲發行、跨關卡共用的調整值（描畫、角色動作與移動、特效），以及動畫素材本身的性質（檔案、循環、預設混合時間、Foot IK、朝向修正）與「動畫對動畫」的轉場（`*_animations.json`、`lucian_animation_transitions.json`）。Lucian 的播放速度與播放範圍由動作階段持有，放在各階段的 `playback`；動作事件放在各動作的 `events`。敵人的播放速度與動畫事件則放在 `enemy_robot_animations.json`。
-   - 執行檔旁的 `config/*.json`：本機偏好與開發工具狀態（例如 `debug.json`），不放遊戲調整值。
-3. **必須**：類型分工固定為三層。`XxxSettings`／`XxxDefinition` 是純資料（欄位、中性預設值、驗證），不讀檔也不套用到物件；每個資料檔由一個讀取實作負責 JSON 與 struct 的轉換（例如 `SceneDefinitionLoader`、`LucianDataLoader`），共用的 JSON 讀值、數值輸出與錯誤訊息集中於 `JsonData`；套用由持有者負責。
-4. **必須**：struct 成員預設值只放中性值（0、1、false、空字串或「功能關閉」的安全值），不放調整值，也不在程式碼另存調整值的後備副本。Debug 的「重設」以重新讀取資料檔實作。
-5. **必須**：`assets/settings/` 的資料檔是必要素材。缺檔、未知鍵、缺少必要鍵或驗證失敗時回報含鍵名的錯誤，依賴它的物件不建立（與關卡相同），保留原檔；全域描畫設定失敗時以中性值（陰影關閉）繼續並回報。足跡設定失敗時回報錯誤、停用足跡並繼續遊戲，保留原檔。`config/` 的偏好失敗時沿用預設值並保留原檔。
-6. **慣例**：多個項目共用相同值時使用「`defaults` 完整列出共通值＋各項目只寫差異」的形式；鍵名使用 camelCase，檔案最上層放 `formatVersion`。
-7. **保留**：以下數值留在程式碼，不視為調整值：CPU／Shader 共用布局與 `static_assert`、骨骼上限、數學常數、物理求解與演算法穩定用的 epsilon／步長、與模型素材綁定的值（節點與網格名稱、模型單位換算、模型與 Shader 路徑）。粒子貼圖的 atlas 配置與貼圖路徑一起放在資料檔。
+1. **必須**：CPU／HLSL 的資料布局、常數緩衝大小與對齊一致；矩陣沿用 `row_major`，register 必須對應 C++ slot。
+2. **必須**：骨骼上限沿用 `shader/SkinningConstants.hlsli` 的唯一定義與 C++ 對應值，不另外複製 magic number。
+3. **慣例**：HLSL 型別、buffer 及公開欄位採 PascalCase，區域變數／參數採 camelCase，函式沿用現有 PascalCase；入口 `main`、semantic、register 及既有 CPU／Shader 契約名稱保留。
 
-### 錯誤處理、路徑與 Shader
-
-1. **慣例**：依既有 API 使用 HRESULT、bool、空指標、錯誤字串或例外，不為了統一形式改寫所有錯誤處理。
-2. **保留**：`JsonFile::Load()`／`Save()` 以例外通知失敗，由呼叫者處理；一般資源載入保留既有空指標／bool 加 error 的介面。
-3. **必須**：資料檔讀取失敗的處理依「資料檔與調整值」；關卡配置（`assets/stage/*.json`）驗證失敗時回報錯誤、不載入該場景。任何情況都保留原檔；儲存先完成暫存檔再取代目標，避免失敗時破壞既有資料。
-4. **必須**：資源相對路徑以執行檔位置為基準（`assets/…` 可由環境變數 `SSS_ASSET_ROOT` 指定的素材根目錄取代），集中由 `AssetPath::Resolve()` 解析，不依賴目前工作目錄。
-5. **慣例**：資源路徑字串使用 UTF-8；Windows API 邊界使用該 API 要求的寬字串，避免重複散落轉換邏輯。
-6. **必須**：CPU／HLSL 的資料布局、常數緩衝大小與對齊一致；矩陣沿用 `row_major`，register 必須對應 C++ slot。
-7. **必須**：骨骼上限沿用 `shader/SkinningConstants.hlsli` 的唯一定義與 C++ 對應值，不另外複製 magic number。
-8. **慣例**：HLSL 型別、buffer 及公開欄位採 PascalCase，區域變數／參數採 camelCase，函式沿用現有 PascalCase；入口 `main`、semantic、register 及既有 CPU／Shader 契約名稱保留。
-
-### Debug 開發工具與 Release 遊戲本體
-
-1. **必須**：Debug 是開發工具版；Release 是純遊戲版。使用既有 `_DEBUG` 分隔接入點，不另外建立編輯／試玩階段或通用工具框架。
-2. **必須**：F1 開發自由鏡頭切換、F2 碰撞體／法線顯示、F3 編輯器／除錯視窗，以及開發用場景切換快捷鍵只在 Debug 提供；F11 視窗切換等正常遊戲功能保持共用。
-3. **必須**：Editor、配置 Writer、ImGui 面板、DebugManager、碰撞可視化、模型診斷報告及 ImGui 第三方實作在 Release 設為不參與編譯。遊戲端對工具的 include、成員、生命週期、更新、繪製、輸入攔截及專用 GPU 資源也必須以 `_DEBUG` 排除，不能只隱藏 F3。
-4. **必須**：關卡配置資料、JSON 讀取／驗證、物件建立、Area、遊戲鏡頭、碰撞、繪製與音效不依賴 Editor／ImGui。Release 仍須讀取並使用已儲存的關卡、外觀、陰影及動畫設定。
-5. **必須**：共用類別內的即時編輯同步、預設外觀快照、動畫預覽及素材設定寫入只在 Debug 編譯；正常建立關卡與套用已載入外觀使用同一份共用實作，不複製另一套遊戲流程。通用檔案工具與可供遊戲使用的鏡頭計算可保留共用。
-6. **必須**：工具操作在既有安全更新位置套用，保留 Debug 的即時編輯與儲存行為；遊戲物件移動或死亡不回寫作者配置。新增功能時先決定屬於遊戲、工具或共用資料，不能讓 Release 必須建立工具物件才能運作。
-7. **必須**：涉及上述邊界的修改，使用 Debug／x64 建置，並檢查 `.vcxproj` 與 `_DEBUG` 條件，確認 Release 排除工具來源與依賴。Release 建置仍須由使用者明確要求。建置、依賴檢查與實際遊玩驗證分別回報，未經要求不啟動遊戲。
-
-### 已確認保留及暫不處理的例外
+#### 已確認保留及暫不處理的例外
 
 1. **保留**：`ShaderSlots` 內既有未加 `k` 的名稱（`WorldViewProjection`、`Material`、`InstanceOverride`、`Bones`、`Light`、`FaceSDF`、`AlphaDither`、`Toon`、`DiffuseTexture`、`DitherTexture`、`AreaMaskTexture`、`FaceSDFTexture`、`DefaultSampler`、`FaceSDFSampler`）維持原名，不補 `k`；新增的 slot 依常數慣例使用 `kPascalCase`，如既有的 `kNormalDebug`、`kOutline`、`kShadow`、`kShadowMap`、`kShadowSampler`、`kShadowNormalBias`。
 2. **保留**：`RampCollider::VertexCount`、`RampCollider::PlaneCount` 維持原名，不補 `k`。
@@ -210,3 +224,22 @@ $claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --outpu
 6. **保留**：`CollisionGeometry` 的 `intersectionPoint`、`centerPosition` 命名維持原樣，宣告與實作保持一致。
 
 以上例外優先於一般慣例。第三方與外部契約不受 V2 命名規則約束。曾提出但尚未確認的全域 `g_` 前綴、120 字行寬、16-byte 傳值門檻、全面補 out／final／noexcept／nodiscard、固定 include 排序及格式化工具設定，不自動成為必須要求。
+
+## 工具附錄
+
+### 呼叫 Claude Code CLI
+
+- 使用者要求請 Claude、Sonnet 或 Opus 提供意見時，直接用 Claude Code CLI 呼叫，並將回覆帶回目前對話。優先檢查 `$env:USERPROFILE\.local\bin\claude.exe`；即使 `Get-Command claude` 找不到，仍可用這個完整路徑執行。可先用 `--version` 確認，無須操作 Claude 桌面介面。
+- 依使用者指定使用 `--model sonnet` 或 `--model opus`；兩者皆可時預設 Sonnet。若只是請 Claude 評估已整理的內容，用以下唯讀方式，將必要的背景與問題放進提示。
+
+```powershell
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+$claudePath = Join-Path $env:USERPROFILE '.local\bin\claude.exe'
+$claudePrompt = @'
+請以繁體中文分析以下問題，只提供意見，不修改檔案。
+在這裡填入必要的背景與問題。
+'@
+$claudePrompt | & $claudePath -p --model sonnet --no-session-persistence --output-format text
+```
+
+- `-p` 讓 CLI 印出回覆後結束；`--no-session-persistence` 不保留這次 CLI 對話。依任務選擇可用的搜尋與分析工具；唯讀審查應要求 Claude 不修改檔案，不因工具名稱預先停用工具。回報時標明使用的模型，以及它是根據摘要作答，還是有另外讀過原始碼。

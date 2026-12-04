@@ -33,7 +33,7 @@ F3 的編輯稿依各項設定的時機生效。要寫入檔案時按 Save。儲
 
 ## 12.4 Area 與鏡頭、光照 Profile
 
-新增、複製、刪除 Area，設定範圍、優先順位、移動模式，以及要引用哪個鏡頭 Profile 與光照 Profile。Profile 本身也在這裡編輯：鏡頭模式、FOV、Camera Arm、避障；環境光、方向光、身體與臉的 Toon。
+新增、複製、刪除 Area，設定範圍、優先順位、移動模式，以及要引用哪個鏡頭 Profile 與光照 Profile。Profile 本身也在這裡編輯：鏡頭模式、FOV、Camera Arm、避障；環境光、方向光、身體與臉的 Toon。光照漸變時間可在關卡設定調整，也可由個別 Area 覆寫。
 
 - **使用技巧**：光源方向可以用「方位角 + 仰角」或 XYZ 向量兩種方式編輯，兩者互相換算保持一致。
 - **實作**：[ImGui_AreaSettings.cpp](../../../Source/Tools/Editor/Scene/ImGui_AreaSettings.cpp)、[SceneEditor.cpp](../../../Source/Tools/Editor/Scene/SceneEditor.cpp)
@@ -83,7 +83,7 @@ F1 編輯模式下，可對折線的中間轉角按 `Round corner`，在場景�
 
 ## 12.8 F3 工具視窗與 F2 Gizmos
 
-頂欄可切換 F1 編輯模式和 F3 工具，Windows 選單可開關個別面板或重設版面。F3 面板支援停靠、合併分頁並記住版面。F2 可顯示碰撞體、Trigger、Area 範圍、軌道、選取標示、Foot IK 和模型頂點法線等。選取 Area 時也能查看它的邊界和關聯軌道，軌道的起、終點有各自的標記。
+頂欄可切換 F1 編輯模式和 F3 工具，Windows 選單可開關個別面板或重設版面。F3 面板支援停靠、合併分頁並記住版面。F2 可顯示碰撞體、Trigger、Area 範圍、軌道、選取標示、Foot IK 和模型頂點法線等。碰撞體及 Trigger 可在 Collider / Trigger owners 按持有物件的類型過濾。選取 Area 時也能查看它的邊界和關聯軌道，軌道的起、終點有各自的標記。
 
 - **使用技巧**：Dear ImGui 的 Docking；碰撞線框把形狀轉成世界線段再投影到螢幕；法線顯示用 **Geometry Shader** 從每個頂點生出一條線段；Foot IK 顯示的是求解時實際記錄的資料，不是另外重算。
 - **設定**：`visible`、`toolLayoutVersion`、`toolLayout`、`toolWindows`（`config/debug.json`）。[第 13 章](13_settings_data.md)
@@ -112,3 +112,9 @@ F3 的 UI 面板中，Combat HUD 可調整 HP、鎖定框、近戰警示、精�
 
 - **設定**：`health`、`lockOn`、`meleeWarning`、`justEvade`、`victory`、`gameOver`（`game_ui.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[Combat HUD 編輯器](../../../Source/Tools/Editor/ImGui_CombatHUD.cpp) · [HUD 繪製](../../../Source/UI/HUD/GameUIManager.cpp)
+
+## 12.11 機關與足跡編輯
+
+- **機關**：Scene Contents 的 Locks、Cutscenes、Doors 可選取並在 Inspector 編輯。用 Add lock、Add cutscene 新增鎖與演出。要新增門，先選取平台，再按 Inspector 的 Make this a door。門與演出可指定等待哪把鎖，演出的 Unlock 步驟可指定要解開的另一把鎖。
+- **套用與儲存**：修改先通過關卡資料驗證，再在可更新機關的時點重建。相同 ID 的鎖保留已解開狀態，正在開啟的門會先走到終點。按關卡的 Save 才寫入關卡 JSON。[機關流程](09_scene_flow.md#98-關卡機關與演出)
+- **足跡**：Scene Contents 的 Footprints 可即時調整 Dent depth、Rim height、Dent darken。Save 將這三項寫入共用的 footprints.json，Reload 從檔案重新讀取共用設定。單一關卡是否顯示足跡在 Stage settings 的 Sand terrain 調整。[足跡設定](13_settings_data.md#133-繪圖攝影機地形與特效)

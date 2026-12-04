@@ -7,7 +7,6 @@
 #include "Core/Preferences/PlayerPreferences.h"
 
 class ObjectManager;
-class CollisionSystem;
 class PlayableCharacterBase;
 
 // カメラ Manager が所有する第三者視点。追従対象は弱参照で観察する。
@@ -16,7 +15,6 @@ class GameplayCameraController final : public CameraControllerBase
 public:
     GameplayCameraController(
         const ObjectManager& objects,
-        const CollisionSystem& collision,
         std::weak_ptr<PlayableCharacterBase> target);
     void ResetFromCamera(const Camera& camera) override;
     void Update(Camera& camera, float deltaTime) override;
@@ -34,7 +32,6 @@ public:
 
 private:
     const ObjectManager& m_Objects;
-    const CollisionSystem& m_Collision;
     std::weak_ptr<PlayableCharacterBase> m_Target;
     GameplayCameraControllerSettings m_Settings{};
     PlayerPreferencesData m_PlayerPreferences{};

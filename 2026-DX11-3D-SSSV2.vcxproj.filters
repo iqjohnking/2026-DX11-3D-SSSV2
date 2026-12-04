@@ -1434,6 +1434,12 @@
     <ClCompile Include="Source\Camera\CameraArm.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Camera\CameraCollisionQuery.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Camera\CameraCollisionQuery.cpp">
+      <Filter>Source\Camera</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Tools\Debug\ImGui_CameraDebug.h">
       <Filter>Source\Tools\Debug</Filter>
     </ClInclude>
@@ -1778,6 +1784,9 @@
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.h">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_StageLocks.h">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_Transform.h">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>
@@ -1788,6 +1797,9 @@
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClCompile>
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.cpp">
+      <Filter>Source\Tools\Editor\Scene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_StageLocks.cpp">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClCompile>
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_Transform.cpp">
@@ -2138,6 +2150,9 @@
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Scene\Stage\Flow\StageMechanismController.h">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Scene\Stage\Flow\StageCutscene.h">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClInclude>
@@ -2151,6 +2166,9 @@
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClCompile>
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp">
+      <Filter>Source\Scene\Stage\Flow</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\Stage\Flow\StageMechanismController.cpp">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClCompile>
   </ItemGroup>

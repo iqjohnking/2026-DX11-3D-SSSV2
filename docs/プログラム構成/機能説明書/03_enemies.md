@@ -15,7 +15,7 @@
 
 正面被牆擋住時，嘗試往左右斜向走出去，並維持該方向一段時間。長時間沒有前進就停下等待，稍後重試。不會走進沒有落腳處的地方；玩家在下方平台時會走到邊緣落下。
 
-- **使用技巧**：探路用「試走一小段」——把測試位移交給移動元件的地形限制函式，看實際能走多少；落腳檢查用表面高度查詢（`EnvironmentSurfaceQuery::FindSurface`，在允許落差內找地面）；繞障是左右候選角度依序測試 + 方向保持計時；卡住偵測是「一段時間內位移不足」。
+- **使用技巧**：探路用「試走一小段」——把測試位移交給移動元件的地形限制函式，看實際能走多少；落腳檢查用表面高度查詢（`EnvironmentSurfaceQuery::CastDown`，在允許落差內找地面）；繞障是左右候選角度依序測試 + 方向保持計時；卡住偵測是「一段時間內位移不足」。
 - **設定**：`meleeAI.probeDistance`、`candidateAngleDegrees`、`directionHoldSeconds`、`stuckSeconds`、`detourTimeoutSeconds`、`retrySeconds`、`maxDropHeight`、`groundProbeHeight`（`enemy_robot.json`）。[第 13 章](13_settings_data.md)
 - **限制**：這是局部繞障，沒有 NavMesh 或 A*，繞不過大型複雜地形。
 - **實作**：[EnemyRobotMeleeAIController.cpp](../../../Source/Object/Character/EnemyRobot/AI/EnemyRobotMeleeAIController.cpp)

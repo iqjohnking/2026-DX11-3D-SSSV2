@@ -2,17 +2,15 @@
 
 #include <atomic>
 #include <cstdint>
-#include <deque>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
-#include <vector>
 #include "Graphics/Particles/ParticleEmitter.h"
 #include "Scene/Stage/Area/StageAreaController.h"
-#include "Scene/Stage/Flow/StageCutscene.h"
-#include "Scene/Stage/Flow/StageDoor.h"
+#include "Scene/Stage/CutsceneSystem.h"
 #include "Scene/Stage/Flow/StageFlowController.h"
+#include "Scene/Stage/Flow/StageMechanismController.h"
 
 class Game;
 class ObjectBase;
@@ -59,12 +57,6 @@ private:
     void UpdateGameplay(Game& game);
     // 適用できた Area の選択を返す。変化がなければ空。
     std::optional<StageAreaSelection> ApplyPlayerAreaSettings(Game& game);
-    // 条件がそろったロックを開く。開いたロックを聞く扉は動き始め、演出は再生待ちに入る。
-    void UpdateLocks();
-    void Unlock(const std::string& lockId);
-    // 演出が再生されていなければ、待っている演出を先頭から始める。
-    void PlayPendingCutscene();
-    void UpdateDoors(float deltaTime);
     // 関卡に wind があれば、玩家の足元へ追従する循環発射を始める。
     bool StartWind(std::string& error);
     // 配置したキャラクターの被弾を、ヒットストップとカメラの揺れへつなぐ。キャラクター側はどちらも参照しない。
@@ -81,16 +73,7 @@ private:
     StageAreaController m_AreaController;
     std::optional<LightingRequest> m_LightingRequest;
     StageFlowController m_FlowController;
-    // 定義は Initialize 時の写し。Debug の即時編集は次の読み込みから反映される。
-    struct LockState
-    {
-        StageLockDefinition Definition;
-        bool IsUnlocked = false;
-    };
-    std::vector<LockState> m_Locks;
-    std::vector<StageDoor> m_Doors;
-    std::vector<std::unique_ptr<StageCutscene>> m_StageCutscenes;
-    std::deque<StageCutscene*> m_PendingCutscenes;
+    StageMechanismController m_Mechanisms;
     // 発射元だけが玩家に付いて動き、発射済みの沙は世界に残る。
     std::unique_ptr<ParticleEmitter> m_WindEmitter;
     bool m_IsParticleGroundQueryReady = false;

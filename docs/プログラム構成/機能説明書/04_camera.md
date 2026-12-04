@@ -26,6 +26,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 鏡頭臂 (Camera Arm 或 Spring Arm) 從角色身上的支點向後伸出，把鏡頭放在臂端。鏡頭位置 = 角色身上的支點 + 偏移 − 視線方向 × 臂長。位置延遲跟隨 (Camera Lag) 讓臂端逐步追上目標位置。開啟 Focus Radius (空間死區，Camera Dead Zone) 後，支點與角色之間可以保留小範圍的距離。啟用平滑回中 (Smooth Recentering) 時，這段距離會逐步縮小，角色停下後最容易看出回中效果。
 
 - **使用技巧**。位置跟隨以指數平滑 (Exponential Smoothing) 計算每幀追近的比例 `1 - exp(-speed × dt)`。開啟空間死區時，以 `pow(1 - centering, dt)` 衰減支點偏差，並將最大偏差限制在 `focusRadius`。 `focusCentering` 為 0 時，範圍內的移動可留在原支點。
+- **鏡頭回正**：回正期間，鏡頭臂直接沿當幀的回正角度繞支點轉動。支點的位移與臂長變化仍可平滑，讓旋轉時的臂端沿圓弧移動。
 - **設定**：`camera.profiles.*.arm`、`length`、`targetOffset`、`socketOffset`、`positionLagSpeed`、`focusRadius`、`focusCentering`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[CameraArm.cpp](../../../Source/Camera/CameraArm.cpp)
 
@@ -36,7 +37,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 - **使用技巧**。用射線檢測 (Raycast，此處只檢查支點到臂端的線段) 對場景碰撞體求交。建築與平台使用包圍盒 (Bounding Box，AABB 與世界軸對齊，OBB 可隨物件旋轉)，另外支援 Quad (四邊形)、圓柱、斜坡、球與膠囊。取最近交點的比例 `hitT`，臂長 = 線段長 × hitT − 留白。遇障立即縮短以避免穿牆，離障後用指數平滑恢復臂長。
 - **設定**：`camera.profiles.*.arm.collisionEnabled`、`collisionMargin`、`recoverSpeed`、`objects[].cameraInteraction`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **限制**：2D 移動模式（SideAxis／TopDown2D）一律不避障，不管 `collisionEnabled`，臂長固定為區域設定值；牆或物件擋在中間時鏡頭不會拉近，可能直接擋住畫面。避障只檢測一條線段。球體掃掠 (Sphere Sweep，讓球體沿路徑移動來檢查碰撞) 則能涵蓋有厚度的區域。V2 的鏡頭近裁切面 (Near Clipping Plane，鏡頭前方最靠近的可繪製平面) 的四角仍可能碰到牆。敵人或子彈包住線段起點時會被略過，避免鏡頭縮到角色身上。
-- **實作**：[CollisionSystem.cpp](../../../Source/Collision/CollisionSystem.cpp)（`RaycastCameraBlock`）、[CameraArm.cpp](../../../Source/Camera/CameraArm.cpp)
+- **實作**：[CameraCollisionQuery.cpp](../../../Source/Camera/CameraCollisionQuery.cpp)（`RaycastCameraBlock`）、[CameraArm.cpp](../../../Source/Camera/CameraArm.cpp)
 
 ## 4.5 遮住玩家的物件半透明化
 
@@ -45,7 +46,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 - **使用技巧**。遮擋淡化 (Occlusion Fade) 以三條檢測線分別從鏡頭指向玩家 Body 膠囊的上端、中心和下端。任一條命中物件碰撞體就算遮擋。不透明度用指數平滑追向目標值，淡出與恢復各有速率。半透明外觀用 Alpha Dither (透明度抖色，按圖樣保留部分像素) 呈現，省去半透明排序。見 6.3。
 - **設定**：淡化的外觀分三組 `occlusion.ground`（地面）、`occlusion.terrain`（足場／斜坡／圓柱／建築）、`occlusion.enemy`（敵人），各有 `opacity`、`fadeRatePerSecond`、`restoreRatePerSecond`（`gameplay_camera.json`）。哪些物件會淡化由 `objects[].cameraInteraction` 決定（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **限制**：三條線只是近似，蓋不住玩家整個輪廓。Photo Mode、編輯鏡頭或玩家死亡時不做遮擋判定。
-- **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)（`UpdateOcclusion`）、[CameraInteractionState.h](../../../Source/Camera/CameraInteractionState.h)
+- **實作**：[CameraManager.cpp](../../../Source/Camera/CameraManager.cpp)（`UpdateOcclusion`）、[CameraCollisionQuery.cpp](../../../Source/Camera/CameraCollisionQuery.cpp)（`IsCameraOccluding`）、[CameraInteractionState.h](../../../Source/Camera/CameraInteractionState.h)
 
 鏡頭進入正在淡化的圓柱或 OBB 地形碰撞體時，地形會改為雙面繪製，從內側也看得到淡化中的表面。[StageTerrainBase.cpp](../../../Source/Object/Terrain/StageTerrainBase.cpp)
 

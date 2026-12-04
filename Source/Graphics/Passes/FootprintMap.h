@@ -26,6 +26,7 @@ class FootprintMap final
 {
 public:
     void SetSettings(const FootprintSettings& settings) { m_Settings = settings; }
+    const FootprintSettings& GetSettings() const { return m_Settings; }
     void AddStamp(const FootprintStamp& stamp)
     {
         if (m_Settings.IsEnabled)

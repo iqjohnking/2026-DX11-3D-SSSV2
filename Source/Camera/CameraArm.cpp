@@ -4,7 +4,7 @@
 #include <cmath>
 #include <optional>
 
-#include "Collision/CollisionSystem.h"
+#include "Camera/CameraCollisionQuery.h"
 
 #include "Math/MathUtil.h"
 
@@ -75,12 +75,13 @@ void CameraArm::Update(
     const Vector3& targetPosition,
     float yaw,
     float pitch,
-    const CollisionSystem& collision,
+    const ObjectManager& objects,
     const ObjectBase* ignored,
     float deltaTime,
     bool isSnap,
     std::optional<float> armLength,
-    bool isCollisionAllowed)
+    bool isCollisionAllowed,
+    bool isRotationDirect)
 {
     const float desiredLength = armLength.value_or(m_Settings.ArmLength);
     // 無効な間は縮みと回復の状態も持ち越さず、毎フレーム設定どおりの長さにする。
@@ -98,6 +99,7 @@ void CameraArm::Update(
     const Vector3 previousPivot = m_Pivot;
     m_Pivot = CalculatePivotPosition(targetPosition, deltaTime, isReset);
     const bool isFocusRadiusUsed = m_Settings.FocusRadius > 0.0f;
+    const Vector3 previousForward = m_Forward;
     m_Forward = {std::sin(yaw) * std::cos(pitch), -std::sin(pitch),
                  std::cos(yaw) * std::cos(pitch)};
     const Vector3 socketOffset = Vector3::TransformNormal(
@@ -109,6 +111,16 @@ void CameraArm::Update(
     if (isFocusRadiusUsed && !isReset)
     {
         m_LaggedPosition += m_Pivot - previousPivot;
+    }
+    // 直線補間で円の内側を切り、旋回中に主役へ寄って見えるのを防ぐ。今フレームの旋回分だけ先に動かす。
+    if (isRotationDirect && !isReset)
+    {
+        const float previousYaw = std::atan2(previousForward.x, previousForward.z);
+        const Vector3 previousSocketOffset = Vector3::TransformNormal(
+            m_Settings.SocketOffset,
+            Matrix::CreateRotationY(previousYaw));
+        m_LaggedPosition += (socketOffset - m_Forward * desiredLength) -
+            (previousSocketOffset - previousForward * desiredLength);
     }
     m_LaggedPosition = (isReset) ? m_DesiredPosition : Vector3::Lerp(
         m_LaggedPosition,
@@ -122,7 +134,7 @@ void CameraArm::Update(
     float safeLength = length;
     float hitT = 1.0f;
     m_IsColliding = isCollisionEnabled && length > 1.0e-6f &&
-        collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT, ignored);
+        CameraCollisionQuery::RaycastCameraBlock(objects, {collisionOrigin, m_LaggedPosition}, hitT, ignored);
     if (m_IsColliding)
     {
         safeLength = std::max(0.0f, length * hitT - m_Settings.CollisionMargin);
@@ -140,7 +152,7 @@ void CameraArm::Update(
         safeLength = length;
         hitT = 1.0f;
         m_IsColliding = isCollisionEnabled && length > 1.0e-6f &&
-            collision.RaycastCameraBlock({collisionOrigin, m_LaggedPosition}, hitT, ignored);
+            CameraCollisionQuery::RaycastCameraBlock(objects, {collisionOrigin, m_LaggedPosition}, hitT, ignored);
         if (m_IsColliding)
         {
             safeLength = std::max(0.0f, length * hitT - m_Settings.CollisionMargin);

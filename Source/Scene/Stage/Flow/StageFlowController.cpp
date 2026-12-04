@@ -98,8 +98,9 @@ bool StageFlowController::UpdateVictoryPresentation(float realDeltaTime)
     if (!player) return true;
 
     player->UpdateVictory(realDeltaTime);
+    // 勝利音の長さは待たない。音は確認待ちの間も鳴り終わるまで続く。
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
-    return player->IsVictoryFinished() && cameras && cameras->IsVictoryFinished() && m_VictorySound.IsFinished();
+    return player->IsVictoryFinished() && cameras && cameras->IsVictoryFinished();
 }
 
 // カメラと決めポーズを最後の状態にし、暗転で消した勝利音を止める。

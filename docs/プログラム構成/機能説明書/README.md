@@ -24,10 +24,10 @@
 | [6 材質、光影與後處理](06_rendering.md) | Toon、Face SDF、Alpha Dither、描邊、平台貼圖圖集、陰影、HDR 後處理、沙地、天空盒與足跡 | 9 |
 | [7 粒子、劍光與演出](07_effects.md) | 粒子系統、劍光軌跡、分身劍、死亡演出、沙漠流沙、精準迴避殘像 | 8 |
 | [8 碰撞、地形與移動解算](08_collision_terrain.md) | 碰撞形狀、射線、子彈 Sweep、推擠、角色移動、高度圖地形、純碰撞平台 | 9 |
-| [9 場景、關卡與遊戲流程](09_scene_flow.md) | 場景切換、標題展示、關卡 JSON、Area、折線軌道、勝敗 | 7 |
+| [9 場景、關卡與遊戲流程](09_scene_flow.md) | 場景切換、標題展示、關卡 JSON、Area、折線軌道、勝敗、關卡機關與演出 | 8 |
 | [10 HUD、設定、音效、輸入與視窗](10_ui_audio_input.md) | HUD、暫停、偏好、音效、輸入、視窗、UI 文字與輸入提示 | 10 |
 | [11 模型、資源與共用繪製元件](11_resources.md) | 匯入、快取、素材路徑、文字、敵彈 Instancing、共用程式碼索引 | 6 |
-| [12 編輯與偵錯工具](12_editor_debug.md) | F1 編輯模式、Scene Contents 與 Inspector、Lucian Editor、草稿、F2 Gizmos、Combat HUD | 10 |
+| [12 編輯與偵錯工具](12_editor_debug.md) | F1 編輯模式、Scene Contents 與 Inspector、Lucian Editor、草稿、F2 Gizmos、Combat HUD、機關與足跡編輯 | 11 |
 | [13 設定資料與讀取](13_settings_data.md) | JSON 驗證與儲存、設定檔、資料結構、F3 可調整的項目與生效時機 | 6 |
 
 ## 使用技巧總覽
