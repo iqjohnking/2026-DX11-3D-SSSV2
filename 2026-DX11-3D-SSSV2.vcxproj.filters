@@ -1380,6 +1380,9 @@
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png">
       <Filter>assets\model\DrHeart_Lucian_SF</Filter>
     </None>
+    <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_Angle.png">
+      <Filter>assets\model\DrHeart_Lucian_SF</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\CharacterMovementComponent.h">

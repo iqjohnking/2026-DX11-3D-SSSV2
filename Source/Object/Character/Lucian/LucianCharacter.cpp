@@ -56,7 +56,8 @@ namespace
     constexpr const char* kModelPath = "assets/model/DrHeart_Lucian_SF/DX11_Lucian_SF_1011.fbx";
     // 現素材で Dress ウェイトを持つスカート。インポート後の並び順には依存しない。
     constexpr const char* kSkirtMeshName = "Cube.003";
-    constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_UV.png";
+    // 画素ごとの顔の向き。元の FaceSDF_UV.png から tools/generate_face_sdf_angle.py で作る。
+    constexpr const char* kFaceSDFPath = "assets/model/DrHeart_Lucian_SF/FaceSDF_Angle.png";
     // 左スティックの倒し量がこの値より小さいと Walk、以上は Jog。速度は連続変化させない二段階。キーボードは常に 1。
     constexpr float kStickWalkMaxTilt = 0.45f;
 

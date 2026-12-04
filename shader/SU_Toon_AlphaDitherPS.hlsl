@@ -177,44 +177,25 @@ float3 ApplyToon(
     return toonColor;
 }
 
-// FaceSDF_UV.png の値から、顔の水平位置（-1 が左端、+1 が FaceSDFRight 側の端）を引く表。
-// 貼圖の各列の中央値から作った。R は右からの光、G は左からの光で使い、鼻・頬の形は位置のずれとして残る。
-static const float kFaceSDFRedFirst = 0.328f;
-static const float kFaceSDFRedLast = 0.5762f;
-static const float kFaceSDFRedPosition[17] =
-{
-    -1.000f, -0.938f, -0.880f, -0.804f, -0.706f, -0.612f, -0.539f, -0.470f, -0.402f,
-    -0.330f, -0.257f, -0.150f, -0.012f, 0.256f, 0.446f, 0.668f, 1.000f
-};
-static const float kFaceSDFGreenFirst = 0.462f;
-static const float kFaceSDFGreenLast = 0.1212f;
-static const float kFaceSDFGreenPosition[17] =
-{
-    -1.000f, -0.855f, -0.661f, -0.528f, -0.425f, -0.331f, -0.240f, -0.124f, -0.004f,
-    0.215f, 0.358f, 0.465f, 0.567f, 0.686f, 0.833f, 0.917f, 1.000f
-};
-
-float LookupFaceSDFPosition(float value, bool isRed)
-{
-    float first = isRed ? kFaceSDFRedFirst : kFaceSDFGreenFirst;
-    float last = isRed ? kFaceSDFRedLast : kFaceSDFGreenLast;
-    float t = saturate((value - first) / (last - first)) * 16.0f;
-    int index = min((int)t, 15);
-    float weight = t - (float)index;
-    float a = isRed ? kFaceSDFRedPosition[index] : kFaceSDFGreenPosition[index];
-    float b = isRed ? kFaceSDFRedPosition[index + 1] : kFaceSDFGreenPosition[index + 1];
-    return lerp(a, b, weight);
-}
-
-// 顔を頭の向きの円柱とみなし、SDF から求めた水平位置で法線を作る。
-// 身体と同じ Half-Lambert を返すため、明暗の境目は身体と同じ光の角度・同じ Threshold で動く。
+// FaceSDF_Angle.png は画素ごとに顔の水平方向の向きを持つ。0.5 が正面、0.25 が左の真横、0.75 が FaceSDFRight 側の真横、0 と 1 が真後ろ。
+// 真横より外の値は鼻の脇など「光と反対側なら常に暗い」所。R は右からの光、G は左からの光で使う。作り方は tools/generate_face_sdf_angle.py。
+// 標準の SDF と同じく、光が光の側から回り込む角度（0〜180°）と画素の境目の角度を比べる。片側だけの比較なので、
+// 真後ろ寄りの向き（鼻影）が逆光で明るくならない。境目の角度は、身体の Half-Lambert が Body Toon の Threshold を
+// 切る角度（光の pitch を含む）と同じにする。戻り値は境目で Threshold になり、境目付近の変化の速さも身体と同じ。
 float ComputeFaceSDFLighting(float2 uv, float3 lightDirection)
 {
     float2 sdfChannels = g_FaceSDFTexture.Sample(g_FaceSDFSampler, uv).rg;
-    bool isRightLight = dot(lightDirection, FaceSDFRight.xyz) >= 0.0f;
-    float position = clamp(LookupFaceSDFPosition(isRightLight ? sdfChannels.r : sdfChannels.g, isRightLight), -1.0f, 1.0f);
-    float3 faceNormal = FaceSDFForward.xyz * sqrt(1.0f - position * position) + FaceSDFRight.xyz * position;
-    return dot(faceNormal, lightDirection) * 0.5f + 0.5f;
+    float lightRight = dot(lightDirection, FaceSDFRight.xyz);
+    float lightForward = dot(lightDirection, FaceSDFForward.xyz);
+    float horizontal = sqrt(lightRight * lightRight + lightForward * lightForward);
+    bool isRightLight = lightRight >= 0.0f;
+    float angle = ((isRightLight ? sdfChannels.r : sdfChannels.g) - 0.5f) * 6.28318531f;
+    // 光の側へ向くほど正になる向き。
+    float towardLight = isRightLight ? angle : -angle;
+    float lightYaw = atan2(abs(lightRight), lightForward);
+    float limit = acos(clamp((2.0f * BodyToon.ShadowThreshold - 1.0f) / max(horizontal, 1.0e-4f), -1.0f, 1.0f));
+    float slope = max(0.5f * horizontal * sin(limit), 0.02f);
+    return BodyToon.ShadowThreshold + (towardLight + limit - lightYaw) * slope;
 }
 
 // 顔の自己陰影は SDF に任せ、他の物体による投影だけを頭部付近の一点で調べる。

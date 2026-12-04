@@ -636,6 +636,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </FxCompile>
     <None Include="assets\texture\bayer_matrix.png" />
     <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_UV.png" />
+    <None Include="assets\model\DrHeart_Lucian_SF\FaceSDF_Angle.png" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\CharacterMovementComponent.h" />
