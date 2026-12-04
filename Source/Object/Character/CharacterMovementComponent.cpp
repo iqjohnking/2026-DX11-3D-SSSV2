@@ -280,11 +280,27 @@ bool CharacterMovementComponent::MovementStep::FindRampWallContact(
     const Vector3& horizontalDisplacement,
     CollisionContact& outContact) const
 {
-    outContact = {};
-    bool isFound = false;
-    float deepestPenetration = -1.0f;
+    const float footY = std::min(capsule.StartPoint.y, capsule.EndPoint.y) - capsule.Radius;
+    const Vector3 foot(capsule.StartPoint.x + horizontalDisplacement.x, footY, capsule.StartPoint.z + horizontalDisplacement.z);
+    DeepestContact deepest;
     for (const RampCollider& ramp : m_Collision.Ramps)
     {
+        float maxFaceNormalY = kWalkableNormalY;
+        EnvironmentSurfaceQuery::SurfaceHit support{};
+        if (m_IsOnSteepSlope &&
+            EnvironmentSurfaceQuery::FindRampSupportBySamples(ramp, foot, capsule.Radius, kMinimumSupportSamples, support) &&
+            support.Normal.y > 1.0e-6f && support.Normal.y < kWalkableNormalY)
+        {
+            // 滑っている急斜面の面は膠囊ではなく足元の点で判定する。足を面に付けても下端の球の陥入で押し出されない。
+            maxFaceNormalY = support.Normal.y - 1.0e-3f;
+            const float horizontalLength = std::sqrt(support.Normal.x * support.Normal.x + support.Normal.z * support.Normal.z);
+            if (support.Height > footY + kCollisionSkinWidth && horizontalLength > 1.0e-6f)
+            {
+                deepest.Consider({Vector3(support.Normal.x, 0.0f, support.Normal.z) / horizontalLength,
+                    (support.Height - footY) * support.Normal.y / horizontalLength});
+            }
+        }
+
         CollisionContact contact{};
         const bool hasContact =
             (horizontalDisplacement.LengthSquared() > 1.0e-6f)
@@ -294,21 +310,15 @@ bool CharacterMovementComponent::MovementStep::FindRampWallContact(
                     ramp,
                     contact,
                     -kCeilingNormalThreshold,
-                    kWalkableNormalY)
-                : GetCapsuleRampContact(capsule, ramp, contact, -kCeilingNormalThreshold, kWalkableNormalY);
-        if (!hasContact || contact.Normal.y < -kCeilingNormalThreshold || contact.Normal.y >= kWalkableNormalY)
+                    maxFaceNormalY)
+                : GetCapsuleRampContact(capsule, ramp, contact, -kCeilingNormalThreshold, maxFaceNormalY);
+        if (hasContact && contact.Normal.y >= -kCeilingNormalThreshold && contact.Normal.y < maxFaceNormalY)
         {
-            continue;
-        }
-
-        if (contact.PenetrationDepth > deepestPenetration)
-        {
-            outContact = contact;
-            deepestPenetration = contact.PenetrationDepth;
-            isFound = true;
+            deepest.Consider(contact);
         }
     }
-    return isFound;
+    outContact = deepest.Contact;
+    return deepest.IsFound;
 }
 
 // 天井との接触を判定する。天井の接触は、キャラクターが上方向に移動している場合のみ判定する。
@@ -432,11 +442,9 @@ bool CharacterMovementComponent::MovementStep::FindSteepGround(const Vector3& po
         {
             continue;
         }
-        // 斜面は膠囊で壁判定するため、下端の球が面に触れるだけの高さに置き、毎ステップ押し出されないようにする。
-        const float height = surface.Height + (radius + kCollisionSkinWidth) / surface.Normal.y - radius;
-        if (height >= minY && height <= maxY)
+        if (surface.Height >= minY && surface.Height <= maxY)
         {
-            consider(height, surface.Normal);
+            consider(surface.Height, surface.Normal);
         }
     }
     for (const QuadCollider& surface : m_Collision.WalkableSurfaces)
@@ -753,7 +761,6 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
     const float followDistance = isPreviouslySupported ? m_HorizontalTravel * kWalkableSlopeTangent : 0.0f;
     m_HorizontalTravel = 0.0f;
     m_IsGrounded = false;
-    m_IsOnSteepSlope = false;
     m_Position.y += velocity.y * deltaTime;
 
     CollisionContact contact{};
@@ -779,6 +786,8 @@ void CharacterMovementComponent::MovementStep::ResolveVerticalMovement(Vector3& 
         }
     }
 
+    // 壁の判定までは前の滑落状態を使う（滑っている面を足元の点で判定するため）。
+    m_IsOnSteepSlope = false;
     if (velocity.y <= 0.0f)
     {
         const float minY = m_Position.y - followDistance - 0.02f;
