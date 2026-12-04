@@ -67,6 +67,8 @@ private:
     void UpdateDoors(float deltaTime);
     // 関卡に wind があれば、玩家の足元へ追従する循環発射を始める。
     bool StartWind(std::string& error);
+    // 配置したキャラクターの被弾を、ヒットストップとカメラの揺れへつなぐ。キャラクター側はどちらも参照しない。
+    void BindHitFeedback();
     // 粒子の地面追従へ、今の地形の高度場を渡す。地形オブジェクトが世界に入った後に呼ぶ。
     void UpdateParticleGroundQuery(Game& game);
     SceneDefinition m_Definition;

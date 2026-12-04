@@ -8,9 +8,7 @@
 #endif
 #include "Camera/CameraInteractionState.h"
 #include "Camera/CameraManager.h"
-#include "Collision/HitInfo.h"
 #include "Core/Game.h"
-#include "Core/HitStop.h"
 
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
@@ -72,19 +70,6 @@ namespace
             state->SetSettings(definition.CameraInteraction);
             state->SetOcclusionGroup(GetOcclusionGroup(definition.Type));
         }
-    }
-
-    // 被弾の通知をカメラの揺れとヒットストップへつなぐ。キャラクター側はどちらも参照しない。
-    void BindHitFeedback(CharacterBase& character)
-    {
-        character.SetHitListener([](const CharacterBase& victim, const HitInfo& hit)
-        {
-            HitStop::Request(victim.GetFaction(), hit.Attack);
-            if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
-            {
-                cameras->RequestShake(hit.Attack.Strength);
-            }
-        });
     }
 
     void ApplyAppearance(ObjectBase& object, SceneObjectType type, const SceneObjectAppearanceSettings& settings)
@@ -257,7 +242,6 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     {
         std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>(objects, collision);
         ApplyCameraInteraction(*player, definition);
-        BindHitFeedback(*player);
         player->SetTransform(definition.InitialTransform);
         if (!player->Initialize(error)) return false;
 
@@ -289,7 +273,6 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
             enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager(), game.GetBulletManager());
         }
         ApplyCameraInteraction(*enemy, definition);
-        BindHitFeedback(*enemy);
         enemy->SetTransform(definition.InitialTransform);
         if (!enemy->Initialize(error)) return false;
         if (melee && !melee->InitializeGroundWarning(melee, error)) return false;

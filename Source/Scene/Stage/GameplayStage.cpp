@@ -9,9 +9,11 @@
 #include "Camera/CameraManager.h"
 
 #include "Core/Game.h"
+#include "Core/HitStop.h"
 
 #include "Collision/CollisionSystem.h"
 #include "Collision/HeightfieldCollider.h"
+#include "Collision/HitInfo.h"
 
 #include "Graphics/Particles/ParticleEffectPresets.h"
 
@@ -72,6 +74,7 @@ bool GameplayStage::Initialize(Game& game, std::string& error)
     m_DefinitionApplier = &game.GetSceneDefinitionApplier();
     if (!m_DefinitionApplier->CreateObjects(game, m_Definition, m_GroundIndicatorTexture, error)) return false;
     m_GroundIndicatorTexture.reset();
+    BindHitFeedback();
 
     const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier->GetPlayer();
     m_Player = player;
@@ -173,6 +176,8 @@ void GameplayStage::UpdateGameplay(Game& game)
     {
         m_AppliedObjectRevision = m_DefinitionApplier->GetObjectRevision();
         m_IsParticleGroundQueryReady = false;
+        // 編集で追加したキャラクターにも、配置時と同じ被弾の反応をつなぐ。
+        BindHitFeedback();
     }
     if (m_AppliedSettingsRevision != m_DefinitionApplier->GetSettingsRevision())
     {
@@ -319,6 +324,29 @@ const StageAreaDefinition* GameplayStage::GetCurrentArea() const
         return &GetDefinition().StageAreas[*index];
     }
     return nullptr;
+}
+
+void GameplayStage::BindHitFeedback()
+{
+    if (!m_DefinitionApplier) return;
+
+    // 同じ通知先で上書きするので、編集のたびに全員へ付け直してよい。
+    for (const SceneObjectDefinition& definition : GetDefinition().Objects)
+    {
+        const std::shared_ptr<CharacterBase> character = std::dynamic_pointer_cast<CharacterBase>(m_DefinitionApplier->FindObject(definition.Id));
+        if (!character)
+        {
+            continue;
+        }
+        character->SetHitListener([](const CharacterBase& victim, const HitInfo& hit)
+        {
+            HitStop::Request(victim.GetFaction(), hit.Attack);
+            if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+            {
+                cameras->RequestShake(hit.Attack.Strength);
+            }
+        });
+    }
 }
 
 bool GameplayStage::StartWind(std::string& error)
