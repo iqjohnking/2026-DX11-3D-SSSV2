@@ -149,6 +149,37 @@ private:
         bool IsRunRequested;
         bool IsJumpRequested;
     };
+    // 各Actionの移動（Move…）に渡す、この更新の材料と結果。
+    struct MoveStep
+    {
+        const StageCollisionData& StageCollision;
+        const MovementInput& Input;
+        float DeltaTime = 0.0f;
+        // 地上攻撃の再生位置から求めた前進の速さ。
+        float AttackMoveSpeed = 0.0f;
+        // 素材の Hips の今回の動き（地上だけ）。走行転向が Actor の移動と向きにする。
+        DirectX::SimpleMath::Vector3 RootMotionTranslation{};
+        float RootMotionYaw = 0.0f;
+        // 地上Actionが決める水平速度とレールへの補正。空中Actionは自身で移動を終えるため使わない。
+        DirectX::SimpleMath::Vector3 Velocity{};
+        bool IsRailAlignRequested = false;
+    };
+    // 排他的なActionが持つ毎フレームの処理。LucianActionController::Update が決めた順で、現在のActionの処理を呼ぶ。
+    // 開始（Begin…）は接続規則が BeginAction から呼ぶため、この表には含めない。
+    // Update：接続規則を試した後の、Phaseの進行と終了。
+    // Move：移動。地上Actionは水平速度を決め、空中Actionは自身で移動する。
+    // CheckGround：移動の後の接地の確認。Actionが続くなら true、終えたら false（この更新のうちに通常状態へ移る）。
+    // SelectEarlyTransition：終了先の先行表示。予告しないActionは持たない。
+    // 排他でない状態（通常移動・跳躍・着地）は持たず、通常移動の処理が扱う。
+    struct ActionHooks
+    {
+        ActionState State;
+        void (LucianActionController::*Update)(const Input& input) = nullptr;
+        void (LucianActionController::*Move)(MoveStep& step) = nullptr;
+        bool (LucianActionController::*CheckGround)(const MovementInput& movementInput) = nullptr;
+        void (LucianActionController::*SelectEarlyTransition)(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const = nullptr;
+    };
+    static const ActionHooks& GetActionHooks(ActionState actionState);
 
     // ===== Actionの流れ =====
     // 接続規則（assets/settings/lucian.json の transitions／freeTransitions）。
@@ -203,11 +234,12 @@ private:
     float GetCurrentPhaseElapsedSeconds() const;
     float GetCurrentPhaseDurationSeconds() const;
 
-    // 通常移動・跳躍・着地（LucianAction_Locomotion.cpp）。
+    // 通常移動・跳躍・着地（LucianAction_Locomotion.cpp）。排他でない状態の移動と状態選択。
     bool BeginLocomotionAction(ActionState actionState);
     bool BeginCombatIdle();
     bool BeginJumpStart();
     bool BeginDoubleJump();
+    bool BeginRun();
     LucianAnimationState GetGroundAnimation(const Input& input) const;
     void SelectLocomotionEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
     void ApplyMovement(
@@ -216,78 +248,102 @@ private:
         const MovementInput& movementInput,
         float attackMoveSpeed);
     bool UpdateLocomotionState(float deltaTime, const MovementInput& movementInput);
+    // 地上Actionの接地の確認。空中へ出たら終える。
+    bool CheckGroundForGroundAction(const MovementInput& movementInput);
+
+    // ===== 各Action（同名の LucianAction_*.cpp）=====
+    // 開始（Begin…）、毎フレームの処理（Update・Move・CheckGround・Select…EarlyTransition）、細部の順に並べる。
 
     // 走行転向（LucianAction_RunTurn.cpp）。
     bool BeginRunTurn();
+    void UpdateRunTurn(const Input& input);
+    void MoveRunTurn(MoveStep& step);
+    bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
     // Root Motion の旋回をキャラクターへ適用し、平行移動を水平速度として返す。走行転向と止まる演出が使う。
     DirectX::SimpleMath::Vector3 UpdateRootMotionRotationAndVelocity(
         const DirectX::SimpleMath::Vector3& translation,
         float yaw,
         float deltaTime);
-    void UpdateRunTurn();
     void RebaseRunTurnBlend(const DirectX::SimpleMath::Matrix& worldBeforeMovement);
 
-    // 回避（LucianAction_Dash.cpp）。
+    // 地上回避と、空中回避の前後共通の移動・接地（LucianAction_Dash.cpp）。
     bool BeginDashForward(const DirectX::SimpleMath::Vector3& direction);
     bool BeginDashBackward(const DirectX::SimpleMath::Vector3& direction);
+    void UpdateDash(const Input& input);
+    void MoveDash(MoveStep& step);
+    void SelectDashEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
+    void MoveAirDash(MoveStep& step);
+    bool CheckGroundAirDash(const MovementInput& movementInput);
+    void EnterDash(const DirectX::SimpleMath::Vector3& direction);
+    DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime, const MovementInput& movementInput);
+    void UpdateDashLength(const Input& input);
+    bool CanContinueDashAsRun(const DirectX::SimpleMath::Vector3& direction) const;
+    // 方向を放して終わる前方回避は、止まる演出へ受け渡す。反推で止めたときと後方回避は待機へ戻す。
+    bool CanStopDashWithRunToStop(const DirectX::SimpleMath::Vector3& direction) const;
+
+    // 空中回避（LucianAction_AirDashForward.cpp／LucianAction_AirDashBackward.cpp）。
     bool BeginAirDashForward(const DirectX::SimpleMath::Vector3& direction);
     bool BeginAirDashBackward(const DirectX::SimpleMath::Vector3& direction);
     void UpdateAirDashForward(const Input& input);
     void UpdateAirDashBackward(const Input& input);
-    void EnterDash(const DirectX::SimpleMath::Vector3& direction);
-    DirectX::SimpleMath::Vector3 UpdateDashVelocity(float deltaTime, const MovementInput& movementInput);
-    void SelectDashEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
-    void UpdateDash(const Input& input);
 
-    // 各Actionの開始・更新・接地・先行表示は、同名の LucianAction_*.cpp にまとめる。
+    // 精密回避と反撃（LucianAction_JustEvade.cpp／LucianAction_JustEvadeAttack.cpp）。
     bool BeginJustEvade();
-    void UpdateJustEvade();
     bool BeginJustEvadeAttack();
-    void UpdateJustEvadeAttack();
-    void ApplyJustEvadeAttackMovement(const StageCollisionData& collision, float deltaTime);
+    void UpdateJustEvade(const Input& input);
+    void MoveJustEvade(MoveStep& step);
+    void SelectJustEvadeEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
+    void UpdateJustEvadeAttack(const Input& input);
+    void MoveJustEvadeAttack(MoveStep& step);
+    bool CheckGroundJustEvadeAttack(const MovementInput& movementInput);
+    void SelectJustEvadeAttackEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
     void EndJustEvadeAttack(LiftedEnemies liftedEnemies);
-    bool BeginRun();
 
+    // 地上の連段（LucianAction_AttackA.cpp／B／C）。移動は攻撃共用の MoveSwordAttack。
     bool BeginAttackA(const DirectX::SimpleMath::Vector3& direction);
-    void UpdateAttackA();
-    void SelectAttackARecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const;
-
     bool BeginAttackB(const DirectX::SimpleMath::Vector3& direction);
-    void UpdateAttackB();
-    void SelectAttackBRecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const;
-
     bool BeginAttackC(const DirectX::SimpleMath::Vector3& direction);
-    void UpdateAttackC();
+    void UpdateAttackA(const Input& input);
+    void SelectAttackARecoveryEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
+    void UpdateAttackB(const Input& input);
+    void SelectAttackBRecoveryEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
+    void UpdateAttackC(const Input& input);
 
+    // 重攻撃と溜めきった詰め寄り（LucianAction_HeavyAttack.cpp）。
     bool BeginHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
-    void UpdateHeavyAttack(const DirectX::SimpleMath::Vector3& moveDirection);
-    // 溜めきった重攻撃の詰め寄り（LucianAction_HeavyAttack.cpp）。
     bool BeginHeavyRush(const DirectX::SimpleMath::Vector3& moveDirection);
+    void UpdateHeavyAttack(const Input& input);
+    void MoveHeavyAttack(MoveStep& step);
     bool IsHeavyRushArrived() const;
     DirectX::SimpleMath::Vector3 UpdateHeavyRushVelocity(float deltaTime);
 
+    // 空中重攻撃（LucianAction_AirHeavyAttack.cpp）。Phase は接地で進むため、Update を持たず CheckGround が進める。
     bool BeginAirHeavyAttack(const DirectX::SimpleMath::Vector3& direction);
-    void UpdateAirHeavyAttack();
-    void ApplyAirHeavyAttackMovement(const StageCollisionData& stageCollision, float deltaTime);
+    void MoveAirHeavyAttack(MoveStep& step);
+    bool CheckGroundAirHeavyAttack(const MovementInput& movementInput);
+    void SelectAirHeavyAttackExitEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
     LucianAnimationState GetAirHeavyAttackExitAnimation() const;
-    void SelectAirHeavyAttackExitEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const;
 
+    // 空中攻撃（LucianAction_AirAttack.cpp）。
     bool BeginAirAttack();
     void UpdateAirAttack(const Input& input);
-    bool LandAirAttack(const DirectX::SimpleMath::Vector3& moveDirection);
-    void ApplyAirAttackMovement(const StageCollisionData& stageCollision, float deltaTime);
+    void MoveAirAttack(MoveStep& step);
+    bool CheckGroundAirAttack(const MovementInput& movementInput);
 
+    // 回転攻撃（LucianAction_SpinAttack.cpp）。
     bool BeginSpinAttack(const DirectX::SimpleMath::Vector3& direction);
-    // 回転を進め、直進の水平速度を返す。
-    DirectX::SimpleMath::Vector3 UpdateSpinAttackRotationAndVelocity();
-    void UpdateSpinAttack();
+    void UpdateSpinAttack(const Input& input);
+    void MoveSpinAttack(MoveStep& step);
 
+    // 子機を掴む（LucianAction_PodHold.cpp）。
     bool BeginPodHold();
     void UpdatePodHold(const Input& input);
-    bool LandPodHold();
-    void ApplyPodHoldMovement(const StageCollisionData& stageCollision, const MovementInput& movementInput, float deltaTime);
+    void MovePodHold(MoveStep& step);
+    bool CheckGroundPodHold(const MovementInput& movementInput);
 
-    // 攻撃共用の計算と刀の準備（LucianAction_AttackCommon.cpp）。
+    // 攻撃共用の移動・計算と刀の準備（LucianAction_AttackCommon.cpp）。
+    // 揮刀中は接続時の旋回と前進、収刀中は止まる。連段・重攻撃が使う。
+    void MoveSwordAttack(MoveStep& step);
     void EnterSwordAttack(const DirectX::SimpleMath::Vector3& direction);
     // 接続時の旋回を進め、前進の水平速度を返す。
     DirectX::SimpleMath::Vector3 UpdateAttackTurnAndVelocity(float speed, float deltaTime);
@@ -324,11 +380,6 @@ private:
     bool IsTransitionConditionMet(const LucianTransitionRule& rule, const DirectX::SimpleMath::Vector3& direction) const;
     bool IsPhaseFinished() const;
     bool IsHoldInputHeld(const Input& input) const;
-    bool CanStartRunTurn(const DirectX::SimpleMath::Vector3& direction) const;
-    bool CanContinueDashAsRun(const DirectX::SimpleMath::Vector3& direction) const;
-    void UpdateDashLength(const Input& input);
-    // 方向を放して終わる前方回避は、止まる演出へ受け渡す。反推で止めたときと後方回避は待機へ戻す。
-    bool CanStopDashWithRunToStop(const DirectX::SimpleMath::Vector3& direction) const;
 
     // キャラクターと同じ寿命のメンバー。資源・物理・装備の所有権は移さない。
     LucianCharacter& m_Character;

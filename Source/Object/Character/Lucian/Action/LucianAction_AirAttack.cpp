@@ -7,7 +7,9 @@
 
 using Vector3 = DirectX::SimpleMath::Vector3;
 
-// 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
+// ===== 開始 =====
+
+// 表示を切り替えてから正式な状態・時計・刀を準備する。
 bool LucianActionController::BeginAirAttack()
 {
     if (!BeginActionAnimation(ActionState::AirAttack)) return false;
@@ -22,8 +24,20 @@ bool LucianActionController::BeginAirAttack()
     return true;
 }
 
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
+
+// 回り終えたら通常状態へ戻り、空中待機で落ちる。途中の接地は CheckGroundAirAttack が終える。
+void LucianActionController::UpdateAirAttack(const Input& input)
+{
+    if (IsPhaseFinished())
+    {
+        FaceSpinExit(m_Character.GetLocomotionMoveDirection(input.Direction));
+        FinishAction();
+    }
+}
+
 // 小さく跳ね上がり、固定姿勢のまま水平に回る。水平速度は開始前の慣性を保ち、入力では変えない。
-void LucianActionController::ApplyAirAttackMovement(const StageCollisionData& stageCollision, float deltaTime)
+void LucianActionController::MoveAirAttack(MoveStep& step)
 {
     CharacterMovementComponent& movement = m_Character.GetMovement();
     ApplySpinRotation();
@@ -47,26 +61,15 @@ void LucianActionController::ApplyAirAttackMovement(const StageCollisionData& st
         }
     }
     m_IsAirAttackHopRequested = false;
-    movement.Update(m_Character.GetTransform(), stageCollision, velocity, false, deltaTime, std::nullopt, true, false, verticalVelocity);
-}
-
-// 回り終えたら通常状態へ戻り、空中待機で落ちる。途中の接地は LandAirAttack が終える。
-void LucianActionController::UpdateAirAttack(const Input& input)
-{
-    if (IsPhaseFinished())
-    {
-        FaceSpinExit(m_Character.GetLocomotionMoveDirection(input.Direction));
-        FinishAction();
-    }
+    movement.Update(m_Character.GetTransform(), step.StageCollision, velocity, false, step.DeltaTime, std::nullopt, true, false, verticalVelocity);
 }
 
 // 回転中に接地したら中断し、この更新で着地へ移る。着地の向きは移動入力の方向（ワールド座標）へ揃える。
-bool LucianActionController::LandAirAttack(const Vector3& moveDirection)
+bool LucianActionController::CheckGroundAirAttack(const MovementInput& movementInput)
 {
-    if (!m_Character.GetMovement().IsGrounded()) return false;
+    if (!m_Character.GetMovement().IsGrounded()) return true;
 
-    FaceSpinExit(moveDirection);
+    FaceSpinExit(movementInput.Direction);
     FinishAction();
-    return true;
+    return false;
 }
-

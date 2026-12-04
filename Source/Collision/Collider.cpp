@@ -6,15 +6,21 @@
 
 #include "Collision/HitInfo.h"
 
+// ===== 準備 =====
+
+Collider::Collider() : m_Id(NextId()) {}
+
+Collider::Collider(const Collider& other) : Collider() { *this = other; }
+
+Collider::Collider(Collider&& other) noexcept : Collider() { *this = std::move(other); }
+
+// ===== 細部 =====
+
 ColliderId Collider::NextId()
 {
     static std::atomic<ColliderId> s_NextId{1};
     return s_NextId.fetch_add(1, std::memory_order_relaxed);
 }
-
-Collider::Collider() : m_Id(NextId()) {}
-Collider::Collider(const Collider& other) : Collider() { *this = other; }
-Collider::Collider(Collider&& other) noexcept : Collider() { *this = std::move(other); }
 
 Collider& Collider::operator=(const Collider& other)
 {

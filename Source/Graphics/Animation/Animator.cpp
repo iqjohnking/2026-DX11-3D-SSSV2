@@ -31,68 +31,7 @@ namespace
     }
 }
 
-void AnimationPlaybackClock::Play(std::shared_ptr<const AnimationClip> clip, bool isLooping, float speed, float startNormalizedTime)
-{
-    Clip = std::move(clip);
-    Time = 0.0;
-    HoldNormalizedTime = 1.0f;
-    SetPlaybackSettings(isLooping, speed);
-    if (Clip && std::isfinite(startNormalizedTime))
-    {
-        Time = Clip->Duration * std::clamp(startNormalizedTime, 0.0f, 1.0f);
-    }
-    Advance(0.0f);
-}
-
-void AnimationPlaybackClock::SetPlaybackSettings(bool isLooping, float speed)
-{
-    IsLooping = isLooping;
-    Speed = std::isfinite(speed) ? std::max(speed, 0.0f) : 0.0f;
-}
-
-void AnimationPlaybackClock::SetHoldNormalizedTime(float normalizedTime)
-{
-    HoldNormalizedTime = std::isfinite(normalizedTime) ? std::clamp(normalizedTime, 0.0f, 1.0f) : 1.0f;
-}
-
-double AnimationPlaybackClock::Advance(float deltaTime)
-{
-    Step = {};
-    if (!Clip) return 0.0;
-
-    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-    double advanceTicks = static_cast<double>(safeDeltaTime) * Clip->TicksPerSecond * Speed;
-    if (Clip->Duration > 0.0)
-    {
-        Step.StartClipRatio = Time / Clip->Duration;
-        Step.RequestedClipAdvance = advanceTicks / Clip->Duration;
-        Step.AdvanceClipRatio = IsLooping ? Step.RequestedClipAdvance :
-            std::min(Step.RequestedClipAdvance, std::max(static_cast<double>(HoldNormalizedTime) - Step.StartClipRatio, 0.0));
-    }
-    if (!IsLooping && HoldNormalizedTime < 1.0f)
-    {
-        // 目標だけを止める。混合時間と混合元は Animator 側で止めずに進める。
-        advanceTicks = std::min(advanceTicks, std::max(Clip->Duration * HoldNormalizedTime - Time, 0.0));
-        Time += advanceTicks;
-        return advanceTicks;
-    }
-    AdvanceTime(Time, *Clip, safeDeltaTime, IsLooping, Speed);
-    return advanceTicks;
-}
-
-float AnimationPlaybackClock::GetNormalizedTime() const
-{
-    if (Clip && Clip->Duration > 0.0)
-    {
-        return static_cast<float>(std::clamp(Time / Clip->Duration, 0.0, 1.0));
-    }
-    return 0.0f;
-}
-
-bool AnimationPlaybackClock::IsHeld() const
-{
-    return Clip && !IsLooping && HoldNormalizedTime < 1.0f && Time >= Clip->Duration * HoldNormalizedTime;
-}
+// ===== 準備 =====
 
 bool Animator::Initialize(const Skeleton& skeleton)
 {
@@ -133,6 +72,42 @@ bool Animator::Initialize(const Skeleton& skeleton)
     return true;
 }
 
+void AnimationPlaybackClock::SetPlaybackSettings(bool isLooping, float speed)
+{
+    IsLooping = isLooping;
+    Speed = std::isfinite(speed) ? std::max(speed, 0.0f) : 0.0f;
+}
+
+void AnimationPlaybackClock::SetHoldNormalizedTime(float normalizedTime)
+{
+    HoldNormalizedTime = std::isfinite(normalizedTime) ? std::clamp(normalizedTime, 0.0f, 1.0f) : 1.0f;
+}
+
+void Animator::SetPlaybackSettings(bool isLooping, float speed)
+{
+    m_Clock.SetPlaybackSettings(isLooping, speed);
+}
+
+void Animator::SetHoldNormalizedTime(float normalizedTime)
+{
+    m_Clock.SetHoldNormalizedTime(normalizedTime);
+}
+
+// ===== 開始 =====
+
+void AnimationPlaybackClock::Play(std::shared_ptr<const AnimationClip> clip, bool isLooping, float speed, float startNormalizedTime)
+{
+    Clip = std::move(clip);
+    Time = 0.0;
+    HoldNormalizedTime = 1.0f;
+    SetPlaybackSettings(isLooping, speed);
+    if (Clip && std::isfinite(startNormalizedTime))
+    {
+        Time = Clip->Duration * std::clamp(startNormalizedTime, 0.0f, 1.0f);
+    }
+    Advance(0.0f);
+}
+
 void Animator::Play(
     std::shared_ptr<const AnimationClip> clip,
     bool isLooping,
@@ -147,6 +122,125 @@ void Animator::Play(
     m_Clock.Play(std::move(clip), isLooping, speed, startNormalizedTime);
     BeginEventPlayback(events);
     Update(0.0f);
+}
+
+// ===== 毎フレーム =====
+
+void Animator::Update(float deltaTime)
+{
+    m_TriggeredEvents.clear();
+    if (!m_Skeleton)
+    {
+        m_Clock.Step = {};
+        return;
+    }
+
+    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
+    if (m_Clock.Clip)
+    {
+        const double startTime = m_Clock.Time;
+        CollectEvents(startTime, m_Clock.Advance(safeDeltaTime));
+        m_Clock.Clip->SampleLocalMatrices(m_Clock.Time, m_FallbackLocals, m_Locals);
+    }
+    else
+    {
+        m_Locals = m_FallbackLocals;
+    }
+    if (IsBlending())
+    {
+        if (m_SourceClip)
+        {
+            AdvanceTime(m_SourceTime, *m_SourceClip, safeDeltaTime, m_IsSourceLooping, m_SourceSpeed);
+            m_SourceClip->SampleLocalMatrices(m_SourceTime, m_FallbackLocals, m_SourceLocals);
+        }
+        m_BlendTime = std::min(m_BlendTime + safeDeltaTime, m_BlendDuration);
+        const float weight = GetBlendWeight();
+        if (weight < 1.0f)
+        {
+            if (m_SourceModelPose.empty())
+            {
+                for (std::size_t i = 0; i < m_Locals.size(); ++i)
+                {
+                    m_Locals[i] = BlendLocalMatrix(m_SourceLocals[i], m_Locals[i], weight);
+                }
+            }
+            else
+            {
+                std::vector<Matrix> targetGlobals(m_Locals.size());
+                std::vector<Matrix> blendedModels(m_Locals.size());
+                for (std::size_t i = 0; i < m_Locals.size(); ++i)
+                {
+                    const int parent = m_Skeleton->Nodes[i].ParentIndex;
+                    targetGlobals[i] = (parent >= 0) ? m_Locals[i] * targetGlobals[parent] : m_Locals[i];
+                    blendedModels[i] = BlendLocalMatrix(
+                        m_SourceModelPose[i],
+                        targetGlobals[i] * m_Skeleton->RootInverse,
+                        weight);
+                }
+                const Matrix root = m_Skeleton->RootInverse.Invert();
+                for (std::size_t i = 0; i < m_Locals.size(); ++i)
+                {
+                    const int parent = m_Skeleton->Nodes[i].ParentIndex;
+                    m_Locals[i] = (parent >= 0) ? blendedModels[i] * blendedModels[parent].Invert() :
+                        blendedModels[i] * root;
+                }
+            }
+        }
+        else
+        {
+            m_SourceClip.reset();
+            m_SourceLocals.clear();
+            m_SourceModelPose.clear();
+            m_BlendTime = m_BlendDuration = 0.0f;
+        }
+    }
+    RebuildPoseMatrices();
+    if (safeDeltaTime > 0.0f && IsPlaybackFinished() && !m_IsFinishedEventSent)
+    {
+        m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Finished, {}});
+        m_IsFinishedEventSent = true;
+    }
+}
+
+// ===== 細部 =====
+
+double AnimationPlaybackClock::Advance(float deltaTime)
+{
+    Step = {};
+    if (!Clip) return 0.0;
+
+    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
+    double advanceTicks = static_cast<double>(safeDeltaTime) * Clip->TicksPerSecond * Speed;
+    if (Clip->Duration > 0.0)
+    {
+        Step.StartClipRatio = Time / Clip->Duration;
+        Step.RequestedClipAdvance = advanceTicks / Clip->Duration;
+        Step.AdvanceClipRatio = IsLooping ? Step.RequestedClipAdvance :
+            std::min(Step.RequestedClipAdvance, std::max(static_cast<double>(HoldNormalizedTime) - Step.StartClipRatio, 0.0));
+    }
+    if (!IsLooping && HoldNormalizedTime < 1.0f)
+    {
+        // 目標だけを止める。混合時間と混合元は Animator 側で止めずに進める。
+        advanceTicks = std::min(advanceTicks, std::max(Clip->Duration * HoldNormalizedTime - Time, 0.0));
+        Time += advanceTicks;
+        return advanceTicks;
+    }
+    AdvanceTime(Time, *Clip, safeDeltaTime, IsLooping, Speed);
+    return advanceTicks;
+}
+
+float AnimationPlaybackClock::GetNormalizedTime() const
+{
+    if (Clip && Clip->Duration > 0.0)
+    {
+        return static_cast<float>(std::clamp(Time / Clip->Duration, 0.0, 1.0));
+    }
+    return 0.0f;
+}
+
+bool AnimationPlaybackClock::IsHeld() const
+{
+    return Clip && !IsLooping && HoldNormalizedTime < 1.0f && Time >= Clip->Duration * HoldNormalizedTime;
 }
 
 void Animator::BlendTo(
@@ -273,16 +367,6 @@ void Animator::CollectEvents(double startTime, double advanceTicks)
     m_IsStartEventsIncluded = false;
 }
 
-void Animator::SetPlaybackSettings(bool isLooping, float speed)
-{
-    m_Clock.SetPlaybackSettings(isLooping, speed);
-}
-
-void Animator::SetHoldNormalizedTime(float normalizedTime)
-{
-    m_Clock.SetHoldNormalizedTime(normalizedTime);
-}
-
 void Animator::RebaseBlendSource(const Matrix& modelTransform)
 {
     for (Matrix& model : m_SourceModelPose)
@@ -327,82 +411,6 @@ float Animator::GetBlendWeight() const
 bool Animator::IsPlaybackFinished() const
 {
     return m_Clock.Clip && !m_Clock.IsLooping && !IsBlending() && m_Clock.Time >= m_Clock.Clip->Duration;
-}
-
-void Animator::Update(float deltaTime)
-{
-    m_TriggeredEvents.clear();
-    if (!m_Skeleton)
-    {
-        m_Clock.Step = {};
-        return;
-    }
-
-    const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-    if (m_Clock.Clip)
-    {
-        const double startTime = m_Clock.Time;
-        CollectEvents(startTime, m_Clock.Advance(safeDeltaTime));
-        m_Clock.Clip->SampleLocalMatrices(m_Clock.Time, m_FallbackLocals, m_Locals);
-    }
-    else
-    {
-        m_Locals = m_FallbackLocals;
-    }
-    if (IsBlending())
-    {
-        if (m_SourceClip)
-        {
-            AdvanceTime(m_SourceTime, *m_SourceClip, safeDeltaTime, m_IsSourceLooping, m_SourceSpeed);
-            m_SourceClip->SampleLocalMatrices(m_SourceTime, m_FallbackLocals, m_SourceLocals);
-        }
-        m_BlendTime = std::min(m_BlendTime + safeDeltaTime, m_BlendDuration);
-        const float weight = GetBlendWeight();
-        if (weight < 1.0f)
-        {
-            if (m_SourceModelPose.empty())
-            {
-                for (std::size_t i = 0; i < m_Locals.size(); ++i)
-                {
-                    m_Locals[i] = BlendLocalMatrix(m_SourceLocals[i], m_Locals[i], weight);
-                }
-            }
-            else
-            {
-                std::vector<Matrix> targetGlobals(m_Locals.size());
-                std::vector<Matrix> blendedModels(m_Locals.size());
-                for (std::size_t i = 0; i < m_Locals.size(); ++i)
-                {
-                    const int parent = m_Skeleton->Nodes[i].ParentIndex;
-                    targetGlobals[i] = (parent >= 0) ? m_Locals[i] * targetGlobals[parent] : m_Locals[i];
-                    blendedModels[i] = BlendLocalMatrix(
-                        m_SourceModelPose[i],
-                        targetGlobals[i] * m_Skeleton->RootInverse,
-                        weight);
-                }
-                const Matrix root = m_Skeleton->RootInverse.Invert();
-                for (std::size_t i = 0; i < m_Locals.size(); ++i)
-                {
-                    const int parent = m_Skeleton->Nodes[i].ParentIndex;
-                    m_Locals[i] = (parent >= 0) ? blendedModels[i] * blendedModels[parent].Invert() :
-                        blendedModels[i] * root;
-                }
-            }
-        }
-        else
-        {
-            m_SourceClip.reset();
-            m_SourceLocals.clear();
-            m_SourceModelPose.clear();
-            m_BlendTime = m_BlendDuration = 0.0f;
-        }
-    }
-    RebuildPoseMatrices();
-    if (safeDeltaTime > 0.0f && IsPlaybackFinished() && !m_IsFinishedEventSent)
-    {
-        m_TriggeredEvents.push_back({m_PlaybackId, AnimationPlaybackEventKind::Finished, {}});
-        m_IsFinishedEventSent = true;
-    }
 }
 
 void Animator::ModifyLocalPose(const std::function<void(const Skeleton&, std::vector<Matrix>&)>& modifier)

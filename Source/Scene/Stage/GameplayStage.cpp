@@ -26,6 +26,8 @@
 
 using DirectX::SimpleMath::Vector3;
 
+// ===== 準備 =====
+
 GameplayStage::GameplayStage(SceneDefinition definition, std::string sourcePath)
     : m_Definition(std::move(definition)), m_SourcePath(std::move(sourcePath)), m_IsFileLoadPending(false)
 {
@@ -107,6 +109,8 @@ bool GameplayStage::Initialize(Game& game, std::string& error)
     return true;
 }
 
+// ===== 毎フレーム =====
+
 void GameplayStage::Update(Game& game, float deltaTime)
 {
     if (!IsGameplayActive() || !m_DefinitionApplier) return;
@@ -118,6 +122,21 @@ void GameplayStage::Update(Game& game, float deltaTime)
         m_Mechanisms.UpdateDoors(deltaTime);
     }
 }
+
+void GameplayStage::UpdatePresentation(float realDeltaTime)
+{
+    // 扉の演出は完了すれば遊びに戻るだけなので、完了を受け取るのは勝利の流れだけ。
+    const CutsceneBase* finishedCutscene = m_Cutscenes.Update(realDeltaTime);
+    m_FlowController.UpdatePresentation(realDeltaTime, finishedCutscene);
+    m_Mechanisms.UpdateDoors(realDeltaTime);
+    // 演出が開いたロックで次の演出が待っていれば、遊びへ戻さずに続けて再生する。
+    if (m_FlowController.IsGameplayActive())
+    {
+        m_Mechanisms.PlayPendingCutscene(m_Cutscenes);
+    }
+}
+
+// ===== 細部 =====
 
 void GameplayStage::UpdateGameplay(Game& game)
 {
@@ -195,19 +214,6 @@ void GameplayStage::UpdateGameplay(Game& game)
         {
             m_Mechanisms.UpdateLocks();
         }
-        m_Mechanisms.PlayPendingCutscene(m_Cutscenes);
-    }
-}
-
-void GameplayStage::UpdatePresentation(float realDeltaTime)
-{
-    // 扉の演出は完了すれば遊びに戻るだけなので、完了を受け取るのは勝利の流れだけ。
-    const CutsceneBase* finishedCutscene = m_Cutscenes.Update(realDeltaTime);
-    m_FlowController.UpdatePresentation(realDeltaTime, finishedCutscene);
-    m_Mechanisms.UpdateDoors(realDeltaTime);
-    // 演出が開いたロックで次の演出が待っていれば、遊びへ戻さずに続けて再生する。
-    if (m_FlowController.IsGameplayActive())
-    {
         m_Mechanisms.PlayPendingCutscene(m_Cutscenes);
     }
 }

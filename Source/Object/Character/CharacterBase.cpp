@@ -5,15 +5,11 @@
 
 #include "Collision/HitInfo.h"
 
+// ===== 準備 =====
+
 CharacterBase::CharacterBase(int maxHealth, Faction faction)
     : m_Faction(faction), m_MaxHealth(std::max(1, maxHealth)), m_Health(m_MaxHealth)
 {
-}
-
-void CharacterBase::ResetMaxHealth(int maxHealth)
-{
-    m_MaxHealth = std::max(1, maxHealth);
-    m_Health = m_MaxHealth;
 }
 
 void CharacterBase::ApplyBodyPush(const Vector3& displacement, const StageCollisionData& collision)
@@ -38,6 +34,14 @@ void CharacterBase::ApplyBodyPush(const Vector3& displacement, const StageCollis
         }
     }
     OnBodyPushed();
+}
+
+// ===== 細部 =====
+
+void CharacterBase::ResetMaxHealth(int maxHealth)
+{
+    m_MaxHealth = std::max(1, maxHealth);
+    m_Health = m_MaxHealth;
 }
 
 void CharacterBase::TakeHit(const HitInfo& hit)

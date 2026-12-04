@@ -50,6 +50,8 @@ namespace
     static_assert(offsetof(DistanceFogBuffer, FogStrength) == 96);
 }
 
+// ===== 準備 =====
+
 HRESULT PostProcessPipeline::Initialize(Renderer& renderer)
 {
     Shutdown();
@@ -74,19 +76,41 @@ HRESULT PostProcessPipeline::Initialize(Renderer& renderer)
     return m_DistanceFog.Initialize(renderer, "shader/DistanceFogPS.cso", sizeof(DistanceFogBuffer));
 }
 
-void PostProcessPipeline::Shutdown()
+HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings* fog,
+    const DustVeilSettings* veil, const DirectX::SimpleMath::Color& fogColor)
 {
-    m_DistanceFog.Shutdown();
-    m_Skybox.Shutdown();
-    m_OutputTransform.Shutdown();
-    m_Fxaa.Shutdown();
-    m_ColorGrading.Shutdown();
-    m_ToneMapping.Shutdown();
-    m_Bloom.Shutdown();
-    m_WorkB.Reset();
-    m_WorkA.Reset();
-    m_Scene.Reset();
+    const DistanceFogSettings noFog{};
+    const DustVeilSettings noVeil{};
+    const DistanceFogSettings& fogSettings = (fog && fog->Strength > 0.0f) ? *fog : noFog;
+    const DustVeilSettings& veilSettings = (veil && veil->Strength > 0.0f) ? *veil : noVeil;
+    if (fogSettings.Strength <= 0.0f && veilSettings.Strength <= 0.0f) return S_OK;
+
+    ID3D11DeviceContext* context = renderer.GetContext();
+    ID3D11ShaderResourceView* depth = renderer.GetDepthShaderResource();
+    if (!context || !depth) return E_UNEXPECTED;
+
+    const UINT width = m_Scene.GetWidth(), height = m_Scene.GetHeight();
+    const DirectX::SimpleMath::Matrix viewProjection =
+        camera.GetViewMatrix() * camera.GetProjectionMatrix(static_cast<float>(width) / static_cast<float>(height));
+    const DistanceFogBuffer data{viewProjection.Invert(), camera.GetPosition(), fogSettings.Start,
+        {fogColor.x, fogColor.y, fogColor.z}, fogSettings.End, fogSettings.Strength, fogSettings.DustStrength, fogSettings.DustScale, 0.0f,
+        fogSettings.DustOffset, {}, veilSettings.Color, veilSettings.Strength, veilSettings.Height, veilSettings.Start,
+        veilSettings.StreakScale, veilSettings.Travel, veilSettings.WindDirection, {}};
+    Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
+    context->RSGetState(previousRasterizer.GetAddressOf());
+    // 全画面パスは深度を外して描くので、同じ深度を読める。結果を別の画像へ書き、描画先と入れ替える。
+    const HRESULT result = m_DistanceFog.Execute(renderer, m_Scene.GetView(), m_WorkA.GetTarget(), width, height, &data, depth);
+    if (SUCCEEDED(result))
+    {
+        std::swap(m_Scene, m_WorkA);
+    }
+    ID3D11RenderTargetView* target = m_Scene.GetTarget();
+    context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
+    context->RSSetState(previousRasterizer.Get());
+    return result;
 }
+
+// ===== 開始 =====
 
 HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
     const std::optional<DirectX::SimpleMath::Color>& backgroundColor, const Camera* camera, const Texture* skybox)
@@ -131,39 +155,23 @@ HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,
     return S_OK;
 }
 
-HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings* fog,
-    const DustVeilSettings* veil, const DirectX::SimpleMath::Color& fogColor)
+// ===== 終了 =====
+
+void PostProcessPipeline::Shutdown()
 {
-    const DistanceFogSettings noFog{};
-    const DustVeilSettings noVeil{};
-    const DistanceFogSettings& fogSettings = (fog && fog->Strength > 0.0f) ? *fog : noFog;
-    const DustVeilSettings& veilSettings = (veil && veil->Strength > 0.0f) ? *veil : noVeil;
-    if (fogSettings.Strength <= 0.0f && veilSettings.Strength <= 0.0f) return S_OK;
-
-    ID3D11DeviceContext* context = renderer.GetContext();
-    ID3D11ShaderResourceView* depth = renderer.GetDepthShaderResource();
-    if (!context || !depth) return E_UNEXPECTED;
-
-    const UINT width = m_Scene.GetWidth(), height = m_Scene.GetHeight();
-    const DirectX::SimpleMath::Matrix viewProjection =
-        camera.GetViewMatrix() * camera.GetProjectionMatrix(static_cast<float>(width) / static_cast<float>(height));
-    const DistanceFogBuffer data{viewProjection.Invert(), camera.GetPosition(), fogSettings.Start,
-        {fogColor.x, fogColor.y, fogColor.z}, fogSettings.End, fogSettings.Strength, fogSettings.DustStrength, fogSettings.DustScale, 0.0f,
-        fogSettings.DustOffset, {}, veilSettings.Color, veilSettings.Strength, veilSettings.Height, veilSettings.Start,
-        veilSettings.StreakScale, veilSettings.Travel, veilSettings.WindDirection, {}};
-    Microsoft::WRL::ComPtr<ID3D11RasterizerState> previousRasterizer;
-    context->RSGetState(previousRasterizer.GetAddressOf());
-    // 全画面パスは深度を外して描くので、同じ深度を読める。結果を別の画像へ書き、描画先と入れ替える。
-    const HRESULT result = m_DistanceFog.Execute(renderer, m_Scene.GetView(), m_WorkA.GetTarget(), width, height, &data, depth);
-    if (SUCCEEDED(result))
-    {
-        std::swap(m_Scene, m_WorkA);
-    }
-    ID3D11RenderTargetView* target = m_Scene.GetTarget();
-    context->OMSetRenderTargets(1, &target, renderer.GetDepthTarget());
-    context->RSSetState(previousRasterizer.Get());
-    return result;
+    m_DistanceFog.Shutdown();
+    m_Skybox.Shutdown();
+    m_OutputTransform.Shutdown();
+    m_Fxaa.Shutdown();
+    m_ColorGrading.Shutdown();
+    m_ToneMapping.Shutdown();
+    m_Bloom.Shutdown();
+    m_WorkB.Reset();
+    m_WorkA.Reset();
+    m_Scene.Reset();
 }
+
+// ===== 細部 =====
 
 HRESULT PostProcessPipeline::Execute(Renderer& renderer)
 {

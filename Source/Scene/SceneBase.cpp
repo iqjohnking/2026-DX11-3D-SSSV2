@@ -11,6 +11,8 @@
 
 #include "UI/Elements/SpriteUI.h"
 
+// ===== 準備 =====
+
 // 光源と Toon は関卡配置の profile から設定する。基底は追加の読み込みを行わない。
 bool SceneBase::Initialize(Game& game, std::string& error)
 {
@@ -24,6 +26,29 @@ bool SceneBase::PreloadResources(const std::atomic_bool& cancelled, std::string&
     error.clear();
     return !cancelled.load();
 }
+
+// ===== 毎フレーム =====
+
+void SceneBase::Update(Game& game, float deltaTime)
+{
+    (void)game;
+    (void)deltaTime;
+    if (const std::shared_ptr<SpriteUI> background = m_Background.lock())
+    {
+        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+        {
+            const float width = static_cast<float>(renderer->GetWidth());
+            const float height = static_cast<float>(renderer->GetHeight());
+            SetBackgroundLayout(*background, width, height);
+            if (const std::shared_ptr<SpriteUI> fill = m_BackgroundFill.lock())
+            {
+                fill->SetSize({width, height});
+            }
+        }
+    }
+}
+
+// ===== 細部 =====
 
 // タイトルと結果で同じ配置・サイズ更新を使う。
 bool SceneBase::InitializeBackground(const std::string& texturePath, bool isOpaque, std::string& error)
@@ -88,23 +113,4 @@ bool SceneBase::SetBackgroundLayout(SpriteUI& sprite, float width, float height)
     if (!sprite.SetSize({fittedWidth, fittedHeight})) return false;
     sprite.GetTransform().SetPosition({(width - fittedWidth) * 0.5f, (height - fittedHeight) * 0.5f, 0.0f});
     return true;
-}
-
-void SceneBase::Update(Game& game, float deltaTime)
-{
-    (void)game;
-    (void)deltaTime;
-    if (const std::shared_ptr<SpriteUI> background = m_Background.lock())
-    {
-        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-        {
-            const float width = static_cast<float>(renderer->GetWidth());
-            const float height = static_cast<float>(renderer->GetHeight());
-            SetBackgroundLayout(*background, width, height);
-            if (const std::shared_ptr<SpriteUI> fill = m_BackgroundFill.lock())
-            {
-                fill->SetSize({width, height});
-            }
-        }
-    }
 }

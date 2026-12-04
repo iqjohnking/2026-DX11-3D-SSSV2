@@ -6,7 +6,7 @@
 #include "Camera/FreeCameraController.h"
 #include "Camera/AreaCameraSettings.h"
 #include "Collision/AttackSettings.h"
-#include "Core/Preferences/PlayerPreferences.h"
+#include "Camera/CameraPreferences.h"
 
 class ObjectManager;
 class PlayableCharacterBase;
@@ -50,7 +50,7 @@ public:
     void ClearHitShake();
     // プレイヤーを遮る物体を、各物体の設定に従って淡化・復帰させる。
     void UpdateOcclusion(float deltaTime);
-    void SetPlayerPreferences(const PlayerPreferencesData& preferences);
+    void SetCameraPreferences(const CameraPreferences& preferences);
     bool BeginPhotoMode(const FreeCameraControllerSettings& settings);
     void UpdatePhotoMode(float deltaTime);
     void EndPhotoMode();
@@ -81,7 +81,7 @@ private:
     std::optional<Camera> m_SavedPhotoCamera;
     std::optional<Camera> m_SavedCutsceneCamera;
     FreeCameraController m_PhotoController;
-    PlayerPreferencesData m_PlayerPreferences;
+    CameraPreferences m_Preferences;
     std::unique_ptr<CameraControllerBase> m_CameraController;
     const ObjectManager* m_Objects = nullptr;
     std::weak_ptr<PlayableCharacterBase> m_Player;

@@ -52,6 +52,8 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 std::shared_ptr<GroundDecalPass> GroundDecalPass::GetInstance()
 {
     static std::shared_ptr<GroundDecalPass> instance(new GroundDecalPass());
@@ -82,11 +84,7 @@ HRESULT GroundDecalPass::Initialize(Renderer& renderer)
     return result;
 }
 
-void GroundDecalPass::Shutdown()
-{
-    m_ReceiverTest.Reset();
-    m_Pass.Shutdown();
-}
+// ===== 毎フレーム =====
 
 HRESULT GroundDecalPass::Draw(Renderer& renderer, const Texture& texture, const Decal& decal)
 {
@@ -121,4 +119,12 @@ HRESULT GroundDecalPass::Draw(Renderer& renderer, const Texture& texture, const 
     renderer.SetDepthMode(Renderer::DepthMode::ReadOnly);
     renderer.SetBlendMode(Renderer::BlendMode::Alpha);
     return result;
+}
+
+// ===== 終了 =====
+
+void GroundDecalPass::Shutdown()
+{
+    m_ReceiverTest.Reset();
+    m_Pass.Shutdown();
 }

@@ -4,7 +4,7 @@
 #include "Camera/CameraControllerBase.h"
 #include "Camera/AreaCameraSettings.h"
 #include "Camera/CameraArm.h"
-#include "Core/Preferences/PlayerPreferences.h"
+#include "Camera/CameraPreferences.h"
 
 class ObjectManager;
 class PlayableCharacterBase;
@@ -25,7 +25,7 @@ public:
     // 運鏡で一時的に変えた FOV も、区域の設定値として引き継がせないため遷移中に含める。
     bool IsFieldOfViewTransitionActive() const { return m_IsFovTransition || m_ShotFieldOfViewRadians != 0.0f; }
 
-    void SetPlayerPreferences(const PlayerPreferencesData& preferences) { m_PlayerPreferences = preferences; }
+    void SetCameraPreferences(const CameraPreferences& preferences) { m_Preferences = preferences; }
     const GameplayCameraControllerSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(const GameplayCameraControllerSettings& settings);
     float GetYaw() const { return m_Yaw; }
@@ -34,7 +34,7 @@ private:
     const ObjectManager& m_Objects;
     std::weak_ptr<PlayableCharacterBase> m_Target;
     GameplayCameraControllerSettings m_Settings{};
-    PlayerPreferencesData m_PlayerPreferences{};
+    CameraPreferences m_Preferences{};
     CameraArm m_Arm{};
     float m_Yaw = 0.0f;
     float m_Pitch = 0.0f;

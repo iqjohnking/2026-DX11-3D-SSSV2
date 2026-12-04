@@ -6,6 +6,8 @@
 
 #include "Graphics/Device/Renderer.h"
 
+// ===== 準備 =====
+
 bool MeshRenderer::Create(
     const std::vector<Vertex3D>& vertices,
     const std::vector<unsigned int>& indices,
@@ -30,6 +32,8 @@ bool MeshRenderer::CreateDynamic(
     return CreateBuffers(vertices.data(), vertices.size(), sizeof(SkinnedVertex3D), indices, error, true);
 }
 
+// ===== 毎フレーム =====
+
 bool MeshRenderer::UpdateVertices(const std::vector<SkinnedVertex3D>& vertices)
 {
     ID3D11DeviceContext* context = nullptr;
@@ -51,6 +55,40 @@ bool MeshRenderer::UpdateVertices(const std::vector<SkinnedVertex3D>& vertices)
     context->Unmap(m_VertexBuffer.Get(), 0);
     return true;
 }
+
+void MeshRenderer::Draw() const
+{
+    DrawGeometry();
+#if defined(_DEBUG)
+    if (IsValid())
+    {
+        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+        {
+            renderer->DrawVertexNormals(m_VertexCount, m_VertexStride == sizeof(SkinnedVertex3D));
+        }
+    }
+#endif
+}
+
+void MeshRenderer::DrawGeometry() const
+{
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!renderer) return;
+
+    ID3D11DeviceContext* context = renderer->GetContext();
+    if (!context || !IsValid())
+    {
+        return;
+    }
+    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ID3D11Buffer* vertices = m_VertexBuffer.Get();
+    const UINT stride = m_VertexStride, offset = 0;
+    context->IASetVertexBuffers(0, 1, &vertices, &stride, &offset);
+    context->IASetIndexBuffer(m_IndexBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
+    renderer->DrawIndexed(m_IndexCount);
+}
+
+// ===== 細部 =====
 
 bool MeshRenderer::CreateBuffers(
     const void* vertices,
@@ -117,36 +155,4 @@ bool MeshRenderer::CreateBuffers(
     next.m_IsDynamic = isDynamic;
     *this = std::move(next);
     return true;
-}
-
-void MeshRenderer::Draw() const
-{
-    DrawGeometry();
-#if defined(_DEBUG)
-    if (IsValid())
-    {
-        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-        {
-            renderer->DrawVertexNormals(m_VertexCount, m_VertexStride == sizeof(SkinnedVertex3D));
-        }
-    }
-#endif
-}
-
-void MeshRenderer::DrawGeometry() const
-{
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    ID3D11DeviceContext* context = renderer->GetContext();
-    if (!context || !IsValid())
-    {
-        return;
-    }
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    ID3D11Buffer* vertices = m_VertexBuffer.Get();
-    const UINT stride = m_VertexStride, offset = 0;
-    context->IASetVertexBuffers(0, 1, &vertices, &stride, &offset);
-    context->IASetIndexBuffer(m_IndexBuffer.Get(), DXGI_FORMAT_R32_UINT, 0);
-    renderer->DrawIndexed(m_IndexCount);
 }

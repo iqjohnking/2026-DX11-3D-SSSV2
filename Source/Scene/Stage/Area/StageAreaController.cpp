@@ -1,10 +1,6 @@
 ﻿#include "Scene/Stage/Area/StageAreaController.h"
 
-void StageAreaController::Reset()
-{
-    m_CurrentAreaIndex.reset();
-    m_IsAreaSelected = false;
-}
+// ===== 毎フレーム =====
 
 std::optional<StageAreaSelection> StageAreaController::Update(
     const DirectX::SimpleMath::Vector3& playerPosition,
@@ -46,4 +42,12 @@ std::optional<StageAreaSelection> StageAreaController::Update(
         selection.MovementSettings.RailPathPoints = definition.RailPaths.at(area->RailPathId);
     }
     return selection;
+}
+
+// ===== 終了 =====
+
+void StageAreaController::Reset()
+{
+    m_CurrentAreaIndex.reset();
+    m_IsAreaSelected = false;
 }

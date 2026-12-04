@@ -12,7 +12,6 @@
 #include "Graphics/Model/StaticModel.h"
 #include "Object/Terrain/StageBuildingCollisionLoader.h"
 #include "Resource/ResourceManager.h"
-#include "Scene/Definition/SceneObjectType.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -20,7 +19,7 @@ StageBuilding::StageBuilding(int modelIndex) : m_ModelIndex(modelIndex) {}
 
 namespace
 {
-    constexpr std::array<const char*, kStageBuildingModelCount> kModelPaths =
+    constexpr std::array<const char*, StageBuilding::kModelCount> kModelPaths =
     {
         "assets/model/buildings/building_01_smooth.obj",
         "assets/model/buildings/building_02_smooth.obj",
@@ -39,11 +38,13 @@ namespace
     };
 }
 
+// ===== 準備 =====
+
 std::shared_ptr<const StaticModel> StageBuilding::LoadModel(int modelIndex, std::string& error)
 {
-    if (modelIndex < 1 || modelIndex > kStageBuildingModelCount)
+    if (modelIndex < 1 || modelIndex > kModelCount)
     {
-        error = "Building model index must be 1 to " + std::to_string(kStageBuildingModelCount) + ".";
+        error = "Building model index must be 1 to " + std::to_string(kModelCount) + ".";
         return nullptr;
     }
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -103,6 +104,31 @@ void StageBuilding::SetTransform(const Transform& transform)
     UpdateCollision();
 }
 
+// ===== 毎フレーム =====
+
+void StageBuilding::Draw()
+{
+    if (!m_Model || !m_Shader) return;
+    ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
+        m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
+    settings.IsTextureColorUsed = true;
+    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+    if (!renderer) return;
+
+    // 屋根や段の上にも地面の予告圈を映す。垂直な壁は予告圈の shader が向きで除く。
+    renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
+    ModelRenderer::Draw(*m_Model, *m_Shader, GetTransform().GetWorldMatrix(), m_Appearance, settings);
+    renderer->SetStencilReference(0);
+}
+
+void StageBuilding::DrawShadow()
+{
+    if (!m_Model || !m_ShadowShader || !m_Texture) return;
+    ModelRenderer::DrawShadow(*m_Model, *m_ShadowShader, GetTransform().GetWorldMatrix(), *m_Texture);
+}
+
+// ===== 細部 =====
+
 void StageBuilding::UpdateCollision()
 {
     // コライダーは Initialize で m_CollisionShapes と同じ順に追加してある。読み込み前は形状がないので何もしない。
@@ -130,25 +156,4 @@ void StageBuilding::UpdateCollision()
         colliders[i].obb = SetOBB(shapeRotation,
             Vector3::Transform(center, world), size.x, size.y, size.z);
     }
-}
-
-void StageBuilding::Draw()
-{
-    if (!m_Model || !m_Shader) return;
-    ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
-        m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
-    settings.IsTextureColorUsed = true;
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    // 屋根や段の上にも地面の予告圈を映す。垂直な壁は予告圈の shader が向きで除く。
-    renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
-    ModelRenderer::Draw(*m_Model, *m_Shader, GetTransform().GetWorldMatrix(), m_Appearance, settings);
-    renderer->SetStencilReference(0);
-}
-
-void StageBuilding::DrawShadow()
-{
-    if (!m_Model || !m_ShadowShader || !m_Texture) return;
-    ModelRenderer::DrawShadow(*m_Model, *m_ShadowShader, GetTransform().GetWorldMatrix(), *m_Texture);
 }

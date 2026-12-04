@@ -266,6 +266,8 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 std::shared_ptr<CollisionSystem> CollisionSystem::GetInstance()
 {
     static const std::shared_ptr<CollisionSystem> instance = std::shared_ptr<CollisionSystem>(
@@ -273,13 +275,7 @@ std::shared_ptr<CollisionSystem> CollisionSystem::GetInstance()
     return instance;
 }
 
-void CollisionSystem::Clear()
-{
-    m_Pairs.clear();
-    m_SweptAttacks.clear();
-    m_BodyStartPositions.clear();
-    m_IsStageCached = false;
-}
+// ===== 毎フレーム =====
 
 void CollisionSystem::BeginFrame()
 {
@@ -295,12 +291,6 @@ void CollisionSystem::BeginFrame()
             m_BodyStartPositions.emplace(character->GetId(), character->GetTransform().GetPosition());
         }
     }
-}
-
-void CollisionSystem::SubmitSweptAttack(SweptAttack attack)
-{
-    // Update 中の追加は次のフレームへ回す。射手は Update より前に提出する。
-    m_SweptAttacks.push_back(std::move(attack));
 }
 
 void CollisionSystem::Update()
@@ -599,6 +589,22 @@ void CollisionSystem::Update()
     {
         ResolveBodyPushes(bodies, CollectStageCollision());
     }
+}
+
+// ===== 細部 =====
+
+void CollisionSystem::Clear()
+{
+    m_Pairs.clear();
+    m_SweptAttacks.clear();
+    m_BodyStartPositions.clear();
+    m_IsStageCached = false;
+}
+
+void CollisionSystem::SubmitSweptAttack(SweptAttack attack)
+{
+    // Update 中の追加は次のフレームへ回す。射手は Update より前に提出する。
+    m_SweptAttacks.push_back(std::move(attack));
 }
 
 std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const

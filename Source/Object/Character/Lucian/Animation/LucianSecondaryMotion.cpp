@@ -15,6 +15,8 @@ namespace
     constexpr const char* kSkirtMeshName = "Cube.003";
 }
 
+// ===== 準備 =====
+
 bool LucianSecondaryMotion::Initialize(const SkinnedModel& model, const LucianSkirtSettings& skirt, const BoneSpringSettings& ear,
     const LucianPodHoldSwaySettings& podHoldSway, int handNodeIndex, std::string& error)
 {
@@ -70,6 +72,36 @@ bool LucianSecondaryMotion::Initialize(const SkinnedModel& model, const LucianSk
     return true;
 }
 
+void LucianSecondaryMotion::SetSkirtBoneSpringEnabled(bool isEnabled)
+{
+    if (isEnabled == m_IsSkirtBoneSpringEnabled) return;
+
+    m_IsSkirtBoneSpringEnabled = isEnabled;
+    ResetSkirtMotion();
+}
+
+#if defined(_DEBUG)
+void LucianSecondaryMotion::SetSkirtSettings(const LucianSkirtSettings& settings)
+{
+    m_SkirtSettings = settings;
+    m_SkirtCloth.SetSettings(settings.Cloth);
+    for (BoneSpringChain& strip : m_SkirtSprings)
+    {
+        strip.SetSettings(settings.Spring);
+    }
+}
+
+void LucianSecondaryMotion::SetEarSpringSettings(const BoneSpringSettings& settings)
+{
+    for (BoneSpringChain& ear : m_EarSprings)
+    {
+        ear.SetSettings(settings);
+    }
+}
+#endif
+
+// ===== 毎フレーム =====
+
 void LucianSecondaryMotion::UpdatePodHoldSway(bool isGripActive, const Vector3& velocityBeforeMovement,
     const Vector3& velocityAfterMovement, float deltaTime)
 {
@@ -92,6 +124,15 @@ void LucianSecondaryMotion::UpdatePodHoldSway(bool isGripActive, const Vector3& 
     m_PodHoldSwayImpulse *= decay;
 }
 
+void LucianSecondaryMotion::Update(LucianAnimationController& animation, const Matrix& world, const Vector3& scale,
+    bool isGripActive, float deltaTime)
+{
+    UpdateEarSprings(animation, world, isGripActive, deltaTime);
+    UpdateSkirt(animation, world, scale, isGripActive, deltaTime);
+}
+
+// ===== 細部 =====
+
 Matrix LucianSecondaryMotion::GetPodHoldSwayOffset(const LucianAnimationController& animation, const Matrix& world, bool isGripActive) const
 {
     if (!isGripActive) return Matrix::Identity;
@@ -105,13 +146,6 @@ Matrix LucianSecondaryMotion::GetPodHoldSwayOffset(const LucianAnimationControll
     const Vector3 handPosition = (animation.GetNodeModelMatrix(m_HandNodeIndex) * world).Translation();
     const Matrix rotation = Matrix::CreateFromAxisAngle(axis / swaySpeed, DirectX::XMConvertToRadians(degrees));
     return Matrix::CreateTranslation(-handPosition) * rotation * Matrix::CreateTranslation(handPosition);
-}
-
-void LucianSecondaryMotion::Update(LucianAnimationController& animation, const Matrix& world, const Vector3& scale,
-    bool isGripActive, float deltaTime)
-{
-    UpdateEarSprings(animation, world, isGripActive, deltaTime);
-    UpdateSkirt(animation, world, scale, isGripActive, deltaTime);
 }
 
 void LucianSecondaryMotion::UpdateEarSprings(LucianAnimationController& animation, const Matrix& world, bool isGripActive, float deltaTime)
@@ -169,14 +203,6 @@ void LucianSecondaryMotion::ResetMotion()
     }
 }
 
-void LucianSecondaryMotion::SetSkirtBoneSpringEnabled(bool isEnabled)
-{
-    if (isEnabled == m_IsSkirtBoneSpringEnabled) return;
-
-    m_IsSkirtBoneSpringEnabled = isEnabled;
-    ResetSkirtMotion();
-}
-
 void LucianSecondaryMotion::ResetSkirtMotion()
 {
     // 布の姿勢が無効になると、布を更新しない間は元のメッシュが描かれる。
@@ -186,23 +212,3 @@ void LucianSecondaryMotion::ResetSkirtMotion()
         strip.ResetMotion();
     }
 }
-
-#if defined(_DEBUG)
-void LucianSecondaryMotion::SetSkirtSettings(const LucianSkirtSettings& settings)
-{
-    m_SkirtSettings = settings;
-    m_SkirtCloth.SetSettings(settings.Cloth);
-    for (BoneSpringChain& strip : m_SkirtSprings)
-    {
-        strip.SetSettings(settings.Spring);
-    }
-}
-
-void LucianSecondaryMotion::SetEarSpringSettings(const BoneSpringSettings& settings)
-{
-    for (BoneSpringChain& ear : m_EarSprings)
-    {
-        ear.SetSettings(settings);
-    }
-}
-#endif

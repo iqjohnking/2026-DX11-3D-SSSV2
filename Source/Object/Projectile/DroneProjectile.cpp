@@ -22,6 +22,8 @@
 
 using namespace DirectX::SimpleMath;
 
+// ===== 準備 =====
+
 DroneProjectile::DroneProjectile(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<const StaticModel> model,
     std::shared_ptr<const Shader> shader, float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction,
     CharacterFaction faction, std::shared_ptr<ParticleEmitter> hitEmitter)
@@ -37,15 +39,7 @@ DroneProjectile::DroneProjectile(ObjectManager& objects, CollisionSystem& collis
     m_AttackColliderId = AddCollider(std::move(collider)).GetId();
 }
 
-void DroneProjectile::Fire(const Vector3& position, const Vector3& velocity, float lifetimeSeconds)
-{
-    GetTransform().SetPosition(position);
-    if (Collider* collider = FindCollider(m_AttackColliderId))
-    {
-        collider->sphere.Center = position;
-    }
-    Launch(velocity, lifetimeSeconds);
-}
+// ===== 毎フレーム =====
 
 void DroneProjectile::Update(float deltaTime)
 {
@@ -118,15 +112,6 @@ void DroneProjectile::Update(float deltaTime)
     collision.SubmitSweptAttack(std::move(sweep));
 }
 
-void DroneProjectile::EmitHitEffect(const Vector3& position, const Vector3& direction, const Vector3& inheritedVelocity)
-{
-    if (!m_HitEmitter) return;
-
-    m_HitEmitter->SetDirection(direction);
-    m_HitEmitter->SetVelocity(inheritedVelocity);
-    m_HitEmitter->EmitAt(position);
-}
-
 void DroneProjectile::Draw()
 {
     if (!m_Model || !m_Shader || !m_Model->IsValid()) return;
@@ -135,4 +120,25 @@ void DroneProjectile::Draw()
         m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
     const Matrix world = Matrix::CreateScale(m_Radius) * Matrix::CreateTranslation(GetTransform().GetPosition());
     ModelRenderer::Draw(*m_Model, *m_Shader, world, ModelAppearance{}, settings);
+}
+
+// ===== 細部 =====
+
+void DroneProjectile::Fire(const Vector3& position, const Vector3& velocity, float lifetimeSeconds)
+{
+    GetTransform().SetPosition(position);
+    if (Collider* collider = FindCollider(m_AttackColliderId))
+    {
+        collider->sphere.Center = position;
+    }
+    Launch(velocity, lifetimeSeconds);
+}
+
+void DroneProjectile::EmitHitEffect(const Vector3& position, const Vector3& direction, const Vector3& inheritedVelocity)
+{
+    if (!m_HitEmitter) return;
+
+    m_HitEmitter->SetDirection(direction);
+    m_HitEmitter->SetVelocity(inheritedVelocity);
+    m_HitEmitter->EmitAt(position);
 }

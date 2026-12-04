@@ -17,6 +17,8 @@
 #include "Scene/Flow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
 
+// ===== 準備 =====
+
 GameScene::GameScene(SceneDefinition definition, std::string sourcePath)
     : m_Stage(std::move(definition), std::move(sourcePath))
 {
@@ -73,6 +75,8 @@ bool GameScene::PreloadResources(const std::atomic_bool& cancelled, std::string&
     return m_Stage.PreloadResources(cancelled, error);
 }
 
+// ===== 毎フレーム =====
+
 void GameScene::UpdateUI(float realDeltaTime)
 {
     // 前フレームの更新で確定したロック対象を UI の演出へ渡す。
@@ -82,48 +86,6 @@ void GameScene::UpdateUI(float realDeltaTime)
         lockOnTargetId = player->GetLockOnTargetId();
     }
     m_UIManager.Update(realDeltaTime, lockOnTargetId);
-}
-
-std::optional<DistanceFogSettings> GameScene::GetDistanceFog() const
-{
-    const SceneDefinition& definition = GetDefinition();
-    if (!definition.VisualEffects.IsDistanceFogEnabled) return std::nullopt;
-
-    // 関卡の霧か Area の上書きを、漸変の途中も含めて使う。
-    std::optional<DistanceFogSettings> fog = GetLighting().DistanceFog;
-    if (fog)
-    {
-        fog->DustOffset = m_DustOffset;
-        if (!definition.VisualEffects.IsFogDustEnabled)
-        {
-            fog->DustStrength = 0.0f;
-        }
-    }
-    return fog;
-}
-
-// 足跡は terrainBlend を持つ地面の shader だけが描く。
-bool GameScene::HasFootprintTerrain() const
-{
-    const std::vector<SceneObjectDefinition>& objects = GetDefinition().Objects;
-    return std::any_of(objects.begin(), objects.end(),
-        [](const SceneObjectDefinition& object) { return object.IsActive && object.TerrainBlend.has_value(); });
-}
-
-std::optional<DustVeilSettings> GameScene::GetDustVeil() const
-{
-    const SceneDefinition& definition = GetDefinition();
-    if (!definition.VisualEffects.IsDustVeilEnabled) return std::nullopt;
-
-    std::optional<DustVeilSettings> veil = GetLighting().DustVeil;
-    const std::optional<StageWindSettings>& wind = GetDefinition().Wind;
-    if (veil && wind)
-    {
-        const float radians = DirectX::XMConvertToRadians(wind->DirectionDegrees);
-        veil->WindDirection = DirectX::SimpleMath::Vector2(std::cos(radians), std::sin(radians));
-        veil->Travel = m_VeilTravel;
-    }
-    return veil;
 }
 
 void GameScene::Update(Game& game, float deltaTime)
@@ -153,105 +115,6 @@ void GameScene::Update(Game& game, float deltaTime)
     ApplyStageLighting();
     // 演出中も漸変は進める。
     UpdateLightingBlend(deltaTime);
-}
-
-void GameScene::ApplyStageLighting()
-{
-    if (const std::optional<GameplayStage::LightingRequest> request = m_Stage.TakeLightingRequest())
-    {
-        BlendLighting(request->Target, request->BlendSeconds);
-    }
-}
-
-void GameScene::UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float deltaTime)
-{
-    switch (m_SkipFade)
-    {
-    case SkipFade::Out:
-        m_SkipFadeAlpha = std::min(1.0f, m_SkipFadeAlpha + deltaTime / settings.FadeOutSeconds);
-        m_Stage.SetCutsceneSkipFade(1.0f - m_SkipFadeAlpha);
-        if (m_SkipFadeAlpha >= 1.0f)
-        {
-            m_Stage.SkipCutscene();
-            m_SkipFade = SkipFade::Black;
-            m_SkipBlackSeconds = 0.0f;
-        }
-        return;
-    case SkipFade::Black:
-        m_SkipBlackSeconds += deltaTime;
-        if (m_SkipBlackSeconds >= settings.BlackSeconds)
-        {
-            m_SkipFade = SkipFade::In;
-        }
-        return;
-    case SkipFade::In:
-        m_SkipFadeAlpha = std::max(0.0f, m_SkipFadeAlpha - deltaTime / settings.FadeInSeconds);
-        if (m_SkipFadeAlpha <= 0.0f)
-        {
-            m_SkipFade = SkipFade::None;
-        }
-        return;
-    case SkipFade::None:
-        break;
-    }
-
-    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
-    if (!m_Stage.IsCutscenePlaying() || !input)
-    {
-        ResetCutsceneSkipInput();
-        return;
-    }
-    bool isAnyPressed = false;
-    for (int action = static_cast<int>(InputAction::Pause); action < static_cast<int>(InputAction::Count); ++action)
-    {
-        isAnyPressed = isAnyPressed || input->IsPressed(static_cast<InputAction>(action));
-    }
-    if (isAnyPressed)
-    {
-        m_IsSkipPromptShown = true;
-        m_SkipPromptElapsed = 0.0f;
-    }
-    else
-    {
-        m_SkipPromptElapsed += deltaTime;
-    }
-    if (m_SkipDeniedElapsed)
-    {
-        *m_SkipDeniedElapsed += deltaTime;
-    }
-
-    const bool isConfirmHeld = input->IsDown(InputAction::MenuConfirm);
-    m_IsSkipInputArmed = m_IsSkipInputArmed || !isConfirmHeld;
-    if (!m_Stage.CanSkipCutscene())
-    {
-        m_SkipHoldSeconds = 0.0f;
-        if (input->IsPressed(InputAction::MenuConfirm))
-        {
-            m_SkipDeniedElapsed = 0.0f;
-        }
-        return;
-    }
-    if (!m_IsSkipInputArmed || !isConfirmHeld)
-    {
-        m_SkipHoldSeconds = 0.0f;
-        return;
-    }
-    // 押している間は提示を消さない。
-    m_SkipPromptElapsed = 0.0f;
-    m_SkipHoldSeconds += deltaTime;
-    if (m_SkipHoldSeconds >= settings.HoldSeconds)
-    {
-        m_SkipFade = SkipFade::Out;
-        m_SkipFadeAlpha = 0.0f;
-    }
-}
-
-void GameScene::ResetCutsceneSkipInput()
-{
-    m_IsSkipInputArmed = false;
-    m_SkipHoldSeconds = 0.0f;
-    m_IsSkipPromptShown = false;
-    m_SkipDeniedElapsed.reset();
 }
 
 void GameScene::UpdatePresentation(Game& game, float realDeltaTime)
@@ -396,4 +259,147 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     }
 #endif
     m_UIManager.Draw(renderer, camera, game.GetGamepadIcons(), game.GetUiTexts(), state);
+}
+
+// ===== 細部 =====
+
+std::optional<DistanceFogSettings> GameScene::GetDistanceFog() const
+{
+    const SceneDefinition& definition = GetDefinition();
+    if (!definition.VisualEffects.IsDistanceFogEnabled) return std::nullopt;
+
+    // 関卡の霧か Area の上書きを、漸変の途中も含めて使う。
+    std::optional<DistanceFogSettings> fog = GetLighting().DistanceFog;
+    if (fog)
+    {
+        fog->DustOffset = m_DustOffset;
+        if (!definition.VisualEffects.IsFogDustEnabled)
+        {
+            fog->DustStrength = 0.0f;
+        }
+    }
+    return fog;
+}
+
+// 足跡は terrainBlend を持つ地面の shader だけが描く。
+bool GameScene::HasFootprintTerrain() const
+{
+    const std::vector<SceneObjectDefinition>& objects = GetDefinition().Objects;
+    return std::any_of(objects.begin(), objects.end(),
+        [](const SceneObjectDefinition& object) { return object.IsActive && object.TerrainBlend.has_value(); });
+}
+
+std::optional<DustVeilSettings> GameScene::GetDustVeil() const
+{
+    const SceneDefinition& definition = GetDefinition();
+    if (!definition.VisualEffects.IsDustVeilEnabled) return std::nullopt;
+
+    std::optional<DustVeilSettings> veil = GetLighting().DustVeil;
+    const std::optional<StageWindSettings>& wind = GetDefinition().Wind;
+    if (veil && wind)
+    {
+        const float radians = DirectX::XMConvertToRadians(wind->DirectionDegrees);
+        veil->WindDirection = DirectX::SimpleMath::Vector2(std::cos(radians), std::sin(radians));
+        veil->Travel = m_VeilTravel;
+    }
+    return veil;
+}
+
+void GameScene::ApplyStageLighting()
+{
+    if (const std::optional<GameplayStage::LightingRequest> request = m_Stage.TakeLightingRequest())
+    {
+        BlendLighting(request->Target, request->BlendSeconds);
+    }
+}
+
+void GameScene::UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float deltaTime)
+{
+    switch (m_SkipFade)
+    {
+    case SkipFade::Out:
+        m_SkipFadeAlpha = std::min(1.0f, m_SkipFadeAlpha + deltaTime / settings.FadeOutSeconds);
+        m_Stage.SetCutsceneSkipFade(1.0f - m_SkipFadeAlpha);
+        if (m_SkipFadeAlpha >= 1.0f)
+        {
+            m_Stage.SkipCutscene();
+            m_SkipFade = SkipFade::Black;
+            m_SkipBlackSeconds = 0.0f;
+        }
+        return;
+    case SkipFade::Black:
+        m_SkipBlackSeconds += deltaTime;
+        if (m_SkipBlackSeconds >= settings.BlackSeconds)
+        {
+            m_SkipFade = SkipFade::In;
+        }
+        return;
+    case SkipFade::In:
+        m_SkipFadeAlpha = std::max(0.0f, m_SkipFadeAlpha - deltaTime / settings.FadeInSeconds);
+        if (m_SkipFadeAlpha <= 0.0f)
+        {
+            m_SkipFade = SkipFade::None;
+        }
+        return;
+    case SkipFade::None:
+        break;
+    }
+
+    const std::shared_ptr<InputActions> input = InputActions::GetInstance();
+    if (!m_Stage.IsCutscenePlaying() || !input)
+    {
+        ResetCutsceneSkipInput();
+        return;
+    }
+    bool isAnyPressed = false;
+    for (int action = static_cast<int>(InputAction::Pause); action < static_cast<int>(InputAction::Count); ++action)
+    {
+        isAnyPressed = isAnyPressed || input->IsPressed(static_cast<InputAction>(action));
+    }
+    if (isAnyPressed)
+    {
+        m_IsSkipPromptShown = true;
+        m_SkipPromptElapsed = 0.0f;
+    }
+    else
+    {
+        m_SkipPromptElapsed += deltaTime;
+    }
+    if (m_SkipDeniedElapsed)
+    {
+        *m_SkipDeniedElapsed += deltaTime;
+    }
+
+    const bool isConfirmHeld = input->IsDown(InputAction::MenuConfirm);
+    m_IsSkipInputArmed = m_IsSkipInputArmed || !isConfirmHeld;
+    if (!m_Stage.CanSkipCutscene())
+    {
+        m_SkipHoldSeconds = 0.0f;
+        if (input->IsPressed(InputAction::MenuConfirm))
+        {
+            m_SkipDeniedElapsed = 0.0f;
+        }
+        return;
+    }
+    if (!m_IsSkipInputArmed || !isConfirmHeld)
+    {
+        m_SkipHoldSeconds = 0.0f;
+        return;
+    }
+    // 押している間は提示を消さない。
+    m_SkipPromptElapsed = 0.0f;
+    m_SkipHoldSeconds += deltaTime;
+    if (m_SkipHoldSeconds >= settings.HoldSeconds)
+    {
+        m_SkipFade = SkipFade::Out;
+        m_SkipFadeAlpha = 0.0f;
+    }
+}
+
+void GameScene::ResetCutsceneSkipInput()
+{
+    m_IsSkipInputArmed = false;
+    m_SkipHoldSeconds = 0.0f;
+    m_IsSkipPromptShown = false;
+    m_SkipDeniedElapsed.reset();
 }

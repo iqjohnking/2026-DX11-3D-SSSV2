@@ -39,6 +39,8 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings& settings, std::string& error)
 {
     if (!std::isfinite(settings.BackFollowSpeed) || settings.BackFollowSpeed < 0.0f)
@@ -95,6 +97,20 @@ bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings
     return true;
 }
 
+bool LucianSword::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+{
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
+    {
+        error = "ResourceManager is unavailable.";
+        return false;
+    }
+    return !cancelled.load() && resources->LoadModel(kModelPath, error) &&
+        !cancelled.load() && resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
+}
+
+// ===== 毎フレーム =====
+
 void LucianSword::Update(
     const Matrix& characterWorld,
     const Matrix& gripNodeModel,
@@ -136,6 +152,52 @@ void LucianSword::Update(
     m_World = m_BackSmoothedModel * characterWorld;
     OnPoseUpdated(isInCombatMode, deltaTime);
 }
+
+void LucianSword::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const Matrix& visualOffset)
+{
+    if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
+
+    ModelDrawSettings settings;
+    settings.AlphaDither = alphaDither;
+    settings.CameraOpacity = cameraOpacity;
+    ModelRenderer::Draw(*m_Model, *m_Shader, m_World * visualOffset, m_Appearance, settings);
+}
+
+void LucianSword::DrawShadow(const Matrix& visualOffset)
+{
+    if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
+
+    ModelRenderer::DrawShadow(*m_Model, *m_Shader, m_World * visualOffset);
+}
+
+void LucianSword::DrawCopies(std::span<const Matrix> poses, const AlphaDitherParams& alphaDither, float cameraOpacity)
+{
+    if (!m_Model || !m_Shader || poses.empty()) return;
+
+    ModelDrawSettings settings;
+    settings.AlphaDither = alphaDither;
+    settings.CameraOpacity = cameraOpacity;
+    ModelRenderer::DrawCopies(*m_Model, *m_Shader, Matrix::CreateScale(kModelScale), poses, m_Appearance, settings);
+}
+
+void LucianSword::DrawCopiesShadow(std::span<const Matrix> poses)
+{
+    if (!m_Model || !m_Shader || poses.empty()) return;
+
+    ModelRenderer::DrawCopiesShadow(*m_Model, *m_Shader, Matrix::CreateScale(kModelScale), poses);
+}
+
+// ===== 終了 =====
+
+void LucianSword::EndTrail(std::uint64_t streamId)
+{
+    if (const std::shared_ptr<LucianSwordTrail> trail = m_Trail.lock())
+    {
+        trail->EndSegment(streamId);
+    }
+}
+
+// ===== 細部 =====
 
 void LucianSword::GetEffectPose(const Vector3& localOffset, Vector3& outPosition, Quaternion& outRotation) const
 {
@@ -238,40 +300,6 @@ bool LucianSword::TryGetBladeCapsule(float radius, BoundingCapsule& outCapsule) 
     return true;
 }
 
-void LucianSword::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const Matrix& visualOffset)
-{
-    if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
-
-    ModelDrawSettings settings;
-    settings.AlphaDither = alphaDither;
-    settings.CameraOpacity = cameraOpacity;
-    ModelRenderer::Draw(*m_Model, *m_Shader, m_World * visualOffset, m_Appearance, settings);
-}
-
-void LucianSword::DrawShadow(const Matrix& visualOffset)
-{
-    if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
-
-    ModelRenderer::DrawShadow(*m_Model, *m_Shader, m_World * visualOffset);
-}
-
-void LucianSword::DrawCopies(std::span<const Matrix> poses, const AlphaDitherParams& alphaDither, float cameraOpacity)
-{
-    if (!m_Model || !m_Shader || poses.empty()) return;
-
-    ModelDrawSettings settings;
-    settings.AlphaDither = alphaDither;
-    settings.CameraOpacity = cameraOpacity;
-    ModelRenderer::DrawCopies(*m_Model, *m_Shader, Matrix::CreateScale(kModelScale), poses, m_Appearance, settings);
-}
-
-void LucianSword::DrawCopiesShadow(std::span<const Matrix> poses)
-{
-    if (!m_Model || !m_Shader || poses.empty()) return;
-
-    ModelRenderer::DrawCopiesShadow(*m_Model, *m_Shader, Matrix::CreateScale(kModelScale), poses);
-}
-
 void LucianSword::AddTrailSample(const Matrix& pose, std::uint64_t streamId)
 {
     const std::shared_ptr<LucianSwordTrail> trail = m_Trail.lock();
@@ -280,24 +308,4 @@ void LucianSword::AddTrailSample(const Matrix& pose, std::uint64_t streamId)
     const Matrix world = Matrix::CreateScale(kModelScale) * pose;
     const Vector3 rootLocal = Vector3::Lerp(m_BladeLocalStart, m_BladeLocalEnd, trail->GetBladeStartRatio(HitStrength::Light));
     trail->AddSample(HitStrength::Light, Vector3::Transform(rootLocal, world), Vector3::Transform(m_BladeLocalEnd, world), streamId);
-}
-
-void LucianSword::EndTrail(std::uint64_t streamId)
-{
-    if (const std::shared_ptr<LucianSwordTrail> trail = m_Trail.lock())
-    {
-        trail->EndSegment(streamId);
-    }
-}
-
-bool LucianSword::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
-{
-    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
-    if (!resources)
-    {
-        error = "ResourceManager is unavailable.";
-        return false;
-    }
-    return !cancelled.load() && resources->LoadModel(kModelPath, error) &&
-        !cancelled.load() && resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
 }

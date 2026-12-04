@@ -2,6 +2,17 @@
 
 #include <utility>
 
+// ===== 終了 =====
+
+void PostProcessTarget::Reset()
+{
+    m_View.Reset();
+    m_Target.Reset();
+    m_Width = m_Height = 0;
+}
+
+// ===== 細部 =====
+
 HRESULT PostProcessTarget::EnsureSize(ID3D11Device* device, UINT width, UINT height)
 {
     if (!device || width == 0 || height == 0) return E_INVALIDARG;
@@ -37,11 +48,4 @@ HRESULT PostProcessTarget::EnsureSize(ID3D11Device* device, UINT width, UINT hei
     m_Width = width;
     m_Height = height;
     return S_OK;
-}
-
-void PostProcessTarget::Reset()
-{
-    m_View.Reset();
-    m_Target.Reset();
-    m_Width = m_Height = 0;
 }

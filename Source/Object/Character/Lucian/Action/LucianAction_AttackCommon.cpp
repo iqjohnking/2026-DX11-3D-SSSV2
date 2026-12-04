@@ -12,6 +12,8 @@ using Matrix = DirectX::SimpleMath::Matrix;
 // 複数の攻撃Actionが共用する仕組み（刀の準備、前進と転向、回転）。
 // いつ始めていつ終えるか、次に何へ接続するかは各Actionの LucianAction_*.cpp が決める。
 
+// ===== 開始 =====
+
 // 全攻撃で共用する、刀の準備と入力方向への旋回。
 // 方向が 0（空中攻撃は常に 0 を渡す）なら振り向かず、開始時の Actor 正面へ前進する。
 void LucianActionController::EnterSwordAttack(const Vector3& direction)
@@ -30,6 +32,21 @@ void LucianActionController::EnterSwordAttack(const Vector3& direction)
         m_AttackTurnProgress = 0.0f;
     }
 }
+
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
+
+// 地上攻撃の移動（連段・重攻撃）。揮刀中は接続時の旋回と再生位置からの前進、収刀中は止まる。
+void LucianActionController::MoveSwordAttack(MoveStep& step)
+{
+    if (IsInNonRecoveryAttackPhase())
+    {
+        step.Velocity = UpdateAttackTurnAndVelocity(step.AttackMoveSpeed, step.DeltaTime);
+        return;
+    }
+    m_PreviousMoveDirection = Vector3::Zero;
+}
+
+// ===== 細部 =====
 
 // ===== 攻撃の前進・接続時の転向 =====
 Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float deltaTime)

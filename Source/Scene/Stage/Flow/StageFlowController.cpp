@@ -8,12 +8,13 @@
 
 #include "Camera/CameraManager.h"
 
-
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Trigger/GoalObject.h"
 
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/Stage/Flow/VictorySettingsLoader.h"
+
+// ===== 準備 =====
 
 bool StageFlowController::Initialize(std::weak_ptr<PlayableCharacterBase> player, std::string& error)
 {
@@ -23,13 +24,33 @@ bool StageFlowController::Initialize(std::weak_ptr<PlayableCharacterBase> player
     if (!VictorySettingsLoader::Load(m_VictorySettings, error)) return false;
 
     const std::shared_ptr<PlayableCharacterBase> character = m_Player.lock();
-    if (!character || !character->CanBeginVictory(m_VictorySettings))
+    if (!character || !character->CanBeginVictory(m_VictorySettings.Animation))
     {
         error = "assets/settings/victory.json.animation: the player cannot play this animation.";
         return false;
     }
     return true;
 }
+
+// ===== 毎フレーム =====
+
+void StageFlowController::UpdatePresentation(float realDeltaTime, const CutsceneBase* finishedCutscene)
+{
+    if (finishedCutscene == &m_VictoryCutscene)
+    {
+        m_Progress = Progress::WaitingForConfirm;
+        return;
+    }
+    // 確認待ちの間も決めポーズの更新を続ける。
+    if (!IsWaitingForConfirm()) return;
+
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock())
+    {
+        player->UpdateVictory(realDeltaTime);
+    }
+}
+
+// ===== 細部 =====
 
 bool StageFlowController::ProcessConditions(const SceneDefinitionApplier& objects, CutsceneSystem& cutscenes)
 {
@@ -69,14 +90,14 @@ bool StageFlowController::BeginVictoryPresentation()
 {
     const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
-    if (!player || !player->IsAlive() || !player->CanBeginVictory(m_VictorySettings) || !cameras) return false;
+    if (!player || !player->IsAlive() || !player->CanBeginVictory(m_VictorySettings.Animation) || !cameras) return false;
 
     if (!cameras->BeginVictory(player->GetTransform().GetWorldMatrix(), m_VictorySettings.Camera))
     {
         OutputDebugStringA("Victory presentation could not be started: camera failed.\n");
         return false;
     }
-    if (!player->BeginVictory(m_VictorySettings))
+    if (!player->BeginVictory(m_VictorySettings.Animation))
     {
         // カメラだけ勝利側に残ると操作に戻れないため、遊び用の追従へ戻す。
         cameras->CancelVictory();
@@ -114,21 +135,5 @@ void StageFlowController::SkipVictoryPresentation()
     if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock())
     {
         player->FinishVictory();
-    }
-}
-
-void StageFlowController::UpdatePresentation(float realDeltaTime, const CutsceneBase* finishedCutscene)
-{
-    if (finishedCutscene == &m_VictoryCutscene)
-    {
-        m_Progress = Progress::WaitingForConfirm;
-        return;
-    }
-    // 確認待ちの間も決めポーズの更新を続ける。
-    if (!IsWaitingForConfirm()) return;
-
-    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock())
-    {
-        player->UpdateVictory(realDeltaTime);
     }
 }

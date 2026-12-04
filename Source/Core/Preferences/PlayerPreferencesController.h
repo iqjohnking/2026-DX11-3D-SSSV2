@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "Core/Preferences/PlayerPreferences.h"
+#include "UI/Preferences/PlayerPreferences.h"
 
 // プレイヤー設定の正本と、ウィンドウの切替を待つ画面設定を持つ。
 // 一時停止メニューと開発用画面は変更を要求するだけで、採否と保存はこのクラスが決める。

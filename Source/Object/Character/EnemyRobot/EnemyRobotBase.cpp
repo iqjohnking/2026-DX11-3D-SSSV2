@@ -38,6 +38,9 @@ namespace
 }
 
 // ===== 初期化と外部からの編集 =====
+
+// ===== 準備 =====
+
 EnemyRobotBase::EnemyRobotBase(ObjectManager& objects, CollisionSystem& collision, std::shared_ptr<ParticleManager> particles, bool isMelee)
     : EnemyBase(1), m_IsMelee(isMelee), m_Objects(objects), m_Collision(collision),
       m_DeathParticles(std::move(particles))
@@ -98,6 +101,41 @@ bool EnemyRobotBase::Initialize(std::string& error)
     return true;
 }
 
+bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& cancelled, std::string& error)
+{
+    if (cancelled.load()) return false;
+
+    EnemyRobotAnimationDefinitionSet animations;
+    if (!EnemyRobotDataLoader::LoadAnimations(animations, error)) return false;
+
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
+    {
+        error = "ResourceManager is unavailable.";
+        return false;
+    }
+    const char* modelPath = isMelee ? kMeleeModelPath : kRangedModelPath;
+    if (!resources->LoadSkinnedModel(modelPath, error) || cancelled.load()) return false;
+    if (!resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
+    for (EnemyRobotAnimationState state : {EnemyRobotAnimationState::Idle, EnemyRobotAnimationState::Walk,
+        EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
+        EnemyRobotAnimationState::ElectricDischarge, EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
+    {
+        if (!isMelee && state == EnemyRobotAnimationState::ElectricDischarge) continue;
+        if (cancelled.load()) return false;
+
+        const EnemyRobotAnimationDefinition* animation = animations.Find(state);
+        if (!animation)
+        {
+            error = "Robot animation definition is missing.";
+            return false;
+        }
+        const std::string animationPath = std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile;
+        if (!resources->LoadAnimationClip(modelPath, animationPath, error)) return false;
+    }
+    return ParticleEffectPresets::Preload("RobotExplosion", cancelled, error);
+}
+
 bool EnemyRobotBase::SetActionSettings(const EnemyRobotActionSettingsSet& actions)
 {
     const EnemyRobotActionSettings* settings[] =
@@ -134,7 +172,8 @@ void EnemyRobotBase::SetTransform(const Transform& transform)
     UpdateBodyAndHurtColliders();
 }
 
-// ===== 毎フレームの更新と描画 =====
+// ===== 開始 =====
+
 void EnemyRobotBase::StartLift(float height, float riseSeconds, float holdSeconds)
 {
     EnemyBase::StartLift(height, riseSeconds, holdSeconds);
@@ -143,6 +182,8 @@ void EnemyRobotBase::StartLift(float height, float riseSeconds, float holdSecond
         GetActionController().OnDamaged();
     }
 }
+
+// ===== 毎フレーム =====
 
 void EnemyRobotBase::Update(float deltaTime)
 {
@@ -237,7 +278,8 @@ void EnemyRobotBase::DrawShadow()
         m_SkinningPalette, m_Animation.GetBoneMatrices());
 }
 
-// ===== 被弾と死亡の通知 =====
+// ===== 細部 =====
+
 // 致命傷と衝撃なしの攻撃では被弾動作を出さない。閃光はどちらでも出す。
 void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
@@ -274,7 +316,6 @@ void EnemyRobotBase::OnDeath()
     GetActionController().OnDeath();
 }
 
-// ===== 判定・削除・モデル座標の内部処理 =====
 void EnemyRobotBase::UpdateBodyAndHurtColliders()
 {
     // Lucian と同じく、押し合いと受傷の判定は移動のカプセルを写す。寸法は SetLocalBounds の一か所で決まる。
@@ -314,41 +355,6 @@ Matrix EnemyRobotBase::GetModelWorld() const
     // 転存 FBX は +Z が上。足元を原点に保ち、ワールドの +Y に合わせる。
     return Matrix::CreateScale(kModelScale) * Matrix::CreateRotationX(-DirectX::XM_PIDIV2) *
         GetHitModelWorld();
-}
-
-bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& cancelled, std::string& error)
-{
-    if (cancelled.load()) return false;
-
-    EnemyRobotAnimationDefinitionSet animations;
-    if (!EnemyRobotDataLoader::LoadAnimations(animations, error)) return false;
-
-    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
-    if (!resources)
-    {
-        error = "ResourceManager is unavailable.";
-        return false;
-    }
-    const char* modelPath = isMelee ? kMeleeModelPath : kRangedModelPath;
-    if (!resources->LoadSkinnedModel(modelPath, error) || cancelled.load()) return false;
-    if (!resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
-    for (EnemyRobotAnimationState state : {EnemyRobotAnimationState::Idle, EnemyRobotAnimationState::Walk,
-        EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
-        EnemyRobotAnimationState::ElectricDischarge, EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
-    {
-        if (!isMelee && state == EnemyRobotAnimationState::ElectricDischarge) continue;
-        if (cancelled.load()) return false;
-
-        const EnemyRobotAnimationDefinition* animation = animations.Find(state);
-        if (!animation)
-        {
-            error = "Robot animation definition is missing.";
-            return false;
-        }
-        const std::string animationPath = std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile;
-        if (!resources->LoadAnimationClip(modelPath, animationPath, error)) return false;
-    }
-    return ParticleEffectPresets::Preload("RobotExplosion", cancelled, error);
 }
 
 const StageCollisionData& EnemyRobotBase::GetStageCollision() const

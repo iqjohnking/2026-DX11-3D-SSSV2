@@ -4,6 +4,8 @@
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/ObjectManager.h"
 
+// ===== 準備 =====
+
 void LucianSettingsEditor::Initialize(const LucianCharacter& character)
 {
     // 選択や場面が変わっても未保存の編集稿は捨てない。Apply で選択中の Lucian へ反映する。
@@ -14,13 +16,7 @@ void LucianSettingsEditor::Initialize(const LucianCharacter& character)
     m_IsInitialized = true;
 }
 
-void LucianSettingsEditor::Request(Command command, std::uint64_t owner)
-{
-    if (IsPending()) return;
-
-    m_Command = command;
-    m_Owner = owner;
-}
+// ===== 毎フレーム =====
 
 void LucianSettingsEditor::Update()
 {
@@ -93,4 +89,14 @@ void LucianSettingsEditor::Update()
     {
         Message = "Applied to the selected Lucian. Save to keep these settings.";
     }
+}
+
+// ===== 細部 =====
+
+void LucianSettingsEditor::Request(Command command, std::uint64_t owner)
+{
+    if (IsPending()) return;
+
+    m_Command = command;
+    m_Owner = owner;
 }

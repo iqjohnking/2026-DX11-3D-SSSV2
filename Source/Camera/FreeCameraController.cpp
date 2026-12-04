@@ -7,20 +7,7 @@
 
 using namespace DirectX::SimpleMath;
 
-void FreeCameraController::ResetFromCamera(const Camera& camera)
-{
-    Vector3 direction = camera.GetTarget() - camera.GetPosition();
-    if (direction.LengthSquared() < 1.0e-6f)
-    {
-        direction = Vector3::UnitZ;
-    }
-    direction.Normalize();
-    m_Yaw = std::atan2(direction.x, direction.z);
-    m_Pitch = std::clamp(
-        std::asin(std::clamp(direction.y, -1.0f, 1.0f)),
-        DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
-        DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
-}
+// ===== 準備 =====
 
 bool FreeCameraController::SetSettings(const FreeCameraControllerSettings& settings)
 {
@@ -53,6 +40,25 @@ bool FreeCameraController::SetAngles(float yawDegrees, float pitchDegrees)
         m_Settings.MaxPitchDegrees));
     return true;
 }
+
+// ===== 開始 =====
+
+void FreeCameraController::ResetFromCamera(const Camera& camera)
+{
+    Vector3 direction = camera.GetTarget() - camera.GetPosition();
+    if (direction.LengthSquared() < 1.0e-6f)
+    {
+        direction = Vector3::UnitZ;
+    }
+    direction.Normalize();
+    m_Yaw = std::atan2(direction.x, direction.z);
+    m_Pitch = std::clamp(
+        std::asin(std::clamp(direction.y, -1.0f, 1.0f)),
+        DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
+        DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
+}
+
+// ===== 毎フレーム =====
 
 void FreeCameraController::Update(Camera& camera, float deltaTime)
 {
@@ -96,6 +102,8 @@ void FreeCameraController::Update(Camera& camera, float deltaTime)
     const Vector3 position = camera.GetPosition() + movement * deltaTime;
     camera.SetView(position, position + viewForward);
 }
+
+// ===== 細部 =====
 
 Vector3 FreeCameraController::GetViewDirection() const
 {

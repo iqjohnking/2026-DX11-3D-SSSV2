@@ -3,10 +3,38 @@
 #include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 using namespace DirectX::SimpleMath;
 using Animation = EnemyRobotAnimationState;
+
+// ===== 準備 =====
+
 EnemyRobotMeleeActionController::EnemyRobotMeleeActionController(EnemyRobotMelee& character)
     : EnemyRobotActionControllerBase(character), m_Robot(character)
 {
 }
+
+// ===== 毎フレーム =====
+
+void EnemyRobotMeleeActionController::Update(const StageCollisionData& collision, float deltaTime)
+{
+    m_ElectricRecoveryRemainingSeconds = std::max(0.0f, m_ElectricRecoveryRemainingSeconds - deltaTime);
+    EnemyRobotActionControllerBase::Update(collision, deltaTime);
+    if (m_State == State::ElectricAttack)
+    {
+        UpdateElectricAttack(deltaTime);
+    }
+}
+
+// ===== 終了 =====
+
+void EnemyRobotMeleeActionController::CancelElectricAttack()
+{
+    if (m_State == State::ElectricAttack)
+    {
+        ChangeState(State::Idle);
+    }
+}
+
+// ===== 細部 =====
+
 std::optional<float> EnemyRobotMeleeActionController::GetElectricChargeProgress() const
 {
     if (m_State != State::ElectricAttack || m_HasDischarged) return std::nullopt;
@@ -21,20 +49,13 @@ std::optional<float> EnemyRobotMeleeActionController::GetSecondsUntilDischarge()
     return m_DischargeRemainingSeconds;
 }
 
-void EnemyRobotMeleeActionController::CancelElectricAttack()
-{
-    if (m_State == State::ElectricAttack)
-    {
-        ChangeState(State::Idle);
-    }
-}
-
 bool EnemyRobotMeleeActionController::CanStartAttack(State state) const
 {
     if (state != State::ElectricAttack || m_ElectricRecoveryRemainingSeconds > 0.0f) return false;
     if (m_Robot.GetElectricAttackSettings().TriggerRange <= 0.0f) return false;
     return m_Robot.GetMovement().IsGrounded();
 }
+
 void EnemyRobotMeleeActionController::EnterState(State state)
 {
     if (state == State::ElectricAttack)
@@ -52,6 +73,7 @@ void EnemyRobotMeleeActionController::EnterState(State state)
     }
     EnemyRobotActionControllerBase::EnterState(state);
 }
+
 void EnemyRobotMeleeActionController::ExitState(State state)
 {
     if (state == State::ElectricAttack)
@@ -60,15 +82,7 @@ void EnemyRobotMeleeActionController::ExitState(State state)
     }
     EnemyRobotActionControllerBase::ExitState(state);
 }
-void EnemyRobotMeleeActionController::Update(const StageCollisionData& collision, float deltaTime)
-{
-    m_ElectricRecoveryRemainingSeconds = std::max(0.0f, m_ElectricRecoveryRemainingSeconds - deltaTime);
-    EnemyRobotActionControllerBase::Update(collision, deltaTime);
-    if (m_State == State::ElectricAttack)
-    {
-        UpdateElectricAttack(deltaTime);
-    }
-}
+
 void EnemyRobotMeleeActionController::OnAnimationEvent(const AnimationPlaybackEvent& event)
 {
     EnemyRobotAnimationController& animation = m_Robot.GetAnimationController();

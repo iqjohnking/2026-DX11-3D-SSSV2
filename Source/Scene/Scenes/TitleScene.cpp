@@ -8,6 +8,8 @@
 #include "Scene/SceneManager.h"
 #include "UI/Elements/GamepadIcons.h"
 
+// ===== 準備 =====
+
 bool TitleScene::Initialize(Game& game, std::string& error)
 {
     const SceneFlowData& flow = game.GetSceneFlowData();
@@ -23,12 +25,7 @@ bool TitleScene::Initialize(Game& game, std::string& error)
     return true;
 }
 
-void TitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
-{
-    (void)camera;
-    (void)input;
-    game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptStart);
-}
+// ===== 毎フレーム =====
 
 void TitleScene::Update(Game& game, float deltaTime)
 {
@@ -48,4 +45,11 @@ void TitleScene::Update(Game& game, float deltaTime)
             scenes->ChangeScene(SceneName::GAME);
         }
     }
+}
+
+void TitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
+{
+    (void)camera;
+    (void)input;
+    game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptStart);
 }

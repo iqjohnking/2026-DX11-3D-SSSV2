@@ -4,6 +4,8 @@
 #include <iterator>
 #include <utility>
 
+// ===== 準備 =====
+
 void PlayerPreferencesController::Initialize(HWND window, std::span<const PreferenceOption> options, Callbacks callbacks)
 {
     m_Window = window;
@@ -23,6 +25,18 @@ void PlayerPreferencesController::Initialize(HWND window, std::span<const Prefer
         m_Callbacks.ShowMessage("保存した表示設定を適用できなかったため、初期設定を使用します。");
     }
 }
+
+#if defined(_DEBUG)
+void PlayerPreferencesController::SetFrameLimit(int limit)
+{
+    if (limit < 0 || limit > 2 || limit == m_Current.FrameLimit) return;
+    m_Current.FrameLimit = limit;
+    m_IsDirty = true;
+    SaveIfDirty();
+}
+#endif
+
+// ===== 細部 =====
 
 int PlayerPreferencesController::GetMaxResolution() const
 {
@@ -84,16 +98,6 @@ void PlayerPreferencesController::RecordDisplayRestoreFailure(int windowMode, in
     SaveIfDirty();
     ReportDisplayFailure("表示設定を元に戻せませんでした。");
 }
-
-#if defined(_DEBUG)
-void PlayerPreferencesController::SetFrameLimit(int limit)
-{
-    if (limit < 0 || limit > 2 || limit == m_Current.FrameLimit) return;
-    m_Current.FrameLimit = limit;
-    m_IsDirty = true;
-    SaveIfDirty();
-}
-#endif
 
 void PlayerPreferencesController::SaveIfDirty()
 {

@@ -44,6 +44,8 @@ namespace
     }
 }
 
+// ===== 開始 =====
+
 bool LucianActionController::BeginDashForward(const Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::DashForward)) return false;
@@ -71,7 +73,79 @@ bool LucianActionController::BeginDashBackward(const Vector3& direction)
     return true;
 }
 
-// ===== 回避: 開始方向と時間曲線 =====
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
+
+// 長さを入力で決め、終わったら走行・止まる演出・待機のどれへつなぐかを決めて終える。
+void LucianActionController::UpdateDash(const Input& input)
+{
+    UpdateDashLength(input);
+    if (GetCurrentPhaseElapsedSeconds() < GetCurrentPhaseDurationSeconds()) return;
+
+    if (HasDirection(input.Direction))
+    {
+        // 後方回避は背中側へ進むため、回避の向きではなく入力の向きを走行方向にする。
+        Vector3 runDirection(input.Direction.x, 0.0f, input.Direction.z);
+        runDirection.Normalize();
+        m_HasRunIntent = true;
+        m_PreviousRunDirection = runDirection;
+        m_RunDirectionMemorySeconds = m_Character.m_ActionSettings.Run.DirectionMemorySeconds;
+    }
+    m_IsRunToStopRequested = CanStopDashWithRunToStop(input.Direction);
+    const bool isKeepingRunCameraShot = (m_ActionState == ActionState::DashForward) && CanContinueDashAsRun(input.Direction);
+    FinishAction(isKeepingRunCameraShot);
+}
+
+// 2D では回避中もレールへ戻す補正を掛ける。
+void LucianActionController::MoveDash(MoveStep& step)
+{
+    step.IsRailAlignRequested = IsAxisConstrained(m_Character.GetMovement());
+    step.Velocity = UpdateDashVelocity(step.DeltaTime, step.Input);
+}
+
+// 回避の後に接ぐAnimationを選ぶ。方向を入れていれば Run、方向を放した前方回避なら RunToStop。
+// いつ先に混ぜ始めるかは遷移設定（BeforeEnd：回避の終わりの earlySeconds 前）が決める。Actionは元の時間で終える。
+// RunToStop の先行表示では Actor は回避の速度のまま進み、表示の腰の位置は LucianAnimationController が固定する（m_EarlyStopRootAnchor）。
+void LucianActionController::SelectDashEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const
+{
+    earlyTransitionTarget.Animation.reset();
+    if (CanContinueDashAsRun(input.Direction))
+    {
+        earlyTransitionTarget.Animation = LucianAnimationState::Run;
+    }
+    else if (CanStopDashWithRunToStop(input.Direction))
+    {
+        earlyTransitionTarget.Animation = LucianAnimationState::RunToStop;
+    }
+}
+
+// ----- 空中回避（前後共通）。Update と開始は LucianAction_AirDashForward.cpp／LucianAction_AirDashBackward.cpp -----
+
+// 回避の間は高度を保つ（上下速度 0）。終わった後は通常の重力が速さ 0 から始まり、跳躍の頂点のように落ち始める。
+void LucianActionController::MoveAirDash(MoveStep& step)
+{
+    CharacterMovementComponent& movement = m_Character.GetMovement();
+    const Vector3 velocity = UpdateDashVelocity(step.DeltaTime, step.Input);
+    constexpr float kHoldAltitude = 0.0f;
+    movement.Update(m_Character.GetTransform(), step.StageCollision, velocity, false, step.DeltaTime, std::nullopt, true,
+        IsAxisConstrained(movement), kHoldAltitude);
+}
+
+// 接地したら終える。方向を入れていれば走行へつなぐ。
+bool LucianActionController::CheckGroundAirDash(const MovementInput& movementInput)
+{
+    if (!m_Character.GetMovement().IsGrounded()) return true;
+
+    if (movementInput.HasMoveInput)
+    {
+        m_HasRunIntent = true;
+    }
+    FinishAction();
+    return false;
+}
+
+// ===== 細部 =====
+
+// 開始方向をそろえ、踏み込みと長さの時計を始める。
 void LucianActionController::EnterDash(const Vector3& direction)
 {
     if (m_ActionState == ActionState::DashForward || m_ActionState == ActionState::AirDashForward)
@@ -196,22 +270,6 @@ bool LucianActionController::CanStopDashWithRunToStop(const Vector3& direction) 
     return m_ActionState == ActionState::DashForward && !m_IsDashReversed && !HasDirection(direction);
 }
 
-// 回避の後に接ぐAnimationを選ぶ。方向を入れていれば Run、方向を放した前方回避なら RunToStop。
-// いつ先に混ぜ始めるかは遷移設定（BeforeEnd：回避の終わりの earlySeconds 前）が決める。Actionは元の時間で終える。
-// RunToStop の先行表示では Actor は回避の速度のまま進み、表示の腰の位置は LucianAnimationController が固定する（m_EarlyStopRootAnchor）。
-void LucianActionController::SelectDashEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const
-{
-    earlyTransitionTarget.Animation.reset();
-    if (CanContinueDashAsRun(input.Direction))
-    {
-        earlyTransitionTarget.Animation = LucianAnimationState::Run;
-    }
-    else if (CanStopDashWithRunToStop(input.Direction))
-    {
-        earlyTransitionTarget.Animation = LucianAnimationState::RunToStop;
-    }
-}
-
 // 回避の長さ（地上・空中の前後とも共通）。
 // 最短の長さ（MinDurationSeconds、無敵の区間）は必ず進む。その後は「回避ボタンを押したまま」かつ「方向を入れたまま」の間だけ
 // Phase の長さまで伸びる。どちらかを放したら減速して終え、入れ直しても伸ばさない（m_DashEndSeconds は縮むだけ）。
@@ -238,23 +296,4 @@ bool LucianActionController::IsDashInvincible() const
 
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(m_ActionState);
     return settings && GetCurrentPhaseElapsedSeconds() < settings->MinDurationSeconds;
-}
-
-void LucianActionController::UpdateDash(const Input& input)
-{
-    UpdateDashLength(input);
-    if (GetCurrentPhaseElapsedSeconds() < GetCurrentPhaseDurationSeconds()) return;
-
-    if (HasDirection(input.Direction))
-    {
-        // 後方回避は背中側へ進むため、回避の向きではなく入力の向きを走行方向にする。
-        Vector3 runDirection(input.Direction.x, 0.0f, input.Direction.z);
-        runDirection.Normalize();
-        m_HasRunIntent = true;
-        m_PreviousRunDirection = runDirection;
-        m_RunDirectionMemorySeconds = m_Character.m_ActionSettings.Run.DirectionMemorySeconds;
-    }
-    m_IsRunToStopRequested = CanStopDashWithRunToStop(input.Direction);
-    const bool isKeepingRunCameraShot = (m_ActionState == ActionState::DashForward) && CanContinueDashAsRun(input.Direction);
-    FinishAction(isKeepingRunCameraShot);
 }

@@ -9,12 +9,25 @@ using namespace DirectX::SimpleMath;
 using Animation = EnemyRobotAnimationState;
 
 // ===== 初期化 =====
+
+// ===== 準備 =====
+
 EnemyRobotActionControllerBase::EnemyRobotActionControllerBase(EnemyRobotBase& character)
     : m_Character(character)
 {
 }
 
-// ===== 外部からの要求と毎フレームの処理 =====
+// ===== 毎フレーム =====
+
+void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision, float deltaTime)
+{
+    const Vector3 velocity = UpdateState(deltaTime);
+    // 被弾・死亡中も重力と地形衝突は継続する。
+    m_Character.GetMovement().Update(m_Character.GetTransform(), collision, velocity, false, deltaTime);
+}
+
+// ===== 細部 =====
+
 bool EnemyRobotActionControllerBase::TryStart(State state)
 {
     if (!m_Character.IsAlive() || m_State == State::Dead || m_State == State::Shoot || m_State == State::ElectricAttack) return false;
@@ -34,14 +47,6 @@ bool EnemyRobotActionControllerBase::TryStart(State state)
     return true;
 }
 
-void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision, float deltaTime)
-{
-    const Vector3 velocity = UpdateState(deltaTime);
-    // 被弾・死亡中も重力と地形衝突は継続する。
-    m_Character.GetMovement().Update(m_Character.GetTransform(), collision, velocity, false, deltaTime);
-}
-
-// ===== 被弾・死亡・アニメーション通知 =====
 void EnemyRobotActionControllerBase::OnDamaged()
 {
     ChangeState(State::Damaged);
@@ -67,7 +72,6 @@ void EnemyRobotActionControllerBase::OnAnimationEvent(const AnimationPlaybackEve
     }
 }
 
-// ===== 状態の切替 =====
 void EnemyRobotActionControllerBase::ChangeState(State state)
 {
     // 同じ状態への切替（連続被弾）でも終了と開始を通し、再生をやり直す。
@@ -152,7 +156,6 @@ bool EnemyRobotActionControllerBase::CanFinishDamage() const
     return m_IsDamageAnimationFinished && !movement.IsKnockbackActive() && movement.IsGrounded();
 }
 
-// ===== 移動速度 =====
 Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime)
 {
     if ((!m_MoveTarget && !m_MoveDirection) || deltaTime <= 0.0f) return Vector3::Zero;
@@ -176,7 +179,6 @@ Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotAc
     return toward * (m_MoveDirection ? speed : std::min(speed, (distance - settings.StopDistance) / deltaTime));
 }
 
-// ===== 向き =====
 void EnemyRobotActionControllerBase::FaceMoveTarget(float maxAngle)
 {
     if (!m_MoveTarget || maxAngle <= 0.0f) return;

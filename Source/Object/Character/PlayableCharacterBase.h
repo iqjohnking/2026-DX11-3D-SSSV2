@@ -7,8 +7,14 @@
 #include "Object/Character/ActionHint.h"
 
 class Camera;
-struct VictorySettings;
-struct PlayerPreferencesData;
+struct VictoryAnimationSettings;
+
+// 本機設定のうち、キャラクターの見た目の選択。
+struct CharacterAppearancePreferences
+{
+    // スカートを骨のばねで揺らす。false は布の揺れ。
+    bool IsSkirtBoneSpringEnabled = false;
+};
 
 // プレイヤーが操作するキャラクターの抽象基底。
 // 入力に対する行動と外見は、具体的なキャラクターが実装する。
@@ -26,7 +32,7 @@ public:
         m_GameplayMovementYaw = camera ? movementYaw : std::nullopt;
     }
     // Game が毎フレーム渡す本機の選択値。見た目の選択を持つキャラクターだけが読む。
-    virtual void ApplyPlayerPreferences(const PlayerPreferencesData& preferences) { (void)preferences; }
+    virtual void ApplyAppearancePreferences(const CharacterAppearancePreferences& preferences) { (void)preferences; }
     // カメラが必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
     // ゲームプレイカメラの支点を主役の位置からずらすワールド空間の量。ずらしは各キャラクターが滑らかに変化させる。
@@ -46,8 +52,8 @@ public:
     virtual bool IsJustEvadeMessageVisible() const { return false; }
     virtual float GetGameTimeScale() const { return 1.0f; }
     // 場面の演出入口。通常の入力・戦闘更新とは分けて呼ぶ。
-    virtual bool CanBeginVictory(const VictorySettings& settings) const { (void)settings; return false; }
-    virtual bool BeginVictory(const VictorySettings& settings) { (void)settings; return false; }
+    virtual bool CanBeginVictory(const VictoryAnimationSettings& settings) const { (void)settings; return false; }
+    virtual bool BeginVictory(const VictoryAnimationSettings& settings) { (void)settings; return false; }
     virtual void UpdateVictory(float deltaTime) { (void)deltaTime; }
     virtual bool IsVictoryFinished() const { return true; }
     // 勝利の決めポーズを最後の姿勢まで進める。演出を飛ばした時に使う。

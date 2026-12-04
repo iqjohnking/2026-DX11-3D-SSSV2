@@ -13,6 +13,8 @@
 #include "UI/HUD/GameUISettingsLoader.h"
 #include "UI/UiTextData.h"
 
+// ===== 準備 =====
+
 bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
 {
     m_IsActionHintsFailureReported = false;
@@ -34,15 +36,7 @@ bool GameUIManager::ApplyEditorSettings(const GameUISettings& settings, const Ui
 }
 #endif
 
-void GameUIManager::ApplySettings(const GameUISettings& settings, const UiTextData& texts)
-{
-    m_HealthUI.Initialize(settings.Health, texts.GetText(UiTextId::HudHealthLabel));
-    m_MeleeWarningUI.SetSettings(settings.MeleeWarning);
-    m_VictoryUI.Initialize(settings.Victory);
-    m_GameOverUI.Initialize(settings.GameOver);
-    m_JustEvadeSettings = settings.JustEvade;
-    m_ReferenceSize = {settings.ReferenceWidth, settings.ReferenceHeight};
-}
+// ===== 毎フレーム =====
 
 void GameUIManager::Update(float deltaTime, std::uint64_t lockOnTargetId)
 {
@@ -115,4 +109,16 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
             }
         }
     }
+}
+
+// ===== 細部 =====
+
+void GameUIManager::ApplySettings(const GameUISettings& settings, const UiTextData& texts)
+{
+    m_HealthUI.Initialize(settings.Health, texts.GetText(UiTextId::HudHealthLabel));
+    m_MeleeWarningUI.SetSettings(settings.MeleeWarning);
+    m_VictoryUI.Initialize(settings.Victory);
+    m_GameOverUI.Initialize(settings.GameOver);
+    m_JustEvadeSettings = settings.JustEvade;
+    m_ReferenceSize = {settings.ReferenceWidth, settings.ReferenceHeight};
 }

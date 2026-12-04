@@ -40,6 +40,8 @@ bool IsValidColor(const D2D1_COLOR_F& color)
 }
 }
 
+// ===== 準備 =====
+
 TextRenderer::~TextRenderer()
 {
     Shutdown();
@@ -77,54 +79,6 @@ HRESULT TextRenderer::Initialize(IDXGISurface* surface)
         Shutdown();
     }
     return result;
-}
-
-HRESULT TextRenderer::LoadFonts()
-{
-    // モデルと同じ素材ルートを使い、作業フォルダーには依存しない。
-    std::string fontDirectory, error;
-    if (!AssetPath::Resolve("assets/font", fontDirectory, error))
-    {
-        OutputDebugStringA((error + "\n").c_str());
-        return E_FAIL;
-    }
-    const std::filesystem::path directory = std::filesystem::path(std::u8string(fontDirectory.begin(), fontDirectory.end()));
-    constexpr const wchar_t* files[] =
-    {
-        L"NotoSansJP-Regular.otf", L"NotoSansJP-Bold.otf", L"MelodyLine-free.otf"
-    };
-    ComPtr<IDWriteFontSetBuilder1> builder;
-    HRESULT result = m_WriteFactory->CreateFontSetBuilder(builder.GetAddressOf());
-    if (FAILED(result))
-    {
-        return result;
-    }
-    for (const wchar_t* file : files)
-    {
-        ComPtr<IDWriteFontFile> fontFile;
-        result = m_WriteFactory->CreateFontFileReference(
-            (directory / file).c_str(),
-            nullptr,
-            fontFile.GetAddressOf());
-        if (SUCCEEDED(result))
-        {
-            result = builder->AddFontFile(fontFile.Get());
-        }
-        if (FAILED(result))
-        {
-            return result;
-        }
-    }
-    // OS のフォントセット API を使い、独自 COM ローダーは持たない。
-    ComPtr<IDWriteFontSet> fontSet;
-    result = builder->CreateFontSet(fontSet.GetAddressOf());
-    if (FAILED(result))
-    {
-        return result;
-    }
-    return m_WriteFactory->CreateFontCollectionFromFontSet(
-        fontSet.Get(),
-        m_FontCollection.GetAddressOf());
 }
 
 HRESULT TextRenderer::SetFont(const TextStyle& style)
@@ -180,103 +134,11 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
     return S_OK;
 }
 
-HRESULT TextRenderer::RecreateRenderTarget(IDXGISurface* surface)
-{
-    if (!m_DrawFactory || !surface)
-    {
-        return E_UNEXPECTED;
-    }
-    ReleaseRenderTarget();
-    HRESULT result = S_OK;
-    // 96 DPI に固定して SpriteUI のピクセル座標と揃える。画面全体は不透明。
-    const D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
-        D2D1_RENDER_TARGET_TYPE_DEFAULT,
-        D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_IGNORE),
-        96.0f,
-        96.0f);
-    result = m_DrawFactory->CreateDxgiSurfaceRenderTarget(
-        surface,
-        properties,
-        m_RenderTarget.GetAddressOf());
-    if (SUCCEEDED(result))
-    {
-        m_RenderTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
-        const D2D1_SIZE_F size = m_RenderTarget->GetSize();
-        m_PixelSize = {size.width, size.height};
-        result = m_RenderTarget->CreateSolidColorBrush(
-            D2D1::ColorF(D2D1::ColorF::White),
-            m_Brush.GetAddressOf());
-    }
-    if (FAILED(result))
-    {
-        ReleaseRenderTarget();
-    }
-    return result;
-}
-
-void TextRenderer::ReleaseRenderTarget()
-{
-    // Layout の部分色ブラシも描画先を参照するため、先に提出済み文字を破棄する。
-    m_PendingText.clear();
-    m_Brush.Reset();
-    m_RenderTarget.Reset();
-}
-
-void TextRenderer::Shutdown()
-{
-    ReleaseRenderTarget();
-    m_TextFormat.Reset();
-    m_FontCollection.Reset();
-    m_WriteFactory.Reset();
-    m_DrawFactory.Reset();
-}
+// ===== 毎フレーム =====
 
 void TextRenderer::BeginFrame()
 {
     m_PendingText.clear();
-}
-
-HRESULT TextRenderer::CreateLayout(
-    const std::wstring& text,
-    const Vector2& size,
-    ComPtr<IDWriteTextLayout>& layout)
-{
-    if (!m_WriteFactory || !m_TextFormat)
-    {
-        return E_UNEXPECTED;
-    }
-    if (text.size() > (std::numeric_limits<UINT32>::max)() ||
-        !MathUtil::IsFinite(size) || size.x <= 0.0f || size.y <= 0.0f)
-    {
-        return E_INVALIDARG;
-    }
-    return m_WriteFactory->CreateTextLayout(
-        text.c_str(),
-        static_cast<UINT32>(text.size()),
-        m_TextFormat.Get(),
-        size.x,
-        size.y,
-        layout.GetAddressOf());
-}
-
-HRESULT TextRenderer::GetStringWidth(const std::wstring& text, float& outWidth)
-{
-    ComPtr<IDWriteTextLayout> layout;
-    HRESULT result = CreateLayout(text, m_PixelSize, layout);
-    if (SUCCEEDED(result))
-    {
-        result = layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-    }
-    DWRITE_TEXT_METRICS metrics{};
-    if (SUCCEEDED(result))
-    {
-        result = layout->GetMetrics(&metrics);
-    }
-    if (SUCCEEDED(result))
-    {
-        outWidth = metrics.widthIncludingTrailingWhitespace;
-    }
-    return result;
 }
 
 HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& position, bool isShadow)
@@ -295,43 +157,6 @@ HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& positi
     request.Style = m_Style;
     request.IsShadow = isShadow;
     m_PendingText.push_back(std::move(request));
-    return S_OK;
-}
-
-HRESULT TextRenderer::ConvertUtf8(std::string_view text, std::wstring& outText)
-{
-    if (text.size() > (std::numeric_limits<int>::max)())
-    {
-        return E_INVALIDARG;
-    }
-    if (text.empty())
-    {
-        outText.clear();
-        return S_OK;
-    }
-    const int length = MultiByteToWideChar(
-        CP_UTF8,
-        MB_ERR_INVALID_CHARS,
-        text.data(),
-        static_cast<int>(text.size()),
-        nullptr,
-        0);
-    if (!length)
-    {
-        return HRESULT_FROM_WIN32(GetLastError());
-    }
-    std::wstring wideText(static_cast<size_t>(length), L'\0');
-    if (!MultiByteToWideChar(
-        CP_UTF8,
-        MB_ERR_INVALID_CHARS,
-        text.data(),
-        static_cast<int>(text.size()),
-        wideText.data(),
-        length))
-    {
-        return HRESULT_FROM_WIN32(GetLastError());
-    }
-    outText = std::move(wideText);
     return S_OK;
 }
 
@@ -430,43 +255,6 @@ HRESULT TextRenderer::DrawStringPartial(
     return S_OK;
 }
 
-HRESULT TextRenderer::DrawRequest(const TextRequest& request)
-{
-    const D2D1_POINT_2F position = D2D1::Point2F(request.Position.x, request.Position.y);
-    if (request.IsShadow)
-    {
-        // 部分色を設定する前に影を描き、影まで本文色になることを防ぐ。
-        m_Brush->SetColor(request.Style.ShadowColor);
-        m_RenderTarget->DrawTextLayout(
-            D2D1::Point2F(
-            position.x + request.Style.ShadowOffset.x,
-            position.y + request.Style.ShadowOffset.y),
-            request.Layout.Get(),
-            m_Brush.Get(),
-            request.Options);
-    }
-    for (const PartialTextStyle& style : request.PartialStyles)
-    {
-        if (!style.IsColorUsed)
-        {
-            continue;
-        }
-        ComPtr<ID2D1SolidColorBrush> brush;
-        HRESULT result = m_RenderTarget->CreateSolidColorBrush(style.Color, brush.GetAddressOf());
-        if (SUCCEEDED(result))
-        {
-            result = request.Layout->SetDrawingEffect(brush.Get(), {style.Start, style.Length});
-        }
-        if (FAILED(result))
-        {
-            return result;
-        }
-    }
-    m_Brush->SetColor(request.Style.Color);
-    m_RenderTarget->DrawTextLayout(position, request.Layout.Get(), m_Brush.Get(), request.Options);
-    return S_OK;
-}
-
 HRESULT TextRenderer::DrawPending(IDXGISurface* surface)
 {
     if (m_PendingText.empty())
@@ -507,4 +295,224 @@ HRESULT TextRenderer::DrawPending(IDXGISurface* surface)
         return endResult;
     }
     return drawResult;
+}
+
+// ===== 終了 =====
+
+void TextRenderer::Shutdown()
+{
+    ReleaseRenderTarget();
+    m_TextFormat.Reset();
+    m_FontCollection.Reset();
+    m_WriteFactory.Reset();
+    m_DrawFactory.Reset();
+}
+
+// ===== 細部 =====
+
+HRESULT TextRenderer::LoadFonts()
+{
+    // モデルと同じ素材ルートを使い、作業フォルダーには依存しない。
+    std::string fontDirectory, error;
+    if (!AssetPath::Resolve("assets/font", fontDirectory, error))
+    {
+        OutputDebugStringA((error + "\n").c_str());
+        return E_FAIL;
+    }
+    const std::filesystem::path directory = std::filesystem::path(std::u8string(fontDirectory.begin(), fontDirectory.end()));
+    constexpr const wchar_t* files[] =
+    {
+        L"NotoSansJP-Regular.otf", L"NotoSansJP-Bold.otf", L"MelodyLine-free.otf"
+    };
+    ComPtr<IDWriteFontSetBuilder1> builder;
+    HRESULT result = m_WriteFactory->CreateFontSetBuilder(builder.GetAddressOf());
+    if (FAILED(result))
+    {
+        return result;
+    }
+    for (const wchar_t* file : files)
+    {
+        ComPtr<IDWriteFontFile> fontFile;
+        result = m_WriteFactory->CreateFontFileReference(
+            (directory / file).c_str(),
+            nullptr,
+            fontFile.GetAddressOf());
+        if (SUCCEEDED(result))
+        {
+            result = builder->AddFontFile(fontFile.Get());
+        }
+        if (FAILED(result))
+        {
+            return result;
+        }
+    }
+    // OS のフォントセット API を使い、独自 COM ローダーは持たない。
+    ComPtr<IDWriteFontSet> fontSet;
+    result = builder->CreateFontSet(fontSet.GetAddressOf());
+    if (FAILED(result))
+    {
+        return result;
+    }
+    return m_WriteFactory->CreateFontCollectionFromFontSet(
+        fontSet.Get(),
+        m_FontCollection.GetAddressOf());
+}
+
+HRESULT TextRenderer::RecreateRenderTarget(IDXGISurface* surface)
+{
+    if (!m_DrawFactory || !surface)
+    {
+        return E_UNEXPECTED;
+    }
+    ReleaseRenderTarget();
+    HRESULT result = S_OK;
+    // 96 DPI に固定して SpriteUI のピクセル座標と揃える。画面全体は不透明。
+    const D2D1_RENDER_TARGET_PROPERTIES properties = D2D1::RenderTargetProperties(
+        D2D1_RENDER_TARGET_TYPE_DEFAULT,
+        D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_IGNORE),
+        96.0f,
+        96.0f);
+    result = m_DrawFactory->CreateDxgiSurfaceRenderTarget(
+        surface,
+        properties,
+        m_RenderTarget.GetAddressOf());
+    if (SUCCEEDED(result))
+    {
+        m_RenderTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+        const D2D1_SIZE_F size = m_RenderTarget->GetSize();
+        m_PixelSize = {size.width, size.height};
+        result = m_RenderTarget->CreateSolidColorBrush(
+            D2D1::ColorF(D2D1::ColorF::White),
+            m_Brush.GetAddressOf());
+    }
+    if (FAILED(result))
+    {
+        ReleaseRenderTarget();
+    }
+    return result;
+}
+
+void TextRenderer::ReleaseRenderTarget()
+{
+    // Layout の部分色ブラシも描画先を参照するため、先に提出済み文字を破棄する。
+    m_PendingText.clear();
+    m_Brush.Reset();
+    m_RenderTarget.Reset();
+}
+
+HRESULT TextRenderer::CreateLayout(
+    const std::wstring& text,
+    const Vector2& size,
+    ComPtr<IDWriteTextLayout>& layout)
+{
+    if (!m_WriteFactory || !m_TextFormat)
+    {
+        return E_UNEXPECTED;
+    }
+    if (text.size() > (std::numeric_limits<UINT32>::max)() ||
+        !MathUtil::IsFinite(size) || size.x <= 0.0f || size.y <= 0.0f)
+    {
+        return E_INVALIDARG;
+    }
+    return m_WriteFactory->CreateTextLayout(
+        text.c_str(),
+        static_cast<UINT32>(text.size()),
+        m_TextFormat.Get(),
+        size.x,
+        size.y,
+        layout.GetAddressOf());
+}
+
+HRESULT TextRenderer::GetStringWidth(const std::wstring& text, float& outWidth)
+{
+    ComPtr<IDWriteTextLayout> layout;
+    HRESULT result = CreateLayout(text, m_PixelSize, layout);
+    if (SUCCEEDED(result))
+    {
+        result = layout->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+    }
+    DWRITE_TEXT_METRICS metrics{};
+    if (SUCCEEDED(result))
+    {
+        result = layout->GetMetrics(&metrics);
+    }
+    if (SUCCEEDED(result))
+    {
+        outWidth = metrics.widthIncludingTrailingWhitespace;
+    }
+    return result;
+}
+
+HRESULT TextRenderer::ConvertUtf8(std::string_view text, std::wstring& outText)
+{
+    if (text.size() > (std::numeric_limits<int>::max)())
+    {
+        return E_INVALIDARG;
+    }
+    if (text.empty())
+    {
+        outText.clear();
+        return S_OK;
+    }
+    const int length = MultiByteToWideChar(
+        CP_UTF8,
+        MB_ERR_INVALID_CHARS,
+        text.data(),
+        static_cast<int>(text.size()),
+        nullptr,
+        0);
+    if (!length)
+    {
+        return HRESULT_FROM_WIN32(GetLastError());
+    }
+    std::wstring wideText(static_cast<size_t>(length), L'\0');
+    if (!MultiByteToWideChar(
+        CP_UTF8,
+        MB_ERR_INVALID_CHARS,
+        text.data(),
+        static_cast<int>(text.size()),
+        wideText.data(),
+        length))
+    {
+        return HRESULT_FROM_WIN32(GetLastError());
+    }
+    outText = std::move(wideText);
+    return S_OK;
+}
+
+HRESULT TextRenderer::DrawRequest(const TextRequest& request)
+{
+    const D2D1_POINT_2F position = D2D1::Point2F(request.Position.x, request.Position.y);
+    if (request.IsShadow)
+    {
+        // 部分色を設定する前に影を描き、影まで本文色になることを防ぐ。
+        m_Brush->SetColor(request.Style.ShadowColor);
+        m_RenderTarget->DrawTextLayout(
+            D2D1::Point2F(
+            position.x + request.Style.ShadowOffset.x,
+            position.y + request.Style.ShadowOffset.y),
+            request.Layout.Get(),
+            m_Brush.Get(),
+            request.Options);
+    }
+    for (const PartialTextStyle& style : request.PartialStyles)
+    {
+        if (!style.IsColorUsed)
+        {
+            continue;
+        }
+        ComPtr<ID2D1SolidColorBrush> brush;
+        HRESULT result = m_RenderTarget->CreateSolidColorBrush(style.Color, brush.GetAddressOf());
+        if (SUCCEEDED(result))
+        {
+            result = request.Layout->SetDrawingEffect(brush.Get(), {style.Start, style.Length});
+        }
+        if (FAILED(result))
+        {
+            return result;
+        }
+    }
+    m_Brush->SetColor(request.Style.Color);
+    m_RenderTarget->DrawTextLayout(position, request.Layout.Get(), m_Brush.Get(), request.Options);
+    return S_OK;
 }

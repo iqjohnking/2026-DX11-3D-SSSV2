@@ -123,9 +123,9 @@ public:
     void Update(float deltaTime) override;
     void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
     void ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged) override;
-    void ApplyPlayerPreferences(const PlayerPreferencesData& preferences) override;
-    bool CanBeginVictory(const VictorySettings& settings) const override;
-    bool BeginVictory(const VictorySettings& settings) override;
+    void ApplyAppearancePreferences(const CharacterAppearancePreferences& preferences) override;
+    bool CanBeginVictory(const VictoryAnimationSettings& settings) const override;
+    bool BeginVictory(const VictoryAnimationSettings& settings) override;
     void UpdateVictory(float deltaTime) override;
     bool IsVictoryFinished() const override { return m_AnimationController.IsFinished(); }
     void FinishVictory() override { m_AnimationController.FinishVictory(); }

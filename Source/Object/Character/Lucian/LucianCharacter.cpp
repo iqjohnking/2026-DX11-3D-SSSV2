@@ -32,8 +32,6 @@
 #include "Graphics/Particles/ParticleEffectPresets.h"
 #include "Graphics/Particles/ParticleManager.h"
 
-#include "Core/Preferences/PlayerPreferences.h"
-
 #include "Input/InputActions.h"
 
 #include "File/JsonData.h"
@@ -48,7 +46,7 @@
 
 #include "Resource/ResourceManager.h"
 
-#include "Scene/Stage/Flow/VictorySettings.h"
+#include "Object/Character/VictoryAnimationSettings.h"
 
 namespace
 {
@@ -115,6 +113,9 @@ namespace
 }
 
 // ===== 初期化・設定・フレーム更新 =====
+
+// ===== 準備 =====
+
 // 最大体力は Initialize で設定ファイルから設定する。
 LucianCharacter::LucianCharacter(ObjectManager& objects, CollisionSystem& collision)
     : PlayableCharacterBase(1), m_Objects(objects), m_Collision(collision), m_ActionController(*this), m_LockOn(*this, objects), m_Drone(collision)
@@ -258,44 +259,60 @@ bool LucianCharacter::Initialize(std::string& error)
     return true;
 }
 
-bool LucianCharacter::BuildEventEffectEmitters(const LucianActionSettingsSet& actionSettingsSet,
-    EventEffectEmitters& outEmitters, std::string& error)
+bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
-    if (!LucianDataLoader::ValidateEventResources(actionSettingsSet, error)) return false;
+    if (cancelled.load()) return false;
 
-    EventEffectEmitters eventEffectEmitters;
-    for (const LucianActionSettings& actionSettings : actionSettingsSet.GetAllActionSettings())
+    LucianCharacterData data;
+    LucianAnimationDefinitionSet animationDefinitions;
+    if (!LucianDataLoader::LoadCharacter(data, error) || !LucianDataLoader::LoadAnimationDefinitions(animationDefinitions, error)) return false;
+
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
     {
-        std::map<std::string, std::size_t> countsInAction;
-        // 一つのActionの中で同じ名前を使う数だけ発射元を用意する。
-        const auto addEmitter = [&](const std::string& name)
-        {
-            std::vector<std::unique_ptr<ParticleEmitter>>& emitters = eventEffectEmitters[name];
-            if (++countsInAction[name] <= emitters.size()) return true;
+        error = "ResourceManager is unavailable.";
+        return false;
+    }
+    if (!resources->LoadSkinnedModel(kModelPath, error) || cancelled.load() ||
+        !resources->LoadTexture(kFaceSDFPath, error, TextureSamplingMode::Raw) ||
+        !resources->LoadTexture("assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png", error, TextureSamplingMode::Raw) ||
+        !resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
+    for (std::size_t index = 0; index < static_cast<std::size_t>(LucianAnimationState::Count); ++index)
+    {
+        if (cancelled.load()) return false;
 
-            ParticleEffectData effect;
-            std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-            if (!ParticleEffectPresets::Load(name, effect, error) || !emitter->Initialize(effect, error))
-            {
-                error = "Lucian event Effect:" + name + ": " + error;
-                return false;
-            }
-            emitters.push_back(std::move(emitter));
-            return true;
-        };
+        const LucianAnimationDefinition* animationDefinition = animationDefinitions.Find(static_cast<LucianAnimationState>(index));
+        if (!animationDefinition)
+        {
+            error = "Lucian animation definition is missing.";
+            return false;
+        }
+        if (!resources->LoadAnimationClip(kModelPath, std::string(LucianAnimationDefinitionSet::kDirectory) + animationDefinition->AnimationFile, error)) return false;
+        if (!animationDefinition->MirrorAnimationFile.empty() &&
+            !resources->LoadAnimationClip(kModelPath, std::string(LucianAnimationDefinitionSet::kDirectory) + animationDefinition->MirrorAnimationFile, error)) return false;
+    }
+    for (const LucianActionSettings& actionSettings : data.ActionSettings.GetAllActionSettings())
+    {
         for (const LucianActionEventDefinition& event : actionSettings.Events)
         {
             if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
-                !addEmitter(std::string(GetLucianActionEventResourceName(event.Name)))) return false;
+                !ParticleEffectPresets::Preload(std::string(GetLucianActionEventResourceName(event.Name)), cancelled, error)) return false;
         }
-        // 溜めを放した後の詰め寄りの間に出すエフェクトも、イベントと同じ発射元から出す。
         for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
         {
-            if (!level.RushEffect.empty() && !addEmitter(level.RushEffect)) return false;
+            if (!level.RushEffect.empty() && !ParticleEffectPresets::Preload(level.RushEffect, cancelled, error)) return false;
         }
     }
-    outEmitters = std::move(eventEffectEmitters);
-    return true;
+    if (!data.Sword.HitEffect.empty() && !ParticleEffectPresets::Preload(data.Sword.HitEffect, cancelled, error)) return false;
+    const std::string& droneHitEffect = data.Drone.Shooting.HitEffect;
+    if (!droneHitEffect.empty() && !ParticleEffectPresets::Preload(droneHitEffect, cancelled, error)) return false;
+    const std::string& droneMuzzleEffect = data.Drone.Shooting.MuzzleEffect;
+    if (!droneMuzzleEffect.empty() && !ParticleEffectPresets::Preload(droneMuzzleEffect, cancelled, error)) return false;
+
+    return ParticleEffectPresets::Preload(data.Death.Effect, cancelled, error) &&
+        LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
+        LucianAfterimages::PreloadResources(cancelled, error) &&
+        LucianDrone::PreloadResources(cancelled, error);
 }
 
 void LucianCharacter::SetTransform(const Transform& transform)
@@ -327,6 +344,221 @@ void LucianCharacter::SetTransform(const Transform& transform)
     UpdateAttackColliders();
     UpdateCombatColliders();
 }
+
+void LucianCharacter::ApplyAppearancePreferences(const CharacterAppearancePreferences& preferences)
+{
+    // タイトル演出は骨の揺れに固定し、通常ゲームの本機設定は書き換えない。
+    m_SecondaryMotion.SetSkirtBoneSpringEnabled(
+        m_IsActionPresentationActive || preferences.IsSkirtBoneSpringEnabled);
+}
+
+bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actionSettingsSet)
+{
+    if (!actionSettingsSet.IsValid() || !actionSettingsSet.IsCompatible(m_AnimationDefinitions)) return false;
+
+    // Actionの再生方法は、素材の性質（ループなど）と矛盾してはいけない。
+    for (std::size_t index = 0; index < LucianAnimationController::kAnimationStateCount; ++index)
+    {
+        const LucianAnimationState animationState = static_cast<LucianAnimationState>(index);
+        const LucianPlaybackSettings* playback = actionSettingsSet.FindPhasePlayback(animationState);
+        const LucianAnimationDefinition* animationDefinition = m_AnimationDefinitions.Find(animationState);
+        if (!playback) return false;
+
+        if (animationDefinition && !animationDefinition->IsCompatible(*playback)) return false;
+    }
+    m_ActionSettings = actionSettingsSet;
+    for (std::size_t index = 0; index < LucianAnimationController::kAnimationStateCount; ++index)
+    {
+        const LucianAnimationState animationState = static_cast<LucianAnimationState>(index);
+        const LucianPlaybackSettings* playback = m_ActionSettings.FindPhasePlayback(animationState);
+        if (!playback) return false;
+
+        m_Playbacks[index] = *playback;
+    }
+    m_AnimationController.ApplyPlaybackToAnimators();
+    // 重力は Movement の設定を維持し、ジャンプ初速だけをAction設定から渡す。
+    CharacterMovementComponent::Settings movementSettings = GetMovement().GetSettings();
+    movementSettings.JumpVelocity = m_ActionSettings.JumpStart.JumpVelocity;
+    GetMovement().SetSettings(movementSettings);
+    return true;
+}
+
+bool LucianCharacter::SetAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions)
+{
+    if (!m_ActionSettings.IsCompatible(animationDefinitions)) return false;
+
+    for (std::size_t index = 0; index < LucianAnimationController::kAnimationStateCount; ++index)
+    {
+        const LucianAnimationState animationState = static_cast<LucianAnimationState>(index);
+        const LucianAnimationDefinition* foundDefinition = animationDefinitions.Find(animationState);
+        if (!foundDefinition) return false;
+
+        const LucianAnimationDefinition& newDefinition = *foundDefinition;
+        if (!newDefinition.IsValid() || !newDefinition.IsCompatible(m_Playbacks[index])) return false;
+
+        const LucianAnimationDefinition* currentDefinition = m_AnimationDefinitions.Find(animationState);
+        if (m_AnimationController.HasAnimationClip(animationState) && (!currentDefinition || newDefinition.AnimationFile != currentDefinition->AnimationFile ||
+            newDefinition.MirrorAnimationFile != currentDefinition->MirrorAnimationFile))
+        {
+            return false;
+        }
+    }
+    m_AnimationDefinitions = animationDefinitions;
+    m_AnimationController.ApplyPlaybackToAnimators();
+    return true;
+}
+
+void LucianCharacter::SetMode(Mode mode)
+{
+    m_Mode = mode;
+    m_ActionController.ResetCombatIdleTime();
+}
+
+#if defined(_DEBUG)
+bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionSettingsSet,
+    const LucianAnimationDefinitionSet& animationDefinitions, std::string& error)
+{
+    error.clear();
+    if (!IsAlive() || !GetMovement().IsGrounded() || !m_Model)
+    {
+        error = "Apply settings while Lucian is alive and grounded.";
+        return false;
+    }
+    if (!actionSettingsSet.IsValid() || !actionSettingsSet.IsCompatible(animationDefinitions))
+    {
+        error = "Invalid actions or incompatible animation playback. Check phases, events and cancel windows.";
+        return false;
+    }
+    if (actionSettingsSet.JustEvadeAttackLift.InvisibleSeconds < m_SwordSlashes.GetSettings().MaxSeconds)
+    {
+        error = "actions.JustEvadeAttack.lift.invisibleSeconds must be at least swordSlashes.maxSeconds.";
+        return false;
+    }
+    LucianAnimationController::PlaybackTable playbacks{};
+    for (std::size_t index = 0; index < playbacks.size(); ++index)
+    {
+        const LucianPlaybackSettings* playback = actionSettingsSet.FindPhasePlayback(static_cast<LucianAnimationState>(index));
+        if (!playback)
+        {
+            error = "An animation has no action playback settings.";
+            return false;
+        }
+        playbacks[index] = *playback;
+    }
+    EventEffectEmitters emitters;
+    if (!BuildEventEffectEmitters(actionSettingsSet, emitters, error)) return false;
+
+    LucianAnimationController animationController;
+    if (!animationController.Initialize(kModelPath, m_Model->GetSkeleton(), animationDefinitions, playbacks, m_EditorFootIKSettings, error)) return false;
+
+    if (!animationController.ValidateActionEvents(actionSettingsSet, error)) return false;
+
+    animationController.SetTransitions(m_AnimationController.GetTransitions());
+
+    // 資源の準備が終わるまで現在のActionには触れない。借用先はローカル変数からメンバーへ戻す。
+    m_ActionController.CancelActionAndStopMovement();
+    StopEventEffects();
+    m_ActionSettings = actionSettingsSet;
+    m_AnimationDefinitions = animationDefinitions;
+    m_Playbacks = playbacks;
+    animationController.RebindDefinitionsAndPlaybacks(m_AnimationDefinitions, m_Playbacks);
+    m_AnimationController = std::move(animationController);
+    m_EventEffectEmitters = std::move(emitters);
+    CharacterMovementComponent::Settings movement = GetMovement().GetSettings();
+    movement.JumpVelocity = actionSettingsSet.JumpStart.JumpVelocity;
+    GetMovement().SetSettings(movement);
+    m_MeleeHitObjectIds.clear();
+    UpdateAttackColliders();
+    UpdateCombatColliders();
+    m_SecondaryMotion.ResetMotion();
+    UpdateWeapons(0.0f);
+    return true;
+}
+#endif
+
+void LucianCharacter::ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged)
+{
+    CharacterMovementComponent& movement = GetMovement();
+    const AreaMovementSettings& previous = movement.GetAreaMovementSettings();
+    // Free3D では移動設定が同じでも、カメラが変わると入力に対応するワールド方向が変わる。
+    const bool isFreeMoveBasisChanged = settings.Mode == AreaMovementMode::Free3D && isCameraMovementBasisChanged;
+    if (previous == settings && !isFreeMoveBasisChanged) return;
+
+    // 左右入力を軸に割り当てる区画が続くときは、入力を離さずに次の軸へ移れる。
+    const bool isHorizontalInputContinued = previous.Mode == AreaMovementMode::SideAxis &&
+        previous.IsSideAxisHorizontalInputEnabled && settings.Mode == AreaMovementMode::SideAxis &&
+        settings.IsSideAxisHorizontalInputEnabled;
+    movement.ApplyAreaMovementSettings(settings);
+    m_DirectionHoldRemaining = 0.0f;
+    if (!isHorizontalInputContinued && m_LastMoveInput.LengthSquared() > 1.0e-6f && m_LastMoveDirection.LengthSquared() > 1.0e-6f)
+    {
+        m_HeldMoveInput = m_LastMoveInput;
+        m_HeldMoveDirection = m_LastMoveDirection;
+        m_DirectionHoldRemaining = settings.DirectionHoldSeconds;
+    }
+}
+
+void LucianCharacter::ApplyRenderingSettings(const LucianRenderingSettings& settings)
+{
+    SetFaceSDFEnabled(settings.IsFaceSDFEnabled);
+    m_IsFaceCastShadowEnabled = settings.IsFaceCastShadowEnabled;
+    m_FaceShadowSampleOffset = settings.FaceShadowSampleOffset;
+    GetAlphaDitherParams() = settings.AlphaDither;
+}
+
+// ===== 開始 =====
+
+#if defined(_DEBUG)
+bool LucianCharacter::StartAnimationPreview(LucianAnimationState fromAnimation)
+{
+    if (!IsAlive() || !m_AnimationController.HasAnimationClip(fromAnimation)) return false;
+
+    m_ActionController.CancelActionAndStopMovement();
+    return m_AnimationController.StartPreview(fromAnimation);
+}
+#endif
+
+void LucianCharacter::StartCameraShot(const LucianCameraShotSettings& shot, bool isHeldThroughRun)
+{
+    // 別のフレームで始まった運鏡は置き換え、今の重みを新しい運鏡へ引き継ぐ。同じフレームの運鏡は並べて働かせる。
+    if (m_CameraShotFrame != m_CameraFrame || m_CameraShots.empty())
+    {
+        float carryWeight = 0.0f;
+        for (const ActiveCameraShot& active : m_CameraShots)
+        {
+            carryWeight = std::max(carryWeight, active.Weight);
+        }
+        m_CameraShots.clear();
+        m_CameraShotCarryWeight = carryWeight;
+        m_CameraShotFrame = m_CameraFrame;
+    }
+    ActiveCameraShot active;
+    active.Settings = shot;
+    active.IsHeldThroughRun = isHeldThroughRun;
+    active.StartWeight = m_CameraShotCarryWeight;
+    active.Weight = m_CameraShotCarryWeight;
+    m_CameraShots.push_back(active);
+}
+
+bool LucianCharacter::BeginVictory(const VictoryAnimationSettings& settings)
+{
+    if (!IsAlive() || !m_AnimationController.PlayVictory(settings.Name, settings.BlendSeconds, settings.Speed)) return false;
+
+    m_ActionController.CancelActionAndStopMovement();
+    StopEventEffects();
+    m_Drone.StopFiring();
+    m_LockOn.Clear();
+    m_JustEvadeMessageRemainingSeconds = 0.0f;
+    m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    m_ActionController.StopSlowMotion();
+    m_MeleeHitObjectIds.clear();
+    SetInputEnabled(false);
+    SetGameplayCamera(nullptr);
+    UpdateAttackColliders();
+    return true;
+}
+
+// ===== 毎フレーム =====
 
 void LucianCharacter::Update(float deltaTime)
 {
@@ -448,6 +680,156 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     }
 }
 
+void LucianCharacter::UpdateVictory(float deltaTime)
+{
+    if (!std::isfinite(deltaTime) || deltaTime < 0.0f || !IsAlive()) return;
+
+    const StageCollisionData& stage = m_Collision.CollectStageCollision();
+    // 空中で触れても地形には着地させる。戦闘入力・攻撃イベント・射撃は更新しない。
+    GetMovement().Update(GetTransform(), stage, Vector3::Zero, false, deltaTime);
+    m_AnimationController.Update(deltaTime);
+    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stage, deltaTime);
+    UpdateSecondaryMotion(deltaTime);
+    UpdateWeapons(deltaTime);
+    if (Collider* body = FindCollider(m_BodyColliderId))
+    {
+        body->capsule = GetMovement().GetCapsule();
+    }
+    UpdateAttackColliders();
+    UpdateCombatColliders();
+}
+
+LucianCharacter::ActionResult LucianCharacter::UpdateActionPresentation(const LucianActionController::Input& input,
+    std::optional<ActionState> action, const Vector3& direction, float deltaTime)
+{
+    m_IsActionPresentationActive = true;
+    m_PresentationInput = input;
+    m_PresentationAction = action;
+    m_PresentationDirection = direction;
+    m_PresentationActionResult = ActionResult::Rejected;
+    // Game が通常操作を無効にしていても、この更新内では演出の Action 要求を受ける。
+    SetGameInputEnabled(true);
+    UpdateFrame(deltaTime, deltaTime);
+    SetGameInputEnabled(false);
+    m_PresentationAction.reset();
+    return m_PresentationActionResult;
+}
+
+void LucianCharacter::Draw()
+{
+    if (!m_Model || !m_Shader) return;
+
+    const float deathOpacity = (IsAlive() ? 1.0f : m_DeathOpacity) * m_PresentationOpacity;
+    if (deathOpacity <= 0.0f) return;
+
+    // 剣と無人機にも同じフェードを渡し、付属物の見え方を揃える。
+    const AlphaDitherParams params = ResolveCameraDitherParams(m_CameraInteraction.GetSettings(), m_AlphaDitherParams);
+    const float cameraOpacity = m_CameraInteraction.GetOpacity() * deathOpacity;
+    const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
+    const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
+    const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
+    const Matrix modelWorld = hitWorld * swayOffset;
+    if (!IsHiddenByJustEvadeAttack())
+    {
+        ModelDrawSettings settings;
+        settings.AlphaDither = params;
+        settings.CameraOpacity = cameraOpacity;
+        settings.IsDoubleSided = true;
+        const FaceSDFDrawData face = GetFaceSDFDrawData(modelWorld);
+        const MeshRenderer* skirtMesh = m_SecondaryMotion.GetSkirtRenderMesh();
+        ModelRenderer::Draw(*m_Model, *m_Shader, modelWorld, m_Appearance, settings,
+            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SecondaryMotion.GetSkirtMeshIndex(), skirtMesh}, face);
+    }
+    m_Sword.DrawCopies(m_SwordSlashes.GetActivePoses(), params, cameraOpacity);
+    if (!m_SwordSlashes.IsOriginalSwordHidden())
+    {
+        m_Sword.Draw(params, cameraOpacity, gripShakeOffset * swayOffset);
+    }
+    m_Drone.Draw(params, cameraOpacity, gripShakeOffset);
+}
+
+void LucianCharacter::DrawShadow()
+{
+    if (!m_Model || !m_Shader) return;
+
+    const float deathOpacity = (IsAlive() ? 1.0f : m_DeathOpacity) * m_PresentationOpacity;
+    if (deathOpacity <= 0.0f) return;
+
+    // 髪・服は両面を投影し、更新済みの骨姿勢をそのまま使う。
+    const MeshRenderer* skirtMesh = m_SecondaryMotion.GetSkirtRenderMesh();
+    const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
+    const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
+    const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
+    if (!IsHiddenByJustEvadeAttack())
+    {
+        ModelRenderer::DrawShadow(*m_Model, *m_Shader, hitWorld * swayOffset,
+            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SecondaryMotion.GetSkirtMeshIndex(), skirtMesh}, true);
+    }
+    m_Sword.DrawCopiesShadow(m_SwordSlashes.GetActivePoses());
+    if (!m_SwordSlashes.IsOriginalSwordHidden())
+    {
+        m_Sword.DrawShadow(gripShakeOffset * swayOffset);
+    }
+    m_Drone.DrawShadow(gripShakeOffset);
+}
+
+// ===== 終了 =====
+
+#if defined(_DEBUG)
+void LucianCharacter::StopAnimationPreview()
+{
+    if (!IsAlive())
+    {
+        m_AnimationController.StopPreview(m_AnimationController.GetAnimationState());
+        return;
+    }
+    m_ActionController.CancelActionAndStopMovement();
+    m_AnimationController.StopPreview(IsCombatModeActive() ? LucianAnimationState::CombatIdle : LucianAnimationState::Idle);
+}
+#endif
+
+// ===== 細部 =====
+
+bool LucianCharacter::BuildEventEffectEmitters(const LucianActionSettingsSet& actionSettingsSet,
+    EventEffectEmitters& outEmitters, std::string& error)
+{
+    if (!LucianDataLoader::ValidateEventResources(actionSettingsSet, error)) return false;
+
+    EventEffectEmitters eventEffectEmitters;
+    for (const LucianActionSettings& actionSettings : actionSettingsSet.GetAllActionSettings())
+    {
+        std::map<std::string, std::size_t> countsInAction;
+        // 一つのActionの中で同じ名前を使う数だけ発射元を用意する。
+        const auto addEmitter = [&](const std::string& name)
+        {
+            std::vector<std::unique_ptr<ParticleEmitter>>& emitters = eventEffectEmitters[name];
+            if (++countsInAction[name] <= emitters.size()) return true;
+
+            ParticleEffectData effect;
+            std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+            if (!ParticleEffectPresets::Load(name, effect, error) || !emitter->Initialize(effect, error))
+            {
+                error = "Lucian event Effect:" + name + ": " + error;
+                return false;
+            }
+            emitters.push_back(std::move(emitter));
+            return true;
+        };
+        for (const LucianActionEventDefinition& event : actionSettings.Events)
+        {
+            if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
+                !addEmitter(std::string(GetLucianActionEventResourceName(event.Name)))) return false;
+        }
+        // 溜めを放した後の詰め寄りの間に出すエフェクトも、イベントと同じ発射元から出す。
+        for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
+        {
+            if (!level.RushEffect.empty() && !addEmitter(level.RushEffect)) return false;
+        }
+    }
+    outEmitters = std::move(eventEffectEmitters);
+    return true;
+}
+
 bool LucianCharacter::IsPodHoldGripActive() const
 {
     return m_ActionController.GetActionState() == ActionState::PodHold && m_Drone.IsInHand() && m_LeftHandNodeIndex >= 0;
@@ -472,76 +854,6 @@ void LucianCharacter::UpdateSecondaryMotion(float deltaTime)
     m_SecondaryMotion.Update(m_AnimationController, world, GetTransform().GetScale(), IsPodHoldGripActive(), deltaTime);
 }
 
-void LucianCharacter::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
-{
-    // タイトル演出は骨の揺れに固定し、通常ゲームの本機設定は書き換えない。
-    m_SecondaryMotion.SetSkirtBoneSpringEnabled(
-        m_IsActionPresentationActive || preferences.SkirtMotion == PlayerPreferencesData::kSkirtMotionBoneSpring);
-}
-
-bool LucianCharacter::SetActionSettings(const LucianActionSettingsSet& actionSettingsSet)
-{
-    if (!actionSettingsSet.IsValid() || !actionSettingsSet.IsCompatible(m_AnimationDefinitions)) return false;
-
-    // Actionの再生方法は、素材の性質（ループなど）と矛盾してはいけない。
-    for (std::size_t index = 0; index < LucianAnimationController::kAnimationStateCount; ++index)
-    {
-        const LucianAnimationState animationState = static_cast<LucianAnimationState>(index);
-        const LucianPlaybackSettings* playback = actionSettingsSet.FindPhasePlayback(animationState);
-        const LucianAnimationDefinition* animationDefinition = m_AnimationDefinitions.Find(animationState);
-        if (!playback) return false;
-
-        if (animationDefinition && !animationDefinition->IsCompatible(*playback)) return false;
-    }
-    m_ActionSettings = actionSettingsSet;
-    for (std::size_t index = 0; index < LucianAnimationController::kAnimationStateCount; ++index)
-    {
-        const LucianAnimationState animationState = static_cast<LucianAnimationState>(index);
-        const LucianPlaybackSettings* playback = m_ActionSettings.FindPhasePlayback(animationState);
-        if (!playback) return false;
-
-        m_Playbacks[index] = *playback;
-    }
-    m_AnimationController.ApplyPlaybackToAnimators();
-    // 重力は Movement の設定を維持し、ジャンプ初速だけをAction設定から渡す。
-    CharacterMovementComponent::Settings movementSettings = GetMovement().GetSettings();
-    movementSettings.JumpVelocity = m_ActionSettings.JumpStart.JumpVelocity;
-    GetMovement().SetSettings(movementSettings);
-    return true;
-}
-
-bool LucianCharacter::SetAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions)
-{
-    if (!m_ActionSettings.IsCompatible(animationDefinitions)) return false;
-
-    for (std::size_t index = 0; index < LucianAnimationController::kAnimationStateCount; ++index)
-    {
-        const LucianAnimationState animationState = static_cast<LucianAnimationState>(index);
-        const LucianAnimationDefinition* foundDefinition = animationDefinitions.Find(animationState);
-        if (!foundDefinition) return false;
-
-        const LucianAnimationDefinition& newDefinition = *foundDefinition;
-        if (!newDefinition.IsValid() || !newDefinition.IsCompatible(m_Playbacks[index])) return false;
-
-        const LucianAnimationDefinition* currentDefinition = m_AnimationDefinitions.Find(animationState);
-        if (m_AnimationController.HasAnimationClip(animationState) && (!currentDefinition || newDefinition.AnimationFile != currentDefinition->AnimationFile ||
-            newDefinition.MirrorAnimationFile != currentDefinition->MirrorAnimationFile))
-        {
-            return false;
-        }
-    }
-    m_AnimationDefinitions = animationDefinitions;
-    m_AnimationController.ApplyPlaybackToAnimators();
-    return true;
-}
-// ===== 操作モード・入力・Action要求 =====
-
-void LucianCharacter::SetMode(Mode mode)
-{
-    m_Mode = mode;
-    m_ActionController.ResetCombatIdleTime();
-}
-
 void LucianCharacter::GetActionHints(std::vector<ActionHint>& outHints) const
 {
     const std::shared_ptr<InputActions> actions = InputActions::GetInstance();
@@ -553,91 +865,6 @@ LucianCharacter::ActionResult LucianCharacter::TryStartAction(ActionState action
 {
     return m_ActionController.TryStart(actionState, direction);
 }
-
-#if defined(_DEBUG)
-bool LucianCharacter::ApplyEditorSettings(const LucianActionSettingsSet& actionSettingsSet,
-    const LucianAnimationDefinitionSet& animationDefinitions, std::string& error)
-{
-    error.clear();
-    if (!IsAlive() || !GetMovement().IsGrounded() || !m_Model)
-    {
-        error = "Apply settings while Lucian is alive and grounded.";
-        return false;
-    }
-    if (!actionSettingsSet.IsValid() || !actionSettingsSet.IsCompatible(animationDefinitions))
-    {
-        error = "Invalid actions or incompatible animation playback. Check phases, events and cancel windows.";
-        return false;
-    }
-    if (actionSettingsSet.JustEvadeAttackLift.InvisibleSeconds < m_SwordSlashes.GetSettings().MaxSeconds)
-    {
-        error = "actions.JustEvadeAttack.lift.invisibleSeconds must be at least swordSlashes.maxSeconds.";
-        return false;
-    }
-    LucianAnimationController::PlaybackTable playbacks{};
-    for (std::size_t index = 0; index < playbacks.size(); ++index)
-    {
-        const LucianPlaybackSettings* playback = actionSettingsSet.FindPhasePlayback(static_cast<LucianAnimationState>(index));
-        if (!playback)
-        {
-            error = "An animation has no action playback settings.";
-            return false;
-        }
-        playbacks[index] = *playback;
-    }
-    EventEffectEmitters emitters;
-    if (!BuildEventEffectEmitters(actionSettingsSet, emitters, error)) return false;
-
-    LucianAnimationController animationController;
-    if (!animationController.Initialize(kModelPath, m_Model->GetSkeleton(), animationDefinitions, playbacks, m_EditorFootIKSettings, error)) return false;
-
-    if (!animationController.ValidateActionEvents(actionSettingsSet, error)) return false;
-
-    animationController.SetTransitions(m_AnimationController.GetTransitions());
-
-    // 資源の準備が終わるまで現在のActionには触れない。借用先はローカル変数からメンバーへ戻す。
-    m_ActionController.CancelActionAndStopMovement();
-    StopEventEffects();
-    m_ActionSettings = actionSettingsSet;
-    m_AnimationDefinitions = animationDefinitions;
-    m_Playbacks = playbacks;
-    animationController.RebindDefinitionsAndPlaybacks(m_AnimationDefinitions, m_Playbacks);
-    m_AnimationController = std::move(animationController);
-    m_EventEffectEmitters = std::move(emitters);
-    CharacterMovementComponent::Settings movement = GetMovement().GetSettings();
-    movement.JumpVelocity = actionSettingsSet.JumpStart.JumpVelocity;
-    GetMovement().SetSettings(movement);
-    m_MeleeHitObjectIds.clear();
-    UpdateAttackColliders();
-    UpdateCombatColliders();
-    m_SecondaryMotion.ResetMotion();
-    UpdateWeapons(0.0f);
-    return true;
-}
-#endif
-
-#if defined(_DEBUG)
-bool LucianCharacter::StartAnimationPreview(LucianAnimationState fromAnimation)
-{
-    if (!IsAlive() || !m_AnimationController.HasAnimationClip(fromAnimation)) return false;
-
-    m_ActionController.CancelActionAndStopMovement();
-    return m_AnimationController.StartPreview(fromAnimation);
-}
-#endif
-
-#if defined(_DEBUG)
-void LucianCharacter::StopAnimationPreview()
-{
-    if (!IsAlive())
-    {
-        m_AnimationController.StopPreview(m_AnimationController.GetAnimationState());
-        return;
-    }
-    m_ActionController.CancelActionAndStopMovement();
-    m_AnimationController.StopPreview(IsCombatModeActive() ? LucianAnimationState::CombatIdle : LucianAnimationState::Idle);
-}
-#endif
 
 LucianActionController::Input LucianCharacter::ReadActionInput(const InputActions* input, const Vector3& moveInput) const
 {
@@ -660,29 +887,6 @@ LucianActionController::Input LucianCharacter::ReadActionInput(const InputAction
     result.IsLightAttackHeld = input->IsDown(InputAction::LightAttack);
     result.IsHeavyAttackHeld = input->IsDown(InputAction::HeavyAttack);
     return result;
-}
-
-// ===== 移動入力 =====
-void LucianCharacter::ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged)
-{
-    CharacterMovementComponent& movement = GetMovement();
-    const AreaMovementSettings& previous = movement.GetAreaMovementSettings();
-    // Free3D では移動設定が同じでも、カメラが変わると入力に対応するワールド方向が変わる。
-    const bool isFreeMoveBasisChanged = settings.Mode == AreaMovementMode::Free3D && isCameraMovementBasisChanged;
-    if (previous == settings && !isFreeMoveBasisChanged) return;
-
-    // 左右入力を軸に割り当てる区画が続くときは、入力を離さずに次の軸へ移れる。
-    const bool isHorizontalInputContinued = previous.Mode == AreaMovementMode::SideAxis &&
-        previous.IsSideAxisHorizontalInputEnabled && settings.Mode == AreaMovementMode::SideAxis &&
-        settings.IsSideAxisHorizontalInputEnabled;
-    movement.ApplyAreaMovementSettings(settings);
-    m_DirectionHoldRemaining = 0.0f;
-    if (!isHorizontalInputContinued && m_LastMoveInput.LengthSquared() > 1.0e-6f && m_LastMoveDirection.LengthSquared() > 1.0e-6f)
-    {
-        m_HeldMoveInput = m_LastMoveInput;
-        m_HeldMoveDirection = m_LastMoveDirection;
-        m_DirectionHoldRemaining = settings.DirectionHoldSeconds;
-    }
 }
 
 void LucianCharacter::UpdateAreaMovementInput(const Vector3& input, float deltaTime)
@@ -841,7 +1045,6 @@ std::optional<Vector3> LucianCharacter::GetLockOnCandidatePosition() const
     return m_LockOn.GetCandidatePosition(GetGameplayCamera());
 }
 
-// ===== インタラクション・ロックオン・補助入力 =====
 LucianCharacter::ActionResult LucianCharacter::TryInteract()
 {
     if (!IsAlive() || !IsInputEnabled()) return ActionResult::Rejected;
@@ -882,7 +1085,6 @@ void LucianCharacter::UpdateSelfDestructInput(bool isHeld, bool isReleased, floa
     // 未実装。長押し成立時に TryStartAction(SelfDestruct) を一度だけ要求する。
 }
 
-// ===== 装備・当たり判定の同期 =====
 // イベントが要求した粒子エフェクトを始め、所有するAction・Phaseが終わった循環エフェクトを止める。
 void LucianCharacter::UpdateEventEffects(float deltaTime)
 {
@@ -1355,14 +1557,6 @@ bool LucianCharacter::IsBlockedByStage(const Vector3& targetCenter) const
     return m_Collision.RaycastStage(trace, hitT) && hitT < 1.0f;
 }
 
-void LucianCharacter::ApplyRenderingSettings(const LucianRenderingSettings& settings)
-{
-    SetFaceSDFEnabled(settings.IsFaceSDFEnabled);
-    m_IsFaceCastShadowEnabled = settings.IsFaceCastShadowEnabled;
-    m_FaceShadowSampleOffset = settings.FaceShadowSampleOffset;
-    GetAlphaDitherParams() = settings.AlphaDither;
-}
-
 #if defined(_DEBUG)
 LucianRenderingSettings LucianCharacter::GetRenderingSettings() const
 {
@@ -1544,29 +1738,6 @@ void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isL
         m_DroneCameraBlend;
 }
 
-// ===== 特殊運鏡（Camera: イベント） =====
-void LucianCharacter::StartCameraShot(const LucianCameraShotSettings& shot, bool isHeldThroughRun)
-{
-    // 別のフレームで始まった運鏡は置き換え、今の重みを新しい運鏡へ引き継ぐ。同じフレームの運鏡は並べて働かせる。
-    if (m_CameraShotFrame != m_CameraFrame || m_CameraShots.empty())
-    {
-        float carryWeight = 0.0f;
-        for (const ActiveCameraShot& active : m_CameraShots)
-        {
-            carryWeight = std::max(carryWeight, active.Weight);
-        }
-        m_CameraShots.clear();
-        m_CameraShotCarryWeight = carryWeight;
-        m_CameraShotFrame = m_CameraFrame;
-    }
-    ActiveCameraShot active;
-    active.Settings = shot;
-    active.IsHeldThroughRun = isHeldThroughRun;
-    active.StartWeight = m_CameraShotCarryWeight;
-    active.Weight = m_CameraShotCarryWeight;
-    m_CameraShots.push_back(active);
-}
-
 void LucianCharacter::ReleaseCameraShot(CameraShotRelease release)
 {
     for (ActiveCameraShot& active : m_CameraShots)
@@ -1622,7 +1793,6 @@ CameraShotOffset LucianCharacter::GetCameraShotOffset() const
     return total;
 }
 
-// ===== 顔 SDF の設定とキャラクター描画 =====
 FaceSDFDrawData LucianCharacter::GetFaceSDFDrawData(const Matrix& modelWorld) const
 {
     FaceSDFDrawData face;
@@ -1648,40 +1818,6 @@ FaceSDFDrawData LucianCharacter::GetFaceSDFDrawData(const Matrix& modelWorld) co
     return face;
 }
 
-void LucianCharacter::Draw()
-{
-    if (!m_Model || !m_Shader) return;
-
-    const float deathOpacity = (IsAlive() ? 1.0f : m_DeathOpacity) * m_PresentationOpacity;
-    if (deathOpacity <= 0.0f) return;
-
-    // 剣と無人機にも同じフェードを渡し、付属物の見え方を揃える。
-    const AlphaDitherParams params = ResolveCameraDitherParams(m_CameraInteraction.GetSettings(), m_AlphaDitherParams);
-    const float cameraOpacity = m_CameraInteraction.GetOpacity() * deathOpacity;
-    const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
-    const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
-    const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
-    const Matrix modelWorld = hitWorld * swayOffset;
-    if (!IsHiddenByJustEvadeAttack())
-    {
-        ModelDrawSettings settings;
-        settings.AlphaDither = params;
-        settings.CameraOpacity = cameraOpacity;
-        settings.IsDoubleSided = true;
-        const FaceSDFDrawData face = GetFaceSDFDrawData(modelWorld);
-        const MeshRenderer* skirtMesh = m_SecondaryMotion.GetSkirtRenderMesh();
-        ModelRenderer::Draw(*m_Model, *m_Shader, modelWorld, m_Appearance, settings,
-            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SecondaryMotion.GetSkirtMeshIndex(), skirtMesh}, face);
-    }
-    m_Sword.DrawCopies(m_SwordSlashes.GetActivePoses(), params, cameraOpacity);
-    if (!m_SwordSlashes.IsOriginalSwordHidden())
-    {
-        m_Sword.Draw(params, cameraOpacity, gripShakeOffset * swayOffset);
-    }
-    m_Drone.Draw(params, cameraOpacity, gripShakeOffset);
-}
-
-// ===== ドローン攻撃・ダメージ・死亡処理 =====
 // ノックバックは被弾Actionとして扱い、Actionと先行入力を強制的に中断する。
 // 揺れだけの軽攻撃では、Actionも先行入力も維持する。
 void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
@@ -1694,144 +1830,9 @@ void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
     }
 }
 
-// ===== シャドウマップ用のキャラクター描画 =====
-void LucianCharacter::DrawShadow()
+bool LucianCharacter::CanBeginVictory(const VictoryAnimationSettings& settings) const
 {
-    if (!m_Model || !m_Shader) return;
-
-    const float deathOpacity = (IsAlive() ? 1.0f : m_DeathOpacity) * m_PresentationOpacity;
-    if (deathOpacity <= 0.0f) return;
-
-    // 髪・服は両面を投影し、更新済みの骨姿勢をそのまま使う。
-    const MeshRenderer* skirtMesh = m_SecondaryMotion.GetSkirtRenderMesh();
-    const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
-    const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
-    const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
-    if (!IsHiddenByJustEvadeAttack())
-    {
-        ModelRenderer::DrawShadow(*m_Model, *m_Shader, hitWorld * swayOffset,
-            m_SkinningPalette, m_AnimationController.GetBoneMatrices(), {m_SecondaryMotion.GetSkirtMeshIndex(), skirtMesh}, true);
-    }
-    m_Sword.DrawCopiesShadow(m_SwordSlashes.GetActivePoses());
-    if (!m_SwordSlashes.IsOriginalSwordHidden())
-    {
-        m_Sword.DrawShadow(gripShakeOffset * swayOffset);
-    }
-    m_Drone.DrawShadow(gripShakeOffset);
-}
-
-bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
-{
-    if (cancelled.load()) return false;
-
-    LucianCharacterData data;
-    LucianAnimationDefinitionSet animationDefinitions;
-    if (!LucianDataLoader::LoadCharacter(data, error) || !LucianDataLoader::LoadAnimationDefinitions(animationDefinitions, error)) return false;
-
-    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
-    if (!resources)
-    {
-        error = "ResourceManager is unavailable.";
-        return false;
-    }
-    if (!resources->LoadSkinnedModel(kModelPath, error) || cancelled.load() ||
-        !resources->LoadTexture(kFaceSDFPath, error, TextureSamplingMode::Raw) ||
-        !resources->LoadTexture("assets/model/DrHeart_Lucian_SF/TEX_Body--mask_1face0body.png", error, TextureSamplingMode::Raw) ||
-        !resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
-    for (std::size_t index = 0; index < static_cast<std::size_t>(LucianAnimationState::Count); ++index)
-    {
-        if (cancelled.load()) return false;
-
-        const LucianAnimationDefinition* animationDefinition = animationDefinitions.Find(static_cast<LucianAnimationState>(index));
-        if (!animationDefinition)
-        {
-            error = "Lucian animation definition is missing.";
-            return false;
-        }
-        if (!resources->LoadAnimationClip(kModelPath, std::string(LucianAnimationDefinitionSet::kDirectory) + animationDefinition->AnimationFile, error)) return false;
-        if (!animationDefinition->MirrorAnimationFile.empty() &&
-            !resources->LoadAnimationClip(kModelPath, std::string(LucianAnimationDefinitionSet::kDirectory) + animationDefinition->MirrorAnimationFile, error)) return false;
-    }
-    for (const LucianActionSettings& actionSettings : data.ActionSettings.GetAllActionSettings())
-    {
-        for (const LucianActionEventDefinition& event : actionSettings.Events)
-        {
-            if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
-                !ParticleEffectPresets::Preload(std::string(GetLucianActionEventResourceName(event.Name)), cancelled, error)) return false;
-        }
-        for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
-        {
-            if (!level.RushEffect.empty() && !ParticleEffectPresets::Preload(level.RushEffect, cancelled, error)) return false;
-        }
-    }
-    if (!data.Sword.HitEffect.empty() && !ParticleEffectPresets::Preload(data.Sword.HitEffect, cancelled, error)) return false;
-    const std::string& droneHitEffect = data.Drone.Shooting.HitEffect;
-    if (!droneHitEffect.empty() && !ParticleEffectPresets::Preload(droneHitEffect, cancelled, error)) return false;
-    const std::string& droneMuzzleEffect = data.Drone.Shooting.MuzzleEffect;
-    if (!droneMuzzleEffect.empty() && !ParticleEffectPresets::Preload(droneMuzzleEffect, cancelled, error)) return false;
-
-    return ParticleEffectPresets::Preload(data.Death.Effect, cancelled, error) &&
-        LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
-        LucianAfterimages::PreloadResources(cancelled, error) &&
-        LucianDrone::PreloadResources(cancelled, error);
-}
-
-bool LucianCharacter::CanBeginVictory(const VictorySettings& settings) const
-{
-    return m_AnimationController.IsVictoryAnimationAvailable(settings.Animation);
-}
-
-bool LucianCharacter::BeginVictory(const VictorySettings& settings)
-{
-    if (!IsAlive() || !m_AnimationController.PlayVictory(settings.Animation, settings.AnimationBlendSeconds, settings.AnimationSpeed)) return false;
-
-    m_ActionController.CancelActionAndStopMovement();
-    StopEventEffects();
-    m_Drone.StopFiring();
-    m_LockOn.Clear();
-    m_JustEvadeMessageRemainingSeconds = 0.0f;
-    m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
-    m_ActionController.StopSlowMotion();
-    m_MeleeHitObjectIds.clear();
-    SetInputEnabled(false);
-    SetGameplayCamera(nullptr);
-    UpdateAttackColliders();
-    return true;
-}
-
-void LucianCharacter::UpdateVictory(float deltaTime)
-{
-    if (!std::isfinite(deltaTime) || deltaTime < 0.0f || !IsAlive()) return;
-
-    const StageCollisionData& stage = m_Collision.CollectStageCollision();
-    // 空中で触れても地形には着地させる。戦闘入力・攻撃イベント・射撃は更新しない。
-    GetMovement().Update(GetTransform(), stage, Vector3::Zero, false, deltaTime);
-    m_AnimationController.Update(deltaTime);
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stage, deltaTime);
-    UpdateSecondaryMotion(deltaTime);
-    UpdateWeapons(deltaTime);
-    if (Collider* body = FindCollider(m_BodyColliderId))
-    {
-        body->capsule = GetMovement().GetCapsule();
-    }
-    UpdateAttackColliders();
-    UpdateCombatColliders();
-}
-
-LucianCharacter::ActionResult LucianCharacter::UpdateActionPresentation(const LucianActionController::Input& input,
-    std::optional<ActionState> action, const Vector3& direction, float deltaTime)
-{
-    m_IsActionPresentationActive = true;
-    m_PresentationInput = input;
-    m_PresentationAction = action;
-    m_PresentationDirection = direction;
-    m_PresentationActionResult = ActionResult::Rejected;
-    // Game が通常操作を無効にしていても、この更新内では演出の Action 要求を受ける。
-    SetGameInputEnabled(true);
-    UpdateFrame(deltaTime, deltaTime);
-    SetGameInputEnabled(false);
-    m_PresentationAction.reset();
-    return m_PresentationActionResult;
+    return m_AnimationController.IsVictoryAnimationAvailable(settings.Name);
 }
 
 void LucianCharacter::ResetActionPresentation(const Transform& transform)

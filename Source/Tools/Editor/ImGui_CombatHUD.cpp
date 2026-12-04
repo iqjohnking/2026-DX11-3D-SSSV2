@@ -60,27 +60,7 @@ namespace
     }
 }
 
-bool ImGui_CombatHUD::Apply(const nlohmann::ordered_json& document, GameUIManager& hud, const UiTextData& texts)
-{
-    const GameUISettings settings = GameUISettingsLoader::Decode(document);
-    m_Error.clear();
-    return hud.ApplyEditorSettings(settings, texts, m_Error);
-}
-
-void ImGui_CombatHUD::Reload(GameUIManager& hud, const UiTextData& texts)
-{
-    nlohmann::ordered_json document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(GameUISettingsLoader::kPath));
-    if (Apply(document, hud, texts))
-    {
-        // 旧設定にも、ゲームで使う初期値のスライダーを表示する。
-        if (!document.at("meleeWarning").contains("opacity"))
-        {
-            document.at("meleeWarning")["opacity"] = MeleeWarningUISettings{}.Opacity;
-        }
-        m_Saved = document;
-        m_Draft = std::move(document);
-    }
-}
+// ===== 毎フレーム =====
 
 void ImGui_CombatHUD::Draw(GameUIManager& hud, const UiTextData& texts, const Camera& camera, GameUIState& state)
 {
@@ -209,5 +189,29 @@ void ImGui_CombatHUD::Draw(GameUIManager& hud, const UiTextData& texts, const Ca
         }
         state.MeleeWarningPosition = camera.GetTarget();
         state.MeleeWarningProgress = m_WarningProgress;
+    }
+}
+
+// ===== 細部 =====
+
+bool ImGui_CombatHUD::Apply(const nlohmann::ordered_json& document, GameUIManager& hud, const UiTextData& texts)
+{
+    const GameUISettings settings = GameUISettingsLoader::Decode(document);
+    m_Error.clear();
+    return hud.ApplyEditorSettings(settings, texts, m_Error);
+}
+
+void ImGui_CombatHUD::Reload(GameUIManager& hud, const UiTextData& texts)
+{
+    nlohmann::ordered_json document = JsonFile::LoadOrdered(AssetPath::ResolveFilePath(GameUISettingsLoader::kPath));
+    if (Apply(document, hud, texts))
+    {
+        // 旧設定にも、ゲームで使う初期値のスライダーを表示する。
+        if (!document.at("meleeWarning").contains("opacity"))
+        {
+            document.at("meleeWarning")["opacity"] = MeleeWarningUISettings{}.Opacity;
+        }
+        m_Saved = document;
+        m_Draft = std::move(document);
     }
 }

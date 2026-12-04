@@ -6,7 +6,7 @@
 #include <string>
 #include <array>
 #include <SimpleMath.h>
-#include "Scene/SceneLightingSettings.h"
+#include "Graphics/Settings/LightingSettings.h"
 #include "Graphics/Material/AlphaDitherParams.h"
 
 struct InstanceOverride;

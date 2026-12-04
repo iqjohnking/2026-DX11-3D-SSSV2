@@ -27,10 +27,12 @@ std::shared_ptr<BulletManager> BulletManager::GetInstance()
     return instance;
 }
 
-// ===== 初期化と終了 =====
 // ParticleEmitter の完全な型が必要なため、生成と破棄はこのファイルで行う。
 BulletManager::BulletManager(CollisionSystem& collision) : m_Collision(collision) {}
+
 BulletManager::~BulletManager() = default;
+
+// ===== 準備 =====
 
 bool BulletManager::Initialize(std::string& error)
 {
@@ -64,69 +66,7 @@ bool BulletManager::Initialize(std::string& error)
     return true;
 }
 
-void BulletManager::Shutdown()
-{
-    Clear();
-    m_Styles.clear();
-    m_HitEffects.clear();
-    m_HitEmitters.clear();
-    m_Renderer.Shutdown();
-}
-
-void BulletManager::Clear()
-{
-    m_Bullets.clear();
-    m_Instances.clear();
-    // 発射済みの粒子は ParticleManager が扱う。発射元だけを捨てる。
-    for (std::unique_ptr<ParticleEmitter>& emitter : m_HitEmitters)
-    {
-        emitter.reset();
-    }
-}
-
-std::optional<std::uint32_t> BulletManager::FindStyle(const std::string& name) const
-{
-    const std::vector<BulletStyleSettings>::const_iterator found = std::find_if(m_Styles.begin(), m_Styles.end(),
-        [&name](const BulletStyleSettings& style) { return style.Name == name; });
-    if (found == m_Styles.end()) return std::nullopt;
-
-    return static_cast<std::uint32_t>(std::distance(m_Styles.begin(), found));
-}
-
-void BulletManager::Spawn(const Bullet& bullet)
-{
-    const bool isFinite = std::isfinite(bullet.Position.x) && std::isfinite(bullet.Position.y) &&
-        std::isfinite(bullet.Position.z) && std::isfinite(bullet.Velocity.x) &&
-        std::isfinite(bullet.Velocity.y) && std::isfinite(bullet.Velocity.z);
-    if (!isFinite || !(bullet.RemainingSeconds > 0.0f) || !(bullet.Radius > 0.0f) ||
-        bullet.StyleIndex >= m_Styles.size()) return;
-    // 同時に撃った弾の模様が揃わないよう、流れの開始位置をずらす。
-    std::uniform_real_distribution<float> offset(0.0f, 100.0f);
-    Bullet spawned = bullet;
-    spawned.AnimationTime = offset(m_Random);
-    spawned.AttackId = Collider{}.GetId();
-    spawned.JustEvadedTargets.clear();
-    m_Bullets.push_back(spawned);
-}
-
-// ===== 毎フレームの更新と描画 =====
-Bullet* BulletManager::FindBullet(ColliderId id)
-{
-    const std::vector<Bullet>::iterator found = std::find_if(m_Bullets.begin(), m_Bullets.end(), [id](const Bullet& bullet) { return bullet.AttackId == id; });
-    if (found != m_Bullets.end())
-    {
-        return &*found;
-    }
-    return nullptr;
-}
-
-void BulletManager::RecordJustEvade(ColliderId attackId, std::uint64_t targetId, bool isDamageIgnored)
-{
-    if (Bullet* bullet = FindBullet(attackId))
-    {
-        bullet->JustEvadedTargets.push_back({targetId, isDamageIgnored});
-    }
-}
+// ===== 毎フレーム =====
 
 void BulletManager::Update(float deltaTime)
 {
@@ -212,51 +152,6 @@ void BulletManager::Update(float deltaTime)
     }
 }
 
-void BulletManager::EmitHitEffect(std::uint32_t styleIndex, const Vector3& position, const Vector3& direction,
-    const Vector3& inheritedVelocity)
-{
-    if (styleIndex >= m_HitEffects.size() || styleIndex >= m_HitEmitters.size() ||
-        m_HitEffects[styleIndex].Layers.empty()) return;
-    std::unique_ptr<ParticleEmitter>& emitter = m_HitEmitters[styleIndex];
-    if (!emitter)
-    {
-        // 作成に失敗した発射元も残し、同じ場面で作り直しと報告を繰り返さない。
-        emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-        std::string error;
-        if (!emitter->Initialize(m_HitEffects[styleIndex], error))
-        {
-            OutputDebugStringA(("Bullet hit effect: " + error + "\n").c_str());
-        }
-    }
-    emitter->SetDirection(direction);
-    emitter->SetVelocity(inheritedVelocity);
-    emitter->EmitAt(position);
-}
-
-void BulletManager::EndFrame()
-{
-    std::erase_if(m_Bullets, [](const Bullet& bullet) { return bullet.RemainingSeconds <= 0.0f; });
-}
-
-void BulletManager::CollectInstances(BulletBlendMode blendMode)
-{
-    m_Instances.clear();
-    for (const Bullet& bullet : m_Bullets)
-    {
-        if (m_Styles[bullet.StyleIndex].BlendMode != blendMode)
-        {
-            continue;
-        }
-        BulletInstanceData instance;
-        instance.Position = bullet.Position;
-        instance.Radius = bullet.Radius;
-        instance.StyleIndex = bullet.StyleIndex;
-        instance.Intensity = bullet.Intensity;
-        instance.AnimationTime = bullet.AnimationTime;
-        m_Instances.push_back(instance);
-    }
-}
-
 void BulletManager::DrawOpaque()
 {
     if (m_Bullets.empty()) return;
@@ -284,4 +179,116 @@ void BulletManager::DrawTranslucent()
             return Vector3::DistanceSquared(a.Position, camera) > Vector3::DistanceSquared(b.Position, camera);
         });
     m_Renderer.Draw(m_Instances, BulletBlendMode::Alpha);
+}
+
+// ===== 終了 =====
+
+void BulletManager::Shutdown()
+{
+    Clear();
+    m_Styles.clear();
+    m_HitEffects.clear();
+    m_HitEmitters.clear();
+    m_Renderer.Shutdown();
+}
+
+void BulletManager::Clear()
+{
+    m_Bullets.clear();
+    m_Instances.clear();
+    // 発射済みの粒子は ParticleManager が扱う。発射元だけを捨てる。
+    for (std::unique_ptr<ParticleEmitter>& emitter : m_HitEmitters)
+    {
+        emitter.reset();
+    }
+}
+
+void BulletManager::EndFrame()
+{
+    std::erase_if(m_Bullets, [](const Bullet& bullet) { return bullet.RemainingSeconds <= 0.0f; });
+}
+
+// ===== 細部 =====
+
+std::optional<std::uint32_t> BulletManager::FindStyle(const std::string& name) const
+{
+    const std::vector<BulletStyleSettings>::const_iterator found = std::find_if(m_Styles.begin(), m_Styles.end(),
+        [&name](const BulletStyleSettings& style) { return style.Name == name; });
+    if (found == m_Styles.end()) return std::nullopt;
+
+    return static_cast<std::uint32_t>(std::distance(m_Styles.begin(), found));
+}
+
+void BulletManager::Spawn(const Bullet& bullet)
+{
+    const bool isFinite = std::isfinite(bullet.Position.x) && std::isfinite(bullet.Position.y) &&
+        std::isfinite(bullet.Position.z) && std::isfinite(bullet.Velocity.x) &&
+        std::isfinite(bullet.Velocity.y) && std::isfinite(bullet.Velocity.z);
+    if (!isFinite || !(bullet.RemainingSeconds > 0.0f) || !(bullet.Radius > 0.0f) ||
+        bullet.StyleIndex >= m_Styles.size()) return;
+    // 同時に撃った弾の模様が揃わないよう、流れの開始位置をずらす。
+    std::uniform_real_distribution<float> offset(0.0f, 100.0f);
+    Bullet spawned = bullet;
+    spawned.AnimationTime = offset(m_Random);
+    spawned.AttackId = Collider{}.GetId();
+    spawned.JustEvadedTargets.clear();
+    m_Bullets.push_back(spawned);
+}
+
+Bullet* BulletManager::FindBullet(ColliderId id)
+{
+    const std::vector<Bullet>::iterator found = std::find_if(m_Bullets.begin(), m_Bullets.end(), [id](const Bullet& bullet) { return bullet.AttackId == id; });
+    if (found != m_Bullets.end())
+    {
+        return &*found;
+    }
+    return nullptr;
+}
+
+void BulletManager::RecordJustEvade(ColliderId attackId, std::uint64_t targetId, bool isDamageIgnored)
+{
+    if (Bullet* bullet = FindBullet(attackId))
+    {
+        bullet->JustEvadedTargets.push_back({targetId, isDamageIgnored});
+    }
+}
+
+void BulletManager::EmitHitEffect(std::uint32_t styleIndex, const Vector3& position, const Vector3& direction,
+    const Vector3& inheritedVelocity)
+{
+    if (styleIndex >= m_HitEffects.size() || styleIndex >= m_HitEmitters.size() ||
+        m_HitEffects[styleIndex].Layers.empty()) return;
+    std::unique_ptr<ParticleEmitter>& emitter = m_HitEmitters[styleIndex];
+    if (!emitter)
+    {
+        // 作成に失敗した発射元も残し、同じ場面で作り直しと報告を繰り返さない。
+        emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+        std::string error;
+        if (!emitter->Initialize(m_HitEffects[styleIndex], error))
+        {
+            OutputDebugStringA(("Bullet hit effect: " + error + "\n").c_str());
+        }
+    }
+    emitter->SetDirection(direction);
+    emitter->SetVelocity(inheritedVelocity);
+    emitter->EmitAt(position);
+}
+
+void BulletManager::CollectInstances(BulletBlendMode blendMode)
+{
+    m_Instances.clear();
+    for (const Bullet& bullet : m_Bullets)
+    {
+        if (m_Styles[bullet.StyleIndex].BlendMode != blendMode)
+        {
+            continue;
+        }
+        BulletInstanceData instance;
+        instance.Position = bullet.Position;
+        instance.Radius = bullet.Radius;
+        instance.StyleIndex = bullet.StyleIndex;
+        instance.Intensity = bullet.Intensity;
+        instance.AnimationTime = bullet.AnimationTime;
+        m_Instances.push_back(instance);
+    }
 }

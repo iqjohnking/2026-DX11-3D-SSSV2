@@ -6,7 +6,6 @@
 #include <optional>
 #include <utility>
 
-
 #include "Input/InputActions.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
@@ -82,37 +81,13 @@ namespace
     }
 }
 
-bool GameplayCameraController::IsValidAreaCameraSettings(const AreaCameraSettings& settings)
+// ===== 準備 =====
+
+GameplayCameraController::GameplayCameraController(
+    const ObjectManager& objects,
+    std::weak_ptr<PlayableCharacterBase> target)
+    : m_Objects(objects), m_Target(std::move(target))
 {
-    if (!IsValidControllerSettings(settings.Controller) ||
-        (settings.Mode != AreaCameraMode::Orbit && settings.Mode != AreaCameraMode::FixedAngle) ||
-        (settings.InputMode != AreaCameraInputMode::Orbit && settings.InputMode != AreaCameraInputMode::LookAhead &&
-            settings.InputMode != AreaCameraInputMode::None) ||
-        (settings.Mode == AreaCameraMode::FixedAngle && settings.InputMode == AreaCameraInputMode::Orbit) ||
-        !std::isfinite(settings.FieldOfViewDegrees) || settings.FieldOfViewDegrees < 1.0f || settings.FieldOfViewDegrees > 179.0f ||
-        !std::isfinite(settings.YawDegrees) || !std::isfinite(settings.PitchDegrees) ||
-        settings.PitchDegrees < -88.0f || settings.PitchDegrees > 88.0f ||
-        !std::isfinite(settings.AngleSmoothSpeed) || settings.AngleSmoothSpeed < 0.0f ||
-        !std::isfinite(settings.FieldOfViewSmoothSpeed) || settings.FieldOfViewSmoothSpeed < 0.0f ||
-        (settings.LookAheadSpace != AreaLookAheadSpace::CameraLocal && settings.LookAheadSpace != AreaLookAheadSpace::WorldXZ) ||
-        !std::isfinite(settings.LookAheadMaxOffset.x) || settings.LookAheadMaxOffset.x < 0.0f ||
-        !std::isfinite(settings.LookAheadMaxOffset.y) || settings.LookAheadMaxOffset.y < 0.0f ||
-        !std::isfinite(settings.LookAheadSmoothSpeed) || settings.LookAheadSmoothSpeed < 0.0f)
-    {
-        return false;
-    }
-    if (settings.PositionYaw)
-    {
-        const CameraPositionYawSettings& yaw = *settings.PositionYaw;
-        const float lengthSquared = Vector3(yaw.End.x - yaw.Start.x, 0.0f, yaw.End.z - yaw.Start.z).LengthSquared();
-        if (settings.Mode != AreaCameraMode::FixedAngle || !std::isfinite(lengthSquared) ||
-            lengthSquared <= 1.0e-6f || !std::isfinite(yaw.EndYawDegrees))
-        {
-            return false;
-        }
-    }
-    CameraArm arm;
-    return arm.SetSettings(settings.Arm);
 }
 
 bool GameplayCameraController::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
@@ -131,21 +106,6 @@ bool GameplayCameraController::ApplyAreaCameraSettings(const AreaCameraSettings&
     return true;
 }
 
-AreaCameraSettings GameplayCameraController::GetAreaCameraSettings() const
-{
-    AreaCameraSettings settings = m_AreaSettings;
-    settings.Controller = m_Settings;
-    settings.Arm = m_Arm.GetSettings();
-    return settings;
-}
-
-GameplayCameraController::GameplayCameraController(
-    const ObjectManager& objects,
-    std::weak_ptr<PlayableCharacterBase> target)
-    : m_Objects(objects), m_Target(std::move(target))
-{
-}
-
 bool GameplayCameraController::SetSettings(const GameplayCameraControllerSettings& settings)
 {
     if (!IsValidControllerSettings(settings)) return false;
@@ -157,6 +117,8 @@ bool GameplayCameraController::SetSettings(const GameplayCameraControllerSetting
         DirectX::XMConvertToRadians(settings.MaxPitchDegrees));
     return true;
 }
+
+// ===== 開始 =====
 
 void GameplayCameraController::ResetFromCamera(const Camera& camera)
 {
@@ -179,6 +141,8 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
     m_ShotYawRadians = 0.0f;
     m_Arm.ResetState();
 }
+
+// ===== 毎フレーム =====
 
 // 手法の用語は機能説明書 04_camera の 4.10 を参照。
 // 4.1 ゲームプレイ用・フリー・勝利用コントローラーの切り替えは CameraManager が行う。
@@ -287,13 +251,13 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         Vector3 look = input->GetValue(InputAction::CameraLook);
         Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
         // Area の基準値は書き換えず、プレイヤーの入力倍率を各入力元へ加える。
-        look.x *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.IsLookXInverted ? -1.0f : 1.0f);
-        look.y *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.IsLookYInverted ? -1.0f : 1.0f);
-        mouse.x *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.IsMouseXInverted ? -1.0f : 1.0f);
-        mouse.y *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.IsMouseYInverted ? -1.0f : 1.0f);
+        look.x *= m_Preferences.LookSensitivity * (m_Preferences.IsLookXInverted ? -1.0f : 1.0f);
+        look.y *= m_Preferences.LookSensitivity * (m_Preferences.IsLookYInverted ? -1.0f : 1.0f);
+        mouse.x *= m_Preferences.MouseSensitivity * (m_Preferences.IsMouseXInverted ? -1.0f : 1.0f);
+        mouse.y *= m_Preferences.MouseSensitivity * (m_Preferences.IsMouseYInverted ? -1.0f : 1.0f);
         // 4.6 カメラ基準の移動中は、手動の視点入力がないときだけ主役へ向けて自動旋回する。
         const Vector3 velocity = player->GetMovement().GetVelocity();
-        if (m_PlayerPreferences.IsCameraViewMovementEnabled && canLockCamera && player->IsAlive() && player->IsInputEnabled() &&
+        if (m_Preferences.IsCameraViewMovementEnabled && canLockCamera && player->IsAlive() && player->IsInputEnabled() &&
             look.LengthSquared() == 0.0f && mouse.LengthSquared() == 0.0f &&
             input->GetValue(InputAction::Move).LengthSquared() > 1.0e-6f &&
             velocity.x * velocity.x + velocity.z * velocity.z > 1.0e-6f)
@@ -333,10 +297,10 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
         Vector3 look = input->GetValue(InputAction::CameraLook);
         Vector3 mouse = input->GetValue(InputAction::MouseLookDelta);
         // Area の基準値は書き換えず、プレイヤーの入力倍率を各入力元へ加える。
-        look.x *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.IsLookXInverted ? -1.0f : 1.0f);
-        look.y *= m_PlayerPreferences.LookSensitivity * (m_PlayerPreferences.IsLookYInverted ? -1.0f : 1.0f);
-        mouse.x *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.IsMouseXInverted ? -1.0f : 1.0f);
-        mouse.y *= m_PlayerPreferences.MouseSensitivity * (m_PlayerPreferences.IsMouseYInverted ? -1.0f : 1.0f);
+        look.x *= m_Preferences.LookSensitivity * (m_Preferences.IsLookXInverted ? -1.0f : 1.0f);
+        look.y *= m_Preferences.LookSensitivity * (m_Preferences.IsLookYInverted ? -1.0f : 1.0f);
+        mouse.x *= m_Preferences.MouseSensitivity * (m_Preferences.IsMouseXInverted ? -1.0f : 1.0f);
+        mouse.y *= m_Preferences.MouseSensitivity * (m_Preferences.IsMouseYInverted ? -1.0f : 1.0f);
         // 4.6 LookAhead は注視点の目標オフセットを指定する。角速度と違い、入力には経過時間を掛けない。
         const float horizontal = std::clamp(look.x + mouse.x * m_Settings.MouseRadiansPerPixel, -1.0f, 1.0f) *
             ((m_Settings.IsXInverted) ? -1.0f : 1.0f);
@@ -577,4 +541,47 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     {
         camera.SetPerspective(shotFov, camera.GetNearPlane(), camera.GetFarPlane());
     }
+}
+
+// ===== 細部 =====
+
+bool GameplayCameraController::IsValidAreaCameraSettings(const AreaCameraSettings& settings)
+{
+    if (!IsValidControllerSettings(settings.Controller) ||
+        (settings.Mode != AreaCameraMode::Orbit && settings.Mode != AreaCameraMode::FixedAngle) ||
+        (settings.InputMode != AreaCameraInputMode::Orbit && settings.InputMode != AreaCameraInputMode::LookAhead &&
+            settings.InputMode != AreaCameraInputMode::None) ||
+        (settings.Mode == AreaCameraMode::FixedAngle && settings.InputMode == AreaCameraInputMode::Orbit) ||
+        !std::isfinite(settings.FieldOfViewDegrees) || settings.FieldOfViewDegrees < 1.0f || settings.FieldOfViewDegrees > 179.0f ||
+        !std::isfinite(settings.YawDegrees) || !std::isfinite(settings.PitchDegrees) ||
+        settings.PitchDegrees < -88.0f || settings.PitchDegrees > 88.0f ||
+        !std::isfinite(settings.AngleSmoothSpeed) || settings.AngleSmoothSpeed < 0.0f ||
+        !std::isfinite(settings.FieldOfViewSmoothSpeed) || settings.FieldOfViewSmoothSpeed < 0.0f ||
+        (settings.LookAheadSpace != AreaLookAheadSpace::CameraLocal && settings.LookAheadSpace != AreaLookAheadSpace::WorldXZ) ||
+        !std::isfinite(settings.LookAheadMaxOffset.x) || settings.LookAheadMaxOffset.x < 0.0f ||
+        !std::isfinite(settings.LookAheadMaxOffset.y) || settings.LookAheadMaxOffset.y < 0.0f ||
+        !std::isfinite(settings.LookAheadSmoothSpeed) || settings.LookAheadSmoothSpeed < 0.0f)
+    {
+        return false;
+    }
+    if (settings.PositionYaw)
+    {
+        const CameraPositionYawSettings& yaw = *settings.PositionYaw;
+        const float lengthSquared = Vector3(yaw.End.x - yaw.Start.x, 0.0f, yaw.End.z - yaw.Start.z).LengthSquared();
+        if (settings.Mode != AreaCameraMode::FixedAngle || !std::isfinite(lengthSquared) ||
+            lengthSquared <= 1.0e-6f || !std::isfinite(yaw.EndYawDegrees))
+        {
+            return false;
+        }
+    }
+    CameraArm arm;
+    return arm.SetSettings(settings.Arm);
+}
+
+AreaCameraSettings GameplayCameraController::GetAreaCameraSettings() const
+{
+    AreaCameraSettings settings = m_AreaSettings;
+    settings.Controller = m_Settings;
+    settings.Arm = m_Arm.GetSettings();
+    return settings;
 }

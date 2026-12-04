@@ -46,6 +46,8 @@ namespace
     constexpr const char* kPixelShaderPath = "shader/AfterimagePS.cso";
 }
 
+// ===== 準備 =====
+
 bool LucianAfterimages::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     if (cancelled.load()) return false;
@@ -75,19 +77,6 @@ bool LucianAfterimages::Initialize(std::shared_ptr<const SkinnedModel> model, co
     return true;
 }
 
-void LucianAfterimages::Begin(const Matrix& modelWorld, const Vector3& forward)
-{
-    if (!m_Model || m_Settings.FlightSeconds <= 0.0f) return;
-
-    const Vector3 right = Vector3::Up.Cross(forward);
-    m_Directions = {forward, -forward, right, -right};
-    m_ModelWorld = modelWorld;
-    m_Anchor = modelWorld.Translation();
-    m_Bones.clear();
-    m_ElapsedSeconds = 0.0f;
-    m_IsPlaying = true;
-}
-
 void LucianAfterimages::SetPose(const Matrix& modelWorld, const std::vector<Matrix>& bones, const OutlineSettings& outline)
 {
     if (!m_IsPlaying) return;
@@ -106,6 +95,23 @@ void LucianAfterimages::SetPose(const Matrix& modelWorld, const std::vector<Matr
     m_Appearance.Outline.NearExpansion *= m_Settings.OutlineWidthScale;
     m_Appearance.Outline.FarExpansion *= m_Settings.OutlineWidthScale;
 }
+
+// ===== 開始 =====
+
+void LucianAfterimages::Begin(const Matrix& modelWorld, const Vector3& forward)
+{
+    if (!m_Model || m_Settings.FlightSeconds <= 0.0f) return;
+
+    const Vector3 right = Vector3::Up.Cross(forward);
+    m_Directions = {forward, -forward, right, -right};
+    m_ModelWorld = modelWorld;
+    m_Anchor = modelWorld.Translation();
+    m_Bones.clear();
+    m_ElapsedSeconds = 0.0f;
+    m_IsPlaying = true;
+}
+
+// ===== 毎フレーム =====
 
 void LucianAfterimages::UpdateFrame(float, float realDeltaTime)
 {

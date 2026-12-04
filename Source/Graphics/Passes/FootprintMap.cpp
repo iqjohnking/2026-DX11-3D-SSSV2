@@ -40,51 +40,7 @@ namespace
     static_assert(sizeof(TerrainBuffer) == 32);
 }
 
-void FootprintMap::Clear()
-{
-    m_Stamps.clear();
-    m_PendingSeconds = 0.0f;
-    m_IsClearPending = true;
-    m_HasCenter = false;
-}
-
-HRESULT FootprintMap::EnsureResources(Renderer& renderer)
-{
-    if (m_IsReady) return S_OK;
-
-    ID3D11Device* device = renderer.GetDevice();
-    if (!device) return E_UNEXPECTED;
-
-    HRESULT result = m_Pass.Initialize(renderer, "shader/FootprintUpdatePS.cso", sizeof(UpdateBuffer));
-    if (FAILED(result)) return result;
-
-    // 8 bit では毎フレームの減衰が丸めで止まるため、半精度にする。
-    D3D11_TEXTURE2D_DESC desc{};
-    desc.Width = desc.Height = kResolution;
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R16G16_FLOAT;
-    desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-    for (std::size_t i = 0; i < m_Targets.size(); ++i)
-    {
-        Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
-        result = device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf());
-        if (SUCCEEDED(result)) result = device->CreateRenderTargetView(texture.Get(), nullptr, m_Targets[i].GetAddressOf());
-        if (SUCCEEDED(result)) result = device->CreateShaderResourceView(texture.Get(), nullptr, m_Views[i].GetAddressOf());
-        if (FAILED(result)) return result;
-    }
-    D3D11_BUFFER_DESC bufferDesc{};
-    bufferDesc.ByteWidth = sizeof(TerrainBuffer);
-    bufferDesc.Usage = D3D11_USAGE_DEFAULT;
-    bufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-    result = device->CreateBuffer(&bufferDesc, nullptr, m_TerrainBuffer.GetAddressOf());
-    if (FAILED(result)) return result;
-
-    m_IsReady = true;
-    return S_OK;
-}
+// ===== 毎フレーム =====
 
 HRESULT FootprintMap::Update(Renderer& renderer, const Vector3& center)
 {
@@ -150,6 +106,56 @@ HRESULT FootprintMap::Update(Renderer& renderer, const Vector3& center)
     m_Current = next;
     const TerrainBuffer terrain{data.Origin, texel, m_Settings.WindowSize, m_Settings.Depth, m_Settings.RimHeight, m_Settings.Darken, 0.0f};
     context->UpdateSubresource(m_TerrainBuffer.Get(), 0, nullptr, &terrain, 0, 0);
+    return S_OK;
+}
+
+// ===== 終了 =====
+
+void FootprintMap::Clear()
+{
+    m_Stamps.clear();
+    m_PendingSeconds = 0.0f;
+    m_IsClearPending = true;
+    m_HasCenter = false;
+}
+
+// ===== 細部 =====
+
+HRESULT FootprintMap::EnsureResources(Renderer& renderer)
+{
+    if (m_IsReady) return S_OK;
+
+    ID3D11Device* device = renderer.GetDevice();
+    if (!device) return E_UNEXPECTED;
+
+    HRESULT result = m_Pass.Initialize(renderer, "shader/FootprintUpdatePS.cso", sizeof(UpdateBuffer));
+    if (FAILED(result)) return result;
+
+    // 8 bit では毎フレームの減衰が丸めで止まるため、半精度にする。
+    D3D11_TEXTURE2D_DESC desc{};
+    desc.Width = desc.Height = kResolution;
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_R16G16_FLOAT;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    for (std::size_t i = 0; i < m_Targets.size(); ++i)
+    {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+        result = device->CreateTexture2D(&desc, nullptr, texture.GetAddressOf());
+        if (SUCCEEDED(result)) result = device->CreateRenderTargetView(texture.Get(), nullptr, m_Targets[i].GetAddressOf());
+        if (SUCCEEDED(result)) result = device->CreateShaderResourceView(texture.Get(), nullptr, m_Views[i].GetAddressOf());
+        if (FAILED(result)) return result;
+    }
+    D3D11_BUFFER_DESC bufferDesc{};
+    bufferDesc.ByteWidth = sizeof(TerrainBuffer);
+    bufferDesc.Usage = D3D11_USAGE_DEFAULT;
+    bufferDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    result = device->CreateBuffer(&bufferDesc, nullptr, m_TerrainBuffer.GetAddressOf());
+    if (FAILED(result)) return result;
+
+    m_IsReady = true;
     return S_OK;
 }
 

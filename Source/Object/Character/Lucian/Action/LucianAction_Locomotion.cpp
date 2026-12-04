@@ -38,6 +38,8 @@ namespace
     }
 }
 
+// ===== 開始 =====
+
 // 地上ジャンプは要求だけを立てる。速度と表示は、この後の移動更新で一度だけ適用する。
 bool LucianActionController::BeginJumpStart()
 {
@@ -104,50 +106,7 @@ bool LucianActionController::BeginLocomotionAction(ActionState actionState)
     return true;
 }
 
-// 地上でActionが終わった後の表示。前方ダッシュからの Run 接続意図も同じ規則で読む。
-LucianAnimationState LucianActionController::GetGroundAnimation(const Input& input) const
-{
-    const bool hasMoveInput = HasDirection(input.Direction);
-    const bool isRun = m_HasRunIntent || CanContinueDashAsRun(input.Direction);
-    // 地上でActionが終わった後に表示する通常状態。
-    if (!hasMoveInput)
-    {
-        if (m_Character.IsCombatModeActive())
-        {
-            return Animation::CombatIdle;
-        }
-        return Animation::Idle;
-    }
-    if (input.IsWalkRequested && !m_HasRunIntent)
-    {
-        return Animation::Walk;
-    }
-    if (isRun)
-    {
-        return Animation::Run;
-    }
-    return Animation::Jog;
-}
-
-// 通常状態の先行表示。正式な跳躍・着地・収刀の時刻は変更しない。
-void LucianActionController::SelectLocomotionEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const
-{
-    const LucianAnimationController& animationController = m_Character.m_AnimationController;
-    const CharacterMovementComponent& movement = m_Character.GetMovement();
-    if (!movement.IsGrounded() && animationController.GetAnimationState() == Animation::JumpStart)
-    {
-        earlyTransitionTarget.Animation = Animation::AirIdle;
-    }
-    else if (movement.IsGrounded() &&
-        (animationController.GetAnimationState() == Animation::Land || animationController.GetAnimationState() == Animation::RunToStop))
-    {
-        earlyTransitionTarget.Animation = GetGroundAnimation(input);
-    }
-    else if (animationController.GetAnimationState() == Animation::CombatIdle && !HasDirection(input.Direction) && movement.IsGrounded())
-    {
-        earlyTransitionTarget.Animation = Animation::Idle;
-    }
-}
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
 
 void LucianActionController::ApplyMovement(
     float deltaTime,
@@ -156,35 +115,11 @@ void LucianActionController::ApplyMovement(
     float attackMoveSpeed)
 {
     CharacterMovementComponent& movement = m_Character.GetMovement();
+    MoveStep step{stageCollision, movementInput, deltaTime, attackMoveSpeed};
     // 空中Actionは自身の移動だけを行う。通常移動の旋回・レール補正・ジャンプ先行入力は適用しない。
     if (IsAirAction(m_ActionState))
     {
-        if (m_ActionState == ActionState::AirDashForward || m_ActionState == ActionState::AirDashBackward)
-        {
-            const Vector3 velocity = UpdateDashVelocity(deltaTime, movementInput);
-            const AreaMovementMode areaMode = movement.GetAreaMovementSettings().Mode;
-            const bool isAxisConstrained = areaMode == AreaMovementMode::SideAxis || areaMode == AreaMovementMode::Rail;
-            // 回避の間は高度を保つ（上下速度 0）。終わった後は通常の重力が速さ 0 から始まり、跳躍の頂点のように落ち始める。
-            constexpr float kHoldAltitude = 0.0f;
-            movement.Update(m_Character.GetTransform(), stageCollision, velocity, false, deltaTime, std::nullopt, true, isAxisConstrained,
-                kHoldAltitude);
-        }
-        else if (m_ActionState == ActionState::AirHeavyAttack)
-        {
-            ApplyAirHeavyAttackMovement(stageCollision, deltaTime);
-        }
-        else if (m_ActionState == ActionState::AirAttack)
-        {
-            ApplyAirAttackMovement(stageCollision, deltaTime);
-        }
-        else if (m_ActionState == ActionState::JustEvadeAttack)
-        {
-            ApplyJustEvadeAttackMovement(stageCollision, deltaTime);
-        }
-        else
-        {
-            ApplyPodHoldMovement(stageCollision, movementInput, deltaTime);
-        }
+        (this->*GetActionHooks(m_ActionState).Move)(step);
         if (movement.IsGrounded())
         {
             m_HasUsedDoubleJump = false;
@@ -219,9 +154,14 @@ void LucianActionController::ApplyMovement(
     // Actionは水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
     Vector3 velocity = Vector3::Zero;
     bool isLocomotionVelocity = false;
-    if (m_ActionState == ActionState::RunTurn180)
+    // 地上Actionは自身の Move… が水平速度を決める。以下は排他でない状態（通常移動・止まる演出）。
+    if (IsExclusive(m_ActionState))
     {
-        velocity = UpdateRootMotionRotationAndVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
+        step.RootMotionTranslation = rootMotion.Translation;
+        step.RootMotionYaw = rootMotion.Yaw;
+        (this->*GetActionHooks(m_ActionState).Move)(step);
+        velocity = step.Velocity;
+        isRailAlignRequested = step.IsRailAlignRequested;
     }
     // 止まる演出は素材の踏みとどまる移動で進む（向きは変えない）。移動入力が入った更新は下の通常移動へ戻す。
     // 止まる演出は Action ではなく通常状態なので、Action の種類ではなく再生中の素材で判定する。
@@ -245,25 +185,7 @@ void LucianActionController::ApplyMovement(
             velocity = UpdateRootMotionRotationAndVelocity(rootMotion.Translation, rootMotion.Yaw, deltaTime);
         }
     }
-    else if (IsDash(m_ActionState))
-    {
-        // 2D では回避中もレールへ戻す補正を掛ける。
-        isRailAlignRequested = isAxisConstrained;
-        velocity = UpdateDashVelocity(deltaTime, movementInput);
-    }
-    else if (m_ActionState == ActionState::SpinAttack)
-    {
-        velocity = UpdateSpinAttackRotationAndVelocity();
-    }
-    else if (IsHeavyRushing())
-    {
-        velocity = UpdateHeavyRushVelocity(deltaTime);
-    }
-    else if (IsInNonRecoveryAttackPhase())
-    {
-        velocity = UpdateAttackTurnAndVelocity(attackMoveSpeed, deltaTime);
-    }
-    else if (!IsExclusive(m_ActionState) && movementInput.HasMoveInput)
+    else if (movementInput.HasMoveInput)
     {
         isRailAlignRequested = true;
         const LucianActionPhaseSettings* groundPhase = groundSpeed.FindPhase(LucianPhase::Main);
@@ -316,8 +238,8 @@ void LucianActionController::ApplyMovement(
     else
     {
         m_PreviousMoveDirection = Vector3::Zero;
-        // Actionのない通常状態で入力を放したときだけ、最後の歩法の Deceleration で滑って止まる。0 は即座に止まる。
-        if (!IsExclusive(m_ActionState) && m_LocomotionDeceleration > 0.0f)
+        // 入力を放したときは、最後の歩法の Deceleration で滑って止まる。0 は即座に止まる。
+        if (m_LocomotionDeceleration > 0.0f)
         {
             isLocomotionVelocity = true;
             m_LocomotionSpeed = std::max(m_LocomotionSpeed - m_LocomotionDeceleration * deltaTime, 0.0f);
@@ -361,38 +283,8 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     if (IsExclusive(m_ActionState))
     {
         m_CombatIdleSeconds = 0.0f;
-        if (m_ActionState == ActionState::AirHeavyAttack)
-        {
-            UpdateAirHeavyAttack();
-            return false;
-        }
-        else if (m_ActionState == ActionState::AirAttack)
-        {
-            if (!LandAirAttack(movementInput.Direction)) return false;
-        }
-        else if (m_ActionState == ActionState::PodHold)
-        {
-            if (!LandPodHold()) return false;
-        }
-        else if (m_ActionState == ActionState::JustEvadeAttack)
-        {
-            return false;
-        }
-        else if (m_ActionState == ActionState::AirDashForward || m_ActionState == ActionState::AirDashBackward)
-        {
-            if (!movement.IsGrounded()) return false;
-            if (movementInput.HasMoveInput)
-            {
-                m_HasRunIntent = true;
-            }
-            FinishAction();
-        }
-        else
-        {
-            if (movement.IsGrounded()) return false;
-
-            FinishAction();
-        }
+        // 移動の後の接地をActionの CheckGround… が確かめる。続くなら通常状態を選ばない。終えたら、この更新のうちに通常状態へ移る。
+        if ((this->*GetActionHooks(m_ActionState).CheckGround)(movementInput)) return false;
     }
     // 空中ジャンプも DidJumpThisFrame を立てる。二段ジャンプは BeginAction で開始済みなので、地上ジャンプとして再開しない。
     const bool isGroundJumpStarted = movement.HasJumpedThisFrame() && !movement.HasDoubleJumpedThisFrame();
@@ -575,4 +467,51 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         BeginActionEvents(true, isKeepingRunCameraShot);
     }
     return isStarted;
+}
+
+// 通常状態の先行表示。正式な跳躍・着地・収刀の時刻は変更しない。
+void LucianActionController::SelectLocomotionEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const
+{
+    const LucianAnimationController& animationController = m_Character.m_AnimationController;
+    const CharacterMovementComponent& movement = m_Character.GetMovement();
+    if (!movement.IsGrounded() && animationController.GetAnimationState() == Animation::JumpStart)
+    {
+        earlyTransitionTarget.Animation = Animation::AirIdle;
+    }
+    else if (movement.IsGrounded() &&
+        (animationController.GetAnimationState() == Animation::Land || animationController.GetAnimationState() == Animation::RunToStop))
+    {
+        earlyTransitionTarget.Animation = GetGroundAnimation(input);
+    }
+    else if (animationController.GetAnimationState() == Animation::CombatIdle && !HasDirection(input.Direction) && movement.IsGrounded())
+    {
+        earlyTransitionTarget.Animation = Animation::Idle;
+    }
+}
+
+// ===== 細部 =====
+
+// 地上でActionが終わった後の表示。前方ダッシュからの Run 接続意図も同じ規則で読む。
+LucianAnimationState LucianActionController::GetGroundAnimation(const Input& input) const
+{
+    const bool hasMoveInput = HasDirection(input.Direction);
+    const bool isRun = m_HasRunIntent || CanContinueDashAsRun(input.Direction);
+    // 地上でActionが終わった後に表示する通常状態。
+    if (!hasMoveInput)
+    {
+        if (m_Character.IsCombatModeActive())
+        {
+            return Animation::CombatIdle;
+        }
+        return Animation::Idle;
+    }
+    if (input.IsWalkRequested && !m_HasRunIntent)
+    {
+        return Animation::Walk;
+    }
+    if (isRun)
+    {
+        return Animation::Run;
+    }
+    return Animation::Jog;
 }

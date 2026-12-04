@@ -2,6 +2,8 @@
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 
+// ===== 開始 =====
+
 bool LucianActionController::BeginJustEvade()
 {
     if (!BeginActionAnimation(ActionState::JustEvade)) return false;
@@ -13,7 +15,9 @@ bool LucianActionController::BeginJustEvade()
     return true;
 }
 
-void LucianActionController::UpdateJustEvade()
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
+
+void LucianActionController::UpdateJustEvade(const Input&)
 {
     // 一枚の姿勢を保ち、スローの実時間と同じ進度で旋回する。
     ApplySpinRotation();
@@ -21,4 +25,16 @@ void LucianActionController::UpdateJustEvade()
     {
         FinishAction();
     }
+}
+
+// その場で回るだけで、水平には動かない。
+void LucianActionController::MoveJustEvade(MoveStep&)
+{
+    m_PreviousMoveDirection = DirectX::SimpleMath::Vector3::Zero;
+}
+
+// 終了先は予告しない。
+void LucianActionController::SelectJustEvadeEarlyTransition(const Input&, EarlyTransitionTarget& earlyTransitionTarget) const
+{
+    earlyTransitionTarget.Animation.reset();
 }

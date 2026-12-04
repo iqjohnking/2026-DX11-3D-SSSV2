@@ -26,6 +26,8 @@ namespace
     }
 }
 
+// ===== 開始 =====
+
 bool SceneRailCornerTool::Begin(const std::string& areaId, const std::string& pathId,
     const std::vector<Vector3>& points, std::size_t cornerIndex)
 {
@@ -49,6 +51,75 @@ bool SceneRailCornerTool::Begin(const std::string& areaId, const std::string& pa
     return true;
 }
 
+// ===== 毎フレーム =====
+
+void SceneRailCornerTool::UpdateAndDraw(const SceneEditor& editor, const GizmoDrawer& drawer,
+    const SceneViewportPointer* pointer, bool isPressed, bool isReleased)
+{
+    if (!IsCurrent(editor))
+    {
+        Reset();
+        return;
+    }
+    if (pointer && (ImGui::IsMouseDown(ImGuiMouseButton_Left) || isReleased))
+    {
+        UpdateHandle(*m_Corner, *pointer, isPressed, isReleased);
+    }
+    else
+    {
+        CancelDrag();
+    }
+
+    const Corner& corner = *m_Corner;
+    const std::vector<Vector3> points = MakeRoundedPoints(corner);
+    for (std::size_t i = 1; i < points.size(); ++i)
+    {
+        drawer.DrawLine(points[i - 1], points[i], IM_COL32(80, 240, 190, 255), 3.0f);
+    }
+    const Vector3& vertex = corner.Points[corner.Index];
+    drawer.DrawLabel(vertex + corner.EntryAxis * corner.EntryDistance, "In", IM_COL32(80, 240, 190, 255));
+    drawer.DrawLabel(vertex + corner.ExitAxis * corner.ExitDistance, "Out", IM_COL32(80, 240, 190, 255));
+}
+
+void SceneRailCornerTool::DrawControls(SceneEditor& editor)
+{
+    if (!m_Corner) return;
+    if (!IsCurrent(editor))
+    {
+        Reset();
+        return;
+    }
+
+    Corner& corner = *m_Corner;
+    ImGui::SeparatorText("Round rail corner");
+    ImGui::Text("Point %zu", corner.Index + 1);
+    ImGui::TextWrapped("Drag the In / Out handles along the rail. Apply replaces this corner with sampled points.");
+    ImGui::BeginDisabled(m_Drag.has_value());
+    ImGui::DragFloat("Entry distance", &corner.EntryDistance, 0.05f, kMinDistance, corner.EntryLimit, "%.2f",
+        ImGuiSliderFlags_AlwaysClamp);
+    ImGui::DragFloat("Exit distance", &corner.ExitDistance, 0.05f, kMinDistance, corner.ExitLimit, "%.2f",
+        ImGuiSliderFlags_AlwaysClamp);
+    if (ImGui::Button("Apply rounded corner"))
+    {
+        SceneDefinition next = editor.GetDefinition();
+        next.RailPaths.at(corner.PathId) = MakeRoundedPoints(corner);
+        std::string error;
+        if (editor.SetDefinition(next, true, error))
+        {
+            Reset();
+        }
+        editor.SetMessage(error);
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Cancel corner"))
+    {
+        Reset();
+    }
+}
+
+// ===== 終了 =====
+
 void SceneRailCornerTool::CancelDrag()
 {
     if (m_Corner && m_Drag)
@@ -58,6 +129,8 @@ void SceneRailCornerTool::CancelDrag()
     }
     m_Drag.reset();
 }
+
+// ===== 細部 =====
 
 bool SceneRailCornerTool::IsCurrent(const SceneEditor& editor) const
 {
@@ -101,43 +174,6 @@ std::vector<Vector3> SceneRailCornerTool::MakeRoundedPoints(const Corner& corner
     return result;
 }
 
-void SceneRailCornerTool::DrawControls(SceneEditor& editor)
-{
-    if (!m_Corner) return;
-    if (!IsCurrent(editor))
-    {
-        Reset();
-        return;
-    }
-
-    Corner& corner = *m_Corner;
-    ImGui::SeparatorText("Round rail corner");
-    ImGui::Text("Point %zu", corner.Index + 1);
-    ImGui::TextWrapped("Drag the In / Out handles along the rail. Apply replaces this corner with sampled points.");
-    ImGui::BeginDisabled(m_Drag.has_value());
-    ImGui::DragFloat("Entry distance", &corner.EntryDistance, 0.05f, kMinDistance, corner.EntryLimit, "%.2f",
-        ImGuiSliderFlags_AlwaysClamp);
-    ImGui::DragFloat("Exit distance", &corner.ExitDistance, 0.05f, kMinDistance, corner.ExitLimit, "%.2f",
-        ImGuiSliderFlags_AlwaysClamp);
-    if (ImGui::Button("Apply rounded corner"))
-    {
-        SceneDefinition next = editor.GetDefinition();
-        next.RailPaths.at(corner.PathId) = MakeRoundedPoints(corner);
-        std::string error;
-        if (editor.SetDefinition(next, true, error))
-        {
-            Reset();
-        }
-        editor.SetMessage(error);
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (ImGui::Button("Cancel corner"))
-    {
-        Reset();
-    }
-}
-
 void SceneRailCornerTool::UpdateHandle(Corner& corner, const SceneViewportPointer& pointer, bool isPressed, bool isReleased)
 {
     const Vector3& vertex = corner.Points[corner.Index];
@@ -172,32 +208,4 @@ void SceneRailCornerTool::UpdateHandle(Corner& corner, const SceneViewportPointe
     {
         m_Drag.reset();
     }
-}
-
-void SceneRailCornerTool::UpdateAndDraw(const SceneEditor& editor, const GizmoDrawer& drawer,
-    const SceneViewportPointer* pointer, bool isPressed, bool isReleased)
-{
-    if (!IsCurrent(editor))
-    {
-        Reset();
-        return;
-    }
-    if (pointer && (ImGui::IsMouseDown(ImGuiMouseButton_Left) || isReleased))
-    {
-        UpdateHandle(*m_Corner, *pointer, isPressed, isReleased);
-    }
-    else
-    {
-        CancelDrag();
-    }
-
-    const Corner& corner = *m_Corner;
-    const std::vector<Vector3> points = MakeRoundedPoints(corner);
-    for (std::size_t i = 1; i < points.size(); ++i)
-    {
-        drawer.DrawLine(points[i - 1], points[i], IM_COL32(80, 240, 190, 255), 3.0f);
-    }
-    const Vector3& vertex = corner.Points[corner.Index];
-    drawer.DrawLabel(vertex + corner.EntryAxis * corner.EntryDistance, "In", IM_COL32(80, 240, 190, 255));
-    drawer.DrawLabel(vertex + corner.ExitAxis * corner.ExitDistance, "Out", IM_COL32(80, 240, 190, 255));
 }

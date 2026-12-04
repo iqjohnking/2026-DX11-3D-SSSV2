@@ -20,7 +20,5 @@ inline bool AllowsCameraQueries(SceneObjectType type)
 {
     return type != SceneObjectType::Lucian && type != SceneObjectType::Goal;
 }
-// StageBuilding のモデル数（building_01 〜 building_14）。
-inline constexpr int kStageBuildingModelCount = 14;
 inline constexpr std::size_t kSceneObjectTypeCount = 9;
 static_assert(static_cast<std::size_t>(SceneObjectType::StageBuilding) + 1 == kSceneObjectTypeCount);

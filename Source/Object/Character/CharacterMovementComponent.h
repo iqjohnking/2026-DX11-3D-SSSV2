@@ -2,7 +2,7 @@
 
 #include <optional>
 #include "Collision/CollisionGeometry.h"
-#include "Scene/Stage/Area/AreaSettings.h"
+#include "Object/Character/AreaMovementSettings.h"
 
 class Transform;
 struct StageCollisionData;

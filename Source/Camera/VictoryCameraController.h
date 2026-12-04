@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "Camera/CameraControllerBase.h"
-#include "Scene/Stage/Flow/VictorySettings.h"
+#include "Camera/VictoryCameraSettings.h"
 
 // 通常の追従を置き換え、開始時の視点から指定の構図へ一度だけ移動する。
 class VictoryCameraController final : public CameraControllerBase

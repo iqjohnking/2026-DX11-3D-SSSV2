@@ -11,6 +11,8 @@
 
 using namespace DirectX::SimpleMath;
 
+// ===== 準備 =====
+
 bool PauseMenuRenderer::Initialize(std::string& error)
 {
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
@@ -54,26 +56,13 @@ bool PauseMenuRenderer::Initialize(std::string& error)
     m_Vertices.reserve(kVertexCapacity);
     return true;
 }
-void PauseMenuRenderer::Begin() { m_Vertices.clear(); }
-void PauseMenuRenderer::AddVertex(const Vector2& position, const Color& color)
-{
-    Vertex3D vertex{};
-    vertex.Position = {position.x, position.y, 0.0f};
-    // SpritePS が画面へ戻すため、作者の sRGB 色を一度リニアへ変換する。
-    vertex.Color = ColorSpace::SrgbToLinear(color);
-    m_Vertices.push_back(vertex);
-}
-void PauseMenuRenderer::AddQuad(const Vector2& a, const Vector2& b, const Vector2& c, const Vector2& d, const Color& color)
-{
-    if (m_Vertices.size() + 6 > kVertexCapacity) return;
 
-    AddVertex(a, color); AddVertex(b, color); AddVertex(c, color);
-    AddVertex(a, color); AddVertex(c, color); AddVertex(d, color);
-}
-void PauseMenuRenderer::AddRect(float left, float top, float width, float height, const Color& color)
-{
-    AddQuad({left, top}, {left + width, top}, {left + width, top + height}, {left, top + height}, color);
-}
+// ===== 開始 =====
+
+void PauseMenuRenderer::Begin() { m_Vertices.clear(); }
+
+// ===== 毎フレーム =====
+
 // 溜めた頂点を動的バッファへ書き込み、2D 用の描画状態で一度に描く。
 // 深度は使わず、追加順(後に積んだものが手前)で重なる。
 void PauseMenuRenderer::Draw(Renderer& renderer)
@@ -95,4 +84,28 @@ void PauseMenuRenderer::Draw(Renderer& renderer)
     context->IASetVertexBuffers(0, 1, &buffer, &stride, &offset);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     renderer.Draw(static_cast<UINT>(m_Vertices.size()));
+}
+
+// ===== 細部 =====
+
+void PauseMenuRenderer::AddVertex(const Vector2& position, const Color& color)
+{
+    Vertex3D vertex{};
+    vertex.Position = {position.x, position.y, 0.0f};
+    // SpritePS が画面へ戻すため、作者の sRGB 色を一度リニアへ変換する。
+    vertex.Color = ColorSpace::SrgbToLinear(color);
+    m_Vertices.push_back(vertex);
+}
+
+void PauseMenuRenderer::AddQuad(const Vector2& a, const Vector2& b, const Vector2& c, const Vector2& d, const Color& color)
+{
+    if (m_Vertices.size() + 6 > kVertexCapacity) return;
+
+    AddVertex(a, color); AddVertex(b, color); AddVertex(c, color);
+    AddVertex(a, color); AddVertex(c, color); AddVertex(d, color);
+}
+
+void PauseMenuRenderer::AddRect(float left, float top, float width, float height, const Color& color)
+{
+    AddQuad({left, top}, {left + width, top}, {left + width, top + height}, {left, top + height}, color);
 }

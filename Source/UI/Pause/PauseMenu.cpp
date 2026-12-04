@@ -6,7 +6,10 @@
 #include "Input/InputActions.h"
 
 PauseMenu::PauseMenu() = default;
+
 PauseMenu::~PauseMenu() = default;
+
+// ===== 準備 =====
 
 bool PauseMenu::Initialize(std::string& error)
 {
@@ -15,7 +18,7 @@ bool PauseMenu::Initialize(std::string& error)
     return m_View.Initialize(error);
 }
 
-void PauseMenu::Shutdown() { Close(); }
+// ===== 開始 =====
 
 void PauseMenu::Open(int authoredShadowQuality)
 {
@@ -27,33 +30,7 @@ void PauseMenu::Open(int authoredShadowQuality)
     m_IsHudVisible = true;
 }
 
-void PauseMenu::Close()
-{
-    m_Screen = Screen::Closed;
-    m_IsHudVisible = true;
-    m_Message.clear();
-}
-
-void PauseMenu::EnterPhotoMode()
-{
-    if (m_Screen == Screen::MainMenu)
-    {
-        m_Screen = Screen::PhotoMode;
-    }
-}
-
-std::vector<const PreferenceOption*> PauseMenu::GetPageOptions() const
-{
-    std::vector<const PreferenceOption*> result;
-    for (const PreferenceOption& option : m_Definition.Options)
-    {
-        if (option.Binding && option.Binding->Page == m_Page)
-        {
-            result.push_back(&option);
-        }
-    }
-    return result;
-}
+// ===== 毎フレーム =====
 
 PauseMenu::Command PauseMenu::Update(const InputActions& input, const PlayerPreferencesData& current,
     PlayerPreferencesData& outProposed, int maxResolution)
@@ -226,4 +203,38 @@ void PauseMenu::Draw(Renderer& renderer, const PlayerPreferencesData& preference
     state.Message = m_Message;
     state.PageOptions = GetPageOptions();
     m_View.Draw(renderer, m_Definition, state, preferences, texts, icons);
+}
+
+// ===== 終了 =====
+
+void PauseMenu::Shutdown() { Close(); }
+
+void PauseMenu::Close()
+{
+    m_Screen = Screen::Closed;
+    m_IsHudVisible = true;
+    m_Message.clear();
+}
+
+// ===== 細部 =====
+
+void PauseMenu::EnterPhotoMode()
+{
+    if (m_Screen == Screen::MainMenu)
+    {
+        m_Screen = Screen::PhotoMode;
+    }
+}
+
+std::vector<const PreferenceOption*> PauseMenu::GetPageOptions() const
+{
+    std::vector<const PreferenceOption*> result;
+    for (const PreferenceOption& option : m_Definition.Options)
+    {
+        if (option.Binding && option.Binding->Page == m_Page)
+        {
+            result.push_back(&option);
+        }
+    }
+    return result;
 }

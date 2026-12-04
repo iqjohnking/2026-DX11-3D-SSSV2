@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include "Scene/SceneName.h"
-#include "Scene/SceneLightingSettings.h"
+#include "Graphics/Settings/LightingSettings.h"
 #include "Scene/LightingBlender.h"
 #include <string>
 #include <atomic>

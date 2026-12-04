@@ -26,6 +26,8 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 bool LucianSwordTrail::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     LucianSwordTrailStyleSet styles;
@@ -80,6 +82,59 @@ bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::s
     return true;
 }
 
+// ===== 毎フレーム =====
+
+void LucianSwordTrail::Update(float deltaTime)
+{
+    // 停止中と時間が不正なフレームは、点を老化させない。
+    if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
+
+    for (Segment& segment : m_Segments)
+    {
+        const float lifetime = m_Styles.Styles[segment.StyleIndex].LifetimeSeconds;
+        for (Sample& sample : segment.Samples)
+        {
+            sample.AgeSeconds += deltaTime;
+        }
+        std::erase_if(segment.Samples, [lifetime](const Sample& sample) { return sample.AgeSeconds >= lifetime; });
+    }
+    std::erase_if(m_Segments, [](const Segment& segment) { return segment.Samples.empty(); });
+}
+
+void LucianSwordTrail::Draw()
+{
+    if (m_Segments.empty()) return;
+
+    std::vector<TrailDrawRange> ranges;
+    m_ScratchVertices.clear();
+    for (const Segment& segment : m_Segments)
+    {
+        // 二点以上で初めて帯になる。
+        if (segment.Samples.size() < 2) continue;
+
+        const std::size_t start = m_ScratchVertices.size();
+        const std::size_t count = BuildVertices(segment, m_ScratchVertices);
+        const LucianSwordTrailSettings& style = m_Styles.Styles[segment.StyleIndex];
+        ranges.push_back({start, count, m_Textures[segment.StyleIndex].get(), style.Blend == LucianSwordTrailBlend::Additive});
+    }
+    m_Renderer.Draw(m_ScratchVertices, ranges);
+}
+
+// ===== 終了 =====
+
+void LucianSwordTrail::EndSegment(std::uint64_t streamId)
+{
+    for (Segment& segment : m_Segments)
+    {
+        if (segment.StreamId == streamId)
+        {
+            segment.IsOpen = false;
+        }
+    }
+}
+
+// ===== 細部 =====
+
 float LucianSwordTrail::GetBladeStartRatio(HitStrength strength) const
 {
     const LucianSwordTrailSettings* style = m_Styles.Find(strength);
@@ -100,17 +155,6 @@ void LucianSwordTrail::StartSegment(std::size_t styleIndex, std::uint64_t stream
     segment.StyleIndex = styleIndex;
     segment.StreamId = streamId;
     m_Segments.push_back(std::move(segment));
-}
-
-void LucianSwordTrail::EndSegment(std::uint64_t streamId)
-{
-    for (Segment& segment : m_Segments)
-    {
-        if (segment.StreamId == streamId)
-        {
-            segment.IsOpen = false;
-        }
-    }
 }
 
 void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, const Vector3& tip, std::uint64_t streamId)
@@ -149,23 +193,6 @@ void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, cons
     }
     // 描画順の判定に使う位置は、最新の切っ先。
     GetTransform().SetPosition(tip);
-}
-
-void LucianSwordTrail::Update(float deltaTime)
-{
-    // 停止中と時間が不正なフレームは、点を老化させない。
-    if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
-
-    for (Segment& segment : m_Segments)
-    {
-        const float lifetime = m_Styles.Styles[segment.StyleIndex].LifetimeSeconds;
-        for (Sample& sample : segment.Samples)
-        {
-            sample.AgeSeconds += deltaTime;
-        }
-        std::erase_if(segment.Samples, [lifetime](const Sample& sample) { return sample.AgeSeconds >= lifetime; });
-    }
-    std::erase_if(m_Segments, [](const Segment& segment) { return segment.Samples.empty(); });
 }
 
 std::size_t LucianSwordTrail::BuildVertices(const Segment& segment, std::vector<Vertex3D>& outVertices) const
@@ -211,23 +238,4 @@ std::size_t LucianSwordTrail::BuildVertices(const Segment& segment, std::vector<
     }
     addPair(samples[lastIndex].Root, samples[lastIndex].Tip, samples[lastIndex].AgeSeconds);
     return outVertices.size() - firstVertex;
-}
-
-void LucianSwordTrail::Draw()
-{
-    if (m_Segments.empty()) return;
-
-    std::vector<TrailDrawRange> ranges;
-    m_ScratchVertices.clear();
-    for (const Segment& segment : m_Segments)
-    {
-        // 二点以上で初めて帯になる。
-        if (segment.Samples.size() < 2) continue;
-
-        const std::size_t start = m_ScratchVertices.size();
-        const std::size_t count = BuildVertices(segment, m_ScratchVertices);
-        const LucianSwordTrailSettings& style = m_Styles.Styles[segment.StyleIndex];
-        ranges.push_back({start, count, m_Textures[segment.StyleIndex].get(), style.Blend == LucianSwordTrailBlend::Additive});
-    }
-    m_Renderer.Draw(m_ScratchVertices, ranges);
 }

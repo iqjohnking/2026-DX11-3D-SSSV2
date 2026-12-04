@@ -91,52 +91,7 @@ namespace
 #endif
 }
 
-bool LucianAnimationTransitions::IsValid(const AnimationTransitionSettings& settings)
-{
-    return MathUtil::IsInUnitRange(settings.TargetStartClipRatio) &&
-        std::isfinite(settings.EarlySeconds) && settings.EarlySeconds >= 0.0f &&
-        std::isfinite(settings.BlendSeconds) && settings.BlendSeconds >= 0.0f &&
-        (settings.StartMode == AnimationTransitionStartMode::Immediate || settings.StartMode == AnimationTransitionStartMode::BeforeEnd) &&
-        (settings.Curve == Animator::BlendCurve::Linear || settings.Curve == Animator::BlendCurve::SmoothStep);
-}
-
-const char* LucianAnimationTransitions::GetAnimationStateName(State animationState)
-{
-    const std::size_t index = static_cast<std::size_t>(animationState);
-    if (index < std::size(kAnimations))
-    {
-        return kAnimations[index].Name;
-    }
-    return "Unknown";
-}
-
-std::optional<AnimationTransitionSettings> LucianAnimationTransitions::Find(State fromAnimation, State toAnimation) const
-{
-    const std::map<std::pair<State, State>, AnimationTransitionSettings>::const_iterator found = m_Overrides.find({fromAnimation, toAnimation});
-    if (found == m_Overrides.end())
-    {
-        return std::nullopt;
-    }
-    return found->second;
-}
-
-bool LucianAnimationTransitions::Set(State fromAnimation, State toAnimation, const AnimationTransitionSettings& settings)
-{
-    if (static_cast<std::size_t>(fromAnimation) >= std::size(kAnimations) ||
-        static_cast<std::size_t>(toAnimation) >= std::size(kAnimations) || fromAnimation == toAnimation || !IsValid(settings)) return false;
-    m_Overrides[{fromAnimation, toAnimation}] = settings;
-    return true;
-}
-
-bool LucianAnimationTransitions::SetDefaults(const AnimationTransitionSettings& settings)
-{
-    if (!IsValid(settings) || settings.StartMode == AnimationTransitionStartMode::BeforeEnd) return false;
-
-    m_Defaults = settings;
-    // 既定の目標開始位置はAction側の再生範囲に従うため保持しない。
-    m_Defaults.TargetStartClipRatio = 0.0f;
-    return true;
-}
+// ===== 準備 =====
 
 bool LucianAnimationTransitions::Load(const std::string& assetPath, std::string& error)
 {
@@ -176,6 +131,55 @@ bool LucianAnimationTransitions::Load(const std::string& assetPath, std::string&
         return true;
     }
     catch (const std::exception& exception) { error = exception.what(); return false; }
+}
+
+bool LucianAnimationTransitions::SetDefaults(const AnimationTransitionSettings& settings)
+{
+    if (!IsValid(settings) || settings.StartMode == AnimationTransitionStartMode::BeforeEnd) return false;
+
+    m_Defaults = settings;
+    // 既定の目標開始位置はAction側の再生範囲に従うため保持しない。
+    m_Defaults.TargetStartClipRatio = 0.0f;
+    return true;
+}
+
+// ===== 細部 =====
+
+bool LucianAnimationTransitions::IsValid(const AnimationTransitionSettings& settings)
+{
+    return MathUtil::IsInUnitRange(settings.TargetStartClipRatio) &&
+        std::isfinite(settings.EarlySeconds) && settings.EarlySeconds >= 0.0f &&
+        std::isfinite(settings.BlendSeconds) && settings.BlendSeconds >= 0.0f &&
+        (settings.StartMode == AnimationTransitionStartMode::Immediate || settings.StartMode == AnimationTransitionStartMode::BeforeEnd) &&
+        (settings.Curve == Animator::BlendCurve::Linear || settings.Curve == Animator::BlendCurve::SmoothStep);
+}
+
+const char* LucianAnimationTransitions::GetAnimationStateName(State animationState)
+{
+    const std::size_t index = static_cast<std::size_t>(animationState);
+    if (index < std::size(kAnimations))
+    {
+        return kAnimations[index].Name;
+    }
+    return "Unknown";
+}
+
+std::optional<AnimationTransitionSettings> LucianAnimationTransitions::Find(State fromAnimation, State toAnimation) const
+{
+    const std::map<std::pair<State, State>, AnimationTransitionSettings>::const_iterator found = m_Overrides.find({fromAnimation, toAnimation});
+    if (found == m_Overrides.end())
+    {
+        return std::nullopt;
+    }
+    return found->second;
+}
+
+bool LucianAnimationTransitions::Set(State fromAnimation, State toAnimation, const AnimationTransitionSettings& settings)
+{
+    if (static_cast<std::size_t>(fromAnimation) >= std::size(kAnimations) ||
+        static_cast<std::size_t>(toAnimation) >= std::size(kAnimations) || fromAnimation == toAnimation || !IsValid(settings)) return false;
+    m_Overrides[{fromAnimation, toAnimation}] = settings;
+    return true;
 }
 
 #if defined(_DEBUG)

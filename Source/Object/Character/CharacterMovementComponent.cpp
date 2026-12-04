@@ -188,6 +188,266 @@ struct CharacterMovementComponent::MovementStep
     void ApplySteepSlide(float deltaTime);
 };
 
+// ===== 準備 =====
+
+bool CharacterMovementComponent::SetSettings(const Settings& settings)
+{
+    if (!std::isfinite(settings.Gravity) || settings.Gravity > 0.0f ||
+        !std::isfinite(settings.JumpVelocity) || settings.JumpVelocity < 0.0f ||
+        !std::isfinite(settings.BodyPushWeight) || settings.BodyPushWeight < 0.0f)
+    {
+        return false;
+    }
+    m_Settings = settings;
+    return true;
+}
+
+// ===== 開始 =====
+
+void CharacterMovementComponent::StartKnockback(const Vector3& velocity, float seconds)
+{
+    if (!std::isfinite(velocity.x) || !std::isfinite(velocity.y) || !std::isfinite(velocity.z) ||
+        !std::isfinite(seconds) || seconds <= 0.0f) return;
+    // 多段ヒットは加算せず、最後に受けた外力へ置き換える。
+    m_KnockbackVelocity = velocity;
+    m_KnockbackSeconds = seconds;
+    m_KnockbackRemaining = seconds;
+    m_IsKnockbackLaunchPending = velocity.y > 0.0f;
+}
+
+void CharacterMovementComponent::StartLift(float height, float riseSeconds, float holdSeconds)
+{
+    if (!std::isfinite(height) || height <= 0.0f || !std::isfinite(riseSeconds) || riseSeconds <= 0.0f ||
+        !std::isfinite(holdSeconds) || holdSeconds < 0.0f) return;
+
+    m_LiftHeight = height;
+    m_LiftRiseSeconds = riseSeconds;
+    m_LiftSeconds = riseSeconds + holdSeconds;
+    m_LiftElapsedSeconds = 0.0f;
+    m_KnockbackRemaining = 0.0f;
+    m_IsKnockbackLaunchPending = false;
+    m_Velocity = Vector3::Zero;
+    m_SlopeSlideVelocity = Vector3::Zero;
+}
+
+// ===== 毎フレーム =====
+
+void CharacterMovementComponent::Update(
+    Transform& transform,
+    const StageCollisionData& collision,
+    const Vector3& horizontalVelocity,
+    bool isJumpRequested,
+    float deltaTime,
+    std::optional<float> airJumpVelocity,
+    bool canFallOffLedge,
+    bool isRailAlignRequested,
+    std::optional<float> verticalVelocity,
+    bool canJumpAfterLedge)
+{
+    m_HasLandedThisFrame = false;
+    m_HasJumpedThisFrame = false;
+    m_HasDoubleJumpedThisFrame = false;
+
+    if (!std::isfinite(deltaTime) || deltaTime < 0.0f ||
+        !std::isfinite(horizontalVelocity.x) || !std::isfinite(horizontalVelocity.z) ||
+        (verticalVelocity && !std::isfinite(*verticalVelocity)))
+    {
+        return;
+    }
+
+    Vector3 appliedHorizontalVelocity = horizontalVelocity;
+    if (IsLiftActive())
+    {
+        // 軽い多段被弾ではリセットせず、同じ曲線で一度だけ持ち上げる。
+        const float seconds = std::min(deltaTime, kMaximumFrameSeconds);
+        // 上昇が終わった後の静止中は、割合が 1 のままなので速度は 0（その高さで浮く）。
+        const float previousRatio = std::min(m_LiftElapsedSeconds / m_LiftRiseSeconds, 1.0f);
+        m_LiftElapsedSeconds = std::min(m_LiftElapsedSeconds + seconds, m_LiftSeconds);
+        const float ratio = std::min(m_LiftElapsedSeconds / m_LiftRiseSeconds, 1.0f);
+        const float previousHeight = m_LiftHeight * previousRatio * previousRatio * (3.0f - 2.0f * previousRatio);
+        const float height = m_LiftHeight * ratio * ratio * (3.0f - 2.0f * ratio);
+        verticalVelocity = (seconds > 0.0f) ? (height - previousHeight) / seconds : 0.0f;
+        appliedHorizontalVelocity = Vector3::Zero;
+        isJumpRequested = false;
+        airJumpVelocity.reset();
+        canFallOffLedge = true;
+        isRailAlignRequested = false;
+    }
+    MovementStep step{transform.GetPosition(), transform.GetScale(), m_LocalBounds, collision,
+        Vector3(appliedHorizontalVelocity.x, m_Velocity.y, appliedHorizontalVelocity.z), m_IsGrounded};
+
+    // 出生直後・崖から離れた直後にも、現在の位置で接地を確認してからジャンプを判定する。
+    step.m_IsGrounded = false;
+    step.m_IsOnSteepSlope = m_IsOnSteepSlope;
+    // 滞空中は近くの床へ吸着させない。被弾による外力は通常どおり優先する。
+    if (IsKnockbackActive())
+    {
+        verticalVelocity.reset();
+    }
+    const bool isHovering = verticalVelocity && *verticalVelocity == 0.0f;
+    if (isHovering)
+    {
+        step.m_IsOnSteepSlope = false;
+    }
+    if (verticalVelocity)
+    {
+        step.m_Velocity.y = *verticalVelocity;
+    }
+    if (!isHovering)
+    {
+        step.UpdateGroundProbe();
+    }
+    const bool isPreviouslyGrounded = step.m_IsGrounded;
+    if (IsKnockbackActive())
+    {
+        isJumpRequested = false;
+        airJumpVelocity.reset();
+        canFallOffLedge = true;
+    }
+    if (m_IsKnockbackLaunchPending && deltaTime > 0.0f)
+    {
+        step.m_Velocity.y = m_KnockbackVelocity.y;
+        step.m_IsGrounded = false;
+        m_IsKnockbackLaunchPending = false;
+    }
+    if (isJumpRequested && (isPreviouslyGrounded || canJumpAfterLedge))
+    {
+        step.m_Velocity.y = m_Settings.JumpVelocity;
+        step.m_IsGrounded = false;
+        m_HasJumpedThisFrame = true;
+    }
+    else if (!isPreviouslyGrounded && airJumpVelocity && std::isfinite(*airJumpVelocity) && *airJumpVelocity > 0.0f)
+    {
+        // 二段ジャンプは現在の上下速度を初速へ置き換える。回数制限は動作側が判断する。
+        step.m_Velocity.y = *airJumpVelocity;
+        m_HasJumpedThisFrame = true;
+        m_HasDoubleJumpedThisFrame = true;
+    }
+    if (m_HasJumpedThisFrame)
+    {
+        m_JumpStartPosition = step.m_Position;
+    }
+    const std::vector<Vector3>& railPath = m_AreaSettings.RailPathPoints;
+    const float railSpeed = Horizontal(appliedHorizontalVelocity).Length();
+    bool isForwardAlongRail = false;
+    bool hasRailPathMovement = false;
+    if (railPath.size() >= 2 && railSpeed > 0.0f)
+    {
+        const float forward = GetRailPathDirection(step.m_Position, 1.0f).Dot(appliedHorizontalVelocity);
+        const float backward = GetRailPathDirection(step.m_Position, -1.0f).Dot(appliedHorizontalVelocity);
+        isForwardAlongRail = forward >= backward;
+        hasRailPathMovement = std::max(forward, backward) > 0.0f;
+    }
+    if (deltaTime > 0.0f)
+    {
+        // 大きなフレーム時間でも壁・天井を抜けないよう、物理だけを小分けにする。
+        const int steps = std::max(1, static_cast<int>(std::ceil(std::min(deltaTime, kMaximumFrameSeconds) / kPhysicsStepSeconds)));
+        const float stepSeconds = std::min(deltaTime, kMaximumFrameSeconds) / static_cast<float>(steps);
+        for (int index = 0; index < steps; ++index)
+        {
+            const Vector3 startPosition = step.m_Position;
+            const bool isLedgeFallPrevented = !canFallOffLedge && step.m_IsGrounded && step.m_Velocity.y <= 0.0f;
+            // 動作の要求速度を各ステップで適用し、壁に向かう成分は衝突解算で除く。
+            Vector3 requestedVelocity = appliedHorizontalVelocity;
+            bool isRailPathResolved = false;
+            if (m_KnockbackRemaining > 0.0f)
+            {
+                const float activeSeconds = std::min(stepSeconds, m_KnockbackRemaining);
+                const float nextRemaining = m_KnockbackRemaining - activeSeconds;
+                const float averageWeight = (m_KnockbackRemaining + nextRemaining) * 0.5f / m_KnockbackSeconds;
+                requestedVelocity = m_KnockbackVelocity * (averageWeight * activeSeconds / stepSeconds);
+                m_KnockbackRemaining = nextRemaining;
+            }
+            else if (!railPath.empty())
+            {
+                requestedVelocity = Vector3::Zero;
+                if (hasRailPathMovement)
+                {
+                    // 節点までの移動と、その先の移動を別々に衝突解算する。
+                    step.ResolveRailPath(railPath, isForwardAlongRail, railSpeed, stepSeconds);
+                    isRailPathResolved = true;
+                }
+            }
+            else if (isRailAlignRequested)
+            {
+                // 回軌補正も速度として同じ衝突解算へ渡す。Transform を直接動かさない。
+                requestedVelocity += CalculateAreaRailCorrection(step.m_Position, stepSeconds) / stepSeconds;
+            }
+            if (!isRailPathResolved)
+            {
+                step.m_Velocity.x = requestedVelocity.x;
+                step.m_Velocity.z = requestedVelocity.z;
+                step.ResolveHorizontalMovement(step.m_Velocity, stepSeconds);
+            }
+            if (verticalVelocity)
+            {
+                step.m_Velocity.y = (step.m_IsGrounded) ? 0.0f : *verticalVelocity;
+            }
+            else
+            {
+                step.m_Velocity.y += m_Settings.Gravity * stepSeconds;
+            }
+            if (!isHovering)
+            {
+                step.ResolveVerticalMovement(step.m_Velocity, stepSeconds);
+                step.ApplySteepSlide(stepSeconds);
+                step.UpdateGroundProbe();
+            }
+            else
+            {
+                step.LiftOntoWalkableGround();
+            }
+            if (isLedgeFallPrevented && step.m_IsGrounded)
+            {
+                Vector3 lookAheadDirection = step.m_Position - startPosition;
+                lookAheadDirection.y = 0.0f;
+                if (lookAheadDirection.LengthSquared() > 1.0e-6f)
+                {
+                    lookAheadDirection.Normalize();
+                    // 歩ける最も急な坂を下った分までは崖ではない。それより下にしか床がなければ崖とみなす。
+                    const Vector3 lookAheadPosition = step.m_Position + lookAheadDirection * kLedgeLookAheadDistance;
+                    const float slopeDrop =
+                        kLedgeLookAheadDistance * MovementStep::kWalkableSlopeTangent + MovementStep::kGroundProbeDistance;
+                    float groundHeight = 0.0f;
+                    step.m_IsGrounded = step.FindWalkableGround(
+                        lookAheadPosition, lookAheadPosition.y - slopeDrop, lookAheadPosition.y + slopeDrop, groundHeight);
+                }
+            }
+            if (isLedgeFallPrevented && !step.m_IsGrounded)
+            {
+                // 崖際の予測地点に地面がなければ、この小ステップを取り消す。
+                step.m_Position = startPosition;
+                step.m_Velocity = Vector3::Zero;
+                step.m_SlopeSlideVelocity = Vector3::Zero;
+                step.m_IsGrounded = true;
+                step.m_IsOnSteepSlope = false;
+            }
+        }
+    }
+    transform.SetPosition(step.m_Position);
+    m_Capsule = step.BuildCapsuleAt(step.m_Position);
+    m_Velocity = step.m_Velocity;
+    m_SlopeSlideVelocity = step.m_SlopeSlideVelocity;
+    m_IsOnSteepSlope = step.m_IsOnSteepSlope;
+    // 出生時の初回接地は着地動作として扱わない。
+    m_HasLandedThisFrame = m_IsPhysicsFrameAvailable && !m_IsGrounded && step.m_IsGrounded;
+    m_IsPhysicsFrameAvailable = m_IsPhysicsFrameAvailable || deltaTime > 0.0f;
+    m_IsGrounded = step.m_IsGrounded;
+}
+
+// ===== 終了 =====
+
+void CharacterMovementComponent::StopLift()
+{
+    if (IsLiftActive())
+    {
+        m_LiftElapsedSeconds = m_LiftSeconds;
+        m_Velocity.y = 0.0f;
+    }
+}
+
+// ===== 細部 =====
+
 BoundingCapsule CharacterMovementComponent::MovementStep::BuildCapsuleAt(const Vector3& position) const
 {
     const Vector3 localSize = m_LocalAABB.Max - m_LocalAABB.Min;
@@ -724,18 +984,6 @@ void CharacterMovementComponent::MovementStep::ApplySteepSlide(float deltaTime)
     m_SlopeSlideVelocity = Vector3(horizontalVelocity.x, m_IsOnSteepSlope ? slideVelocity.y : 0.0f, horizontalVelocity.z);
 }
 
-bool CharacterMovementComponent::SetSettings(const Settings& settings)
-{
-    if (!std::isfinite(settings.Gravity) || settings.Gravity > 0.0f ||
-        !std::isfinite(settings.JumpVelocity) || settings.JumpVelocity < 0.0f ||
-        !std::isfinite(settings.BodyPushWeight) || settings.BodyPushWeight < 0.0f)
-    {
-        return false;
-    }
-    m_Settings = settings;
-    return true;
-}
-
 Vector3 CharacterMovementComponent::ConstrainBodyPush(const Transform& transform, const StageCollisionData& collision, const Vector3& displacement) const
 {
     MovementStep step{transform.GetPosition(), transform.GetScale(), m_LocalBounds, collision, Vector3::Zero, m_IsGrounded};
@@ -773,244 +1021,6 @@ void CharacterMovementComponent::SyncBodyPosition(Transform& transform, const St
     }
     transform.SetPosition(step.m_Position);
     m_Capsule = step.BuildCapsuleAt(step.m_Position);
-}
-
-void CharacterMovementComponent::StartKnockback(const Vector3& velocity, float seconds)
-{
-    if (!std::isfinite(velocity.x) || !std::isfinite(velocity.y) || !std::isfinite(velocity.z) ||
-        !std::isfinite(seconds) || seconds <= 0.0f) return;
-    // 多段ヒットは加算せず、最後に受けた外力へ置き換える。
-    m_KnockbackVelocity = velocity;
-    m_KnockbackSeconds = seconds;
-    m_KnockbackRemaining = seconds;
-    m_IsKnockbackLaunchPending = velocity.y > 0.0f;
-}
-
-void CharacterMovementComponent::StartLift(float height, float riseSeconds, float holdSeconds)
-{
-    if (!std::isfinite(height) || height <= 0.0f || !std::isfinite(riseSeconds) || riseSeconds <= 0.0f ||
-        !std::isfinite(holdSeconds) || holdSeconds < 0.0f) return;
-
-    m_LiftHeight = height;
-    m_LiftRiseSeconds = riseSeconds;
-    m_LiftSeconds = riseSeconds + holdSeconds;
-    m_LiftElapsedSeconds = 0.0f;
-    m_KnockbackRemaining = 0.0f;
-    m_IsKnockbackLaunchPending = false;
-    m_Velocity = Vector3::Zero;
-    m_SlopeSlideVelocity = Vector3::Zero;
-}
-
-void CharacterMovementComponent::StopLift()
-{
-    if (IsLiftActive())
-    {
-        m_LiftElapsedSeconds = m_LiftSeconds;
-        m_Velocity.y = 0.0f;
-    }
-}
-
-void CharacterMovementComponent::Update(
-    Transform& transform,
-    const StageCollisionData& collision,
-    const Vector3& horizontalVelocity,
-    bool isJumpRequested,
-    float deltaTime,
-    std::optional<float> airJumpVelocity,
-    bool canFallOffLedge,
-    bool isRailAlignRequested,
-    std::optional<float> verticalVelocity,
-    bool canJumpAfterLedge)
-{
-    m_HasLandedThisFrame = false;
-    m_HasJumpedThisFrame = false;
-    m_HasDoubleJumpedThisFrame = false;
-
-    if (!std::isfinite(deltaTime) || deltaTime < 0.0f ||
-        !std::isfinite(horizontalVelocity.x) || !std::isfinite(horizontalVelocity.z) ||
-        (verticalVelocity && !std::isfinite(*verticalVelocity)))
-    {
-        return;
-    }
-
-    Vector3 appliedHorizontalVelocity = horizontalVelocity;
-    if (IsLiftActive())
-    {
-        // 軽い多段被弾ではリセットせず、同じ曲線で一度だけ持ち上げる。
-        const float seconds = std::min(deltaTime, kMaximumFrameSeconds);
-        // 上昇が終わった後の静止中は、割合が 1 のままなので速度は 0（その高さで浮く）。
-        const float previousRatio = std::min(m_LiftElapsedSeconds / m_LiftRiseSeconds, 1.0f);
-        m_LiftElapsedSeconds = std::min(m_LiftElapsedSeconds + seconds, m_LiftSeconds);
-        const float ratio = std::min(m_LiftElapsedSeconds / m_LiftRiseSeconds, 1.0f);
-        const float previousHeight = m_LiftHeight * previousRatio * previousRatio * (3.0f - 2.0f * previousRatio);
-        const float height = m_LiftHeight * ratio * ratio * (3.0f - 2.0f * ratio);
-        verticalVelocity = (seconds > 0.0f) ? (height - previousHeight) / seconds : 0.0f;
-        appliedHorizontalVelocity = Vector3::Zero;
-        isJumpRequested = false;
-        airJumpVelocity.reset();
-        canFallOffLedge = true;
-        isRailAlignRequested = false;
-    }
-    MovementStep step{transform.GetPosition(), transform.GetScale(), m_LocalBounds, collision,
-        Vector3(appliedHorizontalVelocity.x, m_Velocity.y, appliedHorizontalVelocity.z), m_IsGrounded};
-
-    // 出生直後・崖から離れた直後にも、現在の位置で接地を確認してからジャンプを判定する。
-    step.m_IsGrounded = false;
-    step.m_IsOnSteepSlope = m_IsOnSteepSlope;
-    // 滞空中は近くの床へ吸着させない。被弾による外力は通常どおり優先する。
-    if (IsKnockbackActive())
-    {
-        verticalVelocity.reset();
-    }
-    const bool isHovering = verticalVelocity && *verticalVelocity == 0.0f;
-    if (isHovering)
-    {
-        step.m_IsOnSteepSlope = false;
-    }
-    if (verticalVelocity)
-    {
-        step.m_Velocity.y = *verticalVelocity;
-    }
-    if (!isHovering)
-    {
-        step.UpdateGroundProbe();
-    }
-    const bool isPreviouslyGrounded = step.m_IsGrounded;
-    if (IsKnockbackActive())
-    {
-        isJumpRequested = false;
-        airJumpVelocity.reset();
-        canFallOffLedge = true;
-    }
-    if (m_IsKnockbackLaunchPending && deltaTime > 0.0f)
-    {
-        step.m_Velocity.y = m_KnockbackVelocity.y;
-        step.m_IsGrounded = false;
-        m_IsKnockbackLaunchPending = false;
-    }
-    if (isJumpRequested && (isPreviouslyGrounded || canJumpAfterLedge))
-    {
-        step.m_Velocity.y = m_Settings.JumpVelocity;
-        step.m_IsGrounded = false;
-        m_HasJumpedThisFrame = true;
-    }
-    else if (!isPreviouslyGrounded && airJumpVelocity && std::isfinite(*airJumpVelocity) && *airJumpVelocity > 0.0f)
-    {
-        // 二段ジャンプは現在の上下速度を初速へ置き換える。回数制限は動作側が判断する。
-        step.m_Velocity.y = *airJumpVelocity;
-        m_HasJumpedThisFrame = true;
-        m_HasDoubleJumpedThisFrame = true;
-    }
-    if (m_HasJumpedThisFrame)
-    {
-        m_JumpStartPosition = step.m_Position;
-    }
-    const std::vector<Vector3>& railPath = m_AreaSettings.RailPathPoints;
-    const float railSpeed = Horizontal(appliedHorizontalVelocity).Length();
-    bool isForwardAlongRail = false;
-    bool hasRailPathMovement = false;
-    if (railPath.size() >= 2 && railSpeed > 0.0f)
-    {
-        const float forward = GetRailPathDirection(step.m_Position, 1.0f).Dot(appliedHorizontalVelocity);
-        const float backward = GetRailPathDirection(step.m_Position, -1.0f).Dot(appliedHorizontalVelocity);
-        isForwardAlongRail = forward >= backward;
-        hasRailPathMovement = std::max(forward, backward) > 0.0f;
-    }
-    if (deltaTime > 0.0f)
-    {
-        // 大きなフレーム時間でも壁・天井を抜けないよう、物理だけを小分けにする。
-        const int steps = std::max(1, static_cast<int>(std::ceil(std::min(deltaTime, kMaximumFrameSeconds) / kPhysicsStepSeconds)));
-        const float stepSeconds = std::min(deltaTime, kMaximumFrameSeconds) / static_cast<float>(steps);
-        for (int index = 0; index < steps; ++index)
-        {
-            const Vector3 startPosition = step.m_Position;
-            const bool isLedgeFallPrevented = !canFallOffLedge && step.m_IsGrounded && step.m_Velocity.y <= 0.0f;
-            // 動作の要求速度を各ステップで適用し、壁に向かう成分は衝突解算で除く。
-            Vector3 requestedVelocity = appliedHorizontalVelocity;
-            bool isRailPathResolved = false;
-            if (m_KnockbackRemaining > 0.0f)
-            {
-                const float activeSeconds = std::min(stepSeconds, m_KnockbackRemaining);
-                const float nextRemaining = m_KnockbackRemaining - activeSeconds;
-                const float averageWeight = (m_KnockbackRemaining + nextRemaining) * 0.5f / m_KnockbackSeconds;
-                requestedVelocity = m_KnockbackVelocity * (averageWeight * activeSeconds / stepSeconds);
-                m_KnockbackRemaining = nextRemaining;
-            }
-            else if (!railPath.empty())
-            {
-                requestedVelocity = Vector3::Zero;
-                if (hasRailPathMovement)
-                {
-                    // 節点までの移動と、その先の移動を別々に衝突解算する。
-                    step.ResolveRailPath(railPath, isForwardAlongRail, railSpeed, stepSeconds);
-                    isRailPathResolved = true;
-                }
-            }
-            else if (isRailAlignRequested)
-            {
-                // 回軌補正も速度として同じ衝突解算へ渡す。Transform を直接動かさない。
-                requestedVelocity += CalculateAreaRailCorrection(step.m_Position, stepSeconds) / stepSeconds;
-            }
-            if (!isRailPathResolved)
-            {
-                step.m_Velocity.x = requestedVelocity.x;
-                step.m_Velocity.z = requestedVelocity.z;
-                step.ResolveHorizontalMovement(step.m_Velocity, stepSeconds);
-            }
-            if (verticalVelocity)
-            {
-                step.m_Velocity.y = (step.m_IsGrounded) ? 0.0f : *verticalVelocity;
-            }
-            else
-            {
-                step.m_Velocity.y += m_Settings.Gravity * stepSeconds;
-            }
-            if (!isHovering)
-            {
-                step.ResolveVerticalMovement(step.m_Velocity, stepSeconds);
-                step.ApplySteepSlide(stepSeconds);
-                step.UpdateGroundProbe();
-            }
-            else
-            {
-                step.LiftOntoWalkableGround();
-            }
-            if (isLedgeFallPrevented && step.m_IsGrounded)
-            {
-                Vector3 lookAheadDirection = step.m_Position - startPosition;
-                lookAheadDirection.y = 0.0f;
-                if (lookAheadDirection.LengthSquared() > 1.0e-6f)
-                {
-                    lookAheadDirection.Normalize();
-                    // 歩ける最も急な坂を下った分までは崖ではない。それより下にしか床がなければ崖とみなす。
-                    const Vector3 lookAheadPosition = step.m_Position + lookAheadDirection * kLedgeLookAheadDistance;
-                    const float slopeDrop =
-                        kLedgeLookAheadDistance * MovementStep::kWalkableSlopeTangent + MovementStep::kGroundProbeDistance;
-                    float groundHeight = 0.0f;
-                    step.m_IsGrounded = step.FindWalkableGround(
-                        lookAheadPosition, lookAheadPosition.y - slopeDrop, lookAheadPosition.y + slopeDrop, groundHeight);
-                }
-            }
-            if (isLedgeFallPrevented && !step.m_IsGrounded)
-            {
-                // 崖際の予測地点に地面がなければ、この小ステップを取り消す。
-                step.m_Position = startPosition;
-                step.m_Velocity = Vector3::Zero;
-                step.m_SlopeSlideVelocity = Vector3::Zero;
-                step.m_IsGrounded = true;
-                step.m_IsOnSteepSlope = false;
-            }
-        }
-    }
-    transform.SetPosition(step.m_Position);
-    m_Capsule = step.BuildCapsuleAt(step.m_Position);
-    m_Velocity = step.m_Velocity;
-    m_SlopeSlideVelocity = step.m_SlopeSlideVelocity;
-    m_IsOnSteepSlope = step.m_IsOnSteepSlope;
-    // 出生時の初回接地は着地動作として扱わない。
-    m_HasLandedThisFrame = m_IsPhysicsFrameAvailable && !m_IsGrounded && step.m_IsGrounded;
-    m_IsPhysicsFrameAvailable = m_IsPhysicsFrameAvailable || deltaTime > 0.0f;
-    m_IsGrounded = step.m_IsGrounded;
 }
 
 Vector3 CharacterMovementComponent::GetRailPathDirection(const Vector3& position, float axisInput) const

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 #include "Object/Character/Lucian/LucianCharacter.h"
@@ -31,6 +32,8 @@ namespace
 }
 
 // ===== 毎フレームの処理 =====
+
+// ===== 毎フレーム =====
 
 // 入力をAction要求へ変換する。どの入力でどのActionへ移れるか、その優先順は接続規則の並び順だけで決まる。
 // 最初に始まった（または先行入力として保存された）規則で、このフレームの入力の処理を終える。
@@ -206,6 +209,23 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     UpdateEarlyTransition(input);
 }
 
+// ===== 終了 =====
+
+// 編集の適用・Animationプレビュー・勝利演出の前に、Actionと移動の意図をすべて捨てる。
+// ノックバックと同じ中断に加えて、水平移動も止める。
+void LucianActionController::CancelActionAndStopMovement()
+{
+    m_Character.GetMovement().StopHorizontalMovement();
+    OnKnockback();
+}
+
+void LucianActionController::ClearBufferedAction()
+{
+    m_BufferedAction.reset();
+}
+
+// ===== 細部 =====
+
 // 通常移動の意図。終了処理の後も同じ規則で作り直せるように一か所で組み立てる。
 LucianActionController::MovementInput LucianActionController::MakeMovementInput(const Input& input) const
 {
@@ -221,8 +241,6 @@ LucianActionController::MovementInput LucianActionController::MakeMovementInput(
 
     return MovementInput{direction, hasMoveInput, isWalkRequested, isRunRequested, m_IsGroundJumpRequested};
 }
-
-// ===== 外部からの要求 =====
 
 // 外部からの開始要求。現在の状態の規則に、このActionへ今すぐ移れる行があるときだけ始める。
 // 始まれば Started、条件を満たさなければ Rejected を返す。
@@ -255,14 +273,6 @@ LucianActionController::StartResult LucianActionController::TryStart(ActionState
         }
     }
     return StartResult::Rejected;
-}
-
-// 編集の適用・Animationプレビュー・勝利演出の前に、Actionと移動の意図をすべて捨てる。
-// ノックバックと同じ中断に加えて、水平移動も止める。
-void LucianActionController::CancelActionAndStopMovement()
-{
-    m_Character.GetMovement().StopHorizontalMovement();
-    OnKnockback();
 }
 
 // 被弾Actionを伴う攻撃（ノックバック）による強制中断。Action・先行入力・先行表示をすべて捨てる。
@@ -310,7 +320,6 @@ void LucianActionController::OnDeath()
     ClearBufferedAction();
 }
 
-// ===== 開始条件の判定 =====
 // 実際の要求と操作提示の両方から呼ぶ。状態を変更しない。
 
 // 生存・入力有効・ノックバック中でない・プレビュー外で、方向が有限値のときだけ操作を受け付ける。
@@ -370,8 +379,6 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     }
     return false;
 }
-
-// ===== 接続規則 =====
 
 // 現在の状態で試す規則。自身で終わりを決めるActionはそのActionの規則、それ以外は通常状態の規則。
 const std::vector<LucianTransitionRule>& LucianActionController::GetCurrentTransitionRules() const
@@ -634,8 +641,6 @@ void LucianActionController::UpdateTransitionHoldSeconds(const Input& input, flo
     }
 }
 
-// ===== Actionの開始 =====
-
 // 開始条件を確認済みのActionを、各Actionの開始処理へ渡す。方向の水平化だけを共用する。
 bool LucianActionController::BeginAction(ActionState actionState, const Vector3& direction)
 {
@@ -761,8 +766,6 @@ AnimationTransitionSettings LucianActionController::MakeAnimationTransition(Anim
     return transition;
 }
 
-// ===== 先行入力 =====
-
 // 保存した入力を、規則の範囲が開いた時点で開始する。開始すれば true。
 bool LucianActionController::TryConsumeBufferedAction()
 {
@@ -781,12 +784,52 @@ bool LucianActionController::TryConsumeBufferedAction()
     return BeginAction(request.Rule.Target, request.Direction);
 }
 
-void LucianActionController::ClearBufferedAction()
+// 状態ごとの毎フレームの処理の表。LucianActionState と同じ順で、全ての値を一行ずつ。排他でない状態は持たない。
+// Actionを増やすときは、ここに一行と、そのActionの LucianAction_*.cpp に処理を加える。
+const LucianActionController::ActionHooks& LucianActionController::GetActionHooks(ActionState actionState)
 {
-    m_BufferedAction.reset();
+    using C = LucianActionController;
+    static constexpr ActionHooks kHooks[] =
+    {
+        // 状態                           Update                    Move                       CheckGround                         SelectEarlyTransition
+        {ActionState::Locomotion},
+        {ActionState::CombatIdle},
+        {ActionState::RunTurn180,      &C::UpdateRunTurn,         &C::MoveRunTurn,           &C::CheckGroundForGroundAction},
+        {ActionState::DashForward,     &C::UpdateDash,            &C::MoveDash,              &C::CheckGroundForGroundAction,    &C::SelectDashEarlyTransition},
+        {ActionState::DashBackward,    &C::UpdateDash,            &C::MoveDash,              &C::CheckGroundForGroundAction,    &C::SelectDashEarlyTransition},
+        {ActionState::AttackA,         &C::UpdateAttackA,         &C::MoveSwordAttack,       &C::CheckGroundForGroundAction,    &C::SelectAttackARecoveryEarlyTransition},
+        {ActionState::AttackB,         &C::UpdateAttackB,         &C::MoveSwordAttack,       &C::CheckGroundForGroundAction,    &C::SelectAttackBRecoveryEarlyTransition},
+        {ActionState::AttackC,         &C::UpdateAttackC,         &C::MoveSwordAttack,       &C::CheckGroundForGroundAction},
+        {ActionState::HeavyAttack,     &C::UpdateHeavyAttack,     &C::MoveHeavyAttack,       &C::CheckGroundForGroundAction},
+        {ActionState::AirHeavyAttack,  nullptr,                   &C::MoveAirHeavyAttack,    &C::CheckGroundAirHeavyAttack,     &C::SelectAirHeavyAttackExitEarlyTransition},
+        {ActionState::AirAttack,       &C::UpdateAirAttack,       &C::MoveAirAttack,         &C::CheckGroundAirAttack},
+        {ActionState::SpinAttack,      &C::UpdateSpinAttack,      &C::MoveSpinAttack,        &C::CheckGroundForGroundAction},
+        {ActionState::JumpStart},
+        {ActionState::Airborne},
+        {ActionState::Landing},
+        {ActionState::DoubleJump},
+        {ActionState::PodHold,         &C::UpdatePodHold,         &C::MovePodHold,           &C::CheckGroundPodHold},
+        {ActionState::SelfDestruct},
+        {ActionState::Dead},
+        {ActionState::JustEvade,       &C::UpdateJustEvade,       &C::MoveJustEvade,         &C::CheckGroundForGroundAction,    &C::SelectJustEvadeEarlyTransition},
+        {ActionState::JustEvadeAttack, &C::UpdateJustEvadeAttack, &C::MoveJustEvadeAttack,   &C::CheckGroundJustEvadeAttack,    &C::SelectJustEvadeAttackEarlyTransition},
+        {ActionState::Run},
+        {ActionState::AirDashForward,  &C::UpdateAirDashForward,  &C::MoveAirDash,           &C::CheckGroundAirDash},
+        {ActionState::AirDashBackward, &C::UpdateAirDashBackward, &C::MoveAirDash,           &C::CheckGroundAirDash},
+    };
+    static_assert(std::size(kHooks) == static_cast<std::size_t>(ActionState::Count), "kHooks must have one row for every LucianActionState.");
+    static_assert(LucianActionTable::IsOrderedByEnum(kHooks, &ActionHooks::State), "kHooks must follow the LucianActionState order.");
+    return kHooks[static_cast<std::size_t>(actionState)];
 }
 
-// ===== Actionの終了と次のAnimation =====
+// 地上Actionは空中へ出たら終え、この更新のうちに通常状態（空中待機）へ移る。
+bool LucianActionController::CheckGroundForGroundAction(const MovementInput&)
+{
+    if (m_Character.GetMovement().IsGrounded()) return true;
+
+    FinishAction();
+    return false;
+}
 
 // 排他的なActionの終了判定。最後に保存した先行入力を、自然終了より先に確認する。
 void LucianActionController::UpdateCurrentAction(const Input& input)
@@ -815,35 +858,10 @@ void LucianActionController::UpdateCurrentAction(const Input& input)
         }
         if (TryTransition(rule, ruleIndex, input)) return;
     }
-    switch (m_ActionState)
+    // 空中重攻撃は Update を持たない。Phase は接地で進むため、移動の後の CheckGround が進める。
+    if (const auto update = GetActionHooks(m_ActionState).Update)
     {
-    case ActionState::JustEvade: UpdateJustEvade(); break;
-    case ActionState::JustEvadeAttack: UpdateJustEvadeAttack(); break;
-    case ActionState::Run: break;
-    case ActionState::AttackA: UpdateAttackA(); break;
-    case ActionState::AttackB: UpdateAttackB(); break;
-    case ActionState::AttackC: UpdateAttackC(); break;
-    case ActionState::HeavyAttack: UpdateHeavyAttack(input.Direction); break;
-    case ActionState::DashForward: UpdateDash(input); break;
-    case ActionState::DashBackward: UpdateDash(input); break;
-    case ActionState::AirDashForward: UpdateAirDashForward(input); break;
-    case ActionState::AirDashBackward: UpdateAirDashBackward(input); break;
-    case ActionState::RunTurn180: UpdateRunTurn(); break;
-    case ActionState::AirAttack: UpdateAirAttack(input); break;
-    case ActionState::SpinAttack: UpdateSpinAttack(); break;
-    case ActionState::PodHold: UpdatePodHold(input); break;
-    // Phaseと接地は UpdateLocomotionState の UpdateAirHeavyAttack が進める。
-    case ActionState::AirHeavyAttack: break;
-    // 排他でない状態は、上の IsExclusive の確認でここまで来ない。
-    case ActionState::Locomotion: break;
-    case ActionState::CombatIdle: break;
-    case ActionState::JumpStart: break;
-    case ActionState::Airborne: break;
-    case ActionState::Landing: break;
-    case ActionState::DoubleJump: break;
-    case ActionState::SelfDestruct: break;
-    case ActionState::Dead: break;
-    case ActionState::Count: break;
+        (this->*update)(input);
     }
 }
 
@@ -876,14 +894,14 @@ void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEne
 
 // 先行入力を優先し、それがなければ各Actionに次のAnimationを尋ねる。正式なAction時計は進めない。
 //
-// 注意：先行表示の「どのAnimationへ混ぜるか」はここ（と各 Select…EarlyTransition）が毎フレーム推測する。
+// 注意：先行表示の「どのAnimationへ混ぜるか」はここ（と各Actionの Select…EarlyTransition）が毎フレーム推測する。
 // F3 の遷移エディターで設定できるのは「その組み合わせをどう混ぜるか」（startMode・blendSeconds など）だけで、
-// 組み合わせを予告するかどうかは設定では決まらない。予告しない組み合わせ（下の switch で break のままの Action、
+// 組み合わせを予告するかどうかは設定では決まらない。予告しない組み合わせ（処理の表で SelectEarlyTransition を持たない Action、
 // 空中のAction、JustEvade など）は、startMode を BeforeEnd にしても何も起きない。
 // つまり設定が効くかどうかは、実際にどの Action の終了先がこのコードで決め打ち・予告されているかによる。
 // 決め打ちの例：AirHeavyAttack → CombatIdle、JumpStart → AirIdle、CombatIdle → Idle、AttackA/B → 収刀 Phase。
 // 予告の目標は正式な終了処理の選択と一致させること（食い違うと、画面は A へ混ぜたのに実際は B へ移る）。
-// 新しい Action の先行表示を足すときは、下の switch に Select…EarlyTransition を追加する。
+// 新しい Action の先行表示を足すときは、そのActionに Select…EarlyTransition を作り、処理の表（GetActionHooks）へ書く。
 void LucianActionController::UpdateEarlyTransition(const Input& input)
 {
     LucianAnimationController& animationController = m_Character.m_AnimationController;
@@ -905,33 +923,9 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
         else
         {
             earlyTransitionTarget.Animation = GetGroundAnimation(input);
-            switch (m_ActionState)
+            if (const auto select = GetActionHooks(m_ActionState).SelectEarlyTransition)
             {
-            case ActionState::JustEvade:
-            case ActionState::JustEvadeAttack: earlyTransitionTarget.Animation.reset(); break;
-            case ActionState::Run: break;
-            case ActionState::AttackA: SelectAttackARecoveryEarlyTransition(earlyTransitionTarget); break;
-            case ActionState::AttackB: SelectAttackBRecoveryEarlyTransition(earlyTransitionTarget); break;
-            case ActionState::AttackC: break;
-            case ActionState::AirHeavyAttack: SelectAirHeavyAttackExitEarlyTransition(earlyTransitionTarget); break;
-            case ActionState::Locomotion: break;
-            case ActionState::CombatIdle: break;
-            case ActionState::RunTurn180: break;
-            case ActionState::DashForward:
-            case ActionState::DashBackward: SelectDashEarlyTransition(input, earlyTransitionTarget); break;
-            case ActionState::AirDashForward: break;
-            case ActionState::AirDashBackward: break;
-            case ActionState::HeavyAttack: break;
-            case ActionState::AirAttack: break;
-            case ActionState::SpinAttack: break;
-            case ActionState::JumpStart: break;
-            case ActionState::Airborne: break;
-            case ActionState::Landing: break;
-            case ActionState::DoubleJump: break;
-            case ActionState::PodHold: break;
-            case ActionState::SelfDestruct: break;
-            case ActionState::Dead: break;
-            case ActionState::Count: break;
+                (this->*select)(input, earlyTransitionTarget);
             }
             if (m_ActionState != ActionState::JustEvade)
             {
@@ -956,8 +950,6 @@ void LucianActionController::UpdateEarlyTransition(const Input& input)
     }
     animationController.PrepareEarlyTransition(earlyTransitionTarget.Animation, targetStartClipRatio, GetSecondsUntilPhaseEnd());
 }
-
-// ===== 状態と時間の問い合わせ =====
 
 const LucianActionSettings* LucianActionController::GetAttackPhaseActionSettings() const
 {

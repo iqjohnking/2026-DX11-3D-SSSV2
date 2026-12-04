@@ -102,6 +102,8 @@ Vector3 SkinDirection(const Vector3& direction, const SkinnedVertex3D& vertex, s
 }
 }
 
+// ===== 準備 =====
+
 bool SkirtCloth::Initialize(
     const SkinnedMeshData& mesh,
     const Skeleton& skeleton,
@@ -131,6 +133,59 @@ bool SkirtCloth::Initialize(
     m_IsReady = true;
     return true;
 }
+
+// ===== 毎フレーム =====
+
+void SkirtCloth::Update(
+    float deltaTime,
+    std::span<const Matrix> boneMatrices,
+    const Matrix& actorWorld,
+    std::span<const BoundingCapsule> legCapsules)
+{
+    if (!m_IsReady)
+    {
+        return;
+    }
+    if (m_BoneCount == 0 || boneMatrices.size() < m_BoneCount || !MathUtil::IsFinite(actorWorld))
+    {
+        m_IsPoseAvailable = false;
+        return;
+    }
+    const Matrix actorInverse = actorWorld.Invert();
+    if (!MathUtil::IsFinite(actorInverse))
+    {
+        m_IsPoseAvailable = false;
+        return;
+    }
+    // GPU 用の転置は不要。骨格で使う範囲だけを参照する。
+    boneMatrices = boneMatrices.first(m_BoneCount);
+    bool isMotionResetRequested = !m_IsPoseAvailable || !std::isfinite(deltaTime) || deltaTime < 0.0f || deltaTime > 0.1f;
+    if (!UpdateAnimationTargets(boneMatrices, actorWorld, isMotionResetRequested))
+    {
+        m_IsPoseAvailable = false;
+        return;
+    }
+    if (isMotionResetRequested)
+    {
+        ResetToTargets();
+    }
+    else
+    {
+        AdvanceSimulation(deltaTime, legCapsules);
+    }
+    // 初期化、再開、固定刻み未満のフレームでも、現在の脚から押し出す。
+    for (int iteration = 0; iteration < kConstraintIterations; ++iteration)
+    {
+        for (Particle& particle : m_Particles)
+        {
+            ResolveLegCollisions(particle, legCapsules);
+        }
+    }
+    UpdateRenderMesh(boneMatrices, actorInverse);
+    m_IsPoseAvailable = m_RenderMesh.UpdateVertices(m_OutputVertices);
+}
+
+// ===== 細部 =====
 
 bool SkirtCloth::CopySkirtMesh(const SkinnedMeshData& mesh, std::string& error)
 {
@@ -235,55 +290,6 @@ bool SkirtCloth::BuildEdges(std::string& error)
         return false;
     }
     return true;
-}
-
-void SkirtCloth::Update(
-    float deltaTime,
-    std::span<const Matrix> boneMatrices,
-    const Matrix& actorWorld,
-    std::span<const BoundingCapsule> legCapsules)
-{
-    if (!m_IsReady)
-    {
-        return;
-    }
-    if (m_BoneCount == 0 || boneMatrices.size() < m_BoneCount || !MathUtil::IsFinite(actorWorld))
-    {
-        m_IsPoseAvailable = false;
-        return;
-    }
-    const Matrix actorInverse = actorWorld.Invert();
-    if (!MathUtil::IsFinite(actorInverse))
-    {
-        m_IsPoseAvailable = false;
-        return;
-    }
-    // GPU 用の転置は不要。骨格で使う範囲だけを参照する。
-    boneMatrices = boneMatrices.first(m_BoneCount);
-    bool isMotionResetRequested = !m_IsPoseAvailable || !std::isfinite(deltaTime) || deltaTime < 0.0f || deltaTime > 0.1f;
-    if (!UpdateAnimationTargets(boneMatrices, actorWorld, isMotionResetRequested))
-    {
-        m_IsPoseAvailable = false;
-        return;
-    }
-    if (isMotionResetRequested)
-    {
-        ResetToTargets();
-    }
-    else
-    {
-        AdvanceSimulation(deltaTime, legCapsules);
-    }
-    // 初期化、再開、固定刻み未満のフレームでも、現在の脚から押し出す。
-    for (int iteration = 0; iteration < kConstraintIterations; ++iteration)
-    {
-        for (Particle& particle : m_Particles)
-        {
-            ResolveLegCollisions(particle, legCapsules);
-        }
-    }
-    UpdateRenderMesh(boneMatrices, actorInverse);
-    m_IsPoseAvailable = m_RenderMesh.UpdateVertices(m_OutputVertices);
 }
 
 bool SkirtCloth::UpdateAnimationTargets(std::span<const Matrix> boneMatrices, const Matrix& actorWorld, bool& isMotionResetRequested)

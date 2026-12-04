@@ -15,45 +15,149 @@ LucianActionController::~LucianActionController()
     StopEventSounds(true);
 }
 
-// Action開始時に確定した長さで、現在のPhaseを起点とする秒数へ変換する。
-std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianActionEventDefinition& event) const
+// ===== 開始 =====
+
+void LucianActionController::BeginActionEvents(bool isActionStart, bool isKeepingRunCameraShot)
 {
-    if (event.TimeBasis == LucianEventTime::ClipRatio) return std::nullopt;
-
-    if (event.Phase && *event.Phase != m_ActionPhase) return std::nullopt;
-
-    if (event.TimeBasis == LucianEventTime::PhaseSeconds)
+    ++m_PhaseSerial;
+    if (isActionStart)
     {
-        return event.Time;
+        EndActionEvents(isKeepingRunCameraShot);
     }
-    float total = 0.0f;
-    float start = 0.0f;
-    float duration = 0.0f;
-    bool isFound = false;
-    for (const auto& [phase, seconds] : m_EventPhaseDurations)
+    else
     {
-        if (phase == m_ActionPhase)
+        StopEventSounds(false);
+    }
+    if (!m_Character.IsAlive() || m_Character.m_AnimationController.IsPreviewing()) return;
+
+    const LucianActionSettings* settings = GetCurrentActionSettings();
+    if (!settings) return;
+
+    if (isActionStart)
+    {
+        m_IsActionEventActive = true;
+        m_EventDefinitions = settings->Events;
+        m_EventFired.assign(m_EventDefinitions.size(), false);
+        for (const LucianActionPhaseSettings& phase : settings->Phases)
         {
-            duration = seconds;
-            isFound = true;
+            m_EventPhaseDurations.emplace_back(phase.Phase, GetPhaseDurationSeconds(phase));
         }
-        else if (!isFound)
-        {
-            start += seconds;
-        }
-        total += seconds;
     }
-    if (!isFound) return std::nullopt;
-
-    if (event.TimeBasis == LucianEventTime::PhaseRatio)
+    const float clipRatio = m_Character.m_AnimationController.GetClipRatio();
+    for (std::size_t index = 0; index < m_EventDefinitions.size(); ++index)
     {
-        return event.Time * duration;
+        const LucianActionEventDefinition& event = m_EventDefinitions[index];
+        if (m_EventFired[index] || (event.Phase && *event.Phase != m_ActionPhase))
+        {
+            continue;
+        }
+        // 同じ素材のPhase変更でも現在位置を使う。通過済みの位置は補完しない。
+        const bool isAtEntry = (event.TimeBasis == LucianEventTime::ClipRatio) ?
+            std::abs(event.Time - clipRatio) <= 1.0e-6f :
+            event.Time == 0.0f && (event.Phase.has_value() || isActionStart);
+        if (!isAtEntry)
+        {
+            continue;
+        }
+        m_EventFired[index] = true;
+        EmitActionEvent(event);
     }
-    const float seconds = event.Time * total - start;
-    if (seconds < 0.0f || seconds > duration + 1.0e-6f) return std::nullopt;
-
-    return std::min(seconds, duration);
 }
+
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
+
+void LucianActionController::DispatchActionEvents(float previousPhaseSeconds)
+{
+    if (!m_Character.IsAlive() || m_Character.m_AnimationController.IsPreviewing()) return;
+
+    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
+    if (!phase) return;
+
+    float currentPhaseSeconds = GetCurrentPhaseElapsedSeconds();
+    const float stepSeconds = currentPhaseSeconds - previousPhaseSeconds;
+    if (stepSeconds <= 0.0f) return;
+
+    if (phase->End == LucianPhaseEnd::Animation || phase->End == LucianPhaseEnd::Time)
+    {
+        for (const auto& [recordedPhase, phaseSeconds] : m_EventPhaseDurations)
+        {
+            if (recordedPhase == m_ActionPhase && currentPhaseSeconds + 1.0e-6f >= phaseSeconds)
+            {
+                currentPhaseSeconds = phaseSeconds;
+            }
+        }
+    }
+    const Animator::PlaybackStep& playbackStep = m_Character.m_AnimationController.GetPlaybackStep();
+    const double clipAdvance = std::min(playbackStep.AdvanceClipRatio,
+        playbackStep.RequestedClipAdvance * std::max(static_cast<double>(currentPhaseSeconds - previousPhaseSeconds) / stepSeconds, 0.0));
+    const bool isLooping = m_Character.m_AnimationController.IsLooping(m_Character.m_AnimationController.GetAnimationState());
+    std::vector<std::pair<double, std::size_t>> due;
+    for (std::size_t index = 0; index < m_EventDefinitions.size(); ++index)
+    {
+        const LucianActionEventDefinition& event = m_EventDefinitions[index];
+        if ((event.Phase && *event.Phase != m_ActionPhase) || (m_EventFired[index] && event.Repeat == LucianEventRepeat::Once))
+        {
+            continue;
+        }
+        if (event.TimeBasis != LucianEventTime::ClipRatio)
+        {
+            const std::optional<float> seconds = GetEventPhaseSeconds(event);
+            if (seconds && *seconds > previousPhaseSeconds && *seconds <= currentPhaseSeconds)
+            {
+                due.emplace_back((*seconds - previousPhaseSeconds) / stepSeconds, index);
+            }
+            continue;
+        }
+        if (playbackStep.AdvanceClipRatio <= 0.0 || playbackStep.RequestedClipAdvance <= 0.0)
+        {
+            continue;
+        }
+        double offset = static_cast<double>(event.Time) - playbackStep.StartClipRatio;
+        if (offset <= 1.0e-7)
+        {
+            if (!isLooping)
+            {
+                continue;
+            }
+            offset += 1.0;
+        }
+        while (offset <= clipAdvance + 1.0e-7)
+        {
+            due.emplace_back(offset / playbackStep.RequestedClipAdvance, index);
+            if (!isLooping || event.Repeat == LucianEventRepeat::Once)
+            {
+                break;
+            }
+            offset += 1.0;
+        }
+    }
+    // 異なる時計のイベントもフレーム内の通過順に揃える。同時刻は JSON 順を保つ。
+    std::stable_sort(due.begin(), due.end(), [](const std::pair<double, std::size_t>& a, const std::pair<double, std::size_t>& b) { return a.first < b.first; });
+    for (const auto& [fraction, index] : due)
+    {
+        (void)fraction;
+        m_EventFired[index] = true;
+        EmitActionEvent(m_EventDefinitions[index]);
+    }
+}
+
+// ===== 終了 =====
+
+void LucianActionController::EndActionEvents(bool isKeepingRunCameraShot)
+{
+    StopEventSounds(true);
+    // 前方回避から走行へ渡す運鏡だけ残す。中断時はすべて退出する。
+    using CameraShotRelease = LucianCharacter::CameraShotRelease;
+    const CameraShotRelease release = isKeepingRunCameraShot ? CameraShotRelease::ExceptRun : CameraShotRelease::All;
+    m_Character.ReleaseCameraShot(release);
+    ++m_ActionEventSerial;
+    m_IsActionEventActive = false;
+    m_EventDefinitions.clear();
+    m_EventFired.clear();
+    m_EventPhaseDurations.clear();
+}
+
+// ===== 細部 =====
 
 // 全種類のイベントはここだけで効果を実行する。表示用 Animator はこの入口を呼ばない。
 void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& event)
@@ -159,138 +263,42 @@ void LucianActionController::StopEventSounds(bool isStoppingAllSounds)
     std::erase_if(m_ActiveEventSounds, [isStoppingAllSounds](const EventSound& eventSound) { return isStoppingAllSounds || eventSound.IsPhaseOwned; });
 }
 
-void LucianActionController::EndActionEvents(bool isKeepingRunCameraShot)
+// Action開始時に確定した長さで、現在のPhaseを起点とする秒数へ変換する。
+std::optional<float> LucianActionController::GetEventPhaseSeconds(const LucianActionEventDefinition& event) const
 {
-    StopEventSounds(true);
-    // 前方回避から走行へ渡す運鏡だけ残す。中断時はすべて退出する。
-    using CameraShotRelease = LucianCharacter::CameraShotRelease;
-    const CameraShotRelease release = isKeepingRunCameraShot ? CameraShotRelease::ExceptRun : CameraShotRelease::All;
-    m_Character.ReleaseCameraShot(release);
-    ++m_ActionEventSerial;
-    m_IsActionEventActive = false;
-    m_EventDefinitions.clear();
-    m_EventFired.clear();
-    m_EventPhaseDurations.clear();
-}
+    if (event.TimeBasis == LucianEventTime::ClipRatio) return std::nullopt;
 
-void LucianActionController::BeginActionEvents(bool isActionStart, bool isKeepingRunCameraShot)
-{
-    ++m_PhaseSerial;
-    if (isActionStart)
-    {
-        EndActionEvents(isKeepingRunCameraShot);
-    }
-    else
-    {
-        StopEventSounds(false);
-    }
-    if (!m_Character.IsAlive() || m_Character.m_AnimationController.IsPreviewing()) return;
+    if (event.Phase && *event.Phase != m_ActionPhase) return std::nullopt;
 
-    const LucianActionSettings* settings = GetCurrentActionSettings();
-    if (!settings) return;
-
-    if (isActionStart)
+    if (event.TimeBasis == LucianEventTime::PhaseSeconds)
     {
-        m_IsActionEventActive = true;
-        m_EventDefinitions = settings->Events;
-        m_EventFired.assign(m_EventDefinitions.size(), false);
-        for (const LucianActionPhaseSettings& phase : settings->Phases)
-        {
-            m_EventPhaseDurations.emplace_back(phase.Phase, GetPhaseDurationSeconds(phase));
-        }
+        return event.Time;
     }
-    const float clipRatio = m_Character.m_AnimationController.GetClipRatio();
-    for (std::size_t index = 0; index < m_EventDefinitions.size(); ++index)
+    float total = 0.0f;
+    float start = 0.0f;
+    float duration = 0.0f;
+    bool isFound = false;
+    for (const auto& [phase, seconds] : m_EventPhaseDurations)
     {
-        const LucianActionEventDefinition& event = m_EventDefinitions[index];
-        if (m_EventFired[index] || (event.Phase && *event.Phase != m_ActionPhase))
+        if (phase == m_ActionPhase)
         {
-            continue;
+            duration = seconds;
+            isFound = true;
         }
-        // 同じ素材のPhase変更でも現在位置を使う。通過済みの位置は補完しない。
-        const bool isAtEntry = (event.TimeBasis == LucianEventTime::ClipRatio) ?
-            std::abs(event.Time - clipRatio) <= 1.0e-6f :
-            event.Time == 0.0f && (event.Phase.has_value() || isActionStart);
-        if (!isAtEntry)
+        else if (!isFound)
         {
-            continue;
+            start += seconds;
         }
-        m_EventFired[index] = true;
-        EmitActionEvent(event);
+        total += seconds;
     }
-}
+    if (!isFound) return std::nullopt;
 
-void LucianActionController::DispatchActionEvents(float previousPhaseSeconds)
-{
-    if (!m_Character.IsAlive() || m_Character.m_AnimationController.IsPreviewing()) return;
-
-    const LucianActionPhaseSettings* phase = GetCurrentPhaseSettings();
-    if (!phase) return;
-
-    float currentPhaseSeconds = GetCurrentPhaseElapsedSeconds();
-    const float stepSeconds = currentPhaseSeconds - previousPhaseSeconds;
-    if (stepSeconds <= 0.0f) return;
-
-    if (phase->End == LucianPhaseEnd::Animation || phase->End == LucianPhaseEnd::Time)
+    if (event.TimeBasis == LucianEventTime::PhaseRatio)
     {
-        for (const auto& [recordedPhase, phaseSeconds] : m_EventPhaseDurations)
-        {
-            if (recordedPhase == m_ActionPhase && currentPhaseSeconds + 1.0e-6f >= phaseSeconds)
-            {
-                currentPhaseSeconds = phaseSeconds;
-            }
-        }
+        return event.Time * duration;
     }
-    const Animator::PlaybackStep& playbackStep = m_Character.m_AnimationController.GetPlaybackStep();
-    const double clipAdvance = std::min(playbackStep.AdvanceClipRatio,
-        playbackStep.RequestedClipAdvance * std::max(static_cast<double>(currentPhaseSeconds - previousPhaseSeconds) / stepSeconds, 0.0));
-    const bool isLooping = m_Character.m_AnimationController.IsLooping(m_Character.m_AnimationController.GetAnimationState());
-    std::vector<std::pair<double, std::size_t>> due;
-    for (std::size_t index = 0; index < m_EventDefinitions.size(); ++index)
-    {
-        const LucianActionEventDefinition& event = m_EventDefinitions[index];
-        if ((event.Phase && *event.Phase != m_ActionPhase) || (m_EventFired[index] && event.Repeat == LucianEventRepeat::Once))
-        {
-            continue;
-        }
-        if (event.TimeBasis != LucianEventTime::ClipRatio)
-        {
-            const std::optional<float> seconds = GetEventPhaseSeconds(event);
-            if (seconds && *seconds > previousPhaseSeconds && *seconds <= currentPhaseSeconds)
-            {
-                due.emplace_back((*seconds - previousPhaseSeconds) / stepSeconds, index);
-            }
-            continue;
-        }
-        if (playbackStep.AdvanceClipRatio <= 0.0 || playbackStep.RequestedClipAdvance <= 0.0)
-        {
-            continue;
-        }
-        double offset = static_cast<double>(event.Time) - playbackStep.StartClipRatio;
-        if (offset <= 1.0e-7)
-        {
-            if (!isLooping)
-            {
-                continue;
-            }
-            offset += 1.0;
-        }
-        while (offset <= clipAdvance + 1.0e-7)
-        {
-            due.emplace_back(offset / playbackStep.RequestedClipAdvance, index);
-            if (!isLooping || event.Repeat == LucianEventRepeat::Once)
-            {
-                break;
-            }
-            offset += 1.0;
-        }
-    }
-    // 異なる時計のイベントもフレーム内の通過順に揃える。同時刻は JSON 順を保つ。
-    std::stable_sort(due.begin(), due.end(), [](const std::pair<double, std::size_t>& a, const std::pair<double, std::size_t>& b) { return a.first < b.first; });
-    for (const auto& [fraction, index] : due)
-    {
-        (void)fraction;
-        m_EventFired[index] = true;
-        EmitActionEvent(m_EventDefinitions[index]);
-    }
+    const float seconds = event.Time * total - start;
+    if (seconds < 0.0f || seconds > duration + 1.0e-6f) return std::nullopt;
+
+    return std::min(seconds, duration);
 }

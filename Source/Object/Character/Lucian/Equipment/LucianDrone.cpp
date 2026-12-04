@@ -36,7 +36,10 @@ namespace
 }
 
 LucianDrone::LucianDrone(CollisionSystem& collision) : m_Collision(collision) {}
+
 LucianDrone::~LucianDrone() = default;
+
+// ===== 準備 =====
 
 bool LucianDrone::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
@@ -162,6 +165,8 @@ void LucianDrone::SetSpawnPositionAboveHead(const Vector3& headPosition)
     m_Transform.SetPosition(ClampToWall(headPosition, spawnPosition));
 }
 
+// ===== 毎フレーム =====
+
 void LucianDrone::Update(const Vector3& characterPosition, const Vector3& characterVelocity,
     float characterYaw, float deltaTime, const Vector3* aimPosition)
 {
@@ -214,6 +219,76 @@ void LucianDrone::Update(const Vector3& characterPosition, const Vector3& charac
     }
     UpdatePose(position, characterYaw, deltaTime, aimPosition);
 }
+
+void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, float deltaTime, const Vector3* aimPosition)
+{
+    m_IsGrabbing = true;
+    m_IsCatchUpActive = false;
+    m_OrbitDirection2D = Vector3::Zero;
+    const Vector3 targetPosition = handPosition + Vector3::TransformNormal(m_Settings.HandOffset, Matrix::CreateRotationY(characterYaw));
+    Vector3 position = m_IsTransformInitialized ? m_Transform.GetPosition() : targetPosition;
+    if (!m_IsInHand)
+    {
+        // 手はアニメーションで動き続けるため、毎フレーム現在の手の位置へ向かう。
+        const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
+        const Vector3 toTarget = targetPosition - position;
+        const float distance = toTarget.Length();
+        const float step = m_Settings.GrabSpeed * safeDeltaTime;
+        position = (distance <= step || distance <= 1.0e-6f) ? targetPosition : position + toTarget * (step / distance);
+        m_IsInHand = Vector3::Distance(position, targetPosition) <= m_Settings.GrabDistance;
+        // 手に届いた瞬間だけ、扣上がる音を鳴らす。
+        const std::shared_ptr<SoundManager> sounds = m_IsInHand ? SoundManager::GetInstance() : nullptr;
+        if (sounds)
+        {
+            sounds->PlayOneShot("DroneLatch");
+        }
+    }
+    if (m_IsInHand)
+    {
+        position = targetPosition;
+    }
+    UpdatePose(position, characterYaw, deltaTime, aimPosition);
+}
+
+void LucianDrone::UpdateShooting(ObjectManager& objects, CharacterFaction faction, float deltaTime)
+{
+    if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
+
+    if (m_SecondsUntilNextShot > 0.0f)
+    {
+        m_SecondsUntilNextShot -= deltaTime;
+    }
+    if (!m_IsContinuousFireEnabled)
+    {
+        m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot);
+        return;
+    }
+    if (m_SecondsUntilNextShot > 0.0f) return;
+
+    Fire(objects, faction);
+    // 通常の端数は保持し、長い停止後も一度に大量の弾を補充しない。
+    m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot + m_Settings.Shooting.IntervalSeconds);
+}
+
+void LucianDrone::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const Matrix& visualOffset)
+{
+    if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
+
+    ModelDrawSettings settings;
+    settings.AlphaDither = alphaDither;
+    settings.CameraOpacity = cameraOpacity;
+    settings.IsTextureColorUsed = true;
+    ModelRenderer::Draw(*m_Model, *m_Shader, m_Transform.GetWorldMatrix() * visualOffset, m_Appearance, settings);
+}
+
+void LucianDrone::DrawShadow(const Matrix& visualOffset)
+{
+    if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
+
+    ModelRenderer::DrawShadow(*m_Model, *m_Shader, m_Transform.GetWorldMatrix() * visualOffset);
+}
+
+// ===== 細部 =====
 
 void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& direction,
     const Vector3& planeNormal, float deltaTime, const Vector3& aimPosition)
@@ -269,36 +344,6 @@ void LucianDrone::Update2D(const Vector3& characterPosition, const Vector3& dire
     {
         m_Transform.SetRotation({0.0f, aimYaw, aimRoll});
     }
-}
-
-void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, float deltaTime, const Vector3* aimPosition)
-{
-    m_IsGrabbing = true;
-    m_IsCatchUpActive = false;
-    m_OrbitDirection2D = Vector3::Zero;
-    const Vector3 targetPosition = handPosition + Vector3::TransformNormal(m_Settings.HandOffset, Matrix::CreateRotationY(characterYaw));
-    Vector3 position = m_IsTransformInitialized ? m_Transform.GetPosition() : targetPosition;
-    if (!m_IsInHand)
-    {
-        // 手はアニメーションで動き続けるため、毎フレーム現在の手の位置へ向かう。
-        const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
-        const Vector3 toTarget = targetPosition - position;
-        const float distance = toTarget.Length();
-        const float step = m_Settings.GrabSpeed * safeDeltaTime;
-        position = (distance <= step || distance <= 1.0e-6f) ? targetPosition : position + toTarget * (step / distance);
-        m_IsInHand = Vector3::Distance(position, targetPosition) <= m_Settings.GrabDistance;
-        // 手に届いた瞬間だけ、扣上がる音を鳴らす。
-        const std::shared_ptr<SoundManager> sounds = m_IsInHand ? SoundManager::GetInstance() : nullptr;
-        if (sounds)
-        {
-            sounds->PlayOneShot("DroneLatch");
-        }
-    }
-    if (m_IsInHand)
-    {
-        position = targetPosition;
-    }
-    UpdatePose(position, characterYaw, deltaTime, aimPosition);
 }
 
 Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
@@ -358,44 +403,6 @@ bool LucianDrone::TryFireProgram(ObjectManager& objects)
     (void)objects;
     // 未実装。冷却を確認し、Program 弾をシーンの集合へ渡す。
     return false;
-}
-
-void LucianDrone::UpdateShooting(ObjectManager& objects, CharacterFaction faction, float deltaTime)
-{
-    if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
-
-    if (m_SecondsUntilNextShot > 0.0f)
-    {
-        m_SecondsUntilNextShot -= deltaTime;
-    }
-    if (!m_IsContinuousFireEnabled)
-    {
-        m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot);
-        return;
-    }
-    if (m_SecondsUntilNextShot > 0.0f) return;
-
-    Fire(objects, faction);
-    // 通常の端数は保持し、長い停止後も一度に大量の弾を補充しない。
-    m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot + m_Settings.Shooting.IntervalSeconds);
-}
-
-void LucianDrone::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const Matrix& visualOffset)
-{
-    if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
-
-    ModelDrawSettings settings;
-    settings.AlphaDither = alphaDither;
-    settings.CameraOpacity = cameraOpacity;
-    settings.IsTextureColorUsed = true;
-    ModelRenderer::Draw(*m_Model, *m_Shader, m_Transform.GetWorldMatrix() * visualOffset, m_Appearance, settings);
-}
-
-void LucianDrone::DrawShadow(const Matrix& visualOffset)
-{
-    if (!m_Model || !m_Shader || !m_IsTransformInitialized) return;
-
-    ModelRenderer::DrawShadow(*m_Model, *m_Shader, m_Transform.GetWorldMatrix() * visualOffset);
 }
 
 void LucianDrone::UpdatePose(const Vector3& targetPosition, float facingYaw, float deltaTime,

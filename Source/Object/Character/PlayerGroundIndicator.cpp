@@ -28,6 +28,7 @@ namespace
 }
 
 // ===== 設定の読み込み =====
+
 // 全 14 項目を読み、欠けた項目・未知の項目・範囲外の値は、ファイル名と項目名付きの錯誤にする。
 // 項目ごとに一行ずつ読むため長いが、処理は読み込みと検査だけ。
 bool LoadGroundIndicatorSettings(PlayerGroundIndicatorSettings& outSettings, std::string& error)
@@ -78,6 +79,9 @@ bool LoadGroundIndicatorSettings(PlayerGroundIndicatorSettings& outSettings, std
 }
 
 // ===== 生成と初期化 =====
+
+// ===== 準備 =====
+
 PlayerGroundIndicator::PlayerGroundIndicator(
     const std::shared_ptr<CharacterBase>& character,
     const CollisionSystem& collision)
@@ -116,7 +120,8 @@ bool PlayerGroundIndicator::Initialize(const std::shared_ptr<const Texture>& tex
     return true;
 }
 
-// ===== 毎フレームの状態更新 =====
+// ===== 毎フレーム =====
+
 void PlayerGroundIndicator::Update(float deltaTime)
 {
     SpriteBase::Update(deltaTime);
@@ -171,7 +176,6 @@ void PlayerGroundIndicator::Update(float deltaTime)
     m_Angle = std::remainder(m_Angle + m_Settings.RotationRadiansPerSecond * safeDeltaTime, DirectX::XM_2PI);
 }
 
-// ===== 描画 =====
 // 斜面でも面に沿うよう、法線から向きの行列を作って傾ける。
 void PlayerGroundIndicator::Draw()
 {

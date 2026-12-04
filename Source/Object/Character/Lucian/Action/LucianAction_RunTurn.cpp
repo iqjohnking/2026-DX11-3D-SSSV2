@@ -8,6 +8,9 @@ using Matrix = DirectX::SimpleMath::Matrix;
 // ===== 走行転向（RunTurn180、折り返し）=====
 // 走っている向きから大きく反対へ倒したとき、素材の踏み返し・旋回をそのまま Actor の移動と向きにする（Root Motion）。
 // 素材の Hips の動きの取り出しと姿勢の補正は LucianAnimationController、ワールドへの変換はこのファイルが行う。
+
+// ===== 開始 =====
+
 bool LucianActionController::BeginRunTurn()
 {
     if (!BeginActionAnimation(ActionState::RunTurn180)) return false;
@@ -32,6 +35,24 @@ bool LucianActionController::CanStartRunTurn(const Vector3& direction) const
     return m_PreviousRunDirection.Dot(horizontal) <= m_Character.m_ActionSettings.RunTurn180.DirectionDot;
 }
 
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
+
+void LucianActionController::UpdateRunTurn(const Input&)
+{
+    if (IsPhaseFinished())
+    {
+        FinishAction();
+    }
+}
+
+// 素材の旋回をそのまま向きへ、Hips の移動を水平速度にする。
+void LucianActionController::MoveRunTurn(MoveStep& step)
+{
+    step.Velocity = UpdateRootMotionRotationAndVelocity(step.RootMotionTranslation, step.RootMotionYaw, step.DeltaTime);
+}
+
+// ===== 細部 =====
+
 // ===== 走行転向・止まる演出の共通：素材の Hips の動きを Actor へ渡す =====
 // translation は素材のモデル空間での今回の Hips の水平移動、yaw は今回の旋回（RunTurn180 だけ。RunToStop は 0）。
 // 旋回はそのまま Actor の向きへ足す。移動はワールドの速度にして返し、呼び出し側が当たり判定付きの移動に使う。
@@ -48,14 +69,6 @@ Vector3 LucianActionController::UpdateRootMotionRotationAndVelocity(const Vector
     return Vector3::TransformNormal(
         translation,
         Matrix::CreateScale(transform.GetScale()) * Matrix::CreateRotationY(m_ActionStartYaw)) / deltaTime;
-}
-
-void LucianActionController::UpdateRunTurn()
-{
-    if (IsPhaseFinished())
-    {
-        FinishAction();
-    }
 }
 
 // 混合元の姿勢は Actor の座標系で保存されている。走行転向は今回の更新で Actor を回して動かすため、

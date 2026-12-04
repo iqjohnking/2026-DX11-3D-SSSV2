@@ -10,7 +10,6 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/ShaderSlots.h"
-#include "Scene/Definition/SceneDefinition.h"
 #include "Graphics/Model/MeshBase.h"
 
 #include "Resource/ResourceManager.h"
@@ -56,20 +55,22 @@ namespace
     static_assert(offsetof(BlendBuffer, SlopeShadeLow) == 32);
     static_assert(offsetof(BlendBuffer, SlopeShadeHigh) == 36);
 
-    BlendBuffer MakeBlendBuffer(const TerrainBlendSettings& blend, const StageVisualEffectsSettings& effects)
+    BlendBuffer MakeBlendBuffer(const TerrainBlendSettings& blend, const TerrainEffectToggles& effects)
     {
-        const Vector3 slopeTint = effects.IsTerrainSlopeShadeEnabled ? blend.SlopeShadeTint : Vector3::One;
+        const Vector3 slopeTint = effects.IsSlopeShadeEnabled ? blend.SlopeShadeTint : Vector3::One;
         return BlendBuffer{blend.MaskScale, blend.MaskLow, blend.MaskHigh, blend.DistanceStart, blend.DistanceEnd,
-            effects.IsTerrainDistanceDetailEnabled ? blend.FarUvScale : 1.0f,
-            effects.IsTerrainTextureBlendEnabled ? blend.Opacity : 0.0f,
-            effects.IsTerrainSlopeShadeEnabled ? blend.SlopeShadeStrength : 0.0f,
+            effects.IsDistanceDetailEnabled ? blend.FarUvScale : 1.0f,
+            effects.IsTextureBlendEnabled ? blend.Opacity : 0.0f,
+            effects.IsSlopeShadeEnabled ? blend.SlopeShadeStrength : 0.0f,
             blend.SlopeShadeLow, blend.SlopeShadeHigh, blend.VariationScale,
-            effects.IsTerrainColorVariationEnabled ? blend.VariationStrength : 0.0f,
+            effects.IsColorVariationEnabled ? blend.VariationStrength : 0.0f,
             {blend.VariationLowTint.x, blend.VariationLowTint.y, blend.VariationLowTint.z}, blend.VariationHeightLow,
             {blend.VariationHighTint.x, blend.VariationHighTint.y, blend.VariationHighTint.z}, blend.VariationHeightHigh,
             {slopeTint.x, slopeTint.y, slopeTint.z}, 0.0f};
     }
 }
+
+// ===== 準備 =====
 
 StageTerrainBase::StageTerrainBase(const Color& color) : m_Color(color)
 {
@@ -78,26 +79,8 @@ StageTerrainBase::StageTerrainBase(const Color& color) : m_Color(color)
     m_TerrainColliderId = AddCollider(std::move(collider)).GetId();
 }
 
-float StageTerrainBase::PositiveDimension(float value)
-{
-    if (std::isfinite(value))
-    {
-        return std::max(value, 0.01f);
-    }
-    return 0.01f;
-}
-
-void StageTerrainBase::NormalizeTransform()
-{
-    Transform& transform = GetTransform();
-    const Vector3 rotation = transform.GetRotation();
-    transform.SetRotation({0.0f, std::isfinite(rotation.y) ? rotation.y : 0.0f, 0.0f});
-    const Vector3 scale = transform.GetScale();
-    transform.SetScale({PositiveDimension(scale.x), PositiveDimension(scale.y), PositiveDimension(scale.z)});
-}
-
 bool StageTerrainBase::Initialize(std::string& error, const std::string& texturePath, const TerrainBlendSettings* blend,
-    const StageVisualEffectsSettings* effects, bool isAlphaCutout)
+    const TerrainEffectToggles& effects, bool isAlphaCutout)
 {
     error.clear();
     Update(0.0f);
@@ -161,8 +144,7 @@ bool StageTerrainBase::Initialize(std::string& error, const std::string& texture
             error = "Renderer device is unavailable.";
             return false;
         }
-        const StageVisualEffectsSettings defaultEffects;
-        const BlendBuffer values = MakeBlendBuffer(*blend, effects ? *effects : defaultEffects);
+        const BlendBuffer values = MakeBlendBuffer(*blend, effects);
         D3D11_BUFFER_DESC desc{};
         desc.ByteWidth = sizeof(values);
         desc.Usage = D3D11_USAGE_DEFAULT;
@@ -185,7 +167,7 @@ bool StageTerrainBase::Initialize(std::string& error, const std::string& texture
 }
 
 #if defined(_DEBUG)
-void StageTerrainBase::SetVisualEffects(const TerrainBlendSettings& blend, const StageVisualEffectsSettings& effects)
+void StageTerrainBase::SetVisualEffects(const TerrainBlendSettings& blend, const TerrainEffectToggles& effects)
 {
     if (!m_BlendBuffer) return;
     if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
@@ -199,38 +181,14 @@ void StageTerrainBase::SetVisualEffects(const TerrainBlendSettings& blend, const
 }
 #endif
 
-bool StageTerrainBase::RebuildModel(const MeshBase& sourceMesh, std::string& error)
-{
-    if (!m_TerrainTexture)
-    {
-        error.clear();
-        return true;
-    }
-    ModelData source;
-    ModelMeshData mesh;
-    mesh.Name = "StageTerrain";
-    mesh.Vertices = sourceMesh.GetVertices();
-    mesh.Indices = sourceMesh.GetIndices();
-    // 面の明暗は Toon Shader がワールド法線と場面の光源から計算する。
-    source.Meshes.push_back(std::move(mesh));
-    ModelMaterialData material;
-    material.Parameters.Diffuse = m_Color;
-    source.Materials.push_back(material);
-    std::shared_ptr<StaticModel> model = std::make_shared<StaticModel>();
-    if (!model->Create(source, {m_TerrainTexture}, error))
-    {
-        return false;
-    }
-    m_Model = std::move(model);
-    return true;
-}
-
 void StageTerrainBase::SetTransform(const Transform& transform)
 {
     ObjectBase::SetTransform(transform);
     NormalizeTransform();
     UpdateCollision();
 }
+
+// ===== 毎フレーム =====
 
 void StageTerrainBase::Update(float deltaTime)
 {
@@ -302,4 +260,50 @@ void StageTerrainBase::DrawShadow()
         return;
     }
     ModelRenderer::DrawShadow(*m_Model, *m_Shader, GetTransform().GetWorldMatrix());
+}
+
+// ===== 細部 =====
+
+float StageTerrainBase::PositiveDimension(float value)
+{
+    if (std::isfinite(value))
+    {
+        return std::max(value, 0.01f);
+    }
+    return 0.01f;
+}
+
+void StageTerrainBase::NormalizeTransform()
+{
+    Transform& transform = GetTransform();
+    const Vector3 rotation = transform.GetRotation();
+    transform.SetRotation({0.0f, std::isfinite(rotation.y) ? rotation.y : 0.0f, 0.0f});
+    const Vector3 scale = transform.GetScale();
+    transform.SetScale({PositiveDimension(scale.x), PositiveDimension(scale.y), PositiveDimension(scale.z)});
+}
+
+bool StageTerrainBase::RebuildModel(const MeshBase& sourceMesh, std::string& error)
+{
+    if (!m_TerrainTexture)
+    {
+        error.clear();
+        return true;
+    }
+    ModelData source;
+    ModelMeshData mesh;
+    mesh.Name = "StageTerrain";
+    mesh.Vertices = sourceMesh.GetVertices();
+    mesh.Indices = sourceMesh.GetIndices();
+    // 面の明暗は Toon Shader がワールド法線と場面の光源から計算する。
+    source.Meshes.push_back(std::move(mesh));
+    ModelMaterialData material;
+    material.Parameters.Diffuse = m_Color;
+    source.Materials.push_back(material);
+    std::shared_ptr<StaticModel> model = std::make_shared<StaticModel>();
+    if (!model->Create(source, {m_TerrainTexture}, error))
+    {
+        return false;
+    }
+    m_Model = std::move(model);
+    return true;
 }

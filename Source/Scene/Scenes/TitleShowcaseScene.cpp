@@ -18,6 +18,8 @@
 
 using namespace DirectX::SimpleMath;
 
+// ===== 準備 =====
+
 bool TitleShowcaseScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     if (!TitleShowcaseSettingsLoader::Load(m_Settings, error)) return false;
@@ -88,6 +90,8 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
     return true;
 }
 
+// ===== 毎フレーム =====
+
 void TitleShowcaseScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
@@ -109,6 +113,81 @@ void TitleShowcaseScene::Update(Game& game, float deltaTime)
         }
     }
 }
+
+void TitleShowcaseScene::UpdatePresentation(Game& game, float realDeltaTime)
+{
+    const std::shared_ptr<LucianCharacter> player = m_Player.lock();
+    if (!player) return;
+
+    m_ElapsedSeconds += realDeltaTime;
+    const float actionDeltaTime = realDeltaTime * m_Settings.TimeScale;
+    m_ActionElapsedSeconds += actionDeltaTime;
+    LucianActionController::Input input;
+    // 通常移動の入力は与えず、各 Action の固有移動だけを残す。
+    input.IsHeavyAttackHeld = m_ActionElapsedSeconds < m_Settings.HoldSeconds;
+    const TitleShowcaseSettings::Performance& performance = m_Settings.Performances[m_PerformanceIndex];
+    const std::vector<LucianActionState>& actions = performance.Actions;
+    // 長押し派生も既存の入力判定と先行転場を通す。
+    input.IsLightAttackHeld = m_NextActionIndex < actions.size() && actions[m_NextActionIndex] == LucianActionState::SpinAttack;
+    if (m_NextActionIndex < actions.size() && player->GetActionState() == actions[m_NextActionIndex])
+    {
+        ++m_NextActionIndex;
+        m_ActionElapsedSeconds = 0.0f;
+    }
+    std::optional<LucianActionState> requestedAction;
+    if (!m_IsFadingOut && m_NextActionIndex < actions.size())
+    {
+        requestedAction = actions[m_NextActionIndex];
+    }
+    game.GetCollisionSystem().BeginFrame();
+    // 通常の入力処理後に開始を要求し、跳躍要求を消さずに移動処理へ渡す。
+    const LucianCharacter::ActionResult result = player->UpdateActionPresentation(input, requestedAction, performance.Direction, actionDeltaTime);
+    if (result == LucianCharacter::ActionResult::Started)
+    {
+        ++m_NextActionIndex;
+        m_ActionElapsedSeconds = 0.0f;
+    }
+    const LucianActionTable::ActionStateEntry& state = LucianActionTable::GetActionStateEntry(player->GetActionState());
+    const bool isFinished = m_NextActionIndex == actions.size() && !state.IsExclusive && player->GetMovement().IsGrounded();
+    if (!m_IsFadingOut && ((isFinished && m_ElapsedSeconds >= m_Settings.MinShowSeconds) || m_ElapsedSeconds >= m_Settings.MaxShowSeconds))
+    {
+        // 終了しない移動や、開始条件を満たせない要求も次の演出へ進める。
+        m_IsFadingOut = true;
+    }
+    float opacity = std::min(m_ElapsedSeconds / m_Settings.FadeInSeconds, 1.0f);
+    if (m_IsFadingOut)
+    {
+        m_FadeOutElapsedSeconds += realDeltaTime;
+        opacity *= std::max(1.0f - m_FadeOutElapsedSeconds / m_Settings.FadeOutSeconds, 0.0f);
+    }
+    player->SetPresentationOpacity(opacity);
+    if (m_IsFadingOut && m_FadeOutElapsedSeconds >= m_Settings.FadeOutSeconds)
+    {
+        BeginPerformance(*player);
+    }
+    UpdateCamera(*player, realDeltaTime);
+}
+
+void TitleShowcaseScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
+{
+    (void)camera;
+    (void)input;
+    float visibility = 1.0f;
+    if (m_OpeningElapsedSeconds < m_Settings.OpeningFadeInSeconds)
+    {
+        // 元の黒い幕と同じ割合で操作案内も表示する。
+        const float progress = m_OpeningElapsedSeconds / m_Settings.OpeningFadeInSeconds;
+        visibility = progress * progress * (3.0f - 2.0f * progress);
+        const float width = static_cast<float>(renderer.GetWidth());
+        const float height = static_cast<float>(renderer.GetHeight());
+        m_OpeningOverlay.Begin();
+        m_OpeningOverlay.AddRect(0.0f, 0.0f, width, height, Color(0.0f, 0.0f, 0.0f, 1.0f - visibility));
+        m_OpeningOverlay.Draw(renderer);
+    }
+    game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptStart, visibility);
+}
+
+// ===== 細部 =====
 
 void TitleShowcaseScene::UpdateLighting(const InputActions& input, float realDeltaTime)
 {
@@ -177,60 +256,6 @@ void TitleShowcaseScene::BeginPerformance(LucianCharacter& player)
     player.SetPresentationOpacity(0.0f);
 }
 
-void TitleShowcaseScene::UpdatePresentation(Game& game, float realDeltaTime)
-{
-    const std::shared_ptr<LucianCharacter> player = m_Player.lock();
-    if (!player) return;
-
-    m_ElapsedSeconds += realDeltaTime;
-    const float actionDeltaTime = realDeltaTime * m_Settings.TimeScale;
-    m_ActionElapsedSeconds += actionDeltaTime;
-    LucianActionController::Input input;
-    // 通常移動の入力は与えず、各 Action の固有移動だけを残す。
-    input.IsHeavyAttackHeld = m_ActionElapsedSeconds < m_Settings.HoldSeconds;
-    const TitleShowcaseSettings::Performance& performance = m_Settings.Performances[m_PerformanceIndex];
-    const std::vector<LucianActionState>& actions = performance.Actions;
-    // 長押し派生も既存の入力判定と先行転場を通す。
-    input.IsLightAttackHeld = m_NextActionIndex < actions.size() && actions[m_NextActionIndex] == LucianActionState::SpinAttack;
-    if (m_NextActionIndex < actions.size() && player->GetActionState() == actions[m_NextActionIndex])
-    {
-        ++m_NextActionIndex;
-        m_ActionElapsedSeconds = 0.0f;
-    }
-    std::optional<LucianActionState> requestedAction;
-    if (!m_IsFadingOut && m_NextActionIndex < actions.size())
-    {
-        requestedAction = actions[m_NextActionIndex];
-    }
-    game.GetCollisionSystem().BeginFrame();
-    // 通常の入力処理後に開始を要求し、跳躍要求を消さずに移動処理へ渡す。
-    const LucianCharacter::ActionResult result = player->UpdateActionPresentation(input, requestedAction, performance.Direction, actionDeltaTime);
-    if (result == LucianCharacter::ActionResult::Started)
-    {
-        ++m_NextActionIndex;
-        m_ActionElapsedSeconds = 0.0f;
-    }
-    const LucianActionTable::ActionStateEntry& state = LucianActionTable::GetActionStateEntry(player->GetActionState());
-    const bool isFinished = m_NextActionIndex == actions.size() && !state.IsExclusive && player->GetMovement().IsGrounded();
-    if (!m_IsFadingOut && ((isFinished && m_ElapsedSeconds >= m_Settings.MinShowSeconds) || m_ElapsedSeconds >= m_Settings.MaxShowSeconds))
-    {
-        // 終了しない移動や、開始条件を満たせない要求も次の演出へ進める。
-        m_IsFadingOut = true;
-    }
-    float opacity = std::min(m_ElapsedSeconds / m_Settings.FadeInSeconds, 1.0f);
-    if (m_IsFadingOut)
-    {
-        m_FadeOutElapsedSeconds += realDeltaTime;
-        opacity *= std::max(1.0f - m_FadeOutElapsedSeconds / m_Settings.FadeOutSeconds, 0.0f);
-    }
-    player->SetPresentationOpacity(opacity);
-    if (m_IsFadingOut && m_FadeOutElapsedSeconds >= m_Settings.FadeOutSeconds)
-    {
-        BeginPerformance(*player);
-    }
-    UpdateCamera(*player, realDeltaTime);
-}
-
 void TitleShowcaseScene::UpdateCamera(const LucianCharacter& player, float realDeltaTime)
 {
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
@@ -243,23 +268,4 @@ void TitleShowcaseScene::UpdateCamera(const LucianCharacter& player, float realD
     const Vector3 offset(std::sin(m_OrbitRadians) * radius,
         m_Settings.CameraDistance * std::sin(pitch), -std::cos(m_OrbitRadians) * radius);
     cameras->GetCamera().SetView(target + offset, target);
-}
-
-void TitleShowcaseScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
-{
-    (void)camera;
-    (void)input;
-    float visibility = 1.0f;
-    if (m_OpeningElapsedSeconds < m_Settings.OpeningFadeInSeconds)
-    {
-        // 元の黒い幕と同じ割合で操作案内も表示する。
-        const float progress = m_OpeningElapsedSeconds / m_Settings.OpeningFadeInSeconds;
-        visibility = progress * progress * (3.0f - 2.0f * progress);
-        const float width = static_cast<float>(renderer.GetWidth());
-        const float height = static_cast<float>(renderer.GetHeight());
-        m_OpeningOverlay.Begin();
-        m_OpeningOverlay.AddRect(0.0f, 0.0f, width, height, Color(0.0f, 0.0f, 0.0f, 1.0f - visibility));
-        m_OpeningOverlay.Draw(renderer);
-    }
-    game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptStart, visibility);
 }

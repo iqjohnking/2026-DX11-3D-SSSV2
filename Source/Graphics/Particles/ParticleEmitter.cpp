@@ -3,6 +3,8 @@
 #include <cmath>
 #include <utility>
 
+// ===== 準備 =====
+
 ParticleEmitter::ParticleEmitter(std::shared_ptr<ParticleManager> manager) : m_Manager(std::move(manager))
 {
 }
@@ -38,67 +40,6 @@ bool ParticleEmitter::Initialize(const ParticleEffectData& data, std::string& er
     m_Layers = std::move(nextLayers);
     m_IsLooping = data.IsLooping;
     return true;
-}
-
-void ParticleEmitter::Shutdown()
-{
-    // 発射を止めても、発射済みの粒子は消さない。
-
-    if (m_Manager)
-    {
-        for (const ParticleEmitter::Layer& layer : m_Layers)
-        {
-            m_Manager->UnregisterEmitter(layer.Id);
-        }
-    }
-    m_Layers.clear();
-}
-
-void ParticleEmitter::Emit()
-{
-    if (!m_Manager) return;
-
-    for (const ParticleEmitter::Layer& layer : m_Layers)
-    {
-        m_Manager->EmitBurst(layer.Id);
-    }
-}
-
-void ParticleEmitter::EmitAt(const DirectX::SimpleMath::Vector3& position)
-{
-    SetPosition(position);
-    Emit();
-}
-
-void ParticleEmitter::Play(const DirectX::SimpleMath::Vector3& position)
-{
-    EmitAt(position);
-    if (m_IsLooping)
-    {
-        SetEmissionEnabled(true);
-    }
-}
-
-void ParticleEmitter::ClearParticles()
-{
-    if (!m_Manager) return;
-
-    for (const ParticleEmitter::Layer& layer : m_Layers)
-    {
-        m_Manager->ClearEmitter(layer.Id);
-    }
-}
-
-std::size_t ParticleEmitter::GetAliveParticleCount() const
-{
-    if (!m_Manager) return 0;
-
-    std::size_t count = 0;
-    for (const ParticleEmitter::Layer& layer : m_Layers)
-    {
-        count += m_Manager->GetAliveParticleCount(layer.Id);
-    }
-    return count;
 }
 
 void ParticleEmitter::SetPosition(const DirectX::SimpleMath::Vector3& position)
@@ -166,4 +107,71 @@ void ParticleEmitter::SetEmissionEnabled(bool isEnabled)
     {
         m_Manager->SetEmissionEnabled(layer.Id, isEnabled);
     }
+}
+
+// ===== 開始 =====
+
+void ParticleEmitter::Play(const DirectX::SimpleMath::Vector3& position)
+{
+    EmitAt(position);
+    if (m_IsLooping)
+    {
+        SetEmissionEnabled(true);
+    }
+}
+
+// ===== 終了 =====
+
+void ParticleEmitter::Shutdown()
+{
+    // 発射を止めても、発射済みの粒子は消さない。
+
+    if (m_Manager)
+    {
+        for (const ParticleEmitter::Layer& layer : m_Layers)
+        {
+            m_Manager->UnregisterEmitter(layer.Id);
+        }
+    }
+    m_Layers.clear();
+}
+
+void ParticleEmitter::ClearParticles()
+{
+    if (!m_Manager) return;
+
+    for (const ParticleEmitter::Layer& layer : m_Layers)
+    {
+        m_Manager->ClearEmitter(layer.Id);
+    }
+}
+
+// ===== 細部 =====
+
+void ParticleEmitter::Emit()
+{
+    if (!m_Manager) return;
+
+    for (const ParticleEmitter::Layer& layer : m_Layers)
+    {
+        m_Manager->EmitBurst(layer.Id);
+    }
+}
+
+void ParticleEmitter::EmitAt(const DirectX::SimpleMath::Vector3& position)
+{
+    SetPosition(position);
+    Emit();
+}
+
+std::size_t ParticleEmitter::GetAliveParticleCount() const
+{
+    if (!m_Manager) return 0;
+
+    std::size_t count = 0;
+    for (const ParticleEmitter::Layer& layer : m_Layers)
+    {
+        count += m_Manager->GetAliveParticleCount(layer.Id);
+    }
+    return count;
 }

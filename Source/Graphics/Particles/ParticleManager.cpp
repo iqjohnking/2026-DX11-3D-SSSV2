@@ -28,6 +28,7 @@ using DirectX::SimpleMath::Vector2;
 using DirectX::SimpleMath::Vector3;
 
 ParticleManager::ParticleManager() = default;
+
 ParticleManager::~ParticleManager() = default;
 
 namespace
@@ -113,19 +114,12 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 std::shared_ptr<ParticleManager> ParticleManager::GetInstance()
 {
     static const std::shared_ptr<ParticleManager> instance = std::shared_ptr<ParticleManager>(new ParticleManager());
     return instance;
-}
-
-void ParticleManager::Shutdown()
-{
-    Clear();
-    m_Shader.reset();
-    m_VertexBuffer.Reset();
-    m_DrawBuffer.Reset();
-    m_BatchVertices.clear();
 }
 
 ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEffectLayerData& layer, std::string& error)
@@ -137,114 +131,6 @@ ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEffectLa
     m_Emitters.emplace(id, std::move(emitter));
     return id;
 }
-
-// 層の数値を補正し、素材を読み込んで outEmitter の設定・素材を埋める。位置や再生状態には触れない。
-bool ParticleManager::PrepareEmitter(const ParticleEffectLayerData& layer, Emitter& outEmitter, std::string& error)
-{
-    error.clear();
-    const std::vector<std::string>& texturePaths = layer.TexturePaths;
-    const ParticleEmitterSettings& settings = layer.Settings;
-    if (texturePaths.empty())
-    {
-        error = "Particle emitter requires a texture.";
-        return false;
-    }
-    if ((settings.Facing == ParticleFacing::Mesh) == layer.MeshPath.empty())
-    {
-        error = "Particle mesh is required only when facing is mesh.";
-        return false;
-    }
-    Emitter emitter;
-    emitter.LayerName = layer.Name;
-    emitter.BurstCount = layer.BurstCount;
-    emitter.Settings = settings;
-    ParticleEmitterSettings& normalized = emitter.Settings;
-    normalized.AtlasColumns = std::max(settings.AtlasColumns, 1);
-    normalized.AtlasRows = std::max(settings.AtlasRows, 1);
-    const long long atlasFrames = static_cast<long long>(normalized.AtlasColumns) * normalized.AtlasRows;
-    if (atlasFrames > INT_MAX)
-    {
-        error = "Particle atlas has too many frames.";
-        return false;
-    }
-    normalized.AtlasFrameStart = std::clamp(settings.AtlasFrameStart, 0, static_cast<int>(atlasFrames) - 1);
-    normalized.AtlasPaddingPixels = std::max(settings.AtlasPaddingPixels, 0);
-    normalized.FrameCount = std::clamp(settings.FrameCount, 1, static_cast<int>(atlasFrames) - normalized.AtlasFrameStart);
-    normalized.MaxParticles = std::max<std::size_t>(settings.MaxParticles, 1);
-    normalized.SpawnInterval = std::max(settings.SpawnInterval, 0.0f);
-    normalized.SpawnCountMin = std::max(settings.SpawnCountMin, 0);
-    normalized.SpawnCountMax = std::max(settings.SpawnCountMax, normalized.SpawnCountMin);
-    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
-    if (!resources)
-    {
-        error = "ResourceManager is unavailable.";
-        return false;
-    }
-    for (const std::string& path : texturePaths)
-    {
-        std::shared_ptr<const Texture> texture = resources->LoadTexture(path, error, TextureSamplingMode::ColorSRGB);
-        if (!texture) return false;
-
-        emitter.Textures.push_back(std::move(texture));
-    }
-    if (!layer.MeshPath.empty())
-    {
-        emitter.Mesh = resources->LoadModel(layer.MeshPath, error);
-        if (!emitter.Mesh) return false;
-    }
-    outEmitter = std::move(emitter);
-    return true;
-}
-
-#if defined(_DEBUG)
-bool ParticleManager::ReloadLayers(const std::map<std::string, ParticleEffectLayerData>& layers, bool isFileReload, std::string& message)
-{
-    // 全部の発射元の素材を読めてから差し替える。途中で失敗したら何も変えない。
-    std::vector<std::pair<EmitterId, Emitter>> prepared;
-    std::size_t missingCount = 0;
-    for (const auto& [id, emitter] : m_Emitters)
-    {
-        if (emitter.LayerName.empty()) continue;
-
-        const std::map<std::string, ParticleEffectLayerData>::const_iterator found = layers.find(emitter.LayerName);
-        if (found == layers.end())
-        {
-            missingCount += isFileReload ? 1 : 0;
-            continue;
-        }
-        Emitter next;
-        if (!PrepareEmitter(found->second, next, message))
-        {
-            message = "Layer " + emitter.LayerName + ": " + message;
-            return false;
-        }
-        prepared.emplace_back(id, std::move(next));
-    }
-    for (auto& [id, next] : prepared)
-    {
-        Emitter& emitter = m_Emitters.at(id);
-        emitter.Settings = next.Settings;
-        emitter.Textures = std::move(next.Textures);
-        emitter.Mesh = std::move(next.Mesh);
-        emitter.BurstCount = next.BurstCount;
-    }
-    // ファイルからの読み直しでは、古い設定で作った粒子（画像・コマの番号）を消す。
-    // 編集中の反映では消さず、出ている粒子のまま変化を見せる（描画は画像番号を範囲内に丸める）。
-    if (isFileReload)
-    {
-        for (const auto& [id, next] : prepared)
-        {
-            ClearEmitter(id);
-        }
-    }
-    message = "Reloaded " + std::to_string(prepared.size()) + " particle emitters.";
-    if (missingCount > 0)
-    {
-        message += " " + std::to_string(missingCount) + " use layers no longer in the file and were left unchanged.";
-    }
-    return true;
-}
-#endif
 
 void ParticleManager::SetEmissionEnabled(EmitterId id, bool isEnabled)
 {
@@ -303,78 +189,7 @@ void ParticleManager::SetEmitterVelocity(EmitterId emitter, const Vector3& veloc
     }
 }
 
-void ParticleManager::UnregisterEmitter(EmitterId emitter)
-{
-    std::map<EmitterId, Emitter>::iterator it = m_Emitters.find(emitter);
-    if (it == m_Emitters.end())
-    {
-        return;
-    }
-    it->second.IsEmissionEnabled = false;
-    it->second.IsRegistered = false;
-    if (it->second.AliveCount == 0)
-    {
-        m_Emitters.erase(it);
-    }
-}
-
-std::size_t ParticleManager::GetAliveParticleCount(EmitterId emitter) const
-{
-    const std::map<EmitterId, Emitter>::const_iterator it = m_Emitters.find(emitter);
-    if (it != m_Emitters.end())
-    {
-        return it->second.AliveCount;
-    }
-    return 0;
-}
-
-void ParticleManager::ClearEmitter(EmitterId emitter)
-{
-    std::map<EmitterId, Emitter>::iterator it = m_Emitters.find(emitter);
-    if (it == m_Emitters.end())
-    {
-        return;
-    }
-    std::erase_if(m_Particles, [emitter](const Particle& particle) { return particle.Emitter == emitter; });
-    it->second.AliveCount = 0;
-    it->second.SpawnAccumulator = 0.0f;
-    if (!it->second.IsRegistered)
-    {
-        m_Emitters.erase(it);
-    }
-}
-
-void ParticleManager::EmitBurst(EmitterId emitter)
-{
-    if (IsValidEmitter(emitter))
-    {
-        Emit(emitter, m_Emitters.at(emitter).BurstCount);
-    }
-}
-
-void ParticleManager::Emit(EmitterId emitter, std::size_t count)
-{
-    if (!IsValidEmitter(emitter))
-    {
-        return;
-    }
-
-    Emitter& source = m_Emitters.at(emitter);
-    const std::size_t remaining =
-        (source.Settings.MaxParticles > source.AliveCount) ? source.Settings.MaxParticles - source.AliveCount : 0;
-    const std::size_t spawnCount = std::min(count, remaining);
-    for (std::size_t i = 0; i < spawnCount; ++i)
-    {
-        SpawnParticle(emitter);
-    }
-}
-
-void ParticleManager::Clear()
-{
-    m_Particles.clear();
-    m_Emitters.clear();
-    m_GroundHeightQuery = nullptr;
-}
+// ===== 毎フレーム =====
 
 void ParticleManager::Update(float deltaTime)
 {
@@ -696,6 +511,200 @@ void ParticleManager::Draw()
     context->RSSetState(raster.Get());
     ID3D11SamplerState* restoredSampler = sampler.Get();
     context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &restoredSampler);
+}
+
+// ===== 終了 =====
+
+void ParticleManager::Shutdown()
+{
+    Clear();
+    m_Shader.reset();
+    m_VertexBuffer.Reset();
+    m_DrawBuffer.Reset();
+    m_BatchVertices.clear();
+}
+
+void ParticleManager::ClearEmitter(EmitterId emitter)
+{
+    std::map<EmitterId, Emitter>::iterator it = m_Emitters.find(emitter);
+    if (it == m_Emitters.end())
+    {
+        return;
+    }
+    std::erase_if(m_Particles, [emitter](const Particle& particle) { return particle.Emitter == emitter; });
+    it->second.AliveCount = 0;
+    it->second.SpawnAccumulator = 0.0f;
+    if (!it->second.IsRegistered)
+    {
+        m_Emitters.erase(it);
+    }
+}
+
+void ParticleManager::Clear()
+{
+    m_Particles.clear();
+    m_Emitters.clear();
+    m_GroundHeightQuery = nullptr;
+}
+
+// ===== 細部 =====
+
+// 層の数値を補正し、素材を読み込んで outEmitter の設定・素材を埋める。位置や再生状態には触れない。
+bool ParticleManager::PrepareEmitter(const ParticleEffectLayerData& layer, Emitter& outEmitter, std::string& error)
+{
+    error.clear();
+    const std::vector<std::string>& texturePaths = layer.TexturePaths;
+    const ParticleEmitterSettings& settings = layer.Settings;
+    if (texturePaths.empty())
+    {
+        error = "Particle emitter requires a texture.";
+        return false;
+    }
+    if ((settings.Facing == ParticleFacing::Mesh) == layer.MeshPath.empty())
+    {
+        error = "Particle mesh is required only when facing is mesh.";
+        return false;
+    }
+    Emitter emitter;
+    emitter.LayerName = layer.Name;
+    emitter.BurstCount = layer.BurstCount;
+    emitter.Settings = settings;
+    ParticleEmitterSettings& normalized = emitter.Settings;
+    normalized.AtlasColumns = std::max(settings.AtlasColumns, 1);
+    normalized.AtlasRows = std::max(settings.AtlasRows, 1);
+    const long long atlasFrames = static_cast<long long>(normalized.AtlasColumns) * normalized.AtlasRows;
+    if (atlasFrames > INT_MAX)
+    {
+        error = "Particle atlas has too many frames.";
+        return false;
+    }
+    normalized.AtlasFrameStart = std::clamp(settings.AtlasFrameStart, 0, static_cast<int>(atlasFrames) - 1);
+    normalized.AtlasPaddingPixels = std::max(settings.AtlasPaddingPixels, 0);
+    normalized.FrameCount = std::clamp(settings.FrameCount, 1, static_cast<int>(atlasFrames) - normalized.AtlasFrameStart);
+    normalized.MaxParticles = std::max<std::size_t>(settings.MaxParticles, 1);
+    normalized.SpawnInterval = std::max(settings.SpawnInterval, 0.0f);
+    normalized.SpawnCountMin = std::max(settings.SpawnCountMin, 0);
+    normalized.SpawnCountMax = std::max(settings.SpawnCountMax, normalized.SpawnCountMin);
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
+    {
+        error = "ResourceManager is unavailable.";
+        return false;
+    }
+    for (const std::string& path : texturePaths)
+    {
+        std::shared_ptr<const Texture> texture = resources->LoadTexture(path, error, TextureSamplingMode::ColorSRGB);
+        if (!texture) return false;
+
+        emitter.Textures.push_back(std::move(texture));
+    }
+    if (!layer.MeshPath.empty())
+    {
+        emitter.Mesh = resources->LoadModel(layer.MeshPath, error);
+        if (!emitter.Mesh) return false;
+    }
+    outEmitter = std::move(emitter);
+    return true;
+}
+
+#if defined(_DEBUG)
+bool ParticleManager::ReloadLayers(const std::map<std::string, ParticleEffectLayerData>& layers, bool isFileReload, std::string& message)
+{
+    // 全部の発射元の素材を読めてから差し替える。途中で失敗したら何も変えない。
+    std::vector<std::pair<EmitterId, Emitter>> prepared;
+    std::size_t missingCount = 0;
+    for (const auto& [id, emitter] : m_Emitters)
+    {
+        if (emitter.LayerName.empty()) continue;
+
+        const std::map<std::string, ParticleEffectLayerData>::const_iterator found = layers.find(emitter.LayerName);
+        if (found == layers.end())
+        {
+            missingCount += isFileReload ? 1 : 0;
+            continue;
+        }
+        Emitter next;
+        if (!PrepareEmitter(found->second, next, message))
+        {
+            message = "Layer " + emitter.LayerName + ": " + message;
+            return false;
+        }
+        prepared.emplace_back(id, std::move(next));
+    }
+    for (auto& [id, next] : prepared)
+    {
+        Emitter& emitter = m_Emitters.at(id);
+        emitter.Settings = next.Settings;
+        emitter.Textures = std::move(next.Textures);
+        emitter.Mesh = std::move(next.Mesh);
+        emitter.BurstCount = next.BurstCount;
+    }
+    // ファイルからの読み直しでは、古い設定で作った粒子（画像・コマの番号）を消す。
+    // 編集中の反映では消さず、出ている粒子のまま変化を見せる（描画は画像番号を範囲内に丸める）。
+    if (isFileReload)
+    {
+        for (const auto& [id, next] : prepared)
+        {
+            ClearEmitter(id);
+        }
+    }
+    message = "Reloaded " + std::to_string(prepared.size()) + " particle emitters.";
+    if (missingCount > 0)
+    {
+        message += " " + std::to_string(missingCount) + " use layers no longer in the file and were left unchanged.";
+    }
+    return true;
+}
+#endif
+
+void ParticleManager::UnregisterEmitter(EmitterId emitter)
+{
+    std::map<EmitterId, Emitter>::iterator it = m_Emitters.find(emitter);
+    if (it == m_Emitters.end())
+    {
+        return;
+    }
+    it->second.IsEmissionEnabled = false;
+    it->second.IsRegistered = false;
+    if (it->second.AliveCount == 0)
+    {
+        m_Emitters.erase(it);
+    }
+}
+
+std::size_t ParticleManager::GetAliveParticleCount(EmitterId emitter) const
+{
+    const std::map<EmitterId, Emitter>::const_iterator it = m_Emitters.find(emitter);
+    if (it != m_Emitters.end())
+    {
+        return it->second.AliveCount;
+    }
+    return 0;
+}
+
+void ParticleManager::EmitBurst(EmitterId emitter)
+{
+    if (IsValidEmitter(emitter))
+    {
+        Emit(emitter, m_Emitters.at(emitter).BurstCount);
+    }
+}
+
+void ParticleManager::Emit(EmitterId emitter, std::size_t count)
+{
+    if (!IsValidEmitter(emitter))
+    {
+        return;
+    }
+
+    Emitter& source = m_Emitters.at(emitter);
+    const std::size_t remaining =
+        (source.Settings.MaxParticles > source.AliveCount) ? source.Settings.MaxParticles - source.AliveCount : 0;
+    const std::size_t spawnCount = std::min(count, remaining);
+    for (std::size_t i = 0; i < spawnCount; ++i)
+    {
+        SpawnParticle(emitter);
+    }
 }
 
 bool ParticleManager::CreateDrawResources(std::string& error)

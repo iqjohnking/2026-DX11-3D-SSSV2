@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+// ===== 準備 =====
+
 bool Animation2D::SetSpriteSheet(int columns, int rows, int frameCount)
 {
     if (columns <= 0 || rows <= 0 || frameCount <= 0 ||
@@ -16,6 +18,8 @@ bool Animation2D::SetSpriteSheet(int columns, int rows, int frameCount)
     Stop();
     return true;
 }
+
+// ===== 開始 =====
 
 bool Animation2D::Play(float framesPerSecond, bool isLooping)
 {
@@ -31,12 +35,7 @@ bool Animation2D::Play(float framesPerSecond, bool isLooping)
     return true;
 }
 
-void Animation2D::Stop()
-{
-    m_CurrentFrame = 0;
-    m_FramePosition = 0.0;
-    m_IsPlaying = false;
-}
+// ===== 毎フレーム =====
 
 void Animation2D::Update(double deltaSeconds)
 {
@@ -64,6 +63,17 @@ void Animation2D::Update(double deltaSeconds)
     }
     m_CurrentFrame = (std::min)(static_cast<int>(m_FramePosition), m_FrameCount - 1);
 }
+
+// ===== 終了 =====
+
+void Animation2D::Stop()
+{
+    m_CurrentFrame = 0;
+    m_FramePosition = 0.0;
+    m_IsPlaying = false;
+}
+
+// ===== 細部 =====
 
 DirectX::SimpleMath::Vector2 Animation2D::GetUvPosition() const
 {

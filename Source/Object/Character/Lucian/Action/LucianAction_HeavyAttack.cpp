@@ -15,7 +15,9 @@ namespace
     }
 }
 
-// 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
+// ===== 開始 =====
+
+// 表示を切り替えてから正式な状態・時計・刀を準備する。
 bool LucianActionController::BeginHeavyAttack(const DirectX::SimpleMath::Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::HeavyAttack)) return false;
@@ -29,9 +31,11 @@ bool LucianActionController::BeginHeavyAttack(const DirectX::SimpleMath::Vector3
     return true;
 }
 
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
+
 // 溜めを放したら振りへ進み、振りが自身のPhase設定の長さに達したら終える。
 // 溜めきって放した段階に詰め寄り（rushSpeed）があれば、構えのまま敵の手前まで詰めてから振る（居合）。
-void LucianActionController::UpdateHeavyAttack(const Vector3& moveDirection)
+void LucianActionController::UpdateHeavyAttack(const Input& input)
 {
     if (m_ActionPhase == LucianPhase::Charge)
     {
@@ -46,7 +50,7 @@ void LucianActionController::UpdateHeavyAttack(const Vector3& moveDirection)
         }
         if (!IsPhaseFinished()) return;
 
-        if (!BeginHeavyRush(moveDirection))
+        if (!BeginHeavyRush(input.Direction))
         {
             EnterPhase(1);
         }
@@ -57,6 +61,19 @@ void LucianActionController::UpdateHeavyAttack(const Vector3& moveDirection)
         FinishAction();
     }
 }
+
+// 詰め寄りの間は相手へ向かって進み、それ以外は他の攻撃と同じ（揮刀中は旋回と前進、収刀中は止まる）。
+void LucianActionController::MoveHeavyAttack(MoveStep& step)
+{
+    if (IsHeavyRushing())
+    {
+        step.Velocity = UpdateHeavyRushVelocity(step.DeltaTime);
+        return;
+    }
+    MoveSwordAttack(step);
+}
+
+// ===== 細部 =====
 
 // 放した段階に詰め寄りがあり、相手がまだ振りの届く距離より遠ければ詰め寄りを始める。始めなければ false（すぐ振る）。
 bool LucianActionController::BeginHeavyRush(const Vector3& moveDirection)

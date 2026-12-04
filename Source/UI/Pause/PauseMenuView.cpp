@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "Core/Preferences/PlayerPreferences.h"
+#include "UI/Preferences/PlayerPreferences.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Text/TextRenderer.h"
@@ -31,33 +31,14 @@ struct PauseMenuView::DrawContext
     float Height;
 };
 
+// ===== 準備 =====
+
 bool PauseMenuView::Initialize(std::string& error)
 {
     return m_Quads.Initialize(error);
 }
 
-// 斜めの帯(平行四辺形)を 1 枚積む。選択枠・タブ・スライダー・選択肢の色塊はすべてこれで作る。
-// 左右の斜め幅は BandSlope で決まり、ここではまだ画面へ描かない。
-void PauseMenuView::Band(const DrawContext& c, float left, float top, float width, float height, const Color& color)
-{
-    const float offset = std::min(height * c.Style.BandSlope, width * 0.5f);
-    m_Quads.AddQuad({left, top}, {left + width - offset, top}, {left + width, top + height}, {left + offset, top + height}, color);
-}
-
-void PauseMenuView::Text(const DrawContext& c, const wchar_t* label, float left, float top, float width, float height,
-    const Color& color, bool isCentered)
-{
-    TextStyle style;
-    style.Font = FontName::NotoSansJP;
-    style.Size = c.Style.FontSize * (c.Height / c.Style.ReferenceHeight);
-    style.Weight = DWRITE_FONT_WEIGHT_BOLD;
-    style.Color = D2D1::ColorF(color.x, color.y, color.z, color.w);
-    style.Alignment = isCentered ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING;
-    if (SUCCEEDED(c.TextTarget.SetFont(style)))
-    {
-        c.TextTarget.DrawStringInBox(label, {left, top}, {width, height});
-    }
-}
+// ===== 毎フレーム =====
 
 void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definition, const PauseMenuViewState& state,
     const PlayerPreferencesData& preferences, const UiTextData& texts, GamepadIcons& icons)
@@ -113,6 +94,31 @@ void PauseMenuView::Draw(Renderer& renderer, const PauseMenuDefinition& definiti
     // 色塊の上にアイコンを描き、文字は Game::Draw の DrawText が最後に重ねる。
     m_Quads.Draw(renderer);
     DrawPrompts(c, icons);
+}
+
+// ===== 細部 =====
+
+// 斜めの帯(平行四辺形)を 1 枚積む。選択枠・タブ・スライダー・選択肢の色塊はすべてこれで作る。
+// 左右の斜め幅は BandSlope で決まり、ここではまだ画面へ描かない。
+void PauseMenuView::Band(const DrawContext& c, float left, float top, float width, float height, const Color& color)
+{
+    const float offset = std::min(height * c.Style.BandSlope, width * 0.5f);
+    m_Quads.AddQuad({left, top}, {left + width - offset, top}, {left + width, top + height}, {left + offset, top + height}, color);
+}
+
+void PauseMenuView::Text(const DrawContext& c, const wchar_t* label, float left, float top, float width, float height,
+    const Color& color, bool isCentered)
+{
+    TextStyle style;
+    style.Font = FontName::NotoSansJP;
+    style.Size = c.Style.FontSize * (c.Height / c.Style.ReferenceHeight);
+    style.Weight = DWRITE_FONT_WEIGHT_BOLD;
+    style.Color = D2D1::ColorF(color.x, color.y, color.z, color.w);
+    style.Alignment = isCentered ? DWRITE_TEXT_ALIGNMENT_CENTER : DWRITE_TEXT_ALIGNMENT_LEADING;
+    if (SUCCEEDED(c.TextTarget.SetFont(style)))
+    {
+        c.TextTarget.DrawStringInBox(label, {left, top}, {width, height});
+    }
 }
 
 void PauseMenuView::DrawPrompts(const DrawContext& c, GamepadIcons& icons)

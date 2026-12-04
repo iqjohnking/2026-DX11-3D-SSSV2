@@ -13,6 +13,7 @@
 
 #include "File/AssetPath.h"
 
+#include "Object/Terrain/StageBuilding.h"
 #include "Scene/Definition/SceneDefinition.h"
 
 using namespace DirectX::SimpleMath;
@@ -588,8 +589,8 @@ namespace
             Require(properties.contains("buildingIndex") && properties.at("buildingIndex").is_number_integer(),
                 "StageBuilding requires an integer buildingIndex.");
             result.BuildingIndex = properties.at("buildingIndex").get<int>();
-            Require(result.BuildingIndex >= 1 && result.BuildingIndex <= kStageBuildingModelCount,
-                "buildingIndex must be 1 to " + std::to_string(kStageBuildingModelCount) + ".");
+            Require(result.BuildingIndex >= 1 && result.BuildingIndex <= StageBuilding::kModelCount,
+                "buildingIndex must be 1 to " + std::to_string(StageBuilding::kModelCount) + ".");
         }
         if (properties.contains("collisionOnly"))
         {

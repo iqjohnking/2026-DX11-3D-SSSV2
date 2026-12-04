@@ -41,10 +41,17 @@ namespace
     constexpr const char* kSoundLoadError = "音声ファイルを読み込めませんでした。";
 }
 
+// ===== 準備 =====
+
 std::shared_ptr<ResourceManager> ResourceManager::GetInstance()
 {
     static std::shared_ptr<ResourceManager> instance(new ResourceManager());
     return instance;
+}
+
+ResourceManager::~ResourceManager()
+{
+    CancelPreload();
 }
 
 std::shared_ptr<const Texture> ResourceManager::LoadTexture(
@@ -72,32 +79,6 @@ std::shared_ptr<const Texture> ResourceManager::LoadTexture(
     source.FilePath = path;
     std::shared_ptr<Texture> texture = std::make_shared<Texture>();
     if (!texture->Load(source, error, samplingMode))
-    {
-        return nullptr;
-    }
-    m_Textures.emplace(key, texture);
-    return texture;
-}
-
-std::shared_ptr<const Texture> ResourceManager::LoadModelTexture(
-    const TextureSource& source,
-    const std::string& modelPath,
-    std::string& error)
-{
-    if (source.Type == TextureSource::Kind::ExternalFile)
-    {
-        return LoadTexture(source.FilePath, error);
-    }
-
-    error.clear();
-    // *0 などの内蔵画像名はモデルごとに重複する。モデルのパスも識別に使う。
-    const std::string key = "embedded|" + modelPath + "|" + source.Name;
-    if (const std::unordered_map<std::string, std::shared_ptr<const Texture>>::iterator found = m_Textures.find(key); found != m_Textures.end())
-    {
-        return found->second;
-    }
-    std::shared_ptr<Texture> texture = std::make_shared<Texture>();
-    if (!texture->Load(source, error))
     {
         return nullptr;
     }
@@ -309,23 +290,7 @@ std::shared_ptr<SoundData> ResourceManager::LoadSound(const std::string& filePat
     return sound;
 }
 
-void ResourceManager::Shutdown()
-{
-    CancelPreload();
-    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
-    // モデルが持つ画像の参照を先に外してから、画像側のキャッシュも解放する。
-    m_AnimationClips.clear();
-    m_SkinnedModels.clear();
-    m_Models.clear();
-    m_Shaders.clear();
-    m_Textures.clear();
-    m_Sounds.clear();
-}
-
-ResourceManager::~ResourceManager()
-{
-    CancelPreload();
-}
+// ===== 開始 =====
 
 bool ResourceManager::BeginPreload(std::function<bool(const std::atomic_bool&, std::string&)> load, std::string& error)
 {
@@ -370,9 +335,19 @@ bool ResourceManager::BeginPreload(std::function<bool(const std::atomic_bool&, s
     return true;
 }
 
-bool ResourceManager::IsPreloadReady() const
+// ===== 終了 =====
+
+void ResourceManager::Shutdown()
 {
-    return m_Preload.valid() && m_Preload.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+    CancelPreload();
+    std::lock_guard<std::recursive_mutex> lock(m_CacheMutex);
+    // モデルが持つ画像の参照を先に外してから、画像側のキャッシュも解放する。
+    m_AnimationClips.clear();
+    m_SkinnedModels.clear();
+    m_Models.clear();
+    m_Shaders.clear();
+    m_Textures.clear();
+    m_Sounds.clear();
 }
 
 bool ResourceManager::FinishPreload(std::string& error)
@@ -430,4 +405,37 @@ void ResourceManager::CancelPreload()
         std::string error;
         FinishPreload(error);
     }
+}
+
+// ===== 細部 =====
+
+std::shared_ptr<const Texture> ResourceManager::LoadModelTexture(
+    const TextureSource& source,
+    const std::string& modelPath,
+    std::string& error)
+{
+    if (source.Type == TextureSource::Kind::ExternalFile)
+    {
+        return LoadTexture(source.FilePath, error);
+    }
+
+    error.clear();
+    // *0 などの内蔵画像名はモデルごとに重複する。モデルのパスも識別に使う。
+    const std::string key = "embedded|" + modelPath + "|" + source.Name;
+    if (const std::unordered_map<std::string, std::shared_ptr<const Texture>>::iterator found = m_Textures.find(key); found != m_Textures.end())
+    {
+        return found->second;
+    }
+    std::shared_ptr<Texture> texture = std::make_shared<Texture>();
+    if (!texture->Load(source, error))
+    {
+        return nullptr;
+    }
+    m_Textures.emplace(key, texture);
+    return texture;
+}
+
+bool ResourceManager::IsPreloadReady() const
+{
+    return m_Preload.valid() && m_Preload.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
 }

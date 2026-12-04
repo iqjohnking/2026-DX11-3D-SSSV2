@@ -6,6 +6,8 @@
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/Stage/CutsceneSystem.h"
 
+// ===== 準備 =====
+
 bool StageMechanismController::PreloadResources(const SceneDefinition& definition, const std::atomic_bool& cancelled, std::string& error)
 {
     for (const StageDoorDefinition& door : definition.Doors)
@@ -23,6 +25,50 @@ bool StageMechanismController::Initialize(const SceneDefinition& definition, con
     return true;
 }
 
+// ===== 開始 =====
+
+void StageMechanismController::PlayPendingCutscene(CutsceneSystem& cutscenes)
+{
+    // 開始に失敗したら、次のフレームで再試行する。
+    if (!m_PendingCutscenes.empty() && cutscenes.Play(*m_PendingCutscenes.front()))
+    {
+        m_PendingCutscenes.pop_front();
+    }
+}
+
+// ===== 毎フレーム =====
+
+void StageMechanismController::UpdateLocks()
+{
+    const SceneDefinitionApplier* objects = m_Objects;
+    if (!objects) return;
+
+    for (const LockState& lock : m_Locks)
+    {
+        if (lock.IsUnlocked || lock.Definition.Type != StageLockDefinition::Condition::DefeatEnemies) continue;
+
+        // 敵は撃破演出の後で世界から外れる。見つからなくなった時点を倒したとみなす。
+        const std::vector<std::string>& enemyIds = lock.Definition.EnemyIds;
+        const bool isDefeated = std::none_of(enemyIds.begin(), enemyIds.end(),
+            [objects](const std::string& id) { return objects->FindObject(id) != nullptr; });
+        if (isDefeated)
+        {
+            // Unlock は m_Locks の要素を書き換えるだけで、配列は変えない。
+            Unlock(lock.Definition.Id);
+        }
+    }
+}
+
+void StageMechanismController::UpdateDoors(float deltaTime)
+{
+    for (StageDoor& door : m_Doors)
+    {
+        door.Update(deltaTime);
+    }
+}
+
+// ===== 終了 =====
+
 void StageMechanismController::Clear()
 {
     m_PendingCutscenes.clear();
@@ -31,6 +77,16 @@ void StageMechanismController::Clear()
     m_Locks.clear();
     m_Objects = nullptr;
 }
+
+void StageMechanismController::FinishDoors()
+{
+    for (StageDoor& door : m_Doors)
+    {
+        door.Finish();
+    }
+}
+
+// ===== 細部 =====
 
 // 開いたロックは ID で引き継ぐ。扉の物件は開いた位置のまま残るので、開け直さない。
 bool StageMechanismController::Rebuild(const SceneDefinition& definition, std::string& error)
@@ -62,27 +118,6 @@ bool StageMechanismController::Rebuild(const SceneDefinition& definition, std::s
     return true;
 }
 
-void StageMechanismController::UpdateLocks()
-{
-    const SceneDefinitionApplier* objects = m_Objects;
-    if (!objects) return;
-
-    for (const LockState& lock : m_Locks)
-    {
-        if (lock.IsUnlocked || lock.Definition.Type != StageLockDefinition::Condition::DefeatEnemies) continue;
-
-        // 敵は撃破演出の後で世界から外れる。見つからなくなった時点を倒したとみなす。
-        const std::vector<std::string>& enemyIds = lock.Definition.EnemyIds;
-        const bool isDefeated = std::none_of(enemyIds.begin(), enemyIds.end(),
-            [objects](const std::string& id) { return objects->FindObject(id) != nullptr; });
-        if (isDefeated)
-        {
-            // Unlock は m_Locks の要素を書き換えるだけで、配列は変えない。
-            Unlock(lock.Definition.Id);
-        }
-    }
-}
-
 void StageMechanismController::Unlock(const std::string& lockId)
 {
     const SceneDefinitionApplier* objects = m_Objects;
@@ -106,30 +141,5 @@ void StageMechanismController::Unlock(const std::string& lockId)
         {
             m_PendingCutscenes.push_back(cutscene.get());
         }
-    }
-}
-
-void StageMechanismController::PlayPendingCutscene(CutsceneSystem& cutscenes)
-{
-    // 開始に失敗したら、次のフレームで再試行する。
-    if (!m_PendingCutscenes.empty() && cutscenes.Play(*m_PendingCutscenes.front()))
-    {
-        m_PendingCutscenes.pop_front();
-    }
-}
-
-void StageMechanismController::UpdateDoors(float deltaTime)
-{
-    for (StageDoor& door : m_Doors)
-    {
-        door.Update(deltaTime);
-    }
-}
-
-void StageMechanismController::FinishDoors()
-{
-    for (StageDoor& door : m_Doors)
-    {
-        door.Finish();
     }
 }

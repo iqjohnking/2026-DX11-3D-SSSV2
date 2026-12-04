@@ -9,11 +9,7 @@
 
 using namespace DirectX::SimpleMath;
 
-void ProjectileBase::Launch(const Vector3& velocity, float lifetimeSeconds)
-{
-    m_Velocity = velocity;
-    m_RemainingSeconds = lifetimeSeconds;
-}
+// ===== 毎フレーム =====
 
 void ProjectileBase::Update(float deltaTime)
 {
@@ -31,4 +27,12 @@ void ProjectileBase::Update(float deltaTime)
     if (!isHitStage && m_RemainingSeconds > 0.0f) return;
 
     m_Objects.Remove(*this);
+}
+
+// ===== 細部 =====
+
+void ProjectileBase::Launch(const Vector3& velocity, float lifetimeSeconds)
+{
+    m_Velocity = velocity;
+    m_RemainingSeconds = lifetimeSeconds;
 }

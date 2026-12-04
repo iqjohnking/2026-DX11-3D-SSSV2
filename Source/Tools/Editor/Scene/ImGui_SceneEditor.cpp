@@ -25,6 +25,7 @@
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
 #include "Object/Character/Lucian/LucianCharacter.h"
+#include "Object/Terrain/StageBuilding.h"
 
 #include "File/AssetPath.h"
 #include "Resource/ResourceManager.h"
@@ -584,7 +585,7 @@ namespace
                 static int s_ObjectType = 0;
                 ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
                 static int s_BuildingIndex = 1;
-                if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, kStageBuildingModelCount);
+                if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, StageBuilding::kModelCount);
                 // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
                 const SceneObjectType newType = (s_ObjectType >= 4) ? static_cast<SceneObjectType>(s_ObjectType + 1) : static_cast<SceneObjectType>(s_ObjectType);
                 if (ImGui::Button("Add object"))

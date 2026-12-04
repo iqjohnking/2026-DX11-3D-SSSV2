@@ -266,46 +266,15 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 std::shared_ptr<InputActions> InputActions::GetInstance()
 {
     static std::shared_ptr<InputActions> instance(new InputActions());
     return instance;
 }
 
-void InputActions::SetButton(InputAction action, ButtonSample keyboardMouse, ButtonSample gamepad)
-{
-    ActionState& state = m_States[static_cast<std::size_t>(action)];
-    const ButtonSample combined = AnyOf(keyboardMouse, gamepad);
-    state.IsButton = true;
-    state.IsDown = combined.IsDown;
-    // 装置の切断で生の前回値がなくなっても、操作の解放を通知する。
-    const bool isPrevious = combined.IsPrevious ||
-        (!m_IsTransitionResetPending && m_PreviousStates[static_cast<std::size_t>(action)].IsDown);
-    state.IsPressed = combined.IsDown && !isPrevious;
-    state.IsReleased = !combined.IsDown && isPrevious;
-    state.Value.x = keyboardMouse.IsDown ? 1.0f : 0.0f;
-    state.GamepadValue.x = gamepad.IsDown ? 1.0f : 0.0f;
-}
-
-Vector2 InputActions::FilterStickSnapback(StickSnapback& snapback, const Vector2& stick, float realDeltaTime)
-{
-    const float tilt = stick.Length();
-    if (snapback.Seconds > 0.0f)
-    {
-        snapback.Seconds -= realDeltaTime;
-        // 逆向きの大きな入力は新しい「大きく倒した方向」として扱わず、先に捨てる。
-        if (tilt > 0.0f && stick.Dot(snapback.Direction) < kSnapbackOppositeDot * tilt)
-        {
-            return Vector2::Zero;
-        }
-    }
-    if (tilt > kSnapbackHighTilt)
-    {
-        snapback.Direction = stick / tilt;
-        snapback.Seconds = kSnapbackSeconds;
-    }
-    return stick;
-}
+// ===== 毎フレーム =====
 
 void InputActions::Update(const InputManager& input, float realDeltaTime, bool isKeyboardCaptured, bool isMouseCaptured)
 {
@@ -534,6 +503,59 @@ void InputActions::Update(const InputManager& input, float realDeltaTime, bool i
     }
 }
 
+// ===== 終了 =====
+
+void InputActions::Shutdown()
+{
+    m_States = {};
+    m_InputMode = InputMode::Player;
+    m_IsGamepadAvailable = false;
+    m_IsGamepadLastUsed = true;
+    m_RightStick = Vector2::Zero;
+    m_PreviousRightStick = Vector2::Zero;
+    m_LeftStickSnapback = {};
+    m_RightStickSnapback = {};
+    m_ConsumedGamepadButtons = 0;
+    m_ActiveGamepadCombos = {};
+}
+
+// ===== 細部 =====
+
+void InputActions::SetButton(InputAction action, ButtonSample keyboardMouse, ButtonSample gamepad)
+{
+    ActionState& state = m_States[static_cast<std::size_t>(action)];
+    const ButtonSample combined = AnyOf(keyboardMouse, gamepad);
+    state.IsButton = true;
+    state.IsDown = combined.IsDown;
+    // 装置の切断で生の前回値がなくなっても、操作の解放を通知する。
+    const bool isPrevious = combined.IsPrevious ||
+        (!m_IsTransitionResetPending && m_PreviousStates[static_cast<std::size_t>(action)].IsDown);
+    state.IsPressed = combined.IsDown && !isPrevious;
+    state.IsReleased = !combined.IsDown && isPrevious;
+    state.Value.x = keyboardMouse.IsDown ? 1.0f : 0.0f;
+    state.GamepadValue.x = gamepad.IsDown ? 1.0f : 0.0f;
+}
+
+Vector2 InputActions::FilterStickSnapback(StickSnapback& snapback, const Vector2& stick, float realDeltaTime)
+{
+    const float tilt = stick.Length();
+    if (snapback.Seconds > 0.0f)
+    {
+        snapback.Seconds -= realDeltaTime;
+        // 逆向きの大きな入力は新しい「大きく倒した方向」として扱わず、先に捨てる。
+        if (tilt > 0.0f && stick.Dot(snapback.Direction) < kSnapbackOppositeDot * tilt)
+        {
+            return Vector2::Zero;
+        }
+    }
+    if (tilt > kSnapbackHighTilt)
+    {
+        snapback.Direction = stick / tilt;
+        snapback.Seconds = kSnapbackSeconds;
+    }
+    return stick;
+}
+
 bool InputActions::IsActionAvailable(InputAction action) const
 {
     if (action >= InputAction::Move && action <= InputAction::ItemSlotRight)
@@ -664,18 +686,4 @@ std::optional<InputHint> InputActions::GetInputHint(std::string_view name)
         if (name == analog.Name) return analog.Hint;
     }
     return std::nullopt;
-}
-
-void InputActions::Shutdown()
-{
-    m_States = {};
-    m_InputMode = InputMode::Player;
-    m_IsGamepadAvailable = false;
-    m_IsGamepadLastUsed = true;
-    m_RightStick = Vector2::Zero;
-    m_PreviousRightStick = Vector2::Zero;
-    m_LeftStickSnapback = {};
-    m_RightStickSnapback = {};
-    m_ConsumedGamepadButtons = 0;
-    m_ActiveGamepadCombos = {};
 }

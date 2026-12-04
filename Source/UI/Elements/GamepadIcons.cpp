@@ -108,6 +108,8 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 bool GamepadIcons::Initialize(std::string& error)
 {
     GamepadIconDefinition definition;
@@ -139,12 +141,7 @@ bool GamepadIcons::Initialize(std::string& error)
     return true;
 }
 
-void GamepadIcons::Shutdown()
-{
-    m_Sprite.reset();
-    m_Textures = {};
-    m_KeyboardMouseTextures = {};
-}
+// ===== 毎フレーム =====
 
 void GamepadIcons::Draw(GamepadControl control, const Vector2& center, float size, float opacity)
 {
@@ -171,86 +168,6 @@ void GamepadIcons::DrawInput(std::string_view inputName, const Vector2& center, 
         return;
     }
     if (hint->KeyboardMouseCount > 0) Draw(hint->KeyboardMouse[0], center, size, opacity);
-}
-
-void GamepadIcons::DrawTexture(const std::shared_ptr<const Texture>& texture, const Vector2& center, float size, float opacity)
-{
-    if (!m_Sprite || !texture) return;
-    if (!m_Sprite->SetSize({size, size}) || !m_Sprite->SetColor({1.0f, 1.0f, 1.0f, opacity})) return;
-    m_Sprite->SetTexture(texture);
-    m_Sprite->GetTransform().SetPosition({center.x, center.y, 0.0f});
-    m_Sprite->Draw();
-}
-
-void GamepadIcons::ReportPromptError(UiTextId id, const std::string& message)
-{
-    const std::string report = UiTextLoader::GetEntryPath(id) + ": " + message;
-    if (std::find(m_ReportedPromptErrors.begin(), m_ReportedPromptErrors.end(), report) != m_ReportedPromptErrors.end()) return;
-    m_ReportedPromptErrors.push_back(report);
-    OutputDebugStringA((report + "\n").c_str());
-}
-
-void GamepadIcons::AppendPromptText(std::wstring_view text, std::size_t promptStart)
-{
-    if (text.empty()) return;
-    if (m_Pieces.size() > promptStart && !m_Pieces.back().Icon)
-    {
-        m_Pieces.back().Text += text;
-        return;
-    }
-    m_Pieces.push_back({std::wstring(text), nullptr, 0.0f});
-}
-
-void GamepadIcons::AppendPromptPieces(const UiTextData& texts, UiTextId id, bool isGamepad)
-{
-    const std::wstring& source = texts.GetText(id);
-    const std::size_t promptStart = m_Pieces.size();
-    std::size_t start = 0;
-    while (start < source.size())
-    {
-        const std::size_t marker = source.find(kInputMarker, start);
-        if (marker == std::wstring::npos)
-        {
-            AppendPromptText(std::wstring_view(source).substr(start), promptStart);
-            break;
-        }
-        const std::size_t nameStart = marker + kInputMarker.size();
-        const std::size_t close = source.find(L')', nameStart);
-        if (close == std::wstring::npos)
-        {
-            ReportPromptError(id, "!input( has no closing ')'.");
-            AppendPromptText(std::wstring_view(source).substr(start), promptStart);
-            break;
-        }
-        AppendPromptText(std::wstring_view(source).substr(start, marker - start), promptStart);
-        start = close + 1;
-
-        // 提示名は ASCII だけ。ほかの文字を含む名前は未知として扱う。
-        std::string name;
-        bool isAscii = true;
-        for (std::size_t index = nameStart; index < close; ++index)
-        {
-            isAscii = isAscii && source[index] < 0x80;
-            name.push_back(static_cast<char>(source[index]));
-        }
-        const std::optional<InputHint> hint = isAscii ? InputActions::GetInputHint(name) : std::nullopt;
-        if (!hint)
-        {
-            ReportPromptError(id, "unknown input name '" + (isAscii ? name : std::string("(non-ASCII)")) + "'.");
-            AppendPromptText(std::wstring_view(source).substr(marker, start - marker), promptStart);
-            continue;
-        }
-        const std::size_t count = isGamepad ? hint->GamepadCount : hint->KeyboardMouseCount;
-        for (std::size_t index = 0; index < count; ++index)
-        {
-            const std::shared_ptr<const Texture>& icon = isGamepad ?
-                m_Textures[static_cast<std::size_t>(hint->Gamepad[index])] :
-                m_KeyboardMouseTextures[static_cast<std::size_t>(hint->KeyboardMouse[index])];
-            // 戻るとポーズが同じ Esc になるときなど、隣り合う同じ画像は 1 枚にする。
-            if (!icon || (m_Pieces.size() > promptStart && m_Pieces.back().Icon == icon)) continue;
-            m_Pieces.push_back({std::wstring(), icon, 0.0f});
-        }
-    }
 }
 
 bool GamepadIcons::DrawInputPrompts(TextRenderer& text, const TextStyle& style, const UiTextData& texts,
@@ -332,4 +249,95 @@ void GamepadIcons::DrawInputScreenPrompt(Renderer& renderer, const UiTextData& t
     style.ShadowColor.a = opacity;
     DrawInputPrompts(*text, style, texts, std::span<const UiTextId>(&prompt, 1),
         {0.0f, height * m_ScreenPromptTopRatio}, {static_cast<float>(renderer.GetWidth()), style.Size}, true);
+}
+
+// ===== 終了 =====
+
+void GamepadIcons::Shutdown()
+{
+    m_Sprite.reset();
+    m_Textures = {};
+    m_KeyboardMouseTextures = {};
+}
+
+// ===== 細部 =====
+
+void GamepadIcons::DrawTexture(const std::shared_ptr<const Texture>& texture, const Vector2& center, float size, float opacity)
+{
+    if (!m_Sprite || !texture) return;
+    if (!m_Sprite->SetSize({size, size}) || !m_Sprite->SetColor({1.0f, 1.0f, 1.0f, opacity})) return;
+    m_Sprite->SetTexture(texture);
+    m_Sprite->GetTransform().SetPosition({center.x, center.y, 0.0f});
+    m_Sprite->Draw();
+}
+
+void GamepadIcons::ReportPromptError(UiTextId id, const std::string& message)
+{
+    const std::string report = UiTextLoader::GetEntryPath(id) + ": " + message;
+    if (std::find(m_ReportedPromptErrors.begin(), m_ReportedPromptErrors.end(), report) != m_ReportedPromptErrors.end()) return;
+    m_ReportedPromptErrors.push_back(report);
+    OutputDebugStringA((report + "\n").c_str());
+}
+
+void GamepadIcons::AppendPromptText(std::wstring_view text, std::size_t promptStart)
+{
+    if (text.empty()) return;
+    if (m_Pieces.size() > promptStart && !m_Pieces.back().Icon)
+    {
+        m_Pieces.back().Text += text;
+        return;
+    }
+    m_Pieces.push_back({std::wstring(text), nullptr, 0.0f});
+}
+
+void GamepadIcons::AppendPromptPieces(const UiTextData& texts, UiTextId id, bool isGamepad)
+{
+    const std::wstring& source = texts.GetText(id);
+    const std::size_t promptStart = m_Pieces.size();
+    std::size_t start = 0;
+    while (start < source.size())
+    {
+        const std::size_t marker = source.find(kInputMarker, start);
+        if (marker == std::wstring::npos)
+        {
+            AppendPromptText(std::wstring_view(source).substr(start), promptStart);
+            break;
+        }
+        const std::size_t nameStart = marker + kInputMarker.size();
+        const std::size_t close = source.find(L')', nameStart);
+        if (close == std::wstring::npos)
+        {
+            ReportPromptError(id, "!input( has no closing ')'.");
+            AppendPromptText(std::wstring_view(source).substr(start), promptStart);
+            break;
+        }
+        AppendPromptText(std::wstring_view(source).substr(start, marker - start), promptStart);
+        start = close + 1;
+
+        // 提示名は ASCII だけ。ほかの文字を含む名前は未知として扱う。
+        std::string name;
+        bool isAscii = true;
+        for (std::size_t index = nameStart; index < close; ++index)
+        {
+            isAscii = isAscii && source[index] < 0x80;
+            name.push_back(static_cast<char>(source[index]));
+        }
+        const std::optional<InputHint> hint = isAscii ? InputActions::GetInputHint(name) : std::nullopt;
+        if (!hint)
+        {
+            ReportPromptError(id, "unknown input name '" + (isAscii ? name : std::string("(non-ASCII)")) + "'.");
+            AppendPromptText(std::wstring_view(source).substr(marker, start - marker), promptStart);
+            continue;
+        }
+        const std::size_t count = isGamepad ? hint->GamepadCount : hint->KeyboardMouseCount;
+        for (std::size_t index = 0; index < count; ++index)
+        {
+            const std::shared_ptr<const Texture>& icon = isGamepad ?
+                m_Textures[static_cast<std::size_t>(hint->Gamepad[index])] :
+                m_KeyboardMouseTextures[static_cast<std::size_t>(hint->KeyboardMouse[index])];
+            // 戻るとポーズが同じ Esc になるときなど、隣り合う同じ画像は 1 枚にする。
+            if (!icon || (m_Pieces.size() > promptStart && m_Pieces.back().Icon == icon)) continue;
+            m_Pieces.push_back({std::wstring(), icon, 0.0f});
+        }
+    }
 }

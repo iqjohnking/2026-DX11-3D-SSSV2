@@ -22,60 +22,14 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 std::shared_ptr<ObjectManager> ObjectManager::GetInstance()
 {
     static const std::shared_ptr<ObjectManager> instance = std::shared_ptr<ObjectManager>(new ObjectManager());
     return instance;
 }
 
-ObjectBase& ObjectManager::Add(const std::shared_ptr<ObjectBase>& object)
-{
-    if (!object)
-    {
-        throw std::invalid_argument("ObjectManager::Add requires an object");
-    }
-    if (object->IsDestroyRequested())
-    {
-        throw std::invalid_argument("ObjectManager::Add cannot register a removed object");
-    }
-    if (IsContained(m_Objects, object.get()) || IsContained(m_PendingObjects, object.get()))
-    {
-        throw std::invalid_argument("ObjectManager::Add cannot register the same object twice");
-    }
-    m_PendingObjects.push_back(object);
-    return *object;
-}
-void ObjectManager::Remove(ObjectBase& object)
-{
-    if (IsContained(m_Objects, &object) || IsContained(m_PendingObjects, &object))
-    {
-        object.m_IsDestroyRequested = true;
-    }
-}
-ObjectBase* ObjectManager::FindObject(std::uint64_t id) const
-{
-    for (const std::shared_ptr<ObjectBase>& object : m_Objects)
-    {
-        if (object->GetId() == id)
-        {
-            return object.get();
-        }
-    }
-    return nullptr;
-}
-void ObjectManager::Clear()
-{
-    for (const std::shared_ptr<ObjectBase>& object : m_Objects)
-    {
-        object->m_IsDestroyRequested = true;
-    }
-    for (const std::shared_ptr<ObjectBase>& object : m_PendingObjects)
-    {
-        object->m_IsDestroyRequested = true;
-    }
-    m_Objects.clear();
-    m_PendingObjects.clear();
-}
 void ObjectManager::ApplyPendingObjects()
 {
     EndFrame();
@@ -86,6 +40,9 @@ void ObjectManager::ApplyPendingObjects()
     }
     m_PendingObjects.clear();
 }
+
+// ===== 毎フレーム =====
+
 void ObjectManager::Update(float gameDeltaTime, float realDeltaTime)
 {
     for (const std::shared_ptr<ObjectBase>& object : m_Objects)
@@ -96,6 +53,7 @@ void ObjectManager::Update(float gameDeltaTime, float realDeltaTime)
         }
     }
 }
+
 void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
 {
     if (layer == RenderLayer::WorldTransparent || layer == RenderLayer::WorldOverlay)
@@ -136,13 +94,6 @@ void ObjectManager::Draw(RenderLayer layer, const Camera& camera)
         }
     }
 }
-void ObjectManager::EndFrame()
-{
-    // Update と衝突通知が完了してから、管理側の共有所有権を解放する。
-    const auto destroyed = [](const std::shared_ptr<ObjectBase>& object) { return object->IsDestroyRequested(); };
-    std::erase_if(m_Objects, destroyed);
-    std::erase_if(m_PendingObjects, destroyed);
-}
 
 void ObjectManager::DrawShadow()
 {
@@ -154,4 +105,66 @@ void ObjectManager::DrawShadow()
             object->DrawShadow();
         }
     }
+}
+
+// ===== 細部 =====
+
+ObjectBase& ObjectManager::Add(const std::shared_ptr<ObjectBase>& object)
+{
+    if (!object)
+    {
+        throw std::invalid_argument("ObjectManager::Add requires an object");
+    }
+    if (object->IsDestroyRequested())
+    {
+        throw std::invalid_argument("ObjectManager::Add cannot register a removed object");
+    }
+    if (IsContained(m_Objects, object.get()) || IsContained(m_PendingObjects, object.get()))
+    {
+        throw std::invalid_argument("ObjectManager::Add cannot register the same object twice");
+    }
+    m_PendingObjects.push_back(object);
+    return *object;
+}
+
+void ObjectManager::Remove(ObjectBase& object)
+{
+    if (IsContained(m_Objects, &object) || IsContained(m_PendingObjects, &object))
+    {
+        object.m_IsDestroyRequested = true;
+    }
+}
+
+ObjectBase* ObjectManager::FindObject(std::uint64_t id) const
+{
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects)
+    {
+        if (object->GetId() == id)
+        {
+            return object.get();
+        }
+    }
+    return nullptr;
+}
+
+void ObjectManager::Clear()
+{
+    for (const std::shared_ptr<ObjectBase>& object : m_Objects)
+    {
+        object->m_IsDestroyRequested = true;
+    }
+    for (const std::shared_ptr<ObjectBase>& object : m_PendingObjects)
+    {
+        object->m_IsDestroyRequested = true;
+    }
+    m_Objects.clear();
+    m_PendingObjects.clear();
+}
+
+void ObjectManager::EndFrame()
+{
+    // Update と衝突通知が完了してから、管理側の共有所有権を解放する。
+    const auto destroyed = [](const std::shared_ptr<ObjectBase>& object) { return object->IsDestroyRequested(); };
+    std::erase_if(m_Objects, destroyed);
+    std::erase_if(m_PendingObjects, destroyed);
 }

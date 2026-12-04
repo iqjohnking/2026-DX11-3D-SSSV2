@@ -4,6 +4,8 @@
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 
+// ===== 開始 =====
+
 bool LucianActionController::BeginAirDashBackward(const DirectX::SimpleMath::Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::AirDashBackward)) return false;
@@ -16,6 +18,9 @@ bool LucianActionController::BeginAirDashBackward(const DirectX::SimpleMath::Vec
     BeginActionEvents(true);
     return true;
 }
+
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
+// 移動（MoveAirDash）と接地（CheckGroundAirDash）は前後共通で LucianAction_Dash.cpp にある。
 
 void LucianActionController::UpdateAirDashBackward(const Input& input)
 {

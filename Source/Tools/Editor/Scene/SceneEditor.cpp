@@ -58,6 +58,46 @@ namespace
 
 SceneEditor::SceneEditor() = default;
 
+// ===== 準備 =====
+
+// 退避した稿かファイルを読み込み、その配置で場面を再構築する。
+bool SceneEditor::Load(const std::string& path, std::string& error)
+{
+    auto parked = m_StageDrafts.extract(GetStageDraftKey(path));
+    const bool hasParkedDraft = !parked.empty();
+    SceneDefinition next;
+    if (!hasParkedDraft)
+    {
+        if (!SceneDefinitionLoader::Load(path, next, error)) return false;
+    }
+    else
+    {
+        next = std::move(parked.mapped());
+    }
+
+    m_Definition = std::move(next);
+    m_SourcePath = path;
+    m_IsSaveRequested = false;
+    m_HasDefinition = m_IsReloadPending = true;
+    m_IsModified = hasParkedDraft;
+    Select(EditorSelection::Kind::Stage);
+    return true;
+}
+
+SceneObjectDefinition SceneEditor::CreateObjectDefinition(SceneObjectType type, int buildingIndex)
+{
+    SceneObjectDefinition object;
+    object.Type = type;
+    if (type == SceneObjectType::StageBuilding)
+    {
+        object.BuildingIndex = buildingIndex;
+        // 建物モデルは原寸だと主役に対して大きすぎるため、半分の大きさで置く。
+        object.InitialTransform.SetScale({0.5f, 0.5f, 0.5f});
+    }
+    object.CameraInteraction = GetNewObjectCameraInteraction(type);
+    return object;
+}
+
 void SceneEditor::SetEnabled(bool isEnabled)
 {
     m_IsEnabled = isEnabled;
@@ -66,20 +106,48 @@ void SceneEditor::SetEnabled(bool isEnabled)
     m_PlacementTool.Reset();
 }
 
-void SceneEditor::Select(EditorSelection::Kind type, const std::string& id)
+// JSON 変換と読み込み側の検証を通した編集候補を受け付ける。
+bool SceneEditor::SetDefinition(const SceneDefinition& definition, bool isStageSettingsChanged, std::string& error)
 {
-    if (type == EditorSelection::Kind::Stage)
+    try
     {
-        m_PlacementTool.Reset();
+        SceneDefinition checked;
+        if (!SceneDefinitionLoader::Decode(nlohmann::json(SceneDefinitionWriter::Encode(definition)), checked, error)) return false;
+
+        m_Definition = std::move(checked);
+        m_IsModified = m_IsApplyPending = true;
+        m_IsStageSettingsPending |= isStageSettingsChanged;
+        return true;
     }
-    m_Selection = {type, id};
+    catch (const std::exception& exception) { error = exception.what(); return false; }
 }
 
-void SceneEditor::OnSceneLoadFailed(const std::string& error)
+void SceneEditor::SetLucianSettings(const LucianRenderingSettings& settings)
 {
-    m_IsWaitingForReload = false;
-    m_StageFileMessage = "Stage initialization failed; the editable configuration is preserved. " + error;
+    m_LucianSettings = settings;
+    m_IsLucianModified = m_IsSharedPending = true;
 }
+
+void SceneEditor::SetDroneProjectileCameraSettings(const CameraInteractionSettings& settings)
+{
+    m_DroneProjectileCameraSettings = settings;
+    m_IsDroneProjectileCameraModified = true;
+    m_IsDroneProjectileCameraPending = m_IsSharedPending = true;
+}
+
+void SceneEditor::SetAnimationSettings(const LucianAnimationTransitions& settings)
+{
+    m_AnimationSettings = settings;
+    m_IsAnimationModified = m_IsSharedPending = true;
+}
+
+void SceneEditor::SetOutlineSettings(const ObjectOutlineSettings& settings)
+{
+    m_OutlineSettings = settings;
+    m_IsOutlineModified = m_IsSharedPending = true;
+}
+
+// ===== 毎フレーム =====
 
 void SceneEditor::Update(Game& game)
 {
@@ -224,6 +292,49 @@ void SceneEditor::Update(Game& game)
     }
 }
 
+bool SceneEditor::UpdateObject(const SceneObjectDefinition& object, std::string& error)
+{
+    SceneDefinition next = m_Definition;
+    SceneObjectDefinition* found = next.FindObject(object.Id);
+    if (!found)
+    {
+        error = "Object was not found.";
+        return false;
+    }
+    *found = object;
+    return SetDefinition(next, false, error);
+}
+
+bool SceneEditor::UpdateArea(const StageAreaDefinition& area, std::string& error)
+{
+    SceneDefinition next = m_Definition;
+    StageAreaDefinition* found = next.FindArea(area.Id);
+    if (!found)
+    {
+        error = "Area was not found.";
+        return false;
+    }
+    *found = area;
+    return SetDefinition(next, true, error);
+}
+
+// ===== 細部 =====
+
+void SceneEditor::Select(EditorSelection::Kind type, const std::string& id)
+{
+    if (type == EditorSelection::Kind::Stage)
+    {
+        m_PlacementTool.Reset();
+    }
+    m_Selection = {type, id};
+}
+
+void SceneEditor::OnSceneLoadFailed(const std::string& error)
+{
+    m_IsWaitingForReload = false;
+    m_StageFileMessage = "Stage initialization failed; the editable configuration is preserved. " + error;
+}
+
 // 地面とプレイヤーを配置した新しい編集稿を作り、場面の再構築を予約する。
 void SceneEditor::NewStage()
 {
@@ -272,30 +383,6 @@ void SceneEditor::RestoreUntitledDraft()
     Select(EditorSelection::Kind::Stage);
 }
 
-// 退避した稿かファイルを読み込み、その配置で場面を再構築する。
-bool SceneEditor::Load(const std::string& path, std::string& error)
-{
-    auto parked = m_StageDrafts.extract(GetStageDraftKey(path));
-    const bool hasParkedDraft = !parked.empty();
-    SceneDefinition next;
-    if (!hasParkedDraft)
-    {
-        if (!SceneDefinitionLoader::Load(path, next, error)) return false;
-    }
-    else
-    {
-        next = std::move(parked.mapped());
-    }
-
-    m_Definition = std::move(next);
-    m_SourcePath = path;
-    m_IsSaveRequested = false;
-    m_HasDefinition = m_IsReloadPending = true;
-    m_IsModified = hasParkedDraft;
-    Select(EditorSelection::Kind::Stage);
-    return true;
-}
-
 // 編集稿を配置ファイルへ保存し、保存先と変更状態を更新する。
 bool SceneEditor::Save(const std::string& path, std::string& error)
 {
@@ -327,48 +414,6 @@ bool SceneEditor::SaveStage(const std::string& path, std::string& message)
     return true;
 }
 
-// JSON 変換と読み込み側の検証を通した編集候補を受け付ける。
-bool SceneEditor::SetDefinition(const SceneDefinition& definition, bool isStageSettingsChanged, std::string& error)
-{
-    try
-    {
-        SceneDefinition checked;
-        if (!SceneDefinitionLoader::Decode(nlohmann::json(SceneDefinitionWriter::Encode(definition)), checked, error)) return false;
-
-        m_Definition = std::move(checked);
-        m_IsModified = m_IsApplyPending = true;
-        m_IsStageSettingsPending |= isStageSettingsChanged;
-        return true;
-    }
-    catch (const std::exception& exception) { error = exception.what(); return false; }
-}
-
-bool SceneEditor::UpdateObject(const SceneObjectDefinition& object, std::string& error)
-{
-    SceneDefinition next = m_Definition;
-    SceneObjectDefinition* found = next.FindObject(object.Id);
-    if (!found)
-    {
-        error = "Object was not found.";
-        return false;
-    }
-    *found = object;
-    return SetDefinition(next, false, error);
-}
-
-bool SceneEditor::UpdateArea(const StageAreaDefinition& area, std::string& error)
-{
-    SceneDefinition next = m_Definition;
-    StageAreaDefinition* found = next.FindArea(area.Id);
-    if (!found)
-    {
-        error = "Area was not found.";
-        return false;
-    }
-    *found = area;
-    return SetDefinition(next, true, error);
-}
-
 std::string SceneEditor::MakeObjectId() const
 {
     for (std::size_t index = 1;; ++index)
@@ -385,20 +430,6 @@ std::string SceneEditor::MakeAreaId() const
         const std::string id = "area_" + std::to_string(index);
         if (!m_Definition.FindArea(id)) return id;
     }
-}
-
-SceneObjectDefinition SceneEditor::CreateObjectDefinition(SceneObjectType type, int buildingIndex)
-{
-    SceneObjectDefinition object;
-    object.Type = type;
-    if (type == SceneObjectType::StageBuilding)
-    {
-        object.BuildingIndex = buildingIndex;
-        // 建物モデルは原寸だと主役に対して大きすぎるため、半分の大きさで置く。
-        object.InitialTransform.SetScale({0.5f, 0.5f, 0.5f});
-    }
-    object.CameraInteraction = GetNewObjectCameraInteraction(type);
-    return object;
 }
 
 bool SceneEditor::AddObject(SceneObjectType type, std::string& error, int buildingIndex)
@@ -528,12 +559,6 @@ bool SceneEditor::RemoveArea(const std::string& id, std::string& error)
     return true;
 }
 
-void SceneEditor::SetLucianSettings(const LucianRenderingSettings& settings)
-{
-    m_LucianSettings = settings;
-    m_IsLucianModified = m_IsSharedPending = true;
-}
-
 bool SceneEditor::SaveLucianSettings(std::string& message)
 {
     if (!RenderingSettingsLoader::SaveLucianSettings(m_LucianSettings, message)) return false;
@@ -552,13 +577,6 @@ bool SceneEditor::ReloadLucianSettings(std::string& error)
     m_IsLucianModified = false;
     m_IsLucianLoaded = true;
     return true;
-}
-
-void SceneEditor::SetDroneProjectileCameraSettings(const CameraInteractionSettings& settings)
-{
-    m_DroneProjectileCameraSettings = settings;
-    m_IsDroneProjectileCameraModified = true;
-    m_IsDroneProjectileCameraPending = m_IsSharedPending = true;
 }
 
 bool SceneEditor::SaveDroneProjectileCameraSettings(std::string& message)
@@ -583,12 +601,6 @@ bool SceneEditor::ReloadDroneProjectileCameraSettings(std::string& message)
     return true;
 }
 
-void SceneEditor::SetAnimationSettings(const LucianAnimationTransitions& settings)
-{
-    m_AnimationSettings = settings;
-    m_IsAnimationModified = m_IsSharedPending = true;
-}
-
 bool SceneEditor::SaveAnimationSettings(std::string& error)
 {
     if (!m_AnimationSettings.Save(LucianAnimationTransitions::kDefaultPath, error)) return false;
@@ -608,7 +620,6 @@ bool SceneEditor::ReloadAnimationSettings(std::string& error)
     m_IsSharedPending = true;
     return true;
 }
-
 
 // 陰影・後処理と外輪郭を一度に保存する。
 bool SceneEditor::SaveRenderingSettings(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
@@ -635,10 +646,4 @@ bool SceneEditor::EnsureOutlineSettingsLoaded(std::string& message)
     if (m_IsOutlineLoaded) return true;
     m_IsOutlineLoaded = RenderingSettingsLoader::LoadOutlineSettings(m_OutlineSettings, message);
     return m_IsOutlineLoaded;
-}
-
-void SceneEditor::SetOutlineSettings(const ObjectOutlineSettings& settings)
-{
-    m_OutlineSettings = settings;
-    m_IsOutlineModified = m_IsSharedPending = true;
 }

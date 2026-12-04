@@ -8,10 +8,14 @@
 
 using DirectX::SimpleMath::Vector3;
 
+// ===== 準備 =====
+
 StageCutscene::StageCutscene(StageCutsceneDefinition definition, std::function<void(const std::string&)> unlock)
     : m_Definition(std::move(definition)), m_Unlock(std::move(unlock))
 {
 }
+
+// ===== 開始 =====
 
 bool StageCutscene::Begin()
 {
@@ -27,6 +31,8 @@ bool StageCutscene::Begin()
     m_StepElapsed = 0.0f;
     return true;
 }
+
+// ===== 毎フレーム =====
 
 // 時間を使わない手順（Unlock）は同じフレームで続けて実行する。手順の残り時間は次の手順へ持ち越さない。
 bool StageCutscene::Update(float realDeltaTime)
@@ -72,6 +78,19 @@ bool StageCutscene::Update(float realDeltaTime)
     return true;
 }
 
+// ===== 終了 =====
+
+// 完了時も中断時も、演出前の遊び用カメラへ戻す。
+void StageCutscene::End()
+{
+    if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+    {
+        cameras->EndCutscene();
+    }
+}
+
+// ===== 細部 =====
+
 void StageCutscene::Advance()
 {
     ++m_StepIndex;
@@ -93,14 +112,5 @@ void StageCutscene::Skip()
         {
             m_Unlock(step.LockId);
         }
-    }
-}
-
-// 完了時も中断時も、演出前の遊び用カメラへ戻す。
-void StageCutscene::End()
-{
-    if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
-    {
-        cameras->EndCutscene();
     }
 }

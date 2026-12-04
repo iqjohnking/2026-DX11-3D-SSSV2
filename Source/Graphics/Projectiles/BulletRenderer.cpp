@@ -48,6 +48,9 @@ namespace
 }
 
 // ===== 初期化と終了 =====
+
+// ===== 準備 =====
+
 bool BulletRenderer::Initialize(const std::vector<BulletStyleSettings>& styles, std::string& error)
 {
     error.clear();
@@ -115,55 +118,8 @@ bool BulletRenderer::Initialize(const std::vector<BulletStyleSettings>& styles, 
     return true;
 }
 
-void BulletRenderer::Shutdown()
-{
-    m_InstanceView.Reset();
-    m_InstanceBuffer.Reset();
-    m_StyleBuffer.Reset();
-    m_Shader.reset();
-    m_Capacity = 0;
-}
+// ===== 毎フレーム =====
 
-bool BulletRenderer::EnsureCapacity(std::size_t count)
-{
-    if (count <= m_Capacity && m_InstanceBuffer) return true;
-
-    std::size_t capacity = std::max(m_Capacity, kInitialCapacity);
-    while (capacity < count)
-    {
-        capacity *= 2;
-    }
-    ID3D11Device* device = nullptr;
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        device = renderer->GetDevice();
-    }
-    if (!device) return false;
-
-    D3D11_BUFFER_DESC desc{};
-    desc.ByteWidth = static_cast<UINT>(capacity * sizeof(BulletInstanceData));
-    desc.Usage = D3D11_USAGE_DYNAMIC;
-    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
-    desc.StructureByteStride = sizeof(BulletInstanceData);
-    Microsoft::WRL::ComPtr<ID3D11Buffer> buffer;
-    if (FAILED(device->CreateBuffer(&desc, nullptr, buffer.GetAddressOf()))) return false;
-
-    D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc{};
-    viewDesc.Format = DXGI_FORMAT_UNKNOWN;
-    viewDesc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
-    viewDesc.Buffer.NumElements = static_cast<UINT>(capacity);
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
-    if (FAILED(device->CreateShaderResourceView(buffer.Get(), &viewDesc, view.GetAddressOf()))) return false;
-
-    m_InstanceBuffer = std::move(buffer);
-    m_InstanceView = std::move(view);
-    m_Capacity = capacity;
-    return true;
-}
-
-// ===== 描画 =====
 void BulletRenderer::Draw(std::span<const BulletInstanceData> instances, BulletBlendMode blendMode)
 {
     if (instances.empty() || !m_Shader || !m_StyleBuffer) return;
@@ -211,4 +167,56 @@ void BulletRenderer::Draw(std::span<const BulletInstanceData> instances, BulletB
     // 他の描画が同じスロットを読まないよう、借りた SRV を外す。
     ID3D11ShaderResourceView* empty = nullptr;
     context->VSSetShaderResources(ShaderSlots::kBulletInstances, 1, &empty);
+}
+
+// ===== 終了 =====
+
+void BulletRenderer::Shutdown()
+{
+    m_InstanceView.Reset();
+    m_InstanceBuffer.Reset();
+    m_StyleBuffer.Reset();
+    m_Shader.reset();
+    m_Capacity = 0;
+}
+
+// ===== 細部 =====
+
+bool BulletRenderer::EnsureCapacity(std::size_t count)
+{
+    if (count <= m_Capacity && m_InstanceBuffer) return true;
+
+    std::size_t capacity = std::max(m_Capacity, kInitialCapacity);
+    while (capacity < count)
+    {
+        capacity *= 2;
+    }
+    ID3D11Device* device = nullptr;
+    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+    {
+        device = renderer->GetDevice();
+    }
+    if (!device) return false;
+
+    D3D11_BUFFER_DESC desc{};
+    desc.ByteWidth = static_cast<UINT>(capacity * sizeof(BulletInstanceData));
+    desc.Usage = D3D11_USAGE_DYNAMIC;
+    desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    desc.MiscFlags = D3D11_RESOURCE_MISC_BUFFER_STRUCTURED;
+    desc.StructureByteStride = sizeof(BulletInstanceData);
+    Microsoft::WRL::ComPtr<ID3D11Buffer> buffer;
+    if (FAILED(device->CreateBuffer(&desc, nullptr, buffer.GetAddressOf()))) return false;
+
+    D3D11_SHADER_RESOURCE_VIEW_DESC viewDesc{};
+    viewDesc.Format = DXGI_FORMAT_UNKNOWN;
+    viewDesc.ViewDimension = D3D11_SRV_DIMENSION_BUFFER;
+    viewDesc.Buffer.NumElements = static_cast<UINT>(capacity);
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
+    if (FAILED(device->CreateShaderResourceView(buffer.Get(), &viewDesc, view.GetAddressOf()))) return false;
+
+    m_InstanceBuffer = std::move(buffer);
+    m_InstanceView = std::move(view);
+    m_Capacity = capacity;
+    return true;
 }

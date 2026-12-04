@@ -15,6 +15,8 @@ class StaticModel;
 class StageBuilding final : public ObjectBase
 {
 public:
+    // モデル数（building_01 〜 building_14）。配置の読み込みと編集画面の範囲もこの値を使う。
+    static constexpr int kModelCount = 14;
     explicit StageBuilding(int modelIndex);
     // 配置の下見でも同じ共有モデルを使えるよう、番号からモデルを読む。
     static std::shared_ptr<const StaticModel> LoadModel(int modelIndex, std::string& error);

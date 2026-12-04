@@ -10,6 +10,9 @@
 using namespace DirectX::SimpleMath;
 
 // ===== 初期化 =====
+
+// ===== 準備 =====
+
 EnemyRobotRangedAIController::EnemyRobotRangedAIController(const EnemyRobotBase& character,
     EnemyRobotActionControllerBase& action, const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
     std::weak_ptr<CharacterBase> target)
@@ -17,7 +20,8 @@ EnemyRobotRangedAIController::EnemyRobotRangedAIController(const EnemyRobotBase&
 {
 }
 
-// ===== 行動の選択 =====
+// ===== 毎フレーム =====
+
 void EnemyRobotRangedAIController::Update(float deltaTime)
 {
     m_CooldownRemaining = std::max(0.0f, m_CooldownRemaining - deltaTime);
@@ -65,6 +69,8 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
     }
 }
 
+// ===== 細部 =====
+
 void EnemyRobotRangedAIController::OnWaveFired()
 {
     if (m_WavesRemaining <= 0) return;
@@ -111,7 +117,6 @@ EnemyRobotRangedAIController::State EnemyRobotRangedAIController::SelectAction(c
     return State::Idle;
 }
 
-// ===== 標的の判定 =====
 std::optional<Vector3> EnemyRobotRangedAIController::FindTargetPosition() const
 {
     const std::shared_ptr<CharacterBase> target = m_Target.lock();

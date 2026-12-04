@@ -20,41 +20,7 @@ namespace
     static_assert(sizeof(DepthViewBuffer) == 16);
 }
 
-HRESULT ImGui_DepthView::EnsureResources(Renderer& renderer)
-{
-    if (!m_IsPassReady)
-    {
-        const HRESULT result = m_Pass.Initialize(renderer, "shader/DepthViewPS.cso", sizeof(DepthViewBuffer));
-        if (FAILED(result)) return result;
-        m_IsPassReady = true;
-    }
-    if (m_View && m_Width == renderer.GetWidth() && m_Height == renderer.GetHeight()) return S_OK;
-
-    m_Target.Reset();
-    m_View.Reset();
-    D3D11_TEXTURE2D_DESC desc{};
-    desc.Width = renderer.GetWidth();
-    desc.Height = renderer.GetHeight();
-    desc.MipLevels = 1;
-    desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    desc.SampleDesc.Count = 1;
-    desc.Usage = D3D11_USAGE_DEFAULT;
-    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
-    HRESULT result = renderer.GetDevice()->CreateTexture2D(&desc, nullptr, texture.GetAddressOf());
-    if (SUCCEEDED(result)) result = renderer.GetDevice()->CreateRenderTargetView(texture.Get(), nullptr, m_Target.GetAddressOf());
-    if (SUCCEEDED(result)) result = renderer.GetDevice()->CreateShaderResourceView(texture.Get(), nullptr, m_View.GetAddressOf());
-    if (FAILED(result))
-    {
-        m_Target.Reset();
-        m_View.Reset();
-        return result;
-    }
-    m_Width = desc.Width;
-    m_Height = desc.Height;
-    return S_OK;
-}
+// ===== 毎フレーム =====
 
 void ImGui_DepthView::Draw(Renderer& renderer, const Camera& camera)
 {
@@ -109,6 +75,8 @@ void ImGui_DepthView::Draw(Renderer& renderer, const Camera& camera)
     ImGui::End();
 }
 
+// ===== 終了 =====
+
 void ImGui_DepthView::Shutdown()
 {
     m_Pass.Shutdown();
@@ -116,4 +84,42 @@ void ImGui_DepthView::Shutdown()
     m_Target.Reset();
     m_View.Reset();
     m_Width = m_Height = 0;
+}
+
+// ===== 細部 =====
+
+HRESULT ImGui_DepthView::EnsureResources(Renderer& renderer)
+{
+    if (!m_IsPassReady)
+    {
+        const HRESULT result = m_Pass.Initialize(renderer, "shader/DepthViewPS.cso", sizeof(DepthViewBuffer));
+        if (FAILED(result)) return result;
+        m_IsPassReady = true;
+    }
+    if (m_View && m_Width == renderer.GetWidth() && m_Height == renderer.GetHeight()) return S_OK;
+
+    m_Target.Reset();
+    m_View.Reset();
+    D3D11_TEXTURE2D_DESC desc{};
+    desc.Width = renderer.GetWidth();
+    desc.Height = renderer.GetHeight();
+    desc.MipLevels = 1;
+    desc.ArraySize = 1;
+    desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    desc.SampleDesc.Count = 1;
+    desc.Usage = D3D11_USAGE_DEFAULT;
+    desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
+    HRESULT result = renderer.GetDevice()->CreateTexture2D(&desc, nullptr, texture.GetAddressOf());
+    if (SUCCEEDED(result)) result = renderer.GetDevice()->CreateRenderTargetView(texture.Get(), nullptr, m_Target.GetAddressOf());
+    if (SUCCEEDED(result)) result = renderer.GetDevice()->CreateShaderResourceView(texture.Get(), nullptr, m_View.GetAddressOf());
+    if (FAILED(result))
+    {
+        m_Target.Reset();
+        m_View.Reset();
+        return result;
+    }
+    m_Width = desc.Width;
+    m_Height = desc.Height;
+    return S_OK;
 }

@@ -19,7 +19,7 @@
 
 #include "File/AssetPath.h"
 
-#include "Scene/SceneLightingSettings.h"
+#include "Graphics/Settings/LightingSettings.h"
 
 using namespace DirectX::SimpleMath;
 using Microsoft::WRL::ComPtr;
@@ -64,6 +64,8 @@ namespace
         return std::clamp(std::isfinite(value) ? value : minimum, minimum, maximum);
     }
 }
+
+// ===== 準備 =====
 
 HRESULT ShadowMapPass::Initialize(Renderer& renderer)
 {
@@ -118,31 +120,17 @@ bool ShadowMapPass::SetSettings(Renderer& renderer, const ShadowSettings& settin
     return true;
 }
 
-ShadowSettings ShadowMapPass::SanitizeSettings(ShadowSettings settings)
+bool ShadowMapPass::SetPlayerQuality(Renderer& renderer, int quality)
 {
-    // 有限でない値は許容範囲の下限に置き換える。
-    if (settings.Quality != ShadowQuality::Performance && settings.Quality != ShadowQuality::Standard &&
-        settings.Quality != ShadowQuality::High)
-    {
-        settings.Quality = ShadowQuality::Performance;
-    }
-    settings.DepthBias = ClampFinite(settings.DepthBias, 0.0f, 0.01f);
-    settings.Strength = ClampFinite(settings.Strength, 0.0f, 1.0f);
-    settings.NormalOffsetScale = ClampFinite(settings.NormalOffsetScale, 0.0f, 10.0f);
-    settings.ForcedShadowNdotLThreshold = ClampFinite(settings.ForcedShadowNdotLThreshold, -1.0f, 1.0f);
-    settings.PcfRadius = std::clamp(settings.PcfRadius, 0, 3);
-    settings.MaxDistance = ClampFinite(settings.MaxDistance, 1.0f, 500.0f);
-    settings.FirstSplitFraction = ClampFinite(settings.FirstSplitFraction, 0.001f, 0.998f);
-    settings.SecondSplitFraction = ClampFinite(settings.SecondSplitFraction, settings.FirstSplitFraction + 0.001f, 0.999f);
-    settings.CascadeBlendFraction = ClampFinite(settings.CascadeBlendFraction, 0.0f, 0.5f);
-    settings.CasterMargin = ClampFinite(settings.CasterMargin, 1.0f, 200.0f);
-    return settings;
+    if (quality < kPlayerQualityAuthored || quality > static_cast<int>(ShadowQuality::High) + 1) return false;
+
+    if (!EnsureResolution(renderer, ResolveQuality(m_Settings, quality))) return false;
+
+    m_PlayerQuality = quality;
+    return true;
 }
 
-unsigned int ShadowMapPass::GetResolution() const
-{
-    return Resolution(GetEffectiveSettings().Quality);
-}
+// ===== 毎フレーム =====
 
 void ShadowMapPass::Render(
     Renderer& renderer,
@@ -202,6 +190,54 @@ void ShadowMapPass::Render(
     m_IsReady = true;
 }
 
+// ===== 終了 =====
+
+void ShadowMapPass::Shutdown()
+{
+    m_PlayerQuality = kPlayerQualityAuthored;
+    m_IsReady = false;
+    m_Cascades = {};
+    m_View.Reset();
+    for (Microsoft::WRL::ComPtr<ID3D11RenderTargetView>& target : m_Targets)
+    {
+        target.Reset();
+    }
+    m_Texture.Reset();
+    m_Depth.Reset();
+    m_Sampler.Reset();
+    m_DepthShader.Reset();
+    m_ShadowBuffer.Reset();
+    m_NormalBiasBuffer.Reset();
+}
+
+// ===== 細部 =====
+
+ShadowSettings ShadowMapPass::SanitizeSettings(ShadowSettings settings)
+{
+    // 有限でない値は許容範囲の下限に置き換える。
+    if (settings.Quality != ShadowQuality::Performance && settings.Quality != ShadowQuality::Standard &&
+        settings.Quality != ShadowQuality::High)
+    {
+        settings.Quality = ShadowQuality::Performance;
+    }
+    settings.DepthBias = ClampFinite(settings.DepthBias, 0.0f, 0.01f);
+    settings.Strength = ClampFinite(settings.Strength, 0.0f, 1.0f);
+    settings.NormalOffsetScale = ClampFinite(settings.NormalOffsetScale, 0.0f, 10.0f);
+    settings.ForcedShadowNdotLThreshold = ClampFinite(settings.ForcedShadowNdotLThreshold, -1.0f, 1.0f);
+    settings.PcfRadius = std::clamp(settings.PcfRadius, 0, 3);
+    settings.MaxDistance = ClampFinite(settings.MaxDistance, 1.0f, 500.0f);
+    settings.FirstSplitFraction = ClampFinite(settings.FirstSplitFraction, 0.001f, 0.998f);
+    settings.SecondSplitFraction = ClampFinite(settings.SecondSplitFraction, settings.FirstSplitFraction + 0.001f, 0.999f);
+    settings.CascadeBlendFraction = ClampFinite(settings.CascadeBlendFraction, 0.0f, 0.5f);
+    settings.CasterMargin = ClampFinite(settings.CasterMargin, 1.0f, 200.0f);
+    return settings;
+}
+
+unsigned int ShadowMapPass::GetResolution() const
+{
+    return Resolution(GetEffectiveSettings().Quality);
+}
+
 void ShadowMapPass::BindForLighting(Renderer& renderer) const
 {
     ID3D11DeviceContext* context = renderer.GetContext();
@@ -249,34 +285,6 @@ int ShadowMapPass::ToPlayerQuality(const ShadowSettings& settings)
         return static_cast<int>(settings.Quality) + 1;
     }
     return kPlayerQualityOff;
-}
-
-bool ShadowMapPass::SetPlayerQuality(Renderer& renderer, int quality)
-{
-    if (quality < kPlayerQualityAuthored || quality > static_cast<int>(ShadowQuality::High) + 1) return false;
-
-    if (!EnsureResolution(renderer, ResolveQuality(m_Settings, quality))) return false;
-
-    m_PlayerQuality = quality;
-    return true;
-}
-
-void ShadowMapPass::Shutdown()
-{
-    m_PlayerQuality = kPlayerQualityAuthored;
-    m_IsReady = false;
-    m_Cascades = {};
-    m_View.Reset();
-    for (Microsoft::WRL::ComPtr<ID3D11RenderTargetView>& target : m_Targets)
-    {
-        target.Reset();
-    }
-    m_Texture.Reset();
-    m_Depth.Reset();
-    m_Sampler.Reset();
-    m_DepthShader.Reset();
-    m_ShadowBuffer.Reset();
-    m_NormalBiasBuffer.Reset();
 }
 
 HRESULT ShadowMapPass::CreateMaps(ID3D11Device* device, unsigned int resolution)

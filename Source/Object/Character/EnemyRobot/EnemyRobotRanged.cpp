@@ -11,11 +11,16 @@
 using namespace DirectX::SimpleMath;
 
 // ===== 初期化 =====
+
+// ===== 準備 =====
+
 EnemyRobotRanged::EnemyRobotRanged(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles, BulletManager& bullets)
     : EnemyRobotBase(objects, collision, std::move(particles), false), m_ActionController(*this), m_Bullets(bullets),
     m_AIController(*this, GetActionController(), m_Shooting, m_Pattern, std::move(target))
 {
 }
+
+// ===== 細部 =====
 
 bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& error)
 {
@@ -43,7 +48,6 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
     return true;
 }
 
-// ===== 行動の選択と射撃 =====
 void EnemyRobotRanged::UpdateAI(float deltaTime)
 {
     m_AIController.Update(deltaTime);

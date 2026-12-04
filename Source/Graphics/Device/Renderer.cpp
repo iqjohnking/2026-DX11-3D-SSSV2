@@ -22,7 +22,10 @@
 #include "Resource/ResourceManager.h"
 
 Renderer::Renderer() = default;
+
 Renderer::~Renderer() = default;
+
+// ===== 準備 =====
 
 std::shared_ptr<Renderer> Renderer::GetInstance()
 {
@@ -149,6 +152,164 @@ HRESULT Renderer::Initialize(HWND window, UINT width, UINT height)
     }
     return result;
 }
+
+void Renderer::SetDepthMode(DepthMode mode)
+{
+    const size_t index = static_cast<size_t>(mode);
+    if (m_Context && index < m_DepthStates.size())
+    {
+        m_DepthMode = mode;
+        m_Context->OMSetDepthStencilState(m_DepthStates[index].Get(), m_StencilReference);
+    }
+}
+
+void Renderer::SetStencilReference(UINT reference)
+{
+    m_StencilReference = reference;
+    SetDepthMode(m_DepthMode);
+}
+
+void Renderer::SetBlendMode(BlendMode mode)
+{
+    const size_t index = static_cast<size_t>(mode);
+    if (m_Context && index < m_BlendStates.size())
+    {
+        m_Context->OMSetBlendState(m_BlendStates[index].Get(), nullptr, 0xffffffff);
+    }
+}
+
+void Renderer::SetCullMode(D3D11_CULL_MODE mode)
+{
+    if (m_Context && mode >= D3D11_CULL_NONE && mode <= D3D11_CULL_BACK)
+    {
+        m_Context->RSSetState(m_CullStates[static_cast<size_t>(mode) - 1].Get());
+    }
+}
+
+void Renderer::SetTextureAddressMode(TextureAddressMode mode)
+{
+    if (!m_Context)
+    {
+        return;
+    }
+    ID3D11SamplerState* sampler = (mode == TextureAddressMode::Clamp) ? m_ClampSampler.Get() : m_Sampler.Get();
+    m_Context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
+}
+
+#if defined(_DEBUG)
+void Renderer::SetNormalDebug(bool isEnabled, float length)
+{
+    m_IsNormalDebugEnabled = isEnabled;
+    if (!isEnabled || !m_Context || !m_NormalDebugBuffer)
+    {
+        return;
+    }
+    NormalDebugBufferData params;
+    params.Length = std::isfinite(length) ? std::clamp(length, 0.005f, 0.2f) : params.Length;
+    m_Context->UpdateSubresource(m_NormalDebugBuffer.Get(), 0, nullptr, &params, 0, 0);
+}
+
+void Renderer::DrawVertexNormals(UINT vertexCount, bool isSkinned)
+{
+    const std::shared_ptr<const Shader>& shader = isSkinned ? m_NormalDebugSkinnedShader : m_NormalDebugStaticShader;
+    if (!m_IsNormalDebugEnabled || !m_Context || !shader || !m_NormalDebugBuffer || vertexCount == 0)
+    {
+        return;
+    }
+
+    // メッシュの頂点・World・骨行列をそのまま使い、CPU 側に姿勢のコピーを作らない。
+    Microsoft::WRL::ComPtr<ID3D11VertexShader> previousVertexShader;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> previousPixelShader;
+    Microsoft::WRL::ComPtr<ID3D11GeometryShader> previousGeometryShader;
+    Microsoft::WRL::ComPtr<ID3D11InputLayout> previousLayout;
+    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> previousDepth;
+    Microsoft::WRL::ComPtr<ID3D11BlendState> previousBlend;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> previousMatrices, previousNormalParams;
+    D3D11_PRIMITIVE_TOPOLOGY previousTopology{};
+    UINT stencilReference = 0, sampleMask = 0;
+    float blendFactor[4]{};
+    m_Context->VSGetShader(previousVertexShader.GetAddressOf(), nullptr, nullptr);
+    m_Context->PSGetShader(previousPixelShader.GetAddressOf(), nullptr, nullptr);
+    m_Context->GSGetShader(previousGeometryShader.GetAddressOf(), nullptr, nullptr);
+    m_Context->IAGetInputLayout(previousLayout.GetAddressOf());
+    m_Context->IAGetPrimitiveTopology(&previousTopology);
+    m_Context->OMGetDepthStencilState(previousDepth.GetAddressOf(), &stencilReference);
+    m_Context->OMGetBlendState(previousBlend.GetAddressOf(), blendFactor, &sampleMask);
+    m_Context->GSGetConstantBuffers(ShaderSlots::WorldViewProjection, 1, previousMatrices.GetAddressOf());
+    m_Context->GSGetConstantBuffers(ShaderSlots::kNormalDebug, 1, previousNormalParams.GetAddressOf());
+
+    shader->SetGpu();
+    ID3D11Buffer* matrices = m_MatrixBuffer.Get();
+    ID3D11Buffer* normalParams = m_NormalDebugBuffer.Get();
+    m_Context->GSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &matrices);
+    m_Context->GSSetConstantBuffers(ShaderSlots::kNormalDebug, 1, &normalParams);
+    // 法線描画だけ深度を書かない。ステンシル参照値の更新に使う深度モードは変えない。
+    m_Context->OMSetDepthStencilState(m_DepthStates[static_cast<size_t>(DepthMode::ReadOnly)].Get(), stencilReference);
+    SetBlendMode(BlendMode::Opaque);
+    m_Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);
+    Draw(vertexCount);
+
+    // 次のメッシュ・半透明オブジェクト・UI へ線用 Shader や深度設定を残さない。
+    m_Context->VSSetShader(previousVertexShader.Get(), nullptr, 0);
+    m_Context->PSSetShader(previousPixelShader.Get(), nullptr, 0);
+    m_Context->GSSetShader(previousGeometryShader.Get(), nullptr, 0);
+    m_Context->IASetInputLayout(previousLayout.Get());
+    m_Context->IASetPrimitiveTopology(previousTopology);
+    m_Context->OMSetDepthStencilState(previousDepth.Get(), stencilReference);
+    m_Context->OMSetBlendState(previousBlend.Get(), blendFactor, sampleMask);
+    matrices = previousMatrices.Get();
+    normalParams = previousNormalParams.Get();
+    m_Context->GSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &matrices);
+    m_Context->GSSetConstantBuffers(ShaderSlots::kNormalDebug, 1, &normalParams);
+}
+
+#endif
+
+void Renderer::SetProjection2D()
+{
+    // 左上原点のピクセル座標。画面サイズ変更後も現在の描画先を使用する。
+    m_Matrices.View = DirectX::SimpleMath::Matrix::Identity;
+    m_Matrices.Projection = DirectX::SimpleMath::Matrix(DirectX::XMMatrixOrthographicOffCenterLH(
+        0.0f,
+        static_cast<float>(m_Width ? m_Width : 1),
+        static_cast<float>(m_Height ? m_Height : 1),
+        0.0f,
+        0.0f,
+        1.0f));
+}
+
+void Renderer::SetCamera(const Camera& camera)
+{
+    m_CameraPosition = camera.GetPosition();
+    m_Matrices.View = camera.GetViewMatrix();
+    m_Matrices.Projection = camera.GetProjectionMatrix(static_cast<float>(m_Width) /
+                                                       static_cast<float>(m_Height ? m_Height : 1));
+}
+
+void Renderer::SetWorldMatrix(const DirectX::SimpleMath::Matrix& world)
+{
+    if (!m_Context || !m_MatrixBuffer)
+    {
+        return;
+    }
+    m_Matrices.World = world;
+    m_Context->UpdateSubresource(m_MatrixBuffer.Get(), 0, nullptr, &m_Matrices, 0, 0);
+    ID3D11Buffer* buffer = m_MatrixBuffer.Get();
+    m_Context->VSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &buffer);
+}
+
+void Renderer::SetInstanceOverride(const InstanceOverride& instanceOverride)
+{
+    if (!m_Context || !m_InstanceOverrideBuffer)
+    {
+        return;
+    }
+    m_Context->UpdateSubresource(m_InstanceOverrideBuffer.Get(), 0, nullptr, &instanceOverride, 0, 0);
+    ID3D11Buffer* buffer = m_InstanceOverrideBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::InstanceOverride, 1, &buffer);
+}
+
+// ===== 細部 =====
 
 HRESULT Renderer::CreateOutputTarget()
 {
@@ -401,156 +562,6 @@ HRESULT Renderer::Create3DResources()
     return S_OK;
 }
 
-void Renderer::SetDepthMode(DepthMode mode)
-{
-    const size_t index = static_cast<size_t>(mode);
-    if (m_Context && index < m_DepthStates.size())
-    {
-        m_DepthMode = mode;
-        m_Context->OMSetDepthStencilState(m_DepthStates[index].Get(), m_StencilReference);
-    }
-}
-
-void Renderer::SetStencilReference(UINT reference)
-{
-    m_StencilReference = reference;
-    SetDepthMode(m_DepthMode);
-}
-void Renderer::SetBlendMode(BlendMode mode)
-{
-    const size_t index = static_cast<size_t>(mode);
-    if (m_Context && index < m_BlendStates.size())
-    {
-        m_Context->OMSetBlendState(m_BlendStates[index].Get(), nullptr, 0xffffffff);
-    }
-}
-void Renderer::SetCullMode(D3D11_CULL_MODE mode)
-{
-    if (m_Context && mode >= D3D11_CULL_NONE && mode <= D3D11_CULL_BACK)
-    {
-        m_Context->RSSetState(m_CullStates[static_cast<size_t>(mode) - 1].Get());
-    }
-}
-void Renderer::SetTextureAddressMode(TextureAddressMode mode)
-{
-    if (!m_Context)
-    {
-        return;
-    }
-    ID3D11SamplerState* sampler = (mode == TextureAddressMode::Clamp) ? m_ClampSampler.Get() : m_Sampler.Get();
-    m_Context->PSSetSamplers(ShaderSlots::DefaultSampler, 1, &sampler);
-}
-#if defined(_DEBUG)
-void Renderer::SetNormalDebug(bool isEnabled, float length)
-{
-    m_IsNormalDebugEnabled = isEnabled;
-    if (!isEnabled || !m_Context || !m_NormalDebugBuffer)
-    {
-        return;
-    }
-    NormalDebugBufferData params;
-    params.Length = std::isfinite(length) ? std::clamp(length, 0.005f, 0.2f) : params.Length;
-    m_Context->UpdateSubresource(m_NormalDebugBuffer.Get(), 0, nullptr, &params, 0, 0);
-}
-
-void Renderer::DrawVertexNormals(UINT vertexCount, bool isSkinned)
-{
-    const std::shared_ptr<const Shader>& shader = isSkinned ? m_NormalDebugSkinnedShader : m_NormalDebugStaticShader;
-    if (!m_IsNormalDebugEnabled || !m_Context || !shader || !m_NormalDebugBuffer || vertexCount == 0)
-    {
-        return;
-    }
-
-    // メッシュの頂点・World・骨行列をそのまま使い、CPU 側に姿勢のコピーを作らない。
-    Microsoft::WRL::ComPtr<ID3D11VertexShader> previousVertexShader;
-    Microsoft::WRL::ComPtr<ID3D11PixelShader> previousPixelShader;
-    Microsoft::WRL::ComPtr<ID3D11GeometryShader> previousGeometryShader;
-    Microsoft::WRL::ComPtr<ID3D11InputLayout> previousLayout;
-    Microsoft::WRL::ComPtr<ID3D11DepthStencilState> previousDepth;
-    Microsoft::WRL::ComPtr<ID3D11BlendState> previousBlend;
-    Microsoft::WRL::ComPtr<ID3D11Buffer> previousMatrices, previousNormalParams;
-    D3D11_PRIMITIVE_TOPOLOGY previousTopology{};
-    UINT stencilReference = 0, sampleMask = 0;
-    float blendFactor[4]{};
-    m_Context->VSGetShader(previousVertexShader.GetAddressOf(), nullptr, nullptr);
-    m_Context->PSGetShader(previousPixelShader.GetAddressOf(), nullptr, nullptr);
-    m_Context->GSGetShader(previousGeometryShader.GetAddressOf(), nullptr, nullptr);
-    m_Context->IAGetInputLayout(previousLayout.GetAddressOf());
-    m_Context->IAGetPrimitiveTopology(&previousTopology);
-    m_Context->OMGetDepthStencilState(previousDepth.GetAddressOf(), &stencilReference);
-    m_Context->OMGetBlendState(previousBlend.GetAddressOf(), blendFactor, &sampleMask);
-    m_Context->GSGetConstantBuffers(ShaderSlots::WorldViewProjection, 1, previousMatrices.GetAddressOf());
-    m_Context->GSGetConstantBuffers(ShaderSlots::kNormalDebug, 1, previousNormalParams.GetAddressOf());
-
-    shader->SetGpu();
-    ID3D11Buffer* matrices = m_MatrixBuffer.Get();
-    ID3D11Buffer* normalParams = m_NormalDebugBuffer.Get();
-    m_Context->GSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &matrices);
-    m_Context->GSSetConstantBuffers(ShaderSlots::kNormalDebug, 1, &normalParams);
-    // 法線描画だけ深度を書かない。ステンシル参照値の更新に使う深度モードは変えない。
-    m_Context->OMSetDepthStencilState(m_DepthStates[static_cast<size_t>(DepthMode::ReadOnly)].Get(), stencilReference);
-    SetBlendMode(BlendMode::Opaque);
-    m_Context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_POINTLIST);
-    Draw(vertexCount);
-
-    // 次のメッシュ・半透明オブジェクト・UI へ線用 Shader や深度設定を残さない。
-    m_Context->VSSetShader(previousVertexShader.Get(), nullptr, 0);
-    m_Context->PSSetShader(previousPixelShader.Get(), nullptr, 0);
-    m_Context->GSSetShader(previousGeometryShader.Get(), nullptr, 0);
-    m_Context->IASetInputLayout(previousLayout.Get());
-    m_Context->IASetPrimitiveTopology(previousTopology);
-    m_Context->OMSetDepthStencilState(previousDepth.Get(), stencilReference);
-    m_Context->OMSetBlendState(previousBlend.Get(), blendFactor, sampleMask);
-    matrices = previousMatrices.Get();
-    normalParams = previousNormalParams.Get();
-    m_Context->GSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &matrices);
-    m_Context->GSSetConstantBuffers(ShaderSlots::kNormalDebug, 1, &normalParams);
-}
-
-#endif
-
-void Renderer::SetProjection2D()
-{
-    // 左上原点のピクセル座標。画面サイズ変更後も現在の描画先を使用する。
-    m_Matrices.View = DirectX::SimpleMath::Matrix::Identity;
-    m_Matrices.Projection = DirectX::SimpleMath::Matrix(DirectX::XMMatrixOrthographicOffCenterLH(
-        0.0f,
-        static_cast<float>(m_Width ? m_Width : 1),
-        static_cast<float>(m_Height ? m_Height : 1),
-        0.0f,
-        0.0f,
-        1.0f));
-}
-void Renderer::SetCamera(const Camera& camera)
-{
-    m_CameraPosition = camera.GetPosition();
-    m_Matrices.View = camera.GetViewMatrix();
-    m_Matrices.Projection = camera.GetProjectionMatrix(static_cast<float>(m_Width) /
-                                                       static_cast<float>(m_Height ? m_Height : 1));
-}
-void Renderer::SetWorldMatrix(const DirectX::SimpleMath::Matrix& world)
-{
-    if (!m_Context || !m_MatrixBuffer)
-    {
-        return;
-    }
-    m_Matrices.World = world;
-    m_Context->UpdateSubresource(m_MatrixBuffer.Get(), 0, nullptr, &m_Matrices, 0, 0);
-    ID3D11Buffer* buffer = m_MatrixBuffer.Get();
-    m_Context->VSSetConstantBuffers(ShaderSlots::WorldViewProjection, 1, &buffer);
-}
-
-void Renderer::SetInstanceOverride(const InstanceOverride& instanceOverride)
-{
-    if (!m_Context || !m_InstanceOverrideBuffer)
-    {
-        return;
-    }
-    m_Context->UpdateSubresource(m_InstanceOverrideBuffer.Get(), 0, nullptr, &instanceOverride, 0, 0);
-    ID3D11Buffer* buffer = m_InstanceOverrideBuffer.Get();
-    m_Context->PSSetConstantBuffers(ShaderSlots::InstanceOverride, 1, &buffer);
-}
-
 namespace
 {
     // 有限なら 0 以上に収め、有限でなければ fallback を使う。
@@ -563,6 +574,8 @@ namespace
         return fallback;
     }
 }
+
+// ===== 準備 =====
 
 void Renderer::SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline)
 {
@@ -612,18 +625,6 @@ void Renderer::SetToonParams(const ToonSettings& params)
     m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
 }
 
-void Renderer::BindToonForDraw()
-{
-    if (!m_Context || !m_ToonBuffer) return;
-
-    ID3D11Buffer* buffer = m_ToonBuffer.Get();
-    m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
-    ID3D11ShaderResourceView* emptyTexture = nullptr;
-    SetFaceSDF({}, {}, {}, false, {}, false, 0.0f);
-    m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
-    m_Context->PSSetShaderResources(ShaderSlots::FaceMaskTexture, 1, &emptyTexture);
-}
-
 void Renderer::SetFaceSDF(
     const DirectX::SimpleMath::Vector3& forward,
     const DirectX::SimpleMath::Vector3& right,
@@ -646,55 +647,6 @@ void Renderer::SetFaceSDF(
     m_Context->PSSetConstantBuffers(ShaderSlots::FaceSDF, 1, &buffer);
     ID3D11SamplerState* sampler = m_ClampSampler.Get();
     m_Context->PSSetSamplers(ShaderSlots::FaceSDFSampler, 1, &sampler);
-}
-
-void Renderer::BindAlphaDither(const AlphaDitherParams& params, float cameraOpacity)
-{
-    if (!m_Context || !m_AlphaDitherBuffer || !m_DitherTexture) return;
-
-    const AlphaDitherBufferData data{
-        {m_CameraPosition.x, m_CameraPosition.y, m_CameraPosition.z, 1.0f},
-        params.NearFadeEnd, params.NearFadeStart, params.FarFadeStart, params.FarFadeEnd,
-        static_cast<float>(m_Width), static_cast<float>(m_Height), params.DitherPatternSize, cameraOpacity};
-    m_Context->UpdateSubresource(m_AlphaDitherBuffer.Get(), 0, nullptr, &data, 0, 0);
-    ID3D11Buffer* buffer = m_AlphaDitherBuffer.Get();
-    m_Context->PSSetConstantBuffers(ShaderSlots::AlphaDither, 1, &buffer);
-    m_DitherTexture->SetGpu(ShaderSlots::DitherTexture);
-}
-
-void Renderer::BindAlphaDitherWithoutFarFade(float cameraOpacity)
-{
-    AlphaDitherParams params = m_DefaultAlphaDither;
-    params.DisableFarFade();
-    BindAlphaDither(params, cameraOpacity);
-}
-
-HRESULT Renderer::Resize(UINT width, UINT height)
-{
-    if (!m_SwapChain || width == 0 || height == 0) return S_OK;
-    if (m_OutputTarget && width == m_OutputWidth && height == m_OutputHeight) return S_OK;
-    const UINT previousWidth = m_OutputWidth;
-    const UINT previousHeight = m_OutputHeight;
-    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
-    m_OutputTarget.Reset();
-    HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
-    if (FAILED(result))
-    {
-        const HRESULT restoreResult = CreateOutputTarget();
-        if (FAILED(restoreResult)) return restoreResult;
-        return result;
-    }
-    result = CreateOutputTarget();
-    if (FAILED(result))
-    {
-        const HRESULT resizeResult = m_SwapChain->ResizeBuffers(0, previousWidth, previousHeight, DXGI_FORMAT_UNKNOWN, 0);
-        if (FAILED(resizeResult)) return resizeResult;
-
-        const HRESULT restoreResult = CreateOutputTarget();
-        if (FAILED(restoreResult)) return restoreResult;
-        return result;
-    }
-    return S_OK;
 }
 
 HRESULT Renderer::SetRenderSize(UINT width, UINT height)
@@ -738,6 +690,62 @@ HRESULT Renderer::SetRenderSize(UINT width, UINT height)
     return result;
 }
 
+void Renderer::SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection)
+{
+    m_Matrices.View = view;
+    m_Matrices.Projection = projection;
+}
+
+// ===== 開始 =====
+
+void Renderer::BeginOpaque(const Camera& camera)
+{
+    SetCamera(camera);
+    SetDepthMode(DepthMode::ReadWrite);
+    SetBlendMode(BlendMode::Opaque);
+    SetCullMode(D3D11_CULL_BACK);
+    SetTextureAddressMode(TextureAddressMode::Wrap);
+}
+
+void Renderer::BeginTransparent(const Camera& camera)
+{
+    SetCamera(camera);
+    SetDepthMode(DepthMode::ReadOnly);
+    SetBlendMode(BlendMode::Alpha);
+    SetCullMode(D3D11_CULL_NONE);
+    SetTextureAddressMode(TextureAddressMode::Clamp);
+}
+
+void Renderer::BeginWorldOverlay(const Camera& camera)
+{
+    // 後処理の後は、画面に 3D の深度を再び結んで重ねる。
+    BindBackBuffer();
+    BeginTransparent(camera);
+}
+
+void Renderer::BeginUI()
+{
+    SetProjection2D();
+    SetDepthMode(DepthMode::Disabled);
+    SetBlendMode(BlendMode::Alpha);
+    SetCullMode(D3D11_CULL_NONE);
+    SetTextureAddressMode(TextureAddressMode::Clamp);
+}
+
+bool Renderer::BeginLoadingScreen()
+{
+    if (!m_Context || !m_RenderTarget) return false;
+
+    ID3D11RenderTargetView* target = m_RenderTarget.Get();
+    constexpr float kBlack[] = {0.0f, 0.0f, 0.0f, 1.0f};
+    m_Context->OMSetRenderTargets(1, &target, nullptr);
+    m_Context->ClearRenderTargetView(target, kBlack);
+    BeginUI();
+    return true;
+}
+
+// ===== 毎フレーム =====
+
 HRESULT Renderer::BeginFrame()
 {
     if (!m_RenderTarget || !m_DepthTarget)
@@ -765,14 +773,6 @@ HRESULT Renderer::BeginFrame()
     return S_OK;
 }
 
-void Renderer::BindBackBuffer()
-{
-    if (!m_Context || !m_RenderTarget) return;
-
-    ID3D11RenderTargetView* target = m_RenderTarget.Get();
-    m_Context->OMSetRenderTargets(1, &target, m_DepthTarget.Get());
-}
-
 HRESULT Renderer::DrawText()
 {
     if (!m_TextRenderer || !m_Context || !m_RenderTarget)
@@ -787,14 +787,28 @@ HRESULT Renderer::DrawText()
     return result;
 }
 
-HRESULT Renderer::Present()
+void Renderer::Draw(UINT vertexCount, UINT startVertex)
 {
-    if (m_SwapChain)
-    {
-        return m_SwapChain->Present(0, 0);
-    }
-    return E_UNEXPECTED;
+    if (!m_Context || vertexCount == 0) return;
+
+    m_Context->Draw(vertexCount, startVertex);
 }
+
+void Renderer::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
+{
+    if (!m_Context || indexCount == 0) return;
+
+    m_Context->DrawIndexed(indexCount, startIndex, baseVertex);
+}
+
+void Renderer::DrawInstanced(UINT vertexCount, UINT instanceCount, UINT startVertex, UINT startInstance)
+{
+    if (!m_Context || vertexCount == 0 || instanceCount == 0) return;
+
+    m_Context->DrawInstanced(vertexCount, instanceCount, startVertex, startInstance);
+}
+
+// ===== 終了 =====
 
 void Renderer::Shutdown()
 {
@@ -853,75 +867,82 @@ void Renderer::Shutdown()
     m_OutputHeight = 0;
 }
 
-void Renderer::SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection)
+// ===== 細部 =====
+
+void Renderer::BindToonForDraw()
 {
-    m_Matrices.View = view;
-    m_Matrices.Projection = projection;
+    if (!m_Context || !m_ToonBuffer) return;
+
+    ID3D11Buffer* buffer = m_ToonBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::Toon, 1, &buffer);
+    ID3D11ShaderResourceView* emptyTexture = nullptr;
+    SetFaceSDF({}, {}, {}, false, {}, false, 0.0f);
+    m_Context->PSSetShaderResources(ShaderSlots::FaceSDFTexture, 1, &emptyTexture);
+    m_Context->PSSetShaderResources(ShaderSlots::FaceMaskTexture, 1, &emptyTexture);
 }
 
-void Renderer::Draw(UINT vertexCount, UINT startVertex)
+void Renderer::BindAlphaDither(const AlphaDitherParams& params, float cameraOpacity)
 {
-    if (!m_Context || vertexCount == 0) return;
+    if (!m_Context || !m_AlphaDitherBuffer || !m_DitherTexture) return;
 
-    m_Context->Draw(vertexCount, startVertex);
+    const AlphaDitherBufferData data{
+        {m_CameraPosition.x, m_CameraPosition.y, m_CameraPosition.z, 1.0f},
+        params.NearFadeEnd, params.NearFadeStart, params.FarFadeStart, params.FarFadeEnd,
+        static_cast<float>(m_Width), static_cast<float>(m_Height), params.DitherPatternSize, cameraOpacity};
+    m_Context->UpdateSubresource(m_AlphaDitherBuffer.Get(), 0, nullptr, &data, 0, 0);
+    ID3D11Buffer* buffer = m_AlphaDitherBuffer.Get();
+    m_Context->PSSetConstantBuffers(ShaderSlots::AlphaDither, 1, &buffer);
+    m_DitherTexture->SetGpu(ShaderSlots::DitherTexture);
 }
 
-void Renderer::DrawIndexed(UINT indexCount, UINT startIndex, INT baseVertex)
+void Renderer::BindAlphaDitherWithoutFarFade(float cameraOpacity)
 {
-    if (!m_Context || indexCount == 0) return;
-
-    m_Context->DrawIndexed(indexCount, startIndex, baseVertex);
+    AlphaDitherParams params = m_DefaultAlphaDither;
+    params.DisableFarFade();
+    BindAlphaDither(params, cameraOpacity);
 }
 
-void Renderer::DrawInstanced(UINT vertexCount, UINT instanceCount, UINT startVertex, UINT startInstance)
+HRESULT Renderer::Resize(UINT width, UINT height)
 {
-    if (!m_Context || vertexCount == 0 || instanceCount == 0) return;
+    if (!m_SwapChain || width == 0 || height == 0) return S_OK;
+    if (m_OutputTarget && width == m_OutputWidth && height == m_OutputHeight) return S_OK;
+    const UINT previousWidth = m_OutputWidth;
+    const UINT previousHeight = m_OutputHeight;
+    m_Context->OMSetRenderTargets(0, nullptr, nullptr);
+    m_OutputTarget.Reset();
+    HRESULT result = m_SwapChain->ResizeBuffers(0, width, height, DXGI_FORMAT_UNKNOWN, 0);
+    if (FAILED(result))
+    {
+        const HRESULT restoreResult = CreateOutputTarget();
+        if (FAILED(restoreResult)) return restoreResult;
+        return result;
+    }
+    result = CreateOutputTarget();
+    if (FAILED(result))
+    {
+        const HRESULT resizeResult = m_SwapChain->ResizeBuffers(0, previousWidth, previousHeight, DXGI_FORMAT_UNKNOWN, 0);
+        if (FAILED(resizeResult)) return resizeResult;
 
-    m_Context->DrawInstanced(vertexCount, instanceCount, startVertex, startInstance);
+        const HRESULT restoreResult = CreateOutputTarget();
+        if (FAILED(restoreResult)) return restoreResult;
+        return result;
+    }
+    return S_OK;
 }
 
-void Renderer::BeginOpaque(const Camera& camera)
+void Renderer::BindBackBuffer()
 {
-    SetCamera(camera);
-    SetDepthMode(DepthMode::ReadWrite);
-    SetBlendMode(BlendMode::Opaque);
-    SetCullMode(D3D11_CULL_BACK);
-    SetTextureAddressMode(TextureAddressMode::Wrap);
-}
-
-void Renderer::BeginTransparent(const Camera& camera)
-{
-    SetCamera(camera);
-    SetDepthMode(DepthMode::ReadOnly);
-    SetBlendMode(BlendMode::Alpha);
-    SetCullMode(D3D11_CULL_NONE);
-    SetTextureAddressMode(TextureAddressMode::Clamp);
-}
-
-void Renderer::BeginWorldOverlay(const Camera& camera)
-{
-    // 後処理の後は、画面に 3D の深度を再び結んで重ねる。
-    BindBackBuffer();
-    BeginTransparent(camera);
-}
-
-void Renderer::BeginUI()
-{
-    SetProjection2D();
-    SetDepthMode(DepthMode::Disabled);
-    SetBlendMode(BlendMode::Alpha);
-    SetCullMode(D3D11_CULL_NONE);
-    SetTextureAddressMode(TextureAddressMode::Clamp);
-}
-
-bool Renderer::BeginLoadingScreen()
-{
-    if (!m_Context || !m_RenderTarget) return false;
+    if (!m_Context || !m_RenderTarget) return;
 
     ID3D11RenderTargetView* target = m_RenderTarget.Get();
-    constexpr float kBlack[] = {0.0f, 0.0f, 0.0f, 1.0f};
-    m_Context->OMSetRenderTargets(1, &target, nullptr);
-    m_Context->ClearRenderTargetView(target, kBlack);
-    BeginUI();
-    return true;
+    m_Context->OMSetRenderTargets(1, &target, m_DepthTarget.Get());
+}
+
+HRESULT Renderer::Present()
+{
+    if (m_SwapChain)
+    {
+        return m_SwapChain->Present(0, 0);
+    }
+    return E_UNEXPECTED;
 }

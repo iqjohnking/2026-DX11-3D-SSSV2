@@ -8,58 +8,11 @@
 
 using namespace DirectX::SimpleMath;
 
+// ===== 準備 =====
+
 StageGround::StageGround(std::string heightmapPath)
     : StageTerrainBase(Color(0.8f, 0.8f, 0.8f, 1.0f)), m_HeightmapPath(std::move(heightmapPath))
 {
-}
-
-const MeshBase& StageGround::GetMesh() const
-{
-    if (m_HeightfieldMesh)
-    {
-        return *m_HeightfieldMesh;
-    }
-    return m_Mesh;
-}
-
-bool StageGround::LoadHeightmap(std::string& error)
-{
-    std::string path;
-    if (!AssetPath::Resolve(m_HeightmapPath, path, error))
-    {
-        return false;
-    }
-    int width = 0, height = 0, channels = 0;
-    // 8-bit の画像も 16-bit へ広げて読む。緩い起伏の段差を避けるため 16-bit を推奨する。
-    stbi_us* pixels = stbi_load_16(path.c_str(), &width, &height, &channels, 1);
-    if (!pixels)
-    {
-        error = "Failed to load heightmap: " + m_HeightmapPath;
-        return false;
-    }
-    if (width < 2 || height < 2)
-    {
-        stbi_image_free(pixels);
-        error = "Heightmap must be at least 2x2 pixels: " + m_HeightmapPath;
-        return false;
-    }
-    std::shared_ptr<HeightfieldGrid> samples = std::make_shared<HeightfieldGrid>();
-    samples->CountX = width;
-    samples->CountZ = height;
-    samples->Heights.resize(static_cast<std::size_t>(width) * height);
-    for (int z = 0; z < height; ++z)
-    {
-        // 画像の上の行を +Z（奥）とし、上から見た地図と同じ向きにする。
-        const int row = height - 1 - z;
-        for (int x = 0; x < width; ++x)
-        {
-            samples->Heights[static_cast<std::size_t>(z) * width + x] =
-                static_cast<float>(pixels[static_cast<std::size_t>(row) * width + x]) / 65535.0f;
-        }
-    }
-    stbi_image_free(pixels);
-    m_HeightmapSamples = std::move(samples);
-    return true;
 }
 
 bool StageGround::SetSize(float width, float height, float depth, std::string& error)
@@ -113,6 +66,57 @@ bool StageGround::SetSize(float width, float height, float depth, std::string& e
     m_Height = height;
     m_Depth = depth;
     UpdateCollision();
+    return true;
+}
+
+// ===== 細部 =====
+
+const MeshBase& StageGround::GetMesh() const
+{
+    if (m_HeightfieldMesh)
+    {
+        return *m_HeightfieldMesh;
+    }
+    return m_Mesh;
+}
+
+bool StageGround::LoadHeightmap(std::string& error)
+{
+    std::string path;
+    if (!AssetPath::Resolve(m_HeightmapPath, path, error))
+    {
+        return false;
+    }
+    int width = 0, height = 0, channels = 0;
+    // 8-bit の画像も 16-bit へ広げて読む。緩い起伏の段差を避けるため 16-bit を推奨する。
+    stbi_us* pixels = stbi_load_16(path.c_str(), &width, &height, &channels, 1);
+    if (!pixels)
+    {
+        error = "Failed to load heightmap: " + m_HeightmapPath;
+        return false;
+    }
+    if (width < 2 || height < 2)
+    {
+        stbi_image_free(pixels);
+        error = "Heightmap must be at least 2x2 pixels: " + m_HeightmapPath;
+        return false;
+    }
+    std::shared_ptr<HeightfieldGrid> samples = std::make_shared<HeightfieldGrid>();
+    samples->CountX = width;
+    samples->CountZ = height;
+    samples->Heights.resize(static_cast<std::size_t>(width) * height);
+    for (int z = 0; z < height; ++z)
+    {
+        // 画像の上の行を +Z（奥）とし、上から見た地図と同じ向きにする。
+        const int row = height - 1 - z;
+        for (int x = 0; x < width; ++x)
+        {
+            samples->Heights[static_cast<std::size_t>(z) * width + x] =
+                static_cast<float>(pixels[static_cast<std::size_t>(row) * width + x]) / 65535.0f;
+        }
+    }
+    stbi_image_free(pixels);
+    m_HeightmapSamples = std::move(samples);
     return true;
 }
 

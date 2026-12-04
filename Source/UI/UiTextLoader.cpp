@@ -87,10 +87,7 @@ namespace
     static_assert(std::size(kTextIds) == static_cast<std::size_t>(UiTextId::Count));
 }
 
-std::string UiTextLoader::GetEntryPath(UiTextId id)
-{
-    return std::string(kPath) + ".texts." + kTextIds[static_cast<std::size_t>(id)] + "." + kActiveLanguage;
-}
+// ===== 準備 =====
 
 bool UiTextLoader::Load(UiTextData& outData, std::string& error)
 {
@@ -134,4 +131,11 @@ bool UiTextLoader::Load(UiTextData& outData, std::string& error)
         error = exception.what();
         return false;
     }
+}
+
+// ===== 細部 =====
+
+std::string UiTextLoader::GetEntryPath(UiTextId id)
+{
+    return std::string(kPath) + ".texts." + kTextIds[static_cast<std::size_t>(id)] + "." + kActiveLanguage;
 }

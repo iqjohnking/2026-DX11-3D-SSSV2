@@ -1,0 +1,14 @@
+﻿#pragma once
+
+// 本機設定のうちカメラ操作に使う値。倍率 1・反転なしが作者設定のままの中性値。
+struct CameraPreferences
+{
+    // 視線基準では移動時に自動旋回する。false は Arm の水平角を使う。
+    bool IsCameraViewMovementEnabled = false;
+    bool IsLookXInverted = false;
+    bool IsLookYInverted = false;
+    bool IsMouseXInverted = false;
+    bool IsMouseYInverted = false;
+    float MouseSensitivity = 1.0f;
+    float LookSensitivity = 1.0f;
+};

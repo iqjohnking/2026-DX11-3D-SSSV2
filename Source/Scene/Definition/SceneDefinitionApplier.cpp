@@ -30,6 +30,13 @@
 
 namespace
 {
+    // 場面の表示設定のうち、地形が使う 4 つの効果だけを渡す。
+    TerrainEffectToggles TerrainEffects(const StageVisualEffectsSettings& effects)
+    {
+        return {effects.IsTerrainTextureBlendEnabled, effects.IsTerrainDistanceDetailEnabled,
+            effects.IsTerrainSlopeShadeEnabled, effects.IsTerrainColorVariationEnabled};
+    }
+
     // 配置の外観設定を適用するため、対応するオブジェクトの外観を取得する。
     // object は CreateObject が type から作った物体。種類を増やしたら、ここに書くまで警告 C4062 が出る。
     ModelAppearance* Appearance(ObjectBase& object, SceneObjectType type)
@@ -134,193 +141,7 @@ namespace
 
 }
 
-std::shared_ptr<ObjectBase> SceneDefinitionApplier::FindObject(const std::string& id) const
-{
-    const std::map<std::string, Binding>::const_iterator found = m_Objects.find(id);
-    if (found == m_Objects.end()) return nullptr;
-
-    std::shared_ptr<ObjectBase> object = found->second.Object.lock();
-    if (object && !object->IsDestroyRequested())
-    {
-        return object;
-    }
-    return nullptr;
-}
-
-#if defined(_DEBUG)
-const SceneObjectAppearanceSettings* SceneDefinitionApplier::GetDefaultAppearance(const std::string& id) const
-{
-    const std::map<std::string, Binding>::const_iterator found = m_Objects.find(id);
-    if (found != m_Objects.end())
-    {
-        return &found->second.DefaultAppearance;
-    }
-    return nullptr;
-}
-#endif
-
-std::shared_ptr<PlayableCharacterBase> SceneDefinitionApplier::GetPlayer() const
-{
-    return std::dynamic_pointer_cast<PlayableCharacterBase>(FindObject(m_Definition.PlayerId));
-}
-
-void SceneDefinitionApplier::Clear()
-{
-    m_Objects.clear();
-    m_Definition = {};
-#if defined(_DEBUG)
-    ++m_SettingsRevision;
-#endif
-}
-
-// オブジェクトの種類に応じて生成・初期化し、配置された外観と有効状態を設定する。
-bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinition& definition, std::string& error)
-{
-    ObjectManager& objects = game.GetObjectManager();
-    CollisionSystem& collision = game.GetCollisionSystem();
-    std::shared_ptr<ObjectBase> object;
-    std::shared_ptr<StageTerrainBase> terrain;
-    switch (definition.Type)
-    {
-    case SceneObjectType::StageGround:
-    {
-        std::shared_ptr<StageGround> ground = std::make_shared<StageGround>(definition.Heightmap);
-        bool hasSharedHeightfield = false;
-        if (!definition.Heightmap.empty())
-        {
-            // 先に作った同じ地形から形状を共有する。位置と外観は個別に持つ。
-            for (const SceneObjectDefinition& candidate : m_Definition.Objects)
-            {
-                if (candidate.Type != SceneObjectType::StageGround || candidate.Heightmap != definition.Heightmap ||
-                    candidate.DiffuseTexture != definition.DiffuseTexture)
-                {
-                    continue;
-                }
-                const std::shared_ptr<ObjectBase> existing = FindObject(candidate.Id);
-                if (existing && ground->ShareHeightfieldFrom(static_cast<const StageGround&>(*existing), definition.Size))
-                {
-                    hasSharedHeightfield = true;
-                    break;
-                }
-            }
-        }
-        if (!hasSharedHeightfield && !ground->SetSize(definition.Size.x, definition.Size.y, definition.Size.z, error))
-        {
-            error = "Object " + definition.Id + ": " + error;
-            return false;
-        }
-        terrain = ground;
-        break;
-    }
-    case SceneObjectType::StagePlatform:
-        terrain = std::make_shared<StagePlatform>(definition.Size.x, definition.Size.y, definition.Size.z, definition.PlatformAtlas);
-        break;
-    case SceneObjectType::StageRamp:
-        terrain = std::make_shared<StageRamp>(definition.Size.x, definition.Size.y,
-            definition.BottomLength, definition.TopLength, definition.TopPosition);
-        break;
-    case SceneObjectType::StageCylinder: terrain = std::make_shared<StageCylinder>(definition.Radius, definition.Size.y); break;
-    case SceneObjectType::StageBuilding:
-    {
-        std::shared_ptr<StageBuilding> building = std::make_shared<StageBuilding>(definition.BuildingIndex);
-        ApplyCameraInteraction(*building, definition);
-        building->SetTransform(definition.InitialTransform);
-        if (!building->Initialize(error)) return false;
-        object = building;
-        break;
-    }
-    case SceneObjectType::Goal:
-    {
-        std::shared_ptr<GoalObject> goal = std::make_shared<GoalObject>(definition.Size, GetPlayer());
-        ApplyCameraInteraction(*goal, definition);
-        goal->SetTransform(definition.InitialTransform);
-        if (!goal->Initialize(error)) return false;
-
-        object = goal;
-        break;
-    }
-    case SceneObjectType::Lucian:
-    {
-        std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>(objects, collision);
-        ApplyCameraInteraction(*player, definition);
-        player->SetTransform(definition.InitialTransform);
-        if (!player->Initialize(error)) return false;
-
-        std::string message;
-        LucianRenderingSettings renderingSettings;
-        if (RenderingSettingsLoader::LoadLucianSettings(renderingSettings, message))
-        {
-            player->ApplyRenderingSettings(renderingSettings);
-        }
-        else
-        {
-            OutputDebugStringA((message + "\n").c_str());
-        }
-        object = player;
-        break;
-    }
-    case SceneObjectType::EnemyRobot:
-    case SceneObjectType::EnemyRobotRanged:
-    {
-        std::shared_ptr<EnemyRobotBase> enemy;
-        std::shared_ptr<EnemyRobotMelee> melee;
-        if (definition.Type == SceneObjectType::EnemyRobot)
-        {
-            melee = std::make_shared<EnemyRobotMelee>(objects, collision, GetPlayer(), game.GetParticleManager());
-            enemy = melee;
-        }
-        else
-        {
-            enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager(), game.GetBulletManager());
-        }
-        ApplyCameraInteraction(*enemy, definition);
-        enemy->SetTransform(definition.InitialTransform);
-        if (!enemy->Initialize(error)) return false;
-        if (melee && !melee->InitializeGroundWarning(melee, error)) return false;
-
-        object = enemy;
-        break;
-    }
-    }
-    if (terrain)
-    {
-        ApplyCameraInteraction(*terrain, definition);
-        terrain->SetTransform(definition.InitialTransform);
-        const TerrainBlendSettings* blend = definition.TerrainBlend.has_value() ? &*definition.TerrainBlend : nullptr;
-        const bool hasAtlas = definition.PlatformAtlas.has_value();
-        const std::string texturePath = hasAtlas ? PlatformAtlasSettings::kTexturePath : definition.DiffuseTexture;
-        // 当たり判定だけの足場は SetTransform で OBB を更新し、描画資源は作らない。
-        if (!definition.IsCollisionOnly && !terrain->Initialize(error, texturePath, blend, &m_Definition.VisualEffects, hasAtlas))
-        {
-            error = "Object " + definition.Id + ": " + error;
-            return false;
-        }
-
-        object = terrain;
-    }
-    if (!object)
-    {
-        error = "Unsupported stage object type.";
-        return false;
-    }
-    Binding binding;
-    binding.Object = object;
-#if defined(_DEBUG)
-    if (const ModelAppearance* appearance = Appearance(*object, definition.Type))
-    {
-        binding.DefaultAppearance.Tint = appearance->Parameters.Tint;
-    }
-#endif
-    ApplyOutline(*object, definition.Type, m_Outlines);
-    if (definition.Appearance)
-    {
-        ApplyAppearance(*object, definition.Type, *definition.Appearance);
-    }
-    object->SetActive(definition.IsActive);
-    objects.Add(object);
-    m_Objects[definition.Id] = std::move(binding);
-    return true;
-}
+// ===== 準備 =====
 
 bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& definition, const std::shared_ptr<const Texture>& groundIndicatorTexture, std::string& error)
 {
@@ -382,6 +203,36 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
     }
     error.clear();
     return true;
+}
+
+bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition, const std::atomic_bool& cancelled, std::string& error)
+{
+    bool isPlayerLoaded = false;
+    bool isMeleeRobotLoaded = false;
+    bool isRangedRobotLoaded = false;
+    for (const SceneObjectDefinition& object : definition.Objects)
+    {
+        if (cancelled.load()) return false;
+
+        if (object.Type == SceneObjectType::Lucian && !isPlayerLoaded)
+        {
+            if (!LucianCharacter::PreloadResources(cancelled, error)) return false;
+
+            isPlayerLoaded = true;
+        }
+        if (object.Type == SceneObjectType::EnemyRobot && !isMeleeRobotLoaded)
+        {
+            if (!EnemyRobotMelee::PreloadResources(cancelled, error)) return false;
+            isMeleeRobotLoaded = true;
+        }
+        if (object.Type == SceneObjectType::EnemyRobotRanged && !isRangedRobotLoaded)
+        {
+            if (!EnemyRobotBase::PreloadResources(false, cancelled, error)) return false;
+            isRangedRobotLoaded = true;
+        }
+    }
+    error.clear();
+    return !cancelled.load();
 }
 
 #if defined(_DEBUG)
@@ -513,12 +364,8 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
             cameras->GetCamera().SetView(definition.CameraPosition, definition.CameraTarget);
         }
     }
-    const StageVisualEffectsSettings& effects = definition.VisualEffects;
-    const StageVisualEffectsSettings& previousEffects = m_Definition.VisualEffects;
-    if (effects.IsTerrainTextureBlendEnabled != previousEffects.IsTerrainTextureBlendEnabled ||
-        effects.IsTerrainDistanceDetailEnabled != previousEffects.IsTerrainDistanceDetailEnabled ||
-        effects.IsTerrainSlopeShadeEnabled != previousEffects.IsTerrainSlopeShadeEnabled ||
-        effects.IsTerrainColorVariationEnabled != previousEffects.IsTerrainColorVariationEnabled)
+    const TerrainEffectToggles effects = TerrainEffects(definition.VisualEffects);
+    if (effects != TerrainEffects(m_Definition.VisualEffects))
     {
         for (const SceneObjectDefinition& ground : definition.Objects)
         {
@@ -542,32 +389,194 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
 }
 #endif
 
-bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition, const std::atomic_bool& cancelled, std::string& error)
+// ===== 終了 =====
+
+void SceneDefinitionApplier::Clear()
 {
-    bool isPlayerLoaded = false;
-    bool isMeleeRobotLoaded = false;
-    bool isRangedRobotLoaded = false;
-    for (const SceneObjectDefinition& object : definition.Objects)
+    m_Objects.clear();
+    m_Definition = {};
+#if defined(_DEBUG)
+    ++m_SettingsRevision;
+#endif
+}
+
+// ===== 細部 =====
+
+std::shared_ptr<ObjectBase> SceneDefinitionApplier::FindObject(const std::string& id) const
+{
+    const std::map<std::string, Binding>::const_iterator found = m_Objects.find(id);
+    if (found == m_Objects.end()) return nullptr;
+
+    std::shared_ptr<ObjectBase> object = found->second.Object.lock();
+    if (object && !object->IsDestroyRequested())
     {
-        if (cancelled.load()) return false;
-
-        if (object.Type == SceneObjectType::Lucian && !isPlayerLoaded)
-        {
-            if (!LucianCharacter::PreloadResources(cancelled, error)) return false;
-
-            isPlayerLoaded = true;
-        }
-        if (object.Type == SceneObjectType::EnemyRobot && !isMeleeRobotLoaded)
-        {
-            if (!EnemyRobotMelee::PreloadResources(cancelled, error)) return false;
-            isMeleeRobotLoaded = true;
-        }
-        if (object.Type == SceneObjectType::EnemyRobotRanged && !isRangedRobotLoaded)
-        {
-            if (!EnemyRobotBase::PreloadResources(false, cancelled, error)) return false;
-            isRangedRobotLoaded = true;
-        }
+        return object;
     }
-    error.clear();
-    return !cancelled.load();
+    return nullptr;
+}
+
+#if defined(_DEBUG)
+const SceneObjectAppearanceSettings* SceneDefinitionApplier::GetDefaultAppearance(const std::string& id) const
+{
+    const std::map<std::string, Binding>::const_iterator found = m_Objects.find(id);
+    if (found != m_Objects.end())
+    {
+        return &found->second.DefaultAppearance;
+    }
+    return nullptr;
+}
+#endif
+
+std::shared_ptr<PlayableCharacterBase> SceneDefinitionApplier::GetPlayer() const
+{
+    return std::dynamic_pointer_cast<PlayableCharacterBase>(FindObject(m_Definition.PlayerId));
+}
+
+// オブジェクトの種類に応じて生成・初期化し、配置された外観と有効状態を設定する。
+bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinition& definition, std::string& error)
+{
+    ObjectManager& objects = game.GetObjectManager();
+    CollisionSystem& collision = game.GetCollisionSystem();
+    std::shared_ptr<ObjectBase> object;
+    std::shared_ptr<StageTerrainBase> terrain;
+    switch (definition.Type)
+    {
+    case SceneObjectType::StageGround:
+    {
+        std::shared_ptr<StageGround> ground = std::make_shared<StageGround>(definition.Heightmap);
+        bool hasSharedHeightfield = false;
+        if (!definition.Heightmap.empty())
+        {
+            // 先に作った同じ地形から形状を共有する。位置と外観は個別に持つ。
+            for (const SceneObjectDefinition& candidate : m_Definition.Objects)
+            {
+                if (candidate.Type != SceneObjectType::StageGround || candidate.Heightmap != definition.Heightmap ||
+                    candidate.DiffuseTexture != definition.DiffuseTexture)
+                {
+                    continue;
+                }
+                const std::shared_ptr<ObjectBase> existing = FindObject(candidate.Id);
+                if (existing && ground->ShareHeightfieldFrom(static_cast<const StageGround&>(*existing), definition.Size))
+                {
+                    hasSharedHeightfield = true;
+                    break;
+                }
+            }
+        }
+        if (!hasSharedHeightfield && !ground->SetSize(definition.Size.x, definition.Size.y, definition.Size.z, error))
+        {
+            error = "Object " + definition.Id + ": " + error;
+            return false;
+        }
+        terrain = ground;
+        break;
+    }
+    case SceneObjectType::StagePlatform:
+        terrain = std::make_shared<StagePlatform>(definition.Size.x, definition.Size.y, definition.Size.z, definition.PlatformAtlas);
+        break;
+    case SceneObjectType::StageRamp:
+        terrain = std::make_shared<StageRamp>(definition.Size.x, definition.Size.y,
+            definition.BottomLength, definition.TopLength, definition.TopPosition);
+        break;
+    case SceneObjectType::StageCylinder: terrain = std::make_shared<StageCylinder>(definition.Radius, definition.Size.y); break;
+    case SceneObjectType::StageBuilding:
+    {
+        std::shared_ptr<StageBuilding> building = std::make_shared<StageBuilding>(definition.BuildingIndex);
+        ApplyCameraInteraction(*building, definition);
+        building->SetTransform(definition.InitialTransform);
+        if (!building->Initialize(error)) return false;
+        object = building;
+        break;
+    }
+    case SceneObjectType::Goal:
+    {
+        std::shared_ptr<GoalObject> goal = std::make_shared<GoalObject>(definition.Size, GetPlayer());
+        ApplyCameraInteraction(*goal, definition);
+        goal->SetTransform(definition.InitialTransform);
+        if (!goal->Initialize(error)) return false;
+
+        object = goal;
+        break;
+    }
+    case SceneObjectType::Lucian:
+    {
+        std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>(objects, collision);
+        ApplyCameraInteraction(*player, definition);
+        player->SetTransform(definition.InitialTransform);
+        if (!player->Initialize(error)) return false;
+
+        std::string message;
+        LucianRenderingSettings renderingSettings;
+        if (RenderingSettingsLoader::LoadLucianSettings(renderingSettings, message))
+        {
+            player->ApplyRenderingSettings(renderingSettings);
+        }
+        else
+        {
+            OutputDebugStringA((message + "\n").c_str());
+        }
+        object = player;
+        break;
+    }
+    case SceneObjectType::EnemyRobot:
+    case SceneObjectType::EnemyRobotRanged:
+    {
+        std::shared_ptr<EnemyRobotBase> enemy;
+        std::shared_ptr<EnemyRobotMelee> melee;
+        if (definition.Type == SceneObjectType::EnemyRobot)
+        {
+            melee = std::make_shared<EnemyRobotMelee>(objects, collision, GetPlayer(), game.GetParticleManager());
+            enemy = melee;
+        }
+        else
+        {
+            enemy = std::make_shared<EnemyRobotRanged>(objects, collision, GetPlayer(), game.GetParticleManager(), game.GetBulletManager());
+        }
+        ApplyCameraInteraction(*enemy, definition);
+        enemy->SetTransform(definition.InitialTransform);
+        if (!enemy->Initialize(error)) return false;
+        if (melee && !melee->InitializeGroundWarning(melee, error)) return false;
+
+        object = enemy;
+        break;
+    }
+    }
+    if (terrain)
+    {
+        ApplyCameraInteraction(*terrain, definition);
+        terrain->SetTransform(definition.InitialTransform);
+        const TerrainBlendSettings* blend = definition.TerrainBlend.has_value() ? &*definition.TerrainBlend : nullptr;
+        const bool hasAtlas = definition.PlatformAtlas.has_value();
+        const std::string texturePath = hasAtlas ? PlatformAtlasSettings::kTexturePath : definition.DiffuseTexture;
+        // 当たり判定だけの足場は SetTransform で OBB を更新し、描画資源は作らない。
+        if (!definition.IsCollisionOnly && !terrain->Initialize(error, texturePath, blend, TerrainEffects(m_Definition.VisualEffects), hasAtlas))
+        {
+            error = "Object " + definition.Id + ": " + error;
+            return false;
+        }
+
+        object = terrain;
+    }
+    if (!object)
+    {
+        error = "Unsupported stage object type.";
+        return false;
+    }
+    Binding binding;
+    binding.Object = object;
+#if defined(_DEBUG)
+    if (const ModelAppearance* appearance = Appearance(*object, definition.Type))
+    {
+        binding.DefaultAppearance.Tint = appearance->Parameters.Tint;
+    }
+#endif
+    ApplyOutline(*object, definition.Type, m_Outlines);
+    if (definition.Appearance)
+    {
+        ApplyAppearance(*object, definition.Type, *definition.Appearance);
+    }
+    object->SetActive(definition.IsActive);
+    objects.Add(object);
+    m_Objects[definition.Id] = std::move(binding);
+    return true;
 }

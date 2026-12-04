@@ -3,7 +3,8 @@
 #include <cstddef>
 #include "Graphics/Material/ColorSpace.h"
 
-// V1 assets/stage/test3d.json の調整値。光源は既存のリニア値をそのまま渡す。
+// 描画が使う平行光源と Toon の値。どの値を使うか・漸変させるかは使う側（場面）が決める。
+// 既定値は V1 assets/stage/test3d.json の調整値。光源は既存のリニア値をそのまま渡す。
 struct DirectionalLightSettings
 {
     DirectX::SimpleMath::Color Ambient{0.15f, 0.18f, 0.25f, 1.0f};

@@ -3,6 +3,8 @@
 #include <memory>
 #include "Audio/SoundManager.h"
 
+// ===== 準備 =====
+
 AudioSource::~AudioSource()
 {
     if (m_SourceId == 0) return;
@@ -11,6 +13,17 @@ AudioSource::~AudioSource()
         sounds->DestroySource(m_SourceId);
     }
 }
+
+void AudioSource::SetFade(float fade)
+{
+    if (m_SourceId == 0) return;
+    if (const std::shared_ptr<SoundManager> sounds = m_Manager.lock())
+    {
+        sounds->SetSourceFade(m_SourceId, fade);
+    }
+}
+
+// ===== 開始 =====
 
 bool AudioSource::Play(const std::string& name)
 {
@@ -28,6 +41,8 @@ bool AudioSource::Play(const std::string& name)
     return true;
 }
 
+// ===== 終了 =====
+
 void AudioSource::Stop()
 {
     if (m_SourceId != 0)
@@ -40,20 +55,13 @@ void AudioSource::Stop()
     m_SoundName.clear();
 }
 
+// ===== 細部 =====
+
 bool AudioSource::IsPlaying(const std::string& name) const
 {
     if (m_SourceId == 0 || m_SoundName != name) return false;
     const std::shared_ptr<SoundManager> sounds = m_Manager.lock();
     return sounds && sounds->IsSourcePlaying(m_SourceId);
-}
-
-void AudioSource::SetFade(float fade)
-{
-    if (m_SourceId == 0) return;
-    if (const std::shared_ptr<SoundManager> sounds = m_Manager.lock())
-    {
-        sounds->SetSourceFade(m_SourceId, fade);
-    }
 }
 
 bool AudioSource::Pause()

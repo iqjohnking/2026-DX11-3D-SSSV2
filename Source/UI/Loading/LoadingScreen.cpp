@@ -13,7 +13,10 @@
 using namespace DirectX::SimpleMath;
 
 LoadingScreen::LoadingScreen() = default;
+
 LoadingScreen::~LoadingScreen() = default;
+
+// ===== 準備 =====
 
 bool LoadingScreen::Initialize(const SceneFlowData& data, std::string& error)
 {
@@ -57,13 +60,7 @@ bool LoadingScreen::Initialize(const SceneFlowData& data, std::string& error)
     return true;
 }
 
-void LoadingScreen::Restart()
-{
-    if (m_Sprite)
-    {
-        m_Sprite->GetAnimation2D().Play(m_Data.FramesPerSecond);
-    }
-}
+// ===== 毎フレーム =====
 
 void LoadingScreen::Update(float deltaTime)
 {
@@ -99,5 +96,15 @@ void LoadingScreen::Draw(Renderer& renderer, GamepadIcons& icons, const UiTextDa
             icons.DrawInputPrompts(*text, style, texts, std::span<const UiTextId>(&kPrompt, 1),
                 {0.0f, top + style.Size * 1.5f}, {width, style.Size}, true);
         }
+    }
+}
+
+// ===== 細部 =====
+
+void LoadingScreen::Restart()
+{
+    if (m_Sprite)
+    {
+        m_Sprite->GetAnimation2D().Play(m_Data.FramesPerSecond);
     }
 }

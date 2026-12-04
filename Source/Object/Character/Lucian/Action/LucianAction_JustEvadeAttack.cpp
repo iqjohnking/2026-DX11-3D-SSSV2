@@ -4,6 +4,8 @@
 
 using Vector3 = DirectX::SimpleMath::Vector3;
 
+// ===== 開始 =====
+
 bool LucianActionController::BeginJustEvadeAttack()
 {
     if (!BeginActionAnimation(ActionState::JustEvadeAttack)) return false;
@@ -27,22 +29,40 @@ bool LucianActionController::BeginJustEvadeAttack()
     return true;
 }
 
-void LucianActionController::ApplyJustEvadeAttackMovement(const StageCollisionData& collision, float deltaTime)
-{
-    m_Character.GetMovement().Update(m_Character.GetTransform(), collision, Vector3::Zero, false, deltaTime);
-}
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
 
-void LucianActionController::EndJustEvadeAttack(LiftedEnemies liftedEnemies)
-{
-    m_Character.GetMovement().StopLift();
-    m_Character.m_SwordSlashes.End(m_Character.m_Sword);
-    m_Character.EndJustEvadeAttackLaunch(liftedEnemies == LiftedEnemies::Release);
-}
-
-void LucianActionController::UpdateJustEvadeAttack()
+void LucianActionController::UpdateJustEvadeAttack(const Input&)
 {
     if (!IsPhaseFinished()) return;
 
     // 斬り終えたら通常の空中（AirIdle・重力・操作あり）へ戻す。敵は浮かせたままにし、空中攻撃へつなげる。
     FinishAction(false, LiftedEnemies::Keep);
+}
+
+// 高さは開始時の浮遊（StartLift）が決める。水平には動かない。
+void LucianActionController::MoveJustEvadeAttack(MoveStep& step)
+{
+    m_Character.GetMovement().Update(m_Character.GetTransform(), step.StageCollision, Vector3::Zero, false, step.DeltaTime);
+}
+
+// 浮いたまま斬るため、接地では終えない。終わりは UpdateJustEvadeAttack が決める。
+bool LucianActionController::CheckGroundJustEvadeAttack(const MovementInput&)
+{
+    return true;
+}
+
+// 終了先は予告しない。
+void LucianActionController::SelectJustEvadeAttackEarlyTransition(const Input&, EarlyTransitionTarget& earlyTransitionTarget) const
+{
+    earlyTransitionTarget.Animation.reset();
+}
+
+// ===== 細部 =====
+
+// 終了処理（FinishAction）から呼ぶ。浮遊と分身を止め、浮かせた敵を放すか残すかを決める。
+void LucianActionController::EndJustEvadeAttack(LiftedEnemies liftedEnemies)
+{
+    m_Character.GetMovement().StopLift();
+    m_Character.m_SwordSlashes.End(m_Character.m_Sword);
+    m_Character.EndJustEvadeAttackLaunch(liftedEnemies == LiftedEnemies::Release);
 }

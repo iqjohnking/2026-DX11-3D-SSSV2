@@ -1,4 +1,4 @@
-﻿#include "Core/Preferences/PlayerPreferences.h"
+﻿#include "UI/Preferences/PlayerPreferences.h"
 
 #include <cmath>
 #include <filesystem>
@@ -124,7 +124,45 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
+bool PlayerPreferences::Load(PlayerPreferencesData& outData, std::span<const PreferenceOption> options, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = Resolve();
+        PlayerPreferencesData next;
+        if (std::filesystem::exists(path))
+        {
+            next = Decode(JsonFile::Load(path), options);
+        }
+        outData = next;
+        return true;
+    }
+    catch (const std::exception& exception) { error = std::string(kPath) + ": " + exception.what(); return false; }
+}
+
+void PlayerPreferences::SetValue(PlayerPreferencesData& data, const PreferenceBinding& binding, float value)
+{
+    if (binding.Toggle)
+    {
+        data.*binding.Toggle = value != 0.0f;
+    }
+    if (binding.Slider)
+    {
+        data.*binding.Slider = value;
+    }
+    if (binding.Choice)
+    {
+        data.*binding.Choice = static_cast<int>(value);
+    }
+}
+
+// ===== 細部 =====
+
 std::span<const PreferenceBinding> PlayerPreferences::GetBindings() { return kBindings; }
+
 const char* PlayerPreferences::GetPageKey(PreferencePage page)
 {
     switch (page)
@@ -135,6 +173,7 @@ const char* PlayerPreferences::GetPageKey(PreferencePage page)
     default: return "unknown";
     }
 }
+
 float PlayerPreferences::GetValue(const PlayerPreferencesData& data, const PreferenceBinding& binding)
 {
     if (binding.Toggle)
@@ -155,6 +194,7 @@ float PlayerPreferences::GetValue(const PlayerPreferencesData& data, const Prefe
     }
     return 0.0f;
 }
+
 float PlayerPreferences::GetDisplayValue(const PlayerPreferencesData& data, const PreferenceBinding& binding, int authoredChoice)
 {
     const float value = GetValue(data, binding);
@@ -164,21 +204,7 @@ float PlayerPreferences::GetDisplayValue(const PlayerPreferencesData& data, cons
     }
     return value;
 }
-void PlayerPreferences::SetValue(PlayerPreferencesData& data, const PreferenceBinding& binding, float value)
-{
-    if (binding.Toggle)
-    {
-        data.*binding.Toggle = value != 0.0f;
-    }
-    if (binding.Slider)
-    {
-        data.*binding.Slider = value;
-    }
-    if (binding.Choice)
-    {
-        data.*binding.Choice = static_cast<int>(value);
-    }
-}
+
 bool PlayerPreferences::Validate(const PlayerPreferencesData& data, std::span<const PreferenceOption> options, std::string& error)
 {
     error.clear();
@@ -205,22 +231,7 @@ bool PlayerPreferences::Validate(const PlayerPreferencesData& data, std::span<co
     }
     return true;
 }
-bool PlayerPreferences::Load(PlayerPreferencesData& outData, std::span<const PreferenceOption> options, std::string& error)
-{
-    error.clear();
-    try
-    {
-        const std::filesystem::path path = Resolve();
-        PlayerPreferencesData next;
-        if (std::filesystem::exists(path))
-        {
-            next = Decode(JsonFile::Load(path), options);
-        }
-        outData = next;
-        return true;
-    }
-    catch (const std::exception& exception) { error = std::string(kPath) + ": " + exception.what(); return false; }
-}
+
 bool PlayerPreferences::Save(const PlayerPreferencesData& data, std::span<const PreferenceOption> options, std::string& error)
 {
     if (!Validate(data, options, error)) return false;

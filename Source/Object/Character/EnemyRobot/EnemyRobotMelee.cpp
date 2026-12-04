@@ -28,12 +28,14 @@ namespace
 }
 
 // ===== 初期化 =====
+
 EnemyRobotMelee::EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collision, std::weak_ptr<CharacterBase> target, std::shared_ptr<ParticleManager> particles)
     : EnemyRobotBase(objects, collision, particles, true), m_ActionController(*this), m_AIController(*this, GetActionController(), collision, std::move(target)),
       m_DischargeParticles(particles),
       m_LeftElectricArcs{
           ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
           ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles)},
+
       m_RightElectricArcs{
           ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles),
           ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles), ParticleEmitter(particles)},
@@ -45,6 +47,8 @@ EnemyRobotMelee::EnemyRobotMelee(ObjectManager& objects, CollisionSystem& collis
     attack.IsEnabled = false;
     m_ElectricAttackColliderId = AddCollider(std::move(attack)).GetId();
 }
+
+// ===== 準備 =====
 
 bool EnemyRobotMelee::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
@@ -65,40 +69,6 @@ bool EnemyRobotMelee::Initialize(std::string& error)
         m_RightElectricArcs[i].SetEmissionEnabled(true);
     }
     return true;
-}
-
-bool EnemyRobotMelee::InitializeModelEffects(const Skeleton& skeleton, std::string& error)
-{
-    const int leftArmBoneIndex = skeleton.FindBoneIndex("left_arm");
-    const int rightArmBoneIndex = skeleton.FindBoneIndex("right_arm");
-    if (leftArmBoneIndex < 0 || rightArmBoneIndex < 0)
-    {
-        error = "Robot electric rods require left_arm and right_arm bones.";
-        return false;
-    }
-    m_LeftArmBoneIndex = static_cast<std::size_t>(leftArmBoneIndex);
-    m_RightArmBoneIndex = static_cast<std::size_t>(rightArmBoneIndex);
-
-    ParticleEffectData electricArc;
-    if (!ParticleEffectPresets::Load(kElectricArcEffect, electricArc, error)) return false;
-    for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
-    {
-        if (!m_LeftElectricArcs[i].Initialize(electricArc, error) || !m_RightElectricArcs[i].Initialize(electricArc, error)) return false;
-    }
-    ParticleEffectData chargeArc;
-    if (!ParticleEffectPresets::Load(kElectricChargeEffect, chargeArc, error)) return false;
-    if (!m_LeftChargeArc.Initialize(chargeArc, error) || !m_RightChargeArc.Initialize(chargeArc, error)) return false;
-    return true;
-}
-
-bool EnemyRobotMelee::InitializeVariant(EnemyRobotData& outData, std::string& error)
-{
-    if (!EnemyRobotDataLoader::LoadCharacter(EnemyRobotDataLoader::kCharacterPath, outData, error)) return false;
-
-    m_ElectricAttackSettings = outData.ElectricAttack;
-    m_AISettings = outData.MeleeAI;
-    ParticleEffectData discharge;
-    return ParticleEffectPresets::Load("RobotElectricDischarge", discharge, error) && m_DischargeParticles.Initialize(discharge, error);
 }
 
 bool EnemyRobotMelee::InitializeGroundWarning(std::weak_ptr<ObjectBase> owner, std::string& error)
@@ -141,6 +111,8 @@ void EnemyRobotMelee::SetActive(bool isActive)
     }
 }
 
+// ===== 毎フレーム =====
+
 void EnemyRobotMelee::Update(float deltaTime)
 {
     // 放電の判定は activeSeconds の間だけ残す。命中は一回の放電につき一度まで。
@@ -173,6 +145,42 @@ void EnemyRobotMelee::Update(float deltaTime)
         const EnemyRobotElectricAttackSettings& settings = GetElectricAttackSettings();
         m_GroundWarning->Show(GetTransform().GetPosition(), settings.Radius, *chargeProgress, settings.WarningColor);
     }
+}
+
+// ===== 細部 =====
+
+bool EnemyRobotMelee::InitializeModelEffects(const Skeleton& skeleton, std::string& error)
+{
+    const int leftArmBoneIndex = skeleton.FindBoneIndex("left_arm");
+    const int rightArmBoneIndex = skeleton.FindBoneIndex("right_arm");
+    if (leftArmBoneIndex < 0 || rightArmBoneIndex < 0)
+    {
+        error = "Robot electric rods require left_arm and right_arm bones.";
+        return false;
+    }
+    m_LeftArmBoneIndex = static_cast<std::size_t>(leftArmBoneIndex);
+    m_RightArmBoneIndex = static_cast<std::size_t>(rightArmBoneIndex);
+
+    ParticleEffectData electricArc;
+    if (!ParticleEffectPresets::Load(kElectricArcEffect, electricArc, error)) return false;
+    for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
+    {
+        if (!m_LeftElectricArcs[i].Initialize(electricArc, error) || !m_RightElectricArcs[i].Initialize(electricArc, error)) return false;
+    }
+    ParticleEffectData chargeArc;
+    if (!ParticleEffectPresets::Load(kElectricChargeEffect, chargeArc, error)) return false;
+    if (!m_LeftChargeArc.Initialize(chargeArc, error) || !m_RightChargeArc.Initialize(chargeArc, error)) return false;
+    return true;
+}
+
+bool EnemyRobotMelee::InitializeVariant(EnemyRobotData& outData, std::string& error)
+{
+    if (!EnemyRobotDataLoader::LoadCharacter(EnemyRobotDataLoader::kCharacterPath, outData, error)) return false;
+
+    m_ElectricAttackSettings = outData.ElectricAttack;
+    m_AISettings = outData.MeleeAI;
+    ParticleEffectData discharge;
+    return ParticleEffectPresets::Load("RobotElectricDischarge", discharge, error) && m_DischargeParticles.Initialize(discharge, error);
 }
 
 std::optional<EnemyBase::MeleeWarning> EnemyRobotMelee::GetMeleeWarning() const
@@ -228,7 +236,6 @@ void EnemyRobotMelee::SetElectricChargeArcsEnabled(bool isEnabled)
         m_RightChargeArc.ClearParticles();
     }
 }
-
 
 void EnemyRobotMelee::OnElectricChargeStarted()
 {
@@ -331,7 +338,6 @@ void EnemyRobotMelee::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     target->TakeHit(MakeHitInfo(ownCollider, otherCollider, direction));
 }
 
-// ===== 行動の選択 =====
 void EnemyRobotMelee::UpdateAI(float deltaTime)
 {
     m_AIController.Update(GetStageCollision(), m_AISettings, deltaTime);

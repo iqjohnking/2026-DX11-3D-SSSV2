@@ -12,6 +12,7 @@
 #include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
 #include "Graphics/Model/PlatformAtlasSettings.h"
 #include "Object/Transform.h"
+#include "Object/Terrain/TerrainBlendSettings.h"
 #include "Scene/Definition/SceneObjectType.h"
 
 // オブジェクトごとに保存する外観だけを持つ。外輪郭は種類ごとの共通設定（rendering.json）に置く。
@@ -23,31 +24,6 @@ struct SceneObjectAppearanceSettings
 };
 
 // ステージに作るオブジェクトの種類、初期配置、寸法、外観を保持する。
-struct TerrainBlendSettings
-{
-    std::string Texture;
-    float MaskScale = 0.0f;
-    float MaskLow = 0.0f;
-    float MaskHigh = 1.0f;
-    float Opacity = 1.0f;
-    float DistanceStart = 0.0f;
-    float DistanceEnd = 0.0f;
-    float FarUvScale = 1.0f;
-    float SlopeShadeLow = 0.0f;
-    float SlopeShadeHigh = 1.0f;
-    float SlopeShadeStrength = 0.0f;
-    // 背光坡の暗くなる分に掛ける色（リニアの倍率）。1,1,1 は従来どおり灰色に暗くなる。
-    DirectX::SimpleMath::Vector3 SlopeShadeTint{1.0f, 1.0f, 1.0f};
-    // 色むら：高さと大きな雑音で、低い所ほど LowTint、高い所ほど HighTint を地面の色に掛ける。Strength 0 は無効。
-    float VariationScale = 0.0f;
-    float VariationStrength = 0.0f;
-    float VariationHeightLow = 0.0f;
-    float VariationHeightHigh = 1.0f;
-    DirectX::SimpleMath::Vector3 VariationLowTint{1.0f, 1.0f, 1.0f};
-    DirectX::SimpleMath::Vector3 VariationHighTint{1.0f, 1.0f, 1.0f};
-    bool operator==(const TerrainBlendSettings&) const = default;
-};
-
 struct SceneObjectDefinition
 {
     std::string Id;

@@ -23,6 +23,8 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 bool CameraArm::SetSettings(const CameraArmSettings& settings)
 {
     if (!std::isfinite(settings.ArmLength) || settings.ArmLength <= 0.0f ||
@@ -39,37 +41,7 @@ bool CameraArm::SetSettings(const CameraArmSettings& settings)
     return true;
 }
 
-void CameraArm::ResetState()
-{
-    m_IsInitialized = false;
-    m_IsColliding = false;
-    m_IsRecovering = false;
-}
-
-Vector3 CameraArm::CalculatePivotPosition(const Vector3& targetPosition, float deltaTime, bool isSnap) const
-{
-    if (!MathUtil::IsFinite(targetPosition) || !std::isfinite(deltaTime) || deltaTime < 0.0f) return m_Pivot;
-
-    const Vector3 targetPivot = targetPosition + m_Settings.TargetOffset;
-    if (isSnap || !m_IsInitialized) return targetPivot;
-
-    if (m_Settings.FocusRadius <= 0.0f)
-    {
-        return Vector3::Lerp(m_Pivot, targetPivot, GetBlend(m_Settings.PositionLagSpeed, deltaTime));
-    }
-
-    const float distance = Vector3::Distance(targetPivot, m_Pivot);
-    if (distance <= 1.0e-6f) return targetPivot;
-
-    // 戻し率 0 は範囲内で静止。時間 0 では pow(0, 0) を使わない。
-    float remaining = 1.0f;
-    if (deltaTime > 0.0f)
-    {
-        remaining = std::pow(1.0f - m_Settings.FocusCentering, deltaTime);
-    }
-    remaining = std::min(remaining, m_Settings.FocusRadius / distance);
-    return Vector3::Lerp(targetPivot, m_Pivot, remaining);
-}
+// ===== 毎フレーム =====
 
 void CameraArm::Update(
     const Vector3& targetPosition,
@@ -177,4 +149,38 @@ void CameraArm::Update(
     }
     m_EndPosition = (length > 1.0e-6f) ? collisionOrigin + toEnd * (m_ActualLength / length) : collisionOrigin;
     m_IsInitialized = true;
+}
+
+// ===== 細部 =====
+
+void CameraArm::ResetState()
+{
+    m_IsInitialized = false;
+    m_IsColliding = false;
+    m_IsRecovering = false;
+}
+
+Vector3 CameraArm::CalculatePivotPosition(const Vector3& targetPosition, float deltaTime, bool isSnap) const
+{
+    if (!MathUtil::IsFinite(targetPosition) || !std::isfinite(deltaTime) || deltaTime < 0.0f) return m_Pivot;
+
+    const Vector3 targetPivot = targetPosition + m_Settings.TargetOffset;
+    if (isSnap || !m_IsInitialized) return targetPivot;
+
+    if (m_Settings.FocusRadius <= 0.0f)
+    {
+        return Vector3::Lerp(m_Pivot, targetPivot, GetBlend(m_Settings.PositionLagSpeed, deltaTime));
+    }
+
+    const float distance = Vector3::Distance(targetPivot, m_Pivot);
+    if (distance <= 1.0e-6f) return targetPivot;
+
+    // 戻し率 0 は範囲内で静止。時間 0 では pow(0, 0) を使わない。
+    float remaining = 1.0f;
+    if (deltaTime > 0.0f)
+    {
+        remaining = std::pow(1.0f - m_Settings.FocusCentering, deltaTime);
+    }
+    remaining = std::min(remaining, m_Settings.FocusRadius / distance);
+    return Vector3::Lerp(targetPivot, m_Pivot, remaining);
 }

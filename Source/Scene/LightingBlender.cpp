@@ -80,27 +80,7 @@ namespace
     }
 }
 
-void LightingBlender::Reset(const AreaLightingSettings& lighting)
-{
-    m_Target = lighting;
-    m_Current = lighting;
-    m_IsBlending = false;
-}
-
-void LightingBlender::BlendTo(const AreaLightingSettings& target, float seconds)
-{
-    if (!std::isfinite(seconds) || seconds <= 0.0f)
-    {
-        Reset(target);
-        return;
-    }
-    // 漸変の途中でも、今見えている値から続ける。
-    m_From = m_Current;
-    m_Target = target;
-    m_ElapsedSeconds = 0.0f;
-    m_DurationSeconds = seconds;
-    m_IsBlending = true;
-}
+// ===== 毎フレーム =====
 
 void LightingBlender::Update(float deltaTime)
 {
@@ -116,6 +96,32 @@ void LightingBlender::Update(float deltaTime)
             m_IsBlending = false;
         }
     }
+}
+
+// ===== 終了 =====
+
+void LightingBlender::Reset(const AreaLightingSettings& lighting)
+{
+    m_Target = lighting;
+    m_Current = lighting;
+    m_IsBlending = false;
+}
+
+// ===== 細部 =====
+
+void LightingBlender::BlendTo(const AreaLightingSettings& target, float seconds)
+{
+    if (!std::isfinite(seconds) || seconds <= 0.0f)
+    {
+        Reset(target);
+        return;
+    }
+    // 漸変の途中でも、今見えている値から続ける。
+    m_From = m_Current;
+    m_Target = target;
+    m_ElapsedSeconds = 0.0f;
+    m_DurationSeconds = seconds;
+    m_IsBlending = true;
 }
 
 AreaLightingSettings LightingBlender::Lerp(const AreaLightingSettings& from, const AreaLightingSettings& to, float t)

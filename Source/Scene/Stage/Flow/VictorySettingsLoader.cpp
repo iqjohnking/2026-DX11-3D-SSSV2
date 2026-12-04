@@ -18,19 +18,19 @@ bool VictorySettingsLoader::Load(VictorySettings& outSettings, std::string& erro
         VictorySettings settings;
         JsonData::Read(document, "sound", settings.Sound, path);
         JsonData::Read(document, "bgmDucking", settings.BgmDucking, path);
-        JsonData::Read(document, "animation", settings.Animation, path);
-        JsonData::Read(document, "animationBlendSeconds", settings.AnimationBlendSeconds, path);
-        JsonData::Read(document, "animationSpeed", settings.AnimationSpeed, path);
+        JsonData::Read(document, "animation", settings.Animation.Name, path);
+        JsonData::Read(document, "animationBlendSeconds", settings.Animation.BlendSeconds, path);
+        JsonData::Read(document, "animationSpeed", settings.Animation.Speed, path);
         JsonData::Read(document, "skippable", settings.IsSkippable, path);
-        if (settings.Animation.empty())
+        if (settings.Animation.Name.empty())
         {
             JsonData::Fail(path + ".animation", "must not be empty.");
         }
-        if (settings.AnimationBlendSeconds < 0.0f)
+        if (settings.Animation.BlendSeconds < 0.0f)
         {
             JsonData::Fail(path + ".animationBlendSeconds", "must not be negative.");
         }
-        if (settings.AnimationSpeed <= 0.0f)
+        if (settings.Animation.Speed <= 0.0f)
         {
             JsonData::Fail(path + ".animationSpeed", "must be positive.");
         }

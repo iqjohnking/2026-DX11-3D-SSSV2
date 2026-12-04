@@ -37,7 +37,7 @@
 #include "Collision/CollisionSystem.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
-#include "Core/Preferences/PlayerPreferences.h"
+#include "UI/Preferences/PlayerPreferences.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/ObjectOutlineSettings.h"
@@ -95,6 +95,8 @@ Game::Game()
 }
 
 Game::~Game() = default;
+
+// ===== 準備 =====
 
 HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outError)
 {
@@ -265,6 +267,29 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     return S_OK;
 }
 
+HRESULT Game::SetRenderSize(int resolution)
+{
+    if (resolution < 0 || resolution >= static_cast<int>(std::size(PlayerPreferences::kResolutionWidths))) return E_INVALIDARG;
+    const UINT oldWidth = m_Renderer->GetWidth();
+    const UINT oldHeight = m_Renderer->GetHeight();
+    HRESULT result = m_Renderer->SetRenderSize(PlayerPreferences::kResolutionWidths[resolution],
+        PlayerPreferences::kResolutionHeights[resolution]);
+    if (FAILED(result)) return result;
+    result = m_PostProcess.BeginScene(*m_Renderer);
+    if (SUCCEEDED(result))
+    {
+        result = m_PostProcess.Execute(*m_Renderer);
+    }
+    if (FAILED(result))
+    {
+        m_Renderer->SetRenderSize(oldWidth, oldHeight);
+        m_PostProcess.BeginScene(*m_Renderer);
+    }
+    return result;
+}
+
+// ===== 開始 =====
+
 bool Game::PlayBackgroundMusic(const std::string& name, std::string& error)
 {
     error.clear();
@@ -281,6 +306,8 @@ bool Game::PlayBackgroundMusic(const std::string& name, std::string& error)
     error = "音声の再生を開始できませんでした。";
     return false;
 }
+
+// ===== 毎フレーム =====
 
 void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
 {
@@ -439,7 +466,8 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
         {
             gameTimeScale = player->GetGameTimeScale();
             player->SetGameInputEnabled(controlMode == ControlMode::Gameplay);
-            player->ApplyPlayerPreferences(m_Preferences.GetCurrent());
+            player->ApplyAppearancePreferences(
+                {m_Preferences.GetCurrent().SkirtMotion == PlayerPreferencesData::kSkirtMotionBoneSpring});
             player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
                 m_CameraManager->GetGameplayMovementYaw());
 #if defined(_DEBUG)
@@ -728,15 +756,7 @@ HRESULT Game::Draw()
     return presentResult;
 }
 
-HRESULT Game::Resize(UINT width, UINT height)
-{
-    return m_Renderer->Resize(width, height);
-}
-
-bool Game::HasOutputTarget() const
-{
-    return m_Renderer && m_Renderer->GetOutputTarget();
-}
+// ===== 終了 =====
 
 void Game::Shutdown()
 {
@@ -769,6 +789,18 @@ void Game::Shutdown()
     m_PostProcess.Shutdown();
     m_ShadowMapPass.Shutdown();
     m_Renderer->Shutdown();
+}
+
+// ===== 細部 =====
+
+HRESULT Game::Resize(UINT width, UINT height)
+{
+    return m_Renderer->Resize(width, height);
+}
+
+bool Game::HasOutputTarget() const
+{
+    return m_Renderer && m_Renderer->GetOutputTarget();
 }
 
 void Game::ClearWorld()
@@ -819,7 +851,6 @@ bool Game::IsMouseLookActive() const
     return scene && scene->IsGameplayActive() && m_CameraManager->IsMouseLookEnabled();
 }
 
-
 #if defined(_DEBUG)
 bool Game::IsToolUIVisible() const
 {
@@ -834,6 +865,7 @@ bool Game::IsPaused() const
 #endif
     return m_PauseMenu && m_PauseMenu->IsOpen();
 }
+
 bool Game::ConsumeExitRequest()
 {
     const bool isRequested = m_IsExitRequested;
@@ -880,32 +912,13 @@ bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
     // 画質は先に検証し、GPU 資源を作れない場合は他の選択値も変更しない。
     if (!m_ShadowMapPass.SetPlayerQuality(*m_Renderer, preferences.ShadowQuality)) return false;
 
-    m_CameraManager->SetPlayerPreferences(preferences);
+    m_CameraManager->SetCameraPreferences({preferences.IsCameraViewMovementEnabled, preferences.IsLookXInverted,
+        preferences.IsLookYInverted, preferences.IsMouseXInverted, preferences.IsMouseYInverted,
+        preferences.MouseSensitivity, preferences.LookSensitivity});
     m_SoundManager->SetMasterVolume(preferences.MasterVolume);
     m_SoundManager->SetBgmVolume(preferences.BgmVolume);
     m_SoundManager->SetSeVolume(preferences.SeVolume);
     return true;
-}
-
-HRESULT Game::SetRenderSize(int resolution)
-{
-    if (resolution < 0 || resolution >= static_cast<int>(std::size(PlayerPreferences::kResolutionWidths))) return E_INVALIDARG;
-    const UINT oldWidth = m_Renderer->GetWidth();
-    const UINT oldHeight = m_Renderer->GetHeight();
-    HRESULT result = m_Renderer->SetRenderSize(PlayerPreferences::kResolutionWidths[resolution],
-        PlayerPreferences::kResolutionHeights[resolution]);
-    if (FAILED(result)) return result;
-    result = m_PostProcess.BeginScene(*m_Renderer);
-    if (SUCCEEDED(result))
-    {
-        result = m_PostProcess.Execute(*m_Renderer);
-    }
-    if (FAILED(result))
-    {
-        m_Renderer->SetRenderSize(oldWidth, oldHeight);
-        m_PostProcess.BeginScene(*m_Renderer);
-    }
-    return result;
 }
 
 bool Game::UpdatePauseMenu()

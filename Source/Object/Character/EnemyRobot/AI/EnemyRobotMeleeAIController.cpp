@@ -11,47 +11,16 @@
 using namespace DirectX::SimpleMath;
 
 // ===== 初期化 =====
+
+// ===== 準備 =====
+
 EnemyRobotMeleeAIController::EnemyRobotMeleeAIController(
     const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action, CollisionSystem& collision, std::weak_ptr<CharacterBase> target)
     : m_Character(character), m_Action(action), m_Collision(collision), m_Target(std::move(target))
 {
 }
 
-// ===== 行動の選択 =====
-void EnemyRobotMeleeAIController::Reset()
-{
-    m_HasProgressPosition = false;
-    m_IsWaiting = false;
-    m_StuckSeconds = 0.0f;
-    m_WallApproachSeconds = 0.0f;
-    m_DetourSeconds = 0.0f;
-    m_DirectionRemaining = 0.0f;
-    m_RetryRemaining = 0.0f;
-    m_ThreatRemaining = 0.0f;
-    m_Action.SetMoveDirection(std::nullopt);
-}
-
-bool EnemyRobotMeleeAIController::CanMove(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, const Vector3& direction, bool* outIsWallBlocked) const
-{
-    const Vector3 displacement = direction * settings.ProbeDistance;
-    const Vector3 allowed = m_Character.GetMovement().ConstrainBodyPush(m_Character.GetTransform(), collision, displacement);
-    Vector3 difference = allowed - displacement;
-    difference.y = 0.0f;
-    const bool isWallBlocked = difference.LengthSquared() > settings.ProgressDistance * settings.ProgressDistance;
-    if (outIsWallBlocked)
-    {
-        *outIsWallBlocked = isWallBlocked;
-    }
-    if (isWallBlocked) return false;
-
-    const Vector3 position = m_Character.GetTransform().GetPosition();
-    const Vector3 destination = position + allowed;
-    EnvironmentSurfaceQuery::SurfaceHit surface;
-    // 壁の判定は維持し、下りだけは許容落差まで着地面を探す。滑り落ちる急斜面は着地面にしない。
-    return EnvironmentSurfaceQuery::CastDown(collision, destination,
-        destination.y + settings.GroundProbeHeight, position.y - settings.MaxDropHeight, surface) &&
-        surface.Normal.y >= CharacterMovementComponent::kWalkableNormalY;
-}
+// ===== 毎フレーム =====
 
 void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, float deltaTime)
 {
@@ -105,6 +74,45 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
     if (UpdateWallApproach(isWallBlocked, toward, settings, deltaTime)) return;
     if (UpdateStuck(position, canMoveDirect, settings, deltaTime)) return;
     UpdateMovement(collision, settings, *targetPosition, position, toward, current, canMoveDirect, deltaTime);
+}
+
+// ===== 終了 =====
+
+void EnemyRobotMeleeAIController::Reset()
+{
+    m_HasProgressPosition = false;
+    m_IsWaiting = false;
+    m_StuckSeconds = 0.0f;
+    m_WallApproachSeconds = 0.0f;
+    m_DetourSeconds = 0.0f;
+    m_DirectionRemaining = 0.0f;
+    m_RetryRemaining = 0.0f;
+    m_ThreatRemaining = 0.0f;
+    m_Action.SetMoveDirection(std::nullopt);
+}
+
+// ===== 細部 =====
+
+bool EnemyRobotMeleeAIController::CanMove(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, const Vector3& direction, bool* outIsWallBlocked) const
+{
+    const Vector3 displacement = direction * settings.ProbeDistance;
+    const Vector3 allowed = m_Character.GetMovement().ConstrainBodyPush(m_Character.GetTransform(), collision, displacement);
+    Vector3 difference = allowed - displacement;
+    difference.y = 0.0f;
+    const bool isWallBlocked = difference.LengthSquared() > settings.ProgressDistance * settings.ProgressDistance;
+    if (outIsWallBlocked)
+    {
+        *outIsWallBlocked = isWallBlocked;
+    }
+    if (isWallBlocked) return false;
+
+    const Vector3 position = m_Character.GetTransform().GetPosition();
+    const Vector3 destination = position + allowed;
+    EnvironmentSurfaceQuery::SurfaceHit surface;
+    // 壁の判定は維持し、下りだけは許容落差まで着地面を探す。滑り落ちる急斜面は着地面にしない。
+    return EnvironmentSurfaceQuery::CastDown(collision, destination,
+        destination.y + settings.GroundProbeHeight, position.y - settings.MaxDropHeight, surface) &&
+        surface.Normal.y >= CharacterMovementComponent::kWalkableNormalY;
 }
 
 bool EnemyRobotMeleeAIController::UpdateWaiting(const EnemyRobotMeleeAISettings& settings, float deltaTime)
@@ -231,7 +239,6 @@ void EnemyRobotMeleeAIController::UpdateMovement(const StageCollisionData& colli
     m_Action.TryStart(State::Idle);
 }
 
-// ===== 標的の判定 =====
 std::optional<Vector3> EnemyRobotMeleeAIController::FindTargetPosition() const
 {
     const std::shared_ptr<CharacterBase> target = m_Target.lock();

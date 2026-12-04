@@ -2,7 +2,9 @@
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 
-// 開始：表示を切り替えてから正式な状態・時計・刀を準備する。
+// ===== 開始 =====
+
+// 表示を切り替えてから正式な状態・時計・刀を準備する。
 bool LucianActionController::BeginAttackA(const DirectX::SimpleMath::Vector3& direction)
 {
     if (!BeginActionAnimation(ActionState::AttackA)) return false;
@@ -25,9 +27,12 @@ bool LucianActionController::BeginAttackA(const DirectX::SimpleMath::Vector3& di
     return true;
 }
 
+// ===== 毎フレーム（呼ぶ順は LucianActionController::Update が決める）=====
+// 移動は攻撃共用の MoveSwordAttack（LucianAction_AttackCommon.cpp）。
+
 // A の揮刀と収刀。開始条件・B への連段・取消・回転派生は lucian.json の AttackA.transitions が決める。
 // 揮刀: Phaseの終わりで収刀Phaseへ進む（押し続けの回転派生は、規則が先に試す）。
-void LucianActionController::UpdateAttackA()
+void LucianActionController::UpdateAttackA(const Input&)
 {
     if (!IsInRecovery())
     {
@@ -44,7 +49,7 @@ void LucianActionController::UpdateAttackA()
 }
 
 // 揮刀後の収刀Animationを予告する。
-void LucianActionController::SelectAttackARecoveryEarlyTransition(EarlyTransitionTarget& earlyTransitionTarget) const
+void LucianActionController::SelectAttackARecoveryEarlyTransition(const Input&, EarlyTransitionTarget& earlyTransitionTarget) const
 {
     if (IsInRecovery()) return;
 

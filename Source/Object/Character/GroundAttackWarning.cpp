@@ -25,6 +25,8 @@ namespace
     constexpr float kVerticalReach = 1.5f;
 }
 
+// ===== 準備 =====
+
 GroundAttackWarning::GroundAttackWarning(ObjectManager& objects)
     : m_Objects(objects)
 {
@@ -56,20 +58,7 @@ bool GroundAttackWarning::Initialize(std::weak_ptr<ObjectBase> owner, std::strin
     return true;
 }
 
-void GroundAttackWarning::Show(const Vector3& center, float radius, float progress, const Color& tint)
-{
-    // 半径は変えず、蓄電が進むほど輪を濃くする。
-    const float opacity = tint.w * std::sqrt(std::clamp(progress, 0.0f, 1.0f));
-    if (!std::isfinite(radius) || radius <= 0.0f || !std::isfinite(opacity))
-    {
-        Hide();
-        return;
-    }
-    m_Radius = radius;
-    m_Color = ColorSpace::SrgbToLinear({tint.x, tint.y, tint.z, opacity});
-    GetTransform().SetPosition(center);
-    m_IsShown = true;
-}
+// ===== 毎フレーム =====
 
 void GroundAttackWarning::Update(float)
 {
@@ -102,4 +91,21 @@ void GroundAttackWarning::Draw()
         OutputDebugStringA(("Ground attack warning could not be drawn (HRESULT " +
             std::to_string(static_cast<unsigned long>(result)) + "). Check shader/GroundDecalPS.cso.\n").c_str());
     }
+}
+
+// ===== 細部 =====
+
+void GroundAttackWarning::Show(const Vector3& center, float radius, float progress, const Color& tint)
+{
+    // 半径は変えず、蓄電が進むほど輪を濃くする。
+    const float opacity = tint.w * std::sqrt(std::clamp(progress, 0.0f, 1.0f));
+    if (!std::isfinite(radius) || radius <= 0.0f || !std::isfinite(opacity))
+    {
+        Hide();
+        return;
+    }
+    m_Radius = radius;
+    m_Color = ColorSpace::SrgbToLinear({tint.x, tint.y, tint.z, opacity});
+    GetTransform().SetPosition(center);
+    m_IsShown = true;
 }

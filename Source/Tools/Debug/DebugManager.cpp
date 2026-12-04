@@ -152,6 +152,8 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 std::shared_ptr<DebugManager> DebugManager::GetInstance()
 {
     static std::shared_ptr<DebugManager> instance(new DebugManager());
@@ -190,10 +192,37 @@ bool DebugManager::Initialize(HWND window, ID3D11Device* device, ID3D11DeviceCon
     return true;
 }
 
-bool DebugManager::ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+void DebugManager::SetPerformance(const FramePerformance& performance)
 {
-    return m_IsInitialized && ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam) != 0;
+    m_Performance = performance;
+    m_SampleSeconds += performance.FrameSeconds;
+    ++m_SampleFrames;
+    if (m_SampleSeconds >= 0.5f)
+    {
+        m_Fps = static_cast<float>(m_SampleFrames) / m_SampleSeconds;
+        m_SampleSeconds = 0.0f;
+        m_SampleFrames = 0;
+    }
 }
+
+void DebugManager::SetGizmoSelected(GizmoCategory category, bool isSelected)
+{
+    const std::size_t index = static_cast<std::size_t>(category);
+    if (index < m_GizmoSelected.size())
+    {
+        m_GizmoSelected[index] = isSelected;
+    }
+}
+
+void DebugManager::SetNormalDebugLength(float length)
+{
+    if (std::isfinite(length))
+    {
+        m_NormalDebugLength = std::clamp(length, 0.005f, 0.2f);
+    }
+}
+
+// ===== 毎フレーム =====
 
 ImGui_ToolLayout::BarRequests DebugManager::BeginFrame(bool isToolUiEnabled, const ImGui_ToolLayout::EditorStatus& editor)
 {
@@ -249,76 +278,6 @@ void DebugManager::DrawContent(
         {
             m_DepthView.Draw(*renderer, cameras->GetRenderCamera());
         }
-    }
-}
-
-void DebugManager::EndFrame()
-{
-    if (!m_IsInitialized) return;
-
-    ImGui::Render();
-    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
-    if (ImGui::GetIO().WantSaveIniSettings)
-    {
-        SaveSettings();
-        ImGui::GetIO().WantSaveIniSettings = false;
-    }
-}
-
-bool DebugManager::IsKeyboardInputCaptured() const
-{
-    return IsVisible() && ImGui::GetIO().WantCaptureKeyboard;
-}
-
-bool DebugManager::IsMouseInputCaptured() const
-{
-    // F3 を閉じていても F1 の上端の列は出るため、表示中の窓の上なら常にマウスを渡さない。
-    return m_IsInitialized && ImGui::GetIO().WantCaptureMouse;
-}
-
-void DebugManager::SetPerformance(const FramePerformance& performance)
-{
-    m_Performance = performance;
-    m_SampleSeconds += performance.FrameSeconds;
-    ++m_SampleFrames;
-    if (m_SampleSeconds >= 0.5f)
-    {
-        m_Fps = static_cast<float>(m_SampleFrames) / m_SampleSeconds;
-        m_SampleSeconds = 0.0f;
-        m_SampleFrames = 0;
-    }
-}
-
-void DebugManager::ToggleVisible()
-{
-    m_IsVisible = !m_IsVisible;
-}
-
-bool DebugManager::IsGizmoSelected(GizmoCategory category) const
-{
-    const std::size_t index = static_cast<std::size_t>(category);
-    return index < m_GizmoSelected.size() && m_GizmoSelected[index];
-}
-
-void DebugManager::SetGizmoSelected(GizmoCategory category, bool isSelected)
-{
-    const std::size_t index = static_cast<std::size_t>(category);
-    if (index < m_GizmoSelected.size())
-    {
-        m_GizmoSelected[index] = isSelected;
-    }
-}
-
-bool DebugManager::IsGizmoEnabled(GizmoCategory category) const
-{
-    return m_IsInitialized && m_IsGizmosVisible && IsGizmoSelected(category);
-}
-
-void DebugManager::SetNormalDebugLength(float length)
-{
-    if (std::isfinite(length))
-    {
-        m_NormalDebugLength = std::clamp(length, 0.005f, 0.2f);
     }
 }
 
@@ -430,6 +389,76 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
     }
 }
 
+// ===== 終了 =====
+
+void DebugManager::EndFrame()
+{
+    if (!m_IsInitialized) return;
+
+    ImGui::Render();
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    if (ImGui::GetIO().WantSaveIniSettings)
+    {
+        SaveSettings();
+        ImGui::GetIO().WantSaveIniSettings = false;
+    }
+}
+
+void DebugManager::Shutdown()
+{
+    if (!m_IsInitialized)
+    {
+        return;
+    }
+    SaveSettings();
+    m_DepthView.Shutdown();
+    ImGui_ImplDX11_Shutdown();
+    ImGui_ImplWin32_Shutdown();
+    ImGui::DestroyContext();
+    m_IsInitialized = false;
+    m_IsGizmosVisible = false;
+    m_GizmoSelected = kDefaultGizmoSelected;
+    m_NormalDebugLength = 0.05f;
+    m_Performance = {};
+    m_Fps = 0.0f;
+    m_SampleSeconds = 0.0f;
+    m_SampleFrames = 0;
+}
+
+// ===== 細部 =====
+
+bool DebugManager::ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+{
+    return m_IsInitialized && ImGui_ImplWin32_WndProcHandler(window, message, wParam, lParam) != 0;
+}
+
+bool DebugManager::IsKeyboardInputCaptured() const
+{
+    return IsVisible() && ImGui::GetIO().WantCaptureKeyboard;
+}
+
+bool DebugManager::IsMouseInputCaptured() const
+{
+    // F3 を閉じていても F1 の上端の列は出るため、表示中の窓の上なら常にマウスを渡さない。
+    return m_IsInitialized && ImGui::GetIO().WantCaptureMouse;
+}
+
+void DebugManager::ToggleVisible()
+{
+    m_IsVisible = !m_IsVisible;
+}
+
+bool DebugManager::IsGizmoSelected(GizmoCategory category) const
+{
+    const std::size_t index = static_cast<std::size_t>(category);
+    return index < m_GizmoSelected.size() && m_GizmoSelected[index];
+}
+
+bool DebugManager::IsGizmoEnabled(GizmoCategory category) const
+{
+    return m_IsInitialized && m_IsGizmosVisible && IsGizmoSelected(category);
+}
+
 void DebugManager::LoadSettings()
 {
     m_IsVisible = true;
@@ -487,25 +516,4 @@ void DebugManager::SaveSettings()
     {
         OutputDebugStringW(L"性能表示の JSON 設定を保存できませんでした。\n");
     }
-}
-
-void DebugManager::Shutdown()
-{
-    if (!m_IsInitialized)
-    {
-        return;
-    }
-    SaveSettings();
-    m_DepthView.Shutdown();
-    ImGui_ImplDX11_Shutdown();
-    ImGui_ImplWin32_Shutdown();
-    ImGui::DestroyContext();
-    m_IsInitialized = false;
-    m_IsGizmosVisible = false;
-    m_GizmoSelected = kDefaultGizmoSelected;
-    m_NormalDebugLength = 0.05f;
-    m_Performance = {};
-    m_Fps = 0.0f;
-    m_SampleSeconds = 0.0f;
-    m_SampleFrames = 0;
 }

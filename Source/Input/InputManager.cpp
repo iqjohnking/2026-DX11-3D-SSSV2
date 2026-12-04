@@ -5,15 +5,19 @@
 using namespace InputAPI;
 using Microsoft::WRL::ComPtr;
 
+// ===== 準備 =====
+
 std::shared_ptr<InputManager> InputManager::GetInstance()
 {
     static std::shared_ptr<InputManager> instance(new InputManager());
     return instance;
 }
+
 InputManager::~InputManager()
 {
     Shutdown();
 }
+
 HRESULT InputManager::Initialize()
 {
     if (m_GameInput)
@@ -58,6 +62,95 @@ HRESULT InputManager::Initialize()
     return result;
 }
 
+void InputManager::SetActive(bool isActive)
+{
+    if (m_IsActive == isActive)
+    {
+        return;
+    }
+    // 切り替えの両方向でキャッシュを消し、以前の押下や移動を持ち越さない。
+    m_IsActive = isActive;
+    m_IsTransitionResetPending = true;
+    m_IsTransitionResetThisFrame = true;
+    m_IsMouseReadingAvailable = false;
+    m_Keys.fill(false);
+    m_PreviousKeys.fill(false);
+    m_Mouse = {};
+    m_PreviousMouseButtons = GameInputMouseNone;
+    for (InputManager::Controller& controller : m_Controllers)
+    {
+        ControllerInput& input = controller.m_Input;
+        input.Gamepad = {};
+        input.PreviousGamepad = {};
+    }
+}
+
+// ===== 毎フレーム =====
+
+void InputManager::Update()
+{
+    m_IsTransitionResetThisFrame = false;
+    if (!m_GameInput)
+    {
+        return;
+    }
+    // 入力停止中も接続・切断は反映し、復帰時に装置一覧が古くならないようにする。
+    ApplyDeviceChanges();
+    if (!m_IsActive)
+    {
+        return;
+    }
+    // 最新状態を読み取る方式。フレーム間の全入力イベントを走査する処理ではない。
+    ReadKeyboard();
+    ReadMouse();
+    ReadControllers();
+    // フォーカス復帰時の押しっぱなしを、新しい押下として通知しない。
+    if (m_IsTransitionResetPending)
+    {
+        m_IsTransitionResetThisFrame = true;
+        // 現在と前回を等しくする。押しっぱなしの Down は残し、変化だけを抑える。
+        m_PreviousKeys = m_Keys;
+        m_PreviousMouseButtons = m_Mouse.State.buttons;
+        m_Mouse.DeltaX = m_Mouse.DeltaY = m_Mouse.WheelX = m_Mouse.WheelY = 0;
+        for (InputManager::Controller& controller : m_Controllers)
+        {
+            ControllerInput& input = controller.m_Input;
+            input.PreviousGamepad = input.Gamepad;
+        }
+        m_IsTransitionResetPending = false;
+    }
+}
+
+// ===== 終了 =====
+
+void InputManager::Shutdown()
+{
+    if (m_GameInput)
+    {
+        if (m_DeviceCallback)
+        {
+            // 装置リストやキューを破棄する前に、通知の登録を解除する。
+            m_GameInput->UnregisterCallback(m_DeviceCallback);
+        }
+        m_GameInput->DisableAggregateDevice(&m_KeyboardId);
+        m_GameInput->DisableAggregateDevice(&m_MouseId);
+    }
+    m_DeviceCallback = 0;
+    m_KeyboardDevice.Reset();
+    m_MouseDevice.Reset();
+    m_Controllers.clear();
+    {
+        std::lock_guard lock(m_DeviceMutex);
+        m_DeviceChanges.clear();
+    }
+    m_GameInput.Reset();
+    SetActive(false);
+    m_IsTransitionResetPending = true;
+    m_IsMouseReadingAvailable = false;
+}
+
+// ===== 細部 =====
+
 void CALLBACK InputManager::DeviceChanged(
     GameInputCallbackToken,
     void* context,
@@ -75,6 +168,7 @@ void CALLBACK InputManager::DeviceChanged(
     manager.m_DeviceChanges.push_back({ ComPtr<IGameInputDevice>(device),
         deviceEvent == GameInputDeviceEventConnected });
 }
+
 void InputManager::ApplyDeviceChanges()
 {
     std::vector<DeviceChange> changes;
@@ -117,61 +211,7 @@ void InputManager::ApplyDeviceChanges()
         }
     }
 }
-void InputManager::SetActive(bool isActive)
-{
-    if (m_IsActive == isActive)
-    {
-        return;
-    }
-    // 切り替えの両方向でキャッシュを消し、以前の押下や移動を持ち越さない。
-    m_IsActive = isActive;
-    m_IsTransitionResetPending = true;
-    m_IsTransitionResetThisFrame = true;
-    m_IsMouseReadingAvailable = false;
-    m_Keys.fill(false);
-    m_PreviousKeys.fill(false);
-    m_Mouse = {};
-    m_PreviousMouseButtons = GameInputMouseNone;
-    for (InputManager::Controller& controller : m_Controllers)
-    {
-        ControllerInput& input = controller.m_Input;
-        input.Gamepad = {};
-        input.PreviousGamepad = {};
-    }
-}
-void InputManager::Update()
-{
-    m_IsTransitionResetThisFrame = false;
-    if (!m_GameInput)
-    {
-        return;
-    }
-    // 入力停止中も接続・切断は反映し、復帰時に装置一覧が古くならないようにする。
-    ApplyDeviceChanges();
-    if (!m_IsActive)
-    {
-        return;
-    }
-    // 最新状態を読み取る方式。フレーム間の全入力イベントを走査する処理ではない。
-    ReadKeyboard();
-    ReadMouse();
-    ReadControllers();
-    // フォーカス復帰時の押しっぱなしを、新しい押下として通知しない。
-    if (m_IsTransitionResetPending)
-    {
-        m_IsTransitionResetThisFrame = true;
-        // 現在と前回を等しくする。押しっぱなしの Down は残し、変化だけを抑える。
-        m_PreviousKeys = m_Keys;
-        m_PreviousMouseButtons = m_Mouse.State.buttons;
-        m_Mouse.DeltaX = m_Mouse.DeltaY = m_Mouse.WheelX = m_Mouse.WheelY = 0;
-        for (InputManager::Controller& controller : m_Controllers)
-        {
-            ControllerInput& input = controller.m_Input;
-            input.PreviousGamepad = input.Gamepad;
-        }
-        m_IsTransitionResetPending = false;
-    }
-}
+
 void InputManager::ReadKeyboard()
 {
     // 現在値を比較用に保存し、GameInput が返した押下キーだけで新しい状態を作る。
@@ -189,6 +229,7 @@ void InputManager::ReadKeyboard()
         m_Keys[keys[index].virtualKey] = true;
     }
 }
+
 void InputManager::ReadMouse()
 {
     const GameInput::v4::GameInputMouseState previous = m_Mouse.State;
@@ -211,6 +252,7 @@ void InputManager::ReadMouse()
     }
     m_IsMouseReadingAvailable = true;
 }
+
 void InputManager::ReadControllers()
 {
     for (InputManager::Controller& controller : m_Controllers)
@@ -228,40 +270,18 @@ void InputManager::ReadControllers()
         }
     }
 }
+
 bool InputManager::IsMouseButtonDown(GameInputMouseButtons button) const
 {
     return button != GameInputMouseNone && (m_Mouse.State.buttons & button) == button;
 }
+
 bool InputManager::IsMouseButtonPressed(GameInputMouseButtons button) const
 {
     return IsMouseButtonDown(button) && (m_PreviousMouseButtons & button) != button;
 }
+
 bool InputManager::IsMouseButtonReleased(GameInputMouseButtons button) const
 {
     return button != GameInputMouseNone && !IsMouseButtonDown(button) && (m_PreviousMouseButtons & button) == button;
-}
-void InputManager::Shutdown()
-{
-    if (m_GameInput)
-    {
-        if (m_DeviceCallback)
-        {
-            // 装置リストやキューを破棄する前に、通知の登録を解除する。
-            m_GameInput->UnregisterCallback(m_DeviceCallback);
-        }
-        m_GameInput->DisableAggregateDevice(&m_KeyboardId);
-        m_GameInput->DisableAggregateDevice(&m_MouseId);
-    }
-    m_DeviceCallback = 0;
-    m_KeyboardDevice.Reset();
-    m_MouseDevice.Reset();
-    m_Controllers.clear();
-    {
-        std::lock_guard lock(m_DeviceMutex);
-        m_DeviceChanges.clear();
-    }
-    m_GameInput.Reset();
-    SetActive(false);
-    m_IsTransitionResetPending = true;
-    m_IsMouseReadingAvailable = false;
 }

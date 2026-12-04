@@ -387,13 +387,7 @@ namespace
     }
 }
 
-void ScenePlacementTool::Reset()
-{
-    m_Operation = Operation::Select;
-    m_MovingId.clear();
-    m_ObjectDrag.reset();
-    m_RailCornerTool.Reset();
-}
+// ===== 開始 =====
 
 void ScenePlacementTool::BeginPlacement(SceneObjectType type, int buildingIndex)
 {
@@ -415,118 +409,7 @@ bool ScenePlacementTool::BeginRailCorner(const std::string& areaId, const std::s
     return true;
 }
 
-void ScenePlacementTool::DrawRailCornerControls(SceneEditor& editor)
-{
-    m_RailCornerTool.DrawControls(editor);
-}
-
-Vector3 ScenePlacementTool::SnapPosition(Vector3 position) const
-{
-    position.x = std::round(position.x / m_GridSpacing) * m_GridSpacing;
-    position.z = std::round(position.z / m_GridSpacing) * m_GridSpacing;
-    return position;
-}
-
-void ScenePlacementTool::DrawControls(SceneEditor& editor)
-{
-    bool isSimulationEnabled = editor.IsSimulationEnabled();
-    if (ImGui::Checkbox("Simulate world", &isSimulationEnabled))
-    {
-        editor.SetSimulationEnabled(isSimulationEnabled);
-    }
-    ImGui::SetItemTooltip("F5: pause / resume the world");
-    ImGui::SameLine();
-    ImGui::BeginDisabled(isSimulationEnabled);
-    if (ImGui::Button("Step frame"))
-    {
-        editor.RequestStep();
-    }
-    ImGui::EndDisabled();
-    ImGui::SetItemTooltip("F6: advance the paused world by one frame (1/60 s)");
-    ImGui::TextDisabled("WASD / left stick move; Q/E / LT/RT height");
-    ImGui::TextDisabled("Hold RMB / IJKL / right stick to look");
-    ImGui::Checkbox("Show placement grid", &m_IsGridVisible);
-    ImGui::SameLine();
-    ImGui::Checkbox("Snap XZ", &m_IsSnapEnabled);
-    if (ImGui::TreeNode("Placement options"))
-    {
-        ImGui::DragFloat("Grid spacing", &m_GridSpacing, 0.1f, 0.1f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::DragFloat("Placement base Y", &m_BaseHeight, 0.1f, -10000.0f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::TextWrapped("Placement uses this horizontal plane, not the surface under the cursor. "
-            "Snap aligns object origins; dimensions and origins determine seams. Preview is wireframe (characters: cross).");
-        ImGui::TreePop();
-    }
-    const EditorSelection& selection = editor.GetSelection();
-    const SceneObjectDefinition* found = (selection.Type == EditorSelection::Kind::Object) ?
-        editor.GetDefinition().FindObject(selection.Id) : nullptr;
-    const std::optional<SceneObjectDefinition> snapshot = found ? std::optional<SceneObjectDefinition>(*found) : std::nullopt;
-    const SceneObjectDefinition* selected = snapshot.has_value() ? &snapshot.value() : nullptr;
-    ImGui::BeginDisabled(!selected);
-    if (ImGui::Button("Move selected with mouse") && selected)
-    {
-        Reset();
-        m_MovingId = selected->Id;
-        m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
-        m_Operation = Operation::Move;
-    }
-    if (ImGui::Button("Use selected height") && selected)
-    {
-        m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
-    }
-    ImGui::SameLine();
-    if (ImGui::Button("Snap selected XZ") && selected)
-    {
-        SceneObjectDefinition object = *selected;
-        object.InitialTransform.SetPosition(SnapPosition(object.InitialTransform.GetPosition()));
-        std::string error;
-        editor.UpdateObject(object, error);
-        editor.SetMessage(error);
-    }
-    ImGui::EndDisabled();
-    ImGui::BeginDisabled(!selected || selected->Type == SceneObjectType::Lucian);
-    if (ImGui::Button("Place copies of selected") && selected && selected->Type != SceneObjectType::Lucian)
-    {
-        Reset();
-        m_Template = *selected;
-        m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
-        m_Operation = Operation::Place;
-    }
-    ImGui::EndDisabled();
-    if (ImGui::Button("Return to selection"))
-    {
-        Reset();
-    }
-}
-
-const char* ScenePlacementTool::GetOperationName() const
-{
-    if (m_ObjectDrag) return "DRAG OBJECT";
-    if (m_RailCornerTool.IsActive()) return "ROUND RAIL";
-    switch (m_Operation)
-    {
-    case Operation::Select: return "SELECT";
-    case Operation::Place: return "PLACE";
-    case Operation::Move: break;
-    }
-    return "MOVE";
-}
-
-const char* ScenePlacementTool::GetClickHint() const
-{
-    if (m_ObjectDrag) return "Release LMB: apply / Esc: cancel";
-    if (m_RailCornerTool.IsActive()) return "Drag In / Out; Apply in Inspector";
-    switch (m_Operation)
-    {
-    case Operation::Select:
-    {
-        const char* hint = m_IsAreaSelectionEnabled ? "LMB: select area" : "LMB: select object / drag an axis or plane handle";
-        return hint;
-    }
-    case Operation::Place: return "LMB: place";
-    case Operation::Move: break;
-    }
-    return "LMB: drop";
-}
+// ===== 毎フレーム =====
 
 void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitionApplier& objects,
     const Camera& camera, const InputActions& input, float width, float height)
@@ -620,6 +503,131 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
         Reset();
     }
     editor.SetMessage(error);
+}
+
+void ScenePlacementTool::DrawRailCornerControls(SceneEditor& editor)
+{
+    m_RailCornerTool.DrawControls(editor);
+}
+
+void ScenePlacementTool::DrawControls(SceneEditor& editor)
+{
+    bool isSimulationEnabled = editor.IsSimulationEnabled();
+    if (ImGui::Checkbox("Simulate world", &isSimulationEnabled))
+    {
+        editor.SetSimulationEnabled(isSimulationEnabled);
+    }
+    ImGui::SetItemTooltip("F5: pause / resume the world");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(isSimulationEnabled);
+    if (ImGui::Button("Step frame"))
+    {
+        editor.RequestStep();
+    }
+    ImGui::EndDisabled();
+    ImGui::SetItemTooltip("F6: advance the paused world by one frame (1/60 s)");
+    ImGui::TextDisabled("WASD / left stick move; Q/E / LT/RT height");
+    ImGui::TextDisabled("Hold RMB / IJKL / right stick to look");
+    ImGui::Checkbox("Show placement grid", &m_IsGridVisible);
+    ImGui::SameLine();
+    ImGui::Checkbox("Snap XZ", &m_IsSnapEnabled);
+    if (ImGui::TreeNode("Placement options"))
+    {
+        ImGui::DragFloat("Grid spacing", &m_GridSpacing, 0.1f, 0.1f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::DragFloat("Placement base Y", &m_BaseHeight, 0.1f, -10000.0f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::TextWrapped("Placement uses this horizontal plane, not the surface under the cursor. "
+            "Snap aligns object origins; dimensions and origins determine seams. Preview is wireframe (characters: cross).");
+        ImGui::TreePop();
+    }
+    const EditorSelection& selection = editor.GetSelection();
+    const SceneObjectDefinition* found = (selection.Type == EditorSelection::Kind::Object) ?
+        editor.GetDefinition().FindObject(selection.Id) : nullptr;
+    const std::optional<SceneObjectDefinition> snapshot = found ? std::optional<SceneObjectDefinition>(*found) : std::nullopt;
+    const SceneObjectDefinition* selected = snapshot.has_value() ? &snapshot.value() : nullptr;
+    ImGui::BeginDisabled(!selected);
+    if (ImGui::Button("Move selected with mouse") && selected)
+    {
+        Reset();
+        m_MovingId = selected->Id;
+        m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
+        m_Operation = Operation::Move;
+    }
+    if (ImGui::Button("Use selected height") && selected)
+    {
+        m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Snap selected XZ") && selected)
+    {
+        SceneObjectDefinition object = *selected;
+        object.InitialTransform.SetPosition(SnapPosition(object.InitialTransform.GetPosition()));
+        std::string error;
+        editor.UpdateObject(object, error);
+        editor.SetMessage(error);
+    }
+    ImGui::EndDisabled();
+    ImGui::BeginDisabled(!selected || selected->Type == SceneObjectType::Lucian);
+    if (ImGui::Button("Place copies of selected") && selected && selected->Type != SceneObjectType::Lucian)
+    {
+        Reset();
+        m_Template = *selected;
+        m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
+        m_Operation = Operation::Place;
+    }
+    ImGui::EndDisabled();
+    if (ImGui::Button("Return to selection"))
+    {
+        Reset();
+    }
+}
+
+// ===== 終了 =====
+
+void ScenePlacementTool::Reset()
+{
+    m_Operation = Operation::Select;
+    m_MovingId.clear();
+    m_ObjectDrag.reset();
+    m_RailCornerTool.Reset();
+}
+
+// ===== 細部 =====
+
+Vector3 ScenePlacementTool::SnapPosition(Vector3 position) const
+{
+    position.x = std::round(position.x / m_GridSpacing) * m_GridSpacing;
+    position.z = std::round(position.z / m_GridSpacing) * m_GridSpacing;
+    return position;
+}
+
+const char* ScenePlacementTool::GetOperationName() const
+{
+    if (m_ObjectDrag) return "DRAG OBJECT";
+    if (m_RailCornerTool.IsActive()) return "ROUND RAIL";
+    switch (m_Operation)
+    {
+    case Operation::Select: return "SELECT";
+    case Operation::Place: return "PLACE";
+    case Operation::Move: break;
+    }
+    return "MOVE";
+}
+
+const char* ScenePlacementTool::GetClickHint() const
+{
+    if (m_ObjectDrag) return "Release LMB: apply / Esc: cancel";
+    if (m_RailCornerTool.IsActive()) return "Drag In / Out; Apply in Inspector";
+    switch (m_Operation)
+    {
+    case Operation::Select:
+    {
+        const char* hint = m_IsAreaSelectionEnabled ? "LMB: select area" : "LMB: select object / drag an axis or plane handle";
+        return hint;
+    }
+    case Operation::Place: return "LMB: place";
+    case Operation::Move: break;
+    }
+    return "LMB: drop";
 }
 
 void ScenePlacementTool::UpdateSelection(SceneEditor& editor, const SceneDefinitionApplier& objects, const Camera& camera,
