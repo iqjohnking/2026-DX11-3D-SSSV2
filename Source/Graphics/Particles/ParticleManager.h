@@ -23,43 +23,53 @@ class ParticleManager final
 public:
     using EmitterId = ParticleEmitterId;
     static constexpr EmitterId kInvalidEmitter = kInvalidParticleEmitter;
+    // ワールド X/Z の地面の高さ。地面が無ければ nullopt。followGround の層だけが使う。
+    using GroundHeightQuery = std::function<std::optional<float>(float x, float z)>;
+
+    // ===== 準備 =====
     static std::shared_ptr<ParticleManager> GetInstance();
     ~ParticleManager();
     ParticleManager(const ParticleManager&) = delete;
     ParticleManager& operator=(const ParticleManager&) = delete;
-
     EmitterId CreateEmitter(const ParticleEffectLayerData& layer, std::string& error);
-    void UnregisterEmitter(EmitterId emitter);
-    void SetEmitterPosition(EmitterId emitter, const DirectX::SimpleMath::Vector3& position);
-    // 以後に発射する粒子の、出現範囲・初速度・面とモデルの向き。発射済みの粒子は変えない。
-    void SetEmitterRotation(EmitterId emitter, const DirectX::SimpleMath::Quaternion& rotation);
-    void SetEmitterAttachmentTransform(EmitterId emitter, const DirectX::SimpleMath::Matrix& localToWorld);
-    void SetEmitterVelocity(EmitterId emitter, const DirectX::SimpleMath::Vector3& velocity);
-    void SetEmissionEnabled(EmitterId emitter, bool isEnabled);
-    void Emit(EmitterId emitter, std::size_t count);
-    // 層の burstCount 個を発射する。再読込で burstCount が変わっても追従する。
-    void EmitBurst(EmitterId emitter);
 #if defined(_DEBUG)
     // 層（名前→内容）を、同じ層名で作った発射元へ差し替える。位置・向き・再生状態は保つ。
     // エフェクトの構成（層の並び・loop）は作り直すまで変わらない。失敗時は何も変えない。
     // isFileReload はファイル全体の読み直し：出ている粒子を消し、ファイルから消えた層の数を message に書く。
     bool ReloadLayers(const std::map<std::string, ParticleEffectLayerData>& layers, bool isFileReload, std::string& message);
 #endif
-    void ClearEmitter(EmitterId emitter);
-    // ワールド X/Z の地面の高さ。地面が無ければ nullopt。followGround の層だけが使う。
-    using GroundHeightQuery = std::function<std::optional<float>(float x, float z)>;
     // 地形を知らない粒子側へ、場面が地面の問い合わせを渡す。Clear で外れる。
     void SetGroundHeightQuery(GroundHeightQuery query) { m_GroundHeightQuery = std::move(query); }
+    void SetEmitterPosition(EmitterId emitter, const DirectX::SimpleMath::Vector3& position);
+    // 以後に発射する粒子の、出現範囲・初速度・面とモデルの向き。発射済みの粒子は変えない。
+    void SetEmitterRotation(EmitterId emitter, const DirectX::SimpleMath::Quaternion& rotation);
+    void SetEmitterAttachmentTransform(EmitterId emitter, const DirectX::SimpleMath::Matrix& localToWorld);
+    void SetEmitterVelocity(EmitterId emitter, const DirectX::SimpleMath::Vector3& velocity);
+
+    // ===== 開始 =====
+    void SetEmissionEnabled(EmitterId emitter, bool isEnabled);
+    void Emit(EmitterId emitter, std::size_t count);
+    // 層の burstCount 個を発射する。再読込で burstCount が変わっても追従する。
+    void EmitBurst(EmitterId emitter);
+
+    // ===== 毎フレーム =====
+    void Update(float deltaTime);
+    void Draw();
+
+    // ===== 終了 =====
+    void ClearEmitter(EmitterId emitter);
+    void UnregisterEmitter(EmitterId emitter);
     // 場面切り替え時は発射元も無効にする。Id は再利用しない。
     void Clear();
     void Shutdown();
-    void Update(float deltaTime);
-    void Draw();
+
+    // ===== 細部 =====
     std::size_t GetAliveParticleCount() const { return m_Particles.size(); }
     std::size_t GetAliveParticleCount(EmitterId emitter) const;
 
 private:
     ParticleManager();
+
     struct Emitter
     {
         // particles.json の層名。再読込で同じ層の発射元を探す。
@@ -79,14 +89,6 @@ private:
         bool IsRegistered = true;
         bool IsEmissionEnabled = false;
     };
-    float RandomFloat(float minValue, float maxValue);
-    int RandomInt(int minValue, int maxValue);
-    DirectX::SimpleMath::Vector3 GenerateVelocity(const ParticleEmitterSettings& settings);
-    void SpawnParticle(EmitterId emitter);
-    bool IsValidEmitter(EmitterId emitter) const;
-    bool PrepareEmitter(const ParticleEffectLayerData& layer, Emitter& outEmitter, std::string& error);
-    bool CreateDrawResources(std::string& error);
-
     // 同じ画像・混色・深度の薄め方・画像の貼り方の板をまとめて一回で描く。
     struct BatchState
     {
@@ -110,8 +112,17 @@ private:
         float ProjectionZOffset = 0.0f;
         DirectX::SimpleMath::Vector2 Padding1{};
     };
-    void ApplyDrawState(const BatchState& state, const DirectX::SimpleMath::Color& tint, const DirectX::SimpleMath::Vector2& uvOffset);
+
+    // ===== 細部 =====
+    bool PrepareEmitter(const ParticleEffectLayerData& layer, Emitter& outEmitter, std::string& error);
+    bool CreateDrawResources(std::string& error);
+    bool IsValidEmitter(EmitterId emitter) const;
+    void SpawnParticle(EmitterId emitter);
+    DirectX::SimpleMath::Vector3 GenerateVelocity(const ParticleEmitterSettings& settings);
+    float RandomFloat(float minValue, float maxValue);
+    int RandomInt(int minValue, int maxValue);
     void FlushBatch();
+    void ApplyDrawState(const BatchState& state, const DirectX::SimpleMath::Color& tint, const DirectX::SimpleMath::Vector2& uvOffset);
 
     // 発射元を破棄しても、粒子が消えるまで設定と画像を保持する。
     std::map<EmitterId, Emitter> m_Emitters;
