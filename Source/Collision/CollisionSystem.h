@@ -1,15 +1,22 @@
 ﻿#pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <vector>
 #include <unordered_map>
+#include <unordered_set>
 #include "Collision/CollisionEvent.h"
 #include "Collision/StageCollisionData.h"
 
 class ObjectManager;
 class ObjectBase;
+
+namespace CharacterBodyPush
+{
+    struct Body;
+}
 
 // 最新の判定結果。所有権やオブジェクトポインターを保存せず、Id と形状の写しを持つ。
 // ShapeA/B は形状の写し。元 Collider の識別には ColliderA/B を使う。
@@ -83,6 +90,22 @@ private:
         ObjectBase* Owner;
     };
     std::vector<Entry> CollectColliders() const;
+    // 通知前に確定する一組の接触。定義は .cpp に置く。
+    struct PendingPair;
+    // Update の手順（呼び出し順）
+    std::vector<CharacterBodyPush::Body> CollectBodies(const std::vector<Entry>& entries, std::unordered_set<ColliderId>& outPhysicalBodies);
+    void AddOverlapPairs(const std::vector<Entry>& entries, const std::vector<SweptAttack>& sweeps,
+        const std::unordered_set<ColliderId>& physicalBodies);
+    void AddSweptPairs(const std::vector<Entry>& entries, const std::vector<SweptAttack>& sweeps);
+    std::vector<PendingPair> BuildPendingPairs(std::vector<CollisionPair>& previousPairs,
+        std::unordered_map<ColliderId, std::vector<std::size_t>>& outPendingBySweep);
+    static void ResolveResponses(const std::vector<std::shared_ptr<ObjectBase>>& objects, std::vector<PendingPair>& pending);
+    static void KeepNearestSweptHits(std::vector<PendingPair>& pending,
+        const std::unordered_map<ColliderId, std::vector<std::size_t>>& pendingBySweep);
+    void NotifyPending(std::vector<PendingPair>& pending, const std::vector<SweptAttack>& sweeps);
+    static void CompleteSweeps(const std::vector<SweptAttack>& sweeps);
+    // 通知先も回呼の前に確定する。
+    static PendingPair MakePendingPair(const ObjectManager& objects, CollisionPair& pair, CollisionEventType type);
     // 全オブジェクトから有効な地形 Collider を集め、移動用の形状も作り直す。
     void RebuildStageCache() const;
     // BeginFrame から Update の終わりまでは、BeginFrame で集めた地形を使い回す。
