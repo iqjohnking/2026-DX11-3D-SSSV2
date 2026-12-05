@@ -23,7 +23,9 @@ void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision,
 {
     const Vector3 velocity = UpdateState(deltaTime);
     // 被弾・死亡中も重力と地形衝突は継続する。
-    m_Character.GetMovement().Update(m_Character.GetTransform(), collision, velocity, false, deltaTime);
+    CharacterMovementComponent::MoveRequest request;
+    request.HorizontalVelocity = velocity;
+    m_Character.GetMovement().Update(m_Character.GetTransform(), collision, request, deltaTime);
 }
 
 // ===== 細部 =====

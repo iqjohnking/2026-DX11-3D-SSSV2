@@ -251,17 +251,17 @@ void LucianActionController::ApplyMovement(
         // Action・停止の速さを引き継ぐ。通常移動へ戻ったときは、この速さから加減速する。
         m_LocomotionSpeed = GetHorizontalSpeed(velocity);
     }
-    movement.Update(
-        m_Character.GetTransform(),
-        stageCollision,
-        velocity,
-        movementInput.IsJumpRequested,
-        deltaTime,
-        m_IsDoubleJumpRequested ? std::optional<float>(m_Character.m_ActionSettings.DoubleJump.JumpVelocity) : std::nullopt,
-        canFallOffLedge,
-        isRailAlignRequested,
-        std::nullopt,
-        m_JumpGraceRemainingSeconds > 0.0f);
+    CharacterMovementComponent::MoveRequest request;
+    request.HorizontalVelocity = velocity;
+    request.IsJumpRequested = movementInput.IsJumpRequested;
+    if (m_IsDoubleJumpRequested)
+    {
+        request.AirJumpVelocity = m_Character.m_ActionSettings.DoubleJump.JumpVelocity;
+    }
+    request.CanFallOffLedge = canFallOffLedge;
+    request.IsRailAlignRequested = isRailAlignRequested;
+    request.CanJumpAfterLedge = m_JumpGraceRemainingSeconds > 0.0f;
+    movement.Update(m_Character.GetTransform(), stageCollision, request, deltaTime);
     m_IsDoubleJumpRequested = false;
     if (movement.IsGrounded())
     {

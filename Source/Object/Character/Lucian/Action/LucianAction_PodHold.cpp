@@ -61,7 +61,10 @@ void LucianActionController::MovePodHold(MoveStep& step)
     {
         verticalVelocity = -phase->FallSpeed;
     }
-    movement.Update(transform, step.StageCollision, velocity, false, step.DeltaTime, std::nullopt, true, false, verticalVelocity);
+    CharacterMovementComponent::MoveRequest request;
+    request.HorizontalVelocity = velocity;
+    request.VerticalVelocity = verticalVelocity;
+    movement.Update(transform, step.StageCollision, request, step.DeltaTime);
 }
 
 // 接地したら子機を放し、呼び出し元の通常状態選択で、この更新のうちに着地へ移る。

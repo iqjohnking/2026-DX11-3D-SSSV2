@@ -126,8 +126,11 @@ void LucianActionController::MoveAirDash(MoveStep& step)
     CharacterMovementComponent& movement = m_Character.GetMovement();
     const Vector3 velocity = UpdateDashVelocity(step.DeltaTime, step.Input);
     constexpr float kHoldAltitude = 0.0f;
-    movement.Update(m_Character.GetTransform(), step.StageCollision, velocity, false, step.DeltaTime, std::nullopt, true,
-        IsAxisConstrained(movement), kHoldAltitude);
+    CharacterMovementComponent::MoveRequest request;
+    request.HorizontalVelocity = velocity;
+    request.IsRailAlignRequested = IsAxisConstrained(movement);
+    request.VerticalVelocity = kHoldAltitude;
+    movement.Update(m_Character.GetTransform(), step.StageCollision, request, step.DeltaTime);
 }
 
 // 接地したら終える。方向を入れていれば走行へつなぐ。

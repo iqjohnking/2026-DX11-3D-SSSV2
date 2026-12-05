@@ -225,7 +225,11 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     if (m_IsGroundJumpRequested)
     {
         CharacterMovementComponent& movement = m_Character.GetMovement();
-        movement.Update(transform, stageCollision, movement.GetVelocity(), true, 0.0f, std::nullopt, true, false, std::nullopt, m_JumpGraceRemainingSeconds > 0.0f);
+        CharacterMovementComponent::MoveRequest request;
+        request.HorizontalVelocity = movement.GetVelocity();
+        request.IsJumpRequested = true;
+        request.CanJumpAfterLedge = m_JumpGraceRemainingSeconds > 0.0f;
+        movement.Update(transform, stageCollision, request, 0.0f);
         if (movement.HasJumpedThisFrame())
         {
             m_JumpGraceRemainingSeconds = 0.0f;

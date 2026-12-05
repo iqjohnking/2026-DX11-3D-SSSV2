@@ -42,7 +42,7 @@ void LucianActionController::UpdateJustEvadeAttack(const Input&)
 // 高さは開始時の浮遊（StartLift）が決める。水平には動かない。
 void LucianActionController::MoveJustEvadeAttack(MoveStep& step)
 {
-    m_Character.GetMovement().Update(m_Character.GetTransform(), step.StageCollision, Vector3::Zero, false, step.DeltaTime);
+    m_Character.GetMovement().Update(m_Character.GetTransform(), step.StageCollision, {}, step.DeltaTime);
 }
 
 // 浮いたまま斬るため、接地では終えない。終わりは UpdateJustEvadeAttack が決める。

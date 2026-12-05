@@ -97,8 +97,6 @@ namespace
 
 }
 
-// ===== 初期化・設定・フレーム更新 =====
-
 // ===== 準備 =====
 
 // 最大体力は Initialize で設定ファイルから設定する。
@@ -192,7 +190,7 @@ bool LucianCharacter::Initialize(std::string& error)
 #endif
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
     const StageCollisionData& stageCollision = CollisionSystem::GetInstance()->CollectStageCollision();
-    GetMovement().Update(GetTransform(), stageCollision, DirectX::SimpleMath::Vector3::Zero, false, 0.0f);
+    GetMovement().Update(GetTransform(), stageCollision, {}, 0.0f);
     Collider body;
     body.type = ColliderType::Capsule;
     body.kind = ColliderKind::Body;
@@ -312,12 +310,7 @@ void LucianCharacter::SetTransform(const Transform& transform)
     }
     // 無効化中の編集でも Body と装備の座標を古いままにしない。
     const StageCollisionData& stageCollision = CollisionSystem::GetInstance()->CollectStageCollision();
-    GetMovement().Update(
-        GetTransform(),
-        stageCollision,
-        DirectX::SimpleMath::Vector3::Zero,
-        false,
-        0.0f);
+    GetMovement().Update(GetTransform(), stageCollision, {}, 0.0f);
     if (Collider* body = FindCollider(m_BodyColliderId))
     {
         body->capsule = GetMovement().GetCapsule();
@@ -652,7 +645,7 @@ void LucianCharacter::UpdateVictory(float deltaTime)
 
     const StageCollisionData& stage = CollisionSystem::GetInstance()->CollectStageCollision();
     // 空中で触れても地形には着地させる。戦闘入力・攻撃イベント・射撃は更新しない。
-    GetMovement().Update(GetTransform(), stage, Vector3::Zero, false, deltaTime);
+    GetMovement().Update(GetTransform(), stage, {}, deltaTime);
     m_AnimationController.Update(deltaTime);
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stage, deltaTime);
     UpdateSecondaryMotion(deltaTime);
