@@ -29,6 +29,8 @@ class SceneManager;
 class ResourceManager;
 class SoundManager;
 class CameraManager;
+class Camera;
+class SceneBase;
 class ObjectManager;
 class CollisionSystem;
 class ParticleManager;
@@ -41,35 +43,50 @@ struct ObjectOutlineSettings;
 class Game final
 {
 public:
+    // ===== 準備 =====
     static std::shared_ptr<Game> GetInstance();
     ~Game();
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;
-
     HRESULT Initialize(HWND window, UINT width, UINT height, std::string& outError);
+    HRESULT SetRenderSize(int resolution);
+    bool ReloadRenderingSettings(std::string& message, ObjectOutlineSettings* outOutlines = nullptr);
+#if defined(_DEBUG)
+    void RequestGameplayCameraSettingsReload() { m_IsGameplayCameraReloadRequested = true; }
+#endif
+    void SetFootprintSettings(const FootprintSettings& settings)
+    {
+        m_FootprintMap.SetSettings(settings);
+        m_FootprintTracker.SetSettings(settings);
+    }
+
+    // ===== 開始 =====
+    bool PlayBackgroundMusic(const std::string& name, std::string& error);
+
+    // ===== 毎フレーム =====
     void Update(float realDeltaTime, std::string& outSceneLoadError);
     HRESULT Draw();
+
+    // ===== 終了 =====
+    void Shutdown();
+
+    // ===== 細部 =====
     HRESULT Resize(UINT width, UINT height);
     bool HasOutputTarget() const;
-    void Shutdown();
     bool IsMouseLookActive() const;
+#if defined(_DEBUG)
+    bool IsToolUIVisible() const;
+#endif
     bool IsPaused() const;
     void RequestExit() { m_IsExitRequested = true; }
     bool ConsumeExitRequest();
     // プレイヤー設定の正本。Application はウィンドウの切替、開発用画面は表示設定の変更にも使う。
     PlayerPreferencesController& GetPreferences() { return m_Preferences; }
     const PlayerPreferencesController& GetPreferences() const { return m_Preferences; }
-    HRESULT SetRenderSize(int resolution);
-#if defined(_DEBUG)
-    bool IsToolUIVisible() const;
-#endif
     const UiTextData& GetUiTexts() const { return m_UiTexts; }
     GamepadIcons& GetGamepadIcons() { return m_GamepadIcons; }
     const SceneFlowData& GetSceneFlowData() const { return m_SceneFlowData; }
-    bool PlayBackgroundMusic(const std::string& name, std::string& error);
-    bool ReloadRenderingSettings(std::string& message, ObjectOutlineSettings* outOutlines = nullptr);
 #if defined(_DEBUG)
-    void RequestGameplayCameraSettingsReload() { m_IsGameplayCameraReloadRequested = true; }
     const std::string& GetGameplayCameraSettingsMessage() const { return m_GameplayCameraSettingsMessage; }
 #endif
     ObjectManager& GetObjectManager() { return *m_ObjectManager; }
@@ -78,11 +95,6 @@ public:
     BulletManager& GetBulletManager() { return *m_BulletManager; }
     ShadowMapPass& GetShadowMapPass() { return m_ShadowMapPass; }
     const FootprintSettings& GetFootprintSettings() const { return m_FootprintMap.GetSettings(); }
-    void SetFootprintSettings(const FootprintSettings& settings)
-    {
-        m_FootprintMap.SetSettings(settings);
-        m_FootprintTracker.SetSettings(settings);
-    }
     ToneMappingPass& GetToneMappingPass() { return m_PostProcess.GetToneMappingPass(); }
     PostProcessPipeline& GetPostProcessPipeline() { return m_PostProcess; }
     SceneDefinitionApplier& GetSceneDefinitionApplier() { return m_SceneDefinitionApplier; }
@@ -92,7 +104,6 @@ public:
 
 private:
     friend class SceneManager;
-    Game();
     // このフレームの操作先。会話の制御は会話システムの実装時に追加する。
     enum class ControlMode
     {
@@ -101,11 +112,44 @@ private:
         Editor,
 #endif
     };
-    void ClearWorld();
+
+    // ===== 準備 =====
+    Game();
     bool ReloadGameplayCameraSettings(std::string& message);
     bool ApplyPlayerPreferences(const PlayerPreferencesData& preferences);
+
+    // ===== 終了 =====
+    void ClearWorld();
+
+    // ===== 細部 =====
+    // Update から呼ぶ順。
+    void UpdateInput(float realDeltaTime);
+    // 前フレームの場面切替予約を適用し、読み込み中なら true を返す。
+    bool UpdateSceneLoading(float realDeltaTime, bool& outIsSceneChanged, std::string& outSceneLoadError);
+    void SelectInputMode(const SceneBase* scene, bool isGameplayActive);
+#if defined(_DEBUG)
+    void UpdateSceneEditor(const SceneBase* scene, bool isLoading, bool isGameplayActive);
+#endif
     // メニューがこのフレームを使った(開く・操作する)場合に true を返し、世界を進めない。
     bool UpdatePauseMenu();
+#if defined(_DEBUG)
+    // 編集モードの切替を反映し、編集中なら Editor を返す。
+    ControlMode UpdateEditorMode(ControlMode controlMode);
+#endif
+    void UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGameplayActive, bool isHitStopFrame, float realDeltaTime);
+    // 主役へこのフレームの操作可否とカメラを渡し、世界の時間倍率を返す。
+    float PreparePlayer(ControlMode controlMode, bool isGameplayActive, bool isHitStopFrame);
+#if defined(_DEBUG)
+    void BeginToolFrame(ControlMode controlMode);
+#endif
+    // Draw から呼ぶ順。
+    // 3D 世界を HDR へ描き、後処理まで行う。
+    HRESULT DrawWorld(SceneBase& scene, const Camera& camera);
+    void DrawWorldOverlayAndUI(SceneBase& scene, const Camera& camera);
+#if defined(_DEBUG)
+    void DrawTools(const SceneBase* scene, const Camera& camera, bool isLoading);
+#endif
+
     std::unique_ptr<PauseMenu> m_PauseMenu;
     std::unique_ptr<LoadingScreen> m_LoadingScreen;
     GamepadIcons m_GamepadIcons;

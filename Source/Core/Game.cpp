@@ -69,6 +69,8 @@
 #include "UI/Pause/PauseMenu.h"
 #include "UI/UiTextData.h"
 
+// ===== 準備 =====
+
 std::shared_ptr<Game> Game::GetInstance()
 {
     static std::shared_ptr<Game> instance(new Game());
@@ -95,8 +97,6 @@ Game::Game()
 }
 
 Game::~Game() = default;
-
-// ===== 準備 =====
 
 HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outError)
 {
@@ -288,6 +288,58 @@ HRESULT Game::SetRenderSize(int resolution)
     return result;
 }
 
+bool Game::ReloadRenderingSettings(std::string& message, ObjectOutlineSettings* outOutlines)
+{
+    RenderingSettingsData data;
+    ObjectOutlineSettings outlines;
+    RenderingSettingsLoader::SectionReader readOutlines;
+    if (outOutlines)
+    {
+        readOutlines = [&outlines](const nlohmann::json& document) { outlines = ObjectOutlineSettingsLoader::Read(document); };
+    }
+    if (!RenderingSettingsLoader::Load(data, message, readOutlines)) return false;
+
+    // GPU 資源を作れた場合だけ、残りの設定も反映する。
+    if (!m_ShadowMapPass.SetSettings(*m_Renderer, data.Shadow))
+    {
+        message = "Cannot apply shadow quality; previous resources preserved.";
+        return false;
+    }
+    m_PostProcess.GetToneMappingPass().SetSettings(data.ToneMapping);
+    m_PostProcess.GetBloomPass().SetSettings(data.Bloom);
+    m_PostProcess.GetColorGradingPass().SetSettings(data.ColorGrading);
+    m_PostProcess.GetFxaaPass().SetSettings(data.Fxaa);
+    m_Renderer->SetDefaultAlphaDither(data.DefaultAlphaDither);
+    if (outOutlines)
+    {
+        *outOutlines = outlines;
+    }
+    return true;
+}
+
+bool Game::ReloadGameplayCameraSettings(std::string& message)
+{
+    GameplayCameraSettings settings;
+    if (!GameplayCameraSettingsLoader::Load(settings, message)) return false;
+
+    m_CameraManager->SetGameplayCameraSettings(settings);
+    return true;
+}
+
+bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
+{
+    // 画質は先に検証し、GPU 資源を作れない場合は他の選択値も変更しない。
+    if (!m_ShadowMapPass.SetPlayerQuality(*m_Renderer, preferences.ShadowQuality)) return false;
+
+    m_CameraManager->SetCameraPreferences({preferences.IsCameraViewMovementEnabled, preferences.IsLookXInverted,
+        preferences.IsLookYInverted, preferences.IsMouseXInverted, preferences.IsMouseYInverted,
+        preferences.MouseSensitivity, preferences.LookSensitivity});
+    m_SoundManager->SetMasterVolume(preferences.MasterVolume);
+    m_SoundManager->SetBgmVolume(preferences.BgmVolume);
+    m_SoundManager->SetSeVolume(preferences.SeVolume);
+    return true;
+}
+
 // ===== 開始 =====
 
 bool Game::PlayBackgroundMusic(const std::string& name, std::string& error)
@@ -318,90 +370,15 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     m_FrameSeconds = realDeltaTime;
 #endif
     m_SoundManager->Update();
+    UpdateInput(realDeltaTime);
 
-    // 入力を読み取り、開発版だけツールの入力占有を反映する。
-    m_InputManager->Update();
-#if defined(_DEBUG)
-    m_InputActions->Update(
-        *m_InputManager,
-        realDeltaTime,
-        m_DebugManager->IsKeyboardInputCaptured(),
-        m_DebugManager->IsMouseInputCaptured());
-#else
-    m_InputActions->Update(*m_InputManager, realDeltaTime);
-#endif
-
-#if defined(_DEBUG)
-    if (m_IsGameplayCameraReloadRequested)
-    {
-        m_IsGameplayCameraReloadRequested = false;
-        ReloadGameplayCameraSettings(m_GameplayCameraSettingsMessage);
-    }
-    if (m_InputActions->IsPressed(InputAction::TogglePerformance))
-    {
-        m_DebugManager->ToggleVisible();
-    }
-    if (m_InputActions->IsPressed(InputAction::ToggleGizmos))
-    {
-        m_DebugManager->ToggleGizmos();
-    }
-
-#endif
-
-    // 前フレームの切り替え予約を適用する。今回の要求は次フレームへ送る。
-    const bool isPreviouslyLoading = m_SceneManager->IsLoading();
-    const std::uint64_t sceneRevision = m_SceneManager->GetSceneRevision();
-    std::string sceneError;
-    if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
-    {
-        outSceneLoadError = sceneError;
-        OutputDebugStringA((sceneError + "\n").c_str());
-#if defined(_DEBUG)
-        m_SceneEditor.OnSceneLoadFailed(sceneError);
-#endif
-    }
-    const bool isLoading = m_SceneManager->IsLoading();
-    const bool isSceneChanged = sceneRevision != m_SceneManager->GetSceneRevision() || (isPreviouslyLoading && !isLoading);
-    if (isLoading)
-    {
-        if (m_LoadingScreen)
-        {
-            if (!isPreviouslyLoading || isSceneChanged)
-            {
-                m_LoadingScreen->Restart();
-            }
-            m_LoadingScreen->Update(realDeltaTime);
-        }
-        if (!m_SceneManager->GetLoadError().empty() && m_InputActions->IsPressed(InputAction::Pause))
-        {
-            m_SceneManager->ChangeScene(SceneName::TITLE);
-        }
-    }
+    bool isSceneChanged = false;
+    const bool isLoading = UpdateSceneLoading(realDeltaTime, isSceneChanged, outSceneLoadError);
     SceneBase* scene = m_SceneManager->GetCurrentScene();
     const bool isGameplayActive = !scene || scene->IsGameplayActive();
-    // ポーズメニューの更新前に、現在の画面が受け取る入力を選ぶ。
+    SelectInputMode(scene, isGameplayActive);
 #if defined(_DEBUG)
-    if (m_SceneEditor.IsEnabled() && !isGameplayActive)
-    {
-        m_CameraManager->SetEditorCameraEnabled(false);
-        m_SceneEditor.SetEnabled(false);
-    }
-#endif
-    const bool isMenuInput = !isGameplayActive || (scene && scene->GetName() != SceneName::GAME) ||
-        (m_PauseMenu && m_PauseMenu->IsOpen());
-    m_InputActions->SetInputMode(isMenuInput ? InputActions::InputMode::Menu : InputActions::InputMode::Player);
-#if defined(_DEBUG)
-    if (!isLoading && (isGameplayActive || (scene && scene->GetName() == SceneName::TitleShowcase)) && m_InputActions->IsPressed(InputAction::NextScene))
-    {
-        m_SceneManager->ChangeToNextScene();
-    }
-
-    // 編集操作はオブジェクトの走査前に反映する。遊びの位置は編集稿へ書き戻さない。
-    if (!isLoading && isGameplayActive)
-    {
-        m_SceneEditor.Update(*this);
-    }
-
+    UpdateSceneEditor(scene, isLoading, isGameplayActive);
 #endif
 
     // 開閉のフレームも世界を進めず、メニュー操作をゲームへ漏らさない。
@@ -429,107 +406,10 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
             // 更新を始める前に、追加待ちのオブジェクトを世界へ反映する。
             m_ObjectManager->ApplyPendingObjects();
         }
-
 #if defined(_DEBUG)
-        // F1 のモード変更を、プレイヤーとカメラの更新前に反映する。上端の列での切替も同じ処理を通す。
-        const bool isEditorToggleClicked = m_SceneEditor.ConsumeModeToggleRequest();
-        if (controlMode == ControlMode::Gameplay && (m_InputActions->IsPressed(InputAction::ToggleEditorMode) || isEditorToggleClicked))
-        {
-            const bool isEditorEnabled = !m_SceneEditor.IsEnabled();
-            if (m_CameraManager->SetEditorCameraEnabled(isEditorEnabled))
-            {
-                m_SceneEditor.SetEnabled(isEditorEnabled);
-            }
-            else
-            {
-                OutputDebugStringA("Failed to switch editor mode.\n");
-            }
-        }
-        if (controlMode == ControlMode::Gameplay && m_SceneEditor.IsEnabled())
-        {
-            controlMode = ControlMode::Editor;
-            m_InputActions->SetInputMode(InputActions::InputMode::CameraOnly);
-            if (m_InputActions->IsPressed(InputAction::EditorToggleSimulation))
-            {
-                m_SceneEditor.SetSimulationEnabled(!m_SceneEditor.IsSimulationEnabled());
-            }
-            if (m_InputActions->IsPressed(InputAction::EditorStepFrame))
-            {
-                m_SceneEditor.RequestStep();
-            }
-        }
+        controlMode = UpdateEditorMode(controlMode);
 #endif
-        // 主役の精密回避によるスロー。世界の更新にだけ掛け、カメラと UI は実時間のまま。
-        float gameTimeScale = 1.0f;
-        if (const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer();
-            player && player->IsActive() && m_ObjectManager->FindObject(player->GetId()) == player.get())
-        {
-            gameTimeScale = player->GetGameTimeScale();
-            player->SetGameInputEnabled(controlMode == ControlMode::Gameplay);
-            player->ApplyAppearancePreferences(
-                {m_Preferences.GetCurrent().SkirtMotion == PlayerPreferencesData::kSkirtMotionBoneSpring});
-            player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
-                m_CameraManager->GetGameplayMovementYaw());
-#if defined(_DEBUG)
-            if (isGameplayActive && !isHitStopFrame && controlMode == ControlMode::Gameplay && player->IsAlive() &&
-                m_InputActions->IsPressed(InputAction::DebugPlayerDeath))
-            {
-                HitInfo hit{};
-                hit.Attack.Damage = player->GetHealth();
-                player->TakeHit(hit);
-            }
-#endif
-        }
-        if (scene)
-        {
-            scene->UpdateUI(realDeltaTime);
-            if (!isHitStopFrame)
-            {
-                scene->Update(*this, realDeltaTime);
-            }
-        }
-
-        float worldRealDeltaTime = realDeltaTime;
-#if defined(_DEBUG)
-        // 編集中の停止はメニューと分け、カメラと編集の反映だけ続ける。
-        // 停止中の 1 フレーム送りは、実経過時間ではなく 1/60 秒で進め、毎回同じ結果にする。
-        const bool isEditorStep = m_SceneEditor.ConsumeStepRequest() && m_SceneEditor.IsEnabled() &&
-            !m_SceneEditor.IsSimulationEnabled();
-        if (isEditorStep)
-        {
-            worldRealDeltaTime = 1.0f / 60.0f;
-        }
-        if (!m_SceneEditor.IsEnabled() || m_SceneEditor.IsSimulationEnabled() || isEditorStep)
-#endif
-        {
-            if (isHitStopFrame)
-            {
-                HitStop::Tick(worldRealDeltaTime);
-            }
-            else if (!scene || scene->IsGameplayActive())
-            {
-                const float gameDeltaTime = worldRealDeltaTime * gameTimeScale;
-                // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
-                m_CollisionSystem->BeginFrame();
-                m_ObjectManager->Update(gameDeltaTime, worldRealDeltaTime);
-                // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
-                m_BulletManager->Update(gameDeltaTime);
-                m_CollisionSystem->Update();
-                m_ObjectManager->EndFrame();
-                m_BulletManager->EndFrame();
-                m_ParticleManager->Update(gameDeltaTime);
-                if (scene && scene->HasFootprintTerrain())
-                {
-                    m_FootprintTracker.Update(*m_ObjectManager, m_FootprintMap);
-                    m_FootprintMap.AddElapsed(gameDeltaTime);
-                }
-            }
-            else
-            {
-                scene->UpdatePresentation(*this, realDeltaTime);
-                m_ParticleManager->Update(worldRealDeltaTime);
-            }
-        }
+        UpdateWorld(scene, controlMode, isGameplayActive, isHitStopFrame, realDeltaTime);
 
         // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
@@ -542,34 +422,10 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     m_CameraManager->UpdateOcclusion(realDeltaTime);
 
 #if defined(_DEBUG)
-    // 更新済みの状態で、このフレームの開発用 UI を準備する。
-    ScenePlacementTool& placementTool = m_SceneEditor.GetPlacementTool();
-    ImGui_ToolLayout::EditorStatus editorStatus;
-    editorStatus.IsAvailable = controlMode == ControlMode::Gameplay || controlMode == ControlMode::Editor;
-    editorStatus.IsEnabled = m_SceneEditor.IsEnabled();
-    editorStatus.IsSimulating = m_SceneEditor.IsSimulationEnabled();
-    editorStatus.CanCancelOperation = placementTool.IsPlacingOrMoving();
-    editorStatus.IsAreaSelectionEnabled = placementTool.IsAreaSelectionEnabled();
-    editorStatus.Operation = placementTool.GetOperationName();
-    editorStatus.ClickHint = placementTool.GetClickHint();
-    const ImGui_ToolLayout::BarRequests barRequests = m_DebugManager->BeginFrame(!m_PauseMenu || !m_PauseMenu->IsOpen(), editorStatus);
-    if (barRequests.IsEditorToggled)
-    {
-        m_SceneEditor.RequestModeToggle();
-    }
-    if (barRequests.IsOperationCancelled)
-    {
-        placementTool.Reset();
-    }
-    if (barRequests.IsSelectionTargetToggled)
-    {
-        placementTool.SetAreaSelectionEnabled(!editorStatus.IsAreaSelectionEnabled);
-    }
-
+    BeginToolFrame(controlMode);
     m_UpdateMilliseconds = std::chrono::duration<float, std::milli>(
         std::chrono::steady_clock::now() - start).count();
 #endif
-
 }
 
 HRESULT Game::Draw()
@@ -594,88 +450,12 @@ HRESULT Game::Draw()
     const Camera camera = m_CameraManager->GetRenderCamera();
     if (scene && !isLoading)
     {
-        ObjectManager& objects = *m_ObjectManager;
-
-        // 足跡の画像を玩家の足元へ合わせて更新し、地形の shader へ渡す。描画先は呼ぶ前の状態へ戻る。
-        const bool hasFootprintTerrain = scene->HasFootprintTerrain();
-        if (hasFootprintTerrain)
-        {
-            const std::shared_ptr<PlayableCharacterBase> footprintCenter = m_SceneDefinitionApplier.GetPlayer();
-            const HRESULT footprintResult = m_FootprintMap.Update(*m_Renderer,
-                footprintCenter ? footprintCenter->GetTransform().GetPosition() : camera.GetPosition());
-            if (FAILED(footprintResult)) return footprintResult;
-        }
-        m_FootprintMap.Bind(*m_Renderer, hasFootprintTerrain && scene->IsFootprintDrawingEnabled());
-
-        // 3D 世界と半透明エフェクトを HDR へ描き、まとめて後処理する。
-        const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer, scene->GetBackgroundColor(),
-            &camera, scene->GetSkyboxTexture());
-        if (FAILED(sceneResult))
-        {
-            return sceneResult;
-        }
-
-        // 本描画で使う陰影を先に生成する。陰影パスは描画先を HDR へ戻す。
-        m_ShadowMapPass.Render(*m_Renderer, camera, scene->GetDirectionalLight(), [&objects] { objects.DrawShadow(); });
-        m_ShadowMapPass.BindForLighting(*m_Renderer);
-
-        // 場面のカメラと光源を設定し、不透明な 3D オブジェクトを描く。
-        m_Renderer->BeginOpaque(camera);
-        m_Renderer->SetDirectionalLight(scene->GetDirectionalLight());
-        m_Renderer->SetToonParams(scene->GetToonSettings());
-#if defined(_DEBUG)
-        m_Renderer->SetNormalDebug(
-            m_DebugManager->IsGizmoEnabled(GizmoCategory::Normals),
-            m_DebugManager->GetNormalDebugLength());
-#endif
-        objects.Draw(RenderLayer::World3D, camera);
-        // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
-        m_BulletManager->DrawOpaque();
-        // 距離霧は不透明物の深度だけで決める。深度を書かない半透明・粒子には掛けない。
-        // 低空の紗幕も同じ全画面処理で重ねる。霧の色は背景色なので、背景色が無ければ霧だけ省く。
-        const std::optional<DistanceFogSettings> fog = scene->GetDistanceFog();
-        const std::optional<DustVeilSettings> veil = scene->GetDustVeil();
-        const std::optional<DirectX::SimpleMath::Color> fogColor = scene->GetBackgroundColor();
-        if ((fog && fogColor) || veil)
-        {
-            const HRESULT fogResult = m_PostProcess.ApplyDistanceFog(*m_Renderer, camera, (fog && fogColor) ? &*fog : nullptr,
-                veil ? &*veil : nullptr, fogColor.value_or(DirectX::SimpleMath::Color{}));
-            if (FAILED(fogResult)) return fogResult;
-        }
-
-        // 半透明は HDR 内で混色し、先に描いた 3D の深度には書き込まない。
-        m_Renderer->BeginTransparent(camera);
-        objects.Draw(RenderLayer::WorldTransparent, camera);
-        m_BulletManager->DrawTranslucent();
-
-#if defined(_DEBUG)
-        // 粒子は法線表示の対象にしない。
-        m_Renderer->SetNormalDebug(false, m_DebugManager->GetNormalDebugLength());
-#endif
-        m_ParticleManager->Draw();
-
-        // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。
-        const HRESULT postProcessResult = m_PostProcess.Execute(*m_Renderer);
-        if (FAILED(postProcessResult)) return postProcessResult;
-
-        // 着地点などの表示は露出の影響を受けず、3D の深度による遮蔽だけを使う。
-        m_Renderer->BeginWorldOverlay(camera);
-        objects.Draw(RenderLayer::WorldOverlay, camera);
-
-        // ゲーム UI は画面座標で描き、3D の深度を使わない。
-        m_Renderer->BeginUI();
-        if (!m_PauseMenu || m_PauseMenu->IsHudVisible())
-        {
-            objects.Draw(RenderLayer::UI, camera);
-            // 3D と同じ当フレームの Camera を渡し、HUD 非表示は場面 UI にも適用する。
-            if (m_InputActions)
-            {
-                scene->DrawUI(*this, *m_Renderer, camera, *m_InputActions);
-            }
-        }
+        const HRESULT worldResult = DrawWorld(*scene, camera);
+        if (FAILED(worldResult)) return worldResult;
+        DrawWorldOverlayAndUI(*scene, camera);
 
         // 描画中の削除要求を、オブジェクトの走査が終わってから反映する。
-        objects.EndFrame();
+        m_ObjectManager->EndFrame();
     }
 
     // ゲーム内の文字を描画する。
@@ -695,31 +475,7 @@ HRESULT Game::Draw()
     }
 
 #if defined(_DEBUG)
-    const float outputWidth = static_cast<float>(m_Renderer->GetOutputWidth());
-    const float outputHeight = static_cast<float>(m_Renderer->GetOutputHeight());
-    const float displayScale = std::min(outputWidth / static_cast<float>(m_Renderer->GetWidth()),
-        outputHeight / static_cast<float>(m_Renderer->GetHeight()));
-    const float displayWidth = static_cast<float>(m_Renderer->GetWidth()) * displayScale;
-    const float displayHeight = static_cast<float>(m_Renderer->GetHeight()) * displayScale;
-    if (!isLoading && (!m_PauseMenu || !m_PauseMenu->IsOpen()) && (!scene || scene->IsGameplayActive()))
-    {
-        m_DebugManager->DrawContent(
-            m_Renderer->GetOutputWidth(),
-            m_Renderer->GetOutputHeight(),
-            m_Renderer->GetAdapterName(),
-            m_SceneEditor);
-        ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_DebugManager->IsVisible());
-        if (m_SceneEditor.IsEnabled())
-        {
-            m_SceneEditor.GetPlacementTool().UpdateAndDraw(m_SceneEditor, m_SceneDefinitionApplier,
-                camera, *m_InputActions, displayWidth, displayHeight);
-        }
-        if (scene && m_ObjectManager && m_CameraManager)
-        {
-            m_DebugManager->DrawGizmos(*m_ObjectManager, m_SceneEditor, m_SceneDefinitionApplier,
-                camera, static_cast<UINT>(displayWidth), static_cast<UINT>(displayHeight));
-        }
-    }
+    DrawTools(scene, camera, isLoading);
 #endif
     const float displayParams[4] = {static_cast<float>(m_Renderer->GetOutputWidth()),
         static_cast<float>(m_Renderer->GetOutputHeight()), 0.0f, 0.0f};
@@ -791,18 +547,6 @@ void Game::Shutdown()
     m_Renderer->Shutdown();
 }
 
-// ===== 細部 =====
-
-HRESULT Game::Resize(UINT width, UINT height)
-{
-    return m_Renderer->Resize(width, height);
-}
-
-bool Game::HasOutputTarget() const
-{
-    return m_Renderer && m_Renderer->GetOutputTarget();
-}
-
 void Game::ClearWorld()
 {
     HitStop::Clear();
@@ -831,99 +575,103 @@ void Game::ClearWorld()
     m_SceneDefinitionApplier.Clear();
 }
 
-bool Game::IsMouseLookActive() const
+// ===== 細部 =====
+
+void Game::UpdateInput(float realDeltaTime)
 {
-    if (m_PauseMenu && m_PauseMenu->IsOpen())
-    {
-        return m_PauseMenu->IsPhotoMode() && m_InputActions->IsDown(InputAction::CameraLookDrag);
-    }
+    // 入力を読み取り、開発版だけツールの入力占有を反映する。
+    m_InputManager->Update();
 #if defined(_DEBUG)
-    if (m_SceneEditor.IsEnabled())
-    {
-        return m_InputActions->IsDown(InputAction::CameraLookDrag);
-    }
+    m_InputActions->Update(
+        *m_InputManager,
+        realDeltaTime,
+        m_DebugManager->IsKeyboardInputCaptured(),
+        m_DebugManager->IsMouseInputCaptured());
+#else
+    m_InputActions->Update(*m_InputManager, realDeltaTime);
 #endif
 
-    const SceneBase* scene = m_SceneManager->GetCurrentScene();
 #if defined(_DEBUG)
-    if (m_DebugManager->IsVisible()) return false;
+    if (m_IsGameplayCameraReloadRequested)
+    {
+        m_IsGameplayCameraReloadRequested = false;
+        ReloadGameplayCameraSettings(m_GameplayCameraSettingsMessage);
+    }
+    if (m_InputActions->IsPressed(InputAction::TogglePerformance))
+    {
+        m_DebugManager->ToggleVisible();
+    }
+    if (m_InputActions->IsPressed(InputAction::ToggleGizmos))
+    {
+        m_DebugManager->ToggleGizmos();
+    }
 #endif
-    return scene && scene->IsGameplayActive() && m_CameraManager->IsMouseLookEnabled();
+}
+
+bool Game::UpdateSceneLoading(float realDeltaTime, bool& outIsSceneChanged, std::string& outSceneLoadError)
+{
+    // 前フレームの切り替え予約を適用する。今回の要求は次フレームへ送る。
+    const bool isPreviouslyLoading = m_SceneManager->IsLoading();
+    const std::uint64_t sceneRevision = m_SceneManager->GetSceneRevision();
+    std::string sceneError;
+    if (!m_SceneManager->ApplyPendingScene(*this, sceneError))
+    {
+        outSceneLoadError = sceneError;
+        OutputDebugStringA((sceneError + "\n").c_str());
+#if defined(_DEBUG)
+        m_SceneEditor.OnSceneLoadFailed(sceneError);
+#endif
+    }
+    const bool isLoading = m_SceneManager->IsLoading();
+    outIsSceneChanged = sceneRevision != m_SceneManager->GetSceneRevision() || (isPreviouslyLoading && !isLoading);
+    if (isLoading)
+    {
+        if (m_LoadingScreen)
+        {
+            if (!isPreviouslyLoading || outIsSceneChanged)
+            {
+                m_LoadingScreen->Restart();
+            }
+            m_LoadingScreen->Update(realDeltaTime);
+        }
+        if (!m_SceneManager->GetLoadError().empty() && m_InputActions->IsPressed(InputAction::Pause))
+        {
+            m_SceneManager->ChangeScene(SceneName::TITLE);
+        }
+    }
+    return isLoading;
+}
+
+void Game::SelectInputMode(const SceneBase* scene, bool isGameplayActive)
+{
+    // ポーズメニューの更新前に、現在の画面が受け取る入力を選ぶ。
+#if defined(_DEBUG)
+    if (m_SceneEditor.IsEnabled() && !isGameplayActive)
+    {
+        m_CameraManager->SetEditorCameraEnabled(false);
+        m_SceneEditor.SetEnabled(false);
+    }
+#endif
+    const bool isMenuInput = !isGameplayActive || (scene && scene->GetName() != SceneName::GAME) ||
+        (m_PauseMenu && m_PauseMenu->IsOpen());
+    m_InputActions->SetInputMode(isMenuInput ? InputActions::InputMode::Menu : InputActions::InputMode::Player);
 }
 
 #if defined(_DEBUG)
-bool Game::IsToolUIVisible() const
+void Game::UpdateSceneEditor(const SceneBase* scene, bool isLoading, bool isGameplayActive)
 {
-    return m_DebugManager && m_DebugManager->IsVisible() && (!m_PauseMenu || !m_PauseMenu->IsOpen());
+    if (!isLoading && (isGameplayActive || (scene && scene->GetName() == SceneName::TitleShowcase)) && m_InputActions->IsPressed(InputAction::NextScene))
+    {
+        m_SceneManager->ChangeToNextScene();
+    }
+
+    // 編集操作はオブジェクトの走査前に反映する。遊びの位置は編集稿へ書き戻さない。
+    if (!isLoading && isGameplayActive)
+    {
+        m_SceneEditor.Update(*this);
+    }
 }
 #endif
-
-bool Game::IsPaused() const
-{
-#if defined(_DEBUG)
-    if (m_SceneEditor.IsEnabled() && !m_SceneEditor.IsSimulationEnabled()) return true;
-#endif
-    return m_PauseMenu && m_PauseMenu->IsOpen();
-}
-
-bool Game::ConsumeExitRequest()
-{
-    const bool isRequested = m_IsExitRequested;
-    m_IsExitRequested = false;
-    return isRequested;
-}
-
-bool Game::ReloadRenderingSettings(std::string& message, ObjectOutlineSettings* outOutlines)
-{
-    RenderingSettingsData data;
-    ObjectOutlineSettings outlines;
-    RenderingSettingsLoader::SectionReader readOutlines;
-    if (outOutlines)
-    {
-        readOutlines = [&outlines](const nlohmann::json& document) { outlines = ObjectOutlineSettingsLoader::Read(document); };
-    }
-    if (!RenderingSettingsLoader::Load(data, message, readOutlines)) return false;
-
-    // GPU 資源を作れた場合だけ、残りの設定も反映する。
-    if (!m_ShadowMapPass.SetSettings(*m_Renderer, data.Shadow))
-    {
-        message = "Cannot apply shadow quality; previous resources preserved.";
-        return false;
-    }
-    m_PostProcess.GetToneMappingPass().SetSettings(data.ToneMapping);
-    m_PostProcess.GetBloomPass().SetSettings(data.Bloom);
-    m_PostProcess.GetColorGradingPass().SetSettings(data.ColorGrading);
-    m_PostProcess.GetFxaaPass().SetSettings(data.Fxaa);
-    m_Renderer->SetDefaultAlphaDither(data.DefaultAlphaDither);
-    if (outOutlines)
-    {
-        *outOutlines = outlines;
-    }
-    return true;
-}
-
-bool Game::ReloadGameplayCameraSettings(std::string& message)
-{
-    GameplayCameraSettings settings;
-    if (!GameplayCameraSettingsLoader::Load(settings, message)) return false;
-
-    m_CameraManager->SetGameplayCameraSettings(settings);
-    return true;
-}
-
-bool Game::ApplyPlayerPreferences(const PlayerPreferencesData& preferences)
-{
-    // 画質は先に検証し、GPU 資源を作れない場合は他の選択値も変更しない。
-    if (!m_ShadowMapPass.SetPlayerQuality(*m_Renderer, preferences.ShadowQuality)) return false;
-
-    m_CameraManager->SetCameraPreferences({preferences.IsCameraViewMovementEnabled, preferences.IsLookXInverted,
-        preferences.IsLookYInverted, preferences.IsMouseXInverted, preferences.IsMouseYInverted,
-        preferences.MouseSensitivity, preferences.LookSensitivity});
-    m_SoundManager->SetMasterVolume(preferences.MasterVolume);
-    m_SoundManager->SetBgmVolume(preferences.BgmVolume);
-    m_SoundManager->SetSeVolume(preferences.SeVolume);
-    return true;
-}
 
 bool Game::UpdatePauseMenu()
 {
@@ -996,4 +744,319 @@ bool Game::UpdatePauseMenu()
         m_Preferences.SaveIfDirty();
     }
     return true;
+}
+
+#if defined(_DEBUG)
+Game::ControlMode Game::UpdateEditorMode(ControlMode controlMode)
+{
+    // F1 のモード変更を、プレイヤーとカメラの更新前に反映する。上端の列での切替も同じ処理を通す。
+    const bool isEditorToggleClicked = m_SceneEditor.ConsumeModeToggleRequest();
+    if (controlMode == ControlMode::Gameplay && (m_InputActions->IsPressed(InputAction::ToggleEditorMode) || isEditorToggleClicked))
+    {
+        const bool isEditorEnabled = !m_SceneEditor.IsEnabled();
+        if (m_CameraManager->SetEditorCameraEnabled(isEditorEnabled))
+        {
+            m_SceneEditor.SetEnabled(isEditorEnabled);
+        }
+        else
+        {
+            OutputDebugStringA("Failed to switch editor mode.\n");
+        }
+    }
+    if (controlMode == ControlMode::Gameplay && m_SceneEditor.IsEnabled())
+    {
+        controlMode = ControlMode::Editor;
+        m_InputActions->SetInputMode(InputActions::InputMode::CameraOnly);
+        if (m_InputActions->IsPressed(InputAction::EditorToggleSimulation))
+        {
+            m_SceneEditor.SetSimulationEnabled(!m_SceneEditor.IsSimulationEnabled());
+        }
+        if (m_InputActions->IsPressed(InputAction::EditorStepFrame))
+        {
+            m_SceneEditor.RequestStep();
+        }
+    }
+    return controlMode;
+}
+#endif
+
+void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGameplayActive, bool isHitStopFrame, float realDeltaTime)
+{
+    const float gameTimeScale = PreparePlayer(controlMode, isGameplayActive, isHitStopFrame);
+    if (scene)
+    {
+        scene->UpdateUI(realDeltaTime);
+        if (!isHitStopFrame)
+        {
+            scene->Update(*this, realDeltaTime);
+        }
+    }
+
+    float worldRealDeltaTime = realDeltaTime;
+#if defined(_DEBUG)
+    // 編集中の停止はメニューと分け、カメラと編集の反映だけ続ける。
+    // 停止中の 1 フレーム送りは、実経過時間ではなく 1/60 秒で進め、毎回同じ結果にする。
+    const bool isEditorStep = m_SceneEditor.ConsumeStepRequest() && m_SceneEditor.IsEnabled() &&
+        !m_SceneEditor.IsSimulationEnabled();
+    if (isEditorStep)
+    {
+        worldRealDeltaTime = 1.0f / 60.0f;
+    }
+    if (!m_SceneEditor.IsEnabled() || m_SceneEditor.IsSimulationEnabled() || isEditorStep)
+#endif
+    {
+        if (isHitStopFrame)
+        {
+            HitStop::Tick(worldRealDeltaTime);
+        }
+        else if (!scene || scene->IsGameplayActive())
+        {
+            const float gameDeltaTime = worldRealDeltaTime * gameTimeScale;
+            // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
+            m_CollisionSystem->BeginFrame();
+            m_ObjectManager->Update(gameDeltaTime, worldRealDeltaTime);
+            // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
+            m_BulletManager->Update(gameDeltaTime);
+            m_CollisionSystem->Update();
+            m_ObjectManager->EndFrame();
+            m_BulletManager->EndFrame();
+            m_ParticleManager->Update(gameDeltaTime);
+            if (scene && scene->HasFootprintTerrain())
+            {
+                m_FootprintTracker.Update(*m_ObjectManager, m_FootprintMap);
+                m_FootprintMap.AddElapsed(gameDeltaTime);
+            }
+        }
+        else
+        {
+            scene->UpdatePresentation(*this, realDeltaTime);
+            m_ParticleManager->Update(worldRealDeltaTime);
+        }
+    }
+}
+
+// 二つの判定は開発版のデバッグ死亡だけが使う。
+float Game::PreparePlayer(ControlMode controlMode, [[maybe_unused]] bool isGameplayActive, [[maybe_unused]] bool isHitStopFrame)
+{
+    // 主役の精密回避によるスロー。世界の更新にだけ掛け、カメラと UI は実時間のまま。
+    float gameTimeScale = 1.0f;
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_SceneDefinitionApplier.GetPlayer();
+        player && player->IsActive() && m_ObjectManager->FindObject(player->GetId()) == player.get())
+    {
+        gameTimeScale = player->GetGameTimeScale();
+        player->SetGameInputEnabled(controlMode == ControlMode::Gameplay);
+        player->ApplyAppearancePreferences(
+            {m_Preferences.GetCurrent().SkirtMotion == PlayerPreferencesData::kSkirtMotionBoneSpring});
+        player->SetGameplayCamera(m_CameraManager->IsGameplayCameraActive() ? &m_CameraManager->GetCamera() : nullptr,
+            m_CameraManager->GetGameplayMovementYaw());
+#if defined(_DEBUG)
+        if (isGameplayActive && !isHitStopFrame && controlMode == ControlMode::Gameplay && player->IsAlive() &&
+            m_InputActions->IsPressed(InputAction::DebugPlayerDeath))
+        {
+            HitInfo hit{};
+            hit.Attack.Damage = player->GetHealth();
+            player->TakeHit(hit);
+        }
+#endif
+    }
+    return gameTimeScale;
+}
+
+#if defined(_DEBUG)
+void Game::BeginToolFrame(ControlMode controlMode)
+{
+    // 更新済みの状態で、このフレームの開発用 UI を準備する。
+    ScenePlacementTool& placementTool = m_SceneEditor.GetPlacementTool();
+    ImGui_ToolLayout::EditorStatus editorStatus;
+    editorStatus.IsAvailable = controlMode == ControlMode::Gameplay || controlMode == ControlMode::Editor;
+    editorStatus.IsEnabled = m_SceneEditor.IsEnabled();
+    editorStatus.IsSimulating = m_SceneEditor.IsSimulationEnabled();
+    editorStatus.CanCancelOperation = placementTool.IsPlacingOrMoving();
+    editorStatus.IsAreaSelectionEnabled = placementTool.IsAreaSelectionEnabled();
+    editorStatus.Operation = placementTool.GetOperationName();
+    editorStatus.ClickHint = placementTool.GetClickHint();
+    const ImGui_ToolLayout::BarRequests barRequests = m_DebugManager->BeginFrame(!m_PauseMenu || !m_PauseMenu->IsOpen(), editorStatus);
+    if (barRequests.IsEditorToggled)
+    {
+        m_SceneEditor.RequestModeToggle();
+    }
+    if (barRequests.IsOperationCancelled)
+    {
+        placementTool.Reset();
+    }
+    if (barRequests.IsSelectionTargetToggled)
+    {
+        placementTool.SetAreaSelectionEnabled(!editorStatus.IsAreaSelectionEnabled);
+    }
+}
+#endif
+
+HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
+{
+    ObjectManager& objects = *m_ObjectManager;
+
+    // 足跡の画像を玩家の足元へ合わせて更新し、地形の shader へ渡す。描画先は呼ぶ前の状態へ戻る。
+    const bool hasFootprintTerrain = scene.HasFootprintTerrain();
+    if (hasFootprintTerrain)
+    {
+        const std::shared_ptr<PlayableCharacterBase> footprintCenter = m_SceneDefinitionApplier.GetPlayer();
+        const HRESULT footprintResult = m_FootprintMap.Update(*m_Renderer,
+            footprintCenter ? footprintCenter->GetTransform().GetPosition() : camera.GetPosition());
+        if (FAILED(footprintResult)) return footprintResult;
+    }
+    m_FootprintMap.Bind(*m_Renderer, hasFootprintTerrain && scene.IsFootprintDrawingEnabled());
+
+    // 3D 世界と半透明エフェクトを HDR へ描き、まとめて後処理する。
+    const HRESULT sceneResult = m_PostProcess.BeginScene(*m_Renderer, scene.GetBackgroundColor(),
+        &camera, scene.GetSkyboxTexture());
+    if (FAILED(sceneResult))
+    {
+        return sceneResult;
+    }
+
+    // 本描画で使う陰影を先に生成する。陰影パスは描画先を HDR へ戻す。
+    m_ShadowMapPass.Render(*m_Renderer, camera, scene.GetDirectionalLight(), [&objects] { objects.DrawShadow(); });
+    m_ShadowMapPass.BindForLighting(*m_Renderer);
+
+    // 場面のカメラと光源を設定し、不透明な 3D オブジェクトを描く。
+    m_Renderer->BeginOpaque(camera);
+    m_Renderer->SetDirectionalLight(scene.GetDirectionalLight());
+    m_Renderer->SetToonParams(scene.GetToonSettings());
+#if defined(_DEBUG)
+    m_Renderer->SetNormalDebug(
+        m_DebugManager->IsGizmoEnabled(GizmoCategory::Normals),
+        m_DebugManager->GetNormalDebugLength());
+#endif
+    objects.Draw(RenderLayer::World3D, camera);
+    // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
+    m_BulletManager->DrawOpaque();
+    // 距離霧は不透明物の深度だけで決める。深度を書かない半透明・粒子には掛けない。
+    // 低空の紗幕も同じ全画面処理で重ねる。霧の色は背景色なので、背景色が無ければ霧だけ省く。
+    const std::optional<DistanceFogSettings> fog = scene.GetDistanceFog();
+    const std::optional<DustVeilSettings> veil = scene.GetDustVeil();
+    const std::optional<DirectX::SimpleMath::Color> fogColor = scene.GetBackgroundColor();
+    if ((fog && fogColor) || veil)
+    {
+        const HRESULT fogResult = m_PostProcess.ApplyDistanceFog(*m_Renderer, camera, (fog && fogColor) ? &*fog : nullptr,
+            veil ? &*veil : nullptr, fogColor.value_or(DirectX::SimpleMath::Color{}));
+        if (FAILED(fogResult)) return fogResult;
+    }
+
+    // 半透明は HDR 内で混色し、先に描いた 3D の深度には書き込まない。
+    m_Renderer->BeginTransparent(camera);
+    objects.Draw(RenderLayer::WorldTransparent, camera);
+    m_BulletManager->DrawTranslucent();
+
+#if defined(_DEBUG)
+    // 粒子は法線表示の対象にしない。
+    m_Renderer->SetNormalDebug(false, m_DebugManager->GetNormalDebugLength());
+#endif
+    m_ParticleManager->Draw();
+
+    // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。
+    return m_PostProcess.Execute(*m_Renderer);
+}
+
+void Game::DrawWorldOverlayAndUI(SceneBase& scene, const Camera& camera)
+{
+    ObjectManager& objects = *m_ObjectManager;
+
+    // 着地点などの表示は露出の影響を受けず、3D の深度による遮蔽だけを使う。
+    m_Renderer->BeginWorldOverlay(camera);
+    objects.Draw(RenderLayer::WorldOverlay, camera);
+
+    // ゲーム UI は画面座標で描き、3D の深度を使わない。
+    m_Renderer->BeginUI();
+    if (!m_PauseMenu || m_PauseMenu->IsHudVisible())
+    {
+        objects.Draw(RenderLayer::UI, camera);
+        // 3D と同じ当フレームの Camera を渡し、HUD 非表示は場面 UI にも適用する。
+        if (m_InputActions)
+        {
+            scene.DrawUI(*this, *m_Renderer, camera, *m_InputActions);
+        }
+    }
+}
+
+#if defined(_DEBUG)
+void Game::DrawTools(const SceneBase* scene, const Camera& camera, bool isLoading)
+{
+    const float outputWidth = static_cast<float>(m_Renderer->GetOutputWidth());
+    const float outputHeight = static_cast<float>(m_Renderer->GetOutputHeight());
+    const float displayScale = std::min(outputWidth / static_cast<float>(m_Renderer->GetWidth()),
+        outputHeight / static_cast<float>(m_Renderer->GetHeight()));
+    const float displayWidth = static_cast<float>(m_Renderer->GetWidth()) * displayScale;
+    const float displayHeight = static_cast<float>(m_Renderer->GetHeight()) * displayScale;
+    if (!isLoading && (!m_PauseMenu || !m_PauseMenu->IsOpen()) && (!scene || scene->IsGameplayActive()))
+    {
+        m_DebugManager->DrawContent(
+            m_Renderer->GetOutputWidth(),
+            m_Renderer->GetOutputHeight(),
+            m_Renderer->GetAdapterName(),
+            m_SceneEditor);
+        ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_DebugManager->IsVisible());
+        if (m_SceneEditor.IsEnabled())
+        {
+            m_SceneEditor.GetPlacementTool().UpdateAndDraw(m_SceneEditor, m_SceneDefinitionApplier,
+                camera, *m_InputActions, displayWidth, displayHeight);
+        }
+        if (scene && m_ObjectManager && m_CameraManager)
+        {
+            m_DebugManager->DrawGizmos(*m_ObjectManager, m_SceneEditor, m_SceneDefinitionApplier,
+                camera, static_cast<UINT>(displayWidth), static_cast<UINT>(displayHeight));
+        }
+    }
+}
+#endif
+
+HRESULT Game::Resize(UINT width, UINT height)
+{
+    return m_Renderer->Resize(width, height);
+}
+
+bool Game::HasOutputTarget() const
+{
+    return m_Renderer && m_Renderer->GetOutputTarget();
+}
+
+bool Game::IsMouseLookActive() const
+{
+    if (m_PauseMenu && m_PauseMenu->IsOpen())
+    {
+        return m_PauseMenu->IsPhotoMode() && m_InputActions->IsDown(InputAction::CameraLookDrag);
+    }
+#if defined(_DEBUG)
+    if (m_SceneEditor.IsEnabled())
+    {
+        return m_InputActions->IsDown(InputAction::CameraLookDrag);
+    }
+#endif
+
+    const SceneBase* scene = m_SceneManager->GetCurrentScene();
+#if defined(_DEBUG)
+    if (m_DebugManager->IsVisible()) return false;
+#endif
+    return scene && scene->IsGameplayActive() && m_CameraManager->IsMouseLookEnabled();
+}
+
+#if defined(_DEBUG)
+bool Game::IsToolUIVisible() const
+{
+    return m_DebugManager && m_DebugManager->IsVisible() && (!m_PauseMenu || !m_PauseMenu->IsOpen());
+}
+#endif
+
+bool Game::IsPaused() const
+{
+#if defined(_DEBUG)
+    if (m_SceneEditor.IsEnabled() && !m_SceneEditor.IsSimulationEnabled()) return true;
+#endif
+    return m_PauseMenu && m_PauseMenu->IsOpen();
+}
+
+bool Game::ConsumeExitRequest()
+{
+    const bool isRequested = m_IsExitRequested;
+    m_IsExitRequested = false;
+    return isRequested;
 }
