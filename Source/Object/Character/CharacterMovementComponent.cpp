@@ -889,14 +889,17 @@ bool CharacterMovementComponent::MovementStep::FindSteepWallContact(
         const float horizontalLength = std::sqrt(hit.Normal.x * hit.Normal.x + hit.Normal.z * hit.Normal.z);
         if (hit.Normal.y >= kWalkableNormalY || hit.Normal.y <= kVerticalFaceNormalY || horizontalLength <= 1.0e-6f) continue;
 
-        // 立っている面をこの点まで延ばした高さ。滑っている急斜面そのものは同じ面なので押されない。
-        const float supportY = supportStartY -
+        // 周りの点は立っている面をこの点まで延ばした高さと比べる（滑っている面そのものでは押されない）。
+        // 中心（足元）は今の足の高さと比べ、急斜面を登る向きの移動だけを押し戻す。横と下りは止めない。
+        const float supportY = index == 0 ? supportStartY : supportStartY -
             (supportNormal.x * (feet[index].x - start.x) + supportNormal.z * (feet[index].z - start.z)) / supportNormal.y;
         if (hit.Height <= supportY + kCollisionSkinWidth) continue;
 
-        // 面の傾きに沿って、この点の面の高さが立っている面まで下がる水平距離。
+        // 面の傾きに沿って、この点の面の高さが立っている面まで下がる水平距離。ただし今回動いた距離まで。
+        // 足よりずっと高い所で当たった急斜面（屋根の面に体が入った時など）を傾きで換算すると何メートルも飛ばすため。
+        // 動いていない判定（上下の解算・段差の確認）では押さずに当たりだけ返す。
         deepest.Consider({Vector3(hit.Normal.x, 0.0f, hit.Normal.z) / horizontalLength,
-            (hit.Height - supportY) * hit.Normal.y / horizontalLength});
+            std::min((hit.Height - supportY) * hit.Normal.y / horizontalLength, horizontalDisplacement.Length())});
     }
     outContact = deepest.Contact;
     return deepest.IsFound;
