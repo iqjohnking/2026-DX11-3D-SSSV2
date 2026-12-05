@@ -163,6 +163,7 @@ void SceneEditor::Update(Game& game)
     bool isApplied = true;
     SceneManager& scenes = *SceneManager::GetInstance();
     GameScene* scene = dynamic_cast<GameScene*>(scenes.GetCurrentScene());
+    // ----- 場面が変わったときの同期 -----
     // 場面切り替え後の配置と、保持している編集稿・共通設定を同期する。
     if (scene && scenes.GetSceneRevision() != m_SceneRevision)
     {
@@ -173,46 +174,7 @@ void SceneEditor::Update(Game& game)
         const bool isSameStage = sceneKey == draftKey;
         if (!m_IsReloadPending && (!m_IsWaitingForReload || !isSameStage))
         {
-            if (m_HasDefinition && m_IsModified && isSameStage)
-            {
-                m_IsApplyPending = m_IsStageSettingsPending = true;
-            }
-            else
-            {
-                if (m_HasDefinition && !isSameStage)
-                {
-                    m_StageFileMessage.clear();
-                    m_IsSaveRequested = false;
-                    if (m_IsModified)
-                    {
-                        if (m_SourcePath.empty())
-                        {
-                            m_UntitledStageDrafts.push_back(std::move(m_Definition));
-                            m_StageFileMessage = "Unsaved new stage kept. Use Restore unsaved new stage to resume editing.";
-                        }
-                        else
-                        {
-                            m_StageDrafts.insert_or_assign(draftKey, std::move(m_Definition));
-                            m_StageFileMessage = "Unsaved stage draft kept. Open its file again to resume editing.";
-                        }
-                    }
-                }
-                auto parked = m_StageDrafts.extract(sceneKey);
-                m_IsModified = !parked.empty();
-                if (m_IsModified)
-                {
-                    m_Definition = std::move(parked.mapped());
-                    m_StageFileMessage = "Restored the unsaved stage draft.";
-                }
-                else
-                {
-                    m_Definition = scene->GetDefinition();
-                }
-                m_SourcePath = scenePath;
-                m_HasDefinition = true;
-                m_IsApplyPending = m_IsStageSettingsPending = m_IsModified;
-                Select(EditorSelection::Kind::Stage);
-            }
+            SwitchStageDraft(*scene, sceneKey, draftKey, isSameStage);
         }
         m_IsWaitingForReload = false;
         const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(game.GetSceneDefinitionApplier().GetPlayer());
@@ -234,6 +196,7 @@ void SceneEditor::Update(Game& game)
         }
         m_IsSharedPending = true;
     }
+    // ----- 再読み込みと、その完了待ち -----
     if (m_IsReloadPending)
     {
         scenes.ChangeScene(std::make_unique<GameScene>(m_Definition, m_SourcePath));
@@ -251,6 +214,7 @@ void SceneEditor::Update(Game& game)
         }
         return;
     }
+    // ----- 編集内容の反映 -----
     if (m_IsApplyPending)
     {
         if (!game.GetSceneDefinitionApplier().ApplyChanges(game, m_Definition, m_IsStageSettingsPending, m_Message))
@@ -287,6 +251,7 @@ void SceneEditor::Update(Game& game)
         m_IsSharedPending = false;
     }
     m_CharacterSettingsEditor.Update();
+    // ----- 保存 -----
     if (m_IsSaveRequested)
     {
         m_IsSaveRequested = false;
@@ -328,6 +293,51 @@ bool SceneEditor::UpdateArea(const StageAreaDefinition& area, std::string& error
 }
 
 // ===== 細部 =====
+
+// 開いた場面に合わせて編集稿を切り替える。別の関卡へ移るときは未保存の稿を退避し、その場面の退避稿があれば戻す。
+void SceneEditor::SwitchStageDraft(const GameScene& scene, const std::string& sceneKey, const std::string& draftKey, bool isSameStage)
+{
+    if (m_HasDefinition && m_IsModified && isSameStage)
+    {
+        m_IsApplyPending = m_IsStageSettingsPending = true;
+    }
+    else
+    {
+        if (m_HasDefinition && !isSameStage)
+        {
+            m_StageFileMessage.clear();
+            m_IsSaveRequested = false;
+            if (m_IsModified)
+            {
+                if (m_SourcePath.empty())
+                {
+                    m_UntitledStageDrafts.push_back(std::move(m_Definition));
+                    m_StageFileMessage = "Unsaved new stage kept. Use Restore unsaved new stage to resume editing.";
+                }
+                else
+                {
+                    m_StageDrafts.insert_or_assign(draftKey, std::move(m_Definition));
+                    m_StageFileMessage = "Unsaved stage draft kept. Open its file again to resume editing.";
+                }
+            }
+        }
+        auto parked = m_StageDrafts.extract(sceneKey);
+        m_IsModified = !parked.empty();
+        if (m_IsModified)
+        {
+            m_Definition = std::move(parked.mapped());
+            m_StageFileMessage = "Restored the unsaved stage draft.";
+        }
+        else
+        {
+            m_Definition = scene.GetDefinition();
+        }
+        m_SourcePath = scene.GetSourcePath();
+        m_HasDefinition = true;
+        m_IsApplyPending = m_IsStageSettingsPending = m_IsModified;
+        Select(EditorSelection::Kind::Stage);
+    }
+}
 
 void SceneEditor::Select(EditorSelection::Kind type, const std::string& id)
 {
