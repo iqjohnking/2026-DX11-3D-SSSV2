@@ -211,6 +211,8 @@ namespace
 #endif
 }
 
+// ===== 読み込み =====
+
 bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& message, const SectionReader& readOtherSections)
 {
     try
@@ -237,6 +239,22 @@ bool RenderingSettingsLoader::Load(RenderingSettingsData& outData, std::string& 
         return false;
     }
 }
+
+bool RenderingSettingsLoader::LoadSections(const SectionReader& read, std::string& message)
+{
+    try
+    {
+        read(LoadDocument());
+        return true;
+    }
+    catch (const std::exception& error)
+    {
+        message = error.what();
+        return false;
+    }
+}
+
+// ===== 書き込み（Debug のみ） =====
 
 #if defined(_DEBUG)
 bool RenderingSettingsLoader::Save(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
@@ -303,17 +321,3 @@ bool RenderingSettingsLoader::SaveSections(const SectionReader& validateOtherSec
     }
 }
 #endif
-
-bool RenderingSettingsLoader::LoadSections(const SectionReader& read, std::string& message)
-{
-    try
-    {
-        read(LoadDocument());
-        return true;
-    }
-    catch (const std::exception& error)
-    {
-        message = error.what();
-        return false;
-    }
-}

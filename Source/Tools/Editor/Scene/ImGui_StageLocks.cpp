@@ -178,6 +178,8 @@ namespace
     }
 }
 
+// ===== 追加 =====
+
 void ImGui_StageLocks::AddLock(SceneEditor& editor)
 {
     // 手動のロックは開く手順がないと検証に通らないため、敵を倒す条件で作る。
@@ -214,6 +216,8 @@ void ImGui_StageLocks::AddCutscene(SceneEditor& editor)
     next.Cutscenes.push_back(cutscene);
     if (Apply(editor, next)) editor.Select(Kind::Cutscene, cutscene.Id);
 }
+
+// ===== 編集 =====
 
 void ImGui_StageLocks::DrawLock(SceneEditor& editor)
 {

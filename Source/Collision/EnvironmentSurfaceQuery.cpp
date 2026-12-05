@@ -186,6 +186,8 @@ namespace
 
 namespace EnvironmentSurfaceQuery
 {
+    // ===== 地面の問い合わせ =====
+
     SamplePoints BuildSamplePoints(
         const Vector3& center,
         const Vector3& axisX,
@@ -263,6 +265,8 @@ namespace EnvironmentSurfaceQuery
         outHit = hits[0]->Hit;
         return true;
     }
+
+    // ===== 検証 =====
 
     void DebugVerifyCastDown(const StageCollisionData& collision)
     {

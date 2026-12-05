@@ -129,6 +129,8 @@ void CompleteFaceSDFUVs(const aiScene& scene, SkinnedModelData& model)
 }
 }
 
+// ===== モデルの読み込み =====
+
 std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& filename, std::string& error)
 {
     error.clear();
@@ -244,6 +246,8 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
     }
     return result;
 }
+
+// ===== アニメーションの読み込み =====
 
 std::optional<AnimationClip> AnimationLoader::LoadClip(
     const std::string& filename,
