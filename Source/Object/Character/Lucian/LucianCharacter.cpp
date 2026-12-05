@@ -97,6 +97,15 @@ namespace
 
 }
 
+// 2D の区域で子機が回る平面と向き。UpdateWeapons の間だけ使う。
+struct LucianCharacter::DroneOrbit2D
+{
+    Vector3 Direction = Vector3::Zero;
+    Vector3 PlaneNormal = Vector3::Up;
+    // スティック入力中か連続射撃中だけ環軌道へ出る。
+    bool IsOnOrbit = false;
+};
+
 // ===== 準備 =====
 
 // 最大体力は Initialize で設定ファイルから設定する。
@@ -1247,6 +1256,7 @@ void LucianCharacter::OnBodyPushed()
 
 void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
 {
+    // ----- 子機の向きの基準 -----
     const Transform& transform = GetTransform();
     // 回転攻撃の間も子機は回転につられず、回転の外側の向きを基準に付いてくる。
     const float followYaw = m_ActionController.GetFollowYaw();
@@ -1260,75 +1270,18 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
     {
         droneYaw = std::atan2(-view.x, -view.z);
     }
+    // ----- 照準の位置を決める -----
     std::optional<Vector3> aimPosition = GetLockOnTargetPosition();
     const bool isLockedOn = aimPosition.has_value();
     std::optional<Segment> aimRay;
-    Vector3 orbitDirection = Vector3::Zero;
-    Vector3 planeNormal = Vector3::Up;
-    bool isOnOrbit2D = false;
+    DroneOrbit2D orbit;
     if (is2D)
     {
-        Vector3 screenRight = Vector3::Up.Cross(view);
-        if (screenRight.LengthSquared() > 1.0e-6f)
-        {
-            screenRight.Normalize();
-        }
-        else
-        {
-            screenRight = Vector3::UnitX;
-        }
-        Vector3 planeRight = screenRight;
-        Vector3 planeUp = screenRight.Cross(Vector3::Up);
-        if (movement.Mode == AreaMovementMode::SideAxis)
-        {
-            planeRight = movement.MoveAxis;
-            planeRight.y = 0.0f;
-            if (planeRight.LengthSquared() <= 1.0e-6f)
-            {
-                planeRight = Vector3::UnitX;
-            }
-            planeRight.Normalize();
-            if (planeRight.Dot(screenRight) < 0.0f)
-            {
-                planeRight = -planeRight;
-            }
-            planeUp = Vector3::Up;
-        }
-        planeNormal = planeRight.Cross(planeUp);
-        const Vector3 center = m_Drone.GetOrbitCenter2D(transform.GetPosition());
-        orbitDirection = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(followYaw));
-        orbitDirection -= planeNormal * orbitDirection.Dot(planeNormal);
-        if (orbitDirection.LengthSquared() <= 1.0e-6f)
-        {
-            orbitDirection = planeRight;
-        }
-        if (aimPosition)
-        {
-            const Vector3 toEnemy = *aimPosition - center;
-            const Vector3 inPlane = toEnemy - planeNormal * toEnemy.Dot(planeNormal);
-            if (inPlane.LengthSquared() > 1.0e-6f)
-            {
-                orbitDirection = inPlane;
-            }
-        }
-        else
-        {
-            // 中心付近の揺れは無視する。押していなければ主役の正面のまま。
-            const float aimDeadZone = m_Drone.GetAimDeadZone2D();
-            const float aimLengthSquared = podAimInput.LengthSquared();
-            if (aimLengthSquared > 1.0e-6f && aimLengthSquared >= aimDeadZone * aimDeadZone)
-            {
-                orbitDirection = planeRight * podAimInput.x + planeUp * podAimInput.y;
-                isOnOrbit2D = true;
-            }
-        }
-        // 環軌道へ出るのはスティック入力中か連続射撃中だけ。ロック中も撃つときだけ出る。
-        isOnOrbit2D = isOnOrbit2D || m_Drone.IsContinuousFireEnabled();
-        orbitDirection.Normalize();
+        orbit = MakeDroneOrbit2D(view, movement, followYaw, podAimInput, aimPosition);
         // 非ロック時は射線を使わず、子機の現在位置からスティック方向の遠点を狙う。機首と弾がスティック方向と平行になる。
         if (!aimPosition)
         {
-            aimPosition = m_Drone.GetTransform().GetPosition() + orbitDirection * m_Drone.GetAimRayDistance();
+            aimPosition = m_Drone.GetTransform().GetPosition() + orbit.Direction * m_Drone.GetAimRayDistance();
         }
     }
     else if (!aimPosition && camera)
@@ -1361,15 +1314,16 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         const Vector3 forwardHit = findHit(Segment{origin, origin + forward * m_Drone.GetAimRayDistance()});
         aimPosition = Vector3::Lerp(forwardHit, hitPosition, m_DroneAimBlend);
     }
+    // ----- 子機を動かす -----
     if (m_ActionController.GetActionState() == ActionState::PodHold && m_LeftHandNodeIndex >= 0)
     {
         // 子機を掴むActionの間は、左手の現在位置へ飛び、届いたら手に付く。
         const Matrix handWorld = m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex) * transform.GetWorldMatrix();
         m_Drone.UpdateGrab(handWorld.Translation(), transform.GetRotation().y, deltaTime, aimPosition ? &*aimPosition : nullptr);
     }
-    else if (isOnOrbit2D && aimPosition)
+    else if (orbit.IsOnOrbit && aimPosition)
     {
-        m_Drone.Update2D(transform.GetPosition(), orbitDirection, planeNormal, deltaTime, *aimPosition);
+        m_Drone.Update2D(transform.GetPosition(), orbit.Direction, orbit.PlaneNormal, deltaTime, *aimPosition);
     }
     else
     {
@@ -1377,6 +1331,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         m_Drone.Update(transform.GetPosition(), GetMovement().GetVelocity(), is2D ? followYaw : droneYaw, deltaTime,
             aimPosition ? &*aimPosition : nullptr);
     }
+    // ----- カメラの支点と剣 -----
     UpdateDroneCameraPivot(droneYaw, is2D, isLockedOn, deltaTime);
     const Matrix characterWorld = m_ActionController.GetSpinAttackLeanWorld(transform.GetWorldMatrix());
     m_SwordSlashes.Update(characterWorld, deltaTime, m_Sword);
@@ -1390,6 +1345,71 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         m_AnimationController.GetNodeModelMatrix(m_Sword.GetBackNodeIndex()),
         IsCombatModeActive(),
         deltaTime);
+}
+
+// 2D の区域で、子機が回る平面と環軌道上の向きを決める。aimPosition はロック中の敵の位置。
+LucianCharacter::DroneOrbit2D LucianCharacter::MakeDroneOrbit2D(const Vector3& view, const AreaMovementSettings& movement,
+    float followYaw, const Vector3& podAimInput, const std::optional<Vector3>& aimPosition) const
+{
+    bool isOnOrbit2D = false;
+    Vector3 screenRight = Vector3::Up.Cross(view);
+    if (screenRight.LengthSquared() > 1.0e-6f)
+    {
+        screenRight.Normalize();
+    }
+    else
+    {
+        screenRight = Vector3::UnitX;
+    }
+    Vector3 planeRight = screenRight;
+    Vector3 planeUp = screenRight.Cross(Vector3::Up);
+    if (movement.Mode == AreaMovementMode::SideAxis)
+    {
+        planeRight = movement.MoveAxis;
+        planeRight.y = 0.0f;
+        if (planeRight.LengthSquared() <= 1.0e-6f)
+        {
+            planeRight = Vector3::UnitX;
+        }
+        planeRight.Normalize();
+        if (planeRight.Dot(screenRight) < 0.0f)
+        {
+            planeRight = -planeRight;
+        }
+        planeUp = Vector3::Up;
+    }
+    const Vector3 planeNormal = planeRight.Cross(planeUp);
+    const Vector3 center = m_Drone.GetOrbitCenter2D(GetTransform().GetPosition());
+    Vector3 orbitDirection = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(followYaw));
+    orbitDirection -= planeNormal * orbitDirection.Dot(planeNormal);
+    if (orbitDirection.LengthSquared() <= 1.0e-6f)
+    {
+        orbitDirection = planeRight;
+    }
+    if (aimPosition)
+    {
+        const Vector3 toEnemy = *aimPosition - center;
+        const Vector3 inPlane = toEnemy - planeNormal * toEnemy.Dot(planeNormal);
+        if (inPlane.LengthSquared() > 1.0e-6f)
+        {
+            orbitDirection = inPlane;
+        }
+    }
+    else
+    {
+        // 中心付近の揺れは無視する。押していなければ主役の正面のまま。
+        const float aimDeadZone = m_Drone.GetAimDeadZone2D();
+        const float aimLengthSquared = podAimInput.LengthSquared();
+        if (aimLengthSquared > 1.0e-6f && aimLengthSquared >= aimDeadZone * aimDeadZone)
+        {
+            orbitDirection = planeRight * podAimInput.x + planeUp * podAimInput.y;
+            isOnOrbit2D = true;
+        }
+    }
+    // 環軌道へ出るのはスティック入力中か連続射撃中だけ。ロック中も撃つときだけ出る。
+    isOnOrbit2D = isOnOrbit2D || m_Drone.IsContinuousFireEnabled();
+    orbitDirection.Normalize();
+    return {orbitDirection, planeNormal, isOnOrbit2D};
 }
 
 void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime)

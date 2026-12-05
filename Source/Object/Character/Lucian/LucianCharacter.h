@@ -173,6 +173,11 @@ private:
     void UpdateLockOn();
     // podAimInput は 2D 区画で子機の向きを決めるスティックの値。入力を受けない更新では 0。
     void UpdateWeapons(float deltaTime, const DirectX::SimpleMath::Vector3& podAimInput = DirectX::SimpleMath::Vector3::Zero);
+    // 定義は .cpp に置く。
+    struct DroneOrbit2D;
+    DroneOrbit2D MakeDroneOrbit2D(const DirectX::SimpleMath::Vector3& view, const AreaMovementSettings& movement,
+        float followYaw, const DirectX::SimpleMath::Vector3& podAimInput,
+        const std::optional<DirectX::SimpleMath::Vector3>& aimPosition) const;
     void UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime);
     bool IsPodHoldGripActive() const;
     DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
