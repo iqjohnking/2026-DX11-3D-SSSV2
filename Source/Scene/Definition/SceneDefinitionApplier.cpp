@@ -259,6 +259,7 @@ bool SceneDefinitionApplier::RejectChanges(SceneDefinition& accepted, const std:
 // 編集前後の配置を比較し、追加・削除・変更を現在の世界へ反映する。
 bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& definition, bool isSettingsChanged, std::string& error)
 {
+    // ----- 作り直しが要る変更を断る -----
     if (definition.PlayerId != m_Definition.PlayerId)
     {
         error = "Reload the stage to replace its player.";
@@ -271,6 +272,7 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         error = "Reload the stage to change backgroundColor, skyboxTexture, wind or boundary.";
         return false;
     }
+    // ----- 追加と変更 -----
     // 複数操作が重なっても、成功した変更だけを配置に残す。
     SceneDefinition accepted = m_Definition;
     // 幾何の再作成が失敗した場合、対象オブジェクトの以前のモデルは各 setter が保持する。
@@ -286,65 +288,12 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
             accepted.Objects.push_back(next);
             continue;
         }
-        if (next.Type != previous->Type || next.BuildingIndex != previous->BuildingIndex || next.Heightmap != previous->Heightmap)
-        {
-            error = "An existing object cannot change type.";
-            return RejectChanges(accepted, next.Id, error);
-        }
-        if (next.DiffuseTexture != previous->DiffuseTexture)
-        {
-            error = "Reload the stage to change an existing ground's diffuseTexture.";
-            return RejectChanges(accepted, next.Id, error);
-        }
-        if (next.TerrainBlend != previous->TerrainBlend)
-        {
-            error = "Reload the stage to change terrainBlend.";
-            return RejectChanges(accepted, next.Id, error);
-        }
-        std::shared_ptr<ObjectBase> object = FindObject(next.Id);
-        // 遊びで消えた敵を、関係のない設定変更で復活させない。
-        if (!object)
-        {
-            continue;
-        }
-        if (next.IsCollisionOnly != previous->IsCollisionOnly ||
-            next.PlatformAtlas.has_value() != previous->PlatformAtlas.has_value())
-        {
-            // 描画資源が切り替わる時だけ作り直す。失敗時は元の足場を残す。
-            if (!CreateObject(game, next, error)) return RejectChanges(accepted, next.Id, error);
-            game.GetObjectManager().Remove(*object);
-            if (SceneObjectDefinition* saved = accepted.FindObject(next.Id))
-            {
-                *saved = next;
-            }
-            continue;
-        }
-        if (!IsSameGeometry(next, *previous) && !ResizeObject(*object, next, error))
+        if (!ApplyObjectChange(game, next, *previous, accepted, error))
         {
             return RejectChanges(accepted, next.Id, error);
-        }
-        if (!IsSameTransform(next.InitialTransform, previous->InitialTransform))
-        {
-            object->SetTransform(next.InitialTransform);
-        }
-        if (next.IsActive != previous->IsActive)
-        {
-            object->SetActive(next.IsActive);
-        }
-        if (next.CameraInteraction != previous->CameraInteraction)
-        {
-            ApplyCameraInteraction(*object, next);
-        }
-        if (next.Appearance != previous->Appearance)
-        {
-            const SceneObjectAppearanceSettings& appearance = (next.Appearance) ? *next.Appearance : m_Objects.at(next.Id).DefaultAppearance;
-            ApplyAppearance(*object, next.Type, appearance);
-        }
-        if (SceneObjectDefinition* saved = accepted.FindObject(next.Id))
-        {
-            *saved = next;
         }
     }
+    // ----- 削除 -----
     for (const SceneObjectDefinition& previous : m_Definition.Objects)
     {
         if (!definition.FindObject(previous.Id))
@@ -356,6 +305,7 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
             m_Objects.erase(previous.Id);
         }
     }
+    // ----- カメラ -----
     if (definition.CameraPosition != m_Definition.CameraPosition || definition.CameraTarget != m_Definition.CameraTarget)
     {
         if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
@@ -363,6 +313,7 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
             cameras->GetCamera().SetView(definition.CameraPosition, definition.CameraTarget);
         }
     }
+    // ----- 地形の効果 -----
     const TerrainEffectToggles effects = TerrainEffects(definition.VisualEffects);
     if (effects != TerrainEffects(m_Definition.VisualEffects))
     {
@@ -377,6 +328,7 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
             }
         }
     }
+    // ----- 確定 -----
     m_Definition = definition;
     ++m_ObjectRevision;
     if (isSettingsChanged)
@@ -423,6 +375,71 @@ const SceneObjectAppearanceSettings* SceneDefinitionApplier::GetDefaultAppearanc
         return &found->second.DefaultAppearance;
     }
     return nullptr;
+}
+
+// 既存オブジェクト一つ分の変更を反映し、受け付けた内容を accepted に書く。断る変更では error を設定して false を返す。
+bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneObjectDefinition& next,
+    const SceneObjectDefinition& previous, SceneDefinition& accepted, std::string& error)
+{
+    if (next.Type != previous.Type || next.BuildingIndex != previous.BuildingIndex || next.Heightmap != previous.Heightmap)
+    {
+        error = "An existing object cannot change type.";
+        return false;
+    }
+    if (next.DiffuseTexture != previous.DiffuseTexture)
+    {
+        error = "Reload the stage to change an existing ground's diffuseTexture.";
+        return false;
+    }
+    if (next.TerrainBlend != previous.TerrainBlend)
+    {
+        error = "Reload the stage to change terrainBlend.";
+        return false;
+    }
+    std::shared_ptr<ObjectBase> object = FindObject(next.Id);
+    // 遊びで消えた敵を、関係のない設定変更で復活させない。
+    if (!object)
+    {
+        return true;
+    }
+    if (next.IsCollisionOnly != previous.IsCollisionOnly ||
+        next.PlatformAtlas.has_value() != previous.PlatformAtlas.has_value())
+    {
+        // 描画資源が切り替わる時だけ作り直す。失敗時は元の足場を残す。
+        if (!CreateObject(game, next, error)) return false;
+        game.GetObjectManager().Remove(*object);
+        if (SceneObjectDefinition* saved = accepted.FindObject(next.Id))
+        {
+            *saved = next;
+        }
+        return true;
+    }
+    if (!IsSameGeometry(next, previous) && !ResizeObject(*object, next, error))
+    {
+        return false;
+    }
+    if (!IsSameTransform(next.InitialTransform, previous.InitialTransform))
+    {
+        object->SetTransform(next.InitialTransform);
+    }
+    if (next.IsActive != previous.IsActive)
+    {
+        object->SetActive(next.IsActive);
+    }
+    if (next.CameraInteraction != previous.CameraInteraction)
+    {
+        ApplyCameraInteraction(*object, next);
+    }
+    if (next.Appearance != previous.Appearance)
+    {
+        const SceneObjectAppearanceSettings& appearance = (next.Appearance) ? *next.Appearance : m_Objects.at(next.Id).DefaultAppearance;
+        ApplyAppearance(*object, next.Type, appearance);
+    }
+    if (SceneObjectDefinition* saved = accepted.FindObject(next.Id))
+    {
+        *saved = next;
+    }
+    return true;
 }
 #endif
 

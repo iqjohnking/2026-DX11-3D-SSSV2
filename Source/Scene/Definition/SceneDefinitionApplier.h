@@ -47,6 +47,10 @@ public:
 
 private:
     bool RejectChanges(SceneDefinition& accepted, const std::string& id, std::string& error);
+#if defined(_DEBUG)
+    bool ApplyObjectChange(Game& game, const SceneObjectDefinition& next,
+        const SceneObjectDefinition& previous, SceneDefinition& accepted, std::string& error);
+#endif
     struct Binding
     {
         std::weak_ptr<ObjectBase> Object;
