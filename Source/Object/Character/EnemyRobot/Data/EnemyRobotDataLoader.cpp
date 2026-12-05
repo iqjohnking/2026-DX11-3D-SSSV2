@@ -14,6 +14,8 @@
 
 #include "Object/Character/CounterWarningSettingsLoader.h"
 
+// ===== 読み込み =====
+
 namespace
 {
     using Json = nlohmann::json;
@@ -357,6 +359,8 @@ bool EnemyRobotDataLoader::LoadAnimations(EnemyRobotAnimationDefinitionSet& outA
         return false;
     }
 }
+
+// ===== 書き込み（Debug のみ） =====
 
 #if defined(_DEBUG)
 namespace

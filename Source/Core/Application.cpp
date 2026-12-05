@@ -86,6 +86,8 @@ constexpr int kWindowHeight = 720;
 constexpr DWORD kWindowStyle = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 }
 
+// ===== 準備 =====
+
 int Application::Run(HINSTANCE instance, int showCommand)
 {
     m_Game = Game::GetInstance();
@@ -194,6 +196,8 @@ HWND Application::CreateAppWindow(HINSTANCE instance)
     }
     return window;
 }
+
+// ===== 毎フレーム =====
 
 int Application::MainLoop()
 {
@@ -320,152 +324,6 @@ int Application::MainLoop()
         return EXIT_FAILURE;
     }
     return static_cast<int>(message.wParam);
-}
-
-bool Application::ToggleFullscreen()
-{
-    PlayerPreferencesController& preferences = m_Game->GetPreferences();
-    PlayerPreferencesData requested = preferences.GetCurrent();
-    if (preferences.HasPendingDisplaySettings())
-    {
-        requested = preferences.GetPendingDisplaySettings();
-    }
-    requested.WindowMode = (requested.WindowMode == 0) ? 1 : 0;
-    requested.Resolution = preferences.GetMaxResolution();
-    if (requested.WindowMode == 0 && requested.Resolution > 0)
-    {
-        --requested.Resolution;
-    }
-    preferences.RequestDisplaySettings(requested);
-    return true;
-}
-
-bool Application::ApplyDisplaySettings(const PlayerPreferencesData& preferences)
-{
-    MONITORINFO info{};
-    info.cbSize = sizeof(info);
-    const HMONITOR monitor = MonitorFromWindow(m_Window, MONITOR_DEFAULTTONEAREST);
-    if (!monitor || !GetMonitorInfoW(monitor, &info)) return false;
-    RECT previousBounds{};
-    if (!GetWindowRect(m_Window, &previousBounds)) return false;
-    const int previousResolution = m_AppliedResolution;
-    const bool wasFullscreen = m_IsFullscreen;
-    if (FAILED(m_Game->SetRenderSize(preferences.Resolution))) return false;
-
-    const auto restoreRenderSize = [this, previousResolution]()
-    {
-        const HRESULT result = m_Game->SetRenderSize(previousResolution);
-        if (FAILED(result))
-        {
-            m_DisplayRestoreError = result;
-        }
-    };
-    const bool isFullscreen = preferences.WindowMode == 1;
-    const DWORD style = isFullscreen ? WS_POPUP | WS_MINIMIZEBOX : kWindowStyle;
-    RECT bounds = info.rcMonitor;
-    if (!isFullscreen)
-    {
-        RECT rectangle{0, 0, PlayerPreferences::kResolutionWidths[preferences.Resolution],
-            PlayerPreferences::kResolutionHeights[preferences.Resolution]};
-        if (!AdjustWindowRectExForDpi(&rectangle, style, FALSE, 0, GetDpiForWindow(m_Window)))
-        {
-            restoreRenderSize();
-            return false;
-        }
-        const int width = rectangle.right - rectangle.left;
-        const int height = rectangle.bottom - rectangle.top;
-        const int monitorWidth = bounds.right - bounds.left;
-        const int monitorHeight = bounds.bottom - bounds.top;
-        if (width <= monitorWidth && height <= monitorHeight)
-        {
-            bounds.left += (monitorWidth - width) / 2;
-            bounds.top += (monitorHeight - height) / 2;
-        }
-        bounds.right = bounds.left + width;
-        bounds.bottom = bounds.top + height;
-    }
-    SetLastError(0);
-    const LONG_PTR previousStyle = SetWindowLongPtrW(m_Window, GWL_STYLE, style);
-    if (!previousStyle && GetLastError())
-    {
-        restoreRenderSize();
-        return false;
-    }
-    m_IsFullscreen = isFullscreen;
-    m_IsResizeFailed = false;
-    const bool isPositioned = SetWindowPos(m_Window, HWND_TOP, bounds.left, bounds.top, bounds.right - bounds.left,
-        bounds.bottom - bounds.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW) != FALSE;
-    if (!isPositioned || m_IsResizeFailed)
-    {
-        m_IsFullscreen = wasFullscreen;
-        SetLastError(0);
-        const LONG_PTR restoredStyle = SetWindowLongPtrW(m_Window, GWL_STYLE, previousStyle);
-        const DWORD styleError = restoredStyle ? ERROR_SUCCESS : GetLastError();
-        const BOOL isWindowRestored = SetWindowPos(m_Window, HWND_TOP, previousBounds.left, previousBounds.top,
-            previousBounds.right - previousBounds.left, previousBounds.bottom - previousBounds.top,
-            SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-        const DWORD windowError = isWindowRestored ? ERROR_SUCCESS : GetLastError();
-        restoreRenderSize();
-        if (styleError != ERROR_SUCCESS || !isWindowRestored)
-        {
-            const DWORD error = (styleError != ERROR_SUCCESS) ? styleError : windowError;
-            m_DisplayRestoreError = (error != ERROR_SUCCESS) ? HRESULT_FROM_WIN32(error) : E_FAIL;
-        }
-        return false;
-    }
-    return !m_IsFailed;
-}
-
-void Application::UpdateWindowForDpi(const RECT& suggested)
-{
-    RECT bounds = suggested;
-    if (m_IsFullscreen)
-    {
-        MONITORINFO monitorInfo{};
-        monitorInfo.cbSize = sizeof(monitorInfo);
-        const HMONITOR monitor = MonitorFromRect(&suggested, MONITOR_DEFAULTTONEAREST);
-        if (!monitor || !GetMonitorInfoW(monitor, &monitorInfo))
-        {
-            ReportFailure(L"画面の情報を取得できませんでした。");
-            return;
-        }
-        bounds = monitorInfo.rcMonitor;
-    }
-    else
-    {
-        const int resolution = m_Game->GetPreferences().GetCurrent().Resolution;
-        RECT rectangle{0, 0, PlayerPreferences::kResolutionWidths[resolution], PlayerPreferences::kResolutionHeights[resolution]};
-        if (!AdjustWindowRectExForDpi(&rectangle, kWindowStyle, FALSE, 0, GetDpiForWindow(m_Window)))
-        {
-            ReportFailure(L"DPI の更新に失敗しました。");
-            return;
-        }
-        bounds.right = bounds.left + rectangle.right - rectangle.left;
-        bounds.bottom = bounds.top + rectangle.bottom - rectangle.top;
-    }
-    if (!SetWindowPos(m_Window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left,
-        bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE))
-    {
-        ReportFailure(L"ウィンドウサイズの更新に失敗しました。");
-    }
-    m_IsFrameClockResetRequested = true;
-}
-
-void Application::ReportFailure(const wchar_t* text, HRESULT error, const std::string& detail)
-{
-    // ダイアログ中の再通知で同じエラーを重ねず、失敗後は描画を停止する。
-    if (m_IsFailed)
-    {
-        return;
-    }
-    m_IsFailed = true;
-    std::wstring message = BuildErrorMessage(text, detail);
-    wchar_t code[32]{};
-    swprintf_s(code, L"\nHRESULT: 0x%08lX", static_cast<unsigned long>(error));
-    message += code;
-    OutputDebugStringW(message.c_str());
-    MessageBoxW(m_Window, message.c_str(), kWindowTitle, MB_OK | MB_ICONERROR);
-    PostQuitMessage(EXIT_FAILURE);
 }
 
 LRESULT Application::HandleMessage(UINT message, WPARAM wParam, LPARAM lParam)
@@ -607,6 +465,137 @@ LRESULT CALLBACK Application::WindowProcedure(HWND window, UINT message, WPARAM 
     return DefWindowProcW(window, message, wParam, lParam);
 }
 
+// ===== 細部 =====
+
+bool Application::ToggleFullscreen()
+{
+    PlayerPreferencesController& preferences = m_Game->GetPreferences();
+    PlayerPreferencesData requested = preferences.GetCurrent();
+    if (preferences.HasPendingDisplaySettings())
+    {
+        requested = preferences.GetPendingDisplaySettings();
+    }
+    requested.WindowMode = (requested.WindowMode == 0) ? 1 : 0;
+    requested.Resolution = preferences.GetMaxResolution();
+    if (requested.WindowMode == 0 && requested.Resolution > 0)
+    {
+        --requested.Resolution;
+    }
+    preferences.RequestDisplaySettings(requested);
+    return true;
+}
+
+bool Application::ApplyDisplaySettings(const PlayerPreferencesData& preferences)
+{
+    MONITORINFO info{};
+    info.cbSize = sizeof(info);
+    const HMONITOR monitor = MonitorFromWindow(m_Window, MONITOR_DEFAULTTONEAREST);
+    if (!monitor || !GetMonitorInfoW(monitor, &info)) return false;
+    RECT previousBounds{};
+    if (!GetWindowRect(m_Window, &previousBounds)) return false;
+    const int previousResolution = m_AppliedResolution;
+    const bool wasFullscreen = m_IsFullscreen;
+    if (FAILED(m_Game->SetRenderSize(preferences.Resolution))) return false;
+
+    const auto restoreRenderSize = [this, previousResolution]()
+    {
+        const HRESULT result = m_Game->SetRenderSize(previousResolution);
+        if (FAILED(result))
+        {
+            m_DisplayRestoreError = result;
+        }
+    };
+    const bool isFullscreen = preferences.WindowMode == 1;
+    const DWORD style = isFullscreen ? WS_POPUP | WS_MINIMIZEBOX : kWindowStyle;
+    RECT bounds = info.rcMonitor;
+    if (!isFullscreen)
+    {
+        RECT rectangle{0, 0, PlayerPreferences::kResolutionWidths[preferences.Resolution],
+            PlayerPreferences::kResolutionHeights[preferences.Resolution]};
+        if (!AdjustWindowRectExForDpi(&rectangle, style, FALSE, 0, GetDpiForWindow(m_Window)))
+        {
+            restoreRenderSize();
+            return false;
+        }
+        const int width = rectangle.right - rectangle.left;
+        const int height = rectangle.bottom - rectangle.top;
+        const int monitorWidth = bounds.right - bounds.left;
+        const int monitorHeight = bounds.bottom - bounds.top;
+        if (width <= monitorWidth && height <= monitorHeight)
+        {
+            bounds.left += (monitorWidth - width) / 2;
+            bounds.top += (monitorHeight - height) / 2;
+        }
+        bounds.right = bounds.left + width;
+        bounds.bottom = bounds.top + height;
+    }
+    SetLastError(0);
+    const LONG_PTR previousStyle = SetWindowLongPtrW(m_Window, GWL_STYLE, style);
+    if (!previousStyle && GetLastError())
+    {
+        restoreRenderSize();
+        return false;
+    }
+    m_IsFullscreen = isFullscreen;
+    m_IsResizeFailed = false;
+    const bool isPositioned = SetWindowPos(m_Window, HWND_TOP, bounds.left, bounds.top, bounds.right - bounds.left,
+        bounds.bottom - bounds.top, SWP_FRAMECHANGED | SWP_SHOWWINDOW) != FALSE;
+    if (!isPositioned || m_IsResizeFailed)
+    {
+        m_IsFullscreen = wasFullscreen;
+        SetLastError(0);
+        const LONG_PTR restoredStyle = SetWindowLongPtrW(m_Window, GWL_STYLE, previousStyle);
+        const DWORD styleError = restoredStyle ? ERROR_SUCCESS : GetLastError();
+        const BOOL isWindowRestored = SetWindowPos(m_Window, HWND_TOP, previousBounds.left, previousBounds.top,
+            previousBounds.right - previousBounds.left, previousBounds.bottom - previousBounds.top,
+            SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+        const DWORD windowError = isWindowRestored ? ERROR_SUCCESS : GetLastError();
+        restoreRenderSize();
+        if (styleError != ERROR_SUCCESS || !isWindowRestored)
+        {
+            const DWORD error = (styleError != ERROR_SUCCESS) ? styleError : windowError;
+            m_DisplayRestoreError = (error != ERROR_SUCCESS) ? HRESULT_FROM_WIN32(error) : E_FAIL;
+        }
+        return false;
+    }
+    return !m_IsFailed;
+}
+
+void Application::UpdateWindowForDpi(const RECT& suggested)
+{
+    RECT bounds = suggested;
+    if (m_IsFullscreen)
+    {
+        MONITORINFO monitorInfo{};
+        monitorInfo.cbSize = sizeof(monitorInfo);
+        const HMONITOR monitor = MonitorFromRect(&suggested, MONITOR_DEFAULTTONEAREST);
+        if (!monitor || !GetMonitorInfoW(monitor, &monitorInfo))
+        {
+            ReportFailure(L"画面の情報を取得できませんでした。");
+            return;
+        }
+        bounds = monitorInfo.rcMonitor;
+    }
+    else
+    {
+        const int resolution = m_Game->GetPreferences().GetCurrent().Resolution;
+        RECT rectangle{0, 0, PlayerPreferences::kResolutionWidths[resolution], PlayerPreferences::kResolutionHeights[resolution]};
+        if (!AdjustWindowRectExForDpi(&rectangle, kWindowStyle, FALSE, 0, GetDpiForWindow(m_Window)))
+        {
+            ReportFailure(L"DPI の更新に失敗しました。");
+            return;
+        }
+        bounds.right = bounds.left + rectangle.right - rectangle.left;
+        bounds.bottom = bounds.top + rectangle.bottom - rectangle.top;
+    }
+    if (!SetWindowPos(m_Window, nullptr, bounds.left, bounds.top, bounds.right - bounds.left,
+        bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE))
+    {
+        ReportFailure(L"ウィンドウサイズの更新に失敗しました。");
+    }
+    m_IsFrameClockResetRequested = true;
+}
+
 void Application::UpdateMouseCapture(bool isEnabled)
 {
     isEnabled = isEnabled && GetForegroundWindow() == m_Window && !IsIconic(m_Window);
@@ -630,4 +619,21 @@ void Application::UpdateMouseCapture(bool isEnabled)
         SetCursor(LoadCursorW(nullptr, IDC_ARROW));
         m_IsMouseCaptured = false;
     }
+}
+
+void Application::ReportFailure(const wchar_t* text, HRESULT error, const std::string& detail)
+{
+    // ダイアログ中の再通知で同じエラーを重ねず、失敗後は描画を停止する。
+    if (m_IsFailed)
+    {
+        return;
+    }
+    m_IsFailed = true;
+    std::wstring message = BuildErrorMessage(text, detail);
+    wchar_t code[32]{};
+    swprintf_s(code, L"\nHRESULT: 0x%08lX", static_cast<unsigned long>(error));
+    message += code;
+    OutputDebugStringW(message.c_str());
+    MessageBoxW(m_Window, message.c_str(), kWindowTitle, MB_OK | MB_ICONERROR);
+    PostQuitMessage(EXIT_FAILURE);
 }

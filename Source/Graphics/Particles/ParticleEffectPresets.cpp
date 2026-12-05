@@ -17,6 +17,8 @@ namespace
     using Json = nlohmann::json;
     constexpr int kFormatVersion = 3;
 
+    // ----- 読み取りと検証 -----
+
     template <typename T>
     void ReadRange(const Json& object, const char* key, T& minValue, T& maxValue, const std::string& context)
     {
@@ -385,6 +387,8 @@ namespace
         return data;
     }
 
+    // ----- 書き込み（Debug のみ） -----
+
 #if defined(_DEBUG)
     nlohmann::ordered_json RangeJson(float minValue, float maxValue)
     {
@@ -465,6 +469,8 @@ namespace
 #endif
 }
 
+// ===== 読み込み =====
+
 bool ParticleEffectPresets::Load(const std::string& effectName, ParticleEffectData& outData, std::string& error)
 {
     error.clear();
@@ -503,6 +509,8 @@ bool ParticleEffectPresets::Preload(const std::string& effectName, const std::at
     }
     return !cancelled.load() && resources->LoadShader("shader/ParticleEffectVS.cso", "shader/ParticleEffectPS.cso", error);
 }
+
+// ===== 編集用（Debug のみ） =====
 
 #if defined(_DEBUG)
 bool ParticleEffectPresets::LoadDocument(Document& outDocument, std::string& error)

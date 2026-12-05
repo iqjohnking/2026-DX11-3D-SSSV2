@@ -26,6 +26,8 @@ namespace
     }
 }
 
+// ===== 準備 =====
+
 bool FootIK::Initialize(const Skeleton& skeleton, const RigDefinition& rig, const Settings& settings)
 {
     if (!settings.IsValid() || !std::isfinite(rig.ToesUpAxisLocal.x) || !std::isfinite(rig.ToesUpAxisLocal.y) ||
@@ -91,6 +93,8 @@ bool FootIK::IsLegChainValid(const Skeleton& skeleton, const Leg& leg)
         skeleton.Nodes[leg.Toes].ParentIndex == leg.Foot;
 }
 
+// ===== 毎フレーム =====
+
 void FootIK::Apply(
     const Skeleton& skeleton,
     std::vector<Matrix>& localPose,
@@ -149,6 +153,10 @@ void FootIK::Apply(
 
     WriteLocalPoseFromModelGlobals(skeleton, modelGlobals, localPose);
 }
+
+// ===== 細部 =====
+
+// ----- 足ごとの手順（Apply の呼び出し順） -----
 
 Vector3 FootIK::GetSamplePosition(const std::vector<Matrix>& modelGlobals, const Leg& leg) const
 {
@@ -503,6 +511,8 @@ void FootIK::CorrectFootContactAfterRotation(
         Vector3::Up);
     AlignFootToSurface(skeleton, modelGlobals, leg, surfaceNormal, rotationWeight);
 }
+
+// ----- 骨の向きと姿勢の計算 -----
 
 Vector3 FootIK::BuildForwardAxisLocal(
     const Skeleton& skeleton,

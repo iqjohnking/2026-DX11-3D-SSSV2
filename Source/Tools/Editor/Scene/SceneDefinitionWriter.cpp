@@ -22,6 +22,8 @@ namespace
     using Json = nlohmann::ordered_json;
     using JsonData::Number;
 
+    // ----- 値の書き出し -----
+
     Json Vector(const Vector3& value)
     {
         return Json::array({Number(value.x), Number(value.y), Number(value.z)});
@@ -48,6 +50,8 @@ namespace
         }
         throw std::runtime_error("Invalid V2 object type.");
     }
+
+    // ----- 区域設定の書き出し -----
 
     // 受け取った移動設定を JSON データに変換する。
     Json WriteMovement(const AreaMovementSettings& settings)
@@ -177,6 +181,8 @@ namespace
         return result;
     }
 }
+
+// ===== 書き出し =====
 
 // オブジェクト・Area・各設定をまとめて、ステージ全体の JSON データを作る。
 nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& definition)
