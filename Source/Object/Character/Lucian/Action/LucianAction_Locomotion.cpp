@@ -116,19 +116,16 @@ void LucianActionController::ApplyMovement(
 {
     CharacterMovementComponent& movement = m_Character.GetMovement();
     MoveStep step{stageCollision, movementInput, deltaTime, attackMoveSpeed};
+    // ----- 空中Action -----
     // 空中Actionは自身の移動だけを行う。通常移動の旋回・レール補正・ジャンプ先行入力は適用しない。
     if (IsAirAction(m_ActionState))
     {
         (this->*GetActionHooks(m_ActionState).Move)(step);
-        if (movement.IsGrounded())
-        {
-            m_HasUsedDoubleJump = false;
-            m_HasUsedAirDash = false;
-            m_AirAttackHopScale = 1.0f;
-        }
+        ResetAirAbilitiesIfGrounded();
         m_LocomotionSpeed = GetHorizontalSpeed(movement.GetVelocity());
         return;
     }
+    // ----- 歩法と速度の上限 -----
     const LucianActionSettings* groundSpeedSettings = &m_Character.m_ActionSettings.Jog;
     if (movementInput.IsWalkRequested)
     {
@@ -154,6 +151,7 @@ void LucianActionController::ApplyMovement(
     // Actionは水平速度だけを決める。停止・収刀・取消後に前の速度を残さない。
     Vector3 velocity = Vector3::Zero;
     bool isLocomotionVelocity = false;
+    // ----- 水平速度を決める -----
     // 地上Actionは自身の Move… が水平速度を決める。以下は排他でない状態（通常移動・止まる演出）。
     if (IsExclusive(m_ActionState))
     {
@@ -170,7 +168,7 @@ void LucianActionController::ApplyMovement(
         const LucianAnimationController& animationController = m_Character.m_AnimationController;
         if (m_IsRunToStopCarrying && animationController.IsTransitioning())
         {
-            // 走行・Jog との混合中：混合中の姿勢の腰（原地で揺れる走行の腰が混ざる）を Root Motion にすると、
+            // 走行との混合中：混合中の姿勢の腰（原地で揺れる走行の腰が混ざる）を Root Motion にすると、
             // 速さが一度 0 近くまで落ちてから滑り出す。放したときの速さから素材の出だしの速さへ滑らかに減速して運ぶ。
             // 腰は混合の初めの位置に固定されたまま（LucianAnimationController::CorrectPose）。素材の移動は使わない。
             const float stopSpeed = animationController.GetRunToStopStartSpeed() * m_Character.GetTransform().GetScale().x;
@@ -190,50 +188,8 @@ void LucianActionController::ApplyMovement(
         isRailAlignRequested = true;
         const LucianActionPhaseSettings* groundPhase = groundSpeed.FindPhase(LucianPhase::Main);
         canFallOffLedge = groundPhase && groundPhase->IsLedgeFallAllowed;
-        Vector3 direction = movementInput.Direction;
-        direction.y = 0.0f;
-        direction.Normalize();
-        Vector3 rotation = m_Character.GetTransform().GetRotation();
-        const float targetYaw = std::atan2(-direction.x, -direction.z);
-        const float maxTurn = DirectX::XMConvertToRadians(groundSpeed.TurnDegreesPerSecond) * deltaTime;
-        float movementYaw = targetYaw;
-        float speedScale = 1.0f;
-        if (movement.IsGrounded() && !isAxisConstrained && HasDirection(m_PreviousMoveDirection))
-        {
-            const float previousYaw = std::atan2(-m_PreviousMoveDirection.x, -m_PreviousMoveDirection.z);
-            float turnDelta = std::remainder(targetYaw - previousYaw, DirectX::XM_2PI);
-            if (std::abs(std::abs(turnDelta) - DirectX::XM_PI) < 0.001f)
-            {
-                turnDelta = DirectX::XM_PI * m_LastTurnSign;
-            }
-            else if (std::abs(turnDelta) > 0.001f)
-            {
-                m_LastTurnSign = (turnDelta > 0.0f) ? 1.0f : -1.0f;
-            }
-            movementYaw = previousYaw + std::clamp(turnDelta, -maxTurn, maxTurn);
-            direction = Vector3(-std::sin(movementYaw), 0.0f, -std::cos(movementYaw));
-            const float turnAmount = std::min(std::abs(turnDelta) / DirectX::XM_PIDIV2, 1.0f);
-            speedScale = 1.0f - (1.0f - groundSpeed.MinimumTurnSpeedScale) * turnAmount;
-        }
-        float facingDelta = std::remainder(movementYaw - rotation.y, DirectX::XM_2PI);
-        if (std::abs(std::abs(facingDelta) - DirectX::XM_PI) < 0.001f)
-        {
-            facingDelta = DirectX::XM_PI * m_LastTurnSign;
-        }
-        // 2D の軸上では途中の向きでカメラ正面・背面を向かないよう、軸の方向へ即座にそろえる。
-        rotation.y = isAxisConstrained ? movementYaw : rotation.y + std::clamp(facingDelta, -maxTurn * 2.0f, maxTurn * 2.0f);
-        m_Character.GetTransform().SetRotation(rotation);
-        if (movement.IsGrounded() && isAxisConstrained)
-        {
-            const float remainingYaw = std::remainder(targetYaw - rotation.y, DirectX::XM_2PI);
-            speedScale = std::max(std::cos(remainingYaw), 0.0f);
-        }
         isLocomotionVelocity = true;
-        m_LocomotionSpeed = StepLocomotionSpeed(m_LocomotionSpeed, speed, groundSpeed, deltaTime);
-        m_LocomotionDeceleration = groundSpeed.Deceleration;
-        m_LocomotionDirection = direction;
-        velocity = direction * m_LocomotionSpeed * speedScale;
-        m_PreviousMoveDirection = direction;
+        velocity = UpdateMoveInputVelocity(movementInput, groundSpeed, speed, isAxisConstrained, deltaTime);
     }
     else
     {
@@ -251,6 +207,7 @@ void LucianActionController::ApplyMovement(
         // Action・停止の速さを引き継ぐ。通常移動へ戻ったときは、この速さから加減速する。
         m_LocomotionSpeed = GetHorizontalSpeed(velocity);
     }
+    // ----- 移動する -----
     CharacterMovementComponent::MoveRequest request;
     request.HorizontalVelocity = velocity;
     request.IsJumpRequested = movementInput.IsJumpRequested;
@@ -262,13 +219,9 @@ void LucianActionController::ApplyMovement(
     request.IsRailAlignRequested = isRailAlignRequested;
     request.CanJumpAfterLedge = m_JumpGraceRemainingSeconds > 0.0f;
     movement.Update(m_Character.GetTransform(), stageCollision, request, deltaTime);
+    // ----- 移動後の後始末 -----
     m_IsDoubleJumpRequested = false;
-    if (movement.IsGrounded())
-    {
-        m_HasUsedDoubleJump = false;
-        m_HasUsedAirDash = false;
-        m_AirAttackHopScale = 1.0f;
-    }
+    ResetAirAbilitiesIfGrounded();
     // 着地前に押した跳躍の先行入力は、着地した更新の終了判定（TryConsumeBufferedAction）で始まる。
     if (movement.HasJumpedThisFrame())
     {
@@ -374,9 +327,9 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         m_Character.m_Playbacks[static_cast<std::size_t>(nextAnimation)] = nextPhaseSettings->Playback;
     }
-    // 走行・Jog から止まる演出へ入るときは、今振り出している足に合う方（元か左右鏡像）を選んでから始める。
+    // 走行から止まる演出へ入るときは、今振り出している足に合う方（元か左右鏡像）を選んでから始める。
     if (nextAnimation == Animation::RunToStop &&
-        (currentAnimation == Animation::Run || currentAnimation == Animation::Jog || currentAnimation == Animation::Walk))
+        (currentAnimation == Animation::Run || currentAnimation == Animation::Walk))
     {
         m_Character.m_AnimationController.SelectClipBySwingFoot(Animation::RunToStop);
     }
@@ -488,10 +441,9 @@ void LucianActionController::PrepareRunToStop(Animation currentAnimation, const 
             (animationController.GetClipRatio() - nextPhaseSettings->Playback.StartClipRatio) * animationController.GetFullClipSeconds(Animation::RunToStop));
     }
     m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
-    // 走行・Jog（放す途中の Walk も）から入るときは、混合の間を今の速さで運ぶ。
+    // 走行（放す途中の Walk も）から入るときは、混合の間を今の速さで運ぶ。
     // 前方回避からは回避自身が出だしの速さまで減速済みで、先行表示も済んでいるため運ばない。
-    m_IsRunToStopCarrying = currentAnimation == Animation::Run || currentAnimation == Animation::Jog ||
-        currentAnimation == Animation::Walk;
+    m_IsRunToStopCarrying = currentAnimation == Animation::Run || currentAnimation == Animation::Walk;
     m_RunToStopCarrySpeed = m_LocomotionSpeed;
     m_RunToStopCarryDirection = m_LocomotionDirection;
     m_RunToStopCarryDirection.y = 0.0f;
@@ -525,4 +477,66 @@ LucianAnimationState LucianActionController::GetGroundAnimation(const Input& inp
         return Animation::Run;
     }
     return Animation::Jog;
+}
+
+// 移動入力の方向へ曲線で旋回し、歩法の加減速で進む速度を返す。
+Vector3 LucianActionController::UpdateMoveInputVelocity(const MovementInput& movementInput,
+    const LucianActionSettings& groundSpeed, float speed, bool isAxisConstrained, float deltaTime)
+{
+    const CharacterMovementComponent& movement = m_Character.GetMovement();
+    Vector3 direction = movementInput.Direction;
+    direction.y = 0.0f;
+    direction.Normalize();
+    Vector3 rotation = m_Character.GetTransform().GetRotation();
+    const float targetYaw = std::atan2(-direction.x, -direction.z);
+    const float maxTurn = DirectX::XMConvertToRadians(groundSpeed.TurnDegreesPerSecond) * deltaTime;
+    float movementYaw = targetYaw;
+    float speedScale = 1.0f;
+    if (movement.IsGrounded() && !isAxisConstrained && HasDirection(m_PreviousMoveDirection))
+    {
+        const float previousYaw = std::atan2(-m_PreviousMoveDirection.x, -m_PreviousMoveDirection.z);
+        float turnDelta = std::remainder(targetYaw - previousYaw, DirectX::XM_2PI);
+        if (std::abs(std::abs(turnDelta) - DirectX::XM_PI) < 0.001f)
+        {
+            turnDelta = DirectX::XM_PI * m_LastTurnSign;
+        }
+        else if (std::abs(turnDelta) > 0.001f)
+        {
+            m_LastTurnSign = (turnDelta > 0.0f) ? 1.0f : -1.0f;
+        }
+        movementYaw = previousYaw + std::clamp(turnDelta, -maxTurn, maxTurn);
+        direction = Vector3(-std::sin(movementYaw), 0.0f, -std::cos(movementYaw));
+        const float turnAmount = std::min(std::abs(turnDelta) / DirectX::XM_PIDIV2, 1.0f);
+        speedScale = 1.0f - (1.0f - groundSpeed.MinimumTurnSpeedScale) * turnAmount;
+    }
+    float facingDelta = std::remainder(movementYaw - rotation.y, DirectX::XM_2PI);
+    if (std::abs(std::abs(facingDelta) - DirectX::XM_PI) < 0.001f)
+    {
+        facingDelta = DirectX::XM_PI * m_LastTurnSign;
+    }
+    // 2D の軸上では途中の向きでカメラ正面・背面を向かないよう、軸の方向へ即座にそろえる。
+    rotation.y = isAxisConstrained ? movementYaw : rotation.y + std::clamp(facingDelta, -maxTurn * 2.0f, maxTurn * 2.0f);
+    m_Character.GetTransform().SetRotation(rotation);
+    if (movement.IsGrounded() && isAxisConstrained)
+    {
+        const float remainingYaw = std::remainder(targetYaw - rotation.y, DirectX::XM_2PI);
+        speedScale = std::max(std::cos(remainingYaw), 0.0f);
+    }
+    m_LocomotionSpeed = StepLocomotionSpeed(m_LocomotionSpeed, speed, groundSpeed, deltaTime);
+    m_LocomotionDeceleration = groundSpeed.Deceleration;
+    m_LocomotionDirection = direction;
+    const Vector3 velocity = direction * m_LocomotionSpeed * speedScale;
+    m_PreviousMoveDirection = direction;
+    return velocity;
+}
+
+// 接地していれば、空中で使った二段ジャンプ・空中衝刺・空中攻撃の跳ね上がりを戻す。
+void LucianActionController::ResetAirAbilitiesIfGrounded()
+{
+    if (m_Character.GetMovement().IsGrounded())
+    {
+        m_HasUsedDoubleJump = false;
+        m_HasUsedAirDash = false;
+        m_AirAttackHopScale = 1.0f;
+    }
 }

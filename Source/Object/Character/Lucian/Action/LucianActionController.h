@@ -260,6 +260,9 @@ private:
         float attackMoveSpeed);
     bool UpdateLocomotionState(float deltaTime, const MovementInput& movementInput);
     void PrepareRunToStop(LucianAnimationState currentAnimation, const LucianActionPhaseSettings* nextPhaseSettings);
+    DirectX::SimpleMath::Vector3 UpdateMoveInputVelocity(const MovementInput& movementInput,
+        const LucianActionSettings& groundSpeed, float speed, bool isAxisConstrained, float deltaTime);
+    void ResetAirAbilitiesIfGrounded();
 
     // ===== 各Action（同名の LucianAction_*.cpp）=====
     // 開始（Begin…）、毎フレームの処理（Update・Move・CheckGround・Select…EarlyTransition）、細部の順に並べる。
