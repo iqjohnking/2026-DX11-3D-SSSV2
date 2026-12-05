@@ -148,33 +148,9 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
     const std::string textureDirectory(directory.begin(), directory.end());
     for (unsigned int i = 0; i < scene->mNumMaterials; ++i)
     {
-        const aiMaterial& material = *scene->mMaterials[i];
-        ModelMaterialData data;
-        data.Name = material.GetName().C_Str();
-        data.Parameters = AssimpConverter::ToMaterial(material);
+        // 静的モデルと同じ材質の読み方を使う。画像だけ失敗しても骨格・形状を保持する。
+        ModelMaterialData data = AssimpConverter::ToMaterialData(*scene, *scene->mMaterials[i], textureDirectory, result.Warnings);
         data.Parameters.FaceSDFEnable = data.Name == "MAT_FaceSDF";
-        // 静的モデルと同じパス解決を使う。画像だけ失敗しても骨格・形状を保持する。
-        if (material.GetTextureCount(aiTextureType_DIFFUSE) > 0)
-        {
-            aiString texture;
-            if (material.GetTexture(aiTextureType_DIFFUSE, 0, &texture) == AI_SUCCESS)
-            {
-                std::string textureError;
-                data.DiffuseTexture = AssimpConverter::ToTextureSource(
-                    *scene,
-                    texture.C_Str(),
-                    textureDirectory,
-                    textureError);
-                if (!data.DiffuseTexture)
-                {
-                    result.Warnings.push_back("Material " + data.Name + ": " + textureError);
-                }
-            }
-            else
-            {
-                result.Warnings.push_back("Material " + data.Name + ": diffuse texture reference is invalid.");
-            }
-        }
         result.Materials.push_back(std::move(data));
     }
 

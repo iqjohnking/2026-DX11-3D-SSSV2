@@ -187,6 +187,40 @@ std::optional<TextureSource> ToTextureSource(
     return result;
 }
 
+ModelMaterialData ToMaterialData(
+    const aiScene& scene,
+    const aiMaterial& material,
+    const std::string& textureDirectory,
+    std::vector<std::string>& outWarnings)
+{
+    ModelMaterialData data;
+    data.Name = material.GetName().C_Str();
+    data.Parameters = ToMaterial(material);
+    // 第一版は diffuse の先頭スロットだけを使用する。失敗しても別のスロットへ切り替えない。
+    if (material.GetTextureCount(aiTextureType_DIFFUSE) > 0)
+    {
+        aiString path;
+        if (material.GetTexture(aiTextureType_DIFFUSE, 0, &path) == AI_SUCCESS)
+        {
+            std::string textureError;
+            data.DiffuseTexture = ToTextureSource(
+                scene,
+                path.C_Str(),
+                textureDirectory,
+                textureError);
+            if (!data.DiffuseTexture)
+            {
+                outWarnings.push_back("Material " + data.Name + ": " + textureError);
+            }
+        }
+        else
+        {
+            outWarnings.push_back("Material " + data.Name + ": diffuse texture reference is invalid.");
+        }
+    }
+    return data;
+}
+
 Vertex3D ToVertex(const aiMesh& mesh, unsigned int vertexIndex)
 {
     Vertex3D vertex{};

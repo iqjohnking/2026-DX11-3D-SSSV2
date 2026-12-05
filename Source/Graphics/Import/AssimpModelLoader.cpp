@@ -54,33 +54,7 @@ std::optional<ModelData> Load(const std::string& filename, std::string& error, c
     result.Materials.reserve(scene->mNumMaterials);
     for (unsigned int i = 0; i < scene->mNumMaterials; ++i)
     {
-        const aiMaterial& material = *scene->mMaterials[i];
-        ModelMaterialData data;
-        data.Name = material.GetName().C_Str();
-        data.Parameters = AssimpConverter::ToMaterial(material);
-        // 第一版は diffuse の先頭スロットだけを使用する。失敗しても別のスロットへ切り替えない。
-        if (material.GetTextureCount(aiTextureType_DIFFUSE) > 0)
-        {
-            aiString path;
-            if (material.GetTexture(aiTextureType_DIFFUSE, 0, &path) == AI_SUCCESS)
-            {
-                std::string textureError;
-                data.DiffuseTexture = AssimpConverter::ToTextureSource(
-                    *scene,
-                    path.C_Str(),
-                    textureDirectory,
-                    textureError);
-                if (!data.DiffuseTexture)
-                {
-                    result.Warnings.push_back("Material " + data.Name + ": " + textureError);
-                }
-            }
-            else
-            {
-                result.Warnings.push_back("Material " + data.Name + ": diffuse texture reference is invalid.");
-            }
-        }
-        result.Materials.push_back(std::move(data));
+        result.Materials.push_back(AssimpConverter::ToMaterialData(*scene, *scene->mMaterials[i], textureDirectory, result.Warnings));
     }
 
     result.Meshes.reserve(scene->mNumMeshes);
