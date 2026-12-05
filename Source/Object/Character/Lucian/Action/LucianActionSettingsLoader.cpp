@@ -13,6 +13,7 @@
 #include "File/JsonData.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
 
+// ===== 読み込み =====
 namespace
 {
     using Json = nlohmann::json;
@@ -542,6 +543,7 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
     return result;
 }
 
+// ===== 書き込み（Debug のみ） =====
 #if defined(_DEBUG)
 namespace
 {

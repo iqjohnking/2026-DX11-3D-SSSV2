@@ -29,6 +29,7 @@
 #include "File/AssetPath.h"
 #endif
 
+// ===== 読み込み =====
 namespace
 {
     using Json = nlohmann::json;
@@ -107,10 +108,7 @@ namespace
         JsonData::Read(object, "footIKMinContactRange", animationDefinition.FootIKMinContactRange, context);
         JsonData::Read(object, "modelYawOffsetDegrees", animationDefinition.ModelYawOffsetDegrees, context);
     }
-}
 
-namespace
-{
     void ReadMovement(const Json& document, LucianCharacterData& data, const std::string& context)
     {
         const Json& movement = JsonData::Object(document, "movement", context);
@@ -725,6 +723,7 @@ bool LucianDataLoader::LoadAnimationDefinitions(LucianAnimationDefinitionSet& ou
     }
 }
 
+// ===== 書き込み（Debug のみ） =====
 #if defined(_DEBUG)
 namespace
 {
@@ -940,6 +939,7 @@ bool LucianDataLoader::SaveAnimationDefinitions(const LucianAnimationDefinitionS
 }
 #endif
 
+// ===== 検証 =====
 bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& actionSettingsSet, std::string& error)
 {
     error.clear();

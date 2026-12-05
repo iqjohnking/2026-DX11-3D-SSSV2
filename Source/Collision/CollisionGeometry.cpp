@@ -287,7 +287,261 @@ BoundingCapsule TranslateCapsule(const BoundingCapsule& capsule, const Vector3& 
     moved.EndPoint += displacement;
     return moved;
 }
+
+template <class VertexType, class PositionAccessor>
+BoundingBoxAABB CalcVertexBounds(const std::vector<VertexType>& vertices, PositionAccessor positionOf)
+{
+    if (vertices.empty())
+    {
+        return BoundingBoxAABB{};
+    }
+    BoundingBoxAABB bounds{};
+    bounds.Min = bounds.Max = positionOf(vertices.front());
+    for (const Vector3& vertex : vertices)
+    {
+        const Vector3& position = positionOf(vertex);
+        bounds.Min.x = std::min(bounds.Min.x, position.x);
+        bounds.Min.y = std::min(bounds.Min.y, position.y);
+        bounds.Min.z = std::min(bounds.Min.z, position.z);
+        bounds.Max.x = std::max(bounds.Max.x, position.x);
+        bounds.Max.y = std::max(bounds.Max.y, position.y);
+        bounds.Max.z = std::max(bounds.Max.z, position.z);
+    }
+    return bounds;
 }
+}
+
+// ===== 形状を作る =====
+
+BoundingBoxAABB SetAABB(const Vector3& centerPosition, float width, float height, float depth)
+{
+    width = std::abs(width);
+    height = std::abs(height);
+    depth = std::abs(depth);
+
+    BoundingBoxAABB aabb{};
+    aabb.Min =
+        Vector3(centerPosition.x - width * 0.5f, centerPosition.y - height * 0.5f, centerPosition.z - depth * 0.5f);
+
+    aabb.Max =
+        Vector3(centerPosition.x + width * 0.5f, centerPosition.y + height * 0.5f, centerPosition.z + depth * 0.5f);
+
+    return aabb;
+}
+
+BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerPosition, float width, float height, float depth)
+{
+    const Matrix rotationMatrix = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
+    return SetOBB(rotationMatrix, centerPosition, width, height, depth);
+}
+
+BoundingBoxOBB SetOBB(const Matrix& rotation, const Vector3& centerPosition, float width, float height, float depth)
+{
+    BoundingBoxOBB obb{};
+
+    obb.Center = Vector3(0.0f, 0.0f, 0.0f);
+    obb.WorldCenter = centerPosition;
+
+    obb.LengthX = std::abs(width);
+    obb.LengthY = std::abs(height);
+    obb.LengthZ = std::abs(depth);
+
+    obb.AxisX = SafeNormalize(Vector3(rotation._11, rotation._12, rotation._13));
+    obb.AxisY = SafeNormalize(Vector3(rotation._21, rotation._22, rotation._23));
+    obb.AxisZ = SafeNormalize(Vector3(rotation._31, rotation._32, rotation._33));
+
+    return obb;
+}
+
+BoundingBoxOBB SetOBBFromAABB(
+    const BoundingBoxAABB& localAABB,
+    const Vector3& position,
+    const Vector3& rotation,
+    const Vector3& scale)
+{
+    Vector3 localCenter = (localAABB.Min + localAABB.Max) * 0.5f;
+    Vector3 localSize = localAABB.Max - localAABB.Min;
+
+    Matrix scaleMatrix = Matrix::CreateScale(scale.x, scale.y, scale.z);
+    Matrix rotationMatrix = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
+    Matrix translationMatrix = Matrix::CreateTranslation(position.x, position.y, position.z);
+    Matrix worldMatrix = scaleMatrix * rotationMatrix * translationMatrix;
+
+    Vector3 worldCenter = Vector3::Transform(localCenter, worldMatrix);
+
+    return SetOBB(rotation, worldCenter, localSize.x * scale.x, localSize.y * scale.y, localSize.z * scale.z);
+}
+
+RampCollider SetRamp(
+    const Vector3& basePosition,
+    float yaw,
+    float width,
+    float height,
+    float bottomLength,
+    float topLength,
+    float topPosition)
+{
+    return SetRamp(basePosition, Matrix::CreateFromYawPitchRoll(yaw, 0.0f, 0.0f), width, height, bottomLength, topLength, topPosition);
+}
+
+RampCollider SetRamp(
+    const Vector3& basePosition,
+    const Matrix& rotation,
+    float width,
+    float height,
+    float bottomLength,
+    float topLength,
+    float topPosition)
+{
+    RampCollider ramp;
+    ramp.Width = std::max(width, kEpsilon);
+    ramp.Height = std::max(height, kEpsilon);
+    ramp.BottomLength = std::max(bottomLength, kEpsilon);
+    ramp.TopLength = std::clamp(topLength, kEpsilon, ramp.BottomLength);
+    ramp.TopPosition = std::clamp(topPosition, 0.0f, 1.0f);
+    ramp.BasePosition = basePosition;
+    ramp.BroadPhaseBounds = SetOBB(rotation, basePosition, ramp.Width, ramp.Height, ramp.BottomLength);
+    ramp.BroadPhaseBounds.WorldCenter = basePosition + ramp.BroadPhaseBounds.AxisY * (ramp.Height * 0.5f);
+    const float bottomStartZ = -ramp.BottomLength * 0.5f;
+    const float bottomEndZ = ramp.BottomLength * 0.5f;
+    const float topStartZ = bottomStartZ + (ramp.BottomLength - ramp.TopLength) * ramp.TopPosition;
+    const float topEndZ = topStartZ + ramp.TopLength;
+    const float halfWidth = ramp.Width * 0.5f;
+    ramp.Vertices = {
+        RampLocalToWorld(ramp, -halfWidth, 0.0f, bottomStartZ),
+        RampLocalToWorld(ramp, halfWidth, 0.0f, bottomStartZ),
+        RampLocalToWorld(ramp, halfWidth, 0.0f, bottomEndZ),
+        RampLocalToWorld(ramp, -halfWidth, 0.0f, bottomEndZ),
+        RampLocalToWorld(ramp, -halfWidth, ramp.Height, topStartZ),
+        RampLocalToWorld(ramp, halfWidth, ramp.Height, topStartZ),
+        RampLocalToWorld(ramp, halfWidth, ramp.Height, topEndZ),
+        RampLocalToWorld(ramp, -halfWidth, ramp.Height, topEndZ),
+    };
+
+    Vector3 interior = Vector3::Zero;
+    for (const Vector3& vertex : ramp.Vertices)
+    {
+        interior += vertex;
+    }
+    interior /= static_cast<float>(ramp.Vertices.size());
+    constexpr std::size_t planeVertices[RampCollider::PlaneCount][3] = {
+        {0, 1, 4}, 
+        {3, 7, 2}, 
+        {4, 5, 7}, 
+        {0, 3, 1}, 
+        {0, 4, 3}, 
+        {1, 2, 5}, 
+    };
+    for (std::size_t planeIndex = 0; planeIndex < RampCollider::PlaneCount; ++planeIndex)
+    {
+        const Vector3& a = ramp.Vertices[planeVertices[planeIndex][0]];
+        const Vector3& b = ramp.Vertices[planeVertices[planeIndex][1]];
+        const Vector3& c = ramp.Vertices[planeVertices[planeIndex][2]];
+        Vector3 normal = (b - a).Cross(c - a);
+        normal.Normalize();
+        if (normal.Dot(interior - a) > 0.0f)
+        {
+            normal *= -1.0f;
+        }
+        ramp.Planes[planeIndex] = CollisionPlane{a, normal};
+    }
+    return ramp;
+}
+
+BoundingBoxAABB CalcAABB(const std::vector<Vector3>& vertices)
+{
+    return CalcVertexBounds(vertices, [](const Vector3& vertex) -> const Vector3& { return vertex; });
+}
+
+BoundingBoxAABB CalcAABB(const std::vector<Vector3>& vertices, const Matrix& worldMatrix)
+{
+    if (vertices.empty())
+    {
+        return BoundingBoxAABB{};
+    }
+
+    std::vector<Vector3> transformedVertices;
+    transformedVertices.reserve(vertices.size());
+
+    for (const Vector3& vertex : vertices)
+    {
+        transformedVertices.emplace_back(Vector3::Transform(vertex, worldMatrix));
+    }
+
+    return CalcAABB(transformedVertices);
+}
+
+BoundingBoxAABB TransformAABB(const BoundingBoxAABB& localAABB, const Matrix& worldMatrix)
+{
+    std::vector<Vector3> corners = GetCorners(localAABB);
+    return CalcAABB(corners, worldMatrix);
+}
+
+CollisionBoundingSphere CalcBoundingSphere(const std::vector<Vector3>& vertices)
+{
+    CollisionBoundingSphere sphere{};
+
+    if (vertices.empty())
+    {
+        return sphere;
+    }
+
+    BoundingBoxAABB aabb = CalcAABB(vertices);
+    sphere.Center = (aabb.Min + aabb.Max) * 0.5f;
+
+    float maxDistSq = 0.0f;
+    for (const Vector3& vertex : vertices)
+    {
+        maxDistSq = std::max(maxDistSq, (vertex - sphere.Center).LengthSquared());
+    }
+
+    sphere.Radius = std::sqrt(maxDistSq);
+    return sphere;
+}
+
+CollisionBoundingSphere CalcBoundingSphere(const std::vector<Vector3>& vertices, const Matrix& worldMatrix)
+{
+    if (vertices.empty())
+    {
+        return CollisionBoundingSphere{};
+    }
+
+    std::vector<Vector3> transformedVertices;
+    transformedVertices.reserve(vertices.size());
+
+    for (const Vector3& vertex : vertices)
+    {
+        transformedVertices.emplace_back(Vector3::Transform(vertex, worldMatrix));
+    }
+
+    return CalcBoundingSphere(transformedVertices);
+}
+
+std::vector<Vector3> GetCorners(const BoundingBoxAABB& box)
+{
+    return {
+        Vector3(box.Min.x, box.Min.y, box.Min.z), Vector3(box.Max.x, box.Min.y, box.Min.z),
+        Vector3(box.Min.x, box.Max.y, box.Min.z), Vector3(box.Max.x, box.Max.y, box.Min.z),
+        Vector3(box.Min.x, box.Min.y, box.Max.z), Vector3(box.Max.x, box.Min.y, box.Max.z),
+        Vector3(box.Min.x, box.Max.y, box.Max.z), Vector3(box.Max.x, box.Max.y, box.Max.z),
+    };
+}
+
+std::vector<Vector3> GetCornersOBB(const BoundingBoxOBB& obb)
+{
+    Vector3 halfX = obb.AxisX * (obb.LengthX * 0.5f);
+    Vector3 halfY = obb.AxisY * (obb.LengthY * 0.5f);
+    Vector3 halfZ = obb.AxisZ * (obb.LengthZ * 0.5f);
+    Vector3 center = obb.WorldCenter;
+
+    return {
+        center - halfX - halfY - halfZ, center + halfX - halfY - halfZ, center - halfX + halfY - halfZ,
+        center + halfX + halfY - halfZ, center - halfX - halfY + halfZ, center + halfX - halfY + halfZ,
+        center - halfX + halfY + halfZ, center + halfX + halfY + halfZ,
+    };
+}
+
+// ===== 点・線分との距離と最近点 =====
 
 float CalcPointLineDist(const Vector3& point, const Segment& segment, Vector3& intersectionPoint, float& t)
 {
@@ -390,6 +644,47 @@ float SignedDistancePointPlane(const Vector3& point, const CollisionPlane& plane
     return (point - plane.Point).Dot(normal);
 }
 
+void ClosestPtPointAABB(const Vector3& point, const BoundingBoxAABB& aabb, Vector3& answer)
+{
+    answer.x = ClampFloat(point.x, aabb.Min.x, aabb.Max.x);
+    answer.y = ClampFloat(point.y, aabb.Min.y, aabb.Max.y);
+    answer.z = ClampFloat(point.z, aabb.Min.z, aabb.Max.z);
+}
+
+float SqDistPointAABB(const Vector3& point, const BoundingBoxAABB& aabb)
+{
+    Vector3 closestPoint{};
+    ClosestPtPointAABB(point, aabb, closestPoint);
+    return (point - closestPoint).LengthSquared();
+}
+
+void ClosestPtPointOBB(const Vector3& point, const BoundingBoxOBB& obb, Vector3& answer)
+{
+    Vector3 diff = point - obb.WorldCenter;
+    answer = obb.WorldCenter;
+
+    float distanceX = diff.Dot(obb.AxisX);
+    float distanceY = diff.Dot(obb.AxisY);
+    float distanceZ = diff.Dot(obb.AxisZ);
+
+    distanceX = ClampFloat(distanceX, -obb.LengthX * 0.5f, obb.LengthX * 0.5f);
+    distanceY = ClampFloat(distanceY, -obb.LengthY * 0.5f, obb.LengthY * 0.5f);
+    distanceZ = ClampFloat(distanceZ, -obb.LengthZ * 0.5f, obb.LengthZ * 0.5f);
+
+    answer += obb.AxisX * distanceX;
+    answer += obb.AxisY * distanceY;
+    answer += obb.AxisZ * distanceZ;
+}
+
+float DistPointOBB(const Vector3& point, const BoundingBoxOBB& obb)
+{
+    Vector3 closestPoint{};
+    ClosestPtPointOBB(point, obb, closestPoint);
+    return (closestPoint - point).Length();
+}
+
+// ===== 形状どうしの重なり =====
+
 bool IsCollisionSphere(const CollisionBoundingSphere& p1, const CollisionBoundingSphere& p2)
 {
     float radiusSum = p1.Radius + p2.Radius;
@@ -428,135 +723,10 @@ bool IsCollisionAABB(const BoundingBoxAABB& p1, const BoundingBoxAABB& p2)
     return true;
 }
 
-BoundingBoxAABB SetAABB(const Vector3& centerPosition, float width, float height, float depth)
-{
-    width = std::abs(width);
-    height = std::abs(height);
-    depth = std::abs(depth);
-
-    BoundingBoxAABB aabb{};
-    aabb.Min =
-        Vector3(centerPosition.x - width * 0.5f, centerPosition.y - height * 0.5f, centerPosition.z - depth * 0.5f);
-
-    aabb.Max =
-        Vector3(centerPosition.x + width * 0.5f, centerPosition.y + height * 0.5f, centerPosition.z + depth * 0.5f);
-
-    return aabb;
-}
-
-void ClosestPtPointAABB(const Vector3& point, const BoundingBoxAABB& aabb, Vector3& answer)
-{
-    answer.x = ClampFloat(point.x, aabb.Min.x, aabb.Max.x);
-    answer.y = ClampFloat(point.y, aabb.Min.y, aabb.Max.y);
-    answer.z = ClampFloat(point.z, aabb.Min.z, aabb.Max.z);
-}
-
-float SqDistPointAABB(const Vector3& point, const BoundingBoxAABB& aabb)
-{
-    Vector3 closestPoint{};
-    ClosestPtPointAABB(point, aabb, closestPoint);
-    return (point - closestPoint).LengthSquared();
-}
-
 bool IsCollisionSphereAABB(const CollisionBoundingSphere& sphere, const BoundingBoxAABB& aabb)
 {
     float sqDist = SqDistPointAABB(sphere.Center, aabb);
     return sqDist <= sphere.Radius * sphere.Radius;
-}
-
-bool CollisionSegmentAABB(const Segment& segment, const BoundingBoxAABB& aabb, float* hitT)
-{
-    Vector3 direction = segment.EndPoint - segment.StartPoint;
-    float tMin = 0.0f;
-    float tMax = 1.0f;
-
-    if (!IntersectSlab(segment.StartPoint.x, direction.x, aabb.Min.x, aabb.Max.x, tMin, tMax))
-    {
-        return false;
-    }
-    if (!IntersectSlab(segment.StartPoint.y, direction.y, aabb.Min.y, aabb.Max.y, tMin, tMax))
-    {
-        return false;
-    }
-    if (!IntersectSlab(segment.StartPoint.z, direction.z, aabb.Min.z, aabb.Max.z, tMin, tMax))
-    {
-        return false;
-    }
-
-    if (hitT != nullptr)
-    {
-        *hitT = tMin;
-    }
-
-    return true;
-}
-
-void ClosestPtPointOBB(const Vector3& point, const BoundingBoxOBB& obb, Vector3& answer)
-{
-    Vector3 diff = point - obb.WorldCenter;
-    answer = obb.WorldCenter;
-
-    float distanceX = diff.Dot(obb.AxisX);
-    float distanceY = diff.Dot(obb.AxisY);
-    float distanceZ = diff.Dot(obb.AxisZ);
-
-    distanceX = ClampFloat(distanceX, -obb.LengthX * 0.5f, obb.LengthX * 0.5f);
-    distanceY = ClampFloat(distanceY, -obb.LengthY * 0.5f, obb.LengthY * 0.5f);
-    distanceZ = ClampFloat(distanceZ, -obb.LengthZ * 0.5f, obb.LengthZ * 0.5f);
-
-    answer += obb.AxisX * distanceX;
-    answer += obb.AxisY * distanceY;
-    answer += obb.AxisZ * distanceZ;
-}
-
-float DistPointOBB(const Vector3& point, const BoundingBoxOBB& obb)
-{
-    Vector3 closestPoint{};
-    ClosestPtPointOBB(point, obb, closestPoint);
-    return (closestPoint - point).Length();
-}
-
-BoundingBoxOBB SetOBB(const Vector3& rotation, const Vector3& centerPosition, float width, float height, float depth)
-{
-    const Matrix rotationMatrix = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
-    return SetOBB(rotationMatrix, centerPosition, width, height, depth);
-}
-
-BoundingBoxOBB SetOBB(const Matrix& rotation, const Vector3& centerPosition, float width, float height, float depth)
-{
-    BoundingBoxOBB obb{};
-
-    obb.Center = Vector3(0.0f, 0.0f, 0.0f);
-    obb.WorldCenter = centerPosition;
-
-    obb.LengthX = std::abs(width);
-    obb.LengthY = std::abs(height);
-    obb.LengthZ = std::abs(depth);
-
-    obb.AxisX = SafeNormalize(Vector3(rotation._11, rotation._12, rotation._13));
-    obb.AxisY = SafeNormalize(Vector3(rotation._21, rotation._22, rotation._23));
-    obb.AxisZ = SafeNormalize(Vector3(rotation._31, rotation._32, rotation._33));
-
-    return obb;
-}
-
-BoundingBoxOBB SetOBBFromAABB(
-    const BoundingBoxAABB& localAABB,
-    const Vector3& position,
-    const Vector3& rotation,
-    const Vector3& scale)
-{
-    Vector3 localCenter = (localAABB.Min + localAABB.Max) * 0.5f;
-    Vector3 localSize = localAABB.Max - localAABB.Min;
-
-    Matrix scaleMatrix = Matrix::CreateScale(scale.x, scale.y, scale.z);
-    Matrix rotationMatrix = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
-    Matrix translationMatrix = Matrix::CreateTranslation(position.x, position.y, position.z);
-    Matrix worldMatrix = scaleMatrix * rotationMatrix * translationMatrix;
-
-    Vector3 worldCenter = Vector3::Transform(localCenter, worldMatrix);
-
-    return SetOBB(rotation, worldCenter, localSize.x * scale.x, localSize.y * scale.y, localSize.z * scale.z);
 }
 
 bool IsCollisionSphereOBB(const CollisionBoundingSphere& sphere, const BoundingBoxOBB& obb)
@@ -610,6 +780,17 @@ bool IsCollisionCapsule(const BoundingCapsule& caps1, const BoundingCapsule& cap
     return distance <= radiusSum;
 }
 
+bool IsCollisionSphereCapsule(const CollisionBoundingSphere& sphere, const BoundingCapsule& capsule)
+{
+    Segment segment{capsule.StartPoint, capsule.EndPoint};
+    Vector3 closestPoint{};
+    float t = 0.0f;
+    float distance = CalcPointSegmentDist(sphere.Center, segment, closestPoint, t);
+
+    float radiusSum = sphere.Radius + capsule.Radius;
+    return distance <= radiusSum;
+}
+
 bool IsCollisionCylinder(const BoundingCylinder& cylinderA, const BoundingCylinder& cylinderB)
 {
     const float deltaX = cylinderA.Center.x - cylinderB.Center.x;
@@ -639,16 +820,96 @@ bool IsCollisionCapsuleCylinderApprox(const BoundingCapsule& capsule, const Boun
            IsCollisionSphereCylinder({capsule.EndPoint, capsule.Radius}, cylinder);
 }
 
-bool IsCollisionSphereCapsule(const CollisionBoundingSphere& sphere, const BoundingCapsule& capsule)
+bool IsCollisionCapsuleAABBApprox(const BoundingCapsule& capsule, const BoundingBoxAABB& aabb)
 {
-    Segment segment{capsule.StartPoint, capsule.EndPoint};
-    Vector3 closestPoint{};
-    float t = 0.0f;
-    float distance = CalcPointSegmentDist(sphere.Center, segment, closestPoint, t);
+    Vector3 center = (capsule.StartPoint + capsule.EndPoint) * 0.5f;
 
-    float radiusSum = sphere.Radius + capsule.Radius;
-    return distance <= radiusSum;
+    CollisionBoundingSphere s0{capsule.StartPoint, capsule.Radius};
+    CollisionBoundingSphere s1{center, capsule.Radius};
+    CollisionBoundingSphere s2{capsule.EndPoint, capsule.Radius};
+
+    return IsCollisionSphereAABB(s0, aabb) || IsCollisionSphereAABB(s1, aabb) || IsCollisionSphereAABB(s2, aabb);
 }
+
+bool IsCollisionCapsuleOBBApprox(const BoundingCapsule& capsule, const BoundingBoxOBB& obb)
+{
+    Vector3 center = (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+
+    CollisionBoundingSphere s0{capsule.StartPoint, capsule.Radius};
+    CollisionBoundingSphere s1{center, capsule.Radius};
+    CollisionBoundingSphere s2{capsule.EndPoint, capsule.Radius};
+
+    return IsCollisionSphereOBB(s0, obb) || IsCollisionSphereOBB(s1, obb) || IsCollisionSphereOBB(s2, obb);
+}
+
+bool IsCollisionCapsuleQuad(const BoundingCapsule& capsule, const QuadCollider& quad)
+{
+    Vector3 segmentPoint, trianglePoint;
+    const Segment segment{ capsule.StartPoint, capsule.EndPoint };
+    if (CollisionSegmentQuad(segment, quad.Corners.data()))
+    {
+        return true;
+    }
+    return SqDistSegmentTriangle(
+        segment,
+        quad.Corners[0],
+        quad.Corners[1],
+        quad.Corners[2],
+        segmentPoint,
+        trianglePoint) <= capsule.Radius * capsule.Radius ||
+           SqDistSegmentTriangle(
+               segment,
+               quad.Corners[0],
+               quad.Corners[2],
+               quad.Corners[3],
+               segmentPoint,
+               trianglePoint) <= capsule.Radius * capsule.Radius;
+}
+
+bool IsCollisionSphereQuad(const CollisionBoundingSphere& sphere, const QuadCollider& quad)
+{
+    return IsCollisionCapsuleQuad({ sphere.Center, sphere.Center, sphere.Radius }, quad);
+}
+
+// ===== 平面との重なり =====
+
+bool IsCollisionSpherePlane(const CollisionBoundingSphere& sphere, const CollisionPlane& plane)
+{
+    return std::abs(SignedDistancePointPlane(sphere.Center, plane)) <= sphere.Radius;
+}
+
+bool IsCollisionAABBPlane(const BoundingBoxAABB& aabb, const CollisionPlane& plane)
+{
+    Vector3 normal = GetPlaneNormal(plane);
+    Vector3 center = (aabb.Min + aabb.Max) * 0.5f;
+    Vector3 extents = (aabb.Max - aabb.Min) * 0.5f;
+
+    float radius = extents.x * std::abs(normal.x) + extents.y * std::abs(normal.y) + extents.z * std::abs(normal.z);
+
+    float distance = std::abs(SignedDistancePointPlane(center, plane));
+    return distance <= radius;
+}
+
+bool IsCollisionOBBPlane(const BoundingBoxOBB& obb, const CollisionPlane& plane)
+{
+    Vector3 normal = GetPlaneNormal(plane);
+    float radius = ProjectOBB(obb, normal);
+    float distance = std::abs(SignedDistancePointPlane(obb.WorldCenter, plane));
+    return distance <= radius;
+}
+
+bool IsCollisionCapsulePlane(const BoundingCapsule& capsule, const CollisionPlane& plane)
+{
+    float d0 = SignedDistancePointPlane(capsule.StartPoint, plane);
+    float d1 = SignedDistancePointPlane(capsule.EndPoint, plane);
+
+    float minDistance = std::min(d0, d1) - capsule.Radius;
+    float maxDistance = std::max(d0, d1) + capsule.Radius;
+
+    return minDistance <= 0.0f && maxDistance >= 0.0f;
+}
+
+// ===== 線分との交差（射線・視線） =====
 
 bool CollisionSegmentSphere(const Segment& segment, const CollisionBoundingSphere& sphere, float* hitT)
 {
@@ -739,169 +1000,30 @@ bool CollisionSegmentCapsule(const Segment& segment, const BoundingCapsule& caps
     return true;
 }
 
-bool IsCollisionSpherePlane(const CollisionBoundingSphere& sphere, const CollisionPlane& plane)
+bool CollisionSegmentAABB(const Segment& segment, const BoundingBoxAABB& aabb, float* hitT)
 {
-    return std::abs(SignedDistancePointPlane(sphere.Center, plane)) <= sphere.Radius;
-}
-
-bool CollisionSegmentPlane(const Segment& segment, const CollisionPlane& plane, Vector3* hitPoint, float* hitT)
-{
-    Vector3 normal = GetPlaneNormal(plane);
     Vector3 direction = segment.EndPoint - segment.StartPoint;
-    float denom = direction.Dot(normal);
+    float tMin = 0.0f;
+    float tMax = 1.0f;
 
-    if (std::abs(denom) <= kEpsilon)
+    if (!IntersectSlab(segment.StartPoint.x, direction.x, aabb.Min.x, aabb.Max.x, tMin, tMax))
     {
-        float dist = SignedDistancePointPlane(segment.StartPoint, plane);
-        if (std::abs(dist) <= kEpsilon)
-        {
-            if (hitPoint != nullptr)
-            {
-                *hitPoint = segment.StartPoint;
-            }
-            if (hitT != nullptr)
-            {
-                *hitT = 0.0f;
-            }
-            return true;
-        }
         return false;
     }
-
-    float t = (plane.Point - segment.StartPoint).Dot(normal) / denom;
-    if (t < 0.0f || t > 1.0f)
+    if (!IntersectSlab(segment.StartPoint.y, direction.y, aabb.Min.y, aabb.Max.y, tMin, tMax))
+    {
+        return false;
+    }
+    if (!IntersectSlab(segment.StartPoint.z, direction.z, aabb.Min.z, aabb.Max.z, tMin, tMax))
     {
         return false;
     }
 
-    if (hitPoint != nullptr)
-    {
-        *hitPoint = segment.StartPoint + direction * t;
-    }
     if (hitT != nullptr)
     {
-        *hitT = t;
+        *hitT = tMin;
     }
 
-    return true;
-}
-
-bool IsCollisionAABBPlane(const BoundingBoxAABB& aabb, const CollisionPlane& plane)
-{
-    Vector3 normal = GetPlaneNormal(plane);
-    Vector3 center = (aabb.Min + aabb.Max) * 0.5f;
-    Vector3 extents = (aabb.Max - aabb.Min) * 0.5f;
-
-    float radius = extents.x * std::abs(normal.x) + extents.y * std::abs(normal.y) + extents.z * std::abs(normal.z);
-
-    float distance = std::abs(SignedDistancePointPlane(center, plane));
-    return distance <= radius;
-}
-
-bool IsCollisionOBBPlane(const BoundingBoxOBB& obb, const CollisionPlane& plane)
-{
-    Vector3 normal = GetPlaneNormal(plane);
-    float radius = ProjectOBB(obb, normal);
-    float distance = std::abs(SignedDistancePointPlane(obb.WorldCenter, plane));
-    return distance <= radius;
-}
-
-bool IsCollisionCapsulePlane(const BoundingCapsule& capsule, const CollisionPlane& plane)
-{
-    float d0 = SignedDistancePointPlane(capsule.StartPoint, plane);
-    float d1 = SignedDistancePointPlane(capsule.EndPoint, plane);
-
-    float minDistance = std::min(d0, d1) - capsule.Radius;
-    float maxDistance = std::max(d0, d1) + capsule.Radius;
-
-    return minDistance <= 0.0f && maxDistance >= 0.0f;
-}
-
-bool IsCollisionCapsuleAABBApprox(const BoundingCapsule& capsule, const BoundingBoxAABB& aabb)
-{
-    Vector3 center = (capsule.StartPoint + capsule.EndPoint) * 0.5f;
-
-    CollisionBoundingSphere s0{capsule.StartPoint, capsule.Radius};
-    CollisionBoundingSphere s1{center, capsule.Radius};
-    CollisionBoundingSphere s2{capsule.EndPoint, capsule.Radius};
-
-    return IsCollisionSphereAABB(s0, aabb) || IsCollisionSphereAABB(s1, aabb) || IsCollisionSphereAABB(s2, aabb);
-}
-
-bool IsCollisionCapsuleOBBApprox(const BoundingCapsule& capsule, const BoundingBoxOBB& obb)
-{
-    Vector3 center = (capsule.StartPoint + capsule.EndPoint) * 0.5f;
-
-    CollisionBoundingSphere s0{capsule.StartPoint, capsule.Radius};
-    CollisionBoundingSphere s1{center, capsule.Radius};
-    CollisionBoundingSphere s2{capsule.EndPoint, capsule.Radius};
-
-    return IsCollisionSphereOBB(s0, obb) || IsCollisionSphereOBB(s1, obb) || IsCollisionSphereOBB(s2, obb);
-}
-
-bool GetCapsuleOBBContact(const BoundingCapsule& capsule, const BoundingBoxOBB& obb, CollisionContact& outContact)
-{
-    outContact = {};
-
-    const Vector3 localAxis[3] = {obb.AxisX, obb.AxisY, obb.AxisZ};
-    const float halfExtent[3] = {
-        obb.LengthX * 0.5f,
-        obb.LengthY * 0.5f,
-        obb.LengthZ * 0.5f,
-    };
-
-    const Vector3 localStart = ToObbLocal(obb, capsule.StartPoint);
-    const Vector3 localEnd = ToObbLocal(obb, capsule.EndPoint);
-    const Vector3 direction = localEnd - localStart;
-
-    const float expandedExtent[3] = {
-        halfExtent[0] + capsule.Radius,
-        halfExtent[1] + capsule.Radius,
-        halfExtent[2] + capsule.Radius,
-    };
-
-    float enterT = 0.0f;
-    float exitT = 1.0f;
-    for (int axis = 0; axis < 3; ++axis)
-    {
-        const float start = (&localStart.x)[axis];
-        const float delta = (&direction.x)[axis];
-        const float minValue = -expandedExtent[axis];
-        const float maxValue = expandedExtent[axis];
-        if (!IntersectSlab(start, delta, minValue, maxValue, enterT, exitT))
-        {
-            return false;
-        }
-    }
-
-    // 中心線が半径分だけ拡張した OBB 内にある場合、最も近い面を押し出しに使う。
-    const float contactT = std::clamp(enterT, 0.0f, 1.0f);
-    const Vector3 localPoint = localStart + direction * contactT;
-    float smallestClearance = std::numeric_limits<float>::max();
-    int bestAxis = 0;
-    float bestSign = 1.0f;
-
-    for (int axis = 0; axis < 3; ++axis)
-    {
-        const float value = (&localPoint.x)[axis];
-        const float positiveClearance = expandedExtent[axis] - value;
-        const float negativeClearance = expandedExtent[axis] + value;
-        if (positiveClearance < smallestClearance)
-        {
-            smallestClearance = positiveClearance;
-            bestAxis = axis;
-            bestSign = 1.0f;
-        }
-        if (negativeClearance < smallestClearance)
-        {
-            smallestClearance = negativeClearance;
-            bestAxis = axis;
-            bestSign = -1.0f;
-        }
-    }
-
-    outContact.Normal = localAxis[bestAxis] * bestSign;
-    outContact.PenetrationDepth = std::max(smallestClearance, 0.0f);
     return true;
 }
 
@@ -1086,6 +1208,116 @@ bool CollisionSegmentQuad(const Segment& segment, const Vector3 corners[4], floa
     return true;
 }
 
+bool CollisionSegmentPlane(const Segment& segment, const CollisionPlane& plane, Vector3* hitPoint, float* hitT)
+{
+    Vector3 normal = GetPlaneNormal(plane);
+    Vector3 direction = segment.EndPoint - segment.StartPoint;
+    float denom = direction.Dot(normal);
+
+    if (std::abs(denom) <= kEpsilon)
+    {
+        float dist = SignedDistancePointPlane(segment.StartPoint, plane);
+        if (std::abs(dist) <= kEpsilon)
+        {
+            if (hitPoint != nullptr)
+            {
+                *hitPoint = segment.StartPoint;
+            }
+            if (hitT != nullptr)
+            {
+                *hitT = 0.0f;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    float t = (plane.Point - segment.StartPoint).Dot(normal) / denom;
+    if (t < 0.0f || t > 1.0f)
+    {
+        return false;
+    }
+
+    if (hitPoint != nullptr)
+    {
+        *hitPoint = segment.StartPoint + direction * t;
+    }
+    if (hitT != nullptr)
+    {
+        *hitT = t;
+    }
+
+    return true;
+}
+
+// ===== カプセルの接触（押し出し方向つき） =====
+
+bool GetCapsuleOBBContact(const BoundingCapsule& capsule, const BoundingBoxOBB& obb, CollisionContact& outContact)
+{
+    outContact = {};
+
+    const Vector3 localAxis[3] = {obb.AxisX, obb.AxisY, obb.AxisZ};
+    const float halfExtent[3] = {
+        obb.LengthX * 0.5f,
+        obb.LengthY * 0.5f,
+        obb.LengthZ * 0.5f,
+    };
+
+    const Vector3 localStart = ToObbLocal(obb, capsule.StartPoint);
+    const Vector3 localEnd = ToObbLocal(obb, capsule.EndPoint);
+    const Vector3 direction = localEnd - localStart;
+
+    const float expandedExtent[3] = {
+        halfExtent[0] + capsule.Radius,
+        halfExtent[1] + capsule.Radius,
+        halfExtent[2] + capsule.Radius,
+    };
+
+    float enterT = 0.0f;
+    float exitT = 1.0f;
+    for (int axis = 0; axis < 3; ++axis)
+    {
+        const float start = (&localStart.x)[axis];
+        const float delta = (&direction.x)[axis];
+        const float minValue = -expandedExtent[axis];
+        const float maxValue = expandedExtent[axis];
+        if (!IntersectSlab(start, delta, minValue, maxValue, enterT, exitT))
+        {
+            return false;
+        }
+    }
+
+    // 中心線が半径分だけ拡張した OBB 内にある場合、最も近い面を押し出しに使う。
+    const float contactT = std::clamp(enterT, 0.0f, 1.0f);
+    const Vector3 localPoint = localStart + direction * contactT;
+    float smallestClearance = std::numeric_limits<float>::max();
+    int bestAxis = 0;
+    float bestSign = 1.0f;
+
+    for (int axis = 0; axis < 3; ++axis)
+    {
+        const float value = (&localPoint.x)[axis];
+        const float positiveClearance = expandedExtent[axis] - value;
+        const float negativeClearance = expandedExtent[axis] + value;
+        if (positiveClearance < smallestClearance)
+        {
+            smallestClearance = positiveClearance;
+            bestAxis = axis;
+            bestSign = 1.0f;
+        }
+        if (negativeClearance < smallestClearance)
+        {
+            smallestClearance = negativeClearance;
+            bestAxis = axis;
+            bestSign = -1.0f;
+        }
+    }
+
+    outContact.Normal = localAxis[bestAxis] * bestSign;
+    outContact.PenetrationDepth = std::max(smallestClearance, 0.0f);
+    return true;
+}
+
 bool GetSweptCapsuleOBBEntryContact(
     const BoundingCapsule& capsule,
     const Vector3& displacement,
@@ -1145,6 +1377,108 @@ bool GetSweptCapsuleOBBEntryContact(
         return false;
     }
     outContact.Normal = axes[enterAxis] * enterSign;
+    return true;
+}
+
+bool GetCapsuleCylinderContact(
+    const BoundingCapsule& capsule,
+    const BoundingCylinder& cylinder,
+    CollisionContact& outContact)
+{
+    outContact = {};
+
+    const float segmentMinY = std::min(capsule.StartPoint.y, capsule.EndPoint.y);
+    const float segmentMaxY = std::max(capsule.StartPoint.y, capsule.EndPoint.y);
+    const float expandedBottom = cylinder.Center.y - cylinder.Height * 0.5f - capsule.Radius;
+    const float expandedTop = cylinder.Center.y + cylinder.Height * 0.5f + capsule.Radius;
+    if (segmentMaxY < expandedBottom || segmentMinY > expandedTop)
+    {
+        return false;
+    }
+
+    const Vector3 capsuleCenter = (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+    const float deltaX = capsuleCenter.x - cylinder.Center.x;
+    const float deltaZ = capsuleCenter.z - cylinder.Center.z;
+    const float horizontalDistanceSq = deltaX * deltaX + deltaZ * deltaZ;
+    const float expandedRadius = cylinder.Radius + capsule.Radius;
+    if (horizontalDistanceSq > expandedRadius * expandedRadius)
+    {
+        return false;
+    }
+
+    const float horizontalDistance = std::sqrt(horizontalDistanceSq);
+    const float sideDepth = expandedRadius - horizontalDistance;
+    const float topDepth = expandedTop - segmentMinY;
+    const float bottomDepth = segmentMaxY - expandedBottom;
+
+    outContact.Normal = (horizontalDistance > kEpsilon)
+                            ? Vector3(deltaX / horizontalDistance, 0.0f, deltaZ / horizontalDistance)
+                            : Vector3(1.0f, 0.0f, 0.0f);
+    outContact.PenetrationDepth = sideDepth;
+    if (topDepth < outContact.PenetrationDepth)
+    {
+        outContact.Normal = Vector3::Up;
+        outContact.PenetrationDepth = topDepth;
+    }
+    if (bottomDepth < outContact.PenetrationDepth)
+    {
+        outContact.Normal = Vector3::Down;
+        outContact.PenetrationDepth = bottomDepth;
+    }
+
+    outContact.PenetrationDepth = std::max(outContact.PenetrationDepth, 0.0f);
+    return true;
+}
+
+bool GetSweptCapsuleCylinderEntryContact(
+    const BoundingCapsule& capsule,
+    const Vector3& displacement,
+    const BoundingCylinder& cylinder,
+    CollisionContact& outContact)
+{
+    outContact = {};
+
+    const float segmentMinY = std::min(capsule.StartPoint.y, capsule.EndPoint.y);
+    const float segmentMaxY = std::max(capsule.StartPoint.y, capsule.EndPoint.y);
+    const float expandedBottom = cylinder.Center.y - cylinder.Height * 0.5f - capsule.Radius;
+    const float expandedTop = cylinder.Center.y + cylinder.Height * 0.5f + capsule.Radius;
+    if (segmentMaxY < expandedBottom || segmentMinY > expandedTop)
+    {
+        return false;
+    }
+
+    const Vector3 capsuleCenter = (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+    const float startX = capsuleCenter.x - cylinder.Center.x;
+    const float startZ = capsuleCenter.z - cylinder.Center.z;
+    const float expandedRadius = cylinder.Radius + capsule.Radius;
+    if (startX * startX + startZ * startZ <= expandedRadius * expandedRadius)
+    {
+        return GetCapsuleCylinderContact(capsule, cylinder, outContact);
+    }
+
+    const float a = displacement.x * displacement.x + displacement.z * displacement.z;
+    if (a <= kEpsilon * kEpsilon)
+    {
+        return false;
+    }
+
+    const float b = 2.0f * (startX * displacement.x + startZ * displacement.z);
+    const float c = startX * startX + startZ * startZ - expandedRadius * expandedRadius;
+    const float discriminant = b * b - 4.0f * a * c;
+    if (discriminant < 0.0f)
+    {
+        return false;
+    }
+
+    const float enterT = (-b - std::sqrt(discriminant)) / (2.0f * a);
+    if (enterT < 0.0f || enterT > 1.0f)
+    {
+        return false;
+    }
+
+    Vector3 normal(startX + displacement.x * enterT, 0.0f, startZ + displacement.z * enterT);
+    normal.Normalize();
+    outContact.Normal = normal;
     return true;
 }
 
@@ -1303,330 +1637,4 @@ bool GetSweptCapsuleRampEntryContact(
         return true;
     }
     return false;
-}
-
-bool GetCapsuleCylinderContact(
-    const BoundingCapsule& capsule,
-    const BoundingCylinder& cylinder,
-    CollisionContact& outContact)
-{
-    outContact = {};
-
-    const float segmentMinY = std::min(capsule.StartPoint.y, capsule.EndPoint.y);
-    const float segmentMaxY = std::max(capsule.StartPoint.y, capsule.EndPoint.y);
-    const float expandedBottom = cylinder.Center.y - cylinder.Height * 0.5f - capsule.Radius;
-    const float expandedTop = cylinder.Center.y + cylinder.Height * 0.5f + capsule.Radius;
-    if (segmentMaxY < expandedBottom || segmentMinY > expandedTop)
-    {
-        return false;
-    }
-
-    const Vector3 capsuleCenter = (capsule.StartPoint + capsule.EndPoint) * 0.5f;
-    const float deltaX = capsuleCenter.x - cylinder.Center.x;
-    const float deltaZ = capsuleCenter.z - cylinder.Center.z;
-    const float horizontalDistanceSq = deltaX * deltaX + deltaZ * deltaZ;
-    const float expandedRadius = cylinder.Radius + capsule.Radius;
-    if (horizontalDistanceSq > expandedRadius * expandedRadius)
-    {
-        return false;
-    }
-
-    const float horizontalDistance = std::sqrt(horizontalDistanceSq);
-    const float sideDepth = expandedRadius - horizontalDistance;
-    const float topDepth = expandedTop - segmentMinY;
-    const float bottomDepth = segmentMaxY - expandedBottom;
-
-    outContact.Normal = (horizontalDistance > kEpsilon)
-                            ? Vector3(deltaX / horizontalDistance, 0.0f, deltaZ / horizontalDistance)
-                            : Vector3(1.0f, 0.0f, 0.0f);
-    outContact.PenetrationDepth = sideDepth;
-    if (topDepth < outContact.PenetrationDepth)
-    {
-        outContact.Normal = Vector3::Up;
-        outContact.PenetrationDepth = topDepth;
-    }
-    if (bottomDepth < outContact.PenetrationDepth)
-    {
-        outContact.Normal = Vector3::Down;
-        outContact.PenetrationDepth = bottomDepth;
-    }
-
-    outContact.PenetrationDepth = std::max(outContact.PenetrationDepth, 0.0f);
-    return true;
-}
-
-bool GetSweptCapsuleCylinderEntryContact(
-    const BoundingCapsule& capsule,
-    const Vector3& displacement,
-    const BoundingCylinder& cylinder,
-    CollisionContact& outContact)
-{
-    outContact = {};
-
-    const float segmentMinY = std::min(capsule.StartPoint.y, capsule.EndPoint.y);
-    const float segmentMaxY = std::max(capsule.StartPoint.y, capsule.EndPoint.y);
-    const float expandedBottom = cylinder.Center.y - cylinder.Height * 0.5f - capsule.Radius;
-    const float expandedTop = cylinder.Center.y + cylinder.Height * 0.5f + capsule.Radius;
-    if (segmentMaxY < expandedBottom || segmentMinY > expandedTop)
-    {
-        return false;
-    }
-
-    const Vector3 capsuleCenter = (capsule.StartPoint + capsule.EndPoint) * 0.5f;
-    const float startX = capsuleCenter.x - cylinder.Center.x;
-    const float startZ = capsuleCenter.z - cylinder.Center.z;
-    const float expandedRadius = cylinder.Radius + capsule.Radius;
-    if (startX * startX + startZ * startZ <= expandedRadius * expandedRadius)
-    {
-        return GetCapsuleCylinderContact(capsule, cylinder, outContact);
-    }
-
-    const float a = displacement.x * displacement.x + displacement.z * displacement.z;
-    if (a <= kEpsilon * kEpsilon)
-    {
-        return false;
-    }
-
-    const float b = 2.0f * (startX * displacement.x + startZ * displacement.z);
-    const float c = startX * startX + startZ * startZ - expandedRadius * expandedRadius;
-    const float discriminant = b * b - 4.0f * a * c;
-    if (discriminant < 0.0f)
-    {
-        return false;
-    }
-
-    const float enterT = (-b - std::sqrt(discriminant)) / (2.0f * a);
-    if (enterT < 0.0f || enterT > 1.0f)
-    {
-        return false;
-    }
-
-    Vector3 normal(startX + displacement.x * enterT, 0.0f, startZ + displacement.z * enterT);
-    normal.Normalize();
-    outContact.Normal = normal;
-    return true;
-}
-
-namespace
-{
-template <class VertexType, class PositionAccessor>
-BoundingBoxAABB CalcVertexBounds(const std::vector<VertexType>& vertices, PositionAccessor positionOf)
-{
-    if (vertices.empty())
-    {
-        return BoundingBoxAABB{};
-    }
-    BoundingBoxAABB bounds{};
-    bounds.Min = bounds.Max = positionOf(vertices.front());
-    for (const Vector3& vertex : vertices)
-    {
-        const Vector3& position = positionOf(vertex);
-        bounds.Min.x = std::min(bounds.Min.x, position.x);
-        bounds.Min.y = std::min(bounds.Min.y, position.y);
-        bounds.Min.z = std::min(bounds.Min.z, position.z);
-        bounds.Max.x = std::max(bounds.Max.x, position.x);
-        bounds.Max.y = std::max(bounds.Max.y, position.y);
-        bounds.Max.z = std::max(bounds.Max.z, position.z);
-    }
-    return bounds;
-}
-}
-
-BoundingBoxAABB CalcAABB(const std::vector<Vector3>& vertices)
-{
-    return CalcVertexBounds(vertices, [](const Vector3& vertex) -> const Vector3& { return vertex; });
-}
-
-
-BoundingBoxAABB CalcAABB(const std::vector<Vector3>& vertices, const Matrix& worldMatrix)
-{
-    if (vertices.empty())
-    {
-        return BoundingBoxAABB{};
-    }
-
-    std::vector<Vector3> transformedVertices;
-    transformedVertices.reserve(vertices.size());
-
-    for (const Vector3& vertex : vertices)
-    {
-        transformedVertices.emplace_back(Vector3::Transform(vertex, worldMatrix));
-    }
-
-    return CalcAABB(transformedVertices);
-}
-
-BoundingBoxAABB TransformAABB(const BoundingBoxAABB& localAABB, const Matrix& worldMatrix)
-{
-    std::vector<Vector3> corners = GetCorners(localAABB);
-    return CalcAABB(corners, worldMatrix);
-}
-
-CollisionBoundingSphere CalcBoundingSphere(const std::vector<Vector3>& vertices)
-{
-    CollisionBoundingSphere sphere{};
-
-    if (vertices.empty())
-    {
-        return sphere;
-    }
-
-    BoundingBoxAABB aabb = CalcAABB(vertices);
-    sphere.Center = (aabb.Min + aabb.Max) * 0.5f;
-
-    float maxDistSq = 0.0f;
-    for (const Vector3& vertex : vertices)
-    {
-        maxDistSq = std::max(maxDistSq, (vertex - sphere.Center).LengthSquared());
-    }
-
-    sphere.Radius = std::sqrt(maxDistSq);
-    return sphere;
-}
-
-CollisionBoundingSphere CalcBoundingSphere(const std::vector<Vector3>& vertices, const Matrix& worldMatrix)
-{
-    if (vertices.empty())
-    {
-        return CollisionBoundingSphere{};
-    }
-
-    std::vector<Vector3> transformedVertices;
-    transformedVertices.reserve(vertices.size());
-
-    for (const Vector3& vertex : vertices)
-    {
-        transformedVertices.emplace_back(Vector3::Transform(vertex, worldMatrix));
-    }
-
-    return CalcBoundingSphere(transformedVertices);
-}
-
-std::vector<Vector3> GetCorners(const BoundingBoxAABB& box)
-{
-    return {
-        Vector3(box.Min.x, box.Min.y, box.Min.z), Vector3(box.Max.x, box.Min.y, box.Min.z),
-        Vector3(box.Min.x, box.Max.y, box.Min.z), Vector3(box.Max.x, box.Max.y, box.Min.z),
-        Vector3(box.Min.x, box.Min.y, box.Max.z), Vector3(box.Max.x, box.Min.y, box.Max.z),
-        Vector3(box.Min.x, box.Max.y, box.Max.z), Vector3(box.Max.x, box.Max.y, box.Max.z),
-    };
-}
-
-std::vector<Vector3> GetCornersOBB(const BoundingBoxOBB& obb)
-{
-    Vector3 halfX = obb.AxisX * (obb.LengthX * 0.5f);
-    Vector3 halfY = obb.AxisY * (obb.LengthY * 0.5f);
-    Vector3 halfZ = obb.AxisZ * (obb.LengthZ * 0.5f);
-    Vector3 center = obb.WorldCenter;
-
-    return {
-        center - halfX - halfY - halfZ, center + halfX - halfY - halfZ, center - halfX + halfY - halfZ,
-        center + halfX + halfY - halfZ, center - halfX - halfY + halfZ, center + halfX - halfY + halfZ,
-        center - halfX + halfY + halfZ, center + halfX + halfY + halfZ,
-    };
-}
-
-RampCollider SetRamp(
-    const Vector3& basePosition,
-    float yaw,
-    float width,
-    float height,
-    float bottomLength,
-    float topLength,
-    float topPosition)
-{
-    return SetRamp(basePosition, Matrix::CreateFromYawPitchRoll(yaw, 0.0f, 0.0f), width, height, bottomLength, topLength, topPosition);
-}
-
-RampCollider SetRamp(
-    const Vector3& basePosition,
-    const Matrix& rotation,
-    float width,
-    float height,
-    float bottomLength,
-    float topLength,
-    float topPosition)
-{
-    RampCollider ramp;
-    ramp.Width = std::max(width, kEpsilon);
-    ramp.Height = std::max(height, kEpsilon);
-    ramp.BottomLength = std::max(bottomLength, kEpsilon);
-    ramp.TopLength = std::clamp(topLength, kEpsilon, ramp.BottomLength);
-    ramp.TopPosition = std::clamp(topPosition, 0.0f, 1.0f);
-    ramp.BasePosition = basePosition;
-    ramp.BroadPhaseBounds = SetOBB(rotation, basePosition, ramp.Width, ramp.Height, ramp.BottomLength);
-    ramp.BroadPhaseBounds.WorldCenter = basePosition + ramp.BroadPhaseBounds.AxisY * (ramp.Height * 0.5f);
-    const float bottomStartZ = -ramp.BottomLength * 0.5f;
-    const float bottomEndZ = ramp.BottomLength * 0.5f;
-    const float topStartZ = bottomStartZ + (ramp.BottomLength - ramp.TopLength) * ramp.TopPosition;
-    const float topEndZ = topStartZ + ramp.TopLength;
-    const float halfWidth = ramp.Width * 0.5f;
-    ramp.Vertices = {
-        RampLocalToWorld(ramp, -halfWidth, 0.0f, bottomStartZ),
-        RampLocalToWorld(ramp, halfWidth, 0.0f, bottomStartZ),
-        RampLocalToWorld(ramp, halfWidth, 0.0f, bottomEndZ),
-        RampLocalToWorld(ramp, -halfWidth, 0.0f, bottomEndZ),
-        RampLocalToWorld(ramp, -halfWidth, ramp.Height, topStartZ),
-        RampLocalToWorld(ramp, halfWidth, ramp.Height, topStartZ),
-        RampLocalToWorld(ramp, halfWidth, ramp.Height, topEndZ),
-        RampLocalToWorld(ramp, -halfWidth, ramp.Height, topEndZ),
-    };
-
-    Vector3 interior = Vector3::Zero;
-    for (const Vector3& vertex : ramp.Vertices)
-    {
-        interior += vertex;
-    }
-    interior /= static_cast<float>(ramp.Vertices.size());
-    constexpr std::size_t planeVertices[RampCollider::PlaneCount][3] = {
-        {0, 1, 4}, 
-        {3, 7, 2}, 
-        {4, 5, 7}, 
-        {0, 3, 1}, 
-        {0, 4, 3}, 
-        {1, 2, 5}, 
-    };
-    for (std::size_t planeIndex = 0; planeIndex < RampCollider::PlaneCount; ++planeIndex)
-    {
-        const Vector3& a = ramp.Vertices[planeVertices[planeIndex][0]];
-        const Vector3& b = ramp.Vertices[planeVertices[planeIndex][1]];
-        const Vector3& c = ramp.Vertices[planeVertices[planeIndex][2]];
-        Vector3 normal = (b - a).Cross(c - a);
-        normal.Normalize();
-        if (normal.Dot(interior - a) > 0.0f)
-        {
-            normal *= -1.0f;
-        }
-        ramp.Planes[planeIndex] = CollisionPlane{a, normal};
-    }
-    return ramp;
-}
-
-bool IsCollisionCapsuleQuad(const BoundingCapsule& capsule, const QuadCollider& quad)
-{
-    Vector3 segmentPoint, trianglePoint;
-    const Segment segment{ capsule.StartPoint, capsule.EndPoint };
-    if (CollisionSegmentQuad(segment, quad.Corners.data()))
-    {
-        return true;
-    }
-    return SqDistSegmentTriangle(
-        segment,
-        quad.Corners[0],
-        quad.Corners[1],
-        quad.Corners[2],
-        segmentPoint,
-        trianglePoint) <= capsule.Radius * capsule.Radius ||
-           SqDistSegmentTriangle(
-               segment,
-               quad.Corners[0],
-               quad.Corners[2],
-               quad.Corners[3],
-               segmentPoint,
-               trianglePoint) <= capsule.Radius * capsule.Radius;
-}
-
-bool IsCollisionSphereQuad(const CollisionBoundingSphere& sphere, const QuadCollider& quad)
-{
-    return IsCollisionCapsuleQuad({ sphere.Center, sphere.Center, sphere.Radius }, quad);
 }

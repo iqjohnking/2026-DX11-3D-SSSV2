@@ -22,6 +22,8 @@ namespace
 {
     using Json = nlohmann::json;
 
+    // ----- 値の読み取り -----
+
     void Require(bool isCondition, const std::string& message)
     {
         if (!isCondition)
@@ -79,169 +81,7 @@ namespace
         return context + "[" + std::to_string(index) + "]";
     }
 
-    // ロック・演出・扉を読む。互いの ID と配置オブジェクトの ID を確かめる。
-    void ReadStageLocks(const Json& document, SceneDefinition& result)
-    {
-        std::set<std::string> lockIds;
-        if (document.contains("locks"))
-        {
-            const Json& locks = document.at("locks");
-            Require(locks.is_array(), "Level.locks must be an array.");
-            for (std::size_t index = 0; index < locks.size(); ++index)
-            {
-                const std::string context = Indexed("Level.locks", index);
-                const Json& value = locks.at(index);
-                JsonData::RequireObject(value, context);
-                JsonData::CheckKeys(value, {"id", "condition"}, true, context);
-                StageLockDefinition lock;
-                JsonData::Read(value, "id", lock.Id, context);
-                Require(!lock.Id.empty() && lockIds.insert(lock.Id).second, context + ".id must be unique and non-empty.");
-                const std::string conditionContext = context + ".condition";
-                const Json& condition = JsonData::Object(value, "condition", context);
-                std::string type;
-                JsonData::Read(condition, "type", type, conditionContext);
-                if (type == "manual")
-                {
-                    JsonData::CheckKeys(condition, {"type"}, true, conditionContext);
-                    lock.Type = StageLockDefinition::Condition::Manual;
-                }
-                else if (type == "defeatEnemies")
-                {
-                    JsonData::CheckKeys(condition, {"type", "enemyIds"}, true, conditionContext);
-                    lock.Type = StageLockDefinition::Condition::DefeatEnemies;
-                    const Json& enemyIds = condition.at("enemyIds");
-                    Require(enemyIds.is_array() && !enemyIds.empty(), conditionContext + ".enemyIds requires at least one enemy id.");
-                    for (const Json& id : enemyIds)
-                    {
-                        Require(id.is_string(), conditionContext + ".enemyIds must contain strings.");
-                        const SceneObjectDefinition* enemy = result.FindObject(id.get<std::string>());
-                        Require(enemy && enemy->IsActive && IsEnemyType(enemy->Type),
-                            conditionContext + ".enemyIds \"" + id.get<std::string>() + "\" must name an active enemy.");
-                        lock.EnemyIds.push_back(id.get<std::string>());
-                    }
-                }
-                else
-                {
-                    Require(false, conditionContext + ".type must be defeatEnemies or manual.");
-                }
-                result.Locks.push_back(std::move(lock));
-            }
-        }
-
-        std::set<std::string> cutsceneIds;
-        std::set<std::string> cutsceneUnlockIds;
-        if (document.contains("cutscenes"))
-        {
-            const Json& cutscenes = document.at("cutscenes");
-            Require(cutscenes.is_array(), "Level.cutscenes must be an array.");
-            for (std::size_t index = 0; index < cutscenes.size(); ++index)
-            {
-                const std::string context = Indexed("Level.cutscenes", index);
-                const Json& value = cutscenes.at(index);
-                JsonData::RequireObject(value, context);
-                JsonData::CheckKeys(value, {"id", "lockId", "skippable", "steps"}, true, context);
-                StageCutsceneDefinition cutscene;
-                JsonData::Read(value, "id", cutscene.Id, context);
-                Require(!cutscene.Id.empty() && cutsceneIds.insert(cutscene.Id).second, context + ".id must be unique and non-empty.");
-                JsonData::Read(value, "lockId", cutscene.LockId, context);
-                Require(lockIds.contains(cutscene.LockId), context + ".lockId must name a lock in Level.locks.");
-                JsonData::Read(value, "skippable", cutscene.IsSkippable, context);
-                const Json& steps = value.at("steps");
-                Require(steps.is_array() && !steps.empty(), context + ".steps requires at least one step.");
-                for (std::size_t stepIndex = 0; stepIndex < steps.size(); ++stepIndex)
-                {
-                    const std::string stepContext = Indexed(context + ".steps", stepIndex);
-                    const Json& stepValue = steps.at(stepIndex);
-                    JsonData::RequireObject(stepValue, stepContext);
-                    StageCutsceneStep step;
-                    std::string type;
-                    JsonData::Read(stepValue, "type", type, stepContext);
-                    if (type == "camera")
-                    {
-                        JsonData::CheckKeys(stepValue, {"type", "position", "target", "blendSeconds"}, true, stepContext);
-                        step.Type = StageCutsceneStep::Kind::Camera;
-                        JsonData::Read(stepValue, "position", step.CameraPosition, stepContext);
-                        JsonData::Read(stepValue, "target", step.CameraTarget, stepContext);
-                        Require((step.CameraTarget - step.CameraPosition).Cross(Vector3::Up).LengthSquared() > 1.0e-6f,
-                            stepContext + ".target gives an invalid view.");
-                        JsonData::ReadPositive(stepValue, "blendSeconds", step.Seconds, stepContext);
-                    }
-                    else if (type == "unlock")
-                    {
-                        JsonData::CheckKeys(stepValue, {"type", "lockId"}, true, stepContext);
-                        step.Type = StageCutsceneStep::Kind::Unlock;
-                        JsonData::Read(stepValue, "lockId", step.LockId, stepContext);
-                        Require(lockIds.contains(step.LockId), stepContext + ".lockId must name a lock in Level.locks.");
-                        cutsceneUnlockIds.insert(step.LockId);
-                    }
-                    else if (type == "wait")
-                    {
-                        JsonData::CheckKeys(stepValue, {"type", "seconds"}, true, stepContext);
-                        step.Type = StageCutsceneStep::Kind::Wait;
-                        JsonData::ReadPositive(stepValue, "seconds", step.Seconds, stepContext);
-                    }
-                    else if (type == "cameraBack")
-                    {
-                        JsonData::CheckKeys(stepValue, {"type", "blendSeconds"}, true, stepContext);
-                        step.Type = StageCutsceneStep::Kind::CameraBack;
-                        JsonData::ReadPositive(stepValue, "blendSeconds", step.Seconds, stepContext);
-                    }
-                    else
-                    {
-                        Require(false, stepContext + ".type must be camera, unlock, wait or cameraBack.");
-                    }
-                    cutscene.Steps.push_back(std::move(step));
-                }
-                result.Cutscenes.push_back(std::move(cutscene));
-            }
-        }
-        // 手動のロックを開く手順がなければ、聞いている演出と扉は永遠に動かない。
-        for (std::size_t index = 0; index < result.Locks.size(); ++index)
-        {
-            const StageLockDefinition& lock = result.Locks[index];
-            Require(lock.Type != StageLockDefinition::Condition::Manual || cutsceneUnlockIds.contains(lock.Id),
-                Indexed("Level.locks", index) + " is manual but no cutscene unlock step opens it.");
-        }
-
-        std::set<std::string> doorIds;
-        std::set<std::string> doorObjectIds;
-        if (document.contains("doors"))
-        {
-            const Json& doors = document.at("doors");
-            Require(doors.is_array(), "Level.doors must be an array.");
-            for (std::size_t index = 0; index < doors.size(); ++index)
-            {
-                const std::string context = Indexed("Level.doors", index);
-                const Json& value = doors.at(index);
-                JsonData::RequireObject(value, context);
-                JsonData::CheckKeys(value, {"id", "objectId", "lockId", "openSeconds", "dropDistance", "shakeDistance",
-                    "shakeFrequency", "smokeEffect", "smokePositions"}, true, context);
-                StageDoorDefinition door;
-                JsonData::Read(value, "id", door.Id, context);
-                Require(!door.Id.empty() && doorIds.insert(door.Id).second, context + ".id must be unique and non-empty.");
-                JsonData::Read(value, "objectId", door.ObjectId, context);
-                const SceneObjectDefinition* object = result.FindObject(door.ObjectId);
-                Require(object && object->IsActive && object->Type == SceneObjectType::StagePlatform && !object->IsCollisionOnly,
-                    context + ".objectId must name a visible active StagePlatform.");
-                Require(doorObjectIds.insert(door.ObjectId).second, context + ".objectId is already used by another door.");
-                JsonData::Read(value, "lockId", door.LockId, context);
-                Require(lockIds.contains(door.LockId), context + ".lockId must name a lock in Level.locks.");
-                JsonData::ReadPositive(value, "openSeconds", door.OpenSeconds, context);
-                JsonData::ReadPositive(value, "dropDistance", door.DropDistance, context);
-                JsonData::ReadNonNegative(value, "shakeDistance", door.ShakeDistance, context);
-                JsonData::ReadNonNegative(value, "shakeFrequency", door.ShakeFrequency, context);
-                JsonData::Read(value, "smokeEffect", door.SmokeEffect, context);
-                Require(!door.SmokeEffect.empty(), context + ".smokeEffect must name a looping effect.");
-                const Json& smokePositions = value.at("smokePositions");
-                Require(smokePositions.is_array() && !smokePositions.empty(), context + ".smokePositions requires at least one position.");
-                for (const Json& position : smokePositions)
-                {
-                    door.SmokePositions.push_back(Vector(position));
-                }
-                result.Doors.push_back(std::move(door));
-            }
-        }
-    }
+    // ----- 関卡の見た目（Decode の順） -----
 
     Color ReadColor(const Json& object, const char* key, const Color& fallback)
     {
@@ -253,190 +93,6 @@ namespace
         Require(color.x >= 0.0f && color.y >= 0.0f && color.z >= 0.0f &&
             color.w >= 0.0f && color.w <= 1.0f, "Invalid linear color.");
         return color;
-    }
-
-    Vector3 Axis(const Json& object, const char* key, const Vector3& fallback)
-    {
-        Vector3 axis = Vector(object, key, fallback);
-        const double length = std::hypot(static_cast<double>(axis.x), static_cast<double>(axis.z));
-        Require(std::abs(axis.y) <= 1.0e-6f && length > 1.0e-6 && std::isfinite(length),
-            std::string(key) + " must be a nonzero horizontal axis.");
-        axis = {static_cast<float>(axis.x / length), 0.0f, static_cast<float>(axis.z / length)};
-        return axis;
-    }
-
-    AreaMovementSettings ReadMovement(const Json& value)
-    {
-        Require(value.is_object(), "Movement settings must be an object.");
-        AreaMovementSettings result;
-        const std::string mode = value.value("mode", "Free3D");
-        if (mode == "Free3D")
-        {
-            result.Mode = AreaMovementMode::Free3D;
-        }
-        else if (mode == "SideAxis")
-        {
-            result.Mode = AreaMovementMode::SideAxis;
-        }
-        else if (mode == "TopDown2D")
-        {
-            result.Mode = AreaMovementMode::TopDown2D;
-        }
-        else if (mode == "Rail")
-        {
-            result.Mode = AreaMovementMode::Rail;
-        }
-        else
-        {
-            throw std::runtime_error("Unknown movement mode: " + mode);
-        }
-        result.MoveAxis = Axis(value, "moveAxis", result.MoveAxis);
-        result.IsSideAxisHorizontalInputEnabled = value.value("enableSideAxisHorizontalInput", false);
-        result.RailAxis = Axis(value, "railAxis", result.RailAxis);
-        result.RailPoint = Vector(value, "railPoint", result.RailPoint);
-        result.IsRailAlignmentEnabled = value.value("enableRailAlign", false);
-        result.RailAlignSpeed = Range(value, "railAlignSpeed", result.RailAlignSpeed, 0.0f, 1000.0f);
-        result.DirectionHoldSeconds = Range(value, "directionHoldSeconds", result.DirectionHoldSeconds, 0.0f, 60.0f);
-        result.DirectionHoldBreakAngleDegrees = Range(value, "directionHoldBreakAngleDegrees",
-            result.DirectionHoldBreakAngleDegrees, 0.0f, 180.0f);
-        return result;
-    }
-
-    AreaCameraSettings ReadCamera(const Json& value)
-    {
-        Require(value.is_object(), "Camera settings must be an object.");
-        AreaCameraSettings result;
-        const std::string mode = value.value("mode", "Orbit");
-        if (mode == "Orbit")
-        {
-            result.Mode = AreaCameraMode::Orbit;
-        }
-        else if (mode == "FixedAngle")
-        {
-            result.Mode = AreaCameraMode::FixedAngle;
-        }
-        else
-        {
-            throw std::runtime_error("Unknown camera mode: " + mode);
-        }
-        const std::string input = value.value("inputMode", "Orbit");
-        if (input == "Orbit")
-        {
-            result.InputMode = AreaCameraInputMode::Orbit;
-        }
-        else if (input == "LookAhead")
-        {
-            result.InputMode = AreaCameraInputMode::LookAhead;
-        }
-        else if (input == "None")
-        {
-            result.InputMode = AreaCameraInputMode::None;
-        }
-        else
-        {
-            throw std::runtime_error("Unknown camera input mode: " + input);
-        }
-        Require(result.Mode != AreaCameraMode::FixedAngle || result.InputMode != AreaCameraInputMode::Orbit,
-            "FixedAngle camera requires LookAhead or None input.");
-        result.FieldOfViewDegrees = Range(value, "fieldOfViewDegrees", result.FieldOfViewDegrees, 1.0f, 179.0f);
-        result.YawDegrees = Number(value, "yawDegrees", result.YawDegrees);
-        if (value.contains("positionYaw"))
-        {
-            constexpr const char* kContext = "camera.positionYaw";
-            Require(result.Mode == AreaCameraMode::FixedAngle, "camera.positionYaw requires FixedAngle.");
-            const Json& yaw = JsonData::Object(value, "positionYaw", "camera");
-            JsonData::CheckKeys(yaw, {"start", "end", "endYawDegrees"}, true, kContext);
-            const Vector3 start = Vector(yaw.at("start"));
-            const Vector3 end = Vector(yaw.at("end"));
-            const float lengthSquared = Vector3(end.x - start.x, 0.0f, end.z - start.z).LengthSquared();
-            Require(std::isfinite(lengthSquared) && lengthSquared > 1.0e-6f,
-                "camera.positionYaw requires distinct start and end positions in XZ.");
-            result.PositionYaw = CameraPositionYawSettings{start, end, Number(yaw.at("endYawDegrees"))};
-        }
-        result.PitchDegrees = Range(value, "pitchDegrees", result.PitchDegrees, -88.0f, 88.0f);
-        result.AngleSmoothSpeed = Range(value, "angleSmoothSpeed", result.AngleSmoothSpeed, 0.0f, 1000.0f);
-        result.FieldOfViewSmoothSpeed = Range(value, "fieldOfViewSmoothSpeed", result.FieldOfViewSmoothSpeed, 0.0f, 1000.0f);
-        GameplayCameraControllerSettings& controller = result.Controller;
-        controller.YawSpeedDegrees = Range(value, "yawSpeedDegrees", controller.YawSpeedDegrees, 0.0f, 1000.0f);
-        controller.PitchSpeedDegrees = Range(value, "pitchSpeedDegrees", controller.PitchSpeedDegrees, 0.0f, 1000.0f);
-        controller.MouseRadiansPerPixel = Range(value, "mouseRadiansPerPixel", controller.MouseRadiansPerPixel, 0.0f, 1.0f);
-        controller.MinPitchDegrees = Range(value, "minPitchDegrees", controller.MinPitchDegrees, -88.0f, 88.0f);
-        controller.MaxPitchDegrees = Range(value, "maxPitchDegrees", controller.MaxPitchDegrees, -88.0f, 88.0f);
-        Require(controller.MinPitchDegrees <= controller.MaxPitchDegrees, "Invalid camera pitch limits.");
-        controller.InitialPitchDegrees = Range(value, "initialPitchDegrees", controller.InitialPitchDegrees,
-            controller.MinPitchDegrees, controller.MaxPitchDegrees);
-        controller.ResetSeconds = Range(value, "resetSeconds", controller.ResetSeconds, 0.0f, 10.0f);
-        controller.IsXInverted = value.value("invertX", false);
-        controller.IsYInverted = value.value("invertY", false);
-        controller.LookAtOffset = Vector(value, "lookAtOffset", controller.LookAtOffset);
-        const nlohmann::json& arm = value.value("arm", Json::object());
-        Require(arm.is_object(), "Camera arm must be an object.");
-        result.Arm.ArmLength = Range(arm, "length", result.Arm.ArmLength, 0.01f, 10000.0f);
-        result.Arm.TargetOffset = Vector(arm, "targetOffset", result.Arm.TargetOffset);
-        result.Arm.SocketOffset = Vector(arm, "socketOffset", result.Arm.SocketOffset);
-        result.Arm.PositionLagSpeed = Range(arm, "positionLagSpeed", result.Arm.PositionLagSpeed, 0.0f, 1000.0f);
-        result.Arm.FocusRadius = Range(arm, "focusRadius", result.Arm.FocusRadius, 0.0f, 10000.0f);
-        result.Arm.FocusCentering = Range(arm, "focusCentering", result.Arm.FocusCentering, 0.0f, 1.0f);
-        result.Arm.IsCollisionEnabled = arm.value("collisionEnabled", result.Arm.IsCollisionEnabled);
-        result.Arm.CollisionMargin = Range(arm, "collisionMargin", result.Arm.CollisionMargin, 0.0f, 1000.0f);
-        result.Arm.RecoverSpeed = Range(arm, "recoverSpeed", result.Arm.RecoverSpeed, 0.0f, 1000.0f);
-        const std::string space = value.value("lookAheadSpace", "CameraLocal");
-        if (space == "CameraLocal")
-        {
-            result.LookAheadSpace = AreaLookAheadSpace::CameraLocal;
-        }
-        else if (space == "WorldXZ")
-        {
-            result.LookAheadSpace = AreaLookAheadSpace::WorldXZ;
-        }
-        else
-        {
-            throw std::runtime_error("Unknown look-ahead space: " + space);
-        }
-        if (value.contains("lookAheadMaxOffset"))
-        {
-            const nlohmann::json& offset = value.at("lookAheadMaxOffset");
-            Require(offset.is_array() && offset.size() == 2, "Expected two look-ahead components.");
-            result.LookAheadMaxOffset = {Number(offset[0]), Number(offset[1])};
-            Require(result.LookAheadMaxOffset.x >= 0.0f && result.LookAheadMaxOffset.y >= 0.0f,
-                "Look-ahead offsets must not be negative.");
-        }
-        result.LookAheadSmoothSpeed = Range(value, "lookAheadSmoothSpeed", result.LookAheadSmoothSpeed, 0.0f, 1000.0f);
-        return result;
-    }
-
-    ToonAreaSettings ReadToonArea(const Json& value, ToonAreaSettings settings, float maxSmoothness)
-    {
-        Require(value.is_object(), "Toon area must be an object.");
-        settings.ShadowColor = ReadColor(value, "shadowColor", settings.ShadowColor);
-        settings.ShadowThreshold = Range(value, "shadowThreshold", settings.ShadowThreshold, 0.0f, 1.0f);
-        settings.ShadowSmoothness = Range(value, "shadowSmoothness", settings.ShadowSmoothness, 0.0f, maxSmoothness);
-        settings.MinLight = Range(value, "minLight", settings.MinLight, 0.0f, 1.0f);
-        return settings;
-    }
-
-    AreaLightingSettings ReadLighting(const Json& value)
-    {
-        Require(value.is_object(), "Lighting settings must be an object.");
-        AreaLightingSettings result;
-        const nlohmann::json& directional = value.value("directional", Json::object());
-        Require(directional.is_object(), "Directional light must be an object.");
-        result.Directional.Ambient = ReadColor(directional, "ambient", result.Directional.Ambient);
-        result.Directional.Diffuse = ReadColor(directional, "diffuse", result.Directional.Diffuse);
-        if (directional.contains("direction"))
-        {
-            Vector3 direction = Vector(directional.at("direction"));
-            const double length = std::hypot(static_cast<double>(direction.x),
-                static_cast<double>(direction.y), static_cast<double>(direction.z));
-            Require(length > 1.0e-6 && std::isfinite(length), "Light direction must not be zero.");
-            result.Directional.Direction = {static_cast<float>(direction.x / length),
-                static_cast<float>(direction.y / length), static_cast<float>(direction.z / length), 0.0f};
-        }
-        const nlohmann::json& toon = value.value("toon", Json::object());
-        Require(toon.is_object(), "Toon settings must be an object.");
-        result.Toon.BodyToon = ReadToonArea(toon.value("body", Json::object()), result.Toon.BodyToon, 0.5f);
-        result.Toon.FaceToon = ReadToonArea(toon.value("face", Json::object()), result.Toon.FaceToon, 0.001f);
-        return result;
     }
 
     // 霧の色は関卡の backgroundColor を使う。砂塵の流れる向きは wind から取る。
@@ -493,6 +149,8 @@ namespace
         Require(level.Wind.has_value(), context + " requires Level.wind (the flow direction).");
         return veil;
     }
+
+    // ----- 配置オブジェクト -----
 
     AtlasCellRect ReadAtlasRect(const Json& atlas, const char* key, const std::string& context)
     {
@@ -726,6 +384,360 @@ namespace
             settings.Tint = ReadColor(appearance, "tint", settings.Tint);
             result.Appearance = settings;
         }
+        return result;
+    }
+
+    // ----- ロック・演出・扉 -----
+
+    // ロック・演出・扉を読む。互いの ID と配置オブジェクトの ID を確かめる。
+    void ReadStageLocks(const Json& document, SceneDefinition& result)
+    {
+        std::set<std::string> lockIds;
+        if (document.contains("locks"))
+        {
+            const Json& locks = document.at("locks");
+            Require(locks.is_array(), "Level.locks must be an array.");
+            for (std::size_t index = 0; index < locks.size(); ++index)
+            {
+                const std::string context = Indexed("Level.locks", index);
+                const Json& value = locks.at(index);
+                JsonData::RequireObject(value, context);
+                JsonData::CheckKeys(value, {"id", "condition"}, true, context);
+                StageLockDefinition lock;
+                JsonData::Read(value, "id", lock.Id, context);
+                Require(!lock.Id.empty() && lockIds.insert(lock.Id).second, context + ".id must be unique and non-empty.");
+                const std::string conditionContext = context + ".condition";
+                const Json& condition = JsonData::Object(value, "condition", context);
+                std::string type;
+                JsonData::Read(condition, "type", type, conditionContext);
+                if (type == "manual")
+                {
+                    JsonData::CheckKeys(condition, {"type"}, true, conditionContext);
+                    lock.Type = StageLockDefinition::Condition::Manual;
+                }
+                else if (type == "defeatEnemies")
+                {
+                    JsonData::CheckKeys(condition, {"type", "enemyIds"}, true, conditionContext);
+                    lock.Type = StageLockDefinition::Condition::DefeatEnemies;
+                    const Json& enemyIds = condition.at("enemyIds");
+                    Require(enemyIds.is_array() && !enemyIds.empty(), conditionContext + ".enemyIds requires at least one enemy id.");
+                    for (const Json& id : enemyIds)
+                    {
+                        Require(id.is_string(), conditionContext + ".enemyIds must contain strings.");
+                        const SceneObjectDefinition* enemy = result.FindObject(id.get<std::string>());
+                        Require(enemy && enemy->IsActive && IsEnemyType(enemy->Type),
+                            conditionContext + ".enemyIds \"" + id.get<std::string>() + "\" must name an active enemy.");
+                        lock.EnemyIds.push_back(id.get<std::string>());
+                    }
+                }
+                else
+                {
+                    Require(false, conditionContext + ".type must be defeatEnemies or manual.");
+                }
+                result.Locks.push_back(std::move(lock));
+            }
+        }
+
+        std::set<std::string> cutsceneIds;
+        std::set<std::string> cutsceneUnlockIds;
+        if (document.contains("cutscenes"))
+        {
+            const Json& cutscenes = document.at("cutscenes");
+            Require(cutscenes.is_array(), "Level.cutscenes must be an array.");
+            for (std::size_t index = 0; index < cutscenes.size(); ++index)
+            {
+                const std::string context = Indexed("Level.cutscenes", index);
+                const Json& value = cutscenes.at(index);
+                JsonData::RequireObject(value, context);
+                JsonData::CheckKeys(value, {"id", "lockId", "skippable", "steps"}, true, context);
+                StageCutsceneDefinition cutscene;
+                JsonData::Read(value, "id", cutscene.Id, context);
+                Require(!cutscene.Id.empty() && cutsceneIds.insert(cutscene.Id).second, context + ".id must be unique and non-empty.");
+                JsonData::Read(value, "lockId", cutscene.LockId, context);
+                Require(lockIds.contains(cutscene.LockId), context + ".lockId must name a lock in Level.locks.");
+                JsonData::Read(value, "skippable", cutscene.IsSkippable, context);
+                const Json& steps = value.at("steps");
+                Require(steps.is_array() && !steps.empty(), context + ".steps requires at least one step.");
+                for (std::size_t stepIndex = 0; stepIndex < steps.size(); ++stepIndex)
+                {
+                    const std::string stepContext = Indexed(context + ".steps", stepIndex);
+                    const Json& stepValue = steps.at(stepIndex);
+                    JsonData::RequireObject(stepValue, stepContext);
+                    StageCutsceneStep step;
+                    std::string type;
+                    JsonData::Read(stepValue, "type", type, stepContext);
+                    if (type == "camera")
+                    {
+                        JsonData::CheckKeys(stepValue, {"type", "position", "target", "blendSeconds"}, true, stepContext);
+                        step.Type = StageCutsceneStep::Kind::Camera;
+                        JsonData::Read(stepValue, "position", step.CameraPosition, stepContext);
+                        JsonData::Read(stepValue, "target", step.CameraTarget, stepContext);
+                        Require((step.CameraTarget - step.CameraPosition).Cross(Vector3::Up).LengthSquared() > 1.0e-6f,
+                            stepContext + ".target gives an invalid view.");
+                        JsonData::ReadPositive(stepValue, "blendSeconds", step.Seconds, stepContext);
+                    }
+                    else if (type == "unlock")
+                    {
+                        JsonData::CheckKeys(stepValue, {"type", "lockId"}, true, stepContext);
+                        step.Type = StageCutsceneStep::Kind::Unlock;
+                        JsonData::Read(stepValue, "lockId", step.LockId, stepContext);
+                        Require(lockIds.contains(step.LockId), stepContext + ".lockId must name a lock in Level.locks.");
+                        cutsceneUnlockIds.insert(step.LockId);
+                    }
+                    else if (type == "wait")
+                    {
+                        JsonData::CheckKeys(stepValue, {"type", "seconds"}, true, stepContext);
+                        step.Type = StageCutsceneStep::Kind::Wait;
+                        JsonData::ReadPositive(stepValue, "seconds", step.Seconds, stepContext);
+                    }
+                    else if (type == "cameraBack")
+                    {
+                        JsonData::CheckKeys(stepValue, {"type", "blendSeconds"}, true, stepContext);
+                        step.Type = StageCutsceneStep::Kind::CameraBack;
+                        JsonData::ReadPositive(stepValue, "blendSeconds", step.Seconds, stepContext);
+                    }
+                    else
+                    {
+                        Require(false, stepContext + ".type must be camera, unlock, wait or cameraBack.");
+                    }
+                    cutscene.Steps.push_back(std::move(step));
+                }
+                result.Cutscenes.push_back(std::move(cutscene));
+            }
+        }
+        // 手動のロックを開く手順がなければ、聞いている演出と扉は永遠に動かない。
+        for (std::size_t index = 0; index < result.Locks.size(); ++index)
+        {
+            const StageLockDefinition& lock = result.Locks[index];
+            Require(lock.Type != StageLockDefinition::Condition::Manual || cutsceneUnlockIds.contains(lock.Id),
+                Indexed("Level.locks", index) + " is manual but no cutscene unlock step opens it.");
+        }
+
+        std::set<std::string> doorIds;
+        std::set<std::string> doorObjectIds;
+        if (document.contains("doors"))
+        {
+            const Json& doors = document.at("doors");
+            Require(doors.is_array(), "Level.doors must be an array.");
+            for (std::size_t index = 0; index < doors.size(); ++index)
+            {
+                const std::string context = Indexed("Level.doors", index);
+                const Json& value = doors.at(index);
+                JsonData::RequireObject(value, context);
+                JsonData::CheckKeys(value, {"id", "objectId", "lockId", "openSeconds", "dropDistance", "shakeDistance",
+                    "shakeFrequency", "smokeEffect", "smokePositions"}, true, context);
+                StageDoorDefinition door;
+                JsonData::Read(value, "id", door.Id, context);
+                Require(!door.Id.empty() && doorIds.insert(door.Id).second, context + ".id must be unique and non-empty.");
+                JsonData::Read(value, "objectId", door.ObjectId, context);
+                const SceneObjectDefinition* object = result.FindObject(door.ObjectId);
+                Require(object && object->IsActive && object->Type == SceneObjectType::StagePlatform && !object->IsCollisionOnly,
+                    context + ".objectId must name a visible active StagePlatform.");
+                Require(doorObjectIds.insert(door.ObjectId).second, context + ".objectId is already used by another door.");
+                JsonData::Read(value, "lockId", door.LockId, context);
+                Require(lockIds.contains(door.LockId), context + ".lockId must name a lock in Level.locks.");
+                JsonData::ReadPositive(value, "openSeconds", door.OpenSeconds, context);
+                JsonData::ReadPositive(value, "dropDistance", door.DropDistance, context);
+                JsonData::ReadNonNegative(value, "shakeDistance", door.ShakeDistance, context);
+                JsonData::ReadNonNegative(value, "shakeFrequency", door.ShakeFrequency, context);
+                JsonData::Read(value, "smokeEffect", door.SmokeEffect, context);
+                Require(!door.SmokeEffect.empty(), context + ".smokeEffect must name a looping effect.");
+                const Json& smokePositions = value.at("smokePositions");
+                Require(smokePositions.is_array() && !smokePositions.empty(), context + ".smokePositions requires at least one position.");
+                for (const Json& position : smokePositions)
+                {
+                    door.SmokePositions.push_back(Vector(position));
+                }
+                result.Doors.push_back(std::move(door));
+            }
+        }
+    }
+
+    // ----- Camera／Lighting profile -----
+
+    AreaCameraSettings ReadCamera(const Json& value)
+    {
+        Require(value.is_object(), "Camera settings must be an object.");
+        AreaCameraSettings result;
+        const std::string mode = value.value("mode", "Orbit");
+        if (mode == "Orbit")
+        {
+            result.Mode = AreaCameraMode::Orbit;
+        }
+        else if (mode == "FixedAngle")
+        {
+            result.Mode = AreaCameraMode::FixedAngle;
+        }
+        else
+        {
+            throw std::runtime_error("Unknown camera mode: " + mode);
+        }
+        const std::string input = value.value("inputMode", "Orbit");
+        if (input == "Orbit")
+        {
+            result.InputMode = AreaCameraInputMode::Orbit;
+        }
+        else if (input == "LookAhead")
+        {
+            result.InputMode = AreaCameraInputMode::LookAhead;
+        }
+        else if (input == "None")
+        {
+            result.InputMode = AreaCameraInputMode::None;
+        }
+        else
+        {
+            throw std::runtime_error("Unknown camera input mode: " + input);
+        }
+        Require(result.Mode != AreaCameraMode::FixedAngle || result.InputMode != AreaCameraInputMode::Orbit,
+            "FixedAngle camera requires LookAhead or None input.");
+        result.FieldOfViewDegrees = Range(value, "fieldOfViewDegrees", result.FieldOfViewDegrees, 1.0f, 179.0f);
+        result.YawDegrees = Number(value, "yawDegrees", result.YawDegrees);
+        if (value.contains("positionYaw"))
+        {
+            constexpr const char* kContext = "camera.positionYaw";
+            Require(result.Mode == AreaCameraMode::FixedAngle, "camera.positionYaw requires FixedAngle.");
+            const Json& yaw = JsonData::Object(value, "positionYaw", "camera");
+            JsonData::CheckKeys(yaw, {"start", "end", "endYawDegrees"}, true, kContext);
+            const Vector3 start = Vector(yaw.at("start"));
+            const Vector3 end = Vector(yaw.at("end"));
+            const float lengthSquared = Vector3(end.x - start.x, 0.0f, end.z - start.z).LengthSquared();
+            Require(std::isfinite(lengthSquared) && lengthSquared > 1.0e-6f,
+                "camera.positionYaw requires distinct start and end positions in XZ.");
+            result.PositionYaw = CameraPositionYawSettings{start, end, Number(yaw.at("endYawDegrees"))};
+        }
+        result.PitchDegrees = Range(value, "pitchDegrees", result.PitchDegrees, -88.0f, 88.0f);
+        result.AngleSmoothSpeed = Range(value, "angleSmoothSpeed", result.AngleSmoothSpeed, 0.0f, 1000.0f);
+        result.FieldOfViewSmoothSpeed = Range(value, "fieldOfViewSmoothSpeed", result.FieldOfViewSmoothSpeed, 0.0f, 1000.0f);
+        GameplayCameraControllerSettings& controller = result.Controller;
+        controller.YawSpeedDegrees = Range(value, "yawSpeedDegrees", controller.YawSpeedDegrees, 0.0f, 1000.0f);
+        controller.PitchSpeedDegrees = Range(value, "pitchSpeedDegrees", controller.PitchSpeedDegrees, 0.0f, 1000.0f);
+        controller.MouseRadiansPerPixel = Range(value, "mouseRadiansPerPixel", controller.MouseRadiansPerPixel, 0.0f, 1.0f);
+        controller.MinPitchDegrees = Range(value, "minPitchDegrees", controller.MinPitchDegrees, -88.0f, 88.0f);
+        controller.MaxPitchDegrees = Range(value, "maxPitchDegrees", controller.MaxPitchDegrees, -88.0f, 88.0f);
+        Require(controller.MinPitchDegrees <= controller.MaxPitchDegrees, "Invalid camera pitch limits.");
+        controller.InitialPitchDegrees = Range(value, "initialPitchDegrees", controller.InitialPitchDegrees,
+            controller.MinPitchDegrees, controller.MaxPitchDegrees);
+        controller.ResetSeconds = Range(value, "resetSeconds", controller.ResetSeconds, 0.0f, 10.0f);
+        controller.IsXInverted = value.value("invertX", false);
+        controller.IsYInverted = value.value("invertY", false);
+        controller.LookAtOffset = Vector(value, "lookAtOffset", controller.LookAtOffset);
+        const nlohmann::json& arm = value.value("arm", Json::object());
+        Require(arm.is_object(), "Camera arm must be an object.");
+        result.Arm.ArmLength = Range(arm, "length", result.Arm.ArmLength, 0.01f, 10000.0f);
+        result.Arm.TargetOffset = Vector(arm, "targetOffset", result.Arm.TargetOffset);
+        result.Arm.SocketOffset = Vector(arm, "socketOffset", result.Arm.SocketOffset);
+        result.Arm.PositionLagSpeed = Range(arm, "positionLagSpeed", result.Arm.PositionLagSpeed, 0.0f, 1000.0f);
+        result.Arm.FocusRadius = Range(arm, "focusRadius", result.Arm.FocusRadius, 0.0f, 10000.0f);
+        result.Arm.FocusCentering = Range(arm, "focusCentering", result.Arm.FocusCentering, 0.0f, 1.0f);
+        result.Arm.IsCollisionEnabled = arm.value("collisionEnabled", result.Arm.IsCollisionEnabled);
+        result.Arm.CollisionMargin = Range(arm, "collisionMargin", result.Arm.CollisionMargin, 0.0f, 1000.0f);
+        result.Arm.RecoverSpeed = Range(arm, "recoverSpeed", result.Arm.RecoverSpeed, 0.0f, 1000.0f);
+        const std::string space = value.value("lookAheadSpace", "CameraLocal");
+        if (space == "CameraLocal")
+        {
+            result.LookAheadSpace = AreaLookAheadSpace::CameraLocal;
+        }
+        else if (space == "WorldXZ")
+        {
+            result.LookAheadSpace = AreaLookAheadSpace::WorldXZ;
+        }
+        else
+        {
+            throw std::runtime_error("Unknown look-ahead space: " + space);
+        }
+        if (value.contains("lookAheadMaxOffset"))
+        {
+            const nlohmann::json& offset = value.at("lookAheadMaxOffset");
+            Require(offset.is_array() && offset.size() == 2, "Expected two look-ahead components.");
+            result.LookAheadMaxOffset = {Number(offset[0]), Number(offset[1])};
+            Require(result.LookAheadMaxOffset.x >= 0.0f && result.LookAheadMaxOffset.y >= 0.0f,
+                "Look-ahead offsets must not be negative.");
+        }
+        result.LookAheadSmoothSpeed = Range(value, "lookAheadSmoothSpeed", result.LookAheadSmoothSpeed, 0.0f, 1000.0f);
+        return result;
+    }
+
+    ToonAreaSettings ReadToonArea(const Json& value, ToonAreaSettings settings, float maxSmoothness)
+    {
+        Require(value.is_object(), "Toon area must be an object.");
+        settings.ShadowColor = ReadColor(value, "shadowColor", settings.ShadowColor);
+        settings.ShadowThreshold = Range(value, "shadowThreshold", settings.ShadowThreshold, 0.0f, 1.0f);
+        settings.ShadowSmoothness = Range(value, "shadowSmoothness", settings.ShadowSmoothness, 0.0f, maxSmoothness);
+        settings.MinLight = Range(value, "minLight", settings.MinLight, 0.0f, 1.0f);
+        return settings;
+    }
+
+    AreaLightingSettings ReadLighting(const Json& value)
+    {
+        Require(value.is_object(), "Lighting settings must be an object.");
+        AreaLightingSettings result;
+        const nlohmann::json& directional = value.value("directional", Json::object());
+        Require(directional.is_object(), "Directional light must be an object.");
+        result.Directional.Ambient = ReadColor(directional, "ambient", result.Directional.Ambient);
+        result.Directional.Diffuse = ReadColor(directional, "diffuse", result.Directional.Diffuse);
+        if (directional.contains("direction"))
+        {
+            Vector3 direction = Vector(directional.at("direction"));
+            const double length = std::hypot(static_cast<double>(direction.x),
+                static_cast<double>(direction.y), static_cast<double>(direction.z));
+            Require(length > 1.0e-6 && std::isfinite(length), "Light direction must not be zero.");
+            result.Directional.Direction = {static_cast<float>(direction.x / length),
+                static_cast<float>(direction.y / length), static_cast<float>(direction.z / length), 0.0f};
+        }
+        const nlohmann::json& toon = value.value("toon", Json::object());
+        Require(toon.is_object(), "Toon settings must be an object.");
+        result.Toon.BodyToon = ReadToonArea(toon.value("body", Json::object()), result.Toon.BodyToon, 0.5f);
+        result.Toon.FaceToon = ReadToonArea(toon.value("face", Json::object()), result.Toon.FaceToon, 0.001f);
+        return result;
+    }
+
+    // ----- 移動方式 -----
+
+    Vector3 Axis(const Json& object, const char* key, const Vector3& fallback)
+    {
+        Vector3 axis = Vector(object, key, fallback);
+        const double length = std::hypot(static_cast<double>(axis.x), static_cast<double>(axis.z));
+        Require(std::abs(axis.y) <= 1.0e-6f && length > 1.0e-6 && std::isfinite(length),
+            std::string(key) + " must be a nonzero horizontal axis.");
+        axis = {static_cast<float>(axis.x / length), 0.0f, static_cast<float>(axis.z / length)};
+        return axis;
+    }
+
+    AreaMovementSettings ReadMovement(const Json& value)
+    {
+        Require(value.is_object(), "Movement settings must be an object.");
+        AreaMovementSettings result;
+        const std::string mode = value.value("mode", "Free3D");
+        if (mode == "Free3D")
+        {
+            result.Mode = AreaMovementMode::Free3D;
+        }
+        else if (mode == "SideAxis")
+        {
+            result.Mode = AreaMovementMode::SideAxis;
+        }
+        else if (mode == "TopDown2D")
+        {
+            result.Mode = AreaMovementMode::TopDown2D;
+        }
+        else if (mode == "Rail")
+        {
+            result.Mode = AreaMovementMode::Rail;
+        }
+        else
+        {
+            throw std::runtime_error("Unknown movement mode: " + mode);
+        }
+        result.MoveAxis = Axis(value, "moveAxis", result.MoveAxis);
+        result.IsSideAxisHorizontalInputEnabled = value.value("enableSideAxisHorizontalInput", false);
+        result.RailAxis = Axis(value, "railAxis", result.RailAxis);
+        result.RailPoint = Vector(value, "railPoint", result.RailPoint);
+        result.IsRailAlignmentEnabled = value.value("enableRailAlign", false);
+        result.RailAlignSpeed = Range(value, "railAlignSpeed", result.RailAlignSpeed, 0.0f, 1000.0f);
+        result.DirectionHoldSeconds = Range(value, "directionHoldSeconds", result.DirectionHoldSeconds, 0.0f, 60.0f);
+        result.DirectionHoldBreakAngleDegrees = Range(value, "directionHoldBreakAngleDegrees",
+            result.DirectionHoldBreakAngleDegrees, 0.0f, 180.0f);
         return result;
     }
 }
