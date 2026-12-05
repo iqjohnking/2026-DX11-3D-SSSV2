@@ -31,12 +31,7 @@
 
 namespace
 {
-    LucianCharacterData s_LucianCombat;
-    bool s_IsLucianCombatLoaded = false;
-    bool s_IsLucianCombatModified = false;
-    bool s_IsJustEvadeFocusRequested = false;
-    std::string s_LucianCombatMessage;
-
+    // ----- 共通の入力部品 -----
     constexpr const char* kPhaseNames[] = {"Main", "Recovery", "Rise", "Hover", "Fall", "Landing", "Charge"};
     constexpr const char* kEndNames[] = {"Animation", "Time", "Grounded", "Input", "TimeAndHold", "Hold", "SlowMotion"};
     using LucianActionTable::kActionSettings;
@@ -103,13 +98,15 @@ namespace
         return isChanged;
     }
 
-    bool SelectPhase(const char* label, std::optional<LucianPhase>& phase, const LucianActionSettings& actionSettings)
+    // canSelectWholeAction が false なら「動作全体」を選択肢に出さず、未選択は Select phase と表示する。
+    bool SelectPhase(const char* label, std::optional<LucianPhase>& phase, const LucianActionSettings& actionSettings, bool canSelectWholeAction = true)
     {
         bool isChanged = false;
-        const char* selected = phase ? kPhaseNames[static_cast<int>(*phase)] : "Whole action";
+        const char* emptyName = canSelectWholeAction ? "Whole action" : "Select phase";
+        const char* selected = phase ? kPhaseNames[static_cast<int>(*phase)] : emptyName;
         if (ImGui::BeginCombo(label, selected))
         {
-            if (ImGui::Selectable("Whole action", !phase))
+            if (canSelectWholeAction && ImGui::Selectable("Whole action", !phase))
             {
                 phase.reset();
                 isChanged = true;
@@ -152,31 +149,110 @@ namespace
         return isChanged;
     }
 
+    void FileControls(LucianSettingsEditor& editor, LucianCharacter& character, bool isActionSettings)
+    {
+        using Command = LucianSettingsEditor::Command;
+        const bool isModified = isActionSettings ? editor.IsActionSettingsModified : editor.IsAnimationDefinitionsModified;
+        const char* path = isActionSettings ? LucianDataLoader::kCharacterPath : LucianDataLoader::kAnimationDefinitionPath;
+        ImGui::BeginDisabled(editor.IsPending());
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("File", "selected Lucian", path, isModified, true);
+        ImGui::EndDisabled();
+        switch (action)
+        {
+        case ImGui_SettingsBar::Action::Apply:
+            editor.Request(isActionSettings ? Command::ApplyActionSettings : Command::ApplyAnimationDefinitions, character.GetId());
+            break;
+        case ImGui_SettingsBar::Action::Save:
+            editor.Request(isActionSettings ? Command::SaveActionSettings : Command::SaveAnimationDefinitions, character.GetId());
+            break;
+        case ImGui_SettingsBar::Action::Reload:
+            editor.Request(isActionSettings ? Command::ReloadActionSettings : Command::ReloadAnimationDefinitions, character.GetId());
+            break;
+        case ImGui_SettingsBar::Action::None:
+            break;
+        }
+        ImGui::TextWrapped("Edits stay in a draft. Apply and Save require Lucian to be alive and grounded.");
+        ImGui::SetItemTooltip("Apply stops the current action and rebuilds animation and effect resources. Save also writes the settings to disk.");
+        if (!editor.Message.empty())
+        {
+            ImGui::TextWrapped("%s", editor.Message.c_str());
+        }
+        ImGui::Separator();
+    }
+
+    // ----- Combat -----
+    LucianCharacterData s_LucianCombat;
+    bool s_IsLucianCombatLoaded = false;
+    bool s_IsLucianCombatModified = false;
+    bool s_IsJustEvadeFocusRequested = false;
+    std::string s_LucianCombatMessage;
+
+    // ----- Appearance -----
+    void DrawDroneProjectileCamera(SceneEditor& editor)
+    {
+        ImGui::SeparatorText("Drone projectile distance fade");
+        static std::string s_Message;
+        static bool s_IsLoadTried = false;
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("DroneProjectileCamera", "all drone projectiles", "assets/settings/lucian.json",
+            editor.IsDroneProjectileCameraModified());
+        // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
+        if (action == ImGui_SettingsBar::Action::Reload || (!editor.IsDroneProjectileCameraLoaded() && !s_IsLoadTried))
+        {
+            s_IsLoadTried = true;
+            editor.ReloadDroneProjectileCameraSettings(s_Message);
+        }
+        if (action == ImGui_SettingsBar::Action::Save && editor.IsDroneProjectileCameraLoaded())
+        {
+            editor.SaveDroneProjectileCameraSettings(s_Message);
+        }
+        if (!s_Message.empty())
+        {
+            ImGui::TextWrapped("%s", s_Message.c_str());
+        }
+        if (!editor.IsDroneProjectileCameraLoaded()) return;
+
+        ImGui::TextDisabled("Changes apply to newly fired projectiles.");
+        ImGui::PushID("DroneProjectileCamera");
+        CameraInteractionSettings settings = editor.GetDroneProjectileCameraSettings();
+        AlphaDitherParams defaults;
+        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+        {
+            defaults = renderer->GetDefaultAlphaDither();
+        }
+        bool isChanged = ImGui_ModelAppearance::DrawCameraDistanceFade("Projectile distance fade", settings, defaults);
+        if (isChanged)
+        {
+            editor.SetDroneProjectileCameraSettings(settings);
+        }
+        ImGui::PopID();
+    }
+
+    // ----- Actions -----
+    // この設定を使う動作状態の行。ゲーム本体と同じ表（LucianActionTable::kActionStates）で判定し、一覧を二重に持たない。
+    // 状態を持たない設定（Walk／Jog など）は nullptr。
+    const LucianActionTable::ActionStateEntry* FindActionStateEntry(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
+    {
+        for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
+        {
+            if (row.Settings && &(actionSettingsSet.*row.Settings) == &actionSettings)
+            {
+                return &row;
+            }
+        }
+        return nullptr;
+    }
+
     // 自身で終わりを決める動作（排他動作）か。接続規則を持てるのはこの動作だけ。
     bool IsExclusiveActionSettings(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
     {
-        for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
-        {
-            if (row.Settings && &(actionSettingsSet.*row.Settings) == &actionSettings && row.IsExclusive)
-            {
-                return true;
-            }
-        }
-        return false;
+        const LucianActionTable::ActionStateEntry* row = FindActionStateEntry(actionSettingsSet, actionSettings);
+        return row && row->IsExclusive;
     }
 
-    // 攻撃動作かはゲーム本体と同じ動作状態の表（LucianActionTable::kActionStates）で判定し、一覧を二重に持たない。
     bool IsAttackActionSettings(const LucianActionSettingsSet& actionSettingsSet, const LucianActionSettings& actionSettings)
     {
-        for (const LucianActionTable::ActionStateEntry& row : LucianActionTable::kActionStates)
-        {
-            if (row.Settings && &(actionSettingsSet.*row.Settings) == &actionSettings &&
-                row.AttackShape != LucianActionTable::LucianAttackShape::None)
-            {
-                return true;
-            }
-        }
-        return false;
+        const LucianActionTable::ActionStateEntry* row = FindActionStateEntry(actionSettingsSet, actionSettings);
+        return row && row->AttackShape != LucianActionTable::LucianAttackShape::None;
     }
 
     // 項目ごとに、ゲーム側がその値を読む動作か。読む箇所（LucianAction_*.cpp など）を変えたらここも合わせる。
@@ -316,7 +392,6 @@ namespace
         "Hitbox on", "Hitbox off", "Sound", "Effect: Particle", "Camera: Shot",
         "Hitbox: Shockwave", "Camera: Shake", "Effect: Afterimage"
     };
-    constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
     // SE の名前とエフェクト名・ループ設定は、初回と再読込ボタンでだけ読む。
     struct EventResourceNames
@@ -489,7 +564,7 @@ namespace
         }
         if (!resources.Error.empty())
         {
-            ImGui::TextColored(kWarningColor, "%s", resources.Error.c_str());
+            ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "%s", resources.Error.c_str());
         }
         bool isChanged = false;
         int remove = -1;
@@ -522,15 +597,15 @@ namespace
             }
             else if (kind == EventKind::Invalid)
             {
-                ImGui::TextColored(kWarningColor, "Unknown event name. Choose an event type.");
+                ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "Unknown event name. Choose an event type.");
             }
             else if (!isAttack)
             {
-                ImGui::TextColored(kWarningColor, "Hitbox events have no effect outside attack actions.");
+                ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "Hitbox events have no effect outside attack actions.");
             }
             else if (kind == EventKind::HitboxOn && (event.Phase == LucianPhase::Recovery || event.Phase == LucianPhase::Landing))
             {
-                ImGui::TextColored(kWarningColor, "The hitbox does not open during Recovery / Landing.");
+                ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "The hitbox does not open during Recovery / Landing.");
             }
             int basis = static_cast<int>(event.TimeBasis);
             if (ImGui::Combo("Time basis", &basis, "Action ratio\0Phase ratio\0Phase seconds\0Full clip ratio\0"))
@@ -550,19 +625,7 @@ namespace
             }
             if (event.TimeBasis != LucianEventTime::ActionRatio)
             {
-                const char* selected = event.Phase ? kPhaseNames[static_cast<int>(*event.Phase)] : "Select phase";
-                if (ImGui::BeginCombo("Phase", selected))
-                {
-                    for (const LucianActionPhaseSettings& phase : actionSettings.Phases)
-                    {
-                        if (ImGui::Selectable(kPhaseNames[static_cast<int>(phase.Phase)], event.Phase == phase.Phase))
-                        {
-                            event.Phase = phase.Phase;
-                            isChanged = true;
-                        }
-                    }
-                    ImGui::EndCombo();
-                }
+                isChanged |= SelectPhase("Phase", event.Phase, actionSettings, false);
             }
             constexpr const char* labels[] = {"atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio"};
             if (event.TimeBasis == LucianEventTime::PhaseSeconds)
@@ -902,40 +965,10 @@ namespace
         return isChanged;
     }
 
-    void FileControls(LucianSettingsEditor& editor, LucianCharacter& character, bool isActionSettings)
-    {
-        using Command = LucianSettingsEditor::Command;
-        const bool isModified = isActionSettings ? editor.IsActionSettingsModified : editor.IsAnimationDefinitionsModified;
-        const char* path = isActionSettings ? LucianDataLoader::kCharacterPath : LucianDataLoader::kAnimationDefinitionPath;
-        ImGui::BeginDisabled(editor.IsPending());
-        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("File", "selected Lucian", path, isModified, true);
-        ImGui::EndDisabled();
-        switch (action)
-        {
-        case ImGui_SettingsBar::Action::Apply:
-            editor.Request(isActionSettings ? Command::ApplyActionSettings : Command::ApplyAnimationDefinitions, character.GetId());
-            break;
-        case ImGui_SettingsBar::Action::Save:
-            editor.Request(isActionSettings ? Command::SaveActionSettings : Command::SaveAnimationDefinitions, character.GetId());
-            break;
-        case ImGui_SettingsBar::Action::Reload:
-            editor.Request(isActionSettings ? Command::ReloadActionSettings : Command::ReloadAnimationDefinitions, character.GetId());
-            break;
-        case ImGui_SettingsBar::Action::None:
-            break;
-        }
-        ImGui::TextWrapped("Edits stay in a draft. Apply and Save require Lucian to be alive and grounded.");
-        ImGui::SetItemTooltip("Apply stops the current action and rebuilds animation and effect resources. Save also writes the settings to disk.");
-        if (!editor.Message.empty())
-        {
-            ImGui::TextWrapped("%s", editor.Message.c_str());
-        }
-        ImGui::Separator();
-    }
-}
+    // ----- Afterimage -----
+    // 一覧の未保存印でも使うので、関数の外に置く。
+    bool s_IsAfterimageModified = false;
 
-namespace
-{
     bool DrawAfterimageCurve(LucianAfterimageSettings& settings)
     {
         using DirectX::SimpleMath::Vector2;
@@ -1029,99 +1062,199 @@ namespace
         }
         return isChanged;
     }
+
+    // ----- Body -----
+    bool s_IsBodyModified = false;
+    std::string s_BodyMessage;
+    LucianSkirtSettings s_SkirtDraft;
+    BoneSpringSettings s_EarDraft;
+    std::uint64_t s_BodyCharacterId = 0;
+
+    bool DrawSpring(BoneSpringSettings& spring)
+    {
+        bool isChanged = ImGui::DragFloat("Stiffness", &spring.Stiffness, 1.0f, 0.01f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("アニメーションの姿勢へ戻る強さ。大きいほど硬く、揺れが速い。");
+        isChanged |= ImGui::DragFloat("Damping rate (/sec)", &spring.DampingRatePerSecond, 0.1f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("揺れが収まる速さ。0 は揺れ続ける。");
+        isChanged |= ImGui::DragFloat("Inertia", &spring.Inertia, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("根元の速度変化を先端の揺れへ伝える割合。0 は揺れない。");
+        isChanged |= ImGui::DragFloat("Max degrees", &spring.MaxDegrees, 0.5f, 0.1f, 89.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("アニメーションの向きから曲がれる最大角度。");
+        return isChanged;
+    }
+
+    // 脚の衝突判定。骨の裙とメッシュの裙は同じ項目を別々の値で持つ。
+    bool DrawLegCollision(float& thighRadius, float& calfRadius, float& legMargin)
+    {
+        ImGui::SeparatorText("Leg collision");
+        bool isChanged = ImGui::DragFloat("Upper leg size", &thighRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("太ももの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
+        isChanged |= ImGui::DragFloat("Lower leg size", &calfRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("ふくらはぎの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
+        isChanged |= ImGui::DragFloat("Leg gap", &legMargin, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("大きくすると、太ももとふくらはぎの両方からスカートが離れます。");
+        return isChanged;
+    }
 }
 
-namespace
+// ===== 分頁（Lucian Editor の分頁の順） =====
+
+void ImGui_LucianSettings::DrawCombat(SceneEditor& editor)
 {
-    // 一覧の未保存印でも使うので、関数の外に置く。
-    bool s_IsAfterimageModified = false;
+    ImGui::SeparatorText("Lock-on, Just Evade and Foot IK");
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("LucianCombat", "all Lucian", LucianDataLoader::kCharacterPath, s_IsLucianCombatModified);
+    if (!s_IsLucianCombatLoaded || action == ImGui_SettingsBar::Action::Reload)
+    {
+        LucianCharacterData loaded;
+        if (LucianDataLoader::LoadCharacter(loaded, s_LucianCombatMessage))
+        {
+            s_LucianCombat = std::move(loaded);
+            s_IsLucianCombatLoaded = true;
+            s_IsLucianCombatModified = false;
+            s_LucianCombatMessage.clear();
+        }
+    }
+    if (!s_IsLucianCombatLoaded)
+    {
+        ImGui::TextWrapped("%s", s_LucianCombatMessage.c_str());
+        return;
+    }
+    if (action == ImGui_SettingsBar::Action::Save && LucianDataLoader::SaveCombatSettings(s_LucianCombat, s_LucianCombatMessage))
+    {
+        s_IsLucianCombatModified = false;
+        s_LucianCombatMessage = "Saved. Restart the stage to apply.";
+    }
+    ImGui::TextDisabled("Saved settings apply after restarting the stage.");
+    if (ImGui::Button("Restart stage##LucianCombat"))
+    {
+        editor.RequestStageRestart();
+    }
+    if (!s_LucianCombatMessage.empty())
+    {
+        ImGui::TextWrapped("%s", s_LucianCombatMessage.c_str());
+    }
+    bool isChanged = false;
+    LucianLockOnSettings& lock = s_LucianCombat.LockOn;
+    CameraLockFramingSettings& framing = s_LucianCombat.LockFraming;
+    ImGui::PushID("LucianCombat");
+    if (ImGui::TreeNode("Lock-on"))
+    {
+        isChanged |= ImGui::DragFloat("Acquire distance", &lock.AcquireDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Release distance", &lock.ReleaseDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::SliderFloat("Switch stick dead zone", &lock.SwitchStickDeadZone, 0.01f, 0.99f);
+        isChanged |= ImGui::DragFloat("Attack assist distance", &lock.AttackAssistDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("While locked on, ground A/B/C/heavy and air heavy attacks face the target instead of the stick when it is within this horizontal distance.");
+        ImGui::TextDisabled("Release distance must be at least the acquire distance.");
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Camera framing"))
+    {
+        isChanged |= ImGui::DragFloat("Near look distance", &framing.NearLookDistance, 0.1f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Far look distance", &framing.FarLookDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Minimum arm length", &framing.MinArmLength, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Maximum arm length", &framing.MaxArmLength, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Arm distance scale", &framing.ArmDistanceScale, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Arm yaw rate", &framing.ArmYawSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Arm yaw boost start (deg)", &framing.ArmYawBoostStartDegrees, 1.0f, 0.0f, 179.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Horizontal angle error above which the lock-on camera starts orbiting faster.");
+        isChanged |= ImGui::DragFloat("Arm yaw boost rate", &framing.ArmYawBoostRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Extra orbit rate at 180 degrees of error. Set to zero to disable the boost.");
+        isChanged |= ImGui::SliderFloat("Arm pitch (deg)", &framing.ArmPitchDegrees, -88.0f, 88.0f, "%.1f");
+        ImGui::SetItemTooltip("Camera elevation the lock-on eases toward. Positive looks down. Also limited by the camera's min/max pitch.");
+        isChanged |= ImGui::DragFloat("Arm pitch height scale", &framing.ArmPitchHeightScale, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("How much of the angle up to the enemy is taken off the pitch. 0 ignores height, 1 looks up at the full angle.");
+        isChanged |= ImGui::DragFloat("Arm pitch rate", &framing.ArmPitchSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Arm length rate", &framing.ArmLengthSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Lock look rate", &framing.LockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Lock look recenter rate", &framing.LockLookRecenterRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Extra horizontal tracking when both characters are on the same side. Set to zero to disable it.");
+        isChanged |= ImGui::DragFloat("Unlock look rate", &framing.UnlockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::TextDisabled("Far look distance must exceed near; maximum arm length must be at least minimum.");
+        ImGui::TreePop();
+    }
+    if (ImGui::TreeNode("Foot IK Tuning"))
+    {
+        FootIK::Settings& foot = s_LucianCombat.FootIK;
+        isChanged |= ImGui::DragFloat("Search up", &foot.SearchUp, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Contact range", &foot.ContactRange, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Sole offset", &foot.SoleOffset, 0.01f);
+        isChanged |= ImGui::SliderFloat("Position weight", &foot.PositionWeight, 0.0f, 1.0f);
+        isChanged |= ImGui::SliderFloat("Rotation weight", &foot.RotationWeight, 0.0f, 1.0f);
+        isChanged |= ImGui::DragFloat("Max pelvis drop", &foot.MaxPelvisDrop, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Lowers the hips so a foot can reach a lower floor (e.g. standing on a ledge). 0 disables it.");
+        isChanged |= ImGui::DragFloat("Pelvis drop rate /s", &foot.PelvisDropRatePerSecond, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("How fast the hips follow the needed height. Higher is snappier; 0 follows instantly.");
+        ImGui::TreePop();
+    }
+    if (s_IsJustEvadeFocusRequested)
+    {
+        ImGui::SetNextItemOpen(true);
+    }
+    if (ImGui::TreeNode("Just Evade"))
+    {
+        if (s_IsJustEvadeFocusRequested)
+        {
+            ImGui::SetScrollHereY(0.0f);
+        }
+        isChanged |= ImGui::DragFloat("Detection radius scale", &s_LucianCombat.JustEvade.RadiusScale, 0.01f, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Message duration (sec)", &s_LucianCombat.JustEvade.MessageSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Slow time scale", &s_LucianCombat.JustEvade.SlowTimeScale, 0.01f, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Slow duration (sec)", &s_LucianCombat.JustEvade.SlowSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::TreePop();
+    }
+    // 頁が実際に描かれたときにだけ消費する（分頁の切り替えが次のフレームになることがある）。
+    s_IsJustEvadeFocusRequested = false;
+    ImGui::PopID();
+    if (isChanged)
+    {
+        s_IsLucianCombatModified = true;
+        s_LucianCombatMessage.clear();
+    }
 }
 
-bool ImGui_LucianSettings::IsAfterimageModified() { return s_IsAfterimageModified; }
-
-void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
+// Lucian Editor の Appearance 分頁。主役がいなくても設定ファイルから読んで編集できる。
+void ImGui_LucianSettings::DrawAppearance(SceneEditor& editor)
 {
-    LucianAfterimages* afterimages = character.GetAfterimages();
-    if (!afterimages) return;
-    static std::uint64_t s_CharacterId = 0;
-    bool& s_IsModified = s_IsAfterimageModified;
-    static LucianAfterimageSettings s_Draft{};
+    if (ImGui::Button("Edit player / sword / drone outlines"))
+    {
+        ImGui_SceneEditor::FocusOutline(editor, SceneObjectType::Lucian);
+    }
+    ImGui::SetItemTooltip("Outlines are shared per object type; opens them in the Inspector (Rendering).");
+    ImGui::SeparatorText("Character look");
     static std::string s_Message;
-    if (s_CharacterId != character.GetId())
+    static bool s_IsLoadTried = false;
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("LucianEffects", "all Lucian", RenderingSettingsLoader::kPath, editor.IsLucianModified());
+    // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
+    if (action == ImGui_SettingsBar::Action::Reload || (!editor.IsLucianLoaded() && !s_IsLoadTried))
     {
-        s_CharacterId = character.GetId();
-        if (s_IsModified)
+        s_IsLoadTried = true;
+        std::string error;
+        if (editor.ReloadLucianSettings(error))
         {
-            afterimages->SetPlaybackSettings(s_Draft);
+            s_Message = (action == ImGui_SettingsBar::Action::Reload) ? "Reloaded Lucian look." : "";
+        }
+        else
+        {
+            s_Message = error;
         }
     }
-    LucianAfterimageSettings settings = afterimages->GetSettings();
-    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Afterimage", "all Lucian", LucianDataLoader::kCharacterPath, s_IsModified);
-    if (action == ImGui_SettingsBar::Action::Save && LucianDataLoader::SaveAfterimagePlayback(settings, s_Message))
+    if (action == ImGui_SettingsBar::Action::Save && editor.IsLucianLoaded() && editor.SaveLucianSettings(s_Message))
     {
-        s_IsModified = false;
-        s_Message = "Saved afterimage playback.";
-    }
-    if (action == ImGui_SettingsBar::Action::Reload)
-    {
-        LucianCharacterData data;
-        if (LucianDataLoader::LoadCharacter(data, s_Message))
-        {
-            afterimages->SetPlaybackSettings(data.Afterimage);
-            settings = afterimages->GetSettings();
-            s_IsModified = false;
-            s_Message = "Reloaded afterimage playback.";
-        }
+        s_Message = "Saved Lucian look.";
     }
     if (!s_Message.empty())
     {
         ImGui::TextWrapped("%s", s_Message.c_str());
     }
-    ImGui::BeginChild("Afterimage settings");
-    ImGui::TextWrapped("分身は飛び出したあと、その場で止まり、最後に消えます。");
-    bool isChanged = ImGui::DragFloat("飛び出す距離", &settings.Distance, 0.01f, 0.001f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-    ImGui::SetItemTooltip("主役から各分身の停止位置までの距離です。Ctrl + クリックで直接入力できます。");
-    if (ImGui::BeginTable("Afterimage timing", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+    if (editor.IsLucianLoaded())
     {
-        ImGui::TableSetupColumn("動き");
-        ImGui::TableSetupColumn("長さ（秒）");
-        ImGui::TableSetupColumn("開始 ～ 終了");
-        ImGui::TableHeadersRow();
-        double elapsed = 0.0;
-        const auto drawPhase = [&](const char* label, float& seconds, float minimum)
+        LucianRenderingSettings settings = editor.GetLucianSettings();
+        if (ImGui_LucianRenderingSettings::Draw(settings))
         {
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            ImGui::AlignTextToFramePadding();
-            ImGui::TextUnformatted(label);
-            ImGui::TableNextColumn();
-            ImGui::PushID(label);
-            ImGui::SetNextItemWidth(-FLT_MIN);
-            isChanged |= ImGui::DragFloat("##seconds", &seconds, 0.01f, minimum, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-            ImGui::SetItemTooltip("左右にドラッグして変更。Ctrl + クリックで秒数を入力できます。");
-            ImGui::PopID();
-            ImGui::TableNextColumn();
-            ImGui::Text("%.3f ～ %.3f 秒", elapsed, elapsed + seconds);
-            elapsed += seconds;
-        };
-        drawPhase("飛び出す", settings.FlightSeconds, 0.001f);
-        drawPhase("その場で止まる", settings.HoldSeconds, 0.0f);
-        drawPhase("消えていく", settings.FadeSeconds, 0.0f);
-        ImGui::EndTable();
+            editor.SetLucianSettings(settings);
+        }
     }
-    ImGui::TextDisabled("スロー中も同じ秒数です。");
-    if (ImGui::CollapsingHeader("詳細：飛び出す速さのカーブ"))
-    {
-        isChanged |= DrawAfterimageCurve(settings);
-    }
-    if (isChanged)
-    {
-        afterimages->SetPlaybackSettings(settings);
-        s_Draft = settings;
-        s_IsModified = true;
-        s_Message.clear();
-    }
-    ImGui::EndChild();
+    DrawDroneProjectileCamera(editor);
 }
 
 void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianCharacter& character)
@@ -1189,11 +1322,11 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         }
         if (isHitboxAfterActionEnd)
         {
-            ImGui::TextColored(kWarningColor, "反撃の長さを超える攻撃判定イベントがあります。Events で時刻を確認してください。");
+            ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "反撃の長さを超える攻撃判定イベントがあります。Events で時刻を確認してください。");
         }
         if (isHitboxAfterEnemyFall)
         {
-            ImGui::TextColored(kWarningColor, "敵が落ち始めた後にも攻撃判定が開きます。後半の攻撃が外れる場合があります。");
+            ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "敵が落ち始めた後にも攻撃判定が開きます。後半の攻撃が外れる場合があります。");
         }
     }
     if (ImGui::CollapsingHeader("Movement and input"))
@@ -1373,29 +1506,90 @@ void ImGui_LucianSettings::DrawAnimations(LucianSettingsEditor& editor, LucianCh
     ImGui::PopID();
 }
 
-namespace
+void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
 {
-    bool s_IsBodyModified = false;
-    std::string s_BodyMessage;
-    LucianSkirtSettings s_SkirtDraft;
-    BoneSpringSettings s_EarDraft;
-    std::uint64_t s_BodyCharacterId = 0;
-
-    bool DrawSpring(BoneSpringSettings& spring)
+    LucianAfterimages* afterimages = character.GetAfterimages();
+    if (!afterimages) return;
+    static std::uint64_t s_CharacterId = 0;
+    bool& s_IsModified = s_IsAfterimageModified;
+    static LucianAfterimageSettings s_Draft{};
+    static std::string s_Message;
+    if (s_CharacterId != character.GetId())
     {
-        bool isChanged = ImGui::DragFloat("Stiffness", &spring.Stiffness, 1.0f, 0.01f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("アニメーションの姿勢へ戻る強さ。大きいほど硬く、揺れが速い。");
-        isChanged |= ImGui::DragFloat("Damping rate (/sec)", &spring.DampingRatePerSecond, 0.1f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("揺れが収まる速さ。0 は揺れ続ける。");
-        isChanged |= ImGui::DragFloat("Inertia", &spring.Inertia, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("根元の速度変化を先端の揺れへ伝える割合。0 は揺れない。");
-        isChanged |= ImGui::DragFloat("Max degrees", &spring.MaxDegrees, 0.5f, 0.1f, 89.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("アニメーションの向きから曲がれる最大角度。");
-        return isChanged;
+        s_CharacterId = character.GetId();
+        if (s_IsModified)
+        {
+            afterimages->SetPlaybackSettings(s_Draft);
+        }
     }
+    LucianAfterimageSettings settings = afterimages->GetSettings();
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Afterimage", "all Lucian", LucianDataLoader::kCharacterPath, s_IsModified);
+    if (action == ImGui_SettingsBar::Action::Save && LucianDataLoader::SaveAfterimagePlayback(settings, s_Message))
+    {
+        s_IsModified = false;
+        s_Message = "Saved afterimage playback.";
+    }
+    if (action == ImGui_SettingsBar::Action::Reload)
+    {
+        LucianCharacterData data;
+        if (LucianDataLoader::LoadCharacter(data, s_Message))
+        {
+            afterimages->SetPlaybackSettings(data.Afterimage);
+            settings = afterimages->GetSettings();
+            s_IsModified = false;
+            s_Message = "Reloaded afterimage playback.";
+        }
+    }
+    if (!s_Message.empty())
+    {
+        ImGui::TextWrapped("%s", s_Message.c_str());
+    }
+    ImGui::BeginChild("Afterimage settings");
+    ImGui::TextWrapped("分身は飛び出したあと、その場で止まり、最後に消えます。");
+    bool isChanged = ImGui::DragFloat("飛び出す距離", &settings.Distance, 0.01f, 0.001f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetItemTooltip("主役から各分身の停止位置までの距離です。Ctrl + クリックで直接入力できます。");
+    if (ImGui::BeginTable("Afterimage timing", 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp))
+    {
+        ImGui::TableSetupColumn("動き");
+        ImGui::TableSetupColumn("長さ（秒）");
+        ImGui::TableSetupColumn("開始 ～ 終了");
+        ImGui::TableHeadersRow();
+        double elapsed = 0.0;
+        const auto drawPhase = [&](const char* label, float& seconds, float minimum)
+        {
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(label);
+            ImGui::TableNextColumn();
+            ImGui::PushID(label);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            isChanged |= ImGui::DragFloat("##seconds", &seconds, 0.01f, minimum, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("左右にドラッグして変更。Ctrl + クリックで秒数を入力できます。");
+            ImGui::PopID();
+            ImGui::TableNextColumn();
+            ImGui::Text("%.3f ～ %.3f 秒", elapsed, elapsed + seconds);
+            elapsed += seconds;
+        };
+        drawPhase("飛び出す", settings.FlightSeconds, 0.001f);
+        drawPhase("その場で止まる", settings.HoldSeconds, 0.0f);
+        drawPhase("消えていく", settings.FadeSeconds, 0.0f);
+        ImGui::EndTable();
+    }
+    ImGui::TextDisabled("スロー中も同じ秒数です。");
+    if (ImGui::CollapsingHeader("詳細：飛び出す速さのカーブ"))
+    {
+        isChanged |= DrawAfterimageCurve(settings);
+    }
+    if (isChanged)
+    {
+        afterimages->SetPlaybackSettings(settings);
+        s_Draft = settings;
+        s_IsModified = true;
+        s_Message.clear();
+    }
+    ImGui::EndChild();
 }
-
-bool ImGui_LucianSettings::IsBodyModified() { return s_IsBodyModified; }
 
 void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
 {
@@ -1457,13 +1651,7 @@ void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
     if (ImGui::TreeNodeEx((isBoneSpring) ? "Bone skirt (active)###BoneSpring" : "Bone skirt (inactive)###BoneSpring", ImGuiTreeNodeFlags_DefaultOpen))
     {
         ImGui::TextDisabled("These settings affect the bone skirt only.");
-        ImGui::SeparatorText("Leg collision");
-        isEdited |= ImGui::DragFloat("Upper leg size", &skirt.SpringThighRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("太ももの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
-        isEdited |= ImGui::DragFloat("Lower leg size", &skirt.SpringCalfRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("ふくらはぎの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
-        isEdited |= ImGui::DragFloat("Leg gap", &skirt.SpringLegMargin, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("大きくすると、太ももとふくらはぎの両方からスカートが離れます。");
+        isEdited |= DrawLegCollision(skirt.SpringThighRadius, skirt.SpringCalfRadius, skirt.SpringLegMargin);
         ImGui::SeparatorText("Motion");
         isEdited |= DrawSpring(skirt.Spring);
         ImGui::TreePop();
@@ -1471,13 +1659,7 @@ void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
     if (ImGui::TreeNodeEx((isBoneSpring) ? "Mesh skirt (inactive)###Cloth" : "Mesh skirt (active)###Cloth", ImGuiTreeNodeFlags_DefaultOpen))
     {
         ImGui::TextDisabled("These settings affect the mesh skirt only.");
-        ImGui::SeparatorText("Leg collision");
-        isEdited |= ImGui::DragFloat("Upper leg size", &skirt.ThighRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("太ももの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
-        isEdited |= ImGui::DragFloat("Lower leg size", &skirt.CalfRadius, 0.001f, 0.001f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("ふくらはぎの衝突判定の大きさ。大きくするとスカートが押し出されます。見た目の脚は変わりません。");
-        isEdited |= ImGui::DragFloat("Leg gap", &skirt.LegMargin, 0.001f, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("大きくすると、太ももとふくらはぎの両方からスカートが離れます。");
+        isEdited |= DrawLegCollision(skirt.ThighRadius, skirt.CalfRadius, skirt.LegMargin);
         ImGui::SeparatorText("Motion");
         SkirtClothSettings& cloth = skirt.Cloth;
         isEdited |= ImGui::DragFloat("Follow strength", &cloth.FollowStrength, 0.5f, 0.0f, 10000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -1513,210 +1695,16 @@ void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
     ImGui::PopID();
 }
 
-namespace
-{
-    void DrawDroneProjectileCamera(SceneEditor& editor)
-    {
-        ImGui::SeparatorText("Drone projectile distance fade");
-        static std::string s_Message;
-        static bool s_IsLoadTried = false;
-        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("DroneProjectileCamera", "all drone projectiles", "assets/settings/lucian.json",
-            editor.IsDroneProjectileCameraModified());
-        // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
-        if (action == ImGui_SettingsBar::Action::Reload || (!editor.IsDroneProjectileCameraLoaded() && !s_IsLoadTried))
-        {
-            s_IsLoadTried = true;
-            editor.ReloadDroneProjectileCameraSettings(s_Message);
-        }
-        if (action == ImGui_SettingsBar::Action::Save && editor.IsDroneProjectileCameraLoaded())
-        {
-            editor.SaveDroneProjectileCameraSettings(s_Message);
-        }
-        if (!s_Message.empty())
-        {
-            ImGui::TextWrapped("%s", s_Message.c_str());
-        }
-        if (!editor.IsDroneProjectileCameraLoaded()) return;
-
-        ImGui::TextDisabled("Changes apply to newly fired projectiles.");
-        ImGui::PushID("DroneProjectileCamera");
-        CameraInteractionSettings settings = editor.GetDroneProjectileCameraSettings();
-        AlphaDitherParams defaults;
-        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-        {
-            defaults = renderer->GetDefaultAlphaDither();
-        }
-        bool isChanged = ImGui_ModelAppearance::DrawCameraDistanceFade("Projectile distance fade", settings, defaults);
-        if (isChanged)
-        {
-            editor.SetDroneProjectileCameraSettings(settings);
-        }
-        ImGui::PopID();
-    }
-}
-
-void ImGui_LucianSettings::DrawCombat(SceneEditor& editor)
-{
-    ImGui::SeparatorText("Lock-on, Just Evade and Foot IK");
-    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("LucianCombat", "all Lucian", LucianDataLoader::kCharacterPath, s_IsLucianCombatModified);
-    if (!s_IsLucianCombatLoaded || action == ImGui_SettingsBar::Action::Reload)
-    {
-        LucianCharacterData loaded;
-        if (LucianDataLoader::LoadCharacter(loaded, s_LucianCombatMessage))
-        {
-            s_LucianCombat = std::move(loaded);
-            s_IsLucianCombatLoaded = true;
-            s_IsLucianCombatModified = false;
-            s_LucianCombatMessage.clear();
-        }
-    }
-    if (!s_IsLucianCombatLoaded)
-    {
-        ImGui::TextWrapped("%s", s_LucianCombatMessage.c_str());
-        return;
-    }
-    if (action == ImGui_SettingsBar::Action::Save && LucianDataLoader::SaveCombatSettings(s_LucianCombat, s_LucianCombatMessage))
-    {
-        s_IsLucianCombatModified = false;
-        s_LucianCombatMessage = "Saved. Restart the stage to apply.";
-    }
-    ImGui::TextDisabled("Saved settings apply after restarting the stage.");
-    if (ImGui::Button("Restart stage##LucianCombat"))
-    {
-        editor.RequestStageRestart();
-    }
-    if (!s_LucianCombatMessage.empty())
-    {
-        ImGui::TextWrapped("%s", s_LucianCombatMessage.c_str());
-    }
-    bool isChanged = false;
-    LucianLockOnSettings& lock = s_LucianCombat.LockOn;
-    CameraLockFramingSettings& framing = s_LucianCombat.LockFraming;
-    ImGui::PushID("LucianCombat");
-    if (ImGui::TreeNode("Lock-on"))
-    {
-        isChanged |= ImGui::DragFloat("Acquire distance", &lock.AcquireDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Release distance", &lock.ReleaseDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::SliderFloat("Switch stick dead zone", &lock.SwitchStickDeadZone, 0.01f, 0.99f);
-        isChanged |= ImGui::DragFloat("Attack assist distance", &lock.AttackAssistDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("While locked on, ground A/B/C/heavy and air heavy attacks face the target instead of the stick when it is within this horizontal distance.");
-        ImGui::TextDisabled("Release distance must be at least the acquire distance.");
-        ImGui::TreePop();
-    }
-    if (ImGui::TreeNode("Camera framing"))
-    {
-        isChanged |= ImGui::DragFloat("Near look distance", &framing.NearLookDistance, 0.1f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Far look distance", &framing.FarLookDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Minimum arm length", &framing.MinArmLength, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Maximum arm length", &framing.MaxArmLength, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Arm distance scale", &framing.ArmDistanceScale, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Arm yaw rate", &framing.ArmYawSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Arm yaw boost start (deg)", &framing.ArmYawBoostStartDegrees, 1.0f, 0.0f, 179.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Horizontal angle error above which the lock-on camera starts orbiting faster.");
-        isChanged |= ImGui::DragFloat("Arm yaw boost rate", &framing.ArmYawBoostRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Extra orbit rate at 180 degrees of error. Set to zero to disable the boost.");
-        isChanged |= ImGui::SliderFloat("Arm pitch (deg)", &framing.ArmPitchDegrees, -88.0f, 88.0f, "%.1f");
-        ImGui::SetItemTooltip("Camera elevation the lock-on eases toward. Positive looks down. Also limited by the camera's min/max pitch.");
-        isChanged |= ImGui::DragFloat("Arm pitch height scale", &framing.ArmPitchHeightScale, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("How much of the angle up to the enemy is taken off the pitch. 0 ignores height, 1 looks up at the full angle.");
-        isChanged |= ImGui::DragFloat("Arm pitch rate", &framing.ArmPitchSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Arm length rate", &framing.ArmLengthSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Lock look rate", &framing.LockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Lock look recenter rate", &framing.LockLookRecenterRatePerSecond, 0.1f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Extra horizontal tracking when both characters are on the same side. Set to zero to disable it.");
-        isChanged |= ImGui::DragFloat("Unlock look rate", &framing.UnlockLookSpeed, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::TextDisabled("Far look distance must exceed near; maximum arm length must be at least minimum.");
-        ImGui::TreePop();
-    }
-    if (ImGui::TreeNode("Foot IK Tuning"))
-    {
-        FootIK::Settings& foot = s_LucianCombat.FootIK;
-        isChanged |= ImGui::DragFloat("Search up", &foot.SearchUp, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Contact range", &foot.ContactRange, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Sole offset", &foot.SoleOffset, 0.01f);
-        isChanged |= ImGui::SliderFloat("Position weight", &foot.PositionWeight, 0.0f, 1.0f);
-        isChanged |= ImGui::SliderFloat("Rotation weight", &foot.RotationWeight, 0.0f, 1.0f);
-        isChanged |= ImGui::DragFloat("Max pelvis drop", &foot.MaxPelvisDrop, 0.01f, 0.0f, 2.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Lowers the hips so a foot can reach a lower floor (e.g. standing on a ledge). 0 disables it.");
-        isChanged |= ImGui::DragFloat("Pelvis drop rate /s", &foot.PelvisDropRatePerSecond, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("How fast the hips follow the needed height. Higher is snappier; 0 follows instantly.");
-        ImGui::TreePop();
-    }
-    if (s_IsJustEvadeFocusRequested)
-    {
-        ImGui::SetNextItemOpen(true);
-    }
-    if (ImGui::TreeNode("Just Evade"))
-    {
-        if (s_IsJustEvadeFocusRequested)
-        {
-            ImGui::SetScrollHereY(0.0f);
-        }
-        isChanged |= ImGui::DragFloat("Detection radius scale", &s_LucianCombat.JustEvade.RadiusScale, 0.01f, 0.01f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Message duration (sec)", &s_LucianCombat.JustEvade.MessageSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Slow time scale", &s_LucianCombat.JustEvade.SlowTimeScale, 0.01f, 0.01f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Slow duration (sec)", &s_LucianCombat.JustEvade.SlowSeconds, 0.05f, 0.0f, 60.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::TreePop();
-    }
-    // 頁が実際に描かれたときにだけ消費する（分頁の切り替えが次のフレームになることがある）。
-    s_IsJustEvadeFocusRequested = false;
-    ImGui::PopID();
-    if (isChanged)
-    {
-        s_IsLucianCombatModified = true;
-        s_LucianCombatMessage.clear();
-    }
-}
-
-// Lucian Editor の Appearance 分頁。主役がいなくても設定ファイルから読んで編集できる。
-void ImGui_LucianSettings::DrawAppearance(SceneEditor& editor)
-{
-    if (ImGui::Button("Edit player / sword / drone outlines"))
-    {
-        ImGui_SceneEditor::FocusOutline(editor, SceneObjectType::Lucian);
-    }
-    ImGui::SetItemTooltip("Outlines are shared per object type; opens them in the Inspector (Rendering).");
-    ImGui::SeparatorText("Character look");
-    static std::string s_Message;
-    static bool s_IsLoadTried = false;
-    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("LucianEffects", "all Lucian", RenderingSettingsLoader::kPath, editor.IsLucianModified());
-    // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
-    if (action == ImGui_SettingsBar::Action::Reload || (!editor.IsLucianLoaded() && !s_IsLoadTried))
-    {
-        s_IsLoadTried = true;
-        std::string error;
-        if (editor.ReloadLucianSettings(error))
-        {
-            s_Message = (action == ImGui_SettingsBar::Action::Reload) ? "Reloaded Lucian look." : "";
-        }
-        else
-        {
-            s_Message = error;
-        }
-    }
-    if (action == ImGui_SettingsBar::Action::Save && editor.IsLucianLoaded() && editor.SaveLucianSettings(s_Message))
-    {
-        s_Message = "Saved Lucian look.";
-    }
-    if (!s_Message.empty())
-    {
-        ImGui::TextWrapped("%s", s_Message.c_str());
-    }
-    if (editor.IsLucianLoaded())
-    {
-        LucianRenderingSettings settings = editor.GetLucianSettings();
-        if (ImGui_LucianRenderingSettings::Draw(settings))
-        {
-            editor.SetLucianSettings(settings);
-        }
-    }
-    DrawDroneProjectileCamera(editor);
-}
+// ===== 未保存の問い合わせと頁の要求 =====
 
 bool ImGui_LucianSettings::IsCombatModified()
 {
     return s_IsLucianCombatModified;
 }
+
+bool ImGui_LucianSettings::IsAfterimageModified() { return s_IsAfterimageModified; }
+
+bool ImGui_LucianSettings::IsBodyModified() { return s_IsBodyModified; }
 
 void ImGui_LucianSettings::RequestJustEvadeFocus()
 {

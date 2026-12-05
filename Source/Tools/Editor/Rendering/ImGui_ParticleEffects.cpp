@@ -39,6 +39,7 @@ namespace
     // 層ごとの確認エラー。エラーのある層は世界へ反映しない。
     std::map<std::string, std::string> s_LayerErrors;
 
+    // ----- 編集稿とファイル -----
     bool LoadDraft(std::string& message)
     {
         ParticleEffectPresets::Document document;
@@ -69,6 +70,7 @@ namespace
         s_LayerErrors.erase(layer.Name);
     }
 
+    // ----- 入力部品 -----
     bool Tooltip(bool isChanged, const char* description)
     {
         ImGui_Tooltip::Show(description);
@@ -149,6 +151,68 @@ namespace
         return isCommitted;
     }
 
+    // ----- 試し再生（頁の上部） -----
+    void Play(SceneEditor& editor, const PlayableCharacterBase& player)
+    {
+        ParticleEffectData data;
+        std::string error;
+        std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+        if (!ParticleEffectPresets::BuildEffect(s_Draft, s_EffectName, data, error) || !emitter->Initialize(data, error))
+        {
+            editor.SetMessage(error);
+            return;
+        }
+        // 主役の Effect イベントと同じく、向きは主役の向き、位置は主役のローカル座標。
+        const Transform& transform = player.GetTransform();
+        const Vector3& angles = transform.GetRotation();
+        emitter->SetRotation(Quaternion::CreateFromYawPitchRoll(angles.y, angles.x, angles.z));
+        emitter->Play(Vector3::Transform(s_PreviewOffset, transform.GetWorldMatrix()));
+        s_PreviewEmitter = std::move(emitter);
+        editor.SetMessage(data.IsLooping ? "Playing " + s_EffectName + " (looping). Press Stop to end it." : "Played " + s_EffectName + ".");
+    }
+
+    void DrawPreview(SceneEditor& editor, const PlayableCharacterBase* player)
+    {
+        if (ImGui::BeginCombo("Effect", s_EffectName.empty() ? "(choose)" : s_EffectName.c_str()))
+        {
+            for (const auto& [name, effect] : s_Draft.Effects)
+            {
+                (void)effect;
+                if (ImGui::Selectable(name.c_str(), name == s_EffectName))
+                {
+                    s_EffectName = name;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui_Tooltip::Show("編集・試し再生するエフェクトを選びます。下に、そのエフェクトを構成するレイヤーが並びます。");
+        // オフセットは試し再生にだけ使う。
+        ImGui::DragFloat3("Preview offset", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
+        ImGui_Tooltip::Show("試し再生の位置を Lucian を基準に指定します。前が -Z、上が +Y です。",
+            "実際の発生位置は呼び出し元が決めます。たとえば無人機の発射光は砲口から出ます。");
+        ImGui::BeginDisabled(!player || s_EffectName.empty());
+        if (ImGui::Button("Play on player") && player)
+        {
+            Play(editor, *player);
+        }
+        ImGui_Tooltip::Show("編集中の値で、選んだエフェクトを Lucian の位置で試し再生します。保存前でも確認できます。");
+        ImGui::EndDisabled();
+        if (s_PreviewEmitter && s_PreviewEmitter->IsEmissionEnabled())
+        {
+            ImGui::SameLine();
+            if (ImGui::Button("Stop"))
+            {
+                s_PreviewEmitter.reset();
+            }
+            ImGui_Tooltip::Show("試し再生で粒子を追加するのを止めます。すでに出た粒子は寿命まで残ります。");
+        }
+        if (editor.IsEnabled() && !editor.IsSimulationEnabled())
+        {
+            ImGui::TextWrapped("Paused in Edit mode. Press F5 to preview.");
+        }
+    }
+
+    // ----- 層の各項目（DrawLayer の順） -----
     bool DrawEmission(ParticleEffectLayerData& layer, const std::string& repeatingEffects)
     {
         if (!OpenSection("Emission & lifetime", "粒子を出す個数、発生する位置、表示される時間を調整します。", ImGuiTreeNodeFlags_DefaultOpen))
@@ -543,71 +607,6 @@ namespace
         ImGui::Unindent();
         return isChanged;
     }
-
-    void Play(SceneEditor& editor, const PlayableCharacterBase& player)
-    {
-        ParticleEffectData data;
-        std::string error;
-        std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-        if (!ParticleEffectPresets::BuildEffect(s_Draft, s_EffectName, data, error) || !emitter->Initialize(data, error))
-        {
-            editor.SetMessage(error);
-            return;
-        }
-        // 主役の Effect イベントと同じく、向きは主役の向き、位置は主役のローカル座標。
-        const Transform& transform = player.GetTransform();
-        const Vector3& angles = transform.GetRotation();
-        emitter->SetRotation(Quaternion::CreateFromYawPitchRoll(angles.y, angles.x, angles.z));
-        emitter->Play(Vector3::Transform(s_PreviewOffset, transform.GetWorldMatrix()));
-        s_PreviewEmitter = std::move(emitter);
-        editor.SetMessage(data.IsLooping ? "Playing " + s_EffectName + " (looping). Press Stop to end it." : "Played " + s_EffectName + ".");
-    }
-
-    void DrawPreview(SceneEditor& editor, const PlayableCharacterBase* player)
-    {
-        if (ImGui::BeginCombo("Effect", s_EffectName.empty() ? "(choose)" : s_EffectName.c_str()))
-        {
-            for (const auto& [name, effect] : s_Draft.Effects)
-            {
-                (void)effect;
-                if (ImGui::Selectable(name.c_str(), name == s_EffectName))
-                {
-                    s_EffectName = name;
-                }
-            }
-            ImGui::EndCombo();
-        }
-        ImGui_Tooltip::Show("編集・試し再生するエフェクトを選びます。下に、そのエフェクトを構成するレイヤーが並びます。");
-        // オフセットは試し再生にだけ使う。
-        ImGui::DragFloat3("Preview offset", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
-        ImGui_Tooltip::Show("試し再生の位置を Lucian を基準に指定します。前が -Z、上が +Y です。",
-            "実際の発生位置は呼び出し元が決めます。たとえば無人機の発射光は砲口から出ます。");
-        ImGui::BeginDisabled(!player || s_EffectName.empty());
-        if (ImGui::Button("Play on player") && player)
-        {
-            Play(editor, *player);
-        }
-        ImGui_Tooltip::Show("編集中の値で、選んだエフェクトを Lucian の位置で試し再生します。保存前でも確認できます。");
-        ImGui::EndDisabled();
-        if (s_PreviewEmitter && s_PreviewEmitter->IsEmissionEnabled())
-        {
-            ImGui::SameLine();
-            if (ImGui::Button("Stop"))
-            {
-                s_PreviewEmitter.reset();
-            }
-            ImGui_Tooltip::Show("試し再生で粒子を追加するのを止めます。すでに出た粒子は寿命まで残ります。");
-        }
-        if (editor.IsEnabled() && !editor.IsSimulationEnabled())
-        {
-            ImGui::TextWrapped("Paused in Edit mode. Press F5 to preview.");
-        }
-    }
-}
-
-bool ImGui_ParticleEffects::IsModified()
-{
-    return s_IsModified;
 }
 
 void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBase* player)
@@ -703,4 +702,9 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
         }
         ImGui::PopID();
     }
+}
+
+bool ImGui_ParticleEffects::IsModified()
+{
+    return s_IsModified;
 }

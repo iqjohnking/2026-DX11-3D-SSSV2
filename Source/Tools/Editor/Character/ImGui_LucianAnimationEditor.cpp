@@ -31,6 +31,25 @@ namespace
         // 次に描く分頁の切り替え要求。Keep なら利用者が最後に選んだ分頁のまま。
         ImGui_LucianAnimationEditor::Tab RequestedTab = ImGui_LucianAnimationEditor::Tab::Keep;
     };
+    EditorState s_Editor;
+    // AnimationTransitionStartMode の並び順。
+    constexpr const char* kStartModeNames = "Immediate\0Before End\0";
+
+    LucianCharacter* FindCharacter(std::uint64_t id)
+    {
+        const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
+        if (!objects) return nullptr;
+
+        return dynamic_cast<LucianCharacter*>(objects->FindObject(id));
+    }
+
+    void StopPreview(LucianCharacter* character)
+    {
+        if (character && character->GetAnimationController().IsPreviewing())
+        {
+            character->StopAnimationPreview();
+        }
+    }
 
     // 分頁の見出し。未保存なら * を付け、ID は ### 以降で固定して印の有無で分頁が切り替わらないようにする。
     bool BeginTab(const char* name, bool isModified, bool isRequested)
@@ -39,10 +58,8 @@ namespace
         std::snprintf(label, sizeof(label), "%s%s###%s", name, isModified ? " *" : "", name);
         return ImGui::BeginTabItem(label, nullptr, isRequested ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None);
     }
-    EditorState s_Editor;
-    // AnimationTransitionStartMode の並び順。
-    constexpr const char* kStartModeNames = "Immediate\0Before End\0";
 
+    // ----- Animation blends 分頁（DrawBlends の順） -----
     // 先行表示の基準になる A の Phase。同じ素材を複数の Phase が使う場合（溜め → 本体）は、終わりが決まる方を使う。
     const LucianActionPhaseSettings* FindTimedPhase(const LucianActionSettingsSet& actionSettingsSet, State animationState)
     {
@@ -69,19 +86,24 @@ namespace
         return phase->GetFixedEndSeconds(static_cast<float>(clip->Duration / clip->TicksPerSecond));
     }
 
-    LucianCharacter* FindCharacter(std::uint64_t id)
+    void DrawFileControls(SceneEditor& editor)
     {
-        const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
-        if (!objects) return nullptr;
-
-        return dynamic_cast<LucianCharacter*>(objects->FindObject(id));
-    }
-
-    void StopPreview(LucianCharacter* character)
-    {
-        if (character && character->GetAnimationController().IsPreviewing())
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw(
+            "Transitions", "all Lucian", LucianAnimationTransitions::kDefaultPath, editor.IsAnimationModified());
+        if (action == ImGui_SettingsBar::Action::Save)
         {
-            character->StopAnimationPreview();
+            std::string error;
+            s_Editor.Message = editor.SaveAnimationSettings(error) ? "Saved animation transitions." : error;
+        }
+        else if (action == ImGui_SettingsBar::Action::Reload)
+        {
+            std::string error;
+            s_Editor.Message = editor.ReloadAnimationSettings(error) ? "Loaded transition settings." : error;
+        }
+        ImGui::TextDisabled("Changes apply immediately.");
+        if (!s_Editor.Message.empty())
+        {
+            ImGui::TextWrapped("%s", s_Editor.Message.c_str());
         }
     }
 
@@ -308,6 +330,83 @@ namespace
         ImGui::EndChild();
     }
 
+    void DrawPreview(LucianCharacter& character)
+    {
+        LucianAnimationController& animationController = character.GetAnimationController();
+        ImGui::SeparatorText("Preview");
+        ImGui::TextWrapped("Preview pauses this character's controls and movement. Stop preview returns to idle.");
+        ImGui::BeginDisabled(!character.IsAlive());
+        if (ImGui::Button("Play preview"))
+        {
+            character.StartAnimationPreview(s_Editor.From);
+        }
+        ImGui::SetItemTooltip("Play the source animation.");
+        ImGui::SameLine();
+        ImGui::BeginDisabled(!animationController.IsPreviewing() || animationController.GetAnimationState() != s_Editor.From || s_Editor.From == s_Editor.To);
+        if (ImGui::Button("Start Blend To Target"))
+        {
+            animationController.TransitionTo(s_Editor.To);
+        }
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("Stop preview"))
+        {
+            StopPreview(&character);
+        }
+        ImGui::EndDisabled();
+        ImGui::BeginDisabled(!animationController.IsPreviewing());
+        float time = animationController.GetClipRatio();
+        if (ImGui::SliderFloat("Preview Time (0-1)", &time, 0.0f, 1.0f, "%.3f"))
+        {
+            animationController.SeekPreview(time);
+        }
+        ImGui::EndDisabled();
+        ImGui::Text("Playing: %s", LucianAnimationTransitions::GetAnimationStateName(animationController.GetAnimationState()));
+        // 再生状態が変わっても下の設定欄が動かないよう、状態がない行にも表示を出す。
+        if (animationController.GetDisplayAnimationState() != animationController.GetAnimationState())
+        {
+            ImGui::Text(
+                "Early display: %s (%.3f) | Action progress: %.3f",
+                LucianAnimationTransitions::GetAnimationStateName(animationController.GetDisplayAnimationState()),
+                animationController.GetDisplayClipRatio(),
+                animationController.GetClipRatio());
+        }
+        else
+        {
+            ImGui::TextDisabled("Early display: None");
+        }
+        if (const std::optional<LucianAnimationController::State> pending = animationController.GetPreviewPendingAnimation())
+        {
+            ImGui::Text("Waiting for early start: %s", LucianAnimationTransitions::GetAnimationStateName(*pending));
+        }
+        else
+        {
+            ImGui::TextDisabled("Early start: No animation queued");
+        }
+        if (animationController.IsTransitioning())
+        {
+            ImGui::Text("Blend from: %s", LucianAnimationTransitions::GetAnimationStateName(animationController.GetTransitionSource()));
+            ImGui::ProgressBar(animationController.GetTransitionProgress());
+        }
+        else
+        {
+            ImGui::TextDisabled("Blend from: None");
+            ImGui::ProgressBar(0.0f, ImVec2(-FLT_MIN, 0.0f), "");
+        }
+        const AnimationTransitionSettings settings = animationController.GetTransitionSettings(s_Editor.From, s_Editor.To);
+        DrawTimeline(animationController, s_Editor.From, s_Editor.To, settings, GetSourcePhaseSeconds(character, s_Editor.From));
+    }
+
+    // 混合の曲線と、混合開始時の姿勢の扱い。既定値と組み合わせごとの設定で共用する。
+    bool DrawBlendShape(AnimationTransitionSettings& settings)
+    {
+        int curve = static_cast<int>(settings.Curve);
+        bool isChanged = ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
+        settings.Curve = static_cast<Animator::BlendCurve>(curve);
+        isChanged |= ImGui::Checkbox("Preserve Current Pose", &settings.IsCurrentPosePreserved);
+        return isChanged;
+    }
+
     // 個別設定のない組み合わせで使う既定値。目標の開始位置は動作の再生範囲に従うため編集しない。
     bool DrawDefaults(LucianAnimationTransitions& draft)
     {
@@ -319,10 +418,7 @@ namespace
         // Before End は全組み合わせへ及ぶと影響が大きいため、組み合わせごとにだけ選べる。
         ImGui::TextDisabled("Start Mode: Immediate (Before End can only be chosen per pair)");
         bool isChanged = ImGui::DragFloat("Blend Seconds", &settings.BlendSeconds, 0.005f, 0.0f, 2.0f, "%.3f s");
-        int curve = static_cast<int>(settings.Curve);
-        isChanged |= ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
-        settings.Curve = static_cast<Animator::BlendCurve>(curve);
-        isChanged |= ImGui::Checkbox("Preserve Current Pose", &settings.IsCurrentPosePreserved);
+        isChanged |= DrawBlendShape(settings);
         ImGui::PopID();
         if (isChanged && !draft.SetDefaults(settings))
         {
@@ -361,7 +457,7 @@ namespace
         // 終わりの時刻が決まらない来源（待機・走行・溜めなど）では、この方式は一度も始まらない。
         else if (!sourcePhaseSeconds)
         {
-            ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f),
+            ImGui::TextColored(ImGui_SettingsBar::kWarningColor,
                 "Warning: %s has no fixed end, so Before End never starts the early blend.",
                 LucianAnimationController::GetAnimationStateName(s_Editor.From));
         }
@@ -371,7 +467,7 @@ namespace
                 *sourcePhaseSeconds, std::max(*sourcePhaseSeconds - settings.EarlySeconds, 0.0f));
             if (settings.EarlySeconds > *sourcePhaseSeconds)
             {
-                ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.25f, 1.0f),
+                ImGui::TextColored(ImGui_SettingsBar::kWarningColor,
                     "Warning: Early Seconds is longer than the source phase, so the blend starts as soon as the next action is known.");
             }
         }
@@ -389,10 +485,7 @@ namespace
         }
         ImGui::EndDisabled();
         ImGui::SetItemTooltip("%s", kTargetStartNote);
-        int curve = static_cast<int>(settings.Curve);
-        isChanged |= ImGui::Combo("Blend Curve", &curve, "Linear\0SmoothStep\0");
-        settings.Curve = static_cast<Animator::BlendCurve>(curve);
-        isChanged |= ImGui::Checkbox("Preserve Current Pose", &settings.IsCurrentPosePreserved);
+        isChanged |= DrawBlendShape(settings);
         if (isChanged && !draft.Set(s_Editor.From, s_Editor.To, settings))
         {
             s_Editor.Message = "Invalid values. Times must be finite; normalized positions must be between 0 and 1.";
@@ -405,95 +498,6 @@ namespace
         }
         ImGui::EndDisabled();
         return isChanged;
-    }
-
-    void DrawPreview(LucianCharacter& character)
-    {
-        LucianAnimationController& animationController = character.GetAnimationController();
-        ImGui::SeparatorText("Preview");
-        ImGui::TextWrapped("Preview pauses this character's controls and movement. Stop preview returns to idle.");
-        ImGui::BeginDisabled(!character.IsAlive());
-        if (ImGui::Button("Play preview"))
-        {
-            character.StartAnimationPreview(s_Editor.From);
-        }
-        ImGui::SetItemTooltip("Play the source animation.");
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!animationController.IsPreviewing() || animationController.GetAnimationState() != s_Editor.From || s_Editor.From == s_Editor.To);
-        if (ImGui::Button("Start Blend To Target"))
-        {
-            animationController.TransitionTo(s_Editor.To);
-        }
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        if (ImGui::Button("Stop preview"))
-        {
-            StopPreview(&character);
-        }
-        ImGui::EndDisabled();
-        ImGui::BeginDisabled(!animationController.IsPreviewing());
-        float time = animationController.GetClipRatio();
-        if (ImGui::SliderFloat("Preview Time (0-1)", &time, 0.0f, 1.0f, "%.3f"))
-        {
-            animationController.SeekPreview(time);
-        }
-        ImGui::EndDisabled();
-        ImGui::Text("Playing: %s", LucianAnimationTransitions::GetAnimationStateName(animationController.GetAnimationState()));
-        // 再生状態が変わっても下の設定欄が動かないよう、非表示の行も高さを確保する。
-        const ImVec2 textRowSize(0.0f, ImGui::GetTextLineHeight());
-        if (animationController.GetDisplayAnimationState() != animationController.GetAnimationState())
-        {
-            ImGui::Text(
-                "Early display: %s (%.3f) | Action progress: %.3f",
-                LucianAnimationTransitions::GetAnimationStateName(animationController.GetDisplayAnimationState()),
-                animationController.GetDisplayClipRatio(),
-                animationController.GetClipRatio());
-        }
-        else
-        {
-            ImGui::Dummy(textRowSize);
-        }
-        if (const std::optional<LucianAnimationController::State> pending = animationController.GetPreviewPendingAnimation())
-        {
-            ImGui::Text("Waiting for early start: %s", LucianAnimationTransitions::GetAnimationStateName(*pending));
-        }
-        else
-        {
-            ImGui::Dummy(textRowSize);
-        }
-        if (animationController.IsTransitioning())
-        {
-            ImGui::Text("Blend from: %s", LucianAnimationTransitions::GetAnimationStateName(animationController.GetTransitionSource()));
-            ImGui::ProgressBar(animationController.GetTransitionProgress());
-        }
-        else
-        {
-            ImGui::Dummy(textRowSize);
-            ImGui::Dummy(ImVec2(0.0f, ImGui::GetFrameHeight()));
-        }
-        const AnimationTransitionSettings settings = animationController.GetTransitionSettings(s_Editor.From, s_Editor.To);
-        DrawTimeline(animationController, s_Editor.From, s_Editor.To, settings, GetSourcePhaseSeconds(character, s_Editor.From));
-    }
-
-    void DrawFileControls(SceneEditor& editor)
-    {
-        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw(
-            "Transitions", "all Lucian", LucianAnimationTransitions::kDefaultPath, editor.IsAnimationModified());
-        if (action == ImGui_SettingsBar::Action::Save)
-        {
-            std::string error;
-            s_Editor.Message = editor.SaveAnimationSettings(error) ? "Saved animation transitions." : error;
-        }
-        else if (action == ImGui_SettingsBar::Action::Reload)
-        {
-            std::string error;
-            s_Editor.Message = editor.ReloadAnimationSettings(error) ? "Loaded transition settings." : error;
-        }
-        ImGui::TextDisabled("Changes apply immediately.");
-        if (!s_Editor.Message.empty())
-        {
-            ImGui::TextWrapped("%s", s_Editor.Message.c_str());
-        }
     }
 
     // Animation blends 分頁。二つの状態の間の混合を選び、再生中の主役で確かめる。

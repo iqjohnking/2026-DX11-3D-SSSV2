@@ -208,8 +208,58 @@ namespace
 
     void ShowLoadError(const std::string& error)
     {
-        ImGui::TextColored(ImGui_SettingsBar::kUnsavedColor, "Cannot read the settings file. Fix it, then press Reload.");
+        ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "Cannot read the settings file. Fix it, then press Reload.");
         ImGui::TextWrapped("%s", error.c_str());
+    }
+
+    // 初回の読み込みは失敗しても編集稿に入れ、頁にエラーを出す。再読込の失敗は今の編集稿を残し、知らせるだけ。
+    template <typename T, typename LoadFunction>
+    void LoadDraft(SceneEditor& editor, Draft<T>& draft, LoadFunction load)
+    {
+        Draft<T> loaded;
+        loaded.IsLoaded = true;
+        if (load(loaded.Data, loaded.Error) || !draft.IsLoaded)
+        {
+            draft = std::move(loaded);
+        }
+        else
+        {
+            editor.SetMessage(loaded.Error);
+        }
+    }
+
+    // 保存できたら未保存の印を消し、SaveAndRestart なら場面を作り直す。
+    template <typename T, typename SaveFunction>
+    void SaveDraft(SceneEditor& editor, Draft<T>& draft, FileAction action, SaveFunction save, const char* success)
+    {
+        if (action != FileAction::Save && action != FileAction::SaveAndRestart) return;
+
+        std::string error;
+        if (save(error))
+        {
+            draft.IsModified = false;
+            if (action == FileAction::SaveAndRestart)
+            {
+                editor.RequestStageRestart();
+            }
+        }
+        ShowResult(editor, error, success);
+    }
+
+    // 名前で並べた一覧から、編集する一件を選ぶ。
+    template <typename T>
+    void SelectIndex(const char* label, int& selected, const std::vector<T>& items)
+    {
+        if (!ImGui::BeginCombo(label, items[static_cast<std::size_t>(selected)].Name.c_str())) return;
+
+        for (int index = 0; index < static_cast<int>(items.size()); ++index)
+        {
+            if (ImGui::Selectable(items[static_cast<std::size_t>(index)].Name.c_str(), index == selected))
+            {
+                selected = index;
+            }
+        }
+        ImGui::EndCombo();
     }
 
     // ===== 近戦ロボット =====
@@ -237,25 +287,15 @@ namespace
 
     void LoadBullets(SceneEditor& editor)
     {
-        Draft<BulletData> loaded;
-        loaded.IsLoaded = true;
-        if (!BulletPatternLoader::LoadAll(loaded.Data.Patterns, loaded.Error) || !BulletStyleLoader::Load(loaded.Data.Styles, loaded.Error))
+        LoadDraft(editor, s_Bullets, [](BulletData& data, std::string& error)
         {
-            if (!s_Bullets.IsLoaded)
-            {
-                s_Bullets = std::move(loaded);
-            }
-            else
-            {
-                editor.SetMessage(loaded.Error);
-            }
-            return;
-        }
+            if (!BulletPatternLoader::LoadAll(data.Patterns, error) || !BulletStyleLoader::Load(data.Styles, error)) return false;
 
-        // 命中エフェクトの選択肢。読めなくても他の項目は編集できる。
-        std::string ignored;
-        ParticleEffectPresets::GetEffectNames(loaded.Data.EffectNames, ignored);
-        s_Bullets = std::move(loaded);
+            // 命中エフェクトの選択肢。読めなくても他の項目は編集できる。
+            std::string ignored;
+            ParticleEffectPresets::GetEffectNames(data.EffectNames, ignored);
+            return true;
+        });
     }
 
     std::vector<std::string> GetNames(const auto& items)
@@ -269,31 +309,16 @@ namespace
     }
 }
 
-bool ImGui_CombatSettings::IsEnemyMeleeModified() { return s_Melee.IsModified; }
-bool ImGui_CombatSettings::IsEnemyRangedModified() { return s_Ranged.IsModified; }
-bool ImGui_CombatSettings::IsEnemyAnimationsModified() { return s_Animations.IsModified; }
-bool ImGui_CombatSettings::IsBulletsModified() { return s_Bullets.IsModified; }
-
 void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
 {
     ImGui::PushID("EnemyMelee");
     FileAction action = DrawFileBar("File", "all melee robots", "assets/settings/enemy_robot.json", s_Melee.IsModified, true);
     if (!s_Melee.IsLoaded || action == FileAction::Reload)
     {
-        Draft<EnemyRobotData> loaded;
-        loaded.IsLoaded = true;
-        if (EnemyRobotDataLoader::LoadCharacter("assets/settings/enemy_robot.json", loaded.Data, loaded.Error))
+        LoadDraft(editor, s_Melee, [](EnemyRobotData& data, std::string& error)
         {
-            s_Melee = std::move(loaded);
-        }
-        else if (!s_Melee.IsLoaded)
-        {
-            s_Melee = std::move(loaded);
-        }
-        else
-        {
-            editor.SetMessage(loaded.Error);
-        }
+            return EnemyRobotDataLoader::LoadCharacter("assets/settings/enemy_robot.json", data, error);
+        });
         action = FileAction::None;
     }
     if (!s_Melee.Error.empty())
@@ -303,19 +328,8 @@ void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
         return;
     }
     EnemyRobotData& data = s_Melee.Data;
-    if (action == FileAction::Save || action == FileAction::SaveAndRestart)
-    {
-        std::string error;
-        if (EnemyRobotDataLoader::SaveCharacter(data, error))
-        {
-            s_Melee.IsModified = false;
-            if (action == FileAction::SaveAndRestart)
-            {
-                editor.RequestStageRestart();
-            }
-        }
-        ShowResult(editor, error, "Saved melee robot settings.");
-    }
+    SaveDraft(editor, s_Melee, action, [&data](std::string& error) { return EnemyRobotDataLoader::SaveCharacter(data, error); },
+        "Saved melee robot settings.");
     ImGui::TextWrapped("The melee robot walks toward the player. When the player is close enough it stops, charges, and discharges electricity in a sphere around itself.");
     bool isChanged = DrawBody(data);
 
@@ -364,20 +378,10 @@ void ImGui_CombatSettings::DrawEnemyRanged(SceneEditor& editor)
     FileAction action = DrawFileBar("File", "all ranged robots", "assets/settings/enemy_robot_ranged.json", s_Ranged.IsModified, true);
     if (!s_Ranged.IsLoaded || action == FileAction::Reload)
     {
-        Draft<RangedData> loaded;
-        loaded.IsLoaded = true;
-        if (EnemyRobotDataLoader::LoadRangedCharacter(loaded.Data.Character, loaded.Data.Shooting, loaded.Error))
+        LoadDraft(editor, s_Ranged, [](RangedData& data, std::string& error)
         {
-            s_Ranged = std::move(loaded);
-        }
-        else if (!s_Ranged.IsLoaded)
-        {
-            s_Ranged = std::move(loaded);
-        }
-        else
-        {
-            editor.SetMessage(loaded.Error);
-        }
+            return EnemyRobotDataLoader::LoadRangedCharacter(data.Character, data.Shooting, error);
+        });
         action = FileAction::None;
     }
     if (!s_Ranged.Error.empty())
@@ -388,19 +392,9 @@ void ImGui_CombatSettings::DrawEnemyRanged(SceneEditor& editor)
     }
     EnemyRobotData& data = s_Ranged.Data.Character;
     EnemyRobotShootingSettings& shooting = s_Ranged.Data.Shooting;
-    if (action == FileAction::Save || action == FileAction::SaveAndRestart)
-    {
-        std::string error;
-        if (EnemyRobotDataLoader::SaveRangedCharacter(data, shooting, error))
-        {
-            s_Ranged.IsModified = false;
-            if (action == FileAction::SaveAndRestart)
-            {
-                editor.RequestStageRestart();
-            }
-        }
-        ShowResult(editor, error, "Saved ranged robot settings.");
-    }
+    SaveDraft(editor, s_Ranged, action,
+        [&data, &shooting](std::string& error) { return EnemyRobotDataLoader::SaveRangedCharacter(data, shooting, error); },
+        "Saved ranged robot settings.");
     ImGui::TextWrapped("The ranged robot keeps its distance and shoots. Too far: it walks closer. Too close: it backs away. In between: it stands, aims, and fires one bullet pattern, then waits for the cooldown.");
     bool isChanged = DrawBody(data);
 
@@ -447,20 +441,10 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
     FileAction action = DrawFileBar("File", "both robots", "assets/settings/enemy_robot_animations.json", s_Animations.IsModified, true);
     if (!s_Animations.IsLoaded || action == FileAction::Reload)
     {
-        Draft<EnemyRobotAnimationDefinitionSet> loaded;
-        loaded.IsLoaded = true;
-        if (EnemyRobotDataLoader::LoadAnimations(loaded.Data, loaded.Error))
+        LoadDraft(editor, s_Animations, [](EnemyRobotAnimationDefinitionSet& data, std::string& error)
         {
-            s_Animations = std::move(loaded);
-        }
-        else if (!s_Animations.IsLoaded)
-        {
-            s_Animations = std::move(loaded);
-        }
-        else
-        {
-            editor.SetMessage(loaded.Error);
-        }
+            return EnemyRobotDataLoader::LoadAnimations(data, error);
+        });
         action = FileAction::None;
     }
     if (!s_Animations.Error.empty())
@@ -469,19 +453,8 @@ void ImGui_CombatSettings::DrawEnemyAnimations(SceneEditor& editor)
         ImGui::PopID();
         return;
     }
-    if (action == FileAction::Save || action == FileAction::SaveAndRestart)
-    {
-        std::string error;
-        if (EnemyRobotDataLoader::SaveAnimations(s_Animations.Data, error))
-        {
-            s_Animations.IsModified = false;
-            if (action == FileAction::SaveAndRestart)
-            {
-                editor.RequestStageRestart();
-            }
-        }
-        ShowResult(editor, error, "Saved enemy animations.");
-    }
+    SaveDraft(editor, s_Animations, action, [](std::string& error) { return EnemyRobotDataLoader::SaveAnimations(s_Animations.Data, error); },
+        "Saved enemy animations.");
     ImGui::TextWrapped("Which animation clip each robot state plays, and when in the clip its events fire. ElectricDischarge is for the melee robot.");
     struct Row
     {
@@ -605,17 +578,7 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
     if (!data.Patterns.empty())
     {
         ImGui::PushID("Pattern");
-        if (ImGui::BeginCombo("Pattern", data.Patterns[static_cast<std::size_t>(s_Pattern)].Name.c_str()))
-        {
-            for (int index = 0; index < static_cast<int>(data.Patterns.size()); ++index)
-            {
-                if (ImGui::Selectable(data.Patterns[static_cast<std::size_t>(index)].Name.c_str(), index == s_Pattern))
-                {
-                    s_Pattern = index;
-                }
-            }
-            ImGui::EndCombo();
-        }
+        SelectIndex("Pattern", s_Pattern, data.Patterns);
         ImGui::SetItemTooltip("編集するパターン。どの敵が使うかは、遠距離ロボットの頁の Bullet pattern で選ぶ。");
         BulletPatternSettings& pattern = data.Patterns[static_cast<std::size_t>(s_Pattern)];
         isChanged |= Int("Bullets per wave", pattern.Count, 1, 512, "一波（射撃動作一回）で同時に撃つ弾の数。");
@@ -642,17 +605,7 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
     if (!data.Styles.empty())
     {
         ImGui::PushID("Style");
-        if (ImGui::BeginCombo("Style", data.Styles[static_cast<std::size_t>(s_Style)].Name.c_str()))
-        {
-            for (int index = 0; index < static_cast<int>(data.Styles.size()); ++index)
-            {
-                if (ImGui::Selectable(data.Styles[static_cast<std::size_t>(index)].Name.c_str(), index == s_Style))
-                {
-                    s_Style = index;
-                }
-            }
-            ImGui::EndCombo();
-        }
+        SelectIndex("Style", s_Style, data.Styles);
         ImGui::SetItemTooltip("編集する外見。弾は球で、中心の色・輪郭の光・内部の模様・高光を重ねて描く。");
         BulletStyleSettings& style = data.Styles[static_cast<std::size_t>(s_Style)];
         int blend = static_cast<int>(style.BlendMode);
@@ -685,3 +638,8 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
     s_Bullets.IsModified |= isChanged;
     ImGui::PopID();
 }
+
+bool ImGui_CombatSettings::IsEnemyMeleeModified() { return s_Melee.IsModified; }
+bool ImGui_CombatSettings::IsEnemyRangedModified() { return s_Ranged.IsModified; }
+bool ImGui_CombatSettings::IsEnemyAnimationsModified() { return s_Animations.IsModified; }
+bool ImGui_CombatSettings::IsBulletsModified() { return s_Bullets.IsModified; }

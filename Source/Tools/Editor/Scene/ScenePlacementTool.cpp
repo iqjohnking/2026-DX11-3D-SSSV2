@@ -505,11 +505,6 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
     editor.SetMessage(error);
 }
 
-void ScenePlacementTool::DrawRailCornerControls(SceneEditor& editor)
-{
-    m_RailCornerTool.DrawControls(editor);
-}
-
 void ScenePlacementTool::DrawControls(SceneEditor& editor)
 {
     bool isSimulationEnabled = editor.IsSimulationEnabled();
@@ -544,17 +539,19 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
         editor.GetDefinition().FindObject(selection.Id) : nullptr;
     const std::optional<SceneObjectDefinition> snapshot = found ? std::optional<SceneObjectDefinition>(*found) : std::nullopt;
     const SceneObjectDefinition* selected = snapshot.has_value() ? &snapshot.value() : nullptr;
+    // 選択物の底面の高さ。配置面をこの高さに合わせる。
+    const float selectedBaseHeight = selected ? selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected) : 0.0f;
     ImGui::BeginDisabled(!selected);
     if (ImGui::Button("Move selected with mouse") && selected)
     {
         Reset();
         m_MovingId = selected->Id;
-        m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
+        m_BaseHeight = selectedBaseHeight;
         m_Operation = Operation::Move;
     }
     if (ImGui::Button("Use selected height") && selected)
     {
-        m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
+        m_BaseHeight = selectedBaseHeight;
     }
     ImGui::SameLine();
     if (ImGui::Button("Snap selected XZ") && selected)
@@ -571,7 +568,7 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     {
         Reset();
         m_Template = *selected;
-        m_BaseHeight = selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected);
+        m_BaseHeight = selectedBaseHeight;
         m_Operation = Operation::Place;
     }
     ImGui::EndDisabled();
@@ -579,6 +576,11 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     {
         Reset();
     }
+}
+
+void ScenePlacementTool::DrawRailCornerControls(SceneEditor& editor)
+{
+    m_RailCornerTool.DrawControls(editor);
 }
 
 // ===== 終了 =====
@@ -619,11 +621,7 @@ const char* ScenePlacementTool::GetClickHint() const
     if (m_RailCornerTool.IsActive()) return "Drag In / Out; Apply in Inspector";
     switch (m_Operation)
     {
-    case Operation::Select:
-    {
-        const char* hint = m_IsAreaSelectionEnabled ? "LMB: select area" : "LMB: select object / drag an axis or plane handle";
-        return hint;
-    }
+    case Operation::Select: return m_IsAreaSelectionEnabled ? "LMB: select area" : "LMB: select object / drag an axis or plane handle";
     case Operation::Place: return "LMB: place";
     case Operation::Move: break;
     }

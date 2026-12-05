@@ -15,14 +15,21 @@ struct SceneViewportPointer;
 class ScenePlacementTool final
 {
 public:
-    void Reset();
+    // ===== 開始 =====
     void BeginPlacement(SceneObjectType type, int buildingIndex = 1);
-    void DrawControls(SceneEditor& editor);
     bool BeginRailCorner(const std::string& areaId, const std::string& pathId,
         const std::vector<DirectX::SimpleMath::Vector3>& points, std::size_t cornerIndex);
-    void DrawRailCornerControls(SceneEditor& editor);
+
+    // ===== 毎フレーム =====
     void UpdateAndDraw(SceneEditor& editor, const SceneDefinitionApplier& objects,
         const Camera& camera, const InputActions& input, float width, float height);
+    void DrawControls(SceneEditor& editor);
+    void DrawRailCornerControls(SceneEditor& editor);
+
+    // ===== 終了 =====
+    void Reset();
+
+    // ===== 細部 =====
     // 上端の列に出す現在の操作名と、左クリックで起きることの説明。
     const char* GetOperationName() const;
     const char* GetClickHint() const;
@@ -43,6 +50,7 @@ private:
         bool IsAxis;
     };
 
+    // UpdateAndDraw の選択中の処理。
     void UpdateSelection(SceneEditor& editor, const SceneDefinitionApplier& objects, const Camera& camera,
         const GizmoDrawer& drawer, const SceneViewportPointer* pointer, const InputActions& input, float width, float height);
     void UpdateObjectDrag(SceneEditor& editor, const Camera& camera, const GizmoDrawer& drawer, const SceneViewportPointer& pointer, bool isReleased);

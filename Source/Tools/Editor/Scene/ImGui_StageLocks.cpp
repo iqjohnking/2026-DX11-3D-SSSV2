@@ -40,22 +40,22 @@ namespace
         }
     }
 
-    StageLockDefinition* FindLock(SceneDefinition& definition, const std::string& id)
+    // ロック・演出・扉は、どれも Id で探す。
+    template<typename T>
+    T* FindById(std::vector<T>& items, const std::string& id)
     {
-        const auto found = std::find_if(definition.Locks.begin(), definition.Locks.end(), [&id](const StageLockDefinition& lock) { return lock.Id == id; });
-        return (found != definition.Locks.end()) ? &*found : nullptr;
+        const auto found = std::find_if(items.begin(), items.end(), [&id](const T& item) { return item.Id == id; });
+        return (found != items.end()) ? &*found : nullptr;
     }
 
-    StageCutsceneDefinition* FindCutscene(SceneDefinition& definition, const std::string& id)
-    {
-        const auto found = std::find_if(definition.Cutscenes.begin(), definition.Cutscenes.end(), [&id](const StageCutsceneDefinition& cutscene) { return cutscene.Id == id; });
-        return (found != definition.Cutscenes.end()) ? &*found : nullptr;
-    }
+    StageLockDefinition* FindLock(SceneDefinition& definition, const std::string& id) { return FindById(definition.Locks, id); }
+    StageCutsceneDefinition* FindCutscene(SceneDefinition& definition, const std::string& id) { return FindById(definition.Cutscenes, id); }
+    StageDoorDefinition* FindDoor(SceneDefinition& definition, const std::string& id) { return FindById(definition.Doors, id); }
 
-    StageDoorDefinition* FindDoor(SceneDefinition& definition, const std::string& id)
+    // 倒す条件のロックに入れられる敵。
+    bool IsActiveEnemy(const SceneObjectDefinition& object)
     {
-        const auto found = std::find_if(definition.Doors.begin(), definition.Doors.end(), [&id](const StageDoorDefinition& door) { return door.Id == id; });
-        return (found != definition.Doors.end()) ? &*found : nullptr;
+        return object.IsActive && (object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged);
     }
 
     std::string MakeLockId(SceneDefinition& definition)
@@ -182,8 +182,7 @@ void ImGui_StageLocks::AddLock(SceneEditor& editor)
 {
     // 手動のロックは開く手順がないと検証に通らないため、敵を倒す条件で作る。
     SceneDefinition next = editor.GetDefinition();
-    const auto enemy = std::find_if(next.Objects.begin(), next.Objects.end(), [](const SceneObjectDefinition& object)
-        { return object.IsActive && (object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged); });
+    const auto enemy = std::find_if(next.Objects.begin(), next.Objects.end(), IsActiveEnemy);
     if (enemy == next.Objects.end())
     {
         editor.SetMessage("Place an enemy first, or add a lock from a cutscene with Add unlock (new lock).");
@@ -251,8 +250,7 @@ void ImGui_StageLocks::DrawLock(SceneEditor& editor)
     {
         lock->Type = (type == 1) ? StageLockDefinition::Condition::Manual : StageLockDefinition::Condition::DefeatEnemies;
         // 敵の条件は一体以上いないと検証に通らないため、最初の敵を入れておく。
-        const auto enemy = std::find_if(next.Objects.begin(), next.Objects.end(), [](const SceneObjectDefinition& object)
-            { return object.IsActive && (object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged); });
+        const auto enemy = std::find_if(next.Objects.begin(), next.Objects.end(), IsActiveEnemy);
         if (type == 0 && lock->EnemyIds.empty() && enemy != next.Objects.end()) lock->EnemyIds.push_back(enemy->Id);
         isChanged = true;
     }
@@ -261,7 +259,7 @@ void ImGui_StageLocks::DrawLock(SceneEditor& editor)
         ImGui::SeparatorText("Enemies");
         for (const SceneObjectDefinition& object : next.Objects)
         {
-            if (!object.IsActive || (object.Type != SceneObjectType::EnemyRobot && object.Type != SceneObjectType::EnemyRobotRanged)) continue;
+            if (!IsActiveEnemy(object)) continue;
 
             const auto found = std::find(lock->EnemyIds.begin(), lock->EnemyIds.end(), object.Id);
             bool isListed = found != lock->EnemyIds.end();

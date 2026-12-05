@@ -49,17 +49,9 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
+    // ----- 共通の部品 -----
     using Kind = EditorSelection::Kind;
-    enum class FileAction { None, New, Load, SaveAs, RestoreUntitled };
-    struct FileControls
-    {
-        std::string Path = "assets/stage/desert.json";
-        std::string Source;
-        std::string PendingPath;
-        FileAction Pending = FileAction::None;
-    };
-    FileControls s_Files;
-    ImGuiTextFilter s_Filter;
+    using BarAction = ImGui_SettingsBar::Action;
 
     bool EditText(const char* label, std::string& value)
     {
@@ -159,6 +151,35 @@ namespace
         }
         return "Unknown";
     }
+
+    // 頁の対象範囲。物件、関卡、共通のどれを変えているかを頁の先頭で示す。
+    void Scope(const char* text)
+    {
+        ImGui::TextDisabled("Scope: %s", text);
+    }
+
+    // ----- 頁をまたぐ状態 -----
+    // Rendering 頁で開いて見せる外輪郭の種類。Types の添字、剣とドローンはその後ろ。無指定は -1。
+    constexpr int kOutlineSword = static_cast<int>(kSceneObjectTypeCount);
+    constexpr int kOutlineDrone = kOutlineSword + 1;
+    int s_OutlineFocus = -1;
+
+    // 遊戯カメラの共通設定は CameraManager が現在値を持つ。ここは未保存かどうかだけを覚える。
+    bool s_IsGameplayCameraModified = false;
+    bool s_IsHitStopModified = false;
+    bool s_IsFootprintsModified = false;
+
+    // ----- 左の一覧（Scene Contents） -----
+    enum class FileAction { None, New, Load, SaveAs, RestoreUntitled };
+    struct FileControls
+    {
+        std::string Path = "assets/stage/desert.json";
+        std::string Source;
+        std::string PendingPath;
+        FileAction Pending = FileAction::None;
+    };
+    FileControls s_Files;
+    ImGuiTextFilter s_Filter;
 
     void ExecuteFileAction(SceneEditor& editor)
     {
@@ -344,7 +365,17 @@ namespace
         }
     }
 
-    // keywords は検索だけに使う語。頁の中の項目名でも、その頁を探せるようにする。
+    void RevealDuringSearch(const char* label)
+    {
+        if (!s_Filter.IsActive()) return;
+
+        // 検索中の展開で、ふだんの開閉状態を書き換えない。
+        ImGui::PushID("Search expansion");
+        ImGui::SetNextItemStorageID(ImGui::GetID(label));
+        ImGui::PopID();
+        ImGui::SetNextItemOpen(true, ImGuiCond_Always);
+    }
+
     // 一覧の項目を二度押したとき、Inspector を開いて前に出す要求。Inspector を描く前に受け取る。
     bool s_IsInspectorFocusRequested = false;
 
@@ -356,6 +387,7 @@ namespace
         }
     }
 
+    // keywords は検索だけに使う語。頁の中の項目名でも、その頁を探せるようにする。
     void Item(SceneEditor& editor, Kind kind, const std::string& id, const std::string& label, const char* keywords = "", bool isModified = false)
     {
         if (!s_Filter.PassFilter(label.c_str()) && !s_Filter.PassFilter(keywords)) return;
@@ -370,204 +402,6 @@ namespace
         }
         RequestInspectorOnDoubleClick();
         ImGui::PopID();
-    }
-
-    // 開閉できる一覧項目。名前を押すと選択、三角で中身を開閉する。true のときは呼び出し側が TreePop する。
-    bool TreeItem(SceneEditor& editor, Kind kind, const char* label, const char* keywords)
-    {
-        if (!s_Filter.PassFilter(label) && !s_Filter.PassFilter(keywords)) return false;
-
-        const EditorSelection& selected = editor.GetSelection();
-        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAvailWidth;
-        if (selected.Type == kind && selected.Id.empty())
-        {
-            flags |= ImGuiTreeNodeFlags_Selected;
-        }
-        ImGui::PushID(static_cast<int>(kind));
-        const bool isOpen = ImGui::TreeNodeEx(label, flags);
-        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
-        {
-            editor.Select(kind, {});
-        }
-        RequestInspectorOnDoubleClick();
-        ImGui::PopID();
-        return isOpen;
-    }
-
-    using BarAction = ImGui_SettingsBar::Action;
-    // Rendering 頁で開いて見せる外輪郭の種類。Types の添字、剣とドローンはその後ろ。無指定は -1。
-    constexpr int kOutlineSword = static_cast<int>(kSceneObjectTypeCount);
-    constexpr int kOutlineDrone = kOutlineSword + 1;
-    int s_OutlineFocus = -1;
-
-    // 頁の対象範囲。物件、関卡、共通のどれを変えているかを頁の先頭で示す。
-    void Scope(const char* text)
-    {
-        ImGui::TextDisabled("Scope: %s", text);
-    }
-
-    // 遊戯カメラの共通設定は CameraManager が現在値を持つ。ここは未保存かどうかだけを覚える。
-    bool s_IsGameplayCameraModified = false;
-    bool s_IsHitStopModified = false;
-    bool s_IsFootprintsModified = false;
-
-    bool DrawOutlineNode(const char* label, OutlineSettings& outline, int index)
-    {
-        const bool isFocused = s_OutlineFocus == index;
-        if (isFocused)
-        {
-            ImGui::SetNextItemOpen(true);
-        }
-        if (!ImGui::TreeNode(label)) return false;
-
-        if (isFocused)
-        {
-            ImGui::SetScrollHereY(0.0f);
-        }
-        const bool isChanged = ImGui_ModelAppearance::DrawOutline(outline);
-        ImGui::TreePop();
-        return isChanged;
-    }
-
-    bool DrawDisplayChoice(const char* label, const char* current, int& value, int maximum)
-    {
-        ImGui::PushID(label);
-        ImGui::TextUnformatted(label);
-        ImGui::SameLine();
-        ImGui::BeginDisabled(value <= 0);
-        const bool isPreviousPressed = ImGui::ArrowButton("previous", ImGuiDir_Left);
-        const bool isPreviousFocused = ImGui::IsItemFocused();
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::TextUnformatted(current);
-        ImGui::SameLine();
-        ImGui::BeginDisabled(value >= maximum);
-        const bool isNextPressed = ImGui::ArrowButton("next", ImGuiDir_Right);
-        const bool isNextFocused = ImGui::IsItemFocused();
-        ImGui::EndDisabled();
-        const bool isFocused = isPreviousFocused || isNextFocused;
-        const bool isLeft = isPreviousPressed || (isFocused && ImGui::IsKeyPressed(ImGuiKey_LeftArrow));
-        const bool isRight = isNextPressed || (isFocused && ImGui::IsKeyPressed(ImGuiKey_RightArrow));
-        ImGui::PopID();
-        if (isLeft && value > 0)
-        {
-            --value;
-            return true;
-        }
-        if (isRight && value < maximum)
-        {
-            ++value;
-            return true;
-        }
-        return false;
-    }
-
-    // この PC の表示設定。遊戯の一時停止メニューと同じ値で、変えるとすぐ反映・保存される。
-    void DrawLocalDisplay(Game& game)
-    {
-        Scope("this PC only (config/player_preferences.json, applied and saved immediately)");
-        ImGui::TextDisabled("Same settings as the pause menu. Not part of the game data.");
-        PlayerPreferencesController& preferences = game.GetPreferences();
-        PlayerPreferencesData display = preferences.GetCurrent();
-        const char* modes[] = {"Windowed", "Borderless"};
-        bool isDisplayChanged = DrawDisplayChoice("Window mode", modes[display.WindowMode], display.WindowMode, 1);
-        char resolutionLabel[16]{};
-        std::snprintf(resolutionLabel, sizeof(resolutionLabel), "%dp", PlayerPreferences::kResolutionHeights[display.Resolution]);
-        isDisplayChanged |= DrawDisplayChoice("Resolution", resolutionLabel, display.Resolution, preferences.GetMaxResolution());
-        if (isDisplayChanged)
-        {
-            preferences.RequestDisplaySettings(display);
-        }
-        if (!preferences.GetDisplaySettingsMessage().empty())
-        {
-            ImGui::TextWrapped("%s", preferences.GetDisplaySettingsMessage().c_str());
-        }
-        int frameLimit = display.FrameLimit;
-        const char* frameLimits[] = {"30 FPS", "60 FPS", "Unlimited"};
-        if (DrawDisplayChoice("Frame rate limit", frameLimits[frameLimit], frameLimit, 2))
-        {
-            preferences.SetFrameLimit(frameLimit);
-        }
-    }
-
-    void DrawRendering(SceneEditor& editor, Game& game)
-    {
-        const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-        if (!renderer)
-        {
-            ImGui::TextDisabled("Renderer is unavailable.");
-            return;
-        }
-        std::string message;
-        // 陰影、後処理、外輪郭は同じファイル。保存と再読込を一つにまとめる。
-        const BarAction action = ImGui_SettingsBar::Draw("Rendering", "all stages", "assets/settings/rendering.json",
-            editor.IsRenderingModified() || editor.IsOutlineModified());
-        static std::string s_FileMessage;
-        if (action == BarAction::Save)
-        {
-            if (editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(), s_FileMessage))
-            {
-                s_FileMessage = "Saved rendering settings.";
-            }
-        }
-        else if (action == BarAction::Reload)
-        {
-            if (editor.ReloadRenderingSettings(game, s_FileMessage))
-            {
-                s_FileMessage = "Reloaded rendering settings.";
-            }
-        }
-        if (!s_FileMessage.empty())
-        {
-            ImGui::TextWrapped("%s", s_FileMessage.c_str());
-        }
-        ImGui::SeparatorText("Shadow");
-        if (ImGui_ShadowSettings::Draw(game.GetShadowMapPass(), *renderer, message))
-        {
-            editor.MarkRenderingModified();
-        }
-        if (ImGui_PostProcessSettings::Draw(game.GetPostProcessPipeline()))
-        {
-            editor.MarkRenderingModified();
-        }
-        ImGui::SeparatorText("Outlines");
-        ImGui::TextDisabled("One outline per object type; every object of that type shares it.");
-        if (!editor.EnsureOutlineSettingsLoaded(message))
-        {
-            editor.SetMessage(message);
-            return;
-        }
-        ImGui::PushID("Outlines");
-        ObjectOutlineSettings outlines = editor.GetOutlineSettings();
-        bool isOutlineChanged = false;
-        for (int index = 0; index < static_cast<int>(kSceneObjectTypeCount); ++index)
-        {
-            isOutlineChanged |= DrawOutlineNode(ObjectTypeName(static_cast<SceneObjectType>(index)), outlines.Types[static_cast<std::size_t>(index)], index);
-        }
-        isOutlineChanged |= DrawOutlineNode("Player sword", outlines.LucianSword, kOutlineSword);
-        isOutlineChanged |= DrawOutlineNode("Player drone", outlines.LucianDrone, kOutlineDrone);
-        ImGui::PopID();
-        // 外輪郭を開いて見せるのは、この頁が実際に描かれたときだけ。
-        s_OutlineFocus = -1;
-        if (isOutlineChanged)
-        {
-            editor.SetOutlineSettings(outlines);
-        }
-        if (!message.empty())
-        {
-            editor.SetMessage(message);
-        }
-    }
-
-    void RevealDuringSearch(const char* label)
-    {
-        if (!s_Filter.IsActive()) return;
-
-        // 検索中の展開で、ふだんの開閉状態を書き換えない。
-        ImGui::PushID("Search expansion");
-        ImGui::SetNextItemStorageID(ImGui::GetID(label));
-        ImGui::PopID();
-        ImGui::SetNextItemOpen(true, ImGuiCond_Always);
     }
 
     void DrawSceneLayout(SceneEditor& editor, const SceneDefinition& definition)
@@ -797,193 +631,188 @@ namespace
         Item(editor, Kind::LocalDisplay, {}, "Local display", "window mode borderless resolution frame rate fps limit display");
     }
 
-    // 選択オブジェクトの現在座標、体力、移動・アニメーション状態を表示する。
-    void DrawDiagnostics(const ObjectBase& object)
+    // ----- Inspector：Stage 頁 -----
+    // F1 の配置操作。新規配置を始める Stage 頁と、選択物を動かす物件頁で出す。
+    void DrawPlacement(SceneEditor& editor)
     {
-        if (!ImGui::CollapsingHeader("Runtime diagnostics")) return;
-
-        const Vector3& position = object.GetTransform().GetPosition();
-        ImGui::Text("Current position: %.3f, %.3f, %.3f", position.x, position.y, position.z);
-        ImGui::Text("Active: %s", (object.IsActive()) ? "yes" : "no");
-        if (const CharacterBase* character = dynamic_cast<const CharacterBase*>(&object))
+        if (!ImGui::CollapsingHeader("Placement (F1)", ImGuiTreeNodeFlags_DefaultOpen)) return;
+        if (!editor.IsEnabled())
         {
-            ImGui::Text("Health: %d / %d", character->GetHealth(), character->GetMaxHealth());
-        }
-        if (const LucianCharacter* character = dynamic_cast<const LucianCharacter*>(&object))
-        {
-            const CharacterMovementComponent& movement = character->GetMovement();
-            const Vector3 velocity = movement.GetVelocity();
-            ImGui::Text("Grounded: %s", (movement.IsGrounded()) ? "yes" : "no");
-            ImGui::Text("Velocity: %.3f, %.3f, %.3f", velocity.x, velocity.y, velocity.z);
-            const LucianAnimationController& animationController = character->GetAnimationController();
-            ImGui::Text("Action: %s (%.3f)", LucianAnimationController::GetAnimationStateName(animationController.GetAnimationState()), animationController.GetClipRatio());
-            ImGui::Text("Displayed: %s (%.3f)", LucianAnimationController::GetAnimationStateName(animationController.GetDisplayAnimationState()), animationController.GetDisplayClipRatio());
-        }
-    }
-
-    // 受撃の揺れ（isShake）か遮蔽の淡化の頁。どちらも gameplay_camera.json に入るので、Save は両方をまとめて書く。
-    // 値は即時に反映する。
-    void DrawGameplayCamera(SceneEditor& editor, Game& game, bool isShake)
-    {
-        const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
-        if (!cameras)
-        {
-            ImGui::TextDisabled("Camera is unavailable.");
+            ImGui::TextDisabled("Press F1 to use placement tools.");
             return;
         }
-        GameplayCameraSettings settings = cameras->GetGameplayCameraSettings();
-        std::string message;
-        const BarAction action = ImGui_SettingsBar::Draw("GameplayCamera", "all stages", "assets/settings/gameplay_camera.json", s_IsGameplayCameraModified);
-        if (action == BarAction::Save && GameplayCameraSettingsLoader::Save(settings, message))
-        {
-            s_IsGameplayCameraModified = false;
-        }
-        if (action == BarAction::Reload)
-        {
-            GameplayCameraSettings loaded;
-            if (GameplayCameraSettingsLoader::Load(loaded, message))
-            {
-                cameras->SetGameplayCameraSettings(loaded);
-                s_IsGameplayCameraModified = false;
-                message = "Reloaded gameplay camera settings.";
-            }
-        }
-        if (!message.empty())
-        {
-            editor.SetMessage(message);
-        }
-        ImGui::TextDisabled("%s", game.GetGameplayCameraSettingsMessage().c_str());
-        ImGui::TextDisabled("Saves hit shake and occlusion fade together (same file).");
-        bool isChanged = false;
-        bool isMediumTest = false;
-        bool isHeavyTest = false;
-        if (isShake)
-        {
-            ImGui::TextWrapped("Shakes the camera when an attack lands, by hit strength.");
-            const auto drawShake = [&isChanged](const char* label, CameraShakeSettings::Profile& profile)
-            {
-                if (!ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_DefaultOpen)) return false;
-
-                isChanged |= ImGui::DragFloat("Amplitude (deg)", &profile.AmplitudeDegrees, 0.01f, 0.0f, 45.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                isChanged |= ImGui::DragFloat("Duration (sec)", &profile.DurationSeconds, 0.005f, 0.0f, 5.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-                isChanged |= ImGui::DragFloat("Cycles", &profile.Cycles, 0.05f, 0.1f, 20.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                const bool isTest = ImGui::Button("Test");
-                ImGui::SetItemTooltip("Plays this shake once on the gameplay camera.");
-                ImGui::TreePop();
-                return isTest;
-            };
-            isMediumTest = drawShake("Medium hit", settings.HitShake.Medium);
-            isHeavyTest = drawShake("Heavy hit", settings.HitShake.Heavy);
-        }
-        else
-        {
-            ImGui::TextWrapped("When an object blocks the view of the player, it turns see-through. "
-                "Which objects do this is set per object (Camera interaction on the object page); this page sets how it looks.");
-            // CameraOcclusionGroup の順。
-            constexpr const char* kGroupLabels[] = {"Ground (heightmap terrain)", "Terrain objects (platform / ramp / cylinder / building)", "Enemies"};
-            for (std::size_t index = 0; index < std::size(kGroupLabels); ++index)
-            {
-                CameraOcclusionSettings::Profile& profile = settings.Occlusion.Groups[index];
-                if (!ImGui::TreeNodeEx(kGroupLabels[index], ImGuiTreeNodeFlags_DefaultOpen)) continue;
-
-                isChanged |= ImGui::SliderFloat("Opacity when occluding", &profile.Opacity, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                ImGui::SetItemTooltip("How see-through a blocking object becomes. 0 is invisible, 1 does not fade.");
-                isChanged |= ImGui::DragFloat("Fade rate (/sec)", &profile.FadeRatePerSecond, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                ImGui::SetItemTooltip("How fast it fades out once it blocks the view. Higher is quicker.");
-                isChanged |= ImGui::DragFloat("Restore rate (/sec)", &profile.RestoreRatePerSecond, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-                ImGui::SetItemTooltip("How fast it becomes solid again once it no longer blocks the view.");
-                ImGui::TreePop();
-            }
-        }
-        if (isChanged)
-        {
-            cameras->SetGameplayCameraSettings(settings);
-            s_IsGameplayCameraModified = true;
-        }
-        if (isMediumTest || isHeavyTest)
-        {
-            cameras->RequestShake((isHeavyTest) ? HitStrength::Heavy : HitStrength::Medium);
-        }
+        editor.GetPlacementTool().DrawControls(editor);
     }
 
-    // 足跡の凹みの見た目。全ステージ共通で assets/settings/footprints.json に保存する。
-    void DrawFootprints(SceneEditor& editor, Game& game)
+    // 距離霧の数値。関卡と光源 profile の上書きで共用する。
+    bool DrawDistanceFogFields(DistanceFogSettings& fog)
     {
-        std::string message;
-        const BarAction action = ImGui_SettingsBar::Draw("Footprints", "all stages", "assets/settings/footprints.json", s_IsFootprintsModified);
-        if (action == BarAction::Save && FootprintSettingsLoader::SaveLook(game.GetFootprintSettings(), message))
-        {
-            s_IsFootprintsModified = false;
-        }
-        if (action == BarAction::Reload)
-        {
-            FootprintSettings reloaded;
-            if (FootprintSettingsLoader::Load(reloaded, message))
-            {
-                game.SetFootprintSettings(reloaded);
-                s_IsFootprintsModified = false;
-                message = "Reloaded footprint settings.";
-            }
-        }
-        if (!message.empty())
-        {
-            editor.SetMessage(message);
-        }
-        FootprintSettings settings = game.GetFootprintSettings();
-        if (!settings.IsEnabled)
-        {
-            ImGui::TextWrapped("footprints.json failed to load, so footprints are off. Fix the file and press Reload.");
-            return;
-        }
-        ImGui::TextWrapped("Whether a stage shows footprints is set per stage (Stage settings > Sand terrain).");
-        ImGui::SeparatorText("Strength");
-        bool isChanged = false;
-        // 範囲は FootprintSettingsLoader の検証と同じ。
-        isChanged |= ImGui::SliderFloat("Dent depth", &settings.Depth, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("凹みの深さ。大きいほど陰影が濃くなります。上げすぎると斜めから見た時に段の模様が出ます。");
-        isChanged |= ImGui::SliderFloat("Rim height", &settings.RimHeight, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("凹みの周りの盛り上がりの高さ。");
-        isChanged |= ImGui::SliderFloat("Dent darken", &settings.Darken, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("凹みの底を暗くする割合。0 は暗くしない。");
-        if (isChanged)
-        {
-            game.SetFootprintSettings(settings);
-            s_IsFootprintsModified = true;
-        }
+        bool isChanged = ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui_Tooltip::Show("カメラからこの距離（ワールド単位）で霧がかかり始める。");
+        isChanged |= ImGui::DragFloat("Fog end", &fog.End, 0.5f, fog.Start + 0.1f, 10000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui_Tooltip::Show("この距離で霧の濃さが Fog strength に達する。");
+        isChanged |= ImGui::SliderFloat("Fog strength", &fog.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui_Tooltip::Show("遠くで背景色へ混ぜる最大の割合。0 で霧なし。");
+        return isChanged;
     }
 
-    void DrawHitStop(SceneEditor& editor)
+    // 遠景の砂塵の数値。風の向きを使うため、wind がある関卡だけで表示する。
+    bool DrawFogDustFields(DistanceFogSettings& fog)
     {
-        std::string message;
-        const BarAction action = ImGui_SettingsBar::Draw("HitStop", "all attacks", HitStopSettingsLoader::kPath, s_IsHitStopModified);
-        if (action == BarAction::Save && HitStopSettingsLoader::Save(HitStop::Settings, message))
+        bool isChanged = ImGui::SliderFloat("Dust strength", &fog.DustStrength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui_Tooltip::Show("霧の濃さを、風下へ流れる雑音で上下させる幅。0 で砂塵なし。霧のかかる所だけに見える。");
+        isChanged |= ImGui::DragFloat("Dust scale", &fog.DustScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui_Tooltip::Show("砂塵の塊の細かさ。大きいほど塊が小さい（0.03 で約 33 単位の塊）。砂塵を使う時は 0 にできない。");
+        if (fog.DustStrength > 0.0f && fog.DustScale <= 0.0f)
         {
-            s_IsHitStopModified = false;
+            ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Set Dust scale to use dust.");
         }
-        if (action == BarAction::Reload && HitStopSettingsLoader::Load(HitStop::Settings, message))
+        isChanged |= ImGui::DragFloat("Dust speed", &fog.DustSpeed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui_Tooltip::Show("砂塵が風下へ流れる速さ（ワールド単位/秒）。");
+        return isChanged;
+    }
+
+    // 距離霧と遠景の砂塵。値はすぐ画面に出る。霧の追加・削除はファイルで行う（色に backgroundColor が要るため）。
+    bool DrawDistanceFog(SceneDefinition& definition)
+    {
+        ImGui::SeparatorText("Distance fog");
+        if (!definition.DistanceFog)
         {
-            s_IsHitStopModified = false;
-            message = "Reloaded hit stop settings.";
+            ImGui::TextDisabled("No distanceFog in this stage file (it also needs backgroundColor).");
+            return false;
         }
-        if (!message.empty())
+        DistanceFogSettings& fog = *definition.DistanceFog;
+        bool isChanged = ImGui::Checkbox("Enable distance fog", &definition.VisualEffects.IsDistanceFogEnabled);
+        ImGui_Tooltip::Show("カメラから遠い物ほど背景色になじませ、奥行きを出します。");
+        isChanged |= DrawDistanceFogFields(fog);
+        if (!definition.Wind)
         {
-            editor.SetMessage(message);
+            ImGui::TextDisabled("Dust needs a level wind (its flow direction).");
+            return isChanged;
         }
-        HitStopSettings& settings = HitStop::Settings;
+        isChanged |= ImGui::Checkbox("Enable fog dust", &definition.VisualEffects.IsFogDustEnabled);
+        ImGui_Tooltip::Show("風に流れる砂ぼこりで、遠くの霧の濃さにむらをつけます。距離霧が有効なときに表示されます。");
+        isChanged |= DrawFogDustFields(fog);
+        return isChanged;
+    }
+
+    // 紗幕の数値。関卡と光源 profile の上書きで共用する。
+    bool DrawDustVeilFields(DustVeilSettings& veil)
+    {
+        bool isChanged = ImGui::ColorEdit3("Veil color", &veil.Color.x, ImGuiColorEditFlags_Float);
+        ImGui::SetItemTooltip("紗幕の色（リニア値）。霧より少し明るい砂色にすると空気中の砂に見える。");
+        isChanged |= ImGui::SliderFloat("Veil strength", &veil.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("最も濃い所で色を混ぜる割合。0 で紗幕なし。");
+        isChanged |= ImGui::DragFloat("Veil height", &veil.Height, 0.1f, 0.5f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("層の厚さ（ワールド単位）。この高さごとに薄くなる。大きいほど高い所まで霞む。");
+        isChanged |= ImGui::DragFloat("Veil start", &veil.Start, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("カメラからこの距離より近い所には掛けない（2 倍の距離で全量）。");
+        isChanged |= ImGui::DragFloat("Veil streak scale", &veil.StreakScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("筋の細かさ。大きいほど筋が短く細い（横は風向きの 4 倍細かい）。");
+        isChanged |= ImGui::DragFloat("Veil speed", &veil.Speed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("筋が風下へ流れる速さ（ワールド単位/秒）。");
+        return isChanged;
+    }
+
+    // 低空の沙塵の紗幕。風の向きを使うため、wind がある関卡だけで追加できる。
+    bool DrawDustVeil(SceneDefinition& definition)
+    {
+        ImGui::SeparatorText("Dust veil (low air)");
+        if (!definition.Wind)
+        {
+            ImGui::TextDisabled("Dust veil needs a level wind (its flow direction).");
+            return false;
+        }
+        if (!definition.DustVeil)
+        {
+            if (!ImGui::Button("Add dust veil")) return false;
+            definition.DustVeil = DustVeilSettings{};
+            definition.DustVeil->Strength = 0.4f;
+            return true;
+        }
+        bool isChanged = ImGui::Checkbox("Enable dust veil", &definition.VisualEffects.IsDustVeilEnabled);
+        ImGui::SetItemTooltip("地面近くを風に沿って流れる、薄い砂ぼこりの層を表示します。");
+        isChanged |= DrawDustVeilFields(*definition.DustVeil);
+        if (ImGui::Button("Remove dust veil"))
+        {
+            definition.DustVeil.reset();
+            isChanged = true;
+        }
+        return isChanged;
+    }
+
+    bool DrawStageVisualEffects(SceneDefinition& definition)
+    {
         bool isChanged = false;
-        ImGui::SeparatorText("Freeze time by hit strength");
-        isChanged |= ImGui::DragFloat("Light hit stop time (sec)", &settings.LightHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Medium hit stop time (sec)", &settings.MediumHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        isChanged |= ImGui::DragFloat("Heavy hit stop time (sec)", &settings.HeavyHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SeparatorText("When to stop");
-        isChanged |= ImGui::Checkbox("When player hits enemy", &settings.IsEnemyHitEnabled);
-        isChanged |= ImGui::Checkbox("When player is hit", &settings.IsPlayerHitEnabled);
+        StageVisualEffectsSettings& effects = definition.VisualEffects;
+        if (!definition.SkyboxTexture.empty())
+        {
+            ImGui::SeparatorText("Skybox");
+            isChanged |= ImGui::Checkbox("Enable skybox", &effects.IsSkyboxEnabled);
+            ImGui::SetItemTooltip("背景に空のテクスチャを表示します。オフにするとステージの背景色が表示されます。");
+        }
+        if (definition.Wind)
+        {
+            ImGui::SeparatorText("Ground wind");
+            isChanged |= ImGui::Checkbox("Enable ground wind particles", &effects.IsWindParticlesEnabled);
+            ImGui::SetItemTooltip("プレイヤーの周りで、地面に沿って風に流れる砂の粒子を表示します。");
+        }
+        const bool hasTerrainBlend = std::any_of(definition.Objects.begin(), definition.Objects.end(),
+            [](const SceneObjectDefinition& object) { return object.TerrainBlend.has_value(); });
+        if (hasTerrainBlend)
+        {
+            ImGui::SeparatorText("Sand terrain");
+            isChanged |= ImGui::Checkbox("Enable sand texture blend", &effects.IsTerrainTextureBlendEnabled);
+            ImGui::SetItemTooltip("場所ごとに二種類の砂のテクスチャを混ぜ、同じ模様の繰り返しを目立ちにくくします。");
+            isChanged |= ImGui::Checkbox("Enable distance texture scaling", &effects.IsTerrainDistanceDetailEnabled);
+            ImGui::SetItemTooltip("遠くの砂の模様を大きくし、細かい模様の繰り返しを目立ちにくくします。");
+            isChanged |= ImGui::Checkbox("Enable slope shading", &effects.IsTerrainSlopeShadeEnabled);
+            ImGui::SetItemTooltip("光に背を向けた斜面を暗くし、砂丘の起伏を見やすくします。");
+            isChanged |= ImGui::Checkbox("Enable terrain color variation", &effects.IsTerrainColorVariationEnabled);
+            ImGui::SetItemTooltip("谷や尾根の高さと場所に応じて、砂の色に変化をつけます。");
+            isChanged |= ImGui::Checkbox("Show footprints", &effects.IsFootprintsEnabled);
+            ImGui::SetItemTooltip("キャラクターが歩いたり着地したりした跡を、砂の上に表示します。強さは Rendering & effects > Sand footprints（全ステージ共通）で変えます。");
+        }
+        return isChanged;
+    }
+
+    void DrawStage(SceneEditor& editor)
+    {
+        DrawPlacement(editor);
+        ImGui::SeparatorText("Stage");
+        SceneDefinition definition = editor.GetDefinition();
+        bool isChanged = EditText("Stage name", definition.Name);
+        ImGui::SetItemTooltip("ステージの名前。保存ファイル名とは別の表示用の名前。");
+        isChanged |= SelectProfile("Default camera", definition.CameraProfiles, definition.DefaultCameraProfileId, false);
+        ImGui::SetItemTooltip("Area の外、またはカメラ profile を指定していない Area で使うカメラ設定。");
+        isChanged |= SelectProfile("Default lighting", definition.LightingProfiles, definition.DefaultLightingProfileId, false);
+        ImGui::SetItemTooltip("Area の外、または光源 profile を指定していない Area で使う光源と Toon の設定。");
+        isChanged |= ImGui::DragFloat("Lighting blend seconds", &definition.LightingBlendSeconds, 0.05f, 0.0f, 30.0f, "%.2f",
+            ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Area が切り替わる時、光源と霧をこの秒数かけて移す。Area ごとに変えられる。0 で即時。");
+        isChanged |= ImGui::DragFloat3("Initial camera position", &definition.CameraPosition.x, 0.05f);
+        ImGui::SetItemTooltip("ステージ開始時のカメラ位置（ワールド座標）。開始後はゲームのカメラ制御が引き継ぐ。");
+        isChanged |= ImGui::DragFloat3("Initial camera target", &definition.CameraTarget.x, 0.05f);
+        ImGui::SetItemTooltip("ステージ開始時にカメラが向く注視点（ワールド座標）。");
+        isChanged |= ImGui::DragFloat("Near clip", &definition.NearPlane, 0.01f, 0.001f, definition.FarPlane);
+        ImGui::SetItemTooltip("カメラからこの距離より近いものは描画しない（ワールド単位）。\n小さすぎると深度の精度が落ち、ちらつきやすくなる。");
+        isChanged |= ImGui::DragFloat("Far clip", &definition.FarPlane, 1.0f, definition.NearPlane, 1000000.0f);
+        ImGui::SetItemTooltip("カメラからこの距離より遠いものは描画しない（ワールド単位）。");
+        isChanged |= DrawDistanceFog(definition);
+        isChanged |= DrawDustVeil(definition);
+        isChanged |= DrawStageVisualEffects(definition);
+        ImGui::SeparatorText("Default movement");
+        ImGui::SetItemTooltip("Area の外で使う移動方式。Area 側で上書きできる。");
+        isChanged |= DrawMovement(definition.DefaultMovementSettings);
         if (isChanged)
         {
-            s_IsHitStopModified = true;
+            std::string error;
+            editor.SetDefinition(definition, true, error);
+            editor.SetMessage(error);
         }
     }
 
+    // ----- Inspector：Object 頁 -----
     bool DrawAtlasGrid(ID3D11ShaderResourceView& image, AtlasCellRect& rect, const char* faceName)
     {
         constexpr int kCells = PlatformAtlasSettings::kGridSize;
@@ -1129,16 +958,28 @@ namespace
         return isChanged;
     }
 
-    // F1 の配置操作。新規配置を始める Stage 頁と、選択物を動かす物件頁で出す。
-    void DrawPlacement(SceneEditor& editor)
+    // 選択オブジェクトの現在座標、体力、移動・アニメーション状態を表示する。
+    void DrawDiagnostics(const ObjectBase& object)
     {
-        if (!ImGui::CollapsingHeader("Placement (F1)", ImGuiTreeNodeFlags_DefaultOpen)) return;
-        if (!editor.IsEnabled())
+        if (!ImGui::CollapsingHeader("Runtime diagnostics")) return;
+
+        const Vector3& position = object.GetTransform().GetPosition();
+        ImGui::Text("Current position: %.3f, %.3f, %.3f", position.x, position.y, position.z);
+        ImGui::Text("Active: %s", (object.IsActive()) ? "yes" : "no");
+        if (const CharacterBase* character = dynamic_cast<const CharacterBase*>(&object))
         {
-            ImGui::TextDisabled("Press F1 to use placement tools.");
-            return;
+            ImGui::Text("Health: %d / %d", character->GetHealth(), character->GetMaxHealth());
         }
-        editor.GetPlacementTool().DrawControls(editor);
+        if (const LucianCharacter* character = dynamic_cast<const LucianCharacter*>(&object))
+        {
+            const CharacterMovementComponent& movement = character->GetMovement();
+            const Vector3 velocity = movement.GetVelocity();
+            ImGui::Text("Grounded: %s", (movement.IsGrounded()) ? "yes" : "no");
+            ImGui::Text("Velocity: %.3f, %.3f, %.3f", velocity.x, velocity.y, velocity.z);
+            const LucianAnimationController& animationController = character->GetAnimationController();
+            ImGui::Text("Action: %s (%.3f)", LucianAnimationController::GetAnimationStateName(animationController.GetAnimationState()), animationController.GetClipRatio());
+            ImGui::Text("Displayed: %s (%.3f)", LucianAnimationController::GetAnimationStateName(animationController.GetDisplayAnimationState()), animationController.GetDisplayClipRatio());
+        }
     }
 
     // 選択したオブジェクトの配置・形状・外観と、キャラクター共通設定を編集する。
@@ -1326,6 +1167,7 @@ namespace
         ImGui::EndDisabled();
     }
 
+    // ----- Inspector：Area 頁 -----
     bool DrawRailPath(SceneEditor& editor, SceneDefinition& definition, StageAreaDefinition& area)
     {
         bool isChanged = false;
@@ -1492,107 +1334,7 @@ namespace
         }
     }
 
-    bool DrawDistanceFogFields(DistanceFogSettings& fog);
-    bool DrawFogDustFields(DistanceFogSettings& fog);
-    bool DrawDustVeilFields(DustVeilSettings& veil);
-
-    // 距離霧と遠景の砂塵。値はすぐ画面に出る。霧の追加・削除はファイルで行う（色に backgroundColor が要るため）。
-    bool DrawDistanceFog(SceneDefinition& definition)
-    {
-        ImGui::SeparatorText("Distance fog");
-        if (!definition.DistanceFog)
-        {
-            ImGui::TextDisabled("No distanceFog in this stage file (it also needs backgroundColor).");
-            return false;
-        }
-        DistanceFogSettings& fog = *definition.DistanceFog;
-        bool isChanged = ImGui::Checkbox("Enable distance fog", &definition.VisualEffects.IsDistanceFogEnabled);
-        ImGui_Tooltip::Show("カメラから遠い物ほど背景色になじませ、奥行きを出します。");
-        isChanged |= DrawDistanceFogFields(fog);
-        if (!definition.Wind)
-        {
-            ImGui::TextDisabled("Dust needs a level wind (its flow direction).");
-            return isChanged;
-        }
-        isChanged |= ImGui::Checkbox("Enable fog dust", &definition.VisualEffects.IsFogDustEnabled);
-        ImGui_Tooltip::Show("風に流れる砂ぼこりで、遠くの霧の濃さにむらをつけます。距離霧が有効なときに表示されます。");
-        isChanged |= DrawFogDustFields(fog);
-        return isChanged;
-    }
-
-    // 距離霧の数値。関卡と光源 profile の上書きで共用する。
-    bool DrawDistanceFogFields(DistanceFogSettings& fog)
-    {
-        bool isChanged = ImGui::DragFloat("Fog start", &fog.Start, 0.5f, 0.0f, fog.End - 0.1f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("カメラからこの距離（ワールド単位）で霧がかかり始める。");
-        isChanged |= ImGui::DragFloat("Fog end", &fog.End, 0.5f, fog.Start + 0.1f, 10000.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("この距離で霧の濃さが Fog strength に達する。");
-        isChanged |= ImGui::SliderFloat("Fog strength", &fog.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("遠くで背景色へ混ぜる最大の割合。0 で霧なし。");
-        return isChanged;
-    }
-
-    // 遠景の砂塵の数値。風の向きを使うため、wind がある関卡だけで表示する。
-    bool DrawFogDustFields(DistanceFogSettings& fog)
-    {
-        bool isChanged = ImGui::SliderFloat("Dust strength", &fog.DustStrength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("霧の濃さを、風下へ流れる雑音で上下させる幅。0 で砂塵なし。霧のかかる所だけに見える。");
-        isChanged |= ImGui::DragFloat("Dust scale", &fog.DustScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("砂塵の塊の細かさ。大きいほど塊が小さい（0.03 で約 33 単位の塊）。砂塵を使う時は 0 にできない。");
-        if (fog.DustStrength > 0.0f && fog.DustScale <= 0.0f)
-        {
-            ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "Set Dust scale to use dust.");
-        }
-        isChanged |= ImGui::DragFloat("Dust speed", &fog.DustSpeed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui_Tooltip::Show("砂塵が風下へ流れる速さ（ワールド単位/秒）。");
-        return isChanged;
-    }
-
-    // 低空の沙塵の紗幕。風の向きを使うため、wind がある関卡だけで追加できる。
-    bool DrawDustVeil(SceneDefinition& definition)
-    {
-        ImGui::SeparatorText("Dust veil (low air)");
-        if (!definition.Wind)
-        {
-            ImGui::TextDisabled("Dust veil needs a level wind (its flow direction).");
-            return false;
-        }
-        if (!definition.DustVeil)
-        {
-            if (!ImGui::Button("Add dust veil")) return false;
-            definition.DustVeil = DustVeilSettings{};
-            definition.DustVeil->Strength = 0.4f;
-            return true;
-        }
-        bool isChanged = ImGui::Checkbox("Enable dust veil", &definition.VisualEffects.IsDustVeilEnabled);
-        ImGui::SetItemTooltip("地面近くを風に沿って流れる、薄い砂ぼこりの層を表示します。");
-        isChanged |= DrawDustVeilFields(*definition.DustVeil);
-        if (ImGui::Button("Remove dust veil"))
-        {
-            definition.DustVeil.reset();
-            isChanged = true;
-        }
-        return isChanged;
-    }
-
-    // 紗幕の数値。関卡と光源 profile の上書きで共用する。
-    bool DrawDustVeilFields(DustVeilSettings& veil)
-    {
-        bool isChanged = ImGui::ColorEdit3("Veil color", &veil.Color.x, ImGuiColorEditFlags_Float);
-        ImGui::SetItemTooltip("紗幕の色（リニア値）。霧より少し明るい砂色にすると空気中の砂に見える。");
-        isChanged |= ImGui::SliderFloat("Veil strength", &veil.Strength, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("最も濃い所で色を混ぜる割合。0 で紗幕なし。");
-        isChanged |= ImGui::DragFloat("Veil height", &veil.Height, 0.1f, 0.5f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("層の厚さ（ワールド単位）。この高さごとに薄くなる。大きいほど高い所まで霞む。");
-        isChanged |= ImGui::DragFloat("Veil start", &veil.Start, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("カメラからこの距離より近い所には掛けない（2 倍の距離で全量）。");
-        isChanged |= ImGui::DragFloat("Veil streak scale", &veil.StreakScale, 0.001f, 0.005f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("筋の細かさ。大きいほど筋が短く細い（横は風向きの 4 倍細かい）。");
-        isChanged |= ImGui::DragFloat("Veil speed", &veil.Speed, 0.1f, 0.0f, 50.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("筋が風下へ流れる速さ（ワールド単位/秒）。");
-        return isChanged;
-    }
-
+    // ----- Inspector：Camera／Lighting profile 頁 -----
     // 光源 profile の霧の上書き。外すと関卡の霧を使う。
     bool DrawFogOverrides(const SceneDefinition& definition, AreaLightingSettings& profile)
     {
@@ -1640,77 +1382,6 @@ namespace
         return isChanged;
     }
 
-    bool DrawStageVisualEffects(SceneDefinition& definition)
-    {
-        bool isChanged = false;
-        StageVisualEffectsSettings& effects = definition.VisualEffects;
-        if (!definition.SkyboxTexture.empty())
-        {
-            ImGui::SeparatorText("Skybox");
-            isChanged |= ImGui::Checkbox("Enable skybox", &effects.IsSkyboxEnabled);
-            ImGui::SetItemTooltip("背景に空のテクスチャを表示します。オフにするとステージの背景色が表示されます。");
-        }
-        if (definition.Wind)
-        {
-            ImGui::SeparatorText("Ground wind");
-            isChanged |= ImGui::Checkbox("Enable ground wind particles", &effects.IsWindParticlesEnabled);
-            ImGui::SetItemTooltip("プレイヤーの周りで、地面に沿って風に流れる砂の粒子を表示します。");
-        }
-        const bool hasTerrainBlend = std::any_of(definition.Objects.begin(), definition.Objects.end(),
-            [](const SceneObjectDefinition& object) { return object.TerrainBlend.has_value(); });
-        if (hasTerrainBlend)
-        {
-            ImGui::SeparatorText("Sand terrain");
-            isChanged |= ImGui::Checkbox("Enable sand texture blend", &effects.IsTerrainTextureBlendEnabled);
-            ImGui::SetItemTooltip("場所ごとに二種類の砂のテクスチャを混ぜ、同じ模様の繰り返しを目立ちにくくします。");
-            isChanged |= ImGui::Checkbox("Enable distance texture scaling", &effects.IsTerrainDistanceDetailEnabled);
-            ImGui::SetItemTooltip("遠くの砂の模様を大きくし、細かい模様の繰り返しを目立ちにくくします。");
-            isChanged |= ImGui::Checkbox("Enable slope shading", &effects.IsTerrainSlopeShadeEnabled);
-            ImGui::SetItemTooltip("光に背を向けた斜面を暗くし、砂丘の起伏を見やすくします。");
-            isChanged |= ImGui::Checkbox("Enable terrain color variation", &effects.IsTerrainColorVariationEnabled);
-            ImGui::SetItemTooltip("谷や尾根の高さと場所に応じて、砂の色に変化をつけます。");
-            isChanged |= ImGui::Checkbox("Show footprints", &effects.IsFootprintsEnabled);
-            ImGui::SetItemTooltip("キャラクターが歩いたり着地したりした跡を、砂の上に表示します。強さは Rendering & effects > Sand footprints（全ステージ共通）で変えます。");
-        }
-        return isChanged;
-    }
-
-    void DrawStage(SceneEditor& editor)
-    {
-        DrawPlacement(editor);
-        ImGui::SeparatorText("Stage");
-        SceneDefinition definition = editor.GetDefinition();
-        bool isChanged = EditText("Stage name", definition.Name);
-        ImGui::SetItemTooltip("ステージの名前。保存ファイル名とは別の表示用の名前。");
-        isChanged |= SelectProfile("Default camera", definition.CameraProfiles, definition.DefaultCameraProfileId, false);
-        ImGui::SetItemTooltip("Area の外、またはカメラ profile を指定していない Area で使うカメラ設定。");
-        isChanged |= SelectProfile("Default lighting", definition.LightingProfiles, definition.DefaultLightingProfileId, false);
-        ImGui::SetItemTooltip("Area の外、または光源 profile を指定していない Area で使う光源と Toon の設定。");
-        isChanged |= ImGui::DragFloat("Lighting blend seconds", &definition.LightingBlendSeconds, 0.05f, 0.0f, 30.0f, "%.2f",
-            ImGuiSliderFlags_AlwaysClamp);
-        ImGui::SetItemTooltip("Area が切り替わる時、光源と霧をこの秒数かけて移す。Area ごとに変えられる。0 で即時。");
-        isChanged |= ImGui::DragFloat3("Initial camera position", &definition.CameraPosition.x, 0.05f);
-        ImGui::SetItemTooltip("ステージ開始時のカメラ位置（ワールド座標）。開始後はゲームのカメラ制御が引き継ぐ。");
-        isChanged |= ImGui::DragFloat3("Initial camera target", &definition.CameraTarget.x, 0.05f);
-        ImGui::SetItemTooltip("ステージ開始時にカメラが向く注視点（ワールド座標）。");
-        isChanged |= ImGui::DragFloat("Near clip", &definition.NearPlane, 0.01f, 0.001f, definition.FarPlane);
-        ImGui::SetItemTooltip("カメラからこの距離より近いものは描画しない（ワールド単位）。\n小さすぎると深度の精度が落ち、ちらつきやすくなる。");
-        isChanged |= ImGui::DragFloat("Far clip", &definition.FarPlane, 1.0f, definition.NearPlane, 1000000.0f);
-        ImGui::SetItemTooltip("カメラからこの距離より遠いものは描画しない（ワールド単位）。");
-        isChanged |= DrawDistanceFog(definition);
-        isChanged |= DrawDustVeil(definition);
-        isChanged |= DrawStageVisualEffects(definition);
-        ImGui::SeparatorText("Default movement");
-        ImGui::SetItemTooltip("Area の外で使う移動方式。Area 側で上書きできる。");
-        isChanged |= DrawMovement(definition.DefaultMovementSettings);
-        if (isChanged)
-        {
-            std::string error;
-            editor.SetDefinition(definition, true, error);
-            editor.SetMessage(error);
-        }
-    }
-
     void DrawProfile(SceneEditor& editor, bool isCamera)
     {
         SceneDefinition definition = editor.GetDefinition();
@@ -1751,6 +1422,341 @@ namespace
         }
     }
 
+    // 関卡の頁は、関卡を開いているときだけ描く。
+    void DrawStagePage(SceneEditor& editor, Game& game, Kind kind)
+    {
+        if (!editor.HasDefinition())
+        {
+            ImGui::TextDisabled("Open a stage from Scene Contents.");
+            return;
+        }
+        Scope("this stage (saved with the stage file)");
+        switch (kind)
+        {
+        case Kind::Stage: DrawStage(editor); break;
+        case Kind::Object: DrawObject(editor, game); break;
+        case Kind::Area: DrawArea(editor); break;
+        case Kind::CameraProfile: DrawProfile(editor, true); break;
+        case Kind::LightingProfile: DrawProfile(editor, false); break;
+        case Kind::Lock: ImGui_StageLocks::DrawLock(editor); break;
+        case Kind::Cutscene: ImGui_StageLocks::DrawCutscene(editor); break;
+        case Kind::Door: ImGui_StageLocks::DrawDoor(editor); break;
+        default: break;
+        }
+    }
+
+    // ----- Inspector：共通設定の頁（Scene Contents の並び順） -----
+    void DrawHitStop(SceneEditor& editor)
+    {
+        std::string message;
+        const BarAction action = ImGui_SettingsBar::Draw("HitStop", "all attacks", HitStopSettingsLoader::kPath, s_IsHitStopModified);
+        if (action == BarAction::Save && HitStopSettingsLoader::Save(HitStop::Settings, message))
+        {
+            s_IsHitStopModified = false;
+        }
+        if (action == BarAction::Reload && HitStopSettingsLoader::Load(HitStop::Settings, message))
+        {
+            s_IsHitStopModified = false;
+            message = "Reloaded hit stop settings.";
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+        HitStopSettings& settings = HitStop::Settings;
+        bool isChanged = false;
+        ImGui::SeparatorText("Freeze time by hit strength");
+        isChanged |= ImGui::DragFloat("Light hit stop time (sec)", &settings.LightHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Medium hit stop time (sec)", &settings.MediumHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Heavy hit stop time (sec)", &settings.HeavyHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SeparatorText("When to stop");
+        isChanged |= ImGui::Checkbox("When player hits enemy", &settings.IsEnemyHitEnabled);
+        isChanged |= ImGui::Checkbox("When player is hit", &settings.IsPlayerHitEnabled);
+        if (isChanged)
+        {
+            s_IsHitStopModified = true;
+        }
+    }
+
+    // 受撃の揺れ（isShake）か遮蔽の淡化の頁。どちらも gameplay_camera.json に入るので、Save は両方をまとめて書く。
+    // 値は即時に反映する。
+    void DrawGameplayCamera(SceneEditor& editor, Game& game, bool isShake)
+    {
+        const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+        if (!cameras)
+        {
+            ImGui::TextDisabled("Camera is unavailable.");
+            return;
+        }
+        GameplayCameraSettings settings = cameras->GetGameplayCameraSettings();
+        std::string message;
+        const BarAction action = ImGui_SettingsBar::Draw("GameplayCamera", "all stages", "assets/settings/gameplay_camera.json", s_IsGameplayCameraModified);
+        if (action == BarAction::Save && GameplayCameraSettingsLoader::Save(settings, message))
+        {
+            s_IsGameplayCameraModified = false;
+        }
+        if (action == BarAction::Reload)
+        {
+            GameplayCameraSettings loaded;
+            if (GameplayCameraSettingsLoader::Load(loaded, message))
+            {
+                cameras->SetGameplayCameraSettings(loaded);
+                s_IsGameplayCameraModified = false;
+                message = "Reloaded gameplay camera settings.";
+            }
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+        ImGui::TextDisabled("%s", game.GetGameplayCameraSettingsMessage().c_str());
+        ImGui::TextDisabled("Saves hit shake and occlusion fade together (same file).");
+        bool isChanged = false;
+        bool isMediumTest = false;
+        bool isHeavyTest = false;
+        if (isShake)
+        {
+            ImGui::TextWrapped("Shakes the camera when an attack lands, by hit strength.");
+            const auto drawShake = [&isChanged](const char* label, CameraShakeSettings::Profile& profile)
+            {
+                if (!ImGui::TreeNodeEx(label, ImGuiTreeNodeFlags_DefaultOpen)) return false;
+
+                isChanged |= ImGui::DragFloat("Amplitude (deg)", &profile.AmplitudeDegrees, 0.01f, 0.0f, 45.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                isChanged |= ImGui::DragFloat("Duration (sec)", &profile.DurationSeconds, 0.005f, 0.0f, 5.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+                isChanged |= ImGui::DragFloat("Cycles", &profile.Cycles, 0.05f, 0.1f, 20.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                const bool isTest = ImGui::Button("Test");
+                ImGui::SetItemTooltip("Plays this shake once on the gameplay camera.");
+                ImGui::TreePop();
+                return isTest;
+            };
+            isMediumTest = drawShake("Medium hit", settings.HitShake.Medium);
+            isHeavyTest = drawShake("Heavy hit", settings.HitShake.Heavy);
+        }
+        else
+        {
+            ImGui::TextWrapped("When an object blocks the view of the player, it turns see-through. "
+                "Which objects do this is set per object (Camera interaction on the object page); this page sets how it looks.");
+            // CameraOcclusionGroup の順。
+            constexpr const char* kGroupLabels[] = {"Ground (heightmap terrain)", "Terrain objects (platform / ramp / cylinder / building)", "Enemies"};
+            for (std::size_t index = 0; index < std::size(kGroupLabels); ++index)
+            {
+                CameraOcclusionSettings::Profile& profile = settings.Occlusion.Groups[index];
+                if (!ImGui::TreeNodeEx(kGroupLabels[index], ImGuiTreeNodeFlags_DefaultOpen)) continue;
+
+                isChanged |= ImGui::SliderFloat("Opacity when occluding", &profile.Opacity, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("How see-through a blocking object becomes. 0 is invisible, 1 does not fade.");
+                isChanged |= ImGui::DragFloat("Fade rate (/sec)", &profile.FadeRatePerSecond, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("How fast it fades out once it blocks the view. Higher is quicker.");
+                isChanged |= ImGui::DragFloat("Restore rate (/sec)", &profile.RestoreRatePerSecond, 0.1f, 0.01f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+                ImGui::SetItemTooltip("How fast it becomes solid again once it no longer blocks the view.");
+                ImGui::TreePop();
+            }
+        }
+        if (isChanged)
+        {
+            cameras->SetGameplayCameraSettings(settings);
+            s_IsGameplayCameraModified = true;
+        }
+        if (isMediumTest || isHeavyTest)
+        {
+            cameras->RequestShake((isHeavyTest) ? HitStrength::Heavy : HitStrength::Medium);
+        }
+    }
+
+    bool DrawOutlineNode(const char* label, OutlineSettings& outline, int index)
+    {
+        const bool isFocused = s_OutlineFocus == index;
+        if (isFocused)
+        {
+            ImGui::SetNextItemOpen(true);
+        }
+        if (!ImGui::TreeNode(label)) return false;
+
+        if (isFocused)
+        {
+            ImGui::SetScrollHereY(0.0f);
+        }
+        const bool isChanged = ImGui_ModelAppearance::DrawOutline(outline);
+        ImGui::TreePop();
+        return isChanged;
+    }
+
+    void DrawRendering(SceneEditor& editor, Game& game)
+    {
+        const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+        if (!renderer)
+        {
+            ImGui::TextDisabled("Renderer is unavailable.");
+            return;
+        }
+        std::string message;
+        // 陰影、後処理、外輪郭は同じファイル。保存と再読込を一つにまとめる。
+        const BarAction action = ImGui_SettingsBar::Draw("Rendering", "all stages", "assets/settings/rendering.json",
+            editor.IsRenderingModified() || editor.IsOutlineModified());
+        static std::string s_FileMessage;
+        if (action == BarAction::Save)
+        {
+            if (editor.SaveRenderingSettings(game.GetShadowMapPass(), game.GetPostProcessPipeline(), s_FileMessage))
+            {
+                s_FileMessage = "Saved rendering settings.";
+            }
+        }
+        else if (action == BarAction::Reload)
+        {
+            if (editor.ReloadRenderingSettings(game, s_FileMessage))
+            {
+                s_FileMessage = "Reloaded rendering settings.";
+            }
+        }
+        if (!s_FileMessage.empty())
+        {
+            ImGui::TextWrapped("%s", s_FileMessage.c_str());
+        }
+        ImGui::SeparatorText("Shadow");
+        if (ImGui_ShadowSettings::Draw(game.GetShadowMapPass(), *renderer, message))
+        {
+            editor.MarkRenderingModified();
+        }
+        if (ImGui_PostProcessSettings::Draw(game.GetPostProcessPipeline()))
+        {
+            editor.MarkRenderingModified();
+        }
+        ImGui::SeparatorText("Outlines");
+        ImGui::TextDisabled("One outline per object type; every object of that type shares it.");
+        if (!editor.EnsureOutlineSettingsLoaded(message))
+        {
+            editor.SetMessage(message);
+            return;
+        }
+        ImGui::PushID("Outlines");
+        ObjectOutlineSettings outlines = editor.GetOutlineSettings();
+        bool isOutlineChanged = false;
+        for (int index = 0; index < static_cast<int>(kSceneObjectTypeCount); ++index)
+        {
+            isOutlineChanged |= DrawOutlineNode(ObjectTypeName(static_cast<SceneObjectType>(index)), outlines.Types[static_cast<std::size_t>(index)], index);
+        }
+        isOutlineChanged |= DrawOutlineNode("Player sword", outlines.LucianSword, kOutlineSword);
+        isOutlineChanged |= DrawOutlineNode("Player drone", outlines.LucianDrone, kOutlineDrone);
+        ImGui::PopID();
+        // 外輪郭を開いて見せるのは、この頁が実際に描かれたときだけ。
+        s_OutlineFocus = -1;
+        if (isOutlineChanged)
+        {
+            editor.SetOutlineSettings(outlines);
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+    }
+
+    // 足跡の凹みの見た目。全ステージ共通で assets/settings/footprints.json に保存する。
+    void DrawFootprints(SceneEditor& editor, Game& game)
+    {
+        std::string message;
+        const BarAction action = ImGui_SettingsBar::Draw("Footprints", "all stages", "assets/settings/footprints.json", s_IsFootprintsModified);
+        if (action == BarAction::Save && FootprintSettingsLoader::SaveLook(game.GetFootprintSettings(), message))
+        {
+            s_IsFootprintsModified = false;
+        }
+        if (action == BarAction::Reload)
+        {
+            FootprintSettings reloaded;
+            if (FootprintSettingsLoader::Load(reloaded, message))
+            {
+                game.SetFootprintSettings(reloaded);
+                s_IsFootprintsModified = false;
+                message = "Reloaded footprint settings.";
+            }
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+        FootprintSettings settings = game.GetFootprintSettings();
+        if (!settings.IsEnabled)
+        {
+            ImGui::TextWrapped("footprints.json failed to load, so footprints are off. Fix the file and press Reload.");
+            return;
+        }
+        ImGui::TextWrapped("Whether a stage shows footprints is set per stage (Stage settings > Sand terrain).");
+        ImGui::SeparatorText("Strength");
+        bool isChanged = false;
+        // 範囲は FootprintSettingsLoader の検証と同じ。
+        isChanged |= ImGui::SliderFloat("Dent depth", &settings.Depth, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("凹みの深さ。大きいほど陰影が濃くなります。上げすぎると斜めから見た時に段の模様が出ます。");
+        isChanged |= ImGui::SliderFloat("Rim height", &settings.RimHeight, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("凹みの周りの盛り上がりの高さ。");
+        isChanged |= ImGui::SliderFloat("Dent darken", &settings.Darken, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("凹みの底を暗くする割合。0 は暗くしない。");
+        if (isChanged)
+        {
+            game.SetFootprintSettings(settings);
+            s_IsFootprintsModified = true;
+        }
+    }
+
+    bool DrawDisplayChoice(const char* label, const char* current, int& value, int maximum)
+    {
+        ImGui::PushID(label);
+        ImGui::TextUnformatted(label);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(value <= 0);
+        const bool isPreviousPressed = ImGui::ArrowButton("previous", ImGuiDir_Left);
+        const bool isPreviousFocused = ImGui::IsItemFocused();
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::TextUnformatted(current);
+        ImGui::SameLine();
+        ImGui::BeginDisabled(value >= maximum);
+        const bool isNextPressed = ImGui::ArrowButton("next", ImGuiDir_Right);
+        const bool isNextFocused = ImGui::IsItemFocused();
+        ImGui::EndDisabled();
+        const bool isFocused = isPreviousFocused || isNextFocused;
+        const bool isLeft = isPreviousPressed || (isFocused && ImGui::IsKeyPressed(ImGuiKey_LeftArrow));
+        const bool isRight = isNextPressed || (isFocused && ImGui::IsKeyPressed(ImGuiKey_RightArrow));
+        ImGui::PopID();
+        if (isLeft && value > 0)
+        {
+            --value;
+            return true;
+        }
+        if (isRight && value < maximum)
+        {
+            ++value;
+            return true;
+        }
+        return false;
+    }
+
+    // この PC の表示設定。遊戯の一時停止メニューと同じ値で、変えるとすぐ反映・保存される。
+    void DrawLocalDisplay(Game& game)
+    {
+        Scope("this PC only (config/player_preferences.json, applied and saved immediately)");
+        ImGui::TextDisabled("Same settings as the pause menu. Not part of the game data.");
+        PlayerPreferencesController& preferences = game.GetPreferences();
+        PlayerPreferencesData display = preferences.GetCurrent();
+        const char* modes[] = {"Windowed", "Borderless"};
+        bool isDisplayChanged = DrawDisplayChoice("Window mode", modes[display.WindowMode], display.WindowMode, 1);
+        char resolutionLabel[16]{};
+        std::snprintf(resolutionLabel, sizeof(resolutionLabel), "%dp", PlayerPreferences::kResolutionHeights[display.Resolution]);
+        isDisplayChanged |= DrawDisplayChoice("Resolution", resolutionLabel, display.Resolution, preferences.GetMaxResolution());
+        if (isDisplayChanged)
+        {
+            preferences.RequestDisplaySettings(display);
+        }
+        if (!preferences.GetDisplaySettingsMessage().empty())
+        {
+            ImGui::TextWrapped("%s", preferences.GetDisplaySettingsMessage().c_str());
+        }
+        int frameLimit = display.FrameLimit;
+        const char* frameLimits[] = {"30 FPS", "60 FPS", "Unlimited"};
+        if (DrawDisplayChoice("Frame rate limit", frameLimits[frameLimit], frameLimit, 2))
+        {
+            preferences.SetFrameLimit(frameLimit);
+        }
+    }
+
 }
 
 void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
@@ -1781,66 +1787,25 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
                 ImGui::PushItemWidth(-150.0f);
                 // 共通設定の頁は関卡を開いていなくても使える。
                 const Kind kind = editor.GetSelection().Type;
-                if (kind == Kind::Rendering)
+                switch (kind)
                 {
-                    DrawRendering(editor, game);
-                }
-                else if (kind == Kind::HitCameraShake || kind == Kind::CameraOcclusion)
-                {
-                    DrawGameplayCamera(editor, game, kind == Kind::HitCameraShake);
-                }
-                else if (kind == Kind::LocalDisplay)
-                {
-                    DrawLocalDisplay(game);
-                }
-                else if (kind == Kind::HitStop)
-                {
-                    DrawHitStop(editor);
-                }
-                else if (kind == Kind::Footprints)
-                {
-                    DrawFootprints(editor, game);
-                }
-                else if (kind == Kind::Particles)
+                case Kind::EnemyMelee: ImGui_CombatSettings::DrawEnemyMelee(editor); break;
+                case Kind::EnemyRanged: ImGui_CombatSettings::DrawEnemyRanged(editor); break;
+                case Kind::EnemyAnimations: ImGui_CombatSettings::DrawEnemyAnimations(editor); break;
+                case Kind::Bullets: ImGui_CombatSettings::DrawBullets(editor); break;
+                case Kind::HitStop: DrawHitStop(editor); break;
+                case Kind::HitCameraShake: DrawGameplayCamera(editor, game, true); break;
+                case Kind::CameraOcclusion: DrawGameplayCamera(editor, game, false); break;
+                case Kind::Rendering: DrawRendering(editor, game); break;
+                case Kind::Particles:
                 {
                     const std::shared_ptr<PlayableCharacterBase> player = game.GetSceneDefinitionApplier().GetPlayer();
                     ImGui_ParticleEffects::Draw(editor, player.get());
+                    break;
                 }
-                else if (kind == Kind::EnemyMelee)
-                {
-                    ImGui_CombatSettings::DrawEnemyMelee(editor);
-                }
-                else if (kind == Kind::EnemyRanged)
-                {
-                    ImGui_CombatSettings::DrawEnemyRanged(editor);
-                }
-                else if (kind == Kind::EnemyAnimations)
-                {
-                    ImGui_CombatSettings::DrawEnemyAnimations(editor);
-                }
-                else if (kind == Kind::Bullets)
-                {
-                    ImGui_CombatSettings::DrawBullets(editor);
-                }
-                else if (editor.HasDefinition())
-                {
-                    Scope("this stage (saved with the stage file)");
-                    switch (kind)
-                    {
-                    case Kind::Stage: DrawStage(editor); break;
-                    case Kind::Object: DrawObject(editor, game); break;
-                    case Kind::Area: DrawArea(editor); break;
-                    case Kind::CameraProfile: DrawProfile(editor, true); break;
-                    case Kind::LightingProfile: DrawProfile(editor, false); break;
-                    case Kind::Lock: ImGui_StageLocks::DrawLock(editor); break;
-                    case Kind::Cutscene: ImGui_StageLocks::DrawCutscene(editor); break;
-                    case Kind::Door: ImGui_StageLocks::DrawDoor(editor); break;
-                    default: break;
-                    }
-                }
-                else
-                {
-                    ImGui::TextDisabled("Open a stage from Scene Contents.");
+                case Kind::Footprints: DrawFootprints(editor, game); break;
+                case Kind::LocalDisplay: DrawLocalDisplay(game); break;
+                default: DrawStagePage(editor, game, kind); break;
                 }
                 if (!editor.GetMessage().empty())
                 {
