@@ -227,51 +227,14 @@ int Application::MainLoop()
         }
         else
         {
+            // ----- 画面設定の反映 -----
             if (!preferences.HasPendingDisplaySettings() && preferences.GetCurrent().Resolution > preferences.GetMaxResolution())
             {
                 preferences.RequestDisplaySettings(preferences.GetCurrent());
             }
-            if (preferences.HasPendingDisplaySettings())
+            if (preferences.HasPendingDisplaySettings() && !ApplyPendingDisplaySettings(preferences))
             {
-                PlayerPreferencesData requested = preferences.GetPendingDisplaySettings();
-                preferences.RequestDisplaySettings(requested);
-                requested = preferences.GetPendingDisplaySettings();
-                PlayerPreferencesData previous = preferences.GetCurrent();
-                previous.WindowMode = m_IsFullscreen ? 1 : 0;
-                previous.Resolution = m_AppliedResolution;
-                const bool isApplied = ApplyDisplaySettings(requested);
-                if (preferences.CompleteDisplaySettings(isApplied))
-                {
-                    m_AppliedResolution = requested.Resolution;
-                    m_HasAppliedDisplaySettings = true;
-                }
-                else
-                {
-                    if (isApplied)
-                    {
-                        // 画面はすでに requested。戻しが途中で失敗した時の内部復元先もこちらにする。
-                        m_AppliedResolution = requested.Resolution;
-                        if (ApplyDisplaySettings(previous))
-                        {
-                            m_AppliedResolution = previous.Resolution;
-                        }
-                        else
-                        {
-                            preferences.RecordDisplayRestoreFailure(m_IsFullscreen ? 1 : 0, m_AppliedResolution);
-                        }
-                    }
-                    if (!m_HasAppliedDisplaySettings && SUCCEEDED(m_DisplayRestoreError) && SUCCEEDED(m_OutputResizeError))
-                    {
-                        if (m_HasTriedDisplayFallback)
-                        {
-                            ReportFailure(L"画面設定の初期化に失敗しました。");
-                            return EXIT_FAILURE;
-                        }
-                        m_HasTriedDisplayFallback = true;
-                        preferences.RequestDisplaySettings(previous);
-                    }
-                }
-                m_IsFrameClockResetRequested = true;
+                return EXIT_FAILURE;
             }
             if (FAILED(m_DisplayRestoreError) || FAILED(m_OutputResizeError))
             {
@@ -279,6 +242,7 @@ int Application::MainLoop()
                 ReportFailure(L"DX11 の画面設定を復元できませんでした。", restoreError);
                 return EXIT_FAILURE;
             }
+            // ----- 更新 -----
             const std::chrono::steady_clock::time_point currentTime = std::chrono::steady_clock::now();
             if (m_IsFrameClockResetRequested)
             {
@@ -298,6 +262,7 @@ int Application::MainLoop()
             {
                 return EXIT_FAILURE;
             }
+            // ----- 描画 -----
             // フレーム上限は描画後に待ち、無制限では待たない。
             const HRESULT drawResult = m_Game->Draw();
             if (FAILED(drawResult))
@@ -306,6 +271,7 @@ int Application::MainLoop()
                 return EXIT_FAILURE;
             }
             WaitForFrameLimit(frameTimer.get(), currentTime, preferences.GetCurrent().FrameLimit);
+            // ----- 読み込み失敗の通知 -----
             if (!sceneLoadError.empty())
             {
                 const std::wstring errorMessage = BuildErrorMessage(L"シーンの読み込みに失敗しました。", sceneLoadError);
@@ -466,6 +432,51 @@ LRESULT CALLBACK Application::WindowProcedure(HWND window, UINT message, WPARAM 
 }
 
 // ===== 細部 =====
+
+// 予約された画面設定を適用し、失敗したら元の設定へ戻す。続行できない失敗では false を返す。
+bool Application::ApplyPendingDisplaySettings(PlayerPreferencesController& preferences)
+{
+    PlayerPreferencesData requested = preferences.GetPendingDisplaySettings();
+    preferences.RequestDisplaySettings(requested);
+    requested = preferences.GetPendingDisplaySettings();
+    PlayerPreferencesData previous = preferences.GetCurrent();
+    previous.WindowMode = m_IsFullscreen ? 1 : 0;
+    previous.Resolution = m_AppliedResolution;
+    const bool isApplied = ApplyDisplaySettings(requested);
+    if (preferences.CompleteDisplaySettings(isApplied))
+    {
+        m_AppliedResolution = requested.Resolution;
+        m_HasAppliedDisplaySettings = true;
+    }
+    else
+    {
+        if (isApplied)
+        {
+            // 画面はすでに requested。戻しが途中で失敗した時の内部復元先もこちらにする。
+            m_AppliedResolution = requested.Resolution;
+            if (ApplyDisplaySettings(previous))
+            {
+                m_AppliedResolution = previous.Resolution;
+            }
+            else
+            {
+                preferences.RecordDisplayRestoreFailure(m_IsFullscreen ? 1 : 0, m_AppliedResolution);
+            }
+        }
+        if (!m_HasAppliedDisplaySettings && SUCCEEDED(m_DisplayRestoreError) && SUCCEEDED(m_OutputResizeError))
+        {
+            if (m_HasTriedDisplayFallback)
+            {
+                ReportFailure(L"画面設定の初期化に失敗しました。");
+                return false;
+            }
+            m_HasTriedDisplayFallback = true;
+            preferences.RequestDisplaySettings(previous);
+        }
+    }
+    m_IsFrameClockResetRequested = true;
+    return true;
+}
 
 bool Application::ToggleFullscreen()
 {

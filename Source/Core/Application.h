@@ -10,6 +10,7 @@ struct PlayerPreferencesData;
 class DebugManager;
 #endif
 class InputManager;
+class PlayerPreferencesController;
 
 // Windows の設定、メッセージ処理、主ループを担当する。
 class Application final
@@ -20,6 +21,7 @@ public:
 private:
     HWND CreateAppWindow(HINSTANCE instance);
     int MainLoop();
+    bool ApplyPendingDisplaySettings(PlayerPreferencesController& preferences);
     bool ToggleFullscreen();
     bool ApplyDisplaySettings(const PlayerPreferencesData& preferences);
     void UpdateMouseCapture(bool isEnabled);
