@@ -161,6 +161,23 @@ private:
     };
     // キーボード・マウスとゲームパッドの取得結果を合わせ、前フレームとの差から Pressed／Released を求める。
     void SetButton(InputAction action, InputButtonSample keyboardMouse, InputButtonSample gamepad = {});
+    // Update の手順の間で受け渡す値。定義は .cpp に置く。
+    struct KeyboardMouseButtons;
+    struct GamepadFrame;
+    using PadActionSamples = std::array<InputButtonSample, static_cast<std::size_t>(InputAction::Count)>;
+    // Update の手順（呼び出し順）
+    static KeyboardMouseButtons ReadKeyboardMouseButtons(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured);
+#if defined(_DEBUG)
+    void SetDebugShortcuts(const InputManager& input, bool isKeyboardCaptured, const KeyboardMouseButtons& keyboardMouse);
+#endif
+    void SetKeyboardMouseAxes(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured,
+        const KeyboardMouseButtons& keyboardMouse);
+    GamepadFrame ReadGamepad(const InputManager& input, float realDeltaTime);
+    PadActionSamples ReadGamepadButtons(const GamepadFrame& gamepad);
+    void SetActionButtons(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured,
+        const KeyboardMouseButtons& keyboardMouse, const GamepadFrame& gamepad, const PadActionSamples& padActions);
+    void UpdateLastUsedDevice(const InputManager& input, bool isKeyboardCaptured, bool isMouseCaptured,
+        const KeyboardMouseButtons& keyboardMouse, const GamepadFrame& gamepad);
     std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_States{};
     // Update の開始時点の状態。SetButton が押下の変化を求めるために使う。
     std::array<ActionState, static_cast<std::size_t>(InputAction::Count)> m_PreviousStates{};
