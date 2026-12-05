@@ -27,5 +27,6 @@ private:
     int m_PreviewHealth = 50;
     float m_LockOnProgress = 1.0f;
     float m_WarningProgress = 0.0f;
+    bool m_IsParryWarningPreviewed = false;
     double m_ReplayStart = -1.0;
 };

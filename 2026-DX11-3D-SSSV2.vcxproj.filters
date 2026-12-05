@@ -146,6 +146,9 @@
     <ClCompile Include="Source\Camera\CameraInteractionSettingsLoader.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Object\Character\CounterWarningSettingsLoader.cpp">
+      <Filter>Source\Object\Character</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Collision\AttackSettingsLoader.cpp">
       <Filter>Source\Collision</Filter>
     </ClCompile>
@@ -941,6 +944,12 @@
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Character\VictoryAnimationSettings.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Character\CounterWarningSettings.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Character\CounterWarningSettingsLoader.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Character\EnemyBase.h">
@@ -1974,7 +1983,7 @@
     <ClInclude Include="Source\UI\HUD\CutsceneSkipUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
-    <ClInclude Include="Source\UI\HUD\MeleeWarningUI.h">
+    <ClInclude Include="Source\UI\HUD\CounterWarningUI.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
     <ClInclude Include="Source\UI\HUD\VictoryUI.h">
@@ -2007,7 +2016,7 @@
     <ClCompile Include="Source\UI\HUD\CutsceneSkipUI.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
-    <ClCompile Include="Source\UI\HUD\MeleeWarningUI.cpp">
+    <ClCompile Include="Source\UI\HUD\CounterWarningUI.cpp">
       <Filter>Source\UI\HUD</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\VictoryUI.cpp">
@@ -2274,6 +2283,9 @@
       <Filter>assets\settings</Filter>
     </None>
     <None Include="assets\settings\enemy_robot_ranged.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\attack_warning.json">
       <Filter>assets\settings</Filter>
     </None>
     <None Include="assets\settings\ground_indicator.json">

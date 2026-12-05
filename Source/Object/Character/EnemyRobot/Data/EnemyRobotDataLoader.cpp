@@ -12,6 +12,8 @@
 #include "File/JsonFile.h"
 #endif
 
+#include "Object/Character/CounterWarningSettingsLoader.h"
+
 namespace
 {
     using Json = nlohmann::json;
@@ -169,7 +171,7 @@ namespace
 
     EnemyRobotElectricAttackSettings ReadElectricAttack(const Json& object, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"triggerRange", "radius", "chargeSeconds", "activeSeconds", "recoverySeconds", "warningColor", "attack"},
+        JsonData::CheckKeys(object, {"triggerRange", "radius", "chargeSeconds", "activeSeconds", "recoverySeconds", "warningColor", "counterWarning", "attack"},
             true, context);
         EnemyRobotElectricAttackSettings settings;
         JsonData::ReadPositive(object, "triggerRange", settings.TriggerRange, context);
@@ -182,6 +184,8 @@ namespace
             JsonData::Fail(context + ".activeSeconds", "must not exceed recoverySeconds.");
         }
         JsonData::ReadColor01(object, "warningColor", settings.WarningColor, context);
+        CounterWarningSettingsLoader::Read(JsonData::Object(object, "counterWarning", context), settings.CounterWarning,
+            context + ".counterWarning");
         AttackSettingsLoader::Read(JsonData::Object(object, "attack", context), settings.Attack, true, context + ".attack");
         if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Melee)
         {
@@ -398,6 +402,7 @@ bool EnemyRobotDataLoader::SaveCharacter(const EnemyRobotData& data, std::string
         electric["activeSeconds"] = JsonData::Number(data.ElectricAttack.ActiveSeconds);
         electric["recoverySeconds"] = JsonData::Number(data.ElectricAttack.RecoverySeconds);
         electric["warningColor"] = JsonData::Numbers(data.ElectricAttack.WarningColor);
+        CounterWarningSettingsLoader::Write(electric["counterWarning"], data.ElectricAttack.CounterWarning);
         AttackSettingsLoader::Write(electric["attack"], data.ElectricAttack.Attack);
         DecodeMelee(document, kCharacterPath);
         JsonFile::Save(path, document);

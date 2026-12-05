@@ -54,6 +54,10 @@
         "activeSeconds": 0.3,
         "recoverySeconds": 1.0,
         "warningColor": [0.68, 0.33, 1.0, 0.88],
+        "counterWarning": {
+            "type": "justEvade",
+            "seconds": 0.3
+        },
         "attack": {
             "damage": 10,
             "type": "Melee",

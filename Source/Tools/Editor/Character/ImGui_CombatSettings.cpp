@@ -341,6 +341,15 @@ void ImGui_CombatSettings::DrawEnemyMelee(SceneEditor& editor)
     const bool isColorChanged = ImGui::ColorEdit4("Warning color", &electric.WarningColor.x);
     ImGui::SetItemTooltip("充電中に地面へ出す警告円の色と不透明度（各 0～1）。");
     isChanged |= isColorChanged;
+    constexpr const char* kCounterWarningTypes[] = {"Just evade", "Just parry"};
+    int counterWarningType = static_cast<int>(electric.CounterWarning.Type);
+    if (ImGui::Combo("Counter warning", &counterWarningType, kCounterWarningTypes, 2))
+    {
+        electric.CounterWarning.Type = static_cast<CounterWarningType>(counterWarningType);
+        isChanged = true;
+    }
+    ImGui::SetItemTooltip("命中直前の十字の予告で勧める対処。精密回避と弾きで十字の色が変わる（色は game_ui.json）。");
+    isChanged |= Float("Counter warning seconds", electric.CounterWarning.Seconds, 0.01f, 0.01f, 5.0f, "%.2f", "命中の何秒前から十字の予告と警告音を出すか。");
     ImGui::TextDisabled("What a hit does to the player:");
     ImGui::PushID("ElectricAttack");
     isChanged |= DrawAttack(electric.Attack);

@@ -21,13 +21,12 @@ public:
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     const EnemyRobotElectricAttackSettings& GetElectricAttackSettings() const { return m_ElectricAttackSettings; }
     bool Initialize(std::string& error) override;
-    bool InitializeGroundWarning(std::weak_ptr<ObjectBase> owner, std::string& error);
     void IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId) override;
     void SetActive(bool isActive) override;
     void Update(float deltaTime) override;
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider) override;
-    std::optional<MeleeWarning> GetMeleeWarning() const override;
+    std::optional<CounterWarning> GetCounterWarning() const override;
 
 protected:
     EnemyRobotMeleeActionController& GetActionController() override { return m_ActionController; }
@@ -62,7 +61,7 @@ private:
     std::size_t m_RightArmBoneIndex = 0;
     ColliderId m_ElectricAttackColliderId = 0;
     float m_ElectricAttackRemainingSeconds = 0.0f;
-    bool m_HasPlayedMeleeWarning = false;
+    bool m_HasPlayedCounterWarning = false;
     // 精密回避でこの放電を躱した相手。放電ごとに消す。
     HitTargetRecord m_DischargeEvadedTargets;
     bool m_HasElectricDischargeHit = false;

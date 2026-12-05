@@ -238,11 +238,12 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
                 const EnemyBase* enemy = dynamic_cast<const EnemyBase*>(object.get());
                 if (!enemy || !enemy->IsActive()) continue;
 
-                const std::optional<EnemyBase::MeleeWarning> warning = enemy->GetMeleeWarning();
-                if (warning && (!state.MeleeWarningPosition || warning->Progress > state.MeleeWarningProgress))
+                const std::optional<EnemyBase::CounterWarning> warning = enemy->GetCounterWarning();
+                if (warning && (!state.CounterWarningPosition || warning->Progress > state.CounterWarningProgress))
                 {
-                    state.MeleeWarningPosition = warning->Position;
-                    state.MeleeWarningProgress = warning->Progress;
+                    state.CounterWarningPosition = warning->Position;
+                    state.CounterWarningProgress = warning->Progress;
+                    state.CounterWarningKind = warning->Type;
                 }
             }
         }

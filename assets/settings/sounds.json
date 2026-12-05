@@ -167,7 +167,15 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
-        "MeleeWarning": {
+        "JustEvadeWarning": {
+            "files": ["assets/sound/se/melee_attack_warning.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 1.25,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "JustParryWarning": {
             "files": ["assets/sound/se/melee_attack_warning.wav"],
             "category": "SE",
             "loop": false,

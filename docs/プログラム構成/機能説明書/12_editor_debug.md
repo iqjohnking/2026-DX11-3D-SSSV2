@@ -110,7 +110,7 @@ F1 編輯模式下，可對折線的中間轉角按 `Round corner`，在場景�
 
 F3 的 UI 面板中，Combat HUD 可調整 HP、鎖定框、近戰警示、精準迴避、勝利和 Game Over 的外觀。Preview 不會改變實際體力或戰鬥結果，可以指定 HP、鎖定動畫的進度，或試播近戰警示。
 
-- **設定**：`health`、`lockOn`、`meleeWarning`、`justEvade`、`victory`、`gameOver`（`game_ui.json`）。[第 13 章](13_settings_data.md)
+- **設定**：`health`、`lockOn`、`counterWarning`、`justEvade`、`victory`、`gameOver`（`game_ui.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[Combat HUD 編輯器](../../../Source/Tools/Editor/ImGui_CombatHUD.cpp) · [HUD 繪製](../../../Source/UI/HUD/GameUIManager.cpp)
 
 ## 12.11 機關與足跡編輯

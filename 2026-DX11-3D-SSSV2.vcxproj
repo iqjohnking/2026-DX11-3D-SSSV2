@@ -98,6 +98,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\File\AssetPath.cpp" />
     <ClCompile Include="Source\Camera\CameraInteractionSettingsLoader.cpp" />
     <ClCompile Include="Source\Collision\AttackSettingsLoader.cpp" />
+    <ClCompile Include="Source\Object\Character\CounterWarningSettingsLoader.cpp" />
     <ClCompile Include="Source\File\IniFile.cpp" />
     <ClCompile Include="third_party\imgui\imgui.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
@@ -209,6 +210,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\CharacterFaction.h" />
     <ClInclude Include="Source\Object\Character\PlayableCharacterBase.h" />
     <ClInclude Include="Source\Object\Character\VictoryAnimationSettings.h" />
+    <ClInclude Include="Source\Object\Character\CounterWarningSettings.h" />
+    <ClInclude Include="Source\Object\Character\CounterWarningSettingsLoader.h" />
     <ClInclude Include="Source\Object\Character\EnemyBase.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotBase.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotMelee.h" />
@@ -971,7 +974,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\UI\HUD\LockOnUI.h" />
     <ClInclude Include="Source\UI\HUD\HealthUI.h" />
     <ClInclude Include="Source\UI\HUD\CutsceneSkipUI.h" />
-    <ClInclude Include="Source\UI\HUD\MeleeWarningUI.h" />
+    <ClInclude Include="Source\UI\HUD\CounterWarningUI.h" />
     <ClInclude Include="Source\UI\HUD\VictoryUI.h" />
     <ClInclude Include="Source\UI\HUD\GameOverUI.h" />
     <ClCompile Include="Source\UI\HUD\ActionHintsDataLoader.cpp" />
@@ -982,7 +985,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\LockOnUI.cpp" />
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp" />
     <ClCompile Include="Source\UI\HUD\CutsceneSkipUI.cpp" />
-    <ClCompile Include="Source\UI\HUD\MeleeWarningUI.cpp" />
+    <ClCompile Include="Source\UI\HUD\CounterWarningUI.cpp" />
     <ClCompile Include="Source\UI\HUD\VictoryUI.cpp" />
     <ClCompile Include="Source\UI\HUD\GameOverUI.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Hints.cpp" />
@@ -1131,6 +1134,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\settings\bullet_styles.json" />
     <None Include="assets\settings\enemy_robot.json" />
     <None Include="assets\settings\enemy_robot_ranged.json" />
+    <None Include="assets\settings\attack_warning.json" />
     <None Include="assets\settings\ground_indicator.json" />
     <None Include="assets\settings\lucian.json" />
     <None Include="assets\settings\particles.json" />

@@ -4,6 +4,7 @@
 #include <SimpleMath.h>
 #include "Object/Character/CharacterMovementComponent.h"
 #include "Collision/AttackSettings.h"
+#include "Object/Character/CounterWarningSettings.h"
 #include "Object/Character/EnemyRobot/Action/EnemyRobotActionSettings.h"
 
 // 判定円柱の大きさと被弾時の点滅。距離はワールド単位。
@@ -43,6 +44,7 @@ struct EnemyRobotElectricAttackSettings
     float ActiveSeconds = 0.0f;
     float RecoverySeconds = 0.0f;
     DirectX::SimpleMath::Color WarningColor{1.0f, 1.0f, 1.0f, 1.0f};
+    CounterWarningSettings CounterWarning{};
     AttackSettings Attack{};
 };
 

@@ -12,6 +12,8 @@
 #include "Graphics/Material/Texture.h"
 #include "Graphics/Passes/GroundDecalPass.h"
 
+#include "File/JsonData.h"
+
 #include "Object/ObjectManager.h"
 
 #include "Resource/ResourceManager.h"
@@ -20,9 +22,38 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr const char* kCircleTexturePath = "assets/texture/melee_attack_area.png";
-    // 中心の高さから上下この範囲の地面へ貼る。斜面の予告も切れず、敵や玩家の胴には届きにくい高さ。
-    constexpr float kVerticalReach = 1.5f;
+    // 全敵人で共通の外観。範囲の大きさ・色・出す時機は各敵人の攻撃設定が決める。
+    struct GroundAttackWarningSettings
+    {
+        std::string TexturePath;
+        float VerticalReach = 0.0f;
+    };
+
+    bool LoadGroundAttackWarningSettings(GroundAttackWarningSettings& outSettings, std::string& error)
+    {
+        try
+        {
+            const std::string context = "assets/settings/attack_warning.json";
+            const nlohmann::json document = JsonData::LoadAsset("assets/settings/attack_warning.json");
+            JsonData::RequireFormatVersion(document, 1, context);
+            JsonData::CheckKeys(document, {"formatVersion", "texture", "verticalReach"}, true, context);
+            GroundAttackWarningSettings settings;
+            JsonData::Read(document, "texture", settings.TexturePath, context);
+            JsonData::ReadPositive(document, "verticalReach", settings.VerticalReach, context);
+            if (settings.TexturePath.empty())
+            {
+                JsonData::Fail(context + ".texture", "must not be empty.");
+            }
+            outSettings = settings;
+            error.clear();
+            return true;
+        }
+        catch (const std::exception& exception)
+        {
+            error = exception.what();
+            return false;
+        }
+    }
 }
 
 // ===== 準備 =====
@@ -45,13 +76,16 @@ bool GroundAttackWarning::Initialize(std::weak_ptr<ObjectBase> owner, std::strin
         error = "ResourceManager is unavailable.";
         return false;
     }
-    std::shared_ptr<const Texture> texture = resources->LoadTexture(kCircleTexturePath, error);
+    GroundAttackWarningSettings settings;
+    if (!LoadGroundAttackWarningSettings(settings, error)) return false;
+    std::shared_ptr<const Texture> texture = resources->LoadTexture(settings.TexturePath, error);
     if (!texture)
     {
         return false;
     }
 
     m_Texture = std::move(texture);
+    m_VerticalReach = settings.VerticalReach;
     m_Owner = std::move(owner);
     Hide();
     return true;
@@ -80,7 +114,7 @@ void GroundAttackWarning::Draw()
     GroundDecalPass::Decal decal;
     decal.Center = GetTransform().GetPosition();
     decal.Radius = m_Radius;
-    decal.HalfHeight = kVerticalReach;
+    decal.HalfHeight = m_VerticalReach;
     decal.Color = m_Color;
     const HRESULT result = decals->Draw(*renderer, *m_Texture, decal);
     // 予告が出ないまま気づかれないよう、失敗は一度だけ出力へ残す（毎フレームは出さない）。

@@ -21,7 +21,7 @@ bool GameUIManager::Initialize(const UiTextData& texts, std::string& error)
     m_IsHealthFailureReported = false;
     GameUISettings settings;
     if (!GameUISettingsLoader::Load(settings, error) || !m_ActionHintsUI.Initialize(error) || !m_LockOnUI.Initialize(settings.LockOn, error) ||
-        !m_MeleeWarningUI.Initialize(error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error)) return false;
+        !m_CounterWarningUI.Initialize(settings.CounterWarning, error) || !m_CutsceneSkipUI.Initialize(settings.CutsceneSkip, error)) return false;
 
     ApplySettings(settings, texts);
     return true;
@@ -69,9 +69,10 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
         return;
     }
     // HUD より奥に見せるため最初に描く。
-    if (state.MeleeWarningPosition)
+    if (state.CounterWarningPosition)
     {
-        m_MeleeWarningUI.Draw(renderer, camera, *state.MeleeWarningPosition, state.MeleeWarningProgress, scale);
+        m_CounterWarningUI.Draw(renderer, camera, *state.CounterWarningPosition, state.CounterWarningProgress,
+            state.CounterWarningKind, scale);
     }
 #if defined(_DEBUG)
     if (state.LockOnPreviewProgress.has_value())
@@ -116,7 +117,7 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
 void GameUIManager::ApplySettings(const GameUISettings& settings, const UiTextData& texts)
 {
     m_HealthUI.Initialize(settings.Health, texts.GetText(UiTextId::HudHealthLabel));
-    m_MeleeWarningUI.SetSettings(settings.MeleeWarning);
+    m_CounterWarningUI.SetSettings(settings.CounterWarning);
     m_VictoryUI.Initialize(settings.Victory);
     m_GameOverUI.Initialize(settings.GameOver);
     m_JustEvadeSettings = settings.JustEvade;

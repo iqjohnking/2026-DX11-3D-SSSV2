@@ -9,7 +9,6 @@
 #include "File/AssetPath.h"
 #include "File/JsonData.h"
 #include "File/JsonFile.h"
-#include "Object/Character/EnemyBase.h"
 #include "Tools/ImGui_SettingsBar.h"
 #include "Tools/ImGui_ToolLayout.h"
 #include "UI/HUD/GameUIManager.h"
@@ -18,8 +17,10 @@
 namespace
 {
     enum Section { Health, LockOn, Warning, JustEvade, Victory, GameOver, Count };
-    constexpr std::array<const char*, Count> kLabels{"Health", "Lock-on", "Melee warning", "Just evade", "Victory", "Game over"};
-    constexpr std::array<const char*, Count> kKeys{"health", "lockOn", "meleeWarning", "justEvade", "victory", "gameOver"};
+    constexpr std::array<const char*, Count> kLabels{"Health", "Lock-on", "Counter warning", "Just evade", "Victory", "Game over"};
+    constexpr std::array<const char*, Count> kKeys{"health", "lockOn", "counterWarning", "justEvade", "victory", "gameOver"};
+    // 再生の長さ。実際の予告秒数は各敵人の攻撃設定にあり、ここでは見た目の確認だけに使う。
+    constexpr float kWarningPreviewSeconds = 0.3f;
 
     int ResizeText(ImGuiInputTextCallbackData* data)
     {
@@ -136,6 +137,17 @@ void ImGui_CombatHUD::Draw(GameUIManager& hud, const UiTextData& texts, const Ca
                     m_IsPreviewEnabled = true;
                     m_ReplayStart = -1.0;
                 }
+                if (ImGui::RadioButton("Just evade", !m_IsParryWarningPreviewed))
+                {
+                    m_IsParryWarningPreviewed = false;
+                    m_IsPreviewEnabled = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::RadioButton("Just parry", m_IsParryWarningPreviewed))
+                {
+                    m_IsParryWarningPreviewed = true;
+                    m_IsPreviewEnabled = true;
+                }
             }
             if (m_Section == GameOver)
             {
@@ -180,15 +192,16 @@ void ImGui_CombatHUD::Draw(GameUIManager& hud, const UiTextData& texts, const Ca
         if (m_ReplayStart >= 0.0)
         {
             const float elapsed = static_cast<float>(ImGui::GetTime() - m_ReplayStart);
-            m_WarningProgress = std::min(elapsed / EnemyBase::kMeleeWarningSeconds, 1.0f);
+            m_WarningProgress = std::min(elapsed / kWarningPreviewSeconds, 1.0f);
             if (m_WarningProgress >= 1.0f)
             {
                 m_ReplayStart = -1.0;
                 m_IsPreviewEnabled = false;
             }
         }
-        state.MeleeWarningPosition = camera.GetTarget();
-        state.MeleeWarningProgress = m_WarningProgress;
+        state.CounterWarningPosition = camera.GetTarget();
+        state.CounterWarningProgress = m_WarningProgress;
+        state.CounterWarningKind = m_IsParryWarningPreviewed ? CounterWarningType::JustParry : CounterWarningType::JustEvade;
     }
 }
 
@@ -207,9 +220,9 @@ void ImGui_CombatHUD::Reload(GameUIManager& hud, const UiTextData& texts)
     if (Apply(document, hud, texts))
     {
         // 旧設定にも、ゲームで使う初期値のスライダーを表示する。
-        if (!document.at("meleeWarning").contains("opacity"))
+        if (!document.at("counterWarning").contains("opacity"))
         {
-            document.at("meleeWarning")["opacity"] = MeleeWarningUISettings{}.Opacity;
+            document.at("counterWarning")["opacity"] = CounterWarningUISettings{}.Opacity;
         }
         m_Saved = document;
         m_Draft = std::move(document);

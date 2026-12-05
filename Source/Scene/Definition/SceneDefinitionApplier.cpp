@@ -510,11 +510,9 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     case SceneObjectType::EnemyRobotRanged:
     {
         std::shared_ptr<EnemyRobotBase> enemy;
-        std::shared_ptr<EnemyRobotMelee> melee;
         if (definition.Type == SceneObjectType::EnemyRobot)
         {
-            melee = std::make_shared<EnemyRobotMelee>(GetPlayer());
-            enemy = melee;
+            enemy = std::make_shared<EnemyRobotMelee>(GetPlayer());
         }
         else
         {
@@ -523,7 +521,6 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
         ApplyCameraInteraction(*enemy, definition);
         enemy->SetTransform(definition.InitialTransform);
         if (!enemy->Initialize(error)) return false;
-        if (melee && !melee->InitializeGroundWarning(melee, error)) return false;
 
         object = enemy;
         break;

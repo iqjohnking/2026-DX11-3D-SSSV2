@@ -1,4 +1,4 @@
-﻿#include "UI/HUD/MeleeWarningUI.h"
+﻿#include "UI/HUD/CounterWarningUI.h"
 
 #include <algorithm>
 #include <optional>
@@ -6,12 +6,13 @@
 #include "Camera/Camera.h"
 #include "Graphics/Device/Renderer.h"
 
-bool MeleeWarningUI::Initialize(std::string& error)
+bool CounterWarningUI::Initialize(const CounterWarningUISettings& settings, std::string& error)
 {
-    return m_Line.Initialize("assets/texture/ui/melee_warning_line.png", error);
+    return m_Line.Initialize(settings.Texture, error);
 }
 
-void MeleeWarningUI::Draw(Renderer& renderer, const Camera& camera, const DirectX::SimpleMath::Vector3& position, float progress, float scale)
+void CounterWarningUI::Draw(Renderer& renderer, const Camera& camera, const DirectX::SimpleMath::Vector3& position, float progress,
+    CounterWarningType type, float scale)
 {
     const float width = static_cast<float>(renderer.GetWidth());
     const float height = static_cast<float>(renderer.GetHeight());
@@ -30,7 +31,9 @@ void MeleeWarningUI::Draw(Renderer& renderer, const Camera& camera, const Direct
     const float thickness = std::lerp(m_Settings.ThinThickness, m_Settings.PeakThickness, pulse) * scale;
     // 最後の 4 分の 1 で消える。
     const float alpha = m_Settings.Opacity * std::min(1.0f, (1.0f - progress) * 4.0f);
-    if (!m_Line.SetSize({length, thickness}) || !m_Line.SetColor({1.0f, 1.0f, 1.0f, alpha})) return;
+    DirectX::SimpleMath::Color color = (type == CounterWarningType::JustParry) ? m_Settings.JustParryColor : m_Settings.JustEvadeColor;
+    color.w *= alpha;
+    if (!m_Line.SetSize({length, thickness}) || !m_Line.SetColor(color)) return;
 
     Transform& transform = m_Line.GetTransform();
     const auto drawArm = [&](float offsetX, float offsetY, float angle)

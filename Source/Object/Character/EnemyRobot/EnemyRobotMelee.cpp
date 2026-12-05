@@ -68,13 +68,10 @@ bool EnemyRobotMelee::Initialize(std::string& error)
         m_LeftElectricArcs[i].SetEmissionEnabled(true);
         m_RightElectricArcs[i].SetEmissionEnabled(true);
     }
-    return true;
-}
 
-bool EnemyRobotMelee::InitializeGroundWarning(std::weak_ptr<ObjectBase> owner, std::string& error)
-{
+    // 蓄電の範囲を地面へ出す予告。自分が消えると予告も自分で外れる。
     std::shared_ptr<GroundAttackWarning> warning = std::make_shared<GroundAttackWarning>();
-    if (!warning->Initialize(std::move(owner), error)) return false;
+    if (!warning->Initialize(weak_from_this(), error)) return false;
     ObjectManager::GetInstance()->Add(warning);
     m_GroundWarning = std::move(warning);
     return true;
@@ -130,12 +127,15 @@ void EnemyRobotMelee::Update(float deltaTime)
         UpdateElectricArcs();
     }
 
-    if (!m_HasPlayedMeleeWarning && GetMeleeWarning().has_value())
+    if (!m_HasPlayedCounterWarning)
     {
-        m_HasPlayedMeleeWarning = true;
-        if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+        if (const std::optional<CounterWarning> warning = GetCounterWarning())
         {
-            sounds->PlayOneShot("MeleeWarning");
+            m_HasPlayedCounterWarning = true;
+            if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+            {
+                sounds->PlayOneShot((warning->Type == CounterWarningType::JustParry) ? "JustParryWarning" : "JustEvadeWarning");
+            }
         }
     }
 
@@ -183,11 +183,12 @@ bool EnemyRobotMelee::InitializeVariant(EnemyRobotData& outData, std::string& er
     return ParticleEffectPresets::Load("RobotElectricDischarge", discharge, error) && m_DischargeParticles.Initialize(discharge, error);
 }
 
-std::optional<EnemyBase::MeleeWarning> EnemyRobotMelee::GetMeleeWarning() const
+std::optional<EnemyBase::CounterWarning> EnemyRobotMelee::GetCounterWarning() const
 {
+    const CounterWarningSettings& warning = GetElectricAttackSettings().CounterWarning;
     const std::optional<float> seconds = GetActionController().GetSecondsUntilDischarge();
-    if (!IsAlive() || !seconds || *seconds > kMeleeWarningSeconds) return std::nullopt;
-    return MeleeWarning{GetBodyCenter(), 1.0f - *seconds / kMeleeWarningSeconds};
+    if (!IsAlive() || !seconds || *seconds > warning.Seconds) return std::nullopt;
+    return CounterWarning{GetBodyCenter(), 1.0f - *seconds / warning.Seconds, warning.Type};
 }
 
 void EnemyRobotMelee::UpdateElectricArcs()
@@ -239,7 +240,7 @@ void EnemyRobotMelee::SetElectricChargeArcsEnabled(bool isEnabled)
 
 void EnemyRobotMelee::OnElectricChargeStarted()
 {
-    m_HasPlayedMeleeWarning = false;
+    m_HasPlayedCounterWarning = false;
     SetElectricChargeArcsEnabled(true);
     m_IsChargeSoundActive = m_ChargeSound.Play("RobotElectricCharge");
 }

@@ -14,8 +14,12 @@ struct LockOnUISettings
     DirectX::SimpleMath::Color LockedColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
-struct MeleeWarningUISettings
+// 十字の予告。貼図は白で、種類ごとの色を掛ける。
+struct CounterWarningUISettings
 {
+    std::string Texture;
+    DirectX::SimpleMath::Color JustEvadeColor{0.0f, 0.0f, 0.0f, 0.0f};
+    DirectX::SimpleMath::Color JustParryColor{0.0f, 0.0f, 0.0f, 0.0f};
     float StartLength = 0.0f;
     float ThinThickness = 0.0f;
     float PeakThickness = 0.0f;
@@ -95,7 +99,7 @@ struct GameUISettings
     float ReferenceWidth = 0.0f;
     float ReferenceHeight = 0.0f;
     LockOnUISettings LockOn;
-    MeleeWarningUISettings MeleeWarning;
+    CounterWarningUISettings CounterWarning;
     HealthUISettings Health;
     VictoryUISettings Victory;
     GameOverUISettings GameOver;

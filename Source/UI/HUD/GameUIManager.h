@@ -7,7 +7,7 @@
 #include "UI/HUD/CutsceneSkipUI.h"
 #include "UI/HUD/LockOnUI.h"
 #include "UI/HUD/HealthUI.h"
-#include "UI/HUD/MeleeWarningUI.h"
+#include "UI/HUD/CounterWarningUI.h"
 #include "UI/HUD/VictoryUI.h"
 #include "UI/HUD/GameOverUI.h"
 
@@ -30,9 +30,10 @@ struct GameUIState
     std::optional<DirectX::SimpleMath::Vector3> LockOnPosition;
     std::uint64_t LockOnTargetId = 0;
     std::optional<DirectX::SimpleMath::Vector3> LockOnCandidatePosition;
-    // 近接攻撃の命中直前の予告。Progress は 0 で開始、1 で命中。
-    std::optional<DirectX::SimpleMath::Vector3> MeleeWarningPosition;
-    float MeleeWarningProgress = 0.0f;
+    // 攻撃の命中直前の予告。Progress は 0 で開始、1 で命中。
+    std::optional<DirectX::SimpleMath::Vector3> CounterWarningPosition;
+    float CounterWarningProgress = 0.0f;
+    CounterWarningType CounterWarningKind = CounterWarningType::JustEvade;
     // 演出を飛ばす提示。暗転が 0 より大きい間は HUD と文字を隠して黒だけ描く。
     std::optional<float> SkipPromptElapsed;
     bool IsSkipAllowed = false;
@@ -59,7 +60,7 @@ public:
 private:
     void ApplySettings(const GameUISettings& settings, const UiTextData& texts);
     ActionHintsUI m_ActionHintsUI;
-    MeleeWarningUI m_MeleeWarningUI;
+    CounterWarningUI m_CounterWarningUI;
     LockOnUI m_LockOnUI;
     HealthUI m_HealthUI;
     VictoryUI m_VictoryUI;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <span>
 #include <utility>
 #include <vector>
@@ -16,7 +17,8 @@ class ObjectManager;
 enum class RenderLayer { World3D, WorldTransparent, WorldOverlay, UI };
 
 // 各オブジェクトが振る舞いとワールド座標の Collider を所有する。
-class ObjectBase
+// 付属するオブジェクト（予告表示など）を自分の Initialize で作れるよう、weak_from_this() で自分を所有者として渡せる。
+class ObjectBase : public std::enable_shared_from_this<ObjectBase>
 {
 public:
     virtual ~ObjectBase() = 0;
