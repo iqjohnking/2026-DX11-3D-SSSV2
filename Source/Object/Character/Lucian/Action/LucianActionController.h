@@ -56,21 +56,41 @@ public:
         LucianEffectAttach Attach = LucianEffectAttach::Character;
         float LingerSeconds = 0.0f;
     };
+    // ===== 準備 =====
     explicit LucianActionController(LucianCharacter& character) : m_Character(character) {}
     ~LucianActionController();
 
-    // ===== Actionの流れと外部への通知 =====
-    void BeginFrame() { m_TriggeredEvents.clear(); m_StartedEffects.clear(); }
-    std::span<const Event> GetTriggeredEvents() const { return m_TriggeredEvents; }
+    // ===== 開始 =====
+    // 外部からのAction要求。
+    StartResult TryStart(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
     // 衝突通知後の成功イベント。BeginFrame まで保持する。
     void NotifyJustEvade();
+
+    // ===== 毎フレーム =====
+    void BeginFrame() { m_TriggeredEvents.clear(); m_StartedEffects.clear(); }
     // 精密回避のスロー。実時間で数え、待機 Phase の長さと世界の時間倍率に使う。
     void UpdateSlowMotion(float realDeltaTime)
     {
         m_SlowMotionRemainingSeconds = std::max(0.0f, m_SlowMotionRemainingSeconds - realDeltaTime);
     }
-    bool IsSlowMotionActive() const { return m_SlowMotionRemainingSeconds > 0.0f; }
+    // 毎フレームの入力と更新。並行操作は両者の間で実行する。
+    void HandleInput(const Input& input, float gameDeltaTime, float realDeltaTime);
+    void Update(const Input& input, const StageCollisionData& stageCollision, float deltaTime);
+
+    // ===== 終了 =====
+    // 外部がActionを差し替える前（編集の適用・Animationプレビュー・勝利演出）に、Actionと移動の意図を捨てて水平移動を止める。
+    void CancelActionAndStopMovement();
+    // 保存中の先行入力を捨てる。
+    void ClearBufferedAction();
     void StopSlowMotion() { m_SlowMotionRemainingSeconds = 0.0f; }
+    void ResetCombatIdleTime() { m_CombatIdleSeconds = 0.0f; }
+    // 強制中断（被弾Actionを伴う攻撃と死亡）。
+    void OnKnockback();
+    void OnDeath();
+
+    // ===== 細部 =====
+    std::span<const Event> GetTriggeredEvents() const { return m_TriggeredEvents; }
+    bool IsSlowMotionActive() const { return m_SlowMotionRemainingSeconds > 0.0f; }
     std::span<const EffectStart> GetStartedEffects() const { return m_StartedEffects; }
     // Actionのイベントを終えるたびに変わる番号。Action全体に属する循環エフェクトは、この番号が変わったら止める。
     std::uint64_t GetActionEventSerial() const { return m_ActionEventSerial; }
@@ -94,28 +114,9 @@ public:
     std::optional<float> GetSecondsUntilPhaseEnd() const;
     // 操作判定を読むだけで、入力・時間・回数を消費しない。outHints は毎回作り直す。
     void GetActionHints(const Input& input, std::vector<ActionHint>& outHints) const;
-
-    // 毎フレームの入力と更新。並行操作は両者の間で実行する。
-    void HandleInput(const Input& input, float gameDeltaTime, float realDeltaTime);
-    void Update(const Input& input, const StageCollisionData& stageCollision, float deltaTime);
-
-    // 外部からのAction要求と取消。
-    StartResult TryStart(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
-    // 外部がActionを差し替える前（編集の適用・Animationプレビュー・勝利演出）に、Actionと移動の意図を捨てて水平移動を止める。
-    void CancelActionAndStopMovement();
-    // 保存中の先行入力を捨てる。
-    void ClearBufferedAction();
-    void ResetCombatIdleTime() { m_CombatIdleSeconds = 0.0f; }
-
-    // 強制中断（被弾Actionを伴う攻撃と死亡）。
-    void OnKnockback();
-    void OnDeath();
-
     // 向きに追従するもの（子機など）が使う向き。回転攻撃の間は回転につられないよう、回転の外側の向きを返す。
     float GetFollowYaw() const;
     DirectX::SimpleMath::Matrix GetSpinAttackLeanWorld(DirectX::SimpleMath::Matrix world) const;
-
-    // ===== 状態の判定 =====
     // 状態の分類はすべて LucianActionTable::kActionStates の一行で決める。ここで状態を列挙しない。
     // 攻撃Actionか。攻撃判定（HitboxOn）はこのActionの揮刀中だけ開く。
     static bool IsAttack(ActionState actionState)
@@ -179,60 +180,70 @@ private:
         bool (LucianActionController::*CheckGround)(const MovementInput& movementInput) = nullptr;
         void (LucianActionController::*SelectEarlyTransition)(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const = nullptr;
     };
-    static const ActionHooks& GetActionHooks(ActionState actionState);
+    enum class LiftedEnemies { Release, Keep };
 
-    // ===== Actionの流れ =====
-    // 接続規則（assets/settings/lucian.json の transitions／freeTransitions）。
+    // ===== 細部（LucianActionController.cpp）=====
+    // ----- 接続規則（assets/settings/lucian.json の transitions／freeTransitions） -----
+    bool CanHandleActionInput(const DirectX::SimpleMath::Vector3& direction) const;
     const std::vector<LucianTransitionRule>& GetCurrentTransitionRules() const;
-    bool SelectHeldRuleEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
+    // 規則を試す（開始・先行入力の保存）。どちらかをしたら true。
+    bool TryTransition(const LucianTransitionRule& rule, std::size_t ruleIndex, const Input& input);
+    bool IsTransitionInputActive(const LucianTransitionRule& rule, const Input& input) const;
+    bool IsTransitionConditionMet(const LucianTransitionRule& rule, const DirectX::SimpleMath::Vector3& direction) const;
+    bool IsTransitionHoldSatisfied(const LucianTransitionRule& rule, std::size_t ruleIndex) const;
     // 規則の時間範囲が開くまでのゲーム時間。0 は今すぐ、nullopt は範囲を過ぎたか届かない。
     std::optional<float> GetSecondsUntilTransitionOpens(const LucianTransitionRule& rule) const;
     std::optional<float> GetSecondsUntilWindowOpens(const LucianActionWindowSettings& window) const;
-    // 規則を試す（開始・先行入力の保存）。どちらかをしたら true。
-    bool TryTransition(const LucianTransitionRule& rule, std::size_t ruleIndex, const Input& input);
+    // 移り先のActionが自身で持つ開始条件。時間の範囲・入力・接地などは規則が確かめる。
+    bool CanStartAction(ActionState targetState, const DirectX::SimpleMath::Vector3& direction) const;
     void UpdateTransitionHoldSeconds(const Input& input, float deltaTime);
 
-    // Actionの開始。BeginAction は開始条件を確認済みのActionだけを受け取る。
+    // ----- Actionの開始。BeginAction は開始条件を確認済みのActionだけを受け取る -----
     bool BeginAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
     bool BeginActionAnimation(ActionState actionState, bool canRestartAnimation = true);
-    void InitializeActionState(ActionState actionState);
-    void ResetForActionStart();
     AnimationTransitionSettings MakeAnimationTransition(LucianAnimationState targetAnimation, const LucianActionPhaseSettings* phase) const;
+    void InitializeActionState(ActionState actionState);
+    void StartDashCooldown();
+    void ResetForActionStart();
+
+    // ----- 毎フレームの進行 -----
+    void UpdateHoldRelease(const Input& input);
+    // 現在のActionを一回分進める。先行入力の開始、離地などによる中断、押し続けの規則、各ActionのPhase進行と終了を順に行う。
+    void UpdateCurrentAction(const Input& input);
+    bool TryConsumeBufferedAction();
+    static const ActionHooks& GetActionHooks(ActionState actionState);
+    // 地上Actionの接地の確認。空中へ出たら終える。
+    bool CheckGroundForGroundAction(const MovementInput& movementInput);
+    MovementInput MakeMovementInput(const Input& input) const;
+    void UpdateEarlyTransition(const Input& input);
+    bool SelectHeldRuleEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
+
+    // ----- Phaseの進行と終了 -----
+    bool IsPhaseFinished() const;
     bool EnterPhase(std::size_t phaseIndex);
     std::optional<std::size_t> FindReleasedChargeLevel(const LucianActionSettings& settings) const;
-    void UpdateHoldRelease(const Input& input);
+    void FinishAction(bool isKeepingRunCameraShot = false, LiftedEnemies liftedEnemies = LiftedEnemies::Release);
+
+    // ----- 状態と時間の問い合わせ -----
     const LucianActionSettings* GetCurrentActionSettings() const;
     const LucianActionPhaseSettings* GetCurrentPhaseSettings() const;
+    // 攻撃の収刀以外の段階でだけ、現在の動作設定を返す。
+    const LucianActionSettings* GetAttackPhaseActionSettings() const;
     // Actionの最初のPhaseのAnimation。設定がなければ Count。
     LucianAnimationState GetFirstPhaseAnimation(ActionState actionState) const;
+    // 現在のPhaseのAnimation・経過秒数・長さ。Phaseの設定がなければ Count または 0。
+    LucianAnimationState GetCurrentPhaseAnimation() const;
+    float GetCurrentPhaseElapsedSeconds() const;
+    float GetCurrentPhaseDurationSeconds() const;
     float GetPhaseDurationSeconds(const LucianActionPhaseSettings& phase) const;
+
+    // ===== Actionのイベント（LucianAction_AnimationEvents.cpp）=====
     std::optional<float> GetEventPhaseSeconds(const LucianActionEventDefinition& event) const;
     void BeginActionEvents(bool isActionStart, bool isKeepingRunCameraShot = false);
     void DispatchActionEvents(float previousPhaseSeconds);
     void EmitActionEvent(const LucianActionEventDefinition& event);
     void EndActionEvents(bool isKeepingRunCameraShot = false);
     void StopEventSounds(bool isStoppingAllSounds);
-
-    // 先行入力。
-    bool TryConsumeBufferedAction();
-
-    MovementInput MakeMovementInput(const Input& input) const;
-
-    // 現在のActionを一回分進める。先行入力の開始、離地などによる中断、押し続けの規則、各ActionのPhase進行と終了を順に行う。
-    void UpdateCurrentAction(const Input& input);
-    enum class LiftedEnemies { Release, Keep };
-    void FinishAction(bool isKeepingRunCameraShot = false, LiftedEnemies liftedEnemies = LiftedEnemies::Release);
-    void StartDashCooldown();
-    void UpdateEarlyTransition(const Input& input);
-
-    // 状態と時間の問い合わせ。
-    // 攻撃の収刀以外の段階でだけ、現在の動作設定を返す。
-    const LucianActionSettings* GetAttackPhaseActionSettings() const;
-
-    // 現在のPhaseのAnimation・経過秒数・長さ。Phaseの設定がなければ Count または 0。
-    LucianAnimationState GetCurrentPhaseAnimation() const;
-    float GetCurrentPhaseElapsedSeconds() const;
-    float GetCurrentPhaseDurationSeconds() const;
 
     // 通常移動・跳躍・着地（LucianAction_Locomotion.cpp）。排他でない状態の移動と状態選択。
     bool BeginLocomotionAction(ActionState actionState);
@@ -248,8 +259,6 @@ private:
         const MovementInput& movementInput,
         float attackMoveSpeed);
     bool UpdateLocomotionState(float deltaTime, const MovementInput& movementInput);
-    // 地上Actionの接地の確認。空中へ出たら終える。
-    bool CheckGroundForGroundAction(const MovementInput& movementInput);
 
     // ===== 各Action（同名の LucianAction_*.cpp）=====
     // 開始（Begin…）、毎フレームの処理（Update・Move・CheckGround・Select…EarlyTransition）、細部の順に並べる。
@@ -365,20 +374,13 @@ private:
     // 攻撃Actionの、収刀以外のPhaseにいるか（溜め・空中重攻撃の上昇～着地も含む）。
     // 攻撃判定・前進・旋回の対象。連段受付は収刀中も全体進度で判定する。
     bool IsInNonRecoveryAttackPhase() const { return IsAttack(m_ActionState) && !IsInRecovery(); }
-
-    // 移り先のActionが自身で持つ開始条件。時間の範囲・入力・接地などは規則が確かめる。
-    bool CanStartAction(ActionState targetState, const DirectX::SimpleMath::Vector3& direction) const;
-    bool CanHandleActionInput(const DirectX::SimpleMath::Vector3& direction) const;
-    bool IsTransitionHoldSatisfied(const LucianTransitionRule& rule, std::size_t ruleIndex) const;
-    bool IsTransitionInputActive(const LucianTransitionRule& rule, const Input& input) const;
     // 押し続けで成り立つ入力か。押した瞬間の入力と違い、毎フレーム試し直す。
     static bool IsHeldTransitionInput(LucianTransitionInput transitionInput)
     {
         return transitionInput == LucianTransitionInput::LightAttackHeld || transitionInput == LucianTransitionInput::JumpHeld ||
             transitionInput == LucianTransitionInput::Move;
     }
-    bool IsTransitionConditionMet(const LucianTransitionRule& rule, const DirectX::SimpleMath::Vector3& direction) const;
-    bool IsPhaseFinished() const;
+    // Hold Phaseの入力を押し続けているか（LucianAction_HeavyAttack.cpp）。
     bool IsHoldInputHeld(const Input& input) const;
 
     // キャラクターと同じ寿命のメンバー。資源・物理・装備の所有権は移さない。

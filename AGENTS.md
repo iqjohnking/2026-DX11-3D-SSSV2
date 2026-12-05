@@ -111,9 +111,10 @@
 
 #### Lucian 動作
 
-1. **必須**：角色動作的「流程」與「機制」分開放置。流程指該動作的開始處理、更新、結束、專屬移動、落地處理與專屬的提前轉場預覽，每個動作放在自己的 `LucianAction_<動作名>.cpp`。目標自身的開始條件由 `CanStartAction()` 判斷，動作之間的接續規則依本節第 3 條放在 JSON。A／B 的揮刀與收刀等流程即使暫時相同，也各自保留，方便獨立調整時序與手感。機制指多個動作共用的計算（拔刀與方向、前進與轉向、旋轉、結束朝向等），放在 `LucianAction_AttackCommon.cpp`，檔名須表明共用。控制器只安排共用排程，`BeginAction`、`UpdateCurrentAction` 及 `UpdateEarlyTransition` 有專屬流程時呼叫該動作檔案的函式，沒有時明確略過。落地處理仍在移動後的既有位置呼叫。
-2. **必須**：Lucian 的動作設定、動作狀態與動畫的主清單集中在 `LucianActionTable.h`（`kActionSettings`／`kActionStates`／`kAnimations`），由讀取器、驗證、F3 和分類函式共用。狀態的分類（排他、空中動作、攻擊判定的形、可否作為接續目標）只在 `kActionStates` 設定，`IsExclusive()`／`IsAirAction()`／`IsAttack()` 只查表。依狀態分派的 switch（`CanStartAction`、`BeginAction`、`UpdateCurrentAction`、`UpdateEarlyTransition`）列出所有狀態，省略 `default`，由 `#pragma warning(error: 4062)` 讓漏寫成為建置錯誤。
-   - **慣例**：`BeginAction`、`UpdateCurrentAction` 和 `UpdateEarlyTransition` 的簡短分派可把每個 `case` 寫成一行。需要註解或換行時，讓註解緊鄰對應分支。
+1. **必須**：角色動作的「流程」與「機制」分開放置。流程指該動作的開始處理、更新、結束、專屬移動、落地處理與專屬的提前轉場預覽，每個動作放在自己的 `LucianAction_<動作名>.cpp`。目標自身的開始條件由 `CanStartAction()` 判斷，動作之間的接續規則依本節第 3 條放在 JSON。A／B 的揮刀與收刀等流程即使暫時相同，也各自保留，方便獨立調整時序與手感。機制指多個動作共用的計算（拔刀與方向、前進與轉向、旋轉、結束朝向等），放在 `LucianAction_AttackCommon.cpp`，檔名須表明共用。控制器只安排共用排程：`BeginAction` 依狀態呼叫該動作檔案的開始函式；每幀的更新、移動、落地處理與提前轉場預覽，由 `UpdateCurrentAction`、`ApplyMovement`、`UpdateLocomotionState` 及 `UpdateEarlyTransition` 查 `GetActionHooks()` 的表呼叫，沒有專屬流程的欄位留空即略過。落地處理仍在移動後的既有位置呼叫。
+2. **必須**：Lucian 的動作設定、動作狀態與動畫的主清單集中在 `LucianActionTable.h`（`kActionSettings`／`kActionStates`／`kAnimations`），由讀取器、驗證、F3 和分類函式共用。狀態的分類（排他、空中動作、攻擊判定的形、可否作為接續目標）只在 `kActionStates` 設定，`IsExclusive()`／`IsAirAction()`／`IsAttack()` 只查表。依狀態分派的 switch（`CanStartAction`、`BeginAction`）列出所有狀態，省略 `default`，由 `#pragma warning(error: 4062)` 讓漏寫成為建置錯誤。每幀處理的表 `GetActionHooks()`（Update／Move／CheckGround／SelectEarlyTransition）每個狀態一列、依 `LucianActionState` 的順序排列，由 `static_assert` 檢查列數與順序；沒有專屬流程的狀態也要寫一列，欄位留空。
+   - **慣例**：`BeginAction` 的簡短分派可把每個 `case` 寫成一行；`GetActionHooks()` 的表按欄對齊，讓每個動作的四種處理能橫向對照。需要註解或換行時，讓註解緊鄰對應分支或列。
+   - **必須**：新增動作時補齊以下入口：`kActionStates` 一列（分類）、`GetActionHooks()` 一列、`CanStartAction` 與 `BeginAction` 各一個 `case`、`LucianAction_<動作名>.cpp`、`lucian.json` 的接續規則（第 3 條）。
    - **必須**：新增動作或改變動作讀取的設定欄位時，檢查 `ImGui_LucianSettings.cpp` 的 `GetFieldUsage()`，讓 F3 顯示該動作實際使用的欄位。這裡維護的是欄位顯示規則。
 3. **必須**：動作之間的接續（連段、取消、長按派生、從一般狀態出招）與其時機，只寫在 `lucian.json` 的接續規則（各動作的 `transitions` 與最上層的 `freeTransitions`），程式只負責讀規則與執行。不在動作檔案或控制器裡寫死「某動作在某時間按某鍵接某動作」；目標動作自身的條件（例如二段跳次數）才寫在 `CanStartAction()`。需要新種類的輸入或條件時，擴充 `LucianTransitionInput` 或規則欄位，而不是寫特例。
 
