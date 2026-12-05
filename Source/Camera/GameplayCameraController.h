@@ -6,6 +6,7 @@
 #include "Camera/CameraArm.h"
 #include "Camera/CameraPreferences.h"
 
+class InputActions;
 class ObjectManager;
 class PlayableCharacterBase;
 
@@ -31,6 +32,27 @@ public:
     float GetYaw() const { return m_Yaw; }
 
 private:
+    // ===== 細部 =====
+
+    // 1 フレームの間だけ使う値。定義は .cpp に置く。
+    struct FrameInputs;
+    struct ResetFlags;
+    struct FramingResult;
+    struct ArmResult;
+
+    // Update の手順（呼び出し順）
+    FrameInputs BeginFrame(const PlayableCharacterBase& player);
+    ResetFlags PrepareReset(const PlayableCharacterBase& player, const InputActions& input, const FrameInputs& frame);
+    void UpdateAngles(const PlayableCharacterBase& player, const InputActions& input,
+        const FrameInputs& frame, const ResetFlags& reset, float deltaTime);
+    void UpdateLookAhead(const InputActions& input, float deltaTime);
+    FramingResult UpdateLockFraming(const PlayableCharacterBase& player, const FrameInputs& frame, float deltaTime);
+    ArmResult UpdateArm(const PlayableCharacterBase& player, const FrameInputs& frame,
+        const ResetFlags& reset, const FramingResult& framingResult, float deltaTime);
+    DirectX::SimpleMath::Vector3 UpdateLockLook(const Camera& camera, const PlayableCharacterBase& player,
+        const FrameInputs& frame, const FramingResult& framingResult, const ArmResult& arm, float deltaTime);
+    void UpdateFieldOfView(Camera& camera, const FrameInputs& frame, const ResetFlags& reset, float deltaTime);
+
     const ObjectManager& m_Objects;
     std::weak_ptr<PlayableCharacterBase> m_Target;
     GameplayCameraControllerSettings m_Settings{};
@@ -44,6 +66,8 @@ private:
     float m_ResetElapsedSeconds = 0.0f;
     float m_ResetStartYaw = 0.0f;
     float m_ResetStartPitch = 0.0f;
+    // 押した瞬間の主役の背後。回正中は追い直さない。
+    float m_ResetTargetYaw = 0.0f;
     // 解除後も通常の注視方向へ戻り終えるまで補間する。
     bool m_IsLockLookTransition = false;
     // 通常の視線との差。解除中は入力に関係なく 0 へ戻す。

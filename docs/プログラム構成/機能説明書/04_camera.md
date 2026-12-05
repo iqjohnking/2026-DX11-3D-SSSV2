@@ -26,7 +26,7 @@ Orbit 模式 (環繞鏡頭) 讓鏡頭繞著角色轉。FixedAngle 模式 (固定
 鏡頭臂 (Camera Arm 或 Spring Arm) 從角色身上的支點向後伸出，把鏡頭放在臂端。鏡頭位置 = 角色身上的支點 + 偏移 − 視線方向 × 臂長。位置延遲跟隨 (Camera Lag) 讓臂端逐步追上目標位置。開啟 Focus Radius (空間死區，Camera Dead Zone) 後，支點與角色之間可以保留小範圍的距離。啟用平滑回中 (Smooth Recentering) 時，這段距離會逐步縮小，角色停下後最容易看出回中效果。
 
 - **使用技巧**。位置跟隨以指數平滑 (Exponential Smoothing) 計算每幀追近的比例 `1 - exp(-speed × dt)`。開啟空間死區時，以 `pow(1 - centering, dt)` 衰減支點偏差，並將最大偏差限制在 `focusRadius`。 `focusCentering` 為 0 時，範圍內的移動可留在原支點。
-- **鏡頭回正**：回正期間，鏡頭臂直接沿當幀的回正角度繞支點轉動。支點的位移與臂長變化仍可平滑，讓旋轉時的臂端沿圓弧移動。
+- **鏡頭回正**：目標固定為按下當下角色背後的方向，回正中不再追蹤角色朝向（移動方向以鏡頭為基準，追蹤會越轉越多）。回正期間，鏡頭臂直接沿當幀的回正角度繞支點轉動。支點的位移與臂長變化仍可平滑，讓旋轉時的臂端沿圓弧移動。
 - **設定**：`camera.profiles.*.arm`、`length`、`targetOffset`、`socketOffset`、`positionLagSpeed`、`focusRadius`、`focusCentering`（`assets/stage/*.json`）。[第 13 章](13_settings_data.md)
 - **實作**：[CameraArm.cpp](../../../Source/Camera/CameraArm.cpp)
 
