@@ -116,6 +116,7 @@ LucianCharacter::LucianCharacter()
 
 bool LucianCharacter::Initialize(std::string& error)
 {
+    // ----- 設定ファイルを読む -----
     // 調整値は設定ファイルだけから読む。読めない場合は Lucian を作成しない。
     LucianCharacterData data;
     LucianAnimationDefinitionSet animationDefinitions;
@@ -144,6 +145,7 @@ bool LucianCharacter::Initialize(std::string& error)
         if (!m_SwordHitEmitter) return false;
     }
     ResetMaxHealth(data.MaxHealth);
+    // ----- モデルと描画資源 -----
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
     if (!resources)
     {
@@ -181,6 +183,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_HeadNodeIndex = headNode;
     m_LeftHandNodeIndex = leftHandNode;
 
+    // ----- 部品の初期化 -----
     if (!m_SecondaryMotion.Initialize(*m_Model, data.Skirt, data.EarSpring, data.PodHoldSway, m_LeftHandNodeIndex, error)) return false;
     if (!m_AnimationController.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, m_Playbacks, data.FootIK, error)) return false;
 
@@ -197,6 +200,7 @@ bool LucianCharacter::Initialize(std::string& error)
 #if defined(_DEBUG)
     m_EditorFootIKSettings = data.FootIK;
 #endif
+    // ----- 初期姿勢と当たり判定 -----
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
     const StageCollisionData& stageCollision = CollisionSystem::GetInstance()->CollectStageCollision();
     GetMovement().Update(GetTransform(), stageCollision, {}, 0.0f);
@@ -222,6 +226,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_Drone.SetSpawnPositionAboveHead(headWorld.Translation());
     UpdateWeapons(0.0f);
 
+    // ----- 世界へ登録する -----
     // 軌跡は独立したオブジェクトとして世界へ登録する。後続の失敗で孤立させないよう、最後に作る。
     LucianSwordTrailStyleSet trailStyles;
     if (!LucianSwordTrailLoader::Load(trailStyles, error)) return false;
@@ -239,6 +244,7 @@ bool LucianCharacter::Initialize(std::string& error)
     ObjectManager::GetInstance()->Add(afterimages);
     m_Afterimages = std::move(afterimages);
 
+    // ----- 描画効果 -----
     // 描画効果の読み込み失敗では Lucian を止めず、中性値のまま続けて報告する。
     LucianRenderingSettings renderingSettings;
     std::string renderingMessage;
