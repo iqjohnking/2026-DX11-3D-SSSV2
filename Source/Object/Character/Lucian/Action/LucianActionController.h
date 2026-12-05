@@ -259,6 +259,7 @@ private:
         const MovementInput& movementInput,
         float attackMoveSpeed);
     bool UpdateLocomotionState(float deltaTime, const MovementInput& movementInput);
+    void PrepareRunToStop(LucianAnimationState currentAnimation, const LucianActionPhaseSettings* nextPhaseSettings);
 
     // ===== 各Action（同名の LucianAction_*.cpp）=====
     // 開始（Begin…）、毎フレームの処理（Update・Move・CheckGround・Select…EarlyTransition）、細部の順に並べる。

@@ -290,6 +290,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     const bool isGroundJumpStarted = movement.HasJumpedThisFrame() && !movement.HasDoubleJumpedThisFrame();
     const Animation currentAnimation = m_Character.m_AnimationController.GetAnimationState();
     const Animation idle = m_Character.IsCombatModeActive() ? Animation::CombatIdle : Animation::Idle;
+    // ----- 次のAnimationを選ぶ -----
     // 止まる演出（RunToStop）を挟む三つの場合。どれも移動入力がないときだけ使う（下の選択を参照）。
     // ・走行から放した：放す途中で浅い傾き（Walk）を数フレーム通っても、猶予が残っていれば止まる演出にする。
     //   Jog からは入らない。素材は全速の走行用で、出だしが Jog より速く、止まるときに逆に加速して見えるため。
@@ -333,6 +334,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         nextAnimation = Animation::RunToStop;
     }
+    // ----- 止まる演出の猶予と収刀の時間 -----
     m_IsRunToStopRequested = false;
     // shortcut: 猶予は固定の 0.25 秒。放し方で入らないことが続くなら設定へ出す。
     constexpr float kRunToStopGraceSeconds = 0.25f;
@@ -358,6 +360,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         m_CombatIdleSeconds = 0.0f;
     }
+    // ----- Animationを始める -----
     // 次のAnimationに対応するActionのPhase。跳躍・着地はAction時計を持つため、開始位置もこのPhaseで決める。
     const LucianActionPhaseSettings* nextPhaseSettings = m_Character.m_ActionSettings.FindAnimationPhase(nextAnimation);
     if (nextAnimation == Animation::JumpStart && m_ActionState == ActionState::DoubleJump && !isGroundJumpStarted)
@@ -396,36 +399,10 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
         // 走行転向は BeginRunTurn → ResetForActionStart で同じ値を取る。
         if (nextAnimation == Animation::RunToStop)
         {
-            // ===== 特例：止まる演出の「姿勢が先に止まり、体が少し滑ってから止まる」 =====
-            // 素材（DX11_Lucian_SF_Run_To_Stop）の腰は、姿勢が止まる前にほぼ止まっていて、そのままでは釘付けのように見える。
-            // 前方回避から入ると、以前は先行表示の分だけ姿勢が移動より先に進み、偶然この滑りが出ていた。
-            // それを設定（actions.RunToStop.rootMotionDelaySeconds）として明示し、走行から入ったときにも同じ滑りを出す。
-            // 素材の移動を姿勢の後ろに作り直せば、この特例は要らなくなる。
-            // 経緯と調整方法：docs/トラブルシューティング/root-motion-run-to-stop.md「姿勢が止まってから体が滑る」。
-            m_Character.m_AnimationController.SetRootMotionDelaySeconds(m_Character.m_ActionSettings.RunToStop.RootMotionDelaySeconds);
-            // 前方回避から先行表示していた分は、すでに再生済み。Phaseの時計も Action時計の位置から数え、
-            // 停止位置で待つ長さを走行から入ったときと同じにする（走行からは 0 秒から）。
-            if (nextPhaseSettings)
-            {
-                const LucianAnimationController& animationController = m_Character.m_AnimationController;
-                m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = std::max(0.0f,
-                    (animationController.GetClipRatio() - nextPhaseSettings->Playback.StartClipRatio) * animationController.GetFullClipSeconds(nextAnimation));
-            }
-            m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
-            // 走行・Jog（放す途中の Walk も）から入るときは、混合の間を今の速さで運ぶ。
-            // 前方回避からは回避自身が出だしの速さまで減速済みで、先行表示も済んでいるため運ばない。
-            m_IsRunToStopCarrying = currentAnimation == Animation::Run || currentAnimation == Animation::Jog ||
-                currentAnimation == Animation::Walk;
-            m_RunToStopCarrySpeed = m_LocomotionSpeed;
-            m_RunToStopCarryDirection = m_LocomotionDirection;
-            m_RunToStopCarryDirection.y = 0.0f;
-            if (!HasDirection(m_RunToStopCarryDirection))
-            {
-                m_RunToStopCarryDirection = Vector3::TransformNormal(Vector3::Forward, DirectX::SimpleMath::Matrix::CreateRotationY(m_ActionStartYaw));
-            }
-            m_RunToStopCarryDirection.Normalize();
+            PrepareRunToStop(currentAnimation, nextPhaseSettings);
         }
     }
+    // ----- 走行方向を覚える -----
     // Action終了時の切替では今回の移動方向がまだない。回避から引き継いだ走行方向を保持する。
     if (nextAnimation == Animation::Run && movementInput.HasMoveInput && movement.IsGrounded() &&
         HasDirection(m_PreviousMoveDirection))
@@ -438,6 +415,7 @@ bool LucianActionController::UpdateLocomotionState(float deltaTime, const Moveme
     {
         m_RunDirectionMemorySeconds = 0.0f;
     }
+    // ----- Action状態を確定する -----
     // 待機と移動・ジャンプを記録する。CombatIdle は移動を妨げない。
     const bool isPlayingDoubleJump = m_ActionState == ActionState::DoubleJump && nextAnimation == Animation::JumpStart && !isGroundJumpStarted;
     if (isAnimationStarted && !isPlayingDoubleJump)
@@ -490,6 +468,39 @@ void LucianActionController::SelectLocomotionEarlyTransition(const Input& input,
 }
 
 // ===== 細部 =====
+
+// 止まる演出を Animation として始めた直後に一度だけ呼ぶ。
+void LucianActionController::PrepareRunToStop(Animation currentAnimation, const LucianActionPhaseSettings* nextPhaseSettings)
+{
+    // ===== 特例：止まる演出の「姿勢が先に止まり、体が少し滑ってから止まる」 =====
+    // 素材（DX11_Lucian_SF_Run_To_Stop）の腰は、姿勢が止まる前にほぼ止まっていて、そのままでは釘付けのように見える。
+    // 前方回避から入ると、以前は先行表示の分だけ姿勢が移動より先に進み、偶然この滑りが出ていた。
+    // それを設定（actions.RunToStop.rootMotionDelaySeconds）として明示し、走行から入ったときにも同じ滑りを出す。
+    // 素材の移動を姿勢の後ろに作り直せば、この特例は要らなくなる。
+    // 経緯と調整方法：docs/トラブルシューティング/root-motion-run-to-stop.md「姿勢が止まってから体が滑る」。
+    m_Character.m_AnimationController.SetRootMotionDelaySeconds(m_Character.m_ActionSettings.RunToStop.RootMotionDelaySeconds);
+    // 前方回避から先行表示していた分は、すでに再生済み。Phaseの時計も Action時計の位置から数え、
+    // 停止位置で待つ長さを走行から入ったときと同じにする（走行からは 0 秒から）。
+    if (nextPhaseSettings)
+    {
+        const LucianAnimationController& animationController = m_Character.m_AnimationController;
+        m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = std::max(0.0f,
+            (animationController.GetClipRatio() - nextPhaseSettings->Playback.StartClipRatio) * animationController.GetFullClipSeconds(Animation::RunToStop));
+    }
+    m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
+    // 走行・Jog（放す途中の Walk も）から入るときは、混合の間を今の速さで運ぶ。
+    // 前方回避からは回避自身が出だしの速さまで減速済みで、先行表示も済んでいるため運ばない。
+    m_IsRunToStopCarrying = currentAnimation == Animation::Run || currentAnimation == Animation::Jog ||
+        currentAnimation == Animation::Walk;
+    m_RunToStopCarrySpeed = m_LocomotionSpeed;
+    m_RunToStopCarryDirection = m_LocomotionDirection;
+    m_RunToStopCarryDirection.y = 0.0f;
+    if (!HasDirection(m_RunToStopCarryDirection))
+    {
+        m_RunToStopCarryDirection = Vector3::TransformNormal(Vector3::Forward, DirectX::SimpleMath::Matrix::CreateRotationY(m_ActionStartYaw));
+    }
+    m_RunToStopCarryDirection.Normalize();
+}
 
 // 地上でActionが終わった後の表示。前方ダッシュからの Run 接続意図も同じ規則で読む。
 LucianAnimationState LucianActionController::GetGroundAnimation(const Input& input) const
