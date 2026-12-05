@@ -47,6 +47,8 @@
 
 using namespace DirectX::SimpleMath;
 
+// ===== 細部（Draw が呼ぶ各頁。無名名前空間は使う前に置く） =====
+
 namespace
 {
     // ----- 共通の部品 -----
@@ -1758,6 +1760,8 @@ namespace
     }
 
 }
+
+// ===== 毎フレーム =====
 
 void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
 {
