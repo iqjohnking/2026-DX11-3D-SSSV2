@@ -4,7 +4,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-#include "Graphics/Particles/ParticleEmitter.h"
+#include "Graphics/Particles/ParticleEffect.h"
 #include "Object/Transform.h"
 #include "Scene/Definition/SceneDefinition.h"
 
@@ -28,7 +28,7 @@ private:
     void Place(float progress, float openTime) const;
 
     StageDoorDefinition m_Definition;
-    std::vector<std::unique_ptr<ParticleEmitter>> m_SmokeEmitters;
+    std::vector<std::unique_ptr<ParticleEffect>> m_SmokeEffects;
     std::weak_ptr<ObjectBase> m_Door;
     Transform m_ClosedTransform;
     float m_Elapsed = 0.0f;

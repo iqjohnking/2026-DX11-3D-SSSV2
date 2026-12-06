@@ -623,7 +623,7 @@ namespace
                     "rendering shadow csm bloom tone mapping exposure color grading contrast saturation fxaa outline",
                     editor.IsRenderingModified() || editor.IsOutlineModified());
                 Item(editor, Kind::Particles, {}, "Particle effects",
-                    "particle effect vfx layer lifetime scale color fade velocity drag texture atlas mesh reload preview play dash shock spark fire smoke electric explosion",
+                    "particle effect vfx emitter lifetime scale color fade velocity drag texture atlas mesh reload preview play dash shock spark fire smoke electric explosion",
                     ImGui_ParticleEffects::IsModified());
                 Item(editor, Kind::Footprints, {}, "Sand footprints", "footprint sand trail track dent depth rim darken", s_IsFootprintsModified);
                 ImGui::TreePop();

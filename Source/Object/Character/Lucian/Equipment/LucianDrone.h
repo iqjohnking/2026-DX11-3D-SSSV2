@@ -13,7 +13,7 @@
 
 class ObjectManager;
 class CollisionSystem;
-class ParticleEmitter;
+class ParticleEffect;
 class StaticModel;
 class Shader;
 // Draw が主役の距離フェードを参照で受け取る。
@@ -174,8 +174,8 @@ private:
     std::shared_ptr<const StaticModel> m_ProjectileModel;
     std::shared_ptr<const Shader> m_ProjectileShader;
     // 全弾で共有する命中効果の発射元。弾が子機より長く残ることがあるので共有で持たせる。
-    std::shared_ptr<ParticleEmitter> m_ProjectileHitEmitter;
-    std::unique_ptr<ParticleEmitter> m_MuzzleEmitter;
+    std::shared_ptr<ParticleEffect> m_ProjectileHitEffect;
+    std::unique_ptr<ParticleEffect> m_MuzzleEffect;
     float m_SecondsUntilNextShot = 0.0f;
     // 付きたい側（±1）、切り替え後の待ち時間、実際の位置に使う連続値。
     float m_Side = 1.0f;

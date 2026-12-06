@@ -33,12 +33,12 @@ EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
     : EnemyRobotBase(true), m_ActionController(*this), m_AIController(*this, GetActionController(), std::move(target)),
       m_DischargeParticles(ParticleManager::GetInstance()),
       m_LeftElectricArcs{
-          ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()),
-          ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance())},
+          ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()),
+          ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance())},
 
       m_RightElectricArcs{
-          ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()),
-          ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance()), ParticleEmitter(ParticleManager::GetInstance())},
+          ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()),
+          ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance())},
       m_LeftChargeArc(ParticleManager::GetInstance()), m_RightChargeArc(ParticleManager::GetInstance())
 {
     Collider attack;

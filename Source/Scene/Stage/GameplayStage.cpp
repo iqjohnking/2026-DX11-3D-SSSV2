@@ -145,20 +145,20 @@ void GameplayStage::UpdateGameplay(Game& game)
     {
         UpdateParticleGroundQuery(game);
     }
-    // 発射元は玩家の足元。各粒子の高さは followGround の層なら地面に合わせる。
-    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); m_WindEmitter && player)
+    // 発射元は玩家の足元。各粒子の高さは followGround の発射元なら地面に合わせる。
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); m_WindEffect && player)
     {
         const DirectX::SimpleMath::Vector3& position = player->GetTransform().GetPosition();
-        m_WindEmitter->SetPosition(position);
+        m_WindEffect->SetPosition(position);
         const bool isEnabled = GetDefinition().VisualEffects.IsWindParticlesEnabled;
-        if (isEnabled && !m_WindEmitter->IsEmissionEnabled())
+        if (isEnabled && !m_WindEffect->IsEmissionEnabled())
         {
-            m_WindEmitter->Play(position);
+            m_WindEffect->Play(position);
         }
-        else if (!isEnabled && m_WindEmitter->IsEmissionEnabled())
+        else if (!isEnabled && m_WindEffect->IsEmissionEnabled())
         {
-            m_WindEmitter->Stop();
-            m_WindEmitter->ClearParticles();
+            m_WindEffect->Stop();
+            m_WindEffect->ClearParticles();
         }
     }
 
@@ -281,7 +281,7 @@ void GameplayStage::BindHitFeedback()
 
 bool GameplayStage::StartWind(std::string& error)
 {
-    m_WindEmitter.reset();
+    m_WindEffect.reset();
     const std::optional<StageWindSettings>& wind = GetDefinition().Wind;
     if (!wind) return true;
 
@@ -296,20 +296,20 @@ bool GameplayStage::StartWind(std::string& error)
         error = "Level.wind.effect \"" + wind->Effect + "\" must be a looping effect.";
         return false;
     }
-    std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-    if (!emitter->Initialize(data, error))
+    std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
+    if (!effect->Initialize(data, error))
     {
         error = "Level.wind.effect: " + error;
         return false;
     }
     const float radians = DirectX::XMConvertToRadians(wind->DirectionDegrees);
-    emitter->SetDirection(DirectX::SimpleMath::Vector3(std::cos(radians), 0.0f, std::sin(radians)));
+    effect->SetDirection(DirectX::SimpleMath::Vector3(std::cos(radians), 0.0f, std::sin(radians)));
     if (GetDefinition().VisualEffects.IsWindParticlesEnabled)
     {
         const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-        emitter->Play(player ? player->GetTransform().GetPosition() : DirectX::SimpleMath::Vector3::Zero);
+        effect->Play(player ? player->GetTransform().GetPosition() : DirectX::SimpleMath::Vector3::Zero);
     }
-    m_WindEmitter = std::move(emitter);
+    m_WindEffect = std::move(effect);
     return true;
 }
 

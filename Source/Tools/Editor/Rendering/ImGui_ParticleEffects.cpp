@@ -11,7 +11,7 @@
 #include <imgui.h>
 
 #include "Graphics/Particles/ParticleEffectPresets.h"
-#include "Graphics/Particles/ParticleEmitter.h"
+#include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
@@ -35,9 +35,9 @@ namespace
     std::string s_EffectName;
     Vector3 s_PreviewOffset{0.0f, 1.0f, 0.0f};
     // 最後に試し再生した発射元。作り直すと前の発射は止まり、出た粒子は寿命まで残る。
-    std::unique_ptr<ParticleEmitter> s_PreviewEmitter;
-    // 層ごとの確認エラー。エラーのある層は世界へ反映しない。
-    std::map<std::string, std::string> s_LayerErrors;
+    std::unique_ptr<ParticleEffect> s_PreviewEffect;
+    // 発射元ごとの確認エラー。エラーのある発射元は世界へ反映しない。
+    std::map<std::string, std::string> s_EmitterErrors;
 
     // ----- 編集稿とファイル -----
     bool LoadDraft(std::string& message)
@@ -46,7 +46,7 @@ namespace
         if (!ParticleEffectPresets::LoadDocument(document, message)) return false;
 
         s_Draft = std::move(document);
-        s_LayerErrors.clear();
+        s_EmitterErrors.clear();
         s_IsLoaded = true;
         s_IsModified = false;
         if (!s_Draft.Effects.contains(s_EffectName))
@@ -56,18 +56,18 @@ namespace
         return true;
     }
 
-    // 変えた層を確認し、通れば同じ層で作った世界の発射元（試し再生も含む）へすぐ反映する。
-    void ApplyLayer(const ParticleEffectLayerData& layer)
+    // 変えた発射元の設定を確認し、通れば同じ定義で作った世界の発射元（試し再生も含む）へすぐ反映する。
+    void ApplyEmitterSettings(const ParticleEmitterData& emitter)
     {
         s_IsModified = true;
         std::string error;
-        if (!ParticleEffectPresets::CheckLayer(layer, error) ||
-            !ParticleManager::GetInstance()->ReloadLayers({{layer.Name, layer}}, false, error))
+        if (!ParticleEffectPresets::CheckEmitterData(emitter, error) ||
+            !ParticleManager::GetInstance()->ReloadEmitterDefinitions({{emitter.Name, emitter}}, false, error))
         {
-            s_LayerErrors[layer.Name] = error;
+            s_EmitterErrors[emitter.Name] = error;
             return;
         }
-        s_LayerErrors.erase(layer.Name);
+        s_EmitterErrors.erase(emitter.Name);
     }
 
     // ----- 入力部品 -----
@@ -156,8 +156,8 @@ namespace
     {
         ParticleEffectData data;
         std::string error;
-        std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-        if (!ParticleEffectPresets::BuildEffect(s_Draft, s_EffectName, data, error) || !emitter->Initialize(data, error))
+        std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
+        if (!ParticleEffectPresets::BuildEffect(s_Draft, s_EffectName, data, error) || !effect->Initialize(data, error))
         {
             editor.SetMessage(error);
             return;
@@ -165,9 +165,9 @@ namespace
         // 主役の Effect イベントと同じく、向きは主役の向き、位置は主役のローカル座標。
         const Transform& transform = player.GetTransform();
         const Vector3& angles = transform.GetRotation();
-        emitter->SetRotation(Quaternion::CreateFromYawPitchRoll(angles.y, angles.x, angles.z));
-        emitter->Play(Vector3::Transform(s_PreviewOffset, transform.GetWorldMatrix()));
-        s_PreviewEmitter = std::move(emitter);
+        effect->SetRotation(Quaternion::CreateFromYawPitchRoll(angles.y, angles.x, angles.z));
+        effect->Play(Vector3::Transform(s_PreviewOffset, transform.GetWorldMatrix()));
+        s_PreviewEffect = std::move(effect);
         editor.SetMessage(data.IsLooping ? "Playing " + s_EffectName + " (looping). Press Stop to end it." : "Played " + s_EffectName + ".");
     }
 
@@ -185,7 +185,7 @@ namespace
             }
             ImGui::EndCombo();
         }
-        ImGui_Tooltip::Show("編集・試し再生するエフェクトを選びます。下に、そのエフェクトを構成するレイヤーが並びます。");
+        ImGui_Tooltip::Show("編集・試し再生するエフェクトを選びます。下に、そのエフェクトを構成する発射元が並びます。");
         // オフセットは試し再生にだけ使う。
         ImGui::DragFloat3("Preview offset", &s_PreviewOffset.x, 0.05f, -10.0f, 10.0f, "%.2f");
         ImGui_Tooltip::Show("試し再生の位置を Lucian を基準に指定します。前が -Z、上が +Y です。",
@@ -197,12 +197,12 @@ namespace
         }
         ImGui_Tooltip::Show("編集中の値で、選んだエフェクトを Lucian の位置で試し再生します。保存前でも確認できます。");
         ImGui::EndDisabled();
-        if (s_PreviewEmitter && s_PreviewEmitter->IsEmissionEnabled())
+        if (s_PreviewEffect && s_PreviewEffect->IsEmissionEnabled())
         {
             ImGui::SameLine();
             if (ImGui::Button("Stop"))
             {
-                s_PreviewEmitter.reset();
+                s_PreviewEffect.reset();
             }
             ImGui_Tooltip::Show("試し再生で粒子を追加するのを止めます。すでに出た粒子は寿命まで残ります。");
         }
@@ -212,22 +212,22 @@ namespace
         }
     }
 
-    // ----- 層の各項目（DrawLayer の順） -----
-    bool DrawEmission(ParticleEffectLayerData& layer, const std::string& repeatingEffects)
+    // ----- 発射元の各項目（DrawEmitterSettings の順） -----
+    bool DrawEmission(ParticleEmitterData& emitter, const std::string& repeatingEffects)
     {
         if (!OpenSection("Emission & lifetime", "粒子を出す個数、発生する位置、表示される時間を調整します。", ImGuiTreeNodeFlags_DefaultOpen))
         {
             return false;
         }
 
-        ParticleEmitterSettings& s = layer.Settings;
+        ParticleEmitterSettings& s = emitter.Settings;
         bool isChanged = false;
         ImGui::SeparatorText("On trigger");
-        int burstCount = static_cast<int>(layer.BurstCount);
+        int burstCount = static_cast<int>(emitter.BurstCount);
         if (Tooltip(ImGui::DragInt("Particles per trigger", &burstCount, 0.2f, 0, 10000, "%d", ImGuiSliderFlags_AlwaysClamp),
             "呼び出しを受けたときや、試し再生を始めたときに一度に出す粒子の数です。繰り返す効果でも最初にこの個数を使います。"))
         {
-            layer.BurstCount = static_cast<std::size_t>(burstCount);
+            emitter.BurstCount = static_cast<std::size_t>(burstCount);
             isChanged = true;
         }
         ImGui::SeparatorText("While running");
@@ -238,11 +238,11 @@ namespace
         }
         else
         {
-            ImGui::TextDisabled("No effect using this layer repeats.");
+            ImGui::TextDisabled("No effect using this emitter repeats.");
         }
         ImGui::BeginDisabled(!hasRepeatingEffect);
         isChanged |= Tooltip(ImGui::DragFloat("Repeat every (s)", &s.SpawnInterval, 0.005f, 0.0f, 10.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp),
-            "繰り返し再生中に粒子を追加する間隔です。この層を使う効果で Repeat emission が有効なときに使います。0 なら追加しません。");
+            "繰り返し再生中に粒子を追加する間隔です。この発射元を使う効果で Repeat emission が有効なときに使います。0 なら追加しません。");
         isChanged |= DrawRange("Particles per repeat", s.SpawnCountMin, s.SpawnCountMax, 0.2f, 0, 10000,
             ImGuiDataType_S32, "Min %d", "Max %d", "繰り返し再生中は、追加の発生ごとにこの範囲から粒子の数を選びます。");
         ImGui::EndDisabled();
@@ -263,7 +263,7 @@ namespace
             s.MaxParticles = static_cast<std::size_t>(maxParticles);
             isChanged = true;
         }
-        if (layer.BurstCount > s.MaxParticles ||
+        if (emitter.BurstCount > s.MaxParticles ||
             (hasRepeatingEffect && s.SpawnInterval > 0.0f && s.SpawnCountMax > maxParticles))
         {
             ImGui::TextWrapped("One emission can exceed the particle limit.");
@@ -431,14 +431,14 @@ namespace
         return isChanged;
     }
 
-    bool DrawShapeAndTexture(ParticleEffectLayerData& layer)
+    bool DrawShapeAndTexture(ParticleEmitterData& emitter)
     {
         if (!OpenSection("Shape & textures", "板ポリゴンやモデルの向きと、使う画像を選びます。"))
         {
             return false;
         }
 
-        ParticleEmitterSettings& s = layer.Settings;
+        ParticleEmitterSettings& s = emitter.Settings;
         bool isChanged = false;
         if (EnumCombo("Particle shape", s.Facing, kFacings,
             "billboard：カメラを向く板\ncross：直角に交差する 2 枚の板\nvelocity：移動方向に長い、カメラを向く板\n"
@@ -447,13 +447,13 @@ namespace
         {
             if (s.Facing != ParticleFacing::Mesh)
             {
-                layer.MeshPath.clear();
+                emitter.MeshPath.clear();
             }
             isChanged = true;
         }
         if (s.Facing == ParticleFacing::Mesh)
         {
-            isChanged |= EditPath("Model file", layer.MeshPath,
+            isChanged |= EditPath("Model file", emitter.MeshPath,
                 "使う 3D モデルのパスです。モデルの UV を使うため、アトラスは 1×1、余白は 0 にします。");
         }
         if (s.Facing == ParticleFacing::Cross)
@@ -468,29 +468,29 @@ namespace
         }
         ImGui::SeparatorText("Image list");
         ImGui_Tooltip::Show("粒子に使う画像を並べます。Sequential playback を有効にすると、寿命に合わせて順番に切り替わります。");
-        for (std::size_t index = 0; index < layer.TexturePaths.size(); ++index)
+        for (std::size_t index = 0; index < emitter.TexturePaths.size(); ++index)
         {
             ImGui::PushID(static_cast<int>(index));
-            isChanged |= EditPath("Image file", layer.TexturePaths[index],
+            isChanged |= EditPath("Image file", emitter.TexturePaths[index],
                 "使う画像のパスです。複数ある場合、通常は粒子ごとに 1 枚を選びます。Sequential playback を有効にすると順番に切り替わります。");
             ImGui::PopID();
         }
         if (ImGui::Button("Add image"))
         {
-            layer.TexturePaths.push_back(layer.TexturePaths.empty() ? std::string() : layer.TexturePaths.back());
+            emitter.TexturePaths.push_back(emitter.TexturePaths.empty() ? std::string() : emitter.TexturePaths.back());
             isChanged = true;
         }
         ImGui_Tooltip::Show("画像欄を 1 行増やします。追加した行は最後の画像と同じパスから編集できます。");
         ImGui::SameLine();
-        ImGui::BeginDisabled(layer.TexturePaths.size() <= 1);
+        ImGui::BeginDisabled(emitter.TexturePaths.size() <= 1);
         if (ImGui::Button("Remove last image"))
         {
-            layer.TexturePaths.pop_back();
+            emitter.TexturePaths.pop_back();
             isChanged = true;
         }
         ImGui_Tooltip::Show("最後の画像をリストから外します。画像は最低 1 枚必要です。");
         ImGui::EndDisabled();
-        const bool canSwitchImages = layer.TexturePaths.size() > 1;
+        const bool canSwitchImages = emitter.TexturePaths.size() > 1;
         const bool canSequenceCells = s.Facing != ParticleFacing::Mesh && s.FrameCount > 1 && !s.IsAtlasFrameRandom;
         ImGui::BeginDisabled(!canSwitchImages && !canSequenceCells);
         isChanged |= Tooltip(ImGui::Checkbox("Sequential playback", &s.IsTextureSequenceEnabled),
@@ -516,7 +516,7 @@ namespace
         if (isMesh)
         {
             ImGui::TextWrapped("Mesh uses its own UV. Atlas requires 1 x 1 with no inset.");
-            ImGui_Tooltip::Show("モデルは自身の UV を使います。アトラスを使っていた層は 1×1、余白なしに戻してください。");
+            ImGui_Tooltip::Show("モデルは自身の UV を使います。アトラスを使っていた発射元は 1×1、余白なしに戻してください。");
         }
         // モデルに切り替えた直後も、残ったアトラスの値を画面で直せるようにする。
         if (!isMesh || hasAtlasGrid || s.AtlasFrameStart != 0 || s.FrameCount != 1)
@@ -575,7 +575,7 @@ namespace
             "背景に明るさを足します。炎や火花などの発光に向いています。オフにすると通常の半透明合成になります。");
         isChanged |= Tooltip(ImGui::DragFloat("Soft edge distance", &s.SoftDistance, 0.01f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp),
             "壁や床との距離がこの値より近い部分を薄くして、交差線を目立ちにくくします。ワールド単位で、0 で無効です。");
-        // モデルの層では輪郭の切り抜きを使えない。
+        // モデルの発射元では輪郭の切り抜きを使えない。
         if (s.Facing != ParticleFacing::Mesh)
         {
             isChanged |= Tooltip(ImGui::Checkbox("Cut away texture", &s.IsErosionEnabled),
@@ -592,17 +592,17 @@ namespace
         return isChanged;
     }
 
-    bool DrawLayer(ParticleEffectLayerData& layer, const std::string& repeatingEffects)
+    bool DrawEmitterSettings(ParticleEmitterData& emitter, const std::string& repeatingEffects)
     {
         ImGui::Indent();
         ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x * 0.55f);
-        bool isChanged = DrawEmission(layer, repeatingEffects);
-        isChanged |= DrawColorAndFade(layer.Settings);
-        isChanged |= DrawSize(layer.Settings);
-        isChanged |= DrawMotion(layer.Settings);
-        isChanged |= DrawShapeAndTexture(layer);
-        isChanged |= DrawTextureAnimation(layer.Settings);
-        isChanged |= DrawRendering(layer.Settings);
+        bool isChanged = DrawEmission(emitter, repeatingEffects);
+        isChanged |= DrawColorAndFade(emitter.Settings);
+        isChanged |= DrawSize(emitter.Settings);
+        isChanged |= DrawMotion(emitter.Settings);
+        isChanged |= DrawShapeAndTexture(emitter);
+        isChanged |= DrawTextureAnimation(emitter.Settings);
+        isChanged |= DrawRendering(emitter.Settings);
         ImGui::PopItemWidth();
         ImGui::Unindent();
         return isChanged;
@@ -624,16 +624,16 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
         s_IsLoadAttempted = true;
         if (LoadDraft(message) && action == ImGui_SettingsBar::Action::Reload)
         {
-            ParticleManager::GetInstance()->ReloadLayers(s_Draft.Layers, true, message);
+            ParticleManager::GetInstance()->ReloadEmitterDefinitions(s_Draft.Emitters, true, message);
         }
     }
     if (!message.empty())
     {
         editor.SetMessage(message);
     }
-    ImGui::TextDisabled("Layer edits apply immediately.");
-    ImGui_Tooltip::Show("変更は同じレイヤーを使う発生元にすぐ反映されます。Save でファイルに保存し、Reload で保存済みの値に戻します。",
-        "レイヤーの追加やエフェクトに含めるレイヤーの変更は、particles.json を編集します。");
+    ImGui::TextDisabled("Emitter edits apply immediately.");
+    ImGui_Tooltip::Show("変更は同じ設定で作った世界の発射元にすぐ反映されます。Save でファイルに保存し、Reload で保存済みの値に戻します。",
+        "発射元の追加やエフェクトに含める発射元の変更は、particles.json を編集します。");
     if (!s_IsLoaded)
     {
         ImGui::TextDisabled("The file could not be read. Fix it and press Reload.");
@@ -646,7 +646,7 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
     if (effect == s_Draft.Effects.end()) return;
 
     if (Tooltip(ImGui::Checkbox("Repeat emission", &effect->second.IsLooping),
-        "停止するまで粒子の発生を繰り返します。レイヤーに繰り返し間隔と個数の設定が必要です。\n"
+        "停止するまで粒子の発生を繰り返します。発射元に繰り返し間隔と個数の設定が必要です。\n"
         "試し再生にはすぐ反映され、ステージ内ですでに動いている発生元にはステージを入り直すと反映されます。"))
     {
         s_IsModified = true;
@@ -656,20 +656,20 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
         ImGui::TextDisabled("Weapon-triggered: count per shot");
         ImGui_Tooltip::Show("無人機が弾を発射するたびに呼び出す効果です。粒子数はこの画面で、射撃間隔は lucian.json の intervalSeconds で調整します。");
     }
-    ImGui::SeparatorText("Layers");
-    for (const std::string& layerName : effect->second.Layers)
+    ImGui::SeparatorText("Emitters");
+    for (const std::string& emitterName : effect->second.EmitterNames)
     {
-        const auto layer = s_Draft.Layers.find(layerName);
-        if (layer == s_Draft.Layers.end())
+        const auto emitter = s_Draft.Emitters.find(emitterName);
+        if (emitter == s_Draft.Emitters.end())
         {
-            ImGui::TextColored(kErrorColor, "Layer \"%s\" is missing from the file.", layerName.c_str());
+            ImGui::TextColored(kErrorColor, "Emitter \"%s\" is missing from the file.", emitterName.c_str());
             continue;
         }
         std::string sharedWith;
         std::string repeatingEffects;
         for (const auto& [ownerName, owner] : s_Draft.Effects)
         {
-            if (std::find(owner.Layers.begin(), owner.Layers.end(), layerName) == owner.Layers.end())
+            if (std::find(owner.EmitterNames.begin(), owner.EmitterNames.end(), emitterName) == owner.EmitterNames.end())
             {
                 continue;
             }
@@ -682,20 +682,20 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
                 repeatingEffects += (repeatingEffects.empty() ? "" : ", ") + ownerName;
             }
         }
-        const std::string header = layerName + (sharedWith.empty() ? "" : "  [Shared]") + "###" + layerName;
-        const std::string layerHelp = sharedWith.empty()
-            ? "このレイヤーでは、同じ画像と動きの設定を使う粒子をまとめて調整します。"
-            : "このレイヤーの変更は次のエフェクトにも反映されます。\n" + sharedWith;
-        ImGui::PushID(layerName.c_str());
-        const bool isLayerOpen = ImGui::CollapsingHeader(header.c_str());
-        ImGui_Tooltip::Show(layerHelp.c_str());
-        if (isLayerOpen)
+        const std::string header = emitterName + (sharedWith.empty() ? "" : "  [Shared]") + "###" + emitterName;
+        const std::string emitterHelp = sharedWith.empty()
+            ? "この発射元では、同じ画像と動きの設定を使う粒子をまとめて調整します。"
+            : "この発射元の変更は次のエフェクトにも反映されます。\n" + sharedWith;
+        ImGui::PushID(emitterName.c_str());
+        const bool isEmitterOpen = ImGui::CollapsingHeader(header.c_str());
+        ImGui_Tooltip::Show(emitterHelp.c_str());
+        if (isEmitterOpen)
         {
-            if (DrawLayer(layer->second, repeatingEffects))
+            if (DrawEmitterSettings(emitter->second, repeatingEffects))
             {
-                ApplyLayer(layer->second);
+                ApplyEmitterSettings(emitter->second);
             }
-            if (const auto error = s_LayerErrors.find(layerName); error != s_LayerErrors.end())
+            if (const auto error = s_EmitterErrors.find(emitterName); error != s_EmitterErrors.end())
             {
                 ImGui::TextColored(kErrorColor, "Not applied: %s", error->second.c_str());
             }

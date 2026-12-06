@@ -17,7 +17,7 @@ enum class ParticleFacing
     Cross,
     // 移動方向へ伸ばした板。面はカメラへ向ける。速度がほぼ 0 の粒子は Billboard と同じ。
     Velocity,
-    // 低モデルを発射時の向きで描く。モデルは層の mesh で指定する。
+    // 低モデルを発射時の向きで描く。モデルは発射元の mesh で指定する。
     Mesh,
     // 板の長手を発射時の向きの局部 +X へそろえ、面はカメラへ向ける。速度とは無関係で、動かない板にも向きを与える。
     Axis,
@@ -82,7 +82,7 @@ struct ParticleEmitterSettings
     // 不透明な物との距離がこの値（ワールド単位）より近いほど薄くする。0 は使わない。
     float SoftDistance = 0.0f;
     // 侵蝕：画像の alpha を灰色の遮罩として読み、寿命に合わせて上がる門檻より低い所を切る。縁は硬く、半透明にしない。
-    // Mesh の層では使わない。
+    // Mesh の発射元では使わない。
     bool IsErosionEnabled = false;
     float ErosionStart = 0.0f;
     float ErosionEnd = 0.0f;

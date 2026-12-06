@@ -1777,7 +1777,7 @@
     <ClInclude Include="Source\Graphics\Particles\ParticleManager.h">
       <Filter>Source\Graphics\Particles</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Graphics\Particles\ParticleEmitter.h">
+    <ClInclude Include="Source\Graphics\Particles\ParticleEffect.h">
       <Filter>Source\Graphics\Particles</Filter>
     </ClInclude>
     <ClCompile Include="Source\Graphics\Particles\ParticleEffectPresets.cpp">
@@ -1786,7 +1786,7 @@
     <ClCompile Include="Source\Graphics\Particles\ParticleManager.cpp">
       <Filter>Source\Graphics\Particles</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Graphics\Particles\ParticleEmitter.cpp">
+    <ClCompile Include="Source\Graphics\Particles\ParticleEffect.cpp">
       <Filter>Source\Graphics\Particles</Filter>
     </ClCompile>
   </ItemGroup>

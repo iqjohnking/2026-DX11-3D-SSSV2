@@ -49,14 +49,14 @@ private:
     // 構築時に m_ActionController を借用するため、その後に宣言する。
     EnemyRobotMeleeAIController m_AIController;
     std::shared_ptr<GroundAttackWarning> m_GroundWarning;
-    ParticleEmitter m_DischargeParticles;
+    ParticleEffect m_DischargeParticles;
     AudioSource m_ChargeSound;
     static constexpr std::size_t kElectricArcSectionsPerRod = 4;
     static constexpr std::size_t kElectricArcsPerRod = kElectricArcSectionsPerRod * 2;
-    std::array<ParticleEmitter, kElectricArcsPerRod> m_LeftElectricArcs;
-    std::array<ParticleEmitter, kElectricArcsPerRod> m_RightElectricArcs;
-    ParticleEmitter m_LeftChargeArc;
-    ParticleEmitter m_RightChargeArc;
+    std::array<ParticleEffect, kElectricArcsPerRod> m_LeftElectricArcs;
+    std::array<ParticleEffect, kElectricArcsPerRod> m_RightElectricArcs;
+    ParticleEffect m_LeftChargeArc;
+    ParticleEffect m_RightChargeArc;
     std::size_t m_LeftArmBoneIndex = 0;
     std::size_t m_RightArmBoneIndex = 0;
     ColliderId m_ElectricAttackColliderId = 0;

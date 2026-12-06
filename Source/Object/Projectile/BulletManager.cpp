@@ -12,7 +12,7 @@
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"
-#include "Graphics/Particles/ParticleEmitter.h"
+#include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
 
 #include "Object/Character/CharacterBase.h"
@@ -26,7 +26,7 @@ std::shared_ptr<BulletManager> BulletManager::GetInstance()
     return instance;
 }
 
-// ParticleEmitter の完全な型が必要なため、生成と破棄はこのファイルで行う。
+// ParticleEffect の完全な型が必要なため、生成と破棄はこのファイルで行う。
 BulletManager::BulletManager() = default;
 
 BulletManager::~BulletManager() = default;
@@ -59,9 +59,9 @@ bool BulletManager::Initialize(std::string& error)
 
     m_Renderer = std::move(renderer);
     m_Styles = std::move(styles);
-    m_HitEffects = std::move(hitEffects);
-    m_HitEmitters.clear();
-    m_HitEmitters.resize(m_Styles.size());
+    m_HitEffectData = std::move(hitEffects);
+    m_HitEffects.clear();
+    m_HitEffects.resize(m_Styles.size());
     return true;
 }
 
@@ -186,8 +186,8 @@ void BulletManager::Shutdown()
 {
     Clear();
     m_Styles.clear();
+    m_HitEffectData.clear();
     m_HitEffects.clear();
-    m_HitEmitters.clear();
     m_Renderer.Shutdown();
 }
 
@@ -196,9 +196,9 @@ void BulletManager::Clear()
     m_Bullets.clear();
     m_Instances.clear();
     // 発射済みの粒子は ParticleManager が扱う。発射元だけを捨てる。
-    for (std::unique_ptr<ParticleEmitter>& emitter : m_HitEmitters)
+    for (std::unique_ptr<ParticleEffect>& effect : m_HitEffects)
     {
-        emitter.reset();
+        effect.reset();
     }
 }
 
@@ -255,22 +255,22 @@ void BulletManager::RecordJustEvade(ColliderId attackId, std::uint64_t targetId,
 void BulletManager::EmitHitEffect(std::uint32_t styleIndex, const Vector3& position, const Vector3& direction,
     const Vector3& inheritedVelocity)
 {
-    if (styleIndex >= m_HitEffects.size() || styleIndex >= m_HitEmitters.size() ||
-        m_HitEffects[styleIndex].Layers.empty()) return;
-    std::unique_ptr<ParticleEmitter>& emitter = m_HitEmitters[styleIndex];
-    if (!emitter)
+    if (styleIndex >= m_HitEffectData.size() || styleIndex >= m_HitEffects.size() ||
+        m_HitEffectData[styleIndex].Emitters.empty()) return;
+    std::unique_ptr<ParticleEffect>& effect = m_HitEffects[styleIndex];
+    if (!effect)
     {
         // 作成に失敗した発射元も残し、同じ場面で作り直しと報告を繰り返さない。
-        emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
+        effect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
         std::string error;
-        if (!emitter->Initialize(m_HitEffects[styleIndex], error))
+        if (!effect->Initialize(m_HitEffectData[styleIndex], error))
         {
             OutputDebugStringA(("Bullet hit effect: " + error + "\n").c_str());
         }
     }
-    emitter->SetDirection(direction);
-    emitter->SetVelocity(inheritedVelocity);
-    emitter->EmitAt(position);
+    effect->SetDirection(direction);
+    effect->SetVelocity(inheritedVelocity);
+    effect->EmitAt(position);
 }
 
 void BulletManager::CollectInstances(BulletBlendMode blendMode)

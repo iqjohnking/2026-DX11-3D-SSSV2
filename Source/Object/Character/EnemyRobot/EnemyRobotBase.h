@@ -9,7 +9,7 @@
 #include "Object/Character/EnemyRobot/Action/EnemyRobotActionControllerBase.h"
 #include "Object/Character/EnemyRobot/Animation/EnemyRobotAnimationController.h"
 #include "Graphics/Animation/SkinningPalette.h"
-#include "Graphics/Particles/ParticleEmitter.h"
+#include "Graphics/Particles/ParticleEffect.h"
 #include "Object/Character/EnemyRobot/Data/EnemyRobotData.h"
 
 class Skeleton;
@@ -84,6 +84,6 @@ private:
     ColliderId m_HurtColliderId = 0;
     float m_HitFlashRemaining = 0.0f;
     EnemyRobotBodySettings m_Body{};
-    ParticleEmitter m_DeathParticles;
+    ParticleEffect m_DeathParticles;
     AudioSource m_MoveSound;
 };

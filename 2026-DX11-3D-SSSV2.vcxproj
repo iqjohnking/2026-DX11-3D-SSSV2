@@ -852,10 +852,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Particles\ParticleEffectData.h" />
     <ClInclude Include="Source\Graphics\Particles\ParticleEffectPresets.h" />
     <ClInclude Include="Source\Graphics\Particles\ParticleManager.h" />
-    <ClInclude Include="Source\Graphics\Particles\ParticleEmitter.h" />
+    <ClInclude Include="Source\Graphics\Particles\ParticleEffect.h" />
     <ClCompile Include="Source\Graphics\Particles\ParticleEffectPresets.cpp" />
     <ClCompile Include="Source\Graphics\Particles\ParticleManager.cpp" />
-    <ClCompile Include="Source\Graphics\Particles\ParticleEmitter.cpp" />
+    <ClCompile Include="Source\Graphics\Particles\ParticleEffect.cpp" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="shader\ParticlePS.hlsl">

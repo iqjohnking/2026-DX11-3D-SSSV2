@@ -1,6 +1,6 @@
 {
-    "formatVersion": 3,
-    "layerDefaults": {
+    "formatVersion": 4,
+    "emitterDefaults": {
         "textures": [],
         "burstCount": 0,
         "facing": "billboard",
@@ -84,7 +84,7 @@
         "inheritVelocity": 0.0,
         "mesh": ""
     },
-    "layers": {
+    "emitters": {
         "LucianDeathHalo": {
             "textures": [
                 "assets/texture/particle/lucian_death_halo_sheet.png"
@@ -1301,37 +1301,37 @@
     "effects": {
         "TrainingGateSmoke": {
             "loop": true,
-            "layers": [
+            "emitters": [
                 "TrainingGateSmoke"
             ]
         },
         "LucianDeath": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "LucianDeathHalo"
             ]
         },
         "RobotElectricArc": {
             "loop": true,
-            "layers": [
+            "emitters": [
                 "RobotElectricArc"
             ]
         },
         "SwordLightning": {
             "loop": true,
-            "layers": [
+            "emitters": [
                 "SwordLightning"
             ]
         },
         "RobotElectricCharge": {
             "loop": true,
-            "layers": [
+            "emitters": [
                 "RobotElectricCharge"
             ]
         },
         "RobotElectricDischarge": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "RobotElectricDischargeCore",
                 "RobotElectricDischarge",
                 "RobotElectricDischargeAfter"
@@ -1339,7 +1339,7 @@
         },
         "RobotExplosion": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "Sparks",
                 "RobotFire",
                 "FireDelayed",
@@ -1349,40 +1349,40 @@
         },
         "DroneMuzzle": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "DroneMuzzleFlash",
                 "DroneMuzzleSparks"
             ]
         },
         "BulletHit": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "BulletHitSparks",
                 "BulletHitFlash"
             ]
         },
         "DashShock": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "DashShockShell",
                 "DashShockShellInner"
             ]
         },
         "DashShockBack": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "DashShockShell"
             ]
         },
         "AirHeavyShockwave": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "AirHeavyShockRing"
             ]
         },
         "SwordHit": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "SwordHitSlash",
                 "HitSparks",
                 "HitFlash"
@@ -1390,20 +1390,20 @@
         },
         "DesertSandDrift": {
             "loop": true,
-            "layers": [
+            "emitters": [
                 "DesertSandDrift",
                 "DesertSandAir"
             ]
         },
         "HeavyChargeFull": {
             "loop": false,
-            "layers": [
+            "emitters": [
                 "HeavyChargeFullFlash"
             ]
         },
         "HeavyRushTrail": {
             "loop": true,
-            "layers": [
+            "emitters": [
                 "HeavyRushTrailWisp"
             ]
         }

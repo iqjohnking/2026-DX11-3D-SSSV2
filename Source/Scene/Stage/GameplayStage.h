@@ -6,7 +6,7 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include "Graphics/Particles/ParticleEmitter.h"
+#include "Graphics/Particles/ParticleEffect.h"
 #include "Scene/Stage/Area/StageAreaController.h"
 #include "Scene/Stage/CutsceneSystem.h"
 #include "Scene/Stage/Flow/StageFlowController.h"
@@ -75,7 +75,7 @@ private:
     StageFlowController m_FlowController;
     StageMechanismController m_Mechanisms;
     // 発射元だけが玩家に付いて動き、発射済みの沙は世界に残る。
-    std::unique_ptr<ParticleEmitter> m_WindEmitter;
+    std::unique_ptr<ParticleEffect> m_WindEffect;
     bool m_IsParticleGroundQueryReady = false;
 #if defined(_DEBUG)
     std::uint64_t m_AppliedSettingsRevision = 0;

@@ -15,7 +15,7 @@
 #include "Graphics/Material/Texture.h"
 #include "Graphics/Model/SphereMesh.h"
 #include "Graphics/Particles/ParticleEffectPresets.h"
-#include "Graphics/Particles/ParticleEmitter.h"
+#include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
 #include "Graphics/Model/StaticModel.h"
 
@@ -121,22 +121,22 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     std::shared_ptr<StaticModel> projectileModel = std::make_shared<StaticModel>();
     if (!projectileModel->Create(source, {texture}, error)) return false;
 
-    std::shared_ptr<ParticleEmitter> projectileHitEmitter;
+    std::shared_ptr<ParticleEffect> projectileHitEffect;
     if (!settings.Shooting.HitEffect.empty())
     {
-        ParticleEffectData hitEffect;
-        projectileHitEmitter = std::make_shared<ParticleEmitter>(ParticleManager::GetInstance());
-        if (!ParticleEffectPresets::Load(settings.Shooting.HitEffect, hitEffect, error) ||
-            !projectileHitEmitter->Initialize(hitEffect, error)) return false;
+        ParticleEffectData hitData;
+        projectileHitEffect = std::make_shared<ParticleEffect>(ParticleManager::GetInstance());
+        if (!ParticleEffectPresets::Load(settings.Shooting.HitEffect, hitData, error) ||
+            !projectileHitEffect->Initialize(hitData, error)) return false;
     }
 
-    std::unique_ptr<ParticleEmitter> muzzleEmitter;
+    std::unique_ptr<ParticleEffect> muzzleEffect;
     if (!settings.Shooting.MuzzleEffect.empty())
     {
-        ParticleEffectData muzzleEffect;
-        muzzleEmitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-        if (!ParticleEffectPresets::Load(settings.Shooting.MuzzleEffect, muzzleEffect, error) ||
-            !muzzleEmitter->Initialize(muzzleEffect, error))
+        ParticleEffectData muzzleData;
+        muzzleEffect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
+        if (!ParticleEffectPresets::Load(settings.Shooting.MuzzleEffect, muzzleData, error) ||
+            !muzzleEffect->Initialize(muzzleData, error))
         {
             return false;
         }
@@ -144,8 +144,8 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
 
     m_ProjectileModel = std::move(projectileModel);
     m_ProjectileShader = shader;
-    m_ProjectileHitEmitter = std::move(projectileHitEmitter);
-    m_MuzzleEmitter = std::move(muzzleEmitter);
+    m_ProjectileHitEffect = std::move(projectileHitEffect);
+    m_MuzzleEffect = std::move(muzzleEffect);
     m_SecondsUntilNextShot = 0.0f;
     m_IsContinuousFireEnabled = false;
     m_Settings = settings;
@@ -376,13 +376,13 @@ void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
 
     direction.Normalize();
     std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
-        shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction, faction, m_ProjectileHitEmitter);
+        shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction, faction, m_ProjectileHitEffect);
     projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
     objects.Add(projectile);
-    if (m_MuzzleEmitter)
+    if (m_MuzzleEffect)
     {
-        m_MuzzleEmitter->SetDirection(direction);
-        m_MuzzleEmitter->EmitAt(muzzle);
+        m_MuzzleEffect->SetDirection(direction);
+        m_MuzzleEffect->EmitAt(muzzle);
     }
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {

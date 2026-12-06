@@ -10,7 +10,7 @@
 
 #include "Object/Character/Lucian/Action/LucianActionController.h"
 
-class ParticleEmitter;
+class ParticleEffect;
 class Transform;
 class LucianSword;
 
@@ -35,11 +35,11 @@ public:
     void Stop();
 
 private:
-    using Emitters = std::map<std::string, std::vector<std::unique_ptr<ParticleEmitter>>>;
-    // 使用中の効果（循環・一回きりとも）。毎フレーム位置を合わせ、所有するAction・Phaseが終わったら止めて外す。発射元は m_Emitters が所有する。
+    using EffectPool = std::map<std::string, std::vector<std::unique_ptr<ParticleEffect>>>;
+    // 使用中の効果（循環・一回きりとも）。毎フレーム位置を合わせ、所有するAction・Phaseが終わったら止めて外す。エフェクトは m_EffectPool が所有する。
     struct ActiveEffect
     {
-        ParticleEmitter* Emitter = nullptr;
+        ParticleEffect* Effect = nullptr;
         DirectX::SimpleMath::Vector3 Offset{};
         std::uint64_t ActionSerial = 0;
         std::uint64_t PhaseSerial = 0;
@@ -49,6 +49,6 @@ private:
         float ExpiredSeconds = 0.0f;
     };
 
-    Emitters m_Emitters;
+    EffectPool m_EffectPool;
     std::vector<ActiveEffect> m_ActiveEffects;
 };

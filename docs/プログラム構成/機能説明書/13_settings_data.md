@@ -35,7 +35,7 @@ F3 欄列出現行編輯畫面可變更的範圍。已建立的物件何時套�
 | [gameplay_camera.json](../../../assets/settings/gameplay_camera.json) | [GameplayCameraSettingsLoader::Load](../../../Source/Camera/GameplayCameraSettingsLoader.h) → `GameplayCameraSettings` | Scene Contents 的 Hit camera shake 與 Camera occlusion fade 分別調整命中震動和地面、地形、敵人三組淡化。Area Profile 在關卡設定調整 | [4.5、4.8 攝影機](04_camera.md) · [12.4 編輯](12_editor_debug.md) |
 | [building_colliders.json](../../../assets/settings/building_colliders.json) | [StageBuildingCollisionLoader::Load](../../../Source/Object/Terrain/StageBuildingCollisionLoader.h) → 每個模型編號對應的 `std::vector<StageBuildingCollisionShape>` | 碰撞盒及斜坡定義直接編輯檔案。F3 調整的建築 Transform 寫在關卡設定 | [8.7 建築碰撞](08_collision_terrain.md) · [12.3 Inspector](12_editor_debug.md) |
 | [footprints.json](../../../assets/settings/footprints.json) | [FootprintSettingsLoader::Load](../../../Source/Graphics/Passes/FootprintSettingsLoader.h) → `FootprintSettings` | F3 的 Footprints 可即時調整並儲存 depth、rimHeight、darken，也可重讀共用設定。關卡設定的 Sand terrain 控制單一關卡是否顯示足跡 | [6.9 沙地足跡](06_rendering.md) |
-| [particles.json](../../../assets/settings/particles.json) | [ParticleEffectPresets::Load](../../../Source/Graphics/Particles/ParticleEffectPresets.h) → `ParticleEffectData`。F3 編輯稿使用 `ParticleEffectPresets::Document` | Scene Contents → Particle effects 可調發射、壽命、形狀、顏色、運動、繪製和循環，包括 Cross 與 TriPlane 的旋轉。層的增刪和排列直接編輯檔案 | [7.1～7.3、7.7 粒子](07_effects.md) |
+| [particles.json](../../../assets/settings/particles.json) | [ParticleEffectPresets::Load](../../../Source/Graphics/Particles/ParticleEffectPresets.h) → `ParticleEffectData`。F3 編輯稿使用 `ParticleEffectPresets::Document` | Scene Contents → Particle effects 可調發射、壽命、形狀、顏色、運動、繪製和循環，包括 Cross 與 TriPlane 的旋轉。發射器的增刪和排列直接編輯檔案 | [7.1～7.3、7.7 粒子](07_effects.md) |
 
 ## 13.4 UI、音效與場景流程
 
@@ -82,6 +82,6 @@ F3 欄列出現行編輯畫面可變更的範圍。已建立的物件何時套�
 | 敵人設定、敵人動畫、彈幕配置 | 儲存後重啟關卡 |
 | 敵方子彈外觀 | 儲存時套用。彈幕配置在建立敵人時讀取 |
 | 繪圖、Gameplay Camera、Hit stop、Combat HUD | 編輯中可在執行畫面確認 |
-| 粒子 | 層的變更會套用給共用該層的發射元，已發射的粒子會保留。Reload 會清除畫面上的粒子。既有發射元的層組成或循環變更須重啟關卡。同一路徑的貼圖或模型被替換時，須重啟遊戲 |
+| 粒子 | 發射器的變更會套用給用同一設定建立的發射器，已發射的粒子會保留。Reload 會清除畫面上的粒子。既有特效的發射器組成或循環變更須重啟關卡。同一路徑的貼圖或模型被替換時，須重啟遊戲 |
 
 相關操作見[第 12 章 編輯與偵錯工具](12_editor_debug.md)。

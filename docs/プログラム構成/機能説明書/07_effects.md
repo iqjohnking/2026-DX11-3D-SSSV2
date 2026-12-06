@@ -1,24 +1,24 @@
 # 第 7 章　粒子、劍光與演出
 
-角色、敵人與子彈只決定「何時、在哪裡」播放特效；粒子由 `ParticleManager` 統一持有、更新與繪製。粒子與劍光都畫在 HDR 畫面內，會參與 Bloom。特效資料在 [particles.json](../../../assets/settings/particles.json)，劍光在 [sword_trails.json](../../../assets/settings/sword_trails.json)。
+角色、敵人與子彈只決定「何時、在哪裡」播放特效；`ParticleManager` 持有所有發射器（Emitter），每個發射器持有自己發出的粒子，由 Manager 統一更新與繪製。粒子與劍光都畫在 HDR 畫面內，會參與 Bloom。特效資料在 [particles.json](../../../assets/settings/particles.json)，劍光在 [sword_trails.json](../../../assets/settings/sword_trails.json)。
 
 ## 7.1 命名特效與發射方式
 
-一個特效名稱對應多個粒子層（例如爆炸 = 火焰 + 煙 + 火花 + 碎片）。可以單次爆發，也可以持續發射。停止發射或發射者被刪除後，已經生成的粒子仍會播完。
+一個特效（`ParticleEffect`）由多個發射器組成（例如爆炸 = 火焰 + 煙 + 火花 + 碎片），每個發射器發一種粒子。可以單次爆發，也可以持續發射。停止發射或發射者被刪除後，已經生成的粒子仍會播完。
 
-- **使用技巧**：資料驅動的多層特效（layers 組成 effects）；Emitter 與粒子的生命週期分開，所以敵人刪除後爆炸還在；單幀補發次數有上限（64 次），避免卡頓後一次噴出過量粒子。
-- **設定**：`layerDefaults`、`layers`、`effects`、`loop`、`burstCount`、`spawnInterval`、`spawnCount`、`maxParticles`（`particles.json`）。[第 13 章](13_settings_data.md)
+- **使用技巧**：資料驅動的多發射器特效（emitters 組成 effects，同一個發射器設定可被多個特效共用）；發射器與粒子的生命週期分開，所以敵人刪除後爆炸還在；單幀補發次數有上限（64 次），避免卡頓後一次噴出過量粒子。
+- **設定**：`emitterDefaults`、`emitters`、`effects`、`loop`、`burstCount`、`spawnInterval`、`spawnCount`、`maxParticles`（`particles.json`）。[第 13 章](13_settings_data.md)
 - **限制**：切換關卡時粒子會被清空。
-- **實作**：[ParticleEffectPresets.cpp](../../../Source/Graphics/Particles/ParticleEffectPresets.cpp)、[ParticleEmitter.cpp](../../../Source/Graphics/Particles/ParticleEmitter.cpp)、[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
+- **實作**：[ParticleEffectPresets.cpp](../../../Source/Graphics/Particles/ParticleEffectPresets.cpp)、[ParticleEffect.cpp](../../../Source/Graphics/Particles/ParticleEffect.cpp)、[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
 ## 7.2 粒子的生成與運動
 
 每顆粒子出生時隨機決定位置、延遲、初速度、壽命、大小與旋轉，之後受重力與阻力影響移動，顏色與大小從起始值漸變到結束值，並可淡入淡出。
 
 - **使用技巧**：初速度分布有各軸範圍、球形、半球形；重力為負值可讓煙往上飄；阻力讓噴出的粒子逐漸慢下來；出生延遲可做出「先爆炸、後冒煙」的層次。
-- **發射方向**：`ParticleEmitter::SetRotation` 會旋轉之後發射的出生範圍與初速度，粒子發射後留在世界上（和 7.3 的骨骼掛接不同，掛接是整群跟著走）。Lucian 的動作事件特效會自動帶入角色朝向。
+- **發射方向**：`ParticleEffect::SetRotation` 會旋轉之後發射的出生範圍與初速度，粒子發射後留在世界上（和 7.3 的骨骼掛接不同，掛接是整群跟著走）。Lucian 的動作事件特效會自動帶入角色朝向。
 - **變化曲線**：大小用 scaleCurve、淡出用 alphaCurve，可選 linear、easeIn、easeOut、smoothStep；顏色仍依「年齡 ÷ 壽命」線性插值。startScaleAxes／endScaleAxes 是各軸倍率（板子 x 寬、y 高；模型 xyz）。
-- **設定**：`layers`、`velocityDistribution`、`speed`、`spawnRadius`、`spawnHeight`、`spawnDelay`、`lifeTime`、`gravity`、`drag`、`startColor`、`endColor`、`startScale`、`endScale`、`startScaleAxes`、`endScaleAxes`、`scaleCurve`、`alphaCurve`、`fadeInEnd`、`fadeOutStart`（`particles.json`）。[第 13 章](13_settings_data.md)
+- **設定**：`emitters`、`velocityDistribution`、`speed`、`spawnRadius`、`spawnHeight`、`spawnDelay`、`lifeTime`、`gravity`、`drag`、`startColor`、`endColor`、`startScale`、`endScale`、`startScaleAxes`、`endScaleAxes`、`scaleCurve`、`alphaCurve`、`fadeInEnd`、`fadeOutStart`（`particles.json`）。[第 13 章](13_settings_data.md)
 - **限制**：粒子沒有物理碰撞；沙漠循環風沙使用關卡風向與地面高度查詢。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
@@ -26,11 +26,11 @@
 
 貼圖粒子可面向鏡頭、沿速度拉長，或使用兩片、三片交叉平面。也可用低模繪製粒子。貼圖支援圖集動畫。火焰、電弧用加算混合，煙用一般透明。粒子可以掛在骨骼上跟著移動。
 
-- **使用技巧**：Billboard（永遠面向鏡頭）；Cross（兩片互相垂直的平面，可繞兩片的交線旋轉）；TriPlane（三片共用中心的 XY、XZ、YZ 平面，可一起旋轉）；Velocity（沿移動方向拉長的板子，速度線、火花拖尾用，velocityStretch 是每單位速度加長多少）；Mesh（用 mesh 指定的低模，依發射時的方向擺放，rotation 是繞模型 Y 軸的旋轉）；Sprite Atlas 動畫（依欄列切格，可依壽命推進、循環播放或隨機固定一格）；uvScroll（貼圖隨時間流動並重複貼，只能用在沒有切格的層）；Additive／Alpha Blending，深度只讀不寫；softDistance（離牆面、地面越近越透明，避免切邊）；followSeconds（發射後這段秒數內跟著 Emitter 移動，之後留在原地，例如衝刺的氣壓殼先被角色往前推再被穿過；角色的 Effect 事件會在所屬 Action／Phase 結束前持續更新 Emitter 位置）；骨骼掛接（把 Emitter 的局部座標乘上骨骼算出的矩陣，例如近戰敵人的電極）。
-- **繪製方式**：板子在 CPU 算好世界座標的頂點，同樣的貼圖、混色、貼法、柔和距離的連續粒子合成一次繪製；模型粒子逐顆繪製。著色器是 `ParticleEffectVS`／`ParticleEffectPS`。
-- **設定**：`layers`、`facing`、`crossRollDegrees`、`triPlaneRotationDegrees`、`mesh`、`velocityStretch`、`uvScroll`、`softDistance`、`followSeconds`、`atlasColumns`、`atlasRows`、`frameCount`、`randomAtlasFrame`、`animationLoopSeconds`、`additive`（`particles.json`）。[第 13 章](13_settings_data.md)
-- **調整流程（Debug）**：在 F3 的 Scene Contents → Particle effects 選擇效果與層。每層可依發射與壽命、形狀與貼圖、運動與旋轉等分組調整。`Play on player` 可試播編輯中的設定，`Preview offset` 可調整試播位置，循環試播可按 `Stop`。共用層會標示 `[Shared]`。[儲存與生效時機](13_settings_data.md#136-儲存與重讀)
-- **限制**：透明粒子沒有由遠到近排序，重疊時可能有順序錯誤；不同貼圖的粒子交錯排列時，合批效果會變差。
+- **使用技巧**：Billboard（永遠面向鏡頭）；Cross（兩片互相垂直的平面，可繞兩片的交線旋轉）；TriPlane（三片共用中心的 XY、XZ、YZ 平面，可一起旋轉）；Velocity（沿移動方向拉長的板子，速度線、火花拖尾用，velocityStretch 是每單位速度加長多少）；Mesh（用 mesh 指定的低模，依發射時的方向擺放，rotation 是繞模型 Y 軸的旋轉）；Sprite Atlas 動畫（依欄列切格，可依壽命推進、循環播放或隨機固定一格）；uvScroll（貼圖隨時間流動並重複貼，只能用在沒有切格的發射器）；Additive／Alpha Blending，深度只讀不寫；softDistance（離牆面、地面越近越透明，避免切邊）；followSeconds（發射後這段秒數內跟著特效移動，之後留在原地，例如衝刺的氣壓殼先被角色往前推再被穿過；角色的 Effect 事件會在所屬 Action／Phase 結束前持續更新特效位置）；骨骼掛接（把特效的局部座標乘上骨骼算出的矩陣，例如近戰敵人的電極）。
+- **繪製方式**：每幀把所有發射器的粒子一起依離鏡頭的距離由遠到近排序再畫，不同發射器、不同特效的半透明粒子也能正確前後重疊。板子在 CPU 算好世界座標的頂點，排序後相鄰且貼圖、混色、貼法、柔和距離相同的粒子合成一次繪製；模型粒子逐顆繪製。著色器是 `ParticleEffectVS`／`ParticleEffectPS`。
+- **設定**：`emitters`、`facing`、`crossRollDegrees`、`triPlaneRotationDegrees`、`mesh`、`velocityStretch`、`uvScroll`、`softDistance`、`followSeconds`、`atlasColumns`、`atlasRows`、`frameCount`、`randomAtlasFrame`、`animationLoopSeconds`、`additive`（`particles.json`）。[第 13 章](13_settings_data.md)
+- **調整流程（Debug）**：在 F3 的 Scene Contents → Particle effects 選擇效果與發射器。每個發射器可依發射與壽命、形狀與貼圖、運動與旋轉等分組調整。`Play on player` 可試播編輯中的設定，`Preview offset` 可調整試播位置，循環試播可按 `Stop`。被多個特效共用的發射器會標示 `[Shared]`。[儲存與生效時機](13_settings_data.md#136-儲存與重讀)
+- **限制**：排序以粒子中心為準，大片粒子互相穿插時仍可能看出順序錯誤；不同貼圖的粒子遠近交錯時會被拆成較多次繪製。
 - **實作**：[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)
 
 ## 7.4 劍光軌跡
@@ -65,7 +65,7 @@
 
 風沙發射元跟隨玩家，已發射粒子留在世界中，依關卡風向移動。每顆粒子的中心依高度場更新高度，板面保持水平並沿速度方向伸長；Soft Particle 使用場景深度淡化地面交界。貼圖是 4 種外觀 × 8 格的柔邊砂塵圖集，每顆粒子以 randomAtlasRow 隨機選一列，壽命中依序播放該列，形狀一邊流動一邊變化。
 
-- **設定**：`wind.directionDegrees`、`wind.effect`（`assets/stage/*.json`）。`effects.DesertSandDrift`、`layers.DesertSandDrift`、`layers.DesertSandAir`（`particles.json`）。[第 13 章](13_settings_data.md)
+- **設定**：`wind.directionDegrees`、`wind.effect`（`assets/stage/*.json`）。`effects.DesertSandDrift`、`emitters.DesertSandDrift`、`emitters.DesertSandAir`（`particles.json`）。[第 13 章](13_settings_data.md)
 - **限制**：地面追蹤目前使用高度場；長板在沙丘坡面可能被地形遮住。F3 調整地形後的查詢同步仍待確認。
 - **實作**：[GameplayStage.cpp](../../../Source/Scene/Stage/GameplayStage.cpp)、[ParticleManager.cpp](../../../Source/Graphics/Particles/ParticleManager.cpp)、[ParticleEffectPS.hlsl](../../../shader/ParticleEffectPS.hlsl)
 

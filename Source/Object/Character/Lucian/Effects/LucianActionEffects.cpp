@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "Graphics/Particles/ParticleEffectPresets.h"
-#include "Graphics/Particles/ParticleEmitter.h"
+#include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
@@ -43,38 +43,38 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
 {
     if (!LucianDataLoader::ValidateEventResources(actionSettingsSet, error)) return false;
 
-    Emitters eventEffectEmitters;
+    EffectPool eventEffects;
     for (const LucianActionSettings& actionSettings : actionSettingsSet.GetAllActionSettings())
     {
         std::map<std::string, std::size_t> countsInAction;
         // 一つのActionの中で同じ名前を使う数だけ発射元を用意する。
-        const auto addEmitter = [&](const std::string& name)
+        const auto addEffect = [&](const std::string& name)
         {
-            std::vector<std::unique_ptr<ParticleEmitter>>& emitters = eventEffectEmitters[name];
-            if (++countsInAction[name] <= emitters.size()) return true;
+            std::vector<std::unique_ptr<ParticleEffect>>& effects = eventEffects[name];
+            if (++countsInAction[name] <= effects.size()) return true;
 
-            ParticleEffectData effect;
-            std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-            if (!ParticleEffectPresets::Load(name, effect, error) || !emitter->Initialize(effect, error))
+            ParticleEffectData data;
+            std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
+            if (!ParticleEffectPresets::Load(name, data, error) || !effect->Initialize(data, error))
             {
                 error = "Lucian event Effect:" + name + ": " + error;
                 return false;
             }
-            emitters.push_back(std::move(emitter));
+            effects.push_back(std::move(effect));
             return true;
         };
         for (const LucianActionEventDefinition& event : actionSettings.Events)
         {
             if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
-                !addEmitter(std::string(GetLucianActionEventResourceName(event.Name)))) return false;
+                !addEffect(std::string(GetLucianActionEventResourceName(event.Name)))) return false;
         }
         // 溜めを放した後の詰め寄りの間に出すエフェクトも、イベントと同じ発射元から出す。
         for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
         {
-            if (!level.RushEffect.empty() && !addEmitter(level.RushEffect)) return false;
+            if (!level.RushEffect.empty() && !addEffect(level.RushEffect)) return false;
         }
     }
-    m_Emitters = std::move(eventEffectEmitters);
+    m_EffectPool = std::move(eventEffects);
     return true;
 }
 
@@ -87,12 +87,12 @@ void LucianActionEffects::Update(std::span<const LucianActionController::EffectS
     // Phase だけが終わったものは lingerSeconds の間は発射を続ける。Action が変わったとき（中断を含む）は続けない。
     for (std::vector<ActiveEffect>::iterator it = m_ActiveEffects.begin(); it != m_ActiveEffects.end();)
     {
-        if (it->Emitter && !IsEffectExpired(it->ActionSerial, it->PhaseSerial, actionSerial, phaseSerial))
+        if (it->Effect && !IsEffectExpired(it->ActionSerial, it->PhaseSerial, actionSerial, phaseSerial))
         {
             ++it;
             continue;
         }
-        if (it->Emitter && it->ActionSerial == actionSerial && it->LingerSeconds > 0.0f)
+        if (it->Effect && it->ActionSerial == actionSerial && it->LingerSeconds > 0.0f)
         {
             it->ExpiredSeconds += deltaTime;
             if (it->ExpiredSeconds < it->LingerSeconds)
@@ -101,9 +101,9 @@ void LucianActionEffects::Update(std::span<const LucianActionController::EffectS
                 continue;
             }
         }
-        if (it->Emitter)
+        if (it->Effect)
         {
-            it->Emitter->Stop();
+            it->Effect->Stop();
         }
         it = m_ActiveEffects.erase(it);
     }
@@ -124,53 +124,53 @@ void LucianActionEffects::Update(std::span<const LucianActionController::EffectS
     };
     for (const LucianActionController::EffectStart& start : starts)
     {
-        const Emitters::iterator found = m_Emitters.find(start.EffectName);
-        if (found == m_Emitters.end())
+        const EffectPool::iterator found = m_EffectPool.find(start.EffectName);
+        if (found == m_EffectPool.end())
         {
             continue;
         }
         // 使用中でない発射元を使う。同名のエフェクトを重ねても、位置と発射を取り合わない。
-        ParticleEmitter* idleEmitter = nullptr;
-        for (const std::unique_ptr<ParticleEmitter>& candidate : found->second)
+        ParticleEffect* idleEffect = nullptr;
+        for (const std::unique_ptr<ParticleEffect>& candidate : found->second)
         {
             const bool isInUse = std::any_of(m_ActiveEffects.begin(), m_ActiveEffects.end(),
-                [&candidate](const ActiveEffect& active) { return active.Emitter == candidate.get(); });
+                [&candidate](const ActiveEffect& active) { return active.Effect == candidate.get(); });
             if (candidate && !isInUse)
             {
-                idleEmitter = candidate.get();
+                idleEffect = candidate.get();
                 break;
             }
         }
-        if (!idleEmitter)
+        if (!idleEffect)
         {
             continue;
         }
-        ParticleEmitter& emitter = *idleEmitter;
+        ParticleEffect& effect = *idleEffect;
         Vector3 position;
         Quaternion rotation;
         resolvePose(start.Attach, start.Offset, position, rotation);
-        emitter.SetRotation(rotation);
-        emitter.Play(position);
-        // 一回きりのエフェクトも所有者が終わるまで位置を更新し、followSeconds の層の粒子を主役へ追従させる。
+        effect.SetRotation(rotation);
+        effect.Play(position);
+        // 一回きりのエフェクトも所有者が終わるまで位置を更新し、followSeconds の発射元の粒子を主役へ追従させる。
         // 同じフレームで要求元のPhaseが終わっていれば、開始時の発射だけにする（lingerSeconds があれば続ける）。
         if (IsEffectExpired(start.ActionSerial, start.PhaseSerial, actionSerial, phaseSerial) && start.LingerSeconds <= 0.0f)
         {
-            emitter.Stop();
+            effect.Stop();
         }
         else
         {
-            m_ActiveEffects.push_back({&emitter, start.Offset, start.ActionSerial, start.PhaseSerial, start.Attach, start.LingerSeconds, 0.0f});
+            m_ActiveEffects.push_back({&effect, start.Offset, start.ActionSerial, start.PhaseSerial, start.Attach, start.LingerSeconds, 0.0f});
         }
     }
     for (const ActiveEffect& active : m_ActiveEffects)
     {
-        if (active.Emitter)
+        if (active.Effect)
         {
             Vector3 position;
             Quaternion rotation;
             resolvePose(active.Attach, active.Offset, position, rotation);
-            active.Emitter->SetPosition(position);
-            active.Emitter->SetRotation(rotation);
+            active.Effect->SetPosition(position);
+            active.Effect->SetRotation(rotation);
         }
     }
 }
@@ -181,9 +181,9 @@ void LucianActionEffects::Stop()
 {
     for (const ActiveEffect& active : m_ActiveEffects)
     {
-        if (active.Emitter)
+        if (active.Effect)
         {
-            active.Emitter->Stop();
+            active.Effect->Stop();
         }
     }
     m_ActiveEffects.clear();

@@ -14,7 +14,7 @@
 #include "Graphics/Projectiles/BulletStyleSettings.h"
 #include "Graphics/Particles/ParticleEffectData.h"
 
-class ParticleEmitter;
+class ParticleEffect;
 class CollisionSystem;
 
 // 世界を飛ぶ弾一発の状態。距離はワールド単位、時間は秒。外見は StyleIndex で選ぶ。
@@ -72,7 +72,7 @@ private:
     BulletManager();
     Bullet* FindBullet(ColliderId id);
     // 種類の命中特效を位置に出す。粒子の発射元は場面ごとに初回だけ作る。
-    // direction は効果の局所 +X を向ける正規化済みの向き。inheritedVelocity は各層の inheritVelocity の割合で粒子の初速へ足す。
+    // direction は効果の局所 +X を向ける正規化済みの向き。inheritedVelocity は各発射元の inheritVelocity の割合で粒子の初速へ足す。
     void EmitHitEffect(std::uint32_t styleIndex, const DirectX::SimpleMath::Vector3& position,
         const DirectX::SimpleMath::Vector3& direction, const DirectX::SimpleMath::Vector3& inheritedVelocity);
     // 指定した重ね方の弾だけを描画用の配列へ集める。
@@ -82,9 +82,9 @@ private:
     // 描画用の配列は毎フレーム作り直し、容量だけを使い回す。
     std::vector<BulletInstanceData> m_Instances;
     BulletRenderer m_Renderer;
-    // 種類と同じ添字。エフェクト名が空の種類は Layers が空。
-    std::vector<ParticleEffectData> m_HitEffects;
+    // 種類と同じ添字。エフェクト名が空の種類は Emitters が空。
+    std::vector<ParticleEffectData> m_HitEffectData;
     // ParticleManager::Clear で発射元が無効になるため、Clear で捨てて次の命中で作り直す。
-    std::vector<std::unique_ptr<ParticleEmitter>> m_HitEmitters;
+    std::vector<std::unique_ptr<ParticleEffect>> m_HitEffects;
     std::mt19937 m_Random{std::random_device{}()};
 };

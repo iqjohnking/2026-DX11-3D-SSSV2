@@ -40,20 +40,20 @@ bool StageDoor::Initialize(const StageDoorDefinition& definition, std::string& e
         error = SmokeContext(definition) + " must name a looping effect.";
         return false;
     }
-    std::vector<std::unique_ptr<ParticleEmitter>> emitters;
+    std::vector<std::unique_ptr<ParticleEffect>> effects;
     for (const Vector3& position : definition.SmokePositions)
     {
-        std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-        if (!emitter->Initialize(data, error))
+        std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
+        if (!effect->Initialize(data, error))
         {
             error = SmokeContext(definition) + ": " + error;
             return false;
         }
-        emitter->SetPosition(position);
-        emitters.push_back(std::move(emitter));
+        effect->SetPosition(position);
+        effects.push_back(std::move(effect));
     }
     m_Definition = definition;
-    m_SmokeEmitters = std::move(emitters);
+    m_SmokeEffects = std::move(effects);
     m_Door.reset();
     m_Elapsed = 0.0f;
     m_IsOpening = false;
@@ -70,10 +70,10 @@ void StageDoor::Open(std::weak_ptr<ObjectBase> door)
     m_Elapsed = 0.0f;
     m_IsOpening = true;
     // 煙の発射元は床の継ぎ目に固定し、扉が沈んでも一緒に下げない。
-    for (const std::unique_ptr<ParticleEmitter>& emitter : m_SmokeEmitters)
+    for (const std::unique_ptr<ParticleEffect>& effect : m_SmokeEffects)
     {
-        const Vector3 position = emitter->GetPosition();
-        emitter->Play(position);
+        const Vector3 position = effect->GetPosition();
+        effect->Play(position);
     }
 }
 
@@ -86,9 +86,9 @@ void StageDoor::Update(float realDeltaTime)
     Place(isOpen ? 1.0f : m_Elapsed / m_Definition.OpenSeconds, m_Elapsed);
     if (isOpen)
     {
-        for (const std::unique_ptr<ParticleEmitter>& emitter : m_SmokeEmitters)
+        for (const std::unique_ptr<ParticleEffect>& effect : m_SmokeEffects)
         {
-            emitter->Stop();
+            effect->Stop();
         }
         m_IsOpening = false;
     }
@@ -98,10 +98,10 @@ void StageDoor::Finish()
 {
     if (!m_IsOpening) return;
 
-    for (const std::unique_ptr<ParticleEmitter>& emitter : m_SmokeEmitters)
+    for (const std::unique_ptr<ParticleEffect>& effect : m_SmokeEffects)
     {
-        emitter->Stop();
-        emitter->ClearParticles();
+        effect->Stop();
+        effect->ClearParticles();
     }
     Place(1.0f, m_Definition.OpenSeconds);
     m_IsOpening = false;

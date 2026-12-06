@@ -358,10 +358,10 @@ ParticleManager::ParticleManager() = default;
 
 ParticleManager::~ParticleManager() = default;
 
-ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEffectLayerData& layer, std::string& error)
+ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEmitterData& data, std::string& error)
 {
     Emitter emitter;
-    if (!PrepareEmitter(layer, emitter, error) || !CreateDrawResources(error)) return kInvalidEmitter;
+    if (!PrepareEmitter(data, emitter, error) || !CreateDrawResources(error)) return kInvalidEmitter;
 
     const EmitterId id = m_NextEmitter++;
     m_Emitters.emplace(id, std::move(emitter));
@@ -369,17 +369,17 @@ ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEffectLa
 }
 
 #if defined(_DEBUG)
-bool ParticleManager::ReloadLayers(const std::map<std::string, ParticleEffectLayerData>& layers, bool isFileReload, std::string& message)
+bool ParticleManager::ReloadEmitterDefinitions(const std::map<std::string, ParticleEmitterData>& definitions, bool isFileReload, std::string& message)
 {
     // 全部の発射元の素材を読めてから差し替える。途中で失敗したら何も変えない。
     std::vector<std::pair<EmitterId, Emitter>> prepared;
     std::size_t missingCount = 0;
     for (const auto& [id, emitter] : m_Emitters)
     {
-        if (emitter.LayerName.empty()) continue;
+        if (emitter.DefinitionName.empty()) continue;
 
-        const std::map<std::string, ParticleEffectLayerData>::const_iterator found = layers.find(emitter.LayerName);
-        if (found == layers.end())
+        const std::map<std::string, ParticleEmitterData>::const_iterator found = definitions.find(emitter.DefinitionName);
+        if (found == definitions.end())
         {
             missingCount += isFileReload ? 1 : 0;
             continue;
@@ -387,7 +387,7 @@ bool ParticleManager::ReloadLayers(const std::map<std::string, ParticleEffectLay
         Emitter next;
         if (!PrepareEmitter(found->second, next, message))
         {
-            message = "Layer " + emitter.LayerName + ": " + message;
+            message = "Emitter " + emitter.DefinitionName + ": " + message;
             return false;
         }
         prepared.emplace_back(id, std::move(next));
@@ -399,6 +399,13 @@ bool ParticleManager::ReloadLayers(const std::map<std::string, ParticleEffectLay
         emitter.Textures = std::move(next.Textures);
         emitter.Mesh = std::move(next.Mesh);
         emitter.BurstCount = next.BurstCount;
+        // 残す粒子が前の設定で選んだ行・コマを、新しいアトラスの範囲に収める。行を選ばない設定なら 0 行目へ戻す。
+        for (Particle& particle : emitter.Particles)
+        {
+            particle.AtlasRow = emitter.Settings.IsAtlasRowRandom
+                ? std::clamp(particle.AtlasRow, 0, std::max(emitter.Settings.AtlasRows - 1, 0)) : 0;
+            particle.AtlasFrame = std::clamp(particle.AtlasFrame, 0, std::max(emitter.Settings.FrameCount - 1, 0));
+        }
     }
     // ファイルからの読み直しでは、古い設定で作った粒子（画像・コマの番号）を消す。
     // 編集中の反映では消さず、出ている粒子のまま変化を見せる（描画は画像番号を範囲内に丸める）。
@@ -412,7 +419,7 @@ bool ParticleManager::ReloadLayers(const std::map<std::string, ParticleEffectLay
     message = "Reloaded " + std::to_string(prepared.size()) + " particle emitters.";
     if (missingCount > 0)
     {
-        message += " " + std::to_string(missingCount) + " use layers no longer in the file and were left unchanged.";
+        message += " " + std::to_string(missingCount) + " use emitters no longer in the file and were left unchanged.";
     }
     return true;
 }
@@ -430,9 +437,9 @@ void ParticleManager::SetEmitterPosition(EmitterId emitter, const Vector3& posit
     if (source.Settings.FollowSeconds > 0.0f && !source.AttachmentTransform && position != source.Position)
     {
         const Vector3 delta = position - source.Position;
-        for (Particle& particle : m_Particles)
+        for (Particle& particle : source.Particles)
         {
-            if (particle.Emitter == emitter && particle.Age < source.Settings.FollowSeconds)
+            if (particle.Age < source.Settings.FollowSeconds)
             {
                 particle.Position += delta;
             }
@@ -485,12 +492,12 @@ void ParticleManager::Emit(EmitterId emitter, std::size_t count)
     }
 
     Emitter& source = m_Emitters.at(emitter);
-    const std::size_t remaining =
-        (source.Settings.MaxParticles > source.AliveCount) ? source.Settings.MaxParticles - source.AliveCount : 0;
+    const std::size_t alive = source.Particles.size();
+    const std::size_t remaining = (source.Settings.MaxParticles > alive) ? source.Settings.MaxParticles - alive : 0;
     const std::size_t spawnCount = std::min(count, remaining);
     for (std::size_t i = 0; i < spawnCount; ++i)
     {
-        SpawnParticle(emitter);
+        SpawnParticle(source);
     }
 }
 
@@ -535,60 +542,59 @@ void ParticleManager::Update(float deltaTime)
         }
     }
 
-    for (std::size_t i = 0; i < m_Particles.size();)
+    for (auto& [emitterId, emitter] : m_Emitters)
     {
-        Particle& particle = m_Particles[i];
-        float particleDeltaTime = deltaTime;
-        if (particle.SpawnDelay > 0.0f)
+        const ParticleEmitterSettings& settings = emitter.Settings;
+        std::vector<Particle>& particles = emitter.Particles;
+        for (std::size_t i = 0; i < particles.size();)
         {
-            const float elapsed = std::min(particle.SpawnDelay, particleDeltaTime);
-            particle.SpawnDelay -= elapsed;
-            particleDeltaTime -= elapsed;
+            Particle& particle = particles[i];
+            float particleDeltaTime = deltaTime;
             if (particle.SpawnDelay > 0.0f)
             {
-                ++i;
+                const float elapsed = std::min(particle.SpawnDelay, particleDeltaTime);
+                particle.SpawnDelay -= elapsed;
+                particleDeltaTime -= elapsed;
+                if (particle.SpawnDelay > 0.0f)
+                {
+                    ++i;
+                    continue;
+                }
+            }
+            particle.Age += particleDeltaTime;
+            if (particle.Age >= particle.LifeTime)
+            {
+                particle = std::move(particles.back());
+                particles.pop_back();
                 continue;
             }
-        }
-        particle.Age += particleDeltaTime;
-        if (particle.Age >= particle.LifeTime)
-        {
-            std::size_t& aliveCount = m_Emitters.at(particle.Emitter).AliveCount;
-            if (aliveCount > 0)
-            {
-                --aliveCount;
-            }
-            particle = std::move(m_Particles.back());
-            m_Particles.pop_back();
-            continue;
-        }
 
-        const Emitter& emitter = m_Emitters.at(particle.Emitter);
-        const ParticleEmitterSettings& settings = emitter.Settings;
-        particle.Velocity.y -= settings.Gravity * particleDeltaTime;
-        if (settings.Drag > 0.0f)
-        {
-            particle.Velocity *= std::exp(-settings.Drag * particleDeltaTime);
-        }
-        particle.Position += particle.Velocity * particleDeltaTime;
-        // 地面の起伏に沿わせる。地面の外では高さを変えずに進む。
-        if (settings.IsGroundFollowEnabled && m_GroundHeightQuery && !emitter.AttachmentTransform)
-        {
-            if (const std::optional<float> ground = m_GroundHeightQuery(particle.Position.x, particle.Position.z))
+            particle.Velocity.y -= settings.Gravity * particleDeltaTime;
+            if (settings.Drag > 0.0f)
             {
-                particle.Position.y = *ground + particle.GroundOffset;
+                particle.Velocity *= std::exp(-settings.Drag * particleDeltaTime);
             }
+            particle.Position += particle.Velocity * particleDeltaTime;
+            // 地面の起伏に沿わせる。地面の外では高さを変えずに進む。
+            if (settings.IsGroundFollowEnabled && m_GroundHeightQuery && !emitter.AttachmentTransform)
+            {
+                if (const std::optional<float> ground = m_GroundHeightQuery(particle.Position.x, particle.Position.z))
+                {
+                    particle.Position.y = *ground + particle.GroundOffset;
+                }
+            }
+            particle.Rotation += particle.RotationSpeed * particleDeltaTime;
+            ++i;
         }
-        particle.Rotation += particle.RotationSpeed * particleDeltaTime;
-        ++i;
     }
     std::erase_if(m_Emitters,
-                  [](const std::pair<const EmitterId, Emitter>& entry) { return !entry.second.IsRegistered && entry.second.AliveCount == 0; });
+                  [](const std::pair<const EmitterId, Emitter>& entry) { return !entry.second.IsRegistered && entry.second.Particles.empty(); });
 }
 
 void ParticleManager::Draw()
 {
-    if (!m_Shader || !m_VertexBuffer || !m_DrawBuffer || m_Particles.empty()) return;
+    // ----- 描画できるか -----
+    if (!m_Shader || !m_VertexBuffer || !m_DrawBuffer) return;
 
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
@@ -596,8 +602,36 @@ void ParticleManager::Draw()
     ID3D11DeviceContext* context = renderer->GetContext();
     if (!context) return;
 
+    const Vector3 cameraPosition = renderer->GetCameraPosition();
+    const Matrix& view = renderer->GetViewMatrix();
+
+    // ----- 描く順番 -----
+    // 半透明が正しく重なるよう、発射元をまたいで全粒子をカメラから遠い順に並べる。
+    m_DrawOrder.clear();
+    for (const auto& [emitterId, emitter] : m_Emitters)
+    {
+        if (emitter.Particles.empty() || emitter.Textures.empty()) continue;
+        if (emitter.Settings.Facing == ParticleFacing::Mesh && !emitter.Mesh) continue;
+
+        for (const Particle& particle : emitter.Particles)
+        {
+            // 発生待ちの粒子はまだ見せない。
+            if (particle.SpawnDelay > 0.0f) continue;
+
+            // 追従先付きの粒子は局所座標なので、世界の位置に直してから距離を測る。
+            const Vector3 worldPosition = emitter.AttachmentTransform
+                ? Vector3::Transform(particle.Position, *emitter.AttachmentTransform) : particle.Position;
+            m_DrawOrder.push_back({Vector3::DistanceSquared(worldPosition, cameraPosition), &emitter, &particle});
+        }
+    }
+    if (m_DrawOrder.empty()) return;
+    std::stable_sort(m_DrawOrder.begin(), m_DrawOrder.end(),
+        [](const DrawEntry& a, const DrawEntry& b) { return a.DistanceSquared > b.DistanceSquared; });
+
+    // ----- 描画状態 -----
     // 深度は読み取り専用。呼び出し元の描画状態と描画先は、抜けるときに backup が戻す。
     const DrawStateBackup backup(context);
+    // 板は裏側からも見えるので、面を捨てない。
     renderer->SetCullMode(D3D11_CULL_NONE);
     renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
     // 深度を読み取り専用で結び直し、同じ深度を柔らかい縁の画像としても読む。描画先が通常の深度のときだけ行う。
@@ -609,61 +643,69 @@ void ParticleManager::Draw()
         context->OMSetRenderTargets(1, &targetView, renderer->GetReadOnlyDepthTarget());
         context->PSSetShaderResources(ShaderSlots::kParticleDepth, 1, &depthResource);
     }
+    // Shader が深度の値を距離へ戻すための係数。
     const Matrix& projection = renderer->GetProjectionMatrix();
     m_FrameConstants = {};
     m_FrameConstants.ProjectionZScale = projection._33;
     m_FrameConstants.ProjectionZOffset = projection._43;
     m_BatchState = {};
     m_BatchVertices.clear();
-    const Vector3 cameraPosition = renderer->GetCameraPosition();
-    const Matrix& view = renderer->GetViewMatrix();
-    for (const Particle& particle : m_Particles)
+
+    // ----- 遠い粒子から -----
+    // 同じ描画状態の板が続く間は積んでおき、状態が変わるか満杯になったときに一回で描く。
+    for (const DrawEntry& entry : m_DrawOrder)
     {
-        if (particle.SpawnDelay > 0.0f) continue;
-
-        const Emitter& emitter = m_Emitters.at(particle.Emitter);
-        const ParticleEmitterSettings& settings = emitter.Settings;
-        if (emitter.Textures.empty()) continue;
-
-        const float progress = MathUtil::Clamp01(particle.Age / particle.LifeTime);
-        const std::size_t textureIndex = settings.IsTextureSequenceEnabled
-            ? static_cast<std::size_t>(FrameAtProgress(progress, static_cast<int>(emitter.Textures.size()), true))
-            : particle.TextureIndex;
-        const std::shared_ptr<const Texture>& texture = emitter.Textures[std::min(textureIndex, emitter.Textures.size() - 1)];
-        if (!texture || !texture->IsLoaded()) continue;
-
-        const ParticleLook look = CalculateLook(particle, settings, progress);
-        const BatchState state{texture.get(), settings.IsAdditive, look.IsWrapped, settings.SoftDistance, look.IsEroded};
-        const Matrix attachment = emitter.AttachmentTransform.value_or(Matrix::Identity);
-
-        if (settings.Facing == ParticleFacing::Mesh)
-        {
-            if (!emitter.Mesh) continue;
-
-            // モデルは自身の大きさに軸ごとの倍率をかけ、回転は発射時の向きの Y 軸まわりに加える。
-            FlushBatch();
-            ApplyDrawState(state, look.Tint, look.UvScroll);
-            const Matrix world = Matrix::CreateScale(look.Axes) * Matrix::CreateRotationY(particle.Rotation) *
-                Matrix::CreateFromQuaternion(particle.Orientation) * Matrix::CreateTranslation(particle.Position) * attachment;
-            emitter.Mesh->DrawGeometry(world);
-            continue;
-        }
-
-        const AtlasCell cell = CalculateAtlasCell(particle, settings, *texture, progress, look.UvScroll);
-        const PlaneFrames planes = BuildPlaneFrames(particle, settings, attachment, cameraPosition, view);
-        if (state != m_BatchState || m_BatchVertices.size() + kVerticesPerQuad * planes.Count > kMaxBatchQuads * kVerticesPerQuad)
-        {
-            FlushBatch();
-            m_BatchState = state;
-        }
-        AppendPlaneQuads(m_BatchVertices, planes, look, cell, particle.Rotation);
+        DrawParticle(*entry.Source, *entry.Target, cameraPosition, view);
     }
+
+    // ----- 後始末 -----
     FlushBatch();
+    // 次の描画が深度へ書き込めるよう、画像としての結びを外す。
     if (m_IsDepthReadable)
     {
         ID3D11ShaderResourceView* nullResource = nullptr;
         context->PSSetShaderResources(ShaderSlots::kParticleDepth, 1, &nullResource);
     }
+}
+
+void ParticleManager::DrawParticle(const Emitter& emitter, const Particle& particle, const Vector3& cameraPosition, const Matrix& view)
+{
+    const ParticleEmitterSettings& settings = emitter.Settings;
+    // 連番なら寿命の進度で画像を選び、そうでなければ発生時に決めた画像を使う。
+    const float progress = MathUtil::Clamp01(particle.Age / particle.LifeTime);
+    const std::size_t textureIndex = settings.IsTextureSequenceEnabled
+        ? static_cast<std::size_t>(FrameAtProgress(progress, static_cast<int>(emitter.Textures.size()), true))
+        : particle.TextureIndex;
+    const std::shared_ptr<const Texture>& texture = emitter.Textures[std::min(textureIndex, emitter.Textures.size() - 1)];
+    if (!texture || !texture->IsLoaded()) return;
+
+    const ParticleLook look = CalculateLook(particle, settings, progress);
+    // この組が前の粒子と同じなら、同じ描画にまとめられる。
+    const BatchState state{texture.get(), settings.IsAdditive, look.IsWrapped, settings.SoftDistance, look.IsEroded};
+    // 動く物に付いた発生源は、その物の変換を最後にかける。
+    const Matrix attachment = emitter.AttachmentTransform.value_or(Matrix::Identity);
+
+    if (settings.Facing == ParticleFacing::Mesh)
+    {
+        // 描く順番を守るため、先に積んだ板を描いてからモデルを描く。
+        // モデルは自身の大きさに軸ごとの倍率をかけ、回転は発射時の向きの Y 軸まわりに加える。
+        FlushBatch();
+        ApplyDrawState(state, look.Tint, look.UvScroll);
+        const Matrix world = Matrix::CreateScale(look.Axes) * Matrix::CreateRotationY(particle.Rotation) *
+            Matrix::CreateFromQuaternion(particle.Orientation) * Matrix::CreateTranslation(particle.Position) * attachment;
+        emitter.Mesh->DrawGeometry(world);
+        return;
+    }
+
+    const AtlasCell cell = CalculateAtlasCell(particle, settings, *texture, progress, look.UvScroll);
+    const PlaneFrames planes = BuildPlaneFrames(particle, settings, attachment, cameraPosition, view);
+    // 状態が変わるか頂点の入れ物が足りなくなるときは、ここまでを描いて新しくまとめ始める。
+    if (state != m_BatchState || m_BatchVertices.size() + kVerticesPerQuad * planes.Count > kMaxBatchQuads * kVerticesPerQuad)
+    {
+        FlushBatch();
+        m_BatchState = state;
+    }
+    AppendPlaneQuads(m_BatchVertices, planes, look, cell, particle.Rotation);
 }
 
 // ===== 終了 =====
@@ -675,8 +717,8 @@ void ParticleManager::ClearEmitter(EmitterId emitter)
     {
         return;
     }
-    std::erase_if(m_Particles, [emitter](const Particle& particle) { return particle.Emitter == emitter; });
-    it->second.AliveCount = 0;
+    // 容量ごと手放す。常駐する発射元が、過去の最大数ぶんの領域を持ち続けないようにする。
+    std::vector<Particle>().swap(it->second.Particles);
     it->second.SpawnAccumulator = 0.0f;
     if (!it->second.IsRegistered)
     {
@@ -693,7 +735,7 @@ void ParticleManager::UnregisterEmitter(EmitterId emitter)
     }
     it->second.IsEmissionEnabled = false;
     it->second.IsRegistered = false;
-    if (it->second.AliveCount == 0)
+    if (it->second.Particles.empty())
     {
         m_Emitters.erase(it);
     }
@@ -701,7 +743,6 @@ void ParticleManager::UnregisterEmitter(EmitterId emitter)
 
 void ParticleManager::Clear()
 {
-    m_Particles.clear();
     m_Emitters.clear();
     m_GroundHeightQuery = nullptr;
 }
@@ -717,25 +758,25 @@ void ParticleManager::Shutdown()
 
 // ===== 細部 =====
 
-// 層の数値を補正し、素材を読み込んで outEmitter の設定・素材を埋める。位置や再生状態には触れない。
-bool ParticleManager::PrepareEmitter(const ParticleEffectLayerData& layer, Emitter& outEmitter, std::string& error)
+// 発射元の数値を補正し、素材を読み込んで outEmitter の設定・素材を埋める。位置や再生状態には触れない。
+bool ParticleManager::PrepareEmitter(const ParticleEmitterData& data, Emitter& outEmitter, std::string& error)
 {
     error.clear();
-    const std::vector<std::string>& texturePaths = layer.TexturePaths;
-    const ParticleEmitterSettings& settings = layer.Settings;
+    const std::vector<std::string>& texturePaths = data.TexturePaths;
+    const ParticleEmitterSettings& settings = data.Settings;
     if (texturePaths.empty())
     {
         error = "Particle emitter requires a texture.";
         return false;
     }
-    if ((settings.Facing == ParticleFacing::Mesh) == layer.MeshPath.empty())
+    if ((settings.Facing == ParticleFacing::Mesh) == data.MeshPath.empty())
     {
         error = "Particle mesh is required only when facing is mesh.";
         return false;
     }
     Emitter emitter;
-    emitter.LayerName = layer.Name;
-    emitter.BurstCount = layer.BurstCount;
+    emitter.DefinitionName = data.Name;
+    emitter.BurstCount = data.BurstCount;
     emitter.Settings = settings;
     ParticleEmitterSettings& normalized = emitter.Settings;
     normalized.AtlasColumns = std::max(settings.AtlasColumns, 1);
@@ -766,9 +807,9 @@ bool ParticleManager::PrepareEmitter(const ParticleEffectLayerData& layer, Emitt
 
         emitter.Textures.push_back(std::move(texture));
     }
-    if (!layer.MeshPath.empty())
+    if (!data.MeshPath.empty())
     {
-        emitter.Mesh = resources->LoadModel(layer.MeshPath, error);
+        emitter.Mesh = resources->LoadModel(data.MeshPath, error);
         if (!emitter.Mesh) return false;
     }
     outEmitter = std::move(emitter);
@@ -827,15 +868,9 @@ bool ParticleManager::IsValidEmitter(EmitterId emitter) const
     return it != m_Emitters.end() && it->second.IsRegistered;
 }
 
-void ParticleManager::SpawnParticle(EmitterId emitterId)
+void ParticleManager::SpawnParticle(Emitter& emitter)
 {
-    if (!IsValidEmitter(emitterId))
-    {
-        return;
-    }
-
-    Emitter& emitter = m_Emitters.at(emitterId);
-    if (emitter.AliveCount >= emitter.Settings.MaxParticles)
+    if (emitter.Particles.size() >= emitter.Settings.MaxParticles)
     {
         return;
     }
@@ -876,9 +911,7 @@ void ParticleManager::SpawnParticle(EmitterId emitterId)
         particle.AtlasRow = RandomInt(0, settings.AtlasRows - 1);
     }
     particle.TextureIndex = static_cast<std::size_t>(RandomInt(0, static_cast<int>(emitter.Textures.size()) - 1));
-    particle.Emitter = emitterId;
-    m_Particles.emplace_back(std::move(particle));
-    ++emitter.AliveCount;
+    emitter.Particles.emplace_back(std::move(particle));
 }
 
 Vector3 ParticleManager::GenerateVelocity(const ParticleEmitterSettings& settings)
@@ -943,6 +976,7 @@ void ParticleManager::FlushBatch()
     {
         std::memcpy(mapped.pData, m_BatchVertices.data(), sizeof(Vertex3D) * m_BatchVertices.size());
         context->Unmap(m_VertexBuffer.Get(), 0);
+        // 色と UV は頂点に入れてあるので、ここでは白とずれ無しで描く。
         ApplyDrawState(m_BatchState, Color(1.0f, 1.0f, 1.0f, 1.0f), Vector2::Zero);
         renderer->SetWorldMatrix(Matrix::Identity);
         context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -987,7 +1021,17 @@ std::size_t ParticleManager::GetAliveParticleCount(EmitterId emitter) const
     const std::map<EmitterId, Emitter>::const_iterator it = m_Emitters.find(emitter);
     if (it != m_Emitters.end())
     {
-        return it->second.AliveCount;
+        return it->second.Particles.size();
     }
     return 0;
+}
+
+std::size_t ParticleManager::GetAliveParticleCount() const
+{
+    std::size_t count = 0;
+    for (const auto& [id, emitter] : m_Emitters)
+    {
+        count += emitter.Particles.size();
+    }
+    return count;
 }

@@ -3,7 +3,7 @@
 class PlayableCharacterBase;
 class SceneEditor;
 
-// particles.json の編集頁。層の数値を変えると、同じ層で作った世界の発射元へすぐ反映し、Save でファイルへ書く。
+// particles.json の編集頁。発射元の数値を変えると、同じ定義で作った世界の発射元へすぐ反映し、Save でファイルへ書く。
 namespace ImGui_ParticleEffects
 {
     // player は試し再生の位置と向き。いなければ再生できない。

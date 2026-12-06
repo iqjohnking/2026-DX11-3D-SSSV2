@@ -4,16 +4,13 @@
 
 #include <SimpleMath.h>
 
-using ParticleEmitterId = std::size_t;
-inline constexpr ParticleEmitterId kInvalidParticleEmitter = static_cast<ParticleEmitterId>(-1);
-
-// 発射後の一粒の状態。生成設定は発射元ごとに共有する。
+// 発射後の一粒の状態。粒子は発射元が持ち、生成設定はその発射元の粒子で共有する。
 struct Particle
 {
     DirectX::SimpleMath::Vector3 Position = DirectX::SimpleMath::Vector3::Zero;
     DirectX::SimpleMath::Vector3 Velocity = DirectX::SimpleMath::Vector3::Zero;
     float Age = 0.0f;
-    // 地面追従の層で、地面から保つ高さ（発射時の spawnHeight）。
+    // 地面追従の発射元で、地面から保つ高さ（発射時の spawnHeight）。
     float GroundOffset = 0.0f;
     float SpawnDelay = 0.0f;
     float LifeTime = 1.0f;
@@ -27,8 +24,7 @@ struct Particle
     DirectX::SimpleMath::Quaternion Orientation = DirectX::SimpleMath::Quaternion::Identity;
     float FrameOffset = 0.0f;
     int AtlasFrame = 0;
-    // randomAtlasRow の層で選んだ行。他の層では 0。
+    // randomAtlasRow の発射元で選んだ行。他の発射元では 0。
     int AtlasRow = 0;
     std::size_t TextureIndex = 0;
-    ParticleEmitterId Emitter = kInvalidParticleEmitter;
 };

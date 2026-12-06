@@ -17,13 +17,13 @@ class Shader;
 class StaticModel;
 class Texture;
 
-// 現在の世界の粒子を所有する。発射元やキャラクターへの参照は持たない。
+// 現在の世界の発射元を所有し、各発射元が自分の粒子を持つ。キャラクターへの参照は持たない。
 class ParticleManager final
 {
 public:
-    using EmitterId = ParticleEmitterId;
-    static constexpr EmitterId kInvalidEmitter = kInvalidParticleEmitter;
-    // ワールド X/Z の地面の高さ。地面が無ければ nullopt。followGround の層だけが使う。
+    using EmitterId = std::size_t;
+    static constexpr EmitterId kInvalidEmitter = static_cast<EmitterId>(-1);
+    // ワールド X/Z の地面の高さ。地面が無ければ nullopt。followGround の発射元だけが使う。
     using GroundHeightQuery = std::function<std::optional<float>(float x, float z)>;
 
     // ===== 準備 =====
@@ -31,12 +31,12 @@ public:
     ~ParticleManager();
     ParticleManager(const ParticleManager&) = delete;
     ParticleManager& operator=(const ParticleManager&) = delete;
-    EmitterId CreateEmitter(const ParticleEffectLayerData& layer, std::string& error);
+    EmitterId CreateEmitter(const ParticleEmitterData& data, std::string& error);
 #if defined(_DEBUG)
-    // 層（名前→内容）を、同じ層名で作った発射元へ差し替える。位置・向き・再生状態は保つ。
-    // エフェクトの構成（層の並び・loop）は作り直すまで変わらない。失敗時は何も変えない。
-    // isFileReload はファイル全体の読み直し：出ている粒子を消し、ファイルから消えた層の数を message に書く。
-    bool ReloadLayers(const std::map<std::string, ParticleEffectLayerData>& layers, bool isFileReload, std::string& message);
+    // 発射元の定義（名前→内容）を、同じ名前の定義で作った発射元へ差し替える。位置・向き・再生状態は保つ。
+    // エフェクトの構成（発射元の並び・loop）は作り直すまで変わらない。失敗時は何も変えない。
+    // isFileReload はファイル全体の読み直し：出ている粒子を消し、ファイルから消えた発射元の数を message に書く。
+    bool ReloadEmitterDefinitions(const std::map<std::string, ParticleEmitterData>& definitions, bool isFileReload, std::string& message);
 #endif
     // 地形を知らない粒子側へ、場面が地面の問い合わせを渡す。Clear で外れる。
     void SetGroundHeightQuery(GroundHeightQuery query) { m_GroundHeightQuery = std::move(query); }
@@ -49,7 +49,7 @@ public:
     // ===== 開始 =====
     void SetEmissionEnabled(EmitterId emitter, bool isEnabled);
     void Emit(EmitterId emitter, std::size_t count);
-    // 層の burstCount 個を発射する。再読込で burstCount が変わっても追従する。
+    // 発射元の burstCount 個を発射する。再読込で burstCount が変わっても追従する。
     void EmitBurst(EmitterId emitter);
 
     // ===== 毎フレーム =====
@@ -64,7 +64,7 @@ public:
     void Shutdown();
 
     // ===== 細部 =====
-    std::size_t GetAliveParticleCount() const { return m_Particles.size(); }
+    std::size_t GetAliveParticleCount() const;
     std::size_t GetAliveParticleCount(EmitterId emitter) const;
 
 private:
@@ -72,8 +72,8 @@ private:
 
     struct Emitter
     {
-        // particles.json の層名。再読込で同じ層の発射元を探す。
-        std::string LayerName;
+        // particles.json の emitters の名前。再読込で同じ定義から作った発射元を探す。
+        std::string DefinitionName;
         std::size_t BurstCount = 0;
         ParticleEmitterSettings Settings;
         std::vector<std::shared_ptr<const Texture>> Textures;
@@ -85,7 +85,8 @@ private:
         // 設定時は粒子をローカル座標で更新し、追従先の座標系で直交する二面に描く。
         std::optional<DirectX::SimpleMath::Matrix> AttachmentTransform;
         float SpawnAccumulator = 0.0f;
-        std::size_t AliveCount = 0;
+        // この発射元が出した粒子。登録解除後も、消えきるまで発射元ごと残す。
+        std::vector<Particle> Particles;
         bool IsRegistered = true;
         bool IsEmissionEnabled = false;
     };
@@ -112,21 +113,29 @@ private:
         float ProjectionZOffset = 0.0f;
         DirectX::SimpleMath::Vector2 Padding1{};
     };
+    // 描く順に並べる一粒。Draw の間だけ使い、発射元と粒子は動かさない。
+    struct DrawEntry
+    {
+        float DistanceSquared = 0.0f;
+        const Emitter* Source = nullptr;
+        const Particle* Target = nullptr;
+    };
 
     // ===== 細部 =====
-    bool PrepareEmitter(const ParticleEffectLayerData& layer, Emitter& outEmitter, std::string& error);
+    bool PrepareEmitter(const ParticleEmitterData& data, Emitter& outEmitter, std::string& error);
     bool CreateDrawResources(std::string& error);
     bool IsValidEmitter(EmitterId emitter) const;
-    void SpawnParticle(EmitterId emitter);
+    void SpawnParticle(Emitter& emitter);
     DirectX::SimpleMath::Vector3 GenerateVelocity(const ParticleEmitterSettings& settings);
     float RandomFloat(float minValue, float maxValue);
     int RandomInt(int minValue, int maxValue);
+    void DrawParticle(const Emitter& emitter, const Particle& particle,
+        const DirectX::SimpleMath::Vector3& cameraPosition, const DirectX::SimpleMath::Matrix& view);
     void FlushBatch();
     void ApplyDrawState(const BatchState& state, const DirectX::SimpleMath::Color& tint, const DirectX::SimpleMath::Vector2& uvOffset);
 
     // 発射元を破棄しても、粒子が消えるまで設定と画像を保持する。
     std::map<EmitterId, Emitter> m_Emitters;
-    std::vector<Particle> m_Particles;
     GroundHeightQuery m_GroundHeightQuery;
     EmitterId m_NextEmitter = 0;
     std::mt19937 m_Random{std::random_device{}()};
@@ -135,6 +144,8 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_DrawBuffer;
     // 描画中に積む板の頂点（ワールド座標）。FlushBatch で送って空にする。
     std::vector<Vertex3D> m_BatchVertices;
+    // 遠い順に並べた今回の描画対象。毎回作り直すが、入れ物は使い回す。
+    std::vector<DrawEntry> m_DrawOrder;
     BatchState m_BatchState;
     DrawConstants m_FrameConstants;
     // 今回の描画で深度を画像として読めるか。読めない描画先では柔らかい縁を使わない。

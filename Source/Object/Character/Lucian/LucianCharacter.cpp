@@ -84,14 +84,14 @@ namespace
         return nearestT;
     }
 
-    // 名前の粒子効果から発射元を作る。失敗時は nullptr と error を返す。
-    std::unique_ptr<ParticleEmitter> CreateEffectEmitter(const std::string& effectName, std::string& error)
+    // 名前の粒子効果からエフェクトを作る。失敗時は nullptr と error を返す。
+    std::unique_ptr<ParticleEffect> CreateEffect(const std::string& effectName, std::string& error)
     {
-        ParticleEffectData effect;
-        std::unique_ptr<ParticleEmitter> emitter = std::make_unique<ParticleEmitter>(ParticleManager::GetInstance());
-        if (!ParticleEffectPresets::Load(effectName, effect, error) || !emitter->Initialize(effect, error)) return nullptr;
+        ParticleEffectData data;
+        std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
+        if (!ParticleEffectPresets::Load(effectName, data, error) || !effect->Initialize(data, error)) return nullptr;
 
-        return emitter;
+        return effect;
     }
 
 
@@ -135,14 +135,14 @@ bool LucianCharacter::Initialize(std::string& error)
     m_JustEvadeSettings = data.JustEvade;
     m_SwordSlashes.SetSettings(data.SwordSlashes);
     m_DeathSettings = data.Death;
-    m_DeathEmitter = CreateEffectEmitter(m_DeathSettings.Effect, error);
-    if (!m_DeathEmitter) return false;
+    m_DeathEffect = CreateEffect(m_DeathSettings.Effect, error);
+    if (!m_DeathEffect) return false;
 
-    m_SwordHitEmitter.reset();
+    m_SwordHitEffect.reset();
     if (!data.Sword.HitEffect.empty())
     {
-        m_SwordHitEmitter = CreateEffectEmitter(data.Sword.HitEffect, error);
-        if (!m_SwordHitEmitter) return false;
+        m_SwordHitEffect = CreateEffect(data.Sword.HitEffect, error);
+        if (!m_SwordHitEffect) return false;
     }
     ResetMaxHealth(data.MaxHealth);
     // ----- モデルと描画資源 -----
@@ -1210,7 +1210,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
 void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider, const Vector3& direction,
     const Vector3& knockbackVelocity)
 {
-    if (!m_SwordHitEmitter) return;
+    if (!m_SwordHitEffect) return;
 
     // 命中位置は相手の体の中心軸上で、高さは剣身が最も近づいた所。火花は体の内側から外へ抜けて見える。
     // 軸を持たない形は相手の中心を使う。
@@ -1224,10 +1224,10 @@ void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Co
         Vector3 bladePoint;
         ClosestPtSegmentSegment(blade, axis, bladeT, axisT, bladePoint, position);
     }
-    m_SwordHitEmitter->SetDirection(direction);
-    // 吹き飛ぶ相手に火花を置き去りにしないよう、ノックバックの速度を渡す。足す割合は各層の inheritVelocity。
-    m_SwordHitEmitter->SetVelocity(knockbackVelocity);
-    m_SwordHitEmitter->EmitAt(position);
+    m_SwordHitEffect->SetDirection(direction);
+    // 吹き飛ぶ相手に火花を置き去りにしないよう、ノックバックの速度を渡す。足す割合は各発射元の inheritVelocity。
+    m_SwordHitEffect->SetVelocity(knockbackVelocity);
+    m_SwordHitEffect->EmitAt(position);
 }
 
 // 壁の向こうへ判定が届いても、遮蔽物越しには命中させない。自身の位置を相手の中心の高さへ合わせて調べる。

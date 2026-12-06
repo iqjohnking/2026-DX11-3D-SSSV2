@@ -15,7 +15,7 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Model/StaticModel.h"
-#include "Graphics/Particles/ParticleEmitter.h"
+#include "Graphics/Particles/ParticleEffect.h"
 
 #include "Object/Character/CharacterBase.h"
 #include "Object/ObjectManager.h"
@@ -26,8 +26,8 @@ using namespace DirectX::SimpleMath;
 
 DroneProjectile::DroneProjectile(std::shared_ptr<const StaticModel> model,
     std::shared_ptr<const Shader> shader, float radius, const AttackSettings& attack, const CameraInteractionSettings& cameraInteraction,
-    CharacterFaction faction, std::shared_ptr<ParticleEmitter> hitEmitter)
-    : m_Model(std::move(model)), m_Shader(std::move(shader)), m_HitEmitter(std::move(hitEmitter)), m_Radius(radius), m_Attack(attack),
+    CharacterFaction faction, std::shared_ptr<ParticleEffect> hitEffect)
+    : m_Model(std::move(model)), m_Shader(std::move(shader)), m_HitEffect(std::move(hitEffect)), m_Radius(radius), m_Attack(attack),
       m_Faction(faction), m_CameraInteraction(cameraInteraction)
 {
     Collider collider;
@@ -136,9 +136,9 @@ void DroneProjectile::Fire(const Vector3& position, const Vector3& velocity, flo
 
 void DroneProjectile::EmitHitEffect(const Vector3& position, const Vector3& direction, const Vector3& inheritedVelocity)
 {
-    if (!m_HitEmitter) return;
+    if (!m_HitEffect) return;
 
-    m_HitEmitter->SetDirection(direction);
-    m_HitEmitter->SetVelocity(inheritedVelocity);
-    m_HitEmitter->EmitAt(position);
+    m_HitEffect->SetDirection(direction);
+    m_HitEffect->SetVelocity(inheritedVelocity);
+    m_HitEffect->EmitAt(position);
 }

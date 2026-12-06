@@ -43,9 +43,9 @@ void LucianCharacter::OnDeath()
     const float clipSeconds = m_AnimationController.GetFullClipSeconds(phase.Animation) * clipRange;
     m_DeathDurationSeconds = std::max({phase.DurationSeconds, clipSeconds, transition.BlendSeconds});
     m_DeathOpacity = 1.0f;
-    if (m_DeathEmitter)
+    if (m_DeathEffect)
     {
-        m_DeathEmitter->Play(Vector3::Transform(m_DeathSettings.EffectOffset, GetTransform().GetWorldMatrix()));
+        m_DeathEffect->Play(Vector3::Transform(m_DeathSettings.EffectOffset, GetTransform().GetWorldMatrix()));
     }
 }
 
@@ -66,15 +66,15 @@ void LucianCharacter::UpdateDeathPresentation(float deltaTime)
 
     const float fadeStart = m_DeathSettings.FadeStartRatio;
     m_DeathOpacity = std::clamp((1.0f - progress) / (1.0f - fadeStart), 0.0f, 1.0f);
-    if (m_DeathEmitter)
+    if (m_DeathEffect)
     {
-        m_DeathEmitter->SetPosition(Vector3::Transform(m_DeathSettings.EffectOffset, GetTransform().GetWorldMatrix()));
+        m_DeathEffect->SetPosition(Vector3::Transform(m_DeathSettings.EffectOffset, GetTransform().GetWorldMatrix()));
         constexpr int kMaxEmissionsPerUpdate = 64;
         int emissionCount = 0;
         while (m_NextDeathEmissionSeconds < m_DeathSettings.EmissionSeconds && m_NextDeathEmissionSeconds <= m_DeathElapsedSeconds &&
             emissionCount < kMaxEmissionsPerUpdate)
         {
-            m_DeathEmitter->Emit();
+            m_DeathEffect->Emit();
             m_NextDeathEmissionSeconds += m_DeathSettings.EmissionInterval;
             ++emissionCount;
         }
@@ -85,7 +85,7 @@ void LucianCharacter::UpdateDeathPresentation(float deltaTime)
         }
         if (m_DeathOpacity <= 0.0f)
         {
-            m_DeathEmitter->Stop();
+            m_DeathEffect->Stop();
         }
     }
 }
