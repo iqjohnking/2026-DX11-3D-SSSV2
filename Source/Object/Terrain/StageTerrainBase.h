@@ -41,8 +41,9 @@ protected:
     // 原寸の変更時だけ描画モデルを再生成し、Transform の拡大率は維持する。
     bool RebuildModel(const MeshBase& sourceMesh, std::string& error);
     void ShareModelFrom(const StageTerrainBase& source) { m_Model = source.m_Model; }
-    // 地形は直立させ、正の拡大率と Yaw を描画・衝突で共用する。
+    // 正の拡大率と回転を描画・衝突で共用する。直立が前提の形は IsYawOnly で傾きを消す。
     virtual void NormalizeTransform();
+    virtual bool IsYawOnly() const { return false; }
     Collider* GetTerrainCollider() { return FindCollider(m_TerrainColliderId); }
     static float PositiveDimension(float value);
 

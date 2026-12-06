@@ -207,7 +207,7 @@ void CameraManager::UpdateOcclusion(float deltaTime)
     {
         for (const Collider& collider : player->GetColliders())
         {
-            if (!collider.IsEnabled || collider.kind != ColliderKind::Body || collider.type != ColliderType::Capsule)
+            if (!collider.IsEnabled || collider.type != ColliderType::Body || collider.shape != ColliderShape::Capsule)
             {
                 continue;
             }

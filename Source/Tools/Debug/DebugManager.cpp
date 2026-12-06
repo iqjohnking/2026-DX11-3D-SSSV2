@@ -20,7 +20,7 @@
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/ObjectManager.h"
-#include "Object/Projectile/ProjectileBase.h"
+#include "Object/Bullet/BulletBase.h"
 #include "Object/Terrain/StageBuilding.h"
 #include "Object/Terrain/StageGround.h"
 #include "Object/Terrain/StageTerrainBase.h"
@@ -35,6 +35,7 @@
 #include "Tools/Debug/ImGui_CameraDebug.h"
 #include "Tools/Debug/ImGui_LightingDebug.h"
 #include "Tools/Debug/ImGui_Performance.h"
+#include "Tools/Editor/Rendering/ImGui_ParticleEffects.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_ToolLayout.h"
 #include "Tools/ImGui_Tooltip.h"
@@ -53,7 +54,7 @@ namespace
         {
             return GizmoCategory::Stage;
         }
-        if (dynamic_cast<const ProjectileBase*>(&object)) return GizmoCategory::Projectiles;
+        if (dynamic_cast<const BulletBase*>(&object)) return GizmoCategory::Bullets;
         return GizmoCategory::OtherObjects;
     }
 
@@ -69,19 +70,19 @@ namespace
             green = 220;
             blue = 0;
         }
-        else if (collider.kind == ColliderKind::Hurt)
+        else if (collider.type == ColliderType::Hurtbox)
         {
             red = 80;
             green = 170;
             blue = 255;
         }
-        else if (collider.kind == ColliderKind::Attack)
+        else if (collider.type == ColliderType::Hitbox)
         {
             red = 255;
             green = 70;
             blue = 70;
         }
-        else if (collider.kind == ColliderKind::Stage)
+        else if (collider.type == ColliderType::Stage)
         {
             red = 170;
             green = 170;
@@ -279,6 +280,10 @@ void DebugManager::DrawContent(
             m_DepthView.Draw(*renderer, cameras->GetRenderCamera());
         }
     }
+#if defined(_DEBUG)
+    // shortcut: 稜線で止まる原因を調べる一時的な表示。原因が分かったら削除する。
+    CharacterMovementComponent::DrawDebugWindow();
+#endif
 }
 
 void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& editor,
@@ -335,10 +340,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
         {
             continue;
         }
-        Collider collider;
-        collider.type = ColliderType::AABB;
-        collider.aabb = area.Bounds;
-        drawer.DrawCollider(collider, IM_COL32(60, 190, 255, 160));
+        drawer.DrawAABB(area.Bounds, IM_COL32(60, 190, 255, 160));
     }
     for (const auto& [id, points] : editor.GetDefinition().RailPaths)
     {
@@ -353,7 +355,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
             drawer.DrawLine(points[i - 1], points[i], color);
         }
         Collider endpoint;
-        endpoint.type = ColliderType::Sphere;
+        endpoint.shape = ColliderShape::Sphere;
         endpoint.sphere = {points.front(), 0.25f};
         drawer.DrawCollider(endpoint, IM_COL32(80, 230, 120, 255));
         endpoint.sphere.Center = points.back();
@@ -362,10 +364,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
     // 選択中の枠は他の Gizmo より後に描き、線が重なっても見えるようにする。
     if (selectedArea)
     {
-        Collider collider;
-        collider.type = ColliderType::AABB;
-        collider.aabb = selectedArea->Bounds;
-        drawer.DrawCollider(collider, kSelectionColor, kSelectionThickness);
+        drawer.DrawAABB(selectedArea->Bounds, kSelectionColor, kSelectionThickness);
     }
     if (isSelectionVisible && selected.Type == EditorSelection::Kind::Object)
     {
@@ -406,6 +405,7 @@ void DebugManager::EndFrame()
 
 void DebugManager::Shutdown()
 {
+    ImGui_ParticleEffects::StopPreview();
     if (!m_IsInitialized)
     {
         return;

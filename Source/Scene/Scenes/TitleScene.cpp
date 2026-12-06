@@ -4,7 +4,7 @@
 
 #include "Input/InputActions.h"
 
-#include "Scene/Flow/SceneFlowLoader.h"
+#include "Scene/SceneFlow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
 #include "UI/Elements/GamepadIcons.h"
 

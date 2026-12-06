@@ -80,6 +80,11 @@ public:
 
         return m_KnockbackVelocity * (m_KnockbackRemaining / m_KnockbackSeconds);
     }
+#if defined(_DEBUG)
+    // shortcut: 稜線で止まる原因を調べる一時的な表示。原因が分かったら削除する。
+    void MarkAsDebugTarget() const;
+    static void DrawDebugWindow();
+#endif
     bool IsGrounded() const { return m_IsGrounded; }
     // 歩けない急斜面に乗って滑り落ちている。接地ではないのでジャンプはできない。
     bool IsOnSteepSlope() const { return m_IsOnSteepSlope; }
@@ -131,6 +136,8 @@ private:
     Vector3 m_SlopeSlideVelocity{};
     bool m_IsGrounded = false;
     bool m_IsOnSteepSlope = false;
+    // 急斜面を滑る速さ。乗った時の落下の速さから、重力で上限まで加速する。
+    float m_SteepSlideSpeed = 0.0f;
     bool m_HasLandedThisFrame = false;
     bool m_HasJumpedThisFrame = false;
     bool m_HasDoubleJumpedThisFrame = false;

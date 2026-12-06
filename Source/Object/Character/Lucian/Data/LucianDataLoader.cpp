@@ -18,7 +18,7 @@
 
 #include "File/JsonData.h"
 
-#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 
 #include "Object/Character/Lucian/Action/LucianActionSettingsLoader.h"
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
@@ -195,7 +195,7 @@ namespace
 
         ParticleEffectData effect;
         std::string effectError;
-        if (!ParticleEffectPresets::Load(effectName, effect, effectError))
+        if (!ParticleEffectLoader::Load(effectName, effect, effectError))
         {
             JsonData::Fail(context + "." + key, effectError);
         }
@@ -205,16 +205,27 @@ namespace
         }
     }
 
+    void ReadSwordSocket(const Json& sword, const char* key, LucianSwordSocket& socket, const std::string& swordContext)
+    {
+        const std::string socketContext = swordContext + "." + key;
+        const Json& object = JsonData::Object(sword, key, swordContext);
+        JsonData::CheckKeys(object, {"bone", "position", "rotationDegrees"}, true, socketContext);
+        JsonData::Read(object, "bone", socket.Bone, socketContext);
+        JsonData::Read(object, "position", socket.Position, socketContext);
+        JsonData::Read(object, "rotationDegrees", socket.RotationDegrees, socketContext);
+        if (socket.Bone.empty())
+        {
+            JsonData::Fail(socketContext + ".bone", "must not be empty.");
+        }
+    }
+
     void ReadSword(const Json& document, LucianCharacterData& data, const std::string& context)
     {
         const std::string swordContext = context + ".sword";
         const Json& sword = JsonData::Object(document, "sword", context);
-        JsonData::CheckKeys(sword, {"gripPosition", "gripRotationDegrees", "backPosition", "backRotationDegrees",
-            "backFollowSpeed", "hitEffect"}, true, swordContext);
-        JsonData::Read(sword, "gripPosition", data.Sword.GripPosition, swordContext);
-        JsonData::Read(sword, "gripRotationDegrees", data.Sword.GripRotationDegrees, swordContext);
-        JsonData::Read(sword, "backPosition", data.Sword.BackPosition, swordContext);
-        JsonData::Read(sword, "backRotationDegrees", data.Sword.BackRotationDegrees, swordContext);
+        JsonData::CheckKeys(sword, {"handSocket", "backSocket", "backFollowSpeed", "hitEffect"}, true, swordContext);
+        ReadSwordSocket(sword, "handSocket", data.Sword.HandSocket, swordContext);
+        ReadSwordSocket(sword, "backSocket", data.Sword.BackSocket, swordContext);
         JsonData::Read(sword, "backFollowSpeed", data.Sword.BackFollowSpeed, swordContext);
         ReadBurstEffectName(sword, "hitEffect", data.Sword.HitEffect, swordContext);
     }
@@ -223,8 +234,8 @@ namespace
     {
         const std::string shootingContext = droneContext + ".shooting";
         const Json& shooting = JsonData::Object(drone, "shooting", droneContext);
-        JsonData::CheckKeys(shooting, {"intervalSeconds", "projectileSpeed", "projectileLifetimeSeconds",
-            "projectileRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "projectileDiffuse", "projectileEmission", "attack", "cameraInteraction", "hitEffect", "muzzleEffect"},
+        JsonData::CheckKeys(shooting, {"intervalSeconds", "bulletSpeed", "bulletLifetimeSeconds",
+            "bulletRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "bulletDiffuse", "bulletEmission", "attack", "cameraInteraction", "hitEffect", "muzzleEffect"},
             true, shootingContext);
         ReadBurstEffectName(shooting, "hitEffect", settings.HitEffect, shootingContext);
         ReadBurstEffectName(shooting, "muzzleEffect", settings.MuzzleEffect, shootingContext);
@@ -236,30 +247,30 @@ namespace
         cameraInteraction["occlusionFadeEnabled"] = false;
         CameraInteractionSettingsLoader::Read(cameraInteraction, settings.CameraInteraction, cameraContext);
         JsonData::Read(shooting, "intervalSeconds", settings.IntervalSeconds, shootingContext);
-        JsonData::Read(shooting, "projectileSpeed", settings.ProjectileSpeed, shootingContext);
-        JsonData::Read(shooting, "projectileLifetimeSeconds", settings.ProjectileLifetimeSeconds, shootingContext);
-        JsonData::Read(shooting, "projectileRadius", settings.ProjectileRadius, shootingContext);
+        JsonData::Read(shooting, "bulletSpeed", settings.BulletSpeed, shootingContext);
+        JsonData::Read(shooting, "bulletLifetimeSeconds", settings.BulletLifetimeSeconds, shootingContext);
+        JsonData::Read(shooting, "bulletRadius", settings.BulletRadius, shootingContext);
         JsonData::Read(shooting, "aimRayDistance", settings.AimRayDistance, shootingContext);
         JsonData::Read(shooting, "aimPitchThresholdDegrees", settings.AimPitchThresholdDegrees, shootingContext);
         JsonData::Read(shooting, "aimTransitionSeconds", settings.AimTransitionSeconds, shootingContext);
         JsonData::Read(shooting, "muzzleOffset", settings.MuzzleOffset, shootingContext);
-        JsonData::Read(shooting, "projectileDiffuse", settings.ProjectileDiffuse, shootingContext);
-        JsonData::Read(shooting, "projectileEmission", settings.ProjectileEmission, shootingContext);
+        JsonData::Read(shooting, "bulletDiffuse", settings.BulletDiffuse, shootingContext);
+        JsonData::Read(shooting, "bulletEmission", settings.BulletEmission, shootingContext);
         if (settings.IntervalSeconds <= 0.0f)
         {
             JsonData::Fail(shootingContext + ".intervalSeconds", "must be positive.");
         }
-        if (settings.ProjectileSpeed <= 0.0f)
+        if (settings.BulletSpeed <= 0.0f)
         {
-            JsonData::Fail(shootingContext + ".projectileSpeed", "must be positive.");
+            JsonData::Fail(shootingContext + ".bulletSpeed", "must be positive.");
         }
-        if (settings.ProjectileLifetimeSeconds <= 0.0f)
+        if (settings.BulletLifetimeSeconds <= 0.0f)
         {
-            JsonData::Fail(shootingContext + ".projectileLifetimeSeconds", "must be positive.");
+            JsonData::Fail(shootingContext + ".bulletLifetimeSeconds", "must be positive.");
         }
-        if (settings.ProjectileRadius <= 0.0f)
+        if (settings.BulletRadius <= 0.0f)
         {
-            JsonData::Fail(shootingContext + ".projectileRadius", "must be positive.");
+            JsonData::Fail(shootingContext + ".bulletRadius", "must be positive.");
         }
         if (settings.AimRayDistance <= 0.0f)
         {
@@ -273,13 +284,13 @@ namespace
         {
             JsonData::Fail(shootingContext + ".aimTransitionSeconds", "must be positive.");
         }
-        if (JsonData::HasNegativeComponent(settings.ProjectileDiffuse))
+        if (JsonData::HasNegativeComponent(settings.BulletDiffuse))
         {
-            JsonData::Fail(shootingContext + ".projectileDiffuse", "must not be negative.");
+            JsonData::Fail(shootingContext + ".bulletDiffuse", "must not be negative.");
         }
-        if (JsonData::HasNegativeComponent(settings.ProjectileEmission))
+        if (JsonData::HasNegativeComponent(settings.BulletEmission))
         {
-            JsonData::Fail(shootingContext + ".projectileEmission", "must not be negative.");
+            JsonData::Fail(shootingContext + ".bulletEmission", "must not be negative.");
         }
         AttackSettingsLoader::Read(JsonData::Object(shooting, "attack", shootingContext), settings.Attack, true, shootingContext + ".attack");
         if (!settings.Attack.IsValid() || settings.Attack.Type != AttackType::Ranged)
@@ -379,15 +390,15 @@ namespace
         ReadDroneShooting(drone, data.Drone.Shooting, droneContext);
     }
 
-    void ReadPodHoldSway(const Json& document, LucianCharacterData& data, const std::string& context)
+    void ReadDroneHoldSway(const Json& document, LucianCharacterData& data, const std::string& context)
     {
-        const std::string swayContext = context + ".podHoldSway";
-        const Json& sway = JsonData::Object(document, "podHoldSway", context);
+        const std::string swayContext = context + ".droneHoldSway";
+        const Json& sway = JsonData::Object(document, "droneHoldSway", context);
         JsonData::CheckKeys(sway, {"maxDegrees", "degreesPerSpeed", "ratePerSecond"}, true, swayContext);
-        JsonData::ReadNonNegative(sway, "maxDegrees", data.PodHoldSway.MaxDegrees, swayContext);
-        JsonData::ReadNonNegative(sway, "degreesPerSpeed", data.PodHoldSway.DegreesPerSpeed, swayContext);
-        JsonData::ReadPositive(sway, "ratePerSecond", data.PodHoldSway.RatePerSecond, swayContext);
-        if (data.PodHoldSway.MaxDegrees >= 90.0f)
+        JsonData::ReadNonNegative(sway, "maxDegrees", data.DroneHoldSway.MaxDegrees, swayContext);
+        JsonData::ReadNonNegative(sway, "degreesPerSpeed", data.DroneHoldSway.DegreesPerSpeed, swayContext);
+        JsonData::ReadPositive(sway, "ratePerSecond", data.DroneHoldSway.RatePerSecond, swayContext);
+        if (data.DroneHoldSway.MaxDegrees >= 90.0f)
         {
             JsonData::Fail(swayContext + ".maxDegrees", "must be less than 90.");
         }
@@ -603,7 +614,7 @@ namespace
         JsonData::Read(death, "effectOffset", data.Death.EffectOffset, deathContext);
         ParticleEffectData deathEffect;
         std::string deathError;
-        if (!ParticleEffectPresets::Load(data.Death.Effect, deathEffect, deathError))
+        if (!ParticleEffectLoader::Load(data.Death.Effect, deathEffect, deathError))
         {
             JsonData::Fail(deathContext + ".effect", deathError);
         }
@@ -626,9 +637,26 @@ namespace
         {
             JsonData::RequireFormatVersion(document, kCharacterFormatVersion, context);
         }
-        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "podHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
         LucianCharacterData data;
+        // 旧データには接地エフェクトの指定がない。必須の鍵とは別に検証する。
+        if (document.contains("footContactEffects"))
+        {
+            const std::string effectContext = context + ".footContactEffects";
+            Json effects = JsonData::Object(document, "footContactEffects", context);
+            if (!effects.contains("dashSpacing"))
+            {
+                effects["dashSpacing"] = data.FootContactEffects.DashSpacing;
+            }
+            JsonData::CheckKeys(effects, {"jog", "run", "landing", "dash", "dashSpacing"}, true, effectContext);
+            JsonData::ReadNonNegative(effects, "dashSpacing", data.FootContactEffects.DashSpacing, effectContext);
+            ReadBurstEffectName(effects, "jog", data.FootContactEffects.Jog, effectContext);
+            ReadBurstEffectName(effects, "run", data.FootContactEffects.Run, effectContext);
+            ReadBurstEffectName(effects, "landing", data.FootContactEffects.Landing, effectContext);
+            ReadBurstEffectName(effects, "dash", data.FootContactEffects.Dash, effectContext);
+            document.erase("footContactEffects");
+        }
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
+            "droneHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
         {
@@ -640,7 +668,7 @@ namespace
         ReadSkirt(document, data, context);
         ReadSword(document, data, context);
         ReadDrone(document, data, context);
-        ReadPodHoldSway(document, data, context);
+        ReadDroneHoldSway(document, data, context);
         const std::string earContext = context + ".earSpring";
         data.EarSpring = DecodeBoneSpring(JsonData::Object(document, "earSpring", context), earContext);
         ReadJustEvade(document, data, context);
@@ -743,7 +771,7 @@ namespace
 
 }
 
-bool LucianDataLoader::SaveDroneProjectileCameraInteraction(const CameraInteractionSettings& settings, std::string& error)
+bool LucianDataLoader::SaveDroneBulletCameraInteraction(const CameraInteractionSettings& settings, std::string& error)
 {
     error.clear();
     try
@@ -872,6 +900,13 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         framing["lockLookSpeed"] = JsonData::Number(data.LockFraming.LockLookSpeed);
         framing["lockLookRecenterRatePerSecond"] = JsonData::Number(data.LockFraming.LockLookRecenterRatePerSecond);
         framing["unlockLookSpeed"] = JsonData::Number(data.LockFraming.UnlockLookSpeed);
+        document["footContactEffects"] = {
+            {"jog", data.FootContactEffects.Jog},
+            {"run", data.FootContactEffects.Run},
+            {"landing", data.FootContactEffects.Landing},
+            {"dash", data.FootContactEffects.Dash},
+            {"dashSpacing", JsonData::Number(data.FootContactEffects.DashSpacing)}
+        };
         DecodeCharacter(document);
         JsonFile::Save(path, document);
         return true;
@@ -982,7 +1017,7 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
             else if (kind == LucianActionEventKind::Effect)
             {
                 ParticleEffectData effect;
-                if (!ParticleEffectPresets::Load(std::string(GetLucianActionEventResourceName(event.Name)), effect, error))
+                if (!ParticleEffectLoader::Load(std::string(GetLucianActionEventResourceName(event.Name)), effect, error))
                 {
                     error = context + error;
                     return false;
@@ -1002,7 +1037,7 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
 
             const std::string context = std::string(name) + ".chargeLevels[" + std::to_string(index) + "].rushEffect: ";
             ParticleEffectData effect;
-            if (!ParticleEffectPresets::Load(rushEffect, effect, error))
+            if (!ParticleEffectLoader::Load(rushEffect, effect, error))
             {
                 error = context + error;
                 return false;

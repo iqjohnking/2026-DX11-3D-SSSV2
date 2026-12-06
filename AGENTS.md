@@ -37,7 +37,7 @@
 #### 架構與責任
 
 1. **必須**：程式流程保持 `main -> Application -> Game`；main 只負責入口，Application 管理 Windows 與主迴圈，Game 明確安排遊戲更新及繪製。
-2. **必須**：Scene 負責場景初始化、切換與光源／Toon 資料的安排；GameScene 持有 GameplayStage 與 GameUIManager。GameplayStage 協調 StageFlowController 的關卡流程與 StageAreaController 的 Area 設定，並將結果交回場景；GameUIManager 負責遊戲 UI。相機由 CameraManager 持有，模型載入、資源路徑及 Shader 預設由物件／資源層處理。
+2. **必須**：Scene 負責場景初始化、切換與光源／Toon 資料的安排；GameScene 持有 StageController 與 GameUIManager。StageController 協調 StageFlowController 的關卡流程與 StageAreaController 的 Area 設定，並將結果交回場景；GameUIManager 負責遊戲 UI。相機由 CameraManager 持有，模型載入、資源路徑及 Shader 預設由物件／資源層處理。
 3. **必須**：Game 持有共用 ObjectManager 與 CollisionSystem，CameraManager 持有相機／控制器；Scene（經 `SceneDefinitionApplier`）將初始化完成的世界物件登錄至 ObjectManager，物件使用 shared_ptr 共持，長期觀察使用 weak_ptr。
 4. **必須**：只為已實作的功能增加必要類別或抽象，不預先建立通用框架、包裝層或新管理系統。
 5. **必須**：移植及整理時保留已調整數值、素材／資料行為與既有更新、輸入、動畫及繪製時序，除非使用者要求變更。
@@ -106,7 +106,7 @@
 
 #### 關卡機關
 
-1. **必須**：關卡特有的條件、目標物件與反應關係由關卡 JSON 定義，沿用 Loader 驗證與 Debug F3 編輯流程。`GameplayStage` 安排正常遊玩、演出與跳過的更新時點。`StageMechanismController` 持有當前關卡的機關狀態並依配置派發，`StageDoor` 等執行端負責具體行為。`CutsceneSystem` 統一播放，勝敗仍由 `StageFlowController` 判定。`ObjectBase` 與 `JsonData` 的共用介面只處理各自的通用責任。
+1. **必須**：關卡特有的條件、目標物件與反應關係由關卡 JSON 定義，沿用 Loader 驗證與 Debug F3 編輯流程。`StageController` 安排正常遊玩、演出與跳過的更新時點。`StageMechanismController` 持有當前關卡的機關狀態並依配置派發，`StageDoor` 等執行端負責具體行為。`CutsceneSystem` 統一播放，勝敗仍由 `StageFlowController` 判定。`ObjectBase` 與 `JsonData` 的共用介面只處理各自的通用責任。
 2. **必須**：區分「已達成的條件」、「某刻發生的通知」與「要求執行的操作」。需要留存或重建的結果放在狀態中，通知的接收端依自己的責任處理。一次性條件須明確定義重複達成與關卡重建時的行為，沿用既有機關規則。
 
 #### Lucian 動作
@@ -169,7 +169,7 @@
    - `Data`：一次讀進來的整包資料或已載入的素材資料，例如 `LucianCharacterData`、`ModelData`。
    - `Loader`／`Writer`：資料檔的讀寫實作，例如 `RenderingSettingsLoader`、`SceneDefinitionWriter`。
    - `ImGui_` 前綴：Debug 的編輯面板，例如 `ImGui_ShadowSettings`。
-   - 函式 namespace 或有行為的類別不使用 `Settings`／`Definition`／`Data` 結尾。新型別不再使用 `Params`、`Preset`、`Desc` 後綴；既有的 `AlphaDitherParams`、`ParticleEffectPresets` 暫時保留。
+   - 函式 namespace 或有行為的類別不使用 `Settings`／`Definition`／`Data` 結尾。新型別不再使用 `Params`、`Preset`、`Desc` 後綴；既有的 `AlphaDitherParams` 暫時保留。
 17. **慣例**：只有單一類別使用的設定 struct 巢狀在該類別內，例如 `FootIK::Settings`、`CharacterMovementComponent::Settings`；被關卡資料、編輯器、讀取器等多處使用的設定獨立成檔。
 18. **慣例**：同一組功能的設定盡量放在同一個標頭；例如 Area 的移動與光源設定放在 `AreaSettings.h`，相機設定放在 `AreaCameraSettings.h`。不為每個小 struct 各開一個檔案。
 19. **必須**：`bool` 變數、函式參數及資料欄位依語意以 `is`／`can`／`has` 開頭，名稱需表達實際狀態、能力、擁有、存在或已發生；依原有大小寫及成員前綴慣例命名，例如 `isGrounded`、`canJump`、`hasMoveInput`、`m_IsGrounded`、`m_CanJump`、`m_HasUsedDoubleJump`、`IsEnabled`。

@@ -2,7 +2,8 @@
 
 #include <memory>
 #include <vector>
-#include "Object/Character/PlayerGroundIndicator.h"
+#include "Object/Character/GroundIndicatorSettingsLoader.h"
+#include "Object/Sprite/SpriteBase.h"
 
 class CharacterBase;
 

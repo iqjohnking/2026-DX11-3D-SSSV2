@@ -5,6 +5,9 @@
 #include <memory>
 #include <optional>
 #include <random>
+#if defined(_DEBUG)
+#include <set>
+#endif
 #include <string>
 #include <vector>
 #include <d3d11.h>
@@ -33,6 +36,9 @@ public:
     ParticleManager& operator=(const ParticleManager&) = delete;
     EmitterId CreateEmitter(const ParticleEmitterData& data, std::string& error);
 #if defined(_DEBUG)
+    void SetEmitterDebugEffectName(EmitterId emitter, const std::string& effectName);
+    bool IsEffectDebugGreen(const std::string& effectName) const { return m_DebugGreenEffects.contains(effectName); }
+    void SetEffectDebugGreen(const std::string& effectName, bool isEnabled);
     // 発射元の定義（名前→内容）を、同じ名前の定義で作った発射元へ差し替える。位置・向き・再生状態は保つ。
     // エフェクトの構成（発射元の並び・loop）は作り直すまで変わらない。失敗時は何も変えない。
     // isFileReload はファイル全体の読み直し：出ている粒子を消し、ファイルから消えた発射元の数を message に書く。
@@ -74,6 +80,9 @@ private:
     {
         // particles.json の emitters の名前。再読込で同じ定義から作った発射元を探す。
         std::string DefinitionName;
+#if defined(_DEBUG)
+        std::string DebugEffectName;
+#endif
         std::size_t BurstCount = 0;
         ParticleEmitterSettings Settings;
         std::vector<std::shared_ptr<const Texture>> Textures;
@@ -98,6 +107,9 @@ private:
         bool IsWrapped = false;
         float SoftDistance = 0.0f;
         bool IsEroded = false;
+#if defined(_DEBUG)
+        bool IsDebugGreen = false;
+#endif
         bool operator==(const BatchState&) const = default;
     };
     // 描画中だけ使う定数。HLSL の ParticleDraw（b11）と同じ並び。
@@ -111,7 +123,8 @@ private:
         // 投影行列の _33 と _43。深度バッファの値を視点からの距離へ戻す。
         float ProjectionZScale = 0.0f;
         float ProjectionZOffset = 0.0f;
-        DirectX::SimpleMath::Vector2 Padding1{};
+        float DebugGreenEnabled = 0.0f;
+        float Padding1 = 0.0f;
     };
     // 描く順に並べる一粒。Draw の間だけ使い、発射元と粒子は動かさない。
     struct DrawEntry
@@ -137,6 +150,9 @@ private:
     // 発射元を破棄しても、粒子が消えるまで設定と画像を保持する。
     std::map<EmitterId, Emitter> m_Emitters;
     GroundHeightQuery m_GroundHeightQuery;
+#if defined(_DEBUG)
+    std::set<std::string> m_DebugGreenEffects;
+#endif
     EmitterId m_NextEmitter = 0;
     std::mt19937 m_Random{std::random_device{}()};
     std::shared_ptr<const Shader> m_Shader;

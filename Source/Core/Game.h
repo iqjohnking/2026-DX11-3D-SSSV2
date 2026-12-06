@@ -16,7 +16,7 @@
 #include "Tools/Editor/Scene/SceneEditor.h"
 #endif
 #include "Scene/Definition/SceneDefinitionApplier.h"
-#include "Scene/Flow/SceneFlowData.h"
+#include "Scene/SceneFlow/SceneFlowData.h"
 
 class Renderer;
 class PauseMenu;

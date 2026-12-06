@@ -14,7 +14,7 @@ namespace
 
     // rendering.json の outline 内の鍵名。OutlineEntries と同じ順。
     constexpr std::array<const char*, kSceneObjectTypeCount + 2> kOutlineTypeKeys{
-        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot", "enemyRobotRanged", "goal", "stageBuilding",
+        "stageGround", "stagePlatform", "stageRamp", "stageCylinder", "lucian", "enemyRobot", "enemyRobotRanged", "goal", "stageBuilding", "stageDoor",
         "lucianSword", "lucianDrone"};
 
     std::array<OutlineSettings*, kOutlineTypeKeys.size()> OutlineEntries(ObjectOutlineSettings& settings)
@@ -23,7 +23,7 @@ namespace
             &settings.Get(SceneObjectType::StageRamp), &settings.Get(SceneObjectType::StageCylinder),
             &settings.Get(SceneObjectType::Lucian), &settings.Get(SceneObjectType::EnemyRobot),
             &settings.Get(SceneObjectType::EnemyRobotRanged), &settings.Get(SceneObjectType::Goal),
-            &settings.Get(SceneObjectType::StageBuilding), &settings.LucianSword, &settings.LucianDrone};
+            &settings.Get(SceneObjectType::StageBuilding), &settings.Get(SceneObjectType::StageDoor), &settings.LucianSword, &settings.LucianDrone};
     }
     constexpr std::array<const char*, 6> kOutlineValueKeys{
         "enabled", "color", "nearDistance", "farDistance", "nearExpansion", "farExpansion"};
@@ -76,6 +76,10 @@ namespace
             const char* key = kOutlineTypeKeys[i];
             *entries[i] = (outline.contains(key))
                 ? DecodeOutlineValues(outline.at(key), outDefaults, false, context + "." + key) : outDefaults;
+        }
+        if (!outline.contains("stageDoor"))
+        {
+            settings.Get(SceneObjectType::StageDoor) = settings.Get(SceneObjectType::StagePlatform);
         }
         return settings;
     }

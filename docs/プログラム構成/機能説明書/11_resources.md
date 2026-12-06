@@ -40,9 +40,8 @@
 畫面上大量的敵方子彈一次畫完，外觀是發光的球。
 
 - **使用技巧**：**GPU Instancing**——每顆子彈的位置、半徑、樣式編號寫進 Structured Buffer，一次 Draw Call 畫出所有相同混合模式的子彈；**Impostor**——每顆子彈其實是一片面向鏡頭的四邊形，Pixel Shader 裁成圓形並重建半球法線，再加上 Fresnel 邊緣光、流動的分形雜訊、假光源明暗與高光，看起來像立體的球；半透明樣式由遠到近排序後才提交。
-- **設定**：`defaults`、`styles`（`bullet_styles.json`）。[第 13 章](13_settings_data.md)
 - **限制**：假光照不讀場景的方向光。無人機的子彈走一般模型繪製，不是這一套。
-- **實作**：[BulletRenderer.cpp](../../../Source/Graphics/Projectiles/BulletRenderer.cpp)、[BulletOrbPS.hlsl](../../../shader/BulletOrbPS.hlsl)
+- **實作**：[BulletRenderer.cpp](../../../Source/Graphics/Bullets/BulletRenderer.cpp)、[BulletOrbPS.hlsl](../../../shader/BulletOrbPS.hlsl)
 
 ## 11.6 共用程式碼實作索引
 
@@ -53,4 +52,4 @@
 | 骨骼數量上限與蒙皮矩陣表 | [SkinningConstants.h](../../../Source/Graphics/Animation/SkinningConstants.h) · [SkinningConstants.hlsli](../../../shader/SkinningConstants.hlsli) · [SkinningPalette.cpp](../../../Source/Graphics/Animation/SkinningPalette.cpp) |
 | 有限值與數值範圍的共用檢查 | [MathUtil.h](../../../Source/Math/MathUtil.h) |
 | INI 讀取工具 | [IniFile.cpp](../../../Source/File/IniFile.cpp)。目前遊戲設定使用 JSON。 |
-| 設定檔的讀取與資料結構 | [第 13 章](13_settings_data.md) |
+| 設定的讀取、驗證與生效時機 | [第 13 章](13_settings_data.md) |

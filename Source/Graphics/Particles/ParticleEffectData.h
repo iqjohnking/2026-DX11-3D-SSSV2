@@ -23,6 +23,9 @@ struct ParticleEmitterData
 struct ParticleEffectData
 {
     std::vector<ParticleEmitterData> Emitters;
+#if defined(_DEBUG)
+    std::string DebugEffectName;
+#endif
     // true は開始時の発射に続けて、止められるまで各発射元の連続発射を行う。false は開始時の発射だけ。
     bool IsLooping = false;
 };

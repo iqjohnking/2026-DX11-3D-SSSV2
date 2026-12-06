@@ -14,13 +14,13 @@
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/Texture.h"
 #include "Graphics/Model/SphereMesh.h"
-#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
 #include "Graphics/Model/StaticModel.h"
 
 #include "Object/ObjectManager.h"
-#include "Object/Projectile/DroneProjectile.h"
+#include "Object/Bullet/DroneBullet.h"
 
 #include "Resource/ResourceManager.h"
 
@@ -97,54 +97,54 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     SphereMesh sphere;
     if (!sphere.Create(1.0f))
     {
-        error = "Failed to create the drone projectile sphere.";
+        error = "Failed to create the drone bullet sphere.";
         return false;
     }
     std::shared_ptr<Texture> texture = std::make_shared<Texture>();
     if (!texture->CreateWhite())
     {
-        error = "Failed to create the drone projectile texture.";
+        error = "Failed to create the drone bullet texture.";
         return false;
     }
     ModelData source;
     ModelMeshData mesh;
-    mesh.Name = "DroneProjectile";
+    mesh.Name = "DroneBullet";
     mesh.Vertices = sphere.GetVertices();
     mesh.Indices = sphere.GetIndices();
     source.Meshes.push_back(std::move(mesh));
     ModelMaterialData material;
-    const Vector3& diffuse = settings.Shooting.ProjectileDiffuse;
-    const Vector3& emission = settings.Shooting.ProjectileEmission;
+    const Vector3& diffuse = settings.Shooting.BulletDiffuse;
+    const Vector3& emission = settings.Shooting.BulletEmission;
     material.Parameters.Diffuse = Color(diffuse.x, diffuse.y, diffuse.z, 1.0f);
     material.Parameters.Emission = Color(emission.x, emission.y, emission.z, 1.0f);
     source.Materials.push_back(material);
-    std::shared_ptr<StaticModel> projectileModel = std::make_shared<StaticModel>();
-    if (!projectileModel->Create(source, {texture}, error)) return false;
+    std::shared_ptr<StaticModel> bulletModel = std::make_shared<StaticModel>();
+    if (!bulletModel->Create(source, {texture}, error)) return false;
 
-    std::shared_ptr<ParticleEffect> projectileHitEffect;
+    std::shared_ptr<ParticleEffect> bulletHitEffect;
     if (!settings.Shooting.HitEffect.empty())
     {
         ParticleEffectData hitData;
-        projectileHitEffect = std::make_shared<ParticleEffect>(ParticleManager::GetInstance());
-        if (!ParticleEffectPresets::Load(settings.Shooting.HitEffect, hitData, error) ||
-            !projectileHitEffect->Initialize(hitData, error)) return false;
+        bulletHitEffect = std::make_shared<ParticleEffect>();
+        if (!ParticleEffectLoader::Load(settings.Shooting.HitEffect, hitData, error) ||
+            !bulletHitEffect->Initialize(hitData, error)) return false;
     }
 
     std::unique_ptr<ParticleEffect> muzzleEffect;
     if (!settings.Shooting.MuzzleEffect.empty())
     {
         ParticleEffectData muzzleData;
-        muzzleEffect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
-        if (!ParticleEffectPresets::Load(settings.Shooting.MuzzleEffect, muzzleData, error) ||
+        muzzleEffect = std::make_unique<ParticleEffect>();
+        if (!ParticleEffectLoader::Load(settings.Shooting.MuzzleEffect, muzzleData, error) ||
             !muzzleEffect->Initialize(muzzleData, error))
         {
             return false;
         }
     }
 
-    m_ProjectileModel = std::move(projectileModel);
-    m_ProjectileShader = shader;
-    m_ProjectileHitEffect = std::move(projectileHitEffect);
+    m_BulletModel = std::move(bulletModel);
+    m_BulletShader = shader;
+    m_BulletHitEffect = std::move(bulletHitEffect);
     m_MuzzleEffect = std::move(muzzleEffect);
     m_SecondsUntilNextShot = 0.0f;
     m_IsContinuousFireEnabled = false;
@@ -353,7 +353,7 @@ Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
 
 void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
 {
-    if (!m_IsTransformInitialized || !m_ProjectileModel || !m_ProjectileShader) return;
+    if (!m_IsTransformInitialized || !m_BulletModel || !m_BulletShader) return;
 
     const LucianDroneShootingSettings& shooting = m_Settings.Shooting;
     // 撃つ瞬間に機体を照準へ向け直し、弾と砲口の向きを揃える。
@@ -375,10 +375,10 @@ void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
     if (direction.LengthSquared() <= 1.0e-6f) return;
 
     direction.Normalize();
-    std::shared_ptr<DroneProjectile> projectile = std::make_shared<DroneProjectile>(m_ProjectileModel, m_ProjectileShader,
-        shooting.ProjectileRadius, shooting.Attack, shooting.CameraInteraction, faction, m_ProjectileHitEffect);
-    projectile->Fire(muzzle, direction * shooting.ProjectileSpeed, shooting.ProjectileLifetimeSeconds);
-    objects.Add(projectile);
+    std::shared_ptr<DroneBullet> bullet = std::make_shared<DroneBullet>(m_BulletModel, m_BulletShader,
+        shooting.BulletRadius, shooting.Attack, shooting.CameraInteraction, faction, m_BulletHitEffect);
+    bullet->Fire(muzzle, direction * shooting.BulletSpeed, shooting.BulletLifetimeSeconds);
+    objects.Add(bullet);
     if (m_MuzzleEffect)
     {
         m_MuzzleEffect->SetDirection(direction);
@@ -392,7 +392,7 @@ void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
 
 bool LucianDrone::TryToggleContinuousFire()
 {
-    if (!m_IsTransformInitialized || !m_ProjectileModel || !m_ProjectileShader) return false;
+    if (!m_IsTransformInitialized || !m_BulletModel || !m_BulletShader) return false;
 
     m_IsContinuousFireEnabled = !m_IsContinuousFireEnabled;
     return true;

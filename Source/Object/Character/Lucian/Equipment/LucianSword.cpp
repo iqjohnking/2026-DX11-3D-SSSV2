@@ -48,11 +48,17 @@ bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings
         error = "Lucian sword follow speed must not be negative.";
         return false;
     }
-    const int gripNode = skeleton.FindNodeIndex("Hand.R");
-    const int backNode = skeleton.FindNodeIndex("Chest");
-    if (gripNode < 0 || backNode < 0)
+    // 骨の有無は骨格が要るので、読み込み時ではなくここで確かめる。
+    const int handNode = skeleton.FindNodeIndex(settings.HandSocket.Bone);
+    if (handNode < 0)
     {
-        error = "Lucian skeleton is missing Hand.R or Chest attachment node.";
+        error = "assets/settings/lucian.json.sword.handSocket.bone: \"" + settings.HandSocket.Bone + "\" is not in the Lucian skeleton.";
+        return false;
+    }
+    const int backNode = skeleton.FindNodeIndex(settings.BackSocket.Bone);
+    if (backNode < 0)
+    {
+        error = "assets/settings/lucian.json.sword.backSocket.bone: \"" + settings.BackSocket.Bone + "\" is not in the Lucian skeleton.";
         return false;
     }
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -87,7 +93,7 @@ bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings
     m_Model = std::move(model);
     m_Shader = std::move(shader);
     m_Settings = settings;
-    m_GripNodeIndex = gripNode;
+    m_HandNodeIndex = handNode;
     m_BackNodeIndex = backNode;
     m_IsBackFollowInitialized = false;
     m_HasPreviousTip = false;
@@ -113,25 +119,25 @@ bool LucianSword::PreloadResources(const std::atomic_bool& cancelled, std::strin
 
 void LucianSword::Update(
     const Matrix& characterWorld,
-    const Matrix& gripNodeModel,
+    const Matrix& handNodeModel,
     const Matrix& backNodeModel,
     bool isInCombatMode,
     float deltaTime)
 {
     m_CharacterWorld = characterWorld;
-    if (m_GripNodeIndex < 0 || m_BackNodeIndex < 0) return;
+    if (m_HandNodeIndex < 0 || m_BackNodeIndex < 0) return;
 
-    const Matrix gripModel = MakeOffset(m_Settings.GripPosition, m_Settings.GripRotationDegrees) * gripNodeModel;
+    const Matrix handModel = MakeOffset(m_Settings.HandSocket.Position, m_Settings.HandSocket.RotationDegrees) * handNodeModel;
     if (isInCombatMode)
     {
         // 戦闘終了時は、最後に握っていた姿勢から背中へ移動する。
-        m_BackSmoothedModel = gripModel;
+        m_BackSmoothedModel = handModel;
         m_IsBackFollowInitialized = true;
-        m_World = gripModel * characterWorld;
+        m_World = handModel * characterWorld;
         OnPoseUpdated(isInCombatMode, deltaTime);
         return;
     }
-    const Matrix targetBackModel = MakeOffset(m_Settings.BackPosition, m_Settings.BackRotationDegrees) * backNodeModel;
+    const Matrix targetBackModel = MakeOffset(m_Settings.BackSocket.Position, m_Settings.BackSocket.RotationDegrees) * backNodeModel;
     if (!m_IsBackFollowInitialized)
     {
         m_BackSmoothedModel = targetBackModel;

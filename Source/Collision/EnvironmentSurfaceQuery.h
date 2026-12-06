@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include <array>
-#include <limits>
+#include <functional>
 #include <optional>
 #include <span>
 #include "Collision/StageCollisionData.h"
@@ -34,10 +34,17 @@ namespace EnvironmentSurfaceQuery
         const Collider* Source = nullptr; // 当たった形状。同じ形状の点をまとめるために使う。
     };
     using SampleHits = std::array<std::optional<SampleHit>, kSampleCount>;
-    // 各点（最大 kSampleCount 点）で全地形の中から最初に当たる面（最も高い面）と、その形状を返す。
-    // 厚みのない Quad だけは sheetTopY より上なら当たりにしない（体が面を突き抜けている時に下の床を隠さない）。
-    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY,
-        float sheetTopY = std::numeric_limits<float>::infinity());
+    struct ShapeHits
+    {
+        std::array<std::optional<SurfaceHit>, kSampleCount> InRange{};
+        // 先頭点の真下に面があるか。高さ範囲外の面も含む。
+        bool HasSurfaceAtFirstPoint = false;
+    };
+    // 指定範囲に一つでも当たった形状を渡す。範囲外の面は、他の形状の当たりを隠さない。
+    void VisitDownSampleHits(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY,
+        const std::function<void(const Collider&, const ShapeHits&)>& visit);
+    // 各点（最大 kSampleCount 点）で最も高い面と、その形状を返す。
+    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY);
     // 一点だけの CastDownSamples。
     bool CastDown(const StageCollisionData& collision, const Vector3& position, float topY, float bottomY, SurfaceHit& outHit);
     // Debug 用。箱・円柱・Ramp の CastDown が線分判定と一致するかを assert で確かめる。

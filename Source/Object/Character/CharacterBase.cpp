@@ -23,14 +23,14 @@ void CharacterBase::ApplyBodyPush(const Vector3& displacement, const StageCollis
     const Vector3 appliedDisplacement = GetTransform().GetPosition() - previousPosition;
     for (Collider& collider : GetColliders())
     {
-        switch (collider.type)
+        switch (collider.shape)
         {
-        case ColliderType::Capsule:
+        case ColliderShape::Capsule:
             collider.capsule.StartPoint += appliedDisplacement;
             collider.capsule.EndPoint += appliedDisplacement;
             break;
-        case ColliderType::Cylinder: collider.cylinder.Center += appliedDisplacement; break;
-        case ColliderType::Sphere: collider.sphere.Center += appliedDisplacement; break;
+        case ColliderShape::Cylinder: collider.cylinder.Center += appliedDisplacement; break;
+        case ColliderShape::Sphere: collider.sphere.Center += appliedDisplacement; break;
         default: break;
         }
     }
@@ -121,7 +121,7 @@ DirectX::SimpleMath::Matrix CharacterBase::GetHitModelWorld() const
 
 CharacterBase* CharacterBase::FindHitTarget(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) const
 {
-    if (!IsAlive() || ownCollider.kind != ColliderKind::Attack || otherCollider.kind != ColliderKind::Hurt) return nullptr;
+    if (!IsAlive() || ownCollider.type != ColliderType::Hitbox || otherCollider.type != ColliderType::Hurtbox) return nullptr;
 
     CharacterBase* target = dynamic_cast<CharacterBase*>(&other);
     return target && target->IsAlive() && IsEnemyOf(*target) ? target : nullptr;

@@ -5,8 +5,8 @@
 #include <utility>
 
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
-#include "Object/Projectile/BulletManager.h"
-#include "Object/Projectile/Definition/BulletPatternLoader.h"
+#include "Object/Bullet/BulletManager.h"
+#include "Object/Bullet/Definition/BulletPatternLoader.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -34,17 +34,17 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
         error = std::string(EnemyRobotDataLoader::kRangedCharacterPath) + ": shooting.pattern: " + error;
         return false;
     }
-    const std::optional<std::uint32_t> style = BulletManager::GetInstance()->FindStyle(pattern.ProjectileStyle);
+    const std::optional<std::uint32_t> style = BulletManager::GetInstance()->FindStyle(pattern.BulletStyle);
     if (!style)
     {
-        error = std::string(BulletPatternLoader::kPath) + ".patterns." + pattern.Name + ".projectileStyle \"" +
-            pattern.ProjectileStyle + "\" is not in the bullet styles.";
+        error = std::string(BulletPatternLoader::kPath) + ".patterns." + pattern.Name + ".bulletStyle \"" +
+            pattern.BulletStyle + "\" is not in the bullet styles.";
         return false;
     }
     outData = std::move(data);
     m_Shooting = std::move(shooting);
     m_Pattern = std::move(pattern);
-    m_ProjectileStyleIndex = *style;
+    m_BulletStyleIndex = *style;
     return true;
 }
 
@@ -76,11 +76,11 @@ void EnemyRobotRanged::OnShootEvent()
         bullet.Position = muzzle;
         bullet.Attack = m_Shooting.Attack;
         bullet.Faction = GetFaction();
-        bullet.Velocity = Vector3::TransformNormal(forward, turn) * m_Pattern.ProjectileSpeed;
-        bullet.RemainingSeconds = m_Pattern.ProjectileLifetimeSeconds;
-        bullet.Radius = m_Pattern.ProjectileRadius;
-        bullet.StyleIndex = m_ProjectileStyleIndex;
-        bullet.Intensity = m_Pattern.ProjectileIntensity;
+        bullet.Velocity = Vector3::TransformNormal(forward, turn) * m_Pattern.BulletSpeed;
+        bullet.RemainingSeconds = m_Pattern.BulletLifetimeSeconds;
+        bullet.Radius = m_Pattern.BulletRadius;
+        bullet.StyleIndex = m_BulletStyleIndex;
+        bullet.Intensity = m_Pattern.BulletIntensity;
         BulletManager::GetInstance()->Spawn(bullet);
     }
     m_AIController.OnWaveFired();

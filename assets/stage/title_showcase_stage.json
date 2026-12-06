@@ -16,7 +16,7 @@
                     "collisionMargin": 0.15,
                     "length": 5.0,
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.5,
+                    "deadZoneRadius": 0.5,
                     "focusCentering": 0.9,
                     "recoverSpeed": 8.0,
                     "socketOffset": [

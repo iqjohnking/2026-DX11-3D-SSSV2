@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include "Scene/Stage/Area/AreaSettings.h"
+#include "Scene/Stage/StageWeather.h"
 #include "Camera/AreaCameraSettings.h"
 #include "Collision/CollisionGeometry.h"
 #include "Camera/CameraInteractionSettings.h"
@@ -23,6 +24,17 @@ struct SceneObjectAppearanceSettings
     bool operator==(const SceneObjectAppearanceSettings& other) const { return Tint == other.Tint; }
 };
 
+struct StageDoorDefinition
+{
+    float OpenSeconds = 0.0f;
+    float DropDistance = 0.0f;
+    float ShakeDistance = 0.0f;
+    float ShakeFrequency = 0.0f;
+    std::string SmokeEffect;
+    std::vector<DirectX::SimpleMath::Vector3> SmokePositions;
+    bool operator==(const StageDoorDefinition&) const = default;
+};
+
 // ステージに作るオブジェクトの種類、初期配置、寸法、外観を保持する。
 struct SceneObjectDefinition
 {
@@ -36,6 +48,7 @@ struct SceneObjectDefinition
     int BuildingIndex = 1;
     std::optional<PlatformAtlasSettings> PlatformAtlas;
     bool IsCollisionOnly = false;
+    std::optional<StageDoorDefinition> Door;
     // StageGround だけが使う高度図。空なら平らな地面。
     std::string Heightmap;
     // StageGround の色テクスチャ。未指定なら既定の格子模様を使う。
@@ -58,59 +71,49 @@ struct StageAreaDefinition
     std::string RailPathId;
     std::string CameraProfileId;
     std::string LightingProfileId;
+    // 未指定なら関卡の天気を使う。None はこの区画だけ晴れにする。
+    std::optional<StageWeather> Weather;
     // この Area に入る時の光源の漸変秒数。空なら関卡の LightingBlendSeconds。
     std::optional<float> LightingBlendSeconds;
     AreaMovementSettings MovementSettings;
 };
 
-// 条件がそろうと一度だけ開く。開いた時に何が起きるかは、このロックを聞く演出と扉が決める。
-struct StageLockDefinition
+// 関卡の進捗を見て、一度だけ対象に操作を送る。
+struct StageMechanismDefinition
 {
-    enum class Condition { DefeatEnemies, Manual };
+    enum class Condition { DefeatCount, DefeatEnemies };
+    enum class Action { OpenDoor, PlayCutscene };
+
     std::string Id;
-    // Manual は演出の Unlock 手順でだけ開く。
-    Condition Type = Condition::Manual;
-    // DefeatEnemies の対象。すべて倒され、世界から消えたら開く。
+    Condition ConditionType = Condition::DefeatCount;
+    int EnemyCount = 0;
     std::vector<std::string> EnemyIds;
+    Action ActionType = Action::OpenDoor;
+    std::string TargetId;
+    bool operator==(const StageMechanismDefinition&) const = default;
 };
 
 struct StageCutsceneStep
 {
-    enum class Kind { Camera, Unlock, Wait, CameraBack };
+    enum class Kind { Camera, OpenDoor, WaitForDoor, Wait, CameraBack };
     Kind Type = Kind::Wait;
     DirectX::SimpleMath::Vector3 CameraPosition{};
     DirectX::SimpleMath::Vector3 CameraTarget{};
     // Camera・CameraBack は移る秒数、Wait は待つ秒数。
     float Seconds = 0.0f;
-    // Unlock で開くロック。
-    std::string LockId;
+    std::string DoorId;
 };
 
-// 聞いているロックが開くと再生する。どこを映し、どのロックを開くかは手順で決める。
+// 演出の開始条件は機関が持ち、演出は手順だけを持つ。
 struct StageCutsceneDefinition
 {
     std::string Id;
-    std::string LockId;
     bool IsSkippable = false;
     std::vector<StageCutsceneStep> Steps;
 };
 
-// 聞いているロックが開くと、自分で揺れながら沈んで煙を出す。カメラには触れない。
-struct StageDoorDefinition
-{
-    std::string Id;
-    std::string ObjectId;
-    std::string LockId;
-    float OpenSeconds = 0.0f;
-    float DropDistance = 0.0f;
-    float ShakeDistance = 0.0f;
-    float ShakeFrequency = 0.0f;
-    std::string SmokeEffect;
-    std::vector<DirectX::SimpleMath::Vector3> SmokePositions;
-};
-
 // ゲームの読み込みとエディターが共用する、ステージ全体の配置データ。
-// 関卡全体の風。GameplayStage が玩家の周りで Effect を循環発射し、粒子の局部 +X をこの向きへ回す。
+// 関卡全体の風。風砂の素材と粒子の流れる向きを指定する。
 struct StageWindSettings
 {
     // XZ 平面で +X から +Z へ測った角度。
@@ -154,15 +157,15 @@ struct SceneDefinition
     StageVisualEffectsSettings VisualEffects;
     // 色は BackgroundColor を使うため、指定時は BackgroundColor も必須。
     std::optional<DistanceFogSettings> DistanceFog;
+    StageWeather DefaultWeather = StageWeather::None;
     std::optional<StageWindSettings> Wind;
     // 流れる向きに wind を使うため、指定時は wind も必須。
     std::optional<DustVeilSettings> DustVeil;
     std::optional<StageBoundarySettings> Boundary;
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
-    std::vector<StageLockDefinition> Locks;
+    std::vector<StageMechanismDefinition> Mechanisms;
     std::vector<StageCutsceneDefinition> Cutscenes;
-    std::vector<StageDoorDefinition> Doors;
     std::map<std::string, std::vector<DirectX::SimpleMath::Vector3>> RailPaths;
     AreaMovementSettings DefaultMovementSettings;
     std::string DefaultCameraProfileId = "default";

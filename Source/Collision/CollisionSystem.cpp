@@ -22,10 +22,10 @@ namespace
     {
         if (a.IsTrigger() || b.IsTrigger()) return true;
 
-        if (a.kind == ColliderKind::Body && b.kind == ColliderKind::Body) return true;
+        if (a.type == ColliderType::Body && b.type == ColliderType::Body) return true;
 
-        return (a.kind == ColliderKind::Attack && b.kind == ColliderKind::Hurt) ||
-               (b.kind == ColliderKind::Attack && a.kind == ColliderKind::Hurt);
+        return (a.type == ColliderType::Hitbox && b.type == ColliderType::Hurtbox) ||
+               (b.type == ColliderType::Hitbox && a.type == ColliderType::Hurtbox);
     }
 
     const CollisionPair* FindPair(const std::vector<CollisionPair>& pairs, const CollisionPair& target)
@@ -168,7 +168,7 @@ std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
         }
         for (const Collider& collider : object->GetColliders())
         {
-            if (collider.IsEnabled && collider.type != ColliderType::None)
+            if (collider.IsEnabled && collider.shape != ColliderShape::None)
             {
                 entries.push_back({object->GetId(), collider.GetId(), collider, object.get()});
             }
@@ -250,32 +250,18 @@ void CollisionSystem::RebuildStageCache() const
         }
         for (const Collider& collider : object->GetColliders())
         {
-            if (!collider.IsEnabled || collider.IsTrigger() || collider.kind != ColliderKind::Stage)
+            if (!collider.IsEnabled || collider.IsTrigger() || collider.type != ColliderType::Stage)
             {
                 continue;
             }
             m_StageColliders.push_back(collider);
-            switch (collider.type)
+            switch (collider.shape)
             {
-            case ColliderType::Quad:
-            case ColliderType::OBB:
-            case ColliderType::Cylinder:
-            case ColliderType::Ramp:
-            case ColliderType::Heightfield: m_StageData.Terrain.push_back(collider); break;
-            case ColliderType::AABB:
-            {
-                Collider platform;
-                platform.type = ColliderType::OBB;
-                const Vector3 size = collider.aabb.Max - collider.aabb.Min;
-                platform.obb = SetOBB(
-                    Vector3::Zero,
-                    (collider.aabb.Min + collider.aabb.Max) * 0.5f,
-                    size.x,
-                    size.y,
-                    size.z);
-                m_StageData.Terrain.push_back(std::move(platform));
-                break;
-            }
+            case ColliderShape::Quad:
+            case ColliderShape::OBB:
+            case ColliderShape::Cylinder:
+            case ColliderShape::Ramp:
+            case ColliderShape::Heightfield: m_StageData.Terrain.push_back(collider); break;
             default: break;
             }
         }
@@ -323,7 +309,7 @@ std::vector<CharacterBodyPush::Body> CollisionSystem::CollectBodies(const std::v
     std::vector<CharacterBodyPush::Body> bodies;
     for (const Entry& entry : entries)
     {
-        if (entry.Shape.kind != ColliderKind::Body || entry.Shape.IsTrigger())
+        if (entry.Shape.type != ColliderType::Body || entry.Shape.IsTrigger())
         {
             continue;
         }
@@ -389,7 +375,7 @@ void CollisionSystem::AddSweptPairs(const std::vector<Entry>& entries, const std
     std::vector<const Entry*> sweepTargets;
     for (const Entry& entry : entries)
     {
-        if (entry.Shape.kind == ColliderKind::Hurt || entry.Shape.kind == ColliderKind::Sensor)
+        if (entry.Shape.type == ColliderType::Hurtbox || entry.Shape.type == ColliderType::Sensor)
         {
             sweepTargets.push_back(&entry);
         }
@@ -419,23 +405,23 @@ void CollisionSystem::AddSweptPairs(const std::vector<Entry>& entries, const std
             }
             float hitT = 1.0f;
             bool isHit = false;
-            switch (target.Shape.type)
+            switch (target.Shape.shape)
             {
-            case ColliderType::Sphere:
+            case ColliderShape::Sphere:
             {
                 CollisionBoundingSphere bounds = target.Shape.sphere;
                 bounds.Radius += sweep.Radius;
                 isHit = CollisionSegmentSphere(sweep.Path, bounds, &hitT);
                 break;
             }
-            case ColliderType::Capsule:
+            case ColliderShape::Capsule:
             {
                 BoundingCapsule bounds = target.Shape.capsule;
                 bounds.Radius += sweep.Radius;
                 isHit = CollisionSegmentCapsule(sweep.Path, bounds, &hitT);
                 break;
             }
-            case ColliderType::Cylinder:
+            case ColliderShape::Cylinder:
             {
                 BoundingCylinder bounds = target.Shape.cylinder;
                 bounds.Radius += sweep.Radius;
@@ -451,8 +437,8 @@ void CollisionSystem::AddSweptPairs(const std::vector<Entry>& entries, const std
                 continue;
             }
             Collider attack;
-            attack.type = ColliderType::Sphere;
-            attack.kind = ColliderKind::Attack;
+            attack.shape = ColliderShape::Sphere;
+            attack.type = ColliderType::Hitbox;
             attack.Attack = sweep.Attack;
             attack.sphere = {Vector3::Lerp(sweep.Path.StartPoint, sweep.Path.EndPoint, hitT), sweep.Radius};
             m_Pairs.push_back({sweep.OwnerObjectId, target.Object, sweep.Id, target.Id, attack, target.Shape,

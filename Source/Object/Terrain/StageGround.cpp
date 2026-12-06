@@ -148,13 +148,13 @@ void StageGround::UpdateCollision()
     const Matrix world = GetTransform().GetWorldMatrix();
     if (m_Grid)
     {
-        collider->type = ColliderType::Heightfield;
+        collider->shape = ColliderShape::Heightfield;
         collider->heightfield.Grid = m_Grid;
         collider->heightfield.World = world;
         collider->heightfield.InverseWorld = world.Invert();
         return;
     }
-    collider->type = ColliderType::Quad;
+    collider->shape = ColliderShape::Quad;
     // 描画した四隅から直接作り、有限の地面と衝突範囲を一致させる。
     for (size_t i = 0; i < collider->quad.Corners.size(); ++i)
     {

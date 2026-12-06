@@ -23,7 +23,9 @@ public:
     // ===== 毎フレーム =====
     void UpdateAndDraw(SceneEditor& editor, const SceneDefinitionApplier& objects,
         const Camera& camera, const InputActions& input, float width, float height);
+    // 配置全体の設定（模擬・格子・吸着）。左の Scene Contents に出す。
     void DrawControls(SceneEditor& editor);
+    void DrawSelectionControls(SceneEditor& editor);
     void DrawRailCornerControls(SceneEditor& editor);
 
     // ===== 終了 =====

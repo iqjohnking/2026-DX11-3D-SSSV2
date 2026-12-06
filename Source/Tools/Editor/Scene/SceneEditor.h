@@ -22,7 +22,7 @@ struct EditorSelection
 {
     // Stage から LightingProfile までは配置ファイルの内容。Rendering 以降は関卡をまたぐ共通設定。
     enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering, HitCameraShake, CameraOcclusion,
-        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop, Particles, Footprints, LocalDisplay, Lock, Cutscene, Door };
+        EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop, Particles, Footprints, LocalDisplay, Mechanism, Cutscene };
     Kind Type = Kind::Stage;
     std::string Id;
 };
@@ -86,14 +86,14 @@ public:
     bool IsLucianModified() const { return m_IsLucianModified; }
     // 編集稿が設定ファイルか主役から読み込まれたか。未読込の中性値を編集・保存させないために使う。
     bool IsLucianLoaded() const { return m_IsLucianLoaded; }
-    bool IsDroneProjectileCameraLoaded() const { return m_IsDroneProjectileCameraLoaded; }
+    bool IsDroneBulletCameraLoaded() const { return m_IsDroneBulletCameraLoaded; }
     bool SaveLucianSettings(std::string& message);
     bool ReloadLucianSettings(std::string& error);
-    const CameraInteractionSettings& GetDroneProjectileCameraSettings() const { return m_DroneProjectileCameraSettings; }
-    void SetDroneProjectileCameraSettings(const CameraInteractionSettings& settings);
-    bool IsDroneProjectileCameraModified() const { return m_IsDroneProjectileCameraModified; }
-    bool SaveDroneProjectileCameraSettings(std::string& message);
-    bool ReloadDroneProjectileCameraSettings(std::string& message);
+    const CameraInteractionSettings& GetDroneBulletCameraSettings() const { return m_DroneBulletCameraSettings; }
+    void SetDroneBulletCameraSettings(const CameraInteractionSettings& settings);
+    bool IsDroneBulletCameraModified() const { return m_IsDroneBulletCameraModified; }
+    bool SaveDroneBulletCameraSettings(std::string& message);
+    bool ReloadDroneBulletCameraSettings(std::string& message);
     const LucianAnimationTransitions& GetAnimationSettings() const { return m_AnimationSettings; }
     void SetAnimationSettings(const LucianAnimationTransitions& settings);
     bool IsAnimationModified() const { return m_IsAnimationModified; }
@@ -127,7 +127,7 @@ private:
     EditorSelection m_Selection;
     // 全 Lucian で共用する外観効果とアニメーション設定の編集稿。
     LucianRenderingSettings m_LucianSettings;
-    CameraInteractionSettings m_DroneProjectileCameraSettings;
+    CameraInteractionSettings m_DroneBulletCameraSettings;
     LucianAnimationTransitions m_AnimationSettings;
     ObjectOutlineSettings m_OutlineSettings;
     std::string m_SourcePath;
@@ -145,12 +145,12 @@ private:
     bool m_IsWaitingForReload = false;
     bool m_IsSharedLoaded = false;
     bool m_IsLucianLoaded = false;
-    bool m_IsDroneProjectileCameraLoaded = false;
+    bool m_IsDroneBulletCameraLoaded = false;
     bool m_IsSharedPending = false;
-    bool m_IsDroneProjectileCameraPending = false;
+    bool m_IsDroneBulletCameraPending = false;
     // 共通設定ごとの未保存状態。
     bool m_IsLucianModified = false;
-    bool m_IsDroneProjectileCameraModified = false;
+    bool m_IsDroneBulletCameraModified = false;
     bool m_IsAnimationModified = false;
     bool m_IsRenderingModified = false;
     bool m_IsOutlineLoaded = false;

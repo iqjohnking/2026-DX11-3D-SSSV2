@@ -5,7 +5,6 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
-#include <type_traits>
 
 namespace
 {
@@ -172,13 +171,13 @@ namespace
     template <typename Visit>
     void VisitTerrainShape(const Collider& collider, Visit&& visit)
     {
-        switch (collider.type)
+        switch (collider.shape)
         {
-        case ColliderType::Quad: visit(collider.quad); break;
-        case ColliderType::OBB: visit(collider.obb); break;
-        case ColliderType::Cylinder: visit(collider.cylinder); break;
-        case ColliderType::Ramp: visit(collider.ramp); break;
-        case ColliderType::Heightfield: visit(collider.heightfield); break;
+        case ColliderShape::Quad: visit(collider.quad); break;
+        case ColliderShape::OBB: visit(collider.obb); break;
+        case ColliderShape::Cylinder: visit(collider.cylinder); break;
+        case ColliderShape::Ramp: visit(collider.ramp); break;
+        case ColliderShape::Heightfield: visit(collider.heightfield); break;
         default: break;
         }
     }
@@ -222,8 +221,8 @@ namespace EnvironmentSurfaceQuery
         return isHit;
     }
 
-    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY,
-        float sheetTopY)
+    void VisitDownSampleHits(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY,
+        const std::function<void(const Collider&, const ShapeHits&)>& visit)
     {
         assert(!points.empty() && points.size() <= kSampleCount);
         BoundsXZ pointBounds{points[0].x, points[0].x, points[0].z, points[0].z};
@@ -233,27 +232,51 @@ namespace EnvironmentSurfaceQuery
                 std::min(pointBounds.MinZ, point.z), std::max(pointBounds.MaxZ, point.z)};
         }
         // shortcut: 全形状の X/Z 範囲を毎回調べる。形状が数千になって重くなったら空間分割を入れる。
-        SampleHits hits{};
         for (const Collider& collider : collision.Terrain)
         {
             VisitTerrainShape(collider, [&](const auto& shape)
             {
                 if (!GetBoundsXZ(shape).Overlaps(pointBounds)) return;
 
-                const float shapeTopY =
-                    std::is_same_v<std::decay_t<decltype(shape)>, QuadCollider> ? std::min(topY, sheetTopY) : topY;
-
+                ShapeHits hits{};
+                bool hasHitInRange = false;
                 for (std::size_t index = 0; index < points.size(); ++index)
                 {
                     SurfaceHit hit{};
-                    if (CastDownShape(shape, points[index], hit) && hit.Height <= shapeTopY && hit.Height >= bottomY &&
-                        (!hits[index] || hit.Height > hits[index]->Hit.Height))
+                    if (!CastDownShape(shape, points[index], hit)) continue;
+
+                    if (index == 0)
                     {
-                        hits[index] = SampleHit{hit, &collider};
+                        hits.HasSurfaceAtFirstPoint = std::isfinite(hit.Height);
                     }
+                    if (hit.Height <= topY && hit.Height >= bottomY)
+                    {
+                        hits.InRange[index] = hit;
+                        hasHitInRange = true;
+                    }
+                }
+                if (hasHitInRange)
+                {
+                    visit(collider, hits);
                 }
             });
         }
+    }
+
+    SampleHits CastDownSamples(const StageCollisionData& collision, std::span<const Vector3> points, float topY, float bottomY)
+    {
+        SampleHits hits{};
+        VisitDownSampleHits(collision, points, topY, bottomY, [&](const Collider& collider, const ShapeHits& shapeHits)
+        {
+            for (std::size_t index = 0; index < points.size(); ++index)
+            {
+                const std::optional<SurfaceHit>& hit = shapeHits.InRange[index];
+                if (hit && (!hits[index] || hit->Height > hits[index]->Hit.Height))
+                {
+                    hits[index] = SampleHit{*hit, &collider};
+                }
+            }
+        });
         return hits;
     }
 
@@ -290,20 +313,25 @@ namespace EnvironmentSurfaceQuery
         {
             const float halfHeight = (std::abs(bounds.AxisX.y) * bounds.LengthX + std::abs(bounds.AxisY.y) * bounds.LengthY +
                 std::abs(bounds.AxisZ.y) * bounds.LengthZ) * 0.5f;
-            check(collider, bounds.WorldCenter, halfHeight);
+            // 傾いた箱では軸方向にずらすと高さも変わる。線が箱の中から始まらないよう、高さは中心のまま X/Z だけずらす。
+            const auto checkAt = [&](const Vector3& offset)
+            {
+                check(collider, {bounds.WorldCenter.x + offset.x, bounds.WorldCenter.y, bounds.WorldCenter.z + offset.z}, halfHeight);
+            };
+            checkAt(Vector3::Zero);
             for (const float sign : {-0.25f, 0.25f})
             {
-                check(collider, bounds.WorldCenter + bounds.AxisX * (bounds.LengthX * sign), halfHeight);
-                check(collider, bounds.WorldCenter + bounds.AxisZ * (bounds.LengthZ * sign), halfHeight);
+                checkAt(bounds.AxisX * (bounds.LengthX * sign));
+                checkAt(bounds.AxisZ * (bounds.LengthZ * sign));
             }
         };
         for (const Collider& collider : collision.Terrain)
         {
-            switch (collider.type)
+            switch (collider.shape)
             {
-            case ColliderType::OBB: checkBox(collider, collider.obb); break;
-            case ColliderType::Ramp: checkBox(collider, collider.ramp.BroadPhaseBounds); break;
-            case ColliderType::Cylinder:
+            case ColliderShape::OBB: checkBox(collider, collider.obb); break;
+            case ColliderShape::Ramp: checkBox(collider, collider.ramp.BroadPhaseBounds); break;
+            case ColliderShape::Cylinder:
                 check(collider, collider.cylinder.Center, collider.cylinder.Height * 0.5f);
                 check(collider, collider.cylinder.Center + Vector3(collider.cylinder.Radius * 0.5f, 0.0f, 0.0f),
                     collider.cylinder.Height * 0.5f);

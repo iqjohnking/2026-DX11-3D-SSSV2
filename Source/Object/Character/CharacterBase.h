@@ -30,6 +30,10 @@ public:
     void CountFootstep() { ++m_FootstepCount; }
     virtual bool IsFootstepTimed() const { return false; }
     virtual bool IsSlideFootprintAction() const { return false; }
+    enum class FootprintContact { Step, Landing, PushOff };
+    virtual bool HasFootprintPushOffThisFrame() const { return false; }
+    virtual float GetDashFootContactSpacing() const { return 0.0f; }
+    virtual void OnFootprintContact(const DirectX::SimpleMath::Vector3&, FootprintContact) {}
     CharacterMovementComponent& GetMovement() { return m_Movement; }
     const CharacterMovementComponent& GetMovement() const { return m_Movement; }
     // 打ち上げ。既定は移動だけを持ち上げる。打ち上げ中の行動を決める種類は上書きする。

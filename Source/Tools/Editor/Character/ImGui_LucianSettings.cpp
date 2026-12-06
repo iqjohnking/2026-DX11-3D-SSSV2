@@ -14,7 +14,7 @@
 #include "Audio/SoundDefinitionsLoader.h"
 
 #include "Graphics/Device/Renderer.h"
-#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Settings/RenderingSettingsLoader.h"
 
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
@@ -188,41 +188,41 @@ namespace
     std::string s_LucianCombatMessage;
 
     // ----- Appearance -----
-    void DrawDroneProjectileCamera(SceneEditor& editor)
+    void DrawDroneBulletCamera(SceneEditor& editor)
     {
-        ImGui::SeparatorText("Drone projectile distance fade");
+        ImGui::SeparatorText("Drone bullet distance fade");
         static std::string s_Message;
         static bool s_IsLoadTried = false;
-        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("DroneProjectileCamera", "all drone projectiles", "assets/settings/lucian.json",
-            editor.IsDroneProjectileCameraModified());
+        const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("DroneBulletCamera", "all drone bullets", "assets/settings/lucian.json",
+            editor.IsDroneBulletCameraModified());
         // 主役がいない間は中性値のまま保存しないよう、先に設定ファイルから読む。
-        if (action == ImGui_SettingsBar::Action::Reload || (!editor.IsDroneProjectileCameraLoaded() && !s_IsLoadTried))
+        if (action == ImGui_SettingsBar::Action::Reload || (!editor.IsDroneBulletCameraLoaded() && !s_IsLoadTried))
         {
             s_IsLoadTried = true;
-            editor.ReloadDroneProjectileCameraSettings(s_Message);
+            editor.ReloadDroneBulletCameraSettings(s_Message);
         }
-        if (action == ImGui_SettingsBar::Action::Save && editor.IsDroneProjectileCameraLoaded())
+        if (action == ImGui_SettingsBar::Action::Save && editor.IsDroneBulletCameraLoaded())
         {
-            editor.SaveDroneProjectileCameraSettings(s_Message);
+            editor.SaveDroneBulletCameraSettings(s_Message);
         }
         if (!s_Message.empty())
         {
             ImGui::TextWrapped("%s", s_Message.c_str());
         }
-        if (!editor.IsDroneProjectileCameraLoaded()) return;
+        if (!editor.IsDroneBulletCameraLoaded()) return;
 
-        ImGui::TextDisabled("Changes apply to newly fired projectiles.");
-        ImGui::PushID("DroneProjectileCamera");
-        CameraInteractionSettings settings = editor.GetDroneProjectileCameraSettings();
+        ImGui::TextDisabled("Changes apply to newly fired bullets.");
+        ImGui::PushID("DroneBulletCamera");
+        CameraInteractionSettings settings = editor.GetDroneBulletCameraSettings();
         AlphaDitherParams defaults;
         if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
         {
             defaults = renderer->GetDefaultAlphaDither();
         }
-        bool isChanged = ImGui_ModelAppearance::DrawCameraDistanceFade("Projectile distance fade", settings, defaults);
+        bool isChanged = ImGui_ModelAppearance::DrawCameraDistanceFade("Bullet distance fade", settings, defaults);
         if (isChanged)
         {
-            editor.SetDroneProjectileCameraSettings(settings);
+            editor.SetDroneBulletCameraSettings(settings);
         }
         ImGui::PopID();
     }
@@ -261,7 +261,7 @@ namespace
         bool IsMaxSpeedUsed = false;
         bool IsGaitAccelerationUsed = false;
         bool IsTurnRateUsed = false;
-        bool IsPodHold = false;
+        bool IsDroneHold = false;
         bool IsGroundTurnUsed = false;
         bool IsDashCurveUsed = false;
         bool IsTimeoutUsed = false;
@@ -292,12 +292,12 @@ namespace
         FieldUsage usage;
         // 地上移動の速度は Walk／Jog／Run、空中の上限は AirIdle、回避と回転派生は自身の値を読む。
         usage.IsMaxSpeedUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run, &actionSettingsSet.AirIdle, &actionSettingsSet.DashForward, &actionSettingsSet.DashBackward, &actionSettingsSet.AirDashForward, &actionSettingsSet.AirDashBackward,
-            &actionSettingsSet.SpinAttack, &actionSettingsSet.PodHold});
+            &actionSettingsSet.SpinAttack, &actionSettingsSet.DroneHold});
         usage.IsGroundTurnUsed = IsOneOf(actionSettings, {&actionSettingsSet.Walk, &actionSettingsSet.Jog, &actionSettingsSet.Run});
         usage.IsGaitAccelerationUsed = usage.IsGroundTurnUsed;
-        usage.IsPodHold = &actionSettings == &actionSettingsSet.PodHold;
+        usage.IsDroneHold = &actionSettings == &actionSettingsSet.DroneHold;
         usage.IsDashCurveUsed = IsOneOf(actionSettings, {&actionSettingsSet.DashForward, &actionSettingsSet.DashBackward, &actionSettingsSet.AirDashForward, &actionSettingsSet.AirDashBackward});
-        usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsPodHold || usage.IsDashCurveUsed;
+        usage.IsTurnRateUsed = usage.IsGroundTurnUsed || usage.IsDroneHold || usage.IsDashCurveUsed;
         usage.IsTimeoutUsed = &actionSettings == &actionSettingsSet.CombatIdle;
         usage.IsDirectionMemoryUsed = &actionSettings == &actionSettingsSet.Run;
         usage.IsRootMotionDelayUsed = &actionSettings == &actionSettingsSet.RunToStop;
@@ -375,7 +375,7 @@ namespace
                 isChanged |= SliderIf(isForwardUsed, "Move start clip ratio", phase.MoveStartClipRatio);
                 isChanged |= SliderIf(isForwardUsed, "Move end clip ratio", phase.MoveEndClipRatio);
                 isChanged |= NumberIf(usage.IsDeath || (usage.IsAirHeavy && phase.Phase == LucianPhase::Rise), "Rise height", phase.RiseHeight);
-                isChanged |= NumberIf(usage.IsPodHold || (usage.IsAirHeavy && (phase.Phase == LucianPhase::Fall || phase.Phase == LucianPhase::Landing)),
+                isChanged |= NumberIf(usage.IsDroneHold || (usage.IsAirHeavy && (phase.Phase == LucianPhase::Fall || phase.Phase == LucianPhase::Landing)),
                     "Fall speed", phase.FallSpeed);
                 isChanged |= NumberIf(usage.IsSpin, "Spin turns", phase.SpinTurns);
                 isChanged |= NumberIf(usage.IsGroundSpin, "Spin lean (deg)", phase.SpinLeanDegrees);
@@ -425,8 +425,8 @@ namespace
         {
             names.Error = "sounds.json: " + error;
         }
-        ParticleEffectPresets::Document particles;
-        if (ParticleEffectPresets::LoadDocument(particles, error))
+        ParticleEffectLoader::Document particles;
+        if (ParticleEffectLoader::LoadDocument(particles, error))
         {
             for (const auto& [name, effect] : particles.Effects)
             {
@@ -510,6 +510,29 @@ namespace
             }
             ImGui::EndCombo();
         }
+        return isChanged;
+    }
+
+    bool SelectFootContactEffect(const char* label, std::string& selectedName, const EventResourceNames& resources)
+    {
+        if (!ImGui::BeginCombo(label, selectedName.empty() ? "None" : selectedName.c_str())) return false;
+
+        bool isChanged = false;
+        if (ImGui::Selectable("None", selectedName.empty()) && !selectedName.empty())
+        {
+            selectedName.clear();
+            isChanged = true;
+        }
+        for (const auto& [name, isLooping] : resources.LoopingByEffect)
+        {
+            if (isLooping) continue;
+            if (ImGui::Selectable(name.c_str(), selectedName == name) && selectedName != name)
+            {
+                selectedName = name;
+                isChanged = true;
+            }
+        }
+        ImGui::EndCombo();
         return isChanged;
     }
 
@@ -1101,7 +1124,7 @@ namespace
 
 void ImGui_LucianSettings::DrawCombat(SceneEditor& editor)
 {
-    ImGui::SeparatorText("Lock-on, Just Evade and Foot IK");
+    ImGui::SeparatorText("Lucian settings");
     const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("LucianCombat", "all Lucian", LucianDataLoader::kCharacterPath, s_IsLucianCombatModified);
     if (!s_IsLucianCombatLoaded || action == ImGui_SettingsBar::Action::Reload)
     {
@@ -1137,6 +1160,26 @@ void ImGui_LucianSettings::DrawCombat(SceneEditor& editor)
     LucianLockOnSettings& lock = s_LucianCombat.LockOn;
     CameraLockFramingSettings& framing = s_LucianCombat.LockFraming;
     ImGui::PushID("LucianCombat");
+    if (ImGui::TreeNode("Foot contact effects"))
+    {
+        EventResourceNames& resources = GetEventResourceNames();
+        if (ImGui::Button("Reload effect list"))
+        {
+            LoadEventResourceNames(resources);
+        }
+        if (resources.LoopingByEffect.empty() && !resources.Error.empty())
+        {
+            ImGui::TextWrapped("%s", resources.Error.c_str());
+        }
+        LucianFootContactEffectSettings& effects = s_LucianCombat.FootContactEffects;
+        isChanged |= SelectFootContactEffect("Jog", effects.Jog, resources);
+        isChanged |= SelectFootContactEffect("Run", effects.Run, resources);
+        isChanged |= SelectFootContactEffect("Landing", effects.Landing, resources);
+        isChanged |= SelectFootContactEffect("Ground dash", effects.Dash, resources);
+        isChanged |= ImGui::DragFloat("Dash spacing (m)", &effects.DashSpacing, 0.05f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("地上ダッシュ中の発射間隔です。0 は踏み切りの一回だけ発射します。");
+        ImGui::TreePop();
+    }
     if (ImGui::TreeNode("Lock-on"))
     {
         isChanged |= ImGui::DragFloat("Acquire distance", &lock.AcquireDistance, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
@@ -1254,7 +1297,7 @@ void ImGui_LucianSettings::DrawAppearance(SceneEditor& editor)
             editor.SetLucianSettings(settings);
         }
     }
-    DrawDroneProjectileCamera(editor);
+    DrawDroneBulletCamera(editor);
 }
 
 void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianCharacter& character)

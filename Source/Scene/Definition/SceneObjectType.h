@@ -3,15 +3,28 @@
 #include <cstddef>
 
 // EnemyRobot は近戦ロボット（EnemyRobotMelee）。
-enum class SceneObjectType { StageGround, StagePlatform, StageRamp, StageCylinder, Lucian, EnemyRobot, EnemyRobotRanged, Goal, StageBuilding };
+enum class SceneObjectType { StageGround, StagePlatform, StageRamp, StageCylinder, Lucian, EnemyRobot, EnemyRobotRanged, Goal, StageBuilding, StageDoor };
 inline bool IsTerrainType(SceneObjectType type)
 {
-    return type == SceneObjectType::StageGround || type == SceneObjectType::StagePlatform ||
+    return type == SceneObjectType::StageDoor || type == SceneObjectType::StageGround || type == SceneObjectType::StagePlatform ||
         type == SceneObjectType::StageRamp || type == SceneObjectType::StageCylinder || type == SceneObjectType::StageBuilding;
 }
-inline bool AllowsFullRotation(SceneObjectType type)
+// 三軸とも回せる種類か。円柱と高度図の地面は衝突が直立を前提にするため Yaw のみ。
+// 読み込みと編集画面が、この一か所の規則を共用する。
+inline bool AllowsFullRotation(SceneObjectType type, bool hasHeightmap)
 {
-    return type == SceneObjectType::StageBuilding;
+    switch (type)
+    {
+    case SceneObjectType::StageBuilding:
+    case SceneObjectType::StagePlatform:
+    case SceneObjectType::StageDoor:
+    case SceneObjectType::StageRamp:
+        return true;
+    case SceneObjectType::StageGround:
+        return !hasHeightmap;
+    default:
+        return false;
+    }
 }
 // カメラの避障と遮蔽の対象にできる種類か。
 // 主役はカメラの追従先なので自分自身で遮れず、Goal の触発領域は視線の検索に参加しない。
@@ -20,5 +33,5 @@ inline bool AllowsCameraQueries(SceneObjectType type)
 {
     return type != SceneObjectType::Lucian && type != SceneObjectType::Goal;
 }
-inline constexpr std::size_t kSceneObjectTypeCount = 9;
-static_assert(static_cast<std::size_t>(SceneObjectType::StageBuilding) + 1 == kSceneObjectTypeCount);
+inline constexpr std::size_t kSceneObjectTypeCount = 10;
+static_assert(static_cast<std::size_t>(SceneObjectType::StageDoor) + 1 == kSceneObjectTypeCount);

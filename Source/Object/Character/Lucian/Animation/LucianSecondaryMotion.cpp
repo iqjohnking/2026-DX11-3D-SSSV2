@@ -18,10 +18,10 @@ namespace
 // ===== 準備 =====
 
 bool LucianSecondaryMotion::Initialize(const SkinnedModel& model, const LucianSkirtSettings& skirt, const BoneSpringSettings& ear,
-    const LucianPodHoldSwaySettings& podHoldSway, int handNodeIndex, std::string& error)
+    const LucianDroneHoldSwaySettings& droneHoldSway, int handNodeIndex, std::string& error)
 {
     m_SkirtSettings = skirt;
-    m_PodHoldSwaySettings = podHoldSway;
+    m_DroneHoldSwaySettings = droneHoldSway;
     m_HandNodeIndex = handNodeIndex;
 
     // スカートメッシュを探す。インポート後の並び順には依存しない。
@@ -102,26 +102,26 @@ void LucianSecondaryMotion::SetEarSpringSettings(const BoneSpringSettings& setti
 
 // ===== 毎フレーム =====
 
-void LucianSecondaryMotion::UpdatePodHoldSway(bool isGripActive, const Vector3& velocityBeforeMovement,
+void LucianSecondaryMotion::UpdateDroneHoldSway(bool isGripActive, const Vector3& velocityBeforeMovement,
     const Vector3& velocityAfterMovement, float deltaTime)
 {
     if (!isGripActive)
     {
-        m_PodHoldSwayImpulse = Vector3::Zero;
-        m_PodHoldSway = Vector3::Zero;
+        m_DroneHoldSwayImpulse = Vector3::Zero;
+        m_DroneHoldSway = Vector3::Zero;
         return;
     }
-    if (deltaTime <= 0.0f || m_PodHoldSwaySettings.RatePerSecond <= 0.0f) return;
+    if (deltaTime <= 0.0f || m_DroneHoldSwaySettings.RatePerSecond <= 0.0f) return;
 
     // 水平速度が変わった分だけ、体が元の動きに引かれる。時間とともに傾きは元へ戻る。
     Vector3 velocityLag = velocityBeforeMovement - velocityAfterMovement;
     velocityLag.y = 0.0f;
-    m_PodHoldSwayImpulse += velocityLag;
-    const float time = m_PodHoldSwaySettings.RatePerSecond * deltaTime;
+    m_DroneHoldSwayImpulse += velocityLag;
+    const float time = m_DroneHoldSwaySettings.RatePerSecond * deltaTime;
     const float decay = std::exp(-time);
     const float impulseBlend = (decay > 0.0f) ? time * decay : 0.0f;
-    m_PodHoldSway = m_PodHoldSway * decay + m_PodHoldSwayImpulse * impulseBlend;
-    m_PodHoldSwayImpulse *= decay;
+    m_DroneHoldSway = m_DroneHoldSway * decay + m_DroneHoldSwayImpulse * impulseBlend;
+    m_DroneHoldSwayImpulse *= decay;
 }
 
 void LucianSecondaryMotion::Update(LucianAnimationController& animation, const Matrix& world, const Vector3& scale,
@@ -133,13 +133,13 @@ void LucianSecondaryMotion::Update(LucianAnimationController& animation, const M
 
 // ===== 細部 =====
 
-Matrix LucianSecondaryMotion::GetPodHoldSwayOffset(const LucianAnimationController& animation, const Matrix& world, bool isGripActive) const
+Matrix LucianSecondaryMotion::GetDroneHoldSwayOffset(const LucianAnimationController& animation, const Matrix& world, bool isGripActive) const
 {
     if (!isGripActive) return Matrix::Identity;
 
-    const Vector3 axis = m_PodHoldSway.Cross(Vector3::Up);
+    const Vector3 axis = m_DroneHoldSway.Cross(Vector3::Up);
     const float swaySpeed = axis.Length();
-    const float degrees = std::min(swaySpeed * m_PodHoldSwaySettings.DegreesPerSpeed, m_PodHoldSwaySettings.MaxDegrees);
+    const float degrees = std::min(swaySpeed * m_DroneHoldSwaySettings.DegreesPerSpeed, m_DroneHoldSwaySettings.MaxDegrees);
     if (swaySpeed <= 1.0e-6f || degrees <= 0.0f) return Matrix::Identity;
 
     // 左手を支点に表示だけを回し、掴む位置を保つ。
@@ -150,7 +150,7 @@ Matrix LucianSecondaryMotion::GetPodHoldSwayOffset(const LucianAnimationControll
 
 void LucianSecondaryMotion::UpdateEarSprings(LucianAnimationController& animation, const Matrix& world, bool isGripActive, float deltaTime)
 {
-    const Matrix swayedWorld = world * GetPodHoldSwayOffset(animation, world, isGripActive);
+    const Matrix swayedWorld = world * GetDroneHoldSwayOffset(animation, world, isGripActive);
     animation.ModifyLocalPose([&](const Skeleton& skeleton, std::vector<Matrix>& localPose)
     {
         for (BoneSpringChain& ear : m_EarSprings)
@@ -163,7 +163,7 @@ void LucianSecondaryMotion::UpdateEarSprings(LucianAnimationController& animatio
 void LucianSecondaryMotion::UpdateSkirt(LucianAnimationController& animation, const Matrix& world, const Vector3& scale,
     bool isGripActive, float deltaTime)
 {
-    const Matrix swayedWorld = world * GetPodHoldSwayOffset(animation, world, isGripActive);
+    const Matrix swayedWorld = world * GetDroneHoldSwayOffset(animation, world, isGripActive);
     // 非等方拡縮では、最大軸を使って脚の厚みを保守的に覆う。
     const float radiusScale = std::max({std::abs(scale.x), std::abs(scale.y), std::abs(scale.z)});
     const float thighRadius = m_IsSkirtBoneSpringEnabled ? m_SkirtSettings.SpringThighRadius : m_SkirtSettings.ThighRadius;

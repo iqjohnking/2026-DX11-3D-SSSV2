@@ -23,13 +23,14 @@
 #include "Collision/Collider.h"
 #include "Collision/CollisionGeometry.h"
 #include "Collision/CollisionSystem.h"
+#include "Collision/EnvironmentSurfaceQuery.h"
 #include "Collision/HitInfo.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/AlphaDitherResolve.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Model/SkinnedModel.h"
-#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Particles/ParticleManager.h"
 
 #include "Input/InputActions.h"
@@ -42,7 +43,7 @@
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
 #include "Object/Character/EnemyBase.h"
-#include "Object/Projectile/BulletManager.h"
+#include "Object/Bullet/BulletManager.h"
 
 #include "Resource/ResourceManager.h"
 
@@ -70,7 +71,7 @@ namespace
             }
             for (const Collider& collider : enemy->GetColliders())
             {
-                if (!collider.IsEnabled || collider.kind != ColliderKind::Hurt)
+                if (!collider.IsEnabled || collider.type != ColliderType::Hurtbox)
                 {
                     continue;
                 }
@@ -88,8 +89,8 @@ namespace
     std::unique_ptr<ParticleEffect> CreateEffect(const std::string& effectName, std::string& error)
     {
         ParticleEffectData data;
-        std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
-        if (!ParticleEffectPresets::Load(effectName, data, error) || !effect->Initialize(data, error)) return nullptr;
+        std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
+        if (!ParticleEffectLoader::Load(effectName, data, error) || !effect->Initialize(data, error)) return nullptr;
 
         return effect;
     }
@@ -144,6 +145,18 @@ bool LucianCharacter::Initialize(std::string& error)
         m_SwordHitEffect = CreateEffect(data.Sword.HitEffect, error);
         if (!m_SwordHitEffect) return false;
     }
+    const auto initializeFootEffect = [&error](const std::string& name, std::unique_ptr<ParticleEffect>& effect)
+    {
+        effect = name.empty() ? nullptr : CreateEffect(name, error);
+        return name.empty() || effect != nullptr;
+    };
+    const LucianFootContactEffectSettings& footEffects = data.FootContactEffects;
+    if (!initializeFootEffect(footEffects.Jog, m_JogFootEffect) ||
+        !initializeFootEffect(footEffects.Run, m_RunFootEffect) ||
+        !initializeFootEffect(footEffects.Landing, m_LandingFootEffect) ||
+        !initializeFootEffect(footEffects.Dash, m_DashFootEffect)) return false;
+    m_DashFootEffectSpacing = footEffects.DashSpacing;
+
     ResetMaxHealth(data.MaxHealth);
     // ----- モデルと描画資源 -----
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -184,7 +197,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_LeftHandNodeIndex = leftHandNode;
 
     // ----- 部品の初期化 -----
-    if (!m_SecondaryMotion.Initialize(*m_Model, data.Skirt, data.EarSpring, data.PodHoldSway, m_LeftHandNodeIndex, error)) return false;
+    if (!m_SecondaryMotion.Initialize(*m_Model, data.Skirt, data.EarSpring, data.DroneHoldSway, m_LeftHandNodeIndex, error)) return false;
     if (!m_AnimationController.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, m_Playbacks, data.FootIK, error)) return false;
 
     if (!m_AnimationController.ValidateActionEvents(m_ActionSettings, error))
@@ -202,20 +215,23 @@ bool LucianCharacter::Initialize(std::string& error)
 #endif
     // ----- 初期姿勢と当たり判定 -----
     GetMovement().SetLocalBounds(m_Model->GetLocalBounds());
+#if defined(_DEBUG)
+    GetMovement().MarkAsDebugTarget();
+#endif
     const StageCollisionData& stageCollision = CollisionSystem::GetInstance()->CollectStageCollision();
     GetMovement().Update(GetTransform(), stageCollision, {}, 0.0f);
     Collider body;
-    body.type = ColliderType::Capsule;
-    body.kind = ColliderKind::Body;
+    body.shape = ColliderShape::Capsule;
+    body.type = ColliderType::Body;
     body.capsule = GetMovement().GetCapsule();
     m_BodyColliderId = AddCollider(std::move(body)).GetId();
     Collider hurt;
-    hurt.type = ColliderType::Capsule;
-    hurt.kind = ColliderKind::Hurt;
+    hurt.shape = ColliderShape::Capsule;
+    hurt.type = ColliderType::Hurtbox;
     m_HurtColliderId = AddCollider(std::move(hurt)).GetId();
     Collider just;
-    just.type = ColliderType::Sphere;
-    just.kind = ColliderKind::Sensor;
+    just.shape = ColliderShape::Sphere;
+    just.type = ColliderType::Sensor;
     just.IsEnabled = false;
     m_JustEvadeColliderId = AddCollider(std::move(just)).GetId();
     m_AttackColliders.Initialize(data.AirHeavyShockwave);
@@ -296,20 +312,29 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
         for (const LucianActionEventDefinition& event : actionSettings.Events)
         {
             if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
-                !ParticleEffectPresets::Preload(std::string(GetLucianActionEventResourceName(event.Name)), cancelled, error)) return false;
+                !ParticleEffectLoader::Preload(std::string(GetLucianActionEventResourceName(event.Name)), cancelled, error)) return false;
         }
         for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
         {
-            if (!level.RushEffect.empty() && !ParticleEffectPresets::Preload(level.RushEffect, cancelled, error)) return false;
+            if (!level.RushEffect.empty() && !ParticleEffectLoader::Preload(level.RushEffect, cancelled, error)) return false;
         }
     }
-    if (!data.Sword.HitEffect.empty() && !ParticleEffectPresets::Preload(data.Sword.HitEffect, cancelled, error)) return false;
+    if (!data.Sword.HitEffect.empty() && !ParticleEffectLoader::Preload(data.Sword.HitEffect, cancelled, error)) return false;
     const std::string& droneHitEffect = data.Drone.Shooting.HitEffect;
-    if (!droneHitEffect.empty() && !ParticleEffectPresets::Preload(droneHitEffect, cancelled, error)) return false;
+    if (!droneHitEffect.empty() && !ParticleEffectLoader::Preload(droneHitEffect, cancelled, error)) return false;
     const std::string& droneMuzzleEffect = data.Drone.Shooting.MuzzleEffect;
-    if (!droneMuzzleEffect.empty() && !ParticleEffectPresets::Preload(droneMuzzleEffect, cancelled, error)) return false;
+    if (!droneMuzzleEffect.empty() && !ParticleEffectLoader::Preload(droneMuzzleEffect, cancelled, error)) return false;
 
-    return ParticleEffectPresets::Preload(data.Death.Effect, cancelled, error) &&
+    const auto preloadFootEffect = [&cancelled, &error](const std::string& name)
+    {
+        return name.empty() || ParticleEffectLoader::Preload(name, cancelled, error);
+    };
+    const LucianFootContactEffectSettings& footEffects = data.FootContactEffects;
+    return ParticleEffectLoader::Preload(data.Death.Effect, cancelled, error) &&
+        preloadFootEffect(footEffects.Jog) &&
+        preloadFootEffect(footEffects.Run) &&
+        preloadFootEffect(footEffects.Landing) &&
+        preloadFootEffect(footEffects.Dash) &&
         LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
         LucianAfterimages::PreloadResources(cancelled, error) &&
         LucianDrone::PreloadResources(cancelled, error);
@@ -576,6 +601,8 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 前フレームの判定窓・発生した効果の記録を消す。
     m_AttackColliders.BeginFrame();
     m_ActionController.BeginFrame();
+    m_HasDashPushedOffThisFrame = false;
+    m_IsDashFootEffectActiveThisFrame = false;
     // 移動と Foot IK が使う地形の当たり判定を集める。
     const StageCollisionData& collision = CollisionSystem::GetInstance()->CollectStageCollision();
 
@@ -622,12 +649,12 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     }
     // 足を地面へ合わせる（斜面・段差）。確定した姿勢と位置を使う。
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision, gameDeltaTime);
-    m_SecondaryMotion.UpdatePodHoldSway(IsPodHoldGripActive(), velocityBeforeMovement, GetMovement().GetVelocity(), gameDeltaTime);
+    m_SecondaryMotion.UpdateDroneHoldSway(IsDroneHoldGripActive(), velocityBeforeMovement, GetMovement().GetVelocity(), gameDeltaTime);
     // 耳とスカートの揺れ。頭と足の最終姿勢と子機を掴んだ傾きを使う。布か骨のばねかは本機の選択値で決まる。
     UpdateSecondaryMotion(gameDeltaTime);
 
     // ===== 5. 装備と当たり判定（剣を先に動かしてから、その位置で判定を作る） =====
-    // 剣を手か背中へ付け、子機を追従させる（PodHold 中は左手へ）。
+    // 剣を手か背中へ付け、子機を追従させる（DroneHold 中は左手へ）。
     const bool isPodAimAccepted = actions && IsInputEnabled() && !m_AnimationController.IsPreviewing();
     UpdateWeapons(gameDeltaTime, isPodAimAccepted ? actions->GetValue(InputAction::PodAim) : Vector3::Zero);
     // イベントの粒子エフェクト。剣に貼るものが最新の剣の姿勢に合うよう、剣の更新の後に行う。
@@ -700,8 +727,8 @@ void LucianCharacter::Draw()
     const AlphaDitherParams params = ResolveCameraDitherParams(m_CameraInteraction.GetSettings(), m_AlphaDitherParams);
     const float cameraOpacity = m_CameraInteraction.GetOpacity() * deathOpacity;
     const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
-    const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
-    const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
+    const Matrix swayOffset = GetDroneHoldSwayOffset(hitWorld);
+    const Matrix gripShakeOffset = GetDroneHoldGripShakeOffset(hitWorld);
     const Matrix modelWorld = hitWorld * swayOffset;
     if (!IsHiddenByJustEvadeAttack())
     {
@@ -732,8 +759,8 @@ void LucianCharacter::DrawShadow()
     // 髪・服は両面を投影し、更新済みの骨姿勢をそのまま使う。
     const MeshRenderer* skirtMesh = m_SecondaryMotion.GetSkirtRenderMesh();
     const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
-    const Matrix swayOffset = GetPodHoldSwayOffset(hitWorld);
-    const Matrix gripShakeOffset = GetPodHoldGripShakeOffset(hitWorld);
+    const Matrix swayOffset = GetDroneHoldSwayOffset(hitWorld);
+    const Matrix gripShakeOffset = GetDroneHoldGripShakeOffset(hitWorld);
     if (!IsHiddenByJustEvadeAttack())
     {
         ModelRenderer::DrawShadow(*m_Model, *m_Shader, hitWorld * swayOffset,
@@ -764,28 +791,75 @@ void LucianCharacter::StopAnimationPreview()
 
 // ===== 細部 =====
 
-bool LucianCharacter::IsPodHoldGripActive() const
+bool LucianCharacter::IsDroneHoldGripActive() const
 {
-    return m_ActionController.GetActionState() == ActionState::PodHold && m_Drone.IsInHand() && m_LeftHandNodeIndex >= 0;
+    return m_ActionController.GetActionState() == ActionState::DroneHold && m_Drone.IsInHand() && m_LeftHandNodeIndex >= 0;
 }
 
-Matrix LucianCharacter::GetPodHoldSwayOffset(const Matrix& world) const
+Matrix LucianCharacter::GetDroneHoldSwayOffset(const Matrix& world) const
 {
-    return m_SecondaryMotion.GetPodHoldSwayOffset(m_AnimationController, world, IsPodHoldGripActive());
+    return m_SecondaryMotion.GetDroneHoldSwayOffset(m_AnimationController, world, IsDroneHoldGripActive());
 }
 
-Matrix LucianCharacter::GetPodHoldGripShakeOffset(const Matrix& hitWorld) const
+Matrix LucianCharacter::GetDroneHoldGripShakeOffset(const Matrix& hitWorld) const
 {
-    if (!IsPodHoldGripActive()) return Matrix::Identity;
+    if (!IsDroneHoldGripActive()) return Matrix::Identity;
 
     // 軽い被弾で表示がずれても、子機と左手は一緒に動かす。
     return Matrix::CreateTranslation(hitWorld.Translation() - GetTransform().GetPosition());
 }
 
+void LucianCharacter::OnFootprintContact(const Vector3& position, FootprintContact contact)
+{
+    if (m_AnimationController.IsPreviewing() || m_IsActionPresentationActive) return;
+
+    ParticleEffect* dust = nullptr;
+    switch (contact)
+    {
+    case FootprintContact::Step:
+        if (m_AnimationController.GetAnimationState() == LucianAnimationState::Jog)
+        {
+            dust = m_JogFootEffect.get();
+        }
+        else if (m_AnimationController.GetAnimationState() == LucianAnimationState::Run)
+        {
+            dust = m_RunFootEffect.get();
+        }
+        break;
+    case FootprintContact::Landing:
+        if (GetMovement().HasLandedThisFrame())
+        {
+            dust = m_LandingFootEffect.get();
+        }
+        break;
+    case FootprintContact::PushOff:
+        dust = m_DashFootEffect.get();
+        break;
+    }
+    if (!dust) return;
+
+    // 水平の向きだけを使う。ローカル +Z は主役の後ろ、+Y は世界の上。
+    const float yaw = GetTransform().GetRotation().y;
+    dust->SetRotation(DirectX::SimpleMath::Quaternion::CreateFromAxisAngle(Vector3::Up, yaw));
+
+    // 接地で決まった高さを基準に、凹みと同じ XZ の面に合わせる。縁で真下に面がなければ接地位置を使う。
+    const float radius = GetMovement().GetCapsule().Radius;
+    const StageCollisionData& collision = CollisionSystem::GetInstance()->CollectStageCollision();
+    EnvironmentSurfaceQuery::SurfaceHit surface;
+    if (EnvironmentSurfaceQuery::CastDown(collision, position, position.y + radius, position.y - radius, surface))
+    {
+        dust->EmitAt(surface.Position);
+    }
+    else
+    {
+        dust->EmitAt(position);
+    }
+}
+
 void LucianCharacter::UpdateSecondaryMotion(float deltaTime)
 {
     const Matrix world = m_ActionController.GetSpinAttackLeanWorld(GetTransform().GetWorldMatrix());
-    m_SecondaryMotion.Update(m_AnimationController, world, GetTransform().GetScale(), IsPodHoldGripActive(), deltaTime);
+    m_SecondaryMotion.Update(m_AnimationController, world, GetTransform().GetScale(), IsDroneHoldGripActive(), deltaTime);
 }
 
 void LucianCharacter::GetActionHints(std::vector<ActionHint>& outHints) const
@@ -1097,7 +1171,7 @@ void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, 
         }
         const CharacterBase* attacker = dynamic_cast<const CharacterBase*>(event.Other);
         // 集合外の弾は提出側で敵味方を絞る。通常の接触は敵キャラクターだけを受ける。
-        responses[index].IsAccepted = event.OtherCollider.kind == ColliderKind::Attack &&
+        responses[index].IsAccepted = event.OtherCollider.type == ColliderType::Hitbox &&
             (!event.Other || (attacker && IsEnemyOf(*attacker)));
         responses[index].Priority = 1; // Just 通知を通常の命中より先に処理する。
     }
@@ -1105,7 +1179,7 @@ void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, 
 
 void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
 {
-    if (event.OwnColliderId != m_JustEvadeColliderId || event.OtherCollider.kind != ColliderKind::Attack) return;
+    if (event.OwnColliderId != m_JustEvadeColliderId || event.OtherCollider.type != ColliderType::Hitbox) return;
 
     const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
     // 一回の回避で複数の弾に触れても、成功演出・イベントは一度だけ。
@@ -1169,7 +1243,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     else if (hitKind == HitKind::Shockwave)
     {
         // 爆発の中心から外向きに、水平へ飛ばす。
-        direction = targetCenter - ownCollider.cylinder.Center;
+        direction = targetCenter - ownCollider.GetCenter();
         direction.y = 0.0f;
     }
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
@@ -1215,7 +1289,7 @@ void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Co
     // 命中位置は相手の体の中心軸上で、高さは剣身が最も近づいた所。火花は体の内側から外へ抜けて見える。
     // 軸を持たない形は相手の中心を使う。
     Vector3 position = hurtCollider.GetCenter();
-    if (swordCollider.type == ColliderType::Capsule && hurtCollider.type == ColliderType::Capsule)
+    if (swordCollider.shape == ColliderShape::Capsule && hurtCollider.shape == ColliderShape::Capsule)
     {
         const Segment blade{swordCollider.capsule.StartPoint, swordCollider.capsule.EndPoint};
         const Segment axis{hurtCollider.capsule.StartPoint, hurtCollider.capsule.EndPoint};
@@ -1321,7 +1395,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         aimPosition = Vector3::Lerp(forwardHit, hitPosition, m_DroneAimBlend);
     }
     // ----- 子機を動かす -----
-    if (m_ActionController.GetActionState() == ActionState::PodHold && m_LeftHandNodeIndex >= 0)
+    if (m_ActionController.GetActionState() == ActionState::DroneHold && m_LeftHandNodeIndex >= 0)
     {
         // 子機を掴むActionの間は、左手の現在位置へ飛び、届いたら手に付く。
         const Matrix handWorld = m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex) * transform.GetWorldMatrix();
@@ -1347,7 +1421,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
     // Animator の現在姿勢を渡す。武器側はキャラクターや入力を読み取らない。
     m_Sword.Update(
         characterWorld,
-        m_AnimationController.GetNodeModelMatrix(m_Sword.GetGripNodeIndex()),
+        m_AnimationController.GetNodeModelMatrix(m_Sword.GetHandNodeIndex()),
         m_AnimationController.GetNodeModelMatrix(m_Sword.GetBackNodeIndex()),
         IsCombatModeActive(),
         deltaTime);

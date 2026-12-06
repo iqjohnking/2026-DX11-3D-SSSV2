@@ -168,10 +168,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.cpp" />
-    <ClCompile Include="Source\Object\Projectile\BulletManager.cpp" />
-    <ClCompile Include="Source\Graphics\Projectiles\BulletRenderer.cpp" />
-    <ClCompile Include="Source\Graphics\Projectiles\BulletStyleLoader.cpp" />
-    <ClCompile Include="Source\Object\Projectile\Definition\BulletPatternLoader.cpp" />
+    <ClCompile Include="Source\Object\Bullet\BulletManager.cpp" />
+    <ClCompile Include="Source\Graphics\Bullets\BulletRenderer.cpp" />
+    <ClCompile Include="Source\Graphics\Bullets\BulletStyleLoader.cpp" />
+    <ClCompile Include="Source\Object\Bullet\Definition\BulletPatternLoader.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationController.cpp" />
     <ClCompile Include="Source\Collision\CollisionSystem.cpp" />
     <ClCompile Include="Source\Scene\SceneManager.cpp" />
@@ -224,12 +224,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionSettings.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
-    <ClInclude Include="Source\Object\Projectile\BulletManager.h" />
-    <ClInclude Include="Source\Graphics\Projectiles\BulletRenderer.h" />
-    <ClInclude Include="Source\Graphics\Projectiles\BulletStyleLoader.h" />
-    <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternLoader.h" />
-    <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternSettings.h" />
-    <ClInclude Include="Source\Graphics\Projectiles\BulletStyleSettings.h" />
+    <ClInclude Include="Source\Object\Bullet\BulletManager.h" />
+    <ClInclude Include="Source\Graphics\Bullets\BulletRenderer.h" />
+    <ClInclude Include="Source\Graphics\Bullets\BulletStyleLoader.h" />
+    <ClInclude Include="Source\Object\Bullet\Definition\BulletPatternLoader.h" />
+    <ClInclude Include="Source\Object\Bullet\Definition\BulletPatternSettings.h" />
+    <ClInclude Include="Source\Graphics\Bullets\BulletStyleSettings.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Animation\EnemyRobotAnimationController.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.h" />
     <ClInclude Include="third_party\DirectXTK\SimpleMath.inl" />
@@ -454,10 +454,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </Target>
   <ItemGroup>
     <ClCompile Include="Source\Object\Terrain\StageTerrainBase.cpp" />
-    <ClCompile Include="Source\Object\Projectile\ProjectileBase.cpp" />
+    <ClCompile Include="Source\Object\Bullet\BulletBase.cpp" />
     <ClInclude Include="Source\Object\Terrain\StageTerrainBase.h" />
     <ClInclude Include="Source\Object\Terrain\TerrainBlendSettings.h" />
-    <ClInclude Include="Source\Object\Projectile\ProjectileBase.h" />
+    <ClInclude Include="Source\Object\Bullet\BulletBase.h" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\Lucian\LucianCharacter.h" />
@@ -492,8 +492,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp" />
-    <ClInclude Include="Source\Object\Projectile\DroneProjectile.h" />
-    <ClCompile Include="Source\Object\Projectile\DroneProjectile.cpp" />
+    <ClInclude Include="Source\Object\Bullet\DroneBullet.h" />
+    <ClCompile Include="Source\Object\Bullet\DroneBullet.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Terrain\StageGround.h" />
@@ -789,8 +789,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Camera\CameraArm.h" />
-    <ClCompile Include="Source\Camera\CameraArm.cpp" />
+    <ClInclude Include="Source\Camera\SpringArm.h" />
+    <ClCompile Include="Source\Camera\SpringArm.cpp" />
     <ClInclude Include="Source\Camera\CameraCollisionQuery.h" />
     <ClCompile Include="Source\Camera\CameraCollisionQuery.cpp" />
     <ClInclude Include="Source\Tools\Debug\ImGui_CameraDebug.h" />
@@ -820,9 +820,11 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\DoubleJumpCircles.h" />
     <ClInclude Include="Source\Object\Character\GroundAttackWarning.h" />
     <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h" />
+    <ClInclude Include="Source\Object\Character\GroundIndicatorSettingsLoader.h" />
     <ClCompile Include="Source\Object\Character\DoubleJumpCircles.cpp" />
     <ClCompile Include="Source\Object\Character\GroundAttackWarning.cpp" />
     <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp" />
+    <ClCompile Include="Source\Object\Character\GroundIndicatorSettingsLoader.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackA.cpp" />
@@ -831,7 +833,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_HeavyAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirHeavyAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirAttack.cpp" />
-    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_PodHold.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_DroneHold.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AnimationEvents.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Dash.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirDashForward.cpp" />
@@ -850,10 +852,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Particles\Particle.h" />
     <ClInclude Include="Source\Graphics\Particles\ParticleEmitterSettings.h" />
     <ClInclude Include="Source\Graphics\Particles\ParticleEffectData.h" />
-    <ClInclude Include="Source\Graphics\Particles\ParticleEffectPresets.h" />
+    <ClInclude Include="Source\Graphics\Particles\ParticleEffectLoader.h" />
     <ClInclude Include="Source\Graphics\Particles\ParticleManager.h" />
     <ClInclude Include="Source\Graphics\Particles\ParticleEffect.h" />
-    <ClCompile Include="Source\Graphics\Particles\ParticleEffectPresets.cpp" />
+    <ClCompile Include="Source\Graphics\Particles\ParticleEffectLoader.cpp" />
     <ClCompile Include="Source\Graphics\Particles\ParticleManager.cpp" />
     <ClCompile Include="Source\Graphics\Particles\ParticleEffect.cpp" />
   </ItemGroup>
@@ -912,7 +914,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.h" />
-    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_StageLocks.h" />
+    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_StageMechanisms.h" />
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_Transform.h" />
     <ClCompile Include="Source\Tools\Editor\Scene\SceneEditor.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
@@ -920,7 +922,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_StageLocks.cpp">
+    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_StageMechanisms.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_Transform.cpp">
@@ -1078,10 +1080,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp" />
     <ClCompile Include="Source\Scene\Scenes\ResultScene.cpp" />
     <ClCompile Include="Source\UI\Loading\LoadingScreen.cpp" />
-    <ClCompile Include="Source\Scene\Flow\SceneFlowLoader.cpp" />
+    <ClCompile Include="Source\Scene\SceneFlow\SceneFlowLoader.cpp" />
     <ClInclude Include="Source\UI\Loading\LoadingScreen.h" />
-    <ClInclude Include="Source\Scene\Flow\SceneFlowData.h" />
-    <ClInclude Include="Source\Scene\Flow\SceneFlowLoader.h" />
+    <ClInclude Include="Source\Scene\SceneFlow\SceneFlowData.h" />
+    <ClInclude Include="Source\Scene\SceneFlow\SceneFlowLoader.h" />
     <None Include="assets\settings\scene_flow.json" />
     <None Include="assets\texture\title_screen.png" />
     <None Include="assets\texture\result_screen_full.png" />
@@ -1116,11 +1118,15 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   <ItemGroup>
     <ClInclude Include="Source\Scene\Stage\CutsceneSystem.h" />
     <ClInclude Include="Source\Scene\Stage\Flow\StageCutscene.h" />
-    <ClInclude Include="Source\Scene\Stage\Flow\StageDoor.h" />
+    <ClInclude Include="Source\Object\Terrain\StageDoor.h" />
     <ClCompile Include="Source\Scene\Stage\Flow\StageCutscene.cpp" />
-    <ClCompile Include="Source\Scene\Stage\Flow\StageDoor.cpp" />
-    <ClInclude Include="Source\Scene\Stage\GameplayStage.h" />
-    <ClCompile Include="Source\Scene\Stage\GameplayStage.cpp" />
+    <ClCompile Include="Source\Object\Terrain\StageDoor.cpp" />
+    <ClInclude Include="Source\Scene\Stage\StageProgress.h" />
+    <ClInclude Include="Source\Scene\Stage\StageController.h" />
+    <ClInclude Include="Source\Scene\Stage\StageWeatherSystem.h" />
+    <ClInclude Include="Source\Scene\Stage\StageWeather.h" />
+    <ClCompile Include="Source\Scene\Stage\StageController.cpp" />
+    <ClCompile Include="Source\Scene\Stage\StageWeatherSystem.cpp" />
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h" />
     <ClInclude Include="Source\Scene\Stage\Flow\StageMechanismController.h" />
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp" />

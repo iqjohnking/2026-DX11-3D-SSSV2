@@ -1,5 +1,9 @@
 ﻿#pragma once
 
+#include <cstdint>
+#include <functional>
+#include <utility>
+
 #include <atomic>
 
 #include "Audio/AudioSource.h"
@@ -23,6 +27,7 @@ class ObjectManager;
 class EnemyRobotBase : public EnemyBase
 {
 public:
+    void SetDefeatListener(std::function<void(std::uint64_t)> listener) { m_DefeatListener = std::move(listener); }
     // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(bool isMelee, const std::atomic_bool& cancelled, std::string& error);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
@@ -67,6 +72,7 @@ protected:
     DirectX::SimpleMath::Matrix GetModelWorld() const;
 
 private:
+    std::function<void(std::uint64_t)> m_DefeatListener;
     friend class EnemyRobotActionControllerBase;
     void UpdateBodyAndHurtColliders();
     void FinishDeath();

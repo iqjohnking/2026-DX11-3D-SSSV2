@@ -21,13 +21,13 @@ class LucianSecondaryMotion final
 public:
     // スカートのメッシュ・骨・脚の節点と耳の骨を探す。handNodeIndex は子機を掴む手で、傾きの支点に使う。
     bool Initialize(const SkinnedModel& model, const LucianSkirtSettings& skirt, const BoneSpringSettings& ear,
-        const LucianPodHoldSwaySettings& podHoldSway, int handNodeIndex, std::string& error);
+        const LucianDroneHoldSwaySettings& droneHoldSway, int handNodeIndex, std::string& error);
 
     // 掴んでいる間だけ、移動で変わった水平速度の分だけ傾きを溜める。離すと傾きを捨てる。
-    void UpdatePodHoldSway(bool isGripActive, const DirectX::SimpleMath::Vector3& velocityBeforeMovement,
+    void UpdateDroneHoldSway(bool isGripActive, const DirectX::SimpleMath::Vector3& velocityBeforeMovement,
         const DirectX::SimpleMath::Vector3& velocityAfterMovement, float deltaTime);
     // 左手を支点に表示だけを傾ける行列。掴んでいなければ単位行列。
-    DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const LucianAnimationController& animation,
+    DirectX::SimpleMath::Matrix GetDroneHoldSwayOffset(const LucianAnimationController& animation,
         const DirectX::SimpleMath::Matrix& world, bool isGripActive) const;
 
     // 耳、スカートの順に揺らす。耳は頭の最終姿勢、スカートは足の最終姿勢を使う。
@@ -68,8 +68,8 @@ private:
     std::array<int, 6> m_SkirtLegNodeIndices{{-1, -1, -1, -1, -1, -1}};
     // 左右の耳の揺れ。各 Lucian が揺れの状態を持つ。
     std::array<BoneSpringChain, 2> m_EarSprings;
-    LucianPodHoldSwaySettings m_PodHoldSwaySettings{};
-    DirectX::SimpleMath::Vector3 m_PodHoldSwayImpulse{};
-    DirectX::SimpleMath::Vector3 m_PodHoldSway{};
+    LucianDroneHoldSwaySettings m_DroneHoldSwaySettings{};
+    DirectX::SimpleMath::Vector3 m_DroneHoldSwayImpulse{};
+    DirectX::SimpleMath::Vector3 m_DroneHoldSway{};
     int m_HandNodeIndex = -1;
 };

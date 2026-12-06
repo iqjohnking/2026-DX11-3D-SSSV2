@@ -38,7 +38,7 @@
 #include "Tools/Editor/Rendering/ImGui_PostProcessSettings.h"
 #include "Tools/Editor/Rendering/ImGui_ShadowSettings.h"
 #include "Tools/Editor/Scene/ImGui_AreaSettings.h"
-#include "Tools/Editor/Scene/ImGui_StageLocks.h"
+#include "Tools/Editor/Scene/ImGui_StageMechanisms.h"
 #include "Tools/Editor/Scene/ImGui_Transform.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
@@ -143,6 +143,7 @@ namespace
         {
         case SceneObjectType::StageGround: return "Ground";
         case SceneObjectType::StagePlatform: return "Platform";
+        case SceneObjectType::StageDoor: return "Door";
         case SceneObjectType::StageRamp: return "Ramp";
         case SceneObjectType::StageCylinder: return "Cylinder";
         case SceneObjectType::Lucian: return "Player";
@@ -419,7 +420,7 @@ namespace
             if (!s_Filter.IsActive())
             {
                 static int s_ObjectType = 0;
-                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0");
+                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0Door\0");
                 static int s_BuildingIndex = 1;
                 if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, StageBuilding::kModelCount);
                 // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
@@ -437,7 +438,20 @@ namespace
                     editor.GetPlacementTool().BeginPlacement(newType, s_BuildingIndex);
                 }
                 ImGui::EndDisabled();
-                ImGui::SetItemTooltip("F1 must be on. Grid and snap are in the Placement section of the Inspector.");
+                ImGui::SetItemTooltip("F1 must be on. Grid and snap are in Placement (F1) below.");
+                // 配置全体の設定。物件ごとの頁には置かない。
+                if (ImGui::TreeNode("Placement (F1)"))
+                {
+                    if (editor.IsEnabled())
+                    {
+                        editor.GetPlacementTool().DrawControls(editor);
+                    }
+                    else
+                    {
+                        ImGui::TextDisabled("Press F1 to use placement tools.");
+                    }
+                    ImGui::TreePop();
+                }
             }
             for (const SceneObjectDefinition& object : definition.Objects)
             {
@@ -458,19 +472,16 @@ namespace
             }
             ImGui::TreePop();
         }
-        // ロックが開くと、聞いている演出と扉が動く。演出の手順はさらに別のロックを開ける。
-        RevealDuringSearch("Locks");
-        if (ImGui::TreeNodeEx("Locks", ImGuiTreeNodeFlags_DefaultOpen))
+        RevealDuringSearch("Mechanisms");
+        if (ImGui::TreeNodeEx("Mechanisms", ImGuiTreeNodeFlags_DefaultOpen))
         {
-            if (!s_Filter.IsActive() && ImGui::Button("Add lock"))
+            if (!s_Filter.IsActive() && ImGui::Button("Add mechanism"))
             {
-                ImGui_StageLocks::AddLock(editor);
+                ImGui_StageMechanisms::AddRule(editor);
             }
-            for (const StageLockDefinition& lock : definition.Locks)
+            for (const StageMechanismDefinition& rule : definition.Mechanisms)
             {
-                const std::string condition = (lock.Type == StageLockDefinition::Condition::Manual)
-                    ? " (by cutscene)" : " (defeat " + std::to_string(lock.EnemyIds.size()) + ")";
-                Item(editor, Kind::Lock, lock.Id, lock.Id + condition, "lock condition enemies defeat unlock");
+                Item(editor, Kind::Mechanism, rule.Id, rule.Id + " -> " + rule.TargetId, "condition enemies defeat door cutscene");
             }
             ImGui::TreePop();
         }
@@ -479,24 +490,11 @@ namespace
         {
             if (!s_Filter.IsActive() && ImGui::Button("Add cutscene"))
             {
-                ImGui_StageLocks::AddCutscene(editor);
+                ImGui_StageMechanisms::AddCutscene(editor);
             }
             for (const StageCutsceneDefinition& cutscene : definition.Cutscenes)
             {
-                Item(editor, Kind::Cutscene, cutscene.Id, cutscene.Id + " <- " + cutscene.LockId, "cutscene camera step wait skip");
-            }
-            ImGui::TreePop();
-        }
-        RevealDuringSearch("Doors");
-        if (ImGui::TreeNodeEx("Doors", ImGuiTreeNodeFlags_DefaultOpen))
-        {
-            if (!s_Filter.IsActive())
-            {
-                ImGui::TextDisabled("Select a platform and press Make this a door.");
-            }
-            for (const StageDoorDefinition& door : definition.Doors)
-            {
-                Item(editor, Kind::Door, door.Id, door.Id + " <- " + door.LockId, "door gate sink smoke shake");
+                Item(editor, Kind::Cutscene, cutscene.Id, cutscene.Id, "cutscene camera step wait skip");
             }
             ImGui::TreePop();
         }
@@ -568,9 +566,9 @@ namespace
         {
             // Lucian の設定はすべて Lucian Editor にある。ここは選択状態を持たず、その窓を開くだけ。
             if (s_Filter.PassFilter("Player (Lucian)") || s_Filter.PassFilter(
-                "lucian player face sdf shadow dither fade drone projectile camera actions animations transitions blends afterimage body skirt cloth ear spring lock target framing evade foot ik"))
+                "lucian player face sdf shadow dither fade drone bullet camera actions animations transitions blends afterimage body skirt cloth ear spring lock target framing evade foot ik"))
             {
-                const bool isLucianModified = editor.IsLucianModified() || editor.IsDroneProjectileCameraModified() || editor.IsAnimationModified() ||
+                const bool isLucianModified = editor.IsLucianModified() || editor.IsDroneBulletCameraModified() || editor.IsAnimationModified() ||
                     editor.GetCharacterSettingsEditor().IsActionSettingsModified || editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified ||
                     ImGui_LucianSettings::IsBodyModified() || ImGui_LucianSettings::IsAfterimageModified() || ImGui_LucianSettings::IsCombatModified();
                 if (ImGui::Selectable(isLucianModified ? "Player (Lucian) *###PlayerLucian" : "Player (Lucian)###PlayerLucian"))
@@ -634,18 +632,6 @@ namespace
     }
 
     // ----- Inspector：Stage 頁 -----
-    // F1 の配置操作。新規配置を始める Stage 頁と、選択物を動かす物件頁で出す。
-    void DrawPlacement(SceneEditor& editor)
-    {
-        if (!ImGui::CollapsingHeader("Placement (F1)", ImGuiTreeNodeFlags_DefaultOpen)) return;
-        if (!editor.IsEnabled())
-        {
-            ImGui::TextDisabled("Press F1 to use placement tools.");
-            return;
-        }
-        editor.GetPlacementTool().DrawControls(editor);
-    }
-
     // 距離霧の数値。関卡と光源 profile の上書きで共用する。
     bool DrawDistanceFogFields(DistanceFogSettings& fog)
     {
@@ -753,7 +739,9 @@ namespace
             isChanged |= ImGui::Checkbox("Enable skybox", &effects.IsSkyboxEnabled);
             ImGui::SetItemTooltip("背景に空のテクスチャを表示します。オフにするとステージの背景色が表示されます。");
         }
-        if (definition.Wind)
+        if (definition.Wind || definition.DefaultWeather == StageWeather::Sand ||
+            std::any_of(definition.StageAreas.begin(), definition.StageAreas.end(),
+                [](const StageAreaDefinition& area) { return area.Weather == StageWeather::Sand; }))
         {
             ImGui::SeparatorText("Ground wind");
             isChanged |= ImGui::Checkbox("Enable ground wind particles", &effects.IsWindParticlesEnabled);
@@ -778,13 +766,45 @@ namespace
         return isChanged;
     }
 
+    bool SelectWeather(const char* label, std::optional<StageWeather>& weather, bool canInherit)
+    {
+        const char* preview = "Use stage default";
+        for (const StageWeatherType& type : kStageWeatherTypes)
+        {
+            if (weather == type.Type)
+            {
+                preview = type.Label;
+            }
+        }
+        if (!ImGui::BeginCombo(label, preview)) return false;
+        const std::optional<StageWeather> previous = weather;
+        if (canInherit && ImGui::Selectable("Use stage default", !weather))
+        {
+            weather.reset();
+        }
+        for (const StageWeatherType& type : kStageWeatherTypes)
+        {
+            if (ImGui::Selectable(type.Label, weather == type.Type))
+            {
+                weather = type.Type;
+            }
+        }
+        ImGui::EndCombo();
+        return weather != previous;
+    }
+
     void DrawStage(SceneEditor& editor)
     {
-        DrawPlacement(editor);
         ImGui::SeparatorText("Stage");
         SceneDefinition definition = editor.GetDefinition();
         bool isChanged = EditText("Stage name", definition.Name);
         ImGui::SetItemTooltip("ステージの名前。保存ファイル名とは別の表示用の名前。");
+        std::optional<StageWeather> weather = definition.DefaultWeather;
+        if (SelectWeather("Default weather", weather, false))
+        {
+            definition.DefaultWeather = *weather;
+            isChanged = true;
+        }
         isChanged |= SelectProfile("Default camera", definition.CameraProfiles, definition.DefaultCameraProfileId, false);
         ImGui::SetItemTooltip("Area の外、またはカメラ profile を指定していない Area で使うカメラ設定。");
         isChanged |= SelectProfile("Default lighting", definition.LightingProfiles, definition.DefaultLightingProfileId, false);
@@ -1010,8 +1030,10 @@ namespace
         {
             ImGui::TextWrapped("Position is the saved spawn. Editing also moves the current character.");
         }
-        isChanged |= ImGui_Transform::Draw(object.InitialTransform, !AllowsFullRotation(object.Type), object.Type == SceneObjectType::StageCylinder);
-        DrawPlacement(editor);
+        isChanged |= ImGui_Transform::Draw(object.InitialTransform, !AllowsFullRotation(object.Type, !object.Heightmap.empty()), object.Type == SceneObjectType::StageCylinder);
+        editor.GetPlacementTool().DrawSelectionControls(editor);
+
+        // ----- 形状 -----
         ImGui::SeparatorText("Original Size");
         switch (object.Type)
         {
@@ -1034,6 +1056,7 @@ namespace
             }
             break;
         }
+        case SceneObjectType::StageDoor:
         case SceneObjectType::StagePlatform:
         case SceneObjectType::Goal:
             isChanged |= ImGui::DragFloat3("Width / height / depth", &object.Size.x, 0.05f, 0.01f, 10000.0f);
@@ -1055,12 +1078,9 @@ namespace
         {
             isChanged |= ImGui::Checkbox("Collision only", &object.IsCollisionOnly);
             ImGui::SetItemTooltip("当たり判定だけを残し、モデルや影を描かない。F2 で当たり判定を表示できる。");
-            if (!object.IsCollisionOnly)
-            {
-                isChanged |= DrawPlatformAtlas(object);
-            }
-            ImGui_StageLocks::DrawPlatformDoor(editor, object.Id);
         }
+
+        // ----- 外観 -----
         const SceneObjectAppearanceSettings* defaults = game.GetSceneDefinitionApplier().GetDefaultAppearance(id);
         SceneObjectAppearanceSettings appearance = object.Appearance.value_or((defaults) ? *defaults : SceneObjectAppearanceSettings{});
         if (ImGui_ModelAppearance::Draw(appearance))
@@ -1073,7 +1093,16 @@ namespace
             object.Appearance.reset();
             isChanged = true;
         }
-        ImGui::TextDisabled("Tint is saved with the stage. Reset appearance keeps placement and geometry.");
+        ImGui::SetItemTooltip("Tint をモデルの既定に戻す。配置と形状はそのまま。");
+        if ((object.Type == SceneObjectType::StagePlatform || object.Type == SceneObjectType::StageDoor) && !object.IsCollisionOnly)
+        {
+            isChanged |= DrawPlatformAtlas(object);
+        }
+        // 共通設定はこの頁に置かず、それぞれの頁へ移る。
+        const std::string outlineLabel = std::string("Edit outline (all ") + ObjectTypeName(object.Type) + ")";
+        const bool isOutlineJump = ImGui::Button(outlineLabel.c_str());
+
+        // ----- カメラ -----
         ImGui::SeparatorText("Camera interaction");
         ImGui::PushID("CameraInteraction");
         CameraInteractionSettings& interaction = object.CameraInteraction;
@@ -1107,6 +1136,10 @@ namespace
             }
         }
         isChanged |= ImGui_ModelAppearance::DrawCameraDistanceFade("Distance fade", interaction, ditherDefaults);
+        if (object.Door)
+        {
+            isChanged |= ImGui_StageMechanisms::DrawDoor(object, editor);
+        }
         ImGui::PopID();
         if (isChanged)
         {
@@ -1118,18 +1151,21 @@ namespace
             editor.Select(Kind::CameraOcclusion);
             return;
         }
-        // 共通設定はこの頁に置かず、それぞれの頁へ移る。
-        ImGui::SeparatorText("Shared settings");
-        const std::string outlineLabel = std::string("Edit outline (all ") + ObjectTypeName(object.Type) + ")";
-        if (ImGui::Button(outlineLabel.c_str()))
+        if (isOutlineJump)
         {
             s_OutlineFocus = static_cast<int>(object.Type);
             editor.Select(Kind::Rendering);
             return;
         }
+
+        // ----- ゲーム機能 -----
+        if (object.Type == SceneObjectType::StagePlatform && !object.IsCollisionOnly)
+        {
+            ImGui_StageMechanisms::DrawPlatformConversion(editor, object);
+        }
         if (object.Type == SceneObjectType::Lucian)
         {
-            ImGui::SameLine();
+            ImGui::SeparatorText("Gameplay");
             if (ImGui::Button("Open Lucian Editor"))
             {
                 ImGui_LucianAnimationEditor::Open();
@@ -1137,7 +1173,7 @@ namespace
         }
         if (object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged)
         {
-            ImGui::SameLine();
+            ImGui::SeparatorText("Gameplay");
             if (ImGui::Button("Enemy settings (health, movement, attack)"))
             {
                 editor.Select((object.Type == SceneObjectType::EnemyRobot) ? Kind::EnemyMelee : Kind::EnemyRanged);
@@ -1274,6 +1310,7 @@ namespace
         isChanged |= ImGui::DragFloat3("Bounds max", &area.Bounds.Max.x, 0.05f);
         isChanged |= ImGui::InputInt("Priority", &area.Priority);
         ImGui::TextDisabled("Highest priority wins; later areas win ties.");
+        isChanged |= SelectWeather("Area weather", area.Weather, true);
         isChanged |= SelectProfile("Camera profile", definition.CameraProfiles, area.CameraProfileId, true);
         isChanged |= SelectProfile("Lighting profile", definition.LightingProfiles, area.LightingProfileId, true);
         bool hasOwnBlend = area.LightingBlendSeconds.has_value();
@@ -1440,9 +1477,8 @@ namespace
         case Kind::Area: DrawArea(editor); break;
         case Kind::CameraProfile: DrawProfile(editor, true); break;
         case Kind::LightingProfile: DrawProfile(editor, false); break;
-        case Kind::Lock: ImGui_StageLocks::DrawLock(editor); break;
-        case Kind::Cutscene: ImGui_StageLocks::DrawCutscene(editor); break;
-        case Kind::Door: ImGui_StageLocks::DrawDoor(editor); break;
+        case Kind::Mechanism: ImGui_StageMechanisms::DrawRule(editor); break;
+        case Kind::Cutscene: ImGui_StageMechanisms::DrawCutscene(editor); break;
         default: break;
         }
     }

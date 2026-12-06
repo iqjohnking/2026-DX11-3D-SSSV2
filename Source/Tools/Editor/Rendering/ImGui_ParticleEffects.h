@@ -9,4 +9,5 @@ namespace ImGui_ParticleEffects
     // player は試し再生の位置と向き。いなければ再生できない。
     void Draw(SceneEditor& editor, const PlayableCharacterBase* player);
     bool IsModified();
+    void StopPreview();
 }

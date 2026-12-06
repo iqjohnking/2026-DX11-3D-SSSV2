@@ -21,6 +21,7 @@
 #include "Object/Terrain/StageCylinder.h"
 #include "Object/Terrain/StageGround.h"
 #include "Object/Terrain/StagePlatform.h"
+#include "Object/Terrain/StageDoor.h"
 #include "Object/Terrain/StageRamp.h"
 #include "Object/Trigger/GoalObject.h"
 
@@ -43,6 +44,7 @@ namespace
         switch (type)
         {
         case SceneObjectType::StageGround:
+        case SceneObjectType::StageDoor:
         case SceneObjectType::StagePlatform:
         case SceneObjectType::StageRamp:
         case SceneObjectType::StageCylinder:
@@ -121,6 +123,7 @@ namespace
         case SceneObjectType::Goal: return static_cast<GoalObject&>(object).SetSize(definition.Size, error);
         case SceneObjectType::StageGround:
             return static_cast<StageGround&>(object).SetSize(definition.Size.x, definition.Size.y, definition.Size.z, error);
+        case SceneObjectType::StageDoor:
         case SceneObjectType::StagePlatform: return static_cast<StagePlatform&>(object).SetSize(definition.Size, error, definition.PlatformAtlas);
         case SceneObjectType::StageRamp:
             return static_cast<StageRamp&>(object).SetSize(definition.Size.x, definition.Size.y,
@@ -212,6 +215,11 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
     for (const SceneObjectDefinition& object : definition.Objects)
     {
         if (cancelled.load()) return false;
+
+        if (object.Type == SceneObjectType::StageDoor && !StageDoor::PreloadResources(object, cancelled, error))
+        {
+            return false;
+        }
 
         if (object.Type == SceneObjectType::Lucian && !isPlayerLoaded)
         {
@@ -381,7 +389,9 @@ const SceneObjectAppearanceSettings* SceneDefinitionApplier::GetDefaultAppearanc
 bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneObjectDefinition& next,
     const SceneObjectDefinition& previous, SceneDefinition& accepted, std::string& error)
 {
-    if (next.Type != previous.Type || next.BuildingIndex != previous.BuildingIndex || next.Heightmap != previous.Heightmap)
+    const bool isPlatformToDoor = previous.Type == SceneObjectType::StagePlatform && next.Type == SceneObjectType::StageDoor;
+    if ((!isPlatformToDoor && next.Type != previous.Type) || next.BuildingIndex != previous.BuildingIndex ||
+        next.Heightmap != previous.Heightmap)
     {
         error = "An existing object cannot change type.";
         return false;
@@ -402,11 +412,18 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneObjectDefi
     {
         return true;
     }
-    if (next.IsCollisionOnly != previous.IsCollisionOnly ||
+    if (isPlatformToDoor || next.Door != previous.Door || next.IsCollisionOnly != previous.IsCollisionOnly ||
         next.PlatformAtlas.has_value() != previous.PlatformAtlas.has_value())
     {
         // 描画資源が切り替わる時だけ作り直す。失敗時は元の足場を残す。
         if (!CreateObject(game, next, error)) return false;
+        if (!isPlatformToDoor && next.Type == SceneObjectType::StageDoor && static_cast<StageDoor&>(*object).HasStartedOpening())
+        {
+            if (const std::shared_ptr<StageDoor> door = std::dynamic_pointer_cast<StageDoor>(FindObject(next.Id)))
+            {
+                door->FinishOpening();
+            }
+        }
         game.GetObjectManager().Remove(*object);
         if (SceneObjectDefinition* saved = accepted.FindObject(next.Id))
         {
@@ -420,7 +437,14 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneObjectDefi
     }
     if (!IsSameTransform(next.InitialTransform, previous.InitialTransform))
     {
-        object->SetTransform(next.InitialTransform);
+        if (next.Type == SceneObjectType::StageDoor)
+        {
+            static_cast<StageDoor&>(*object).SetClosedTransform(next.InitialTransform);
+        }
+        else
+        {
+            object->SetTransform(next.InitialTransform);
+        }
     }
     if (next.IsActive != previous.IsActive)
     {
@@ -484,6 +508,14 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
             return false;
         }
         terrain = ground;
+        break;
+    }
+    case SceneObjectType::StageDoor:
+    {
+        const std::shared_ptr<StageDoor> door = std::make_shared<StageDoor>(definition.Size.x, definition.Size.y,
+            definition.Size.z, definition.PlatformAtlas);
+        if (!door->InitializeDoor(definition, error)) return false;
+        terrain = door;
         break;
     }
     case SceneObjectType::StagePlatform:

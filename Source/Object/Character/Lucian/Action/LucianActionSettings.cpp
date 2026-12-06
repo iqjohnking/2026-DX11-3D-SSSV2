@@ -404,7 +404,7 @@ bool LucianActionSettingsSet::IsValid() const
     }
 
     // 子機を掴むActionは跳躍を放すまで続く一段だけ。手に届いた後の下降速度が必要。
-    if (PodHold.Phases.size() != 1 || PodHold.Phases[0].End != End::Input || PodHold.Phases[0].FallSpeed <= 0.0f) return false;
+    if (DroneHold.Phases.size() != 1 || DroneHold.Phases[0].End != End::Input || DroneHold.Phases[0].FallSpeed <= 0.0f) return false;
 
     // ===== Action 固有の整合性 =====
     // 死亡：死亡の素材を、長さのある時間終了で再生する。

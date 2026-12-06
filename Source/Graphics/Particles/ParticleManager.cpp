@@ -369,6 +369,26 @@ ParticleManager::EmitterId ParticleManager::CreateEmitter(const ParticleEmitterD
 }
 
 #if defined(_DEBUG)
+void ParticleManager::SetEmitterDebugEffectName(EmitterId emitter, const std::string& effectName)
+{
+    if (const auto found = m_Emitters.find(emitter); found != m_Emitters.end())
+    {
+        found->second.DebugEffectName = effectName;
+    }
+}
+
+void ParticleManager::SetEffectDebugGreen(const std::string& effectName, bool isEnabled)
+{
+    if (isEnabled)
+    {
+        m_DebugGreenEffects.insert(effectName);
+    }
+    else
+    {
+        m_DebugGreenEffects.erase(effectName);
+    }
+}
+
 bool ParticleManager::ReloadEmitterDefinitions(const std::map<std::string, ParticleEmitterData>& definitions, bool isFileReload, std::string& message)
 {
     // 全部の発射元の素材を読めてから差し替える。途中で失敗したら何も変えない。
@@ -681,7 +701,11 @@ void ParticleManager::DrawParticle(const Emitter& emitter, const Particle& parti
 
     const ParticleLook look = CalculateLook(particle, settings, progress);
     // この組が前の粒子と同じなら、同じ描画にまとめられる。
-    const BatchState state{texture.get(), settings.IsAdditive, look.IsWrapped, settings.SoftDistance, look.IsEroded};
+    BatchState state{texture.get(), settings.IsAdditive, look.IsWrapped, settings.SoftDistance, look.IsEroded};
+#if defined(_DEBUG)
+    // 共通の発射元を使っていても、選んだエフェクトだけ色を変える。
+    state.IsDebugGreen = IsEffectDebugGreen(emitter.DebugEffectName);
+#endif
     // 動く物に付いた発生源は、その物の変換を最後にかける。
     const Matrix attachment = emitter.AttachmentTransform.value_or(Matrix::Identity);
 
@@ -750,6 +774,9 @@ void ParticleManager::Clear()
 void ParticleManager::Shutdown()
 {
     Clear();
+#if defined(_DEBUG)
+    m_DebugGreenEffects.clear();
+#endif
     m_Shader.reset();
     m_VertexBuffer.Reset();
     m_DrawBuffer.Reset();
@@ -842,7 +869,8 @@ bool ParticleManager::CreateDrawResources(std::string& error)
         error = "Failed to create particle vertex buffer.";
         return false;
     }
-    static_assert(sizeof(DrawConstants) % 16 == 0);
+    static_assert(sizeof(DrawConstants) == 48);
+    static_assert(offsetof(DrawConstants, DebugGreenEnabled) == 40);
     D3D11_BUFFER_DESC constantDesc{};
     constantDesc.ByteWidth = sizeof(DrawConstants);
     constantDesc.Usage = D3D11_USAGE_DYNAMIC;
@@ -1003,6 +1031,9 @@ void ParticleManager::ApplyDrawState(const BatchState& state, const Color& tint,
     // 深度を読めない描画先では柔らかい縁を使わない。
     constants.SoftDistance = m_IsDepthReadable ? state.SoftDistance : 0.0f;
     constants.ErosionEnabled = state.IsEroded ? 1.0f : 0.0f;
+#if defined(_DEBUG)
+    constants.DebugGreenEnabled = state.IsDebugGreen ? 1.0f : 0.0f;
+#endif
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (SUCCEEDED(context->Map(m_DrawBuffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped)))
     {

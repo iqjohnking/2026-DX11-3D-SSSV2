@@ -20,7 +20,7 @@ class SceneDefinitionApplier;
 enum class GizmoCategory
 {
     Colliders, Triggers, FootIK, AreaBounds, Selection, Normals,
-    Player, Enemies, Ground, Stage, Projectiles, OtherObjects, Count
+    Player, Enemies, Ground, Stage, Bullets, OtherObjects, Count
 };
 
 // すべて CPU 側の計測値。GPU の実行時間は含まない。

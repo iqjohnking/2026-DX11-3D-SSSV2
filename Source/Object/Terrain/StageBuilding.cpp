@@ -90,8 +90,8 @@ bool StageBuilding::Initialize(std::string& error)
     for (const StageBuildingCollisionShape& shape : m_CollisionShapes)
     {
         Collider collider;
-        collider.kind = ColliderKind::Stage;
-        collider.type = (shape.Type == StageBuildingCollisionShape::Kind::Ramp) ? ColliderType::Ramp : ColliderType::OBB;
+        collider.type = ColliderType::Stage;
+        collider.shape = (shape.Type == StageBuildingCollisionShape::Kind::Ramp) ? ColliderShape::Ramp : ColliderShape::OBB;
         AddCollider(std::move(collider));
     }
     UpdateCollision();

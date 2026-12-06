@@ -23,17 +23,17 @@ struct AlphaDitherParams;
 struct LucianDroneShootingSettings
 {
     float IntervalSeconds = 0.0f;
-    float ProjectileSpeed = 0.0f;
-    float ProjectileLifetimeSeconds = 0.0f;
-    float ProjectileRadius = 0.0f;
+    float BulletSpeed = 0.0f;
+    float BulletLifetimeSeconds = 0.0f;
+    float BulletRadius = 0.0f;
     float AimRayDistance = 0.0f;
     // 3D の非ロック時、カメラの仰角がこの値（度）以上のときだけ画面中央を狙い、それ未満は主役の正面へ水平に撃つ。
     float AimPitchThresholdDegrees = 0.0f;
     // 正面と画面中央の狙いを切り替えるときの補間時間（秒）。
     float AimTransitionSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 MuzzleOffset{};
-    DirectX::SimpleMath::Vector3 ProjectileDiffuse{};
-    DirectX::SimpleMath::Vector3 ProjectileEmission{};
+    DirectX::SimpleMath::Vector3 BulletDiffuse{};
+    DirectX::SimpleMath::Vector3 BulletEmission{};
     AttackSettings Attack{};
     CameraInteractionSettings CameraInteraction{};
     // 弾が当たったときの粒子効果（particles.json の名前）。空は出さない。
@@ -137,8 +137,8 @@ public:
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
 
 #if defined(_DEBUG)
-    const CameraInteractionSettings& GetProjectileCameraInteraction() const { return m_Settings.Shooting.CameraInteraction; }
-    void SetProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_Settings.Shooting.CameraInteraction = settings; }
+    const CameraInteractionSettings& GetBulletCameraInteraction() const { return m_Settings.Shooting.CameraInteraction; }
+    void SetBulletCameraInteraction(const CameraInteractionSettings& settings) { m_Settings.Shooting.CameraInteraction = settings; }
     // 試験用。漂いを一時的に止める。保存はしない。
     bool IsHoverEnabled() const { return m_IsHoverEnabled; }
     void SetHoverEnabled(bool isEnabled) { m_IsHoverEnabled = isEnabled; }
@@ -171,10 +171,10 @@ private:
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
     ModelAppearance m_Appearance;
-    std::shared_ptr<const StaticModel> m_ProjectileModel;
-    std::shared_ptr<const Shader> m_ProjectileShader;
+    std::shared_ptr<const StaticModel> m_BulletModel;
+    std::shared_ptr<const Shader> m_BulletShader;
     // 全弾で共有する命中効果の発射元。弾が子機より長く残ることがあるので共有で持たせる。
-    std::shared_ptr<ParticleEffect> m_ProjectileHitEffect;
+    std::shared_ptr<ParticleEffect> m_BulletHitEffect;
     std::unique_ptr<ParticleEffect> m_MuzzleEffect;
     float m_SecondsUntilNextShot = 0.0f;
     // 付きたい側（±1）、切り替え後の待ち時間、実際の位置に使う連続値。

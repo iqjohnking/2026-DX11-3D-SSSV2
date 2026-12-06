@@ -48,6 +48,7 @@ namespace
         switch (type)
         {
         case SceneObjectType::StageGround:
+        case SceneObjectType::StageDoor:
         case SceneObjectType::StagePlatform:
         case SceneObjectType::StageRamp:
         case SceneObjectType::StageCylinder:
@@ -103,6 +104,10 @@ SceneObjectDefinition SceneEditor::CreateObjectDefinition(SceneObjectType type, 
         // 建物モデルは原寸だと主役に対して大きすぎるため、半分の大きさで置く。
         object.InitialTransform.SetScale({0.5f, 0.5f, 0.5f});
     }
+    if (type == SceneObjectType::StageDoor)
+    {
+        object.Door = StageDoorDefinition{.OpenSeconds = 1.0f, .DropDistance = object.Size.y};
+    }
     object.CameraInteraction = GetNewObjectCameraInteraction(type);
     return object;
 }
@@ -137,11 +142,11 @@ void SceneEditor::SetLucianSettings(const LucianRenderingSettings& settings)
     m_IsLucianModified = m_IsSharedPending = true;
 }
 
-void SceneEditor::SetDroneProjectileCameraSettings(const CameraInteractionSettings& settings)
+void SceneEditor::SetDroneBulletCameraSettings(const CameraInteractionSettings& settings)
 {
-    m_DroneProjectileCameraSettings = settings;
-    m_IsDroneProjectileCameraModified = true;
-    m_IsDroneProjectileCameraPending = m_IsSharedPending = true;
+    m_DroneBulletCameraSettings = settings;
+    m_IsDroneBulletCameraModified = true;
+    m_IsDroneBulletCameraPending = m_IsSharedPending = true;
 }
 
 void SceneEditor::SetAnimationSettings(const LucianAnimationTransitions& settings)
@@ -217,7 +222,8 @@ void SceneEditor::Update(Game& game)
     // ----- 編集内容の反映 -----
     if (m_IsApplyPending)
     {
-        if (!game.GetSceneDefinitionApplier().ApplyChanges(game, m_Definition, m_IsStageSettingsPending, m_Message))
+        const bool isWeatherReady = !m_IsStageSettingsPending || scene->PrepareWeatherChanges(m_Definition, m_Message);
+        if (!isWeatherReady || !game.GetSceneDefinitionApplier().ApplyChanges(game, m_Definition, m_IsStageSettingsPending, m_Message))
         {
             // 反映できなかった候補は保存対象にしない。前の有効な配置へ戻す。
             m_Definition = game.GetSceneDefinitionApplier().GetAppliedDefinition();
@@ -232,16 +238,16 @@ void SceneEditor::Update(Game& game)
             player->ApplyRenderingSettings(m_LucianSettings);
             player->GetAnimationController().SetTransitions(m_AnimationSettings);
             // 場面が変わっても、未保存の子弾設定は編集稿を使う。
-            if (m_IsDroneProjectileCameraPending || m_IsDroneProjectileCameraModified)
+            if (m_IsDroneBulletCameraPending || m_IsDroneBulletCameraModified)
             {
-                player->SetDroneProjectileCameraInteraction(m_DroneProjectileCameraSettings);
+                player->SetDroneBulletCameraInteraction(m_DroneBulletCameraSettings);
             }
             else
             {
-                m_DroneProjectileCameraSettings = player->GetDroneProjectileCameraInteraction();
-                m_IsDroneProjectileCameraLoaded = true;
+                m_DroneBulletCameraSettings = player->GetDroneBulletCameraInteraction();
+                m_IsDroneBulletCameraLoaded = true;
             }
-            m_IsDroneProjectileCameraPending = false;
+            m_IsDroneBulletCameraPending = false;
         }
         // 編集稿を読み込む前の中性値で、生成済みの外輪郭を消さない。
         if (m_IsOutlineLoaded)
@@ -453,7 +459,7 @@ std::string SceneEditor::MakeAreaId() const
 
 bool SceneEditor::AddObject(SceneObjectType type, std::string& error, int buildingIndex)
 {
-    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::StageBuilding)
+    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::StageDoor)
     {
         error = "Choose terrain, an enemy or a goal; the stage keeps one player.";
         return false;
@@ -601,25 +607,25 @@ bool SceneEditor::ReloadLucianSettings(std::string& error)
     return true;
 }
 
-bool SceneEditor::SaveDroneProjectileCameraSettings(std::string& message)
+bool SceneEditor::SaveDroneBulletCameraSettings(std::string& message)
 {
-    if (!LucianDataLoader::SaveDroneProjectileCameraInteraction(m_DroneProjectileCameraSettings, message)) return false;
+    if (!LucianDataLoader::SaveDroneBulletCameraInteraction(m_DroneBulletCameraSettings, message)) return false;
 
-    m_IsDroneProjectileCameraModified = false;
-    message = "Saved drone projectile camera settings.";
+    m_IsDroneBulletCameraModified = false;
+    message = "Saved drone bullet camera settings.";
     return true;
 }
 
-bool SceneEditor::ReloadDroneProjectileCameraSettings(std::string& message)
+bool SceneEditor::ReloadDroneBulletCameraSettings(std::string& message)
 {
     LucianCharacterData data;
     if (!LucianDataLoader::LoadCharacter(data, message)) return false;
 
-    m_DroneProjectileCameraSettings = data.Drone.Shooting.CameraInteraction;
-    m_IsDroneProjectileCameraModified = false;
-    m_IsDroneProjectileCameraLoaded = true;
-    m_IsDroneProjectileCameraPending = m_IsSharedPending = true;
-    message = "Reloaded drone projectile camera settings.";
+    m_DroneBulletCameraSettings = data.Drone.Shooting.CameraInteraction;
+    m_IsDroneBulletCameraModified = false;
+    m_IsDroneBulletCameraLoaded = true;
+    m_IsDroneBulletCameraPending = m_IsSharedPending = true;
+    message = "Reloaded drone bullet camera settings.";
     return true;
 }
 

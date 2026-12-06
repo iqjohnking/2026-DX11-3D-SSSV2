@@ -16,6 +16,7 @@ class CollisionDebugDrawer final
 public:
     static std::vector<CollisionDebugLine> BuildLines(
         const Collider& collider, const DirectX::BoundingFrustum& viewFrustum, const Matrix& view);
+    static std::vector<CollisionDebugLine> BuildLines(const BoundingBoxAABB& bounds);
     static bool ProjectLine(
         const CollisionDebugLine& line,
         const Matrix& viewProjection,

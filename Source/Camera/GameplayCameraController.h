@@ -3,7 +3,7 @@
 #include <memory>
 #include "Camera/CameraControllerBase.h"
 #include "Camera/AreaCameraSettings.h"
-#include "Camera/CameraArm.h"
+#include "Camera/SpringArm.h"
 #include "Camera/CameraPreferences.h"
 
 class InputActions;
@@ -57,7 +57,7 @@ private:
     std::weak_ptr<PlayableCharacterBase> m_Target;
     GameplayCameraControllerSettings m_Settings{};
     CameraPreferences m_Preferences{};
-    CameraArm m_Arm{};
+    SpringArm m_Arm{};
     float m_Yaw = 0.0f;
     float m_Pitch = 0.0f;
     bool m_IsResetBehindTarget = true;

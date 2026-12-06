@@ -40,6 +40,6 @@ void StagePlatform::UpdateCollision()
     }
     const Transform& transform = GetTransform();
     const Vector3 size = Vector3(m_Width, m_Height, m_Depth) * transform.GetScale();
-    collider->type = ColliderType::OBB;
+    collider->shape = ColliderShape::OBB;
     collider->obb = SetOBB(transform.GetRotation(), transform.GetPosition(), size.x, size.y, size.z);
 }

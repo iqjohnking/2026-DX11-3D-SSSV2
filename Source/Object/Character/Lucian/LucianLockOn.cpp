@@ -34,7 +34,7 @@ namespace
     {
         for (const Collider& collider : targetCharacter.GetColliders())
         {
-            if (collider.IsEnabled && collider.kind == ColliderKind::Hurt)
+            if (collider.IsEnabled && collider.type == ColliderType::Hurtbox)
             {
                 return collider.GetCenter();
             }

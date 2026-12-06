@@ -47,7 +47,7 @@ void StageCylinder::UpdateCollision()
         return;
     }
     const Transform& transform = GetTransform();
-    collider->type = ColliderType::Cylinder;
+    collider->shape = ColliderShape::Cylinder;
     collider->cylinder = {transform.GetPosition(), m_Radius * transform.GetScale().x,
                           m_Height * transform.GetScale().y};
 }

@@ -348,11 +348,11 @@ private:
     void UpdateSpinAttack(const Input& input);
     void MoveSpinAttack(MoveStep& step);
 
-    // 子機を掴む（LucianAction_PodHold.cpp）。
-    bool BeginPodHold();
-    void UpdatePodHold(const Input& input);
-    void MovePodHold(MoveStep& step);
-    bool CheckGroundPodHold(const MovementInput& movementInput);
+    // 子機を掴む（LucianAction_DroneHold.cpp）。
+    bool BeginDroneHold();
+    void UpdateDroneHold(const Input& input);
+    void MoveDroneHold(MoveStep& step);
+    bool CheckGroundDroneHold(const MovementInput& movementInput);
 
     // 攻撃共用の移動・計算と刀の準備（LucianAction_AttackCommon.cpp）。
     // 揮刀中は接続時の旋回と前進、収刀中は止まる。連段・重攻撃が使う。

@@ -25,7 +25,7 @@
 注意事項：
 
 - 模型經 Assimp 的 `aiProcess_ConvertToLeftHanded` 匯入，**JSON 的 z 是 OBJ 檔裡 z 的相反數**。從 OBJ 頂點推算座標時要把 z 取負號。
-- 建築只能繞 Y 軸轉（場景讀檔時就會拒絕其他旋轉），碰撞也是以這個前提計算的。
+- 單個箱體或斜坡的 `yawDegrees` 是相對於建築的局部 Y 軸旋轉。關卡中的整棟建築可繞 X、Y、Z 軸旋轉，模型和子碰撞體會一起轉動。
 - 新增建築時預設縮放 0.5（`SceneEditor::CreateObjectDefinition`），所以**模型單位的 1 在遊戲裡是 0.5**。調高度時請記得換算。
 
 ## 手修的流程
@@ -50,3 +50,4 @@
 
 - 主角能自動跨上的段差是 `CharacterMovementComponent::kMaxStepHeight`（`CharacterMovementComponent.h`），目前是 0.3，剛好是 0.5 倍建築屋頂邊緣的高度。比這個高的細部就需要跳上去。
 - 站在邊緣上時，另一隻腳要能踩回下面，所以 Foot IK 的腰部下沉上限也設成 0.3，詳見 `foot-ik-pelvis-drop.md`。
+- 傾斜建築上的支撐來自旋轉後的 OBB 或 Ramp。看起來像牆的箱體側面，旋轉後也可能朝上並被判為陡坡。排查時可用 F2 的子碰撞體編號找出對應形狀，再核對場景旋轉。 [支撐與表面查詢](../プログラム構成/機能説明書/08_collision_terrain.md#87-崖邊限制與表面查詢)

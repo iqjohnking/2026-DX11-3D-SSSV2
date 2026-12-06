@@ -47,7 +47,7 @@ struct LucianAirHeavyShockwaveSettings
 };
 
 // 無人機を掴んだときの体の傾き。速度の変化に合わせて傾ける。
-struct LucianPodHoldSwaySettings
+struct LucianDroneHoldSwaySettings
 {
     float MaxDegrees = 0.0f;
     float DegreesPerSpeed = 0.0f;
@@ -64,6 +64,16 @@ struct LucianDeathSettings
     DirectX::SimpleMath::Vector3 EffectOffset{};
 };
 
+// 接地の種類ごとに使う単発エフェクト。空の項目は発射しない。
+struct LucianFootContactEffectSettings
+{
+    std::string Jog;
+    std::string Run;
+    std::string Landing;
+    std::string Dash;
+    float DashSpacing = 0.0f;
+};
+
 // assets/settings/lucian.json から読み込む Lucian の調整値一式。
 struct LucianCharacterData
 {
@@ -74,7 +84,7 @@ struct LucianCharacterData
     LucianSkirtSettings Skirt{};
     LucianSwordSettings Sword{};
     LucianDroneSettings Drone{};
-    LucianPodHoldSwaySettings PodHoldSway{};
+    LucianDroneHoldSwaySettings DroneHoldSway{};
     BoneSpringSettings EarSpring{};
     LucianLockOnSettings LockOn{};
     CameraLockFramingSettings LockFraming{};
@@ -83,5 +93,6 @@ struct LucianCharacterData
     LucianSwordSlashSettings SwordSlashes{};
     LucianAfterimageSettings Afterimage{};
     LucianDeathSettings Death{};
+    LucianFootContactEffectSettings FootContactEffects{};
     LucianActionSettingsSet ActionSettings{};
 };

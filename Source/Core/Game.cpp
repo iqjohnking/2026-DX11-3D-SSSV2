@@ -56,11 +56,11 @@
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/ObjectBase.h"
 #include "Object/ObjectManager.h"
-#include "Object/Projectile/BulletManager.h"
+#include "Object/Bullet/BulletManager.h"
 
 #include "Resource/ResourceManager.h"
 
-#include "Scene/Flow/SceneFlowLoader.h"
+#include "Scene/SceneFlow/SceneFlowLoader.h"
 #include "Scene/SceneBase.h"
 #include "Scene/SceneManager.h"
 #include "Scene/SceneName.h"
@@ -821,9 +821,10 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
             m_ObjectManager->EndFrame();
             m_BulletManager->EndFrame();
             m_ParticleManager->Update(gameDeltaTime);
-            if (scene && scene->HasFootprintTerrain())
+            const bool hasFootprintTerrain = scene && scene->HasFootprintTerrain();
+            m_FootprintTracker.Update(*m_ObjectManager, hasFootprintTerrain ? &m_FootprintMap : nullptr);
+            if (hasFootprintTerrain)
             {
-                m_FootprintTracker.Update(*m_ObjectManager, m_FootprintMap);
                 m_FootprintMap.AddElapsed(gameDeltaTime);
             }
         }

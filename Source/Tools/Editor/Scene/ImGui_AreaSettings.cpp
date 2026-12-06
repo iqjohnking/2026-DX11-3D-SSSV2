@@ -141,22 +141,22 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
         isChanged |= ImGui::DragFloat3("Look-at offset", &controller.LookAtOffset.x, 0.01f);
         ImGui::TreePop();
     }
-    if (ImGui::TreeNode("Camera Arm"))
+    if (ImGui::TreeNode("Spring Arm"))
     {
-        CameraArmSettings& arm = settings.Arm;
+        SpringArmSettings& arm = settings.Arm;
         isChanged |= ImGui::DragFloat("Arm length", &arm.ArmLength, 0.05f, 0.01f, 10000.0f);
         isChanged |= ImGui::DragFloat3("Target offset (world)", &arm.TargetOffset.x, 0.01f);
         isChanged |= ImGui::DragFloat3("Socket offset (yaw local)", &arm.SocketOffset.x, 0.01f);
         isChanged |= ImGui::DragFloat("Position lag", &arm.PositionLagSpeed, 0.1f, 0.0f, 1000.0f);
-        isChanged |= ImGui::DragFloat("Focus radius", &arm.FocusRadius, 0.05f, 0.0f, 10000.0f);
-        if (arm.FocusRadius > 0.0f)
+        isChanged |= ImGui::DragFloat("Dead zone radius", &arm.DeadZoneRadius, 0.05f, 0.0f, 10000.0f);
+        if (arm.DeadZoneRadius > 0.0f)
         {
             isChanged |= ImGui::SliderFloat("Focus centering", &arm.FocusCentering, 0.0f, 1.0f);
             ImGui::TextDisabled("Centering: 0 = hold within radius, 1 = immediate. Position lag affects orbit offset only.");
         }
         else
         {
-            ImGui::TextDisabled("Focus radius 0 uses the original position lag.");
+            ImGui::TextDisabled("Dead zone radius 0 uses the original position lag.");
         }
         isChanged |= ImGui::Checkbox("Collision enabled", &arm.IsCollisionEnabled);
         isChanged |= ImGui::DragFloat("Collision margin", &arm.CollisionMargin, 0.01f, 0.0f, 1000.0f);

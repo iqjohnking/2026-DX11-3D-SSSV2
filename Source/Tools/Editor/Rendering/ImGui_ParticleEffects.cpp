@@ -10,7 +10,7 @@
 
 #include <imgui.h>
 
-#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
 #include "Object/Character/PlayableCharacterBase.h"
@@ -28,7 +28,7 @@ namespace
     constexpr ImVec4 kErrorColor{1.0f, 0.45f, 0.35f, 1.0f};
 
     // particles.json の編集稿。
-    ParticleEffectPresets::Document s_Draft;
+    ParticleEffectLoader::Document s_Draft;
     bool s_IsLoadAttempted = false;
     bool s_IsLoaded = false;
     bool s_IsModified = false;
@@ -42,8 +42,8 @@ namespace
     // ----- 編集稿とファイル -----
     bool LoadDraft(std::string& message)
     {
-        ParticleEffectPresets::Document document;
-        if (!ParticleEffectPresets::LoadDocument(document, message)) return false;
+        ParticleEffectLoader::Document document;
+        if (!ParticleEffectLoader::LoadDocument(document, message)) return false;
 
         s_Draft = std::move(document);
         s_EmitterErrors.clear();
@@ -61,7 +61,7 @@ namespace
     {
         s_IsModified = true;
         std::string error;
-        if (!ParticleEffectPresets::CheckEmitterData(emitter, error) ||
+        if (!ParticleEffectLoader::CheckEmitterData(emitter, error) ||
             !ParticleManager::GetInstance()->ReloadEmitterDefinitions({{emitter.Name, emitter}}, false, error))
         {
             s_EmitterErrors[emitter.Name] = error;
@@ -156,8 +156,8 @@ namespace
     {
         ParticleEffectData data;
         std::string error;
-        std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
-        if (!ParticleEffectPresets::BuildEffect(s_Draft, s_EffectName, data, error) || !effect->Initialize(data, error))
+        std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
+        if (!ParticleEffectLoader::BuildEffect(s_Draft, s_EffectName, data, error) || !effect->Initialize(data, error))
         {
             editor.SetMessage(error);
             return;
@@ -202,7 +202,7 @@ namespace
             ImGui::SameLine();
             if (ImGui::Button("Stop"))
             {
-                s_PreviewEffect.reset();
+                ImGui_ParticleEffects::StopPreview();
             }
             ImGui_Tooltip::Show("試し再生で粒子を追加するのを止めます。すでに出た粒子は寿命まで残ります。");
         }
@@ -612,8 +612,8 @@ namespace
 void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBase* player)
 {
     std::string message;
-    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Particles", "all effects", ParticleEffectPresets::kPath, s_IsModified);
-    if (action == ImGui_SettingsBar::Action::Save && ParticleEffectPresets::SaveDocument(s_Draft, message))
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Particles", "all effects", ParticleEffectLoader::kPath, s_IsModified);
+    if (action == ImGui_SettingsBar::Action::Save && ParticleEffectLoader::SaveDocument(s_Draft, message))
     {
         s_IsModified = false;
         message = "Saved particle effects.";
@@ -645,6 +645,13 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
     const auto effect = s_Draft.Effects.find(s_EffectName);
     if (effect == s_Draft.Effects.end()) return;
 
+    const std::shared_ptr<ParticleManager> particles = ParticleManager::GetInstance();
+    bool isDebugGreen = particles->IsEffectDebugGreen(s_EffectName);
+    if (Tooltip(ImGui::Checkbox("Fluorescent green (debug)", &isDebugGreen),
+        "選んだエフェクトを蛍光緑で描きます。プレビューとゲーム中の粒子に反映され、設定ファイルには保存されません。"))
+    {
+        particles->SetEffectDebugGreen(s_EffectName, isDebugGreen);
+    }
     if (Tooltip(ImGui::Checkbox("Repeat emission", &effect->second.IsLooping),
         "停止するまで粒子の発生を繰り返します。発射元に繰り返し間隔と個数の設定が必要です。\n"
         "試し再生にはすぐ反映され、ステージ内ですでに動いている発生元にはステージを入り直すと反映されます。"))
@@ -702,6 +709,11 @@ void ImGui_ParticleEffects::Draw(SceneEditor& editor, const PlayableCharacterBas
         }
         ImGui::PopID();
     }
+}
+
+void ImGui_ParticleEffects::StopPreview()
+{
+    s_PreviewEffect.reset();
 }
 
 bool ImGui_ParticleEffects::IsModified()

@@ -11,6 +11,7 @@ struct StageAreaSelection
     // 関卡の霧で埋めた光源と、そこへ移る漸変秒数。
     AreaLightingSettings LightingSettings;
     float LightingBlendSeconds = 0.0f;
+    StageWeather Weather = StageWeather::None;
 };
 
 // 位置と定義だけから設定を選ぶ。オブジェクト、Manager、Scene は参照しない。

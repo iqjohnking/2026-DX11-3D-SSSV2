@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <utility>
 
-#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
@@ -54,8 +54,8 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
             if (++countsInAction[name] <= effects.size()) return true;
 
             ParticleEffectData data;
-            std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>(ParticleManager::GetInstance());
-            if (!ParticleEffectPresets::Load(name, data, error) || !effect->Initialize(data, error))
+            std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
+            if (!ParticleEffectLoader::Load(name, data, error) || !effect->Initialize(data, error))
             {
                 error = "Lucian event Effect:" + name + ": " + error;
                 return false;

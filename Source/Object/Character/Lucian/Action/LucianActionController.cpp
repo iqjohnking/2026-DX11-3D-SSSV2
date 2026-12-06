@@ -525,7 +525,7 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     case ActionState::AirHeavyAttack:
     case ActionState::AirAttack:
     case ActionState::SpinAttack:
-    case ActionState::PodHold: return true;
+    case ActionState::DroneHold: return true;
     // 総表で移り先にしていない状態。上の確認でここには来ない。SelfDestruct は未実装。
     case ActionState::Locomotion:
     case ActionState::CombatIdle:
@@ -612,7 +612,7 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::Airborne: return BeginLocomotionAction(actionState);
     case ActionState::Landing: return BeginLocomotionAction(actionState);
     case ActionState::DoubleJump: return BeginDoubleJump();
-    case ActionState::PodHold: return BeginPodHold();
+    case ActionState::DroneHold: return BeginDroneHold();
     case ActionState::SelfDestruct: return false;
     case ActionState::Dead: return false;
     case ActionState::Count: return false;
@@ -785,7 +785,7 @@ const LucianActionController::ActionHooks& LucianActionController::GetActionHook
         {ActionState::Airborne},
         {ActionState::Landing},
         {ActionState::DoubleJump},
-        {ActionState::PodHold,         &C::UpdatePodHold,         &C::MovePodHold,           &C::CheckGroundPodHold},
+        {ActionState::DroneHold,         &C::UpdateDroneHold,         &C::MoveDroneHold,           &C::CheckGroundDroneHold},
         {ActionState::SelfDestruct},
         {ActionState::Dead},
         {ActionState::JustEvade,       &C::UpdateJustEvade,       &C::MoveJustEvade,         &C::CheckGroundForGroundAction,    &C::SelectJustEvadeEarlyTransition},

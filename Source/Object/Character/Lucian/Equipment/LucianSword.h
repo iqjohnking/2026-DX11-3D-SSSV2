@@ -18,13 +18,19 @@ class LucianSwordTrail;
 struct BoundingCapsule;
 struct AlphaDitherParams;
 
-// 握持と背中収納の取り付け値。位置は各ノード基準、角度は度。調整値は assets/settings/lucian.json に置く。
+// 骨に剣を取り付ける位置（ソケット）。位置は骨基準、角度は度。
+struct LucianSwordSocket
+{
+    std::string Bone;
+    DirectX::SimpleMath::Vector3 Position{};
+    DirectX::SimpleMath::Vector3 RotationDegrees{};
+};
+
+// 握持と背中収納のソケット。調整値は assets/settings/lucian.json に置く。
 struct LucianSwordSettings
 {
-    DirectX::SimpleMath::Vector3 GripPosition{};
-    DirectX::SimpleMath::Vector3 GripRotationDegrees{};
-    DirectX::SimpleMath::Vector3 BackPosition{};
-    DirectX::SimpleMath::Vector3 BackRotationDegrees{};
+    LucianSwordSocket HandSocket;
+    LucianSwordSocket BackSocket;
     // 背中への追従の速さ（1/秒）。値が大きいほど速く近づく。
     float BackFollowSpeed = 0.0f;
     // 命中点に出す粒子効果の名前（assets/settings/particles.json）。空なら出さない。
@@ -40,7 +46,7 @@ public:
     bool Initialize(const Skeleton& skeleton, const LucianSwordSettings& settings, std::string& error);
     void Update(
         const DirectX::SimpleMath::Matrix& characterWorld,
-        const DirectX::SimpleMath::Matrix& gripNodeModel,
+        const DirectX::SimpleMath::Matrix& handNodeModel,
         const DirectX::SimpleMath::Matrix& backNodeModel,
         bool isInCombatMode,
         float deltaTime);
@@ -65,7 +71,7 @@ public:
     // 剣に貼る特效の姿勢。localOffset は剣身の根元からの剣の局部座標。向きは局所 Y が刀身方向（根元から切っ先）。
     void GetEffectPose(const DirectX::SimpleMath::Vector3& localOffset, DirectX::SimpleMath::Vector3& outPosition,
         DirectX::SimpleMath::Quaternion& outRotation) const;
-    int GetGripNodeIndex() const { return m_GripNodeIndex; }
+    int GetHandNodeIndex() const { return m_HandNodeIndex; }
     int GetBackNodeIndex() const { return m_BackNodeIndex; }
 
 private:
@@ -81,7 +87,7 @@ private:
     LucianSwordSettings m_Settings{};
     DirectX::SimpleMath::Matrix m_World = DirectX::SimpleMath::Matrix::Identity;
     DirectX::SimpleMath::Matrix m_BackSmoothedModel = DirectX::SimpleMath::Matrix::Identity;
-    int m_GripNodeIndex = -1;
+    int m_HandNodeIndex = -1;
     int m_BackNodeIndex = -1;
     bool m_IsBackFollowInitialized = false;
     // 剣身の両端（剣モデルの座標）。モデルを囲む箱の最も長い軸に沿って、柄頭から切っ先まで。

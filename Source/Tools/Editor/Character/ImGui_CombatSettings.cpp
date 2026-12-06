@@ -9,12 +9,12 @@
 
 #include <imgui.h>
 
-#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
-#include "Object/Projectile/BulletManager.h"
-#include "Object/Projectile/Definition/BulletPatternLoader.h"
-#include "Graphics/Projectiles/BulletStyleLoader.h"
+#include "Object/Bullet/BulletManager.h"
+#include "Object/Bullet/Definition/BulletPatternLoader.h"
+#include "Graphics/Bullets/BulletStyleLoader.h"
 
 #include "Tools/Editor/Scene/SceneEditor.h"
 #include "Tools/ImGui_SettingsBar.h"
@@ -293,7 +293,7 @@ namespace
 
             // 命中エフェクトの選択肢。読めなくても他の項目は編集できる。
             std::string ignored;
-            ParticleEffectPresets::GetEffectNames(data.EffectNames, ignored);
+            ParticleEffectLoader::GetEffectNames(data.EffectNames, ignored);
             return true;
         });
     }
@@ -592,12 +592,12 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
             pattern.Aim = static_cast<BulletPatternAim>(aim);
             isChanged = true;
         }
-        isChanged |= Float("Bullet speed", pattern.ProjectileSpeed, 0.05f, 0.01f, 200.0f, "%.2f", "弾の速さ（ワールド単位/秒）。弾は水平にまっすぐ飛ぶ。");
-        isChanged |= Float("Bullet lifetime (sec)", pattern.ProjectileLifetimeSeconds, 0.05f, 0.01f, 600.0f, "%.2f", "撃ってから消えるまでの秒数。速さ × 秒数が届く距離になる。");
-        ImGui::TextDisabled("Reach: %.1f world units", pattern.ProjectileSpeed * pattern.ProjectileLifetimeSeconds);
-        isChanged |= Float("Bullet radius", pattern.ProjectileRadius, 0.005f, 0.005f, 50.0f, "%.3f", "弾の半径（ワールド単位）。見た目の大きさと当たり判定の両方に使う。");
-        isChanged |= SelectName("Bullet style", pattern.ProjectileStyle, GetNames(data.Styles), nullptr, "この弾の外見。下の Styles で編集する。");
-        isChanged |= Float("Style intensity", pattern.ProjectileIntensity, 0.01f, 0.0f, 100.0f, "%.2f", "外見の色に掛ける倍率。1 が Styles の色そのまま。大きくすると Bloom で強く光る。");
+        isChanged |= Float("Bullet speed", pattern.BulletSpeed, 0.05f, 0.01f, 200.0f, "%.2f", "弾の速さ（ワールド単位/秒）。弾は水平にまっすぐ飛ぶ。");
+        isChanged |= Float("Bullet lifetime (sec)", pattern.BulletLifetimeSeconds, 0.05f, 0.01f, 600.0f, "%.2f", "撃ってから消えるまでの秒数。速さ × 秒数が届く距離になる。");
+        ImGui::TextDisabled("Reach: %.1f world units", pattern.BulletSpeed * pattern.BulletLifetimeSeconds);
+        isChanged |= Float("Bullet radius", pattern.BulletRadius, 0.005f, 0.005f, 50.0f, "%.3f", "弾の半径（ワールド単位）。見た目の大きさと当たり判定の両方に使う。");
+        isChanged |= SelectName("Bullet style", pattern.BulletStyle, GetNames(data.Styles), nullptr, "この弾の外見。下の Styles で編集する。");
+        isChanged |= Float("Style intensity", pattern.BulletIntensity, 0.01f, 0.0f, 100.0f, "%.2f", "外見の色に掛ける倍率。1 が Styles の色そのまま。大きくすると Bloom で強く光る。");
         ImGui::PopID();
     }
 

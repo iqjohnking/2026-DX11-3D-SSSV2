@@ -48,10 +48,11 @@ void StageRamp::UpdateCollision()
     }
     const Transform& transform = GetTransform();
     const Vector3 scale = transform.GetScale();
-    collider->type = ColliderType::Ramp;
+    const Vector3& rotation = transform.GetRotation();
+    collider->shape = ColliderShape::Ramp;
     collider->ramp = SetRamp(
         transform.GetPosition(),
-        transform.GetRotation().y,
+        Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z),
         m_Width * scale.x,
         m_Height * scale.y,
         m_BottomLength * scale.z,

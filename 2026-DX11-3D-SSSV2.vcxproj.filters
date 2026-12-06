@@ -26,7 +26,7 @@
     <Filter Include="Source\Object\Character\Lucian" />
     <Filter Include="Source\Object\Character\EnemyRobot" />
     <Filter Include="Source\Object\Terrain" />
-    <Filter Include="Source\Object\Projectile" />
+    <Filter Include="Source\Object\Bullet" />
     <Filter Include="Source\Object\Sprite" />
     <Filter Include="Source\Collision" />
     <Filter Include="Source\Tools" />
@@ -50,7 +50,7 @@
     <Filter Include="shader\Model" />
     <Filter Include="shader\Particles" />
     <Filter Include="shader\PostProcess" />
-    <Filter Include="shader\Projectiles" />
+    <Filter Include="shader\Bullets" />
     <Filter Include="shader\Shadow" />
     <Filter Include="shader\Sprite" />
     <Filter Include="Source\Core\Preferences" />
@@ -71,9 +71,9 @@
     <Filter Include="Source\Object\Character\Lucian\Data" />
     <Filter Include="Source\Object\Character\Lucian\Equipment" />
     <Filter Include="Source\Object\Model" />
-    <Filter Include="Source\Object\Projectile\Definition" />
+    <Filter Include="Source\Object\Bullet\Definition" />
     <Filter Include="Source\Object\Trigger" />
-    <Filter Include="Source\Scene\Flow" />
+    <Filter Include="Source\Scene\SceneFlow" />
     <Filter Include="Source\Scene\Scenes" />
     <Filter Include="Source\Scene\Stage\Flow" />
     <Filter Include="Source\Tools\Debug\Gizmos" />
@@ -966,11 +966,11 @@
     <ClInclude Include="Source\Object\Terrain\TerrainBlendSettings.h">
       <Filter>Source\Object\Terrain</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Object\Projectile\ProjectileBase.cpp">
-      <Filter>Source\Object\Projectile</Filter>
+    <ClCompile Include="Source\Object\Bullet\BulletBase.cpp">
+      <Filter>Source\Object\Bullet</Filter>
     </ClCompile>
-    <ClInclude Include="Source\Object\Projectile\ProjectileBase.h">
-      <Filter>Source\Object\Projectile</Filter>
+    <ClInclude Include="Source\Object\Bullet\BulletBase.h">
+      <Filter>Source\Object\Bullet</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -1070,41 +1070,41 @@
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
-    <ClInclude Include="Source\Object\Projectile\DroneProjectile.h">
-      <Filter>Source\Object\Projectile</Filter>
+    <ClInclude Include="Source\Object\Bullet\DroneBullet.h">
+      <Filter>Source\Object\Bullet</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Projectile\BulletManager.h">
-      <Filter>Source\Object\Projectile</Filter>
+    <ClInclude Include="Source\Object\Bullet\BulletManager.h">
+      <Filter>Source\Object\Bullet</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Graphics\Projectiles\BulletRenderer.h">
+    <ClInclude Include="Source\Graphics\Bullets\BulletRenderer.h">
       <Filter>Source\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Graphics\Projectiles\BulletStyleLoader.h">
+    <ClInclude Include="Source\Graphics\Bullets\BulletStyleLoader.h">
       <Filter>Source\Graphics</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternLoader.h">
-      <Filter>Source\Object\Projectile\Definition</Filter>
+    <ClInclude Include="Source\Object\Bullet\Definition\BulletPatternLoader.h">
+      <Filter>Source\Object\Bullet\Definition</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Object\Projectile\Definition\BulletPatternSettings.h">
-      <Filter>Source\Object\Projectile\Definition</Filter>
+    <ClInclude Include="Source\Object\Bullet\Definition\BulletPatternSettings.h">
+      <Filter>Source\Object\Bullet\Definition</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Graphics\Projectiles\BulletStyleSettings.h">
+    <ClInclude Include="Source\Graphics\Bullets\BulletStyleSettings.h">
       <Filter>Source\Graphics</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Object\Projectile\BulletManager.cpp">
-      <Filter>Source\Object\Projectile</Filter>
+    <ClCompile Include="Source\Object\Bullet\BulletManager.cpp">
+      <Filter>Source\Object\Bullet</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Graphics\Projectiles\BulletRenderer.cpp">
-      <Filter>Source\Graphics</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\Graphics\Projectiles\BulletStyleLoader.cpp">
+    <ClCompile Include="Source\Graphics\Bullets\BulletRenderer.cpp">
       <Filter>Source\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Object\Projectile\Definition\BulletPatternLoader.cpp">
-      <Filter>Source\Object\Projectile\Definition</Filter>
+    <ClCompile Include="Source\Graphics\Bullets\BulletStyleLoader.cpp">
+      <Filter>Source\Graphics</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Object\Projectile\DroneProjectile.cpp">
-      <Filter>Source\Object\Projectile</Filter>
+    <ClCompile Include="Source\Object\Bullet\Definition\BulletPatternLoader.cpp">
+      <Filter>Source\Object\Bullet\Definition</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Bullet\DroneBullet.cpp">
+      <Filter>Source\Object\Bullet</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1377,10 +1377,10 @@
       <Filter>shader\Model</Filter>
     </None>
     <None Include="shader\BulletConstants.hlsli">
-      <Filter>shader\Projectiles</Filter>
+      <Filter>shader\Bullets</Filter>
     </None>
     <None Include="shader\BulletOrb.hlsli">
-      <Filter>shader\Projectiles</Filter>
+      <Filter>shader\Bullets</Filter>
     </None>
   </ItemGroup>
   <ItemGroup>
@@ -1436,10 +1436,10 @@
       <Filter>shader\Model</Filter>
     </FxCompile>
     <FxCompile Include="shader\BulletOrbVS.hlsl">
-      <Filter>shader\Projectiles</Filter>
+      <Filter>shader\Bullets</Filter>
     </FxCompile>
     <FxCompile Include="shader\BulletOrbPS.hlsl">
-      <Filter>shader\Projectiles</Filter>
+      <Filter>shader\Bullets</Filter>
     </FxCompile>
     <FxCompile Include="shader\DebugNormalGS.hlsl">
       <Filter>shader\Debug</Filter>
@@ -1510,10 +1510,10 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Camera\CameraArm.h">
+    <ClInclude Include="Source\Camera\SpringArm.h">
       <Filter>Source\Camera</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Camera\CameraArm.cpp">
+    <ClCompile Include="Source\Camera\SpringArm.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
     <ClInclude Include="Source\Camera\CameraCollisionQuery.h">
@@ -1608,6 +1608,9 @@
     <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\GroundIndicatorSettingsLoader.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
     <ClCompile Include="Source\Object\Character\DoubleJumpCircles.cpp">
       <Filter>Source\Object\Character</Filter>
     </ClCompile>
@@ -1615,6 +1618,9 @@
       <Filter>Source\Object\Character</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp">
+      <Filter>Source\Object\Character</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\GroundIndicatorSettingsLoader.cpp">
       <Filter>Source\Object\Character</Filter>
     </ClCompile>
   </ItemGroup>
@@ -1637,7 +1643,7 @@
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirAttack.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_PodHold.cpp">
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_DroneHold.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AnimationEvents.cpp">
@@ -1771,7 +1777,7 @@
     <ClInclude Include="Source\Graphics\Particles\ParticleEffectData.h">
       <Filter>Source\Graphics\Particles</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Graphics\Particles\ParticleEffectPresets.h">
+    <ClInclude Include="Source\Graphics\Particles\ParticleEffectLoader.h">
       <Filter>Source\Graphics\Particles</Filter>
     </ClInclude>
     <ClInclude Include="Source\Graphics\Particles\ParticleManager.h">
@@ -1780,7 +1786,7 @@
     <ClInclude Include="Source\Graphics\Particles\ParticleEffect.h">
       <Filter>Source\Graphics\Particles</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Graphics\Particles\ParticleEffectPresets.cpp">
+    <ClCompile Include="Source\Graphics\Particles\ParticleEffectLoader.cpp">
       <Filter>Source\Graphics\Particles</Filter>
     </ClCompile>
     <ClCompile Include="Source\Graphics\Particles\ParticleManager.cpp">
@@ -1872,7 +1878,7 @@
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.h">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_StageLocks.h">
+    <ClInclude Include="Source\Tools\Editor\Scene\ImGui_StageMechanisms.h">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClInclude>
     <ClInclude Include="Source\Tools\Editor\Scene\ImGui_Transform.h">
@@ -1887,7 +1893,7 @@
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_AreaSettings.cpp">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_StageLocks.cpp">
+    <ClCompile Include="Source\Tools\Editor\Scene\ImGui_StageMechanisms.cpp">
       <Filter>Source\Tools\Editor\Scene</Filter>
     </ClCompile>
     <ClCompile Include="Source\Tools\Editor\Scene\ImGui_Transform.cpp">
@@ -2160,17 +2166,17 @@
     <ClCompile Include="Source\UI\Loading\LoadingScreen.cpp">
       <Filter>Source\UI\Loading</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Scene\Flow\SceneFlowLoader.cpp">
-      <Filter>Source\Scene\Flow</Filter>
+    <ClCompile Include="Source\Scene\SceneFlow\SceneFlowLoader.cpp">
+      <Filter>Source\Scene\SceneFlow</Filter>
     </ClCompile>
     <ClInclude Include="Source\UI\Loading\LoadingScreen.h">
       <Filter>Source\UI\Loading</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Flow\SceneFlowData.h">
-      <Filter>Source\Scene\Flow</Filter>
+    <ClInclude Include="Source\Scene\SceneFlow\SceneFlowData.h">
+      <Filter>Source\Scene\SceneFlow</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Flow\SceneFlowLoader.h">
-      <Filter>Source\Scene\Flow</Filter>
+    <ClInclude Include="Source\Scene\SceneFlow\SceneFlowLoader.h">
+      <Filter>Source\Scene\SceneFlow</Filter>
     </ClInclude>
     <None Include="assets\settings\scene_flow.json">
       <Filter>assets\settings</Filter>
@@ -2232,10 +2238,22 @@
     <ClInclude Include="Source\Scene\Stage\CutsceneSystem.h">
       <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Stage\GameplayStage.h">
+    <ClInclude Include="Source\Scene\Stage\StageProgress.h">
       <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Scene\Stage\GameplayStage.cpp">
+    <ClInclude Include="Source\Scene\Stage\StageController.h">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Stage\StageWeatherSystem.h">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Stage\StageWeather.h">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Stage\StageController.cpp">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Scene\Stage\StageWeatherSystem.cpp">
       <Filter>Source\Scene\Stage</Filter>
     </ClCompile>
     <ClInclude Include="Source\Scene\Stage\Flow\StageFlowController.h">
@@ -2247,14 +2265,14 @@
     <ClInclude Include="Source\Scene\Stage\Flow\StageCutscene.h">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Stage\Flow\StageDoor.h">
-      <Filter>Source\Scene\Stage\Flow</Filter>
+    <ClInclude Include="Source\Object\Terrain\StageDoor.h">
+      <Filter>Source\Object\Terrain</Filter>
     </ClInclude>
     <ClCompile Include="Source\Scene\Stage\Flow\StageCutscene.cpp">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClCompile>
-    <ClCompile Include="Source\Scene\Stage\Flow\StageDoor.cpp">
-      <Filter>Source\Scene\Stage\Flow</Filter>
+    <ClCompile Include="Source\Object\Terrain\StageDoor.cpp">
+      <Filter>Source\Object\Terrain</Filter>
     </ClCompile>
     <ClCompile Include="Source\Scene\Stage\Flow\StageFlowController.cpp">
       <Filter>Source\Scene\Stage\Flow</Filter>

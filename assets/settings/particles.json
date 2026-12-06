@@ -5,7 +5,11 @@
         "burstCount": 0,
         "facing": "billboard",
         "crossRollDegrees": 0.0,
-        "triPlaneRotationDegrees": [ 0.0, 0.0, 0.0 ],
+        "triPlaneRotationDegrees": [
+            0.0,
+            0.0,
+            0.0
+        ],
         "additive": false,
         "atlasColumns": 1,
         "atlasFrameStart": 0,
@@ -730,7 +734,11 @@
                 "assets/texture/particle/hit_cross_flash.png"
             ],
             "facing": "triPlane",
-            "triPlaneRotationDegrees": [ 45.0, 0.0, 0.0 ],
+            "triPlaneRotationDegrees": [
+                45.0,
+                0.0,
+                0.0
+            ],
             "additive": true,
             "burstCount": 1,
             "lifeTime": 0.055,
@@ -1058,6 +1066,173 @@
             "fadeOutStart": 0.6,
             "maxParticles": 128
         },
+        "LucianJogSandDust": {
+            "textures": [
+                "assets/texture/particle/sand_step_variants.png"
+            ],
+            "atlasColumns": 3,
+            "atlasRows": 2,
+            "frameCount": 6,
+            "atlasPaddingPixels": 6,
+            "randomAtlasFrame": true,
+            "burstCount": 1,
+            "velocityMin": [
+                0.0,
+                1.0,
+                0.75
+            ],
+            "velocityMax": [
+                0.0,
+                1.0,
+                0.75
+            ],
+            "lifeTime": 0.34,
+            "endScale": 1.5,
+            "startColor": [
+                1.0,
+                0.97,
+                0.89,
+                1.0
+            ],
+            "endColor": [
+                1.0,
+                0.97,
+                0.89,
+                0.0
+            ],
+            "spawnHeight": 0.035,
+            "softDistance": 0.03,
+            "fadeOutStart": 0.286,
+            "maxParticles": 12,
+            "alphaCurve": "easeOut"
+        },
+        "LucianRunSandDust": {
+            "textures": [
+                "assets/texture/particle/sand_step_variants.png"
+            ],
+            "atlasColumns": 3,
+            "atlasRows": 2,
+            "frameCount": 6,
+            "atlasPaddingPixels": 6,
+            "randomAtlasFrame": true,
+            "burstCount": 1,
+            "velocityMin": [
+                0.0,
+                1.0,
+                1.0
+            ],
+            "velocityMax": [
+                0.0,
+                1.0,
+                1.0
+            ],
+            "lifeTime": 0.42,
+            "endScale": 1.5,
+            "startColor": [
+                1.0,
+                0.97,
+                0.89,
+                0.95
+            ],
+            "endColor": [
+                1.0,
+                0.97,
+                0.89,
+                0.0
+            ],
+            "spawnHeight": 0.04,
+            "softDistance": 0.03,
+            "fadeOutStart": 0.3,
+            "maxParticles": 12
+        },
+        "LucianLandingSandDust": {
+            "textures": [
+                "assets/texture/particle/sand_step_variants.png"
+            ],
+            "atlasColumns": 3,
+            "atlasRows": 2,
+            "frameCount": 6,
+            "atlasPaddingPixels": 6,
+            "randomAtlasFrame": true,
+            "burstCount": 1,
+            "velocityMin": [
+                0.0,
+                0.16,
+                0.0
+            ],
+            "velocityMax": [
+                0.0,
+                0.16,
+                0.0
+            ],
+            "lifeTime": 0.52,
+            "endScale": 1.5,
+            "startColor": [
+                1.0,
+                0.97,
+                0.89,
+                0.95
+            ],
+            "endColor": [
+                1.0,
+                0.97,
+                0.89,
+                0.0
+            ],
+            "spawnHeight": 0.055,
+            "softDistance": 0.03,
+            "fadeOutStart": 0.3,
+            "maxParticles": 12
+        },
+        "LucianDashSandDust": {
+            "textures": [
+                "assets/texture/particle/sand_step_variants.png"
+            ],
+            "atlasColumns": 3,
+            "atlasRows": 2,
+            "frameCount": 6,
+            "atlasPaddingPixels": 6,
+            "randomAtlasFrame": true,
+            "burstCount": 1,
+            "velocityMin": [
+                0.0,
+                0.15,
+                0.5
+            ],
+            "velocityMax": [
+                0.0,
+                0.15,
+                0.5
+            ],
+            "lifeTime": 0.48,
+            "endScale": 1.5,
+            "startColor": [
+                1.0,
+                0.97,
+                0.89,
+                0.95
+            ],
+            "endColor": [
+                1.0,
+                0.97,
+                0.89,
+                0.0
+            ],
+            "spawnHeight": 0.05,
+            "softDistance": 0.03,
+            "fadeOutStart": 0.3,
+            "maxParticles": 12,
+            "startScaleAxes": [
+                0.45,
+                1.0,
+                1.0
+            ],
+            "endScaleAxes": [
+                0.45,
+                1.0,
+                1.0
+            ]
+        },
         "DesertSandDrift": {
             "textures": [
                 "assets/texture/particle/sand_drift_atlas.png"
@@ -1207,6 +1382,124 @@
             ],
             "softDistance": 0.3,
             "followGround": true
+        },
+        "RainDrops": {
+            "textures": [
+                "assets/texture/particle/soft_glow.png"
+            ],
+            "facing": "velocity",
+            "velocityMin": [
+                0.3,
+                -14,
+                -0.3
+            ],
+            "velocityMax": [
+                0.8,
+                -11,
+                0.3
+            ],
+            "lifeTime": [
+                0.48,
+                0.75
+            ],
+            "startScale": [
+                0.022,
+                0.036
+            ],
+            "endScale": 0.025,
+            "startScaleAxes": [
+                14,
+                1,
+                1
+            ],
+            "endScaleAxes": [
+                14,
+                1,
+                1
+            ],
+            "startColor": [
+                0.65,
+                0.77,
+                0.94,
+                0.72
+            ],
+            "endColor": [
+                0.65,
+                0.77,
+                0.94,
+                0.0
+            ],
+            "spawnInterval": 0.035,
+            "spawnCount": [
+                9,
+                14
+            ],
+            "maxParticles": 320,
+            "spawnRadius": [
+                0,
+                8
+            ],
+            "spawnHeight": [
+                4,
+                8
+            ],
+            "fadeInEnd": 0.08,
+            "fadeOutStart": 0.8
+        },
+        "SnowFlakes": {
+            "textures": [
+                "assets/texture/particle/soft_glow.png"
+            ],
+            "velocityMin": [
+                0.05,
+                -1.25,
+                -0.32
+            ],
+            "velocityMax": [
+                0.65,
+                -0.8,
+                0.32
+            ],
+            "lifeTime": [
+                2.8,
+                4.8
+            ],
+            "startScale": [
+                0.035,
+                0.095
+            ],
+            "endScale": [
+                0.035,
+                0.085
+            ],
+            "startColor": [
+                0.9,
+                0.95,
+                1.0,
+                0.95
+            ],
+            "endColor": [
+                0.9,
+                0.95,
+                1.0,
+                0.0
+            ],
+            "spawnInterval": 0.07,
+            "spawnCount": [
+                3,
+                5
+            ],
+            "maxParticles": 300,
+            "spawnRadius": [
+                0,
+                8
+            ],
+            "spawnHeight": [
+                2.8,
+                6.2
+            ],
+            "fadeInEnd": 0.12,
+            "fadeOutStart": 0.72
         },
         "HeavyChargeFullFlash": {
             "textures": [
@@ -1388,11 +1681,47 @@
                 "HitFlash"
             ]
         },
+        "LucianJogSandDust": {
+            "loop": false,
+            "emitters": [
+                "LucianJogSandDust"
+            ]
+        },
+        "LucianRunSandDust": {
+            "loop": false,
+            "emitters": [
+                "LucianRunSandDust"
+            ]
+        },
+        "LucianLandingSandDust": {
+            "loop": false,
+            "emitters": [
+                "LucianLandingSandDust"
+            ]
+        },
+        "LucianDashSandDust": {
+            "loop": false,
+            "emitters": [
+                "LucianDashSandDust"
+            ]
+        },
         "DesertSandDrift": {
             "loop": true,
             "emitters": [
                 "DesertSandDrift",
                 "DesertSandAir"
+            ]
+        },
+        "Rain": {
+            "loop": true,
+            "emitters": [
+                "RainDrops"
+            ]
+        },
+        "Snow": {
+            "loop": true,
+            "emitters": [
+                "SnowFlakes"
             ]
         },
         "HeavyChargeFull": {

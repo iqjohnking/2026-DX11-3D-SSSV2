@@ -148,7 +148,7 @@ bool GameplayCameraController::ApplyAreaCameraSettings(const AreaCameraSettings&
     if (!IsValidAreaCameraSettings(settings)) return false;
 
     // Arm の検証も終えてから、Controller と実際の Arm をまとめて更新する。
-    CameraArm nextArm = m_Arm;
+    SpringArm nextArm = m_Arm;
     if (!nextArm.SetSettings(settings.Arm) || !SetSettings(settings.Controller)) return false;
 
     m_Arm = nextArm;
@@ -311,7 +311,7 @@ void GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
     }
     else if (m_AreaSettings.Mode == AreaCameraMode::FixedAngle)
     {
-        // 4.1 固定角度ではエリア指定の向きに寄せ、位置の追従は CameraArm に任せる。
+        // 4.1 固定角度ではエリア指定の向きに寄せ、位置の追従は SpringArm に任せる。
         const float blend = Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
         const float targetYaw = GetFixedYaw(m_AreaSettings, player.GetTransform().GetPosition());
         m_Yaw += std::remainder(targetYaw - m_Yaw, DirectX::XM_2PI) * blend;
@@ -348,7 +348,7 @@ void GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
         {
             // 避障で縮んだ実位置ではなく、通常の Arm 位置を使って補正量を保つ。
             Vector3 followPosition = player.GetTransform().GetPosition();
-            if (m_Arm.GetSettings().FocusRadius > 0.0f)
+            if (m_Arm.GetSettings().DeadZoneRadius > 0.0f)
             {
                 followPosition = m_Arm.CalculatePivotPosition(followPosition, deltaTime) - m_Arm.GetSettings().TargetOffset;
             }
@@ -486,10 +486,10 @@ GameplayCameraController::ArmResult GameplayCameraController::UpdateArm(const Pl
     const float minPitch = isPitchLimited ? DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees) : DirectX::XMConvertToRadians(-88.0f);
     const float maxPitch = isPitchLimited ? DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees) : DirectX::XMConvertToRadians(88.0f);
     const float armPitch = std::clamp(m_Pitch + DirectX::XMConvertToRadians(frame.Shot.PitchDegrees), minPitch, maxPitch);
-    // 4.1・4.3 CameraArm はヨー角とピッチ角で方向を作り、支点＋オフセットから後方へアームを伸ばす。
-    // 支点のずれはワールド空間の focusRadius まで許容する。focusCentering が 0 なら範囲内で支点を保つ。
-    // CameraArm では支点のずれを pow(1 - focusCentering, deltaTime) で減らし、先端は指数平滑化で追従させる。
-    // 4.4 CameraArm は RaycastCameraBlock で追従後のアーム先端まで調べる。
+    // 4.1・4.3 SpringArm はヨー角とピッチ角で方向を作り、支点＋オフセットから後方へアームを伸ばす。
+    // 支点のずれはワールド空間の deadZoneRadius まで許容する。focusCentering が 0 なら範囲内で支点を保つ。
+    // SpringArm では支点のずれを pow(1 - focusCentering, deltaTime) で減らし、先端は指数平滑化で追従させる。
+    // 4.4 SpringArm は RaycastCameraBlock で追従後のアーム先端まで調べる。
     // 安全な長さは線分長 * hitT - 余白。判定は線分だけなので、ニアクリップ面の四隅までは調べない。
     // デッドゾーンが有効なときは、遅れて壁に入り得る支点を避け、追従対象側を線分の始点にする。
     // 縮めるときは即座に適用し、障害物から離れるときは指数平滑化で長さを戻す。
@@ -516,7 +516,7 @@ GameplayCameraController::ArmResult GameplayCameraController::UpdateArm(const Pl
         }
     }
     Vector3 lookAt = m_Arm.GetPivot() + m_Settings.LookAtOffset - m_Arm.GetSettings().TargetOffset;
-    if (frame.CanLockCamera && m_Arm.GetSettings().FocusRadius <= 0.0f)
+    if (frame.CanLockCamera && m_Arm.GetSettings().DeadZoneRadius <= 0.0f)
     {
         // 4.3 半径が無効なら主役を見る。有効時は支点を見て、範囲内での位置のずれを許容する。
         lookAt = framingResult.TargetPosition + m_Settings.LookAtOffset;
@@ -679,7 +679,7 @@ bool GameplayCameraController::IsValidAreaCameraSettings(const AreaCameraSetting
             return false;
         }
     }
-    CameraArm arm;
+    SpringArm arm;
     return arm.SetSettings(settings.Arm);
 }
 

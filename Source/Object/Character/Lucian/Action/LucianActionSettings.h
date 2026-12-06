@@ -18,7 +18,7 @@ enum class LucianActionState
     Locomotion, CombatIdle, RunTurn180, DashForward, DashBackward,
     AttackA, AttackB, AttackC,
     HeavyAttack, AirHeavyAttack, AirAttack, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
-    PodHold, SelfDestruct, Dead,
+    DroneHold, SelfDestruct, Dead,
     JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward,
     Count,
 };
@@ -259,7 +259,7 @@ struct LucianActionSettingsSet
     // 地上の連段で軽攻撃を押し続けたときの派生。空中攻撃の姿勢で回りながら、開始時の方向へ直進する。
     LucianActionSettings SpinAttack;
     // 空中で跳躍を押し続けたときに子機を左手で掴み、ゆっくり降りる。
-    LucianActionSettings PodHold;
+    LucianActionSettings DroneHold;
     LucianActionSettings Dead;
     LucianActionSettings JustEvade;
     LucianActionSettings JustEvadeAttack;

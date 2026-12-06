@@ -36,7 +36,8 @@ std::optional<StageAreaSelection> StageAreaController::Update(
         (area) ? area->MovementSettings : definition.DefaultMovementSettings,
         &definition.CameraProfiles.at(cameraId),
         definition.GetResolvedLighting(lightingId),
-        blendSeconds};
+        blendSeconds,
+        (area && area->Weather) ? *area->Weather : definition.DefaultWeather};
     if (area && selection.MovementSettings.Mode == AreaMovementMode::Rail && !area->RailPathId.empty())
     {
         selection.MovementSettings.RailPathPoints = definition.RailPaths.at(area->RailPathId);

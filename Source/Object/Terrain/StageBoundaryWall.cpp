@@ -22,8 +22,8 @@ StageBoundaryWall::StageBoundaryWall(const Vector2& min, const Vector2& max)
     const auto addWall = [&](const Vector3& wallCenter, float width, float depth)
     {
         Collider wall;
-        wall.kind = ColliderKind::Stage;
-        wall.type = ColliderType::OBB;
+        wall.type = ColliderType::Stage;
+        wall.shape = ColliderShape::OBB;
         wall.obb = SetOBB(Vector3::Zero, wallCenter, width, height, depth);
         AddCollider(std::move(wall));
     };

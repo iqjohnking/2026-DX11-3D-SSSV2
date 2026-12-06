@@ -15,6 +15,7 @@ protected:
     const MeshBase& GetMesh() const override { return m_Mesh; }
     void UpdateCollision() override;
     void NormalizeTransform() override;
+    bool IsYawOnly() const override { return true; }
 
 private:
     CylinderMesh m_Mesh;

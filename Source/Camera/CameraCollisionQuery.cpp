@@ -8,7 +8,7 @@ namespace
     bool IsCameraCollider(const Collider& collider)
     {
         if (!collider.IsEnabled || collider.IsTrigger()) return false;
-        return collider.kind == ColliderKind::Stage || collider.kind == ColliderKind::Body || collider.IsCameraShape;
+        return collider.type == ColliderType::Stage || collider.type == ColliderType::Body || collider.IsCameraShape;
     }
 }
 
@@ -41,7 +41,7 @@ bool CameraCollisionQuery::RaycastCameraBlock(const ObjectManager& objects, cons
             }
             // 敵や弾は動いて視線の起点を内側に含むことがある。その場合は遮りとして扱わず、
             // 腕が支点まで縮むのを防ぐ。地形は起点が内側に入らないため従来どおり扱う。
-            if (collider.kind != ColliderKind::Stage && hitT <= 0.0f)
+            if (collider.type != ColliderType::Stage && hitT <= 0.0f)
             {
                 continue;
             }

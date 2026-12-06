@@ -773,7 +773,7 @@
         },
         {
             "id": "training_court_gate",
-            "type": "StagePlatform",
+            "type": "StageDoor",
             "active": true,
             "transform": {
                 "position": [
@@ -816,6 +816,30 @@
                         1
                     ],
                     "unitsPerCell": 1.0
+                },
+                "door": {
+                    "openSeconds": 2.6,
+                    "dropDistance": 5.9,
+                    "shakeDistance": 0.085,
+                    "shakeFrequency": 9.0,
+                    "smokeEffect": "TrainingGateSmoke",
+                    "smokePositions": [
+                        [
+                            -27.3,
+                            5.12,
+                            -43.86
+                        ],
+                        [
+                            -24.0,
+                            5.12,
+                            -43.86
+                        ],
+                        [
+                            -20.7,
+                            5.12,
+                            -43.86
+                        ]
+                    ]
                 }
             },
             "cameraInteraction": {
@@ -3645,7 +3669,7 @@
                     -45.0
                 ],
                 "rotationDegrees": [
-                    25.499996,
+                    25.499985,
                     11.499995,
                     0.0
                 ],
@@ -3666,6 +3690,45 @@
                 "topLength": 1.0,
                 "topPosition": 1.0,
                 "buildingIndex": 11
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_13",
+            "type": "StagePlatform",
+            "active": true,
+            "transform": {
+                "position": [
+                    56.0,
+                    0.95,
+                    -60.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    24.999996
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.16,
+                    11.5,
+                    14.05
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
             },
             "cameraInteraction": {
                 "collisionEnabled": true,
@@ -3747,7 +3810,7 @@
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.5,
+                    "deadZoneRadius": 0.5,
                     "focusCentering": 0.9,
                     "collisionEnabled": true,
                     "collisionMargin": 0.15,
@@ -3795,7 +3858,7 @@
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.0,
+                    "deadZoneRadius": 0.0,
                     "focusCentering": 0.0,
                     "collisionEnabled": true,
                     "collisionMargin": 0.15,
@@ -3843,7 +3906,7 @@
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.0,
+                    "deadZoneRadius": 0.0,
                     "focusCentering": 0.0,
                     "collisionEnabled": true,
                     "collisionMargin": 0.15,
@@ -3904,7 +3967,7 @@
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.0,
+                    "deadZoneRadius": 0.0,
                     "focusCentering": 0.0,
                     "collisionEnabled": true,
                     "collisionMargin": 0.15,
@@ -3952,7 +4015,7 @@
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.5,
+                    "deadZoneRadius": 0.5,
                     "focusCentering": 0.9,
                     "collisionEnabled": true,
                     "collisionMargin": 0.15,
@@ -4000,7 +4063,7 @@
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.0,
+                    "deadZoneRadius": 0.0,
                     "focusCentering": 0.0,
                     "collisionEnabled": true,
                     "collisionMargin": 0.15,
@@ -4567,7 +4630,7 @@
             "lightingBlendSeconds": 1.0
         }
     ],
-    "locks": [
+    "mechanisms": [
         {
             "id": "training_enemies",
             "condition": {
@@ -4576,19 +4639,16 @@
                     "object_2",
                     "object_3"
                 ]
-            }
-        },
-        {
-            "id": "training_gate",
-            "condition": {
-                "type": "manual"
+            },
+            "action": {
+                "type": "playCutscene",
+                "targetId": "show_training_gate"
             }
         }
     ],
     "cutscenes": [
         {
             "id": "show_training_gate",
-            "lockId": "training_enemies",
             "skippable": true,
             "steps": [
                 {
@@ -4606,46 +4666,17 @@
                     "blendSeconds": 0.75
                 },
                 {
-                    "type": "unlock",
-                    "lockId": "training_gate"
+                    "type": "openDoor",
+                    "doorId": "training_court_gate"
                 },
                 {
-                    "type": "wait",
-                    "seconds": 3.05
+                    "type": "waitForDoor",
+                    "doorId": "training_court_gate"
                 },
                 {
                     "type": "cameraBack",
                     "blendSeconds": 0.75
                 }
-            ]
-        }
-    ],
-    "doors": [
-        {
-            "id": "training_court_gate_door",
-            "objectId": "training_court_gate",
-            "lockId": "training_gate",
-            "openSeconds": 2.6,
-            "dropDistance": 5.9,
-            "shakeDistance": 0.085,
-            "shakeFrequency": 9.0,
-            "smokeEffect": "TrainingGateSmoke",
-            "smokePositions": [
-                [
-                    -27.3,
-                    5.12,
-                    -43.86
-                ],
-                [
-                    -24.0,
-                    5.12,
-                    -43.86
-                ],
-                [
-                    -20.7,
-                    5.12,
-                    -43.86
-                ]
             ]
         }
     ],
@@ -4702,7 +4733,13 @@
         "effect": "DesertSandDrift"
     },
     "boundary": {
-        "min": [-160.0, -160.0],
-        "max": [160.0, 160.0]
+        "min": [
+            -160.0,
+            -160.0
+        ],
+        "max": [
+            160.0,
+            160.0
+        ]
     }
 }

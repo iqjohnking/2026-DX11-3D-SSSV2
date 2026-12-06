@@ -205,45 +205,20 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(
     std::vector<CollisionDebugLine> lines;
     if (!collider.IsEnabled) return lines;
 
-    switch (collider.type)
+    switch (collider.shape)
     {
     // 形状なしの場合は線を生成しない。
-    case ColliderType::None: break;
-    // 線分は始点と終点をそのまま結ぶ。
-    case ColliderType::Segment:
-        AddLine(lines, collider.segment.StartPoint, collider.segment.EndPoint);
-        break;
-    case ColliderType::Plane:
-    {
-        // 無限平面の表示だけ有限サイズに切り取る。衝突範囲は変更しない。
-        const CollisionPlane& plane = collider.plane;
-        if (!MathUtil::IsFinite(plane.Normal) || plane.Normal.LengthSquared() < kEpsilon ||
-            !std::isfinite(collider.planeSize) || collider.planeSize <= 0.0f)
-        {
-            break;
-        }
-        Vector3 x, y;
-        GetPlaneAxes(plane.Normal, x, y);
-        x *= collider.planeSize * 0.5f;
-        y *= collider.planeSize * 0.5f;
-        const std::array<Vector3, 4> corners{plane.Point - x - y, plane.Point + x - y,
-                                            plane.Point + x + y, plane.Point - x + y};
-        for (std::size_t i = 0; i < corners.size(); ++i)
-        {
-            AddLine(lines, corners[i], corners[(i + 1) % corners.size()]);
-        }
-        break;
-    }
+    case ColliderShape::None: break;
     // 球は三方向の円で表示する。
-    case ColliderType::Sphere:
+    case ColliderShape::Sphere:
         AddSphere(lines, collider.sphere.Center, collider.sphere.Radius);
         break;
     // カプセルは中心線の向きに合わせた側面と丸い端部で表示する。
-    case ColliderType::Capsule:
+    case ColliderShape::Capsule:
         AddCapsule(lines, collider.capsule);
         break;
     // 直立円柱は上下の円と四方向の側面線で表示する。
-    case ColliderType::Cylinder:
+    case ColliderShape::Cylinder:
     {
         const BoundingCylinder& cylinder = collider.cylinder;
         if (!std::isfinite(cylinder.Height) || cylinder.Height <= 0.0f ||
@@ -261,24 +236,8 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(
         }
         break;
     }
-    // 軸平行ボックスは最小・最大座標から中心と各半辺を求める。
-    case ColliderType::AABB:
-    {
-        const Vector3 size = collider.aabb.Max - collider.aabb.Min;
-        if (size.x <= 0.0f || size.y <= 0.0f || size.z <= 0.0f)
-        {
-            break;
-        }
-        AddBox(
-            lines,
-            (collider.aabb.Min + collider.aabb.Max) * 0.5f,
-            Vector3::UnitX * size.x * 0.5f,
-            Vector3::UnitY * size.y * 0.5f,
-            Vector3::UnitZ * size.z * 0.5f);
-        break;
-    }
     // 有向ボックスは保存済みの中心・ローカル軸・辺長を使って表示する。
-    case ColliderType::OBB:
+    case ColliderShape::OBB:
     {
         const BoundingBoxOBB& box = collider.obb;
         if (box.LengthX <= 0.0f || box.LengthY <= 0.0f || box.LengthZ <= 0.0f)
@@ -294,7 +253,7 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(
         break;
     }
     // Ramp の八頂点を既定の十二辺で結ぶ。重なる辺や退化した辺も定義どおりに扱う。
-    case ColliderType::Ramp:
+    case ColliderShape::Ramp:
     {
         constexpr std::size_t edges[12][2] = {
             {0,1}, {1,2}, {2,3}, {3,0}, {4,5}, {5,6}, {6,7}, {7,4}, {0,4}, {1,5}, {2,6}, {3,7}};
@@ -305,16 +264,32 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(
         break;
     }
     // 四角形の四隅を順番に結び、最後の頂点から最初へ閉じる。
-    case ColliderType::Quad:
+    case ColliderShape::Quad:
         for (std::size_t i = 0; i < collider.quad.Corners.size(); ++i)
         {
             AddLine(lines, collider.quad.Corners[i], collider.quad.Corners[(i + 1) % 4]);
         }
         break;
-    case ColliderType::Heightfield:
+    case ColliderShape::Heightfield:
         AddHeightfield(lines, collider.heightfield, viewFrustum, view);
         break;
     }
+    return lines;
+}
+
+// エリア範囲の辺を、描画と選択判定で共用する。
+std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const BoundingBoxAABB& bounds)
+{
+    std::vector<CollisionDebugLine> lines;
+    const Vector3 size = bounds.Max - bounds.Min;
+    if (size.x <= 0.0f || size.y <= 0.0f || size.z <= 0.0f) return lines;
+
+    AddBox(
+        lines,
+        (bounds.Min + bounds.Max) * 0.5f,
+        Vector3::UnitX * size.x * 0.5f,
+        Vector3::UnitY * size.y * 0.5f,
+        Vector3::UnitZ * size.z * 0.5f);
     return lines;
 }
 

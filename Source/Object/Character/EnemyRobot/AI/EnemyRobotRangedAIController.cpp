@@ -5,7 +5,7 @@
 #include <utility>
 
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
-#include "Object/Projectile/Definition/BulletPatternSettings.h"
+#include "Object/Bullet/Definition/BulletPatternSettings.h"
 
 using namespace DirectX::SimpleMath;
 

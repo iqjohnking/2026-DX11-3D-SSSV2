@@ -128,6 +128,17 @@ namespace
         return fog;
     }
 
+    StageWeather ReadWeather(const Json& object, const char* key, const std::string& context)
+    {
+        std::string name;
+        JsonData::Read(object, key, name, context);
+        for (const StageWeatherType& type : kStageWeatherTypes)
+        {
+            if (name == type.Key) return type.Type;
+        }
+        throw std::runtime_error(context + "." + key + ": unknown weather: " + name);
+    }
+
     DustVeilSettings ReadDustVeil(const Json& value, const std::string& context, const SceneDefinition& level)
     {
         JsonData::CheckKeys(value, {"color", "strength", "height", "start", "streakScale", "speed"}, true, context);
@@ -168,6 +179,27 @@ namespace
         return rect;
     }
 
+    StageDoorDefinition ReadDoor(const Json& value, const std::string& context)
+    {
+        JsonData::CheckKeys(value, {"openSeconds", "dropDistance", "shakeDistance", "shakeFrequency",
+            "smokeEffect", "smokePositions"}, true, context);
+        StageDoorDefinition door;
+        JsonData::ReadPositive(value, "openSeconds", door.OpenSeconds, context);
+        JsonData::ReadPositive(value, "dropDistance", door.DropDistance, context);
+        JsonData::ReadNonNegative(value, "shakeDistance", door.ShakeDistance, context);
+        JsonData::ReadNonNegative(value, "shakeFrequency", door.ShakeFrequency, context);
+        JsonData::Read(value, "smokeEffect", door.SmokeEffect, context);
+        const Json& positions = value.at("smokePositions");
+        Require(positions.is_array(), context + ".smokePositions must be an array.");
+        for (const Json& position : positions)
+        {
+            door.SmokePositions.push_back(Vector(position));
+        }
+        Require(door.SmokeEffect.empty() || !door.SmokePositions.empty(),
+            context + ".smokePositions requires at least one position when smoke is enabled.");
+        return door;
+    }
+
     SceneObjectDefinition ReadObject(const Json& value)
     {
         Require(value.is_object(), "Object definition must be an object.");
@@ -177,6 +209,10 @@ namespace
         if (type == "StageGround")
         {
             result.Type = SceneObjectType::StageGround;
+        }
+        else if (type == "StageDoor")
+        {
+            result.Type = SceneObjectType::StageDoor;
         }
         else if (type == "StagePlatform")
         {
@@ -232,10 +268,6 @@ namespace
         const Vector3 scale = Vector(transform, "scale", Vector3::One);
         Require(scale.x > 0.0f && scale.y > 0.0f && scale.z > 0.0f, "Object scale must be positive.");
         result.InitialTransform.SetScale(scale);
-        if (!AllowsFullRotation(result.Type))
-        {
-            Require(std::abs(degrees.x) < 1.0e-6f && std::abs(degrees.z) < 1.0e-6f, "This object type supports yaw rotation only.");
-        }
         if (result.Type == SceneObjectType::StageCylinder)
         {
             Require(std::abs(scale.x - scale.z) < 1.0e-6f, "Cylinder requires equal X/Z scale.");
@@ -258,10 +290,20 @@ namespace
             Require(collisionOnly.is_boolean(), context + " must be a boolean.");
             result.IsCollisionOnly = collisionOnly.get<bool>();
         }
+        if (result.Type == SceneObjectType::StageDoor)
+        {
+            const std::string context = "Object " + result.Id + ".properties";
+            result.Door = ReadDoor(JsonData::Object(properties, "door", context), context + ".door");
+        }
+        else
+        {
+            Require(!properties.contains("door"), "Object " + result.Id + ".properties.door requires StageDoor.");
+        }
         if (properties.contains("platformAtlas"))
         {
             const std::string context = "Object " + result.Id + ".properties.platformAtlas";
-            Require(result.Type == SceneObjectType::StagePlatform, context + " requires StagePlatform.");
+            Require(result.Type == SceneObjectType::StagePlatform || result.Type == SceneObjectType::StageDoor,
+                context + " requires StagePlatform or StageDoor.");
             const Json& atlas = JsonData::Object(properties, "platformAtlas", "Object " + result.Id + ".properties");
             JsonData::CheckKeys(atlas, {"top", "sides", "unitsPerCell"}, false, context);
             PlatformAtlasSettings settings{ReadAtlasRect(atlas, "top", context), ReadAtlasRect(atlas, "sides", context)};
@@ -282,6 +324,12 @@ namespace
             Require(properties.at("heightmap").is_string() && !properties.at("heightmap").get<std::string>().empty(),
                 "Object " + result.Id + ".properties.heightmap must be a non-empty path.");
             result.Heightmap = properties.at("heightmap").get<std::string>();
+        }
+        // 地面は高度図の有無で回せる軸が変わるため、heightmap を読んだ後で確かめる。
+        if (!AllowsFullRotation(result.Type, !result.Heightmap.empty()))
+        {
+            Require(std::abs(degrees.x) < 1.0e-6f && std::abs(degrees.z) < 1.0e-6f,
+                "Object " + result.Id + ": this object type supports yaw rotation only.");
         }
         if (properties.contains("diffuseTexture"))
         {
@@ -390,166 +438,252 @@ namespace
     // ----- ロック・演出・扉 -----
 
     // ロック・演出・扉を読む。互いの ID と配置オブジェクトの ID を確かめる。
-    void ReadStageLocks(const Json& document, SceneDefinition& result)
+    // 旧版の「撃破で開くロック」と「演出から扉を開くロック」を直接の操作へ移す。
+    Json MigrateStageLocks(const Json& source)
     {
-        std::set<std::string> lockIds;
-        if (document.contains("locks"))
+        Require(!source.contains("mechanisms"), "Level cannot mix legacy locks and mechanisms.");
+        Json document = source;
+        const Json locks = source.value("locks", Json::array());
+        const Json doors = source.value("doors", Json::array());
+        Require(locks.is_array() && doors.is_array(), "Legacy Level.locks and Level.doors must be arrays.");
+
+        std::map<std::string, Json> actions;
+        std::set<std::string> ids;
+        for (const Json& lock : locks)
         {
-            const Json& locks = document.at("locks");
-            Require(locks.is_array(), "Level.locks must be an array.");
-            for (std::size_t index = 0; index < locks.size(); ++index)
+            const std::string id = lock.at("id").get<std::string>();
+            Require(!id.empty() && ids.insert(id).second, "Legacy lock IDs must be unique and non-empty.");
+            actions.emplace(id, Json::array());
+        }
+
+        for (const Json& door : doors)
+        {
+            const std::string id = door.at("objectId").get<std::string>();
+            Json& objects = document.at("objects");
+            const auto object = std::find_if(objects.begin(), objects.end(),
+                [&id](const Json& entry) { return entry.at("id") == id; });
+            Require(object != objects.end() && object->at("type") == "StagePlatform" && object->value("active", true) &&
+                !object->at("properties").value("collisionOnly", false),
+                "Legacy door requires a visible active StagePlatform: " + id);
+            (*object)["type"] = "StageDoor";
+            Json settings = door;
+            settings.erase("id");
+            settings.erase("objectId");
+            settings.erase("lockId");
+            (*object)["properties"]["door"] = std::move(settings);
+            actions.at(door.at("lockId").get<std::string>()).push_back({{"type", "openDoor"}, {"targetId", id}});
+        }
+
+        if (document.contains("cutscenes"))
+        {
+            Json& cutscenes = document.at("cutscenes");
+            Require(cutscenes.is_array(), "Legacy Level.cutscenes must be an array.");
+            for (const Json& cutscene : cutscenes)
             {
-                const std::string context = Indexed("Level.locks", index);
-                const Json& value = locks.at(index);
-                JsonData::RequireObject(value, context);
-                JsonData::CheckKeys(value, {"id", "condition"}, true, context);
-                StageLockDefinition lock;
-                JsonData::Read(value, "id", lock.Id, context);
-                Require(!lock.Id.empty() && lockIds.insert(lock.Id).second, context + ".id must be unique and non-empty.");
-                const std::string conditionContext = context + ".condition";
-                const Json& condition = JsonData::Object(value, "condition", context);
-                std::string type;
-                JsonData::Read(condition, "type", type, conditionContext);
-                if (type == "manual")
+                actions.at(cutscene.at("lockId").get<std::string>()).push_back(
+                    {{"type", "playCutscene"}, {"targetId", cutscene.at("id")}});
+            }
+            std::set<std::string> manualLocks;
+            for (const Json& lock : locks)
+            {
+                if (lock.at("condition").at("type") == "manual")
                 {
-                    JsonData::CheckKeys(condition, {"type"}, true, conditionContext);
-                    lock.Type = StageLockDefinition::Condition::Manual;
+                    manualLocks.insert(lock.at("id").get<std::string>());
                 }
-                else if (type == "defeatEnemies")
+            }
+            for (Json& cutscene : cutscenes)
+            {
+                cutscene.erase("lockId");
+                Json steps = Json::array();
+                for (const Json& step : cutscene.at("steps"))
                 {
-                    JsonData::CheckKeys(condition, {"type", "enemyIds"}, true, conditionContext);
-                    lock.Type = StageLockDefinition::Condition::DefeatEnemies;
-                    const Json& enemyIds = condition.at("enemyIds");
-                    Require(enemyIds.is_array() && !enemyIds.empty(), conditionContext + ".enemyIds requires at least one enemy id.");
-                    for (const Json& id : enemyIds)
+                    if (step.at("type") != "unlock")
                     {
-                        Require(id.is_string(), conditionContext + ".enemyIds must contain strings.");
-                        const SceneObjectDefinition* enemy = result.FindObject(id.get<std::string>());
-                        Require(enemy && enemy->IsActive && IsEnemyType(enemy->Type),
-                            conditionContext + ".enemyIds \"" + id.get<std::string>() + "\" must name an active enemy.");
-                        lock.EnemyIds.push_back(id.get<std::string>());
+                        steps.push_back(step);
+                        continue;
                     }
+                    const std::string lockId = step.at("lockId").get<std::string>();
+                    Require(manualLocks.contains(lockId),
+                        "Legacy unlock of an enemy condition must be migrated to explicit cutscene steps: " + lockId);
+                    for (const Json& action : actions.at(lockId))
+                    {
+                        Require(action.at("type") == "openDoor",
+                            "Legacy chained cutscene must be migrated to explicit cutscene steps: " + lockId);
+                        steps.push_back({{"type", "openDoor"}, {"doorId", action.at("targetId")}});
+                    }
+                }
+                cutscene["steps"] = std::move(steps);
+            }
+        }
+
+        Json mechanisms = Json::array();
+        for (const Json& lock : locks)
+        {
+            const Json& condition = lock.at("condition");
+            if (condition.at("type") == "manual") continue;
+
+            const std::string id = lock.at("id").get<std::string>();
+            const Json& targets = actions.at(id);
+            std::size_t suffix = 1;
+            for (const Json& action : targets)
+            {
+                std::string ruleId = id;
+                if (suffix > 1)
+                {
+                    do
+                    {
+                        ruleId = id + "_" + std::to_string(suffix++);
+                    } while (!ids.insert(ruleId).second);
                 }
                 else
                 {
-                    Require(false, conditionContext + ".type must be defeatEnemies or manual.");
+                    ++suffix;
                 }
-                result.Locks.push_back(std::move(lock));
+                mechanisms.push_back({{"id", ruleId}, {"condition", condition}, {"action", action}});
             }
         }
+        document.erase("locks");
+        document.erase("doors");
+        document["mechanisms"] = std::move(mechanisms);
+        return document;
+    }
 
+    void RequireDoor(const SceneDefinition& definition, const std::string& id, const std::string& context)
+    {
+        const SceneObjectDefinition* object = definition.FindObject(id);
+        Require(object && object->IsActive && object->Type == SceneObjectType::StageDoor,
+            context + " must name an active StageDoor.");
+    }
+
+    void ReadStageMechanisms(const Json& document, SceneDefinition& result)
+    {
         std::set<std::string> cutsceneIds;
-        std::set<std::string> cutsceneUnlockIds;
-        if (document.contains("cutscenes"))
+        const Json cutscenes = document.value("cutscenes", Json::array());
+        Require(cutscenes.is_array(), "Level.cutscenes must be an array.");
+        for (std::size_t index = 0; index < cutscenes.size(); ++index)
         {
-            const Json& cutscenes = document.at("cutscenes");
-            Require(cutscenes.is_array(), "Level.cutscenes must be an array.");
-            for (std::size_t index = 0; index < cutscenes.size(); ++index)
+            const std::string context = Indexed("Level.cutscenes", index);
+            const Json& value = cutscenes[index];
+            JsonData::CheckKeys(value, {"id", "skippable", "steps"}, true, context);
+            StageCutsceneDefinition cutscene;
+            JsonData::Read(value, "id", cutscene.Id, context);
+            Require(!cutscene.Id.empty() && cutsceneIds.insert(cutscene.Id).second, context + ".id must be unique and non-empty.");
+            JsonData::Read(value, "skippable", cutscene.IsSkippable, context);
+
+            const Json& steps = value.at("steps");
+            Require(steps.is_array(), context + ".steps must be an array.");
+            std::set<std::string> openedDoors;
+            for (std::size_t stepIndex = 0; stepIndex < steps.size(); ++stepIndex)
             {
-                const std::string context = Indexed("Level.cutscenes", index);
-                const Json& value = cutscenes.at(index);
-                JsonData::RequireObject(value, context);
-                JsonData::CheckKeys(value, {"id", "lockId", "skippable", "steps"}, true, context);
-                StageCutsceneDefinition cutscene;
-                JsonData::Read(value, "id", cutscene.Id, context);
-                Require(!cutscene.Id.empty() && cutsceneIds.insert(cutscene.Id).second, context + ".id must be unique and non-empty.");
-                JsonData::Read(value, "lockId", cutscene.LockId, context);
-                Require(lockIds.contains(cutscene.LockId), context + ".lockId must name a lock in Level.locks.");
-                JsonData::Read(value, "skippable", cutscene.IsSkippable, context);
-                const Json& steps = value.at("steps");
-                Require(steps.is_array() && !steps.empty(), context + ".steps requires at least one step.");
-                for (std::size_t stepIndex = 0; stepIndex < steps.size(); ++stepIndex)
+                const std::string stepContext = Indexed(context + ".steps", stepIndex);
+                const Json& item = steps[stepIndex];
+                std::string type;
+                JsonData::Read(item, "type", type, stepContext);
+                StageCutsceneStep step;
+                if (type == "camera")
                 {
-                    const std::string stepContext = Indexed(context + ".steps", stepIndex);
-                    const Json& stepValue = steps.at(stepIndex);
-                    JsonData::RequireObject(stepValue, stepContext);
-                    StageCutsceneStep step;
-                    std::string type;
-                    JsonData::Read(stepValue, "type", type, stepContext);
-                    if (type == "camera")
+                    JsonData::CheckKeys(item, {"type", "position", "target", "blendSeconds"}, true, stepContext);
+                    step.Type = StageCutsceneStep::Kind::Camera;
+                    step.CameraPosition = Vector(item.at("position"));
+                    step.CameraTarget = Vector(item.at("target"));
+                    const Vector3 view = step.CameraTarget - step.CameraPosition;
+                    Require(view.LengthSquared() > 1.0e-6f && view.Cross(Vector3::Up).LengthSquared() > 1.0e-6f,
+                        stepContext + " has an invalid camera view.");
+                    JsonData::ReadPositive(item, "blendSeconds", step.Seconds, stepContext);
+                }
+                else if (type == "openDoor" || type == "waitForDoor")
+                {
+                    JsonData::CheckKeys(item, {"type", "doorId"}, true, stepContext);
+                    JsonData::Read(item, "doorId", step.DoorId, stepContext);
+                    RequireDoor(result, step.DoorId, stepContext + ".doorId");
+                    step.Type = StageCutsceneStep::Kind::OpenDoor;
+                    if (type == "waitForDoor")
                     {
-                        JsonData::CheckKeys(stepValue, {"type", "position", "target", "blendSeconds"}, true, stepContext);
-                        step.Type = StageCutsceneStep::Kind::Camera;
-                        JsonData::Read(stepValue, "position", step.CameraPosition, stepContext);
-                        JsonData::Read(stepValue, "target", step.CameraTarget, stepContext);
-                        Require((step.CameraTarget - step.CameraPosition).Cross(Vector3::Up).LengthSquared() > 1.0e-6f,
-                            stepContext + ".target gives an invalid view.");
-                        JsonData::ReadPositive(stepValue, "blendSeconds", step.Seconds, stepContext);
-                    }
-                    else if (type == "unlock")
-                    {
-                        JsonData::CheckKeys(stepValue, {"type", "lockId"}, true, stepContext);
-                        step.Type = StageCutsceneStep::Kind::Unlock;
-                        JsonData::Read(stepValue, "lockId", step.LockId, stepContext);
-                        Require(lockIds.contains(step.LockId), stepContext + ".lockId must name a lock in Level.locks.");
-                        cutsceneUnlockIds.insert(step.LockId);
-                    }
-                    else if (type == "wait")
-                    {
-                        JsonData::CheckKeys(stepValue, {"type", "seconds"}, true, stepContext);
-                        step.Type = StageCutsceneStep::Kind::Wait;
-                        JsonData::ReadPositive(stepValue, "seconds", step.Seconds, stepContext);
-                    }
-                    else if (type == "cameraBack")
-                    {
-                        JsonData::CheckKeys(stepValue, {"type", "blendSeconds"}, true, stepContext);
-                        step.Type = StageCutsceneStep::Kind::CameraBack;
-                        JsonData::ReadPositive(stepValue, "blendSeconds", step.Seconds, stepContext);
+                        Require(openedDoors.contains(step.DoorId), stepContext + " requires an earlier openDoor step for this door.");
+                        step.Type = StageCutsceneStep::Kind::WaitForDoor;
                     }
                     else
                     {
-                        Require(false, stepContext + ".type must be camera, unlock, wait or cameraBack.");
+                        openedDoors.insert(step.DoorId);
                     }
-                    cutscene.Steps.push_back(std::move(step));
                 }
-                result.Cutscenes.push_back(std::move(cutscene));
+                else if (type == "wait" || type == "cameraBack")
+                {
+                    const char* durationKey = type == "wait" ? "seconds" : "blendSeconds";
+                    JsonData::CheckKeys(item, {"type", durationKey}, true, stepContext);
+                    step.Type = type == "wait" ? StageCutsceneStep::Kind::Wait : StageCutsceneStep::Kind::CameraBack;
+                    JsonData::ReadPositive(item, durationKey, step.Seconds, stepContext);
+                }
+                else
+                {
+                    JsonData::Fail(stepContext + ".type", "unknown cutscene step.");
+                }
+                cutscene.Steps.push_back(std::move(step));
             }
-        }
-        // 手動のロックを開く手順がなければ、聞いている演出と扉は永遠に動かない。
-        for (std::size_t index = 0; index < result.Locks.size(); ++index)
-        {
-            const StageLockDefinition& lock = result.Locks[index];
-            Require(lock.Type != StageLockDefinition::Condition::Manual || cutsceneUnlockIds.contains(lock.Id),
-                Indexed("Level.locks", index) + " is manual but no cutscene unlock step opens it.");
+            result.Cutscenes.push_back(std::move(cutscene));
         }
 
-        std::set<std::string> doorIds;
-        std::set<std::string> doorObjectIds;
-        if (document.contains("doors"))
+        const Json mechanisms = document.value("mechanisms", Json::array());
+        Require(mechanisms.is_array(), "Level.mechanisms must be an array.");
+        std::set<std::string> ids;
+        for (std::size_t index = 0; index < mechanisms.size(); ++index)
         {
-            const Json& doors = document.at("doors");
-            Require(doors.is_array(), "Level.doors must be an array.");
-            for (std::size_t index = 0; index < doors.size(); ++index)
+            const std::string context = Indexed("Level.mechanisms", index);
+            const Json& value = mechanisms[index];
+            JsonData::CheckKeys(value, {"id", "condition", "action"}, true, context);
+            StageMechanismDefinition rule;
+            JsonData::Read(value, "id", rule.Id, context);
+            Require(!rule.Id.empty() && ids.insert(rule.Id).second, context + ".id must be unique and non-empty.");
+            const Json& condition = JsonData::Object(value, "condition", context);
+            const std::string conditionContext = context + ".condition";
+            std::string type;
+            JsonData::Read(condition, "type", type, conditionContext);
+            if (type == "defeatCount")
             {
-                const std::string context = Indexed("Level.doors", index);
-                const Json& value = doors.at(index);
-                JsonData::RequireObject(value, context);
-                JsonData::CheckKeys(value, {"id", "objectId", "lockId", "openSeconds", "dropDistance", "shakeDistance",
-                    "shakeFrequency", "smokeEffect", "smokePositions"}, true, context);
-                StageDoorDefinition door;
-                JsonData::Read(value, "id", door.Id, context);
-                Require(!door.Id.empty() && doorIds.insert(door.Id).second, context + ".id must be unique and non-empty.");
-                JsonData::Read(value, "objectId", door.ObjectId, context);
-                const SceneObjectDefinition* object = result.FindObject(door.ObjectId);
-                Require(object && object->IsActive && object->Type == SceneObjectType::StagePlatform && !object->IsCollisionOnly,
-                    context + ".objectId must name a visible active StagePlatform.");
-                Require(doorObjectIds.insert(door.ObjectId).second, context + ".objectId is already used by another door.");
-                JsonData::Read(value, "lockId", door.LockId, context);
-                Require(lockIds.contains(door.LockId), context + ".lockId must name a lock in Level.locks.");
-                JsonData::ReadPositive(value, "openSeconds", door.OpenSeconds, context);
-                JsonData::ReadPositive(value, "dropDistance", door.DropDistance, context);
-                JsonData::ReadNonNegative(value, "shakeDistance", door.ShakeDistance, context);
-                JsonData::ReadNonNegative(value, "shakeFrequency", door.ShakeFrequency, context);
-                JsonData::Read(value, "smokeEffect", door.SmokeEffect, context);
-                Require(!door.SmokeEffect.empty(), context + ".smokeEffect must name a looping effect.");
-                const Json& smokePositions = value.at("smokePositions");
-                Require(smokePositions.is_array() && !smokePositions.empty(), context + ".smokePositions requires at least one position.");
-                for (const Json& position : smokePositions)
-                {
-                    door.SmokePositions.push_back(Vector(position));
-                }
-                result.Doors.push_back(std::move(door));
+                JsonData::CheckKeys(condition, {"type", "count"}, true, conditionContext);
+                JsonData::Read(condition, "count", rule.EnemyCount, conditionContext);
+                Require(rule.EnemyCount > 0, conditionContext + ".count must be positive.");
             }
+            else if (type == "defeatEnemies")
+            {
+                JsonData::CheckKeys(condition, {"type", "enemyIds"}, true, conditionContext);
+                rule.ConditionType = StageMechanismDefinition::Condition::DefeatEnemies;
+                const Json& enemies = condition.at("enemyIds");
+                Require(enemies.is_array() && !enemies.empty(), conditionContext + ".enemyIds must be a non-empty array.");
+                std::set<std::string> enemyIds;
+                for (const Json& enemy : enemies)
+                {
+                    const std::string id = enemy.get<std::string>();
+                    const SceneObjectDefinition* object = result.FindObject(id);
+                    Require(object && object->IsActive && IsEnemyType(object->Type) && enemyIds.insert(id).second,
+                        conditionContext + ".enemyIds must name distinct active enemies: " + id);
+                    rule.EnemyIds.push_back(id);
+                }
+            }
+            else
+            {
+                JsonData::Fail(conditionContext + ".type", "unknown mechanism condition.");
+            }
+
+            const Json& action = JsonData::Object(value, "action", context);
+            const std::string actionContext = context + ".action";
+            JsonData::CheckKeys(action, {"type", "targetId"}, true, actionContext);
+            JsonData::Read(action, "type", type, actionContext);
+            JsonData::Read(action, "targetId", rule.TargetId, actionContext);
+            if (type == "openDoor")
+            {
+                RequireDoor(result, rule.TargetId, actionContext + ".targetId");
+            }
+            else if (type == "playCutscene")
+            {
+                Require(cutsceneIds.contains(rule.TargetId), actionContext + ".targetId must name a cutscene.");
+                rule.ActionType = StageMechanismDefinition::Action::PlayCutscene;
+            }
+            else
+            {
+                JsonData::Fail(actionContext + ".type", "unknown mechanism action.");
+            }
+            result.Mechanisms.push_back(std::move(rule));
         }
     }
 
@@ -628,7 +762,7 @@ namespace
         result.Arm.TargetOffset = Vector(arm, "targetOffset", result.Arm.TargetOffset);
         result.Arm.SocketOffset = Vector(arm, "socketOffset", result.Arm.SocketOffset);
         result.Arm.PositionLagSpeed = Range(arm, "positionLagSpeed", result.Arm.PositionLagSpeed, 0.0f, 1000.0f);
-        result.Arm.FocusRadius = Range(arm, "focusRadius", result.Arm.FocusRadius, 0.0f, 10000.0f);
+        result.Arm.DeadZoneRadius = Range(arm, "deadZoneRadius", result.Arm.DeadZoneRadius, 0.0f, 10000.0f);
         result.Arm.FocusCentering = Range(arm, "focusCentering", result.Arm.FocusCentering, 0.0f, 1.0f);
         result.Arm.IsCollisionEnabled = arm.value("collisionEnabled", result.Arm.IsCollisionEnabled);
         result.Arm.CollisionMargin = Range(arm, "collisionMargin", result.Arm.CollisionMargin, 0.0f, 1000.0f);
@@ -742,12 +876,15 @@ namespace
     }
 }
 
-bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefinition& outDefinition, std::string& error)
+bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition& outDefinition, std::string& error)
 {
     try
     {
-        Require(document.is_object(), "Level must be an object.");
-        JsonData::RequireFormatVersion(document, 2, "Level");
+        Require(source.is_object(), "Level must be an object.");
+        JsonData::RequireFormatVersion(source, 2, "Level");
+        const bool isLegacy = source.contains("locks") || source.contains("doors");
+        const Json migrated = isLegacy ? MigrateStageLocks(source) : Json{};
+        const Json& document = isLegacy ? migrated : source;
         SceneDefinition result;
         result.Name = document.at("name").get<std::string>();
         result.PlayerId = document.at("playerId").get<std::string>();
@@ -792,6 +929,12 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             Require(std::isfinite(wind.DirectionDegrees), context + ".directionDegrees must be finite.");
             Require(!wind.Effect.empty(), context + ".effect must name a looping effect in assets/settings/particles.json.");
             result.Wind = wind;
+            // 以前の配置は wind だけで関卡全体に砂を出していた。
+            result.DefaultWeather = StageWeather::Sand;
+        }
+        if (document.contains("defaultWeather"))
+        {
+            result.DefaultWeather = ReadWeather(document, "defaultWeather", "Level");
         }
         if (document.contains("dustVeil"))
         {
@@ -832,7 +975,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
             result.Objects.push_back(std::move(definition));
         }
         Require(players == 1, "Level requires exactly one Lucian player.");
-        ReadStageLocks(document, result);
+        ReadStageMechanisms(document, result);
         const nlohmann::json& camera = document.at("camera");
         Require(camera.is_object(), "camera must be an object.");
         result.DefaultCameraProfileId = camera.at("defaultProfileId").get<std::string>();
@@ -918,6 +1061,10 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& document, SceneDefiniti
                 Require(priority.is_number_integer() && priority.get<double>() >= std::numeric_limits<int>::min() &&
                     priority.get<double>() <= std::numeric_limits<int>::max(), "Invalid area priority: " + area.Id);
                 area.Priority = priority.get<int>();
+            }
+            if (value.contains("weather"))
+            {
+                area.Weather = ReadWeather(value, "weather", "stageAreas." + area.Id);
             }
             area.CameraProfileId = value.value("cameraProfileId", "");
             area.LightingProfileId = value.value("lightingProfileId", "");

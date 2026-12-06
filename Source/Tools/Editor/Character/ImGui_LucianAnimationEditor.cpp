@@ -583,7 +583,7 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }
-            if (BeginTab("Appearance", editor.IsLucianModified() || editor.IsDroneProjectileCameraModified(), requested == Tab::Appearance))
+            if (BeginTab("Appearance", editor.IsLucianModified() || editor.IsDroneBulletCameraModified(), requested == Tab::Appearance))
             {
                 ImGui::BeginChild("Appearance settings");
                 ImGui_LucianSettings::DrawAppearance(editor);

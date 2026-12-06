@@ -1,14 +1,15 @@
 # V2 專案功能說明書
 
-共 13 章、103 個條目，按功能整理操作、實作方式、設定鍵與限制。各設定檔對應的讀取入口及資料結構見[第 13 章](13_settings_data.md)。
+共 13 章、105 個條目，記錄目前已實作的功能、使用方式、運作邏輯與限制。
 
 | 項目 | 內容 |
 | --- | --- |
 | 原始整理基準 | commit `beb1c1d`（Add animated title showcase with lighting controls and opening BGM） |
 | 更新基準 | 2026 年 12 月 2 日的工作樹，HEAD 為 `ce93c78`（Lucian 輸入處理）。包含當日的折線軌道、無人機槍口特效與 F3 改版，以及工作樹中的粒子、HUD、場景流程與顯示處理變更。 |
+| 近期章節更新 | 2026 年 12 月 6 日核對碰撞形狀、角色支撐與二段跳、鏡頭查詢及 Area 選取，並更新關卡擊倒條件、開門演出與 F3 編輯和儲存流程。 |
 | 查證方式 | 閱讀原始碼、Shader 與設定檔；沒有實際執行遊戲驗證畫面與手感 |
 
-功能內容依原始碼、Shader 與設定檔核對。各章保留先前的驗證記錄。繪製與初始化分工見[架構說明](../rendering.md)，設定檔見[第 13 章](13_settings_data.md)，共用程式碼見 [11.6](11_resources.md#116-共用程式碼實作索引)。
+功能內容依原始碼、Shader 與設定檔核對。各章保留先前的驗證記錄。繪製與初始化分工見[架構說明](../rendering.md)，資料的讀取與生效時機見[第 13 章](13_settings_data.md)，共用程式碼見 [11.6](11_resources.md#116-共用程式碼實作索引)。
 
 程式連結指向專案檔案，不含行號；內容仍需依目前程式確認。
 
@@ -19,7 +20,7 @@
 | [1 玩家動作與戰鬥](01_player_combat.md) | 移動、閃避、跳躍、連段、蓄力、判定、受擊、精準迴避、鎖定與換敵 | 12 |
 | [2 劍與無人機](02_equipment_lockon.md) | 劍的掛接與收刀、無人機跟隨與瞄準、連射、抓機緩降 | 4 |
 | [3 敵人](03_enemies.md) | 追蹤、繞障、放電與預警、彈幕、受擊與死亡 | 5 |
-| [4 攝影機](04_camera.md) | 鏡頭模式、Camera Arm、避障、遮擋淡化、鎖定構圖、震動、閃避視野、鏡頭手法小辭典 | 10 |
+| [4 攝影機](04_camera.md) | 鏡頭模式、Spring Arm、避障、遮擋淡化、鎖定構圖、震動、閃避視野、鏡頭手法小辭典 | 10 |
 | [5 動畫、IK 與晃動](05_animation_ik_secondary.md) | 骨骼動畫、混合、Root Motion、Foot IK、耳朵、裙擺 | 7 |
 | [6 材質、光影與後處理](06_rendering.md) | Toon、Face SDF、Alpha Dither、描邊、平台貼圖圖集、陰影、HDR 後處理、沙地、天空盒與足跡 | 9 |
 | [7 粒子、劍光與演出](07_effects.md) | 粒子系統、劍光軌跡、分身劍、死亡演出、沙漠流沙、精準迴避殘像 | 8 |
@@ -28,7 +29,7 @@
 | [10 HUD、設定、音效、輸入與視窗](10_ui_audio_input.md) | HUD、暫停、偏好、音效、輸入、視窗、UI 文字與輸入提示 | 10 |
 | [11 模型、資源與共用繪製元件](11_resources.md) | 匯入、快取、素材路徑、文字、敵彈 Instancing、共用程式碼索引 | 6 |
 | [12 編輯與偵錯工具](12_editor_debug.md) | F1 編輯模式、Scene Contents 與 Inspector、Lucian Editor、草稿、F2 Gizmos、Combat HUD、機關與足跡編輯 | 11 |
-| [13 設定資料與讀取](13_settings_data.md) | JSON 驗證與儲存、設定檔、資料結構、F3 可調整的項目與生效時機 | 6 |
+| [13 設定資料與讀取](13_settings_data.md) | 資料載入與驗證、編輯入口、儲存與生效時機 | 6 |
 
 ## 使用技巧總覽
 
@@ -45,7 +46,7 @@
 | 動畫混合（Cross Fade）、Early Exit | 動作之間的銜接 | 5.2 |
 | 動畫事件／動作事件 | 判定開關、音效、粒子、敵人開火 | 5.4、1.8、3.4 |
 | 射線（線段）檢測 | 鏡頭避障、遮擋判定、近戰隔牆、無人機瞄準與槍口、編輯器點選 | 4.4、4.5、1.8、2.2、2.3、8.3、12.2 |
-| Bounding Box（AABB／OBB） | 地形與建築碰撞、鏡頭避障的求交對象、Area 範圍、編輯器點選 | 8.1、4.4、9.5、12.2 |
+| Bounding Box（AABB／OBB） | OBB 用於平台與建築的箱形碰撞。AABB 用於 Area 範圍、畫框與編輯器點選。 | 8.1、4.4、9.5、12.2 |
 | 膠囊／球碰撞體 | 角色身體、劍判定、放電範圍、腿部對裙子的碰撞 | 8.1、1.8、3.3、5.7 |
 | Sweep（連續碰撞檢測） | 子彈路徑判定 | 8.4 |
 | Sensor／Trigger | 精準迴避感測、Goal | 1.10、9.7 |
@@ -80,14 +81,14 @@
 | 技術 | 沙漠中的用途 | 實作 |
 | --- | --- | --- |
 | 程序式高度圖生成 | 以雜訊、稜線與外圈地形產生 16 位元高度圖，中央保留平坦戰鬥區。 | [高度圖生成](../../../tools/generate_desert_heightmap.py) |
-| 高度場網格 | 把高度圖像素轉成頂點與三角形，並以相鄰高度計算法線。3 × 3 塊地形拼接，外圈八塊共用相同的網格與碰撞格點。 | [高度場地形](08_collision_terrain.md#88-desertstage-高度圖地形) |
+| 高度場網格 | 把高度圖像素轉成頂點與三角形，並以相鄰高度計算法線。多塊地形拼接，外圈共用相同的網格與碰撞格點。 | [高度場地形](08_collision_terrain.md#88-desertstage-高度圖地形) |
 | 高度場接地與射線查詢 | 依三角面插值求高度與法線，供角色接地、Foot IK、敵人探路及線段碰撞使用。 | [HeightfieldCollider](../../../Source/Collision/HeightfieldCollider.cpp) · [地面查詢](../../../Source/Collision/EnvironmentSurfaceQuery.cpp) |
 | 雜訊遮罩貼圖混合 | 以世界座標雜訊混合兩張沙地貼圖，改變沙面分布。 | [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) |
 | 距離與高度材質變化 | 依距離切換貼圖尺度，並以高度與雜訊改變沙地顏色。 | [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) · [關卡設定](../../../assets/stage/desert.json) |
 | Toon 光照與坡面著色 | 使用方向光、Toon 明暗與坡面光照調整沙丘明暗。 | [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) |
 | Cubemap 天空盒 | 取樣 DDS 立方體貼圖，依鏡頭方向繪製天空。 | [天空盒 Shader](../../../shader/SkyboxPS.hlsl) |
 | 深度重建距離霧與流動砂塵 | 從深度還原世界位置，以距離混入霧色，並用風向移動雜訊調整霧的強度。 | [距離霧 Shader](../../../shader/DistanceFogPS.hlsl) |
-| 地面追蹤粒子與軟粒子 | 在玩家周圍循環產生風沙，粒子中心依高度場調整高度，並以場景深度淡化地面交界。 | [GameplayStage](../../../Source/Scene/Stage/GameplayStage.cpp) · [ParticleManager](../../../Source/Graphics/Particles/ParticleManager.cpp) · [粒子 Shader](../../../shader/ParticleEffectPS.hlsl) |
+| 地面追蹤粒子與軟粒子 | 在玩家周圍循環產生風沙，粒子中心依高度場調整高度，並以場景深度淡化地面交界。 | [StageWeatherSystem](../../../Source/Scene/Stage/StageWeatherSystem.cpp) · [ParticleManager](../../../Source/Graphics/Particles/ParticleManager.cpp) · [粒子 Shader](../../../shader/ParticleEffectPS.hlsl) |
 | 足跡貼圖與視差遮蔽 | 沙地使用共用足跡功能，以高度貼圖、法線與視差呈現角色留下的凹陷。 | [FootprintMap](../../../Source/Graphics/Passes/FootprintMap.cpp) · [地形 Shader](../../../shader/SU_Toon_AlphaDitherPS.hlsl) |
 
 以上依目前程式、Shader 與設定整理；沙丘邊界、流沙在坡面的表現與 F3 地形修改後的即時同步仍待處理或確認。
@@ -100,7 +101,7 @@
 | `assets/settings/*.json` | 跨關卡共用：角色、敵人、子彈、粒子、渲染、UI、音效、標題展示、動畫素材定義與轉場 |
 | 執行檔旁 `config/*.json` | 玩家偏好、Debug 工具版面（本機，不屬於作者資料） |
 
-各設定檔的讀取入口、資料結構及 F3 可調整的項目，見[第 13 章](13_settings_data.md)。
+需要確認編輯內容何時套用時，見[儲存、重讀與生效時機](13_settings_data.md#136-儲存與重讀)。
 
 ## 尚未完成（只有入口或輸入）
 

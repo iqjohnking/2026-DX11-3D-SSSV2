@@ -102,8 +102,8 @@ public:
     LucianAfterimages* GetAfterimages() { return m_Afterimages.get(); }
     // 現在の設定を編集稿の初期値に使う。
     LucianRenderingSettings GetRenderingSettings() const;
-    const CameraInteractionSettings& GetDroneProjectileCameraInteraction() const { return m_Drone.GetProjectileCameraInteraction(); }
-    void SetDroneProjectileCameraInteraction(const CameraInteractionSettings& settings) { m_Drone.SetProjectileCameraInteraction(settings); }
+    const CameraInteractionSettings& GetDroneBulletCameraInteraction() const { return m_Drone.GetBulletCameraInteraction(); }
+    void SetDroneBulletCameraInteraction(const CameraInteractionSettings& settings) { m_Drone.SetBulletCameraInteraction(settings); }
     bool IsDroneHoverEnabled() const { return m_Drone.IsHoverEnabled(); }
     void SetDroneHoverEnabled(bool isEnabled) { m_Drone.SetHoverEnabled(isEnabled); }
     // スカートと耳の揺れ。調整値だけを差し替え、布と骨の構成は作り直さない。
@@ -137,6 +137,10 @@ public:
     bool IsShadowCaster() const override { return IsAlive(); }
     // 歩き・小走り・走りの足跡は、足音の Action イベントと同じ瞬間に押す。
     bool IsFootstepTimed() const override { return true; }
+    bool HasFootprintPushOffThisFrame() const override { return m_HasDashPushedOffThisFrame; }
+    float GetDashFootContactSpacing() const override
+    { return (m_IsDashFootEffectActiveThisFrame && m_DashFootEffect) ? m_DashFootEffectSpacing : 0.0f; }
+    void OnFootprintContact(const Vector3& position, FootprintContact contact) override;
     bool IsSlideFootprintAction() const override { return GetActionState() == ActionState::SpinAttack; }
     // 主役は距離フェードだけを使う。避障と遮蔽の対象にはならない（場面の読み込みで禁止している）。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
@@ -179,9 +183,9 @@ private:
         float followYaw, const DirectX::SimpleMath::Vector3& podAimInput,
         const std::optional<DirectX::SimpleMath::Vector3>& aimPosition) const;
     void UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isLockedOn, float deltaTime);
-    bool IsPodHoldGripActive() const;
-    DirectX::SimpleMath::Matrix GetPodHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
-    DirectX::SimpleMath::Matrix GetPodHoldGripShakeOffset(const DirectX::SimpleMath::Matrix& hitWorld) const;
+    bool IsDroneHoldGripActive() const;
+    DirectX::SimpleMath::Matrix GetDroneHoldSwayOffset(const DirectX::SimpleMath::Matrix& world) const;
+    DirectX::SimpleMath::Matrix GetDroneHoldGripShakeOffset(const DirectX::SimpleMath::Matrix& hitWorld) const;
     // 耳とスカートを、回転攻撃の傾きを含む現在の姿勢で揺らす。
     void UpdateSecondaryMotion(float deltaTime);
     // 剣・範囲・着地爆発の Collider を、このフレームの窓と姿勢から作る（LucianAttackColliders へ今の姿勢を渡す）。
@@ -230,6 +234,13 @@ private:
     std::unique_ptr<ParticleEffect> m_DeathEffect;
     // 剣の命中効果。設定の hitEffect が空なら作らない。
     std::unique_ptr<ParticleEffect> m_SwordHitEffect;
+    std::unique_ptr<ParticleEffect> m_JogFootEffect;
+    std::unique_ptr<ParticleEffect> m_RunFootEffect;
+    std::unique_ptr<ParticleEffect> m_LandingFootEffect;
+    std::unique_ptr<ParticleEffect> m_DashFootEffect;
+    float m_DashFootEffectSpacing = 0.0f;
+    bool m_HasDashPushedOffThisFrame = false;
+    bool m_IsDashFootEffectActiveThisFrame = false;
     DirectX::SimpleMath::Vector3 m_DeathStartPosition{};
     float m_DeathElapsedSeconds = 0.0f;
     float m_NextDeathEmissionSeconds = 0.0f;

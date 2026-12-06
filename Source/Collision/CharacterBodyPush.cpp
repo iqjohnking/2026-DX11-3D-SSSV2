@@ -13,19 +13,19 @@ namespace
     bool GetBodyBounds(const Collider& shape, Vector3& center, float& radius, float& bottom, float& top)
     {
         center = shape.GetCenter();
-        switch (shape.type)
+        switch (shape.shape)
         {
-        case ColliderType::Capsule:
+        case ColliderShape::Capsule:
             radius = shape.capsule.Radius;
             bottom = std::min(shape.capsule.StartPoint.y, shape.capsule.EndPoint.y) - radius;
             top = std::max(shape.capsule.StartPoint.y, shape.capsule.EndPoint.y) + radius;
             break;
-        case ColliderType::Cylinder:
+        case ColliderShape::Cylinder:
             radius = shape.cylinder.Radius;
             bottom = center.y - shape.cylinder.Height * 0.5f;
             top = center.y + shape.cylinder.Height * 0.5f;
             break;
-        case ColliderType::Sphere:
+        case ColliderShape::Sphere:
             radius = shape.sphere.Radius;
             bottom = center.y - radius;
             top = center.y + radius;

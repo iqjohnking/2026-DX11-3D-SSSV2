@@ -4,7 +4,7 @@
 #include "Graphics/Model/BoxMesh.h"
 
 // 上面・下面・側面を持つ箱形地形。足場や壁として使う。
-class StagePlatform final : public StageTerrainBase
+class StagePlatform : public StageTerrainBase
 {
 public:
     StagePlatform(float width, float height, float depth, const std::optional<PlatformAtlasSettings>& atlas = {});

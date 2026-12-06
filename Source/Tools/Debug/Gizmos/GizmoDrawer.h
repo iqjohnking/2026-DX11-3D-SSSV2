@@ -15,6 +15,7 @@ public:
     void DrawLine(const Vector3& start, const Vector3& end, std::uint32_t color, float thickness = 2.0f) const;
     void DrawCross(const Vector3& point, float halfSize, std::uint32_t color) const;
     void DrawCollider(const Collider& collider, std::uint32_t color, float thickness = 2.0f) const;
+    void DrawAABB(const BoundingBoxAABB& bounds, std::uint32_t color, float thickness = 2.0f) const;
     // 点が画面内にあるときだけ、その位置を中心に背景付きの文字を出す。
     void DrawLabel(const Vector3& point, const char* text, std::uint32_t color) const;
 

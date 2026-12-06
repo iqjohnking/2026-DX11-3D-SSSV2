@@ -12,7 +12,8 @@ cbuffer ParticleDraw : register(b11)
     float ErosionEnabled;
     float ProjectionZScale;
     float ProjectionZOffset;
-    float2 Padding1;
+    float DebugGreenEnabled;
+    float Padding1;
 };
 
 struct PixelInput
@@ -47,6 +48,12 @@ float4 main(PixelInput input) : SV_TARGET
     else
     {
         color.a *= soft;
+    }
+    if (DebugGreenEnabled > 0.5f)
+    {
+        // 貼図の色を使わず、輪郭と透明な部分を残す。
+        color.rgb = float3(0.0f, 3.0f, 0.0f);
+        color.a = saturate(color.a * 3.0f);
     }
     return color;
 }

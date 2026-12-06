@@ -2,7 +2,7 @@
 
 #include "Object/Character/EnemyRobot/Action/EnemyRobotRangedActionController.h"
 #include <cstdint>
-#include "Object/Projectile/Definition/BulletPatternSettings.h"
+#include "Object/Bullet/Definition/BulletPatternSettings.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 #include "Object/Character/EnemyRobot/AI/EnemyRobotRangedAIController.h"
 
@@ -28,7 +28,7 @@ private:
     EnemyRobotRangedActionController m_ActionController;
     EnemyRobotShootingSettings m_Shooting;
     BulletPatternSettings m_Pattern;
-    std::uint32_t m_ProjectileStyleIndex = 0;
+    std::uint32_t m_BulletStyleIndex = 0;
     // m_ActionController・m_Shooting・m_Pattern を借用するため、その後に宣言する。
     EnemyRobotRangedAIController m_AIController;
 };

@@ -2,23 +2,24 @@
 
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <string>
 #include "Scene/Definition/SceneDefinition.h"
 #include "Scene/Stage/CutsceneSystem.h"
 
-// 関卡に書いた手順を順に実行する演出。カメラを動かし、手順に従ってロックを開く。
-// 何がロックを開いた時に動くか（扉など）は知らない。
+class StageDoor;
+
+// 関卡に書いた手順を順に実行する演出。
 class StageCutscene final : public CutsceneBase
 {
 public:
-    // unlock は Unlock 手順でロックを開く窓口。呼び出し側（ステージ）がロックと聞き手を持つ。
-    StageCutscene(StageCutsceneDefinition definition, std::function<void(const std::string&)> unlock);
+    StageCutscene(StageCutsceneDefinition definition, std::function<std::shared_ptr<StageDoor>(const std::string&)> findDoor);
     const StageCutsceneDefinition& GetDefinition() const { return m_Definition; }
     bool Begin() override;
     bool Update(float realDeltaTime) override;
     void End() override;
     bool CanSkip() const override { return m_Definition.IsSkippable; }
-    // 残りの Unlock 手順だけを実行し、見終えた時と同じロックを開いた状態にする。カメラは End で戻る。
+    // この演出が開く扉だけを開き切った状態にする。カメラは End で戻る。
     void Skip() override;
 
 private:
@@ -26,7 +27,7 @@ private:
     void Advance();
 
     StageCutsceneDefinition m_Definition;
-    std::function<void(const std::string&)> m_Unlock;
+    std::function<std::shared_ptr<StageDoor>(const std::string&)> m_FindDoor;
     std::size_t m_StepIndex = 0;
     float m_StepElapsed = 0.0f;
     DirectX::SimpleMath::Vector3 m_FromPosition{};

@@ -70,3 +70,11 @@ void GizmoDrawer::DrawCollider(const Collider& collider, std::uint32_t color, fl
         DrawLine(line.Start, line.End, color, thickness);
     }
 }
+
+void GizmoDrawer::DrawAABB(const BoundingBoxAABB& bounds, std::uint32_t color, float thickness) const
+{
+    for (const CollisionDebugLine& line : CollisionDebugDrawer::BuildLines(bounds))
+    {
+        DrawLine(line.Start, line.End, color, thickness);
+    }
+}

@@ -1,7 +1,8 @@
 ﻿#pragma once
 
 #include "Scene/SceneBase.h"
-#include "Scene/Stage/GameplayStage.h"
+#include "Scene/Stage/StageController.h"
+#include "Scene/Stage/StageWeatherSystem.h"
 #include "UI/HUD/GameUIManager.h"
 #include <vector>
 #if defined(_DEBUG)
@@ -39,6 +40,15 @@ public:
     bool CanPause() const override { return m_SkipFade == SkipFade::None; }
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
+#if defined(_DEBUG)
+    // 編集稿を確定する前に、新しく選んだ天気の素材を確認する。
+    bool PrepareWeatherChanges(const SceneDefinition& definition, std::string& error)
+    {
+        // 風素材を変えた編集稿は ApplyChanges が拒否するので、発射元にも取り込まない。
+        if (definition.Wind != GetDefinition().Wind) return true;
+        return m_Weather.PrepareEffects(definition, error);
+    }
+#endif
     const StageAreaDefinition* GetCurrentArea() const { return m_Stage.GetCurrentArea(); }
     const SceneDefinition& GetDefinition() const { return m_Stage.GetDefinition(); }
     const std::string& GetSourcePath() const { return m_Stage.GetSourcePath(); }
@@ -47,11 +57,12 @@ private:
     // 長押しで暗転し、画面が戻るまで遊びもリザルト操作も進めない。
     void UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float deltaTime);
     void ResetCutsceneSkipInput();
-    // ステージが決めた光源の目標を、この場面の漸変へ渡す。
-    void ApplyStageLighting();
+    void ApplyAreaSettings();
+    void UpdateWeatherParticles();
 
     enum class SkipFade { None, Out, Black, In };
-    GameplayStage m_Stage;
+    StageController m_Stage;
+    StageWeatherSystem m_Weather;
     std::shared_ptr<const Texture> m_SkyboxTexture;
     GameUIManager m_UIManager;
 #if defined(_DEBUG)

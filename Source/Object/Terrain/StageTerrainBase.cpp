@@ -75,7 +75,7 @@ namespace
 StageTerrainBase::StageTerrainBase(const Color& color) : m_Color(color)
 {
     Collider collider;
-    collider.kind = ColliderKind::Stage;
+    collider.type = ColliderType::Stage;
     m_TerrainColliderId = AddCollider(std::move(collider)).GetId();
 }
 
@@ -208,7 +208,7 @@ void StageTerrainBase::Draw()
 
     const Matrix& world = GetTransform().GetWorldMatrix();
     const Collider* collider = GetTerrainCollider();
-    if (collider && collider->type == ColliderType::Heightfield)
+    if (collider && collider->shape == ColliderShape::Heightfield)
     {
         // メイン描画だけを省く。画面外の地形も影は落とす。
         DirectX::BoundingFrustum viewFrustum;
@@ -225,7 +225,7 @@ void StageTerrainBase::Draw()
     ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(cameraInteraction, m_CameraInteraction.GetOpacity());
     if (cameraInteraction.IsOcclusionFadeEnabled && settings.CameraOpacity < 1.0f && collider && collider->IsEnabled)
     {
-        if (collider->type == ColliderType::Cylinder || collider->type == ColliderType::OBB)
+        if (collider->shape == ColliderShape::Cylinder || collider->shape == ColliderShape::OBB)
         {
             // 内側から見える面にも遮蔽フェードをかけるため、内側にいる間だけ両面を描く。
             const Vector3& cameraPosition = renderer->GetCameraPosition();
@@ -277,7 +277,9 @@ void StageTerrainBase::NormalizeTransform()
 {
     Transform& transform = GetTransform();
     const Vector3 rotation = transform.GetRotation();
-    transform.SetRotation({0.0f, std::isfinite(rotation.y) ? rotation.y : 0.0f, 0.0f});
+    const auto finite = [](float value) { return std::isfinite(value) ? value : 0.0f; };
+    transform.SetRotation((IsYawOnly()) ? Vector3(0.0f, finite(rotation.y), 0.0f)
+                                        : Vector3(finite(rotation.x), finite(rotation.y), finite(rotation.z)));
     const Vector3 scale = transform.GetScale();
     transform.SetScale({PositiveDimension(scale.x), PositiveDimension(scale.y), PositiveDimension(scale.z)});
 }

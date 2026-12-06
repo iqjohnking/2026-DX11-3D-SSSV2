@@ -18,7 +18,7 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Model/SkinnedModel.h"
-#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 
 #include "Math/MathUtil.h"
 
@@ -42,16 +42,16 @@ namespace
 // ===== 準備 =====
 
 EnemyRobotBase::EnemyRobotBase(bool isMelee)
-    : EnemyBase(1), m_IsMelee(isMelee), m_DeathParticles(ParticleManager::GetInstance())
+    : EnemyBase(1), m_IsMelee(isMelee)
 {
     Collider body;
-    body.type = ColliderType::Capsule;
-    body.kind = ColliderKind::Body;
+    body.shape = ColliderShape::Capsule;
+    body.type = ColliderType::Body;
     m_BodyColliderId = AddCollider(std::move(body)).GetId();
     // 受傷判定は全キャラクター共通でカプセル。命中効果の位置計算が中心軸と半径を使う。
     Collider hurt;
-    hurt.type = ColliderType::Capsule;
-    hurt.kind = ColliderKind::Hurt;
+    hurt.shape = ColliderShape::Capsule;
+    hurt.type = ColliderType::Hurtbox;
     m_HurtColliderId = AddCollider(std::move(hurt)).GetId();
 }
 
@@ -92,7 +92,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     if (!InitializeModelEffects(skeleton, error)) return false;
 
     ParticleEffectData explosion;
-    if (!ParticleEffectPresets::Load("RobotExplosion", explosion, error) ||
+    if (!ParticleEffectLoader::Load("RobotExplosion", explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
     // 初期接地と Collider を同期する。初期化で毎フレームの行動処理は呼ばない。
     GetMovement().Update(GetTransform(), CollisionSystem::GetInstance()->CollectStageCollision(), {}, 0.0f);
@@ -132,7 +132,7 @@ bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& canc
         const std::string animationPath = std::string(EnemyRobotAnimationDefinitionSet::kDirectory) + animation->AnimationFile;
         if (!resources->LoadAnimationClip(modelPath, animationPath, error)) return false;
     }
-    return ParticleEffectPresets::Preload("RobotExplosion", cancelled, error);
+    return ParticleEffectLoader::Preload("RobotExplosion", cancelled, error);
 }
 
 bool EnemyRobotBase::SetActionSettings(const EnemyRobotActionSettingsSet& actions)
@@ -313,6 +313,10 @@ void EnemyRobotBase::OnDeath()
     // 致命傷の命中でも閃光を見せるため、ここでは混合率を 0 に戻さない。
     // ApplyHitReaction が先に閃光を設定し、残り時間 0 により次の Update で消える。
     GetActionController().OnDeath();
+    if (m_DefeatListener)
+    {
+        m_DefeatListener(GetId());
+    }
 }
 
 void EnemyRobotBase::UpdateBodyAndHurtColliders()

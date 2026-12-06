@@ -213,9 +213,6 @@ namespace
         const Matrix view = camera.GetViewMatrix();
         const Matrix projection = camera.GetProjectionMatrix(width / height);
         const Matrix viewProjection = view * projection;
-        DirectX::BoundingFrustum viewFrustum;
-        DirectX::BoundingFrustum::CreateFromMatrix(viewFrustum, projection);
-
         const StageAreaDefinition* nearestEdgeArea = nullptr;
         const StageAreaDefinition* nearestVolumeArea = nullptr;
         float nearestEdgeDistanceSquared = kEdgePickRadius * kEdgePickRadius;
@@ -224,10 +221,7 @@ namespace
         for (const StageAreaDefinition& area : definition.StageAreas)
         {
             // ワイヤーの近くでは、描画と同じ辺を優先する。
-            Collider collider;
-            collider.type = ColliderType::AABB;
-            collider.aabb = area.Bounds;
-            for (const CollisionDebugLine& line : CollisionDebugDrawer::BuildLines(collider, viewFrustum, view))
+            for (const CollisionDebugLine& line : CollisionDebugDrawer::BuildLines(area.Bounds))
             {
                 Vector2 start;
                 Vector2 end;
@@ -292,7 +286,7 @@ namespace
 
             for (const Collider& collider : object->GetColliders())
             {
-                if (!collider.IsEnabled || collider.kind == ColliderKind::Attack || collider.kind == ColliderKind::Hurt) continue;
+                if (!collider.IsEnabled || collider.type == ColliderType::Hitbox || collider.type == ColliderType::Hurtbox) continue;
 
                 float hitT = 1.0f;
                 if (IntersectSegment(ray, collider, hitT) && hitT < nearest)
@@ -312,25 +306,6 @@ namespace
         return StageBuilding::LoadModel(object.BuildingIndex, error);
     }
 
-    float GetBaseOffset(const SceneObjectDefinition& object)
-    {
-        if (const std::shared_ptr<const StaticModel> model = GetBuildingModel(object))
-        {
-            const Matrix world = object.InitialTransform.GetWorldMatrix();
-            const Vector3 halfSize = model->GetLocalSize() * 0.5f;
-            const float centerY = Vector3::TransformNormal(model->GetLocalCenter(), world).y;
-            const float halfHeight = std::abs(world._12) * halfSize.x + std::abs(world._22) * halfSize.y +
-                std::abs(world._32) * halfSize.z;
-            return halfHeight - centerY;
-        }
-        if (object.Type == SceneObjectType::StagePlatform || object.Type == SceneObjectType::StageCylinder ||
-            object.Type == SceneObjectType::Goal)
-        {
-            return object.Size.y * object.InitialTransform.GetScale().y * 0.5f;
-        }
-        return 0.0f;
-    }
-
     Collider MakePreviewCollider(const SceneObjectDefinition& object)
     {
         const Transform& transform = object.InitialTransform;
@@ -342,7 +317,7 @@ namespace
         {
         case SceneObjectType::StageGround:
         {
-            collider.type = ColliderType::Quad;
+            collider.shape = ColliderShape::Quad;
             const Matrix world = transform.GetWorldMatrix();
             const float halfWidth = object.Size.x * 0.5f;
             const float halfDepth = object.Size.z * 0.5f;
@@ -352,18 +327,21 @@ namespace
                 Vector3::Transform({-halfWidth, 0.0f, halfDepth}, world)};
             break;
         }
+        case SceneObjectType::StageDoor:
         case SceneObjectType::StagePlatform:
         case SceneObjectType::Goal:
-            collider.type = ColliderType::OBB;
+            collider.shape = ColliderShape::OBB;
             collider.obb = SetOBB(transform.GetRotation(), position, size.x, size.y, size.z);
             break;
         case SceneObjectType::StageRamp:
-            collider.type = ColliderType::Ramp;
-            collider.ramp = SetRamp(position, transform.GetRotation().y, size.x, size.y,
+            collider.shape = ColliderShape::Ramp;
+            collider.ramp = SetRamp(position,
+                Matrix::CreateFromYawPitchRoll(transform.GetRotation().y, transform.GetRotation().x, transform.GetRotation().z),
+                size.x, size.y,
                 object.BottomLength * scale.z, object.TopLength * scale.z, object.TopPosition);
             break;
         case SceneObjectType::StageCylinder:
-            collider.type = ColliderType::Cylinder;
+            collider.shape = ColliderShape::Cylinder;
             collider.cylinder = {position, object.Radius * scale.x, size.y};
             break;
         case SceneObjectType::StageBuilding:
@@ -373,7 +351,7 @@ namespace
                 const Vector3 halfSize = model->GetLocalSize() * 0.5f;
                 const Vector3 center = model->GetLocalCenter();
                 const BoundingBoxAABB bounds{center - halfSize, center + halfSize};
-                collider.type = ColliderType::OBB;
+                collider.shape = ColliderShape::OBB;
                 collider.obb = SetOBBFromAABB(bounds, position, transform.GetRotation(), scale);
             }
             break;
@@ -384,6 +362,37 @@ namespace
             break;
         }
         return collider;
+    }
+
+    // 原点から形の最も低い点までの高さ。傾けた形も、最低点が配置面に乗るようにする。
+    float GetBaseOffset(const SceneObjectDefinition& object)
+    {
+        const float originY = object.InitialTransform.GetPosition().y;
+        const Collider collider = MakePreviewCollider(object);
+        switch (collider.shape)
+        {
+        case ColliderShape::OBB:
+        {
+            const BoundingBoxOBB& box = collider.obb;
+            const float halfHeight = (std::abs(box.AxisX.y) * box.LengthX + std::abs(box.AxisY.y) * box.LengthY +
+                std::abs(box.AxisZ.y) * box.LengthZ) * 0.5f;
+            return originY - (box.WorldCenter.y - halfHeight);
+        }
+        case ColliderShape::Ramp:
+        {
+            float lowest = collider.ramp.Vertices.front().y;
+            for (const Vector3& vertex : collider.ramp.Vertices) lowest = std::min(lowest, vertex.y);
+            return originY - lowest;
+        }
+        case ColliderShape::Quad:
+        {
+            float lowest = collider.quad.Corners.front().y;
+            for (const Vector3& corner : collider.quad.Corners) lowest = std::min(lowest, corner.y);
+            return originY - lowest;
+        }
+        case ColliderShape::Cylinder: return collider.cylinder.Height * 0.5f;
+        default: return 0.0f;
+        }
     }
 }
 
@@ -534,6 +543,15 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
             "Snap aligns object origins; dimensions and origins determine seams. Preview is wireframe (characters: cross).");
         ImGui::TreePop();
     }
+    if (ImGui::Button("Return to selection"))
+    {
+        Reset();
+    }
+}
+
+// 選択物だけに効く操作。物件頁の Transform の下に一列で出す。
+void ScenePlacementTool::DrawSelectionControls(SceneEditor& editor)
+{
     const EditorSelection& selection = editor.GetSelection();
     const SceneObjectDefinition* found = (selection.Type == EditorSelection::Kind::Object) ?
         editor.GetDefinition().FindObject(selection.Id) : nullptr;
@@ -541,7 +559,7 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
     const SceneObjectDefinition* selected = snapshot.has_value() ? &snapshot.value() : nullptr;
     // 選択物の底面の高さ。配置面をこの高さに合わせる。
     const float selectedBaseHeight = selected ? selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected) : 0.0f;
-    ImGui::BeginDisabled(!selected);
+    ImGui::BeginDisabled(!selected || !editor.IsEnabled());
     if (ImGui::Button("Move selected with mouse") && selected)
     {
         Reset();
@@ -549,6 +567,7 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
         m_BaseHeight = selectedBaseHeight;
         m_Operation = Operation::Move;
     }
+    ImGui::SameLine();
     if (ImGui::Button("Use selected height") && selected)
     {
         m_BaseHeight = selectedBaseHeight;
@@ -563,7 +582,8 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
         editor.SetMessage(error);
     }
     ImGui::EndDisabled();
-    ImGui::BeginDisabled(!selected || selected->Type == SceneObjectType::Lucian);
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!selected || selected->Type == SceneObjectType::Lucian || !editor.IsEnabled());
     if (ImGui::Button("Place copies of selected") && selected && selected->Type != SceneObjectType::Lucian)
     {
         Reset();
@@ -572,9 +592,9 @@ void ScenePlacementTool::DrawControls(SceneEditor& editor)
         m_Operation = Operation::Place;
     }
     ImGui::EndDisabled();
-    if (ImGui::Button("Return to selection"))
+    if (!editor.IsEnabled())
     {
-        Reset();
+        ImGui::SetItemTooltip("Press F1 to use placement tools.");
     }
 }
 

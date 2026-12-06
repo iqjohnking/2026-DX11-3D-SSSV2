@@ -16,7 +16,8 @@ cbuffer ParticleDraw : register(b11)
     float ErosionEnabled;
     float ProjectionZScale;
     float ProjectionZOffset;
-    float2 Padding1;
+    float DebugGreenEnabled;
+    float Padding1;
 };
 
 // 既存 Shader の Vertex3D 入力レイアウトを使用する。

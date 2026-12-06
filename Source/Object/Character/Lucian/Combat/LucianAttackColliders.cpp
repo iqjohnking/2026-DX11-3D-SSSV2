@@ -1,5 +1,6 @@
 ﻿#include "Object/Character/Lucian/Combat/LucianAttackColliders.h"
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -10,19 +11,29 @@
 
 using namespace DirectX::SimpleMath;
 
+namespace
+{
+    // 範囲攻撃の直立カプセル。水平の半径を保ち、高さが直径に満たなければ球になる。
+    BoundingCapsule MakeVerticalCapsule(const Vector3& center, float radius, float height)
+    {
+        const float halfAxis = std::max(0.0f, height * 0.5f - radius);
+        return {center - Vector3::UnitY * halfAxis, center + Vector3::UnitY * halfAxis, radius};
+    }
+}
+
 // ===== 準備 =====
 
 void LucianAttackColliders::Initialize(const LucianAirHeavyShockwaveSettings& shockwave)
 {
     m_ShockwaveSettings = shockwave;
     Collider area;
-    area.type = ColliderType::Cylinder;
-    area.kind = ColliderKind::Attack;
+    area.shape = ColliderShape::Capsule;
+    area.type = ColliderType::Hitbox;
     area.IsEnabled = false;
     m_AreaColliderId = m_Owner.AddCollider(std::move(area)).GetId();
     Collider shockwaveCollider;
-    shockwaveCollider.type = ColliderType::Cylinder;
-    shockwaveCollider.kind = ColliderKind::Attack;
+    shockwaveCollider.shape = ColliderShape::Capsule;
+    shockwaveCollider.type = ColliderType::Hitbox;
     shockwaveCollider.IsEnabled = false;
     m_ShockwaveColliderId = m_Owner.AddCollider(std::move(shockwaveCollider)).GetId();
 }
@@ -98,8 +109,8 @@ void LucianAttackColliders::Update(const AttackSettings* activeAttack, const Tra
     if (!attack)
     {
         Collider collider;
-        collider.type = ColliderType::Capsule;
-        collider.kind = ColliderKind::Attack;
+        collider.shape = ColliderShape::Capsule;
+        collider.type = ColliderType::Hitbox;
         m_SwordColliderId = m_Owner.AddCollider(std::move(collider)).GetId();
         attack = m_Owner.FindCollider(m_SwordColliderId);
     }
@@ -161,18 +172,16 @@ void LucianAttackColliders::UpdateArea(const AttackSettings& attack, const Trans
 
     if (m_Window.Shape == LucianActionTable::LucianAttackShape::SpinArea)
     {
-        // 回転や傾きに関係なく、体の高さに合わせた円柱で判定する。
-        area->cylinder.Center = (body.StartPoint + body.EndPoint) * 0.5f;
-        area->cylinder.Radius = actionSettings.SpinAttack.AttackHitboxRadius;
-        area->cylinder.Height = std::abs(body.EndPoint.y - body.StartPoint.y) + 2.0f * body.Radius;
+        // 回転や傾きに関係なく、体の中心に体の高さのカプセルを置く。
+        area->capsule = MakeVerticalCapsule((body.StartPoint + body.EndPoint) * 0.5f,
+            actionSettings.SpinAttack.AttackHitboxRadius,
+            std::abs(body.EndPoint.y - body.StartPoint.y) + 2.0f * body.Radius);
     }
     else
     {
-        // 反撃の円柱は足元を中心に、上下へ同じ高さだけ広げる。
+        // 反撃は足元を中心に、上下へ同じ高さだけ広げる。
         const LucianJustEvadeAttackSettings& lift = actionSettings.JustEvadeAttackLift;
-        area->cylinder.Center = transform.GetPosition();
-        area->cylinder.Radius = lift.Radius;
-        area->cylinder.Height = lift.VerticalRange * 2.0f;
+        area->capsule = MakeVerticalCapsule(transform.GetPosition(), lift.Radius, lift.VerticalRange * 2.0f);
     }
     area->Attack = attack;
     area->IsEnabled = true;
@@ -183,7 +192,7 @@ void LucianAttackColliders::UpdateShockwave(const Transform& transform)
     Collider* shockwave = m_Owner.FindCollider(m_ShockwaveColliderId);
     if (!shockwave) return;
 
-    // 要求された次の更新で一フレームだけ開く。足元の高さが底で、円柱の中心は高さの半分上。
+    // 要求された次の更新で一フレームだけ開く。中心は足元から高さの半分上。
     shockwave->IsEnabled = m_IsShockwavePending;
     if (!m_IsShockwavePending) return;
 
@@ -194,9 +203,7 @@ void LucianAttackColliders::UpdateShockwave(const Transform& transform)
     {
         forward.Normalize();
     }
-    shockwave->cylinder.Center = transform.GetPosition() + forward * m_ShockwaveSettings.ForwardOffset +
-        Vector3::UnitY * (m_ShockwaveSettings.Height * 0.5f);
-    shockwave->cylinder.Radius = m_ShockwaveSettings.Radius;
-    shockwave->cylinder.Height = m_ShockwaveSettings.Height;
+    shockwave->capsule = MakeVerticalCapsule(transform.GetPosition() + forward * m_ShockwaveSettings.ForwardOffset +
+        Vector3::UnitY * (m_ShockwaveSettings.Height * 0.5f), m_ShockwaveSettings.Radius, m_ShockwaveSettings.Height);
     shockwave->Attack = m_ShockwaveSettings.Attack;
 }

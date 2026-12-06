@@ -1,6 +1,5 @@
 ﻿#pragma once
 
-#include <memory>
 #include <string>
 #include <vector>
 #include "Graphics/Particles/ParticleEffectData.h"
@@ -10,7 +9,7 @@
 class ParticleEffect final
 {
 public:
-    explicit ParticleEffect(std::shared_ptr<ParticleManager> manager);
+    ParticleEffect() = default;
     ~ParticleEffect() { Shutdown(); }
     ParticleEffect(const ParticleEffect&) = delete;
     ParticleEffect& operator=(const ParticleEffect&) = delete;
@@ -40,7 +39,6 @@ public:
     bool IsPlaying() const { return GetAliveParticleCount() > 0; }
     std::size_t GetAliveParticleCount() const;
 private:
-    std::shared_ptr<ParticleManager> m_Manager;
     // このエフェクトの発射元。一回の発射数（burstCount）などは再読込に追従するよう Manager 側が持つ。
     std::vector<ParticleManager::EmitterId> m_EmitterIds;
     DirectX::SimpleMath::Vector3 m_Position{};

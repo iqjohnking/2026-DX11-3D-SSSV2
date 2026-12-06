@@ -16,23 +16,24 @@ namespace
     constexpr int kMaxStampsPerFrame = 16;
 }
 
-void FootprintTracker::Update(const ObjectManager& objects, FootprintMap& map)
+void FootprintTracker::Update(const ObjectManager& objects, FootprintMap* map)
 {
     if (!m_Settings.IsEnabled)
     {
-        return;
+        map = nullptr;
     }
 
     std::unordered_map<std::uint64_t, State> nextStates;
     for (const std::shared_ptr<ObjectBase>& object : objects.GetObjects())
     {
-        const CharacterBase* character = dynamic_cast<const CharacterBase*>(object.get());
+        CharacterBase* character = dynamic_cast<CharacterBase*>(object.get());
         if (!character || !character->IsAlive())
         {
             continue;
         }
 
         const bool isPlayable = dynamic_cast<const PlayableCharacterBase*>(character) != nullptr;
+        if (!map && !isPlayable) continue;
         const FootprintStepSettings& step = isPlayable ? m_Settings.Player : m_Settings.Enemy;
         const std::unordered_map<std::uint64_t, State>::const_iterator found = m_States.find(character->GetId());
         State state = (found != m_States.end()) ? found->second : State{};
@@ -42,7 +43,7 @@ void FootprintTracker::Update(const ObjectManager& objects, FootprintMap& map)
     m_States = std::move(nextStates);
 }
 
-void FootprintTracker::UpdateCharacter(const CharacterBase& character, State& state, const FootprintStepSettings& step, FootprintMap& map)
+void FootprintTracker::UpdateCharacter(CharacterBase& character, State& state, const FootprintStepSettings& step, FootprintMap* map)
 {
     const Vector3 position = character.GetTransform().GetPosition();
     const CharacterMovementComponent& movement = character.GetMovement();
@@ -57,16 +58,31 @@ void FootprintTracker::UpdateCharacter(const CharacterBase& character, State& st
     {
         state.WasGrounded = false;
         state.HasLastStamp = false;
+        state.LastDashContact.reset();
         return;
     }
 
-    if (!state.WasGrounded && step.LandingScale > 0.0f)
+    if (!state.WasGrounded)
     {
-        map.AddStamp({Vector2(position.x, position.z), step.Radius * step.LandingScale, step.Strength});
-        state.LastStamp = position;
-        state.HasLastStamp = true;
+        if (map && step.LandingScale > 0.0f)
+        {
+            map->AddStamp({Vector2(position.x, position.z), step.Radius * step.LandingScale, step.Strength});
+            state.LastStamp = position;
+            state.HasLastStamp = true;
+        }
+        character.OnFootprintContact(position, CharacterBase::FootprintContact::Landing);
     }
     state.WasGrounded = true;
+    if (character.HasFootprintPushOffThisFrame())
+    {
+        if (map)
+        {
+            map->AddStamp({Vector2(position.x, position.z), step.Radius, step.Strength});
+        }
+        character.OnFootprintContact(position, CharacterBase::FootprintContact::PushOff);
+        state.LastDashContact = position;
+    }
+    EmitDashContacts(character, state, position);
 
     Vector3 delta = position - state.LastStamp;
     delta.y = 0.0f;
@@ -82,25 +98,68 @@ void FootprintTracker::UpdateCharacter(const CharacterBase& character, State& st
     Vector3 velocity = movement.GetVelocity();
     velocity.y = 0.0f;
     const float speed = velocity.Length();
-    const bool isSliding = speed >= step.SlideSpeed || character.IsSlideFootprintAction();
+    const bool isSliding = map && (speed >= step.SlideSpeed || character.IsSlideFootprintAction());
     // 歩きは踏み出した足の位置へ寄せて、進む向きへ少し前に押す。
     const Vector3 lead = (speed > 0.05f && speed <= step.WalkSpeed) ? velocity / speed * step.WalkLead : Vector3::Zero;
     if (character.IsFootstepTimed() && !isSliding)
     {
-        StampOnFootstep(state, step, position, lead, isNewFootstep, map);
+        StampOnFootstep(character, state, step, position, lead, isNewFootstep, map);
     }
-    else
+    else if (map)
     {
-        StampAlongPath(state, step, position, delta, distance, lead, isSliding, map);
+        StampAlongPath(state, step, position, delta, distance, lead, isSliding, *map);
     }
 }
 
-void FootprintTracker::StampOnFootstep(State& state, const FootprintStepSettings& step, const Vector3& position,
-    const Vector3& lead, bool isNewFootstep, FootprintMap& map)
+void FootprintTracker::EmitDashContacts(CharacterBase& character, State& state, const Vector3& position)
+{
+    const float spacing = character.GetDashFootContactSpacing();
+    if (spacing <= 0.0f)
+    {
+        state.LastDashContact.reset();
+        return;
+    }
+    if (!state.LastDashContact)
+    {
+        state.LastDashContact = position;
+        return;
+    }
+
+    // 地面に沿う移動距離で数える。押し止められたときは、その場で発射を繰り返さない。
+    Vector3& lastContact = *state.LastDashContact;
+    const Vector3 delta = position - lastContact;
+    float distance = std::hypot(delta.x, delta.z);
+    if (distance < spacing) return;
+    if (distance > kTeleportDistance)
+    {
+        lastContact = position;
+        return;
+    }
+
+    const Vector3 step = delta * (spacing / distance);
+    for (int count = 0; distance >= spacing && count < kMaxStampsPerFrame; ++count)
+    {
+        lastContact += step;
+        distance -= spacing;
+        character.OnFootprintContact(lastContact, CharacterBase::FootprintContact::PushOff);
+    }
+    if (distance >= spacing)
+    {
+        lastContact = position;
+    }
+}
+
+void FootprintTracker::StampOnFootstep(CharacterBase& character, State& state, const FootprintStepSettings& step, const Vector3& position,
+    const Vector3& lead, bool isNewFootstep, FootprintMap* map)
 {
     if (isNewFootstep)
     {
-        map.AddStamp({Vector2(position.x + lead.x, position.z + lead.z), step.Radius, step.Strength});
+        const Vector3 point = position + lead;
+        if (map)
+        {
+            map->AddStamp({Vector2(point.x, point.z), step.Radius, step.Strength});
+        }
+        character.OnFootprintContact(point, CharacterBase::FootprintContact::Step);
     }
 
     // 滑りに切り替わったら、この位置から溝を続ける。

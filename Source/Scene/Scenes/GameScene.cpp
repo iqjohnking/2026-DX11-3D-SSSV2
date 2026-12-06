@@ -14,7 +14,7 @@
 
 #include "Graphics/Material/Texture.h"
 #include "Resource/ResourceManager.h"
-#include "Scene/Flow/SceneFlowLoader.h"
+#include "Scene/SceneFlow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
 
 // ===== 準備 =====
@@ -28,7 +28,7 @@ bool GameScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !m_UIManager.Initialize(game.GetUiTexts(), error)) return false;
 
-    if (!m_Stage.Initialize(game, error)) return false;
+    if (!m_Stage.Initialize(game, error) || !m_Weather.PrepareEffects(GetDefinition(), error)) return false;
 
     const std::string& skyboxPath = GetDefinition().SkyboxTexture;
     if (!skyboxPath.empty())
@@ -66,13 +66,15 @@ bool GameScene::Initialize(Game& game, std::string& error)
             ".backgroundMusic: \"" + backgroundMusic + "\"\n" + error;
         return false;
     }
-    ApplyStageLighting();
+    ApplyAreaSettings();
+    UpdateWeatherParticles();
     return true;
 }
 
 bool GameScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
-    return m_Stage.PreloadResources(cancelled, error);
+    return m_Stage.PreloadResources(cancelled, error) &&
+        StageWeatherSystem::PreloadResources(GetDefinition(), cancelled, error);
 }
 
 // ===== 毎フレーム =====
@@ -90,7 +92,18 @@ void GameScene::UpdateUI(float realDeltaTime)
 
 void GameScene::Update(Game& game, float deltaTime)
 {
-    if (const std::optional<DustVeilSettings>& veil = GetLighting().DustVeil; veil && veil->StreakScale > 0.0f)
+    const bool wasStageGameplayActive = m_Stage.IsGameplayActive();
+    if (m_SkipFade == SkipFade::None)
+    {
+        m_Stage.Update(game, deltaTime);
+    }
+    m_IsPresentationStartingThisFrame = wasStageGameplayActive && !m_Stage.IsGameplayActive();
+    ApplyAreaSettings();
+    if (wasStageGameplayActive && m_SkipFade == SkipFade::None)
+    {
+        UpdateWeatherParticles();
+    }
+    if (const std::optional<DustVeilSettings>& veil = GetLighting().DustVeil; m_Weather.IsSandActive() && veil && veil->StreakScale > 0.0f)
     {
         // 筋の模様は風の向きに一周期ごとに同じなので、巻き戻しても見た目は飛ばない。
         m_VeilTravel = std::fmod(m_VeilTravel + veil->Speed * deltaTime, DistanceFogSettings::kDustNoisePeriod / veil->StreakScale);
@@ -98,7 +111,7 @@ void GameScene::Update(Game& game, float deltaTime)
     // 風下へ流し、雑音の一周期分で巻き戻す。模様は周期ごとに同じなので、巻き戻しても見た目は飛ばない。
     const std::optional<DistanceFogSettings>& fog = GetLighting().DistanceFog;
     const std::optional<StageWindSettings>& wind = GetDefinition().Wind;
-    if (fog && fog->DustStrength > 0.0f && fog->DustScale > 0.0f && wind)
+    if (m_Weather.IsSandActive() && fog && fog->DustStrength > 0.0f && fog->DustScale > 0.0f && wind)
     {
         const float radians = DirectX::XMConvertToRadians(wind->DirectionDegrees);
         m_DustOffset += DirectX::SimpleMath::Vector2(std::cos(radians), std::sin(radians)) * (fog->DustSpeed * deltaTime);
@@ -106,13 +119,6 @@ void GameScene::Update(Game& game, float deltaTime)
         m_DustOffset.x = std::fmod(m_DustOffset.x, period);
         m_DustOffset.y = std::fmod(m_DustOffset.y, period);
     }
-    const bool wasStageGameplayActive = m_Stage.IsGameplayActive();
-    if (m_SkipFade == SkipFade::None)
-    {
-        m_Stage.Update(game, deltaTime);
-    }
-    m_IsPresentationStartingThisFrame = wasStageGameplayActive && !m_Stage.IsGameplayActive();
-    ApplyStageLighting();
     // 演出中も漸変は進める。
     UpdateLightingBlend(deltaTime);
 }
@@ -274,7 +280,7 @@ std::optional<DistanceFogSettings> GameScene::GetDistanceFog() const
     if (fog)
     {
         fog->DustOffset = m_DustOffset;
-        if (!definition.VisualEffects.IsFogDustEnabled)
+        if (!m_Weather.IsSandActive() || !definition.VisualEffects.IsFogDustEnabled)
         {
             fog->DustStrength = 0.0f;
         }
@@ -293,7 +299,7 @@ bool GameScene::HasFootprintTerrain() const
 std::optional<DustVeilSettings> GameScene::GetDustVeil() const
 {
     const SceneDefinition& definition = GetDefinition();
-    if (!definition.VisualEffects.IsDustVeilEnabled) return std::nullopt;
+    if (!m_Weather.IsSandActive() || !definition.VisualEffects.IsDustVeilEnabled) return std::nullopt;
 
     std::optional<DustVeilSettings> veil = GetLighting().DustVeil;
     const std::optional<StageWindSettings>& wind = GetDefinition().Wind;
@@ -306,11 +312,20 @@ std::optional<DustVeilSettings> GameScene::GetDustVeil() const
     return veil;
 }
 
-void GameScene::ApplyStageLighting()
+void GameScene::UpdateWeatherParticles()
 {
-    if (const std::optional<GameplayStage::LightingRequest> request = m_Stage.TakeLightingRequest())
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Stage.GetPlayer())
+    {
+        m_Weather.Update(player->GetTransform().GetPosition(), GetDefinition().VisualEffects.IsWindParticlesEnabled);
+    }
+}
+
+void GameScene::ApplyAreaSettings()
+{
+    if (const std::optional<StageController::AreaRequest> request = m_Stage.TakeAreaRequest())
     {
         BlendLighting(request->Target, request->BlendSeconds);
+        m_Weather.SetWeather(request->Weather);
     }
 }
 

@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "Camera/CameraArm.h"
+#include "Camera/SpringArm.h"
 #include "Camera/GameplayCameraSettings.h"
 
 // Area が選ぶカメラプロファイル。カメラ側の設定を組み合わせて保持する。
@@ -24,7 +24,7 @@ struct AreaCameraSettings
     AreaCameraMode Mode = AreaCameraMode::Orbit;
     AreaCameraInputMode InputMode = AreaCameraInputMode::Orbit;
     GameplayCameraControllerSettings Controller{};
-    CameraArmSettings Arm{};
+    SpringArmSettings Arm{};
     float FieldOfViewDegrees = 50.0f;
     float YawDegrees = 0.0f;
     std::optional<CameraPositionYawSettings> PositionYaw;

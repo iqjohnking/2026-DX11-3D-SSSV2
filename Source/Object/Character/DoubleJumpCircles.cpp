@@ -16,7 +16,7 @@ DoubleJumpCircles::DoubleJumpCircles(const std::shared_ptr<CharacterBase>& chara
 
 bool DoubleJumpCircles::Initialize(const std::shared_ptr<const Texture>& texture, std::string& error)
 {
-    if (!LoadGroundIndicatorSettings(m_Settings, error)) return false;
+    if (!GroundIndicatorSettingsLoader::Load(m_Settings, error)) return false;
 
     if (!texture || !SpriteBase::Initialize(texture, error))
     {

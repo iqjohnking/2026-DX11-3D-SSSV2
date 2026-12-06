@@ -24,6 +24,8 @@ public:
 protected:
     const MeshBase& GetMesh() const override;
     void UpdateCollision() override;
+    // 高度図の衝突は、ローカルの真上がワールドの真上である前提で高さを引く。
+    bool IsYawOnly() const override { return !m_HeightmapPath.empty(); }
 
 private:
     bool LoadHeightmap(std::string& error);

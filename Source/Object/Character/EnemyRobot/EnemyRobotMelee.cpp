@@ -9,7 +9,7 @@
 #include "Collision/Collider.h"
 #include "Collision/HitInfo.h"
 #include "Graphics/Animation/Skeleton.h"
-#include "Graphics/Particles/ParticleEffectPresets.h"
+#include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
 #include "Object/Character/GroundAttackWarning.h"
 #include "Object/ObjectManager.h"
@@ -30,20 +30,11 @@ namespace
 // ===== 初期化 =====
 
 EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
-    : EnemyRobotBase(true), m_ActionController(*this), m_AIController(*this, GetActionController(), std::move(target)),
-      m_DischargeParticles(ParticleManager::GetInstance()),
-      m_LeftElectricArcs{
-          ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()),
-          ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance())},
-
-      m_RightElectricArcs{
-          ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()),
-          ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance()), ParticleEffect(ParticleManager::GetInstance())},
-      m_LeftChargeArc(ParticleManager::GetInstance()), m_RightChargeArc(ParticleManager::GetInstance())
+    : EnemyRobotBase(true), m_ActionController(*this), m_AIController(*this, GetActionController(), std::move(target))
 {
     Collider attack;
-    attack.kind = ColliderKind::Attack;
-    attack.type = ColliderType::Sphere;
+    attack.type = ColliderType::Hitbox;
+    attack.shape = ColliderShape::Sphere;
     attack.IsEnabled = false;
     m_ElectricAttackColliderId = AddCollider(std::move(attack)).GetId();
 }
@@ -53,9 +44,9 @@ EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
 bool EnemyRobotMelee::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     if (!EnemyRobotBase::PreloadResources(true, cancelled, error)) return false;
-    if (!ParticleEffectPresets::Preload(kElectricArcEffect, cancelled, error)) return false;
-    if (!ParticleEffectPresets::Preload(kElectricChargeEffect, cancelled, error)) return false;
-    return ParticleEffectPresets::Preload("RobotElectricDischarge", cancelled, error);
+    if (!ParticleEffectLoader::Preload(kElectricArcEffect, cancelled, error)) return false;
+    if (!ParticleEffectLoader::Preload(kElectricChargeEffect, cancelled, error)) return false;
+    return ParticleEffectLoader::Preload("RobotElectricDischarge", cancelled, error);
 }
 
 bool EnemyRobotMelee::Initialize(std::string& error)
@@ -162,13 +153,13 @@ bool EnemyRobotMelee::InitializeModelEffects(const Skeleton& skeleton, std::stri
     m_RightArmBoneIndex = static_cast<std::size_t>(rightArmBoneIndex);
 
     ParticleEffectData electricArc;
-    if (!ParticleEffectPresets::Load(kElectricArcEffect, electricArc, error)) return false;
+    if (!ParticleEffectLoader::Load(kElectricArcEffect, electricArc, error)) return false;
     for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
     {
         if (!m_LeftElectricArcs[i].Initialize(electricArc, error) || !m_RightElectricArcs[i].Initialize(electricArc, error)) return false;
     }
     ParticleEffectData chargeArc;
-    if (!ParticleEffectPresets::Load(kElectricChargeEffect, chargeArc, error)) return false;
+    if (!ParticleEffectLoader::Load(kElectricChargeEffect, chargeArc, error)) return false;
     if (!m_LeftChargeArc.Initialize(chargeArc, error) || !m_RightChargeArc.Initialize(chargeArc, error)) return false;
     return true;
 }
@@ -180,7 +171,7 @@ bool EnemyRobotMelee::InitializeVariant(EnemyRobotData& outData, std::string& er
     m_ElectricAttackSettings = outData.ElectricAttack;
     m_AISettings = outData.MeleeAI;
     ParticleEffectData discharge;
-    return ParticleEffectPresets::Load("RobotElectricDischarge", discharge, error) && m_DischargeParticles.Initialize(discharge, error);
+    return ParticleEffectLoader::Load("RobotElectricDischarge", discharge, error) && m_DischargeParticles.Initialize(discharge, error);
 }
 
 std::optional<EnemyBase::CounterWarning> EnemyRobotMelee::GetCounterWarning() const

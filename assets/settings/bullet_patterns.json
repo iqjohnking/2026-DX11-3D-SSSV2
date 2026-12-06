@@ -5,11 +5,11 @@
         "spreadDegrees": 0.0,
         "waves": 1,
         "aim": "eachWave",
-        "projectileSpeed": 3.0,
-        "projectileLifetimeSeconds": 2.0,
-        "projectileRadius": 0.125,
-        "projectileStyle": "Red",
-        "projectileIntensity": 1.0
+        "bulletSpeed": 3.0,
+        "bulletLifetimeSeconds": 2.0,
+        "bulletRadius": 0.125,
+        "bulletStyle": "Red",
+        "bulletIntensity": 1.0
     },
     "patterns": {
         "AimedTriple": {

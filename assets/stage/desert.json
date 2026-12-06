@@ -795,7 +795,7 @@
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.0,
+                    "deadZoneRadius": 0.0,
                     "focusCentering": 0.0,
                     "collisionEnabled": true,
                     "collisionMargin": 0.15,
@@ -843,7 +843,7 @@
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.5,
+                    "deadZoneRadius": 0.5,
                     "focusCentering": 0.9,
                     "collisionEnabled": true,
                     "collisionMargin": 0.15,
@@ -891,7 +891,7 @@
                         0.0
                     ],
                     "positionLagSpeed": 8.0,
-                    "focusRadius": 0.0,
+                    "deadZoneRadius": 0.0,
                     "focusCentering": 0.0,
                     "collisionEnabled": true,
                     "collisionMargin": 0.15,

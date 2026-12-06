@@ -39,6 +39,7 @@ namespace
         switch (type)
         {
         case SceneObjectType::StageGround: return "StageGround";
+        case SceneObjectType::StageDoor: return "StageDoor";
         case SceneObjectType::StagePlatform: return "StagePlatform";
         case SceneObjectType::StageRamp: return "StageRamp";
         case SceneObjectType::StageCylinder: return "StageCylinder";
@@ -104,7 +105,7 @@ namespace
             throw std::runtime_error("Invalid look-ahead space.");
         }
         const GameplayCameraControllerSettings& controller = settings.Controller;
-        const CameraArmSettings& arm = settings.Arm;
+        const SpringArmSettings& arm = settings.Arm;
         Json camera = {{"mode", (settings.Mode == AreaCameraMode::Orbit) ? "Orbit" : "FixedAngle"},
             {"inputMode", input}, {"fieldOfViewDegrees", Number(settings.FieldOfViewDegrees)},
             {"yawDegrees", Number(settings.YawDegrees)}, {"pitchDegrees", Number(settings.PitchDegrees)},
@@ -119,7 +120,7 @@ namespace
             {"lookAtOffset", Vector(controller.LookAtOffset)},
             {"arm", {{"length", Number(arm.ArmLength)}, {"targetOffset", Vector(arm.TargetOffset)},
                 {"socketOffset", Vector(arm.SocketOffset)}, {"positionLagSpeed", Number(arm.PositionLagSpeed)},
-                {"focusRadius", Number(arm.FocusRadius)}, {"focusCentering", Number(arm.FocusCentering)},
+                {"deadZoneRadius", Number(arm.DeadZoneRadius)}, {"focusCentering", Number(arm.FocusCentering)},
                 {"collisionEnabled", arm.IsCollisionEnabled}, {"collisionMargin", Number(arm.CollisionMargin)},
                 {"recoverSpeed", Number(arm.RecoverSpeed)}}},
             {"lookAheadSpace", (settings.LookAheadSpace == AreaLookAheadSpace::WorldXZ) ? "WorldXZ" : "CameraLocal"},
@@ -201,6 +202,19 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {
             objects.back()["properties"]["buildingIndex"] = object.BuildingIndex;
         }
+        if (object.Door)
+        {
+            const StageDoorDefinition& door = *object.Door;
+            Json positions = Json::array();
+            for (const Vector3& position : door.SmokePositions)
+            {
+                positions.push_back(Vector(position));
+            }
+            objects.back()["properties"]["door"] = {{"openSeconds", Number(door.OpenSeconds)},
+                {"dropDistance", Number(door.DropDistance)}, {"shakeDistance", Number(door.ShakeDistance)},
+                {"shakeFrequency", Number(door.ShakeFrequency)}, {"smokeEffect", door.SmokeEffect},
+                {"smokePositions", std::move(positions)}};
+        }
         if (object.IsCollisionOnly)
         {
             objects.back()["properties"]["collisionOnly"] = true;
@@ -263,6 +277,14 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     {
         lighting[id] = WriteLighting(settings);
     }
+    const auto weatherKey = [](StageWeather weather) -> const char*
+    {
+        for (const StageWeatherType& type : kStageWeatherTypes)
+        {
+            if (type.Type == weather) return type.Key;
+        }
+        throw std::runtime_error("Invalid stage weather.");
+    };
     Json areas = Json::array();
     for (const StageAreaDefinition& area : definition.StageAreas)
     {
@@ -270,6 +292,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"bounds", {{"min", Vector(area.Bounds.Min)}, {"max", Vector(area.Bounds.Max)}}},
             {"cameraProfileId", area.CameraProfileId}, {"lightingProfileId", area.LightingProfileId},
             {"movementSettings", WriteMovement(area.MovementSettings)}});
+        if (area.Weather)
+        {
+            areas.back()["weather"] = weatherKey(*area.Weather);
+        }
         if (!area.RailPathId.empty())
         {
             areas.back()["railPathId"] = area.RailPathId;
@@ -287,19 +313,21 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {"lighting", {{"defaultProfileId", definition.DefaultLightingProfileId},
             {"blendSeconds", Number(definition.LightingBlendSeconds)}, {"profiles", std::move(lighting)}}},
         {"stageAreas", std::move(areas)}};
-    if (!definition.Locks.empty())
+    if (!definition.Mechanisms.empty())
     {
-        Json locks = Json::array();
-        for (const StageLockDefinition& lock : definition.Locks)
+        Json mechanisms = Json::array();
+        for (const StageMechanismDefinition& rule : definition.Mechanisms)
         {
-            Json condition = {{"type", lock.Type == StageLockDefinition::Condition::Manual ? "manual" : "defeatEnemies"}};
-            if (lock.Type == StageLockDefinition::Condition::DefeatEnemies)
+            Json condition = {{"type", "defeatCount"}, {"count", rule.EnemyCount}};
+            if (rule.ConditionType == StageMechanismDefinition::Condition::DefeatEnemies)
             {
-                condition["enemyIds"] = lock.EnemyIds;
+                condition = {{"type", "defeatEnemies"}, {"enemyIds", rule.EnemyIds}};
             }
-            locks.push_back({{"id", lock.Id}, {"condition", std::move(condition)}});
+            const char* action = rule.ActionType == StageMechanismDefinition::Action::OpenDoor ? "openDoor" : "playCutscene";
+            mechanisms.push_back({{"id", rule.Id}, {"condition", std::move(condition)},
+                {"action", {{"type", action}, {"targetId", rule.TargetId}}}});
         }
-        document["locks"] = std::move(locks);
+        document["mechanisms"] = std::move(mechanisms);
     }
     if (!definition.Cutscenes.empty())
     {
@@ -315,8 +343,11 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
                     steps.push_back({{"type", "camera"}, {"position", Vector(step.CameraPosition)},
                         {"target", Vector(step.CameraTarget)}, {"blendSeconds", Number(step.Seconds)}});
                     break;
-                case StageCutsceneStep::Kind::Unlock:
-                    steps.push_back({{"type", "unlock"}, {"lockId", step.LockId}});
+                case StageCutsceneStep::Kind::OpenDoor:
+                    steps.push_back({{"type", "openDoor"}, {"doorId", step.DoorId}});
+                    break;
+                case StageCutsceneStep::Kind::WaitForDoor:
+                    steps.push_back({{"type", "waitForDoor"}, {"doorId", step.DoorId}});
                     break;
                 case StageCutsceneStep::Kind::Wait:
                     steps.push_back({{"type", "wait"}, {"seconds", Number(step.Seconds)}});
@@ -326,27 +357,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
                     break;
                 }
             }
-            cutscenes.push_back({{"id", cutscene.Id}, {"lockId", cutscene.LockId}, {"skippable", cutscene.IsSkippable},
+            cutscenes.push_back({{"id", cutscene.Id}, {"skippable", cutscene.IsSkippable},
                 {"steps", std::move(steps)}});
         }
         document["cutscenes"] = std::move(cutscenes);
-    }
-    if (!definition.Doors.empty())
-    {
-        Json doors = Json::array();
-        for (const StageDoorDefinition& door : definition.Doors)
-        {
-            Json smokePositions = Json::array();
-            for (const Vector3& position : door.SmokePositions)
-            {
-                smokePositions.push_back(Vector(position));
-            }
-            doors.push_back({{"id", door.Id}, {"objectId", door.ObjectId}, {"lockId", door.LockId},
-                {"openSeconds", Number(door.OpenSeconds)}, {"dropDistance", Number(door.DropDistance)},
-                {"shakeDistance", Number(door.ShakeDistance)}, {"shakeFrequency", Number(door.ShakeFrequency)},
-                {"smokeEffect", door.SmokeEffect}, {"smokePositions", std::move(smokePositions)}});
-        }
-        document["doors"] = std::move(doors);
     }
     if (!definition.RailPaths.empty())
     {
@@ -393,6 +407,7 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
     {
         document["dustVeil"] = WriteDustVeil(*definition.DustVeil);
     }
+    document["defaultWeather"] = weatherKey(definition.DefaultWeather);
     if (definition.Wind)
     {
         document["wind"] = {{"directionDegrees", Number(definition.Wind->DirectionDegrees)}, {"effect", definition.Wind->Effect}};

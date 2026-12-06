@@ -10,8 +10,8 @@ GoalObject::GoalObject(const Vector3& size, std::weak_ptr<PlayableCharacterBase>
     : m_Visual(size.x, size.y, size.z), m_Player(std::move(player))
 {
     Collider trigger;
-    trigger.type = ColliderType::OBB;
-    trigger.kind = ColliderKind::Sensor;
+    trigger.shape = ColliderShape::OBB;
+    trigger.type = ColliderType::Sensor;
     m_TriggerId = AddCollider(std::move(trigger)).GetId();
     UpdateTrigger();
 }
@@ -51,7 +51,7 @@ void GoalObject::UpdateTrigger()
 
 void GoalObject::OnTriggerEnter(const CollisionEvent& event)
 {
-    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); player && player->IsAlive() && event.OtherObjectId == player->GetId() && event.OtherCollider.kind == ColliderKind::Body)
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); player && player->IsAlive() && event.OtherObjectId == player->GetId() && event.OtherCollider.type == ColliderType::Body)
     {
         m_IsPlayerTouching = true;
     }
@@ -59,7 +59,7 @@ void GoalObject::OnTriggerEnter(const CollisionEvent& event)
 
 void GoalObject::OnTriggerExit(const CollisionEvent& event)
 {
-    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); player && event.OtherObjectId == player->GetId() && event.OtherCollider.kind == ColliderKind::Body)
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock(); player && event.OtherObjectId == player->GetId() && event.OtherCollider.type == ColliderType::Body)
     {
         m_IsPlayerTouching = false;
     }
@@ -74,7 +74,7 @@ bool GoalObject::IsPlayerTouching() const
     // Editor の移動や無効化が、前フレームの接触通知より先でも取り違えない。
     for (const Collider& body : player->GetColliders())
     {
-        if (body.IsEnabled && body.kind == ColliderKind::Body && IsColliding(*trigger, body)) return true;
+        if (body.IsEnabled && body.type == ColliderType::Body && IsColliding(*trigger, body)) return true;
     }
     return false;
 }

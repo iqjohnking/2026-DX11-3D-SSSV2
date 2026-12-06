@@ -9,28 +9,25 @@ struct HitInfo;
 
 using ColliderId = std::uint64_t;
 
-enum class ColliderType
+enum class ColliderShape
 {
     None,
-    Segment,
-    Plane,
     Sphere,
     Capsule,
     Cylinder,
-    AABB,
     OBB,
     Ramp,
     Quad,
     Heightfield
 };
 
-enum class ColliderKind
+enum class ColliderType
 {
-    Body,   // 物理的な当たり判定用
-    Hurt,   // ダメージを受ける判定用
-    Attack, // 攻撃判定用
-    Stage,  // ステージの当たり判定用
-    Sensor  // センサー判定用
+    Body,    // 物理的な当たり判定用
+    Hurtbox, // ダメージを受ける判定用
+    Hitbox,  // 攻撃判定用
+    Stage,   // ステージの当たり判定用
+    Sensor   // センサー判定用
 };
 
 struct Collider
@@ -43,24 +40,20 @@ struct Collider
     Collider& operator=(Collider&& other) noexcept;
     ColliderId GetId() const { return m_Id; }
     Vector3 GetCenter() const;
-    bool IsTrigger() const { return IsTriggerFlag || kind == ColliderKind::Sensor; }
+    bool IsTrigger() const { return IsTriggerFlag || type == ColliderType::Sensor; }
 
-    ColliderType type = ColliderType::None;
-    ColliderKind kind = ColliderKind::Body;
+    ColliderShape shape = ColliderShape::None;
+    ColliderType type = ColliderType::Body;
     bool IsEnabled = true;
-    AttackSettings Attack; // kind が Attack の場合に使う。
+    AttackSettings Attack; // type が Hitbox の場合に使う。
     // 接触だけ通知し、移動用検索から除外できる。Sensor も Trigger として扱う。
     bool IsTriggerFlag = false;
     // 弾のように物体自体を表す攻撃判定だけをカメラの検索に使う。
     bool IsCameraShape = false;
 
-    Segment segment{};
-    CollisionPlane plane{};
-    float planeSize = 10.0f;
     CollisionBoundingSphere sphere{};
     BoundingCapsule capsule{};
     BoundingCylinder cylinder{};
-    BoundingBoxAABB aabb{};
     BoundingBoxOBB obb{};
     RampCollider ramp{};
     QuadCollider quad{};
@@ -72,9 +65,6 @@ private:
 };
 
 bool IsColliding(const Collider& a, const Collider& b);
-
-// 未対応の組み合わせと、実際の非衝突を区別する。
-bool IsCollisionSupported(ColliderType first, ColliderType second);
 
 // 線段が形状に最初に触れる位置を、線段上の割合 hitT で返す。形状の種類を呼び出し側に意識させない。
 bool IntersectSegment(const Segment& segment, const Collider& collider, float& hitT);

@@ -5,13 +5,14 @@
 #include <utility>
 
 #include "Camera/CameraManager.h"
+#include "Object/Terrain/StageDoor.h"
 
 using DirectX::SimpleMath::Vector3;
 
 // ===== 準備 =====
 
-StageCutscene::StageCutscene(StageCutsceneDefinition definition, std::function<void(const std::string&)> unlock)
-    : m_Definition(std::move(definition)), m_Unlock(std::move(unlock))
+StageCutscene::StageCutscene(StageCutsceneDefinition definition, std::function<std::shared_ptr<StageDoor>(const std::string&)> findDoor)
+    : m_Definition(std::move(definition)), m_FindDoor(std::move(findDoor))
 {
 }
 
@@ -34,7 +35,7 @@ bool StageCutscene::Begin()
 
 // ===== 毎フレーム =====
 
-// 時間を使わない手順（Unlock）は同じフレームで続けて実行する。手順の残り時間は次の手順へ持ち越さない。
+// 時間を使わない手順（OpenDoor）は同じフレームで続けて実行する。手順の残り時間は次の手順へ持ち越さない。
 bool StageCutscene::Update(float realDeltaTime)
 {
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
@@ -46,8 +47,15 @@ bool StageCutscene::Update(float realDeltaTime)
         const StageCutsceneStep& step = m_Definition.Steps[m_StepIndex];
         switch (step.Type)
         {
-        case StageCutsceneStep::Kind::Unlock:
-            m_Unlock(step.LockId);
+        case StageCutsceneStep::Kind::OpenDoor:
+            if (const std::shared_ptr<StageDoor> door = m_FindDoor(step.DoorId))
+            {
+                door->Open();
+            }
+            Advance();
+            continue;
+        case StageCutsceneStep::Kind::WaitForDoor:
+            if (const std::shared_ptr<StageDoor> door = m_FindDoor(step.DoorId); door && !door->IsOpen()) return false;
             Advance();
             continue;
         case StageCutsceneStep::Kind::Wait:
@@ -105,12 +113,13 @@ void StageCutscene::Advance()
 
 void StageCutscene::Skip()
 {
-    for (; m_StepIndex < m_Definition.Steps.size(); ++m_StepIndex)
+    for (const StageCutsceneStep& step : m_Definition.Steps)
     {
-        const StageCutsceneStep& step = m_Definition.Steps[m_StepIndex];
-        if (step.Type == StageCutsceneStep::Kind::Unlock)
+        if (step.Type != StageCutsceneStep::Kind::OpenDoor) continue;
+
+        if (const std::shared_ptr<StageDoor> door = m_FindDoor(step.DoorId))
         {
-            m_Unlock(step.LockId);
+            door->FinishOpening();
         }
     }
 }
