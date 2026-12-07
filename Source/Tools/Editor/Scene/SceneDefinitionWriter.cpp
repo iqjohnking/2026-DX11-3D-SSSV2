@@ -113,6 +113,7 @@ namespace
             {"fieldOfViewSmoothSpeed", Number(settings.FieldOfViewSmoothSpeed)},
             {"yawSpeedDegrees", Number(controller.YawSpeedDegrees)}, {"pitchSpeedDegrees", Number(controller.PitchSpeedDegrees)},
             {"mouseRadiansPerPixel", Number(controller.MouseRadiansPerPixel)},
+            {"mouseTurnEaseInSeconds", Number(controller.MouseTurnEaseInSeconds)},
             {"minPitchDegrees", Number(controller.MinPitchDegrees)}, {"maxPitchDegrees", Number(controller.MaxPitchDegrees)},
             {"initialPitchDegrees", Number(controller.InitialPitchDegrees)},
             {"resetSeconds", Number(controller.ResetSeconds)},

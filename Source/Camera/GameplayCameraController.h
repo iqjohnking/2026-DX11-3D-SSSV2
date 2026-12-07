@@ -43,12 +43,14 @@ private:
     // Update の手順（呼び出し順）
     FrameInputs BeginFrame(const PlayableCharacterBase& player);
     ResetFlags PrepareReset(const PlayableCharacterBase& player, const InputActions& input, const FrameInputs& frame);
-    void UpdateAngles(const PlayableCharacterBase& player, const InputActions& input,
+    bool UpdateAngles(const PlayableCharacterBase& player, const InputActions& input,
         const FrameInputs& frame, const ResetFlags& reset, float deltaTime);
+    DirectX::SimpleMath::Vector2 UpdateMouseTurn(const DirectX::SimpleMath::Vector2& turn, bool hasMouseInput, float deltaTime);
+    void ResetMouseTurn();
     void UpdateLookAhead(const InputActions& input, float deltaTime);
     FramingResult UpdateLockFraming(const PlayableCharacterBase& player, const FrameInputs& frame, float deltaTime);
     ArmResult UpdateArm(const PlayableCharacterBase& player, const FrameInputs& frame,
-        const ResetFlags& reset, const FramingResult& framingResult, float deltaTime);
+        const ResetFlags& reset, const FramingResult& framingResult, bool isMouseTurnApplied, float deltaTime);
     DirectX::SimpleMath::Vector3 UpdateLockLook(const Camera& camera, const PlayableCharacterBase& player,
         const FrameInputs& frame, const FramingResult& framingResult, const ArmResult& arm, float deltaTime);
     void UpdateFieldOfView(Camera& camera, const FrameInputs& frame, const ResetFlags& reset, float deltaTime);
@@ -60,6 +62,9 @@ private:
     SpringArm m_Arm{};
     float m_Yaw = 0.0f;
     float m_Pitch = 0.0f;
+    DirectX::SimpleMath::Vector2 m_PendingMouseTurn{};
+    float m_MouseTurnElapsedSeconds = 0.0f;
+    float m_MouseIdleSeconds = 0.0f;
     bool m_IsResetBehindTarget = true;
     // ボタンによる回正の途中。この間は視線の入力を受けず、開始時の角度から背後の角度へ補間する。
     bool m_IsResetTransition = false;

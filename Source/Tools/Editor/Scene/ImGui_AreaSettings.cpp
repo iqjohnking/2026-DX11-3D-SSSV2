@@ -131,6 +131,8 @@ bool ImGui_AreaSettings::DrawCamera(AreaCameraSettings& settings)
         isChanged |= ImGui::DragFloat("Yaw speed", &controller.YawSpeedDegrees, 1.0f, 0.0f, 1000.0f);
         isChanged |= ImGui::DragFloat("Pitch speed", &controller.PitchSpeedDegrees, 1.0f, 0.0f, 1000.0f);
         isChanged |= ImGui::DragFloat("Mouse radians/pixel", &controller.MouseRadiansPerPixel, 0.0001f, 0.0f, 1.0f, "%.4f");
+        isChanged |= ImGui::DragFloat("Mouse turn ease-in (s)", &controller.MouseTurnEaseInSeconds, 0.005f, 0.0f, 1.0f, "%.3f");
+        ImGui::SetItemTooltip("Time to reach full mouse speed from rest. 0 applies mouse input immediately.");
         isChanged |= ImGui::DragFloat("Min pitch", &controller.MinPitchDegrees, 0.25f, -88.0f, 88.0f);
         isChanged |= ImGui::DragFloat("Max pitch", &controller.MaxPitchDegrees, 0.25f, -88.0f, 88.0f);
         isChanged |= ImGui::DragFloat("Initial pitch", &controller.InitialPitchDegrees, 0.25f, -88.0f, 88.0f);

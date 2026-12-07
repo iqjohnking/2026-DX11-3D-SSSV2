@@ -1138,6 +1138,7 @@
                 "yawSpeedDegrees": 120.0,
                 "pitchSpeedDegrees": 90.0,
                 "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.06,
                 "minPitchDegrees": -75.0,
                 "maxPitchDegrees": 75.0,
                 "initialPitchDegrees": 12.0,

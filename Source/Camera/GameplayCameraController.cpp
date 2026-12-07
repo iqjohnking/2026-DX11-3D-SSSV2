@@ -35,6 +35,8 @@ namespace
         if (!std::isfinite(settings.YawSpeedDegrees) || settings.YawSpeedDegrees < 0.0f ||
             !std::isfinite(settings.PitchSpeedDegrees) || settings.PitchSpeedDegrees < 0.0f ||
             !std::isfinite(settings.MouseRadiansPerPixel) || settings.MouseRadiansPerPixel < 0.0f ||
+            !std::isfinite(settings.MouseTurnEaseInSeconds) || settings.MouseTurnEaseInSeconds < 0.0f ||
+            settings.MouseTurnEaseInSeconds > 1.0f ||
             !std::isfinite(settings.MinPitchDegrees) || !std::isfinite(settings.MaxPitchDegrees) ||
             settings.MinPitchDegrees <= -89.0f || settings.MaxPitchDegrees >= 89.0f ||
             settings.MinPitchDegrees > settings.MaxPitchDegrees || !std::isfinite(settings.InitialPitchDegrees) ||
@@ -192,6 +194,7 @@ void GameplayCameraController::ResetFromCamera(const Camera& camera)
     m_LockLookOffset = Vector2::Zero;
     m_LockArmLengthOffset = 0.0f;
     m_ShotYawRadians = 0.0f;
+    ResetMouseTurn();
     m_Arm.ResetState();
 }
 
@@ -216,10 +219,10 @@ void GameplayCameraController::Update(Camera& camera, float deltaTime)
     // 順序に意味がある。m_Yaw／m_Pitch は角度、ロックオンの構図の順に書き換え、Arm がその値を使う。
     const FrameInputs frame = BeginFrame(*player);
     const ResetFlags reset = PrepareReset(*player, *input, frame);
-    UpdateAngles(*player, *input, frame, reset, deltaTime);
+    const bool isMouseTurnApplied = UpdateAngles(*player, *input, frame, reset, deltaTime);
     UpdateLookAhead(*input, deltaTime);
     const FramingResult framingResult = UpdateLockFraming(*player, frame, deltaTime);
-    const ArmResult arm = UpdateArm(*player, frame, reset, framingResult, deltaTime);
+    const ArmResult arm = UpdateArm(*player, frame, reset, framingResult, isMouseTurnApplied, deltaTime);
     const Vector3 lookAt = UpdateLockLook(camera, *player, frame, framingResult, arm, deltaTime);
     // 4.5 このカメラ位置を使い、更新後に CameraManager::UpdateOcclusion が遮蔽物のフェードを処理する。
     // プレイヤーのカプセルの両端と中央への 3 本の線分で判定し、不透明度はフェード時と復帰時で別々の速さを使う。
@@ -289,9 +292,15 @@ GameplayCameraController::ResetFlags GameplayCameraController::PrepareReset(
     return reset;
 }
 
-void GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player, const InputActions& input,
+bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player, const InputActions& input,
     const FrameInputs& frame, const ResetFlags& reset, float deltaTime)
 {
+    const bool canOrbit = !frame.IsLocked && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit;
+    if (!canOrbit || reset.IsReset || m_IsResetTransition)
+    {
+        ResetMouseTurn();
+    }
+
     if (reset.IsReset)
     {
         m_IsLockLookTransition = false;
@@ -334,7 +343,7 @@ void GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
         m_Pitch = m_ResetStartPitch + (targetPitch - m_ResetStartPitch) * eased;
         m_IsResetTransition = ratio < 1.0f;
     }
-    else if (!frame.IsLocked && m_AreaSettings.InputMode == AreaCameraInputMode::Orbit)
+    else if (canOrbit)
     {
         // 4.1 オービットカメラは、入力で支点を回る角度を変える。
         // 4.2 CameraLook には InputActions が右スティックと IJKL の入力をまとめて渡す。
@@ -342,7 +351,7 @@ void GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
         // 4.6 カメラ基準の移動中は、手動の視点入力がないときだけ主役へ向けて自動旋回する。
         const Vector3 velocity = player.GetMovement().GetVelocity();
         if (m_Preferences.IsCameraViewMovementEnabled && frame.CanLockCamera && player.IsAlive() && player.IsInputEnabled() &&
-            look.LengthSquared() == 0.0f && mouse.LengthSquared() == 0.0f &&
+            look.LengthSquared() == 0.0f && mouse.LengthSquared() == 0.0f && m_PendingMouseTurn == Vector2::Zero &&
             input.GetValue(InputAction::Move).LengthSquared() > 1.0e-6f &&
             velocity.x * velocity.x + velocity.z * velocity.z > 1.0e-6f)
         {
@@ -360,21 +369,71 @@ void GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
                 m_Yaw += std::remainder(desiredYaw - m_Yaw, DirectX::XM_2PI) * Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
             }
         }
-        // 4.2 スティックやキーによる角速度には経過時間を掛け、マウスはフレーム内の移動量を使う。
-        const float yawDelta = look.x * DirectX::XMConvertToRadians(m_Settings.YawSpeedDegrees) * deltaTime +
-            mouse.x * m_Settings.MouseRadiansPerPixel;
-        const float pitchDelta = look.y * DirectX::XMConvertToRadians(m_Settings.PitchSpeedDegrees) * deltaTime +
-            mouse.y * m_Settings.MouseRadiansPerPixel;
-        // 4.2 プレイヤー設定の反転は入力ごとに適用済み。エリア側も同じ軸を反転すると打ち消し合う。
-        m_Yaw += (m_Settings.IsXInverted) ? -yawDelta : yawDelta;
-        m_Pitch -= (m_Settings.IsYInverted) ? -pitchDelta : pitchDelta;
-        m_Yaw = std::remainder(m_Yaw, DirectX::XM_2PI);
-        // 4.2 ピッチ角の上下限はプロファイルの設定に従う。
-        m_Pitch = std::clamp(
-            m_Pitch,
-            DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees),
-            DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees));
+        // 4.2 スティックとキーの旋回はその場で反映する。
+        const float yawSign = m_Settings.IsXInverted ? -1.0f : 1.0f;
+        const float pitchSign = m_Settings.IsYInverted ? 1.0f : -1.0f;
+        const float yawDelta = look.x * DirectX::XMConvertToRadians(m_Settings.YawSpeedDegrees) * deltaTime;
+        const float pitchDelta = look.y * DirectX::XMConvertToRadians(m_Settings.PitchSpeedDegrees) * deltaTime;
+        const float minPitch = DirectX::XMConvertToRadians(m_Settings.MinPitchDegrees);
+        const float maxPitch = DirectX::XMConvertToRadians(m_Settings.MaxPitchDegrees);
+        const float inputPitch = m_Pitch + pitchDelta * pitchSign;
+        m_Pitch = std::clamp(inputPitch, minPitch, maxPitch);
+
+        const float mouseYaw = mouse.x * m_Settings.MouseRadiansPerPixel * yawSign;
+        const float mousePitch = mouse.y * m_Settings.MouseRadiansPerPixel * pitchSign;
+        const bool hasMouseInput = mouseYaw != 0.0f || mousePitch != 0.0f;
+        const float pendingPitch = m_Pitch + m_PendingMouseTurn.y;
+        const float limitedPitch = std::clamp(pendingPitch, minPitch, maxPitch);
+        m_PendingMouseTurn.y += limitedPitch - pendingPitch;
+        const float requestedPitch = mousePitch + (inputPitch - m_Pitch) + (pendingPitch - limitedPitch);
+        const float limitedMousePitch = std::clamp(requestedPitch, minPitch - limitedPitch, maxPitch - limitedPitch);
+        const Vector2 mouseTurn{mouseYaw, limitedMousePitch};
+        const Vector2 appliedMouseTurn = UpdateMouseTurn(mouseTurn, hasMouseInput, deltaTime);
+        m_Yaw = std::remainder(m_Yaw + yawDelta * yawSign + appliedMouseTurn.x, DirectX::XM_2PI);
+        m_Pitch = std::clamp(m_Pitch + appliedMouseTurn.y, minPitch, maxPitch);
+        return m_Settings.MouseTurnEaseInSeconds > 0.0f && appliedMouseTurn != Vector2::Zero;
     }
+    return false;
+}
+
+Vector2 GameplayCameraController::UpdateMouseTurn(const Vector2& turn, bool hasMouseInput, float deltaTime)
+{
+    const float easeInSeconds = m_Settings.MouseTurnEaseInSeconds;
+    if (easeInSeconds <= 0.0f)
+    {
+        const Vector2 appliedTurn = m_PendingMouseTurn + turn;
+        ResetMouseTurn();
+        return appliedTurn;
+    }
+    if (hasMouseInput)
+    {
+        // 動き始めだけ増速し、時間を過ぎたらそのフレームの入力をそのまま通す。
+        m_MouseTurnElapsedSeconds = std::min(m_MouseTurnElapsedSeconds + deltaTime, easeInSeconds);
+        m_MouseIdleSeconds = 0.0f;
+        const Vector2 appliedTurn = turn * (m_MouseTurnElapsedSeconds / easeInSeconds);
+        m_PendingMouseTurn += turn - appliedTurn;
+        return appliedTurn;
+    }
+
+    // 入力が止まったら、立ち上がりで保留した角度を短く減速しながら使い切る。
+    const Vector2 pendingTurn = m_PendingMouseTurn + turn;
+    const float remainingSeconds = easeInSeconds - m_MouseIdleSeconds;
+    if (remainingSeconds <= deltaTime)
+    {
+        ResetMouseTurn();
+        return pendingTurn;
+    }
+    m_MouseIdleSeconds += deltaTime;
+    const float remainingRatio = (remainingSeconds - deltaTime) / remainingSeconds;
+    m_PendingMouseTurn = pendingTurn * (remainingRatio * remainingRatio);
+    return pendingTurn - m_PendingMouseTurn;
+}
+
+void GameplayCameraController::ResetMouseTurn()
+{
+    m_PendingMouseTurn = Vector2::Zero;
+    m_MouseTurnElapsedSeconds = 0.0f;
+    m_MouseIdleSeconds = 0.0f;
 }
 
 void GameplayCameraController::UpdateLookAhead(const InputActions& input, float deltaTime)
@@ -472,7 +531,8 @@ GameplayCameraController::FramingResult GameplayCameraController::UpdateLockFram
 }
 
 GameplayCameraController::ArmResult GameplayCameraController::UpdateArm(const PlayableCharacterBase& player,
-    const FrameInputs& frame, const ResetFlags& reset, const FramingResult& framingResult, float deltaTime)
+    const FrameInputs& frame, const ResetFlags& reset, const FramingResult& framingResult,
+    bool isMouseTurnApplied, float deltaTime)
 {
     // 4.7 距離に応じたアーム長は実行時だけ上書きし、通常の追従と障害物回避を使う。
     const float armLength = std::max(1.0e-4f, m_Arm.GetSettings().ArmLength + m_LockArmLengthOffset + frame.Shot.ArmLength);
@@ -493,8 +553,10 @@ GameplayCameraController::ArmResult GameplayCameraController::UpdateArm(const Pl
     // 安全な長さは線分長 * hitT - 余白。判定は線分だけなので、ニアクリップ面の四隅までは調べない。
     // デッドゾーンが有効なときは、遅れて壁に入り得る支点を避け、追従対象側を線分の始点にする。
     // 縮めるときは即座に適用し、障害物から離れるときは指数平滑化で長さを戻す。
+    // マウス旋回は角度で補間済み。先端を直線で補間すると軌道の内側に入り、主役に近づく。
+    const bool isRotationDirect = reset.IsResetRotating || isMouseTurnApplied;
     m_Arm.Update(framingResult.TargetPosition, m_Yaw + m_ShotYawRadians, armPitch, m_Objects, &player, deltaTime,
-        reset.IsReset, armLength, !is2D, reset.IsResetRotating);
+        reset.IsReset, armLength, !is2D, isRotationDirect);
     Vector3 position = m_Arm.GetEndPosition();
     // 運鏡の位置・注視点のずらしは水平基準座標：x は右、z は視線の水平な前方、y は世界の上。
     // 俯角に引きずられないので、高い俯角でも「上」は本当に上へ動く。真上・真下を向く場合は位置と注視点をずらさない。

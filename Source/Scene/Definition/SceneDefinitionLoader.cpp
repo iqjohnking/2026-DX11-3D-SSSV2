@@ -747,6 +747,7 @@ namespace
         controller.YawSpeedDegrees = Range(value, "yawSpeedDegrees", controller.YawSpeedDegrees, 0.0f, 1000.0f);
         controller.PitchSpeedDegrees = Range(value, "pitchSpeedDegrees", controller.PitchSpeedDegrees, 0.0f, 1000.0f);
         controller.MouseRadiansPerPixel = Range(value, "mouseRadiansPerPixel", controller.MouseRadiansPerPixel, 0.0f, 1.0f);
+        controller.MouseTurnEaseInSeconds = Range(value, "mouseTurnEaseInSeconds", controller.MouseTurnEaseInSeconds, 0.0f, 1.0f);
         controller.MinPitchDegrees = Range(value, "minPitchDegrees", controller.MinPitchDegrees, -88.0f, 88.0f);
         controller.MaxPitchDegrees = Range(value, "maxPitchDegrees", controller.MaxPitchDegrees, -88.0f, 88.0f);
         Require(controller.MinPitchDegrees <= controller.MaxPitchDegrees, "Invalid camera pitch limits.");

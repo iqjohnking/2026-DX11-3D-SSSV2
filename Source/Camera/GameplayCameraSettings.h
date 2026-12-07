@@ -85,6 +85,7 @@ struct GameplayCameraControllerSettings
     float YawSpeedDegrees = 120.0f;
     float PitchSpeedDegrees = 90.0f;
     float MouseRadiansPerPixel = 0.005f;
+    float MouseTurnEaseInSeconds = 0.0f;
     float MinPitchDegrees = -75.0f;
     float MaxPitchDegrees = 75.0f;
     float InitialPitchDegrees = 12.0f;
