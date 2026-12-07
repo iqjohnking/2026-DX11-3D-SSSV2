@@ -197,7 +197,7 @@ bool LucianCharacter::Initialize(std::string& error)
     m_LeftHandNodeIndex = leftHandNode;
 
     // ----- 部品の初期化 -----
-    if (!m_SecondaryMotion.Initialize(*m_Model, data.Skirt, data.EarSpring, data.DroneHoldSway, m_LeftHandNodeIndex, error)) return false;
+    if (!m_SecondaryMotion.Initialize(*m_Model, data.Skirt, data.EarSpring, data.DroneHoldSway, data.RunLean, m_LeftHandNodeIndex, error)) return false;
     if (!m_AnimationController.Initialize(kModelPath, m_Model->GetSkeleton(), m_AnimationDefinitions, m_Playbacks, data.FootIK, error)) return false;
 
     if (!m_AnimationController.ValidateActionEvents(m_ActionSettings, error))
@@ -651,9 +651,18 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     {
         body->capsule = GetMovement().GetCapsule();
     }
-    // 足を地面へ合わせる（斜面・段差）。確定した姿勢と位置を使う。
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetWorldTransform(), collision, gameDeltaTime);
-    m_SecondaryMotion.UpdateDroneHoldSway(IsDroneHoldGripActive(), velocityBeforeMovement, GetMovement().GetVelocity(), gameDeltaTime);
+    const CharacterMovementComponent& movement = GetMovement();
+    const Vector3 velocityAfterMovement = movement.GetVelocity();
+    const float horizontalSpeed = std::hypot(velocityAfterMovement.x, velocityAfterMovement.z);
+    const bool isGroundRunning = GetActionState() == ActionState::Locomotion &&
+        m_AnimationController.GetAnimationState() == LucianAnimationState::Run &&
+        movement.IsGrounded() && !movement.IsKnockbackActive() && !m_AnimationController.IsPreviewing() &&
+        movement.GetAreaMovementSettings().Mode == AreaMovementMode::Free3D;
+    const float moveTurnRadians = m_ActionController.GetMoveTurnRadiansThisFrame();
+    m_SecondaryMotion.UpdateRunLean(m_AnimationController, isGroundRunning, horizontalSpeed, moveTurnRadians, gameDeltaTime);
+    // 腰が傾いた姿勢から、足を地面へ合わせる。
+    m_AnimationController.ApplyFootIK(movement.IsGrounded(), GetWorldTransform(), collision, gameDeltaTime);
+    m_SecondaryMotion.UpdateDroneHoldSway(IsDroneHoldGripActive(), velocityBeforeMovement, velocityAfterMovement, gameDeltaTime);
     // 耳とスカートの揺れ。頭と足の最終姿勢と子機を掴んだ傾きを使う。布か骨のばねかは本機の選択値で決まる。
     UpdateSecondaryMotion(gameDeltaTime);
 

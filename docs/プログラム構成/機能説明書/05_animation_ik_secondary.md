@@ -1,6 +1,6 @@
 # 第 5 章　動畫、IK 與晃動
 
-每幀順序：動作控制器決定播什麼 → `Animator` 取樣與混合 → 角色移動完成後套 Foot IK → 更新耳朵與裙子 → 同步劍與無人機 → 繪製。
+每幀先由動作控制器安排動畫取樣、混合與移動。移動完成後依序套用奔跑側傾與 Foot IK，再更新耳朵與裙擺，最後同步劍與無人機並繪製。
 
 ## 5.1 骨骼動畫與 GPU 蒙皮
 
@@ -67,3 +67,25 @@
   - 布料方案：質點彈簧／位置約束（固定小步長積分恢復力、阻尼與重力，反覆修正三角形邊長與腿部膠囊碰撞）；依 `Dress` 骨骼權重決定每個頂點的可動程度；UV 接縫上位置相同的頂點共用同一顆粒子；Dynamic Vertex Buffer 每幀上傳並重算法線。
 - **限制**：兩方案都只和腿碰撞，沒有自碰撞、場景碰撞或風。標題展示場景固定使用骨骼方案（見 9.2）。
 - **實作**：[BoneSpringChain.cpp](../../../Source/Graphics/Animation/BoneSpringChain.cpp)、[SkirtCloth.cpp](../../../Source/Graphics/Animation/SkirtCloth.cpp)、[LucianSecondaryMotion.cpp](../../../Source/Object/Character/Lucian/Animation/LucianSecondaryMotion.cpp)
+
+## 5.8 奔跑轉彎側傾
+
+Lucian 在自由 3D 區域接地奔跑時，跑線向左彎就向左傾，向右彎就向右傾。按住前進轉動鏡頭、改變鍵盤方向或轉動左搖桿，都能在跑線彎曲時觸發。跑回直線後，身體平滑回正。空中、2D 區域、急停、`RunTurn180` 和動畫預覽期間停用這項修正。
+
+側傾強度取決於水平速度和移動方向的轉速。先扣除轉向死區，再以水平速度乘上剩餘的轉速（弧度／秒），換算成目標傾角並套用上限。`LucianSecondaryMotion` 將角度分給骨盆和脊椎，再由 Foot IK 校正腳部貼地。
+
+在 **F3 → Lucian Editor → Secondary Motion → Run Lean** 可即時調整。**Save** 寫回 `runLean`，**Reload** 重讀檔案中的設定。調整後可用接地跑彎確認效果。 [角色設定](../../../assets/settings/lucian.json)
+
+| F3 欄位 | 目前設定 | 用途 |
+| --- | --- | --- |
+| Min speed | 3.0 | 最低水平速度。低於這個速度時，側傾目標為 0°。 |
+| Turn dead zone (deg/sec) | 5 | 只計入超過此門檻的轉速，避免直跑時因微小轉向而晃動。 |
+| Degrees per lateral acceleration | 1.0 | 將側向加速度換算成角度的倍率。提高後，同一個彎會傾得更多，直到達到上限。 |
+| Max angle (deg) | 25° | 目標傾角上限。設成 0 可關閉側傾。 |
+| Hip share | 0.4 | 骨盆分配到的比例。0.4 表示骨盆轉 40%，脊椎再加上剩餘的 60%。 |
+| Lean rate (/sec) | 22 | 傾入速率。越大，進彎時越快壓身。 |
+| Return rate (/sec) | 12 | 回正速率。越大，彎道放緩或跑回直線時越快回正。 |
+
+一般奔跑的共用速度上限是 9.0，最低速度設得比實際跑速高時，即使把最大角度調大也看不到側傾。 [角色設定](../../../assets/settings/lucian.json)
+
+- **實作** [移動轉向](../../../Source/Object/Character/Lucian/Action/LucianAction_Locomotion.cpp) · [姿勢修正](../../../Source/Object/Character/Lucian/Animation/LucianSecondaryMotion.cpp) · [F3 設定](../../../Source/Tools/Editor/Character/ImGui_LucianSettings.cpp)

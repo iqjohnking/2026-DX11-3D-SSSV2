@@ -13,15 +13,15 @@ class SkinnedModel;
 class MeshRenderer;
 class LucianAnimationController;
 
-// Lucian の見た目だけの揺れ。スカート（布か骨のばね）、耳のばね、子機を掴んだ時の体の傾きを持つ。
-// 動画と足の IK で骨姿勢が確定した後に呼ぶ。当たり判定と移動には影響しない。
+// Lucian の見た目を補う。スカートと耳の揺れ、子機を掴んだ時と走って曲がる時の傾きを持つ。
+// 走行の傾きは足の IK の前、耳とスカートは IK の後に更新する。
 // world は回転攻撃の傾きを含む主役の行列。isGripActive は子機を左手で掴んでいる間だけ true（Lucian が判定する）。
 class LucianSecondaryMotion final
 {
 public:
     // スカートのメッシュ・骨・脚の節点と耳の骨を探す。handNodeIndex は子機を掴む手で、傾きの支点に使う。
     bool Initialize(const SkinnedModel& model, const LucianSkirtSettings& skirt, const BoneSpringSettings& ear,
-        const LucianDroneHoldSwaySettings& droneHoldSway, int handNodeIndex, std::string& error);
+        const LucianDroneHoldSwaySettings& droneHoldSway, const LucianRunLeanSettings& runLean, int handNodeIndex, std::string& error);
 
     // 掴んでいる間だけ、移動で変わった水平速度の分だけ傾きを溜める。離すと傾きを捨てる。
     void UpdateDroneHoldSway(bool isGripActive, const DirectX::SimpleMath::Vector3& velocityBeforeMovement,
@@ -30,10 +30,13 @@ public:
     DirectX::SimpleMath::Matrix GetDroneHoldSwayOffset(const LucianAnimationController& animation,
         const DirectX::SimpleMath::Matrix& world, bool isGripActive) const;
 
+    void UpdateRunLean(LucianAnimationController& animation, bool isGroundRunning,
+        float horizontalSpeed, float moveTurnRadians, float deltaTime);
+
     // 耳、スカートの順に揺らす。耳は頭の最終姿勢、スカートは足の最終姿勢を使う。
     void Update(LucianAnimationController& animation, const DirectX::SimpleMath::Matrix& world,
         const DirectX::SimpleMath::Vector3& scale, bool isGripActive, float deltaTime);
-    // 位置を飛ばした時など、スカートと耳の揺れを止める。
+    // 位置を飛ばした時など、揺れと走行の傾きを戻す。
     void ResetMotion();
     // 布と骨のばねを切り替える。切り替えた時だけスカートの揺れを止める。
     void SetSkirtBoneSpringEnabled(bool isEnabled);
@@ -49,6 +52,8 @@ public:
     void SetSkirtSettings(const LucianSkirtSettings& settings);
     const BoneSpringSettings& GetEarSpringSettings() const { return m_EarSprings[0].GetSettings(); }
     void SetEarSpringSettings(const BoneSpringSettings& settings);
+    const LucianRunLeanSettings& GetRunLeanSettings() const { return m_RunLeanSettings; }
+    void SetRunLeanSettings(const LucianRunLeanSettings& settings);
 #endif
 
 private:
@@ -72,4 +77,8 @@ private:
     DirectX::SimpleMath::Vector3 m_DroneHoldSwayImpulse{};
     DirectX::SimpleMath::Vector3 m_DroneHoldSway{};
     int m_HandNodeIndex = -1;
+    LucianRunLeanSettings m_RunLeanSettings{};
+    float m_RunLeanDegrees = 0.0f;
+    int m_HipsNodeIndex = -1;
+    int m_SpineNodeIndex = -1;
 };

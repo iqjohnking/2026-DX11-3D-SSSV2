@@ -570,7 +570,7 @@ namespace
             {
                 const bool isLucianModified = editor.IsLucianModified() || editor.IsDroneBulletCameraModified() || editor.IsAnimationModified() ||
                     editor.GetCharacterSettingsEditor().IsActionSettingsModified || editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified ||
-                    ImGui_LucianSettings::IsBodyModified() || ImGui_LucianSettings::IsAfterimageModified() || ImGui_LucianSettings::IsCombatModified();
+                    ImGui_LucianSettings::IsSecondaryMotionModified() || ImGui_LucianSettings::IsAfterimageModified() || ImGui_LucianSettings::IsCombatModified();
                 if (ImGui::Selectable(isLucianModified ? "Player (Lucian) *###PlayerLucian" : "Player (Lucian)###PlayerLucian"))
                 {
                     ImGui_LucianAnimationEditor::Open();

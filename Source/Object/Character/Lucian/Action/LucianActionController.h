@@ -67,7 +67,12 @@ public:
     void NotifyJustEvade();
 
     // ===== 毎フレーム =====
-    void BeginFrame() { m_TriggeredEvents.clear(); m_StartedEffects.clear(); }
+    void BeginFrame()
+    {
+        m_TriggeredEvents.clear();
+        m_StartedEffects.clear();
+        m_MoveTurnRadiansThisFrame = 0.0f;
+    }
     // 精密回避のスロー。実時間で数え、待機 Phase の長さと世界の時間倍率に使う。
     void UpdateSlowMotion(float realDeltaTime)
     {
@@ -98,6 +103,7 @@ public:
     std::uint64_t GetPhaseSerial() const { return m_PhaseSerial; }
 
     ActionState GetActionState() const { return m_ActionState; }
+    float GetMoveTurnRadiansThisFrame() const { return m_MoveTurnRadiansThisFrame; }
     // 回避（地上・空中の前後）の最短の長さの間か。この間だけ受撃判定を閉じ、精密回避を判定する。
     bool IsDashInvincible() const;
     // 溜めきった重攻撃を放した後、構えのまま敵へ詰め寄っている間か。この間も無敵。
@@ -447,6 +453,7 @@ private:
     bool m_IsWalkRequested = false;
     bool m_HasMoveInput = false;
     DirectX::SimpleMath::Vector3 m_PreviousMoveDirection{};
+    float m_MoveTurnRadiansThisFrame = 0.0f;
     float m_LastTurnSign = 1.0f;
     DirectX::SimpleMath::Vector3 m_AttackMoveDirection{};
     DirectX::SimpleMath::Vector3 m_PreviousRunDirection{};

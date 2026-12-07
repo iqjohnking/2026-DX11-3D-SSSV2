@@ -18,11 +18,20 @@ namespace
 // ===== 準備 =====
 
 bool LucianSecondaryMotion::Initialize(const SkinnedModel& model, const LucianSkirtSettings& skirt, const BoneSpringSettings& ear,
-    const LucianDroneHoldSwaySettings& droneHoldSway, int handNodeIndex, std::string& error)
+    const LucianDroneHoldSwaySettings& droneHoldSway, const LucianRunLeanSettings& runLean, int handNodeIndex, std::string& error)
 {
     m_SkirtSettings = skirt;
     m_DroneHoldSwaySettings = droneHoldSway;
     m_HandNodeIndex = handNodeIndex;
+    m_RunLeanSettings = runLean;
+    const Skeleton& skeleton = model.GetSkeleton();
+    m_HipsNodeIndex = skeleton.FindNodeIndex("Hips");
+    m_SpineNodeIndex = skeleton.FindNodeIndex("Spine");
+    if (m_HipsNodeIndex < 0 || m_SpineNodeIndex < 0 || skeleton.Nodes[m_SpineNodeIndex].ParentIndex != m_HipsNodeIndex)
+    {
+        error = "Lucian run lean needs Spine directly below Hips.";
+        return false;
+    }
 
     // スカートメッシュを探す。インポート後の並び順には依存しない。
     const std::vector<SkinnedMeshData>& meshes = model.GetMeshes();
@@ -98,6 +107,11 @@ void LucianSecondaryMotion::SetEarSpringSettings(const BoneSpringSettings& setti
         ear.SetSettings(settings);
     }
 }
+void LucianSecondaryMotion::SetRunLeanSettings(const LucianRunLeanSettings& settings)
+{
+    m_RunLeanSettings = settings;
+    m_RunLeanDegrees = std::clamp(m_RunLeanDegrees, -settings.MaxDegrees, settings.MaxDegrees);
+}
 #endif
 
 // ===== 毎フレーム =====
@@ -122,6 +136,56 @@ void LucianSecondaryMotion::UpdateDroneHoldSway(bool isGripActive, const Vector3
     const float impulseBlend = (decay > 0.0f) ? time * decay : 0.0f;
     m_DroneHoldSway = m_DroneHoldSway * decay + m_DroneHoldSwayImpulse * impulseBlend;
     m_DroneHoldSwayImpulse *= decay;
+}
+
+void LucianSecondaryMotion::UpdateRunLean(LucianAnimationController& animation, bool isGroundRunning,
+    float horizontalSpeed, float moveTurnRadians, float deltaTime)
+{
+    if (!isGroundRunning)
+    {
+        m_RunLeanDegrees = 0.0f;
+        return;
+    }
+    if (deltaTime > 0.0f)
+    {
+        float targetDegrees = 0.0f;
+        if (horizontalSpeed >= m_RunLeanSettings.MinSpeed)
+        {
+            const float deadZone = DirectX::XMConvertToRadians(m_RunLeanSettings.TurnDeadZoneDegreesPerSecond);
+            const float turnRate = moveTurnRadians / deltaTime;
+            const float turnStrength = std::max(std::abs(turnRate) - deadZone, 0.0f);
+            const float lateralAcceleration = horizontalSpeed * turnStrength;
+            const float leanDegrees = lateralAcceleration * m_RunLeanSettings.DegreesPerLateralAcceleration;
+            targetDegrees = std::copysign(std::min(leanDegrees, m_RunLeanSettings.MaxDegrees), turnRate);
+        }
+        const bool isReturning = std::abs(targetDegrees) < std::abs(m_RunLeanDegrees);
+        const float rate = isReturning ? m_RunLeanSettings.ReturnRatePerSecond : m_RunLeanSettings.LeanRatePerSecond;
+        m_RunLeanDegrees = std::lerp(m_RunLeanDegrees, targetDegrees, -std::expm1(-rate * deltaTime));
+    }
+    if (std::abs(m_RunLeanDegrees) < 1.0e-4f) return;
+
+    // 腰で脚も少し傾け、残りは背骨で加える。足はこの後に IK で地面へ合わせる。
+    const float hipsDegrees = m_RunLeanDegrees * m_RunLeanSettings.HipsShare;
+    const float spineDegrees = m_RunLeanDegrees - hipsDegrees;
+    animation.ModifyLocalPose([&](const Skeleton& skeleton, std::vector<Matrix>& localPose)
+    {
+        const auto tilt = [](Matrix& local, const Matrix& parentModel, float degrees)
+        {
+            const Matrix modelToParent = parentModel.Invert();
+            Vector3 axis = Vector3::TransformNormal(Vector3::Backward, modelToParent);
+            axis.Normalize();
+            const Vector3 position = local.Translation();
+            local *= Matrix::CreateFromAxisAngle(axis, DirectX::XMConvertToRadians(degrees));
+            local.Translation(position);
+        };
+        const int hipsParentIndex = skeleton.Nodes[m_HipsNodeIndex].ParentIndex;
+        const Matrix hipsParentModel = animation.GetNodeModelMatrix(hipsParentIndex);
+        Matrix& hips = localPose[m_HipsNodeIndex];
+        tilt(hips, hipsParentModel, hipsDegrees);
+
+        const Matrix hipsModel = hips * hipsParentModel;
+        tilt(localPose[m_SpineNodeIndex], hipsModel, spineDegrees);
+    });
 }
 
 void LucianSecondaryMotion::Update(LucianAnimationController& animation, const Matrix& world, const Vector3& scale,
@@ -196,6 +260,7 @@ void LucianSecondaryMotion::UpdateSkirt(LucianAnimationController& animation, co
 
 void LucianSecondaryMotion::ResetMotion()
 {
+    m_RunLeanDegrees = 0.0f;
     ResetSkirtMotion();
     for (BoneSpringChain& ear : m_EarSprings)
     {

@@ -1086,12 +1086,13 @@ namespace
         return isChanged;
     }
 
-    // ----- Body -----
-    bool s_IsBodyModified = false;
-    std::string s_BodyMessage;
+    // ----- 副次モーション -----
+    bool s_IsSecondaryMotionModified = false;
+    std::string s_SecondaryMotionMessage;
     LucianSkirtSettings s_SkirtDraft;
     BoneSpringSettings s_EarDraft;
-    std::uint64_t s_BodyCharacterId = 0;
+    LucianRunLeanSettings s_RunLeanDraft;
+    std::uint64_t s_SecondaryMotionCharacterId = 0;
 
     bool DrawSpring(BoneSpringSettings& spring)
     {
@@ -1634,45 +1635,60 @@ void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
     ImGui::EndChild();
 }
 
-void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
+void ImGui_LucianSettings::DrawSecondaryMotion(LucianCharacter& character)
 {
-    ImGui::PushID("Body");
-    if (s_BodyCharacterId != character.GetId())
+    ImGui::PushID("Secondary Motion");
+    if (s_SecondaryMotionCharacterId != character.GetId())
     {
-        s_BodyCharacterId = character.GetId();
-        if (s_IsBodyModified)
+        s_SecondaryMotionCharacterId = character.GetId();
+        if (s_IsSecondaryMotionModified)
         {
             character.SetSkirtSettings(s_SkirtDraft);
             character.SetEarSpringSettings(s_EarDraft);
+            character.SetRunLeanSettings(s_RunLeanDraft);
         }
     }
     LucianSkirtSettings skirt = character.GetSkirtSettings();
     BoneSpringSettings ear = character.GetEarSpringSettings();
-    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Body", "all Lucian", "assets/settings/lucian.json", s_IsBodyModified);
-    if (action == ImGui_SettingsBar::Action::Save && LucianDataLoader::SaveBodySettings(skirt, ear, s_BodyMessage))
+    LucianRunLeanSettings runLean = character.GetRunLeanSettings();
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw("Secondary Motion", "all Lucian", "assets/settings/lucian.json", s_IsSecondaryMotionModified);
+    if (action == ImGui_SettingsBar::Action::Save &&
+        LucianDataLoader::SaveSecondaryMotionSettings(skirt, ear, runLean, s_SecondaryMotionMessage))
     {
-        s_IsBodyModified = false;
-        s_BodyMessage = "Saved skirt and ear settings.";
+        s_IsSecondaryMotionModified = false;
+        s_SecondaryMotionMessage = "Saved secondary motion settings.";
     }
     bool isChanged = false;
     if (action == ImGui_SettingsBar::Action::Reload)
     {
         LucianCharacterData data;
-        if (LucianDataLoader::LoadCharacter(data, s_BodyMessage))
+        if (LucianDataLoader::LoadCharacter(data, s_SecondaryMotionMessage))
         {
             skirt = data.Skirt;
             ear = data.EarSpring;
+            runLean = data.RunLean;
             isChanged = true;
-            s_BodyMessage = "Reloaded skirt and ear settings.";
+            s_SecondaryMotionMessage = "Reloaded secondary motion settings.";
         }
     }
     ImGui::TextDisabled("Changes apply immediately.");
-    if (!s_BodyMessage.empty())
+    if (!s_SecondaryMotionMessage.empty())
     {
-        ImGui::TextWrapped("%s", s_BodyMessage.c_str());
+        ImGui::TextWrapped("%s", s_SecondaryMotionMessage.c_str());
     }
     ImGui::Separator();
-    ImGui::BeginChild("Body settings");
+    ImGui::BeginChild("Secondary Motion settings");
+    ImGui::SeparatorText("Run Lean");
+    bool isRunLeanEdited = ImGui::DragFloat("Max angle (deg)", &runLean.MaxDegrees, 0.1f, 0.0f, 89.9f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetItemTooltip("走行中に傾ける最大角度。0 で無効。");
+    isRunLeanEdited |= ImGui::SliderFloat("Hip share", &runLean.HipsShare, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SetItemTooltip("傾きのうち腰で受け持つ割合。残りは背骨で加える。");
+    isRunLeanEdited |= ImGui::DragFloat("Lean rate (/sec)", &runLean.LeanRatePerSecond, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    isRunLeanEdited |= ImGui::DragFloat("Return rate (/sec)", &runLean.ReturnRatePerSecond, 0.1f, 0.01f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    isRunLeanEdited |= ImGui::DragFloat("Min speed", &runLean.MinSpeed, 0.1f, 0.0f, 1000.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+    isRunLeanEdited |= ImGui::DragFloat("Turn dead zone (deg/sec)", &runLean.TurnDeadZoneDegreesPerSecond, 0.5f, 0.0f, 3600.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+    isRunLeanEdited |= ImGui::DragFloat("Degrees per lateral acceleration", &runLean.DegreesPerLateralAcceleration, 0.01f, 0.0f, 100.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+
     bool isEdited = false;
     ImGui::SeparatorText("Drone");
     bool isDroneHover = character.IsDroneHoverEnabled();
@@ -1719,21 +1735,26 @@ void ImGui_LucianSettings::DrawBody(LucianCharacter& character)
         ImGui::TreePop();
     }
     ImGui::EndChild();
-    if (isEdited)
+    if (isEdited || isRunLeanEdited)
     {
-        s_IsBodyModified = true;
+        s_IsSecondaryMotionModified = true;
         s_SkirtDraft = skirt;
         s_EarDraft = ear;
-        s_BodyMessage.clear();
+        s_RunLeanDraft = runLean;
+        s_SecondaryMotionMessage.clear();
     }
     if (isEdited || isChanged)
     {
         character.SetSkirtSettings(skirt);
         character.SetEarSpringSettings(ear);
     }
+    if (isRunLeanEdited || isChanged)
+    {
+        character.SetRunLeanSettings(runLean);
+    }
     if (action == ImGui_SettingsBar::Action::Reload && isChanged)
     {
-        s_IsBodyModified = false;
+        s_IsSecondaryMotionModified = false;
     }
     ImGui::PopID();
 }
@@ -1747,7 +1768,7 @@ bool ImGui_LucianSettings::IsCombatModified()
 
 bool ImGui_LucianSettings::IsAfterimageModified() { return s_IsAfterimageModified; }
 
-bool ImGui_LucianSettings::IsBodyModified() { return s_IsBodyModified; }
+bool ImGui_LucianSettings::IsSecondaryMotionModified() { return s_IsSecondaryMotionModified; }
 
 void ImGui_LucianSettings::RequestJustEvadeFocus()
 {

@@ -54,6 +54,19 @@ struct LucianDroneHoldSwaySettings
     float RatePerSecond = 0.0f;
 };
 
+struct LucianRunLeanSettings
+{
+    bool operator==(const LucianRunLeanSettings&) const = default;
+
+    float MinSpeed = 0.0f;
+    float TurnDeadZoneDegreesPerSecond = 0.0f;
+    float DegreesPerLateralAcceleration = 0.0f;
+    float MaxDegrees = 0.0f;
+    float LeanRatePerSecond = 0.0f;
+    float ReturnRatePerSecond = 0.0f;
+    float HipsShare = 0.0f;
+};
+
 // 死亡演出の淡化開始位置と、粒子の発射位置。
 struct LucianDeathSettings
 {
@@ -85,6 +98,7 @@ struct LucianCharacterData
     LucianSwordSettings Sword{};
     LucianDroneSettings Drone{};
     LucianDroneHoldSwaySettings DroneHoldSway{};
+    LucianRunLeanSettings RunLean{};
     BoneSpringSettings EarSpring{};
     LucianLockOnSettings LockOn{};
     CameraLockFramingSettings LockFraming{};

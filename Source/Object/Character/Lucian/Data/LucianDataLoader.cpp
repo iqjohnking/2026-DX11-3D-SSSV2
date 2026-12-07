@@ -404,6 +404,32 @@ namespace
         }
     }
 
+    void ReadRunLean(const Json& document, LucianRunLeanSettings& settings, const std::string& context)
+    {
+        const std::string leanContext = context + ".runLean";
+        const Json& lean = JsonData::Object(document, "runLean", context);
+        JsonData::CheckKeys(lean, {"minSpeed", "turnDeadZoneDegreesPerSecond", "degreesPerLateralAcceleration",
+            "maxDegrees", "leanRatePerSecond", "returnRatePerSecond", "hipsShare"}, false, leanContext);
+        JsonData::ReadNonNegative(lean, "minSpeed", settings.MinSpeed, leanContext);
+        JsonData::ReadNonNegative(lean, "turnDeadZoneDegreesPerSecond", settings.TurnDeadZoneDegreesPerSecond, leanContext);
+        JsonData::ReadNonNegative(lean, "degreesPerLateralAcceleration", settings.DegreesPerLateralAcceleration, leanContext);
+        JsonData::ReadNonNegative(lean, "maxDegrees", settings.MaxDegrees, leanContext);
+        JsonData::ReadPositive(lean, "leanRatePerSecond", settings.LeanRatePerSecond, leanContext);
+        JsonData::ReadPositive(lean, "returnRatePerSecond", settings.ReturnRatePerSecond, leanContext);
+        if (lean.contains("hipsShare"))
+        {
+            JsonData::ReadNonNegative(lean, "hipsShare", settings.HipsShare, leanContext);
+            if (settings.HipsShare > 1.0f)
+            {
+                JsonData::Fail(leanContext + ".hipsShare", "must be between 0 and 1.");
+            }
+        }
+        if (settings.MaxDegrees >= 90.0f)
+        {
+            JsonData::Fail(leanContext + ".maxDegrees", "must be less than 90.");
+        }
+    }
+
     void ReadJustEvade(const Json& document, LucianCharacterData& data, const std::string& context)
     {
         const std::string justContext = context + ".justEvade";
@@ -656,7 +682,7 @@ namespace
             document.erase("footContactEffects");
         }
         JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "footIK", "skirt", "sword", "drone",
-            "droneHoldSway", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
+            "droneHoldSway", "runLean", "earSpring", "actionDefaults", "phaseDefaults", "actions", "freeTransitions", "cameraShots", "lockOn", "justEvade", "airHeavyShockwave", "afterimage", "swordSlashes", "death"}, true, context);
         JsonData::Read(document, "maxHealth", data.MaxHealth, context);
         if (data.MaxHealth <= 0)
         {
@@ -669,6 +695,11 @@ namespace
         ReadSword(document, data, context);
         ReadDrone(document, data, context);
         ReadDroneHoldSway(document, data, context);
+        // 以前の設定ファイルでも、走行時の傾きを無効にした状態で読み込める。
+        if (document.contains("runLean"))
+        {
+            ReadRunLean(document, data.RunLean, context);
+        }
         const std::string earContext = context + ".earSpring";
         data.EarSpring = DecodeBoneSpring(JsonData::Object(document, "earSpring", context), earContext);
         ReadJustEvade(document, data, context);
@@ -818,7 +849,8 @@ bool LucianDataLoader::SaveAfterimagePlayback(const LucianAfterimageSettings& se
     catch (const std::exception& exception) { error = exception.what(); return false; }
 }
 
-bool LucianDataLoader::SaveBodySettings(const LucianSkirtSettings& skirt, const BoneSpringSettings& earSpring, std::string& error)
+bool LucianDataLoader::SaveSecondaryMotionSettings(const LucianSkirtSettings& skirt, const BoneSpringSettings& earSpring,
+    const LucianRunLeanSettings& runLean, std::string& error)
 {
     error.clear();
     try
@@ -849,6 +881,17 @@ bool LucianDataLoader::SaveBodySettings(const LucianSkirtSettings& skirt, const 
         object["resetDistance"] = JsonData::Number(skirt.Cloth.ResetDistance);
         writeSpring(object["spring"], skirt.Spring);
         writeSpring(document["earSpring"], earSpring);
+        if (document.contains("runLean") || runLean != LucianRunLeanSettings{})
+        {
+            OrderedJson& lean = document["runLean"];
+            lean["minSpeed"] = JsonData::Number(runLean.MinSpeed);
+            lean["turnDeadZoneDegreesPerSecond"] = JsonData::Number(runLean.TurnDeadZoneDegreesPerSecond);
+            lean["degreesPerLateralAcceleration"] = JsonData::Number(runLean.DegreesPerLateralAcceleration);
+            lean["maxDegrees"] = JsonData::Number(runLean.MaxDegrees);
+            lean["leanRatePerSecond"] = JsonData::Number(runLean.LeanRatePerSecond);
+            lean["returnRatePerSecond"] = JsonData::Number(runLean.ReturnRatePerSecond);
+            lean["hipsShare"] = JsonData::Number(runLean.HipsShare);
+        }
         DecodeCharacter(document);
         JsonFile::Save(path, document);
         return true;

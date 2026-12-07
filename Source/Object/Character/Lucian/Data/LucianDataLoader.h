@@ -17,7 +17,8 @@ namespace LucianDataLoader
     // 元の文書を検証し、担当する項目だけを書き換える。失敗時は元ファイルを保持する。
     bool SaveDroneBulletCameraInteraction(const CameraInteractionSettings& settings, std::string& error);
     bool SaveAfterimagePlayback(const LucianAfterimageSettings& settings, std::string& error);
-    bool SaveBodySettings(const LucianSkirtSettings& skirt, const BoneSpringSettings& earSpring, std::string& error);
+    bool SaveSecondaryMotionSettings(const LucianSkirtSettings& skirt, const BoneSpringSettings& earSpring,
+        const LucianRunLeanSettings& runLean, std::string& error);
     bool SaveCombatSettings(const LucianCharacterData& data, std::string& error);
     bool SaveActionSettings(const LucianActionSettingsSet& actionSettingsSet, std::string& error);
     bool SaveAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions, std::string& error);

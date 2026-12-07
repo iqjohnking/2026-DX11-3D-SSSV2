@@ -504,7 +504,8 @@ Vector3 LucianActionController::UpdateMoveInputVelocity(const MovementInput& mov
         {
             m_LastTurnSign = (turnDelta > 0.0f) ? 1.0f : -1.0f;
         }
-        movementYaw = previousYaw + std::clamp(turnDelta, -maxTurn, maxTurn);
+        m_MoveTurnRadiansThisFrame = std::clamp(turnDelta, -maxTurn, maxTurn);
+        movementYaw = previousYaw + m_MoveTurnRadiansThisFrame;
         direction = Vector3(-std::sin(movementYaw), 0.0f, -std::cos(movementYaw));
         const float turnAmount = std::min(std::abs(turnDelta) / DirectX::XM_PIDIV2, 1.0f);
         speedScale = 1.0f - (1.0f - groundSpeed.MinimumTurnSpeedScale) * turnAmount;

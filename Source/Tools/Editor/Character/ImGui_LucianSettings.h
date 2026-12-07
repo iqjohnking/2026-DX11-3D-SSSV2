@@ -14,11 +14,11 @@ namespace ImGui_LucianSettings
     void DrawAnimations(LucianSettingsEditor& editor, LucianCharacter& character);
     void DrawAfterimage(LucianCharacter& character);
     // スカートと耳の揺れ。値は即時に反映し、Save で lucian.json の該当項目だけを書く。
-    void DrawBody(LucianCharacter& character);
+    void DrawSecondaryMotion(LucianCharacter& character);
 
     // 未保存の問い合わせと頁の要求
     bool IsCombatModified();
     bool IsAfterimageModified();
-    bool IsBodyModified();
+    bool IsSecondaryMotionModified();
     void RequestJustEvadeFocus();
 }

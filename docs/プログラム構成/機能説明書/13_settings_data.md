@@ -38,7 +38,7 @@ F3 的 Combat HUD 可調整外觀並試播警示等效果。遊戲中顯示的�
 | --- | --- |
 | 關卡物件、Area、Profile | 在下一個安全的更新時點套用。需要重建的項目須重新開啟關卡 |
 | Lucian 的 Actions、Animations | 按 Apply 或 Save，須在角色存活且接地時套用 |
-| Lucian 的 Body、殘像播放設定、無人機子彈的鏡頭設定 | 編輯時可即時套用，按 Save 寫入檔案 |
+| Lucian 的 Secondary Motion（含奔跑側傾）、殘像播放設定、無人機子彈的鏡頭設定 | 編輯時可即時套用，按 Save 寫入檔案 |
 | Lucian 的 Combat、Foot IK 共用值、Camera framing | 儲存後重啟關卡 |
 | 敵人設定、敵人動畫、彈幕配置 | 儲存後重啟關卡 |
 | 敵方子彈外觀 | 儲存時套用。彈幕配置在建立敵人時讀取 |

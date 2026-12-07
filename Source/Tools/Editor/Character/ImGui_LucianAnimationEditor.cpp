@@ -619,9 +619,9 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
                 else needsCharacter();
                 ImGui::EndTabItem();
             }
-            if (BeginTab("Body", ImGui_LucianSettings::IsBodyModified(), false))
+            if (BeginTab("Secondary Motion", ImGui_LucianSettings::IsSecondaryMotionModified(), false))
             {
-                if (character) ImGui_LucianSettings::DrawBody(*character);
+                if (character) ImGui_LucianSettings::DrawSecondaryMotion(*character);
                 else needsCharacter();
                 ImGui::EndTabItem();
             }

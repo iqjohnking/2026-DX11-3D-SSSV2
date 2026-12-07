@@ -111,6 +111,8 @@ public:
     void SetSkirtSettings(const LucianSkirtSettings& settings) { m_SecondaryMotion.SetSkirtSettings(settings); }
     const BoneSpringSettings& GetEarSpringSettings() const { return m_SecondaryMotion.GetEarSpringSettings(); }
     void SetEarSpringSettings(const BoneSpringSettings& settings) { m_SecondaryMotion.SetEarSpringSettings(settings); }
+    const LucianRunLeanSettings& GetRunLeanSettings() const { return m_SecondaryMotion.GetRunLeanSettings(); }
+    void SetRunLeanSettings(const LucianRunLeanSettings& settings) { m_SecondaryMotion.SetRunLeanSettings(settings); }
     bool IsSkirtBoneSpringEnabled() const { return m_SecondaryMotion.IsSkirtBoneSpringEnabled(); }
     // 編集中の運鏡をすぐ試す。Action は始めないので、今の Action が終われば一緒に退出する。
     void PreviewCameraShot(const LucianCameraShotSettings& shot) { m_CameraOffsets.StartShot(shot); }
