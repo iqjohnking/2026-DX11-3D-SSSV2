@@ -85,8 +85,4 @@ private:
     float m_SkipPromptElapsed = 0.0f;
     bool m_IsSkipPromptShown = false;
     std::optional<float> m_SkipDeniedElapsed;
-    // 遠景の砂塵が流れた量（ワールド単位の XZ）。ゲーム時間で進み、雑音の一周期ごとに巻き戻す。
-    DirectX::SimpleMath::Vector2 m_DustOffset{};
-    // 低空の紗幕の筋が風下へ流れた距離。雑音の一周期ごとに巻き戻す。
-    float m_VeilTravel = 0.0f;
 };

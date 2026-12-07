@@ -42,6 +42,13 @@ bool StageWeatherSystem::PreloadResources(const SceneDefinition& definition, con
 
 bool StageWeatherSystem::PrepareEffects(const SceneDefinition& definition, std::string& error)
 {
+    // 風向きはステージを読み直したときに変わる。
+    m_WindDirection.reset();
+    if (definition.Wind)
+    {
+        const float radians = DirectX::XMConvertToRadians(definition.Wind->DirectionDegrees);
+        m_WindDirection = DirectX::SimpleMath::Vector2(std::cos(radians), std::sin(radians));
+    }
     for (const StageWeatherType& type : kStageWeatherTypes)
     {
         if (m_Effects.contains(type.Type) || !UsesWeather(definition, type.Type)) continue;
@@ -65,10 +72,9 @@ bool StageWeatherSystem::PrepareEffects(const SceneDefinition& definition, std::
             error = "Stage weather " + preset + ": " + error;
             return false;
         }
-        if (definition.Wind)
+        if (m_WindDirection)
         {
-            const float radians = DirectX::XMConvertToRadians(definition.Wind->DirectionDegrees);
-            effect.SetDirection({std::cos(radians), 0.0f, std::sin(radians)});
+            effect.SetDirection({m_WindDirection->x, 0.0f, m_WindDirection->y});
         }
     }
     return true;
@@ -89,7 +95,7 @@ void StageWeatherSystem::SetWeather(StageWeather weather)
     m_Weather = weather;
 }
 
-void StageWeatherSystem::Update(const DirectX::SimpleMath::Vector3& playerPosition, bool isSandEmissionEnabled)
+void StageWeatherSystem::UpdateParticles(const DirectX::SimpleMath::Vector3& playerPosition, bool isSandEmissionEnabled)
 {
     if (m_Weather == StageWeather::None) return;
     ParticleEffect& effect = m_Effects.at(m_Weather);
@@ -110,4 +116,49 @@ void StageWeatherSystem::Update(const DirectX::SimpleMath::Vector3& playerPositi
     {
         effect.Play(playerPosition);
     }
+}
+
+void StageWeatherSystem::UpdateDust(const AreaLightingSettings& lighting, float deltaTime)
+{
+    if (!IsSandActive()) return;
+
+    // 表示を切っている間も、砂嵐なら模様の流れは進める。
+    const std::optional<DustVeilSettings>& veil = lighting.DustVeil;
+    if (veil && veil->StreakScale > 0.0f)
+    {
+        const float period = DistanceFogSettings::kDustNoisePeriod / veil->StreakScale;
+        m_VeilTravel = std::fmod(m_VeilTravel + veil->Speed * deltaTime, period);
+    }
+
+    const std::optional<DistanceFogSettings>& fog = lighting.DistanceFog;
+    if (fog && fog->DustStrength > 0.0f && fog->DustScale > 0.0f && m_WindDirection)
+    {
+        m_DustOffset += *m_WindDirection * (fog->DustSpeed * deltaTime);
+        const float period = DistanceFogSettings::kDustNoisePeriod / fog->DustScale;
+        m_DustOffset.x = std::fmod(m_DustOffset.x, period);
+        m_DustOffset.y = std::fmod(m_DustOffset.y, period);
+    }
+}
+
+// ===== 細部 =====
+
+void StageWeatherSystem::ApplyFogDust(DistanceFogSettings& fog, bool isEnabled) const
+{
+    fog.DustOffset = m_DustOffset;
+    if (!IsSandActive() || !isEnabled)
+    {
+        fog.DustStrength = 0.0f;
+    }
+}
+
+std::optional<DustVeilSettings> StageWeatherSystem::GetDustVeil(std::optional<DustVeilSettings> veil, bool isEnabled) const
+{
+    if (!IsSandActive() || !isEnabled) return std::nullopt;
+
+    if (veil && m_WindDirection)
+    {
+        veil->WindDirection = *m_WindDirection;
+        veil->Travel = m_VeilTravel;
+    }
+    return veil;
 }
