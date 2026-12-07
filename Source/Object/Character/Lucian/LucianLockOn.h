@@ -8,7 +8,7 @@ class Camera;
 class CharacterBase;
 class ObjectManager;
 
-// ロック対象を選ぶ条件。
+/// ロック対象を選ぶ条件。
 struct LucianLockOnSettings
 {
     float AcquireDistance = 0.0f;
@@ -18,7 +18,7 @@ struct LucianLockOnSettings
     float AttackAssistDistance = 0.0f;
 };
 
-// Lucian が直接所有する。対象は所有せず、Id から毎回検索する。
+/// ロックオン対象を ID で保存する。照準位置が必要なときに対象を探して有効性を確かめる。
 class LucianLockOn final
 {
 public:
@@ -28,12 +28,13 @@ public:
     std::uint64_t GetTargetId() const { return m_TargetId; }
     std::optional<DirectX::SimpleMath::Vector3> GetTargetPosition() const;
     std::optional<DirectX::SimpleMath::Vector3> GetCandidatePosition(const Camera* camera) const;
-    // ロック中なら解除し、未ロックなら画面中央に近い敵を選ぶ。解除・取得のどちらでも true。
+    /// ロック中なら解除する。未ロックなら画面内で中央に最も近い敵を優先し、いなければカメラ前方の敵も探す。
+    /// 解除または取得に成功したら true。
     bool Toggle(const Camera* camera);
-    // 画面上の単位方向を受け取る。対象が変わらなかった時は false。
+    /// 画面上の単位方向を受け取る。対象が変わらなかった時は false。
     bool ChangeTarget(const DirectX::SimpleMath::Vector2& switchDirection, const Camera* camera);
     void Clear() { m_TargetId = 0; }
-    // 対象が失効したフレームに true。死亡・削除時は次の候補も探す。
+    /// 現在の対象が失効した場合に true。対象が死亡または見つからないときは次の候補を探し、距離などの条件を外れた場合は解除する。
     bool Update(const Camera* camera);
 
 private:

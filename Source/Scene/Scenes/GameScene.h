@@ -11,12 +11,12 @@
 
 struct CutsceneSkipSettings;
 
-// ステージと UI を持ち、ステージの終了要求を Scene の切り替えへつなぐ。
+/// ステージと UI を持ち、ステージの終了要求を Scene の切り替えへつなぐ。
 class GameScene final : public SceneBase
 {
 public:
     GameScene() = default;
-    // Editor が検証した配置を受け取り、ファイルを変更せずに再構築する。
+    /// Editor が検証した配置を受け取り、ファイルを変更せずに再構築する。
     GameScene(SceneDefinition definition, std::string sourcePath);
     SceneName GetName() const override { return SceneName::GAME; }
     std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return GetDefinition().BackgroundColor; }
@@ -25,7 +25,7 @@ public:
         if (!GetDefinition().VisualEffects.IsSkyboxEnabled) return nullptr;
         return m_SkyboxTexture.get();
     }
-    // 砂塵の流れた量は、場面の経過時間と関卡の風から決める。
+    /// 描画に使う現在の距離霧。表示が無効なら空を返し、砂嵐中は風で流れた砂塵の位置を反映する。
     std::optional<DistanceFogSettings> GetDistanceFog() const override;
     std::optional<DustVeilSettings> GetDustVeil() const override;
     bool HasFootprintTerrain() const override;
@@ -36,12 +36,12 @@ public:
     void Update(Game& game, float deltaTime) override;
     void UpdateUI(float realDeltaTime) override;
     bool IsGameplayActive() const override { return m_SkipFade == SkipFade::None && m_Stage.IsGameplayActive(); }
-    // 暗転から明けるまではポーズさせない。ポーズ中は更新が止まり、黒が残るため。
+    /// 暗転から明けるまではポーズさせない。ポーズ中は更新が止まり、黒が残るため。
     bool CanPause() const override { return m_SkipFade == SkipFade::None; }
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
 #if defined(_DEBUG)
-    // 編集稿を確定する前に、新しく選んだ天気の素材を確認する。
+    /// 編集稿で使う天気の発射元を準備する。風の変更はステージの再読み込みが必要なため、ここでは準備を省く。
     bool PrepareWeatherChanges(const SceneDefinition& definition, std::string& error)
     {
         // 風素材を変えた編集稿は ApplyChanges が拒否するので、発射元にも取り込まない。

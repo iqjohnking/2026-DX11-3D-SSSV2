@@ -13,7 +13,7 @@
 
 class Shader;
 
-// shader/BulletOrb.hlsli の BulletInstance と同じ 32 バイト。弾一発の描画情報。
+/// shader/BulletOrb.hlsli の BulletInstance と同じ 32 バイト。弾一発の描画情報。
 struct BulletInstanceData
 {
     DirectX::SimpleMath::Vector3 Position;
@@ -26,15 +26,15 @@ struct BulletInstanceData
 };
 static_assert(sizeof(BulletInstanceData) == 32);
 
-// 弾の外見を描く。頂点バッファを使わず、インスタンス配列から鏡頭へ向く四角形を一回の描画命令で描く。
-// 弾の移動や寿命は扱わない。
+/// 弾の外見を描く。頂点バッファを使わず、インスタンス配列から鏡頭へ向く四角形を一回の描画命令で描く。
+/// 弾の移動や寿命は扱わない。
 class BulletRenderer final
 {
 public:
-    // 種類ごとの色は初期化時に GPU へ送り、以後は変更しない。
+    /// 種類ごとの色は初期化時に GPU へ送り、以後は変更しない。
     bool Initialize(const std::vector<BulletStyleSettings>& styles, std::string& error);
     void Shutdown();
-    // 同じ重ね方の弾を一回で HDR 描画先へ描く。Alpha は呼び出し側が奥から手前へ並べておく。
+    /// 同じ重ね方の弾を一回で HDR 描画先へ描く。Alpha は呼び出し側が奥から手前へ並べておく。
     void Draw(std::span<const BulletInstanceData> instances, BulletBlendMode blendMode);
 
 private:

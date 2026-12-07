@@ -6,7 +6,7 @@
 
 #include "Graphics/Particles/ParticleEmitterSettings.h"
 
-// 発射元の作成に使う素材、数値設定、手動発射一回分の個数。
+/// 発射元の作成に使う素材、数値設定、手動発射一回分の個数。
 struct ParticleEmitterData
 {
     // particles.json の emitters の名前。Debug の再読込で、同じ定義から作った発射元を探す。
@@ -19,7 +19,7 @@ struct ParticleEmitterData
     std::size_t BurstCount = 0;
 };
 
-// 爆発などを複数の発射元で構成する。再生状態は保持しない。
+/// 爆発などを複数の発射元で構成する。再生状態は保持しない。
 struct ParticleEffectData
 {
     std::vector<ParticleEmitterData> Emitters;

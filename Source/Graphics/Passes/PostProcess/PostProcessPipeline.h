@@ -13,6 +13,7 @@
 class Camera;
 class Texture;
 
+/// HDR の描画先と後処理用の一時画像を持ち、霧から最終出力までの順序を決める。
 class PostProcessPipeline final
 {
 public:
@@ -21,10 +22,11 @@ public:
     HRESULT BeginScene(Renderer& renderer,
         const std::optional<DirectX::SimpleMath::Color>& backgroundColor = std::nullopt,
         const Camera* camera = nullptr, const Texture* skybox = nullptr);
-    // 不透明物を描いた後、半透明・粒子の前に呼ぶ。深度の距離で描画画像を fogColor へ混ぜる。
-    // fog と veil はどちらかだけでもよい（nullptr は使わない）。両方とも無効なら何もしない。
+    /// 不透明物を描いた後、半透明・粒子の前に呼ぶ。深度の距離で描画画像を fogColor へ混ぜる。
+    /// fog と veil は個別に nullptr で無効にできる。両方が無効なら描画しない。
     HRESULT ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings* fog, const DustVeilSettings* veil,
         const DirectX::SimpleMath::Color& fogColor);
+    /// Bloom、トーンマッピング、色補正、表示用変換を適用し、設定に応じて FXAA を通す。
     HRESULT Execute(Renderer& renderer);
     BloomPass& GetBloomPass() { return m_Bloom; }
     const BloomPass& GetBloomPass() const { return m_Bloom; }

@@ -7,7 +7,7 @@
 
 class Texture;
 
-// 予告範囲を地面へ投影する（地形の起伏に沿う）。全敵人で共用し、外観は assets/settings/attack_warning.json、半径・色・表示する時間は攻撃側が決める。
+/// 地形の起伏に沿って攻撃範囲を地面へ投影する。共通の外観は assets/settings/attack_warning.json、半径や色、表示の進み具合は呼び出し側が渡す。
 class GroundAttackWarning final : public ObjectBase
 {
 public:

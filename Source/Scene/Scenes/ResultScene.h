@@ -2,7 +2,7 @@
 
 #include "Scene/SceneBase.h"
 
-// 結果背景を表示し、タイトルへ戻る操作を受け取る。
+/// 結果背景を表示し、タイトルへ戻る操作を受け取る。
 class ResultScene final : public SceneBase
 {
 public:

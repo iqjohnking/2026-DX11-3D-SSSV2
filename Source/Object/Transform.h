@@ -6,7 +6,7 @@
 #include <optional>
 #include <SimpleMath.h>
 
-// 座標系に依存しない SRT の値。
+/// 拡縮・回転・移動を表す値。親子関係は TransformNode が持つ。
 class Transform final
 {
 public:
@@ -14,7 +14,7 @@ public:
     const DirectX::SimpleMath::Vector3& GetRotation() const { return m_Rotation; }
     const DirectX::SimpleMath::Vector3& GetScale() const { return m_Scale; }
     void SetPosition(const DirectX::SimpleMath::Vector3& value) { m_Position = value; }
-    // 回転はラジアン。X: pitch、Y: yaw、Z: roll。
+    /// 回転はラジアン。X: pitch、Y: yaw、Z: roll。
     void SetRotation(const DirectX::SimpleMath::Vector3& value) { m_Rotation = value; }
     void SetScale(const DirectX::SimpleMath::Vector3& value) { m_Scale = value; }
     DirectX::SimpleMath::Matrix GetRotationMatrix() const
@@ -34,7 +34,7 @@ public:
         return local * parentWorld;
     }
 
-    // 親の拡大率が一様なら、合成してもせん断は生じない。
+    /// 正の一様拡縮を持つ親の下で、ローカル姿勢をワールド姿勢へ合成する。
     static Transform Compose(const Transform& local, const Transform& parent)
     {
         using DirectX::SimpleMath::Vector3;
@@ -89,7 +89,7 @@ private:
 };
 
 
-// シーンの物体、骨の取付点、ワールドに残す描画要素で同じ座標の計算を使う。
+/// シーンの物体、骨の取付点、ワールドに残す描画要素で同じ座標の計算を使う。
 class TransformNode final
 {
 public:
@@ -124,7 +124,7 @@ public:
         m_LocalMatrix.reset();
     }
 
-    // 骨や描画の姿勢は分解せず、そのまま合成する。
+    /// ローカル行列をそのまま保存する。ワールド行列を求めるときに親の行列と合成する。
     void SetLocalMatrix(const DirectX::SimpleMath::Matrix& local) { m_LocalMatrix = local; }
     DirectX::SimpleMath::Matrix GetLocalMatrix() const
     {

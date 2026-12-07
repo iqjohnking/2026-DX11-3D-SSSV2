@@ -1,3 +1,7 @@
+/// @file
+/// @brief モデル描画の入出力、材質、光源、骨行列の GPU レイアウトを共有する。
+
+/// @cond HLSL_IMPLEMENTATION
 #ifndef TOON_COMMON_INCLUDED
 #define TOON_COMMON_INCLUDED
 
@@ -88,3 +92,5 @@ cbuffer BoneBuffer : register(b2)
 #include "Outline.hlsli"
 
 #endif
+
+/// @endcond

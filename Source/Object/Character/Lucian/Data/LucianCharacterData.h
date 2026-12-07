@@ -12,7 +12,7 @@
 #include "Object/Character/Lucian/Equipment/LucianSwordSlashes.h"
 #include "Object/Character/Lucian/Equipment/LucianSword.h"
 
-// スカートの布、骨のばね、脚の衝突。半径はモデル空間、余白は肌から離す距離。
+/// スカートの布、骨のばね、脚との衝突の設定。脚のカプセルには半径に余白を足し、モデルの拡縮を掛ける。
 struct LucianSkirtSettings
 {
     float ThighRadius = 0.0f;
@@ -26,7 +26,7 @@ struct LucianSkirtSettings
     BoneSpringSettings Spring{};
 };
 
-// Just の球半径は Body の半径に倍率を掛ける。
+/// Just の球半径は Body の半径に倍率を掛ける。
 struct LucianJustEvadeSettings
 {
     float RadiusScale = 1.0f;
@@ -37,7 +37,8 @@ struct LucianJustEvadeSettings
     float SlowSeconds = 0.0f;
 };
 
-// 空中重攻撃の着地爆発。足元の高さから Height まで上がる円柱で、中心は主役の前方 ForwardOffset。
+/// 空中重攻撃の着地爆発。足元から Height の半分だけ上、ForwardOffset だけ前に縦カプセルを置く。
+/// Height が直径より小さい場合は、Radius の球になる。
 struct LucianAirHeavyShockwaveSettings
 {
     float ForwardOffset = 0.0f;
@@ -46,7 +47,7 @@ struct LucianAirHeavyShockwaveSettings
     AttackSettings Attack;
 };
 
-// 無人機を掴んだときの体の傾き。速度の変化に合わせて傾ける。
+/// 無人機を掴んだときの体の傾き。速度の変化に合わせて傾ける。
 struct LucianDroneHoldSwaySettings
 {
     float MaxDegrees = 0.0f;
@@ -54,6 +55,7 @@ struct LucianDroneHoldSwaySettings
     float RatePerSecond = 0.0f;
 };
 
+/// 走行中の横加速度から傾きを求め、腰と背骨へ分けるための調整値。
 struct LucianRunLeanSettings
 {
     bool operator==(const LucianRunLeanSettings&) const = default;
@@ -67,7 +69,7 @@ struct LucianRunLeanSettings
     float HipsShare = 0.0f;
 };
 
-// 死亡演出の淡化開始位置と、粒子の発射位置。
+/// 死亡演出のフェード開始比率と、粒子の種類、発射位置、発射間隔と時間。
 struct LucianDeathSettings
 {
     float FadeStartRatio = 1.0f;
@@ -77,7 +79,7 @@ struct LucianDeathSettings
     DirectX::SimpleMath::Vector3 EffectOffset{};
 };
 
-// 接地の種類ごとに使う単発エフェクト。空の項目は発射しない。
+/// 接地の種類ごとに使う単発エフェクト。空の項目は発射しない。
 struct LucianFootContactEffectSettings
 {
     std::string Jog;
@@ -87,7 +89,7 @@ struct LucianFootContactEffectSettings
     float DashSpacing = 0.0f;
 };
 
-// assets/settings/lucian.json から読み込む Lucian の調整値一式。
+/// assets/settings/lucian.json から読み込む Lucian の調整値一式。
 struct LucianCharacterData
 {
     int MaxHealth = 1;

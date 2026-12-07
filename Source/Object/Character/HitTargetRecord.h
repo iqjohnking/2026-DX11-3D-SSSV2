@@ -5,7 +5,7 @@
 #include <span>
 #include <vector>
 
-// 一回の攻撃に関わった相手の Id の記録。同じ攻撃で同じ相手へ二度当てない、回避された相手を外す、などに使う。
+/// 一回の攻撃に関わった相手の Id の記録。同じ攻撃で同じ相手へ二度当てない、回避された相手を外す、などに使う。
 class HitTargetRecord final
 {
 public:

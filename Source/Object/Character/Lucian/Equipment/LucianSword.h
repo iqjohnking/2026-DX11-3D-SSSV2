@@ -19,7 +19,7 @@ class LucianSwordTrail;
 struct BoundingCapsule;
 struct AlphaDitherParams;
 
-// 骨に剣を取り付ける位置（ソケット）。位置は骨基準、角度は度。
+/// 骨に剣を取り付ける位置（ソケット）。位置は骨基準、角度は度。
 struct LucianSwordSocket
 {
     std::string Bone;
@@ -27,7 +27,7 @@ struct LucianSwordSocket
     DirectX::SimpleMath::Vector3 RotationDegrees{};
 };
 
-// 握持と背中収納のソケット。調整値は assets/settings/lucian.json に置く。
+/// 握持と背中収納のソケット。調整値は assets/settings/lucian.json に置く。
 struct LucianSwordSettings
 {
     LucianSwordSocket HandSocket;
@@ -38,11 +38,11 @@ struct LucianSwordSettings
     std::string HitEffect;
 };
 
-// Lucian が所有する近接武器。本体から受け取った骨の姿勢へ取り付ける。
+/// Lucian が所有する近接武器。本体から受け取った骨の姿勢へ取り付ける。
 class LucianSword final
 {
 public:
-    // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
+    /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     bool Initialize(const Skeleton& skeleton, const LucianSwordSettings& settings, std::string& error);
     void Update(
@@ -51,25 +51,26 @@ public:
         const DirectX::SimpleMath::Matrix& backNodeModel,
         bool isInCombatMode,
         float deltaTime);
-    // 次の Update で軌跡を引く強度。nullopt なら今の一本を閉じる。攻撃判定窓を持つ Lucian が毎フレーム決める。
+    /// 軌跡の強度を設定する。次に時間が進む更新で使い、nullopt なら今の軌跡の記録を終える。
     void SetTrailStrength(std::optional<HitStrength> strength) { m_TrailStrength = strength; }
-    // 剣身に沿ったカプセル。radius は動作ごとの太さ（ワールド単位）。姿勢が未確定か太さが不正なら false で、出力を変更しない。
+    /// 剣身に沿ったワールド座標のカプセルを求める。radius には主役の最大軸の拡縮率を掛ける。
+    /// 剣の姿勢が未確定か半径が不正なら false を返し、出力を変更しない。
     bool TryGetBladeCapsule(float radius, BoundingCapsule& outCapsule) const;
-    // 斬撃の向き（正規化済み）。切っ先の移動方向で、止まっている間と抜刀直後は剣身の向き（刀根から切っ先）。
+    /// 斬撃の単位方向。切っ先が十分に動いていれば速度の方向、そうでなければ剣身の根元から切っ先への方向を返す。剣身が短すぎる場合はワールドの前方を返す。
     DirectX::SimpleMath::Vector3 GetSwingDirection() const;
-    // 剣は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、独自の設定は持たない。
+    /// 剣は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、独自の設定は持たない。
     void Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const DirectX::SimpleMath::Matrix& visualOffset);
     void DrawShadow(const DirectX::SimpleMath::Matrix& visualOffset);
-    // 本体と別の姿勢（反撃の分身など）に同じ剣を描く。pose は拡縮を含まないワールドの姿勢。
+    /// 分身のワールド姿勢 poses に剣のモデル固有の拡縮を加えて描く。
     void DrawCopies(std::span<const DirectX::SimpleMath::Matrix> poses, const AlphaDitherParams& alphaDither, float cameraOpacity);
     void DrawCopiesShadow(std::span<const DirectX::SimpleMath::Matrix> poses);
-    // pose の剣身を軌跡へ加える。streamId ごとに別の一本として引く（0 は本体の剣）。
+    /// pose の剣身を軌跡へ加える。streamId ごとに別の一本として引く（0 は本体の剣）。
     void AddTrailSample(const DirectX::SimpleMath::Matrix& pose, std::uint64_t streamId);
     void EndTrail(std::uint64_t streamId);
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }
-    // 軌跡の寿命は延長しない。軌跡は ObjectManager が所有する。
+    /// ObjectManager が管理する軌跡を弱参照で登録する。
     void SetTrail(const std::shared_ptr<LucianSwordTrail>& trail) { m_Trail = trail; }
-    // 剣に貼る特效の姿勢。localOffset は剣身の根元からの剣の局部座標。向きは局所 Y が刀身方向（根元から切っ先）。
+    /// 剣に貼るエフェクトの姿勢。localOffset は剣身の根元からの剣の局部座標。向きは局所 Y が刀身方向（根元から切っ先）。
     void GetEffectPose(const DirectX::SimpleMath::Vector3& localOffset, DirectX::SimpleMath::Vector3& outPosition,
         DirectX::SimpleMath::Quaternion& outRotation) const;
     int GetHandNodeIndex() const { return m_HandNodeIndex; }

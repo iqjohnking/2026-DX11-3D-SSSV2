@@ -10,7 +10,7 @@ class GizmoDrawer;
 class SceneEditor;
 struct SceneViewportPointer;
 
-// 一つの角を編集中だけ保持し、確定時に既存形式の経路点へ変換する。
+/// 一つの角を編集中だけ保持し、確定時に既存形式の経路点へ変換する。
 class SceneRailCornerTool final
 {
 public:

@@ -16,9 +16,9 @@ struct EnemyRobotAnimationDefinition
     std::vector<AnimationEventMarker> Events;
 };
 
-// 各動作の素材・表示定義を値で保持する。イベント位置はクリップ内の 0～1。
-// Shoot の "Shoot" は発射位置の通知だけで、弾の生成は未実装。"ShootEnd"・"DamageEnd" は行動側が硬直を終える通知で、
-// ループでも最初の通知で終了する。"DeathRemove" は削除を予約する時刻。
+/// 各動作の素材・表示定義を値で保持する。イベント位置はクリップ内の 0～1。
+/// 射撃中に Shoot を受け取ると弾の発射処理を呼ぶ。ShootEnd と DamageEnd は各動作の終了に使う。
+/// DeathRemove は死亡時の削除を予約する。
 struct EnemyRobotAnimationDefinitionSet
 {
     static constexpr const char* kDirectory = "assets/model/samgrady_mech_low_poly/converted/";
@@ -32,7 +32,7 @@ struct EnemyRobotAnimationDefinitionSet
     EnemyRobotAnimationDefinition Damage;
     EnemyRobotAnimationDefinition Death;
 
-    // 定義のない状態は nullptr。Idle へ暗黙に置き換えない。
+    /// 定義のない状態は nullptr。Idle へ暗黙に置き換えない。
     const EnemyRobotAnimationDefinition* Find(EnemyRobotAnimationState state) const
     {
         switch (state)

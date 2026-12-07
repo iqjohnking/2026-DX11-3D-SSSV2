@@ -1,3 +1,9 @@
+/// @file
+/// @brief 精密回避の残像を設定色で描く。不透明度は描画インスタンスの Tint.a から受け取る。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 // 精密回避の残像。面を設定色の単色（簡易の陰影つき）で半透明に描き、外輪郭は設定色で描く。
 // 不透明度は InstanceOverride の Tint.a。見た目はここだけを差し替えて調整する。
 #include "common.hlsl"
@@ -24,3 +30,5 @@ float4 main(in PixelInput input) : SV_Target
     float3 baseLit = InstanceTint.rgb;
     return float4(baseLit * (Light.Diffuse.rgb * halfLambert + Light.Ambient.rgb) + Material.Emissive.rgb, alpha);
 }
+
+/// @endcond

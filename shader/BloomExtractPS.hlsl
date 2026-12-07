@@ -1,3 +1,9 @@
+/// @file
+/// @brief 輝度または RGB の最大成分を使い、閾値を超えた明るさを Bloom 用に抽出する。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 #include "BloomCommon.hlsli"
 
 float4 main(float4 position : SV_POSITION) : SV_TARGET
@@ -10,3 +16,5 @@ float4 main(float4 position : SV_POSITION) : SV_TARGET
     const float weight = max(brightness - Threshold, 0.0f) / max(brightness, 0.0001f);
     return float4(color * weight, 1.0f);
 }
+
+/// @endcond

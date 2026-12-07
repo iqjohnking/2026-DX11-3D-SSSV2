@@ -9,7 +9,7 @@
 class EnemyRobotBase;
 struct StageCollisionData;
 
-// 移動・攻撃・被弾と死亡の行動状態を実行する。どの行動を選ぶかは AI 層が決める。
+/// 移動・攻撃・被弾と死亡の行動状態を実行する。どの行動を選ぶかは AI 層が決める。
 class EnemyRobotActionControllerBase
 {
 public:
@@ -19,14 +19,16 @@ public:
     virtual ~EnemyRobotActionControllerBase() = default;
     explicit EnemyRobotActionControllerBase(EnemyRobotBase& character);
     State GetState() const { return m_State; }
-    // AI 層や明示要求からの開始要求。被弾・死亡は体力側の通知だけから始まる。
+    /// AI などから通常行動の開始を要求する。被弾と死亡への遷移は OnDamaged と OnDeath で受け付ける。
     bool TryStart(State state);
-    // 移動系の動作が向かう位置。待機・射撃中は向きだけを合わせる。標的がいない場合は std::nullopt。
+    /// 移動時に優先するワールド方向。std::nullopt なら、目標位置がある場合だけそちらに向かう。
     void SetMoveDirection(const std::optional<DirectX::SimpleMath::Vector3>& direction) { m_MoveDirection = direction; }
+    /// 移動先のワールド座標。待機・射撃中はこの位置に向くだけ。目標がなければ std::nullopt。
     void SetMoveTarget(const std::optional<DirectX::SimpleMath::Vector3>& position) { m_MoveTarget = position; }
     virtual void Update(const StageCollisionData& collision, float deltaTime);
-    // 被弾と死亡の通知。行動終了は正式なアニメーションイベントで判断する。
+    /// 被弾動作を開始する。DamageEnd を受け、ノックバックが終わって接地すると次の行動へ移れる。
     void OnDamaged();
+    /// 死亡動作を開始する。DeathRemove の通知で削除を予約する。
     void OnDeath();
     virtual void OnAnimationEvent(const AnimationPlaybackEvent& event);
 

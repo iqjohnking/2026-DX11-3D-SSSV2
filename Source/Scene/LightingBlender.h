@@ -2,19 +2,19 @@
 
 #include "Scene/Stage/Area/AreaSettings.h"
 
-// 場面が描画に使う光源・霧の現在値を持ち、目標へ指定秒数で近づける。どの光源を使うかは決めない。
+/// 場面が描画に使う光源、Toon、距離霧と砂の薄幕を、指定された目標へ時間をかけて切り替える。
 class LightingBlender final
 {
 public:
-    // 漸変せずに切り替える。
+    /// 漸変せずに切り替える。
     void Reset(const AreaLightingSettings& lighting);
-    // 現在の値から target へ seconds 秒で移る。0 以下は即時。
+    /// 現在の値から target へ seconds 秒で移る。0 以下または有限でない時間を指定した場合は即時。
     void BlendTo(const AreaLightingSettings& target, float seconds);
     void Update(float deltaTime);
     const AreaLightingSettings& GetCurrent() const { return m_Current; }
-    // 直接書き換えた値は、漸変中なら次の Update で上書きされる。
+    /// 直接書き換えた値は、漸変中なら次の Update で上書きされる。
     AreaLightingSettings& GetCurrent() { return m_Current; }
-    // 霧が片方にだけある場合は、無い側を濃さ 0 の同じ霧として補間する。
+    /// 光源と空気の効果を補間する。距離霧や砂の薄幕が片方だけにある場合は、もう片方を濃さ 0 として混ぜる。
     static AreaLightingSettings Lerp(const AreaLightingSettings& from, const AreaLightingSettings& to, float t);
 
 private:

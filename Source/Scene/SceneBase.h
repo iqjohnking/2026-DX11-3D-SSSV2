@@ -16,7 +16,7 @@ class InputActions;
 class SpriteUI;
 class Texture;
 
-// 場面の初期配置と遷移条件を担当し、オブジェクトと各システムは Game が管理する。
+/// 場面の初期化、更新、演出と UI の共通入口。ワールドの更新と描画の順序は Game が決める。
 class SceneBase
 {
 public:
@@ -29,28 +29,31 @@ public:
     virtual const Texture* GetSkyboxTexture() const { return nullptr; }
     virtual std::optional<DistanceFogSettings> GetDistanceFog() const { return std::nullopt; }
     virtual std::optional<DustVeilSettings> GetDustVeil() const { return std::nullopt; }
-    // 足跡を描く地形がある場面か。false の場面では Game が足跡の更新と描画を省く。
+    /// 足跡を描ける地形があるかを返す。false の場合は Game が足跡マップの更新と描画への適用を省く。
     virtual bool HasFootprintTerrain() const { return false; }
     virtual bool IsFootprintDrawingEnabled() const { return false; }
-    // 派生 Scene は自身の配置を読み込む。光源は関卡配置の profile が正式な設定元。
+    /// 場面を初期化する。必要な配置や素材は派生クラスが用意する。既定の実装は何も作らず成功する。
     virtual bool Initialize(Game& game, std::string& error);
     virtual void Update(Game& game, float deltaTime);
-    // UI の演出はゲーム時間倍率の影響を受けない。
+    /// UI の演出はゲーム時間倍率の影響を受けない。
     virtual void UpdateUI(float realDeltaTime) { (void)realDeltaTime; }
     virtual bool IsGameplayActive() const { return true; }
-    // false の間はポーズメニューを開かない。
+    /// false の間はポーズメニューを開かない。
     virtual bool CanPause() const { return true; }
     virtual void UpdatePresentation(Game& game, float realDeltaTime) { (void)game; (void)realDeltaTime; }
-    // Game が後処理後の UI 描画段階で呼ぶ。文字は既存の文字パスへ提出する。
+    /// Game が後処理後の UI 描画段階で呼ぶ。場面に必要な UI は派生クラスが描く。
     virtual void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) { (void)game; (void)renderer; (void)camera; (void)input; }
-    // 重い素材だけを先に読む。世界のオブジェクトやカメラは Initialize で作る。
+    /// Initialize の前に素材の事前読み込みが必要かを返す。
     virtual bool IsPreloadRequired() const { return false; }
+    /// 素材を先に読み込む。世界のオブジェクトやカメラは Initialize で作る。
     virtual bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
-    // 描画に使う現在の光源と霧（漸変の途中を含む）。直接書き換えた値は、漸変中なら上書きされる。
+    /// 現在の平行光源。直接書き換えた値は光源の漸変中に上書きされる。
     DirectionalLightSettings& GetDirectionalLight() { return m_Lighting.GetCurrent().Directional; }
+    /// 現在の平行光源。漸変中はその時点の値を返す。
     const DirectionalLightSettings& GetDirectionalLight() const { return m_Lighting.GetCurrent().Directional; }
     ToonSettings& GetToonSettings() { return m_Lighting.GetCurrent().Toon; }
     const ToonSettings& GetToonSettings() const { return m_Lighting.GetCurrent().Toon; }
+    /// 光源・Toon・霧を含む、現在の描画用設定。
     const AreaLightingSettings& GetLighting() const { return m_Lighting.GetCurrent(); }
 
 protected:

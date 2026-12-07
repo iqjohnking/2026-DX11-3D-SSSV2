@@ -8,7 +8,7 @@
 // AssimpModelLoaderがモデルファイルから取得した画像のパスやデータをModelData内で保持し、
 // 後でGPUテクスチャを生成するTextureへ渡すための構造体。
 
-// GPU リソースを持たない画像の入力データ。内蔵画像のバイト列はこの構造体が所有する。
+/// GPU リソースを持たない画像の入力データ。内蔵画像のバイト列はこの構造体が所有する。
 struct TextureSource
 {
     enum class Kind

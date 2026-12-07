@@ -10,12 +10,12 @@ class Renderer;
 class GamepadIcons;
 struct UiTextData;
 
-// 演出中に右下へ出す長押しの提示と、飛ばす時の暗転を描く。進み具合は GameScene が持つ。
+/// 演出中に右下へ出す長押しの提示と、飛ばす時の暗転を描く。進み具合は GameScene が持つ。
 class CutsceneSkipUI final
 {
 public:
     bool Initialize(const CutsceneSkipUISettings& settings, std::string& error);
-    // deniedElapsed は飛ばせない演出で押してからの秒数。値がある間は X 付きで揺らす。
+    /// スキップできない演出では、押してからの deniedElapsed が設定時間に達するまで、操作アイコンと × 印を揺らして表示する。
     void DrawPrompt(Renderer& renderer, GamepadIcons& icons, const UiTextData& texts, float scale,
         std::optional<float> promptElapsed, bool isSkipAllowed, float holdProgress, std::optional<float> deniedElapsed);
     void DrawFade(Renderer& renderer, float alpha);

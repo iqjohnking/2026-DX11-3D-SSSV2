@@ -13,6 +13,7 @@
 #include "Graphics/Animation/AnimationPlaybackEvent.h"
 #include "Object/Character/Lucian/Animation/LucianAnimationDefinition.h"
 
+/// プレイヤーの正式な動作状態。表示するアニメーションの種類とは別に管理する。
 enum class LucianActionState
 {
     Locomotion, CombatIdle, RunTurn180, DashForward, DashBackward,
@@ -23,19 +24,20 @@ enum class LucianActionState
     Count,
 };
 
-// Phaseの終了条件。TimeAndStop は時間を過ぎ、素材が停止位置（StopClipRatio）に達したら終える（JSON は "TimeAndHold"）。
-// Input／Grounded／TimeAndStop／Hold は全体の長さが未確定なので、Action全体の進度を持たない。
-// Hold はActionを始めた入力を放し、素材が停止位置に達したら終える。
-// SlowMotion は精密回避のスロー残り時間を使い、独立した秒数を持たない。
+/// Phaseの終了条件。TimeAndStop は時間を過ぎ、素材が停止位置（StopClipRatio）に達したら終える（JSON は "TimeAndHold"）。
+/// Input／Grounded／TimeAndStop／Hold は全体の長さが未確定なので、Action全体の進度を持たない。
+/// Hold はActionを始めた入力を放し、素材が停止位置に達したら終える。
+/// SlowMotion は精密回避のスロー残り時間を使い、独立した秒数を持たない。
 enum class LucianPhaseEnd { Animation, Time, Grounded, Input, TimeAndStop, Hold, SlowMotion };
 enum class LucianPhase { Main, Recovery, Rise, Hover, Fall, Landing, Charge };
 
+/// 動作の一段階に対応する再生範囲、時間、終了条件と移動の設定。
 struct LucianActionPhaseSettings
 {
     bool IsValid() const;
     bool IsSpinLeanDegreesValid() const;
     float GetDurationSeconds(float fullClipSeconds) const;
-    // 終わる時刻が決まるPhaseの長さ（先行表示の基準）。入力待ち・接地・溜めなどは nullopt。
+    /// 先行表示に使う段階の長さ。TimeAndStop は指定時間と停止位置に到達する時間の長い方を返す。入力待ち・接地・溜めは nullopt。
     std::optional<float> GetFixedEndSeconds(float fullClipSeconds) const;
     LucianPhase Phase = LucianPhase::Main;
     LucianAnimationState Animation = LucianAnimationState::Count;
@@ -60,7 +62,7 @@ struct LucianActionPhaseSettings
     }
 };
 
-// 時間の基準と値は一組だけ持つ。保存位置から基準を推測しない。
+/// 動作イベントの時刻の単位。動作全体の比率、段階の比率または秒数、素材の再生位置から選ぶ。
 enum class LucianEventTime { ActionRatio, PhaseRatio, PhaseSeconds, ClipRatio };
 using LucianEventRepeat = AnimationEventRepeat;
 
@@ -78,6 +80,7 @@ std::string_view GetLucianActionEventResourceName(std::string_view name);
 
 enum class LucianEffectAttach { Character, Sword };
 
+/// 設定した再生位置を通過したときに実行する動作イベント。
 struct LucianActionEventDefinition
 {
     bool IsValid(const std::vector<LucianActionPhaseSettings>& phases) const;
@@ -94,8 +97,9 @@ struct LucianActionEventDefinition
     float LingerSeconds = 0.0f;
 };
 
-// Camera: イベントが始める運鏡。ゲーム時間で進み、混合はどちらも smoothstep。
-// Action が終わる（中断を含む）と、残りの維持時間を飛ばして今の重みから退出する。退出 0 秒は即座に戻る。
+/// Camera: イベントが始める運鏡。ゲーム時間で進み、混合はどちらも smoothstep。
+/// 維持時間が過ぎるか動作が終わると退出する。退出が 0 秒なら次の運鏡更新で重みが 0 になる。
+/// 前方回避からそのまま走る場合、IsHeldThroughRun の運鏡は走行終了まで保つ。
 struct LucianCameraShotSettings
 {
     CameraShotOffset Offset;
@@ -108,7 +112,8 @@ struct LucianCameraShotSettings
     bool IsHeldThroughRun = false;
 };
 
-// 接続規則が有効な時間の範囲。Phase がなければAction全体の進度、指定時はそのPhaseの進度（0～1）を使う。
+/// 接続規則が有効な範囲。Phase がなければ動作全体、指定時はその段階の進度（0～1）を使う。
+/// 終了時刻が未定の段階には、その段階全体を指定する。
 struct LucianActionWindowSettings
 {
     bool IsValid(const std::vector<LucianActionPhaseSettings>& phases) const;
@@ -122,9 +127,9 @@ struct LucianActionWindowSettings
 // 接続規則の入力。Pressed は押した瞬間、Held は押し続けている間、Move は移動入力がある間（歩き指定を除く）。
 enum class LucianTransitionInput { LightAttackPressed, LightAttackHeld, HeavyAttackPressed, JumpPressed, JumpHeld, DashPressed, JustEvadeSucceeded, Move };
 
-// 「この時間の範囲で、この入力があり、条件を満たせば Target へ移る」という一行。
-// 規則の一覧は上から順に試し、最初に始まった（または先行入力として保存した）規則で終える。上の行ほど優先。
-// 移った先のActionが自身で持つ条件（二段ジャンプの残り回数など）は、そのActionの CanStart が確かめる。
+/// 「この時間の範囲で、この入力があり、条件を満たせば Target へ移る」という一行。
+/// 規則の一覧は上から順に試し、最初に始まった（または先行入力として保存した）規則で終える。上の行ほど優先。
+/// 移った先のActionが自身で持つ条件（二段ジャンプの残り回数など）は、そのActionの CanStart が確かめる。
 struct LucianTransitionRule
 {
     // phases は規則を持つActionのPhase。通常状態の規則（FreeTransitions）は nullptr で、時間の範囲を持たない。
@@ -141,7 +146,7 @@ struct LucianTransitionRule
     float HoldSeconds = 0.0f;
 };
 
-// Hold Phaseを放したときの攻撃。MinSeconds 以上押し続けた最後のPhaseを使い、どれにも届かなければActionの Attack を使う。
+/// 溜めを放した時、MinSeconds に達した最後の溜め段階の攻撃を使う。どれにも届かなければ Action の Attack を使う。
 struct LucianChargeLevelSettings
 {
     float MinSeconds = 0.0f;
@@ -225,7 +230,7 @@ struct LucianJustEvadeAttackSettings
     float EnemyFallSeconds = 0.0f;
 };
 
-// 各Actionの完全な設定を保持する集合。値は LucianDataLoader がデータファイルから作る。
+/// 各Actionの完全な設定を保持する集合。値は LucianDataLoader がデータファイルから作る。
 struct LucianActionSettingsSet
 {
     // 全Actionの範囲と相互条件を確認する。

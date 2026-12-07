@@ -308,12 +308,12 @@
     },
     "runLean": {
         "minSpeed": 3.0,
-        "turnDeadZoneDegreesPerSecond": 5.0,
-        "degreesPerLateralAcceleration": 1.0,
+        "turnDeadZoneDegreesPerSecond": 3.5,
+        "degreesPerLateralAcceleration": 1.15,
         "maxDegrees": 25.0,
         "leanRatePerSecond": 22.0,
         "returnRatePerSecond": 12.0,
-        "hipsShare": 0.4
+        "hipsShare": 0.45
     },
     "earSpring": {
         "stiffness": 180.0,

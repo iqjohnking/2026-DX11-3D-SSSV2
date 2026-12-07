@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-// 建物の共通画像を左上から数える。右端と下端のマスも選択範囲に含む。
+/// 建物の共通画像を左上から数える。右端と下端のマスも選択範囲に含む。
 struct AtlasCellRect
 {
     int Left = 0;
@@ -10,6 +10,7 @@ struct AtlasCellRect
     bool operator==(const AtlasCellRect&) const = default;
 };
 
+/// 平台の上面と側面に使うアトラス領域と、一マスのワールド寸法。
 struct PlatformAtlasSettings
 {
     static constexpr int kGridSize = 8;

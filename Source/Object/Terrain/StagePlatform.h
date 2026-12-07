@@ -3,7 +3,7 @@
 #include "Object/Terrain/StageTerrainBase.h"
 #include "Graphics/Model/BoxMesh.h"
 
-// 上面・下面・側面を持つ箱形地形。足場や壁として使う。
+/// 上面・下面・側面を持つ箱形地形。足場や壁として使う。
 class StagePlatform : public StageTerrainBase
 {
 public:

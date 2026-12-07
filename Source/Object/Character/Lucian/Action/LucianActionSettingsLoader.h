@@ -5,14 +5,14 @@
 
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 
-// lucian.json の Action 部分（actionDefaults・phaseDefaults・actions・freeTransitions・cameraShots）と型の変換。
-// ファイルの読み書き、形式の版、音や粒子の存在確認は LucianDataLoader が行う。
+/// lucian.json の Action 部分（actionDefaults・phaseDefaults・actions・freeTransitions・cameraShots）と型の変換。
+/// ファイルの読み書き、形式の版、音や粒子の存在確認は LucianDataLoader が行う。
 namespace LucianActionSettingsLoader
 {
-    // legacyCounter は旧形式（版 10）の根にあった justEvadeAttack。新形式では null。
+    /// legacyCounter は旧形式（版 10）の根にあった justEvadeAttack。新形式では null。
     LucianActionSettingsSet Read(const nlohmann::json& document, const nlohmann::json& legacyCounter, const std::string& context);
 #if defined(_DEBUG)
-    // Action 部分を書き換える。各項目は defaults との差分だけを書く。
+    /// 動作の設定、通常時の接続規則、運鏡を JSON に書く。動作と各段階の共通値は defaults を使う。
     void Write(nlohmann::ordered_json& document, const LucianActionSettingsSet& actionSettingsSet);
 #endif
 }

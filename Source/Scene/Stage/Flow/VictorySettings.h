@@ -4,7 +4,7 @@
 #include "Camera/VictoryCameraSettings.h"
 #include "Object/Character/VictoryAnimationSettings.h"
 
-// 場面が開始する勝利演出。値は assets/settings/victory.json から読む。
+/// 場面が開始する勝利演出。値は assets/settings/victory.json から読む。
 struct VictorySettings
 {
     std::string Sound;

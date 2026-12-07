@@ -22,13 +22,13 @@ class Shader;
 class CollisionSystem;
 class ObjectManager;
 
-// ロボット型の敵の抽象基底。資源・行動・アニメーション・判定・描画を協調する。
-// 行動の選び方（AI）と射撃時の処理は派生クラスが決める。
+/// ロボット型の敵の抽象基底。資源・行動・アニメーション・判定・描画を協調する。
+/// 行動の選び方（AI）と射撃時の処理は派生クラスが決める。
 class EnemyRobotBase : public EnemyBase
 {
 public:
     void SetDefeatListener(std::function<void(std::uint64_t)> listener) { m_DefeatListener = std::move(listener); }
-    // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
+    /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(bool isMelee, const std::atomic_bool& cancelled, std::string& error);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
@@ -41,24 +41,24 @@ public:
     EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() { return m_AnimationDefinitions; }
     const EnemyRobotAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
     const EnemyRobotActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
-    // 足元から体の高さの半分だけ上の位置。
+    /// 足元から体の高さの半分だけ上の位置。
     DirectX::SimpleMath::Vector3 GetBodyCenter() const;
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
     virtual bool Initialize(std::string& error);
     void SetActive(bool isActive) override;
     void OnTransformApplied() override;
     void Update(float deltaTime) override;
-    // 打ち上げ中は受撃のまま、行動と AI を止める。
+    /// 生存中は被弾動作に切り替える。打ち上げ中は行動と AI の毎フレーム処理を止め、移動とアニメーションは更新する。
     void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f) override;
     void Draw() override;
     void DrawShadow() override;
-    // 敵は避障・遮蔽・距離フェードの対象なので、カメラ設定と遮蔽の不透明度を持つ。
+    /// 敵は避障・遮蔽・距離フェードの対象なので、カメラ設定と遮蔽の不透明度を持つ。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 
 protected:
     // 最大体力は Initialize で設定ファイルから設定する。
     explicit EnemyRobotBase(bool isMelee);
-    // 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
+    /// 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
     virtual bool InitializeVariant(EnemyRobotData& outData, std::string& error) = 0;
     // 骨格とアニメーションが揃った後に、派生型のモデル用エフェクトを初期化する。
     virtual bool InitializeModelEffects(const Skeleton&, std::string&) { return true; }

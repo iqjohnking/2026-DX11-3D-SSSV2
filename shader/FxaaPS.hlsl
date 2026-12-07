@@ -1,3 +1,9 @@
+/// @file
+/// @brief 周辺の明度差から輪郭を検出し、輪郭に沿ってサンプルを混ぜる。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 Texture2D InputTexture : register(t0);
 SamplerState LinearSampler : register(s0);
 
@@ -57,3 +63,5 @@ float4 main(float4 position : SV_POSITION) : SV_TARGET
     const float lumaB = Luma(rgbB);
     return float4((lumaB < lumaMin || lumaB > lumaMax) ? rgbA : rgbB, 1.0f);
 }
+
+/// @endcond

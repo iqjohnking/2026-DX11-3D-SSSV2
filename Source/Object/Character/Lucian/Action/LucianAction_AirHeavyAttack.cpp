@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 空中重攻撃の落下、接地時の処理と終了アニメーションへの遷移を扱う。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <algorithm>
 

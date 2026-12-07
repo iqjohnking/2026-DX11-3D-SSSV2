@@ -17,17 +17,17 @@ class GameScene;
 class ShadowMapPass;
 class PostProcessPipeline;
 
-// 一つの一覧と Inspector が共用する選択対象。
+/// 一つの一覧と Inspector が共用する選択対象。
 struct EditorSelection
 {
-    // Stage から LightingProfile までは配置ファイルの内容。Rendering 以降は関卡をまたぐ共通設定。
+    // 配置、区画、カメラや光源の設定、仕掛けと演出はステージの項目。描画などの共通設定も選べる。
     enum class Kind { Stage, Object, Area, CameraProfile, LightingProfile, Rendering, HitCameraShake, CameraOcclusion,
         EnemyMelee, EnemyRanged, EnemyAnimations, Bullets, HitStop, Particles, Footprints, LocalDisplay, Mechanism, Cutscene };
     Kind Type = Kind::Stage;
     std::string Id;
 };
 
-// Debug 用。編集稿、選択、保存状態と世界への反映予約を管理する。
+/// Debug 用。編集稿、選択、保存状態と世界への反映予約を管理する。
 class SceneEditor final
 {
 public:
@@ -36,10 +36,10 @@ public:
     void SetEnabled(bool isEnabled);
     bool IsSimulationEnabled() const { return m_IsSimulationEnabled; }
     void SetSimulationEnabled(bool isEnabled) { m_IsSimulationEnabled = isEnabled; }
-    // 停止中に世界を 1 フレームだけ進める要求。Game が次の更新で一度だけ受け取る。
+    /// 世界を 1 フレーム進めるよう要求する。Game は編集モードで世界が停止している場合に実行する。
     void RequestStep() { m_IsStepRequested = true; }
     bool ConsumeStepRequest() { return std::exchange(m_IsStepRequested, false); }
-    // 上端の列で F1 を押したときの切替要求。Game が次の更新で F1 キーと同じ処理で受け取る。
+    /// 上端の列で F1 を押したときの切替要求。Game が次の更新で F1 キーと同じ処理で受け取る。
     void RequestModeToggle() { m_IsModeToggleRequested = true; }
     bool ConsumeModeToggleRequest() { return std::exchange(m_IsModeToggleRequested, false); }
     ScenePlacementTool& GetPlacementTool() { return m_PlacementTool; }
@@ -47,7 +47,7 @@ public:
     const SceneDefinition& GetDefinition() const { return m_Definition; }
     const std::string& GetSourcePath() const { return m_SourcePath; }
     bool HasDefinition() const { return m_HasDefinition; }
-    // 配置ファイルの未保存状態。共通設定の変更は含めない。
+    /// 配置ファイルの未保存状態。共通設定の変更は含めない。
     bool IsModified() const { return m_IsModified; }
     const EditorSelection& GetSelection() const { return m_Selection; }
     void Select(EditorSelection::Kind type, const std::string& id = {});
@@ -55,12 +55,12 @@ public:
     void SetMessage(std::string message) { m_Message = std::move(message); }
     const std::string& GetStageFileMessage() const { return m_StageFileMessage; }
     void SetStageFileMessage(std::string message) { m_StageFileMessage = std::move(message); }
-    // 次の更新で、配置ファイルだけを保存するよう予約する。
+    /// 配置ファイルの保存を予約する。再読み込みを待っている場合は完了後に処理する。
     void RequestSave(const std::string& path) { m_SavePath = path; m_IsSaveRequested = true; }
     void OnSceneLoadFailed(const std::string& error);
-    // 編集稿の配置で場面を作り直す。敵など、生成時にだけ設定ファイルを読むものへ保存内容を反映する。
+    /// 編集稿の配置で場面を作り直す。敵など、生成時にだけ設定ファイルを読むものへ保存内容を反映する。
     void RequestStageRestart() { m_IsReloadPending = m_HasDefinition; }
-    // Game のオブジェクト更新前に、予約された読み込み・反映・保存を処理する。
+    /// Game のオブジェクト更新前に、予約された読み込み・反映・保存を処理する。
     void Update(Game& game);
     void NewStage();
     bool HasUntitledDraft() const { return !m_UntitledStageDrafts.empty(); }
@@ -68,7 +68,7 @@ public:
     bool Load(const std::string& path, std::string& error);
     bool Save(const std::string& path, std::string& error);
     bool SaveStage(const std::string& path, std::string& message);
-    // 編集候補を検証し、受け付けた配置の即時反映を予約する。
+    /// 編集候補を読み込み時と同じ規則で検証し、受け付けた配置を次の編集更新で適用するよう予約する。
     bool SetDefinition(const SceneDefinition& definition, bool isStageSettingsChanged, std::string& error);
     bool UpdateObject(const SceneObjectDefinition& object, std::string& error);
     bool UpdateArea(const StageAreaDefinition& area, std::string& error);
@@ -82,9 +82,9 @@ public:
     bool RemoveArea(const std::string& id, std::string& error);
     const LucianRenderingSettings& GetLucianSettings() const { return m_LucianSettings; }
     void SetLucianSettings(const LucianRenderingSettings& settings);
-    // 共通設定は種類ごとに保存・再読込し、他の設定や配置には触れない。
+    /// Lucian の共通描画設定に未保存の変更があるかを返す。
     bool IsLucianModified() const { return m_IsLucianModified; }
-    // 編集稿が設定ファイルか主役から読み込まれたか。未読込の中性値を編集・保存させないために使う。
+    /// 編集稿が設定ファイルか主役から読み込まれたか。未読込の中性値を編集・保存させないために使う。
     bool IsLucianLoaded() const { return m_IsLucianLoaded; }
     bool IsDroneBulletCameraLoaded() const { return m_IsDroneBulletCameraLoaded; }
     bool SaveLucianSettings(std::string& message);
@@ -104,7 +104,7 @@ public:
     bool SaveRenderingSettings(const ShadowMapPass& shadowPass, const PostProcessPipeline& postProcess,
         std::string& message);
     bool ReloadRenderingSettings(Game& game, std::string& message);
-    // 種類ごとの外輪郭。rendering.json の outline に保存し、同じ種類のオブジェクトすべてへ反映する。
+    /// rendering.json の outline 区画で扱う、種類ごとの外輪郭設定を返す。
     const ObjectOutlineSettings& GetOutlineSettings() const { return m_OutlineSettings; }
     bool EnsureOutlineSettingsLoaded(std::string& message);
     void SetOutlineSettings(const ObjectOutlineSettings& settings);

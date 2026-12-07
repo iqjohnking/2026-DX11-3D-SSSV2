@@ -1,4 +1,7 @@
-﻿#pragma once
+﻿/// @file
+/// @brief 世界のオブジェクトに共通する更新、描画、衝突通知の入口。
+
+#pragma once
 
 #include <algorithm>
 #include <atomic>
@@ -12,12 +15,12 @@
 class CameraInteractionState;
 class ObjectManager;
 
-// Game が投影と GPU 状態を切り替える描画順序。
-// WorldOverlay は Tone Mapping 後も 3D の深度を使う操作用表示。
+/// Game が投影と GPU 状態を切り替える描画順序。
+/// WorldOverlay は Tone Mapping 後も 3D の深度を使う操作用表示。
 enum class RenderLayer { World3D, WorldTransparent, WorldOverlay, UI };
 
-// 各オブジェクトが振る舞いとワールド座標の Collider を所有する。
-// 付属するオブジェクト（予告表示など）を自分の Initialize で作れるよう、weak_from_this() で自分を所有者として渡せる。
+/// 各オブジェクトが振る舞いとワールド座標の Collider を所有する。
+/// shared_ptr が管理するようになってから、weak_from_this() で付属オブジェクトに自分の弱参照を渡せる。
 class ObjectBase : public std::enable_shared_from_this<ObjectBase>
 {
 public:
@@ -26,22 +29,42 @@ public:
     ObjectBase& operator=(const ObjectBase&) = delete;
 
     virtual void Update(float deltaTime) { (void)deltaTime; }
-    // 管理側の更新入口。通常はゲーム時間だけ使い、UI や混在するオブジェクトだけが選び直す。
+    /// ObjectManager から呼ばれる更新入口。既定ではゲーム時間で Update を呼ぶ。実時間が必要な派生クラスは上書きする。
     virtual void UpdateFrame(float gameDeltaTime, float realDeltaTime)
     { (void)realDeltaTime; Update(gameDeltaTime); }
     virtual void Draw() {}
     virtual bool IsShadowCaster() const { return GetRenderLayer() == RenderLayer::World3D; }
-    // 各具体オブジェクトが持つ幾何だけを提出する。更新・UI・エフェクトは実行しない。
+    /// 影を落とす形状をシャドウマップの描画に渡す。既定では何も描かない。
     virtual void DrawShadow() {}
     virtual RenderLayer GetRenderLayer() const { return RenderLayer::World3D; }
-    // 本フレームの全接触を見て、同じ添字の採否・優先度だけを返す。Exit は含まない。
-    // 全オブジェクトの判定後に通知するため、ここでは自身・相手の状態変更や効果の実行をしない。
+    /// このフレームで自分に届く Enter・Stay の候補を受け取り、採否と優先度を決める。
+    /// @param[in] events 自分から見た候補。通常の衝突と Trigger の両方を含み、Exit は含まない。
+    ///   Type は採用されたときに届く種類で、この側へ通知済みの接触なら Stay。弾の移動区間では Other が nullptr のことがある。
+    /// @param[out] responses events と同じ長さで、同じ添字が同じ接触に対応する。最初は IsAccepted = true、Priority = 0。
+    ///   書かなかった要素はそのまま採用になる。
+    /// @note 一組の接触は両者が採用したときだけ通知する（無効などで呼ばれない側は採用扱い）。優先度は両者の大きい方を使い、
+    ///   大きい組ほど先に通知する。同順位は判定時の並びを保つ。
+    /// @note 弾の移動区間は、この後で最も手前の採用済みの通常衝突一つだけを残し、それより奥の Trigger も外す。採用しても通知されないことがある。
+    /// @note 不採用にした接触は通知も Exit も起きず、通知済みの記録は残る。後のフレームで採用すると Stay として届く。
+    /// @note 全オブジェクトの判定が終わってから通知するため、ここでは自分・相手の状態を変えず、効果も実行しない。効果は OnCollision*・OnTrigger* で行う。
+    /// @note 登録済みで有効なオブジェクトだけが呼ばれる。候補がないフレームは呼ばれない。
+    /// @see CollisionSystem::Update
     virtual void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
     { (void)events; (void)responses; }
-    // 既存オブジェクト用。採用された通常の Enter / Stay の既定処理から呼び出す。
-    // ownCollider は写しのため、自身のどの Collider かは ownColliderId で見分ける。
+    /// 相手が登録済みの通常衝突（Trigger 以外）で、OnCollisionEnter・OnCollisionStay の既定処理から毎フレーム呼ばれる。
+    /// @param other 相手。通知中だけ有効。効果の対象として状態を変えてよい。
+    /// @param ownColliderId 自分の Collider の Id。下の Collider は写しなので、自分の実体は FindCollider(ownColliderId) で取る。
+    /// @param[in] ownCollider 判定時に写した自分の形状。
+    /// @param[in] otherCollider 判定時に写した相手の形状。
+    /// @note 相手のない弾（event.Other が nullptr）の命中では呼ばれない。Enter と Stay を分けたいときは OnCollisionEnter・OnCollisionStay を上書きする。
     virtual void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)
     { (void)other; (void)ownColliderId; (void)ownCollider; (void)otherCollider; }
+    /// 両者が採用した通常衝突を、この側で初めて通知するときに呼ぶ。既定では Other があれば OnCollision へ転送する。
+    /// @param[in] event 自分から見た接触。参照と Other は通知中だけ有効。
+    /// @note 通常の衝突になるのは、Body 同士（押し合いで解く生存キャラクター同士を除く）、Hitbox と Hurtbox、弾の移動区間と Hurtbox の組み合わせ。
+    ///   弾の移動区間は接触の履歴を持たず、当たるたびに Enter で届く。
+    /// @note 効果の実行や状態の変更（Remove、SetActive、Collider の変更、ObjectManager::Add など）はここで行ってよい。
+    ///   このフレームで採用済みの他の通知は、それによって取り消されない。ここで提出した弾は次のフレームで判定する。
     virtual void OnCollisionEnter(const CollisionEvent& event)
     {
         if (event.Other)
@@ -49,6 +72,9 @@ public:
             OnCollision(*event.Other, event.OwnColliderId, event.OwnCollider, event.OtherCollider);
         }
     }
+    /// この側へ通知済みの通常衝突が続き、このフレームも両者が採用したときに呼ぶ。既定では Other があれば OnCollision へ転送する。
+    /// @param[in] event 自分から見た接触。参照と Other は通知中だけ有効。
+    /// @note 効果を実行してよい時点と制約は OnCollisionEnter と同じ。不採用のフレームは呼ばれない。
     virtual void OnCollisionStay(const CollisionEvent& event)
     {
         if (event.Other)
@@ -56,18 +82,32 @@ public:
             OnCollision(*event.Other, event.OwnColliderId, event.OwnCollider, event.OtherCollider);
         }
     }
+    /// この側へ通知済みだった通常衝突が、今回の判定でなくなったときに呼ぶ。採否に関係なく、Enter・Stay より先に届く。
+    /// @param[in] event Type は Exit。形状は最後に接触したときの写し。相手が ObjectManager から取り除かれた後なら Other は nullptr なので、
+    ///   相手は OtherObjectId で識別する。
+    /// @note 自分が無効（SetActive(false) や削除要求の後）なら届かない。弾の移動区間には Exit がない。
     virtual void OnCollisionExit(const CollisionEvent& event) { (void)event; }
-    // Trigger は接触通知専用。通常の衝突やダメージ処理へ自動転送しない。
+    /// どちらかの Collider が Trigger（Sensor または IsTriggerFlag）の接触を、この側で初めて通知するときに呼ぶ。
+    /// @param[in] event 自分から見た接触。参照と Other は通知中だけ有効。弾の移動区間では Other が nullptr のことがある。
+    /// @note Trigger は Collider の役割の組み合わせを問わず、同じオブジェクト内を除く全ての重なりで起きる。
+    ///   OnCollision や被弾処理へ自動転送しないので、必要な効果はここで行う。
+    /// @note 採否、通知順、効果を実行してよい時点は OnCollisionEnter と同じ。弾の移動区間は当たるたびに Enter で届く。
     virtual void OnTriggerEnter(const CollisionEvent& event) { (void)event; }
+    /// この側へ通知済みの Trigger の接触が続き、このフレームも両者が採用したときに呼ぶ。
+    /// @param[in] event 自分から見た接触。参照と Other は通知中だけ有効。
     virtual void OnTriggerStay(const CollisionEvent& event) { (void)event; }
+    /// この側へ通知済みだった Trigger の接触が終わったときに呼ぶ。採否に関係なく、Enter・Stay より先に届く。
+    /// @param[in] event Type は Exit。相手が ObjectManager から取り除かれた後なら Other は nullptr。
+    /// @note 自分が無効なら届かない。
     virtual void OnTriggerExit(const CollisionEvent& event) { (void)event; }
 
-    // 3D 画面でカメラと関わる物体（避障・遮蔽・距離フェード）だけがオーバーライドする。
-    // UI・スプライト・軌跡などは持たないので、既定の nullptr のままにして、カメラ側は何もしない。
+    /// カメラの衝突回避、遮蔽によるフェード、距離フェードの設定と状態を借用で返す。対象外の物体は nullptr。
     virtual CameraInteractionState* GetCameraInteractionState() { return nullptr; }
     std::uint64_t GetId() const { return m_Id; }
+    /// 親があるときは親基準の姿勢。親がなければワールド姿勢と一致する。
     Transform GetLocalTransform() const { return m_Transform.GetLocalTransform(); }
     std::shared_ptr<const ObjectBase> GetTransformParent() const { return m_TransformParent.lock(); }
+    /// 親の階層を合成したワールド座標の姿勢。
     Transform GetWorldTransform() const { return m_Transform.GetWorldTransform(); }
     DirectX::SimpleMath::Matrix GetWorldMatrix() const { return m_Transform.GetWorldMatrix(); }
     DirectX::SimpleMath::Vector3 GetWorldPosition() const { return m_Transform.GetWorldPosition(); }
@@ -125,7 +165,7 @@ public:
         }
         return SetLocalScale(localScale);
     }
-    // 配置変更時は、座標に依存する各オブジェクトの状態も更新する。
+    /// 親子関係と直立の制約を満たすローカル姿勢を適用し、OnTransformApplied で当たり判定などを更新する。無効な姿勢は false。
     bool SetLocalTransform(const Transform& transform)
     {
         if (!m_TransformChildren.empty() && !Transform::CanParent(transform.GetScale())) return false;
@@ -147,6 +187,7 @@ public:
     // 親だけが動いたときも、問い合わせ前にワールド座標の派生データをそろえる。
     static std::uint64_t GetStageTransformRevision() { return s_StageTransformRevision; }
     bool HasStageColliders() const { return m_HasStageColliders; }
+    /// 親から受け継いだ姿勢の変化を子の衝突形状などへ反映する。
     bool SynchronizeInheritedTransform()
     {
         using DirectX::SimpleMath::Matrix;
@@ -168,7 +209,7 @@ public:
     bool IsDestroyRequested() const { return m_IsDestroyRequested; }
     std::vector<Collider>& GetColliders() { return m_Colliders; }
     const std::vector<Collider>& GetColliders() const { return m_Colliders; }
-    // 参照は配列の変更で無効になり得るため、継続して識別する時は Id を保存する。
+    /// 参照は配列の変更で無効になり得るため、継続して識別する時は Id を保存する。
     Collider& AddCollider(Collider collider)
     {
         m_HasStageColliders |= collider.type == ColliderType::Stage;
@@ -202,7 +243,7 @@ public:
 protected:
     ObjectBase() = default;
     void RequireUprightTransform() { m_RequiresUpright = true; }
-    // 演出が持つモデル行列を分解せず、物体と同じ階層の姿勢として使う。
+    /// 演出用のワールド行列を分解せず、親があれば親基準の行列へ変換して保存する。階層の制約に合わなければ変更しない。
     void SetWorldPoseMatrix(const DirectX::SimpleMath::Matrix& world)
     {
         if (!CanApplyWorldMatrix(world)) return;

@@ -37,14 +37,14 @@ class ObjectManager;
 class CollisionSystem;
 class InputActions;
 
-// Lucian 本体。資源・入力・Action制御・姿勢・装備・描画を協調する。
+/// Lucian 本体。資源・入力・Action制御・姿勢・装備・描画を協調する。
 class LucianCharacter final : public PlayableCharacterBase
 {
 public:
-    // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
+    /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     const LucianActionSettingsSet& GetActionSettings() const { return m_ActionSettings; }
-    // 無効な値は反映しない。読み込み済みの素材ファイルを変える場合は再初期化が必要。
+    /// 動作設定の内容と既存の素材定義との互換性を確認してから、再生設定とジャンプ初速を更新する。
     bool SetActionSettings(const LucianActionSettingsSet& actionSettingsSet);
     const LucianAnimationDefinitionSet& GetAnimationDefinitions() const { return m_AnimationDefinitions; }
     bool SetAnimationDefinitions(const LucianAnimationDefinitionSet& animationDefinitions);
@@ -67,9 +67,9 @@ public:
         }
         return 1.0f;
     }
-    // 素材のある行動を開始し、条件を満たさない要求では状態を変更しない。
+    /// 動作の即時開始を要求する。開始条件と接続規則を確認し、開始、拒否、未実装のいずれかを返す。
     ActionResult TryStartAction(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
-    // タイトル演出の入力だけを既存 Action へ渡す。物理・姿勢の更新も共用する。
+    /// タイトル演出の入力だけを既存 Action へ渡す。物理・姿勢の更新も共用する。
     ActionResult UpdateActionPresentation(const LucianActionController::Input& input,
         std::optional<ActionState> action, const Vector3& direction, float deltaTime);
     void ResetActionPresentation(const Transform& transform);
@@ -78,9 +78,10 @@ public:
     ActionResult TryInteract();
     ActionResult TryToggleLockOn();
     ActionResult TryChangeLockOnTarget(const DirectX::SimpleMath::Vector2& switchDirection);
-    // 対象の所有権は持たず、毎フレーム所属シーンから再検索する。
+    /// 保存しているロックオン対象の ID。対象が未設定なら 0。
     std::uint64_t GetLockOnTargetId() const override { return m_LockOn.GetTargetId(); }
-    // カメラと子機は同じ受撃判定の中心を使う。失効した対象は返さない。
+    /// 保存した ID で対象を探し、有効な受撃判定の中心を返す。受撃判定がなければ体のカプセルの中心を使う。
+    /// 対象が失効していれば std::nullopt。カメラと子機は同じ位置を使う。
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
     DirectX::SimpleMath::Vector3 GetCameraPivotOffset() const override { return m_CameraOffsets.GetPivotOffset(); }
     CameraShotOffset GetCameraShotOffset() const override { return m_CameraOffsets.GetShotOffset(); }
@@ -90,7 +91,7 @@ public:
     void ApplyRenderingSettings(const LucianRenderingSettings& settings);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
-    // 持っている剣とドローンの外輪郭。値は rendering.json の class ごとの設定から渡される。
+    /// 剣と子機それぞれの外輪郭を設定する。通常の場面では rendering.json の種類別設定を使う。
     void SetEquipmentOutlines(const OutlineSettings& sword, const OutlineSettings& drone)
     {
         m_Sword.SetOutline(sword);
@@ -100,21 +101,22 @@ public:
     void SetFaceSDFEnabled(bool isEnabled) { m_IsFaceSDFEnabled = isEnabled; }
 #if defined(_DEBUG)
     LucianAfterimages* GetAfterimages() { return m_Afterimages.get(); }
-    // 現在の設定を編集稿の初期値に使う。
+    /// 現在の設定を編集稿の初期値に使う。
     LucianRenderingSettings GetRenderingSettings() const;
     const CameraInteractionSettings& GetDroneBulletCameraInteraction() const { return m_Drone.GetBulletCameraInteraction(); }
     void SetDroneBulletCameraInteraction(const CameraInteractionSettings& settings) { m_Drone.SetBulletCameraInteraction(settings); }
     bool IsDroneHoverEnabled() const { return m_Drone.IsHoverEnabled(); }
     void SetDroneHoverEnabled(bool isEnabled) { m_Drone.SetHoverEnabled(isEnabled); }
-    // スカートと耳の揺れ。調整値だけを差し替え、布と骨の構成は作り直さない。
     const LucianSkirtSettings& GetSkirtSettings() const { return m_SecondaryMotion.GetSkirtSettings(); }
+    /// スカートの揺れ方を変更する。布の構成は保つ。
     void SetSkirtSettings(const LucianSkirtSettings& settings) { m_SecondaryMotion.SetSkirtSettings(settings); }
     const BoneSpringSettings& GetEarSpringSettings() const { return m_SecondaryMotion.GetEarSpringSettings(); }
+    /// 耳の揺れ方を変更する。骨の構成は保つ。
     void SetEarSpringSettings(const BoneSpringSettings& settings) { m_SecondaryMotion.SetEarSpringSettings(settings); }
     const LucianRunLeanSettings& GetRunLeanSettings() const { return m_SecondaryMotion.GetRunLeanSettings(); }
     void SetRunLeanSettings(const LucianRunLeanSettings& settings) { m_SecondaryMotion.SetRunLeanSettings(settings); }
     bool IsSkirtBoneSpringEnabled() const { return m_SecondaryMotion.IsSkirtBoneSpringEnabled(); }
-    // 編集中の運鏡をすぐ試す。Action は始めないので、今の Action が終われば一緒に退出する。
+    /// 編集中の運鏡を試す。設定された維持時間の経過、または現在の動作の終了で退出する。
     void PreviewCameraShot(const LucianCameraShotSettings& shot) { m_CameraOffsets.StartShot(shot); }
 #endif
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
@@ -145,16 +147,16 @@ public:
     { return (m_IsDashFootEffectActiveThisFrame && m_DashFootEffect) ? m_DashFootEffectSpacing : 0.0f; }
     void OnFootprintContact(const Vector3& position, FootprintContact contact) override;
     bool IsSlideFootprintAction() const override { return GetActionState() == ActionState::SpinAttack; }
-    // 主役は距離フェードだけを使う。避障と遮蔽の対象にはならない（場面の読み込みで禁止している）。
+    /// 主役は距離フェードだけを使う。避障と遮蔽の対象にはならない（場面の読み込みで禁止している）。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 #if defined(_DEBUG)
-    // 必要な資源を先に用意し、成功後だけAction・素材定義をまとめて切り替える。
+    /// 必要な資源を先に用意し、成功後だけAction・素材定義をまとめて切り替える。
     bool ApplyEditorSettings(const LucianActionSettingsSet& actionSettingsSet,
         const LucianAnimationDefinitionSet& animationDefinitions, std::string& error);
     bool StartAnimationPreview(LucianAnimationState fromAnimation);
     void StopAnimationPreview();
 #endif
-    // 衝突処理の後に読む。次の Update でイベント一覧を更新する。
+    /// 衝突通知を送る前に、精密回避の判定を受け付けるか決め、通常の命中より先に処理するよう優先度を設定する。
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnTriggerEnter(const CollisionEvent& event) override;
     void OnTriggerStay(const CollisionEvent& event) override { OnTriggerEnter(event); }

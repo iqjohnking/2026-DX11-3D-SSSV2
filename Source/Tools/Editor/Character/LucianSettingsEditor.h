@@ -6,7 +6,7 @@
 
 class LucianCharacter;
 
-// Debug 専用。編集稿と操作予約を持ち、ImGui の描画中にはゲームの状態を変えない。
+/// Debug 専用。編集稿と操作予約を持ち、ImGui の描画中にはゲームの状態を変えない。
 class LucianSettingsEditor final
 {
 public:

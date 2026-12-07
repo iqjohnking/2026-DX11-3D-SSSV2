@@ -5,7 +5,7 @@
 
 #include "UI/UiTextData.h"
 
-// 本機の選択値。倍率 1、反転なし、影 -1 は作者設定を使う中性値。
+/// この環境で保存するプレイヤー設定。感度と音量の既定値は 1、入力の反転は無効、影の品質はステージ側の既定設定に従う。
 struct PlayerPreferencesData
 {
     // 視線基準では移動時に自動旋回する。false は Arm の水平角を使う。
@@ -30,8 +30,7 @@ struct PlayerPreferencesData
 
 enum class PreferencePage { Camera, Audio, Display, Count };
 
-// 項目を追加するときは、データのメンバーとこの表への一行を追加する。
-// 調整、表示、リセット、JSON の読書きはこの対応を共用する。
+/// 設定項目のキー、表示名、ページとデータのメンバーを対応付ける。kBindings の各項目を調整、表示、リセットと JSON の読み書きで共用する。
 struct PreferenceBinding
 {
     const char* Key;
@@ -42,6 +41,7 @@ struct PreferenceBinding
     int PlayerPreferencesData::* Choice = nullptr;
     std::span<const UiTextId> Choices;
 };
+/// 一時停止メニューが検証と調整に使う項目の範囲と刻み。
 struct PreferenceOption
 {
     const PreferenceBinding* Binding = nullptr;
@@ -50,6 +50,7 @@ struct PreferenceOption
     float Step = 0.0f;
 };
 
+/// プレイヤー設定の検証、読み書きと、項目ごとの値の変換を行う。
 namespace PlayerPreferences
 {
     constexpr int kResolutionWidths[] = {1280, 1600, 1920, 2560, 3840};
@@ -61,7 +62,7 @@ namespace PlayerPreferences
     bool Load(PlayerPreferencesData& outData, std::span<const PreferenceOption> options, std::string& error);
     bool Save(const PlayerPreferencesData& data, std::span<const PreferenceOption> options, std::string& error);
     float GetValue(const PlayerPreferencesData& data, const PreferenceBinding& binding);
-    // 作者設定を継承する選択項目(-1)を、表示と操作の基準になる authoredChoice へ展開する。
+    /// 選択項目の保存値が負なら、表示と操作の基準値 authoredChoice を返す。設定の保存値は変更しない。
     float GetDisplayValue(const PlayerPreferencesData& data, const PreferenceBinding& binding, int authoredChoice);
     void SetValue(PlayerPreferencesData& data, const PreferenceBinding& binding, float value);
 }

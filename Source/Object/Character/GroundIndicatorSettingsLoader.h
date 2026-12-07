@@ -3,8 +3,8 @@
 #include <string>
 #include <SimpleMath.h>
 
-// 着地点表示と二段ジャンプの円の見た目と表示条件。距離はワールド単位。
-// 二つの表示で貼図と色を揃えるため、調整値は assets/settings/ground_indicator.json 一つに置く。
+/// 着地点表示と二段ジャンプの円の見た目と表示条件。距離はワールド単位。
+/// 二つの表示で貼図と色を揃えるため、調整値は assets/settings/ground_indicator.json 一つに置く。
 struct PlayerGroundIndicatorSettings
 {
     // 魔法陣の貼図。素材ルートからの相対パス。
@@ -28,8 +28,9 @@ struct PlayerGroundIndicatorSettings
     float JumpEndDiameter = 0.0f;
 };
 
+/// プレイヤーの真下を示す画像と、地面検索・表示の条件を読み込む。
 namespace GroundIndicatorSettingsLoader
 {
-    // 着地点表示と二段ジャンプの円で使う設定を読む。
+    /// 着地点表示と二段ジャンプの円で使う設定を読む。
     bool Load(PlayerGroundIndicatorSettings& outSettings, std::string& error);
 }

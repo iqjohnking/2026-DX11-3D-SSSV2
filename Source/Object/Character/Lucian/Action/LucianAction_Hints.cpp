@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 現在の入力と動作の接続条件から、表示できる操作の候補を作る。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <optional>
 

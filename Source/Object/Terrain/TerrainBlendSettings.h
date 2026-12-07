@@ -3,7 +3,7 @@
 #include <string>
 #include <SimpleMath.h>
 
-// 地形の重ね貼り・遠景・坂の陰・色むらの値。ステージ配置（JSON）から読み込まれ、地形が描画に使う。
+/// 地形の重ね貼り・遠景・坂の陰・色むらの値。ステージ配置（JSON）から読み込まれ、地形が描画に使う。
 struct TerrainBlendSettings
 {
     std::string Texture;
@@ -17,9 +17,9 @@ struct TerrainBlendSettings
     float SlopeShadeLow = 0.0f;
     float SlopeShadeHigh = 1.0f;
     float SlopeShadeStrength = 0.0f;
-    // 背光坡の暗くなる分に掛ける色（リニアの倍率）。1,1,1 は従来どおり灰色に暗くなる。
+    /// 光源と反対を向く斜面の暗部に掛けるリニア RGB 倍率。全成分が 1 なら色味を変えずに暗くする。
     DirectX::SimpleMath::Vector3 SlopeShadeTint{1.0f, 1.0f, 1.0f};
-    // 色むら：高さと大きな雑音で、低い所ほど LowTint、高い所ほど HighTint を地面の色に掛ける。Strength 0 は無効。
+    /// 地表の色むらを作るノイズの縮尺。水平座標に掛けるため、値が大きいほど模様が細かくなる。
     float VariationScale = 0.0f;
     float VariationStrength = 0.0f;
     float VariationHeightLow = 0.0f;
@@ -29,7 +29,7 @@ struct TerrainBlendSettings
     bool operator==(const TerrainBlendSettings&) const = default;
 };
 
-// 上の各効果を有効にするかどうか。場面の表示設定から地形に必要な分だけを渡す。
+/// 上の各効果を有効にするかどうか。場面の表示設定から地形に必要な分だけを渡す。
 struct TerrainEffectToggles
 {
     bool IsTextureBlendEnabled = true;

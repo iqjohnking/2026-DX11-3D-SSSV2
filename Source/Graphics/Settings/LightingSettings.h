@@ -3,8 +3,7 @@
 #include <cstddef>
 #include "Graphics/Material/ColorSpace.h"
 
-// 描画が使う平行光源と Toon の値。どの値を使うか・漸変させるかは使う側（場面）が決める。
-// 既定値は V1 assets/stage/test3d.json の調整値。光源は既存のリニア値をそのまま渡す。
+/// 平行光源の環境色、光の色、光が進む方向。色はリニア値で渡し、Area 間の切り替えは場面側で行う。
 struct DirectionalLightSettings
 {
     DirectX::SimpleMath::Color Ambient{0.15f, 0.18f, 0.25f, 1.0f};
@@ -12,6 +11,7 @@ struct DirectionalLightSettings
     DirectX::SimpleMath::Vector4 Direction{0.4698463f, -0.5735764f, 0.6710101f, 0.0f};
 };
 
+/// 面の明暗を分ける閾値、縁の幅と影色を持つ。
 struct ToonAreaSettings
 {
     DirectX::SimpleMath::Color ShadowColor = ColorSpace::SrgbToLinear({0.55f, 0.58f, 0.75f, 1.0f});
@@ -21,6 +21,7 @@ struct ToonAreaSettings
     float IsTwoToneEnabled = 0.0f;
 };
 
+/// 素材ごとに使う Toon の陰影設定をまとめる。
 struct ToonSettings
 {
     ToonAreaSettings BodyToon{};

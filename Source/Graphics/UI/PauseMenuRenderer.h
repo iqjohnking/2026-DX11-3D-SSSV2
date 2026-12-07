@@ -11,8 +11,8 @@ class Shader;
 class Texture;
 class Renderer;
 
-// メニュー専用の三角形バッチ。UI の状態や設定値を持たない。
-// 色塊は単色の頂点(白いテクスチャ × 頂点色)として溜め、Draw で 1 回の描画呼び出しにまとめる。
+/// メニュー専用の三角形バッチ。UI の状態や設定値を持たない。
+/// 色塊は単色の頂点(白いテクスチャ × 頂点色)として溜め、Draw で 1 回の描画呼び出しにまとめる。
 class PauseMenuRenderer final
 {
 public:

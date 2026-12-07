@@ -11,21 +11,22 @@
 // 座標と Collider は ObjectBase が持ち、外見と行動は具体的なキャラクターが決める。
 struct HitInfo;
 
+/// 体力、所属、被弾処理と移動をキャラクター間で共用する抽象基底。
 class CharacterBase : public ObjectBase
 {
 public:
     using Faction = CharacterFaction;
     Faction GetFaction() const { return m_Faction; }
-    // 操作方法や派生型ではなく、所属で敵味方を判定する。規則は IsHostile。
+    /// 操作方法や派生型ではなく、所属で敵味方を判定する。規則は IsHostile。
     bool IsEnemyOf(const CharacterBase& other) const { return IsHostile(m_Faction, other.m_Faction); }
     int GetHealth() const { return m_Health; }
     int GetMaxHealth() const { return m_MaxHealth; }
     bool IsAlive() const { return IsActive() && m_Health > 0; }
     void TakeHit(const HitInfo& hit);
-    // 有効な被弾を体力へ反映した後に呼ばれる通知。受け取る側（カメラの揺れなど）は外から接続し、基底は相手を知らない。
+    /// 有効な被弾を体力へ反映した後に呼ばれる通知。受け取る側（カメラの揺れなど）は外から接続し、基底は相手を知らない。
     using HitListener = std::function<void(const CharacterBase&, const HitInfo&)>;
     void SetHitListener(HitListener listener) { m_HitListener = std::move(listener); }
-    // 足音を鳴らした回数。IsFootstepTimed が true の角色は、足跡をこの回数が増えた瞬間に押す（他は移動距離で押す）。
+    /// 足音イベントの回数。足音に同期するキャラクターでは、滑り中を除いて回数が増えたときに足跡を付ける。
     std::uint32_t GetFootstepCount() const { return m_FootstepCount; }
     void CountFootstep() { ++m_FootstepCount; }
     virtual bool IsFootstepTimed() const { return false; }
@@ -36,10 +37,10 @@ public:
     virtual void OnFootprintContact(const DirectX::SimpleMath::Vector3&, FootprintContact) {}
     CharacterMovementComponent& GetMovement() { return m_Movement; }
     const CharacterMovementComponent& GetMovement() const { return m_Movement; }
-    // 打ち上げ。既定は移動だけを持ち上げる。打ち上げ中の行動を決める種類は上書きする。
+    /// 打ち上げ。既定は移動だけを持ち上げる。打ち上げ中の行動を決める種類は上書きする。
     virtual void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f) { m_Movement.StartLift(height, riseSeconds, holdSeconds); }
     virtual void StopLift() { m_Movement.StopLift(); }
-    // 衝突通知後の一括補正。派生型や攻撃側を参照せず、各判定を同じ量だけ移動する。
+    /// 衝突通知後の押し戻しを反映する。実際の移動量でカプセル・円柱・球をずらし、派生側へ補正後の通知を送る。
     void ApplyBodyPush(const Vector3& displacement, const StageCollisionData& collision);
     void Draw() override = 0;
 

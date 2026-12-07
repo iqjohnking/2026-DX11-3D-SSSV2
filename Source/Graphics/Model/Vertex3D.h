@@ -2,7 +2,7 @@
 
 #include <SimpleMath.h>
 
-// 描画用の頂点データ。インポート時の Assimp 型から変換して使用する。
+/// 描画用の頂点データ。インポート時の Assimp 型から変換して使用する。
 struct Vertex3D
 {
     DirectX::SimpleMath::Vector3 Position;

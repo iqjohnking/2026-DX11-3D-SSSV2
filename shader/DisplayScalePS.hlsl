@@ -1,3 +1,9 @@
+/// @file
+/// @brief 縦横比を保って描画結果を画面の中央へ拡大縮小し、余白を黒で埋める。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 Texture2D InputTexture : register(t0);
 SamplerState LinearSampler : register(s0);
 
@@ -18,3 +24,5 @@ float4 main(float4 position : SV_POSITION) : SV_TARGET
     if (any(uv < 0.0f) || any(uv > 1.0f)) return float4(0.0f, 0.0f, 0.0f, 1.0f);
     return InputTexture.Sample(LinearSampler, uv);
 }
+
+/// @endcond

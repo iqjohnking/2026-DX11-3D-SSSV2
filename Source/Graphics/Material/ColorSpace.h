@@ -4,7 +4,7 @@
 #include <cmath>
 #include <SimpleMath.h>
 
-// V1 と同じく、設定・画像の sRGB 色をライティング用のリニア値へ変換する。
+/// sRGB の色値を描画用のリニア値に変換する。RGB を 0～1 に収めて変換し、アルファはそのまま返す。
 namespace ColorSpace
 {
     inline float SrgbToLinear(float value)

@@ -1,16 +1,18 @@
-﻿#pragma once
+﻿/// @file
+
+#pragma once
 
 #include <optional>
 
 #include "Camera/SpringArm.h"
 #include "Camera/GameplayCameraSettings.h"
 
-// Area が選ぶカメラプロファイル。カメラ側の設定を組み合わせて保持する。
+/// カメラの追従方式。Orbit は旋回追従、FixedAngle は固定角度で追従する。
 enum class AreaCameraMode { Orbit, FixedAngle };
 enum class AreaCameraInputMode { Orbit, LookAhead, None };
 enum class AreaLookAheadSpace { CameraLocal, WorldXZ };
 
-// 固定カメラの水平角を、ワールド XZ 上の区間に沿って変える。
+/// 固定カメラの水平角を、ワールド XZ 上の区間に沿って変える。
 struct CameraPositionYawSettings
 {
     DirectX::SimpleMath::Vector3 Start{};
@@ -19,6 +21,8 @@ struct CameraPositionYawSettings
     bool operator==(const CameraPositionYawSettings&) const = default;
 };
 
+/// Area の追従方式、視野角、遷移の速さ、先読み位置をまとめる。
+/// Area が選ぶカメラプロファイル。追従方式と操作、避障などの設定を持つ。
 struct AreaCameraSettings
 {
     AreaCameraMode Mode = AreaCameraMode::Orbit;

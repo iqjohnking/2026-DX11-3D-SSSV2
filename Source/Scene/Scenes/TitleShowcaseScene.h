@@ -8,7 +8,7 @@
 
 class LucianCharacter;
 
-// 旧 TitleScene を残し、主役の Action と環回カメラを見せるタイトル。
+/// 旧 TitleScene を残し、主役の Action と周回するカメラを見せるタイトル。
 class TitleShowcaseScene final : public SceneBase
 {
 public:

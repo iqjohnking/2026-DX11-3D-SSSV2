@@ -11,20 +11,20 @@ class EnemyRobotActionControllerBase;
 struct EnemyRobotShootingSettings;
 struct BulletPatternSettings;
 
-// 遠距離ロボットの AI。射程まで近づき、近すぎれば後退し、標的へ向いたらパターンを撃つ。
-// パターンは一波ごとに射撃動作を一回要求し、被弾・死亡・標的の喪失で残りの波を取り消す。
-// 実行可否と動作の実行は行動層が判断する。
+/// 遠距離ロボットの AI。射程まで近づき、近すぎれば後退し、標的へ向いたらパターンを撃つ。
+/// パターンは一波ごとに射撃動作を一回要求し、被弾・死亡・標的の喪失で残りの波を取り消す。
+/// 実行可否と動作の実行は行動層が判断する。
 class EnemyRobotRangedAIController final
 {
 public:
     using State = EnemyRobotActionState;
-    // shooting と pattern は持ち主が保持し、この AI より長く生存する設定を借用する。
+    /// shooting と pattern は持ち主が保持し、この AI より長く生存する設定を借用する。
     EnemyRobotRangedAIController(const EnemyRobotBase& character, EnemyRobotActionControllerBase& action,
         const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
         std::weak_ptr<CharacterBase> target);
-    // 行動層の Update より先に毎フレーム呼ぶ。
+    /// 射程や残りの波を確認して次の行動を選ぶ。行動層の更新より先に呼ぶ。
     void Update(float deltaTime);
-    // 射撃動作の "Shoot" 通知で一波を撃った後に呼ぶ。
+    /// 射撃動作の "Shoot" 通知で一波を撃った後に呼ぶ。
     void OnWaveFired();
 
 private:

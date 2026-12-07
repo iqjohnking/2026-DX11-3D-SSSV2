@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-// 一種類の角色が残す凹み。半径などはワールド単位（m）。足の位置は追わず、移動経路の中心に押す。
+/// キャラクターの種類ごとの足跡設定。半径などの長さはワールド単位。骨は追跡せず、接地や移動の位置から足跡を付ける。
 struct FootprintStepSettings
 {
     // 歩きの小さな凹みの半径と、一つ残す間隔。主役（player）は足音の瞬間に押すため間隔を持たず 0。
@@ -19,7 +19,7 @@ struct FootprintStepSettings
     float LandingScale = 0.0f;
 };
 
-// 足跡の地図と見た目。assets/settings/footprints.json から読む。
+/// 足跡の地図と見た目。assets/settings/footprints.json から読む。
 struct FootprintSettings
 {
     // 足跡を使うか。読み込みに成功した時だけ true になり、false の間は足跡の画像も凹みも作らない。

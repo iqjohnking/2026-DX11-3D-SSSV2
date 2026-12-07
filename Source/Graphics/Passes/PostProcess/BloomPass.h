@@ -4,7 +4,7 @@
 #include "Graphics/Passes/PostProcess/PostProcessTarget.h"
 #include "Graphics/Passes/PostProcess/PostProcessSettings.h"
 
-// HDR 全体の明部を抽出し、半解像度でぼかして元の画像に加算する。
+/// HDR 全体の明部を抽出し、半解像度でぼかして元の画像に加算する。
 class BloomPass final
 {
 public:

@@ -4,7 +4,7 @@
 #include <optional>
 #include "Tools/Debug/Gizmos/CollisionDebugDrawer.h"
 
-// 編集用のマウス座標をワールド座標に変換する。
+/// 編集用カーソルの画面座標、ワールドの視線、投影情報を持つ。平面・軸の操作や画面上の距離計算に使う。
 struct SceneViewportPointer
 {
     Segment Ray;
@@ -36,7 +36,7 @@ struct SceneViewportPointer
         return point;
     }
 
-    // 消失点を越えると最近接点は視線の延長上に出るため、表示できる点だけ使う。
+    /// 軸の最近接点のうち、視線の区間内の深度にある点を返す。平行に近い場合や奥行きの範囲外は nullopt。
     std::optional<Vector3> GetAxisPointInView(const Vector3& origin, const Vector3& axis) const
     {
         const std::optional<float> distance = GetAxisDistance(origin, axis);
@@ -53,7 +53,7 @@ struct SceneViewportPointer
         return point;
     }
 
-    // 視線と軸の最近接点を求める。ほぼ平行なら操作できない。
+    /// 視線に最も近い点までの、軸上の符号付きの距離を返す。axis は単位ベクトル。視線とほぼ平行なら nullopt。
     std::optional<float> GetAxisDistance(const Vector3& origin, const Vector3& axis) const
     {
         Vector3 direction = Ray.EndPoint - Ray.StartPoint;

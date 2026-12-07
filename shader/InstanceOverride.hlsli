@@ -1,3 +1,7 @@
+/// @file
+/// @brief 共有材質に手を加えず、描画一回分の色と不透明度を CPU とシェーダーで共有する。
+
+/// @cond HLSL_IMPLEMENTATION
 // InstanceOverride と同じ 32 バイト。既定材質を変更せず、各描画の外観だけを変える。
 cbuffer InstanceOverrideBuffer : register(b3)
 {
@@ -11,3 +15,5 @@ float4 ApplyInstanceOverride(float4 color)
     color.rgb += InstanceFlash.rgb * saturate(InstanceFlash.a);
     return color;
 }
+
+/// @endcond

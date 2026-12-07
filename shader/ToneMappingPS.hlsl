@@ -1,3 +1,9 @@
+/// @file
+/// @brief リニア HDR をリニア SDR へ圧縮する。表示用の変換は後段で行う。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 // HDR をリニア SDR へ圧縮する。表示色への変換は後段で一度だけ行う。
 Texture2D HdrTexture : register(t0);
 
@@ -43,3 +49,5 @@ float4 main(float4 position : SV_POSITION) : SV_TARGET
         : saturate(hdrColor);
     return float4(mappedColor, 1.0f);
 }
+
+/// @endcond

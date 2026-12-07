@@ -2,7 +2,7 @@
 
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
 
-// 一動作の完全な設定。調整値は assets/settings/enemy_robot.json の actionDefaults と各動作の差分に置く。
+/// 一動作の設定。近戦・遠距離ロボットの JSON がそれぞれ actionDefaults と各動作の差分を持つ。
 struct EnemyRobotActionSettings
 {
     float DetectionRange = 0.0f;
@@ -11,7 +11,7 @@ struct EnemyRobotActionSettings
     float TurnSpeed = 0.0f; // ラジアン/秒。
 };
 
-// 各動作の設定を値で保持する。値は EnemyRobotDataLoader がデータファイルから作る。
+/// 各動作の設定を値で保持する。値は EnemyRobotDataLoader がデータファイルから作る。
 struct EnemyRobotActionSettingsSet
 {
     EnemyRobotActionSettings Idle;

@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 回転中も開始時に決めた方向へ進み、回転を終えたときに進行方向を向く。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 

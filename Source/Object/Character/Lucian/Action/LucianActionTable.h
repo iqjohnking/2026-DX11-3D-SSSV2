@@ -6,16 +6,16 @@
 #include <string_view>
 #include "Object/Character/Lucian/Action/LucianActionSettings.h"
 
-// Lucian のAction設定・Action状態・Animationの唯一の一覧。
-// 読み込み・保存・検証・F3・分類はすべてこの表から決める。各所で一覧を書き直さない。
-// Actionを増やすときは、状態の enum と kActionStates に一行ずつ加えれば、漏れた場所はビルドが知らせる。
+/// Lucian のAction設定・Action状態・Animationの唯一の一覧。
+/// 読み込み・保存・検証・F3・分類はすべてこの表から決める。各所で一覧を書き直さない。
+/// 動作の追加には、状態と分類の表に加え、開始・更新処理と lucian.json の接続規則も必要。
 namespace LucianActionTable
 {
     using SettingsMember = LucianActionSettings LucianActionSettingsSet::*;
     using AnimationMember = LucianAnimationDefinition LucianAnimationDefinitionSet::*;
 
     // ===== Action設定（assets/settings/lucian.json の actions） =====
-    // 状態と一対一ではない。Walk／Jog／Run は Locomotion の歩法、AirIdle／Land は空中・着地の通常状態の設定。
+    /// 状態と一対一ではない。Walk／Jog／Run は Locomotion の歩法、AirIdle／Land は空中・着地の通常状態の設定。
     struct ActionSettingsEntry
     {
         // JSON の鍵名と F3 の表示名。
@@ -57,8 +57,8 @@ namespace LucianActionTable
     };
 
     // ===== 攻撃判定の形 =====
-    // Sword は剣身のカプセル。SpinArea は体の高さの円柱、CounterArea は足元から上下へ広げる円柱（大きさは反撃の浮遊設定）。
-    // 本体の剣を振る形（Sword・SpinArea）だけが剣の軌跡を引く。範囲の形は判定窓を開くたびに命中記録を消し、多段で当たる。
+    /// Sword は剣身のカプセル。SpinArea は体の高さの縦カプセル、CounterArea は足元を中心とする縦カプセル（大きさは反撃の浮遊設定）。
+    /// 本体の剣を振る形（Sword・SpinArea）だけが剣の軌跡を引く。範囲の形は判定窓を開くたびに命中記録を消し、多段で当たる。
     enum class LucianAttackShape { None, Sword, SpinArea, CounterArea };
     constexpr bool IsAreaShape(LucianAttackShape shape) { return shape == LucianAttackShape::SpinArea || shape == LucianAttackShape::CounterArea; }
     constexpr bool IsSwordSwung(LucianAttackShape shape) { return shape == LucianAttackShape::Sword || shape == LucianAttackShape::SpinArea; }

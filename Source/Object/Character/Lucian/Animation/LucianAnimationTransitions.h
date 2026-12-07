@@ -55,7 +55,7 @@
 
 enum class AnimationTransitionStartMode { Immediate, BeforeEnd };
 
-// Actionの許可とは分離した、Animation A → B の表示設定。値は設定ファイルが持ち、ここは中性値だけを置く。
+/// Actionの許可とは分離した、Animation A → B の表示設定。値は設定ファイルが持ち、ここは中性値だけを置く。
 struct AnimationTransitionSettings
 {
     AnimationTransitionStartMode StartMode = AnimationTransitionStartMode::Immediate;
@@ -66,8 +66,8 @@ struct AnimationTransitionSettings
     bool IsCurrentPosePreserved = false;
 };
 
-// 全組み合わせの既定値と、既定値と異なる組み合わせを保持する。
-// 既定値の TargetStartClipRatio は使わず、目標の開始位置はAction側の再生範囲に従う。
+/// アニメーション遷移の既定値と、個別に設定した組み合わせを保持する。
+/// 既定値の TargetStartClipRatio は使わず、目標の開始位置はAction側の再生範囲に従う。
 class LucianAnimationTransitions final
 {
 public:
@@ -79,7 +79,7 @@ public:
     bool Set(State fromAnimation, State toAnimation, const AnimationTransitionSettings& settings);
     void Reset(State fromAnimation, State toAnimation) { m_Overrides.erase({fromAnimation, toAnimation}); }
     void ResetAll() { m_Overrides.clear(); }
-    // 設定ファイルの全項目を検証してから置き換える。失敗時は現在の設定を保持する。
+    /// 設定ファイルの全項目を検証してから置き換える。失敗時は現在の設定を保持する。
     bool Load(const std::string& assetPath, std::string& error);
 #if defined(_DEBUG)
     bool Save(const std::string& assetPath, std::string& error) const;

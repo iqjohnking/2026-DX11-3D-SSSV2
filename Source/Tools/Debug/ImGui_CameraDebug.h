@@ -4,8 +4,9 @@ class CameraManager;
 class SceneBase;
 class SceneEditor;
 
+/// カメラの現在値を表示し、有効なカメラプロファイルの編集へ誘導する。
 namespace ImGui_CameraDebug
 {
-    // 遊戯カメラの編集は editor の選択を生効中の profile へ移して Inspector で行う。
+    /// 現在のカメラを表示する。ゲームプレイ用の設定を編集する場合は、使用中のプロファイルを Inspector で選ぶ。
     void Draw(CameraManager* manager, SceneBase* scene, SceneEditor& editor);
 }

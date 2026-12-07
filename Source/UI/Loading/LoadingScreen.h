@@ -8,7 +8,7 @@ class GamepadIcons;
 class SpriteUI;
 struct UiTextData;
 
-// 場面ではなく、切り替え中だけ Game が更新・描画する画面。
+/// 場面ではなく、切り替え中だけ Game が更新・描画する画面。
 class LoadingScreen final
 {
 public:

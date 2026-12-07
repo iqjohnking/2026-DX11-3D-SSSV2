@@ -15,7 +15,7 @@
 class Shader;
 class SkinnedModel;
 
-// 精密回避の残像。調整値は assets/settings/lucian.json の afterimage に置く。
+/// 精密回避の残像。調整値は assets/settings/lucian.json の afterimage に置く。
 struct LucianAfterimageSettings
 {
     // 正規化した時間と距離を表すベジェ曲線の制御点。
@@ -37,15 +37,14 @@ struct LucianAfterimageSettings
     float OutlineWidthScale = 1.0f;
 };
 
-// 主役の姿勢をそのまま借りた残像を、前後左右へ飛ばして描く。動作の種類や進度は知らない。
-//   Begin で始め、毎フレーム SetPose で主役の最新の姿勢を渡す。長さが過ぎれば自分で終わる。
-//   動作が変わっても止めない（寿命は独立）。死亡・場面の終わりでだけ Clear する。
+/// 主役の姿勢をコピーした残像を前後左右へ飛ばす。Begin で始め、SetPose で姿勢を更新する。
+/// 実時間で飛行・静止・フェードを進め、設定時間が過ぎると終了する。主役の死亡時は Clear で止める。
 class LucianAfterimages final : public ObjectBase
 {
 public:
     static constexpr std::size_t kCount = 4;
     bool Initialize(std::shared_ptr<const SkinnedModel> model, const LucianAfterimageSettings& settings, std::string& error);
-    // forward は水平な単位ベクトル。前・後・左・右はこの向きを基準にする。
+    /// forward は水平な単位ベクトル。前・後・左・右はこの向きを基準にする。
     void Begin(const DirectX::SimpleMath::Matrix& modelWorld, const DirectX::SimpleMath::Vector3& forward);
 #if defined(_DEBUG)
     const LucianAfterimageSettings& GetSettings() const { return m_Settings; }
@@ -61,13 +60,13 @@ public:
 #endif
     void Clear() { m_IsPlaying = false; }
     bool IsPlaying() const { return m_IsPlaying; }
-    // 飛行中と消える間は主役の姿勢を写し、静止中は姿勢を保つ。
-    // outline は主役の外輪郭設定。太さだけ借り、色は設定の outlineColor に置き換える。
+    /// 飛行中と消える間は主役の姿勢を写し、静止中は姿勢を保つ。
+    /// 主役の外輪郭設定から距離と押し出し量を使う。押し出し量に倍率を掛け、色は残像用の outlineColor を使う。
     void SetPose(const DirectX::SimpleMath::Matrix& modelWorld, const std::vector<DirectX::SimpleMath::Matrix>& bones, const OutlineSettings& outline);
     void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
     void Draw() override;
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldTransparent; }
-    // 描画が使う共用素材を先に読む。
+    /// 描画が使う共用素材を先に読む。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
 
 private:

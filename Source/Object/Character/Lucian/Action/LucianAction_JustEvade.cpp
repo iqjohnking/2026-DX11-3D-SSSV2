@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 精密回避中の移動と専用の表示遷移を扱う。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 

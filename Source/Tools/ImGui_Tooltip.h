@@ -2,6 +2,7 @@
 
 #include <imgui.h>
 
+/// 直前の項目に付ける、共通のフォントと折り返し幅のツールチップ。
 namespace ImGui_Tooltip
 {
     inline ImFont* s_Font = nullptr;

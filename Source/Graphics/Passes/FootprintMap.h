@@ -12,7 +12,7 @@
 
 class Renderer;
 
-// 地面へ押す一つの凹み。位置はワールドの XZ。
+/// 地面へ押す一つの凹み。位置はワールドの XZ。
 struct FootprintStamp
 {
     DirectX::SimpleMath::Vector2 Position;
@@ -20,8 +20,8 @@ struct FootprintStamp
     float Strength = 1.0f;
 };
 
-// 玩家の周りの足跡を、凹み（R）と縁（G）の二通道の画像に覚える。
-// 毎フレーム一度、中心の移動に合わせて画像をずらし、薄れさせ、新しい凹みを押す。地形の shader がこの画像で陰影を付ける。
+/// 主役の周辺の足跡を、凹み（R）と縁（G）の二成分の画像に記録する。
+/// 描画時の更新で中心に合わせて画像をずらし、経過したゲーム時間で薄めて新しい足跡を加える。地形のシェーダーが陰影に使う。
 class FootprintMap final
 {
 public:
@@ -34,13 +34,13 @@ public:
             m_Stamps.push_back(stamp);
         }
     }
-    // ゲームの時間で薄れさせる。止まっている間は進めない。
+    /// ゲームの時間で薄れさせる。止まっている間は進めない。
     void AddElapsed(float seconds) { m_PendingSeconds += seconds; }
-    // 場面切り替え。次の Update で画像を消す。
+    /// 場面切り替え。次の Update で画像を消す。
     void Clear();
-    // center は覚えておく範囲の中心（玩家の足元）。描画先・表示範囲などは呼ぶ前の状態へ戻す。設定が無効なら何もしない。
+    /// center の XZ を記録範囲の中心に使う。更新後は描画先とビューポート、ラスタライザーの状態を戻す。設定が無効なら何もしない。
     HRESULT Update(Renderer& renderer, const DirectX::SimpleMath::Vector3& center);
-    // 表示を切ったときは前フレームの画像と範囲を外す。足跡自体は保持する。
+    /// 表示を切ったときは前フレームの画像と範囲を外す。足跡自体は保持する。
     void Bind(Renderer& renderer, bool isDrawingEnabled) const;
 
 private:

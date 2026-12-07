@@ -4,7 +4,7 @@
 #include <d3d11.h>
 #include <wrl/client.h>
 
-// ビルド済みの VS・PS、必要な場合の GS と頂点入力レイアウトを所有する。
+/// ビルド済みの VS・PS、必要な場合の GS と頂点入力レイアウトを所有する。
 class Shader final
 {
 public:
@@ -15,7 +15,7 @@ public:
         bool isSkinned = false,
         const std::string& geometryShaderPath = {});
     void SetGpu() const;
-    // 陰影パスの PS を維持し、頂点側だけ設定する。
+    /// VS と頂点入力レイアウトを設定し、GS を解除する。陰影パスの PS はそのまま使う。
     void SetVertexGpu() const;
     bool IsValid() const { return m_VertexShader && m_PixelShader && m_InputLayout; }
 private:

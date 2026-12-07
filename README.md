@@ -24,4 +24,6 @@ Visual Studio でデバッグする際は、`SSS_ASSET_ROOT=$(ProjectDir)assets`
 
 [ドキュメント一覧](docs/README.md)から機能、設計、問題の調査記録を参照できます。[描画と初期化の設計](docs/プログラム構成/rendering.md)には、描画順序と責務分担を記載しています。自作コードの規則は [V2 自製程式碼規範](AGENTS.md#v2-自製程式碼規範)を参照してください。ドキュメントの内容が古くなっている場合は、現在のコード、設定、AGENTS.md を優先してください。
 
+API リファレンスは、プロジェクトのルートで `doxygen Doxyfile` を実行すると `build/doxygen/html/index.html` に出力されます。宣言の直前に `///` で日本語の説明を書き、必要に応じて引数の単位や座標系、戻り値、失敗時の扱いを補足します。Visual Studio の拡張機能は不要です。シェーダーのファイルページには処理の概要、エントリーポイント、元のソースを載せます。
+
 サードパーティのコードとライセンスは `third_party/` に置き、GameInput は NuGet で管理しています。DirectXTK の `SimpleMath.cpp` には、プロジェクト既存の PCH include の変更を維持しています。ゲームの実行、画面、操作はビルド結果とは別に確認してください。

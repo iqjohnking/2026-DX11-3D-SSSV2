@@ -10,7 +10,7 @@
 class Shader;
 class Texture;
 
-// スプライト一枚の GPU 資源と描画。アニメーションや表示条件は扱わない。
+/// スプライト一枚の GPU 資源と描画。アニメーションや表示条件は扱わない。
 class SpriteRenderer final
 {
 public:

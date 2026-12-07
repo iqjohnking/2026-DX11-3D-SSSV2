@@ -9,7 +9,7 @@
 
 class StageDoor;
 
-// 関卡に書いた手順を順に実行する演出。
+/// ステージで設定した手順を順に実行する演出。
 class StageCutscene final : public CutsceneBase
 {
 public:
@@ -19,7 +19,7 @@ public:
     bool Update(float realDeltaTime) override;
     void End() override;
     bool CanSkip() const override { return m_Definition.IsSkippable; }
-    // この演出が開く扉だけを開き切った状態にする。カメラは End で戻る。
+    /// この演出が開く扉だけを開き切った状態にする。カメラは End で戻る。
     void Skip() override;
 
 private:

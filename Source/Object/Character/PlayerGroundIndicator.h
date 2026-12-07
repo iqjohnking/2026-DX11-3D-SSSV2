@@ -5,7 +5,7 @@
 
 class CharacterBase;
 
-// 空中で足元の地面に出す着地点の魔法陣。二段ジャンプの円は DoubleJumpCircles が描く。
+/// 空中で足元の真下にある面へ魔法陣を表示する。二段ジャンプの円は DoubleJumpCircles が描く。
 class PlayerGroundIndicator final : public SpriteBase
 {
 public:

@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 動作の再生位置を監視し、イベントの音、エフェクト、攻撃判定などを適用する。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <algorithm>
 #include <cmath>

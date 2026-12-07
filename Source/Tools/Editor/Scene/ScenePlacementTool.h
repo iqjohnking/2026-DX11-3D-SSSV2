@@ -11,7 +11,7 @@ class SceneEditor;
 class GizmoDrawer;
 struct SceneViewportPointer;
 
-// 配置・選択と、ビューポート上の編集操作を切り替える。
+/// 配置・選択と、ビューポート上の編集操作を切り替える。
 class ScenePlacementTool final
 {
 public:
@@ -23,7 +23,7 @@ public:
     // ===== 毎フレーム =====
     void UpdateAndDraw(SceneEditor& editor, const SceneDefinitionApplier& objects,
         const Camera& camera, const InputActions& input, float width, float height);
-    // 配置全体の設定（模擬・格子・吸着）。左の Scene Contents に出す。
+    /// 配置全体の設定（模擬・格子・吸着）。左の Scene Contents に出す。
     void DrawControls(SceneEditor& editor);
     void DrawSelectionControls(SceneEditor& editor);
     void DrawRailCornerControls(SceneEditor& editor);
@@ -32,12 +32,13 @@ public:
     void Reset();
 
     // ===== 細部 =====
-    // 上端の列に出す現在の操作名と、左クリックで起きることの説明。
+    /// 上部のメニューに出す現在の操作名。
     const char* GetOperationName() const;
+    /// 現在の操作で使う左クリックやドラッグなどの案内。
     const char* GetClickHint() const;
     bool IsAreaSelectionEnabled() const { return m_IsAreaSelectionEnabled; }
     void SetAreaSelectionEnabled(bool isEnabled) { m_IsAreaSelectionEnabled = isEnabled; }
-    // 放置・移動の途中か。Reset で選択へ戻せる。
+    /// 配置・移動・ドラッグ・レール編集のいずれかを実行中かを返す。Reset で選択に戻る。
     bool IsPlacingOrMoving() const { return m_Operation != Operation::Select || m_ObjectDrag.has_value() || m_RailCornerTool.IsActive(); }
 
 private:
@@ -52,7 +53,7 @@ private:
         bool IsAxis;
     };
 
-    // UpdateAndDraw の選択中の処理。
+    /// UpdateAndDraw の選択中の処理。
     void UpdateSelection(SceneEditor& editor, const SceneDefinitionApplier& objects, const Camera& camera,
         const GizmoDrawer& drawer, const SceneViewportPointer* pointer, const InputActions& input, float width, float height);
     void UpdateObjectDrag(SceneEditor& editor, const Camera& camera, const GizmoDrawer& drawer, const SceneViewportPointer& pointer, bool isReleased);

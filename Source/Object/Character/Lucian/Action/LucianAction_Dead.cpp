@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/LucianCharacter.h"
+﻿/// @file
+/// @brief 死亡時に操作と衝突を止め、上昇、淡化、音と粒子の演出を進める。
+
+#include "Object/Character/Lucian/LucianCharacter.h"
 
 #include <algorithm>
 #include <memory>

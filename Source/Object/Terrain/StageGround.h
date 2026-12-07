@@ -7,24 +7,24 @@
 #include "Graphics/Model/HeightfieldMesh.h"
 #include "Graphics/Model/PlaneMesh.h"
 
-// 地面。高度図がなければ厚みを持たない矩形で有限範囲の Quad Collider、
-// あれば高度図の起伏を持つ網格で Heightfield Collider を使用する。
+/// 高さマップがなければ、描画した四隅を使って有限の四角形の当たり判定を作る。
+/// 高さマップがあれば、起伏のあるメッシュと Heightfield Collider を作る。
 class StageGround final : public StageTerrainBase
 {
 public:
-    // 寸法は SetSize で決める。Initialize より前に必ず呼ぶ。
+    /// 高さマップのパスを受け取る。空なら平面を使う。描画の初期化前に SetSize または ShareHeightfieldFrom で形状を用意する。
     explicit StageGround(std::string heightmapPath);
     float GetWidth() const { return m_Width; }
     float GetDepth() const { return m_Depth; }
-    // height は高度図の最大の高さ（画素値 1.0 の高さ）。高度図がなければ使わない。
+    /// 幅・奥行きと高さの倍率を設定する。height は高さマップの画素値が 1.0 のときの高さで、平面では使わない。
     bool SetSize(float width, float height, float depth, std::string& error);
-    // 同じ高度図・寸法・色テクスチャで初期化する場合に使う。
+    /// 同じ高さマップと寸法の地面から、形状と描画モデルを共有する。呼び出し側で地面の色テクスチャも合わせる。
     bool ShareHeightfieldFrom(const StageGround& source, const DirectX::SimpleMath::Vector3& size);
 
 protected:
     const MeshBase& GetMesh() const override;
     void UpdateCollision() override;
-    // 高度図の衝突は、ローカルの真上がワールドの真上である前提で高さを引く。
+    /// 高さマップを使う地面は、衝突判定で高さを引けるように鉛直軸まわりの回転だけを使う。
     bool IsYawOnly() const override { return !m_HeightmapPath.empty(); }
 
 private:

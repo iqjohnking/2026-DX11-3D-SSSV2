@@ -1,12 +1,15 @@
-﻿#pragma once
+﻿/// @file
+
+#pragma once
 
 #include <vector>
 #include <SimpleMath.h>
 
-// 移動の方式（自由 3D・横軸・俯瞰・軌道）と、その方式の値。どの値を使うかはステージの Area が決め、
-// CharacterMovementComponent が移動に適用する。
+/// Area が選ぶ移動方式。
 enum class AreaMovementMode { Free3D, SideAxis, TopDown2D, Rail };
 
+/// Area が選ぶ移動方式と、移動方向やレールの制約。
+/// Area が選んだ方式とその設定値。CharacterMovementComponent が移動に適用する。
 struct AreaMovementSettings
 {
     AreaMovementMode Mode = AreaMovementMode::Free3D;

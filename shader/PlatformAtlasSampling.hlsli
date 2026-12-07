@@ -1,3 +1,7 @@
+/// @file
+/// @brief アトラスの指定領域を繰り返す。領域の境界に揃う mip と内側のサンプルで隣接領域の混入を防ぐ。
+
+/// @cond HLSL_IMPLEMENTATION
 // 選択範囲の全辺がテクセル境界に揃う mip だけを使う。
 // 各 mip の半テクセル分だけ内側で補間し、隣のマスの色や透明度を混ぜない。
 float4 SamplePlatformAtlas(Texture2D atlas, SamplerState atlasSampler, float2 repeatUv, float4 bounds)
@@ -19,3 +23,5 @@ float4 SamplePlatformAtlas(Texture2D atlas, SamplerState atlasSampler, float2 re
     float4 highColor = atlas.SampleLevel(atlasSampler, clamp(uv, bounds.xy + highInset, bounds.zw - highInset), high);
     return lerp(lowColor, highColor, lod - low);
 }
+
+/// @endcond

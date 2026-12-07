@@ -3,6 +3,7 @@
 #include <string>
 #include <SimpleMath.h>
 
+/// 対象をロックする時のマーカーの素材、色、サイズと遷移時間。
 struct LockOnUISettings
 {
     std::string Texture;
@@ -14,7 +15,7 @@ struct LockOnUISettings
     DirectX::SimpleMath::Color LockedColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
-// 十字の予告。貼図は白で、種類ごとの色を掛ける。
+/// 十字の予告に使うテクスチャ、種類別の色、線の寸法と不透明度。
 struct CounterWarningUISettings
 {
     std::string Texture;
@@ -27,6 +28,7 @@ struct CounterWarningUISettings
     float Opacity = 1.0f;
 };
 
+/// 体力表示の位置、文字サイズと本体・影の色。
 struct HealthUISettings
 {
     float Left = 0.0f;
@@ -37,6 +39,7 @@ struct HealthUISettings
     DirectX::SimpleMath::Color ShadowColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
+/// 勝利表示と確認操作の提示の文字サイズ、画面上の配置、色。
 struct VictoryUISettings
 {
     std::string Text;
@@ -47,6 +50,7 @@ struct VictoryUISettings
     DirectX::SimpleMath::Color Color{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
+/// 敗北表示と選択肢の配置、文字サイズ、通常色と選択色。
 struct GameOverUISettings
 {
     std::string Text;
@@ -60,13 +64,14 @@ struct GameOverUISettings
     DirectX::SimpleMath::Color SelectedItemColor{0.0f, 0.0f, 0.0f, 0.0f};
 };
 
+/// 精密回避の通知文字の大きさと、画面の高さに対する位置。
 struct JustEvadeUISettings
 {
     float FontSize = 0.0f;
     float TopRatio = 0.0f;
 };
 
-// 演出を飛ばす長押し・暗転の時間と、右下の提示の外観。位置と大きさは基準解像度の値。
+/// スキップ操作の案内を表示する時間と、右下に出す案内の外観。位置と大きさは基準解像度で指定する。
 struct CutsceneSkipUISettings
 {
     // 最後の入力から提示を出しておく秒数と、消える時の秒数。
@@ -93,7 +98,7 @@ struct CutsceneSkipUISettings
     float ShakeFrequency = 0.0f;
 };
 
-// 共通の基準解像度と、各 HUD の外観。調整値の正本は JSON とする。
+/// 共通の基準解像度と、各 HUD の外観。調整値の正本は JSON とする。
 struct GameUISettings
 {
     float ReferenceWidth = 0.0f;

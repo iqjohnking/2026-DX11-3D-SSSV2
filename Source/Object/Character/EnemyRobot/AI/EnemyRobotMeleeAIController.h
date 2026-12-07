@@ -12,13 +12,13 @@ class CollisionSystem;
 class EnemyRobotMelee;
 class EnemyRobotActionControllerBase;
 
-// 近戦ロボットの AI。標的へ近づき、放電の開始を要求する。実行可否と動作の実行は行動層が判断する。
+/// 近戦ロボットの AI。標的へ近づき、放電の開始を要求する。実行可否と動作の実行は行動層が判断する。
 class EnemyRobotMeleeAIController final
 {
 public:
     using State = EnemyRobotActionState;
     EnemyRobotMeleeAIController(const EnemyRobotMelee& character, EnemyRobotActionControllerBase& action, std::weak_ptr<CharacterBase> target);
-    // 行動層の Update より先に毎フレーム呼ぶ。
+    /// 地形と標的から次の行動を選ぶ。移動・攻撃を実行する行動層の更新より先に呼ぶ。
     void Update(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, float deltaTime);
     void Reset();
 

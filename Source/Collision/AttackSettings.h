@@ -1,10 +1,13 @@
-﻿#pragma once
+﻿/// @file
 
-// 攻撃の方向規則と、受け側へ渡す反応の強さ。
+#pragma once
+
+/// 攻撃が近接か遠隔かを表す。
 enum class AttackType { Melee, Ranged };
+/// 被弾時の反応の強さ。
 enum class HitStrength { None, Light, Medium, Heavy };
 
-// 攻撃の調整値は攻撃側の設定ファイルに置く。既定値は被弾反応のない中性値。
+/// 攻撃の調整値は攻撃側の設定ファイルに置く。既定値は被弾反応のない中性値。
 struct AttackSettings
 {
     int Damage = 0;

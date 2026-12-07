@@ -13,6 +13,7 @@
 // 同梱フォントのファミリー。Noto Sans JP は Weight で Regular / Bold を選ぶ。
 enum class FontName { NotoSansJP, MelodyLine };
 
+/// 書体、文字サイズ、配置、色と影を指定する描画設定。
 struct TextStyle
 {
     FontName Font = FontName::NotoSansJP;
@@ -25,7 +26,7 @@ struct TextStyle
     DirectX::SimpleMath::Vector2 ShadowOffset{2.0f, 2.0f};
 };
 
-// 範囲は UTF-16 のコード単位。文字列全体の書式に対して一部だけ上書きする。
+/// 範囲は UTF-16 のコード単位。文字列全体の書式に対して一部だけ上書きする。
 struct PartialTextStyle
 {
     UINT32 Start = 0;
@@ -36,9 +37,9 @@ struct PartialTextStyle
     D2D1_COLOR_F Color = D2D1::ColorF(D2D1::ColorF::White);
 };
 
-// Renderer が所有する文字描画機能。DirectWrite の排版と Direct2D の資源をここへ集約する。
-// 描画中の DrawString 呼び出しを蓄え、Game の文字パスで一括描画する。
-// SpriteUI と同じ左上原点、右が +X、下が +Y のピクセル座標を使用する。
+/// Renderer が所有する文字描画機能。DirectWrite で書式を組み立て、Direct2D で描く。
+/// 描画中の DrawString 呼び出しを蓄え、Game の文字パスで一括描画する。
+/// SpriteUI と同じ左上原点、右が +X、下が +Y のピクセル座標を使用する。
 class TextRenderer final
 {
 public:
@@ -49,32 +50,32 @@ public:
 
     HRESULT Initialize(IDXGISurface* surface);
     void Shutdown();
-    // ResizeBuffers の前に解放し、サイズ変更後に作り直す。フォントは読み直さない。
+    /// テキストの描画先を作り直す前に、描画先・ブラシ・描画待ちの文字を解放する。フォントは保持する。
     void ReleaseRenderTarget();
     HRESULT RecreateRenderTarget(IDXGISurface* surface);
     void BeginFrame();
     HRESULT DrawPending(IDXGISurface* surface);
 
-    // 以後の提出に適用する。すでに提出した文字の書式は変更しない。
+    /// 以後の提出に適用する。すでに提出した文字の書式は変更しない。
     HRESULT SetFont(const TextStyle& style);
     HRESULT GetStringWidth(const std::wstring& text, float& outWidth);
     HRESULT DrawString(
         const std::wstring& text,
         const DirectX::SimpleMath::Vector2& position,
         bool isShadow = false);
-    // UTF-8 を UTF-16 へ変換する。描画と設定ファイルの読み込みで同じ変換を使う。
+    /// UTF-8 を UTF-16 へ変換する。描画と設定ファイルの読み込みで同じ変換を使う。
     static HRESULT ConvertUtf8(std::string_view text, std::wstring& outText);
     HRESULT DrawStringUtf8(
         std::string_view text,
         const DirectX::SimpleMath::Vector2& position,
         bool isShadow = false);
-    // 一行の文字を矩形内で縦中央に置き、はみ出す部分を切り取る。
+    /// 自動で折り返さずに文字を矩形の縦中央へ置き、はみ出す部分を切り取る。
     HRESULT DrawStringInBox(
         const std::wstring& text,
         const DirectX::SimpleMath::Vector2& position,
         const DirectX::SimpleMath::Vector2& size,
         bool isShadow = false);
-    // 表示数は UTF-16 のコード単位。表示タイマーは各 UI / 会話側が持つ。
+    /// 指定された UTF-16 コード単位数まで表示する。境界がサロゲートペアの途中なら一文字手前で止める。
     HRESULT DrawStringPartial(
         const std::wstring& text,
         const DirectX::SimpleMath::Vector2& position,

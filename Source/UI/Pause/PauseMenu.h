@@ -10,8 +10,8 @@ class InputActions;
 class Renderer;
 class GamepadIcons;
 
-// Game が所有するメニュー。操作の判断だけを行い、プレイヤー設定は持たない。
-// 設定の変更や拍照モードの開始は要求として返し、採否は Game が決める。
+/// Game が所有するポーズメニュー。入力を受けて画面を切り替え、メニューの選択と表示状態を管理する。
+/// 設定の変更やフォトモードの開始は要求として返し、採否は Game が決める。
 class PauseMenu final
 {
 public:
@@ -23,9 +23,9 @@ public:
     void Shutdown();
     void Open(int authoredShadowQuality);
     void Close();
-    // BeginPhoto が採用されたときに Game が呼び、拍照画面へ移る。
+    /// Game が撮影用カメラを開始できたときに呼ぶ。メインメニューからフォトモードの画面へ切り替える。
     void EnterPhotoMode();
-    // current は現在の設定。PreferencesChanged のとき、変更後の全体を outProposed へ返す。
+    /// current は現在の設定。PreferencesChanged のとき、変更後の全体を outProposed へ返す。
     Command Update(const InputActions& input, const PlayerPreferencesData& current, PlayerPreferencesData& outProposed, int maxResolution);
     void Draw(Renderer& renderer, const PlayerPreferencesData& preferences, const UiTextData& texts, GamepadIcons& icons, int maxResolution);
     bool IsOpen() const { return m_Screen != Screen::Closed; }

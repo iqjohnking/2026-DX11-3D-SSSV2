@@ -1,3 +1,9 @@
+/// @file
+/// @brief 骨行列で頂点と法線を変形し、Toon 描画と影の計算に必要な値を渡す。
+/// @par エントリーポイント
+/// `main`（頂点シェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 // V1 の SU_SkinningVS.hlsl を移植。ファイル名と Toon の計算・調整値を維持する。
 #include "common.hlsl"
 
@@ -56,3 +62,5 @@ PixelInput main(in SkinnedVertexInput input)
     output.ClipPosition = output.Position;
     return output;
 }
+
+/// @endcond

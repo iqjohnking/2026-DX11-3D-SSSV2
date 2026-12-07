@@ -12,6 +12,7 @@
 
 class Skeleton;
 
+/// 足の下の地形を探し、骨盤と脚の姿勢を調整して足を接地面へ合わせる。
 class FootIK final
 {
 public:
@@ -73,11 +74,11 @@ public:
         }
     };
 
-    // 失敗時は、それまでの骨格との接続と設定を保持する。
+    /// 失敗時は、それまでの骨格との接続と設定を保持する。
     bool Initialize(const Skeleton& skeleton, const RigDefinition& rig, const Settings& settings);
     bool IsInitialized() const { return m_IsInitialized; }
 
-    // deltaTime は腰の高さを滑らかに追わせるために使う。0 なら今の腰の高さを保つ。
+    /// 腰を下げる量の平滑化に deltaTime を使う。追従率が正なら 0 秒で現在量を保ち、追従率が 0 なら即時に適用する。
     void Apply(
         const Skeleton& skeleton,
         std::vector<DirectX::SimpleMath::Matrix>& localPose,
@@ -86,7 +87,7 @@ public:
         float deltaTime,
         float animationContactRange = 0.0f,
         DebugLegs* debugLegs = nullptr);
-    // IK を使わないフレーム（空中など）の後は、腰の高さを元から追い直す。
+    /// IK を使わないフレーム（空中など）の後は、腰の高さを元から追い直す。
     void ResetPelvisDrop() { m_PelvisDrop = 0.0f; }
 
 private:

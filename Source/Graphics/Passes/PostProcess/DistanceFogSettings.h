@@ -2,7 +2,7 @@
 
 #include <SimpleMath.h>
 
-// 関卡ごとの距離霧。色は関卡の backgroundColor（リニア）を使う。Strength が 0 なら描画しない。
+/// 関卡ごとの距離霧。色は関卡の backgroundColor（リニア）を使う。Strength が 0 なら描画しない。
 struct DistanceFogSettings
 {
     // 砂塵の雑音はこの格子数ごとに同じ模様へ戻る（DistanceFogPS.hlsl の kDustPeriod と同じ）。流れた量はこの周期で巻き戻す。
@@ -21,8 +21,8 @@ struct DistanceFogSettings
     bool operator==(const DistanceFogSettings&) const = default;
 };
 
-// 低空の沙塵の紗幕。地面ほど濃く高さで薄れる層を視線に沿って積み、風下へ流れる筋の雑音で濃淡を付ける。
-// 霧と同じ全画面処理で、空（地平線付近）にも掛かる。流れる向きは関卡の wind。Strength 0 は無効。
+/// 低空の沙塵の紗幕。地面ほど濃く高さで薄れる層を視線に沿って積み、風下へ流れる筋の雑音で濃淡を付ける。
+/// 霧と同じ全画面処理で、空（地平線付近）にも掛かる。流れる向きは関卡の wind。Strength 0 は無効。
 struct DustVeilSettings
 {
     // リニア色。

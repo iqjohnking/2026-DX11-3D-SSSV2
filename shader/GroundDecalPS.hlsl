@@ -1,3 +1,9 @@
+/// @file
+/// @brief 深度から復元したワールド位置へ、上から地面用の円形画像を投影する。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 Texture2D DecalTexture : register(t0);
 Texture2D<float> DepthTexture : register(t1);
 SamplerState DecalSampler : register(s0);
@@ -48,3 +54,5 @@ float4 main(float4 position : SV_Position) : SV_Target
         linearColor.b <= 0.0031308f ? linearColor.b * 12.92f : 1.055f * pow(linearColor.b, 1.0f / 2.4f) - 0.055f);
     return color;
 }
+
+/// @endcond

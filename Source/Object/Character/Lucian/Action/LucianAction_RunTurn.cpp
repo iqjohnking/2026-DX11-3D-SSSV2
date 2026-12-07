@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 走行中の折り返しに、素材から取り出した腰の移動と回転を適用する。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 

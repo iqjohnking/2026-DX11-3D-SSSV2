@@ -1,3 +1,9 @@
+/// @file
+/// @brief 画面座標を逆行列で視線方向に戻し、キューブマップから背景色を取る。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 TextureCube SkyboxTexture : register(t0);
 SamplerState SkyboxSampler : register(s0);
 
@@ -14,3 +20,5 @@ float4 main(float4 position : SV_Position) : SV_Target
     float3 direction = mul(float4(ndc, 0.5f, 1.0f), InverseViewProjection).xyz;
     return float4(SkyboxTexture.Sample(SkyboxSampler, direction).rgb, 1.0f);
 }
+
+/// @endcond

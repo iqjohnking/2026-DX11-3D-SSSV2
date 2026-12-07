@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+/// Lucian が再生する素材の識別子。動作の段階と自由移動の両方から使う。
 enum class LucianAnimationState : std::size_t
 {
     Idle, CombatIdle, Walk, Jog, Run, RunTurn180, DashForward, DashBackward,
@@ -12,7 +13,7 @@ enum class LucianAnimationState : std::size_t
     Count,
 };
 
-// ActionがAnimationへ要求する再生方法。値はAction側（assets/settings/lucian.json の phases[].playback）が持つ。
+/// ActionがAnimationへ要求する再生方法。値はAction側（assets/settings/lucian.json の phases[].playback）が持つ。
 struct LucianPlaybackSettings
 {
     bool IsValid() const;
@@ -43,7 +44,7 @@ struct LucianAnimationDefinition
     float ModelYawOffsetDegrees = 0.0f;
 };
 
-// 各Actionの素材・表示定義を値で保持する。再生中の状態や読込済み資源は含めない。
+/// アニメーション状態ごとの素材と表示設定を保持する。
 struct LucianAnimationDefinitionSet
 {
     static constexpr const char* kDirectory = "assets/model/DrHeart_Lucian_SF/Anim/";

@@ -1,3 +1,9 @@
+/// @file
+/// @brief リニア SDR 色へコントラスト、彩度、暖色・寒色の補正をかける。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 Texture2D InputTexture : register(t0);
 SamplerState LinearSampler : register(s0);
 
@@ -28,3 +34,5 @@ float4 main(float4 position : SV_POSITION) : SV_TARGET
     color *= float3(1.0f + warm * 0.10f, 1.0f, 1.0f + cool * 0.10f);
     return float4(saturate(color), 1.0f);
 }
+
+/// @endcond

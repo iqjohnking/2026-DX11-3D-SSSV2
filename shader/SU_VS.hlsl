@@ -1,3 +1,9 @@
+/// @file
+/// @brief 静的モデルの頂点を変換し、ワールド法線と材質計算に必要な値を渡す。
+/// @par エントリーポイント
+/// `main`（頂点シェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 // V1 の SU_VS.hlsl を移植。ファイル名と Toon の計算・調整値を維持する。
 #include "common.hlsl"
 
@@ -38,3 +44,5 @@ PixelInput main(in VertexInput input)
     output.ClipPosition = output.Position;
     return output;
 }
+
+/// @endcond

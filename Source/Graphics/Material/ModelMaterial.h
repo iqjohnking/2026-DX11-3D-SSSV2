@@ -8,13 +8,13 @@ struct ID3D11Buffer;
 class Texture;
 
 
-// 一つの材質のパラメーターと、キャッシュから取得した共有画像を保持する。
-// ファイルの読み込みや定数バッファの作成は担当しない。
+/// 一つの材質のパラメーターと、キャッシュから取得した共有画像を保持する。
+/// ファイルの読み込みや定数バッファの作成は担当しない。
 class ModelMaterial final
 {
 public:
     void Create(const ModelMaterialData& source, const std::shared_ptr<const Texture>& diffuseTexture);
-    // 画像と TextureEnable を一緒に設定し、共有する既定材質は変更しない。
+    /// 画像と TextureEnable を一緒に設定し、共有する既定材質は変更しない。
     void SetGpu(
         ID3D11Buffer* materialBuffer,
         const std::shared_ptr<const Texture>& textureOverride = nullptr,

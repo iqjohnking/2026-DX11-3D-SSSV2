@@ -12,10 +12,12 @@ class DebugManager;
 class InputManager;
 class PlayerPreferencesController;
 
-// Windows の設定、メッセージ処理、主ループを担当する。
+/// Windows の設定、メッセージ処理、主ループを担当する。
 class Application final
 {
 public:
+    /// ウィンドウとゲームを初期化し、終了までメインループを実行する。
+    /// @return 起動に失敗したときは EXIT_FAILURE。それ以外はメインループの終了コード。
     int Run(HINSTANCE instance, int showCommand);
 
 private:

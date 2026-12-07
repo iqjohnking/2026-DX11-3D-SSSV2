@@ -1,3 +1,9 @@
+/// @file
+/// @brief Toon の段階陰影、顔 SDF、投影、輪郭、距離ディザをモデルの描画に適用する。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 // V1 の SU_Toon_AlphaDitherPS.hlsl を移植。ファイル名と Toon の計算・調整値を維持する。
 #include "common.hlsl"
 #include "InstanceOverride.hlsli"
@@ -386,3 +392,5 @@ float4 main(in PixelInput input) : SV_Target
     // HDR 描画先へリニア値を書き、sRGB への変換は ToneMappingPS で行う。
     return color;
 }
+
+/// @endcond

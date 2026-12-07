@@ -4,6 +4,7 @@
 
 #include <SimpleMath.h>
 
+/// 初速を軸ごとの範囲、球状、半球状のいずれかから抽選する。
 enum class ParticleVelocityMode
 {
     AxisRange,
@@ -11,6 +12,7 @@ enum class ParticleVelocityMode
     Hemisphere,
 };
 
+/// 板の向き、複数面の組み合わせ、モデル描画を選ぶ。
 enum class ParticleFacing
 {
     Billboard,
@@ -29,7 +31,7 @@ enum class ParticleFacing
     TriPlane,
 };
 
-// 寿命の進度 0～1 を変化の進度へ変える曲線。
+/// 寿命の進度 0～1 を変化の進度へ変える曲線。
 enum class ParticleCurve
 {
     Linear,
@@ -38,7 +40,7 @@ enum class ParticleCurve
     SmoothStep,
 };
 
-// 素材や再生中の状態を含まない、粒子生成と表示の数値設定。
+/// 素材や再生中の状態を含まない、粒子生成と表示の数値設定。
 struct ParticleEmitterSettings
 {
     ParticleFacing Facing = ParticleFacing::Billboard;

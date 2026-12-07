@@ -8,7 +8,7 @@
 #include "Graphics/Import/TextureSource.h"
 #include "Graphics/Model/Vertex3D.h"
 
-// メッシュ名と材質番号はメッシュ単位で保持し、各頂点には重複して格納しない。
+/// メッシュ名と材質番号はメッシュ単位で保持し、各頂点には重複して格納しない。
 struct ModelMeshData
 {
     std::string Name;
@@ -17,6 +17,7 @@ struct ModelMeshData
     std::vector<unsigned int> Indices; // このメッシュ内の頂点番号。三角形のみを保持する。
 };
 
+/// モデルのインポート結果が持つ材質と画像の参照。GPU 資源はモデル作成時に用意する。
 struct ModelMaterialData
 {
     std::string Name;
@@ -24,7 +25,7 @@ struct ModelMaterialData
     std::optional<TextureSource> DiffuseTexture;
 };
 
-// 一回のインポート結果。Assimp のシーンや Renderer の寿命には依存しない。
+/// 一回のインポート結果。Assimp のシーンや Renderer の寿命には依存しない。
 struct ModelData
 {
     std::vector<ModelMeshData> Meshes;

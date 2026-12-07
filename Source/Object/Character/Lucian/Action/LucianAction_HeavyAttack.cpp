@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 地上重攻撃の溜め、放した段階での詰め寄りと斬撃を扱う。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <cmath>
 

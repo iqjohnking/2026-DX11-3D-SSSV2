@@ -5,10 +5,11 @@
 #include <string>
 #include <unordered_set>
 
-// 一回のプレイで撃破した敵。配置 ID と実体 ID は別に記録する。
+/// 一回のプレイで撃破した敵。配置 ID と実体 ID は別に記録する。
 class StageProgress final
 {
 public:
+    /// 同じ実体の撃破を二重に数えず、配置 ID でも撃破済みかを検索できるようにする。
     void RecordDefeat(std::uint64_t enemyId, const std::string& placementId)
     {
         if (m_DefeatedInstances.insert(enemyId).second)

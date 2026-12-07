@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 空中斬りの回転、移動と着地時の終わり方を扱う。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <cmath>
 #include <optional>

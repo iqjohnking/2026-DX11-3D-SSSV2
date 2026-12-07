@@ -1,3 +1,9 @@
+/// @file
+/// @brief CPU と同じ行優先の行列でスプライトの頂点を変換し、色と UV を渡す。
+/// @par エントリーポイント
+/// `main`（頂点シェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 // CPU の行列配置に合わせ、転置せず行ベクトルで変換する。
 cbuffer WorldViewProjection : register(b0)
 {
@@ -30,3 +36,5 @@ PixelInput main(VertexInput input)
     output.Uv = input.Uv;
     return output;
 }
+
+/// @endcond

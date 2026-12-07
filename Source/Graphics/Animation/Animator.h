@@ -7,8 +7,8 @@
 #include "Graphics/Animation/AnimationPlaybackEvent.h"
 #include "Graphics/Animation/Skeleton.h"
 
-// 一つの素材の再生位置だけを数える時計。姿勢は持たない。
-// Animator の時間もこれで進めるので、姿勢を持たずに同じ時間を数えたい側（ゲームロジック）も同じ計算になる。
+/// 一つの素材の再生位置だけを数える時計。姿勢は持たない。
+/// Animator の時間もこれで進めるので、姿勢を持たずに同じ時間を数えたい側（ゲームロジック）も同じ計算になる。
 struct AnimationPlaybackClock
 {
     // 今回の通過範囲。循環をまたぐ場合も Advance は折り返さない。
@@ -25,18 +25,18 @@ struct AnimationPlaybackClock
     bool IsLooping = true;
     PlaybackStep Step;
 
-    // 開始位置へ置き、通過範囲も開始位置にする（Advance(0)）。
+    /// 指定のクリップ位置から再生を始める。ループ再生で終端を指定した場合は先頭に戻る。
     void Play(std::shared_ptr<const AnimationClip> clip, bool isLooping, float speed, float startNormalizedTime);
     void SetPlaybackSettings(bool isLooping, float speed);
-    // 非ループの目標だけを止める。1 は制限なし。現在位置は巻き戻さない。
+    /// 非ループの目標だけを止める。1 は制限なし。現在位置は巻き戻さない。
     void SetHoldNormalizedTime(float normalizedTime);
-    // 進めた tick 数を返す（イベント収集用。循環では折り返す前の量）。
+    /// イベント収集用の経過 tick 数を返す。ループの折り返しや通常の終端で丸める前の量で、途中の停止指定があればそこで切る。
     double Advance(float deltaTime);
     float GetNormalizedTime() const;
     bool IsHeld() const;
 };
 
-// 一体分の CPU 再生状態。共有モデルや GPU リソースには姿勢を書き込まない。
+/// 一体分の CPU 再生状態。共有モデルや GPU リソースには姿勢を書き込まない。
 class Animator final
 {
 public:
@@ -49,7 +49,7 @@ public:
         float startNormalizedTime = 0.0f,           // 開始位置。0～1。
         std::span<const AnimationEventMarker> events = {}); // 空ならクリップのイベントを使う。
 
-    // 混合設定を先に、切り替え先の再生設定を後に指定する。
+    /// 混合設定を先に、切り替え先の再生設定を後に指定する。
     void BlendTo(
         std::shared_ptr<const AnimationClip> clip,  // 切り替え先のクリップ。
         float blendSeconds,                         // 混合にかける秒数。0 以下なら即時再生。
@@ -65,15 +65,15 @@ public:
     const PlaybackStep& GetPlaybackStep() const { return m_Clock.Step; }
     void Update(float deltaTime);
     void SetPlaybackSettings(bool isLooping, float speed);
-    // 非ループの目標だけを止める。1 は制限なし。現在位置は巻き戻さない。
+    /// 非ループの目標だけを止める。1 は制限なし。現在位置は巻き戻さない。
     void SetHoldNormalizedTime(float normalizedTime);
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
-    // 姿勢行列のみを補正する。ノード数は変更せず、補正後に描画・装備用行列を再構築する。
+    /// ローカル姿勢を編集する。コールバックはノード数と順番を保つ。編集後にスキニングと装備用の行列を再構築する。
     void ModifyLocalPose(const std::function<void(
         const Skeleton&,
         std::vector<DirectX::SimpleMath::Matrix>&)>& modifier);
     const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_BoneMatrices; }
-    // 装備の取り付けに使うモデル空間の姿勢。スキニング用 Offset は含めない。
+    /// 装備の取り付けに使うモデル空間の姿勢。スキニング用 Offset は含めない。
     DirectX::SimpleMath::Matrix GetNodeModelMatrix(int nodeIndex) const;
     float GetNormalizedTime() const;
     bool IsBlending() const { return m_BlendDuration > 0.0f; }

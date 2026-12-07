@@ -8,14 +8,14 @@ class Transform;
 class ObjectBase;
 struct StageCollisionData;
 
-// キャラクターの重力・接地・地形との移動解算。入力・カメラ・アニメーションは扱わない。
-// 永続する位置は ObjectBase の Transform だけが持つ。
+/// キャラクターの重力・接地・地形との移動解算。入力・カメラ・アニメーションは扱わない。
+/// 永続する位置は ObjectBase の Transform だけが持つ。
 class CharacterMovementComponent final
 {
 public:
-    // 足元の段差を登れる高さ。0.5 倍の建物の屋上の縁（0.3）まで登れる。
+    /// 通常の移動で乗り越えられる段差の高さ。接触判定ではわずかな許容差を加える。
     static constexpr float kMaxStepHeight = 0.3f;
-    // cos(50度)。全種類の地面で共通の、歩ける最も急な面。これより急な面は乗れば滑り落ちる。
+    /// cos(50度)。全種類の地面で共通の、歩ける最も急な面。これより急な面は乗れば滑り落ちる。
     static constexpr float kWalkableNormalY = 0.64278761f;
     struct Settings
     {
@@ -33,36 +33,62 @@ public:
     void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
 
     // ===== 開始 =====
-    // 外力は入力速度より優先し、時間とともに減衰する。上向き速度は開始時に一度だけ適用する。
+    /// 外力は入力速度より優先し、時間とともに減衰する。上向き速度は開始時に一度だけ適用する。
     void StartKnockback(const Vector3& velocity, float seconds);
-    // riseSeconds で height まで持ち上げ、その後 holdSeconds だけ同じ高さで浮いたままにする。
+    /// riseSeconds で height まで持ち上げ、その後 holdSeconds だけ同じ高さで浮いたままにする。
     void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f);
 
     // ===== 毎フレーム =====
-    // 動作側がこの更新で求める移動。指定しない項目は既定値のまま渡す。
+    /// 動作側がこの更新で求める移動。毎回作って Update に渡し、次の更新へは持ち越さない。指定しない項目は既定値のまま渡す。
+    /// @note 浮かされている間（IsLiftActive）は全項目を上書きし、水平 0、ジャンプなし、上下は上昇曲線の速度にする。
+    /// @note 外力の間（IsKnockbackActive）は、水平の要求と軌道の補正の代わりに外力の速度で動く。
+    ///   IsJumpRequested・AirJumpVelocity・VerticalVelocity は無視し、CanFallOffLedge は true として扱う。
     struct MoveRequest
     {
-        // ワールド単位/秒。上下速度はジャンプと重力で更新する。
+        /// ワールド座標の水平速度（ワールド単位/秒）。Y は使わない。上下はジャンプ・重力・VerticalVelocity で決まる。
+        /// 区域に軌道の経路点があるときは、向きと速さだけを使って経路に沿って進む。経路点が一つだけなら水平には動かない。
         Vector3 HorizontalVelocity{};
+        /// 地上ジャンプの要求。Update の初めに、上昇中でも急斜面の上でもなければ、今の足元の上下わずかな範囲で歩ける床を探して接地を決める。
+        /// そこで接地していれば、または CanJumpAfterLedge が true なら、上下速度を Settings::JumpVelocity に置き換える。
+        /// 受け付けなかった要求は捨てる（先行入力は動作側が持つ）。
         bool IsJumpRequested = false;
-        // 空中で指定すると二段ジャンプとして上下速度を置き換える。回数制限は動作側が判断する。
+        /// 空中ジャンプの初速（ワールド単位/秒、上向きが正）。初めの接地確認で空中と判定され、地上ジャンプも受け付けなかったときだけ、
+        /// 正の有限値なら上下速度をこの値に置き換える。それ以外の値は無視する。回数制限は動作側が判断する。
         std::optional<float> AirJumpVelocity;
-        // false でも空中移動やジャンプは止めない。
+        /// false なら、小ステップの開始時に接地していて上下速度が 0 以下の間、進んだ先に歩ける床がない小ステップを元の位置へ戻す。
         bool CanFallOffLedge = true;
+        /// true なら、区域の軌道へ戻す補正を水平速度に足す。経路点がある区域と、外力の間は効かない。
         bool IsRailAlignRequested = false;
-        // 指定時は重力の代わりにその速度を使う。0 は空中で高度を保つ。
+        /// 指定時は重力で加速せず、空中の各小ステップで上下速度をこの値（ワールド単位/秒、上向きが正）にする。接地中の小ステップでは 0。
+        /// ジャンプの初速も小ステップでこの値に置き換わるので、同時に指定すると跳ばない（HasJumpedThisFrame は true になる）。
+        /// 0 は滞空。接地確認と上下の衝突解算を行わず、歩ける地面に足が埋まったときだけ押し上げて接地にする。
+        /// 初めの接地確認も行わないため、地上ジャンプは CanJumpAfterLedge のときだけ受け付ける。
+        /// 負の値は、急斜面を滑り落ちる速さの下向きの上限にも使う。非有限の値を渡すと Update は何もしない。
         std::optional<float> VerticalVelocity;
-        // 動作側が離地直後の地上ジャンプを許可した場合に指定する。
+        /// true なら、初めの接地確認で空中でも IsJumpRequested を地上ジャンプとして受け付ける。崖から離れた直後の猶予などに使い、猶予の長さは動作側が管理する。
         bool CanJumpAfterLedge = false;
     };
+    /// 移動要求を一フレーム分処理し、地形との接触を解いてワールド位置と接地状態を更新する。
+    /// @param[in,out] object 動かすオブジェクト。ワールド位置とスケールを読み、結果を SetWorldPosition で書く（親があればローカルへ換算される）。
+    /// @param[in] collision 地形。通常は CollisionSystem::CollectStageCollision() の結果を渡す。
+    /// @param request この更新の要求。値渡しで、浮かされている間や外力の間は写しを上書きして使う。
+    /// @param deltaTime 経過秒（各キャラクターの更新が受け取るゲーム時間）。0 以上の有限値。物理は最大 0.25 秒までを 1/120 秒以下の小ステップに分けて解き、
+    ///   超えた分は捨てる。0 なら移動せず、今の位置で接地を確かめ直して Collider の同期に使える（初期化時など）。
+    /// @note 手順：浮き上がり・外力による要求の上書き → 今の位置で接地確認（滞空時は省略） → 外力の打ち上げ（deltaTime > 0 のとき一度だけ）、
+    ///   地上ジャンプ、空中ジャンプの順に初速を決める → 小ステップごとに水平 → 上下 → 崖際の停止 → 位置と状態の書き戻し。
+    /// @note 更新後に読める結果：IsGrounded（歩ける面に接地。急斜面の上は false で IsOnSteepSlope が true）、GetVelocity、GetCapsule、
+    ///   GetJumpStartPosition、HasJumpedThisFrame（空中ジャンプでも true）、HasDoubleJumpedThisFrame、
+    ///   HasLandedThisFrame（前回が空中で今回接地したとき。deltaTime > 0 の更新をまだ一度もしていない出生直後は false）。
+    /// @note ThisFrame の結果は毎回の Update の最初に false へ戻るので、次の Update より前に読む。
+    ///   deltaTime、HorizontalVelocity の X・Z、VerticalVelocity のどれかが不正なら、ThisFrame の結果だけ戻して他は何も変えない。
     void Update(ObjectBase& object, const StageCollisionData& collision, MoveRequest request, float deltaTime);
-    // 地形だけで補正量を制限する。入力速度・外力時間・着地イベントは更新しない。
+    /// 地形だけで補正量を制限する。入力速度・外力時間・着地イベントは更新しない。
     Vector3 ConstrainBodyPush(const Transform& transform, const StageCollisionData& collision, const Vector3& displacement) const;
     void SyncBodyPosition(ObjectBase& object, const StageCollisionData& collision);
 
     // ===== 終了 =====
     void StopLift();
-    // 動作を中断しても、ジャンプと落下の上下速度は保持する。
+    /// 上下速度を 0 にする。空中回避の開始時などに、直前の上昇や落下を止める。
     void ResetVerticalVelocity() { m_Velocity.y = 0.0f; }
     void StopHorizontalMovement()
     {
@@ -74,7 +100,7 @@ public:
     // ===== 細部 =====
     bool IsLiftActive() const { return m_LiftElapsedSeconds < m_LiftSeconds; }
     bool IsKnockbackActive() const { return m_KnockbackRemaining > 0.0f; }
-    // 今のノックバックの速度。残り時間に比例して弱まる移動側の計算と同じ。終了後はゼロ。
+    /// 今のノックバックの速度。残り時間に比例して弱まる移動側の計算と同じ。終了後はゼロ。
     Vector3 GetKnockbackVelocity() const
     {
         if (!IsKnockbackActive()) return Vector3::Zero;
@@ -87,17 +113,17 @@ public:
     static void DrawDebugWindow();
 #endif
     bool IsGrounded() const { return m_IsGrounded; }
-    // 歩けない急斜面に乗って滑り落ちている。接地ではないのでジャンプはできない。
+    /// 歩けない急斜面の上にいる。通常の接地には数えず、空中ジャンプの条件は動作側が決める。
     bool IsOnSteepSlope() const { return m_IsOnSteepSlope; }
     bool HasLandedThisFrame() const { return m_HasLandedThisFrame; }
     bool HasJumpedThisFrame() const { return m_HasJumpedThisFrame; }
     bool HasDoubleJumpedThisFrame() const { return m_HasDoubleJumpedThisFrame; }
-    // 移動前の足元。二段ジャンプの演出を、その場に残すために使う。
+    /// 最後にジャンプを開始した足元の位置。二段ジャンプの演出に使う。
     const Vector3& GetJumpStartPosition() const { return m_JumpStartPosition; }
-    // 衝突で制限された動作・重力・斜面滑りの速度。接地補正の位置差は含めない。
+    /// 衝突で制限された動作・重力・斜面滑りの速度。接地補正の位置差は含めない。
     Vector3 GetVelocity() const { return m_Velocity + m_SlopeSlideVelocity; }
     const BoundingCapsule& GetCapsule() const { return m_Capsule; }
-    // 2D の区域と軌道の制限（ApplyAreaMovementSettings の設定）。
+    /// Y を除く。経路点がない横移動や軌道移動では、設定した軸の正方向・逆方向のどちらかにそろえる。
     Vector3 ConstrainAreaDirection(const Vector3& direction) const;
     Vector3 GetRailPathDirection(const Vector3& position, float axisInput) const;
     Vector3 CalculateAreaRailCorrection(const Vector3& position, float deltaTime) const;

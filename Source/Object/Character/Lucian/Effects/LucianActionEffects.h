@@ -14,8 +14,9 @@ class ParticleEffect;
 class Transform;
 class LucianSword;
 
-// Action の Effect: イベント（と重攻撃の詰め寄り）が出す粒子エフェクト。発射元を前もって作り、使用中のものの位置と寿命を管理する。
-// どのエフェクトをいつ始めるかは LucianActionController が決め、ここは始まったものを主役か剣に貼って動かし、所有する Action・Phase が終われば止める。
+/// Action の Effect: イベント（と重攻撃の詰め寄り）が出す粒子エフェクト。発射元を前もって作り、使用中のものの位置と寿命を管理する。
+/// LucianActionController の開始要求を受けて、発射元を主役か剣に追従させる。
+/// 動作が終わると発射を止める。段階だけが終わった場合は設定された余韻の間だけ発射を続ける。
 class LucianActionEffects final
 {
 public:
@@ -24,14 +25,14 @@ public:
     LucianActionEffects(LucianActionEffects&&) noexcept;
     LucianActionEffects& operator=(LucianActionEffects&&) noexcept;
 
-    // 全 Action のイベントを調べ、エフェクト名ごとに一つの Action で同時に使う数だけ発射元を作る。失敗時は何も変えない。
+    /// エフェクト名ごとに、一つの動作に設定された使用箇所の最大数だけ発射元を作る。詰め寄り用の設定も数え、すべて作れた場合に置き換える。
     bool Initialize(const LucianActionSettingsSet& actionSettingsSet, std::string& error);
 
-    // starts は今フレームに始まったエフェクト、actionSerial・phaseSerial は今の Action・Phase の番号。
-    // 剣に貼るものは剣の最新の姿勢を使うので、剣の更新の後に呼ぶ。
+    /// starts は今フレームに始まったエフェクト、actionSerial・phaseSerial は今の Action・Phase の番号。
+    /// 剣に貼るものは剣の最新の姿勢を使うので、剣の更新の後に呼ぶ。
     void Update(std::span<const LucianActionController::EffectStart> starts, std::uint64_t actionSerial, std::uint64_t phaseSerial,
         const Transform& transform, const LucianSword& sword, float deltaTime);
-    // 使用中のエフェクトをすべて止める。
+    /// 使用中のエフェクトをすべて止める。
     void Stop();
 
 private:

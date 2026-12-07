@@ -1,4 +1,7 @@
-﻿#pragma once
+﻿/// @file
+/// @brief オブジェクトが持つ衝突形状と、形状に対する線分判定・命中効果の計算。
+
+#pragma once
 
 #include <cstdint>
 #include "Collision/CollisionGeometry.h"
@@ -30,13 +33,17 @@ enum class ColliderType
     Sensor   // センサー判定用
 };
 
+/// 衝突形状、用途、通知に使う識別子と攻撃設定をまとめる。
 struct Collider
 {
-    // コピーは新しい Collider、移動は同じ Collider の場所の変更として扱う。
     Collider();
+    /// 形状や設定を複製し、新しい Collider ID を割り当てる。
     Collider(const Collider& other);
+    /// 移動元の ID を引き継ぎ、移動元には新しい ID を割り当てる。
     Collider(Collider&& other) noexcept;
+    /// 形状や設定を上書きし、代入先の ID は保つ。
     Collider& operator=(const Collider& other);
+    /// 移動元の ID を引き継ぎ、移動元には新しい ID を割り当てる。自己代入では何もしない。
     Collider& operator=(Collider&& other) noexcept;
     ColliderId GetId() const { return m_Id; }
     Vector3 GetCenter() const;
@@ -46,9 +53,9 @@ struct Collider
     ColliderType type = ColliderType::Body;
     bool IsEnabled = true;
     AttackSettings Attack; // type が Hitbox の場合に使う。
-    // 接触だけ通知し、移動用検索から除外できる。Sensor も Trigger として扱う。
+    /// 接触だけ通知し、移動用検索から除外できる。Sensor も Trigger として扱う。
     bool IsTriggerFlag = false;
-    // 弾のように物体自体を表す攻撃判定だけをカメラの検索に使う。
+    /// 地形や Body 以外でも、子機弾のように物体自体を表す形状をカメラの検索対象にできる。
     bool IsCameraShape = false;
 
     CollisionBoundingSphere sphere{};
@@ -66,19 +73,22 @@ private:
 
 bool IsColliding(const Collider& a, const Collider& b);
 
-// 線段が形状に最初に触れる位置を、線段上の割合 hitT で返す。形状の種類を呼び出し側に意識させない。
+/// 線段が形状に最初に触れる位置を、線段上の割合 hitT で返す。形状の種類を呼び出し側に意識させない。
 bool IntersectSegment(const Segment& segment, const Collider& collider, float& hitT);
 
-// 近接は持ち主の前方、遠隔は攻撃中心から受け側中心への水平向き。
+/// 近接は持ち主の前方、遠隔は攻撃中心から受け側中心への水平向きを使う。
+/// 水平向きが取れなければ持ち主の前方、さらに無効なら Forward を使う。返す向きは正規化する。
 HitInfo MakeHitInfo(const Collider& attack, const Collider& hurt, const Vector3& ownerForward);
 
-// 弾の命中効果の置き方。向きは受け側の中心軸から接触点への外向き（表面の法線の代わり）、
-// 位置はその向きに沿ったカプセルの表面（カプセル以外は中心）。向きが決まらなければ fallbackDirection を使う。どちらの向きも正規化して返す。
+/// 命中エフェクトの発生位置と向き。
 struct HitEffectPlacement
 {
     Vector3 Position;
     Vector3 Direction;
 };
+/// 被弾側の形状に合わせて命中エフェクトの表示位置と向きを決める。
+/// 接触点に向かう外向きを求め、カプセルならその表面、それ以外なら形状の中心にエフェクトを置く。
+/// 外向きが決まらない場合は fallbackDirection を使い、その向きも長さがほぼ 0 なら上向きにする。返す向きは正規化する。
 HitEffectPlacement PlaceHitEffect(const Collider& hurt, const Vector3& contact, const Vector3& fallbackDirection);
-// 地形に当たった弾の命中効果の向き。地形の法線は求めないので、飛んできた向きの逆（正規化済み）で代える。
+/// 地形への命中効果に使う、弾の速度と逆の単位ベクトル。速度がほぼ 0 なら上向きを返す。
 Vector3 MakeBounceDirection(const Vector3& velocity);

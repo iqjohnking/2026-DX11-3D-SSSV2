@@ -1,4 +1,7 @@
-﻿#include "UI/UiTextData.h"
+﻿/// @file
+/// @brief 表示文の JSON を読み、メニューと HUD が使う識別子へ対応付ける。
+
+#include "UI/UiTextData.h"
 
 #include <exception>
 #include <iterator>

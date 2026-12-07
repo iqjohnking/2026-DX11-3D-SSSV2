@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 地上の連段 A を開始し、揮刀から収刀へ進める。地上ダッシュからつながる攻撃にも使う。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include "Object/Character/Lucian/LucianCharacter.h"
 

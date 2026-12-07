@@ -13,36 +13,37 @@ class SkinnedModel;
 class MeshRenderer;
 class LucianAnimationController;
 
-// Lucian の見た目を補う。スカートと耳の揺れ、子機を掴んだ時と走って曲がる時の傾きを持つ。
-// 走行の傾きは足の IK の前、耳とスカートは IK の後に更新する。
-// world は回転攻撃の傾きを含む主役の行列。isGripActive は子機を左手で掴んでいる間だけ true（Lucian が判定する）。
+/// Lucian の見た目を補う。スカートと耳の揺れ、子機を掴んだ時と走って曲がる時の傾きを持つ。
+/// 走行の傾きは足の IK の前、耳とスカートは IK の後に更新する。
+/// world は回転攻撃の傾きを含む主役の行列。isGripActive は子機を左手で掴んでいる間だけ true（Lucian が判定する）。
 class LucianSecondaryMotion final
 {
 public:
-    // スカートのメッシュ・骨・脚の節点と耳の骨を探す。handNodeIndex は子機を掴む手で、傾きの支点に使う。
+    /// スカートのメッシュ・骨・脚の節点と耳の骨を探す。handNodeIndex は子機を掴む手で、傾きの支点に使う。
     bool Initialize(const SkinnedModel& model, const LucianSkirtSettings& skirt, const BoneSpringSettings& ear,
         const LucianDroneHoldSwaySettings& droneHoldSway, const LucianRunLeanSettings& runLean, int handNodeIndex, std::string& error);
 
-    // 掴んでいる間だけ、移動で変わった水平速度の分だけ傾きを溜める。離すと傾きを捨てる。
+    /// 掴んでいる間だけ、移動で変わった水平速度の分だけ傾きを溜める。離すと傾きを捨てる。
     void UpdateDroneHoldSway(bool isGripActive, const DirectX::SimpleMath::Vector3& velocityBeforeMovement,
         const DirectX::SimpleMath::Vector3& velocityAfterMovement, float deltaTime);
-    // 左手を支点に表示だけを傾ける行列。掴んでいなければ単位行列。
+    /// 左手を支点に表示だけを傾ける行列。掴んでいなければ単位行列。
     DirectX::SimpleMath::Matrix GetDroneHoldSwayOffset(const LucianAnimationController& animation,
         const DirectX::SimpleMath::Matrix& world, bool isGripActive) const;
 
+    /// 接地して走りながら曲がる時に、腰と背骨へ傾きを加える。Foot IK より先に呼ぶ。
     void UpdateRunLean(LucianAnimationController& animation, bool isGroundRunning,
         float horizontalSpeed, float moveTurnRadians, float deltaTime);
 
-    // 耳、スカートの順に揺らす。耳は頭の最終姿勢、スカートは足の最終姿勢を使う。
+    /// 耳、スカートの順に揺らす。耳は頭の最終姿勢、スカートは足の最終姿勢を使う。
     void Update(LucianAnimationController& animation, const DirectX::SimpleMath::Matrix& world,
         const DirectX::SimpleMath::Vector3& scale, bool isGripActive, float deltaTime);
-    // 位置を飛ばした時など、揺れと走行の傾きを戻す。
+    /// 位置を飛ばした時など、揺れと走行の傾きを戻す。
     void ResetMotion();
-    // 布と骨のばねを切り替える。切り替えた時だけスカートの揺れを止める。
+    /// 布と骨のばねを切り替える。切り替えた時だけスカートの揺れを止める。
     void SetSkirtBoneSpringEnabled(bool isEnabled);
     bool IsSkirtBoneSpringEnabled() const { return m_IsSkirtBoneSpringEnabled; }
 
-    // 布を使う間だけ有効な、スカートの描画用メッシュ。
+    /// 布の変形結果を描画するメッシュを借用で返す。使える変形結果がなければ nullptr。
     const MeshRenderer* GetSkirtRenderMesh() const { return m_SkirtCloth.GetRenderMesh(); }
     std::size_t GetSkirtMeshIndex() const { return m_SkirtMeshIndex; }
 

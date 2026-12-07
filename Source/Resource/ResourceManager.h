@@ -16,9 +16,9 @@ class SkinnedModel;
 class AnimationClip;
 class SoundData;
 
-// 同じリソースを一度だけ読み込み、場面やオブジェクトへ共有する。
-// 受け取ったパスは File/AssetPath で実際の場所へ解決してから読む。解決の規則はそちらにまとめてある。
-// Game が開始・回収する一つの事前読み込みと、共用資源のキャッシュを管理する。
+/// 読み込み済みのリソースを、パスと読み込み条件でキャッシュして共有する。
+/// 受け取ったパスは File/AssetPath で実際の場所へ解決してから読む。解決の規則はそちらにまとめてある。
+/// Game が開始・回収する一つの事前読み込みと、共用資源のキャッシュを管理する。
 class ResourceManager final
 {
 public:
@@ -27,8 +27,8 @@ public:
     ResourceManager(const ResourceManager&) = delete;
     ResourceManager& operator=(const ResourceManager&) = delete;
 
-    // 完成したテクスチャ・Shader は読み取り専用。SetGpu は共有資源を変更しない。
-    // キャッシュがあれば再利用する。失敗時は nullptr と error を返し、登録しない。
+    /// 読み込み済みのテクスチャを読み取り専用で共有する。同じパスでも色用とデータ用は別に扱う。
+    /// 失敗時は nullptr と理由を返し、キャッシュに登録しない。
     std::shared_ptr<const Texture> LoadTexture(
         const std::string& filePath,
         std::string& error,
@@ -39,26 +39,31 @@ public:
         std::string& error,
         bool isSkinned = false,
         const std::string& geometryShaderPath = {});
-    // 完成した共有モデルは読み取り専用。Create で他の利用者の資源を書き換えない。
-    // 静的モデルのノード変換は頂点へ焼き込む。オブジェクトの Transform は共有しない。
+    /// 完成した共有モデルは読み取り専用。Create で他の利用者の資源を書き換えない。
+    /// 静的モデルのノード変換は頂点へ焼き込む。オブジェクトの Transform は共有しない。
     std::shared_ptr<const StaticModel> LoadModel(const std::string& modelPath, std::string& error);
     std::shared_ptr<const SkinnedModel> LoadSkinnedModel(const std::string& modelPath, std::string& error);
-    // チャンネル番号はモデルの骨格に依存するため、モデルと animation stack をキーに含める。
+    /// 対象モデルの骨格へチャンネルを対応させる。キャッシュキーはモデルのパス、アニメーションのパス、スタック名。
     std::shared_ptr<const AnimationClip> LoadAnimationClip(
         const std::string& modelPath,
         const std::string& animationPath,
         std::string& error,
         const std::string& animationName = {});
 
-    // WAV の CPU データだけを共有する。再生状態は SoundManager が持つ。
+    /// WAV の CPU データだけを共有する。再生状態は SoundManager が持つ。
     std::shared_ptr<SoundData> LoadSound(const std::string& filePath, std::string& error);
 
-    // 場面と音声の Voice を破棄した後、Renderer を終了する前に呼び出す。
-    // キャッシュの参照を外す。利用側が持つ shared_ptr は無効化しない。
+    /// 場面と音声の Voice を破棄した後、Renderer を終了する前に呼び出す。
+    /// キャッシュの参照を外す。利用側が持つ shared_ptr は無効化しない。
     void Shutdown();
+    /// 素材の読み込みを一件開始し、load を別スレッドで呼ぶ。
+    /// load は渡された中断フラグを処理の区切りで確認し、中断時は false を返す。
     bool BeginPreload(std::function<bool(const std::atomic_bool&, std::string&)> load, std::string& error);
+    /// 読み込み結果を待たずに受け取れる場合に true。失敗した結果も含む。
     bool IsPreloadReady() const;
+    /// load の完了を待って結果を回収し、確定した画像転送を即時コンテキストへ送る。ゲーム側のスレッドから呼ぶ。
     bool FinishPreload(std::string& error);
+    /// 中断フラグを立て、load が終わるまで待って結果を回収する。ゲーム側のスレッドから呼ぶ。
     void CancelPreload();
 
 private:

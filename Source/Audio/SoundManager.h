@@ -13,6 +13,7 @@ class SoundData;
 
 enum class SoundCategory { BGM, SE };
 
+/// 素材名ごとの再生設定。再生速度は元の WAV のサンプル周波数に対する比率。
 struct SoundSettings
 {
     SoundCategory Category = SoundCategory::SE;
@@ -22,9 +23,9 @@ struct SoundSettings
     float MaxSpeed = 1.0f;
 };
 
-// XAudio2 の初期化と再生制御。WAV の読み込みは ResourceManager / SoundData が担当する。
-// AudioSource ごとに独立した Voice を管理する。
-// Game と同じスレッドで初期化・操作・終了する。
+/// XAudio2 の初期化と再生制御。WAV の読み込みは ResourceManager / SoundData が担当する。
+/// AudioSource ごとに独立した Voice を管理する。
+/// Game と同じスレッドで初期化・操作・終了する。
 class SoundManager final
 {
 public:
@@ -45,12 +46,13 @@ public:
         const std::vector<std::shared_ptr<const SoundData>>& variants,
         std::string& error,
         const SoundSettings& settings);
-    // 所有者がなくても最後まで再生する非循環音。
+    /// ループしない音を再生し、再生完了まで SoundManager が再生元を保持する。終了処理では途中でも停止する。
     bool PlayOneShot(const std::string& name);
+    /// 再生を終えた単発音を回収する。Game が更新時に呼ぶ。
     void Update();
     bool HasSound(const std::string& name) const { return m_Sounds.contains(name); }
     bool IsLooping(const std::string& name) const;
-    // 各オブジェクトが独立して再生するための識別子。0 は無効。
+    /// 各オブジェクトが独立して再生するための識別子。0 は無効。
     std::uint64_t CreateSource();
     void DestroySource(std::uint64_t sourceId);
     bool HasSource(std::uint64_t sourceId) const;
@@ -60,12 +62,13 @@ public:
     bool ResumeSource(std::uint64_t sourceId);
     bool IsSourceFinished(std::uint64_t sourceId) const;
     bool IsSourcePlaying(std::uint64_t sourceId) const;
-    // 音源ごとの音量の倍率（0〜1）。次の再生で 1 に戻る。
+    /// 音源ごとの音量の倍率（0〜1）。次の再生で 1 に戻る。
     bool SetSourceFade(std::uint64_t sourceId, float fade);
     bool SetVolume(const std::string& name, float volume);
     void SetMasterVolume(float volume);
     void SetBgmVolume(float volume);
     void SetSeVolume(float volume);
+    /// BGM の音量に掛ける一時的な倍率を 0～1 で指定する。
     void SetBgmDucking(float multiplier);
 
 private:

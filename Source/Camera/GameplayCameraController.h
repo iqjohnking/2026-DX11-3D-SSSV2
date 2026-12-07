@@ -10,7 +10,7 @@ class InputActions;
 class ObjectManager;
 class PlayableCharacterBase;
 
-// カメラ Manager が所有する第三者視点。追従対象は弱参照で観察する。
+/// カメラ Manager が所有する第三者視点。追従対象は弱参照で観察する。
 class GameplayCameraController final : public CameraControllerBase
 {
 public:
@@ -21,9 +21,10 @@ public:
     void Update(Camera& camera, float deltaTime) override;
     // 検証に失敗した場合は、設定と補間状態を変更しない。
     static bool IsValidAreaCameraSettings(const AreaCameraSettings& settings);
+    /// 検証に失敗した場合は、設定と補間状態を変更しない。
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     AreaCameraSettings GetAreaCameraSettings() const;
-    // 運鏡で一時的に変えた FOV も、区域の設定値として引き継がせないため遷移中に含める。
+    /// 運鏡で一時的に変えた FOV も、区域の設定値として引き継がせないため遷移中に含める。
     bool IsFieldOfViewTransitionActive() const { return m_IsFovTransition || m_ShotFieldOfViewRadians != 0.0f; }
 
     void SetCameraPreferences(const CameraPreferences& preferences) { m_Preferences = preferences; }

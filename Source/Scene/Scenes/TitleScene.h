@@ -2,7 +2,7 @@
 
 #include "Scene/SceneBase.h"
 
-// タイトル背景と、開始・終了の操作を担当する。
+/// タイトル背景と、開始・終了の操作を担当する。
 class TitleScene final : public SceneBase
 {
 public:

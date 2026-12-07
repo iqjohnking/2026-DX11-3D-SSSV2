@@ -10,19 +10,19 @@
 
 class InputManager;
 
-// 右側の 4 ボタンは名前ではなく位置で表す。GameInput の A・B・X・Y はそれぞれ下・右・左・上。
+/// 右側の 4 ボタンは名前ではなく位置で表す。GameInput の A・B・X・Y はそれぞれ下・右・左・上。
 enum class GamepadControl
 {
     FaceDown, FaceRight, FaceLeft, FaceUp, L, R, ZL, ZR, Plus, LeftStick, RightStick, DpadVertical, DpadHorizontal, DpadAllDirections, Count
 };
 
-// 操作提示に使うキーボード・マウスの画像。
+/// 操作提示に使うキーボード・マウスの画像。
 enum class KeyboardMouseControl
 {
     Enter, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, ArrowKeys, Wasd, Q, E, R, T, H, Space, Shift, MouseLeft, MouseRight, Count
 };
 
-// 文中の !input(名前) に出す画像。装置ごとに最大 2 枚、0 枚は割り当てなし。
+/// 文中の !input(名前) に出す画像。装置ごとに最大 2 枚、0 枚は割り当てなし。
 struct InputHint
 {
     std::array<KeyboardMouseControl, 2> KeyboardMouse{};
@@ -31,7 +31,7 @@ struct InputHint
     std::size_t GamepadCount = 0;
 };
 
-// キー名ではなく、ゲーム内の操作を表す。
+/// キー名ではなく、ゲーム内の操作を表す。
 enum class InputAction
 {
 #if defined(_DEBUG)
@@ -96,14 +96,14 @@ enum class InputAction
     Count
 };
 
-// ハードウェア状態を操作信号へ変換し、同じフレームの全利用側に公開する。
-// 一つのボタンの今回と前回の押下。InputActions の内部計算で使う。
+/// 一つのボタンの今回と前回の押下。InputActions の内部計算で使う。
 struct InputButtonSample
 {
     bool IsDown = false;
     bool IsPrevious = false;
 };
 
+/// ハードウェア入力をゲーム内の操作へ変換し、フレーム内で共通の操作状態を提供する。
 class InputActions final
 {
 public:
@@ -112,32 +112,33 @@ public:
     InputActions(const InputActions&) = delete;
     InputActions& operator=(const InputActions&) = delete;
 
-    // Game が InputManager::Update の直後に一度呼ぶ。
-    // 開発版ではツールが使う入力を除外する。ゲームパッドは占有しない。
-    // realDeltaTime は実時間。右スティックの戻り入力の除去に使い、スローの影響を受けない。
+    /// Game が InputManager::Update の直後に一度呼ぶ。
+    /// 開発版ではツールが使う入力を除外する。ゲームパッドは占有しない。
+    /// realDeltaTime は実時間。右スティックの戻り入力の除去に使い、スローの影響を受けない。
     void Update(const InputManager& input, float realDeltaTime, bool isKeyboardCaptured = false, bool isMouseCaptured = false);
     void Shutdown();
-    // 生の入力履歴を保持したまま、利用できる操作先を切り替える。
+    /// 生の入力履歴を保持したまま、利用できる操作先を切り替える。
     void SetInputMode(InputMode mode) { m_InputMode = mode; }
-    // ボタン操作の押下状態。別名キーを合算してから変化を判定する。
-    // 長押し時間、切替状態、連段、二段ジャンプは利用側で管理する。
+    /// 割り当てられたボタンのいずれかが現在押されていれば true。
     bool IsDown(InputAction action) const;
+    /// 割り当てをまとめた押下状態が、この更新で離された状態から押された状態になれば true。
     bool IsPressed(InputAction action) const;
+    /// 割り当てをまとめた押下状態が、この更新で押された状態から離された状態になれば true。
     bool IsReleased(InputAction action) const;
-    // 3D ロック中の対象切替用。入力があったフレームだけ画面上の単位方向を返す。
+    /// ロック対象の切替キーを押した時か、右スティックがデッドゾーンを越えた時に画面上の単位方向を返す。
     std::optional<DirectX::SimpleMath::Vector2> GetLockTargetSwitchDirection(float stickDeadZone) const;
-    // 接続状態にかかわらず、操作提示に使うパッドの割り当てを返す。
+    /// 接続状態にかかわらず、表示対応のパッド割り当てを返す。表示用の割り当てがなければ std::nullopt。
     static std::optional<GamepadControl> GetGamepadHintControl(InputAction action);
-    // 同じ操作のキーボード・マウス側。マウスボタンがある操作はマウスを優先する。
+    /// 同じ操作のキーボード・マウス側。マウスボタンがある操作はマウスを優先する。
     static std::optional<KeyboardMouseControl> GetKeyboardMouseHintControl(InputAction action);
-    // 提示名から画像を求める。未知の名前は nullopt。名前は startGame などの操作名と、方向・カメラの組み合わせ名。
+    /// 提示名から画像を求める。未知の名前は nullopt。名前は startGame などの操作名と、方向・カメラの組み合わせ名。
     static std::optional<InputHint> GetInputHint(std::string_view name);
-    // 最後に有効な入力があった装置。接続だけでは切り替わらない。
+    /// 最後に有効な入力があった装置がゲームパッドなら true。同時に入力された場合はゲームパッドを優先する。
     bool IsGamepadLastUsed() const { return m_IsGamepadLastUsed; }
-    // CameraMove は右・上・前、CameraLook は右・上の方向量。
-    // Move も右・上・前で、水平移動だけを返す。
-    // CameraLookDelta は自由カメラのドラッグ差分、MouseLookDelta は通常の視点差分。
-    // CameraLook は IJKL とスティックの方向量。マウス差分には deltaTime を掛けない。
+    /// CameraMove は右・上・前、CameraLook は右・上の方向量。
+    /// Move も右・上・前で、水平移動だけを返す。
+    /// CameraLookDelta は自由カメラのドラッグ差分、MouseLookDelta は通常の視点差分。
+    /// CameraLook は IJKL とスティックの方向量。マウス差分には deltaTime を掛けない。
     DirectX::SimpleMath::Vector3 GetValue(InputAction action, bool isGamepadIncluded = true) const;
 
 private:

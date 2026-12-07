@@ -2,11 +2,11 @@
 
 #include <SimpleMath.h>
 
-// スプライトシートのコマ番号と再生時間だけを管理する。GPU や場面には依存しない。
+/// スプライトシートのコマ番号と再生時間だけを管理する。GPU や場面には依存しない。
 class Animation2D final
 {
 public:
-    // 左から右、上から下の順に並ぶコマ。frameCount は列数×行数以下にする。
+    /// 左から右、上から下の順に並ぶコマを設定し、再生を最初に戻す。列数・行数・frameCount は正の値で、frameCount は列数×行数以下。
     bool SetSpriteSheet(int columns, int rows, int frameCount);
     bool Play(float framesPerSecond, bool isLooping = true);
     void Stop();

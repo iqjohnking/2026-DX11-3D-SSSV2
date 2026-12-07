@@ -1,3 +1,9 @@
+/// @file
+/// @brief 透視投影の深度を視線方向の距離に戻し、近い画素ほど暗く表示する。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 Texture2D<float> DepthTexture : register(t0);
 
 cbuffer DepthViewBuffer : register(b10)
@@ -21,3 +27,5 @@ float4 main(float4 position : SV_Position) : SV_Target
     float value = saturate(viewZ / MaxDistance);
     return float4(value, value, value, 1.0f);
 }
+
+/// @endcond

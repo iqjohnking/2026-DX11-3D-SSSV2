@@ -3,7 +3,7 @@
 #include "Graphics/Passes/FullscreenPass.h"
 #include "Graphics/Passes/PostProcess/PostProcessSettings.h"
 
-// 入出力画像だけを借用し、ゲーム・編集画面・ファイル操作には依存しない。
+/// 入出力画像だけを借用し、ゲーム・編集画面・ファイル操作には依存しない。
 class ColorGradingPass final
 {
 public:

@@ -15,22 +15,22 @@
 
 class Texture;
 
-// 剣の攻撃判定の窓が開いている間の刀根と切っ先の軌跡を、三角帯として描く。
-// 点の追加は LucianSword が行い、年齢と消去・描画はこのオブジェクトが行う。
+/// 本体や分身の剣が記録した刀根と切っ先の軌跡を、三角帯として描く。
+/// 点の追加は LucianSword が行い、年齢と消去・描画はこのオブジェクトが行う。
 class LucianSwordTrail final : public ObjectBase
 {
 public:
-    // 同時に残す軌跡の本数。頂点バッファの大きさを決めるため、古い一本から捨てる。
+    /// 同時に残す軌跡の上限。上限に達したら最も古く始まった軌跡を捨てる。
     static constexpr std::size_t kMaxSegments = 32;
-    // 共用素材だけを先に読み、オブジェクトは作らない。
+    /// 共用素材だけを先に読み、オブジェクトは作らない。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     LucianSwordTrail() = default;
     bool Initialize(const LucianSwordTrailStyleSet& styles, std::string& error);
-    // 刀身の長さのうち、軌跡を引く刀根の位置の割合は強度ごとの設定にある。
+    /// 刀身の長さのうち、軌跡を引く刀根の位置の割合は強度ごとの設定にある。
     float GetBladeStartRatio(HitStrength strength) const;
-    // 窓が開いている一フレームのサンプリング。窓が開いた直後・強度の変更・瞬間移動の後は別の一本として始める。
+    /// ワールド座標の刀根と切っ先を記録する。同じ streamId の軌跡が閉じたか、強度が変わったか、切っ先が設定距離を超えて離れた場合は別の軌跡を始める。
     void AddSample(HitStrength strength, const DirectX::SimpleMath::Vector3& root, const DirectX::SimpleMath::Vector3& tip, std::uint64_t streamId = 0);
-    // 窓が閉じた。記録済みの点は寿命まで残り、次の AddSample は新しい一本になる。
+    /// streamId の軌跡への追記を止める。記録済みの点は描画を続け、次のサンプルから新しい軌跡を始める。
     void EndSegment(std::uint64_t streamId = 0);
     void Update(float deltaTime) override;
     void Draw() override;

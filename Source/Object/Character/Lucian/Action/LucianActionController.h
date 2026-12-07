@@ -16,12 +16,13 @@
 class LucianCharacter;
 struct StageCollisionData;
 
-// Lucian 専用のAction規則・先行入力・実行状態を所有する。
+/// Lucian 専用のAction規則・先行入力・実行状態を所有する。
 class LucianActionController final
 {
 public:
     using ActionState = LucianActionState;
     enum class StartResult { Rejected, NotImplemented, Started };
+    /// 一フレームの操作入力。押した瞬間と押し続けている状態は別に渡す。
     struct Input
     {
         DirectX::SimpleMath::Vector3 Direction{};
@@ -29,16 +30,16 @@ public:
         bool IsDashHeld = false;
         bool IsDashPressed = false;
         bool IsJumpPressed = false;
-        // 空中で押し続けると子機を掴む。
+        /// ジャンプ入力を押している間 true。空中で子機を掴む条件と、掴み続ける判定に使う。
         bool IsJumpHeld = false;
         bool IsLightAttackPressed = false;
         bool IsHeavyAttackPressed = false;
-        // 押し続けている間 true。溜めなど Hold Phaseの継続や、長押しの派生に使う。
+        /// 弱攻撃入力を押している間 true。長押しで次の動作へ移る規則に使う。
         bool IsLightAttackHeld = false;
         bool IsHeavyAttackHeld = false;
     };
 
-    // 当フレームに通過したActionイベント。回避も同じ通知経路を使う。
+    /// このフレームに発生した動作イベント。精密回避の成功もここに記録する。
     struct Event
     {
         // イベントが起きたときのAction状態とPhase。
@@ -46,7 +47,7 @@ public:
         LucianPhase Phase;
         std::string Name;
     };
-    // 当フレームの粒子エフェクト要求。PhaseSerial が 0 ならAction全体に属する。
+    /// 当フレームの粒子エフェクト要求。PhaseSerial が 0 ならAction全体に属する。
     struct EffectStart
     {
         std::string EffectName;
@@ -61,9 +62,10 @@ public:
     ~LucianActionController();
 
     // ===== 開始 =====
-    // 外部からのAction要求。
+    /// 今すぐ開始できる動作を要求する。先行入力には保存しない。自爆は操作可能なら NotImplemented を返す。
     StartResult TryStart(ActionState actionState, const DirectX::SimpleMath::Vector3& direction);
-    // 衝突通知後の成功イベント。BeginFrame まで保持する。
+    /// 衝突通知で精密回避の成功を記録し、すぐにスローを始める。
+    /// イベントは次の BeginFrame で消去し、動作を切り替える要求は HandleInput で処理する。
     void NotifyJustEvade();
 
     // ===== 毎フレーム =====
@@ -73,23 +75,24 @@ public:
         m_StartedEffects.clear();
         m_MoveTurnRadiansThisFrame = 0.0f;
     }
-    // 精密回避のスロー。実時間で数え、待機 Phase の長さと世界の時間倍率に使う。
+    /// 精密回避のスロー。実時間で数え、待機 Phase の長さと世界の時間倍率に使う。
     void UpdateSlowMotion(float realDeltaTime)
     {
         m_SlowMotionRemainingSeconds = std::max(0.0f, m_SlowMotionRemainingSeconds - realDeltaTime);
     }
-    // 毎フレームの入力と更新。並行操作は両者の間で実行する。
+    /// 入力と接続規則から、動作の開始や先行入力を処理する。
+    /// 子機やロックオンの操作は呼び出し元がこの処理と Update の間で行う。
     void HandleInput(const Input& input, float gameDeltaTime, float realDeltaTime);
     void Update(const Input& input, const StageCollisionData& stageCollision, float deltaTime);
 
     // ===== 終了 =====
-    // 外部がActionを差し替える前（編集の適用・Animationプレビュー・勝利演出）に、Actionと移動の意図を捨てて水平移動を止める。
+    /// 外部がActionを差し替える前（編集の適用・Animationプレビュー・勝利演出）に、Actionと移動の意図を捨てて水平移動を止める。
     void CancelActionAndStopMovement();
-    // 保存中の先行入力を捨てる。
+    /// 保存中の先行入力を捨てる。
     void ClearBufferedAction();
     void StopSlowMotion() { m_SlowMotionRemainingSeconds = 0.0f; }
     void ResetCombatIdleTime() { m_CombatIdleSeconds = 0.0f; }
-    // 強制中断（被弾Actionを伴う攻撃と死亡）。
+    /// ノックバックが発生したとき、実行中の動作と先行表示を中断して通常状態へ戻す。
     void OnKnockback();
     void OnDeath();
 
@@ -97,30 +100,31 @@ public:
     std::span<const Event> GetTriggeredEvents() const { return m_TriggeredEvents; }
     bool IsSlowMotionActive() const { return m_SlowMotionRemainingSeconds > 0.0f; }
     std::span<const EffectStart> GetStartedEffects() const { return m_StartedEffects; }
-    // Actionのイベントを終えるたびに変わる番号。Action全体に属する循環エフェクトは、この番号が変わったら止める。
+    /// Actionのイベントを終えるたびに変わる番号。Action全体に属する循環エフェクトは、この番号が変わったら止める。
     std::uint64_t GetActionEventSerial() const { return m_ActionEventSerial; }
-    // Phaseが始まる・終わるたびに変わる番号。Phaseに属する循環エフェクトは、この番号が変わったら止める。
+    /// 段階の切替や動作の終了を検知する番号。段階に属する循環エフェクトは、設定された余韻の後に止める。
     std::uint64_t GetPhaseSerial() const { return m_PhaseSerial; }
 
     ActionState GetActionState() const { return m_ActionState; }
     float GetMoveTurnRadiansThisFrame() const { return m_MoveTurnRadiansThisFrame; }
-    // 回避（地上・空中の前後）の最短の長さの間か。この間だけ受撃判定を閉じ、精密回避を判定する。
+    /// 地上・空中の前後回避中、現在の段階の経過時間が MinDurationSeconds 未満なら true。
+    /// この間は受撃判定を閉じる。精密回避の判定を有効にするのは地上回避だけ。
     bool IsDashInvincible() const;
     // 溜めきった重攻撃を放した後、構えのまま敵へ詰め寄っている間か。この間も無敵。
     bool IsHeavyRushing() const { return m_IsHeavyRushing && m_ActionState == ActionState::HeavyAttack && m_ActionPhase == ActionPhase::Charge; }
     bool HasRunIntent() const { return m_HasRunIntent; }
-    // 現在のActionが与える攻撃。溜めたActionは、放した時点の溜め段階の攻撃を返す。設定がなければ nullptr。
+    /// 現在のActionが与える攻撃。溜めたActionは、放した時点の溜め段階の攻撃を返す。設定がなければ nullptr。
     const AttackSettings* GetActiveAttack() const;
-    // 正式開始ごとに変わる番号。Phaseの切替では変わらないため、命中の重複除外に使う。
+    /// 正式開始ごとに変わる番号。Phaseの切替では変わらないため、命中の重複除外に使う。
     std::uint64_t GetActionInstanceId() const { return m_ActionInstanceId; }
-    // 不定長のActionは nullopt。Phaseが切り替わっても進度を巻き戻さない。
+    /// 前の段階の時間も含めた動作全体の進度（0～1）。全体の長さが確定しない場合は nullopt。
     std::optional<float> GetActionRatio() const;
     std::optional<float> GetTotalActionSeconds() const;
-    // 現在のPhaseが終わるまでの残り秒数（放して短くなった回避も実際の終わりで数える）。終わりが決まらないPhaseは nullopt。
+    /// 現在のPhaseが終わるまでの残り秒数（放して短くなった回避も実際の終わりで数える）。終わりが決まらないPhaseは nullopt。
     std::optional<float> GetSecondsUntilPhaseEnd() const;
-    // 操作判定を読むだけで、入力・時間・回数を消費しない。outHints は毎回作り直す。
+    /// 操作判定を読むだけで、入力・時間・回数を消費しない。outHints は毎回作り直す。
     void GetActionHints(const Input& input, std::vector<ActionHint>& outHints) const;
-    // 向きに追従するもの（子機など）が使う向き。回転攻撃の間は回転につられないよう、回転の外側の向きを返す。
+    /// 子機などが追従するヨー角。空中攻撃中は開始時の向き、回転攻撃中は進行方向（方向がなければ開始時の向き）。ほかの動作では現在の向き。
     float GetFollowYaw() const;
     DirectX::SimpleMath::Matrix GetSpinAttackLeanWorld(DirectX::SimpleMath::Matrix world) const;
     // 状態の分類はすべて LucianActionTable::kActionStates の一行で決める。ここで状態を列挙しない。

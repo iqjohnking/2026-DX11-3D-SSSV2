@@ -11,8 +11,8 @@ class Renderer;
 class Camera;
 struct DirectionalLightSettings;
 
-// Game が所有し、場面のカメラ・光源を呼出し中だけ借用する。影を落とす物の描画は呼び出し側から関数で受け取る。
-// 陰影の GPU 資源と設定を所有する。ImGui とファイル操作は含まない。
+/// Game が所有し、場面のカメラ・光源を呼出し中だけ借用する。影を落とす物の描画は呼び出し側から関数で受け取る。
+/// 陰影の GPU 資源と設定を所有する。ImGui とファイル操作は含まない。
 class ShadowMapPass final
 {
 public:
@@ -38,7 +38,7 @@ public:
     static int ToPlayerQuality(const ShadowSettings& settings);
     bool SetPlayerQuality(Renderer& renderer, int quality);
     int GetPlayerQuality() const { return m_PlayerQuality; }
-    // 作者設定へプレイヤー選択値を重ねた、実際に使う Enabled と Quality。
+    /// 作者設定へプレイヤー選択値を重ねた、実際に使う Enabled と Quality。
     ShadowSettings GetEffectiveSettings() const;
     static ShadowSettings SanitizeSettings(ShadowSettings settings);
 

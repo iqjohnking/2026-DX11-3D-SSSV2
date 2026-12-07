@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-// 旧タイトルと新タイトルを別々に選べる場面の識別子。
+/// 旧タイトルと新タイトルを別々に選べる場面の識別子。
 enum class SceneName
 {
     TITLE,

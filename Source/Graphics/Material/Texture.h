@@ -6,14 +6,15 @@
 
 #include "Graphics/Import/TextureSource.h"
 
+/// 色画像の sRGB 変換と、マスクなどの生の値を読む設定を選ぶ。
 enum class TextureSamplingMode
 {
     ColorSRGB, // 色画像。GPU が RGB をリニア値へ変換する。
     Raw,       // マスクなど。格納値をそのまま使用する。
 };
 
-// 2D テクスチャの読み込みと GPU リソースの所有を担当する。
-// 通常は主スレッド、事前読み込み中は専用の転送コンテキストを使う。
+/// 2D テクスチャの読み込みと GPU リソースの所有を担当する。
+/// 画素の転送とミップ生成には通常は描画コンテキストを使い、事前読み込み中は専用の遅延コンテキストを使う。
 class Texture final
 {
 public:
@@ -34,13 +35,13 @@ public:
     Texture(Texture&&) noexcept = default;
     Texture& operator=(Texture&&) noexcept = default;
 
-    // CPU の画像入力を読み込む。失敗時は error に理由を格納し、以前の GPU リソースを維持する。
+    /// CPU の画像入力を読み込む。失敗時は error に理由を格納し、以前の GPU リソースを維持する。
     bool Load(
         const TextureSource& source,
         std::string& error,
         TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
     bool Load(const std::string& filename, TextureSamplingMode samplingMode = TextureSamplingMode::ColorSRGB);
-    // PNG、JPEG、DDS などの画像ファイル全体を受け取る。RGBA の画素配列ではない。
+    /// PNG、JPEG、DDS などの画像ファイル全体を受け取る。RGBA の画素配列ではない。
     bool LoadFromMemory(
         const unsigned char* data,
         int length,

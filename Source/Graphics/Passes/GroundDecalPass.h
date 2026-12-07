@@ -10,9 +10,9 @@
 class Renderer;
 class Texture;
 
-// 地面へ投影する円形の画像。後処理後の WorldOverlay で、画面の深度から地形の形を読んで貼る。
-// 描画するのは ObjectBase::Draw の中で、Game や Renderer を受け取れないため共用 Manager にする。
-// 初期化は Renderer の後、終了は Renderer の前に Game が行う。
+/// 地面へ投影する円形の画像。後処理後の WorldOverlay で、画面の深度から地形の形を読んで貼る。
+/// ワールドの補助表示を描くオブジェクトが、共用の GroundDecalPass を取得して呼ぶ。
+/// 初期化は Renderer の後、終了は Renderer の前に Game が行う。
 class GroundDecalPass final
 {
 public:
@@ -33,7 +33,7 @@ public:
     GroundDecalPass& operator=(const GroundDecalPass&) = delete;
     HRESULT Initialize(Renderer& renderer);
     void Shutdown();
-    // 描画後は画面と深度を結び直し、WorldOverlay の状態（深度読み取り・Alpha 混色）へ戻す。
+    /// 描画後は画面と深度を結び直し、WorldOverlay の状態（深度読み取り・Alpha 混色）へ戻す。
     HRESULT Draw(Renderer& renderer, const Texture& texture, const Decal& decal);
 
 private:

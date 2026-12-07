@@ -1,3 +1,9 @@
+/// @file
+/// @brief Bloom の明部に水平または垂直方向の分離ガウスぼかしをかける。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 #include "BloomCommon.hlsli"
 
 // V1 と同じ分離 Gaussian フィルター。係数とサンプル位置は演算法の定数。
@@ -12,3 +18,5 @@ float4 main(float4 position : SV_POSITION) : SV_TARGET
     color += InputTexture.Sample(LinearSampler, uv - stepUv * 3.230769f).rgb * 0.070270f;
     return float4(color, 1.0f);
 }
+
+/// @endcond

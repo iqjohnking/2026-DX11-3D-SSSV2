@@ -39,7 +39,7 @@ class GroundDecalPass;
 class LoadingScreen;
 struct ObjectOutlineSettings;
 
-// ゲームと開発用表示の更新順序、描画順序を管理する。
+/// ゲームと開発用表示の更新順序、描画順序を管理する。
 class Game final
 {
 public:
@@ -64,7 +64,9 @@ public:
     bool PlayBackgroundMusic(const std::string& name, std::string& error);
 
     // ===== 毎フレーム =====
+    /// 入力、場面切替、シミュレーションをこの順に進める。realDeltaTime は停止やスローを掛ける前の秒数。
     void Update(float realDeltaTime, std::string& outSceneLoadError);
+    /// 現在の場面を描き、後処理と UI を重ねて画面へ表示する。
     HRESULT Draw();
 
     // ===== 終了 =====
@@ -79,8 +81,9 @@ public:
 #endif
     bool IsPaused() const;
     void RequestExit() { m_IsExitRequested = true; }
+    /// 終了要求を返してクリアする。Application が更新後、描画前に呼ぶ。
     bool ConsumeExitRequest();
-    // プレイヤー設定の正本。Application はウィンドウの切替、開発用画面は表示設定の変更にも使う。
+    /// プレイヤー設定の正本。Application はウィンドウの切替、開発用画面は表示設定の変更にも使う。
     PlayerPreferencesController& GetPreferences() { return m_Preferences; }
     const PlayerPreferencesController& GetPreferences() const { return m_Preferences; }
     const UiTextData& GetUiTexts() const { return m_UiTexts; }

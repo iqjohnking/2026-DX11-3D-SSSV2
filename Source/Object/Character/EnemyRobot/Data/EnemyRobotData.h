@@ -7,7 +7,7 @@
 #include "Object/Character/CounterWarningSettings.h"
 #include "Object/Character/EnemyRobot/Action/EnemyRobotActionSettings.h"
 
-// 判定円柱の大きさと被弾時の点滅。距離はワールド単位。
+/// 判定円柱の大きさと被弾時の点滅。距離はワールド単位。
 struct EnemyRobotBodySettings
 {
     float Radius = 0.0f;
@@ -17,7 +17,7 @@ struct EnemyRobotBodySettings
     DirectX::SimpleMath::Vector3 HitFlashColor{};
 };
 
-// 遠距離ロボットの射撃。距離はワールド単位、角度はラジアン。
+/// 遠距離ロボットの射撃。距離はワールド単位、角度はラジアン。
 struct EnemyRobotShootingSettings
 {
     // この距離以内で射撃する。
@@ -35,7 +35,7 @@ struct EnemyRobotShootingSettings
     AttackSettings Attack{};
 };
 
-// 近接放電の開始条件と判定。球の中心はロボットの体の中心に合わせる。
+/// 近接放電の開始条件と判定。球の中心はロボットの体の中心に合わせる。
 struct EnemyRobotElectricAttackSettings
 {
     float TriggerRange = 0.0f;
@@ -48,7 +48,7 @@ struct EnemyRobotElectricAttackSettings
     AttackSettings Attack{};
 };
 
-// 近戦の局所回避。距離と時間の調整値は JSON だけから読む。
+/// 近戦の局所回避。距離と時間の調整値は JSON だけから読む。
 struct EnemyRobotMeleeAISettings
 {
     float ProbeDistance = 0.0f;
@@ -66,7 +66,7 @@ struct EnemyRobotMeleeAISettings
     float MaxDropHeight = 0.0f;
 };
 
-// ロボットの設定ファイル（assets/settings/enemy_robot*.json）から読み込む調整値一式。
+/// ロボットの体力・移動・判定・動作の設定と、近戦ロボット専用の設定。遠距離の射撃設定は別に扱う。
 struct EnemyRobotData
 {
     int MaxHealth = 1;

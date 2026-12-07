@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 通常の加減速と旋回、走行・停止、跳躍、着地を扱う。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <algorithm>
 #include <cmath>

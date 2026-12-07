@@ -6,7 +6,7 @@
 
 class PlayableCharacterBase;
 
-// 外観は既存の箱を使い、接触だけを場面へ返す。勝利状態は保持しない。
+/// 箱を描画し、プレイヤーがゴールの判定に触れているかを場面に返す。勝利の判定は場面が行う。
 class GoalObject final : public ObjectBase
 {
 public:
@@ -17,7 +17,7 @@ public:
     void Update(float deltaTime) override;
     void Draw() override;
     void DrawShadow() override;
-    // 外観の箱が距離フェードを描画するので、その状態をそのまま公開する。Goal の触発領域は避障・遮蔽に参加しない。
+    /// 箱の描画に使う距離フェードの状態を返す。ステージの設定ではゴールをカメラの衝突回避と遮蔽フェードの対象から外す。
     CameraInteractionState* GetCameraInteractionState() override { return m_Visual.GetCameraInteractionState(); }
     ModelAppearance& GetModelAppearance() { return m_Visual.GetModelAppearance(); }
     void OnTriggerEnter(const CollisionEvent& event) override;

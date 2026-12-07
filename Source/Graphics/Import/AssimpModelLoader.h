@@ -5,8 +5,10 @@
 
 #include "Graphics/Model/ModelData.h"
 
+/// Assimp から既存の静的モデルと骨格モデルのデータを作る。
 namespace AssimpModelLoader
 {
+/// モデルを読み込む時に適用する変換オプション。
 struct ImportOptions
 {
     std::string TextureDirectory;    // 空の場合はモデルのあるフォルダを使用する。

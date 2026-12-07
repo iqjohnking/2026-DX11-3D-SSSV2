@@ -20,7 +20,7 @@ class Shader;
 class StaticModel;
 class Texture;
 
-// 現在の世界の発射元を所有し、各発射元が自分の粒子を持つ。キャラクターへの参照は持たない。
+/// 現在の世界の発射元を所有し、各発射元が自分の粒子を持つ。キャラクターへの参照は持たない。
 class ParticleManager final
 {
 public:
@@ -39,15 +39,15 @@ public:
     void SetEmitterDebugEffectName(EmitterId emitter, const std::string& effectName);
     bool IsEffectDebugGreen(const std::string& effectName) const { return m_DebugGreenEffects.contains(effectName); }
     void SetEffectDebugGreen(const std::string& effectName, bool isEnabled);
-    // 発射元の定義（名前→内容）を、同じ名前の定義で作った発射元へ差し替える。位置・向き・再生状態は保つ。
-    // エフェクトの構成（発射元の並び・loop）は作り直すまで変わらない。失敗時は何も変えない。
-    // isFileReload はファイル全体の読み直し：出ている粒子を消し、ファイルから消えた発射元の数を message に書く。
+    /// 同名の発射元の設定と素材を差し替える。すべての準備が成功するまで、発射元を変更しない。
+    /// 位置、向き、連続発射の有効状態、エフェクトの発射元リストと loop は引き継ぐ。
+    /// isFileReload が true なら、更新した発射元の粒子と発射間隔の累積時間を消す。対応する定義がなくなった発射元はそのまま残す。
     bool ReloadEmitterDefinitions(const std::map<std::string, ParticleEmitterData>& definitions, bool isFileReload, std::string& message);
 #endif
-    // 地形を知らない粒子側へ、場面が地面の問い合わせを渡す。Clear で外れる。
+    /// 地形を知らない粒子側へ、場面が地面の問い合わせを渡す。Clear で外れる。
     void SetGroundHeightQuery(GroundHeightQuery query) { m_GroundHeightQuery = std::move(query); }
     void SetEmitterPosition(EmitterId emitter, const DirectX::SimpleMath::Vector3& position);
-    // 以後に発射する粒子の、出現範囲・初速度・面とモデルの向き。発射済みの粒子は変えない。
+    /// 以後に発射する粒子の、出現範囲・初速度・面とモデルの向き。発射済みの粒子は変えない。
     void SetEmitterRotation(EmitterId emitter, const DirectX::SimpleMath::Quaternion& rotation);
     void SetEmitterAttachmentTransform(EmitterId emitter, const DirectX::SimpleMath::Matrix& localToWorld);
     void SetEmitterVelocity(EmitterId emitter, const DirectX::SimpleMath::Vector3& velocity);
@@ -55,7 +55,7 @@ public:
     // ===== 開始 =====
     void SetEmissionEnabled(EmitterId emitter, bool isEnabled);
     void Emit(EmitterId emitter, std::size_t count);
-    // 発射元の burstCount 個を発射する。再読込で burstCount が変わっても追従する。
+    /// 現在の burstCount を使って発射する。生存数の上限に達する分は発射しない。
     void EmitBurst(EmitterId emitter);
 
     // ===== 毎フレーム =====
@@ -65,7 +65,7 @@ public:
     // ===== 終了 =====
     void ClearEmitter(EmitterId emitter);
     void UnregisterEmitter(EmitterId emitter);
-    // 場面切り替え時は発射元も無効にする。Id は再利用しない。
+    /// 場面切り替え時は発射元も無効にする。Id は再利用しない。
     void Clear();
     void Shutdown();
 

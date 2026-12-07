@@ -11,14 +11,14 @@
 class Shader;
 class StaticModel;
 
-// 建物の描画と、建物の形に合わせた複数の箱による地形衝突を持つ。形状（箱・斜面）は assets/settings/building_colliders.json から読む。
+/// 建物を描画する。衝突が有効なら assets/settings/building_colliders.json の箱・斜面を地形の当たり判定に使う。
 class StageBuilding final : public ObjectBase
 {
 public:
-    // モデル数（building_01 〜 building_14）。配置の読み込みと編集画面の範囲もこの値を使う。
+    /// モデル数（building_01 〜 building_14）。配置の読み込みと編集画面の範囲もこの値を使う。
     static constexpr int kModelCount = 14;
     explicit StageBuilding(int modelIndex);
-    // 配置の下見でも同じ共有モデルを使えるよう、番号からモデルを読む。
+    /// 配置の下見でも同じ共有モデルを使えるよう、番号からモデルを読む。
     static std::shared_ptr<const StaticModel> LoadModel(int modelIndex, std::string& error);
     bool Initialize(std::string& error, bool isCollisionEnabled);
     void OnTransformApplied() override;

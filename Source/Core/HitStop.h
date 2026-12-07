@@ -4,26 +4,26 @@
 #include "Collision/AttackSettings.h"
 #include "Object/Character/CharacterFaction.h"
 
-// 命中時の短い時間停止の設定。assets/settings/hit_stop.json に保存する。
+/// 命中時の短い時間停止の設定。assets/settings/hit_stop.json に保存する。
 struct HitStopSettings
 {
     float LightHitStopSeconds = 0.0f;
     float MediumHitStopSeconds = 0.0f;
     float HeavyHitStopSeconds = 0.0f;
-    // 主役の攻撃が敵に当たった時に止める。
+    /// 敵が被弾した時にヒットストップを受け付ける。
     bool IsEnemyHitEnabled = false;
-    // 主役が被弾した時にも止める。
+    /// 味方が被弾した時にヒットストップを受け付ける。
     bool IsPlayerHitEnabled = false;
 };
 
-// 世界の更新だけに掛け、カメラと UI は実時間のまま。
-// 命中を知らせる側は Request だけを呼び、停止の適用は Game が行う。
+/// 世界の更新だけに掛け、カメラと UI は実時間のまま。
+/// 命中を知らせる側は Request だけを呼び、停止の適用は Game が行う。
 struct HitStop
 {
     static inline HitStopSettings Settings{};
 
-    // 被弾した側の所属で、主役の攻撃か主役の被弾かを区別する。
-    // 攻撃が自身の停止時間（HitStopSeconds）を持てばそれを、なければ強度ごとの共通値を使う。
+    /// 被弾側の所属に対応する設定が有効で、被弾反応の強さが None 以外なら停止を予約する。
+    /// HitStopSeconds が正ならその値、そうでなければ強さ別の共通値を使う。現在の残り時間より短くはしない。
     static void Request(CharacterFaction victim, const AttackSettings& attack)
     {
         const bool isEnabled = (victim == CharacterFaction::Enemy && Settings.IsEnemyHitEnabled) ||
@@ -43,6 +43,7 @@ struct HitStop
         s_Remaining = std::max(s_Remaining, seconds);
     }
     static bool IsActive() { return s_Remaining > 0.0f; }
+    /// 実時間の秒数だけ残り時間を減らす。停止中も Game が呼ぶ。
     static void Tick(float realDeltaTime) { s_Remaining = std::max(0.0f, s_Remaining - realDeltaTime); }
     static void Clear() { s_Remaining = 0.0f; }
 

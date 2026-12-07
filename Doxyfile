@@ -1,0 +1,17 @@
+PROJECT_NAME           = 2026-DX11-3D-SSSV2
+OUTPUT_DIRECTORY       = build/doxygen
+INPUT                  = Source shader
+FILE_PATTERNS          = *.h *.cpp *.hlsl *.hlsli
+EXTENSION_MAPPING      = hlsl=C++ hlsli=C++
+RECURSIVE              = YES
+STRIP_FROM_PATH        = .
+MULTILINE_CPP_IS_BRIEF = YES
+PREDEFINED             = _DEBUG
+INCLUDE_PATH           = Source third_party/DirectXTK
+SOURCE_BROWSER         = YES
+HTML_DYNAMIC_MENUS     = NO
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_AS_ERROR          = FAIL_ON_WARNINGS

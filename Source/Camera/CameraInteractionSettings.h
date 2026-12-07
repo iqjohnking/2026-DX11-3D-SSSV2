@@ -2,8 +2,8 @@
 
 #include <optional>
 
-// カメラとの関係と、物体ごとの距離フェードの上書き。値だけを持ち、描画用の換算は
-// Graphics/Material/AlphaDitherResolve.h が行う。
+/// カメラとの関係と、物体ごとの距離フェードの上書き。値だけを持ち、描画用の換算は
+/// Graphics/Material/AlphaDitherResolve.h が行う。
 struct CameraInteractionSettings
 {
     bool IsCollisionEnabled = false;

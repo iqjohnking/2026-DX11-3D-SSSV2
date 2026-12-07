@@ -3,6 +3,7 @@
 #include <array>
 #include <string>
 
+/// 操作案内、メニュー、HUD の表示文を設定ファイルから引くための識別子。
 enum class UiTextId
 {
     PausePhoto,
@@ -73,6 +74,7 @@ enum class UiTextId
     Count
 };
 
+/// 読み込んだ表示文を UiTextId で参照する。
 struct UiTextData
 {
     std::array<std::wstring, static_cast<std::size_t>(UiTextId::Count)> Texts;
@@ -80,9 +82,10 @@ struct UiTextData
     const std::wstring& GetText(UiTextId id) const { return Texts[static_cast<std::size_t>(id)]; }
 };
 
+/// ゲーム内で使う表示文のキーを解決し、定義を読み込む。
 namespace UiTextLoader
 {
     bool Load(UiTextData& outData, std::string& error);
-    // 表示中の言語の項目を「ファイル.texts.キー.言語」の形で返す。文中の誤りの報告に使う。
+    /// 表示中の言語の項目を「ファイル.texts.キー.言語」の形で返す。文中の誤りの報告に使う。
     std::string GetEntryPath(UiTextId id);
 }

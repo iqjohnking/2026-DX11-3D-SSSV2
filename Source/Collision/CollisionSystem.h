@@ -18,8 +18,8 @@ namespace CharacterBodyPush
     struct Body;
 }
 
-// 最新の判定結果。所有権やオブジェクトポインターを保存せず、Id と形状の写しを持つ。
-// ShapeA/B は形状の写し。元 Collider の識別には ColliderA/B を使う。
+/// 最新の判定結果。接触したオブジェクトは ID で記録し、その形状の写しを持つ。
+/// ShapeA/B は形状の写し。元 Collider の識別には ColliderA/B を使う。
 struct CollisionPair
 {
     std::uint64_t ObjectA;
@@ -36,7 +36,7 @@ struct CollisionPair
     float HitT = 1.0f;
 };
 
-// 全接触の収集、オブジェクトごとの採否判定、通知を順に実行する。
+/// 全接触の収集、オブジェクトごとの採否判定、通知を順に実行する。
 class CollisionSystem final
 {
 public:
@@ -44,7 +44,7 @@ public:
     CollisionSystem(const CollisionSystem&) = delete;
     CollisionSystem& operator=(const CollisionSystem&) = delete;
 
-    // 球形弾の一フレーム分。判定時は CanHit だけを呼び、採用後に OnHit、最後に OnComplete を呼ぶ。
+    /// 球形弾の一フレーム分。判定時は CanHit だけを呼び、採用後に OnHit、最後に OnComplete を呼ぶ。
     struct SweptAttack
     {
         ColliderId Id = 0;
@@ -63,15 +63,26 @@ public:
         std::function<void(const CollisionEvent&)> OnHit;
         std::function<void()> OnComplete;
     };
+    /// 弾の移動区間を登録し、次に実行される Update で判定する。
+    /// Update 中の衝突コールバックから登録した分は、次のフレームへ持ち越す。
     void SubmitSweptAttack(SweptAttack attack);
-    // 全オブジェクトの移動前に呼ぶ。完全重合時の方向と、押せない者同士の移動制限に使う。
+    /// 全オブジェクトの移動前に呼ぶ。完全重合時の方向と、押せない者同士の移動制限に使う。
     void BeginFrame();
+    /// オブジェクト移動後の形状を集め、接触を判定して通知する。
+    /// @note 手順：有効な物体の有効な Collider を写す → 重なりと弾の移動区間から接触を作る → 前回の接触と比べて Exit・Enter・Stay を決める
+    ///   → 物体ごとに ObjectBase::ResolveCollisions で採否と優先度を集める → 弾は最も手前の命中だけ残す
+    ///   → Exit を先に、採用された接触を優先度の高い順に OnCollision*・OnTrigger* へ通知 → 弾の OnHit・OnComplete → キャラクターの押し合い。
+    /// @note 判定は写した形状で行うので、通知中の変更は今回の判定を変えない。通知中に呼ばれた Update は何もせずに戻る。
+    /// @note 通知先と相手は判定前に決める。Exit の相手が既に取り除かれていれば Other は nullptr。
+    /// @see ObjectBase::ResolveCollisions
     void Update();
-    // 移動や AI が、現在の有効な地形だけを問い合わせる。
-    // 返す参照は共有キャッシュ。地形の姿勢変更後の問い合わせやフレーム外の問い合わせで内容が更新される。
+    /// 移動や AI が、現在の有効な地形だけを問い合わせる。
+    /// 返す参照は共有キャッシュ。地形の姿勢変更後の問い合わせやフレーム外の問い合わせで内容が更新される。
     const StageCollisionData& CollectStageCollision() const;
+    /// 線分の始点を含め、終点の手前までで最初に当たった地形を調べる。
+    /// 命中時は true と線分上の割合を返す。終点だけで当たる場合を含め、命中なしなら false で outHitT は 1。
     bool RaycastStage(const Segment& segment, float& outHitT) const;
-    // 通常の検索は Trigger も含む。移動用の検索では false を指定する。
+    /// 通常の検索は Trigger も含む。移動用の検索では false を指定する。
     std::vector<ObjectBase*> Overlap(
         const Collider& collider,
         const ObjectBase* ignored = nullptr,

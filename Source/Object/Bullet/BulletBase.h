@@ -3,20 +3,20 @@
 #include <SimpleMath.h>
 #include "Object/ObjectBase.h"
 
-// 弾やミサイルなどの投射物が共用する抽象基底。
-// 直線移動・地形との命中・寿命の共通処理を持ち、外見と命中時の反応は派生オブジェクトが決める。
-// 命中通知には ObjectBase::OnCollision を使い、対象の所有権は持たない。
+/// 弾やミサイルなどの投射物が共用する抽象基底。
+/// 直線移動・地形との命中・寿命の共通処理を持ち、外見と命中時の反応は派生オブジェクトが決める。
+/// キャラクターへの命中処理は派生クラスが決める。
 class BulletBase : public ObjectBase
 {
 public:
-    // 速度で直線移動し、地形に当たるか寿命が尽きたら削除を依頼する。
+    /// 速度で直線移動し、地形に当たるか寿命が尽きたら削除を依頼する。
     void Update(float deltaTime) override;
     void Draw() override = 0;
     bool IsShadowCaster() const override { return false; }
 
 protected:
     BulletBase() = default;
-    // 発射時の速度（ワールド単位/秒）と寿命（秒）。位置は Transform を使う。
+    /// 発射時の速度（ワールド単位/秒）と寿命（秒）。位置は Transform を使う。
     void Launch(const DirectX::SimpleMath::Vector3& velocity, float lifetimeSeconds);
     const DirectX::SimpleMath::Vector3& GetVelocity() const { return m_Velocity; }
     float GetRemainingSeconds() const { return m_RemainingSeconds; }

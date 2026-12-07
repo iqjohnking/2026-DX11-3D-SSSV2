@@ -2,14 +2,14 @@
 
 #include <imgui.h>
 
-// 共通設定の頁の先頭に置く保存と再読込。どの頁でも同じ位置、同じ名前で出す。
+/// 設定画面の共通の保存・再読み込みボタンを描く。必要に応じて適用ボタンも出す。
 namespace ImGui_SettingsBar
 {
     enum class Action { None, Save, Reload, Apply };
     // 未保存の印と、設定の誤りや注意の文で共用する色。
     inline constexpr ImVec4 kWarningColor{1.0f, 0.75f, 0.25f, 1.0f};
 
-    // scope は値が効く範囲（all stages、all Lucian など）、path は保存先。id は同じ頁に複数置くときの区別。
+    /// scope は値が効く範囲（all stages、all Lucian など）、path は保存先。id は同じ頁に複数置くときの区別。
     inline Action Draw(const char* id, const char* scope, const char* path, bool isModified, bool hasManualApply = false)
     {
         Action action = Action::None;

@@ -9,35 +9,35 @@
 class Camera;
 struct VictoryAnimationSettings;
 
-// 本機設定のうち、キャラクターの見た目の選択。
+/// 本機設定のうち、キャラクターの見た目の選択。
 struct CharacterAppearancePreferences
 {
     // スカートを骨のばねで揺らす。false は布の揺れ。
     bool IsSkirtBoneSpringEnabled = false;
 };
 
-// プレイヤーが操作するキャラクターの抽象基底。
-// 入力に対する行動と外見は、具体的なキャラクターが実装する。
+/// プレイヤーが操作するキャラクターの抽象基底。
+/// 入力に対する行動と外見は、具体的なキャラクターが実装する。
 class PlayableCharacterBase : public CharacterBase
 {
 public:
-    // キャラクター自身と Game の操作許可は別に保持する。
+    /// キャラクター自身と Game の操作許可は別に保持する。
     void SetInputEnabled(bool isEnabled) { m_IsInputEnabled = isEnabled; }
     void SetGameInputEnabled(bool isEnabled) { m_IsGameInputEnabled = isEnabled; }
     bool IsInputEnabled() const { return m_IsInputEnabled && m_IsGameInputEnabled; }
-    // Game が更新前に渡す借用。自由カメラ中は nullptr にする。
+    /// 更新前にゲームプレイカメラを借用する。カメラが使われていない場合は nullptr を渡し、移動の基準角も消す。
     void SetGameplayCamera(const Camera* camera, std::optional<float> movementYaw = std::nullopt)
     {
         m_GameplayCamera = camera;
         m_GameplayMovementYaw = camera ? movementYaw : std::nullopt;
     }
-    // Game が毎フレーム渡す本機の選択値。見た目の選択を持つキャラクターだけが読む。
+    /// Game が毎フレーム渡す本機の選択値。見た目の選択を持つキャラクターだけが読む。
     virtual void ApplyAppearancePreferences(const CharacterAppearancePreferences& preferences) { (void)preferences; }
-    // カメラが必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
+    /// カメラが必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
-    // ゲームプレイカメラの支点を主役の位置からずらすワールド空間の量。ずらしは各キャラクターが滑らかに変化させる。
+    /// ゲームプレイカメラの支点を主役の位置からずらすワールド座標の差分。既定値はゼロ。
     virtual DirectX::SimpleMath::Vector3 GetCameraPivotOffset() const { return DirectX::SimpleMath::Vector3::Zero; }
-    // 動作の特殊運鏡。混合の重みを掛け終えた量で、運鏡がなければ全て 0。
+    /// 動作の特殊運鏡。混合の重みを掛け終えた量で、運鏡がなければ全て 0。
     virtual CameraShotOffset GetCameraShotOffset() const { return {}; }
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const { return std::nullopt; }
     virtual std::uint64_t GetLockOnTargetId() const { return 0; }
@@ -46,21 +46,21 @@ public:
         static const CameraLockFramingSettings settings{};
         return settings;
     }
-    // UI へは操作の値だけを渡し、具体キャラクターの型を公開しない。
-    // 呼び出し側の配列を再利用して毎フレームの確保を避ける。outHints は毎回作り直す。
+    /// UI へは操作の値だけを渡し、具体キャラクターの型を公開しない。
+    /// outHints の内容を毎回置き換える。呼び出し側の配列は再利用できる。
     virtual void GetActionHints(std::vector<ActionHint>& outHints) const { outHints.clear(); }
     virtual bool IsJustEvadeMessageVisible() const { return false; }
     virtual float GetGameTimeScale() const { return 1.0f; }
-    // 場面の演出入口。通常の入力・戦闘更新とは分けて呼ぶ。
+    /// 場面が勝利演出を始める前に、指定したアニメーションを使えるか確認する。
     virtual bool CanBeginVictory(const VictoryAnimationSettings& settings) const { (void)settings; return false; }
     virtual bool BeginVictory(const VictoryAnimationSettings& settings) { (void)settings; return false; }
     virtual void UpdateVictory(float deltaTime) { (void)deltaTime; }
     virtual bool IsVictoryFinished() const { return true; }
-    // 勝利の決めポーズを最後の姿勢まで進める。演出を飛ばした時に使う。
+    /// 勝利の決めポーズを最後の姿勢まで進める。演出を飛ばした時に使う。
     virtual void FinishVictory() {}
-    // 死亡した後、キャラクター固有の死亡演出が終わったら true。
+    /// 場面が死亡後の処理へ進めるときに true。既定では体力が 0 以下になった時点。
     virtual bool IsDeathPresentationFinished() const { return GetHealth() <= 0; }
-    // 区画が切り替わったときに場面が呼ぶ。移動の制約と入力の扱いはキャラクターが決める。
+    /// 区画が切り替わったときに場面が呼ぶ。移動の制約と入力の扱いはキャラクターが決める。
     virtual void ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged) = 0;
 
 protected:

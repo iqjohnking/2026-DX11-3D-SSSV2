@@ -2,6 +2,7 @@
 
 #include <string>
 
+/// 演出を飛ばす操作の長押し時間と、前後の暗転に使う時間。
 struct CutsceneSkipSettings
 {
     float HoldSeconds = 0.0f;
@@ -10,7 +11,7 @@ struct CutsceneSkipSettings
     float FadeInSeconds = 0.0f;
 };
 
-// 場面の進行と読み込み画面で使う設定。
+/// 場面の進行と読み込み画面で使う設定。
 struct SceneFlowData
 {
     std::string TitleTexture;

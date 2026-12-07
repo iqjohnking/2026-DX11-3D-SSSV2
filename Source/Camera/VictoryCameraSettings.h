@@ -2,7 +2,7 @@
 
 #include <SimpleMath.h>
 
-// 勝利演出の構図。主役の向きを基準にした位置と注視点のずれ、移動にかける時間。
+/// 勝利演出の構図。主役のローカル座標で指定するカメラ位置と注視点、移動にかける秒数。
 struct VictoryCameraSettings
 {
     DirectX::SimpleMath::Vector3 PositionOffset{};

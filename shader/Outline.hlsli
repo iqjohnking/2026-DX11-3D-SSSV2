@@ -1,3 +1,7 @@
+/// @file
+/// @brief CPU と共有する輪郭設定を使い、輪郭描画の頂点をワールド法線に沿って広げる。
+
+/// @cond HLSL_IMPLEMENTATION
 #ifndef MODEL_OUTLINE_INCLUDED
 #define MODEL_OUTLINE_INCLUDED
 
@@ -40,3 +44,5 @@ float3 ComputeOutlinedWorldPosition(float3 worldPosition, float3 worldNormal, fl
 }
 
 #endif
+
+/// @endcond

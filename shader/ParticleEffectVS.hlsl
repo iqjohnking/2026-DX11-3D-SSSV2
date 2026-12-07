@@ -1,3 +1,9 @@
+/// @file
+/// @brief ワールド座標の板ポリゴンと、簡易モデルを使う粒子を共通の入力形式から変換する。
+/// @par エントリーポイント
+/// `main`（頂点シェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 // 粒子の板（まとめて描く、頂点はワールド座標）と低モデルの共通 VS。
 // CPU の行列配置に合わせ、転置せず行ベクトルで変換する。
 cbuffer WorldViewProjection : register(b0)
@@ -53,3 +59,5 @@ PixelInput main(VertexInput input)
     output.Erosion = input.Uv1.x;
     return output;
 }
+
+/// @endcond

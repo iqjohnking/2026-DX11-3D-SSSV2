@@ -5,6 +5,7 @@
 
 #include <SimpleMath.h>
 
+/// 親の番号と、読み込み時のローカル姿勢・合成済み姿勢。
 struct SkeletonNode
 {
     std::string Name;
@@ -13,6 +14,7 @@ struct SkeletonNode
     DirectX::SimpleMath::Matrix Global = DirectX::SimpleMath::Matrix::Identity;
 };
 
+/// スキニングに使うノード番号と、インポートした逆バインド行列。
 struct SkeletonBone
 {
     std::string Name;
@@ -20,6 +22,7 @@ struct SkeletonBone
     DirectX::SimpleMath::Matrix Offset = DirectX::SimpleMath::Matrix::Identity;
 };
 
+/// モデルのノード階層と、頂点のスキニングに使う骨の対応を保持する。
 class Skeleton
 {
 public:

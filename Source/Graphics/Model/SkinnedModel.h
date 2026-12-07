@@ -8,14 +8,14 @@
 
 class ModelAppearance;
 
-// 一回の描画中だけ借用する。材質と画像は元のメッシュのものを使う。
+/// 一回の描画中だけ借用する。材質と画像は元のメッシュのものを使う。
 struct SkinnedMeshReplacement
 {
     std::size_t MeshIndex = 0;
     const MeshRenderer* Geometry = nullptr;
 };
 
-// 共有する骨格、メッシュ、材質。再生状態と骨行列バッファは各キャラクターが持つ。
+/// 共有する骨格、メッシュ、材質。再生状態と骨行列バッファは各キャラクターが持つ。
 class SkinnedModel final
 {
 public:
@@ -23,21 +23,21 @@ public:
         const SkinnedModelData& source,
         const std::vector<std::shared_ptr<const Texture>>& textures,
         std::string& error);
-    // ワールドと外観は呼び出し元が渡す。Shader は呼び出し元で設定する。
-    // ponytail: 材質番号で画像だけを選ぶ。未指定の槽は既定画像を使う。
+    /// ワールドと外観は呼び出し元が渡す。Shader は呼び出し元で設定する。
+    /// ponytail: 材質番号で画像だけを選ぶ。未指定の槽は既定画像を使う。
     void Draw(
         const DirectX::SimpleMath::Matrix& world,
         const InstanceOverride& instanceOverride,
         const std::vector<std::shared_ptr<const Texture>>& textureOverrides = {},
         const SkinnedMeshReplacement& replacement = {}) const;
-    // 外輪郭も、本体と同じ更新済みの骨行列を使う。
+    /// 外輪郭も、本体と同じ更新済みの骨行列を使う。
     void Draw(
         const DirectX::SimpleMath::Matrix& world,
         const ModelAppearance& appearance,
         const SkinnedMeshReplacement& replacement = {}) const;
     const BoundingBoxAABB& GetLocalBounds() const { return m_LocalBounds; }
     const Skeleton& GetSkeleton() const { return m_Skeleton; }
-    // CPU 変形の初期化用。共有する元データは変更しない。
+    /// CPU 変形の初期化用。共有する元データは変更しない。
     const std::vector<SkinnedMeshData>& GetMeshes() const { return m_SourceMeshes; }
     const std::vector<std::string>& GetWarnings() const { return m_Warnings; }
     void DrawGeometry(

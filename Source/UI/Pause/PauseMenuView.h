@@ -12,7 +12,7 @@ class GamepadIcons;
 
 enum class PauseMenuScreen { Closed, MainMenu, Options, PhotoMode, ConfirmTitle, ConfirmResetItem, ConfirmResetPage };
 
-// 描画に必要な選択状態だけを渡す。操作の判断は PauseMenu が行う。
+/// 描画に必要な選択状態だけを渡す。操作の判断は PauseMenu が行う。
 struct PauseMenuViewState
 {
     PauseMenuScreen Screen = PauseMenuScreen::Closed;
@@ -27,9 +27,7 @@ struct PauseMenuViewState
     std::vector<const PreferenceOption*> PageOptions;
 };
 
-// メニューの配置と描画。状態を変更せず、PauseMenu から読み取り専用で受け取る。
-// 色塊(帯・斜め帯・背景)の位置と色はここで決め、m_Quads へ頂点として積む。
-// 色塊の上に操作アイコンを描く。文字は TextRenderer へ提出する。
+/// 選択状態と設定を借用し、メニューの背景・帯・操作アイコンを描く。文字は TextRenderer へ渡す。
 class PauseMenuView final
 {
 public:

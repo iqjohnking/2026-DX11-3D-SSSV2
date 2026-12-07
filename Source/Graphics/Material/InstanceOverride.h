@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <SimpleMath.h>
 
-// 各オブジェクトが持つ外観パラメーター。画像と既定材質はモデル側で共有する。
+/// 各オブジェクトが持つ外観パラメーター。画像と既定材質はモデル側で共有する。
 struct InstanceOverride
 {
     // リニア RGB の乗算色。W は不透明度の倍率。白・1 で元の外観を維持する。

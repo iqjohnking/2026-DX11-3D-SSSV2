@@ -1,3 +1,9 @@
+/// @file
+/// @brief 変形済みのワールド法線を頂点ごとの線にする。デバッグ描画で使う。
+/// @par エントリーポイント
+/// `main`（ジオメトリシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 #include "common.hlsl"
 
 cbuffer NormalDebugBuffer : register(b3)
@@ -31,3 +37,5 @@ void main(point PixelInput input[1], inout LineStream<NormalDebugPixelInput> out
     vertex.Color = float4(1.0f, 0.9f, 0.0f, 1.0f);
     output.Append(vertex);
 }
+
+/// @endcond

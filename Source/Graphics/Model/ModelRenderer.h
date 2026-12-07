@@ -10,7 +10,7 @@ class StaticModel;
 class SkinningPalette;
 struct CameraInteractionSettings;
 
-// 一回の描画に使う値。ゲーム状態や GPU 資源は持たない。
+/// 一回の描画に使う値。ゲーム状態や GPU 資源は持たない。
 struct ModelDrawSettings
 {
     AlphaDitherParams AlphaDither;
@@ -19,7 +19,7 @@ struct ModelDrawSettings
     bool IsTextureColorUsed = false;
 };
 
-// 現在の頭部姿勢から作る顔 SDF の入力。画像は描画中だけ借用する。
+/// 現在の頭部姿勢から作る顔 SDF の入力。画像は描画中だけ借用する。
 struct FaceSDFDrawData
 {
     DirectX::SimpleMath::Vector3 Forward{};
@@ -33,7 +33,7 @@ struct FaceSDFDrawData
     float ShadowSampleOffset = 0.0f;
 };
 
-// オブジェクトから受け取った値を GPU へ設定し、モデルを描く。
+/// オブジェクトから受け取った値を GPU へ設定し、モデルを描く。
 namespace ModelRenderer
 {
     ModelDrawSettings GetObjectDrawSettings(const CameraInteractionSettings& interaction, float cameraOpacity);
@@ -43,12 +43,12 @@ namespace ModelRenderer
         const DirectX::SimpleMath::Matrix& world, const ModelAppearance& appearance, const ModelDrawSettings& settings,
         const SkinningPalette& palette, const std::vector<DirectX::SimpleMath::Matrix>& bones,
         const SkinnedMeshReplacement& replacement = {}, const FaceSDFDrawData& face = {});
-    // 共通状態は一度だけ設定し、本体と外輪郭は姿勢ごとに描く。
+    /// 共通状態は一度だけ設定し、本体と外輪郭は姿勢ごとに描く。
     void DrawCopies(const StaticModel& model, const Shader& shader,
         const DirectX::SimpleMath::Matrix& localTransform, std::span<const DirectX::SimpleMath::Matrix> poses,
         const ModelAppearance& appearance, const ModelDrawSettings& settings);
     void DrawShadow(const StaticModel& model, const Shader& shader, const DirectX::SimpleMath::Matrix& world);
-    // 透明部分を除外する影。影パスから借りた PS は描画後に戻す。
+    /// テクスチャ付きの陰影を指定のシェーダーで描く。呼び出し前の PS は描画後に戻す。
     void DrawShadow(const StaticModel& model, const Shader& shader,
         const DirectX::SimpleMath::Matrix& world, const Texture& texture);
     void DrawCopiesShadow(const StaticModel& model, const Shader& shader,

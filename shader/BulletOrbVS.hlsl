@@ -1,3 +1,9 @@
+/// @file
+/// @brief 頂点バッファを使わず、弾のインスタンスと頂点番号からカメラ向きの板を作る。
+/// @par エントリーポイント
+/// `main`（頂点シェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 // 弾ごとに鏡頭へ向く四角形を GPU で展開する。頂点バッファは使わず、SV_VertexID と SV_InstanceID だけで組み立てる。
 #include "common.hlsl"
 #include "BulletOrb.hlsli"
@@ -28,3 +34,5 @@ BulletPixelInput main(uint vertexId : SV_VertexID, uint instanceId : SV_Instance
     output.AnimationTime = bullet.AnimationTime;
     return output;
 }
+
+/// @endcond

@@ -4,7 +4,7 @@
 #include <string>
 #include "Object/Character/ActionHint.h"
 
-// 見た目と表示名だけを持つ。動作の条件や入力の割り当ては保存しない。
+/// 見た目と表示名だけを持つ。動作の条件や入力の割り当ては保存しない。
 struct ActionHintsDefinition
 {
     float ReferenceWidth = 0.0f;

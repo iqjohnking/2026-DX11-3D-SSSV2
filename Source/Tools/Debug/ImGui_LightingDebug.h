@@ -3,8 +3,9 @@
 class SceneBase;
 class SceneEditor;
 
+/// 現在の光源を表示し、有効な光源プロファイルを選べるようにする。
 namespace ImGui_LightingDebug
 {
-    // 表示は現在値だけ。編集は editor の選択を生効中の profile へ移して Inspector で行う。
+    /// 現在の光源を表示する。編集する場合は使用中の光源プロファイルを Inspector で選ぶ。
     void Draw(SceneBase* scene, SceneEditor& editor);
 }

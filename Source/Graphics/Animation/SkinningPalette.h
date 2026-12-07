@@ -6,7 +6,7 @@
 #include <vector>
 #include <SimpleMath.h>
 
-// 一体分の最終姿勢を描画時だけアップロードする。CPU の Animator とは独立する。
+/// 一体分の最終姿勢を描画時だけアップロードする。CPU の Animator とは独立する。
 class SkinningPalette final
 {
 public:

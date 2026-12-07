@@ -12,56 +12,62 @@ class ObjectManager;
 class PlayableCharacterBase;
 struct VictoryCameraSettings;
 
-// カメラと制御を所有し、Game が入力処理と更新の順序を決める。
+/// カメラと制御を所有し、Game が入力処理と更新の順序を決める。
 class CameraManager final
 {
 public:
-    // 共通のカメラ管理インスタンスを取得する。
+    /// 共通のカメラ管理インスタンスを取得する。
     static std::shared_ptr<CameraManager> GetInstance();
     CameraManager(const CameraManager&) = delete;
     CameraManager& operator=(const CameraManager&) = delete;
 
     Camera& GetCamera() { return m_Camera; }
     const Camera& GetCamera() const { return m_Camera; }
+    /// 描画用のカメラを値で返す。被弾の揺れはこの写しだけに加える。
     Camera GetRenderCamera() const;
     CameraControllerBase* GetCameraController() const { return m_CameraController.get(); }
     bool IsMouseLookEnabled() const { return IsGameplayCameraActive(); }
-    // 描画用 LookAt の補正を含まない、Arm の水平角度を移動へ渡す。
+    /// ゲームプレイ中に視線基準の移動が無効なら、描画用の注視点補正を含まない Arm の水平角を返す。
     std::optional<float> GetGameplayMovementYaw() const;
-    // カメラ・追従先・各モードの設定を初期状態に戻す。
+    /// カメラ・追従先・現在のモード・Area 設定を初期化する。共用のゲームプレイ設定と操作の好みは保つ。
     void Reset();
-    // プレイヤーを追従するゲームプレイ用カメラを設定する。
+    /// プレイヤーを追従するゲームプレイ用カメラを設定する。
     void ConfigureGameplay(
         const ObjectManager& objects,
         std::weak_ptr<PlayableCharacterBase> player);
 #if defined(_DEBUG)
-    // Game が決めた開発モードに合わせて制御を切り替える。
+    /// Game が決めた開発モードに合わせて制御を切り替える。
     bool SetEditorCameraEnabled(bool isEnabled);
     bool IsEditorCameraActive() const { return m_SavedEditorCamera.has_value(); }
 #endif
     bool IsGameplayCameraActive() const;
     bool ApplyAreaCameraSettings(const AreaCameraSettings& settings);
     bool IsAreaCameraMovementBasisChanged(const AreaCameraSettings& settings) const;
-    // 現在の制御に従ってカメラの視点を更新する。
+    /// 演出側がカメラを操作している間を除き、現在のコントローラーで視点を更新する。
     void Update(float deltaTime);
     void SetGameplayCameraSettings(const GameplayCameraSettings& settings);
     const GameplayCameraSettings& GetGameplayCameraSettings() const { return m_GameplayCameraSettings; }
     void RequestShake(HitStrength strength);
     void ClearHitShake();
-    // プレイヤーを遮る物体を、各物体の設定に従って淡化・復帰させる。
+    /// ゲームプレイ用カメラと主役の間を遮る物体を、設定に従って透過させる。視線がない場合は元の不透明度へ戻す。
     void UpdateOcclusion(float deltaTime);
     void SetCameraPreferences(const CameraPreferences& preferences);
+    /// 現在のカメラを保存して写真モードへ入る。設定が無効か、開発用カメラを操作中なら false。
     bool BeginPhotoMode(const FreeCameraControllerSettings& settings);
     void UpdatePhotoMode(float deltaTime);
+    /// 写真モードを抜け、開始前のカメラを復元する。
     void EndPhotoMode();
     bool IsPhotoModeActive() const { return m_SavedPhotoCamera.has_value(); }
 
+    /// 通常の追従を一時停止して演出前のカメラを保存する。通常の追従中でなければ false。
     bool BeginCutscene();
+    /// 演出前のカメラを復元し、通常の追従更新を再開する。
     void EndCutscene();
+    /// プレイヤーのワールド姿勢を基準に、現在の構図から勝利の構図へ移る。
     bool BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings);
-    // 勝利演出の開始が途中で失敗したとき、遊び用の追従へ戻す。
+    /// 勝利演出の開始が途中で失敗したとき、遊び用の追従へ戻す。
     void CancelVictory();
-    // 勝利カメラを最後の構図まで進める。演出を飛ばした時に使う。
+    /// 勝利カメラを最後の構図まで進める。演出を飛ばした時に使う。
     void FinishVictory();
     bool IsVictoryCameraActive() const;
     bool IsVictoryFinished() const;

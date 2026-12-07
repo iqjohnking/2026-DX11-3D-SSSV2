@@ -16,7 +16,7 @@ class GamepadIcons;
 class Camera;
 struct UiTextData;
 
-// Draw の間だけ有効な表示値。ActionHints は呼び出し側の配列を借用する。
+/// Draw の間だけ有効な表示値。ActionHints は呼び出し側の配列を借用する。
 struct GameUIState
 {
     bool IsVictoryVisible = false;
@@ -46,7 +46,7 @@ struct GameUIState
     std::span<const ActionHint> ActionHints;
 };
 
-// GameScene が所有する HUD。表示用の値だけを受け取り、キャラクターは保持しない。
+/// GameScene が所有する HUD。表示用の値だけを受け取り、キャラクターは保持しない。
 class GameUIManager final
 {
 public:

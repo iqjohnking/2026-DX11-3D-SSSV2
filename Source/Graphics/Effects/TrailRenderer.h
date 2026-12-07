@@ -10,7 +10,7 @@
 class Shader;
 class Texture;
 
-// 頂点配列内の独立した一本。画像は Draw の間だけ借用する。
+/// 頂点配列内の独立した一本。画像は Draw の間だけ借用する。
 struct TrailDrawRange
 {
     std::size_t Start = 0;
@@ -19,7 +19,7 @@ struct TrailDrawRange
     bool IsAdditive = false;
 };
 
-// CPU で作られた三角帯を描く。軌跡の記録や寿命は扱わない。
+/// CPU で作られた三角帯を描く。軌跡の記録や寿命は扱わない。
 class TrailRenderer final
 {
 public:

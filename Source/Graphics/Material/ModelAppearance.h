@@ -9,14 +9,14 @@
 
 class Texture;
 
-// モデルを描くオブジェクトだけが持つ CPU 外観データ。読み込みや GPU 資源の作成は担当しない。
+/// モデルを描くオブジェクトだけが持つ CPU 外観データ。読み込みや GPU 資源の作成は担当しない。
 class ModelAppearance final
 {
 public:
     InstanceOverride Parameters; // Tint と Flash。GPU へ渡す 32 バイトの色パラメーター。
     OutlineSettings Outline;
 
-    // ponytail: 材質番号で画像だけを選ぶ。nullptr はモデルの既定画像へ戻す。
+    /// ponytail: 材質番号で画像だけを選ぶ。nullptr はモデルの既定画像へ戻す。
     void SetTextureOverride(std::size_t materialIndex, std::shared_ptr<const Texture> texture)
     {
         if (texture && materialIndex >= m_TextureOverrides.size())

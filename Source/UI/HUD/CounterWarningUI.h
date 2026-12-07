@@ -9,7 +9,7 @@
 class Camera;
 class Renderer;
 
-// 攻撃の命中直前に出す十字の予告。形は共通で、種類（精密回避・弾き）ごとに色を変える。
+/// 攻撃の命中直前に出す十字の予告。形は共通で、種類（精密回避・弾き）ごとに色を変える。
 class CounterWarningUI final
 {
 public:

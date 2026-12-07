@@ -2,7 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
-// 開発用 ImGui ウィンドウのドッキング配置、開閉状態、配置の保存を扱う。
+/// 開発用 ImGui ウィンドウのドッキング配置、開閉状態、配置の保存を扱う。
 namespace ImGui_ToolLayout
 {
     enum class Panel { Stage, Inspector, Camera, Lighting, Performance, Animation, Gizmos, Depth, UI, Count };
@@ -31,9 +31,9 @@ namespace ImGui_ToolLayout
 
     const char* GetName(Panel panel);
     bool& GetOpenState(Panel panel);
-    // 各パネルより先に呼ぶ。F1 か F3 が有効な間は上端の列を出し、F3 の間だけパネルを並べる。非表示中もドッキング先を維持する。
+    /// パネルより先に呼び、編集モードかツール表示中なら上部のメニューを描く。ツールを隠している間も既存のドッキング先を維持する。
     BarRequests Draw(bool isToolsVisible, const EditorStatus& editor);
     void Load(const nlohmann::json& settings);
-    // 保存は既存の項目順を保つ ordered_json に書き込む。
+    /// ドッキング配置と各パネルの開閉状態を、渡された設定 JSON に書き込む。
     void Save(nlohmann::ordered_json& settings);
 }

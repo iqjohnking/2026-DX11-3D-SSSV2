@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 地上ダッシュの開始、移動と終了、および空中ダッシュ共用の移動と接地処理。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <algorithm>
 #include <cmath>

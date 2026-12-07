@@ -3,7 +3,7 @@
 #include <Windows.h>
 #include <SimpleMath.h>
 
-// インポートした材質の値。GPU バッファの配置と互換性を保つため、フラグは 32 ビットで保持する。
+/// インポートした材質の値。GPU バッファの配置と互換性を保つため、フラグは 32 ビットで保持する。
 struct MaterialData
 {
     DirectX::SimpleMath::Color Ambient;  // 環境反射

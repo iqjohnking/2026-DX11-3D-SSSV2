@@ -16,7 +16,7 @@ class Renderer;
 class TextRenderer;
 struct TextStyle;
 
-// HUD と各画面で同じ手元の操作アイコンを使う。操作提示ではキーボード・マウスの画像も描く。
+/// HUD と各画面で同じ手元の操作アイコンを使う。操作提示ではキーボード・マウスの画像も描く。
 class GamepadIcons final
 {
 public:
@@ -24,9 +24,9 @@ public:
     void Shutdown();
     void Draw(GamepadControl control, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
     void Draw(KeyboardMouseControl control, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
-    // 操作名に割り当てた最初の画像を、最後に使った装置で描く。
+    /// 最後に使った入力機器向けに、操作名へ割り当てられた最初の画像を描く。入力機器が不明ならゲームパッドを使う。
     void DrawInput(std::string_view inputName, const DirectX::SimpleMath::Vector2& center, float size, float opacity = 1.0f);
-    // 文中の !input(名前) を、最後に使った装置の画像に置き換えて横に並べる。未知の名前は原文のまま描いて報告する。
+    /// 文中の !input(名前) を、使用中の入力機器に対応する画像に置き換えて横に並べる。不明な名前や閉じ括弧のない指定は原文を描き、ログに残す。
     bool DrawInputPrompts(TextRenderer& text, const TextStyle& style, const UiTextData& texts, std::span<const UiTextId> prompts,
         const DirectX::SimpleMath::Vector2& position, const DirectX::SimpleMath::Vector2& size, bool isShadow = false);
     void DrawInputScreenPrompt(Renderer& renderer, const UiTextData& texts, UiTextId prompt, float opacity = 1.0f);

@@ -16,14 +16,14 @@ class ObjectManager;
 class SceneEditor;
 class SceneDefinitionApplier;
 
-// Player 以降は Collider / Trigger を持ち主の物件の種類で絞り込む。
+/// Player 以降は Collider と Trigger の表示を、持ち主の種類で絞り込む。
 enum class GizmoCategory
 {
     Colliders, Triggers, FootIK, AreaBounds, Selection, Normals,
     Player, Enemies, Ground, Stage, Bullets, OtherObjects, Count
 };
 
-// すべて CPU 側の計測値。GPU の実行時間は含まない。
+/// すべて CPU 側の計測値。GPU の実行時間は含まない。
 struct FramePerformance
 {
     float FrameSeconds = 0.0f;
@@ -32,7 +32,7 @@ struct FramePerformance
     float PresentMilliseconds = 0.0f;
 };
 
-// ImGui の寿命と F3 の表示を管理する。配置と編集処理は各 UI に委ねる。
+/// ImGui の寿命と F3 の表示を管理する。配置と編集処理は各 UI に委ねる。
 class DebugManager final
 {
 public:
@@ -43,8 +43,8 @@ public:
 
     bool Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context);
     bool ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
-    // isToolUiEnabled が false の間（ポーズメニューなど）は上端の列もパネルも出さない。
-    // 上端の列で F3 が押されたらここで切り替える。F1 と取消の要求は返し、呼び出し側が反映する。
+    /// isToolUiEnabled が false の間（ポーズメニューなど）は上端の列もパネルも出さない。
+    /// 上端の列で F3 が押されたらここで切り替える。F1 と取消の要求は返し、呼び出し側が反映する。
     ImGui_ToolLayout::BarRequests BeginFrame(bool isToolUiEnabled, const ImGui_ToolLayout::EditorStatus& editor);
     void DrawContent(
         UINT width,
@@ -60,7 +60,7 @@ public:
     void ToggleGizmos() { m_IsGizmosVisible = !m_IsGizmosVisible; }
     bool IsGizmosVisible() const { return m_IsGizmosVisible; }
     void SetGizmosVisible(bool isVisible) { m_IsGizmosVisible = isVisible; }
-    // 分類の選択を保ったまま、F2 で全体を表示・非表示にする。
+    /// 指定した分類が選ばれているかを返す。F2 の全体表示状態を含める場合は IsGizmoEnabled を使う。
     bool IsGizmoSelected(GizmoCategory category) const;
     void SetGizmoSelected(GizmoCategory category, bool isSelected);
     bool IsGizmoEnabled(GizmoCategory category) const;

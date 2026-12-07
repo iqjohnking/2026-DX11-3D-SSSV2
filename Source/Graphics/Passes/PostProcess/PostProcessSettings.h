@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-// 調整値は rendering.json。初期値は効果を無効にする中性値。
+/// 調整値は rendering.json。初期値は効果を無効にする中性値。
 struct BloomSettings
 {
     bool IsEnabled = false;
@@ -12,6 +12,7 @@ struct BloomSettings
     bool operator==(const BloomSettings&) const = default;
 };
 
+/// 色補正の有効状態、コントラスト、彩度と色温度。
 struct ColorGradingSettings
 {
     bool IsEnabled = false;
@@ -21,6 +22,7 @@ struct ColorGradingSettings
     bool operator==(const ColorGradingSettings&) const = default;
 };
 
+/// 最終画像に FXAA を適用するかどうかの設定。
 struct FxaaSettings
 {
     bool IsEnabled = false;

@@ -3,7 +3,7 @@
 #include "Object/Terrain/StageTerrainBase.h"
 #include "Graphics/Model/CylinderMesh.h"
 
-// 円形の上面・下面と側面を持つ直立円柱。一般の足場や柱として使う。
+/// 円形の上面・下面と側面を持つ直立円柱。一般の足場や柱として使う。
 class StageCylinder final : public StageTerrainBase
 {
 public:

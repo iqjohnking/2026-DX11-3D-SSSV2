@@ -1,3 +1,9 @@
+/// @file
+/// @brief 粒子のテクスチャと頂点色を合成し、必要に応じて不透明物との交差を深度でぼかす。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 Texture2D ParticleTexture : register(t0);
 // 不透明な物の深度。SoftDistance が 0 の描画では読まない。
 Texture2D<float> SceneDepth : register(t5);
@@ -57,3 +63,5 @@ float4 main(PixelInput input) : SV_TARGET
     }
     return color;
 }
+
+/// @endcond

@@ -1,3 +1,9 @@
+/// @file
+/// @brief 足跡マップの既存の凹みと縁を移動・減衰させ、新しい足跡を重ねる。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 Texture2D<float2> Previous : register(t0);
 
 // FootprintMap の UpdateBuffer と同じ並び。
@@ -35,3 +41,5 @@ float2 main(float4 position : SV_Position) : SV_Target
     }
     return value;
 }
+
+/// @endcond

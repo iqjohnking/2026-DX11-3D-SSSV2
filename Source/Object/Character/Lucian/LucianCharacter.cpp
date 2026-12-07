@@ -1106,7 +1106,7 @@ void LucianCharacter::UpdateSelfDestructInput(bool isHeld, bool isReleased, floa
     // 未実装。長押し成立時に TryStartAction(SelfDestruct) を一度だけ要求する。
 }
 
-// イベントが要求した粒子エフェクトを始め、所有するAction・Phaseが終わった循環エフェクトを止める。
+// 反撃の判定を閉じる。必要なら浮遊を解除してから、対象の記録を消す。
 void LucianCharacter::EndJustEvadeAttackLaunch(bool isReleasingEnemies)
 {
     m_AttackColliders.Close();

@@ -3,7 +3,7 @@
 #include <d3d11.h>
 #include <wrl/client.h>
 
-// 後処理の浮動小数点描画先。色の意味や効果の順序は呼び出し側が決める。
+/// 後処理の浮動小数点描画先。色の意味や効果の順序は呼び出し側が決める。
 class PostProcessTarget final
 {
 public:

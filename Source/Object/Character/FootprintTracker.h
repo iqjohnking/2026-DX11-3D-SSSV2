@@ -12,13 +12,13 @@ class CharacterBase;
 class FootprintMap;
 class ObjectManager;
 
-// 足音や移動距離に合わせて、足跡の凹みを FootprintMap に押す。
-// 歩きでは小さな凹みを押し、滑りでは大きな凹みを連ねて溝を作る。着地では大きめの凹みを一つ押す。
+/// 足音や移動距離に合わせて、足跡の凹みを FootprintMap に押す。
+/// 歩きでは小さな凹みを押し、滑りでは大きな凹みを連ねて溝を作る。着地では大きめの凹みを一つ押す。
 class FootprintTracker final
 {
 public:
     void SetSettings(const FootprintSettings& settings) { m_Settings = settings; }
-    // 凹みを描けない場面でも、プレイヤーの接地は通知する。
+    /// 凹みを描けない場面でも、プレイヤーの接地は通知する。
     void Update(const ObjectManager& objects, FootprintMap* map);
     void Clear() { m_States.clear(); }
 

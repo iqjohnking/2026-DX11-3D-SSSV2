@@ -2,7 +2,7 @@
 
 #include <string>
 
-// 勝利演出で主役が再生する決めポーズ。
+/// 勝利演出で再生するアニメーションの名前、切り替えの秒数、再生速度。
 struct VictoryAnimationSettings
 {
     std::string Name;

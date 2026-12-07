@@ -3,7 +3,7 @@
 #include "Camera/CameraControllerBase.h"
 #include "Camera/VictoryCameraSettings.h"
 
-// 通常の追従を置き換え、開始時の視点から指定の構図へ一度だけ移動する。
+/// 通常の追従を置き換え、開始時の視点から指定の構図へ一度だけ移動する。
 class VictoryCameraController final : public CameraControllerBase
 {
 public:
@@ -11,7 +11,7 @@ public:
     void ResetFromCamera(const Camera& camera) override;
     void Update(Camera& camera, float deltaTime) override;
     bool IsFinished() const { return m_ElapsedSeconds >= m_DurationSeconds; }
-    // 次の Update で最後の構図にする。
+    /// 次の Update で最後の構図にする。
     void Finish() { m_ElapsedSeconds = m_DurationSeconds; }
 
 private:

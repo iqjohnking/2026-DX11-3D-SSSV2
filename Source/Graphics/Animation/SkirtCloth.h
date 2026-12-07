@@ -6,7 +6,7 @@
 
 #include <span>
 
-// 布の追従・減衰・重力・形状保持の調整値。調整値は所有キャラクターの設定ファイルに置く。
+/// 布の追従・減衰・重力・形状保持の調整値。調整値は所有キャラクターの設定ファイルに置く。
 struct SkirtClothSettings
 {
     float FollowStrength = 0.0f;
@@ -21,7 +21,7 @@ struct SkirtClothSettings
     float ResetDistance = 0.0f;
 };
 
-// V1 の頂点シミュレーション。キャラクター、入力、アニメーション制御には依存しない。
+/// 骨行列と脚のカプセルを受け取り、スカートの頂点をシミュレーションする。
 class SkirtCloth final
 {
 public:
@@ -30,19 +30,19 @@ public:
         const Skeleton& skeleton,
         const SkirtClothSettings& settings,
         std::string& error);
-    // 外部から位置や拡縮を編集した時は、次の姿勢へ慣性を持ち越さない。
+    /// 外部から位置や拡縮を編集した時は、次の姿勢へ慣性を持ち越さない。
     void ResetMotion() { m_IsPoseAvailable = false; }
 #if defined(_DEBUG)
-    // 編集画面から調整値だけを差し替える。値の範囲は呼び出し側が守る。
+    /// 編集画面から調整値だけを差し替える。値の範囲は呼び出し側が守る。
     void SetSettings(const SkirtClothSettings& settings) { m_Settings = settings; }
 #endif
-    // V2 の転置していない骨行列を借用する。アニメーションと IK の更新後に呼ぶ。
+    /// V2 の転置していない骨行列を借用する。アニメーションと IK の更新後に呼ぶ。
     void Update(
         float deltaTime,
         std::span<const DirectX::SimpleMath::Matrix> boneMatrices,
         const DirectX::SimpleMath::Matrix& actorWorld,
         std::span<const BoundingCapsule> legCapsules = {});
-    // 有効な姿勢をアップロードできるまでは、元のメッシュを描画する。
+    /// アップロード済みの変形メッシュを借用で返す。次の描画に使える姿勢がなければ nullptr。
     const MeshRenderer* GetRenderMesh() const
     {
         if (m_IsPoseAvailable)

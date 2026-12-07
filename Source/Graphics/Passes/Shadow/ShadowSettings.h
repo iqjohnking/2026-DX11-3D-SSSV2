@@ -2,7 +2,7 @@
 
 enum class ShadowQuality { Performance, Standard, High };
 
-// 調整値は assets/settings/rendering.json に置く。既定値は影を無効にした安全な下限値。
+/// 調整値は assets/settings/rendering.json に置く。既定値は影を無効にした安全な下限値。
 struct ShadowSettings
 {
     bool IsEnabled = false;

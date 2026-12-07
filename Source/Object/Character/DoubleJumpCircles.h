@@ -7,8 +7,8 @@
 
 class CharacterBase;
 
-// 二段ジャンプの踏み切り位置に残る魔法陣。出現位置に固定し、広がりながら消える。
-// 貼図と調整値は着地点表示（PlayerGroundIndicator）と共用する。
+/// 二段ジャンプの踏み切り位置に残る魔法陣。出現位置に固定し、広がりながら消える。
+/// 貼図と調整値は着地点表示（PlayerGroundIndicator）と共用する。
 class DoubleJumpCircles final : public SpriteBase
 {
 public:

@@ -16,7 +16,7 @@ class TextRenderer;
 class Texture;
 class Shader;
 
-// DX11 の装置、交換チェーン、描画先を管理する。
+/// DX11 の装置、交換チェーン、描画先を管理する。
 class Renderer final
 {
 public:
@@ -38,17 +38,17 @@ public:
     UINT GetOutputWidth() const { return m_OutputWidth; }
     UINT GetOutputHeight() const { return m_OutputHeight; }
     HRESULT BeginFrame();
-    // 場面の UI 提出後、ImGui の前に文字を描画する。
+    /// TextRenderer に積まれた文字を描画する。Game は場面の UI とポーズメニューの文字をそれぞれ描く。
     HRESULT DrawText();
     HRESULT Present();
     void Shutdown();
-    // Game が段階の順序を決め、GPU の共通状態はここで設定する。
+    /// Game が段階の順序を決め、GPU の共通状態はここで設定する。
     void BeginOpaque(const Camera& camera);
     void BeginTransparent(const Camera& camera);
     void BeginWorldOverlay(const Camera& camera);
     void BeginUI();
     bool BeginLoadingScreen();
-    // 自製描画の送出入口。入力の違いは各専用 renderer が設定する。
+    /// 自製描画の送出入口。入力の違いは各専用 renderer が設定する。
     void Draw(UINT vertexCount, UINT startVertex = 0);
     void DrawIndexed(UINT indexCount, UINT startIndex = 0, INT baseVertex = 0);
     void DrawInstanced(UINT vertexCount, UINT instanceCount, UINT startVertex = 0, UINT startInstance = 0);
@@ -59,17 +59,18 @@ public:
     const DirectX::SimpleMath::Matrix& GetViewMatrix() const { return m_Matrices.View; }
     const DirectX::SimpleMath::Matrix& GetProjectionMatrix() const { return m_Matrices.Projection; }
     void SetWorldMatrix(const DirectX::SimpleMath::Matrix& world);
-    // 共用バッファへ描画直前に上書きする。オブジェクトごとの GPU バッファは作らない。
+    /// 共用バッファへ描画直前に上書きする。オブジェクトごとの GPU バッファは作らない。
     void SetInstanceOverride(const InstanceOverride& instanceOverride);
-    // 同じ Toon Shader で本体と外輪郭を描き分ける。設定はオブジェクトから借用する。
+    /// 同じ Toon Shader で本体と外輪郭を描き分ける。設定はオブジェクトから借用する。
     void SetModelOutline(const OutlineSettings& settings, bool isDrawingOutline);
-    // 場面の光源・Toon 設定と、オブジェクトごとの顔・透過設定を描画直前に渡す。
+    /// 場面の平行光源を描画用バッファに反映する。
     void SetDirectionalLight(const DirectionalLightSettings& light);
+    /// 場面の Toon 設定を描画用バッファに反映する。
     void SetToonParams(const ToonSettings& params);
-    // 場面の Toon 設定を結び、顔 SDF は初期状態へ戻す。
-    // Lucian はこの後に Head の姿勢と SDF 画像を別途設定する。
+    /// 場面の Toon 設定を結び、顔 SDF は初期状態へ戻す。
+    /// Lucian はこの後に Head の姿勢と SDF 画像を別途設定する。
     void BindToonForDraw();
-    // shadowOrigin は外部の投影を調べる頭部の位置。そこから光源方向へ shadowSampleOffset だけずらして取得する。
+    /// shadowOrigin は外部の投影を調べる頭部の位置。そこから光源方向へ shadowSampleOffset だけずらして取得する。
     void SetFaceSDF(
         const DirectX::SimpleMath::Vector3& forward,
         const DirectX::SimpleMath::Vector3& right,
@@ -78,38 +79,40 @@ public:
         const DirectX::SimpleMath::Vector3& shadowOrigin,
         bool isCastShadowEnabled,
         float shadowSampleOffset);
-    // cameraOpacity は物体ごとの実行時の不透明度。設定値とは別に、描画のたびに渡す。
+    /// cameraOpacity は物体ごとの実行時の不透明度。設定値とは別に、描画のたびに渡す。
     void BindAlphaDither(const AlphaDitherParams& params, float cameraOpacity = 1.0f);
-    // Lucian 以外のモデルの近距離フェード。遠距離フェードは使わない。
+    /// モデルの距離フェードに使う共通値を保持する。遠距離フェードを無効にするかは描画時に決める。
     void SetDefaultAlphaDither(const AlphaDitherParams& params) { m_DefaultAlphaDither = params; }
     const AlphaDitherParams& GetDefaultAlphaDither() const { return m_DefaultAlphaDither; }
     void BindAlphaDitherWithoutFarFade(float cameraOpacity = 1.0f);
     void SetDepthMode(DepthMode mode);
-    // ReadWrite で深度を書いた画素へ、同時に書く stencil 値。既定は 0。
-    // 地形は kStencilGroundDecalReceiver を書き、地面へ投影する予告圈はその画素だけに映る。
+    /// ReadWrite で深度を書いた画素へ、同時に書く stencil 値。既定は 0。
+    /// 地形は kStencilGroundDecalReceiver を書き、地面へ投影する予告圈はその画素だけに映る。
     void SetStencilReference(UINT reference);
     static constexpr UINT kStencilGroundDecalReceiver = 1;
     void SetBlendMode(BlendMode mode);
     void SetCullMode(D3D11_CULL_MODE mode);
     void SetTextureAddressMode(TextureAddressMode mode);
 #if defined(_DEBUG)
-    // 頂点の法線表示だけ追加し、モデルの描画状態は呼び出し前へ戻す。
+    /// 頂点法線の表示を切り替え、デバッグ描画の線の長さを設定する。
     void SetNormalDebug(bool isEnabled, float length);
+    /// 現在のメッシュの頂点法線を描き、この描画で切り替えた GPU の状態を戻す。
     void DrawVertexNormals(UINT vertexCount, bool isSkinned);
 #endif
 
-    // フォント設定・文字提出は TextRenderer 側へ委譲する。
+    /// フォント設定・文字提出は TextRenderer 側へ委譲する。
     TextRenderer* GetTextRenderer() const { return m_TextRenderer.get(); }
 
     ID3D11Device* GetDevice() const { return m_Device.Get(); }
     ID3D11DeviceContext* GetContext() const { return m_Context.Get(); }
-    // HDR パスが画面と深度を借用する。所有権は Renderer に残る。
+    /// 画面のバックバッファを描画するためのビューを借用で返す。
     ID3D11RenderTargetView* GetBackBufferTarget() const { return m_RenderTarget.Get(); }
+    /// 深度とステンシルの描画先ビューを借用で返す。
     ID3D11DepthStencilView* GetDepthTarget() const { return m_DepthTarget.Get(); }
-    // 深度を書かない描画で、同じ深度を読みながら判定にも使う（粒子の柔らかい縁）。
+    /// 深度を書かない描画で、同じ深度を読みながら判定にも使う（粒子の柔らかい縁）。
     ID3D11DepthStencilView* GetReadOnlyDepthTarget() const { return m_ReadOnlyDepthTarget.Get(); }
     ID3D11ShaderResourceView* GetDepthShaderResource() const { return m_DepthShaderResource.Get(); }
-    // 画面と深度を描画先に戻す。Tone Mapping 後の半透明・UI 描画で使う。
+    /// 描画先を画面と深度バッファに戻す。後処理の結果へワールドの補助表示や UI を重ねるときに使う。
     void BindBackBuffer();
     UINT GetWidth() const { return m_Width; }
     UINT GetHeight() const { return m_Height; }

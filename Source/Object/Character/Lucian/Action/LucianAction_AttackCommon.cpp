@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 刀の準備、攻撃中の旋回と前進、回転後の向きを複数の攻撃で共用する。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <algorithm>
 #include <cmath>

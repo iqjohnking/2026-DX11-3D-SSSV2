@@ -18,7 +18,7 @@ class PlayableCharacterBase;
 class SceneDefinitionApplier;
 class Texture;
 
-// 遊び中のステージ。オブジェクトの所有と毎フレームの世界更新は Game に残す。
+/// 遊び中のステージ。オブジェクトの所有と毎フレームの世界更新は Game に残す。
 class StageController final
 {
 public:
@@ -28,7 +28,7 @@ public:
     StageController(const StageController&) = delete;
     StageController& operator=(const StageController&) = delete;
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
-    // 選んだ区画の光源・霧と天気を一緒に場面へ渡す。
+    /// 選んだ区画の光源・霧と天気を一緒に場面へ渡す。
     struct AreaRequest
     {
         AreaLightingSettings Target;
@@ -36,16 +36,16 @@ public:
         StageWeather Weather = StageWeather::None;
     };
     bool Initialize(Game& game, std::string& error);
-    // deltaTime は実時間。扉の動きに使う。
+    /// 通常プレイの進行を更新する。deltaTime は通常プレイ中の扉に使う実時間。
     void Update(Game& game, float deltaTime);
-    // 前回の受け取り以降に目標が変わっていれば返し、空にする。
+    /// 場面へ渡す区画設定の要求を取り出し、保存していた要求を消す。要求がなければ nullopt。
     std::optional<AreaRequest> TakeAreaRequest() { return std::exchange(m_AreaRequest, std::nullopt); }
     void UpdatePresentation(float realDeltaTime);
     bool IsCutscenePlaying() const { return m_Cutscenes.IsPlaying(); }
     bool CanSkipCutscene() const { return m_Cutscenes.CanSkip(); }
-    // 暗転の進み具合を演出へ渡す。remaining は 1 から 0。
+    /// 暗転の進み具合を演出へ渡す。remaining は 1 から 0。
     void SetCutsceneSkipFade(float remaining) { m_Cutscenes.SetSkipFade(remaining); }
-    // 再生中の演出を最後まで進めた結果にし、完了として関卡の流れへ渡す。
+    /// 再生中の演出を最後まで進めた結果にし、完了としてステージの進行に渡す。
     void SkipCutscene();
     bool IsGameplayActive() const { return m_FlowController.IsGameplayActive() && !m_Cutscenes.IsPlaying(); }
     const StageFlowController& GetFlowController() const { return m_FlowController; }

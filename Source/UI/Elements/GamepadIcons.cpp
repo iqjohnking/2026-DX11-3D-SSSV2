@@ -143,14 +143,14 @@ bool GamepadIcons::Initialize(std::string& error)
 
 // ===== 毎フレーム =====
 
-void GamepadIcons::Draw(GamepadControl control, const Vector2& center, float size, float opacity)
+void GamepadIcons::Draw(GamepadControl control, const DirectX::SimpleMath::Vector2& center, float size, float opacity)
 {
     const std::size_t index = static_cast<std::size_t>(control);
     if (index >= m_Textures.size()) return;
     DrawTexture(m_Textures[index], center, size, opacity);
 }
 
-void GamepadIcons::Draw(KeyboardMouseControl control, const Vector2& center, float size, float opacity)
+void GamepadIcons::Draw(KeyboardMouseControl control, const DirectX::SimpleMath::Vector2& center, float size, float opacity)
 {
     const std::size_t index = static_cast<std::size_t>(control);
     if (index >= m_KeyboardMouseTextures.size()) return;

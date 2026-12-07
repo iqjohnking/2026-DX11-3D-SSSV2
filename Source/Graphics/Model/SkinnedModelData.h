@@ -4,6 +4,7 @@
 #include "Graphics/Animation/Skeleton.h"
 #include "Graphics/Model/SkinnedVertex3D.h"
 
+/// スキニング頂点とインデックス、対応する材質を持つメッシュ。
 struct SkinnedMeshData
 {
     std::string Name;
@@ -12,7 +13,7 @@ struct SkinnedMeshData
     std::vector<unsigned int> Indices;
 };
 
-// Importer の破棄後も使用できる CPU データ。再生中の姿勢は保持しない。
+/// Importer の破棄後も使用できる CPU データ。再生中の姿勢は保持しない。
 struct SkinnedModelData
 {
     Skeleton SkeletonData;

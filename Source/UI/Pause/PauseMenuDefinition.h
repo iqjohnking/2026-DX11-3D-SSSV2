@@ -4,7 +4,7 @@
 #include "UI/Preferences/PlayerPreferences.h"
 #include <SimpleMath.h>
 
-// 画面サイズに対する比率、文字サイズ、配色。調整値は設定ファイルだけに置く。
+/// 画面サイズに対する比率、文字サイズ、配色。調整値は設定ファイルだけに置く。
 struct PauseMenuStyle
 {
     float ReferenceHeight = 0.0f;
@@ -91,6 +91,7 @@ struct PauseMenuStyle
     DirectX::SimpleMath::Color Text{0.0f, 0.0f, 0.0f, 0.0f};
     DirectX::SimpleMath::Color SelectedText{0.0f, 0.0f, 0.0f, 0.0f};
 };
+/// 一時停止メニューの描画設定、調整項目と写真モードの設定をまとめる。
 struct PauseMenuDefinition
 {
     float BgmDucking = 0.0f;
@@ -100,6 +101,7 @@ struct PauseMenuDefinition
     std::vector<PreferenceOption> Options;
 };
 enum class PauseMenuMainAction { Photo, Options, Resume, Title };
+/// 一時停止メニューの行に対応する操作と表示名。
 struct PauseMenuMainItem
 {
     UiTextId LabelId;
@@ -113,6 +115,7 @@ inline constexpr PauseMenuMainItem kPauseMenuMainItems[] =
     {UiTextId::PauseResume, PauseMenuMainAction::Resume},
     {UiTextId::PauseReturnToTitle, PauseMenuMainAction::Title},
 };
+/// 一時停止メニューの定義を設定ファイルから読み込む。
 namespace PauseMenuDataLoader
 {
     constexpr const char* kPath = "assets/settings/pause_menu.json";

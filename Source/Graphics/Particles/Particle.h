@@ -4,7 +4,7 @@
 
 #include <SimpleMath.h>
 
-// 発射後の一粒の状態。粒子は発射元が持ち、生成設定はその発射元の粒子で共有する。
+/// 発射元が持つ一粒の状態。寿命・色・大きさなどは発射時に各粒子へ記録し、重力や描画設定の一部は発射元で共有する。
 struct Particle
 {
     DirectX::SimpleMath::Vector3 Position = DirectX::SimpleMath::Vector3::Zero;

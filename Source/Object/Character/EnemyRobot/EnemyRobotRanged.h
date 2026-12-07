@@ -8,8 +8,8 @@
 
 class BulletManager;
 
-// 距離を保って射撃する遠距離ロボット。設定ファイルは assets/settings/enemy_robot_ranged.json。
-// 一波ごとに射撃動作を一回行い、動作の "Shoot" 通知でパターンの一波を撃つ。弾は BulletManager が所有する。
+/// 距離を保って射撃する遠距離ロボット。設定ファイルは assets/settings/enemy_robot_ranged.json。
+/// 一波ごとに射撃動作を一回行い、動作の "Shoot" 通知でパターンの一波を撃つ。弾は BulletManager が所有する。
 class EnemyRobotRanged final : public EnemyRobotBase
 {
 public:

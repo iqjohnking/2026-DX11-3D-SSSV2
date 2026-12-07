@@ -4,7 +4,7 @@
 #include "Graphics/Animation/AnimationClip.h"
 #include "Graphics/Model/SkinnedModelData.h"
 
-// GPU を使用せず、V1 と同じ左手系・骨名対応でモデルとキーを読み込む。
+/// GPU を使用せず、V1 と同じ左手系・骨名対応でモデルとキーを読み込む。
 namespace AnimationLoader
 {
 std::optional<SkinnedModelData> LoadModel(const std::string& filename, std::string& error);

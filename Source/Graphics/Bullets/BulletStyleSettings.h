@@ -11,8 +11,8 @@ static_assert(kMaxBulletStyles > 0);
 // 弾の重ね方。Opaque は深度を書き、Additive と Alpha は不透明な物の後に深度を読むだけで描く。
 enum class BulletBlendMode { Opaque, IsAdditive, Alpha };
 
-// 弾一種類の外見。色はリニア RGB で、1 を超える値は Bloom で光る。
-// 調整値は assets/settings/bullet_styles.json の defaults と各種類の差分に置く。
+/// 弾一種類の外見。色はリニア RGB。Bloom が有効なら、しきい値を超えた明るさが光のにじみになる。
+/// 調整値は assets/settings/bullet_styles.json の defaults と各種類の差分に置く。
 struct BulletStyleSettings
 {
     std::string Name;

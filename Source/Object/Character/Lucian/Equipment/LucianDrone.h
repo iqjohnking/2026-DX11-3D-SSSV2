@@ -19,7 +19,7 @@ class Shader;
 // Draw が主役の距離フェードを参照で受け取る。
 struct AlphaDitherParams;
 
-// 通常射撃の調整値。位置と距離はワールド単位、発射口の前方は子機素材の +X。
+/// 通常射撃の設定。発射口のオフセットは子機の向きを基準にしたワールド単位の距離で、前方は素材の +X。
 struct LucianDroneShootingSettings
 {
     float IntervalSeconds = 0.0f;
@@ -42,7 +42,8 @@ struct LucianDroneShootingSettings
     std::string MuzzleEffect;
 };
 
-// 通常時の追従値。Offset は 3D ではカメラの水平視線を前方（-Z）とした座標、2D などでは Lucian のローカル座標。調整値は assets/settings/lucian.json に置く。
+/// 子機の追従・掴み・射撃の設定。通常の追従位置は 3D ではカメラの水平視線を前方（-Z）とする。
+/// 2D の待機中やカメラの水平視線が取れない場合は、Lucian の追従用の向きを使う。
 struct LucianDroneSettings
 {
     DirectX::SimpleMath::Vector3 Offset{};
@@ -82,37 +83,37 @@ struct LucianDroneSettings
     LucianDroneShootingSettings Shooting{};
 };
 
-// Lucian が所有する射撃武器。入力の判断は本体が行い、姿勢を渡す。
+/// Lucian が所有する射撃武器。入力の判断は本体が行い、姿勢を渡す。
 class LucianDrone final
 {
 public:
     LucianDrone();
     ~LucianDrone();
 
-    // 共用素材だけを先に読み、オブジェクトや発射元は作らない。
+    /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。
     static bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
     bool Initialize(const LucianDroneSettings& settings, std::string& error);
 
     void SetSpawnPositionAboveHead(const DirectX::SimpleMath::Vector3& headPosition);
-    // 左右どちらの後方に付くかは子機自身が遮蔽と照準線で決め、正後方を通る円弧で移る。
+    /// 遮蔽と照準線から追従する側を選ぶ。目標位置は正後方を通る円弧上を移動し、子機は壁を避けながらそこへ向かう。
     void Update(const DirectX::SimpleMath::Vector3& characterPosition, const DirectX::SimpleMath::Vector3& characterVelocity,
         float characterYaw, float deltaTime, const DirectX::SimpleMath::Vector3* aimPosition = nullptr);
-    // 平面内で距離を保って移動し、照準は敵の実際の位置へ向ける。
+    /// 平面内の円軌道に沿って追従位置を決め、壁の手前に収める。機首は渡された照準点へ向ける。
     void Update2D(const DirectX::SimpleMath::Vector3& characterPosition,
         const DirectX::SimpleMath::Vector3& direction, const DirectX::SimpleMath::Vector3& planeNormal,
         float deltaTime, const DirectX::SimpleMath::Vector3& aimPosition);
-    // 左手の現在位置へ GrabSpeed で直進し、GrabDistance 以内に入ったら手に固定する。
-    // 通常の Update／Update2D へ戻すと手を離れ、FollowSpeed で定位置へ戻る。
+    /// 左手に HandOffset を足した位置へ GrabSpeed で近づき、GrabDistance 以内に入ったら手に固定する。
+    /// Update または Update2D に戻ると手から外れ、それぞれの追従位置へ移る。
     void UpdateGrab(const DirectX::SimpleMath::Vector3& handPosition, float characterYaw, float deltaTime,
         const DirectX::SimpleMath::Vector3* aimPosition);
-    // 飛行の遅れを含まない、いま付いている側（円弧上）の追従位置。
+    /// 飛行の遅れを含まない、いま付いている側（円弧上）の追従位置。
     DirectX::SimpleMath::Vector3 GetCurrentFollowPosition(const DirectX::SimpleMath::Vector3& characterPosition, float characterYaw) const
     {
         return GetFollowPosition(characterPosition, characterYaw, m_SideBlend);
     }
     DirectX::SimpleMath::Vector3 GetOrbitCenter2D(const DirectX::SimpleMath::Vector3& characterPosition) const;
     bool IsInHand() const { return m_IsInHand; }
-    // 掴む位置の解算に使う。キャラクターの空中状態は Lucian 本体が管理する。
+    /// 子機の現在のワールド座標。掴んでいる場合は左手に追従した位置を返す。
     DirectX::SimpleMath::Vector3 GetWorldPosition() const;
 
     float GetAimDeadZone2D() const { return m_Settings.AimDeadZone2D; }
@@ -120,18 +121,19 @@ public:
     float GetAimRayDistance() const { return m_Settings.Shooting.AimRayDistance; }
     float GetAimPitchThresholdDegrees() const { return m_Settings.Shooting.AimPitchThresholdDegrees; }
     float GetAimTransitionSeconds() const { return m_Settings.Shooting.AimTransitionSeconds; }
-    // 発射した弾を集合へ渡す。撃つ瞬間に機体を照準へ向け、砲口から照準点へ撃つ。
-    // faction は持ち主の所属。弾はその敵対相手にだけ当たる。
+    /// 砲口から照準点へ撃つ。照準点がなければ砲口の向きを使い、機体と砲口の間に地形があれば発射しない。
+    /// 弾を ObjectManager に登録する。キャラクターへの命中は faction の敵対相手に限る。
     void Fire(ObjectManager& objects, CharacterFaction faction);
-    // 通常射撃の切替と間隔を子機自身が管理する。Program は未実装。
+    /// 通常射撃の継続を切り替える。射撃間隔は子機が管理する。
     bool TryToggleContinuousFire();
+    /// Program 射撃は未実装のため false を返す。
     bool TryFireProgram(ObjectManager& objects);
     void UpdateShooting(ObjectManager& objects, CharacterFaction faction, float deltaTime);
     void StopFiring() { m_IsContinuousFireEnabled = false; }
     bool IsContinuousFireEnabled() const { return m_IsContinuousFireEnabled; }
 
-    // 無人機は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、本体は独自の設定を持たない。
-    // 発射する子弾は別の物体なので、カメラ設定を別に持つ。
+    /// 無人機は主役の付属物。距離フェードは主役が使っているものをそのまま受け取り、本体は独自の設定を持たない。
+    /// 発射する子弾は別の物体なので、カメラ設定を別に持つ。
     void Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const DirectX::SimpleMath::Matrix& visualOffset);
     void DrawShadow(const DirectX::SimpleMath::Matrix& visualOffset);
     void SetOutline(const OutlineSettings& outline) { m_Appearance.Outline = outline; }

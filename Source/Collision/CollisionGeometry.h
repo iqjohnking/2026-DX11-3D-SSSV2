@@ -1,4 +1,7 @@
-﻿#pragma once
+﻿/// @file
+/// @brief 地形とキャラクターが共用する形状、距離、交差、接触の計算。
+
+#pragma once
 
 #include <array>
 #include <vector>
@@ -10,12 +13,14 @@ using Matrix = DirectX::SimpleMath::Matrix;
 
 
 
+/// 始点と方向で表す無限直線。
 struct Line
 {
     Vector3 Point = Vector3(0.0f, 0.0f, 0.0f);
     Vector3 Direction = Vector3(0.0f, 0.0f, 1.0f);
 };
 
+/// 始点と終点で表す有限区間。
 struct Segment
 {
     Vector3 StartPoint = Vector3(0.0f, 0.0f, 0.0f);
@@ -40,6 +45,7 @@ struct BoundingBoxAABB
     Vector3 Max = Vector3(0.0f, 0.0f, 0.0f);
 };
 
+/// 中心、各軸の向き、各軸の全長で表す直方体。
 struct BoundingBoxOBB
 {
     Vector3 Center = Vector3(0.0f, 0.0f, 0.0f);
@@ -61,7 +67,7 @@ struct BoundingCapsule
     float Radius = 0.0f;
 };
 
-// 世界 Y 軸を向く有限円柱。
+/// 世界 Y 軸を向く有限円柱。
 struct BoundingCylinder
 {
     Vector3 Center = Vector3(0.0f, 0.0f, 0.0f);
@@ -69,7 +75,7 @@ struct BoundingCylinder
     float Height = 0.0f;
 };
 
-// 法線は相手形状からカプセルへの押し出し方向を表す。
+/// 法線は相手形状からカプセルへの押し出し方向を表す。
 struct CollisionContact
 {
     Vector3 Normal = Vector3(0.0f, 0.0f, 0.0f);
@@ -131,7 +137,9 @@ std::vector<Vector3> GetCorners(const BoundingBoxAABB& box);
 std::vector<Vector3> GetCornersOBB(const BoundingBoxOBB& obb);
 
 // ===== 点・線分との距離と最近点 =====
+/// 線分の両端から延長した直線への距離。最近点の係数 t は 0～1 に制限しない。
 float CalcPointLineDist(const Vector3& point, const Segment& segment, Vector3& intersectionPoint, float& t);
+/// 有限線分への距離。最近点の係数 t は 0～1 の範囲。
 float CalcPointSegmentDist(const Vector3& point, const Segment& segment, Vector3& intersectionPoint, float& t);
 float ClosestPtSegmentSegment(const Segment& seg1, const Segment& seg2, float& s, float& t, Vector3& p1, Vector3& p2);
 float SignedDistancePointPlane(const Vector3& point, const CollisionPlane& plane);

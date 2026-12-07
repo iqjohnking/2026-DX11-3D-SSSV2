@@ -1,13 +1,13 @@
 ﻿#pragma once
 #include "Object/Character/EnemyRobot/Action/EnemyRobotActionControllerBase.h"
 class EnemyRobotMelee;
-// 専用の攻撃処理だけを持ち、移動・被弾・死亡は共通層に任せる。
+/// 専用の攻撃処理だけを持ち、移動・被弾・死亡は共通層に任せる。
 class EnemyRobotMeleeActionController final : public EnemyRobotActionControllerBase
 {
 public:
     explicit EnemyRobotMeleeActionController(EnemyRobotMelee& character);
     std::optional<float> GetElectricChargeProgress() const;
-    // 放電の命中（Discharge イベント）までの残り秒数。放電後・攻撃外は値なし。
+    /// 放電の命中（Discharge イベント）までの残り秒数。放電後・攻撃外は値なし。
     std::optional<float> GetSecondsUntilDischarge() const;
     void CancelElectricAttack();
     void Update(const StageCollisionData& collision, float deltaTime) override;

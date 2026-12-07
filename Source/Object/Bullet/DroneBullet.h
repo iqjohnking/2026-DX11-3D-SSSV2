@@ -9,7 +9,7 @@ class ParticleEffect;
 class StaticModel;
 class Shader;
 
-// LucianDrone の球形弾。発射後は ObjectManager が所有し、射手の寿命に依存しない。
+/// LucianDrone の球形弾。発射後は ObjectManager が所有し、射手の寿命に依存しない。
 class DroneBullet final : public BulletBase
 {
 public:
@@ -20,7 +20,7 @@ public:
         float lifetimeSeconds);
     void Update(float deltaTime) override;
     void Draw() override;
-    // 弾はカメラの避障・遮蔽・距離フェードの対象にできる。設定は発射元の無人機から受け取る。
+    /// 発射元から受け取ったカメラ設定と不透明度を返す。通常の子機弾は距離フェードを使い、避障と遮蔽は無効。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 
 private:

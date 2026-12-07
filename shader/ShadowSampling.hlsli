@@ -1,3 +1,7 @@
+/// @file
+/// @brief 視点からの深さでカスケードを選び、PCF と境界の混合で影の可視率を求める。
+
+/// @cond HLSL_IMPLEMENTATION
 #ifndef SHADOW_SAMPLING_INCLUDED
 #define SHADOW_SAMPLING_INCLUDED
 
@@ -138,3 +142,5 @@ float ComputePointShadowVisibility(float3 worldPosition)
 }
 
 #endif
+
+/// @endcond

@@ -4,7 +4,7 @@
 #include <cstddef>
 #include <SimpleMath.h>
 
-// ロック中のカメラ移動と構図。調整値は所有キャラクターの JSON から受け取る。
+/// ロック中のカメラ移動と構図。調整値は所有キャラクターの JSON から受け取る。
 struct CameraLockFramingSettings
 {
     float NearLookDistance = 0.0f;
@@ -26,9 +26,9 @@ struct CameraLockFramingSettings
     float UnlockLookSpeed = 0.0f;
 };
 
-// 動作の特殊運鏡が通常の構図へ足す量。キャラクターが混合の重みを掛けてから渡す。
-// Position／LookAt はカメラの局所座標（x 右・y 上・z 前）。Position だけを動かしても注視点は変わらない。
-// Pitch は正でカメラが上がって見下ろす。
+/// 動作の特殊運鏡が通常の構図へ足す量。キャラクターが混合の重みを掛けてから渡す。
+/// Position と LookAt は別々に加える。x はカメラの右、y はワールドの上、z は視線を水平に投影した前方。
+/// Pitch は正でカメラが上がって見下ろす。
 struct CameraShotOffset
 {
     DirectX::SimpleMath::Vector3 Position{};
@@ -39,7 +39,7 @@ struct CameraShotOffset
     float PitchDegrees = 0.0f;
 };
 
-// 命中の強度ごとに、描画用カメラの揺れを調整する。
+/// Medium と Heavy の命中で使う描画用カメラの揺れ。
 struct CameraShakeSettings
 {
     struct Profile
@@ -54,10 +54,10 @@ struct CameraShakeSettings
     Profile Heavy{};
 };
 
-// 遮蔽で淡化する物体の分類。分類ごとに淡化の見た目を持つ。淡化するかどうかは物体ごとの設定で決める。
+/// 遮蔽で淡化する物体の分類。分類ごとに淡化の見た目を持つ。淡化するかどうかは物体ごとの設定で決める。
 enum class CameraOcclusionGroup { Ground, Terrain, Enemy, Count };
 
-// 遮蔽物の不透明度と、淡化・復帰の速さ。
+/// 遮蔽物の不透明度と、淡化・復帰の速さ。
 struct CameraOcclusionSettings
 {
     struct Profile
@@ -73,13 +73,14 @@ struct CameraOcclusionSettings
     const Profile& Get(CameraOcclusionGroup group) const { return Groups[static_cast<std::size_t>(group)]; }
 };
 
-// 全ステージで共用するゲームプレイカメラの設定。
+/// 全ステージで共用するゲームプレイカメラの設定。
 struct GameplayCameraSettings
 {
     CameraShakeSettings HitShake{};
     CameraOcclusionSettings Occlusion{};
 };
 
+/// ゲームプレイ中の追従、旋回、支点と注視点の位置を設定する。
 struct GameplayCameraControllerSettings
 {
     float YawSpeedDegrees = 120.0f;

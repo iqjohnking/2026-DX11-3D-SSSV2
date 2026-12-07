@@ -1,4 +1,7 @@
-﻿#include "Object/Character/Lucian/Action/LucianActionController.h"
+﻿/// @file
+/// @brief 子機を掴む動作を進め、掴んだ後の下降速度を制限する。入力の解放や着地で終える。
+
+#include "Object/Character/Lucian/Action/LucianActionController.h"
 
 #include <algorithm>
 #include <cmath>

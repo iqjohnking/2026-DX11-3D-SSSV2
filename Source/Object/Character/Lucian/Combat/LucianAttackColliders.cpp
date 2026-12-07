@@ -148,7 +148,7 @@ LucianAttackColliders::HitKind LucianAttackColliders::GetHitKind(ColliderId ownC
 
 std::optional<HitStrength> LucianAttackColliders::GetTrailStrength() const
 {
-    // 剣を振る形の判定窓が開いている間だけ、剣の軌跡を引く。
+    // 剣を振る形なら、このフレームの途中で閉じた窓も軌跡に使う。
     const bool isTrailDrawn = m_Window.IsActive() && LucianActionTable::IsSwordSwung(m_Window.Shape);
     return isTrailDrawn ? std::optional<HitStrength>(m_Window.Strength) : std::nullopt;
 }

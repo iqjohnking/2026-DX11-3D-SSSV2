@@ -12,13 +12,13 @@ class Transform;
 struct StageCollisionData;
 struct LucianActionSettingsSet;
 
-// Lucian の素材一覧と再生設定を持つ。行動の可否や入力はキャラクター側が判断する。
+/// Lucian の素材を読み込み、表示用の Animator と動作用の再生時計を管理する。入力と動作の開始条件は動作コントローラーで扱う。
 class LucianAnimationController final
 {
 public:
     using State = LucianAnimationState;
     static constexpr std::size_t kAnimationStateCount = static_cast<std::size_t>(State::Count);
-    // Animation状態ごとの再生方法。Actionの設定から所有者が作り、このコントローラーは読むだけ。
+    /// Animation状態ごとの再生方法。Actionの設定から所有者が作り、このコントローラーは読むだけ。
     using PlaybackTable = std::array<LucianPlaybackSettings, kAnimationStateCount>;
 
     struct RootMotionDelta
@@ -27,8 +27,8 @@ public:
         float Yaw = 0.0f;
     };
 
-    // skeleton は共有モデルが所有し、このコントローラーより長く生存する。
-    // animations と playbacks は所有者が保持し、このコントローラーより長く生存する。
+    /// skeleton は共有モデルが所有し、このコントローラーより長く生存する。
+    /// animationDefinitions と playbacks を借用する。借用中は元のデータを保持する。
     bool Initialize(
         const std::string& modelPath,
         const Skeleton& skeleton,
@@ -37,7 +37,7 @@ public:
         const FootIK::Settings& footIK,
         std::string& error);
 #if defined(_DEBUG)
-    // 編集用に準備したコントローラーを採用するとき、所有者の長寿命データへ借用先を戻す。
+    /// 編集用に準備したコントローラーを採用するとき、所有者の長寿命データへ借用先を戻す。
     void RebindDefinitionsAndPlaybacks(const LucianAnimationDefinitionSet& animationDefinitions, const PlaybackTable& playbacks)
     {
         m_AnimationDefinitions = &animationDefinitions;
@@ -45,21 +45,21 @@ public:
     }
 #endif
     bool ValidateActionEvents(const LucianActionSettingsSet& actionSettingsSet, std::string& error) const;
-    // 適用中の Playback（速度・停止位置）と素材定義のループ設定を Animator へ反映する。
+    /// 動作用の再生時計と表示用の Animator に速度・停止位置・ループを反映する。先行表示は表示中の素材の設定に従う。
     void ApplyPlaybackToAnimators();
     void Update(float deltaTime);
     bool IsVictoryAnimationAvailable(const std::string& name) const;
     bool PlayVictory(const std::string& name, float blendSeconds, float speed);
-    // 再生中の勝利動画を最後のフレームへ移す。
+    /// 勝利アニメーションの表示と再生時計を最後のフレームへ移す。
     void FinishVictory();
-    // RunTurn180・RunToStop の今回の Hips の水平移動（モデル空間）と旋回（RunTurn180 だけ）を一度だけ受け取る。
-    // 移動はまだ Actor の向きと拡縮を掛けていない。ワールドへの変換は Action 側（UpdateRootMotionRotationAndVelocity）が行う。
+    /// RunTurn180・RunToStop の今回の Hips の水平移動（モデル空間）と旋回（RunTurn180 だけ）を一度だけ受け取る。
+    /// 移動はまだ Actor の向きと拡縮を掛けていない。ワールドへの変換は Action 側（UpdateRootMotionRotationAndVelocity）が行う。
     RootMotionDelta ConsumeRootMotionDelta();
     // 特例（RunToStop だけ）：今の素材の Root Motion を姿勢より何秒遅らせるか。素材を切り替えると 0 に戻る。
     void SetRootMotionDelaySeconds(float seconds) { m_RootMotionDelaySeconds = (seconds > 0.0f) ? seconds : 0.0f; }
-    // 鏡像版のある素材（RunToStop）で、次に再生する方を選ぶ。今の表示姿勢で前へ振り出している足（次に着地する足）と、
-    // 素材の開始時に前へ振り出している足が同じ方にする。位置だけで選ぶと、着地して後ろへ蹴っている足を
-    // 前へ蹴り戻すことがある。鏡像版が無ければ何もしない。
+    /// 鏡像版のある素材（RunToStop）で、次に再生する方を選ぶ。今の表示姿勢で前へ振り出している足（次に着地する足）と、
+    /// 素材の開始時に前へ振り出している足が同じ方にする。位置だけで選ぶと、着地して後ろへ蹴っている足を
+    /// 前へ蹴り戻すことがある。鏡像版が無ければ何もしない。
     void SelectClipBySwingFoot(State state);
     // 元の素材に戻す（前方回避の終わりは毎回同じ姿勢なので、元の素材で整えてある）。
     void SelectOriginalClip(State state) { m_IsMirrorSelected[static_cast<std::size_t>(state)] = false; }
@@ -67,26 +67,27 @@ public:
     float GetRunToStopStartSpeed() const { return m_RunToStopStartSpeed * GetPlaybackSpeed(State::RunToStop); }
     void RebaseBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
     void RebaseEarlyBlendSource(const DirectX::SimpleMath::Matrix& modelTransform);
-    // deltaTime は腰の下げ量を滑らかにするために使う。瞬間移動や初期化では 0 を渡す。
+    /// deltaTime は腰の下げ量を滑らかにするために使う。瞬間移動や初期化では 0 を渡す。
     void ApplyFootIK(bool isGrounded, const Transform& transform, const StageCollisionData& stageCollision, float deltaTime);
     const FootIK::DebugLegs& GetFootIKDebugLegs() const { return m_FootIKDebugLegs; }
-    // Action時計の今回の通過範囲。表示用の Animator が先行表示で別の素材を再生していても、正式Actionの素材の範囲を返す。
+    /// Action時計の今回の通過範囲。表示用の Animator が先行表示で別の素材を再生していても、正式Actionの素材の範囲を返す。
     const Animator::PlaybackStep& GetPlaybackStep() const { return m_ActionClock.Step; }
     AnimationPlaybackId GetPlaybackId() const { return m_Animator.GetPlaybackId(); }
-    // 同じ状態への要求では再生を巻き戻さない。混合して再開するには RestartTransition を使う。
-    // true は開始済み。false は無効な要求（Debug のプレビューでは Early の出口待ち）。
+    /// 同じ状態への要求では再生を巻き戻さない。混合して再開するには RestartTransition を使う。
+    /// 切替に成功した場合や、すでに同じ状態の場合は true。無効な要求や、デバッグのプレビューで先行表示の開始を待つ間は false。
     bool TransitionTo(State state);
     bool TransitionTo(State state, const AnimationTransitionSettings& settings);
-    // 同じ状態でも現在の姿勢から先頭へ混合し直す。別の状態では TransitionTo と同じ。
+    /// 同じ状態でも設定の開始位置から再生し直し、現在のアニメーションと混ぜる。別の状態では TransitionTo と同じ。
     bool RestartTransition(State state, const AnimationTransitionSettings& settings);
-    // 次Actionの候補だけを先に表示する。正式Actionの時間・終了判定は変えない。
-    // targetStartClipRatio はActionのPhaseへ移るときの開始位置。nullopt は遷移設定に従う。
-    // secondsUntilPhaseEnd は正式ActionのPhaseが終わるまでの秒数（BeforeEnd の判定用）。決まらないPhaseは nullopt。
+    /// 次Actionの候補だけを先に表示する。正式Actionの時間・終了判定は変えない。
+    /// targetStartClipRatio はActionのPhaseへ移るときの開始位置。nullopt は遷移設定に従う。
+    /// secondsUntilPhaseEnd は正式ActionのPhaseが終わるまでの秒数（BeforeEnd の判定用）。決まらないPhaseは nullopt。
     void PrepareEarlyTransition(std::optional<State> nextAnimation, std::optional<float> targetStartClipRatio,
         std::optional<float> secondsUntilPhaseEnd);
     void CancelEarlyTransition();
-    // 開始位置を指定して正式再生をやり直す。Actionイベントはここでは扱わない。
+    /// 再生設定の開始位置から、混合せずに表示と動作用の時計の再生を始める。
     bool PlayAnimationImmediately(State state);
+    /// 指定したクリップ内の位置から、混合せずに表示と動作用の時計の再生を始める。
     bool PlayAnimationImmediately(State state, float startClipRatio);
     bool IsAtStopClipRatio() const;
 #if defined(_DEBUG)
@@ -94,7 +95,7 @@ public:
     const LucianAnimationTransitions& GetTransitions() const { return m_Transitions; }
     void SetTransitions(const LucianAnimationTransitions& settings) { m_Transitions = settings; }
 #endif
-    // 個別の組み合わせがなければ既定値を返す。開始位置の既定はActionの再生方法に従う。
+    /// 個別の組み合わせがなければ既定値を返す。開始位置の既定はActionの再生方法に従う。
     AnimationTransitionSettings GetTransitionSettings(State fromAnimation, State toAnimation) const;
 #if defined(_DEBUG)
     // プレビューで Early の出口を待っている目標。実ゲームの遷移は待たない。
@@ -129,7 +130,7 @@ public:
     static const char* GetAnimationStateName(State state);
     bool IsLooping(State state) const;
     float GetPlaybackSpeed(State state) const;
-    // 素材全体を、適用中の再生速度で再生したときの秒数。Phaseの長さ（再生範囲）ではない。
+    /// その状態の再生速度で素材全体を再生する秒数。有効な素材、フレームレート、再生速度がそろわなければ 0。
     float GetFullClipSeconds(State state) const;
     // Action規則用。先行表示しても、正式Actionの状態・時間を返す。時間は Action時計（m_ActionClock）から読み、Animator は読まない。
     State GetAnimationState() const { return m_AnimationState; }
@@ -151,7 +152,7 @@ public:
     const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_Animator.GetBoneMatrices(); }
     DirectX::SimpleMath::Matrix GetNodeModelMatrix(int nodeIndex) const
     { return m_Animator.GetNodeModelMatrix(nodeIndex); }
-    // 表示中の姿勢へ後処理を重ねる。Foot IK と同じく、再生の更新の後に呼ぶ。
+    /// 表示中の姿勢へ後処理を重ねる。Foot IK と同じく、再生の更新の後に呼ぶ。
     void ModifyLocalPose(const std::function<void(const Skeleton&, std::vector<DirectX::SimpleMath::Matrix>&)>& modifier)
     { m_Animator.ModifyLocalPose(modifier); }
 private:

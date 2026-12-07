@@ -8,7 +8,7 @@ class GameUIManager;
 struct GameUIState;
 struct UiTextData;
 
-// 編集中の値とプレビューは、このゲームシーンの間だけ保持する。
+/// 編集中の値とプレビューは、このゲームシーンの間だけ保持する。
 class ImGui_CombatHUD final
 {
 public:

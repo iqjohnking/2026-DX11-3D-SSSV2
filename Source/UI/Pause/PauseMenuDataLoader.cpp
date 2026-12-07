@@ -1,4 +1,7 @@
-﻿#include "UI/Pause/PauseMenuDefinition.h"
+﻿/// @file
+/// @brief 一時停止メニューの設定を検証し、表示と操作に使う定義へ変換する。
+
+#include "UI/Pause/PauseMenuDefinition.h"
 
 #include <algorithm>
 #include <utility>

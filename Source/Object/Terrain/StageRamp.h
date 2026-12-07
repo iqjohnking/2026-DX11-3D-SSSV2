@@ -3,11 +3,11 @@
 #include "Object/Terrain/StageTerrainBase.h"
 #include "Graphics/Model/RampMesh.h"
 
-// 平らな頂部と斜面を持つ地形。頂部の長さと位置で断面形状を決める。
+/// 平らな頂部と斜面を持つ地形。頂部の長さと位置で断面形状を決める。
 class StageRamp final : public StageTerrainBase
 {
 public:
-    // topPosition は 0～1。0 は底面の一端、1 は反対側の端へ頂部を寄せる。
+    /// topPosition は 0～1。0 は底面の一端、1 は反対側の端へ頂部を寄せる。
     StageRamp(float width, float height, float bottomLength, float topLength, float topPosition);
     float GetWidth() const { return m_Width; }
     float GetHeight() const { return m_Height; }

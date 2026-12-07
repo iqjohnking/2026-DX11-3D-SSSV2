@@ -1,3 +1,9 @@
+/// @file
+/// @brief 板の中に球面を作り、流れる模様と擬似照明をリニア HDR 色で描く。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 // 四角形の中に半球の法線を作り、球として塗る。場面の光源は使わず、HDR 描画先へリニア値を書く。
 // 色は 中心→輪郭の Fresnel、内部を流れる模様、擬似光源の陰影と高光 を重ねる。
 #include "BulletOrb.hlsli"
@@ -79,3 +85,5 @@ float4 main(BulletPixelInput input) : SV_TARGET
     float alpha = lerp(style.Opacity, 1.0f, fresnel);
     return float4(color * input.Intensity, alpha);
 }
+
+/// @endcond

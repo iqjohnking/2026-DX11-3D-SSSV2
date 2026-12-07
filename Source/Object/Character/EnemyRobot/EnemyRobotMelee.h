@@ -12,7 +12,7 @@
 
 class GroundAttackWarning;
 
-// 標的へ近づく近戦ロボット。設定ファイルは assets/settings/enemy_robot.json。
+/// 標的へ近づく近戦ロボット。設定ファイルは assets/settings/enemy_robot.json。
 class EnemyRobotMelee final : public EnemyRobotBase
 {
 public:

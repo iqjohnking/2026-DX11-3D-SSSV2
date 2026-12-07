@@ -2,10 +2,10 @@
 
 #include "Graphics/Model/MeshBase.h"
 
-// 原点を中心とする直立円柱。側面と上下のふたを生成する。
+/// 原点を中心とする直立円柱。側面と上下のふたを生成する。
 class CylinderMesh final : public MeshBase
 {
 public:
-    // 再生成時は既存データを消去する。不正な寸法では空のまま false を返す。
+    /// 既存データを消してから作る。半径と高さは有限の正の値、分割数は 3 以上が必要。無効なら空のまま false。
     bool Create(float radius, float height, unsigned int segments = 32);
 };

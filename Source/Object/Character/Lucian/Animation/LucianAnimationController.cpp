@@ -777,7 +777,7 @@ bool LucianAnimationController::BeginTransition(State state, const AnimationTran
     {
         m_EarlyStopRootAnchor.reset();
     }
-    // 先行表示した目標へ正式に移る際は、表示を巻き戻さない（先行表示のまま、Action時計だけ目標の先頭から数える）。
+    // 先行表示した目標へ正式に移る際は、表示を巻き戻さず、動作の時計も表示中の位置から始める。
     // それ以外（先行表示なし・別の素材・同じ状態の再開）は、表示中の姿勢から目標へ混合する。
     const bool isEarlyTargetReached = m_IsEarlyDisplay && m_DisplayAnimationState == state && m_AnimationState != state;
     if (!isEarlyTargetReached)

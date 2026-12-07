@@ -9,7 +9,7 @@
 class PlayableCharacterBase;
 class SceneDefinitionApplier;
 
-// ステージの成立条件と演出の進行を持つ。UI と Scene の切り替えは扱わない。
+/// ステージの敗北・勝利条件を判定し、勝利演出から確認待ちまでの進行を管理する。
 class StageFlowController final
 {
 public:
@@ -18,10 +18,10 @@ public:
     StageFlowController(const StageFlowController&) = delete;
     StageFlowController& operator=(const StageFlowController&) = delete;
     bool Initialize(std::weak_ptr<PlayableCharacterBase> player, std::string& error);
-    // 死亡は勝利より優先し、死亡演出が終わるまでは Goal を判定しない。
-    // 条件成立を検出したフレームは true。開始に失敗した場合は次フレームに再試行する。
+    /// 死亡は勝利より優先し、死亡演出が終わるまでは Goal を判定しない。
+    /// 敗北へ進むかゴール接触で勝利演出を要求した場合は true。開始できなければ次の更新で条件を確認し直す。
     bool ProcessConditions(const SceneDefinitionApplier& objects, CutsceneSystem& cutscenes);
-    // finishedCutscene はこのフレームで CutsceneSystem が完了させた演出。
+    /// finishedCutscene はこのフレームで CutsceneSystem が完了させた演出。
     void UpdatePresentation(float realDeltaTime, const CutsceneBase* finishedCutscene);
     bool IsGameplayActive() const { return m_Progress == Progress::Playing; }
     bool IsVictoryActive() const { return m_Progress == Progress::Victory || m_Progress == Progress::WaitingForConfirm; }

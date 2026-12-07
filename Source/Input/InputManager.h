@@ -15,7 +15,7 @@
 // GameInput の型は入力 API の境界だけで使用する。
 namespace InputAPI = GameInput::v4;
 
-// 接続中の一台分の入力状態。装置の操作用インターフェイスは保持しない。
+/// 接続中の一台分の入力状態。装置の操作用インターフェイスは保持しない。
 struct ControllerInput
 {
     InputAPI::GameInputKind Kind = InputAPI::GameInputKindUnknown;
@@ -25,6 +25,7 @@ struct ControllerInput
     InputAPI::GameInputGamepadState PreviousGamepad{};
 };
 
+/// マウスの読み取り値と、前回の有効な読み取りからの差分。
 struct MouseInput
 {
     // GameInput の状態には移動とホイールの累積値が含まれる。
@@ -36,11 +37,11 @@ struct MouseInput
     std::int64_t WheelY = 0;
 };
 
-// キーボード、マウス、接続中の各コントローラーをフレーム単位で読み取る。
+/// キーボード、マウス、接続中の各コントローラーをフレーム単位で読み取る。
 class InputManager final
 {
 public:
-    // 一台分の装置と入力状態をまとめ、ゲーム側には読み取り専用の状態だけを公開する。
+    /// 一台分の装置と入力状態をまとめ、ゲーム側には読み取り専用の状態だけを公開する。
     class Controller final
     {
     public:
@@ -68,26 +69,26 @@ public:
     InputManager& operator=(const InputManager&) = delete;
 
     HRESULT Initialize();
-    // Game がフレームの先頭で一度呼ぶ。その後、場面やオブジェクトが同じ状態を参照する。
+    /// Game がフレームの先頭で一度呼ぶ。その後、場面やオブジェクトが同じ状態を参照する。
     void Update();
-    // Application がフォーカス変更や終了確認時に呼び、入力受付を切り替える。
+    /// Application がフォーカス変更や終了確認時に呼び、入力受付を切り替える。
     void SetActive(bool isActive);
     bool IsActive() const { return m_IsActive; }
-    // 同じフレーム内で失焦・復帰した場合も、操作側の比較基準を更新する。
+    /// 同じフレーム内で失焦・復帰した場合も、操作側の比較基準を更新する。
     bool IsTransitionResetThisFrame() const { return m_IsTransitionResetThisFrame; }
     void Shutdown();
 
-    // Down: 現在押されている。Pressed: 前フレームは離れていて、現在押された。
-    // Released: 前フレームは押されていて、現在離れた。マウスとコントローラーも同じ考え方。
-    // virtualKey は VK_SPACE、VK_F3 などの Windows 仮想キーコード。
+    /// Windows 仮想キーが現在押されていれば true。
     bool IsKeyDown(std::uint8_t virtualKey) const { return m_Keys[virtualKey]; }
+    /// Windows 仮想キーが前回は離されていて、今回は押されていれば true。
     bool IsKeyPressed(std::uint8_t virtualKey) const { return m_Keys[virtualKey] && !m_PreviousKeys[virtualKey]; }
+    /// Windows 仮想キーが前回は押されていて、今回は離されていれば true。
     bool IsKeyReleased(std::uint8_t virtualKey) const { return !m_Keys[virtualKey] && m_PreviousKeys[virtualKey]; }
     bool IsMouseButtonDown(InputAPI::GameInputMouseButtons button) const;
     bool IsMouseButtonPressed(InputAPI::GameInputMouseButtons button) const;
     bool IsMouseButtonReleased(InputAPI::GameInputMouseButtons button) const;
     const MouseInput& GetMouse() const { return m_Mouse; }
-    // 要素への参照や添字は次の Update で無効になる場合があるため、毎フレーム取得する。
+    /// 要素への参照や添字は次の Update で無効になる場合があるため、毎フレーム取得する。
     const std::vector<Controller>& GetControllers() const { return m_Controllers; }
 
 private:

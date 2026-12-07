@@ -5,11 +5,11 @@
 
 struct SceneDefinition;
 
-// Debug のエディターが配置データを JSON に変換し、ファイルへ保存する。
+/// Debug のエディターが配置データを JSON に変換し、ファイルへ保存する。
 namespace SceneDefinitionWriter
 {
-    // 受け取った配置から、保存時と同じ項目順の JSON データを作る。ファイルへの保存は行わない。
+    /// 配置を、Save でも使う順序付きの JSON データに変換する。
     nlohmann::ordered_json Encode(const SceneDefinition& definition);
-    // 配置を JSON に変換し、検証後に指定ファイルへ保存する。
+    /// 配置を JSON に変換して検証する。保存先に元のファイルがある場合は、それも読み込めることを確かめてから書き換える。
     bool Save(const std::string& filePath, const SceneDefinition& definition, std::string& error);
 }

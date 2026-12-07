@@ -3,12 +3,12 @@
 #include "Graphics/Animation/Animator.h"
 #include "Object/Character/EnemyRobot/Animation/EnemyRobotAnimationDefinition.h"
 
-// 素材と再生状態だけを持つ。追跡・移動・削除の判断は行動側に置く。
+/// 素材と再生状態だけを持つ。追跡・移動・削除の判断は行動側に置く。
 class EnemyRobotAnimationController final
 {
 public:
     using State = EnemyRobotAnimationState;
-    // skeleton は所有者の共有モデルが保持し、このコントローラーより長く生存する。
+    /// skeleton は所有者の共有モデルが保持し、このコントローラーより長く生存する。
     bool Initialize(const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings,
         bool isMelee, std::string& error);
     void Update(float deltaTime) { m_Animator.Update(deltaTime); }
@@ -18,7 +18,7 @@ public:
     std::span<const AnimationPlaybackEvent> GetTriggeredEvents() const { return m_Animator.GetTriggeredEvents(); }
     float GetNormalizedTime() const { return m_Animator.GetNormalizedTime(); }
     const std::vector<DirectX::SimpleMath::Matrix>& GetBoneMatrices() const { return m_Animator.GetBoneMatrices(); }
-    // 状態の素材を先頭から再生したとき、指定イベントに届くまでの秒数。見つからなければ 0。
+    /// 状態の素材を先頭から再生したとき、指定イベントに届くまでの秒数。見つからなければ 0。
     float GetEventSeconds(State state, std::string_view name) const;
 
 private:

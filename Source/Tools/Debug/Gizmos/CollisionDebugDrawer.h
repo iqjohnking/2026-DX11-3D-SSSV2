@@ -4,13 +4,14 @@
 #include <DirectXCollision.h>
 #include "Collision/Collider.h"
 
+/// 一フレームの衝突表示に使う線の両端と色。
 struct CollisionDebugLine
 {
     Vector3 Start;
     Vector3 End;
 };
 
-// Gizmo 用の形状生成と画面への投影。衝突データや GPU 状態は変更しない。
+/// Gizmo 用の形状生成と画面への投影。衝突データや GPU 状態は変更しない。
 class CollisionDebugDrawer final
 {
 public:

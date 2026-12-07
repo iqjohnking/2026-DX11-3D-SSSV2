@@ -6,7 +6,7 @@
 
 class Renderer;
 
-// 受け取った現在 HP と最大 HP を表示する。キャラクターは保持しない。
+/// 受け取った現在 HP と最大 HP を表示する。キャラクターは保持しない。
 class HealthUI final
 {
 public:

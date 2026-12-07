@@ -1,3 +1,9 @@
+/// @file
+/// @brief 不透明物の深度から距離霧を計算し、低空の沙塵を重ねる。空には沙塵だけを適用する。
+/// @par エントリーポイント
+/// `main`（ピクセルシェーダー）
+
+/// @cond HLSL_IMPLEMENTATION
 Texture2D SceneTexture : register(t0);
 Texture2D<float> DepthTexture : register(t1);
 
@@ -112,3 +118,5 @@ float4 main(float4 position : SV_Position) : SV_Target
     color.rgb = lerp(color.rgb, FogColor, fog);
     return color;
 }
+
+/// @endcond

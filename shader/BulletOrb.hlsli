@@ -1,3 +1,7 @@
+/// @file
+/// @brief インスタンスの位置・大きさと、種類ごとの外見を弾の VS・PS で共有する。
+
+/// @cond HLSL_IMPLEMENTATION
 #ifndef BULLET_ORB_HLSLI
 #define BULLET_ORB_HLSLI
 
@@ -50,3 +54,5 @@ struct BulletPixelInput
 };
 
 #endif
+
+/// @endcond
