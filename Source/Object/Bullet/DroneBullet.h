@@ -24,6 +24,8 @@ public:
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 
 private:
+    float GetWorldRadius() const;
+    void OnTransformApplied() override;
     // direction は効果の局所 +X を向ける正規化済みの向き。inheritedVelocity は各層の inheritVelocity の割合で粒子の初速へ足す。
     void EmitHitEffect(const DirectX::SimpleMath::Vector3& position, const DirectX::SimpleMath::Vector3& direction,
         const DirectX::SimpleMath::Vector3& inheritedVelocity);

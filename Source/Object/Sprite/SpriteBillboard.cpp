@@ -9,7 +9,7 @@ void SpriteBillboard::Draw()
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
 
-    const Transform& transform = GetTransform();
+    const Transform transform = GetWorldTransform();
     const Vector3 position = transform.GetPosition();
     const Matrix& view = renderer->GetViewMatrix();
     Vector3 forward = position - renderer->GetCameraPosition();
@@ -49,7 +49,7 @@ void SpriteBillboard::Draw()
 
 void SpriteBillboard::DrawInFrame(const Matrix& frame)
 {
-    const Transform& transform = GetTransform();
+    const Transform transform = GetWorldTransform();
     const Vector3& scale = transform.GetScale();
     // 共通頂点は下が +Y。ワールドの上方向へ合わせるため Y を反転する。
     const Matrix world = Matrix::CreateScale(scale.x, -scale.y, 1.0f) *

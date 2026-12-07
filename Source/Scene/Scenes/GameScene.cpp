@@ -285,7 +285,7 @@ void GameScene::UpdateWeatherParticles()
 {
     if (const std::shared_ptr<PlayableCharacterBase> player = m_Stage.GetPlayer())
     {
-        m_Weather.UpdateParticles(player->GetTransform().GetPosition(), GetDefinition().VisualEffects.IsWindParticlesEnabled);
+        m_Weather.UpdateParticles(player->GetWorldPosition(), GetDefinition().VisualEffects.IsWindParticlesEnabled);
     }
 }
 

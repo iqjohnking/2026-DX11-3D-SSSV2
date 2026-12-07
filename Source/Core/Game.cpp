@@ -902,7 +902,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
     {
         const std::shared_ptr<PlayableCharacterBase> footprintCenter = m_SceneDefinitionApplier.GetPlayer();
         const HRESULT footprintResult = m_FootprintMap.Update(*m_Renderer,
-            footprintCenter ? footprintCenter->GetTransform().GetPosition() : camera.GetPosition());
+            footprintCenter ? footprintCenter->GetWorldPosition() : camera.GetPosition());
         if (FAILED(footprintResult)) return footprintResult;
     }
     m_FootprintMap.Bind(*m_Renderer, hasFootprintTerrain && scene.IsFootprintDrawingEnabled());

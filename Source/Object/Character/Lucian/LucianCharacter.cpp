@@ -219,7 +219,7 @@ bool LucianCharacter::Initialize(std::string& error)
     GetMovement().MarkAsDebugTarget();
 #endif
     const StageCollisionData& stageCollision = CollisionSystem::GetInstance()->CollectStageCollision();
-    GetMovement().Update(GetTransform(), stageCollision, {}, 0.0f);
+    GetMovement().Update(*this, stageCollision, {}, 0.0f);
     Collider body;
     body.shape = ColliderShape::Capsule;
     body.type = ColliderType::Body;
@@ -236,9 +236,9 @@ bool LucianCharacter::Initialize(std::string& error)
     m_JustEvadeColliderId = AddCollider(std::move(just)).GetId();
     m_AttackColliders.Initialize(data.AirHeavyShockwave);
     UpdateCombatColliders();
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision, 0.0f);
+    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetWorldTransform(), stageCollision, 0.0f);
     UpdateSecondaryMotion(0.0f);
-    const Matrix headWorld = m_AnimationController.GetNodeModelMatrix(m_HeadNodeIndex) * GetTransform().GetWorldMatrix();
+    const Matrix headWorld = m_AnimationController.GetNodeModelMatrix(m_HeadNodeIndex) * GetWorldMatrix();
     m_Drone.SetSpawnPositionAboveHead(headWorld.Translation());
     UpdateWeapons(0.0f);
 
@@ -340,25 +340,29 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
         LucianDrone::PreloadResources(cancelled, error);
 }
 
-void LucianCharacter::SetTransform(const Transform& transform)
+void LucianCharacter::OnTransformApplied()
 {
     m_ActionController.ClearBufferedAction();
-    ObjectBase::SetTransform(transform);
+    m_SecondaryMotion.ResetMotion();
+    OnInheritedTransformChanged();
+}
+
+void LucianCharacter::OnInheritedTransformChanged()
+{
     if (!m_Model)
     {
         return;
     }
     // 無効化中の編集でも Body と装備の座標を古いままにしない。
     const StageCollisionData& stageCollision = CollisionSystem::GetInstance()->CollectStageCollision();
-    GetMovement().Update(GetTransform(), stageCollision, {}, 0.0f);
+    GetMovement().Update(*this, stageCollision, {}, 0.0f);
     if (Collider* body = FindCollider(m_BodyColliderId))
     {
         body->capsule = GetMovement().GetCapsule();
     }
     // 編集前の IK 結果へ重ねて補正せず、同じ再生時刻の姿勢から作り直す。
     m_AnimationController.Update(0.0f);
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stageCollision, 0.0f);
-    m_SecondaryMotion.ResetMotion();
+    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetWorldTransform(), stageCollision, 0.0f);
     UpdateSecondaryMotion(0.0f);
     UpdateWeapons(0.0f);
     UpdateAttackColliders();
@@ -648,7 +652,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         body->capsule = GetMovement().GetCapsule();
     }
     // 足を地面へ合わせる（斜面・段差）。確定した姿勢と位置を使う。
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), collision, gameDeltaTime);
+    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetWorldTransform(), collision, gameDeltaTime);
     m_SecondaryMotion.UpdateDroneHoldSway(IsDroneHoldGripActive(), velocityBeforeMovement, GetMovement().GetVelocity(), gameDeltaTime);
     // 耳とスカートの揺れ。頭と足の最終姿勢と子機を掴んだ傾きを使う。布か骨のばねかは本機の選択値で決まる。
     UpdateSecondaryMotion(gameDeltaTime);
@@ -662,7 +666,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     if (!m_IsActionPresentationActive)
     {
         m_ActionEffects.Update(m_ActionController.GetStartedEffects(), m_ActionController.GetActionEventSerial(),
-            m_ActionController.GetPhaseSerial(), GetTransform(), m_Sword, gameDeltaTime);
+            m_ActionController.GetPhaseSerial(), GetWorldTransform(), m_Sword, gameDeltaTime);
     }
     // 残像は主役の確定した姿勢を借りる。再生中でなければ何もしない。
     if (m_Afterimages)
@@ -687,9 +691,9 @@ void LucianCharacter::UpdateVictory(float deltaTime)
 
     const StageCollisionData& stage = CollisionSystem::GetInstance()->CollectStageCollision();
     // 空中で触れても地形には着地させる。戦闘入力・攻撃イベント・射撃は更新しない。
-    GetMovement().Update(GetTransform(), stage, {}, deltaTime);
+    GetMovement().Update(*this, stage, {}, deltaTime);
     m_AnimationController.Update(deltaTime);
-    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetTransform(), stage, deltaTime);
+    m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetWorldTransform(), stage, deltaTime);
     UpdateSecondaryMotion(deltaTime);
     UpdateWeapons(deltaTime);
     if (Collider* body = FindCollider(m_BodyColliderId))
@@ -806,7 +810,7 @@ Matrix LucianCharacter::GetDroneHoldGripShakeOffset(const Matrix& hitWorld) cons
     if (!IsDroneHoldGripActive()) return Matrix::Identity;
 
     // 軽い被弾で表示がずれても、子機と左手は一緒に動かす。
-    return Matrix::CreateTranslation(hitWorld.Translation() - GetTransform().GetPosition());
+    return Matrix::CreateTranslation(hitWorld.Translation() - GetWorldPosition());
 }
 
 void LucianCharacter::OnFootprintContact(const Vector3& position, FootprintContact contact)
@@ -839,7 +843,7 @@ void LucianCharacter::OnFootprintContact(const Vector3& position, FootprintConta
     if (!dust) return;
 
     // 水平の向きだけを使う。ローカル +Z は主役の後ろ、+Y は世界の上。
-    const float yaw = GetTransform().GetRotation().y;
+    const float yaw = GetWorldRotation().y;
     dust->SetRotation(DirectX::SimpleMath::Quaternion::CreateFromAxisAngle(Vector3::Up, yaw));
 
     // 接地で決まった高さを基準に、凹みと同じ XZ の面に合わせる。縁で真下に面がなければ接地位置を使う。
@@ -858,8 +862,8 @@ void LucianCharacter::OnFootprintContact(const Vector3& position, FootprintConta
 
 void LucianCharacter::UpdateSecondaryMotion(float deltaTime)
 {
-    const Matrix world = m_ActionController.GetSpinAttackLeanWorld(GetTransform().GetWorldMatrix());
-    m_SecondaryMotion.Update(m_AnimationController, world, GetTransform().GetScale(), IsDroneHoldGripActive(), deltaTime);
+    const Matrix world = m_ActionController.GetSpinAttackLeanWorld(GetWorldMatrix());
+    m_SecondaryMotion.Update(m_AnimationController, world, GetWorldScale(), IsDroneHoldGripActive(), deltaTime);
 }
 
 void LucianCharacter::GetActionHints(std::vector<ActionHint>& outHints) const
@@ -937,7 +941,7 @@ Vector3 LucianCharacter::GetLocomotionMoveDirection(const Vector3& inputDirectio
     const CharacterMovementComponent& movement = GetMovement();
     if (m_DirectionHoldRemaining > 0.0f && !movement.GetAreaMovementSettings().RailPathPoints.empty())
     {
-        const Vector3 position = GetTransform().GetPosition();
+        const Vector3 position = GetWorldPosition();
         const Vector3 forward = movement.GetRailPathDirection(position, 1.0f);
         const Vector3 backward = movement.GetRailPathDirection(position, -1.0f);
         const float forwardAmount = m_HeldMoveDirection.Dot(forward);
@@ -957,7 +961,7 @@ Vector3 LucianCharacter::BuildMoveDirection(const Vector3& input) const
     const AreaMovementSettings& area = GetMovement().GetAreaMovementSettings();
     if (!area.RailPathPoints.empty())
     {
-        return GetMovement().GetRailPathDirection(GetTransform().GetPosition(), input.x);
+        return GetMovement().GetRailPathDirection(GetWorldPosition(), input.x);
     }
     if (area.Mode == AreaMovementMode::SideAxis && area.IsSideAxisHorizontalInputEnabled)
     {
@@ -1116,7 +1120,7 @@ void LucianCharacter::StartAfterimages()
     if (!m_Afterimages) return;
 
     // 前・後・左・右は、主役がいま向いている水平方向が基準。
-    Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
+    Vector3 forward = Vector3::TransformNormal(Vector3::Forward, GetWorldMatrix());
     forward.y = 0.0f;
     if (forward.LengthSquared() <= 1.0e-6f) return;
 
@@ -1127,7 +1131,7 @@ void LucianCharacter::StartAfterimages()
 void LucianCharacter::UpdateAttackColliders()
 {
     // 溜め段階で変わる攻撃も含め、現在のActionが与える攻撃を使う。
-    m_AttackColliders.Update(m_ActionController.GetActiveAttack(), GetTransform(), GetMovement().GetCapsule(),
+    m_AttackColliders.Update(m_ActionController.GetActiveAttack(), GetWorldTransform(), GetMovement().GetCapsule(),
         m_Sword, m_SwordSlashes.IsOriginalSwordHidden(), m_ActionSettings);
 }
 
@@ -1235,10 +1239,10 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
 
     hitTargets.Add(other.GetId());
     // 方向は命中時に確定する。剣は自身の前方、範囲攻撃は自身から相手への向き。
-    Vector3 direction = Vector3::TransformNormal(Vector3::Forward, GetTransform().GetWorldMatrix());
+    Vector3 direction = Vector3::TransformNormal(Vector3::Forward, GetWorldMatrix());
     if (isAttackArea)
     {
-        direction = targetCenter - GetTransform().GetPosition();
+        direction = targetCenter - GetWorldPosition();
     }
     else if (hitKind == HitKind::Shockwave)
     {
@@ -1308,7 +1312,7 @@ void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Co
 bool LucianCharacter::IsBlockedByStage(const Vector3& targetCenter) const
 {
     Segment trace;
-    trace.StartPoint = GetTransform().GetPosition();
+    trace.StartPoint = GetWorldPosition();
     trace.StartPoint.y = targetCenter.y;
     trace.EndPoint = targetCenter;
     float hitT = 1.0f;
@@ -1337,7 +1341,7 @@ void LucianCharacter::OnBodyPushed()
 void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
 {
     // ----- 子機の向きの基準 -----
-    const Transform& transform = GetTransform();
+    const Transform transform = GetWorldTransform();
     // 回転攻撃の間も子機は回転につられず、回転の外側の向きを基準に付いてくる。
     const float followYaw = m_ActionController.GetFollowYaw();
     const AreaMovementSettings& movement = GetMovement().GetAreaMovementSettings();
@@ -1361,7 +1365,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         // 非ロック時は射線を使わず、子機の現在位置からスティック方向の遠点を狙う。機首と弾がスティック方向と平行になる。
         if (!aimPosition)
         {
-            aimPosition = m_Drone.GetTransform().GetPosition() + orbit.Direction * m_Drone.GetAimRayDistance();
+            aimPosition = m_Drone.GetWorldPosition() + orbit.Direction * m_Drone.GetAimRayDistance();
         }
     }
     else if (!aimPosition && camera)
@@ -1389,7 +1393,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
         const Vector3 hitPosition = findHit(*aimRay);
         // 主役の正面（水平）へも射線を打ち、その命中点と画面中央の命中点を補間して切り替えの跳びを避ける。
         Vector3 origin = transform.GetPosition();
-        origin.y = m_Drone.GetTransform().GetPosition().y;
+        origin.y = m_Drone.GetWorldPosition().y;
         const Vector3 forward = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(followYaw));
         const Vector3 forwardHit = findHit(Segment{origin, origin + forward * m_Drone.GetAimRayDistance()});
         aimPosition = Vector3::Lerp(forwardHit, hitPosition, m_DroneAimBlend);
@@ -1398,7 +1402,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
     if (m_ActionController.GetActionState() == ActionState::DroneHold && m_LeftHandNodeIndex >= 0)
     {
         // 子機を掴むActionの間は、左手の現在位置へ飛び、届いたら手に付く。
-        const Matrix handWorld = m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex) * transform.GetWorldMatrix();
+        const Matrix handWorld = Transform::ComposeMatrix(m_AnimationController.GetNodeModelMatrix(m_LeftHandNodeIndex), GetWorldMatrix());
         m_Drone.UpdateGrab(handWorld.Translation(), transform.GetRotation().y, deltaTime, aimPosition ? &*aimPosition : nullptr);
     }
     else if (orbit.IsOnOrbit && aimPosition)
@@ -1413,7 +1417,7 @@ void LucianCharacter::UpdateWeapons(float deltaTime, const Vector3& podAimInput)
     }
     // ----- カメラの支点と剣 -----
     UpdateDroneCameraPivot(droneYaw, is2D, isLockedOn, deltaTime);
-    const Matrix characterWorld = m_ActionController.GetSpinAttackLeanWorld(transform.GetWorldMatrix());
+    const Matrix characterWorld = m_ActionController.GetSpinAttackLeanWorld(transform.GetMatrix());
     m_SwordSlashes.Update(characterWorld, deltaTime, m_Sword);
     if (m_SwordSlashes.IsOriginalSwordHidden()) return;
 
@@ -1459,7 +1463,7 @@ LucianCharacter::DroneOrbit2D LucianCharacter::MakeDroneOrbit2D(const Vector3& v
         planeUp = Vector3::Up;
     }
     const Vector3 planeNormal = planeRight.Cross(planeUp);
-    const Vector3 center = m_Drone.GetOrbitCenter2D(GetTransform().GetPosition());
+    const Vector3 center = m_Drone.GetOrbitCenter2D(GetWorldPosition());
     Vector3 orbitDirection = Vector3::TransformNormal(Vector3::Forward, Matrix::CreateRotationY(followYaw));
     orbitDirection -= planeNormal * orbitDirection.Dot(planeNormal);
     if (orbitDirection.LengthSquared() <= 1.0e-6f)
@@ -1496,7 +1500,7 @@ void LucianCharacter::UpdateDroneCameraPivot(float droneYaw, bool is2D, bool isL
 {
     // 3D で子機を手放して上を向いている間だけ、支点を子機の追従位置へ寄せる。寄せ方は LucianCameraOffsets が持つ。
     const bool isCameraAimingUp = !is2D && !isLockedOn && !m_Drone.IsInHand();
-    const Vector3& position = GetTransform().GetPosition();
+    const Vector3& position = GetWorldPosition();
     m_CameraOffsets.UpdateDronePivot(m_Drone.GetCurrentFollowPosition(position, droneYaw) - position,
         isCameraAimingUp ? m_DroneAimBlend : 0.0f, m_Drone.GetAimCameraFollowSpeed(), deltaTime);
 }
@@ -1549,6 +1553,6 @@ void LucianCharacter::ResetActionPresentation(const Transform& transform)
     m_PresentationInput = {};
     m_ActionController.CancelActionAndStopMovement();
     m_ActionEffects.Stop();
-    SetTransform(transform);
+    SetWorldTransform(transform);
     SetMode(Mode::Combat);
 }

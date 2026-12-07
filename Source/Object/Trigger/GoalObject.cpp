@@ -9,6 +9,7 @@ using namespace DirectX::SimpleMath;
 GoalObject::GoalObject(const Vector3& size, std::weak_ptr<PlayableCharacterBase> player)
     : m_Visual(size.x, size.y, size.z), m_Player(std::move(player))
 {
+    RequireUprightTransform();
     Collider trigger;
     trigger.shape = ColliderShape::OBB;
     trigger.type = ColliderType::Sensor;
@@ -16,7 +17,10 @@ GoalObject::GoalObject(const Vector3& size, std::weak_ptr<PlayableCharacterBase>
     UpdateTrigger();
 }
 
-bool GoalObject::Initialize(std::string& error) { return m_Visual.Initialize(error); }
+bool GoalObject::Initialize(std::string& error)
+{
+    return m_Visual.Initialize(error);
+}
 
 bool GoalObject::SetSize(const Vector3& size, std::string& error)
 {
@@ -26,26 +30,32 @@ bool GoalObject::SetSize(const Vector3& size, std::string& error)
     return true;
 }
 
-void GoalObject::SetTransform(const Transform& transform)
+void GoalObject::OnTransformApplied()
 {
-    ObjectBase::SetTransform(transform);
-    m_Visual.SetTransform(transform);
     UpdateTrigger();
 }
 
-void GoalObject::Update(float deltaTime)
+void GoalObject::Update(float)
 {
-    m_Visual.SetTransform(GetTransform());
-    m_Visual.Update(deltaTime);
     UpdateTrigger();
+}
+
+void GoalObject::Draw()
+{
+    m_Visual.DrawAt(GetWorldMatrix(), FindCollider(m_TriggerId));
+}
+
+void GoalObject::DrawShadow()
+{
+    m_Visual.DrawShadowAt(GetWorldMatrix());
 }
 
 void GoalObject::UpdateTrigger()
 {
     if (Collider* trigger = FindCollider(m_TriggerId))
     {
-        const Vector3 size = Vector3(m_Visual.GetWidth(), m_Visual.GetHeight(), m_Visual.GetDepth()) * GetTransform().GetScale();
-        trigger->obb = SetOBB(GetTransform().GetRotation(), GetTransform().GetPosition(), size.x, size.y, size.z);
+        const Vector3 size = Vector3(m_Visual.GetWidth(), m_Visual.GetHeight(), m_Visual.GetDepth()) * GetWorldScale();
+        trigger->obb = SetOBB(GetWorldRotation(), GetWorldPosition(), size.x, size.y, size.z);
     }
 }
 

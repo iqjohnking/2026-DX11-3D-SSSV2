@@ -9,6 +9,7 @@
 #include <string>
 #include <SimpleMath.h>
 #include "Collision/AttackSettings.h"
+#include "Object/Transform.h"
 #include "Graphics/Material/ModelAppearance.h"
 
 class Skeleton;
@@ -75,7 +76,7 @@ public:
     int GetBackNodeIndex() const { return m_BackNodeIndex; }
 
 private:
-    // m_World が決まった後の処理。剣身の両端を求め、切っ先の速度と軌跡を更新する。
+    // モデル姿勢が決まった後の処理。剣身の両端を求め、切っ先の速度と軌跡を更新する。
     void OnPoseUpdated(bool isInCombatMode, float deltaTime);
     // 軌跡の強度が指定されている間、その姿勢の刀根と切っ先を軌跡へ渡す。
     void UpdateTrail(float deltaTime);
@@ -85,7 +86,9 @@ private:
     std::shared_ptr<const Shader> m_Shader;
     ModelAppearance m_Appearance;
     LucianSwordSettings m_Settings{};
-    DirectX::SimpleMath::Matrix m_World = DirectX::SimpleMath::Matrix::Identity;
+    DirectX::SimpleMath::Matrix GetWorldMatrix() const;
+    std::shared_ptr<TransformNode> m_CharacterPose;
+    TransformNode m_Pose;
     DirectX::SimpleMath::Matrix m_BackSmoothedModel = DirectX::SimpleMath::Matrix::Identity;
     int m_HandNodeIndex = -1;
     int m_BackNodeIndex = -1;
@@ -93,7 +96,7 @@ private:
     // 剣身の両端（剣モデルの座標）。モデルを囲む箱の最も長い軸に沿って、柄頭から切っ先まで。
     DirectX::SimpleMath::Vector3 m_BladeLocalStart{};
     DirectX::SimpleMath::Vector3 m_BladeLocalEnd{};
-    // 剣身の両端のワールド座標。m_World が変わるたびに OnPoseUpdated で求める。
+    // 剣身の両端のワールド座標。姿勢が変わるたびに OnPoseUpdated で求める。
     DirectX::SimpleMath::Vector3 m_BladeWorldStart{};
     DirectX::SimpleMath::Vector3 m_BladeWorldEnd{};
     // 切っ先の、本体の位置からの相対座標と速度（単位/秒）。握りと背中の切り替え直後は、姿勢の飛びを速度にしないよう測り直す。
@@ -103,5 +106,4 @@ private:
     bool m_WasInCombatMode = false;
     std::optional<HitStrength> m_TrailStrength;
     std::weak_ptr<LucianSwordTrail> m_Trail;
-    DirectX::SimpleMath::Matrix m_CharacterWorld = DirectX::SimpleMath::Matrix::Identity;
 };

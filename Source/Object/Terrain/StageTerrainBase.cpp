@@ -181,9 +181,8 @@ void StageTerrainBase::SetVisualEffects(const TerrainBlendSettings& blend, const
 }
 #endif
 
-void StageTerrainBase::SetTransform(const Transform& transform)
+void StageTerrainBase::OnTransformApplied()
 {
-    ObjectBase::SetTransform(transform);
     NormalizeTransform();
     UpdateCollision();
 }
@@ -199,6 +198,11 @@ void StageTerrainBase::Update(float deltaTime)
 
 void StageTerrainBase::Draw()
 {
+    DrawAt(GetWorldMatrix(), GetTerrainCollider());
+}
+
+void StageTerrainBase::DrawAt(const Matrix& world, const Collider* collider)
+{
     if (!m_Shader || !m_Model || !m_Model->IsValid())
     {
         return;
@@ -206,8 +210,6 @@ void StageTerrainBase::Draw()
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
     if (!renderer) return;
 
-    const Matrix& world = GetTransform().GetWorldMatrix();
-    const Collider* collider = GetTerrainCollider();
     if (collider && collider->shape == ColliderShape::Heightfield)
     {
         // メイン描画だけを省く。画面外の地形も影は落とす。
@@ -252,14 +254,19 @@ void StageTerrainBase::Draw()
 
 void StageTerrainBase::DrawShadow()
 {
+    DrawShadowAt(GetWorldMatrix());
+}
+
+void StageTerrainBase::DrawShadowAt(const Matrix& world)
+{
     if (!m_Shader || !m_Model || !m_Model->IsValid()) return;
 
     if (m_CutoutShadowShader && m_TerrainTexture)
     {
-        ModelRenderer::DrawShadow(*m_Model, *m_CutoutShadowShader, GetTransform().GetWorldMatrix(), *m_TerrainTexture);
+        ModelRenderer::DrawShadow(*m_Model, *m_CutoutShadowShader, world, *m_TerrainTexture);
         return;
     }
-    ModelRenderer::DrawShadow(*m_Model, *m_Shader, GetTransform().GetWorldMatrix());
+    ModelRenderer::DrawShadow(*m_Model, *m_Shader, world);
 }
 
 // ===== 細部 =====
@@ -275,13 +282,12 @@ float StageTerrainBase::PositiveDimension(float value)
 
 void StageTerrainBase::NormalizeTransform()
 {
-    Transform& transform = GetTransform();
-    const Vector3 rotation = transform.GetRotation();
+    const Vector3 rotation = GetLocalTransform().GetRotation();
     const auto finite = [](float value) { return std::isfinite(value) ? value : 0.0f; };
-    transform.SetRotation((IsYawOnly()) ? Vector3(0.0f, finite(rotation.y), 0.0f)
+    SetLocalRotation((IsYawOnly()) ? Vector3(0.0f, finite(rotation.y), 0.0f)
                                         : Vector3(finite(rotation.x), finite(rotation.y), finite(rotation.z)));
-    const Vector3 scale = transform.GetScale();
-    transform.SetScale({PositiveDimension(scale.x), PositiveDimension(scale.y), PositiveDimension(scale.z)});
+    const Vector3 scale = GetLocalTransform().GetScale();
+    SetLocalScale({PositiveDimension(scale.x), PositiveDimension(scale.y), PositiveDimension(scale.z)});
 }
 
 bool StageTerrainBase::RebuildModel(const MeshBase& sourceMesh, std::string& error)

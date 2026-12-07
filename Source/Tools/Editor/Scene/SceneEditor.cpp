@@ -471,7 +471,7 @@ bool SceneEditor::AddObject(SceneObjectType type, std::string& error, int buildi
         (m_Selection.Type == EditorSelection::Kind::Object) ? next.FindObject(m_Selection.Id) : nullptr;
     if (selected)
     {
-        object.InitialTransform.SetPosition(selected->InitialTransform.GetPosition() + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f));
+        object.InitialTransform.SetPosition(next.GetObjectWorldTransform(*selected).GetPosition() + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f));
     }
     next.Objects.push_back(object);
     if (!SetDefinition(next, false, error)) return false;
@@ -509,7 +509,8 @@ bool SceneEditor::DuplicateObject(const std::string& id, std::string& error)
     SceneDefinition next = m_Definition;
     SceneObjectDefinition copy = *found;
     copy.Id = MakeObjectId();
-    copy.InitialTransform.SetPosition(copy.InitialTransform.GetPosition() + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f));
+    const auto worldPosition = next.GetObjectWorldTransform(copy).GetPosition() + DirectX::SimpleMath::Vector3(2.0f, 0.0f, 0.0f);
+    next.SetObjectWorldPosition(copy, worldPosition);
     next.Objects.push_back(copy);
     if (!SetDefinition(next, false, error)) return false;
 
@@ -525,6 +526,14 @@ bool SceneEditor::RemoveObject(const std::string& id, std::string& error)
         return false;
     }
     SceneDefinition next = m_Definition;
+    for (SceneObjectDefinition& child : next.Objects)
+    {
+        if (child.ParentId == id)
+        {
+            child.InitialTransform = m_Definition.GetObjectWorldTransform(child);
+            child.ParentId.clear();
+        }
+    }
     if (!next.RemoveObject(id))
     {
         error = "Object was not found.";

@@ -78,9 +78,6 @@ private:
     ModelAppearance m_Appearance;
     std::array<DirectX::SimpleMath::Vector3, kCount> m_Directions{};
     std::vector<DirectX::SimpleMath::Matrix> m_Bones;
-    DirectX::SimpleMath::Matrix m_ModelWorld = DirectX::SimpleMath::Matrix::Identity;
-    // 始めた位置の水平座標。高さは主役に合わせる。
-    DirectX::SimpleMath::Vector3 m_Anchor{};
     float m_ElapsedSeconds = 0.0f;
     bool m_IsPlaying = false;
 };

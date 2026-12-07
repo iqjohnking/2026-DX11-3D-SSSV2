@@ -58,17 +58,16 @@ void LucianActionController::MoveRunTurn(MoveStep& step)
 // 旋回はそのまま Actor の向きへ足す。移動はワールドの速度にして返し、呼び出し側が当たり判定付きの移動に使う。
 Vector3 LucianActionController::UpdateRootMotionRotationAndVelocity(const Vector3& translation, float yaw, float deltaTime)
 {
-    Transform& transform = m_Character.GetTransform();
-    Vector3 rotation = transform.GetRotation();
+    Vector3 rotation = m_Character.GetWorldRotation();
     rotation.y += yaw;
-    transform.SetRotation(rotation);
+    m_Character.SetWorldRotation(rotation);
     if (deltaTime <= 0.0f) return Vector3::Zero;
 
     // 素材の Hips の位置は「素材を始めたときの体の向き」を基準にした座標で書かれている（素材の中で回った分も含む）。
     // そのため今の向きではなく開始時の向き（m_ActionStartYaw）で回す。今の向きで回すと、旋回の分だけ移動方向が二重に曲がる。
     return Vector3::TransformNormal(
         translation,
-        Matrix::CreateScale(transform.GetScale()) * Matrix::CreateRotationY(m_ActionStartYaw)) / deltaTime;
+        Matrix::CreateScale(m_Character.GetWorldScale()) * Matrix::CreateRotationY(m_ActionStartYaw)) / deltaTime;
 }
 
 // 混合元の姿勢は Actor の座標系で保存されている。走行転向は今回の更新で Actor を回して動かすため、
@@ -77,7 +76,7 @@ Vector3 LucianActionController::UpdateRootMotionRotationAndVelocity(const Vector
 // 呼び出しは通常状態の選択後。同じ更新で転向が終わって次の素材へ混合を始めた場合も、前の姿勢を保つ。
 void LucianActionController::RebaseRunTurnBlend(const Matrix& worldBeforeMovement)
 {
-    const Matrix correction = worldBeforeMovement * m_Character.GetTransform().GetWorldMatrix().Invert();
+    const Matrix correction = worldBeforeMovement * m_Character.GetWorldMatrix().Invert();
     if (m_Character.m_AnimationController.GetAnimationState() != LucianAnimationState::RunTurn180)
     {
         m_Character.m_AnimationController.RebaseBlendSource(correction);

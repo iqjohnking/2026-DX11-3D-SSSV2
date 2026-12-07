@@ -197,7 +197,7 @@ void LucianAttackColliders::UpdateShockwave(const Transform& transform)
     if (!m_IsShockwavePending) return;
 
     m_IsShockwavePending = false;
-    Vector3 forward = Vector3::TransformNormal(Vector3::Forward, transform.GetWorldMatrix());
+    Vector3 forward = Vector3::TransformNormal(Vector3::Forward, transform.GetMatrix());
     forward.y = 0.0f;
     if (forward.LengthSquared() > 1.0e-6f)
     {

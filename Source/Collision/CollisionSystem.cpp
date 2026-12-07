@@ -86,14 +86,15 @@ void CollisionSystem::BeginFrame()
 {
     if (m_IsUpdating) return;
 
-    RebuildStageCache();
+    m_IsStageCached = false;
+    EnsureStageCache();
     m_IsStageCached = true;
     m_BodyStartPositions.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
         if (const CharacterBase* character = dynamic_cast<const CharacterBase*>(object.get()); character && character->IsAlive())
         {
-            m_BodyStartPositions.emplace(character->GetId(), character->GetTransform().GetPosition());
+            m_BodyStartPositions.emplace(character->GetId(), character->GetWorldPosition());
         }
     }
 }
@@ -166,6 +167,7 @@ std::vector<CollisionSystem::Entry> CollisionSystem::CollectColliders() const
         {
             continue;
         }
+        object->SynchronizeInheritedTransform();
         for (const Collider& collider : object->GetColliders())
         {
             if (collider.IsEnabled && collider.shape != ColliderShape::None)
@@ -239,6 +241,7 @@ std::vector<ObjectBase*> CollisionSystem::Overlap(
 
 void CollisionSystem::RebuildStageCache() const
 {
+    m_CachedStageTransformRevision = ObjectBase::GetStageTransformRevision();
     // 容量を残し、毎回の確保を避ける。
     m_StageColliders.clear();
     m_StageData.Terrain.clear();
@@ -273,8 +276,15 @@ void CollisionSystem::RebuildStageCache() const
 
 void CollisionSystem::EnsureStageCache() const
 {
-    if (!m_IsStageCached)
+    if (!m_IsStageCached || m_CachedStageTransformRevision != ObjectBase::GetStageTransformRevision())
     {
+        for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
+        {
+            if (object->IsActive() && object->HasStageColliders())
+            {
+                object->SynchronizeInheritedTransform();
+            }
+        }
         RebuildStageCache();
     }
 }
@@ -321,7 +331,7 @@ std::vector<CharacterBodyPush::Body> CollisionSystem::CollectBodies(const std::v
         Vector3 startPositionDelta = Vector3::Zero;
         if (const std::unordered_map<std::uint64_t, Vector3>::iterator start = m_BodyStartPositions.find(entry.Object); start != m_BodyStartPositions.end())
         {
-            startPositionDelta = start->second - character->GetTransform().GetPosition();
+            startPositionDelta = start->second - character->GetWorldPosition();
         }
         const std::optional<CharacterBodyPush::Body> body = CharacterBodyPush::MakeBody(*character, entry.Id, entry.Shape, startPositionDelta);
         if (!body)

@@ -113,7 +113,7 @@ public:
     DirectX::SimpleMath::Vector3 GetOrbitCenter2D(const DirectX::SimpleMath::Vector3& characterPosition) const;
     bool IsInHand() const { return m_IsInHand; }
     // 掴む位置の解算に使う。キャラクターの空中状態は Lucian 本体が管理する。
-    const Transform& GetTransform() const { return m_Transform; }
+    DirectX::SimpleMath::Vector3 GetWorldPosition() const;
 
     float GetAimDeadZone2D() const { return m_Settings.AimDeadZone2D; }
     float GetAimCameraFollowSpeed() const { return m_Settings.AimCameraFollowSpeed; }
@@ -185,7 +185,11 @@ private:
     float m_HoverWeight = 1.0f;
     bool m_IsHoverEnabled = true;
     LucianDroneSettings m_Settings{};
-    Transform m_Transform;
+    TransformNode m_Pose;
+    // 掴んでいる間の原点は手。照準の向きはゲーム側がワールド基準で決める。
+    std::shared_ptr<TransformNode> m_HandPose;
+    DirectX::SimpleMath::Matrix GetWorldMatrix() const;
+    void SetLocalRotation(const DirectX::SimpleMath::Vector3& rotation);
     bool m_IsTransformInitialized = false;
     bool m_IsCatchUpActive = false;
     bool m_IsContinuousFireEnabled = false;

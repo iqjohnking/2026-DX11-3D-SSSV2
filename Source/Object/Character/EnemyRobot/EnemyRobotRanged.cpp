@@ -57,7 +57,7 @@ void EnemyRobotRanged::OnShootEvent()
 {
     // 発射位置と向きはロボットの Transform に合わせる。弾は水平に飛ぶ。
     // 向きを固定するパターンでは AI が向きを変えないため、正面が一波目と同じ方向になる。
-    const Matrix world = GetTransform().GetWorldMatrix();
+    const Matrix world = GetWorldMatrix();
     Vector3 forward = Vector3::TransformNormal(Vector3::Forward, world);
     forward.y = 0.0f;
     if (forward.LengthSquared() <= 1.0e-6f) return;
@@ -73,7 +73,7 @@ void EnemyRobotRanged::OnShootEvent()
     {
         const Matrix turn = Matrix::CreateRotationY(first + step * static_cast<float>(index));
         Bullet bullet;
-        bullet.Position = muzzle;
+        bullet.Pose.SetWorldPosition(muzzle);
         bullet.Attack = m_Shooting.Attack;
         bullet.Faction = GetFaction();
         bullet.Velocity = Vector3::TransformNormal(forward, turn) * m_Pattern.BulletSpeed;

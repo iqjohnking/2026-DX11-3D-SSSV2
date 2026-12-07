@@ -4,7 +4,7 @@ using namespace DirectX::SimpleMath;
 
 void SpriteUI::Draw()
 {
-    const Transform& transform = GetTransform();
+    const Transform transform = GetWorldTransform();
     const Vector3& position = transform.GetPosition();
     const Vector3& scale = transform.GetScale();
     const Matrix world = Matrix::CreateScale(scale.x, scale.y, 1.0f) *

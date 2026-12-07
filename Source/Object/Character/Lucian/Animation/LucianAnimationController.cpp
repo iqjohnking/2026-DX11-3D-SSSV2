@@ -262,7 +262,7 @@ void LucianAnimationController::ApplyFootIK(
         return;
     }
 
-    const Matrix actorWorld = transform.GetWorldMatrix();
+    const Matrix actorWorld = transform.GetMatrix();
     const LucianAnimationDefinition& displayDefinition = *definition;
     m_Animator.ModifyLocalPose([&](
         const Skeleton& skeleton,

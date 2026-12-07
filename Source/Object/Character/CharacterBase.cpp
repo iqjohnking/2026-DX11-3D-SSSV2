@@ -11,16 +11,17 @@
 CharacterBase::CharacterBase(int maxHealth, Faction faction)
     : m_Faction(faction), m_MaxHealth(std::max(1, maxHealth)), m_Health(m_MaxHealth)
 {
+    RequireUprightTransform();
 }
 
 void CharacterBase::ApplyBodyPush(const Vector3& displacement, const StageCollisionData& collision)
 {
     if (!IsAlive() || displacement.LengthSquared() <= 1.0e-12f) return;
 
-    const Vector3 previousPosition = GetTransform().GetPosition();
-    GetTransform().SetPosition(previousPosition + displacement);
-    m_Movement.SyncBodyPosition(GetTransform(), collision);
-    const Vector3 appliedDisplacement = GetTransform().GetPosition() - previousPosition;
+    const Vector3 previousPosition = GetWorldPosition();
+    SetWorldPosition(previousPosition + displacement);
+    m_Movement.SyncBodyPosition(*this, collision);
+    const Vector3 appliedDisplacement = GetWorldPosition() - previousPosition;
     for (Collider& collider : GetColliders())
     {
         switch (collider.shape)
@@ -116,7 +117,7 @@ DirectX::SimpleMath::Matrix CharacterBase::GetHitModelWorld() const
         offset = m_ShakeDirection * (wave * m_ShakeDistance * (1.0f - progress));
     }
     // 見た目だけをずらし、Transform と当たり判定は移動しない。
-    return GetTransform().GetWorldMatrix() * Matrix::CreateTranslation(offset);
+    return GetWorldMatrix() * Matrix::CreateTranslation(offset);
 }
 
 CharacterBase* CharacterBase::FindHitTarget(ObjectBase& other, const Collider& ownCollider, const Collider& otherCollider) const

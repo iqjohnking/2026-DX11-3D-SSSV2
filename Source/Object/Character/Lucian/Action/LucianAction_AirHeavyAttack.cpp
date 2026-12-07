@@ -46,7 +46,7 @@ void LucianActionController::MoveAirHeavyAttack(MoveStep& step)
     }
     CharacterMovementComponent::MoveRequest request;
     request.VerticalVelocity = verticalVelocity;
-    m_Character.GetMovement().Update(m_Character.GetTransform(), step.StageCollision, request, step.DeltaTime);
+    m_Character.GetMovement().Update(m_Character, step.StageCollision, request, step.DeltaTime);
 }
 
 // 上昇 → 待機 → 落下 → 着地 と進め、着地を終えたら戦闘待機へ移る。終えた更新でも通常状態の選択はしないため、常に true。

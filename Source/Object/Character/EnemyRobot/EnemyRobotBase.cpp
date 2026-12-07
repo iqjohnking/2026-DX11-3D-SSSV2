@@ -95,7 +95,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     if (!ParticleEffectLoader::Load("RobotExplosion", explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
     // 初期接地と Collider を同期する。初期化で毎フレームの行動処理は呼ばない。
-    GetMovement().Update(GetTransform(), CollisionSystem::GetInstance()->CollectStageCollision(), {}, 0.0f);
+    GetMovement().Update(*this, CollisionSystem::GetInstance()->CollectStageCollision(), {}, 0.0f);
     UpdateBodyAndHurtColliders();
     return true;
 }
@@ -160,14 +160,13 @@ void EnemyRobotBase::SetActive(bool isActive)
     }
 }
 
-void EnemyRobotBase::SetTransform(const Transform& transform)
+void EnemyRobotBase::OnTransformApplied()
 {
-    ObjectBase::SetTransform(transform);
     // 初期化前は寸法が無い。Initialize が接地と判定の同期を行う。
     if (!m_Model) return;
 
     // 判定は移動のカプセルを写すので、編集で動かしたときも先にカプセルを新しい位置へ合わせる。
-    GetMovement().Update(GetTransform(), CollisionSystem::GetInstance()->CollectStageCollision(), {}, 0.0f);
+    GetMovement().Update(*this, CollisionSystem::GetInstance()->CollectStageCollision(), {}, 0.0f);
     UpdateBodyAndHurtColliders();
 }
 
@@ -210,7 +209,7 @@ void EnemyRobotBase::Update(float deltaTime)
     // AI 層が次の行動を選んでから、行動層が実行する。
     if (isLifted)
     {
-        GetMovement().Update(GetTransform(), CollisionSystem::GetInstance()->CollectStageCollision(), {}, deltaTime);
+        GetMovement().Update(*this, CollisionSystem::GetInstance()->CollectStageCollision(), {}, deltaTime);
     }
     else
     {
@@ -349,8 +348,8 @@ void EnemyRobotBase::FinishDeath()
 
 Vector3 EnemyRobotBase::GetBodyCenter() const
 {
-    const float height = m_Body.Height * std::abs(GetTransform().GetScale().y);
-    return GetTransform().GetPosition() + Vector3(0.0f, height * 0.5f, 0.0f);
+    const float height = m_Body.Height * std::abs(GetWorldScale().y);
+    return GetWorldPosition() + Vector3(0.0f, height * 0.5f, 0.0f);
 }
 
 Matrix EnemyRobotBase::GetModelWorld() const

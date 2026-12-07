@@ -134,7 +134,7 @@ void EnemyRobotMelee::Update(float deltaTime)
     if (m_GroundWarning && chargeProgress.has_value())
     {
         const EnemyRobotElectricAttackSettings& settings = GetElectricAttackSettings();
-        m_GroundWarning->Show(GetTransform().GetPosition(), settings.Radius, *chargeProgress, settings.WarningColor);
+        m_GroundWarning->Show(GetWorldPosition(), settings.Radius, *chargeProgress, settings.WarningColor);
     }
 }
 
@@ -246,7 +246,7 @@ void EnemyRobotMelee::OnElectricDischarge()
         m_GroundWarning->Hide();
     }
     const EnemyRobotElectricAttackSettings& settings = GetElectricAttackSettings();
-    const Vector3 groundCenter = GetTransform().GetPosition();
+    const Vector3 groundCenter = GetWorldPosition();
     if (Collider* attack = FindCollider(m_ElectricAttackColliderId))
     {
         attack->sphere = {GetBodyCenter(), settings.Radius};

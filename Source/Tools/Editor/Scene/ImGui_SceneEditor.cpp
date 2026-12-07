@@ -985,7 +985,7 @@ namespace
     {
         if (!ImGui::CollapsingHeader("Runtime diagnostics")) return;
 
-        const Vector3& position = object.GetTransform().GetPosition();
+        const Vector3& position = object.GetWorldPosition();
         ImGui::Text("Current position: %.3f, %.3f, %.3f", position.x, position.y, position.z);
         ImGui::Text("Active: %s", (object.IsActive()) ? "yes" : "no");
         if (const CharacterBase* character = dynamic_cast<const CharacterBase*>(&object))
@@ -1030,6 +1030,29 @@ namespace
         {
             ImGui::TextWrapped("Position is the saved spawn. Editing also moves the current character.");
         }
+        const char* parentName = object.ParentId.empty() ? "(World)" : object.ParentId.c_str();
+        if (ImGui::BeginCombo("Transform parent", parentName))
+        {
+            const Transform world = definition.GetObjectWorldTransform(*found);
+            if (ImGui::Selectable("(World)", object.ParentId.empty()))
+            {
+                object.ParentId.clear();
+                object.InitialTransform = world;
+                isChanged = true;
+            }
+            for (const SceneObjectDefinition& candidate : definition.Objects)
+            {
+                if (candidate.Id == id || !Transform::CanParent(candidate.InitialTransform.GetScale())) continue;
+                if (ImGui::Selectable(candidate.Id.c_str(), candidate.Id == object.ParentId))
+                {
+                    object.ParentId = candidate.Id;
+                    object.InitialTransform = Transform::RelativeTo(world, definition.GetObjectWorldTransform(candidate));
+                    isChanged = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SeparatorText("Local Transform");
         isChanged |= ImGui_Transform::Draw(object.InitialTransform, !AllowsFullRotation(object.Type, !object.Heightmap.empty()), object.Type == SceneObjectType::StageCylinder);
         editor.GetPlacementTool().DrawSelectionControls(editor);
 

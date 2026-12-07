@@ -53,20 +53,17 @@ void DroneBullet::Update(float deltaTime)
         objects.Remove(*this);
         return;
     }
-    const Segment trace{GetTransform().GetPosition(), GetTransform().GetPosition() + GetVelocity() * seconds};
+    const Segment trace{GetWorldPosition(), GetWorldPosition() + GetVelocity() * seconds};
     float stageT = 1.0f;
     const bool isHitStage = collision.RaycastStage(trace, stageT);
-    GetTransform().SetPosition(Vector3::Lerp(trace.StartPoint, trace.EndPoint, isHitStage ? stageT : 1.0f));
+    SetWorldPosition(Vector3::Lerp(trace.StartPoint, trace.EndPoint, isHitStage ? stageT : 1.0f));
     AdvanceLifetime(seconds);
-    if (Collider* collider = FindCollider(m_AttackColliderId))
-    {
-        collider->sphere.Center = GetTransform().GetPosition();
-    }
+    OnTransformApplied();
     CollisionSystem::SweptAttack sweep;
     sweep.Id = m_AttackColliderId;
     sweep.OwnerObjectId = GetId();
     sweep.Path = trace;
-    sweep.Radius = m_Radius;
+    sweep.Radius = GetWorldRadius();
     sweep.IsHitStage = isHitStage;
     sweep.StageT = stageT;
     sweep.Attack = m_Attack;
@@ -89,7 +86,7 @@ void DroneBullet::Update(float deltaTime)
                 sounds->PlayOneShot("DroneHit");
             }
         }
-        GetTransform().SetPosition(event.OwnCollider.sphere.Center);
+        SetWorldPosition(event.OwnCollider.sphere.Center);
         m_IsCharacterHit = true;
         // 効果は相手の体の中心軸から、当たった側へ外向きに出す。
         const HitEffectPlacement placement = PlaceHitEffect(event.OtherCollider, event.OwnCollider.sphere.Center, MakeBounceDirection(velocity));
@@ -102,7 +99,7 @@ void DroneBullet::Update(float deltaTime)
         // 地形の命中は、手前のキャラクターへの命中が無かった場合だけ特效を出す。
         if (isHitStage && !m_IsCharacterHit)
         {
-            EmitHitEffect(GetTransform().GetPosition(), MakeBounceDirection(GetVelocity()), Vector3::Zero);
+            EmitHitEffect(GetWorldPosition(), MakeBounceDirection(GetVelocity()), Vector3::Zero);
         }
         if (isHitStage || GetRemainingSeconds() <= 0.0f)
         {
@@ -118,7 +115,8 @@ void DroneBullet::Draw()
 
     ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(
         m_CameraInteraction.GetSettings(), m_CameraInteraction.GetOpacity());
-    const Matrix world = Matrix::CreateScale(m_Radius) * Matrix::CreateTranslation(GetTransform().GetPosition());
+    const Transform pose = GetWorldTransform();
+    const Matrix world = Matrix::CreateScale(GetWorldRadius()) * pose.GetRotationMatrix() * Matrix::CreateTranslation(pose.GetPosition());
     ModelRenderer::Draw(*m_Model, *m_Shader, world, ModelAppearance{}, settings);
 }
 
@@ -126,12 +124,22 @@ void DroneBullet::Draw()
 
 void DroneBullet::Fire(const Vector3& position, const Vector3& velocity, float lifetimeSeconds)
 {
-    GetTransform().SetPosition(position);
+    SetWorldPosition(position);
+    OnTransformApplied();
+    Launch(velocity, lifetimeSeconds);
+}
+
+float DroneBullet::GetWorldRadius() const
+{
+    return m_Radius * GetWorldTransform().GetLargestScale();
+}
+
+void DroneBullet::OnTransformApplied()
+{
     if (Collider* collider = FindCollider(m_AttackColliderId))
     {
-        collider->sphere.Center = position;
+        collider->sphere = {GetWorldPosition(), GetWorldRadius()};
     }
-    Launch(velocity, lifetimeSeconds);
 }
 
 void DroneBullet::EmitHitEffect(const Vector3& position, const Vector3& direction, const Vector3& inheritedVelocity)

@@ -46,7 +46,7 @@ public:
     bool SetActionSettings(const EnemyRobotActionSettingsSet& actions);
     virtual bool Initialize(std::string& error);
     void SetActive(bool isActive) override;
-    void SetTransform(const Transform& transform) override;
+    void OnTransformApplied() override;
     void Update(float deltaTime) override;
     // 打ち上げ中は受撃のまま、行動と AI を止める。
     void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f) override;

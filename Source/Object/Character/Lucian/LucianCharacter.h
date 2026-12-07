@@ -121,7 +121,8 @@ public:
     const LucianAnimationController& GetAnimationController() const { return m_AnimationController; }
     LucianCharacter();
     bool Initialize(std::string& error);
-    void SetTransform(const Transform& transform) override;
+    void OnTransformApplied() override;
+    void OnInheritedTransformChanged() override;
     void Update(float deltaTime) override;
     void UpdateFrame(float gameDeltaTime, float realDeltaTime) override;
     void ApplyAreaMovementSettings(const AreaMovementSettings& settings, bool isCameraMovementBasisChanged) override;

@@ -98,9 +98,8 @@ bool StageBuilding::Initialize(std::string& error)
     return true;
 }
 
-void StageBuilding::SetTransform(const Transform& transform)
+void StageBuilding::OnTransformApplied()
 {
-    ObjectBase::SetTransform(transform);
     UpdateCollision();
 }
 
@@ -117,24 +116,24 @@ void StageBuilding::Draw()
 
     // 屋根や段の上にも地面の予告圈を映す。垂直な壁は予告圈の shader が向きで除く。
     renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
-    ModelRenderer::Draw(*m_Model, *m_Shader, GetTransform().GetWorldMatrix(), m_Appearance, settings);
+    ModelRenderer::Draw(*m_Model, *m_Shader, GetWorldMatrix(), m_Appearance, settings);
     renderer->SetStencilReference(0);
 }
 
 void StageBuilding::DrawShadow()
 {
     if (!m_Model || !m_ShadowShader || !m_Texture) return;
-    ModelRenderer::DrawShadow(*m_Model, *m_ShadowShader, GetTransform().GetWorldMatrix(), *m_Texture);
+    ModelRenderer::DrawShadow(*m_Model, *m_ShadowShader, GetWorldMatrix(), *m_Texture);
 }
 
 // ===== 細部 =====
 
 void StageBuilding::UpdateCollision()
 {
-    // コライダーは Initialize で m_CollisionShapes と同じ順に追加してある。読み込み前は形状がないので何もしない。
+    // コライダーは Initialize で m_CollisionShapes と同じ順に追加してある。
     // 建物は自分では動かないため、位置が変わる SetTransform のときだけ作り直す。
-    const Transform& transform = GetTransform();
-    const Matrix world = transform.GetWorldMatrix();
+    const Transform transform = GetWorldTransform();
+    const Matrix world = transform.GetMatrix();
     const Vector3& rotation = transform.GetRotation();
     const Matrix buildingRotation = Matrix::CreateFromYawPitchRoll(rotation.y, rotation.x, rotation.z);
     const Vector3 scale = transform.GetScale();

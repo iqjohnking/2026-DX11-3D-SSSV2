@@ -34,9 +34,11 @@ public:
     void EndSegment(std::uint64_t streamId = 0);
     void Update(float deltaTime) override;
     void Draw() override;
+    DirectX::SimpleMath::Vector3 GetRenderSortPosition() const override;
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldTransparent; }
 
 private:
+    DirectX::SimpleMath::Vector3 m_LastLocalTip{};
     struct Sample
     {
         DirectX::SimpleMath::Vector3 Root;

@@ -159,9 +159,8 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
             m_PhaseElapsedSeconds += deltaTime;
         }
     }
-    Transform& transform = m_Character.GetTransform();
     const bool isPreviouslyTurning = m_ActionState == ActionState::RunTurn180;
-    const Matrix worldBeforeMovement = isPreviouslyTurning ? transform.GetWorldMatrix() : Matrix::Identity;
+    const Matrix worldBeforeMovement = isPreviouslyTurning ? m_Character.GetWorldMatrix() : Matrix::Identity;
     // 跳躍・着地の自然終了も、通常状態へ渡す前に末尾のイベントを処理する。
     const bool isSampleBeforeMovement = IsExclusive(m_ActionState) || (phase && phase->End == LucianPhaseEnd::Animation);
     const float previousClipRatio = animationController.GetClipRatio();
@@ -229,7 +228,7 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
         request.HorizontalVelocity = movement.GetVelocity();
         request.IsJumpRequested = true;
         request.CanJumpAfterLedge = m_JumpGraceRemainingSeconds > 0.0f;
-        movement.Update(transform, stageCollision, request, 0.0f);
+        movement.Update(m_Character, stageCollision, request, 0.0f);
         if (movement.HasJumpedThisFrame())
         {
             m_JumpGraceRemainingSeconds = 0.0f;
@@ -575,7 +574,7 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     {
         if (const std::optional<Vector3> target = m_Character.GetLockOnTargetPosition())
         {
-            Vector3 toTarget = *target - m_Character.GetTransform().GetPosition();
+            Vector3 toTarget = *target - m_Character.GetWorldPosition();
             toTarget.y = 0.0f;
             const float assistDistance = m_Character.m_LockOn.GetSettings().AttackAssistDistance;
             if (toTarget.LengthSquared() <= assistDistance * assistDistance)
@@ -693,7 +692,7 @@ void LucianActionController::ResetForActionStart()
     m_BufferedAction.reset();
     m_RunDirectionMemorySeconds = 0.0f;
     m_AttackTurnProgress = 1.0f;
-    m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
+    m_ActionStartYaw = m_Character.GetWorldRotation().y;
 }
 
 // ----- 毎フレームの進行（Update から） -----

@@ -26,10 +26,12 @@ public:
 #if defined(_DEBUG)
     void SetVisualEffects(const TerrainBlendSettings& blend, const TerrainEffectToggles& effects);
 #endif
-    void SetTransform(const Transform& transform) final override;
+    void OnTransformApplied() final override;
     void Update(float deltaTime) final override;
     void Draw() final override;
     void DrawShadow() override;
+    void DrawAt(const DirectX::SimpleMath::Matrix& world, const Collider* collider);
+    void DrawShadowAt(const DirectX::SimpleMath::Matrix& world);
     // 地形は避障・遮蔽・距離フェードの対象なので、カメラ設定と遮蔽の不透明度を持つ。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 

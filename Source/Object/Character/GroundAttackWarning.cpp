@@ -112,7 +112,7 @@ void GroundAttackWarning::Draw()
     if (!renderer || !decals) return;
 
     GroundDecalPass::Decal decal;
-    decal.Center = GetTransform().GetPosition();
+    decal.Center = GetWorldPosition();
     decal.Radius = m_Radius;
     decal.HalfHeight = m_VerticalReach;
     decal.Color = m_Color;
@@ -139,6 +139,6 @@ void GroundAttackWarning::Show(const Vector3& center, float radius, float progre
     }
     m_Radius = radius;
     m_Color = ColorSpace::SrgbToLinear({tint.x, tint.y, tint.z, opacity});
-    GetTransform().SetPosition(center);
+    SetWorldPosition(center);
     m_IsShown = true;
 }

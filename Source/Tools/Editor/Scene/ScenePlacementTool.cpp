@@ -274,31 +274,6 @@ namespace
         return nearestVolumeArea;
     }
 
-    std::string FindObjectAtCursor(const SceneDefinition& definition, const SceneDefinitionApplier& objects,
-        const Segment& ray)
-    {
-        float nearest = std::numeric_limits<float>::max();
-        std::string selectedId;
-        for (const SceneObjectDefinition& entry : definition.Objects)
-        {
-            const std::shared_ptr<ObjectBase> object = objects.FindObject(entry.Id);
-            if (!object || !object->IsActive()) continue;
-
-            for (const Collider& collider : object->GetColliders())
-            {
-                if (!collider.IsEnabled || collider.type == ColliderType::Hitbox || collider.type == ColliderType::Hurtbox) continue;
-
-                float hitT = 1.0f;
-                if (IntersectSegment(ray, collider, hitT) && hitT < nearest)
-                {
-                    nearest = hitT;
-                    selectedId = entry.Id;
-                }
-            }
-        }
-        return selectedId;
-    }
-
     std::shared_ptr<const StaticModel> GetBuildingModel(const SceneObjectDefinition& object)
     {
         if (object.Type != SceneObjectType::StageBuilding) return nullptr;
@@ -318,7 +293,7 @@ namespace
         case SceneObjectType::StageGround:
         {
             collider.shape = ColliderShape::Quad;
-            const Matrix world = transform.GetWorldMatrix();
+            const Matrix world = transform.GetMatrix();
             const float halfWidth = object.Size.x * 0.5f;
             const float halfDepth = object.Size.z * 0.5f;
             collider.quad.Corners = {Vector3::Transform({-halfWidth, 0.0f, -halfDepth}, world),
@@ -362,6 +337,33 @@ namespace
             break;
         }
         return collider;
+    }
+
+    std::string FindObjectAtCursor(const SceneDefinition& definition, const SceneDefinitionApplier& objects,
+        const Segment& ray)
+    {
+        float nearest = std::numeric_limits<float>::max();
+        std::string selectedId;
+        for (const SceneObjectDefinition& entry : definition.Objects)
+        {
+            const std::shared_ptr<ObjectBase> object = objects.FindObject(entry.Id);
+            if (!object || !object->IsActive()) continue;
+
+            // シミュレーションを止めていても、編集後の親の姿勢で選択する。
+            object->SynchronizeInheritedTransform();
+            for (const Collider& collider : object->GetColliders())
+            {
+                if (!collider.IsEnabled || collider.type == ColliderType::Hitbox || collider.type == ColliderType::Hurtbox) continue;
+
+                float hitT = 1.0f;
+                if (IntersectSegment(ray, collider, hitT) && hitT < nearest)
+                {
+                    nearest = hitT;
+                    selectedId = entry.Id;
+                }
+            }
+        }
+        return selectedId;
     }
 
     // 原点から形の最も低い点までの高さ。傾けた形も、最低点が配置面に乗るようにする。
@@ -494,14 +496,18 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
     const std::optional<Vector3> intersection = pointer->GetPlanePoint(m_BaseHeight);
     if (!intersection) return;
 
+    const SceneDefinition& definition = editor.GetDefinition();
+    SceneObjectDefinition worldPreview = preview;
+    worldPreview.InitialTransform = definition.GetObjectWorldTransform(preview);
     Vector3 position = m_IsSnapEnabled ? SnapPosition(*intersection) : *intersection;
-    position.y = m_BaseHeight + GetBaseOffset(preview);
-    preview.InitialTransform.SetPosition(position);
-    const Collider collider = MakePreviewCollider(preview);
+    position.y = m_BaseHeight + GetBaseOffset(worldPreview);
+    worldPreview.InitialTransform.SetPosition(position);
+    const Collider collider = MakePreviewCollider(worldPreview);
     drawer.DrawCollider(collider, kPreviewColor);
     drawer.DrawCross(position, m_GridSpacing * 0.15f, kPreviewColor);
     if (!input.IsPressed(InputAction::EditorSelect)) return;
 
+    definition.SetObjectWorldPosition(preview, position);
     std::string error;
     if (m_Operation == Operation::Place)
     {
@@ -557,8 +563,15 @@ void ScenePlacementTool::DrawSelectionControls(SceneEditor& editor)
         editor.GetDefinition().FindObject(selection.Id) : nullptr;
     const std::optional<SceneObjectDefinition> snapshot = found ? std::optional<SceneObjectDefinition>(*found) : std::nullopt;
     const SceneObjectDefinition* selected = snapshot.has_value() ? &snapshot.value() : nullptr;
+    const SceneDefinition& definition = editor.GetDefinition();
+    SceneObjectDefinition worldSelection;
+    if (selected)
+    {
+        worldSelection = *selected;
+        worldSelection.InitialTransform = definition.GetObjectWorldTransform(*selected);
+    }
     // 選択物の底面の高さ。配置面をこの高さに合わせる。
-    const float selectedBaseHeight = selected ? selected->InitialTransform.GetPosition().y - GetBaseOffset(*selected) : 0.0f;
+    const float selectedBaseHeight = selected ? worldSelection.InitialTransform.GetPosition().y - GetBaseOffset(worldSelection) : 0.0f;
     ImGui::BeginDisabled(!selected || !editor.IsEnabled());
     if (ImGui::Button("Move selected with mouse") && selected)
     {
@@ -576,7 +589,7 @@ void ScenePlacementTool::DrawSelectionControls(SceneEditor& editor)
     if (ImGui::Button("Snap selected XZ") && selected)
     {
         SceneObjectDefinition object = *selected;
-        object.InitialTransform.SetPosition(SnapPosition(object.InitialTransform.GetPosition()));
+        definition.SetObjectWorldPosition(object, SnapPosition(worldSelection.InitialTransform.GetPosition()));
         std::string error;
         editor.UpdateObject(object, error);
         editor.SetMessage(error);
@@ -691,7 +704,7 @@ void ScenePlacementTool::UpdateSelection(SceneEditor& editor, const SceneDefinit
         definition.FindObject(selection.Id) : nullptr;
     if (selected)
     {
-        const Vector3 origin = selected->InitialTransform.GetPosition();
+        const Vector3 origin = definition.GetObjectWorldTransform(*selected).GetPosition();
         const float length = GetGizmoLength(origin, camera, width, height);
         DrawTranslationGizmo(drawer, origin, camera, length);
         if (isPressed)
@@ -715,9 +728,10 @@ void ScenePlacementTool::UpdateObjectDrag(SceneEditor& editor, const Camera& cam
 {
     ObjectDrag& drag = *m_ObjectDrag;
     const EditorSelection& selection = editor.GetSelection();
-    const SceneObjectDefinition* object = editor.GetDefinition().FindObject(drag.ObjectId);
+    const SceneDefinition& definition = editor.GetDefinition();
+    const SceneObjectDefinition* object = definition.FindObject(drag.ObjectId);
     if (!object || selection.Type != EditorSelection::Kind::Object || selection.Id != drag.ObjectId ||
-        object->InitialTransform.GetPosition() != drag.Origin)
+        definition.GetObjectWorldTransform(*object).GetPosition() != drag.Origin)
     {
         m_ObjectDrag.reset();
         return;
@@ -747,15 +761,19 @@ void ScenePlacementTool::UpdateObjectDrag(SceneEditor& editor, const Camera& cam
     // 有効な位置が求まらない間は、最後に表示した位置を残す。
     const Vector3 position = drag.PreviewPosition;
     SceneObjectDefinition preview = *object;
+    preview.InitialTransform = definition.GetObjectWorldTransform(*object);
     preview.InitialTransform.SetPosition(position);
     drawer.DrawCollider(MakePreviewCollider(preview), kPreviewColor);
     drawer.DrawCross(position, m_GridSpacing * 0.15f, kPreviewColor);
     DrawTranslationGizmo(drawer, position, camera, GetGizmoLength(position, camera, pointer.Width, pointer.Height));
     if (!isReleased) return;
 
+    const bool hasMoved = position != drag.Origin;
     m_ObjectDrag.reset();
-    if (position != object->InitialTransform.GetPosition())
+    if (hasMoved)
     {
+        preview.InitialTransform = object->InitialTransform;
+        definition.SetObjectWorldPosition(preview, position);
         std::string error;
         editor.UpdateObject(preview, error);
         editor.SetMessage(error);

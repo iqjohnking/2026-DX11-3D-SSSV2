@@ -46,7 +46,7 @@ bool TrailRenderer::Initialize(std::size_t capacity, const std::shared_ptr<const
     return true;
 }
 
-void TrailRenderer::Draw(std::span<const Vertex3D> vertices, std::span<const TrailDrawRange> ranges)
+void TrailRenderer::Draw(std::span<const Vertex3D> vertices, std::span<const TrailDrawRange> ranges, const DirectX::SimpleMath::Matrix& world)
 {
     if (vertices.empty() || ranges.empty() || !m_Shader || !m_VertexBuffer || vertices.size() > m_VertexCapacity) return;
 
@@ -76,7 +76,7 @@ void TrailRenderer::Draw(std::span<const Vertex3D> vertices, std::span<const Tra
     renderer->SetCullMode(D3D11_CULL_NONE);
     renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
     renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
-    renderer->SetWorldMatrix(Matrix::Identity);
+    renderer->SetWorldMatrix(world);
     m_Shader->SetGpu();
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     ID3D11Buffer* buffer = m_VertexBuffer.Get();

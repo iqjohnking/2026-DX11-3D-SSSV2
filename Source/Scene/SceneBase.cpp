@@ -111,6 +111,6 @@ bool SceneBase::SetBackgroundLayout(SpriteUI& sprite, float width, float height)
     const float fittedWidth = std::min(width, height * m_BackgroundAspectRatio);
     const float fittedHeight = fittedWidth / m_BackgroundAspectRatio;
     if (!sprite.SetSize({fittedWidth, fittedHeight})) return false;
-    sprite.GetTransform().SetPosition({(width - fittedWidth) * 0.5f, (height - fittedHeight) * 0.5f, 0.0f});
+    sprite.SetWorldPosition({(width - fittedWidth) * 0.5f, (height - fittedHeight) * 0.5f, 0.0f});
     return true;
 }

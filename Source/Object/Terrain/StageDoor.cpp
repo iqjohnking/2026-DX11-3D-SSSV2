@@ -102,23 +102,39 @@ void StageDoor::FinishOpening()
     m_State = State::Open;
 }
 
-#if defined(_DEBUG)
 void StageDoor::SetClosedTransform(const Transform& transform)
 {
     m_ClosedTransform = transform;
     Place(m_Elapsed / m_Definition.OpenSeconds);
 }
+
+void StageDoor::OnTransformParentChanged(const Transform& oldParentWorld, const Transform& newParentWorld)
+{
+    const Transform closedWorld = Transform::Compose(m_ClosedTransform, oldParentWorld);
+    m_ClosedTransform = Transform::RelativeTo(closedWorld, newParentWorld);
+}
+
+#if defined(_DEBUG)
+Transform StageDoor::GetEditedLocalTransform(const Transform& closedTransform) const
+{
+    return GetOpeningTransform(closedTransform, m_Elapsed / m_Definition.OpenSeconds);
+}
 #endif
 
 void StageDoor::Place(float progress)
 {
+    SetLocalTransform(GetOpeningTransform(m_ClosedTransform, progress));
+}
+
+Transform StageDoor::GetOpeningTransform(const Transform& closedTransform, float progress) const
+{
     const float travel = progress * progress * (3.0f - 2.0f * progress);
     const float phase = DirectX::XM_2PI * m_Definition.ShakeFrequency * m_Elapsed;
     const float shake = std::sin(phase) * m_Definition.ShakeDistance * (1.0f - progress);
-    Transform transform = m_ClosedTransform;
+    Transform transform = closedTransform;
     Vector3 position = transform.GetPosition();
     position.y -= m_Definition.DropDistance * travel;
     position.z += shake;
     transform.SetPosition(position);
-    SetTransform(transform);
+    return transform;
 }

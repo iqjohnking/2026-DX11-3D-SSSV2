@@ -1,4 +1,5 @@
 ﻿#include "Object/Character/Lucian/Equipment/LucianSword.h"
+#include "Object/Transform.h"
 
 #include "Graphics/Model/ModelRenderer.h"
 
@@ -43,6 +44,8 @@ namespace
 
 bool LucianSword::Initialize(const Skeleton& skeleton, const LucianSwordSettings& settings, std::string& error)
 {
+    m_CharacterPose = std::make_shared<TransformNode>();
+    m_Pose.SetParent(m_CharacterPose);
     if (!std::isfinite(settings.BackFollowSpeed) || settings.BackFollowSpeed < 0.0f)
     {
         error = "Lucian sword follow speed must not be negative.";
@@ -124,20 +127,20 @@ void LucianSword::Update(
     bool isInCombatMode,
     float deltaTime)
 {
-    m_CharacterWorld = characterWorld;
+    m_CharacterPose->SetLocalMatrix(characterWorld);
     if (m_HandNodeIndex < 0 || m_BackNodeIndex < 0) return;
 
-    const Matrix handModel = MakeOffset(m_Settings.HandSocket.Position, m_Settings.HandSocket.RotationDegrees) * handNodeModel;
+    const Matrix handModel = Transform::ComposeMatrix(MakeOffset(m_Settings.HandSocket.Position, m_Settings.HandSocket.RotationDegrees), handNodeModel);
     if (isInCombatMode)
     {
         // 戦闘終了時は、最後に握っていた姿勢から背中へ移動する。
         m_BackSmoothedModel = handModel;
         m_IsBackFollowInitialized = true;
-        m_World = handModel * characterWorld;
+        m_Pose.SetLocalMatrix(handModel);
         OnPoseUpdated(isInCombatMode, deltaTime);
         return;
     }
-    const Matrix targetBackModel = MakeOffset(m_Settings.BackSocket.Position, m_Settings.BackSocket.RotationDegrees) * backNodeModel;
+    const Matrix targetBackModel = Transform::ComposeMatrix(MakeOffset(m_Settings.BackSocket.Position, m_Settings.BackSocket.RotationDegrees), backNodeModel);
     if (!m_IsBackFollowInitialized)
     {
         m_BackSmoothedModel = targetBackModel;
@@ -155,8 +158,13 @@ void LucianSword::Update(
             Matrix::CreateFromQuaternion(rotation) *
             Matrix::CreateTranslation(Vector3::Lerp(currentPose.Position, targetPose.Position, blend));
     }
-    m_World = m_BackSmoothedModel * characterWorld;
+    m_Pose.SetLocalMatrix(m_BackSmoothedModel);
     OnPoseUpdated(isInCombatMode, deltaTime);
+}
+
+Matrix LucianSword::GetWorldMatrix() const
+{
+    return m_Pose.GetWorldMatrix();
 }
 
 void LucianSword::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity, const Matrix& visualOffset)
@@ -166,14 +174,14 @@ void LucianSword::Draw(const AlphaDitherParams& alphaDither, float cameraOpacity
     ModelDrawSettings settings;
     settings.AlphaDither = alphaDither;
     settings.CameraOpacity = cameraOpacity;
-    ModelRenderer::Draw(*m_Model, *m_Shader, m_World * visualOffset, m_Appearance, settings);
+    ModelRenderer::Draw(*m_Model, *m_Shader, GetWorldMatrix() * visualOffset, m_Appearance, settings);
 }
 
 void LucianSword::DrawShadow(const Matrix& visualOffset)
 {
     if (!m_Model || !m_Shader || !m_IsBackFollowInitialized) return;
 
-    ModelRenderer::DrawShadow(*m_Model, *m_Shader, m_World * visualOffset);
+    ModelRenderer::DrawShadow(*m_Model, *m_Shader, GetWorldMatrix() * visualOffset);
 }
 
 void LucianSword::DrawCopies(std::span<const Matrix> poses, const AlphaDitherParams& alphaDither, float cameraOpacity)
@@ -207,7 +215,7 @@ void LucianSword::EndTrail(std::uint64_t streamId)
 
 void LucianSword::GetEffectPose(const Vector3& localOffset, Vector3& outPosition, Quaternion& outRotation) const
 {
-    outPosition = Vector3::Transform(m_BladeLocalStart + localOffset, m_World);
+    outPosition = Vector3::Transform(m_BladeLocalStart + localOffset, GetWorldMatrix());
     Vector3 blade = m_BladeWorldEnd - m_BladeWorldStart;
     if (blade.LengthSquared() <= 1.0e-8f)
     {
@@ -230,8 +238,9 @@ void LucianSword::GetEffectPose(const Vector3& localOffset, Vector3& outPosition
 void LucianSword::OnPoseUpdated(bool isInCombatMode, float deltaTime)
 {
     // 剣身の両端はこの姿勢で一度だけ求め、判定・軌跡・斬撃の向きが同じ値を使う。
-    m_BladeWorldStart = Vector3::Transform(m_BladeLocalStart, m_World);
-    m_BladeWorldEnd = Vector3::Transform(m_BladeLocalEnd, m_World);
+    const Matrix world = GetWorldMatrix();
+    m_BladeWorldStart = Vector3::Transform(m_BladeLocalStart, world);
+    m_BladeWorldEnd = Vector3::Transform(m_BladeLocalEnd, world);
     UpdateTipVelocity(isInCombatMode, deltaTime);
     UpdateTrail(deltaTime);
 }
@@ -245,7 +254,7 @@ void LucianSword::UpdateTipVelocity(bool isInCombatMode, float deltaTime)
         m_TipVelocity = Vector3::Zero;
     }
     // 本体の移動（突進・落下）は含めず、本体の位置からの相対で見る。本体の回転による振りは含める。
-    const Vector3 tip = m_BladeWorldEnd - m_CharacterWorld.Translation();
+    const Vector3 tip = m_BladeWorldEnd - m_CharacterPose->GetWorldPosition();
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f)
     {
         // 配置や押し戻しなど時間が進まない更新の姿勢変化は、動きとして数えない。
@@ -293,15 +302,15 @@ void LucianSword::UpdateTrail(float deltaTime)
     trail->AddSample(*m_TrailStrength, root, m_BladeWorldEnd);
 }
 
-// 現在の剣の姿勢（m_World）で剣身の両端をワールドへ移す。太さはキャラクターの拡大率に合わせる。
+// 現在の剣の姿勢で剣身の両端をワールドへ移す。太さはキャラクターの拡大率に合わせる。
 bool LucianSword::TryGetBladeCapsule(float radius, BoundingCapsule& outCapsule) const
 {
     if (!m_IsBackFollowInitialized || !std::isfinite(radius) || radius <= 0.0f) return false;
 
     outCapsule.StartPoint = m_BladeWorldStart;
     outCapsule.EndPoint = m_BladeWorldEnd;
-    const float scale = std::max({m_CharacterWorld.Right().Length(), m_CharacterWorld.Up().Length(),
-        m_CharacterWorld.Backward().Length()});
+    const Matrix characterWorld = m_CharacterPose->GetWorldMatrix();
+    const float scale = std::max({characterWorld.Right().Length(), characterWorld.Up().Length(), characterWorld.Backward().Length()});
     outCapsule.Radius = radius * scale;
     return true;
 }

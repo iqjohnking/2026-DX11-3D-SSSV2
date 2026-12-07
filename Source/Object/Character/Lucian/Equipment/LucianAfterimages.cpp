@@ -86,9 +86,14 @@ void LucianAfterimages::SetPose(const Matrix& modelWorld, const std::vector<Matr
     if (isFlightFinished && m_ElapsedSeconds < fadeStartSeconds && !m_Bones.empty()) return;
 
     // 消える間は姿勢だけを更新し、飛び終えたときの位置を保つ。
-    const Vector3 position = isFlightFinished ? m_ModelWorld.Translation() : modelWorld.Translation();
-    m_ModelWorld = modelWorld;
-    m_ModelWorld.Translation(position);
+    Vector3 position = GetWorldPosition();
+    if (!isFlightFinished)
+    {
+        position.y = modelWorld.Translation().y;
+    }
+    Matrix pose = modelWorld;
+    pose.Translation(position);
+    SetWorldPoseMatrix(pose);
     m_Bones = bones;
     m_Appearance.Outline = outline;
     m_Appearance.Outline.IsEnabled = true;
@@ -104,8 +109,15 @@ void LucianAfterimages::Begin(const Matrix& modelWorld, const Vector3& forward)
 
     const Vector3 right = Vector3::Up.Cross(forward);
     m_Directions = {forward, -forward, right, -right};
-    m_ModelWorld = modelWorld;
-    m_Anchor = modelWorld.Translation();
+    if (const std::shared_ptr<const ObjectBase> parent = GetTransformParent())
+    {
+        const Matrix inverseParent = parent->GetWorldMatrix().Invert();
+        for (Vector3& direction : m_Directions)
+        {
+            direction = Vector3::TransformNormal(direction, inverseParent);
+        }
+    }
+    SetWorldPoseMatrix(modelWorld);
     m_Bones.clear();
     m_ElapsedSeconds = 0.0f;
     m_IsPlaying = true;
@@ -149,10 +161,13 @@ void LucianAfterimages::Draw()
     // 面が深度を書かないと、外輪郭（裏面を膨らませたもの）が面の上に重なり、全身が外輪郭色になる。
     // 面が深度を書けば、外輪郭は輪郭の縁だけが見える。描き終えたら半透明段階の既定（読み取りのみ）へ戻す。
     renderer->SetDepthMode(Renderer::DepthMode::ReadWrite);
+    const Matrix baseWorld = GetWorldMatrix();
+    const std::shared_ptr<const ObjectBase> parent = GetTransformParent();
+    const Matrix parentWorld = parent ? parent->GetWorldMatrix() : Matrix::Identity;
     for (const Vector3& direction : m_Directions)
     {
-        Matrix world = m_ModelWorld;
-        world.Translation(Vector3(m_Anchor.x + direction.x * distance, m_ModelWorld.Translation().y, m_Anchor.z + direction.z * distance));
+        Matrix world = baseWorld;
+        world.Translation(baseWorld.Translation() + Vector3::TransformNormal(direction * distance, parentWorld));
         ModelRenderer::Draw(*m_Model, *m_Shader, world, m_Appearance, settings, m_Palette, m_Bones);
     }
     renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);

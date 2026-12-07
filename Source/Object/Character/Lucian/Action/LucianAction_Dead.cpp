@@ -36,7 +36,7 @@ void LucianCharacter::OnDeath()
         sounds->PlayOneShot("LucianDeath");
     }
 
-    m_DeathStartPosition = GetTransform().GetPosition();
+    m_DeathStartPosition = GetWorldPosition();
     m_DeathElapsedSeconds = 0.0f;
     m_NextDeathEmissionSeconds = m_DeathSettings.EmissionInterval;
     const float clipRange = phase.Playback.StopClipRatio - phase.Playback.StartClipRatio;
@@ -45,7 +45,7 @@ void LucianCharacter::OnDeath()
     m_DeathOpacity = 1.0f;
     if (m_DeathEffect)
     {
-        m_DeathEffect->Play(Vector3::Transform(m_DeathSettings.EffectOffset, GetTransform().GetWorldMatrix()));
+        m_DeathEffect->Play(Vector3::Transform(m_DeathSettings.EffectOffset, GetWorldMatrix()));
     }
 }
 
@@ -57,7 +57,7 @@ void LucianCharacter::UpdateDeathPresentation(float deltaTime)
     const float progress = m_DeathElapsedSeconds / m_DeathDurationSeconds;
     const LucianActionPhaseSettings& phase = m_ActionSettings.Dead.Phases.front();
     const float riseProgress = progress * progress * (3.0f - 2.0f * progress);
-    GetTransform().SetPosition(m_DeathStartPosition + Vector3::Up * (phase.RiseHeight * riseProgress));
+    SetWorldPosition(m_DeathStartPosition + Vector3::Up * (phase.RiseHeight * riseProgress));
 
     m_AnimationController.Update(deltaTime);
     UpdateHitReaction(deltaTime);
@@ -68,7 +68,7 @@ void LucianCharacter::UpdateDeathPresentation(float deltaTime)
     m_DeathOpacity = std::clamp((1.0f - progress) / (1.0f - fadeStart), 0.0f, 1.0f);
     if (m_DeathEffect)
     {
-        m_DeathEffect->SetPosition(Vector3::Transform(m_DeathSettings.EffectOffset, GetTransform().GetWorldMatrix()));
+        m_DeathEffect->SetPosition(Vector3::Transform(m_DeathSettings.EffectOffset, GetWorldMatrix()));
         constexpr int kMaxEmissionsPerUpdate = 64;
         int emissionCount = 0;
         while (m_NextDeathEmissionSeconds < m_DeathSettings.EmissionSeconds && m_NextDeathEmissionSeconds <= m_DeathElapsedSeconds &&

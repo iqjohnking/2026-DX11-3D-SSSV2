@@ -117,7 +117,7 @@ void LucianSwordTrail::Draw()
         const LucianSwordTrailSettings& style = m_Styles.Styles[segment.StyleIndex];
         ranges.push_back({start, count, m_Textures[segment.StyleIndex].get(), style.Blend == LucianSwordTrailBlend::Additive});
     }
-    m_Renderer.Draw(m_ScratchVertices, ranges);
+    m_Renderer.Draw(m_ScratchVertices, ranges, GetWorldMatrix());
 }
 
 // ===== 終了 =====
@@ -164,6 +164,10 @@ void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, cons
     const LucianSwordTrailSettings* style = m_Styles.Find(strength);
     if (!style) return;
 
+    const Matrix world = GetWorldMatrix();
+    const Matrix inverseWorld = world.Invert();
+    const Vector3 localRoot = Vector3::Transform(root, inverseWorld);
+    const Vector3 localTip = Vector3::Transform(tip, inverseWorld);
     const std::size_t styleIndex = ToStyleIndex(strength);
     std::size_t selected = m_Segments.size();
     for (std::size_t index = m_Segments.size(); index > 0; --index)
@@ -172,7 +176,7 @@ void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, cons
         if (segment.StreamId == streamId)
         {
             if (segment.IsOpen && segment.StyleIndex == styleIndex && !segment.Samples.empty() &&
-                Vector3::Distance(segment.Samples.back().Tip, tip) <= style->BreakDistance)
+                Vector3::Distance(Vector3::Transform(segment.Samples.back().Tip, world), tip) <= style->BreakDistance)
             {
                 selected = index - 1;
             }
@@ -185,14 +189,19 @@ void LucianSwordTrail::AddSample(HitStrength strength, const Vector3& root, cons
         selected = m_Segments.size() - 1;
     }
     std::vector<Sample>& samples = m_Segments[selected].Samples;
-    samples.push_back({root, tip, 0.0f});
+    samples.push_back({localRoot, localTip, 0.0f});
     const std::size_t maxPoints = static_cast<std::size_t>(style->MaxPoints);
     if (samples.size() > maxPoints)
     {
         samples.erase(samples.begin(), samples.begin() + static_cast<std::ptrdiff_t>(samples.size() - maxPoints));
     }
     // 描画順の判定に使う位置は、最新の切っ先。
-    GetTransform().SetPosition(tip);
+    m_LastLocalTip = localTip;
+}
+
+Vector3 LucianSwordTrail::GetRenderSortPosition() const
+{
+    return Vector3::Transform(m_LastLocalTip, GetWorldMatrix());
 }
 
 std::size_t LucianSwordTrail::BuildVertices(const Segment& segment, std::vector<Vertex3D>& outVertices) const

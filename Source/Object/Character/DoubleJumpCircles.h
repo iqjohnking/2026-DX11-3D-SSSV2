@@ -16,12 +16,13 @@ public:
     bool Initialize(const std::shared_ptr<const Texture>& texture, std::string& error);
     void Update(float deltaTime) override;
     void Draw() override;
+    DirectX::SimpleMath::Vector3 GetRenderSortPosition() const override;
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldOverlay; }
 
 private:
     struct Circle
     {
-        DirectX::SimpleMath::Vector3 Position;
+        Transform LocalTransform;
         float AgeSeconds = 0.0f;
     };
     // 追跡対象の寿命は延長しない。

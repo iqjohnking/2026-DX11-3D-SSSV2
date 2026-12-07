@@ -107,7 +107,7 @@ void LucianActionEffects::Update(std::span<const LucianActionController::EffectS
         }
         it = m_ActiveEffects.erase(it);
     }
-    const Matrix world = transform.GetWorldMatrix();
+    const Matrix world = transform.GetMatrix();
     // 発射の向きは主役の向き。出現範囲と初速度が主役の前後左右に沿う。
     const Vector3& rotationAngles = transform.GetRotation();
     const Quaternion characterRotation = Quaternion::CreateFromYawPitchRoll(rotationAngles.y, rotationAngles.x, rotationAngles.z);

@@ -163,10 +163,10 @@ namespace
             return;
         }
         // 主役の Effect イベントと同じく、向きは主役の向き、位置は主役のローカル座標。
-        const Transform& transform = player.GetTransform();
+        const Transform& transform = player.GetWorldTransform();
         const Vector3& angles = transform.GetRotation();
         effect->SetRotation(Quaternion::CreateFromYawPitchRoll(angles.y, angles.x, angles.z));
-        effect->Play(Vector3::Transform(s_PreviewOffset, transform.GetWorldMatrix()));
+        effect->Play(Vector3::Transform(s_PreviewOffset, transform.GetMatrix()));
         s_PreviewEffect = std::move(effect);
         editor.SetMessage(data.IsLooping ? "Playing " + s_EffectName + " (looping). Press Stop to end it." : "Played " + s_EffectName + ".");
     }

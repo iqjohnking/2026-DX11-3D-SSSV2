@@ -13,6 +13,7 @@ using namespace DirectX::SimpleMath;
 StageGround::StageGround(std::string heightmapPath)
     : StageTerrainBase(Color(0.8f, 0.8f, 0.8f, 1.0f)), m_HeightmapPath(std::move(heightmapPath))
 {
+    if (!m_HeightmapPath.empty()) RequireUprightTransform();
 }
 
 bool StageGround::SetSize(float width, float height, float depth, std::string& error)
@@ -145,7 +146,7 @@ void StageGround::UpdateCollision()
     {
         return;
     }
-    const Matrix world = GetTransform().GetWorldMatrix();
+    const Matrix world = GetWorldMatrix();
     if (m_Grid)
     {
         collider->shape = ColliderShape::Heightfield;

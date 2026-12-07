@@ -35,11 +35,10 @@ void CounterWarningUI::Draw(Renderer& renderer, const Camera& camera, const Dire
     color.w *= alpha;
     if (!m_Line.SetSize({length, thickness}) || !m_Line.SetColor(color)) return;
 
-    Transform& transform = m_Line.GetTransform();
     const auto drawArm = [&](float offsetX, float offsetY, float angle)
     {
-        transform.SetPosition({screen->x + offsetX, screen->y + offsetY, 0.0f});
-        transform.SetRotation({0.0f, 0.0f, angle});
+        m_Line.SetWorldPosition({screen->x + offsetX, screen->y + offsetY, 0.0f});
+        m_Line.SetWorldRotation({0.0f, 0.0f, angle});
         m_Line.Draw();
     };
     drawArm(centerOffset, 0.0f, 0.0f);

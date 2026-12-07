@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 #include "Object/ObjectBase.h"
 
@@ -20,6 +21,22 @@ public:
     // 初期化の区切り、またはフレーム開始時に呼ぶ。オブジェクトの走査・回呼中には呼ばない。
     void ApplyPendingObjects();
     void Remove(ObjectBase& object);
+    enum class ReparentMode { KeepLocal, KeepWorld };
+    bool SetTransformParent(ObjectBase& child, const std::shared_ptr<ObjectBase>& parent, ReparentMode mode);
+#if defined(_DEBUG)
+    struct TransformPlacement
+    {
+        ObjectBase* Object;
+        std::shared_ptr<ObjectBase> Parent;
+        Transform Local;
+        bool IsPlacementEdit = true;
+    };
+    // 編集後の階層全体を検証してから、親とローカル姿勢をまとめて反映する。
+    bool ApplyTransformPlacements(std::span<const TransformPlacement> placements, std::string& error);
+    std::size_t GetPendingObjectCount() const { return m_PendingObjects.size(); }
+    void CancelPendingObjectsFrom(std::size_t first);
+    void SynchronizeTransforms();
+#endif
     // 登録済みオブジェクトを Id で探す。削除後は nullptr。返すポインターは借用する。
     ObjectBase* FindObject(std::uint64_t id) const;
     std::span<const std::shared_ptr<ObjectBase>> GetObjects() const { return m_Objects; }

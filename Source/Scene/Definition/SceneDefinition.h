@@ -40,6 +40,8 @@ struct SceneObjectDefinition
 {
     std::string Id;
     SceneObjectType Type = SceneObjectType::StageGround;
+    std::string ParentId;
+    // 配置データは親に対する座標で保存する。
     Transform InitialTransform;
     bool IsActive = true;
     CameraInteractionSettings CameraInteraction{false, false, false, false};
@@ -231,6 +233,61 @@ struct SceneDefinition
         return lighting;
     }
     // Id の項目を削除する。Id は一意なので最初の一件だけを消す。削除した場合は true。
+    Transform GetObjectWorldTransform(const SceneObjectDefinition& object) const
+    {
+        if (const SceneObjectDefinition* parent = FindObject(object.ParentId))
+        {
+            return Transform::Compose(object.InitialTransform, GetObjectWorldTransform(*parent));
+        }
+        return object.InitialTransform;
+    }
+
+    void SetObjectWorldPosition(SceneObjectDefinition& object, const DirectX::SimpleMath::Vector3& position) const
+    {
+        if (const SceneObjectDefinition* parent = FindObject(object.ParentId))
+        {
+            object.InitialTransform.SetPosition(Transform::ToLocalPosition(position, GetObjectWorldTransform(*parent)));
+            return;
+        }
+        object.InitialTransform.SetPosition(position);
+    }
+
+    bool ValidateTransformHierarchy(std::string& error) const
+    {
+        for (const SceneObjectDefinition& object : Objects)
+        {
+            const SceneObjectDefinition* current = &object;
+            std::size_t depth = 0;
+            while (!current->ParentId.empty())
+            {
+                const SceneObjectDefinition* parent = FindObject(current->ParentId);
+                if (!parent || parent == &object || ++depth >= Objects.size())
+                {
+                    error = "Object " + object.Id + ": parentId is missing or cyclic.";
+                    return false;
+                }
+                if (!Transform::CanParent(parent->InitialTransform.GetScale()))
+                {
+                    error = "Object " + parent->Id + ": a parent requires positive uniform scale.";
+                    return false;
+                }
+                current = parent;
+            }
+        }
+        for (const SceneObjectDefinition& object : Objects)
+        {
+            if (!object.ParentId.empty() && !AllowsFullRotation(object.Type, !object.Heightmap.empty()))
+            {
+                if (!Transform::IsUpright(GetObjectWorldTransform(object).GetMatrix()))
+                {
+                    error = "Object " + object.Id + ": the parent tilts an object that must stay upright.";
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     bool RemoveObject(const std::string& id)
     {
         for (std::vector<SceneObjectDefinition>::iterator it = Objects.begin(); it != Objects.end(); ++it)

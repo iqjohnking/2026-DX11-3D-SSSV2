@@ -8,6 +8,7 @@
 #include "Scene/Definition/SceneDefinition.h"
 
 class Game;
+class ObjectManager;
 class ObjectBase;
 class PlayableCharacterBase;
 class Texture;
@@ -48,7 +49,7 @@ public:
 private:
     bool RejectChanges(SceneDefinition& accepted, const std::string& id, std::string& error);
 #if defined(_DEBUG)
-    bool ApplyObjectChange(Game& game, const SceneObjectDefinition& next,
+    bool ApplyObjectChange(Game& game, const SceneDefinition& definition, const SceneObjectDefinition& next,
         const SceneObjectDefinition& previous, SceneDefinition& accepted, std::string& error);
 #endif
     struct Binding
@@ -58,7 +59,8 @@ private:
         SceneObjectAppearanceSettings DefaultAppearance;
 #endif
     };
-    bool CreateObject(Game& game, const SceneObjectDefinition& definition, std::string& error);
+    bool ApplyTransformHierarchy(ObjectManager& objects, const SceneDefinition& definition, std::string& error);
+    bool CreateObject(Game& game, const SceneDefinition& scene, const SceneObjectDefinition& definition, std::string& error);
     SceneDefinition m_Definition;
     ObjectOutlineSettings m_Outlines;
     // 配置ファイルの ID から、現在のオブジェクトを参照する対応表。

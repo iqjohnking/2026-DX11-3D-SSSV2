@@ -44,7 +44,7 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
         m_Action.TryStart(State::Idle);
         return;
     }
-    const Vector3 position = m_Character.GetTransform().GetPosition();
+    const Vector3 position = m_Character.GetWorldPosition();
     Vector3 toward = *targetPosition - position;
     toward.y = 0.0f;
     const float distance = toward.Length();
@@ -96,7 +96,7 @@ void EnemyRobotMeleeAIController::Reset()
 bool EnemyRobotMeleeAIController::CanMove(const StageCollisionData& collision, const EnemyRobotMeleeAISettings& settings, const Vector3& direction, bool* outIsWallBlocked) const
 {
     const Vector3 displacement = direction * settings.ProbeDistance;
-    const Vector3 allowed = m_Character.GetMovement().ConstrainBodyPush(m_Character.GetTransform(), collision, displacement);
+    const Vector3 allowed = m_Character.GetMovement().ConstrainBodyPush(m_Character.GetWorldTransform(), collision, displacement);
     Vector3 difference = allowed - displacement;
     difference.y = 0.0f;
     const bool isWallBlocked = difference.LengthSquared() > settings.ProgressDistance * settings.ProgressDistance;
@@ -106,7 +106,7 @@ bool EnemyRobotMeleeAIController::CanMove(const StageCollisionData& collision, c
     }
     if (isWallBlocked) return false;
 
-    const Vector3 position = m_Character.GetTransform().GetPosition();
+    const Vector3 position = m_Character.GetWorldPosition();
     const Vector3 destination = position + allowed;
     EnvironmentSurfaceQuery::SurfaceHit surface;
     // 壁の判定は維持し、下りだけは許容落差まで着地面を探す。滑り落ちる急斜面は着地面にしない。
@@ -244,13 +244,13 @@ std::optional<Vector3> EnemyRobotMeleeAIController::FindTargetPosition() const
     const std::shared_ptr<CharacterBase> target = m_Target.lock();
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
 
-    return target->GetTransform().GetPosition();
+    return target->GetWorldPosition();
 }
 
 bool EnemyRobotMeleeAIController::IsTargetInElectricRange(const Vector3& targetPosition) const
 {
     const EnemyRobotElectricAttackSettings& settings = m_Character.GetElectricAttackSettings();
-    const Vector3 toward = targetPosition - m_Character.GetTransform().GetPosition();
+    const Vector3 toward = targetPosition - m_Character.GetWorldPosition();
     if (settings.TriggerRange <= 0.0f) return false;
 
     return toward.LengthSquared() <= settings.TriggerRange * settings.TriggerRange;
@@ -261,7 +261,7 @@ bool EnemyRobotMeleeAIController::CanApproach(const Vector3& targetPosition, Sta
     const EnemyRobotActionSettings* settings = m_Character.GetActionSettings().Find(moveState);
     if (!settings || settings->MaxSpeed <= 0.0f) return false;
 
-    Vector3 toward = targetPosition - m_Character.GetTransform().GetPosition();
+    Vector3 toward = targetPosition - m_Character.GetWorldPosition();
     toward.y = 0.0f;
     const float distance = toward.Length();
     if (distance <= 1.0e-6f || distance > settings->DetectionRange) return false;

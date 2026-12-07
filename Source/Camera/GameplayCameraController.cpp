@@ -283,7 +283,7 @@ GameplayCameraController::ResetFlags GameplayCameraController::PrepareReset(
         m_ResetStartYaw = m_Yaw;
         m_ResetStartPitch = m_Pitch;
         // 押した瞬間の主役の背後で固定する。回正中の移動は向きが旋回中のカメラ基準で変わるため、毎フレーム追うと回り過ぎる。
-        m_ResetTargetYaw = player.GetTransform().GetRotation().y + DirectX::XM_PI;
+        m_ResetTargetYaw = player.GetWorldRotation().y + DirectX::XM_PI;
         m_IsLockLookTransition = false;
         m_LockLookOffset = Vector2::Zero;
     }
@@ -306,7 +306,7 @@ bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
         m_IsLockLookTransition = false;
         m_LockLookOffset = Vector2::Zero;
         // モデルの前方は -Z。背後から見た視線は役者と同じ向きになる。
-        m_Yaw = std::remainder(player.GetTransform().GetRotation().y + DirectX::XM_PI, DirectX::XM_2PI);
+        m_Yaw = std::remainder(player.GetWorldRotation().y + DirectX::XM_PI, DirectX::XM_2PI);
         m_Pitch = DirectX::XMConvertToRadians(std::clamp(
             m_Settings.InitialPitchDegrees,
             m_Settings.MinPitchDegrees,
@@ -314,7 +314,7 @@ bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
         m_IsResetBehindTarget = false;
         if (m_AreaSettings.Mode == AreaCameraMode::FixedAngle)
         {
-            m_Yaw = GetFixedYaw(m_AreaSettings, player.GetTransform().GetPosition());
+            m_Yaw = GetFixedYaw(m_AreaSettings, player.GetWorldPosition());
             m_Pitch = DirectX::XMConvertToRadians(m_AreaSettings.PitchDegrees);
         }
     }
@@ -322,7 +322,7 @@ bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
     {
         // 4.1 固定角度ではエリア指定の向きに寄せ、位置の追従は SpringArm に任せる。
         const float blend = Blend(m_AreaSettings.AngleSmoothSpeed, deltaTime);
-        const float targetYaw = GetFixedYaw(m_AreaSettings, player.GetTransform().GetPosition());
+        const float targetYaw = GetFixedYaw(m_AreaSettings, player.GetWorldPosition());
         m_Yaw += std::remainder(targetYaw - m_Yaw, DirectX::XM_2PI) * blend;
         m_Pitch += (DirectX::XMConvertToRadians(m_AreaSettings.PitchDegrees) - m_Pitch) * blend;
     }
@@ -356,7 +356,7 @@ bool GameplayCameraController::UpdateAngles(const PlayableCharacterBase& player,
             velocity.x * velocity.x + velocity.z * velocity.z > 1.0e-6f)
         {
             // 避障で縮んだ実位置ではなく、通常の Arm 位置を使って補正量を保つ。
-            Vector3 followPosition = player.GetTransform().GetPosition();
+            Vector3 followPosition = player.GetWorldPosition();
             if (m_Arm.GetSettings().DeadZoneRadius > 0.0f)
             {
                 followPosition = m_Arm.CalculatePivotPosition(followPosition, deltaTime) - m_Arm.GetSettings().TargetOffset;
@@ -470,7 +470,7 @@ void GameplayCameraController::UpdateLookAhead(const InputActions& input, float 
 GameplayCameraController::FramingResult GameplayCameraController::UpdateLockFraming(
     const PlayableCharacterBase& player, const FrameInputs& frame, float deltaTime)
 {
-    const Vector3 targetPosition = player.GetTransform().GetPosition() + m_LookAheadOffset + player.GetCameraPivotOffset();
+    const Vector3 targetPosition = player.GetWorldPosition() + m_LookAheadOffset + player.GetCameraPivotOffset();
     const CameraLockFramingSettings& framing = player.GetCameraLockFramingSettings();
     const Vector3 playerLookPosition = targetPosition + m_Settings.LookAtOffset;
     Vector3 lockLookPosition = playerLookPosition;

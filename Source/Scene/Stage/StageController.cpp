@@ -316,7 +316,7 @@ std::optional<StageAreaSelection> StageController::ApplyPlayerAreaSettings(Game&
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!player || !player->IsActive() || !cameras ||
         game.GetObjectManager().FindObject(player->GetId()) != player.get()) return std::nullopt;
-    if (std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetTransform().GetPosition(), GetDefinition()))
+    if (std::optional<StageAreaSelection> selection = m_AreaController.Update(player->GetWorldPosition(), GetDefinition()))
     {
         if (selection->CameraSettings)
         {

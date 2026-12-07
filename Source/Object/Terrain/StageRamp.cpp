@@ -46,7 +46,7 @@ void StageRamp::UpdateCollision()
     {
         return;
     }
-    const Transform& transform = GetTransform();
+    const Transform transform = GetWorldTransform();
     const Vector3 scale = transform.GetScale();
     const Vector3& rotation = transform.GetRotation();
     collider->shape = ColliderShape::Ramp;

@@ -54,15 +54,19 @@ void DoubleJumpCircles::Update(float deltaTime)
     const bool isDoubleJump = movement.HasDoubleJumpedThisFrame();
     if (isDoubleJump && !m_IsPreviousFrameDoubleJump)
     {
-        m_Circles.push_back({movement.GetJumpStartPosition()});
+        Transform local;
+        local.SetPosition(Vector3::Transform(movement.GetJumpStartPosition(), GetWorldMatrix().Invert()));
+        local.SetRotation({DirectX::XM_PIDIV2, 0.0f, 0.0f});
+        m_Circles.push_back({local});
     }
     m_IsPreviousFrameDoubleJump = isDoubleJump;
     SetVisible(!m_Circles.empty());
-    // 半透明の描画順はオブジェクトの位置で決まるため、最新の円の位置をオブジェクトの位置にする。
-    if (!m_Circles.empty())
-    {
-        GetTransform().SetPosition(m_Circles.back().Position);
-    }
+}
+
+Vector3 DoubleJumpCircles::GetRenderSortPosition() const
+{
+    if (m_Circles.empty()) return GetWorldPosition();
+    return Vector3::Transform(m_Circles.back().LocalTransform.GetPosition(), GetWorldMatrix());
 }
 
 void DoubleJumpCircles::Draw()
@@ -74,6 +78,7 @@ void DoubleJumpCircles::Draw()
         return;
     }
 
+    const Matrix world = GetWorldMatrix();
     // 出現時間で濃くなり、その後は広がりながら薄くなる。
     for (const Circle& circle : m_Circles)
     {
@@ -84,7 +89,6 @@ void DoubleJumpCircles::Draw()
             (m_Settings.JumpLifetimeSeconds - circle.AgeSeconds) / (m_Settings.JumpLifetimeSeconds - m_Settings.JumpAppearSeconds);
         SetSize({diameter, diameter});
         SetColor(ColorSpace::SrgbToLinear({m_Settings.Color.x, m_Settings.Color.y, m_Settings.Color.z, m_Settings.Color.w * opacity}));
-        // 出現時のワールド座標に水平に置き、地面にも人物にも追従させない。
-        DrawQuad(Matrix::CreateRotationX(DirectX::XM_PIDIV2) * Matrix::CreateTranslation(circle.Position));
+        DrawQuad(Transform::ComposeMatrix(circle.LocalTransform.GetMatrix(), world));
     }
 }

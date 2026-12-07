@@ -12,6 +12,7 @@
 #include "Collision/StageCollisionData.h"
 
 #include "Object/Transform.h"
+#include "Object/ObjectBase.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -327,7 +328,7 @@ void CharacterMovementComponent::StartLift(float height, float riseSeconds, floa
 
 // ===== 毎フレーム =====
 
-void CharacterMovementComponent::Update(Transform& transform, const StageCollisionData& collision, MoveRequest request, float deltaTime)
+void CharacterMovementComponent::Update(ObjectBase& object, const StageCollisionData& collision, MoveRequest request, float deltaTime)
 {
     m_HasLandedThisFrame = false;
     m_HasJumpedThisFrame = false;
@@ -342,7 +343,7 @@ void CharacterMovementComponent::Update(Transform& transform, const StageCollisi
 
 #if defined(_DEBUG)
     MovementDebug::s_IsRecording = this == MovementDebug::s_Target && deltaTime > 0.0f;
-    const Vector3 debugStartPosition = transform.GetPosition();
+    const Vector3 debugStartPosition = object.GetWorldPosition();
     MOVEMENT_DEBUG(MovementDebug::s_Current = {});
     MOVEMENT_DEBUG(MovementDebug::s_Current.StartGrounded = m_IsGrounded);
     MOVEMENT_DEBUG(MovementDebug::s_Current.StartSteep = m_IsOnSteepSlope);
@@ -350,7 +351,7 @@ void CharacterMovementComponent::Update(Transform& transform, const StageCollisi
 #endif
     ApplyLiftOverride(request, deltaTime);
     ApplyKnockbackOverride(request);
-    MovementStep step{transform.GetPosition(), transform.GetScale(), m_LocalBounds, collision,
+    MovementStep step{object.GetWorldPosition(), object.GetWorldScale(), m_LocalBounds, collision,
         Vector3(request.HorizontalVelocity.x, m_Velocity.y, request.HorizontalVelocity.z), m_IsGrounded};
 
     // 出生直後・崖から離れた直後にも、現在の位置で接地を確認してからジャンプを判定する。
@@ -389,7 +390,7 @@ void CharacterMovementComponent::Update(Transform& transform, const StageCollisi
             StepPhysics(step, request, railMove, isHovering, stepSeconds);
         }
     }
-    CommitStep(transform, step, deltaTime);
+    CommitStep(object, step, deltaTime);
 #if defined(_DEBUG)
     if (MovementDebug::s_IsRecording)
     {
@@ -536,9 +537,9 @@ Vector3 CharacterMovementComponent::ConstrainBodyPush(const Transform& transform
     return step.m_Position - transform.GetPosition();
 }
 
-void CharacterMovementComponent::SyncBodyPosition(Transform& transform, const StageCollisionData& collision)
+void CharacterMovementComponent::SyncBodyPosition(ObjectBase& object, const StageCollisionData& collision)
 {
-    MovementStep step{transform.GetPosition(), transform.GetScale(), m_LocalBounds, collision, m_Velocity, m_IsGrounded};
+    MovementStep step{object.GetWorldPosition(), object.GetWorldScale(), m_LocalBounds, collision, m_Velocity, m_IsGrounded};
     if (m_IsGrounded)
     {
         step.ResolveVerticalMovement(step.m_Velocity, 0.0f);
@@ -547,7 +548,7 @@ void CharacterMovementComponent::SyncBodyPosition(Transform& transform, const St
         m_IsOnSteepSlope = step.m_IsOnSteepSlope;
         m_SteepSlideSpeed = step.m_SteepSlideSpeed;
     }
-    transform.SetPosition(step.m_Position);
+    object.SetWorldPosition(step.m_Position);
     m_Capsule = step.BuildCapsuleAt(step.m_Position);
 }
 
@@ -712,9 +713,9 @@ void CharacterMovementComponent::StepPhysics(MovementStep& step, const MoveReque
 }
 
 // 解いた結果を Transform と保持する状態へ書き戻し、着地を判定する。
-void CharacterMovementComponent::CommitStep(Transform& transform, const MovementStep& step, float deltaTime)
+void CharacterMovementComponent::CommitStep(ObjectBase& object, const MovementStep& step, float deltaTime)
 {
-    transform.SetPosition(step.m_Position);
+    object.SetWorldPosition(step.m_Position);
     m_Capsule = step.BuildCapsuleAt(step.m_Position);
     m_Velocity = step.m_Velocity;
     m_SlopeSlideVelocity = step.m_SlopeSlideVelocity;

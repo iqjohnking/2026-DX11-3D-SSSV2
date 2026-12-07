@@ -10,6 +10,7 @@
 #include <SimpleMath.h>
 #include "Graphics/Bullets/BulletRenderer.h"
 #include "Object/Character/CharacterFaction.h"
+#include "Object/Transform.h"
 #include "Collision/Collider.h"
 #include "Graphics/Bullets/BulletStyleSettings.h"
 #include "Graphics/Particles/ParticleEffectData.h"
@@ -20,10 +21,11 @@ class CollisionSystem;
 // 世界を飛ぶ弾一発の状態。距離はワールド単位、時間は秒。外見は StyleIndex で選ぶ。
 struct Bullet
 {
-    DirectX::SimpleMath::Vector3 Position{};
+    TransformNode Pose;
     DirectX::SimpleMath::Vector3 Velocity{};
     float RemainingSeconds = 0.0f;
     float Radius = 0.0f;
+    float GetWorldRadius() const { return Radius * Pose.GetWorldTransform().GetLargestScale(); }
     std::uint32_t StyleIndex = 0;
     // 外見の色に掛ける倍率。
     float Intensity = 1.0f;

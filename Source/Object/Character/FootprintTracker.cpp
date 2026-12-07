@@ -45,7 +45,7 @@ void FootprintTracker::Update(const ObjectManager& objects, FootprintMap* map)
 
 void FootprintTracker::UpdateCharacter(CharacterBase& character, State& state, const FootprintStepSettings& step, FootprintMap* map)
 {
-    const Vector3 position = character.GetTransform().GetPosition();
+    const Vector3 position = character.GetWorldPosition();
     const CharacterMovementComponent& movement = character.GetMovement();
 
     // 初めて見たフレームの足音回数は、次のフレームからの比較に使う。

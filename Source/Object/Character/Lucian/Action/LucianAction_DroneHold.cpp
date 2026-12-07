@@ -37,7 +37,6 @@ void LucianActionController::UpdateDroneHold(const Input& input)
 void LucianActionController::MoveDroneHold(MoveStep& step)
 {
     CharacterMovementComponent& movement = m_Character.GetMovement();
-    Transform& transform = m_Character.GetTransform();
     const LucianActionSettings& settings = m_Character.m_ActionSettings.DroneHold;
     const bool isDroneInHand = m_Character.m_Drone.IsInHand();
     Vector3 velocity = Vector3::Zero;
@@ -48,11 +47,11 @@ void LucianActionController::MoveDroneHold(MoveStep& step)
         direction.Normalize();
         velocity = direction * (isDroneInHand ? settings.MaxSpeed : m_LocomotionSpeed);
         // 向きは TurnDegreesPerSecond で移動方向へ回す。
-        Vector3 rotation = transform.GetRotation();
+        Vector3 rotation = m_Character.GetWorldRotation();
         const float maxTurn = DirectX::XMConvertToRadians(settings.TurnDegreesPerSecond) * step.DeltaTime;
         const float turnDelta = std::remainder(std::atan2(-direction.x, -direction.z) - rotation.y, DirectX::XM_2PI);
         rotation.y += std::clamp(turnDelta, -maxTurn, maxTurn);
-        transform.SetRotation(rotation);
+        m_Character.SetWorldRotation(rotation);
     }
     // 上昇中は重力で減速し、FallSpeed より速く落ち始めたらその速さに抑える。
     std::optional<float> verticalVelocity;
@@ -64,7 +63,7 @@ void LucianActionController::MoveDroneHold(MoveStep& step)
     CharacterMovementComponent::MoveRequest request;
     request.HorizontalVelocity = velocity;
     request.VerticalVelocity = verticalVelocity;
-    movement.Update(transform, step.StageCollision, request, step.DeltaTime);
+    movement.Update(m_Character, step.StageCollision, request, step.DeltaTime);
 }
 
 // 接地したら子機を放し、呼び出し元の通常状態選択で、この更新のうちに着地へ移る。

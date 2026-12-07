@@ -89,13 +89,13 @@ bool LucianActionController::BeginHeavyRush(const Vector3& moveDirection)
 
     // ロック先も方向入力もなければ、詰め寄りを始める時点の正面へ進む。
     Vector3 direction = Vector3::TransformNormal(Vector3::Forward,
-        DirectX::SimpleMath::Matrix::CreateRotationY(m_Character.GetTransform().GetRotation().y));
+        DirectX::SimpleMath::Matrix::CreateRotationY(m_Character.GetWorldRotation().y));
     const std::optional<Vector3> target = m_Character.GetLockOnTargetPosition();
     const Vector3 horizontalMoveDirection = Horizontal(moveDirection);
     const bool hasManualDirection = !target && HasDirection(horizontalMoveDirection);
     if (target)
     {
-        const Vector3 toTarget = Horizontal(*target - m_Character.GetTransform().GetPosition());
+        const Vector3 toTarget = Horizontal(*target - m_Character.GetWorldPosition());
         if (toTarget.Length() <= level.RushStopDistance) return false;
         direction = toTarget;
     }
@@ -117,9 +117,9 @@ bool LucianActionController::BeginHeavyRush(const Vector3& moveDirection)
     m_HeavyRushStopDistance = level.RushStopDistance;
     m_HeavyRushSeconds = 0.0f;
     m_IsHeavyRushing = true;
-    Vector3 rotation = m_Character.GetTransform().GetRotation();
+    Vector3 rotation = m_Character.GetWorldRotation();
     rotation.y = std::atan2(-direction.x, -direction.z);
-    m_Character.GetTransform().SetRotation(rotation);
+    m_Character.SetWorldRotation(rotation);
     // 詰め寄りの間だけ出すエフェクト。このPhaseに属させ、振りへ移ってPhaseが変わると止まる。
     if (!level.RushEffect.empty())
     {
@@ -136,7 +136,7 @@ bool LucianActionController::IsHeavyRushArrived() const
     if (m_HeavyRushSeconds * m_HeavyRushSpeed >= m_HeavyRushMaxDistance) return true;
 
     const std::optional<Vector3> target = m_Character.GetLockOnTargetPosition();
-    return target && Horizontal(*target - m_Character.GetTransform().GetPosition()).Length() <= m_HeavyRushStopDistance;
+    return target && Horizontal(*target - m_Character.GetWorldPosition()).Length() <= m_HeavyRushStopDistance;
 }
 
 // ロック中は動く相手へ向け直す。ロックしていなければ開始時の向きのまま一直線に詰める。
@@ -147,14 +147,14 @@ Vector3 LucianActionController::UpdateHeavyRushVelocity(float deltaTime)
     m_HeavyRushSeconds += deltaTime;
     if (const std::optional<Vector3> locked = m_Character.GetLockOnTargetPosition())
     {
-        Vector3 toTarget = Horizontal(*locked - m_Character.GetTransform().GetPosition());
+        Vector3 toTarget = Horizontal(*locked - m_Character.GetWorldPosition());
         if (toTarget.LengthSquared() > 1.0e-6f)
         {
             toTarget.Normalize();
             m_HeavyRushDirection = toTarget;
-            Vector3 rotation = m_Character.GetTransform().GetRotation();
+            Vector3 rotation = m_Character.GetWorldRotation();
             rotation.y = std::atan2(-toTarget.x, -toTarget.z);
-            m_Character.GetTransform().SetRotation(rotation);
+            m_Character.SetWorldRotation(rotation);
         }
     }
     return m_HeavyRushDirection * m_HeavyRushSpeed;

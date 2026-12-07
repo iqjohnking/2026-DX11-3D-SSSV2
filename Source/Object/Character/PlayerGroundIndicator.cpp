@@ -77,7 +77,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
     const float safeDeltaTime = std::isfinite(deltaTime) ? std::max(deltaTime, 0.0f) : 0.0f;
     const CharacterMovementComponent& movement = character->GetMovement();
     // 足元の地面を探す。
-    const Vector3 position = character->GetTransform().GetPosition();
+    const Vector3 position = character->GetWorldPosition();
     EnvironmentSurfaceQuery::SurfaceHit hit;
     const StageCollisionData& collision = CollisionSystem::GetInstance()->CollectStageCollision();
     // 頭上の足場を除き、歩行可否に関係なく足元から下へ最初に当たる面へ表示する。
@@ -109,7 +109,7 @@ void PlayerGroundIndicator::Update(float deltaTime)
     if (m_IsSurfacePresent)
     {
         m_SurfaceNormal = hit.Normal;
-        GetTransform().SetPosition(hit.Position + hit.Normal * m_Settings.SurfaceOffset);
+        SetWorldPosition(hit.Position + hit.Normal * m_Settings.SurfaceOffset);
     }
     m_Angle = std::remainder(m_Angle + m_Settings.RotationRadiansPerSecond * safeDeltaTime, DirectX::XM_2PI);
 }
@@ -133,7 +133,7 @@ void PlayerGroundIndicator::Draw()
         }
         right.Normalize();
         const Vector3 down = m_SurfaceNormal.Cross(right);
-        const Vector3 position = GetTransform().GetPosition();
+        const Vector3 position = GetWorldPosition();
         const Matrix surface(
             right.x,
             right.y,

@@ -205,6 +205,7 @@ namespace
         Require(value.is_object(), "Object definition must be an object.");
         SceneObjectDefinition result;
         result.Id = value.at("id").get<std::string>();
+        result.ParentId = value.value("parentId", std::string{});
         const std::string type = value.at("type").get<std::string>();
         if (type == "StageGround")
         {
@@ -976,6 +977,11 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
             result.Objects.push_back(std::move(definition));
         }
         Require(players == 1, "Level requires exactly one Lucian player.");
+        std::string hierarchyError;
+        if (!result.ValidateTransformHierarchy(hierarchyError))
+        {
+            throw std::runtime_error(hierarchyError);
+        }
         ReadStageMechanisms(document, result);
         const nlohmann::json& camera = document.at("camera");
         Require(camera.is_object(), "camera must be an object.");

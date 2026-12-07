@@ -24,7 +24,7 @@ class TrailRenderer final
 {
 public:
     bool Initialize(std::size_t capacity, const std::shared_ptr<const Shader>& shader, std::string& error);
-    void Draw(std::span<const Vertex3D> vertices, std::span<const TrailDrawRange> ranges);
+    void Draw(std::span<const Vertex3D> vertices, std::span<const TrailDrawRange> ranges, const DirectX::SimpleMath::Matrix& world);
 private:
     std::shared_ptr<const Shader> m_Shader;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;

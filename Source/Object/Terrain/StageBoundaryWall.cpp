@@ -19,16 +19,31 @@ StageBoundaryWall::StageBoundaryWall(const Vector2& min, const Vector2& max)
     const Vector2 size = max - min;
     const float half = kThickness * 0.5f;
     // X 方向の壁は角まで延ばし、四隅に隙間を作らない。
-    const auto addWall = [&](const Vector3& wallCenter, float width, float depth)
+    const auto addWall = [&](std::size_t index, const Vector3& wallCenter, float width, float depth)
     {
         Collider wall;
         wall.type = ColliderType::Stage;
         wall.shape = ColliderShape::OBB;
-        wall.obb = SetOBB(Vector3::Zero, wallCenter, width, height, depth);
-        AddCollider(std::move(wall));
+        m_Walls[index] = {wallCenter, {width, height, depth}, AddCollider(std::move(wall)).GetId()};
     };
-    addWall({min.x - half, centerY, center.y}, kThickness, size.y + kThickness * 2.0f);
-    addWall({max.x + half, centerY, center.y}, kThickness, size.y + kThickness * 2.0f);
-    addWall({center.x, centerY, min.y - half}, size.x, kThickness);
-    addWall({center.x, centerY, max.y + half}, size.x, kThickness);
+    addWall(0, {min.x - half, centerY, center.y}, kThickness, size.y + kThickness * 2.0f);
+    addWall(1, {max.x + half, centerY, center.y}, kThickness, size.y + kThickness * 2.0f);
+    addWall(2, {center.x, centerY, min.y - half}, size.x, kThickness);
+    addWall(3, {center.x, centerY, max.y + half}, size.x, kThickness);
+    OnTransformApplied();
+}
+
+void StageBoundaryWall::OnTransformApplied()
+{
+    const Transform world = GetWorldTransform();
+    const Matrix rotation = world.GetRotationMatrix();
+    for (const Wall& wall : m_Walls)
+    {
+        if (Collider* collider = FindCollider(wall.Id))
+        {
+            const Vector3 center = Vector3::Transform(wall.Center, world.GetMatrix());
+            const Vector3 size = wall.Size * world.GetScale();
+            collider->obb = SetOBB(rotation, center, size.x, size.y, size.z);
+        }
+    }
 }

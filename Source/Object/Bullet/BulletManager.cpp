@@ -78,10 +78,11 @@ void BulletManager::Update(float deltaTime)
         {
             continue;
         }
-        const Segment trace{bullet.Position, bullet.Position + bullet.Velocity * seconds};
+        const Vector3 start = bullet.Pose.GetWorldPosition();
+        const Segment trace{start, start + bullet.Velocity * seconds};
         float stageT = 1.0f;
         const bool isHitStage = CollisionSystem::GetInstance()->RaycastStage(trace, stageT);
-        bullet.Position = Vector3::Lerp(trace.StartPoint, trace.EndPoint, isHitStage ? stageT : 1.0f);
+        bullet.Pose.SetWorldPosition(Vector3::Lerp(trace.StartPoint, trace.EndPoint, isHitStage ? stageT : 1.0f));
         bullet.RemainingSeconds = isHitStage ? 0.0f : bullet.RemainingSeconds - seconds;
         bullet.AnimationTime += seconds;
         if (!bullet.Attack.IsValid() || bullet.Faction == CharacterBase::Faction::Neutral)
@@ -89,14 +90,14 @@ void BulletManager::Update(float deltaTime)
             // 命中判定を提出しない弾は、地形の命中特效をここで出す。
             if (isHitStage)
             {
-                EmitHitEffect(bullet.StyleIndex, bullet.Position, MakeBounceDirection(bullet.Velocity), Vector3::Zero);
+                EmitHitEffect(bullet.StyleIndex, bullet.Pose.GetWorldPosition(), MakeBounceDirection(bullet.Velocity), Vector3::Zero);
             }
             continue;
         }
         CollisionSystem::SweptAttack sweep;
         sweep.Id = bullet.AttackId;
         sweep.Path = trace;
-        sweep.Radius = bullet.Radius;
+        sweep.Radius = bullet.GetWorldRadius();
         sweep.IsHitStage = isHitStage;
         sweep.StageT = stageT;
         sweep.Attack = bullet.Attack;
@@ -130,11 +131,11 @@ void BulletManager::Update(float deltaTime)
                 target->TakeHit({event.OwnCollider.Attack, velocity});
                 knockbackVelocity = target->GetMovement().GetKnockbackVelocity();
             }
-            current->Position = event.OwnCollider.sphere.Center;
+            current->Pose.SetWorldPosition(event.OwnCollider.sphere.Center);
             current->RemainingSeconds = 0.0f;
             current->IsCharacterHit = true;
             // 効果は相手の体の中心軸から、当たった側へ外向きに出す。
-            const HitEffectPlacement placement = PlaceHitEffect(event.OtherCollider, current->Position, MakeBounceDirection(velocity));
+            const HitEffectPlacement placement = PlaceHitEffect(event.OtherCollider, current->Pose.GetWorldPosition(), MakeBounceDirection(velocity));
             EmitHitEffect(current->StyleIndex, placement.Position, placement.Direction, knockbackVelocity);
         };
         // 地形の命中は、手前のキャラクターへの命中が無かった場合だけ特效を出す。
@@ -144,7 +145,7 @@ void BulletManager::Update(float deltaTime)
 
             if (const Bullet* current = FindBullet(id); current && !current->IsCharacterHit)
             {
-                EmitHitEffect(current->StyleIndex, current->Position, MakeBounceDirection(current->Velocity), Vector3::Zero);
+                EmitHitEffect(current->StyleIndex, current->Pose.GetWorldPosition(), MakeBounceDirection(current->Velocity), Vector3::Zero);
             }
         };
         CollisionSystem::GetInstance()->SubmitSweptAttack(std::move(sweep));
@@ -220,8 +221,9 @@ std::optional<std::uint32_t> BulletManager::FindStyle(const std::string& name) c
 
 void BulletManager::Spawn(const Bullet& bullet)
 {
-    const bool isFinite = std::isfinite(bullet.Position.x) && std::isfinite(bullet.Position.y) &&
-        std::isfinite(bullet.Position.z) && std::isfinite(bullet.Velocity.x) &&
+    const Vector3 position = bullet.Pose.GetWorldPosition();
+    const bool isFinite = std::isfinite(position.x) && std::isfinite(position.y) &&
+        std::isfinite(position.z) && std::isfinite(bullet.Velocity.x) &&
         std::isfinite(bullet.Velocity.y) && std::isfinite(bullet.Velocity.z);
     if (!isFinite || !(bullet.RemainingSeconds > 0.0f) || !(bullet.Radius > 0.0f) ||
         bullet.StyleIndex >= m_Styles.size()) return;
@@ -283,8 +285,8 @@ void BulletManager::CollectInstances(BulletBlendMode blendMode)
             continue;
         }
         BulletInstanceData instance;
-        instance.Position = bullet.Position;
-        instance.Radius = bullet.Radius;
+        instance.Position = bullet.Pose.GetWorldPosition();
+        instance.Radius = bullet.GetWorldRadius();
         instance.StyleIndex = bullet.StyleIndex;
         instance.Intensity = bullet.Intensity;
         instance.AnimationTime = bullet.AnimationTime;

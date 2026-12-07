@@ -8,6 +8,7 @@ StageCylinder::StageCylinder(float radius, float height)
     : StageTerrainBase(Color(0.95f, 0.65f, 0.35f, 1.0f)),
       m_Radius(PositiveDimension(radius)), m_Height(PositiveDimension(height))
 {
+    RequireUprightTransform();
     m_Mesh.Create(m_Radius, m_Height);
 }
 
@@ -33,10 +34,10 @@ bool StageCylinder::SetSize(float radius, float height, std::string& error)
 void StageCylinder::NormalizeTransform()
 {
     StageTerrainBase::NormalizeTransform();
-    Vector3 scale = GetTransform().GetScale();
+    Vector3 scale = GetLocalTransform().GetScale();
     // 円柱 Collider は真円なので、横方向は X の拡大率に統一する。
     scale.z = scale.x;
-    GetTransform().SetScale(scale);
+    SetLocalScale(scale);
 }
 
 void StageCylinder::UpdateCollision()
@@ -46,7 +47,7 @@ void StageCylinder::UpdateCollision()
     {
         return;
     }
-    const Transform& transform = GetTransform();
+    const Transform transform = GetWorldTransform();
     collider->shape = ColliderShape::Cylinder;
     collider->cylinder = {transform.GetPosition(), m_Radius * transform.GetScale().x,
                           m_Height * transform.GetScale().y};

@@ -134,7 +134,7 @@ void LucianActionController::MoveAirDash(MoveStep& step)
     request.HorizontalVelocity = velocity;
     request.IsRailAlignRequested = IsAxisConstrained(movement);
     request.VerticalVelocity = kHoldAltitude;
-    movement.Update(m_Character.GetTransform(), step.StageCollision, request, step.DeltaTime);
+    movement.Update(m_Character, step.StageCollision, request, step.DeltaTime);
 }
 
 // 接地したら終える。方向を入れていれば走行へつなぐ。
@@ -158,9 +158,9 @@ void LucianActionController::EnterDash(const Vector3& direction)
     if (m_ActionState == ActionState::DashForward || m_ActionState == ActionState::AirDashForward)
     {
         m_DashDirection = direction;
-        Vector3 rotation = m_Character.GetTransform().GetRotation();
+        Vector3 rotation = m_Character.GetWorldRotation();
         rotation.y = std::atan2(-direction.x, -direction.z);
-        m_Character.GetTransform().SetRotation(rotation);
+        m_Character.SetWorldRotation(rotation);
     }
     else
     {
@@ -174,10 +174,10 @@ void LucianActionController::EnterDash(const Vector3& direction)
         if (HasDirection(axisDirection))
         {
             m_DashDirection = axisDirection;
-            Vector3 rotation = m_Character.GetTransform().GetRotation();
+            Vector3 rotation = m_Character.GetWorldRotation();
             const float yaw = std::atan2(-axisDirection.x, -axisDirection.z);
             rotation.y = (m_ActionState == ActionState::DashBackward || m_ActionState == ActionState::AirDashBackward) ? yaw + DirectX::XM_PI : yaw;
-            m_Character.GetTransform().SetRotation(rotation);
+            m_Character.SetWorldRotation(rotation);
         }
     }
     // 地面を踏み込んで今の速度を止めてから蹴り出す。踏み込みは開始速度によらず同じ長さで、静止からでも溜める。
@@ -227,9 +227,9 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime, const Moveme
             DirectX::XMConvertToRadians(settings->TurnDegreesPerSecond) * deltaTime;
         const float yaw = currentYaw + std::clamp(turnDelta, -maxTurn, maxTurn);
         m_DashDirection = Vector3(-std::sin(yaw), 0.0f, -std::cos(yaw));
-        Vector3 rotation = m_Character.GetTransform().GetRotation();
+        Vector3 rotation = m_Character.GetWorldRotation();
         rotation.y = (m_ActionState == ActionState::DashBackward || m_ActionState == ActionState::AirDashBackward) ? yaw + DirectX::XM_PI : yaw;
-        m_Character.GetTransform().SetRotation(rotation);
+        m_Character.SetWorldRotation(rotation);
     }
     const float start = std::clamp(m_PreviousPhaseSeconds, 0.0f, m_DashEndSeconds);
     const float end = std::clamp(m_PhaseElapsedSeconds, 0.0f, m_DashEndSeconds);
@@ -245,7 +245,7 @@ Vector3 LucianActionController::UpdateDashVelocity(float deltaTime, const Moveme
     else if (CanStopDashWithRunToStop(movementInput.Direction))
     {
         // 素材の速さはモデル空間。Root Motion と同じく Actor の拡縮を掛けてワールドの速さにする。
-        const float stopSpeed = m_Character.m_AnimationController.GetRunToStopStartSpeed() * m_Character.GetTransform().GetScale().x;
+        const float stopSpeed = m_Character.m_AnimationController.GetRunToStopStartSpeed() * m_Character.GetWorldScale().x;
         endSpeed = std::min(stopSpeed, settings->MaxSpeed);
     }
     else if (IsAirAction(m_ActionState))

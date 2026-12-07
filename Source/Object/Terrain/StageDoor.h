@@ -21,13 +21,16 @@ public:
     void FinishOpening();
     bool IsOpen() const { return m_State == State::Open; }
     bool HasStartedOpening() const { return m_State != State::Closed; }
-#if defined(_DEBUG)
     void SetClosedTransform(const Transform& transform);
+#if defined(_DEBUG)
+    Transform GetEditedLocalTransform(const Transform& closedTransform) const;
 #endif
 
 private:
     enum class State { Closed, Opening, Open };
+    void OnTransformParentChanged(const Transform& oldParentWorld, const Transform& newParentWorld) override;
     void Place(float progress);
+    Transform GetOpeningTransform(const Transform& closedTransform, float progress) const;
 
     StageDoorDefinition m_Definition;
     std::vector<std::unique_ptr<ParticleEffect>> m_SmokeEffects;

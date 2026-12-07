@@ -68,7 +68,7 @@ public:
     void BeginFrame();
     void Update();
     // 移動や AI が、現在の有効な地形だけを問い合わせる。
-    // 返す参照は、フレーム中なら Update の終わりまで、フレーム外なら次にこの関数か RaycastStage を呼ぶまで有効（どちらも地形を集め直す）。
+    // 返す参照は共有キャッシュ。地形の姿勢変更後の問い合わせやフレーム外の問い合わせで内容が更新される。
     const StageCollisionData& CollectStageCollision() const;
     bool RaycastStage(const Segment& segment, float& outHitT) const;
     // 通常の検索は Trigger も含む。移動用の検索では false を指定する。
@@ -108,8 +108,7 @@ private:
     static PendingPair MakePendingPair(const ObjectManager& objects, CollisionPair& pair, CollisionEventType type);
     // 全オブジェクトから有効な地形 Collider を集め、移動用の形状も作り直す。
     void RebuildStageCache() const;
-    // BeginFrame から Update の終わりまでは、BeginFrame で集めた地形を使い回す。
-    // フレーム中は地形が動かないため。フレーム外（初期化・編集）では呼ぶたびに集め直す。
+    // フレーム中は地形を使い回し、親から受け継ぐ姿勢が変わったときだけ集め直す。
     void EnsureStageCache() const;
     void Notify(CollisionPair& pair, CollisionEventType type, ObjectBase& receiver, ObjectBase* other, bool isFirst);
     ObjectManager& m_Objects;
@@ -118,6 +117,7 @@ private:
     // 地形の写し。RaycastStage は m_StageColliders を、移動は m_StageData を読む。
     mutable std::vector<Collider> m_StageColliders;
     mutable StageCollisionData m_StageData;
+    mutable std::uint64_t m_CachedStageTransformRevision = 0;
     bool m_IsStageCached = false;
     std::vector<SweptAttack> m_SweptAttacks;
     std::unordered_map<std::uint64_t, Vector3> m_BodyStartPositions;

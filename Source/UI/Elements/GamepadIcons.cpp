@@ -267,7 +267,7 @@ void GamepadIcons::DrawTexture(const std::shared_ptr<const Texture>& texture, co
     if (!m_Sprite || !texture) return;
     if (!m_Sprite->SetSize({size, size}) || !m_Sprite->SetColor({1.0f, 1.0f, 1.0f, opacity})) return;
     m_Sprite->SetTexture(texture);
-    m_Sprite->GetTransform().SetPosition({center.x, center.y, 0.0f});
+    m_Sprite->SetWorldPosition({center.x, center.y, 0.0f});
     m_Sprite->Draw();
 }
 

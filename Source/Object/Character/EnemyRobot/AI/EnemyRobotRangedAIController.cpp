@@ -32,7 +32,7 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
     float distance = 0.0f;
     if (targetPosition)
     {
-        toward = *targetPosition - m_Character.GetTransform().GetPosition();
+        toward = *targetPosition - m_Character.GetWorldPosition();
         toward.y = 0.0f;
         distance = toward.Length();
     }
@@ -122,12 +122,12 @@ std::optional<Vector3> EnemyRobotRangedAIController::FindTargetPosition() const
     const std::shared_ptr<CharacterBase> target = m_Target.lock();
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
 
-    return target->GetTransform().GetPosition();
+    return target->GetWorldPosition();
 }
 
 bool EnemyRobotRangedAIController::IsAimed(const Vector3& direction) const
 {
     const float wantedYaw = std::atan2(-direction.x, -direction.z);
-    const float angle = std::remainder(wantedYaw - m_Character.GetTransform().GetRotation().y, DirectX::XM_2PI);
+    const float angle = std::remainder(wantedYaw - m_Character.GetWorldRotation().y, DirectX::XM_2PI);
     return std::abs(angle) <= m_Shooting.AimTolerance;
 }

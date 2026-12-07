@@ -25,7 +25,7 @@ void LucianActionController::EnterSwordAttack(const Vector3& direction)
     // 接続入力の方向へ、TurnSeconds を使って旋回する。
     if (hasDirection)
     {
-        m_AttackTurnStartYaw = m_Character.GetTransform().GetRotation().y;
+        m_AttackTurnStartYaw = m_Character.GetWorldRotation().y;
         m_AttackTurnTargetYaw = m_AttackTurnStartYaw + std::remainder(
             std::atan2(-direction.x, -direction.z) - m_AttackTurnStartYaw,
             DirectX::XM_2PI);
@@ -58,9 +58,9 @@ Vector3 LucianActionController::UpdateAttackTurnAndVelocity(float speed, float d
 
         const float seconds = settings->TurnSeconds;
         m_AttackTurnProgress = (seconds > 0.0f) ? std::min(m_AttackTurnProgress + deltaTime / seconds, 1.0f) : 1.0f;
-        Vector3 rotation = m_Character.GetTransform().GetRotation();
+        Vector3 rotation = m_Character.GetWorldRotation();
         rotation.y = m_AttackTurnStartYaw + (m_AttackTurnTargetYaw - m_AttackTurnStartYaw) * m_AttackTurnProgress;
-        m_Character.GetTransform().SetRotation(rotation);
+        m_Character.SetWorldRotation(rotation);
     }
     // 壁に阻まれた距離は持ち越さず、この区間の速度だけを返す。
     return m_AttackMoveDirection * speed;
@@ -83,19 +83,18 @@ void LucianActionController::ApplySpinRotation(bool isEased)
         // 回転の始めと終わりをゆっくりにし、中間で最も速くする。
         spinProgress = spinProgress * spinProgress * (3.0f - 2.0f * spinProgress);
     }
-    Transform& transform = m_Character.GetTransform();
-    Vector3 rotation = transform.GetRotation();
+    Vector3 rotation = m_Character.GetWorldRotation();
     rotation.y = m_ActionStartYaw + DirectX::XM_2PI * phase->SpinTurns * spinProgress;
-    transform.SetRotation(rotation);
+    m_Character.SetWorldRotation(rotation);
 }
 
 // 回転を終えたときの向き。moveDirection（ワールド座標）があればその方向、なければ開始時の向きへ揃え、
 // 回転途中の角度を残さない。
 void LucianActionController::FaceSpinExit(const Vector3& moveDirection)
 {
-    Vector3 rotation = m_Character.GetTransform().GetRotation();
+    Vector3 rotation = m_Character.GetWorldRotation();
     rotation.y = HasDirection(moveDirection) ? std::atan2(-moveDirection.x, -moveDirection.z) : m_ActionStartYaw;
-    m_Character.GetTransform().SetRotation(rotation);
+    m_Character.SetWorldRotation(rotation);
 }
 
 // 空中攻撃は回転前の向き、回転派生は直進する方向（回り終えたときに向く方向）。それ以外は現在の向き。
@@ -109,7 +108,7 @@ float LucianActionController::GetFollowYaw() const
     {
         return m_ActionStartYaw;
     }
-    return m_Character.GetTransform().GetRotation().y;
+    return m_Character.GetWorldRotation().y;
 }
 
 // 攻撃の前進窓の中で、指定した再生位置までに進む距離。

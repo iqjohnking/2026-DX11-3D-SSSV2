@@ -181,7 +181,7 @@ void CharacterBodyPush::Resolve(std::span<Body> bodies, const StageCollisionData
             }
             // 多数の接触の和で飛ばないよう、最大の一接触分までに抑える。
             body.Correction *= std::min(1.0f, body.MaxCorrection / length);
-            Transform transform = body.Character->GetTransform();
+            Transform transform = body.Character->GetWorldTransform();
             transform.SetPosition(transform.GetPosition() + body.Offset);
             const Vector3 correction = body.Character->GetMovement().ConstrainBodyPush(transform, stage, body.Correction);
             body.Offset += correction;

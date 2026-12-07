@@ -87,7 +87,7 @@ void LockOnUI::DrawFrame(Renderer& renderer, const Camera& camera, const Vector3
     const Color color = Color::Lerp(m_Settings.StartColor, m_Settings.LockedColor, progress);
     if (!m_Frame.SetSize({size, size}) || !m_Frame.SetColor(ColorSpace::SrgbToLinear(color))) return;
 
-    m_Frame.GetTransform().SetPosition({screen->x, screen->y, 0.0f});
-    m_Frame.GetTransform().SetRotation({0.0f, 0.0f, DirectX::XMConvertToRadians(m_Settings.RotationDegrees * progress)});
+    m_Frame.SetWorldPosition({screen->x, screen->y, 0.0f});
+    m_Frame.SetWorldRotation({0.0f, 0.0f, DirectX::XMConvertToRadians(m_Settings.RotationDegrees * progress)});
     m_Frame.Draw();
 }

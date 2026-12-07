@@ -171,7 +171,7 @@ void LucianActionController::ApplyMovement(
             // 走行との混合中：混合中の姿勢の腰（原地で揺れる走行の腰が混ざる）を Root Motion にすると、
             // 速さが一度 0 近くまで落ちてから滑り出す。放したときの速さから素材の出だしの速さへ滑らかに減速して運ぶ。
             // 腰は混合の初めの位置に固定されたまま（LucianAnimationController::CorrectPose）。素材の移動は使わない。
-            const float stopSpeed = animationController.GetRunToStopStartSpeed() * m_Character.GetTransform().GetScale().x;
+            const float stopSpeed = animationController.GetRunToStopStartSpeed() * m_Character.GetWorldScale().x;
             const float progress = animationController.GetTransitionProgress();
             const float smooth = progress * progress * (3.0f - 2.0f * progress);
             velocity = m_RunToStopCarryDirection * (m_RunToStopCarrySpeed + (stopSpeed - m_RunToStopCarrySpeed) * smooth);
@@ -218,7 +218,7 @@ void LucianActionController::ApplyMovement(
     request.CanFallOffLedge = canFallOffLedge;
     request.IsRailAlignRequested = isRailAlignRequested;
     request.CanJumpAfterLedge = m_JumpGraceRemainingSeconds > 0.0f;
-    movement.Update(m_Character.GetTransform(), stageCollision, request, deltaTime);
+    movement.Update(m_Character, stageCollision, request, deltaTime);
     // ----- 移動後の後始末 -----
     m_IsDoubleJumpRequested = false;
     ResetAirAbilitiesIfGrounded();
@@ -440,7 +440,7 @@ void LucianActionController::PrepareRunToStop(Animation currentAnimation, const 
         m_PhaseElapsedSeconds = m_PreviousPhaseSeconds = std::max(0.0f,
             (animationController.GetClipRatio() - nextPhaseSettings->Playback.StartClipRatio) * animationController.GetFullClipSeconds(Animation::RunToStop));
     }
-    m_ActionStartYaw = m_Character.GetTransform().GetRotation().y;
+    m_ActionStartYaw = m_Character.GetWorldRotation().y;
     // 走行（放す途中の Walk も）から入るときは、混合の間を今の速さで運ぶ。
     // 前方回避からは回避自身が出だしの速さまで減速済みで、先行表示も済んでいるため運ばない。
     m_IsRunToStopCarrying = currentAnimation == Animation::Run || currentAnimation == Animation::Walk;
@@ -487,7 +487,7 @@ Vector3 LucianActionController::UpdateMoveInputVelocity(const MovementInput& mov
     Vector3 direction = movementInput.Direction;
     direction.y = 0.0f;
     direction.Normalize();
-    Vector3 rotation = m_Character.GetTransform().GetRotation();
+    Vector3 rotation = m_Character.GetWorldRotation();
     const float targetYaw = std::atan2(-direction.x, -direction.z);
     const float maxTurn = DirectX::XMConvertToRadians(groundSpeed.TurnDegreesPerSecond) * deltaTime;
     float movementYaw = targetYaw;
@@ -516,7 +516,7 @@ Vector3 LucianActionController::UpdateMoveInputVelocity(const MovementInput& mov
     }
     // 2D の軸上では途中の向きでカメラ正面・背面を向かないよう、軸の方向へ即座にそろえる。
     rotation.y = isAxisConstrained ? movementYaw : rotation.y + std::clamp(facingDelta, -maxTurn * 2.0f, maxTurn * 2.0f);
-    m_Character.GetTransform().SetRotation(rotation);
+    m_Character.SetWorldRotation(rotation);
     if (movement.IsGrounded() && isAxisConstrained)
     {
         const float remainingYaw = std::remainder(targetYaw - rotation.y, DirectX::XM_2PI);

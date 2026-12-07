@@ -39,7 +39,7 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
         return false;
     }
     m_Player = player;
-    m_InitialTransform = player->GetTransform();
+    m_InitialTransform = player->GetWorldTransform();
     player->GetModelAppearance().Outline = m_Settings.Outline;
     player->SetEquipmentOutlines(m_Settings.Outline, m_Settings.Outline);
     player->SetFaceSDFEnabled(false);
@@ -264,7 +264,7 @@ void TitleShowcaseScene::UpdateCamera(const LucianCharacter& player, float realD
     m_OrbitRadians = std::fmod(m_OrbitRadians + DirectX::XMConvertToRadians(m_Settings.OrbitDegreesPerSecond) * realDeltaTime, DirectX::XM_2PI);
     const float pitch = DirectX::XMConvertToRadians(m_Settings.PitchDegrees);
     const float radius = m_Settings.CameraDistance * std::cos(pitch);
-    const Vector3 target = player.GetTransform().GetPosition() + m_Settings.TargetOffset;
+    const Vector3 target = player.GetWorldPosition() + m_Settings.TargetOffset;
     const Vector3 offset(std::sin(m_OrbitRadians) * radius,
         m_Settings.CameraDistance * std::sin(pitch), -std::cos(m_OrbitRadians) * radius);
     cameras->GetCamera().SetView(target + offset, target);

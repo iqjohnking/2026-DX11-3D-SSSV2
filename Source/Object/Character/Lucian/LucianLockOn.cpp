@@ -97,7 +97,7 @@ bool LucianLockOn::IsCandidate(const CharacterBase& targetCharacter, float maxDi
     if (!targetCharacter.IsAlive()) return false;
     if (!m_Character.IsEnemyOf(targetCharacter)) return false;
 
-    const float playerDistance = Vector3::Distance(m_Character.GetTransform().GetPosition(), targetCharacter.GetTransform().GetPosition());
+    const float playerDistance = Vector3::Distance(m_Character.GetWorldPosition(), targetCharacter.GetWorldPosition());
     return playerDistance <= maxDistance;
 }
 

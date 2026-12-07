@@ -25,7 +25,7 @@ void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision,
     // 被弾・死亡中も重力と地形衝突は継続する。
     CharacterMovementComponent::MoveRequest request;
     request.HorizontalVelocity = velocity;
-    m_Character.GetMovement().Update(m_Character.GetTransform(), collision, request, deltaTime);
+    m_Character.GetMovement().Update(m_Character, collision, request, deltaTime);
 }
 
 // ===== 細部 =====
@@ -162,8 +162,7 @@ Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotAc
 {
     if ((!m_MoveTarget && !m_MoveDirection) || deltaTime <= 0.0f) return Vector3::Zero;
 
-    Transform& transform = m_Character.GetTransform();
-    Vector3 toward = m_MoveDirection ? *m_MoveDirection : *m_MoveTarget - transform.GetPosition();
+    Vector3 toward = m_MoveDirection ? *m_MoveDirection : *m_MoveTarget - m_Character.GetWorldPosition();
     toward.y = 0.0f;
     const float distance = toward.Length();
     if (distance <= 1.0e-6f) return Vector3::Zero;
@@ -185,7 +184,7 @@ void EnemyRobotActionControllerBase::FaceMoveTarget(float maxAngle)
 {
     if (!m_MoveTarget || maxAngle <= 0.0f) return;
 
-    Vector3 toward = *m_MoveTarget - m_Character.GetTransform().GetPosition();
+    Vector3 toward = *m_MoveTarget - m_Character.GetWorldPosition();
     toward.y = 0.0f;
     const float distance = toward.Length();
     if (distance <= 1.0e-6f) return;
@@ -195,10 +194,9 @@ void EnemyRobotActionControllerBase::FaceMoveTarget(float maxAngle)
 
 void EnemyRobotActionControllerBase::RotateToward(const Vector3& direction, float maxAngle)
 {
-    Transform& transform = m_Character.GetTransform();
-    Vector3 rotation = transform.GetRotation();
+    Vector3 rotation = m_Character.GetWorldRotation();
     const float wantedYaw = std::atan2(-direction.x, -direction.z);
     const float angle = std::remainder(wantedYaw - rotation.y, DirectX::XM_2PI);
     rotation.y += std::clamp(angle, -maxAngle, maxAngle);
-    transform.SetRotation(rotation);
+    m_Character.SetWorldRotation(rotation);
 }

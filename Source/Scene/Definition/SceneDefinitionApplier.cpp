@@ -1,5 +1,7 @@
 ﻿#include "Scene/Definition/SceneDefinitionApplier.h"
 
+#include <set>
+
 #if defined(_DEBUG)
 #include <algorithm>
 #include <memory>
@@ -147,6 +149,7 @@ namespace
 
 bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& definition, const std::shared_ptr<const Texture>& groundIndicatorTexture, std::string& error)
 {
+    if (!definition.ValidateTransformHierarchy(error)) return false;
     Clear();
     m_Definition = definition;
     // 外輪郭の読み込み失敗では場面を止めず、外輪郭なしで続けて報告する。
@@ -176,7 +179,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
             {
                 continue;
             }
-            if (!CreateObject(game, object, error))
+            if (!CreateObject(game, definition, object, error))
             {
                 error = object.Id + ": " + error;
                 return false;
@@ -184,6 +187,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
         }
         game.GetObjectManager().ApplyPendingObjects();
     }
+    if (!ApplyTransformHierarchy(game.GetObjectManager(), definition, error)) return false;
     if (definition.Boundary)
     {
         game.GetObjectManager().Add(std::make_shared<StageBoundaryWall>(definition.Boundary->Min, definition.Boundary->Max));
@@ -260,7 +264,7 @@ bool SceneDefinitionApplier::RejectChanges(SceneDefinition& accepted, const std:
 {
     m_Definition = std::move(accepted);
     ++m_ObjectRevision;
-    error = id + ": " + error;
+    if (!id.empty()) error = id + ": " + error;
     return false;
 }
 
@@ -280,39 +284,111 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
         error = "Reload the stage to change backgroundColor, skyboxTexture, wind or boundary.";
         return false;
     }
-    // ----- 追加と変更 -----
-    // 複数操作が重なっても、成功した変更だけを配置に残す。
+    if (!definition.ValidateTransformHierarchy(error)) return false;
+    // 作り直す物体は候補として登録し、親子関係の確定まで古い物体も保持する。
+    ObjectManager& objects = game.GetObjectManager();
+    const std::size_t pendingStart = objects.GetPendingObjectCount();
+    const auto previousBindings = m_Objects;
     SceneDefinition accepted = m_Definition;
-    // 幾何の再作成が失敗した場合、対象オブジェクトの以前のモデルは各 setter が保持する。
+    const auto reject = [&](const std::string& id)
+    {
+        objects.CancelPendingObjectsFrom(pendingStart);
+        m_Objects = previousBindings;
+        objects.SynchronizeTransforms();
+        return RejectChanges(accepted, id, error);
+    };
     for (const SceneObjectDefinition& next : definition.Objects)
     {
         const SceneObjectDefinition* previous = m_Definition.FindObject(next.Id);
         if (!previous)
         {
-            if (!CreateObject(game, next, error))
-            {
-                return RejectChanges(accepted, next.Id, error);
-            }
-            accepted.Objects.push_back(next);
+            if (!CreateObject(game, definition, next, error)) return reject(next.Id);
             continue;
         }
-        if (!ApplyObjectChange(game, next, *previous, accepted, error))
+        if (!ApplyObjectChange(game, definition, next, *previous, accepted, error)) return reject(next.Id);
+    }
+
+    std::vector<std::shared_ptr<ObjectBase>> retired;
+    std::vector<ObjectManager::TransformPlacement> placements;
+    for (const auto& [id, binding] : previousBindings)
+    {
+        const std::shared_ptr<ObjectBase> old = binding.Object.lock();
+        if (!old || old->IsDestroyRequested()) continue;
+        if (!definition.FindObject(id) || old != FindObject(id))
         {
-            return RejectChanges(accepted, next.Id, error);
+            retired.push_back(old);
+            if (old->GetTransformParent())
+            {
+                placements.push_back({old.get(), nullptr, old->GetWorldTransform(), false});
+            }
         }
     }
-    // ----- 削除 -----
+
+    // 親を先に並べ、配置変更時の回呼もこの順で実行する。
+    struct DoorEdit
+    {
+        StageDoor* Door;
+        Transform Closed;
+    };
+    std::vector<DoorEdit> doorEdits;
+    std::set<std::string> planned;
+    const auto planPlacement = [&](auto&& self, const SceneObjectDefinition& next) -> void
+    {
+        if (!planned.insert(next.Id).second) return;
+        if (const SceneObjectDefinition* parentPlacement = definition.FindObject(next.ParentId))
+        {
+            self(self, *parentPlacement);
+        }
+        const std::shared_ptr<ObjectBase> object = FindObject(next.Id);
+        if (!object) return;
+        const std::shared_ptr<ObjectBase> parent = next.ParentId.empty() ? nullptr : FindObject(next.ParentId);
+        const std::shared_ptr<const ObjectBase> oldParent = object->GetTransformParent();
+        if (!parent && !next.ParentId.empty())
+        {
+            // プレイ中に親が消えた物体は、今いる場所で独立させる。
+            if (oldParent) placements.push_back({object.get(), nullptr, object->GetWorldTransform(), false});
+            return;
+        }
+
+        const SceneObjectDefinition* previous = m_Definition.FindObject(next.Id);
+        const auto oldBinding = previousBindings.find(next.Id);
+        const bool isNew = oldBinding == previousBindings.end() || oldBinding->second.Object.lock() != object;
+        const bool hasPlacementChanged = previous && (previous->ParentId != next.ParentId ||
+            !IsSameTransform(previous->InitialTransform, next.InitialTransform));
+        if (oldParent == parent && (!hasPlacementChanged || isNew)) return;
+
+        if (hasPlacementChanged || isNew || !oldParent)
+        {
+            Transform local = next.InitialTransform;
+            if (auto* door = dynamic_cast<StageDoor*>(object.get()))
+            {
+                local = door->GetEditedLocalTransform(next.InitialTransform);
+                doorEdits.push_back({door, next.InitialTransform});
+            }
+            placements.push_back({object.get(), parent, local});
+            return;
+        }
+        // 親の描画資源だけを作り直したときは、ゲーム中に動いた子のローカル姿勢を保つ。
+        placements.push_back({object.get(), parent, object->GetLocalTransform(), false});
+    };
+    for (const SceneObjectDefinition& next : definition.Objects)
+    {
+        planPlacement(planPlacement, next);
+    }
+    if (!objects.ApplyTransformPlacements(placements, error)) return reject({});
+    for (const DoorEdit& edit : doorEdits)
+    {
+        edit.Door->SetClosedTransform(edit.Closed);
+    }
+    for (const std::shared_ptr<ObjectBase>& old : retired)
+    {
+        objects.Remove(*old);
+    }
     for (const SceneObjectDefinition& previous : m_Definition.Objects)
     {
-        if (!definition.FindObject(previous.Id))
-        {
-            if (std::shared_ptr<ObjectBase> object = FindObject(previous.Id))
-            {
-                game.GetObjectManager().Remove(*object);
-            }
-            m_Objects.erase(previous.Id);
-        }
+        if (!definition.FindObject(previous.Id)) m_Objects.erase(previous.Id);
     }
+    objects.SynchronizeTransforms();
     // ----- カメラ -----
     if (definition.CameraPosition != m_Definition.CameraPosition || definition.CameraTarget != m_Definition.CameraTarget)
     {
@@ -386,7 +462,7 @@ const SceneObjectAppearanceSettings* SceneDefinitionApplier::GetDefaultAppearanc
 }
 
 // 既存オブジェクト一つ分の変更を反映し、受け付けた内容を accepted に書く。断る変更では error を設定して false を返す。
-bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneObjectDefinition& next,
+bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneDefinition& definition, const SceneObjectDefinition& next,
     const SceneObjectDefinition& previous, SceneDefinition& accepted, std::string& error)
 {
     const bool isPlatformToDoor = previous.Type == SceneObjectType::StagePlatform && next.Type == SceneObjectType::StageDoor;
@@ -415,8 +491,8 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneObjectDefi
     if (isPlatformToDoor || next.Door != previous.Door || next.IsCollisionOnly != previous.IsCollisionOnly ||
         next.PlatformAtlas.has_value() != previous.PlatformAtlas.has_value())
     {
-        // 描画資源が切り替わる時だけ作り直す。失敗時は元の足場を残す。
-        if (!CreateObject(game, next, error)) return false;
+        // 描画資源や建物の衝突形状が変わる場合は作り直す。失敗時は元の物体を残す。
+        if (!CreateObject(game, definition, next, error)) return false;
         if (!isPlatformToDoor && next.Type == SceneObjectType::StageDoor && static_cast<StageDoor&>(*object).HasStartedOpening())
         {
             if (const std::shared_ptr<StageDoor> door = std::dynamic_pointer_cast<StageDoor>(FindObject(next.Id)))
@@ -424,27 +500,11 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneObjectDefi
                 door->FinishOpening();
             }
         }
-        game.GetObjectManager().Remove(*object);
-        if (SceneObjectDefinition* saved = accepted.FindObject(next.Id))
-        {
-            *saved = next;
-        }
         return true;
     }
     if (!IsSameGeometry(next, previous) && !ResizeObject(*object, next, error))
     {
         return false;
-    }
-    if (!IsSameTransform(next.InitialTransform, previous.InitialTransform))
-    {
-        if (next.Type == SceneObjectType::StageDoor)
-        {
-            static_cast<StageDoor&>(*object).SetClosedTransform(next.InitialTransform);
-        }
-        else
-        {
-            object->SetTransform(next.InitialTransform);
-        }
     }
     if (next.IsActive != previous.IsActive)
     {
@@ -462,6 +522,8 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneObjectDefi
     if (SceneObjectDefinition* saved = accepted.FindObject(next.Id))
     {
         *saved = next;
+        saved->ParentId = previous.ParentId;
+        saved->InitialTransform = previous.InitialTransform;
     }
     return true;
 }
@@ -472,12 +534,54 @@ std::shared_ptr<PlayableCharacterBase> SceneDefinitionApplier::GetPlayer() const
     return std::dynamic_pointer_cast<PlayableCharacterBase>(FindObject(m_Definition.PlayerId));
 }
 
+bool SceneDefinitionApplier::ApplyTransformHierarchy(ObjectManager& objects, const SceneDefinition& definition, std::string& error)
+{
+    // 登録順は変えず、親の姿勢だけ先に確定する。
+    std::set<std::string> applied;
+    const auto apply = [&](auto&& self, const SceneObjectDefinition& placement) -> bool
+    {
+        if (applied.contains(placement.Id)) return true;
+        const SceneObjectDefinition* parentPlacement = placement.ParentId.empty() ? nullptr : definition.FindObject(placement.ParentId);
+        if (parentPlacement && !self(self, *parentPlacement)) return false;
+        const std::shared_ptr<ObjectBase> child = FindObject(placement.Id);
+        const std::shared_ptr<ObjectBase> parent = parentPlacement ? FindObject(parentPlacement->Id) : nullptr;
+        if (child && child->GetTransformParent() != parent)
+        {
+            if (!objects.SetTransformParent(*child, parent, ObjectManager::ReparentMode::KeepWorld))
+            {
+                error = "Object " + placement.Id + ": could not apply parentId.";
+                return false;
+            }
+            if (parent || placement.ParentId.empty())
+            {
+                if (StageDoor* door = dynamic_cast<StageDoor*>(child.get()))
+                {
+                    door->SetClosedTransform(placement.InitialTransform);
+                }
+                else if (!child->SetLocalTransform(placement.InitialTransform))
+                {
+                    error = "Object " + placement.Id + ": could not apply local transform.";
+                    return false;
+                }
+            }
+        }
+        applied.insert(placement.Id);
+        return true;
+    };
+    for (const SceneObjectDefinition& placement : definition.Objects)
+    {
+        if (!apply(apply, placement)) return false;
+    }
+    return true;
+}
+
 // オブジェクトの種類に応じて生成・初期化し、配置された外観と有効状態を設定する。
-bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinition& definition, std::string& error)
+bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& scene, const SceneObjectDefinition& definition, std::string& error)
 {
     ObjectManager& objects = game.GetObjectManager();
     std::shared_ptr<ObjectBase> object;
     std::shared_ptr<StageTerrainBase> terrain;
+    const Transform initialWorld = scene.GetObjectWorldTransform(definition);
     switch (definition.Type)
     {
     case SceneObjectType::StageGround:
@@ -514,7 +618,9 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     {
         const std::shared_ptr<StageDoor> door = std::make_shared<StageDoor>(definition.Size.x, definition.Size.y,
             definition.Size.z, definition.PlatformAtlas);
-        if (!door->InitializeDoor(definition, error)) return false;
+        SceneObjectDefinition initial = definition;
+        initial.InitialTransform = initialWorld;
+        if (!door->InitializeDoor(initial, error)) return false;
         terrain = door;
         break;
     }
@@ -530,7 +636,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     {
         std::shared_ptr<StageBuilding> building = std::make_shared<StageBuilding>(definition.BuildingIndex);
         ApplyCameraInteraction(*building, definition);
-        building->SetTransform(definition.InitialTransform);
+        building->SetWorldTransform(initialWorld);
         if (!building->Initialize(error)) return false;
         object = building;
         break;
@@ -539,7 +645,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     {
         std::shared_ptr<GoalObject> goal = std::make_shared<GoalObject>(definition.Size, GetPlayer());
         ApplyCameraInteraction(*goal, definition);
-        goal->SetTransform(definition.InitialTransform);
+        goal->SetWorldTransform(initialWorld);
         if (!goal->Initialize(error)) return false;
 
         object = goal;
@@ -549,7 +655,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     {
         std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>();
         ApplyCameraInteraction(*player, definition);
-        player->SetTransform(definition.InitialTransform);
+        player->SetWorldTransform(initialWorld);
         if (!player->Initialize(error)) return false;
 
         object = player;
@@ -568,7 +674,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
             enemy = std::make_shared<EnemyRobotRanged>(GetPlayer());
         }
         ApplyCameraInteraction(*enemy, definition);
-        enemy->SetTransform(definition.InitialTransform);
+        enemy->SetWorldTransform(initialWorld);
         if (!enemy->Initialize(error)) return false;
 
         object = enemy;
@@ -578,7 +684,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneObjectDefinitio
     if (terrain)
     {
         ApplyCameraInteraction(*terrain, definition);
-        terrain->SetTransform(definition.InitialTransform);
+        terrain->SetWorldTransform(initialWorld);
         const TerrainBlendSettings* blend = definition.TerrainBlend.has_value() ? &*definition.TerrainBlend : nullptr;
         const bool hasAtlas = definition.PlatformAtlas.has_value();
         const std::string texturePath = hasAtlas ? PlatformAtlasSettings::kTexturePath : definition.DiffuseTexture;

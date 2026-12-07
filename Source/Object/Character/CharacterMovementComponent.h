@@ -5,6 +5,7 @@
 #include "Object/Character/AreaMovementSettings.h"
 
 class Transform;
+class ObjectBase;
 struct StageCollisionData;
 
 // キャラクターの重力・接地・地形との移動解算。入力・カメラ・アニメーションは扱わない。
@@ -54,10 +55,10 @@ public:
         // 動作側が離地直後の地上ジャンプを許可した場合に指定する。
         bool CanJumpAfterLedge = false;
     };
-    void Update(Transform& transform, const StageCollisionData& collision, MoveRequest request, float deltaTime);
+    void Update(ObjectBase& object, const StageCollisionData& collision, MoveRequest request, float deltaTime);
     // 地形だけで補正量を制限する。入力速度・外力時間・着地イベントは更新しない。
     Vector3 ConstrainBodyPush(const Transform& transform, const StageCollisionData& collision, const Vector3& displacement) const;
-    void SyncBodyPosition(Transform& transform, const StageCollisionData& collision);
+    void SyncBodyPosition(ObjectBase& object, const StageCollisionData& collision);
 
     // ===== 終了 =====
     void StopLift();
@@ -116,7 +117,7 @@ private:
     void ApplyLaunch(MovementStep& step, const MoveRequest& request, float deltaTime);
     RailMove FindRailMove(const Vector3& position, const Vector3& horizontalVelocity) const;
     void StepPhysics(MovementStep& step, const MoveRequest& request, const RailMove& railMove, bool isHovering, float stepSeconds);
-    void CommitStep(Transform& transform, const MovementStep& step, float deltaTime);
+    void CommitStep(ObjectBase& object, const MovementStep& step, float deltaTime);
 
     Settings m_Settings{};
     float m_LiftHeight = 0.0f;

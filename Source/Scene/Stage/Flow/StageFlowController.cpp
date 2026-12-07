@@ -92,7 +92,7 @@ bool StageFlowController::BeginVictoryPresentation()
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!player || !player->IsAlive() || !player->CanBeginVictory(m_VictorySettings.Animation) || !cameras) return false;
 
-    if (!cameras->BeginVictory(player->GetTransform().GetWorldMatrix(), m_VictorySettings.Camera))
+    if (!cameras->BeginVictory(player->GetWorldMatrix(), m_VictorySettings.Camera))
     {
         OutputDebugStringA("Victory presentation could not be started: camera failed.\n");
         return false;

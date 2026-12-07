@@ -64,7 +64,7 @@ void LucianActionController::MoveAirAttack(MoveStep& step)
     CharacterMovementComponent::MoveRequest request;
     request.HorizontalVelocity = velocity;
     request.VerticalVelocity = verticalVelocity;
-    movement.Update(m_Character.GetTransform(), step.StageCollision, request, step.DeltaTime);
+    movement.Update(m_Character, step.StageCollision, request, step.DeltaTime);
 }
 
 // 回転中に接地したら中断し、この更新で着地へ移る。着地の向きは移動入力の方向（ワールド座標）へ揃える。
