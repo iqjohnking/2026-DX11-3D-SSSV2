@@ -349,11 +349,28 @@ namespace
             const std::shared_ptr<ObjectBase> object = objects.FindObject(entry.Id);
             if (!object || !object->IsActive()) continue;
 
+            if (entry.Type == SceneObjectType::StageBuilding && !entry.IsCollisionEnabled)
+            {
+                // 衝突形状を読み込まない建物は、配置プレビューと同じモデルの外枠で選ぶ。
+                SceneObjectDefinition preview = entry;
+                preview.InitialTransform = object->GetWorldTransform();
+                const Collider bounds = MakePreviewCollider(preview);
+                float hitT = 1.0f;
+                if (IntersectSegment(ray, bounds, hitT) && hitT < nearest)
+                {
+                    nearest = hitT;
+                    selectedId = entry.Id;
+                }
+                continue;
+            }
+
             // シミュレーションを止めていても、編集後の親の姿勢で選択する。
             object->SynchronizeInheritedTransform();
             for (const Collider& collider : object->GetColliders())
             {
-                if (!collider.IsEnabled || collider.type == ColliderType::Hitbox || collider.type == ColliderType::Hurtbox) continue;
+                // 無効にした地形の形状も、エディターの選択には使う。
+                if (!collider.IsEnabled && entry.IsCollisionEnabled) continue;
+                if (collider.type == ColliderType::Hitbox || collider.type == ColliderType::Hurtbox) continue;
 
                 float hitT = 1.0f;
                 if (IntersectSegment(ray, collider, hitT) && hitT < nearest)

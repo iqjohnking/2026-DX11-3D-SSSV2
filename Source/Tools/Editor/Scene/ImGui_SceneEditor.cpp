@@ -1018,9 +1018,15 @@ namespace
         SceneObjectDefinition object = *found;
         const bool isPlayer = object.Id == definition.PlayerId;
         ImGui::Text("%s (%s)", object.Id.c_str(), ObjectTypeName(object.Type));
+        bool isChanged = false;
+        if (IsTerrainType(object.Type))
+        {
+            isChanged = ImGui::Checkbox("Collision enabled", &object.IsCollisionEnabled);
+            ImGui::SetItemTooltip("オフにすると、キャラクターや弾、カメラの衝突・遮蔽判定から外れる。");
+        }
         ImGui::BeginDisabled(isPlayer);
         std::string error;
-        bool isChanged = ImGui::Checkbox("Active", &object.IsActive);
+        isChanged |= ImGui::Checkbox("Active", &object.IsActive);
         ImGui::EndDisabled();
         if (isPlayer)
         {
@@ -1130,7 +1136,7 @@ namespace
         ImGui::PushID("CameraInteraction");
         CameraInteractionSettings& interaction = object.CameraInteraction;
         const bool isGoal = object.Type == SceneObjectType::Goal;
-        ImGui::BeginDisabled(!AllowsCameraQueries(object.Type));
+        ImGui::BeginDisabled(!AllowsCameraQueries(object.Type) || !object.IsCollisionEnabled);
         isChanged |= ImGui::Checkbox("Camera collision", &interaction.IsCollisionEnabled);
         isChanged |= ImGui::Checkbox("Fade when occluding player", &interaction.IsOcclusionFadeEnabled);
         ImGui::EndDisabled();

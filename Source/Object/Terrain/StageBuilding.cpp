@@ -56,7 +56,7 @@ std::shared_ptr<const StaticModel> StageBuilding::LoadModel(int modelIndex, std:
     return resources->LoadModel(kModelPaths[static_cast<std::size_t>(modelIndex - 1)], error);
 }
 
-bool StageBuilding::Initialize(std::string& error)
+bool StageBuilding::Initialize(std::string& error, bool isCollisionEnabled)
 {
     m_Model = LoadModel(m_ModelIndex, error);
     if (!m_Model) return false;
@@ -86,6 +86,7 @@ bool StageBuilding::Initialize(std::string& error)
     }
     m_Appearance.SetTextureOverride(static_cast<std::size_t>(materialIndex), m_Texture);
 
+    if (!isCollisionEnabled) return true;
     if (!StageBuildingCollisionLoader::Load(m_ModelIndex, m_CollisionShapes, error)) return false;
     for (const StageBuildingCollisionShape& shape : m_CollisionShapes)
     {
@@ -130,6 +131,8 @@ void StageBuilding::DrawShadow()
 
 void StageBuilding::UpdateCollision()
 {
+    if (m_CollisionShapes.empty()) return;
+
     // コライダーは Initialize で m_CollisionShapes と同じ順に追加してある。
     // 建物は自分では動かないため、位置が変わる SetTransform のときだけ作り直す。
     const Transform transform = GetWorldTransform();

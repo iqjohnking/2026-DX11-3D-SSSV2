@@ -44,6 +44,7 @@ struct SceneObjectDefinition
     // 配置データは親に対する座標で保存する。
     Transform InitialTransform;
     bool IsActive = true;
+    bool IsCollisionEnabled = true;
     CameraInteractionSettings CameraInteraction{false, false, false, false};
     // 寸法と Transform の拡大率は別の配置データとして保持する。
     DirectX::SimpleMath::Vector3 Size{1.0f, 1.0f, 1.0f};

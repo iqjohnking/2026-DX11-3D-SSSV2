@@ -26,6 +26,7 @@ public:
 #if defined(_DEBUG)
     void SetVisualEffects(const TerrainBlendSettings& blend, const TerrainEffectToggles& effects);
 #endif
+    void SetCollisionEnabled(bool isEnabled);
     void OnTransformApplied() final override;
     void Update(float deltaTime) final override;
     void Draw() final override;

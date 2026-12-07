@@ -488,8 +488,10 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneDefinition
     {
         return true;
     }
+    const bool isBuildingCollisionChanged = next.Type == SceneObjectType::StageBuilding &&
+        next.IsCollisionEnabled != previous.IsCollisionEnabled;
     if (isPlatformToDoor || next.Door != previous.Door || next.IsCollisionOnly != previous.IsCollisionOnly ||
-        next.PlatformAtlas.has_value() != previous.PlatformAtlas.has_value())
+        next.PlatformAtlas.has_value() != previous.PlatformAtlas.has_value() || isBuildingCollisionChanged)
     {
         // 描画資源や建物の衝突形状が変わる場合は作り直す。失敗時は元の物体を残す。
         if (!CreateObject(game, definition, next, error)) return false;
@@ -505,6 +507,10 @@ bool SceneDefinitionApplier::ApplyObjectChange(Game& game, const SceneDefinition
     if (!IsSameGeometry(next, previous) && !ResizeObject(*object, next, error))
     {
         return false;
+    }
+    if (IsTerrainType(next.Type) && next.IsCollisionEnabled != previous.IsCollisionEnabled)
+    {
+        static_cast<StageTerrainBase&>(*object).SetCollisionEnabled(next.IsCollisionEnabled);
     }
     if (next.IsActive != previous.IsActive)
     {
@@ -637,7 +643,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
         std::shared_ptr<StageBuilding> building = std::make_shared<StageBuilding>(definition.BuildingIndex);
         ApplyCameraInteraction(*building, definition);
         building->SetWorldTransform(initialWorld);
-        if (!building->Initialize(error)) return false;
+        if (!building->Initialize(error, definition.IsCollisionEnabled)) return false;
         object = building;
         break;
     }
@@ -684,6 +690,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
     if (terrain)
     {
         ApplyCameraInteraction(*terrain, definition);
+        terrain->SetCollisionEnabled(definition.IsCollisionEnabled);
         terrain->SetWorldTransform(initialWorld);
         const TerrainBlendSettings* blend = definition.TerrainBlend.has_value() ? &*definition.TerrainBlend : nullptr;
         const bool hasAtlas = definition.PlatformAtlas.has_value();

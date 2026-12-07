@@ -252,6 +252,12 @@ namespace
             throw std::runtime_error("Unsupported V2 object type: " + type);
         }
         result.IsActive = value.value("active", true);
+        const std::string objectContext = "Object " + result.Id;
+        if (value.contains("collisionEnabled"))
+        {
+            Require(IsTerrainType(result.Type), objectContext + ".collisionEnabled requires a terrain object.");
+            JsonData::Read(value, "collisionEnabled", result.IsCollisionEnabled, objectContext);
+        }
         Require(!value.contains("cameraObstacle"), "Object " + result.Id + ".cameraObstacle is not supported in format 2.");
         const std::string cameraContext = "Object " + result.Id + ".cameraInteraction";
         CameraInteractionSettings& interaction = result.CameraInteraction;

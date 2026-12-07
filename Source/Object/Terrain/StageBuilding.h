@@ -20,7 +20,7 @@ public:
     explicit StageBuilding(int modelIndex);
     // 配置の下見でも同じ共有モデルを使えるよう、番号からモデルを読む。
     static std::shared_ptr<const StaticModel> LoadModel(int modelIndex, std::string& error);
-    bool Initialize(std::string& error);
+    bool Initialize(std::string& error, bool isCollisionEnabled);
     void OnTransformApplied() override;
     void Draw() override;
     void DrawShadow() override;

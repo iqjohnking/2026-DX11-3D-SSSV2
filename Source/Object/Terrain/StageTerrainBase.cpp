@@ -181,6 +181,14 @@ void StageTerrainBase::SetVisualEffects(const TerrainBlendSettings& blend, const
 }
 #endif
 
+void StageTerrainBase::SetCollisionEnabled(bool isEnabled)
+{
+    if (Collider* collider = GetTerrainCollider())
+    {
+        collider->IsEnabled = isEnabled;
+    }
+}
+
 void StageTerrainBase::OnTransformApplied()
 {
     NormalizeTransform();
@@ -193,7 +201,11 @@ void StageTerrainBase::Update(float deltaTime)
 {
     (void)deltaTime;
     NormalizeTransform();
-    UpdateCollision();
+    const Collider* collider = GetTerrainCollider();
+    if (collider && collider->IsEnabled)
+    {
+        UpdateCollision();
+    }
 }
 
 void StageTerrainBase::Draw()

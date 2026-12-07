@@ -203,6 +203,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         {
             objects.back()["parentId"] = object.ParentId;
         }
+        if (IsTerrainType(object.Type) && !object.IsCollisionEnabled)
+        {
+            objects.back()["collisionEnabled"] = false;
+        }
         if (object.Type == SceneObjectType::StageBuilding)
         {
             objects.back()["properties"]["buildingIndex"] = object.BuildingIndex;
