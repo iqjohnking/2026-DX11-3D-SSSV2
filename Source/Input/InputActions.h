@@ -119,6 +119,9 @@ public:
     void Shutdown();
     /// 生の入力履歴を保持したまま、利用できる操作先を切り替える。
     void SetInputMode(InputMode mode) { m_InputMode = mode; }
+#if defined(_DEBUG)
+    InputMode GetInputMode() const { return m_InputMode; }
+#endif
     /// 割り当てられたボタンのいずれかが現在押されていれば true。
     bool IsDown(InputAction action) const;
     /// 割り当てをまとめた押下状態が、この更新で離された状態から押された状態になれば true。

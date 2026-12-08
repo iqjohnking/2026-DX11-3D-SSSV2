@@ -118,14 +118,12 @@ void CameraManager::SetCameraPreferences(const CameraPreferences& preferences)
 
 bool CameraManager::BeginPhotoMode(const FreeCameraControllerSettings& settings)
 {
-#if defined(_DEBUG)
-    if (IsEditorCameraActive()) return false;
-#endif
     if (m_SavedPhotoCamera) return true;
 
     if (!m_PhotoController.SetSettings(settings)) return false;
 
     ClearHitShake();
+    // 編集中もコントローラーを残し、終了時に撮影前の視点へ戻す。
     m_SavedPhotoCamera = m_Camera;
     m_PhotoController.ResetFromCamera(m_Camera);
     return true;

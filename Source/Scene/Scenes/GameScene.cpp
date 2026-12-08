@@ -249,7 +249,10 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
         m_HUDEditor.Draw(m_UIManager, game.GetUiTexts(), camera, state);
     }
 #endif
-    m_UIManager.Draw(renderer, camera, game.GetGamepadIcons(), game.GetUiTexts(), state);
+    if (game.IsHudVisible())
+    {
+        m_UIManager.Draw(renderer, camera, game.GetGamepadIcons(), game.GetUiTexts(), state);
+    }
 }
 
 // ===== 細部 =====

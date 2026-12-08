@@ -368,6 +368,8 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
 #if defined(_DEBUG)
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     m_FrameSeconds = realDeltaTime;
+    // 入力を振り分ける前に、このフレームの ImGui の入力占有を更新する。
+    m_DebugManager->BeginFrame();
 #endif
     m_SoundManager->Update();
     UpdateInput(realDeltaTime);
@@ -422,7 +424,7 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
     m_CameraManager->UpdateOcclusion(realDeltaTime);
 
 #if defined(_DEBUG)
-    BeginToolFrame(controlMode);
+    DrawToolLayout(controlMode);
     m_UpdateMilliseconds = std::chrono::duration<float, std::milli>(
         std::chrono::steady_clock::now() - start).count();
 #endif
@@ -693,13 +695,6 @@ bool Game::UpdatePauseMenu()
     switch (command)
     {
     case PauseMenu::Command::BeginPhoto:
-#if defined(_DEBUG)
-        if (m_SceneEditor.IsEnabled())
-        {
-            m_PauseMenu->SetMessage("ゲームに戻って F1 で編集モードを終了してから、フォトモードを開いてください。");
-            break;
-        }
-#endif
         if (m_CameraManager->BeginPhotoMode(m_PauseMenu->GetDefinition().PhotoCamera))
         {
             m_PauseMenu->EnterPhotoMode();
@@ -864,7 +859,7 @@ float Game::PreparePlayer(ControlMode controlMode, [[maybe_unused]] bool isGamep
 }
 
 #if defined(_DEBUG)
-void Game::BeginToolFrame(ControlMode controlMode)
+void Game::DrawToolLayout(ControlMode controlMode)
 {
     // 更新済みの状態で、このフレームの開発用 UI を準備する。
     ScenePlacementTool& placementTool = m_SceneEditor.GetPlacementTool();
@@ -876,7 +871,7 @@ void Game::BeginToolFrame(ControlMode controlMode)
     editorStatus.IsAreaSelectionEnabled = placementTool.IsAreaSelectionEnabled();
     editorStatus.Operation = placementTool.GetOperationName();
     editorStatus.ClickHint = placementTool.GetClickHint();
-    const ImGui_ToolLayout::BarRequests barRequests = m_DebugManager->BeginFrame(!m_PauseMenu || !m_PauseMenu->IsOpen(), editorStatus);
+    const ImGui_ToolLayout::BarRequests barRequests = m_DebugManager->DrawToolLayout(editorStatus);
     if (barRequests.IsEditorToggled)
     {
         m_SceneEditor.RequestModeToggle();
@@ -968,14 +963,19 @@ void Game::DrawWorldOverlayAndUI(SceneBase& scene, const Camera& camera)
 
     // ゲーム UI は画面座標で描き、3D の深度を使わない。
     m_Renderer->BeginUI();
-    if (!m_PauseMenu || m_PauseMenu->IsHudVisible())
+    const bool isHudVisible = IsHudVisible();
+    if (isHudVisible)
     {
         objects.Draw(RenderLayer::UI, camera);
-        // 3D と同じ当フレームの Camera を渡し、HUD 非表示は場面 UI にも適用する。
-        if (m_InputActions)
-        {
-            scene.DrawUI(*this, *m_Renderer, camera, *m_InputActions);
-        }
+    }
+    bool isSceneUiNeeded = isHudVisible;
+#if defined(_DEBUG)
+    // フォトモードで HUD を隠していても、F3 の HUD 編集は使える。
+    isSceneUiNeeded = isHudVisible || IsToolUIVisible();
+#endif
+    if (isSceneUiNeeded && m_InputActions)
+    {
+        scene.DrawUI(*this, *m_Renderer, camera, *m_InputActions);
     }
 }
 
@@ -988,20 +988,25 @@ void Game::DrawTools(const SceneBase* scene, const Camera& camera, bool isLoadin
         outputHeight / static_cast<float>(m_Renderer->GetHeight()));
     const float displayWidth = static_cast<float>(m_Renderer->GetWidth()) * displayScale;
     const float displayHeight = static_cast<float>(m_Renderer->GetHeight()) * displayScale;
-    if (!isLoading && (!m_PauseMenu || !m_PauseMenu->IsOpen()) && (!scene || scene->IsGameplayActive()))
+    if (!isLoading && (!scene || scene->IsGameplayActive()))
     {
-        m_DebugManager->DrawContent(
-            m_Renderer->GetOutputWidth(),
-            m_Renderer->GetOutputHeight(),
-            m_Renderer->GetAdapterName(),
-            m_SceneEditor);
-        ImGui_SceneEditor::Draw(m_SceneEditor, *this, m_DebugManager->IsVisible());
-        if (m_SceneEditor.IsEnabled())
+        const bool isToolUiVisible = IsToolUIVisible();
+        const bool isPauseMenuOpen = m_PauseMenu && m_PauseMenu->IsOpen();
+        if (isToolUiVisible || !isPauseMenuOpen)
+        {
+            m_DebugManager->DrawContent(
+                m_Renderer->GetOutputWidth(),
+                m_Renderer->GetOutputHeight(),
+                m_Renderer->GetAdapterName(),
+                m_SceneEditor);
+        }
+        ImGui_SceneEditor::Draw(m_SceneEditor, *this, isToolUiVisible);
+        if (m_InputActions->GetInputMode() == InputActions::InputMode::CameraOnly)
         {
             m_SceneEditor.GetPlacementTool().UpdateAndDraw(m_SceneEditor, m_SceneDefinitionApplier,
                 camera, *m_InputActions, displayWidth, displayHeight);
         }
-        if (scene && m_ObjectManager && m_CameraManager)
+        if (!isPauseMenuOpen && scene && m_ObjectManager && m_CameraManager)
         {
             m_DebugManager->DrawGizmos(*m_ObjectManager, m_SceneEditor, m_SceneDefinitionApplier,
                 camera, static_cast<UINT>(displayWidth), static_cast<UINT>(displayHeight));
@@ -1040,10 +1045,15 @@ bool Game::IsMouseLookActive() const
     return scene && scene->IsGameplayActive() && m_CameraManager->IsMouseLookEnabled();
 }
 
+bool Game::IsHudVisible() const
+{
+    return !m_PauseMenu || m_PauseMenu->IsHudVisible();
+}
+
 #if defined(_DEBUG)
 bool Game::IsToolUIVisible() const
 {
-    return m_DebugManager && m_DebugManager->IsVisible() && (!m_PauseMenu || !m_PauseMenu->IsOpen());
+    return m_DebugManager && m_DebugManager->IsVisible();
 }
 #endif
 

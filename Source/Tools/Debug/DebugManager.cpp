@@ -225,18 +225,20 @@ void DebugManager::SetNormalDebugLength(float length)
 
 // ===== 毎フレーム =====
 
-ImGui_ToolLayout::BarRequests DebugManager::BeginFrame(bool isToolUiEnabled, const ImGui_ToolLayout::EditorStatus& editor)
+void DebugManager::BeginFrame()
 {
-    if (!m_IsInitialized)
-    {
-        return {};
-    }
+    if (!m_IsInitialized) return;
+
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
-    ImGui_ToolLayout::EditorStatus shownEditor = editor;
-    shownEditor.IsEnabled = editor.IsEnabled && isToolUiEnabled;
-    const ImGui_ToolLayout::BarRequests requests = ImGui_ToolLayout::Draw(m_IsVisible && isToolUiEnabled, shownEditor);
+}
+
+ImGui_ToolLayout::BarRequests DebugManager::DrawToolLayout(const ImGui_ToolLayout::EditorStatus& editor)
+{
+    if (!m_IsInitialized) return {};
+
+    const ImGui_ToolLayout::BarRequests requests = ImGui_ToolLayout::Draw(m_IsVisible, editor);
     if (requests.IsToolsToggled)
     {
         ToggleVisible();

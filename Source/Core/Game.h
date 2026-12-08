@@ -76,6 +76,7 @@ public:
     HRESULT Resize(UINT width, UINT height);
     bool HasOutputTarget() const;
     bool IsMouseLookActive() const;
+    bool IsHudVisible() const;
 #if defined(_DEBUG)
     bool IsToolUIVisible() const;
 #endif
@@ -143,7 +144,7 @@ private:
     // 主役へこのフレームの操作可否とカメラを渡し、世界の時間倍率を返す。
     float PreparePlayer(ControlMode controlMode, bool isGameplayActive, bool isHitStopFrame);
 #if defined(_DEBUG)
-    void BeginToolFrame(ControlMode controlMode);
+    void DrawToolLayout(ControlMode controlMode);
 #endif
     // Draw から呼ぶ順。
     // 3D 世界を HDR へ描き、後処理まで行う。

@@ -78,7 +78,8 @@ namespace
                 ImGui::SetTooltip("%s\nRMB drag / IJKL / right stick: look", editor.ClickHint);
             }
             ImGui::Text("%s | %s", editor.IsSimulating ? "SIMULATING" : "PAUSED", editor.Operation);
-            // 放置・移動を、F3 を開かずに選択へ戻せるようにする。
+            // ポーズ中は編集中の操作を残し、再開後に続けられるようにする。
+            ImGui::BeginDisabled(!editor.IsAvailable);
             if (editor.CanCancelOperation)
             {
                 requests.IsOperationCancelled = ImGui::MenuItem("Cancel###CancelOperation");
@@ -95,6 +96,7 @@ namespace
                     ImGui::EndMenu();
                 }
             }
+            ImGui::EndDisabled();
         }
         const std::string toolsLabel = std::string("TOOLS (F3) ") + (isToolsVisible ? "ON" : "OFF") + "###ToolsMode";
         const ImGuiStyle& style = ImGui::GetStyle();
@@ -172,7 +174,7 @@ bool& ImGui_ToolLayout::GetOpenState(Panel panel) { return s_Open[static_cast<si
 ImGui_ToolLayout::BarRequests ImGui_ToolLayout::Draw(bool isToolsVisible, const EditorStatus& editor)
 {
     BarRequests requests;
-    if ((isToolsVisible || editor.IsEnabled) && ImGui::BeginMainMenuBar())
+    if ((isToolsVisible || (editor.IsEnabled && editor.IsAvailable)) && ImGui::BeginMainMenuBar())
     {
         DrawWindowsMenu(isToolsVisible, requests);
         DrawModeToggles(isToolsVisible, editor, requests);

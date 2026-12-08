@@ -466,7 +466,7 @@ void ScenePlacementTool::UpdateAndDraw(SceneEditor& editor, const SceneDefinitio
     const ImGuiIO& io = ImGui::GetIO();
     const bool isViewportBlocked = io.AppFocusLost || io.WantCaptureMouse ||
         ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) || input.IsDown(InputAction::CameraLookDrag);
-    if (!io.WantTextInput && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && IsPlacingOrMoving())
+    if (!io.WantCaptureKeyboard && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && IsPlacingOrMoving())
     {
         Reset();
         return;
