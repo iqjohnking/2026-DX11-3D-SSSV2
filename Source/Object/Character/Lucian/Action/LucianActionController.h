@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include "Audio/AudioSource.h"
+#include "Collision/CollisionGeometry.h"
 #include <optional>
 #include <vector>
 #include <SimpleMath.h>
@@ -110,6 +111,7 @@ public:
     /// 地上・空中の前後回避中、現在の段階の経過時間が MinDurationSeconds 未満なら true。
     /// この間は受撃判定を閉じる。精密回避の判定を有効にするのは地上回避だけ。
     bool IsDashInvincible() const;
+    const std::optional<BoundingCapsule>& GetGroundDashStartCapsule() const { return m_GroundDashStartCapsule; }
     // 溜めきった重攻撃を放した後、構えのまま敵へ詰め寄っている間か。この間も無敵。
     bool IsHeavyRushing() const { return m_IsHeavyRushing && m_ActionState == ActionState::HeavyAttack && m_ActionPhase == ActionPhase::Charge; }
     bool HasRunIntent() const { return m_HasRunIntent; }
@@ -436,6 +438,8 @@ private:
     DirectX::SimpleMath::Vector3 m_DashDirection{};
     // 回避開始時の水平速度。踏み込みの間にこの速度から 0 へ落とす。
     DirectX::SimpleMath::Vector3 m_DashEntryVelocity{};
+    // 放電が回避の出発位置に届くかを調べるため、移動前の受撃形状を残す。
+    std::optional<BoundingCapsule> m_GroundDashStartCapsule;
     float m_DashPlantSeconds = 0.0f;
     // 回避の実際の終了秒数。ボタンを放すと Phase の長さより短くなる。
     float m_DashEndSeconds = 0.0f;

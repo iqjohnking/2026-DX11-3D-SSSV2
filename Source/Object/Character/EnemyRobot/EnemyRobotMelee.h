@@ -27,6 +27,7 @@ public:
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider) override;
     std::optional<CounterWarning> GetCounterWarning() const override;
+    bool IsJustEvadeDischargeStart(ColliderId attackId) const;
 
 protected:
     EnemyRobotMeleeActionController& GetActionController() override { return m_ActionController; }
@@ -62,6 +63,7 @@ private:
     ColliderId m_ElectricAttackColliderId = 0;
     float m_ElectricAttackRemainingSeconds = 0.0f;
     bool m_HasPlayedCounterWarning = false;
+    bool m_HasDischargedThisFrame = false;
     // 精密回避でこの放電を躱した相手。放電ごとに消す。
     HitTargetRecord m_DischargeEvadedTargets;
     bool m_HasElectricDischargeHit = false;

@@ -297,6 +297,7 @@ void LucianActionController::OnDeath()
     m_Character.m_AttackColliders.Close();
     ++m_PhaseSerial;
     // 死亡遷移は先行表示も含めて、画面に出ている姿勢を混合元にする。
+    m_GroundDashStartCapsule.reset();
     m_ActionState = ActionState::Dead;
     m_HasRunIntent = false;
     m_IsDoubleJumpRequested = false;
@@ -665,6 +666,7 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     ++m_ActionInstanceId;
     m_ChargeLevelIndex.reset();
     m_HoldReleaseSeconds.reset();
+    m_GroundDashStartCapsule.reset();
     m_ActionState = actionState;
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(actionState);
     if (settings && !settings->Phases.empty())
@@ -1030,6 +1032,7 @@ void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEne
     StartDashCooldown();
     // ActionのPhaseが終わったことを、Phaseに属するエフェクトへ伝える。
     ++m_PhaseSerial;
+    m_GroundDashStartCapsule.reset();
     m_ActionState = ActionState::Locomotion;
     m_ActionPhase = ActionPhase::Main;
     m_PreviousMoveDirection = Vector3::Zero;

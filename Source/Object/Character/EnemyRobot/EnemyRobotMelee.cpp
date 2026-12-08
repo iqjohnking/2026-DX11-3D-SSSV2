@@ -91,6 +91,7 @@ void EnemyRobotMelee::SetActive(bool isActive)
         m_AIController.Reset();
         GetActionController().CancelElectricAttack();
         m_ElectricAttackRemainingSeconds = 0.0f;
+        m_HasDischargedThisFrame = false;
         if (Collider* attack = FindCollider(m_ElectricAttackColliderId))
         {
             attack->IsEnabled = false;
@@ -103,6 +104,7 @@ void EnemyRobotMelee::SetActive(bool isActive)
 
 void EnemyRobotMelee::Update(float deltaTime)
 {
+    m_HasDischargedThisFrame = false;
     // 放電の判定は activeSeconds の間だけ残す。命中は一回の放電につき一度まで。
     m_ElectricAttackRemainingSeconds = std::max(0.0f, m_ElectricAttackRemainingSeconds - deltaTime);
     if (m_ElectricAttackRemainingSeconds <= 0.0f)
@@ -253,6 +255,7 @@ void EnemyRobotMelee::OnElectricDischarge()
         attack->Attack = settings.Attack;
         attack->IsEnabled = true;
         m_ElectricAttackRemainingSeconds = settings.ActiveSeconds;
+        m_HasDischargedThisFrame = true;
         m_DischargeEvadedTargets.Clear();
         m_HasElectricDischargeHit = false;
     }
@@ -287,6 +290,13 @@ void EnemyRobotMelee::OnDeath()
         m_RightElectricArcs[i].Stop();
     }
     EnemyRobotBase::OnDeath();
+}
+
+// 回避の出発位置は、精密回避を促す放電が始まったフレームだけ調べる。
+bool EnemyRobotMelee::IsJustEvadeDischargeStart(ColliderId attackId) const
+{
+    return m_HasDischargedThisFrame && attackId == m_ElectricAttackColliderId &&
+        GetElectricAttackSettings().CounterWarning.Type == CounterWarningType::JustEvade;
 }
 
 void EnemyRobotMelee::IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId)

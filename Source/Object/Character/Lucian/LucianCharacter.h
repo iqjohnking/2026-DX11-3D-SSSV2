@@ -224,6 +224,7 @@ private:
     ColliderId m_BodyColliderId = 0;
     ColliderId m_HurtColliderId = 0;
     ColliderId m_JustEvadeColliderId = 0;
+    ColliderId m_JustEvadeStartColliderId = 0;
     // 剣・範囲・着地爆発の攻撃判定と命中記録。Action制御は時機（HitboxOn／HitboxOff など）だけを決めて開閉する。
     LucianAttackColliders m_AttackColliders;
     // 敵を上昇させた後に、その高さで浮かせたままにする秒数。

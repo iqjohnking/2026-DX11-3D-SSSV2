@@ -44,6 +44,7 @@
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
 #include "Object/Character/EnemyBase.h"
+#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 #include "Object/Bullet/BulletManager.h"
 
 #include "Resource/ResourceManager.h"
@@ -233,6 +234,11 @@ bool LucianCharacter::Initialize(std::string& error)
     just.type = ColliderType::Sensor;
     just.IsEnabled = false;
     m_JustEvadeColliderId = AddCollider(std::move(just)).GetId();
+    Collider justStart;
+    justStart.shape = ColliderShape::Capsule;
+    justStart.type = ColliderType::Sensor;
+    justStart.IsEnabled = false;
+    m_JustEvadeStartColliderId = AddCollider(std::move(justStart)).GetId();
     m_AttackColliders.Initialize(data.AirHeavyShockwave);
     UpdateCombatColliders();
     m_AnimationController.ApplyFootIK(GetMovement().IsGrounded(), GetWorldTransform(), stageCollision, 0.0f);
@@ -1199,6 +1205,15 @@ void LucianCharacter::UpdateCombatColliders()
         just->sphere = {(capsule.StartPoint + capsule.EndPoint) * 0.5f, capsule.Radius * m_JustEvadeSettings.RadiusScale};
         just->IsEnabled = isGroundDash && isDashInvincible;
     }
+    if (Collider* justStart = FindCollider(m_JustEvadeStartColliderId))
+    {
+        const std::optional<BoundingCapsule>& startCapsule = m_ActionController.GetGroundDashStartCapsule();
+        justStart->IsEnabled = isGroundDash && isDashInvincible && startCapsule.has_value();
+        if (justStart->IsEnabled)
+        {
+            justStart->capsule = *startCapsule;
+        }
+    }
 }
 
 void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
@@ -1206,6 +1221,13 @@ void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, 
     for (std::size_t index = 0; index < events.size(); ++index)
     {
         const CollisionEvent& event = events[index];
+        if (event.OwnColliderId == m_JustEvadeStartColliderId)
+        {
+            const EnemyRobotMelee* robot = dynamic_cast<const EnemyRobotMelee*>(event.Other);
+            responses[index].IsAccepted = robot && IsEnemyOf(*robot) && robot->IsJustEvadeDischargeStart(event.OtherColliderId);
+            responses[index].Priority = 1;
+            continue;
+        }
         if (event.OwnColliderId != m_JustEvadeColliderId)
         {
             continue;
@@ -1220,7 +1242,9 @@ void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, 
 
 void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
 {
-    if (event.OwnColliderId != m_JustEvadeColliderId || event.OtherCollider.type != ColliderType::Hitbox) return;
+    const bool isStartSensor = event.OwnColliderId == m_JustEvadeStartColliderId;
+    if ((!isStartSensor && event.OwnColliderId != m_JustEvadeColliderId) || event.OtherCollider.type != ColliderType::Hitbox) return;
+    if (isStartSensor && (!m_ActionController.GetGroundDashStartCapsule().has_value() || !m_ActionController.IsDashInvincible())) return;
 
     const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
     // 一回の回避で複数の弾に触れても、成功演出・イベントは一度だけ。
