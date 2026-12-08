@@ -802,21 +802,6 @@
                 "bottomLength": 1.0,
                 "topLength": 1.0,
                 "topPosition": 1.0,
-                "platformAtlas": {
-                    "top": [
-                        5,
-                        1,
-                        5,
-                        1
-                    ],
-                    "sides": [
-                        5,
-                        1,
-                        5,
-                        1
-                    ],
-                    "unitsPerCell": 1.0
-                },
                 "door": {
                     "openSeconds": 2.6,
                     "dropDistance": 5.9,
@@ -840,6 +825,21 @@
                             -43.86
                         ]
                     ]
+                },
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
                 }
             },
             "cameraInteraction": {
@@ -865,7 +865,7 @@
                 "position": [
                     -24.0,
                     2.0,
-                    -25.5
+                    -26.0
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -882,7 +882,7 @@
                 "size": [
                     10.0,
                     6.0,
-                    35.0
+                    33.0
                 ],
                 "radius": 1.0,
                 "bottomLength": 1.0,
@@ -1133,8 +1133,8 @@
             "active": true,
             "transform": {
                 "position": [
-                    0.5,
-                    1.475,
+                    -0.5,
+                    0.0,
                     -14.0
                 ],
                 "rotationDegrees": [
@@ -1163,168 +1163,6 @@
                         4,
                         2,
                         4,
-                        2
-                    ],
-                    "sides": [
-                        5,
-                        0,
-                        5,
-                        0
-                    ],
-                    "unitsPerCell": 1.0
-                }
-            },
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            }
-        },
-        {
-            "id": "east_ledge_1",
-            "type": "StagePlatform",
-            "active": true,
-            "transform": {
-                "position": [
-                    -7.5,
-                    2.025,
-                    -14.0
-                ],
-                "rotationDegrees": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "scale": [
-                    1.0,
-                    1.0,
-                    1.0
-                ]
-            },
-            "properties": {
-                "size": [
-                    5.0,
-                    6.05,
-                    3.5
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
-                "platformAtlas": {
-                    "top": [
-                        2,
-                        2,
-                        2,
-                        2
-                    ],
-                    "sides": [
-                        5,
-                        0,
-                        5,
-                        0
-                    ],
-                    "unitsPerCell": 1.0
-                }
-            },
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            }
-        },
-        {
-            "id": "east_ledge_2",
-            "type": "StagePlatform",
-            "active": true,
-            "transform": {
-                "position": [
-                    -0.4,
-                    2.125,
-                    -14.0
-                ],
-                "rotationDegrees": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "scale": [
-                    1.0,
-                    1.0,
-                    1.0
-                ]
-            },
-            "properties": {
-                "size": [
-                    4.8,
-                    6.25,
-                    3.5
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
-                "platformAtlas": {
-                    "top": [
-                        2,
-                        2,
-                        2,
-                        2
-                    ],
-                    "sides": [
-                        5,
-                        0,
-                        5,
-                        0
-                    ],
-                    "unitsPerCell": 1.0
-                }
-            },
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            }
-        },
-        {
-            "id": "east_ledge_3",
-            "type": "StagePlatform",
-            "active": true,
-            "transform": {
-                "position": [
-                    6.9,
-                    2.1,
-                    -14.0
-                ],
-                "rotationDegrees": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "scale": [
-                    1.0,
-                    1.0,
-                    1.0
-                ]
-            },
-            "properties": {
-                "size": [
-                    5.2,
-                    6.2,
-                    3.5
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
-                "platformAtlas": {
-                    "top": [
-                        2,
-                        2,
-                        2,
                         2
                     ],
                     "sides": [
@@ -1586,121 +1424,13 @@
             }
         },
         {
-            "id": "north_ledge_1",
-            "type": "StagePlatform",
-            "active": true,
-            "transform": {
-                "position": [
-                    18.0,
-                    2.15,
-                    -5.15
-                ],
-                "rotationDegrees": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "scale": [
-                    1.0,
-                    1.0,
-                    1.0
-                ]
-            },
-            "properties": {
-                "size": [
-                    3.5,
-                    6.3,
-                    3.3
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
-                "platformAtlas": {
-                    "top": [
-                        2,
-                        2,
-                        2,
-                        2
-                    ],
-                    "sides": [
-                        5,
-                        0,
-                        5,
-                        0
-                    ],
-                    "unitsPerCell": 1.0
-                }
-            },
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            }
-        },
-        {
-            "id": "north_ledge_2",
-            "type": "StagePlatform",
-            "active": true,
-            "transform": {
-                "position": [
-                    18.0,
-                    2.225,
-                    0.35
-                ],
-                "rotationDegrees": [
-                    0.0,
-                    0.0,
-                    0.0
-                ],
-                "scale": [
-                    1.0,
-                    1.0,
-                    1.0
-                ]
-            },
-            "properties": {
-                "size": [
-                    3.5,
-                    6.45,
-                    3.3
-                ],
-                "radius": 1.0,
-                "bottomLength": 1.0,
-                "topLength": 1.0,
-                "topPosition": 1.0,
-                "platformAtlas": {
-                    "top": [
-                        2,
-                        2,
-                        2,
-                        2
-                    ],
-                    "sides": [
-                        5,
-                        0,
-                        5,
-                        0
-                    ],
-                    "unitsPerCell": 1.0
-                }
-            },
-            "cameraInteraction": {
-                "collisionEnabled": true,
-                "occlusionFadeEnabled": false,
-                "nearFadeEnabled": true,
-                "farFadeEnabled": false
-            }
-        },
-        {
             "id": "north_exit_landing",
             "type": "StagePlatform",
             "active": true,
             "transform": {
                 "position": [
                     18.0,
-                    2.2,
+                    1.3589928,
                     6.0
                 ],
                 "rotationDegrees": [
@@ -1754,7 +1484,7 @@
             "transform": {
                 "position": [
                     18.0,
-                    1.75,
+                    1.5567923,
                     3.5
                 ],
                 "rotationDegrees": [
@@ -1970,8 +1700,8 @@
             "transform": {
                 "position": [
                     14.0,
-                    3.15,
-                    21.5
+                    3.532946,
+                    22.5
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2025,7 +1755,7 @@
                 "position": [
                     29.0,
                     3.15,
-                    21.5
+                    22.5
                 ],
                 "rotationDegrees": [
                     0.0,
@@ -2867,7 +2597,7 @@
             "transform": {
                 "position": [
                     14.65,
-                    2.1,
+                    0.7,
                     -14.0
                 ],
                 "rotationDegrees": [
@@ -3835,6 +3565,7 @@
                 "yawSpeedDegrees": 120.0,
                 "pitchSpeedDegrees": 90.0,
                 "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.0,
                 "minPitchDegrees": -75.0,
                 "maxPitchDegrees": 75.0,
                 "initialPitchDegrees": 12.0,
@@ -3883,6 +3614,7 @@
                 "yawSpeedDegrees": 120.0,
                 "pitchSpeedDegrees": 90.0,
                 "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.0,
                 "minPitchDegrees": -75.0,
                 "maxPitchDegrees": 75.0,
                 "initialPitchDegrees": 12.0,
@@ -3944,6 +3676,7 @@
                 "yawSpeedDegrees": 120.0,
                 "pitchSpeedDegrees": 90.0,
                 "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.0,
                 "minPitchDegrees": -75.0,
                 "maxPitchDegrees": 75.0,
                 "initialPitchDegrees": 12.0,
@@ -4041,6 +3774,7 @@
                 "yawSpeedDegrees": 120.0,
                 "pitchSpeedDegrees": 90.0,
                 "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.0,
                 "minPitchDegrees": -75.0,
                 "maxPitchDegrees": 75.0,
                 "initialPitchDegrees": 12.0,
@@ -4730,6 +4464,7 @@
         "streakScale": 0.04,
         "speed": 10.0
     },
+    "defaultWeather": "sand",
     "wind": {
         "directionDegrees": 25.0,
         "effect": "DesertSandDrift"
