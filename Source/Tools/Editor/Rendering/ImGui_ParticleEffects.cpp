@@ -22,7 +22,7 @@ using namespace DirectX::SimpleMath;
 
 namespace
 {
-    constexpr std::array<const char*, 8> kFacings = {"billboard", "cross", "velocity", "mesh", "axis", "axisY", "ground", "triPlane"};
+    constexpr std::array<const char*, 8> kFacings = {"cameraPlane", "cross", "velocity", "mesh", "axis", "axisY", "ground", "triPlane"};
     constexpr std::array<const char*, 4> kCurves = {"linear", "easeIn", "easeOut", "smoothStep"};
     constexpr std::array<const char*, 3> kVelocityModes = {"AxisRange", "Sphere", "Hemisphere"};
     constexpr ImVec4 kErrorColor{1.0f, 0.45f, 0.35f, 1.0f};
@@ -441,7 +441,7 @@ namespace
         ParticleEmitterSettings& s = emitter.Settings;
         bool isChanged = false;
         if (EnumCombo("Particle shape", s.Facing, kFacings,
-            "billboard：カメラを向く板\ncross：直角に交差する 2 枚の板\nvelocity：移動方向に長い、カメラを向く板\n"
+            "cameraPlane：カメラの平面と平行な板\ncross：直角に交差する 2 枚の板\nvelocity：移動方向に長い、カメラを向く板\n"
             "mesh：指定した 3D モデル\naxis／axisY：発生時のローカル +X／+Y に長さをそろえた板\n"
             "ground：水平に寝かせ、移動方向に長さをそろえた板\ntriPlane：XY・XZ・YZ 平面に置いた、直角に交差する 3 枚の板"))
         {

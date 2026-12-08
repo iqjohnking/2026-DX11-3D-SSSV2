@@ -35,7 +35,8 @@ namespace
     using Json = nlohmann::json;
     // lucian_animations.json の形式。2 で混合時間を遷移設定へ移した。
     constexpr int kFormatVersion = 3;
-    constexpr int kCharacterFormatVersion = 11;
+    constexpr int kCharacterFormatVersion = 12;
+    constexpr int kFootstepLegacyFormatVersion = 11;
     constexpr int kLegacyCharacterFormatVersion = 10;
 
     using LucianActionTable::kActionSettings;
@@ -659,11 +660,13 @@ namespace
             legacyCounter = JsonData::Object(document, "justEvadeAttack", context);
             document.erase("justEvadeAttack");
         }
-        else
+        else if (version != kFootstepLegacyFormatVersion)
         {
             JsonData::RequireFormatVersion(document, kCharacterFormatVersion, context);
         }
         LucianCharacterData data;
+        std::string legacyJogDust;
+        std::string legacyRunDust;
         // 旧データには接地エフェクトの指定がない。必須の鍵とは別に検証する。
         if (document.contains("footContactEffects"))
         {
@@ -673,10 +676,18 @@ namespace
             {
                 effects["dashSpacing"] = data.FootContactEffects.DashSpacing;
             }
-            JsonData::CheckKeys(effects, {"jog", "run", "landing", "dash", "dashSpacing"}, true, effectContext);
             JsonData::ReadNonNegative(effects, "dashSpacing", data.FootContactEffects.DashSpacing, effectContext);
-            ReadBurstEffectName(effects, "jog", data.FootContactEffects.Jog, effectContext);
-            ReadBurstEffectName(effects, "run", data.FootContactEffects.Run, effectContext);
+            if (version < kCharacterFormatVersion && effects.contains("jog"))
+            {
+                ReadBurstEffectName(effects, "jog", legacyJogDust, effectContext);
+                effects.erase("jog");
+            }
+            if (version < kCharacterFormatVersion && effects.contains("run"))
+            {
+                ReadBurstEffectName(effects, "run", legacyRunDust, effectContext);
+                effects.erase("run");
+            }
+            JsonData::CheckKeys(effects, {"landing", "dash", "dashSpacing"}, true, effectContext);
             ReadBurstEffectName(effects, "landing", data.FootContactEffects.Landing, effectContext);
             ReadBurstEffectName(effects, "dash", data.FootContactEffects.Dash, effectContext);
             document.erase("footContactEffects");
@@ -709,6 +720,27 @@ namespace
         ReadLockOn(document, data, context);
         ReadDeath(document, data, context);
         data.ActionSettings = LucianActionSettingsLoader::Read(document, legacyCounter, context);
+        // 旧形式の足音と砂ぼこりの組を、読み込み時に接地イベントへ移す。
+        if (version < kCharacterFormatVersion)
+        {
+            for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
+            {
+                LucianActionSettings& action = data.ActionSettings.*row.Settings;
+                for (LucianActionEventDefinition& event : action.Events)
+                {
+                    if (!event.Name.starts_with("Sound:Footstep")) continue;
+                    event.Name = std::string(kLucianFootstepEventPrefix) + std::string(GetLucianActionEventResourceName(event.Name));
+                    if (row.Settings == &LucianActionSettingsSet::Jog)
+                    {
+                        event.FootstepDust = legacyJogDust;
+                    }
+                    else if (row.Settings == &LucianActionSettingsSet::Run)
+                    {
+                        event.FootstepDust = legacyRunDust;
+                    }
+                }
+            }
+        }
         std::string eventError;
         if (!LucianDataLoader::ValidateEventResources(data.ActionSettings, eventError))
         {
@@ -943,13 +975,10 @@ bool LucianDataLoader::SaveCombatSettings(const LucianCharacterData& data, std::
         framing["lockLookSpeed"] = JsonData::Number(data.LockFraming.LockLookSpeed);
         framing["lockLookRecenterRatePerSecond"] = JsonData::Number(data.LockFraming.LockLookRecenterRatePerSecond);
         framing["unlockLookSpeed"] = JsonData::Number(data.LockFraming.UnlockLookSpeed);
-        document["footContactEffects"] = {
-            {"jog", data.FootContactEffects.Jog},
-            {"run", data.FootContactEffects.Run},
-            {"landing", data.FootContactEffects.Landing},
-            {"dash", data.FootContactEffects.Dash},
-            {"dashSpacing", JsonData::Number(data.FootContactEffects.DashSpacing)}
-        };
+        OrderedJson& footEffects = document["footContactEffects"];
+        footEffects["landing"] = data.FootContactEffects.Landing;
+        footEffects["dash"] = data.FootContactEffects.Dash;
+        footEffects["dashSpacing"] = JsonData::Number(data.FootContactEffects.DashSpacing);
         DecodeCharacter(document);
         JsonFile::Save(path, document);
         return true;
@@ -970,6 +999,11 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
         OrderedJson document = JsonFile::LoadOrdered(path);
         DecodeCharacter(document);
         LucianActionSettingsLoader::Write(document, actionSettingsSet);
+        if (document.contains("footContactEffects"))
+        {
+            document["footContactEffects"].erase("jog");
+            document["footContactEffects"].erase("run");
+        }
         document["formatVersion"] = kCharacterFormatVersion;
         document.erase("justEvadeAttack");
         const LucianCharacterData decoded = DecodeCharacter(document);
@@ -1034,7 +1068,7 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
             const LucianActionEventDefinition& event = actionSettings.Events[index];
             const std::string context = std::string(name) + ".events[" + std::to_string(index) + "].name: ";
             const LucianActionEventKind kind = GetLucianActionEventKind(event.Name);
-            if (kind == LucianActionEventKind::Sound)
+            if (kind == LucianActionEventKind::Sound || kind == LucianActionEventKind::Footstep)
             {
                 const std::string soundName(GetLucianActionEventResourceName(event.Name));
                 const std::vector<SoundDefinition>::iterator found = std::find_if(sounds.begin(), sounds.end(), [&soundName](const SoundDefinition& sound) { return sound.Name == soundName; });
@@ -1043,9 +1077,29 @@ bool LucianDataLoader::ValidateEventResources(const LucianActionSettingsSet& act
                     error = context + "unknown " + event.Name;
                     return false;
                 }
+                if (kind == LucianActionEventKind::Footstep && found->Settings.IsLooping)
+                {
+                    error = context + "footstep sounds must be one-shot.";
+                    return false;
+                }
                 if (found->Settings.Category == SoundCategory::BGM || (found->Settings.IsLooping && event.Repeat == LucianEventRepeat::EachLoop))
                 {
                     error = context + "action sounds must be SE; a looping sound uses repeat once.";
+                    return false;
+                }
+            }
+            if (kind == LucianActionEventKind::Footstep && !event.FootstepDust.empty())
+            {
+                ParticleEffectData effect;
+                const std::string dustContext = std::string(name) + ".events[" + std::to_string(index) + "].dustEffect: ";
+                if (!ParticleEffectLoader::Load(event.FootstepDust, effect, error))
+                {
+                    error = dustContext + error;
+                    return false;
+                }
+                if (effect.IsLooping)
+                {
+                    error = dustContext + "footstep dust must be one-shot.";
                     return false;
                 }
             }

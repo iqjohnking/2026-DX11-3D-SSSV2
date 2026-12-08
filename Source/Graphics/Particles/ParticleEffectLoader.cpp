@@ -226,8 +226,8 @@ namespace
 
         ParticleEmitterSettings& settings = emitter.Settings;
         JsonData::ReadEnum(object, "facing", settings.Facing,
-            {{"billboard", ParticleFacing::Billboard}, {"cross", ParticleFacing::Cross},
-            {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}, {"axis", ParticleFacing::Axis}, {"axisY", ParticleFacing::AxisY},
+            {{"cameraPlane", ParticleFacing::CameraPlane}, {"billboard", ParticleFacing::CameraPlane},
+            {"cross", ParticleFacing::Cross}, {"velocity", ParticleFacing::Velocity}, {"mesh", ParticleFacing::Mesh}, {"axis", ParticleFacing::Axis}, {"axisY", ParticleFacing::AxisY},
             {"ground", ParticleFacing::Ground}, {"triPlane", ParticleFacing::TriPlane}}, context);
         JsonData::Read(object, "mesh", emitter.MeshPath, context);
         JsonData::ReadNonNegative(object, "drag", settings.Drag, context);
@@ -412,7 +412,7 @@ namespace
         using JsonData::Numbers;
         using JsonData::WriteDiff;
         const ParticleEmitterSettings& s = emitter.Settings;
-        constexpr const char* kFacings[] = {"billboard", "cross", "velocity", "mesh", "axis", "axisY", "ground", "triPlane"};
+        constexpr const char* kFacings[] = {"cameraPlane", "cross", "velocity", "mesh", "axis", "axisY", "ground", "triPlane"};
         constexpr const char* kCurves[] = {"linear", "easeIn", "easeOut", "smoothStep"};
         constexpr const char* kVelocityModes[] = {"AxisRange", "Sphere", "Hemisphere"};
         WriteDiff(entry, defaults, "textures", emitter.TexturePaths);
@@ -584,6 +584,10 @@ bool ParticleEffectLoader::SaveDocument(const Document& document, std::string& e
             JsonData::Fail(std::string(kPath) + ".formatVersion", "expected " + std::to_string(kFormatVersion) + ".");
         }
         nlohmann::ordered_json& defaults = file["emitterDefaults"];
+        if (defaults.contains("facing") && defaults["facing"] == "billboard")
+        {
+            defaults["facing"] = "cameraPlane";
+        }
         if (!defaults.contains("crossRollDegrees"))
         {
             defaults["crossRollDegrees"] = JsonData::Number(ParticleEmitterSettings{}.CrossRollDegrees);

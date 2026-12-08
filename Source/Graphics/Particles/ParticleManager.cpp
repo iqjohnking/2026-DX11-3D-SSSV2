@@ -299,12 +299,18 @@ namespace
             alignedFrame = BuildVelocityFrame(worldPosition, worldAxis, cameraPosition);
             break;
         }
-        case ParticleFacing::Billboard:
+        case ParticleFacing::CameraPlane:
+            // ビュー行列の軸を使い、粒子の位置にかかわらずカメラの平面と平行にする。
+            planes.Frames[0] = Matrix(view._11, view._21, view._31, 0.0f,
+                view._12, view._22, view._32, 0.0f,
+                view._13, view._23, view._33, 0.0f,
+                worldPosition.x, worldPosition.y, worldPosition.z, 1.0f);
+            return planes;
         // Mesh は板を作らないため呼ばれない。
         case ParticleFacing::Mesh:
             break;
         }
-        // Billboard と、向きを決められなかった板は、面をカメラへ向ける。
+        // 向きを決められなかった板は、カメラの位置へ向ける。
         planes.Frames[0] = alignedFrame ? *alignedFrame : BuildFacingFrame(worldPosition, cameraPosition, view);
         return planes;
     }

@@ -1,6 +1,7 @@
 ﻿#include "Object/Character/Lucian/LucianCharacter.h"
 
 #include "Graphics/Model/ModelRenderer.h"
+#include "Graphics/Passes/FootprintMap.h"
 
 #include <algorithm>
 #include <array>
@@ -151,9 +152,7 @@ bool LucianCharacter::Initialize(std::string& error)
         return name.empty() || effect != nullptr;
     };
     const LucianFootContactEffectSettings& footEffects = data.FootContactEffects;
-    if (!initializeFootEffect(footEffects.Jog, m_JogFootEffect) ||
-        !initializeFootEffect(footEffects.Run, m_RunFootEffect) ||
-        !initializeFootEffect(footEffects.Landing, m_LandingFootEffect) ||
+    if (!initializeFootEffect(footEffects.Landing, m_LandingFootEffect) ||
         !initializeFootEffect(footEffects.Dash, m_DashFootEffect)) return false;
     m_DashFootEffectSpacing = footEffects.DashSpacing;
 
@@ -311,6 +310,7 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
     {
         for (const LucianActionEventDefinition& event : actionSettings.Events)
         {
+            if (!event.FootstepDust.empty() && !ParticleEffectLoader::Preload(event.FootstepDust, cancelled, error)) return false;
             if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
                 !ParticleEffectLoader::Preload(std::string(GetLucianActionEventResourceName(event.Name)), cancelled, error)) return false;
         }
@@ -331,8 +331,6 @@ bool LucianCharacter::PreloadResources(const std::atomic_bool& cancelled, std::s
     };
     const LucianFootContactEffectSettings& footEffects = data.FootContactEffects;
     return ParticleEffectLoader::Preload(data.Death.Effect, cancelled, error) &&
-        preloadFootEffect(footEffects.Jog) &&
-        preloadFootEffect(footEffects.Run) &&
         preloadFootEffect(footEffects.Landing) &&
         preloadFootEffect(footEffects.Dash) &&
         LucianSword::PreloadResources(cancelled, error) && LucianSwordTrail::PreloadResources(cancelled, error) &&
@@ -605,8 +603,9 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // 前フレームの判定窓・発生した効果の記録を消す。
     m_AttackColliders.BeginFrame();
     m_ActionController.BeginFrame();
-    m_HasDashPushedOffThisFrame = false;
-    m_IsDashFootEffectActiveThisFrame = false;
+    m_FootstepEvents.clear();
+    m_HasGroundPushedOffThisFrame = false;
+    m_IsRushDustActiveThisFrame = false;
     // 移動と Foot IK が使う地形の当たり判定を集める。
     const StageCollisionData& collision = CollisionSystem::GetInstance()->CollectStageCollision();
 
@@ -822,6 +821,39 @@ Matrix LucianCharacter::GetDroneHoldGripShakeOffset(const Matrix& hitWorld) cons
     return Matrix::CreateTranslation(hitWorld.Translation() - GetWorldPosition());
 }
 
+void LucianCharacter::QueueFootstep(std::string_view sound, const std::string& dust)
+{
+    m_FootstepEvents.push_back({std::string(sound), dust});
+}
+
+void LucianCharacter::HandleFootsteps(const Vector3& position, const FootprintStepSettings& settings, FootprintMap* map)
+{
+    if (m_FootstepEvents.empty()) return;
+    if (m_AnimationController.IsPreviewing() || m_IsActionPresentationActive)
+    {
+        m_FootstepEvents.clear();
+        return;
+    }
+
+    const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance();
+    for (const FootstepEvent& event : m_FootstepEvents)
+    {
+        if (sounds)
+        {
+            sounds->PlayOneShot(event.Sound);
+        }
+        if (map)
+        {
+            map->AddStamp({DirectX::SimpleMath::Vector2(position.x, position.z), settings.Radius, settings.Strength});
+        }
+        if (ParticleEffect* dust = m_ActionEffects.FindFootstepDust(event.Dust))
+        {
+            EmitGroundDust(*dust, position);
+        }
+    }
+    m_FootstepEvents.clear();
+}
+
 void LucianCharacter::OnFootprintContact(const Vector3& position, FootprintContact contact)
 {
     if (m_AnimationController.IsPreviewing() || m_IsActionPresentationActive) return;
@@ -829,16 +861,6 @@ void LucianCharacter::OnFootprintContact(const Vector3& position, FootprintConta
     ParticleEffect* dust = nullptr;
     switch (contact)
     {
-    case FootprintContact::Step:
-        if (m_AnimationController.GetAnimationState() == LucianAnimationState::Jog)
-        {
-            dust = m_JogFootEffect.get();
-        }
-        else if (m_AnimationController.GetAnimationState() == LucianAnimationState::Run)
-        {
-            dust = m_RunFootEffect.get();
-        }
-        break;
     case FootprintContact::Landing:
         if (GetMovement().HasLandedThisFrame())
         {
@@ -849,11 +871,17 @@ void LucianCharacter::OnFootprintContact(const Vector3& position, FootprintConta
         dust = m_DashFootEffect.get();
         break;
     }
-    if (!dust) return;
+    if (dust)
+    {
+        EmitGroundDust(*dust, position);
+    }
+}
 
+void LucianCharacter::EmitGroundDust(ParticleEffect& dust, const Vector3& position)
+{
     // 水平の向きだけを使う。ローカル +Z は主役の後ろ、+Y は世界の上。
     const float yaw = GetWorldRotation().y;
-    dust->SetRotation(DirectX::SimpleMath::Quaternion::CreateFromAxisAngle(Vector3::Up, yaw));
+    dust.SetRotation(DirectX::SimpleMath::Quaternion::CreateFromAxisAngle(Vector3::Up, yaw));
 
     // 接地で決まった高さを基準に、凹みと同じ XZ の面に合わせる。縁で真下に面がなければ接地位置を使う。
     const float radius = GetMovement().GetCapsule().Radius;
@@ -861,11 +889,11 @@ void LucianCharacter::OnFootprintContact(const Vector3& position, FootprintConta
     EnvironmentSurfaceQuery::SurfaceHit surface;
     if (EnvironmentSurfaceQuery::CastDown(collision, position, position.y + radius, position.y - radius, surface))
     {
-        dust->EmitAt(surface.Position);
+        dust.EmitAt(surface.Position);
     }
     else
     {
-        dust->EmitAt(position);
+        dust.EmitAt(position);
     }
 }
 

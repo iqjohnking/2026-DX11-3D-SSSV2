@@ -44,6 +44,7 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
     if (!LucianDataLoader::ValidateEventResources(actionSettingsSet, error)) return false;
 
     EffectPool eventEffects;
+    std::map<std::string, std::unique_ptr<ParticleEffect>> footstepDust;
     for (const LucianActionSettings& actionSettings : actionSettingsSet.GetAllActionSettings())
     {
         std::map<std::string, std::size_t> countsInAction;
@@ -67,6 +68,18 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
         {
             if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Effect &&
                 !addEffect(std::string(GetLucianActionEventResourceName(event.Name)))) return false;
+
+            if (!event.FootstepDust.empty() && !footstepDust.contains(event.FootstepDust))
+            {
+                ParticleEffectData data;
+                std::unique_ptr<ParticleEffect> effect = std::make_unique<ParticleEffect>();
+                if (!ParticleEffectLoader::Load(event.FootstepDust, data, error) || !effect->Initialize(data, error))
+                {
+                    error = "Lucian footstep dust " + event.FootstepDust + ": " + error;
+                    return false;
+                }
+                footstepDust.emplace(event.FootstepDust, std::move(effect));
+            }
         }
         // 溜めを放した後の詰め寄りの間に出すエフェクトも、イベントと同じ発射元から出す。
         for (const LucianChargeLevelSettings& level : actionSettings.ChargeLevels)
@@ -75,7 +88,14 @@ bool LucianActionEffects::Initialize(const LucianActionSettingsSet& actionSettin
         }
     }
     m_EffectPool = std::move(eventEffects);
+    m_FootstepDust = std::move(footstepDust);
     return true;
+}
+
+ParticleEffect* LucianActionEffects::FindFootstepDust(const std::string& name) const
+{
+    const auto found = m_FootstepDust.find(name);
+    return (found != m_FootstepDust.end()) ? found->second.get() : nullptr;
 }
 
 // ===== 毎フレーム =====

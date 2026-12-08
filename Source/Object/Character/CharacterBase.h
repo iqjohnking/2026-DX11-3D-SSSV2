@@ -10,6 +10,8 @@
 // 操作キャラクターと NPC が共用する体力と生死判定を扱う。
 // 座標と Collider は ObjectBase が持ち、外見と行動は具体的なキャラクターが決める。
 struct HitInfo;
+struct FootprintStepSettings;
+class FootprintMap;
 
 /// 体力、所属、被弾処理と移動をキャラクター間で共用する抽象基底。
 class CharacterBase : public ObjectBase
@@ -26,12 +28,11 @@ public:
     /// 有効な被弾を体力へ反映した後に呼ばれる通知。受け取る側（カメラの揺れなど）は外から接続し、基底は相手を知らない。
     using HitListener = std::function<void(const CharacterBase&, const HitInfo&)>;
     void SetHitListener(HitListener listener) { m_HitListener = std::move(listener); }
-    /// 足音イベントの回数。足音に同期するキャラクターでは、滑り中を除いて回数が増えたときに足跡を付ける。
-    std::uint32_t GetFootstepCount() const { return m_FootstepCount; }
-    void CountFootstep() { ++m_FootstepCount; }
     virtual bool IsFootstepTimed() const { return false; }
+    /// 移動後の接地点で、そのフレームの足踏みイベントを処理する。
+    virtual void HandleFootsteps(const Vector3&, const FootprintStepSettings&, FootprintMap*) {}
     virtual bool IsSlideFootprintAction() const { return false; }
-    enum class FootprintContact { Step, Landing, PushOff };
+    enum class FootprintContact { Landing, PushOff };
     virtual bool HasFootprintPushOffThisFrame() const { return false; }
     virtual float GetDashFootContactSpacing() const { return 0.0f; }
     virtual void OnFootprintContact(const DirectX::SimpleMath::Vector3&, FootprintContact) {}
@@ -69,7 +70,6 @@ private:
     float m_ShakeSeconds = 0.0f;
     float m_ShakeRemaining = 0.0f;
     HitListener m_HitListener;
-    std::uint32_t m_FootstepCount = 0;
     Faction m_Faction;
     int m_MaxHealth;
     // 構築時に m_MaxHealth の値で初期化するため、その後に宣言する。

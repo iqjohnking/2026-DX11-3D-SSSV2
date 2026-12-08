@@ -104,9 +104,9 @@ void LucianActionController::MoveDash(MoveStep& step)
     step.IsRailAlignRequested = IsAxisConstrained(m_Character.GetMovement());
     step.Velocity = UpdateDashVelocity(step.DeltaTime, step.Input);
     // 地上で踏み込みを終えた瞬間の凹みと砂ぼこりに使う。
-    m_Character.m_IsDashFootEffectActiveThisFrame = step.DeltaTime > 0.0f && m_PhaseElapsedSeconds > m_DashPlantSeconds;
-    m_Character.m_HasDashPushedOffThisFrame =
-        m_Character.m_IsDashFootEffectActiveThisFrame && m_PreviousPhaseSeconds <= m_DashPlantSeconds;
+    m_Character.m_IsRushDustActiveThisFrame = step.DeltaTime > 0.0f && m_PhaseElapsedSeconds > m_DashPlantSeconds;
+    m_Character.m_HasGroundPushedOffThisFrame =
+        m_Character.m_IsRushDustActiveThisFrame && m_PreviousPhaseSeconds <= m_DashPlantSeconds;
 }
 
 // 回避の後に接ぐAnimationを選ぶ。方向を入れていれば Run、方向を放した前方回避なら RunToStop。

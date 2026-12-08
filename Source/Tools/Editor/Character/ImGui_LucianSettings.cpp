@@ -387,16 +387,17 @@ namespace
     }
 
     // 動作イベントの種類。名前の書式（HitboxOn／HitboxOff／Sound:名前／Effect:名前）は設定ファイルの契約のまま、パネルだけ選択式にする。
-    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, Invalid };
+    enum class EventKind { HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, Footstep, Invalid };
     constexpr const char* kEventKindNames[] = {
         "Hitbox on", "Hitbox off", "Sound", "Effect: Particle", "Camera: Shot",
-        "Hitbox: Shockwave", "Camera: Shake", "Effect: Afterimage"
+        "Hitbox: Shockwave", "Camera: Shake", "Effect: Afterimage", "Footstep"
     };
 
     // SE の名前とエフェクト名・ループ設定は、初回と再読込ボタンでだけ読む。
     struct EventResourceNames
     {
         std::vector<std::string> Sounds;
+        std::vector<std::string> OneShotSounds;
         std::vector<std::string> Effects;
         std::map<std::string, bool, std::less<>> LoopingByEffect;
         // lucian.json の cameraShots の名前。編集中の設定から毎回作り直す。
@@ -418,6 +419,10 @@ namespace
                 if (sound.Settings.Category != SoundCategory::BGM)
                 {
                     names.Sounds.push_back(sound.Name);
+                    if (!sound.Settings.IsLooping)
+                    {
+                        names.OneShotSounds.push_back(sound.Name);
+                    }
                 }
             }
         }
@@ -458,6 +463,7 @@ namespace
         case LucianActionEventKind::HitboxOn: return EventKind::HitboxOn;
         case LucianActionEventKind::HitboxOff: return EventKind::HitboxOff;
         case LucianActionEventKind::Sound: return EventKind::Sound;
+        case LucianActionEventKind::Footstep: return EventKind::Footstep;
         case LucianActionEventKind::Effect: return EventKind::Effect;
         case LucianActionEventKind::Camera: return EventKind::Camera;
         case LucianActionEventKind::Shockwave: return EventKind::Shockwave;
@@ -477,6 +483,7 @@ namespace
         case EventKind::Shake: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Shake));
         case EventKind::Afterimage: return std::string(GetLucianActionEventFixedName(LucianActionEventKind::Afterimage));
         case EventKind::Sound: return std::string(kLucianSoundEventPrefix) + (resources.Sounds.empty() ? std::string() : resources.Sounds.front());
+        case EventKind::Footstep: return std::string(kLucianFootstepEventPrefix) + (resources.OneShotSounds.empty() ? std::string() : resources.OneShotSounds.front());
         case EventKind::Camera: return std::string(kLucianCameraEventPrefix) + (resources.CameraShots.empty() ? std::string() : resources.CameraShots.front());
         default: return std::string(kLucianEffectEventPrefix) + (resources.Effects.empty() ? std::string() : resources.Effects.front());
         }
@@ -501,6 +508,10 @@ namespace
                 if (ImGui::Selectable(kEventKindNames[index], option == kind) && option != kind)
                 {
                     event.Name = MakeDefaultEventName(option, resources);
+                    if (option != EventKind::Footstep)
+                    {
+                        event.FootstepDust.clear();
+                    }
                     if (option != EventKind::Effect)
                     {
                         event.Offset = DirectX::SimpleMath::Vector3::Zero;
@@ -600,6 +611,11 @@ namespace
             if (kind == EventKind::Sound)
             {
                 isChanged |= SelectEventResource("Sound", kLucianSoundEventPrefix, event.Name, resources.Sounds);
+            }
+            else if (kind == EventKind::Footstep)
+            {
+                isChanged |= SelectEventResource("Footstep sound", kLucianFootstepEventPrefix, event.Name, resources.OneShotSounds);
+                isChanged |= SelectFootContactEffect("Footstep dust", event.FootstepDust, resources);
             }
             else if (kind == EventKind::Effect)
             {
@@ -1173,8 +1189,6 @@ void ImGui_LucianSettings::DrawCombat(SceneEditor& editor)
             ImGui::TextWrapped("%s", resources.Error.c_str());
         }
         LucianFootContactEffectSettings& effects = s_LucianCombat.FootContactEffects;
-        isChanged |= SelectFootContactEffect("Jog", effects.Jog, resources);
-        isChanged |= SelectFootContactEffect("Run", effects.Run, resources);
         isChanged |= SelectFootContactEffect("Landing", effects.Landing, resources);
         isChanged |= SelectFootContactEffect("Ground dash", effects.Dash, resources);
         isChanged |= ImGui::DragFloat("Dash spacing (m)", &effects.DashSpacing, 0.05f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);

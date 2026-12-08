@@ -76,13 +76,21 @@ namespace
         {
             const Json& entry = events[i];
             const std::string entryContext = eventsContext + "[" + std::to_string(i) + "]";
-            JsonData::CheckKeys(entry, {"name", "phase", "atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio", "repeat", "offset", "attach", "lingerSeconds"}, false, entryContext);
+            JsonData::CheckKeys(entry, {"name", "phase", "atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio", "repeat", "offset", "attach", "lingerSeconds", "dustEffect"}, false, entryContext);
             if (!entry.contains("name"))
             {
                 JsonData::Fail(entryContext + ".name", "is required.");
             }
             LucianActionEventDefinition event;
             JsonData::Read(entry, "name", event.Name, entryContext);
+            if (entry.contains("dustEffect"))
+            {
+                if (GetLucianActionEventKind(event.Name) != LucianActionEventKind::Footstep)
+                {
+                    JsonData::Fail(entryContext + ".dustEffect", "is only valid for Footstep events.");
+                }
+                JsonData::Read(entry, "dustEffect", event.FootstepDust, entryContext);
+            }
             constexpr const char* timeKeys[] = {"atActionRatio", "atPhaseRatio", "atPhaseSeconds", "atClipRatio"};
             int count = 0;
             for (int index = 0; index < 4; ++index)
@@ -688,6 +696,10 @@ namespace
                 {
                     entry["lingerSeconds"] = JsonData::Number(event.LingerSeconds);
                 }
+            }
+            if (GetLucianActionEventKind(event.Name) == LucianActionEventKind::Footstep && !event.FootstepDust.empty())
+            {
+                entry["dustEffect"] = event.FootstepDust;
             }
             result["events"].push_back(std::move(entry));
         }

@@ -1,11 +1,9 @@
 {
-    "formatVersion": 11,
+    "formatVersion": 12,
     "footContactEffects": {
-        "jog": "LucianJogSandDust",
-        "run": "LucianRunSandDust",
         "landing": "LucianLandingSandDust",
         "dash": "LucianDashSandDust",
-        "dashSpacing": 0.65
+        "dashSpacing": 0
     },
     "justEvade": {
         "radiusScale": 1.0,
@@ -386,13 +384,13 @@
             "minimumTurnSpeedScale": 0.25,
             "events": [
                 {
-                    "name": "Sound:FootstepRight",
+                    "name": "Footstep:FootstepRight",
                     "phase": "Main",
                     "atClipRatio": 0.15,
                     "repeat": "eachLoop"
                 },
                 {
-                    "name": "Sound:FootstepLeft",
+                    "name": "Footstep:FootstepLeft",
                     "phase": "Main",
                     "atClipRatio": 0.65,
                     "repeat": "eachLoop"
@@ -414,16 +412,18 @@
             "maxSpeed": 6.0,
             "events": [
                 {
-                    "name": "Sound:FootstepRight",
+                    "name": "Footstep:FootstepRight",
                     "phase": "Main",
                     "atClipRatio": 0.15,
-                    "repeat": "eachLoop"
+                    "repeat": "eachLoop",
+                    "dustEffect": "LucianJogSandDust"
                 },
                 {
-                    "name": "Sound:FootstepLeft",
+                    "name": "Footstep:FootstepLeft",
                     "phase": "Main",
                     "atClipRatio": 0.65,
-                    "repeat": "eachLoop"
+                    "repeat": "eachLoop",
+                    "dustEffect": "LucianJogSandDust"
                 }
             ],
             "phases": [
@@ -444,16 +444,18 @@
             "directionMemorySeconds": 0.25,
             "events": [
                 {
-                    "name": "Sound:FootstepRight",
+                    "name": "Footstep:FootstepRight",
                     "phase": "Main",
                     "atClipRatio": 0.15,
-                    "repeat": "eachLoop"
+                    "repeat": "eachLoop",
+                    "dustEffect": "LucianRunSandDust"
                 },
                 {
-                    "name": "Sound:FootstepLeft",
+                    "name": "Footstep:FootstepLeft",
                     "phase": "Main",
                     "atClipRatio": 0.65,
-                    "repeat": "eachLoop"
+                    "repeat": "eachLoop",
+                    "dustEffect": "LucianRunSandDust"
                 }
             ],
             "phases": [
@@ -470,7 +472,7 @@
         "RunTurn180": {
             "events": [
                 {
-                    "name": "Sound:FootstepRight",
+                    "name": "Footstep:FootstepRight",
                     "phase": "Main",
                     "atPhaseSeconds": 0.0
                 }

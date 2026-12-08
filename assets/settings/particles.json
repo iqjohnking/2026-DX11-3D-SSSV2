@@ -3,7 +3,7 @@
     "emitterDefaults": {
         "textures": [],
         "burstCount": 0,
-        "facing": "billboard",
+        "facing": "cameraPlane",
         "crossRollDegrees": 0.0,
         "triPlaneRotationDegrees": [
             0.0,
@@ -1196,12 +1196,12 @@
             "burstCount": 1,
             "velocityMin": [
                 0.0,
-                0.15,
+                1.3,
                 0.5
             ],
             "velocityMax": [
                 0.0,
-                0.15,
+                1.3,
                 0.5
             ],
             "lifeTime": 0.48,
@@ -1219,19 +1219,20 @@
                 0.0
             ],
             "spawnHeight": 0.05,
-            "softDistance": 0.03,
+            "softDistance": 0.77,
             "fadeOutStart": 0.3,
             "maxParticles": 12,
             "startScaleAxes": [
-                0.45,
-                1.0,
+                1.8,
+                3.2,
                 1.0
             ],
             "endScaleAxes": [
-                0.45,
-                1.0,
+                2.0,
+                3.2,
                 1.0
-            ]
+            ],
+            "scaleCurve": "easeOut"
         },
         "DesertSandDrift": {
             "textures": [

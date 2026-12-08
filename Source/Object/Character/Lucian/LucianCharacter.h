@@ -1,6 +1,9 @@
 ﻿#pragma once
 
 #include <atomic>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "Camera/CameraInteractionState.h"
 #include "Graphics/Material/ModelAppearance.h"
@@ -140,11 +143,12 @@ public:
     void Draw() override;
     void DrawShadow() override;
     bool IsShadowCaster() const override { return IsAlive(); }
-    // 歩き・小走り・走りの足跡は、足音の Action イベントと同じ瞬間に押す。
+    // 歩き・小走り・走りの接地は足踏みイベントで処理する。
     bool IsFootstepTimed() const override { return true; }
-    bool HasFootprintPushOffThisFrame() const override { return m_HasDashPushedOffThisFrame; }
+    void HandleFootsteps(const Vector3& position, const FootprintStepSettings& settings, FootprintMap* map) override;
+    bool HasFootprintPushOffThisFrame() const override { return m_HasGroundPushedOffThisFrame; }
     float GetDashFootContactSpacing() const override
-    { return (m_IsDashFootEffectActiveThisFrame && m_DashFootEffect) ? m_DashFootEffectSpacing : 0.0f; }
+    { return (m_IsRushDustActiveThisFrame && m_DashFootEffect) ? m_DashFootEffectSpacing : 0.0f; }
     void OnFootprintContact(const Vector3& position, FootprintContact contact) override;
     bool IsSlideFootprintAction() const override { return GetActionState() == ActionState::SpinAttack; }
     /// 主役は距離フェードだけを使う。避障と遮蔽の対象にはならない（場面の読み込みで禁止している）。
@@ -239,13 +243,19 @@ private:
     std::unique_ptr<ParticleEffect> m_DeathEffect;
     // 剣の命中効果。設定の hitEffect が空なら作らない。
     std::unique_ptr<ParticleEffect> m_SwordHitEffect;
-    std::unique_ptr<ParticleEffect> m_JogFootEffect;
-    std::unique_ptr<ParticleEffect> m_RunFootEffect;
+    struct FootstepEvent
+    {
+        std::string Sound;
+        std::string Dust;
+    };
+    void QueueFootstep(std::string_view sound, const std::string& dust);
+    void EmitGroundDust(ParticleEffect& dust, const Vector3& position);
+    std::vector<FootstepEvent> m_FootstepEvents;
     std::unique_ptr<ParticleEffect> m_LandingFootEffect;
     std::unique_ptr<ParticleEffect> m_DashFootEffect;
     float m_DashFootEffectSpacing = 0.0f;
-    bool m_HasDashPushedOffThisFrame = false;
-    bool m_IsDashFootEffectActiveThisFrame = false;
+    bool m_HasGroundPushedOffThisFrame = false;
+    bool m_IsRushDustActiveThisFrame = false;
     DirectX::SimpleMath::Vector3 m_DeathStartPosition{};
     float m_DeathElapsedSeconds = 0.0f;
     float m_NextDeathEmissionSeconds = 0.0f;

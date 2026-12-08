@@ -35,6 +35,9 @@ public:
     /// 使用中のエフェクトをすべて止める。
     void Stop();
 
+    /// 接地イベントで使う発射元を取得する。粒子を出さないイベントでは nullptr。
+    ParticleEffect* FindFootstepDust(const std::string& name) const;
+
 private:
     using EffectPool = std::map<std::string, std::vector<std::unique_ptr<ParticleEffect>>>;
     // 使用中の効果（循環・一回きりとも）。毎フレーム位置を合わせ、所有するAction・Phaseが終わったら止めて外す。エフェクトは m_EffectPool が所有する。
@@ -51,5 +54,6 @@ private:
     };
 
     EffectPool m_EffectPool;
+    std::map<std::string, std::unique_ptr<ParticleEffect>> m_FootstepDust;
     std::vector<ActiveEffect> m_ActiveEffects;
 };

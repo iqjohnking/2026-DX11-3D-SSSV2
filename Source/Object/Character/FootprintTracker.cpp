@@ -48,12 +48,6 @@ void FootprintTracker::UpdateCharacter(CharacterBase& character, State& state, c
     const Vector3 position = character.GetWorldPosition();
     const CharacterMovementComponent& movement = character.GetMovement();
 
-    // 初めて見たフレームの足音回数は、次のフレームからの比較に使う。
-    const std::uint32_t footsteps = character.GetFootstepCount();
-    const bool isNewFootstep = state.HasFootstepCount && footsteps != state.FootstepCount;
-    state.FootstepCount = footsteps;
-    state.HasFootstepCount = true;
-
     if (!movement.IsGrounded())
     {
         state.WasGrounded = false;
@@ -84,28 +78,28 @@ void FootprintTracker::UpdateCharacter(CharacterBase& character, State& state, c
     }
     EmitDashContacts(character, state, position);
 
-    Vector3 delta = position - state.LastStamp;
-    delta.y = 0.0f;
-    const float distance = delta.Length();
-    if (!state.HasLastStamp || distance > kTeleportDistance)
-    {
-        // 出現・瞬間移動の直後は、ここを起点にするだけで押さない。
-        state.LastStamp = position;
-        state.HasLastStamp = true;
-        return;
-    }
-
     Vector3 velocity = movement.GetVelocity();
     velocity.y = 0.0f;
     const float speed = velocity.Length();
     const bool isSliding = map && (speed >= step.SlideSpeed || character.IsSlideFootprintAction());
     // 歩きは踏み出した足の位置へ寄せて、進む向きへ少し前に押す。
     const Vector3 lead = (speed > 0.05f && speed <= step.WalkSpeed) ? velocity / speed * step.WalkLead : Vector3::Zero;
-    if (character.IsFootstepTimed() && !isSliding)
+    const bool isFootstepTimed = character.IsFootstepTimed();
+    if (isFootstepTimed)
     {
-        StampOnFootstep(character, state, step, position, lead, isNewFootstep, map);
+        character.HandleFootsteps(position + lead, step, map);
     }
-    else if (map)
+
+    Vector3 delta = position - state.LastStamp;
+    delta.y = 0.0f;
+    const float distance = delta.Length();
+    if (!state.HasLastStamp || distance > kTeleportDistance || (isFootstepTimed && !isSliding))
+    {
+        state.LastStamp = position;
+        state.HasLastStamp = true;
+        return;
+    }
+    if (map)
     {
         StampAlongPath(state, step, position, delta, distance, lead, isSliding, *map);
     }
@@ -147,23 +141,6 @@ void FootprintTracker::EmitDashContacts(CharacterBase& character, State& state, 
     {
         lastContact = position;
     }
-}
-
-void FootprintTracker::StampOnFootstep(CharacterBase& character, State& state, const FootprintStepSettings& step, const Vector3& position,
-    const Vector3& lead, bool isNewFootstep, FootprintMap* map)
-{
-    if (isNewFootstep)
-    {
-        const Vector3 point = position + lead;
-        if (map)
-        {
-            map->AddStamp({Vector2(point.x, point.z), step.Radius, step.Strength});
-        }
-        character.OnFootprintContact(point, CharacterBase::FootprintContact::Step);
-    }
-
-    // 滑りに切り替わったら、この位置から溝を続ける。
-    state.LastStamp = position;
 }
 
 void FootprintTracker::StampAlongPath(State& state, const FootprintStepSettings& step, const Vector3& position,

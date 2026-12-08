@@ -67,15 +67,16 @@ enum class LucianEventTime { ActionRatio, PhaseRatio, PhaseSeconds, ClipRatio };
 using LucianEventRepeat = AnimationEventRepeat;
 
 // 動作イベントの名前の書式（設定ファイルの契約）。名前と種類の対応は LucianActionSettings.cpp の表だけが持つ。
-// 固定名：HitboxOn／HitboxOff。前置き付き：Sound:名前／Effect:名前／Camera:運鏡名（後ろの名前が空なら Invalid）。
+// 前置き付きの名前は Sound:音名／Footstep:音名／Effect:効果名／Camera:運鏡名。
 inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
+inline constexpr std::string_view kLucianFootstepEventPrefix = "Footstep:";
 inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
 inline constexpr std::string_view kLucianCameraEventPrefix = "Camera:";
-enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage };
+enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, Footstep };
 LucianActionEventKind GetLucianActionEventKind(std::string_view name);
-// 固定名の種類の名前。固定名を持たない種類（Sound／Effect／Camera／Invalid）は空。
+// 固定名の種類の名前。前置き付きの種類と Invalid は空。
 std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind);
-// Sound:／Effect:／Camera: の後ろの名前。それ以外の種類は空。
+// 前置き付きの種類の資源名。それ以外の種類は空。
 std::string_view GetLucianActionEventResourceName(std::string_view name);
 
 enum class LucianEffectAttach { Character, Sword };
@@ -89,6 +90,8 @@ struct LucianActionEventDefinition
     std::string Name;
     std::optional<LucianPhase> Phase;
     LucianEventRepeat Repeat = LucianEventRepeat::Once;
+    // Footstep: で接地した位置に出す一回限りの粒子。空なら発射しない。
+    std::string FootstepDust;
     // Effect: の発射位置。Character は Lucian の局所座標（前方は -Z）、Sword は剣身の根元からの剣の局所座標。
     DirectX::SimpleMath::Vector3 Offset{};
     // Effect: の貼り付け先。Sword は発射位置と向き（局所 Y が刀身方向）が剣の動きに追従する。

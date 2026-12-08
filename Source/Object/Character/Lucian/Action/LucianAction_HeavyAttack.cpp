@@ -70,6 +70,9 @@ void LucianActionController::MoveHeavyAttack(MoveStep& step)
 {
     if (IsHeavyRushing())
     {
+        m_Character.m_IsRushDustActiveThisFrame = step.DeltaTime > 0.0f;
+        m_Character.m_HasGroundPushedOffThisFrame =
+            m_Character.m_IsRushDustActiveThisFrame && m_HeavyRushSeconds == 0.0f;
         step.Velocity = UpdateHeavyRushVelocity(step.DeltaTime);
         return;
     }

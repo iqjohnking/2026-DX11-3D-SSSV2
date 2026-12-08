@@ -82,8 +82,6 @@ struct LucianDeathSettings
 /// 接地の種類ごとに使う単発エフェクト。空の項目は発射しない。
 struct LucianFootContactEffectSettings
 {
-    std::string Jog;
-    std::string Run;
     std::string Landing;
     std::string Dash;
     float DashSpacing = 0.0f;

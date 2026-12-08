@@ -104,6 +104,7 @@ namespace
     constexpr PrefixedEventName kPrefixedEventNames[] =
     {
         {kLucianSoundEventPrefix, LucianActionEventKind::Sound},
+        {kLucianFootstepEventPrefix, LucianActionEventKind::Footstep},
         {kLucianEffectEventPrefix, LucianActionEventKind::Effect},
         {kLucianCameraEventPrefix, LucianActionEventKind::Camera},
     };
@@ -166,6 +167,7 @@ bool LucianActionEventDefinition::IsValid(const std::vector<LucianActionPhaseSet
 
     const LucianActionEventKind kind = GetLucianActionEventKind(Name);
     if (kind == LucianActionEventKind::Invalid) return false;
+    if (kind != LucianActionEventKind::Footstep && !FootstepDust.empty()) return false;
 
     if (!std::isfinite(Offset.x) || !std::isfinite(Offset.y) || !std::isfinite(Offset.z)) return false;
 

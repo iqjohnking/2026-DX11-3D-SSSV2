@@ -15,9 +15,10 @@ enum class ParticleVelocityMode
 /// 板の向き、複数面の組み合わせ、モデル描画を選ぶ。
 enum class ParticleFacing
 {
-    Billboard,
+    // カメラの平面に平行な板。
+    CameraPlane,
     Cross,
-    // 移動方向へ伸ばした板。面はカメラへ向ける。速度がほぼ 0 の粒子は Billboard と同じ。
+    // 移動方向へ伸ばした板。面はカメラへ向ける。速度で向きを決められないときはカメラの位置へ向ける。
     Velocity,
     // 低モデルを発射時の向きで描く。モデルは発射元の mesh で指定する。
     Mesh,
@@ -43,7 +44,7 @@ enum class ParticleCurve
 /// 素材や再生中の状態を含まない、粒子生成と表示の数値設定。
 struct ParticleEmitterSettings
 {
-    ParticleFacing Facing = ParticleFacing::Billboard;
+    ParticleFacing Facing = ParticleFacing::CameraPlane;
     // 交差する2枚だけを交線（ローカル X 軸）まわりに回す角度。
     float CrossRollDegrees = 0.0f;
     // 直交する3枚の板をまとめて回す角度。
