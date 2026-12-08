@@ -204,7 +204,9 @@
                 4.76,
                 6.72
             ],
-            "textureSequence": true
+            "textureSequence": true,
+            "additive": true,
+            "softDistance": 0.3
         },
         "FireDelayed": {
             "textures": [
@@ -253,7 +255,8 @@
                 4.76,
                 6.72
             ],
-            "textureSequence": true
+            "textureSequence": true,
+            "softDistance": 0.3
         },
         "TrainingGateSmoke": {
             "textures": [
@@ -1391,12 +1394,12 @@
             "facing": "velocity",
             "velocityMin": [
                 0.3,
-                -14,
+                -14.0,
                 -0.3
             ],
             "velocityMax": [
                 0.8,
-                -11,
+                -11.0,
                 0.3
             ],
             "lifeTime": [
@@ -1409,14 +1412,14 @@
             ],
             "endScale": 0.025,
             "startScaleAxes": [
-                14,
-                1,
-                1
+                14.0,
+                1.0,
+                1.0
             ],
             "endScaleAxes": [
-                14,
-                1,
-                1
+                14.0,
+                1.0,
+                1.0
             ],
             "startColor": [
                 0.65,
@@ -1437,12 +1440,12 @@
             ],
             "maxParticles": 320,
             "spawnRadius": [
-                0,
-                8
+                0.0,
+                8.0
             ],
             "spawnHeight": [
-                4,
-                8
+                4.0,
+                8.0
             ],
             "fadeInEnd": 0.08,
             "fadeOutStart": 0.8
@@ -1492,8 +1495,8 @@
             ],
             "maxParticles": 300,
             "spawnRadius": [
-                0,
-                8
+                0.0,
+                8.0
             ],
             "spawnHeight": [
                 2.8,
