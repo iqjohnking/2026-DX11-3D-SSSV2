@@ -10,7 +10,7 @@
 #include "Collision/CollisionSystem.h"
 #include "Collision/HitInfo.h"
 
-#include "Graphics/Device/Renderer.h"
+#include "Audio/SoundManager.h"
 #include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
@@ -26,7 +26,6 @@ std::shared_ptr<BulletManager> BulletManager::GetInstance()
     return instance;
 }
 
-// ParticleEffect の完全な型が必要なため、生成と破棄はこのファイルで行う。
 BulletManager::BulletManager() = default;
 
 BulletManager::~BulletManager() = default;
@@ -57,11 +56,45 @@ bool BulletManager::Initialize(std::string& error)
     BulletRenderer renderer;
     if (!renderer.Initialize(styles, error)) return false;
 
+    std::vector<BulletAppearance> appearances(styles.size());
+    for (std::size_t i = 0; i < styles.size(); ++i)
+    {
+        BulletAppearance& appearance = appearances[i];
+        appearance.OrbStyleIndex = static_cast<std::uint32_t>(i);
+        appearance.BlendMode = styles[i].BlendMode;
+        appearance.IsAvailable = true;
+        if (styles[i].IsSphereModel && !BulletRenderer::CreateSphere(appearance, styles[i].CoreColor, styles[i].RimColor, error))
+        {
+            error = std::string(BulletStyleLoader::kPath) + ".styles." + styles[i].Name + ": " + error;
+            return false;
+        }
+    }
     m_Renderer = std::move(renderer);
-    m_Styles = std::move(styles);
-    m_HitEffectData = std::move(hitEffects);
-    m_HitEffects.clear();
-    m_HitEffects.resize(m_Styles.size());
+    // 編集で並びが変わっても、飛行中の弾は名前で同じ種類を参照し続ける。
+    decltype(m_Types) types;
+    for (std::size_t i = 0; i < styles.size(); ++i)
+    {
+        std::shared_ptr<BulletType> type = FindStyle(styles[i].Name);
+        if (!type)
+        {
+            type = std::make_shared<BulletType>();
+            type->Appearance = std::make_shared<BulletAppearance>();
+        }
+        *type->Appearance = std::move(appearances[i]);
+        type->CanTriggerJustEvade = true;
+        type->HitEffectData = std::move(hitEffects[i]);
+        type->HitEffect.reset();
+        types.emplace(styles[i].Name, std::move(type));
+    }
+    for (const auto& [name, type] : m_Types)
+    {
+        if (!types.contains(name))
+        {
+            type->Appearance->IsAvailable = false;
+            std::erase_if(m_Bullets, [&](const Bullet& bullet) { return bullet.Type->Appearance == type->Appearance; });
+        }
+    }
+    m_Types = std::move(types);
     return true;
 }
 
@@ -90,7 +123,7 @@ void BulletManager::Update(float deltaTime)
             // 命中判定を提出しない弾は、地形の命中特效をここで出す。
             if (isHitStage)
             {
-                EmitHitEffect(bullet.StyleIndex, bullet.Pose.GetWorldPosition(), MakeBounceDirection(bullet.Velocity), Vector3::Zero);
+                EmitHitEffect(*bullet.Type, bullet.Pose.GetWorldPosition(), MakeBounceDirection(bullet.Velocity), Vector3::Zero);
             }
             continue;
         }
@@ -101,7 +134,7 @@ void BulletManager::Update(float deltaTime)
         sweep.IsHitStage = isHitStage;
         sweep.StageT = stageT;
         sweep.Attack = bullet.Attack;
-        sweep.CanHit = [faction = bullet.Faction, ignored = bullet.JustEvadedTargets](const ObjectBase& object, const Collider& shape)
+        sweep.CanHit = [faction = bullet.Faction, ignored = bullet.JustEvadedTargets, canEvade = bullet.Type->CanTriggerJustEvade](const ObjectBase& object, const Collider& shape)
         {
             const CharacterBase* target = dynamic_cast<const CharacterBase*>(&object);
             if (!target || !target->IsAlive() || !IsHostile(faction, target->GetFaction())) return false;
@@ -111,7 +144,7 @@ void BulletManager::Update(float deltaTime)
             {
                 return shape.type == ColliderType::Hurtbox && !found->IsDamageIgnored;
             }
-            return shape.type == ColliderType::Hurtbox || shape.type == ColliderType::Sensor;
+            return shape.type == ColliderType::Hurtbox || (canEvade && shape.type == ColliderType::Sensor);
         };
         sweep.OnHit = [this, id = bullet.AttackId, velocity = bullet.Velocity](const CollisionEvent& event)
         {
@@ -124,19 +157,28 @@ void BulletManager::Update(float deltaTime)
             }
             const std::vector<Bullet::EvadedTarget>::const_iterator found = std::ranges::find(current->JustEvadedTargets, event.OtherObjectId, &Bullet::EvadedTarget::ObjectId);
             if (found != current->JustEvadedTargets.end() && found->IsDamageIgnored) return;
+            const Vector3 impact = event.OwnCollider.sphere.Center;
+            const std::shared_ptr<BulletType> type = current->Type;
+            current->Pose.SetWorldPosition(impact);
+            current->RemainingSeconds = 0.0f;
+            current->IsCharacterHit = true;
+
             CharacterBase* target = dynamic_cast<CharacterBase*>(event.Other);
             Vector3 knockbackVelocity = Vector3::Zero;
             if (target)
             {
                 target->TakeHit({event.OwnCollider.Attack, velocity});
                 knockbackVelocity = target->GetMovement().GetKnockbackVelocity();
+                if (!type->HitSound.empty())
+                {
+                    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+                    {
+                        sounds->PlayOneShot(type->HitSound);
+                    }
+                }
             }
-            current->Pose.SetWorldPosition(event.OwnCollider.sphere.Center);
-            current->RemainingSeconds = 0.0f;
-            current->IsCharacterHit = true;
-            // 効果は相手の体の中心軸から、当たった側へ外向きに出す。
-            const HitEffectPlacement placement = PlaceHitEffect(event.OtherCollider, current->Pose.GetWorldPosition(), MakeBounceDirection(velocity));
-            EmitHitEffect(current->StyleIndex, placement.Position, placement.Direction, knockbackVelocity);
+            const HitEffectPlacement placement = PlaceHitEffect(event.OtherCollider, impact, MakeBounceDirection(velocity));
+            EmitHitEffect(*type, placement.Position, placement.Direction, knockbackVelocity);
         };
         // 地形の命中は、手前のキャラクターへの命中が無かった場合だけ特效を出す。
         sweep.OnComplete = [this, id = bullet.AttackId, isHitStage]
@@ -145,7 +187,7 @@ void BulletManager::Update(float deltaTime)
 
             if (const Bullet* current = FindBullet(id); current && !current->IsCharacterHit)
             {
-                EmitHitEffect(current->StyleIndex, current->Pose.GetWorldPosition(), MakeBounceDirection(current->Velocity), Vector3::Zero);
+                EmitHitEffect(*current->Type, current->Pose.GetWorldPosition(), MakeBounceDirection(current->Velocity), Vector3::Zero);
             }
         };
         CollisionSystem::GetInstance()->SubmitSweptAttack(std::move(sweep));
@@ -154,31 +196,12 @@ void BulletManager::Update(float deltaTime)
 
 void BulletManager::DrawOpaque()
 {
-    if (m_Bullets.empty()) return;
-
-    CollectInstances(BulletBlendMode::Opaque);
-    m_Renderer.Draw(m_Instances, BulletBlendMode::Opaque);
+    m_Renderer.DrawOpaque(m_Bullets);
 }
 
 void BulletManager::DrawTranslucent()
 {
-    if (m_Bullets.empty()) return;
-
-    // 加算は順序に依存しない。
-    CollectInstances(BulletBlendMode::IsAdditive);
-    m_Renderer.Draw(m_Instances, BulletBlendMode::IsAdditive);
-    // 半透明は奥から手前の順で重ねる。
-    CollectInstances(BulletBlendMode::Alpha);
-    const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer) return;
-
-    const Vector3 camera = renderer->GetCameraPosition();
-    std::sort(m_Instances.begin(), m_Instances.end(),
-        [&camera](const BulletInstanceData& a, const BulletInstanceData& b)
-        {
-            return Vector3::DistanceSquared(a.Position, camera) > Vector3::DistanceSquared(b.Position, camera);
-        });
-    m_Renderer.Draw(m_Instances, BulletBlendMode::Alpha);
+    m_Renderer.DrawTranslucent(m_Bullets);
 }
 
 // ===== 終了 =====
@@ -186,20 +209,17 @@ void BulletManager::DrawTranslucent()
 void BulletManager::Shutdown()
 {
     Clear();
-    m_Styles.clear();
-    m_HitEffectData.clear();
-    m_HitEffects.clear();
+    m_Types.clear();
     m_Renderer.Shutdown();
 }
 
 void BulletManager::Clear()
 {
     m_Bullets.clear();
-    m_Instances.clear();
     // 発射済みの粒子は ParticleManager が扱う。発射元だけを捨てる。
-    for (std::unique_ptr<ParticleEffect>& effect : m_HitEffects)
+    for (const auto& [name, type] : m_Types)
     {
-        effect.reset();
+        type->HitEffect.reset();
     }
 }
 
@@ -210,30 +230,33 @@ void BulletManager::EndFrame()
 
 // ===== 細部 =====
 
-std::optional<std::uint32_t> BulletManager::FindStyle(const std::string& name) const
+std::shared_ptr<BulletType> BulletManager::FindStyle(const std::string& name) const
 {
-    const std::vector<BulletStyleSettings>::const_iterator found = std::find_if(m_Styles.begin(), m_Styles.end(),
-        [&name](const BulletStyleSettings& style) { return style.Name == name; });
-    if (found == m_Styles.end()) return std::nullopt;
-
-    return static_cast<std::uint32_t>(std::distance(m_Styles.begin(), found));
+    const auto found = m_Types.find(name);
+    return found == m_Types.end() ? nullptr : found->second;
 }
 
-void BulletManager::Spawn(const Bullet& bullet)
+bool BulletManager::Spawn(const Bullet& bullet)
 {
     const Vector3 position = bullet.Pose.GetWorldPosition();
     const bool isFinite = std::isfinite(position.x) && std::isfinite(position.y) &&
         std::isfinite(position.z) && std::isfinite(bullet.Velocity.x) &&
         std::isfinite(bullet.Velocity.y) && std::isfinite(bullet.Velocity.z);
-    if (!isFinite || !(bullet.RemainingSeconds > 0.0f) || !(bullet.Radius > 0.0f) ||
-        bullet.StyleIndex >= m_Styles.size()) return;
+    if (!bullet.Type || !bullet.Type->Appearance || !bullet.Type->Appearance->IsAvailable) return false;
+    if (!isFinite || !std::isfinite(bullet.RemainingSeconds) || !std::isfinite(bullet.Radius)) return false;
+    if (bullet.RemainingSeconds <= 0.0f || bullet.Radius <= 0.0f) return false;
     // 同時に撃った弾の模様が揃わないよう、流れの開始位置をずらす。
-    std::uniform_real_distribution<float> offset(0.0f, 100.0f);
     Bullet spawned = bullet;
-    spawned.AnimationTime = offset(m_Random);
+    if (!bullet.Type->Appearance->Model)
+    {
+        std::uniform_real_distribution<float> offset(0.0f, 100.0f);
+        spawned.AnimationTime = offset(m_Random);
+    }
+    spawned.IsCharacterHit = false;
     spawned.AttackId = Collider{}.GetId();
     spawned.JustEvadedTargets.clear();
-    m_Bullets.push_back(spawned);
+    m_Bullets.push_back(std::move(spawned));
+    return true;
 }
 
 Bullet* BulletManager::FindBullet(ColliderId id)
@@ -254,18 +277,17 @@ void BulletManager::RecordJustEvade(ColliderId attackId, std::uint64_t targetId,
     }
 }
 
-void BulletManager::EmitHitEffect(std::uint32_t styleIndex, const Vector3& position, const Vector3& direction,
+void BulletManager::EmitHitEffect(BulletType& type, const Vector3& position, const Vector3& direction,
     const Vector3& inheritedVelocity)
 {
-    if (styleIndex >= m_HitEffectData.size() || styleIndex >= m_HitEffects.size() ||
-        m_HitEffectData[styleIndex].Emitters.empty()) return;
-    std::unique_ptr<ParticleEffect>& effect = m_HitEffects[styleIndex];
+    std::shared_ptr<ParticleEffect>& effect = type.HitEffect;
     if (!effect)
     {
+        if (type.HitEffectData.Emitters.empty()) return;
         // 作成に失敗した発射元も残し、同じ場面で作り直しと報告を繰り返さない。
-        effect = std::make_unique<ParticleEffect>();
+        effect = std::make_shared<ParticleEffect>();
         std::string error;
-        if (!effect->Initialize(m_HitEffectData[styleIndex], error))
+        if (!effect->Initialize(type.HitEffectData, error))
         {
             OutputDebugStringA(("Bullet hit effect: " + error + "\n").c_str());
         }
@@ -273,23 +295,4 @@ void BulletManager::EmitHitEffect(std::uint32_t styleIndex, const Vector3& posit
     effect->SetDirection(direction);
     effect->SetVelocity(inheritedVelocity);
     effect->EmitAt(position);
-}
-
-void BulletManager::CollectInstances(BulletBlendMode blendMode)
-{
-    m_Instances.clear();
-    for (const Bullet& bullet : m_Bullets)
-    {
-        if (m_Styles[bullet.StyleIndex].BlendMode != blendMode)
-        {
-            continue;
-        }
-        BulletInstanceData instance;
-        instance.Position = bullet.Pose.GetWorldPosition();
-        instance.Radius = bullet.GetWorldRadius();
-        instance.StyleIndex = bullet.StyleIndex;
-        instance.Intensity = bullet.Intensity;
-        instance.AnimationTime = bullet.AnimationTime;
-        m_Instances.push_back(instance);
-    }
 }

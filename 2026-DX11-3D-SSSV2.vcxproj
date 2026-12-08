@@ -454,10 +454,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </Target>
   <ItemGroup>
     <ClCompile Include="Source\Object\Terrain\StageTerrainBase.cpp" />
-    <ClCompile Include="Source\Object\Bullet\BulletBase.cpp" />
     <ClInclude Include="Source\Object\Terrain\StageTerrainBase.h" />
     <ClInclude Include="Source\Object\Terrain\TerrainBlendSettings.h" />
-    <ClInclude Include="Source\Object\Bullet\BulletBase.h" />
+    <ClInclude Include="Source\Object\Bullet\Bullet.h" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\Lucian\LucianCharacter.h" />
@@ -492,8 +491,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSword.cpp" />
     <ClInclude Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.h" />
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp" />
-    <ClInclude Include="Source\Object\Bullet\DroneBullet.h" />
-    <ClCompile Include="Source\Object\Bullet\DroneBullet.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Terrain\StageGround.h" />
@@ -861,6 +858,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="shader\ParticlePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\SwordTrailRefractionPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>

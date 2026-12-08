@@ -556,7 +556,11 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
             // 外見は BulletManager が起動時に読む。読み直して、飛んでいる弾にもすぐ反映する。
             if (const std::shared_ptr<BulletManager> bullets = BulletManager::GetInstance())
             {
-                bullets->Initialize(error);
+                if (!bullets->Initialize(error))
+                {
+                    ShowResult(editor, error, "");
+                    return;
+                }
             }
         }
         ShowResult(editor, error, "Saved bullets. Styles apply now; patterns apply when the stage restarts.");
@@ -608,30 +612,46 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
         SelectIndex("Style", s_Style, data.Styles);
         ImGui::SetItemTooltip("編集する外見。弾は球で、中心の色・輪郭の光・内部の模様・高光を重ねて描く。");
         BulletStyleSettings& style = data.Styles[static_cast<std::size_t>(s_Style)];
-        int blend = static_cast<int>(style.BlendMode);
-        const bool isBlendChanged = ImGui::Combo("Blend mode", &blend, "Opaque\0Additive\0Alpha\0");
-        ImGui::SetItemTooltip("背景との重ね方。\nOpaque: 不透明。後ろが見えない、はっきりした弾。\nAdditive: 加算。背景に光を足す、光の玉のような弾。\nAlpha: 半透明。後ろが透けて見える弾。");
-        if (isBlendChanged)
+        if (ImGui::Checkbox("3D sphere mesh", &style.IsSphereModel))
         {
-            style.BlendMode = static_cast<BulletBlendMode>(blend);
+            if (style.IsSphereModel)
+            {
+                style.BlendMode = BulletBlendMode::Opaque;
+            }
             isChanged = true;
         }
-        ImGui::BeginDisabled(style.BlendMode == BulletBlendMode::Opaque);
-        isChanged |= Float("Opacity", style.Opacity, 0.01f, 0.0f, 1.0f, "%.2f", "中心の不透明度（Additive では明るさの割合）。輪郭は常に濃く残る。Opaque では使わない。");
-        ImGui::EndDisabled();
-        isChanged |= HdrColor("Core color", style.CoreColor, "カメラへ向いている中心部分の色（リニア RGB）。1 を超える値は Bloom で光る。");
-        isChanged |= HdrColor("Rim color", style.RimColor, "球の輪郭に出る発光の色。中心より明るくすると、縁が光る弾になる。");
-        isChanged |= Float("Rim power", style.RimPower, 0.05f, 0.05f, 64.0f, "%.2f", "輪郭の光の細さ。大きいほど縁だけが細く光り、小さいほど中心まで広がる。");
-        isChanged |= HdrColor("Noise color", style.NoiseColor, "内部を流れる模様の色。黒（0, 0, 0）なら模様を描かない。");
-        isChanged |= Float("Noise scale", style.NoiseScale, 0.05f, 0.05f, 100.0f, "%.2f", "模様の細かさ。大きいほど細かい。");
-        isChanged |= Float("Noise speed", style.NoiseSpeed, 0.01f, -20.0f, 20.0f, "%.2f", "模様が流れる速さ（1/秒）。0 で止まる。");
-        isChanged |= Float("Noise contrast", style.NoiseContrast, 0.05f, 0.05f, 32.0f, "%.2f", "大きいほど模様の明るい部分が細く、暗い部分が広くなる。");
-        isChanged |= HdrColor("Highlight color", style.HighlightColor, "擬似光源が当たって見える高光（つや）の色。黒なら描かない。");
-        isChanged |= Float("Highlight power", style.HighlightPower, 0.5f, 0.5f, 512.0f, "%.1f", "高光の鋭さ。大きいほど小さく鋭い点になる。");
-        const bool isDirectionChanged = ImGui::DragFloat3("Highlight direction", &style.HighlightDirection.x, 0.01f);
-        ImGui::SetItemTooltip("擬似光源の方向。x は画面の右、y は上、z はカメラ側。場面の光源とは無関係。0, 0, 0 にはできない。");
-        isChanged |= isDirectionChanged;
-        isChanged |= Float("Shading", style.Shading, 0.01f, 0.0f, 1.0f, "%.2f", "擬似光源の陰影を中心色と模様へ掛ける割合。0 で陰影なし（平らに見える）、1 で裏側が真っ暗（立体的）。");
+        if (style.IsSphereModel)
+        {
+            isChanged |= HdrColor("Diffuse color", style.CoreColor, "球モデルの拡散色。");
+            isChanged |= HdrColor("Emission color", style.RimColor, "球モデルの発光色。");
+        }
+        else
+        {
+            int blend = static_cast<int>(style.BlendMode);
+            const bool isBlendChanged = ImGui::Combo("Blend mode", &blend, "Opaque\0Additive\0Alpha\0");
+            ImGui::SetItemTooltip("背景との重ね方。\nOpaque: 不透明。後ろが見えない、はっきりした弾。\nAdditive: 加算。背景に光を足す、光の玉のような弾。\nAlpha: 半透明。後ろが透けて見える弾。");
+            if (isBlendChanged)
+            {
+                style.BlendMode = static_cast<BulletBlendMode>(blend);
+                isChanged = true;
+            }
+            ImGui::BeginDisabled(style.BlendMode == BulletBlendMode::Opaque);
+            isChanged |= Float("Opacity", style.Opacity, 0.01f, 0.0f, 1.0f, "%.2f", "中心の不透明度（Additive では明るさの割合）。輪郭は常に濃く残る。Opaque では使わない。");
+            ImGui::EndDisabled();
+            isChanged |= HdrColor("Core color", style.CoreColor, "カメラへ向いている中心部分の色（リニア RGB）。1 を超える値は Bloom で光る。");
+            isChanged |= HdrColor("Rim color", style.RimColor, "球の輪郭に出る発光の色。中心より明るくすると、縁が光る弾になる。");
+            isChanged |= Float("Rim power", style.RimPower, 0.05f, 0.05f, 64.0f, "%.2f", "輪郭の光の細さ。大きいほど縁だけが細く光り、小さいほど中心まで広がる。");
+            isChanged |= HdrColor("Noise color", style.NoiseColor, "内部を流れる模様の色。黒（0, 0, 0）なら模様を描かない。");
+            isChanged |= Float("Noise scale", style.NoiseScale, 0.05f, 0.05f, 100.0f, "%.2f", "模様の細かさ。大きいほど細かい。");
+            isChanged |= Float("Noise speed", style.NoiseSpeed, 0.01f, -20.0f, 20.0f, "%.2f", "模様が流れる速さ（1/秒）。0 で止まる。");
+            isChanged |= Float("Noise contrast", style.NoiseContrast, 0.05f, 0.05f, 32.0f, "%.2f", "大きいほど模様の明るい部分が細く、暗い部分が広くなる。");
+            isChanged |= HdrColor("Highlight color", style.HighlightColor, "擬似光源が当たって見える高光（つや）の色。黒なら描かない。");
+            isChanged |= Float("Highlight power", style.HighlightPower, 0.5f, 0.5f, 512.0f, "%.1f", "高光の鋭さ。大きいほど小さく鋭い点になる。");
+            const bool isDirectionChanged = ImGui::DragFloat3("Highlight direction", &style.HighlightDirection.x, 0.01f);
+            ImGui::SetItemTooltip("擬似光源の方向。x は画面の右、y は上、z はカメラ側。場面の光源とは無関係。0, 0, 0 にはできない。");
+            isChanged |= isDirectionChanged;
+            isChanged |= Float("Shading", style.Shading, 0.01f, 0.0f, 1.0f, "%.2f", "擬似光源の陰影を中心色と模様へ掛ける割合。0 で陰影なし（平らに見える）、1 で裏側が真っ暗（立体的）。");
+        }
         isChanged |= SelectName("Hit effect", style.HitEffect, data.EffectNames, "(none)", "キャラクターや地形に当たった時に出す粒子。particles.json のエフェクト名。");
         ImGui::PopID();
     }

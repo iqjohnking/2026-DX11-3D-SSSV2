@@ -1,7 +1,6 @@
 ﻿#include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
 
 #include <cmath>
-#include <optional>
 #include <utility>
 
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
@@ -34,8 +33,7 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
         error = std::string(EnemyRobotDataLoader::kRangedCharacterPath) + ": shooting.pattern: " + error;
         return false;
     }
-    const std::optional<std::uint32_t> style = BulletManager::GetInstance()->FindStyle(pattern.BulletStyle);
-    if (!style)
+    if (!BulletManager::GetInstance()->FindStyle(pattern.BulletStyle))
     {
         error = std::string(BulletPatternLoader::kPath) + ".patterns." + pattern.Name + ".bulletStyle \"" +
             pattern.BulletStyle + "\" is not in the bullet styles.";
@@ -44,7 +42,6 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
     outData = std::move(data);
     m_Shooting = std::move(shooting);
     m_Pattern = std::move(pattern);
-    m_BulletStyleIndex = *style;
     return true;
 }
 
@@ -57,6 +54,8 @@ void EnemyRobotRanged::OnShootEvent()
 {
     // 発射位置と向きはロボットの Transform に合わせる。弾は水平に飛ぶ。
     // 向きを固定するパターンでは AI が向きを変えないため、正面が一波目と同じ方向になる。
+    const std::shared_ptr<BulletManager> bullets = BulletManager::GetInstance();
+    const std::shared_ptr<BulletType> type = bullets->FindStyle(m_Pattern.BulletStyle);
     const Matrix world = GetWorldMatrix();
     Vector3 forward = Vector3::TransformNormal(Vector3::Forward, world);
     forward.y = 0.0f;
@@ -79,9 +78,9 @@ void EnemyRobotRanged::OnShootEvent()
         bullet.Velocity = Vector3::TransformNormal(forward, turn) * m_Pattern.BulletSpeed;
         bullet.RemainingSeconds = m_Pattern.BulletLifetimeSeconds;
         bullet.Radius = m_Pattern.BulletRadius;
-        bullet.StyleIndex = m_BulletStyleIndex;
+        bullet.Type = type;
         bullet.Intensity = m_Pattern.BulletIntensity;
-        BulletManager::GetInstance()->Spawn(bullet);
+        bullets->Spawn(bullet);
     }
     m_AIController.OnWaveFired();
 }

@@ -1,12 +1,10 @@
 ﻿#pragma once
 
 #include "Object/Character/EnemyRobot/Action/EnemyRobotRangedActionController.h"
-#include <cstdint>
 #include "Object/Bullet/Definition/BulletPatternSettings.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 #include "Object/Character/EnemyRobot/AI/EnemyRobotRangedAIController.h"
 
-class BulletManager;
 
 /// 距離を保って射撃する遠距離ロボット。設定ファイルは assets/settings/enemy_robot_ranged.json。
 /// 一波ごとに射撃動作を一回行い、動作の "Shoot" 通知でパターンの一波を撃つ。弾は BulletManager が所有する。
@@ -28,7 +26,6 @@ private:
     EnemyRobotRangedActionController m_ActionController;
     EnemyRobotShootingSettings m_Shooting;
     BulletPatternSettings m_Pattern;
-    std::uint32_t m_BulletStyleIndex = 0;
     // m_ActionController・m_Shooting・m_Pattern を借用するため、その後に宣言する。
     EnemyRobotRangedAIController m_AIController;
 };

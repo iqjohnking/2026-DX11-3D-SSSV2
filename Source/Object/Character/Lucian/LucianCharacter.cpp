@@ -695,7 +695,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     // ===== 6. 子機の射撃（このフレームの子機の位置と照準を使う） =====
     if (!m_IsActionPresentationActive && IsInputEnabled() && !m_AnimationController.IsPreviewing())
     {
-        m_Drone.UpdateShooting(*ObjectManager::GetInstance(), GetFaction(), gameDeltaTime);
+        m_Drone.UpdateShooting(GetFaction(), gameDeltaTime);
     }
 }
 
@@ -1054,7 +1054,7 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     }
     if (input->IsPressed(InputAction::PodProgram))
     {
-        m_Drone.TryFireProgram(*ObjectManager::GetInstance());
+        m_Drone.TryFireProgram();
     }
     if (input->IsPressed(InputAction::Interact))
     {

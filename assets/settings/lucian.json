@@ -258,6 +258,7 @@
             0.0
         ],
         "shooting": {
+            "bulletStyle": "",
             "hitEffect": "BulletHit",
             "muzzleEffect": "DroneMuzzle",
             "intervalSeconds": 0.15,

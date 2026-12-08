@@ -110,6 +110,22 @@ HRESULT PostProcessPipeline::ApplyDistanceFog(Renderer& renderer, const Camera& 
     return result;
 }
 
+ID3D11ShaderResourceView* PostProcessPipeline::CaptureSceneColor(Renderer& renderer)
+{
+    ID3D11DeviceContext* context = renderer.GetContext();
+    ID3D11RenderTargetView* sceneTarget = m_Scene.GetTarget();
+    ID3D11RenderTargetView* copyTarget = m_WorkB.GetTarget();
+    if (!context || !sceneTarget || !copyTarget) return nullptr;
+
+    Microsoft::WRL::ComPtr<ID3D11Resource> scene;
+    Microsoft::WRL::ComPtr<ID3D11Resource> copy;
+    sceneTarget->GetResource(scene.GetAddressOf());
+    copyTarget->GetResource(copy.GetAddressOf());
+    // WorkB は後処理が始まるまで空いている。屈折からは描画先と別の画像を読む。
+    context->CopyResource(copy.Get(), scene.Get());
+    return m_WorkB.GetView();
+}
+
 // ===== 開始 =====
 
 HRESULT PostProcessPipeline::BeginScene(Renderer& renderer,

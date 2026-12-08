@@ -4,9 +4,14 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "File/JsonData.h"
+#if defined(_DEBUG)
+#include "File/AssetPath.h"
+#include "File/JsonFile.h"
+#endif
 
 namespace
 {
@@ -18,15 +23,31 @@ namespace
 
     void ReadStyle(const Json& object, LucianSwordTrailSettings& style, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"texture", "blend", "startColor", "endColor", "intensity", "lifetimeSeconds",
-            "bladeStartRatio", "subdivisions", "maxPoints", "breakDistance"}, isAllRequired, context);
+        constexpr const char* kKeys[] = {"texture", "blend", "startColor", "endColor", "intensity", "lifetimeSeconds",
+            "bladeStartRatio", "subdivisions", "maxPoints", "breakDistance", "distortionPixels", "brightnessGain"};
+        JsonData::CheckKeys(object, kKeys, false, context);
         JsonData::Read(object, "texture", style.TexturePath, context);
         JsonData::ReadEnum(object, "blend", style.Blend, {
             {"Alpha", LucianSwordTrailBlend::Alpha},
-            {"Additive", LucianSwordTrailBlend::Additive}}, context);
+            {"Additive", LucianSwordTrailBlend::Additive},
+            {"Refraction", LucianSwordTrailBlend::Refraction}}, context);
+        if (isAllRequired)
+        {
+            for (const char* key : kKeys)
+            {
+                const std::string_view name = key;
+                const bool isRefractionKey = name == "distortionPixels" || name == "brightnessGain";
+                if ((!isRefractionKey || style.Blend == LucianSwordTrailBlend::Refraction) && !object.contains(key))
+                {
+                    JsonData::Fail(context + "." + key, "required key is missing.");
+                }
+            }
+        }
         JsonData::ReadColor01(object, "startColor", style.StartColor, context);
         JsonData::ReadColor01(object, "endColor", style.EndColor, context);
         JsonData::ReadNonNegative(object, "intensity", style.Intensity, context);
+        JsonData::ReadNonNegative(object, "distortionPixels", style.DistortionPixels, context);
+        JsonData::ReadNonNegative(object, "brightnessGain", style.BrightnessGain, context);
         JsonData::ReadPositive(object, "lifetimeSeconds", style.LifetimeSeconds, context);
         JsonData::Read(object, "bladeStartRatio", style.BladeStartRatio, context);
         JsonData::Read(object, "subdivisions", style.Subdivisions, context);
@@ -53,15 +74,10 @@ namespace
             JsonData::Fail(context + ".maxPoints", "must be at least 2.");
         }
     }
-}
 
-bool LucianSwordTrailLoader::Load(LucianSwordTrailStyleSet& outStyles, std::string& error)
-{
-    error.clear();
-    try
+    LucianSwordTrailStyleSet DecodeStyles(const Json& document)
     {
-        const std::string context = kPath;
-        const Json document = JsonData::LoadAsset(kPath);
+        const std::string context = LucianSwordTrailLoader::kPath;
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "defaults", "styles"}, true, context);
         LucianSwordTrailSettings defaults;
@@ -82,7 +98,16 @@ bool LucianSwordTrailLoader::Load(LucianSwordTrailStyleSet& outStyles, std::stri
             Validate(style, styleContext);
             result.Styles[index] = std::move(style);
         }
-        outStyles = std::move(result);
+        return result;
+    }
+}
+
+bool LucianSwordTrailLoader::Load(LucianSwordTrailStyleSet& outStyles, std::string& error)
+{
+    error.clear();
+    try
+    {
+        outStyles = DecodeStyles(JsonData::LoadAsset(kPath));
         return true;
     }
     catch (const std::exception& exception)
@@ -91,3 +116,42 @@ bool LucianSwordTrailLoader::Load(LucianSwordTrailStyleSet& outStyles, std::stri
         return false;
     }
 }
+
+#if defined(_DEBUG)
+bool LucianSwordTrailLoader::SaveRefraction(const LucianSwordTrailStyleSet& styles, std::string& error)
+{
+    error.clear();
+    try
+    {
+        const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
+        nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
+        const LucianSwordTrailStyleSet savedStyles = DecodeStyles(document);
+        const nlohmann::ordered_json& defaults = document.at("defaults");
+        nlohmann::ordered_json& entries = document.at("styles");
+        for (std::size_t index = 0; index < styles.Styles.size(); ++index)
+        {
+            const LucianSwordTrailSettings& edited = styles.Styles[index];
+            const LucianSwordTrailSettings& saved = savedStyles.Styles[index];
+            if (edited.Blend != LucianSwordTrailBlend::Refraction || saved.Blend != LucianSwordTrailBlend::Refraction) continue;
+
+            nlohmann::ordered_json& entry = entries.at(kStyleNames[index]);
+            if (edited.DistortionPixels != saved.DistortionPixels)
+            {
+                JsonData::WriteDiff(entry, defaults, "distortionPixels", JsonData::Number(edited.DistortionPixels));
+            }
+            if (edited.BrightnessGain != saved.BrightnessGain)
+            {
+                JsonData::WriteDiff(entry, defaults, "brightnessGain", JsonData::Number(edited.BrightnessGain));
+            }
+        }
+        DecodeStyles(document);
+        JsonFile::Save(path, document);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+#endif

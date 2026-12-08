@@ -12,6 +12,8 @@
 #include "Graphics/Bullets/BulletStyleSettings.h"
 
 class Shader;
+struct Bullet;
+struct BulletAppearance;
 
 /// shader/BulletOrb.hlsli の BulletInstance と同じ 32 バイト。弾一発の描画情報。
 struct BulletInstanceData
@@ -26,18 +28,25 @@ struct BulletInstanceData
 };
 static_assert(sizeof(BulletInstanceData) == 32);
 
-/// 弾の外見を描く。頂点バッファを使わず、インスタンス配列から鏡頭へ向く四角形を一回の描画命令で描く。
+/// 弾の種類に応じてモデルを描き、光弾は重ね方ごとにまとめて描く。
 /// 弾の移動や寿命は扱わない。
 class BulletRenderer final
 {
 public:
+    static bool CreateSphere(BulletAppearance& appearance, const DirectX::SimpleMath::Vector3& diffuse,
+        const DirectX::SimpleMath::Vector3& emission, std::string& error);
     /// 種類ごとの色は初期化時に GPU へ送り、以後は変更しない。
     bool Initialize(const std::vector<BulletStyleSettings>& styles, std::string& error);
     void Shutdown();
-    /// 同じ重ね方の弾を一回で HDR 描画先へ描く。Alpha は呼び出し側が奥から手前へ並べておく。
-    void Draw(std::span<const BulletInstanceData> instances, BulletBlendMode blendMode);
+    void DrawOpaque(std::span<const Bullet> bullets);
+    void DrawTranslucent(std::span<const Bullet> bullets);
 
 private:
+    void DrawOrbs(std::span<const Bullet> bullets, BulletBlendMode blendMode);
+    /// 同じ重ね方の弾を一回で HDR 描画先へ描く。Alpha は奥から手前へ並べてから渡す。
+    void Draw(std::span<const BulletInstanceData> instances, BulletBlendMode blendMode);
+
+    std::vector<BulletInstanceData> m_Instances;
     // 足りない場合だけ、倍の容量でインスタンス配列を作り直す。
     bool EnsureCapacity(std::size_t count);
     std::shared_ptr<const Shader> m_Shader;

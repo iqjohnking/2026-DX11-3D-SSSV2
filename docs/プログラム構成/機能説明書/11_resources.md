@@ -37,10 +37,10 @@
 
 ## 11.5 敵方子彈的批次繪製
 
-畫面上大量的敵方子彈一次畫完，外觀是發光的球。
+外觀設定為 `orb` 的子彈按混合模式批次繪製，玩家和敵人都能使用。
 
 - **使用技巧**：**GPU Instancing**——每顆子彈的位置、半徑、樣式編號寫進 Structured Buffer，一次 Draw Call 畫出所有相同混合模式的子彈；**Impostor**——每顆子彈其實是一片面向鏡頭的四邊形，Pixel Shader 裁成圓形並重建半球法線，再加上 Fresnel 邊緣光、流動的分形雜訊、假光源明暗與高光，看起來像立體的球；半透明樣式由遠到近排序後才提交。
-- **限制**：假光照不讀場景的方向光。無人機的子彈走一般模型繪製，不是這一套。
+- **限制**：光彈的假光照不讀場景方向光。外觀為 `sphere` 時，BulletRenderer 透過 ModelRenderer 繪製不透明球體網格並套用模型的距離淡出。無人機預設使用這條路徑。
 - **實作**：[BulletRenderer.cpp](../../../Source/Graphics/Bullets/BulletRenderer.cpp)、[BulletOrbPS.hlsl](../../../shader/BulletOrbPS.hlsl)
 
 ## 11.6 共用程式碼實作索引

@@ -13,12 +13,14 @@ namespace ImGui_LucianSettings
     void DrawActions(LucianSettingsEditor& editor, LucianCharacter& character);
     void DrawAnimations(LucianSettingsEditor& editor, LucianCharacter& character);
     void DrawAfterimage(LucianCharacter& character);
+    void DrawSwordTrail(LucianCharacter& character);
     /// スカート・耳の揺れと走行時の傾きを即時に反映する。Save で lucian.json の該当項目を保存する。
     void DrawSecondaryMotion(LucianCharacter& character);
 
     // 未保存の問い合わせと頁の要求
     bool IsCombatModified();
     bool IsAfterimageModified();
+    bool IsSwordTrailModified();
     bool IsSecondaryMotionModified();
     void RequestJustEvadeFocus();
 }

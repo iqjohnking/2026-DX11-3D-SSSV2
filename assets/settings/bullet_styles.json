@@ -1,6 +1,7 @@
 {
     "formatVersion": 1,
     "defaults": {
+        "geometry": "orb",
         "blendMode": "opaque",
         "coreColor": [ 0.25, 0.02, 0.02 ],
         "rimColor": [ 3.0, 0.3, 0.2 ],

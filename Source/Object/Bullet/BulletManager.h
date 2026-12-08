@@ -3,45 +3,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <optional>
+#include <unordered_map>
 #include <random>
 #include <string>
 #include <vector>
 #include <SimpleMath.h>
 #include "Graphics/Bullets/BulletRenderer.h"
-#include "Object/Character/CharacterFaction.h"
-#include "Object/Transform.h"
-#include "Collision/Collider.h"
-#include "Graphics/Bullets/BulletStyleSettings.h"
-#include "Graphics/Particles/ParticleEffectData.h"
-
-class ParticleEffect;
-class CollisionSystem;
-
-/// 世界を飛ぶ弾一発の状態。距離はワールド単位、時間は秒。外見は StyleIndex で選ぶ。
-struct Bullet
-{
-    TransformNode Pose;
-    DirectX::SimpleMath::Vector3 Velocity{};
-    float RemainingSeconds = 0.0f;
-    float Radius = 0.0f;
-    float GetWorldRadius() const { return Radius * Pose.GetWorldTransform().GetLargestScale(); }
-    std::uint32_t StyleIndex = 0;
-    // 外見の色に掛ける倍率。
-    float Intensity = 1.0f;
-    // 模様の流れに使う秒数。Spawn が弾ごとにずらし、Update が進める。
-    float AnimationTime = 0.0f;
-    AttackSettings Attack{};
-    CharacterFaction Faction = CharacterFaction::Neutral;
-    ColliderId AttackId = 0;
-    struct EvadedTarget
-    {
-        std::uint64_t ObjectId = 0;
-        bool IsDamageIgnored = false;
-    };
-    std::vector<EvadedTarget> JustEvadedTargets;
-    bool IsCharacterHit = false; // 地形より手前でキャラクターに当たった。地形の命中特效を重ねない。
-};
+#include "Object/Bullet/Bullet.h"
 
 /// 現在の世界の弾を所有し、移動・寿命・地形との命中を更新する。描画は BulletRenderer に任せる。
 /// 射手やキャラクターへの参照は持たず、オブジェクトの集合とは別に管理する。
@@ -58,12 +26,15 @@ public:
     void Shutdown();
     /// 場面の切り替え時に全弾を消す。外見の種類は残す。
     void Clear();
-    /// 名前に対応する外見の番号。見つからなければ std::nullopt。
-    std::optional<std::uint32_t> FindStyle(const std::string& name) const;
-    /// 位置と速度が有限で、寿命と半径が正、外見番号が登録済みの場合に弾を追加する。
-    void Spawn(const Bullet& bullet);
+    /// 名前に対応する弾の種類。見つからなければ nullptr。
+    std::shared_ptr<BulletType> FindStyle(const std::string& name) const;
+    /// 位置と速度が有限で、寿命と半径が正、種類が有効の場合に弾を追加する。
+    bool Spawn(const Bullet& bullet);
     void RecordJustEvade(ColliderId attackId, std::uint64_t targetId, bool isDamageIgnored);
     void Update(float deltaTime);
+#if defined(_DEBUG)
+    std::span<const Bullet> GetBullets() const { return m_Bullets; }
+#endif
     void EndFrame(); // 全衝突通知が終わってから弾を回収する。
     /// 不透明な弾を描き、深度を書く。不透明なオブジェクトの直後に呼ぶ。
     void DrawOpaque();
@@ -75,18 +46,10 @@ private:
     Bullet* FindBullet(ColliderId id);
     /// 種類の命中特效を位置に出す。粒子の発射元は場面ごとに初回だけ作る。
     /// direction は効果の局所 +X を向ける正規化済みの向き。inheritedVelocity は各発射元の inheritVelocity の割合で粒子の初速へ足す。
-    void EmitHitEffect(std::uint32_t styleIndex, const DirectX::SimpleMath::Vector3& position,
+    void EmitHitEffect(BulletType& type, const DirectX::SimpleMath::Vector3& position,
         const DirectX::SimpleMath::Vector3& direction, const DirectX::SimpleMath::Vector3& inheritedVelocity);
-    // 指定した重ね方の弾だけを描画用の配列へ集める。
-    void CollectInstances(BulletBlendMode blendMode);
-    std::vector<BulletStyleSettings> m_Styles;
+    std::unordered_map<std::string, std::shared_ptr<BulletType>> m_Types;
     std::vector<Bullet> m_Bullets;
-    // 描画用の配列は毎フレーム作り直し、容量だけを使い回す。
-    std::vector<BulletInstanceData> m_Instances;
     BulletRenderer m_Renderer;
-    // 種類と同じ添字。エフェクト名が空の種類は Emitters が空。
-    std::vector<ParticleEffectData> m_HitEffectData;
-    // ParticleManager::Clear で発射元が無効になるため、Clear で捨てて次の命中で作り直す。
-    std::vector<std::unique_ptr<ParticleEffect>> m_HitEffects;
     std::mt19937 m_Random{std::random_device{}()};
 };

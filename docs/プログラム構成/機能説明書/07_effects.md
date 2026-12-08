@@ -32,12 +32,13 @@
 
 ## 7.4 劍光軌跡
 
-揮刀時刀身掃過的地方留下一條帶狀光軌，依輕、中、重攻擊使用不同樣式，隨時間淡出。
+揮刀時，`LucianSwordTrail` 記錄刀根和刀尖的世界座標，以 Catmull–Rom 插值補點，再把相鄰點連成三角帶。樣式依命中強度 Light、Medium、Heavy 選用。樣本變舊時會淡出，刀尖移動超過設定距離時會另起一段。劍軌跡只負責畫面，傷害由攻擊判定處理。標題展示場景會停用劍軌跡。
 
-- **使用技巧**：Ribbon Trail——每幀取刀身根部與刀尖兩個世界座標當樣本，連續樣本以 Triangle Strip 連成帶面；樣本之間用 **Catmull-Rom 樣條**補點讓弧線平滑；每個樣本記錄年齡，顏色與 UV 依年齡變化；刀尖瞬移超過斷開門檻就斷開成新的一段，避免拉出長線。
-- **分工**：`LucianSwordTrail` 記錄樣本、計算 CPU 頂點與樣式範圍；`TrailRenderer` 持有動態 buffer，負責上傳、狀態設定與繪製送出。
-- **限制**：劍光只是畫面效果，不參與傷害判定。軌跡物件停用時不記錄樣本（標題展示場景會停用它）。
-- **實作**：[LucianSwordTrail.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordTrail.cpp)、[TrailRenderer.cpp](../../../Source/Graphics/Effects/TrailRenderer.cpp)、[LucianSword.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSword.cpp)
+- **傳值**。每段共用的 `DistortionPixels` 和 `BrightnessGain` 由 `TrailRenderer` 在繪製前寫入 pixel shader 的 `TrailRefraction` 常數緩衝區（`b0`）。頂點的第一組 UV 供透明遮罩取樣，第二組 UV 的 X 記錄從軌跡首端到尾端的進度，`Color.a` 記錄隨年齡淡出的透明度。
+- **折射**。不透明場景和距離霧畫完後，`Game::DrawWorld()` 在有折射軌跡時複製 HDR 場景色，並綁定唯讀的場景深度。Shader 往畫面右側取色，偏移距離在軌跡中央最大，兩側和首尾平滑降到零。水平取樣的兩個像素會各自比較深度，比劍軌跡近的樣本改用原位置的顏色，再做線性插值。最後以 `1 + BrightnessGain` 提亮，並用貼圖 Alpha 與頂點透明度混合回場景。
+- **調整**。在 Debug 的 **F3 → Lucian Editor → Sword Trail** 可分別編輯三種命中強度的最大偏移像素和亮度增幅。修改即時套用，**Save** 寫入設定檔，**Reload** 讀回已儲存值。
+
+實作見 [LucianSwordTrail.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianSwordTrail.cpp)、[TrailRenderer.cpp](../../../Source/Graphics/Effects/TrailRenderer.cpp) 與 [SwordTrailRefractionPS.hlsl](../../../shader/SwordTrailRefractionPS.hlsl)。設定存於 [sword_trails.json](../../../assets/settings/sword_trails.json)。
 
 ## 7.5 精準迴避反擊的分身劍
 

@@ -49,6 +49,7 @@
     <Filter Include="shader\Debug" />
     <Filter Include="shader\Model" />
     <Filter Include="shader\Particles" />
+    <Filter Include="shader\Effects" />
     <Filter Include="shader\PostProcess" />
     <Filter Include="shader\Bullets" />
     <Filter Include="shader\Shadow" />
@@ -966,10 +967,7 @@
     <ClInclude Include="Source\Object\Terrain\TerrainBlendSettings.h">
       <Filter>Source\Object\Terrain</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Object\Bullet\BulletBase.cpp">
-      <Filter>Source\Object\Bullet</Filter>
-    </ClCompile>
-    <ClInclude Include="Source\Object\Bullet\BulletBase.h">
+    <ClInclude Include="Source\Object\Bullet\Bullet.h">
       <Filter>Source\Object\Bullet</Filter>
     </ClInclude>
   </ItemGroup>
@@ -1070,9 +1068,6 @@
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
-    <ClInclude Include="Source\Object\Bullet\DroneBullet.h">
-      <Filter>Source\Object\Bullet</Filter>
-    </ClInclude>
     <ClInclude Include="Source\Object\Bullet\BulletManager.h">
       <Filter>Source\Object\Bullet</Filter>
     </ClInclude>
@@ -1102,9 +1097,6 @@
     </ClCompile>
     <ClCompile Include="Source\Object\Bullet\Definition\BulletPatternLoader.cpp">
       <Filter>Source\Object\Bullet\Definition</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\Object\Bullet\DroneBullet.cpp">
-      <Filter>Source\Object\Bullet</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -1799,6 +1791,9 @@
   <ItemGroup>
     <FxCompile Include="shader\ParticlePS.hlsl">
       <Filter>shader\Particles</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\SwordTrailRefractionPS.hlsl">
+      <Filter>shader\Effects</Filter>
     </FxCompile>
     <FxCompile Include="shader\ParticleEffectVS.hlsl">
       <Filter>shader\Particles</Filter>

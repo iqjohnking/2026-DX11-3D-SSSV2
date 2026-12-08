@@ -31,6 +31,9 @@ inline constexpr unsigned int FaceMaskTexture = 7;     // PS: t7
     inline constexpr unsigned int kTerrainBlendTexture = 5; // PS: t5
     inline constexpr unsigned int kTerrainBlend = 10;      // PS: b10
     inline constexpr unsigned int kParticleDepth = 5;    // PS: t5
+    inline constexpr unsigned int kSceneColor = 8;      // PS: t8
+    inline constexpr unsigned int kRefractionDepth = 9; // PS: t9
+    inline constexpr unsigned int kTrailRefraction = 0;  // PS: b0
     inline constexpr unsigned int kFootprintMap = 6;     // PS: t6
     inline constexpr unsigned int kFootprint = 12;       // PS: b12
 }

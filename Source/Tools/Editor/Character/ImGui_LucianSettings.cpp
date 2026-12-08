@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cfloat>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -19,6 +21,8 @@
 
 #include "Object/Character/Lucian/Action/LucianActionTable.h"
 #include "Object/Character/Lucian/Data/LucianDataLoader.h"
+#include "Object/Character/Lucian/Data/LucianSwordTrailLoader.h"
+#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 #include "Tools/Editor/Character/LucianSettingsEditor.h"
@@ -1007,6 +1011,7 @@ namespace
     // ----- Afterimage -----
     // 一覧の未保存印でも使うので、関数の外に置く。
     bool s_IsAfterimageModified = false;
+    bool s_IsSwordTrailModified = false;
 
     bool DrawAfterimageCurve(LucianAfterimageSettings& settings)
     {
@@ -1649,6 +1654,95 @@ void ImGui_LucianSettings::DrawAfterimage(LucianCharacter& character)
     ImGui::EndChild();
 }
 
+void ImGui_LucianSettings::DrawSwordTrail(LucianCharacter& character)
+{
+    const std::shared_ptr<LucianSwordTrail> trail = character.GetSwordTrail();
+    if (!trail || !trail->IsActive())
+    {
+        ImGui::TextDisabled("Sword trail is unavailable.");
+        return;
+    }
+
+    static std::uint64_t s_TrailId = 0;
+    static LucianSwordTrailStyleSet s_Draft;
+    static std::string s_Message;
+    if (s_TrailId != trail->GetId())
+    {
+        s_TrailId = trail->GetId();
+        if (s_IsSwordTrailModified)
+        {
+            trail->SetRefractionSettings(s_Draft);
+        }
+    }
+
+    const ImGui_SettingsBar::Action action = ImGui_SettingsBar::Draw(
+        "Sword Trail", "all Lucian", LucianSwordTrailLoader::kPath, s_IsSwordTrailModified);
+    if (action == ImGui_SettingsBar::Action::Save && s_IsSwordTrailModified)
+    {
+        if (LucianSwordTrailLoader::SaveRefraction(trail->GetStyles(), s_Message))
+        {
+            s_IsSwordTrailModified = false;
+            s_Message = "Saved sword trail refraction.";
+        }
+    }
+    if (action == ImGui_SettingsBar::Action::Reload)
+    {
+        LucianSwordTrailStyleSet saved;
+        if (LucianSwordTrailLoader::Load(saved, s_Message))
+        {
+            trail->SetRefractionSettings(saved);
+            s_IsSwordTrailModified = false;
+            s_Message = "Reloaded sword trail refraction.";
+        }
+    }
+    ImGui::TextDisabled("Changes apply immediately. Swing the sword to preview.");
+    if (!s_Message.empty())
+    {
+        ImGui::TextWrapped("%s", s_Message.c_str());
+    }
+
+    ImGui::BeginChild("Sword trail settings");
+    constexpr const char* kStrengthNames[] = {"Light", "Medium", "Heavy"};
+    static_assert(std::size(kStrengthNames) == LucianSwordTrailStyleSet::kStyleCount);
+    LucianSwordTrailStyleSet styles = trail->GetStyles();
+    bool isChanged = false;
+    for (std::size_t index = 0; index < styles.Styles.size(); ++index)
+    {
+        LucianSwordTrailSettings& style = styles.Styles[index];
+        ImGui::PushID(kStrengthNames[index]);
+        ImGui::SeparatorText(kStrengthNames[index]);
+        if (style.Blend == LucianSwordTrailBlend::Refraction)
+        {
+            isChanged |= ImGui::DragFloat("Distortion (pixels)", &style.DistortionPixels,
+                0.25f, 0.0f, FLT_MAX, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("Maximum rightward sampling offset in screen pixels. Fades to zero at the trail edges.");
+            isChanged |= ImGui::DragFloat("Brightness gain", &style.BrightnessGain,
+                0.01f, 0.0f, FLT_MAX, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("0.25 increases the sampled HDR color by 25%% before blending.");
+            if (!std::isfinite(style.DistortionPixels) || !std::isfinite(style.BrightnessGain))
+            {
+                ImGui::PopID();
+                ImGui::EndChild();
+                s_Message = "Refraction values must be finite.";
+                return;
+            }
+        }
+        else
+        {
+            ImGui::TextDisabled("This style uses a different blend mode.");
+        }
+        ImGui::PopID();
+    }
+    ImGui::EndChild();
+    if (isChanged)
+    {
+        trail->SetRefractionSettings(styles);
+        s_Draft = styles;
+        s_IsSwordTrailModified = true;
+        s_Message.clear();
+    }
+}
+
 void ImGui_LucianSettings::DrawSecondaryMotion(LucianCharacter& character)
 {
     ImGui::PushID("Secondary Motion");
@@ -1781,6 +1875,8 @@ bool ImGui_LucianSettings::IsCombatModified()
 }
 
 bool ImGui_LucianSettings::IsAfterimageModified() { return s_IsAfterimageModified; }
+
+bool ImGui_LucianSettings::IsSwordTrailModified() { return s_IsSwordTrailModified; }
 
 bool ImGui_LucianSettings::IsSecondaryMotionModified() { return s_IsSecondaryMotionModified; }
 

@@ -42,9 +42,19 @@ namespace
 
     void ReadStyle(const Json& object, BulletStyleSettings& style, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"blendMode", "coreColor", "rimColor", "rimPower", "opacity", "noiseColor",
+        JsonData::CheckKeys(object, {"geometry", "blendMode", "coreColor", "rimColor", "rimPower", "opacity", "noiseColor",
             "noiseScale", "noiseSpeed", "noiseContrast", "highlightColor", "highlightPower", "highlightDirection",
             "shading", "hitEffect"}, isAllRequired, context);
+        if (object.contains("geometry"))
+        {
+            std::string geometry;
+            JsonData::Read(object, "geometry", geometry, context);
+            if (geometry != "orb" && geometry != "sphere")
+            {
+                JsonData::Fail(context + ".geometry", "must be orb or sphere.");
+            }
+            style.IsSphereModel = geometry == "sphere";
+        }
         ReadBlendMode(object, style.BlendMode, context);
         JsonData::Read(object, "coreColor", style.CoreColor, context);
         JsonData::Read(object, "rimColor", style.RimColor, context);
@@ -63,6 +73,10 @@ namespace
 
     void Validate(const BulletStyleSettings& style, const std::string& context)
     {
+        if (style.IsSphereModel && style.BlendMode != BulletBlendMode::Opaque)
+        {
+            JsonData::Fail(context + ".blendMode", "sphere geometry requires opaque.");
+        }
         if (JsonData::HasNegativeComponent(style.CoreColor) || JsonData::HasNegativeComponent(style.RimColor) || JsonData::HasNegativeComponent(style.NoiseColor) ||
             JsonData::HasNegativeComponent(style.HighlightColor))
         {
@@ -101,7 +115,13 @@ bool BulletStyleLoader::Load(std::vector<BulletStyleSettings>& outStyles, std::s
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
         JsonData::CheckKeys(document, {"formatVersion", "defaults", "styles"}, true, context);
         BulletStyleSettings defaults;
-        ReadStyle(JsonData::Object(document, "defaults", context), defaults, true, context + ".defaults");
+        Json defaultValues = JsonData::Object(document, "defaults", context);
+        // 初版の設定には geometry がなく、全て板状の光弾だった。
+        if (!defaultValues.contains("geometry"))
+        {
+            defaultValues["geometry"] = "orb";
+        }
+        ReadStyle(defaultValues, defaults, true, context + ".defaults");
         const Json& styles = JsonData::Object(document, "styles", context);
         const std::string stylesContext = context + ".styles";
         if (styles.empty() || styles.size() > kMaxBulletStyles)
@@ -138,12 +158,17 @@ bool BulletStyleLoader::Save(const std::vector<BulletStyleSettings>& styles, std
     {
         const std::filesystem::path path = AssetPath::ResolveFilePath(kPath);
         nlohmann::ordered_json document = JsonFile::LoadOrdered(path);
-        const nlohmann::ordered_json defaults = document["defaults"];
+        auto& defaults = document["defaults"];
+        if (!defaults.contains("geometry"))
+        {
+            defaults["geometry"] = "orb";
+        }
         constexpr const char* blendModes[] = {"opaque", "additive", "alpha"};
         for (const BulletStyleSettings& style : styles)
         {
             Validate(style, std::string(kPath) + ".styles." + style.Name);
             nlohmann::ordered_json& entry = document["styles"][style.Name];
+            JsonData::WriteDiff(entry, defaults, "geometry", style.IsSphereModel ? "sphere" : "orb");
             JsonData::WriteDiff(entry, defaults, "blendMode", blendModes[static_cast<int>(style.BlendMode)]);
             JsonData::WriteDiff(entry, defaults, "coreColor", JsonData::Numbers(style.CoreColor));
             JsonData::WriteDiff(entry, defaults, "rimColor", JsonData::Numbers(style.RimColor));

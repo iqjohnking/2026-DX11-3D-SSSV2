@@ -34,6 +34,12 @@ public:
     void EndSegment(std::uint64_t streamId = 0);
     void Update(float deltaTime) override;
     void Draw() override;
+    /// 屈折を描くフレームだけ、半透明描画の前に背景をコピーする。
+    bool HasRefractiveSegments() const;
+#if defined(_DEBUG)
+    const LucianSwordTrailStyleSet& GetStyles() const { return m_Styles; }
+    void SetRefractionSettings(const LucianSwordTrailStyleSet& styles);
+#endif
     DirectX::SimpleMath::Vector3 GetRenderSortPosition() const override;
     RenderLayer GetRenderLayer() const override { return RenderLayer::WorldTransparent; }
 

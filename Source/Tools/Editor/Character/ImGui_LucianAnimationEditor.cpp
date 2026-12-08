@@ -619,6 +619,12 @@ void ImGui_LucianAnimationEditor::Draw(std::uint64_t selectedObjectId, SceneEdit
                 else needsCharacter();
                 ImGui::EndTabItem();
             }
+            if (BeginTab("Sword Trail", ImGui_LucianSettings::IsSwordTrailModified(), false))
+            {
+                if (character) ImGui_LucianSettings::DrawSwordTrail(*character);
+                else needsCharacter();
+                ImGui::EndTabItem();
+            }
             if (BeginTab("Secondary Motion", ImGui_LucianSettings::IsSecondaryMotionModified(), false))
             {
                 if (character) ImGui_LucianSettings::DrawSecondaryMotion(*character);

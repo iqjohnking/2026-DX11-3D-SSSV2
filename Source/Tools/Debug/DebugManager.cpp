@@ -20,7 +20,7 @@
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/ObjectManager.h"
-#include "Object/Bullet/BulletBase.h"
+#include "Object/Bullet/BulletManager.h"
 #include "Object/Terrain/StageBuilding.h"
 #include "Object/Terrain/StageGround.h"
 #include "Object/Terrain/StageTerrainBase.h"
@@ -54,7 +54,6 @@ namespace
         {
             return GizmoCategory::Stage;
         }
-        if (dynamic_cast<const BulletBase*>(&object)) return GizmoCategory::Bullets;
         return GizmoCategory::OtherObjects;
     }
 
@@ -322,6 +321,17 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
                 continue;
             }
             drawer.DrawCollider(collider, GetColliderGizmoColor(collider), 1.5f);
+        }
+    }
+    if (IsGizmoSelected(GizmoCategory::Bullets) && IsGizmoEnabled(GizmoCategory::Colliders))
+    {
+        Collider hitbox;
+        hitbox.type = ColliderType::Hitbox;
+        hitbox.shape = ColliderShape::Sphere;
+        for (const Bullet& bullet : BulletManager::GetInstance()->GetBullets())
+        {
+            hitbox.sphere = {bullet.Pose.GetWorldPosition(), bullet.GetWorldRadius()};
+            drawer.DrawCollider(hitbox, GetColliderGizmoColor(hitbox), 1.5f);
         }
     }
     if (!editor.HasDefinition()) return;

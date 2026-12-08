@@ -5,6 +5,12 @@
 #include <cstring>
 
 #include "Graphics/Device/Renderer.h"
+#include "Graphics/Model/ModelRenderer.h"
+#include "Graphics/Model/StaticModel.h"
+#include "Graphics/Model/SphereMesh.h"
+#include "Graphics/Material/Texture.h"
+#include "Object/Bullet/Bullet.h"
+#include "Graphics/Material/ModelAppearance.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/ShaderSlots.h"
 
@@ -50,6 +56,49 @@ namespace
 // ===== 初期化と終了 =====
 
 // ===== 準備 =====
+
+bool BulletRenderer::CreateSphere(BulletAppearance& appearance, const Vector3& diffuse, const Vector3& emission, std::string& error)
+{
+    // 全弾で共有し、発射時には GPU 資源を作らない。
+    SphereMesh sphere;
+    if (!sphere.Create(1.0f))
+    {
+        error = "Failed to create the bullet sphere.";
+        return false;
+    }
+    std::shared_ptr<Texture> texture = std::make_shared<Texture>();
+    if (!texture->CreateWhite())
+    {
+        error = "Failed to create the bullet texture.";
+        return false;
+    }
+    ModelData source;
+    ModelMeshData mesh;
+    mesh.Name = "BulletSphere";
+    mesh.Vertices = sphere.GetVertices();
+    mesh.Indices = sphere.GetIndices();
+    source.Meshes.push_back(std::move(mesh));
+    ModelMaterialData material;
+    material.Parameters.Diffuse = Color(diffuse.x, diffuse.y, diffuse.z, 1.0f);
+    material.Parameters.Emission = Color(emission.x, emission.y, emission.z, 1.0f);
+    source.Materials.push_back(material);
+    std::shared_ptr<StaticModel> bulletModel = std::make_shared<StaticModel>();
+    if (!bulletModel->Create(source, {texture}, error)) return false;
+
+    const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
+    if (!resources)
+    {
+        error = "ResourceManager is unavailable.";
+        return false;
+    }
+    const auto shader = resources->LoadShader("shader/SU_VS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error);
+    if (!shader) return false;
+
+    appearance.Model = std::move(bulletModel);
+    appearance.ModelShader = shader;
+    appearance.IsAvailable = true;
+    return true;
+}
 
 bool BulletRenderer::Initialize(const std::vector<BulletStyleSettings>& styles, std::string& error)
 {
@@ -119,6 +168,65 @@ bool BulletRenderer::Initialize(const std::vector<BulletStyleSettings>& styles, 
 }
 
 // ===== 毎フレーム =====
+
+void BulletRenderer::DrawOpaque(std::span<const Bullet> bullets)
+{
+    for (const Bullet& bullet : bullets)
+    {
+        const BulletAppearance& appearance = *bullet.Type->Appearance;
+        if (!appearance.Model || !appearance.ModelShader)
+        {
+            continue;
+        }
+
+        const Transform pose = bullet.Pose.GetWorldTransform();
+        const Matrix world = Matrix::CreateScale(bullet.GetWorldRadius()) * pose.GetRotationMatrix() * Matrix::CreateTranslation(pose.GetPosition());
+        const ModelDrawSettings settings = ModelRenderer::GetObjectDrawSettings(bullet.CameraInteraction, 1.0f);
+        ModelAppearance material;
+        material.Parameters.Tint = Vector4(bullet.Intensity, bullet.Intensity, bullet.Intensity, 1.0f);
+        ModelRenderer::Draw(*appearance.Model, *appearance.ModelShader, world, material, settings);
+    }
+    DrawOrbs(bullets, BulletBlendMode::Opaque);
+}
+
+void BulletRenderer::DrawTranslucent(std::span<const Bullet> bullets)
+{
+    DrawOrbs(bullets, BulletBlendMode::IsAdditive);
+    DrawOrbs(bullets, BulletBlendMode::Alpha);
+}
+
+void BulletRenderer::DrawOrbs(std::span<const Bullet> bullets, BulletBlendMode blendMode)
+{
+    m_Instances.clear();
+    for (const Bullet& bullet : bullets)
+    {
+        const BulletAppearance& appearance = *bullet.Type->Appearance;
+        if (!appearance.IsAvailable || appearance.Model || appearance.BlendMode != blendMode)
+        {
+            continue;
+        }
+
+        BulletInstanceData instance;
+        instance.Position = bullet.Pose.GetWorldPosition();
+        instance.Radius = bullet.GetWorldRadius();
+        instance.StyleIndex = appearance.OrbStyleIndex;
+        instance.Intensity = bullet.Intensity;
+        instance.AnimationTime = bullet.AnimationTime;
+        m_Instances.push_back(instance);
+    }
+    if (blendMode == BulletBlendMode::Alpha && m_Instances.size() > 1)
+    {
+        const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
+        if (!renderer) return;
+
+        const Vector3 camera = renderer->GetCameraPosition();
+        std::sort(m_Instances.begin(), m_Instances.end(), [&camera](const BulletInstanceData& a, const BulletInstanceData& b)
+        {
+            return Vector3::DistanceSquared(a.Position, camera) > Vector3::DistanceSquared(b.Position, camera);
+        });
+    }
+    Draw(m_Instances, blendMode);
+}
 
 void BulletRenderer::Draw(std::span<const BulletInstanceData> instances, BulletBlendMode blendMode)
 {

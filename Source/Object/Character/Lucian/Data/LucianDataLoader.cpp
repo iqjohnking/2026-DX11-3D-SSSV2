@@ -234,10 +234,15 @@ namespace
     void ReadDroneShooting(const Json& drone, LucianDroneShootingSettings& settings, const std::string& droneContext)
     {
         const std::string shootingContext = droneContext + ".shooting";
-        const Json& shooting = JsonData::Object(drone, "shooting", droneContext);
-        JsonData::CheckKeys(shooting, {"intervalSeconds", "bulletSpeed", "bulletLifetimeSeconds",
+        Json shooting = JsonData::Object(drone, "shooting", droneContext);
+        if (!shooting.contains("bulletStyle"))
+        {
+            shooting["bulletStyle"] = "";
+        }
+        JsonData::CheckKeys(shooting, {"bulletStyle", "intervalSeconds", "bulletSpeed", "bulletLifetimeSeconds",
             "bulletRadius", "aimRayDistance", "aimPitchThresholdDegrees", "aimTransitionSeconds", "muzzleOffset", "bulletDiffuse", "bulletEmission", "attack", "cameraInteraction", "hitEffect", "muzzleEffect"},
             true, shootingContext);
+        JsonData::Read(shooting, "bulletStyle", settings.BulletStyle, shootingContext);
         ReadBurstEffectName(shooting, "hitEffect", settings.HitEffect, shootingContext);
         ReadBurstEffectName(shooting, "muzzleEffect", settings.MuzzleEffect, shootingContext);
         const std::string cameraContext = shootingContext + ".cameraInteraction";

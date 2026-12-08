@@ -11,7 +11,7 @@
 #include "Object/Character/CharacterFaction.h"
 #include "Object/Transform.h"
 
-class ObjectManager;
+struct BulletType;
 class CollisionSystem;
 class ParticleEffect;
 class StaticModel;
@@ -23,6 +23,7 @@ struct AlphaDitherParams;
 struct LucianDroneShootingSettings
 {
     float IntervalSeconds = 0.0f;
+    std::string BulletStyle; // 空なら子機の球モデルを使う。
     float BulletSpeed = 0.0f;
     float BulletLifetimeSeconds = 0.0f;
     float BulletRadius = 0.0f;
@@ -122,13 +123,13 @@ public:
     float GetAimPitchThresholdDegrees() const { return m_Settings.Shooting.AimPitchThresholdDegrees; }
     float GetAimTransitionSeconds() const { return m_Settings.Shooting.AimTransitionSeconds; }
     /// 砲口から照準点へ撃つ。照準点がなければ砲口の向きを使い、機体と砲口の間に地形があれば発射しない。
-    /// 弾を ObjectManager に登録する。キャラクターへの命中は faction の敵対相手に限る。
-    void Fire(ObjectManager& objects, CharacterFaction faction);
+    /// 弾を BulletManager に登録する。キャラクターへの命中は faction の敵対相手に限る。
+    void Fire(CharacterFaction faction);
     /// 通常射撃の継続を切り替える。射撃間隔は子機が管理する。
     bool TryToggleContinuousFire();
     /// Program 射撃は未実装のため false を返す。
-    bool TryFireProgram(ObjectManager& objects);
-    void UpdateShooting(ObjectManager& objects, CharacterFaction faction, float deltaTime);
+    bool TryFireProgram();
+    void UpdateShooting(CharacterFaction faction, float deltaTime);
     void StopFiring() { m_IsContinuousFireEnabled = false; }
     bool IsContinuousFireEnabled() const { return m_IsContinuousFireEnabled; }
 
@@ -173,10 +174,7 @@ private:
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
     ModelAppearance m_Appearance;
-    std::shared_ptr<const StaticModel> m_BulletModel;
-    std::shared_ptr<const Shader> m_BulletShader;
-    // 全弾で共有する命中効果の発射元。弾が子機より長く残ることがあるので共有で持たせる。
-    std::shared_ptr<ParticleEffect> m_BulletHitEffect;
+    std::shared_ptr<BulletType> m_BulletType;
     std::unique_ptr<ParticleEffect> m_MuzzleEffect;
     float m_SecondsUntilNextShot = 0.0f;
     // 付きたい側（±1）、切り替え後の待ち時間、実際の位置に使う連続値。

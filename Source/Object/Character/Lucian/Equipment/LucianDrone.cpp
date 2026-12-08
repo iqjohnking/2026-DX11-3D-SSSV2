@@ -13,14 +13,11 @@
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Material/Shader.h"
 #include "Graphics/Material/Texture.h"
-#include "Graphics/Model/SphereMesh.h"
 #include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Particles/ParticleEffect.h"
-#include "Graphics/Particles/ParticleManager.h"
 #include "Graphics/Model/StaticModel.h"
 
-#include "Object/ObjectManager.h"
-#include "Object/Bullet/DroneBullet.h"
+#include "Object/Bullet/BulletManager.h"
 
 #include "Resource/ResourceManager.h"
 
@@ -93,33 +90,22 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     }
     m_Appearance.SetTextureOverride(static_cast<std::size_t>(m1Index), std::move(m1Texture));
     m_Appearance.SetTextureOverride(static_cast<std::size_t>(m2Index), std::move(m2Texture));
-    // 敵の球形弾と同じ生成手順。全弾で共有し、発射時には GPU 資源を作らない。
-    SphereMesh sphere;
-    if (!sphere.Create(1.0f))
+    std::shared_ptr<BulletAppearance> appearance;
+    if (settings.Shooting.BulletStyle.empty())
     {
-        error = "Failed to create the drone bullet sphere.";
-        return false;
+        appearance = std::make_shared<BulletAppearance>();
+        if (!BulletRenderer::CreateSphere(*appearance, settings.Shooting.BulletDiffuse, settings.Shooting.BulletEmission, error)) return false;
     }
-    std::shared_ptr<Texture> texture = std::make_shared<Texture>();
-    if (!texture->CreateWhite())
+    else
     {
-        error = "Failed to create the drone bullet texture.";
-        return false;
+        const std::shared_ptr<BulletType> style = BulletManager::GetInstance()->FindStyle(settings.Shooting.BulletStyle);
+        if (!style)
+        {
+            error = "lucian.json.drone.shooting.bulletStyle: unknown style " + settings.Shooting.BulletStyle;
+            return false;
+        }
+        appearance = style->Appearance;
     }
-    ModelData source;
-    ModelMeshData mesh;
-    mesh.Name = "DroneBullet";
-    mesh.Vertices = sphere.GetVertices();
-    mesh.Indices = sphere.GetIndices();
-    source.Meshes.push_back(std::move(mesh));
-    ModelMaterialData material;
-    const Vector3& diffuse = settings.Shooting.BulletDiffuse;
-    const Vector3& emission = settings.Shooting.BulletEmission;
-    material.Parameters.Diffuse = Color(diffuse.x, diffuse.y, diffuse.z, 1.0f);
-    material.Parameters.Emission = Color(emission.x, emission.y, emission.z, 1.0f);
-    source.Materials.push_back(material);
-    std::shared_ptr<StaticModel> bulletModel = std::make_shared<StaticModel>();
-    if (!bulletModel->Create(source, {texture}, error)) return false;
 
     std::shared_ptr<ParticleEffect> bulletHitEffect;
     if (!settings.Shooting.HitEffect.empty())
@@ -142,9 +128,10 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
         }
     }
 
-    m_BulletModel = std::move(bulletModel);
-    m_BulletShader = shader;
-    m_BulletHitEffect = std::move(bulletHitEffect);
+    m_BulletType = std::make_shared<BulletType>();
+    m_BulletType->Appearance = std::move(appearance);
+    m_BulletType->HitSound = "DroneHit";
+    m_BulletType->HitEffect = std::move(bulletHitEffect);
     m_MuzzleEffect = std::move(muzzleEffect);
     m_SecondsUntilNextShot = 0.0f;
     m_IsContinuousFireEnabled = false;
@@ -258,7 +245,7 @@ void LucianDrone::UpdateGrab(const Vector3& handPosition, float characterYaw, fl
     UpdatePose(position, characterYaw, deltaTime, aimPosition);
 }
 
-void LucianDrone::UpdateShooting(ObjectManager& objects, CharacterFaction faction, float deltaTime)
+void LucianDrone::UpdateShooting(CharacterFaction faction, float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f) return;
 
@@ -273,7 +260,7 @@ void LucianDrone::UpdateShooting(ObjectManager& objects, CharacterFaction factio
     }
     if (m_SecondsUntilNextShot > 0.0f) return;
 
-    Fire(objects, faction);
+    Fire(faction);
     // 通常の端数は保持し、長い停止後も一度に大量の弾を補充しない。
     m_SecondsUntilNextShot = std::max(0.0f, m_SecondsUntilNextShot + m_Settings.Shooting.IntervalSeconds);
 }
@@ -377,9 +364,9 @@ Vector3 LucianDrone::GetOrbitCenter2D(const Vector3& characterPosition) const
     return characterPosition + Vector3::Up * m_Settings.OrbitHeight2D;
 }
 
-void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
+void LucianDrone::Fire(CharacterFaction faction)
 {
-    if (!m_IsTransformInitialized || !m_BulletModel || !m_BulletShader) return;
+    if (!m_IsTransformInitialized || !m_BulletType) return;
 
     const LucianDroneShootingSettings& shooting = m_Settings.Shooting;
     // 撃つ瞬間に機体を照準へ向け直し、弾と砲口の向きを揃える。
@@ -401,10 +388,16 @@ void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
     if (direction.LengthSquared() <= 1.0e-6f) return;
 
     direction.Normalize();
-    std::shared_ptr<DroneBullet> bullet = std::make_shared<DroneBullet>(m_BulletModel, m_BulletShader,
-        shooting.BulletRadius, shooting.Attack, shooting.CameraInteraction, faction, m_BulletHitEffect);
-    bullet->Fire(muzzle, direction * shooting.BulletSpeed, shooting.BulletLifetimeSeconds);
-    objects.Add(bullet);
+    Bullet bullet;
+    bullet.Type = m_BulletType;
+    bullet.CameraInteraction = shooting.CameraInteraction;
+    bullet.Pose.SetWorldPosition(muzzle);
+    bullet.Velocity = direction * shooting.BulletSpeed;
+    bullet.RemainingSeconds = shooting.BulletLifetimeSeconds;
+    bullet.Radius = shooting.BulletRadius;
+    bullet.Attack = shooting.Attack;
+    bullet.Faction = faction;
+    if (!BulletManager::GetInstance()->Spawn(bullet)) return;
     if (m_MuzzleEffect)
     {
         m_MuzzleEffect->SetDirection(direction);
@@ -418,16 +411,15 @@ void LucianDrone::Fire(ObjectManager& objects, CharacterFaction faction)
 
 bool LucianDrone::TryToggleContinuousFire()
 {
-    if (!m_IsTransformInitialized || !m_BulletModel || !m_BulletShader) return false;
+    if (!m_IsTransformInitialized || !m_BulletType) return false;
 
     m_IsContinuousFireEnabled = !m_IsContinuousFireEnabled;
     return true;
 }
 
-bool LucianDrone::TryFireProgram(ObjectManager& objects)
+bool LucianDrone::TryFireProgram()
 {
-    (void)objects;
-    // 未実装。冷却を確認し、Program 弾をシーンの集合へ渡す。
+    // 未実装。冷却を確認し、Program 弾を発射する。
     return false;
 }
 

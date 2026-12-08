@@ -27,6 +27,7 @@ struct PixelInput
     float4 Position : SV_POSITION;
     float4 Color : COLOR;
     float2 Uv : TEXCOORD0;
+    float2 Uv1 : TEXCOORD1;
 };
 PixelInput main(VertexInput input)
 {
@@ -34,6 +35,7 @@ PixelInput main(VertexInput input)
     output.Position = mul(mul(mul(float4(input.Position, 1.0f), World), View), Projection);
     output.Color = input.Color;
     output.Uv = input.Uv;
+    output.Uv1 = input.Uv1;
     return output;
 }
 

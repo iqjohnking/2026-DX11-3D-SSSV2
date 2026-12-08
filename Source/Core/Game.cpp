@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 #include <SimpleMath.h>
+#include <wrl/client.h>
 
 #include <algorithm>
 #if defined(_DEBUG)
@@ -40,6 +41,7 @@
 #include "UI/Preferences/PlayerPreferences.h"
 
 #include "Graphics/Device/Renderer.h"
+#include "Graphics/Material/ShaderSlots.h"
 #include "Graphics/Particles/ParticleManager.h"
 #include "Graphics/Passes/GroundDecalPass.h"
 #include "Graphics/Passes/FootprintSettings.h"
@@ -54,6 +56,7 @@
 #include "Input/InputManager.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
+#include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectBase.h"
 #include "Object/ObjectManager.h"
 #include "Object/Bullet/BulletManager.h"
@@ -938,9 +941,43 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
         if (FAILED(fogResult)) return fogResult;
     }
 
+    const auto worldObjects = objects.GetObjects();
+    const bool hasRefraction = std::any_of(worldObjects.begin(), worldObjects.end(), [](const std::shared_ptr<ObjectBase>& object)
+    {
+        const LucianSwordTrail* trail = dynamic_cast<const LucianSwordTrail*>(object.get());
+        return trail && trail->IsActive() && trail->HasRefractiveSegments();
+    });
+    ID3D11DeviceContext* context = m_Renderer->GetContext();
+    Microsoft::WRL::ComPtr<ID3D11RenderTargetView> worldTarget;
+    if (hasRefraction)
+    {
+        ID3D11ShaderResourceView* sceneColor = m_PostProcess.CaptureSceneColor(*m_Renderer);
+        ID3D11ShaderResourceView* sceneDepth = m_Renderer->GetDepthShaderResource();
+        ID3D11DepthStencilView* readOnlyDepth = m_Renderer->GetReadOnlyDepthTarget();
+        if (!context || !sceneColor || !sceneDepth || !readOnlyDepth) return E_UNEXPECTED;
+
+        // 深度テストを残したまま、屈折先の深度もシェーダーで読む。
+        context->OMGetRenderTargets(1, worldTarget.GetAddressOf(), nullptr);
+        ID3D11RenderTargetView* target = worldTarget.Get();
+        if (!target) return E_UNEXPECTED;
+
+        context->OMSetRenderTargets(1, &target, readOnlyDepth);
+        context->PSSetShaderResources(ShaderSlots::kSceneColor, 1, &sceneColor);
+        context->PSSetShaderResources(ShaderSlots::kRefractionDepth, 1, &sceneDepth);
+    }
+
     // 半透明は HDR 内で混色し、先に描いた 3D の深度には書き込まない。
     m_Renderer->BeginTransparent(camera);
     objects.Draw(RenderLayer::WorldTransparent, camera);
+    if (hasRefraction)
+    {
+        // 後処理と粒子が使う前に、色と深度の読み取りを解除する。
+        ID3D11ShaderResourceView* emptyView = nullptr;
+        context->PSSetShaderResources(ShaderSlots::kSceneColor, 1, &emptyView);
+        context->PSSetShaderResources(ShaderSlots::kRefractionDepth, 1, &emptyView);
+        ID3D11RenderTargetView* target = worldTarget.Get();
+        context->OMSetRenderTargets(1, &target, m_Renderer->GetDepthTarget());
+    }
     m_BulletManager->DrawTranslucent();
 
 #if defined(_DEBUG)

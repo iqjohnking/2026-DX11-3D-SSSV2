@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <cstddef>
 #include <memory>
 #include <span>
 #include <string>
@@ -10,6 +11,16 @@
 class Shader;
 class Texture;
 
+/// SwordTrailRefractionPS の定数バッファと同じ並び。一本の帯で共通の値。
+struct TrailRefractionConstants
+{
+    float DistortionPixels = 0.0f;
+    float BrightnessGain = 0.0f;
+    float Padding[2]{};
+};
+static_assert(sizeof(TrailRefractionConstants) == 16);
+static_assert(offsetof(TrailRefractionConstants, BrightnessGain) == 4);
+
 /// 頂点配列内の独立した一本。画像は Draw の間だけ借用する。
 struct TrailDrawRange
 {
@@ -17,16 +28,21 @@ struct TrailDrawRange
     std::size_t Count = 0;
     const Texture* Image = nullptr;
     bool IsAdditive = false;
+    bool IsRefractive = false;
+    TrailRefractionConstants Refraction;
 };
 
 /// CPU で作られた三角帯を描く。軌跡の記録や寿命は扱わない。
 class TrailRenderer final
 {
 public:
-    bool Initialize(std::size_t capacity, const std::shared_ptr<const Shader>& shader, std::string& error);
+    bool Initialize(std::size_t capacity, const std::shared_ptr<const Shader>& shader,
+        const std::shared_ptr<const Shader>& refractionShader, std::string& error);
     void Draw(std::span<const Vertex3D> vertices, std::span<const TrailDrawRange> ranges, const DirectX::SimpleMath::Matrix& world);
 private:
     std::shared_ptr<const Shader> m_Shader;
+    std::shared_ptr<const Shader> m_RefractionShader;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_VertexBuffer;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> m_RefractionBuffer;
     std::size_t m_VertexCapacity = 0;
 };

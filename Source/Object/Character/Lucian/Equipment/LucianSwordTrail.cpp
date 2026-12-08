@@ -18,6 +18,7 @@ namespace
 {
     constexpr const char* kVertexShaderPath = "shader/SpriteVS.cso";
     constexpr const char* kPixelShaderPath = "shader/ParticlePS.cso";
+    constexpr const char* kRefractionShaderPath = "shader/SwordTrailRefractionPS.cso";
 
     // 強度を Styles の添字へ。None は呼び出し側で除外済み。
     std::size_t ToStyleIndex(HitStrength strength)
@@ -43,7 +44,8 @@ bool LucianSwordTrail::PreloadResources(const std::atomic_bool& cancelled, std::
     {
         if (cancelled.load() || !resources->LoadTexture(style.TexturePath, error, TextureSamplingMode::ColorSRGB)) return false;
     }
-    return !cancelled.load() && resources->LoadShader(kVertexShaderPath, kPixelShaderPath, error);
+    if (cancelled.load() || !resources->LoadShader(kVertexShaderPath, kPixelShaderPath, error)) return false;
+    return !cancelled.load() && resources->LoadShader(kVertexShaderPath, kRefractionShaderPath, error);
 }
 
 bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::string& error)
@@ -67,11 +69,14 @@ bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::s
         const std::size_t vertices = static_cast<std::size_t>(style.MaxPoints) * (static_cast<std::size_t>(style.Subdivisions) + 1) * 2;
         maxVertices = std::max(maxVertices, vertices);
     }
-    std::shared_ptr<const Shader> shader = resources->LoadShader(kVertexShaderPath, kPixelShaderPath, error);
+    const std::shared_ptr<const Shader> shader = resources->LoadShader(kVertexShaderPath, kPixelShaderPath, error);
     if (!shader) return false;
 
+    const std::shared_ptr<const Shader> refractionShader = resources->LoadShader(kVertexShaderPath, kRefractionShaderPath, error);
+    if (!refractionShader) return false;
+
     const std::size_t capacity = maxVertices * kMaxSegments;
-    if (!m_Renderer.Initialize(capacity, shader, error)) return false;
+    if (!m_Renderer.Initialize(capacity, shader, refractionShader, error)) return false;
 
     // 全て作成できてから置き換える。
     m_Styles = styles;
@@ -81,6 +86,17 @@ bool LucianSwordTrail::Initialize(const LucianSwordTrailStyleSet& styles, std::s
     m_Segments.clear();
     return true;
 }
+
+#if defined(_DEBUG)
+void LucianSwordTrail::SetRefractionSettings(const LucianSwordTrailStyleSet& styles)
+{
+    for (std::size_t index = 0; index < m_Styles.Styles.size(); ++index)
+    {
+        m_Styles.Styles[index].DistortionPixels = styles.Styles[index].DistortionPixels;
+        m_Styles.Styles[index].BrightnessGain = styles.Styles[index].BrightnessGain;
+    }
+}
+#endif
 
 // ===== 毎フレーム =====
 
@@ -115,7 +131,9 @@ void LucianSwordTrail::Draw()
         const std::size_t start = m_ScratchVertices.size();
         const std::size_t count = BuildVertices(segment, m_ScratchVertices);
         const LucianSwordTrailSettings& style = m_Styles.Styles[segment.StyleIndex];
-        ranges.push_back({start, count, m_Textures[segment.StyleIndex].get(), style.Blend == LucianSwordTrailBlend::Additive});
+        ranges.push_back({start, count, m_Textures[segment.StyleIndex].get(),
+            style.Blend == LucianSwordTrailBlend::Additive, style.Blend == LucianSwordTrailBlend::Refraction,
+            {style.DistortionPixels, style.BrightnessGain}});
     }
     m_Renderer.Draw(m_ScratchVertices, ranges, GetWorldMatrix());
 }
@@ -134,6 +152,14 @@ void LucianSwordTrail::EndSegment(std::uint64_t streamId)
 }
 
 // ===== 細部 =====
+
+bool LucianSwordTrail::HasRefractiveSegments() const
+{
+    return std::any_of(m_Segments.begin(), m_Segments.end(), [this](const Segment& segment)
+    {
+        return segment.Samples.size() >= 2 && m_Styles.Styles[segment.StyleIndex].Blend == LucianSwordTrailBlend::Refraction;
+    });
+}
 
 float LucianSwordTrail::GetBladeStartRatio(HitStrength strength) const
 {
@@ -213,16 +239,17 @@ std::size_t LucianSwordTrail::BuildVertices(const Segment& segment, std::vector<
     const std::size_t firstVertex = outVertices.size();
 
     // 刀根を v=0、切っ先を v=1 として一組の頂点を追加する。u は寿命に対する年齢で、最新が 0。
-    const auto addPair = [&](const Vector3& root, const Vector3& tip, float ageSeconds)
+    const auto addPair = [&](const Vector3& root, const Vector3& tip, float ageSeconds, float ribbonProgress)
     {
         const float progress = std::clamp(ageSeconds / style.LifetimeSeconds, 0.0f, 1.0f);
-        // 色の補間は設定色のまま行い、RGB だけをリニアへ変換して強度を掛ける。
         Color color = ColorSpace::SrgbToLinear(Color::Lerp(style.StartColor, style.EndColor, progress));
         color.x *= style.Intensity;
         color.y *= style.Intensity;
         color.z *= style.Intensity;
         Vertex3D vertex;
         vertex.Color = color;
+        // ponytail: 帯の長さ方向の座標は既存の第2 UV で渡す。
+        vertex.Uv1.x = ribbonProgress;
         vertex.Position = root;
         vertex.Uv = {progress, 0.0f};
         outVertices.push_back(vertex);
@@ -240,11 +267,12 @@ std::size_t LucianSwordTrail::BuildVertices(const Segment& segment, std::vector<
         for (std::size_t step = 0; step < divisions; ++step)
         {
             const float t = static_cast<float>(step) / static_cast<float>(divisions);
+            const float ribbonProgress = (static_cast<float>(index) + t) / static_cast<float>(lastIndex);
             addPair(Vector3::CatmullRom(before.Root, from.Root, to.Root, after.Root, t),
                 Vector3::CatmullRom(before.Tip, from.Tip, to.Tip, after.Tip, t),
-                from.AgeSeconds + (to.AgeSeconds - from.AgeSeconds) * t);
+                from.AgeSeconds + (to.AgeSeconds - from.AgeSeconds) * t, ribbonProgress);
         }
     }
-    addPair(samples[lastIndex].Root, samples[lastIndex].Tip, samples[lastIndex].AgeSeconds);
+    addPair(samples[lastIndex].Root, samples[lastIndex].Tip, samples[lastIndex].AgeSeconds, 1.0f);
     return outVertices.size() - firstVertex;
 }

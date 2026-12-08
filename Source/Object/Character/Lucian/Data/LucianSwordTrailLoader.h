@@ -10,4 +10,8 @@ namespace LucianSwordTrailLoader
 
     /// Light／Medium／Heavy の三つが必ず揃っている。
     bool Load(LucianSwordTrailStyleSet& outStyles, std::string& error);
+#if defined(_DEBUG)
+    /// 屈折の強さと明るさだけを保存する。
+    bool SaveRefraction(const LucianSwordTrailStyleSet& styles, std::string& error);
+#endif
 }

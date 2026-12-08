@@ -20,11 +20,11 @@ Combat 模式時劍跟著右手，Normal 模式時回到背上。從手上收回
 
 ## 2.3 連射與子彈
 
-按鍵切換連射，發射間隔依 `drone.shooting.intervalSeconds` 設定。子彈直線飛行，命中地形或敵人、或壽命到期時移除。無人機與槍口之間有牆時不發射。成功發射時，若配置了槍口特效，就在槍口沿射擊方向播放。射擊時是否瞄準敵人，沿用[鎖定狀態](01_player_combat.md#111-鎖定的取得維持與解除)。
+按鍵切換連射，發射間隔依 `drone.shooting.intervalSeconds` 設定。子彈與敵方彈共用發射當幀的移動與命中判定。`drone.shooting.bulletStyle` 留空時沿用無人機球模型，也可指定 `bullet_styles.json` 的外觀名稱。共用外觀的 `geometry` 可選 `orb` 或 `sphere`，球體模型使用 opaque。子彈直線飛行，命中地形或敵人、或壽命到期時移除。無人機與槍口之間有牆時不發射。成功發射時，若配置了槍口特效，就在槍口沿射擊方向播放。射擊時是否瞄準敵人，沿用[鎖定狀態](01_player_combat.md#111-鎖定的取得維持與解除)。
 
 - **使用技巧**：連射倒數保留餘數但一幀最多一發（長暫停後不會補射一大串）；子彈以移動路徑 Sweep 判定（見 8.4）；發射前用「無人機中心 → 槍口」的短線段對地形做射線查詢，防止隔牆出生；球模型與 Shader 在初始化時先建好，射擊時不重建 GPU 資源。
 - **限制**：子彈不追蹤目標。Program 射擊只有入口，尚未實作。
-- **實作**：[LucianDrone.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianDrone.cpp)、[DroneBullet.cpp](../../../Source/Object/Bullet/DroneBullet.cpp)
+- **實作**：[LucianDrone.cpp](../../../Source/Object/Character/Lucian/Equipment/LucianDrone.cpp)、[BulletManager.cpp](../../../Source/Object/Bullet/BulletManager.cpp)、[BulletRenderer.cpp](../../../Source/Graphics/Bullets/BulletRenderer.cpp)
 
 ## 2.4 空中抓無人機緩降
 

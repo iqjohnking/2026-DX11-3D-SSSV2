@@ -104,6 +104,7 @@ public:
     void SetFaceSDFEnabled(bool isEnabled) { m_IsFaceSDFEnabled = isEnabled; }
 #if defined(_DEBUG)
     LucianAfterimages* GetAfterimages() { return m_Afterimages.get(); }
+    std::shared_ptr<LucianSwordTrail> GetSwordTrail() const { return m_Sword.GetTrail(); }
     /// 現在の設定を編集稿の初期値に使う。
     LucianRenderingSettings GetRenderingSettings() const;
     const CameraInteractionSettings& GetDroneBulletCameraInteraction() const { return m_Drone.GetBulletCameraInteraction(); }

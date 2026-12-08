@@ -33,7 +33,7 @@
 太近就後退、太遠就靠近，距離合適、冷卻結束且已經面向玩家才開火。一次攻擊可以有多波，每波可以是單發或水平扇形多發；可設定每波重新瞄準，或鎖定第一波的方向。
 
 - **使用技巧**：開火時點由動畫事件（Shoot、ShootEnd）驅動；扇形是把總角度平分後逐顆旋轉速度向量；彈幕排列與子彈外觀分成兩份資料（pattern 與 style），可任意搭配；子彈交給 `BulletManager` 集中更新，敵人本體不逐顆持有。
-- **繪製**：敵方子彈使用 GPU Instancing 與 Impostor 批次繪製，見 [11.5 敵方子彈的批次繪製](11_resources.md#115-敵方子彈的批次繪製)。
+- **繪製**：預設光彈使用 GPU Instancing 與 Impostor 批次繪製。將樣式的 geometry 設為 sphere 可改用球體模型，見 [11.5 敵方子彈的批次繪製](11_resources.md#115-敵方子彈的批次繪製)。
 - **限制**：開火前不檢查視線，可能對著牆射。子彈水平直線飛行，沒有追蹤或弧線。
 - **實作**：[EnemyRobotRanged.cpp](../../../Source/Object/Character/EnemyRobot/EnemyRobotRanged.cpp)、[EnemyRobotRangedAIController.cpp](../../../Source/Object/Character/EnemyRobot/AI/EnemyRobotRangedAIController.cpp)
 

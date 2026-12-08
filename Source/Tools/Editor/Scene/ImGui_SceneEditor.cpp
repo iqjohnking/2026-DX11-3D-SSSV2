@@ -566,11 +566,12 @@ namespace
         {
             // Lucian の設定はすべて Lucian Editor にある。ここは選択状態を持たず、その窓を開くだけ。
             if (s_Filter.PassFilter("Player (Lucian)") || s_Filter.PassFilter(
-                "lucian player face sdf shadow dither fade drone bullet camera actions animations transitions blends afterimage body skirt cloth ear spring lock target framing evade foot ik"))
+                "lucian player face sdf shadow dither fade drone bullet camera actions animations transitions blends afterimage sword trail refraction distortion body skirt cloth ear spring lock target framing evade foot ik"))
             {
                 const bool isLucianModified = editor.IsLucianModified() || editor.IsDroneBulletCameraModified() || editor.IsAnimationModified() ||
                     editor.GetCharacterSettingsEditor().IsActionSettingsModified || editor.GetCharacterSettingsEditor().IsAnimationDefinitionsModified ||
-                    ImGui_LucianSettings::IsSecondaryMotionModified() || ImGui_LucianSettings::IsAfterimageModified() || ImGui_LucianSettings::IsCombatModified();
+                    ImGui_LucianSettings::IsSecondaryMotionModified() || ImGui_LucianSettings::IsAfterimageModified() ||
+                    ImGui_LucianSettings::IsSwordTrailModified() || ImGui_LucianSettings::IsCombatModified();
                 if (ImGui::Selectable(isLucianModified ? "Player (Lucian) *###PlayerLucian" : "Player (Lucian)###PlayerLucian"))
                 {
                     ImGui_LucianAnimationEditor::Open();

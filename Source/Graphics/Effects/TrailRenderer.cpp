@@ -10,10 +10,11 @@
 
 using namespace DirectX::SimpleMath;
 
-bool TrailRenderer::Initialize(std::size_t capacity, const std::shared_ptr<const Shader>& shader, std::string& error)
+bool TrailRenderer::Initialize(std::size_t capacity, const std::shared_ptr<const Shader>& shader,
+    const std::shared_ptr<const Shader>& refractionShader, std::string& error)
 {
     const std::shared_ptr<Renderer> renderer = Renderer::GetInstance();
-    if (!renderer || !shader || capacity == 0)
+    if (!renderer || !shader || !refractionShader || capacity == 0)
     {
         error = "Renderer, trail shader and vertex capacity must be ready.";
         return false;
@@ -40,8 +41,21 @@ bool TrailRenderer::Initialize(std::size_t capacity, const std::shared_ptr<const
         error = "Failed to create sword trail vertex buffer.";
         return false;
     }
+    D3D11_BUFFER_DESC refractionDesc{};
+    refractionDesc.ByteWidth = sizeof(TrailRefractionConstants);
+    refractionDesc.Usage = D3D11_USAGE_DEFAULT;
+    refractionDesc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    Microsoft::WRL::ComPtr<ID3D11Buffer> refractionBuffer;
+    if (FAILED(device->CreateBuffer(&refractionDesc, nullptr, refractionBuffer.GetAddressOf())))
+    {
+        error = "Failed to create sword trail refraction constant buffer.";
+        return false;
+    }
+
     m_Shader = shader;
+    m_RefractionShader = refractionShader;
     m_VertexBuffer = std::move(buffer);
+    m_RefractionBuffer = std::move(refractionBuffer);
     m_VertexCapacity = capacity;
     return true;
 }
@@ -77,20 +91,31 @@ void TrailRenderer::Draw(std::span<const Vertex3D> vertices, std::span<const Tra
     renderer->SetDepthMode(Renderer::DepthMode::ReadOnly);
     renderer->SetTextureAddressMode(Renderer::TextureAddressMode::Clamp);
     renderer->SetWorldMatrix(world);
-    m_Shader->SetGpu();
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
     ID3D11Buffer* buffer = m_VertexBuffer.Get();
     constexpr UINT kStride = sizeof(Vertex3D), kOffset = 0;
     context->IASetVertexBuffers(0, 1, &buffer, &kStride, &kOffset);
+    Microsoft::WRL::ComPtr<ID3D11Buffer> previousRefractionBuffer;
+    context->PSGetConstantBuffers(ShaderSlots::kTrailRefraction, 1, previousRefractionBuffer.GetAddressOf());
+    ID3D11Buffer* refractionBuffer = m_RefractionBuffer.Get();
+    context->PSSetConstantBuffers(ShaderSlots::kTrailRefraction, 1, &refractionBuffer);
     for (const TrailDrawRange& range : ranges)
     {
         const Texture* texture = range.Image;
         if (!texture || range.Count == 0 || range.Start > vertices.size() || range.Count > vertices.size() - range.Start) continue;
 
+        const Shader& shader = range.IsRefractive ? *m_RefractionShader : *m_Shader;
+        shader.SetGpu();
+        if (range.IsRefractive)
+        {
+            context->UpdateSubresource(refractionBuffer, 0, nullptr, &range.Refraction, 0, 0);
+        }
         renderer->SetBlendMode(range.IsAdditive ? Renderer::BlendMode::IsAdditive : Renderer::BlendMode::Alpha);
         texture->SetGpu(ShaderSlots::DiffuseTexture);
         renderer->Draw(static_cast<UINT>(range.Count), static_cast<UINT>(range.Start));
     }
+    ID3D11Buffer* restoredRefractionBuffer = previousRefractionBuffer.Get();
+    context->PSSetConstantBuffers(ShaderSlots::kTrailRefraction, 1, &restoredRefractionBuffer);
     context->OMSetBlendState(blend.Get(), factors, mask);
     context->OMSetDepthStencilState(depth.Get(), stencil);
     context->RSSetState(raster.Get());

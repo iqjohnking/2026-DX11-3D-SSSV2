@@ -26,6 +26,8 @@ public:
     /// fog と veil は個別に nullptr で無効にできる。両方が無効なら描画しない。
     HRESULT ApplyDistanceFog(Renderer& renderer, const Camera& camera, const DistanceFogSettings* fog, const DustVeilSettings* veil,
         const DirectX::SimpleMath::Color& fogColor);
+    /// 現在の HDR 色を後処理用の一時画像にコピーし、半透明描画中だけ参照させる。
+    ID3D11ShaderResourceView* CaptureSceneColor(Renderer& renderer);
     /// Bloom、トーンマッピング、色補正、表示用変換を適用し、設定に応じて FXAA を通す。
     HRESULT Execute(Renderer& renderer);
     BloomPass& GetBloomPass() { return m_Bloom; }
