@@ -37,6 +37,10 @@ public:
     void StartKnockback(const Vector3& velocity, float seconds);
     /// riseSeconds で height まで持ち上げ、その後 holdSeconds だけ同じ高さで浮いたままにする。
     void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f);
+    /// 指定した変位だけ地形との接触を解きながら移動する。
+    void StartPull(const Vector3& displacement, float seconds);
+    void StopPull() { m_PullRemainingSeconds = 0.0f; }
+    bool IsPullActive() const { return m_PullRemainingSeconds > 0.0f; }
 
     // ===== 毎フレーム =====
     /// 動作側がこの更新で求める移動。毎回作って Update に渡し、次の更新へは持ち越さない。指定しない項目は既定値のまま渡す。
@@ -68,6 +72,8 @@ public:
         /// true なら、初めの接地確認で空中でも IsJumpRequested を地上ジャンプとして受け付ける。崖から離れた直後の猶予などに使い、猶予の長さは動作側が管理する。
         bool CanJumpAfterLedge = false;
     };
+    /// キャラクターのフレーム開始時に前回の着地位置を消す。同じフレームの複数の Update では位置を保持する。
+    void BeginFrame() { m_LandingPositionThisFrame.reset(); }
     /// 移動要求を一フレーム分処理し、地形との接触を解いてワールド位置と接地状態を更新する。
     /// @param[in,out] object 動かすオブジェクト。ワールド位置とスケールを読み、結果を SetWorldPosition で書く（親があればローカルへ換算される）。
     /// @param[in] collision 地形。通常は CollisionSystem::CollectStageCollision() の結果を渡す。
@@ -78,9 +84,9 @@ public:
     ///   地上ジャンプ、空中ジャンプの順に初速を決める → 小ステップごとに水平 → 上下 → 崖際の停止 → 位置と状態の書き戻し。
     /// @note 更新後に読める結果：IsGrounded（歩ける面に接地。急斜面の上は false で IsOnSteepSlope が true）、GetVelocity、GetCapsule、
     ///   GetJumpStartPosition、HasJumpedThisFrame（空中ジャンプでも true）、HasDoubleJumpedThisFrame、
-    ///   HasLandedThisFrame（前回が空中で今回接地したとき。deltaTime > 0 の更新をまだ一度もしていない出生直後は false）。
-    /// @note ThisFrame の結果は毎回の Update の最初に false へ戻るので、次の Update より前に読む。
-    ///   deltaTime、HorizontalVelocity の X・Z、VerticalVelocity のどれかが不正なら、ThisFrame の結果だけ戻して他は何も変えない。
+    ///   HasLandedThisFrame と GetLandingPositionThisFrame（このフレームで最初に空中から接地した位置。出生時の初回接地は除く）。
+    /// @note ジャンプの結果は Update の最初に戻る。着地位置は次の BeginFrame まで保持する。
+    ///   deltaTime、HorizontalVelocity の X・Z、VerticalVelocity のどれかが不正なら、ジャンプの結果だけ戻して他は何も変えない。
     void Update(ObjectBase& object, const StageCollisionData& collision, MoveRequest request, float deltaTime);
     /// 地形だけで補正量を制限する。入力速度・外力時間・着地イベントは更新しない。
     Vector3 ConstrainBodyPush(const Transform& transform, const StageCollisionData& collision, const Vector3& displacement) const;
@@ -115,7 +121,8 @@ public:
     bool IsGrounded() const { return m_IsGrounded; }
     /// 歩けない急斜面の上にいる。通常の接地には数えず、空中ジャンプの条件は動作側が決める。
     bool IsOnSteepSlope() const { return m_IsOnSteepSlope; }
-    bool HasLandedThisFrame() const { return m_HasLandedThisFrame; }
+    bool HasLandedThisFrame() const { return m_LandingPositionThisFrame.has_value(); }
+    const std::optional<Vector3>& GetLandingPositionThisFrame() const { return m_LandingPositionThisFrame; }
     bool HasJumpedThisFrame() const { return m_HasJumpedThisFrame; }
     bool HasDoubleJumpedThisFrame() const { return m_HasDoubleJumpedThisFrame; }
     /// 最後にジャンプを開始した足元の位置。二段ジャンプの演出に使う。
@@ -142,7 +149,7 @@ private:
     void ApplyKnockbackOverride(MoveRequest& request) const;
     void ApplyLaunch(MovementStep& step, const MoveRequest& request, float deltaTime);
     RailMove FindRailMove(const Vector3& position, const Vector3& horizontalVelocity) const;
-    void StepPhysics(MovementStep& step, const MoveRequest& request, const RailMove& railMove, bool isHovering, float stepSeconds);
+    void StepPhysics(MovementStep& step, const MoveRequest& request, const RailMove& railMove, bool isPulling, bool isHovering, float stepSeconds);
     void CommitStep(ObjectBase& object, const MovementStep& step, float deltaTime);
 
     Settings m_Settings{};
@@ -155,6 +162,8 @@ private:
     Vector3 m_KnockbackVelocity{};
     float m_KnockbackSeconds = 0.0f;
     float m_KnockbackRemaining = 0.0f;
+    Vector3 m_PullVelocity{};
+    float m_PullRemainingSeconds = 0.0f;
     bool m_IsKnockbackLaunchPending = false;
     BoundingBoxAABB m_LocalBounds{{-0.3f, 0.0f, -0.3f}, {0.3f, 1.8f, 0.3f}};
     BoundingCapsule m_Capsule{};
@@ -165,7 +174,7 @@ private:
     bool m_IsOnSteepSlope = false;
     // 急斜面を滑る速さ。乗った時の落下の速さから、重力で上限まで加速する。
     float m_SteepSlideSpeed = 0.0f;
-    bool m_HasLandedThisFrame = false;
+    std::optional<Vector3> m_LandingPositionThisFrame;
     bool m_HasJumpedThisFrame = false;
     bool m_HasDoubleJumpedThisFrame = false;
     Vector3 m_JumpStartPosition{};

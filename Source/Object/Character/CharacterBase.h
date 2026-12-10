@@ -32,6 +32,7 @@ public:
     /// 移動後の接地点で、そのフレームの足踏みイベントを処理する。
     virtual void HandleFootsteps(const Vector3&, const FootprintStepSettings&, FootprintMap*) {}
     virtual bool IsSlideFootprintAction() const { return false; }
+    /// 足跡の処理に渡す接地の種類。着地と地面を蹴り出したときを区別する。
     enum class FootprintContact { Landing, PushOff };
     virtual bool HasFootprintPushOffThisFrame() const { return false; }
     virtual float GetDashFootContactSpacing() const { return 0.0f; }

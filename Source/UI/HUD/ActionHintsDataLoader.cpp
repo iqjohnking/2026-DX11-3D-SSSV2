@@ -16,7 +16,7 @@ namespace
     const char* const kLabelKeys[] =
     {
         "attackA", "attackB", "attackC", "heavyAttack", "airHeavyAttack", "airAttack",
-        "jump", "doubleJump", "dodge", "continueRun"
+        "jump", "doubleJump", "dodge", "continueRun", "justEvadeCounter"
     };
     static_assert(std::size(kLabelKeys) == static_cast<std::size_t>(ActionHintId::Count));
 
@@ -45,7 +45,13 @@ bool ActionHintsDataLoader::Load(ActionHintsDefinition& outDefinition, std::stri
     {
         const nlohmann::json document = JsonData::LoadAsset(path);
         JsonData::CheckKeys(document, {"formatVersion", "style", "labels", "holdSuffix"}, true, path);
-        JsonData::RequireFormatVersion(document, 1, path);
+        int version = 0;
+        JsonData::Read(document, "formatVersion", version, path);
+        const bool isLegacy = version == 1;
+        if (!isLegacy)
+        {
+            JsonData::RequireFormatVersion(document, 2, path);
+        }
         ActionHintsDefinition definition;
         const nlohmann::json& style = JsonData::Object(document, "style", path);
         const std::string stylePath = path + ".style";
@@ -75,9 +81,10 @@ bool ActionHintsDataLoader::Load(ActionHintsDefinition& outDefinition, std::stri
         JsonData::ReadColor01(style, "shadowColor", shadowColor, stylePath);
         definition.ShadowColor = {shadowColor.x, shadowColor.y, shadowColor.z, shadowColor.w};
         const nlohmann::json& labels = JsonData::Object(document, "labels", path);
-        JsonData::CheckKeys(labels, std::span<const char* const>(kLabelKeys), true, path + ".labels");
+        JsonData::CheckKeys(labels, std::span<const char* const>(kLabelKeys), !isLegacy, path + ".labels");
         for (std::size_t i = 0; i < std::size(kLabelKeys); ++i)
         {
+            if (isLegacy && i == static_cast<std::size_t>(ActionHintId::JustEvadeCounter) && !labels.contains(kLabelKeys[i])) continue;
             definition.Labels[i] = ReadText(labels, kLabelKeys[i], path + ".labels");
         }
         definition.HoldSuffix = ReadText(document, "holdSuffix", path);

@@ -24,6 +24,9 @@ public:
     void OnTransformApplied() override;
     void Draw() override;
     void DrawShadow() override;
+#if defined(_DEBUG)
+    bool GetEditorModelBounds(BoundingBoxAABB& outBounds, DirectX::SimpleMath::Matrix& outWorld) const override;
+#endif
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     int GetModelIndex() const { return m_ModelIndex; }

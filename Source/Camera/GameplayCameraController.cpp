@@ -249,9 +249,8 @@ GameplayCameraController::FrameInputs GameplayCameraController::BeginFrame(const
         m_LockArmLengthOffset = 0.0f;
     }
     // 4.9 回避などのカメラ演出は、ロックオン中を含む 3D のオービットカメラに適用する。
-    // 発動、ダッシュから走行への持ち越し、時間の経過による解除は Lucian 側で管理する。
-    // コントローラーは、SmoothStep でフェードイン・フェードアウトした分を受け取る。
-    frame.Shot = frame.CanLockCamera ? player.GetCameraShotOffset() : CameraShotOffset{};
+    // 再生は CameraManager の CameraShotPlayer が行い、SmoothStep でフェードした分を SetShotOffset で受け取る。
+    frame.Shot = frame.CanLockCamera ? m_ShotOffset : CameraShotOffset{};
     if (frame.CanLockCamera)
     {
         frame.LockPosition = player.GetLockOnTargetPosition();

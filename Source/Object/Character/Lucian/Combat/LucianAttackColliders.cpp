@@ -170,8 +170,10 @@ void LucianAttackColliders::UpdateArea(const AttackSettings& attack, const Trans
     Collider* area = m_Owner.FindCollider(m_AreaColliderId);
     if (!area) return;
 
-    if (m_Window.Shape == LucianActionTable::LucianAttackShape::SpinArea)
+    using LucianActionTable::LucianAttackShape;
+    if (m_Window.Shape == LucianAttackShape::SpinArea)
     {
+        area->shape = ColliderShape::Capsule;
         // 回転や傾きに関係なく、体の中心に体の高さのカプセルを置く。
         area->capsule = MakeVerticalCapsule((body.StartPoint + body.EndPoint) * 0.5f,
             actionSettings.SpinAttack.AttackHitboxRadius,
@@ -179,12 +181,27 @@ void LucianAttackColliders::UpdateArea(const AttackSettings& attack, const Trans
     }
     else
     {
-        // 反撃は足元を中心に、上下へ同じ高さだけ広げる。
-        const LucianJustEvadeAttackSettings& lift = actionSettings.JustEvadeAttackLift;
-        area->capsule = MakeVerticalCapsule(transform.GetPosition(), lift.Radius, lift.VerticalRange * 2.0f);
+        const bool isAirCounter = m_Window.Shape == LucianAttackShape::AirCounterArea;
+        SetCounterAreaShape(*area, isAirCounter, transform.GetPosition(), body, actionSettings);
     }
     area->Attack = attack;
     area->IsEnabled = true;
+}
+
+void LucianAttackColliders::SetCounterAreaShape(Collider& area, bool isAirCounter, const Vector3& position,
+    const BoundingCapsule& body, const LucianActionSettingsSet& settings)
+{
+    if (isAirCounter)
+    {
+        area.shape = ColliderShape::Sphere;
+        area.sphere = {(body.StartPoint + body.EndPoint) * 0.5f, settings.AirCounterPull.Radius};
+        return;
+    }
+
+    // 地上の反撃は足元を中心に、上下へ同じ高さだけ広げる。
+    const LucianJustEvadeAttackSettings& lift = settings.JustEvadeAttackLift;
+    area.shape = ColliderShape::Capsule;
+    area.capsule = MakeVerticalCapsule(position, lift.Radius, lift.VerticalRange * 2.0f);
 }
 
 void LucianAttackColliders::UpdateShockwave(const Transform& transform)

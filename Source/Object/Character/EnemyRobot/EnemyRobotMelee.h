@@ -27,6 +27,7 @@ public:
     void ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const override;
     void OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider) override;
     std::optional<CounterWarning> GetCounterWarning() const override;
+    /// attackId が精密回避を促す放電の攻撃判定で、放電が始まったフレームなら true。
     bool IsJustEvadeDischargeStart(ColliderId attackId) const;
 
 protected:

@@ -31,6 +31,9 @@ public:
     void Update(float deltaTime) final override;
     void Draw() final override;
     void DrawShadow() override;
+#if defined(_DEBUG)
+    bool GetEditorModelBounds(BoundingBoxAABB& outBounds, DirectX::SimpleMath::Matrix& outWorld) const override;
+#endif
     void DrawAt(const DirectX::SimpleMath::Matrix& world, const Collider* collider);
     void DrawShadowAt(const DirectX::SimpleMath::Matrix& world);
     /// 地形のカメラ設定とフェード状態を借用で返す。それぞれの機能は設定で切り替えられる。

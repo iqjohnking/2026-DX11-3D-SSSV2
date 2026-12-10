@@ -48,25 +48,25 @@ void FootprintTracker::UpdateCharacter(CharacterBase& character, State& state, c
     const Vector3 position = character.GetWorldPosition();
     const CharacterMovementComponent& movement = character.GetMovement();
 
+    // 同じフレームに跳び直した場合も、先に記録した位置で着地を処理する。
+    const std::optional<Vector3>& landingPosition = movement.GetLandingPositionThisFrame();
+    if (landingPosition.has_value())
+    {
+        if (map && step.LandingScale > 0.0f)
+        {
+            map->AddStamp({Vector2(landingPosition->x, landingPosition->z), step.Radius * step.LandingScale, step.Strength});
+            state.LastStamp = *landingPosition;
+            state.HasLastStamp = true;
+        }
+        character.OnFootprintContact(*landingPosition, CharacterBase::FootprintContact::Landing);
+    }
+
     if (!movement.IsGrounded())
     {
-        state.WasGrounded = false;
         state.HasLastStamp = false;
         state.LastDashContact.reset();
         return;
     }
-
-    if (!state.WasGrounded)
-    {
-        if (map && step.LandingScale > 0.0f)
-        {
-            map->AddStamp({Vector2(position.x, position.z), step.Radius * step.LandingScale, step.Strength});
-            state.LastStamp = position;
-            state.HasLastStamp = true;
-        }
-        character.OnFootprintContact(position, CharacterBase::FootprintContact::Landing);
-    }
-    state.WasGrounded = true;
     if (character.HasFootprintPushOffThisFrame())
     {
         if (map)

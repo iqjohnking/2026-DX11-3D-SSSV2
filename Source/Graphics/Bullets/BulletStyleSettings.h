@@ -16,7 +16,8 @@ enum class BulletBlendMode { Opaque, IsAdditive, Alpha };
 struct BulletStyleSettings
 {
     std::string Name;
-    bool IsSphereModel = false; // 球モデルでは CoreColor を拡散色、RimColor を発光色に使う。
+    /// 球モデルでは CoreColor を拡散色、RimColor を発光色に使う。
+    bool IsSphereModel = false;
     BulletBlendMode BlendMode = BulletBlendMode::Opaque;
     // 鏡頭へ向く中心の色と、輪郭の発光色。
     DirectX::SimpleMath::Vector3 CoreColor{};

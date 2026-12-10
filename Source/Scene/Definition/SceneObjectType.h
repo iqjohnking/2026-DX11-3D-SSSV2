@@ -3,7 +3,12 @@
 #include <cstddef>
 
 /// EnemyRobot は近戦ロボット（EnemyRobotMelee）。
-enum class SceneObjectType { StageGround, StagePlatform, StageRamp, StageCylinder, Lucian, EnemyRobot, EnemyRobotRanged, Goal, StageBuilding, StageDoor };
+enum class SceneObjectType { StageGround, StagePlatform, StageRamp, StageCylinder, Lucian, EnemyRobot, EnemyRobotRanged, Goal, StageBuilding, StageDoor, EnemyRobotFlying };
+inline bool IsEnemyType(SceneObjectType type)
+{
+    return type == SceneObjectType::EnemyRobot || type == SceneObjectType::EnemyRobotRanged ||
+        type == SceneObjectType::EnemyRobotFlying;
+}
 inline bool IsTerrainType(SceneObjectType type)
 {
     return type == SceneObjectType::StageDoor || type == SceneObjectType::StageGround || type == SceneObjectType::StagePlatform ||
@@ -33,5 +38,5 @@ inline bool AllowsCameraQueries(SceneObjectType type)
 {
     return type != SceneObjectType::Lucian && type != SceneObjectType::Goal;
 }
-inline constexpr std::size_t kSceneObjectTypeCount = 10;
-static_assert(static_cast<std::size_t>(SceneObjectType::StageDoor) + 1 == kSceneObjectTypeCount);
+inline constexpr std::size_t kSceneObjectTypeCount = 11;
+static_assert(static_cast<std::size_t>(SceneObjectType::EnemyRobotFlying) + 1 == kSceneObjectTypeCount);

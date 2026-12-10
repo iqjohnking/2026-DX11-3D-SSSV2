@@ -75,4 +75,5 @@ struct EnemyRobotData
     EnemyRobotActionSettingsSet Actions{};
     EnemyRobotElectricAttackSettings ElectricAttack{};
     EnemyRobotMeleeAISettings MeleeAI{};
+    float HoverReturnSpeed = 0.0f;
 };

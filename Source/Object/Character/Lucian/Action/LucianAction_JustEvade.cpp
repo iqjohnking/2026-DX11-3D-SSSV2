@@ -11,6 +11,7 @@ bool LucianActionController::BeginJustEvade()
 {
     if (!BeginActionAnimation(ActionState::JustEvade)) return false;
 
+    m_WasJustEvadeAirborne = IsAirAction(m_ActionState);
     InitializeActionState(ActionState::JustEvade);
     ResetForActionStart();
     m_HasRunIntent = false;
@@ -31,9 +32,24 @@ void LucianActionController::UpdateJustEvade(const Input&)
 }
 
 // その場で回るだけで、水平には動かない。
-void LucianActionController::MoveJustEvade(MoveStep&)
+void LucianActionController::MoveJustEvade(MoveStep& step)
 {
     m_PreviousMoveDirection = DirectX::SimpleMath::Vector3::Zero;
+    CharacterMovementComponent::MoveRequest request;
+    if (m_WasJustEvadeAirborne)
+    {
+        request.VerticalVelocity = 0.0f;
+    }
+    else
+    {
+        request.CanFallOffLedge = false;
+    }
+    m_Character.GetMovement().Update(m_Character, step.StageCollision, request, step.DeltaTime);
+}
+
+bool LucianActionController::CheckGroundJustEvade(const MovementInput& movementInput)
+{
+    return m_WasJustEvadeAirborne || CheckGroundForGroundAction(movementInput);
 }
 
 // 終了先は予告しない。

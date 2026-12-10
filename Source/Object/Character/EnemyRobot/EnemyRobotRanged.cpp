@@ -13,8 +13,8 @@ using namespace DirectX::SimpleMath;
 
 // ===== 準備 =====
 
-EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target)
-    : EnemyRobotBase(false), m_ActionController(*this),
+EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target, bool isFlying)
+    : EnemyRobotBase(isFlying ? Variant::Flying : Variant::Ranged), m_ActionController(*this),
     m_AIController(*this, GetActionController(), m_Shooting, m_Pattern, std::move(target))
 {
 }
@@ -25,12 +25,13 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
 {
     EnemyRobotData data;
     EnemyRobotShootingSettings shooting;
-    if (!EnemyRobotDataLoader::LoadRangedCharacter(data, shooting, error)) return false;
+    if (!EnemyRobotDataLoader::LoadRangedCharacter(data, shooting, error, IsFlying())) return false;
 
     BulletPatternSettings pattern;
     if (!BulletPatternLoader::Load(shooting.Pattern, pattern, error))
     {
-        error = std::string(EnemyRobotDataLoader::kRangedCharacterPath) + ": shooting.pattern: " + error;
+        const char* path = IsFlying() ? EnemyRobotDataLoader::kFlyingCharacterPath : EnemyRobotDataLoader::kRangedCharacterPath;
+        error = std::string(path) + ": shooting.pattern: " + error;
         return false;
     }
     if (!BulletManager::GetInstance()->FindStyle(pattern.BulletStyle))
@@ -52,8 +53,7 @@ void EnemyRobotRanged::UpdateAI(float deltaTime)
 
 void EnemyRobotRanged::OnShootEvent()
 {
-    // 発射位置と向きはロボットの Transform に合わせる。弾は水平に飛ぶ。
-    // 向きを固定するパターンでは AI が向きを変えないため、正面が一波目と同じ方向になる。
+    // 方位はロボットの正面。浮遊型は標的の高さに合わせ、向き固定なら一波目の仰角も保つ。
     const std::shared_ptr<BulletManager> bullets = BulletManager::GetInstance();
     const std::shared_ptr<BulletType> type = bullets->FindStyle(m_Pattern.BulletStyle);
     const Matrix world = GetWorldMatrix();
@@ -63,6 +63,20 @@ void EnemyRobotRanged::OnShootEvent()
 
     forward.Normalize();
     const Vector3 muzzle = Vector3::Transform(m_Shooting.MuzzleOffset, world);
+    if (IsFlying())
+    {
+        if (!m_AIController.IsDirectionLocked())
+        {
+            const std::optional<Vector3> target = m_AIController.FindTargetPosition();
+            if (!target) return;
+
+            const Vector3 offset = *target - muzzle;
+            const float horizontalDistance = std::hypot(offset.x, offset.z);
+            m_ShotPitch = std::atan2(offset.y, horizontalDistance);
+        }
+        forward *= std::cos(m_ShotPitch);
+        forward.y = std::sin(m_ShotPitch);
+    }
     // 一波の弾を正面を中心に角度幅へ等間隔で並べる。
     const int count = m_Pattern.Count;
     const float spread = DirectX::XMConvertToRadians(m_Pattern.SpreadDegrees);

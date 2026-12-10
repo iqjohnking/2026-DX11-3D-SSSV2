@@ -37,8 +37,6 @@ public:
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const { return std::nullopt; }
     /// ゲームプレイカメラの支点を主役の位置からずらすワールド座標の差分。既定値はゼロ。
     virtual DirectX::SimpleMath::Vector3 GetCameraPivotOffset() const { return DirectX::SimpleMath::Vector3::Zero; }
-    /// 動作の特殊運鏡。混合の重みを掛け終えた量で、運鏡がなければ全て 0。
-    virtual CameraShotOffset GetCameraShotOffset() const { return {}; }
     virtual std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const { return std::nullopt; }
     virtual std::uint64_t GetLockOnTargetId() const { return 0; }
     virtual const CameraLockFramingSettings& GetCameraLockFramingSettings() const

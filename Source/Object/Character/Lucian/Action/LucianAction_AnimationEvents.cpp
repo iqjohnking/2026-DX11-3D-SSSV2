@@ -150,8 +150,11 @@ void LucianActionController::EndActionEvents(bool isKeepingRunCameraShot)
 {
     StopEventSounds(true);
     // 前方回避から走行へ渡す運鏡だけ残す。中断時はすべて退出する。
-    using ShotRelease = LucianCameraOffsets::ShotRelease;
-    m_Character.m_CameraOffsets.ReleaseShots(isKeepingRunCameraShot ? ShotRelease::ExceptRun : ShotRelease::All);
+    using ShotRelease = CameraShotPlayer::ShotRelease;
+    if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+    {
+        cameras->ReleaseShots(isKeepingRunCameraShot ? ShotRelease::ExceptRun : ShotRelease::All);
+    }
     ++m_ActionEventSerial;
     m_IsActionEventActive = false;
     m_EventDefinitions.clear();
@@ -215,10 +218,11 @@ void LucianActionController::EmitActionEvent(const LucianActionEventDefinition& 
 
         const auto& shots = m_Character.GetActionSettings().CameraShots;
         const auto shot = shots.find(GetLucianActionEventResourceName(name));
-        if (shot != shots.end())
+        const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+        if (shot != shots.end() && cameras)
         {
             const bool isHeldThroughRun = (m_ActionState == ActionState::DashForward) && shot->second.IsHeldThroughRun;
-            m_Character.m_CameraOffsets.StartShot(shot->second, isHeldThroughRun);
+            cameras->StartShot(shot->second, isHeldThroughRun);
         }
     }
     else if (kind == LucianActionEventKind::Footstep)

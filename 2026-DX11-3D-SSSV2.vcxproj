@@ -539,6 +539,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Camera\CameraPreferences.h" />
     <ClInclude Include="Source\Camera\CameraManager.h" />
     <ClCompile Include="Source\Camera\CameraManager.cpp" />
+    <ClInclude Include="Source\Camera\CameraShotPlayer.h" />
+    <ClCompile Include="Source\Camera\CameraShotPlayer.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Graphics\Animation\Skeleton.h" />
@@ -632,6 +634,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
     <FxCompile Include="shader\TerrainBlendPS.hlsl">
+      <PreprocessorDefinitions Condition="'$(Configuration)'=='Debug'">FOOTPRINT_GIZMO=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>
@@ -837,6 +840,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirDashBackward.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvade.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvadeAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirJustEvadeAttack.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_RunTurn.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_Locomotion.cpp" />
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AttackCommon.cpp" />
@@ -974,6 +978,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\UI\HUD\ActionHintsUI.h" />
     <ClInclude Include="Source\UI\UiTextData.h" />
     <ClInclude Include="Source\UI\HUD\GameUIManager.h" />
+    <ClInclude Include="Source\UI\Title\TitleShowcaseUIManager.h" />
     <ClInclude Include="Source\UI\HUD\GameUISettings.h" />
     <ClInclude Include="Source\UI\HUD\GameUISettingsLoader.h" />
     <ClInclude Include="Source\UI\HUD\LockOnUI.h" />
@@ -986,6 +991,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\UI\HUD\ActionHintsUI.cpp" />
     <ClCompile Include="Source\UI\UiTextLoader.cpp" />
     <ClCompile Include="Source\UI\HUD\GameUIManager.cpp" />
+    <ClCompile Include="Source\UI\Title\TitleShowcaseUIManager.cpp" />
     <ClCompile Include="Source\UI\HUD\GameUISettingsLoader.cpp" />
     <ClCompile Include="Source\UI\HUD\LockOnUI.cpp" />
     <ClCompile Include="Source\UI\HUD\HealthUI.cpp" />
@@ -1143,6 +1149,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\settings\bullet_styles.json" />
     <None Include="assets\settings\enemy_robot.json" />
     <None Include="assets\settings\enemy_robot_ranged.json" />
+    <None Include="assets\settings\enemy_robot_flying.json" />
     <None Include="assets\settings\attack_warning.json" />
     <None Include="assets\settings\ground_indicator.json" />
     <None Include="assets\settings\lucian.json" />

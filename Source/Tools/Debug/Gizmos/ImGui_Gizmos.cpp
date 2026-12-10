@@ -24,7 +24,7 @@ void ImGui_Gizmos::Draw(DebugManager& debug)
         ImGui::Separator();
         constexpr std::array<const char*, static_cast<std::size_t>(GizmoCategory::Count)> labels = {
             "Colliders", "Triggers", "Foot IK Visualization", "Area bounds", "Selection highlight outside F1", "Model normals",
-            "Player", "Enemies", "Ground (heavy)", "Stage (platforms, buildings)", "Bullets", "Other objects"
+            "Sand footprint bounds", "Player", "Enemies", "Ground (heavy)", "Stage (platforms, buildings)", "Bullets", "Other objects"
         };
         for (std::size_t index = 0; index < labels.size(); ++index)
         {

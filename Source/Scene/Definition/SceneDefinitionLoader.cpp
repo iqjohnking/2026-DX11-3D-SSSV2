@@ -71,11 +71,6 @@ namespace
         return fallback;
     }
 
-    bool IsEnemyType(SceneObjectType type)
-    {
-        return type == SceneObjectType::EnemyRobot || type == SceneObjectType::EnemyRobotRanged;
-    }
-
     std::string Indexed(const std::string& context, std::size_t index)
     {
         return context + "[" + std::to_string(index) + "]";
@@ -242,6 +237,10 @@ namespace
         else if (type == "EnemyRobotRanged")
         {
             result.Type = SceneObjectType::EnemyRobotRanged;
+        }
+        else if (type == "EnemyRobotFlying")
+        {
+            result.Type = SceneObjectType::EnemyRobotFlying;
         }
         else if (type == "Goal")
         {

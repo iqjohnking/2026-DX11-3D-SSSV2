@@ -35,7 +35,8 @@ namespace
     using Json = nlohmann::json;
     // lucian_animations.json の形式。2 で混合時間を遷移設定へ移した。
     constexpr int kFormatVersion = 3;
-    constexpr int kCharacterFormatVersion = 12;
+    constexpr int kCharacterFormatVersion = 13;
+    constexpr int kGroundCounterFormatVersion = 12;
     constexpr int kFootstepLegacyFormatVersion = 11;
     constexpr int kLegacyCharacterFormatVersion = 10;
 
@@ -665,7 +666,7 @@ namespace
             legacyCounter = JsonData::Object(document, "justEvadeAttack", context);
             document.erase("justEvadeAttack");
         }
-        else if (version != kFootstepLegacyFormatVersion)
+        else if (version != kFootstepLegacyFormatVersion && version != kGroundCounterFormatVersion)
         {
             JsonData::RequireFormatVersion(document, kCharacterFormatVersion, context);
         }
@@ -682,12 +683,12 @@ namespace
                 effects["dashSpacing"] = data.FootContactEffects.DashSpacing;
             }
             JsonData::ReadNonNegative(effects, "dashSpacing", data.FootContactEffects.DashSpacing, effectContext);
-            if (version < kCharacterFormatVersion && effects.contains("jog"))
+            if (version < kGroundCounterFormatVersion && effects.contains("jog"))
             {
                 ReadBurstEffectName(effects, "jog", legacyJogDust, effectContext);
                 effects.erase("jog");
             }
-            if (version < kCharacterFormatVersion && effects.contains("run"))
+            if (version < kGroundCounterFormatVersion && effects.contains("run"))
             {
                 ReadBurstEffectName(effects, "run", legacyRunDust, effectContext);
                 effects.erase("run");
@@ -724,9 +725,9 @@ namespace
         data.SwordSlashes = DecodeSwordSlashes(JsonData::Object(document, "swordSlashes", context), context + ".swordSlashes");
         ReadLockOn(document, data, context);
         ReadDeath(document, data, context);
-        data.ActionSettings = LucianActionSettingsLoader::Read(document, legacyCounter, context);
+        data.ActionSettings = LucianActionSettingsLoader::Read(document, legacyCounter, version == kCharacterFormatVersion, context);
         // 旧形式の足音と砂ぼこりの組を、読み込み時に接地イベントへ移す。
-        if (version < kCharacterFormatVersion)
+        if (version < kGroundCounterFormatVersion)
         {
             for (const LucianActionTable::ActionSettingsEntry& row : kActionSettings)
             {
@@ -1009,7 +1010,7 @@ bool LucianDataLoader::SaveActionSettings(const LucianActionSettingsSet& actionS
             document["footContactEffects"].erase("jog");
             document["footContactEffects"].erase("run");
         }
-        document["formatVersion"] = kCharacterFormatVersion;
+        document["formatVersion"] = actionSettingsSet.AirJustEvadeAttack.Phases.empty() ? kGroundCounterFormatVersion : kCharacterFormatVersion;
         document.erase("justEvadeAttack");
         const LucianCharacterData decoded = DecodeCharacter(document);
         const LucianAnimationDefinitionSet animationDefinitions = DecodeAnimationDefinitions(JsonData::LoadAsset(kAnimationDefinitionPath));

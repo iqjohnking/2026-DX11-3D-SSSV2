@@ -95,6 +95,28 @@ void GameUIManager::Draw(Renderer& renderer, const Camera& camera, GamepadIcons&
         OutputDebugStringA("Action hints could not be drawn.\n");
         m_IsActionHintsFailureReported = true;
     }
+    const bool canCounter = std::ranges::any_of(state.ActionHints, [](const ActionHint& hint)
+    {
+        return hint.Id == ActionHintId::JustEvadeCounter;
+    });
+    if (canCounter)
+    {
+        if (TextRenderer* text = renderer.GetTextRenderer())
+        {
+            const std::wstring& label = texts.GetText(UiTextId::HudJustEvadeCounterReady);
+            TextStyle style;
+            style.Size = m_JustEvadeSettings.FontSize * scale;
+            style.Weight = DWRITE_FONT_WEIGHT_BOLD;
+            style.Alignment = DWRITE_TEXT_ALIGNMENT_CENTER;
+            if (!label.empty() && SUCCEEDED(text->SetFont(style)))
+            {
+                const float width = static_cast<float>(renderer.GetWidth());
+                const float height = static_cast<float>(renderer.GetHeight());
+                const float boxHeight = style.Size * 2.0f;
+                text->DrawStringInBox(label, {0.0f, (height - boxHeight) * 0.5f}, {width, boxHeight}, true);
+            }
+        }
+    }
     if (state.IsJustEvadeMessageVisible)
     {
         if (TextRenderer* text = renderer.GetTextRenderer())

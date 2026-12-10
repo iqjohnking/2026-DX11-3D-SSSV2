@@ -304,6 +304,7 @@ void CharacterMovementComponent::StartKnockback(const Vector3& velocity, float s
 {
     if (!std::isfinite(velocity.x) || !std::isfinite(velocity.y) || !std::isfinite(velocity.z) ||
         !std::isfinite(seconds) || seconds <= 0.0f) return;
+    StopPull();
     // 多段ヒットは加算せず、最後に受けた外力へ置き換える。
     m_KnockbackVelocity = velocity;
     m_KnockbackSeconds = seconds;
@@ -316,6 +317,7 @@ void CharacterMovementComponent::StartLift(float height, float riseSeconds, floa
     if (!std::isfinite(height) || height <= 0.0f || !std::isfinite(riseSeconds) || riseSeconds <= 0.0f ||
         !std::isfinite(holdSeconds) || holdSeconds < 0.0f) return;
 
+    StopPull();
     m_LiftHeight = height;
     m_LiftRiseSeconds = riseSeconds;
     m_LiftSeconds = riseSeconds + holdSeconds;
@@ -326,11 +328,22 @@ void CharacterMovementComponent::StartLift(float height, float riseSeconds, floa
     m_SlopeSlideVelocity = Vector3::Zero;
 }
 
+void CharacterMovementComponent::StartPull(const Vector3& displacement, float seconds)
+{
+    if (!std::isfinite(seconds) || seconds <= 0.0f || !std::isfinite(displacement.LengthSquared())) return;
+
+    m_KnockbackRemaining = 0.0f;
+    m_IsKnockbackLaunchPending = false;
+    StopLift();
+    m_PullVelocity = displacement / seconds;
+    m_PullRemainingSeconds = seconds;
+    m_SlopeSlideVelocity = Vector3::Zero;
+}
+
 // ===== 毎フレーム =====
 
 void CharacterMovementComponent::Update(ObjectBase& object, const StageCollisionData& collision, MoveRequest request, float deltaTime)
 {
-    m_HasLandedThisFrame = false;
     m_HasJumpedThisFrame = false;
     m_HasDoubleJumpedThisFrame = false;
 
@@ -351,6 +364,21 @@ void CharacterMovementComponent::Update(ObjectBase& object, const StageCollision
 #endif
     ApplyLiftOverride(request, deltaTime);
     ApplyKnockbackOverride(request);
+    const bool isPulling = IsPullActive();
+    if (isPulling)
+    {
+        const float frameSeconds = std::min(deltaTime, kMaximumFrameSeconds);
+        const float activeSeconds = std::min(m_PullRemainingSeconds, frameSeconds);
+        const float fraction = (frameSeconds > 0.0f) ? activeSeconds / frameSeconds : 0.0f;
+        const Vector3 velocity = m_PullVelocity * fraction;
+        request = {};
+        request.HorizontalVelocity = velocity;
+        if (velocity.y != 0.0f || !m_IsGrounded)
+        {
+            request.VerticalVelocity = velocity.y;
+        }
+        m_PullRemainingSeconds -= activeSeconds;
+    }
     MovementStep step{object.GetWorldPosition(), object.GetWorldScale(), m_LocalBounds, collision,
         Vector3(request.HorizontalVelocity.x, m_Velocity.y, request.HorizontalVelocity.z), m_IsGrounded};
 
@@ -387,8 +415,13 @@ void CharacterMovementComponent::Update(ObjectBase& object, const StageCollision
         const float stepSeconds = std::min(deltaTime, kMaximumFrameSeconds) / static_cast<float>(steps);
         for (int index = 0; index < steps; ++index)
         {
-            StepPhysics(step, request, railMove, isHovering, stepSeconds);
+            StepPhysics(step, request, railMove, isPulling, isHovering, stepSeconds);
         }
+    }
+    if (isPulling && !IsPullActive())
+    {
+        // 引き寄せが終わったら、上下の指定速度を残さない。
+        step.m_Velocity.y = 0.0f;
     }
     CommitStep(object, step, deltaTime);
 #if defined(_DEBUG)
@@ -645,7 +678,7 @@ CharacterMovementComponent::RailMove CharacterMovementComponent::FindRailMove(co
 }
 
 // 物理の小ステップ一回分。水平（外力・軌道・要求速度）→ 上下 → 崖際の停止の順に解く。
-void CharacterMovementComponent::StepPhysics(MovementStep& step, const MoveRequest& request, const RailMove& railMove, bool isHovering, float stepSeconds)
+void CharacterMovementComponent::StepPhysics(MovementStep& step, const MoveRequest& request, const RailMove& railMove, bool isPulling, bool isHovering, float stepSeconds)
 {
     const std::vector<Vector3>& railPath = m_AreaSettings.RailPathPoints;
     const Vector3 startPosition = step.m_Position;
@@ -661,7 +694,7 @@ void CharacterMovementComponent::StepPhysics(MovementStep& step, const MoveReque
         requestedVelocity = m_KnockbackVelocity * (averageWeight * activeSeconds / stepSeconds);
         m_KnockbackRemaining = nextRemaining;
     }
-    else if (!railPath.empty())
+    else if (!isPulling && !railPath.empty())
     {
         requestedVelocity = Vector3::Zero;
         if (railMove.HasMovement)
@@ -721,8 +754,12 @@ void CharacterMovementComponent::CommitStep(ObjectBase& object, const MovementSt
     m_SlopeSlideVelocity = step.m_SlopeSlideVelocity;
     m_IsOnSteepSlope = step.m_IsOnSteepSlope;
     m_SteepSlideSpeed = step.m_SteepSlideSpeed;
-    // 出生時の初回接地は着地動作として扱わない。
-    m_HasLandedThisFrame = m_IsPhysicsFrameAvailable && !m_IsGrounded && step.m_IsGrounded;
+    // 出生時は除き、同じフレームに再び移動しても最初の着地位置を残す。
+    const bool hasLanded = m_IsPhysicsFrameAvailable && !m_IsGrounded && step.m_IsGrounded;
+    if (hasLanded && !m_LandingPositionThisFrame.has_value())
+    {
+        m_LandingPositionThisFrame = step.m_Position;
+    }
     m_IsPhysicsFrameAvailable = m_IsPhysicsFrameAvailable || deltaTime > 0.0f;
     m_IsGrounded = step.m_IsGrounded;
 }

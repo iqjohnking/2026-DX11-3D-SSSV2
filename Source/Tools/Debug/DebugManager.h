@@ -19,7 +19,7 @@ class SceneDefinitionApplier;
 /// Player 以降は Collider と Trigger の表示を、持ち主の種類で絞り込む。
 enum class GizmoCategory
 {
-    Colliders, Triggers, FootIK, AreaBounds, Selection, Normals,
+    Colliders, Triggers, FootIK, AreaBounds, Selection, Normals, FootprintCoverage,
     Player, Enemies, Ground, Stage, Bullets, OtherObjects, Count
 };
 
@@ -43,9 +43,9 @@ public:
 
     bool Initialize(HWND window, ID3D11Device* device, ID3D11DeviceContext* context);
     bool ProcessMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
-    /// isToolUiEnabled が false の間（ポーズメニューなど）は上端の列もパネルも出さない。
-    /// 上端の列で F3 が押されたらここで切り替える。F1 と取消の要求は返し、呼び出し側が反映する。
+    /// 初期化済みなら、ツールの表示状態にかかわらず ImGui のフレームを開始する。
     void BeginFrame();
+    /// BeginFrame の後にツールバーを描く。F3 の表示切り替えはここで反映し、編集操作の要求は呼び出し側へ返す。
     ImGui_ToolLayout::BarRequests DrawToolLayout(const ImGui_ToolLayout::EditorStatus& editor);
     void DrawContent(
         UINT width,
@@ -82,7 +82,7 @@ private:
     using GizmoSelection = std::array<bool, static_cast<std::size_t>(GizmoCategory::Count)>;
     // 地面は範囲が広く線が多いので、既定では表示しない。
     static constexpr GizmoSelection kDefaultGizmoSelected{
-        true, true, true, true, true, false,
+        true, true, true, true, true, false, true,
         true, true, false, true, true, true};
     GizmoSelection m_GizmoSelected = kDefaultGizmoSelected;
     float m_NormalDebugLength = 0.05f;

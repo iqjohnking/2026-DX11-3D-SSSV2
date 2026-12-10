@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
-#include <unordered_map>
 #include <utility>
 
 #include <assimp/config.h>
@@ -41,6 +40,23 @@ Matrix ToMatrix(const aiMatrix4x4& value)
         value.b4,
         value.c4,
         value.d4);
+}
+
+bool IsSameBindOffset(const Matrix& first, const Matrix& second)
+{
+    // FBX の小さな丸め差で同じ骨が増えないよう、行列の要素を許容差付きで比べる。
+    constexpr float kOffsetTolerance = 0.01f;
+    const DirectX::XMVECTOR tolerance = DirectX::XMVectorReplicate(kOffsetTolerance);
+    const DirectX::XMMATRIX firstRows = first;
+    const DirectX::XMMATRIX secondRows = second;
+    for (int row = 0; row < 4; ++row)
+    {
+        if (!DirectX::XMVector4NearEqual(firstRows.r[row], secondRows.r[row], tolerance))
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 void AddNodes(const aiNode& node, int parent, Skeleton& skeleton)
@@ -156,7 +172,6 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
         result.Materials.push_back(std::move(data));
     }
 
-    std::unordered_map<std::string, std::uint32_t> bones;
     for (unsigned int i = 0; i < scene->mNumMeshes; ++i)
     {
         const aiMesh& source = *scene->mMeshes[i];
@@ -194,18 +209,28 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
         {
             const aiBone& bone = *source.mBones[iBone];
             const std::string name = bone.mName.C_Str();
-            std::unordered_map<std::string, std::uint32_t>::iterator found = bones.find(name);
-            if (found == bones.end())
+            const int node = skeleton.FindNodeIndex(name);
+            if (node < 0)
             {
-                const int node = skeleton.FindNodeIndex(name);
-                if (node < 0 || skeleton.Bones.size() >= SkinningConstants::kMaxBones)
+                error = "Missing bone node: " + name;
+                return std::nullopt;
+            }
+            const Matrix offset = ToMatrix(bone.mOffsetMatrix);
+            // 同じ骨でも、メッシュごとに逆バインド行列が異なる場合は別の番号を使う。
+            const auto found = std::find_if(skeleton.Bones.begin(), skeleton.Bones.end(),
+                [node, &offset](const SkeletonBone& entry)
                 {
-                    error = "Missing bone node or bone limit exceeded: " + name;
+                    return entry.NodeIndex == node && IsSameBindOffset(entry.Offset, offset);
+                });
+            const std::uint32_t index = static_cast<std::uint32_t>(found - skeleton.Bones.begin());
+            if (found == skeleton.Bones.end())
+            {
+                if (skeleton.Bones.size() >= SkinningConstants::kMaxBones)
+                {
+                    error = "Bone limit exceeded: " + name;
                     return std::nullopt;
                 }
-                const std::uint32_t index = static_cast<std::uint32_t>(skeleton.Bones.size());
-                skeleton.Bones.push_back({name, node, ToMatrix(bone.mOffsetMatrix)});
-                found = bones.emplace(name, index).first;
+                skeleton.Bones.push_back({name, node, offset});
             }
             for (unsigned int weight = 0; weight < bone.mNumWeights; ++weight)
             {
@@ -215,7 +240,7 @@ std::optional<SkinnedModelData> AnimationLoader::LoadModel(const std::string& fi
                     error = "Bone vertex index is out of range: " + name;
                     return std::nullopt;
                 }
-                InsertWeight(mesh.Vertices[value.mVertexId], found->second, value.mWeight);
+                InsertWeight(mesh.Vertices[value.mVertexId], index, value.mWeight);
             }
         }
         for (SkinnedVertex3D& vertex : mesh.Vertices)

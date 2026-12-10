@@ -28,6 +28,8 @@ public:
     bool IsFieldOfViewTransitionActive() const { return m_IsFovTransition || m_ShotFieldOfViewRadians != 0.0f; }
 
     void SetCameraPreferences(const CameraPreferences& preferences) { m_Preferences = preferences; }
+    /// CameraManager が毎フレーム Update の前に渡す、重みを掛け終えた運鏡の量。
+    void SetShotOffset(const CameraShotOffset& offset) { m_ShotOffset = offset; }
     const GameplayCameraControllerSettings& GetSettings() const { return m_Settings; }
     bool SetSettings(const GameplayCameraControllerSettings& settings);
     float GetYaw() const { return m_Yaw; }
@@ -60,6 +62,7 @@ private:
     std::weak_ptr<PlayableCharacterBase> m_Target;
     GameplayCameraControllerSettings m_Settings{};
     CameraPreferences m_Preferences{};
+    CameraShotOffset m_ShotOffset{};
     SpringArm m_Arm{};
     float m_Yaw = 0.0f;
     float m_Pitch = 0.0f;

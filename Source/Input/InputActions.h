@@ -120,6 +120,7 @@ public:
     /// 生の入力履歴を保持したまま、利用できる操作先を切り替える。
     void SetInputMode(InputMode mode) { m_InputMode = mode; }
 #if defined(_DEBUG)
+    /// ゲームと開発ツールの入力を振り分けるため、現在の入力モードを返す。
     InputMode GetInputMode() const { return m_InputMode; }
 #endif
     /// 割り当てられたボタンのいずれかが現在押されていれば true。

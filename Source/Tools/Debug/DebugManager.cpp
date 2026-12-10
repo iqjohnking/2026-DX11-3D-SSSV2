@@ -316,7 +316,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
         {
             const bool isTrigger = collider.IsTrigger();
             const GizmoCategory category = isTrigger ? GizmoCategory::Triggers : GizmoCategory::Colliders;
-            if (!IsGizmoEnabled(category))
+            if (!collider.IsEnabled || !IsGizmoEnabled(category))
             {
                 continue;
             }
@@ -380,11 +380,25 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
     }
     if (isSelectionVisible && selected.Type == EditorSelection::Kind::Object)
     {
-        if (const std::shared_ptr<ObjectBase> object = definitionApplier.FindObject(selected.Id))
+        bool hasSelectionShape = false;
+        const std::shared_ptr<ObjectBase> object = definitionApplier.FindObject(selected.Id);
+        if (object)
         {
+            object->SynchronizeInheritedTransform();
             for (const Collider& collider : object->GetColliders())
             {
+                if (!ScenePlacementTool::IsSelectableCollider(collider)) continue;
+
                 drawer.DrawCollider(collider, kSelectionColor, kSelectionThickness);
+                hasSelectionShape = true;
+            }
+            if (!hasSelectionShape)
+            {
+                if (const std::optional<BoundingBoxOBB> bounds = ScenePlacementTool::GetModelSelectionBounds(*object))
+                {
+                    drawer.DrawOBB(*bounds, kSelectionColor, kSelectionThickness);
+                    hasSelectionShape = true;
+                }
             }
             // 建物の箱は building_colliders.json と同じ順に並ぶ。「建物番号-表の何個目」を出して手修正の対象を探せるようにする。
             if (const StageBuilding* building = dynamic_cast<const StageBuilding*>(object.get()))
@@ -395,6 +409,18 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
                     const std::string label = std::to_string(building->GetModelIndex()) + "-" + std::to_string(i + 1);
                     drawer.DrawLabel(colliders[i].GetCenter(), label.c_str(), kSelectionColor);
                 }
+            }
+        }
+
+        if (!hasSelectionShape)
+        {
+            const SceneDefinition& definition = editor.GetDefinition();
+            if (const SceneObjectDefinition* entry = definition.FindObject(selected.Id))
+            {
+                const Vector3 position = object ? object->GetWorldPosition() : definition.GetObjectWorldTransform(*entry).GetPosition();
+                constexpr float kMarkerHalfSize = 0.2f;
+                const Vector3 halfSize{kMarkerHalfSize, kMarkerHalfSize, kMarkerHalfSize};
+                drawer.DrawAABB({position - halfSize, position + halfSize}, kSelectionColor, kSelectionThickness);
             }
         }
     }

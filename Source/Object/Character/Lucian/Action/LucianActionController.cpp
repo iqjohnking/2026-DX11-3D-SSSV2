@@ -5,6 +5,7 @@
 #include <iterator>
 #include <utility>
 
+#include "Camera/CameraManager.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 
 // 状態の switch で扱いを決めていない値があればビルドを止める（default を書かない switch が対象）。
@@ -70,6 +71,8 @@ LucianActionController::StartResult LucianActionController::TryStart(ActionState
 void LucianActionController::NotifyJustEvade()
 {
     m_IsJustEvadeRequested = true;
+    // 成功した瞬間に決め、敵があとから入っても反撃を有効にしない。
+    m_CanCounterFromJustEvade = m_Character.HasJustEvadeCounterTarget(IsAirAction(m_ActionState));
     m_SlowMotionRemainingSeconds = m_Character.m_JustEvadeSettings.SlowSeconds;
     m_TriggeredEvents.push_back({m_ActionState, m_ActionPhase, "JustEvade"});
 }
@@ -248,7 +251,10 @@ void LucianActionController::Update(const Input& input, const StageCollisionData
     const bool isRunning = (m_ActionState == ActionState::Locomotion) && (animationController.GetAnimationState() == Animation::Run);
     if (!m_Character.IsInputEnabled() || !movementAfterUpdate.IsGrounded() || (!isDashingForward && !isRunning))
     {
-        m_Character.m_CameraOffsets.ReleaseShots(LucianCameraOffsets::ShotRelease::RunOnly);
+        if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+        {
+            cameras->ReleaseShots(CameraShotPlayer::ShotRelease::RunOnly);
+        }
     }
     UpdateEarlyTransition(input);
 }
@@ -290,14 +296,19 @@ void LucianActionController::OnDeath()
     {
         EndJustEvadeAttack(LiftedEnemies::Release);
     }
+    else if (m_ActionState == ActionState::AirJustEvadeAttack)
+    {
+        m_Character.m_SwordSlashes.End(m_Character.m_Sword);
+    }
     m_IsJustEvadeRequested = false;
+    m_CanCounterFromJustEvade = false;
     StopSlowMotion();
     EndActionEvents();
     m_Character.GetMovement().StopHorizontalMovement();
     m_Character.m_AttackColliders.Close();
     ++m_PhaseSerial;
     // 死亡遷移は先行表示も含めて、画面に出ている姿勢を混合元にする。
-    m_GroundDashStartCapsule.reset();
+    m_DashStartCapsule.reset();
     m_ActionState = ActionState::Dead;
     m_HasRunIntent = false;
     m_IsDoubleJumpRequested = false;
@@ -417,6 +428,9 @@ bool LucianActionController::IsTransitionHoldSatisfied(const LucianTransitionRul
 // 通常状態の規則はActionの時計を持たないため常に今すぐ。
 std::optional<float> LucianActionController::GetSecondsUntilTransitionOpens(const LucianTransitionRule& rule) const
 {
+    const bool isCounter = rule.Target == ActionState::JustEvadeAttack || rule.Target == ActionState::AirJustEvadeAttack;
+    if (isCounter && !m_CanCounterFromJustEvade) return std::nullopt;
+
     const std::optional<float> windowSeconds = IsExclusive(m_ActionState) ? GetSecondsUntilWindowOpens(rule.Window) : 0.0f;
     if (!windowSeconds.has_value() || !IsGroundDash(rule.Target)) return windowSeconds;
 
@@ -506,7 +520,9 @@ bool LucianActionController::CanStartAction(ActionState targetState, const Vecto
     {
     // 離地直後は地上跳躍を優先し、跳躍後は二段ジャンプを使える。
     case ActionState::JustEvade: return m_IsJustEvadeRequested;
-    case ActionState::JustEvadeAttack: return m_ActionState == ActionState::JustEvade;
+    case ActionState::JustEvadeAttack: return m_ActionState == ActionState::JustEvade && m_CanCounterFromJustEvade && !m_WasJustEvadeAirborne;
+    case ActionState::AirJustEvadeAttack: return m_ActionState == ActionState::JustEvade && m_CanCounterFromJustEvade && m_WasJustEvadeAirborne &&
+        !m_Character.m_ActionSettings.AirJustEvadeAttack.Phases.empty();
     case ActionState::Run: return isGrounded && HasDirection(direction);
     case ActionState::JumpStart: return isGrounded || m_JumpGraceRemainingSeconds > 0.0f;
     // ノックバック中は CanHandleActionInput が拒否するため、空中ジャンプの回数も消費しない。
@@ -600,6 +616,7 @@ bool LucianActionController::BeginAction(ActionState actionState, const Vector3&
     case ActionState::AirDashBackward: return BeginAirDashBackward(horizontal);
     case ActionState::JustEvade: return BeginJustEvade();
     case ActionState::JustEvadeAttack: return BeginJustEvadeAttack();
+    case ActionState::AirJustEvadeAttack: return BeginAirJustEvadeAttack();
     case ActionState::Run: return BeginRun();
     case ActionState::AttackA: return BeginAttackA(horizontal);
     case ActionState::AttackB: return BeginAttackB(horizontal);
@@ -661,12 +678,20 @@ void LucianActionController::InitializeActionState(ActionState actionState)
     {
         EndJustEvadeAttack(LiftedEnemies::Keep);
     }
+    else if (m_ActionState == ActionState::AirJustEvadeAttack)
+    {
+        m_Character.m_SwordSlashes.End(m_Character.m_Sword);
+    }
     m_Character.m_AttackColliders.Close();
     StartDashCooldown();
     ++m_ActionInstanceId;
     m_ChargeLevelIndex.reset();
     m_HoldReleaseSeconds.reset();
-    m_GroundDashStartCapsule.reset();
+    m_DashStartCapsule.reset();
+    if (actionState != ActionState::JustEvade)
+    {
+        m_CanCounterFromJustEvade = false;
+    }
     m_ActionState = actionState;
     const LucianActionSettings* settings = m_Character.m_ActionSettings.Find(actionState);
     if (settings && !settings->Phases.empty())
@@ -789,11 +814,12 @@ const LucianActionController::ActionHooks& LucianActionController::GetActionHook
         {ActionState::DroneHold,         &C::UpdateDroneHold,         &C::MoveDroneHold,           &C::CheckGroundDroneHold},
         {ActionState::SelfDestruct},
         {ActionState::Dead},
-        {ActionState::JustEvade,       &C::UpdateJustEvade,       &C::MoveJustEvade,         &C::CheckGroundForGroundAction,    &C::SelectJustEvadeEarlyTransition},
+        {ActionState::JustEvade,       &C::UpdateJustEvade,       &C::MoveJustEvade,         &C::CheckGroundJustEvade,    &C::SelectJustEvadeEarlyTransition},
         {ActionState::JustEvadeAttack, &C::UpdateJustEvadeAttack, &C::MoveJustEvadeAttack,   &C::CheckGroundJustEvadeAttack,    &C::SelectJustEvadeAttackEarlyTransition},
         {ActionState::Run},
         {ActionState::AirDashForward,  &C::UpdateAirDashForward,  &C::MoveAirDash,           &C::CheckGroundAirDash},
         {ActionState::AirDashBackward, &C::UpdateAirDashBackward, &C::MoveAirDash,           &C::CheckGroundAirDash},
+        {ActionState::AirJustEvadeAttack, &C::UpdateAirJustEvadeAttack, &C::MoveAirJustEvadeAttack, &C::CheckGroundJustEvadeAttack, &C::SelectJustEvadeAttackEarlyTransition},
     };
     static_assert(std::size(kHooks) == static_cast<std::size_t>(ActionState::Count), "kHooks must have one row for every LucianActionState.");
     static_assert(LucianActionTable::IsOrderedByEnum(kHooks, &ActionHooks::State), "kHooks must follow the LucianActionState order.");
@@ -1027,12 +1053,17 @@ void LucianActionController::FinishAction(bool isKeepingRunCameraShot, LiftedEne
     {
         EndJustEvadeAttack(liftedEnemies);
     }
+    else if (m_ActionState == ActionState::AirJustEvadeAttack)
+    {
+        m_Character.m_SwordSlashes.End(m_Character.m_Sword);
+    }
     EndActionEvents(isKeepingRunCameraShot);
     m_Character.m_AttackColliders.Close();
     StartDashCooldown();
     // ActionのPhaseが終わったことを、Phaseに属するエフェクトへ伝える。
     ++m_PhaseSerial;
-    m_GroundDashStartCapsule.reset();
+    m_DashStartCapsule.reset();
+    m_CanCounterFromJustEvade = false;
     m_ActionState = ActionState::Locomotion;
     m_ActionPhase = ActionPhase::Main;
     m_PreviousMoveDirection = Vector3::Zero;

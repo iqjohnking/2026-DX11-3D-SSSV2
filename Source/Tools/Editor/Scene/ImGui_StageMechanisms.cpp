@@ -51,7 +51,7 @@ namespace
 
     bool IsActiveEnemy(const SceneObjectDefinition& object)
     {
-        return object.IsActive && (object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged);
+        return object.IsActive && IsEnemyType(object.Type);
     }
 
     bool IsActiveDoor(const SceneObjectDefinition& object)

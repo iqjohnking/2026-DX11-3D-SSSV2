@@ -64,8 +64,6 @@ protected:
     void UpdateLightingBlend(float deltaTime) { m_Lighting.Update(deltaTime); }
 
 private:
-    bool SetBackgroundLayout(SpriteUI& sprite, float width, float height) const;
-
     // 場面の設定は場面が持ち、Renderer は描画時の GPU データだけを持つ。
     LightingBlender m_Lighting;
     std::weak_ptr<SpriteUI> m_Background;

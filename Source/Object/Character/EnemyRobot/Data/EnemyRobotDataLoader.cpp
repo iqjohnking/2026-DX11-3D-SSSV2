@@ -265,12 +265,24 @@ namespace
         return data;
     }
 
-    EnemyRobotData DecodeRanged(const Json& document, const std::string& context, EnemyRobotShootingSettings& outShooting)
+    EnemyRobotData DecodeRanged(const Json& document, const std::string& context, EnemyRobotShootingSettings& outShooting, bool isFlying = false)
     {
         JsonData::RequireFormatVersion(document, kFormatVersion, context);
-        JsonData::CheckKeys(document,
-            {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting"}, true, context);
+        if (isFlying)
+        {
+            JsonData::CheckKeys(document,
+                {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting", "hoverReturnSpeed"}, true, context);
+        }
+        else
+        {
+            JsonData::CheckKeys(document,
+                {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting"}, true, context);
+        }
         EnemyRobotData data = ReadCharacter(document, context);
+        if (isFlying)
+        {
+            JsonData::ReadPositive(document, "hoverReturnSpeed", data.HoverReturnSpeed, context);
+        }
         outShooting = ReadShooting(JsonData::Object(document, "shooting", context), context + ".shooting");
         // 停止位置から射撃を始められること。
         if (data.Actions.Walk.StopDistance >= outShooting.AttackRange)
@@ -326,13 +338,14 @@ bool EnemyRobotDataLoader::LoadCharacter(const char* path, EnemyRobotData& outDa
 }
 
 bool EnemyRobotDataLoader::LoadRangedCharacter(
-    EnemyRobotData& outData, EnemyRobotShootingSettings& outShooting, std::string& error)
+    EnemyRobotData& outData, EnemyRobotShootingSettings& outShooting, std::string& error, bool isFlying)
 {
     error.clear();
     try
     {
         EnemyRobotShootingSettings shooting;
-        EnemyRobotData data = DecodeRanged(JsonData::LoadAsset(kRangedCharacterPath), kRangedCharacterPath, shooting);
+        const char* path = isFlying ? kFlyingCharacterPath : kRangedCharacterPath;
+        EnemyRobotData data = DecodeRanged(JsonData::LoadAsset(path), path, shooting, isFlying);
         // 両方の読み込みが成功してから出力を置き換える。
         outData = std::move(data);
         outShooting = std::move(shooting);

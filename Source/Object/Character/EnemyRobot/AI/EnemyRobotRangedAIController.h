@@ -27,8 +27,10 @@ public:
     /// 射撃動作の "Shoot" 通知で一波を撃った後に呼ぶ。
     void OnWaveFired();
 
-private:
+    bool IsDirectionLocked() const { return m_IsDirectionLocked; }
     std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;
+
+private:
     State SelectAction(const DirectX::SimpleMath::Vector3& toward, float distance) const;
     // 水平の単位方向へ、許容角度以内で向いているか。
     bool IsAimed(const DirectX::SimpleMath::Vector3& direction) const;

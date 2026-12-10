@@ -55,6 +55,7 @@ namespace
         case SceneObjectType::Lucian: return &static_cast<LucianCharacter&>(object).GetModelAppearance();
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
+        case SceneObjectType::EnemyRobotFlying:
             return &static_cast<EnemyRobotBase&>(object).GetModelAppearance();
         case SceneObjectType::Goal: return &static_cast<GoalObject&>(object).GetModelAppearance();
         }
@@ -68,7 +69,8 @@ namespace
         {
         case SceneObjectType::StageGround: return CameraOcclusionGroup::Ground;
         case SceneObjectType::EnemyRobot:
-        case SceneObjectType::EnemyRobotRanged: return CameraOcclusionGroup::Enemy;
+        case SceneObjectType::EnemyRobotRanged:
+        case SceneObjectType::EnemyRobotFlying: return CameraOcclusionGroup::Enemy;
         default: return CameraOcclusionGroup::Terrain;
         }
     }
@@ -137,6 +139,7 @@ namespace
         case SceneObjectType::Lucian:
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
+        case SceneObjectType::EnemyRobotFlying:
             return true;
         }
         return true;
@@ -165,7 +168,7 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
     {
         for (const SceneObjectDefinition& object : definition.Objects)
         {
-            const bool isAfterPlayer = object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged || object.Type == SceneObjectType::Goal;
+            const bool isAfterPlayer = IsEnemyType(object.Type) || object.Type == SceneObjectType::Goal;
             BuildPhase objectPhase = BuildPhase::Terrain;
             if (object.Type == SceneObjectType::Lucian)
             {
@@ -216,6 +219,7 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
     bool isPlayerLoaded = false;
     bool isMeleeRobotLoaded = false;
     bool isRangedRobotLoaded = false;
+    bool isFlyingRobotLoaded = false;
     for (const SceneObjectDefinition& object : definition.Objects)
     {
         if (cancelled.load()) return false;
@@ -238,8 +242,13 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
         }
         if (object.Type == SceneObjectType::EnemyRobotRanged && !isRangedRobotLoaded)
         {
-            if (!EnemyRobotBase::PreloadResources(false, cancelled, error)) return false;
+            if (!EnemyRobotBase::PreloadResources(EnemyRobotBase::Variant::Ranged, cancelled, error)) return false;
             isRangedRobotLoaded = true;
+        }
+        if (object.Type == SceneObjectType::EnemyRobotFlying && !isFlyingRobotLoaded)
+        {
+            if (!EnemyRobotBase::PreloadResources(EnemyRobotBase::Variant::Flying, cancelled, error)) return false;
+            isFlyingRobotLoaded = true;
         }
     }
     error.clear();
@@ -669,6 +678,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
     }
     case SceneObjectType::EnemyRobot:
     case SceneObjectType::EnemyRobotRanged:
+    case SceneObjectType::EnemyRobotFlying:
     {
         std::shared_ptr<EnemyRobotBase> enemy;
         if (definition.Type == SceneObjectType::EnemyRobot)
@@ -677,7 +687,8 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
         }
         else
         {
-            enemy = std::make_shared<EnemyRobotRanged>(GetPlayer());
+            const bool isFlying = definition.Type == SceneObjectType::EnemyRobotFlying;
+            enemy = std::make_shared<EnemyRobotRanged>(GetPlayer(), isFlying);
         }
         ApplyCameraInteraction(*enemy, definition);
         enemy->SetWorldTransform(initialWorld);

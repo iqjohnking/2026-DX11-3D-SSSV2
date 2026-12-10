@@ -6,7 +6,6 @@
 #include "Collision/CollisionSystem.h"
 #include "Core/Game.h"
 #include "Graphics/Material/ColorSpace.h"
-#include "Graphics/Device/Renderer.h"
 #include "Input/InputActions.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
@@ -14,7 +13,6 @@
 #include "Scene/Definition/SceneDefinitionLoader.h"
 #include "Scene/SceneManager.h"
 #include "Scene/Scenes/TitleShowcaseSettingsLoader.h"
-#include "UI/Elements/GamepadIcons.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -74,9 +72,7 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
         error = m_Settings.StagePath + ".camera: invalid perspective.";
         return false;
     }
-    if (!InitializeBackground(m_Settings.OverlayTexture, false, error)) return false;
-    if (!m_OpeningOverlay.Initialize(error)) return false;
-    m_OpeningElapsedSeconds = 0.0f;
+    if (!m_UIManager.Initialize(m_Settings.OverlayTexture, m_Settings.OpeningFadeInSeconds, error)) return false;
     if (!game.PlayBackgroundMusic(m_Settings.BackgroundMusic, error))
     {
         error = std::string("BGM を再生できませんでした。\n") + TitleShowcaseSettingsLoader::kPath +
@@ -95,7 +91,6 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
 void TitleShowcaseScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
-    m_OpeningElapsedSeconds = std::min(m_OpeningElapsedSeconds + deltaTime, m_Settings.OpeningFadeInSeconds);
     if (const std::shared_ptr<InputActions> input = InputActions::GetInstance())
     {
         UpdateLighting(*input, deltaTime);
@@ -112,6 +107,11 @@ void TitleShowcaseScene::Update(Game& game, float deltaTime)
             }
         }
     }
+}
+
+void TitleShowcaseScene::UpdateUI(float realDeltaTime)
+{
+    m_UIManager.Update(realDeltaTime);
 }
 
 void TitleShowcaseScene::UpdatePresentation(Game& game, float realDeltaTime)
@@ -172,19 +172,7 @@ void TitleShowcaseScene::DrawUI(Game& game, Renderer& renderer, const Camera& ca
 {
     (void)camera;
     (void)input;
-    float visibility = 1.0f;
-    if (m_OpeningElapsedSeconds < m_Settings.OpeningFadeInSeconds)
-    {
-        // 元の黒い幕と同じ割合で操作案内も表示する。
-        const float progress = m_OpeningElapsedSeconds / m_Settings.OpeningFadeInSeconds;
-        visibility = progress * progress * (3.0f - 2.0f * progress);
-        const float width = static_cast<float>(renderer.GetWidth());
-        const float height = static_cast<float>(renderer.GetHeight());
-        m_OpeningOverlay.Begin();
-        m_OpeningOverlay.AddRect(0.0f, 0.0f, width, height, Color(0.0f, 0.0f, 0.0f, 1.0f - visibility));
-        m_OpeningOverlay.Draw(renderer);
-    }
-    game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptStart, visibility);
+    m_UIManager.Draw(renderer, game.GetGamepadIcons(), game.GetUiTexts());
 }
 
 // ===== 細部 =====

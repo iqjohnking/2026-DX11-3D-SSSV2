@@ -6,6 +6,8 @@
 
 class Camera;
 class InputActions;
+class ObjectBase;
+struct Collider;
 class SceneDefinitionApplier;
 class SceneEditor;
 class GizmoDrawer;
@@ -36,6 +38,8 @@ public:
     const char* GetOperationName() const;
     /// 現在の操作で使う左クリックやドラッグなどの案内。
     const char* GetClickHint() const;
+    static bool IsSelectableCollider(const Collider& collider);
+    static std::optional<BoundingBoxOBB> GetModelSelectionBounds(const ObjectBase& object);
     bool IsAreaSelectionEnabled() const { return m_IsAreaSelectionEnabled; }
     void SetAreaSelectionEnabled(bool isEnabled) { m_IsAreaSelectionEnabled = isEnabled; }
     /// 配置・移動・ドラッグ・レール編集のいずれかを実行中かを返す。Reset で選択に戻る。

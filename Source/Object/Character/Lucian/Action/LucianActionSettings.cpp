@@ -260,7 +260,9 @@ std::vector<std::reference_wrapper<const LucianActionSettings>> LucianActionSett
     allActionSettings.reserve(std::size(LucianActionTable::kActionSettings));
     for (const LucianActionTable::ActionSettingsEntry& row : LucianActionTable::kActionSettings)
     {
-        allActionSettings.push_back(std::cref(this->*row.Settings));
+        const LucianActionSettings& settings = this->*row.Settings;
+        if (&settings == &AirJustEvadeAttack && settings.Phases.empty()) continue;
+        allActionSettings.push_back(std::cref(settings));
     }
     return allActionSettings;
 }
@@ -449,6 +451,26 @@ bool LucianActionSettingsSet::IsValid() const
         JustEvadeAttack.Attack.Strength != HitStrength::Light)
     {
         return false;
+    }
+
+    if (!AirJustEvadeAttack.Phases.empty())
+    {
+        const LucianActionPhaseSettings& phase = AirJustEvadeAttack.Phases.front();
+        const LucianAirCounterPullSettings& pull = AirCounterPull;
+        if (phase.Animation != LucianAnimationState::JustEvadeAttack || phase.End != End::Time ||
+            !MathUtil::IsNonNegative(pull.Radius) || pull.Radius <= 0.0f ||
+            !MathUtil::IsNonNegative(pull.StopDistance) || pull.StopDistance <= 0.0f || pull.StopDistance >= pull.Radius ||
+            !MathUtil::IsNonNegative(pull.Distance) || pull.Distance <= 0.0f ||
+            !MathUtil::IsNonNegative(pull.Seconds) || pull.Seconds <= 0.0f || pull.Seconds >= phase.DurationSeconds ||
+            AirJustEvadeAttack.Attack.Strength != HitStrength::Light)
+        {
+            return false;
+        }
+        for (const LucianActionEventDefinition& event : AirJustEvadeAttack.Events)
+        {
+            if (GetLucianActionEventKind(event.Name) != LucianActionEventKind::HitboxOn) continue;
+            if (event.TimeBasis != LucianEventTime::PhaseSeconds || event.Time < pull.Seconds || event.Time >= phase.DurationSeconds) return false;
+        }
     }
 
     // 二段ジャンプの上昇速度と、空中重攻撃の落下速度が必要。

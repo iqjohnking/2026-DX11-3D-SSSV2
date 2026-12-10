@@ -22,9 +22,19 @@ EnemyRobotActionControllerBase::EnemyRobotActionControllerBase(EnemyRobotBase& c
 void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision, float deltaTime)
 {
     const Vector3 velocity = UpdateState(deltaTime);
-    // 被弾・死亡中も重力と地形衝突は継続する。
+    // 浮遊型は外力が切れたら配置の高さに戻る。死亡後は他の型と同じ重力で落ちる。
     CharacterMovementComponent::MoveRequest request;
     request.HorizontalVelocity = velocity;
+    if (m_Character.IsFlying() && m_Character.IsAlive())
+    {
+        const float heightDelta = m_Character.m_HoverHeight - m_Character.GetWorldPosition().y;
+        const float returnSpeed = m_Character.m_HoverReturnSpeed;
+        request.VerticalVelocity = 0.0f;
+        if (deltaTime > 0.0f)
+        {
+            request.VerticalVelocity = std::clamp(heightDelta / deltaTime, -returnSpeed, returnSpeed);
+        }
+    }
     m_Character.GetMovement().Update(m_Character, collision, request, deltaTime);
 }
 
@@ -153,9 +163,10 @@ void EnemyRobotActionControllerBase::ExitState(State state)
 
 bool EnemyRobotActionControllerBase::CanFinishDamage() const
 {
-    // アニメーションが先に終わっても、後退中・撃ち上げ中には次の行動へ移らない。
+    // 外力が切れるまで待つ。地上型は着地も待つ。
     const CharacterMovementComponent& movement = m_Character.GetMovement();
-    return m_IsDamageAnimationFinished && !movement.IsKnockbackActive() && movement.IsGrounded();
+    return m_IsDamageAnimationFinished && !movement.IsKnockbackActive() &&
+        (m_Character.IsFlying() || movement.IsGrounded());
 }
 
 Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime)

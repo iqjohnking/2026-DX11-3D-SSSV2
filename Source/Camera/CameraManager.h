@@ -7,6 +7,7 @@
 #include "Camera/AreaCameraSettings.h"
 #include "Collision/AttackSettings.h"
 #include "Camera/CameraPreferences.h"
+#include "Camera/CameraShotPlayer.h"
 
 class ObjectManager;
 class PlayableCharacterBase;
@@ -49,6 +50,11 @@ public:
     const GameplayCameraSettings& GetGameplayCameraSettings() const { return m_GameplayCameraSettings; }
     void RequestShake(HitStrength strength);
     void ClearHitShake();
+    /// 動作の運鏡を始める。計時はゲーム時間で、Game が UpdateShots で進める。
+    void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false) { m_Shots.StartShot(shot, isHeldThroughRun); }
+    /// 運鏡をゲーム時間で進める。ヒットストップ中に止まるよう、実時間の Update とは分けている。
+    void UpdateShots(float gameDeltaTime) { m_Shots.UpdateShots(gameDeltaTime); }
+    void ReleaseShots(CameraShotPlayer::ShotRelease release) { m_Shots.ReleaseShots(release); }
     /// ゲームプレイ用カメラと主役の間を遮る物体を、設定に従って透過させる。視線がない場合は元の不透明度へ戻す。
     void UpdateOcclusion(float deltaTime);
     void SetCameraPreferences(const CameraPreferences& preferences);
@@ -83,6 +89,7 @@ private:
     HitStrength m_ActiveHitShake = HitStrength::None;
     HitStrength m_PendingHitShake = HitStrength::None;
     float m_HitShakeElapsedSeconds = 0.0f;
+    CameraShotPlayer m_Shots;
     // 通常制御の状態を残したまま、同じ Camera の表示だけ一時的に変更する。
     std::optional<Camera> m_SavedPhotoCamera;
     std::optional<Camera> m_SavedCutsceneCamera;

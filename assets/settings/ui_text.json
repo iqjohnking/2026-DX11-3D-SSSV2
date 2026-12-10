@@ -1,5 +1,5 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 2,
     "texts": {
         "pause.photo": { "en": "Photo Mode", "ja": "フォトモード", "zh-TW": "拍照模式" },
         "pause.options": { "en": "Options", "ja": "オプション", "zh-TW": "設定" },
@@ -65,6 +65,7 @@
         "pause.setting.shadowQuality": { "en": "Shadow Quality", "ja": "影の品質", "zh-TW": "陰影品質" },
         "pause.setting.skirtMotion": { "en": "Skirt Motion", "ja": "スカートの揺れ", "zh-TW": "裙擺擺動" },
         "hud.health.label": { "en": "HP: ", "ja": "体力：", "zh-TW": "體力：" },
-        "hud.justEvade": { "en": "Just Evade", "ja": "ジャスト回避", "zh-TW": "精準閃避" }
+        "hud.justEvade": { "en": "Just Evade", "ja": "ジャスト回避", "zh-TW": "精準閃避" },
+        "hud.justEvadeCounterReady": { "en": "Counter Ready", "ja": "特殊反撃可能", "zh-TW": "可使用特殊反擊" }
     }
 }

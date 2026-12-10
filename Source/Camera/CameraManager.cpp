@@ -161,6 +161,10 @@ void CameraManager::Update(float deltaTime)
 {
     if (m_SavedCutsceneCamera) return;
 
+    if (GameplayCameraController* gameplay = dynamic_cast<GameplayCameraController*>(m_CameraController.get()))
+    {
+        gameplay->SetShotOffset(m_Shots.GetShotOffset());
+    }
     if (m_CameraController)
     {
         m_CameraController->Update(m_Camera, deltaTime);
@@ -261,6 +265,7 @@ void CameraManager::Reset()
     m_Objects = nullptr;
     m_Camera = Camera{};
     ClearHitShake();
+    m_Shots = CameraShotPlayer{};
 
     m_AreaCameraSettings = AreaCameraSettings{};
 #if defined(_DEBUG)

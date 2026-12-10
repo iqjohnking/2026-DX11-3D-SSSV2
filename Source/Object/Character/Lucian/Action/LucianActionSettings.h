@@ -1,4 +1,6 @@
-﻿#pragma once
+﻿/// @file
+/// @brief Lucian のアクション設定とイベント名の定義。
+#pragma once
 
 #include <array>
 #include <functional>
@@ -20,7 +22,7 @@ enum class LucianActionState
     AttackA, AttackB, AttackC,
     HeavyAttack, AirHeavyAttack, AirAttack, SpinAttack, JumpStart, Airborne, Landing, DoubleJump,
     DroneHold, SelfDestruct, Dead,
-    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward,
+    JustEvade, JustEvadeAttack, Run, AirDashForward, AirDashBackward, AirJustEvadeAttack,
     Count,
 };
 
@@ -69,14 +71,16 @@ using LucianEventRepeat = AnimationEventRepeat;
 // 動作イベントの名前の書式（設定ファイルの契約）。名前と種類の対応は LucianActionSettings.cpp の表だけが持つ。
 // 前置き付きの名前は Sound:音名／Footstep:音名／Effect:効果名／Camera:運鏡名。
 inline constexpr std::string_view kLucianSoundEventPrefix = "Sound:";
+/// 接地時に鳴らす足音の名前に付ける前置き。
 inline constexpr std::string_view kLucianFootstepEventPrefix = "Footstep:";
 inline constexpr std::string_view kLucianEffectEventPrefix = "Effect:";
 inline constexpr std::string_view kLucianCameraEventPrefix = "Camera:";
 enum class LucianActionEventKind { Invalid, HitboxOn, HitboxOff, Sound, Effect, Camera, Shockwave, Shake, Afterimage, Footstep };
+/// イベント名から種類を判定する。未対応の名前や、素材名のない前置きだけの入力は Invalid を返す。
 LucianActionEventKind GetLucianActionEventKind(std::string_view name);
-// 固定名の種類の名前。前置き付きの種類と Invalid は空。
+/// 固定名の種類の名前。前置き付きの種類と Invalid は空。
 std::string_view GetLucianActionEventFixedName(LucianActionEventKind kind);
-// 前置き付きの種類の資源名。それ以外の種類は空。
+/// 前置き付きの種類の資源名。それ以外の種類は空。
 std::string_view GetLucianActionEventResourceName(std::string_view name);
 
 enum class LucianEffectAttach { Character, Sword };
@@ -90,7 +94,7 @@ struct LucianActionEventDefinition
     std::string Name;
     std::optional<LucianPhase> Phase;
     LucianEventRepeat Repeat = LucianEventRepeat::Once;
-    // Footstep: で接地した位置に出す一回限りの粒子。空なら発射しない。
+    /// Footstep: で接地した位置に一度だけ出す粒子の名前。空なら発射しない。
     std::string FootstepDust;
     // Effect: の発射位置。Character は Lucian の局所座標（前方は -Z）、Sword は剣身の根元からの剣の局所座標。
     DirectX::SimpleMath::Vector3 Offset{};
@@ -98,21 +102,6 @@ struct LucianActionEventDefinition
     LucianEffectAttach Attach = LucianEffectAttach::Character;
     // Effect: を所有する Phase が終わった後も、発射を続ける秒数（Action が変わったときは続けない）。
     float LingerSeconds = 0.0f;
-};
-
-/// Camera: イベントが始める運鏡。ゲーム時間で進み、混合はどちらも smoothstep。
-/// 維持時間が過ぎるか動作が終わると退出する。退出が 0 秒なら次の運鏡更新で重みが 0 になる。
-/// 前方回避からそのまま走る場合、IsHeldThroughRun の運鏡は走行終了まで保つ。
-struct LucianCameraShotSettings
-{
-    CameraShotOffset Offset;
-    float BlendInSeconds = 0.0f;
-    float HoldSeconds = 0.0f;
-    // true なら HoldSeconds を使わず、Action が終わるまで維持する（精密回避のスローなど、長さが別の設定で決まる動作向け）。
-    bool IsHeldUntilActionEnd = false;
-    float BlendOutSeconds = 0.0f;
-    // 前方回避で開始した運鏡を、接続した走行が終わるまで維持する。
-    bool IsHeldThroughRun = false;
 };
 
 /// 接続規則が有効な範囲。Phase がなければ動作全体、指定時はその段階の進度（0～1）を使う。
@@ -233,6 +222,14 @@ struct LucianJustEvadeAttackSettings
     float EnemyFallSeconds = 0.0f;
 };
 
+struct LucianAirCounterPullSettings
+{
+    float Radius = 0.0f;
+    float Distance = 0.0f;
+    float StopDistance = 0.0f;
+    float Seconds = 0.0f;
+};
+
 /// 各Actionの完全な設定を保持する集合。値は LucianDataLoader がデータファイルから作る。
 struct LucianActionSettingsSet
 {
@@ -272,12 +269,14 @@ struct LucianActionSettingsSet
     LucianActionSettings JustEvade;
     LucianActionSettings JustEvadeAttack;
     LucianJustEvadeAttackSettings JustEvadeAttackLift;
+    LucianActionSettings AirJustEvadeAttack;
+    LucianAirCounterPullSettings AirCounterPull;
 
     // 通常状態（待機・移動・空中・着地など、排他Actionでない状態）から始められるActionの規則。
     std::vector<LucianTransitionRule> FreeTransitions;
 
     // Camera:名前 が参照する運鏡。鍵は名前。
-    std::map<std::string, LucianCameraShotSettings, std::less<>> CameraShots;
+    std::map<std::string, CameraShotSettings, std::less<>> CameraShots;
 
     // 全Actionを順に調べる用途（資源の事前読み込み・検証など）に使う。順序と対象は LucianActionTable::kActionSettings。
     std::vector<std::reference_wrapper<const LucianActionSettings>> GetAllActionSettings() const;

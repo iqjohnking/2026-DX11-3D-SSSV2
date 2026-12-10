@@ -1802,6 +1802,92 @@
             }
         },
         {
+            "id": "shockwave_court_gate",
+            "type": "StageDoor",
+            "active": true,
+            "transform": {
+                "position": [
+                    20.0,
+                    8.35,
+                    22.5
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    6.04,
+                    6.0,
+                    1.3
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "door": {
+                    "openSeconds": 2.6,
+                    "dropDistance": 6.1,
+                    "shakeDistance": 0.085,
+                    "shakeFrequency": 9.0,
+                    "smokeEffect": "TrainingGateSmoke",
+                    "smokePositions": [
+                        [
+                            18.0,
+                            5.48,
+                            21.65
+                        ],
+                        [
+                            20.0,
+                            5.48,
+                            21.65
+                        ],
+                        [
+                            22.0,
+                            5.48,
+                            21.65
+                        ]
+                    ]
+                },
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "unitsPerCell": 1.0
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": false,
+                "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    0.66,
+                    0.58,
+                    0.5,
+                    1.0
+                ]
+            }
+        },
+        {
             "id": "service_entrance",
             "type": "StagePlatform",
             "active": true,
@@ -3287,9 +3373,9 @@
                     0.0
                 ],
                 "scale": [
-                    1.0,
-                    1.0,
-                    1.0
+                    1.2,
+                    1.2,
+                    1.2
                 ]
             },
             "properties": {
@@ -4379,6 +4465,19 @@
             "action": {
                 "type": "playCutscene",
                 "targetId": "show_training_gate"
+            }
+        },
+        {
+            "id": "shockwave_guard_defeated",
+            "condition": {
+                "type": "defeatEnemies",
+                "enemyIds": [
+                    "object_9"
+                ]
+            },
+            "action": {
+                "type": "openDoor",
+                "targetId": "shockwave_court_gate"
             }
         }
     ],

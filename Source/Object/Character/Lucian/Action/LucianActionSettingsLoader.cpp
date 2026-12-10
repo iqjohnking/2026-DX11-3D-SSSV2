@@ -366,7 +366,7 @@ namespace
                     JsonData::Fail(shotContext, std::string("\"") + key + "\" is missing.");
                 }
             }
-            LucianCameraShotSettings shot;
+            CameraShotSettings shot;
             JsonData::Read(entry, "positionOffset", shot.Offset.Position, shotContext);
             JsonData::Read(entry, "lookAtOffset", shot.Offset.LookAt, shotContext);
             JsonData::Read(entry, "armLengthOffset", shot.Offset.ArmLength, shotContext);
@@ -430,13 +430,14 @@ namespace
     }
 }
 
-LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, const Json& legacyCounter, const std::string& context)
+LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, const Json& legacyCounter, bool isAirCounterRequired,
+    const std::string& context)
 {
     LucianActionSettings defaults;
     ReadActionSettings(JsonData::Object(document, "actionDefaults", context), defaults, true, context + ".actionDefaults");
     const Json& actionsJson = JsonData::Object(document, "actions", context);
     const std::string actionsJsonContext = context + ".actions";
-    JsonData::CheckKeys(actionsJson, LucianActionTable::kActionSettingsNames, true, actionsJsonContext);
+    JsonData::CheckKeys(actionsJson, LucianActionTable::kActionSettingsNames, false, actionsJsonContext);
     LucianActionPhaseSettings phaseDefaults;
     ReadPhaseValues(JsonData::Object(document, "phaseDefaults", context), phaseDefaults, true, context + ".phaseDefaults");
     LucianActionSettingsSet result;
@@ -444,6 +445,8 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
     {
         const char* name = row.Name;
         const LucianActionTable::SettingsMember member = row.Settings;
+        if (member == &LucianActionSettingsSet::AirJustEvadeAttack && !isAirCounterRequired && !actionsJson.contains(name)) continue;
+
         LucianActionSettings& actionSettings = result.*member;
         actionSettings = defaults;
         const std::string actionContext = actionsJsonContext + "." + name;
@@ -508,6 +511,25 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
                 ReadJustEvadeAttackLift(legacyCounter, true, durationSeconds, result.JustEvadeAttackLift, context + ".justEvadeAttack");
             }
         }
+        if (member == &LucianActionSettingsSet::AirJustEvadeAttack)
+        {
+            const std::string pullContext = actionContext + ".pull";
+            const Json& pull = JsonData::Object(entry, "pull", actionContext);
+            JsonData::CheckKeys(pull, {"radius", "distance", "stopDistance", "seconds"}, true, pullContext);
+            JsonData::ReadPositive(pull, "radius", result.AirCounterPull.Radius, pullContext);
+            JsonData::ReadPositive(pull, "distance", result.AirCounterPull.Distance, pullContext);
+            JsonData::ReadPositive(pull, "stopDistance", result.AirCounterPull.StopDistance, pullContext);
+            JsonData::ReadPositive(pull, "seconds", result.AirCounterPull.Seconds, pullContext);
+            if (result.AirCounterPull.StopDistance >= result.AirCounterPull.Radius)
+            {
+                JsonData::Fail(pullContext + ".stopDistance", "must be smaller than radius.");
+            }
+            if (result.AirCounterPull.Seconds >= actionSettings.Phases.front().DurationSeconds)
+            {
+                JsonData::Fail(pullContext + ".seconds", "must end before the counterattack ends.");
+            }
+            entry.erase("pull");
+        }
         ReadActionSettings(entry, actionSettings, false, actionContext);
         if (member == &LucianActionSettingsSet::JustEvadeAttack && actionSettings.Attack.Strength != HitStrength::Light)
         {
@@ -531,6 +553,20 @@ LucianActionSettingsSet LucianActionSettingsLoader::Read(const Json& document, c
             {
                 JsonData::Fail(actionContext + ".events[" + std::to_string(i) + "]",
                     "invalid name, phase or time basis; ratios require fixed durations, clip positions must be in the playback range, and phase seconds must be nonnegative.");
+            }
+        }
+        if (member == &LucianActionSettingsSet::AirJustEvadeAttack)
+        {
+            for (std::size_t i = 0; i < actionSettings.Events.size(); ++i)
+            {
+                const LucianActionEventDefinition& event = actionSettings.Events[i];
+                if (GetLucianActionEventKind(event.Name) != LucianActionEventKind::HitboxOn) continue;
+                if (event.TimeBasis != LucianEventTime::PhaseSeconds || event.Time < result.AirCounterPull.Seconds ||
+                    event.Time >= actionSettings.Phases.front().DurationSeconds)
+                {
+                    JsonData::Fail(actionContext + ".events[" + std::to_string(i) + "].atPhaseSeconds",
+                        "the hitbox must open after the pull and before the counterattack ends.");
+                }
             }
         }
         ValidateTransitions(actionSettings.Transitions, &actionSettings.Phases, actionContext + ".transitions");
@@ -731,6 +767,8 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
     {
         const char* name = row.Name;
         const LucianActionTable::SettingsMember member = row.Settings;
+        if (member == &LucianActionSettingsSet::AirJustEvadeAttack && actionSettingsSet.AirJustEvadeAttack.Phases.empty()) continue;
+
         OrderedJson entry = WriteActionSettings(actionSettingsSet.*member);
         for (OrderedJson& phase : entry["phases"])
         {
@@ -747,6 +785,13 @@ void LucianActionSettingsLoader::Write(nlohmann::ordered_json& document, const L
         {"riseSeconds", JsonData::Number(lift.RiseSeconds)},
         {"invisibleSeconds", JsonData::Number(lift.InvisibleSeconds)},
         {"enemyFallSeconds", JsonData::Number(lift.EnemyFallSeconds)}};
+    if (!actionSettingsSet.AirJustEvadeAttack.Phases.empty())
+    {
+        const LucianAirCounterPullSettings& pull = actionSettingsSet.AirCounterPull;
+        document["actions"]["AirJustEvadeAttack"]["pull"] = {
+            {"radius", JsonData::Number(pull.Radius)}, {"distance", JsonData::Number(pull.Distance)},
+            {"stopDistance", JsonData::Number(pull.StopDistance)}, {"seconds", JsonData::Number(pull.Seconds)}};
+    }
     document["freeTransitions"] = WriteTransitions(actionSettingsSet.FreeTransitions);
     OrderedJson& shots = document["cameraShots"];
     shots = OrderedJson::object();

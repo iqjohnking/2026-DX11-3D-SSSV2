@@ -51,6 +51,7 @@ bool ActionHintsUI::Draw(Renderer& renderer, GamepadIcons& icons, std::span<cons
     {
         const std::size_t index = static_cast<std::size_t>(hint.Id);
         if (index >= definition.Labels.size()) return false;
+        if (definition.Labels[index].empty()) continue;
 
         // 最後に使った装置の割り当てを出す。その装置に割り当てがない操作は行ごと出さない。
         const std::optional<GamepadControl> control = InputActions::GetGamepadHintControl(hint.Input);

@@ -106,6 +106,18 @@ void StageBuilding::OnTransformApplied()
 
 // ===== 毎フレーム =====
 
+#if defined(_DEBUG)
+bool StageBuilding::GetEditorModelBounds(BoundingBoxAABB& outBounds, Matrix& outWorld) const
+{
+    if (!m_Model) return false;
+    const Vector3 halfSize = m_Model->GetLocalSize() * 0.5f;
+    const Vector3 center = m_Model->GetLocalCenter();
+    outBounds = {center - halfSize, center + halfSize};
+    outWorld = GetWorldMatrix();
+    return true;
+}
+#endif
+
 void StageBuilding::Draw()
 {
     if (!m_Model || !m_Shader) return;

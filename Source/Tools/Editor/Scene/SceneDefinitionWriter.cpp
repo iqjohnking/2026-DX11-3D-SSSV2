@@ -46,6 +46,7 @@ namespace
         case SceneObjectType::Lucian: return "Lucian";
         case SceneObjectType::EnemyRobot: return "EnemyRobot";
         case SceneObjectType::EnemyRobotRanged: return "EnemyRobotRanged";
+        case SceneObjectType::EnemyRobotFlying: return "EnemyRobotFlying";
         case SceneObjectType::Goal: return "Goal";
         case SceneObjectType::StageBuilding: return "StageBuilding";
         }

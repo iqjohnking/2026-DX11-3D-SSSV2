@@ -19,8 +19,9 @@ struct LucianSwordTrailSettings
     DirectX::SimpleMath::Color EndColor{};
     // リニアへ変換した RGB に掛ける。1 を超える値は Bloom で光る。
     float Intensity = 0.0f;
-    // Refraction のずれは描画画像のピクセル単位。明るさは元の HDR 色からの増加率。
+    /// 屈折による背景色の参照位置のずれ。単位は描画画像のピクセル。
     float DistortionPixels = 0.0f;
+    /// 屈折で参照した HDR 色の明るさの増加率。
     float BrightnessGain = 0.0f;
     float LifetimeSeconds = 0.0f;
     // 剣身のどこから軌跡を引くか。0 は柄頭側の端、1 は切っ先。

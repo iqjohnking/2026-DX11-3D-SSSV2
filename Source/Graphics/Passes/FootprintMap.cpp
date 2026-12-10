@@ -35,7 +35,11 @@ namespace
         float Depth;
         float RimHeight;
         float Darken;
+#if defined(_DEBUG)
+        float DebugCoverage;
+#else
         float Padding;
+#endif
     };
     static_assert(sizeof(TerrainBuffer) == 32);
 }
@@ -104,7 +108,11 @@ HRESULT FootprintMap::Update(Renderer& renderer, const Vector3& center)
     if (FAILED(result)) return result;
 
     m_Current = next;
-    const TerrainBuffer terrain{data.Origin, texel, m_Settings.WindowSize, m_Settings.Depth, m_Settings.RimHeight, m_Settings.Darken, 0.0f};
+    TerrainBuffer terrain{data.Origin, texel, m_Settings.WindowSize, m_Settings.Depth, m_Settings.RimHeight, m_Settings.Darken, 0.0f};
+#if defined(_DEBUG)
+    ++m_DebugUpdateCount;
+    terrain.DebugCoverage = m_IsDebugCoverageVisible ? 1.0f : 0.0f;
+#endif
     context->UpdateSubresource(m_TerrainBuffer.Get(), 0, nullptr, &terrain, 0, 0);
     return S_OK;
 }
@@ -117,6 +125,9 @@ void FootprintMap::Clear()
     m_PendingSeconds = 0.0f;
     m_IsClearPending = true;
     m_HasCenter = false;
+#if defined(_DEBUG)
+    m_DebugUpdateCount = 0;
+#endif
 }
 
 // ===== 細部 =====
@@ -167,6 +178,10 @@ void FootprintMap::Bind(Renderer& renderer, bool isDrawingEnabled) const
     const bool isBound = isDrawingEnabled && m_IsReady && m_Settings.IsEnabled;
     ID3D11ShaderResourceView* view = isBound ? m_Views[m_Current].Get() : nullptr;
     context->PSSetShaderResources(ShaderSlots::kFootprintMap, 1, &view);
-    ID3D11Buffer* buffer = isBound ? m_TerrainBuffer.Get() : nullptr;
+    bool isBufferBound = isBound;
+#if defined(_DEBUG)
+    isBufferBound |= m_IsDebugCoverageVisible && m_IsReady && m_Settings.IsEnabled;
+#endif
+    ID3D11Buffer* buffer = isBufferBound ? m_TerrainBuffer.Get() : nullptr;
     context->PSSetConstantBuffers(ShaderSlots::kFootprint, 1, &buffer);
 }

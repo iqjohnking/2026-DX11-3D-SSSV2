@@ -84,6 +84,7 @@
     <Filter Include="Source\UI" />
     <Filter Include="Source\UI\Elements" />
     <Filter Include="Source\UI\HUD" />
+    <Filter Include="Source\UI\Title" />
     <Filter Include="Source\UI\Loading" />
     <Filter Include="Source\UI\Pause" />
     <Filter Include="Source\UI\Preferences" />
@@ -1220,6 +1221,12 @@
     <ClCompile Include="Source\Camera\CameraManager.cpp">
       <Filter>Source\Camera</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Camera\CameraShotPlayer.h">
+      <Filter>Source\Camera</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Camera\CameraShotPlayer.cpp">
+      <Filter>Source\Camera</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <Filter Include="assets\model\DrHeart_Lucian_SF" />
@@ -1653,6 +1660,9 @@
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvade.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_AirJustEvadeAttack.cpp">
+      <Filter>Source\Object\Character\Lucian\Action</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Object\Character\Lucian\Action\LucianAction_JustEvadeAttack.cpp">
       <Filter>Source\Object\Character\Lucian\Action</Filter>
     </ClCompile>
@@ -1966,6 +1976,9 @@
     <ClInclude Include="Source\UI\UiTextData.h">
       <Filter>Source\UI</Filter>
     </ClInclude>
+    <ClInclude Include="Source\UI\Title\TitleShowcaseUIManager.h">
+      <Filter>Source\UI\Title</Filter>
+    </ClInclude>
     <ClInclude Include="Source\UI\HUD\GameUIManager.h">
       <Filter>Source\UI\HUD</Filter>
     </ClInclude>
@@ -2001,6 +2014,9 @@
     </ClCompile>
     <ClCompile Include="Source\UI\UiTextLoader.cpp">
       <Filter>Source\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\UI\Title\TitleShowcaseUIManager.cpp">
+      <Filter>Source\UI\Title</Filter>
     </ClCompile>
     <ClCompile Include="Source\UI\HUD\GameUIManager.cpp">
       <Filter>Source\UI\HUD</Filter>
@@ -2296,6 +2312,9 @@
       <Filter>assets\settings</Filter>
     </None>
     <None Include="assets\settings\enemy_robot_ranged.json">
+      <Filter>assets\settings</Filter>
+    </None>
+    <None Include="assets\settings\enemy_robot_flying.json">
       <Filter>assets\settings</Filter>
     </None>
     <None Include="assets\settings\attack_warning.json">

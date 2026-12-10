@@ -198,12 +198,11 @@ namespace
 // namespace is over /
 //////////////////////
 
-// 有効な Collider を形状別のワールド座標線分へ変換する。衝突データ自体は変更しない。
+// Collider の形状をワールド座標の線分に変換する。表示対象は呼び出し元で決める。
 std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(
     const Collider& collider, const DirectX::BoundingFrustum& viewFrustum, const Matrix& view)
 {
     std::vector<CollisionDebugLine> lines;
-    if (!collider.IsEnabled) return lines;
 
     switch (collider.shape)
     {
@@ -244,13 +243,7 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(
         {
             break;
         }
-        AddBox(
-            lines,
-            box.WorldCenter,
-            box.AxisX * box.LengthX * 0.5f,
-            box.AxisY * box.LengthY * 0.5f,
-            box.AxisZ * box.LengthZ * 0.5f);
-        break;
+        return BuildLines(box);
     }
     // Ramp の八頂点を既定の十二辺で結ぶ。重なる辺や退化した辺も定義どおりに扱う。
     case ColliderShape::Ramp:
@@ -274,6 +267,14 @@ std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(
         AddHeightfield(lines, collider.heightfield, viewFrustum, view);
         break;
     }
+    return lines;
+}
+
+std::vector<CollisionDebugLine> CollisionDebugDrawer::BuildLines(const BoundingBoxOBB& box)
+{
+    std::vector<CollisionDebugLine> lines;
+    AddBox(lines, box.WorldCenter, box.AxisX * box.LengthX * 0.5f,
+        box.AxisY * box.LengthY * 0.5f, box.AxisZ * box.LengthZ * 0.5f);
     return lines;
 }
 

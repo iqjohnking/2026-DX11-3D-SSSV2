@@ -71,6 +71,7 @@ public:
     /// ObjectManager が管理する軌跡を弱参照で登録する。
     void SetTrail(const std::shared_ptr<LucianSwordTrail>& trail) { m_Trail = trail; }
 #if defined(_DEBUG)
+    /// 編集対象の軌跡を取得する。軌跡がすでに破棄されていれば nullptr。
     std::shared_ptr<LucianSwordTrail> GetTrail() const { return m_Trail.lock(); }
 #endif
     /// 剣に貼るエフェクトの姿勢。localOffset は剣身の根元からの剣の局部座標。向きは局所 Y が刀身方向（根元から切っ先）。

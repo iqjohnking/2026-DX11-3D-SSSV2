@@ -1,5 +1,5 @@
 {
-    "formatVersion": 12,
+    "formatVersion": 13,
     "footContactEffects": {
         "landing": "LucianLandingSandDust",
         "dash": "LucianDashSandDust",
@@ -657,6 +657,13 @@
             "transitions": [
                 {
                     "input": "attackPressed",
+                    "target": "AirJustEvadeAttack",
+                    "startActionRatio": 0.0,
+                    "endActionRatio": 1.0,
+                    "isEndExclusive": true
+                },
+                {
+                    "input": "attackPressed",
                     "target": "JustEvadeAttack",
                     "startActionRatio": 0.0,
                     "endActionRatio": 1.0,
@@ -763,6 +770,88 @@
                 }
             ]
         },
+        "AirJustEvadeAttack": {
+            "pull": {
+                "radius": 3.0,
+                "distance": 0.5,
+                "stopDistance": 1.4,
+                "seconds": 0.14
+            },
+            "attack": {
+                "damage": 5,
+                "strength": "Light"
+            },
+            "events": [
+                {
+                    "name": "Sound:JustEvadeAttack",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "Camera:JustEvadeAttackPull",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.0
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.22
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.27
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.32
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.37
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.42
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.47
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.52
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.57
+                },
+                {
+                    "name": "HitboxOn",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.62
+                },
+                {
+                    "name": "HitboxOff",
+                    "phase": "Main",
+                    "atPhaseSeconds": 0.67
+                }
+            ],
+            "phases": [
+                {
+                    "name": "Main",
+                    "animation": "JustEvadeAttack",
+                    "end": "Time",
+                    "durationSeconds": 0.7
+                }
+            ]
+        },
         "AirDashForward": {
             "maxSpeed": 12.0,
             "turnDegreesPerSecond": 1080.0,
@@ -787,6 +876,10 @@
                 }
             ],
             "transitions": [
+                {
+                    "input": "justEvadeSucceeded",
+                    "target": "JustEvade"
+                },
                 {
                     "input": "attackPressed",
                     "target": "AirAttack",
@@ -826,6 +919,10 @@
                 }
             ],
             "transitions": [
+                {
+                    "input": "justEvadeSucceeded",
+                    "target": "JustEvade"
+                },
                 {
                     "input": "attackPressed",
                     "target": "AirAttack",

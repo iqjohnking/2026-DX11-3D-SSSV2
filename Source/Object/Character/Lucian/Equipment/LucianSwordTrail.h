@@ -34,10 +34,12 @@ public:
     void EndSegment(std::uint64_t streamId = 0);
     void Update(float deltaTime) override;
     void Draw() override;
-    /// 屈折を描くフレームだけ、半透明描画の前に背景をコピーする。
+    /// 屈折を使う描画可能な帯があれば true。半透明描画の前に背景をコピーするかの判断に使う。
     bool HasRefractiveSegments() const;
 #if defined(_DEBUG)
+    /// 編集や保存に使う現在の軌跡設定を返す。
     const LucianSwordTrailStyleSet& GetStyles() const { return m_Styles; }
+    /// 各スタイルの屈折の強さと明るさだけを描画に反映する。
     void SetRefractionSettings(const LucianSwordTrailStyleSet& styles);
 #endif
     DirectX::SimpleMath::Vector3 GetRenderSortPosition() const override;

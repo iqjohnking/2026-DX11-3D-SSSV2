@@ -17,6 +17,9 @@ public:
     void Update(float deltaTime) override;
     void Draw() override;
     void DrawShadow() override;
+#if defined(_DEBUG)
+    bool GetEditorModelBounds(BoundingBoxAABB& outBounds, DirectX::SimpleMath::Matrix& outWorld) const override;
+#endif
     /// 箱の描画に使う距離フェードの状態を返す。ステージの設定ではゴールをカメラの衝突回避と遮蔽フェードの対象から外す。
     CameraInteractionState* GetCameraInteractionState() override { return m_Visual.GetCameraInteractionState(); }
     ModelAppearance& GetModelAppearance() { return m_Visual.GetModelAppearance(); }

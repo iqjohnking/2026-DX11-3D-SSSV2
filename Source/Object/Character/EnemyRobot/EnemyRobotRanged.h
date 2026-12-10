@@ -11,7 +11,7 @@
 class EnemyRobotRanged final : public EnemyRobotBase
 {
 public:
-    explicit EnemyRobotRanged(std::weak_ptr<CharacterBase> target);
+    explicit EnemyRobotRanged(std::weak_ptr<CharacterBase> target, bool isFlying = false);
 
 protected:
     EnemyRobotRangedActionController& GetActionController() override { return m_ActionController; }
@@ -26,6 +26,7 @@ private:
     EnemyRobotRangedActionController m_ActionController;
     EnemyRobotShootingSettings m_Shooting;
     BulletPatternSettings m_Pattern;
+    float m_ShotPitch = 0.0f;
     // m_ActionController・m_Shooting・m_Pattern を借用するため、その後に宣言する。
     EnemyRobotRangedAIController m_AIController;
 };

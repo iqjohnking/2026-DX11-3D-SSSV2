@@ -122,6 +122,11 @@ std::optional<Vector3> EnemyRobotRangedAIController::FindTargetPosition() const
     const std::shared_ptr<CharacterBase> target = m_Target.lock();
     if (!target || !target->IsAlive() || !m_Character.IsEnemyOf(*target)) return std::nullopt;
 
+    if (m_Character.IsFlying())
+    {
+        const BoundingCapsule& capsule = target->GetMovement().GetCapsule();
+        return (capsule.StartPoint + capsule.EndPoint) * 0.5f;
+    }
     return target->GetWorldPosition();
 }
 

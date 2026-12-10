@@ -45,6 +45,8 @@ public:
     void Update(const AttackSettings* activeAttack, const Transform& transform, const BoundingCapsule& body,
         const LucianSword& sword, bool isOriginalSwordHidden, const LucianActionSettingsSet& actionSettings);
 
+    static void SetCounterAreaShape(Collider& area, bool isAirCounter, const Vector3& position, const BoundingCapsule& body,
+        const LucianActionSettingsSet& settings);
     HitKind GetHitKind(ColliderId ownColliderId) const;
     // 今の窓が剣を振る形か。命中効果を剣の振りの向きで出すかに使う。
     bool IsSwordSwung() const { return LucianActionTable::IsSwordSwung(m_Window.Shape); }

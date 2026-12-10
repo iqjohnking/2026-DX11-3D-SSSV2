@@ -33,16 +33,25 @@ namespace
 {
     // 転存 FBX は高さ約 239。
     constexpr float kModelScale = 0.0067f;
-    constexpr const char* kRangedModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx";
-    constexpr const char* kMeleeModelPath = "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx";
+    const char* GetModelPath(EnemyRobotBase::Variant variant)
+    {
+        using Variant = EnemyRobotBase::Variant;
+        switch (variant)
+        {
+        case Variant::Melee: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx";
+        case Variant::Ranged: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx";
+        case Variant::Flying: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_flying.fbx";
+        }
+        return "";
+    }
 }
 
 // ===== 初期化と外部からの編集 =====
 
 // ===== 準備 =====
 
-EnemyRobotBase::EnemyRobotBase(bool isMelee)
-    : EnemyBase(1), m_IsMelee(isMelee)
+EnemyRobotBase::EnemyRobotBase(Variant variant)
+    : EnemyBase(1), m_Variant(variant)
 {
     Collider body;
     body.shape = ColliderShape::Capsule;
@@ -71,6 +80,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     }
     m_AnimationDefinitions = std::move(animations);
     m_Body = data.Body;
+    m_HoverReturnSpeed = data.HoverReturnSpeed;
     ResetMaxHealth(data.MaxHealth);
     GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -79,7 +89,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
         error = "ResourceManager is unavailable.";
         return false;
     }
-    const char* modelPath = m_IsMelee ? kMeleeModelPath : kRangedModelPath;
+    const char* modelPath = GetModelPath(m_Variant);
     m_Model = resources->LoadSkinnedModel(modelPath, error);
     if (!m_Model) return false;
 
@@ -87,20 +97,19 @@ bool EnemyRobotBase::Initialize(std::string& error)
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
 
     const Skeleton& skeleton = m_Model->GetSkeleton();
-    if (!m_Animation.Initialize(modelPath, skeleton, m_AnimationDefinitions, m_IsMelee, error)) return false;
+    if (!m_Animation.Initialize(modelPath, skeleton, m_AnimationDefinitions, m_Variant == Variant::Melee, error)) return false;
 
     if (!InitializeModelEffects(skeleton, error)) return false;
 
     ParticleEffectData explosion;
     if (!ParticleEffectLoader::Load("RobotExplosion", explosion, error) ||
         !m_DeathParticles.Initialize(explosion, error)) return false;
-    // 初期接地と Collider を同期する。初期化で毎フレームの行動処理は呼ばない。
-    GetMovement().Update(*this, CollisionSystem::GetInstance()->CollectStageCollision(), {}, 0.0f);
-    UpdateBodyAndHurtColliders();
+    // 行動は始めず、配置時の高さと Collider を同期する。
+    OnTransformApplied();
     return true;
 }
 
-bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& cancelled, std::string& error)
+bool EnemyRobotBase::PreloadResources(Variant variant, const std::atomic_bool& cancelled, std::string& error)
 {
     if (cancelled.load()) return false;
 
@@ -113,14 +122,14 @@ bool EnemyRobotBase::PreloadResources(bool isMelee, const std::atomic_bool& canc
         error = "ResourceManager is unavailable.";
         return false;
     }
-    const char* modelPath = isMelee ? kMeleeModelPath : kRangedModelPath;
+    const char* modelPath = GetModelPath(variant);
     if (!resources->LoadSkinnedModel(modelPath, error) || cancelled.load()) return false;
     if (!resources->LoadShader("shader/SU_SkinningVS.cso", "shader/SU_Toon_AlphaDitherPS.cso", error, true)) return false;
     for (EnemyRobotAnimationState state : {EnemyRobotAnimationState::Idle, EnemyRobotAnimationState::Walk,
         EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
         EnemyRobotAnimationState::ElectricDischarge, EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
     {
-        if (!isMelee && state == EnemyRobotAnimationState::ElectricDischarge) continue;
+        if (variant != Variant::Melee && state == EnemyRobotAnimationState::ElectricDischarge) continue;
         if (cancelled.load()) return false;
 
         const EnemyRobotAnimationDefinition* animation = animations.Find(state);
@@ -156,6 +165,7 @@ void EnemyRobotBase::SetActive(bool isActive)
     EnemyBase::SetActive(isActive);
     if (!isActive)
     {
+        GetMovement().StopPull();
         m_MoveSound.Stop();
     }
 }
@@ -165,8 +175,14 @@ void EnemyRobotBase::OnTransformApplied()
     // 初期化前は寸法が無い。Initialize が接地と判定の同期を行う。
     if (!m_Model) return;
 
-    // 判定は移動のカプセルを写すので、編集で動かしたときも先にカプセルを新しい位置へ合わせる。
-    GetMovement().Update(*this, CollisionSystem::GetInstance()->CollectStageCollision(), {}, 0.0f);
+    // 配置の足元 Y を浮遊の基準にする。地上型は従来通り接地を確かめる。
+    CharacterMovementComponent::MoveRequest request;
+    if (IsFlying())
+    {
+        m_HoverHeight = GetWorldPosition().y;
+        request.VerticalVelocity = 0.0f;
+    }
+    GetMovement().Update(*this, CollisionSystem::GetInstance()->CollectStageCollision(), request, 0.0f);
     UpdateBodyAndHurtColliders();
 }
 
@@ -185,12 +201,14 @@ void EnemyRobotBase::StartLift(float height, float riseSeconds, float holdSecond
 
 void EnemyRobotBase::Update(float deltaTime)
 {
+    GetMovement().BeginFrame();
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
 
-    const bool isLifted = IsAlive() && GetMovement().IsLiftActive();
+    const bool isMovedByCounter = IsAlive() && (GetMovement().IsLiftActive() || GetMovement().IsPullActive());
     if (!IsAlive())
     {
         GetMovement().StopLift();
+        GetMovement().StopPull();
     }
     UpdateHitReaction(deltaTime);
     m_HitFlashRemaining = std::max(0.0f, m_HitFlashRemaining - deltaTime);
@@ -207,7 +225,7 @@ void EnemyRobotBase::Update(float deltaTime)
     if (IsDestroyRequested()) return;
 
     // AI 層が次の行動を選んでから、行動層が実行する。
-    if (isLifted)
+    if (isMovedByCounter)
     {
         GetMovement().Update(*this, CollisionSystem::GetInstance()->CollectStageCollision(), {}, deltaTime);
     }
@@ -223,7 +241,7 @@ void EnemyRobotBase::Update(float deltaTime)
     const Vector3 velocity = movement.GetVelocity();
     const float horizontalSpeedSquared = velocity.x * velocity.x + velocity.z * velocity.z;
     const char* soundName = nullptr;
-    if (IsAlive() && movement.IsGrounded() && horizontalSpeedSquared > 1.0e-6f)
+    if (!IsFlying() && IsAlive() && movement.IsGrounded() && horizontalSpeedSquared > 1.0e-6f)
     {
         if (state == ActionState::Walk || state == ActionState::Run)
         {
@@ -257,6 +275,16 @@ void EnemyRobotBase::Update(float deltaTime)
         }
     }
 }
+
+#if defined(_DEBUG)
+bool EnemyRobotBase::GetEditorModelBounds(BoundingBoxAABB& outBounds, Matrix& outWorld) const
+{
+    if (!m_Model) return false;
+    outBounds = m_Model->GetLocalBounds();
+    outWorld = GetModelWorld();
+    return true;
+}
+#endif
 
 void EnemyRobotBase::Draw()
 {

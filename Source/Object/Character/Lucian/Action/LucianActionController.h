@@ -109,9 +109,10 @@ public:
     ActionState GetActionState() const { return m_ActionState; }
     float GetMoveTurnRadiansThisFrame() const { return m_MoveTurnRadiansThisFrame; }
     /// 地上・空中の前後回避中、現在の段階の経過時間が MinDurationSeconds 未満なら true。
-    /// この間は受撃判定を閉じる。精密回避の判定を有効にするのは地上回避だけ。
+    /// この間は受撃判定を閉じる。この間は精密回避の判定も有効にできる。
     bool IsDashInvincible() const;
-    const std::optional<BoundingCapsule>& GetGroundDashStartCapsule() const { return m_GroundDashStartCapsule; }
+    /// 前後回避の開始位置で放電を判定するため、移動前のワールド座標の受撃カプセルを返す。記録がなければ空。
+    const std::optional<BoundingCapsule>& GetDashStartCapsule() const { return m_DashStartCapsule; }
     // 溜めきった重攻撃を放した後、構えのまま敵へ詰め寄っている間か。この間も無敵。
     bool IsHeavyRushing() const { return m_IsHeavyRushing && m_ActionState == ActionState::HeavyAttack && m_ActionPhase == ActionPhase::Charge; }
     bool HasRunIntent() const { return m_HasRunIntent; }
@@ -315,6 +316,10 @@ private:
     // 精密回避と反撃（LucianAction_JustEvade.cpp／LucianAction_JustEvadeAttack.cpp）。
     bool BeginJustEvade();
     bool BeginJustEvadeAttack();
+    bool BeginAirJustEvadeAttack();
+    void UpdateAirJustEvadeAttack(const Input& input);
+    void MoveAirJustEvadeAttack(MoveStep& step);
+    bool CheckGroundJustEvade(const MovementInput& movementInput);
     void UpdateJustEvade(const Input& input);
     void MoveJustEvade(MoveStep& step);
     void SelectJustEvadeEarlyTransition(const Input& input, EarlyTransitionTarget& earlyTransitionTarget) const;
@@ -434,12 +439,15 @@ private:
     bool m_IsGroundJumpRequested = false;
     float m_JumpGraceRemainingSeconds = 0.0f;
     bool m_IsJustEvadeRequested = false;
+    bool m_CanCounterFromJustEvade = false;
+    bool m_WasJustEvadeAirborne = false;
+    bool m_HasStartedAirCounterSlashes = false;
     float m_SlowMotionRemainingSeconds = 0.0f;
     DirectX::SimpleMath::Vector3 m_DashDirection{};
     // 回避開始時の水平速度。踏み込みの間にこの速度から 0 へ落とす。
     DirectX::SimpleMath::Vector3 m_DashEntryVelocity{};
     // 放電が回避の出発位置に届くかを調べるため、移動前の受撃形状を残す。
-    std::optional<BoundingCapsule> m_GroundDashStartCapsule;
+    std::optional<BoundingCapsule> m_DashStartCapsule;
     float m_DashPlantSeconds = 0.0f;
     // 回避の実際の終了秒数。ボタンを放すと Phase の長さより短くなる。
     float m_DashEndSeconds = 0.0f;

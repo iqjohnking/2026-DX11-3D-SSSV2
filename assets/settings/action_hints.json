@@ -1,5 +1,5 @@
 {
-    "formatVersion": 1,
+    "formatVersion": 2,
     "style": {
         "referenceWidth": 1920.0,
         "referenceHeight": 1080.0,
@@ -23,7 +23,8 @@
         "jump": "ジャンプ",
         "doubleJump": "二段ジャンプ",
         "dodge": "回避",
-        "continueRun": "ダッシュを続ける"
+        "continueRun": "ダッシュを続ける",
+        "justEvadeCounter": "特殊反撃"
     },
     "holdSuffix": "（長押し）"
 }

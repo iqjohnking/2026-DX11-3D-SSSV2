@@ -158,10 +158,7 @@ bool LucianActionController::CheckGroundAirDash(const MovementInput& movementInp
 // 開始方向をそろえ、踏み込みと長さの時計を始める。
 void LucianActionController::EnterDash(const Vector3& direction)
 {
-    if (IsGroundDash(m_ActionState))
-    {
-        m_GroundDashStartCapsule = m_Character.GetMovement().GetCapsule();
-    }
+    m_DashStartCapsule = m_Character.GetMovement().GetCapsule();
     if (m_ActionState == ActionState::DashForward || m_ActionState == ActionState::AirDashForward)
     {
         m_DashDirection = direction;

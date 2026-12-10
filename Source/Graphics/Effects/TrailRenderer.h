@@ -36,6 +36,7 @@ struct TrailDrawRange
 class TrailRenderer final
 {
 public:
+    /// capacity は一度に描ける頂点数。通常描画と屈折描画に必要な資源を作り、失敗時は error に理由を入れる。
     bool Initialize(std::size_t capacity, const std::shared_ptr<const Shader>& shader,
         const std::shared_ptr<const Shader>& refractionShader, std::string& error);
     void Draw(std::span<const Vertex3D> vertices, std::span<const TrailDrawRange> ranges, const DirectX::SimpleMath::Matrix& world);

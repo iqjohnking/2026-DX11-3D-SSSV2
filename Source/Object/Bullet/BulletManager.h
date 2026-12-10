@@ -33,6 +33,7 @@ public:
     void RecordJustEvade(ColliderId attackId, std::uint64_t targetId, bool isDamageIgnored);
     void Update(float deltaTime);
 #if defined(_DEBUG)
+    /// デバッグ表示用に現在の弾を借りる。弾の追加・削除をまたいで保持しない。
     std::span<const Bullet> GetBullets() const { return m_Bullets; }
 #endif
     void EndFrame(); // 全衝突通知が終わってから弾を回収する。

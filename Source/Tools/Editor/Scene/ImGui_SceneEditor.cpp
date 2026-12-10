@@ -149,6 +149,7 @@ namespace
         case SceneObjectType::Lucian: return "Player";
         case SceneObjectType::EnemyRobot: return "Enemy Robot (Melee)";
         case SceneObjectType::EnemyRobotRanged: return "Enemy Robot (Ranged)";
+        case SceneObjectType::EnemyRobotFlying: return "Enemy Robot (Flying)";
         case SceneObjectType::Goal: return "Goal";
         case SceneObjectType::StageBuilding: return "Building";
         }
@@ -420,7 +421,7 @@ namespace
             if (!s_Filter.IsActive())
             {
                 static int s_ObjectType = 0;
-                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0Door\0");
+                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0Door\0Enemy Robot (Flying)\0");
                 static int s_BuildingIndex = 1;
                 if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, StageBuilding::kModelCount);
                 // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。
@@ -537,6 +538,8 @@ namespace
     {
         s_Filter.Draw("Search", -1.0f);
         ImGui::SetItemTooltip("Filters by name and by the settings each page contains (e.g. shadow, outline, drone).");
+        Item(editor, Kind::LocalDisplay, {}, "Local display", "window mode borderless resolution frame rate fps limit display");
+        ImGui::Spacing();
         if (!ImGui_ToolLayout::GetOpenState(ImGui_ToolLayout::Panel::Inspector) && !editor.GetMessage().empty())
         {
             ImGui::TextWrapped("%s", editor.GetMessage().c_str());
@@ -599,8 +602,6 @@ namespace
             if (ImGui::TreeNodeEx("Combat feel", ImGuiTreeNodeFlags_DefaultOpen))
             {
                 Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy", s_IsHitStopModified);
-                Item(editor, Kind::HitCameraShake, {}, "Hit camera shake", "camera hit shake amplitude duration cycles medium heavy",
-                    s_IsGameplayCameraModified);
                 // 値は Lucian の頁にあるので、ここは選択状態を持たない跳び先だけ。
                 if (s_Filter.PassFilter("Just evade slow motion -> Lucian Editor time scale"))
                 {
@@ -613,8 +614,15 @@ namespace
                 }
                 ImGui::TreePop();
             }
-            Item(editor, Kind::CameraOcclusion, {}, "Camera occlusion fade",
-                "camera occlusion fade opacity transparent wall block see through", s_IsGameplayCameraModified);
+            RevealDuringSearch("Camera");
+            if (ImGui::TreeNodeEx("Camera", ImGuiTreeNodeFlags_DefaultOpen))
+            {
+                Item(editor, Kind::CameraOcclusion, {}, "Camera occlusion fade",
+                    "camera occlusion fade opacity transparent wall block see through", s_IsGameplayCameraModified);
+                Item(editor, Kind::HitCameraShake, {}, "Hit camera shake", "camera hit shake amplitude duration cycles medium heavy",
+                    s_IsGameplayCameraModified);
+                ImGui::TreePop();
+            }
             RevealDuringSearch("Rendering & effects");
             if (ImGui::TreeNodeEx("Rendering & effects", ImGuiTreeNodeFlags_DefaultOpen))
             {
@@ -628,8 +636,6 @@ namespace
                 ImGui::TreePop();
             }
         }
-        ImGui::Spacing();
-        Item(editor, Kind::LocalDisplay, {}, "Local display", "window mode borderless resolution frame rate fps limit display");
     }
 
     // ----- Inspector：Stage 頁 -----
@@ -1033,9 +1039,13 @@ namespace
         {
             ImGui::TextWrapped("One active player is required; it cannot be duplicated, deleted or disabled.");
         }
-        if (isPlayer || object.Type == SceneObjectType::EnemyRobot || object.Type == SceneObjectType::EnemyRobotRanged)
+        if (isPlayer || IsEnemyType(object.Type))
         {
             ImGui::TextWrapped("Position is the saved spawn. Editing also moves the current character.");
+        }
+        if (object.Type == SceneObjectType::EnemyRobotFlying)
+        {
+            ImGui::TextWrapped("Place the robot above the floor. Its spawn Y is also its hover height.");
         }
         const char* parentName = object.ParentId.empty() ? "(World)" : object.ParentId.c_str();
         if (ImGui::BeginCombo("Transform parent", parentName))
@@ -1718,6 +1728,48 @@ namespace
         }
     }
 
+    void DrawFootprintTextures(const FootprintMap& map)
+    {
+        ImGui::SeparatorText("Footprint textures");
+        const unsigned int updateCount = map.GetDebugUpdateCount();
+        if (updateCount == 0)
+        {
+            ImGui::TextDisabled("Open a sand stage to see the footprint textures.");
+            return;
+        }
+
+        const int current = map.GetDebugCurrentIndex();
+        const int previous = 1 - current;
+        constexpr char kTextureNames[] = "AB";
+        const float availableWidth = ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x;
+        const float width = std::clamp(availableWidth * 0.5f - 2.0f, 1.0f, 256.0f);
+        constexpr ImVec4 kActiveBorder(1.0f, 0.25f, 1.0f, 1.0f);
+        constexpr ImVec4 kInactiveBorder(0.55f, 0.55f, 0.55f, 1.0f);
+        for (int index = 0; index < 2; ++index)
+        {
+            if (index != 0)
+            {
+                ImGui::SameLine();
+            }
+            ImGui::BeginGroup();
+            const bool isLatest = index == current;
+            ImGui::Text("%c  %s", kTextureNames[index], isLatest ? "Latest" : "Previous");
+            ID3D11ShaderResourceView* texture = map.GetDebugTexture(index);
+            if (texture)
+            {
+                const ImVec4& border = isLatest ? kActiveBorder : kInactiveBorder;
+                ImGui::Image(texture, {width, width}, {0.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}, border);
+            }
+            ImGui::EndGroup();
+        }
+        if (updateCount > 1)
+        {
+            ImGui::Text("Update %u: %c -> %c", updateCount - 1, kTextureNames[current], kTextureNames[previous]);
+        }
+        ImGui::Text("Update %u: %c -> %c", updateCount, kTextureNames[previous], kTextureNames[current]);
+        ImGui::TextDisabled("Red: dents   Green: rims");
+    }
+
     // 足跡の凹みの見た目。全ステージ共通で assets/settings/footprints.json に保存する。
     void DrawFootprints(SceneEditor& editor, Game& game)
     {
@@ -1762,6 +1814,7 @@ namespace
             game.SetFootprintSettings(settings);
             s_IsFootprintsModified = true;
         }
+        DrawFootprintTextures(game.GetFootprintMap());
     }
 
     bool DrawDisplayChoice(const char* label, const char* current, int& value, int maximum)

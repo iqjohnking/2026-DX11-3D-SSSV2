@@ -86,6 +86,7 @@ namespace
         "pause.setting.skirtMotion",
         "hud.health.label",
         "hud.justEvade",
+        "hud.justEvadeCounterReady",
     };
     static_assert(std::size(kTextIds) == static_cast<std::size_t>(UiTextId::Count));
 }
@@ -98,16 +99,24 @@ bool UiTextLoader::Load(UiTextData& outData, std::string& error)
     try
     {
         const nlohmann::json document = JsonData::LoadAsset(kPath);
-        JsonData::RequireFormatVersion(document, 1, kPath);
+        int version = 0;
+        JsonData::Read(document, "formatVersion", version, kPath);
+        const bool isLegacy = version == 1;
+        if (!isLegacy)
+        {
+            JsonData::RequireFormatVersion(document, 2, kPath);
+        }
         JsonData::CheckKeys(document, {"formatVersion", "texts"}, true, kPath);
         const std::string textsPath = std::string(kPath) + ".texts";
         const nlohmann::json& texts = JsonData::Object(document, "texts", kPath);
-        JsonData::CheckKeys(texts, std::span<const char* const>(kTextIds), true, textsPath);
+        JsonData::CheckKeys(texts, std::span<const char* const>(kTextIds), !isLegacy, textsPath);
 
         UiTextData data;
         for (std::size_t index = 0; index < std::size(kTextIds); ++index)
         {
             const char* id = kTextIds[index];
+            if (isLegacy && index == static_cast<std::size_t>(UiTextId::HudJustEvadeCounterReady) && !texts.contains(id)) continue;
+
             const std::string entryPath = textsPath + "." + id;
             const nlohmann::json& entry = JsonData::Object(texts, id, textsPath);
             JsonData::CheckKeys(entry, std::span<const char* const>(kLanguages), true, entryPath);

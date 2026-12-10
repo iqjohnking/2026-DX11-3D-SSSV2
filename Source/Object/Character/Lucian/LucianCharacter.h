@@ -87,7 +87,6 @@ public:
     /// 対象が失効していれば std::nullopt。カメラと子機は同じ位置を使う。
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnTargetPosition() const override;
     DirectX::SimpleMath::Vector3 GetCameraPivotOffset() const override { return m_CameraOffsets.GetPivotOffset(); }
-    CameraShotOffset GetCameraShotOffset() const override { return m_CameraOffsets.GetShotOffset(); }
     std::optional<DirectX::SimpleMath::Vector3> GetLockOnCandidatePosition() const override;
     const CameraLockFramingSettings& GetCameraLockFramingSettings() const override
     { return m_LockFraming; }
@@ -104,6 +103,7 @@ public:
     void SetFaceSDFEnabled(bool isEnabled) { m_IsFaceSDFEnabled = isEnabled; }
 #if defined(_DEBUG)
     LucianAfterimages* GetAfterimages() { return m_Afterimages.get(); }
+    /// 編集対象の剣の軌跡を取得する。参照できる軌跡がなければ nullptr。
     std::shared_ptr<LucianSwordTrail> GetSwordTrail() const { return m_Sword.GetTrail(); }
     /// 現在の設定を編集稿の初期値に使う。
     LucianRenderingSettings GetRenderingSettings() const;
@@ -120,8 +120,6 @@ public:
     const LucianRunLeanSettings& GetRunLeanSettings() const { return m_SecondaryMotion.GetRunLeanSettings(); }
     void SetRunLeanSettings(const LucianRunLeanSettings& settings) { m_SecondaryMotion.SetRunLeanSettings(settings); }
     bool IsSkirtBoneSpringEnabled() const { return m_SecondaryMotion.IsSkirtBoneSpringEnabled(); }
-    /// 編集中の運鏡を試す。設定された維持時間の経過、または現在の動作の終了で退出する。
-    void PreviewCameraShot(const LucianCameraShotSettings& shot) { m_CameraOffsets.StartShot(shot); }
 #endif
     AlphaDitherParams& GetAlphaDitherParams() { return m_AlphaDitherParams; }
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
@@ -143,13 +141,20 @@ public:
     bool IsDeathPresentationFinished() const override { return GetHealth() <= 0 && m_DeathOpacity <= 0.0f; }
     void Draw() override;
     void DrawShadow() override;
+#if defined(_DEBUG)
+    bool GetEditorModelBounds(BoundingBoxAABB& outBounds, DirectX::SimpleMath::Matrix& outWorld) const override;
+#endif
     bool IsShadowCaster() const override { return IsAlive(); }
     // 歩き・小走り・走りの接地は足踏みイベントで処理する。
     bool IsFootstepTimed() const override { return true; }
+    /// 移動後のワールド座標 position で、予約した足音・足跡・粒子を処理する。map がなければ足跡は残さない。
     void HandleFootsteps(const Vector3& position, const FootprintStepSettings& settings, FootprintMap* map) override;
+    /// このフレームに足跡を残す蹴り出しが発生していれば true。
     bool HasFootprintPushOffThisFrame() const override { return m_HasGroundPushedOffThisFrame; }
+    /// 重攻撃の突進中に足元の粒子を出す間隔をワールド単位で返す。出さないときは 0。
     float GetDashFootContactSpacing() const override
     { return (m_IsRushDustActiveThisFrame && m_DashFootEffect) ? m_DashFootEffectSpacing : 0.0f; }
+    /// 着地や蹴り出しに対応する粒子をワールド座標 position で発射する。
     void OnFootprintContact(const Vector3& position, FootprintContact contact) override;
     bool IsSlideFootprintAction() const override { return GetActionState() == ActionState::SpinAttack; }
     /// 主役は距離フェードだけを使う。避障と遮蔽の対象にはならない（場面の読み込みで禁止している）。
@@ -201,11 +206,13 @@ private:
     // 剣・範囲・着地爆発の Collider を、このフレームの窓と姿勢から作る（LucianAttackColliders へ今の姿勢を渡す）。
     void UpdateAttackColliders();
     bool IsJustEvading() const;
+    bool HasJustEvadeCounterTarget(bool isAirCounter) const;
     void UpdateCombatColliders();
     // 反撃の前半（分身が斬っている間）だけ姿を消す。分身の演出が終われば姿が戻る。
     bool IsHiddenByJustEvadeAttack() const
     {
-        return m_ActionController.GetActionState() == ActionState::JustEvadeAttack && m_SwordSlashes.IsActive();
+        const ActionState state = m_ActionController.GetActionState();
+        return (state == ActionState::JustEvadeAttack || state == ActionState::AirJustEvadeAttack) && m_SwordSlashes.IsActive();
     }
     // 反撃の判定を閉じる。isReleasingEnemies なら浮かせた敵の浮遊も解除する。
     void EndJustEvadeAttackLaunch(bool isReleasingEnemies);
@@ -250,7 +257,9 @@ private:
         std::string Sound;
         std::string Dust;
     };
+    /// 足音と粒子の名前を保持し、このフレームの移動後に処理する。dust が空なら粒子を出さない。
     void QueueFootstep(std::string_view sound, const std::string& dust);
+    /// ワールド座標 position で、キャラクターの水平の向きに合わせて粒子を発射する。
     void EmitGroundDust(ParticleEffect& dust, const Vector3& position);
     std::vector<FootstepEvent> m_FootstepEvents;
     std::unique_ptr<ParticleEffect> m_LandingFootEffect;
@@ -298,7 +307,7 @@ private:
     LucianDrone m_Drone;
     // 0 は主役の正面、1 は画面中央を狙う。3D の非ロック時だけ動く。
     float m_DroneAimBlend = 0.0f;
-    // カメラへ渡すずらし（Camera: イベントの運鏡と、子機で上を向く時の支点の寄せ）。Action制御が運鏡を始め、退出させる。
+    // 子機で上を向く時にカメラの支点を寄せる量。Camera: イベントの運鏡は CameraManager が持つ。
     LucianCameraOffsets m_CameraOffsets;
     LucianSword m_Sword;
     // 剣の分身を散らす部品。どの動作からでも Begin で始められる。剣の模型と軌跡を借りる。

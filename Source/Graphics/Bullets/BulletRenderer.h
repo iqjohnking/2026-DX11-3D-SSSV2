@@ -33,15 +33,19 @@ static_assert(sizeof(BulletInstanceData) == 32);
 class BulletRenderer final
 {
 public:
+    /// 複数の弾で共有できる球モデルとシェーダーを作る。失敗時は false を返し、error に理由を入れる。
     static bool CreateSphere(BulletAppearance& appearance, const DirectX::SimpleMath::Vector3& diffuse,
         const DirectX::SimpleMath::Vector3& emission, std::string& error);
     /// 種類ごとの色は初期化時に GPU へ送り、以後は変更しない。
     bool Initialize(const std::vector<BulletStyleSettings>& styles, std::string& error);
     void Shutdown();
+    /// 球モデルと不透明な光弾を描き、深度を書き込む。
     void DrawOpaque(std::span<const Bullet> bullets);
+    /// 加算と半透明の光弾を描く。通常の半透明は奥から手前へ並べる。
     void DrawTranslucent(std::span<const Bullet> bullets);
 
 private:
+    /// blendMode が一致する光弾を集め、同じ描画呼び出しにまとめる。
     void DrawOrbs(std::span<const Bullet> bullets, BulletBlendMode blendMode);
     /// 同じ重ね方の弾を一回で HDR 描画先へ描く。Alpha は奥から手前へ並べてから渡す。
     void Draw(std::span<const BulletInstanceData> instances, BulletBlendMode blendMode);

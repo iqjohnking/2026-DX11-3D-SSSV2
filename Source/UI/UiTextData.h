@@ -71,6 +71,7 @@ enum class UiTextId
     PauseSkirtMotion,
     HudHealthLabel,
     HudJustEvade,
+    HudJustEvadeCounterReady,
     Count
 };
 

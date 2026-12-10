@@ -23,6 +23,8 @@ namespace
         case ActionState::AttackB: return ActionHintId::AttackB;
         case ActionState::AttackC: return ActionHintId::AttackC;
         case ActionState::AirAttack: return ActionHintId::AirAttack;
+        case ActionState::JustEvadeAttack:
+        case ActionState::AirJustEvadeAttack: return ActionHintId::JustEvadeCounter;
         case ActionState::HeavyAttack: return ActionHintId::HeavyAttack;
         case ActionState::AirHeavyAttack: return ActionHintId::AirHeavyAttack;
         case ActionState::JumpStart:
@@ -77,7 +79,10 @@ void LucianActionController::GetActionHints(const Input& input, std::vector<Acti
             }
             if (const std::optional<ActionHintId> hint = GetHintId(rule.Target, isGrounded))
             {
-                outHints.push_back({*hint, button});
+                if (*hint != ActionHintId::JustEvadeCounter || canStart)
+                {
+                    outHints.push_back({*hint, button});
+                }
             }
             break;
         }

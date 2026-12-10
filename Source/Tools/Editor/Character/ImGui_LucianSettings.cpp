@@ -14,6 +14,7 @@
 #include <imgui.h>
 
 #include "Audio/SoundDefinitionsLoader.h"
+#include "Camera/CameraManager.h"
 
 #include "Graphics/Device/Renderer.h"
 #include "Graphics/Particles/ParticleEffectLoader.h"
@@ -858,7 +859,7 @@ namespace
     }
 
     // 全動作で共用する運鏡の表。名前を変えると、参照している Camera: イベントの名前も書き換える。
-    bool DrawCameraShots(LucianActionSettingsSet& actionSettingsSet, LucianCharacter& character, const std::string& shotToEdit)
+    bool DrawCameraShots(LucianActionSettingsSet& actionSettingsSet, const std::string& shotToEdit)
     {
         const bool isJumpRequested = !shotToEdit.empty();
         if (isJumpRequested)
@@ -873,7 +874,7 @@ namespace
         }
         ImGui::PushID("CameraShots");
         ImGui::TextWrapped("Create and preview shared camera shots here. Use a Camera: Shot event to choose when a shot plays.");
-        std::map<std::string, LucianCameraShotSettings, std::less<>>& shots = actionSettingsSet.CameraShots;
+        std::map<std::string, CameraShotSettings, std::less<>>& shots = actionSettingsSet.CameraShots;
         static std::string s_SelectedName;
         static std::string s_NewName;
         if (isJumpRequested)
@@ -898,7 +899,7 @@ namespace
         }
         Text("Name", s_NewName);
         const bool isNewNameFree = !s_NewName.empty() && !shots.contains(s_NewName);
-        const std::map<std::string, LucianCameraShotSettings, std::less<>>::iterator selected = shots.find(s_SelectedName);
+        const std::map<std::string, CameraShotSettings, std::less<>>::iterator selected = shots.find(s_SelectedName);
         ImGui::BeginDisabled(!isNewNameFree);
         if (ImGui::Button("Add"))
         {
@@ -921,7 +922,7 @@ namespace
                     }
                 }
             }
-            std::map<std::string, LucianCameraShotSettings, std::less<>>::node_type node = shots.extract(selected);
+            std::map<std::string, CameraShotSettings, std::less<>>::node_type node = shots.extract(selected);
             node.key() = s_NewName;
             shots.insert(std::move(node));
             s_SelectedName = s_NewName;
@@ -930,7 +931,7 @@ namespace
         ImGui::EndDisabled();
         ImGui::EndDisabled();
 
-        const std::map<std::string, LucianCameraShotSettings, std::less<>>::iterator current = shots.find(s_SelectedName);
+        const std::map<std::string, CameraShotSettings, std::less<>>::iterator current = shots.find(s_SelectedName);
         if (current == shots.end())
         {
             ImGui::TextDisabled("Select a camera shot to edit, or type a name and Add.");
@@ -962,7 +963,7 @@ namespace
             return true;
         }
 
-        LucianCameraShotSettings& shot = current->second;
+        CameraShotSettings& shot = current->second;
         ImGui::Text("Editing: %s", current->first.c_str());
         ImGui::SeparatorText("Timing (game seconds)");
         isChanged |= Number("Blend in seconds", shot.BlendInSeconds);
@@ -1000,7 +1001,10 @@ namespace
         shot.Offset.PitchDegrees = std::clamp(shot.Offset.PitchDegrees, -88.0f, 88.0f);
         if (ImGui::Button("Preview"))
         {
-            character.PreviewCameraShot(shot);
+            if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+            {
+                cameras->StartShot(shot);
+            }
         }
         ImGui::SameLine();
         ImGui::TextDisabled("Plays this draft now (3D free camera only). Ending the current action ends it early.");
@@ -1332,6 +1336,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
     {
         for (int index = 0; index < static_cast<int>(std::size(kActionSettings)); ++index)
         {
+            if ((editor.ActionSettings.*kActionSettings[index].Settings).Phases.empty()) continue;
             if (ImGui::Selectable(kActionSettings[index].Name, index == s_SelectedActionIndex))
             {
                 s_SelectedActionIndex = index;
@@ -1392,6 +1397,15 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
             ImGui::TextColored(ImGui_SettingsBar::kWarningColor, "敵が落ち始めた後にも攻撃判定が開きます。後半の攻撃が外れる場合があります。");
         }
     }
+    if (&actionSettings == &editor.ActionSettings.AirJustEvadeAttack &&
+        ImGui::CollapsingHeader("Air counterattack pull", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        LucianAirCounterPullSettings& pull = editor.ActionSettings.AirCounterPull;
+        isChanged |= Number("Radius", pull.Radius);
+        isChanged |= Number("Pull distance", pull.Distance);
+        isChanged |= Number("Stop distance", pull.StopDistance);
+        isChanged |= Number("Pull seconds", pull.Seconds);
+    }
     if (ImGui::CollapsingHeader("Movement and input"))
     {
         ImGui::TextDisabled("Grayed-out fields are not read by this action.");
@@ -1407,7 +1421,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Min Duration Seconds", actionSettings.MinDurationSeconds);
         if (usage.IsDashCurveUsed)
         {
-            ImGui::SetItemTooltip("Shortest dash, and the only invincible part (also the Just Evade window on the ground). "
+            ImGui::SetItemTooltip("Shortest dash, and the only invincible part (also the Just Evade window). "
                 "Holding the dash button and a direction extends the dash up to the phase duration; the extension is not invincible.");
         }
         isChanged |= NumberIf(usage.IsDashCurveUsed, "Dash Attack Distance", actionSettings.DashAttackDistance);
@@ -1506,7 +1520,7 @@ void ImGui_LucianSettings::DrawActions(LucianSettingsEditor& editor, LucianChara
         isChanged |= DrawTransitions(editor.ActionSettings.FreeTransitions, nullptr);
         ImGui::PopID();
     }
-    isChanged |= DrawCameraShots(editor.ActionSettings, character, cameraShotToEdit);
+    isChanged |= DrawCameraShots(editor.ActionSettings, cameraShotToEdit);
     if (isChanged)
     {
         editor.IsActionSettingsModified = true;

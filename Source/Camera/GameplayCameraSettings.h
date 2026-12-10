@@ -39,6 +39,21 @@ struct CameraShotOffset
     float PitchDegrees = 0.0f;
 };
 
+/// 動作が始める運鏡。ゲーム時間で進み、混合はどちらも smoothstep。
+/// 維持時間が過ぎるか動作が終わると退出する。退出が 0 秒なら次の運鏡更新で重みが 0 になる。
+/// 前方回避からそのまま走る場合、IsHeldThroughRun の運鏡は走行終了まで保つ。
+struct CameraShotSettings
+{
+    CameraShotOffset Offset;
+    float BlendInSeconds = 0.0f;
+    float HoldSeconds = 0.0f;
+    // true なら HoldSeconds を使わず、Action が終わるまで維持する（精密回避のスローなど、長さが別の設定で決まる動作向け）。
+    bool IsHeldUntilActionEnd = false;
+    float BlendOutSeconds = 0.0f;
+    // 前方回避で開始した運鏡を、接続した走行が終わるまで維持する。
+    bool IsHeldThroughRun = false;
+};
+
 /// Medium と Heavy の命中で使う描画用カメラの揺れ。
 struct CameraShakeSettings
 {

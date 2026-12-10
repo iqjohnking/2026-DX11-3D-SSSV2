@@ -28,7 +28,6 @@ private:
         DirectX::SimpleMath::Vector3 LastStamp;
         std::optional<DirectX::SimpleMath::Vector3> LastDashContact;
         bool HasLastStamp = false;
-        bool WasGrounded = true;
     };
 
     static void UpdateCharacter(CharacterBase& character, State& state, const FootprintStepSettings& step, FootprintMap* map);

@@ -577,12 +577,12 @@ void LucianCharacter::Update(float deltaTime)
 // realDeltaTime は実時間（影響を受けない）。表示の残り時間や入力の計時に使う。
 void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
 {
+    GetMovement().BeginFrame();
+
     // ===== 1. 前提の確認 =====
     // 時間が不正なフレームは何もしない（位置を壊さないため）。
     if (!std::isfinite(gameDeltaTime) || gameDeltaTime < 0.0f ||
         !std::isfinite(realDeltaTime) || realDeltaTime < 0.0f) return;
-    // 運鏡はゲーム時間で進める。今回のイベントが始めた運鏡は次のフレームから重みを持つ。死亡中も退出を続ける。
-    m_CameraOffsets.UpdateShots(gameDeltaTime);
     // 死亡中は通常移動や重力を通さず、演出だけを進める。
     if (!IsAlive())
     {
@@ -734,6 +734,17 @@ LucianCharacter::ActionResult LucianCharacter::UpdateActionPresentation(const Lu
     return m_PresentationActionResult;
 }
 
+#if defined(_DEBUG)
+bool LucianCharacter::GetEditorModelBounds(BoundingBoxAABB& outBounds, Matrix& outWorld) const
+{
+    if (!m_Model) return false;
+    outBounds = m_Model->GetLocalBounds();
+    const Matrix hitWorld = m_ActionController.GetSpinAttackLeanWorld(GetHitModelWorld());
+    outWorld = hitWorld * GetDroneHoldSwayOffset(hitWorld);
+    return true;
+}
+#endif
+
 void LucianCharacter::Draw()
 {
     if (!m_Model || !m_Shader) return;
@@ -868,10 +879,7 @@ void LucianCharacter::OnFootprintContact(const Vector3& position, FootprintConta
     switch (contact)
     {
     case FootprintContact::Landing:
-        if (GetMovement().HasLandedThisFrame())
-        {
-            dust = m_LandingFootEffect.get();
-        }
+        dust = m_LandingFootEffect.get();
         break;
     case FootprintContact::PushOff:
         dust = m_DashFootEffect.get();
@@ -1181,7 +1189,41 @@ void LucianCharacter::UpdateAttackColliders()
 bool LucianCharacter::IsJustEvading() const
 {
     const ActionState state = m_ActionController.GetActionState();
-    return state == ActionState::JustEvade || state == ActionState::JustEvadeAttack;
+    return state == ActionState::JustEvade || state == ActionState::JustEvadeAttack || state == ActionState::AirJustEvadeAttack;
+}
+
+bool LucianCharacter::HasJustEvadeCounterTarget(bool isAirCounter) const
+{
+    const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
+    const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
+    if (!objects || !collision) return false;
+
+    Collider area;
+    area.type = ColliderType::Hitbox;
+    LucianAttackColliders::SetCounterAreaShape(area, isAirCounter, GetWorldPosition(), GetMovement().GetCapsule(), m_ActionSettings);
+    const Vector3 center = area.GetCenter();
+    for (const std::shared_ptr<ObjectBase>& object : objects->GetObjects())
+    {
+        if (!object || !object->IsActive()) continue;
+
+        for (const Collider& hurt : object->GetColliders())
+        {
+            if (!FindHitTarget(*object, area, hurt) || !IsColliding(area, hurt)) continue;
+
+            const Vector3 target = hurt.GetCenter();
+            if (isAirCounter)
+            {
+                float hitT = 1.0f;
+                if (collision->RaycastStage({center, target}, hitT) && hitT < 1.0f) continue;
+            }
+            else if (IsBlockedByStage(target))
+            {
+                continue;
+            }
+            return true;
+        }
+    }
+    return false;
 }
 
 void LucianCharacter::UpdateCombatColliders()
@@ -1190,7 +1232,9 @@ void LucianCharacter::UpdateCombatColliders()
     const ActionState actionState = m_ActionController.GetActionState();
     // 回避は最短の長さの間だけ無敵。伸ばした分は通常どおり被弾する。
     const bool isDashInvincible = IsAlive() && !m_AnimationController.IsPreviewing() && m_ActionController.IsDashInvincible();
-    const bool isGroundDash = actionState == ActionState::DashForward || actionState == ActionState::DashBackward;
+    const bool canJustEvade = actionState == ActionState::DashForward || actionState == ActionState::DashBackward ||
+        ((actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward) &&
+            !m_ActionSettings.AirJustEvadeAttack.Phases.empty());
     const bool isEvadeProtected = IsJustEvading() || m_PostEvadeInvincibilityRemainingSeconds > 0.0f;
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
@@ -1199,16 +1243,16 @@ void LucianCharacter::UpdateCombatColliders()
         hurt->IsEnabled = IsAlive() && !m_AnimationController.IsPreviewing() && !isDashInvincible && !isEvadeProtected &&
             !m_ActionController.IsHeavyRushing();
     }
-    // 精密回避は地上の回避の無敵の間だけ判定する（空中回避は精密回避を持たない）。
+    // 回避中の無敵時間だけ、精密回避の範囲を有効にする。
     if (Collider* just = FindCollider(m_JustEvadeColliderId))
     {
         just->sphere = {(capsule.StartPoint + capsule.EndPoint) * 0.5f, capsule.Radius * m_JustEvadeSettings.RadiusScale};
-        just->IsEnabled = isGroundDash && isDashInvincible;
+        just->IsEnabled = canJustEvade && isDashInvincible;
     }
     if (Collider* justStart = FindCollider(m_JustEvadeStartColliderId))
     {
-        const std::optional<BoundingCapsule>& startCapsule = m_ActionController.GetGroundDashStartCapsule();
-        justStart->IsEnabled = isGroundDash && isDashInvincible && startCapsule.has_value();
+        const std::optional<BoundingCapsule>& startCapsule = m_ActionController.GetDashStartCapsule();
+        justStart->IsEnabled = canJustEvade && isDashInvincible && startCapsule.has_value();
         if (justStart->IsEnabled)
         {
             justStart->capsule = *startCapsule;
@@ -1244,7 +1288,7 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
 {
     const bool isStartSensor = event.OwnColliderId == m_JustEvadeStartColliderId;
     if ((!isStartSensor && event.OwnColliderId != m_JustEvadeColliderId) || event.OtherCollider.type != ColliderType::Hitbox) return;
-    if (isStartSensor && (!m_ActionController.GetGroundDashStartCapsule().has_value() || !m_ActionController.IsDashInvincible())) return;
+    if (isStartSensor && (!m_ActionController.GetDashStartCapsule().has_value() || !m_ActionController.IsDashInvincible())) return;
 
     const std::uint64_t actionId = m_ActionController.GetActionInstanceId();
     // 一回の回避で複数の弾に触れても、成功演出・イベントは一度だけ。
@@ -1296,7 +1340,18 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
 
     HitTargetRecord& hitTargets = m_AttackColliders.GetHitTargets(m_ActionController.GetActionInstanceId());
     if (hitTargets.Contains(other.GetId())) return;
-    if (IsBlockedByStage(targetCenter)) return;
+    if (m_ActionController.GetActionState() == ActionState::AirJustEvadeAttack && hitKind == HitKind::Area)
+    {
+        // 引き寄せ中の敵には、まだ連続斬りを当てない。
+        if (character->GetMovement().IsPullActive()) return;
+
+        float hitT = 1.0f;
+        if (CollisionSystem::GetInstance()->RaycastStage({ownCollider.GetCenter(), targetCenter}, hitT) && hitT < 1.0f) return;
+    }
+    else if (IsBlockedByStage(targetCenter))
+    {
+        return;
+    }
 
     hitTargets.Add(other.GetId());
     // 方向は命中時に確定する。剣は自身の前方、範囲攻撃は自身から相手への向き。

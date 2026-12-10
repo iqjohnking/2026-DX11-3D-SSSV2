@@ -68,7 +68,11 @@ cbuffer FootprintBuffer : register(b12)
     float FootprintDepth;
     float FootprintRimHeight;
     float FootprintDarken;
+#if defined(FOOTPRINT_GIZMO)
+    float FootprintDebugCoverage;
+#else
     float FootprintPadding;
+#endif
 };
 
 // 足跡の高さ（m）。縁は凹みの中では消し、溝の内側に盛り上がりを残さない。
@@ -260,6 +264,19 @@ float4 main(in PixelInput input) : SV_Target
     if (FootprintWindowSize > 0.0f)
     {
         float2 footprintUv = (input.WorldPosition.xz - FootprintOrigin) / FootprintWindowSize;
+#if defined(FOOTPRINT_GIZMO)
+        if (FootprintDebugCoverage > 0.0f)
+        {
+            // 地形に沿って更新範囲の内側に枠を描く。
+            const float kBorderWidth = 0.22f;
+            float2 distanceToSides = min(footprintUv, 1.0f - footprintUv) * FootprintWindowSize;
+            float distanceToEdge = min(distanceToSides.x, distanceToSides.y);
+            if (distanceToEdge >= 0.0f && distanceToEdge < kBorderWidth)
+            {
+                return float4(1.0f, 0.05f, 1.0f, 1.0f);
+            }
+        }
+#endif
         float2 footprintEdge = abs(footprintUv - 0.5f) * 2.0f;
         float footprintFade = 1.0f - smoothstep(0.85f, 0.98f, max(footprintEdge.x, footprintEdge.y));
         if (footprintFade > 0.0f)

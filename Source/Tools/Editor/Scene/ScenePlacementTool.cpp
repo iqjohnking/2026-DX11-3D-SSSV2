@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include <DirectXCollision.h>
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -334,6 +335,7 @@ namespace
         case SceneObjectType::Lucian:
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
+        case SceneObjectType::EnemyRobotFlying:
             break;
         }
         return collider;
@@ -349,35 +351,31 @@ namespace
             const std::shared_ptr<ObjectBase> object = objects.FindObject(entry.Id);
             if (!object || !object->IsActive()) continue;
 
-            if (entry.Type == SceneObjectType::StageBuilding && !entry.IsCollisionEnabled)
-            {
-                // 衝突形状を読み込まない建物は、配置プレビューと同じモデルの外枠で選ぶ。
-                SceneObjectDefinition preview = entry;
-                preview.InitialTransform = object->GetWorldTransform();
-                const Collider bounds = MakePreviewCollider(preview);
-                float hitT = 1.0f;
-                if (IntersectSegment(ray, bounds, hitT) && hitT < nearest)
-                {
-                    nearest = hitT;
-                    selectedId = entry.Id;
-                }
-                continue;
-            }
-
             // シミュレーションを止めていても、編集後の親の姿勢で選択する。
             object->SynchronizeInheritedTransform();
+            bool hasSelectableCollider = false;
             for (const Collider& collider : object->GetColliders())
             {
-                // 無効にした地形の形状も、エディターの選択には使う。
-                if (!collider.IsEnabled && entry.IsCollisionEnabled) continue;
-                if (collider.type == ColliderType::Hitbox || collider.type == ColliderType::Hurtbox) continue;
+                if (!ScenePlacementTool::IsSelectableCollider(collider)) continue;
 
+                hasSelectableCollider = true;
                 float hitT = 1.0f;
                 if (IntersectSegment(ray, collider, hitT) && hitT < nearest)
                 {
                     nearest = hitT;
                     selectedId = entry.Id;
                 }
+            }
+
+            if (hasSelectableCollider) continue;
+
+            const std::optional<BoundingBoxOBB> bounds = ScenePlacementTool::GetModelSelectionBounds(*object);
+            if (!bounds) continue;
+            float hitT = 1.0f;
+            if (CollisionSegmentOBB(ray, *bounds, &hitT) && hitT < nearest)
+            {
+                nearest = hitT;
+                selectedId = entry.Id;
             }
         }
         return selectedId;
@@ -795,4 +793,29 @@ void ScenePlacementTool::UpdateObjectDrag(SceneEditor& editor, const Camera& cam
         editor.UpdateObject(preview, error);
         editor.SetMessage(error);
     }
+}
+
+bool ScenePlacementTool::IsSelectableCollider(const Collider& collider)
+{
+    // 有効状態にかかわらず、選択に使うのは本体と地形の形状だけ。
+    return collider.shape != ColliderShape::None &&
+        (collider.type == ColliderType::Body || collider.type == ColliderType::Stage);
+}
+
+std::optional<BoundingBoxOBB> ScenePlacementTool::GetModelSelectionBounds(const ObjectBase& object)
+{
+    BoundingBoxAABB localBounds;
+    Matrix modelWorld;
+    if (!object.GetEditorModelBounds(localBounds, modelWorld)) return std::nullopt;
+
+    // モデルの外枠を物体の回転軸に合わせる。
+    const Vector3 size = localBounds.Max - localBounds.Min;
+    const DirectX::BoundingBox localBox{(localBounds.Min + localBounds.Max) * 0.5f, size * 0.5f};
+    const Transform transform = object.GetWorldTransform();
+    const Matrix rotation = transform.GetRotationMatrix();
+    DirectX::BoundingBox alignedBox;
+    localBox.Transform(alignedBox, modelWorld * rotation.Transpose());
+    const Vector3 center = Vector3::Transform(alignedBox.Center, rotation);
+    const Vector3 alignedSize = Vector3(alignedBox.Extents) * 2.0f;
+    return SetOBB(transform.GetRotation(), center, alignedSize.x, alignedSize.y, alignedSize.z);
 }

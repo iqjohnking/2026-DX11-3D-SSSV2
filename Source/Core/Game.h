@@ -76,6 +76,7 @@ public:
     HRESULT Resize(UINT width, UINT height);
     bool HasOutputTarget() const;
     bool IsMouseLookActive() const;
+    /// ポーズメニューの設定で HUD の表示が許可されていれば true。メニューがなければ表示する。
     bool IsHudVisible() const;
 #if defined(_DEBUG)
     bool IsToolUIVisible() const;
@@ -99,6 +100,9 @@ public:
     BulletManager& GetBulletManager() { return *m_BulletManager; }
     ShadowMapPass& GetShadowMapPass() { return m_ShadowMapPass; }
     const FootprintSettings& GetFootprintSettings() const { return m_FootprintMap.GetSettings(); }
+#if defined(_DEBUG)
+    const FootprintMap& GetFootprintMap() const { return m_FootprintMap; }
+#endif
     ToneMappingPass& GetToneMappingPass() { return m_PostProcess.GetToneMappingPass(); }
     PostProcessPipeline& GetPostProcessPipeline() { return m_PostProcess; }
     SceneDefinitionApplier& GetSceneDefinitionApplier() { return m_SceneDefinitionApplier; }
@@ -144,6 +148,7 @@ private:
     // 主役へこのフレームの操作可否とカメラを渡し、世界の時間倍率を返す。
     float PreparePlayer(ControlMode controlMode, bool isGameplayActive, bool isHitStopFrame);
 #if defined(_DEBUG)
+    /// 更新後の状態でツールバーを描き、編集モードの切り替えや配置操作の要求を反映する。
     void DrawToolLayout(ControlMode controlMode);
 #endif
     // Draw から呼ぶ順。

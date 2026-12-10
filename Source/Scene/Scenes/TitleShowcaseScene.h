@@ -4,7 +4,7 @@
 #include "Scene/SceneBase.h"
 #include "Scene/Definition/SceneDefinition.h"
 #include "Scene/Scenes/TitleShowcaseSettings.h"
-#include "Graphics/UI/PauseMenuRenderer.h"
+#include "UI/Title/TitleShowcaseUIManager.h"
 
 class LucianCharacter;
 
@@ -18,6 +18,7 @@ public:
     bool Initialize(Game& game, std::string& error) override;
     bool IsGameplayActive() const override { return false; }
     void Update(Game& game, float deltaTime) override;
+    void UpdateUI(float realDeltaTime) override;
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
 
@@ -27,8 +28,7 @@ private:
     void BeginPerformance(LucianCharacter& player);
     void UpdateCamera(const LucianCharacter& player, float realDeltaTime);
     TitleShowcaseSettings m_Settings;
-    PauseMenuRenderer m_OpeningOverlay;
-    float m_OpeningElapsedSeconds = 0.0f;
+    TitleShowcaseUIManager m_UIManager;
     SceneDefinition m_Definition;
     std::weak_ptr<LucianCharacter> m_Player;
     Transform m_InitialTransform;

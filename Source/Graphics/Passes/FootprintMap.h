@@ -43,8 +43,15 @@ public:
     /// 表示を切ったときは前フレームの画像と範囲を外す。足跡自体は保持する。
     void Bind(Renderer& renderer, bool isDrawingEnabled) const;
 
+#if defined(_DEBUG)
+    void SetDebugCoverageVisible(bool isVisible) { m_IsDebugCoverageVisible = isVisible; }
+    unsigned int GetDebugUpdateCount() const { return m_DebugUpdateCount; }
+    int GetDebugCurrentIndex() const { return m_Current; }
+    ID3D11ShaderResourceView* GetDebugTexture(int index) const { return m_Views[index].Get(); }
+#endif
+
 private:
-    static constexpr int kResolution = 1024;
+    static constexpr int kResolution = 512;
     // 一回の更新で押す凹みの上限。HLSL の Stamps[32] と同じ。残りは次のフレームへ回す。
     static constexpr int kMaxStampsPerUpdate = 32;
     HRESULT EnsureResources(Renderer& renderer);
@@ -62,4 +69,8 @@ private:
     std::array<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>, 2> m_Views;
     int m_Current = 0;
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_TerrainBuffer;
+#if defined(_DEBUG)
+    unsigned int m_DebugUpdateCount = 0;
+    bool m_IsDebugCoverageVisible = false;
+#endif
 };

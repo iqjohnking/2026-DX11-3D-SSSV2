@@ -10,7 +10,8 @@
 namespace LucianActionSettingsLoader
 {
     /// legacyCounter は旧形式（版 10）の根にあった justEvadeAttack。新形式では null。
-    LucianActionSettingsSet Read(const nlohmann::json& document, const nlohmann::json& legacyCounter, const std::string& context);
+    LucianActionSettingsSet Read(const nlohmann::json& document, const nlohmann::json& legacyCounter, bool isAirCounterRequired,
+        const std::string& context);
 #if defined(_DEBUG)
     /// 動作の設定、通常時の接続規則、運鏡を JSON に書く。動作と各段階の共通値は defaults を使う。
     void Write(nlohmann::ordered_json& document, const LucianActionSettingsSet& actionSettingsSet);

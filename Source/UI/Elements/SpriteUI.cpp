@@ -1,6 +1,18 @@
 ﻿#include "UI/Elements/SpriteUI.h"
 
+#include <algorithm>
+
 using namespace DirectX::SimpleMath;
+
+bool SpriteUI::FitToViewport(float width, float height, float aspectRatio)
+{
+    const float fittedWidth = std::min(width, height * aspectRatio);
+    const float fittedHeight = fittedWidth / aspectRatio;
+    if (!SetSize({fittedWidth, fittedHeight})) return false;
+
+    SetWorldPosition({(width - fittedWidth) * 0.5f, (height - fittedHeight) * 0.5f, 0.0f});
+    return true;
+}
 
 void SpriteUI::Draw()
 {

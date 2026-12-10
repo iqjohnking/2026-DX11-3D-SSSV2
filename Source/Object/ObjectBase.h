@@ -111,6 +111,10 @@ public:
     Transform GetWorldTransform() const { return m_Transform.GetWorldTransform(); }
     DirectX::SimpleMath::Matrix GetWorldMatrix() const { return m_Transform.GetWorldMatrix(); }
     DirectX::SimpleMath::Vector3 GetWorldPosition() const { return m_Transform.GetWorldPosition(); }
+#if defined(_DEBUG)
+    /// 選択用にモデルのローカル外枠と描画行列を返す。
+    virtual bool GetEditorModelBounds(BoundingBoxAABB&, DirectX::SimpleMath::Matrix&) const { return false; }
+#endif
     virtual DirectX::SimpleMath::Vector3 GetRenderSortPosition() const { return GetWorldPosition(); }
     DirectX::SimpleMath::Vector3 GetWorldRotation() const { return GetWorldTransform().GetRotation(); }
     DirectX::SimpleMath::Vector3 GetWorldScale() const { return GetWorldTransform().GetScale(); }

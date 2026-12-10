@@ -27,9 +27,11 @@ class ObjectManager;
 class EnemyRobotBase : public EnemyBase
 {
 public:
+    enum class Variant { Melee, Ranged, Flying };
+    bool IsFlying() const { return m_Variant == Variant::Flying; }
     void SetDefeatListener(std::function<void(std::uint64_t)> listener) { m_DefeatListener = std::move(listener); }
     /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。
-    static bool PreloadResources(bool isMelee, const std::atomic_bool& cancelled, std::string& error);
+    static bool PreloadResources(Variant variant, const std::atomic_bool& cancelled, std::string& error);
     ModelAppearance& GetModelAppearance() { return m_Appearance; }
     const ModelAppearance& GetModelAppearance() const { return m_Appearance; }
     using ActionState = EnemyRobotActionState;
@@ -52,12 +54,15 @@ public:
     void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f) override;
     void Draw() override;
     void DrawShadow() override;
+#if defined(_DEBUG)
+    bool GetEditorModelBounds(BoundingBoxAABB& outBounds, DirectX::SimpleMath::Matrix& outWorld) const override;
+#endif
     /// 敵は避障・遮蔽・距離フェードの対象なので、カメラ設定と遮蔽の不透明度を持つ。
     CameraInteractionState* GetCameraInteractionState() override { return &m_CameraInteraction; }
 
 protected:
     // 最大体力は Initialize で設定ファイルから設定する。
-    explicit EnemyRobotBase(bool isMelee);
+    explicit EnemyRobotBase(Variant variant);
     /// 派生側で設定を読み、必要な資源を確認する。共通の初期化はこの後に行う。
     virtual bool InitializeVariant(EnemyRobotData& outData, std::string& error) = 0;
     // 骨格とアニメーションが揃った後に、派生型のモデル用エフェクトを初期化する。
@@ -77,7 +82,9 @@ private:
     void UpdateBodyAndHurtColliders();
     void FinishDeath();
     CameraInteractionState m_CameraInteraction;
-    const bool m_IsMelee;
+    const Variant m_Variant;
+    float m_HoverHeight = 0.0f;
+    float m_HoverReturnSpeed = 0.0f;
     // Animator が借用する骨格を、再生状態より長く保持する。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;

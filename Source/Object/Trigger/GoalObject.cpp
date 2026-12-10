@@ -40,6 +40,15 @@ void GoalObject::Update(float)
     UpdateTrigger();
 }
 
+#if defined(_DEBUG)
+bool GoalObject::GetEditorModelBounds(BoundingBoxAABB& outBounds, Matrix& outWorld) const
+{
+    if (!m_Visual.GetEditorModelBounds(outBounds, outWorld)) return false;
+    outWorld = GetWorldMatrix();
+    return true;
+}
+#endif
+
 void GoalObject::Draw()
 {
     m_Visual.DrawAt(GetWorldMatrix(), FindCollider(m_TriggerId));

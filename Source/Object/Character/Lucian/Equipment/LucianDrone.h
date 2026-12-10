@@ -23,7 +23,8 @@ struct AlphaDitherParams;
 struct LucianDroneShootingSettings
 {
     float IntervalSeconds = 0.0f;
-    std::string BulletStyle; // 空なら子機の球モデルを使う。
+    /// 弾の外見の名前。空なら子機の球モデルを使う。
+    std::string BulletStyle;
     float BulletSpeed = 0.0f;
     float BulletLifetimeSeconds = 0.0f;
     float BulletRadius = 0.0f;
@@ -129,6 +130,7 @@ public:
     bool TryToggleContinuousFire();
     /// Program 射撃は未実装のため false を返す。
     bool TryFireProgram();
+    /// 発射間隔を deltaTime 秒だけ進め、連射中なら発射時に faction を弾へ渡す。
     void UpdateShooting(CharacterFaction faction, float deltaTime);
     void StopFiring() { m_IsContinuousFireEnabled = false; }
     bool IsContinuousFireEnabled() const { return m_IsContinuousFireEnabled; }

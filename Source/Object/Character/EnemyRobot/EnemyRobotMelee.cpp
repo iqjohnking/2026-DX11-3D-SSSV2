@@ -30,7 +30,7 @@ namespace
 // ===== 初期化 =====
 
 EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
-    : EnemyRobotBase(true), m_ActionController(*this), m_AIController(*this, GetActionController(), std::move(target))
+    : EnemyRobotBase(Variant::Melee), m_ActionController(*this), m_AIController(*this, GetActionController(), std::move(target))
 {
     Collider attack;
     attack.type = ColliderType::Hitbox;
@@ -43,7 +43,7 @@ EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
 
 bool EnemyRobotMelee::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
-    if (!EnemyRobotBase::PreloadResources(true, cancelled, error)) return false;
+    if (!EnemyRobotBase::PreloadResources(Variant::Melee, cancelled, error)) return false;
     if (!ParticleEffectLoader::Preload(kElectricArcEffect, cancelled, error)) return false;
     if (!ParticleEffectLoader::Preload(kElectricChargeEffect, cancelled, error)) return false;
     return ParticleEffectLoader::Preload("RobotElectricDischarge", cancelled, error);

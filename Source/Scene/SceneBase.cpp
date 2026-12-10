@@ -1,7 +1,5 @@
 ﻿#include "Scene/SceneBase.h"
 
-#include <algorithm>
-
 #include "Core/Game.h"
 
 #include "Graphics/Device/Renderer.h"
@@ -39,7 +37,7 @@ void SceneBase::Update(Game& game, float deltaTime)
         {
             const float width = static_cast<float>(renderer->GetWidth());
             const float height = static_cast<float>(renderer->GetHeight());
-            SetBackgroundLayout(*background, width, height);
+            background->FitToViewport(width, height, m_BackgroundAspectRatio);
             if (const std::shared_ptr<SpriteUI> fill = m_BackgroundFill.lock())
             {
                 fill->SetSize({width, height});
@@ -76,7 +74,7 @@ bool SceneBase::InitializeBackground(const std::string& texturePath, bool isOpaq
     const float width = static_cast<float>(renderer->GetWidth());
     const float height = static_cast<float>(renderer->GetHeight());
     m_BackgroundAspectRatio = static_cast<float>(texture->GetWidth()) / static_cast<float>(texture->GetHeight());
-    if (!SetBackgroundLayout(*sprite, width, height))
+    if (!sprite->FitToViewport(width, height, m_BackgroundAspectRatio))
     {
         error = "Scene background size is invalid.";
         return false;
@@ -102,15 +100,5 @@ bool SceneBase::InitializeBackground(const std::string& texturePath, bool isOpaq
     }
     objects->Add(sprite);
     m_Background = sprite;
-    return true;
-}
-
-bool SceneBase::SetBackgroundLayout(SpriteUI& sprite, float width, float height) const
-{
-    // 画像の縦横比を保って画面中央に配置する。
-    const float fittedWidth = std::min(width, height * m_BackgroundAspectRatio);
-    const float fittedHeight = fittedWidth / m_BackgroundAspectRatio;
-    if (!sprite.SetSize({fittedWidth, fittedHeight})) return false;
-    sprite.SetWorldPosition({(width - fittedWidth) * 0.5f, (height - fittedHeight) * 0.5f, 0.0f});
     return true;
 }

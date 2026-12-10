@@ -54,13 +54,14 @@ namespace LucianActionTable
         {"Dead", &LucianActionSettingsSet::Dead, true},
         {"JustEvade", &LucianActionSettingsSet::JustEvade, true},
         {"JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true},
+        {"AirJustEvadeAttack", &LucianActionSettingsSet::AirJustEvadeAttack, false},
     };
 
     // ===== 攻撃判定の形 =====
     /// Sword は剣身のカプセル。SpinArea は体の高さの縦カプセル、CounterArea は足元を中心とする縦カプセル（大きさは反撃の浮遊設定）。
     /// 本体の剣を振る形（Sword・SpinArea）だけが剣の軌跡を引く。範囲の形は判定窓を開くたびに命中記録を消し、多段で当たる。
-    enum class LucianAttackShape { None, Sword, SpinArea, CounterArea };
-    constexpr bool IsAreaShape(LucianAttackShape shape) { return shape == LucianAttackShape::SpinArea || shape == LucianAttackShape::CounterArea; }
+    enum class LucianAttackShape { None, Sword, SpinArea, CounterArea, AirCounterArea };
+    constexpr bool IsAreaShape(LucianAttackShape shape) { return shape == LucianAttackShape::SpinArea || shape == LucianAttackShape::CounterArea || shape == LucianAttackShape::AirCounterArea; }
     constexpr bool IsSwordSwung(LucianAttackShape shape) { return shape == LucianAttackShape::Sword || shape == LucianAttackShape::SpinArea; }
 
     // ===== Action状態（LucianActionState と同じ順で、全ての値を一行ずつ） =====
@@ -103,11 +104,12 @@ namespace LucianActionTable
         {LucianActionState::DroneHold,        "DroneHold",        &LucianActionSettingsSet::DroneHold,        true,  true,  LucianAttackShape::None, true},
         {LucianActionState::SelfDestruct,   "SelfDestruct",   nullptr,                                  false, false, LucianAttackShape::None, false},
         {LucianActionState::Dead,           "Dead",           &LucianActionSettingsSet::Dead,                                  false, false, LucianAttackShape::None, false},
-        {LucianActionState::JustEvade, "JustEvade", &LucianActionSettingsSet::JustEvade, true, false, LucianAttackShape::None, true},
+        {LucianActionState::JustEvade, "JustEvade", &LucianActionSettingsSet::JustEvade, true, true, LucianAttackShape::None, true},
         {LucianActionState::JustEvadeAttack, "JustEvadeAttack", &LucianActionSettingsSet::JustEvadeAttack, true, true, LucianAttackShape::CounterArea, true},
         {LucianActionState::Run, "Run", &LucianActionSettingsSet::Run, false, false, LucianAttackShape::None, true},
         {LucianActionState::AirDashForward, "AirDashForward", &LucianActionSettingsSet::AirDashForward, true, true, LucianAttackShape::None, true},
         {LucianActionState::AirDashBackward, "AirDashBackward", &LucianActionSettingsSet::AirDashBackward, true, true, LucianAttackShape::None, true},
+        {LucianActionState::AirJustEvadeAttack, "AirJustEvadeAttack", &LucianActionSettingsSet::AirJustEvadeAttack, true, true, LucianAttackShape::AirCounterArea, true},
     };
 
     // ===== Animation（LucianAnimationState と同じ順で、全ての値を一行ずつ） =====
