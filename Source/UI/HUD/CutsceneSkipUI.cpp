@@ -43,7 +43,7 @@ void CutsceneSkipUI::DrawPrompt(Renderer& renderer, GamepadIcons& icons, const U
         if (!deniedElapsed || *deniedElapsed >= settings.ShakeSeconds) return;
         const float decay = 1.0f - *deniedElapsed / settings.ShakeSeconds;
         center.x += std::sin(DirectX::XM_2PI * settings.ShakeFrequency * *deniedElapsed) * settings.ShakeDistance * decay * scale;
-        icons.DrawInput("menuConfirm", center, settings.IconSize * scale, decay);
+        icons.DrawInput("cutsceneSkip", center, settings.IconSize * scale, decay);
         const float size = settings.CrossSize * scale;
         Color color = ColorSpace::SrgbToLinear(settings.CrossColor);
         color.w *= decay;
@@ -57,7 +57,7 @@ void CutsceneSkipUI::DrawPrompt(Renderer& renderer, GamepadIcons& icons, const U
     const float opacity = std::clamp(1.0f - fadeElapsed / settings.PromptFadeSeconds, 0.0f, 1.0f);
     if (opacity <= 0.0f) return;
 
-    icons.DrawInput("menuConfirm", center, settings.IconSize * scale, opacity);
+    icons.DrawInput("cutsceneSkip", center, settings.IconSize * scale, opacity);
     // 上から時計回りに点を並べ、長押しの割合だけ明るくする。
     const int litCount = static_cast<int>(std::clamp(holdProgress, 0.0f, 1.0f) * static_cast<float>(settings.RingDotCount));
     const float dotSize = settings.RingDotSize * scale;

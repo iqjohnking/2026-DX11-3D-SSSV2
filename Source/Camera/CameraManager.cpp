@@ -10,7 +10,6 @@
 #include "Camera/CameraCollisionQuery.h"
 #include "Camera/CameraInteractionState.h"
 #include "Camera/GameplayCameraController.h"
-#include "Camera/VictoryCameraController.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/ObjectManager.h"
@@ -64,7 +63,7 @@ bool CameraManager::ApplyAreaCameraSettings(const AreaCameraSettings& settings)
 bool CameraManager::SetEditorCameraEnabled(bool isEnabled)
 {
     if (IsEditorCameraActive() == isEnabled) return true;
-    if (!m_Objects || IsVictoryCameraActive() || IsPhotoModeActive()) return false;
+    if (!m_Objects || m_SavedCutsceneCamera || IsPhotoModeActive()) return false;
 
     if (isEnabled)
     {
@@ -135,21 +134,6 @@ bool CameraManager::BeginCutscene()
 
     // 通常の追従状態を止め、表示用カメラだけ演出に渡す。
     m_SavedCutsceneCamera = m_Camera;
-    ClearHitShake();
-    return true;
-}
-
-bool CameraManager::BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings)
-{
-#if defined(_DEBUG)
-    if (IsEditorCameraActive()) SetEditorCameraEnabled(false);
-#endif
-    std::unique_ptr<VictoryCameraController> controller = std::make_unique<VictoryCameraController>();
-    if (!controller->Initialize(m_Camera, playerWorld, settings)) return false;
-
-    EndPhotoMode();
-    m_CameraController = std::move(controller);
-
     ClearHitShake();
     return true;
 }
@@ -298,22 +282,6 @@ void CameraManager::EndCutscene()
     m_SavedCutsceneCamera.reset();
 }
 
-void CameraManager::CancelVictory()
-{
-    if (IsVictoryCameraActive() && !SelectCameraController())
-    {
-        OutputDebugStringA("Failed to restore the gameplay camera.\n");
-    }
-}
-
-void CameraManager::FinishVictory()
-{
-    if (VictoryCameraController* controller = dynamic_cast<VictoryCameraController*>(m_CameraController.get()))
-    {
-        controller->Finish();
-    }
-}
-
 // ===== 細部 =====
 
 std::optional<float> CameraManager::GetGameplayMovementYaw() const
@@ -414,21 +382,10 @@ const CameraShakeSettings::Profile& CameraManager::GetHitShakeProfile(HitStrengt
     return m_GameplayCameraSettings.HitShake.Medium;
 }
 
-bool CameraManager::IsVictoryCameraActive() const
-{
-    return dynamic_cast<const VictoryCameraController*>(m_CameraController.get()) != nullptr;
-}
-
-bool CameraManager::IsVictoryFinished() const
-{
-    const VictoryCameraController* controller = dynamic_cast<const VictoryCameraController*>(m_CameraController.get());
-    return controller && controller->IsFinished();
-}
-
 bool CameraManager::IsGameplayCameraActive() const
 {
 #if defined(_DEBUG)
     if (IsEditorCameraActive()) return false;
 #endif
-    return m_Objects && !m_SavedCutsceneCamera && !IsVictoryCameraActive() && !IsPhotoModeActive();
+    return m_Objects && !m_SavedCutsceneCamera && !IsPhotoModeActive();
 }

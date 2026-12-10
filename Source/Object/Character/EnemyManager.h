@@ -1,0 +1,59 @@
+﻿#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+#include "Object/Character/EnemyRobot/EnemyRobotBase.h"
+
+class BulletManager;
+class ObjectManager;
+class Transform;
+
+/// 一つの世界の敵を生成・登録・削除する。世界（World）が持ち、場面の切り替えで世界ごと作り直す。
+/// 敵の生成はすべてここを通す（配置の読み込み、編集、演出）。敵の本体は ObjectManager と共同で持つ。
+class EnemyManager final
+{
+public:
+    struct Entry
+    {
+        /// 生成時に付けた名前。配置の id や演出が敵を探すのに使う。空でもよい。
+        std::string Id;
+        std::shared_ptr<EnemyRobotBase> Enemy;
+    };
+    /// enemyId は打倒された敵のオブジェクト番号、id は生成時の名前。
+    using DefeatListener = std::function<void(std::uint64_t enemyId, const std::string& id)>;
+
+    EnemyManager(ObjectManager& objects, BulletManager& bullets);
+    EnemyManager(const EnemyManager&) = delete;
+    EnemyManager& operator=(const EnemyManager&) = delete;
+
+    /// 敵を作って初期化し、世界へ追加する。失敗時は nullptr を返し、error に理由を入れる。
+    std::shared_ptr<EnemyRobotBase> Spawn(const std::string& id, EnemyRobotBase::Variant variant,
+        std::weak_ptr<CharacterBase> target, const Transform& world, std::string& error);
+    /// 世界から取り除く。一覧からは EndFrame で外れる。
+    void Remove(EnemyRobotBase& enemy);
+    /// 名前で探す。削除待ちの敵は返さない。
+    std::shared_ptr<EnemyRobotBase> Find(const std::string& id) const;
+    /// 登録中の敵。削除待ちの敵も EndFrame までは含むため、使う側で IsDestroyRequested を確かめる。
+    const std::vector<Entry>& GetEntries() const { return m_Entries; }
+
+    /// 打倒の通知先を一つ設定する。既に生成した敵にも効く。
+    void SetDefeatListener(DefeatListener listener) { m_DefeatListener = std::move(listener); }
+    /// false にすると全ての敵の行動を中断して AI を止める。後から生成した敵にも同じ状態を適用する。
+    void SetCombatEnabled(bool isEnabled);
+    bool IsCombatEnabled() const { return m_IsCombatEnabled; }
+    /// 名前の敵に行動を始めさせる。敵がいないか、今は始められない行動なら false。
+    bool Command(const std::string& id, EnemyRobotBase::ActionState state);
+
+    /// ObjectManager が削除を反映した後に呼び、消えた敵を一覧から外す。
+    void EndFrame();
+
+private:
+    ObjectManager& m_Objects;
+    BulletManager& m_Bullets;
+    std::vector<Entry> m_Entries;
+    DefeatListener m_DefeatListener;
+    bool m_IsCombatEnabled = true;
+};

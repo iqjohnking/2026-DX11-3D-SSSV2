@@ -1,0 +1,72 @@
+﻿#pragma once
+
+#include <SimpleMath.h>
+#include <algorithm>
+#include <string>
+#include <vector>
+
+/// 時刻 Start から BlendSeconds かけて移る構図。0 秒は切り替え。
+struct CutsceneShot
+{
+    enum class Kind { View, Player, Gameplay };
+    float Start = 0.0f;
+    float BlendSeconds = 0.0f;
+    /// View は世界座標、Player は開始時のプレイヤーから見た座標。Gameplay は演出前の視点へ戻すので使わない。
+    Kind Type = Kind::View;
+    DirectX::SimpleMath::Vector3 Position{};
+    DirectX::SimpleMath::Vector3 Target{};
+
+    bool operator==(const CutsceneShot&) const = default;
+};
+
+/// 時刻 Start から Seconds かけて画面の覆いを Alpha（0〜1）にする。
+struct CutsceneFade
+{
+    float Start = 0.0f;
+    float Seconds = 0.0f;
+    float Alpha = 0.0f;
+
+    bool operator==(const CutsceneFade&) const = default;
+};
+
+/// 時刻 Start に一度だけ起こす出来事。
+struct CutsceneEvent
+{
+    enum class Kind { OpenDoor, PlayerVictory, PlaySound, BgmDucking };
+    float Start = 0.0f;
+    Kind Type = Kind::OpenDoor;
+    /// OpenDoor は扉の id、PlayerVictory はアニメーション名、PlaySound は音の名前。
+    std::string Name;
+    /// PlayerVictory の切り替え秒数、BgmDucking の倍率（0〜1）。
+    float Value = 0.0f;
+    /// PlayerVictory の再生速度。
+    float Speed = 1.0f;
+
+    bool operator==(const CutsceneEvent&) const = default;
+};
+
+/// assets/cutscene/<Id>.json の一本の演出。各列は Start の順に並ぶ。
+struct CutsceneDefinition
+{
+    std::string Id;
+    bool IsSkippable = true;
+    float DurationSeconds = 1.0f;
+    /// 空でなければ再生する BGM。演出の時計はこの曲の再生位置になる。空なら実時間。
+    std::string Music;
+    /// true なら終わった後もカメラ・BGM の下げ・戦闘停止を残す（勝利用）。false なら演出前へ戻す。
+    bool IsResultKept = false;
+    std::vector<CutsceneShot> Shots;
+    std::vector<CutsceneFade> Fades;
+    std::vector<CutsceneEvent> Events;
+
+    bool operator==(const CutsceneDefinition&) const = default;
+};
+
+/// 各列を Start の順にそろえる。同じ時刻は書いた順を保つ。再生はこの順を前提にする。
+inline void SortByStart(CutsceneDefinition& definition)
+{
+    const auto byStart = [](const auto& left, const auto& right) { return left.Start < right.Start; };
+    std::stable_sort(definition.Shots.begin(), definition.Shots.end(), byStart);
+    std::stable_sort(definition.Fades.begin(), definition.Fades.end(), byStart);
+    std::stable_sort(definition.Events.begin(), definition.Events.end(), byStart);
+}

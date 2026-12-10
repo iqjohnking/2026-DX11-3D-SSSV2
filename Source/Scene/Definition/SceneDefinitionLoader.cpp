@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "Camera/CameraInteractionSettingsLoader.h"
+#include "Cutscene/CutsceneLoader.h"
 
 #include "File/JsonFile.h"
 #include "File/JsonData.h"
@@ -480,47 +481,8 @@ namespace
             actions.at(door.at("lockId").get<std::string>()).push_back({{"type", "openDoor"}, {"targetId", id}});
         }
 
-        if (document.contains("cutscenes"))
-        {
-            Json& cutscenes = document.at("cutscenes");
-            Require(cutscenes.is_array(), "Legacy Level.cutscenes must be an array.");
-            for (const Json& cutscene : cutscenes)
-            {
-                actions.at(cutscene.at("lockId").get<std::string>()).push_back(
-                    {{"type", "playCutscene"}, {"targetId", cutscene.at("id")}});
-            }
-            std::set<std::string> manualLocks;
-            for (const Json& lock : locks)
-            {
-                if (lock.at("condition").at("type") == "manual")
-                {
-                    manualLocks.insert(lock.at("id").get<std::string>());
-                }
-            }
-            for (Json& cutscene : cutscenes)
-            {
-                cutscene.erase("lockId");
-                Json steps = Json::array();
-                for (const Json& step : cutscene.at("steps"))
-                {
-                    if (step.at("type") != "unlock")
-                    {
-                        steps.push_back(step);
-                        continue;
-                    }
-                    const std::string lockId = step.at("lockId").get<std::string>();
-                    Require(manualLocks.contains(lockId),
-                        "Legacy unlock of an enemy condition must be migrated to explicit cutscene steps: " + lockId);
-                    for (const Json& action : actions.at(lockId))
-                    {
-                        Require(action.at("type") == "openDoor",
-                            "Legacy chained cutscene must be migrated to explicit cutscene steps: " + lockId);
-                        steps.push_back({{"type", "openDoor"}, {"doorId", action.at("targetId")}});
-                    }
-                }
-                cutscene["steps"] = std::move(steps);
-            }
-        }
+        // 旧版の演出は手順の形が違うため、assets/cutscene の時間軸へ手で移す。
+        Require(!document.contains("cutscenes"), "Legacy Level.cutscenes must be moved to assets/cutscene files.");
 
         Json mechanisms = Json::array();
         for (const Json& lock : locks)
@@ -563,71 +525,8 @@ namespace
 
     void ReadStageMechanisms(const Json& document, SceneDefinition& result)
     {
+        Require(!document.contains("cutscenes"), "Level.cutscenes moved to assets/cutscene files; reference them with playCutscene.");
         std::set<std::string> cutsceneIds;
-        const Json cutscenes = document.value("cutscenes", Json::array());
-        Require(cutscenes.is_array(), "Level.cutscenes must be an array.");
-        for (std::size_t index = 0; index < cutscenes.size(); ++index)
-        {
-            const std::string context = Indexed("Level.cutscenes", index);
-            const Json& value = cutscenes[index];
-            JsonData::CheckKeys(value, {"id", "skippable", "steps"}, true, context);
-            StageCutsceneDefinition cutscene;
-            JsonData::Read(value, "id", cutscene.Id, context);
-            Require(!cutscene.Id.empty() && cutsceneIds.insert(cutscene.Id).second, context + ".id must be unique and non-empty.");
-            JsonData::Read(value, "skippable", cutscene.IsSkippable, context);
-
-            const Json& steps = value.at("steps");
-            Require(steps.is_array(), context + ".steps must be an array.");
-            std::set<std::string> openedDoors;
-            for (std::size_t stepIndex = 0; stepIndex < steps.size(); ++stepIndex)
-            {
-                const std::string stepContext = Indexed(context + ".steps", stepIndex);
-                const Json& item = steps[stepIndex];
-                std::string type;
-                JsonData::Read(item, "type", type, stepContext);
-                StageCutsceneStep step;
-                if (type == "camera")
-                {
-                    JsonData::CheckKeys(item, {"type", "position", "target", "blendSeconds"}, true, stepContext);
-                    step.Type = StageCutsceneStep::Kind::Camera;
-                    step.CameraPosition = Vector(item.at("position"));
-                    step.CameraTarget = Vector(item.at("target"));
-                    const Vector3 view = step.CameraTarget - step.CameraPosition;
-                    Require(view.LengthSquared() > 1.0e-6f && view.Cross(Vector3::Up).LengthSquared() > 1.0e-6f,
-                        stepContext + " has an invalid camera view.");
-                    JsonData::ReadPositive(item, "blendSeconds", step.Seconds, stepContext);
-                }
-                else if (type == "openDoor" || type == "waitForDoor")
-                {
-                    JsonData::CheckKeys(item, {"type", "doorId"}, true, stepContext);
-                    JsonData::Read(item, "doorId", step.DoorId, stepContext);
-                    RequireDoor(result, step.DoorId, stepContext + ".doorId");
-                    step.Type = StageCutsceneStep::Kind::OpenDoor;
-                    if (type == "waitForDoor")
-                    {
-                        Require(openedDoors.contains(step.DoorId), stepContext + " requires an earlier openDoor step for this door.");
-                        step.Type = StageCutsceneStep::Kind::WaitForDoor;
-                    }
-                    else
-                    {
-                        openedDoors.insert(step.DoorId);
-                    }
-                }
-                else if (type == "wait" || type == "cameraBack")
-                {
-                    const char* durationKey = type == "wait" ? "seconds" : "blendSeconds";
-                    JsonData::CheckKeys(item, {"type", durationKey}, true, stepContext);
-                    step.Type = type == "wait" ? StageCutsceneStep::Kind::Wait : StageCutsceneStep::Kind::CameraBack;
-                    JsonData::ReadPositive(item, durationKey, step.Seconds, stepContext);
-                }
-                else
-                {
-                    JsonData::Fail(stepContext + ".type", "unknown cutscene step.");
-                }
-                cutscene.Steps.push_back(std::move(step));
-            }
-            result.Cutscenes.push_back(std::move(cutscene));
-        }
 
         const Json mechanisms = document.value("mechanisms", Json::array());
         Require(mechanisms.is_array(), "Level.mechanisms must be an array.");
@@ -682,7 +581,20 @@ namespace
             }
             else if (type == "playCutscene")
             {
-                Require(cutsceneIds.contains(rule.TargetId), actionContext + ".targetId must name a cutscene.");
+                // 演出の扉はこのステージの扉を指すので、ここで確かめる。同じ演出は一度だけ読む。
+                if (cutsceneIds.insert(rule.TargetId).second)
+                {
+                    CutsceneDefinition cutscene;
+                    std::string error;
+                    Require(CutsceneLoader::Load(rule.TargetId, cutscene, error), actionContext + ".targetId: " + error);
+                    for (const CutsceneEvent& event : cutscene.Events)
+                    {
+                        if (event.Type == CutsceneEvent::Kind::OpenDoor)
+                        {
+                            RequireDoor(result, event.Name, actionContext + ".targetId (" + rule.TargetId + ") openDoor");
+                        }
+                    }
+                }
                 rule.ActionType = StageMechanismDefinition::Action::PlayCutscene;
             }
             else

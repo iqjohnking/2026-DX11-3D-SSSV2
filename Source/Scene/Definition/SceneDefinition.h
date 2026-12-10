@@ -97,26 +97,6 @@ struct StageMechanismDefinition
     bool operator==(const StageMechanismDefinition&) const = default;
 };
 
-/// 演出の手順一つ分。手順の種類に応じてカメラ、対象 ID、待ち時間を使う。
-struct StageCutsceneStep
-{
-    enum class Kind { Camera, OpenDoor, WaitForDoor, Wait, CameraBack };
-    Kind Type = Kind::Wait;
-    DirectX::SimpleMath::Vector3 CameraPosition{};
-    DirectX::SimpleMath::Vector3 CameraTarget{};
-    /// Camera・CameraBack は移る秒数、Wait は待つ秒数。
-    float Seconds = 0.0f;
-    std::string DoorId;
-};
-
-/// 演出の手順とスキップの可否を持つ。開始条件は仕掛けの設定で指定する。
-struct StageCutsceneDefinition
-{
-    std::string Id;
-    bool IsSkippable = false;
-    std::vector<StageCutsceneStep> Steps;
-};
-
 // ゲームの読み込みとエディターが共用する、ステージ全体の配置データ。
 // 関卡全体の風。風砂の素材と粒子の流れる向きを指定する。
 struct StageWindSettings
@@ -171,7 +151,6 @@ struct SceneDefinition
     std::vector<SceneObjectDefinition> Objects;
     std::vector<StageAreaDefinition> StageAreas;
     std::vector<StageMechanismDefinition> Mechanisms;
-    std::vector<StageCutsceneDefinition> Cutscenes;
     std::map<std::string, std::vector<DirectX::SimpleMath::Vector3>> RailPaths;
     AreaMovementSettings DefaultMovementSettings;
     std::string DefaultCameraProfileId = "default";

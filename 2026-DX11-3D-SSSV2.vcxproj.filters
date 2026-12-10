@@ -1,6 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
   <ItemGroup>
+    <Filter Include="Source\Cutscene" />
     <Filter Include="Source" />
     <Filter Include="shader" />
     <Filter Include="assets" />
@@ -196,6 +197,9 @@
       <Filter>Source\Resource</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\Game.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\World.h">
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\HitStop.h">
@@ -934,6 +938,24 @@
     <ClCompile Include="Source\Object\Character\CharacterBase.cpp">
       <Filter>Source\Object\Character</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Cutscene\CutsceneDefinition.h">
+      <Filter>Source\Cutscene</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Cutscene\CutsceneLoader.h">
+      <Filter>Source\Cutscene</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Cutscene\CutsceneLoader.cpp">
+      <Filter>Source\Cutscene</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Cutscene\CutsceneSystem.h">
+      <Filter>Source\Cutscene</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Cutscene\CutsceneSystem.cpp">
+      <Filter>Source\Cutscene</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Object\Character\EnemyManager.cpp">
+      <Filter>Source\Object\Character</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Character\CharacterBase.h">
@@ -955,6 +977,9 @@
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
     <ClInclude Include="Source\Object\Character\EnemyBase.h">
+      <Filter>Source\Object\Character</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Character\EnemyManager.h">
       <Filter>Source\Object\Character</Filter>
     </ClInclude>
   </ItemGroup>
@@ -1069,6 +1094,9 @@
     <ClCompile Include="Source\Object\Character\Lucian\Equipment\LucianSwordTrail.cpp">
       <Filter>Source\Object\Character\Lucian\Equipment</Filter>
     </ClCompile>
+    <ClInclude Include="Source\Object\Bullet\BulletLibrary.h">
+      <Filter>Source\Object\Bullet</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Object\Bullet\BulletManager.h">
       <Filter>Source\Object\Bullet</Filter>
     </ClInclude>
@@ -1087,6 +1115,9 @@
     <ClInclude Include="Source\Graphics\Bullets\BulletStyleSettings.h">
       <Filter>Source\Graphics</Filter>
     </ClInclude>
+    <ClCompile Include="Source\Object\Bullet\BulletLibrary.cpp">
+      <Filter>Source\Object\Bullet</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Object\Bullet\BulletManager.cpp">
       <Filter>Source\Object\Bullet</Filter>
     </ClCompile>
@@ -2206,29 +2237,11 @@
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettings.h">
-      <Filter>Source\Scene\Stage\Flow</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettingsLoader.h">
-      <Filter>Source\Scene\Stage\Flow</Filter>
-    </ClInclude>
-    <ClCompile Include="Source\Scene\Stage\Flow\VictorySettingsLoader.cpp">
-      <Filter>Source\Scene\Stage\Flow</Filter>
-    </ClCompile>
     <ClInclude Include="Source\Object\Trigger\GoalObject.h">
       <Filter>Source\Object\Trigger</Filter>
     </ClInclude>
     <ClCompile Include="Source\Object\Trigger\GoalObject.cpp">
       <Filter>Source\Object\Trigger</Filter>
-    </ClCompile>
-    <ClInclude Include="Source\Camera\VictoryCameraController.h">
-      <Filter>Source\Camera</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\Camera\VictoryCameraSettings.h">
-      <Filter>Source\Camera</Filter>
-    </ClInclude>
-    <ClCompile Include="Source\Camera\VictoryCameraController.cpp">
-      <Filter>Source\Camera</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -2246,9 +2259,6 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Scene\Stage\CutsceneSystem.h">
-      <Filter>Source\Scene\Stage</Filter>
-    </ClInclude>
     <ClInclude Include="Source\Scene\Stage\StageProgress.h">
       <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
@@ -2273,15 +2283,9 @@
     <ClInclude Include="Source\Scene\Stage\Flow\StageMechanismController.h">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Stage\Flow\StageCutscene.h">
-      <Filter>Source\Scene\Stage\Flow</Filter>
-    </ClInclude>
     <ClInclude Include="Source\Object\Terrain\StageDoor.h">
       <Filter>Source\Object\Terrain</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Scene\Stage\Flow\StageCutscene.cpp">
-      <Filter>Source\Scene\Stage\Flow</Filter>
-    </ClCompile>
     <ClCompile Include="Source\Object\Terrain\StageDoor.cpp">
       <Filter>Source\Object\Terrain</Filter>
     </ClCompile>

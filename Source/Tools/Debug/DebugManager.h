@@ -11,6 +11,7 @@
 #include "Tools/Debug/ImGui_DepthView.h"
 #include "Tools/ImGui_ToolLayout.h"
 
+class BulletManager;
 class Camera;
 class ObjectManager;
 class SceneEditor;
@@ -67,7 +68,7 @@ public:
     bool IsGizmoEnabled(GizmoCategory category) const;
     float GetNormalDebugLength() const { return m_NormalDebugLength; }
     void SetNormalDebugLength(float length);
-    void DrawGizmos(const ObjectManager& objects, const SceneEditor& editor,
+    void DrawGizmos(const ObjectManager& objects, const BulletManager& bullets, const SceneEditor& editor,
         const SceneDefinitionApplier& definitionApplier, const Camera& camera, UINT width, UINT height);
     void Shutdown();
 

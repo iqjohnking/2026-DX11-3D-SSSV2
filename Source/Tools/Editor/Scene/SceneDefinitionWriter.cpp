@@ -339,39 +339,6 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
         }
         document["mechanisms"] = std::move(mechanisms);
     }
-    if (!definition.Cutscenes.empty())
-    {
-        Json cutscenes = Json::array();
-        for (const StageCutsceneDefinition& cutscene : definition.Cutscenes)
-        {
-            Json steps = Json::array();
-            for (const StageCutsceneStep& step : cutscene.Steps)
-            {
-                switch (step.Type)
-                {
-                case StageCutsceneStep::Kind::Camera:
-                    steps.push_back({{"type", "camera"}, {"position", Vector(step.CameraPosition)},
-                        {"target", Vector(step.CameraTarget)}, {"blendSeconds", Number(step.Seconds)}});
-                    break;
-                case StageCutsceneStep::Kind::OpenDoor:
-                    steps.push_back({{"type", "openDoor"}, {"doorId", step.DoorId}});
-                    break;
-                case StageCutsceneStep::Kind::WaitForDoor:
-                    steps.push_back({{"type", "waitForDoor"}, {"doorId", step.DoorId}});
-                    break;
-                case StageCutsceneStep::Kind::Wait:
-                    steps.push_back({{"type", "wait"}, {"seconds", Number(step.Seconds)}});
-                    break;
-                case StageCutsceneStep::Kind::CameraBack:
-                    steps.push_back({{"type", "cameraBack"}, {"blendSeconds", Number(step.Seconds)}});
-                    break;
-                }
-            }
-            cutscenes.push_back({{"id", cutscene.Id}, {"skippable", cutscene.IsSkippable},
-                {"steps", std::move(steps)}});
-        }
-        document["cutscenes"] = std::move(cutscenes);
-    }
     if (!definition.RailPaths.empty())
     {
         Json paths = Json::object();

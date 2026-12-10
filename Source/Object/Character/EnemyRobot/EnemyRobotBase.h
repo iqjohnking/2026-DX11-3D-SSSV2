@@ -37,6 +37,9 @@ public:
     using ActionState = EnemyRobotActionState;
     ActionState GetActionState() const { return GetActionController().GetState(); }
     bool TryStartAction(ActionState state) { return GetActionController().TryStart(state); }
+    /// false にすると今の行動を中断して AI を止める。被弾・死亡・移動・アニメーションは続く。
+    void SetCombatEnabled(bool isEnabled);
+    bool IsCombatEnabled() const { return m_IsCombatEnabled; }
     EnemyRobotAnimationController& GetAnimationController() { return m_Animation; }
     const EnemyRobotAnimationController& GetAnimationController() const { return m_Animation; }
     // Initialize が設定ファイルから読み込む。再初期化は復活や再読込には使わない。
@@ -96,6 +99,7 @@ private:
     ColliderId m_BodyColliderId = 0;
     ColliderId m_HurtColliderId = 0;
     float m_HitFlashRemaining = 0.0f;
+    bool m_IsCombatEnabled = true;
     EnemyRobotBodySettings m_Body{};
     ParticleEffect m_DeathParticles;
     AudioSource m_MoveSound;

@@ -5,10 +5,11 @@
 #include <string>
 #include <vector>
 
-#include "Scene/Stage/Flow/StageCutscene.h"
+#include "Scene/Definition/SceneDefinition.h"
 
 class CutsceneSystem;
 class SceneDefinitionApplier;
+class StageDoor;
 class StageProgress;
 
 /// 撃破条件を満たした機関から、扉を開く操作または演出の開始を要求する。
@@ -24,7 +25,7 @@ public:
     void Rebuild(const SceneDefinition& definition);
     /// 撃破進捗を検査する。成立済みのルールは繰り返さない。
     void UpdateRules(const StageProgress& progress);
-    /// 待機中の演出を一件開始する。開始できなければ次の機会に持ち越す。
+    /// 待機中の演出を一件、assets/cutscene から読んで開始する。開始できなければ次の機会に持ち越す。
     void PlayPendingCutscene(CutsceneSystem& cutscenes);
 
 private:
@@ -37,6 +38,5 @@ private:
     };
     const SceneDefinitionApplier* m_Objects = nullptr;
     std::vector<RuleState> m_Rules;
-    std::vector<StageCutscene> m_StageCutscenes;
     std::deque<std::string> m_PendingCutscenes;
 };

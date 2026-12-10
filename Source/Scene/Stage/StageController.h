@@ -7,7 +7,7 @@
 #include <string>
 #include <utility>
 #include "Scene/Stage/Area/StageAreaController.h"
-#include "Scene/Stage/CutsceneSystem.h"
+#include "Cutscene/CutsceneSystem.h"
 #include "Scene/Stage/Flow/StageFlowController.h"
 #include "Scene/Stage/StageProgress.h"
 #include "Scene/Stage/Flow/StageMechanismController.h"
@@ -47,7 +47,15 @@ public:
     void SetCutsceneSkipFade(float remaining) { m_Cutscenes.SetSkipFade(remaining); }
     /// 再生中の演出を最後まで進めた結果にし、完了としてステージの進行に渡す。
     void SkipCutscene();
+    /// 演出の覆い（0〜1）。
+    float GetCutsceneOverlayAlpha() const { return m_Cutscenes.GetOverlayAlpha(); }
+#if defined(_DEBUG)
+    /// 編集中の演出を試しに再生する。遊び中だけ始められる。
+    bool PreviewCutscene(const CutsceneDefinition& definition) { return IsGameplayActive() && m_Cutscenes.Play(definition); }
+#endif
     bool IsGameplayActive() const { return m_FlowController.IsGameplayActive() && !m_Cutscenes.IsPlaying(); }
+    /// 演出中も世界は動かし続ける。敗北・勝利の確認待ちでは止める。
+    bool IsWorldRunning() const { return IsGameplayActive() || m_Cutscenes.IsPlaying(); }
     const StageFlowController& GetFlowController() const { return m_FlowController; }
     std::shared_ptr<PlayableCharacterBase> GetPlayer() const;
     const StageAreaDefinition* GetCurrentArea() const;

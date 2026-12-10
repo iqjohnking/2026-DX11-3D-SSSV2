@@ -9,10 +9,11 @@
 
 #include <imgui.h>
 
+#include "Core/Game.h"
 #include "Graphics/Particles/ParticleEffectLoader.h"
 
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
-#include "Object/Bullet/BulletManager.h"
+#include "Object/Bullet/BulletLibrary.h"
 #include "Object/Bullet/Definition/BulletPatternLoader.h"
 #include "Graphics/Bullets/BulletStyleLoader.h"
 
@@ -553,14 +554,11 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
         if (isStylesSaved)
         {
             s_Bullets.IsModified = false;
-            // 外見は BulletManager が起動時に読む。読み直して、飛んでいる弾にもすぐ反映する。
-            if (const std::shared_ptr<BulletManager> bullets = BulletManager::GetInstance())
+            // 外見は BulletLibrary が起動時に読む。読み直して、飛んでいる弾にもすぐ反映する。
+            if (!Game::GetInstance()->GetBulletLibrary().Initialize(error))
             {
-                if (!bullets->Initialize(error))
-                {
-                    ShowResult(editor, error, "");
-                    return;
-                }
+                ShowResult(editor, error, "");
+                return;
             }
         }
         ShowResult(editor, error, "Saved bullets. Styles apply now; patterns apply when the stage restarts.");

@@ -12,6 +12,7 @@
 #include "Object/Transform.h"
 
 struct BulletType;
+class BulletManager;
 class CollisionSystem;
 class ParticleEffect;
 class StaticModel;
@@ -89,7 +90,8 @@ struct LucianDroneSettings
 class LucianDrone final
 {
 public:
-    LucianDrone();
+    /// bullets は持ち主と同じ世界の弾。世界は持ち主より長く生きる。
+    explicit LucianDrone(BulletManager& bullets);
     ~LucianDrone();
 
     /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。
@@ -176,6 +178,7 @@ private:
     std::shared_ptr<const StaticModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;
     ModelAppearance m_Appearance;
+    BulletManager& m_Bullets;
     std::shared_ptr<BulletType> m_BulletType;
     std::unique_ptr<ParticleEffect> m_MuzzleEffect;
     float m_SecondsUntilNextShot = 0.0f;

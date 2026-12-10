@@ -6,7 +6,7 @@
 
 class Camera;
 class CharacterBase;
-class ObjectManager;
+class EnemyManager;
 
 /// ロック対象を選ぶ条件。
 struct LucianLockOnSettings
@@ -22,7 +22,8 @@ struct LucianLockOnSettings
 class LucianLockOn final
 {
 public:
-    explicit LucianLockOn(const CharacterBase& character);
+    /// enemies は同じ世界の敵。候補はここから選ぶ。
+    LucianLockOn(const CharacterBase& character, const EnemyManager& enemies);
     void SetSettings(const LucianLockOnSettings& settings) { m_Settings = settings; }
     const LucianLockOnSettings& GetSettings() const { return m_Settings; }
     std::uint64_t GetTargetId() const { return m_TargetId; }
@@ -42,6 +43,7 @@ private:
     std::uint64_t SelectTarget(const Camera* gameplayCamera, const std::optional<DirectX::SimpleMath::Vector2>& switchDirection = std::nullopt) const;
     // Lucian の借用。Lucian の生存中は有効。
     const CharacterBase& m_Character;
+    const EnemyManager& m_Enemies;
     LucianLockOnSettings m_Settings{};
     std::uint64_t m_TargetId = 0;
 };

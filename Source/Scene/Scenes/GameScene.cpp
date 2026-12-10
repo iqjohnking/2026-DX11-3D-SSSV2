@@ -7,9 +7,8 @@
 
 #include "Input/InputActions.h"
 
-#include "Object/Character/EnemyBase.h"
+#include "Core/World.h"
 #include "Object/Character/PlayableCharacterBase.h"
-#include "Object/ObjectManager.h"
 
 #include "Graphics/Material/Texture.h"
 #include "Resource/ResourceManager.h"
@@ -195,7 +194,7 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
     state.IsGameOverRetrySelected = m_IsGameOverRetrySelected;
     state.Health = player->GetHealth();
     state.MaxHealth = player->GetMaxHealth();
-    state.SkipFadeAlpha = m_SkipFadeAlpha;
+    state.SkipFadeAlpha = std::max(m_SkipFadeAlpha, m_Stage.GetCutsceneOverlayAlpha());
     if (m_SkipFade == SkipFade::None && m_Stage.IsCutscenePlaying())
     {
         state.IsSkipAllowed = m_Stage.CanSkipCutscene();
@@ -223,10 +222,10 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
                 state.LockOnCandidatePosition = player->GetLockOnCandidatePosition();
             }
             // 複数の敵が同時に予告しているときは、命中が最も近いものだけを出す。
-            for (const std::shared_ptr<ObjectBase>& object : game.GetObjectManager().GetObjects())
+            for (const EnemyManager::Entry& entry : game.GetWorld().GetEnemies().GetEntries())
             {
-                const EnemyBase* enemy = dynamic_cast<const EnemyBase*>(object.get());
-                if (!enemy || !enemy->IsActive()) continue;
+                const EnemyBase* enemy = entry.Enemy.get();
+                if (enemy->IsDestroyRequested() || !enemy->IsActive()) continue;
 
                 const std::optional<EnemyBase::CounterWarning> warning = enemy->GetCounterWarning();
                 if (warning && (!state.CounterWarningPosition || warning->Progress > state.CounterWarningProgress))
@@ -358,18 +357,18 @@ void GameScene::UpdateCutsceneSkip(const CutsceneSkipSettings& settings, float d
         *m_SkipDeniedElapsed += deltaTime;
     }
 
-    const bool isConfirmHeld = input->IsDown(InputAction::MenuConfirm);
-    m_IsSkipInputArmed = m_IsSkipInputArmed || !isConfirmHeld;
+    const bool isSkipHeld = input->IsDown(InputAction::CutsceneSkip);
+    m_IsSkipInputArmed = m_IsSkipInputArmed || !isSkipHeld;
     if (!m_Stage.CanSkipCutscene())
     {
         m_SkipHoldSeconds = 0.0f;
-        if (input->IsPressed(InputAction::MenuConfirm))
+        if (input->IsPressed(InputAction::CutsceneSkip))
         {
             m_SkipDeniedElapsed = 0.0f;
         }
         return;
     }
-    if (!m_IsSkipInputArmed || !isConfirmHeld)
+    if (!m_IsSkipInputArmed || !isSkipHeld)
     {
         m_SkipHoldSeconds = 0.0f;
         return;

@@ -3,6 +3,11 @@
 #include <algorithm>
 #include <utility>
 
+#include <Windows.h>
+
+#include "Cutscene/CutsceneLoader.h"
+#include "Cutscene/CutsceneSystem.h"
+
 #include "Object/Terrain/StageDoor.h"
 #include "Scene/Definition/SceneDefinitionApplier.h"
 #include "Scene/Stage/StageProgress.h"
@@ -24,17 +29,7 @@ void StageMechanismController::Rebuild(const SceneDefinition& definition)
             [&rule](const RuleState& old) { return old.HasTriggered && old.Definition == rule; });
         rules.push_back({rule, hasTriggered});
     }
-
-    // 再生中の演出がない時にだけ呼ぶ。待っている演出は ID で引き継ぐ。
-    std::vector<StageCutscene> cutscenes;
-    cutscenes.reserve(definition.Cutscenes.size());
-    for (const StageCutsceneDefinition& cutscene : definition.Cutscenes)
-    {
-        cutscenes.emplace_back(cutscene, [this](const std::string& id) { return FindDoor(id); });
-    }
-
     m_Rules = std::move(rules);
-    m_StageCutscenes = std::move(cutscenes);
 }
 
 void StageMechanismController::UpdateRules(const StageProgress& progress)
@@ -69,14 +64,15 @@ void StageMechanismController::PlayPendingCutscene(CutsceneSystem& cutscenes)
 {
     while (!m_PendingCutscenes.empty())
     {
-        const std::string& id = m_PendingCutscenes.front();
-        const auto found = std::find_if(m_StageCutscenes.begin(), m_StageCutscenes.end(),
-            [&id](const StageCutscene& cutscene) { return cutscene.GetDefinition().Id == id; });
-        // 開始できなければ次のフレームで試す。編集中に削除された演出は飛ばす。
-        if (found != m_StageCutscenes.end() && !cutscenes.Play(*found)) return;
+        // 再生のたびに読み、編集で保存した内容をすぐ使う。読めない演出は飛ばし、開始できなければ次のフレームで試す。
+        CutsceneDefinition definition;
+        std::string error;
+        const bool isLoaded = CutsceneLoader::Load(m_PendingCutscenes.front(), definition, error);
+        if (!isLoaded) OutputDebugStringA((error + "\n").c_str());
+        if (isLoaded && !cutscenes.Play(definition)) return;
 
         m_PendingCutscenes.pop_front();
-        if (found != m_StageCutscenes.end()) return;
+        if (isLoaded) return;
     }
 }
 

@@ -87,6 +87,8 @@ namespace
         {InputAction::MenuNextPage, "menuNextPage", {'E', 0}, {InputAPI::GameInputGamepadRightShoulder, kNoGamepadButton}},
         {InputAction::MenuResetItem, "menuResetItem", {'R', 0}, {InputAPI::GameInputGamepadY, kNoGamepadButton}},
         {InputAction::MenuResetPage, "menuResetPage", {'T', 0}, {InputAPI::GameInputGamepadX, kNoGamepadButton}},
+        // 攻撃と同じ割り当て。左クリックは SetActionButtons で足す。
+        {InputAction::CutsceneSkip, "cutsceneSkip", {'H', 0}, {InputAPI::GameInputGamepadX, kNoGamepadButton}},
         {InputAction::MenuToggleHud, "menuToggleHud", {'H', 0}, {InputAPI::GameInputGamepadY, kNoGamepadButton}},
     };
     // 複数の操作を 1 つの提示にまとめる名前。画像は各操作の割り当てから求める。
@@ -710,6 +712,10 @@ void InputActions::SetActionButtons(const InputManager& input, bool isKeyboardCa
         for (const InputAPI::GameInputGamepadButtons button : binding.Buttons)
         {
             if (button != kNoGamepadButton) pad = AnyOf(pad, ReadPadButton(menuPad, button));
+        }
+        if (binding.Action == InputAction::CutsceneSkip && !isMouseCaptured)
+        {
+            keyboard = AnyOf(keyboard, ReadMouseButton(input, InputAPI::GameInputMouseLeftButton));
         }
         SetButton(binding.Action, keyboard, pad);
     }

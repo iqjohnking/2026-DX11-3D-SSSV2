@@ -2,46 +2,50 @@
 
 #include <utility>
 
-#include <Windows.h>
-
-#include "Audio/SoundManager.h"
-
-#include "Camera/CameraManager.h"
+#include "Cutscene/CutsceneLoader.h"
+#include "Cutscene/CutsceneSystem.h"
 
 #include "Object/Character/PlayableCharacterBase.h"
+#include "Object/Character/VictoryAnimationSettings.h"
 #include "Object/Trigger/GoalObject.h"
 
 #include "Scene/Definition/SceneDefinitionApplier.h"
-#include "Scene/Stage/Flow/VictorySettingsLoader.h"
 
 // ===== 準備 =====
 
 bool StageFlowController::Initialize(std::weak_ptr<PlayableCharacterBase> player, std::string& error)
 {
-    m_VictorySound.Stop();
     m_Progress = Progress::Playing;
     m_Player = std::move(player);
-    if (!VictorySettingsLoader::Load(m_VictorySettings, error)) return false;
+    if (!CutsceneLoader::Load("victory", m_Victory, error)) return false;
 
     const std::shared_ptr<PlayableCharacterBase> character = m_Player.lock();
-    if (!character || !character->CanBeginVictory(m_VictorySettings.Animation))
+    if (!character)
     {
-        error = "assets/settings/victory.json.animation: the player cannot play this animation.";
+        error = "StageFlowController: the stage has no player.";
         return false;
+    }
+    for (const CutsceneEvent& event : m_Victory.Events)
+    {
+        if (event.Type == CutsceneEvent::Kind::PlayerVictory && !character->CanBeginVictory({event.Name, event.Value, event.Speed}))
+        {
+            error = "assets/cutscene/victory.json.events: the player cannot play animation " + event.Name + ".";
+            return false;
+        }
     }
     return true;
 }
 
 // ===== 毎フレーム =====
 
-void StageFlowController::UpdatePresentation(float realDeltaTime, const CutsceneBase* finishedCutscene)
+void StageFlowController::UpdatePresentation(float realDeltaTime, const CutsceneSystem& cutscenes)
 {
-    if (finishedCutscene == &m_VictoryCutscene)
+    if (m_Progress == Progress::Victory && !cutscenes.IsPlaying())
     {
         m_Progress = Progress::WaitingForConfirm;
         return;
     }
-    // 確認待ちの間も決めポーズの更新を続ける。
+    // 確認待ちの間は世界が止まるので、決めポーズの更新だけ続ける。
     if (!IsWaitingForConfirm()) return;
 
     if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock())
@@ -72,68 +76,12 @@ bool StageFlowController::ProcessConditions(const SceneDefinitionApplier& object
         const std::shared_ptr<GoalObject> goal = std::dynamic_pointer_cast<GoalObject>(objects.FindObject(definition.Id));
         if (goal && goal->IsPlayerTouching())
         {
-            BeginVictory(cutscenes);
+            const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
+            if (!player || !player->IsAlive() || !cutscenes.Play(m_Victory)) return false;
+
+            m_Progress = Progress::Victory;
             return true;
         }
     }
     return false;
-}
-
-void StageFlowController::BeginVictory(CutsceneSystem& cutscenes)
-{
-    if (!IsGameplayActive() || !cutscenes.Play(m_VictoryCutscene)) return;
-
-    m_Progress = Progress::Victory;
-}
-
-bool StageFlowController::BeginVictoryPresentation()
-{
-    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
-    if (!player || !player->IsAlive() || !player->CanBeginVictory(m_VictorySettings.Animation) || !cameras) return false;
-
-    if (!cameras->BeginVictory(player->GetWorldMatrix(), m_VictorySettings.Camera))
-    {
-        OutputDebugStringA("Victory presentation could not be started: camera failed.\n");
-        return false;
-    }
-    if (!player->BeginVictory(m_VictorySettings.Animation))
-    {
-        // カメラだけ勝利側に残ると操作に戻れないため、遊び用の追従へ戻す。
-        cameras->CancelVictory();
-        OutputDebugStringA("Victory presentation could not be started: player animation failed.\n");
-        return false;
-    }
-    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
-    {
-        sounds->SetBgmDucking(m_VictorySettings.BgmDucking);
-        m_VictorySound.Play(m_VictorySettings.Sound);
-    }
-    return true;
-}
-
-bool StageFlowController::UpdateVictoryPresentation(float realDeltaTime)
-{
-    // プレイヤーが失われた場合は確認待ちへ進め、演出に留まらない。
-    const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();
-    if (!player) return true;
-
-    player->UpdateVictory(realDeltaTime);
-    // 勝利音の長さは待たない。音は確認待ちの間も鳴り終わるまで続く。
-    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
-    return player->IsVictoryFinished() && cameras && cameras->IsVictoryFinished();
-}
-
-// カメラと決めポーズを最後の状態にし、暗転で消した勝利音を止める。
-void StageFlowController::SkipVictoryPresentation()
-{
-    m_VictorySound.Stop();
-    if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
-    {
-        cameras->FinishVictory();
-    }
-    if (const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock())
-    {
-        player->FinishVictory();
-    }
 }

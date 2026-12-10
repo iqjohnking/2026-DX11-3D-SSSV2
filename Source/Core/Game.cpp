@@ -59,7 +59,7 @@
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectBase.h"
 #include "Object/ObjectManager.h"
-#include "Object/Bullet/BulletManager.h"
+#include "Core/World.h"
 
 #include "Resource/ResourceManager.h"
 
@@ -95,7 +95,6 @@ Game::Game()
     m_ObjectManager = ObjectManager::GetInstance();
     m_CollisionSystem = CollisionSystem::GetInstance();
     m_ParticleManager = ParticleManager::GetInstance();
-    m_BulletManager = BulletManager::GetInstance();
     m_GroundDecalPass = GroundDecalPass::GetInstance();
 }
 
@@ -171,10 +170,11 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
 
     // 弾の外見を読めない場合は、弾を使う敵が作成時に失敗を報告する。
     std::string bulletMessage;
-    if (!m_BulletManager->Initialize(bulletMessage))
+    if (!m_BulletLibrary.Initialize(bulletMessage))
     {
         OutputDebugStringA((bulletMessage + "\n").c_str());
     }
+    m_World = std::make_unique<World>(m_BulletLibrary, *m_ObjectManager);
 
     const HRESULT inputResult = m_InputManager->Initialize();
     if (FAILED(inputResult))
@@ -461,6 +461,7 @@ HRESULT Game::Draw()
 
         // 描画中の削除要求を、オブジェクトの走査が終わってから反映する。
         m_ObjectManager->EndFrame();
+        m_World->GetEnemies().EndFrame();
     }
 
     // ゲーム内の文字を描画する。
@@ -533,8 +534,9 @@ void Game::Shutdown()
     m_InputManager->Shutdown();
     m_InputActions->Shutdown();
     // 世界のオブジェクトを解放した後、GPU が有効な間に共有リソースを解放する。
-    // 弾は命中特效の発射元を持つため、粒子より先に解放する。
-    m_BulletManager->Shutdown();
+    // 世界の弾は命中特效の発射元を持つため、粒子より先に解放する。
+    m_World.reset();
+    m_BulletLibrary.Shutdown();
     m_ParticleManager->Shutdown();
     m_LoadingScreen.reset();
     m_GamepadIcons.Shutdown();
@@ -574,10 +576,11 @@ void Game::ClearWorld()
     m_CollisionSystem->Clear();
     m_ObjectManager->Clear();
     m_ParticleManager->Clear();
-    m_BulletManager->Clear();
     m_FootprintTracker.Clear();
     m_FootprintMap.Clear();
     m_SceneDefinitionApplier.Clear();
+    // オブジェクトが世界の管理者を参照しなくなってから、世界を作り直す。
+    m_World = std::make_unique<World>(m_BulletLibrary, *m_ObjectManager);
 }
 
 // ===== 細部 =====
@@ -807,31 +810,40 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
         {
             HitStop::Tick(worldRealDeltaTime);
         }
-        else if (!scene || scene->IsGameplayActive())
-        {
-            const float gameDeltaTime = worldRealDeltaTime * gameTimeScale;
-            // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
-            m_CollisionSystem->BeginFrame();
-            // 運鏡はゲーム時間で進める。オブジェクトの更新より先に進め、このフレームのイベントが始めた運鏡は次のフレームから重みを持つ。
-            m_CameraManager->UpdateShots(gameDeltaTime);
-            m_ObjectManager->Update(gameDeltaTime, worldRealDeltaTime);
-            // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
-            m_BulletManager->Update(gameDeltaTime);
-            m_CollisionSystem->Update();
-            m_ObjectManager->EndFrame();
-            m_BulletManager->EndFrame();
-            m_ParticleManager->Update(gameDeltaTime);
-            const bool hasFootprintTerrain = scene && scene->HasFootprintTerrain();
-            m_FootprintTracker.Update(*m_ObjectManager, hasFootprintTerrain ? &m_FootprintMap : nullptr);
-            if (hasFootprintTerrain)
-            {
-                m_FootprintMap.AddElapsed(gameDeltaTime);
-            }
-        }
         else
         {
-            scene->UpdatePresentation(*this, realDeltaTime);
-            m_ParticleManager->Update(worldRealDeltaTime);
+            const bool isWorldRunning = !scene || scene->IsWorldRunning();
+            if (isWorldRunning)
+            {
+                const float gameDeltaTime = worldRealDeltaTime * gameTimeScale;
+                // 全オブジェクトを更新してから衝突を通知し、最後に削除待ちのオブジェクトを解放する。
+                m_CollisionSystem->BeginFrame();
+                // 運鏡はゲーム時間で進める。オブジェクトの更新より先に進め、このフレームのイベントが始めた運鏡は次のフレームから重みを持つ。
+                m_CameraManager->UpdateShots(gameDeltaTime);
+                m_ObjectManager->Update(gameDeltaTime, worldRealDeltaTime);
+                // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
+                m_World->GetBullets().Update(gameDeltaTime);
+                m_CollisionSystem->Update();
+                m_ObjectManager->EndFrame();
+                m_World->GetEnemies().EndFrame();
+                m_World->GetBullets().EndFrame();
+                m_ParticleManager->Update(gameDeltaTime);
+                const bool hasFootprintTerrain = scene && scene->HasFootprintTerrain();
+                m_FootprintTracker.Update(*m_ObjectManager, hasFootprintTerrain ? &m_FootprintMap : nullptr);
+                if (hasFootprintTerrain)
+                {
+                    m_FootprintMap.AddElapsed(gameDeltaTime);
+                }
+            }
+            // 演出は世界の更新の後に進め、このフレームの位置からカメラを決める。
+            if (scene && !scene->IsGameplayActive())
+            {
+                scene->UpdatePresentation(*this, realDeltaTime);
+                if (!isWorldRunning)
+                {
+                    m_ParticleManager->Update(worldRealDeltaTime);
+                }
+            }
         }
     }
 }
@@ -933,7 +945,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
 #endif
     objects.Draw(RenderLayer::World3D, camera);
     // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
-    m_BulletManager->DrawOpaque();
+    m_World->GetBullets().DrawOpaque();
     // 距離霧は不透明物の深度だけで決める。深度を書かない半透明・粒子には掛けない。
     // 低空の紗幕も同じ全画面処理で重ねる。霧の色は背景色なので、背景色が無ければ霧だけ省く。
     const std::optional<DistanceFogSettings> fog = scene.GetDistanceFog();
@@ -983,7 +995,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
         ID3D11RenderTargetView* target = worldTarget.Get();
         context->OMSetRenderTargets(1, &target, m_Renderer->GetDepthTarget());
     }
-    m_BulletManager->DrawTranslucent();
+    m_World->GetBullets().DrawTranslucent();
 
 #if defined(_DEBUG)
     // 粒子は法線表示の対象にしない。
@@ -1050,7 +1062,7 @@ void Game::DrawTools(const SceneBase* scene, const Camera& camera, bool isLoadin
         }
         if (!isPauseMenuOpen && scene && m_ObjectManager && m_CameraManager)
         {
-            m_DebugManager->DrawGizmos(*m_ObjectManager, m_SceneEditor, m_SceneDefinitionApplier,
+            m_DebugManager->DrawGizmos(*m_ObjectManager, m_World->GetBullets(), m_SceneEditor, m_SceneDefinitionApplier,
                 camera, static_cast<UINT>(displayWidth), static_cast<UINT>(displayHeight));
         }
     }

@@ -17,6 +17,7 @@
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Model/StaticModel.h"
 
+#include "Graphics/Bullets/BulletRenderer.h"
 #include "Object/Bullet/BulletManager.h"
 
 #include "Resource/ResourceManager.h"
@@ -32,7 +33,10 @@ namespace
     constexpr float kModelYawOffset = DirectX::XM_PIDIV2;
 }
 
-LucianDrone::LucianDrone() = default;
+LucianDrone::LucianDrone(BulletManager& bullets)
+    : m_Bullets(bullets)
+{
+}
 
 LucianDrone::~LucianDrone() = default;
 
@@ -98,7 +102,7 @@ bool LucianDrone::Initialize(const LucianDroneSettings& settings, std::string& e
     }
     else
     {
-        const std::shared_ptr<BulletType> style = BulletManager::GetInstance()->FindStyle(settings.Shooting.BulletStyle);
+        const std::shared_ptr<BulletType> style = m_Bullets.FindStyle(settings.Shooting.BulletStyle);
         if (!style)
         {
             error = "lucian.json.drone.shooting.bulletStyle: unknown style " + settings.Shooting.BulletStyle;
@@ -397,7 +401,7 @@ void LucianDrone::Fire(CharacterFaction faction)
     bullet.Radius = shooting.BulletRadius;
     bullet.Attack = shooting.Attack;
     bullet.Faction = faction;
-    if (!BulletManager::GetInstance()->Spawn(bullet)) return;
+    if (!m_Bullets.Spawn(bullet)) return;
     if (m_MuzzleEffect)
     {
         m_MuzzleEffect->SetDirection(direction);

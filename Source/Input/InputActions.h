@@ -92,6 +92,8 @@ enum class InputAction
     MenuNextPage,
     MenuResetItem,
     MenuResetPage,
+    // 演出の長押しスキップ。攻撃と同じ割り当て。
+    CutsceneSkip,
     MenuToggleHud,
     Count
 };

@@ -69,6 +69,15 @@ void EnemyRobotActionControllerBase::OnDeath()
     ChangeState(State::Dead);
 }
 
+void EnemyRobotActionControllerBase::Interrupt()
+{
+    if (m_State == State::Idle || m_State == State::Damaged || m_State == State::Dead) return;
+
+    m_MoveDirection.reset();
+    m_MoveTarget.reset();
+    ChangeState(State::Idle);
+}
+
 void EnemyRobotActionControllerBase::OnAnimationEvent(const AnimationPlaybackEvent& event)
 {
     // 中断前の通知や表示だけの終了通知で、現在の行動を変更しない。

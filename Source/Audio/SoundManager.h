@@ -62,6 +62,8 @@ public:
     bool ResumeSource(std::uint64_t sourceId);
     bool IsSourceFinished(std::uint64_t sourceId) const;
     bool IsSourcePlaying(std::uint64_t sourceId) const;
+    /// 今の再生を始めてから進んだ素材の秒数。ループ分も足し続ける。音源がなければ 0。
+    float GetSourcePlayedSeconds(std::uint64_t sourceId) const;
     /// 音源ごとの音量の倍率（0〜1）。次の再生で 1 に戻る。
     bool SetSourceFade(std::uint64_t sourceId, float fade);
     bool SetVolume(const std::string& name, float volume);

@@ -6,9 +6,8 @@
 #include <algorithm>
 
 #include "Collision/CollisionSystem.h"
-#include "Object/Character/EnemyBase.h"
+#include "Object/Character/EnemyManager.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
-#include "Object/ObjectManager.h"
 
 using DirectX::SimpleMath::Vector3;
 
@@ -28,14 +27,13 @@ bool LucianActionController::BeginAirJustEvadeAttack()
     const LucianAirCounterPullSettings& pull = m_Character.m_ActionSettings.AirCounterPull;
     const BoundingCapsule& playerBody = m_Character.GetMovement().GetCapsule();
     const Vector3 center = (playerBody.StartPoint + playerBody.EndPoint) * 0.5f;
-    const std::shared_ptr<ObjectManager> objects = ObjectManager::GetInstance();
     const std::shared_ptr<CollisionSystem> collision = CollisionSystem::GetInstance();
-    if (objects && collision)
+    if (collision)
     {
-        for (const std::shared_ptr<ObjectBase>& object : objects->GetObjects())
+        for (const EnemyManager::Entry& entry : m_Character.m_Enemies.GetEntries())
         {
-            EnemyBase* enemy = dynamic_cast<EnemyBase*>(object.get());
-            if (!enemy || !enemy->IsActive() || !enemy->IsAlive() || !m_Character.IsEnemyOf(*enemy)) continue;
+            EnemyBase* enemy = entry.Enemy.get();
+            if (enemy->IsDestroyRequested() || !enemy->IsActive() || !enemy->IsAlive() || !m_Character.IsEnemyOf(*enemy)) continue;
 
             CharacterMovementComponent& movement = enemy->GetMovement();
             const BoundingCapsule& body = movement.GetCapsule();

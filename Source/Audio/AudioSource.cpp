@@ -76,6 +76,12 @@ bool AudioSource::Resume()
     return sounds && sounds->ResumeSource(m_SourceId);
 }
 
+float AudioSource::GetPlayedSeconds() const
+{
+    const std::shared_ptr<SoundManager> sounds = m_Manager.lock();
+    return sounds ? sounds->GetSourcePlayedSeconds(m_SourceId) : 0.0f;
+}
+
 bool AudioSource::IsFinished() const
 {
     const std::shared_ptr<SoundManager> sounds = m_Manager.lock();

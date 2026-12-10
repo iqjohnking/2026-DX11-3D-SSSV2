@@ -8,10 +8,13 @@
 
 /// 距離を保って射撃する遠距離ロボット。設定ファイルは assets/settings/enemy_robot_ranged.json。
 /// 一波ごとに射撃動作を一回行い、動作の "Shoot" 通知でパターンの一波を撃つ。弾は BulletManager が所有する。
+class BulletManager;
+
 class EnemyRobotRanged final : public EnemyRobotBase
 {
 public:
-    explicit EnemyRobotRanged(std::weak_ptr<CharacterBase> target, bool isFlying = false);
+    /// bullets は同じ世界の弾。世界はこのロボットより長く生きる。
+    EnemyRobotRanged(std::weak_ptr<CharacterBase> target, BulletManager& bullets, bool isFlying = false);
 
 protected:
     EnemyRobotRangedActionController& GetActionController() override { return m_ActionController; }
@@ -23,6 +26,7 @@ protected:
 
 private:
     friend class EnemyRobotRangedActionController;
+    BulletManager& m_Bullets;
     EnemyRobotRangedActionController m_ActionController;
     EnemyRobotShootingSettings m_Shooting;
     BulletPatternSettings m_Pattern;

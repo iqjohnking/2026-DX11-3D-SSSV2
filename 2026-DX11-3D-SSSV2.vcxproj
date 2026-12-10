@@ -168,6 +168,13 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.cpp" />
+    <ClCompile Include="Source\Object\Bullet\BulletLibrary.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyManager.cpp" />
+    <ClInclude Include="Source\Cutscene\CutsceneDefinition.h" />
+    <ClInclude Include="Source\Cutscene\CutsceneLoader.h" />
+    <ClCompile Include="Source\Cutscene\CutsceneLoader.cpp" />
+    <ClInclude Include="Source\Cutscene\CutsceneSystem.h" />
+    <ClCompile Include="Source\Cutscene\CutsceneSystem.cpp" />
     <ClCompile Include="Source\Object\Bullet\BulletManager.cpp" />
     <ClCompile Include="Source\Graphics\Bullets\BulletRenderer.cpp" />
     <ClCompile Include="Source\Graphics\Bullets\BulletStyleLoader.cpp" />
@@ -224,7 +231,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionSettings.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
+    <ClInclude Include="Source\Object\Bullet\BulletLibrary.h" />
     <ClInclude Include="Source\Object\Bullet\BulletManager.h" />
+    <ClInclude Include="Source\Core\World.h" />
+    <ClInclude Include="Source\Object\Character\EnemyManager.h" />
     <ClInclude Include="Source\Graphics\Bullets\BulletRenderer.h" />
     <ClInclude Include="Source\Graphics\Bullets\BulletStyleLoader.h" />
     <ClInclude Include="Source\Object\Bullet\Definition\BulletPatternLoader.h" />
@@ -1105,14 +1115,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </FxCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettings.h" />
-    <ClInclude Include="Source\Scene\Stage\Flow\VictorySettingsLoader.h" />
-    <ClCompile Include="Source\Scene\Stage\Flow\VictorySettingsLoader.cpp" />
     <ClInclude Include="Source\Object\Trigger\GoalObject.h" />
     <ClCompile Include="Source\Object\Trigger\GoalObject.cpp" />
-    <ClInclude Include="Source\Camera\VictoryCameraController.h" />
-    <ClInclude Include="Source\Camera\VictoryCameraSettings.h" />
-    <ClCompile Include="Source\Camera\VictoryCameraController.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Tools\Debug\Gizmos\GizmoDrawer.h" />
@@ -1125,10 +1129,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Source\Scene\Stage\CutsceneSystem.h" />
-    <ClInclude Include="Source\Scene\Stage\Flow\StageCutscene.h" />
     <ClInclude Include="Source\Object\Terrain\StageDoor.h" />
-    <ClCompile Include="Source\Scene\Stage\Flow\StageCutscene.cpp" />
     <ClCompile Include="Source\Object\Terrain\StageDoor.cpp" />
     <ClInclude Include="Source\Scene\Stage\StageProgress.h" />
     <ClInclude Include="Source\Scene\Stage\StageController.h" />

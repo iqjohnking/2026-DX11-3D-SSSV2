@@ -170,6 +170,15 @@ void EnemyRobotBase::SetActive(bool isActive)
     }
 }
 
+void EnemyRobotBase::SetCombatEnabled(bool isEnabled)
+{
+    m_IsCombatEnabled = isEnabled;
+    if (!isEnabled)
+    {
+        GetActionController().Interrupt();
+    }
+}
+
 void EnemyRobotBase::OnTransformApplied()
 {
     // 初期化前は寸法が無い。Initialize が接地と判定の同期を行う。
@@ -231,7 +240,10 @@ void EnemyRobotBase::Update(float deltaTime)
     }
     else
     {
-        UpdateAI(deltaTime);
+        if (m_IsCombatEnabled)
+        {
+            UpdateAI(deltaTime);
+        }
         GetActionController().Update(CollisionSystem::GetInstance()->CollectStageCollision(), deltaTime);
     }
     UpdateBodyAndHurtColliders();

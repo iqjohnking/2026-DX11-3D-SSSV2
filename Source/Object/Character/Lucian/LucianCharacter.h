@@ -36,6 +36,8 @@ class SkinnedModel;
 struct FaceSDFDrawData;
 class Shader;
 
+class BulletManager;
+class EnemyManager;
 class ObjectManager;
 class CollisionSystem;
 class InputActions;
@@ -125,7 +127,8 @@ public:
     const AlphaDitherParams& GetAlphaDitherParams() const { return m_AlphaDitherParams; }
     LucianAnimationController& GetAnimationController() { return m_AnimationController; }
     const LucianAnimationController& GetAnimationController() const { return m_AnimationController; }
-    LucianCharacter();
+    /// bullets と enemies は同じ世界の管理者。弾は子機の射撃とジャスト回避の記録、敵はロックオンの候補に使う。
+    LucianCharacter(BulletManager& bullets, const EnemyManager& enemies);
     bool Initialize(std::string& error);
     void OnTransformApplied() override;
     void OnInheritedTransformChanged() override;
@@ -303,6 +306,9 @@ private:
     SkinningPalette m_SkinningPalette;
     // スカート・耳・子機を掴んだ時の傾き。骨姿勢が確定した後に揺らす。
     LucianSecondaryMotion m_SecondaryMotion;
+    // 同じ世界の弾と敵。世界は Lucian より長く生きる。
+    BulletManager& m_Bullets;
+    const EnemyManager& m_Enemies;
     // 武器は Lucian と同じ寿命を持つ。Game や共通キャラクター基底には置かない。
     LucianDrone m_Drone;
     // 0 は主役の正面、1 は画面中央を狙う。3D の非ロック時だけ動く。

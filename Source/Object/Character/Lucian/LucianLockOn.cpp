@@ -7,6 +7,7 @@
 #include "Camera/Camera.h"
 #include "Graphics/Device/Renderer.h"
 #include "Object/Character/CharacterBase.h"
+#include "Object/Character/EnemyManager.h"
 #include "Object/ObjectManager.h"
 
 using namespace DirectX::SimpleMath;
@@ -44,8 +45,8 @@ namespace
     }
 }
 
-LucianLockOn::LucianLockOn(const CharacterBase& character)
-    : m_Character(character)
+LucianLockOn::LucianLockOn(const CharacterBase& character, const EnemyManager& enemies)
+    : m_Character(character), m_Enemies(enemies)
 {
 }
 
@@ -156,10 +157,10 @@ std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std
     float bestSwitchScore = std::numeric_limits<float>::infinity();
     std::uint64_t bestFallbackId = 0;
     float bestFallbackScore = std::numeric_limits<float>::infinity();
-    for (const std::shared_ptr<ObjectBase>& object : ObjectManager::GetInstance()->GetObjects())
+    for (const EnemyManager::Entry& entry : m_Enemies.GetEntries())
     {
-        const CharacterBase* enemy = dynamic_cast<const CharacterBase*>(object.get());
-        if (!enemy || (isSwitching && enemy->GetId() == m_TargetId))
+        const CharacterBase* enemy = entry.Enemy.get();
+        if (enemy->IsDestroyRequested() || (isSwitching && enemy->GetId() == m_TargetId))
         {
             continue;
         }

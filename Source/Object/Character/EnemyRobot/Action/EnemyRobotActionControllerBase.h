@@ -30,6 +30,8 @@ public:
     void OnDamaged();
     /// 死亡動作を開始する。DeathRemove の通知で削除を予約する。
     void OnDeath();
+    /// 攻撃と移動をやめて待機に戻す。被弾中と死亡中はそのまま。
+    void Interrupt();
     virtual void OnAnimationEvent(const AnimationPlaybackEvent& event);
 
 protected:

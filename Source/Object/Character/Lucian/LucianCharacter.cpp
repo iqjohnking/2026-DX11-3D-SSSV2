@@ -112,8 +112,9 @@ struct LucianCharacter::DroneOrbit2D
 // ===== 準備 =====
 
 // 最大体力は Initialize で設定ファイルから設定する。
-LucianCharacter::LucianCharacter()
-    : PlayableCharacterBase(1), m_AttackColliders(*this), m_ActionController(*this), m_LockOn(*this)
+LucianCharacter::LucianCharacter(BulletManager& bullets, const EnemyManager& enemies)
+    : PlayableCharacterBase(1), m_AttackColliders(*this), m_ActionController(*this), m_LockOn(*this, enemies),
+    m_Bullets(bullets), m_Enemies(enemies), m_Drone(bullets)
 {
 }
 
@@ -591,6 +592,12 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
             m_Afterimages->Clear();
         }
         UpdateDeathPresentation(gameDeltaTime);
+        return;
+    }
+    // 勝利演出中も世界は動くので、決めポーズの更新だけを行う。
+    if (m_AnimationController.IsVictoryPlaying())
+    {
+        UpdateVictory(gameDeltaTime);
         return;
     }
 
@@ -1297,10 +1304,7 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
     // 同じ回避で同時に触れた別の攻撃は記録しない。
     if (!event.Other)
     {
-        if (const std::shared_ptr<BulletManager> bullets = BulletManager::GetInstance())
-        {
-            bullets->RecordJustEvade(event.OtherColliderId, GetId(), m_JustEvadeSettings.IsEvadedAttackIgnored);
-        }
+        m_Bullets.RecordJustEvade(event.OtherColliderId, GetId(), m_JustEvadeSettings.IsEvadedAttackIgnored);
     }
     else if (m_JustEvadeSettings.IsEvadedAttackIgnored)
     {

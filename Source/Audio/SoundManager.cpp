@@ -310,6 +310,16 @@ bool SoundManager::IsSourcePlaying(std::uint64_t sourceId) const
     return !IsSourceFinished(sourceId);
 }
 
+float SoundManager::GetSourcePlayedSeconds(std::uint64_t sourceId) const
+{
+    const std::unordered_map<std::uint64_t, std::unique_ptr<SourceSlot>>::const_iterator found = m_Sources.find(sourceId);
+    if (found == m_Sources.end() || !found->second->Voice || !found->second->Data) return 0.0f;
+    // Voice は再生ごとに作り直すので、SamplesPlayed は今の再生の開始から数えた値になる。
+    XAUDIO2_VOICE_STATE state{};
+    found->second->Voice->GetState(&state);
+    return static_cast<float>(static_cast<double>(state.SamplesPlayed) / found->second->Data->GetFormat().nSamplesPerSec);
+}
+
 bool SoundManager::PauseSource(std::uint64_t sourceId)
 {
     const std::unordered_map<std::uint64_t, std::unique_ptr<SourceSlot>>::iterator found = m_Sources.find(sourceId);

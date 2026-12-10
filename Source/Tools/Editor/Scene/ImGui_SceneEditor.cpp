@@ -17,6 +17,7 @@
 #include "Camera/GameplayCameraSettingsLoader.h"
 
 #include "Core/Game.h"
+#include "Core/World.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
 #include "Graphics/Passes/FootprintSettingsLoader.h"
@@ -493,9 +494,9 @@ namespace
             {
                 ImGui_StageMechanisms::AddCutscene(editor);
             }
-            for (const StageCutsceneDefinition& cutscene : definition.Cutscenes)
+            for (const std::string& cutscene : ImGui_StageMechanisms::ListCutscenes())
             {
-                Item(editor, Kind::Cutscene, cutscene.Id, cutscene.Id, "cutscene camera step wait skip");
+                Item(editor, Kind::Cutscene, cutscene, cutscene, "cutscene camera timeline event fade skip victory");
             }
             ImGui::TreePop();
         }
@@ -534,7 +535,22 @@ namespace
     }
 
     // 検索付きの配置一覧を描き、Inspector の選択対象を切り替える。
-    void DrawContents(SceneEditor& editor)
+    // 演出が使う敵の停止と、登録数の確認。遊びながら EnemyManager の動作を確かめる。
+    void DrawEnemyControls(Game& game)
+    {
+        EnemyManager& enemies = game.GetWorld().GetEnemies();
+        const bool isCombatEnabled = enemies.IsCombatEnabled();
+        if (ImGui::Button(isCombatEnabled ? "Stop enemy combat" : "Resume enemy combat"))
+        {
+            enemies.SetCombatEnabled(!isCombatEnabled);
+        }
+        ImGui_Tooltip::Show("全ての敵の行動を中断して AI を止めます。もう一度押すと再開します。");
+        ImGui::SameLine();
+        const auto count = std::ranges::count_if(enemies.GetEntries(), [](const EnemyManager::Entry& entry) { return !entry.Enemy->IsDestroyRequested(); });
+        ImGui::Text("Registered enemies: %d", static_cast<int>(count));
+    }
+
+    void DrawContents(SceneEditor& editor, Game& game)
     {
         s_Filter.Draw("Search", -1.0f);
         ImGui::SetItemTooltip("Filters by name and by the settings each page contains (e.g. shadow, outline, drone).");
@@ -549,6 +565,7 @@ namespace
         if (ImGui::CollapsingHeader(kThisStageLabel, ImGuiTreeNodeFlags_DefaultOpen))
         {
             DrawFiles(editor);
+            DrawEnemyControls(game);
             if (editor.HasDefinition())
             {
                 ImGui::Spacing();
@@ -988,7 +1005,7 @@ namespace
     }
 
     // 選択オブジェクトの現在座標、体力、移動・アニメーション状態を表示する。
-    void DrawDiagnostics(const ObjectBase& object)
+    void DrawDiagnostics(const ObjectBase& object, const EnemyManager& enemies)
     {
         if (!ImGui::CollapsingHeader("Runtime diagnostics")) return;
 
@@ -998,6 +1015,11 @@ namespace
         if (const CharacterBase* character = dynamic_cast<const CharacterBase*>(&object))
         {
             ImGui::Text("Health: %d / %d", character->GetHealth(), character->GetMaxHealth());
+        }
+        if (dynamic_cast<const EnemyBase*>(&object))
+        {
+            const bool isRegistered = std::ranges::any_of(enemies.GetEntries(), [&object](const EnemyManager::Entry& entry) { return entry.Enemy.get() == &object; });
+            ImGui::Text("Registered in EnemyManager: %s", isRegistered ? "yes" : "no");
         }
         if (const LucianCharacter* character = dynamic_cast<const LucianCharacter*>(&object))
         {
@@ -1219,10 +1241,25 @@ namespace
                 editor.Select((object.Type == SceneObjectType::EnemyRobot) ? Kind::EnemyMelee : Kind::EnemyRanged);
                 return;
             }
+            // 演出から敵を指揮できるか確かめる。AI が動いていれば次の判断で上書きされる。
+            using ActionState = EnemyRobotBase::ActionState;
+            static constexpr std::array<std::pair<ActionState, const char*>, 5> kActions{{
+                {ActionState::Idle, "Idle"}, {ActionState::Walk, "Walk"}, {ActionState::Run, "Run"},
+                {ActionState::Shoot, "Shoot"}, {ActionState::ElectricAttack, "Electric attack"}}};
+            static int s_ActionIndex = 0;
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
+            ImGui::Combo("##EnemyAction", &s_ActionIndex, [](void*, int index) { return kActions[index].second; }, nullptr, static_cast<int>(kActions.size()));
+            ImGui::SameLine();
+            if (ImGui::Button("Start action"))
+            {
+                const bool isStarted = game.GetWorld().GetEnemies().Command(id, kActions[s_ActionIndex].first);
+                editor.SetMessage(isStarted ? "" : "This enemy cannot start that action now.");
+            }
+            ImGui_Tooltip::Show("EnemyManager 経由でこの敵に行動を始めさせます。遠距離型は Shoot、近接型は Electric attack が攻撃です。");
         }
         if (const std::shared_ptr<ObjectBase> live = game.GetSceneDefinitionApplier().FindObject(id))
         {
-            DrawDiagnostics(*live);
+            DrawDiagnostics(*live, game.GetWorld().GetEnemies());
         }
         else
         {
@@ -1892,7 +1929,7 @@ void ImGui_SceneEditor::Draw(SceneEditor& editor, Game& game, bool isVisible)
         {
             if (ImGui::Begin(ImGui_ToolLayout::GetName(ImGui_ToolLayout::Panel::Stage), &isContents))
             {
-                DrawContents(editor);
+                DrawContents(editor, game);
             }
             ImGui::End();
         }

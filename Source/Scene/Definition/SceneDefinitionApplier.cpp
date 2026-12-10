@@ -11,9 +11,10 @@
 #include "Camera/CameraInteractionState.h"
 #include "Camera/CameraManager.h"
 #include "Core/Game.h"
+#include "Core/World.h"
 
+#include "Object/Character/EnemyManager.h"
 #include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
-#include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
 #include "Object/Character/DoubleJumpCircles.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
 #include "Object/Character/PlayerGroundIndicator.h"
@@ -391,7 +392,14 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
     }
     for (const std::shared_ptr<ObjectBase>& old : retired)
     {
-        objects.Remove(*old);
+        if (EnemyRobotBase* enemy = dynamic_cast<EnemyRobotBase*>(old.get()))
+        {
+            game.GetWorld().GetEnemies().Remove(*enemy);
+        }
+        else
+        {
+            objects.Remove(*old);
+        }
     }
     for (const SceneObjectDefinition& previous : m_Definition.Objects)
     {
@@ -668,7 +676,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
     }
     case SceneObjectType::Lucian:
     {
-        std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>();
+        std::shared_ptr<LucianCharacter> player = std::make_shared<LucianCharacter>(game.GetWorld().GetBullets(), game.GetWorld().GetEnemies());
         ApplyCameraInteraction(*player, definition);
         player->SetWorldTransform(initialWorld);
         if (!player->Initialize(error)) return false;
@@ -680,20 +688,13 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
     case SceneObjectType::EnemyRobotRanged:
     case SceneObjectType::EnemyRobotFlying:
     {
-        std::shared_ptr<EnemyRobotBase> enemy;
-        if (definition.Type == SceneObjectType::EnemyRobot)
-        {
-            enemy = std::make_shared<EnemyRobotMelee>(GetPlayer());
-        }
-        else
-        {
-            const bool isFlying = definition.Type == SceneObjectType::EnemyRobotFlying;
-            enemy = std::make_shared<EnemyRobotRanged>(GetPlayer(), isFlying);
-        }
-        ApplyCameraInteraction(*enemy, definition);
-        enemy->SetWorldTransform(initialWorld);
-        if (!enemy->Initialize(error)) return false;
+        const EnemyRobotBase::Variant variant = (definition.Type == SceneObjectType::EnemyRobot) ? EnemyRobotBase::Variant::Melee :
+            (definition.Type == SceneObjectType::EnemyRobotFlying) ? EnemyRobotBase::Variant::Flying : EnemyRobotBase::Variant::Ranged;
+        // 敵の生成と世界への追加は EnemyManager が行う。
+        const std::shared_ptr<EnemyRobotBase> enemy = game.GetWorld().GetEnemies().Spawn(definition.Id, variant, GetPlayer(), initialWorld, error);
+        if (!enemy) return false;
 
+        ApplyCameraInteraction(*enemy, definition);
         object = enemy;
         break;
     }
@@ -734,7 +735,10 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
         ApplyAppearance(*object, definition.Type, *definition.Appearance);
     }
     object->SetActive(definition.IsActive);
-    objects.Add(object);
+    if (!IsEnemyType(definition.Type))
+    {
+        objects.Add(object);
+    }
     m_Objects[definition.Id] = std::move(binding);
     return true;
 }

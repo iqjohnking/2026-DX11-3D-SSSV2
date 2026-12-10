@@ -10,6 +10,7 @@
 
 #include "Core/Game.h"
 #include "Core/HitStop.h"
+#include "Core/World.h"
 
 #include "Collision/CollisionSystem.h"
 #include "Collision/HeightfieldCollider.h"
@@ -17,7 +18,6 @@
 
 #include "Graphics/Particles/ParticleManager.h"
 
-#include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 #include "Object/Terrain/StageDoor.h"
 #include "Object/Character/PlayableCharacterBase.h"
 #include "Object/Character/PlayerGroundIndicator.h"
@@ -64,11 +64,18 @@ bool StageController::Initialize(Game& game, std::string& error)
 
     m_AreaController.Reset();
     m_IsParticleGroundQueryReady = false;
-    m_Cutscenes.Stop();
     m_DefinitionApplier = &game.GetSceneDefinitionApplier();
+    m_Cutscenes.Initialize(game, *m_DefinitionApplier);
     if (!m_DefinitionApplier->CreateObjects(game, m_Definition, m_GroundIndicatorTexture, error)) return false;
     m_GroundIndicatorTexture.reset();
     m_Progress = std::make_shared<StageProgress>();
+    game.GetWorld().GetEnemies().SetDefeatListener([progress = std::weak_ptr<StageProgress>(m_Progress)](std::uint64_t enemyId, const std::string& id)
+    {
+        if (const std::shared_ptr<StageProgress> current = progress.lock())
+        {
+            current->RecordDefeat(enemyId, id);
+        }
+    });
     BindCharacterFeedback();
 
     const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier->GetPlayer();
@@ -120,9 +127,8 @@ void StageController::Update(Game& game, float deltaTime)
 
 void StageController::UpdatePresentation(float realDeltaTime)
 {
-    // 扉の演出は完了すれば遊びに戻るだけなので、完了を受け取るのは勝利の流れだけ。
-    const CutsceneBase* finishedCutscene = m_Cutscenes.Update(realDeltaTime);
-    m_FlowController.UpdatePresentation(realDeltaTime, finishedCutscene);
+    m_Cutscenes.Update(realDeltaTime);
+    m_FlowController.UpdatePresentation(realDeltaTime, m_Cutscenes);
     UpdateDoors(realDeltaTime);
     // 演出が開いたロックで次の演出が待っていれば、遊びへ戻さずに続けて再生する。
     if (m_FlowController.IsGameplayActive())
@@ -196,10 +202,10 @@ void StageController::UpdateGameplay(Game& game)
 
 void StageController::SkipCutscene()
 {
-    if (!m_Cutscenes.CanSkip()) return;
-
-    const CutsceneBase* skippedCutscene = m_Cutscenes.Skip();
-    m_FlowController.UpdatePresentation(0.0f, skippedCutscene);
+    if (m_Cutscenes.Skip())
+    {
+        m_FlowController.UpdatePresentation(0.0f, m_Cutscenes);
+    }
 }
 
 const SceneDefinition& StageController::GetDefinition() const
@@ -241,16 +247,6 @@ void StageController::BindCharacterFeedback()
         if (!character)
         {
             continue;
-        }
-        if (const std::shared_ptr<EnemyRobotBase> enemy = std::dynamic_pointer_cast<EnemyRobotBase>(character))
-        {
-            enemy->SetDefeatListener([progress = std::weak_ptr<StageProgress>(m_Progress), id = definition.Id](std::uint64_t enemyId)
-            {
-                if (const std::shared_ptr<StageProgress> current = progress.lock())
-                {
-                    current->RecordDefeat(enemyId, id);
-                }
-            });
         }
         character->SetHitListener([](const CharacterBase& victim, const HitInfo& hit)
         {

@@ -13,8 +13,8 @@ using namespace DirectX::SimpleMath;
 
 // ===== 準備 =====
 
-EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target, bool isFlying)
-    : EnemyRobotBase(isFlying ? Variant::Flying : Variant::Ranged), m_ActionController(*this),
+EnemyRobotRanged::EnemyRobotRanged(std::weak_ptr<CharacterBase> target, BulletManager& bullets, bool isFlying)
+    : EnemyRobotBase(isFlying ? Variant::Flying : Variant::Ranged), m_Bullets(bullets), m_ActionController(*this),
     m_AIController(*this, GetActionController(), m_Shooting, m_Pattern, std::move(target))
 {
 }
@@ -34,7 +34,7 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
         error = std::string(path) + ": shooting.pattern: " + error;
         return false;
     }
-    if (!BulletManager::GetInstance()->FindStyle(pattern.BulletStyle))
+    if (!m_Bullets.FindStyle(pattern.BulletStyle))
     {
         error = std::string(BulletPatternLoader::kPath) + ".patterns." + pattern.Name + ".bulletStyle \"" +
             pattern.BulletStyle + "\" is not in the bullet styles.";
@@ -54,8 +54,7 @@ void EnemyRobotRanged::UpdateAI(float deltaTime)
 void EnemyRobotRanged::OnShootEvent()
 {
     // 方位はロボットの正面。浮遊型は標的の高さに合わせ、向き固定なら一波目の仰角も保つ。
-    const std::shared_ptr<BulletManager> bullets = BulletManager::GetInstance();
-    const std::shared_ptr<BulletType> type = bullets->FindStyle(m_Pattern.BulletStyle);
+    const std::shared_ptr<BulletType> type = m_Bullets.FindStyle(m_Pattern.BulletStyle);
     const Matrix world = GetWorldMatrix();
     Vector3 forward = Vector3::TransformNormal(Vector3::Forward, world);
     forward.y = 0.0f;
@@ -94,7 +93,7 @@ void EnemyRobotRanged::OnShootEvent()
         bullet.Radius = m_Pattern.BulletRadius;
         bullet.Type = type;
         bullet.Intensity = m_Pattern.BulletIntensity;
-        bullets->Spawn(bullet);
+        m_Bullets.Spawn(bullet);
     }
     m_AIController.OnWaveFired();
 }

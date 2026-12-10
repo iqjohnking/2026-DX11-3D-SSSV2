@@ -11,98 +11,29 @@
 #include "Collision/HitInfo.h"
 
 #include "Audio/SoundManager.h"
-#include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Graphics/Particles/ParticleEffect.h"
 #include "Graphics/Particles/ParticleManager.h"
 
 #include "Object/Character/CharacterBase.h"
-#include "Graphics/Bullets/BulletStyleLoader.h"
+#include "Object/Bullet/BulletLibrary.h"
 
 using namespace DirectX::SimpleMath;
 
-std::shared_ptr<BulletManager> BulletManager::GetInstance()
+BulletManager::BulletManager(BulletLibrary& library)
+    : m_Library(library)
 {
-    static const std::shared_ptr<BulletManager> instance = std::shared_ptr<BulletManager>(new BulletManager());
-    return instance;
 }
-
-BulletManager::BulletManager() = default;
 
 BulletManager::~BulletManager() = default;
-
-// ===== 準備 =====
-
-bool BulletManager::Initialize(std::string& error)
-{
-    std::vector<BulletStyleSettings> styles;
-    std::vector<ParticleEffectData> hitEffects;
-    if (!BulletStyleLoader::Load(styles, error))
-    {
-        return false;
-    }
-    hitEffects.resize(styles.size());
-    for (std::size_t i = 0; i < styles.size(); ++i)
-    {
-        if (styles[i].HitEffect.empty())
-        {
-            continue;
-        }
-        if (!ParticleEffectLoader::Load(styles[i].HitEffect, hitEffects[i], error))
-        {
-            error = std::string(BulletStyleLoader::kPath) + ".styles." + styles[i].Name + ".hitEffect: " + error;
-            return false;
-        }
-    }
-    BulletRenderer renderer;
-    if (!renderer.Initialize(styles, error)) return false;
-
-    std::vector<BulletAppearance> appearances(styles.size());
-    for (std::size_t i = 0; i < styles.size(); ++i)
-    {
-        BulletAppearance& appearance = appearances[i];
-        appearance.OrbStyleIndex = static_cast<std::uint32_t>(i);
-        appearance.BlendMode = styles[i].BlendMode;
-        appearance.IsAvailable = true;
-        if (styles[i].IsSphereModel && !BulletRenderer::CreateSphere(appearance, styles[i].CoreColor, styles[i].RimColor, error))
-        {
-            error = std::string(BulletStyleLoader::kPath) + ".styles." + styles[i].Name + ": " + error;
-            return false;
-        }
-    }
-    m_Renderer = std::move(renderer);
-    // 編集で並びが変わっても、飛行中の弾は名前で同じ種類を参照し続ける。
-    decltype(m_Types) types;
-    for (std::size_t i = 0; i < styles.size(); ++i)
-    {
-        std::shared_ptr<BulletType> type = FindStyle(styles[i].Name);
-        if (!type)
-        {
-            type = std::make_shared<BulletType>();
-            type->Appearance = std::make_shared<BulletAppearance>();
-        }
-        *type->Appearance = std::move(appearances[i]);
-        type->CanTriggerJustEvade = true;
-        type->HitEffectData = std::move(hitEffects[i]);
-        type->HitEffect.reset();
-        types.emplace(styles[i].Name, std::move(type));
-    }
-    for (const auto& [name, type] : m_Types)
-    {
-        if (!types.contains(name))
-        {
-            type->Appearance->IsAvailable = false;
-            std::erase_if(m_Bullets, [&](const Bullet& bullet) { return bullet.Type->Appearance == type->Appearance; });
-        }
-    }
-    m_Types = std::move(types);
-    return true;
-}
 
 // ===== 毎フレーム =====
 
 void BulletManager::Update(float deltaTime)
 {
     if (!std::isfinite(deltaTime) || deltaTime <= 0.0f || m_Bullets.empty()) return;
+
+    // 読み直しで消えた種類の弾は回収する。
+    std::erase_if(m_Bullets, [](const Bullet& bullet) { return !bullet.Type->Appearance->IsAvailable; });
 
     for (Bullet& bullet : m_Bullets)
     {
@@ -196,32 +127,15 @@ void BulletManager::Update(float deltaTime)
 
 void BulletManager::DrawOpaque()
 {
-    m_Renderer.DrawOpaque(m_Bullets);
+    m_Library.DrawOpaque(m_Bullets);
 }
 
 void BulletManager::DrawTranslucent()
 {
-    m_Renderer.DrawTranslucent(m_Bullets);
+    m_Library.DrawTranslucent(m_Bullets);
 }
 
 // ===== 終了 =====
-
-void BulletManager::Shutdown()
-{
-    Clear();
-    m_Types.clear();
-    m_Renderer.Shutdown();
-}
-
-void BulletManager::Clear()
-{
-    m_Bullets.clear();
-    // 発射済みの粒子は ParticleManager が扱う。発射元だけを捨てる。
-    for (const auto& [name, type] : m_Types)
-    {
-        type->HitEffect.reset();
-    }
-}
 
 void BulletManager::EndFrame()
 {
@@ -232,8 +146,7 @@ void BulletManager::EndFrame()
 
 std::shared_ptr<BulletType> BulletManager::FindStyle(const std::string& name) const
 {
-    const auto found = m_Types.find(name);
-    return found == m_Types.end() ? nullptr : found->second;
+    return m_Library.FindStyle(name);
 }
 
 bool BulletManager::Spawn(const Bullet& bullet)
@@ -280,7 +193,13 @@ void BulletManager::RecordJustEvade(ColliderId attackId, std::uint64_t targetId,
 void BulletManager::EmitHitEffect(BulletType& type, const Vector3& position, const Vector3& direction,
     const Vector3& inheritedVelocity)
 {
-    std::shared_ptr<ParticleEffect>& effect = type.HitEffect;
+    // 発射元が自分の発射元を持つ種類はそれを使い、共有の種類はこの世界で初回だけ作る。
+    if (m_HitEffectRevision != m_Library.GetRevision())
+    {
+        m_HitEffects.clear();
+        m_HitEffectRevision = m_Library.GetRevision();
+    }
+    std::shared_ptr<ParticleEffect>& effect = type.HitEffect ? type.HitEffect : m_HitEffects[&type];
     if (!effect)
     {
         if (type.HitEffectData.Emitters.empty()) return;

@@ -1,0 +1,286 @@
+﻿#include "Cutscene/CutsceneSystem.h"
+
+#include <algorithm>
+#include <memory>
+
+#include <Windows.h>
+
+#include "Audio/SoundManager.h"
+
+#include "Camera/CameraManager.h"
+
+#include "Core/Game.h"
+#include "Core/World.h"
+
+#include "Object/Character/EnemyManager.h"
+#include "Object/Character/PlayableCharacterBase.h"
+#include "Object/Character/VictoryAnimationSettings.h"
+#include "Object/Terrain/StageDoor.h"
+
+#include "Scene/Definition/SceneDefinitionApplier.h"
+
+using DirectX::SimpleMath::Vector3;
+
+namespace
+{
+    float SmoothStep(float progress)
+    {
+        return progress * progress * (3.0f - 2.0f * progress);
+    }
+
+    // 開始からの経過を 0〜1 にする。0 秒は切り替え。
+    float Progress(float time, float start, float seconds)
+    {
+        return seconds <= 0.0f ? 1.0f : std::clamp((time - start) / seconds, 0.0f, 1.0f);
+    }
+
+    std::shared_ptr<StageDoor> FindDoor(const SceneDefinitionApplier& objects, const std::string& id)
+    {
+        const std::shared_ptr<StageDoor> door = std::dynamic_pointer_cast<StageDoor>(objects.FindObject(id));
+        return (door && door->IsActive()) ? door : nullptr;
+    }
+}
+
+// ===== 準備 =====
+
+void CutsceneSystem::Initialize(Game& game, const SceneDefinitionApplier& objects)
+{
+    Stop();
+    m_Game = &game;
+    m_Objects = &objects;
+}
+
+// ===== 開始 =====
+
+bool CutsceneSystem::Play(const CutsceneDefinition& definition)
+{
+    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+    const std::shared_ptr<PlayableCharacterBase> player = m_Objects ? m_Objects->GetPlayer() : nullptr;
+    if (m_IsPlaying || !m_Game || !player || !cameras) return false;
+
+    // 前の演出が残した結果（勝利のカメラなど）を片付けてから始める。
+    Stop();
+    if (!cameras->BeginCutscene()) return false;
+
+    m_GameplayView = {cameras->GetCamera().GetPosition(), cameras->GetCamera().GetTarget()};
+    m_PlayerWorld = player->GetWorldMatrix();
+    m_Definition = definition;
+    // 編集中の下書きは並んでいないことがある。
+    SortByStart(*m_Definition);
+    m_IsPlaying = true;
+    m_Time = 0.0f;
+    m_NextEvent = 0;
+    World& world = m_Game->GetWorld();
+    world.GetBullets().Clear();
+    m_WasCombatEnabled = world.GetEnemies().IsCombatEnabled();
+    world.GetEnemies().SetCombatEnabled(false);
+    m_IsMusicClock = !definition.Music.empty() && m_Music.Play(definition.Music);
+
+    // 時刻 0 の出来事が起こせなければ、この演出は始めない。
+    const std::vector<CutsceneEvent>& events = m_Definition->Events;
+    for (; m_NextEvent < events.size() && events[m_NextEvent].Start <= 0.0f; ++m_NextEvent)
+    {
+        if (FireEvent(events[m_NextEvent])) continue;
+
+        OutputDebugStringA(("Cutscene could not be started: " + definition.Id + "\n").c_str());
+        Stop();
+        return false;
+    }
+    Apply(0.0f);
+    return true;
+}
+
+// ===== 毎フレーム =====
+
+bool CutsceneSystem::Update(float realDeltaTime)
+{
+    if (!m_IsPlaying) return false;
+
+    // 曲があれば曲の再生位置を時計にし、拍に合わせた時刻表がずれないようにする。
+    m_Time = m_IsMusicClock ? std::max(m_Time, m_Music.GetPlayedSeconds()) : m_Time + realDeltaTime;
+    const std::vector<CutsceneEvent>& events = m_Definition->Events;
+    for (; m_NextEvent < events.size() && events[m_NextEvent].Start <= m_Time; ++m_NextEvent)
+    {
+        if (!FireEvent(events[m_NextEvent]))
+        {
+            OutputDebugStringA(("Cutscene event failed: " + m_Definition->Id + "\n").c_str());
+        }
+    }
+    Apply(std::min(m_Time, m_Definition->DurationSeconds));
+    if (m_Time < m_Definition->DurationSeconds) return false;
+
+    Finish();
+    return true;
+}
+
+void CutsceneSystem::SetSkipFade(float remaining)
+{
+    m_Music.SetFade(remaining);
+    for (AudioSource& sound : m_Sounds)
+    {
+        sound.SetFade(remaining);
+    }
+}
+
+// ===== 終了 =====
+
+bool CutsceneSystem::Skip()
+{
+    if (!CanSkip()) return false;
+
+    const std::vector<CutsceneEvent>& events = m_Definition->Events;
+    const std::shared_ptr<PlayableCharacterBase> player = m_Objects->GetPlayer();
+    for (std::size_t index = 0; index < events.size(); ++index)
+    {
+        const CutsceneEvent& event = events[index];
+        const bool isPending = index >= m_NextEvent;
+        switch (event.Type)
+        {
+        case CutsceneEvent::Kind::OpenDoor:
+            if (const std::shared_ptr<StageDoor> door = FindDoor(*m_Objects, event.Name))
+            {
+                if (!door->HasStartedOpening()) door->Open();
+                door->FinishOpening();
+            }
+            break;
+        case CutsceneEvent::Kind::PlayerVictory:
+            if (isPending) FireEvent(event);
+            if (player) player->FinishVictory();
+            break;
+        case CutsceneEvent::Kind::BgmDucking:
+            if (isPending) FireEvent(event);
+            break;
+        case CutsceneEvent::Kind::PlaySound:
+            break;
+        }
+    }
+    m_NextEvent = events.size();
+    // 一度きりの音は飛ばした所で終わる。
+    m_Music.Stop();
+    m_Sounds.clear();
+    m_Time = m_Definition->DurationSeconds;
+    Apply(m_Time);
+    Finish();
+    return true;
+}
+
+void CutsceneSystem::Stop()
+{
+    if (m_IsPlaying || m_Definition) Restore();
+    m_IsPlaying = false;
+    m_Definition.reset();
+    m_Sounds.clear();
+}
+
+// ===== 細部 =====
+
+CutsceneSystem::View CutsceneSystem::EvaluateCamera(std::size_t count, float time) const
+{
+    if (count == 0) return m_GameplayView;
+
+    const CutsceneShot& shot = m_Definition->Shots[count - 1];
+    const View from = EvaluateCamera(count - 1, shot.Start);
+    View to = m_GameplayView;
+    if (shot.Type == CutsceneShot::Kind::View)
+    {
+        to = {shot.Position, shot.Target};
+    }
+    else if (shot.Type == CutsceneShot::Kind::Player)
+    {
+        to = {Vector3::Transform(shot.Position, m_PlayerWorld), Vector3::Transform(shot.Target, m_PlayerWorld)};
+    }
+    const float blend = SmoothStep(Progress(time, shot.Start, shot.BlendSeconds));
+    return {Vector3::Lerp(from.Position, to.Position, blend), Vector3::Lerp(from.Target, to.Target, blend)};
+}
+
+float CutsceneSystem::EvaluateOverlay(std::size_t count, float time) const
+{
+    if (count == 0) return 0.0f;
+
+    const CutsceneFade& fade = m_Definition->Fades[count - 1];
+    const float from = EvaluateOverlay(count - 1, fade.Start);
+    return from + (fade.Alpha - from) * Progress(time, fade.Start, fade.Seconds);
+}
+
+void CutsceneSystem::Apply(float time)
+{
+    const auto started = [time](const auto& item) { return item.Start <= time; };
+    const std::vector<CutsceneShot>& shots = m_Definition->Shots;
+    const std::size_t shotCount = static_cast<std::size_t>(std::count_if(shots.begin(), shots.end(), started));
+    const std::vector<CutsceneFade>& fades = m_Definition->Fades;
+    m_OverlayAlpha = EvaluateOverlay(static_cast<std::size_t>(std::count_if(fades.begin(), fades.end(), started)), time);
+
+    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+    if (!cameras) return;
+
+    const View view = EvaluateCamera(shotCount, time);
+    Camera& camera = cameras->GetCamera();
+    // 移る途中で注視方向が退化した場合は、前の向きを保つ。
+    if (!camera.SetView(view.Position, view.Target))
+    {
+        camera.SetView(view.Position, view.Position + camera.GetTarget() - camera.GetPosition());
+    }
+}
+
+bool CutsceneSystem::FireEvent(const CutsceneEvent& event)
+{
+    switch (event.Type)
+    {
+    case CutsceneEvent::Kind::OpenDoor:
+    {
+        const std::shared_ptr<StageDoor> door = FindDoor(*m_Objects, event.Name);
+        if (!door) return false;
+        door->Open();
+        return true;
+    }
+    case CutsceneEvent::Kind::PlayerVictory:
+    {
+        const std::shared_ptr<PlayableCharacterBase> player = m_Objects->GetPlayer();
+        return player && player->BeginVictory({event.Name, event.Value, event.Speed});
+    }
+    case CutsceneEvent::Kind::PlaySound:
+        return m_Sounds.emplace_back().Play(event.Name);
+    case CutsceneEvent::Kind::BgmDucking:
+        if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+        {
+            sounds->SetBgmDucking(event.Value);
+            m_IsBgmDucked = true;
+            return true;
+        }
+        return false;
+    }
+    return false;
+}
+
+void CutsceneSystem::Finish()
+{
+    m_IsPlaying = false;
+    if (m_Definition->IsResultKept) return;
+
+    Restore();
+    m_Definition.reset();
+}
+
+// 演出前の視点・BGM の音量・戦闘の状態へ戻し、曲を止める。
+void CutsceneSystem::Restore()
+{
+    if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+    {
+        cameras->EndCutscene();
+    }
+    if (m_IsBgmDucked)
+    {
+        if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+        {
+            sounds->SetBgmDucking(1.0f);
+        }
+        m_IsBgmDucked = false;
+    }
+    if (m_Game)
+    {
+        m_Game->GetWorld().GetEnemies().SetCombatEnabled(m_WasCombatEnabled);
+    }
+    m_Music.Stop();
+    m_IsMusicClock = false;
+    m_OverlayAlpha = 0.0f;
+}

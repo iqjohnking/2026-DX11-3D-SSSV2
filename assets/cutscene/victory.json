@@ -1,0 +1,43 @@
+{
+    "formatVersion": 1,
+    "skippable": true,
+    "durationSeconds": 2.0,
+    "whenFinished": "keep",
+    "shots": [
+        {
+            "start": 0.0,
+            "blendSeconds": 2.0,
+            "type": "player",
+            "position": [
+                0.0,
+                1.7,
+                -3.8
+            ],
+            "target": [
+                0.0,
+                1.1,
+                0.0
+            ]
+        }
+    ],
+    "fades": [],
+    "events": [
+        {
+            "start": 0.0,
+            "type": "playerVictory",
+            "animation": "CombatIdle",
+            "blendSeconds": 0.3,
+            "speed": 1.0
+        },
+        {
+            "start": 0.0,
+            "type": "bgmDucking",
+            "multiplier": 0.35
+        },
+        {
+            "start": 0.0,
+            "type": "playSound",
+            "sound": "JustEvade"
+        }
+    ]
+}

@@ -52,6 +52,7 @@ public:
     bool PlayVictory(const std::string& name, float blendSeconds, float speed);
     /// 勝利アニメーションの表示と再生時計を最後のフレームへ移す。
     void FinishVictory();
+    bool IsVictoryPlaying() const { return m_PlayingVictorySpeed.has_value(); }
     /// RunTurn180・RunToStop の今回の Hips の水平移動（モデル空間）と旋回（RunTurn180 だけ）を一度だけ受け取る。
     /// 移動はまだ Actor の向きと拡縮を掛けていない。ワールドへの変換は Action 側（UpdateRootMotionRotationAndVelocity）が行う。
     RootMotionDelta ConsumeRootMotionDelta();

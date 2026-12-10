@@ -1,0 +1,73 @@
+﻿#pragma once
+
+#include <SimpleMath.h>
+#include <cstddef>
+#include <deque>
+#include <optional>
+#include "Audio/AudioSource.h"
+#include "Cutscene/CutsceneDefinition.h"
+
+class Game;
+class SceneDefinitionApplier;
+
+/// 一度に一本の演出を時間軸どおりに再生する。再生中も世界は動き続け、プレイヤーの操作と敵の行動だけを止める。
+/// 開始時に弾を消して戦闘を止め、終了時（whenFinished が restore）にカメラ・BGM・戦闘を演出前へ戻す。
+class CutsceneSystem final
+{
+public:
+    CutsceneSystem() = default;
+    CutsceneSystem(const CutsceneSystem&) = delete;
+    CutsceneSystem& operator=(const CutsceneSystem&) = delete;
+    ~CutsceneSystem() { Stop(); }
+
+    /// 演出が触る世界と配置を借りる。どちらも場面が終わるまで生きている。
+    void Initialize(Game& game, const SceneDefinitionApplier& objects);
+    /// 再生中なら false。開始時刻 0 の出来事が失敗した場合は戻してから false。
+    bool Play(const CutsceneDefinition& definition);
+    /// 実時間で進め、このフレームで最後まで進んだら true。
+    bool Update(float realDeltaTime);
+    /// 最後まで進んだ結果にして終える。残る結果（扉・決めポーズ・BGM の下げ）だけ適用し、音は止める。
+    bool Skip();
+    /// 場面切り替えなどで途中でも終わらせ、演出前へ戻す。終了後に残していた結果と音も消す。
+    void Stop();
+    /// スキップ前の暗転中、残りの割合（1→0）で演出の音を小さくする。
+    void SetSkipFade(float remaining);
+
+    bool IsPlaying() const { return m_IsPlaying; }
+    bool CanSkip() const { return m_IsPlaying && m_Definition->IsSkippable; }
+    /// 演出の覆い（0〜1）。UI が暗転と重ねて描く。
+    float GetOverlayAlpha() const { return m_OverlayAlpha; }
+    /// 再生中か、終了後も結果を残している演出。なければ nullptr。
+    const CutsceneDefinition* GetDefinition() const { return m_Definition ? &*m_Definition : nullptr; }
+    float GetTime() const { return m_Time; }
+
+private:
+    struct View
+    {
+        DirectX::SimpleMath::Vector3 Position;
+        DirectX::SimpleMath::Vector3 Target;
+    };
+    // 先頭 count 枚の構図だけで time の視点を求める。前の構図の到達点から次へ移る。
+    View EvaluateCamera(std::size_t count, float time) const;
+    float EvaluateOverlay(std::size_t count, float time) const;
+    void Apply(float time);
+    bool FireEvent(const CutsceneEvent& event);
+    void Finish();
+    void Restore();
+
+    Game* m_Game = nullptr;
+    const SceneDefinitionApplier* m_Objects = nullptr;
+    std::optional<CutsceneDefinition> m_Definition;
+    bool m_IsPlaying = false;
+    float m_Time = 0.0f;
+    std::size_t m_NextEvent = 0;
+    View m_GameplayView{};
+    DirectX::SimpleMath::Matrix m_PlayerWorld;
+    bool m_WasCombatEnabled = true;
+    bool m_IsBgmDucked = false;
+    bool m_IsMusicClock = false;
+    float m_OverlayAlpha = 0.0f;
+    AudioSource m_Music;
+    // AudioSource は移動できないので、追加しても位置の変わらない deque に置く。
+    std::deque<AudioSource> m_Sounds;
+};

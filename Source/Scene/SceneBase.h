@@ -38,6 +38,8 @@ public:
     /// UI の演出はゲーム時間倍率の影響を受けない。
     virtual void UpdateUI(float realDeltaTime) { (void)realDeltaTime; }
     virtual bool IsGameplayActive() const { return true; }
+    /// 世界（オブジェクト・弾・衝突）を進めるか。演出中は遊びを止めても世界は進める。
+    virtual bool IsWorldRunning() const { return IsGameplayActive(); }
     /// false の間はポーズメニューを開かない。
     virtual bool CanPause() const { return true; }
     virtual void UpdatePresentation(Game& game, float realDeltaTime) { (void)game; (void)realDeltaTime; }

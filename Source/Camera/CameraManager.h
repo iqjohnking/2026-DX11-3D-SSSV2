@@ -11,7 +11,6 @@
 
 class ObjectManager;
 class PlayableCharacterBase;
-struct VictoryCameraSettings;
 
 /// カメラと制御を所有し、Game が入力処理と更新の順序を決める。
 class CameraManager final
@@ -69,14 +68,6 @@ public:
     bool BeginCutscene();
     /// 演出前のカメラを復元し、通常の追従更新を再開する。
     void EndCutscene();
-    /// プレイヤーのワールド姿勢を基準に、現在の構図から勝利の構図へ移る。
-    bool BeginVictory(const DirectX::SimpleMath::Matrix& playerWorld, const VictoryCameraSettings& settings);
-    /// 勝利演出の開始が途中で失敗したとき、遊び用の追従へ戻す。
-    void CancelVictory();
-    /// 勝利カメラを最後の構図まで進める。演出を飛ばした時に使う。
-    void FinishVictory();
-    bool IsVictoryCameraActive() const;
-    bool IsVictoryFinished() const;
 
 private:
     CameraManager() = default;

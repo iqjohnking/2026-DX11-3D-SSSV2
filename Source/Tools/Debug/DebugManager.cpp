@@ -287,7 +287,7 @@ void DebugManager::DrawContent(
 #endif
 }
 
-void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& editor,
+void DebugManager::DrawGizmos(const ObjectManager& objects, const BulletManager& bullets, const SceneEditor& editor,
     const SceneDefinitionApplier& definitionApplier, const Camera& camera, UINT width, UINT height)
 {
     if (!m_IsInitialized || !m_IsGizmosVisible || width == 0 || height == 0) return;
@@ -328,7 +328,7 @@ void DebugManager::DrawGizmos(const ObjectManager& objects, const SceneEditor& e
         Collider hitbox;
         hitbox.type = ColliderType::Hitbox;
         hitbox.shape = ColliderShape::Sphere;
-        for (const Bullet& bullet : BulletManager::GetInstance()->GetBullets())
+        for (const Bullet& bullet : bullets.GetBullets())
         {
             hitbox.sphere = {bullet.Pose.GetWorldPosition(), bullet.GetWorldRadius()};
             drawer.DrawCollider(hitbox, GetColliderGizmoColor(hitbox), 1.5f);

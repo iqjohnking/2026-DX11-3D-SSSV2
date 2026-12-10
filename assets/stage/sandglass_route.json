@@ -4456,11 +4456,8 @@
         {
             "id": "training_enemies",
             "condition": {
-                "type": "defeatEnemies",
-                "enemyIds": [
-                    "object_2",
-                    "object_3"
-                ]
+                "type": "defeatCount",
+                "count": 2
             },
             "action": {
                 "type": "playCutscene",
@@ -4479,40 +4476,6 @@
                 "type": "openDoor",
                 "targetId": "shockwave_court_gate"
             }
-        }
-    ],
-    "cutscenes": [
-        {
-            "id": "show_training_gate",
-            "skippable": true,
-            "steps": [
-                {
-                    "type": "camera",
-                    "position": [
-                        -21.0,
-                        9.0,
-                        -53.5
-                    ],
-                    "target": [
-                        -24.0,
-                        6.6,
-                        -43.0
-                    ],
-                    "blendSeconds": 0.75
-                },
-                {
-                    "type": "openDoor",
-                    "doorId": "training_court_gate"
-                },
-                {
-                    "type": "waitForDoor",
-                    "doorId": "training_court_gate"
-                },
-                {
-                    "type": "cameraBack",
-                    "blendSeconds": 0.75
-                }
-            ]
         }
     ],
     "railPaths": {

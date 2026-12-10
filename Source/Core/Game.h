@@ -11,6 +11,7 @@
 #include "Graphics/Passes/PostProcess/PostProcessPipeline.h"
 #include "Graphics/Passes/FootprintMap.h"
 #include "Graphics/Passes/FullscreenPass.h"
+#include "Object/Bullet/BulletLibrary.h"
 #include "Object/Character/FootprintTracker.h"
 #if defined(_DEBUG)
 #include "Tools/Editor/Scene/SceneEditor.h"
@@ -34,7 +35,7 @@ class SceneBase;
 class ObjectManager;
 class CollisionSystem;
 class ParticleManager;
-class BulletManager;
+class World;
 class GroundDecalPass;
 class LoadingScreen;
 struct ObjectOutlineSettings;
@@ -97,7 +98,9 @@ public:
     ObjectManager& GetObjectManager() { return *m_ObjectManager; }
     const ObjectManager& GetObjectManager() const { return *m_ObjectManager; }
     std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
-    BulletManager& GetBulletManager() { return *m_BulletManager; }
+    BulletLibrary& GetBulletLibrary() { return m_BulletLibrary; }
+    /// 現在の世界。場面の切り替えで作り直すため、場面をまたいで参照を保持しない。
+    World& GetWorld() { return *m_World; }
     ShadowMapPass& GetShadowMapPass() { return m_ShadowMapPass; }
     const FootprintSettings& GetFootprintSettings() const { return m_FootprintMap.GetSettings(); }
 #if defined(_DEBUG)
@@ -178,11 +181,14 @@ private:
     std::shared_ptr<SoundManager> m_SoundManager;
     AudioSource m_BackgroundMusic;
     std::shared_ptr<CameraManager> m_CameraManager;
-    // 現在の世界を保持する。場面の切り替えでは管理者を残し、内容だけを解放する。
+    // 現在の世界を保持する。以下の三つは場面の切り替えで管理者を残し、内容だけを解放する。
     std::shared_ptr<ObjectManager> m_ObjectManager;
     std::shared_ptr<CollisionSystem> m_CollisionSystem;
     std::shared_ptr<ParticleManager> m_ParticleManager;
-    std::shared_ptr<BulletManager> m_BulletManager;
+    // 弾の種類は全ての世界で共有する。世界より後に解放されるよう先に置く。
+    BulletLibrary m_BulletLibrary;
+    // 世界の管理者は場面の切り替えで世界ごと作り直す。
+    std::unique_ptr<World> m_World;
     std::shared_ptr<GroundDecalPass> m_GroundDecalPass;
     SceneDefinitionApplier m_SceneDefinitionApplier;
     // Debug ビルドだけ、ステージの編集状態を保持する。
