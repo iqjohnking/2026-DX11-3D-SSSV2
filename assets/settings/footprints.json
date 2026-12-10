@@ -6,14 +6,14 @@
     "rimHeight": 0.076,
     "darken": 0.66,
     "player": {
-        "radius": 0.12,
+        "radius": 0.2,
         "strength": 1.0,
         "walkSpeed": 2.0,
         "walkLead": 0.45,
         "slideSpeed": 10.5,
         "slideRadius": 0.3,
         "slideSpacing": 0.12,
-        "landingScale": 1.6
+        "landingScale": 1.5
     },
     "enemy": {
         "radius": 0.2,
@@ -22,7 +22,7 @@
         "walkSpeed": 0.0,
         "walkLead": 0.0,
         "slideSpeed": 3.5,
-        "slideRadius": 0.45,
+        "slideRadius": 0.3,
         "slideSpacing": 0.15,
         "landingScale": 1.4
     }

@@ -35,29 +35,40 @@ void EnemyRobotMeleeAIController::Update(const StageCollisionData& collision, co
         m_WallApproachSeconds = 0.0f;
         return;
     }
-    const std::optional<Vector3> targetPosition = FindTargetPosition();
-    m_Action.SetMoveTarget(targetPosition);
+    const std::optional<Vector3> alivePosition = FindTargetPosition();
     const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
-    if (!targetPosition || !walk)
+    const Vector3 position = m_Character.GetWorldPosition();
+    bool isSeen = false;
+    std::optional<Vector3> targetPosition;
+    if (!alivePosition || !walk)
+    {
+        m_Memory.Forget();
+    }
+    else
+    {
+        const Vector3 offset = *alivePosition - position;
+        isSeen = m_Character.CanEngage(*alivePosition) && std::hypot(offset.x, offset.z) <= walk->DetectionRange;
+        if (isSeen)
+        {
+            m_Memory.Remember(*alivePosition);
+        }
+        // 見失った後は、最後に見た位置を標的の代わりにする。
+        targetPosition = isSeen ? alivePosition : m_Memory.Chase(deltaTime);
+    }
+    m_Action.SetMoveTarget(targetPosition);
+    if (!targetPosition)
     {
         Reset();
         m_Action.TryStart(State::Idle);
         return;
     }
-    const Vector3 position = m_Character.GetWorldPosition();
     Vector3 toward = *targetPosition - position;
     toward.y = 0.0f;
     const float distance = toward.Length();
-    if (distance > walk->DetectionRange)
-    {
-        Reset();
-        m_Action.TryStart(State::Idle);
-        return;
-    }
     if (distance > 1.0e-6f) toward /= distance;
     bool isWallBlocked = false;
     const bool canMoveDirect = distance > 1.0e-6f && CanMove(collision, settings, toward, &isWallBlocked);
-    if (IsTargetInElectricRange(*targetPosition))
+    if (isSeen && IsTargetInElectricRange(*targetPosition))
     {
         Segment trace;
         trace.StartPoint = m_Character.GetBodyCenter();

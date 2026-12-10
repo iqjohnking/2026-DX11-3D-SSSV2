@@ -12,6 +12,8 @@ struct Particle
     float Age = 0.0f;
     // 地面追従の発射元で、地面から保つ高さ（発射時の spawnHeight）。
     float GroundOffset = 0.0f;
+    // 地面追従で最後に見た地面の法線。Ground の板を進む向きの坂へ傾ける。
+    DirectX::SimpleMath::Vector3 GroundNormal = DirectX::SimpleMath::Vector3::UnitY;
     float SpawnDelay = 0.0f;
     float LifeTime = 1.0f;
     float StartScale = 1.0f;

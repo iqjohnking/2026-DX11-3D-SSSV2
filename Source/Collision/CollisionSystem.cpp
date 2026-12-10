@@ -90,6 +90,12 @@ void CollisionSystem::BeginFrame()
     m_IsStageCached = false;
     EnsureStageCache();
     m_IsStageCached = true;
+    // 高度の問い合わせは粒子ごとに来るので、ここで一度だけ写す。格子は共有なので軽い。
+    m_Heightfields.clear();
+    for (const Collider& collider : m_StageData.Terrain)
+    {
+        if (collider.shape == ColliderShape::Heightfield) m_Heightfields.push_back(collider.heightfield);
+    }
     m_BodyStartPositions.clear();
     for (const std::shared_ptr<ObjectBase>& object : m_Objects.GetObjects())
     {
@@ -150,6 +156,7 @@ void CollisionSystem::Clear()
     m_Pairs.clear();
     m_SweptAttacks.clear();
     m_BodyStartPositions.clear();
+    m_Heightfields.clear();
     m_IsStageCached = false;
 }
 
@@ -313,19 +320,18 @@ bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
     return isFound;
 }
 
-std::optional<float> CollisionSystem::FindTerrainHeight(float x, float z) const
+std::optional<float> CollisionSystem::FindTerrainHeight(float x, float z, Vector3& outNormal) const
 {
     // shortcut: 高度場の地形だけを見る。平面・足場の上でも追従させたくなったら EnvironmentSurfaceQuery へ広げる。
     std::optional<float> highest;
-    for (const Collider& collider : CollectStageCollision().Terrain)
+    for (const HeightfieldCollider& field : m_Heightfields)
     {
-        if (collider.shape != ColliderShape::Heightfield) continue;
-
         float height = 0.0f;
         DirectX::SimpleMath::Vector3 normal;
-        if (FindHeightfieldSurface(collider.heightfield, DirectX::SimpleMath::Vector3(x, 0.0f, z), height, normal) && (!highest || height > *highest))
+        if (FindHeightfieldSurface(field, DirectX::SimpleMath::Vector3(x, 0.0f, z), height, normal) && (!highest || height > *highest))
         {
             highest = height;
+            outNormal = normal;
         }
     }
     return highest;

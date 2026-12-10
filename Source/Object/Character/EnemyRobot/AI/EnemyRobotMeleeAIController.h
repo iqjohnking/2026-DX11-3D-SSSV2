@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
+#include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
 #include <SimpleMath.h>
 
 struct StageCollisionData;
@@ -48,4 +49,5 @@ private:
     const EnemyRobotMelee& m_Character;
     EnemyRobotActionControllerBase& m_Action;
     std::weak_ptr<CharacterBase> m_Target;
+    EnemyTargetMemory m_Memory;
 };

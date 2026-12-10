@@ -1095,7 +1095,7 @@
                 1.0,
                 0.97,
                 0.89,
-                1.0
+                0.346
             ],
             "endColor": [
                 1.0,
@@ -1135,7 +1135,7 @@
                 1.0,
                 0.97,
                 0.89,
-                0.95
+                0.242
             ],
             "endColor": [
                 1.0,
@@ -1243,12 +1243,12 @@
             ],
             "facing": "ground",
             "velocityMin": [
-                3.0,
+                2.0,
                 0.0,
                 -0.4
             ],
             "velocityMax": [
-                10.0,
+                5.0,
                 0.0,
                 0.4
             ],
@@ -1301,7 +1301,7 @@
                 0.04,
                 0.12
             ],
-            "softDistance": 0.08,
+            "softDistance": 1.7,
             "fadeInEnd": 0.25,
             "fadeOutStart": 0.55,
             "alphaCurve": "smoothStep",

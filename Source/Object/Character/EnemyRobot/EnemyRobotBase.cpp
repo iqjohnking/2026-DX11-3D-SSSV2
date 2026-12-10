@@ -179,8 +179,37 @@ void EnemyRobotBase::SetCombatEnabled(bool isEnabled)
     }
 }
 
+void EnemyRobotBase::AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds)
+{
+    m_IsAreaAssigned = true;
+    m_EngageBounds = std::move(engageBounds);
+    CharacterMovementComponent& movement = GetMovement();
+    movement.ApplyAreaMovementSettings(settings);
+    Vector3 position = GetWorldPosition();
+    if (const std::optional<Vector3> point = movement.FindRailPathPoint(position))
+    {
+        position.x = point->x;
+        position.z = point->z;
+        SetWorldPosition(position);
+        movement.SyncBodyPosition(*this, CollisionSystem::GetInstance()->CollectStageCollision());
+        UpdateBodyAndHurtColliders();
+    }
+}
+
+bool EnemyRobotBase::CanEngage(const Vector3& position) const
+{
+    return m_EngageBounds.empty() || std::ranges::any_of(m_EngageBounds, [&position](const BoundingBoxAABB& bounds)
+    {
+        return position.x >= bounds.Min.x && position.x <= bounds.Max.x &&
+            position.y >= bounds.Min.y && position.y <= bounds.Max.y &&
+            position.z >= bounds.Min.z && position.z <= bounds.Max.z;
+    });
+}
+
 void EnemyRobotBase::OnTransformApplied()
 {
+    // 置き直した位置の区域で、移動設定を受け直す。
+    m_IsAreaAssigned = false;
     // 初期化前は寸法が無い。Initialize が接地と判定の同期を行う。
     if (!m_Model) return;
 
@@ -321,7 +350,14 @@ void EnemyRobotBase::DrawShadow()
 // 致命傷と衝撃なしの攻撃では被弾動作を出さない。閃光はどちらでも出す。
 void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
-    CharacterBase::ApplyHitReaction(hit, isSurvived);
+    // 軌道の上では、吹き飛びの向きを経路の前後どちらかにそろえる。
+    HitInfo reaction = hit;
+    const Vector3 rail = GetMovement().GetRailPathDirection(GetWorldPosition(), 1.0f);
+    if (rail != Vector3::Zero)
+    {
+        reaction.Direction = (rail.Dot(hit.Direction) >= 0.0f) ? rail : -rail;
+    }
+    CharacterBase::ApplyHitReaction(reaction, isSurvived);
 
     m_HitFlashRemaining = m_Body.HitFlashSeconds;
     const Vector3& flashColor = m_Body.HitFlashColor;

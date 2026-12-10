@@ -98,10 +98,10 @@ Game::Game()
     m_ParticleManager = ParticleManager::GetInstance();
     m_GroundDecalPass = GroundDecalPass::GetInstance();
     // 粒子の地面追従は、問われるたびに衝突の地形を見る。地形の変更は衝突側の快取が拾うので、場面は何もしなくてよい。
-    m_ParticleManager->SetGroundHeightQuery([collision = std::weak_ptr<CollisionSystem>(m_CollisionSystem)](float x, float z) -> std::optional<float>
+    m_ParticleManager->SetGroundHeightQuery([collision = std::weak_ptr<CollisionSystem>(m_CollisionSystem)](float x, float z, DirectX::SimpleMath::Vector3& outNormal) -> std::optional<float>
     {
         const std::shared_ptr<CollisionSystem> current = collision.lock();
-        return current ? current->FindTerrainHeight(x, z) : std::nullopt;
+        return current ? current->FindTerrainHeight(x, z, outNormal) : std::nullopt;
     });
 }
 

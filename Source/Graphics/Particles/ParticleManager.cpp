@@ -210,16 +210,20 @@ namespace
             normal.x, normal.y, normal.z, 0.0f, position.x, position.y, position.z, 1.0f);
     }
 
-    // 水平面に寝かせた座標系。横軸は direction の水平成分。水平成分がほぼ無ければ作れない。
-    std::optional<Matrix> BuildGroundFrame(const Vector3& position, const Vector3& direction)
+    // 地面に寝かせた座標系。横軸は direction の水平成分を、その向きの坂だけ傾けたもの。左右には傾けない。
+    // 水平成分がほぼ無ければ作れない。
+    std::optional<Matrix> BuildGroundFrame(const Vector3& position, const Vector3& direction, const Vector3& groundNormal)
     {
         Vector3 along(direction.x, 0.0f, direction.z);
         if (along.LengthSquared() < 1.0e-6f) return std::nullopt;
 
         along.Normalize();
         const Vector3 side = along.Cross(Vector3::Up);
+        along.y = -(groundNormal.x * along.x + groundNormal.z * along.z) / groundNormal.y;
+        along.Normalize();
+        const Vector3 up = side.Cross(along);
         return Matrix(along.x, along.y, along.z, 0.0f, side.x, side.y, side.z, 0.0f,
-            0.0f, 1.0f, 0.0f, 0.0f, position.x, position.y, position.z, 1.0f);
+            up.x, up.y, up.z, 0.0f, position.x, position.y, position.z, 1.0f);
     }
 
     // 板を置く座標系。TriPlane は 3 枚、Cross は 2 枚、ほかは 1 枚。
@@ -277,15 +281,15 @@ namespace
             // 速度の水平成分で向きと伸びを決める。止まった粒子は発射時の向きの局部 +X に寝かせる。
             Vector3 worldVelocity = Vector3::TransformNormal(particle.Velocity, attachment);
             worldVelocity.y = 0.0f;
-            alignedFrame = BuildGroundFrame(worldPosition, worldVelocity);
+            alignedFrame = BuildGroundFrame(worldPosition, worldVelocity, particle.GroundNormal);
             if (!alignedFrame)
             {
                 alignedFrame = BuildGroundFrame(worldPosition,
-                    Vector3::TransformNormal(Vector3::Transform(Vector3::UnitX, particle.Orientation), attachment));
+                    Vector3::TransformNormal(Vector3::Transform(Vector3::UnitX, particle.Orientation), attachment), particle.GroundNormal);
             }
             if (!alignedFrame)
             {
-                alignedFrame = BuildGroundFrame(worldPosition, Vector3::UnitX);
+                alignedFrame = BuildGroundFrame(worldPosition, Vector3::UnitX, particle.GroundNormal);
             }
             planes.Stretch = worldVelocity.Length() * settings.VelocityStretch;
             break;
@@ -604,7 +608,7 @@ void ParticleManager::Update(float deltaTime)
             // 地面の起伏に沿わせる。地面の外では高さを変えずに進む。
             if (settings.IsGroundFollowEnabled && m_GroundHeightQuery && !emitter.AttachmentTransform)
             {
-                if (const std::optional<float> ground = m_GroundHeightQuery(particle.Position.x, particle.Position.z))
+                if (const std::optional<float> ground = m_GroundHeightQuery(particle.Position.x, particle.Position.z, particle.GroundNormal))
                 {
                     particle.Position.y = *ground + particle.GroundOffset;
                 }
@@ -920,7 +924,7 @@ void ParticleManager::SpawnParticle(Emitter& emitter)
     {
         // 発射元の高さではなく、出現位置の地面から spawnHeight だけ上に出す。
         particle.GroundOffset = offset.y;
-        if (const std::optional<float> ground = m_GroundHeightQuery(particle.Position.x, particle.Position.z))
+        if (const std::optional<float> ground = m_GroundHeightQuery(particle.Position.x, particle.Position.z, particle.GroundNormal))
         {
             particle.Position.y = *ground + particle.GroundOffset;
         }

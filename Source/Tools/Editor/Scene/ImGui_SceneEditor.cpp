@@ -1846,6 +1846,20 @@ namespace
         ImGui::SetItemTooltip("凹みの周りの盛り上がりの高さ。");
         isChanged |= ImGui::SliderFloat("Dent darken", &settings.Darken, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::SetItemTooltip("凹みの底を暗くする割合。0 は暗くしない。");
+        for (const auto& [label, step] : {std::pair{"Player size", &settings.Player}, std::pair{"Enemy size", &settings.Enemy}})
+        {
+            ImGui::SeparatorText(label);
+            ImGui::PushID(label);
+            isChanged |= ImGui::SliderFloat("Step radius", &step->Radius, 0.02f, 2.0f, "%.2f",
+                ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+            ImGui::SetItemTooltip("歩きの足跡の半径。");
+            isChanged |= ImGui::SliderFloat("Slide radius", &step->SlideRadius, 0.02f, 2.0f, "%.2f",
+                ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_Logarithmic);
+            ImGui::SetItemTooltip("衝刺やノックバックで残る溝の半径。");
+            isChanged |= ImGui::SliderFloat("Landing scale", &step->LandingScale, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("着地の足跡は Step radius のこの倍率。0 は残さない。");
+            ImGui::PopID();
+        }
         if (isChanged)
         {
             game.SetFootprintSettings(settings);

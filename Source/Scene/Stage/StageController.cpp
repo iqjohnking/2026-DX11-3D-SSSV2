@@ -176,6 +176,31 @@ void StageController::UpdateGameplay(Game& game)
         const SceneDefinition& definition = GetDefinition();
         m_AreaRequest = AreaRequest{ definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f, definition.DefaultWeather };
     }
+    // 敵は配置した位置の区域を一度だけ受け取る。演出や編集で後から足した敵もここで拾う。
+    for (const EnemyManager::Entry& entry : game.GetEnemies().GetEntries())
+    {
+        if (entry.Enemy->IsAreaAssigned()) continue;
+
+        // 新しい選択器は、必ずその位置の設定を返す。
+        const SceneDefinition& definition = GetDefinition();
+        StageAreaController selector;
+        const StageAreaSelection selection = *selector.Update(entry.Enemy->GetWorldPosition(), definition);
+        // 区域の外の敵は制限しない。同じ軌道を使う区域は、まとめて一つの戦闘範囲にする。
+        std::vector<BoundingBoxAABB> engageBounds;
+        if (const std::optional<std::size_t> index = selector.GetCurrentAreaIndex())
+        {
+            const StageAreaDefinition& own = definition.StageAreas[*index];
+            engageBounds.push_back(own.Bounds);
+            for (const StageAreaDefinition& area : definition.StageAreas)
+            {
+                if (!own.RailPathId.empty() && area.RailPathId == own.RailPathId)
+                {
+                    engageBounds.push_back(area.Bounds);
+                }
+            }
+        }
+        entry.Enemy->AssignArea(selection.MovementSettings, std::move(engageBounds));
+    }
     if (!game.IsPaused())
     {
         const std::shared_ptr<PlayableCharacterBase> player = m_Player.lock();

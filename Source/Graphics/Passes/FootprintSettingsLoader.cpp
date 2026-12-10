@@ -93,6 +93,12 @@ bool FootprintSettingsLoader::SaveLook(const FootprintSettings& settings, std::s
         document["depth"] = JsonData::Number(settings.Depth);
         document["rimHeight"] = JsonData::Number(settings.RimHeight);
         document["darken"] = JsonData::Number(settings.Darken);
+        for (const auto& [key, step] : {std::pair{"player", &settings.Player}, std::pair{"enemy", &settings.Enemy}})
+        {
+            document[key]["radius"] = JsonData::Number(step->Radius);
+            document[key]["slideRadius"] = JsonData::Number(step->SlideRadius);
+            document[key]["landingScale"] = JsonData::Number(step->LandingScale);
+        }
         JsonFile::Save(path, document);
         message = std::string("Saved ") + kContext;
         return true;

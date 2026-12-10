@@ -1764,6 +1764,9 @@
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.h">
+      <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
+    </ClInclude>
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.cpp">
       <Filter>Source\Object\Character\EnemyRobot\AI</Filter>
     </ClCompile>

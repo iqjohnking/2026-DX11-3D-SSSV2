@@ -1408,12 +1408,12 @@
                         2
                     ],
                     "sides": [
-                        5,
-                        0,
-                        5,
-                        0
+                        1,
+                        1,
+                        1,
+                        2
                     ],
-                    "unitsPerCell": 1.0
+                    "unitsPerCell": 1.4
                 }
             },
             "cameraInteraction": {
@@ -3475,6 +3475,84 @@
             }
         },
         {
+            "id": "object_14",
+            "type": "EnemyRobot",
+            "active": true,
+            "transform": {
+                "position": [
+                    -1.0,
+                    5.2,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "object_15",
+            "type": "EnemyRobotRanged",
+            "active": true,
+            "transform": {
+                "position": [
+                    8.0,
+                    5.2,
+                    -14.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
             "id": "object_12",
             "type": "StageBuilding",
             "active": true,
@@ -3551,6 +3629,14 @@
                 "occlusionFadeEnabled": false,
                 "nearFadeEnabled": true,
                 "farFadeEnabled": false
+            },
+            "appearance": {
+                "tint": [
+                    1.0,
+                    1.0,
+                    1.0,
+                    1.0
+                ]
             }
         }
     ],
@@ -4516,11 +4602,11 @@
     },
     "dustVeil": {
         "color": [
-            0.78,
-            0.62,
-            0.46
+            0.9117647,
+            0.5564446,
+            0.20112453
         ],
-        "strength": 0.45,
+        "strength": 0.4,
         "height": 5.0,
         "start": 6.0,
         "streakScale": 0.04,

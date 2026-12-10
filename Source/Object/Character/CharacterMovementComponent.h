@@ -133,6 +133,8 @@ public:
     /// Y を除く。経路点がない横移動や軌道移動では、設定した軸の正方向・逆方向のどちらかにそろえる。
     Vector3 ConstrainAreaDirection(const Vector3& direction) const;
     Vector3 GetRailPathDirection(const Vector3& position, float axisInput) const;
+    /// 経路上で水平に最も近い点（Y は 0）。経路点が二つ未満なら空。
+    std::optional<Vector3> FindRailPathPoint(const Vector3& position) const;
     Vector3 CalculateAreaRailCorrection(const Vector3& position, float deltaTime) const;
 
 private:

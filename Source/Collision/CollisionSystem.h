@@ -84,7 +84,9 @@ public:
     /// 命中時は true と線分上の割合を返す。終点だけで当たる場合を含め、命中なしなら false で outHitT は 1。
     bool RaycastStage(const Segment& segment, float& outHitT) const;
     /// XZ の真上から見た地形の表面の高さ。重なる場合は最も高い面。地形が無ければ nullopt。
-    std::optional<float> FindTerrainHeight(float x, float z) const;
+    /// 地形は直近の BeginFrame の時点のもの。何度呼んでも集め直さない。
+    /// 地形があれば outNormal にその面の法線を返す。無ければ outNormal は変えない。
+    std::optional<float> FindTerrainHeight(float x, float z, Vector3& outNormal) const;
     /// 通常の検索は Trigger も含む。移動用の検索では false を指定する。
     std::vector<ObjectBase*> Overlap(
         const Collider& collider,
@@ -133,6 +135,7 @@ private:
     mutable StageCollisionData m_StageData;
     mutable std::uint64_t m_CachedStageTransformRevision = 0;
     bool m_IsStageCached = false;
+    std::vector<HeightfieldCollider> m_Heightfields;
     std::vector<SweptAttack> m_SweptAttacks;
     std::unordered_map<std::uint64_t, Vector3> m_BodyStartPositions;
 };

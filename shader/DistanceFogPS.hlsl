@@ -99,7 +99,9 @@ float4 main(float4 position : SV_Position) : SV_Target
         float nearStreaks = VeilStreaks((CameraPosition + direction * min(rayLength, 12.0f)).xz);
         float farStreaks = VeilStreaks((CameraPosition + direction * min(rayLength, 40.0f)).xz);
         float streaks = lerp(nearStreaks, farStreaks, saturate(rayLength / 40.0f));
-        float veil = VeilAmount(direction, rayLength) * VeilStrength * (0.3f + 0.7f * smoothstep(0.25f, 0.8f, streaks));
+        // 遠くは視線の向きだけで筋が決まり、縦の柱に見える。均一な濃さ（平均の 0.65）へ薄める。
+        float density = lerp(0.3f + 0.7f * smoothstep(0.25f, 0.8f, streaks), 0.65f, smoothstep(20.0f, 40.0f, rayLength));
+        float veil = VeilAmount(direction, rayLength) * VeilStrength * density;
         color.rgb = lerp(color.rgb, VeilColor, saturate(veil));
     }
     if (isSky)

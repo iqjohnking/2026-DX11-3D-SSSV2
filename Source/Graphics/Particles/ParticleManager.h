@@ -26,8 +26,8 @@ class ParticleManager final
 public:
     using EmitterId = std::size_t;
     static constexpr EmitterId kInvalidEmitter = static_cast<EmitterId>(-1);
-    // ワールド X/Z の地面の高さ。地面が無ければ nullopt。followGround の発射元だけが使う。
-    using GroundHeightQuery = std::function<std::optional<float>(float x, float z)>;
+    // ワールド X/Z の地面の高さ。地面があれば outNormal に法線を返し、無ければ nullopt で outNormal は変えない。followGround の発射元だけが使う。
+    using GroundHeightQuery = std::function<std::optional<float>(float x, float z, DirectX::SimpleMath::Vector3& outNormal)>;
 
     // ===== 準備 =====
     static std::shared_ptr<ParticleManager> GetInstance();

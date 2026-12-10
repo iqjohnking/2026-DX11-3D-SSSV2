@@ -36,7 +36,16 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
         toward.y = 0.0f;
         distance = toward.Length();
     }
-    const bool isTargetInRange = targetPosition && walk && distance > 1.0e-6f && distance <= walk->DetectionRange;
+    const bool isTargetInRange = targetPosition && walk && distance > 1.0e-6f && distance <= walk->DetectionRange &&
+        m_Character.CanEngage(*targetPosition);
+    if (isTargetInRange)
+    {
+        m_Memory.Remember(*targetPosition);
+    }
+    else if (!targetPosition)
+    {
+        m_Memory.Forget();
+    }
     if (m_WavesRemaining > 0)
     {
         // 被弾・死亡で射撃動作が中断されたか標的を失ったら、残りの波は撃たない。
@@ -55,8 +64,16 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
     }
     if (!isTargetInRange)
     {
-        m_Action.SetMoveTarget(std::nullopt);
-        m_Action.TryStart(State::Idle);
+        // 最後に見た位置まで歩き、着いたら残り時間はそこで待つ。
+        const std::optional<Vector3> lastSeen = m_Memory.Chase(deltaTime);
+        m_Action.SetMoveTarget(lastSeen);
+        bool canWalk = false;
+        if (lastSeen && walk && walk->MaxSpeed > 0.0f)
+        {
+            const Vector3 offset = *lastSeen - m_Character.GetWorldPosition();
+            canWalk = std::hypot(offset.x, offset.z) > walk->StopDistance + EnemyRobotActionControllerBase::kStopDistanceTolerance;
+        }
+        m_Action.TryStart(canWalk ? State::Walk : State::Idle);
         return;
     }
     // 被弾・射撃・死亡中の要求は行動層が拒否する。射撃中も向きは標的を追う。

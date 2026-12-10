@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <utility>
+#include <vector>
 
 #include <atomic>
 
@@ -40,6 +41,13 @@ public:
     /// false にすると今の行動を中断して AI を止める。被弾・死亡・移動・アニメーションは続く。
     void SetCombatEnabled(bool isEnabled);
     bool IsCombatEnabled() const { return m_IsCombatEnabled; }
+    /// 配置した区域の移動設定と戦闘範囲を受け取る。軌道の経路があれば線上へ寄せ、以後の移動と吹き飛びを経路に沿わせる。
+    /// engageBounds は標的を見つけられる範囲。空なら制限しない。
+    void AssignArea(const AreaMovementSettings& settings, std::vector<BoundingBoxAABB> engageBounds);
+    /// 位置が戦闘範囲の中か。
+    bool CanEngage(const DirectX::SimpleMath::Vector3& position) const;
+    /// 生成か配置の編集の後、まだ区域の設定を受け取っていなければ false。
+    bool IsAreaAssigned() const { return m_IsAreaAssigned; }
     EnemyRobotAnimationController& GetAnimationController() { return m_Animation; }
     const EnemyRobotAnimationController& GetAnimationController() const { return m_Animation; }
     // Initialize が設定ファイルから読み込む。再初期化は復活や再読込には使わない。
@@ -100,6 +108,8 @@ private:
     ColliderId m_HurtColliderId = 0;
     float m_HitFlashRemaining = 0.0f;
     bool m_IsCombatEnabled = true;
+    bool m_IsAreaAssigned = false;
+    std::vector<BoundingBoxAABB> m_EngageBounds;
     EnemyRobotBodySettings m_Body{};
     ParticleEffect m_DeathParticles;
     AudioSource m_MoveSound;

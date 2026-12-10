@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
+#include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
 #include <SimpleMath.h>
 
 class CharacterBase;
@@ -13,6 +14,7 @@ struct BulletPatternSettings;
 
 /// 遠距離ロボットの AI。射程まで近づき、近すぎれば後退し、標的へ向いたらパターンを撃つ。
 /// パターンは一波ごとに射撃動作を一回要求し、被弾・死亡・標的の喪失で残りの波を取り消す。
+/// 見失った後は、最後に見た位置へしばらく歩く。
 /// 実行可否と動作の実行は行動層が判断する。
 class EnemyRobotRangedAIController final
 {
@@ -29,6 +31,7 @@ public:
 
     bool IsDirectionLocked() const { return m_IsDirectionLocked; }
     std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;
+    std::shared_ptr<CharacterBase> GetTarget() const { return m_Target.lock(); }
 
 private:
     State SelectAction(const DirectX::SimpleMath::Vector3& toward, float distance) const;
@@ -41,6 +44,7 @@ private:
     const EnemyRobotShootingSettings& m_Shooting;
     const BulletPatternSettings& m_Pattern;
     std::weak_ptr<CharacterBase> m_Target;
+    EnemyTargetMemory m_Memory;
     float m_CooldownRemaining = 0.0f;
     // 0 ならパターンを撃っていない。
     int m_WavesRemaining = 0;

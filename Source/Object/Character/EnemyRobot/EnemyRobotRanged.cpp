@@ -61,7 +61,28 @@ void EnemyRobotRanged::OnShootEvent()
     if (forward.LengthSquared() <= 1.0e-6f) return;
 
     forward.Normalize();
-    const Vector3 muzzle = Vector3::Transform(m_Shooting.MuzzleOffset, world);
+    Vector3 muzzle = Vector3::Transform(m_Shooting.MuzzleOffset, world);
+    // 標的が軌道の区域にいて自分も軌道の近くなら、側面視に合わせて弾を軌道の面へ収め、扇を上下に開く。
+    bool isRailShot = false;
+    if (const std::shared_ptr<CharacterBase> target = m_AIController.GetTarget())
+    {
+        // 軌道の区域の幅の半分。これより離れた敵は通常の撃ち方にする。
+        constexpr float kMaxRailOffset = 1.75f;
+        const CharacterMovementComponent& rail = target->GetMovement();
+        const Vector3 position = GetWorldPosition();
+        const std::optional<Vector3> own = rail.FindRailPathPoint(position);
+        if (own && std::hypot(own->x - position.x, own->z - position.z) <= kMaxRailOffset)
+        {
+            const Vector3 start = *rail.FindRailPathPoint(muzzle);
+            muzzle.x = start.x;
+            muzzle.z = start.z;
+            // 向きは機体の正面に近い方を選ぶので、向き固定の波は反転しない。
+            const Vector3 ahead = rail.GetRailPathDirection(muzzle, 1.0f);
+            const Vector3 back = rail.GetRailPathDirection(muzzle, -1.0f);
+            forward = (ahead.Dot(forward) >= back.Dot(forward)) ? ahead : back;
+            isRailShot = true;
+        }
+    }
     if (IsFlying())
     {
         if (!m_AIController.IsDirectionLocked())
@@ -73,8 +94,6 @@ void EnemyRobotRanged::OnShootEvent()
             const float horizontalDistance = std::hypot(offset.x, offset.z);
             m_ShotPitch = std::atan2(offset.y, horizontalDistance);
         }
-        forward *= std::cos(m_ShotPitch);
-        forward.y = std::sin(m_ShotPitch);
     }
     // 一波の弾を正面を中心に角度幅へ等間隔で並べる。
     const int count = m_Pattern.Count;
@@ -83,12 +102,17 @@ void EnemyRobotRanged::OnShootEvent()
     const float first = (count <= 1) ? 0.0f : -spread * 0.5f;
     for (int index = 0; index < count; ++index)
     {
-        const Matrix turn = Matrix::CreateRotationY(first + step * static_cast<float>(index));
+        const float angle = first + step * static_cast<float>(index);
+        // 地上型の m_ShotPitch は常に 0。
+        const float pitch = m_ShotPitch + (isRailShot ? angle : 0.0f);
+        Vector3 direction = forward * std::cos(pitch);
+        direction.y = std::sin(pitch);
+        const Matrix turn = Matrix::CreateRotationY(isRailShot ? 0.0f : angle);
         Bullet bullet;
         bullet.Pose.SetWorldPosition(muzzle);
         bullet.Attack = m_Shooting.Attack;
         bullet.Faction = GetFaction();
-        bullet.Velocity = Vector3::TransformNormal(forward, turn) * m_Pattern.BulletSpeed;
+        bullet.Velocity = Vector3::TransformNormal(direction, turn) * m_Pattern.BulletSpeed;
         bullet.RemainingSeconds = m_Pattern.BulletLifetimeSeconds;
         bullet.Radius = m_Pattern.BulletRadius;
         bullet.Type = type;

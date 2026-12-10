@@ -1423,6 +1423,14 @@ Vector3 CharacterMovementComponent::GetRailPathDirection(const Vector3& position
     return direction * axisInput;
 }
 
+std::optional<Vector3> CharacterMovementComponent::FindRailPathPoint(const Vector3& position) const
+{
+    const std::vector<Vector3>& points = m_AreaSettings.RailPathPoints;
+    if (points.size() < 2) return std::nullopt;
+
+    return FindRailPathLocation(points, position).Position;
+}
+
 Vector3 CharacterMovementComponent::ConstrainAreaDirection(const Vector3& direction) const
 {
     Vector3 horizontal{direction.x, 0.0f, direction.z};
