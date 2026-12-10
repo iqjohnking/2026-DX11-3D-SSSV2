@@ -1,4 +1,4 @@
-﻿#include "Scene/Stage/StageScenery.h"
+﻿#include "Scene/Stage/StageEnvironment.h"
 
 #include <algorithm>
 #include <vector>
@@ -9,7 +9,7 @@
 
 // ===== 準備 =====
 
-bool StageScenery::Initialize(const SceneDefinition& definition, std::string& error)
+bool StageEnvironment::Initialize(const SceneDefinition& definition, std::string& error)
 {
     if (!m_Weather.PrepareEffects(definition, error)) return false;
 
@@ -43,7 +43,7 @@ bool StageScenery::Initialize(const SceneDefinition& definition, std::string& er
 }
 
 #if defined(_DEBUG)
-bool StageScenery::PrepareWeatherChanges(const SceneDefinition& current, const SceneDefinition& definition, std::string& error)
+bool StageEnvironment::PrepareWeatherChanges(const SceneDefinition& current, const SceneDefinition& definition, std::string& error)
 {
     // 風素材を変えた編集稿は ApplyChanges が拒否するので、発射元にも取り込まない。
     if (definition.Wind != current.Wind) return true;
@@ -53,13 +53,18 @@ bool StageScenery::PrepareWeatherChanges(const SceneDefinition& current, const S
 
 // ===== 描画へ渡す値 =====
 
-const Texture* StageScenery::GetSkyboxTexture(const SceneDefinition& definition) const
+std::optional<DirectX::SimpleMath::Color> StageEnvironment::GetBackgroundColor(const SceneDefinition& definition)
+{
+    return definition.BackgroundColor;
+}
+
+const Texture* StageEnvironment::GetSkyboxTexture(const SceneDefinition& definition) const
 {
     if (!definition.VisualEffects.IsSkyboxEnabled) return nullptr;
     return m_SkyboxTexture.get();
 }
 
-std::optional<DistanceFogSettings> StageScenery::GetDistanceFog(const SceneDefinition& definition, const AreaLightingSettings& lighting) const
+std::optional<DistanceFogSettings> StageEnvironment::GetDistanceFog(const SceneDefinition& definition, const AreaLightingSettings& lighting) const
 {
     if (!definition.VisualEffects.IsDistanceFogEnabled) return std::nullopt;
 
@@ -72,19 +77,24 @@ std::optional<DistanceFogSettings> StageScenery::GetDistanceFog(const SceneDefin
     return fog;
 }
 
-std::optional<DustVeilSettings> StageScenery::GetDustVeil(const SceneDefinition& definition, const AreaLightingSettings& lighting) const
+std::optional<DustVeilSettings> StageEnvironment::GetDustVeil(const SceneDefinition& definition, const AreaLightingSettings& lighting) const
 {
     return m_Weather.GetDustVeil(lighting.DustVeil, definition.VisualEffects.IsDustVeilEnabled);
 }
 
-bool StageScenery::HasFootprintTerrain(const SceneDefinition& definition)
+bool StageEnvironment::HasFootprintTerrain(const SceneDefinition& definition)
 {
     const std::vector<SceneObjectDefinition>& objects = definition.Objects;
     return std::any_of(objects.begin(), objects.end(),
         [](const SceneObjectDefinition& object) { return object.IsActive && object.TerrainBlend.has_value(); });
 }
 
-void StageScenery::UpdateParticles(const SceneDefinition& definition, const DirectX::SimpleMath::Vector3& focus)
+bool StageEnvironment::IsFootprintDrawingEnabled(const SceneDefinition& definition)
+{
+    return definition.VisualEffects.IsFootprintsEnabled;
+}
+
+void StageEnvironment::UpdateParticles(const SceneDefinition& definition, const DirectX::SimpleMath::Vector3& focus)
 {
     m_Weather.UpdateParticles(focus, definition.VisualEffects.IsWindParticlesEnabled);
 }

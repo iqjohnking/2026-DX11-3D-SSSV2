@@ -13,6 +13,7 @@
 
 #include "Collision/CharacterBodyPush.h"
 #include "Collision/EnvironmentSurfaceQuery.h"
+#include "Collision/HeightfieldCollider.h"
 #include "Object/Character/CharacterBase.h"
 #include "Object/ObjectManager.h"
 
@@ -310,6 +311,24 @@ bool CollisionSystem::RaycastStage(const Segment& segment, float& outHitT) const
         }
     }
     return isFound;
+}
+
+std::optional<float> CollisionSystem::FindTerrainHeight(float x, float z) const
+{
+    // shortcut: 高度場の地形だけを見る。平面・足場の上でも追従させたくなったら EnvironmentSurfaceQuery へ広げる。
+    std::optional<float> highest;
+    for (const Collider& collider : CollectStageCollision().Terrain)
+    {
+        if (collider.shape != ColliderShape::Heightfield) continue;
+
+        float height = 0.0f;
+        DirectX::SimpleMath::Vector3 normal;
+        if (FindHeightfieldSurface(collider.heightfield, DirectX::SimpleMath::Vector3(x, 0.0f, z), height, normal) && (!highest || height > *highest))
+        {
+            highest = height;
+        }
+    }
+    return highest;
 }
 
 // ----- Update の手順（呼び出し順） -----

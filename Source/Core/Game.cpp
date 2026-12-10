@@ -36,7 +36,6 @@
 #include "Camera/GameplayCameraSettingsLoader.h"
 
 #include "Collision/CollisionSystem.h"
-#include "Collision/HeightfieldCollider.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
 #include "UI/Preferences/PlayerPreferences.h"
@@ -102,22 +101,7 @@ Game::Game()
     m_ParticleManager->SetGroundHeightQuery([collision = std::weak_ptr<CollisionSystem>(m_CollisionSystem)](float x, float z) -> std::optional<float>
     {
         const std::shared_ptr<CollisionSystem> current = collision.lock();
-        if (!current) return std::nullopt;
-
-        // shortcut: 高度場の地形だけを見る。平面・足場の上でも追従させたくなったら EnvironmentSurfaceQuery へ広げる。
-        std::optional<float> highest;
-        for (const Collider& collider : current->CollectStageCollision().Terrain)
-        {
-            if (collider.shape != ColliderShape::Heightfield) continue;
-
-            float height = 0.0f;
-            DirectX::SimpleMath::Vector3 normal;
-            if (FindHeightfieldSurface(collider.heightfield, DirectX::SimpleMath::Vector3(x, 0.0f, z), height, normal) && (!highest || height > *highest))
-            {
-                highest = height;
-            }
-        }
-        return highest;
+        return current ? current->FindTerrainHeight(x, z) : std::nullopt;
     });
 }
 

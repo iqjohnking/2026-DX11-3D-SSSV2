@@ -3,22 +3,23 @@
 #include "Cutscene/CutsceneSystem.h"
 #include "Scene/SceneBase.h"
 #include "Scene/Definition/SceneDefinition.h"
-#include "Scene/Stage/StageScenery.h"
+#include "Scene/Stage/StageEnvironment.h"
 #include "UI/Title/TitleShowcaseUIManager.h"
 
 class SceneDefinitionApplier;
 
 /// 遊びとは別の関卡ファイルを置き、鏡頭の切り替えを演出として繰り返し流すタイトル。
-/// 空・霧・天気は関卡と同じ StageScenery で描く。勝敗や区画の切り替えはない。
+/// 空・霧・天気は関卡と同じ StageEnvironment で描く。勝敗や区画の切り替えはない。
 class TitleScene final : public SceneBase
 {
 public:
     SceneName GetName() const override { return SceneName::Title; }
-    const Texture* GetSkyboxTexture() const override { return m_Scenery.GetSkyboxTexture(GetDefinition()); }
-    std::optional<DistanceFogSettings> GetDistanceFog() const override { return m_Scenery.GetDistanceFog(GetDefinition(), GetLighting()); }
-    std::optional<DustVeilSettings> GetDustVeil() const override { return m_Scenery.GetDustVeil(GetDefinition(), GetLighting()); }
-    bool HasFootprintTerrain() const override { return StageScenery::HasFootprintTerrain(GetDefinition()); }
-    bool IsFootprintDrawingEnabled() const override { return GetDefinition().VisualEffects.IsFootprintsEnabled; }
+    std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return StageEnvironment::GetBackgroundColor(GetDefinition()); }
+    const Texture* GetSkyboxTexture() const override { return m_Environment.GetSkyboxTexture(GetDefinition()); }
+    std::optional<DistanceFogSettings> GetDistanceFog() const override { return m_Environment.GetDistanceFog(GetDefinition(), GetLighting()); }
+    std::optional<DustVeilSettings> GetDustVeil() const override { return m_Environment.GetDustVeil(GetDefinition(), GetLighting()); }
+    bool HasFootprintTerrain() const override { return StageEnvironment::HasFootprintTerrain(GetDefinition()); }
+    bool IsFootprintDrawingEnabled() const override { return StageEnvironment::IsFootprintDrawingEnabled(GetDefinition()); }
     bool IsPreloadRequired() const override { return true; }
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
     bool Initialize(Game& game, std::string& error) override;
@@ -37,7 +38,7 @@ private:
     CutsceneDefinition m_Shots;
     // Game が持つ配置の対応表を借りる。
     const SceneDefinitionApplier* m_DefinitionApplier = nullptr;
-    StageScenery m_Scenery;
+    StageEnvironment m_Environment;
     TitleShowcaseUIManager m_UIManager;
     // 再生中の演出を破棄時に終わらせるため、最後に宣言する。
     CutsceneSystem m_Cutscenes;

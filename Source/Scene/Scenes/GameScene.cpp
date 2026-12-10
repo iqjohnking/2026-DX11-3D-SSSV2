@@ -24,7 +24,7 @@ bool GameScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !m_UIManager.Initialize(game.GetUiTexts(), error)) return false;
 
-    if (!m_Stage.Initialize(game, error) || !m_Scenery.Initialize(GetDefinition(), error)) return false;
+    if (!m_Stage.Initialize(game, error) || !m_Environment.Initialize(GetDefinition(), error)) return false;
 
     // タイトル専用の曲から、ゲーム本体の共通 BGM へ切り替える。
     const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;
@@ -42,7 +42,7 @@ bool GameScene::Initialize(Game& game, std::string& error)
 bool GameScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     return m_Stage.PreloadResources(cancelled, error) &&
-        StageScenery::PreloadResources(GetDefinition(), cancelled, error);
+        StageEnvironment::PreloadResources(GetDefinition(), cancelled, error);
 }
 
 // ===== 毎フレーム =====
@@ -71,7 +71,7 @@ void GameScene::Update(Game& game, float deltaTime)
     {
         UpdateWeatherParticles();
     }
-    m_Scenery.UpdateDust(GetLighting(), deltaTime);
+    m_Environment.UpdateDust(GetLighting(), deltaTime);
     // 演出中も漸変は進める。
     UpdateLightingBlend(deltaTime);
 }
@@ -230,7 +230,7 @@ void GameScene::UpdateWeatherParticles()
 {
     if (const std::shared_ptr<PlayableCharacterBase> player = m_Stage.GetPlayer())
     {
-        m_Scenery.UpdateParticles(GetDefinition(), player->GetWorldPosition());
+        m_Environment.UpdateParticles(GetDefinition(), player->GetWorldPosition());
     }
 }
 
@@ -239,7 +239,7 @@ void GameScene::ApplyAreaSettings()
     if (const std::optional<StageController::AreaRequest> request = m_Stage.TakeAreaRequest())
     {
         BlendLighting(request->Target, request->BlendSeconds);
-        m_Scenery.SetWeather(request->Weather);
+        m_Environment.SetWeather(request->Weather);
     }
 }
 

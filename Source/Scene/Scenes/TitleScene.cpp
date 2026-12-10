@@ -16,7 +16,7 @@ bool TitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string
     if (!SceneDefinitionLoader::Load("assets/stage/title.json", m_Definition, error)) return false;
     if (!CutsceneLoader::Load("title", m_Shots, error)) return false;
     return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error) &&
-        StageScenery::PreloadResources(m_Definition, cancelled, error);
+        StageEnvironment::PreloadResources(m_Definition, cancelled, error);
 }
 
 bool TitleScene::Initialize(Game& game, std::string& error)
@@ -33,7 +33,7 @@ bool TitleScene::Initialize(Game& game, std::string& error)
         error = "assets/stage/title.json.playerId: Title requires a player.";
         return false;
     }
-    if (!m_Scenery.Initialize(definition, error)) return false;
+    if (!m_Environment.Initialize(definition, error)) return false;
 
     // 演出は遊びのカメラを預けてから始めるので、関卡と同じ初期カメラを用意する。
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
@@ -53,8 +53,8 @@ bool TitleScene::Initialize(Game& game, std::string& error)
     }
     // 区画の切り替えはないので、関卡の基本の光源と天気だけを使う。
     BlendLighting(definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f);
-    m_Scenery.SetWeather(definition.DefaultWeather);
-    m_Scenery.UpdateParticles(definition, player->GetWorldPosition());
+    m_Environment.SetWeather(definition.DefaultWeather);
+    m_Environment.UpdateParticles(definition, player->GetWorldPosition());
 
     m_Cutscenes.Initialize(game, applier);
     if (!m_Cutscenes.Play(m_Shots))
@@ -76,7 +76,7 @@ bool TitleScene::Initialize(Game& game, std::string& error)
 void TitleScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
-    m_Scenery.UpdateDust(GetLighting(), deltaTime);
+    m_Environment.UpdateDust(GetLighting(), deltaTime);
     UpdateLightingBlend(deltaTime);
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     if (!input) return;
@@ -105,7 +105,7 @@ void TitleScene::UpdatePresentation(Game& game, float realDeltaTime)
     }
     if (const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier ? m_DefinitionApplier->GetPlayer() : nullptr)
     {
-        m_Scenery.UpdateParticles(GetDefinition(), player->GetWorldPosition());
+        m_Environment.UpdateParticles(GetDefinition(), player->GetWorldPosition());
     }
 }
 

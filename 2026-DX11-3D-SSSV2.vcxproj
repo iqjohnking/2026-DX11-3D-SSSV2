@@ -1137,8 +1137,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Stage\StageProgress.h" />
     <ClInclude Include="Source\Scene\Stage\StageController.h" />
     <ClInclude Include="Source\Scene\Stage\StageWeatherSystem.h" />
-    <ClInclude Include="Source\Scene\Stage\StageScenery.h" />
-    <ClCompile Include="Source\Scene\Stage\StageScenery.cpp" />
+    <ClInclude Include="Source\Scene\Stage\StageEnvironment.h" />
+    <ClCompile Include="Source\Scene\Stage\StageEnvironment.cpp" />
     <ClInclude Include="Source\Scene\Stage\StageWeather.h" />
     <ClCompile Include="Source\Scene\Stage\StageController.cpp" />
     <ClCompile Include="Source\Scene\Stage\StageWeatherSystem.cpp" />

@@ -2271,10 +2271,10 @@
     <ClInclude Include="Source\Scene\Stage\StageWeatherSystem.h">
       <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Stage\StageScenery.h">
+    <ClInclude Include="Source\Scene\Stage\StageEnvironment.h">
       <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
-    <ClCompile Include="Source\Scene\Stage\StageScenery.cpp">
+    <ClCompile Include="Source\Scene\Stage\StageEnvironment.cpp">
       <Filter>Source\Scene\Stage</Filter>
     </ClCompile>
     <ClInclude Include="Source\Scene\Stage\StageWeather.h">

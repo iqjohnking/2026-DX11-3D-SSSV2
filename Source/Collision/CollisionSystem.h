@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 #include <unordered_map>
 #include <unordered_set>
@@ -82,6 +83,8 @@ public:
     /// 線分の始点を含め、終点の手前までで最初に当たった地形を調べる。
     /// 命中時は true と線分上の割合を返す。終点だけで当たる場合を含め、命中なしなら false で outHitT は 1。
     bool RaycastStage(const Segment& segment, float& outHitT) const;
+    /// XZ の真上から見た地形の表面の高さ。重なる場合は最も高い面。地形が無ければ nullopt。
+    std::optional<float> FindTerrainHeight(float x, float z) const;
     /// 通常の検索は Trigger も含む。移動用の検索では false を指定する。
     std::vector<ObjectBase*> Overlap(
         const Collider& collider,

@@ -2,7 +2,7 @@
 
 #include "Scene/SceneBase.h"
 #include "Scene/Stage/StageController.h"
-#include "Scene/Stage/StageScenery.h"
+#include "Scene/Stage/StageEnvironment.h"
 #include "UI/HUD/GameUIManager.h"
 #include <vector>
 #if defined(_DEBUG)
@@ -19,12 +19,12 @@ public:
     /// Editor が検証した配置を受け取り、ファイルを変更せずに再構築する。
     GameScene(SceneDefinition definition, std::string sourcePath);
     SceneName GetName() const override { return SceneName::GAME; }
-    std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return GetDefinition().BackgroundColor; }
-    const Texture* GetSkyboxTexture() const override { return m_Scenery.GetSkyboxTexture(GetDefinition()); }
-    std::optional<DistanceFogSettings> GetDistanceFog() const override { return m_Scenery.GetDistanceFog(GetDefinition(), GetLighting()); }
-    std::optional<DustVeilSettings> GetDustVeil() const override { return m_Scenery.GetDustVeil(GetDefinition(), GetLighting()); }
-    bool HasFootprintTerrain() const override { return StageScenery::HasFootprintTerrain(GetDefinition()); }
-    bool IsFootprintDrawingEnabled() const override { return GetDefinition().VisualEffects.IsFootprintsEnabled; }
+    std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return StageEnvironment::GetBackgroundColor(GetDefinition()); }
+    const Texture* GetSkyboxTexture() const override { return m_Environment.GetSkyboxTexture(GetDefinition()); }
+    std::optional<DistanceFogSettings> GetDistanceFog() const override { return m_Environment.GetDistanceFog(GetDefinition(), GetLighting()); }
+    std::optional<DustVeilSettings> GetDustVeil() const override { return m_Environment.GetDustVeil(GetDefinition(), GetLighting()); }
+    bool HasFootprintTerrain() const override { return StageEnvironment::HasFootprintTerrain(GetDefinition()); }
+    bool IsFootprintDrawingEnabled() const override { return StageEnvironment::IsFootprintDrawingEnabled(GetDefinition()); }
     bool Initialize(Game& game, std::string& error) override;
     bool IsPreloadRequired() const override { return true; }
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
@@ -44,7 +44,7 @@ public:
     /// 編集稿で使う天気の発射元を準備する。
     bool PrepareWeatherChanges(const SceneDefinition& definition, std::string& error)
     {
-        return m_Scenery.PrepareWeatherChanges(GetDefinition(), definition, error);
+        return m_Environment.PrepareWeatherChanges(GetDefinition(), definition, error);
     }
 #endif
     const StageAreaDefinition* GetCurrentArea() const { return m_Stage.GetCurrentArea(); }
@@ -60,7 +60,7 @@ private:
 
     enum class SkipFade { None, Out, Black, In };
     StageController m_Stage;
-    StageScenery m_Scenery;
+    StageEnvironment m_Environment;
     GameUIManager m_UIManager;
 #if defined(_DEBUG)
     ImGui_CombatHUD m_HUDEditor;
