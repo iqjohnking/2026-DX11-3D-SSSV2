@@ -2,7 +2,7 @@
 
 #include "Scene/SceneBase.h"
 #include "Scene/Stage/StageController.h"
-#include "Scene/Stage/StageWeatherSystem.h"
+#include "Scene/Stage/StageScenery.h"
 #include "UI/HUD/GameUIManager.h"
 #include <vector>
 #if defined(_DEBUG)
@@ -20,15 +20,10 @@ public:
     GameScene(SceneDefinition definition, std::string sourcePath);
     SceneName GetName() const override { return SceneName::GAME; }
     std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return GetDefinition().BackgroundColor; }
-    const Texture* GetSkyboxTexture() const override
-    {
-        if (!GetDefinition().VisualEffects.IsSkyboxEnabled) return nullptr;
-        return m_SkyboxTexture.get();
-    }
-    /// 描画に使う現在の距離霧。表示が無効なら空を返し、砂嵐中は風で流れた砂塵の位置を反映する。
-    std::optional<DistanceFogSettings> GetDistanceFog() const override;
-    std::optional<DustVeilSettings> GetDustVeil() const override;
-    bool HasFootprintTerrain() const override;
+    const Texture* GetSkyboxTexture() const override { return m_Scenery.GetSkyboxTexture(GetDefinition()); }
+    std::optional<DistanceFogSettings> GetDistanceFog() const override { return m_Scenery.GetDistanceFog(GetDefinition(), GetLighting()); }
+    std::optional<DustVeilSettings> GetDustVeil() const override { return m_Scenery.GetDustVeil(GetDefinition(), GetLighting()); }
+    bool HasFootprintTerrain() const override { return StageScenery::HasFootprintTerrain(GetDefinition()); }
     bool IsFootprintDrawingEnabled() const override { return GetDefinition().VisualEffects.IsFootprintsEnabled; }
     bool Initialize(Game& game, std::string& error) override;
     bool IsPreloadRequired() const override { return true; }
@@ -46,12 +41,10 @@ public:
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
 #if defined(_DEBUG)
-    /// 編集稿で使う天気の発射元を準備する。風の変更はステージの再読み込みが必要なため、ここでは準備を省く。
+    /// 編集稿で使う天気の発射元を準備する。
     bool PrepareWeatherChanges(const SceneDefinition& definition, std::string& error)
     {
-        // 風素材を変えた編集稿は ApplyChanges が拒否するので、発射元にも取り込まない。
-        if (definition.Wind != GetDefinition().Wind) return true;
-        return m_Weather.PrepareEffects(definition, error);
+        return m_Scenery.PrepareWeatherChanges(GetDefinition(), definition, error);
     }
 #endif
     const StageAreaDefinition* GetCurrentArea() const { return m_Stage.GetCurrentArea(); }
@@ -67,8 +60,7 @@ private:
 
     enum class SkipFade { None, Out, Black, In };
     StageController m_Stage;
-    StageWeatherSystem m_Weather;
-    std::shared_ptr<const Texture> m_SkyboxTexture;
+    StageScenery m_Scenery;
     GameUIManager m_UIManager;
 #if defined(_DEBUG)
     ImGui_CombatHUD m_HUDEditor;

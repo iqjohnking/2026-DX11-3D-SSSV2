@@ -1,0 +1,971 @@
+{
+    "formatVersion": 2,
+    "name": "Title",
+    "playerId": "player",
+    "objects": [
+        {
+            "id": "ground",
+            "type": "StageGround",
+            "active": true,
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    0.0,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    160.0,
+                    14.0,
+                    160.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0,
+                "heightmap": "assets/texture/terrain/desert_height_seamless_center.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "terrainBlend": {
+                    "texture": "assets/texture/terrain/desert_sand_taupe.png",
+                    "maskScale": 0.08,
+                    "maskLow": 0.38,
+                    "maskHigh": 0.68,
+                    "opacity": 0.3,
+                    "distanceStart": 15.0,
+                    "distanceEnd": 45.0,
+                    "farUvScale": 0.35,
+                    "slopeShadeLow": 0.58,
+                    "slopeShadeHigh": 0.87,
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "ground_x_negative_z_positive",
+            "type": "StageGround",
+            "transform": {
+                "position": [
+                    -160.0,
+                    0.0,
+                    160.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    160.0,
+                    14.0,
+                    160.0
+                ],
+                "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "terrainBlend": {
+                    "texture": "assets/texture/terrain/desert_sand_taupe.png",
+                    "maskScale": 0.08,
+                    "maskLow": 0.38,
+                    "maskHigh": 0.68,
+                    "opacity": 0.3,
+                    "distanceStart": 15.0,
+                    "distanceEnd": 45.0,
+                    "farUvScale": 0.35,
+                    "slopeShadeLow": 0.58,
+                    "slopeShadeHigh": 0.87,
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "ground_x_center_z_positive",
+            "type": "StageGround",
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    160.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    160.0,
+                    14.0,
+                    160.0
+                ],
+                "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "terrainBlend": {
+                    "texture": "assets/texture/terrain/desert_sand_taupe.png",
+                    "maskScale": 0.08,
+                    "maskLow": 0.38,
+                    "maskHigh": 0.68,
+                    "opacity": 0.3,
+                    "distanceStart": 15.0,
+                    "distanceEnd": 45.0,
+                    "farUvScale": 0.35,
+                    "slopeShadeLow": 0.58,
+                    "slopeShadeHigh": 0.87,
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "ground_x_positive_z_positive",
+            "type": "StageGround",
+            "transform": {
+                "position": [
+                    160.0,
+                    0.0,
+                    160.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    160.0,
+                    14.0,
+                    160.0
+                ],
+                "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "terrainBlend": {
+                    "texture": "assets/texture/terrain/desert_sand_taupe.png",
+                    "maskScale": 0.08,
+                    "maskLow": 0.38,
+                    "maskHigh": 0.68,
+                    "opacity": 0.3,
+                    "distanceStart": 15.0,
+                    "distanceEnd": 45.0,
+                    "farUvScale": 0.35,
+                    "slopeShadeLow": 0.58,
+                    "slopeShadeHigh": 0.87,
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "ground_x_negative_z_center",
+            "type": "StageGround",
+            "transform": {
+                "position": [
+                    -160.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    160.0,
+                    14.0,
+                    160.0
+                ],
+                "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "terrainBlend": {
+                    "texture": "assets/texture/terrain/desert_sand_taupe.png",
+                    "maskScale": 0.08,
+                    "maskLow": 0.38,
+                    "maskHigh": 0.68,
+                    "opacity": 0.3,
+                    "distanceStart": 15.0,
+                    "distanceEnd": 45.0,
+                    "farUvScale": 0.35,
+                    "slopeShadeLow": 0.58,
+                    "slopeShadeHigh": 0.87,
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "ground_x_positive_z_center",
+            "type": "StageGround",
+            "transform": {
+                "position": [
+                    160.0,
+                    0.0,
+                    0.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    160.0,
+                    14.0,
+                    160.0
+                ],
+                "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "terrainBlend": {
+                    "texture": "assets/texture/terrain/desert_sand_taupe.png",
+                    "maskScale": 0.08,
+                    "maskLow": 0.38,
+                    "maskHigh": 0.68,
+                    "opacity": 0.3,
+                    "distanceStart": 15.0,
+                    "distanceEnd": 45.0,
+                    "farUvScale": 0.35,
+                    "slopeShadeLow": 0.58,
+                    "slopeShadeHigh": 0.87,
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "ground_x_negative_z_negative",
+            "type": "StageGround",
+            "transform": {
+                "position": [
+                    -160.0,
+                    0.0,
+                    -160.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    160.0,
+                    14.0,
+                    160.0
+                ],
+                "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "terrainBlend": {
+                    "texture": "assets/texture/terrain/desert_sand_taupe.png",
+                    "maskScale": 0.08,
+                    "maskLow": 0.38,
+                    "maskHigh": 0.68,
+                    "opacity": 0.3,
+                    "distanceStart": 15.0,
+                    "distanceEnd": 45.0,
+                    "farUvScale": 0.35,
+                    "slopeShadeLow": 0.58,
+                    "slopeShadeHigh": 0.87,
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "ground_x_center_z_negative",
+            "type": "StageGround",
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    -160.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    160.0,
+                    14.0,
+                    160.0
+                ],
+                "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "terrainBlend": {
+                    "texture": "assets/texture/terrain/desert_sand_taupe.png",
+                    "maskScale": 0.08,
+                    "maskLow": 0.38,
+                    "maskHigh": 0.68,
+                    "opacity": 0.3,
+                    "distanceStart": 15.0,
+                    "distanceEnd": 45.0,
+                    "farUvScale": 0.35,
+                    "slopeShadeLow": 0.58,
+                    "slopeShadeHigh": 0.87,
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "ground_x_positive_z_negative",
+            "type": "StageGround",
+            "transform": {
+                "position": [
+                    160.0,
+                    0.0,
+                    -160.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    160.0,
+                    14.0,
+                    160.0
+                ],
+                "heightmap": "assets/texture/terrain/desert_height_seamless_outer.png",
+                "diffuseTexture": "assets/texture/terrain/desert_sand_first_taupe.png",
+                "terrainBlend": {
+                    "texture": "assets/texture/terrain/desert_sand_taupe.png",
+                    "maskScale": 0.08,
+                    "maskLow": 0.38,
+                    "maskHigh": 0.68,
+                    "opacity": 0.3,
+                    "distanceStart": 15.0,
+                    "distanceEnd": 45.0,
+                    "farUvScale": 0.35,
+                    "slopeShadeLow": 0.58,
+                    "slopeShadeHigh": 0.87,
+                    "slopeShadeStrength": 0.23,
+                    "slopeShadeTint": [
+                        0.9,
+                        0.9,
+                        1.06
+                    ],
+                    "colorVariation": {
+                        "scale": 0.025,
+                        "strength": 0.8,
+                        "heightLow": 0.0,
+                        "heightHigh": 8.0,
+                        "lowTint": [
+                            0.94,
+                            0.8,
+                            0.72
+                        ],
+                        "highTint": [
+                            1.06,
+                            1.0,
+                            0.9
+                        ]
+                    }
+                }
+            },
+            "cameraInteraction": {
+                "collisionEnabled": true,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": false
+            }
+        },
+        {
+            "id": "player",
+            "type": "Lucian",
+            "active": true,
+            "transform": {
+                "position": [
+                    0.0,
+                    0.0,
+                    -3.0
+                ],
+                "rotationDegrees": [
+                    0.0,
+                    629.99976,
+                    0.0
+                ],
+                "scale": [
+                    1.0,
+                    1.0,
+                    1.0
+                ]
+            },
+            "properties": {
+                "size": [
+                    1.0,
+                    1.0,
+                    1.0
+                ],
+                "radius": 1.0,
+                "bottomLength": 1.0,
+                "topLength": 1.0,
+                "topPosition": 1.0
+            },
+            "cameraInteraction": {
+                "collisionEnabled": false,
+                "occlusionFadeEnabled": false,
+                "nearFadeEnabled": true,
+                "farFadeEnabled": true
+            }
+        }
+    ],
+    "defaultMovementSettings": {
+        "mode": "Free3D",
+        "moveAxis": [
+            1.0,
+            0.0,
+            0.0
+        ],
+        "railPoint": [
+            0.0,
+            0.0,
+            0.0
+        ],
+        "railAxis": [
+            1.0,
+            0.0,
+            0.0
+        ],
+        "enableRailAlign": false,
+        "railAlignSpeed": 4.0,
+        "directionHoldSeconds": 3.0,
+        "directionHoldBreakAngleDegrees": 15.0
+    },
+    "camera": {
+        "position": [
+            4.0,
+            2.3,
+            -7.0
+        ],
+        "target": [
+            0.0,
+            0.9,
+            -3.0
+        ],
+        "nearPlane": 0.1,
+        "farPlane": 1000.0,
+        "defaultProfileId": "third_person",
+        "profiles": {
+            "side": {
+                "mode": "FixedAngle",
+                "inputMode": "LookAhead",
+                "fieldOfViewDegrees": 40.0,
+                "yawDegrees": 0.0,
+                "pitchDegrees": 12.0,
+                "angleSmoothSpeed": 8.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "yawSpeedDegrees": 120.0,
+                "pitchSpeedDegrees": 90.0,
+                "mouseRadiansPerPixel": 0.005,
+                "minPitchDegrees": -75.0,
+                "maxPitchDegrees": 75.0,
+                "initialPitchDegrees": 12.0,
+                "resetSeconds": 0.25,
+                "invertX": false,
+                "invertY": false,
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "arm": {
+                    "length": 9.0,
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "socketOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "positionLagSpeed": 8.0,
+                    "deadZoneRadius": 0.0,
+                    "focusCentering": 0.0,
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "recoverSpeed": 8.0
+                },
+                "lookAheadSpace": "CameraLocal",
+                "lookAheadMaxOffset": [
+                    2.0,
+                    1.0
+                ],
+                "lookAheadSmoothSpeed": 6.0
+            },
+            "third_person": {
+                "mode": "Orbit",
+                "inputMode": "Orbit",
+                "fieldOfViewDegrees": 50.0,
+                "yawDegrees": 0.0,
+                "pitchDegrees": 12.0,
+                "angleSmoothSpeed": 8.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "yawSpeedDegrees": 120.0,
+                "pitchSpeedDegrees": 90.0,
+                "mouseRadiansPerPixel": 0.005,
+                "mouseTurnEaseInSeconds": 0.06,
+                "minPitchDegrees": -75.0,
+                "maxPitchDegrees": 75.0,
+                "initialPitchDegrees": 12.0,
+                "resetSeconds": 0.25,
+                "invertX": false,
+                "invertY": false,
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "arm": {
+                    "length": 5.0,
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "socketOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "positionLagSpeed": 8.0,
+                    "deadZoneRadius": 0.5,
+                    "focusCentering": 0.9,
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "recoverSpeed": 8.0
+                },
+                "lookAheadSpace": "CameraLocal",
+                "lookAheadMaxOffset": [
+                    2.0,
+                    1.0
+                ],
+                "lookAheadSmoothSpeed": 6.0
+            },
+            "top_down": {
+                "mode": "FixedAngle",
+                "inputMode": "LookAhead",
+                "fieldOfViewDegrees": 50.0,
+                "yawDegrees": 0.0,
+                "pitchDegrees": 75.0,
+                "angleSmoothSpeed": 8.0,
+                "fieldOfViewSmoothSpeed": 2.0,
+                "yawSpeedDegrees": 120.0,
+                "pitchSpeedDegrees": 90.0,
+                "mouseRadiansPerPixel": 0.005,
+                "minPitchDegrees": -75.0,
+                "maxPitchDegrees": 75.0,
+                "initialPitchDegrees": 12.0,
+                "resetSeconds": 0.25,
+                "invertX": false,
+                "invertY": false,
+                "lookAtOffset": [
+                    0.0,
+                    1.0,
+                    0.0
+                ],
+                "arm": {
+                    "length": 12.0,
+                    "targetOffset": [
+                        0.0,
+                        1.0,
+                        0.0
+                    ],
+                    "socketOffset": [
+                        0.0,
+                        0.0,
+                        0.0
+                    ],
+                    "positionLagSpeed": 8.0,
+                    "deadZoneRadius": 0.0,
+                    "focusCentering": 0.0,
+                    "collisionEnabled": true,
+                    "collisionMargin": 0.15,
+                    "recoverSpeed": 8.0
+                },
+                "lookAheadSpace": "WorldXZ",
+                "lookAheadMaxOffset": [
+                    2.0,
+                    2.0
+                ],
+                "lookAheadSmoothSpeed": 6.0
+            }
+        }
+    },
+    "lighting": {
+        "defaultProfileId": "default",
+        "blendSeconds": 1.0,
+        "profiles": {
+            "default": {
+                "directional": {
+                    "ambient": [
+                        0.24,
+                        0.19,
+                        0.16,
+                        1.0
+                    ],
+                    "diffuse": [
+                        1.0,
+                        0.9,
+                        0.78,
+                        1.0
+                    ],
+                    "direction": [
+                        -0.81907225,
+                        -0.5735764,
+                        -0.011437179
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.45,
+                            0.34,
+                            0.36,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.45,
+                            0.34,
+                            0.36,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.406,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            },
+            "side": {
+                "directional": {
+                    "ambient": [
+                        0.21,
+                        0.17,
+                        0.14,
+                        1.0
+                    ],
+                    "diffuse": [
+                        0.98,
+                        0.9,
+                        0.8,
+                        1.0
+                    ],
+                    "direction": [
+                        -0.8190909,
+                        -0.5735764,
+                        -0.0100075025
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.45,
+                            0.34,
+                            0.36,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.45,
+                            0.34,
+                            0.36,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.411,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            },
+            "top_down": {
+                "directional": {
+                    "ambient": [
+                        0.26,
+                        0.2,
+                        0.16,
+                        1.0
+                    ],
+                    "diffuse": [
+                        1.0,
+                        0.88,
+                        0.76,
+                        1.0
+                    ],
+                    "direction": [
+                        -0.81914705,
+                        -0.5735764,
+                        -0.0028593352
+                    ]
+                },
+                "toon": {
+                    "body": {
+                        "shadowColor": [
+                            0.45,
+                            0.34,
+                            0.36,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.45,
+                        "shadowSmoothness": 0.04,
+                        "minLight": 0.25
+                    },
+                    "face": {
+                        "shadowColor": [
+                            0.45,
+                            0.34,
+                            0.36,
+                            1.0
+                        ],
+                        "shadowThreshold": 0.403,
+                        "shadowSmoothness": 0.0,
+                        "minLight": 0.35
+                    }
+                }
+            }
+        }
+    },
+    "stageAreas": [],
+    "backgroundColor": [
+        0.606,
+        0.436,
+        0.326,
+        1.0
+    ],
+    "skyboxTexture": "assets/texture/sky/desert_sky_13.dds",
+    "distanceFog": {
+        "start": 5.0,
+        "end": 60.0,
+        "strength": 0.14,
+        "dust": {
+            "strength": 1.0,
+            "scale": 0.08,
+            "speed": 7.0
+        }
+    },
+    "wind": {
+        "directionDegrees": 25.0,
+        "effect": "DesertSandDrift"
+    },
+    "dustVeil": {
+        "color": [
+            0.78,
+            0.62,
+            0.46
+        ],
+        "strength": 0.45,
+        "height": 5.0,
+        "start": 6.0,
+        "streakScale": 0.04,
+        "speed": 10.0
+    },
+    "boundary": {
+        "min": [
+            -160.0,
+            -160.0
+        ],
+        "max": [
+            160.0,
+            160.0
+        ]
+    },
+    "defaultWeather": "sand"
+}

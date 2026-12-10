@@ -1,25 +1,71 @@
 ﻿#include "Scene/Scenes/TitleScene.h"
 
+#include "Camera/CameraManager.h"
 #include "Core/Game.h"
-
+#include "Cutscene/CutsceneLoader.h"
 #include "Input/InputActions.h"
-
-#include "Scene/SceneFlow/SceneFlowLoader.h"
+#include "Object/Character/PlayableCharacterBase.h"
+#include "Scene/Definition/SceneDefinitionApplier.h"
+#include "Scene/Definition/SceneDefinitionLoader.h"
 #include "Scene/SceneManager.h"
-#include "UI/Elements/GamepadIcons.h"
 
 // ===== 準備 =====
 
+bool TitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+{
+    if (!SceneDefinitionLoader::Load("assets/stage/title.json", m_Definition, error)) return false;
+    if (!CutsceneLoader::Load("title", m_Shots, error)) return false;
+    return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error) &&
+        StageScenery::PreloadResources(m_Definition, cancelled, error);
+}
+
 bool TitleScene::Initialize(Game& game, std::string& error)
 {
-    const SceneFlowData& flow = game.GetSceneFlowData();
-    if (!SceneBase::Initialize(game, error) || !InitializeBackground(flow.TitleTexture, true, error)) return false;
-
-    const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;
-    if (!game.PlayBackgroundMusic(backgroundMusic, error))
+    if (!SceneBase::Initialize(game, error)) return false;
+    SceneDefinitionApplier& applier = game.GetSceneDefinitionApplier();
+    if (!applier.CreateObjects(game, m_Definition, nullptr, error)) return false;
+    m_DefinitionApplier = &applier;
+    m_Definition = {};
+    const SceneDefinition& definition = GetDefinition();
+    const std::shared_ptr<PlayableCharacterBase> player = applier.GetPlayer();
+    if (!player)
     {
-        error = std::string("BGM を再生できませんでした。\n") + SceneFlowLoader::kPath +
-            ".backgroundMusic: \"" + backgroundMusic + "\"\n" + error;
+        error = "assets/stage/title.json.playerId: Title requires a player.";
+        return false;
+    }
+    if (!m_Scenery.Initialize(definition, error)) return false;
+
+    // 演出は遊びのカメラを預けてから始めるので、関卡と同じ初期カメラを用意する。
+    const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+    if (!cameras)
+    {
+        error = "CameraManager is unavailable.";
+        return false;
+    }
+    const AreaCameraSettings& cameraSettings = definition.CameraProfiles.at(definition.DefaultCameraProfileId);
+    cameras->GetCamera().SetView(definition.CameraPosition, definition.CameraTarget);
+    cameras->GetCamera().SetPerspective(DirectX::XMConvertToRadians(cameraSettings.FieldOfViewDegrees), definition.NearPlane, definition.FarPlane);
+    cameras->ConfigureGameplay(game.GetObjectManager(), player);
+    if (!cameras->ApplyAreaCameraSettings(cameraSettings))
+    {
+        error = "assets/stage/title.json.camera: invalid initial camera settings.";
+        return false;
+    }
+    // 区画の切り替えはないので、関卡の基本の光源と天気だけを使う。
+    BlendLighting(definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f);
+    m_Scenery.SetWeather(definition.DefaultWeather);
+    m_Scenery.UpdateParticles(definition, player->GetWorldPosition());
+
+    m_Cutscenes.Initialize(game, applier);
+    if (!m_Cutscenes.Play(m_Shots))
+    {
+        error = "assets/cutscene/title.json: could not be played.";
+        return false;
+    }
+    if (!m_UIManager.Initialize("assets/texture/title_showcase_overlay.png", 1.5f, error)) return false;
+    if (!game.PlayBackgroundMusic("TitleShowcaseBgm", error))
+    {
+        error = std::string("BGM を再生できませんでした。\nTitleShowcaseBgm\n") + error;
         return false;
     }
     return true;
@@ -30,6 +76,8 @@ bool TitleScene::Initialize(Game& game, std::string& error)
 void TitleScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
+    m_Scenery.UpdateDust(GetLighting(), deltaTime);
+    UpdateLightingBlend(deltaTime);
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
     if (!input) return;
 
@@ -47,9 +95,34 @@ void TitleScene::Update(Game& game, float deltaTime)
     }
 }
 
+void TitleScene::UpdatePresentation(Game& game, float realDeltaTime)
+{
+    (void)game;
+    // 鏡頭の時間表を最後まで流したら、頭から流し直す。
+    if (m_Cutscenes.Update(realDeltaTime))
+    {
+        m_Cutscenes.Play(m_Shots);
+    }
+    if (const std::shared_ptr<PlayableCharacterBase> player = m_DefinitionApplier ? m_DefinitionApplier->GetPlayer() : nullptr)
+    {
+        m_Scenery.UpdateParticles(GetDefinition(), player->GetWorldPosition());
+    }
+}
+
 void TitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
 {
     (void)camera;
     (void)input;
-    game.GetGamepadIcons().DrawInputScreenPrompt(renderer, game.GetUiTexts(), UiTextId::PromptStart);
+    m_UIManager.Draw(renderer, game.GetGamepadIcons(), game.GetUiTexts());
+}
+
+// ===== 細部 =====
+
+const SceneDefinition& TitleScene::GetDefinition() const
+{
+    if (m_DefinitionApplier)
+    {
+        return m_DefinitionApplier->GetAppliedDefinition();
+    }
+    return m_Definition;
 }

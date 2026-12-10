@@ -34,6 +34,7 @@
 #include "Tools/Debug/Gizmos/ImGui_Gizmos.h"
 #include "Tools/Debug/ImGui_CameraDebug.h"
 #include "Tools/Debug/ImGui_LightingDebug.h"
+#include "Tools/Debug/ImGui_SceneSwitcher.h"
 #include "Tools/Debug/ImGui_Performance.h"
 #include "Tools/Editor/Rendering/ImGui_ParticleEffects.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
@@ -263,6 +264,7 @@ void DebugManager::DrawContent(
             adapterName,
             m_CanSaveSettings);
         ImGui_Gizmos::Draw(*this);
+        ImGui_SceneSwitcher::Draw();
         SceneBase* scene = nullptr;
         if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
         {

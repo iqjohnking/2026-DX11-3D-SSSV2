@@ -69,8 +69,6 @@ private:
     // 配置したキャラクターの被弾を、ヒットストップとカメラの揺れへつなぐ。キャラクター側はどちらも参照しない。
     void BindCharacterFeedback();
     void UpdateDoors(float deltaTime);
-    // 粒子の地面追従へ、今の地形の高度場を渡す。地形オブジェクトが世界に入った後に呼ぶ。
-    void UpdateParticleGroundQuery(Game& game);
     SceneDefinition m_Definition;
     std::string m_SourcePath = "assets/stage/sandglass_route.json";
     bool m_IsFileLoadPending = true;
@@ -83,7 +81,6 @@ private:
     StageFlowController m_FlowController;
     std::shared_ptr<StageProgress> m_Progress;
     StageMechanismController m_Mechanisms;
-    bool m_IsParticleGroundQueryReady = false;
 #if defined(_DEBUG)
     std::uint64_t m_AppliedSettingsRevision = 0;
     std::uint64_t m_AppliedObjectRevision = 0;

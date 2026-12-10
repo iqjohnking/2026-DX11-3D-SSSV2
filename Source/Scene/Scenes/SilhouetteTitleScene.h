@@ -8,11 +8,11 @@
 
 class LucianCharacter;
 
-/// 旧 TitleScene を残し、主役の Action と周回するカメラを見せるタイトル。
-class TitleShowcaseScene final : public SceneBase
+/// 旧 LegacyTitleScene を残し、主役の Action と周回するカメラを見せるタイトル。
+class SilhouetteTitleScene final : public SceneBase
 {
 public:
-    SceneName GetName() const override { return SceneName::TitleShowcase; }
+    SceneName GetName() const override { return SceneName::SilhouetteTitle; }
     bool IsPreloadRequired() const override { return true; }
     bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
     bool Initialize(Game& game, std::string& error) override;

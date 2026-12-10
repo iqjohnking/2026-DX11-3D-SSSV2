@@ -36,6 +36,7 @@
 #include "Camera/GameplayCameraSettingsLoader.h"
 
 #include "Collision/CollisionSystem.h"
+#include "Collision/HeightfieldCollider.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
 #include "UI/Preferences/PlayerPreferences.h"
@@ -59,7 +60,8 @@
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectBase.h"
 #include "Object/ObjectManager.h"
-#include "Core/World.h"
+#include "Object/Bullet/BulletManager.h"
+#include "Object/Character/EnemyManager.h"
 
 #include "Resource/ResourceManager.h"
 
@@ -96,6 +98,27 @@ Game::Game()
     m_CollisionSystem = CollisionSystem::GetInstance();
     m_ParticleManager = ParticleManager::GetInstance();
     m_GroundDecalPass = GroundDecalPass::GetInstance();
+    // 粒子の地面追従は、問われるたびに衝突の地形を見る。地形の変更は衝突側の快取が拾うので、場面は何もしなくてよい。
+    m_ParticleManager->SetGroundHeightQuery([collision = std::weak_ptr<CollisionSystem>(m_CollisionSystem)](float x, float z) -> std::optional<float>
+    {
+        const std::shared_ptr<CollisionSystem> current = collision.lock();
+        if (!current) return std::nullopt;
+
+        // shortcut: 高度場の地形だけを見る。平面・足場の上でも追従させたくなったら EnvironmentSurfaceQuery へ広げる。
+        std::optional<float> highest;
+        for (const Collider& collider : current->CollectStageCollision().Terrain)
+        {
+            if (collider.shape != ColliderShape::Heightfield) continue;
+
+            float height = 0.0f;
+            DirectX::SimpleMath::Vector3 normal;
+            if (FindHeightfieldSurface(collider.heightfield, DirectX::SimpleMath::Vector3(x, 0.0f, z), height, normal) && (!highest || height > *highest))
+            {
+                highest = height;
+            }
+        }
+        return highest;
+    });
 }
 
 Game::~Game() = default;
@@ -174,7 +197,8 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     {
         OutputDebugStringA((bulletMessage + "\n").c_str());
     }
-    m_World = std::make_unique<World>(m_BulletLibrary, *m_ObjectManager);
+    m_Bullets = std::make_unique<BulletManager>(m_BulletLibrary);
+    m_Enemies = std::make_unique<EnemyManager>(*m_ObjectManager, *m_Bullets);
 
     const HRESULT inputResult = m_InputManager->Initialize();
     if (FAILED(inputResult))
@@ -258,7 +282,7 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     {
         return E_FAIL;
     }
-    m_SceneManager->ChangeScene(SceneName::TitleShowcase);
+    m_SceneManager->ChangeScene(SceneName::Title);
     if (!m_SceneManager->ApplyPendingScene(*this, outError))
     {
 #if defined(_DEBUG)
@@ -461,7 +485,7 @@ HRESULT Game::Draw()
 
         // 描画中の削除要求を、オブジェクトの走査が終わってから反映する。
         m_ObjectManager->EndFrame();
-        m_World->GetEnemies().EndFrame();
+        m_Enemies->EndFrame();
     }
 
     // ゲーム内の文字を描画する。
@@ -534,8 +558,9 @@ void Game::Shutdown()
     m_InputManager->Shutdown();
     m_InputActions->Shutdown();
     // 世界のオブジェクトを解放した後、GPU が有効な間に共有リソースを解放する。
-    // 世界の弾は命中特效の発射元を持つため、粒子より先に解放する。
-    m_World.reset();
+    // 弾は命中特效の発射元を持つため、粒子より先に解放する。
+    m_Enemies.reset();
+    m_Bullets.reset();
     m_BulletLibrary.Shutdown();
     m_ParticleManager->Shutdown();
     m_LoadingScreen.reset();
@@ -579,8 +604,10 @@ void Game::ClearWorld()
     m_FootprintTracker.Clear();
     m_FootprintMap.Clear();
     m_SceneDefinitionApplier.Clear();
-    // オブジェクトが世界の管理者を参照しなくなってから、世界を作り直す。
-    m_World = std::make_unique<World>(m_BulletLibrary, *m_ObjectManager);
+    // オブジェクトが弾と敵の管理を参照しなくなってから作り直す。
+    m_Enemies.reset();
+    m_Bullets = std::make_unique<BulletManager>(m_BulletLibrary);
+    m_Enemies = std::make_unique<EnemyManager>(*m_ObjectManager, *m_Bullets);
 }
 
 // ===== 細部 =====
@@ -644,7 +671,7 @@ bool Game::UpdateSceneLoading(float realDeltaTime, bool& outIsSceneChanged, std:
         }
         if (!m_SceneManager->GetLoadError().empty() && m_InputActions->IsPressed(InputAction::Pause))
         {
-            m_SceneManager->ChangeScene(SceneName::TITLE);
+            m_SceneManager->ChangeScene(SceneName::LegacyTitle);
         }
     }
     return isLoading;
@@ -668,7 +695,7 @@ void Game::SelectInputMode(const SceneBase* scene, bool isGameplayActive)
 #if defined(_DEBUG)
 void Game::UpdateSceneEditor(const SceneBase* scene, bool isLoading, bool isGameplayActive)
 {
-    if (!isLoading && (isGameplayActive || (scene && scene->GetName() == SceneName::TitleShowcase)) && m_InputActions->IsPressed(InputAction::NextScene))
+    if (!isLoading && (isGameplayActive || (scene && (scene->GetName() == SceneName::Title || scene->GetName() == SceneName::SilhouetteTitle))) && m_InputActions->IsPressed(InputAction::NextScene))
     {
         m_SceneManager->ChangeToNextScene();
     }
@@ -719,7 +746,7 @@ bool Game::UpdatePauseMenu()
         m_SoundManager->SetBgmDucking(1.0f);
         if (command == PauseMenu::Command::ReturnToTitle)
         {
-            m_SceneManager->ChangeScene(SceneName::TitleShowcase);
+            m_SceneManager->ChangeScene(SceneName::Title);
         }
         break;
     case PauseMenu::Command::PreferencesChanged:
@@ -822,11 +849,11 @@ void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGamepla
                 m_CameraManager->UpdateShots(gameDeltaTime);
                 m_ObjectManager->Update(gameDeltaTime, worldRealDeltaTime);
                 // 弾も移動区間を提出してから、全オブジェクトの接触をまとめて判定する。
-                m_World->GetBullets().Update(gameDeltaTime);
+                m_Bullets->Update(gameDeltaTime);
                 m_CollisionSystem->Update();
                 m_ObjectManager->EndFrame();
-                m_World->GetEnemies().EndFrame();
-                m_World->GetBullets().EndFrame();
+                m_Enemies->EndFrame();
+                m_Bullets->EndFrame();
                 m_ParticleManager->Update(gameDeltaTime);
                 const bool hasFootprintTerrain = scene && scene->HasFootprintTerrain();
                 m_FootprintTracker.Update(*m_ObjectManager, hasFootprintTerrain ? &m_FootprintMap : nullptr);
@@ -945,7 +972,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
 #endif
     objects.Draw(RenderLayer::World3D, camera);
     // 不透明な弾は深度を書き、後の半透明・粒子に遮蔽を残す。
-    m_World->GetBullets().DrawOpaque();
+    m_Bullets->DrawOpaque();
     // 距離霧は不透明物の深度だけで決める。深度を書かない半透明・粒子には掛けない。
     // 低空の紗幕も同じ全画面処理で重ねる。霧の色は背景色なので、背景色が無ければ霧だけ省く。
     const std::optional<DistanceFogSettings> fog = scene.GetDistanceFog();
@@ -995,7 +1022,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
         ID3D11RenderTargetView* target = worldTarget.Get();
         context->OMSetRenderTargets(1, &target, m_Renderer->GetDepthTarget());
     }
-    m_World->GetBullets().DrawTranslucent();
+    m_Bullets->DrawTranslucent();
 
 #if defined(_DEBUG)
     // 粒子は法線表示の対象にしない。
@@ -1062,7 +1089,7 @@ void Game::DrawTools(const SceneBase* scene, const Camera& camera, bool isLoadin
         }
         if (!isPauseMenuOpen && scene && m_ObjectManager && m_CameraManager)
         {
-            m_DebugManager->DrawGizmos(*m_ObjectManager, m_World->GetBullets(), m_SceneEditor, m_SceneDefinitionApplier,
+            m_DebugManager->DrawGizmos(*m_ObjectManager, *m_Bullets, m_SceneEditor, m_SceneDefinitionApplier,
                 camera, static_cast<UINT>(displayWidth), static_cast<UINT>(displayHeight));
         }
     }

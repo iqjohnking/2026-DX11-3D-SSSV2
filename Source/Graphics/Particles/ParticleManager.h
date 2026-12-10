@@ -44,7 +44,7 @@ public:
     /// isFileReload が true なら、更新した発射元の粒子と発射間隔の累積時間を消す。対応する定義がなくなった発射元はそのまま残す。
     bool ReloadEmitterDefinitions(const std::map<std::string, ParticleEmitterData>& definitions, bool isFileReload, std::string& message);
 #endif
-    /// 地形を知らない粒子側へ、場面が地面の問い合わせを渡す。Clear で外れる。
+    /// 地形を知らない粒子側へ、地面の問い合わせを渡す。Game が起動時に一度だけ設定し、Shutdown で外れる。
     void SetGroundHeightQuery(GroundHeightQuery query) { m_GroundHeightQuery = std::move(query); }
     void SetEmitterPosition(EmitterId emitter, const DirectX::SimpleMath::Vector3& position);
     /// 以後に発射する粒子の、出現範囲・初速度・面とモデルの向き。発射済みの粒子は変えない。

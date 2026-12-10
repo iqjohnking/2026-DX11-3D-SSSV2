@@ -1,4 +1,4 @@
-﻿#include "Scene/Scenes/TitleShowcaseScene.h"
+﻿#include "Scene/Scenes/SilhouetteTitleScene.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,14 +18,14 @@ using namespace DirectX::SimpleMath;
 
 // ===== 準備 =====
 
-bool TitleShowcaseScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
+bool SilhouetteTitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     if (!TitleShowcaseSettingsLoader::Load(m_Settings, error)) return false;
     if (!SceneDefinitionLoader::Load(m_Settings.StagePath, m_Definition, error)) return false;
     return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error);
 }
 
-bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
+bool SilhouetteTitleScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error)) return false;
     SceneDefinitionApplier& applier = game.GetSceneDefinitionApplier();
@@ -88,7 +88,7 @@ bool TitleShowcaseScene::Initialize(Game& game, std::string& error)
 
 // ===== 毎フレーム =====
 
-void TitleShowcaseScene::Update(Game& game, float deltaTime)
+void SilhouetteTitleScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
     if (const std::shared_ptr<InputActions> input = InputActions::GetInstance())
@@ -109,12 +109,12 @@ void TitleShowcaseScene::Update(Game& game, float deltaTime)
     }
 }
 
-void TitleShowcaseScene::UpdateUI(float realDeltaTime)
+void SilhouetteTitleScene::UpdateUI(float realDeltaTime)
 {
     m_UIManager.Update(realDeltaTime);
 }
 
-void TitleShowcaseScene::UpdatePresentation(Game& game, float realDeltaTime)
+void SilhouetteTitleScene::UpdatePresentation(Game& game, float realDeltaTime)
 {
     const std::shared_ptr<LucianCharacter> player = m_Player.lock();
     if (!player) return;
@@ -168,7 +168,7 @@ void TitleShowcaseScene::UpdatePresentation(Game& game, float realDeltaTime)
     UpdateCamera(*player, realDeltaTime);
 }
 
-void TitleShowcaseScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
+void SilhouetteTitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input)
 {
     (void)camera;
     (void)input;
@@ -177,7 +177,7 @@ void TitleShowcaseScene::DrawUI(Game& game, Renderer& renderer, const Camera& ca
 
 // ===== 細部 =====
 
-void TitleShowcaseScene::UpdateLighting(const InputActions& input, float realDeltaTime)
+void SilhouetteTitleScene::UpdateLighting(const InputActions& input, float realDeltaTime)
 {
     // I/K は上下、J/L は左右。カメラや実時間の演出速度は変えない。
     const Vector3 look = input.GetValue(InputAction::CameraLook, false);
@@ -205,7 +205,7 @@ void TitleShowcaseScene::UpdateLighting(const InputActions& input, float realDel
     ApplyPalette();
 }
 
-void TitleShowcaseScene::ApplyPalette()
+void SilhouetteTitleScene::ApplyPalette()
 {
     const TitleShowcaseSettings::Palette& palette = m_Settings.Palettes[m_PaletteIndex];
     GetDirectionalLight().Diffuse = ColorSpace::SrgbToLinear(palette.LightColor);
@@ -221,7 +221,7 @@ void TitleShowcaseScene::ApplyPalette()
     }
 }
 
-void TitleShowcaseScene::BeginPerformance(LucianCharacter& player)
+void SilhouetteTitleScene::BeginPerformance(LucianCharacter& player)
 {
     const std::size_t count = m_Settings.Performances.size();
     if (count > 1 && m_HasPerformance)
@@ -244,7 +244,7 @@ void TitleShowcaseScene::BeginPerformance(LucianCharacter& player)
     player.SetPresentationOpacity(0.0f);
 }
 
-void TitleShowcaseScene::UpdateCamera(const LucianCharacter& player, float realDeltaTime)
+void SilhouetteTitleScene::UpdateCamera(const LucianCharacter& player, float realDeltaTime)
 {
     const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
     if (!cameras) return;

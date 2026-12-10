@@ -7,11 +7,9 @@
 
 #include "Input/InputActions.h"
 
-#include "Core/World.h"
+#include "Object/Character/EnemyManager.h"
 #include "Object/Character/PlayableCharacterBase.h"
 
-#include "Graphics/Material/Texture.h"
-#include "Resource/ResourceManager.h"
 #include "Scene/SceneFlow/SceneFlowLoader.h"
 #include "Scene/SceneManager.h"
 
@@ -26,35 +24,7 @@ bool GameScene::Initialize(Game& game, std::string& error)
 {
     if (!SceneBase::Initialize(game, error) || !m_UIManager.Initialize(game.GetUiTexts(), error)) return false;
 
-    if (!m_Stage.Initialize(game, error) || !m_Weather.PrepareEffects(GetDefinition(), error)) return false;
-
-    const std::string& skyboxPath = GetDefinition().SkyboxTexture;
-    if (!skyboxPath.empty())
-    {
-        const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
-        if (!resources)
-        {
-            error = "ResourceManager is unavailable.";
-            return false;
-        }
-        const std::shared_ptr<const Texture> texture = resources->LoadTexture(skyboxPath, error);
-        if (!texture) return false;
-
-        ID3D11ShaderResourceView* view = texture->GetShaderResourceView();
-        if (!view)
-        {
-            error = "skyboxTexture has no shader resource view: " + skyboxPath;
-            return false;
-        }
-        D3D11_SHADER_RESOURCE_VIEW_DESC desc{};
-        view->GetDesc(&desc);
-        if (desc.ViewDimension != D3D11_SRV_DIMENSION_TEXTURECUBE)
-        {
-            error = "skyboxTexture must be a cubemap: " + skyboxPath;
-            return false;
-        }
-        m_SkyboxTexture = texture;
-    }
+    if (!m_Stage.Initialize(game, error) || !m_Scenery.Initialize(GetDefinition(), error)) return false;
 
     // タイトル専用の曲から、ゲーム本体の共通 BGM へ切り替える。
     const std::string& backgroundMusic = game.GetSceneFlowData().BackgroundMusic;
@@ -72,7 +42,7 @@ bool GameScene::Initialize(Game& game, std::string& error)
 bool GameScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
     return m_Stage.PreloadResources(cancelled, error) &&
-        StageWeatherSystem::PreloadResources(GetDefinition(), cancelled, error);
+        StageScenery::PreloadResources(GetDefinition(), cancelled, error);
 }
 
 // ===== 毎フレーム =====
@@ -101,7 +71,7 @@ void GameScene::Update(Game& game, float deltaTime)
     {
         UpdateWeatherParticles();
     }
-    m_Weather.UpdateDust(GetLighting(), deltaTime);
+    m_Scenery.UpdateDust(GetLighting(), deltaTime);
     // 演出中も漸変は進める。
     UpdateLightingBlend(deltaTime);
 }
@@ -222,7 +192,7 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
                 state.LockOnCandidatePosition = player->GetLockOnCandidatePosition();
             }
             // 複数の敵が同時に予告しているときは、命中が最も近いものだけを出す。
-            for (const EnemyManager::Entry& entry : game.GetWorld().GetEnemies().GetEntries())
+            for (const EnemyManager::Entry& entry : game.GetEnemies().GetEntries())
             {
                 const EnemyBase* enemy = entry.Enemy.get();
                 if (enemy->IsDestroyRequested() || !enemy->IsActive()) continue;
@@ -256,38 +226,11 @@ void GameScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, con
 
 // ===== 細部 =====
 
-std::optional<DistanceFogSettings> GameScene::GetDistanceFog() const
-{
-    const SceneDefinition& definition = GetDefinition();
-    if (!definition.VisualEffects.IsDistanceFogEnabled) return std::nullopt;
-
-    // 関卡の霧か Area の上書きを、漸変の途中も含めて使う。
-    std::optional<DistanceFogSettings> fog = GetLighting().DistanceFog;
-    if (fog)
-    {
-        m_Weather.ApplyFogDust(*fog, definition.VisualEffects.IsFogDustEnabled);
-    }
-    return fog;
-}
-
-// 足跡は terrainBlend を持つ地面の shader だけが描く。
-bool GameScene::HasFootprintTerrain() const
-{
-    const std::vector<SceneObjectDefinition>& objects = GetDefinition().Objects;
-    return std::any_of(objects.begin(), objects.end(),
-        [](const SceneObjectDefinition& object) { return object.IsActive && object.TerrainBlend.has_value(); });
-}
-
-std::optional<DustVeilSettings> GameScene::GetDustVeil() const
-{
-    return m_Weather.GetDustVeil(GetLighting().DustVeil, GetDefinition().VisualEffects.IsDustVeilEnabled);
-}
-
 void GameScene::UpdateWeatherParticles()
 {
     if (const std::shared_ptr<PlayableCharacterBase> player = m_Stage.GetPlayer())
     {
-        m_Weather.UpdateParticles(player->GetWorldPosition(), GetDefinition().VisualEffects.IsWindParticlesEnabled);
+        m_Scenery.UpdateParticles(GetDefinition(), player->GetWorldPosition());
     }
 }
 
@@ -296,7 +239,7 @@ void GameScene::ApplyAreaSettings()
     if (const std::optional<StageController::AreaRequest> request = m_Stage.TakeAreaRequest())
     {
         BlendLighting(request->Target, request->BlendSeconds);
-        m_Weather.SetWeather(request->Weather);
+        m_Scenery.SetWeather(request->Weather);
     }
 }
 

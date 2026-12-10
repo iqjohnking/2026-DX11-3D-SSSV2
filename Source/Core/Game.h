@@ -35,7 +35,8 @@ class SceneBase;
 class ObjectManager;
 class CollisionSystem;
 class ParticleManager;
-class World;
+class BulletManager;
+class EnemyManager;
 class GroundDecalPass;
 class LoadingScreen;
 struct ObjectOutlineSettings;
@@ -99,8 +100,9 @@ public:
     const ObjectManager& GetObjectManager() const { return *m_ObjectManager; }
     std::shared_ptr<ParticleManager> GetParticleManager() const { return m_ParticleManager; }
     BulletLibrary& GetBulletLibrary() { return m_BulletLibrary; }
-    /// 現在の世界。場面の切り替えで作り直すため、場面をまたいで参照を保持しない。
-    World& GetWorld() { return *m_World; }
+    /// 弾と敵の管理。場面の切り替えで作り直すため、場面をまたいで参照を保持しない。
+    BulletManager& GetBullets() { return *m_Bullets; }
+    EnemyManager& GetEnemies() { return *m_Enemies; }
     ShadowMapPass& GetShadowMapPass() { return m_ShadowMapPass; }
     const FootprintSettings& GetFootprintSettings() const { return m_FootprintMap.GetSettings(); }
 #if defined(_DEBUG)
@@ -185,10 +187,11 @@ private:
     std::shared_ptr<ObjectManager> m_ObjectManager;
     std::shared_ptr<CollisionSystem> m_CollisionSystem;
     std::shared_ptr<ParticleManager> m_ParticleManager;
-    // 弾の種類は全ての世界で共有する。世界より後に解放されるよう先に置く。
+    // 弾の種類は全ての場面で共有する。弾の管理より後に解放されるよう先に置く。
     BulletLibrary m_BulletLibrary;
-    // 世界の管理者は場面の切り替えで世界ごと作り直す。
-    std::unique_ptr<World> m_World;
+    // 弾と敵の管理は場面の切り替えで作り直す。敵は弾を参照するため、弾の後に置く。
+    std::unique_ptr<BulletManager> m_Bullets;
+    std::unique_ptr<EnemyManager> m_Enemies;
     std::shared_ptr<GroundDecalPass> m_GroundDecalPass;
     SceneDefinitionApplier m_SceneDefinitionApplier;
     // Debug ビルドだけ、ステージの編集状態を保持する。

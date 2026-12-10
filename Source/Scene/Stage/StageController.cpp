@@ -10,13 +10,9 @@
 
 #include "Core/Game.h"
 #include "Core/HitStop.h"
-#include "Core/World.h"
+#include "Object/Character/EnemyManager.h"
 
-#include "Collision/CollisionSystem.h"
-#include "Collision/HeightfieldCollider.h"
 #include "Collision/HitInfo.h"
-
-#include "Graphics/Particles/ParticleManager.h"
 
 #include "Object/Terrain/StageDoor.h"
 #include "Object/Character/PlayableCharacterBase.h"
@@ -63,13 +59,12 @@ bool StageController::Initialize(Game& game, std::string& error)
     }
 
     m_AreaController.Reset();
-    m_IsParticleGroundQueryReady = false;
     m_DefinitionApplier = &game.GetSceneDefinitionApplier();
     m_Cutscenes.Initialize(game, *m_DefinitionApplier);
     if (!m_DefinitionApplier->CreateObjects(game, m_Definition, m_GroundIndicatorTexture, error)) return false;
     m_GroundIndicatorTexture.reset();
     m_Progress = std::make_shared<StageProgress>();
-    game.GetWorld().GetEnemies().SetDefeatListener([progress = std::weak_ptr<StageProgress>(m_Progress)](std::uint64_t enemyId, const std::string& id)
+    game.GetEnemies().SetDefeatListener([progress = std::weak_ptr<StageProgress>(m_Progress)](std::uint64_t enemyId, const std::string& id)
     {
         if (const std::shared_ptr<StageProgress> current = progress.lock())
         {
@@ -141,12 +136,6 @@ void StageController::UpdatePresentation(float realDeltaTime)
 
 void StageController::UpdateGameplay(Game& game)
 {
-    // 地形は Initialize の後で世界に入るため、最初の更新で高度場を渡す。
-    if (!m_IsParticleGroundQueryReady)
-    {
-        UpdateParticleGroundQuery(game);
-    }
-    // 発射元は玩家の足元。各粒子の高さは followGround の発射元なら地面に合わせる。
     // 編集停止中も Area 設定を反映するが、クリア条件は進めない。
 #if defined(_DEBUG)
     if (!game.IsPaused())
@@ -157,11 +146,9 @@ void StageController::UpdateGameplay(Game& game)
 
     bool isLightingSnapRequested = false;
 #if defined(_DEBUG)
-    // 編集で増えた地形は次フレームの ApplyPendingObjects で衝突に入るため、高度場は次の更新の頭で作り直す。
     if (m_AppliedObjectRevision != m_DefinitionApplier->GetObjectRevision())
     {
         m_AppliedObjectRevision = m_DefinitionApplier->GetObjectRevision();
-        m_IsParticleGroundQueryReady = false;
         // 編集で追加したキャラクターにも、配置時と同じ被弾の反応をつなぐ。
         BindCharacterFeedback();
     }
@@ -270,40 +257,6 @@ void StageController::UpdateDoors(float deltaTime)
             door->UpdateOpening(deltaTime);
         }
     }
-}
-
-void StageController::UpdateParticleGroundQuery(Game& game)
-{
-    m_IsParticleGroundQueryReady = true;
-    const std::shared_ptr<ParticleManager> particles = ParticleManager::GetInstance();
-    if (!particles) return;
-
-    // shortcut: 高度場の地形だけを見る。平面・足場の上でも追従させたくなったら EnvironmentSurfaceQuery へ広げる。
-    // 高度場は格子を共有しているので写しても軽い。地形を編集したら配置の番号が変わり、ここが呼び直される。
-    std::vector<HeightfieldCollider> fields;
-    for (const Collider& collider : game.GetCollisionSystem().CollectStageCollision().Terrain)
-    {
-        if (collider.shape == ColliderShape::Heightfield) fields.push_back(collider.heightfield);
-    }
-    if (fields.empty())
-    {
-        particles->SetGroundHeightQuery(nullptr);
-        return;
-    }
-    particles->SetGroundHeightQuery([fields = std::move(fields)](float x, float z) -> std::optional<float>
-    {
-        std::optional<float> highest;
-        for (const HeightfieldCollider& field : fields)
-        {
-            float height = 0.0f;
-            DirectX::SimpleMath::Vector3 normal;
-            if (FindHeightfieldSurface(field, DirectX::SimpleMath::Vector3(x, 0.0f, z), height, normal) && (!highest || height > *highest))
-            {
-                highest = height;
-            }
-        }
-        return highest;
-    });
 }
 
 std::optional<StageAreaSelection> StageController::ApplyPlayerAreaSettings(Game& game)

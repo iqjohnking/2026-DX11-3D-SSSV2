@@ -19,7 +19,7 @@ public:
     /// 新しい場面の所有権を受け取り、ゲーム更新の境界で切り替える。
     void ChangeScene(std::unique_ptr<SceneBase> scene);
     void ChangeScene(SceneName name);
-    /// 予約済みか現在の場面から、旧タイトル → 新タイトル → GAME → RESULT → 旧タイトルの順に次を予約する。
+    /// 予約済みか現在の場面から、TITLE → GAME → RESULT → TITLE の順に次を予約する。
     void ChangeToNextScene();
     /// 現場面を借用する。次の切り替え後に保持していた参照を使わない。
     SceneBase* GetCurrentScene() const { return m_CurrentScene.get(); }

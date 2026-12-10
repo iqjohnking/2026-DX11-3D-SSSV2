@@ -23,7 +23,7 @@
         },
         "TitleShowcaseBgm": {
             "files": [
-                "assets/sound/bgm/maou_bgm_acoustic31.wav"
+                "assets/sound/bgm/maou_loop_bgm_acoustic48.wav"
             ],
             "category": "BGM",
             "loop": true,

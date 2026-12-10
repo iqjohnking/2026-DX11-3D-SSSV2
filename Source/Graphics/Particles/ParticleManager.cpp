@@ -774,12 +774,12 @@ void ParticleManager::UnregisterEmitter(EmitterId emitter)
 void ParticleManager::Clear()
 {
     m_Emitters.clear();
-    m_GroundHeightQuery = nullptr;
 }
 
 void ParticleManager::Shutdown()
 {
     Clear();
+    m_GroundHeightQuery = nullptr;
 #if defined(_DEBUG)
     m_DebugGreenEffects.clear();
 #endif

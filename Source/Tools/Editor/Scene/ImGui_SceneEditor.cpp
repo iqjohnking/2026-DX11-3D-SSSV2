@@ -17,7 +17,7 @@
 #include "Camera/GameplayCameraSettingsLoader.h"
 
 #include "Core/Game.h"
-#include "Core/World.h"
+#include "Object/Character/EnemyManager.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
 #include "Graphics/Passes/FootprintSettingsLoader.h"
@@ -538,7 +538,7 @@ namespace
     // 演出が使う敵の停止と、登録数の確認。遊びながら EnemyManager の動作を確かめる。
     void DrawEnemyControls(Game& game)
     {
-        EnemyManager& enemies = game.GetWorld().GetEnemies();
+        EnemyManager& enemies = game.GetEnemies();
         const bool isCombatEnabled = enemies.IsCombatEnabled();
         if (ImGui::Button(isCombatEnabled ? "Stop enemy combat" : "Resume enemy combat"))
         {
@@ -1252,14 +1252,14 @@ namespace
             ImGui::SameLine();
             if (ImGui::Button("Start action"))
             {
-                const bool isStarted = game.GetWorld().GetEnemies().Command(id, kActions[s_ActionIndex].first);
+                const bool isStarted = game.GetEnemies().Command(id, kActions[s_ActionIndex].first);
                 editor.SetMessage(isStarted ? "" : "This enemy cannot start that action now.");
             }
             ImGui_Tooltip::Show("EnemyManager 経由でこの敵に行動を始めさせます。遠距離型は Shoot、近接型は Electric attack が攻撃です。");
         }
         if (const std::shared_ptr<ObjectBase> live = game.GetSceneDefinitionApplier().FindObject(id))
         {
-            DrawDiagnostics(*live, game.GetWorld().GetEnemies());
+            DrawDiagnostics(*live, game.GetEnemies());
         }
         else
         {

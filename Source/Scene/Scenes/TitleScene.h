@@ -1,13 +1,44 @@
 ﻿#pragma once
 
+#include "Cutscene/CutsceneSystem.h"
 #include "Scene/SceneBase.h"
+#include "Scene/Definition/SceneDefinition.h"
+#include "Scene/Stage/StageScenery.h"
+#include "UI/Title/TitleShowcaseUIManager.h"
 
-/// タイトル背景と、開始・終了の操作を担当する。
+class SceneDefinitionApplier;
+
+/// 遊びとは別の関卡ファイルを置き、鏡頭の切り替えを演出として繰り返し流すタイトル。
+/// 空・霧・天気は関卡と同じ StageScenery で描く。勝敗や区画の切り替えはない。
 class TitleScene final : public SceneBase
 {
 public:
+    SceneName GetName() const override { return SceneName::Title; }
+    const Texture* GetSkyboxTexture() const override { return m_Scenery.GetSkyboxTexture(GetDefinition()); }
+    std::optional<DistanceFogSettings> GetDistanceFog() const override { return m_Scenery.GetDistanceFog(GetDefinition(), GetLighting()); }
+    std::optional<DustVeilSettings> GetDustVeil() const override { return m_Scenery.GetDustVeil(GetDefinition(), GetLighting()); }
+    bool HasFootprintTerrain() const override { return StageScenery::HasFootprintTerrain(GetDefinition()); }
+    bool IsFootprintDrawingEnabled() const override { return GetDefinition().VisualEffects.IsFootprintsEnabled; }
+    bool IsPreloadRequired() const override { return true; }
+    bool PreloadResources(const std::atomic_bool& cancelled, std::string& error) override;
     bool Initialize(Game& game, std::string& error) override;
+    /// 操作は受け付けないが、演出中と同じく世界は動かす。
+    bool IsGameplayActive() const override { return false; }
+    bool IsWorldRunning() const override { return true; }
     void Update(Game& game, float deltaTime) override;
+    void UpdateUI(float realDeltaTime) override { m_UIManager.Update(realDeltaTime); }
+    void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
-    SceneName GetName() const override { return SceneName::TITLE; }
+
+private:
+    const SceneDefinition& GetDefinition() const;
+
+    SceneDefinition m_Definition;
+    CutsceneDefinition m_Shots;
+    // Game が持つ配置の対応表を借りる。
+    const SceneDefinitionApplier* m_DefinitionApplier = nullptr;
+    StageScenery m_Scenery;
+    TitleShowcaseUIManager m_UIManager;
+    // 再生中の演出を破棄時に終わらせるため、最後に宣言する。
+    CutsceneSystem m_Cutscenes;
 };

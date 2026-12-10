@@ -199,9 +199,6 @@
     <ClInclude Include="Source\Core\Game.h">
       <Filter>Source\Core</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Core\World.h">
-      <Filter>Source\Core</Filter>
-    </ClInclude>
     <ClInclude Include="Source\Core\HitStop.h">
       <Filter>Source\Core</Filter>
     </ClInclude>
@@ -412,7 +409,7 @@
     <ClInclude Include="Source\Scene\SceneBase.h">
       <Filter>Source\Scene</Filter>
     </ClInclude>
-    <ClInclude Include="Source\Scene\Scenes\TitleScene.h">
+    <ClInclude Include="Source\Scene\Scenes\LegacyTitleScene.h">
       <Filter>Source\Scene\Scenes</Filter>
     </ClInclude>
     <ClInclude Include="Source\Scene\SceneName.h">
@@ -1789,6 +1786,12 @@
     <ClInclude Include="Source\Tools\Debug\ImGui_LightingDebug.h">
       <Filter>Source\Tools\Debug</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Tools\Debug\ImGui_SceneSwitcher.h">
+      <Filter>Source\Tools\Debug</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Tools\Debug\ImGui_SceneSwitcher.cpp">
+      <Filter>Source\Tools\Debug</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Tools\Debug\ImGui_LightingDebug.cpp">
       <Filter>Source\Tools\Debug</Filter>
     </ClCompile>
@@ -2199,7 +2202,7 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp">
+    <ClCompile Include="Source\Scene\Scenes\LegacyTitleScene.cpp">
       <Filter>Source\Scene\Scenes</Filter>
     </ClCompile>
     <ClCompile Include="Source\Scene\Scenes\ResultScene.cpp">
@@ -2268,6 +2271,12 @@
     <ClInclude Include="Source\Scene\Stage\StageWeatherSystem.h">
       <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Scene\Stage\StageScenery.h">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Scene\Stage\StageScenery.cpp">
+      <Filter>Source\Scene\Stage</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Scene\Stage\StageWeather.h">
       <Filter>Source\Scene\Stage</Filter>
     </ClInclude>
@@ -2370,10 +2379,16 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseScene.cpp">
+    <ClCompile Include="Source\Scene\Scenes\SilhouetteTitleScene.cpp">
       <Filter>Source\Scene\Scenes</Filter>
     </ClCompile>
-    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseScene.h">
+    <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp">
+      <Filter>Source\Scene\Scenes</Filter>
+    </ClCompile>
+    <ClInclude Include="Source\Scene\Scenes\TitleScene.h">
+      <Filter>Source\Scene\Scenes</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Scene\Scenes\SilhouetteTitleScene.h">
       <Filter>Source\Scene\Scenes</Filter>
     </ClInclude>
     <ClCompile Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.cpp">

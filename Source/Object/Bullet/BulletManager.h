@@ -14,7 +14,7 @@
 class BulletLibrary;
 class ParticleEffect;
 
-/// 一つの世界の弾を所有し、移動・寿命・地形との命中を更新する。世界（World）が持ち、場面の切り替えで世界ごと作り直す。
+/// 場面の弾を所有し、移動・寿命・地形との命中を更新する。Game が持ち、場面の切り替えで作り直す。
 /// 弾の種類と描画資源は全ての世界で共有する BulletLibrary に任せる。射手やキャラクターへの参照は持たない。
 class BulletManager final
 {

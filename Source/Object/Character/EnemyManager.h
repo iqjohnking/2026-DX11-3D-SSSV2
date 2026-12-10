@@ -11,7 +11,7 @@ class BulletManager;
 class ObjectManager;
 class Transform;
 
-/// 一つの世界の敵を生成・登録・削除する。世界（World）が持ち、場面の切り替えで世界ごと作り直す。
+/// 場面の敵を生成・登録・削除する。Game が持ち、場面の切り替えで作り直す。
 /// 敵の生成はすべてここを通す（配置の読み込み、編集、演出）。敵の本体は ObjectManager と共同で持つ。
 class EnemyManager final
 {

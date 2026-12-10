@@ -208,7 +208,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Collision\AttackSettingsLoader.h" />
     <ClInclude Include="Source\Collision\CollisionGeometry.h" />
     <ClInclude Include="Source\Scene\SceneBase.h" />
-    <ClInclude Include="Source\Scene\Scenes\TitleScene.h" />
+    <ClInclude Include="Source\Scene\Scenes\LegacyTitleScene.h" />
     <ClInclude Include="Source\Scene\SceneName.h" />
     <ClInclude Include="Source\Scene\Scenes\GameScene.h" />
     <ClInclude Include="Source\Scene\Scenes\ResultScene.h" />
@@ -233,7 +233,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
     <ClInclude Include="Source\Object\Bullet\BulletLibrary.h" />
     <ClInclude Include="Source\Object\Bullet\BulletManager.h" />
-    <ClInclude Include="Source\Core\World.h" />
     <ClInclude Include="Source\Object\Character\EnemyManager.h" />
     <ClInclude Include="Source\Graphics\Bullets\BulletRenderer.h" />
     <ClInclude Include="Source\Graphics\Bullets\BulletStyleLoader.h" />
@@ -709,6 +708,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
     <ClInclude Include="Source\Tools\Debug\ImGui_LightingDebug.h" />
+    <ClInclude Include="Source\Tools\Debug\ImGui_SceneSwitcher.h" />
+    <ClCompile Include="Source\Tools\Debug\ImGui_SceneSwitcher.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="Source\Tools\Debug\ImGui_LightingDebug.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)'=='Release'">true</ExcludedFromBuild>
     </ClCompile>
@@ -1096,7 +1099,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp" />
+    <ClCompile Include="Source\Scene\Scenes\LegacyTitleScene.cpp" />
     <ClCompile Include="Source\Scene\Scenes\ResultScene.cpp" />
     <ClCompile Include="Source\UI\Loading\LoadingScreen.cpp" />
     <ClCompile Include="Source\Scene\SceneFlow\SceneFlowLoader.cpp" />
@@ -1134,6 +1137,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Scene\Stage\StageProgress.h" />
     <ClInclude Include="Source\Scene\Stage\StageController.h" />
     <ClInclude Include="Source\Scene\Stage\StageWeatherSystem.h" />
+    <ClInclude Include="Source\Scene\Stage\StageScenery.h" />
+    <ClCompile Include="Source\Scene\Stage\StageScenery.cpp" />
     <ClInclude Include="Source\Scene\Stage\StageWeather.h" />
     <ClCompile Include="Source\Scene\Stage\StageController.cpp" />
     <ClCompile Include="Source\Scene\Stage\StageWeatherSystem.cpp" />
@@ -1174,8 +1179,10 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotRangedActionController.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\Scene\Scenes\TitleShowcaseScene.cpp" />
-    <ClInclude Include="Source\Scene\Scenes\TitleShowcaseScene.h" />
+    <ClCompile Include="Source\Scene\Scenes\SilhouetteTitleScene.cpp" />
+    <ClCompile Include="Source\Scene\Scenes\TitleScene.cpp" />
+    <ClInclude Include="Source\Scene\Scenes\TitleScene.h" />
+    <ClInclude Include="Source\Scene\Scenes\SilhouetteTitleScene.h" />
     <ClCompile Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.cpp" />
     <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettingsLoader.h" />
     <ClInclude Include="Source\Scene\Scenes\TitleShowcaseSettings.h" />

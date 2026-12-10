@@ -12,8 +12,9 @@
 #include "Scene/SceneBase.h"
 #include "Scene/Scenes/GameScene.h"
 #include "Scene/Scenes/ResultScene.h"
+#include "Scene/Scenes/LegacyTitleScene.h"
+#include "Scene/Scenes/SilhouetteTitleScene.h"
 #include "Scene/Scenes/TitleScene.h"
-#include "Scene/Scenes/TitleShowcaseScene.h"
 
 SceneManager::SceneManager() = default;
 SceneManager::~SceneManager() = default;
@@ -36,11 +37,14 @@ void SceneManager::ChangeScene(SceneName name)
 {
     switch (name)
     {
-    case SceneName::TITLE:
+    case SceneName::Title:
         ChangeScene(std::make_unique<TitleScene>());
         return;
-    case SceneName::TitleShowcase:
-        ChangeScene(std::make_unique<TitleShowcaseScene>());
+    case SceneName::LegacyTitle:
+        ChangeScene(std::make_unique<LegacyTitleScene>());
+        return;
+    case SceneName::SilhouetteTitle:
+        ChangeScene(std::make_unique<SilhouetteTitleScene>());
         return;
     case SceneName::GAME:
         ChangeScene(std::make_unique<GameScene>());
@@ -57,15 +61,17 @@ void SceneManager::ChangeToNextScene()
     const SceneBase* scene = m_PendingScene ? m_PendingScene.get() : m_CurrentScene.get();
     if (!scene)
     {
-        ChangeScene(SceneName::TITLE);
+        ChangeScene(SceneName::Title);
         return;
     }
     switch (scene->GetName())
     {
-    case SceneName::TITLE: ChangeScene(SceneName::TitleShowcase); return;
-    case SceneName::TitleShowcase: ChangeScene(SceneName::GAME); return;
+    // 旧タイトルは流れから外したので、どちらからも本編へ進む。
+    case SceneName::Title:
+    case SceneName::LegacyTitle:
+    case SceneName::SilhouetteTitle: ChangeScene(SceneName::GAME); return;
     case SceneName::GAME: ChangeScene(SceneName::RESULT); return;
-    case SceneName::RESULT: ChangeScene(SceneName::TITLE); return;
+    case SceneName::RESULT: ChangeScene(SceneName::Title); return;
     }
 }
 bool SceneManager::ApplyPendingScene(Game& game, std::string& error)

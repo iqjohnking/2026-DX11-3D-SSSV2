@@ -1,0 +1,85 @@
+{
+    "formatVersion": 1,
+    "skippable": false,
+    "durationSeconds": 20.0,
+    "whenFinished": "restore",
+    "shots": [
+        {
+            "start": 0.0,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                4.0,
+                2.3,
+                -9.0
+            ],
+            "target": [
+                0.0,
+                1.0,
+                -3.0
+            ]
+        },
+        {
+            "start": 4.0,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                -6.0,
+                1.2,
+                2.0
+            ],
+            "target": [
+                0.0,
+                1.2,
+                -3.0
+            ]
+        },
+        {
+            "start": 8.0,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                0.0,
+                25.0,
+                -30.0
+            ],
+            "target": [
+                0.0,
+                0.0,
+                0.0
+            ]
+        },
+        {
+            "start": 12.0,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                12.0,
+                6.0,
+                10.0
+            ],
+            "target": [
+                0.0,
+                1.0,
+                -3.0
+            ]
+        },
+        {
+            "start": 16.0,
+            "blendSeconds": 0.0,
+            "type": "view",
+            "position": [
+                0.0,
+                1.0,
+                -6.0
+            ],
+            "target": [
+                0.0,
+                1.6,
+                -3.0
+            ]
+        }
+    ],
+    "fades": [],
+    "events": []
+}

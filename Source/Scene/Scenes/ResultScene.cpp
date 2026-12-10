@@ -24,7 +24,7 @@ void ResultScene::Update(Game& game, float deltaTime)
     {
         if (const std::shared_ptr<SceneManager> scenes = SceneManager::GetInstance())
         {
-            scenes->ChangeScene(SceneName::TitleShowcase);
+            scenes->ChangeScene(SceneName::Title);
         }
     }
 }

@@ -10,7 +10,8 @@
 #include "Camera/CameraManager.h"
 
 #include "Core/Game.h"
-#include "Core/World.h"
+#include "Object/Bullet/BulletManager.h"
+#include "Object/Character/EnemyManager.h"
 
 #include "Object/Character/EnemyManager.h"
 #include "Object/Character/PlayableCharacterBase.h"
@@ -70,10 +71,9 @@ bool CutsceneSystem::Play(const CutsceneDefinition& definition)
     m_IsPlaying = true;
     m_Time = 0.0f;
     m_NextEvent = 0;
-    World& world = m_Game->GetWorld();
-    world.GetBullets().Clear();
-    m_WasCombatEnabled = world.GetEnemies().IsCombatEnabled();
-    world.GetEnemies().SetCombatEnabled(false);
+    m_Game->GetBullets().Clear();
+    m_WasCombatEnabled = m_Game->GetEnemies().IsCombatEnabled();
+    m_Game->GetEnemies().SetCombatEnabled(false);
     m_IsMusicClock = !definition.Music.empty() && m_Music.Play(definition.Music);
 
     // 時刻 0 の出来事が起こせなければ、この演出は始めない。
@@ -278,7 +278,7 @@ void CutsceneSystem::Restore()
     }
     if (m_Game)
     {
-        m_Game->GetWorld().GetEnemies().SetCombatEnabled(m_WasCombatEnabled);
+        m_Game->GetEnemies().SetCombatEnabled(m_WasCombatEnabled);
     }
     m_Music.Stop();
     m_IsMusicClock = false;
