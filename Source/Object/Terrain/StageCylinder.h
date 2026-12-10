@@ -7,9 +7,9 @@
 class StageCylinder final : public StageTerrainBase
 {
 public:
-    StageCylinder(float radius, float height);
+    StageCylinder(float radius, float height, const std::optional<PlatformAtlasSettings>& atlas = {});
     float GetHeight() const { return m_Height; }
-    bool SetSize(float radius, float height, std::string& error);
+    bool SetSize(float radius, float height, std::string& error, const std::optional<PlatformAtlasSettings>& atlas = {});
 
 protected:
     const MeshBase& GetMesh() const override { return m_Mesh; }

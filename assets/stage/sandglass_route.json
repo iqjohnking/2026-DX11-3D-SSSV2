@@ -762,7 +762,22 @@
                 "radius": 1.0,
                 "bottomLength": 10.0,
                 "topLength": 1.0,
-                "topPosition": 1.0
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
             },
             "cameraInteraction": {
                 "collisionEnabled": true,
@@ -2025,7 +2040,22 @@
                 "radius": 1.0,
                 "bottomLength": 9.0,
                 "topLength": 0.35,
-                "topPosition": 1.0
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
             },
             "cameraInteraction": {
                 "collisionEnabled": true,
@@ -2126,7 +2156,22 @@
                 "radius": 1.0,
                 "bottomLength": 6.0,
                 "topLength": 0.35,
-                "topPosition": 1.0
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
             },
             "cameraInteraction": {
                 "collisionEnabled": true,
@@ -2227,7 +2272,22 @@
                 "radius": 1.0,
                 "bottomLength": 9.0,
                 "topLength": 0.35,
-                "topPosition": 1.0
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        2,
+                        2,
+                        2,
+                        2
+                    ],
+                    "sides": [
+                        5,
+                        0,
+                        5,
+                        0
+                    ],
+                    "unitsPerCell": 1.0
+                }
             },
             "cameraInteraction": {
                 "collisionEnabled": true,
@@ -3622,7 +3682,22 @@
                 "radius": 1.0,
                 "bottomLength": 1.0,
                 "topLength": 1.0,
-                "topPosition": 1.0
+                "topPosition": 1.0,
+                "platformAtlas": {
+                    "top": [
+                        5,
+                        1,
+                        5,
+                        1
+                    ],
+                    "sides": [
+                        0,
+                        1,
+                        1,
+                        2
+                    ],
+                    "unitsPerCell": 1.2
+                }
             },
             "cameraInteraction": {
                 "collisionEnabled": true,
@@ -4590,6 +4665,23 @@
         1.0
     ],
     "skyboxTexture": "assets/texture/sky/desert_sky_13.dds",
+    "visualEffects": {
+        "skybox": true,
+        "distanceFog": true,
+        "fogDust": true,
+        "dustVeil": true,
+        "windParticles": true,
+        "footprints": true,
+        "terrainTextureBlend": true,
+        "terrainDistanceDetail": true,
+        "terrainSlopeShade": true,
+        "terrainColorVariation": true,
+        "buildingDust": {
+            "sideStrength": 60.0,
+            "topStrength": 70.0,
+            "width": 8.8
+        }
+    },
     "distanceFog": {
         "start": 5.0,
         "end": 60.0,

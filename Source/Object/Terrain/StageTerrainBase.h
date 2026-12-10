@@ -7,6 +7,7 @@
 
 #include "Camera/CameraInteractionState.h"
 #include "Object/ObjectBase.h"
+#include "Object/Terrain/BuildingDust.h"
 #include "Graphics/Model/StaticModel.h"
 #include "Object/Terrain/TerrainBlendSettings.h"
 
@@ -27,6 +28,7 @@ public:
     void SetVisualEffects(const TerrainBlendSettings& blend, const TerrainEffectToggles& effects);
 #endif
     void SetCollisionEnabled(bool isEnabled);
+    void SetDustSettings(const BuildingDustSettings& settings) { m_Dust.SetSettings(settings); }
     void OnTransformApplied() final override;
     void Update(float deltaTime) final override;
     void Draw() final override;
@@ -64,4 +66,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D11Buffer> m_BlendBuffer;
     std::shared_ptr<const Shader> m_Shader;
     std::shared_ptr<const Shader> m_CutoutShadowShader;
+    BuildingDust m_Dust;
 };

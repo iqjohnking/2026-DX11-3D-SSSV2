@@ -787,6 +787,21 @@ namespace
             isChanged |= ImGui::Checkbox("Show footprints", &effects.IsFootprintsEnabled);
             ImGui::SetItemTooltip("キャラクターが歩いたり着地したりした跡を、砂の上に表示します。強さは Rendering & effects > Sand footprints（全ステージ共通）で変えます。");
         }
+        const bool hasDustSurface = std::any_of(definition.Objects.begin(), definition.Objects.end(),
+            [](const SceneObjectDefinition& object) { return object.PlatformAtlas || object.Type == SceneObjectType::StageBuilding; });
+        if (hasDustSurface)
+        {
+            BuildingDustSettings& dust = effects.BuildingDust;
+            ImGui::SeparatorText("Building dust");
+            isChanged |= ImGui::SliderFloat("Wall dust opacity", &dust.SideStrength, 0.0f, 100.0f, "%.0f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("壁の砂の層の不透明度。0 で見えなくなり、100 で不透明。画像の透明な所は透けたまま。建物の図集を使う足場と建物に共通。");
+            isChanged |= ImGui::SliderFloat("Top dust opacity", &dust.TopStrength, 0.0f, 100.0f, "%.0f", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("上面の砂の層の不透明度。0 で見えなくなり、100 で不透明。");
+            isChanged |= ImGui::DragFloat("Dust width", &dust.Width, 0.1f, 1.0f, 200.0f, "%.1f m", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("砂ぼこりの画像一枚が占める横幅。大きいほど模様が大きくなる。");
+            isChanged |= ImGui::DragFloat("Dust height", &dust.Height, 0.1f, 1.0f, 200.0f, "%.1f m", ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SetItemTooltip("壁の砂ぼこりの画像一枚が占める高さ。面の下端から測る。大きいほど根元の砂が高くなる。");
+        }
         return isChanged;
     }
 
@@ -1156,7 +1171,8 @@ namespace
             isChanged = true;
         }
         ImGui::SetItemTooltip("Tint をモデルの既定に戻す。配置と形状はそのまま。");
-        if ((object.Type == SceneObjectType::StagePlatform || object.Type == SceneObjectType::StageDoor) && !object.IsCollisionOnly)
+        if ((object.Type == SceneObjectType::StagePlatform || object.Type == SceneObjectType::StageDoor ||
+            object.Type == SceneObjectType::StageRamp || object.Type == SceneObjectType::StageCylinder) && !object.IsCollisionOnly)
         {
             isChanged |= DrawPlatformAtlas(object);
         }

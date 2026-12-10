@@ -102,6 +102,7 @@ bool StageTerrainBase::Initialize(std::string& error, const std::string& texture
         pixelShaderPath = "shader/PlatformAtlasToonPS.cso";
         m_CutoutShadowShader = resources->LoadShader(vertexShaderPath, "shader/PlatformAtlasShadowPS.cso", error);
         if (!m_CutoutShadowShader) return false;
+        if (!m_Dust.Initialize(error)) return false;
     }
     std::shared_ptr<const Shader> shader = resources->LoadShader(vertexShaderPath, pixelShaderPath, error);
     if (!shader)
@@ -270,6 +271,7 @@ void StageTerrainBase::DrawAt(const Matrix& world, const Collider* collider)
         ID3D11Buffer* buffer = m_BlendBuffer.Get();
         context->PSSetConstantBuffers(ShaderSlots::kTerrainBlend, 1, &buffer);
     }
+    m_Dust.Bind();
     // 地面の予告圈は、この値が残った画素（手前に角色などが無い地形）だけに映る。
     renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
     ModelRenderer::Draw(*m_Model, *m_Shader, world, m_Appearance, settings);

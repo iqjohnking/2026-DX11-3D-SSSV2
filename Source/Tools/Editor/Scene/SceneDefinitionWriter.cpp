@@ -374,7 +374,10 @@ nlohmann::ordered_json SceneDefinitionWriter::Encode(const SceneDefinition& defi
             {"terrainTextureBlend", effects.IsTerrainTextureBlendEnabled},
             {"terrainDistanceDetail", effects.IsTerrainDistanceDetailEnabled},
             {"terrainSlopeShade", effects.IsTerrainSlopeShadeEnabled},
-            {"terrainColorVariation", effects.IsTerrainColorVariationEnabled}};
+            {"terrainColorVariation", effects.IsTerrainColorVariationEnabled},
+            {"buildingDust", {{"sideStrength", Number(effects.BuildingDust.SideStrength)},
+                {"topStrength", Number(effects.BuildingDust.TopStrength)}, {"width", Number(effects.BuildingDust.Width)},
+                {"height", Number(effects.BuildingDust.Height)}}}};
     }
     if (definition.DistanceFog)
     {

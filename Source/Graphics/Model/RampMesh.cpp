@@ -4,7 +4,8 @@
 
 using namespace DirectX::SimpleMath;
 
-bool RampMesh::Create(float width, float height, float bottomLength, float topLength, float topPosition)
+bool RampMesh::Create(float width, float height, float bottomLength, float topLength, float topPosition,
+                      const std::optional<PlatformAtlasSettings>& atlas)
 {
     Clear();
     if (!(IsPositiveDimension(width) && IsPositiveDimension(height) &&
@@ -33,6 +34,10 @@ bool RampMesh::Create(float width, float height, float bottomLength, float topLe
     {
         AddQuad({{points[face[0]], points[face[1]],
                  points[face[2]], points[face[3]]}});
+        if (atlas)
+        {
+            ApplyAtlas(m_Vertices.size() - 4, 4, *atlas);
+        }
     }
     return true;
 }

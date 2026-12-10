@@ -30,8 +30,12 @@ PixelInput main(in VertexInput input)
     float2 faceScale = float2(length(mul(input.Tangent, world3x3)), length(mul(bitangent, world3x3)));
     output.Uv = input.Color.rg * faceScale;
     output.Color = 1.0f;
-#endif
+    // 平台に顔の UV はないため、代わりに砂ぼこり用の座標（左端と下端からの実寸）を渡す。
+    // 物体の位置でずらし、同じ形の足場に同じ模様が並ぶのを避ける。
+    output.FaceUv = float2(input.Color.b * faceScale.x + World[3].x + World[3].z, input.Color.a * faceScale.y);
+#else
     output.FaceUv = input.Uv;
+#endif
 
     float outlineExpansion = OutlineDrawingEnabled > 0.5f ? ComputeOutlineExpansion() : 0.0f;
     float3 outlinedWorldPosition = ComputeOutlinedWorldPosition(output.WorldPosition, output.Normal, outlineExpansion);

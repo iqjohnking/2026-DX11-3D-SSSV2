@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include "Object/Terrain/BuildingDust.h"
 #include "Camera/CameraInteractionState.h"
 #include "Graphics/Material/ModelAppearance.h"
 #include "Object/ObjectBase.h"
@@ -21,6 +22,7 @@ public:
     /// 配置の下見でも同じ共有モデルを使えるよう、番号からモデルを読む。
     static std::shared_ptr<const StaticModel> LoadModel(int modelIndex, std::string& error);
     bool Initialize(std::string& error, bool isCollisionEnabled);
+    void SetDustSettings(const BuildingDustSettings& settings) { m_Dust.SetSettings(settings); }
     void OnTransformApplied() override;
     void Draw() override;
     void DrawShadow() override;
@@ -42,4 +44,5 @@ private:
     std::shared_ptr<const Shader> m_Shader;
     std::shared_ptr<const Shader> m_ShadowShader;
     std::shared_ptr<const Texture> m_Texture;
+    BuildingDust m_Dust;
 };

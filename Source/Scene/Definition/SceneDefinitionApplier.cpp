@@ -133,9 +133,9 @@ namespace
         case SceneObjectType::StagePlatform: return static_cast<StagePlatform&>(object).SetSize(definition.Size, error, definition.PlatformAtlas);
         case SceneObjectType::StageRamp:
             return static_cast<StageRamp&>(object).SetSize(definition.Size.x, definition.Size.y,
-                definition.BottomLength, definition.TopLength, definition.TopPosition, error);
+                definition.BottomLength, definition.TopLength, definition.TopPosition, error, definition.PlatformAtlas);
         case SceneObjectType::StageCylinder:
-            return static_cast<StageCylinder&>(object).SetSize(definition.Radius, definition.Size.y, error);
+            return static_cast<StageCylinder&>(object).SetSize(definition.Radius, definition.Size.y, error, definition.PlatformAtlas);
         // 寸法を持たない種類。
         case SceneObjectType::StageBuilding:
         case SceneObjectType::Lucian:
@@ -430,6 +430,24 @@ bool SceneDefinitionApplier::ApplyChanges(Game& game, const SceneDefinition& def
             }
         }
     }
+    // ----- 建物の砂ぼこり -----
+    const BuildingDustSettings& dust = definition.VisualEffects.BuildingDust;
+    if (dust != m_Definition.VisualEffects.BuildingDust)
+    {
+        for (const SceneObjectDefinition& target : definition.Objects)
+        {
+            const std::shared_ptr<ObjectBase> object = FindObject(target.Id);
+            if (!object) continue;
+            if (target.Type == SceneObjectType::StageBuilding)
+            {
+                static_cast<StageBuilding&>(*object).SetDustSettings(dust);
+            }
+            else if (target.PlatformAtlas)
+            {
+                static_cast<StageTerrainBase&>(*object).SetDustSettings(dust);
+            }
+        }
+    }
     // ----- 確定 -----
     m_Definition = definition;
     ++m_ObjectRevision;
@@ -653,15 +671,16 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
         break;
     case SceneObjectType::StageRamp:
         terrain = std::make_shared<StageRamp>(definition.Size.x, definition.Size.y,
-            definition.BottomLength, definition.TopLength, definition.TopPosition);
+            definition.BottomLength, definition.TopLength, definition.TopPosition, definition.PlatformAtlas);
         break;
-    case SceneObjectType::StageCylinder: terrain = std::make_shared<StageCylinder>(definition.Radius, definition.Size.y); break;
+    case SceneObjectType::StageCylinder: terrain = std::make_shared<StageCylinder>(definition.Radius, definition.Size.y, definition.PlatformAtlas); break;
     case SceneObjectType::StageBuilding:
     {
         std::shared_ptr<StageBuilding> building = std::make_shared<StageBuilding>(definition.BuildingIndex);
         ApplyCameraInteraction(*building, definition);
         building->SetWorldTransform(initialWorld);
         if (!building->Initialize(error, definition.IsCollisionEnabled)) return false;
+        building->SetDustSettings(m_Definition.VisualEffects.BuildingDust);
         object = building;
         break;
     }
@@ -714,6 +733,7 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
             error = "Object " + definition.Id + ": " + error;
             return false;
         }
+        terrain->SetDustSettings(m_Definition.VisualEffects.BuildingDust);
 
         object = terrain;
     }

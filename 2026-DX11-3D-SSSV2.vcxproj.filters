@@ -2295,6 +2295,15 @@
     <ClInclude Include="Source\Scene\Stage\Flow\StageMechanismController.h">
       <Filter>Source\Scene\Stage\Flow</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Object\Terrain\BuildingDust.h">
+      <Filter>Source\Object\Terrain</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Object\Terrain\BuildingDustSettings.h">
+      <Filter>Source\Object\Terrain</Filter>
+    </ClInclude>
+    <ClCompile Include="Source\Object\Terrain\BuildingDust.cpp">
+      <Filter>Source\Object\Terrain</Filter>
+    </ClCompile>
     <ClInclude Include="Source\Object\Terrain\StageDoor.h">
       <Filter>Source\Object\Terrain</Filter>
     </ClInclude>

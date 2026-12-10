@@ -4,18 +4,18 @@
 
 using namespace DirectX::SimpleMath;
 
-StageCylinder::StageCylinder(float radius, float height)
+StageCylinder::StageCylinder(float radius, float height, const std::optional<PlatformAtlasSettings>& atlas)
     : StageTerrainBase(Color(0.95f, 0.65f, 0.35f, 1.0f)),
       m_Radius(PositiveDimension(radius)), m_Height(PositiveDimension(height))
 {
     RequireUprightTransform();
-    m_Mesh.Create(m_Radius, m_Height);
+    m_Mesh.Create(m_Radius, m_Height, 32, atlas);
 }
 
-bool StageCylinder::SetSize(float radius, float height, std::string& error)
+bool StageCylinder::SetSize(float radius, float height, std::string& error, const std::optional<PlatformAtlasSettings>& atlas)
 {
     CylinderMesh mesh;
-    if (!mesh.Create(radius, height))
+    if (!mesh.Create(radius, height, 32, atlas))
     {
         error = "Cylinder radius and height must be finite and positive.";
         return false;

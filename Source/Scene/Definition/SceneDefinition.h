@@ -12,6 +12,7 @@
 #include "Camera/CameraInteractionSettings.h"
 #include "Graphics/Passes/PostProcess/DistanceFogSettings.h"
 #include "Graphics/Model/PlatformAtlasSettings.h"
+#include "Object/Terrain/BuildingDustSettings.h"
 #include "Object/Transform.h"
 #include "Object/Terrain/TerrainBlendSettings.h"
 #include "Scene/Definition/SceneObjectType.h"
@@ -129,6 +130,7 @@ struct StageVisualEffectsSettings
     bool IsTerrainDistanceDetailEnabled = true;
     bool IsTerrainSlopeShadeEnabled = true;
     bool IsTerrainColorVariationEnabled = true;
+    BuildingDustSettings BuildingDust;
     bool operator==(const StageVisualEffectsSettings&) const = default;
 };
 

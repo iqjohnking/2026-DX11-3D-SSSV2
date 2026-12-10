@@ -77,6 +77,8 @@ bool StageBuilding::Initialize(std::string& error, bool isCollisionEnabled)
     m_Texture = resources->LoadTexture(PlatformAtlasSettings::kTexturePath, error);
     if (!m_Texture) return false;
 
+    if (!m_Dust.Initialize(error)) return false;
+
     // 元の素材には MTL がないため、OBJ の材質に同梱の画像を割り当てる。
     const int materialIndex = m_Model->FindMaterialIndex("mat0");
     if (materialIndex < 0)
@@ -129,6 +131,7 @@ void StageBuilding::Draw()
 
     // 屋根や段の上にも地面の予告圈を映す。垂直な壁は予告圈の shader が向きで除く。
     renderer->SetStencilReference(Renderer::kStencilGroundDecalReceiver);
+    m_Dust.Bind();
     ModelRenderer::Draw(*m_Model, *m_Shader, GetWorldMatrix(), m_Appearance, settings);
     renderer->SetStencilReference(0);
 }

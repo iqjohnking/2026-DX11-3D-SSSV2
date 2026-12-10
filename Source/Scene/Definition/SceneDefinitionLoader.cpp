@@ -309,8 +309,9 @@ namespace
         if (properties.contains("platformAtlas"))
         {
             const std::string context = "Object " + result.Id + ".properties.platformAtlas";
-            Require(result.Type == SceneObjectType::StagePlatform || result.Type == SceneObjectType::StageDoor,
-                context + " requires StagePlatform or StageDoor.");
+            Require(result.Type == SceneObjectType::StagePlatform || result.Type == SceneObjectType::StageDoor ||
+                result.Type == SceneObjectType::StageRamp || result.Type == SceneObjectType::StageCylinder,
+                context + " requires StagePlatform, StageDoor, StageRamp, or StageCylinder.");
             const Json& atlas = JsonData::Object(properties, "platformAtlas", "Object " + result.Id + ".properties");
             JsonData::CheckKeys(atlas, {"top", "sides", "unitsPerCell"}, false, context);
             PlatformAtlasSettings settings{ReadAtlasRect(atlas, "top", context), ReadAtlasRect(atlas, "sides", context)};
@@ -821,7 +822,7 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
             const std::string context = "Level.visualEffects";
             const Json& value = JsonData::Object(document, "visualEffects", "Level");
             JsonData::CheckKeys(value, {"skybox", "distanceFog", "fogDust", "dustVeil", "windParticles", "footprints",
-                "terrainTextureBlend", "terrainDistanceDetail", "terrainSlopeShade", "terrainColorVariation"}, false, context);
+                "terrainTextureBlend", "terrainDistanceDetail", "terrainSlopeShade", "terrainColorVariation", "buildingDust"}, false, context);
             JsonData::Read(value, "skybox", result.VisualEffects.IsSkyboxEnabled, context);
             JsonData::Read(value, "distanceFog", result.VisualEffects.IsDistanceFogEnabled, context);
             JsonData::Read(value, "fogDust", result.VisualEffects.IsFogDustEnabled, context);
@@ -832,6 +833,19 @@ bool SceneDefinitionLoader::Decode(const nlohmann::json& source, SceneDefinition
             JsonData::Read(value, "terrainDistanceDetail", result.VisualEffects.IsTerrainDistanceDetailEnabled, context);
             JsonData::Read(value, "terrainSlopeShade", result.VisualEffects.IsTerrainSlopeShadeEnabled, context);
             JsonData::Read(value, "terrainColorVariation", result.VisualEffects.IsTerrainColorVariationEnabled, context);
+            if (value.contains("buildingDust"))
+            {
+                const std::string dustContext = context + ".buildingDust";
+                const Json& dust = JsonData::Object(value, "buildingDust", context);
+                JsonData::CheckKeys(dust, {"sideStrength", "topStrength", "width", "height"}, false, dustContext);
+                BuildingDustSettings& settings = result.VisualEffects.BuildingDust;
+                JsonData::ReadNonNegative(dust, "sideStrength", settings.SideStrength, dustContext);
+                JsonData::ReadNonNegative(dust, "topStrength", settings.TopStrength, dustContext);
+                Require(settings.SideStrength <= 100.0f, dustContext + ".sideStrength must be 0 to 100.");
+                Require(settings.TopStrength <= 100.0f, dustContext + ".topStrength must be 0 to 100.");
+                JsonData::ReadPositive(dust, "width", settings.Width, dustContext);
+                JsonData::ReadPositive(dust, "height", settings.Height, dustContext);
+            }
         }
         if (document.contains("distanceFog"))
         {

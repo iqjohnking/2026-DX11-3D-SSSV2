@@ -1,7 +1,6 @@
 ﻿#pragma once
 
 #include "Graphics/Model/MeshBase.h"
-#include "Graphics/Model/PlatformAtlasSettings.h"
 
 #include <optional>
 

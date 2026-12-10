@@ -1134,6 +1134,9 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\Object\Terrain\StageDoor.h" />
+    <ClInclude Include="Source\Object\Terrain\BuildingDust.h" />
+    <ClInclude Include="Source\Object\Terrain\BuildingDustSettings.h" />
+    <ClCompile Include="Source\Object\Terrain\BuildingDust.cpp" />
     <ClCompile Include="Source\Object\Terrain\StageDoor.cpp" />
     <ClInclude Include="Source\Scene\Stage\StageProgress.h" />
     <ClInclude Include="Source\Scene\Stage\StageController.h" />

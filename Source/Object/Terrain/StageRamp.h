@@ -8,11 +8,12 @@ class StageRamp final : public StageTerrainBase
 {
 public:
     /// topPosition は 0～1。0 は底面の一端、1 は反対側の端へ頂部を寄せる。
-    StageRamp(float width, float height, float bottomLength, float topLength, float topPosition);
+    StageRamp(float width, float height, float bottomLength, float topLength, float topPosition,
+              const std::optional<PlatformAtlasSettings>& atlas = {});
     float GetWidth() const { return m_Width; }
     float GetHeight() const { return m_Height; }
     bool SetSize(float width, float height, float bottomLength, float topLength, float topPosition,
-                 std::string& error);
+                 std::string& error, const std::optional<PlatformAtlasSettings>& atlas = {});
 
 protected:
     const MeshBase& GetMesh() const override { return m_Mesh; }

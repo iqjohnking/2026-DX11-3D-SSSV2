@@ -51,6 +51,19 @@ float TerrainNoise(float2 position)
     return lerp(a, b, weight.y);
 }
 #endif
+#if defined(BUILDING_ALPHA_CUTOUT)
+// 面全体に重ねる砂ぼこり。アルファが濃さ。
+Texture2D DustSideTexture : register(t8);
+Texture2D DustTopTexture : register(t9);
+// BuildingDustSettings と同じ並び。
+cbuffer BuildingDustBuffer : register(b10)
+{
+    float DustSideStrength;
+    float DustTopStrength;
+    float DustWidth;
+    float DustHeight;
+};
+#endif
 Texture2D g_DitherTexture : register(t1);
 Texture2D g_FaceSDFTexture : register(t4);
 // 基本色と同じ UV の顔の範囲（白＝顔）。未設定の描画では黒として読まれ、影響しない。
@@ -248,6 +261,26 @@ float4 main(in PixelInput input) : SV_Target
 
 #if defined(BUILDING_ALPHA_CUTOUT)
     clip(baseColor.a - 0.5f);
+    {
+        float3 dustNormal = normalize(input.Normal);
+#if defined(PLATFORM_ATLAS)
+        float2 sideUv = float2(input.FaceUv.x / DustWidth, input.FaceUv.y / DustHeight);
+#else
+        // 建物の面は専用の座標を持たないため、ワールド座標で投影する。
+        float2 sideUv = float2((input.WorldPosition.x + input.WorldPosition.z) / DustWidth, input.WorldPosition.y / DustHeight);
+#endif
+        // ここまでの y は下端からの高さ（画像一枚で 1）。画像より上は上半分を折り返し、根元の砂を繰り返さない。
+        sideUv.y = (sideUv.y < 1.0f) ? 1.0f - sideUv.y : 0.5f - abs(frac(sideUv.y - 1.0f) - 0.5f);
+        // 繰り返しサンプラーで上下の端が混ざらないよう内側へ寄せる。
+        sideUv.y = clamp(sideUv.y, 0.01f, 0.99f);
+        float4 side = DustSideTexture.Sample(g_SamplerState, sideUv);
+        float4 top = DustTopTexture.Sample(g_SamplerState, input.WorldPosition.xz / DustWidth);
+        side.a = side.a * DustSideStrength / 100.0f;
+        top.a = top.a * DustTopStrength / 100.0f;
+        float4 dust = lerp(side, top, smoothstep(0.55f, 0.85f, dustNormal.y));
+        // 下を向く面には積もらせない。
+        baseColor.rgb = lerp(baseColor.rgb, dust.rgb, dust.a * smoothstep(-0.7f, -0.35f, dustNormal.y));
+    }
 #endif
 
 #if defined(TERRAIN_BLEND)
