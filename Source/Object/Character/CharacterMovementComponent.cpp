@@ -309,7 +309,7 @@ void CharacterMovementComponent::StartKnockback(const Vector3& velocity, float s
     m_KnockbackVelocity = velocity;
     m_KnockbackSeconds = seconds;
     m_KnockbackRemaining = seconds;
-    m_IsKnockbackLaunchPending = velocity.y > 0.0f;
+    m_IsKnockbackLaunchPending = velocity.y != 0.0f;
 }
 
 void CharacterMovementComponent::StartLift(float height, float riseSeconds, float holdSeconds)

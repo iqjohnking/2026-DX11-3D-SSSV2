@@ -16,6 +16,7 @@ class InputActions;
 class SpriteUI;
 class Texture;
 struct SceneDefinition;
+struct CutsceneDefinition;
 
 /// 場面の初期化、更新、演出と UI の共通入口。ワールドの更新と描画の順序は Game が決める。
 class SceneBase
@@ -59,6 +60,10 @@ public:
     virtual std::unique_ptr<SceneBase> CreateWithDefinition(const SceneDefinition& definition) const { (void)definition; return nullptr; }
     /// F1 の編集モードの切替。開くときはカメラを切り替える前、閉じるときは戻した後に Game が呼ぶ。
     virtual void OnEditorModeChanged(bool isEnabled) { (void)isEnabled; }
+    /// 編集中の演出を試しに再生する。始められなければ false。
+    virtual bool PreviewCutscene(const CutsceneDefinition& definition) { (void)definition; return false; }
+    /// 演出ファイルを保存した直後に呼ばれる。
+    virtual void OnCutsceneSaved(const CutsceneDefinition& definition) { (void)definition; }
 #endif
     /// 現在の平行光源。直接書き換えた値は光源の漸変中に上書きされる。
     DirectionalLightSettings& GetDirectionalLight() { return m_Lighting.GetCurrent().Directional; }

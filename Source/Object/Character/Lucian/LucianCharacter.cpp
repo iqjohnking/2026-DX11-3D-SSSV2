@@ -1372,6 +1372,13 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     }
     HitInfo hit = MakeHitInfo(ownCollider, otherCollider, direction);
     character->TakeHit(hit);
+    // 空中重攻撃の斬撃は、空中の相手を水平の吹き飛びと同じ速さで真下へ叩き落とす。地上の相手と着地の衝撃波は通常どおり。
+    if (m_ActionController.GetActionState() == ActionState::AirHeavyAttack && hitKind != HitKind::Shockwave &&
+        character->IsAlive() && !character->GetMovement().IsGrounded())
+    {
+        character->StopLift();
+        character->GetMovement().StartKnockback(Vector3(0.0f, -hit.Attack.KnockbackSpeed, 0.0f), hit.Attack.KnockbackSeconds);
+    }
     const Vector3 knockbackVelocity = character->GetMovement().GetKnockbackVelocity();
     // 本体の剣を振る形は、剣の振りの向きで命中効果を出す。
     const bool isSwordSwung = hitKind == HitKind::Sword || (isAttackArea && m_AttackColliders.IsSwordSwung());

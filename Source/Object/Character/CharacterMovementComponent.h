@@ -33,7 +33,7 @@ public:
     void SetLocalBounds(const BoundingBoxAABB& bounds) { m_LocalBounds = bounds; }
 
     // ===== 開始 =====
-    /// 外力は入力速度より優先し、時間とともに減衰する。上向き速度は開始時に一度だけ適用する。
+    /// 外力は入力速度より優先し、時間とともに減衰する。上下の速度は開始時に一度だけ適用する。
     void StartKnockback(const Vector3& velocity, float seconds);
     /// riseSeconds で height まで持ち上げ、その後 holdSeconds だけ同じ高さで浮いたままにする。
     void StartLift(float height, float riseSeconds, float holdSeconds = 0.0f);

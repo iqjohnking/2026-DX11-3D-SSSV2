@@ -5,6 +5,8 @@
         "spreadDegrees": 0.0,
         "waves": 1,
         "aim": "eachWave",
+        "intervalMinSeconds": 0.0,
+        "intervalMaxSeconds": 0.0,
         "bulletSpeed": 3.0,
         "bulletLifetimeSeconds": 2.0,
         "bulletRadius": 0.125,
@@ -20,6 +22,14 @@
             "spreadDegrees": 40.0,
             "waves": 3,
             "aim": "lockAtStart"
+        },
+        "FlyingBurst": {
+            "waves": 10,
+            "intervalMinSeconds": 0.2,
+            "intervalMaxSeconds": 0.3,
+            "bulletSpeed": 6.0,
+            "bulletLifetimeSeconds": 3.0,
+            "bulletRadius": 0.25
         }
     }
 }

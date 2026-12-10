@@ -49,9 +49,33 @@ bool EnemyRobotRanged::InitializeVariant(EnemyRobotData& outData, std::string& e
 void EnemyRobotRanged::UpdateAI(float deltaTime)
 {
     m_AIController.Update(deltaTime);
+    if (m_AIController.ConsumeTimedShot())
+    {
+        FireWave();
+    }
 }
 
 void EnemyRobotRanged::OnShootEvent()
+{
+    if (m_Pattern.IntervalMaxSeconds <= 0.0f)
+    {
+        FireWave();
+    }
+}
+
+std::optional<float> EnemyRobotRanged::GetAimPitch() const
+{
+    if (!m_AIController.IsShooting()) return std::nullopt;
+
+    const std::optional<Vector3> target = m_AIController.FindTargetPosition();
+    if (!target) return std::nullopt;
+
+    // 銃口の高さから標的を見る角度。
+    const Vector3 offset = *target - GetWorldPosition() - Vector3(0.0f, m_Shooting.MuzzleOffset.y, 0.0f);
+    return std::atan2(offset.y, std::hypot(offset.x, offset.z));
+}
+
+void EnemyRobotRanged::FireWave()
 {
     // 方位はロボットの正面。浮遊型は標的の高さに合わせ、向き固定なら一波目の仰角も保つ。
     const std::shared_ptr<BulletType> type = m_Bullets.FindStyle(m_Pattern.BulletStyle);
@@ -61,7 +85,14 @@ void EnemyRobotRanged::OnShootEvent()
     if (forward.LengthSquared() <= 1.0e-6f) return;
 
     forward.Normalize();
-    Vector3 muzzle = Vector3::Transform(m_Shooting.MuzzleOffset, world);
+    // 銃口は機体の傾きに追従する。弾の方位は傾きによらず正面。
+    Vector3 muzzleOffset = m_Shooting.MuzzleOffset;
+    if (IsFlying())
+    {
+        muzzleOffset.x = m_IsOtherArm ? -muzzleOffset.x : muzzleOffset.x;
+        m_IsOtherArm = !m_IsOtherArm;
+    }
+    Vector3 muzzle = Vector3::Transform(muzzleOffset, GetTiltLocal() * world);
     // 標的が軌道の区域にいて自分も軌道の近くなら、側面視に合わせて弾を軌道の面へ収め、扇を上下に開く。
     bool isRailShot = false;
     if (const std::shared_ptr<CharacterBase> target = m_AIController.GetTarget())

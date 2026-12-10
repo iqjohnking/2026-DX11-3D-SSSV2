@@ -35,6 +35,16 @@ struct EnemyRobotShootingSettings
     AttackSettings Attack{};
 };
 
+/// 浮遊型の機体の前後の傾き。角度はラジアン、高さはワールド単位。正の角度は機首を上げる。
+struct EnemyRobotTiltSettings
+{
+    float MaxAngle = 0.0f;
+    float MoveAngle = 0.0f;
+    float AngleSpeed = 0.0f;
+    // 傾きの中心。足元からの高さで、モデルの底盤に合わせる。
+    float PivotHeight = 0.0f;
+};
+
 /// 近接放電の開始条件と判定。球の中心はロボットの体の中心に合わせる。
 struct EnemyRobotElectricAttackSettings
 {
@@ -76,4 +86,8 @@ struct EnemyRobotData
     EnemyRobotElectricAttackSettings ElectricAttack{};
     EnemyRobotMeleeAISettings MeleeAI{};
     float HoverReturnSpeed = 0.0f;
+    // 浮遊型の減速の強さ。目的地の手前で、速度を残りの距離×この値まで落とす。
+    float FlightEaseRate = 0.0f;
+    // 浮遊型だけが読む。他の型は傾かない。
+    EnemyRobotTiltSettings Tilt{};
 };

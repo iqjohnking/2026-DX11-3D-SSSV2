@@ -1,0 +1,36 @@
+{
+    "formatVersion": 1,
+    "skippable": true,
+    "durationSeconds": 4.1,
+    "whenFinished": "restore",
+    "shots": [
+        {
+            "start": 0.0,
+            "blendSeconds": 0.75,
+            "type": "view",
+            "position": [
+                23.0,
+                11.0,
+                13.0
+            ],
+            "target": [
+                20.0,
+                7.4,
+                22.5
+            ]
+        },
+        {
+            "start": 3.35,
+            "blendSeconds": 0.75,
+            "type": "gameplay"
+        }
+    ],
+    "fades": [],
+    "events": [
+        {
+            "start": 0.75,
+            "type": "openDoor",
+            "doorId": "shockwave_court_gate"
+        }
+    ]
+}

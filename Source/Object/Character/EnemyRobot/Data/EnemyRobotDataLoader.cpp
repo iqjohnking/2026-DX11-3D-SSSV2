@@ -271,7 +271,7 @@ namespace
         if (isFlying)
         {
             JsonData::CheckKeys(document,
-                {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting", "hoverReturnSpeed"}, true, context);
+                {"formatVersion", "maxHealth", "movement", "body", "actionDefaults", "actions", "shooting", "hoverReturnSpeed", "flightEaseRate", "tilt"}, true, context);
         }
         else
         {
@@ -282,6 +282,24 @@ namespace
         if (isFlying)
         {
             JsonData::ReadPositive(document, "hoverReturnSpeed", data.HoverReturnSpeed, context);
+            JsonData::ReadPositive(document, "flightEaseRate", data.FlightEaseRate, context);
+            const Json& tilt = JsonData::Object(document, "tilt", context);
+            const std::string tiltContext = context + ".tilt";
+            JsonData::CheckKeys(tilt, {"maxDegrees", "moveDegrees", "degreesPerSecond", "pivotHeight"}, true, tiltContext);
+            float maxDegrees = 0.0f;
+            float moveDegrees = 0.0f;
+            float degreesPerSecond = 0.0f;
+            JsonData::ReadPositive(tilt, "maxDegrees", maxDegrees, tiltContext);
+            JsonData::ReadPositive(tilt, "moveDegrees", moveDegrees, tiltContext);
+            JsonData::ReadPositive(tilt, "degreesPerSecond", degreesPerSecond, tiltContext);
+            JsonData::ReadPositive(tilt, "pivotHeight", data.Tilt.PivotHeight, tiltContext);
+            if (maxDegrees >= 90.0f || moveDegrees > maxDegrees)
+            {
+                JsonData::Fail(tiltContext, "maxDegrees must be less than 90 and moveDegrees must not exceed it.");
+            }
+            data.Tilt.MaxAngle = DirectX::XMConvertToRadians(maxDegrees);
+            data.Tilt.MoveAngle = DirectX::XMConvertToRadians(moveDegrees);
+            data.Tilt.AngleSpeed = DirectX::XMConvertToRadians(degreesPerSecond);
         }
         outShooting = ReadShooting(JsonData::Object(document, "shooting", context), context + ".shooting");
         // 停止位置から射撃を始められること。

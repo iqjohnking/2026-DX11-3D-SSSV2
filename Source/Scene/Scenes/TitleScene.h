@@ -47,6 +47,8 @@ public:
         return std::make_unique<TitleScene>(definition);
     }
     void OnEditorModeChanged(bool isEnabled) override;
+    bool PreviewCutscene(const CutsceneDefinition& definition) override;
+    void OnCutsceneSaved(const CutsceneDefinition& definition) override;
 #endif
 
 private:

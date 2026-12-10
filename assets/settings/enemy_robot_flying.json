@@ -2,6 +2,13 @@
     "formatVersion": 1,
     "maxHealth": 100,
     "hoverReturnSpeed": 3.0,
+    "flightEaseRate": 3.0,
+    "tilt": {
+        "maxDegrees": 30.0,
+        "moveDegrees": 15.0,
+        "degreesPerSecond": 120.0,
+        "pivotHeight": 0.76
+    },
     "movement": {
         "gravity": -24.0,
         "bodyPushWeight": 1.0
@@ -21,13 +28,13 @@
     "actions": {
         "Idle": {},
         "Walk": {
-            "maxSpeed": 1.5
+            "maxSpeed": 4.5
         },
         "WalkBack": {
-            "maxSpeed": 1.2
+            "maxSpeed": 3.6
         },
         "Run": {
-            "maxSpeed": 3.0
+            "maxSpeed": 9.0
         },
         "Shoot": {
             "turnSpeed": 3.0
@@ -36,12 +43,12 @@
         "Dead": {}
     },
     "shooting": {
-        "attackRange": 8.0,
-        "retreatDistance": 4.0,
+        "attackRange": 6.0,
+        "retreatDistance": 3.0,
         "cooldownSeconds": 2.5,
         "aimTolerance": 0.15,
         "muzzleOffset": [ 0.35, 1.0, -0.6 ],
-        "pattern": "LockedFan",
+        "pattern": "FlyingBurst",
         "attack": {
             "damage": 1,
             "type": "Ranged",

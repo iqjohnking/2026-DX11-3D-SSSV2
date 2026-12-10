@@ -594,6 +594,18 @@ void ImGui_CombatSettings::DrawBullets(SceneEditor& editor)
             pattern.Aim = static_cast<BulletPatternAim>(aim);
             isChanged = true;
         }
+        const bool isMinChanged = Float("Interval min (sec)", pattern.IntervalMinSeconds, 0.01f, 0.0f, 60.0f, "%.2f", "波の間隔の下限。0 より大きいと、射撃動作の通知ではなくこの時間で撃つ。0 は通知で撃つ。");
+        const bool isMaxChanged = Float("Interval max (sec)", pattern.IntervalMaxSeconds, 0.01f, 0.0f, 60.0f, "%.2f", "波の間隔の上限。下限との間で毎回選ぶ。");
+        // 保存できない組み合わせを作らないよう、動かした側にもう片方を合わせる。
+        if (isMinChanged && (pattern.IntervalMinSeconds <= 0.0f || pattern.IntervalMaxSeconds < pattern.IntervalMinSeconds))
+        {
+            pattern.IntervalMaxSeconds = pattern.IntervalMinSeconds;
+        }
+        if (isMaxChanged && (pattern.IntervalMinSeconds <= 0.0f || pattern.IntervalMinSeconds > pattern.IntervalMaxSeconds))
+        {
+            pattern.IntervalMinSeconds = pattern.IntervalMaxSeconds;
+        }
+        isChanged |= isMinChanged || isMaxChanged;
         isChanged |= Float("Bullet speed", pattern.BulletSpeed, 0.05f, 0.01f, 200.0f, "%.2f", "弾の速さ（ワールド単位/秒）。弾は水平にまっすぐ飛ぶ。");
         isChanged |= Float("Bullet lifetime (sec)", pattern.BulletLifetimeSeconds, 0.05f, 0.01f, 600.0f, "%.2f", "撃ってから消えるまでの秒数。速さ × 秒数が届く距離になる。");
         ImGui::TextDisabled("Reach: %.1f world units", pattern.BulletSpeed * pattern.BulletLifetimeSeconds);

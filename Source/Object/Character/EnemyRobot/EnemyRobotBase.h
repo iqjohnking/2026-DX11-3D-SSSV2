@@ -86,16 +86,24 @@ protected:
     virtual const EnemyRobotActionControllerBase& GetActionController() const = 0;
     const StageCollisionData& GetStageCollision() const;
     DirectX::SimpleMath::Matrix GetModelWorld() const;
+    /// 機体の傾き。ワールド行列の前に掛ける。傾かない型は単位行列。
+    DirectX::SimpleMath::Matrix GetTiltLocal() const;
+    /// 浮遊型が機首で狙う仰角。狙っていなければ空。
+    virtual std::optional<float> GetAimPitch() const { return std::nullopt; }
 
 private:
     std::function<void(std::uint64_t)> m_DefeatListener;
     friend class EnemyRobotActionControllerBase;
     void UpdateBodyAndHurtColliders();
     void FinishDeath();
+    void UpdateTilt(float deltaTime);
     CameraInteractionState m_CameraInteraction;
     const Variant m_Variant;
     float m_HoverHeight = 0.0f;
     float m_HoverReturnSpeed = 0.0f;
+    float m_FlightEaseRate = 0.0f;
+    EnemyRobotTiltSettings m_Tilt{};
+    float m_TiltAngle = 0.0f;
     // Animator が借用する骨格を、再生状態より長く保持する。
     std::shared_ptr<const SkinnedModel> m_Model;
     std::shared_ptr<const Shader> m_Shader;

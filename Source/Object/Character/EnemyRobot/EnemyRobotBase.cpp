@@ -81,6 +81,8 @@ bool EnemyRobotBase::Initialize(std::string& error)
     m_AnimationDefinitions = std::move(animations);
     m_Body = data.Body;
     m_HoverReturnSpeed = data.HoverReturnSpeed;
+    m_Tilt = data.Tilt;
+    m_FlightEaseRate = data.FlightEaseRate;
     ResetMaxHealth(data.MaxHealth);
     GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -275,6 +277,7 @@ void EnemyRobotBase::Update(float deltaTime)
         }
         GetActionController().Update(CollisionSystem::GetInstance()->CollectStageCollision(), deltaTime);
     }
+    UpdateTilt(deltaTime);
     UpdateBodyAndHurtColliders();
 
     const ActionState state = GetActionState();
@@ -406,7 +409,50 @@ void EnemyRobotBase::UpdateBodyAndHurtColliders()
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
         hurt->capsule = capsule;
+        // 受傷判定だけは機体と一緒に傾ける。地形と押し合いの判定は直立のまま。
+        if (m_TiltAngle != 0.0f)
+        {
+            const Matrix world = GetWorldMatrix();
+            Vector3 right = Vector3::TransformNormal(Vector3::Right, world);
+            right.Normalize();
+            const Vector3 pivot = Vector3::Transform(Vector3(0.0f, m_Tilt.PivotHeight, 0.0f), world);
+            const Matrix turn = Matrix::CreateFromAxisAngle(right, m_TiltAngle);
+            hurt->capsule.StartPoint = pivot + Vector3::TransformNormal(capsule.StartPoint - pivot, turn);
+            hurt->capsule.EndPoint = pivot + Vector3::TransformNormal(capsule.EndPoint - pivot, turn);
+        }
     }
+}
+
+void EnemyRobotBase::UpdateTilt(float deltaTime)
+{
+    if (!IsFlying()) return;
+
+    // 被弾・死亡中は水平へ戻す。
+    float target = 0.0f;
+    const ActionState state = GetActionState();
+    if (IsAlive() && state != ActionState::Damaged)
+    {
+        if (const std::optional<float> pitch = GetAimPitch())
+        {
+            target = std::clamp(*pitch, -m_Tilt.MaxAngle, m_Tilt.MaxAngle);
+        }
+        else if (state == ActionState::Walk || state == ActionState::Run)
+        {
+            target = -m_Tilt.MoveAngle;
+        }
+        else if (state == ActionState::WalkBack)
+        {
+            target = m_Tilt.MoveAngle;
+        }
+    }
+    const float step = m_Tilt.AngleSpeed * deltaTime;
+    m_TiltAngle += std::clamp(target - m_TiltAngle, -step, step);
+}
+
+Matrix EnemyRobotBase::GetTiltLocal() const
+{
+    const Vector3 pivot(0.0f, m_Tilt.PivotHeight, 0.0f);
+    return Matrix::CreateTranslation(-pivot) * Matrix::CreateRotationX(m_TiltAngle) * Matrix::CreateTranslation(pivot);
 }
 
 void EnemyRobotBase::FinishDeath()
@@ -432,7 +478,7 @@ Matrix EnemyRobotBase::GetModelWorld() const
 {
     // 転存 FBX は +Z が上。足元を原点に保ち、ワールドの +Y に合わせる。
     return Matrix::CreateScale(kModelScale) * Matrix::CreateRotationX(-DirectX::XM_PIDIV2) *
-        GetHitModelWorld();
+        GetTiltLocal() * GetHitModelWorld();
 }
 
 const StageCollisionData& EnemyRobotBase::GetStageCollision() const

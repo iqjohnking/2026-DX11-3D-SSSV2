@@ -34,7 +34,7 @@ public:
     bool IsWorldRunning() const override { return IsGameplayActive() || m_Stage.IsCutscenePlaying(); }
 #if defined(_DEBUG)
     /// 編集中の演出を試しに再生する。遊び中でなければ false。
-    bool PreviewCutscene(const CutsceneDefinition& definition) { return IsGameplayActive() && m_Stage.PreviewCutscene(definition); }
+    bool PreviewCutscene(const CutsceneDefinition& definition) override { return IsGameplayActive() && m_Stage.PreviewCutscene(definition); }
 #endif
     /// 暗転から明けるまではポーズさせない。ポーズ中は更新が止まり、黒が残るため。
     bool CanPause() const override { return m_SkipFade == SkipFade::None; }

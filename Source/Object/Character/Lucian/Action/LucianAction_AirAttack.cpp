@@ -39,7 +39,7 @@ void LucianActionController::UpdateAirAttack(const Input& input)
     }
 }
 
-// 小さく跳ね上がり、固定姿勢のまま水平に回る。水平速度は開始前の慣性を保ち、入力では変えない。
+// 小さく跳ね上がり、固定姿勢のまま水平に回る。水平速度は開始前の慣性を保ち（ロック中は敵の方向へ置き換え）、入力では変えない。
 void LucianActionController::MoveAirAttack(MoveStep& step)
 {
     CharacterMovementComponent& movement = m_Character.GetMovement();
@@ -61,6 +61,18 @@ void LucianActionController::MoveAirAttack(MoveStep& step)
         {
             verticalVelocity = hopVelocity;
             m_AirAttackHopScale *= settings.HopDecay;
+            // ロック中は跳ね上がりと同じ速さで敵へ寄る。慣性に足すと連続で加速するため、置き換える。
+            if (const std::optional<Vector3> target = m_Character.GetLockOnTargetPosition())
+            {
+                Vector3 toTarget = *target - m_Character.GetWorldPosition();
+                toTarget.y = 0.0f;
+                toTarget = movement.ConstrainAreaDirection(toTarget);
+                if (HasDirection(toTarget))
+                {
+                    toTarget.Normalize();
+                    velocity = toTarget * std::abs(hopVelocity);
+                }
+            }
         }
     }
     m_IsAirAttackHopRequested = false;

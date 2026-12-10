@@ -25,6 +25,7 @@ EnemyRobotRangedAIController::EnemyRobotRangedAIController(const EnemyRobotBase&
 void EnemyRobotRangedAIController::Update(float deltaTime)
 {
     m_CooldownRemaining = std::max(0.0f, m_CooldownRemaining - deltaTime);
+    m_Action.SetMoveDirection(std::nullopt);
     // 標的を見つける距離は Walk の detectionRange を使う。範囲外では向きも変えない。
     const std::optional<Vector3> targetPosition = FindTargetPosition();
     const EnemyRobotActionSettings* walk = m_Character.GetActionSettings().Find(State::Walk);
@@ -46,6 +47,10 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
     {
         m_Memory.Forget();
     }
+    if (!isTargetInRange || m_Action.GetState() == State::Damaged)
+    {
+        m_Destination.reset();
+    }
     if (m_WavesRemaining > 0)
     {
         // 被弾・死亡で射撃動作が中断されたか標的を失ったら、残りの波は撃たない。
@@ -59,8 +64,24 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
             // 射撃中の要求は行動層が拒否する。ShootEnd で待機へ戻った同じフレームに次の波の動作を始める。
             m_Action.SetMoveTarget(m_IsDirectionLocked ? std::nullopt : targetPosition);
             m_Action.TryStart(State::Shoot);
+            if (m_Pattern.IntervalMaxSeconds > 0.0f)
+            {
+                m_SecondsUntilNextShot -= deltaTime;
+                if (m_SecondsUntilNextShot <= 0.0f)
+                {
+                    m_IsShotDue = true;
+                    m_SecondsUntilNextShot = PickInterval();
+                }
+            }
             return;
         }
+    }
+    // 浮遊型は撃ち終えた後の冷却中、向きも変えずその場で待つ。
+    if (m_Character.IsFlying() && m_CooldownRemaining > 0.0f)
+    {
+        m_Action.SetMoveTarget(std::nullopt);
+        m_Action.TryStart(State::Idle);
+        return;
     }
     if (!isTargetInRange)
     {
@@ -76,6 +97,8 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
         m_Action.TryStart(canWalk ? State::Walk : State::Idle);
         return;
     }
+    if (m_Character.IsFlying() && UpdateFlight(*targetPosition, toward / distance, distance, deltaTime)) return;
+
     // 被弾・射撃・死亡中の要求は行動層が拒否する。射撃中も向きは標的を追う。
     m_Action.SetMoveTarget(targetPosition);
     const State next = SelectAction(toward / distance, distance);
@@ -83,6 +106,7 @@ void EnemyRobotRangedAIController::Update(float deltaTime)
     {
         m_WavesRemaining = m_Pattern.Waves;
         m_IsDirectionLocked = false;
+        m_SecondsUntilNextShot = PickInterval();
     }
 }
 
@@ -106,7 +130,47 @@ void EnemyRobotRangedAIController::EndPattern()
 {
     m_WavesRemaining = 0;
     m_IsDirectionLocked = false;
+    m_IsShotDue = false;
     m_CooldownRemaining = m_Shooting.CooldownSeconds;
+}
+
+bool EnemyRobotRangedAIController::UpdateFlight(const Vector3& target, const Vector3& toward, float distance, float deltaTime)
+{
+    // 着いたと見なす距離と、一回の移動の上限時間。
+    constexpr float kArrivalDistance = 0.15f;
+    constexpr float kMaxFlightSeconds = 2.5f;
+    const Vector3 position = m_Character.GetWorldPosition();
+    if (!m_Destination)
+    {
+        const State state = m_Action.GetState();
+        const bool isOutOfBand = distance > m_Shooting.AttackRange || distance < m_Shooting.RetreatDistance;
+        if (!isOutOfBand || state == State::Shoot || state == State::Damaged || state == State::Dead) return false;
+
+        // 射程の中ほどの距離を目指す。
+        m_Destination = target - toward * ((m_Shooting.AttackRange + m_Shooting.RetreatDistance) * 0.5f);
+        m_IsRetreating = distance < m_Shooting.RetreatDistance;
+        m_FlightRemaining = kMaxFlightSeconds;
+    }
+    Vector3 offset = *m_Destination - position;
+    offset.y = 0.0f;
+    const float remaining = offset.Length();
+    m_FlightRemaining -= deltaTime;
+    if (remaining <= kArrivalDistance || m_FlightRemaining <= 0.0f)
+    {
+        m_Destination.reset();
+        return false;
+    }
+    // 後退は標的の方を向いたまま下がる。行動層の WalkBack は指定方向の逆へ進む。
+    offset /= remaining;
+    m_Action.SetMoveTarget(m_Destination);
+    m_Action.SetMoveDirection(m_IsRetreating ? -offset : offset);
+    m_Action.TryStart(m_IsRetreating ? State::WalkBack : State::Walk);
+    return true;
+}
+
+float EnemyRobotRangedAIController::PickInterval()
+{
+    return std::uniform_real_distribution<float>(m_Pattern.IntervalMinSeconds, m_Pattern.IntervalMaxSeconds)(m_Random);
 }
 
 EnemyRobotRangedAIController::State EnemyRobotRangedAIController::SelectAction(const Vector3& toward, float distance) const

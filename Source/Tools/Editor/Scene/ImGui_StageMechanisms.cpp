@@ -18,7 +18,7 @@
 #include "File/AssetPath.h"
 #include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Scene/SceneManager.h"
-#include "Scene/Scenes/GameScene.h"
+#include "Scene/SceneBase.h"
 #include "Tools/Editor/Scene/SceneEditor.h"
 
 using DirectX::SimpleMath::Vector3;
@@ -492,6 +492,7 @@ void ImGui_StageMechanisms::DrawCutscene(SceneEditor& editor)
         std::string error;
         if (CutsceneLoader::Save(cutscene, error))
         {
+            if (SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene()) scene->OnCutsceneSaved(cutscene);
             // 読み直して、保存した並び（開始秒の順）を表示する。
             s_Draft.Id.clear();
             error = "Saved assets/cutscene/" + id + ".json";
@@ -505,7 +506,7 @@ void ImGui_StageMechanisms::DrawCutscene(SceneEditor& editor)
     ImGui::SameLine();
     if (ImGui::Button("Play"))
     {
-        GameScene* scene = dynamic_cast<GameScene*>(SceneManager::GetInstance()->GetCurrentScene());
+        SceneBase* scene = SceneManager::GetInstance()->GetCurrentScene();
         editor.SetMessage(scene && scene->PreviewCutscene(cutscene) ? std::string{} :
             "Could not play: needs normal play with the F1 editor camera off.");
     }

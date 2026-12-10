@@ -146,6 +146,27 @@ void TitleScene::OnEditorModeChanged(bool isEnabled)
         m_Cutscenes.Play(m_Shots);
     }
 }
+
+bool TitleScene::PreviewCutscene(const CutsceneDefinition& definition)
+{
+    // 流れている鏡頭を止めて下書きを流す。終われば UpdatePresentation が標題の鏡頭へ戻す。
+    m_Cutscenes.Stop();
+    if (m_Cutscenes.Play(definition)) return true;
+    m_Cutscenes.Play(m_Shots);
+    return false;
+}
+
+void TitleScene::OnCutsceneSaved(const CutsceneDefinition& definition)
+{
+    if (definition.Id != m_Shots.Id) return;
+    m_Shots = definition;
+    // 編集カメラ中は止めたままにし、閉じたときに新しい鏡頭で流す。
+    if (m_Cutscenes.IsPlaying())
+    {
+        m_Cutscenes.Stop();
+        m_Cutscenes.Play(m_Shots);
+    }
+}
 #endif
 
 // ===== 細部 =====

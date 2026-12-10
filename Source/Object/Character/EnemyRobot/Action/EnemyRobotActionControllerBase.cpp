@@ -192,7 +192,16 @@ Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotAc
     toward /= distance;
     RotateToward(toward, settings.TurnSpeed * deltaTime);
     // 停止距離を一フレームで通り過ぎないよう、速度だけを制限する。
-    const float speed = settings.MaxSpeed;
+    float speed = settings.MaxSpeed;
+    // 浮遊型は出だしを最高速にし、目的地の手前でなめらかに減速する。
+    if (m_Character.IsFlying() && m_MoveTarget)
+    {
+        // 止まり切れるように残す最低の速さ。
+        constexpr float kMinFlightSpeed = 0.6f;
+        const Vector3 offset = *m_MoveTarget - m_Character.GetWorldPosition();
+        const float remaining = std::hypot(offset.x, offset.z) - (m_MoveDirection ? 0.0f : settings.StopDistance);
+        speed = std::min(speed, std::max(kMinFlightSpeed, remaining * m_Character.m_FlightEaseRate));
+    }
     if (m_State == State::WalkBack)
     {
         return -toward * speed;

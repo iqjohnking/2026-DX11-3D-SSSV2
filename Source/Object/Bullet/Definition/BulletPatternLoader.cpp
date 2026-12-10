@@ -16,13 +16,15 @@ namespace
 
     void ReadPattern(const Json& object, BulletPatternSettings& pattern, bool isAllRequired, const std::string& context)
     {
-        JsonData::CheckKeys(object, {"count", "spreadDegrees", "waves", "aim", "bulletSpeed",
+        JsonData::CheckKeys(object, {"count", "spreadDegrees", "waves", "aim", "intervalMinSeconds", "intervalMaxSeconds", "bulletSpeed",
             "bulletLifetimeSeconds", "bulletRadius", "bulletStyle", "bulletIntensity"}, isAllRequired, context);
         JsonData::Read(object, "count", pattern.Count, context);
         JsonData::Read(object, "spreadDegrees", pattern.SpreadDegrees, context);
         JsonData::Read(object, "waves", pattern.Waves, context);
         JsonData::ReadEnum(object, "aim", pattern.Aim,
             {{"eachWave", BulletPatternAim::EachWave}, {"lockAtStart", BulletPatternAim::LockAtStart}}, context);
+        JsonData::Read(object, "intervalMinSeconds", pattern.IntervalMinSeconds, context);
+        JsonData::Read(object, "intervalMaxSeconds", pattern.IntervalMaxSeconds, context);
         JsonData::Read(object, "bulletSpeed", pattern.BulletSpeed, context);
         JsonData::Read(object, "bulletLifetimeSeconds", pattern.BulletLifetimeSeconds, context);
         JsonData::Read(object, "bulletRadius", pattern.BulletRadius, context);
@@ -39,6 +41,12 @@ namespace
         if (pattern.SpreadDegrees < 0.0f || pattern.SpreadDegrees > 180.0f)
         {
             JsonData::Fail(context + ".spreadDegrees", "must be 0 to 180.");
+        }
+        const bool isTimed = pattern.IntervalMaxSeconds > 0.0f;
+        if (pattern.IntervalMinSeconds < 0.0f || pattern.IntervalMaxSeconds < pattern.IntervalMinSeconds ||
+            isTimed != (pattern.IntervalMinSeconds > 0.0f))
+        {
+            JsonData::Fail(context + ".intervalMinSeconds", "intervals must both be 0, or 0 < intervalMinSeconds <= intervalMaxSeconds.");
         }
         if (pattern.BulletSpeed <= 0.0f || pattern.BulletLifetimeSeconds <= 0.0f || pattern.BulletRadius <= 0.0f)
         {
@@ -131,6 +139,8 @@ bool BulletPatternLoader::SaveAll(const std::vector<BulletPatternSettings>& patt
             JsonData::WriteDiff(entry, defaults, "spreadDegrees", JsonData::Number(pattern.SpreadDegrees));
             JsonData::WriteDiff(entry, defaults, "waves", pattern.Waves);
             JsonData::WriteDiff(entry, defaults, "aim", (pattern.Aim == BulletPatternAim::EachWave) ? "eachWave" : "lockAtStart");
+            JsonData::WriteDiff(entry, defaults, "intervalMinSeconds", JsonData::Number(pattern.IntervalMinSeconds));
+            JsonData::WriteDiff(entry, defaults, "intervalMaxSeconds", JsonData::Number(pattern.IntervalMaxSeconds));
             JsonData::WriteDiff(entry, defaults, "bulletSpeed", JsonData::Number(pattern.BulletSpeed));
             JsonData::WriteDiff(entry, defaults, "bulletLifetimeSeconds", JsonData::Number(pattern.BulletLifetimeSeconds));
             JsonData::WriteDiff(entry, defaults, "bulletRadius", JsonData::Number(pattern.BulletRadius));
