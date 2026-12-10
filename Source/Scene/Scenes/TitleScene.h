@@ -1,5 +1,8 @@
 ﻿#pragma once
 
+#include <cstdint>
+#include <memory>
+#include <utility>
 #include "Cutscene/CutsceneSystem.h"
 #include "Scene/SceneBase.h"
 #include "Scene/Definition/SceneDefinition.h"
@@ -13,6 +16,9 @@ class SceneDefinitionApplier;
 class TitleScene final : public SceneBase
 {
 public:
+    TitleScene() = default;
+    /// Editor が検証した配置で、ファイルを読み直さずに作り直す。
+    explicit TitleScene(SceneDefinition definition) : m_Definition(std::move(definition)), m_IsFileLoadPending(false) {}
     SceneName GetName() const override { return SceneName::Title; }
     std::optional<DirectX::SimpleMath::Color> GetBackgroundColor() const override { return StageEnvironment::GetBackgroundColor(GetDefinition()); }
     const Texture* GetSkyboxTexture() const override { return m_Environment.GetSkyboxTexture(GetDefinition()); }
@@ -30,11 +36,29 @@ public:
     void UpdateUI(float realDeltaTime) override { m_UIManager.Update(realDeltaTime); }
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
+    const std::string& GetSourcePath() const override { return m_SourcePath; }
+#if defined(_DEBUG)
+    bool PrepareWeatherChanges(const SceneDefinition& definition, std::string& error) override
+    {
+        return m_Environment.PrepareWeatherChanges(GetDefinition(), definition, error);
+    }
+    std::unique_ptr<SceneBase> CreateWithDefinition(const SceneDefinition& definition) const override
+    {
+        return std::make_unique<TitleScene>(definition);
+    }
+    void OnEditorModeChanged(bool isEnabled) override;
+#endif
 
 private:
     const SceneDefinition& GetDefinition() const;
 
+    std::string m_SourcePath = "assets/stage/title.json";
     SceneDefinition m_Definition;
+    bool m_IsFileLoadPending = true;
+#if defined(_DEBUG)
+    // 編集で関卡設定が変わったら、光源と天気を新しい値へすぐ合わせる。
+    std::uint64_t m_AppliedSettingsRevision = 0;
+#endif
     CutsceneDefinition m_Shots;
     // Game が持つ配置の対応表を借りる。
     const SceneDefinitionApplier* m_DefinitionApplier = nullptr;

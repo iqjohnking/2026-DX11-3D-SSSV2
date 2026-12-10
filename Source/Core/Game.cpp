@@ -661,11 +661,19 @@ bool Game::UpdateSceneLoading(float realDeltaTime, bool& outIsSceneChanged, std:
     return isLoading;
 }
 
+#if defined(_DEBUG)
+// F1 の編集は関卡ファイルを持つ場面だけで使う。遊び中かどうかは問わない。
+static bool IsStageEditable(const SceneBase* scene)
+{
+    return scene && !scene->GetSourcePath().empty();
+}
+#endif
+
 void Game::SelectInputMode(const SceneBase* scene, bool isGameplayActive)
 {
     // ポーズメニューの更新前に、現在の画面が受け取る入力を選ぶ。
 #if defined(_DEBUG)
-    if (m_SceneEditor.IsEnabled() && !isGameplayActive)
+    if (m_SceneEditor.IsEnabled() && !IsStageEditable(scene))
     {
         m_CameraManager->SetEditorCameraEnabled(false);
         m_SceneEditor.SetEnabled(false);
@@ -685,7 +693,7 @@ void Game::UpdateSceneEditor(const SceneBase* scene, bool isLoading, bool isGame
     }
 
     // 編集操作はオブジェクトの走査前に反映する。遊びの位置は編集稿へ書き戻さない。
-    if (!isLoading && isGameplayActive)
+    if (!isLoading)
     {
         m_SceneEditor.Update(*this);
     }
@@ -763,19 +771,34 @@ Game::ControlMode Game::UpdateEditorMode(ControlMode controlMode)
 {
     // F1 のモード変更を、プレイヤーとカメラの更新前に反映する。上端の列での切替も同じ処理を通す。
     const bool isEditorToggleClicked = m_SceneEditor.ConsumeModeToggleRequest();
-    if (controlMode == ControlMode::Gameplay && (m_InputActions->IsPressed(InputAction::ToggleEditorMode) || isEditorToggleClicked))
+    SceneBase* scene = m_SceneManager->GetCurrentScene();
+    const bool isEditorAvailable = (controlMode == ControlMode::Gameplay || controlMode == ControlMode::Presentation) &&
+        IsStageEditable(scene);
+    if (isEditorAvailable && (m_InputActions->IsPressed(InputAction::ToggleEditorMode) || isEditorToggleClicked))
     {
         const bool isEditorEnabled = !m_SceneEditor.IsEnabled();
+        if (isEditorEnabled)
+        {
+            scene->OnEditorModeChanged(true);
+        }
         if (m_CameraManager->SetEditorCameraEnabled(isEditorEnabled))
         {
             m_SceneEditor.SetEnabled(isEditorEnabled);
+            if (!isEditorEnabled)
+            {
+                scene->OnEditorModeChanged(false);
+            }
         }
         else
         {
+            if (isEditorEnabled)
+            {
+                scene->OnEditorModeChanged(false);
+            }
             OutputDebugStringA("Failed to switch editor mode.\n");
         }
     }
-    if (controlMode == ControlMode::Gameplay && m_SceneEditor.IsEnabled())
+    if (isEditorAvailable && m_SceneEditor.IsEnabled())
     {
         controlMode = ControlMode::Editor;
         m_InputActions->SetInputMode(InputActions::InputMode::CameraOnly);
@@ -892,7 +915,8 @@ void Game::DrawToolLayout(ControlMode controlMode)
     // 更新済みの状態で、このフレームの開発用 UI を準備する。
     ScenePlacementTool& placementTool = m_SceneEditor.GetPlacementTool();
     ImGui_ToolLayout::EditorStatus editorStatus;
-    editorStatus.IsAvailable = controlMode == ControlMode::Gameplay || controlMode == ControlMode::Editor;
+    editorStatus.IsAvailable = (controlMode == ControlMode::Gameplay || controlMode == ControlMode::Presentation ||
+        controlMode == ControlMode::Editor) && IsStageEditable(m_SceneManager->GetCurrentScene());
     editorStatus.IsEnabled = m_SceneEditor.IsEnabled();
     editorStatus.IsSimulating = m_SceneEditor.IsSimulationEnabled();
     editorStatus.CanCancelOperation = placementTool.IsPlacingOrMoving();
@@ -1053,7 +1077,7 @@ void Game::DrawTools(const SceneBase* scene, const Camera& camera, bool isLoadin
         outputHeight / static_cast<float>(m_Renderer->GetHeight()));
     const float displayWidth = static_cast<float>(m_Renderer->GetWidth()) * displayScale;
     const float displayHeight = static_cast<float>(m_Renderer->GetHeight()) * displayScale;
-    if (!isLoading && (!scene || scene->IsGameplayActive()))
+    if (!isLoading)
     {
         const bool isToolUiVisible = IsToolUIVisible();
         const bool isPauseMenuOpen = m_PauseMenu && m_PauseMenu->IsOpen();
@@ -1065,13 +1089,16 @@ void Game::DrawTools(const SceneBase* scene, const Camera& camera, bool isLoadin
                 m_Renderer->GetAdapterName(),
                 m_SceneEditor);
         }
+        // 一般の視窗はどの場面でも出す。関卡の編集と配置の Gizmo は関卡ファイルを持つ場面だけ。
+        if (!IsStageEditable(scene)) return;
+
         ImGui_SceneEditor::Draw(m_SceneEditor, *this, isToolUiVisible);
         if (m_InputActions->GetInputMode() == InputActions::InputMode::CameraOnly)
         {
             m_SceneEditor.GetPlacementTool().UpdateAndDraw(m_SceneEditor, m_SceneDefinitionApplier,
                 camera, *m_InputActions, displayWidth, displayHeight);
         }
-        if (!isPauseMenuOpen && scene && m_ObjectManager && m_CameraManager)
+        if (!isPauseMenuOpen && m_ObjectManager && m_CameraManager)
         {
             m_DebugManager->DrawGizmos(*m_ObjectManager, *m_Bullets, m_SceneEditor, m_SceneDefinitionApplier,
                 camera, static_cast<UINT>(displayWidth), static_cast<UINT>(displayHeight));

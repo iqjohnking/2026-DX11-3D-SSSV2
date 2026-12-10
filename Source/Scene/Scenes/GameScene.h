@@ -41,15 +41,18 @@ public:
     void UpdatePresentation(Game& game, float realDeltaTime) override;
     void DrawUI(Game& game, Renderer& renderer, const Camera& camera, const InputActions& input) override;
 #if defined(_DEBUG)
-    /// 編集稿で使う天気の発射元を準備する。
-    bool PrepareWeatherChanges(const SceneDefinition& definition, std::string& error)
+    bool PrepareWeatherChanges(const SceneDefinition& definition, std::string& error) override
     {
         return m_Environment.PrepareWeatherChanges(GetDefinition(), definition, error);
+    }
+    std::unique_ptr<SceneBase> CreateWithDefinition(const SceneDefinition& definition) const override
+    {
+        return std::make_unique<GameScene>(definition, GetSourcePath());
     }
 #endif
     const StageAreaDefinition* GetCurrentArea() const { return m_Stage.GetCurrentArea(); }
     const SceneDefinition& GetDefinition() const { return m_Stage.GetDefinition(); }
-    const std::string& GetSourcePath() const { return m_Stage.GetSourcePath(); }
+    const std::string& GetSourcePath() const override { return m_Stage.GetSourcePath(); }
 
 private:
     // 長押しで暗転し、画面が戻るまで遊びもリザルト操作も進めない。

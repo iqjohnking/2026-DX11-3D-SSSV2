@@ -13,7 +13,6 @@
 #include "Tools/Editor/Scene/ScenePlacementTool.h"
 
 class Game;
-class GameScene;
 class ShadowMapPass;
 class PostProcessPipeline;
 
@@ -111,7 +110,8 @@ public:
     bool IsOutlineModified() const { return m_IsOutlineModified; }
 
 private:
-    void SwitchStageDraft(const GameScene& scene, const std::string& sceneKey, const std::string& draftKey, bool isSameStage);
+    void SwitchStageDraft(const SceneDefinition& sceneDefinition, const std::string& scenePath, const std::string& sceneKey,
+        const std::string& draftKey, bool isSameStage);
     std::string MakeObjectId() const;
     std::string MakeAreaId() const;
     LucianSettingsEditor m_CharacterSettingsEditor;

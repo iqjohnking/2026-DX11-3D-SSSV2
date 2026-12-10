@@ -15,6 +15,7 @@ class Camera;
 class InputActions;
 class SpriteUI;
 class Texture;
+struct SceneDefinition;
 
 /// 場面の初期化、更新、演出と UI の共通入口。ワールドの更新と描画の順序は Game が決める。
 class SceneBase
@@ -49,6 +50,16 @@ public:
     virtual bool IsPreloadRequired() const { return false; }
     /// 素材を先に読み込む。世界のオブジェクトやカメラは Initialize で作る。
     virtual bool PreloadResources(const std::atomic_bool& cancelled, std::string& error);
+    /// 場面が使う関卡ファイル。空なら関卡を持たず、F1 の編集は使えない。
+    virtual const std::string& GetSourcePath() const { static const std::string kNone; return kNone; }
+#if defined(_DEBUG)
+    /// 編集稿で使う天気の発射元を準備する。
+    virtual bool PrepareWeatherChanges(const SceneDefinition& definition, std::string& error) { (void)definition; (void)error; return true; }
+    /// 編集稿で同じ種類の場面を作り直す。nullptr なら Editor は GameScene で開く。
+    virtual std::unique_ptr<SceneBase> CreateWithDefinition(const SceneDefinition& definition) const { (void)definition; return nullptr; }
+    /// F1 の編集モードの切替。開くときはカメラを切り替える前、閉じるときは戻した後に Game が呼ぶ。
+    virtual void OnEditorModeChanged(bool isEnabled) { (void)isEnabled; }
+#endif
     /// 現在の平行光源。直接書き換えた値は光源の漸変中に上書きされる。
     DirectionalLightSettings& GetDirectionalLight() { return m_Lighting.GetCurrent().Directional; }
     /// 現在の平行光源。漸変中はその時点の値を返す。

@@ -13,7 +13,7 @@
 
 bool TitleScene::PreloadResources(const std::atomic_bool& cancelled, std::string& error)
 {
-    if (!SceneDefinitionLoader::Load("assets/stage/title.json", m_Definition, error)) return false;
+    if (m_IsFileLoadPending && !SceneDefinitionLoader::Load(m_SourcePath, m_Definition, error)) return false;
     if (!CutsceneLoader::Load("title", m_Shots, error)) return false;
     return SceneDefinitionApplier::PreloadResources(m_Definition, cancelled, error) &&
         StageEnvironment::PreloadResources(m_Definition, cancelled, error);
@@ -25,6 +25,9 @@ bool TitleScene::Initialize(Game& game, std::string& error)
     SceneDefinitionApplier& applier = game.GetSceneDefinitionApplier();
     if (!applier.CreateObjects(game, m_Definition, nullptr, error)) return false;
     m_DefinitionApplier = &applier;
+#if defined(_DEBUG)
+    m_AppliedSettingsRevision = applier.GetSettingsRevision();
+#endif
     m_Definition = {};
     const SceneDefinition& definition = GetDefinition();
     const std::shared_ptr<PlayableCharacterBase> player = applier.GetPlayer();
@@ -76,6 +79,20 @@ bool TitleScene::Initialize(Game& game, std::string& error)
 void TitleScene::Update(Game& game, float deltaTime)
 {
     SceneBase::Update(game, deltaTime);
+#if defined(_DEBUG)
+    if (m_DefinitionApplier && m_AppliedSettingsRevision != m_DefinitionApplier->GetSettingsRevision())
+    {
+        m_AppliedSettingsRevision = m_DefinitionApplier->GetSettingsRevision();
+        const SceneDefinition& definition = GetDefinition();
+        BlendLighting(definition.GetResolvedLighting(definition.DefaultLightingProfileId), 0.0f);
+        m_Environment.SetWeather(definition.DefaultWeather);
+        if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+        {
+            Camera& camera = cameras->GetCamera();
+            camera.SetPerspective(camera.GetFieldOfView(), definition.NearPlane, definition.FarPlane);
+        }
+    }
+#endif
     m_Environment.UpdateDust(GetLighting(), deltaTime);
     UpdateLightingBlend(deltaTime);
     const std::shared_ptr<InputActions> input = InputActions::GetInstance();
@@ -115,6 +132,21 @@ void TitleScene::DrawUI(Game& game, Renderer& renderer, const Camera& camera, co
     (void)input;
     m_UIManager.Draw(renderer, game.GetGamepadIcons(), game.GetUiTexts());
 }
+
+#if defined(_DEBUG)
+void TitleScene::OnEditorModeChanged(bool isEnabled)
+{
+    // 演出中は編集カメラへ切り替えられないので、開く前に鏡頭を止める。閉じたら頭から流し直す。
+    if (isEnabled)
+    {
+        m_Cutscenes.Stop();
+    }
+    else
+    {
+        m_Cutscenes.Play(m_Shots);
+    }
+}
+#endif
 
 // ===== 細部 =====
 

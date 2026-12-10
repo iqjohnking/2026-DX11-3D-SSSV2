@@ -168,7 +168,12 @@ void SceneEditor::Update(Game& game)
 {
     bool isApplied = true;
     SceneManager& scenes = *SceneManager::GetInstance();
-    GameScene* scene = dynamic_cast<GameScene*>(scenes.GetCurrentScene());
+    // 関卡ファイルを持つ場面だけを編集する。
+    SceneBase* scene = scenes.GetCurrentScene();
+    if (scene && scene->GetSourcePath().empty())
+    {
+        scene = nullptr;
+    }
     // ----- 場面が変わったときの同期 -----
     // 場面切り替え後の配置と、保持している編集稿・共通設定を同期する。
     if (scene && scenes.GetSceneRevision() != m_SceneRevision)
@@ -180,7 +185,7 @@ void SceneEditor::Update(Game& game)
         const bool isSameStage = sceneKey == draftKey;
         if (!m_IsReloadPending && (!m_IsWaitingForReload || !isSameStage))
         {
-            SwitchStageDraft(*scene, sceneKey, draftKey, isSameStage);
+            SwitchStageDraft(game.GetSceneDefinitionApplier().GetAppliedDefinition(), scenePath, sceneKey, draftKey, isSameStage);
         }
         m_IsWaitingForReload = false;
         const std::shared_ptr<LucianCharacter> player = std::dynamic_pointer_cast<LucianCharacter>(game.GetSceneDefinitionApplier().GetPlayer());
@@ -205,7 +210,17 @@ void SceneEditor::Update(Game& game)
     // ----- 再読み込みと、その完了待ち -----
     if (m_IsReloadPending)
     {
-        scenes.ChangeScene(std::make_unique<GameScene>(m_Definition, m_SourcePath));
+        // 開いている関卡の再読み込みなら同じ種類の場面で、別の関卡なら GameScene で開く。
+        std::unique_ptr<SceneBase> next;
+        if (scene && GetStageDraftKey(scene->GetSourcePath()) == GetStageDraftKey(m_SourcePath))
+        {
+            next = scene->CreateWithDefinition(m_Definition);
+        }
+        if (!next)
+        {
+            next = std::make_unique<GameScene>(m_Definition, m_SourcePath);
+        }
+        scenes.ChangeScene(std::move(next));
         m_IsReloadPending = false;
         m_IsApplyPending = m_IsStageSettingsPending = false;
         m_IsWaitingForReload = true;
@@ -302,7 +317,8 @@ bool SceneEditor::UpdateArea(const StageAreaDefinition& area, std::string& error
 // ===== 細部 =====
 
 // 開いた場面に合わせて編集稿を切り替える。別の関卡へ移るときは未保存の稿を退避し、その場面の退避稿があれば戻す。
-void SceneEditor::SwitchStageDraft(const GameScene& scene, const std::string& sceneKey, const std::string& draftKey, bool isSameStage)
+void SceneEditor::SwitchStageDraft(const SceneDefinition& sceneDefinition, const std::string& scenePath, const std::string& sceneKey,
+    const std::string& draftKey, bool isSameStage)
 {
     if (m_HasDefinition && m_IsModified && isSameStage)
     {
@@ -337,9 +353,9 @@ void SceneEditor::SwitchStageDraft(const GameScene& scene, const std::string& sc
         }
         else
         {
-            m_Definition = scene.GetDefinition();
+            m_Definition = sceneDefinition;
         }
-        m_SourcePath = scene.GetSourcePath();
+        m_SourcePath = scenePath;
         m_HasDefinition = true;
         m_IsApplyPending = m_IsStageSettingsPending = m_IsModified;
         Select(EditorSelection::Kind::Stage);
