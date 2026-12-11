@@ -31,6 +31,8 @@ public:
         m_GameplayCamera = camera;
         m_GameplayMovementYaw = camera ? movementYaw : std::nullopt;
     }
+    /// 借用中のゲームプレイカメラ。演出中などカメラが使われていなければ nullptr。
+    const Camera* GetGameplayCamera() const { return m_GameplayCamera; }
     /// Game が毎フレーム渡す本機の選択値。見た目の選択を持つキャラクターだけが読む。
     virtual void ApplyAppearancePreferences(const CharacterAppearancePreferences& preferences) { (void)preferences; }
     /// カメラが必要とするロックオン情報。対象を持たないキャラクターは既定値を返す。
@@ -63,7 +65,6 @@ public:
 
 protected:
     explicit PlayableCharacterBase(int maxHealth) : CharacterBase(maxHealth, Faction::Ally) {}
-    const Camera* GetGameplayCamera() const { return m_GameplayCamera; }
     // Game が渡す移動の水平基準。nullopt ならカメラの視線から求める。
     std::optional<float> GetGameplayMovementYaw() const { return m_GameplayMovementYaw; }
 private:

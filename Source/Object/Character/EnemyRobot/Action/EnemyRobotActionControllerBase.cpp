@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "Collision/CollisionSystem.h"
 #include "Object/Character/EnemyRobot/EnemyRobotBase.h"
 
 using namespace DirectX::SimpleMath;
@@ -23,25 +22,9 @@ EnemyRobotActionControllerBase::EnemyRobotActionControllerBase(EnemyRobotBase& c
 void EnemyRobotActionControllerBase::Update(const StageCollisionData& collision, float deltaTime)
 {
     const Vector3 velocity = UpdateState(deltaTime);
-    // 浮遊型は真下の地形から決めた高さへ上下だけで移る（空から現れた時も同じ）。真下に地形が無ければ高さを保つ。
-    // 死亡後は他の型と同じ重力で落ちる。
     CharacterMovementComponent::MoveRequest request;
     request.HorizontalVelocity = velocity;
-    if (m_Character.IsFlying() && m_Character.IsAlive())
-    {
-        request.VerticalVelocity = 0.0f;
-        const Vector3 position = m_Character.GetWorldPosition();
-        constexpr float kGroundSearchDistance = 100.0f;
-        float hitT = 1.0f;
-        if (deltaTime > 0.0f &&
-            CollisionSystem::GetInstance()->RaycastStage({position, position - Vector3(0.0f, kGroundSearchDistance, 0.0f)}, hitT))
-        {
-            const float ground = position.y - kGroundSearchDistance * hitT;
-            const float heightDelta = ground + m_Character.m_HoverHeight - position.y;
-            const float returnSpeed = m_Character.m_HoverReturnSpeed;
-            request.VerticalVelocity = std::clamp(heightDelta / deltaTime, -returnSpeed, returnSpeed);
-        }
-    }
+    request.VerticalVelocity = GetVerticalVelocity(deltaTime);
     m_Character.GetMovement().Update(m_Character, collision, request, deltaTime);
 }
 
@@ -186,10 +169,9 @@ void EnemyRobotActionControllerBase::ExitState(State state)
 
 bool EnemyRobotActionControllerBase::CanFinishDamage() const
 {
-    // 外力が切れるまで待つ。地上型は着地も待つ。
+    // 外力が切れて、着地するまで待つ。
     const CharacterMovementComponent& movement = m_Character.GetMovement();
-    return m_IsDamageAnimationFinished && !movement.IsKnockbackActive() &&
-        (m_Character.IsFlying() || movement.IsGrounded());
+    return m_IsDamageAnimationFinished && !movement.IsKnockbackActive() && movement.IsGrounded();
 }
 
 Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime)
@@ -212,16 +194,7 @@ Vector3 EnemyRobotActionControllerBase::CalculateMoveVelocity(const EnemyRobotAc
     toward /= distance;
     RotateToward(toward, settings.TurnSpeed * deltaTime);
     // 停止距離を一フレームで通り過ぎないよう、速度だけを制限する。
-    float speed = settings.MaxSpeed;
-    // 浮遊型は出だしを最高速にし、目的地の手前でなめらかに減速する。
-    if (m_Character.IsFlying() && m_MoveTarget)
-    {
-        // 止まり切れるように残す最低の速さ。
-        constexpr float kMinFlightSpeed = 0.6f;
-        const Vector3 offset = *m_MoveTarget - m_Character.GetWorldPosition();
-        const float remaining = std::hypot(offset.x, offset.z) - (m_MoveDirection ? 0.0f : settings.StopDistance);
-        speed = std::min(speed, std::max(kMinFlightSpeed, remaining * m_Character.m_FlightEaseRate));
-    }
+    const float speed = LimitMoveSpeed(settings.MaxSpeed, settings);
     if (m_State == State::WalkBack)
     {
         return -toward * speed;

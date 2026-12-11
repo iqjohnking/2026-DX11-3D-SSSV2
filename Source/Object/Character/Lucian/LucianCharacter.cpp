@@ -44,7 +44,6 @@
 #include "Object/Character/Lucian/Equipment/LucianSwordTrail.h"
 #include "Object/ObjectManager.h"
 #include "Object/Character/EnemyBase.h"
-#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 #include "Object/Bullet/BulletManager.h"
 
 #include "Resource/ResourceManager.h"
@@ -1274,8 +1273,8 @@ void LucianCharacter::ResolveCollisions(std::span<const CollisionEvent> events, 
         const CollisionEvent& event = events[index];
         if (event.OwnColliderId == m_JustEvadeStartColliderId)
         {
-            const EnemyRobotMelee* robot = dynamic_cast<const EnemyRobotMelee*>(event.Other);
-            responses[index].IsAccepted = robot && IsEnemyOf(*robot) && robot->IsJustEvadeDischargeStart(event.OtherColliderId);
+            const EnemyBase* enemy = dynamic_cast<const EnemyBase*>(event.Other);
+            responses[index].IsAccepted = enemy && IsEnemyOf(*enemy) && enemy->IsJustEvadeAttackStart(event.OtherColliderId);
             responses[index].Priority = 1;
             continue;
         }

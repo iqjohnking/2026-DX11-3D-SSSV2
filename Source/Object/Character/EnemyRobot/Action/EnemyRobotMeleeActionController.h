@@ -19,9 +19,4 @@ protected:
 private:
     EnemyRobotMelee& m_Robot;
     void UpdateElectricAttack(float deltaTime);
-    float m_ElectricChargeRemainingSeconds = 0.0f;
-    float m_ElectricRecoveryRemainingSeconds = 0.0f;
-    float m_DischargeRemainingSeconds = 0.0f;
-    bool m_IsDischargeAnimationStarted = false;
-    bool m_HasDischarged = false;
 };

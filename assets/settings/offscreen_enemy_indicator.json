@@ -1,0 +1,9 @@
+{
+    "formatVersion": 1,
+    "texture": "assets/texture/offscreen_enemy_arrow.png",
+    "arrowSize": 0.32,
+    "ringRadius": 0.85,
+    "height": 0.45,
+    "maxDistance": 25.0,
+    "color": [1.0, 1.0, 1.0, 1.0]
+}

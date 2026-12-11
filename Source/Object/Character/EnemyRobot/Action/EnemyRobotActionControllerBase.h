@@ -43,7 +43,12 @@ protected:
     virtual void EnterState(State state);
     DirectX::SimpleMath::Vector3 UpdateState(float deltaTime);
     virtual void ExitState(State state);
-    bool CanFinishDamage() const;
+    /// 上下の速度。空なら重力に任せる。浮く型が高さを保つのに使う。
+    virtual std::optional<float> GetVerticalVelocity(float deltaTime) const { (void)deltaTime; return std::nullopt; }
+    /// 被弾の硬直が解けたか。既定では外力が切れて着地するまで待つ。
+    virtual bool CanFinishDamage() const;
+    /// 移動の最高速を、型ごとの加減速で制限する。既定ではそのまま。
+    virtual float LimitMoveSpeed(float speed, const EnemyRobotActionSettings& settings) const { (void)settings; return speed; }
     DirectX::SimpleMath::Vector3 CalculateMoveVelocity(const EnemyRobotActionSettings& settings, float deltaTime);
     void FaceMoveTarget(float maxAngle);
     // 水平方向へ、指定された角度の上限内で向きを近づける。

@@ -1,18 +1,12 @@
 ﻿#include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 
-#include <algorithm>
 #include <cmath>
 #include <utility>
 #include <vector>
 
-#include "Audio/SoundManager.h"
-#include "Collision/Collider.h"
-#include "Collision/HitInfo.h"
 #include "Graphics/Animation/Skeleton.h"
 #include "Graphics/Particles/ParticleEffectLoader.h"
 #include "Object/Character/EnemyRobot/Data/EnemyRobotDataLoader.h"
-#include "Object/Character/GroundAttackWarning.h"
-#include "Object/ObjectManager.h"
 
 using namespace DirectX::SimpleMath;
 
@@ -30,13 +24,9 @@ namespace
 // ===== 初期化 =====
 
 EnemyRobotMelee::EnemyRobotMelee(std::weak_ptr<CharacterBase> target)
-    : EnemyRobotBase(Variant::Melee), m_ActionController(*this), m_AIController(*this, GetActionController(), std::move(target))
+    : EnemyRobotBase(Variant::Melee), m_ActionController(*this), m_ElectricAttack(*this),
+    m_AIController(*this, GetActionController(), std::move(target))
 {
-    Collider attack;
-    attack.type = ColliderType::Hitbox;
-    attack.shape = ColliderShape::Sphere;
-    attack.IsEnabled = false;
-    m_ElectricAttackColliderId = AddCollider(std::move(attack)).GetId();
 }
 
 // ===== 準備 =====
@@ -46,7 +36,7 @@ bool EnemyRobotMelee::PreloadResources(const std::atomic_bool& cancelled, std::s
     if (!EnemyRobotBase::PreloadResources(Variant::Melee, cancelled, error)) return false;
     if (!ParticleEffectLoader::Preload(kElectricArcEffect, cancelled, error)) return false;
     if (!ParticleEffectLoader::Preload(kElectricChargeEffect, cancelled, error)) return false;
-    return ParticleEffectLoader::Preload("RobotElectricDischarge", cancelled, error);
+    return EnemyRobotElectricAttack::PreloadResources(cancelled, error);
 }
 
 bool EnemyRobotMelee::Initialize(std::string& error)
@@ -59,13 +49,7 @@ bool EnemyRobotMelee::Initialize(std::string& error)
         m_LeftElectricArcs[i].SetEmissionEnabled(true);
         m_RightElectricArcs[i].SetEmissionEnabled(true);
     }
-
-    // 蓄電の範囲を地面へ出す予告。自分が消えると予告も自分で外れる。
-    std::shared_ptr<GroundAttackWarning> warning = std::make_shared<GroundAttackWarning>();
-    if (!warning->Initialize(weak_from_this(), error)) return false;
-    ObjectManager::GetInstance()->Add(warning);
-    m_GroundWarning = std::move(warning);
-    return true;
+    return m_ElectricAttack.CreateGroundWarning(error);
 }
 
 void EnemyRobotMelee::SetActive(bool isActive)
@@ -90,13 +74,7 @@ void EnemyRobotMelee::SetActive(bool isActive)
     {
         m_AIController.Reset();
         GetActionController().CancelElectricAttack();
-        m_ElectricAttackRemainingSeconds = 0.0f;
-        m_HasDischargedThisFrame = false;
-        if (Collider* attack = FindCollider(m_ElectricAttackColliderId))
-        {
-            attack->IsEnabled = false;
-        }
-        m_DischargeParticles.ClearParticles();
+        m_ElectricAttack.Reset();
     }
 }
 
@@ -112,40 +90,13 @@ bool EnemyRobotMelee::IsEngaging() const
 
 void EnemyRobotMelee::Update(float deltaTime)
 {
-    m_HasDischargedThisFrame = false;
-    // 放電の判定は activeSeconds の間だけ残す。命中は一回の放電につき一度まで。
-    m_ElectricAttackRemainingSeconds = std::max(0.0f, m_ElectricAttackRemainingSeconds - deltaTime);
-    if (m_ElectricAttackRemainingSeconds <= 0.0f)
-    {
-        if (Collider* attack = FindCollider(m_ElectricAttackColliderId))
-        {
-            attack->IsEnabled = false;
-        }
-    }
+    m_ElectricAttack.BeginFrame(deltaTime);
     EnemyRobotBase::Update(deltaTime);
     if (std::isfinite(deltaTime) && deltaTime >= 0.0f && IsAlive())
     {
         UpdateElectricArcs();
     }
-
-    if (!m_HasPlayedCounterWarning)
-    {
-        if (const std::optional<CounterWarning> warning = GetCounterWarning())
-        {
-            m_HasPlayedCounterWarning = true;
-            if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
-            {
-                sounds->PlayOneShot((warning->Type == CounterWarningType::JustParry) ? "JustParryWarning" : "JustEvadeWarning");
-            }
-        }
-    }
-
-    const std::optional<float> chargeProgress = GetActionController().GetElectricChargeProgress();
-    if (m_GroundWarning && chargeProgress.has_value())
-    {
-        const EnemyRobotElectricAttackSettings& settings = GetElectricAttackSettings();
-        m_GroundWarning->Show(GetWorldPosition(), settings.Radius, *chargeProgress, settings.WarningColor);
-    }
+    m_ElectricAttack.UpdatePresentation();
 }
 
 // ===== 細部 =====
@@ -178,18 +129,8 @@ bool EnemyRobotMelee::InitializeVariant(EnemyRobotData& outData, std::string& er
 {
     if (!EnemyRobotDataLoader::LoadCharacter(EnemyRobotDataLoader::kCharacterPath, outData, error)) return false;
 
-    m_ElectricAttackSettings = outData.ElectricAttack;
     m_AISettings = outData.MeleeAI;
-    ParticleEffectData discharge;
-    return ParticleEffectLoader::Load("RobotElectricDischarge", discharge, error) && m_DischargeParticles.Initialize(discharge, error);
-}
-
-std::optional<EnemyBase::CounterWarning> EnemyRobotMelee::GetCounterWarning() const
-{
-    const CounterWarningSettings& warning = GetElectricAttackSettings().CounterWarning;
-    const std::optional<float> seconds = GetActionController().GetSecondsUntilDischarge();
-    if (!IsAlive() || !seconds || *seconds > warning.Seconds) return std::nullopt;
-    return CounterWarning{GetBodyCenter(), 1.0f - *seconds / warning.Seconds, warning.Type};
+    return m_ElectricAttack.Initialize(outData.ElectricAttack, error);
 }
 
 void EnemyRobotMelee::UpdateElectricArcs()
@@ -239,57 +180,6 @@ void EnemyRobotMelee::SetElectricChargeArcsEnabled(bool isEnabled)
     }
 }
 
-void EnemyRobotMelee::OnElectricChargeStarted()
-{
-    m_HasPlayedCounterWarning = false;
-    SetElectricChargeArcsEnabled(true);
-    m_IsChargeSoundActive = m_ChargeSound.Play("RobotElectricCharge");
-}
-
-void EnemyRobotMelee::OnElectricDischarge()
-{
-    // 蓄力を完走したので、充電音は最後まで鳴らす。
-    m_IsChargeSoundActive = false;
-    SetElectricChargeArcsEnabled(false);
-    if (m_GroundWarning)
-    {
-        m_GroundWarning->Hide();
-    }
-    const EnemyRobotElectricAttackSettings& settings = GetElectricAttackSettings();
-    const Vector3 groundCenter = GetWorldPosition();
-    if (Collider* attack = FindCollider(m_ElectricAttackColliderId))
-    {
-        attack->sphere = {GetBodyCenter(), settings.Radius};
-        attack->Attack = settings.Attack;
-        attack->IsEnabled = true;
-        m_ElectricAttackRemainingSeconds = settings.ActiveSeconds;
-        m_HasDischargedThisFrame = true;
-        m_DischargeEvadedTargets.Clear();
-        m_HasElectricDischargeHit = false;
-    }
-    m_DischargeParticles.EmitAt(groundCenter);
-    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
-    {
-        sounds->PlayOneShot("RobotElectricDischarge");
-    }
-}
-
-void EnemyRobotMelee::OnElectricAttackEnded()
-{
-    // 蓄力の途中で被弾・死亡・無効化された場合だけ、充電音を止める。
-    if (m_IsChargeSoundActive)
-    {
-        m_ChargeSound.Stop();
-        m_IsChargeSoundActive = false;
-    }
-    SetElectricChargeArcsEnabled(false);
-    if (m_GroundWarning)
-    {
-        m_GroundWarning->Hide();
-    }
-    // 放電の判定は被弾で打ち切らず、Update の残り時間で閉じる。
-}
-
 void EnemyRobotMelee::OnDeath()
 {
     for (std::size_t i = 0; i < kElectricArcsPerRod; ++i)
@@ -300,50 +190,14 @@ void EnemyRobotMelee::OnDeath()
     EnemyRobotBase::OnDeath();
 }
 
-// 回避の出発位置は、精密回避を促す放電が始まったフレームだけ調べる。
-bool EnemyRobotMelee::IsJustEvadeDischargeStart(ColliderId attackId) const
-{
-    return m_HasDischargedThisFrame && attackId == m_ElectricAttackColliderId &&
-        GetElectricAttackSettings().CounterWarning.Type == CounterWarningType::JustEvade;
-}
-
-void EnemyRobotMelee::IgnoreEvadedAttack(ColliderId attackId, std::uint64_t targetId)
-{
-    if (attackId == m_ElectricAttackColliderId)
-    {
-        m_DischargeEvadedTargets.Add(targetId);
-    }
-}
-
 void EnemyRobotMelee::ResolveCollisions(std::span<const CollisionEvent> events, std::span<CollisionResponse> responses) const
 {
-    for (std::size_t i = 0; i < events.size(); ++i)
-    {
-        const CollisionEvent& event = events[i];
-        if (event.OwnColliderId != m_ElectricAttackColliderId) continue;
-
-        const CharacterBase* target = dynamic_cast<const CharacterBase*>(event.Other);
-        const bool isEvaded = m_DischargeEvadedTargets.Contains(event.OtherObjectId);
-        if (isEvaded || m_HasElectricDischargeHit || !target || !target->IsAlive() || !IsEnemyOf(*target))
-        {
-            responses[i].IsAccepted = false;
-        }
-    }
+    m_ElectricAttack.ResolveCollisions(events, responses);
 }
 
 void EnemyRobotMelee::OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)
 {
-    if (ownColliderId != m_ElectricAttackColliderId || m_HasElectricDischargeHit || m_DischargeEvadedTargets.Contains(other.GetId())) return;
-
-    const Collider* attack = FindCollider(m_ElectricAttackColliderId);
-    if (!attack || !attack->IsEnabled) return;
-    CharacterBase* target = FindHitTarget(other, ownCollider, otherCollider);
-    if (!target) return;
-
-    // Hurt が複数あっても、一回の放電でプレイヤーに一度だけ当てる。
-    m_HasElectricDischargeHit = true;
-    const Vector3 direction = otherCollider.GetCenter() - ownCollider.GetCenter();
-    target->TakeHit(MakeHitInfo(ownCollider, otherCollider, direction));
+    m_ElectricAttack.OnCollision(other, ownColliderId, ownCollider, otherCollider, FindHitTarget(other, ownCollider, otherCollider));
 }
 
 void EnemyRobotMelee::UpdateAI(float deltaTime)

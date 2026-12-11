@@ -682,11 +682,11 @@ void InputActions::SetActionButtons(const InputManager& input, bool isKeyboardCa
 {
     const ControllerInput* menuPad = gamepad.Pad;
     const auto padAction = [&padActions](InputAction action) { return padActions[static_cast<std::size_t>(action)]; };
-    SetButton(InputAction::PodFireToggle, ReadGameKey(input, isKeyboardCaptured, VK_TAB), padAction(InputAction::PodFireToggle));
+    SetButton(InputAction::PodFireToggle, ReadGameKey(input, isKeyboardCaptured, 'E'), padAction(InputAction::PodFireToggle));
     SetButton(InputAction::Interact, ReadGameKey(input, isKeyboardCaptured, 'F'), padAction(InputAction::Interact));
     SetButton(InputAction::LockOn, ReadGameKey(input, isKeyboardCaptured, 'Q'), gamepad.LockTrigger);
     SetButton(InputAction::PodProgram, ReadGameKey(input, isKeyboardCaptured, 'R'), padAction(InputAction::PodProgram));
-    SetButton(InputAction::Special1, ReadGameKey(input, isKeyboardCaptured, 'E'), padAction(InputAction::Special1));
+    SetButton(InputAction::Special1, ReadGameKey(input, isKeyboardCaptured, 'T'), padAction(InputAction::Special1));
     SetButton(InputAction::CameraReset, AnyOf(ReadGameKey(input, isKeyboardCaptured, 'C'), keyboardMouse.MiddleMouse), padAction(InputAction::CameraReset));
     SetButton(InputAction::SelfDestruct, ReadGameKey(input, isKeyboardCaptured, 'B'), padAction(InputAction::SelfDestruct));
     // 道具とライトは入力だけを予約し、UI や動作はまだ実装しない。

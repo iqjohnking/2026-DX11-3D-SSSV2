@@ -27,7 +27,7 @@ namespace
 
 bool EnemyRobotAnimationController::Initialize(
     const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings,
-    bool isMelee, std::string& error)
+    bool hasElectricDischarge, std::string& error)
 {
     error.clear();
     EnemyRobotAnimationController next;
@@ -38,7 +38,7 @@ bool EnemyRobotAnimationController::Initialize(
         error = "Robot animation settings are invalid or required action events are missing.";
         return false;
     }
-    if (isMelee && !IsValid(settings.ElectricDischarge, "Discharge"))
+    if (hasElectricDischarge && !IsValid(settings.ElectricDischarge, "Discharge"))
     {
         error = "Robot animation animations.ElectricDischarge is invalid.";
         return false;
@@ -65,7 +65,7 @@ bool EnemyRobotAnimationController::Initialize(
     next.m_ShootClip = resources->LoadAnimationClip(modelPath, directory + settings.Shoot.AnimationFile, error);
     if (!next.m_ShootClip) return false;
 
-    if (isMelee)
+    if (hasElectricDischarge)
     {
         next.m_ElectricDischargeClip = resources->LoadAnimationClip(modelPath, directory + settings.ElectricDischarge.AnimationFile, error);
         if (!next.m_ElectricDischargeClip) return false;

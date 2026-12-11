@@ -5,7 +5,6 @@
 #include <random>
 #include <utility>
 #include "Object/Character/EnemyRobot/Action/EnemyRobotStates.h"
-#include "Object/Character/EnemyRobot/AI/EnemyRobotShooterAI.h"
 #include "Object/Character/EnemyRobot/AI/EnemyTargetMemory.h"
 #include <SimpleMath.h>
 
@@ -18,7 +17,7 @@ struct BulletPatternSettings;
 /// 浮遊する遠距離ロボットの AI。射程の外か近すぎる時は目的地を一度だけ決め、飛び切ってから撃つ。
 /// 撃ち終えた後はその場で休む。見失った後は、最後に見た位置へしばらく飛ぶ。
 /// 更新は 感知 → 出手中 → 出手 → 休息 → 走位 の順。実行可否と動作の実行は行動層が判断する。
-class EnemyRobotFlyingAIController final : public EnemyRobotShooterAI
+class EnemyRobotFlyingAIController final
 {
 public:
     using State = EnemyRobotActionState;
@@ -27,13 +26,13 @@ public:
         const EnemyRobotShootingSettings& shooting, const BulletPatternSettings& pattern,
         std::weak_ptr<CharacterBase> target);
 
-    void Update(float deltaTime) override;
-    void OnWaveFired() override;
-    bool ConsumeTimedShot() override { return std::exchange(m_IsShotDue, false); }
-    bool IsShooting() const override { return m_WavesRemaining > 0; }
-    bool IsDirectionLocked() const override { return m_IsDirectionLocked; }
-    std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const override;
-    std::shared_ptr<CharacterBase> GetTarget() const override { return m_Target.lock(); }
+    void Update(float deltaTime);
+    void OnWaveFired();
+    bool ConsumeTimedShot() { return std::exchange(m_IsShotDue, false); }
+    bool IsShooting() const { return m_WavesRemaining > 0; }
+    bool IsDirectionLocked() const { return m_IsDirectionLocked; }
+    std::optional<DirectX::SimpleMath::Vector3> FindTargetPosition() const;
+    std::shared_ptr<CharacterBase> GetTarget() const { return m_Target.lock(); }
 
 private:
     EnemyTargetSight UpdatePerception();

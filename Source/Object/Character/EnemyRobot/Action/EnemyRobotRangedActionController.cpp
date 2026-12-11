@@ -18,12 +18,6 @@ void EnemyRobotRangedActionController::EnterState(State state)
         m_Robot.GetAnimationController().TransitionTo(Animation::Shoot);
         return;
     }
-    // 浮遊中の前後移動では足を運ぶ動作を再生しない。
-    if (m_Robot.IsFlying() && (state == State::Walk || state == State::WalkBack || state == State::Run))
-    {
-        m_Robot.GetAnimationController().TransitionTo(Animation::Idle);
-        return;
-    }
     EnemyRobotActionControllerBase::EnterState(state);
 }
 void EnemyRobotRangedActionController::ExitState(State state)

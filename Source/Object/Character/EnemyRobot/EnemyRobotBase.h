@@ -28,7 +28,9 @@ class ObjectManager;
 class EnemyRobotBase : public EnemyBase
 {
 public:
-    enum class Variant { Melee, Ranged, Flying };
+    enum class Variant { Melee, Ranged, Flying, Boss };
+    /// 放電の動作を読む種類。
+    static bool HasElectricDischarge(Variant variant) { return variant == Variant::Melee || variant == Variant::Boss; }
     bool IsFlying() const { return m_Variant == Variant::Flying; }
     void SetDefeatListener(std::function<void(std::uint64_t)> listener) { m_DefeatListener = std::move(listener); }
     /// 共用素材だけを先に読み、オブジェクトや発射元は作らない。
@@ -98,6 +100,8 @@ protected:
     DirectX::SimpleMath::Matrix GetTiltLocal() const;
     /// 浮遊型が機首で狙う仰角。狙っていなければ空。
     virtual std::optional<float> GetAimPitch() const { return std::nullopt; }
+    /// 浮遊型が保つ、真下の地形からの高さ。区域の指定か設定ファイルの値。
+    float GetHoverHeight() const { return m_HoverHeight; }
 
 private:
     std::function<void(std::uint64_t)> m_DefeatListener;
@@ -112,8 +116,6 @@ private:
     // 浮遊型が保つ、真下の地形からの高さ。設定ファイルの値を区域が上書きする。
     float m_DefaultHoverHeight = 0.0f;
     float m_HoverHeight = 0.0f;
-    float m_HoverReturnSpeed = 0.0f;
-    float m_FlightEaseRate = 0.0f;
     EnemyRobotTiltSettings m_Tilt{};
     float m_TiltAngle = 0.0f;
     // Animator が借用する骨格を、再生状態より長く保持する。
@@ -131,6 +133,8 @@ private:
     bool m_IsAreaAssigned = false;
     std::vector<BoundingBoxAABB> m_EngageBounds;
     EnemyRobotBodySettings m_Body{};
+    HitStrength m_StaggerStrength = HitStrength::Light;
+    float m_ModelScale = 1.0f;
     ParticleEffect m_DeathParticles;
     AudioSource m_MoveSound;
 };

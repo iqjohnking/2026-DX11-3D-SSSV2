@@ -88,12 +88,24 @@ struct EnemyRobotMeleeAISettings
     float MaxDropHeight = 0.0f;
 };
 
+/// 王だけの設定。色は見た目の乗算色、休みは一つの技を終えてから次の技までの秒数。
+struct EnemyRobotBossSettings
+{
+    // リニア RGB の乗算色。白で元の色。
+    DirectX::SimpleMath::Vector3 Tint{1.0f, 1.0f, 1.0f};
+    float RestSeconds = 0.0f;
+};
+
 /// ロボットの体力・移動・判定・動作の設定と、近戦ロボット専用の設定。遠距離の射撃設定は別に扱う。
 struct EnemyRobotData
 {
     int MaxHealth = 1;
     CharacterMovementComponent::Settings Movement{};
     EnemyRobotBodySettings Body{};
+    // 被弾動作を出すのに要る衝撃の強さ。これより弱い攻撃は閃光だけ。
+    HitStrength StaggerStrength = HitStrength::Light;
+    // モデルの見た目の倍率。判定の大きさは Body で別に決める。
+    float ModelScale = 1.0f;
     EnemyRobotActionSettingsSet Actions{};
     EnemyRobotElectricAttackSettings ElectricAttack{};
     EnemyRobotMeleeAISettings MeleeAI{};

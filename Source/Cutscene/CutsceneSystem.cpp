@@ -291,7 +291,7 @@ void CutsceneSystem::Finish()
     m_Definition.reset();
 }
 
-// 演出前の視点・BGM の音量・戦闘の状態へ戻し、曲を止める。
+// カメラを通常の追従へ渡し、BGM の音量・戦闘の状態を演出前へ戻して、曲を止める。
 void CutsceneSystem::Restore()
 {
     if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())

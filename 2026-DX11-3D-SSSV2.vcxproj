@@ -164,6 +164,13 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotBase.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotMelee.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotRanged.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotBoss.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotBossActionController.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotBossAIController.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotElectricAttack.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\EnemyRobotFlying.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotFlyingActionController.cpp" />
+    <ClCompile Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotShooting.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Data\EnemyRobotDataLoader.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotActionControllerBase.cpp" />
     <ClCompile Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.cpp" />
@@ -224,6 +231,13 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotBase.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotMelee.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotRanged.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotBoss.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotBossActionController.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotBossAIController.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotElectricAttack.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\EnemyRobotFlying.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotFlyingActionController.h" />
+    <ClInclude Include="Source\Object\Character\EnemyRobot\Attack\EnemyRobotShooting.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Data\EnemyRobotDataLoader.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Data\EnemyRobotData.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\Action\EnemyRobotStates.h" />
@@ -233,7 +247,6 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotMeleeAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotRangedAIController.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotFlyingAIController.h" />
-    <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyRobotShooterAI.h" />
     <ClInclude Include="Source\Object\Character\EnemyRobot\AI\EnemyTargetMemory.h" />
     <ClInclude Include="Source\Object\Bullet\BulletLibrary.h" />
     <ClInclude Include="Source\Object\Bullet\BulletManager.h" />
@@ -837,10 +850,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Object\Character\DoubleJumpCircles.h" />
     <ClInclude Include="Source\Object\Character\GroundAttackWarning.h" />
     <ClInclude Include="Source\Object\Character\PlayerGroundIndicator.h" />
+    <ClInclude Include="Source\Object\Character\OffscreenEnemyIndicator.h" />
     <ClInclude Include="Source\Object\Character\GroundIndicatorSettingsLoader.h" />
     <ClCompile Include="Source\Object\Character\DoubleJumpCircles.cpp" />
     <ClCompile Include="Source\Object\Character\GroundAttackWarning.cpp" />
     <ClCompile Include="Source\Object\Character\PlayerGroundIndicator.cpp" />
+    <ClCompile Include="Source\Object\Character\OffscreenEnemyIndicator.cpp" />
     <ClCompile Include="Source\Object\Character\GroundIndicatorSettingsLoader.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -1163,6 +1178,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <None Include="assets\settings\enemy_robot_flying.json" />
     <None Include="assets\settings\attack_warning.json" />
     <None Include="assets\settings\ground_indicator.json" />
+    <None Include="assets\settings\offscreen_enemy_indicator.json" />
     <None Include="assets\settings\lucian.json" />
     <None Include="assets\settings\particles.json" />
     <None Include="assets\settings\pause_menu.json" />

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "Object/Character/EnemyRobot/EnemyRobotBoss.h"
+#include "Object/Character/EnemyRobot/EnemyRobotFlying.h"
 #include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 #include "Object/Character/EnemyRobot/EnemyRobotRanged.h"
 #include "Object/ObjectManager.h"
@@ -24,9 +26,17 @@ std::shared_ptr<EnemyRobotBase> EnemyManager::Spawn(const std::string& id, Enemy
     {
         enemy = std::make_shared<EnemyRobotMelee>(std::move(target));
     }
+    else if (variant == EnemyRobotBase::Variant::Flying)
+    {
+        enemy = std::make_shared<EnemyRobotFlying>(std::move(target), m_Bullets);
+    }
+    else if (variant == EnemyRobotBase::Variant::Boss)
+    {
+        enemy = std::make_shared<EnemyRobotBoss>(std::move(target), m_Bullets);
+    }
     else
     {
-        enemy = std::make_shared<EnemyRobotRanged>(std::move(target), m_Bullets, variant == EnemyRobotBase::Variant::Flying);
+        enemy = std::make_shared<EnemyRobotRanged>(std::move(target), m_Bullets);
     }
     enemy->SetWorldTransform(world);
     if (!enemy->Initialize(error)) return nullptr;

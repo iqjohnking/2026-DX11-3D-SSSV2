@@ -1,0 +1,83 @@
+{
+    "formatVersion": 1,
+    "maxHealth": 600,
+    "movement": {
+        "gravity": -24.0,
+        "bodyPushWeight": 0.0
+    },
+    "body": {
+        "radius": 1.2,
+        "height": 3.2,
+        "hitFlashSeconds": 0.01,
+        "hitFlashColor": [0.8, 0.12, 0.08]
+    },
+    "staggerStrength": "Heavy",
+    "modelScale": 2.0,
+    "tint": [1.0, 0.22, 0.18],
+    "restSeconds": 1.2,
+    "actionDefaults": {
+        "detectionRange": 20.0,
+        "stopDistance": 2.4,
+        "maxSpeed": 0.0,
+        "turnSpeed": 3.0
+    },
+    "actions": {
+        "Idle": {},
+        "Walk": {
+            "maxSpeed": 1.5
+        },
+        "WalkBack": {
+            "maxSpeed": 1.2
+        },
+        "Run": {
+            "maxSpeed": 3.0
+        },
+        "Shoot": {
+            "turnSpeed": 2.0
+        },
+        "Damaged": {},
+        "Dead": {}
+    },
+    "shooting": {
+        "attackRange": 14.0,
+        "retreatDistance": 0.0,
+        "cooldownSeconds": 2.5,
+        "aimTolerance": 0.15,
+        "muzzleOffset": [ 0.7, 2.0, -1.2 ],
+        "pattern": "LockedFan",
+        "attack": {
+            "damage": 2,
+            "type": "Ranged",
+            "strength": "None",
+            "knockbackSpeed": 0.0,
+            "launchSpeed": 0.0,
+            "knockbackSeconds": 0.0,
+            "shakeDistance": 0.0,
+            "shakeSeconds": 0.0,
+            "hitStopSeconds": 0.0
+        }
+    },
+    "electricAttack": {
+        "triggerRange": 3.0,
+        "radius": 4.0,
+        "chargeSeconds": 0.8,
+        "activeSeconds": 0.3,
+        "recoverySeconds": 1.0,
+        "warningColor": [0.68, 0.33, 1.0, 0.88],
+        "counterWarning": {
+            "type": "justEvade",
+            "seconds": 0.3
+        },
+        "attack": {
+            "damage": 15,
+            "type": "Melee",
+            "strength": "Medium",
+            "knockbackSpeed": 5.0,
+            "launchSpeed": 0.0,
+            "knockbackSeconds": 0.25,
+            "shakeDistance": 0.0,
+            "shakeSeconds": 0.0,
+            "hitStopSeconds": 0.0
+        }
+    }
+}

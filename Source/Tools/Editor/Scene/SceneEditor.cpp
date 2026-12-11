@@ -57,6 +57,7 @@ namespace
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
         case SceneObjectType::EnemyRobotFlying:
+        case SceneObjectType::EnemyRobotBoss:
         case SceneObjectType::Goal:
         case SceneObjectType::Checkpoint:
             return {.IsNearFadeEnabled = true};
@@ -477,7 +478,7 @@ std::string SceneEditor::MakeAreaId() const
 
 bool SceneEditor::AddObject(SceneObjectType type, std::string& error, int buildingIndex)
 {
-    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::EnemyRobotFlying)
+    if (!m_HasDefinition || type == SceneObjectType::Lucian || type < SceneObjectType::StageGround || type > SceneObjectType::EnemyRobotBoss)
     {
         error = "Choose terrain, an enemy or a goal; the stage keeps one player.";
         return false;

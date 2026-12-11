@@ -15,9 +15,11 @@
 #include "Object/Character/EnemyManager.h"
 
 #include "Object/Character/EnemyManager.h"
+#include "Object/Character/EnemyRobot/EnemyRobotBoss.h"
 #include "Object/Character/EnemyRobot/EnemyRobotMelee.h"
 #include "Object/Character/DoubleJumpCircles.h"
 #include "Object/Character/Lucian/LucianCharacter.h"
+#include "Object/Character/OffscreenEnemyIndicator.h"
 #include "Object/Character/PlayerGroundIndicator.h"
 #include "Object/ObjectManager.h"
 #include "Object/Terrain/StageBoundaryWall.h"
@@ -58,6 +60,7 @@ namespace
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
         case SceneObjectType::EnemyRobotFlying:
+        case SceneObjectType::EnemyRobotBoss:
             return &static_cast<EnemyRobotBase&>(object).GetModelAppearance();
         case SceneObjectType::Goal:
         case SceneObjectType::Checkpoint: return &static_cast<GoalObject&>(object).GetModelAppearance();
@@ -73,7 +76,8 @@ namespace
         case SceneObjectType::StageGround: return CameraOcclusionGroup::Ground;
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
-        case SceneObjectType::EnemyRobotFlying: return CameraOcclusionGroup::Enemy;
+        case SceneObjectType::EnemyRobotFlying:
+        case SceneObjectType::EnemyRobotBoss: return CameraOcclusionGroup::Enemy;
         default: return CameraOcclusionGroup::Terrain;
         }
     }
@@ -144,6 +148,7 @@ namespace
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
         case SceneObjectType::EnemyRobotFlying:
+        case SceneObjectType::EnemyRobotBoss:
             return true;
         }
         return true;
@@ -210,8 +215,12 @@ bool SceneDefinitionApplier::CreateObjects(Game& game, const SceneDefinition& de
         std::shared_ptr<DoubleJumpCircles> jumpCircles = std::make_shared<DoubleJumpCircles>(player);
         if (!jumpCircles->Initialize(groundIndicatorTexture, error)) return false;
 
+        std::shared_ptr<OffscreenEnemyIndicator> enemyArrows = std::make_shared<OffscreenEnemyIndicator>(player, game.GetEnemies());
+        if (!enemyArrows->Initialize(error)) return false;
+
         game.GetObjectManager().Add(indicator);
         game.GetObjectManager().Add(jumpCircles);
+        game.GetObjectManager().Add(enemyArrows);
         game.GetObjectManager().ApplyPendingObjects();
     }
     error.clear();
@@ -224,6 +233,7 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
     bool isMeleeRobotLoaded = false;
     bool isRangedRobotLoaded = false;
     bool isFlyingRobotLoaded = false;
+    bool isBossRobotLoaded = false;
     for (const SceneObjectDefinition& object : definition.Objects)
     {
         if (cancelled.load()) return false;
@@ -253,6 +263,11 @@ bool SceneDefinitionApplier::PreloadResources(const SceneDefinition& definition,
         {
             if (!EnemyRobotBase::PreloadResources(EnemyRobotBase::Variant::Flying, cancelled, error)) return false;
             isFlyingRobotLoaded = true;
+        }
+        if (object.Type == SceneObjectType::EnemyRobotBoss && !isBossRobotLoaded)
+        {
+            if (!EnemyRobotBoss::PreloadResources(cancelled, error)) return false;
+            isBossRobotLoaded = true;
         }
     }
     error.clear();
@@ -710,9 +725,11 @@ bool SceneDefinitionApplier::CreateObject(Game& game, const SceneDefinition& sce
     case SceneObjectType::EnemyRobot:
     case SceneObjectType::EnemyRobotRanged:
     case SceneObjectType::EnemyRobotFlying:
+    case SceneObjectType::EnemyRobotBoss:
     {
         const EnemyRobotBase::Variant variant = (definition.Type == SceneObjectType::EnemyRobot) ? EnemyRobotBase::Variant::Melee :
-            (definition.Type == SceneObjectType::EnemyRobotFlying) ? EnemyRobotBase::Variant::Flying : EnemyRobotBase::Variant::Ranged;
+            (definition.Type == SceneObjectType::EnemyRobotFlying) ? EnemyRobotBase::Variant::Flying :
+            (definition.Type == SceneObjectType::EnemyRobotBoss) ? EnemyRobotBase::Variant::Boss : EnemyRobotBase::Variant::Ranged;
         // 敵の生成と世界への追加は EnemyManager が行う。
         const std::shared_ptr<EnemyRobotBase> enemy = game.GetEnemies().Spawn(definition.Id, variant, GetPlayer(), initialWorld, error);
         if (!enemy) return false;

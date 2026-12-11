@@ -12,7 +12,8 @@ class SceneDefinitionApplier;
 class StageMechanismController;
 
 /// 一度に一本の演出を時間軸どおりに再生する。再生中も世界は動き続け、プレイヤーの操作と敵の行動だけを止める。
-/// 開始時に弾を消して戦闘を止め、終了時（whenFinished が restore）にカメラ・BGM・戦闘を演出前へ戻す。
+/// 開始時に弾を消して戦闘を止め、終了時（whenFinished が restore）に BGM・戦闘を演出前へ戻す。
+/// カメラは演出前の位置へは戻さず、最後の注視点と主役が一緒に映る通常の追従へ渡す（CameraManager::EndCutscene）。
 class CutsceneSystem final
 {
 public:
@@ -31,7 +32,7 @@ public:
     bool Update(float realDeltaTime);
     /// 最後まで進んだ結果にして終える。残る結果（扉・決めポーズ・BGM の下げ）だけ適用し、音は止める。
     bool Skip();
-    /// 場面切り替えなどで途中でも終わらせ、演出前へ戻す。終了後に残していた結果と音も消す。
+    /// 場面切り替えなどで途中でも終わらせ、終了時と同じく通常の状態へ戻す。終了後に残していた結果と音も消す。
     void Stop();
     /// スキップ前の暗転中、残りの割合（1→0）で演出の音を小さくする。
     void SetSkipFade(float remaining);
@@ -69,7 +70,7 @@ private:
     float m_Time = 0.0f;
     std::size_t m_NextEvent = 0;
     View m_GameplayView{};
-    // 「通常の追従へ戻る」構図ごとの到達点。その構図が始まった時に、直前の向きから主役の背後へ置いて決める。
+    // 「通常の追従へ戻る」構図ごとの到達点。その構図が始まった時に、直前の構図の注視点と主役が一緒に映る位置に決める。
     std::vector<std::optional<View>> m_ReturnViews;
     DirectX::SimpleMath::Matrix m_PlayerWorld;
     bool m_WasCombatEnabled = true;

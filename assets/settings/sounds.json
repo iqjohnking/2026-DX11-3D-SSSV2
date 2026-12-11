@@ -167,6 +167,16 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "RobotFire": {
+            "files": [
+                "assets/sound/se/Electric_Shock06-1(Short-shot).wav"
+            ],
+            "category": "SE",
+            "loop": false,
+            "volume": 0.26,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "JustEvadeWarning": {
             "files": ["assets/sound/se/melee_attack_warning.wav"],
             "category": "SE",

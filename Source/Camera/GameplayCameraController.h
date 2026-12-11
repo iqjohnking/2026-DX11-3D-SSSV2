@@ -34,7 +34,7 @@ public:
     bool SetSettings(const GameplayCameraControllerSettings& settings);
     float GetYaw() const { return m_Yaw; }
     float GetPitch() const { return m_Pitch; }
-    /// 次の Update で、水平角 yaw・俯角 pitch の向きに主役の背後へ即座に置く（演出の終わり用）。
+    /// 次の Update で、水平角 yaw・俯角 pitch（設定の範囲に収める）で主役を見る位置へ、補間せずに置く（演出の終わり用）。
     /// 壁の回避は通常どおり Arm が行う。角度固定の区域では区域の向き、視角を回せない区域では今の角度に置く。
     void SnapToAngles(float yaw, float pitch);
 

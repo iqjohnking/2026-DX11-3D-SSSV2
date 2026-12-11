@@ -340,6 +340,37 @@ namespace
         return data;
     }
 
+    EnemyRobotData DecodeBoss(const Json& document, const std::string& context, EnemyRobotShootingSettings& outShooting,
+        EnemyRobotBossSettings& outBoss)
+    {
+        JsonData::RequireFormatVersion(document, kFormatVersion, context);
+        JsonData::CheckKeys(document, {"formatVersion", "maxHealth", "movement", "body", "staggerStrength", "modelScale", "tint",
+            "actionDefaults", "actions", "shooting", "electricAttack", "restSeconds"}, true, context);
+        EnemyRobotData data = ReadCharacter(document, context);
+        JsonData::ReadEnum(document, "staggerStrength", data.StaggerStrength,
+            {{"Light", HitStrength::Light}, {"Medium", HitStrength::Medium}, {"Heavy", HitStrength::Heavy}}, context);
+        JsonData::ReadPositive(document, "modelScale", data.ModelScale, context);
+        JsonData::Read(document, "tint", outBoss.Tint, context);
+        if (outBoss.Tint.x < 0.0f || outBoss.Tint.y < 0.0f || outBoss.Tint.z < 0.0f)
+        {
+            JsonData::Fail(context + ".tint", "must not be negative.");
+        }
+        JsonData::ReadNonNegative(document, "restSeconds", outBoss.RestSeconds, context);
+        outShooting = ReadShooting(JsonData::Object(document, "shooting", context), context + ".shooting");
+        const std::string attackContext = context + ".electricAttack";
+        data.ElectricAttack = ReadElectricAttack(JsonData::Object(document, "electricAttack", context), attackContext);
+        // 歩いて止まる位置で放電でき、放電の距離より遠くから撃てること。
+        if (data.ElectricAttack.TriggerRange <= data.Actions.Walk.StopDistance)
+        {
+            JsonData::Fail(attackContext + ".triggerRange", "must be greater than actions.Walk.stopDistance.");
+        }
+        if (outShooting.AttackRange <= data.ElectricAttack.TriggerRange)
+        {
+            JsonData::Fail(context + ".shooting.attackRange", "must be greater than electricAttack.triggerRange.");
+        }
+        return data;
+    }
+
     EnemyRobotAnimationDefinitionSet DecodeAnimations(const Json& document, const std::string& context)
     {
         JsonData::RequireFormatVersion(document, 2, context);
@@ -397,6 +428,28 @@ bool EnemyRobotDataLoader::LoadRangedCharacter(
         // 両方の読み込みが成功してから出力を置き換える。
         outData = std::move(data);
         outShooting = std::move(shooting);
+        return true;
+    }
+    catch (const std::exception& exception)
+    {
+        error = exception.what();
+        return false;
+    }
+}
+
+bool EnemyRobotDataLoader::LoadBossCharacter(EnemyRobotData& outData, EnemyRobotShootingSettings& outShooting,
+    EnemyRobotBossSettings& outBoss, std::string& error)
+{
+    error.clear();
+    try
+    {
+        EnemyRobotShootingSettings shooting;
+        EnemyRobotBossSettings boss;
+        EnemyRobotData data = DecodeBoss(JsonData::LoadAsset(kBossCharacterPath), kBossCharacterPath, shooting, boss);
+        // すべての読み込みが成功してから出力を置き換える。
+        outData = std::move(data);
+        outShooting = std::move(shooting);
+        outBoss = boss;
         return true;
     }
     catch (const std::exception& exception)

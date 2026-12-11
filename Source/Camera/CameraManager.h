@@ -66,11 +66,13 @@ public:
 
     /// 通常の追従を一時停止して演出前のカメラを保存する。通常の追従中でなければ false。
     bool BeginCutscene();
-    /// 演出前の視野角に戻し、演出の最後の向きのまま主役の背後へ置いて通常の追従を再開する。
+    /// 視野角と傾きを演出前へ戻し、演出が最後に見ていた物と主役が一緒に映る位置（無理なら演出前の角度）へ置いて、
+    /// 通常の追従を再開する。置き方は PlaceGameplayCamera と同じ。
     void EndCutscene();
     /// 演出中に、演出の視点（position から target を見る）が見せていた target と主役が一緒に映るゲームプレイの視点を求める
     /// （通常の追従へ戻る構図の到達点）。主役から target への向きで主役の反対側に置き、映らなければ俯角を浅くしていく。
-    /// 許される俯角の端でも映らなければ、演出前の角度に戻す。target が主役の真上や足元なら演出の視線の向きを使う。
+    /// 許される最も浅い俯角でも映らなければ、演出前の角度に戻す。映るかは target と主役の足元の 2 点で判断する。
+    /// target が主役から水平に 1 未満なら、演出の視線の向きを使う。
     /// 追従カメラはこの位置に置かれた状態になる。追従カメラが無ければ std::nullopt。
     std::optional<Camera> PlaceGameplayCamera(const DirectX::SimpleMath::Vector3& position, const DirectX::SimpleMath::Vector3& target);
 

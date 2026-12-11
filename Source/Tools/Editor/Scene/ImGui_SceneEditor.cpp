@@ -151,6 +151,7 @@ namespace
         case SceneObjectType::EnemyRobot: return "Enemy Robot (Melee)";
         case SceneObjectType::EnemyRobotRanged: return "Enemy Robot (Ranged)";
         case SceneObjectType::EnemyRobotFlying: return "Enemy Robot (Flying)";
+        case SceneObjectType::EnemyRobotBoss: return "Enemy Robot (Boss)";
         case SceneObjectType::Goal: return "Goal";
         case SceneObjectType::Checkpoint: return "Checkpoint";
         case SceneObjectType::StageBuilding: return "Building";
@@ -423,7 +424,7 @@ namespace
             if (!s_Filter.IsActive())
             {
                 static int s_ObjectType = 0;
-                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0Door\0Enemy Robot (Flying)\0Checkpoint\0");
+                ImGui::Combo("New type", &s_ObjectType, "Ground\0Platform\0Ramp\0Cylinder\0Enemy Robot (Melee)\0Enemy Robot (Ranged)\0Goal\0Building\0Door\0Enemy Robot (Flying)\0Checkpoint\0Enemy Robot (Boss)\0");
                 static int s_BuildingIndex = 1;
                 if (s_ObjectType == 7) ImGui::SliderInt("Building model", &s_BuildingIndex, 1, StageBuilding::kModelCount);
                 // 一覧は Lucian を飛ばすため、それ以降の項目は種類の値を一つずらす。

@@ -243,6 +243,10 @@ namespace
         {
             result.Type = SceneObjectType::EnemyRobotFlying;
         }
+        else if (type == "EnemyRobotBoss")
+        {
+            result.Type = SceneObjectType::EnemyRobotBoss;
+        }
         else if (type == "Goal")
         {
             result.Type = SceneObjectType::Goal;

@@ -337,6 +337,7 @@ namespace
         case SceneObjectType::EnemyRobot:
         case SceneObjectType::EnemyRobotRanged:
         case SceneObjectType::EnemyRobotFlying:
+        case SceneObjectType::EnemyRobotBoss:
             break;
         }
         return collider;

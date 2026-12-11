@@ -10,7 +10,7 @@ public:
     using State = EnemyRobotAnimationState;
     /// skeleton は所有者の共有モデルが保持し、このコントローラーより長く生存する。
     bool Initialize(const std::string& modelPath, const Skeleton& skeleton, const EnemyRobotAnimationDefinitionSet& settings,
-        bool isMelee, std::string& error);
+        bool hasElectricDischarge, std::string& error);
     void Update(float deltaTime) { m_Animator.Update(deltaTime); }
     void TransitionTo(State state, bool isRestart = false);
     State GetState() const { return m_State; }

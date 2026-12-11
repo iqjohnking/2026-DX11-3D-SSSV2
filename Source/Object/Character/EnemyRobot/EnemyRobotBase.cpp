@@ -41,6 +41,8 @@ namespace
         case Variant::Melee: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_melee_electric.fbx";
         case Variant::Ranged: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx";
         case Variant::Flying: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_flying.fbx";
+        // 王は遠距離の機体を色と大きさで変えて使う。
+        case Variant::Boss: return "assets/model/samgrady_mech_low_poly/converted/enemy_robot_ranged.fbx";
         }
         return "";
     }
@@ -80,12 +82,12 @@ bool EnemyRobotBase::Initialize(std::string& error)
     }
     m_AnimationDefinitions = std::move(animations);
     m_Body = data.Body;
-    m_HoverReturnSpeed = data.HoverReturnSpeed;
+    m_StaggerStrength = data.StaggerStrength;
+    m_ModelScale = data.ModelScale;
     m_DefaultHoverHeight = data.HoverHeightAboveGround;
     m_HoverHeight = m_DefaultHoverHeight;
     m_Tilt = data.Tilt;
     m_Waiting = data.Waiting;
-    m_FlightEaseRate = data.FlightEaseRate;
     ResetMaxHealth(data.MaxHealth);
     GetMovement().SetLocalBounds({{-m_Body.Radius, 0.0f, -m_Body.Radius}, {m_Body.Radius, m_Body.Height, m_Body.Radius}});
     const std::shared_ptr<ResourceManager> resources = ResourceManager::GetInstance();
@@ -102,7 +104,7 @@ bool EnemyRobotBase::Initialize(std::string& error)
     if (!m_Shader || !m_SkinningPalette.Initialize(error)) return false;
 
     const Skeleton& skeleton = m_Model->GetSkeleton();
-    if (!m_Animation.Initialize(modelPath, skeleton, m_AnimationDefinitions, m_Variant == Variant::Melee, error)) return false;
+    if (!m_Animation.Initialize(modelPath, skeleton, m_AnimationDefinitions, HasElectricDischarge(m_Variant), error)) return false;
 
     if (!InitializeModelEffects(skeleton, error)) return false;
 
@@ -134,7 +136,7 @@ bool EnemyRobotBase::PreloadResources(Variant variant, const std::atomic_bool& c
         EnemyRobotAnimationState::WalkBack, EnemyRobotAnimationState::Run, EnemyRobotAnimationState::Shoot,
         EnemyRobotAnimationState::ElectricDischarge, EnemyRobotAnimationState::Damage, EnemyRobotAnimationState::Death})
     {
-        if (variant != Variant::Melee && state == EnemyRobotAnimationState::ElectricDischarge) continue;
+        if (!HasElectricDischarge(variant) && state == EnemyRobotAnimationState::ElectricDischarge) continue;
         if (cancelled.load()) return false;
 
         const EnemyRobotAnimationDefinition* animation = animations.Find(state);
@@ -353,9 +355,15 @@ void EnemyRobotBase::DrawShadow()
 
 // ===== 細部 =====
 
-// 致命傷と衝撃なしの攻撃では被弾動作を出さない。閃光はどちらでも出す。
+// 閃光はどの攻撃でも出す。硬直の門檻より弱い攻撃（子機の通常弾など）は閃光だけで、揺れ・吹き飛び・被弾動作を出さない。
+// 致命傷では被弾動作を出さない。
 void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
+    m_HitFlashRemaining = m_Body.HitFlashSeconds;
+    const Vector3& flashColor = m_Body.HitFlashColor;
+    m_Appearance.Parameters.Flash = {flashColor.x, flashColor.y, flashColor.z, 1.0f};
+    if (hit.Attack.Strength < m_StaggerStrength) return;
+
     // 軌道の上では、吹き飛びの向きを経路の前後どちらかにそろえる。
     HitInfo reaction = hit;
     const Vector3 rail = GetMovement().GetRailPathDirection(GetWorldPosition(), 1.0f);
@@ -365,12 +373,7 @@ void EnemyRobotBase::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
     }
     CharacterBase::ApplyHitReaction(reaction, isSurvived);
 
-    m_HitFlashRemaining = m_Body.HitFlashSeconds;
-    const Vector3& flashColor = m_Body.HitFlashColor;
-    m_Appearance.Parameters.Flash = {flashColor.x, flashColor.y, flashColor.z, 1.0f};
-
-    // 衝撃なしの攻撃（子機の通常弾など）は閃光だけで、行動を中断しない。
-    if (!isSurvived || hit.Attack.Strength == HitStrength::None) return;
+    if (!isSurvived) return;
     // 電撃の溜め中は、中以上の衝撃でないと中断しない。
     if (GetActionState() == ActionState::ElectricAttack && hit.Attack.Strength < HitStrength::Medium) return;
 
@@ -480,7 +483,7 @@ Vector3 EnemyRobotBase::GetBodyCenter() const
 Matrix EnemyRobotBase::GetModelWorld() const
 {
     // 転存 FBX は +Z が上。足元を原点に保ち、ワールドの +Y に合わせる。
-    return Matrix::CreateScale(kModelScale) * Matrix::CreateRotationX(-DirectX::XM_PIDIV2) *
+    return Matrix::CreateScale(kModelScale * m_ModelScale) * Matrix::CreateRotationX(-DirectX::XM_PIDIV2) *
         GetTiltLocal() * GetHitModelWorld();
 }
 
