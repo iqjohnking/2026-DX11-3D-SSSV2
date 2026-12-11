@@ -1,0 +1,9 @@
+{
+    "formatVersion": 1,
+    "blurFadeSeconds": 0.12,
+    "blurStrength": 0.08,
+    "rippleSeconds": 0.45,
+    "rippleRadius": 1.1,
+    "rippleWidth": 0.1,
+    "rippleStrength": 0.06
+}

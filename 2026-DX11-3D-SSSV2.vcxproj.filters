@@ -113,6 +113,12 @@
     <ClCompile Include="Source\Core\SwordKillFeedback.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\JustEvadeFeedbackSettingsLoader.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\JustEvadeFeedback.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Core\SwordKillFeedbackSettingsLoader.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
@@ -221,6 +227,12 @@
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\SwordKillFeedback.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\JustEvadeFeedbackSettingsLoader.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\JustEvadeFeedback.h">
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\SwordKillFeedbackSettingsLoader.h">
@@ -2207,6 +2219,9 @@
     <ClCompile Include="Source\Graphics\Passes\PostProcess\RadialBlurPass.cpp">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\RipplePass.cpp">
+      <Filter>Source\Graphics\Passes\PostProcess</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Graphics\Passes\PostProcess\FxaaPass.cpp">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClCompile>
@@ -2249,6 +2264,9 @@
     <ClInclude Include="Source\Graphics\Passes\PostProcess\RadialBlurPass.h">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\RipplePass.h">
+      <Filter>Source\Graphics\Passes\PostProcess</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Graphics\Passes\PostProcess\FxaaPass.h">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClInclude>
@@ -2277,6 +2295,9 @@
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
     <FxCompile Include="shader\RadialBlurPS.hlsl">
+      <Filter>shader\PostProcess</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\RipplePS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
     <FxCompile Include="shader\FxaaPS.hlsl">

@@ -9,6 +9,7 @@
 #include "Graphics/Passes/PostProcess/ColorGradingPass.h"
 #include "Graphics/Passes/PostProcess/FxaaPass.h"
 #include "Graphics/Passes/PostProcess/RadialBlurPass.h"
+#include "Graphics/Passes/PostProcess/RipplePass.h"
 #include "Graphics/Passes/PostProcess/ScreenGlitchPass.h"
 
 // Game が所有する描画画像と効果の順序。設定ファイル・ImGui・ゲームオブジェクトは扱わない。
@@ -40,6 +41,7 @@ public:
     const ColorGradingPass& GetColorGradingPass() const { return m_ColorGrading; }
     FxaaPass& GetFxaaPass() { return m_Fxaa; }
     const FxaaPass& GetFxaaPass() const { return m_Fxaa; }
+    RipplePass& GetRipplePass() { return m_Ripple; }
     RadialBlurPass& GetRadialBlurPass() { return m_RadialBlur; }
     ScreenGlitchPass& GetScreenGlitchPass() { return m_ScreenGlitch; }
 
@@ -51,6 +53,7 @@ private:
     ToneMappingPass m_ToneMapping;
     ColorGradingPass m_ColorGrading;
     FxaaPass m_Fxaa;
+    RipplePass m_Ripple;
     RadialBlurPass m_RadialBlur;
     ScreenGlitchPass m_ScreenGlitch;
     FullscreenPass m_OutputTransform;

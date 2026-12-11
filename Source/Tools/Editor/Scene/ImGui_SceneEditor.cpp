@@ -22,6 +22,8 @@
 #include "Core/HitStopSettingsLoader.h"
 #include "Core/PlayerHitFeedback.h"
 #include "Core/PlayerHitFeedbackSettingsLoader.h"
+#include "Core/JustEvadeFeedback.h"
+#include "Core/JustEvadeFeedbackSettingsLoader.h"
 #include "Core/SwordKillFeedback.h"
 #include "Core/SwordKillFeedbackSettingsLoader.h"
 #include "Graphics/Passes/FootprintSettingsLoader.h"
@@ -180,6 +182,7 @@ namespace
     bool s_IsHitStopModified = false;
     bool s_IsPlayerHitModified = false;
     bool s_IsSwordKillModified = false;
+    bool s_IsJustEvadeModified = false;
     bool s_IsFootprintsModified = false;
 
     // ----- 左の一覧（Scene Contents） -----
@@ -626,8 +629,8 @@ namespace
             RevealDuringSearch("Combat feel");
             if (ImGui::TreeNodeEx("Combat feel", ImGuiTreeNodeFlags_DefaultOpen))
             {
-                Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy glitch hud shake invincible death dolly zoom sword kill radial blur",
-                    s_IsHitStopModified || s_IsPlayerHitModified || s_IsSwordKillModified);
+                Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy glitch hud shake invincible death dolly zoom sword kill radial blur just evade ripple",
+                    s_IsHitStopModified || s_IsPlayerHitModified || s_IsSwordKillModified || s_IsJustEvadeModified);
                 // 値は Lucian の頁にあるので、ここは選択状態を持たない跳び先だけ。
                 if (s_Filter.PassFilter("Just evade slow motion -> Lucian Editor time scale"))
                 {
@@ -1636,6 +1639,39 @@ namespace
         }
     }
 
+    // 精密回避の波紋とスロー中の放射ぼかし。スローの長さと速さは主役の設定が持つ。
+    void DrawJustEvadeFeedback(SceneEditor& editor)
+    {
+        ImGui::Spacing();
+        std::string message;
+        const BarAction action = ImGui_SettingsBar::Draw("JustEvade", "just evade", JustEvadeFeedbackSettingsLoader::kPath, s_IsJustEvadeModified);
+        if (action == BarAction::Save && JustEvadeFeedbackSettingsLoader::Save(JustEvadeFeedback::Settings, message))
+        {
+            s_IsJustEvadeModified = false;
+        }
+        if (action == BarAction::Reload && JustEvadeFeedbackSettingsLoader::Load(JustEvadeFeedback::Settings, message))
+        {
+            s_IsJustEvadeModified = false;
+            message = "Reloaded just evade settings.";
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+        JustEvadeFeedbackSettings& settings = JustEvadeFeedback::Settings;
+        bool isChanged = false;
+        ImGui::SeparatorText("Just evade screen");
+        isChanged |= ImGui::DragFloat("Slow motion radial blur", &settings.BlurStrength, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Ripple strength", &settings.RippleStrength, 0.001f, 0.0f, 0.2f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Ripple radius", &settings.RippleRadius, 0.01f, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Final radius as a ratio of the screen height.");
+        isChanged |= ImGui::DragFloat("Ripple time (sec)", &settings.RippleSeconds, 0.01f, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        if (isChanged)
+        {
+            s_IsJustEvadeModified = true;
+        }
+    }
+
     // 主役の被弾の反応（画面の乱れ・HUD の揺れ・無敵・倒れた後の停止）。Hit stop の頁の下に別ファイルとして置く。
     void DrawPlayerHitFeedback(SceneEditor& editor)
     {
@@ -1709,6 +1745,7 @@ namespace
             s_IsHitStopModified = true;
         }
         DrawSwordKillFeedback(editor);
+        DrawJustEvadeFeedback(editor);
         DrawPlayerHitFeedback(editor);
     }
 

@@ -40,6 +40,8 @@
 #include "Core/HitStopSettingsLoader.h"
 #include "Core/PlayerHitFeedback.h"
 #include "Core/PlayerHitFeedbackSettingsLoader.h"
+#include "Core/JustEvadeFeedback.h"
+#include "Core/JustEvadeFeedbackSettingsLoader.h"
 #include "Core/SwordKillFeedback.h"
 #include "Core/SwordKillFeedbackSettingsLoader.h"
 #include "Graphics/Text/TextRenderer.h"
@@ -173,6 +175,12 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     if (!PlayerHitFeedbackSettingsLoader::Load(PlayerHitFeedback::Settings, playerHitMessage))
     {
         OutputDebugStringA((playerHitMessage + "\n").c_str());
+    }
+    JustEvadeFeedback::Settings = {};
+    std::string justEvadeMessage;
+    if (!JustEvadeFeedbackSettingsLoader::Load(JustEvadeFeedback::Settings, justEvadeMessage))
+    {
+        OutputDebugStringA((justEvadeMessage + "\n").c_str());
     }
     SwordKillFeedback::Settings = {};
     std::string swordKillMessage;
@@ -588,6 +596,7 @@ void Game::ClearWorld()
     HitStop::Clear();
     PlayerHitFeedback::Clear();
     SwordKillFeedback::Clear();
+    JustEvadeFeedback::Clear();
 #if defined(_DEBUG)
     m_SceneEditor.SetEnabled(false);
 #endif
@@ -840,6 +849,8 @@ Game::ControlMode Game::UpdateEditorMode(ControlMode controlMode)
 void Game::UpdateWorld(SceneBase* scene, ControlMode controlMode, bool isGameplayActive, bool isHitStopFrame, float realDeltaTime)
 {
     const float gameTimeScale = PreparePlayer(controlMode, isGameplayActive, isHitStopFrame);
+    // 精密回避の放射ぼかしはスローの間だけ掛ける。波紋とともに実時間で進める。
+    JustEvadeFeedback::Tick(realDeltaTime, gameTimeScale < 1.0f);
     if (scene)
     {
         scene->UpdateUI(realDeltaTime);
@@ -1062,7 +1073,10 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
 
     // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。暫停の画面の後ろでは乱さない。
     m_PostProcess.GetScreenGlitchPass().SetParameters(IsPaused() ? ScreenGlitchParameters{} : PlayerHitFeedback::GetGlitch());
-    m_PostProcess.GetRadialBlurPass().SetStrength(IsPaused() ? 0.0f : SwordKillFeedback::GetBlurStrength());
+    m_PostProcess.GetRipplePass().SetParameters(IsPaused() ? RippleParameters{} :
+        JustEvadeFeedback::GetRipple(camera, static_cast<float>(m_Renderer->GetWidth()), static_cast<float>(m_Renderer->GetHeight())));
+    m_PostProcess.GetRadialBlurPass().SetStrength(IsPaused() ? 0.0f :
+        std::max(SwordKillFeedback::GetBlurStrength(), JustEvadeFeedback::GetBlurStrength()));
     return m_PostProcess.Execute(*m_Renderer);
 }
 

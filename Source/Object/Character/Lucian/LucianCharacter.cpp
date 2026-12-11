@@ -19,6 +19,7 @@
 
 #include "Audio/SoundManager.h"
 #include "Core/PlayerHitFeedback.h"
+#include "Core/JustEvadeFeedback.h"
 #include "Core/SwordKillFeedback.h"
 
 #include "Camera/Camera.h"
@@ -1327,6 +1328,8 @@ void LucianCharacter::OnTriggerEnter(const CollisionEvent& event)
     m_JustEvadeMessageRemainingSeconds = m_JustEvadeSettings.MessageSeconds;
     m_PostEvadeInvincibilityRemainingSeconds = m_JustEvadeSettings.PostInvincibilitySeconds;
     m_ActionController.NotifyJustEvade();
+    // 波紋は足元ではなく体の高さから広げる。
+    JustEvadeFeedback::Request(GetWorldPosition() + Vector3(0.0f, 1.0f, 0.0f));
 }
 
 void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, const Collider& ownCollider, const Collider& otherCollider)

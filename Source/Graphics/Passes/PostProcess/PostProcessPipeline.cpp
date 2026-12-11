@@ -67,6 +67,9 @@ HRESULT PostProcessPipeline::Initialize(Renderer& renderer)
     result = m_Fxaa.Initialize(renderer);
     if (FAILED(result)) return result;
 
+    result = m_Ripple.Initialize(renderer);
+    if (FAILED(result)) return result;
+
     result = m_RadialBlur.Initialize(renderer);
     if (FAILED(result)) return result;
 
@@ -186,6 +189,7 @@ void PostProcessPipeline::Shutdown()
     m_OutputTransform.Shutdown();
     m_ScreenGlitch.Shutdown();
     m_RadialBlur.Shutdown();
+    m_Ripple.Shutdown();
     m_Fxaa.Shutdown();
     m_ColorGrading.Shutdown();
     m_ToneMapping.Shutdown();
@@ -222,11 +226,12 @@ HRESULT PostProcessPipeline::Execute(Renderer& renderer)
         input = m_WorkA.GetView();
     }
     // sRGB 変換は一度だけ。FXAA は表示用の輝度差を使い、UI より前に処理する。
-    // 放射ぼかしと画面の乱れは FXAA の後に掛け、境を鈍らせない。
+    // 波紋・放射ぼかし・画面の乱れは FXAA の後に掛け、境を鈍らせない。
     const bool isFxaa = m_Fxaa.GetSettings().IsEnabled;
+    const bool isRipple = m_Ripple.IsActive();
     const bool isBlur = m_RadialBlur.IsActive();
     const bool isGlitch = m_ScreenGlitch.IsActive();
-    int remaining = static_cast<int>(isFxaa) + static_cast<int>(isBlur) + static_cast<int>(isGlitch);
+    int remaining = static_cast<int>(isFxaa) + static_cast<int>(isRipple) + static_cast<int>(isBlur) + static_cast<int>(isGlitch);
     PostProcessTarget* current = m_ColorGrading.GetSettings().IsEnabled ? &m_WorkB : &m_WorkA;
     // 表示用変換の入力だった画像。変換の後は空くので、続く処理と交互に使う。
     PostProcessTarget* spare = m_ColorGrading.GetSettings().IsEnabled ? &m_WorkA : &m_WorkB;
@@ -243,6 +248,12 @@ HRESULT PostProcessPipeline::Execute(Renderer& renderer)
     if (isFxaa)
     {
         result = m_Fxaa.Execute(renderer, current->GetView(), nextOutput(), width, height);
+        if (FAILED(result)) return result;
+        std::swap(current, spare);
+    }
+    if (isRipple)
+    {
+        result = m_Ripple.Execute(renderer, current->GetView(), nextOutput(), width, height);
         if (FAILED(result)) return result;
         std::swap(current, spare);
     }
