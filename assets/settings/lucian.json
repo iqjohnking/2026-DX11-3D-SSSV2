@@ -199,7 +199,8 @@
             ]
         },
         "backFollowSpeed": 8.0,
-        "hitEffect": "SwordHit"
+        "hitEffect": "SwordHit",
+        "killHitEffect": "SwordKillHit"
     },
     "lockOn": {
         "acquireDistance": 30.0,

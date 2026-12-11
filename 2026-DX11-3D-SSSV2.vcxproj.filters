@@ -110,6 +110,12 @@
     <ClCompile Include="Source\Core\PlayerHitFeedback.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\SwordKillFeedback.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\SwordKillFeedbackSettingsLoader.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Core\PlayerHitFeedbackSettingsLoader.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
@@ -212,6 +218,12 @@
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\PlayerHitFeedback.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\SwordKillFeedback.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\SwordKillFeedbackSettingsLoader.h">
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\PlayerHitFeedbackSettingsLoader.h">
@@ -2192,6 +2204,9 @@
     <ClCompile Include="Source\Graphics\Passes\PostProcess\ScreenGlitchPass.cpp">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\RadialBlurPass.cpp">
+      <Filter>Source\Graphics\Passes\PostProcess</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Graphics\Passes\PostProcess\FxaaPass.cpp">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClCompile>
@@ -2231,6 +2246,9 @@
     <ClInclude Include="Source\Graphics\Passes\PostProcess\ScreenGlitchPass.h">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\RadialBlurPass.h">
+      <Filter>Source\Graphics\Passes\PostProcess</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Graphics\Passes\PostProcess\FxaaPass.h">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClInclude>
@@ -2256,6 +2274,9 @@
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
     <FxCompile Include="shader\ScreenGlitchPS.hlsl">
+      <Filter>shader\PostProcess</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\RadialBlurPS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
     <FxCompile Include="shader\FxaaPS.hlsl">

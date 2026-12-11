@@ -167,6 +167,14 @@ void CameraManager::Update(float deltaTime)
     {
         m_DollyZoomElapsedSeconds = std::min(m_DollyZoomElapsedSeconds + deltaTime, m_DollyZoomSeconds);
     }
+    if (m_DirectionalShakeSeconds > 0.0f)
+    {
+        m_DirectionalShakeElapsedSeconds += deltaTime;
+        if (m_DirectionalShakeElapsedSeconds >= m_DirectionalShakeSeconds)
+        {
+            m_DirectionalShakeSeconds = 0.0f;
+        }
+    }
     if (m_ActiveHitShake != HitStrength::None)
     {
         m_HitShakeElapsedSeconds += deltaTime;
@@ -272,6 +280,7 @@ void CameraManager::ClearHitShake()
     m_ActiveHitShake = HitStrength::None;
     m_PendingHitShake = HitStrength::None;
     m_HitShakeElapsedSeconds = 0.0f;
+    m_DirectionalShakeSeconds = 0.0f;
 }
 
 void CameraManager::EndPhotoMode()
@@ -369,6 +378,28 @@ Camera CameraManager::GetRenderCamera() const
         camera.SetView(target + back * scale, target);
         camera.SetPerspective(fieldOfView, m_Camera.GetNearPlane(), m_Camera.GetFarPlane());
     }
+    // 振りの向きの揺れ：向きを画面の左右・上下へ写し、その線の上で往復させる。
+    if (m_DirectionalShakeSeconds > 0.0f)
+    {
+        const Vector3 position = camera.GetPosition();
+        const Vector3 target = camera.GetTarget();
+        Vector3 forward = target - position;
+        const float distance = forward.Length();
+        Vector3 right = Vector3::Up.Cross(forward);
+        if (distance > 1.0e-4f && right.LengthSquared() > 1.0e-8f)
+        {
+            forward /= distance;
+            right.Normalize();
+            const Vector3 up = forward.Cross(right);
+            Vector3 onScreen = right * m_DirectionalShakeDirection.Dot(right) + up * m_DirectionalShakeDirection.Dot(up);
+            // 画面の奥へ振った時は向きが定まらないので、上下に揺らす。
+            onScreen = (onScreen.LengthSquared() > 1.0e-4f) ? onScreen / onScreen.Length() : up;
+            const float progress = m_DirectionalShakeElapsedSeconds / m_DirectionalShakeSeconds;
+            const float angle = DirectX::XMConvertToRadians(m_DirectionalShakeDegrees) * (1.0f - progress) *
+                std::sin(progress * DirectX::XM_2PI * m_DirectionalShakeCycles);
+            camera.SetView(position, target + onScreen * (distance * std::tan(angle)));
+        }
+    }
     if (m_ActiveHitShake == HitStrength::None) return camera;
 
     const CameraShakeSettings::Profile& profile = GetHitShakeProfile(m_ActiveHitShake);
@@ -452,6 +483,23 @@ void CameraManager::StartDollyZoom(float seconds, float fieldOfViewScale)
     m_DollyZoomSeconds = std::max(seconds, 1.0e-3f);
     m_DollyZoomElapsedSeconds = (seconds > 0.0f) ? 0.0f : m_DollyZoomSeconds;
     m_DollyZoomFieldOfViewScale = fieldOfViewScale;
+}
+
+void CameraManager::StartDirectionalShake(const Vector3& worldDirection, float amplitudeDegrees, float seconds, float cycles)
+{
+    if (!IsGameplayCameraActive() || IsPhotoModeActive()) return;
+    if (!std::isfinite(seconds) || seconds <= 0.0f || !std::isfinite(amplitudeDegrees) || amplitudeDegrees <= 0.0f ||
+        !std::isfinite(cycles) || worldDirection.LengthSquared() <= 1.0e-8f) return;
+
+    // 同じ命中で予約された被弾の揺れと混ぜない。
+    m_ActiveHitShake = HitStrength::None;
+    m_PendingHitShake = HitStrength::None;
+    m_DirectionalShakeDirection = worldDirection;
+    m_DirectionalShakeDirection.Normalize();
+    m_DirectionalShakeDegrees = amplitudeDegrees;
+    m_DirectionalShakeSeconds = seconds;
+    m_DirectionalShakeCycles = cycles;
+    m_DirectionalShakeElapsedSeconds = 0.0f;
 }
 
 const CameraShakeSettings::Profile& CameraManager::GetHitShakeProfile(HitStrength strength) const

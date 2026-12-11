@@ -22,6 +22,8 @@
 #include "Core/HitStopSettingsLoader.h"
 #include "Core/PlayerHitFeedback.h"
 #include "Core/PlayerHitFeedbackSettingsLoader.h"
+#include "Core/SwordKillFeedback.h"
+#include "Core/SwordKillFeedbackSettingsLoader.h"
 #include "Graphics/Passes/FootprintSettingsLoader.h"
 
 #include "Graphics/Device/Renderer.h"
@@ -177,6 +179,7 @@ namespace
     bool s_IsGameplayCameraModified = false;
     bool s_IsHitStopModified = false;
     bool s_IsPlayerHitModified = false;
+    bool s_IsSwordKillModified = false;
     bool s_IsFootprintsModified = false;
 
     // ----- 左の一覧（Scene Contents） -----
@@ -623,8 +626,8 @@ namespace
             RevealDuringSearch("Combat feel");
             if (ImGui::TreeNodeEx("Combat feel", ImGuiTreeNodeFlags_DefaultOpen))
             {
-                Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy glitch hud shake invincible death dolly zoom",
-                    s_IsHitStopModified || s_IsPlayerHitModified);
+                Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy glitch hud shake invincible death dolly zoom sword kill radial blur",
+                    s_IsHitStopModified || s_IsPlayerHitModified || s_IsSwordKillModified);
                 // 値は Lucian の頁にあるので、ここは選択状態を持たない跳び先だけ。
                 if (s_Filter.PassFilter("Just evade slow motion -> Lucian Editor time scale"))
                 {
@@ -1599,6 +1602,40 @@ namespace
         }
     }
 
+    // 剣で敵を倒した一撃の放射ぼかしと鏡頭の揺れ。斬痕と火花は粒子の頁の SwordKillHit で調整する。
+    void DrawSwordKillFeedback(SceneEditor& editor)
+    {
+        ImGui::Spacing();
+        std::string message;
+        const BarAction action = ImGui_SettingsBar::Draw("SwordKill", "sword kill", SwordKillFeedbackSettingsLoader::kPath, s_IsSwordKillModified);
+        if (action == BarAction::Save && SwordKillFeedbackSettingsLoader::Save(SwordKillFeedback::Settings, message))
+        {
+            s_IsSwordKillModified = false;
+        }
+        if (action == BarAction::Reload && SwordKillFeedbackSettingsLoader::Load(SwordKillFeedback::Settings, message))
+        {
+            s_IsSwordKillModified = false;
+            message = "Reloaded sword kill settings.";
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+        SwordKillFeedbackSettings& settings = SwordKillFeedback::Settings;
+        bool isChanged = false;
+        ImGui::SeparatorText("Sword kill (slash and sparks: particle effect SwordKillHit)");
+        isChanged |= ImGui::DragFloat("Radial blur time (sec)", &settings.BlurSeconds, 0.01f, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Radial blur strength", &settings.BlurStrength, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Swing shake (deg)", &settings.ShakeDegrees, 0.05f, 0.0f, 10.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Camera shake along the sword swing as seen on screen.");
+        isChanged |= ImGui::DragFloat("Swing shake time (sec)", &settings.ShakeSeconds, 0.01f, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Swing shake cycles", &settings.ShakeCycles, 0.1f, 0.0f, 20.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        if (isChanged)
+        {
+            s_IsSwordKillModified = true;
+        }
+    }
+
     // 主役の被弾の反応（画面の乱れ・HUD の揺れ・無敵・倒れた後の停止）。Hit stop の頁の下に別ファイルとして置く。
     void DrawPlayerHitFeedback(SceneEditor& editor)
     {
@@ -1671,6 +1708,7 @@ namespace
         {
             s_IsHitStopModified = true;
         }
+        DrawSwordKillFeedback(editor);
         DrawPlayerHitFeedback(editor);
     }
 

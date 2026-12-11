@@ -40,6 +40,8 @@
 #include "Core/HitStopSettingsLoader.h"
 #include "Core/PlayerHitFeedback.h"
 #include "Core/PlayerHitFeedbackSettingsLoader.h"
+#include "Core/SwordKillFeedback.h"
+#include "Core/SwordKillFeedbackSettingsLoader.h"
 #include "Graphics/Text/TextRenderer.h"
 #include "UI/Preferences/PlayerPreferences.h"
 
@@ -171,6 +173,12 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     if (!PlayerHitFeedbackSettingsLoader::Load(PlayerHitFeedback::Settings, playerHitMessage))
     {
         OutputDebugStringA((playerHitMessage + "\n").c_str());
+    }
+    SwordKillFeedback::Settings = {};
+    std::string swordKillMessage;
+    if (!SwordKillFeedbackSettingsLoader::Load(SwordKillFeedback::Settings, swordKillMessage))
+    {
+        OutputDebugStringA((swordKillMessage + "\n").c_str());
     }
 
     m_CameraManager->SetGameplayCameraSettings({});
@@ -434,6 +442,7 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
         UpdateWorld(scene, controlMode, isGameplayActive, isHitStopFrame, realDeltaTime);
         // 被弾の画面の乱れは実時間で進め、ヒットストップ中も続ける。
         PlayerHitFeedback::Tick(realDeltaTime);
+        SwordKillFeedback::Tick(realDeltaTime);
 
         // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
@@ -578,6 +587,7 @@ void Game::ClearWorld()
 {
     HitStop::Clear();
     PlayerHitFeedback::Clear();
+    SwordKillFeedback::Clear();
 #if defined(_DEBUG)
     m_SceneEditor.SetEnabled(false);
 #endif
@@ -1052,6 +1062,7 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
 
     // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。暫停の画面の後ろでは乱さない。
     m_PostProcess.GetScreenGlitchPass().SetParameters(IsPaused() ? ScreenGlitchParameters{} : PlayerHitFeedback::GetGlitch());
+    m_PostProcess.GetRadialBlurPass().SetStrength(IsPaused() ? 0.0f : SwordKillFeedback::GetBlurStrength());
     return m_PostProcess.Execute(*m_Renderer);
 }
 

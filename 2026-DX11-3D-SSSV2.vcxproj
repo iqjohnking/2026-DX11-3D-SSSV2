@@ -82,6 +82,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Core\HitStopSettingsLoader.cpp" />
     <ClCompile Include="Source\Core\PlayerHitFeedback.cpp" />
     <ClCompile Include="Source\Core\PlayerHitFeedbackSettingsLoader.cpp" />
+    <ClCompile Include="Source\Core\SwordKillFeedback.cpp" />
+    <ClCompile Include="Source\Core\SwordKillFeedbackSettingsLoader.cpp" />
     <ClCompile Include="Source\UI\Preferences\PlayerPreferences.cpp" />
     <ClCompile Include="Source\Core\Preferences\PlayerPreferencesController.cpp" />
     <ClCompile Include="Source\UI\Pause\PauseMenu.cpp" />
@@ -127,6 +129,8 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Core\HitStopSettingsLoader.h" />
     <ClInclude Include="Source\Core\PlayerHitFeedback.h" />
     <ClInclude Include="Source\Core\PlayerHitFeedbackSettingsLoader.h" />
+    <ClInclude Include="Source\Core\SwordKillFeedback.h" />
+    <ClInclude Include="Source\Core\SwordKillFeedbackSettingsLoader.h" />
     <ClInclude Include="Source\UI\Preferences\PlayerPreferences.h" />
     <ClInclude Include="Source\Core\Preferences\PlayerPreferencesController.h" />
     <ClInclude Include="Source\UI\Pause\PauseMenu.h" />
@@ -1052,6 +1056,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClCompile Include="Source\Graphics\Passes\PostProcess\BloomPass.cpp" />
     <ClCompile Include="Source\Graphics\Passes\PostProcess\ColorGradingPass.cpp" />
     <ClCompile Include="Source\Graphics\Passes\PostProcess\ScreenGlitchPass.cpp" />
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\RadialBlurPass.cpp" />
     <ClCompile Include="Source\Graphics\Passes\PostProcess\FxaaPass.cpp" />
     <ClCompile Include="Source\Graphics\Passes\PostProcess\PostProcessPipeline.cpp" />
     <ClCompile Include="Source\Tools\Editor\Rendering\ImGui_PostProcessSettings.cpp">
@@ -1067,6 +1072,7 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
     <ClInclude Include="Source\Graphics\Passes\PostProcess\BloomPass.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\ColorGradingPass.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\ScreenGlitchPass.h" />
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\RadialBlurPass.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\FxaaPass.h" />
     <ClInclude Include="Source\Graphics\Passes\PostProcess\PostProcessPipeline.h" />
     <ClInclude Include="Source\Tools\Editor\Rendering\ImGui_PostProcessSettings.h" />
@@ -1096,6 +1102,12 @@ $(LocalDebuggerEnvironment)</LocalDebuggerEnvironment>
       <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
     </FxCompile>
     <FxCompile Include="shader\ScreenGlitchPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>$(OutDir)shader\%(Filename).cso</ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="shader\RadialBlurPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>
       <EntryPointName>main</EntryPointName>

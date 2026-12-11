@@ -52,6 +52,8 @@ public:
     /// 注視点を保ったまま、seconds（実時間）かけて視野角を fieldOfViewScale 倍へ狭め、同じ大きさに映るよう引く。
     /// 終わった後もその構図を保ち、Reset で戻す。描画用の写しだけに掛ける。
     void StartDollyZoom(float seconds, float fieldOfViewScale);
+    /// worldDirection を画面へ写した向きに沿って、seconds（実時間）かけて往復しながら弱まる揺れ。被弾の揺れは止める。
+    void StartDirectionalShake(const DirectX::SimpleMath::Vector3& worldDirection, float amplitudeDegrees, float seconds, float cycles);
     /// 動作の運鏡を始める。計時はゲーム時間で、Game が UpdateShots で進める。
     void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false) { m_Shots.StartShot(shot, isHeldThroughRun); }
     /// 運鏡をゲーム時間で進める。ヒットストップ中に止まるよう、実時間の Update とは分けている。
@@ -94,6 +96,12 @@ private:
     float m_DollyZoomSeconds = 0.0f;
     float m_DollyZoomElapsedSeconds = 0.0f;
     float m_DollyZoomFieldOfViewScale = 1.0f;
+    // 0 以下なら揺らさない。
+    float m_DirectionalShakeSeconds = 0.0f;
+    float m_DirectionalShakeElapsedSeconds = 0.0f;
+    float m_DirectionalShakeDegrees = 0.0f;
+    float m_DirectionalShakeCycles = 0.0f;
+    DirectX::SimpleMath::Vector3 m_DirectionalShakeDirection{};
     CameraShotPlayer m_Shots;
     // 通常制御の状態を残したまま、同じ Camera の表示だけ一時的に変更する。
     std::optional<Camera> m_SavedPhotoCamera;

@@ -67,6 +67,9 @@ HRESULT PostProcessPipeline::Initialize(Renderer& renderer)
     result = m_Fxaa.Initialize(renderer);
     if (FAILED(result)) return result;
 
+    result = m_RadialBlur.Initialize(renderer);
+    if (FAILED(result)) return result;
+
     result = m_ScreenGlitch.Initialize(renderer);
     if (FAILED(result)) return result;
 
@@ -182,6 +185,7 @@ void PostProcessPipeline::Shutdown()
     m_Skybox.Shutdown();
     m_OutputTransform.Shutdown();
     m_ScreenGlitch.Shutdown();
+    m_RadialBlur.Shutdown();
     m_Fxaa.Shutdown();
     m_ColorGrading.Shutdown();
     m_ToneMapping.Shutdown();
@@ -218,31 +222,39 @@ HRESULT PostProcessPipeline::Execute(Renderer& renderer)
         input = m_WorkA.GetView();
     }
     // sRGB 変換は一度だけ。FXAA は表示用の輝度差を使い、UI より前に処理する。
-    // 画面の乱れは FXAA の後に掛け、ずれの境を鈍らせない。
+    // 放射ぼかしと画面の乱れは FXAA の後に掛け、境を鈍らせない。
     const bool isFxaa = m_Fxaa.GetSettings().IsEnabled;
+    const bool isBlur = m_RadialBlur.IsActive();
     const bool isGlitch = m_ScreenGlitch.IsActive();
-    PostProcessTarget& displayTarget = m_ColorGrading.GetSettings().IsEnabled ? m_WorkB : m_WorkA;
-    // 表示用変換の入力だった画像。変換の後は空くので、FXAA の出力に使う。
-    PostProcessTarget& spareTarget = m_ColorGrading.GetSettings().IsEnabled ? m_WorkA : m_WorkB;
-    ID3D11RenderTargetView* output = renderer.GetBackBufferTarget();
-    if (isFxaa || isGlitch)
-    {
-        output = displayTarget.GetTarget();
-    }
-    result = m_OutputTransform.Execute(renderer, input, output, width, height);
+    int remaining = static_cast<int>(isFxaa) + static_cast<int>(isBlur) + static_cast<int>(isGlitch);
+    PostProcessTarget* current = m_ColorGrading.GetSettings().IsEnabled ? &m_WorkB : &m_WorkA;
+    // 表示用変換の入力だった画像。変換の後は空くので、続く処理と交互に使う。
+    PostProcessTarget* spare = m_ColorGrading.GetSettings().IsEnabled ? &m_WorkA : &m_WorkB;
+    ID3D11RenderTargetView* const backBuffer = renderer.GetBackBufferTarget();
+    result = m_OutputTransform.Execute(renderer, input, (remaining > 0) ? current->GetTarget() : backBuffer, width, height);
     if (FAILED(result)) return result;
 
-    ID3D11ShaderResourceView* display = displayTarget.GetView();
+    // 続く処理がある間は空いている画像へ書き、最後だけ画面へ書く。
+    const auto nextOutput = [&]()
+    {
+        --remaining;
+        return (remaining > 0) ? spare->GetTarget() : backBuffer;
+    };
     if (isFxaa)
     {
-        result = m_Fxaa.Execute(renderer, display, isGlitch ? spareTarget.GetTarget() : renderer.GetBackBufferTarget(), width, height);
+        result = m_Fxaa.Execute(renderer, current->GetView(), nextOutput(), width, height);
         if (FAILED(result)) return result;
-
-        display = spareTarget.GetView();
+        std::swap(current, spare);
+    }
+    if (isBlur)
+    {
+        result = m_RadialBlur.Execute(renderer, current->GetView(), nextOutput(), width, height);
+        if (FAILED(result)) return result;
+        std::swap(current, spare);
     }
     if (isGlitch)
     {
-        result = m_ScreenGlitch.Execute(renderer, display, renderer.GetBackBufferTarget(), width, height);
+        result = m_ScreenGlitch.Execute(renderer, current->GetView(), nextOutput(), width, height);
         if (FAILED(result)) return result;
     }
     renderer.BindBackBuffer();

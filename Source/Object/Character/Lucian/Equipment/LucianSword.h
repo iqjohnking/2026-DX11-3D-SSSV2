@@ -36,6 +36,8 @@ struct LucianSwordSettings
     float BackFollowSpeed = 0.0f;
     // 命中点に出す粒子効果の名前（assets/settings/particles.json）。空なら出さない。
     std::string HitEffect;
+    // 剣を振って敵を倒した一撃で HitEffect の代わりに出す粒子効果。空なら HitEffect を出す。
+    std::string KillHitEffect;
 };
 
 /// Lucian が所有する近接武器。本体から受け取った骨の姿勢へ取り付ける。

@@ -19,6 +19,7 @@
 
 #include "Audio/SoundManager.h"
 #include "Core/PlayerHitFeedback.h"
+#include "Core/SwordKillFeedback.h"
 
 #include "Camera/Camera.h"
 
@@ -147,6 +148,12 @@ bool LucianCharacter::Initialize(std::string& error)
     {
         m_SwordHitEffect = CreateEffect(data.Sword.HitEffect, error);
         if (!m_SwordHitEffect) return false;
+    }
+    m_SwordKillHitEffect.reset();
+    if (!data.Sword.KillHitEffect.empty())
+    {
+        m_SwordKillHitEffect = CreateEffect(data.Sword.KillHitEffect, error);
+        if (!m_SwordKillHitEffect) return false;
     }
     const auto initializeFootEffect = [&error](const std::string& name, std::unique_ptr<ParticleEffect>& effect)
     {
@@ -1387,7 +1394,14 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
     const bool isSwordSwung = hitKind == HitKind::Sword || (isAttackArea && m_AttackColliders.IsSwordSwung());
     if (isSwordSwung)
     {
-        EmitSwordHitEffect(ownCollider, otherCollider, m_Sword.GetSwingDirection(), knockbackVelocity);
+        const Vector3 swing = m_Sword.GetSwingDirection();
+        // 剣で倒した一撃は、太い斬痕と遠くまで飛ぶ火花に替え、画面の放射ぼかしと振りの向きの揺れを足す。
+        const bool isKill = !character->IsAlive();
+        EmitSwordHitEffect(ownCollider, otherCollider, swing, knockbackVelocity, isKill);
+        if (isKill)
+        {
+            SwordKillFeedback::Request(swing);
+        }
     }
     else if (isAttackArea)
     {
@@ -1407,7 +1421,7 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
         static std::mt19937 s_Random(std::random_device{}());
         const float roll = std::uniform_real_distribution<float>(0.0f, DirectX::XM_2PI)(s_Random);
         across = Vector3::Transform(across, DirectX::SimpleMath::Quaternion::CreateFromAxisAngle(toTarget, roll));
-        EmitSwordHitEffect(ownCollider, otherCollider, across, knockbackVelocity);
+        EmitSwordHitEffect(ownCollider, otherCollider, across, knockbackVelocity, false);
     }
     if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
     {
@@ -1416,9 +1430,10 @@ void LucianCharacter::OnCollision(ObjectBase& other, ColliderId ownColliderId, c
 }
 
 void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider, const Vector3& direction,
-    const Vector3& knockbackVelocity)
+    const Vector3& knockbackVelocity, bool isKill)
 {
-    if (!m_SwordHitEffect) return;
+    ParticleEffect* effect = (isKill && m_SwordKillHitEffect) ? m_SwordKillHitEffect.get() : m_SwordHitEffect.get();
+    if (!effect) return;
 
     // 命中位置は相手の体の中心軸上で、高さは剣身が最も近づいた所。火花は体の内側から外へ抜けて見える。
     // 軸を持たない形は相手の中心を使う。
@@ -1432,10 +1447,10 @@ void LucianCharacter::EmitSwordHitEffect(const Collider& swordCollider, const Co
         Vector3 bladePoint;
         ClosestPtSegmentSegment(blade, axis, bladeT, axisT, bladePoint, position);
     }
-    m_SwordHitEffect->SetDirection(direction);
+    effect->SetDirection(direction);
     // 吹き飛ぶ相手に火花を置き去りにしないよう、ノックバックの速度を渡す。足す割合は各発射元の inheritVelocity。
-    m_SwordHitEffect->SetVelocity(knockbackVelocity);
-    m_SwordHitEffect->EmitAt(position);
+    effect->SetVelocity(knockbackVelocity);
+    effect->EmitAt(position);
 }
 
 // 壁の向こうへ判定が届いても、遮蔽物越しには命中させない。自身の位置を相手の中心の高さへ合わせて調べる。

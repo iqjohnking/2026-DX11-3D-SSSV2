@@ -1,0 +1,8 @@
+{
+    "formatVersion": 1,
+    "blurSeconds": 0.35,
+    "blurStrength": 0.12,
+    "shakeDegrees": 1.5,
+    "shakeSeconds": 0.4,
+    "shakeCycles": 3.0
+}

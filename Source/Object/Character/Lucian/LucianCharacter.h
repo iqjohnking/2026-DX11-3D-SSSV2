@@ -225,8 +225,9 @@ private:
     bool IsBlockedByStage(const DirectX::SimpleMath::Vector3& targetCenter) const;
     // 剣または反撃の範囲が当たった位置に命中効果を出す。direction は効果の局所 +X を向ける斬撃の向きで、剣は振りの向き、反撃は呼び出し側が決める。
     // knockbackVelocity は相手が今受けたノックバックの速度で、各発射元の inheritVelocity の割合で粒子の初速へ足す。
+    // isKill はこの一撃で相手が倒れた場合で、撃破用の効果があればそちらを出す。
     void EmitSwordHitEffect(const Collider& swordCollider, const Collider& hurtCollider, const DirectX::SimpleMath::Vector3& direction,
-        const DirectX::SimpleMath::Vector3& knockbackVelocity);
+        const DirectX::SimpleMath::Vector3& knockbackVelocity, bool isKill);
     void UpdateSelfDestructInput(bool isHeld, bool isReleased, float deltaTime);
     void UpdateDeathPresentation(float deltaTime);
     FaceSDFDrawData GetFaceSDFDrawData(const DirectX::SimpleMath::Matrix& modelWorld) const;
@@ -257,6 +258,7 @@ private:
     std::unique_ptr<ParticleEffect> m_DeathEffect;
     // 剣の命中効果。設定の hitEffect が空なら作らない。
     std::unique_ptr<ParticleEffect> m_SwordHitEffect;
+    std::unique_ptr<ParticleEffect> m_SwordKillHitEffect;
     struct FootstepEvent
     {
         std::string Sound;

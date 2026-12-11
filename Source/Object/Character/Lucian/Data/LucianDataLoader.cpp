@@ -225,11 +225,12 @@ namespace
     {
         const std::string swordContext = context + ".sword";
         const Json& sword = JsonData::Object(document, "sword", context);
-        JsonData::CheckKeys(sword, {"handSocket", "backSocket", "backFollowSpeed", "hitEffect"}, true, swordContext);
+        JsonData::CheckKeys(sword, {"handSocket", "backSocket", "backFollowSpeed", "hitEffect", "killHitEffect"}, true, swordContext);
         ReadSwordSocket(sword, "handSocket", data.Sword.HandSocket, swordContext);
         ReadSwordSocket(sword, "backSocket", data.Sword.BackSocket, swordContext);
         JsonData::Read(sword, "backFollowSpeed", data.Sword.BackFollowSpeed, swordContext);
         ReadBurstEffectName(sword, "hitEffect", data.Sword.HitEffect, swordContext);
+        ReadBurstEffectName(sword, "killHitEffect", data.Sword.KillHitEffect, swordContext);
     }
 
     void ReadDroneShooting(const Json& drone, LucianDroneShootingSettings& settings, const std::string& droneContext)
