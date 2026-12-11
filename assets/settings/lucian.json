@@ -215,7 +215,7 @@
             "armYawSpeed": 4.0,
             "armYawBoostStartDegrees": 45.0,
             "armYawBoostRatePerSecond": 4.0,
-            "armPitchDegrees": 15.0,
+            "armPitchDegrees": 12.0,
             "armPitchSpeed": 3.0,
             "armPitchHeightScale": 0.5,
             "minArmLength": 5.0,

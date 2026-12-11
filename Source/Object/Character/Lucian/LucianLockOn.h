@@ -34,9 +34,10 @@ public:
     bool Toggle(const Camera* camera);
     /// 画面上の単位方向を受け取る。対象が変わらなかった時は false。
     bool ChangeTarget(const DirectX::SimpleMath::Vector2& switchDirection, const Camera* camera);
-    void Clear() { m_TargetId = 0; }
-    /// 現在の対象が失効した場合に true。対象が死亡または見つからないときは次の候補を探し、距離などの条件を外れた場合は解除する。
-    bool Update(const Camera* camera);
+    void Clear() { m_TargetId = 0; m_HiddenSeconds = 0.0f; }
+    /// 現在の対象が失効した場合に true。対象が死亡または見つからないときは次の候補を探し、距離などの条件を外れた場合と、
+    /// カメラから一定時間見えなかった場合は解除する。
+    bool Update(const Camera* camera, float deltaTime);
 
 private:
     bool IsCandidate(const CharacterBase& targetCharacter, float maxDistance) const;
@@ -48,4 +49,6 @@ private:
     const EnemyManager& m_Enemies;
     LucianLockOnSettings m_Settings{};
     std::uint64_t m_TargetId = 0;
+    // 対象がカメラから続けて見えていない秒数。
+    float m_HiddenSeconds = 0.0f;
 };

@@ -21,6 +21,22 @@ namespace
     constexpr float kSwitchAnglePenalty = 2.0f;
     // 鎖定できる視野。画面端 (NDC ±1) の外側にこれだけ余白を足す。1.25 で上下左右に画面半分の 1/4 ずつ広い。
     constexpr float kViewMarginNdc = 1.25f;
+    // 鎖定中の敵が上の視野の外か、カメラから壁越しになってから解除するまでの秒数。
+    constexpr float kHiddenReleaseSeconds = 3.0f;
+
+    float GetAspectRatio()
+    {
+        if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
+        {
+            const UINT width = renderer->GetWidth();
+            const UINT height = renderer->GetHeight();
+            if (width > 0 && height > 0)
+            {
+                return static_cast<float>(width) / static_cast<float>(height);
+            }
+        }
+        return 1.0f;
+    }
 
     std::optional<Vector2> ProjectToNdc(const Vector3& position, const Matrix& viewProjection)
     {
@@ -59,15 +75,31 @@ LucianLockOn::LucianLockOn(const CharacterBase& character, const EnemyManager& e
 {
 }
 
-bool LucianLockOn::Update(const Camera* camera)
+bool LucianLockOn::Update(const Camera* camera, float deltaTime)
 {
-    if (m_TargetId == 0 || GetTargetPosition().has_value()) return false;
+    if (m_TargetId == 0) return false;
+
+    if (const std::optional<Vector3> position = GetTargetPosition())
+    {
+        // 取得と同じ視野で見えない間だけ数え、続けて見えなければ解除する。
+        const std::optional<Vector2> ndc = camera
+            ? ProjectToNdc(*position, camera->GetViewMatrix() * camera->GetProjectionMatrix(GetAspectRatio()))
+            : std::nullopt;
+        const bool isSeen = ndc.has_value() && std::abs(ndc->x) <= kViewMarginNdc && std::abs(ndc->y) <= kViewMarginNdc &&
+            !IsStageBetween(camera->GetPosition(), *position);
+        m_HiddenSeconds = isSeen ? 0.0f : m_HiddenSeconds + deltaTime;
+        if (m_HiddenSeconds < kHiddenReleaseSeconds) return false;
+
+        Clear();
+        return true;
+    }
 
     const CharacterBase* target = dynamic_cast<const CharacterBase*>(ObjectManager::GetInstance()->FindObject(m_TargetId));
     if (!target || !target->IsAlive())
     {
         // 死亡・削除時は通常の取得条件で次の敵を探す。自動で移るので、壁の向こうの敵は除く。
         m_TargetId = SelectTarget(camera, std::nullopt, GetLockOnPosition(m_Character));
+        m_HiddenSeconds = 0.0f;
     }
     else
     {
@@ -94,6 +126,7 @@ bool LucianLockOn::ChangeTarget(const Vector2& switchDirection, const Camera* ca
     if (targetId == 0 || targetId == m_TargetId) return false;
 
     m_TargetId = targetId;
+    m_HiddenSeconds = 0.0f;
     return true;
 }
 
@@ -132,17 +165,7 @@ std::uint64_t LucianLockOn::SelectTarget(const Camera* gameplayCamera, const std
 {
     if (!gameplayCamera) return 0;
 
-    float aspectRatio = 1.0f;
-    if (const std::shared_ptr<Renderer> renderer = Renderer::GetInstance())
-    {
-        const UINT width = renderer->GetWidth();
-        const UINT height = renderer->GetHeight();
-        if (width > 0 && height > 0)
-        {
-            aspectRatio = static_cast<float>(width) / static_cast<float>(height);
-        }
-    }
-
+    const float aspectRatio = GetAspectRatio();
     const Camera& camera = *gameplayCamera;
     const Matrix viewProjection = camera.GetViewMatrix() * camera.GetProjectionMatrix(aspectRatio);
     const bool isSwitching = switchDirection.has_value();

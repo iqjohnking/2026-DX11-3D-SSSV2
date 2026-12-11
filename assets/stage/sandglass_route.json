@@ -1552,7 +1552,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    22.5,
+                    16.5,
                     2.2,
                     15.0
                 ],
@@ -1606,7 +1606,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    10.5,
+                    4.5,
                     3.35,
                     15.0
                 ],
@@ -1660,7 +1660,7 @@
             "active": true,
             "transform": {
                 "position": [
-                    34.5,
+                    28.5,
                     3.35,
                     15.0
                 ],
@@ -1714,8 +1714,8 @@
             "active": true,
             "transform": {
                 "position": [
-                    14.0,
-                    3.532946,
+                    10.5,
+                    3.5,
                     22.5
                 ],
                 "rotationDegrees": [
@@ -1731,7 +1731,7 @@
             },
             "properties": {
                 "size": [
-                    6.0,
+                    13.0,
                     8.3,
                     1.0
                 ],
@@ -4254,9 +4254,9 @@
                         1.0
                     ],
                     "direction": [
-                        -0.25,
-                        -0.96,
-                        -0.12
+                        -0.25018772,
+                        -0.96072084,
+                        -0.120090105
                     ]
                 },
                 "toon": {
@@ -4577,16 +4577,15 @@
         },
         {
             "id": "shockwave_court",
-            "flyingEnemyHeight": 0.5,
             "priority": 10,
             "bounds": {
                 "min": [
-                    10.0,
+                    5.0,
                     -100.0,
                     8.0
                 ],
                 "max": [
-                    34.0,
+                    29.0,
                     100.0,
                     22.0
                 ]
@@ -4614,7 +4613,8 @@
                 "railAlignSpeed": 4.0,
                 "directionHoldSeconds": 3.0,
                 "directionHoldBreakAngleDegrees": 15.0
-            }
+            },
+            "flyingEnemyHeight": 0.5
         },
         {
             "id": "maintenance_tower",
@@ -4770,7 +4770,8 @@
         "buildingDust": {
             "sideStrength": 60.0,
             "topStrength": 70.0,
-            "width": 8.8
+            "width": 8.8,
+            "height": 6.0
         }
     },
     "distanceFog": {

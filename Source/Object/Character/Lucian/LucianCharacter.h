@@ -192,7 +192,7 @@ private:
     // 方向保持は歩行だけに使い、攻撃・回避の新しい方向入力は置き換えない。
     Vector3 GetLocomotionMoveDirection(const Vector3& inputDirection) const;
     void UpdateIndependentInput(float deltaTime);
-    void UpdateLockOn();
+    void UpdateLockOn(float realDeltaTime);
     // podAimInput は 2D 区画で子機の向きを決めるスティックの値。入力を受けない更新では 0。
     void UpdateWeapons(float deltaTime, const DirectX::SimpleMath::Vector3& podAimInput = DirectX::SimpleMath::Vector3::Zero);
     // 定義は .cpp に置く。

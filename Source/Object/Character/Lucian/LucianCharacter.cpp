@@ -648,7 +648,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
         // 始めたActionと続いているActionを進める（終了判定・移動・Animationの切替・先行混合）。
         m_ActionController.Update(input, collision, gameDeltaTime);
         // 対象の失効を確認し、死亡・削除時は次の敵を探す。
-        UpdateLockOn();
+        UpdateLockOn(realDeltaTime);
     }
 
     // 回避と反撃の無敵が終わった次のフレームから、追加分を実時間で数える。
@@ -1095,9 +1095,9 @@ void LucianCharacter::UpdateIndependentInput(float deltaTime)
     UpdateSelfDestructInput(input->IsDown(InputAction::SelfDestruct), input->IsReleased(InputAction::SelfDestruct), deltaTime);
 }
 
-void LucianCharacter::UpdateLockOn()
+void LucianCharacter::UpdateLockOn(float realDeltaTime)
 {
-    const bool hasTargetExpired = m_LockOn.Update(GetGameplayCamera());
+    const bool hasTargetExpired = m_LockOn.Update(GetGameplayCamera(), realDeltaTime);
     if (hasTargetExpired)
     {
         m_ActionController.ClearBufferedAction();
