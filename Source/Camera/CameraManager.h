@@ -49,6 +49,9 @@ public:
     const GameplayCameraSettings& GetGameplayCameraSettings() const { return m_GameplayCameraSettings; }
     void RequestShake(HitStrength strength);
     void ClearHitShake();
+    /// 注視点を保ったまま、seconds（実時間）かけて視野角を fieldOfViewScale 倍へ狭め、同じ大きさに映るよう引く。
+    /// 終わった後もその構図を保ち、Reset で戻す。描画用の写しだけに掛ける。
+    void StartDollyZoom(float seconds, float fieldOfViewScale);
     /// 動作の運鏡を始める。計時はゲーム時間で、Game が UpdateShots で進める。
     void StartShot(const CameraShotSettings& shot, bool isHeldThroughRun = false) { m_Shots.StartShot(shot, isHeldThroughRun); }
     /// 運鏡をゲーム時間で進める。ヒットストップ中に止まるよう、実時間の Update とは分けている。
@@ -87,6 +90,10 @@ private:
     HitStrength m_ActiveHitShake = HitStrength::None;
     HitStrength m_PendingHitShake = HitStrength::None;
     float m_HitShakeElapsedSeconds = 0.0f;
+    // 0 以下なら掛けない。
+    float m_DollyZoomSeconds = 0.0f;
+    float m_DollyZoomElapsedSeconds = 0.0f;
+    float m_DollyZoomFieldOfViewScale = 1.0f;
     CameraShotPlayer m_Shots;
     // 通常制御の状態を残したまま、同じ Camera の表示だけ一時的に変更する。
     std::optional<Camera> m_SavedPhotoCamera;

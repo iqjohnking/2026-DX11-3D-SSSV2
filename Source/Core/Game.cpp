@@ -38,6 +38,9 @@
 #include "Collision/CollisionSystem.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
+#include "Core/PlayerHitFeedback.h"
+#include "Core/PlayerHitFeedbackSettingsLoader.h"
+#include "Graphics/Text/TextRenderer.h"
 #include "UI/Preferences/PlayerPreferences.h"
 
 #include "Graphics/Device/Renderer.h"
@@ -162,6 +165,12 @@ HRESULT Game::Initialize(HWND window, UINT width, UINT height, std::string& outE
     if (!HitStopSettingsLoader::Load(HitStop::Settings, hitStopMessage))
     {
         OutputDebugStringA((hitStopMessage + "\n").c_str());
+    }
+    PlayerHitFeedback::Settings = {};
+    std::string playerHitMessage;
+    if (!PlayerHitFeedbackSettingsLoader::Load(PlayerHitFeedback::Settings, playerHitMessage))
+    {
+        OutputDebugStringA((playerHitMessage + "\n").c_str());
     }
 
     m_CameraManager->SetGameplayCameraSettings({});
@@ -423,6 +432,8 @@ void Game::Update(float realDeltaTime, std::string& outSceneLoadError)
         controlMode = UpdateEditorMode(controlMode);
 #endif
         UpdateWorld(scene, controlMode, isGameplayActive, isHitStopFrame, realDeltaTime);
+        // 被弾の画面の乱れは実時間で進め、ヒットストップ中も続ける。
+        PlayerHitFeedback::Tick(realDeltaTime);
 
         // 移動後のオブジェクトを追従するため、カメラの位置更新は後に行う。
         m_CameraManager->Update(realDeltaTime);
@@ -566,6 +577,7 @@ void Game::Shutdown()
 void Game::ClearWorld()
 {
     HitStop::Clear();
+    PlayerHitFeedback::Clear();
 #if defined(_DEBUG)
     m_SceneEditor.SetEnabled(false);
 #endif
@@ -1038,7 +1050,8 @@ HRESULT Game::DrawWorld(SceneBase& scene, const Camera& camera)
 #endif
     m_ParticleManager->Draw();
 
-    // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。
+    // Bloom・Tone Mapping・調色・FXAA を適用し、操作用表示だけを後から重ねる。暫停の画面の後ろでは乱さない。
+    m_PostProcess.GetScreenGlitchPass().SetParameters(IsPaused() ? ScreenGlitchParameters{} : PlayerHitFeedback::GetGlitch());
     return m_PostProcess.Execute(*m_Renderer);
 }
 
@@ -1050,8 +1063,18 @@ void Game::DrawWorldOverlayAndUI(SceneBase& scene, const Camera& camera)
     m_Renderer->BeginWorldOverlay(camera);
     objects.Draw(RenderLayer::WorldOverlay, camera);
 
-    // ゲーム UI は画面座標で描き、3D の深度を使わない。
-    m_Renderer->BeginUI();
+    // ゲーム UI は画面座標で描き、3D の深度を使わない。被弾の揺れは HUD の画像と文字を同じだけずらす。
+    DirectX::SimpleMath::Vector2 hudOffset;
+    if (!IsPaused())
+    {
+        hudOffset = PlayerHitFeedback::GetHudOffset() * (static_cast<float>(m_Renderer->GetHeight()) / 1080.0f);
+    }
+    m_Renderer->BeginUI(hudOffset);
+    TextRenderer* text = m_Renderer->GetTextRenderer();
+    if (text)
+    {
+        text->SetOffset(hudOffset);
+    }
     const bool isHudVisible = IsHudVisible();
     if (isHudVisible)
     {
@@ -1066,6 +1089,11 @@ void Game::DrawWorldOverlayAndUI(SceneBase& scene, const Camera& camera)
     {
         scene.DrawUI(*this, *m_Renderer, camera, *m_InputActions);
     }
+    if (text)
+    {
+        text->SetOffset({});
+    }
+    m_Renderer->SetProjection2D();
 }
 
 #if defined(_DEBUG)

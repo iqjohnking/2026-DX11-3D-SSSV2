@@ -3,6 +3,7 @@
     "lightHitStopSeconds": 0.07,
     "mediumHitStopSeconds": 0.1,
     "heavyHitStopSeconds": 0.17,
+    "killHitStopSeconds": 0.25,
     "isEnemyHitEnabled": true,
     "isPlayerHitEnabled": false
 }

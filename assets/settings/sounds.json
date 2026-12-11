@@ -193,6 +193,22 @@
             "minSpeed": 1,
             "maxSpeed": 1
         },
+        "PlayerHit": {
+            "files": ["assets/sound/se/noise/GetHit_Noise01.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 2.0,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
+        "PlayerHitLight": {
+            "files": ["assets/sound/se/noise/GetHit_Noise01.wav"],
+            "category": "SE",
+            "loop": false,
+            "volume": 1.0,
+            "minSpeed": 1,
+            "maxSpeed": 1
+        },
         "LucianDeath": {
             "files": ["assets/sound/se/boost_junp_2_for_death.wav"],
             "category": "SE",

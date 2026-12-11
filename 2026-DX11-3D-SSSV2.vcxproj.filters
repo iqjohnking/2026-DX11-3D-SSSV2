@@ -107,6 +107,12 @@
     <ClCompile Include="Source\Core\HitStopSettingsLoader.cpp">
       <Filter>Source\Core</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Core\PlayerHitFeedback.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\Core\PlayerHitFeedbackSettingsLoader.cpp">
+      <Filter>Source\Core</Filter>
+    </ClCompile>
     <ClCompile Include="Source\UI\Pause\PauseMenuDataLoader.cpp">
       <Filter>Source\UI\Pause</Filter>
     </ClCompile>
@@ -203,6 +209,12 @@
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\Core\HitStopSettingsLoader.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\PlayerHitFeedback.h">
+      <Filter>Source\Core</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Core\PlayerHitFeedbackSettingsLoader.h">
       <Filter>Source\Core</Filter>
     </ClInclude>
     <ClInclude Include="Source\UI\Pause\PauseMenuDefinition.h">
@@ -2177,6 +2189,9 @@
     <ClCompile Include="Source\Graphics\Passes\PostProcess\ColorGradingPass.cpp">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClCompile>
+    <ClCompile Include="Source\Graphics\Passes\PostProcess\ScreenGlitchPass.cpp">
+      <Filter>Source\Graphics\Passes\PostProcess</Filter>
+    </ClCompile>
     <ClCompile Include="Source\Graphics\Passes\PostProcess\FxaaPass.cpp">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClCompile>
@@ -2213,6 +2228,9 @@
     <ClInclude Include="Source\Graphics\Passes\PostProcess\ColorGradingPass.h">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClInclude>
+    <ClInclude Include="Source\Graphics\Passes\PostProcess\ScreenGlitchPass.h">
+      <Filter>Source\Graphics\Passes\PostProcess</Filter>
+    </ClInclude>
     <ClInclude Include="Source\Graphics\Passes\PostProcess\FxaaPass.h">
       <Filter>Source\Graphics\Passes\PostProcess</Filter>
     </ClInclude>
@@ -2235,6 +2253,9 @@
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
     <FxCompile Include="shader\ColorGradingPS.hlsl">
+      <Filter>shader\PostProcess</Filter>
+    </FxCompile>
+    <FxCompile Include="shader\ScreenGlitchPS.hlsl">
       <Filter>shader\PostProcess</Filter>
     </FxCompile>
     <FxCompile Include="shader\FxaaPS.hlsl">

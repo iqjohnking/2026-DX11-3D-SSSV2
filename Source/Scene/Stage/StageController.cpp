@@ -10,6 +10,7 @@
 
 #include "Core/Game.h"
 #include "Core/HitStop.h"
+#include "Core/PlayerHitFeedback.h"
 #include "Cutscene/CutsceneLoader.h"
 #include "Object/Character/EnemyManager.h"
 
@@ -370,10 +371,26 @@ void StageController::BindCharacterFeedback()
         }
         character->SetHitListener([](const CharacterBase& victim, const HitInfo& hit)
         {
-            HitStop::Request(victim.GetFaction(), hit.Attack);
-            if (const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance())
+            // 体力は通知前に減っているので、ここで生きていなければこの一撃で倒れた。
+            const bool isKill = !victim.IsAlive();
+            HitStop::Request(victim.GetFaction(), hit.Attack, isKill);
+            const std::shared_ptr<CameraManager> cameras = CameraManager::GetInstance();
+            if (cameras)
             {
                 cameras->RequestShake(hit.Attack.Strength);
+            }
+            if (victim.GetFaction() != CharacterFaction::Ally) return;
+
+            PlayerHitFeedback::Request(hit.Attack.Strength);
+            // 倒れた一撃は世界を止め、その間に鏡頭を引きながら視野を狭める。死亡演出は停止が明けてから進む。
+            if (isKill)
+            {
+                const PlayerHitFeedbackSettings& settings = PlayerHitFeedback::Settings;
+                HitStop::Hold(settings.DeathStopSeconds);
+                if (cameras)
+                {
+                    cameras->StartDollyZoom(settings.DeathStopSeconds, settings.DeathFieldOfViewScale);
+                }
             }
         });
     }

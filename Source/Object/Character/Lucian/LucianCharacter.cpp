@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "Audio/SoundManager.h"
+#include "Core/PlayerHitFeedback.h"
 
 #include "Camera/Camera.h"
 
@@ -556,6 +557,7 @@ bool LucianCharacter::BeginVictory(const VictoryAnimationSettings& settings)
     m_LockOn.Clear();
     m_JustEvadeMessageRemainingSeconds = 0.0f;
     m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    m_HitInvincibilityRemainingSeconds = 0.0f;
     m_ActionController.StopSlowMotion();
     m_AttackColliders.ClearHitTargets();
     SetInputEnabled(false);
@@ -655,6 +657,7 @@ void LucianCharacter::UpdateFrame(float gameDeltaTime, float realDeltaTime)
     {
         m_PostEvadeInvincibilityRemainingSeconds = std::max(0.0f, m_PostEvadeInvincibilityRemainingSeconds - realDeltaTime);
     }
+    m_HitInvincibilityRemainingSeconds = std::max(0.0f, m_HitInvincibilityRemainingSeconds - realDeltaTime);
 
     // ===== 4. Actionの後の見た目（移動と姿勢が確定してから行う） =====
     // 体の当たり判定を移動後の位置へ合わせる。
@@ -1241,7 +1244,8 @@ void LucianCharacter::UpdateCombatColliders()
     const bool canJustEvade = actionState == ActionState::DashForward || actionState == ActionState::DashBackward ||
         ((actionState == ActionState::AirDashForward || actionState == ActionState::AirDashBackward) &&
             !m_ActionSettings.AirJustEvadeAttack.Phases.empty());
-    const bool isEvadeProtected = IsJustEvading() || m_PostEvadeInvincibilityRemainingSeconds > 0.0f;
+    const bool isEvadeProtected = IsJustEvading() || m_PostEvadeInvincibilityRemainingSeconds > 0.0f ||
+        m_HitInvincibilityRemainingSeconds > 0.0f;
     if (Collider* hurt = FindCollider(m_HurtColliderId))
     {
         hurt->capsule = capsule;
@@ -1661,6 +1665,19 @@ FaceSDFDrawData LucianCharacter::GetFaceSDFDrawData(const Matrix& modelWorld) co
 void LucianCharacter::ApplyHitReaction(const HitInfo& hit, bool isSurvived)
 {
     PlayableCharacterBase::ApplyHitReaction(hit, isSurvived);
+    // 軽は小さな受撃音だけ。中・重は受撃音と一定時間の無敵。画面の乱れと HUD の揺れは StageController が要求する。
+    if (hit.Attack.Strength != HitStrength::None)
+    {
+        const bool isStrong = hit.Attack.Strength >= HitStrength::Medium;
+        if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+        {
+            sounds->PlayOneShot(isStrong ? "PlayerHit" : "PlayerHitLight");
+        }
+        if (isStrong && isSurvived)
+        {
+            m_HitInvincibilityRemainingSeconds = PlayerHitFeedback::Settings.InvincibleSeconds;
+        }
+    }
     const bool isKnockback = hit.Attack.Strength == HitStrength::Medium || hit.Attack.Strength == HitStrength::Heavy;
     if (isKnockback && GetMovement().IsKnockbackActive())
     {

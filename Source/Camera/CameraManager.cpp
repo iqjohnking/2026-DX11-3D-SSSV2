@@ -1,5 +1,6 @@
 ﻿#include "Camera/CameraManager.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <span>
@@ -162,6 +163,10 @@ void CameraManager::Update(float deltaTime)
     }
     if (!std::isfinite(deltaTime) || deltaTime < 0.0f) return;
 
+    if (m_DollyZoomSeconds > 0.0f)
+    {
+        m_DollyZoomElapsedSeconds = std::min(m_DollyZoomElapsedSeconds + deltaTime, m_DollyZoomSeconds);
+    }
     if (m_ActiveHitShake != HitStrength::None)
     {
         m_HitShakeElapsedSeconds += deltaTime;
@@ -250,6 +255,8 @@ void CameraManager::Reset()
     m_Objects = nullptr;
     m_Camera = Camera{};
     ClearHitShake();
+    m_DollyZoomSeconds = 0.0f;
+    m_DollyZoomElapsedSeconds = 0.0f;
     m_Shots = CameraShotPlayer{};
 
     m_AreaCameraSettings = AreaCameraSettings{};
@@ -349,6 +356,19 @@ std::optional<float> CameraManager::GetGameplayMovementYaw() const
 Camera CameraManager::GetRenderCamera() const
 {
     Camera camera = m_Camera;
+    // 滑軌変焦：視野角を狭めた分だけ注視点から引き、注視点の物の大きさを保つ。写真モードでは掛けない。
+    if (m_DollyZoomSeconds > 0.0f && !IsPhotoModeActive())
+    {
+        const float progress = m_DollyZoomElapsedSeconds / m_DollyZoomSeconds;
+        const float eased = progress * progress * (3.0f - 2.0f * progress);
+        const float startFieldOfView = m_Camera.GetFieldOfView();
+        const float fieldOfView = startFieldOfView * std::lerp(1.0f, m_DollyZoomFieldOfViewScale, eased);
+        const Vector3& target = m_Camera.GetTarget();
+        const Vector3 back = m_Camera.GetPosition() - target;
+        const float scale = std::tan(startFieldOfView * 0.5f) / std::tan(fieldOfView * 0.5f);
+        camera.SetView(target + back * scale, target);
+        camera.SetPerspective(fieldOfView, m_Camera.GetNearPlane(), m_Camera.GetFarPlane());
+    }
     if (m_ActiveHitShake == HitStrength::None) return camera;
 
     const CameraShakeSettings::Profile& profile = GetHitShakeProfile(m_ActiveHitShake);
@@ -357,8 +377,8 @@ Camera CameraManager::GetRenderCamera() const
     const float angle = DirectX::XMConvertToRadians(profile.AmplitudeDegrees) * (1.0f - progress);
 
     // 描画用の注視点だけをずらし、追従や照準には元のカメラを使う。
-    const Vector3& position = m_Camera.GetPosition();
-    const Vector3& target = m_Camera.GetTarget();
+    const Vector3 position = camera.GetPosition();
+    const Vector3 target = camera.GetTarget();
     Vector3 forward = target - position;
     const float distance = forward.Length();
     // 位置と注視点が重なる場合は、向きを決められないので揺らさない。
@@ -422,6 +442,16 @@ void CameraManager::RequestShake(HitStrength strength)
     {
         m_PendingHitShake = strength;
     }
+}
+
+void CameraManager::StartDollyZoom(float seconds, float fieldOfViewScale)
+{
+    if (!std::isfinite(seconds) || !std::isfinite(fieldOfViewScale) || fieldOfViewScale <= 0.0f) return;
+
+    // 0 秒は始めから終わりの構図にする。
+    m_DollyZoomSeconds = std::max(seconds, 1.0e-3f);
+    m_DollyZoomElapsedSeconds = (seconds > 0.0f) ? 0.0f : m_DollyZoomSeconds;
+    m_DollyZoomFieldOfViewScale = fieldOfViewScale;
 }
 
 const CameraShakeSettings::Profile& CameraManager::GetHitShakeProfile(HitStrength strength) const

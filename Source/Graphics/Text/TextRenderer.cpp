@@ -139,6 +139,7 @@ HRESULT TextRenderer::SetFont(const TextStyle& style)
 void TextRenderer::BeginFrame()
 {
     m_PendingText.clear();
+    m_Offset = {};
 }
 
 HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& position, bool isShadow)
@@ -153,7 +154,7 @@ HRESULT TextRenderer::DrawString(const std::wstring& text, const Vector2& positi
     {
         return result;
     }
-    request.Position = position;
+    request.Position = position + m_Offset;
     request.Style = m_Style;
     request.IsShadow = isShadow;
     m_PendingText.push_back(std::move(request));
@@ -195,7 +196,7 @@ HRESULT TextRenderer::DrawStringInBox(
     {
         return result;
     }
-    request.Position = position;
+    request.Position = position + m_Offset;
     request.Style = m_Style;
     request.IsShadow = isShadow;
     request.Options = D2D1_DRAW_TEXT_OPTIONS_CLIP;
@@ -248,7 +249,7 @@ HRESULT TextRenderer::DrawStringPartial(
         }
         request.PartialStyles.push_back(style);
     }
-    request.Position = position;
+    request.Position = position + m_Offset;
     request.Style = m_Style;
     request.IsShadow = isShadow;
     m_PendingText.push_back(std::move(request));

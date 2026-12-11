@@ -67,6 +67,9 @@ HRESULT PostProcessPipeline::Initialize(Renderer& renderer)
     result = m_Fxaa.Initialize(renderer);
     if (FAILED(result)) return result;
 
+    result = m_ScreenGlitch.Initialize(renderer);
+    if (FAILED(result)) return result;
+
     result = m_OutputTransform.Initialize(renderer, "shader/OutputTransformPS.cso");
     if (FAILED(result)) return result;
 
@@ -178,6 +181,7 @@ void PostProcessPipeline::Shutdown()
     m_DistanceFog.Shutdown();
     m_Skybox.Shutdown();
     m_OutputTransform.Shutdown();
+    m_ScreenGlitch.Shutdown();
     m_Fxaa.Shutdown();
     m_ColorGrading.Shutdown();
     m_ToneMapping.Shutdown();
@@ -214,18 +218,31 @@ HRESULT PostProcessPipeline::Execute(Renderer& renderer)
         input = m_WorkA.GetView();
     }
     // sRGB 変換は一度だけ。FXAA は表示用の輝度差を使い、UI より前に処理する。
+    // 画面の乱れは FXAA の後に掛け、ずれの境を鈍らせない。
+    const bool isFxaa = m_Fxaa.GetSettings().IsEnabled;
+    const bool isGlitch = m_ScreenGlitch.IsActive();
     PostProcessTarget& displayTarget = m_ColorGrading.GetSettings().IsEnabled ? m_WorkB : m_WorkA;
+    // 表示用変換の入力だった画像。変換の後は空くので、FXAA の出力に使う。
+    PostProcessTarget& spareTarget = m_ColorGrading.GetSettings().IsEnabled ? m_WorkA : m_WorkB;
     ID3D11RenderTargetView* output = renderer.GetBackBufferTarget();
-    if (m_Fxaa.GetSettings().IsEnabled)
+    if (isFxaa || isGlitch)
     {
         output = displayTarget.GetTarget();
     }
     result = m_OutputTransform.Execute(renderer, input, output, width, height);
     if (FAILED(result)) return result;
 
-    if (m_Fxaa.GetSettings().IsEnabled)
+    ID3D11ShaderResourceView* display = displayTarget.GetView();
+    if (isFxaa)
     {
-        result = m_Fxaa.Execute(renderer, displayTarget.GetView(), renderer.GetBackBufferTarget(), width, height);
+        result = m_Fxaa.Execute(renderer, display, isGlitch ? spareTarget.GetTarget() : renderer.GetBackBufferTarget(), width, height);
+        if (FAILED(result)) return result;
+
+        display = spareTarget.GetView();
+    }
+    if (isGlitch)
+    {
+        result = m_ScreenGlitch.Execute(renderer, display, renderer.GetBackBufferTarget(), width, height);
         if (FAILED(result)) return result;
     }
     renderer.BindBackBuffer();

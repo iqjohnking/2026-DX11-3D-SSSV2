@@ -58,6 +58,8 @@ public:
 
     /// 以後の提出に適用する。すでに提出した文字の書式は変更しない。
     HRESULT SetFont(const TextStyle& style);
+    /// 以後の提出の位置へ足すピクセル数。BeginFrame で 0 に戻る。
+    void SetOffset(const DirectX::SimpleMath::Vector2& offset) { m_Offset = offset; }
     HRESULT GetStringWidth(const std::wstring& text, float& outWidth);
     HRESULT DrawString(
         const std::wstring& text,
@@ -108,5 +110,6 @@ private:
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> m_Brush;
     DirectX::SimpleMath::Vector2 m_PixelSize{1.0f, 1.0f};
     TextStyle m_Style;
+    DirectX::SimpleMath::Vector2 m_Offset{};
     std::vector<TextRequest> m_PendingText;
 };

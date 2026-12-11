@@ -243,6 +243,8 @@ private:
     std::uint64_t m_LastJustEvadeActionInstanceId = 0;
     float m_JustEvadeMessageRemainingSeconds = 0.0f;
     float m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    // 中・重の被弾の後に受撃判定を閉じる残り時間（実時間）。
+    float m_HitInvincibilityRemainingSeconds = 0.0f;
     // 区画切替時の移動方向の保持。
     Vector3 m_LastMoveInput{};
     Vector3 m_LastMoveDirection{};
@@ -275,6 +277,8 @@ private:
     float m_NextDeathEmissionSeconds = 0.0f;
     float m_DeathDurationSeconds = 0.0f;
     float m_DeathOpacity = 0.0f;
+    // 倒れた直後の停止が明けて、死亡演出の最初の更新で音と粒子を出す。
+    bool m_IsDeathPresentationPending = false;
     // AnimationController の借用元。コントローラーより長く生存する。
     LucianAnimationDefinitionSet m_AnimationDefinitions;
     // Action設定から作る、Animation状態ごとの再生方法。AnimationController の借用元。

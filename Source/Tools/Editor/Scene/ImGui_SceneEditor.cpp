@@ -20,6 +20,8 @@
 #include "Object/Character/EnemyManager.h"
 #include "Core/HitStop.h"
 #include "Core/HitStopSettingsLoader.h"
+#include "Core/PlayerHitFeedback.h"
+#include "Core/PlayerHitFeedbackSettingsLoader.h"
 #include "Graphics/Passes/FootprintSettingsLoader.h"
 
 #include "Graphics/Device/Renderer.h"
@@ -174,6 +176,7 @@ namespace
     // 遊戯カメラの共通設定は CameraManager が現在値を持つ。ここは未保存かどうかだけを覚える。
     bool s_IsGameplayCameraModified = false;
     bool s_IsHitStopModified = false;
+    bool s_IsPlayerHitModified = false;
     bool s_IsFootprintsModified = false;
 
     // ----- 左の一覧（Scene Contents） -----
@@ -620,7 +623,8 @@ namespace
             RevealDuringSearch("Combat feel");
             if (ImGui::TreeNodeEx("Combat feel", ImGuiTreeNodeFlags_DefaultOpen))
             {
-                Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy", s_IsHitStopModified);
+                Item(editor, Kind::HitStop, {}, "Hit stop", "hit stop freeze impact light medium heavy time player enemy glitch hud shake invincible death dolly zoom",
+                    s_IsHitStopModified || s_IsPlayerHitModified);
                 // 値は Lucian の頁にあるので、ここは選択状態を持たない跳び先だけ。
                 if (s_Filter.PassFilter("Just evade slow motion -> Lucian Editor time scale"))
                 {
@@ -1595,6 +1599,45 @@ namespace
         }
     }
 
+    // 主役の被弾の反応（画面の乱れ・HUD の揺れ・無敵・倒れた後の停止）。Hit stop の頁の下に別ファイルとして置く。
+    void DrawPlayerHitFeedback(SceneEditor& editor)
+    {
+        ImGui::Spacing();
+        std::string message;
+        const BarAction action = ImGui_SettingsBar::Draw("PlayerHit", "player hit reaction", PlayerHitFeedbackSettingsLoader::kPath, s_IsPlayerHitModified);
+        if (action == BarAction::Save && PlayerHitFeedbackSettingsLoader::Save(PlayerHitFeedback::Settings, message))
+        {
+            s_IsPlayerHitModified = false;
+        }
+        if (action == BarAction::Reload && PlayerHitFeedbackSettingsLoader::Load(PlayerHitFeedback::Settings, message))
+        {
+            s_IsPlayerHitModified = false;
+            message = "Reloaded player hit settings.";
+        }
+        if (!message.empty())
+        {
+            editor.SetMessage(message);
+        }
+        PlayerHitFeedbackSettings& settings = PlayerHitFeedback::Settings;
+        bool isChanged = false;
+        ImGui::SeparatorText("Player hit (medium / heavy)");
+        isChanged |= ImGui::DragFloat("Invincible time (sec)", &settings.InvincibleSeconds, 0.01f, 0.0f, 5.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Effect time (sec)", &settings.EffectSeconds, 0.01f, 0.05f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Screen glitch and HUD shake length. Match the hit sound (0.7 sec).");
+        isChanged |= ImGui::DragFloat("Tear amount", &settings.TearStrength, 0.001f, 0.0f, 0.3f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Color split", &settings.RgbSplit, 0.0005f, 0.0f, 0.05f, "%.4f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("HUD shake (px)", &settings.HudShakePixels, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Light hit HUD shake (px)", &settings.LightHudShakePixels, 0.1f, 0.0f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SeparatorText("Player defeated");
+        isChanged |= ImGui::DragFloat("Freeze time (sec)", &settings.DeathStopSeconds, 0.01f, 0.0f, 3.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Dolly zoom FOV scale", &settings.DeathFieldOfViewScale, 0.01f, 0.1f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Field of view at the end of the freeze. The camera pulls back so the player keeps the same size.");
+        if (isChanged)
+        {
+            s_IsPlayerHitModified = true;
+        }
+    }
+
     // ----- Inspector：共通設定の頁（Scene Contents の並び順） -----
     void DrawHitStop(SceneEditor& editor)
     {
@@ -1619,6 +1662,8 @@ namespace
         isChanged |= ImGui::DragFloat("Light hit stop time (sec)", &settings.LightHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
         isChanged |= ImGui::DragFloat("Medium hit stop time (sec)", &settings.MediumHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
         isChanged |= ImGui::DragFloat("Heavy hit stop time (sec)", &settings.HeavyHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        isChanged |= ImGui::DragFloat("Enemy kill hit stop time (sec)", &settings.KillHitStopSeconds, 0.005f, 0.0f, 0.5f, "%.3f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetItemTooltip("Used when a hit defeats an enemy, if longer than the normal stop.");
         ImGui::SeparatorText("When to stop");
         isChanged |= ImGui::Checkbox("When player hits enemy", &settings.IsEnemyHitEnabled);
         isChanged |= ImGui::Checkbox("When player is hit", &settings.IsPlayerHitEnabled);
@@ -1626,6 +1671,7 @@ namespace
         {
             s_IsHitStopModified = true;
         }
+        DrawPlayerHitFeedback(editor);
     }
 
     // 受撃の揺れ（isShake）か遮蔽の淡化の頁。どちらも gameplay_camera.json に入るので、Save は両方をまとめて書く。

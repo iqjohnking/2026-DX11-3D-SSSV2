@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 #include "Audio/SoundManager.h"
 
@@ -22,6 +23,7 @@ void LucianCharacter::OnDeath()
     }
     m_JustEvadeMessageRemainingSeconds = 0.0f;
     m_PostEvadeInvincibilityRemainingSeconds = 0.0f;
+    m_HitInvincibilityRemainingSeconds = 0.0f;
     m_ActionEffects.Stop();
     m_LockOn.Clear();
     m_Drone.StopFiring();
@@ -34,10 +36,8 @@ void LucianCharacter::OnDeath()
     transition.IsCurrentPosePreserved = true;
     transition.TargetStartClipRatio = phase.Playback.StartClipRatio;
     if (!m_AnimationController.RestartTransition(phase.Animation, transition)) return;
-    if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
-    {
-        sounds->PlayOneShot("LucianDeath");
-    }
+    // 音と粒子は、倒れた直後の停止が明けてから出す。
+    m_IsDeathPresentationPending = true;
 
     m_DeathStartPosition = GetWorldPosition();
     m_DeathElapsedSeconds = 0.0f;
@@ -46,15 +46,23 @@ void LucianCharacter::OnDeath()
     const float clipSeconds = m_AnimationController.GetFullClipSeconds(phase.Animation) * clipRange;
     m_DeathDurationSeconds = std::max({phase.DurationSeconds, clipSeconds, transition.BlendSeconds});
     m_DeathOpacity = 1.0f;
-    if (m_DeathEffect)
-    {
-        m_DeathEffect->Play(Vector3::Transform(m_DeathSettings.EffectOffset, GetWorldMatrix()));
-    }
 }
 
 void LucianCharacter::UpdateDeathPresentation(float deltaTime)
 {
     if (m_DeathOpacity <= 0.0f) return;
+
+    if (std::exchange(m_IsDeathPresentationPending, false))
+    {
+        if (const std::shared_ptr<SoundManager> sounds = SoundManager::GetInstance())
+        {
+            sounds->PlayOneShot("LucianDeath");
+        }
+        if (m_DeathEffect)
+        {
+            m_DeathEffect->Play(Vector3::Transform(m_DeathSettings.EffectOffset, GetWorldMatrix()));
+        }
+    }
 
     m_DeathElapsedSeconds = std::min(m_DeathElapsedSeconds + deltaTime, m_DeathDurationSeconds);
     const float progress = m_DeathElapsedSeconds / m_DeathDurationSeconds;

@@ -15,7 +15,7 @@ namespace
     constexpr int kFormatVersion = 1;
     constexpr float kMaxSeconds = 0.5f;
     constexpr std::initializer_list<const char*> kKeys = {"formatVersion", "lightHitStopSeconds", "mediumHitStopSeconds",
-        "heavyHitStopSeconds", "isEnemyHitEnabled", "isPlayerHitEnabled"};
+        "heavyHitStopSeconds", "killHitStopSeconds", "isEnemyHitEnabled", "isPlayerHitEnabled"};
 
     void ReadSeconds(const Json& document, const char* key, float& value)
     {
@@ -34,6 +34,7 @@ namespace
         ReadSeconds(document, "lightHitStopSeconds", settings.LightHitStopSeconds);
         ReadSeconds(document, "mediumHitStopSeconds", settings.MediumHitStopSeconds);
         ReadSeconds(document, "heavyHitStopSeconds", settings.HeavyHitStopSeconds);
+        ReadSeconds(document, "killHitStopSeconds", settings.KillHitStopSeconds);
         JsonData::Read(document, "isEnemyHitEnabled", settings.IsEnemyHitEnabled, HitStopSettingsLoader::kPath);
         JsonData::Read(document, "isPlayerHitEnabled", settings.IsPlayerHitEnabled, HitStopSettingsLoader::kPath);
         return settings;
@@ -65,6 +66,7 @@ bool HitStopSettingsLoader::Save(const HitStopSettings& settings, std::string& m
         document["lightHitStopSeconds"] = JsonData::Number(settings.LightHitStopSeconds);
         document["mediumHitStopSeconds"] = JsonData::Number(settings.MediumHitStopSeconds);
         document["heavyHitStopSeconds"] = JsonData::Number(settings.HeavyHitStopSeconds);
+        document["killHitStopSeconds"] = JsonData::Number(settings.KillHitStopSeconds);
         document["isEnemyHitEnabled"] = settings.IsEnemyHitEnabled;
         document["isPlayerHitEnabled"] = settings.IsPlayerHitEnabled;
         Decode(Json(document));

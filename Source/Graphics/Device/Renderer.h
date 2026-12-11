@@ -46,14 +46,15 @@ public:
     void BeginOpaque(const Camera& camera);
     void BeginTransparent(const Camera& camera);
     void BeginWorldOverlay(const Camera& camera);
-    void BeginUI();
+    /// offset は画面全体をずらすピクセル数（被弾の HUD の揺れ）。
+    void BeginUI(const DirectX::SimpleMath::Vector2& offset = {});
     bool BeginLoadingScreen();
     /// 自製描画の送出入口。入力の違いは各専用 renderer が設定する。
     void Draw(UINT vertexCount, UINT startVertex = 0);
     void DrawIndexed(UINT indexCount, UINT startIndex = 0, INT baseVertex = 0);
     void DrawInstanced(UINT vertexCount, UINT instanceCount, UINT startVertex = 0, UINT startInstance = 0);
     void SetCamera(const Camera& camera);
-    void SetProjection2D();
+    void SetProjection2D(const DirectX::SimpleMath::Vector2& offset = {});
     void SetViewProjection(const DirectX::SimpleMath::Matrix& view, const DirectX::SimpleMath::Matrix& projection);
     const DirectX::SimpleMath::Vector3& GetCameraPosition() const { return m_CameraPosition; }
     const DirectX::SimpleMath::Matrix& GetViewMatrix() const { return m_Matrices.View; }

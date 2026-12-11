@@ -8,6 +8,7 @@
 #include "Graphics/Passes/PostProcess/ToneMappingPass.h"
 #include "Graphics/Passes/PostProcess/ColorGradingPass.h"
 #include "Graphics/Passes/PostProcess/FxaaPass.h"
+#include "Graphics/Passes/PostProcess/ScreenGlitchPass.h"
 
 // Game が所有する描画画像と効果の順序。設定ファイル・ImGui・ゲームオブジェクトは扱わない。
 class Camera;
@@ -28,7 +29,7 @@ public:
         const DirectX::SimpleMath::Color& fogColor);
     /// 現在の HDR 色を後処理用の一時画像にコピーし、半透明描画中だけ参照させる。
     ID3D11ShaderResourceView* CaptureSceneColor(Renderer& renderer);
-    /// Bloom、トーンマッピング、色補正、表示用変換を適用し、設定に応じて FXAA を通す。
+    /// Bloom、トーンマッピング、色補正、表示用変換を適用し、設定に応じて FXAA を通す。乱れの量があれば最後に画面を乱す。
     HRESULT Execute(Renderer& renderer);
     BloomPass& GetBloomPass() { return m_Bloom; }
     const BloomPass& GetBloomPass() const { return m_Bloom; }
@@ -38,6 +39,7 @@ public:
     const ColorGradingPass& GetColorGradingPass() const { return m_ColorGrading; }
     FxaaPass& GetFxaaPass() { return m_Fxaa; }
     const FxaaPass& GetFxaaPass() const { return m_Fxaa; }
+    ScreenGlitchPass& GetScreenGlitchPass() { return m_ScreenGlitch; }
 
 private:
     PostProcessTarget m_Scene;
@@ -47,6 +49,7 @@ private:
     ToneMappingPass m_ToneMapping;
     ColorGradingPass m_ColorGrading;
     FxaaPass m_Fxaa;
+    ScreenGlitchPass m_ScreenGlitch;
     FullscreenPass m_OutputTransform;
     FullscreenPass m_Skybox;
     FullscreenPass m_DistanceFog;

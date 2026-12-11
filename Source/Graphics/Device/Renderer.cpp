@@ -265,15 +265,15 @@ void Renderer::DrawVertexNormals(UINT vertexCount, bool isSkinned)
 
 #endif
 
-void Renderer::SetProjection2D()
+void Renderer::SetProjection2D(const DirectX::SimpleMath::Vector2& offset)
 {
-    // 左上原点のピクセル座標。画面サイズ変更後も現在の描画先を使用する。
+    // 左上原点のピクセル座標。画面サイズ変更後も現在の描画先を使用する。offset だけ全体を右下へずらす。
     m_Matrices.View = DirectX::SimpleMath::Matrix::Identity;
     m_Matrices.Projection = DirectX::SimpleMath::Matrix(DirectX::XMMatrixOrthographicOffCenterLH(
-        0.0f,
-        static_cast<float>(m_Width ? m_Width : 1),
-        static_cast<float>(m_Height ? m_Height : 1),
-        0.0f,
+        -offset.x,
+        static_cast<float>(m_Width ? m_Width : 1) - offset.x,
+        static_cast<float>(m_Height ? m_Height : 1) - offset.y,
+        -offset.y,
         0.0f,
         1.0f));
 }
@@ -723,9 +723,9 @@ void Renderer::BeginWorldOverlay(const Camera& camera)
     BeginTransparent(camera);
 }
 
-void Renderer::BeginUI()
+void Renderer::BeginUI(const DirectX::SimpleMath::Vector2& offset)
 {
-    SetProjection2D();
+    SetProjection2D(offset);
     SetDepthMode(DepthMode::Disabled);
     SetBlendMode(BlendMode::Alpha);
     SetCullMode(D3D11_CULL_NONE);
